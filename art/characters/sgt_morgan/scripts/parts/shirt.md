@@ -370,3 +370,22 @@ ease tables, the cloth solve and `SLEEVE_FOLDS` of sections 11 and 12 are gone; 
 4. The folds are the hero pose's: with the arm straight they stay in the crook.
 5. The shirt and carrier clash as before the rebuild (the yokes 6 mm in the shirt behind the shoulders, the right yoke 12 mm in a
    gaiter fold).
+
+## 15. 2026-12-22, evening: the scarf, the waist and the cloth for the still (shirt_wraps.py)
+
+- **Shirt.Gaiter is a new scarf**; the procedural gaiter of sections 5 and 12 is gone from `shirt.py`. A closed tube of cloth from
+  inside the neck up over a fat rolled edge and down behind the carrier, modelled on the POSED man: the edge's height and reach round
+  the neck in tables (`RIM_Z`, `RIM_R`, `ROLL_R`, `LOW_R`, `END_*`), the folds as lines in pixels of `reference_full.png` with a height
+  and a half width (`SCARF`), raised where the hero camera sees that pixel. Kept outside the neck, the head's scan and the shirt and
+  inside the carrier by corrections spread smoothly round it (vertex by vertex the cloth tore). Then carried to rest as the sleeves are.
+- **Shirt.Waist** is a second tube, the bunched shirt between carrier and belt (`WAIST`), from inside the belt to under the carrier.
+- They read `carrier.blend` and `head.blend` when those exist, so after a change of the carrier's neckline rebuild the shirt too.
+  assemble.py does not know this (it would be a circle: the carrier is fitted to the shirt).
+- **Cloth**: `sleeve` is near-black now, its crests lit, with a net of fine sharp creases (`crumple`); the sleeves carry ridged
+  crumpling and the right upper arm's folds cross and differ instead of running parallel. `fleece` is the scarf's.
+
+Still wrong, seen in the still:
+1. The scarf's folds are rounder than drawn, with fewer deep creases, and its edge stands a little closer to the neck at his right.
+2. The right upper arm is about 0.4 x as bright as drawn: the drawing lights that cloth, our lamps leave it in shadow.
+3. The left sleeve still shows more stitching than folds above the elbow.
+4. The waist is dark but quiet: the drawn cloth has a blue-white lit edge at his left that needs a lamp, not a fold.

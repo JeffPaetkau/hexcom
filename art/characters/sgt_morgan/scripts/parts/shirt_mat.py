@@ -10,7 +10,25 @@ def lin(h):
     return C.hex_to_linear(h)
 
 
-def sleeve(mat, albedo="#2b2a2a", worn="#746c62", dirt="#0f0d0b", rough=0.80, crest=0.36, tile=0.11, sheen=0.10):
+def crumple(nb, uv, depth=1.0):
+    """(dark crease 0-1, lit lip 0-1, height m): the zero lines of two stretched noises, the way creases cross in worn cloth."""
+    M, S = nb.math, nb.smoothstep
+    dark = lip = height = None
+    for k, (sx, sy, d) in enumerate(((26.0, 13.0, 1.0), (15.0, 44.0, 0.7), (62.0, 40.0, 0.4))):
+        q = nb.vmath("ADD", nb.vmath("MULTIPLY", uv, (sx, sy, 1.0)), (3.1 * k, 7.7 * k, 0.0))
+        n = nb.noise_signed(q, 1.0, 2.5, 0.55)
+        a = M("ABSOLUTE", n)
+        gate = S(nb.noise_signed(nb.vmath("ADD", nb.vmath("MULTIPLY", uv, (11.0, 11.0, 1.0)), (5.0 * k, 0.0, 0.0)), 1.0, 2.0, 0.5), -0.25, 0.45)
+        c = M("MULTIPLY", M("SUBTRACT", 1.0, S(a, 0.0, 0.10)), gate)
+        l_ = M("MULTIPLY", M("MULTIPLY", S(n, 0.06, 0.14), M("SUBTRACT", 1.0, S(n, 0.16, 0.34))), gate)
+        h = M("MULTIPLY", M("SUBTRACT", M("MULTIPLY", S(a, 0.0, 0.42), 0.0016), 0.0008), M("MULTIPLY", gate, d * depth))
+        dark = M("MULTIPLY", c, d) if dark is None else M("MAXIMUM", dark, M("MULTIPLY", c, d))
+        lip = M("MULTIPLY", l_, d) if lip is None else M("MAXIMUM", lip, M("MULTIPLY", l_, d))
+        height = h if height is None else M("ADD", height, h)
+    return dark, lip, height
+
+
+def sleeve(mat, albedo="#201f20", worn="#645e58", dirt="#060506", rough=0.78, crest=0.55, tile=0.11, sheen=0.04):
     nb = K.new_tree(mat)
     M, S = nb.math, nb.smoothstep
     uv = nb.uv("UV.Real")
@@ -33,13 +51,17 @@ def sleeve(mat, albedo="#2b2a2a", worn="#746c62", dirt="#0f0d0b", rough=0.80, cr
     grid = M("MAXIMUM", yarn(x), yarn(y))
     col = nb.vmath("SCALE", col, scale=M("ADD", 1.0, M("MULTIPLY", grid, 0.05)))
     # crests rubbed pale, valleys dark with dirt
-    w = M("MULTIPLY", S(M("ADD", rel, M("ADD", M("MULTIPLY", n2, 1.0), M("MULTIPLY", n3, 0.5))), 0.6, 4.2), M("ADD", 0.65, M("MULTIPLY", n1, 0.4)), clamp=True)
+    w = M("MULTIPLY", S(M("ADD", rel, M("ADD", M("MULTIPLY", n2, 0.8), M("MULTIPLY", n3, 0.6))), 2.4, 6.4), M("ADD", 0.75, M("MULTIPLY", n1, 0.4)), clamp=True)
     scuff = M("MULTIPLY", S(M("ADD", M("MULTIPLY", n2, 0.6), M("MULTIPLY", n3, 0.55)), 0.7, 1.1), 0.22)
     col = nb.mix(M("MULTIPLY", M("MAXIMUM", w, scuff), crest), col, lin(worn))
-    v = S(M("MULTIPLY", rel, -1.0), 0.2, 3.0)
+    v = S(M("MULTIPLY", rel, -1.0), 0.1, 2.4)
     ao = nb.node("ShaderNodeAmbientOcclusion", samples=8, inside=False, only_local=False, inputs={"Distance": 0.018}).outputs["AO"]
-    v = M("ADD", M("MULTIPLY", v, 0.5), M("MULTIPLY", S(M("SUBTRACT", 1.0, ao), 0.25, 0.85), 0.7), clamp=True)
-    col = nb.mix(M("MULTIPLY", v, 0.8), col, lin(dirt))
+    v = M("ADD", M("MULTIPLY", v, 0.85), M("MULTIPLY", S(M("SUBTRACT", 1.0, ao), 0.18, 0.7), 0.8), clamp=True)
+    col = nb.mix(M("MULTIPLY", v, 0.52), col, lin(dirt))
+    # a net of fine creases, sharp, the way worn cloth holds them: a dark line and a lit lip
+    cr = crumple(nb, uv)
+    col = nb.mix(M("MULTIPLY", cr[0], 0.55), col, lin(dirt))
+    col = nb.mix(M("MULTIPLY", cr[1], 0.30 * crest), col, lin(worn))
     # seams: a pressed groove, the lap's pale rubbed lip on one side, two rows of stitches
     d = M("ABSOLUTE", seam)
     groove = M("SUBTRACT", 1.0, S(d, 0.3, 1.3))
@@ -54,7 +76,39 @@ def sleeve(mat, albedo="#2b2a2a", worn="#746c62", dirt="#0f0d0b", rough=0.80, cr
     col = nb.mix(M("MULTIPLY", th, 0.30), col, lin("#8f826f"))
     h = M("ADD", M("MULTIPLY", M("SUBTRACT", lum, 1.0), 0.00006), M("ADD", M("MULTIPLY", grid, 0.00005), M("MULTIPLY", n3, 0.00012)))
     h = M("ADD", h, M("ADD", M("MULTIPLY", groove, -0.0011), M("ADD", M("MULTIPLY", M("SUBTRACT", 1.0, S(seam, 7.0, 10.0)), M("MULTIPLY", S(seam, 0.0, 1.0), 0.0006)), M("MULTIPLY", th, 0.00025))))
-    p = K.principled(nb, base=col, rough=M("SUBTRACT", rough, M("MULTIPLY", w, 0.05)), spec=0.30, sheen=sheen, sheen_rough=0.45, normal=nb.bump(h))
+    h = M("ADD", h, cr[2])
+    p = K.principled(nb, base=col, rough=M("SUBTRACT", rough, M("MULTIPLY", w, 0.05)), spec=0.22, sheen=sheen, sheen_rough=0.45, normal=nb.bump(h))
+    K.output(nb, p.outputs[0])
+    mat.diffuse_color = tuple(lin(albedo)) + (1.0,)
+    return mat
+
+
+def fleece(mat, albedo="#40382d", pale="#6d6252", dirt="#070605", rough=0.92):
+    """The scarf: a soft washed knit, olive-grey, dark in the creases, brushed pale on the folds; a hem stitched along the rim
+    (`rim`, mm from the rolled edge)."""
+    nb = K.new_tree(mat)
+    M, S = nb.math, nb.smoothstep
+    uv = nb.uv("UV.Real")
+    rel, rim = nb.attr("relief"), nb.attr("rim")
+    n1 = nb.noise_signed(uv, 14.0, 4.0, 0.6)
+    n2 = nb.noise_signed(uv, 60.0, 4.0, 0.65)
+    n3 = nb.noise_signed(uv, 420.0, 3.0, 0.7)
+    twill = M("SINE", M("MULTIPLY", M("ADD", nb.separate(uv)[0], M("MULTIPLY", nb.separate(uv)[1], 0.7)), 2 * 3.14159 / 0.0021))
+    var = M("ADD", 1.0, M("ADD", M("MULTIPLY", n1, 0.22), M("ADD", M("MULTIPLY", n2, 0.18), M("ADD", M("MULTIPLY", n3, 0.16), M("MULTIPLY", twill, 0.10)))))
+    col = nb.vmath("SCALE", lin(albedo), scale=M("MAXIMUM", var, 0.2))
+    w = M("MULTIPLY", S(M("ADD", rel, M("MULTIPLY", n2, 1.6)), 0.5, 6.5), 0.55)
+    col = nb.mix(w, col, lin(pale))
+    ao = nb.node("ShaderNodeAmbientOcclusion", samples=8, inside=False, only_local=False, inputs={"Distance": 0.030}).outputs["AO"]
+    v = M("ADD", M("MULTIPLY", S(M("MULTIPLY", rel, -1.0), 0.0, 3.4), 0.95), M("MULTIPLY", S(M("SUBTRACT", 1.0, ao), 0.18, 0.7), 0.8), clamp=True)
+    col = nb.mix(M("MULTIPLY", v, 0.90), col, lin(dirt))
+    d = M("ABSOLUTE", M("SUBTRACT", rim, 11.0))
+    groove = M("SUBTRACT", 1.0, S(d, 0.6, 2.0))
+    col = nb.mix(M("MULTIPLY", groove, 0.55), col, lin(dirt))
+    h = M("ADD", M("MULTIPLY", n3, 0.00022), M("ADD", M("MULTIPLY", twill, 0.00005), M("MULTIPLY", groove, -0.0010)))
+    cr = crumple(nb, uv, 0.8)
+    col = nb.mix(M("MULTIPLY", cr[0], 0.40), col, lin(dirt))
+    h = M("ADD", h, cr[2])
+    p = K.principled(nb, base=col, rough=rough, spec=0.2, sheen=0.12, sheen_rough=0.5, normal=nb.bump(h))
     K.output(nb, p.outputs[0])
     mat.diffuse_color = tuple(lin(albedo)) + (1.0,)
     return mat

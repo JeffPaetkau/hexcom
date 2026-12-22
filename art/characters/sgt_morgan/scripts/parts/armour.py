@@ -29,6 +29,7 @@ from lib import gear_hardware as GH  # noqa: E402
 import arm_plates as AP  # noqa: E402
 import plate_kit as PK  # noqa: E402
 import armour_mat as MATS  # noqa: E402
+import armour_paint as PT  # noqa: E402
 import shirt_sleeves as SLV  # noqa: E402
 
 PART, TAG = "Armour", os.environ.get("SGT_ARMOUR_TAG", "armour")     # armour_dev: work in progress, outside the shared cache
@@ -99,7 +100,7 @@ def main(render=True):
 
     # 2026-12-22: the arms' plates and wraps, laid out from the drawing on the hero-posed arm (arm_plates.py)
     views = PK.hero_views(rig)
-    AM = MATS.build()
+    AM = MATS.build(img=PT.build())
     parts, out["drawn_depth_gave_mm"] = AP.build_upper(coll, AM, rig, list(clothing["shirt"].all_objects), views)
     rigid += parts
     wraps = AP.build_wraps(coll, AM, under_a)

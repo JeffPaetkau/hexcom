@@ -641,3 +641,26 @@ Picture: `renders/armour/2026-12-22_arms_ref_before_after.png` (reference, befor
    low behind there is an open gap under the caps' lower lips.
 9. Not exported: plain node trees with AO nodes and attributes, as the carrier's. 41 pieces on the left arm, 33 on the right, 236,000 faces with the
    knees: join and thin them for the game.
+
+## 16. 2026-12-22, evening: the paint, the emblem and the knee caps for the still
+
+Judged in the hangar through the reference's own camera (`scripts/scene/`), after the lamps were solved on his skin.
+- **`armour_mat.plate` rewritten.** The first version drew an even gold line round every edge and an even greenish tan between. Now
+  gunmetal and brown-tan mix in large areas, grime pools over them, and an edge is rubbed only in runs of a few centimetres, thin,
+  brightest at the lip. The backs and the walls of every plate count as recesses (`cav`), so undersides go near black.
+- **`armour_paint.py`: wear read off the reference.** The arm crops and the knee close-ups, flattened plate by plate (each divided by
+  its own broad shading), in one atlas for `UV.Paint`, multiplied in at 0.6-0.75. The upper arms' plates know their drawn pixel
+  (`View.px`); the guards and knee caps are laid on theirs by a few correspondences (`FORE`, `KNEE`).
+- **The knee cap's boss** is modelled corner by corner from the drawing (`build_knee`, pixels of `zoom_armour_lknee_x8.png` with
+  heights): a dark face 30 mm high, a steep top facet that takes the light, a sloping lower face with the slot. The frame has its own
+  browner paint (`knee_rim`).
+- **The emblem**: a dark matt field (specular down, so the cool lamp no longer washes it out) and an off-white mark in five worn
+  strokes.
+
+Still wrong, seen in the still (`renders/scene/still_arms*.png`):
+1. His left cap's outer face and arm plate are up to 1.6 x too bright where the cool lamp grazes them, and the cap's front about 0.8 x:
+   one paint cannot give both; the drawn front flank is lit and ours is turned away.
+2. The guards' light and dark patches are larger and softer than the drawn scratches and panel lines.
+3. The left knee sits higher than drawn (the accepted thigh length), so its cap covers less shin; the lower slot of the boss is lost
+   where it crosses the face's edge, and the frame's lower corners hide under the boss.
+4. The pixel layout of the guards is by a cylinder's rule, good to about a centimetre: the drawn panel lines do not fall on ours.

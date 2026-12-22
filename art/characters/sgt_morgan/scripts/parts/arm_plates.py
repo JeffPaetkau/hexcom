@@ -13,6 +13,7 @@ import common as C
 import gear_common as G
 import carrier_kit as K
 import plate_kit as PK
+import armour_paint as AP
 
 # where the shoulder and elbow joints lay (crop pixels, depth mm) in the pose the corners were read against
 AUTHORED = {"L": ((183.1, 214.6, 0.0), (358.8, 818.8, 196.8)), "R": ((520.5, 71.1, 0.0), (202.3, 722.5, 52.1))}
@@ -125,7 +126,7 @@ def build_left(coll, M, trees, info, views):
     F.plate(f"{n}.Panel", F.uv(c + (pn - c) * 0.95), 1.7, M["emblem"], chamfer=(1.1, 1.0), corner=4.0, crease=False)
     for k, q in enumerate(([(385, 160), (392, 166), (419, 204), (440, 255), (443, 272), (436, 266), (409, 214)],
                            [(416, 160), (424, 158), (431, 166), (425, 200), (414, 226), (399, 252), (402, 232), (413, 204)],
-                           [(424, 222), (433, 238), (441, 252), (430, 250), (420, 233)])):
+                           [(422, 214), (430, 222), (436, 238), (441, 254), (437, 256), (427, 246), (418, 228)], [(398, 176), (404, 172), (410, 180), (407, 190)], [(404, 236), (412, 230), (416, 240), (408, 252)])):
         F.plate(f"{n}.Mark.{k + 1}", F.uv(q), 0.45, M["mark"], chamfer=(0.3, 0.3), step=1.2, spacing=2.5, crease=False, raster=False)
     a = F.uv([(287, 150), (317, 148)])
     bolt(F, f"{n}.Bolt.1", a[0], 5.0, 2.2, M["steel"])
@@ -232,7 +233,11 @@ def build_upper(coll, M, rig, shirt, views):
         fs = fn(coll, M, sleeve_trees(rig, shirt, f"upperarm01.{side}", side), info, views)
         for F in fs:
             F.cavity()
-        out += [(o, f"upperarm01.{side}") for o in coll.objects if o not in before]
+        new = [o for o in coll.objects if o not in before]
+        for o in new:                                        # every corner knows its pixel in the drawing
+            V = np.array([tuple(v.co) for v in o.data.vertices]) * 1000.0
+            AP.set_uv(o, AP.to_uv(side, fs[0].view.px(V)[:, :2]))
+        out += [(o, f"upperarm01.{side}") for o in new]
     return out, info
 
 
@@ -414,7 +419,12 @@ def build_guard(side, coll, M, trees, views, info):
     bolt(F, f"{N}.Bolt.3", (U(88), W(230)), 3.4, 1.8, M["steel"])
     bolt(F, f"{N}.Bolt.4", (U(60), W(104)), 2.6, 1.5, M["steel"], socket=False)
     F.cavity()
-    return [(o[0], f"lowerarm01.{side}") for o in F.made] + [(o, f"lowerarm01.{side}") for o in coll.objects if o.name.startswith(f"{N}.Bolt")]
+    out = [o[0] for o in F.made] + [o for o in coll.objects if o.name.startswith(f"{N}.Bolt")]
+    f = AP.fore_uv(side)
+    for o in out:
+        V = np.array([tuple(v.co) for v in o.data.vertices]) * 1000.0 - el
+        AP.set_uv(o, f(np.degrees(np.arctan2(V @ e1, V @ e0)), V @ d))
+    return [(o, f"lowerarm01.{side}") for o in out]
 
 
 def tube_field(side, bd, body, rig, coll, name, th0=0.0, g=2.0, lift=0.4):
@@ -533,11 +543,50 @@ def build_knee(side, coll, M, surf, sgn):
     frame = [(-42, 80), (32, 85), (57, 66), (66, 36), (64, -30), (54, -66), (26, -84), (-22, -85), (-48, -60), (-51, -30), (-66, -4), (-66, 46)]
     cuts = [([(-20, 73), (22, 75), (23, 70), (-20, 68)], 2.6), (PK.slot((55.5, 30), 14, 4.2, -8), 2.6), (PK.slot((57, 8), 9, 4.2), 2.6), (PK.slot((56.5, -16), 17, 3.6, 3), 2.6),
             (PK.slot((-57, 24), 9, 4.0, 0), 2.6), (PK.slot((45, -58), 9, 5.0, -20), 2.6), (PK.slot((-38, -58), 9, 5.0, 25), 2.6)]
-    F.plate(f"{n}.Frame", frame, 6.0, M["knee"], chamfer=(3.4, 3.2), corner=2.5, under=7.0, cuts=cuts, crease=False)
-    boss = [(-36, 63), (32, 66), (52, 48), (56, -34), (42, -74), (-16, -76), (-38, -52), (-42, -20), (-52, 4), (-52, 40)]
-    F.plate(f"{n}.Boss", boss, 18.0, M["knee"], chamfer=(22.0, 16.5), mitre=True, crease=False, spacing=4.0, crease_wear=1.0,
-            cuts=[([(0, -65), (24, -64), (23, -60), (1, -61)], 1.8)])
+    F.plate(f"{n}.Frame", frame, 6.0, M["knee_rim"], chamfer=(3.4, 3.2), corner=2.5, under=7.0, cuts=cuts, crease=False)
+    # the boss, corner by corner from the drawing (pixels of ref/zoom_armour_lknee_x8.png, height mm): a narrow dark face high
+    # over a steep top facet that takes the light, long side facets, a lower face with a slot
+    out = [((158, 252), 3), ((408, 186), 3), ((528, 268), 3), ((550, 560), 3), ((524, 744), 4), ((346, 788), 4), ((226, 640), 3), ((128, 345), 3)]
+    inn = [((250, 356), 30), ((428, 312), 30), ((478, 585), 27), ((500, 716), 22), ((338, 752), 22), ((302, 628), 27)]
+    to = AP.knee_place()
+
+    def cap_uv(q):
+        q = np.array(q, float) * 0.625 - [250.0, 275.0]
+        return to(q)
+    pt = cap_uv([p for p, _h in out + inn])
+    hh = np.array([h for _p, h in out + inn], float)
+    tri = [(0, 1, 9), (0, 9, 8), (1, 2, 9), (2, 3, 10), (2, 10, 9), (3, 4, 11), (3, 11, 10), (4, 5, 12), (4, 12, 11), (5, 6, 13), (5, 13, 12), (6, 7, 8), (6, 8, 13), (7, 0, 8),
+           (8, 9, 10), (8, 10, 13), (13, 10, 11), (13, 11, 12)]
+
+    def rise(a, b):
+        q = np.column_stack([a, b])
+        h = np.full(len(q), -1e9)
+        for t in tri:
+            A3 = np.column_stack([pt[list(t)], np.ones(3)])
+            w = np.linalg.solve(A3.T, np.column_stack([q, np.ones(len(q))]).T).T
+            ok = (w > -0.02).all(1)
+            h[ok] = np.maximum(h[ok], (w[ok] @ hh[list(t)]))
+        return np.where(h < 0, 3.0, h) - 3.0
+    F.creases = [pt[[a, b]] for a, b in ((0, 8), (1, 9), (2, 9), (3, 10), (4, 11), (5, 12), (6, 13), (7, 8), (8, 9), (9, 10), (10, 11), (11, 12), (12, 13), (13, 8), (13, 10))]
+    F.max_wall = 40.0
+    F.plate(f"{n}.Boss", pt[:8], 4.5, M["knee"], chamfer=(1.6, 1.4), spacing=4.0, crease_wear=0.8, crease_r=0.8, hfun=rise,
+            cuts=[(cap_uv([(378, 716), (478, 692), (481, 709), (382, 733)]), 2.4)], sharp=14.0)
     for k, q in enumerate(((-50, 62), (46, 70), (-34, -76), (58, 50))):
         bolt(F, f"{n}.Bolt.{k + 1}", q, 2.8, 1.6, M["steel"])
     F.cavity()
-    return [o for o in coll.objects if o not in before]
+    f = AP.knee_uv(side)
+    new = [o for o in coll.objects if o not in before]
+    from mathutils.kdtree import KDTree
+    kd = KDTree(S.shape[0] * S.shape[1])
+    for i, q in enumerate(S.reshape(-1, 3)):
+        kd.insert(q, i)
+    kd.balance()
+    g2 = np.column_stack([A.ravel(), B.ravel()])
+    for o in new:
+        V = np.array([tuple(v.co) for v in o.data.vertices]) * 1000.0
+        uv_ = np.array([g2[kd.find(q)[1]] for q in V])
+        for m_, anc, u_, v_, _h in F.made:
+            if m_ is o:
+                uv_ = np.column_stack([F._bil(np.tile(us, (len(vs), 1)), u_, v_), F._bil(np.tile(vs[:, None], (1, len(us))), u_, v_)])
+        AP.set_uv(o, f(uv_))
+    return new

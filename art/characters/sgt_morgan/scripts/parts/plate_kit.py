@@ -416,7 +416,7 @@ class PlateField(K.Field):
             ala.append(al[i])
             uv2.append((A[i][0] + 0.7 * (ht[i] - hb), A[i][1] + 0.7 * (ht[i] - hb)))
             anc.append(Bp[i])
-            cv_.append(max(0.35, cav))
+            cv_.append(max(0.75, cav))
         for i, j in bnd:
             faces.append((j, i, low[i], low[j]))
         if under is not None:
@@ -433,7 +433,7 @@ class PlateField(K.Field):
                 ala.append(0.0)
                 uv2.append(tuple(A[i]))
                 anc.append(Bp[i])
-                cv_.append(0.8)
+                cv_.append(1.0)
             faces += [tuple(off[i] for i in f[::-1]) for f in F]
         verts = np.array(verts)
         f0 = np.array([verts[list(f)][:3] for f in F])
