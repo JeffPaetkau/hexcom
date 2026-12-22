@@ -125,3 +125,6 @@ grade, the blind critic loop in `eval/critic/`); `scripts/tools/` (the Blender s
    Same prompts (`scripts/eval/critic/prompts/`), same blindness, same tally. If ChatGPT cannot take a round, Opus runs
    C2 and the tally notes the substitution. Round 11 is a new baseline: scores shift with the model, so compare across
    the switch with care. Rounds 9-10 ran C1-C3 on Opus, with ChatGPT as an extra critic, G1.
+8. **The head is the scan head** (Jeff, 2026-12-22: "get something even half decent then we can move on"). A scanned-face
+   model fitted to R001 and the reference, with the pictures projected as its skin: `scripts/parts/scanhead/scanhead.md`.
+   Its lesson applies to every part: real geometry first, then evenly lit pictures of the part projected on.
