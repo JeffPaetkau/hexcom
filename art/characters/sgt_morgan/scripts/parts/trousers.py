@@ -7,8 +7,13 @@ Round 10 (trousers.md section 10): the hem is no longer bloused. The lower legs 
 boots' sections, with a firm goal on the seat's bridge over the cleft and stiffer bending (SIM10). The hem takes the boot
 upper's weights (boot_weights). --blouse rebuilds round 9's bloused cuff.
 
-  "$SGT_BLENDER" -b --python scripts/parts/trousers.py [-- --no-render] [--no-sim] [--blouse]
-  -> cache/parts/trousers.blend (Part.Trousers: Trousers.Shell, Trousers.{L,R}.Pocket.*),
+Round 15 (2026-12-22, trousers.md section 12, the default now): no solver. A snug cut round the skin and the real boots
+(FORM, build15) carries folds authored one by one (trousers_folds.py), then the seams, the knee sleeve's bound edge and the
+stitching (seams15). The weights are taken on the smooth cut and the vertices moved afterwards, so a fold rides its bone
+whole. --drape rebuilds round 10's solve.
+
+  "$SGT_BLENDER" -b --python scripts/parts/trousers.py [-- --no-render] [--drape | --blouse] [--no-sim]
+  -> cache/parts/trousers.blend (Part.Trousers: Trousers.Shell, Trousers.{L,R}.Pocket.*, .Seams, .Stitches),
      cache/parts/trousers.json (measurements, ease, clearance), renders/trousers/*.png,
      cache/cloth/trousers_<hash>.npz (the solve, reused while its inputs are unchanged)
 
@@ -37,6 +42,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cloth as K  # noqa: E402
 import common as C  # noqa: E402
+import trousers_folds as TF  # noqa: E402
 
 PART, TAG = "Trousers", "trousers"
 
@@ -53,11 +59,12 @@ POCKETS = {
     # round 10 (m28): the pocket's top stood 28 mm above round 10's smaller knee cap (cap 132 x 176, centre 12 below
     # the joint) as a plain black band; now 6 mm above the cap's top, the bottom where it was (the drawn dark rim
     # under the cap)
-    "Knee": {"theta": 0.0, "dz": -19.0, "w": 88.0, "h": 101.0, "depth": 17.0, "edge": 26.0, "mat": "knee"},
+    "Knee": {"theta": 0.0, "dz": -14.0, "w": 80.0, "h": 96.0, "depth": 17.0, "edge": 38.0, "mat": "knee"},
     "Cargo": {"theta": 68.0, "z": 792.0, "w": 100.0, "h": 95.0, "depth": 22.0, "edge": 7.0, "tilt": -6.0},
     "CargoFlap": {"theta": 68.0, "z": 866.0, "w": 106.0, "h": 36.0, "depth": 27.0, "edge": 4.0, "tilt": -6.0},
-    "Calf": {"theta": 96.0, "z": 335.0, "w": 42.0, "h": 72.0, "depth": 11.0, "edge": 5.0},
-    "CalfFlap": {"theta": 96.0, "z": 394.0, "w": 46.0, "h": 23.0, "depth": 14.0, "edge": 3.5},
+    # round 15: the drawn calf pocket is a long narrow strip down the outside (hero x 935-957, y 668-752), not a pillow
+    "Calf": {"theta": 92.0, "z": 372.0, "w": 25.0, "h": 86.0, "depth": 6.0, "edge": 4.0},
+    "CalfFlap": {"theta": 92.0, "z": 452.0, "w": 27.0, "h": 15.0, "depth": 8.5, "edge": 3.0},
 }
 # Round 9: the cut as a signed distance field (cut_field), mm. Per slice the hull of the skin's section grown by the
 # ease: above the crotch one hull round the whole section (whole_ease, more behind: seat_back), below it one per
@@ -138,15 +145,27 @@ MATERIALS = {
     # first table (#53514d, dust 1.5) rendered too bright: legs_knees median 0.85, the hems over the boots 0.54; at
     # #4a4845 / 1.25 legs_knees 1.04, p90 1.40, b/g 0.95 against 0.86 (too cool), so the base is warmed to #4c4843.
     "Trousers.Mat.Camo": ("NYCO.Ripstop.Camo", "Camo",
-                          {"albedo_hex": "#4c4843", "print__contrast": 0.8, "mottle__amount": 0.10,
-                           "dust__amount": 1.25, "dust__noise_mm": 170.0, "dust__thin": "#85725a", "dust__thick": "#a08a6c",
+                          # Round 15 (judged beside the drawing in the hero light with the front fill): a darker, more neutral
+                          # base than round 10's brown (then #211f1d in the hangar's own lamps, 15b); the tan is dust alone, laid by dust_zones in patches on the panels and
+                          # crests (amount 2 because the zones now carry most of the pattern). A print contrast of 1.6 to 2.4
+                          # was tried: it lifts the painted ripstop lines with the blotches and reads as denim.
+                          {"albedo_hex": "#211f1d", "print__contrast": 1.0, "mottle__amount": 0.12,
+                           "dust__amount": 2.0, "dust__up_low": -1.6, "dust__noise_mm": 170.0, "dust__thin": "#837666", "dust__thick": "#b2a38c",
                            "ripstop__grid_mm": 5.0, "ripstop__height_mm": 0.012, "ripstop__rough_add": -0.015,
-                           "abrade__hex": "#57503f", "abrade__share": 0.32, "rub__hex": "#544c40",
-                           "normal__strength": 0.06}),
+                           "abrade__hex": "#6a6254", "abrade__share": 0.2, "rub__hex": "#544c40",
+                           "grime__amount": 0.9, "normal__strength": 0.10}),
+    "Trousers.Mat.Thread": ("Thread.Bonded.Black", "Thread", {}),
     "Trousers.Mat.KneePocket": ("Cordura.500D.Black", "KneePocket",
                                 {"wear": "cloth.thigh", "dust__amount": 0.8, "dust__up_low": -0.4,
                                  "dust__up_high": 0.9, "dust__up_power": 1.0}),
 }
+
+
+# Round 15: where the dust lies (dust_zones): its share on the inside of the legs, the film between the patches, the
+# patches' size, and how far the creases are cleared of it
+DUST = {"inner": 0.4, "film": 0.3, "patch_mm": 105.0, "crease": 0.85, "seam": 0.6, "shin": 0.45, "thigh": 0.17,
+        "crest_shin": 0.5, "crest_thigh": 0.5, "panel": 0.95, "band": 1.0, "left": 0.48, "right": 1.6,
+        "left_crest": 0.55}
 
 
 def dust_zones(ob):
@@ -163,6 +182,45 @@ def dust_zones(ob):
     # the evened profile is written as one mask on the shin's full weight)
     prof = np.maximum.reduce([1.0 - s(380.0, 560.0), 0.9 * s(380.0, 480.0) * (1.0 - s(560.0, 660.0)),
                               0.8 * s(560.0, 680.0) * (1.0 - s(820.0, 900.0)), 0.45 * s(820.0, 900.0)])
+    # round 15: the drawn dust sits on the front panels, over the knees and on the outsides, and leaves the insides of the
+    # legs near-black: the zone falls to `inner` toward the inside of each leg
+    th = np.zeros(len(z))
+    low = z < 890.0
+    for leg, sg in (("L", 1.0), ("R", -1.0)):
+        m = np.nonzero(low & (np.sign(V[:, 0]) == sg))[0]
+        if len(m):
+            zz = np.unique(np.round(z[m]))
+            ax = np.array([axis_xy(leg, q) for q in zz])
+            a = np.column_stack([np.interp(z[m], zz, ax[:, i]) for i in (0, 1)])
+            th[m] = np.degrees(np.arctan2((V[m, 0] - a[:, 0]) * sg, -(V[m, 1] - a[:, 1])))
+    inner = np.where(low, smoothstep(-20.0, -62.0, th) * smoothstep(-178.0, -150.0, th), 0.0)
+    prof = prof * (1.0 - (1.0 - DUST["inner"]) * inner)
+    # round 15b: judged in the hangar's own light, which is frontal and flat, so the folds must be painted as the drawing has
+    # them: near-black cloth, tan worn on the thin crests, and the tan panels over and under the knee pads
+    n = TF.value_noise(V, DUST["patch_mm"], 31) + 0.5 * TF.value_noise(V, DUST["patch_mm"] / 2.6, 32)
+    patch = DUST["film"] + (1.0 - DUST["film"]) * smoothstep(-0.25, 0.45, n)
+    if ob.name.endswith(".Seams"):
+        valley, crest = np.full(len(V), DUST["seam"]), np.zeros(len(V))
+    else:
+        E = np.array([tuple(e.vertices) for e in ob.data.edges], int)
+        F = [tuple(p.vertices) for p in ob.data.polygons]
+        N = C.vertex_normals(V, F)
+        lift = C.smooth_field(((V - C.smooth_field(V, E, iters=40, lam=0.5)) * N).sum(1)[:, None], E, iters=2, lam=0.5)[:, 0]
+        valley = 1.0 - DUST["crease"] * (1.0 - smoothstep(-1.4, 0.5, lift))
+        crest = smoothstep(0.5, 2.0, lift) * (0.45 + 0.55 * smoothstep(-0.4, 0.5, TF.value_noise(V, 33.0, 35)))
+    panel = smoothstep(-19.0, -14.0, th) * (1.0 - smoothstep(34.0, 39.0, th)) * (1.0 - smoothstep(392.0, 402.0, z))
+    band = (smoothstep(596.0, 612.0, z) * (1.0 - smoothstep(692.0, 712.0, z)) * smoothstep(-104.0, -74.0, th)
+            * (1.0 - smoothstep(75.0, 110.0, th)))
+    grime = 0.55 + 0.45 * smoothstep(-0.5, 0.4, n)
+    up = smoothstep(690.0, 730.0, z)
+    # the hangar's lamps favour his left leg more than the drawing does: the paint evens it
+    leg_k = np.where(V[:, 0] > 0, DUST["left"], DUST["right"])
+    cloth = (DUST["shin"] * leg_k * (1.0 - up) + DUST["thigh"] * leg_k * up) * (1.0 - (1.0 - DUST["inner"]) * inner) * patch
+    rub = (DUST["crest_shin"] * (1.0 - up) + DUST["crest_thigh"] * up) * crest * np.where(V[:, 0] > 0, DUST["left_crest"], 1.0)
+    prof = np.clip(np.maximum(cloth, np.maximum(DUST["panel"] * panel * leg_k * grime, DUST["band"] * band * (0.6 + 0.4 * grime))) * valley + rub, 0.0, 1.0)
+    if ob.name.endswith(".Seams"):                    # the binding along the knee sleeve's V catches the light in the drawing
+        leg = "L" if ".L." in ob.name else "R"
+        prof = np.maximum(prof, 0.85 * (np.abs(TF.in_sleeve(leg, th, z)) < 7.0) * (z < 480.0))
     zones = {"shin": prof * side}
     return M.wear_zones(ob, "cloth.thigh", zones)
 
@@ -612,6 +670,264 @@ def drape10(V, F, E, bd, bvh0, boots):
     return Vs, F
 
 
+# Round 15 (2026-12-22, trousers.md section 12): the folds authored one by one (trousers_folds.FOLDS) on the cut, instead of
+# the solver's. The cut is a snug envelope (the drawing's outline through its notches): the tube hugs the boot at `gap`,
+# the hem plane at z_back / z_front; the mesh is `cell` mm, halved below `fine_below`, where the rolls are.
+FORM = {"gap": 6.0, "flare": 12.0, "z_back": 143.0, "z_front": 169.0, "cell": 6.0, "fine_below": 625.0, "clear_skin": 3.5,
+        "clear_boot": 2.0, "sleeve_step": 4.0, "strap_press": 0.12, "strap_puff": 3.5}
+
+
+def refine_below(V, F, z):
+    """Split every face whose vertices all lie below z in four (Blender's grid fill keeps quads; the border's faces take
+    the odd vertices)."""
+    import bmesh
+    bm = C.arrays_to_bm(V, F)
+    ed = [e for e in bm.edges if e.verts[0].co.z < z and e.verts[1].co.z < z]
+    bmesh.ops.subdivide_edges(bm, edges=ed, cuts=1, use_grid_fill=True)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    out = C.bm_to_arrays(bm)
+    bm.free()
+    return out
+
+
+def shell_sampler(V, F):
+    """on_shell(leg, theta, z) -> (point, outward normal) of the smooth shell, by a ray from the leg's bone axis."""
+    from mathutils import Vector
+    bvh = C.bvh_from(V, F)
+    N = C.vertex_normals(V, F)
+    memo = {}
+
+    def on_shell(leg, th, z):
+        key = (leg, round(th, 1), round(z, 1))
+        if key not in memo:
+            sg = 1.0 if leg == "L" else -1.0
+            a = axis_xy(leg, z)
+            t = math.radians(th)
+            d = Vector((sg * math.sin(t), -math.cos(t), 0.0))
+            h = bvh.ray_cast(Vector((a[0], a[1], z)), d, 400.0)
+            if h[0] is None or h[0][0] * sg < -15.0:       # above the crotch a medial ray runs on to the other leg's far side
+                memo[key] = None
+            else:
+                n = N[list(F[h[2]])].mean(0)
+                memo[key] = (np.array(h[0]), n / np.linalg.norm(n))
+        return memo[key]
+    return on_shell
+
+
+class OnFolds:
+    """Points of the smooth cut carried onto the folded shell (the same mesh, moved): seams, bindings and stitches are laid
+    out on the cut and ride the folds. Every made object keeps its place on the cut for the weights (bind_folded)."""
+
+    def __init__(self, Vb, V, F):
+        self.Vb, self.V, self.F = Vb, V, F
+        self.bvh = C.bvh_from(Vb, F)
+        E = C.edges_of(F)
+        n = C.smooth_field(C.vertex_normals(V, F), E, iters=2, lam=0.5)
+        self.N = n / np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None]
+
+    def carry(self, P):
+        """(points on the cut, points on the folds, normals there) for points P near the cut."""
+        from mathutils import Vector
+        A, B, M = [], [], []
+        for p in P:
+            loc, _n, i, _d = self.bvh.find_nearest(Vector(p))
+            q = np.array(loc)
+            f = self.F[i]
+            best = None
+            for t in ([(f[0], f[1], f[2])] + ([(f[0], f[2], f[3])] if len(f) > 3 else [])):
+                a, b, c = self.Vb[list(t)]
+                v0, v1, v2 = b - a, c - a, q - a
+                d00, d01, d11, d20, d21 = v0 @ v0, v0 @ v1, v1 @ v1, v2 @ v0, v2 @ v1
+                de = max(d00 * d11 - d01 * d01, 1e-12)
+                v, w = (d11 * d20 - d01 * d21) / de, (d00 * d21 - d01 * d20) / de
+                g = np.clip([1 - v - w, v, w], 0, None)
+                if best is None or min(1 - v - w, v, w) > best[0]:
+                    best = (min(1 - v - w, v, w), t, g / g.sum())
+            _m, t, g = best
+            A.append(q)
+            B.append(g @ self.V[list(t)])
+            M.append(g @ self.N[list(t)])
+        return np.array(A), np.array(B), np.array(M)
+
+    def line(self, on, leg, pts, step=3.0, straight=False):
+        """The line's points on the cut and its unit across direction."""
+        S = (TF.polyline if straight else TF.spline)([(a, b, 0.0) for a, b in pts], step)
+        R = [on(leg, th, z) for th, z, _ in S]
+        R = [r for r in R if r is not None]
+        P, N = np.array([r[0] for r in R]), TF._along(np.array([r[1] for r in R]), 3.0)
+        T = TF._along(np.gradient(P, axis=0), 2.0)
+        U = np.cross(N, T)
+        return P, U / np.maximum(np.linalg.norm(U, axis=1), 1e-9)[:, None]
+
+    def ribbon(self, P, U, width, height):
+        """A raised strip along the line: a flat-felled seam or a binding. Returns V on the folds, V on the cut, F."""
+        cols = [(-0.5, -0.6), (-0.42, 0.8), (-0.15, 1.0), (0.15, 1.0), (0.42, 0.8), (0.5, -0.6)]
+        X = np.concatenate([P + U * (o * width) for o, _ in cols])
+        A, B, M = self.carry(X)
+        n = len(P)
+        h = np.repeat([k * height for _, k in cols], n)
+        B = B + M * h[:, None]
+        F = [(c * n + i, c * n + i + 1, (c + 1) * n + i + 1, (c + 1) * n + i) for c in range(len(cols) - 1) for i in range(n - 1)]
+        a, b, c_ = B[F[len(F) // 2][0]], B[F[len(F) // 2][1]], B[F[len(F) // 2][3]]
+        if np.cross(b - a, c_ - a) @ M[F[len(F) // 2][0]] < 0:
+            F = [tuple(reversed(f)) for f in F]
+        return B, A, F
+
+    def stitches(self, P, U, off, lift, pitch=3.4, length=2.3, w=0.36):
+        """A row of thread stitches `off` mm across from the line: short four-sided dashes, `lift` mm proud."""
+        L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
+        at = lambda s, X: np.column_stack([np.interp(s, L, X[:, i]) for i in range(3)])   # noqa: E731
+        s0 = np.arange(1.0, L[-1] - length, pitch)
+        ks = np.concatenate([s0, s0 + length / 2, s0 + length])
+        A, B, M = self.carry(at(ks, P) + at(ks, U) * off)
+        n = len(s0)
+        T = B[2 * n:] - B[:n]
+        T /= np.maximum(np.linalg.norm(T, axis=1), 1e-9)[:, None]
+        Va, Vc, F = [], [], []
+        for k, (r, up) in enumerate(((0.55, -0.35), (1.0, 0.25), (0.55, -0.35))):
+            sl = slice(k * n, (k + 1) * n)
+            S_ = np.cross(T, M[sl])
+            c = B[sl] + M[sl] * (lift + up * w)
+            for du, dv in ((-1, 0), (0, 1), (1, 0), (0, -1)):
+                Va.append(c + S_ * (du * w * r) + M[sl] * (dv * w * r))
+                Vc.append(A[sl])
+        for k in range(2):
+            for q in range(4):
+                for i in range(n):
+                    a, b = (4 * k + q) * n + i, (4 * k + (q + 1) % 4) * n + i
+                    F.append((a, b, b + 4 * n, a + 4 * n))
+        return np.concatenate(Va), np.concatenate(Vc), F
+
+
+def merge(parts):
+    V, A, F, n = [], [], [], 0
+    for v, a, f in parts:
+        V.append(v)
+        A.append(a)
+        F += [tuple(i + n for i in q) for q in f]
+        n += len(v)
+    return np.concatenate(V), np.concatenate(A), F
+
+
+def seams15(Vb, V, F, coll, mats):
+    """The seams, the knee sleeve's bound edges and the hem's stitching (TF.SEAMS, TF.SLEEVE) as strips and thread on the
+    folds: [(object, its vertices on the cut, on the folds)]."""
+    of, on = OnFolds(Vb, V, F), shell_sampler(Vb, F)
+    made = []
+    for leg in ("L", "R"):
+        strips, thread = [], []
+        for sl, pts, w, h, rows in TF.SEAMS:
+            if sl != leg:
+                continue
+            P, U = of.line(on, leg, pts)
+            strips.append(of.ribbon(P, U, w, h))
+            thread += [of.stitches(P, U, o, h - 0.25) for o in rows]
+        for k, w in (("low", 7.0), ("top", 6.0)):
+            P, U = of.line(on, leg, TF.SLEEVE[leg][k], straight=k == "low")
+            strips.append(of.ribbon(P, U, w, 1.7 if k == "low" else 1.4))
+            thread.append(of.stitches(P, U, 0.0, 1.5 if k == "low" else 1.2))
+        # the hem: two rows of stitching 16 and 20 mm above the edge, all round
+        co, no = hem_plane()
+        zs = lambda th: hem_z(leg, th) + 15.0   # noqa: E731
+        P, U = of.line(on, leg, [(th, zs(th)) for th in range(-180, 181, 15)])
+        thread += [of.stitches(P, U, o, 0.1) for o in (-1.8, 1.8)]
+        for nm, parts, mat in (("Seams", strips, mats["camo"]), ("Stitches", thread, mats["thread"])):
+            v, a, f = merge(parts)
+            ob = C.mesh_object(f"Trousers.{leg}.{nm}", a, f, coll, mat=mat)
+            ob["sgt_clay"] = (0.52, 0.48, 0.42) if nm == "Seams" else (0.3, 0.3, 0.3)
+            made.append((ob, v))
+    return made
+
+
+def hem_z(leg, th):
+    """The hem edge's height (rest) at angle th of a leg."""
+    co, no = hem_plane()
+    a = axis_xy(leg, 150.0)
+    y = a[1] - 70.0 * math.cos(math.radians(th))
+    return co[2] - no[1] * (y - co[1]) / no[2]
+
+
+def strap_heights():
+    """The thigh straps' rest heights, read from belt.py's source (STRAPS_Z if it has one, else PLATFORM's "straps"): the
+    cloth is pressed flat under them. If the belt's straps move, rebuild the trousers after it."""
+    import re
+    src = open(os.path.join(C.SCRIPTS, "parts", "belt.py"), encoding="utf-8").read()
+    out = {}
+    m = re.search(r"^STRAPS_Z\s*=\s*\{(.*?)\}", src, re.M | re.S)
+    for leg in ("L", "R"):
+        q = (re.search(rf'"{leg}":\s*\(([^)]*)\)', m.group(1)) if m
+             else re.search(rf'"{leg}":\s*\{{[^}}]*?"straps":\s*\(([^)]*)\)', src, re.S))
+        out[leg] = [float(v) for v in q.group(1).split(",") if v.strip()] if q else []
+    return out
+
+
+def under_straps(V, D, N):
+    """Press the folds D flat under the thigh straps and let the cloth stand a little proud above and below them."""
+    zs = strap_heights()
+    D = D.copy()
+    puff = np.zeros(len(V))
+    for leg, sg in (("L", 1.0), ("R", -1.0)):
+        side = np.sign(V[:, 0]) == sg
+        for z in zs[leg]:
+            d = np.abs(V[:, 2] - z)
+            D *= np.where(side, FORM["strap_press"] + (1.0 - FORM["strap_press"]) * smoothstep(19.0, 36.0, d), 1.0)[:, None]
+            puff += np.where(side, np.exp(-((d - 37.0) / 9.0) ** 2), 0.0)
+    puff *= FORM["strap_puff"] * (0.6 + 0.6 * TF.value_noise(V, 55.0, 41))
+    C.say(TAG, f"thigh straps at z {zs}")
+    return D + N * puff[:, None]
+
+
+def build15(body, rig, folds=True):
+    """Round 15 (FORM, trousers_folds): returns (Vbind, V, F, bd, boots): the smooth cut the weights are taken on, the folded
+    shell on the same mesh. Binding the cut and then moving its vertices gives a fold's crest, trough and underside one
+    weight, so a posed or walking leg carries its folds whole instead of tearing them into spikes."""
+    bd = C.body_data(body)
+    bvh0 = C.skin_bvh(bd)
+    HEM.update(gap=FORM["gap"], z_back=FORM["z_back"], z_front=FORM["z_front"])
+    CUFF["flare"] = FORM["flare"]
+    CUT["cell"] = FORM["cell"]
+    boots = BootHulls()
+    field, origin, h = cut_field(bd, boots)
+    V, F = K.surface_nets(field, origin, h)
+    V, F = C.bisect(V, F, WAIST["co"], WAIST["no"], keep="below")
+    co, no = hem_plane()
+    V, F = C.bisect(V, F, co, no, keep="above")
+    V, F = largest_piece(V, F)
+    V, F = refine_below(V, F, FORM["fine_below"])
+    E = C.edges_of(F)
+    V = C.taubin(V, E, iters=30, lam=0.5, mu=-0.53, pin=C.boundary_verts(F, len(V)))
+    # the seat's carried hull stops 3 cells under the blend (cut_field) and leaves a fine step across the backs of the thighs,
+    # which the solver used to iron out: smoothed away here
+    step = CUT["blend"][0] - 3.0 * h
+    V = C.smooth_field(V, E, iters=40, lam=0.5, pin=(np.abs(V[:, 2] - step) > 34.0) | (V[:, 1] < -10.0))
+    V = C.push_out(V, bvh0, 4.0)
+    C.say(TAG, f"cut: {len(V)} verts, {len(F)} faces, cell {h} mm, halved below z {FORM['fine_below']:.0f}")
+    Vb = V.copy()
+    if folds:
+        # the knee sleeve lies under the shell: the shin and thigh cloth end over it (a 4 mm step)
+        for s, sg in (("L", 1.0), ("R", -1.0)):
+            m = np.nonzero((np.sign(V[:, 0]) == sg) & (V[:, 2] > 370.0) & (V[:, 2] < 640.0))[0]
+            a = np.array([axis_xy(s, z) for z in V[m, 2]])
+            d = V[m, :2] - a
+            th = np.degrees(np.arctan2(d[:, 0] * sg, -d[:, 1]))
+            k = smoothstep(-2.0, 5.0, TF.in_sleeve(s, th, V[m, 2])) * FORM["sleeve_step"]
+            V[m, :2] -= d / np.maximum(np.linalg.norm(d, axis=1), 1e-9)[:, None] * k[:, None]
+        N = C.smooth_field(C.vertex_normals(V, F), E, iters=10, lam=0.5)
+        N /= np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None]
+        on = shell_sampler(V, F)
+        D, _h = TF.displacement(V, N, on, TF.FOLDS)
+        D2, _h = TF.displacement(V + D, N, on, TF.small_folds())
+        D = D + D2 + TF.crumple(V, N)
+        D = under_straps(V, D, N)
+        V = V + D
+        V = C.taubin(V, E, iters=3, lam=0.4, mu=-0.42)
+        Vq, Fq = boots.mesh()
+        V = C.push_out(V, C.bvh_from(Vq, Fq), FORM["clear_boot"])
+        V = C.push_out(V, bvh0, FORM["clear_skin"])
+        C.say(TAG, f"folds: {len(TF.FOLDS)} authored, heights {_h.min():.1f} to {np.linalg.norm(D, axis=1).max():.1f} mm")
+    return Vb, V, F, bd, boots
+
+
 def seat_concavity(V, z_list=(1040.0, 1000.0, 960.0, 920.0, 890.0)):
     """Round 10 (m19, m32): how deep the cloth dips into the cleft from behind, per height (mm). For the shell's
     vertices in a 10 mm slab, in the slab's own frame (the principal axis of the section, so the posed pelvis's yaw
@@ -770,28 +1086,56 @@ def main():
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     body, rig = C.open_base()
     coll = C.part_collection(PART)
-    V, F, Vcut, bd, boots = build(body, rig, sim="--no-sim" not in args, blouse="--blouse" in args)
+    if "--blouse" in args or "--drape" in args:         # rounds 9 and 10, kept to compare
+        V, F, Vcut, bd, boots = build(body, rig, sim="--no-sim" not in args, blouse="--blouse" in args)
+        Vb = V
+    else:
+        Vb, V, F, bd, boots = build15(body, rig)
     mats = {"camo": C.flat_material("Trousers.Mat.Camo", COLOURS["camo"], 0.85),
-            "knee": C.flat_material("Trousers.Mat.KneePocket", COLOURS["knee"], 0.6)}
-    ob = C.mesh_object("Trousers.Shell", V, F, coll, mat=mats["camo"])
+            "knee": C.flat_material("Trousers.Mat.KneePocket", COLOURS["knee"], 0.6),
+            "thread": C.flat_material("Trousers.Mat.Thread", "#1d1c1a", 0.6)}
+    ob = C.mesh_object("Trousers.Shell", Vb, F, coll, mat=mats["camo"])
     ob["sgt_clay"] = (0.52, 0.48, 0.42)
     # round 9: the pockets lie on a smoothed copy of the draped shell (a bellows pocket is a stiff panel; laid on the
     # folds it crumpled with them)
-    Vsm = C.taubin(V, C.edges_of(F), iters=40, lam=0.5, mu=-0.53, pin=C.boundary_verts(F, len(V)))
+    Vsm = C.taubin(0.5 * V + 0.5 * Vb, C.edges_of(F), iters=40, lam=0.5, mu=-0.53, pin=C.boundary_verts(F, len(V)))
     pk = pockets(Vsm, F, coll, mats)
-    for o in [ob] + pk:
+    sm = []
+    if Vb is not V:
+        me = ob.data                                    # the sleeve's faces take the dark Cordura
+        me.materials.append(mats["knee"])
+        cen = np.array([Vb[list(f)].mean(0) for f in F])
+        idx = np.zeros(len(F), np.int32)
+        for s, sg in (("L", 1.0), ("R", -1.0)):
+            m = np.nonzero((np.sign(cen[:, 0]) == sg) & (cen[:, 2] > 370.0) & (cen[:, 2] < 640.0))[0]
+            ax = np.array([axis_xy(s, z) for z in cen[m, 2]])
+            th = np.degrees(np.arctan2((cen[m, 0] - ax[:, 0]) * sg, -(cen[m, 1] - ax[:, 1])))
+            idx[m[TF.in_sleeve(s, th, cen[m, 2]) > 0]] = 1
+        me.polygons.foreach_set("material_index", idx)
+        sm = seams15(Vb, V, F, coll, mats)
+    for o in [ob] + pk + [o for o, _ in sm]:
         C.bind(o, body, rig)
-        C.solidify(o, 1.5 if o is ob else 1.2, inward=True)
-        C.subsurf(o, 1)
+        if o in [ob] + pk:
+            C.solidify(o, 1.5 if o is ob else 1.2, inward=True)
+            C.subsurf(o, 1)
     Vr = np.array([tuple(v.co) for v in ob.data.vertices]) * 1000.0
+    smooth_k = 2 if Vb is not V else 1                 # round 15's 6 mm cells (8 before) spread less per pass
     # the seat, and (round 9) the gusset between the legs, which takes both thighs' mean motion
-    smooth_weights(ob, (Vr[:, 2] > 860.0) | ((Vr[:, 2] > 740.0) & (np.abs(Vr[:, 0]) < 70.0)), iters=14)
+    smooth_weights(ob, (Vr[:, 2] > 860.0) | ((Vr[:, 2] > 740.0) & (np.abs(Vr[:, 0]) < 70.0)), iters=smooth_k * 14)
     # round 10 (m19, m32): 26 more passes over the seat behind only, so its cloth takes the pelvis's and both thighs' mean
     # motion over a wider band and the posed hips do not fold it into the cleft (all 40 passes over the whole hips also
     # moved the front waistband's weights, which the carrier's front flap and bag copy, and put the bag into the shirt)
-    smooth_weights(ob, (Vr[:, 2] > 860.0) & (Vr[:, 2] < 1070.0) & (Vr[:, 1] > 20.0), iters=26)
+    smooth_weights(ob, (Vr[:, 2] > 860.0) & (Vr[:, 2] < 1070.0) & (Vr[:, 1] > 20.0), iters=smooth_k * 26)
     if boots is not None:
         C.say(TAG, f"hem weights from the boots' uppers: {boot_weights(ob, boots)} vertices")
+        for o, _ in sm:
+            boot_weights(o, boots)
+    ob.data.vertices.foreach_set("co", (np.asarray(V, float) * C.MM).ravel())     # round 15: weights from the cut, then the folds
+    ob.data.update()
+    for o, v in sm:
+        o.data.vertices.foreach_set("co", (np.asarray(v, float) * C.MM).ravel())
+        o.data.update()
+    pk = pk + [o for o, _ in sm]
     for o in [ob] + pk:
         dust_zones(o)
     lib = C.library_pass(coll, "Trousers", MATERIALS, say_tag=TAG)

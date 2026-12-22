@@ -397,3 +397,91 @@ brackets):
    clash there (boots-body).
 6. Not touched: pockets are still pillows on sheets; the waistband is plain; there are no knee-bend folds from the pose
    (rest solve).
+
+## 12. Round 15 (2026-12-22): the folds authored one by one, one cloth from thigh to hem
+
+Round 9's solve gave a gathered cuff with foil lumps, round 10's smooth tubes. This round uses no solver: the drawn folds
+are laid by hand on a smooth cut (`scripts/parts/trousers_folds.py`, new; `build15` in `trousers.py`). `--drape` still
+calls round 10's path (not re-run this round).
+
+**What the drawing shows** (`ref/reference_full.png`, brightened, in its own pixels; 2.1 mm a pixel at the legs):
+- Silhouette: the shin is widest just under the knee (79 px on the right leg), falls in, then goes out and in three times
+  above the boot; the notches between are sharp, the bulges round.
+- Folds: three rolls on each leg, none a ring. Right: lips at y 750-760, 779-783 and 786-798; left: 749-757 inside and
+  758-768 outside, 775-783, 785-800. Each starts on one side, crosses and dies into the next, over a black undercut.
+- Construction, missed until now: the knee sits in a dark sleeve; the shin's cloth is bound over it along a truncated V
+  (y 712-716); a paler front panel runs from the V to the hem between two seams, and ends in a tab.
+
+**The method.**
+1. *The cut* (`FORM`): round 10's field, hugging the boot at 6 mm (12), flare 12 (22): the drawing's outline through its
+   notches. Cells 6 mm, halved below z 625. Hem plane 143 back, 169 front.
+2. *Tracing.* A scratch tool cast the drawn pixels through the hero camera onto the posed smooth shell, scaled to our leg's
+   outline row by row, and returned (theta, z) on the rest leg. The backs, which the drawing hides, continue the fronts.
+3. *The folds* (`FOLDS`, 91): a line of (theta, z, height) with a cross-section. ROLL: a convex roll with a dug crease
+   under it, its crest pushed down so it hangs over the next. SAG: a soft one. DRAG: a crisp crest with concave slopes. The
+   lines wander and their heights breathe by noise. Over them about 180 seeded small creases and a 1-2 mm ridged crumple.
+   - First try: every lip a crisp crest with a long concave slope above it. It read as tiers of frills. Convex rolls cured it.
+   - Taking each vertex's distance from the nearest sample of a line scored the slopes with fine streaks; it is now taken
+     from the point between samples.
+4. *Weights from the cut.* The shell is bound while still smooth, then its vertices are moved to the folds, so a fold's
+   crest, crease and underside share one weight and the leg carries it whole. Seams and stitches are bound the same way.
+5. *Straps.* The folds are pressed flat under belt.py's thigh straps, whose heights are read from its source
+   (`strap_heights`), with the cloth a little proud above and below. If the straps move, rebuild the trousers. (Without this
+   the belt's second right strap disappeared into the folds.)
+6. *Construction* (`SLEEVE`, `SEAMS`): the knee sleeve (Cordura, 4 mm under the shell) with bound edges; the front panels',
+   in- and outseams as raised strips with two rows of thread; two rows round the hem. The knee pocket is smaller with rounder
+   edges, so it no longer shows as a box over the V. The calf pocket is the drawn long narrow strip.
+
+**Value.** One material for the whole leg. The base is darker and neutral (#393939; #4c4843), the print at its painted
+contrast (1.0). The tan is dust alone, placed by `dust_zones` / `DUST`: in 105 mm patches on the crests, the front panels
+and the band over the knees, thin on the insides of the legs, worn out of the creases. A print contrast of 1.6-2.4 was
+tried: it lifts the painted ripstop lines too and reads as denim.
+
+| Under the trousers' mask, evaluation light | drawing | round 15 |
+|---|---|---|
+| median, both leg crops | #252320 | #252322 (1.005) |
+| legs_knees, luminance p10 / median / p90 | .0031 / .0173 / .0787 | .0031 / .0155 / .0678 |
+| boots_feet | .0021 / .0167 / .0808 | .0033 / .0245 / .0770 |
+
+**Clearance**: rest 3.5 mm, hero pose 3.5, no vertex in the skin (round 10 had one 31 mm inside the right heel). The hem touches the grown boot sections by 1.6 mm at most (15 vertices).
+
+**Renders** of this state (a copy of the 10:52 assembly, today's fill light, boots and rebuilt parts swapped in):
+`renders/trousers/round15_back.png`, `round15_bent_knee.png` (right knee 60 degrees: no spikes, nothing through the knee).
+
+### 15b. The same day, for the still in the hangar
+
+Scope changed by Jeff: no animation for now, only the still from the reference's camera. From here the trousers were judged
+in the hangar with its solved lamps (`render_scene.py`'s set-up, the leg region, my own copy of the figure), where the key is
+frontal and flat: the folds hardly shade there, and round 15's cloth came out 2.15 x the drawing's thigh.
+
+- **Paint.** The cloth is near-black brown (#211f1d; #393939 above). The tan lies on the thin crests, on the front panels and
+  on the band over the pads, and stays out of the creases (`dust_zones`, `DUST`). `up_low` -1.6 lets the dust cover upright
+  cloth, or the panels never got past half their tan. `left` 0.48 / `right` 1.6 even the lamps, which favour his left leg:
+  this is paint for this one picture; set both to 1 for a neutral figure.
+- **Folds.** Rolls less round (`round` 0.72 -> 0.3), every crest crisper (`crest`'s e 0.12 -> 0.06), the thigh and crotch
+  folds 1.3 x deeper, twice as many small creases, the crumple stronger below the knee.
+- **Straps**: belt.py's new heights (752 / 684, 662) are read from its source.
+
+| Luminance, ours / drawing, on clear cloth in the hangar | mean | median |
+|---|---|---|
+| right / left thigh | 0.91 / 1.35 | 0.62 / 1.34 |
+| band over the pad, right / left | 0.08 / 0.77 | 0.09 / 0.58 |
+| shin's front panel, right / left | 0.52 / 0.85 | 0.55 / 0.87 |
+| shin's inner cloth, right / left | 0.51 / 1.71 | 0.50 / 1.41 |
+| the stack, right / left | 1.88 / 1.05 | 1.37 / 0.97 |
+
+**Landed** in `cache/parts/trousers.blend` (built in scratch by the script as it stands, then copied). No cascade after it.
+`renders/trousers/round15_ref_before_after.png`: reference, still_02, now, all in the hangar's light.
+
+### Still wrong
+1. **The right knee's tan band** is all but gone: belt.py's lower strap (684) and the pad leave about 8 px of cloth, in the
+   rig's shadow, where the drawing has 22. The strap has to go up or the pad down; paint cannot do it.
+2. **Right leg too dark, left too light**, still: the drawn key rakes across both legs, ours lights the left one.
+   The right front panel's dust is already at its limit.
+3. **Crests**: crisper, but the drawing's have small bright glints and harder breaks. The lamps are too frontal to draw them.
+4. **The hem rolls** are rounder and wider than drawn; the front tab between two black hollows is only hinted at.
+5. The print has all but vanished under the darker paint (the drawing's is low, but there).
+6. The front of the crotch is plain: no fly or gusset seam. Partly behind the carbine.
+7. Left for later (animation is off): the pad and pocket keep the thigh's angle in a bent knee; at 95 degrees and more the
+   calf's rolls cut into the thigh. The game needs a decimated shell (94 000 vertices before subdivision) with folds baked.
+
