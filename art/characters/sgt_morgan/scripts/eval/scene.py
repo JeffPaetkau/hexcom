@@ -48,6 +48,10 @@ LIGHTS = {
                           "temperature": 5800.0, "color": (1.0, 1.0, 1.0), "spread": 180.0, "group": "key"},
     "Scene.Light.L.Cool": {"size": 3.00, "loc": (3.20, 0.60, 3.60), "target": (0.0, 0.0, 1.00), "energy": 600.0,
                            "temperature": None, "color": (0.66, 0.82, 1.00), "spread": 180.0, "group": "cool"},
+    # 2026-12-22: the drawing's shadows are filled from low in front (eye sockets, under the jaw); without it the
+    # sockets went black and every head round asked for it. Judged on the head and the whole figure.
+    "Scene.Light.F.Fill": {"size": 1.75, "loc": (0.70, -3.60, 0.90), "target": (-0.05, -0.10, 1.60), "energy": 100.0,
+                           "temperature": None, "color": (0.86, 0.93, 1.00), "spread": 180.0, "group": "fill"},
 }
 # §3.4 and §5.1 without joints, slabs or wear: the reflectance that gives contact shadows, boot reflections
 # and bounce. Albedo 0.12 is calibration's start value (D8), slightly cool.

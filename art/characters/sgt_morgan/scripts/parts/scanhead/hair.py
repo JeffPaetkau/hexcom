@@ -326,18 +326,18 @@ def material(name, gain=.46, rough=.32):
     return m
 
 
-def build(coll, head, info):
+def build(coll, head, info, prefix="ScanHead", xf=lambda p: p):
     Z = np.load(NPZ)
     for k, r0, r1, gain in (("short", 1.1, .5, .7), ("long", 1.05, .45, .46)):
-        m = material("ScanHead.Mat.Hair." + k.title(), gain)
+        m = material("Head.Mat.Hair." + k.title(), gain)
         K = Z[k].shape[1]
         rad = np.tile(np.linspace(r0, r1, K) * HP["r_mm"], (len(Z[k]), 1))
         rad[:, -1] *= .3
-        curves("ScanHead.Hair." + k.title(), coll, Z[k], rad, m, Z["col_" + k])
+        curves(prefix + ".Hair." + k.title(), coll, xf(Z[k]), rad, m, Z["col_" + k])
     import scene as SC
     lm = SC.mat_simple("Lash", SC.lin("#1a120d"), .45)
     rad = np.tile(np.array([.05, .05, .045, .04, .03, .02, .006]), (len(Z["lash"]), 1))
-    curves("ScanHead.Lashes", coll, Z["lash"], rad, lm)
+    curves(prefix + ".Lashes", coll, xf(Z["lash"]), rad, lm)
 
 
 if __name__ == "__main__":

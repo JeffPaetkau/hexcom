@@ -174,9 +174,13 @@ def items():
             # head round 10: the part's build is head_build.py; head.py is in base.py's import closure (through
             # head_skin.py), so building from it would call the base stale at every edit of the head
             s = os.path.join(SCRIPTS, "parts", "head_build.py")
+        if p == "head" and os.path.exists(os.path.join(SCRIPTS, "parts", "head_scan.py")):
+            s = os.path.join(SCRIPTS, "parts", "head_scan.py")     # round 12 on: the scan head (scanhead.md)
         if p == "head" and not os.path.exists(s):
             continue
-        out.append({"name": p, "script": s, "out": os.path.join(CACHE, "parts", f"{p}.blend"), "data": [],
+        out.append({"name": p, "script": s, "out": os.path.join(CACHE, "parts", f"{p}.blend"),
+                    "data": [os.path.join(CACHE, "scanhead", f) for f in ("placed.npz", "hair.npz", "tex/face_albedo.png")
+                             if p == "head" and os.path.exists(os.path.join(CACHE, "scanhead", f))],
                     "deps": DEPS[p]})
     return out
 
@@ -217,8 +221,12 @@ def imported_modules(script):
     return sorted(seen)
 
 
+# imported by the build scripts for their preview renders; lights and grade never change what is built
+LOOK_ONLY = ("scripts/eval/scene.py", "scripts/eval/grade.py", "scripts/eval/render.py")
+
+
 def inputs_of(it, by_name):
-    files = [it["script"]] + imported_modules(it["script"]) + it["data"]
+    files = [it["script"]] + [m for m in imported_modules(it["script"]) if rel(m).replace(os.sep, "/") not in LOOK_ONLY] + it["data"]
     files += [by_name[d]["out"] for d in it["deps"] if d in by_name]
     return files
 
@@ -724,7 +732,10 @@ def blender_main(argv):
     if "head" in loaded and os.path.exists(os.path.join(SCRIPTS, "parts", "head_look.py")):
         # head round 10 (head.md §13): the head part's skin goes on Body.Mesh, base.py's eyes and brow and lash
         # cards give way to the part's, and its hair curves are parented to the head bone
-        import head_look as HLK
+        if os.path.exists(os.path.join(SCRIPTS, "parts", "head_scan.py")):
+            import head_scan as HLK
+        else:
+            import head_look as HLK
         head_look = HLK.on_assemble(body, rig, loaded["head"])
         print("[assemble] head look:", json.dumps(head_look), flush=True)
     used = C.apply_hero_pose(rig)

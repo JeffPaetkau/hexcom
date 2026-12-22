@@ -959,7 +959,7 @@ def attach_to_bones(coll, rig):
     rest world coordinates, and parented here with the inverse of the bone's REST matrix, whatever the pose."""
     from mathutils import Matrix
     done = []
-    for ob in coll.all_objects:
+    for ob in list(coll.all_objects):
         bone = ob.get("sgt_bone")
         if not bone or bone not in rig.data.bones:
             continue

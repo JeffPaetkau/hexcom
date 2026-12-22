@@ -193,8 +193,11 @@ def prepare(src):
             o.data = o.data.copy()
     # head round 10 (head.md section 13): hair curves and render-only strands (ob["sgt_role"] == "render") stay in
     # Blender; the mesh proxy made for engines (ob["sgt_role"] == "export", hidden from Cycles) is taken instead
+    ready = {o.name for o in bpy.data.objects if o.get("sgt_game") == "ready"}
     for o in list(bpy.data.objects):
-        if o.type == "CURVES" or o.get("sgt_role") == "render":
+        if ready and o.name.startswith("Head.") and o.name not in ready:
+            bpy.data.objects.remove(o, do_unlink=True)              # the scan head brings its own game meshes
+        elif o.type == "CURVES" or o.get("sgt_role") == "render":
             bpy.data.objects.remove(o, do_unlink=True)
         elif o.get("sgt_role") == "export":
             o.hide_render = False
@@ -500,7 +503,9 @@ def mesh_stage(src, budget):
     t0 = time.time()
     rig = prepare(src)
     groups = part_objects()
-    leftover = [o.name for o in bpy.data.objects if o.type == "MESH" and not any(o in g for g in groups.values())]
+    ready = [o for o in bpy.data.objects if o.get("sgt_game") == "ready"]    # own textures and UVs: joined, not baked
+    groups = {k: [o for o in v if o not in ready] for k, v in groups.items()}
+    leftover = [o.name for o in bpy.data.objects if o.type == "MESH" and not any(o in g for g in groups.values()) and o not in ready]
     for n in leftover:
         bpy.data.objects.remove(bpy.data.objects[n], do_unlink=True)
     report = {"source": src, "dropped_unassigned": leftover, "parts": decimate(groups, budget)}
@@ -512,6 +517,16 @@ def mesh_stage(src, budget):
         base, orm, stats = bake_part(part, objs, PARTS[part][1], notes)
         report["parts"][part].update(stats, texture=PARTS[part][1])
         join_part(part, objs, game_material(part, base, orm), rig)
+    if ready:
+        for o in ready:
+            o.data.uv_layers[0].name = "UVMap"
+        with override(ready, ready[0]):
+            bpy.ops.object.join()
+        ready[0].name = ready[0].data.name = "Morgan.Head"
+        for m in ready[0].modifiers:
+            if m.type == "ARMATURE":
+                m.object = rig
+        report["parts"]["Head"] = {"objects": len(ready), "tris_after": tris(ready[0]), "texture": "its own (scanhead/game)"}
     for m in list(bpy.data.materials):
         if not m.name.startswith("Morgan.") and m.users == 0:
             bpy.data.materials.remove(m)
@@ -1124,7 +1139,7 @@ def anim_stage(out_path, mesh_blend=MESH_BLEND):
                        "hero": "Hero (scripts/stages/hero_pose.json via pose.py apply_hero_pose, grounded)"}
 
     # height in the rest pose, boots on: for the game's scale to the rules' standing man
-    zs = [(o.matrix_world @ v.co).z for n in ("Morgan.Body", "Morgan.Hair") if (o := bpy.data.objects.get(n))
+    zs = [(o.matrix_world @ v.co).z for n in ("Morgan.Body", "Morgan.Hair", "Morgan.Head") if (o := bpy.data.objects.get(n))
           for v in o.data.vertices]
     motion["rest_height_m"] = round(max(zs) - sole_z, 4)
     motion["rest_sole_z_m"] = round(sole_z, 4)

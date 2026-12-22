@@ -76,7 +76,7 @@ def image(path, space):
 
 def mat_skin(tile):
     import bpy
-    m = bpy.data.materials.new(f"ScanHead.Mat.Skin.{tile}")
+    m = bpy.data.materials.new(f"Head.Mat.Skin.{tile}")
     n = NT(m)
     uv = n("ShaderNodeUVMap", uv_map="UV").outputs[0]
     col = n("ShaderNodeTexImage", {0: uv}, image=image(os.path.join(TEX, f"{tile}_albedo.png"), "sRGB"), interpolation="Cubic").outputs[0]
@@ -103,7 +103,7 @@ def mat_eye():
     needed. The outer shell over the iris is a clear wet cornea."""
     import bpy
     out = {}
-    m = bpy.data.materials.new("ScanHead.Mat.Sclera"); n = NT(m)
+    m = bpy.data.materials.new("Head.Mat.Sclera"); n = NT(m)
     r = n("ShaderNodeAttribute", attribute_name="axis_mm").outputs["Fac"]
     pos = n("ShaderNodeAttribute", attribute_name="eye_co").outputs["Vector"]
     vein = n("ShaderNodeTexNoise", {"Vector": pos, "Scale": 1.1, "Detail": 6, "Distortion": 2.2}, noise_dimensions="3D").outputs[0]
@@ -121,7 +121,7 @@ def mat_eye():
     s = n("ShaderNodeMixShader", {0: k, 1: cornea.outputs[0], 2: white.outputs[0]})
     n("ShaderNodeOutputMaterial", {0: s.outputs[0]})
     out["sclera"] = m
-    m = bpy.data.materials.new("ScanHead.Mat.Iris"); n = NT(m)
+    m = bpy.data.materials.new("Head.Mat.Iris"); n = NT(m)
     r = n("ShaderNodeAttribute", attribute_name="axis_mm").outputs["Fac"]
     ang = n("ShaderNodeAttribute", attribute_name="eye_ang").outputs["Vector"]
     fib = n("ShaderNodeTexNoise", {"Vector": ang, "Scale": 9, "Detail": 5, "Roughness": .7}, noise_dimensions="3D").outputs[0]
@@ -138,7 +138,7 @@ def mat_eye():
 
 def mat_simple(name, base, rough=.4, **kw):
     import bpy
-    m = bpy.data.materials.new("ScanHead.Mat." + name); n = NT(m)
+    m = bpy.data.materials.new("Head.Mat." + name); n = NT(m)
     b = n("ShaderNodeBsdfPrincipled", {"Base Color": base, "Roughness": rough, **kw})
     n("ShaderNodeOutputMaterial", {0: b.outputs[0]})
     return m
@@ -146,7 +146,7 @@ def mat_simple(name, base, rough=.4, **kw):
 
 def mat_tear():
     import bpy
-    m = bpy.data.materials.new("ScanHead.Mat.Tear"); n = NT(m)
+    m = bpy.data.materials.new("Head.Mat.Tear"); n = NT(m)
     fr = n("ShaderNodeFresnel", {"IOR": 1.336}).outputs[0]
     s = n("ShaderNodeMixShader", {0: fr, 1: n("ShaderNodeBsdfTransparent").outputs[0],
                                   2: n("ShaderNodeBsdfGlossy", {"Roughness": .03, "Color": (1, 1, 1, 1)}).outputs[0]})
@@ -187,15 +187,16 @@ def attr(ob, name, arr):
     x.data.foreach_set("value" if a.ndim == 1 else "vector", a.ravel())
 
 
-def build(coll_name=COLL, hair=True):
+def build(coll_name=COLL, hair=True, coll=None, prefix="ScanHead"):
     import bpy
     D = ict.load()
     Z = np.load(os.path.join(WORK, "placed.npz"))
     info = json.load(open(os.path.join(WORK, "placed.json")))
     P, W = Z["P"], Z["W"]
     fv, ft, uv = D["fv"], D["ft"], D["uv"]
-    coll = bpy.data.collections.new(coll_name)
-    bpy.context.scene.collection.children.link(coll)
+    if coll is None:
+        coll = bpy.data.collections.new(coll_name)
+        bpy.context.scene.collection.children.link(coll)
     inr = lambda r: (fv[:, 0] >= r[0]) & (fv[:, 0] < r[1])
     eye_y = (info["ball_R"][1] + info["ball_L"][1]) / 2
     skin = inr(ict.FACE) | inr(ict.NECK) | inr(ict.SOCKET_L) | inr(ict.SOCKET_R)
@@ -206,7 +207,7 @@ def build(coll_name=COLL, hair=True):
     wide = (c[:, 1] < eye_y - 122) & (np.hypot(c[:, 0], (c[:, 2] - axis[1]) * .8) > np.where(c[:, 1] < eye_y - 132, 58, 66))
     k = np.flatnonzero(skin & ~low & ~wide)
     tile = np.floor(uv[ft[k, 0], 0]).astype(int)
-    head, used = mesh("ScanHead.Skin", coll, W, fv, ft, uv, [mat_skin("face"), mat_skin("neck")], np.clip(tile, 0, 1), k)
+    head, used = mesh(prefix + ".Skin", coll, W, fv, ft, uv, [mat_skin("face"), mat_skin("neck")], np.clip(tile, 0, 1), k)
     p = P[used] - [0, eye_y, 0]
     g = lambda c, s: np.exp(-(((p - c) / s) ** 2).sum(1) / 2)
     z = P[ict.FACE[0]:ict.FACE[1], 2].max()
@@ -220,7 +221,7 @@ def build(coll_name=COLL, hair=True):
     for s, r in (("R", ict.EYE_R), ("L", ict.EYE_L)):
         o = np.array(info["ball_" + s])
         for kind, rr in (("Sclera", (r[0], r[0] + 770)), ("Iris", (r[0] + 770, r[1]))):
-            ob, us = mesh(f"ScanHead.Eye.{s}.{kind}", coll, W, fv, ft, uv, [me_[kind.lower()]], None, np.flatnonzero(inr(rr)))
+            ob, us = mesh(f"{prefix}.Eye.{s}.{kind}", coll, W, fv, ft, uv, [me_[kind.lower()]], None, np.flatnonzero(inr(rr)))
             # the ball's own frame, before the gaze turned it
             q = D["mean"][us] * 10.0
             c = D["mean"][r[0]:r[0] + 770] * 10.0
@@ -235,8 +236,8 @@ def build(coll_name=COLL, hair=True):
             ob.modifiers.new("Subdivision", "SUBSURF").render_levels = 2
     for nm, r, mt in (("Tear.R", "tear_R", mat_tear()), ("Tear.L", "tear_L", None)):
         rng = ict.RANGES[r]
-        mt = mt or bpy.data.materials["ScanHead.Mat.Tear"]
-        mesh("ScanHead." + nm, coll, W, fv, ft, uv, [mt], None, np.flatnonzero(inr(rng)))
+        mt = mt or bpy.data.materials["Head.Mat.Tear"]
+        mesh(prefix + "." + nm, coll, W, fv, ft, uv, [mt], None, np.flatnonzero(inr(rng)))
     return coll, head, info
 
 

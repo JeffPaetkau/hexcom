@@ -64,6 +64,32 @@ def main():
                 dk = f0 * np.clip(det, .35, 1.8)
                 tex = np.where((w > 0)[..., None], tex * (1 - a[..., None]) + dk * a[..., None], dk).astype(np.float32)
                 w = np.maximum(w, (a > .3).astype(np.float32))
+        if name == "neck":
+            # the back of the head, which no picture shows: the clipped hair either side of the gap, carried across it
+            for _ in range(2):
+                T2, W2 = tex.copy(), w.copy()
+                for y in range(0, S):
+                    k = np.flatnonzero(w[y] > 0)
+                    if len(k) < 40:
+                        continue
+                    L_, R_ = k[k < S // 2], k[k >= S // 2]
+                    if not len(L_) or not len(R_):
+                        continue
+                    l, r = L_[-1], R_[0]
+                    gap = r - l - 1
+                    if gap < 4 or gap > S * .3:
+                        continue
+                    g = np.arange(l + 1, r)
+                    # strokes copied from the neighbouring strip, not mirrored: from the left up to the middle, then the right
+                    st = min(gap // 2 + 14, len(L_) - 8, len(R_) - 8)
+                    if st < 20:
+                        continue
+                    a_, b_ = l - st + (g - l) % st, r + st - (r - g) % st
+                    f = np.clip((g - (l + r) / 2) / 14 + .5, 0, 1)[:, None]
+                    T2[y, g] = tex[y, np.clip(a_, 0, S - 1)] * (1 - f) + tex[y, np.clip(b_, 0, S - 1)] * f
+                    W2[y, g] = 1
+                tex, w = T2, W2
+                break
         fill = B.pull(tex, w)
         a = cv2.GaussianBlur(w, (0, 0), S / 1400)[..., None] * (w > 0)[..., None]
         out = np.where(m[..., None], tex * a + fill * (1 - a), fill).astype(np.float32)
@@ -92,7 +118,7 @@ def main():
         wide = cv2.GaussianBlur(L, (0, 0), 6 * k) - cv2.GaussianBlur(L, (0, 0), 40 * k)
         h = np.clip(band * 1.0, -.35, .25) + np.clip(wide * .7, -.35, .25)
         h *= np.clip(cv2.GaussianBlur(w, (0, 0), 6 * k), 0, 1)
-        cv2.imwrite(os.path.join(B.TEX, f"{name}_height.png"), (np.clip(.5 + h * .8, 0, 1) * 65535).astype(np.uint16))
+        cv2.imwrite(os.path.join(B.TEX, f"{name}_height.png"), (np.clip(.5 + h * (.8 if name == "face" else .4), 0, 1) * 65535).astype(np.uint16))
         prev.append(cv2.resize(s8(B.srgb(out)), (1300, 1300), interpolation=cv2.INTER_AREA))
     cv2.imwrite(os.path.join(F.OUT, "maps.png"), cv2.cvtColor(np.concatenate(prev, 1), cv2.COLOR_RGB2BGR))
 
