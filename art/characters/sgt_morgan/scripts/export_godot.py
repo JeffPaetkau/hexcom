@@ -395,6 +395,22 @@ def rewire(nt, ch):
     return found
 
 
+class Alone:
+    """Only these objects render inside the block. Cycles starts a new session for every object it bakes and loads the
+    whole visible scene (the head's textures, the hair, every other part) each time."""
+    def __init__(self, objs):
+        keep = {o.name for o in objs}
+        self.hidden = [o for o in bpy.data.objects if o.name not in keep and not o.hide_render]
+
+    def __enter__(self):
+        for o in self.hidden:
+            o.hide_render = True
+
+    def __exit__(self, *_):
+        for o in self.hidden:
+            o.hide_render = False
+
+
 def bake_part(part, objs, size, notes):
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
@@ -427,7 +443,8 @@ def bake_part(part, objs, size, notes):
             o.select_set(True)
         bpy.context.view_layer.objects.active = objs[0]
         t0 = time.time()
-        bpy.ops.object.bake(type="EMIT", margin=6, use_clear=False)
+        with Alone(objs):
+            bpy.ops.object.bake(type="EMIT", margin=6, use_clear=False)
         say(f"  baked {part} {ch} {size}px on {dev} in {time.time() - t0:.1f}s")
         img.pack()
         images[ch] = img
@@ -496,8 +513,9 @@ def bake_normal(part, low, high, size):
     scene.cycles.samples = 8
     t0 = time.time()
     try:
-        bpy.ops.object.bake(type="NORMAL", normal_space="TANGENT", use_selected_to_active=True, cage_extrusion=0.004,
-                            max_ray_distance=0.010, margin=6, use_clear=True)
+        with Alone([low] + high):
+            bpy.ops.object.bake(type="NORMAL", normal_space="TANGENT", use_selected_to_active=True, cage_extrusion=0.004,
+                                max_ray_distance=0.010, margin=6, use_clear=True)
     finally:
         for m, v in arm:
             m.show_render = v
@@ -577,15 +595,15 @@ def mesh_stage(src, budget):
     leftover = [o.name for o in bpy.data.objects if o.type == "MESH" and not any(o in g for g in groups.values()) and o not in ready]
     for n in leftover:
         bpy.data.objects.remove(bpy.data.objects[n], do_unlink=True)
+    if ONLY:                                                       # a quick test of some parts (--parts)
+        for p in [p for p in groups if p not in ONLY]:
+            for o in groups.pop(p):
+                bpy.data.objects.remove(o, do_unlink=True)
     high = {p: keep_high(o) for p, o in groups.items() if p in NORMAL_PARTS and o}
     report = {"source": src, "dropped_unassigned": leftover, "parts": decimate(groups, budget)}
     notes = []
     for part, objs in groups.items():
         if not objs:
-            continue
-        if ONLY and part not in ONLY:                             # a quick test of some parts (--parts)
-            for o in objs:
-                bpy.data.objects.remove(o, do_unlink=True)
             continue
         unwrap(objs)
         base, orm, stats = bake_part(part, objs, PARTS[part][1], notes)

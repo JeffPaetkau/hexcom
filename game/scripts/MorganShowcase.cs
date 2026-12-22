@@ -45,6 +45,11 @@ namespace Hexcom.Game;
 /// head_scan.py, FACE_KEYS). He blinks by himself; key 6 brings a camera to his face and back, and
 /// key 7 has him shout.
 /// </para>
+/// <para>
+/// <c>scenes/Hangar.tscn</c> is the same showcase with <see cref="Hangar"/> on: he stands in the
+/// reference image's hangar (<see cref="HangarSet"/>) instead of the terrain, at his modelled size,
+/// and walks a shorter loop on its floor. Key 8, and <c>--view hero</c>, is the reference's own camera.
+/// </para>
 /// </remarks>
 public partial class MorganShowcase : Node3D
 {
@@ -56,6 +61,9 @@ public partial class MorganShowcase : Node3D
 
     /// <summary>Length of each straight of the loop, metres.</summary>
     private const float Straight = 18f;
+
+    /// <summary>The same in the hangar, where the reference's camera stands 4.5 m in front of him.</summary>
+    private const float HangarStraight = 7f;
 
     /// <summary>Radius of the turn at each end, metres.</summary>
     private const float TurnRadius = 1.4f;
@@ -71,9 +79,15 @@ public partial class MorganShowcase : Node3D
 
     private const float IntroSeconds = RestHold + ToHero + HeroHold;
 
-    private Terrain _terrain = null!;
-    private TerrainView _terrainView = null!;
-    private MeshInstance3D _farPlane = null!;
+    /// <summary>Stand him in the reference image's hangar rather than on the game's terrain.</summary>
+    [Export] public bool Hangar { get; set; }
+
+    private Terrain? _terrain;
+    private TerrainView? _terrainView;
+    private MeshInstance3D? _farPlane;
+    private HangarSet.HeroCamera _hero;
+    private Node3D? _figureLamps;
+    private float _straight = Straight;
     private Node3D _morgan = null!;
     private AnimationPlayer? _player;
     private Camera3D _camera = null!;
@@ -88,6 +102,10 @@ public partial class MorganShowcase : Node3D
     private bool _interactive;
     private bool _follow = true;
     private string _playing = "";
+    private readonly CameraAttributesPractical _heroLens = new()
+    {
+        DofBlurFarEnabled = true, DofBlurFarDistance = 6f, DofBlurFarTransition = 14f, DofBlurAmount = 0.06f,
+    };
     private Vector3 _cameraAt;
     private bool _cameraPlaced;
     private Vector2 _at, _facing;
@@ -98,7 +116,7 @@ public partial class MorganShowcase : Node3D
     private string? _holdFace;
     private Skeleton3D? _skeleton;
     private int _headBone = -1;
-    private bool _faceCamera;
+    private bool _fixedCamera;
 
     private string? _shot;
     private int _shotAfter = 10;
@@ -113,26 +131,26 @@ public partial class MorganShowcase : Node3D
         _view = view ?? "tactical";
         _t = float.TryParse(ValueOf(args, "--at"), System.Globalization.CultureInfo.InvariantCulture, out var at) ? at : 0f;
 
-        AddChild(World.BuildSky());
-        AddChild(World.BuildSun(World.DefaultSun));
-
-        _terrain = new Terrain(World.Seed);
-        var surface = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/terrain.gdshader") };
-        surface.SetShaderParameter("surface_map", TerrainView.BakeSurfaceMap(_terrain));
-        surface.SetShaderParameter("map_half_extent", (float)Terrain.MapHalfExtent);
-        surface.SetShaderParameter("hex_size", Units.HexSize);
-        _terrainView = new TerrainView(_terrain, surface);
-        AddChild(_terrainView);
-        _farPlane = new MeshInstance3D
-        {
-            Name = "FarPlane",
-            Mesh = new PlaneMesh { Size = new Vector2(World.PlainReach * 2f, World.PlainReach * 2f), Material = surface },
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        };
-        AddChild(_farPlane);
-
         ReadMotion();
-        ChoosePath();
+        if (Hangar)
+        {
+            if (!HangarSet.Exists)
+            {
+                GD.PushError("res://characters/hangar is missing: run art/characters/sgt_morgan/scripts/scene/export_set.py and copy cache/scene/godot/hangar.* there");
+                GetTree().Quit(1);
+                return;
+            }
+            (_hero, _figureLamps) = HangarSet.Build(this);
+            // From the reference's mark towards its camera, past it, and back.
+            _start = Vector2.Zero;
+            _along = Vector2.Down;
+            _across = Vector2.Right;
+            _straight = HangarStraight;
+        }
+        else
+        {
+            BuildOutdoors();
+        }
 
         var model = GD.Load<PackedScene>(ModelPath);
         if (model is null)
@@ -144,6 +162,7 @@ public partial class MorganShowcase : Node3D
         _morgan = model.Instantiate<Node3D>();
         _morgan.Scale = Vector3.One * _scale;
         AddChild(_morgan);
+        if (Hangar) HangarSet.PlaceFigure(_morgan);
         _player = _morgan.FindChild("AnimationPlayer", true, false) as AnimationPlayer;
         if (_player is not null)
         {
@@ -175,6 +194,7 @@ public partial class MorganShowcase : Node3D
         {
             Preset(3);
             _tactical.Settle();
+            if (Hangar) FixedCamera("hero");
         }
         else UseView(_view);
 
@@ -185,6 +205,32 @@ public partial class MorganShowcase : Node3D
             if (_shot is not null) window.Size = new Vector2I(1600, 900);
         }
     }
+
+    /// <summary>The game's own sky, sun and terrain, and a stretch of its road to walk on.</summary>
+    private void BuildOutdoors()
+    {
+        AddChild(World.BuildSky());
+        AddChild(World.BuildSun(World.DefaultSun));
+
+        _terrain = new Terrain(World.Seed);
+        var surface = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/terrain.gdshader") };
+        surface.SetShaderParameter("surface_map", TerrainView.BakeSurfaceMap(_terrain));
+        surface.SetShaderParameter("map_half_extent", (float)Terrain.MapHalfExtent);
+        surface.SetShaderParameter("hex_size", Units.HexSize);
+        _terrainView = new TerrainView(_terrain, surface);
+        AddChild(_terrainView);
+        _farPlane = new MeshInstance3D
+        {
+            Name = "FarPlane",
+            Mesh = new PlaneMesh { Size = new Vector2(World.PlainReach * 2f, World.PlainReach * 2f), Material = surface },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        AddChild(_farPlane);
+        ChoosePath(_terrain);
+    }
+
+    /// <summary>The height of whatever he walks on: the drawn terrain, or the hangar's flat floor.</summary>
+    private float Ground(float x, float z) => _terrain is null ? 0f : TerrainView.MeshHeight(_terrain, x, z);
 
     /// <summary>The head's expressions, wherever the importer put them, and the bone its camera looks at.</summary>
     private void FindFace()
@@ -231,9 +277,9 @@ public partial class MorganShowcase : Node3D
             if (root.TryGetProperty("rest_height_m", out var h)) height = h.GetSingle();
             if (root.TryGetProperty("walk", out var walk) && walk.TryGetProperty("speed_mps", out var v)) _speed = v.GetSingle();
         }
-        _scale = RulesHeight / height;
+        _scale = Hangar ? 1f : RulesHeight / height;           // the reference's camera was matched to him at full size
         _speed *= _scale;
-        GD.Print($"Morgan: {height:F3} m in boots, scaled {_scale:F3} to {RulesHeight} m; walks at {_speed:F2} m/s");
+        GD.Print($"Morgan: {height:F3} m in boots, scaled {_scale:F3}; walks at {_speed:F2} m/s");
     }
 
     /// <summary>
@@ -241,13 +287,13 @@ public partial class MorganShowcase : Node3D
     /// out on one side of the centreline and back on the other. Chosen from the terrain itself,
     /// so it is the same every run.
     /// </summary>
-    private void ChoosePath()
+    private void ChoosePath(Terrain terrain)
     {
         var (hx, hz) = new Hex(171, -66).Centre;
         var home = new Vector2((float)hx, (float)hz);
         var best = float.MaxValue;
         var span = (int)Math.Ceiling((Straight + 2 * TurnRadius + 4f) / Road.Spacing);
-        foreach (var road in _terrain.Roads)
+        foreach (var road in terrain.Roads)
         {
             if (!road.Paved) continue;
             var p = road.Points;
@@ -263,7 +309,7 @@ public partial class MorganShowcase : Node3D
                 {
                     var q = new Vector2((float)p[j].X, (float)p[j].Z);
                     bend = Math.Max(bend, DistanceToLine(q, a, b));
-                    var y = (float)_terrain.Height(q.X, q.Y);
+                    var y = (float)terrain.Height(q.X, q.Y);
                     low = Math.Min(low, y);
                     high = Math.Max(high, y);
                 }
@@ -292,7 +338,7 @@ public partial class MorganShowcase : Node3D
     /// <summary>The loop's legs in order: walk out, turn, walk back, stand, turn.</summary>
     private float[] Legs()
     {
-        var straight = Straight / _speed;
+        var straight = _straight / _speed;
         var turn = Mathf.Pi * TurnRadius / _speed;
         return new[] { straight, turn, straight, IdleSeconds, turn };
     }
@@ -309,7 +355,7 @@ public partial class MorganShowcase : Node3D
         var walked = loops * walkPerLoop;
 
         var a = _start;
-        var b = _start + _along * Straight;
+        var b = _start + _along * _straight;
         var aBack = a + _across * 2f * TurnRadius;
         var bBack = b + _across * 2f * TurnRadius;
 
@@ -402,7 +448,7 @@ public partial class MorganShowcase : Node3D
         var (at, facing, wanted, seek) = Schedule(_t);
         _at = at;
         _facing = facing;
-        var y = TerrainView.MeshHeight(_terrain, at.X, at.Y);
+        var y = Ground(at.X, at.Y);
         _morgan.Position = new Vector3(at.X, y, at.Y);
         // The model faces its +Z (glTF from Blender's -Y); turn +Z onto the facing.
         _morgan.Rotation = new Vector3(0f, Mathf.Atan2(facing.X, facing.Y), 0f);
@@ -415,14 +461,15 @@ public partial class MorganShowcase : Node3D
         }
 
         Animate();
-        _farPlane.Position = new Vector3(at.X, World.FarPlaneHeight, at.Y);
-        _terrainView.Update(at);
+        if (_farPlane is not null) _farPlane.Position = new Vector3(at.X, World.FarPlaneHeight, at.Y);
+        _terrainView?.Update(at);
+        if (_figureLamps is not null) _figureLamps.Position = new Vector3(at.X, 0f, at.Y);
 
         if (_interactive)
         {
             if (Panned()) _follow = false;
             if (_follow && !_tactical.Dragging) _tactical.Set(focus: at);
-            if (_faceCamera) PlaceCamera(at, y, facing, delta, first);
+            if (_fixedCamera) PlaceCamera(at, y, facing, delta, first);
         }
         else
         {
@@ -446,17 +493,17 @@ public partial class MorganShowcase : Node3D
     /// <summary>The game camera's bearing (zero north, clockwise) for looking along a ground direction.</summary>
     private static float Bearing(Vector2 look) => Mathf.RadToDeg(Mathf.Atan2(look.X, -look.Y));
 
-    /// <summary>Key 6: a camera at his face, and back to the game's own.</summary>
-    private void FaceCamera(bool on)
+    /// <summary>Keys 6 and 8: a camera at his face or the reference's own, and the same key back to the game's.</summary>
+    private void FixedCamera(string view)
     {
-        _faceCamera = on;
-        UseView(on ? "face" : "tactical");
+        _fixedCamera = !_fixedCamera || _view != view;
+        UseView(_fixedCamera ? view : "tactical");
     }
 
     /// <summary>Keys 1 to 5: behind, front, side, close, the game's default; all centred on him, following.</summary>
     private void Preset(int key)
     {
-        if (_faceCamera) FaceCamera(false);
+        if (_fixedCamera) FixedCamera(_view);
         var f = _facing;
         var side = new Vector2(-f.Y, f.X);
         var (look, pitch, distance) = key switch
@@ -478,8 +525,14 @@ public partial class MorganShowcase : Node3D
         var forward = new Vector3(facing.X, 0f, facing.Y);
         var right = forward.Cross(Vector3.Up);
         Vector3 eye, look;
+        _camera.Fov = _view == "hero" ? _hero.FieldOfView : 40f;
+        _camera.Attributes = _view == "hero" ? _heroLens : null;
         switch (_view)
         {
+            case "hero":
+                _camera.Position = _hero.Position;
+                _camera.RotationDegrees = new Vector3(_hero.PitchUp, 0f, 0f);
+                return;
             case "front":
                 eye = body + forward * 5f + Vector3.Up * 1.3f;
                 look = body + Vector3.Up * 0.95f;
@@ -533,7 +586,7 @@ public partial class MorganShowcase : Node3D
             _cameraAt = eye;
             _cameraPlaced = true;
         }
-        var ground = TerrainView.MeshHeight(_terrain, _cameraAt.X, _cameraAt.Z) + 0.2f;
+        var ground = Ground(_cameraAt.X, _cameraAt.Z) + 0.2f;
         if (_cameraAt.Y < ground) _cameraAt.Y = ground;
         _camera.LookAtFromPosition(_cameraAt, look, Vector3.Up);
     }
@@ -575,8 +628,9 @@ public partial class MorganShowcase : Node3D
             case Key.Key3: if (_interactive) Preset(3); break;
             case Key.Key4: if (_interactive) Preset(4); break;
             case Key.Key5: if (_interactive) Preset(5); break;
-            case Key.Key6: if (_interactive) FaceCamera(!_faceCamera); break;
+            case Key.Key6: if (_interactive) FixedCamera("face"); break;
             case Key.Key7: _shoutAt = _t; break;
+            case Key.Key8: if (_interactive && Hangar) FixedCamera("hero"); break;
         }
     }
 
