@@ -187,10 +187,11 @@ def floor():
         sweep = at(grid("sweep", 3, 120, slope=.9), 9.0, sx=.16, sy=1.0); det = at(g0, 2.4, .4); dh = at(h0, 2.4, .4)
         c = np.stack([.068 * (1 + warm), .069 * np.ones_like(X), .072 * (1 - warm)], -1) * (tone * det ** 1.2 * (.66 + .50 * mid + .24 * big) * (.94 + .12 * fine))[..., None]
         r = .285 + sr + .15 * (mid - .5) + .17 * (sweep - .5) + .06 * (fine - .5) + .10 * (1 - det)
+        c *= 1 - np.array([.26, .21, .13], np.float32) * sm(X, .15, .75)[..., None] * (1 - sm(Y, 2.6, 5.0))[..., None]           # the slabs on the viewer's right are darker and bluer
         # wear lanes and drags polish; dust collects along the joints
         ln, wide = np.zeros((px, px), np.float32), np.zeros((px, px), np.float32)
-        for s, k in seams: cv2.polylines(ln, [to(s)], False, 1.0, max(1, round({"edge": .050, "joint": .022, "grate": .17}[k] / mpp)), cv2.LINE_AA, 4); cv2.polylines(wide, [to(s)], False, 1.0, max(1, round(.10 / mpp)), cv2.LINE_AA, 4)
-        wide = cv2.GaussianBlur(wide, (0, 0), .035 / mpp); crumb = sm(at(grid("crumb", 90, 900, slope=.4), 1.7) * .6 + mid * .4, .52, .68) * np.clip(wide * 1.6, 0, 1); c = lay(c, crumb * .45, (.120, .112, .100)); r += .12 * crumb
+        for s, k in seams: cv2.polylines(ln, [to(s)], False, 1.0, max(1, round({"edge": .062, "joint": .026, "grate": .17}[k] / mpp)), cv2.LINE_AA, 4); cv2.polylines(wide, [to(s)], False, 1.0, max(1, round(.10 / mpp)), cv2.LINE_AA, 4)
+        wide = cv2.GaussianBlur(wide, (0, 0), .035 / mpp); crumb = sm(at(grid("crumb", 90, 900, slope=.4), 1.7) * .6 + mid * .4, .52, .68) * np.clip(wide * 1.6, 0, 1); c = lay(c, crumb * .45, (.120, .112, .100)); r += .12 * crumb; bandy = np.clip(at(grid("bandy", 2, 14, slope=1.2), 11.0, sx=.07, sy=1.0) - .5, -.5, .5); r += .16 * bandy; c *= (1 + .35 * bandy)[..., None]      # long swept bands across the bay
         c = lay(c, np.clip(wide * 1.3, 0, 1) * sm(big, .3, .7) * .45, (.018, .017, .016))
         L, D, B = (np.zeros((px, px), np.float32) for _ in range(3))
         for q, w, v, k in marks: cv2.polylines(L if k == "l" else D, [to(q)], False, float(v), max(1, round(w / mpp)), cv2.LINE_AA, 4)
@@ -204,7 +205,7 @@ def floor():
         c *= (1 - .30 * film - .52 * damp)[..., None]; r = r - .05 * film; r = r + (.085 + .05 * fine - r) * damp * .9
         spots = sm(at(grid("spots", 14, 60, slope=.8), 6.1), .95, .99) * sm(big, .4, .7); c = lay(c, spots * .6, (.012, .011, .010)); r -= .07 * spots
         c = lay(c, ln * .88, (.010, .010, .010)); r = r + (.55 - r) * ln
-        hg = .0011 * dh + .00010 * fine; hg = hg * (1 - .85 * damp) + .0034 * at(grid("wave", 3, 24, slope=1.6), 4.2) + .0011 * at(grid("wave2", 6, 40, slope=1.4), 2.3) - .003 * cv2.GaussianBlur(ln, (0, 0), 1.2)
+        hg = .0011 * dh + .00010 * fine; hg = hg * (1 - .85 * damp) + .0017 * at(grid("wave", 3, 24, slope=1.6), 4.2) + .0008 * at(grid("wave2", 6, 40, slope=1.4), 2.3) - .003 * cv2.GaussianBlur(ln, (0, 0), 1.2)
         save("floor." + tag, np.clip(c, .004, 1), np.stack([1 - .6 * ln, np.clip(r, .06, .8), np.zeros_like(r)], -1), normal(hg.astype(np.float32), mpp, False), px // 2)
     rng = seed("floor.out"); n = 1024; q = noise(n, n, 2, 60, rng, slope=1.1); f = noise(n, n, 60, 400, rng, slope=.4); c = np.array([.05, .051, .054]) * (.7 + .5 * q + .15 * f)[..., None]; save("floor.out", c, np.stack([np.ones((n, n)), .30 + .12 * (q - .5), np.zeros((n, n))], -1), None, 512)
 

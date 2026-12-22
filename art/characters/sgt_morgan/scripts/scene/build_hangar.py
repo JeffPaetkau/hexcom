@@ -49,11 +49,13 @@ def put(me, group, loc=(0, 0, 0), yaw=0.0, name=None, scale=None, R=None):
     return ob
 
 
-def area(name, loc, target, size, energy, color, group="Light", shape="RECTANGLE", spread=180, cam=False):
+def area(name, loc, target, size, energy, color, group="Light", shape="RECTANGLE", spread=180, cam=False, only_set=False):
+    """only_set: light linked to the set (or to one group of it, by name), so his exposure cannot move (he still casts its shadow)."""
     L = bpy.data.lights.new("Set." + name, "AREA"); L.shape = shape; L.size = size[0]; L.size_y = size[1]; L.energy = energy / SPREAD_GAIN(spread); L.color = color; L.spread = math.radians(spread)
     ob = bpy.data.objects.new("Set." + name, L); d = np.asarray(target, float) - np.asarray(loc, float)
     ob.matrix_world = Matrix.LocRotScale(tuple(loc), Matrix(np.stack(aim(d), 1).tolist()).to_quaternion(), (1, 1, 1))
     ob.visible_camera = cam; coll(group).objects.link(ob)
+    if only_set: ob.light_linking.receiver_collection = root if only_set is True else coll(only_set)
     return ob
 
 
@@ -85,15 +87,16 @@ def floor():
     for pts, kind in LY.seams_world():
         pts = np.c_[pts, np.zeros(len(pts))]
         for a, c in zip(pts[:-1], pts[1:]):
-            L = np.linalg.norm(c - a); d = (c - a) / L; n = np.array([-d[1], d[0], 0]); w = {"edge": .022, "joint": .012, "grate": .080}[kind]
+            L = np.linalg.norm(c - a); d = (c - a) / L; n = np.array([-d[1], d[0], 0]); far = pts[:, 1].min() > 3.2; w = {"edge": .050 if far else .024, "joint": .024 if far else .013, "grate": .080}[kind]
+            s.quad([a - n * w + (0, 0, .0008), c - n * w + (0, 0, .0008), c + n * w + (0, 0, .0008), a + n * w + (0, 0, .0008)], "rubber")
             for q_ in (-1, 1):                                                      # angle iron set in the concrete: bent, bruised, gone in places
                 x = 0.0
                 while x < L:
                     l = min(L - x, R.uniform(.05, .55)); miss = R.random() < (.12 if kind != "joint" else .72)
                     if not miss:
-                        wd, ht = (R.uniform(.014, .030), R.uniform(.005, .012)) if kind != "joint" else (R.uniform(.006, .012), R.uniform(.002, .005)); o0, o1 = R.normal(0, .0022, 2)
+                        wd, ht = (R.uniform(.014, .030) * (1.7 if far else 1), R.uniform(.005, .012) * (1.6 if far else 1)) if kind != "joint" else (R.uniform(.006, .012), R.uniform(.002, .005)); o0, o1 = R.normal(0, .0022, 2)
                         p0, p1 = a + d * x + n * q_ * (w + wd / 2 + o0) + (0, 0, R.uniform(0, .002)), a + d * (x + l - .004) + n * q_ * (w + wd / 2 + o1) + (0, 0, R.uniform(0, .002)); tl = R.normal(.10, .16)
-                        s.beam(p0, p1, wd, ht, ("bare", "steel", "steeldark")[int(np.searchsorted((.40, .68), R.random()))], up=np.array([0, 0, 1.0]) + n * q_ * tl, bev=.003)
+                        s.beam(p0, p1, wd, ht, ("yellow" if far and R.random() < .45 else "bare", "steel", "steeldark")[int(np.searchsorted((.40, .68), R.random()))], up=np.array([0, 0, 1.0]) + n * q_ * tl, bev=.003)
                         if R.random() < .30 and kind == "edge": s.box((p0 + p1) / 2 + n * q_ * .004 + (0, 0, ht * .5), (.014, .014, .003), "bare", .001)
                     x += l + (R.uniform(.02, .10) if R.random() < .25 else 0)
             for _ in range(int(L * (5 if kind == "edge" else 2.5))):                       # crumbs and swarf in the gap
@@ -268,10 +271,12 @@ def portal():
     pbox(b, 575, 586, T, None, 10.8, .3, "walldark"); pbox(b, 586, 600, T, None, 11.4, .4, "wallwarm")
     pbox(b, 546, 586, 231, 247, 9.2, .2, "beam"); pbox(b, 548, 602, 305, 318, 9.6, .25, "steeldark"); pbox(b, 577, 592, 199, 216, 10.4, .2, "casedark")
     pbox(b, 598, 611, 278, None, 9.0, .15, "steel"); pbox(b, 548, 556, 330, 470, 9.8, .3, "beam"); pbox(b, 552, 575, 462, None, 9.9, .4, "walldark")
-    pbox(b, 600, 625, T, None, 9.4, .5, "walldark"); pbox(b, 624, 642, T, None, 8.6, .35, "beam"); pbox(b, 642, 682, T, None, 9.8, .3, "beam")
-    pbox(b, 639, 680, 139, 150, 9.0, .5, "steel"); pbox(b, 642, 678, 150, 172, 9.1, .4, "casedark"); pbox(b, 640, 680, 173, 186, 9.0, .5, "steel"); pbox(b, 624, 632, 168, 204, 8.55, .05, "yellow")
-    pbox(b, 680, 717, T, None, 8.5, .6, "hullblack"); pbox(b, 717, 748, T, None, 10.0, .3, "steeldark"); pbox(b, 748, 800, T, None, 10.4, .3, "walldark"); pbox(b, 790, 812, T, None, 9.6, .4, "steeldark")
-    pbox(b, 812, 866, T, None, 11.0, .3, "walldark")
+    pbox(b, 600, 625, T, None, 9.4, .5, "walldark"); pbox(b, 623, 643, T, None, 8.6, .35, "steel"); pbox(b, 642, 682, T, None, 9.8, .3, "beam")
+    pbox(b, 638, 680, 139, 151, 8.7, .40, "white", .03); pbox(b, 655, 662, 151, 173, 8.8, .1, "steel"); pbox(b, 640, 680, 173, 187, 8.7, .40, "steel", .03); pbox(b, 645, 676, 151.5, 153, 8.72, .30, "L.ramp"); pbox(b, 638, 680, 188, None, 9.2, .3, "beam"); pbox(b, 625, 632, 168, 204, 8.55, .05, "yellow"); pbox(b, 626, 631, 136, 142, 8.55, .05, "yellow")
+    for y in range(-20, 440, 24): pbox(b, 639, 641.5, y, y + 5, 8.57, .04, "bare"); pbox(b, 624.5, 626.5, y + 9, y + 13, 8.57, .04, "bare")                  # bolt heads down the lit flange
+    pbox(b, 578, 592, 197, 216, 9.6, .15, "hullblack"); pbox(b, 580, 586, 196, 200, 9.5, .1, "white"); pbox(b, 552, 572, 248, 262, 9.1, .12, "caseolive"); pbox(b, 597, 611, 276, 286, 8.95, .2, "white"); pbox(b, 672, 679, 392, 404, 9.1, .1, "yellow")
+    pbox(b, 680, 717, T, None, 8.5, .6, "rubber"); pbox(b, 717, 748, T, 470, 10.0, .3, "steeldark"); pbox(b, 748, 800, T, 440, 10.4, .3, "walldark"); pbox(b, 790, 812, T, 440, 9.6, .4, "steeldark")
+    pbox(b, 812, 866, T, 440, 11.0, .3, "walldark")
     for x0, x1, y1, Yd in ((517.2, 519.0, 270, 12.4), (571, 574.5, 300, 12.3), (611.6, 614.4, 420, 12.3), (505.6, 506.6, 200, 12.4)): pbox(b, x0, x1, T, y1, Yd, .05, "L.slit")     # light through the gaps from the next bay
     put(b.mesh("portal"), "Back")
     # viewer's right of him: a tall panelled wall with a clerestory and lit strips
@@ -374,12 +379,12 @@ def overhead():
 # ------------------------------------------------------------------ the dropship
 K0, Y0, BEAM = -.26, 14.9, 4.8          # flank plane Y = Y0 + K0 (X - 1.5); full beam
 #        deck edge     shoulder      knuckle       belly edge    keel          extra depth (plan taper)
-ST = [((977, 379), (976, 385), (979, 428), (1038, 511), (1046, 515), 2.1),
-      ((1034, 321), (1022, 348), (1056, 437), (1091, 517), (1078, 535), 1.05),
-      ((1095, 291), (1104, 322), (1150, 440), (1196, 528), (1146, 572), .40),
-      ((1180, 249), (1200, 296), (1264, 433), (1292, 516), (1206, 578), .05),
-      ((1290, 206), (1316, 262), (1372, 449), (1400, 523), (1310, 586), 0),
-      ((1400, 172), (1408, 236), (1444, 452), (1472, 524), (1400, 582), 0),
+ST = [((977, 371), (977, 376), (980, 426), (1016, 492), (1042, 513), 2.1),
+      ((1032, 325), (1023, 349), (1048, 426), (1088, 513), (1086, 526), 1.05),
+      ((1095, 290), (1104, 318), (1171, 508), (1196, 528), (1146, 554), .40),
+      ((1180, 249), (1198, 292), (1288, 512), (1293, 525), (1212, 575), .05),
+      ((1290, 206), (1312, 256), (1394, 508), (1402, 523), (1310, 582), 0),
+      ((1400, 172), (1408, 236), (1466, 510), (1474, 525), (1400, 582), 0),
       ((1480, 160), (1490, 226), (1532, 455), (1548, 526), (1480, 580), 0),
       ((1640, 158), (1634, 216), (1658, 446), (1668, 522), (1600, 566), 0),
       ((1905, 140), (1900, 206), (1930, 446), (1936, 522), (1880, 560), .05),
@@ -439,11 +444,11 @@ def ship():
             for k in range(nv):
                 g = lambda u, v: lerp(lerp(a, c, u), lerp(e, d, u), v)
                 facet(h, [g(us[i], vs[k]), g(us[i + 1], vs[k]), g(us[i + 1], vs[k + 1]), g(us[i], vs[k + 1])], rng.choice(mats), t + rng.uniform(-.003, .004), out=out)
-    lay = {0: [(1, 1, ["nose"])] * 4, 1: [(1, 1, ["hull"]), (1, 2, ["hulldark"]), (1, 1, ["hulldark"]), (1, 1, ["hulldark"])],
-           2: [(1, 1, ["hull"]), (1, 2, ["hull"]), (1, 1, ["hull"]), (2, 1, ["hulldark"])], 3: [(1, 1, ["hull"]), (1, 2, ["hull"]), (1, 1, ["hull"]), (2, 1, ["hulldark"])],
-           4: [(1, 1, ["hull"]), (1, 2, ["hulldark"]), (1, 1, ["hulldark"]), (1, 1, ["hulldark"])], 5: [(1, 1, ["hull"]), (1, 2, ["hulldark"]), (1, 1, ["hulldark"]), (1, 1, ["hulldark"])],
-           6: [(3, 1, ["hull", "hulldark"]), None, None, (2, 1, ["hulldark"])], 7: [(3, 1, ["hull"]), (3, 2, ["hull", "hulldark"]), (3, 1, ["hulldark"]), (3, 1, ["hulldark"])],
-           8: [(2, 1, ["hull"]), (2, 2, ["hull"]), (2, 1, ["hulldark"]), (2, 1, ["hulldark"])]}
+    lay = {0: [(1, 1, ["nose"])] * 4, 1: [(1, 1, ["hull"]), (1, 1, ["hulldark"]), (1, 1, ["nose"]), (1, 1, ["nose"])],
+           2: [(1, 1, ["hull"]), (1, 1, ["hull"]), (1, 1, ["hulldark"]), (1, 1, ["nose"])], 3: [(1, 1, ["hull"]), (1, 1, ["hull"]), (1, 1, ["hulldark"]), (1, 1, ["nose"])],
+           4: [(1, 1, ["hull"]), (1, 1, ["hull"]), (1, 1, ["hulldark"]), (1, 1, ["nose"])], 5: [(1, 1, ["hull"]), (1, 2, ["nose"]), (1, 1, ["hulldark"]), (1, 1, ["nose"])],
+           6: [(3, 1, ["hull", "hulldark"]), None, None, (2, 1, ["nose"])], 7: [(3, 1, ["hull"]), (3, 2, ["hull", "hulldark"]), (3, 1, ["hulldark"]), (3, 1, ["nose"])],
+           8: [(2, 1, ["hull"]), (2, 2, ["hull"]), (2, 1, ["hulldark"]), (2, 1, ["nose"])]}
     for s in range(N - 1):
         for j in range(4):
             if lay[s][j]:
@@ -465,23 +470,58 @@ def ship():
         g = f + n * d; nr = np.cross(g[1] - g[0], g[2] - g[1]); 
         if np.dot(nr, n) < 0: f, g = f[::-1], g[::-1]
         h.add(np.concatenate([g, f]), [list(range(k))] + [[i, k + i, k + (i + 1) % k, (i + 1) % k] for i in range(k)], [m] + [e or m] * k)
-    oct_ = [(1178, 424), (1246, 424), (1264, 446), (1275, 498), (1264, 509), (1206, 505), (1192, 486)]
-    c0 = np.mean(oct_, 0); grow = lambda k: [tuple(c0 + (np.array(p) - c0) * k) for p in oct_]
-    poly(2, 2, grow(1.13), .075, "hull", 0, "hull.edge"); poly(2, 2, grow(.96), .083, "hullblack")
-    a, n = pl(2, 2)
-    for (x0, y0), (x1, y1), w in (((1205, 440), (1225, 492), .07), ((1240, 436), (1252, 495), .07), ((1196, 462), (1266, 468), .06), ((1212, 480), (1262, 484), .05)):
-        h.beam(on_plane(x0, y0, a, n) + n * .11, on_plane(x1, y1, a, n) + n * .10, w, .04, "steeldark", up=n)
-    poly(1, 1, [(1062, 372), (1112, 368), (1140, 404), (1146, 432), (1086, 436)], .045, "hullblack", .0); poly(1, 1, [(1068, 382), (1106, 379), (1128, 406), (1132, 424), (1092, 428)], .05, "hulldark", .0)
-    dbox(1, 1, 1113, 413, .19, .065, .06, "L.white", .08, .03, "L.white"); dbox(1, 1, 1113, 413, .27, .13, .06, "steeldark", .055)
-    dbox(1, 1, 1076, 365.5, .15, .05, .05, "L.warm", .08, .02, "L.warm"); dbox(1, 1, 1076, 365.5, .22, .10, .05, "steeldark", .06)
-    dbox(2, 1, 1157, 343, .52, .09, .03, "hullblack", .045); dbox(2, 1, 1192, 366, .22, .06, .03, "hullblack", .045)
-    dbox(2, 1, 1210, 403, .26, .12, .03, "hullblack", .045); dbox(2, 1, 1217, 404, .05, .05, .03, "L.teal", .055, .01, "L.teal"); dbox(3, 1, 1241, 399, .04, .07, .03, "L.teal", .05, .01, "L.teal")
-    dbox(3, 1, 1268, 399, .27, .18, .05, "hullblack", .05); dbox(3, 2, 1313, 465, .09, .14, .04, "hullblack", .045); dbox(3, 2, 1330, 500, .5, .03, .03, "steel", .05)
-    for i in range(10):                                                              # the ribbed strip
-        t = i / 9; x, y = 1368 + (1412 - 1368) * t, 378 + (506 - 378) * t
-        if i != 4: dbox(4, 1 if y < 449 else 2, x, y, .20, .075, .06, "hullblack", .05)
+    from mathutils.bvhtree import BVHTree
+    from mathutils import Vector
+    vs = [tuple(v) for v in P.reshape(-1, 3)]; bv = BVHTree.FromPolygons(vs, [t for s_ in range(N - 1) for j_ in range(4) for t in ((s_ * 5 + j_, s_ * 5 + j_ + 1, s_ * 5 + j_ + 6), (s_ * 5 + j_, s_ * 5 + j_ + 6, s_ * 5 + j_ + 5))])
+    def hit(x, y):
+        o, d = CAM.ray([(x, y)]); q, n, *_ = bv.ray_cast(Vector(o[0]), Vector(d[0]))
+        if q is None: q, n, *_ = bv.find_nearest(Vector(on_y(x, y, Y0 + .5, K0, 1.5)))
+        n = np.array(n); q = np.array(q); n = n if np.dot(n, EYE - q) > 0 else -n; return q + n * .032, n                  # on top of the plating laid below
+    def armour(pts, t, m, e=None, off=.0, bev=.016):
+        """A raised plate over the picture's own outline, cast onto the hull: t proud, its rim chamfered in the worn paint."""
+        H = [hit(*q) for q in pts]; q = np.array([a_[0] for a_ in H]); n = np.mean([a_[1] for a_ in H], 0); n /= np.linalg.norm(n); k = len(q); c = q.mean(0)
+        u = np.array([(q[i - 1] - q[i]) / np.linalg.norm(q[i - 1] - q[i]) + (q[(i + 1) % k] - q[i]) / np.linalg.norm(q[(i + 1) % k] - q[i]) for i in range(k)]); inn = q + (c - q) * (bev * 1.4 / np.maximum(np.linalg.norm(c - q, axis=1), .05))[:, None]
+        A, B, C_ = q + n * (off - .06), q + n * (off + t - bev), inn + n * (off + t); nr = np.cross(q[1] - q[0], q[2] - q[1]); fl_ = np.dot(nr, n) < 0
+        F_ = [[2 * k + i for i in range(k)]] + [[i, (i + 1) % k, k + (i + 1) % k, k + i] for i in range(k)] + [[k + i, k + (i + 1) % k, 2 * k + (i + 1) % k, 2 * k + i] for i in range(k)]
+        h.add(np.concatenate([A, B, C_]), [f_[::-1] if fl_ else f_ for f_ in F_], [m] + [m] * k + [e or (m.replace("nose", "hulldark") + ".edge" if m in kit.EDGED else m)] * k); return n
+    def stud(x, y, w, hh, d, m, off=.0, rot=0.0, e=None, bev=.008):
+        q, n = hit(x, y); ax_ = P[4, 1] - P[2, 1]; R = frame(ax_ - n * np.dot(ax_, n), np.cross(n, ax_)); R = R if np.dot(R[:, 1], n) < 0 else R @ np.diag([-1, -1, 1.0]); R = R @ np.array([[math.cos(rot), 0, -math.sin(rot)], [0, 1, 0], [math.sin(rot), 0, math.cos(rot)]])
+        h.box(q + n * (off + d / 2), (w, d, hh), m, bev, R, e)
+    def rib(p0, p1, w, d, m, off=.0):
+        (a_, n_), (b_, _) = hit(*p0), hit(*p1); h.beam(a_ + n_ * (off + d / 2), b_ + n_ * (off + d / 2), w, d, m, up=n_, bev=.018)
+    # the nose cap: dark stepped facets behind two pale ribs
+    armour([(981, 382), (1016, 360), (1036, 420), (986, 428)], .05, "nose"); armour([(985, 434), (1040, 432), (1074, 505), (1044, 507), (1018, 487)], .05, "nose"); armour([(992, 392), (1010, 380), (1024, 416), (995, 421)], .04, "nose", off=.05)
+    for p0, p1, w, m in (((1024, 352), (1049, 424), .10, "hull"), ((1050, 428), (1087, 511), .10, "hull"), ((1052, 384), (1068, 434), .08, "hull"), ((1070, 438), (1109, 513), .08, "hulldark")): rib(p0, p1, w, .10, m)
+    # brow over the lamps, the lamp bay, the pale strut that curves under it
+    armour([(1036, 348), (1096, 324), (1108, 346), (1116, 362), (1050, 376)], .085, "hull"); armour([(1062, 382), (1112, 370), (1140, 402), (1150, 436), (1150, 462), (1094, 470), (1076, 424)], .02, "rubber"); armour([(1080, 396), (1108, 388), (1130, 412), (1136, 440), (1096, 446)], .035, "nose", off=.02)
+    armour([(1112, 352), (1134, 347), (1168, 412), (1186, 470), (1170, 474), (1152, 424)], .10, "hull"); armour([(1170, 477), (1187, 473), (1204, 512), (1190, 516)], .10, "hull"); armour([(1192, 520), (1208, 518), (1232, 556), (1214, 560)], .08, "hulldark")
+    armour([(1100, 470), (1150, 466), (1178, 506), (1124, 512)], .05, "nose")
+    # flank plates either side of the seam, the lower aft plate, the ledge
+    armour([(1140, 342), (1194, 326), (1222, 408), (1176, 412), (1168, 404)], .05, "hull"); armour([(1114, 326), (1184, 299), (1190, 318), (1124, 344)], .075, "hull")
+    armour([(1206, 298), (1262, 278), (1310, 262), (1322, 298), (1216, 330)], .075, "hull"); armour([(1220, 336), (1324, 304), (1352, 388), (1364, 436), (1278, 424), (1236, 412)], .05, "hull")
+    armour([(1274, 431), (1358, 447), (1380, 508), (1300, 507)], .045, "nose"); armour([(1292, 444), (1330, 450), (1346, 500), (1306, 500)], .025, "hulldark", off=.045); armour([(1196, 516), (1290, 512), (1396, 516), (1398, 523), (1294, 524), (1206, 526)], .10, "hulldark")
+    for q in ([(1218, 534), (1262, 530), (1300, 566), (1246, 570)], [(1272, 530), (1330, 528), (1352, 560), (1310, 564)], [(1340, 528), (1396, 528), (1404, 560), (1362, 562)], [(1120, 530), (1180, 532), (1200, 558), (1150, 550)]): armour(q, .06, "nose")
+    stud(1300, 545, .55, .18, .05, "rubber", .06)
+    # the octagonal hatch: a stepped collar, sloped walls, machinery on a dark floor
+    oct_ = [(1177, 425), (1243, 425), (1261, 448), (1275, 501), (1262, 507), (1213, 503), (1194, 482), (1179, 442)]; c0 = np.mean(oct_, 0); gr = lambda k: [tuple(c0 + (np.array(q) - c0) * k) for q in oct_]; k = 8
+    O = [np.array([hit(*q)[0] for q in gr(f_)]) for f_ in (1.24, 1.14, 1.02, .80)]; n = hit(*c0)[1]; L_ = [O[0], O[0] + n * .05, O[1] + n * .10, O[2] + n * .10, O[3] + n * .012]
+    for i, (A, B, m) in enumerate(zip(L_[:-1], L_[1:], ("hulldark", "hull", "hull.edge", "rubber"))):
+        f_ = [[i_, (i_ + 1) % k, k + (i_ + 1) % k, k + i_] for i_ in range(k)]; h.add(np.concatenate([A, B]), f_, m)
+    h.add(L_[-1], [list(range(k))], "rubber")
+    for x0, y0, x1, y1, w, d, m in ((1198, 445, 1210, 488, .05, .05, "steeldark"), (1240, 442, 1254, 492, .05, .05, "steeldark"), (1194, 448, 1246, 446, .05, .06, "steel"), (1206, 484, 1258, 490, .05, .06, "steel"), (1206, 456, 1246, 482, .06, .04, "steeldark"), (1240, 452, 1212, 482, .05, .05, "steel"), (1212, 466, 1250, 468, .07, .035, "yellow")): rib((x0, y0), (x1, y1), w, d, m, .012)
+    stud(1226, 468, .20, .16, .10, "steeldark", .012); stud(1226, 468, .10, .08, .13, "bare", .012)
+    # seam, slots, vents, small lamps
+    rib((1200, 297), (1228, 416), .045, .012, "rubber", .06); rib((1215, 332), (1322, 300), .035, .012, "rubber", .06); stud(1206, 290, .22, .07, .05, "rubber", .07)
+    stud(1157, 343, .50, .115, .05, "rubber", .045); stud(1157, 338, .54, .025, .04, "hull", .075); stud(1194, 367, .26, .05, .03, "rubber", .045); stud(1192, 372, .28, .02, .03, "bare", .045)
+    stud(1269, 400, .26, .19, .05, "rubber", .03); stud(1269, 390, .30, .03, .05, "hull", .05); stud(1206, 400, .10, .13, .03, "rubber", .045); stud(1217, 403, .05, .07, .03, "L.teal", .06, e="L.teal"); stud(1241, 399, .05, .09, .03, "L.teal", .055, e="L.teal"); stud(1273, 423, .07, .14, .04, "rubber", .02)
+    stud(1313, 465, .09, .15, .05, "rubber", .055); stud(1168, 402, .05, .05, .02, "rubber", .05); stud(1144, 330, .30, .05, .03, "hulldark", .07); stud(1238, 312, .34, .06, .03, "hulldark", .07); stud(1290, 350, .12, .22, .03, "hulldark", .045); stud(1252, 365, .26, .12, .02, "hulldark", .045); stud(1305, 385, .16, .05, .03, "rubber", .045)
+    stud(1113, 413, .19, .065, .05, "L.white", .10, e="L.white"); stud(1113, 413, .28, .14, .06, "steeldark", .045); stud(1076, 365.5, .15, .05, .05, "L.warm", .12, e="L.warm"); stud(1076, 365.5, .22, .10, .05, "steeldark", .08); stud(1047, 372, .08, .16, .06, "rubber", .08); stud(1041, 371.5, .04, .03, .04, "L.dim", .12, e="L.dim")
+    # the vent strip between two frames
+    rib((1356, 372), (1391, 512), .10, .09, "hull", .01); rib((1388, 372), (1424, 512), .09, .11, "hulldark", .01)
+    for x, y, w, hh in ((1367, 383, .20, .09), (1373, 402, .19, .05), (1377, 418, .20, .10), (1384, 448, .20, .11), (1389, 473, .18, .06), (1392, 483, .16, .05), (1397, 502, .20, .11)): stud(x + 4, y, w, hh, .05, "rubber", .02)
+    a, n = pl(5, 1)
     # frames of the bay and the struts beside it, on their picture lines
-    for (p0, p1, w, m, off) in (((1398, 300), (1470, 520), .12, "hulldark", .05), ((1430, 300), (1500, 520), .10, "steeldark", .06), ((1450, 280), (1508, 512), .22, "hulldark", .10), ((1466, 280), (1530, 500), .08, "steel", .16), ((1502, 330), (1533, 480), .05, "bare", .20)):
+    for (p0, p1, w, m, off) in (((1398, 300), (1470, 520), .10, "nose", .05), ((1430, 300), (1500, 520), .10, "steeldark", .06), ((1450, 280), (1508, 512), .20, "nose", .10), ((1466, 280), (1530, 500), .06, "steeldark", .16), ((1502, 330), (1533, 480), .035, "steel", .20)):
         a, n = pl(5, 1); h.beam(on_plane(*p0, a, n) + n * off, on_plane(*p1, a, n) + n * off, w, .14, m, up=n)
     a, n = pl(5, 1)
     for x, y, w, hh, l in ((1487, 385, .06, .09, "L.cool"), (1510, 468, .05, .07, "L.cool"), (1497, 417, .05, .16, "L.haze"), (1500, 435, .05, .2, "L.haze"), (1513, 486, .06, .09, "L.haze")):
@@ -497,16 +537,11 @@ def ship():
         p = lerp(D, C, t) + back * .88; h.box(p + (0, 0, 1.0 + z), (.05, .05, .05), "L.dim", .01, e="L.dim")
     p = lerp(lerp(A, D, .35), lerp(B, C, .35), .55) + back * .9; h.box(p, (.9, .12, .5), "steeldark", .02, frame(ax))
     # aft post of the bay with its lit slot
-    a, n = pl(7, 1); h.beam(on_plane(1644, 300, a, n) + n * .10, on_plane(1656, 480, a, n) + n * .10, .22, .22, "steel", up=n); h.beam(on_plane(1651, 398, a, n) + n * .24, on_plane(1656, 474, a, n) + n * .24, .05, .05, "L.haze", up=n)
+    a, n = pl(7, 1); h.beam(on_plane(1644, 300, a, n) + n * .10, on_plane(1656, 480, a, n) + n * .10, .22, .22, "steel", up=n); h.beam(on_plane(1651, 398, a, n) + n * .24, on_plane(1656, 474, a, n) + n * .24, .035, .05, "L.rampw2", up=n)
     for y in (298, 312):
         h.beam(on_plane(1636, y, a, n) + n * .12, on_plane(1800, y - 6, a, n) + n * .12, .10, .12, "steel" if y > 300 else "bare", up=n)
-    # the nose's two bright ridges
-    a, n = pl(1, 1)
-    for (p0, p1, w) in (((1022, 348), (1056, 437), .10), ((1046, 362), (1080, 440), .07)): h.beam(on_plane(*p0, a, n) + n * .04, on_plane(*p1, a, n) + n * .04, w, .07, "hulldark", up=n)
-    a, n = pl(1, 2)
-    for (p0, p1, w) in (((1056, 437), (1091, 517), .10), ((1080, 440), (1113, 520), .07)): h.beam(on_plane(*p0, a, n) + n * .04, on_plane(*p1, a, n) + n * .04, w, .07, "hulldark", up=n)
-    for k in range(26):                                                               # small hatches, vents, drain plates and fasteners
-        s_, j_ = rng.choice((1, 2, 3, 4)), rng.choice((1, 1, 2)); u, v = rng.uniform(.15, .85, 2); q = lerp(lerp(P[s_, j_], P[s_ + 1, j_], u), lerp(P[s_, j_ + 1], P[s_ + 1, j_ + 1], u), v)
+    for k in range(14):                                                               # small hatches, vents, drain plates and fasteners
+        s_, j_ = rng.choice((3, 4, 7)), rng.choice((1, 1, 2)); u, v = rng.uniform(.15, .85, 2); q = lerp(lerp(P[s_, j_], P[s_ + 1, j_], u), lerp(P[s_, j_ + 1], P[s_ + 1, j_ + 1], u), v)
         xy = CAM.project([q])[0]; w_, h_ = ((.10, .05), (.05, .05), (.22, .035), (.06, .12), (.16, .10))[rng.integers(5)]; dbox(s_, j_, xy[0], xy[1], w_, h_, .02, ("hullblack", "hulldark", "steel")[int(np.searchsorted((.55, .85), rng.random()))], .042, .004)
     # canopy slits along the deck edge
     for s, x0, y0, x1, y1 in ((1, 1040, 338, 1092, 312), (2, 1102, 304, 1172, 271), (3, 1184, 266, 1236, 243), (3, 1240, 240, 1284, 222)):
@@ -536,57 +571,73 @@ def ramp():
     up = np.cross(BR - BL, TL - BL); up /= np.linalg.norm(up); up = up if up[2] > 0 else -up
     P = lambda u, v, z=0.0: (BL + (BR - BL) * u) * (1 - v) + (TL + (TR - TL) * u) * v + up * z
     b.add([P(0, 0, -.05), P(1, 0, -.05), P(1, 1, -.05), P(0, 1, -.05)], [[0, 1, 2, 3]], "hullblack"); 
-    for u in (.045, .955):
-        b.beam(P(u, 0), P(u, 1), .10, .24, "steel", up=up)
-    b.beam(P(.13, .02, .06), P(.13, .98, .06), .10, .06, "bare", up=up); b.beam(P(.215, .02, .03), P(.215, .98, .03), .035, .05, "bare", up=up); b.beam(P(.87, .02, .06), P(.87, .98, .06), .075, .06, "bare", up=up)
-    for v0, v1, l in ((.02, .16, "L.strip"), (.24, .34, "L.strip"), (.46, .66, "L.strip"), (.70, .9, "L.strip")):
-        b.beam(P(.12, v0, .10), P(.12, v1, .10), .10, .02, l, up=up)
-    n = 13
+    for u in (.035, .965):                                                            # open box trusses: two chords, a web of posts and diagonals
+        b.beam(P(u, 0, .05), P(u, 1, .05), .09, .10, "beam", up=up); b.beam(P(u, 0, -.24), P(u, 1, -.24), .07, .07, "steeldark", up=up)
+        for i in range(8): b.beam(P(u, i / 8, -.24), P(u, (i + .5) / 8, .02), .035, .035, "steeldark", up=up); b.beam(P(u, (i + .5) / 8, .02), P(u, (i + 1) / 8, -.24), .035, .035, "steeldark", up=up)
+    n = 11
+    for u, w, m in ((.135, .115, "steel"), (.225, .030, "bare"), (.875, .070, "steel")):                    # the inner rails, in bolted lengths
+        for i in range(n): b.beam(P(u, i / n + .004, .06), P(u, (i + 1) / n - .010, .06), w, .06, m, up=up); b.box(P(u, i / n, .085), (.05, .05, .05), "bare", .010)
+    for v0, v1, l in ((.03, .13, "L.rampb"), (.14, .235, "L.ramp"), (.245, .33, "L.rampb"), (.36, .45, "L.ramp"), (.48, .60, "L.rampd"), (.62, .78, "L.rampd"), (.80, .97, "L.ramp")): b.beam(P(.13, v0, .097), P(.13, v1, .097), .085, .016, l, up=up)
+    for v0, v1 in ((.02, .10), (.13, .22), (.30, .40)): b.beam(P(.875, v0, .097), P(.875, v1, .097), .04, .014, "L.ramp", up=up)
+    lit = {0: "L.ramp", 1: "L.rampd", 2: "L.rampb", 4: "L.rampw", 6: "L.rampw", 8: "L.rampd", 3: "L.rampd", 5: "L.rampd"}
     for i in range(n):
-        v0, v1 = i / n + .002, (i + 1) / n - .002
-        for u0, u1 in ((.24, .535), (.555, .835)):
-            c = [P(u0, v0, -.01), P(u1, v0, -.01), P(u1, v1, -.01), P(u0, v1, -.01)]; b.add(c, [[0, 1, 2, 3]], "grip")
-            if i % 2 == 0: b.beam(P(u0 + .02, v0 + .005, .012), P(u1 - .02, v0 + .005, .012), .024, .03, "bare", up=up)
-            else: b.beam(P(u0 + .02, v0 + .005, .008), P(u1 - .02, v0 + .005, .008), .014, .02, "steel", up=up)
-    b.beam(P(-.02, 1.0), P(1.05, 1.0), .16, .16, "steel", up=up); b.beam(P(.545, 0, .0), P(.545, 1, .0), .02, .03, "steel", up=up)
+        v0, v1 = i / n, (i + 1) / n
+        for u0, u1 in ((.25, .54), (.565, .835)):
+            c = [P(u0, v0 + .012, -.03), P(u1, v0 + .012, -.03), P(u1, v1 - .010, -.03), P(u0, v1 - .010, -.03)]; b.add(c, [[0, 1, 2, 3]], "treads")
+            b.beam(P(u0 + .01, v0, .0), P(u1 - .01, v0, .0), .030, .05, "bare" if i % 2 == 0 else "steel", up=up)
+            if i in lit: b.beam(P(u0 + .02, v0, .028), P(u1 - .02, v0, .028), .022, .008, lit[i], up=up)
+    b.beam(P(-.03, 1.0, .02), P(1.05, 1.0, .02), .14, .16, "steeldark", up=up); b.beam(P(.552, 0, -.01), P(.552, 1, -.01), .02, .03, "steeldark", up=up)
+    for u0, u1 in ((.04, .22), (.30, .56), (.60, .86)): b.beam(P(u0, .985, .11), P(u1, .985, .11), .11, .014, "L.ramp", up=up)
     f = (BR - BL) / np.linalg.norm(BR - BL); g = np.array([f[1], -f[0], 0])
     b.beam(BL - f * .22 + g * .10 + (0, 0, .07), BR + f * .10 + g * .10 + (0, 0, .07), .16, .13, "steel"); 
     for x0, x1 in ((1448, 1469), (1508, 1546)):
-        p, q = on_y(x0, 678, BL[1] - .14), on_y(x1, 678, BL[1] - .14); b.beam(p, q, .05, .05, "L.cool", bev=.02)
+        p, q = on_y(x0, 678, BL[1] - .14), on_y(x1, 678, BL[1] - .14); b.beam(p, q, .06, .075, "L.cool", bev=.02); b.beam(p - (.05, -.03, 0), q + (.05, .03, 0), .10, .13, "steeldark"); b.beam(on_y(x0 - 2, 690, BL[1] - .16), on_y(x1 + 2, 690, BL[1] - .16), .03, .05, "L.ramp", bev=.01)
     # the brace rail on the viewer's left, the actuator on the right
-    r0, r1 = BL - f * .20 + g * .1 + (0, 0, .10), on_y(1508, 512, 13.4); b.tube([r0, r1], .038, "bare", 8); b.tube([r0 + (.12, .3, 0), r1 + (.25, .2, -.1)], .022, "steeldark", 8)
-    a0, a1 = on_y(1615, 690, 11.6), on_y(1655, 505, 13.2); m = a0 + (a1 - a0) * .36; b.tube([a0, m], .045, "bare", 10); b.beam(m, a1, .16, .22, "steel"); b.beam(m + (.17, 0, 0), a1 + (.17, 0, 0), .13, .20, "hull"); b.beam(m - (.02, 0, 0), m + (.24, 0, 0), .2, .16, "steeldark")
+    r0, r1 = BL - f * .20 + g * .1 + (0, 0, .10), on_y(1508, 512, 13.4); b.tube([r0, r1], .030, "bare", 8); b.tube([r0 + (0, 0, .02), BL + (0, 0, .08) + g * .05], .028, "bare", 8); b.tube([r0 + (r1 - r0) * .42, P(.0, .30, .05)], .022, "steel", 7); b.tube([r0 + (.12, .3, 0), r1 + (.25, .2, -.1)], .022, "steeldark", 8)
+    a0, a1 = on_y(1615, 690, 11.6), on_y(1655, 505, 13.2); m = a0 + (a1 - a0) * .36; b.tube([a0, m], .045, "bare", 10); b.beam(m, a1, .16, .22, "steeldark"); b.beam(m + (.17, 0, 0), a1 + (.17, 0, 0), .13, .20, "caseolive"); b.beam(m - (.02, 0, 0), m + (.24, 0, 0), .2, .16, "steeldark")
     for x, w, hh in ((1580, .3, .20), (1600, .25, .28), (1628, .4, .22), (1650, .3, .3)):
         p = fl(x, 697); b.box(p + (0, .2, hh / 2), (w, .4, hh), "steeldark", .02)
-    put(b.mesh("ramp"), "Ship")
+    put(b.mesh("ramp"), "Ramp")
 
 
 # ------------------------------------------------------------------ crates under and beyond the ship, the red chest
 def right():
-    cab = kit.cabinet(); c1, c2, c3, c4 = kit.crate(.95, .7, .80, "casedark", 4), kit.crate(.9, .6, .45, "caseolive", 5, 2), kit.crate(1.0, .6, .42, "white", 6, 2), kit.crate(.7, .6, .50, "casegrey", 7, 2)
-    def stand(me, x, y, yaw=0.0, z=0.0, s=1.0, dy=0.3):
-        p = fl(x, y); put(me, "Right", (p[0], p[1] + dy, z), yaw, None, (s, s, s))
-    stand(cab, 1016, 690, .15, s=.62); stand(cab, 1082, 687, -.1, s=.58, dy=.8); stand(kit.crate(.4, .5, .7, "casegrey", 21, 2), 984, 692, .1, s=.62)
-    stand(c1, 1137, 690, .06, s=.68); 
-    p = fl(1140, 690); b = MB(90); b.cyl(p + (0, .3, .52), p + (0, .3, .66), .10, "steeldark"); b.box(p + (.0, .3, .56), (.3, .3, .07), "steeldark"); b.cyl(fl(1002, 690) + (0, .3, .90), fl(1002, 690) + (0, .3, 1.0), .05, "L.dim"); put(b.mesh("bits"), "Right")
-    stand(kit.crate(.6, .4, .30, "yellow", 8, 2), 1138, 692, .04, dy=-.05, s=.75); stand(c4, 1182, 691, -.2, s=.62); stand(c4, 1168, 690, .3, s=.5, dy=.9); stand(c2, 1244, 690, .1, s=.6); stand(c2, 1246, 690, .1, s=.5, dy=1.2)
-    stand(c3, 1296, 691, .05, s=.74); stand(c3, 1343, 691, -.06, s=.62); stand(kit.crate(.9, .6, .75, "casedark", 9), 1404, 697, .10, s=.66); stand(kit.crate(.95, .65, .22, "casedark", 10, 2), 1404, 697, .02, .50, .70)
-    b = MB(91)                                                                       # stacked pipes, bottles and stands in the warm light under the belly
-    for x, y0, y1, r, m in ((1262, 690, 610, .08, "steel"), (1276, 690, 618, .09, "wall"), (1325, 690, 560, .07, "wallwarm"), (1345, 690, 580, .05, "steel"), (1392, 660, 575, .06, "yellow"), (1433, 690, 560, .07, "steel"), (1448, 690, 590, .06, "wall")):
-        p = fl(x, y0) + (0, .9, 0); q = on_y(x, y1, p[1]); b.cyl(p, q, r, m)
-    for x0, x1, y0, Yd in ((1330, 1392, 566, 15.4),):
-        pbox(b, x0, x1, y0, None, Yd, .1, "wallwarm")
-    pbox(b, 1240, 1262, 582, None, 15.6, .3, "beam"); put(b.mesh("under.belly"), "Right")
+    """The middle distance, piece by piece from the picture: each stands on the floor line of its own pixels."""
+    n = [100]
+    def cr(x0, x1, y0, y1, col, d=.5, ribs=2, yaw=.0, lift=None, cab=False):
+        """A crate (or a drawer cabinet) filling reference pixels x0..x1, y0..y1; lift = the pixel row of the floor it stands above."""
+        p = fl((x0 + x1) / 2, lift or y1); k = (p[1] + 4.5) / 2137; w, hh = (x1 - x0) * k, (y1 - y0) * k; n[0] += 1
+        put(kit.cabinet(w, d, hh * .97, col, n[0]) if cab else kit.crate(w, d, hh, col, n[0], ribs), "Right", (p[0], p[1] + d / 2, ((lift or y1) - y1) * k), yaw)
+    for a in ((972, 990, 590, 684, "caseolive", .4, 2), (968, 991, 632, 688, "casegrey", .5, 2, .08), (1040, 1066, 653, 685, "white", .5, 2, -.05), (1103, 1172, 622, 688, "casedark", .6, 3, .04), (1131, 1150, 607, 622, "steeldark", .3, 2, 0, 688), (1157, 1182, 658, 689, "casegrey", .5, 2, -.1), (1181, 1208, 660, 689, "caseblue", .5, 2, .08),
+              (1117, 1157, 661, 690, "yellow", .35, 2, .03), (1275, 1323, 657, 688, "white", .5, 3, .04), (1324, 1354, 668, 689, "caseblue", .5, 2), (1331, 1368, 652, 687, "white", .4, 2, -.04), (1368, 1384, 640, 696, "caseolive", .6, 2), (1384, 1410, 640, 697, "hullblack", .5, 2), (1408, 1436, 640, 697, "caseolive", .6, 2), (1366, 1438, 624, 640, "casedark", .6, 4, 0, 697),
+              (1212, 1230, 654, 690, "casedark", .5, 2), (1246, 1274, 664, 689, "casedark", .5, 2, .1), (1062, 1078, 660, 684, "caseblue", .4, 2),
+              (914, 936, 640, 684, "casegrey", .5, 2), (900, 916, 655, 682, "caseblue", .5, 2), (838, 862, 640, 681, "casegrey", .5, 2), (816, 838, 612, 680, "caseblue", .5, 3), (796, 814, 606, 679, "wallwarm", .4, 2), (779, 797, 612, 680, "white", .4, 2), (764, 780, 630, 680, "casedark", .5, 2),
+              (664, 692, 648, 735, "caseblue", .5, 3, .1), (656, 672, 690, 742, "casedark", .4, 2)): cr(*a)
+    cr(1003, 1041, 588, 688, "hulldark", .5, cab=True); cr(1067, 1102, 588, 686, "steel", .5, cab=True)
+    b = MB(90)
+    def post(x, y0, y1, r, m, dy=.1, yb=688): p = fl(x, yb) + (0, dy, 0); q, t = on_y(x, y1, p[1]), on_y(x, y0, p[1]); q = p if y1 >= yb else q; b.cyl(q, t, r, m, 10); return t
+    for a in ((996, 583, 688, .045, "white"), (967, 543, 688, .022, "bare", 1.2), (949, 545, 688, .085, "wall", 1.6), (941, 560, 688, .06, "beam", 1.8), (1186, 567, 688, .022, "bare"), (1178, 600, 688, .014, "bare"), (1250, 587, 688, .10, "steel", .5), (1258, 600, 660, .05, "bare", .4), (1342, 567, 688, .045, "wallwarm", .8), (1352, 575, 688, .03, "steel", .7),
+              (1300, 590, 688, .03, "steel", .5), (1312, 575, 688, .05, "casegrey", .7), (1322, 584, 688, .025, "bare", .5), (1433, 575, 690, .05, "steel", .6), (1444, 590, 690, .04, "bare", .5), (1392, 580, 660, .045, "yellow", 1.0), (822, 545, 680, .022, "bare", 2.0), (806, 575, 680, .018, "steel", 1.5), (846, 560, 680, .05, "wall", 2.2), (884, 552, 682, .03, "bare", 2.0), (908, 575, 682, .045, "steel", 1.8), (926, 565, 684, .025, "bare", 1.5)): post(*a)
+    t = post(1002, 572, 688, .016, "steel", .3); b.ellipsoid(t + (0, 0, .03), (.045, .045, .04), "L.warmd"); t = fl(1232, 689); q = on_y(1232, 673, t[1]); b.cyl(q - (0, .05, 0), q, .045, "L.warmd", 12); b.box((q[0], q[1] + .15, q[2] / 2 + .02), (.26, .26, q[2] + .12), "hullblack", .02)
+    q = on_y(1095, 667, fl(1095, 686)[1]); b.box(q, (.05, .04, .05), "L.haze", .01, e="L.haze"); q = on_y(1022, 628, fl(1022, 688)[1] - .03); b.box(q, (.12, .02, .035), "bare", .006)
+    for x0, y0, x1, y1, r_, m in ((1186, 567, 1196, 688, .012, "bare"), (1186, 567, 1176, 688, .012, "bare"), (1268, 560, 1290, 640, .035, "caseolive"), (1284, 556, 1278, 648, .025, "steeldark"), (1296, 556, 1308, 600, .05, "casegrey"), (1262, 575, 1320, 566, .04, "steeldark"), (1326, 560, 1316, 640, .03, "caseolive"), (1270, 600, 1330, 612, .02, "rubber"), (1306, 640, 1322, 610, .06, "caseolive"), (790, 588, 838, 588, .03, "bare"), (780, 604, 862, 603, .02, "steel")):
+        Yd = 13.6 if x0 > 1000 else 16.2; b.tube([on_y(x0, y0, Yd), on_y(x1, y1, Yd)], r_, m, 8)
+    pbox(b, 1328, 1398, 562, None, 15.4, .1, "wallwarm"); pbox(b, 1240, 1262, 582, None, 15.6, .3, "beam"); pbox(b, 1191, 1229, 600, None, 14.6, .4, "hullblack")
+    # the far side of the bay seen between and beside his legs: a hazy wall with ribs, openings and a lit skirting
+    pbox(b, 560, 1090, 300, None, 21.0, .2, "wall")
+    for x in (752, 770, 812, 830, 868, 898, 930, 958): pbox(b, x, x + 6, 300, None, 20.8, .2, "steel")
+    for x0, x1, y0, y1, m in ((786, 808, 556, 600, "casegrey"), (836, 862, 548, 640, "beam"), (872, 894, 540, 650, "wallwarm"), (904, 926, 552, 640, "casegrey"), (700, 748, 540, 650, "beam")): pbox(b, x0, x1, y0, y1, 20.7, .1, m)
+    put(b.mesh("under.belly", smooth=True), "Right")
     s = MB(92)                                                                       # the three stacked cool lamps
-    for y in (612, 634, 651):
-        p, q = on_y(1233.5, y - 6, 13.2), on_y(1233.5, y + 6, 13.2); s.box((p + q) / 2, (.055, .06, abs(p[2] - q[2]) * .7), "L.cool", .02, e="L.cool")
-    p = on_y(1234, 690, 13.3); p[2] = 0; s.beam(p, on_y(1234, 600, 13.3), .13, .05, "steeldark"); put(s.mesh("stacklamp"), "Right")
+    for y, a in ((593, 12), (613, 14), (635, 15)):
+        p, q = on_y(1235, y - a * .3, 13.2), on_y(1235, y + a * .3, 13.2); s.box((p + q) / 2, (.055, .06, abs(p[2] - q[2])), "L.cool", .02, e="L.cool")
+    p = on_y(1235, 690, 13.3); p[2] = 0; s.beam(p, on_y(1235, 583, 13.3), .13, .05, "steeldark"); put(s.mesh("stacklamp"), "Right")
     w = MB(93); p = on_y(1118.5, 538.5, 14.9); w.cyl(p - (0, .1, 0), p, .05, "L.cool", 14); w.beam(p + (0, .05, 0), p + (0, .35, .35), .05, .05, "steeldark"); put(w.mesh("walllamp"), "Right")
     # red chest and the grey case beside it, cut by the frame's right edge
     ch = kit.chest(); yaw = math.radians(-24); p = fl(1640, 770); R = rotz(yaw); c = p + R @ np.array([.31, .225, 0]); put(ch, "Right", (c[0], c[1], 0), yaw)
     put(kit.case_b(.5, .45, .62, "casegrey", 95), "Right", (c[0] + .50, c[1] - .30, 0), yaw + .15); put(kit.case_a(.7, .5, .5, "caseblue", 96), "Right", (c[0] + 1.0, c[1] + .7, 0), yaw)
     gl = glow_material()                                                              # haze cards: soft additive billboards where lamps light the air
-    for x, y, r, Yd, k in ((1128, 585, 125, 18.0, 0), (1119, 540, 52, 14.7, 1), (1364, 560, 60, 13.9, 2), (560, 70, 80, 11.6, 2), (1113, 413, 34, 15.1, 0), (1010, 610, 330, 18.4, 3), (1120, 330, 330, 18.6, 3)):
+    for x, y, r, Yd, k in ((1128, 585, 125, 18.0, 0), (1119, 540, 52, 14.7, 1), (1364, 560, 60, 13.9, 2), (560, 70, 80, 11.6, 2), (1113, 413, 34, 15.1, 1), (1010, 610, 330, 18.4, 3), (1120, 330, 330, 18.6, 3), (1110, 640, 170, 12.2, 4), (815, 610, 150, 12.0, 4), (500, 640, 330, 1.9, 5)):
         c = on_y(x, y, Yd); s = r * (Yd + 4.5) / 2137
         me = bpy.data.meshes.new(f"Set.glow.{x}"); me.from_pydata([(-s, 0, -s), (s, 0, -s), (s, 0, s), (-s, 0, s)], [], [(0, 1, 2, 3)]); uv = me.uv_layers.new(name="UVMap")
         for i, q in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))): uv.data[i].uv = q
@@ -595,7 +646,7 @@ def right():
 
 def glow_material():
     out = []
-    for i, (col, s) in enumerate((((.52, .72, .92), .70), ((.7, .88, 1.0), .14), ((1.0, .72, .45), .10), ((.66, .79, .90), .04))):
+    for i, (col, s) in enumerate((((.44, .68, .94), .55), ((.7, .88, 1.0), .14), ((1.0, .72, .45), .10), ((.66, .79, .90), .014), ((.60, .74, .90), .016), ((.60, .74, .90), .013))):
         m = bpy.data.materials.new(f"Set.glow.{i}"); N = kit.Nodes(m)
         uv = N.n("ShaderNodeUVMap"); uv.uv_map = "UVMap"; g = N.n("ShaderNodeTexGradient"); g.gradient_type = "SPHERICAL"; mp = N.n("ShaderNodeMapping"); mp.inputs["Location"].default_value = (-1, -1, 0); mp.inputs["Scale"].default_value = (2, 2, 2)
         N.link(uv.outputs[0], mp.inputs[0]); N.link(mp.outputs[0], g.inputs[0]); f = N.math("MULTIPLY", N.math("POWER", g.outputs[1], 1.8), s)
@@ -615,20 +666,29 @@ def lights():
     area("RimCool", (2.6, 1.9, 2.9), (0, 0, 1.2), (1.0, 1.0), 100, (.62, .81, 1.0), spread=110)
     area("RimWarm", (-2.2, 2.2, 2.6), (0, 0, 1.1), (.8, .8), 60, (1.0, .80, .56), spread=110)
     # a pair of work lamps on a stand, straight behind him and hidden by him: the broad warm sheen on the floor
-    for n, (x, Yd, w, e) in enumerate(((652, 7.6, .20, 9), (742, 9.0, .26, 23), (812, 9.0, .28, 24), (892, 9.0, .20, 15), (1004, 9.0, .20, 9))):      # several narrow heads, so the pool breaks into streaks
+    for n, (x, Yd, w, e) in enumerate(((652, 7.6, .20, 15), (742, 9.0, .26, 23), (812, 9.0, .28, 24), (892, 9.0, .20, 15), (1004, 9.0, .20, 9))):      # several narrow heads, so the pool breaks into streaks
         q = on_y(x, 500, Yd); area(f"Sheen{n}", (q[0], Yd, 2.0), (q[0] * .3 - .05, .3, 0), (w, 1.5), e, (1.0, .72, .43), spread=66)
     # the bay: cool light falling over the ship and the back of the hangar
-    area("ShipTop", (.2, 11.6, 6.6), (4.0, 16.5, 3.0), (4, 2), 165, (.80, .89, 1.0), spread=110); area("ShipFront", (-.6, 8.8, 1.5), (3.4, 15.0, 2.0), (2.4, 1.2), 70, (.92, .95, 1.0), spread=60)
-    area("Rack", (-.4, 1.2, 4.6), (-1.6, 4.2, .8), (2.0, 1.0), 108, (.80, .90, 1.0), spread=80); area("RackBack", (-2.9, 6.6, 4.4), (-1.6, 4.6, .9), (.8, .5), 14, WARM, spread=80); area("Helmets", (-1.0, 3.2, 3.4), (-1.2, 3.8, 1.1), (.22, .12), 24, (1.0, .84, .64), spread=90)
-    area("Columns", (.9, 4.6, 5.0), (-1.4, 8.4, 3.8), (.5, 2.5), 130, COOL, spread=70); area("RackHigh", (-1.6, 3.0, 6.6), (-3.6, 6.0, 3.2), (1.5, 1.0), 120, (.80, .90, 1.0), spread=80)
+    area("ShipTop", (.2, 11.6, 6.6), (4.0, 16.5, 3.0), (4, 2), 175, (.80, .89, 1.0), spread=110); area("ShipFront", (-.6, 8.8, 1.5), (3.4, 15.0, 2.0), (2.4, 1.2), 22, (1.0, .96, .90), spread=60)
+    area("Rack", (-.4, 1.2, 4.6), (-1.6, 4.2, .8), (2.0, 1.0), 90, (.80, .90, 1.0), spread=80); area("RackBack", (-2.9, 6.6, 4.4), (-1.6, 4.6, .9), (.8, .5), 14, WARM, spread=80); area("Helmets", (-1.0, 3.2, 3.4), (-1.2, 3.8, 1.1), (.22, .12), 24, (1.0, .84, .64), spread=90)
+    area("Columns", (.9, 4.6, 5.0), (-1.4, 8.4, 3.8), (.5, 2.5), 95, COOL, spread=70); area("RackHigh", (-1.6, 3.0, 6.6), (-3.6, 6.0, 3.2), (1.5, 1.0), 120, (.80, .90, 1.0), spread=80)
     area("NoseBay", (2.9, 19.9, 2.3), (2.9, 21.0, .6), (1.2, .6), 90, COOL, spread=120); area("Belly", (4.0, 14.2, 1.0), (3.9, 15.6, .2), (.6, .3), 15, WARM); area("Gap", (-1.30, 10.6, 4.6), (-1.66, 12.8, 2.9), (.4, .8), 95, (1.0, .82, .60), spread=80)
-    area("RampTop", (4.6, 9.4, 4.4), (5.9, 12.8, .9), (1.6, .8), 185, (.70, .86, 1.0), spread=70); area("RightCase", (4.4, 2.0, 3.4), (3.4, 4.2, .4), (1.2, 1.2), 14, (.80, .90, 1.0), spread=90)
-    area("FarFloor", (3.4, 8.6, 7.2), (3.4, 8.8, 0), (5, 3), 410, (.60, .82, 1.0), spread=75)
-    for n, (x, w, e, c) in enumerate(((1120, .13, 5.6, (.46, .72, 1.0)), (1206, .10, 2.7, (.46, .72, 1.0)), (1346, .20, 1.8, (1.0, .70, .42)), (1530, .24, 1.8, (.54, .77, 1.0)))):
+    area("RampTop", (4.6, 9.4, 4.4), (5.9, 12.8, .9), (1.6, .8), 285, (.80, .87, 1.0), spread=70, only_set="Ramp"); area("RightCase", (4.4, 2.0, 3.4), (3.4, 4.2, .4), (1.2, 1.2), 14, (.80, .90, 1.0), spread=90)
+    area("FarFloor", (3.4, 8.6, 7.2), (3.4, 8.8, 0), (5, 3), 245, (.60, .82, 1.0), spread=75)
+    for n, (x, w, e, c) in enumerate(((1120, .13, 3.6, (.46, .72, 1.0)), (1206, .10, 1.7, (.46, .72, 1.0)), (1346, .20, 1.4, (1.0, .70, .42)), (1530, .24, 1.1, (.54, .77, 1.0)))):
         q = on_y(x, 600, 12.4); area(f"Streak{n}", (q[0], 12.4, 1.25), (q[0] * .30, -2.0, 0), (w, 1.5), e, c, spread=60)     # the lamps' long reflections on the floor
-    area("WallWash", (.9, 14.5, 3.2), (1.6, 19.0, 1.4), (1.6, 1.2), 150, (.93, .98, 1.0), spread=100)
-    area("ShipRim", (4.6, 20.0, 8.2), (4.6, 16.6, 4.2), (9, .8), 520, (.62, .80, 1.0), spread=130); area("Glint", (.35, 1.9, 2.5), (-1.2, 3.7, .6), (.22, .22), 9, (1.0, .74, .46), spread=90)
-    area("BayDown", (6.05, 13.55, 2.75), (5.8, 12.5, .9), (1.3, .4), 12, (.62, .87, 1.0), spread=120); area("Gantry", (4.0, 9.6, 3.4), (3.6, 12.6, 5.4), (1.6, .8), 50, (.70, .85, 1.0), spread=90)
+    area("WallWash", (.9, 14.5, 3.2), (1.6, 19.0, 1.4), (1.6, 1.2), 16, (.93, .98, 1.0), spread=100)
+    # lamps that reach only the set: they give back what his own lamps lost when they were narrowed (measure.py)
+    S = dict(only_set=True)
+    area("BenchFill", (-2.3, .3, 2.3), (-1.45, 3.5, .6), (1.8, 1.2), 120, (.76, .89, 1.0), spread=120, **S)
+    area("FloorLeft", (-2.0, -.8, 2.6), (-1.45, .7, 0), (.9, .6), 36, (1.0, .82, .62), spread=66, **S)
+    area("FarWall", (-.3, 15.4, 2.8), (-.4, 21.0, 1.2), (2.2, 1.0), 120, (.80, .92, 1.0), spread=130, **S)
+    area("MidFill", (.8, 8.6, 3.4), (1.4, 14.6, .6), (2.0, 1.0), 44, (.90, .96, 1.0), spread=90, **S)
+    area("HeadWall", (.5, 15.6, 5.0), on_y(900, 105, 19.0), (1.0, .8), 34, (1.0, .86, .66), spread=50, **S)
+    area("WarmCrates", (3.6, 12.6, 1.9), (3.9, 13.2, .2), (.8, .3), 24, (1.0, .80, .56), spread=130, **S)
+    area("Bracket", on_y(662, 118, 8.3), on_y(660, 200, 8.9), (.30, .12), .6, (.74, .88, 1.0), spread=140, **S)
+    area("ShipRim", (4.6, 20.0, 8.2), (4.6, 16.6, 4.2), (9, .8), 400, (.62, .80, 1.0), spread=130); area("Glint", (.35, 1.9, 2.5), (-1.2, 3.7, .6), (.22, .22), 9, (1.0, .74, .46), spread=90)
+    area("BayDown", (6.05, 13.55, 2.75), (5.8, 12.5, .9), (1.3, .4), 12, (.62, .87, 1.0), spread=120, only_set="Ramp"); area("Gantry", (4.0, 9.6, 3.4), (3.6, 12.6, 5.4), (1.6, .8), 50, (.70, .85, 1.0), spread=90)
 
 
 def build():
