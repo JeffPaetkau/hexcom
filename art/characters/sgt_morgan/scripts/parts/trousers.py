@@ -799,7 +799,7 @@ def seams15(Vb, V, F, coll, mats):
 
 
 def tab15(of, on, leg):
-    """The hem's front tab over the laces (TF.TABS): a stiff double piece of cloth coming out from under the second roll,
+    """The hem's front tab over the laces (TF.TABS): a stiff double piece of cloth its top edge open under the second roll,
     standing off the leg, its edges curled in and its corners uneven. Returns (V, V on the cut, F)."""
     t = TF.TABS[leg]
     nu, nv = 22, 18
@@ -815,7 +815,7 @@ def tab15(of, on, leg):
             q, n = r
             n = np.array([n[0], n[1], 0.0]) / max(np.hypot(n[0], n[1]), 1e-6)
             edge = max(abs(u) - 0.8, 0.0) / 0.2
-            off = t["off"] * (0.75 + 0.45 * math.sin(math.pi * min(v * 1.15, 1.0))) - 3.5 * edge ** 2
+            off = t["off"] * (1.25 - 0.55 * v + 0.15 * math.sin(math.pi * v)) - 3.5 * edge ** 2      # the top edge stands open over its slot
             off += 1.6 * math.sin(2.3 * u + 4.0 * v) * v + 2.4 * math.exp(-((v - 0.55 - 0.12 * u) / 0.10) ** 2)
             P.append(np.array([q[0], q[1], z]) + n * off)
             Q.append(q)

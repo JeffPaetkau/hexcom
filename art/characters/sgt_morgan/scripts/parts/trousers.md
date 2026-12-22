@@ -542,3 +542,49 @@ hidden. Rest and posed clearance to the skin 3.5 mm. Carrier and armour not rebu
 6. The front of the crotch is a dark hollow, deeper than drawn.
 7. The right front panel is yellower than the drawing's (red / blue 2.5 against 1.6): the Key's warmth on tan.
 
+## 14. Round 17 (2026-12-22, third pass for the still): dry charcoal cloth
+
+A blind reviewer of still_11 kept the folds and called the cloth "a uniform mud-brown with a leather sheen". Paint and surface
+only (`trousers_paint.py`), plus the tab. His key is three lamps now, one of them low; both legs are lit.
+
+**Hue, measured.** On patches of still_11 the cloth's red / green was 0.05 to 0.4 too high and blue / green 0.1 to 0.5 too low:
+under the warm lamps, brown paint turns yellow. The cloth is painted all but neutral now, the tan only just warm.
+
+**Surface** (`shade`). Roughness 0.96 (0.88 where worn; 0.80 to 0.57 before), specular 0.16, no sheen. Slubs, thick threads 5 mm
+wide and long enough to show at 2 mm a pixel, break up colour and light; small pale flecks fray the crests, seams and edges. In
+the bump over the recipe's own normal: broken ridges at 34 and 15 mm that sharpen the creases, and the slubs. First try, slubs
+0.42 and near-white flecks: chalky, acid-washed denim. Halved.
+
+**Paint** (`colours`). Tan only on the bands, the shin panels, the tab and the crests. Each piece between two seams has a gain
+and a tint of its own (`pieces`); the outer left shin is the coolest, as drawn. A dark line gathers along the seams, dried mud
+splashes up from the hems.
+
+**The tab** (`TABS`, `tab15`) is shorter, its top edge standing open under the second roll, the slot round it painted black.
+
+| `still_tr3` (still_11) | luminance, ours / drawing | red / green, drawn | ours | blue / green, drawn | ours |
+|---|---|---|---|---|---|
+| right thigh | 0.90 (1.64) | 1.17 | 1.19 (1.33) | 0.85 | 0.78 (0.70) |
+| left thigh | 0.83 (1.46) | 1.26 | 1.16 (1.32) | 0.82 | 0.85 (0.73) |
+| band, right | 0.79 (0.86) | 1.24 | 1.25 (1.33) | 0.79 | 0.77 (0.66) |
+| band, left | 1.20 (1.40) | 1.24 | 1.28 (1.31) | 0.78 | 0.75 (0.69) |
+| front panel, right | 1.35 (1.26) | 1.23 | 1.33 (1.50) | 0.76 | 0.70 (0.59) |
+| front panel, left | 0.91 (1.07) | 1.21 | 1.24 (1.36) | 0.77 | 0.76 (0.68) |
+| inner shin, right | 0.50 (0.83) | 1.00 | 1.01 (1.15) | 0.94 | 0.95 (0.83) |
+| inner shin, left | 1.05 (2.76) | 1.16 | 1.25 (1.43) | 0.83 | 0.76 (0.63) |
+| outer shin, left | 0.50 (0.78) | 0.85 | 1.10 (1.23) | 1.26 | 0.91 (0.78) |
+| stack, right | 0.82 (1.16) | 1.25 | 1.25 (1.38) | 0.81 | 0.76 (0.67) |
+| stack, left | 1.06 (1.71) | 1.16 | 1.23 (1.30) | 0.87 | 0.78 (0.72) |
+
+**Landed** 16:47. The folds and the shell are as in section 13, so the belt was not run again. `left` is still 0.86, but
+`pieces` treats the legs apart as well (inner shin 2.0 right, 0.68 left; outer 1.35 / 2.5): the drawing's own pieces and what
+the lamps leave uneven are not told apart there. `renders/trousers/round17_ref_before_after.png`: reference, still_11, still_tr3.
+
+### Still wrong
+1. **The left leg's outside** should be lit cold blue (blue / green 1.26); ours is dark and neutral. That is a cool light low on
+   his left (`Set.Cool` hardly reaches the shin), not paint: its albedo is already 2.5 x the rest.
+2. **The right inner shin** is half as bright as drawn: the lamps leave it in shade.
+3. The bands lack the drawn stiff lower hem, studs and glint; their folds are soft.
+4. The print is faint on the shins; it shows more on the hips and thighs.
+5. The tab is a small flat flap; the drawn one is taller and tapers.
+6. The creases in the bump are finer than the drawing's few hard breaks.
+

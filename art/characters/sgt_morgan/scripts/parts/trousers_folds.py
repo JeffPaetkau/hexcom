@@ -166,8 +166,8 @@ SLEEVE = {
           "top": [(112, 512), (98, 552), (66, 574), (42, 592), (20, 612), (-10, 616), (-40, 604), (-70, 584), (-100, 545), (-118, 492)]},
 }
 # The hem's front tab over the laces (tab15): centre and half width (deg), top and bottom (rest z), how far it stands off
-TABS = {"R": {"theta": 14.0, "half": 25.0, "top": 212.0, "bottom": 163.0, "off": 9.0, "skew": 1.0, "flare": 1.0},
-        "L": {"theta": 8.0, "half": 32.0, "top": 208.0, "bottom": 161.0, "off": 9.0, "skew": -1.0, "flare": 1.0}}
+TABS = {"R": {"theta": 15.0, "half": 22.0, "top": 199.0, "bottom": 165.0, "off": 10.0, "skew": 1.0, "flare": 0.8},
+        "L": {"theta": 8.0, "half": 28.0, "top": 196.0, "bottom": 163.0, "off": 10.0, "skew": -1.0, "flare": 0.8}}
 # Seams as (leg, points, width, height, stitch rows): the shin's front panel (drawn), the in- and outseams, the hem's tab
 SEAMS = [
     ("F", [(2, 1040), (1, 1000), (-1, 950), (0, 905), (1, 880), (0, 852)], 8.0, 1.5, (-2.6, 2.6)),          # the fly and the centre seam
