@@ -336,3 +336,37 @@ read at hero scale: 2.5 mm crests on matte near-black cloth under the armour ban
 4. **The gaiter** is a procedural profile. It is higher and fuller now, but its rolls do not overhang or fold over each other
    as the drawn fleece does.
 5. The sleeve girth measure (section 12) takes in torso vertices.
+
+## 14. 2026-12-22: the sleeves rebuilt (shirt_sleeves.py)
+
+Why: 20 mm of even ease with shallow procedural ridges read as inflated rubber beside the rebuilt head, boots and carrier. The
+ease tables, the cloth solve and `SLEEVE_FOLDS` of sections 11 and 12 are gone; the torso and the gaiter are as they were.
+
+- **Each sleeve is a tube of its own** inside `Shirt.Shell` (one object still, so the pose solver and the other parts find it):
+  rings every 4.4 mm along a centre line rounded at the elbow, 80 columns, 5-10 mm off the skin (`EASE`), under a clean armhole
+  line cut across the shell 20 mm down the arm (`ARMHOLE`), where the drawn shoulder seam runs.
+- **Folds are modelled on the posed arm**, where the elbow really is bent: the drawing's folds as lines in (mm along the arm,
+  degrees round it) with a height and a half width (`FOLDS`), smaller ones between them, fine creases; flat under the wrap, the
+  plates and the elbow pad. They are carried back to the rest body through the inverse of the skinning, so it is a plain
+  skinned sleeve. `FACE` turns the whole layout to the side the camera sees: after a new pose that turns an arm, set it there.
+- **Tried and dropped: the cloth solver on the posed arm.** With 12-20 % spare cloth it buckled at the size of the mesh at every
+  bending stiffness tried (0.35 and 12): old skin, not cloth. The big slanting folds had to be laid in by hand anyway.
+- **Weights** are a Gaussian mean of the arm's skin weights (17 mm), blurred over the grid: no steps at the elbow, no shredding
+  under the forearm's twist. The wraps and elbow pads use the same function, so they move with the sleeve.
+- **Cloth** (`shirt_mat.py`): dark ripstop, crests rubbed pale, dirt in the valleys, seams as a pressed groove with a rubbed lip
+  and two rows of stitches (`SEAMS`), all from per-vertex attributes (`relief`, `seam`, `al`). The shoulders of the shell use
+  it too, so there is one cloth from strap to cuff. The quilting at the elbow is on the
+  elbow pad (`arm_plates.build_elbow`), 12 mm channels.
+- **The bare skin at the tops of the shoulders** beside the straps is covered: the collar line runs up to 60 mm higher from |x| 48
+  to 84 (`COLLAR_SIDE`).
+- `SGT_SHIRT_TAG=shirt_dev` writes `shirt_dev.blend`. The shirt now depends on `hero_pose.json`.
+- **The armpits**: the raised arm folds the skin out through the chest's cloth there; `armpits()` moves that cloth 2.5 mm clear in the
+  hero pose (141 vertices, up to 6.9 mm). No skin shows from the hero camera.
+
+**Still wrong**
+1. Behind the shoulders the armhole is a ragged line where the shell and the sleeve's head cross; the front is clean.
+2. The folds under the left elbow are shallower than drawn, and the drawn pleats at the armhole are finer and more of them.
+3. The sleeve's head runs into the chest inside the armpit (34 vertices, up to 34 mm, not visible).
+4. The folds are the hero pose's: with the arm straight they stay in the crook.
+5. The shirt and carrier clash as before the rebuild (the yokes 6 mm in the shirt behind the shoulders, the right yoke 12 mm in a
+   gaiter fold).

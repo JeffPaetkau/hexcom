@@ -1,6 +1,6 @@
 # Armour
 
-Build: `"$SGT_BLENDER" -b --python scripts/parts/armour.py [-- --no-render]` (about 100 s with renders; the round 2 plates use fine grids). Output:
+Build: `"$SGT_BLENDER" -b --python scripts/parts/armour.py [-- --no-render]` (about 2 min; the arms are section 15). Output:
 `cache/parts/armour.blend` (collection `Part.Armour`), `cache/parts/armour.json`, `renders/armour/*.png`,
 `renders/armour/armour_check.json`.
 
@@ -571,3 +571,73 @@ have a dark face inside the tan frame and a raised hex plate; the elbow pad wrap
 4. Knee caps: the hex plate reads, but the facets are smooth, with no slots, bolts or pitting; the face is a shade dark (knee
    median 0.047 against the drawn centre's 0.060) and warm (r/g 1.28).
 5. The right pauldron is still a single shell; the drawn one has articulated plates under it.
+
+## 15. 2026-12-22: the arms and the knee caps rebuilt from scratch
+
+Why: beside the rebuilt head, boots and carrier the arms read as a toy (pale smooth slabs with a painted tan edge). No tuning
+of the slabs gives the drawing's stack of angular plates, so everything on the arms and the knee caps is new. Sections 4-14
+describe the old pieces and are history, except the knee pads' base, strap, ladder-lock, tail and tab, which are kept.
+
+**Files**
+- `plate_kit.py`: the method. A cage of a few corners is lofted into a surface, creased where a row or column is crisp
+  (`cage_field`); `PlateField.plate()` lays one solid plate on it: real wall, chamfered edge, mesh lines along the creases,
+  slots cut in, a closed back, and what the material wears by (`ed` mm from an edge, crease or slot; `cav` depth under
+  neighbours). `View` turns corners typed as pixels of the reference crop (1500 high) plus a depth toward the hero camera into
+  the arm bone's rest space. `fitted()` moves whole corners out, never single vertices, where the drawn depth would enter the
+  sleeve, so facets stay flat.
+- `arm_plates.py`: the layout. **Move things here.** Upper arms in reference pixels (`CAP_L`, `ARM_L`, `CAP_R`, `ARM_R`),
+  elbows and forearms in the limb's own coordinates (`ELBOW_*`, `GUARD_*`), knee caps in mm (`build_knee`).
+- `armour_mat.py`: gunmetal paint worn through a tan undercoat to steel (`TABLE`); the `_r` rows are his right side, dustier
+  and paler as drawn. Lint prints L1 for them (not built by the library), as for the carrier's.
+- `tools/arms_look_loop.py`: the loop used here (`--prep` a look file, swap `armour_dev` / `shirt_dev`, clay, Cycles, `--clash`,
+  `--views`, `--bend` test poses, sheets). `SGT_ARMOUR_TAG=armour_dev` and `SGT_SHIRT_TAG=shirt_dev` keep work in progress out
+  of the shared caches.
+
+**It depends on `hero_pose.json`.** The plates are laid on the arm as the hero pose holds it, facing the camera as drawn, then
+carried to the rest body. After a new pose rebuild the shirt, then the armour (assemble.py does not know this). `AUTHORED` holds
+where the joints lay when the corners were read; the layout follows the limb from there. The pose of today (elbow 4 cm in and up,
+forearm twist 136 degrees) was taken up this way without moving a corner.
+
+**What it is now**
+- Shoulder caps: a creased shell on a dark liner, a faceted lower lip, bolts and slots; left: a raised tan frame, a dark gasket
+  line and a blue-grey panel with a small worn mark (the white decal is gone); right: a second plate on its outer face.
+- Upper arms: a long plate, a tan rail with slots down its front edge, a box on a bracket (left), a second plate (right), and an
+  olive cloth wrap round the arm under them, hemmed and creased.
+- Elbows: a cloth pad (left narrow and dark, right a tan cup), a creased cap with a raised tan boss, a second plate below.
+- Forearm guards: a flat-sided main shell, a collar, a raised panel, a clamp with an inset and a bracket at the wrist, two bands
+  on the crook side.
+- Knee caps: a notched frame with slots and bolts and a tall faceted boss. Mounted on the skin at the kneecap as before.
+
+**Rigging.** Upper-arm plates 100 % `upperarm01`; guards 100 % `lowerarm01`, which carries no wrist twist, so the shell cannot
+shear; elbow caps one weight set, half `upperarm02` half `lowerarm01`, so they turn half as far as the elbow bends; wraps and
+elbow pads by the sleeves' smooth weights. Looked at in clay at rest, in a 28 degree arm swing and with the elbows bent 75 degrees:
+nothing tears, no plate leaves the arm.
+
+**Clashes**, hero pose, the caches of 14:05 (assemble.clash_report on a look copy); before = this morning's caches and pose:
+
+| Pair | Before | Now |
+|---|---|---|
+| armour and carbine (the stock) | 23 verts, 2.3 mm | none |
+| armour and gloves | 5 verts, 0.7 mm | none |
+| armour and body | none | none |
+| shirt and armour | 1279 verts, 4.4 mm | 125 verts, 3.4 mm (the right elbow's cloth cup in the sleeve's folds) |
+| trousers and armour | none | 5 verts, 1.0 mm |
+
+Picture: `renders/armour/2026-12-22_arms_ref_before_after.png` (reference, before, after, both arms, hero camera).
+
+**Still wrong**
+1. The left cap and arm plates sit about 13 mm further in than drawn, the right ones about 27 mm further out and turned 16
+   degrees off the drawn place (`SHIFT`, `TURN`): the drawn shoulders are not our body's. The left upper arm is also shorter in
+   the picture than drawn, because the solved arm points more toward the camera.
+2. The left elbow faces the camera in this pose; the drawing has its cap edge-on at the outline. The pad is turned 30 degrees to
+   the outside (`shirt_sleeves.PAD_AT`), as far as it still covers the bone, and it still takes room the drawing gives to sleeve.
+3. The drawn right elbow is a large tan cup with a fin standing off it; ours shows as a narrow edge.
+4. The light: the drawn plates have a hard bright edge where the light catches them and near-black undersides; ours are flatter
+   and the right arm's lit side is still darker than drawn. No paint was projected from the reference.
+5. The emblem's mark is a plain worn X; the drawn one has a third, broken stroke and more contrast with its panel.
+6. The cloth wraps are smoother than drawn (few folds and no frayed hem).
+7. The knee caps' boss is broader and flatter than drawn, and the side slots are small.
+8. Hidden sides are guesses: the caps' backs, and the right cap's outer plate. The liners stop short of the edges, so from
+   low behind there is an open gap under the caps' lower lips.
+9. Not exported: plain node trees with AO nodes and attributes, as the carrier's. 41 pieces on the left arm, 33 on the right, 236,000 faces with the
+   knees: join and thin them for the game.

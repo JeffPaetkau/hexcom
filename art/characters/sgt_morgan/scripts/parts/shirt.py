@@ -2,7 +2,7 @@
 ripstop sleeves to hook-and-loop cuffs at the wrist) as an offset shell from the rest body, and a fleece
 neck gaiter (280 mm tube, 3 mm wall) worn pushed down into three rolls. Notes: scripts/parts/shirt.md.
 
-  "$SGT_BLENDER" -b --python scripts/parts/shirt.py [-- --no-render] [--no-sim]
+  "$SGT_BLENDER" -b --python scripts/parts/shirt.py [-- --no-render]
   -> cache/parts/shirt.blend (Part.Shirt: Shirt.Shell, Shirt.Gaiter), cache/parts/shirt.json, renders/shirt/
 
 Shell: the torso, neck and arm skin (legs, head and hands excluded by bone weight) copied and refined,
@@ -23,29 +23,19 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cloth as K  # noqa: E402
 import common as C  # noqa: E402
+import shirt_mat  # noqa: E402
+import shirt_sleeves as SLV  # noqa: E402
 
-PART, TAG = "Shirt", "shirt"
+PART, TAG = "Shirt", os.environ.get("SGT_SHIRT_TAG", "shirt")     # shirt_dev: work in progress, outside the shared cache
 TORSO_EASE = 5.0
 TUCK_EASE = 2.0      # under the trousers' waistband the knit is pressed to the skin (round 1: 3.5, it showed through)
 # Sleeve ease (mm off the skin) by arm parameter (0 shoulder, 1 elbow, 2 wrist). Round 9 (critics m11, m17, m39:
 # "painted on"): a G3-class sleeve is cut full, about 20-30 mm of ease on the upper arm where the reference's arm
 # carries its bulk, 24 at the elbow; it then draws in to the cuff inside the glove. Round 2's was 12-19.
-SLEEVE9 = [(0.0, 16.0), (0.3, 27.0), (0.7, 29.0), (0.95, 27.0), (1.1, 24.0), (1.35, 19.0), (1.5, 16.0), (1.72, 11.0),
-           (1.84, 5.5), (2.0, 5.0)]    # the forearm as round 2's: it lies under the guards and the gauntlets
 # Round 10 (m8, m2: "a wetsuit over bloated upper arms", the figure stockier than the lean drawn man): round 9's 27-29 mm
 # all round read as inflation, not slack. The upper sleeve comes back to 20-21 mm and the slack is shown as folds
 # instead (SLEEVE_FOLDS): a real sleeve's surplus lies in gathers above the crook, not in an even balloon.
-SLEEVE = [(0.0, 14.0), (0.3, 20.0), (0.7, 21.0), (0.95, 21.0), (1.1, 21.0), (1.35, 18.0), (1.5, 16.0), (1.72, 11.0),
-          (1.84, 5.5), (2.0, 5.0)]
-# Round 10: the upper sleeve's gathers, displaced after the solve along the arm's radial direction. Ridges every `pitch`
-# mm along the arm (arm parameter t_lo..t_hi, faded in over `fade_in` from the shoulder and out over `fade_out` into the
-# elbow), each tilted round the arm (a ridge's position along the arm drifts by tilt x sin of the angle, plus two
-# harmonics of wobble, so they read as diagonal, broken folds and not rings), crisp crests (a Gaussian `crest` wide in
-# phase) on shallow troughs, the mean taken back out so the sleeve does not inflate; deepest on the crook side (amp_in),
-# shallow on the outer arm under the armour (amp_out). Each side has its own phase so the arms differ.
-SLEEVE_FOLDS = {"t": (0.28, 1.08), "fade_in": 0.18, "fade_out": 0.12, "pitch": 30.0, "tilt": 9.0,
-                "wobble": ((2, 5.0), (3, 3.0)), "crest": 0.16, "amp_in": 4.2, "amp_out": 1.4,
-                "phase": {"L": 0.1, "R": 0.55}}
+SLEEVE = [(-0.05, 6.0), (0.05, 7.5), (0.10, 3.0), (2.0, 3.0)]      # 2026-12-22: only the stub inside the new sleeve's head (shirt_sleeves.py)
 # Round 9: the back spans the shoulder blades (m11: the scapulae showed through from behind): above the tuck and
 # below the collar, behind the spine's line (y > BACK_SPAN["y0"]), each horizontal section moves out to its convex
 # hull, plus a little ease, as a woven-backed shirt hangs from the shoulder blades.
@@ -57,34 +47,12 @@ BACK_SPAN9 = {"z": (1080.0, 1520.0), "y0": 15.0, "ease": 3.0, "ramp": 60.0, "smo
 # (first try from 1050 over 40: the spanned lower back stood 4.5 mm proud of the trousers' waistband, 84 vertices of
 # the trousers inside the shirt in the pose; now from just over the waistband's top at the back, 1087)
 BACK_SPAN = {"z": (1085.0, 1520.0), "y0": 15.0, "ease": 6.0, "ramp": 50.0, "smooth": 24}
-# Round 9: the sleeves' folds from the cloth solver (cloth.simulate) on the rest body. A real sleeve is cut longer
-# than the arm (it must reach the wrist with the arm straight and reaching) and the surplus bunches at the crook and
-# stacks above the cuff. Here each sleeve is extended past its cuff by `lift` mm (rings along the forearm, flaring a
-# little), and in the solve that end ring is held and pushed back up the forearm to the cuff line over the first
-# frames, so the sleeve, `lift` longer than its span, buckles under a light gravity and self-collision; the torso is
-# held. Gravity is low because the rest arm hangs differently from the hero pose's: the folds should come from the
-# surplus, not from the rest pose's sag. The hands are left out of the colliders (the extension passes through them
-# at the start).
-SLEEVE_SIM = {"lift": 20.0, "rings": 4, "flare": 0.5, "frames": 50, "goal": 0.12, "spread": (0.35, 1.95), "keep_forearm": (1.15, 1.45),
-              "cloth": {"gravity": 0.25, "bending": 0.35, "mass": 0.03, "tension": 60.0, "compression": 40.0,
-                        "shear": 12.0, "friction": 15.0, "pin_stiffness": 1.0}}
 COLLAR = {"co": (0.0, -60.0, 1542.0), "no": (0.0, -0.35, 1.0)}    # collar top: 1542 front, ~1584 back (under the gaiter)
+COLLAR_SIDE = (48.0, 84.0, 60.0)      # |x| from, to; how much higher the collar line runs there (mm)
 HEM_Z = 930.0                                                     # tucked hem, inside the trousers
 # Round 10: the solve's lift 26 -> 20. With the slimmer upper sleeve the 26 mm surplus gathered at the elbow instead
 # (elbow ease median 28, round 9 20) and pushed the right sleeve 10 mm out through the elbow pad's lower strap.
 CUFF_BEYOND_WRIST = 8.0                                           # the cuff edge past the wrist joint (mm)
-# Round 4, the elbow in the pose (91 deg between the segments, 44 deg more flexion than the rest arm's bend). The
-# sleeve took the skin's weights there (forearm 0.9 to 1.0 right past the joint), so the sleeve's inside at the
-# crook, 19 mm off the skin, turned the full 44 deg with the forearm into the biceps: round 2/3's body-shirt clash
-# (25 vertices, 8.3 mm; the notes called it the back of the elbow, but measured in rest it is the crook, the
-# anterior side, cos -0.99 to the point of the elbow). A sleeve does not hinge at the joint: the cloth over the
-# elbow is shared by both segments. So over ELBOW_BAND (arm parameter: 0 shoulder, 1 elbow, 2 wrist) the sleeve's
-# arm weights pass smoothly from the upper arm to the forearm (elbow_blend) and the cloth at the crook turns about
-# half the angle. Tried: (0.70, 1.35) 4.4 mm inside, (0.60, 1.45) 2.0, (0.50, 1.55) 0.3 (kept), (0.40, 1.60) 1.2.
-# The outside of the sleeve then rides 17 mm over the olecranon (mean 20), so it needs no extra ease there (an
-# 8 mm lobe was tried and dropped: it only bulked the elbow).
-ELBOW_BAND = (0.50, 1.55)
-ELBOW_FRONT = (0.0, 0.5)     # the blend acts on the crook side only: smoothstep of -cos to the point of the elbow
 # The gaiter (round 2): a fleece cowl bunched round the neck. s = arc length along the skin's meridian, 0 at
 # the ring h_ref up the neck axis (on the neck all round), + up. Triples are (front, side, back).
 GAITER = {"h_c": 60.0, "h_ref": 100.0, "fan_deg": 70.0,      # fan centre for the skirt's rays; s origin
@@ -111,25 +79,8 @@ COLOURS = {"shirt": "#2c2927", "gaiter": "#383029"}   # the solid-view colours (
 # and NYCO ripstop on the sleeves (faces outboard of the shoulder joints, sleeve_faces()); the gaiter fleece.
 MATERIALS = {
     "Shirt.Mat.Shirt": ("Knit.Jersey.FR", "Shirt", {}),
-    "Shirt.Mat.Sleeve": ("NYCO.Ripstop.Black", "Sleeve", {}),
     "Shirt.Mat.Gaiter": ("Fleece.Polyester", "Gaiter", {}),
 }
-
-
-def sleeve_faces(ob):
-    """Material index 1 (the sleeve) on faces whose centre lies outboard of the shoulder joint (rest x)."""
-    import bpy
-    me = ob.data
-    if len(me.materials) < 2:
-        me.materials.append(C.flat_material("Shirt.Mat.Sleeve", COLOURS["shirt"], 0.8))
-    xs = abs(float(C.bone_mm("upperarm01.L")[0])) - 15.0
-    cen = np.zeros(len(me.polygons) * 3)
-    me.polygons.foreach_get("center", cen)
-    cen = cen.reshape(-1, 3) * 1000.0
-    idx = (np.abs(cen[:, 0]) > xs).astype(np.int32)
-    me.polygons.foreach_set("material_index", idx)
-    me.update()
-    return int(idx.sum())
 
 
 def smoothstep(e0, e1, x):
@@ -159,52 +110,6 @@ def elbow_back(side):
     d = wr - sh
     back = el - (sh + d * (((el - sh) @ d) / (d @ d)))
     return el, back / np.linalg.norm(back)
-
-
-def elbow_blend(shell):
-    """Round 4: over ELBOW_BAND the sleeve's arm weights (upperarm*, lowerarm*) are re-shared by the arm parameter
-    alone, the forearm's share a smoothstep across the band, each segment's groups keeping their own proportions;
-    other bones' weights are untouched. Returns the number of vertices changed per side."""
-    me = shell.data
-    R = np.array([tuple(v.co) for v in me.vertices]) * 1000.0
-    names = {g.index: g.name for g in shell.vertex_groups}
-    out = {}
-    a, b = ELBOW_BAND
-    for side, sg in (("L", 1.0), ("R", -1.0)):
-        m = np.nonzero(np.sign(R[:, 0]) == sg)[0]
-        t = arm_param(R[m], side)
-        el, back = elbow_back(side)
-        rr = R[m] - el
-        front = smoothstep(ELBOW_FRONT[0], ELBOW_FRONT[1], -(rr @ back) / np.maximum(np.linalg.norm(rr, axis=1), 1e-9))
-        sel = (t > a - 0.05) & (t < b + 0.05) & (front > 0.0)
-        n = 0
-        for i, ti, fr in zip(m[sel], t[sel], front[sel]):
-            v = me.vertices[int(i)]
-            w = {names[e.group]: e.weight for e in v.groups}
-            up = {k: x for k, x in w.items() if k.startswith("upperarm") and k.endswith(side)}
-            lo = {k: x for k, x in w.items() if k.startswith("lowerarm") and k.endswith(side)}
-            A = sum(up.values()) + sum(lo.values())
-            if A < 0.3:          # the armpit and torso side of the band: not the sleeve over the joint
-                continue
-            su, sl_ = sum(up.values()), sum(lo.values())
-            # the crook side takes the band's share; elsewhere the skin's (the forearm guard and the pauldron, rigid on
-            # their bones, sit over the outer sleeve: blending there pushed the sleeve 4.9 mm out through the guard)
-            fl = float(fr * smoothstep(a, b, ti) + (1.0 - fr) * (sl_ / A))
-            new = {}
-            for k, x in (up.items() if su > 1e-6 else [(f"upperarm02.{side}", 1.0)]):
-                new[k] = (1 - fl) * A * x / (su if su > 1e-6 else 1.0)
-            for k, x in (lo.items() if sl_ > 1e-6 else [(f"lowerarm01.{side}", 1.0)]):
-                new[k] = fl * A * x / (sl_ if sl_ > 1e-6 else 1.0)
-            for k, x in new.items():
-                g = shell.vertex_groups.get(k) or shell.vertex_groups.new(name=k)
-                if x > 1e-4:
-                    g.add([int(i)], float(x), "REPLACE")
-                elif k in w:
-                    g.remove([int(i)])
-            n += 1
-        out[side] = n
-    C.say(TAG, f"elbow weights re-shared over the band {ELBOW_BAND}: {out}")
-    return out
 
 
 def build_shell(bd, bvh0, sim=True):
@@ -269,7 +174,11 @@ def build_shell(bd, bvh0, sim=True):
         relax = back & (wz > 0.05)
         V1 = C.taubin(V1, C.edges_of(F), iters=BACK_SPAN["smooth"], lam=0.5, mu=-0.53, pin=~relax)
     # cuts: collar line, tucked hem, wrists
+    # 2026-12-22: raised over the tops of the shoulders, where a patch of bare skin showed beside the straps
+    up = COLLAR_SIDE[2] * smoothstep(COLLAR_SIDE[0], COLLAR_SIDE[1], np.abs(V1[:, 0]))
+    V1[:, 2] -= up
     V1, F = C.bisect(V1, F, COLLAR["co"], COLLAR["no"], keep="below")
+    V1[:, 2] += COLLAR_SIDE[2] * smoothstep(COLLAR_SIDE[0], COLLAR_SIDE[1], np.abs(V1[:, 0]))
     V1, F = C.bisect(V1, F, (0, 0, HEM_Z), (0, 0, 1), keep="above")
     for side in ("L", "R"):
         el, wr = C.bone_mm(f"lowerarm01.{side}"), C.bone_mm(f"wrist.{side}")
@@ -281,9 +190,57 @@ def build_shell(bd, bvh0, sim=True):
     pin = C.boundary_verts(F, len(V1))
     V1 = C.taubin(V1, E, iters=10, lam=0.5, mu=-0.53, pin=pin)
     V1 = C.push_out(V1, bvh0, np.where(V1[:, 2] < 1060.0, TUCK_EASE - 0.3, 3.0))
-    if sim:
-        V1, F = sleeve_solve(V1, F, bd, bvh0)
-    V1 = sleeve_folds(V1, bd)
+    # 2026-12-22: the arms end just past the joint; the sleeves are their own tubes (shirt_sleeves.py)
+    lim = C.weight_sum(bd, lambda n: n.startswith(("upperarm", "lowerarm", "wrist")))
+    kd2 = KDTree(len(V0))
+    for i, v in enumerate(V0):
+        kd2.insert(v, i)
+    kd2.balance()
+    wa = np.array([lim[kd2.find(v)[1]] for v in V1])
+    ta = np.zeros(len(V1))
+    for side, sg in (("L", 1.0), ("R", -1.0)):
+        m = np.sign(V1[:, 0]) == sg
+        ta[m] = arm_param(V1[m], side)
+
+    def under_arm(V, side):
+        """1 on the side of the arm that faces the body, -1 on the outside: there a tongue of the chest's cloth stays, inside
+        the sleeve (cut away with the rest it left a hole in the armpit)."""
+        sh, el = C.bone_mm(f"upperarm01.{side}"), C.bone_mm(f"lowerarm01.{side}")
+        d = (el - sh) / np.linalg.norm(el - sh)
+        inn = np.array([-1.0 if side == "L" else 1.0, 0.0, -1.0])
+        inn -= d * (inn @ d)
+        r = V - sh
+        r = r - np.outer(r @ d, d)
+        return r @ (inn / np.linalg.norm(inn)) / np.maximum(np.linalg.norm(r, axis=1), 1e-6)
+    med = np.where(V1[:, 0] > 0, under_arm(V1, "L"), under_arm(V1, "R"))
+    far = (wa > 0.5) & (((ta > SLV.CUT_T) & (med < 0.2)) | (ta > 0.42))
+    F = [f for f in F if not far[list(f)].any()]
+    V1, F = largest_piece(V1, F)
+    # the armhole: a clean line across what is left of each arm, lying over the head of the sleeve
+    # (only the arm's own cloth: under the arm the same plane would cut the side of the chest)
+    for side, sg in (("L", 1.0), ("R", -1.0)):
+        sh, el = C.bone_mm(f"upperarm01.{side}"), C.bone_mm(f"lowerarm01.{side}")
+        d = (el - sh) / np.linalg.norm(el - sh)
+        near = (V1[:, 0] * sg > 178.0) & (np.linalg.norm(V1 - sh, axis=1) < 130.0) & (under_arm(V1, side) < 0.2)
+        reg = [f for f in F if near[list(f)].all()]
+        rest = [f for f in F if not near[list(f)].all()]
+        ids = sorted({i for f in reg for i in f})
+        re_ = {v: k for k, v in enumerate(ids)}
+        Vr, Fr = C.bisect(V1[ids], [tuple(re_[i] for i in f) for f in reg], sh + d * SLV.ARMHOLE, d, keep="below")
+        n1 = len(V1)
+        V2 = np.concatenate([V1, Vr])
+        F2 = rest + [tuple(i + n1 for i in f) for f in Fr]
+        kd3 = KDTree(n1)                                     # sewn back to the rest by place
+        for i, v in enumerate(V1):
+            kd3.insert(v, i)
+        kd3.balance()
+        to = np.arange(len(V2))
+        for k, v in enumerate(Vr):
+            _c, i, dist = kd3.find(v)
+            if dist < 1e-3:
+                to[n1 + k] = i
+        F = [tuple(int(to[i]) for i in f) for f in F2]
+        V1, F = largest_piece(V2, F)
     # the tail under the trousers lies on the skin at TUCK_EASE (smoothing bridged the lumbar hollow, so the
     # trousers, which hug it, came through the shirt at the lower back: round 1's clash 13)
     w = 1.0 - smoothstep(1040.0, 1080.0, V1[:, 2])
@@ -291,137 +248,6 @@ def build_shell(bd, bvh0, sim=True):
     d, n = C.signed_dist(V1[sel], bvh0)
     V1[sel] += n * ((TUCK_EASE - d) * w[sel])[:, None]
     return V1, F
-
-
-def sleeve_solve(V, F, bd, bvh0):
-    """Round 9: the sleeves buckled by the cloth solver (SLEEVE_SIM): each cuff extended along the forearm by `lift`,
-    the extension's end ring held and pushed back to the cuff line, the torso (little arm weight) held, the sleeve
-    free. Returns V, F (the extension stays: it is the sleeve's end after the push)."""
-    from mathutils.kdtree import KDTree
-    g = SLEEVE_SIM
-    V0 = bd["V"]
-    V = np.array(V, float)
-    F = list(F)
-    n0, nf0 = len(V), len(F)
-    Vpre = V.copy()
-    move = []
-    ends = []
-    for loop in C.boundary_loops(F):
-        P = V[loop]
-        cz = P.mean(0)
-        for side in ("L", "R"):
-            el, wr = C.bone_mm(f"lowerarm01.{side}"), C.bone_mm(f"wrist.{side}")
-            if np.linalg.norm(cz - wr) > 45.0:
-                continue
-            d = (wr - el) / np.linalg.norm(wr - el)
-            step = g["lift"] / g["rings"]
-            prev = list(loop)
-            for k in range(1, g["rings"] + 1):
-                rad = P - cz
-                rad -= np.outer(rad @ d, d)
-                rn = rad / np.maximum(np.linalg.norm(rad, axis=1), 1e-9)[:, None]
-                Q = P + d * step * k + rn * g["flare"] * k
-                ids = list(range(len(V), len(V) + len(Q)))
-                V = np.vstack([V, Q])
-                m = len(loop)
-                for j in range(m):
-                    a, b = prev[j], prev[(j + 1) % m]
-                    F.append((a, b, ids[(j + 1) % m], ids[j]))
-                prev = ids
-            ends.append((prev, -d * g["lift"]))
-    # face orientation of the added rings follows the loop's order; make them agree with their neighbours
-    import bmesh
-    bm = C.arrays_to_bm(V, F)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    V, F = C.bm_to_arrays(bm)
-    bm.free()
-    kd = KDTree(len(V0))
-    for i, v in enumerate(V0):
-        kd.insert(v, i)
-    kd.balance()
-    near = np.array([kd.find(v)[1] for v in V[:n0]])
-    w_arm = np.ones(len(V))
-    w_arm[:n0] = C.weight_sum(bd, lambda n: n.startswith(("upperarm", "lowerarm", "wrist")))[near]
-    pin = np.where(w_arm > 0.5, 0.0, 1.0)
-    mv = np.zeros_like(V)
-    for ids, dv in ends:
-        pin[ids] = 1.0
-        mv[ids] = dv
-    for side, sg in (("L", 1.0), ("R", -1.0)):
-        m = np.nonzero((np.sign(V[:n0, 0]) == sg) & (w_arm[:n0] > 0.5))[0]
-        t = arm_param(V[m], side)
-        pin[m[t < 0.12]] = 1.0
-        pin[m[(t >= 0.12) & (t < 0.22)]] = 0.4                       # the shoulder seam eases in
-        # the surplus spread along the sleeve: a weak goal on every sleeve vertex whose target slides toward the
-        # shoulder by the share of `lift` its arm parameter has passed (the first try, the end ring alone, slid the
-        # whole forearm tube up the arm and telescoped it into one ring at the elbow)
-        sh, el, wr = C.bone_mm(f"upperarm01.{side}"), C.bone_mm(f"lowerarm01.{side}"), C.bone_mm(f"wrist.{side}")
-        d1, d2 = (el - sh) / np.linalg.norm(el - sh), (wr - el) / np.linalg.norm(wr - el)
-        free = (t >= 0.22)
-        frac = smoothstep(g["spread"][0], g["spread"][1], t)
-        dirs = np.where((t < 1.0)[:, None], d1[None], d2[None])
-        mv[m[free]] = -dirs[free] * (g["lift"] * frac[free])[:, None]
-        pin[m[free]] = g["goal"]
-    for ids, dv in ends:                                          # the extension: all of the lift
-        ring_all = [i for i in range(n0, len(V)) if np.linalg.norm(V[i] - V[ids[0]]) < 80.0]
-        pin[ring_all] = np.maximum(pin[ring_all], g["goal"])
-        mv[ring_all] = dv
-        pin[ids] = 1.0
-    hand = C.weight_sum(bd, C.is_hand)
-    skinF = [f for f in bd["F"] if bd["in_body"][list(f)].all() and (hand[list(f)] < 0.5).all()]
-    Vs = K.simulate("shirt_sleeves", V, F, colliders=[(V0, skinF)], pin=pin, move=mv, frames=g["frames"],
-                    cloth=g["cloth"], self_group=(pin < 0.5).astype(float))
-    C.say(TAG, f"sleeve solve: {len(ends)} cuffs extended {g['lift']:.0f} mm and pushed back; {int((pin < 0.5).sum())} "
-               f"free vertices; moved median {np.median(np.linalg.norm(Vs - V, axis=1)[pin < 0.5]):.1f} mm")
-    # the forearm keeps its cut shape (round 9's first evaluation: the bunched forearm and cuff ballooned over the
-    # forearm guards, 25 mm, and over the glove gauntlets, which must cover the cuff): the solved folds are kept from
-    # the shoulder to the elbow, blended back to the unsolved sleeve over keep_forearm, and the extension is dropped
-    Vs = Vs[:n0].copy()
-    F = F[:nf0]
-    for side, sg in (("L", 1.0), ("R", -1.0)):
-        m = np.nonzero((np.sign(Vpre[:, 0]) == sg) & (w_arm[:n0] > 0.5))[0]
-        t = arm_param(Vpre[m], side)
-        k = smoothstep(g["keep_forearm"][0], g["keep_forearm"][1], t)
-        Vs[m] = Vs[m] * (1 - k)[:, None] + Vpre[m] * k[:, None]
-    return C.push_out(Vs, bvh0, np.where(Vs[:, 2] < 1060.0, TUCK_EASE - 0.3, 3.0)), F
-
-
-def sleeve_folds(V, bd):
-    """Round 10 (SLEEVE_FOLDS): the upper sleeve's gathers as a radial displacement (see SLEEVE_FOLDS)."""
-    g = SLEEVE_FOLDS
-    V = np.array(V, float)
-    near_arm = C.weight_sum(bd, lambda n: n.startswith(("upperarm", "lowerarm")))
-    from mathutils.kdtree import KDTree
-    kd = KDTree(len(bd["V"]))
-    for i, v in enumerate(bd["V"]):
-        kd.insert(v, i)
-    kd.balance()
-    w_arm = np.array([near_arm[kd.find(v)[1]] for v in V])
-    t_lo, t_hi = g["t"]
-    for side, sg in (("L", 1.0), ("R", -1.0)):
-        m = np.nonzero((np.sign(V[:, 0]) == sg) & (w_arm > 0.5))[0]
-        t = arm_param(V[m], side)
-        sh, el = C.bone_mm(f"upperarm01.{side}"), C.bone_mm(f"lowerarm01.{side}")
-        d = (el - sh) / np.linalg.norm(el - sh)
-        L = float(np.linalg.norm(el - sh))
-        rr = V[m] - (sh + np.outer(np.clip((V[m] - sh) @ d, 0, L), d))
-        rad = rr / np.maximum(np.linalg.norm(rr, axis=1), 1e-9)[:, None]
-        _el, back = elbow_back(side)
-        bperp = back - d * (back @ d)
-        bperp /= np.linalg.norm(bperp)
-        ax2 = np.cross(d, bperp)
-        ang = np.arctan2(rad @ ax2, rad @ bperp)             # 0 at the point of the elbow, pi at the crook
-        inner = 0.5 - 0.5 * np.cos(ang)                       # 1 at the crook
-        s = t * L                                             # mm along the upper arm
-        s = s + g["tilt"] * np.sin(ang) + sum(a * np.sin(k * ang + 1.7 * k + 3.1 * g["phase"][side])
-                                              for k, a in g["wobble"])
-        ph = (s / g["pitch"] + g["phase"][side]) % 1.0
-        crest = np.exp(-0.5 * ((ph - 0.5) / g["crest"]) ** 2)
-        crest -= g["crest"] * np.sqrt(2 * np.pi)              # the profile's mean over a period: no net inflation
-        env = smoothstep(t_lo, t_lo + g["fade_in"], t) * (1 - smoothstep(t_hi - g["fade_out"], t_hi, t))
-        amp = g["amp_out"] + (g["amp_in"] - g["amp_out"]) * inner
-        V[m] += rad * (amp * env * crest)[:, None]
-    return V
 
 
 def sleeve_measure(shell, bd):
@@ -679,8 +505,17 @@ def main():
     coll = C.part_collection(PART)
     bd = C.body_data(body)
     bvh0 = C.skin_bvh(bd)
-    Vs, Fs = build_shell(bd, bvh0, sim="--no-sim" not in args)
-    shell = C.mesh_object("Shirt.Shell", Vs, Fs, coll, mat=C.flat_material("Shirt.Mat.Shirt", COLOURS["shirt"], 0.85))
+    Vs, Fs = build_shell(bd, bvh0)
+    n0 = len(Vs)
+    sleeves = [SLV.build(s, bd, body, rig) for s in ("L", "R")]
+    Vall, Fall = [Vs], list(Fs)
+    k = n0
+    for sl in sleeves:
+        sl["at"] = k
+        Vall.append(sl["V"])
+        Fall += [tuple(i + k for i in f) for f in sl["F"]]
+        k += len(sl["V"])
+    shell = C.mesh_object("Shirt.Shell", np.concatenate(Vall), Fall, coll, mat=C.flat_material("Shirt.Mat.Shirt", COLOURS["shirt"], 0.85))
     shell["sgt_clay"] = (0.44, 0.47, 0.52)
     Vg, Fg = build_gaiter(bvh0)
     gaiter = C.mesh_object("Shirt.Gaiter", Vg, Fg, coll, mat=C.flat_material("Shirt.Mat.Gaiter", COLOURS["gaiter"], 0.95, 0.4))
@@ -688,14 +523,14 @@ def main():
     for o, th in ((shell, 1.2), (gaiter, GAITER["wall"])):
         C.bind(o, body, rig)
         if o is shell:
-            elbow_blend(shell)
+            SLV.finish(shell, sleeves, shirt_mat)
+            C.say(TAG, "armpits:", SLV.armpits(shell, body, rig, n0))
         m = C.solidify(o, th, inward=True)
         if o is gaiter:
             m.use_even_offset = False
         C.subsurf(o, 1)
-    n_sleeve = sleeve_faces(shell)
     lib = C.library_pass(coll, "Shirt", MATERIALS, side_dust={"L": 0.9, "R": 1.0}, say_tag=TAG)
-    lib["sleeve_faces"] = n_sleeve
+    SLV.uv(shell, sleeves)
     rest = C.clearance([shell, gaiter], body, "rest")
     lay_rest = C.clearance_between(gaiter, shell, "rest")
     meas = measure(shell, gaiter)
