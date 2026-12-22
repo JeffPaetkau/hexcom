@@ -301,3 +301,46 @@ hero `hands_rifle` crop (scratch).
 
 Still wrong: the gun still reads clean and uniform beside the drawn, heavily edge-worn one (needs the library's edge
 mask); the tan accents are small; no markings.
+
+## 12. A used service gun (2026-12-22): relief, cut-through handguard, one worn finish in the gun's own frame
+
+**What was wrong** beside `ref/crop_hands_rifle.png`: the largest surface the hero camera sees, the handguard's right upper
+bevel, was a blank flat; the receivers had no relief; the magazine's three 0.8 mm ribs did not read; every metal was one
+satin grey; the tan patches were raised rectangles (stickers); no edge was worn.
+
+**Depth (`carbine.py`), all cut inward.** Measured against the old mesh (nearest surface, evaluated): grip, stock, butt pad,
+handguard, upper, lower, trigger guard and barrel stand 0.00 mm outside it; magazine, light and optic at most 0.07. The new
+small hardware (five `Optic.*` pieces, two `Light.Mount.Screw`) does stand out, by up to 5 mm, away from the hands.
+- Handguard: a row of through-cut windows (17 x 8.6) and round holes (8.6) on the 1:30 and 10:30 bevels, 20.5 mm pitch; none
+  on the left between R 112 and 305, where the thumb lies. Three flutes at the mouth. The bevel is 0.7 (0.5).
+- Upper: a relieved field behind the port, a land round it, the deck line under the rail, a witness line at the front ring.
+  Lower: the magwell's forged panel (0.8), the fire-control field (0.5), a real gap at the parting line, detent and roll-pin
+  holes; punch dimples in the pins, an index slot in the selector's end. Dust cover: an embossed field.
+- Stock: four lightening pockets, the cheek-line groove, two rings, I-section strut and post.
+- Magazine: three pressed channels a side, 2.3 deep, ribs standing between them; slots in the floorplate.
+- Optic: grip rings, knurled and slotted turret caps, a clamp bar with cap screws. Light: crenellated bezel, milled flats,
+  cooling grooves, mount screws.
+- The `Paint.*` objects are gone. `Mark.*` are stencilled text, closed 0.06 mm slabs (the pose's voxels need closed meshes).
+
+**Finish (`carbine_mat.py`, new).** One graph, `worn()`, for all the hard finishes, in object space (the gun's own frame), so no UVs
+are read and neither the pose nor the export's re-parenting moves anything.
+- Convex edges = 1 - AO(inside). This answers section 11's limit: the inside rays use the true geometry, which the weighted
+  normals had hidden from the library's mask. `halo_mm` must stay under the wall thickness (magwell and handguard 2.3 to
+  2.5 mm), or whole faces read as edges; that was the cause of black-and-grey blotches on the magwell in the second pass.
+- Bare metal shows only where edge + noise + `HOT` pass a threshold. `HOT` lists what is rubbed (magwell lip, charging handle,
+  selector, bolt catch, mag release, dust cover's edge, deflector, pins, handguard mouth and bottom, muzzle, latch corner).
+- `PAINT` is the tan: brushed bands on the right side, gone first from edges and scratches.
+- The rail is darker and matter than its receiver and only runs of its teeth are worn, so section 11's zebra stays away.
+
+**Still wrong**
+- The drawn gun has more small raised and sunk hardware on the lower than an M4 has; ours stays plainer there, by the
+  reality rule. The A2 grip has no checkering in the mesh (it is under the hand).
+- The bolt is shut, so the port shows the carrier, not the drawn black hole.
+- The mark on the magwell is a font, not a hand-cut stencil, and the rail numbers are too small to read in the hero frame.
+- The bake for Godot (`export_godot.py`) was not run with these materials. They use Ambient Occlusion nodes, which Cycles bakes,
+  but the alpha of the stencil ink is not in the baked channels, and 156 000 triangles must decimate to 9 000: the new cuts will
+  mostly have to come from a normal map.
+- `cache/stages/contact.npz` predates these cuts. The outside is the same, so the hold stands; the next export will see holes.
+
+**Pictures**: `renders/carbine/2026-12-22_hands_rifle_ref_before_after.png` (hero camera: the drawing, before, after; one pose, one
+light), `2026-12-22_receiver.png`, `2026-12-22_hands_rifle_live_caches.png` (`quick_figure.py` on every part's cache).

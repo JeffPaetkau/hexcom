@@ -1,7 +1,7 @@
 """The whole soldier from the part caches in the current hero_pose.json, without a round: a fast look.
 
   "$SGT_BLENDER" -b --python scripts/parts/scanhead/quick_figure.py -- --out renders/quick/x [--views hands_rifle,arm_L,soldier_full]
-        [--clay] [--samples 32] [--turn -40,40]          (views are the hero camera's ref.* crops; --turn: azimuths, full figure)
+        [--clay] [--samples 32] [--turn=-40,40] [--save x.blend]          (views are the hero camera's ref.* crops; --turn: azimuths, full figure)
 """
 import argparse, json, os, sys, time
 import bpy
@@ -14,6 +14,7 @@ from eval import scene as S, render as R, grade as GR, camera
 ap = argparse.ArgumentParser(); ap.add_argument("--out", required=True); ap.add_argument("--views", default="hands_rifle")
 ap.add_argument("--clay", action="store_true"); ap.add_argument("--samples", type=int, default=32); ap.add_argument("--turn", default="")
 ap.add_argument("--target", default="0,0,0.95"); ap.add_argument("--dist", type=float, default=4.2)
+ap.add_argument("--save", default="", help="also save the assembled soldier here (for export_godot.py --src)")
 a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 out = os.path.abspath(a.out); os.makedirs(out, exist_ok=True)
 t0 = time.time()
@@ -27,6 +28,9 @@ for p in A.PARTS:
         HS.on_assemble(body, rig, c)
 C.apply_hero_pose(rig)
 A.place_carbine(rig, hero)
+if a.save:
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(a.save), copy=True, compress=False)
+    print("[quick] saved", a.save)
 sc = bpy.context.scene
 S.build_floor(sc)
 for l in S.build_lights(sc):

@@ -36,7 +36,8 @@ Mesh, per object of the assembled soldier, in the REST pose (Morgan.Rig pose_pos
     (each BSDF in each node tree is swapped for an Emission of the input in question and baked as EMIT, so
     procedural prints, attribute masks, image textures and mix shaders all come through as colour);
     roughness and metallic are packed into one glTF metallicRoughness image (G, B);
-  - one Principled material per part (double-sided, no normal map), all the part's objects joined into
+  - a tangent-space normal map per part, baked from its undecimated meshes and their bump (NORMAL_PARTS);
+  - one Principled material per part (double-sided), all the part's objects joined into
     one mesh `Morgan.<Part>` skinned to Morgan.Rig.
 
 Motion: the CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu; "free to use for any purpose",
@@ -82,14 +83,14 @@ CMU_URL = "https://raw.githubusercontent.com/meshula/cmu-mocap/master/data/{subj
 PARTS = {
     "Body": (["Body"], 2048, 16000),
     "Hair": (["Part.Head"], 512, 3000),
-    "Trousers": (["Part.Trousers"], 2048, 12000),
-    "Shirt": (["Part.Shirt"], 1024, 9000),
-    "Boots": (["Part.Boots"], 1024, 10000),
-    "Gloves": (["Part.Gloves"], 1024, 6000),
-    "Carrier": (["Part.Carrier"], 1024, 14000),
-    "Armour": (["Part.Armour"], 1024, 10000),
+    "Trousers": (["Part.Trousers"], 2048, 14000),
+    "Shirt": (["Part.Shirt"], 2048, 12000),
+    "Boots": (["Part.Boots"], 2048, 22000),
+    "Gloves": (["Part.Gloves"], 1024, 9000),
+    "Carrier": (["Part.Carrier"], 2048, 26000),
+    "Armour": (["Part.Armour"], 2048, 14000),
     "Belt": (["Part.Belt"], 1024, 8000),
-    "Carbine": (["Part.Carbine"], 1024, 9000),
+    "Carbine": (["Part.Carbine"], 2048, 16000),
 }
 # No object of 300 or more triangles is decimated below this (straps, ladder locks, foam): see decimate().
 FLOOR_TRIS = 150
@@ -448,6 +449,70 @@ def bake_part(part, objs, size, notes):
     return base, orm, stats
 
 
+NORMAL_PARTS = {"Trousers", "Shirt", "Boots", "Gloves", "Carrier", "Armour", "Belt", "Carbine"}
+
+
+def keep_high(objs):
+    """Copies of a part's meshes before decimation, their own materials on: what the normal map is baked from."""
+    out = []
+    for o in objs:
+        h = o.copy()
+        h.data = o.data.copy()
+        h.name = "High." + o.name
+        for m in list(h.modifiers):
+            if m.type == "ARMATURE":
+                h.modifiers.remove(m)
+        bpy.context.scene.collection.objects.link(h)
+        h.hide_render = True
+        out.append(h)
+    return out
+
+
+def bake_normal(part, low, high, size):
+    """The full model's shape and bump (stitches, webbing, slots, creases, weave) as a tangent-space normal map on the
+    game mesh. low: the joined part with its UVMap and game material. Added 2026-12-22."""
+    scene = bpy.context.scene
+    img = bpy.data.images.new(f"Morgan.{part}.normal", size, size, alpha=False)
+    img.colorspace_settings.name = "Non-Color"
+    img.generated_color = (0.5, 0.5, 1.0, 1.0)
+    nt = low.data.materials[0].node_tree
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = img
+    nt.nodes.active = tex
+    arm = [(m, m.show_render) for m in low.modifiers if m.type == "ARMATURE"]
+    for m, _ in arm:
+        m.show_render = False
+    bpy.ops.object.select_all(action="DESELECT")
+    for h in high:
+        h.hide_render = False
+        h.hide_set(False)
+        h.select_set(True)
+    low.select_set(True)
+    bpy.context.view_layer.objects.active = low
+    scene.cycles.samples = 8
+    t0 = time.time()
+    try:
+        bpy.ops.object.bake(type="NORMAL", normal_space="TANGENT", use_selected_to_active=True, cage_extrusion=0.004,
+                            max_ray_distance=0.010, margin=6, use_clear=True)
+    finally:
+        for m, v in arm:
+            m.show_render = v
+    img.pack()
+    nm = nt.nodes.new("ShaderNodeNormalMap")
+    nm.uv_map = "UVMap"
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    uv = next(n for n in nt.nodes if n.type == "UVMAP")
+    nt.links.new(uv.outputs[0], tex.inputs["Vector"])
+    nt.links.new(tex.outputs["Color"], nm.inputs["Color"])
+    nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+    for h in high:
+        me = h.data
+        bpy.data.objects.remove(h, do_unlink=True)
+        if me.users == 0:
+            bpy.data.meshes.remove(me)
+    say(f"  baked {part} normal {size}px from {len(high)} full meshes in {time.time() - t0:.1f}s")
+
+
 def _mean(img):
     px = np.empty(len(img.pixels), dtype=np.float32)
     img.pixels.foreach_get(px)
@@ -508,6 +573,7 @@ def mesh_stage(src, budget):
     leftover = [o.name for o in bpy.data.objects if o.type == "MESH" and not any(o in g for g in groups.values()) and o not in ready]
     for n in leftover:
         bpy.data.objects.remove(bpy.data.objects[n], do_unlink=True)
+    high = {p: keep_high(o) for p, o in groups.items() if p in NORMAL_PARTS and o}
     report = {"source": src, "dropped_unassigned": leftover, "parts": decimate(groups, budget)}
     notes = []
     for part, objs in groups.items():
@@ -516,7 +582,9 @@ def mesh_stage(src, budget):
         unwrap(objs)
         base, orm, stats = bake_part(part, objs, PARTS[part][1], notes)
         report["parts"][part].update(stats, texture=PARTS[part][1])
-        join_part(part, objs, game_material(part, base, orm), rig)
+        low = join_part(part, objs, game_material(part, base, orm), rig)
+        if part in high:
+            bake_normal(part, low, high.pop(part), PARTS[part][1])
     if ready:
         for o in ready:
             o.data.uv_layers[0].name = "UVMap"

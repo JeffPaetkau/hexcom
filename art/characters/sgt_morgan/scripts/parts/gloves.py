@@ -1,11 +1,12 @@
-"""Gloves, round 6: a pair of hard-knuckle tactical gloves (Mechanix M-Pact class: stretch knit back,
-synthetic leather palm with a palm-heel reinforcement, a one-piece moulded TPR knuckle guard in segments with
-ribbed bosses, ribbed TPR PIP pads, a neoprene cuff closing with a hook-and-loop tab), fitted to the MPFB hands.
+"""Gloves (2026-12-22, gloves.md section 14; round 6's shell): a pair of hard-knuckle tactical gloves (Mechanix M-Pact class: stretch knit back,
+synthetic leather palm with a palm-heel reinforcement, a moulded dome on each knuckle, a padded panel on the back of the
+hand, three ribbed segment pads a finger, a cuff closing with a strap), fitted to the MPFB hands.
 Round 6 put the bulk on the back (padded knit, BACK_PAD) and kept the palm and finger fronts where round 5's shell
 was: the hands are solved against the carbine with this shell as their surface. Notes: scripts/parts/gloves.md.
 
   "$SGT_BLENDER" -b --python scripts/parts/gloves.py [-- --no-render]
-  -> cache/parts/gloves.blend (Part.Gloves: Glove.{L,R}.Shell, .Knuckle, .Pad.{2..5}, .PalmPatch, .CuffTab),
+  -> cache/parts/gloves.blend (Part.Gloves: Glove.{L,R}.Shell, .Knuckle, .Panel, .Pad.{2..5}[.Prox|.Tip], .PalmPatch, .CuffStrap,
+     .CuffTab),
      cache/parts/gloves.json,
      renders/gloves/*.png
 
@@ -13,9 +14,8 @@ Shell: the hand skin and the forearm up to 50 mm proximal of the wrist joint, re
 (knit 1.2 + air; capped between the fingers by the gap test) and 11 mm over the cuff (3.5 air over the
 shirt cuff + 3 neoprene + the sleeve itself), smoothed lightly, cut at the cuff edge; round 6: 1.6 mm more on
 the back of the hand and 1.0 on the backs of the fingers, 0.35 mm grooves for the fourchette seams and a panel
-seam behind the guard. Knuckle guard, PIP pads, palm patch and cuff tab: sheets laid on the glove shell by rays
-(down the back of the hand, up from the palm, onto the cuff), with relief (bosses, grooves, ribs). All take
-weights from the body.
+seam behind the guard; 2026-12-22: the fingers' backs bridged over nails and creases (outward, under 2 mm). Domes, panel,
+pads, strap: moulded plates laid on the shell by rays. All take weights from the body. Finishes: gloves_mat.py.
 """
 import json
 import math
@@ -31,31 +31,16 @@ PART, TAG = "Glove", "gloves"
 HAND_EASE, CUFF_EASE = 1.8, 11.0
 CUFF_LEN = 30.0                         # cuff edge, mm proximal of the wrist joint (round 9, critics r8 m18 / m25: the
                                         # reference's short cuffs end under the forearm guard; 50 read as a long gauntlet)
-GUARD = {"half_w": 46.0, "half_h": 18.0, "thick": 5.5, "boss": 2.0, "back": 16.0}   # round 9: 4.5 -> 5.5 thick, 34 -> 36 tall
-# (round 6: 92 x 34 x 6.5; M-Pact 3 class: ~95 x 35 x 6; now 92 x 36 x 7.5)
+GUARD = {"half_h": 18.0, "back": 16.0}    # round 9's one-piece guard: only its place is left (the panel seam behind it)
 # round 6 (critics m20, m31, m51: "smooth rubber mannequin hands"): an M-Pact-class build. The palm and the finger
 # fronts stay where round 5's shell was (the hands are solved against the carbine with this shell as their surface);
 # the bulk goes on the back.
 BACK_PAD = (1.6, 1.0)        # extra ease on the back of the hand and on the backs of the fingers (padded knit)
 SIDE_SEAM = 0.8              # the fourchette seams along the fingers' sides and the panel seam behind the guard: grooves
-GUARD_SEG = {"boss": 4.2, "boss_r": 11.5, "groove": 2.0, "rib": 0.8, "rib_pitch": 7.0}   # round 9: bolder (3.2, 1.4, 0.55)   # segmented knuckle bosses
-PAD = {"half_w": 9.5, "half_h": 9.5, "thick": 3.6, "rib": 0.7}       # round 9: 3.0 -> 3.6 thick
-PROX_PAD = {"half_w": 9.0, "half_h": 8.0, "thick": 2.4, "rib": 0.5}   # round 9: TPR pads on the proximal phalanges too
 PALM_PATCH = {"half_w": 30.0, "half_h": 24.0, "thick": 0.8, "back": 52.0}   # the palm-heel reinforcement (on the palm side)
-CUFF_TAB = {"half_w": 15.0, "half_h": 12.0, "thick": 2.2, "pull": 5.0}   # round 9: on the 30 mm cuff (half_h 22)       # the cuff's hook-and-loop closure tab
-COLOURS = {"knit": "#1e1c1b", "cuff": "#1b1c1e", "guard": "#2f2c2a", "pad": "#2a2826", "palm": "#232120"}
-# Materials round (round 5, 2026-11-15; the solid-view colours above stay): an M-Pact-class glove is a black
-# stretch-knit back, a synthetic-leather palm (the shell's faces that look out of the palm side, palm_faces()),
-# a neoprene cuff, TPR knuckle guard and PIP pads. The right hand (on the grip, the knuckles up) the dustier.
-MATERIALS = {
-    "Glove.Mat.Knit": ("Knit.Glove.Honeycomb", "Knit", {}),
-    "Glove.Mat.Palm": ("Leather.Glove.Goat", "Palm", {}),
-    "Glove.Mat.Cuff": ("Neoprene.Black", "Cuff", {}),
-    # round 9 (critics r8 m9, m18): the drawn knuckles and pads carry grey worn highlights
-    "Glove.Mat.Guard": ("TPR.Glove.Black", "Guard", {"edge__albedo_add": 0.14, "edge__width": 0.16,
-                                                     "dust__amount": 1.0}),
-    "Glove.Mat.Pad": ("TPR.Glove.Black", "Pad", {"dust__amount": 0.7, "edge__albedo_add": 0.12, "edge__width": 0.16}),
-}
+COLOURS = {"knit": "#1e1c1b", "cuff": "#1b1c1e", "guard": "#2f2c2a", "pad": "#2a2826", "palm": "#232120",
+           "panel": "#2f2c2a"}
+# (2026-12-22: the finishes are gloves_mat.TABLE; the solid-view colours above stay)
 
 
 def palm_faces(V, F, fc, side):
@@ -135,9 +120,188 @@ def build_shell(bd, side, bvh0):
     V1 = C.despike(V1, E, factor=2.0)
     V1 = C.taubin(V1, E, iters=4, lam=0.5, mu=-0.53, pin=C.boundary_verts(F, len(V1)))
     V1 = C.push_out(V1, bvh0, np.maximum(0.6 * HAND_EASE, 0.8))
+    # 2026-12-22: no nails, no bare-hand creases: on the backs of the fingers the leather bridges them (each point goes
+    # out to its neighbourhood's furthest distance from the bone, at most 1.8 mm); padding between the joints; the palm side untouched
+    Ns = C.vertex_normals(V1, F)
+    if np.einsum("ij,ij->i", Ns, V1 - V1.mean(0)).sum() < 0:
+        Ns = -Ns
+    fv1 = _nearest_skin_weight(V1, bd, C.weight_sum(bd, lambda n: n.startswith("finger")))
+    dorsal = np.zeros(len(V1))
+    joint = segment_field(V1, side)
+    for k in (1, 2, 3, 4, 5):
+        m = joint["finger"] == k
+        dorsal[m] = smoothstep(-0.05, 0.35, np.einsum("ij,j->i", Ns[m], joint["dorsal"][k]))
+    rho = joint["dist"].copy()                       # distance from the finger's bones: closed over its hollows, then smoothed
+    for _ in range(4):
+        rho = np.maximum(rho, _neighbour_max(rho, E))
+    rho = C.smooth_field(rho, E, 12)
+    fill = np.clip(rho - joint["dist"] - 0.2, 0.0, 1.8) * dorsal * smoothstep(0.5, 0.95, fv1)
+    pads = 0.9 * np.exp(-0.5 * ((np.abs(joint["to_joint"]) - 11.0) / 4.5) ** 2) * dorsal * smoothstep(0.5, 0.95, fv1)
+    fill = C.smooth_field(np.minimum(fill + pads, 2.0), E, 3)
+    fill = fill * smoothstep(0.05, 0.4, dorsal)           # nothing at all on the finger pads: the hold is solved on them
+    V1 = V1 + Ns * fill[:, None]
     s1 = (V1 - wr) @ d
     face_cuff = [1 if s1[list(f)].mean() < 6.0 else 0 for f in F]
     return V1, F, face_cuff
+
+
+def _neighbour_max(x, E):
+    y = np.array(x, float)
+    np.maximum.at(y, E[:, 0], x[E[:, 1]])
+    np.maximum.at(y, E[:, 1], x[E[:, 0]])
+    return y
+
+
+def segment_field(V, side):
+    """For points V (mm): the nearest finger (1-5) and its segment, the signed distance along the finger to the nearest
+    bending joint (its MCP, PIP or DIP), and each finger's own dorsal direction."""
+    O, x, y, z, _ = hand_frame(side)
+    n = len(V)
+    best, fing, tj = np.full(n, 1e9), np.zeros(n, int), np.full(n, 99.0)
+    dorsal = {}
+    for k in (1, 2, 3, 4, 5):
+        J = [C.bone_mm(f"finger{k}-1.{side}"), C.bone_mm(f"finger{k}-2.{side}"), C.bone_mm(f"finger{k}-3.{side}"),
+             C.bone_mm(f"finger{k}-3.{side}", "tail")]
+        ax = J[3] - J[0]
+        ax /= np.linalg.norm(ax)
+        if k == 1:                       # the thumb's back looks away from the palm and out to the thumb's own side
+            dz = 0.6 * z - 0.8 * x
+            dz = dz - ax * (dz @ ax)
+        else:
+            dz = z - ax * (z @ ax)
+        dorsal[k] = dz / np.linalg.norm(dz)
+        for i in range(3):
+            a, b = J[i], J[i + 1]
+            t = np.clip(((V - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1)
+            d = np.linalg.norm(V - (a + t[:, None] * (b - a)), axis=1)
+            m = d < best
+            u = (b - a) / np.linalg.norm(b - a)
+            sa, sb = (V - a) @ u, (V - b) @ u
+            s = np.where((np.abs(sa) < np.abs(sb)) | (i == 2), sa, sb)
+            best[m], fing[m], tj[m] = d[m], k, s[m]
+    return {"finger": fing, "to_joint": tj, "dorsal": dorsal, "dist": best}
+
+
+def set_attrs(ob, V, **f):
+    """Point attributes for gloves_mat (floats) and rest_pos (metres)."""
+    me = ob.data
+    n = len(me.vertices)
+    full = dict(ed=99.0, seam=99.0, along=0.0, crease=99.0, flex=0.0, hi=0.0)
+    full.update(f)
+    for nm, v in full.items():
+        a = me.attributes.get(nm) or me.attributes.new(nm, "FLOAT", "POINT")
+        a.data.foreach_set("value", np.broadcast_to(np.asarray(v, np.float32), (n,)).copy())
+    a = me.attributes.get("rest_pos") or me.attributes.new("rest_pos", "FLOAT_VECTOR", "POINT")
+    a.data.foreach_set("vector", (np.asarray(V, np.float32) * 0.001).ravel())
+
+
+def shell_attrs(V, F, side, bd):
+    """Seam distances, creases and high spots on the shell (all mm on the rest hand)."""
+    O, x, y, z, heads = hand_frame(side)
+    N = C.vertex_normals(V, F)
+    if np.einsum("ij,ij->i", N, V - V.mean(0)).sum() < 0:
+        N = -N
+    el, wr = C.bone_mm(f"lowerarm01.{side}"), C.bone_mm(f"wrist.{side}")
+    da = (wr - el) / np.linalg.norm(wr - el)
+    s = (V - wr) @ da
+    sf = segment_field(V, side)
+    fw = _nearest_skin_weight(V, bd, C.weight_sum(bd, lambda n: n.startswith("finger") and not n.startswith("finger1")))
+    tw = _nearest_skin_weight(V, bd, C.weight_sum(bd, lambda n: n.startswith("finger1")))
+    P = V - O
+    u, v = P @ x, P @ y
+    seams, alongs = [], []
+    # fourchettes: down both sides of each finger, where its surface turns from back to palm
+    dn = np.zeros(len(V))
+    for k in (1, 2, 3, 4, 5):
+        m = sf["finger"] == k
+        dn[m] = N[m] @ sf["dorsal"][k]
+    four = np.where((fw > 0.5) | (tw > 0.6), np.abs(np.arcsin(np.clip(dn, -1, 1))) * 8.5 + 0.0, 99.0)
+    seams.append(four)
+    alongs.append(sf["to_joint"])
+    # the back's panel seams: an arc behind the knuckles, one line to the wrist on the little finger's side
+    dz = N @ z
+    back = (dz > 0.25) & (fw < 0.6) & (tw < 0.6)
+    ang = 0.012 * u * u
+    seams.append(np.where(back & (s > 4), np.abs(v + 15.0 + ang), 99.0))
+    alongs.append(u)
+    seams.append(np.where(back & (s > 4) & (v < -14), np.abs(u - 35.0 + 0.10 * v), 99.0))     # (thumb side: the gusset's seam)
+    alongs.append(v)
+    # the thumb's gusset: round its base; the palm's heel
+    p1, p2 = C.bone_mm(f"finger1-1.{side}"), C.bone_mm(f"finger1-2.{side}")
+    ta = (p2 - p1) / np.linalg.norm(p2 - p1)
+    st = (V - p1) @ ta
+    r = np.linalg.norm(V - p1 - st[:, None] * ta, axis=1)
+    seams.append(np.where((r < 26) & (tw > 0.15), np.abs(st - 14.0), 99.0))
+    alongs.append(np.arctan2((V - p1) @ z, (V - p1) @ np.cross(ta, z)) * 15)
+    # the cuff: its bound edge, the seam where it joins the hand
+    a2 = np.arctan2((V - wr) @ z, (V - wr) @ np.cross(da, z)) * 32
+    for s0 in (-CUFF_LEN + 3.0, 6.5):
+        seams.append(np.abs(s - s0))
+        alongs.append(a2)
+    S = np.array(seams)
+    j = S.argmin(0)
+    seam = S[j, np.arange(len(V))]
+    along = np.array(alongs)[j, np.arange(len(V))]
+    flex = smoothstep(0.45, 0.9, np.maximum(fw, tw)) * (0.55 + 0.45 * np.abs(dn)) * (1 - smoothstep(5.5, 9.0, np.abs(sf["to_joint"])))
+    wrist = (fw < 0.3) & (tw < 0.3) & (s > -2) & (s < 30)                  # the wrist's folds, in the same field
+    cr = np.where(wrist, (s - 14.0) * 0.55, sf["to_joint"])
+    flex = np.where(wrist, 0.9 * smoothstep(-2, 4, s) * (1 - smoothstep(22, 30, s)), flex)
+    # what stands proud: knuckles, the bent joints' backs, the fingertips
+    hi = np.zeros(len(V))
+    for h in heads:
+        hi = np.maximum(hi, np.exp(-0.5 * (np.linalg.norm(V - h - z * 12.0, axis=1) / 9.0) ** 2))
+    for k in (1, 2, 3, 4, 5):
+        for i, a in ((2, 0.85), (3, 0.6)):
+            jn = C.bone_mm(f"finger{k}-{i}.{side}")
+            hi = np.maximum(hi, a * np.exp(-0.5 * (np.linalg.norm(V - jn - sf["dorsal"][k] * 9.0, axis=1) / 6.5) ** 2))
+        tip = C.bone_mm(f"finger{k}-3.{side}", "tail")
+        hi = np.maximum(hi, 0.8 * np.exp(-0.5 * (np.linalg.norm(V - tip, axis=1) / 9.0) ** 2))
+    return dict(seam=seam, along=along, crease=cr, flex=flex, hi=hi)
+
+
+def moulded(bvh, O, x, y, z, hw, hh, r, height, nu=20, nv=18, lift=0.0):
+    """A moulded plate laid on the glove: a rounded-rectangle sheet (half sizes hw, hh, corner share r 0..1) whose rim dips
+    0.4 mm into the shell and whose face stands height(u, v, d) mm over it, d = mm in from the rim. Returns V, F, d, v."""
+    from mathutils import Vector
+    def grid(n):
+        t = np.linspace(-1, 1, n + 1)
+        return np.sign(t) * (1 - (1 - np.abs(t)) ** 1.35)          # rows gather at the rim
+    au, av = grid(nu), grid(nv)
+    U, W = np.meshgrid(au, av)
+    U, W = U.ravel(), W.ravel()
+    eu, ew = U * np.sqrt(1 - 0.5 * W * W), W * np.sqrt(1 - 0.5 * U * U)
+    uu, vv = hw * ((1 - r) * U + r * eu), hh * ((1 - r) * W + r * ew)
+    ring = np.maximum(np.abs(U), np.abs(W)) > 0.9999
+    R = np.c_[uu[ring], vv[ring]]
+    d = np.array([np.min(np.hypot(R[:, 0] - a, R[:, 1] - b)) for a, b in zip(uu, vv)])
+    B, D = [], []
+    for a, b, q in zip(uu, vv, d):
+        hit = bvh.ray_cast(Vector(O + x * a + y * b + z * 45.0), Vector(-z), 90.0)
+        if hit[0] is None:
+            hit = bvh.find_nearest(Vector(O + x * a + y * b))
+        p, n = np.array(hit[0]), np.array(hit[1])
+        n = n if n @ z > 0 else -n
+        dr = 0.45 * z + 0.55 * n
+        dr /= np.linalg.norm(dr)
+        B.append(p)
+        D.append(dr)
+    # a stiff plate bridges what it lies on: the seat under it is faired, and never sinks below the glove by more than 0.3
+    B0, D = np.array(B).reshape(nv + 1, nu + 1, 3), np.array(D).reshape(nv + 1, nu + 1, 3)
+    B = B0.copy()
+    for _ in range(24):
+        B[1:-1, 1:-1] = 0.5 * B[1:-1, 1:-1] + 0.125 * (B[:-2, 1:-1] + B[2:, 1:-1] + B[1:-1, :-2] + B[1:-1, 2:])
+        D[1:-1, 1:-1] = 0.5 * D[1:-1, 1:-1] + 0.125 * (D[:-2, 1:-1] + D[2:, 1:-1] + D[1:-1, :-2] + D[1:-1, 2:])
+    D /= np.linalg.norm(D, axis=2, keepdims=True)
+    sink = np.einsum("ijk,ijk->ij", B - B0, D)
+    B = B + D * np.maximum(-0.3 - sink, 0.0)[..., None]
+    B, D = B.reshape(-1, 3), D.reshape(-1, 3)
+    rise = 1 - (1 - np.minimum(d / 2.0, 1.0)) ** 2.4
+    ht = np.array([height(a, b, q) for a, b, q in zip(uu, vv, d)])
+    V = B + D * (-0.4 + (0.4 + ht + lift) * rise)[:, None]
+    F = [(j * (nu + 1) + i, j * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i) for j in range(nv) for i in range(nu)]
+    if sum(np.cross(V[f[2]] - V[f[0]], V[f[3]] - V[f[1]]) @ z for f in F) < 0:
+        F = [t[::-1] for t in F]
+    return V, F, d, vv
 
 
 def _nearest_skin_weight(V, bd, w):
@@ -202,60 +366,47 @@ def main():
         sh["sgt_clay"] = (0.40, 0.40, 0.42)
         shell_bvh = C.bvh_from(V, F)
         O, x, y, z, heads = hand_frame(side)
-        # knuckle guard: centred GUARD["back"] mm proximal of the joint centres (the dorsal knuckle apex sits
-        # behind the joint axis), bosses over the four knuckles
-        # round 6: a moulded guard in segments: a domed boss over each knuckle, a groove between bosses, three
-        # moulded ribs across each boss at 7 mm pitch (M-Pact class), the plate thinner between them
-        hu = [float((h - O) @ x) for h in heads]
-        bv = GUARD["back"] - 8.0
-        bumps = [(u_, bv, GUARD_SEG["boss_r"], GUARD_SEG["boss"]) for u_ in hu]
-        mids = [0.5 * (hu[i] + hu[i + 1]) for i in range(3)]
+        set_attrs(sh, V, **shell_attrs(V, F, side, bd))
+        parts = [sh]
 
-        def g_relief(u, v, hu=hu, mids=mids, bv=bv):
-            r = 0.0
-            for m_ in mids:
-                r -= GUARD_SEG["groove"] * (1.0 - smoothstep(0.8, 2.4, abs(u - m_)))
-            for u_ in hu:
-                rr = math.hypot(u - u_, v - bv) / (GUARD_SEG["boss_r"] - 1.5)
-                if rr < 1.0:
-                    r += GUARD_SEG["rib"] * max(0.0, math.cos(2 * math.pi * (v - bv) / GUARD_SEG["rib_pitch"])) ** 3 * \
-                        (1.0 - rr ** 2)
-            return float(r)
-        Vg, Fg = plate_on(shell_bvh, O - y * GUARD["back"], x, y, z, GUARD["half_w"], GUARD["half_h"], GUARD["thick"],
-                          bumps, nu=46, nv=20, edge=2.2, relief=g_relief)     # round 6: a crisp moulded edge (5 mm blended)
+        def plate(nm, key, c, ax, ay, az, hw, hh, r, height, nu=18, nv=16, hi=None):
+            Vp, Fp, d, vv = moulded(shell_bvh, c, ax, ay, az, hw, hh, r, height, nu, nv)
+            ob = C.mesh_object(f"Glove.{side}.{nm}", Vp, Fp, coll, mat=mats[key])
+            set_attrs(ob, Vp, ed=d, along=vv, hi=np.clip(d / 5.0, 0, 1) * (0.55 if hi is None else hi))
+            ob["sgt_clay"] = (0.30, 0.30, 0.32)
+            parts.append(ob)
+            return ob
+        # 2026-12-22 (the drawn glove, ref/zoom_arm_rhand_grip_x8.png): a separate moulded dome on each knuckle, a padded
+        # panel with a raised border on the back of the hand behind them, three segment pads a finger (the last over where the nail showed). Rounds 6 to 9's
+        # one-piece 92 x 36 guard was a lump that folded into spikes over the bent knuckles.
+        dome = []
+        for i, h in enumerate(heads):
+            c = h - y * 5.0
+            Vp, Fp, d, vv = moulded(shell_bvh, c, x, y, z, 9.3, 11.5, 0.62,
+                                    lambda u, v, q: 2.6 + 2.6 * max(0.0, 1 - (u / 9.3) ** 2 - (v / 11.5) ** 2), 14, 16)
+            dome.append((Vp, Fp, d, vv))
+        Vg = np.vstack([q[0] for q in dome])
+        Fg = [tuple(int(a) + sum(len(q[0]) for q in dome[:i]) for a in f) for i, q in enumerate(dome) for f in q[1]]
         gd = C.mesh_object(f"Glove.{side}.Knuckle", Vg, Fg, coll, mat=mats["guard"])
+        dg = np.concatenate([q[2] for q in dome])
+        set_attrs(gd, Vg, ed=dg + 1.2, along=np.concatenate([q[3] for q in dome]), hi=np.clip((dg - 2.0) / 5.0, 0, 1))
         gd["sgt_clay"] = (0.30, 0.30, 0.32)
-        parts = [sh, gd]
+        parts.append(gd)
+        plate("Panel", "panel", O - y * 43.0 - x * 1.0, x, y, z, 30.5, 22.5, 0.30,
+              lambda u, v, q: 2.4 - 0.9 * smoothstep(3.0, 4.2, q) + 0.5 * smoothstep(5.0, 9.0, q), 30, 22, hi=0.45)
         for k in (2, 3, 4, 5):
-            pip = C.bone_mm(f"finger{k}-2.{side}")
-            fy = C.bone_mm(f"finger{k}-2.{side}", "tail") - pip
-            fy /= np.linalg.norm(fy)
-            fx = x - fy * (x @ fy)
-            fx /= np.linalg.norm(fx)
-            fz = np.cross(fx, fy)
-            if fz @ z < 0:
-                fz = -fz
-            Vp, Fp = plate_on(shell_bvh, pip, fx, fy, fz, PAD["half_w"], PAD["half_h"], PAD["thick"], nu=14, nv=12, edge=2.0,
-                              relief=lambda u, v: PAD["rib"] * max(0.0, math.cos(2 * math.pi * v / 6.0)) ** 3)
-            pd = C.mesh_object(f"Glove.{side}.Pad.{k}", Vp, Fp, coll, mat=mats["pad"])
-            pd["sgt_clay"] = (0.30, 0.30, 0.32)
-            parts.append(pd)
-            # round 9: a smaller pad on the proximal phalanx, between the knuckle guard and the PIP pad
-            p1 = C.bone_mm(f"finger{k}-1.{side}")
-            gy = pip - p1
-            ln1 = float(np.linalg.norm(gy))
-            gy /= ln1
-            gx = x - gy * (x @ gy)
-            gx /= np.linalg.norm(gx)
-            gz = np.cross(gx, gy)
-            if gz @ z < 0:
-                gz = -gz
-            Vp, Fp = plate_on(shell_bvh, p1 + gy * (0.55 * ln1), gx, gy, gz, PROX_PAD["half_w"],
-                              min(PROX_PAD["half_h"], 0.22 * ln1), PROX_PAD["thick"], nu=12, nv=10, edge=2.0,
-                              relief=lambda u, v: PROX_PAD["rib"] * max(0.0, math.cos(2 * math.pi * v / 5.0)) ** 3)
-            pd = C.mesh_object(f"Glove.{side}.Pad.{k}.Prox", Vp, Fp, coll, mat=mats["pad"])
-            pd["sgt_clay"] = (0.30, 0.30, 0.32)
-            parts.append(pd)
+            for i, (tag, share, hw, hh, th) in enumerate((("Prox", 0.60, 7.8, 0.25, 2.0), ("", 0.50, 7.3, 0.33, 1.9), ("Tip", 0.52, 6.7, 0.40, 1.1))):
+                a = C.bone_mm(f"finger{k}-{i + 1}.{side}")
+                b = C.bone_mm(f"finger{k}-{i + 1}.{side}", "tail") if i == 2 else C.bone_mm(f"finger{k}-{i + 2}.{side}")
+                ln = float(np.linalg.norm(b - a))
+                gy = (b - a) / ln
+                gx = x - gy * (x @ gy)
+                gx /= np.linalg.norm(gx)
+                gz = np.cross(gx, gy)
+                gz = gz if gz @ z > 0 else -gz
+                w = hw * (0.88 if k == 5 else 1.0)
+                plate(f"Pad.{k}" + (f".{tag}" if tag else ""), "pad", a + gy * share * ln, gx, gy, gz, w, hh * ln, 0.42,
+                      lambda u, v, q, th=th, w=w: th - 0.5 * (u / w) ** 2, 14, 16)
         # round 6: the palm-heel reinforcement: a 0.8 mm synthetic-leather patch laid on the palm side (rays from the
         # palm onto the shell), so the palm front moves out under 1 mm
         Vq, Fq = plate_on(shell_bvh, O - y * PALM_PATCH["back"], x, y, -z, PALM_PATCH["half_w"], PALM_PATCH["half_h"],
@@ -263,6 +414,7 @@ def main():
         Vq = Vq - (-z) * 0.45                       # plate_on lifts 0.6 + thick: the sheet 0.15-0.35 over the shell
         pp = C.mesh_object(f"Glove.{side}.PalmPatch", Vq, Fq, coll, mat=mats["palm"])
         pp["sgt_clay"] = (0.36, 0.36, 0.38)
+        set_attrs(pp, Vq, **{k_: v_ for k_, v_ in shell_attrs(Vq, Fq, side, bd).items() if k_ != "seam"})
         parts.append(pp)
         # round 6: the cuff's closure: a hook-and-loop tab lying on the cuff's back (dorsal) side, its pull end raised
         el_, wr_ = C.bone_mm(f"lowerarm01.{side}"), C.bone_mm(f"wrist.{side}")
@@ -270,10 +422,36 @@ def main():
         zc = z - da * (z @ da)
         zc /= np.linalg.norm(zc)
         xc = np.cross(da, zc)
-        Vt, Ft = plate_on(shell_bvh, wr_ - da * (CUFF_LEN * 0.5 - 2.0), xc, da, zc, CUFF_TAB["half_w"], CUFF_TAB["half_h"],
-                          CUFF_TAB["thick"], nu=12, nv=16, edge=3.0,
-                          relief=lambda u, v: CUFF_TAB["pull"] * 0.25 * smoothstep(CUFF_TAB["half_h"] - 9.0, CUFF_TAB["half_h"], v))
-        tb = C.mesh_object(f"Glove.{side}.CuffTab", Vt, Ft, coll, mat=mats["cuff"])
+        # 2026-12-22: a webbing strap round the cuff, 17 wide and 1.4 thick, its hook-and-loop end lapped over the back
+        c0 = wr_ - da * (CUFF_LEN * 0.5 - 3.0)
+        prof = [(-8.5, -0.3), (-8.2, 1.1), (-7.4, 1.4), (-4.0, 1.4), (0.0, 1.5), (4.0, 1.4), (7.4, 1.4), (8.2, 1.1), (8.5, -0.3)]
+        Vt, Ft, ea, aa = [], [], [], []
+        nt_ = 72
+        from mathutils import Vector
+        for i in range(nt_):
+            t = 2 * math.pi * i / nt_
+            dr = math.cos(t) * zc + math.sin(t) * xc
+            for w_, h_ in prof:
+                q = c0 + da * w_
+                hit = shell_bvh.ray_cast(Vector(q + dr * 90.0), Vector(-dr), 90.0)
+                q = np.array(hit[0]) if hit[0] is not None else q + dr * 35.0
+                Vt.append(q + dr * h_)
+                ea.append(8.5 - abs(w_))
+                aa.append(t * 36.0)
+        m_ = len(prof)
+        Ft = [(i * m_ + j_, i * m_ + j_ + 1, ((i + 1) % nt_) * m_ + j_ + 1, ((i + 1) % nt_) * m_ + j_) for i in range(nt_) for j_ in range(m_ - 1)]
+        Vt = np.array(Vt)
+        f_ = Ft[0]
+        if np.cross(Vt[f_[1]] - Vt[f_[0]], Vt[f_[3]] - Vt[f_[0]]) @ zc < 0:
+            Ft = [t_[::-1] for t_ in Ft]
+        st = C.mesh_object(f"Glove.{side}.CuffStrap", Vt, Ft, coll, mat=mats["pad"])
+        set_attrs(st, Vt, ed=np.array(ea) + 0.4, along=np.array(aa), hi=0.25)
+        st["sgt_clay"] = (0.32, 0.32, 0.34)
+        parts.append(st)
+        strap_bvh = C.bvh_from(np.vstack([V, Vt]), list(F) + [tuple(a + len(V) for a in f) for f in Ft])
+        Vt, Ft, d_, v_ = moulded(strap_bvh, c0, xc, da, zc, 15.0, 7.2, 0.25, lambda u, v, q: 1.2 + 0.8 * smoothstep(8.0, 15.0, u), 16, 10)
+        tb = C.mesh_object(f"Glove.{side}.CuffTab", Vt, Ft, coll, mat=mats["guard"])
+        set_attrs(tb, Vt, ed=d_, along=v_, hi=np.clip(d_ / 4, 0, 1) * 0.6)
         tb["sgt_clay"] = (0.32, 0.32, 0.34)
         parts.append(tb)
         for o in parts:
@@ -285,10 +463,11 @@ def main():
             C.subsurf(o, 1)
         objs += parts
         Vw, _ = C.evaluated_world_mm(sh)
-        meas[side] = {"guard_mm": [2 * GUARD["half_w"], 2 * GUARD["half_h"], GUARD["thick"] + GUARD["boss"]],
+        meas[side] = {"knuckle_dome_mm": [18.6, 23.0, 5.2],
                       "knuckle_breadth_mm": round(float(np.linalg.norm(heads[3] - heads[0])), 1),
                       "cuff_len_mm": CUFF_LEN, "verts": len(Vw)}
-    lib = C.library_pass(coll, "Glove", MATERIALS, side_dust={"R": 1.0, "L": 0.7}, say_tag=TAG)
+    import gloves_mat
+    lib = {"gloves_mat": gloves_mat.apply(coll)}
     rest = C.clearance(objs, body, "rest")
     used = C.apply_hero_pose(rig)
     posed = C.clearance(objs, body, "hero pose")

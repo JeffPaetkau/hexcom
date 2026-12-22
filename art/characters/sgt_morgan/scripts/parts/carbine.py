@@ -41,6 +41,7 @@ import numpy as np
 from mathutils import Matrix, Vector, geometry
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)                    # scripts/parts/ (carbine_mat)
 sys.path.insert(0, os.path.dirname(HERE))  # scripts/
 from lib import env  # noqa: E402
 from lib import materials as LIBMAT  # noqa: E402
@@ -418,59 +419,11 @@ def lib_material(key, recipe, hexcol, **overrides):
     return m
 
 
-ALU_F0 = (0.62, 0.62, 0.63)   # bare 6061/7075 under worn hardcoat, darkened by grime (aluminium F0 0.91)
-
-
 def make_materials():
-    # Round 5 (materials round): round 2's recipes tuned darker and more neutral toward the reference (the hero
-    # render's carbine read warm and a stop bright: median (80, 62, 46) against (58, 54, 52)), the dust lighter,
-    # and the remaining flat colours moved onto library recipes with a little honest wear (edges, chips on the
-    # brushed FDE, soot-dark bronze).
-    # Type III hardcoat anodise (receivers, handguard): read as a near-black metal with a broad sheen;
-    # edges worn to bare aluminium. The reference reads #413c3b lit (weapon analysis §3.15).
-    # round 8: the hero frame's median (with the evaluation light corrected) put the carbine at half the
-    # reference's luminance: the hardcoat's F0 0.060 -> 0.080 (still a near-black metal), the polymers lighter
-    # (0.095 overshot in the round-8 pose: median ratio 0.66)
-    # round 9 (critics r8 m27, m38: "one flat dark grey, no edge wear"; m28: the handguard top "zebra stripes"): the
-    # receivers' worn edges wider and greyer (ref/zoom_carbine15_whole_bright_x3: light wear on every edge), more dust;
-    # the handguard's rail teeth were the zebra: each 1913 tooth's two edges worn to bright aluminium over a flat,
-    # glossy top that mirrored the key, so the handguard's edge wear is now faint and darker and its finish rougher
-    lib_material("Anodised", "Metal.Gunmetal", "#3e3a38", f0=(0.080, 0.080, 0.082), rough_range=(0.46, 0.62),
-                 aniso=0.0, edge__f0=(0.40, 0.40, 0.41), edge__rough=0.40, edge__amount=0.5, edge__radius_mm=0.6,
-                 dust__amount=0.3, grime__amount=0.45)
-    # (a sharper edge mask, width 0.03, made the upper's integral rail teeth silver stripes and still found no
-    # wear on the receivers' long edges: the metal builder's mask compares with the shading normal, which the
-    # weighted-normal receivers already round; the edge wear the reference shows needs the library's edge_true)
-    lib_material("Handguard", "Metal.Gunmetal", "#393532", f0=(0.075, 0.075, 0.077), rough_range=(0.58, 0.72),
-                 aniso=0.0, edge__f0=(0.24, 0.24, 0.25), edge__rough=0.45, edge__amount=0.18, edge__radius_mm=0.25,
-                 dust__amount=0.3, grime__amount=0.45)
-    # semi-gloss hardcoat: buffer tube, castle nut, light, optic
-    lib_material("Hardcoat", "Metal.Gunmetal", "#2c2a29", f0=(0.060, 0.060, 0.061), rough_range=(0.32, 0.44),
-                 aniso=0.0, edge__f0=ALU_F0, edge__rough=0.28, edge__amount=0.45, dust__amount=0.05,
-                 grime__amount=0.25)
-    # glass-filled nylon / polymer: stock, grip and trigger guard, magazine (Stealth Gray PMAG)
-    lib_material("Polymer", "Polymer.Black.Smooth", "#3d3733", albedo_hex="#333231", rough=0.52,
-                 rough_span=0.14, dust__amount=0.12)
-    lib_material("PolymerDark", "Polymer.Black.Smooth", "#1f1d1c", albedo_hex="#2a2a29", rough=0.48,
-                 rough_span=0.12, dust__amount=0.08)
-    lib_material("Magazine", "Polymer.Black.Smooth", "#423e3a", albedo_hex="#434240", rough=0.56,
-                 rough_span=0.14, dust__amount=0.15)
-    lib_material("Rubber", "Rubber.Moulded.Black", "#141211", rough=0.78, rough_range=(0.72, 0.85))   # butt pad
-    lib_material("MagBase", "Polymer.Black.Smooth", "#4a4644", albedo_hex="#33312f", rough=0.6, dust__amount=0.2)
-    lib_material("Steel", "Metal.Steel.Phosphate", "#2f2e2e")                    # bolt carrier, gas block, pins
-    lib_material("SteelBright", "Metal.Gunmetal", "#8a8a8a", f0=(0.45, 0.45, 0.46), rough_range=(0.28, 0.38),
-                 aniso=0.0)                                                         # mag release, polished parts
-    # round 8 (critic m5): the barrel and the A2 were Burnt Bronze Cerakote (take 1 D3) and read as bare copper
-    # against the black gun; the reference's muzzle is dark like the rest of it. Now manganese-phosphate steel
-    # (the barrel) and black-phosphate steel (the flash hider, sooty, its tines' edges worn to grey steel)
-    lib_material("Barrel", "Metal.Steel.Phosphate", "#2f2e2e", f0=(0.055, 0.055, 0.057), rough_range=(0.50, 0.62),
-                 edge__amount=0.45, grime__amount=0.5)
-    lib_material("Muzzle", "Metal.Steel.Phosphate", "#262626", f0=(0.045, 0.045, 0.046), rough_range=(0.55, 0.68),
-                 edge__amount=0.55, edge__radius_mm=0.6, grime__amount=0.8, grime__oil=0.6)
-    # round 9 (critic r8 m27: "missing the tan accents"): the tan lighter, as the drawn accents read (#9f8060 lit)
-    lib_material("FDE", "Paint.FDE.Brushed", "#9a8263", albedo_hex="#9a8263",
-                 mottle__hex="#a8916f")
-    lib_material("Lens", "Glass.Optic.Coated", "#0e1418")                        # optic and light glass
+    """2026-12-22: every finish from carbine_mat (one worn-finish graph in the gun's own frame) and
+    its glass. Rounds 5 to 9's library recipes and their history: carbine.md sections 9 to 11."""
+    import carbine_mat
+    MATS.update(carbine_mat.build())
 
 
 def clean_own():
@@ -667,8 +620,16 @@ def build_upper(report):
     cut.add(cylinder_between(A + 0.42 * (B - A), B + 0.5 * ax, 7.2, 24))                           # FA plunger bore
     cut.add(cylinder_between((R(-104), -17.2, -11.6), (R(-12), -17.2, -11.6), 1.25, 12))  # hinge-rod hole
     cut.add(slots)
+    # 2026-12-22: forging relief, all inward: the shallow panel behind the port, the machined step over the front ring,
+    # the port's milled land, the deck line under the rail, the gas-tube / barrel-nut witness line
+    cut.add(prism(fillet([(R(-193.0), -13.5), (R(-150.0), -13.5), (R(-144.0), -6.0), (R(-144.0), -2.5), (R(-193.0), -2.5)], 2.0, 4),
+                  -hw - 2.0, -hw + 0.7, "xz"))
+    cut.add(prism(rect_f(D["port_rear"] - 2.6, D["port_front"] + 2.6, -10.2, 13.6, 4.0, 5), -hw - 0.9, -hw + 0.6, "xz"))
+    for s in (-1.0, 1.0):
+        cut.add(box(R(-192.0), R(-3.0), s * 10.6 - 0.8, s * 10.6 + 0.8, 20.9, 21.9))
+        cut.add(box(R(-9.6), R(-8.6), min(s * (hw - 0.6), s * (hw + 1.5)), max(s * (hw - 0.6), s * (hw + 1.5)), -15.0, 13.5))
     boolean(up, cut)
-    finish(up, 0.6, 2)
+    finish(up, 0.8, 2)
     report["rail_slots_receiver"] = n_up
 
     # forward-assist button (M4 round button with its grooved face), 11 mm behind the housing
@@ -695,7 +656,9 @@ def build_upper(report):
               real="ejection-port cover, open on its hinge rod", density=7.85)
     curl = Geo().add(cylinder_between((R(-97.3), -17.2, -11.6), (R(-62.0), -17.2, -11.6), 1.9, 16))
     curl.add(cylinder_between((R(-52.0), -17.2, -11.6), (R(-19.0), -17.2, -11.6), 1.9, 16))
-    union(cov, curl, box(R(-34.0), R(-27.0), -19.4, -17.6, -31.0, -26.5))            # latch bump
+    union(cov, curl, box(R(-34.0), R(-27.0), -19.4, -17.6, -31.0, -26.5),            # latch bump
+          prism(rect_f(R(-88.0), R(-40.0), -31.5, -17.5, 2.5, 4), -18.6, -17.5, "xz"))     # the sheet's embossed field
+    boolean(cov, prism(rect_f(R(-85.8), R(-42.2), -29.3, -19.7, 1.5, 4), -20.0, -18.0, "xz"))
     boolean(cov, cylinder_between((R(-104), -17.2, -11.6), (R(-12), -17.2, -11.6), 1.25, 12))
     finish(cov, 0.4, 2)
     # mil-spec charging handle: the T behind the receiver, latch on the LEFT
@@ -755,15 +718,30 @@ def build_lower():
                   op_ring(lambda x: lip_z(x) - 1.0, 2.2)]))                          # opening and inner flare
     cut.add(lathe_x([(D["upper_rear"] + 1.0, 14.65), (D["lower_rear"] - 1.0, 14.65)], 40))   # extension bore
     cut.add(box(R(-144.0), R(-98.0), -4.25, 4.25, -60.0, -30.0))                    # trigger slot
+    # 2026-12-22: relief on the right side, inward only: the magwell's forged panel, the fire-control wall's shallow
+    # field, a real gap at the parting line, detent-pin holes, the roll-pin holes of the bolt catch and the guard
+    cut.add(prism(fillet([(R(-64.0), -69.0), (R(-19.0), -65.0), (R(-19.0), -44.0), (R(-29.0), -33.0), (R(-60.0), -33.0),
+                          (R(-64.0), -38.0)], 2.5, 4), -mw - 3.0, -mw + 0.8, "xz"))
+    cut.add(prism(fillet([(R(-64.0), -69.0), (R(-19.0), -65.0), (R(-19.0), -44.0), (R(-29.0), -33.0), (R(-60.0), -33.0),
+                          (R(-64.0), -38.0)], 2.5, 4), mw - 0.8, mw + 1.6, "xz"))
+    cut.add(prism(fillet([(R(-172.0), -39.0), (R(-150.0), -49.5), (R(-106.0), -49.5), (R(-106.0), -41.0), (R(-160.0), -21.5),
+                          (R(-172.0), -21.5)], 2.0, 4), -hw - 2.0, -hw + 0.5, "xz"))
+    for s in (-1.0, 1.0):
+        cut.add(box(R(-206.0), R(-25.0), min(s * (hw - 0.9), s * (hw + 3)), max(s * (hw - 0.9), s * (hw + 3)), -17.7, -16.0))
+        cut.add(cylinder_between((R(-198.0), s * (hw - 1.6), -21.8), (R(-198.0), s * (hw + 2), -21.8), 1.1, 12))
+        cut.add(cylinder_between((R(-91.0), s * (hw - 1.4), -47.5), (R(-91.0), s * (hw + 2), -47.5), 1.2, 12))
     boolean(low, cut)
-    finish(low, 0.7, 2)
+    finish(low, 0.9, 2)
 
     # small parts
     def pin_head(nm, x, z, r, side, face, proud, dome=True):
         y0 = side * face
         st = [(0, r), (0.5 + proud * 0.5, r), (0.5 + proud, r * 0.72)] if dome else [(0, r), (0.5 + proud, r)]
-        obj(nm, lathe_between((x, y0 - side * 0.5, z), (x, y0 + side * proud, z), st, 24),
-            "Steel", smooth_deg=40, density=7.85)
+        ob = obj(nm, lathe_between((x, y0 - side * 0.5, z), (x, y0 + side * proud, z), st, 24),
+                 "Steel", smooth_deg=40, density=7.85)
+        if dome:                                                       # the punch dimple in the pin's head
+            boolean(ob, cylinder_between((x, y0 + side * (proud - 0.4), z), (x, y0 + side * (proud + 2.0), z), 1.7, 16))
+            finish(ob, 0.25, 2, smooth_deg=40)
     pin_head("Lower.PinPivot", R(-13.0), -24.0, 4.75, -1, mw, 1.5)
     pin_head("Lower.PinTakedown", R(-183.0), -24.0, 4.75, -1, hw, 1.5)
     pin_head("Lower.PinPivot.L", R(-13.0), -24.0, 3.2, 1, mw, 0.3, dome=False)
@@ -771,8 +749,10 @@ def build_lower():
     for nm, x, z in (("Hammer", R(-100.0), -36.0), ("Trigger", R(-121.0), -44.0)):
         obj(f"Lower.Pin{nm}", cylinder_between((x, -hw - 0.3, z), (x, hw + 0.3, z), 1.95, 16), "Steel",
             smooth_deg=40, density=7.85)
-    obj("Lower.SelectorEnd", cylinder_between((R(-150.0), -hw + 0.5, -30.0), (R(-150.0), -hw - 0.4, -30.0), 3.6, 24),
-        "Steel", smooth_deg=40, density=7.85)
+    se = obj("Lower.SelectorEnd", cylinder_between((R(-150.0), -hw + 0.2, -30.0), (R(-150.0), -hw - 0.4, -30.0), 4.2, 24),
+             "Steel", smooth_deg=40, density=7.85)
+    boolean(se, box(R(-150.0) - 3.2, R(-150.0) + 3.2, -hw - 2.0, -hw + 0.0, -30.6, -29.4))         # the index slot
+    finish(se, 0.2, 2, smooth_deg=40)
     obj("MagRelease", lathe_between((bx, -mw + 1.0, bz), (bx, -mw - 3.6, bz),
                                     [(0, 4.75), (3.6, 4.75), (4.4, 4.2), (4.6, 2.5)], 24),
         "SteelBright", smooth_deg=40, real="mag-release button in its fence, right side", density=7.85)
@@ -915,6 +895,22 @@ def build_stock_and_tube(report):
     QD = (sx0 - 20.0, J_BOT + 13.0)                                                       # the QD socket's axis (x, z)
     cut.add(cylinder_between((QD[0], -14.0, QD[1]), (QD[0], 14.0, QD[1]), 4.75, 20))     # through-bore, both sides
     cut.add(prism(rect_f(xr(-100.0, 26.0), xr(-100.0, 26.0) + 24.0, -102.0, -95.0, 3.0, 4), -30.0, 30.0, "xz"))  # sling slot
+    # 2026-12-22: moulded relief, inward only: three lightening pockets low on the housing, a groove along the cheek line,
+    # two rings at its mouth, the I-section of the strut and of the rear post, the mould's parting line
+    for s in (-1.0, 1.0):
+        for k in range(4):
+            xk = sx0 - 24.0 - 21.0 * k
+            cut.add(prism(rect_f(xk - 7.5, xk + 7.5, -13.2, -7.2, 2.6, 5), min(s * 14.2, s * 19), max(s * 14.2, s * 19), "xz"))
+        cut.add(box(xr(6.0, 22.0), sx0 - 9.0, min(s * 15.9, s * 19), max(s * 15.9, s * 19), 5.6, 6.8))
+        ln = float(np.linalg.norm(B - A))
+        mid = 0.5 * (A + B) + 7.0 * up_n
+        slot = [mid + u * sd + v * up_n for u, v in rounded_rect(ln * 0.62, 6.4, 3.0, 5)]
+        cut.add(prism([tuple(q) for q in slot], min(s * 5.2, s * 12), max(s * 5.2, s * 12), "xz"))
+        pc = np.array([xr(-52.0, 16.5), -52.0])
+        slot = [pc + u * dvec + v * nrm for u, v in rounded_rect(44.0, 5.0, 2.4, 5)]
+        cut.add(prism([tuple(q) for q in slot], min(s * 11.0, s * 26), max(s * 11.0, s * 26), "xz"))
+    for xk in (sx0 - 5.2, sx0 - 8.2):
+        cut.add(lathe_x([(xk - 0.6, 40.0), (xk + 0.6, 40.0), (xk + 0.6, 17.9), (xk - 0.6, 17.9)], 40, loop=True))
     boolean(stock, cut)
     finish(stock, 1.4, 2)
     pad = [tuple(heel), tuple(toe), tuple(toe + 8.0 * nrm), tuple(heel + 8.0 * nrm)]
@@ -1009,12 +1005,35 @@ def build_handguard(report):
             n = np.array([0.0, s * 0.7071, -0.7071])
             c = np.array([x, 0.0, 0.0])
             cuts.add(cylinder_between(c + 14.0 * n, c + 23.0 * n, 5.0, 24))
+    # 2026-12-22: the upper bevels (1:30 and 10:30) were blank flats, and the right one is the largest surface the hero
+    # camera sees: a row of through-cut windows and round holes on each (left: none where the thumb lies, R 120 to 300),
+    # a relieved field round them, three flutes at the muzzle end
+    for s in (-1, 1):
+        n = np.array([0.0, s * 0.7071, 0.7071])
+        tn = np.array([0.0, s * 0.7071, -0.7071])          # across the bevel, outward
+        FM = np.eye(4)
+        FM[:3, 0], FM[:3, 1], FM[:3, 2] = (1, 0, 0), tn, n
+        x = 21.0
+        k = 0
+        while x < 322.0:
+            w = 17.0 if k % 2 == 0 else 8.6
+            if s < 0 or not (112.0 < x < 305.0):
+                g = prism(rounded_rect(w, 8.6, 2.6 if w > 10 else 4.28, 6, R(x), 0.6), 14.0, af / 2 + 4.0, "xy")
+                cuts.add(g.transformed(FM))
+            x += 20.5
+            k += 1
+        for k in range(3):
+            g = box(R(327.6 + 3.6 * k), R(329.4 + 3.6 * k), -6.4, 9.0, af / 2 - 0.9, af / 2 + 4.0)
+            cuts.add(g.transformed(FM))
+    for k in range(3):                       # the same flutes on the 3 and 9 o'clock faces
+        for s in (-1.0, 1.0):
+            cuts.add(box(R(327.6 + 3.6 * k), R(329.4 + 3.6 * k), min(s * (af / 2 - 0.9), s * 24), max(s * (af / 2 - 0.9), s * 24), -6.0, 6.0))
     for s in (-1, 1):                        # clamp-screw counterbores on the rear collar's lower bevels
         n = np.array([0.0, s * 0.7071, -0.7071])
         c = np.array([R(5.5), 0.0, 0.0])
         cuts.add(cylinder_between(c + 18.4 * n, c + 21.5 * n, 3.9, 20))
     boolean(hg, cuts)
-    finish(hg, 0.5, 2)
+    finish(hg, 0.7, 2)
     for s, nm in ((-1, "R"), (1, "L")):
         n = np.array([0.0, s * 0.7071, -0.7071])
         c = np.array([R(5.5), 0.0, 0.0])
@@ -1041,8 +1060,22 @@ def build_light():
     st += [(R(30.2), 12.0), (R(30.8), 11.2), (R(76.0), 11.0), (R(77.0), 11.4), (R(89.0), 14.0), (R(90.0), 14.3),
            (R(99.0), 14.3), (R(99.4), 13.9), (R(100.2), 13.9), (R(100.6), 14.3), (R(113.2), 14.3), (R(114.0), 13.5),
            (R(114.0), 12.4), (R(112.6), 12.4)]
-    obj("Light", lathe_x(st, 40, cy=ly, cz=lz), "Hardcoat", smooth_deg=40, real="SureFire M300C Mini Scout light",
-        density=2.7, fill=0.55)
+    lt = obj("Light", lathe_x(st, 48, cy=ly, cz=lz), "Hardcoat", smooth_deg=40, real="SureFire M300C Mini Scout light",
+             density=2.7, fill=0.55)
+    # 2026-12-22: the bezel's crenellations, the body's milled flats, cooling grooves behind the head
+    lc = Geo()
+    for a in range(6):
+        M = np.eye(4)
+        t = math.radians(60 * a + 30)
+        M[:3, :3] = np.array([[1, 0, 0], [0, math.cos(t), -math.sin(t)], [0, math.sin(t), math.cos(t)]])
+        M[:3, 3] = (0, ly, lz)
+        lc.add(box(R(111.6), R(116.0), 9.0, 18.0, -2.6, 2.6).transformed(M))
+        lc.add(prism(rounded_rect(34.0, 6.2, 3.0, 5, R(54.0), 0.0), 10.35, 14.0, "xy").transformed(M))
+    for k in range(3):
+        xk = R(92.0) + 2.3 * k
+        lc.add(lathe_x([(xk, 20.0), (xk + 1.0, 20.0), (xk + 1.0, 13.3), (xk, 13.3)], 48, cy=ly, cz=lz, loop=True))
+    boolean(lt, lc)
+    finish(lt, 0.3, 2, smooth_deg=40)
     obj("Light.Lens", lathe_x([(R(112.4), 12.4), (R(112.9), 12.4)], 40, cy=ly, cz=lz), "Lens", density=2.5)
     obj("Light.Shroud", Geo().add(box(R(8.4), R(12.0), ly - 3.2, ly + 3.2, lz + 7.2, lz + 11.4))
         .add(box(R(8.4), R(12.0), ly - 3.2, ly + 3.2, lz - 11.4, lz - 7.2)), "Hardcoat", bevel=0.6,
@@ -1055,6 +1088,18 @@ def build_light():
     boolean(m, Geo().add(cylinder_between((R(22.0), -af / 2 - 6, 0.0), (R(22.0), -af / 2 - 3.6, 0.0), 2.4, 12))
             .add(cylinder_between((R(38.0), -af / 2 - 6, 0.0), (R(38.0), -af / 2 - 3.6, 0.0), 2.4, 12)))
     finish(m, 0.7, 2)
+    for k, xk in enumerate((R(22.0), R(38.0))):                       # the mount's two cap screws, hex sockets
+        socket_screw(f"Light.Mount.Screw.{k + 1}", (xk, -af / 2 - 5.2, -4.4), (0, -1, 0), 2.6, 1.7)
+
+
+def socket_screw(nm, c, d, r, h, mat="Steel"):
+    """A socket-head cap screw: head radius r, height h along d from c, its hex socket open."""
+    c, d = np.asarray(c, float), np.asarray(d, float)
+    ob = obj(nm, lathe_between(c - 0.6 * d, c + h * d, [(0, r), (h + 0.35, r), (h + 0.6, r - 0.3)], 20), mat, smooth_deg=40,
+             density=7.85)
+    boolean(ob, cylinder_between(c + 0.35 * h * d, c + (h + 1.5) * d, 0.52 * r, 6))
+    finish(ob, 0.18, 1, smooth_deg=40)
+    return ob
 
 
 def build_optic():
@@ -1067,11 +1112,27 @@ def build_optic():
     union(body, prism(rect_f(xm - 10.0, xm + 10.0, -9.0, 9.0, 3.0, 4), oz + 8.0, oz + 15.0, "xy"),   # turret block
           prism(rect_f(xm - 10.0, xm + 10.0, oz - 9.0, oz + 9.0, 3.0, 4), -16.5, -9.0, "xz"),
           prism(rect_f(ox0 + 8.0, ox1 - 14.0, -13.5, 13.5, 2.0, 3), oz - 15.0, oz - 7.0, "xy"))     # base
+    # 2026-12-22: grip rings on the objective and the ocular, the battery cap's coin slot side, screws on the body
+    oc = Geo()
+    for xk in (ox0 + 3.6, ox0 + 5.6, ox0 + 7.6, ox1 - 10.6, ox1 - 8.4, ox1 - 6.2):
+        oc.add(lathe_x([(xk, 22.0), (xk + 0.9, 22.0), (xk + 0.9, 13.9 if xk < xm else 15.4), (xk, 13.9 if xk < xm else 15.4)], 48,
+                       cz=oz, loop=True))
+    boolean(body, oc)
     finish(body, 0.5, 2)
     turret = [(0, 6.6), (5.8, 6.6), (6.3, 6.0), (8.6, 6.0), (9.0, 5.4)]
     g = lathe_between((xm, 0, oz + 13.0), (xm, 0, oz + 23.0), turret, 32)
     g.add(lathe_between((xm, -13.0, oz), (xm, -23.0, oz), turret, 32))
-    obj("Optic.Turrets", g, "Hardcoat", smooth_deg=40, density=2.7)
+    tu = obj("Optic.Turrets", g, "Hardcoat", smooth_deg=40, density=2.7)
+    kn = Geo()                                                             # coin-edge knurl on both caps, coin slots
+    for a in np.arange(0, 2 * np.pi, 2 * np.pi / 18):
+        kn.add(cylinder_between((xm + 6.6 * math.cos(a), 6.6 * math.sin(a), oz + 15.6), (xm + 6.6 * math.cos(a), 6.6 * math.sin(a), oz + 19.6), 0.55, 6))
+        kn.add(cylinder_between((xm + 6.6 * math.cos(a), -15.6, oz + 6.6 * math.sin(a)), (xm + 6.6 * math.cos(a), -19.6, oz + 6.6 * math.sin(a)), 0.55, 6))
+    kn.add(box(xm - 4.2, xm + 4.2, -0.7, 0.7, oz + 20.8, oz + 24.0)).add(box(xm - 4.2, xm + 4.2, -24.0, -20.8, oz - 0.7, oz + 0.7))
+    boolean(tu, kn)
+    finish(tu, 0.2, 1, smooth_deg=40)
+    for k, (dx, dz) in enumerate(((-15.0, -8.6), (9.0, -8.6), (-15.0, 8.6), (9.0, 8.6))):
+        if dz < 0:
+            socket_screw(f"Optic.Screw.{k + 1}", (xm + dx, -13.2, oz + dz - 1.6), (0, -1, 0), 1.7, 0.9)
     for nm, x in (("Optic.Lens.Rear", ox0 + 1.4), ("Optic.Lens.Front", ox1 - 2.4)):
         obj(nm, lathe_x([(x - 0.4, 11.4), (x + 0.4, 11.4)], 40, cz=oz), "Lens", density=2.5)
     # Aimpoint LRP with the 39 mm spacer: rail clamp, riser with a lightening window, throw lever (left)
@@ -1087,6 +1148,12 @@ def build_optic():
     cut.add(box(mx0 - 1, mx1 + 1, -10.7, 10.7, rt - 6.0, rt - 0.2))                    # rail channel (clears the teeth)
     boolean(mo, cut)
     finish(mo, 0.6, 2)
+    cl = obj("Optic.Clamp", prism(rect_f(mx0 + 3.0, mx1 - 3.0, rt - 7.0, rt + 2.4, 1.6, 4), -15.6, -12.4, "xz"), "Hardcoat",
+             real="LRP rail clamp bar, right", density=2.7)
+    boolean(cl, box(mx0 + 14.0, mx1 - 14.0, -17.0, -14.7, rt - 8.0, rt - 2.6))
+    finish(cl, 0.5, 2)
+    for k, xk in enumerate((mx0 + 9.0, mx1 - 9.0)):
+        socket_screw(f"Optic.ClampScrew.{k + 1}", (xk, -15.6, rt - 2.0), (0, -1, 0), 2.7, 1.8)
     lev = fillet([((mx0 + mx1) / 2 - 4.0, rt - 2.5), (mx0 - 6.0, rt - 1.5), (mx0 - 8.0, rt + 2.0),
                   (mx0 - 5.0, rt + 4.0), ((mx0 + mx1) / 2 + 4.0, rt + 3.5)], [2, 2, 2, 2, 2], 4)
     obj("Optic.Lever", prism(lev, 15.0, 18.6, "xz"), "Anodised", bevel=0.5, real="LRP throw lever", density=2.7)
@@ -1105,7 +1172,7 @@ def build_magazine(report):
         ns.append((1.0, 0.0))
         ds.append(d)
     th_end = arc / Rc
-    narc = 14
+    narc = 44
     for th in np.linspace(0, th_end, narc + 1)[1:]:
         cs.append((mx + Rc - Rc * math.cos(th), straight_z[-1] - Rc * math.sin(th)))
         ns.append((math.cos(th), math.sin(th)))
@@ -1113,20 +1180,21 @@ def build_magazine(report):
     nr = len(cs)
     w_rib = np.zeros(nr)
     k0 = len(straight_z)
-    w_rib[k0 + 1:nr - 1] = 1.0
-    w_rib[k0] = 0.35
-    w_rib[nr - 2] = 0.5
+    w_rib[k0 + 2:nr - 4] = 1.0
+    w_rib[k0 + 1] = w_rib[nr - 4] = 0.6
     rings = []
     for (c, n, (dd, ww), wr) in zip(cs, ns, ds, w_rib):
-        sec = resample(rect_f(-dd / 2, dd / 2, -ww / 2, ww / 2, [4.5, 4.5, 2.0, 2.0], 8), 240)
+        sec = resample(rect_f(-dd / 2, dd / 2, -ww / 2, ww / 2, [4.5, 4.5, 2.0, 2.0], 8), 420)
         u, v = sec[:, 0], sec[:, 1]
         side = np.abs(v) > ww / 2 - 0.3
         bump = np.zeros_like(u)
-        for uc in (-16.0, 0.0, 16.0):
-            bump = np.maximum(bump, np.clip((1.2 + 0.5 - np.abs(u - uc)) / 0.5, 0, 1))
-        v = v + np.sign(v) * side * 0.8 * wr * bump
+        # 2026-12-22: three pressed channels a side with the ribs standing between them (the drawn magazine's deep
+        # ribs), cut inward from the old surface; round 2 had three 0.8 mm ribs that did not read
+        for uc in (-18.6, -2.2, 14.2):
+            bump = np.maximum(bump, np.clip((5.7 - np.abs(u - uc)) / 0.7, 0, 1))
+        v = v - np.sign(v) * side * 2.3 * wr * bump
         rings.append([(c[0] + uu * n[0], vv, c[1] + uu * n[1]) for uu, vv in zip(u, v)])
-    obj("Magazine", loft(rings), "Magazine", smooth_deg=40, real="Magpul PMAG 30 AR/M4 GEN M3",
+    obj("Magazine", loft(rings), "Magazine", smooth_deg=50, real="Magpul PMAG 30 AR/M4 GEN M3",
         density=1.3, fill=0.2)
     c, n = np.array(cs[-1]), np.array(ns[-1])
     t = np.array([n[1], -n[0]])         # tangent (down along the spine)
@@ -1138,28 +1206,59 @@ def build_magazine(report):
         fr.append([(p[0] + uu * n[0], vv, p[1] + uu * n[1]) for uu, vv in sec])
     obj("Magazine.Floorplate", loft(fr), "MagBase", smooth_deg=40, real="PMAG flared floorplate", density=1.3,
         fill=0.6)
+    fp = OBJS["Magazine.Floorplate"]
+    fc = Geo()                                                     # two flutes round the floorplate, the latch window
+    ang = math.atan2(t[1], t[0])
+    for u_ in (-14.0, 0.0, 14.0):
+        for s in (-1.0, 1.0):
+            q = c + 3.0 * t + u_ * n
+            fc.add(prism([tuple(q + a_ * n + b_ * t) for a_, b_ in rounded_rect(9.0, 2.0, 0.9, 4)], min(s * 11.7, s * 14), max(s * 11.7, s * 14), "xz"))
+    boolean(fp, fc)
+    finish(fp, 0.5, 2, smooth_deg=40)
     report["mag_floor_tilt_deg"] = round(math.degrees(th_end), 1)
 
 
-def build_paint(sx0, mlok_r):
-    def patch(nm, x0, x1, z0, z1, y, side=-1, cut=None, holes=()):
-        g = prism([(x0, z0), (x1, z0), (x1, z1), (x0, z1)], y, y + side * 0.4, "xz", holes=holes)
-        ob = obj(f"Paint.{nm}", g, "FDE", smooth_deg=None, density=1.2)
-        if cut is not None:
-            boolean(ob, cut)
-        return ob
-    patch("StockStripe", R(-372), R(-302), -4.0, 3.0, -17.0)
-    # the drawn tan frame round the stock's front sling point: on the real stock's front junction (round 4), its hole
-    # round the QD cup
-    qx, qz = sx0 - 20.0, -31.0
-    patch("StockLug", sx0 - 35.0, sx0 - 5.0, -40.0, -19.0, -11.0,
-          holes=[[(qx - 7.5, qz - 7.5), (qx + 7.5, qz - 7.5), (qx + 7.5, qz + 7.5), (qx - 7.5, qz + 7.5)]])
-    patch("UpperStripe", R(-195), R(-157), 2.0, 12.6, -UPPER_HW)
-    patch("LowerMark", R(-56), R(-49), -50.0, -38.0, -MAGWELL_HW)
-    patch("MagwellFront", R(-25), R(-19), -52.0, -38.0, -MAGWELL_HW)
-    hgf = -HG_AF / 2
-    patch("HandguardA", R(56), R(76), -7.5, 7.0, hgf, cut=mlok_r)
-    patch("HandguardB", R(80), R(96), -7.5, 6.0, hgf, cut=mlok_r)
+def build_marks():
+    """Stencilled tan marks (the drawn scribbles on the magwell and the handguard) and the rail's white index numbers: flat
+    text 0.06 mm over the surface, its ink eroded by the material. The tan bands themselves are paint in the shader
+    (carbine_mat.PAINT), so they have no edge of their own to read as a sticker."""
+    def text(nm, body, size, M, mat):
+        cu = bpy.data.curves.new("Carbine.Tmp.Text", "FONT")
+        cu.body, cu.size, cu.resolution_u = body, size, 3
+        cu.extrude = 0.03                 # a closed slab: the pose's voxels need every Carbine mesh closed
+        cu.align_x, cu.align_y = "CENTER", "CENTER"
+        to = bpy.data.objects.new("Carbine.Tmp.Text", cu)
+        bpy.context.scene.collection.objects.link(to)
+        bpy.context.view_layer.update()
+        me = bpy.data.meshes.new_from_object(to.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        V = [np.array(v.co) for v in me.vertices]
+        F = [tuple(p.vertices) for p in me.polygons]
+        bpy.data.objects.remove(to, do_unlink=True)
+        bpy.data.curves.remove(cu)
+        bpy.data.meshes.remove(me)
+        V = np.array(V) @ M[:3, :3].T + M[:3, 3]
+        me = bpy.data.meshes.new(f"{PART}.{nm}")
+        me.from_pydata((V * MM).tolist(), [], F)
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=2e-6)
+        bm.to_mesh(me)
+        bm.free()
+        me.materials.append(MATS[mat])
+        ob = bpy.data.objects.new(f"{PART}.{nm}", me)
+        collection().objects.link(ob)
+        ob.parent = ROOT
+        OBJS[nm] = ob
+    def on(c, along, up):
+        M = np.eye(4)
+        a, u = np.asarray(along, float), np.asarray(up, float)
+        M[:3, 0], M[:3, 1], M[:3, 2], M[:3, 3] = a, u, np.cross(a, u), c
+        return M
+    text("Mark.Magwell", "A4-07", 7.5, on((R(-43.0), -MAGWELL_HW + 0.74, -61.0), (1, 0, 0), (0, 0, 1)), "Stencil")
+    text("Mark.Lower", "MORGAN  O NEG", 3.6, on((R(-128.0), -LOWER_HW + 0.44, -45.5), (1, 0, 0), (0, 0, 1)), "Stencil")
+    for k in range(4):
+        x = R(-0.5 + 10.01 * (4 + 8 * k) + 5.0)
+        text(f"Mark.Rail.{k + 1}", str(4 + 8 * k), 3.4, on((x, 0.0, D["rail_top"] + 0.06), (0, 1, 0), (-1, 0, 0)), "Index")
 
 
 def build():
@@ -1178,7 +1277,7 @@ def build():
     build_light()
     build_optic()
     build_magazine(report)
-    build_paint(sx0, mlok_r)
+    build_marks()
 
     # hand empties (unchanged from round 1: the surfaces under them did not move)
     # right palm on the A2 grip's right side, 54 mm down the axis from the top section (index on the trigger)

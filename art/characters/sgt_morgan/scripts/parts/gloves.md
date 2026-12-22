@@ -251,3 +251,30 @@ test's reverse reading ("carbine in gloves", 324 vertices, 11.2 mm, under the he
 `Glove.L.PalmPatch` being a two-sided slab: half its normals face inward, so the open-shell side test flips. Measured against
 `Glove.L.Shell` directly, those handguard vertices are at most 0.5 mm behind it. If the palm patch had one outward-facing side,
 that reading would go away.
+
+## 14. The drawn impact glove (2026-12-22)
+
+**What was wrong**: the bare hand's nails and creases showed through; the one-piece knuckle guard was a lump that folded into
+spikes over the bent knuckles; everything was one smooth black rubber.
+
+**Form (`gloves.py`)**
+- Shell: same vertices, same weights. The backs of the fingers are bridged (each point goes out to its neighbourhood's furthest
+  distance from the bone) and padded between the joints. Measured: out by at most 2.00 mm, in by 0; the finger pads and the palm
+  patch move 0.00 mm, so the solved hold is untouched.
+- `Glove.S.Knuckle` is now four separate moulded domes (18.6 x 23, 5.2 high). **This is lower than the old guard** (10 mm at its
+  bosses): the back of the hand touches nothing, and the drawn knuckles are separate. The domes, panel and pads stand at most
+  5.0 mm over the old shell.
+- New: `Glove.S.Panel` (the drawn padded panel, raised border, ribbed), `Glove.S.Pad.{2-5}.Tip` (over the nails),
+  `Glove.S.CuffStrap` (a strap right round the cuff; `CuffTab` is its lapped end). `Pad.N` and `Pad.N.Prox` are re-cut.
+- `moulded()` lays a plate whose rim dips 0.4 mm into the glove, so none floats, over a faired seat, so none follows a nail.
+
+**Finish (`gloves_mat.py`, new)**: worn leather, moulded pads, a knit cuff, on the rest mesh (`rest_pos`). `gloves.py` writes mm
+distances as point attributes (`seam`, `along`, `crease`, `flex`, `ed`, `hi`) and the shader draws pressed seams with thread,
+folds at the joints and wrist, moulded rims and ribs. Pale rubbed spots come from `hi` and convexity, broken by noise.
+
+**Still wrong**
+- The folds are bump only; the silhouette of a bent finger is still smooth.
+- The thumb has no pads. The palm side has seams but no separate reinforcement worth the name beyond the old patch.
+- The drawn index finger is slimmer; ours cannot be, because the shell may only grow.
+- The library's recipes (sections 9 to 12) are no longer used here; lint counts these materials as not built by the library (L1), as
+  it does the carrier's.
