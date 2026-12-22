@@ -15,8 +15,8 @@ if HERE not in sys.path:
 import ict
 NPZ = os.path.join(ict.WORK, "hair.npz")
 SEED = 7
-HP = dict(top_per_cm2=230, side_per_cm2=95, tuft_mm=6.8, len_top=(18, 30), len_side=(2.0, 9.0), lift=1.25, curl=(35, 115),
-          clump=.66, r_mm=.034, flyaway=.07)
+HP = dict(top_per_cm2=230, side_per_cm2=95, tuft_mm=6.8, len_top=(16, 28), len_side=(2.0, 9.0), lift=.95, curl=(24, 78),
+          clump=.75, r_mm=.034, flyaway=.07)
 # the line on the profile picture between the clipped sides and the long top (picture pixels, front to back)
 LINE = [(500, 285), (560, 300), (640, 306), (760, 308), (880, 322), (980, 366), (1060, 430), (1110, 500)]
 
@@ -182,14 +182,14 @@ def make():
     front = ss(-18, 30, gp[:, 2] - (S[:9409, 2].max() - 62)) * gt      # the fringe over the forehead
     back_ = np.array([0.0, .75, -.55]) + rng.normal(0, .35, (M, 3))
     gd = unit(gd * (1 - .8 * front[:, None]) + back_ * (.8 * front[:, None]))
-    lift = HP["lift"] * (.8 + .4 * rng.random(M)) * (.45 + .55 * gt) * (1 + .55 * front)
+    lift = HP["lift"] * (.8 + .4 * rng.random(M)) * (.22 + .78 * gt ** 1.5) * (1 + .75 * front)
     GL = (HP["len_top"][0] + (HP["len_top"][1] - HP["len_top"][0]) * rng.random(M) ** 1.2) / scale
     GL = GL * (.30 + .70 * gt) * (1 + .12 * front)
     e0 = unit(gd + gn * lift[:, None])
     # each tuft curls over: about the axis across its run, tilted at random
     ax = unit(np.cross(gn, gd) + rng.normal(0, .38, (M, 3)))
     curl = np.radians(HP["curl"][0] + (HP["curl"][1] - HP["curl"][0]) * rng.random(M)) * (.55 + .45 * gt) * (1 - .35 * front)
-    wave = rng.normal(0, .35, M)
+    wave = rng.normal(0, .12, M)
     Kt = 14
     st = np.linspace(0, 1, Kt)
     g = np.zeros((M, Kt, 3)); g[:, 0] = gp
@@ -238,7 +238,7 @@ def make():
     wl = wave_(nl, 1.0)[lock]
     ws = wave_(len(J_), 1.0)
     grow = st[None, :, None] ** 1.2
-    long_ = path + off_l[:, None] * keep_l[..., None] + off_s[:, None] * keep_s[..., None] + wl * grow * 1.35 + ws * grow * np.where(fly, 2.2, .28)[:, None, None]
+    long_ = path + off_l[:, None] * keep_l[..., None] + off_s[:, None] * keep_s[..., None] + wl * grow * .75 + ws * grow * np.where(fly, 2.2, .28)[:, None, None]
     dist, j = sk.query(long_.reshape(-1, 3))                         # nothing under the skin
     h = ((long_.reshape(-1, 3) - S[j]) * Nn[j]).sum(1)
     long_ += (Nn[j] * np.clip(np.tile(np.minimum(.3 + 4 * st, 1.6), len(J_)) - h, 0, 8)[:, None]).reshape(long_.shape) * np.minimum(st * 5, 1)[None, :, None]
