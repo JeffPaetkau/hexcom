@@ -716,6 +716,8 @@ class Model:
             _, tgt, sig, _ = TARGETS[n]
             if face_on:
                 sig *= FACE_SUPERSEDES.get(n, 1.0)
+            if HOLD["on"] and n == "lowerarm01.L":
+                sig = max(sig, HOLD["elbow_px_sigma"])
             add(f"px:{n}:x", p[0] - tgt[0], sig)
             add(f"px:{n}:y", p[1] - tgt[1], sig)
         # 2. the carbine on its pins and against the carrier, and the hands on the carbine
@@ -791,7 +793,7 @@ class Model:
                     add(f"prior:leg_{nm}_rot_{s}", v - LEG_PRIOR[nm][0], LEG_PRIOR[nm][1])
             ef = self.angle(P[f"upperarm01.{s}"][:3, 3], P[f"lowerarm01.{s}"][:3, 3], P[f"wrist.{s}"][:3, 3])
             add(f"limit:elbow_{s}", min(0.0, ef - 10.0) + max(0.0, ef - 145.0), 0.5)
-            add(f"prior:elbow_flex_{s}", ef - ELBOW_FLEX[s][0], ELBOW_FLEX[s][1])
+            add(f"prior:elbow_flex_{s}", ef - ELBOW_FLEX[s][0], HOLD["elbow_flex_sigma"] if HOLD["on"] and s == "L" else ELBOW_FLEX[s][1])
             wf, wd = self.wrist_angles(P, s)
             add(f"prior:wrist_flex_{s}", wf - WRIST[s]["flex"][0], WRIST[s]["flex"][1])
             add(f"prior:wrist_dev_{s}", wd - WRIST[s]["dev"][0], WRIST[s]["dev"][1])
@@ -943,9 +945,10 @@ class Model:
 
     def bounds(self):
         lo, hi = np.full(self.n, -np.inf), np.full(self.n, np.inf)
+        wl = 0.75 if HOLD["on"] else 1.1                   # the wrist is not where a forearm turns
         lim = {"spine05": 0.2, "spine04": 0.25, "spine03": 0.25, "spine02": 0.25, "spine01": 0.25, "neck01": 0.35,
                "neck02": 0.35, "neck03": 0.35, "head": 0.8, "clavicle.L": 0.4, "clavicle.R": 0.4,
-               "upperarm01.L": 2.8, "upperarm01.R": 2.8, "wrist.L": 1.1, "wrist.R": 1.1, "upperleg01.L": 1.2,
+               "upperarm01.L": 2.8, "upperarm01.R": 2.8, "wrist.L": wl, "wrist.R": 1.1, "upperleg01.L": 1.2,
                "upperleg01.R": 1.2, "foot.L": 0.8, "foot.R": 0.8}
         for n, (sl, kind) in self.slices.items():
             i = sl.start
@@ -962,7 +965,7 @@ class Model:
                     lo[i], hi[i] = D(-6.0), D(60.0)
                 lo[i + 1], hi[i + 1] = D(-35.0), D(35.0)
             elif kind == "twist":
-                lo[i], hi[i] = (D(-20.0), D(110.0)) if HOLD["on"] and n.endswith(".L") else (D(-110.0), D(110.0))
+                lo[i], hi[i] = (D(-20.0), D(HOLD["twist_max_deg"])) if HOLD["on"] and n.endswith(".L") else (D(-110.0), D(110.0))
             elif kind == "gun":
                 lo[i:i + 3], hi[i:i + 3] = -0.6, 0.6
                 lo[i + 3:i + 6], hi[i + 3:i + 6] = -0.25, 0.25
@@ -1058,11 +1061,11 @@ HOLD = {
     # between y -6 and +16 (the bottom flat and the gun's left lower bevel, where a palm cupping from his side rests)
     # 2026-12-22: a flat palm-up hand cost 164 deg of forearm twist and tore the guard; the drawing (zoom_arm_lhand_clamp)
     # has the palm on his side of the handguard and below, the thumb over the rail, the fingers under and up
-    "palm_y_mm": (20.0, 38.0), "palm_z_max_mm": 4.0, "palm_pos_sigma_mm": 1.5,
+    "palm_y_mm": (0.0, 30.0), "palm_z_max_mm": -6.0, "palm_pos_sigma_mm": 1.5,
     # the palm normal (out of the palm) points up into the handguard: within palm_up_tol_deg of palm_up (gun +Z leaned
     # 15 deg toward the camera side, as a palm on the left lower bevel faces)
     # (the second try, 44 deg up, still cost 173 deg of twist: with the drawn elbow the palm can only face the gun's flank)
-    "palm_up": (0.0, -0.966, 0.259), "palm_up_tol_deg": 12.0, "palm_up_sigma_deg": 2.0,
+    "palm_up": (0.0, -0.42, 0.907), "palm_up_tol_deg": 28.0, "palm_up_sigma_deg": 2.0,
     # no glove of fingers 2-5 at the rail: points over the handguard (x 120-460) within 14 mm of its top centre line may
     # not rise above z +15 (the rail's base is the octagon's top flat at +19; the slots and teeth to +26.5)
     "rail_z_mm": 15.0, "rail_sigma_mm": 1.0,
@@ -1071,11 +1074,15 @@ HOLD = {
     # palm's skin and the knuckles cannot rise to the corner itself), so the fingers rise up the right face, and the hand's axis
     # (wrist to middle MCP) within axis_tol_deg of gun -Y (a first aim without these hung the hand under the gun, the
     # knuckles 51 mm below the bore and the fingers pointing at the muzzle)
-    "knuckle_y_max_mm": 26.0, "knuckle_z_min_mm": -50.0, "knuckle_sigma_mm": 1.5,
-    "axis": (0.0, -0.20, -0.98), "axis_tol_deg": 35.0, "axis_sigma_deg": 2.5,
+    "knuckle_y_max_mm": 4.0, "knuckle_z_min_mm": -46.0, "knuckle_sigma_mm": 1.5,
+    "axis": (0.0, -0.85, -0.53), "axis_tol_deg": 40.0, "axis_sigma_deg": 2.5,
     # the arm-only placement (place_left_under): starts over the forearm's twist, the gun's surfaces off (the hand passes
     # through the handguard to get under it), then on
-    "twist_starts_deg": (20.0, 55.0, 90.0), "aim_nfev": 60,     # supination only: the other way round is no arm's
+    # what decides the forearm's twist is where the elbow is, not the palm: with the elbow flared 25 cm in front of the
+    # chest every cupping palm cost 164-186 deg. An arm gives about 60 here plus some at each end; the elbow goes back in
+    # depth, which the camera hardly sees (its pixel and flexion priors are loosened under --hold)
+    "twist_max_deg": 60.0, "elbow_px_sigma": 22.0, "elbow_flex_sigma": 30.0,
+    "twist_starts_deg": (10.0, 35.0, 58.0), "aim_nfev": 60,     # supination only: the other way round is no arm's
     "curl_starts": ((40.0, 60.0), (60.0, 80.0)),     # place_left_arm's finger starts (MCP, PIP) under the handguard
 }
 FINGER_BOUNDS = {1: (-35.0, 95.0), 2: (0.0, 110.0), 3: (0.0, 85.0)}
