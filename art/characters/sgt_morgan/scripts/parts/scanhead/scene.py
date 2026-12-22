@@ -15,7 +15,7 @@ for p in (HERE, SCRIPTS, os.path.join(SCRIPTS, "parts"), os.path.join(SCRIPTS, "
 import ict
 WORK, TEX = ict.WORK, os.path.join(ict.WORK, "tex")
 COLL = "Part.ScanHead"
-SKIN = dict(sss=.14, sss_scale=.001, sss_rgb=(2.0, 1.1, .8), rough=.52, spec=.42, bump_mm=.30, coat=.05)
+SKIN = dict(sss=.14, sss_scale=.001, sss_rgb=(2.0, 1.1, .8), rough=.45, spec=.55, bump_mm=.36, coat=.18, tone=.83)     # a darker skin that shines: one even mid-tone read as wax in the hangar
 CUT_BELOW_EYES = 150.0                       # mm: the neck ends here, inside the gaiter
 
 
@@ -82,14 +82,21 @@ def mat_skin(tile):
     col = n("ShaderNodeTexImage", {0: uv}, image=image(os.path.join(TEX, f"{tile}_albedo.png"), "sRGB"), interpolation="Cubic").outputs[0]
     h = n("ShaderNodeTexImage", {0: uv}, image=image(os.path.join(TEX, f"{tile}_height.png"), "Non-Color"), interpolation="Cubic").outputs[0]
     P = SKIN
+    # pores and blotches the 2 mm-a-pixel pictures cannot hold: value with the relief, redness in patches a few mm wide
+    obj = n("ShaderNodeTexCoord").outputs["Object"]
+    pore = n("ShaderNodeTexVoronoi", {"Vector": obj, "Scale": 850.0}, feature="F1").outputs["Distance"]
+    blot = n("ShaderNodeTexNoise", {"Vector": obj, "Scale": 170.0, "Detail": 5, "Roughness": .65}, noise_dimensions="3D").outputs[0]
+    val = n.math("ADD", P["tone"], n.math("ADD", n.math("MULTIPLY", n.math("SUBTRACT", h, .5), .55), n.math("MULTIPLY", n.math("SUBTRACT", blot, .5), .20)))
+    raw = col
+    col = n.mix(1.0, col, n("ShaderNodeCombineColor", {0: n.math("ADD", val, .03), 1: val, 2: val}).outputs[0], "MULTIPLY")
     # hair and beard are rougher than skin and do not scatter
-    bw = n("ShaderNodeRGBToBW", {0: col}).outputs[0]
+    bw = n("ShaderNodeRGBToBW", {0: raw}).outputs[0]
     dark = n("ShaderNodeMapRange", {0: bw, 1: .05, 2: .22, 3: 1.0, 4: 0.0}, clamp=True).outputs[0]
     oil = n("ShaderNodeAttribute", attribute_name="oil").outputs["Fac"]
     r = n.math("ADD", P["rough"], n.math("MULTIPLY", dark, .16))
     r = n.math("SUBTRACT", r, n.math("MULTIPLY", oil, .10))
-    r = n.math("ADD", r, n.math("MULTIPLY", n.math("SUBTRACT", h, .5), -.25))
-    bump = n("ShaderNodeBump", {"Height": h, "Distance": P["bump_mm"] / 1000, "Strength": 1.0}).outputs[0]
+    r = n.math("ADD", r, n.math("ADD", n.math("MULTIPLY", n.math("SUBTRACT", h, .5), -.35), n.math("MULTIPLY", n.math("SUBTRACT", blot, .5), .30)))
+    bump = n("ShaderNodeBump", {"Height": n.math("ADD", h, n.math("MULTIPLY", pore, .22)), "Distance": P["bump_mm"] / 1000, "Strength": 1.0}).outputs[0]
     b = n("ShaderNodeBsdfPrincipled", {"Base Color": col, "Roughness": r, "Normal": bump, "IOR": 1.42,
                                        "Subsurface Weight": n.math("MULTIPLY", P["sss"], n.math("SUBTRACT", 1.0, dark)),
                                        "Subsurface Radius": P["sss_rgb"], "Subsurface Scale": P["sss_scale"],

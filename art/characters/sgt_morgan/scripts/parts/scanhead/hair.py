@@ -15,8 +15,8 @@ if HERE not in sys.path:
 import ict
 NPZ = os.path.join(ict.WORK, "hair.npz")
 SEED = 7
-HP = dict(top_per_cm2=230, side_per_cm2=95, tuft_mm=6.8, len_top=(16, 28), len_side=(2.0, 9.0), lift=.95, curl=(24, 78),
-          clump=.75, r_mm=.034, flyaway=.07)
+HP = dict(top_per_cm2=230, side_per_cm2=170, tuft_mm=6.4, len_top=(16, 29), len_side=(2.6, 10.0), lift=.95, curl=(14, 58),
+          clump=.70, r_mm=.034, flyaway=.07)
 # the line on the profile picture between the clipped sides and the long top (picture pixels, front to back)
 LINE = [(500, 285), (560, 300), (640, 306), (760, 308), (880, 322), (980, 366), (1060, 430), (1110, 500)]
 
@@ -100,7 +100,7 @@ def make():
     lx, ly = np.array(LINE, float).T
     over = np.interp(pp[:, 0], lx, ly) - pp[:, 1]                    # px above the clipper line (+ = long)
     over = np.where(np.abs(p[:, 0]) < 38, np.maximum(over, 60 * ss(38, 20, np.abs(p[:, 0])) - 200 * (p[:, 2] < S[ict.LM68[0], 2] - 15) * (p[:, 1] < ey + 34)), over)
-    top = ss(-12, 48, over)
+    top = ss(-20, 62, over)
     y, z = p[:, 1] - ey, p[:, 2]
     zear = S[ict.LM68[0], 2]                                        # the ear's front
     blind = (z < zear - 60) & (y > -78)
@@ -182,9 +182,9 @@ def make():
     front = ss(-18, 30, gp[:, 2] - (S[:9409, 2].max() - 62)) * gt      # the fringe over the forehead
     back_ = np.array([0.0, .75, -.55]) + rng.normal(0, .35, (M, 3))
     gd = unit(gd * (1 - .8 * front[:, None]) + back_ * (.8 * front[:, None]))
-    lift = HP["lift"] * (.8 + .4 * rng.random(M)) * (.22 + .78 * gt ** 1.5) * (1 + .75 * front)
+    lift = HP["lift"] * (.8 + .4 * rng.random(M)) * (.08 + .92 * gt ** 2) * (1 + .55 * front)
     GL = (HP["len_top"][0] + (HP["len_top"][1] - HP["len_top"][0]) * rng.random(M) ** 1.2) / scale
-    GL = GL * (.30 + .70 * gt) * (1 + .12 * front)
+    GL = GL * (.20 + .80 * gt) * (1 + .12 * front)
     e0 = unit(gd + gn * lift[:, None])
     # each tuft curls over: about the axis across its run, tilted at random
     ax = unit(np.cross(gn, gd) + rng.normal(0, .38, (M, 3)))
@@ -212,7 +212,7 @@ def make():
     fly = rng.random(len(J_)) < HP["flyaway"]
     cl = np.where(fly, .25, np.clip(rng.normal(HP["clump"], .12, len(J_)), .3, .97))
     # two scales: strands gather in locks 2.4 mm apart, locks lean into their tuft
-    lock = np.unique((p[J_] // (2.6 / scale)).astype(int), axis=0, return_inverse=True)[1].ravel()
+    lock = np.unique((p[J_] // (2.8 / scale)).astype(int), axis=0, return_inverse=True)[1].ravel()
     nl = lock.max() + 1
     cnt = np.bincount(lock, minlength=nl)[:, None]
     lc = np.stack([np.bincount(lock, p[J_][:, k], nl) for k in range(3)], 1) / cnt
@@ -238,7 +238,7 @@ def make():
     wl = wave_(nl, 1.0)[lock]
     ws = wave_(len(J_), 1.0)
     grow = st[None, :, None] ** 1.2
-    long_ = path + off_l[:, None] * keep_l[..., None] + off_s[:, None] * keep_s[..., None] + wl * grow * .75 + ws * grow * np.where(fly, 2.2, .28)[:, None, None]
+    long_ = path + off_l[:, None] * keep_l[..., None] + off_s[:, None] * keep_s[..., None] + wl * grow * .50 + ws * grow * np.where(fly, 2.2, .28)[:, None, None]
     dist, j = sk.query(long_.reshape(-1, 3))                         # nothing under the skin
     h = ((long_.reshape(-1, 3) - S[j]) * Nn[j]).sum(1)
     long_ += (Nn[j] * np.clip(np.tile(np.minimum(.3 + 4 * st, 1.6), len(J_)) - h, 0, 8)[:, None]).reshape(long_.shape) * np.minimum(st * 5, 1)[None, :, None]
@@ -254,7 +254,7 @@ def make():
         c_ = c_ * (1 - k_) + mean * k_
         return np.clip(c_ * np.exp(rng.normal(0, .22, len(c_)))[:, None], .003, .4)
     # the drawing's clipped sides are darker than the pictures' flat light says (finish.py darkens the scalp under them too)
-    csh = .58 * tint(cc[A_sh], .7) * np.exp(rng.normal(0, .3, int(A_sh.sum())))[:, None]
+    csh = .36 * tint(cc[A_sh], .7) * np.exp(rng.normal(0, .3, int(A_sh.sum())))[:, None]
     clg = tint(cc[J_[isl]] * .5 + tc[gi[isl]] * .5, .35)
     to = lambda x: x @ A[:3] + A[3]
     # ---- brows and stubble: short hairs where the skin map is dark, along the pictures' own strokes

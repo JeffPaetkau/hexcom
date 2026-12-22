@@ -51,3 +51,15 @@ reference when posed; the body's own head is masked, not deleted; the gaiter hid
 3. No facial bones drive the new face yet (it is rigid on the head bone). The model carries 53 expression shapes, so
    talking and blinking are available when the game needs them.
 4. Only the left-side pictures exist; his right side is a mirror of them, moles included.
+
+## In the hangar still (2026-12-22, evening)
+
+Judged at 145 px of head height, then at three times that in the same light (`render_scene.py --crop 735,0,880,165 --percent 300`).
+
+- **Wax was the lack of both ends**: the drawn face has bright broken highlights over darker skin; ours was one even mid-tone (fine
+  detail on the forehead an eighth of the drawn). Now `SKIN` tone .83, rougher and smoother patches, specular .55, coat .18, pores and
+  2 to 6 mm blotches in the material. Twice these amounts aged him ten years.
+- **Hair**: tufts nearly straight (curl 14 to 58 degrees), 6.4 mm apart, no lift at the clipper line. Curl 6 to 48 with full lift was a
+  hedgehog; tufts 8.6 mm apart read as stars.
+- **The pale temple was a lamp, not paint**: RimWarm from behind grazed the clipped hairs. Found by switching lamps off one at a time.
+- **Render bigger, then shrink**: at 100 % the denoiser takes the pores and strands away; 200 % reduced to the frame keeps them.
