@@ -610,7 +610,7 @@ def lights():
     # broad fill, thin rims from behind. The big frontal key and the 3 m cool panel before it lit his shadow side twice too bright.
     area("Key", (-2.70, -1.50, 2.75), (0, 0, 1.20), (.8, .8), 275, (1.0, .90, .78), spread=110)
     area("Cool", (3.40, -1.05, 3.05), (0, 0, 1.15), (3, 3), 22, (.62, .81, 1.0), spread=130)
-    area("CheekCool", (1.75, -2.45, 2.25), (.06, -.10, 1.50), (.8, .8), 120, (.62, .81, 1.0), spread=50)
+    area("CheekCool", (1.75, -2.45, 2.25), (.06, -.10, 1.50), (.8, .8), 95, (.62, .81, 1.0), spread=50)
     area("Fill", (.70, -3.60, .90), (-.05, -.10, 1.60), (1.75, 1.75), 28, (.86, .93, 1.0), spread=120)
     area("RimCool", (2.6, 1.9, 2.9), (0, 0, 1.2), (1.0, 1.0), 100, (.62, .81, 1.0), spread=110)
     area("RimWarm", (-2.2, 2.2, 2.6), (0, 0, 1.1), (.8, .8), 60, (1.0, .80, .56), spread=110)

@@ -197,18 +197,18 @@ def glass(mat):
 ALU, STEEL = "#b3b2ae", "#8d8a86"
 TABLE = {
     # type III hardcoat on the forged receivers
-    "Anodised": ("worn", dict(base="#2a2a2a", thin="#6a6967", bare=ALU, rough=0.37, spec=0.70, wear=1.0, polish=0.50, smear=0.30, paint=True, rail_dark=0.45, dust=0.3, halo_mm=1.9)),
+    "Anodised": ("worn", dict(base="#1e1e1e", thin="#4c4a48", bare=ALU, rough=0.40, spec=0.52, wear=1.0, polish=0.30, smear=0.14, paint=True, rail_dark=0.45, dust=0.3, halo_mm=1.9)),
     # the extruded handguard: another maker's anodise, a shade lighter and greyer, matte
-    "Handguard": ("worn", dict(base="#313130", thin="#6d6b68", bare=ALU, rough=0.42, spec=0.68, wear=1.0, polish=0.55, smear=0.40, paint=True, rail_dark=0.60, dust=0.32, halo_mm=1.9)),
+    "Handguard": ("worn", dict(base="#262625", thin="#585653", bare=ALU, rough=0.43, spec=0.55, wear=1.0, polish=0.42, smear=0.26, paint=True, rail_dark=0.60, dust=0.32, halo_mm=1.9)),
     # gloss-black hardcoat: buffer tube, castle nut, light, optic
     "Hardcoat": ("worn", dict(base="#151515", thin="#48484a", bare=ALU, rough=0.34, wear=0.9, polish=0.25, scratch=0.5, dust=0.3, grain=0.4)),
     "Polymer": ("worn", dict(base="#262524", thin="#645f58", bare="#77716a", bare_metal=0.0, rough=0.38, rough_bare=0.45, spec=0.6, wear=0.95, polish=0.38,
                              scratch=0.5, paint=True, grain=1.6, grain_mm=0.7, dust=0.2, smear=0.22)),
     "PolymerDark": ("worn", dict(base="#1c1b1a", thin="#46433f", bare="#5d5852", bare_metal=0.0, rough=0.50, rough_bare=0.5, wear=0.7, polish=0.4,
                                  scratch=0.4, grain=3.0, grain_mm=0.9, dust=0.4)),
-    "Magazine": ("worn", dict(base="#343434", thin="#76736e", bare="#9a9489", bare_metal=0.0, rough=0.44, rough_bare=0.45, spec=0.6, wear=1.25, polish=0.30,
+    "Magazine": ("worn", dict(base="#262625", thin="#5a5751", bare="#9a9489", bare_metal=0.0, rough=0.46, rough_bare=0.45, spec=0.5, wear=1.25, polish=0.30,
                               scratch=0.22, grain=2.2, grain_mm=0.7, dust=0.25, smear=0.18, grime=1.25, mottle=0.22, occ_lo=0.06)),
-    "MagBase": ("worn", dict(base="#302f2e", thin="#67625a", bare="#8a847a", bare_metal=0.0, rough=0.60, rough_bare=0.55, wear=1.1, polish=0.6,
+    "MagBase": ("worn", dict(base="#252423", thin="#524e47", bare="#8a847a", bare_metal=0.0, rough=0.60, rough_bare=0.55, wear=1.1, polish=0.6,
                              scratch=0.9, grain=2.6, grain_mm=0.7, dust=0.55)),
     "Rubber": ("worn", dict(base="#161514", thin="#3a3733", bare="#4b4640", bare_metal=0.0, rough=0.80, rough_bare=0.8, spec=0.3, wear=0.7, polish=0.5,
                             scratch=0.2, grain=3.0, grain_mm=0.8, dust=0.6)),

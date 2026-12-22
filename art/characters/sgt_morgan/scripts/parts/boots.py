@@ -42,7 +42,7 @@ COLLAR = {"tall": 20.0, "thick": 8.0}
 
 # the materials (apply_library): overrides on the library's recipes, and the wear this part places itself (placed_wear)
 DUST = {"amount": 1.3, "rough": 0.85, "thin": "#6a5a48", "thick": "#8d7b63"}      # the drawing's brown dirt
-LEATHER = {"albedo_hex": "#342d26", "rough": 0.47, "rough_span": 0.26, "normal_strength": 0.45, "polish__rough": 0.32,
+LEATHER = {"albedo_hex": "#2d2620", "rough": 0.47, "rough_span": 0.26, "normal_strength": 0.45, "polish__rough": 0.32,
            "polish__coat": 0.16, "crease__albedo_add": 0.0, "scuff__cover": 0.03, "scuff__albedo_add": 0.02, "dust": DUST}
 TEXTILE = {"albedo_hex": "#1f1d1a", "rough": 0.88, "weave__crown_mm": 0.10, "dust": dict(DUST, amount=0.8, up_low=None, up_high=None, up_power=None)}
 TONGUE = {"albedo_hex": "#28231e", "rough": 0.70, "rough_span": 0.2, "normal_strength": 0.4, "polish__coat": 0.0, "dust": DUST}
