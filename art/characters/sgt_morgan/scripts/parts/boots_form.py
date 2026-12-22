@@ -14,8 +14,8 @@ moulded galosh however its materials were set). boots.py calls this and keeps th
    slight fullness inside the seam; `row()` lays a stitch row a given distance inside that edge.
 4. `build_sole()`: the welt, the sidewall and its groove, lug blocks cut into the wall with open gaps, a heel block and a
    high arch; `build_bumper` is a panel too (the rubber tab that climbs the toe).
-5. `build_laces()`: bars over the tongue at the four lower pairs with the crossing strands under them, a cross at the
-   ankle and up the cuff's three pairs, the bow: a knot, two loops and two ends hanging over the lacing.
+5. `build_laces()`: slack bars over the tongue, one loose cross at the ankle, bars up the cuff, and the bow at the top pair:
+   a knot and a fan of long strands (two loops, two ends) hung nearly straight to the facings, clear of the ankle's hollow.
 
 Frame and units as boots.py: mm, the rest body, s from the heel along the foot, t lateral, h above the pose's floor.
 """
@@ -42,8 +42,8 @@ NOTCH = 6.0
 PIVOT = (160.0, 142.0)                            # the fan's axis (s, z), in front of the ankle, outside the boot
 CELL, N_RING = 1.35, 300
 # ---- the throat and the panels
-GAP = (31.0, 46.0)                                # between the facings at the lowest eyelets and at the rim
-STAY_W, S_SEAM, SEAM_BOW = 21.0, 208.0, 0.0060    # the facing's width; the toe cap's seam at the crown and its sweep back
+GAP = (35.0, 47.0)                                # between the facings at the lowest eyelets and at the rim
+STAY_W, S_SEAM, SEAM_BOW = 25.0, 208.0, 0.0060    # the facing's width; the toe cap's seam at the crown and its sweep back
 WELT = 4.6                                        # the sole's edge outside the upper
 
 
@@ -314,11 +314,25 @@ class Grid:
         return out[:, :3] + N * lift[:, None], N
 
 
-def ring_noise(P, wl, seed, octaves=2):
-    """Smooth noise in -1..1 over a wavelength (mm) at each point."""
-    from mathutils import noise
-    Q = P.reshape(-1, 3) / wl + np.array([13.7, 5.1, 9.3]) * (seed + 1)
-    return np.array([noise.fractal(q, 1.0, 2.0, octaves, noise_basis="PERLIN_ORIGINAL") for q in Q]).reshape(P.shape[:-1])
+def value_noise(P, wl, seed, octaves=1):
+    """Smooth value noise, about -1..1, over a wavelength (mm; one number or one an axis), vectorised; octaves halve it."""
+    Q = np.atleast_2d(np.asarray(P, float)) / np.asarray(wl, float) + np.array([31.7, 17.3, 53.9]) * (seed % 97 + 1)
+    out, amp, tot = 0.0, 1.0, 0.0
+    for o in range(octaves):
+        i = np.floor(Q).astype(np.int64)
+        f = Q - i
+        f = f * f * f * (f * (f * 6 - 15) + 10)
+        v = 0.0
+        for c in range(8):
+            b = np.array([c & 1, (c >> 1) & 1, (c >> 2) & 1])
+            k = i + b
+            h = (k[:, 0] * 374761393 + k[:, 1] * 668265263 + k[:, 2] * 2147483647 + (seed + o) * 1274126177) & 0xFFFFFFFF
+            h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
+            h = ((h ^ (h >> 16)) & 0xFFFFFF) / float(0xFFFFFF) * 2 - 1
+            v = v + h * np.prod(np.where(b, f, 1 - f), axis=1)
+        out, tot = out + amp * v, tot + amp
+        Q, amp = Q * 2.03 + 7.7, amp * 0.5
+    return 1.6 * out / tot
 
 
 def crease(x, depth, w=2.3):
@@ -387,7 +401,7 @@ def chains(E):
     return out
 
 
-COLS = ("s", "t", "h", "hz", "L", "a", "U", "V", "crease", "soil")
+COLS = ("s", "t", "h", "hz", "L", "a", "U", "V", "crease", "soil", "crest")
 
 
 class Cut:
@@ -403,10 +417,10 @@ class Cut:
         return M[:, 6 + COLS.index(name)]
 
 
-def panel(cut, f, lift, under, turn=0.9, puff=0.5, puff_mm=7.0, rows=(), extra=None):
+def panel(cut, f, lift, under, turn=0.9, puff=0.5, puff_mm=7.0, rows=(), extra=None, thick=None):
     """A piece where f > 0 (f about the mm inside its edge): its top face `lift` mm over the grid, the edge turned over
     `turn` mm and closed down to `under`; `rows`: distances from the edge at which a stitch row runs. extra(M, d): more
-    lift. Returns {"V", "F", "M" (the table row of each vertex), "d", "sharp" (edges), "rows": [(points, normals)]}."""
+    lift; `thick`: the closing wall that deep instead, so a lifted edge stands free. Returns {"V", "F", "M" (the table row of each vertex), "d", "sharp" (edges), "rows": [(points, normals)]}."""
     f = np.asarray(f, float).reshape(-1)
     T = cut.T[(f[cut.T] > 0).any(1)]
     M, T, f = compact(cut.M, T, f)
@@ -436,7 +450,7 @@ def panel(cut, f, lift, under, turn=0.9, puff=0.5, puff_mm=7.0, rows=(), extra=N
             d[(int(tri[k]), int(tri[(k + 1) % 3]))] = True
     bs = np.unique(B)
     idx = {int(v): len(V) + i for i, v in enumerate(bs)}
-    Vb = P[bs] + N[bs] * under
+    Vb = P[bs] + N[bs] * under if thick is None else V[bs] - N[bs] * thick
     F = [tuple(int(x) for x in t) for t in T]
     for a, b in B:
         a, b = int(a), int(b)
@@ -489,58 +503,69 @@ def corner(a, b, r):
 # --------------------------------------------------------------------------- the pattern
 
 # side-view curves (s, h). Each runs so that its piece lies on its right-hand side (below())
-SCOOP = [(-30, 112), (-5, 113), (10, 111), (24, 103), (40, 93), (54, 90), (70, 94), (86, 104), (104, 117), (124, 128), (170, 138), (300, 150)]
+SCOOP = [(-30, 112), (-5, 113), (10, 110), (24, 99), (40, 87), (54, 82), (70, 86), (86, 98), (104, 115), (124, 128), (170, 138), (300, 150)]
 COUNTER = [(8, 130), (16, 116), (27, 101), (40, 82), (51, 60), (58, 42), (64, -20)]
-OVERLAY = [(110, -20), (114, 30), (121, 52), (134, 69), (153, 77), (176, 75), (205, 68), (262, 62)]
-OVERLAY2 = [(127, -20), (131, 28), (138, 48), (150, 62), (170, 67), (196, 64), (262, 58)]
-CUFF_BACK = [(-30, 106), (16, 106), (45, 107), (70, 111)]     # the cuff's lower edge; its front end is set by the lacing
-BUMPER = {"half": 33.0, "slope": 0.60, "top": 15.5, "r": 7.0, "low": -15.0}
-LIFT = {"quarter": 1.8, "counter": 3.0, "overlay": 3.0, "overlay2": 3.8, "toecap": 3.3, "stay": 4.0, "cuff": 5.2, "binding": 3.0,
-        "bumper": 6.2}
+OVERLAY = [(86, -20), (89, 30), (95, 54), (107, 70), (124, 77), (146, 74), (180, 70), (205, 67), (262, 62)]
+OVERLAY2 = [(122, -20), (125, 28), (130, 48), (141, 61), (160, 67), (190, 64), (262, 58)]
+CUFF_BACK = [(-30, 111), (16, 114), (45, 122), (68, 129)]     # the cuff's lower edge; its front end is set by the lacing
+BUMPER = {"half": 33.0, "slope": 0.62, "top": 16.5, "r": 4.5, "low": -15.0}
+LIFT = {"quarter": 1.8, "counter": 3.5, "overlay": 3.3, "overlay2": 4.4, "toecap": 5.8, "stay": 5.4, "cuff": 5.2, "binding": 3.2,
+        "bumper": 8.8}
+FLARE = {"mm": 5.5, "reach": 15.0, "top": (176.0, 158.0)}   # the cuff's free front edges stand off; none under the trousers' hem
 
 
 def shape(g, side):
-    """The wear of the form, displaced in the grid before anything is cut from it: a slack unevenness, the tongue lying
-    back between the facings with its own soft folds, flex creases behind the toe cap, folds at the ankle. Each boot its
-    own seed (a pair, not a mirror)."""
+    """The wear of the form, displaced in the grid before anything is cut from it: dents and slack, the tongue lying back
+    between the facings with its own soft folds, hard flex creases behind and into the toe cap, folds round the ankle and
+    behind the heel, the padded cuff sagging over its strap. Each boot its own seed (a pair, not a mirror). Nothing stands
+    out under the trousers' hem. Leaves g.crease (how deep in a fold) and g.crest (how far up beside one)."""
     sd = 11 if side == "L" else 29
     rng = np.random.default_rng(sd)
+    U = lambda a, b: float(rng.uniform(a, b))
     s, h, a, L = g.s, g.h, g.a, g.L
-    aa = np.abs(a)
-    d = 0.55 * ring_noise(g.P, 42.0, sd) + 0.16 * ring_noise(g.P, 13.0, sd + 3)
-    d *= 1 - 0.5 * smoothstep(S_SEAM, S_SEAM + 20, s + SEAM_BOW * a ** 2)
+    aa, sh = np.abs(a), s.shape
+    X = g.P.reshape(-1, 3)
+    vn = lambda wl, k, o=1: value_noise(X, wl, sd + k, o).reshape(sh)
+    sc = s + SEAM_BOW * a ** 2
+    toe = smoothstep(S_SEAM - 4, S_SEAM + 16, sc)
     throat = smoothstep(1.0, -3.0, g.out)
-    cr = np.zeros_like(s)
+    under_hem = smoothstep(182.0, 160.0, h)
+    soft = 0.60 * vn(44.0, 0) + 0.42 * vn(21.0, 1) + 0.16 * vn(11.0, 2)
+    soft += toe * smoothstep(278.0, 262.0, s) * (1.15 * vn(25.0, 4) + 0.42 * vn(12.0, 5))                       # knocks in the cap
     # the tongue: 2.4 back, padded folds across it
     x = L + 4.0 * np.sin(a / 11.0 + sd)
-    d += throat * (-2.4 + 0.75 * np.sin(2 * np.pi * x / 10.5) + 0.5 * ring_noise(g.P, 16.0, sd + 5))
-    cr += throat * 0.8 * smoothstep(-0.3, -0.9, np.sin(2 * np.pi * x / 10.5))
-    # flex creases across the vamp, following the toe cap's seam, deeper on the outside of the foot
-    sc = s + SEAM_BOW * a ** 2
-    x0 = S_SEAM - 8.0
-    for k in range(4):
-        x0 -= float(rng.uniform(7.0, 12.0))
-        wob = float(rng.uniform(1.5, 3.0)) * np.sin(a / float(rng.uniform(9, 16)) + float(rng.uniform(0, 6)))
-        mid, wid = float(rng.uniform(34, 48)), float(rng.uniform(16, 26))
-        sgn = rng.choice([-1, 1])
-        band = np.exp(-((aa - mid) / wid) ** 4) * (1.0 if k < 2 else smoothstep(-20, 20, sgn * a)) * (1 - throat)
-        c = crease((sc - x0 - wob) / np.sqrt(1 + (2 * SEAM_BOW * a) ** 2), float(rng.uniform(1.7, 2.7))) * band
-        d, cr = d + c, cr + smoothstep(0.25, 1.0, -c)
-    # folds at the ankle: the soft shaft and the quarter's top edge give when the foot bends
-    h0 = 92.0
-    for k in range(5):
-        h0 += float(rng.uniform(6.0, 10.0))
-        tilt, amp = float(rng.uniform(-0.05, 0.30)), float(rng.uniform(1.6, 2.8))
-        c0, w0 = float(rng.uniform(35, 85)), float(rng.uniform(25, 45))
-        x = h - h0 - tilt * (s - 60.0) - 2.2 * np.sin(s / 13.0 + k)
-        c = crease(x, amp, 3.0) * np.exp(-((s - c0) / w0) ** 2) * (1 - throat) * smoothstep(74.0, 92.0, h) * smoothstep(126.0, 112.0, h)
-        d, cr = d + c, cr + smoothstep(0.4, 1.4, -c)
+    soft += throat * (-2.4 + 1.5 * np.sin(2 * np.pi * x / 10.5) + 0.6 * vn(16.0, 6))
+    cr = throat * 0.8 * smoothstep(-0.3, -0.9, np.sin(2 * np.pi * x / 10.5))
     for _ in range(2):                             # nothing finer than the grid carries
-        d[1:-1, 1:-1] = 0.5 * d[1:-1, 1:-1] + 0.125 * (d[:-2, 1:-1] + d[2:, 1:-1] + d[1:-1, :-2] + d[1:-1, 2:])
-    d = d * smoothstep(-6.0, 4.0, g.hz) - 3.2 * smoothstep(11.0, 0.5, g.hz)   # the leather turns in over the welt
+        soft[1:-1, 1:-1] = 0.5 * soft[1:-1, 1:-1] + 0.125 * (soft[:-2, 1:-1] + soft[2:, 1:-1] + soft[1:-1, :-2] + soft[1:-1, 2:])
+    c_all = np.zeros(sh)
+    wander = 3.4 * vn(26.0, 7) + 1.2 * vn(9.0, 8)
+    slope = np.sqrt(1 + (2 * SEAM_BOW * a) ** 2)
+    # flex creases across the vamp, following the toe cap's seam: a hard one where the foot bends, lesser ones round it
+    for x0, dep, mid, wid in [(S_SEAM - 9 - U(0, 3), U(4.6, 5.4), 44, 27), (S_SEAM - 20 - U(0, 4), U(5.0, 6.0), 40, 27),
+                              (S_SEAM - 32 - U(0, 4), U(3.8, 4.8), 45, 23), (S_SEAM - 43 - U(0, 5), U(2.4, 3.4), 50, 20),
+                              (S_SEAM + 9 + U(0, 3), U(2.8, 3.6), 42, 19), (S_SEAM + 18 + U(0, 4), U(2.0, 2.8), 48, 16)]:
+        sg = rng.choice([-1, 1])
+        band = np.exp(-np.abs((aa - mid) / wid) ** 4) * (0.65 + 0.35 * np.tanh(sg * a / 15.0)) * (0.55 + 0.45 * smoothstep(-0.5, 0.4, vn(23.0, int(x0) % 40 + 40)))
+        c_all += crease((sc - x0 - wander - U(1.5, 3.5) * np.sin(a / U(10, 18) + U(0, 6))) / slope, dep, U(1.9, 2.5)) * band * (1 - throat)
+    # folds round the ankle: where the shaft bends over the quarter, and stacked behind over the heel
+    for k, (h0, dep, c0, w0, tilt) in enumerate([(84 + U(0, 3), U(2.6, 3.4), 78, 28, U(0.10, 0.30)), (94 + U(0, 3), U(4.0, 5.0), 60, 46, U(0.0, 0.15)),
+                                                 (103 + U(0, 3), U(4.2, 5.2), 30, 50, U(-0.10, 0.05)), (72 + U(0, 4), U(2.4, 3.2), 5, 26, U(-0.2, 0.0)),
+                                                 (114 + U(0, 3), U(3.0, 4.0), 82, 34, U(0.15, 0.35))]):
+        x = h - h0 - tilt * (s - c0) - 2.4 * np.sin(s / 13.0 + k) - 0.8 * wander
+        c_all += crease(x, dep, U(2.4, 3.2)) * np.exp(-np.abs((s - c0) / w0) ** 3) * (1 - throat)
+    # the cuff: it sags on the strap, long slack folds running down from the eyelets to the back
+    for k in range(5):
+        h0, c0 = 122.0 + 11.0 * k + U(-3, 3), U(25, 80)
+        x = h - h0 - U(-0.45, 0.35) * (s - c0) - 3.0 * np.sin(s / 17.0 + U(0, 6)) - wander
+        c_all += crease(x, U(2.8, 4.0), U(3.0, 4.4)) * np.exp(-np.abs((s - c0) / U(22, 38)) ** 3) * smoothstep(0.0, 10.0, g.out - 14.0) * smoothstep(112, 120, h) * under_hem
+    d = soft * np.where(h > 150, np.maximum(under_hem, 0.35), 1.0) + c_all
+    cr = cr + smoothstep(0.6, 3.0, -c_all)
+    d = d * smoothstep(-6.0, 4.0, g.hz) - (3.2 + 2.6 * toe) * smoothstep(11.0, 0.5, g.hz)   # the leather turns in over the welt
     g.P = g.P + g.N * d[..., None]
     g.refresh()
     g.crease = np.clip(cr, 0, 1)
+    g.crest = np.clip(smoothstep(0.5, 2.0, c_all) + 0.6 * smoothstep(0.6, 1.7, soft) * (1 - throat), 0, 1)
 
 
 def construct(g):
@@ -554,27 +579,31 @@ def construct(g):
     P, _ = g.across(np.array([g.e1_L * (1 - 0.41)] * 2), np.array([-34.0, 34.0]))
     ff = g.form.ff
     sf, hf = float(ff.s_of(P).mean()), float(ff.h_of(P).mean())
-    cuff_low = CUFF_BACK + [(0.5 * (70 + sf), 0.5 * (111 + hf) - 1.0), (sf, hf), (sf + 40, hf + 14)]
+    cuff_low = CUFF_BACK + [(0.5 * (68 + sf), 0.5 * (129 + hf) + 1.0), (sf, hf), (sf + 40, hf + 14)]
     over_cuff = -below(cuff_low, s, h)
     out_p = {}
     fq = np.minimum(out, scoop)
     f_ov, f_ov2 = (np.minimum(below(x, s, h), np.minimum(behind, out)) for x in (OVERLAY, OVERLAY2))
     f_ct = np.minimum(below(COUNTER, s, h), scoop - 1.6)
-    stay = np.minimum(corner(out, STAY_W - out, 3.0), np.minimum(behind, 7.0 - over_cuff))
+    Lp, _ = pair_places(g)                          # the facing's inner edge scalloped between the eyelets
+    scal = 1.1 * (0.5 - 0.5 * np.cos(2 * np.pi * (L - Lp[0]) / (Lp[1] - Lp[0])))
+    stay = np.minimum(corner(out - scal, STAY_W - out, 3.0), np.minimum(behind, 7.0 - over_cuff))
     # packed dirt: along the foot of every edge, in the creases, over the welt
-    soil = np.maximum.reduce([np.where(f < 0, np.exp(f / 2.4), 0.0) for f in (f_ov, f_ov2, f_ct, cap, stay, scoop - 2.0, over_cuff)])
+    soil = np.maximum.reduce([np.where(f < 0, np.exp(-(f / 4.2) ** 2), 0.0) for f in (f_ov, f_ov2, f_ct, cap, stay, scoop - 2.0, over_cuff)])
     soil = np.maximum.reduce([soil, 0.75 * cut.col(cut.M, "crease"), 0.9 * np.exp(-np.maximum(hz, 0) / 4.5)])
     cut.M[:, 6 + COLS.index("soil")] = soil
     out_p["Quarter"] = ("leather", panel(cut, fq, LIFT["quarter"], -0.5, rows=(3.2,)))
     out_p["Binding"] = ("leather", panel(cut, np.minimum(np.minimum(scoop + 0.6, 3.0 - scoop), out), LIFT["binding"], 0.0, turn=1.3, puff=0.0))
-    out_p["Counter"] = ("leather", panel(cut, f_ct, LIFT["counter"], 1.0, rows=(2.4, 5.6)))
-    out_p["Overlay"] = ("leather", panel(cut, f_ov, LIFT["overlay"], 1.0, rows=(2.4, 5.6)))
-    out_p["Overlay2"] = ("leather", panel(cut, f_ov2, LIFT["overlay2"], 2.0, rows=(2.4,)))
-    out_p["ToeCap"] = ("leather", panel(cut, cap, LIFT["toecap"], 1.0, puff=0.9, puff_mm=9.0, rows=(2.4, 5.8)))
-    out_p["Stay"] = ("stay", panel(cut, stay, LIFT["stay"], 1.0, rows=(2.2, 17.5)))
+    out_p["Counter"] = ("leather", panel(cut, f_ct, LIFT["counter"], 1.0, turn=1.5, rows=(2.4, 5.6)))
+    out_p["Overlay"] = ("leather", panel(cut, f_ov, LIFT["overlay"], 1.0, turn=1.5, rows=(2.4, 5.6)))
+    out_p["Overlay2"] = ("leather", panel(cut, f_ov2, LIFT["overlay2"], 2.0, turn=1.6, rows=(2.4,)))
+    out_p["ToeCap"] = ("leather", panel(cut, cap, LIFT["toecap"], 1.0, turn=1.7, puff=0.9, puff_mm=9.0, rows=(2.4, 5.8)))
+    out_p["Stay"] = ("stay", panel(cut, stay, LIFT["stay"], 1.0, turn=1.4, rows=(2.2, 21.5)))
     cuff = corner(out - 1.0, over_cuff, 11.0)
-    out_p["Cuff"] = ("stay", panel(cut, cuff, LIFT["cuff"], LIFT["cuff"] - 2.6, turn=1.1, rows=(2.6,),
-                                   extra=lambda M, d: 1.6 * np.exp(-d / 9.0)))
+    flare = lambda M: FLARE["mm"] * np.exp(-np.maximum(g.gap_out(cut.col(M, "L"), cut.col(M, "a")) - 1.0, 0) / FLARE["reach"]) * \
+        smoothstep(*FLARE["top"], cut.col(M, "h"))
+    out_p["Cuff"] = ("stay", panel(cut, cuff, LIFT["cuff"], 0.0, turn=1.1, rows=(2.6,), thick=3.0,
+                                   extra=lambda M, d: 1.6 * np.exp(-d / 9.0) + flare(M)))
     out_p["Bumper"] = ("rubber", build_bumper(g.form))
     # what shows between them: the padded shaft and ankle, the tongue
     T = cut.T[(fq[cut.T] < 5.0).any(1)]
@@ -582,7 +611,9 @@ def construct(g):
     tg = o[T].mean(1) < 0.0
     out_p["Lining"] = ("base", {"V": M[:, :3], "F": [tuple(int(x) for x in t) for t in T], "M": M, "d": o, "sharp": [],
                                 "rows": [], "tongue": tg})
-    tops = {k: (LIFT["stay"] if k < 4 else LIFT["cuff"]) + 0.5 for k in range(len(PAIRS))}
+    hp = g.form.ff.h_of(g.across(Lp, np.zeros(len(Lp)))[0])
+    tops = {k: LIFT["stay"] + 0.5 if k < 4 else LIFT["cuff"] + 0.5 + FLARE["mm"] * math.exp(-8.5 / FLARE["reach"]) * float(smoothstep(*FLARE["top"], hp[k]))
+            for k in range(len(PAIRS))}
     return out_p, tops, {"cuff_front_s_h": [round(sf, 1), round(hf, 1)]}
 
 
@@ -630,10 +661,11 @@ def build_bumper(form):
     f = corner(b["half"] - b["slope"] * np.maximum(H, 0) - np.abs(X), b["top"] - H, b["r"])
     f = np.minimum(f, H - b["low"])
     return panel(Strip(P, Nn, U=X * 0.001, V=H * 0.001, h=ff.h_of(P.reshape(-1, 3)).reshape(H.shape), s=ff.s_of(P.reshape(-1, 3)).reshape(H.shape)),
-                 f, LIFT["bumper"], 1.0, turn=2.2, puff=0.5)
+                 f, LIFT["bumper"], 1.0, turn=1.6, puff=0.0,
+                 extra=lambda M, d: 0.9 * np.exp(-((d - 3.0) / 2.0) ** 2) - 1.0 * smoothstep(5.0, 9.0, d))   # a rim round a sunk face
 
 
-def stitch_rows(lines, pitch=3.8, gap=1.0, shorter=14.0, keep=None):
+def stitch_rows(lines, pitch=4.2, gap=1.1, shorter=14.0, keep=None):
     """Running stitches along panel()'s rows: (p0, p1, n)."""
     p0, p1, nn = [], [], []
     for P, N in lines:
@@ -692,20 +724,22 @@ def build_sole(form):
     heel = smoothstep(90.0, 60.0, s)
     zn = np.minimum(zf + SOLE["wall"] + (SOLE["heel_wall"] - SOLE["wall"]) * heel + 0.45 * ar, zt - 9.0)   # the gaps' top
     zu = np.minimum(zf + SOLE["lug"] + ar, zn - 1.0)                                                   # the underside
-    e = WELT
+    nz = lambda q, z, wl, k: value_noise(np.column_stack([q, z]), wl, k)
+    e = WELT + 0.25 * nz(Q, zt, 40.0, 3) - 0.7 * smoothstep(0.55, 0.95, nz(Q, zt, 9.0, 4))      # nicked and rubbed, not extruded
+    zm = lambda k: (zt - 6.2) * (1 - k) + (zn + 0.6) * k
     prof = [(-7.0, zt + 1.0), (e - 1.0, zt + 1.0), (e - 0.1, zt + 0.3), (e, zt - 0.8), (e - 0.2, zt - 3.4), (e - 1.6, zt - 4.3),
-            (e - 1.6, zt - 5.3), (e - 0.3, zt - 6.2), (e + 0.5, zn + 0.6), (e - 0.1, zn), (e - 7.5, zn - 0.2), (e - 8.0, zu), ]
-    R = [np.column_stack([Q + N * o, z]) for o, z in prof]
+            (e - 1.6, zt - 5.3), (e - 0.3, zt - 6.2), *[(e - 0.3 + 0.8 * k - 0.8 * smoothstep(0.5, 0.9, nz(Q, zm(k) * 2.0, 9.0, 5 + int(8 * k))), zm(k)) for k in (0.25, 0.5, 0.75)], (e + 0.5, zn + 0.6), (e - 0.1, zn), (e - 7.5, zn - 0.2), (e - 8.0, zu), ]
+    R = [np.column_stack([Q + N * np.broadcast_to(o, (n,))[:, None], z]) for o, z in prof]
     ax = ff.xyz(s, np.interp(s, form.st, form.tc), 0.0)[:, :2]
     for fr in (0.55, 0.15):
-        R.append(np.column_stack([ax + (Q + N * (e - 8.0) - ax) * fr, ff.z_bottom(ff.s_of(np.column_stack([Q, zu]))) + SOLE["lug"] + ar]))
+        R.append(np.column_stack([ax + (Q + N * (WELT - 8.0) - ax) * fr, ff.z_bottom(ff.s_of(np.column_stack([Q, zu]))) + SOLE["lug"] + ar]))
     V = np.vstack(R)
     F, mat = [], []
     for r in range(len(R) - 1):
         for i in range(n):
             j = (i + 1) % n
             F.append((r * n + i, r * n + j, (r + 1) * n + j, (r + 1) * n + i))
-            mat.append(1 if r >= 8 else 0)
+            mat.append(1 if r >= 11 else 0)
     F.append(tuple(range(n - 1, -1, -1))), mat.append(0)
     F.append(tuple(range((len(R) - 1) * n, len(R) * n))), mat.append(1)
     a, b, c = V[F[2 * n][0]], V[F[2 * n][1]], V[F[2 * n][3]]
@@ -715,6 +749,9 @@ def build_sole(form):
     g = np.arange(n + 1) * step
     arc = lambda x, Y: np.column_stack([np.interp(np.mod(x, g[-1]), g, np.append(Y[:, k], Y[0, k])) for k in range(Y.shape[1])])
     i0 = int(np.argmax(s))
+    edges, lug_edges = np.zeros((len(R), n)), []
+    edges[1:4], edges[4] = 1.0, 0.5
+    edges[11:13] = 0.8
     pieces, x0 = [], i0 * step - 27.0              # the first is the long plain one under the toe tab
 
     def layout(k):
@@ -731,13 +768,18 @@ def build_sole(form):
     blocks = min((layout(k) for k in np.linspace(0.94, 1.06, 49)), key=lambda q: abs(q[1]))[0]   # a whole number round
     for x, ln, sv in blocks:
         if arch(sv) < 5.0:
-            m = 7 if ln < 30 else 31
-            xs = np.linspace(x, x + ln, m)
+            m = 13 if ln < 30 else 43
+            jit = value_noise(np.array([[x, 0, 0], [x, 50, 0], [x, 90, 0]]), 7.0, 9)
+            xs = np.linspace(x + 0.7 * jit[0], x + ln + 0.7 * jit[1], m)
             q, nn, ss = arc(xs, Q), unit(arc(xs, N)), arc(xs, s[:, None])[:, 0]
             top, bot = arc(xs, zn[:, None])[:, 0] + 0.4, ff.z_bottom(ss)
             en = np.where((np.arange(m) == 0) | (np.arange(m) == m - 1), 1.0, 0.0)      # the ends' outer corners eased
-            sec = [(-13.0, top), (e + 0.4 - 1.0 * en, top), (e + 0.5 - 1.0 * en, bot + 4.0), (e - 0.6 - 1.0 * en, bot + 0.8), (e - 2.0, bot), (-13.0, bot)]
-            v = np.stack([np.column_stack([q + nn * np.asarray(o)[..., None] if np.ndim(o) else q + nn * o, z]) for o, z in sec], 1)
+            e0, end = WELT + 0.4 * jit[2] - (5.0 if ln > 30 else 0.0), np.minimum(np.arange(m), np.arange(m)[::-1]) * (xs[1] - xs[0])
+            bite = lambda z, k: 2.6 * smoothstep(0.30, 0.85, nz(q, z, 6.5, k) + 0.55 * np.exp(-end / 2.0))        # chunks out of the edges
+            c0, c1 = bite(bot + 4, 21), bite(bot, 22)
+            sec = [(-13.0, top), (e0 + 0.4 - en, top), *[(e0 + 0.5 - en - 0.5 * c0 * w - 0.6 * smoothstep(0.5, 0.9, nz(q, (top + (bot - top) * w) * 2.0, 6.0, 23)), top + (bot + 4.0 - top) * w) for w in (0.35, 0.7, 1.0)],
+                   (e0 - 0.6 - 1.2 * en - c0, bot + 1.4 + 0.5 * c1), (e0 - 2.4 - c1, bot + 0.5 * c1), (e0 - 5.0, bot), (-13.0, bot)]
+            v = np.stack([np.column_stack([q + nn * np.broadcast_to(o, (m,))[:, None], z]) for o, z in sec], 1)
             k = len(sec)
             f = [(i * k + j, i * k + (j + 1) % k, (i + 1) * k + (j + 1) % k, (i + 1) * k + j) for i in range(m - 1) for j in range(k)]
             f += [tuple(range(k - 1, -1, -1)), tuple(range((m - 1) * k, m * k))]
@@ -747,6 +789,9 @@ def build_sole(form):
             if np.cross(A[1] - A[0], A[3] - A[0]) @ (A.mean(0) - c) < 0:
                 f = [tuple(reversed(p)) for p in f]
             pieces.append((v, f))
+            w = np.zeros((m, k))
+            w[:, 4:7], w[:, 3] = (0.9, 1.0, 0.8), 0.35
+            lug_edges.append(np.maximum(w, 0.7 * np.exp(-end / 1.2)[:, None] * (np.arange(k) < 7)).ravel())
     # the tread inside the edge: chevrons under the forefoot, blocks under the heel (seen only from below)
     def block(poly):
         P2 = np.asarray(poly, float)
@@ -774,7 +819,8 @@ def build_sole(form):
         for sg in (1, -1):
             c = tc(s0) + sg * 13.0
             block([(s0 - 8.5, c - 9), (s0 + 8.5, c - 9), (s0 + 8.5, c + 9), (s0 - 8.5, c + 9)])
-    return V, F, mat, joined(pieces), {"outline": Q + N * e, "s": s, "normal": N}
+    lug_edges.append(np.zeros(sum(len(v) for v, _ in pieces[len(lug_edges):])))
+    return V, F, mat, joined(pieces), {"edges": {"Sole": edges.ravel(), "Lugs": np.concatenate(lug_edges)}, "outline": Q + N * WELT, "s": s, "normal": N, "z_top": zt}
 
 
 def joined(pieces):
@@ -814,7 +860,7 @@ def cord(path, r, sides=8, squash=0.86, normals=None):
 
 LACE_R = 1.9
 # the eyelet pairs, lowest first: share of the way from the lowest pair (0) to the rim (1), arc outside the opening's edge
-PAIRS = [(0.00, 8.5), (0.115, 8.5), (0.23, 8.5), (0.345, 8.5), (0.485, 9.5), (0.625, 9.5), (0.765, 9.5)]   # four on the facing, three on the cuff
+PAIRS = [(0.00, 11.0), (0.115, 11.0), (0.23, 11.0), (0.345, 11.0), (0.51, 9.5), (0.665, 9.5), (0.82, 9.5)]   # four on the facing, three on the cuff
 
 
 def pair_places(g):
@@ -844,50 +890,61 @@ def build_laces(g, holes, tops, seed):
         q = np.where((x < 0.5)[:, None], holes[(k0, s0)], holes[(k1, s1)])
         return P * w + (q - N * 1.2) * (1 - w), N
 
-    for k in range(4):                             # the bars, and the strands crossing under them to the next pair
-        P, N = strand(k, 1.0, k, -1.0, 3.4 + r, bow=float(rng.uniform(1.0, 3.2)))
-        pieces.append(cord(P, r, normals=N))
-        if k < 3:
-            for sg in (1.0, -1.0):
-                P, N = strand(k, sg, k + 1, -sg, 1.2 + r * (0.6 if sg > 0 else 1.2), bow=float(rng.uniform(-1.5, 1.5)))
-                pieces.append(cord(P, r, normals=N))
+    for k in range(4):                             # the bars, each slack in its own way: round over the tongue, no two parallel
+        P, N = strand(k, 1.0, k, -1.0, 2.2 + r + float(rng.uniform(0, 2.2)), bow=float(rng.uniform(-3.4, 2.6)))
+        pieces.append(cord(P, r * 1.15, normals=N))
     top = len(PAIRS) - 1
-    for k in range(3, top):                        # the crosses at the ankle and up the cuff
+    for k in (3,):                                 # a loose cross at the ankle, then bars up the cuff
         for sg in (1.0, -1.0):
-            P, N = strand(k, sg, k + 1, -sg, 3.0 + r + (2.8 * r * 0.7 if (sg > 0) == (k % 2 == 1) else 0.0), bow=float(rng.uniform(-2, 2)))
+            P, N = strand(k, sg, k + 1, -sg, 2.6 + r + (4.6 if (sg > 0) == (k % 2 == 1) else 0.0), bow=float(rng.uniform(-3.5, 3.5)))
             pieces.append(cord(P, r, normals=N))
-    # the bow: from the top pair to the knot, two loops and two ends falling down the lacing
-    Lk, hk = L[top] + 4.0, 7.5
-    K, Nk = g.across(np.array([Lk]), np.array([0.0]), hk)
+    for k in (4, 5):
+        P, N = strand(k, 1.0, k, -1.0, 3.0 + r, bow=float(rng.uniform(-3.0, 3.0)))
+        pieces.append(cord(P, r, normals=N))
+    # the bow, tied at the top pair: a knot, and from it a fan of long strands (two loops, two ends) hung nearly straight to
+    # the facings, standing off the ankle's hollow so that they throw shadows on the tongue
+    Lk, hk = L[top] + 3.0, 8.5
+    K, Nk = g.across(np.array([Lk]), np.array([float(rng.uniform(-2.5, 2.5))]), hk)
     K, Nk = K[0], Nk[0]
     for sg in (1.0, -1.0):
         x = np.linspace(0, 1, 16)
-        P, N = g.across(L[top] + (Lk - L[top]) * x, sg * A[top] * (1 - x), tops[top] * (1 - x) + r + (hk - r) * x ** 0.7)
+        P, N = g.across(L[top] + (Lk - L[top]) * x + 1.5 * np.sin(np.pi * x), sg * A[top] * (1 - x), tops[top] * (1 - x) + r + (hk - r) * x ** 0.7)
         P[0] = holes[(top, sg)]
         pieces.append(cord(P, r, normals=N))
     up = unit(g.across(np.array([Lk - 6.0]), np.array([0.0]))[0][0] - g.across(np.array([Lk + 6.0]), np.array([0.0]))[0][0])
     la = np.cross(up, Nk)
     th = np.linspace(0, 2 * np.pi, 34)
-    for k, (ra, rb, tw) in enumerate(((4.6, 3.6, 0.5), (3.8, 4.4, -0.7))):   # the knot: two wraps of the cord
+    for k, (ra, rb, tw) in enumerate(((4.8, 3.8, 0.5), (4.0, 4.6, -0.7), (3.2, 3.6, 1.4))):   # the knot: wraps of the cord
         d1, d2 = la * math.cos(tw) + up * math.sin(tw), -la * math.sin(tw) * 0.5 + up * math.cos(tw) * 0.8 + Nk * 0.55
         pieces.append(cord(K + np.cos(th)[:, None] * d1 * ra + np.sin(th)[:, None] * unit(d2) * rb * 0.9, r * 1.05))
-    span = L[1] - L[top]
-    for sg in (1.0, -1.0):                         # each loop hangs from the knot, out over the facing and back
-        dl, wd = float(rng.uniform(0.42, 0.58)), float(rng.uniform(7.0, 9.5))
-        u = np.linspace(0, 1, 64)
-        ph = 2 * np.pi * u
-        l = Lk + span * dl * 0.5 * (1 - np.cos(ph))
-        a = sg * (span * dl * 0.5 * (1 - np.cos(ph)) * float(rng.uniform(0.42, 0.55)) + wd * np.sin(ph) * 0.8)
-        lift = tops[top] + r * 2.4 + 2.5 * np.sin(np.pi * u) + (hk - tops[top] - 2.4 * r) * np.exp(-(np.minimum(u, 1 - u) / 0.08) ** 2)
-        P, N = g.across(l, a, lift)
+
+    def hang(l1, a1, lift1, wd, tight, n=44, loop=True, r=r * 0.92, turn=0.0):
+        """A loop (two legs `wd` apart at the widest) or an end from the knot to (l1, a1), `tight` of the way to the straight line."""
+        u = np.linspace(0, 1, n)
+        f = 0.5 * (1 - np.cos(2 * np.pi * u)) if loop else u
+        l, a = Lk + (l1 - Lk) * f, a1 * f + turn * np.sin(np.pi * f)
+        S0, N = g.across(l, a, 0.0)
+        E = g.across(np.array([l1]), np.array([a1]), lift1)[0][0]
+        edge = smoothstep(0.5 * g.gap(l) - 5.0, 0.5 * g.gap(l) + 2.0, np.abs(a))
+        base = (tops[3] + r * 1.6) * edge + (3.0 + r) * (1 - edge)
+        P = tight * (K + (E - K) * f[:, None]) + (1 - tight) * (S0 + N * np.maximum(base, hk * (1 - f) ** 3)[:, None])
+        side = unit(np.cross(unit(E - K), N))
+        if loop:
+            P = P + side * (wd * np.sin(2 * np.pi * u) * np.sqrt(np.maximum(f, 0)))[:, None]
+        else:
+            P = P + side * (wd * np.sin(2.6 * np.pi * u) * u)[:, None]
+        up_ = np.einsum("ij,ij->i", P - S0, N)
+        P = P + N * np.maximum(base - up_, 0)[:, None] * smoothstep(0.0, 0.12, f)[:, None]
         for k in range(3):
-            P[:, k] = gauss1d(P[:, k], 2.0)
-        pieces.append(cord(P, r * 0.95, normals=N))
-        u = np.linspace(0, 1, 34)                  # a free end
-        dl2, o2, w2 = float(rng.uniform(0.42, 0.62)), float(rng.uniform(8.0, 15.0)), float(rng.uniform(1.0, 2.0))
-        P, N = g.across(Lk + span * dl2 * u, -sg * (o2 * u ** 0.8 + w2 * np.sin(3.6 * u)), tops[top] + r * 1.7)
-        for k in range(3):
-            P[:, k] = gauss1d(P[:, k], 2.0)
-        pieces.append(cord(P, r * 0.95, normals=N))
-        pieces.append(cord(P[-1] + np.outer(np.linspace(-2, 14, 5), unit(P[-1] - P[-3])), r * 0.8))   # its aglet
+            P[:, k] = gauss1d(P[:, k], 1.6)
+        pieces.append(cord(P, r, normals=N))
+        return P
+
+    U = lambda a, b: float(rng.uniform(a, b))
+    for sg in (1.0, -1.0):
+        l1 = L[3] + (L[4] - L[3]) * U(-0.15, 0.45)
+        hang(l1, sg * (0.5 * float(g.gap(l1)) + U(-1, 5)), tops[3] + r * 1.4, U(2.6, 4.2), U(0.55, 0.75), turn=sg * U(-1, 3))
+        l2 = L[3] + (L[4] - L[3]) * U(-0.5, 0.8)
+        P = hang(l2, sg * (0.5 * float(g.gap(l2)) - U(4, 12)), tops[3] + r, U(0.8, 2.0), U(0.45, 0.7), n=30, loop=False, turn=sg * U(2, 6))
+        pieces.append(cord(P[-1] + np.outer(np.linspace(-2, 12, 5), unit(P[-1] - P[-3])), r * 0.8))   # its aglet
     return joined(pieces)

@@ -9,7 +9,8 @@ outside), on take 1's scan-transferred foot, sock and 297 mm last (scripts/stage
   --base: the body file (default cache/stages/base.blend; a development copy such as cache/stages/foot_dev.blend);
   --tag: the cache name (default boots).
 
-Round 14 (boots.md §14): the upper, sole and lacing are built by boots_form.py, piece by piece on an authored form. Here:
+The upper, sole and lacing are built by boots_form.py, piece by piece on an authored form (boots.md §14), and their wear is
+painted per vertex by boots_paint.py (§15). Here:
 the sock and the last (take 1's part 01, stages/foot/sock.py and last.py), the foot frame, the eyelets, strap, stitches
 and materials, the binding to the rig, the measurements and the renders.
 
@@ -30,6 +31,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import boots_form as BF  # noqa: E402
+import boots_paint as BP  # noqa: E402
 import common as C  # noqa: E402
 
 PART, TAG = "Boot", "boots"
@@ -40,19 +42,17 @@ STACK_HEEL, STACK_BALL, STACK_TOE = 46.0, 28.0, 27.0   # floor -> the sole's top
 SOCK_CLEAR = 4.2                                 # the form this far off the skin at least (sock 0.3 + its 2.2-3.0 + lining)
 COLLAR = {"tall": 20.0, "thick": 8.0}
 
-# the materials (apply_library): overrides on the library's recipes, and the wear this part places itself (placed_wear)
+# the materials (apply_library): overrides on the library's recipes, and the sides' dust (the wear is boots_paint's)
 DUST = {"amount": 1.3, "rough": 0.85, "thin": "#6a5a48", "thick": "#8d7b63"}      # the drawing's brown dirt
 LEATHER = {"albedo_hex": "#2d2620", "rough": 0.47, "rough_span": 0.26, "normal_strength": 0.45, "polish__rough": 0.32,
            "polish__coat": 0.16, "crease__albedo_add": 0.0, "scuff__cover": 0.03, "scuff__albedo_add": 0.02, "dust": DUST}
 TEXTILE = {"albedo_hex": "#1f1d1a", "rough": 0.88, "weave__crown_mm": 0.10, "dust": dict(DUST, amount=0.8, up_low=None, up_high=None, up_power=None)}
 TONGUE = {"albedo_hex": "#28231e", "rough": 0.70, "rough_span": 0.2, "normal_strength": 0.4, "polish__coat": 0.0, "dust": DUST}
 WALL = {"albedo_hex": "#242529", "rough": 0.42, "rough_range": (0.36, 0.50), "scuff__streak_cover": 0.015, "scuff__share": 0.18, "dust": DUST}
-EYELET = {"f0": (0.045, 0.043, 0.040), "rough": 0.5, "edge__f0": (0.30, 0.28, 0.25)}
+EYELET = {"f0": (0.120, 0.108, 0.090), "rough": 0.38, "edge__f0": (0.40, 0.36, 0.30)}
 TREAD = {"albedo_hex": "#1c1c1d", "dust": DUST}
-LACE = {"albedo_hex": "#25211d"}
-THREAD = {"albedo_hex": "#454038"}
-WORN = {"hex": "#65594a", "rough": 0.56, "noise_mm": 5.0, "lo": -0.35, "hi": 1.30, "amount": 0.92}
-SOIL = {"hex": "#4c4132", "rough": 0.88, "noise_mm": 9.0, "lo": -0.1, "hi": 0.9, "amount": 0.85}
+LACE = {"albedo_hex": "#332c24"}
+THREAD = {"albedo_hex": "#665b4a"}
 DUST_SIDE = {"L": 1.25, "R": 0.8}                # the left boot the dustier (Decision 3, Q7)
 CLAY = {"Upper": (0.36, 0.36, 0.37), "Stays": (0.40, 0.40, 0.41), "Tongue": (0.30, 0.30, 0.31),
         "Collar": (0.30, 0.30, 0.31), "Rand": (0.22, 0.22, 0.23), "Sole": (0.25, 0.25, 0.26),
@@ -325,13 +325,14 @@ def piece_object(name, parts, coll, mats, slot_of):
     UV.Real (metres, the grid's own arcs), the crease and edge attributes, sharp edges where a panel turns over, and is
     welded where the grid's ring closes."""
     import bmesh
-    V, F, M, d, sharp, slot, b = [], [], [], [], [], [], 0
+    V, F, M, d, sharp, slot, piece, b = [], [], [], [], [], [], [], 0
     for kind, p in parts:
         V.append(p["V"]), M.append(p["M"]), d.append(p["d"])
         F += [tuple(i + b for i in f) for f in p["F"]]
         slot += [slot_of(kind, p, k) for k in range(len(p["F"]))]
         sharp += [(i + b, j + b) for i, j in p["sharp"]]
         b += len(p["V"])
+        piece.append(np.full(len(p["V"]), float(list(BP.PIECE).index(p["name"]))))
     V, M, d = np.vstack(V), np.vstack(M), np.concatenate(d)
     ob = C.mesh_object(name, V, F, coll, mats=mats, face_mat=slot)
     me = ob.data
@@ -339,7 +340,7 @@ def piece_object(name, parts, coll, mats, slot_of):
         C.say(TAG, f"{name}: {len(F) - len(me.polygons)} faces dropped by validate")
     col = lambda n: M[:, 6 + BF.COLS.index(n)]
     vertex_uv(ob, np.column_stack([col("U"), col("V")]))
-    for n, x in (("crease", col("crease")), ("soil", col("soil")), ("edge_d", np.minimum(d, 60.0)), ("side_h", col("h")), ("along_s", col("s"))):
+    for n, x in (("crease", col("crease")), ("soil", col("soil")), ("crest", col("crest")), ("piece", np.concatenate(piece)), ("edge_d", np.minimum(d, 60.0)), ("side_h", col("h")), ("along_s", col("s"))):
         me.attributes.new(n, "FLOAT", "POINT").data.foreach_set("value", x.astype(np.float32))
     ev = np.empty(2 * len(me.edges), np.int64)
     me.edges.foreach_get("vertices", ev)
@@ -415,7 +416,7 @@ def build_eyelets(g, S, tops, coll, side):
     and {(pair, side): the lace's point}."""
     from lib import gear_hardware as GH
     L, A = BF.pair_places(g)
-    ey = GH.eyelet(flange_d=11.5, hole_d=6.0, proud=0.9, barrel_d=7.6)
+    ey = GH.eyelet(flange_d=12.5, hole_d=7.0, proud=1.3, barrel_d=8.4)
     out, holes = [], {}
     for k in range(len(L)):
         up = g.across(np.array([L[k] - 4.0]), np.array([0.0]))[0][0] - g.across(np.array([L[k] + 4.0]), np.array([0.0]))[0][0]
@@ -546,7 +547,7 @@ def build_stitches(rows, coll, side, extra):
     from lib import gn_stitches as GS
     p0, p1, n = BF.stitch_rows(rows)
     st = GS.Stitches.join([GS.Stitches(p0, p1, n)] + extra)
-    return GS.stitch_object(f"Boot.{side}.Stitches", st, part="Boot", radius=0.42, sink=0.05, bow=0.25, coll=coll, **THREAD), len(st)
+    return GS.stitch_object(f"Boot.{side}.Stitches", st, part="Boot", radius=0.50, sink=0.05, bow=0.25, coll=coll, **THREAD), len(st)
 
 
 # --------------------------------------------------------------------------- materials
@@ -639,41 +640,12 @@ def strip_uv(V):
     return (V - c) @ vt[:2].T * 0.001
 
 
-def placed_wear(mat, worn=None, soil=None):
-    """Spliced into a library material ahead of its grime and dust: the point attributes `worn` (turned edges, crests, the
-    toe) rub the finish through to a paler, rougher leather, `soil` (the foot of an edge, creases, over the welt) packs
-    dirt in; both broken by a noise so neither draws a line."""
-    from lib import mat_core as K, mat_catalogue as MC
-    nb = K.NodeBuilder(mat.node_tree)
-    if mat.node_tree.nodes.get("Boot.PlacedWear"):
-        return
-    first = next(n for n in mat.node_tree.nodes if n.type == "GROUP" and n.node_tree.name.startswith("MG.Weather."))
-    take = lambda k: (first.inputs[k].links[0].from_socket if first.inputs[k].links else
-                      (tuple(first.inputs[k].default_value)[:3] if k == "Base Color" else first.inputs[k].default_value))
-    col, r = take("Base Color"), take("Base Roughness")
-    lo, hi = K.NOISE_BANDS[3]
-    for key, w in (("worn", worn), ("soil", soil)):
-        if w is None:
-            continue
-        n = nb.map_range(nb.noise(nb.coords("Object"), 1000.0 / w["noise_mm"], detail=3.0), lo, hi, 0.0, 1.0)
-        m = nb.math("MULTIPLY", nb.math("MULTIPLY", nb.attr(key), nb.smoothstep(n, w["lo"], w["hi"])), w["amount"], clamp=True)
-        col = nb.mix(m, col, MC.hex_to_linear(w["hex"]))
-        r = nb.mix(m, r, w["rough"], kind="FLOAT")
-    mat.node_tree.links.new(col, first.inputs["Base Color"])
-    mat.node_tree.links.new(r, first.inputs["Base Roughness"])
-    nb.node("NodeFrame").name = "Boot.PlacedWear"
-
-
-def apply_library(built, side, g):
+def apply_library(built, side, g, edges):
     """Dark, oiled full-grain leather on every leather piece, a woven lining, a duller leather tongue, black rubber, the
-    lace; the dust zones and the placed wear. Returns the materials' names."""
+    lace; the dust zones, then the wear painted over them (boots_paint). Returns the materials' names."""
     from lib import materials as M
     ff = g.form.ff
     pts = lambda ob: np.array([tuple(v.co) for v in ob.data.vertices]) * 1000.0
-
-    def attr(ob, name, x):
-        a = ob.data.attributes.get(name) or ob.data.attributes.new(name, "FLOAT", "POINT")
-        a.data.foreach_set("value", np.broadcast_to(np.asarray(x, np.float32), (len(ob.data.vertices),)).copy())
 
     def zones(ob, P):
         s, h = ff.s_of(P), ff.h_of(P)
@@ -681,24 +653,15 @@ def apply_library(built, side, g):
                                       "quarters": 1.6 * smoothstep(80.0, 50.0, h)})
 
     def leather(ob, faces=None):
-        P = pts(ob)
-        s, t, h = ff.s_of(P), ff.t_of(P), ff.h_of(P)
-        n = len(P)
-        d = np.empty(n, np.float32)
-        ob.data.attributes["edge_d"].data.foreach_get("value", d)
-        toe = smoothstep(228.0, 268.0, s)
-        attr(ob, "worn", np.maximum(np.exp(-d / 1.3), 0.32 * toe))
-        attr(ob, "polish", np.maximum.reduce([0.8 * smoothstep(195.0, 225.0, s), 0.8 * smoothstep(60.0, 35.0, s) * smoothstep(125.0, 105.0, h),
-                                              np.full(n, 0.35)]))
-        placed_wear(M.assign(ob, "Leather.Boot.FullGrain", part="Boot", faces=faces, **LEATHER), WORN, SOIL)
-        zones(ob, P)
+        M.assign(ob, "Leather.Boot.FullGrain", part="Boot", faces=faces, **LEATHER)
+        zones(ob, pts(ob))
 
     up = built["Upper"]
     fm = np.empty(len(up.data.polygons), np.int32)
     up.data.polygons.foreach_get("material_index", fm)
     leather(up, np.nonzero(fm == 0)[0])
-    placed_wear(M.assign(up, "Cordura.500D.Black", part="Boot", faces=np.nonzero(fm == 1)[0], **TEXTILE), None, SOIL)
-    placed_wear(M.assign(up, "Leather.Boot.FullGrain", part="Boot", variant="Leather.Tongue", faces=np.nonzero(fm == 2)[0], **TONGUE), None, SOIL)
+    M.assign(up, "Cordura.500D.Black", part="Boot", faces=np.nonzero(fm == 1)[0], **TEXTILE)
+    M.assign(up, "Leather.Boot.FullGrain", part="Boot", variant="Leather.Tongue", faces=np.nonzero(fm == 2)[0], **TONGUE)
     leather(built["Stays"])
     for k in ("Tongue", "Collar"):
         ob = built[k]
@@ -706,22 +669,15 @@ def apply_library(built, side, g):
         M.assign(ob, "Cordura.500D.Black", part="Boot", **TEXTILE)
         M.wear_zones(ob, "boot.toe", {"collar_top": 1.0})
     ob = built["Rand"]
-    d = np.empty(len(ob.data.vertices), np.float32)
-    ob.data.attributes["edge_d"].data.foreach_get("value", d)
-    attr(ob, "worn", np.maximum(0.9 * np.exp(-d / 2.0), 0.22)), attr(ob, "soil", 0.0)
-    placed_wear(M.assign(ob, "Rubber.Rand.Black", part="Boot", variant="Rubber.Wall", **WALL), WORN, SOIL)
+    M.assign(ob, "Rubber.Rand.Black", part="Boot", variant="Rubber.Wall", **WALL)
     M.wear_zones(ob, "boot.toe", {"bumper_top": 1.0})
     so = built["Sole"]
     sm = np.empty(len(so.data.polygons), np.int32)
     so.data.polygons.foreach_get("material_index", sm)
-    P = pts(so)
-    over = P[:, 2] - ff.z_top(ff.s_of(P))
-    attr(so, "worn", 0.7 * smoothstep(-4.0, -1.0, over)), attr(so, "soil", 0.8 * np.maximum(smoothstep(-2.0, 1.0, over), smoothstep(-6.5, -4.6, over) * smoothstep(-3.4, -4.4, over)))
-    placed_wear(M.assign(so, "Rubber.Rand.Black", part="Boot", variant="Rubber.Wall", faces=np.nonzero(sm == 0)[0], **WALL), WORN, SOIL)
+    M.assign(so, "Rubber.Rand.Black", part="Boot", variant="Rubber.Wall", faces=np.nonzero(sm == 0)[0], **WALL)
     M.assign(so, "Rubber.Outsole.Black", part="Boot", faces=np.nonzero(sm == 1)[0], **TREAD)
     M.wear_zones(so, "boot.toe", {"quarters": 1.6})
     M.assign(built["Lugs"], "Rubber.Rand.Black", part="Boot", variant="Rubber.Wall", **WALL)
-    attr(built["Lugs"], "worn", 0.3), attr(built["Lugs"], "soil", 0.35)
     la = built["Laces"]
     vertex_uv(la, strip_uv(pts(la)))
     M.assign(la, "Lace.Nylon.Black", part="Boot", **LACE)
@@ -734,6 +690,8 @@ def apply_library(built, side, g):
         for i in range(len(ob.data.materials) - 1, -1, -1):      # the flat slots the library replaced
             if i not in used and i == len(ob.data.materials) - 1:
                 ob.data.materials.pop(index=i)
+    rand = BP.read(built["Rand"], "edge_d")
+    C.say(TAG, f"{side}: painted; the leather's mean linear colour {BP.apply(built, ff, side, DUST_SIDE[side], dict(edges, Rand=np.exp(-rand / 2.2)))}")
     return sorted({m.name for ob in built.values() for m in ob.data.materials if m})
 
 
@@ -929,6 +887,8 @@ def main():
         smooth = g.copy()                              # the unworn form: what the laces lie over
         BF.shape(g, side)
         parts, tops, info = BF.construct(g)
+        for k, (_, p) in parts.items():
+            p["name"] = k
         built, P_ = {}, f"Boot.{side}."
         slot = lambda kind, p, k: 0 if kind != "base" else (2 if k < len(p["tongue"]) and p["tongue"][k] else 1)
         built["Upper"] = piece_object(P_ + "Upper", [parts[k] for k in ("Lining", "Quarter", "Binding", "Counter", "Overlay", "Overlay2",
@@ -946,6 +906,8 @@ def main():
             built[k].data.set_sharp_from_angle(angle=math.radians(28.0))
         S_st = C_surface(built["Stays"])
         built["Eyelets"], holes = build_eyelets(g, S_st, tops, coll, side)
+        near = np.min([np.linalg.norm(BP.points(built["Stays"]) - q, axis=1) for q in holes.values()], axis=0)
+        BP.put(built["Stays"], "pit", smoothstep(4.6, 3.4, near))      # the dark inside the eyelets
         V, F = BF.build_laces(smooth, holes, tops, 7 if side == "L" else 19)
         built["Laces"] = C.mesh_object(P_ + "Laces", V, F, coll, mat=mats["Lace"])
         rows = [r for _, p in parts.values() for r in p["rows"]]
@@ -963,7 +925,7 @@ def main():
         bpy.data.objects.remove(cuff, do_unlink=True)
         built["Stitches"], n_st = build_stitches(rows, coll, side, kst)
         try:
-            say(f"{side}: library materials: {', '.join(apply_library(built, side, g))}")
+            say(f"{side}: library materials: {', '.join(apply_library(built, side, g, sole['edges']))}")
         except Exception as e:  # noqa: BLE001 - the flat colours stay on any library problem
             import traceback
             traceback.print_exc()
@@ -1022,7 +984,7 @@ def main():
     C.rest_pose(rig)
     say(json.dumps(meas, default=str))
     bpy.data.collections.remove(lcoll)
-    C.save_part(tag, coll, {"round": 14, "base": os.path.relpath(C.BASE_BLEND, C.PROJECT), "measure_mm": meas,
+    C.save_part(tag, coll, {"round": 15, "base": os.path.relpath(C.BASE_BLEND, C.PROJECT), "measure_mm": meas,
                             "posed_soles": floor, "clearance_rest": rest, "clearance_posed": posed, "pose": used,
                             "lasts": os.path.relpath(lasts_path, C.PROJECT), "seconds": round(time.perf_counter() - t0, 1)})
     if "--no-render" not in args:

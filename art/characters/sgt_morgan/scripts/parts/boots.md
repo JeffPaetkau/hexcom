@@ -580,3 +580,48 @@ these boots and trousers swapped in; no round was run.
 6. The trouser leg over the boot is a straight tube with a cut edge; the drawn one is bunched above the boot (the trousers').
    At the back of the right leg a small sliver of the boot shows through the hem.
 7. For the game export: the uppers are dense (above) and need a decimated version with the detail baked.
+
+## 15. Round 15 (2026-12-22): worn in (creases, edges, a sagging cuff, laces, painted wear)
+
+Brief: one still from the reference's camera in the hangar. Section 14's boots had the right proportions, sole and base colour but
+read as smooth, clean, moulded shapes. The form's outline (`CROWN`, `PLAN`, `SHAFT`), the sole's outline and the rim's size are unchanged.
+**The scale that matters:** the picture is 2.1 mm a pixel at the boots. A crease under about 4 mm deep, an edge under about
+2.5 mm wide or a 0.4 mm thread does not show; most first tries here were too small by half.
+
+**Form** (`boots_form.py`):
+- `shape()` rewritten on a vectorised `value_noise()`: six flex creases (four behind the toe cap's seam, 2.4 to 6 mm; two in the
+  cap, 2 to 3.6), five folds round the ankle and behind the heel (2.4 to 5.2), long slack folds in the cuff, knocks in the toe
+  cap that break its highlights. It leaves `crease` and a new `crest` for the paint. All of it fades out under the trousers' hem.
+- Panels: steps of about 1.4 mm between layers and wider turned edges (`turn` 1.4 to 1.7). **The cap must lie over the front overlay**
+  (`LIFT` toecap > overlay2), or its seam vanishes. The side overlays moved back so that they show as two lobes.
+- The cuff is a flap: its front edges flare 5.5 mm (`FLARE`, none above h 176), its closing wall is its own thickness
+  (`panel(thick=)`), its lower edge runs 8 to 18 higher and the quarter's scoop 8 lower, for the drawn dark hollow between them.
+- Facings 25 wide, scalloped a little, with the eyelets 11 from the edge; eyelets 12.5 / 7.0 in worn metal with a black hole (`pit`).
+- Laces: slack single bars, one loose cross at the ankle, and a bow at the top pair: a fan of two loops and two ends hung nearly
+  straight to the facings (`hang`), off the surface, so they cast shadows.
+- Sole: nicked welt, lugs with chunks out of their edges, the toe tab a rimmed, sharper trapezoid overhanging a set-back front block.
+
+**Wear** (`boots_paint.py`, new; replaces `placed_wear`): colour and roughness painted per vertex (`boot_paint`), spliced in after
+the library's dust, with fine noise, cavity darkening and a crackle bump. `PIECE` is each panel's shade, `AMT` the strengths:
+edges rubbed pale, dark dirt at the foot of edges and in folds, pale crests, scuffs on toe and heel, mud and dust low down.
+Mud and scuffs at twice these strengths read as camouflage. **`lib.materials.get()` rebuilding a tree drops the splice**
+(as it dropped round 14's): rebuild the boots after a library change.
+
+**Measured** (hangar crop, same lamps, both uppers inside one mask): linear mean Y 0.0456 before, 0.0454 now. Display values, drawn /
+before / now: right quarter 33 / 18 / 24, its spread 16 / 9 / 14; right sole wall 28 / 19 / 27, spread 24 / 9 / 13; left toe 66 / 78 / 67.
+Outsole 307.1 x 122.9, rim 212, posed lugs -1.4 / -1.6 as before. The uppers' rest clearance to the skin, 1st percentile, is
+1.9 / 2.3 mm (3.6): the valleys come closer to the foot. No clash report was run.
+
+**Renders:** `renders/boots/round15_ref_before_after.png` (reference, round 14, now; hangar light, rendered at 3x the frame),
+`renders/scene/boots_r15*.png` (the still from the shared caches).
+
+### Still wrong, for round 16
+1. The right boot's toe: one cool lamp still makes the brightest patch on the boot, on the cap's inner side. Creases and roughness
+   break it up, but the drawn cap has no such patch. Partly the lamp's.
+2. The quarter and counter are darker than drawn and their seams lack the thin blue-lit lines: the drawn side light is stronger.
+3. The facing is half hidden behind the bars on the right boot; the drawn one lies lower on the side, a clean strip with four holes.
+4. The drawn overlays are three upright ribs ahead of a pale-edged loop; ours are two nested lobes.
+5. The cuff's strap and buckle stay tidy webbing; the drawn one is a crumpled leather loop.
+6. The flex creases read on the quarter and the ankle more than across the vamp, where the cap and overlays cover them.
+7. The toe tab does not lean back, and the sole under it does not curl up into the drawn dark arch (the sole was left as it was).
+8. No speed hooks: the drawing shows eyelets on the cuff.
