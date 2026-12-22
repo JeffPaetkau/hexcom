@@ -15,8 +15,8 @@ if HERE not in sys.path:
 import ict
 NPZ = os.path.join(ict.WORK, "hair.npz")
 SEED = 7
-HP = dict(top_per_cm2=230, side_per_cm2=95, tuft_mm=8.5, len_top=(20, 33), len_side=(2.0, 9.0), lift=1.25, curl=(35, 115),
-          clump=.74, r_mm=.034, flyaway=.07)
+HP = dict(top_per_cm2=230, side_per_cm2=95, tuft_mm=6.8, len_top=(18, 30), len_side=(2.0, 9.0), lift=1.25, curl=(35, 115),
+          clump=.66, r_mm=.034, flyaway=.07)
 # the line on the profile picture between the clipped sides and the long top (picture pixels, front to back)
 LINE = [(500, 285), (560, 300), (640, 306), (760, 308), (880, 322), (980, 366), (1060, 430), (1110, 500)]
 
@@ -180,6 +180,8 @@ def make():
     gp, gn, gt = p[seeds], nn[seeds], top[seeds]
     gd = unit(flow(gp, gn, gt) * .8 + dr[seeds] * (1.0 * coh[seeds] * (seen[seeds] > .1))[:, None] + rng.normal(0, .28, (M, 3)))
     front = ss(-18, 30, gp[:, 2] - (S[:9409, 2].max() - 62)) * gt      # the fringe over the forehead
+    back_ = np.array([0.0, .75, -.55]) + rng.normal(0, .35, (M, 3))
+    gd = unit(gd * (1 - .8 * front[:, None]) + back_ * (.8 * front[:, None]))
     lift = HP["lift"] * (.8 + .4 * rng.random(M)) * (.45 + .55 * gt) * (1 + .55 * front)
     GL = (HP["len_top"][0] + (HP["len_top"][1] - HP["len_top"][0]) * rng.random(M) ** 1.2) / scale
     GL = GL * (.30 + .70 * gt) * (1 + .12 * front)
@@ -254,6 +256,47 @@ def make():
     csh = tint(cc[A_sh], .45) * np.exp(rng.normal(0, .3, int(A_sh.sum())))[:, None]
     clg = tint(cc[J_[isl]] * .5 + tc[gi[isl]] * .5, .35)
     to = lambda x: x @ A[:3] + A[3]
+    # ---- brows and stubble: short hairs where the skin map is dark, along the pictures' own strokes
+    im = B.lin(cv2.cvtColor(cv2.imread(os.path.join(B.TEX, "face_raw.png")), cv2.COLOR_BGR2RGB))
+    lm_ = im @ np.float32([.2126, .7152, .0722]); Sz = lm_.shape[0]
+    fine = cv2.GaussianBlur(lm_, (0, 0), Sz / 1600)
+    nf = 150000
+    ar = np.where((np.arange(len(T)) < len(TT)) & (T[:, 0] < 9409), np.linalg.norm(np.cross(b - a, c - a), axis=1), 0)
+    ar = np.where((ctr[:, 1] < ey + 32) & (ctr[:, 1] > ey - 118) & (np.abs(ctr[:, 0]) < 82), ar, 0)
+    t2 = rng.choice(len(T), nf, p=ar / ar.sum())
+    u2 = rng.random((nf, 2)); f2 = u2.sum(1) > 1; u2[f2] = 1 - u2[f2]
+    b2_ = np.c_[1 - u2.sum(1), u2]
+    pf, nfm = np.einsum("nk,nkj->nj", b2_, S[T[t2]]), unit(np.einsum("nk,nkj->nj", b2_, N[T[t2]]))
+    qf = np.einsum("nk,nkj->nj", b2_, uv[TT[t2]])
+    lf = G.sample(fine, qf * [Sz, -Sz] + [0, Sz])
+    yf, xf_ = pf[:, 1] - ey, np.abs(pf[:, 0])
+    is_brow = (yf > 5) & (yf < 28) & (xf_ < 58) & (lf < .115) & (qf[:, 0] < 1)
+    is_beard = (yf < -28) & (lf < .20) & (qf[:, 0] < 1) & (np.linalg.norm(pf - S[ict.LM68[62]], axis=1) > 0)
+    lips = (np.abs(yf - (S[ict.LM68[62], 1] - ey)) < 9) & (xf_ < 27)
+    is_beard &= ~lips
+    pk = np.where(is_brow, .62 * ss(.115, .05, lf), 0) + np.where(is_beard, .55 * ss(.21, .07, lf), 0)
+    kf_ = np.flatnonzero(rng.random(nf) < pk)
+    pf, nfm, yf, lf, br = pf[kf_], nfm[kf_], yf[kf_], lf[kf_], is_brow[kf_]
+    sf = np.where(pf[:, 0] >= 0, 1.0, -1.0); mir_ = np.c_[sf, np.ones((len(pf), 2))]
+    dfl = np.where(br[:, None], np.c_[sf * 1.0, np.where(np.abs(pf[:, 0]) < 20, .9, .12), -.35 * np.ones(len(pf))], np.c_[sf * .12, -np.ones(len(pf)), -.12 * np.ones(len(pf))])
+    dfl = unit(dfl - nfm * (dfl * nfm).sum(1, keepdims=True))
+    od = {}
+    hold = dict(ori)
+    for v in cams:
+        ori[v] = orientation(cv2.cvtColor(img[v], cv2.COLOR_RGB2GRAY).astype(np.float32), 3.0)
+    drf, cf, chf, sn = read(pf * mir_, nfm * mir_, sf)
+    ori.update(hold)
+    drf *= np.where((drf * dfl).sum(1) < 0, -1, 1)[:, None]
+    d0 = unit(dfl * .55 + drf * (chf * (sn > .2))[:, None] + rng.normal(0, .22, (len(pf), 3)))
+    d0 = unit(d0 - nfm * (d0 * nfm).sum(1, keepdims=True))
+    Lf = np.where(br, rng.uniform(4.0, 8.5, len(pf)), rng.uniform(.8, 2.3, len(pf))) / scale
+    lf_ = np.where(br, .16, .42)[:, None]
+    s6 = np.linspace(0, 1, 5)
+    fuzz = pf[:, None] + (d0 * (1 - lf_))[:, None] * (s6[None, :, None] * Lf[:, None, None]) + (nfm * lf_)[:, None] * ((s6 - .45 * s6 ** 2)[None, :, None] * Lf[:, None, None])
+    cfz = np.where(br[:, None], np.float32([.030, .020, .014]), np.float32([.062, .040, .027])) * np.exp(rng.normal(0, .35, len(pf)))[:, None]
+    grey = (~br) & (rng.random(len(pf)) < .10)
+    cfz[grey] = np.float32([.26, .23, .20])
+    print("brow hairs", int(br.sum()), "stubble", int((~br).sum()))
     # ---- lashes: strands drawn inside the model's own lash strips
     from scipy.interpolate import LinearNDInterpolator
     lash = []
@@ -284,7 +327,7 @@ def make():
                     lash.append(x_)
     lash = np.array(lash)
     np.savez(NPZ, short=to(short[A_sh]).astype(np.float32), long=to(long_[isl]).astype(np.float32), col_short=csh.astype(np.float32),
-             col_long=clg.astype(np.float32), lash=to(lash).astype(np.float32), guides=to(g).astype(np.float32), mean=mean)
+             col_long=clg.astype(np.float32), lash=to(lash).astype(np.float32), fuzz=to(fuzz).astype(np.float32), col_fuzz=cfz.astype(np.float32), fuzz_brow=br, guides=to(g).astype(np.float32), mean=mean)
     print("short", int(A_sh.sum()), "long", int(isl.sum()), "tufts", M, "lashes", len(lash), "mean colour", mean.round(3), round(time.time() - t0, 1), "s")
 
 
@@ -306,7 +349,7 @@ def curves(name, coll, pts, rad, mat, col=None):
     return ob
 
 
-def material(name, gain=.46, rough=.32):
+def material(name, gain=.6, rough=.42):
     import bpy
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -314,11 +357,11 @@ def material(name, gain=.46, rough=.32):
     a = t.nodes.new("ShaderNodeAttribute"); a.attribute_name = "tint"
     g = t.nodes.new("ShaderNodeVectorMath"); g.operation = "SCALE"; g.inputs[3].default_value = gain
     i = t.nodes.new("ShaderNodeHairInfo")
-    tip = t.nodes.new("ShaderNodeMapRange"); tip.inputs[1].default_value = .3; tip.inputs[3].default_value = .85; tip.inputs[4].default_value = 1.2
+    tip = t.nodes.new("ShaderNodeMapRange"); tip.inputs[1].default_value = .3; tip.inputs[3].default_value = .85; tip.inputs[4].default_value = 1.08
     s = t.nodes.new("ShaderNodeVectorMath"); s.operation = "SCALE"
     h = t.nodes.new("ShaderNodeBsdfHairPrincipled"); h.parametrization = "COLOR"
     h.inputs["Roughness"].default_value = rough; h.inputs["Radial Roughness"].default_value = .4
-    h.inputs["Random Roughness"].default_value = .2; h.inputs["Coat"].default_value = .05
+    h.inputs["Random Roughness"].default_value = .2; h.inputs["Coat"].default_value = 0.0; h.inputs["IOR"].default_value = 1.42
     o = t.nodes.new("ShaderNodeOutputMaterial")
     L = t.links.new
     L(a.outputs["Vector"], g.inputs[0]); L(g.outputs[0], s.inputs[0]); L(i.outputs["Intercept"], tip.inputs[0]); L(tip.outputs[0], s.inputs[3])
@@ -328,12 +371,15 @@ def material(name, gain=.46, rough=.32):
 
 def build(coll, head, info, prefix="ScanHead", xf=lambda p: p):
     Z = np.load(NPZ)
-    for k, r0, r1, gain in (("short", 1.1, .5, .7), ("long", 1.05, .45, .46)):
+    for k, r0, r1, gain in (("short", 1.1, .5, .8), ("long", 1.05, .45, .60)):
         m = material("Head.Mat.Hair." + k.title(), gain)
         K = Z[k].shape[1]
         rad = np.tile(np.linspace(r0, r1, K) * HP["r_mm"], (len(Z[k]), 1))
         rad[:, -1] *= .3
         curves(prefix + ".Hair." + k.title(), coll, xf(Z[k]), rad, m, Z["col_" + k])
+    m = material("Head.Mat.Hair.Fuzz", 1.0)
+    r_ = np.where(Z["fuzz_brow"], .036, .034)[:, None] * np.array([[1.0, .95, .8, .55, .15]])
+    curves(prefix + ".Fuzz", coll, xf(Z["fuzz"]), r_, m, Z["col_fuzz"])
     import scene as SC
     lm = SC.mat_simple("Lash", SC.lin("#1a120d"), .45)
     rad = np.tile(np.array([.05, .05, .045, .04, .03, .02, .006]), (len(Z["lash"]), 1))

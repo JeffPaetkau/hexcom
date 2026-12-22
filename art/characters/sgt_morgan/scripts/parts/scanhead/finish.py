@@ -8,8 +8,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ict, bake as B, fit as F
 
 
-TONE = np.float32([.86, .735, .665])            # measured on the hero crop: the drawing's skin is darker and warmer than R001's
-FLATTEN = .62                                   # how much of the pictures' own soft shade (sockets, nose side) is evened out
+TONE = np.float32([.82, .70, .635])            # measured on the hero crop: the drawing's skin is darker and warmer than R001's
+FLATTEN = .34                                   # how much of the pictures' own soft shade (sockets, nose side) is evened out
 
 
 def main():
@@ -105,9 +105,14 @@ def main():
             hairy = hairy * np.clip((pos[..., 1] - ey - 20) / 25 + (np.abs(pos[..., 0]) > 58), 0, 1)
             # beside the nose root light bounces between two walls of skin and comes out orange: paler skin there
             px, py = np.abs(pos[..., 0]), pos[..., 1] - ey
-            pit = np.exp(-((px - 17) / 9) ** 2 - ((py - 5) / 9) ** 2)[..., None] * .55
+            pit = np.exp(-((px - 17) / 9) ** 2 - ((py - 5) / 9) ** 2)[..., None] * .25
             gr = (out @ np.float32([.2126, .7152, .0722]))[..., None] * np.float32([1.12, .98, .9])
             out = out * (1 - pit) + gr * pit
+            # ear, neck and beard carry less of the drawing's warmth than the lit face does
+            cool = np.clip((ey - 62 - pos[..., 1]) / 25, 0, 1) * .30 + np.clip((np.abs(pos[..., 0]) - 70) / 8, 0, 1) * .34
+            cool = np.clip(cool, 0, .4)[..., None]
+            gr = (out @ np.float32([.2126, .7152, .0722]))[..., None] * np.float32([1.16, .97, .88])
+            out = out * (1 - cool) + gr * cool
         out = out * (TONE * (1 - hairy[..., None]) + np.float32([.8, .76, .72]) * hairy[..., None])
         s8 = lambda x: (np.clip(x, 0, 1) * 255 + .5).astype(np.uint8)
         cv2.imwrite(os.path.join(B.TEX, f"{name}_albedo.png"), cv2.cvtColor(s8(B.srgb(out)), cv2.COLOR_RGB2BGR))
@@ -117,6 +122,11 @@ def main():
         band = cv2.GaussianBlur(L, (0, 0), 1.2 * k) - cv2.GaussianBlur(L, (0, 0), 9 * k)
         wide = cv2.GaussianBlur(L, (0, 0), 6 * k) - cv2.GaussianBlur(L, (0, 0), 40 * k)
         h = np.clip(band * 1.0, -.35, .25) + np.clip(wide * .7, -.35, .25)
+        if name == "face":
+            L2 = np.log(np.maximum(cv2.GaussianBlur(tex @ np.float32([.2126, .7152, .0722]), (0, 0), 5 * k), 2e-3))
+            fold = cv2.GaussianBlur(L2, (0, 0), 10 * k) - cv2.GaussianBlur(L2, (0, 0), 75 * k)
+            bare_ = np.clip((np.exp(cv2.GaussianBlur(L2, (0, 0), 20 * k)) - .10) / .06, 0, 1)      # not brow, beard or hair
+            h = h + np.clip(fold, -.34, .18) * 1.5 * bare_
         h *= np.clip(cv2.GaussianBlur(w, (0, 0), 6 * k), 0, 1)
         cv2.imwrite(os.path.join(B.TEX, f"{name}_height.png"), (np.clip(.5 + h * (.8 if name == "face" else .4), 0, 1) * 65535).astype(np.uint16))
         prev.append(cv2.resize(s8(B.srgb(out)), (1300, 1300), interpolation=cv2.INTER_AREA))

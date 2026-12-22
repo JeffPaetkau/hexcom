@@ -15,7 +15,7 @@ for p in (HERE, SCRIPTS, os.path.join(SCRIPTS, "parts"), os.path.join(SCRIPTS, "
 import ict
 WORK, TEX = ict.WORK, os.path.join(ict.WORK, "tex")
 COLL = "Part.ScanHead"
-SKIN = dict(sss=.18, sss_scale=.001, sss_rgb=(2.6, 1.2, .8), rough=.50, spec=.45, bump_mm=.22, coat=.05)
+SKIN = dict(sss=.14, sss_scale=.001, sss_rgb=(2.0, 1.1, .8), rough=.52, spec=.42, bump_mm=.30, coat=.05)
 CUT_BELOW_EYES = 150.0                       # mm: the neck ends here, inside the gaiter
 
 
@@ -108,8 +108,8 @@ def mat_eye():
     pos = n("ShaderNodeAttribute", attribute_name="eye_co").outputs["Vector"]
     vein = n("ShaderNodeTexNoise", {"Vector": pos, "Scale": 1.1, "Detail": 6, "Distortion": 2.2}, noise_dimensions="3D").outputs[0]
     vein = n("ShaderNodeMapRange", {0: n.math("ABSOLUTE", n.math("SUBTRACT", vein, .5)), 1: 0, 2: .02, 3: 1, 4: 0}, clamp=True).outputs[0]
-    far = n("ShaderNodeMapRange", {0: r, 1: 6.5, 2: 12, 3: .12, 4: .75}, clamp=True).outputs[0]
-    base = n.mix(n("ShaderNodeMapRange", {0: r, 1: 7, 2: 12.5, 3: 0, 4: 1}, clamp=True).outputs[0], lin("#cfc6bd"), lin("#b48f82"))
+    far = n("ShaderNodeMapRange", {0: r, 1: 6.0, 2: 11, 3: .15, 4: .8}, clamp=True).outputs[0]
+    base = n.mix(n("ShaderNodeMapRange", {0: r, 1: 6.2, 2: 11, 3: 0, 4: 1}, clamp=True).outputs[0], lin("#9f938a"), lin("#7d5c54"))
     c = n.mix(n.math("MULTIPLY", vein, far), base, lin("#8e3a30"))
     white = n("ShaderNodeBsdfPrincipled", {"Base Color": c, "Roughness": .18, "Subsurface Weight": .12, "Subsurface Scale": .0012,
                                           "Subsurface Radius": (2, 1, .8), "Coat Weight": .7, "Coat Roughness": .04, "IOR": 1.38})
@@ -117,7 +117,7 @@ def mat_eye():
     gl = n("ShaderNodeBsdfGlossy", {"Color": (1, 1, 1, 1), "Roughness": .02})
     fr = n("ShaderNodeFresnel", {"IOR": 1.376}).outputs[0]
     cornea = n("ShaderNodeMixShader", {0: fr, 1: tr.outputs[0], 2: gl.outputs[0]})
-    k = n("ShaderNodeMapRange", {0: r, 1: 5.55, 2: 6.35, 3: 0, 4: 1}, clamp=True, interpolation_type="SMOOTHSTEP").outputs[0]
+    k = n("ShaderNodeMapRange", {0: r, 1: 4.95, 2: 5.5, 3: 0, 4: 1}, clamp=True, interpolation_type="SMOOTHSTEP").outputs[0]
     s = n("ShaderNodeMixShader", {0: k, 1: cornea.outputs[0], 2: white.outputs[0]})
     n("ShaderNodeOutputMaterial", {0: s.outputs[0]})
     out["sclera"] = m
@@ -126,9 +126,10 @@ def mat_eye():
     ang = n("ShaderNodeAttribute", attribute_name="eye_ang").outputs["Vector"]
     fib = n("ShaderNodeTexNoise", {"Vector": ang, "Scale": 9, "Detail": 5, "Roughness": .7}, noise_dimensions="3D").outputs[0]
     wob = n.math("ADD", r, n.math("MULTIPLY", n.math("SUBTRACT", fib, .5), 1.1))
-    c = n.ramp(n.math("DIVIDE", wob, 7.0), [(0.0, lin("#7d6a4c")), (.33, lin("#94845f")), (.50, lin("#85867a")), (.70, lin("#7b817e")), (.80, lin("#4a4f50")), (.90, lin("#1d1e20"))])
+    # R001: dark slate grey, a brown ring round the pupil, a soft dark rim (radii in the model's mm, 1.17 smaller than life)
+    c = n.ramp(n.math("DIVIDE", wob, 6.0), [(0.0, lin("#3a2818")), (.36, lin("#4a3622")), (.52, lin("#4b473c")), (.72, lin("#46483f")), (.82, lin("#292b27")), (.91, lin("#111110"))])
     c = n.mix(.55, c, n.ramp(fib, [(.3, (.35, .35, .35, 1)), (.7, (1.6, 1.6, 1.6, 1))]), "MULTIPLY")
-    pup = n("ShaderNodeMapRange", {0: r, 1: 1.75, 2: 1.95, 3: 1, 4: 0}, clamp=True).outputs[0]
+    pup = n("ShaderNodeMapRange", {0: r, 1: 1.85, 2: 2.05, 3: 1, 4: 0}, clamp=True).outputs[0]
     c = n.mix(pup, c, (.001, .001, .001, 1))
     b = n("ShaderNodeBsdfPrincipled", {"Base Color": c, "Roughness": .55, "Specular IOR Level": .25})
     n("ShaderNodeOutputMaterial", {0: b.outputs[0]})
@@ -285,7 +286,7 @@ def add_fill(w):
     """The light the drawing's face has in its shadows: a big, soft, slightly cool panel low in front."""
     import bpy
     from mathutils import Vector
-    l = bpy.data.lights.new("Scene.Light.F.Fill", "AREA"); l.energy = w; l.shape = "RECTANGLE"; l.size, l.size_y = 2.2, 1.4
+    l = bpy.data.lights.new("Scene.Light.F.Fill", "AREA"); l.energy = w; l.shape = "DISK"; l.size = 1.9
     l.color = (.86, .93, 1.0)
     o = bpy.data.objects.new(l.name, l); bpy.context.scene.collection.objects.link(o)
     o.location = (.7, -3.6, .9)

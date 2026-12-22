@@ -51,7 +51,7 @@ LIGHTS = {
     # 2026-12-22: the drawing's shadows are filled from low in front (eye sockets, under the jaw); without it the
     # sockets went black and every head round asked for it. Judged on the head and the whole figure.
     "Scene.Light.F.Fill": {"size": 1.75, "loc": (0.70, -3.60, 0.90), "target": (-0.05, -0.10, 1.60), "energy": 100.0,
-                           "temperature": None, "color": (0.86, 0.93, 1.00), "spread": 180.0, "group": "fill"},
+                           "temperature": None, "color": (0.86, 0.93, 1.00), "spread": 180.0, "group": "fill", "shape": "DISK"},
 }
 # §3.4 and §5.1 without joints, slabs or wear: the reflectance that gives contact shadows, boot reflections
 # and bounce. Albedo 0.12 is calibration's start value (D8), slightly cool.
@@ -147,7 +147,7 @@ def build_lights(scene):
     made = []
     for name, L in LIGHTS.items():
         data = bpy.data.lights.new(name, "AREA")
-        data.shape, data.size, data.energy = "SQUARE", L["size"], L["energy"]
+        data.shape, data.size, data.energy = L.get("shape", "SQUARE"), L["size"], L["energy"]
         data.spread = math.radians(L["spread"])
         data.use_shadow = True
         data.normalize = True

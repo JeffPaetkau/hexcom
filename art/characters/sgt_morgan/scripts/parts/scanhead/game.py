@@ -95,12 +95,12 @@ def make():
     for f in (37, 61, 97, 151):
         fib += np.sin(th * f + rng.random() * 6 + n1 * .5) / 4
     from numpy import interp
-    ramp = lambda rr: np.stack([interp(rr, [0, 2.2, 3.4, 4.8, 5.4, 5.9, 6.3], c_) for c_ in
-                                ([.20, .30, .235, .200, .070, .015, .02], [.145, .235, .240, .220, .080, .016, .02], [.075, .115, .190, .212, .085, .018, .02])], -1)
+    ramp = lambda rr: np.stack([interp(rr, [0, 2.1, 3.0, 4.2, 4.8, 5.3, 5.7], c_) for c_ in
+                                ([.070, .110, .115, .105, .035, .008, .01], [.038, .064, .108, .118, .040, .008, .01], [.018, .032, .088, .118, .042, .009, .01])], -1)
     iris = ramp(r + fib * .35) * (1 + .38 * fib)[..., None]
-    pup = np.clip((r - 1.75) / .2, 0, 1)[..., None]
+    pup = np.clip((r - 1.85) / .2, 0, 1)[..., None]
     iris = iris * pup + .0008 * (1 - pup)
-    scl = np.float32([.62, .55, .50]) * (1 - np.clip((r - 7) / 6, 0, 1))[..., None] + np.float32([.46, .28, .23]) * np.clip((r - 7) / 6, 0, 1)[..., None]
+    scl = np.float32([.48, .42, .375]) * (1 - np.clip((r - 7) / 6, 0, 1))[..., None] + np.float32([.30, .17, .145]) * np.clip((r - 7) / 6, 0, 1)[..., None]
     v = np.zeros((E, E), np.float32)
     for _ in range(46):
         t0 = rng.random() * 6.28; rr = 12.8; p = []
@@ -108,7 +108,7 @@ def make():
             p.append((int((rr * np.cos(t0) / 26 + .5) * E), int((.5 - rr * np.sin(t0) / 26) * E))); rr -= .35; t0 += rng.normal(0, .035)
         cv2.polylines(v, [np.array(p)], False, float(rng.uniform(.25, .8)), 1, cv2.LINE_AA)
     scl = scl * (1 - .55 * v[..., None] * np.float32([.4, 1, 1]))
-    k = np.clip((r - 5.7) / .75, 0, 1)[..., None]; k = k * k * (3 - 2 * k)
+    k = np.clip((r - 4.95) / .6, 0, 1)[..., None]; k = k * k * (3 - 2 * k)
     # the upper lid's own shade on the ball, which engines without good occlusion lack
     lid = 1 - .5 * np.clip((Y - 1.8) / 4.5, 0, 1)[..., None]
     put("eye.png", bgr((iris * (1 - k) + scl * k) * lid))
