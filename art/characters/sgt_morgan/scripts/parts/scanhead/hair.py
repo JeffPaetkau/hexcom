@@ -1,0 +1,319 @@
+"""Hair and lashes for the scan head, strand by strand, read off the pictures.
+
+  "$SGT_PYIMG" -I scripts/parts/scanhead/hair.py       placed.npz, tex/, R001 -> cache/scanhead/hair.npz
+  build(coll, head, info)                              in Blender: the Curves objects from hair.npz
+
+Where the hair grows is the skin map's own dark scalp; how long it is, which way each tuft runs and what colour it
+is come from the picture that sees that spot best (the left side's pictures serve his right side mirrored).
+"""
+import json, os, sys, time
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import ict
+NPZ = os.path.join(ict.WORK, "hair.npz")
+SEED = 7
+HP = dict(top_per_cm2=230, side_per_cm2=260, tuft_mm=7.5, len_top=(24, 38), len_side=(4.0, 9.0), lift=.95, curl=(35, 120),
+          clump=.80, r_mm=.034, flyaway=.05)
+# the line on the profile picture between the clipped sides and the long top (picture pixels, front to back)
+LINE = [(520, 330), (560, 345), (640, 352), (760, 362), (880, 402), (980, 470), (1060, 560), (1100, 640)]
+
+
+def ss(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def unit(v):
+    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
+
+
+def rot(v, k, a):
+    """Rodrigues: v about unit k by a (arrays)."""
+    c, s = np.cos(a)[..., None], np.sin(a)[..., None]
+    return v * c + np.cross(k, v) * s + k * (k * v).sum(-1, keepdims=True) * (1 - c)
+
+
+def orientation(gray, s=7.0):
+    """Dominant hair direction per pixel (angle of the strokes) and how sure it is."""
+    import cv2
+    g = cv2.GaussianBlur(gray, (0, 0), 1.4)
+    gx, gy = cv2.Sobel(g, cv2.CV_32F, 1, 0), cv2.Sobel(g, cv2.CV_32F, 0, 1)
+    a, b, c = (cv2.GaussianBlur(x, (0, 0), s) for x in (gx * gx, gy * gy, gx * gy))
+    th = .5 * np.arctan2(2 * c, a - b) + np.pi / 2
+    coh = np.sqrt((a - b) ** 2 + 4 * c * c) / (a + b + 1e-3)
+    return th, coh
+
+
+def make():
+    import cv2, geom as G, fit as F, bake as B
+    t0 = time.time()
+    rng = np.random.default_rng(SEED)
+    D = ict.load()
+    Z = np.load(os.path.join(ict.WORK, "placed.npz"))
+    P, W = Z["P"], Z["W"]
+    S = np.load(os.path.join(ict.WORK, "shape.npz"))["P"]
+    J = json.load(open(os.path.join(ict.WORK, "fit.json")))
+    info = json.load(open(os.path.join(ict.WORK, "placed.json")))
+    # model space -> world (similarity)
+    A = np.linalg.lstsq(np.c_[P[:11248], np.ones(11248)], W[:11248], rcond=None)[0]
+    scale = np.cbrt(abs(np.linalg.det(A[:3])))
+    cams = {v: G.Cam(**J["cams"][v]) for v in ("front", "tq", "prof")}
+    img = {v: F.picture(v) for v in cams}
+    man = {v: cv2.erode(F.mask_of(img[v]), np.ones((5, 5))) for v in cams}
+    ori = {v: orientation(cv2.cvtColor(img[v], cv2.COLOR_RGB2GRAY).astype(np.float32)) for v in cams}
+    soft = {v: B.lin(cv2.GaussianBlur(img[v], (0, 0), 2.2)) for v in cams}
+    fv, ft, uv = D["fv"], D["ft"], D["uv"]
+    T = np.concatenate([ict.tris(fv, ict.FACE), ict.tris(fv, ict.NECK)])
+    TT = []
+    for r in (ict.FACE, ict.NECK):
+        k = (fv[:, 0] >= r[0]) & (fv[:, 0] < r[1])
+        q = fv[k][:, 3] >= 0
+        TT.append(np.concatenate([ft[k][:, [0, 1, 2]], ft[k][q][:, [0, 2, 3]]]))
+    TT = np.concatenate(TT)
+    N = G.normals(S, T)
+    ey = (info["ball_R"][1] + info["ball_L"][1]) / 2
+    # candidate roots all over, then kept by the picture's own scalp
+    a, b, c = S[T[:, 0]], S[T[:, 1]], S[T[:, 2]]
+    area = np.linalg.norm(np.cross(b - a, c - a), axis=1) / 2 * scale ** 2 / 100          # cm2
+    ctr = (a + b + c) / 3
+    area = np.where(ctr[:, 1] > ey - 95, area, 0)
+    n = int(area.sum() * max(HP["top_per_cm2"], HP["side_per_cm2"]))
+    ti = rng.choice(len(T), n, p=area / area.sum())
+    u = rng.random((n, 2)); f = u.sum(1) > 1; u[f] = 1 - u[f]
+    bc = np.c_[1 - u.sum(1), u]
+    p = np.einsum("nk,nkj->nj", bc, S[T[ti]]); nn = unit(np.einsum("nk,nkj->nj", bc, N[T[ti]]))
+    q = np.einsum("nk,nkj->nj", bc, uv[TT[ti]])
+    tile = np.floor(q[:, 0]).astype(int)
+    lum = np.zeros(n)
+    for t, name in ((0, "face"), (1, "neck")):
+        im = B.lin(cv2.cvtColor(cv2.imread(os.path.join(B.TEX, name + "_albedo.png")), cv2.COLOR_BGR2RGB)) @ np.float32([.2126, .7152, .0722])
+        im = cv2.GaussianBlur(im, (0, 0), im.shape[0] / 4096 * 16)
+        k = tile == t
+        lum[k] = G.sample(im, (q[k] - [t, 0]) * [im.shape[1], -im.shape[0]] + [0, im.shape[0]])
+    # seen from his left: x mirrored where needed
+    side = np.where(p[:, 0] >= 0, 1.0, -1.0)
+    pm, nm = p * np.c_[side, np.ones((n, 2))], nn * np.c_[side, np.ones((n, 2))]
+    pp = cams["prof"].project(pm)[0]
+    lx, ly = np.array(LINE, float).T
+    over = np.interp(pp[:, 0], lx, ly) - pp[:, 1]                    # px above the clipper line (+ = long)
+    over = np.where(np.abs(p[:, 0]) < 38, np.maximum(over, 60 * ss(38, 20, np.abs(p[:, 0])) - 200 * (p[:, 2] < -60) * (p[:, 1] < ey + 30)), over)
+    top = ss(-12, 48, over)
+    y, z = p[:, 1] - ey, p[:, 2]
+    zear = S[ict.LM68[0], 2]                                        # the ear's front
+    ok = (lum < .115) & ((y > 34 + 10 * ss(20, 50, np.abs(p[:, 0]))) | ((z < zear + 26) & (y > -12)) | (z < zear - 38))
+    ok &= ~((z > zear - 30) & (z < zear + 8) & (np.abs(p[:, 0]) > 74) & (y < 26) & (y > -60))     # not on the ear itself
+    ok &= y > -92
+    dens = np.where(top > .5, HP["top_per_cm2"], HP["side_per_cm2"]) / max(HP["top_per_cm2"], HP["side_per_cm2"])
+    dens = dens * ss(.115, .06, lum) ** .6
+    ok &= rng.random(n) < dens
+    i = np.flatnonzero(ok)
+    p, nn, pm, nm, side, top, y, z, over = (x[i] for x in (p, nn, pm, nm, side, top, y, z, over))
+    n = len(i)
+    print("roots", n, "long", int((top > .5).sum()), "scalp cm2", round(float(area.sum())), round(time.time() - t0, 1), "s")
+
+    def read(P_, N_, sd):
+        """Direction (3D tangent, undirected) and colour of the hair at points, from the picture that faces them."""
+        m = len(P_)
+        best, dirn, col, coh = np.full(m, -1.0), np.zeros((m, 3)), np.zeros((m, 3)), np.zeros(m)
+        for v in cams:
+            c_ = cams[v]
+            xy, _ = c_.project(P_ + N_ * 5)
+            d = unit(c_.eye - P_)
+            f_ = (N_ * d).sum(1) + (.1 if v == "prof" else .05 if v == "tq" else 0)
+            xi = np.clip(xy.astype(int), 0, 1253)
+            f_ = np.where(man[v][xi[:, 1], xi[:, 0]] > 0, f_, -1)
+            g = f_ > best
+            th, ch = ori[v][0][xi[:, 1], xi[:, 0]], ori[v][1][xi[:, 1], xi[:, 0]]
+            e1 = unit(np.cross(N_, d)); e2 = np.cross(N_, e1)
+            x0 = c_.project(P_)[0]; j1 = c_.project(P_ + e1)[0] - x0; j2 = c_.project(P_ + e2)[0] - x0
+            det = j1[:, 0] * j2[:, 1] - j1[:, 1] * j2[:, 0]
+            det = np.where(np.abs(det) < 1e-3, 1e-3, det)
+            wx, wy = np.cos(th), np.sin(th)
+            al, be = (wx * j2[:, 1] - wy * j2[:, 0]) / det, (j1[:, 0] * wy - j1[:, 1] * wx) / det
+            t3 = unit(e1 * al[:, None] + e2 * be[:, None])
+            dirn[g], col[g], coh[g], best[g] = t3[g], soft[v][xi[:, 1], xi[:, 0]][g], ch[g], f_[g]
+        dirn[:, 0] *= sd
+        return dirn, col, coh, best
+
+    # the way hair lies: forward and down off a crown whorl behind the top
+    crown = np.array([6.0, ey + 88, S[:11248, 2].min() + 48])
+    def flow(P_, N_, t):
+        fwd = unit(P_ - crown)
+        base = fwd * np.array([.8, .5, 1.0]) + np.array([0, -.15, .1])
+        down = np.array([0, -1.0, 0.0]) + np.c_[np.zeros(len(P_)), np.zeros(len(P_)), np.where(P_[:, 2] > zear - 20, .35, -.25)]
+        d = base * t[:, None] + down * (1 - t[:, None])
+        return unit(d - N_ * (d * N_).sum(1, keepdims=True))
+
+    fl = flow(p, nn, top)
+    dr, col, coh, seen = read(pm, nm, side)
+    dr *= np.where((dr * fl).sum(1) < 0, -1, 1)[:, None]
+    K = 9
+    s_ = np.linspace(0, 1, K)
+    # ---- the clipped sides: short, straight, following the picture
+    L = HP["len_side"][0] + (HP["len_side"][1] - HP["len_side"][0]) * ss(-160, 0, over)
+    L = L * (.8 + .4 * rng.random(n)) * (.55 + .45 * ss(-88, -50, y))
+    d0 = unit(fl * .55 + dr * (.75 * coh * (seen > .15))[:, None] + rng.normal(0, .16, (n, 3)))
+    d0 = unit(d0 - nn * (d0 * nn).sum(1, keepdims=True))
+    li = (.38 + .22 * top)[:, None]
+    dirs = unit(d0[:, None] * (1 - li[:, None] + .35 * s_[None, :, None]) + nn[:, None] * (li[:, None] * (1.25 - .75 * s_[None, :, None])))
+    short = p[:, None] + np.concatenate([np.zeros((n, 1, 3)), np.cumsum((dirs[:, 1:] + dirs[:, :-1]) / 2, 1)], 1) / (K - 1) * L[:, None, None]
+    # ---- the long top: tufts
+    from scipy.spatial import cKDTree
+    J_ = np.flatnonzero(top > .02)
+    seeds, tr = [], rng.permutation(J_)
+    tree = None
+    r = HP["tuft_mm"]
+    grid = {}
+    for k in tr:                                                   # Poisson discs
+        key = tuple((p[k] // r).astype(int))
+        near = [m for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1) for m in grid.get((key[0] + dx, key[1] + dy, key[2] + dz), ())]
+        if all(((p[m] - p[k]) ** 2).sum() > r * r for m in near):
+            grid.setdefault(key, []).append(k); seeds.append(k)
+    seeds = np.array(seeds); M = len(seeds)
+    gp, gn, gt = p[seeds], nn[seeds], top[seeds]
+    gd = unit(flow(gp, gn, gt) * .8 + dr[seeds] * (1.0 * coh[seeds] * (seen[seeds] > .1))[:, None] + rng.normal(0, .28, (M, 3)))
+    front = ss(-18, 30, gp[:, 2] - (S[:9409, 2].max() - 62)) * gt      # the fringe over the forehead
+    lift = HP["lift"] * (.75 + .5 * rng.random(M)) * (1 + .15 * front)
+    GL = (HP["len_top"][0] + (HP["len_top"][1] - HP["len_top"][0]) * rng.random(M) ** 1.2) / scale
+    GL = GL * (.42 + .58 * gt) * (1 + .12 * front)
+    e0 = unit(gd + gn * lift[:, None])
+    # each tuft curls over: about the axis across its run, tilted at random
+    ax = unit(np.cross(gn, gd) + rng.normal(0, .38, (M, 3)))
+    curl = np.radians(HP["curl"][0] + (HP["curl"][1] - HP["curl"][0]) * rng.random(M)) * (.55 + .45 * gt)
+    wave = rng.normal(0, .35, M)
+    Kt = 14
+    st = np.linspace(0, 1, Kt)
+    g = np.zeros((M, Kt, 3)); g[:, 0] = gp
+    d = e0.copy()
+    for k in range(1, Kt):
+        d = unit(rot(d, ax, curl / (Kt - 1) * (.5 + 1.0 * st[k])) + np.cross(gn, gd) * (wave * np.cos(st[k] * 5) / Kt * 1.6)[:, None])
+        g[:, k] = g[:, k - 1] + d * (GL / (Kt - 1))[:, None]
+    # keep tufts off the skull
+    sk = cKDTree(S[:11248]); Nn = N[:11248]
+    for _ in range(3):
+        dist, j = sk.query(g.reshape(-1, 3))
+        h = ((g.reshape(-1, 3) - S[j]) * Nn[j]).sum(1)
+        need = np.tile(np.minimum(1.2 + 7 * st, 5.0), M)
+        g += (Nn[j] * np.clip(need - h, 0, 6)[:, None]).reshape(M, Kt, 3) * np.minimum(st * 4, 1)[None, :, None]
+    # strands of the top join their nearest tufts
+    dist, jn = cKDTree(gp).query(p[J_], k=3)
+    pick = np.where(rng.random(len(J_)) < .82, 0, np.where(rng.random(len(J_)) < .7, 1, 2))
+    gi = jn[np.arange(len(J_)), pick]
+    ln = np.clip(rng.normal(.95, .13, len(J_)), .55, 1.2)
+    fly = rng.random(len(J_)) < HP["flyaway"]
+    cl = np.where(fly, .25, np.clip(rng.normal(HP["clump"], .12, len(J_)), .3, .97))
+    off = p[J_] - gp[gi]
+    kf = np.clip(st[None] * ln[:, None], 0, 1) * (Kt - 1)
+    k0 = np.minimum(kf.astype(int), Kt - 2); w = (kf - k0)[..., None]
+    gg = g[gi]
+    path = np.take_along_axis(gg, k0[..., None], 1) * (1 - w) + np.take_along_axis(gg, k0[..., None] + 1, 1) * w
+    keep = 1 - cl[:, None] * ss(0, .85, st)[None]
+    nz = rng.normal(0, 1, (len(J_), 3, 3))
+    wob = sum(nz[:, h_][:, None] * np.sin(st[None, :, None] * (3 + 3 * h_) + nz[:, h_, :1][:, None] * 9) / (h_ + 1) for h_ in range(3))
+    long_ = path + off[:, None] * keep[..., None] + wob * (st[None, :, None] ** 1.3) * np.where(fly, 2.4, .62)[:, None, None]
+    # ---- blend by the clipper line
+    b_ = top[J_]
+    isl = rng.random(len(J_)) < ss(.12, .7, b_)
+    A_sh = np.ones(n, bool); A_sh[J_[isl]] = False
+    # colour: the picture's, evened towards its mean so tufts keep their light and dark without baked light
+    mean = np.median(col[(seen > .3)], 0)
+    cc = np.where((seen > .15)[:, None], col, mean)
+    tc = cc[seeds]
+    def tint(c_, k_):
+        c_ = c_ * (1 - k_) + mean * k_
+        return np.clip(c_ * np.exp(rng.normal(0, .22, len(c_)))[:, None], .003, .4)
+    csh = tint(cc[A_sh], .35)
+    clg = tint(cc[J_[isl]] * .5 + tc[gi[isl]] * .5, .35)
+    to = lambda x: x @ A[:3] + A[3]
+    # ---- lashes: strands drawn inside the model's own lash strips
+    from scipy.interpolate import LinearNDInterpolator
+    lash = []
+    for nm, e in (("lash_L", "L"), ("lash_R", "R")):
+        a_, b2 = ict.RANGES[nm]
+        ball = np.array(info["ball_" + e])
+        k = np.flatnonzero((fv[:, 0] >= a_) & (fv[:, 0] < b2))
+        parts = np.split(k, np.flatnonzero(np.diff(fv[k, 0]) > 60) + 1) if False else [k[(fv[k, 0] - a_) // 114 == h_] for h_ in range(6)]
+        for q_ in parts:
+            v_ = fv[q_].ravel(); t_ = ft[q_].ravel(); g_ = v_ >= 0
+            U, X = uv[t_[g_]], P[v_[g_]]
+            r_ = np.linalg.norm(X - ball, axis=1)
+            cu, cv = np.corrcoef(U[:, 0], r_)[0, 1], np.corrcoef(U[:, 1], r_)[0, 1]
+            f_ = LinearNDInterpolator(U, X)
+            ax_ = 1 if abs(cv) > abs(cu) else 0
+            lo, hi = U.min(0), U.max(0)
+            sgn = cv if ax_ else cu
+            upper = X[:, 1].mean() > ball[1] - 2
+            m_ = 60 if upper else 26
+            base = lo[1 - ax_] + (hi - lo)[1 - ax_] * np.sort(rng.random(m_))
+            tt = np.linspace(.02, 1, 7)
+            for b0 in base:
+                q2 = np.zeros((7, 2))
+                q2[:, ax_] = (lo[ax_] + (hi - lo)[ax_] * tt * rng.uniform(.6, .95)) if sgn > 0 else (hi[ax_] - (hi - lo)[ax_] * tt * rng.uniform(.6, .95))
+                q2[:, 1 - ax_] = b0 + rng.normal(0, .012) * tt
+                x_ = f_(q2)
+                if np.isfinite(x_).all():
+                    lash.append(x_)
+    lash = np.array(lash)
+    np.savez(NPZ, short=to(short[A_sh]).astype(np.float32), long=to(long_[isl]).astype(np.float32), col_short=csh.astype(np.float32),
+             col_long=clg.astype(np.float32), lash=to(lash).astype(np.float32), guides=to(g).astype(np.float32), mean=mean)
+    print("short", int(A_sh.sum()), "long", int(isl.sum()), "tufts", M, "lashes", len(lash), "mean colour", mean.round(3), round(time.time() - t0, 1), "s")
+
+
+# ------------------------------------------------------------------------------------------------ Blender
+def curves(name, coll, pts, rad, mat, col=None):
+    import bpy
+    n, K = pts.shape[:2]
+    cu = bpy.data.hair_curves.new(name)
+    cu.add_curves([K] * n)
+    cu.attributes["position"].data.foreach_set("vector", (pts / 1000).astype(np.float32).ravel())
+    ra = cu.attributes.get("radius") or cu.attributes.new("radius", "FLOAT", "POINT")
+    ra.data.foreach_set("value", (rad / 1000).astype(np.float32).ravel())
+    if col is not None:
+        c = cu.attributes.new("tint", "FLOAT_VECTOR", "CURVE")
+        c.data.foreach_set("vector", col.astype(np.float32).ravel())
+    cu.materials.append(mat)
+    ob = bpy.data.objects.new(name, cu)
+    coll.objects.link(ob)
+    return ob
+
+
+def material(name, gain=1.0, rough=.32):
+    import bpy
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    t = m.node_tree; t.nodes.clear()
+    a = t.nodes.new("ShaderNodeAttribute"); a.attribute_name = "tint"
+    g = t.nodes.new("ShaderNodeVectorMath"); g.operation = "SCALE"; g.inputs[3].default_value = gain
+    i = t.nodes.new("ShaderNodeHairInfo")
+    tip = t.nodes.new("ShaderNodeMapRange"); tip.inputs[1].default_value = .3; tip.inputs[3].default_value = .85; tip.inputs[4].default_value = 1.35
+    s = t.nodes.new("ShaderNodeVectorMath"); s.operation = "SCALE"
+    h = t.nodes.new("ShaderNodeBsdfHairPrincipled"); h.parametrization = "COLOR"
+    h.inputs["Roughness"].default_value = rough; h.inputs["Radial Roughness"].default_value = .4
+    h.inputs["Random Roughness"].default_value = .2; h.inputs["Coat"].default_value = .05
+    o = t.nodes.new("ShaderNodeOutputMaterial")
+    L = t.links.new
+    L(a.outputs["Vector"], g.inputs[0]); L(g.outputs[0], s.inputs[0]); L(i.outputs["Intercept"], tip.inputs[0]); L(tip.outputs[0], s.inputs[3])
+    L(s.outputs[0], h.inputs["Color"]); L(i.outputs["Random"], h.inputs["Random"]); L(h.outputs[0], o.inputs[0])
+    return m
+
+
+def build(coll, head, info):
+    Z = np.load(NPZ)
+    m = material("ScanHead.Mat.Hair")
+    for k, r0, r1 in (("short", 1.0, .55), ("long", 1.05, .45)):
+        K = Z[k].shape[1]
+        rad = np.tile(np.linspace(r0, r1, K) * HP["r_mm"], (len(Z[k]), 1))
+        rad[:, -1] *= .3
+        curves("ScanHead.Hair." + k.title(), coll, Z[k], rad, m, Z["col_" + k])
+    import scene as SC
+    lm = SC.mat_simple("Lash", SC.lin("#1a120d"), .45)
+    rad = np.tile(np.array([.05, .05, .045, .04, .03, .02, .006]), (len(Z["lash"]), 1))
+    curves("ScanHead.Lashes", coll, Z["lash"], rad, lm)
+
+
+if __name__ == "__main__":
+    make()
+    sys.stdout.flush(); os._exit(0)
