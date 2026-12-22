@@ -68,6 +68,82 @@ def flow(a, b, m):
     return cv2.GaussianBlur(f, (0, 0), 2.0), ok
 
 
+# The same anatomical points on R001's profile and on the fitted model seen by the same camera, read by eye off a grid
+# (renders/scanhead/ear_marks.png: both cropped at (620, 470), 900 px for 270). Without them the outlines alone left the
+# modelled ear 13 mm behind the pictured one, and the projection printed a second ear on it (Jeff saw it, 2026-12-22).
+EAR = [((598, 222), (742, 240)), ((507, 108), (640, 135)), ((430, 78), (560, 92)), ((570, 170), (700, 188)), ((610, 290), (772, 295)), ((590, 400), (787, 415)), ((530, 540), (755, 530)),
+       ((430, 680), (650, 710)), ((320, 780), (520, 810)), ((215, 817), (370, 858)), ((140, 760), (245, 790)), ((175, 580), (352, 650)),
+       ((225, 600), (390, 692)), ((225, 490), (417, 530)), ((245, 400), (415, 470)), ((420, 150), (580, 208)), ((545, 265), (735, 268)),
+       ((290, 275), (460, 370)), ((300, 215), (485, 260)), ((385, 345), (560, 455)), ((430, 430), (610, 530)), ((400, 555), (565, 655)),
+       ((300, 565), (470, 660))]
+
+
+def ear_marks(P, T, cam):
+    """EAR's model-side points as places on the mesh: (triangle vertices, barycentrics)."""
+    m = np.array([e[1] for e in EAR], float) / 900 * 270 + [620, 470]
+    k = 4.0
+    c = G.Cam(cam.r, cam.t, cam.f * k, (cam.cx - 600) * k, (cam.cy - 450) * k, 1300, 1300)
+    tid, bc, _ = G.render(P, T, c)
+    q = ((m - [600, 450]) * k).astype(int)
+    ok = tid[q[:, 1], q[:, 0]] >= 0
+    return T[tid[q[:, 1], q[:, 0]]], bc[q[:, 1], q[:, 0]].astype(float), ok
+
+
+def ear_zone(P, cam, c=(735.0, 604.0)):
+    xy, z = cam.project(P[:NV])
+    r = np.linalg.norm((xy - np.array(c)) / [150, 175], axis=1)
+    side = np.clip((P[:NV, 0] - 34) / 24, 0, 1)
+    return xy, z, r, side * side * (3 - 2 * side)
+
+
+SWING = 3.0      # mm: the three-quarter picture puts the ear about 9 mm from where the profile does; the profile shows it square on
+
+
+def ear_warp(P, cam, mir, marks, tq, tq_edge):
+    """Settle the ear last: a thin-plate warp in the profile picture's plane that lays the mesh's own ear points on the
+    pictured ones, held still 60 mm away, then the ear swung out or in until the three-quarter view's outline agrees.
+    The same on his right side."""
+    from scipy.interpolate import RBFInterpolator
+    tt, bb, ok = marks
+    dst = (np.array([e[0] for e in EAR], float) / 900 * 270 + [620, 470])[ok]
+    # how far it stands off the head: the three-quarter outline between the ear's top and lobe
+    c = np.array([700.0, 604.0]); P = P.copy(); total = 0.0
+    for it in range(4):
+        xy, z, r, side = ear_zone(P, cam, c)
+        q, zq = tq.project(P[:NV])
+        e = tq_edge[(tq_edge[:, 0] > 850) & (tq_edge[:, 1] > 505) & (tq_edge[:, 1] < 690)]
+        ear = (r < .8) & (side > .5)
+        gap = []
+        for y in range(515, 685, 10):
+            m = ear & (np.abs(q[:, 1] - y) < 7)
+            j = np.abs(e[:, 1] - y) < 4
+            if m.any() and j.any():
+                gap.append(np.median(e[j, 0]) - q[m, 0].max())
+        g = float(np.median(gap))
+        jx = tq.f * (tq.R[0, 0] / zq.mean())
+        # only what stands proud of the skull swings; its root stays
+        root = np.percentile(P[:NV][ear, 0], 12)
+        w = np.clip((P[:NV, 0] - root) / 14, 0, 1) * np.clip((1.05 - r) / .25, 0, 1) * (side > 0)
+        step = float(np.clip(total + g / jx, -SWING, SWING) - total); total += step
+        dx = np.zeros((NV, 3)); dx[:, 0] = w * step
+        P[:NV] += dx + dx[mir] * [-1, 1, 1]
+    print("ear outline in the three-quarter view, px off", round(g, 2), "swung", round(total, 1), "mm")
+    for it in range(2):
+        src = cam.project(np.einsum("nk,nkj->nj", bb, P[tt]))[0][ok]
+        xy, z, r, side = ear_zone(P, cam, src.mean(0))
+        th = np.linspace(0, 2 * np.pi, 24, endpoint=False)
+        ring = src.mean(0) + np.stack([np.cos(th) * 185, np.sin(th) * 200], 1)
+        f = RBFInterpolator(np.r_[src, ring], np.r_[dst - src, np.zeros((24, 2))], kernel="thin_plate_spline", smoothing=1.0)
+        k = np.flatnonzero((r < 1.24) & (side > 0))
+        d = f(xy[k]) * (side[k] * np.clip((1.24 - r[k]) / .2, 0, 1))[:, None]
+        D3 = np.zeros((NV, 3))
+        D3[k] = (d[:, :1] * cam.R[0] + d[:, 1:] * cam.R[1]) * (z[k] / cam.f)[:, None]
+        P[:NV] += D3 + D3[mir] * [-1, 1, 1]
+    src = cam.project(np.einsum("nk,nkj->nj", bb, P[tt]))[0][ok]
+    print("ear marks, px off", np.linalg.norm(src - dst, axis=1).mean().round(2), "moved up to", round(float(np.linalg.norm(D3, axis=1).max()), 1))
+    return P
+
+
 def lining(D, P, gap=1.3):
     """The nostrils' inner walls stay at least gap mm under the outer skin (the fit let one through)."""
     M = D["mean"].astype(float) * 10
@@ -80,8 +156,8 @@ def lining(D, P, gap=1.3):
     for yaw in (-85, -50, -20, 0, 20, 50, 85):
         for pit in (-35, 0):
             c = G.Cam([np.radians(-pit), np.radians(yaw), 0], [0, 0, 1500], 4200, 600, 600, 1200, 1200)
-            v, _, _ = visible(M[:9409], TF, c, Nm[:9409], .05)
-            seen[:9409] |= v
+            v, _, _ = visible(M, TF, c, Nm, .05)                  # all vertices: border faces use the neck's
+            seen |= v
     inner = near[~seen[near]]
     outer = near[seen[near]]
     P = P.copy()
@@ -117,9 +193,13 @@ def main():
     img = {v: F.picture(v) for v in cams}
     lm = {v: G.landmarks(img[v]) for v in cams}
     edge = {v: F.edge_points(v, img[v]) for v in F.EDGES}
+    ey_ = edge["front"][:, 1]; edge["front"] = edge["front"][ey_ > 730]
+    e_ = edge["tq"]; edge["tq"] = e_[~((e_[:, 0] > 850) & (e_[:, 1] < 720))]
     trees = {v: cKDTree(edge[v]) for v in edge}
     mean = D["mean"]
     mir = cKDTree(mean[:NV]).query(mean[:NV] * [-1, 1, 1])[1]
+    marks = ear_marks(P0, T, cams["prof"])
+    P = P0.copy()
     # Laplacian on edges of everything that deforms
     q = D["fv"][D["fv"][:, 0] < NV]
     e = np.concatenate([q[:, [0, 1]], q[:, [1, 2]]] + [np.stack([q[:, 2], np.where(q[:, 3] >= 0, q[:, 3], q[:, 0])], 1)] +
@@ -165,6 +245,7 @@ def main():
             x, y = np.clip(xy[:, 0].astype(int), 0, 1253), np.clip(xy[:, 1].astype(int), 0, 1253)
             g = v & ok[y, x] & (np.arange(NV) < 11248)
             g &= P[:NV, 1] < P0[:9409, 1].max() - 58          # below the hairline
+            g &= ~((ear_zone(P, cams["prof"])[2] < 1.0) & (P[:NV, 0] > 40))     # the ear is settled last, by its own marks
             i = np.flatnonzero(g)
             d = fl[y[i], x[i]]
             st[a + ">" + b] = (len(i), round(float(np.median(np.linalg.norm(d, axis=1))), 2))
@@ -250,6 +331,8 @@ def main():
             P[a[0]:a[1]] = P0[a[0]:a[1]] + (P[sk[0]:sk[1]] - P0[sk[0]:sk[1]]).mean(0) * [1, 1, 0.5]
         print(it, st, "max move", round(float(np.linalg.norm(P - P0, axis=1).max()), 1), round(time.time() - t0, 1), "s", flush=True)
     P = lining(D, P)
+    full = F.edge_points("tq", img["tq"])
+    P = ear_warp(P, cams["prof"], mir, marks, cams["tq"], full)
     np.savez(os.path.join(ict.WORK, "shape.npz"), P=P, P0=P0, mir=mir)
     N = G.normals(P, T)
     rows = []

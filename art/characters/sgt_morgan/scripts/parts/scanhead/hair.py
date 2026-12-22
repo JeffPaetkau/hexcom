@@ -106,7 +106,7 @@ def make():
     blind = (z < zear - 60) & (y > -78)
     temple = (np.abs(p[:, 0]) > 56) & (y > 34) & (z < zear + 34)
     ok = ((lum < .115) | blind | temple) & ((y > 34 + 10 * ss(20, 50, np.abs(p[:, 0]))) | ((z < zear + 26) & (y > -12)) | (z < zear - 38))
-    ok &= ~((z > zear - 30) & (z < zear + 8) & (np.abs(p[:, 0]) > 74) & (y < 26) & (y > -60))     # not on the ear itself
+    ok &= ~((np.linalg.norm((pp - [730, 606]) / [84, 118], axis=1) < 1) & (np.abs(p[:, 0]) > 50))        # not on the ear
     ok &= y > -92
     dens = np.where(top > .3, HP["top_per_cm2"], HP["side_per_cm2"]) / max(HP["top_per_cm2"], HP["side_per_cm2"])
     dens = dens * np.where(blind, 1, np.where(temple, .8, ss(.115, .06, lum) ** .6))

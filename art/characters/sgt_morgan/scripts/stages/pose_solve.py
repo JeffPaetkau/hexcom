@@ -962,7 +962,7 @@ class Model:
                     lo[i], hi[i] = D(-6.0), D(60.0)
                 lo[i + 1], hi[i + 1] = D(-35.0), D(35.0)
             elif kind == "twist":
-                lo[i], hi[i] = D(-110.0), D(110.0)
+                lo[i], hi[i] = (D(-20.0), D(110.0)) if HOLD["on"] and n.endswith(".L") else (D(-110.0), D(110.0))
             elif kind == "gun":
                 lo[i:i + 3], hi[i:i + 3] = -0.6, 0.6
                 lo[i + 3:i + 6], hi[i + 3:i + 6] = -0.25, 0.25
@@ -1074,7 +1074,7 @@ HOLD = {
     "axis": (0.0, -0.62, -0.785), "axis_tol_deg": 28.0, "axis_sigma_deg": 2.5,
     # the arm-only placement (place_left_under): starts over the forearm's twist, the gun's surfaces off (the hand passes
     # through the handguard to get under it), then on
-    "twist_starts_deg": (-100.0, -50.0, 0.0, 50.0, 100.0), "aim_nfev": 60,
+    "twist_starts_deg": (20.0, 55.0, 90.0), "aim_nfev": 60,     # supination only: the other way round is no arm's
     "curl_starts": ((40.0, 60.0), (60.0, 80.0)),     # place_left_arm's finger starts (MCP, PIP) under the handguard
 }
 FINGER_BOUNDS = {1: (-35.0, 95.0), 2: (0.0, 110.0), 3: (0.0, 85.0)}

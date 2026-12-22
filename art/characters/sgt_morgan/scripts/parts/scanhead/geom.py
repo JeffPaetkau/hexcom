@@ -75,6 +75,8 @@ def raster(xy, z, T, w, h):
 
 
 def render(P, T, cam, attr=None, cull=False):
+    if T.max() >= len(P):
+        raise IndexError(f"triangle vertex {T.max()} of {len(P)}")    # numba does not check
     xy, z = cam.project(P)
     if cull:
         a, b, c = xy[T[:, 0]], xy[T[:, 1]], xy[T[:, 2]]

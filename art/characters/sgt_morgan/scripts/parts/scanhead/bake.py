@@ -126,12 +126,20 @@ def main():
             f = (nm * d).sum(1) / np.linalg.norm(d, axis=1)
             xi = np.clip(xy.astype(int), 1, 1252)
             see = (z < zbuf[v][xi[:, 1], xi[:, 0]] + 1.6) & (f > .12)
+            if v == "prof":                                      # just behind a nearer edge (the ear's rim over the scalp): the edge's own picture spills there
+                near = cv2.erode(np.where(zbuf[v] > 1e8, 1e8, zbuf[v]).astype(np.float32), np.ones((23, 23)))
+                see &= z < near[xi[:, 1], xi[:, 0]] + 9.0
             see &= (xy[:, 0] > 2) & (xy[:, 1] > 2) & (xy[:, 0] < 1252) & (xy[:, 1] < 1252)
             col = G.sample(L[v], xy, cv2.INTER_CUBIC).astype(np.float32)
             mn = G.sample(man[v].astype(np.float32), xy)
             shade = np.exp(np.clip((sh(nm)[:, 1:] @ light[v][1:]) - (sh(np.array([[0., 0, 1]]))[:, 1:] @ light[v][1:]), -.9, .35))
             col = np.maximum(col, 0) / (1 + .85 * (shade - 1))[:, None].astype(np.float32)
             wt = np.where(see & (mn > .9), np.clip(f - .12, 0, 1) ** 2.2, 0)
+            if v != "prof":                                      # the ear's picture is the profile's alone: the others put it elsewhere
+                pl = pm * np.c_[np.sign(pm[:, 0]), np.ones((len(pm), 2))]
+                e_ = cams["prof"].project(pl)[0]
+                r_ = np.linalg.norm((e_ - [732, 604]) / [92, 128], axis=1)
+                wt = wt * np.where(np.abs(pm[:, 0]) > 45, np.clip((r_ - .95) / .25, 0, 1), 1)
             C_, W_ = np.zeros((SS, SS, 3), np.float32), np.zeros((SS, SS), np.float32)
             C_[m] = col
             W_[m] = wt
