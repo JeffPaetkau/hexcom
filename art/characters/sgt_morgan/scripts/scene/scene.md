@@ -15,6 +15,9 @@ script; the .blend is an artifact. Left/Right are his own (his left is the viewe
 | `export_set.py` | `cache/scene/godot/hangar.glb` and `hangar.json` |
 | `godot_check.sh`, `godot_check.gd` | import both into a throwaway Godot project and photograph it from the hero camera: `renders/scene/godot_hero.png` |
 | `kit.py` | the mesh builder, the materials and the reusable props |
+| `hullform.py` | the dropship's form: rings traced off the reference in pixels, put in depth by the plane each lies in |
+| `ship.py` | the loft on those rings and everything laid on it |
+| `hull_check.py` | the hull in clay with the traced outline over it, beside the reference |
 | `labels.py` | the stencil and sticker atlas `cache/scene/tex/labels.png` (PIL; the build calls it when the atlas is missing) |
 | `soldier.py` | assembles him fresh from `cache/parts` into `cache/scene/soldier.blend`, and a light stand-in into `standin.blend` |
 | `render_scene.py` | puts both together and renders to `renders/scene/` |
@@ -35,7 +38,7 @@ take those parts from their `<part>_dev` cache while another agent is mid-round.
 Layout is written in **reference pixels plus a depth**: `fl(x, y)` casts a pixel onto the floor, `on_y(x, y, Y)` onto a
 vertical plane, `on_plane` onto a hull facet, all through the matched hero camera (`eval/camproj.py`, not changed). To move
 something, read its pixel off the reference and edit that line. Boxes chamfer with a second material (`<paint>.edge`, worn bare
-metal), which is what makes edges catch light. All repeated props share one mesh. 242 objects, 622 000 triangles.
+metal), which is what makes edges catch light. All repeated props share one mesh. 245 objects, 686 000 triangles.
 
 ## Layout (world metres, camera at (0, -4.5, 0.6) looking +Y)
 
@@ -47,21 +50,19 @@ metal), which is what makes edges catch light. All repeated props share one mesh
 | Rails (vests, garments, six rifles) | behind the benches | 2.0 to 2.06 high |
 | Pallet racks behind the menu | (-3.8, 5.9), (-4.1, 9.3), (-5.1, 3.0), (-7.5, 7.5) | 2.7 x 0.9 x 6.4 |
 | Portal columns behind his right shoulder | Y 7.4..12.8 | 11 m tall; the warm-lit wall shows through at px 547-575 |
-| Dropship | flank plane Y = 14.9 - 0.26 (X - 1.5), nose at X 1.5, tail beyond the frame | about 11 m long, 4.8 beam, belly 1.0-1.4, top 4.9 |
+| Dropship | axis yawed 33 degrees, tail nearer; widest line passes (6.05, 14.05); nose at (1.5, 19.6), tail beyond the frame | about 14 m long, 4.7 beam, belly 1.0-1.3, top 4.8 |
 | Ramp | foot (5.0, 11.5) to sill (6.6, 14.3) | 1 m wide, rises 1.80 at about 29 degrees |
 | Crates | along Y 12..13 under and beside the ship | 0.3 to 0.9 |
 | Red chest and grey cases | (3.5, 4.0) | 0.56 high |
-| Right wall, lit bay beyond the nose | Y 19..22 | |
-
-The ship lies slightly tail-nearer. The picture contradicts itself there (its knuckle line says tail farther, its frames and
-its ramp say tail nearer); the ramp and frames won, and the knuckle's descent is built as taper.
+| Right wall, lit bay beyond the nose | Y 22.6..25.4 | |
 
 ## Light
 
 **His lamps are not to be touched here**: Key, Cool, CheekCool, Fill, RimCool and RimWarm are solved against the reference (`lamp_fit.py`, `lamp_solve.py`).
 `SPREAD_GAIN` states every energy as if at 180 degrees of spread (Cycles brightens a narrowed area light).
 **Lamps for the set only** (`only_set=True`, light linking to the `Set` collection): BenchFill, FloorLeft, FarWall, MidFill, HeadWall, WarmCrates, Bracket.
-They give back what the set lost when his lamps were narrowed. `only_set="Ramp"` links RampTop and BayDown to the ramp alone, because
+`only_set="Ship"`, `"Gantry"`, `"Ramp"` and `"Right"` reach one collection: ShipEdge and BayIn, TopPanels, RampTop and BayDown, MidFill.
+They give back what the set lost when his lamps were narrowed. The ramp's two are linked because
 they used to wash the hull beside it. `Sheen0-4` are warm lamps behind him that make the pool on the floor; `Streak0-3` make the long lamp reflections. None has a fitting modelled.
 `ShipRim` stands behind the ship and draws its top edges.
 Haze is a depth fog from the mist pass plus soft additive cards (`Set.Glow`); bloom is the compositor's glare. AgX, Medium High Contrast, no further
@@ -91,9 +92,7 @@ glow, exposure and camera. Checked in Godot 4.7.2 with `godot_check.sh`: everyth
 
 ## Third pass: the still (2026-12-22)
 
-- **Ship**: the lofted hull is only the base. `armour(points, thickness, paint)` raises a plate over an outline given in reference pixels, `stud()` a slot,
-  vent or lamp, `rib()` a strut; all cast onto the hull with a BVH, so an outline read off the picture lands where it is drawn. The hatch is a stepped
-  collar with sloped walls and machinery inside. The knuckle was lowered to the belly line: with it higher the hatch broke over two facets.
+- **Ship**: rebuilt in the fourth pass, below.
 - **Ramp**: two open box trusses, inner rails in bolted lengths, dark treads between lit rungs, end lamps, its own collection `Set.Ramp`.
 - **Middle distance**: `cr(x0, x1, y0, y1, paint)` stands a crate on the floor line of its own pixels; `post()` does the same for poles and tanks.
 - **Between his legs**: the portal columns at px 717-866 now stop at px y 440-470, which his body hides, so the hazy far wall shows. From other
@@ -115,6 +114,33 @@ glow, exposure and camera. Checked in Godot 4.7.2 with `godot_check.sh`: everyth
 | floor right, 1000-1320 x 860-935 | 1.52 (1.43) | 1.32 (1.14) |
 | his cheek, 770-784 x 76-90, against still_05 | 1 | 1.005 |
 
+## Fourth pass: the ship's form (2026-12-22)
+
+`hullform.py` holds 11 rings of 9 points each (sky line, deck edge, shoulder, upper, waterline, lower, bilge, turn, keel) read off the reference on a
+pixel grid. One assumption turns them into a body: the frames are flat, square to an axis yawed 33 degrees and raked 21, tops toward the nose. A
+traced pixel's ray then meets its ring's plane at one point. Only the waterline point needs a depth, from the plan's taper. The sections come out rounded and
+agree with each other (belly 1.0 to 1.3 m up, crown 4.4 to 4.8), and the perspective of the sky line and the belly fits, which the older, nearly broadside ship did not.
+Near the frame's right edge the rays run along the ring planes, so the last good section is carried on from there. What the UNIT STATS panel hides is continued by eye.
+
+To change the shape edit `RINGS`, run `hull_check.py` both ways and compare `renders/scene/stage_20_hull_clay_outline.png` (bare) and
+`stage_21_hull_plates_outline.png` (plated). On the loft: `skin(u0, u1, v0, v1)` is a plate in loft coordinates, `armour(points)` one over a pixel outline,
+`rib(points)` a bent strut, `stud()` a slot, vent or lamp whose own centre lands on its pixel.
+
+| Region | still_07 | still_09 |
+|---|---|---|
+| between his legs | 1.08 (0.85) | 0.86 (0.76) |
+| benches | 1.13 (0.63) | 1.10 (0.86) |
+| floor left | 0.75 (1.06) | 0.73 (1.03) |
+| wall by his head | 0.97 (0.99) | 0.89 (0.88) |
+| wall by his chest | 1.20 (1.24) | 0.97 (1.03) |
+| hull, lit side | 1.18 (1.34) | 1.25 (1.28) |
+| hull top | 0.88 (0.76) | 1.00 (0.90) |
+| hull, lower aft | 1.62 (1.40) | 1.20 (1.08) |
+| ramp | 0.74 (1.05) | 0.87 (1.02) |
+| floor right | 1.32 (1.14) | 1.24 (0.99) |
+| top right | 0.89 (0.58) | 1.67 (0.83) |
+| his cheek against still_05 | 1.005 | 1.001 |
+
 ## Decisions
 
 - No haze volume: it costs too much on this card, and Godot has the same fog and glow controls.
@@ -123,11 +149,12 @@ glow, exposure and camera. Checked in Godot 4.7.2 with `godot_check.sh`: everyth
 
 ## Still wrong, or not done
 
-- Hull: still too bright on the lit side and lower aft, too dark on the very top; the drawn upper plates are paler and smoother.
-- Ramp: the inner rails lack the drawn bright glints, so the mean is low although the typical tone matches.
-- Benches: contrast is about twice the drawn one, dark gaps against bright edges.
-- Floor right of him: too bright and too warm, mostly from his own key lamp. The far joints are finer than drawn.
-- The far crates are cleaner and more alike than the drawn clutter; the tanks and stands barely read in the haze.
-- Top right: its median is 0.58 of the reference and it is less blue; the drawn panels there are pale blue-grey.
-- Helmets are rounder and glossier than drawn.
-- Godot, from the second pass: the upper rack too bright, the red chest far too dark, a visible spotlight edge on a column.
+- Hull lit side about a quarter too bright; the drawn plates are paler against darker slots, ours are more even. Its paint is bluer than drawn.
+- The loft bulges a little lower than the drawing behind the chin, about px 1270-1330; the landing gear hides most of it.
+- What lies under the UNIT STATS panel, the domes on the ship's back included, is invented.
+- Top right: a few panels are now too bright and the rest still dark (mean 1.67, median 0.83); the drawn ones are an even pale blue-grey.
+- The distance between his legs lost some light when the far wall moved back to clear the nose.
+- Floor right of him: the typical tone matches, the lamp streaks and the edge of the warm pool are still too bright.
+- The benches look a little flat through the haze card that lifts their gaps.
+- The far crates are tidier than the drawn clutter.
+- Godot, from the second pass, before the ship and the set-only lamps changed: the upper rack too bright, the red chest far too dark, a visible spotlight edge.

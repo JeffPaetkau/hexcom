@@ -15,7 +15,7 @@ for p in (HERE, SCR):
 from eval import camera, render as R, scene as S
 from lib import env
 CACHE = os.path.join(PROJECT, "cache", "scene"); OUT = os.path.join(PROJECT, "renders", "scene")
-FOG = {"start": 4.0, "depth": 36.0, "density": .026, "clear": 12.0, "colour": (.034, .045, .055)}   # per metre beyond `clear`
+FOG = {"start": 4.0, "depth": 36.0, "density": .026, "clear": 12.0, "colour": (.036, .045, .053)}   # per metre beyond `clear`
 FSTOP, EXPOSURE = 2.4, 0.0
 WORLD = (.0020, .0028, .0038)
 VIEWS = {"hero": None, "side": ((-6.5, -4.2, 2.3), (1.6, 6.5, 1.3), 26), "high": ((9.5, -5.5, 6.8), (.5, 7.5, .8), 24), "bench": ((-.55, 1.3, 1.35), (-1.15, 3.9, 1.0), 50), "ship": ((1.5, 5.5, 1.7), (4.6, 14.5, 1.7), 40), "back": ((6.6, 8.6, 1.9), (-.6, -.4, 1.05), 28)}

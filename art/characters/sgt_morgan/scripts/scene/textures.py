@@ -122,7 +122,7 @@ def hull():
         if rng.random() < .35 and x1 - x0 > 260 and y1 - y0 > 180:                       # a hatch or a filler cap in the panel
             w, h = rng.uniform(.16, .4) * ppm, rng.uniform(.12, .26) * ppm; x, y = rng.uniform(x0 + 40, max(x0 + 41, x1 - w - 40)), rng.uniform(y0 + 40, max(y0 + 41, y1 - h - 40)); p = [int(v) for v in (x, y, x + w, y + h)]
             cv2.rectangle(ln, p[:2], p[2:], 1.0, 4, cv2.LINE_AA); tone[p[1]:p[3], p[0]:p[2]] *= rng.choice((.7, .88, 1.12)); [cv2.circle(rv, q, 4, 1.0, -1, cv2.LINE_AA) for q in ((p[0] + 12, p[1] + 12), (p[2] - 12, p[1] + 12), (p[0] + 12, p[3] - 12), (p[2] - 12, p[3] - 12))]
-    base = np.array([.118, .122, .130]); blot, mid, fine = N(2, 14, slope=1.3), N(12, 120), N(200, 900, slope=.3)
+    base = np.array([.150, .154, .162]); blot, mid, fine = N(2, 14, slope=1.3), N(12, 120), N(200, 900, slope=.3)
     c = np.tile(base, (H, W, 1)) * (tone * (1 + .16 * (blot - .5) + .14 * (mid - .5) + .10 * (fine - .5)))[..., None]
     # markings, under the wear
     im = Image.new("L", (W, H), 0); d = ImageDraw.Draw(im); red = Image.new("L", (W, H), 0); dd = ImageDraw.Draw(red)
@@ -137,12 +137,12 @@ def hull():
     src = ln * sm(N(8, 90, ay=.2), .55, .85); run = np.zeros_like(src); acc = np.zeros(W, np.float32)
     for i in range(2 * H): acc = acc * .9945 + src[i % H] * .05; run[i % H] = acc                       # carried down the sheet, wrapping once
     run = np.clip(cv2.GaussianBlur(run, (0, 0), 1.5) * 1.5, 0, 1) * sm(N(20, 300, ax=1.0, ay=12, slope=.5), .25, .75); c = lay(c, run * .75, SOOT * 1.6 + RUST * .15)
-    smear = sm(N(2, 40, ax=.10, slope=1.0), .66, .98); c = lay(c, smear * .5, SOOT * 2); c = lay(c, sm(blot * .5 + mid * .5, .60, .85) * .35, SOOT * 3)
+    smear = sm(N(2, 40, ax=.10, slope=1.0), .66, .98); c = lay(c, smear * .5, SOOT * 2); c = lay(c, sm(blot * .5 + mid * .5, .60, .85) * .20, SOOT * 3)
     # chips: thick along the lines, sparse elsewhere; scratches
     near = np.clip(cv2.GaussianBlur(ln, (0, 0), 14) * 5, 0, 1); isl = .65 * N(50, 330, slope=1.0) + .35 * N(260, 1000, slope=.7); lim = .83 - .24 * near - .10 * sm(N(3, 16), .55, .95); ch = sm(isl, lim, lim + .025)
     rim = np.clip(cv2.GaussianBlur(ch, (0, 0), 2.2) * 1.7, 0, 1) * (1 - ch); sc = strokes(H, W, 700, rng, (30, 330), 2, ang=(0.05, .5), curve=.3) * sm(N(3, 14), .4, .8)
     c = lay(c, rim * .6, SOOT * 2); c = lay(c, sc * .4, (.26, .265, .27)); c = lay(c, ch * .85, STEEL * 1.25); lite = np.roll(ln, 5, 0) * (1 - ln); c = lay(c, lite * .35, (.24, .245, .255)); c = lay(c, ln * .92, SOOT * .6); c = lay(c, rv * .55, SOOT * 2)
-    r = .47 + dr + .12 * (mid - .5) + .14 * run + .10 * smear - .08 * sc; r = r + (.36 - r) * ch; m = .12 + .7 * ch; hgt = -.006 * cv2.GaussianBlur(ln, (0, 0), 1.2) - .0012 * rv - .0005 * ch + .010 * N(4, 22, slope=1.5)
+    r = .55 + dr + .12 * (mid - .5) + .14 * run + .10 * smear - .08 * sc; r = r + (.36 - r) * ch; m = .12 + .7 * ch; hgt = -.006 * cv2.GaussianBlur(ln, (0, 0), 1.2) - .0012 * rv - .0005 * ch + .010 * N(4, 22, slope=1.5)
     save("hull", c, np.stack([1 - .5 * ln, np.clip(r, .1, 1), m], -1), normal(hgt, 1 / ppm), 2048)
     n = 512; q = .5 * noise(n, n, 4, 30, rng, slope=.9) + .5 * noise(n, n, 20, 160, rng, slope=.5); b = sm(q, .50, .58); e = np.tile(base * 1.1, (n, n, 1)); e = lay(e, np.clip(cv2.GaussianBlur(b, (0, 0), 2) * 1.5, 0, 1) * (1 - b) * .6, SOOT * 2); e = lay(e, b * .9, STEEL * 1.35)
     save("hull.edge", e, np.stack([np.ones((n, n)), .46 - .14 * b, .12 + .75 * b], -1), None, 256)
@@ -187,7 +187,7 @@ def floor():
         sweep = at(grid("sweep", 3, 120, slope=.9), 9.0, sx=.16, sy=1.0); det = at(g0, 2.4, .4); dh = at(h0, 2.4, .4)
         c = np.stack([.068 * (1 + warm), .069 * np.ones_like(X), .072 * (1 - warm)], -1) * (tone * det ** 1.2 * (.66 + .50 * mid + .24 * big) * (.94 + .12 * fine))[..., None]
         r = .285 + sr + .15 * (mid - .5) + .17 * (sweep - .5) + .06 * (fine - .5) + .10 * (1 - det)
-        c *= 1 - np.array([.26, .21, .13], np.float32) * sm(X, .15, .75)[..., None] * (1 - sm(Y, 2.6, 5.0))[..., None]           # the slabs on the viewer's right are darker and bluer
+        c *= 1 - np.array([.40, .34, .26], np.float32) * sm(X, .10, .65)[..., None] * (1 - sm(Y, 2.6, 5.0))[..., None]           # the slabs on the viewer's right are darker and bluer
         # wear lanes and drags polish; dust collects along the joints
         ln, wide = np.zeros((px, px), np.float32), np.zeros((px, px), np.float32)
         for s, k in seams: cv2.polylines(ln, [to(s)], False, 1.0, max(1, round({"edge": .062, "joint": .026, "grate": .17}[k] / mpp)), cv2.LINE_AA, 4); cv2.polylines(wide, [to(s)], False, 1.0, max(1, round(.10 / mpp)), cv2.LINE_AA, 4)

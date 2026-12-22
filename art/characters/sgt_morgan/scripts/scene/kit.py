@@ -35,13 +35,13 @@ LAMP = {   # emission colour (linear), strength: scene-linear radiance
     "L.dim":   ((1.00, .74, .46), .75),
     "L.slit":  ((1.00, .76, .50), .22),
     "L.teal":  ((.10, .55, .80), .4),
-    "L.visor": ((.10, .42, .95), .10),
+    "L.visor": ((.10, .42, .95), .05),
     "L.strip": ((.62, .82, 1.00), .55),
-    "L.rampb": ((.60, .82, 1.00), .55),
+    "L.rampb": ((.62, .82, 1.00), .9),
     "L.rampd": ((.64, .78, 1.00), .10),
     "L.rampw2": ((1.00, .84, .68), .40),
-    "L.ramp":  ((.66, .82, 1.00), .22),
-    "L.rampw": ((1.00, .86, .74), .10),
+    "L.ramp":  ((.66, .82, 1.00), .32),
+    "L.rampw": ((1.00, .86, .74), .20),
     "L.warmd": ((1.00, .74, .46), 1.6),
     "L.roof":  ((.60, .82, 1.00), 1.6),
     "L.bay":   ((.46, .70, .98), .17),
@@ -307,7 +307,7 @@ def case_a(w=.60, d=.50, h=.68, col="caseblue", seed=1):
     """Moulded transport case as drawn: a black core that shows through deep gaps, corner castings with fork slots, a lid, a handle well,
     a middle panel between two rods, a lower panel over a slotted sill, latches bridging the gaps."""
     b = MB(seed); rn = np.random.default_rng(seed); s = min(1.0, h / .60, w / .5)
-    b.box((0, 0, h / 2), (w - .075, d - .075, h - .04), "hullblack", .004)
+    b.box((0, 0, h / 2), (w - .075, d - .075, h - .04), "casedark", .004)
     p = .088 * s; hz = lambda a, c: ((a + c) / 2 * h, (c - a) * h)
     for sx in (-1, 1):
         for sy in (-1, 1):

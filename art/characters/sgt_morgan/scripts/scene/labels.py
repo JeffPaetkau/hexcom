@@ -8,7 +8,7 @@ def font(n):
         try: return ImageFont.truetype(f, n)
         except OSError: pass
     return ImageFont.load_default()
-W, K, G = (205, 208, 206, 255), (28, 30, 32, 255), (120, 124, 124, 215)
+W, K, G = (150, 153, 151, 255), (28, 30, 32, 255), (120, 124, 124, 215)
 def o(c, r): return c * S, r * S
 def text(c, r, s, n, col, dy=0):
     x, y = o(c, r); f = font(n); b = d.textbbox((0, 0), s, font=f); d.text((x + S / 2 - (b[2] + b[0]) / 2, y + S / 2 - (b[3] + b[1]) / 2 + dy), s, font=f, fill=col)
