@@ -114,6 +114,10 @@ def main():
             gr = (out @ np.float32([.2126, .7152, .0722]))[..., None] * np.float32([1.16, .97, .88])
             out = out * (1 - cool) + gr * cool
         out = out * (TONE * (1 - hairy[..., None]) + np.float32([.8, .76, .72]) * hairy[..., None])
+        # the clipped sides: the pictures' flat light leaves hair and scalp there twice as bright as the drawing's (measured in the
+        # hangar still, 2026-12-22), so he read as blond at the temples
+        side = np.clip((.26 - lo) / .10, 0, 1) * np.clip((np.abs(pos[..., 0]) - 52) / 10, 0, 1) * np.clip((pos[..., 1] - ey - 4) / 14, 0, 1) * m
+        out = out * (1 - .48 * cv2.GaussianBlur(side.astype(np.float32), (0, 0), S / 500))[..., None]
         s8 = lambda x: (np.clip(x, 0, 1) * 255 + .5).astype(np.uint8)
         cv2.imwrite(os.path.join(B.TEX, f"{name}_albedo.png"), cv2.cvtColor(s8(B.srgb(out)), cv2.COLOR_RGB2BGR))
         # relief: fine light and dark of the skin, in log luminance, between two scales; hairs count less than pores

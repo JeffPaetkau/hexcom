@@ -253,7 +253,8 @@ def make():
     def tint(c_, k_):
         c_ = c_ * (1 - k_) + mean * k_
         return np.clip(c_ * np.exp(rng.normal(0, .22, len(c_)))[:, None], .003, .4)
-    csh = tint(cc[A_sh], .45) * np.exp(rng.normal(0, .3, int(A_sh.sum())))[:, None]
+    # the drawing's clipped sides are darker than the pictures' flat light says (finish.py darkens the scalp under them too)
+    csh = .58 * tint(cc[A_sh], .7) * np.exp(rng.normal(0, .3, int(A_sh.sum())))[:, None]
     clg = tint(cc[J_[isl]] * .5 + tc[gi[isl]] * .5, .35)
     to = lambda x: x @ A[:3] + A[3]
     # ---- brows and stubble: short hairs where the skin map is dark, along the pictures' own strokes
