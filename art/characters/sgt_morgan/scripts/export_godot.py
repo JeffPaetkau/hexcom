@@ -92,6 +92,7 @@ PARTS = {
     "Belt": (["Part.Belt"], 1024, 8000),
     "Carbine": (["Part.Carbine"], 2048, 16000),
 }
+ONLY = set()                                                        # --parts: only these, for a quick test
 # No object of 300 or more triangles is decimated below this (straps, ladder locks, foam): see decimate().
 FLOOR_TRIS = 150
 DROP_PREFIX = ("Scene.", "Foot.", "Sock.", "Body.Eyebrows", "Body.Eyelashes")
@@ -135,13 +136,14 @@ def say(*a):
 
 def args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    o = {"stage": "all", "src": os.path.join(PROJECT, "cache", "assembled.blend"), "out": DEFAULT_OUT, "budget": 1.0, "mesh": MESH_BLEND}
+    o = {"stage": "all", "src": os.path.join(PROJECT, "cache", "assembled.blend"), "out": DEFAULT_OUT, "budget": 1.0, "mesh": MESH_BLEND, "parts": ""}
     i = 0
     while i < len(argv):
         k = argv[i].lstrip("-")
         o[k] = argv[i + 1]
         i += 2
     o["budget"] = float(o["budget"])
+    ONLY.update(p for p in o["parts"].split(",") if p)
     return o
 
 
@@ -288,6 +290,8 @@ def unwrap(objs):
     for o in objs:
         uv = o.data.uv_layers
         render = next((l.name for l in uv if l.active_render), None)
+        while len(uv) >= 8:                                      # Blender's limit; the render layer is never the last one made
+            uv.remove(uv[next(l.name for l in reversed(uv) if l.name != render)])
         bake = uv.new(name="Bake")
         uv.active = bake
         if render:
@@ -547,8 +551,8 @@ def game_material(part, base, orm):
 def join_part(part, objs, mat, rig):
     for o in objs:
         uv = o.data.uv_layers
-        for l in [l for l in uv if l.name != "Bake"]:
-            uv.remove(l)
+        for n in [l.name for l in uv if l.name != "Bake"]:      # by name: a removal moves the others in memory
+            uv.remove(uv[n])
         uv["Bake"].name = "UVMap"
         o.data.materials.clear()
         o.data.materials.append(mat)
@@ -579,6 +583,10 @@ def mesh_stage(src, budget):
     for part, objs in groups.items():
         if not objs:
             continue
+        if ONLY and part not in ONLY:                             # a quick test of some parts (--parts)
+            for o in objs:
+                bpy.data.objects.remove(o, do_unlink=True)
+            continue
         unwrap(objs)
         base, orm, stats = bake_part(part, objs, PARTS[part][1], notes)
         report["parts"][part].update(stats, texture=PARTS[part][1])
@@ -595,6 +603,8 @@ def mesh_stage(src, budget):
             if m.type == "ARMATURE":
                 m.object = rig
         report["parts"]["Head"] = {"objects": len(ready), "tris_after": tris(ready[0]), "texture": "its own (scanhead/game)"}
+    for o in [o for o in bpy.data.objects if o.name.startswith("High.")]:
+        bpy.data.objects.remove(o, do_unlink=True)
     for m in list(bpy.data.materials):
         if not m.name.startswith("Morgan.") and m.users == 0:
             bpy.data.materials.remove(m)

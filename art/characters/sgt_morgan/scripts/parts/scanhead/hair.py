@@ -99,7 +99,7 @@ def make():
     pp = cams["prof"].project(pm)[0]
     lx, ly = np.array(LINE, float).T
     over = np.interp(pp[:, 0], lx, ly) - pp[:, 1]                    # px above the clipper line (+ = long)
-    over = np.where(np.abs(p[:, 0]) < 38, np.maximum(over, 60 * ss(38, 20, np.abs(p[:, 0])) - 200 * (p[:, 2] < -60) * (p[:, 1] < ey + 30)), over)
+    over = np.where(np.abs(p[:, 0]) < 38, np.maximum(over, 60 * ss(38, 20, np.abs(p[:, 0])) - 200 * (p[:, 2] < S[ict.LM68[0], 2] - 15) * (p[:, 1] < ey + 34)), over)
     top = ss(-12, 48, over)
     y, z = p[:, 1] - ey, p[:, 2]
     zear = S[ict.LM68[0], 2]                                        # the ear's front
