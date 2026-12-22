@@ -11,10 +11,9 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import render_scene as RS
 BOX = (600, 0, 1000, 941)                                    # his part of the 1672 x 941 frame, y down
 # candidates beside the lamps build_hangar.py has: name -> position, target, size, watts, colour, spread
-TRY = {"KeyHard": ((-1.70, -2.00, 3.60), (0, 0, 1.25), .5, 260, (1.0, .92, .82), 130), "KeySide": ((-3.0, -1.10, 2.6), (0, 0, 1.15), .7, 260, (1.0, .90, .78), 110),
-       "KeyLow": ((-1.9, -3.2, 1.5), (0, 0, .7), .8, 150, (1.0, .88, .74), 90), "RimCool": ((2.6, 1.9, 2.9), (0, 0, 1.2), 1.0, 260, (.62, .81, 1.0), 110),
-       "RimWarm": ((-2.2, 2.2, 2.6), (0, 0, 1.1), .8, 200, (1.0, .80, .56), 110)}
-OURS = ("Key", "Cool", "CheekCool", "Fill")
+TRY = {"KeyMid": ((-1.90, -2.60, 2.75), (0, 0, 1.2), .8, 90, (1.0, .90, .78), 110),                 # the trousers agent's trial: reaches both legs
+       "KeyMidLow": ((-2.10, -2.60, 1.70), (0, 0, .75), .8, 60, (1.0, .90, .78), 100), "KeyHigh": ((-2.20, -1.90, 3.30), (0, 0, 1.2), .6, 90, (1.0, .90, .78), 110)}
+OURS = ("Key", "Cool", "CheekCool", "Fill", "RimCool", "RimWarm")
 
 
 def record(sc):

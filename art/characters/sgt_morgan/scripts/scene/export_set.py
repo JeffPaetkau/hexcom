@@ -38,7 +38,7 @@ def lights():
         L = o.data; M = np.array(o.matrix_world); d = -M[:3, 2]; e180 = L.energy * spread_gain(math.degrees(L.spread)); i = e180 / math.pi
         out.append({"name": o.name[4:], "type": "area", "size_m": [round(L.size, 3), round(L.size_y, 3)], "colour_linear": rn(L.color), "spread_deg": round(math.degrees(L.spread), 1), "power_w": round(L.energy, 3),
                     "on_axis_w_per_sr": round(i, 4), "godot": {"position": gd(o.matrix_world.translation), "direction": gd(d), "up": gd(M[:3, 1]), "light_energy": round(i / math.pi * next((k for p, k in TRIM.items() if o.name[4:].startswith(p)), 1.0), 4), "light_energy_physical": round(i / math.pi, 4), **node(o.name[4:], L)},
-                    "blender": {"position": rn(o.matrix_world.translation), "direction": rn(d)}, "cull_mask": 2 if o.name[4:] in ("Key", "Cool", "CheekCool", "Fill", "RimCool", "RimWarm") else 3, "on": "him" if o.name[4:] in ("Key", "Cool", "CheekCool", "Fill", "RimCool", "RimWarm") else "floor reflections" if o.name[4:].startswith(("Sheen", "Streak")) else "set"})
+                    "blender": {"position": rn(o.matrix_world.translation), "direction": rn(d)}, "cull_mask": 2 if o.name[4:] in ("Key", "Cool", "CheekCool", "Fill", "RimCool", "RimWarm", "KeyHigh", "KeyLow") else 3, "on": "him" if o.name[4:] in ("Key", "Cool", "CheekCool", "Fill", "RimCool", "RimWarm", "KeyHigh", "KeyLow") else "floor reflections" if o.name[4:].startswith(("Sheen", "Streak")) else "set"})
     return out
 
 
