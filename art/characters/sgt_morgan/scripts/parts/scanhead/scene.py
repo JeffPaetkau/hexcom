@@ -15,7 +15,7 @@ for p in (HERE, SCRIPTS, os.path.join(SCRIPTS, "parts"), os.path.join(SCRIPTS, "
 import ict
 WORK, TEX = ict.WORK, os.path.join(ict.WORK, "tex")
 COLL = "Part.ScanHead"
-SKIN = dict(sss=.22, sss_scale=.0011, sss_rgb=(3.6, 1.25, .65), rough=.50, spec=.42, bump_mm=.16, coat=.06)
+SKIN = dict(sss=.18, sss_scale=.001, sss_rgb=(2.6, 1.2, .8), rough=.50, spec=.45, bump_mm=.22, coat=.05)
 CUT_BELOW_EYES = 150.0                       # mm: the neck ends here, inside the gaiter
 
 
@@ -87,7 +87,7 @@ def mat_skin(tile):
     dark = n("ShaderNodeMapRange", {0: bw, 1: .05, 2: .22, 3: 1.0, 4: 0.0}, clamp=True).outputs[0]
     oil = n("ShaderNodeAttribute", attribute_name="oil").outputs["Fac"]
     r = n.math("ADD", P["rough"], n.math("MULTIPLY", dark, .16))
-    r = n.math("SUBTRACT", r, n.math("MULTIPLY", oil, .15))
+    r = n.math("SUBTRACT", r, n.math("MULTIPLY", oil, .10))
     r = n.math("ADD", r, n.math("MULTIPLY", n.math("SUBTRACT", h, .5), -.25))
     bump = n("ShaderNodeBump", {"Height": h, "Distance": P["bump_mm"] / 1000, "Strength": 1.0}).outputs[0]
     b = n("ShaderNodeBsdfPrincipled", {"Base Color": col, "Roughness": r, "Normal": bump, "IOR": 1.42,
@@ -126,7 +126,7 @@ def mat_eye():
     ang = n("ShaderNodeAttribute", attribute_name="eye_ang").outputs["Vector"]
     fib = n("ShaderNodeTexNoise", {"Vector": ang, "Scale": 9, "Detail": 5, "Roughness": .7}, noise_dimensions="3D").outputs[0]
     wob = n.math("ADD", r, n.math("MULTIPLY", n.math("SUBTRACT", fib, .5), 1.1))
-    c = n.ramp(n.math("DIVIDE", wob, 7.0), [(0.0, lin("#6d5a3c")), (.33, lin("#7b6a49")), (.50, lin("#6f7263")), (.70, lin("#66706a")), (.80, lin("#3c423f")), (.90, lin("#191a19"))])
+    c = n.ramp(n.math("DIVIDE", wob, 7.0), [(0.0, lin("#7d6a4c")), (.33, lin("#94845f")), (.50, lin("#85867a")), (.70, lin("#7b817e")), (.80, lin("#4a4f50")), (.90, lin("#1d1e20"))])
     c = n.mix(.55, c, n.ramp(fib, [(.3, (.35, .35, .35, 1)), (.7, (1.6, 1.6, 1.6, 1))]), "MULTIPLY")
     pup = n("ShaderNodeMapRange", {0: r, 1: 1.75, 2: 1.95, 3: 1, 4: 0}, clamp=True).outputs[0]
     c = n.mix(pup, c, (.001, .001, .001, 1))
@@ -203,7 +203,7 @@ def build(coll_name=COLL, hair=True):
     # the shoulders of the scan model are not wanted: only the neck's own column goes down into the gaiter
     axis = np.array([0.0, P[ict.NECK[0]:ict.NECK[1], 2].mean()])
     c = np.where(fv[..., None] >= 0, P[np.maximum(fv, 0)], 0).sum(1) / (fv >= 0).sum(1)[:, None]
-    wide = (c[:, 1] < eye_y - 122) & (np.hypot(c[:, 0], (c[:, 2] - axis[1]) * .8) > 66)
+    wide = (c[:, 1] < eye_y - 122) & (np.hypot(c[:, 0], (c[:, 2] - axis[1]) * .8) > np.where(c[:, 1] < eye_y - 132, 58, 66))
     k = np.flatnonzero(skin & ~low & ~wide)
     tile = np.floor(uv[ft[k, 0], 0]).astype(int)
     head, used = mesh("ScanHead.Skin", coll, W, fv, ft, uv, [mat_skin("face"), mat_skin("neck")], np.clip(tile, 0, 1), k)
@@ -265,7 +265,7 @@ def replace_old():
 
 
 # ------------------------------------------------------------------------------------------------ looking
-VIEWS = {"head": ([715, 30, 885, 200], 5), "eyes": ([762, 62, 852, 92], 16), "mouth": ([765, 90, 850, 150], 14), "full": ([560, 20, 1010, 921], 1.6)}
+VIEWS = {"head": ([715, 30, 885, 200], 5), "eyes": ([762, 62, 852, 92], 16), "side": ([742, 34, 802, 94], 14), "mouth": ([765, 90, 850, 150], 14), "full": ([560, 20, 1010, 921], 1.6)}
 
 
 def turn_cam(name, az, el=2, dist=1.15, lens=85, target=None):
@@ -280,6 +280,17 @@ def turn_cam(name, az, el=2, dist=1.15, lens=85, target=None):
     return o
 
 
+def add_fill(w):
+    """The light the drawing's face has in its shadows: a big, soft, slightly cool panel low in front."""
+    import bpy
+    from mathutils import Vector
+    l = bpy.data.lights.new("Scene.Light.F.Fill", "AREA"); l.energy = w; l.shape = "RECTANGLE"; l.size, l.size_y = 2.2, 1.4
+    l.color = (.86, .93, 1.0)
+    o = bpy.data.objects.new(l.name, l); bpy.context.scene.collection.objects.link(o)
+    o.location = (.7, -3.6, .9)
+    o.rotation_euler = (Vector((-.05, -.1, 1.6)) - o.location).to_track_quat("-Z", "Y").to_euler()
+
+
 def look(argv):
     import bpy
     from eval import camera, grade as GR, render as R, scene as S
@@ -288,6 +299,7 @@ def look(argv):
     ap.add_argument("--views", default="head")
     ap.add_argument("--samples", type=int, default=64)
     ap.add_argument("--no-hair", action="store_true")
+    ap.add_argument("--fill", type=float, default=0.0, help="watts of a soft low frontal fill, for testing")
     a = ap.parse_args(argv)
     out = os.path.abspath(a.out); os.makedirs(out, exist_ok=True)
     t0 = time.time()
@@ -298,11 +310,16 @@ def look(argv):
         HR.build(coll, head, info)
     print("[scan] built", round(time.time() - t0, 1), "s, body vertices hidden", n, flush=True)
     sc = bpy.context.scene
+    if a.fill:
+        add_fill(a.fill)
     reg = camera.load_registry()
     hero = sc.camera
     jobs = []
     for v in a.views.split(","):
-        if v == "turn":
+        if v.startswith("t:"):
+            e = np.array(info["ball_world"]).mean(0) / 1000 - [0, 0, .01]
+            jobs.append(("turn_" + v[2:], dict(front=17, L=107, R=-73, back=197, tqL=62, tqR=-28)[v[2:]]))
+        elif v == "turn":
             e = np.array(info["ball_world"]).mean(0) / 1000 - [0, 0, .03]
             jobs += [(f"turn_{k}", az) for k, az in (("front", 17), ("L", 107), ("R", -73), ("back", 197), ("tqL", 62), ("tqR", -28))]
         else:

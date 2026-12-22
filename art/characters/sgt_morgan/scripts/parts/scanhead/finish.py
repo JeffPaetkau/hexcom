@@ -8,6 +8,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ict, bake as B, fit as F
 
 
+TONE = np.float32([.86, .735, .665])            # measured on the hero crop: the drawing's skin is darker and warmer than R001's
+FLATTEN = .62                                   # how much of the pictures' own soft shade (sockets, nose side) is evened out
+
+
 def main():
     Z = np.load(os.path.join(ict.WORK, "bake.npz"))
     P = np.load(os.path.join(ict.WORK, "shape.npz"))["P"]
@@ -31,6 +35,35 @@ def main():
             g = np.where(low > 1e-4, np.clip(target / np.maximum(low, 1e-4), 1, 2.6), 1)
             g = cv2.GaussianBlur((1 + (g - 1) * under).astype(np.float32), (0, 0), S / 120)
             tex = tex * g[..., None]
+        if name == "face":
+            # even out the shade the pictures carry: brightness at a 9 mm scale, read off bare skin only (no brow, beard, hair)
+            l0 = tex @ np.float32([.2126, .7152, .0722])
+            med = cv2.GaussianBlur(l0 * w, (0, 0), S / 500) / np.maximum(cv2.GaussianBlur(w, (0, 0), S / 500), 1e-3)
+            bare = (w > 0) & (pos[..., 1] < ey + 60) & (pos[..., 1] > ey - 42) & (np.abs(pos[..., 0]) < 64) & (med > .075)
+            brow = (pos[..., 1] > ey + 9) & (med < .16)
+            bare = cv2.erode((bare & ~brow).astype(np.uint8), np.ones((5, 5)), iterations=3).astype(np.float32)
+            sg = S / 75
+            bw = cv2.GaussianBlur(bare, (0, 0), sg)
+            low = cv2.GaussianBlur(l0 * bare, (0, 0), sg) / np.maximum(bw, 1e-4)
+            t0 = float(np.median(low[bare > 0]))
+            g = np.exp(FLATTEN * np.clip(np.log(t0 / np.maximum(low, 1e-3)), -.35, 1.0))
+            g = 1 + (g - 1) * np.clip(bw * 4, 0, 1)
+            sat = np.clip((g - 1) * .35, 0, .3)[..., None]          # shaded skin is also redder: pull it back
+            tex = tex * g[..., None]
+            tex = tex * (1 - sat) + (tex @ np.float32([.2126, .7152, .0722]))[..., None] * sat * np.float32([1.18, .97, .86])
+            # the blind pit under the chin: the throat's own stubble from just below, matched to its surroundings
+            pit = (~(w > 0)) & m & (np.abs(pos[..., 0]) < 30) & (pos[..., 1] < ey - 85) & (pos[..., 1] > ey - 125)
+            if pit.any():
+                yy = np.flatnonzero(pit.any(1)); h = yy[-1] - yy[0] + 1
+                sh = int(h * 1.12)
+                src = np.roll(tex, -sh, 0); sw = np.roll(w, -sh, 0)
+                a = cv2.GaussianBlur(cv2.dilate(pit.astype(np.uint8), np.ones((9, 9)), iterations=3).astype(np.float32), (0, 0), 8) * (sw > 0)
+                f0 = B.pull(tex, w)
+                ls = cv2.GaussianBlur(src, (0, 0), 30)
+                det = src / np.maximum(ls, 1e-3)
+                dk = f0 * np.clip(det, .35, 1.8)
+                tex = np.where((w > 0)[..., None], tex * (1 - a[..., None]) + dk * a[..., None], dk).astype(np.float32)
+                w = np.maximum(w, (a > .3).astype(np.float32))
         fill = B.pull(tex, w)
         a = cv2.GaussianBlur(w, (0, 0), S / 1400)[..., None] * (w > 0)[..., None]
         out = np.where(m[..., None], tex * a + fill * (1 - a), fill).astype(np.float32)
@@ -39,6 +72,17 @@ def main():
             low = pos[..., 1] < ey - 150
             t = np.clip((ey - 140 - pos[..., 1]) / 20, 0, 1)[..., None] * (1 - w[..., None])
             out = np.where(m[..., None], out * (1 - t) + skin * .95 * t, out).astype(np.float32)
+        # the drawing's tone goes on skin; hair keeps the photograph's own brown
+        lo = cv2.GaussianBlur(out @ np.float32([.2126, .7152, .0722]), (0, 0), S / 700)
+        hairy = np.clip((.17 - lo) / .10, 0, 1)
+        if name == "face":
+            hairy = hairy * np.clip((pos[..., 1] - ey - 20) / 25 + (np.abs(pos[..., 0]) > 58), 0, 1)
+            # beside the nose root light bounces between two walls of skin and comes out orange: paler skin there
+            px, py = np.abs(pos[..., 0]), pos[..., 1] - ey
+            pit = np.exp(-((px - 17) / 9) ** 2 - ((py - 5) / 9) ** 2)[..., None] * .55
+            gr = (out @ np.float32([.2126, .7152, .0722]))[..., None] * np.float32([1.12, .98, .9])
+            out = out * (1 - pit) + gr * pit
+        out = out * (TONE * (1 - hairy[..., None]) + np.float32([.8, .76, .72]) * hairy[..., None])
         s8 = lambda x: (np.clip(x, 0, 1) * 255 + .5).astype(np.uint8)
         cv2.imwrite(os.path.join(B.TEX, f"{name}_albedo.png"), cv2.cvtColor(s8(B.srgb(out)), cv2.COLOR_RGB2BGR))
         # relief: fine light and dark of the skin, in log luminance, between two scales; hairs count less than pores

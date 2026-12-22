@@ -68,6 +68,36 @@ def flow(a, b, m):
     return cv2.GaussianBlur(f, (0, 0), 2.0), ok
 
 
+def lining(D, P, gap=1.3):
+    """The nostrils' inner walls stay at least gap mm under the outer skin (the fit let one through)."""
+    M = D["mean"].astype(float) * 10
+    TF = ict.tris(D["fv"], ict.FACE)
+    tip = M[ict.LM68[30]]
+    near = np.flatnonzero((np.abs(M[:9409, 0]) < 26) & (np.abs(M[:9409, 1] - tip[1] + 4) < 24) & (M[:9409, 2] > tip[2] - 36))
+    # outer skin: what some direction in front, beside or above sees; the lining is seen from none of them
+    seen = np.zeros(len(M), bool)
+    Nm = G.normals(M, TF)
+    for yaw in (-85, -50, -20, 0, 20, 50, 85):
+        for pit in (-35, 0):
+            c = G.Cam([np.radians(-pit), np.radians(yaw), 0], [0, 0, 1500], 4200, 600, 600, 1200, 1200)
+            v, _, _ = visible(M[:9409], TF, c, Nm[:9409], .05)
+            seen[:9409] |= v
+    inner = near[~seen[near]]
+    outer = near[seen[near]]
+    P = P.copy()
+    moved = 0
+    for _ in range(4):
+        N = G.normals(P, TF)
+        d, j = cKDTree(P[outer]).query(P[inner], k=4)
+        o, no = P[outer[j]], N[outer[j]]
+        s = ((P[inner][:, None] - o) * no).sum(2).max(1)
+        push = np.where(d[:, 0] < 7, np.clip(s + gap, 0, 3), 0)
+        P[inner] -= no.mean(1) / np.linalg.norm(no.mean(1), axis=1, keepdims=True) * push[:, None]
+        moved = max(moved, float(push.max()))
+    print("nostril lining", len(inner), "vertices, pushed in at most", round(moved, 2), "mm")
+    return P
+
+
 def main():
     t0 = time.time()
     D = ict.load()
@@ -219,6 +249,7 @@ def main():
         for a, b_, sk in ((ict.EYE_L, "L", ict.SOCKET_L), (ict.EYE_R, "R", ict.SOCKET_R)):   # eyeballs move with their sockets' mean
             P[a[0]:a[1]] = P0[a[0]:a[1]] + (P[sk[0]:sk[1]] - P0[sk[0]:sk[1]]).mean(0) * [1, 1, 0.5]
         print(it, st, "max move", round(float(np.linalg.norm(P - P0, axis=1).max()), 1), round(time.time() - t0, 1), "s", flush=True)
+    P = lining(D, P)
     np.savez(os.path.join(ict.WORK, "shape.npz"), P=P, P0=P0, mir=mir)
     N = G.normals(P, T)
     rows = []

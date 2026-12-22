@@ -15,10 +15,10 @@ if HERE not in sys.path:
 import ict
 NPZ = os.path.join(ict.WORK, "hair.npz")
 SEED = 7
-HP = dict(top_per_cm2=230, side_per_cm2=260, tuft_mm=7.5, len_top=(24, 38), len_side=(4.0, 9.0), lift=.95, curl=(35, 120),
-          clump=.80, r_mm=.034, flyaway=.05)
+HP = dict(top_per_cm2=230, side_per_cm2=95, tuft_mm=8.5, len_top=(20, 33), len_side=(2.0, 9.0), lift=1.25, curl=(35, 115),
+          clump=.74, r_mm=.034, flyaway=.07)
 # the line on the profile picture between the clipped sides and the long top (picture pixels, front to back)
-LINE = [(520, 330), (560, 345), (640, 352), (760, 362), (880, 402), (980, 470), (1060, 560), (1100, 640)]
+LINE = [(500, 285), (560, 300), (640, 306), (760, 308), (880, 322), (980, 366), (1060, 430), (1110, 500)]
 
 
 def ss(a, b, x):
@@ -62,7 +62,7 @@ def make():
     scale = np.cbrt(abs(np.linalg.det(A[:3])))
     cams = {v: G.Cam(**J["cams"][v]) for v in ("front", "tq", "prof")}
     img = {v: F.picture(v) for v in cams}
-    man = {v: cv2.erode(F.mask_of(img[v]), np.ones((5, 5))) for v in cams}
+    man = {v: cv2.erode(F.mask_of(img[v]), np.ones((21, 21))) for v in cams}
     ori = {v: orientation(cv2.cvtColor(img[v], cv2.COLOR_RGB2GRAY).astype(np.float32)) for v in cams}
     soft = {v: B.lin(cv2.GaussianBlur(img[v], (0, 0), 2.2)) for v in cams}
     fv, ft, uv = D["fv"], D["ft"], D["uv"]
@@ -92,7 +92,7 @@ def make():
         im = B.lin(cv2.cvtColor(cv2.imread(os.path.join(B.TEX, name + "_albedo.png")), cv2.COLOR_BGR2RGB)) @ np.float32([.2126, .7152, .0722])
         im = cv2.GaussianBlur(im, (0, 0), im.shape[0] / 4096 * 16)
         k = tile == t
-        lum[k] = G.sample(im, (q[k] - [t, 0]) * [im.shape[1], -im.shape[0]] + [0, im.shape[0]])
+        lum[k] = 1.08 * G.sample(im, (q[k] - [t, 0]) * [im.shape[1], -im.shape[0]] + [0, im.shape[0]])
     # seen from his left: x mirrored where needed
     side = np.where(p[:, 0] >= 0, 1.0, -1.0)
     pm, nm = p * np.c_[side, np.ones((n, 2))], nn * np.c_[side, np.ones((n, 2))]
@@ -103,11 +103,13 @@ def make():
     top = ss(-12, 48, over)
     y, z = p[:, 1] - ey, p[:, 2]
     zear = S[ict.LM68[0], 2]                                        # the ear's front
-    ok = (lum < .115) & ((y > 34 + 10 * ss(20, 50, np.abs(p[:, 0]))) | ((z < zear + 26) & (y > -12)) | (z < zear - 38))
+    blind = (z < zear - 60) & (y > -78)
+    temple = (np.abs(p[:, 0]) > 56) & (y > 34) & (z < zear + 34)
+    ok = ((lum < .115) | blind | temple) & ((y > 34 + 10 * ss(20, 50, np.abs(p[:, 0]))) | ((z < zear + 26) & (y > -12)) | (z < zear - 38))
     ok &= ~((z > zear - 30) & (z < zear + 8) & (np.abs(p[:, 0]) > 74) & (y < 26) & (y > -60))     # not on the ear itself
     ok &= y > -92
-    dens = np.where(top > .5, HP["top_per_cm2"], HP["side_per_cm2"]) / max(HP["top_per_cm2"], HP["side_per_cm2"])
-    dens = dens * ss(.115, .06, lum) ** .6
+    dens = np.where(top > .3, HP["top_per_cm2"], HP["side_per_cm2"]) / max(HP["top_per_cm2"], HP["side_per_cm2"])
+    dens = dens * np.where(blind, 1, np.where(temple, .8, ss(.115, .06, lum) ** .6))
     ok &= rng.random(n) < dens
     i = np.flatnonzero(ok)
     p, nn, pm, nm, side, top, y, z, over = (x[i] for x in (p, nn, pm, nm, side, top, y, z, over))
@@ -124,7 +126,9 @@ def make():
             d = unit(c_.eye - P_)
             f_ = (N_ * d).sum(1) + (.1 if v == "prof" else .05 if v == "tq" else 0)
             xi = np.clip(xy.astype(int), 0, 1253)
-            f_ = np.where(man[v][xi[:, 1], xi[:, 0]] > 0, f_, -1)
+            f_ = np.where((man[v][xi[:, 1], xi[:, 0]] > 0) & (f_ > .3), f_, -1)
+            lum_ = soft[v][xi[:, 1], xi[:, 0]] @ np.float32([.2126, .7152, .0722])
+            f_ = np.where(lum_ < .13, f_, -1)                         # backdrop or skin, not hair
             g = f_ > best
             th, ch = ori[v][0][xi[:, 1], xi[:, 0]], ori[v][1][xi[:, 1], xi[:, 0]]
             e1 = unit(np.cross(N_, d)); e2 = np.cross(N_, e1)
@@ -142,7 +146,7 @@ def make():
     crown = np.array([6.0, ey + 88, S[:11248, 2].min() + 48])
     def flow(P_, N_, t):
         fwd = unit(P_ - crown)
-        base = fwd * np.array([.8, .5, 1.0]) + np.array([0, -.15, .1])
+        base = fwd * np.array([.7, .55, 1.0]) + np.array([0, .12, .25])
         down = np.array([0, -1.0, 0.0]) + np.c_[np.zeros(len(P_)), np.zeros(len(P_)), np.where(P_[:, 2] > zear - 20, .35, -.25)]
         d = base * t[:, None] + down * (1 - t[:, None])
         return unit(d - N_ * (d * N_).sum(1, keepdims=True))
@@ -153,11 +157,11 @@ def make():
     K = 9
     s_ = np.linspace(0, 1, K)
     # ---- the clipped sides: short, straight, following the picture
-    L = HP["len_side"][0] + (HP["len_side"][1] - HP["len_side"][0]) * ss(-160, 0, over)
+    L = HP["len_side"][0] + (HP["len_side"][1] - HP["len_side"][0]) * ss(-90, 0, over) ** 1.5
     L = L * (.8 + .4 * rng.random(n)) * (.55 + .45 * ss(-88, -50, y))
-    d0 = unit(fl * .55 + dr * (.75 * coh * (seen > .15))[:, None] + rng.normal(0, .16, (n, 3)))
+    d0 = unit(fl * .55 + dr * (.75 * coh * (seen > .15))[:, None] + rng.normal(0, .20, (n, 3)))
     d0 = unit(d0 - nn * (d0 * nn).sum(1, keepdims=True))
-    li = (.38 + .22 * top)[:, None]
+    li = (.24 + .4 * top)[:, None]
     dirs = unit(d0[:, None] * (1 - li[:, None] + .35 * s_[None, :, None]) + nn[:, None] * (li[:, None] * (1.25 - .75 * s_[None, :, None])))
     short = p[:, None] + np.concatenate([np.zeros((n, 1, 3)), np.cumsum((dirs[:, 1:] + dirs[:, :-1]) / 2, 1)], 1) / (K - 1) * L[:, None, None]
     # ---- the long top: tufts
@@ -176,13 +180,13 @@ def make():
     gp, gn, gt = p[seeds], nn[seeds], top[seeds]
     gd = unit(flow(gp, gn, gt) * .8 + dr[seeds] * (1.0 * coh[seeds] * (seen[seeds] > .1))[:, None] + rng.normal(0, .28, (M, 3)))
     front = ss(-18, 30, gp[:, 2] - (S[:9409, 2].max() - 62)) * gt      # the fringe over the forehead
-    lift = HP["lift"] * (.75 + .5 * rng.random(M)) * (1 + .15 * front)
+    lift = HP["lift"] * (.8 + .4 * rng.random(M)) * (.45 + .55 * gt) * (1 + .55 * front)
     GL = (HP["len_top"][0] + (HP["len_top"][1] - HP["len_top"][0]) * rng.random(M) ** 1.2) / scale
-    GL = GL * (.42 + .58 * gt) * (1 + .12 * front)
+    GL = GL * (.30 + .70 * gt) * (1 + .12 * front)
     e0 = unit(gd + gn * lift[:, None])
     # each tuft curls over: about the axis across its run, tilted at random
     ax = unit(np.cross(gn, gd) + rng.normal(0, .38, (M, 3)))
-    curl = np.radians(HP["curl"][0] + (HP["curl"][1] - HP["curl"][0]) * rng.random(M)) * (.55 + .45 * gt)
+    curl = np.radians(HP["curl"][0] + (HP["curl"][1] - HP["curl"][0]) * rng.random(M)) * (.55 + .45 * gt) * (1 - .35 * front)
     wave = rng.normal(0, .35, M)
     Kt = 14
     st = np.linspace(0, 1, Kt)
@@ -205,18 +209,40 @@ def make():
     ln = np.clip(rng.normal(.95, .13, len(J_)), .55, 1.2)
     fly = rng.random(len(J_)) < HP["flyaway"]
     cl = np.where(fly, .25, np.clip(rng.normal(HP["clump"], .12, len(J_)), .3, .97))
-    off = p[J_] - gp[gi]
-    kf = np.clip(st[None] * ln[:, None], 0, 1) * (Kt - 1)
+    # two scales: strands gather in locks 2.4 mm apart, locks lean into their tuft
+    lock = np.unique((p[J_] // (2.6 / scale)).astype(int), axis=0, return_inverse=True)[1].ravel()
+    nl = lock.max() + 1
+    cnt = np.bincount(lock, minlength=nl)[:, None]
+    lc = np.stack([np.bincount(lock, p[J_][:, k], nl) for k in range(3)], 1) / cnt
+    ld = np.stack([np.bincount(lock, gi * 1.0, nl)], 1)
+    first = np.zeros(nl, int); first[lock[::-1]] = np.arange(len(J_))[::-1]
+    same = rng.random(len(J_)) < .9
+    gi = np.where(same, gi[first[lock]], gi)                        # a lock belongs to one tuft
+    llen = np.clip(rng.normal(.90, .13, nl), .5, 1.1)[lock]
+    ln = np.where(same, llen * rng.normal(1, .05, len(J_)), ln)
+    off_l = lc[lock] - gp[gi]                                       # tuft -> lock
+    off_s = p[J_] - lc[lock]                                        # lock -> strand
+    kf = np.clip(st[None] * ln[:, None], 0, 1.25) * (Kt - 1)
     k0 = np.minimum(kf.astype(int), Kt - 2); w = (kf - k0)[..., None]
     gg = g[gi]
     path = np.take_along_axis(gg, k0[..., None], 1) * (1 - w) + np.take_along_axis(gg, k0[..., None] + 1, 1) * w
-    keep = 1 - cl[:, None] * ss(0, .85, st)[None]
-    nz = rng.normal(0, 1, (len(J_), 3, 3))
-    wob = sum(nz[:, h_][:, None] * np.sin(st[None, :, None] * (3 + 3 * h_) + nz[:, h_, :1][:, None] * 9) / (h_ + 1) for h_ in range(3))
-    long_ = path + off[:, None] * keep[..., None] + wob * (st[None, :, None] ** 1.3) * np.where(fly, 2.4, .62)[:, None, None]
+    ct_ = np.clip(rng.normal(HP["clump"], .16, nl), .25, .95)[lock]
+    ct_ = np.where(fly, .2, ct_)
+    keep_l = 1 - ct_[:, None] * ss(.05, 1.05, st)[None]
+    keep_s = 1 - np.where(fly, .1, .82)[:, None] * ss(0, .8, st)[None]
+    def wave_(m_, amp):
+        z_ = rng.normal(0, 1, (m_, 3, 3))
+        return amp * sum(z_[:, h_][:, None] * np.sin(st[None, :, None] * (2.5 + 2.5 * h_) + z_[:, h_, :1][:, None] * 9) / (h_ + 1) for h_ in range(3))
+    wl = wave_(nl, 1.0)[lock]
+    ws = wave_(len(J_), 1.0)
+    grow = st[None, :, None] ** 1.2
+    long_ = path + off_l[:, None] * keep_l[..., None] + off_s[:, None] * keep_s[..., None] + wl * grow * 1.35 + ws * grow * np.where(fly, 2.2, .28)[:, None, None]
+    dist, j = sk.query(long_.reshape(-1, 3))                         # nothing under the skin
+    h = ((long_.reshape(-1, 3) - S[j]) * Nn[j]).sum(1)
+    long_ += (Nn[j] * np.clip(np.tile(np.minimum(.3 + 4 * st, 1.6), len(J_)) - h, 0, 8)[:, None]).reshape(long_.shape) * np.minimum(st * 5, 1)[None, :, None]
     # ---- blend by the clipper line
     b_ = top[J_]
-    isl = rng.random(len(J_)) < ss(.12, .7, b_)
+    isl = rng.random(len(J_)) < ss(.05, .45, b_)
     A_sh = np.ones(n, bool); A_sh[J_[isl]] = False
     # colour: the picture's, evened towards its mean so tufts keep their light and dark without baked light
     mean = np.median(col[(seen > .3)], 0)
@@ -225,7 +251,7 @@ def make():
     def tint(c_, k_):
         c_ = c_ * (1 - k_) + mean * k_
         return np.clip(c_ * np.exp(rng.normal(0, .22, len(c_)))[:, None], .003, .4)
-    csh = tint(cc[A_sh], .35)
+    csh = tint(cc[A_sh], .45) * np.exp(rng.normal(0, .3, int(A_sh.sum())))[:, None]
     clg = tint(cc[J_[isl]] * .5 + tc[gi[isl]] * .5, .35)
     to = lambda x: x @ A[:3] + A[3]
     # ---- lashes: strands drawn inside the model's own lash strips
@@ -280,7 +306,7 @@ def curves(name, coll, pts, rad, mat, col=None):
     return ob
 
 
-def material(name, gain=1.0, rough=.32):
+def material(name, gain=.46, rough=.32):
     import bpy
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -288,7 +314,7 @@ def material(name, gain=1.0, rough=.32):
     a = t.nodes.new("ShaderNodeAttribute"); a.attribute_name = "tint"
     g = t.nodes.new("ShaderNodeVectorMath"); g.operation = "SCALE"; g.inputs[3].default_value = gain
     i = t.nodes.new("ShaderNodeHairInfo")
-    tip = t.nodes.new("ShaderNodeMapRange"); tip.inputs[1].default_value = .3; tip.inputs[3].default_value = .85; tip.inputs[4].default_value = 1.35
+    tip = t.nodes.new("ShaderNodeMapRange"); tip.inputs[1].default_value = .3; tip.inputs[3].default_value = .85; tip.inputs[4].default_value = 1.2
     s = t.nodes.new("ShaderNodeVectorMath"); s.operation = "SCALE"
     h = t.nodes.new("ShaderNodeBsdfHairPrincipled"); h.parametrization = "COLOR"
     h.inputs["Roughness"].default_value = rough; h.inputs["Radial Roughness"].default_value = .4
@@ -302,8 +328,8 @@ def material(name, gain=1.0, rough=.32):
 
 def build(coll, head, info):
     Z = np.load(NPZ)
-    m = material("ScanHead.Mat.Hair")
-    for k, r0, r1 in (("short", 1.0, .55), ("long", 1.05, .45)):
+    for k, r0, r1, gain in (("short", 1.1, .5, .7), ("long", 1.05, .45, .46)):
+        m = material("ScanHead.Mat.Hair." + k.title(), gain)
         K = Z[k].shape[1]
         rad = np.tile(np.linspace(r0, r1, K) * HP["r_mm"], (len(Z[k]), 1))
         rad[:, -1] *= .3
