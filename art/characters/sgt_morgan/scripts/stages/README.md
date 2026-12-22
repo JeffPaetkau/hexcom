@@ -916,3 +916,16 @@ bottom flat at gun x 252-257, under the heel of the palm. Measured directly in B
    pinned under the arm lifts it. That is the opposite of the reference's dropped right shoulder (r10 m2, m41). A clavicle
    prior would fight the stock pin and the grip, so it is left for a pose round with its own budget.
 6. Round 7's items 2 (thin walls in the smoothed field) and 6 stand.
+
+## 2026-12-22: the hold, solved at the elbow
+
+Round 11's cupped hand cost 164 degrees of forearm twist and tore the forearm guard. Turning the palm's target (44 degrees
+up, then onto the gun's flank) made it worse, 173 and 186: with the shoulder, elbow and wrist placed, the forearm's
+twist is geometry, not choice. The elbow stood flared 25 cm in front of the chest. Under `--hold` the forearm's twist is
+now capped (`HOLD["twist_max_deg"]` 60 at lowerarm02, about 30 above it and 45 at the wrist, 136 in all, spread along
+the arm), and the drawn elbow's pixel (22 px) and flexion (30 deg) priors are loosened so it can go where an arm would.
+From round 7's state: `pose_solve.py --continue-from cache/r11hold/pose_x_r7_committed.npz --hold`, about 20 minutes,
+cost 103. Palm centre (290, 19, -9) in the gun's frame, 15 degrees off its target, glove 0.45 mm into the gun, stock 1.4 mm
+clear of the carrier. States: `cache/r11hold/pose_x_hold6.npz`, `hero_pose_hold6.json`.
+
+The carrier's straps and the head are placed in the hero pose: rebuild both after any new pose.
