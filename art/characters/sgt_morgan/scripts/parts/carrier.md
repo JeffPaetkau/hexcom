@@ -397,3 +397,70 @@ Checks (in-memory assembly of 21:54, carrier cache 21:44:35):
 Renders opened: `renders/scratch_r10cb/{b1,b3,final2}/close_shoulders_back.png`, `close_shoulders_R.png`, `close_radio.png`,
 and the part's own `renders/carrier/carrier_rest_back.png` and `carrier_rest_side.png` after the final build. The pads'
 ends now come down onto the bag inside its outline, with no angled blocks.
+
+## 14. 2026-12-22: the front and the shoulder straps rebuilt from scratch
+
+Why: two blind reviews named the carrier the first thing to change (flat, plain, clean, grey-olive; straps over dark gaps
+with torn tops). The old front was a rigid slab with thin things stuck on it, and it sat about 40 mm lower than drawn. No
+tuning of it could give the drawing's stack, so `Carrier.Front.*`, `Carrier.Pouch.*` and `Carrier.Strap.*` are new. The
+older tables above that describe the front bag, flap, panel, pouches and straps are history; the plates, rear bag,
+cummerbund, radio and pistol carrier are the old ones, in the new materials.
+
+**Files**
+- `carrier_kit.py`: the method. A `Field` is a base surface with a height raster; `Field.layer()` lays one sewn piece on
+  whatever is already there (it drapes over it, rolls its edge over and drops a wall to it). Overlap, thickness and contact
+  come from the order of the calls, never from hand-set offsets. `strip_field` = a taut strap (convex hull along its run),
+  `pouch_field` = a pouch's front and top, `posed_conform` = the strap fitted to the solved hero pose. `Weights` = one smooth
+  function of position, so everything stacked on one spot moves as one (the torn strap tops were noisy per-object weights).
+- `carrier_front.py`: the layout, in (u, v) = mm across the chest, rest height, read off the reference through the hero
+  camera (`tools/carrier_look_loop.py --map`). Move things here.
+- `carrier_mat.py`: the part's own nylon, webbing, painted panel and worn metal (`TABLE`), driven by per-vertex `ed` (mm from
+  the piece's edge), `al` (mm along it: stitches) and `cav` (depth under its neighbours: grime). Lint prints L1 for them (a
+  Principled BSDF not built by the library); that is expected.
+- `carrier_paint.py`: scuffs on the panel, pocket and pouch faces cut from `ref/crop_torso_vest.png`, flattened, packed in
+  one atlas (`UV.Paint`). Kept at half strength: the crop is an enlargement and goes soft at full strength.
+- `tools/carrier_look_loop.py`: the loop used here (swap the cache into a copy of assembled.blend, clay, Cycles, clash, map,
+  views, sheets). `SGT_CARRIER_TAG=carrier_dev` on `carrier.py` writes `carrier_dev.blend`, so work in progress never
+  reaches the shared cache.
+
+**What it is now**
+- A soft vest shell from the shoulders to z 1158, neckline 1512 (over the gaiter), bound edges and armholes, blended over a
+  plate whose top is at 1476 (29 below the notch; it was 60: nearer real fit and nearer the drawing).
+- On it: PALS, side wings, yoke panels, a middle pocket, the hard admin panel standing off it (name tape, slot, studs,
+  webbing), a side-release buckle whose strap hangs over the first pouch, a clip, a cable, a marker light, tabs, mends.
+- The strap runs: a framed adjuster (metal rails, tan bar) then webbing folded in shingles with worn metal ends.
+- Three tall flapped pouches 53 x 36 x 164 (the third with a clip), a flat fourth behind the carbine's stock, one on the left
+  flank. The drawing's are about 150 tall; a 30-round magazine is 178, so these are a compromise and a little short of real.
+- Yokes and padded straps lie on the shirt, the shell and the rear bag. The rest fit stood a median 4-14 mm off the posed
+  shoulder, so they are fitted again in the hero pose. **They therefore depend on `hero_pose.json`**: after a new pose that
+  moves the shoulders, rebuild the carrier. assemble.py does not know this dependency.
+
+**Colour**, graded hero crop, the box around the vest (px 340-740, 170-590 of the crop), reference / this build: median Y
+0.0405 / 0.0406, p5 0.0015 / 0.0012, p75 0.095 / 0.139, p95 0.246 / 0.296, r/g 1.26 / 1.26, b/g 0.76 / 0.75.
+
+**Clashes**, hero pose, before -> now (assemble.clash_report on a look copy):
+
+| Pair | Before | Now |
+|---|---|---|
+| carbine stock and carrier | 19 verts, 1.4 mm | 34 verts, 2.05 mm (butt pad in the right wing; the flat pouch 1.6 in the stock) |
+| shirt and carrier | 702 verts, 23.5 mm (the bag in the shirt) | 1135 verts; right yoke 16.0 in a fold of the gaiter under its front end, yokes 6.2 in the shirt behind the shoulders, cummerbund 4.5 |
+| body and carrier | none reported | 9 verts, 0.9 mm (yokes, back of the shoulders) |
+| armour and carrier | none reported | none |
+
+**Still wrong**
+1. The cloth is lit cleaner than the drawing: the lit third is about 1.45 x too bright (p75), while his left side of the chest
+   is about 3 x too dark and the pouches' lower halves about 2 x. That is mostly the light and the left arm's shadow; more
+   albedo there would overshoot the flaps.
+2. The admin panel is broader and squarer than drawn, with too few real chips; its name tape is blank.
+3. The pouches are rounder and more alike than drawn; the drawn flaps are flat boxes with hard thin edges and hang at
+   different angles. The carbine's optic hides most of the first one (carbine and pose).
+4. The strap adjusters have a narrower, less metallic frame than the drawn bright one, and the runs bow a little where
+   they cross the plate's top edge.
+5. The left yoke's front end reads as a thick roll; the drawn bolster is flatter and runs on into the armhole. The mends are
+   obvious cut-outs up close.
+6. The antenna stands about 50 crop pixels nearer the neck than drawn and is still too clean and yellow; the radio pouch, flat, touches
+   the curved rear bag only along its middle (a gap from the side).
+7. Rear bag, cummerbund, radio and pistol carrier have the new materials but not the new construction (no edge wear, few
+   seams).
+8. Not exported yet: the new materials are plain node trees with AO nodes and attributes; export_godot.py's bake should take
+   them but has not been run.
