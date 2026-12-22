@@ -3,6 +3,23 @@
 Newest first. One entry per working session: what was done, what is next, anything a fresh
 session must know. Take 1's log is `archive/v1/notes/session_log.md`.
 
+## 2026-12-22: the head, the parts one by one, the hangar, the still
+
+- **Head** rebuilt from measured data (`scripts/parts/scanhead/scanhead.md`, PLAN decision 8). Jeff: "Much much much better", then
+  the double ears, fixed. A blind review (Fable) before its fixes: likeness 6/10, realism 6/10.
+- **Pose**: the left hand cups the handguard (hold6); cap the forearm's twist and free the elbow in depth.
+- **Parts, one agent each, from the drawing**: boots, carrier front, carbine, gloves, arms and sleeves, belt and leg rigs (landed,
+  second pass running), trousers (running). Each part's .md has its round.
+- **The hangar** (`scripts/scene/scene.md`), as a set in Blender and as `game/scenes/Hangar.tscn` in Godot (key 8: the
+  reference's camera). The soldier in the game folder is still the round 9 mesh.
+- **Jeff, 14:25: "No animation for now. Focus on the still scene."** So: judge only from the reference's camera, in the hangar.
+  `bash scripts/scene/still.sh <name>` renders it from the part caches and cuts reference-beside-ours close-ups.
+- **His lamps solved, not guessed** (`scripts/scene/lamp_fit.py`, `lamp_solve.py`): one render with each lamp as a light group,
+  strengths fitted to 17 patches of the reference. The key is small, warm and well round to his right.
+- **Left open**: the exporter hides the other parts while baking one, but neither the speed-up nor equal textures was
+  confirmed (the comparison run was cut off); `shirt` and `armour` depend on `hero_pose.json` and assemble.py does not know it.
+- **Next**: scarf, shirt waist and armour paint; trousers; carrier value; then one blind review of the still.
+
 ## 2026-11-16 — round 10's second pair, rounds 11 and 11b; stopped at about 21:45 while round 12 was building
 
 **Done and committed.**
@@ -252,20 +269,3 @@ Everything else is archived for reference only.
   round 3 per part from each part's notes. Open for Jeff: the plate-top height (60 mm below the
   notch, as drawn), the P9 holster's place (hidden at the right rear hip), spec 02's Q13-Q19,
   and whether to use paid generators (Tripo/Meshy/Higgsfield, an image model for textures).
-
-## 2026-12-22: the head, the parts one by one, the hangar, the still
-
-- **Head** rebuilt from measured data (`scripts/parts/scanhead/scanhead.md`, PLAN decision 8). Jeff: "Much much much better", then
-  the double ears, fixed. A blind review (Fable) before its fixes: likeness 6/10, realism 6/10.
-- **Pose**: the left hand cups the handguard (hold6); cap the forearm's twist and free the elbow in depth.
-- **Parts, one agent each, from the drawing**: boots, carrier front, carbine, gloves, arms and sleeves, belt and leg rigs (landed,
-  second pass running), trousers (running). Each part's .md has its round.
-- **The hangar** (`scripts/scene/scene.md`), as a set in Blender and as `game/scenes/Hangar.tscn` in Godot (key 8: the
-  reference's camera). The soldier in the game folder is still the round 9 mesh.
-- **Jeff, 14:25: "No animation for now. Focus on the still scene."** So: judge only from the reference's camera, in the hangar.
-  `bash scripts/scene/still.sh <name>` renders it from the part caches and cuts reference-beside-ours close-ups.
-- **His lamps solved, not guessed** (`scripts/scene/lamp_fit.py`, `lamp_solve.py`): one render with each lamp as a light group,
-  strengths fitted to 17 patches of the reference. The key is small, warm and well round to his right.
-- **Left open**: the exporter hides the other parts while baking one, but neither the speed-up nor equal textures was
-  confirmed (the comparison run was cut off); `shirt` and `armour` depend on `hero_pose.json` and assemble.py does not know it.
-- **Next**: scarf, shirt waist and armour paint; trousers; carrier value; then one blind review of the still.
