@@ -464,3 +464,28 @@ cummerbund, radio and pistol carrier are the old ones, in the new materials.
    seams).
 8. Not exported yet: the new materials are plain node trees with AO nodes and attributes; export_godot.py's bake should take
    them but has not been run.
+
+## 15. 2026-12-22: the back and the sides in the same construction
+
+`carrier_back.py` replaces the old rear slab, cummerbund, radio and pistol carrier.
+- **Rear shell** over the plate, bound, its sides lying over the cummerbund's ends: a facing with a patch field and a drag
+  handle, the shoulder straps' landings with ladder-locks, a zip-on panel (coil zips, pulls) with five tacked PALS rows, a
+  flapped general-purpose pouch on his right, the radio on his left.
+- **Radio:** a webbed sleeve with a retention strap, the set with three knobs, and the antenna in worn tan and brass with metal
+  collars, leaning 17 deg. It moved from u 56 to 96, so the antenna rises further out, nearer the drawn place.
+- **Cummerbund:** two padded bound halves rising 45 to the back, three tacked PALS rows, an elastic gusset behind, a tube
+  buckle and pull tab at the front ends. The flank pouch stays; the pistol carrier is now two lidded cases.
+- The small of the drawing's back is never seen; this is real plate-carrier practice, not the drawing.
+- No material comes from the shared library any more (`MATERIALS` is empty), so look_loop.py's table pass does nothing here.
+
+**Unfinished behind (scope change, Jeff, 2026-12-22: only the still, from the reference's camera).** Work on the back stopped
+here; it builds and is in the shared cache. Not done: its values and wear were never judged in Cycles up close, the radio sits
+flat on a curved panel, the cummerbund meets the shirt behind his left side (9.5 mm), nothing on the back is checked against
+the armour, and the antenna still stands nearer the neck than drawn.
+
+**The front in the hangar's light, same day.** Measured on the still (box round the two front pouches, mean luminance, ours /
+reference): pouches 1.52 (the coordinator's box and measure) -> 1.01, panel 1.10. How:
+- darker, browner pouches (`pouch` #5e503b), more grime in the recesses, wider dark stains (`stain`), fewer pale rubs (`rub`);
+- pouch corners 5 -> 3.5, bulge 1.6 -> 0.5, flatter flaps with harder edges;
+- the shell pressed in further under the carbine's butt, which the new arm pose had driven 5.2 mm into it.
+Still brighter than drawn: the flaps' upper edges (p95 0.14 against 0.12).

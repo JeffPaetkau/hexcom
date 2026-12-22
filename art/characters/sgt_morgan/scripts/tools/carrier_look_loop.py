@@ -80,6 +80,9 @@ def main(argv):
     ap.add_argument("--keep", action="store_true")
     ap.add_argument("--part", default="carrier", help="the cache to load (carrier_dev: SGT_CARRIER_TAG=carrier_dev carrier.py)")
     ap.add_argument("--map", action="store_true")
+    ap.add_argument("--swap", default="", help="part=cache pairs to swap in, e.g. belt=belt_dev (with --keep: the carrier stays)")
+    ap.add_argument("--clash-of", default="carrier")
+    ap.add_argument("--target", default="-0.05,0,1.36", help="--views: the point looked at, m")
     ap.add_argument("--also", default="", help="other part caches to swap in, e.g. armour,belt")
     ap.add_argument("--repose", action="store_true", help="apply the current hero_pose.json first")
     ap.add_argument("--views", action="store_true")
@@ -89,6 +92,17 @@ def main(argv):
     os.makedirs(out, exist_ok=True)
     sc = bpy.context.scene
     rig = bpy.data.objects[C.RIG]
+    for q in [q for q in a.swap.split(",") if q]:           # belt=belt_dev: another part, from any cache
+        part, cache = q.split("=") if "=" in q else (q, q)
+        old = next((c for c in bpy.data.collections if c.name.lower() == f"part.{part}"), None)
+        for ob in list(old.all_objects) if old else []:
+            bpy.data.objects.remove(ob, do_unlink=True)
+        if old:
+            bpy.data.collections.remove(old)
+        for m in list(bpy.data.materials):
+            if m.name.lower().startswith(f"{part}.mat."):
+                bpy.data.materials.remove(m)
+        C.load_part(cache, rig)
     if not a.keep:
         old = bpy.data.collections.get("Part.Carrier")
         if old:
@@ -106,6 +120,11 @@ def main(argv):
             if old:
                 bpy.data.collections.remove(old)
             C.load_part(q, rig)
+    if bpy.data.objects.get("Scene.Floor.C.Slab") is None:      # a soldier saved by quick_figure.py has no scene
+        S.build_floor(sc)
+        S.build_world(sc)
+        camera.apply({"camera": {"type": "hero"}, "render": {"border_px": [0, 0, 1672, 941], "scale": 1}}, sc, percent=100)
+        rig.hide_render = True
     if a.repose:                   # the copy may predate the solved pose: pose it again and put the carbine in the hand
         from mathutils import Matrix
         C.apply_hero_pose(rig)
@@ -158,7 +177,7 @@ def main(argv):
         floor.hide_render = True
         pc = camera.preset_camera(sc)
         sc.camera = pc
-        ce = np.array([-0.05, 0.0, 1.36])
+        ce = np.array([float(x) for x in a.target.split(",")])
         for nm, d in (("back", (0.25, 1, 0.15)), ("left", (1, -0.35, 0.15)), ("right", (-1, -0.45, 0.2)), ("top", (0.1, -0.75, 0.75))):
             d = np.array(d) / np.linalg.norm(d)
             Mv = np.eye(4)
@@ -218,13 +237,13 @@ def main(argv):
     if a.clash:
         groups = {}
         for c in bpy.data.collections:
-            if c.name.startswith("Part.") and c.name[5:].lower() in ("carrier", "shirt", "carbine", "armour", "belt", "gloves"):
+            if c.name.startswith("Part.") and c.name[5:].lower() in ("carrier", "shirt", "carbine", "armour", "belt", "gloves", "trousers"):
                 groups[c.name[5:].lower()] = [o for o in c.all_objects if o.type == "MESH" and o.get("sgt_role") != "render"]
         groups["body"] = [bpy.data.objects[C.BODY]]
         rep = A.clash_report(groups)
         json.dump(rep, open(os.path.join(out, "clashes.json"), "w"), indent=1)
         for k, v in rep["pairs"].items():
-            if "carrier" in k:
+            if a.clash_of in k:
                 print(f"[clash] {k}: {v['count']} verts, {v['max_mm']} mm")
                 for dk, t in v["directions"].items():
                     for q in t["pairs"][:6]:

@@ -106,6 +106,10 @@ def area(P):
 
 def poly_dist(Q, P):
     """Distance of points Q (n, 2) to the closed polygon P's boundary (positive inside, negative outside)."""
+    d0, d1 = P - np.roll(P, 1, axis=0), np.roll(P, -1, axis=0) - P           # straight runs count as one segment
+    bend = np.abs(d0[:, 0] * d1[:, 1] - d0[:, 1] * d1[:, 0]) > 1e-7 * np.maximum((d0 ** 2).sum(1), 1e-9)
+    if bend.sum() >= 3:
+        P = P[bend]
     A, B = P, np.roll(P, -1, axis=0)
     D = B - A
     L2 = np.maximum((D ** 2).sum(1), 1e-12)
@@ -128,10 +132,13 @@ class Weights:
     """Skin weights as a smooth function of rest position: a Gaussian mean (sigma mm) of the body's weights over its
     torso and shoulder skin, arm bones collapsed (gear_common.arms_to_clavicle)."""
 
-    def __init__(self, bd, rig, collapse, sigma=24.0, limb=0.6):
-        keep = bd["in_body"] & (bd["V"][:, 2] > 850.0) & (np.abs(bd["V"][:, 0]) < 330.0)
-        mk = G.masks(bd)
-        keep &= (mk["limb"] < limb) & (mk["head"] < 0.5)
+    def __init__(self, bd, rig, collapse, sigma=24.0, limb=0.6, keep=None):
+        if keep is None:
+            keep = bd["in_body"] & (bd["V"][:, 2] > 850.0) & (np.abs(bd["V"][:, 0]) < 330.0)
+            mk = G.masks(bd)
+            keep &= (mk["limb"] < limb) & (mk["head"] < 0.5)
+        else:                                   # another region's skin (the belt: the hips and one thigh)
+            keep = bd["in_body"] & keep
         idx = np.nonzero(keep)[0]
         self.P = bd["V"][idx]
         deform = {b.name for b in rig.data.bones if b.use_deform}
@@ -178,6 +185,8 @@ class Weights:
         W = self.at(q * 2.0)[np.asarray(inv).ravel()]
         for g in list(ob.vertex_groups):
             ob.vertex_groups.remove(g)
+        for m in [m for m in ob.modifiers if m.type == "ARMATURE"]:       # bound before: once is enough
+            ob.modifiers.remove(m)
         for j, nm in enumerate(self.names):
             col = np.round(W[:, j], 3)
             if not (col > 0.002).any():
@@ -476,6 +485,37 @@ def path_xf(pts):
     return xf, float(L[-1])
 
 
+def limb_field(under, a, d, e0, e1, th, z, r0, coll, name, zref=None, sm=(3.0, 1.5), rmax=220.0, lift=0.0, g=1.5, env=2,
+               step=(6.0, 7.0)):
+    """The surface round a limb as a Field: u = arc mm at radius r0 from e0 toward e1 (angle u / r0), v = height mm of the
+    station on the limb's axis (a, d). th, z: the ranges. A cloth-over-everything envelope of what `under` has, smoothed
+    sm (cells across, along), lift mm off it."""
+    cu = np.arange(th[0] * r0, th[1] * r0 + step[0], step[0])
+    cv = np.arange(z[0], z[1] + step[1], step[1])
+    R = np.full((len(cv), len(cu)), np.nan)
+    for j, zz in enumerate(cv):
+        for i, uu in enumerate(cu):
+            r, _n = G.limb_radius(under, a, d, e0, e1, (a[2] - zz) / (-d[2]), uu / r0, rmax)
+            if r > 20.0:
+                R[j, i] = r
+    R = G.fill_nan(R)
+    E = np.maximum(smooth(dilate(R, env), sm[0]), R) if env else smooth(R, sm[1])
+    E = smooth(np.maximum(smooth(E, sm[1]), R), 0.8) + lift
+    us, vs = np.arange(cu[0], cu[-1], g), np.arange(cv[0], cv[-1], g)
+    T = Field(cu, cv, np.zeros((*E.shape, 3)), np.ones((*E.shape, 3)), coll, name)
+    A, B = np.meshgrid(us, vs)
+    rr = smooth(T._bil(E, A, B), 2.0)
+    S = np.zeros((*A.shape, 3))
+    th_ = A / r0
+    for k in range(3):
+        S[..., k] = a[k] + d[k] * (a[2] - B) / (-d[2]) + (np.cos(th_) * e0[k] + np.sin(th_) * e1[k]) * rr
+    N = np.cross(np.gradient(S, axis=1), np.gradient(S, axis=0))
+    N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-9)
+    if float((N[..., 0] * (np.cos(th_) * e0[0] + np.sin(th_) * e1[0]) + N[..., 1] * (np.cos(th_) * e0[1] + np.sin(th_) * e1[1])).sum()) < 0:
+        N = -N
+    return Field(us, vs, S, smooth(N, 2.0), coll, name)
+
+
 def rect(a0, a1, b0, b1):
     return np.array([(a0, b0), (a1, b0), (a1, b1), (a0, b1)], float)
 
@@ -674,7 +714,7 @@ def stiff_rows(R, x, sm, lift=0.7, clear=0.0):
     return K_ @ X.T
 
 
-def posed_conform(F, W, rig, objs, clear=0.6, lo=-45.0, hi=26.0, mask=None):
+def posed_conform(F, W, rig, objs, clear=0.6, lo=-45.0, hi=26.0, mask=None, stiff=True, st=4):
     """Fit a strap Field to the hero pose: its base surface is skinned with W to the solved pose, its gap to the posed
     clothing measured along the normal, and the surface moved by the smoothed gap (never left inside), so the strap lies on
     the raised shoulder instead of bridging or cutting it. Returns the gaps before (mm)."""
@@ -697,7 +737,6 @@ def posed_conform(F, W, rig, objs, clear=0.6, lo=-45.0, hi=26.0, mask=None):
     mats[:, :3, 3] *= 1000.0
     C.rest_pose(rig)
     rig.data.pose_position = keep
-    st = 4
     jj, ii = np.arange(0, F.S.shape[0], st), np.arange(0, F.S.shape[1], st)
     P, N = F.S[np.ix_(jj, ii)].reshape(-1, 3), F.N[np.ix_(jj, ii)].reshape(-1, 3)
     w = W.at(P)
@@ -715,7 +754,13 @@ def posed_conform(F, W, rig, objs, clear=0.6, lo=-45.0, hi=26.0, mask=None):
         if best is not None:
             d[k] = 45.0 - best                  # how far the clothing's surface stands above the strap's base
     D = G.fill_nan(d.reshape(len(jj), len(ii)))
-    S1 = np.clip(stiff_rows(D, F.us[ii], 4.0, lift=0.95, clear=clear), lo, hi)
+    if stiff:
+        S1 = np.clip(stiff_rows(D, F.us[ii], 4.0, lift=0.95, clear=clear), lo, hi)
+    else:                                       # a band round a limb or the waist: it follows the section along itself,
+        E = np.clip(D + clear, lo, hi)          # flat across its width, an upper envelope over the cloth's folds
+        E = np.repeat((0.7 * E.max(0) + 0.3 * E.mean(0))[None], len(E), axis=0) if stiff is None else E
+        w = 3.5 if stiff is None else 2.0
+        S1 = smooth(np.maximum(smooth(dilate(E, 1 if stiff is not None else 2), w), E - (2.5 if stiff is None else 1.5)), 0.6 * w)
     if mask is not None:
         S1 = S1 * mask(F.vs[jj])[:, None]
     full = Field(F.us[ii], F.vs[jj], np.zeros((len(jj), len(ii), 3)), np.ones((len(jj), len(ii), 3)), None)
@@ -743,3 +788,22 @@ def relaxed(F, coll, name, s=5.0):
     f = Field(F.us, F.vs, S2, smooth(N, 3.0), coll, name)
     f.G = ((S - S2) * f.N).sum(2)
     return f
+
+
+def join_families(coll, fams):
+    """Merge sewn pieces into whole items: fams = [(root object, name prefix(es) of its pieces)]. Bevels are applied first (one
+    left on the root would spread over all its pieces)."""
+    import bpy
+    for r, f in fams:
+        root = bpy.data.objects.get(r)
+        if root is None:
+            continue
+        kids = [o for o in coll.all_objects if o.name.startswith(f) and o is not root]
+        for o in [root] + kids:
+            for m in list(o.modifiers):
+                if m.type == "BEVEL":
+                    with bpy.context.temp_override(object=o, active_object=o, selected_objects=[o]):
+                        bpy.ops.object.modifier_apply(modifier=m.name)
+        if kids:
+            with bpy.context.temp_override(active_object=root, object=root, selected_objects=[root] + kids, selected_editable_objects=[root] + kids):
+                bpy.ops.object.join()

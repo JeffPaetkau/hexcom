@@ -135,7 +135,8 @@ def build_front(under, plate, coll, M):
         return F.layer(f"Carrier.Front.{nm}", o, t, M[m], **kw)
     side = [(x, z) for x, z in SHELL]
     outline = side + [(-x, z) for x, z in side[::-1] if x > 0]
-    F.layer("Carrier.Front.Bag", outline, 7.0, M["shell"], roll=4.0, tape=6.0, tape_h=1.3, noise=1.6, noise_mm=55, spacing=5.5,
+    butt = lambda a, b: -4.2 * np.exp(-((a + 150) ** 2 + (b - 1388) ** 2) / (2 * 30.0 ** 2))      # noqa: E731 (pressed under the carbine's butt)
+    F.layer("Carrier.Front.Bag", outline, 7.0, M["shell"], hfun=butt, roll=4.0, tape=6.0, tape_h=1.3, noise=1.6, noise_mm=55, spacing=5.5,
             corner=9.0, under=9.0, drape=0, paint=None, sink=0)
     F.H[F.H > 0] = np.maximum(F.H[F.H > 0], 0.0)
     # ---- webbing rows behind the pouches, each sewn down every 38 mm
@@ -145,8 +146,8 @@ def build_front(under, plate, coll, M):
     # ---- the side wings: an overlay from the strap to the armhole
     for s, t in ((1, "L"), (-1, "R")):
         lay(f"Wing.{t}", mirror([(96, 1396), (122, 1405), (146, 1420), (157, 1416), (166, 1388), (180, 1357), (189, 1326), (190, 1205),
-                                 (150, 1178), (96, 1178)], s), 1.8, "shell2", crown=2.4 if s > 0 else 0.6, crown_w=20, noise=1.0 if s > 0 else 0.4, corner=4.0, spacing=5.0,
-            tape=5.0, tape_h=0.5)
+                                 (150, 1178), (96, 1178)], s), 1.8 if s > 0 else 1.0, "shell2", crown=2.4 if s > 0 else 0.0, crown_w=20, noise=1.0 if s > 0 else 0.0, corner=4.0, spacing=5.0,
+            tape=5.0, tape_h=0.5 if s > 0 else 0.15)
         lay(f"Yokepanel.{t}", mirror([(98, 1552), (164, 1552), (155, 1512), (148, 1470), (150, 1432), (142, 1424), (118, 1412), (97, 1404),
                                       (99, 1440), (104, 1490)], s), 1.8, "shell", crown=1.6, noise=0.8, corner=4.0, spacing=5.0)
     xf = K.strap_xf((152, 1370), (132, 1396))
@@ -250,8 +251,8 @@ def pouch(coll, name, size, Mx, M, seed=0, flap=0.45, lay_mat="pouch", tab="squa
     """A flapped magazine pouch: the soft body, a webbing row and seams on its front, the flap over its top (its edge
     standing off the body), the pull tab with its square keeper and end."""
     w, d, h = size
-    body = K.pouch_body(coll, name, size, Mx, M[lay_mat], seed=seed + 1, r=5.0, rb=5.0, bulge=1.6)
-    F = K.pouch_field(coll, name, size, Mx, r=5.0, bulge=1.6)
+    body = K.pouch_body(coll, name, size, Mx, M[lay_mat], seed=seed + 1, r=3.5, rb=3.5, bulge=0.5)
+    F = K.pouch_field(coll, name, size, Mx, r=3.5, bulge=0.5)
     vh = h * (1 - flap)
 
     def lay(nm, o, t, m, **kw):
@@ -262,8 +263,8 @@ def pouch(coll, name, size, Mx, M, seed=0, flap=0.45, lay_mat="pouch", tab="squa
         paint=paint and paint + "Low")
     lay("TabEnd", K.rect(-9.5, 9.5, vh - 34, vh + 8), 2.4, "web_olive", corner=1.0, roll=0.8)
     lay("TabTack", K.rect(-9.5, 9.5, vh - 33, vh - 29), 0.8, "web_dark", roll=0.5, drape=0)
-    lay("Flap", [(-e - 2.0, vh), (e + 2.0, vh), (e + 2.5, h + d - 12), (-e - 2.5, h + d - 12)], 3.6, lay_mat, roll=1.2, edge0=0.55,
-        crown=0.9, crown_w=10, noise=1.3, noise_mm=19, corner=[4, 4, 1.5, 1.5], tape=0.0, gap=1.0, under=3.2,
+    lay("Flap", [(-e - 2.0, vh), (e + 2.0, vh), (e + 2.5, h + d - 12), (-e - 2.5, h + d - 12)], 3.4, lay_mat, roll=0.9, edge0=0.6,
+        crown=0.2, crown_w=10, noise=0.9, noise_mm=19, corner=[2.5, 2.5, 1, 1], tape=0.0, gap=1.0, under=3.2,
         paint=paint and paint + "Flap", hfun=lambda a, b: 1.4 * np.clip(1 - (b - vh) / 16, 0, 1) ** 2)
     if tab == "square":
         lay("Tab", K.rect(-10.5, 10.5, vh - 13, vh + 14), 2.6, "web_olive", roll=1.0, corner=1.4, drape=2.5, tape=2.0, tape_h=0.4)

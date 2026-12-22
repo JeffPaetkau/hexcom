@@ -356,3 +356,49 @@ Renders opened: `renders/scratch_r10cb/{b1,final2}/close_holster.png` (right rea
 Still wrong: the hood is a convex block with no moulded detail. A real one has a rotating hood with a pivot boss, a
 belt-loop or UBL mount and a thumb-release tab. The hood's sloped underside stands a little off the hip below the belt
 (the flag above).
+
+## 15. 2026-12-22: the belt and the leg rigs rebuilt from scratch
+
+Why: a plain black band, two smooth tubes with tan plates, two bare pillows, flat rubber straps and two wire hooks (critics,
+rounds 10 and 11). Everything but the holster and pistol is new, by `carrier_kit.py`'s method (carrier.md section 14): pieces
+laid on what is already there. The sections above that describe the band, platforms, carriers, left cells and right front
+pouch are history.
+
+**Files:** `belt_rig.py` holds the layout, pieces and materials (`MATS`); move things there. `belt.py` fits them to the trousers
+at rest and again in the solved hero pose, builds the holster, binds and saves. **It depends on `hero_pose.json` as well as
+the trousers**: rebuild it after a new pose of the legs. assemble.py does not track that dependency.
+`SGT_BELT_TAG=belt_dev` writes `belt_dev.blend`, so work in progress never reaches the shared cache.
+
+**What it is now**
+- **Belt:** padded bound sleeve 52, brown outer webbing 42 with PALS cells and tacks, five keepers, a two-plate quick-release
+  buckle right of centre with a running tail. On it: two narrow lidded cases at the right front hip, a dark flapped box at the
+  left hip, a dressing pouch at the small of the back (not drawn; for the back view).
+- **Right rig** (panel centred 14 deg outside the front): a black bound panel with webbing, a leather-tan face on its hanger,
+  two tall cases with the magazine's narrow edge outward (black sides, scuffed tan faces, lids, clips), a spare magazine
+  behind the outer one, a flat strap end with a leather tip in place of the wire hooks. The cases stand on their own upright,
+  not on the slope of the thigh; blocks fill the space behind them.
+- **Left rig** (34 deg outside the front): a grey panel with two flat pockets toward the front, and three olive pouches one
+  behind the other, facing out: brown bound sides, greyer worn flaps, clips and buckles.
+- **Thigh straps:** 46 webbing (two on the right with bound edges, one on the left), a doubled running end, a worn metal
+  tri-glide, two keepers.
+- **Holster:** kept (PLAN.md Decision 2), its outer face now moulded (panel, guard step, rib, thumb lever, pivot, screws).
+
+**Strap heights** (rest, `STRAPS_Z`, which trousers.py reads to press its folds flat): right 788 and 712 (752 and 684 until the
+knee band was checked: the cloth between the lower strap and the knee cap is now about 35 full-frame pixels, drawn about 36),
+left 662. Trousers first, then the belt.
+
+**Values** were set in the hangar still, not the evaluation light (own copies: `soldier.OUT` and `render_scene.CACHE` pointed at
+`cache/scene_gear`). Mean luminance, ours / reference, boxes on the pieces: right cases
+1.09, left stack 0.84, right front hip cases 1.23, leather 0.79, right thigh straps 0.55. The case fronts are gunmetal with a warm rubbed edge and one bright
+latch; the leather is a narrow riveted strip.
+
+**Still wrong**
+1. The thigh straps are darker than drawn, the leather a little; the drawn straps show a soft sheen the webbing does not have.
+2. The right front hip cases' fronts are too bright and too plain; drawn, one bound lid wraps both.
+3. The left stack's front face reads warm; the drawn one takes the cool side light and goes grey-blue. The bright clips on it are
+   not in the drawing.
+4. Both rigs stand wider of the legs than drawn (about 10 pixels of the full reference frame).
+5. The case edges are an even warm line; the drawn wear is broken and heavier at the corners.
+6. The belt is mostly hidden by the carbine; what shows lacks the drawn small pouches over it at his left front.
+7. The rigs lie over the trousers' cargo pockets and meet them (up to about 10 mm, hidden).
+8. Seen only from behind: the holster's hood is a plain convex block.
