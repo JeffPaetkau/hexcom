@@ -176,6 +176,8 @@ def mesh(name, coll, V, fv, ft, uv, mats, matidx=None, keep=None, smooth=True, t
         me.polygons.foreach_set("material_index", np.asarray(matidx, np.int32))
     me.polygons.foreach_set("use_smooth", np.full(len(me.polygons), smooth))
     me.update()
+    a = me.attributes.new("ict", "INT", "POINT")                 # which vertex of the scan model this is
+    a.data.foreach_set("value", used.astype(np.int32))
     ob = bpy.data.objects.new(name, me)
     coll.objects.link(ob)
     return ob, used

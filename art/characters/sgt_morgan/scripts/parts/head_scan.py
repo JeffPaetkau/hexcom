@@ -76,6 +76,38 @@ def neck_weights(body, W, z_top, z_low):
     return out
 
 
+# the scan model's own expression shapes carried into the game head as shape keys (ARKit names): what a face needs to
+# look alive at game distance. More are one name away (cache/scanhead/ict.npz, expr_names).
+FACE_KEYS = {"blink": ("eyeBlink_L", "eyeBlink_R"), "squint": ("eyeSquint_L", "eyeSquint_R"), "brow_down": ("browDown_L", "browDown_R"),
+             "brow_up": ("browInnerUp_L", "browInnerUp_R", "browOuterUp_L", "browOuterUp_R"), "jaw_open": ("jawOpen",),
+             "smile": ("mouthSmile_L", "mouthSmile_R"), "frown": ("mouthFrown_L", "mouthFrown_R"), "press": ("mouthPress_L", "mouthPress_R"),
+             "shout": ("jawOpen", "mouthUpperUp_L", "mouthUpperUp_R", "mouthLowerDown_L", "mouthLowerDown_R", "browDown_L", "browDown_R")}
+
+
+def face_keys(objs, H):
+    """Shape keys on the game head's skin and lashes. H: posed world -> rest, for the head bone."""
+    import ict
+    D = ict.load()
+    names = list(D["expr_names"])
+    Z = np.load(os.path.join(ict.WORK, "placed.npz"))
+    A = np.linalg.lstsq(np.c_[Z["P"][:11248], np.ones(11248)], Z["W"][:11248], rcond=None)[0][:3]     # model mm -> world mm
+    n = 0
+    for ob in objs:
+        ids = np.empty(len(ob.data.vertices), np.int32)
+        ob.data.attributes["ict"].data.foreach_get("value", ids)
+        co = np.empty(len(ids) * 3, np.float32); ob.data.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
+        ob.shape_key_add(name="Basis")
+        for key, parts in FACE_KEYS.items():
+            d = sum(D["expr"][names.index(p)] for p in parts)[ids].astype(float) * 10.0 @ A / 1000 @ H[:3, :3].T
+            if np.abs(d).max() < 2e-5:
+                d = d * 0
+            k = ob.shape_key_add(name=key)
+            k.data.foreach_set("co", (co + d).astype(np.float32).ravel())
+            k.value = 0.0
+        n += 1
+    return n
+
+
 def bl_build(argv):
     import bpy
     import common as C
@@ -134,6 +166,9 @@ def bl_build(argv):
         ob.modifiers.move(len(ob.modifiers) - 1, 0)               # skin first, subdivide after
         ob.parent = rig
         n += 1
+    game = [o for o in coll.all_objects if o.name.startswith(("Head.Game.Skin", "Head.Game.Lash", "Head.Game.Mouth", "Head.Game.Gums", "Head.Game.Teeth"))]
+    if game:
+        print("[head] face keys on", face_keys(game, H), "meshes:", ", ".join(FACE_KEYS), flush=True)
     C.rest_pose(rig)
     extra = {"part": "head", "build": "scan head (scripts/parts/scanhead)", "pose": str(used), "placed": info, "objects": [o.name for o in coll.all_objects],
              "source": "ICT-FaceKit light model (MIT, USC ICT); gen/R001 pictures", "seconds": round(time.perf_counter() - t0, 1)}

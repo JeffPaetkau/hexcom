@@ -1156,7 +1156,7 @@ def anim_stage(out_path, mesh_blend=MESH_BLEND):
         filepath=out_path, export_format="GLB", use_selection=False, export_apply=False,
         export_texcoords=True, export_normals=True, export_tangents=False, export_materials="EXPORT",
         export_image_format="AUTO", export_yup=True, export_skins=True, export_all_influences=False,
-        export_morph=False, export_animations=True, export_animation_mode="ACTIONS", export_force_sampling=True,
+        export_morph=True, export_morph_normal=True, export_morph_animation=False, export_animations=True, export_animation_mode="ACTIONS", export_force_sampling=True,
         export_frame_range=False, export_nla_strips=True, export_anim_single_armature=True,
         export_reset_pose_bones=True, export_rest_position_armature=True, export_def_bones=False,
         export_optimize_animation_size=False, export_cameras=False, export_lights=False)

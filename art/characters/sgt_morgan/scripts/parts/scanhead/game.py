@@ -223,6 +223,17 @@ def build(coll, info, W):
             out[k] = np.stack([a * .98 + .01, (1 - b if sg > 0 else b) * .98 + .01], 1)
         l.foreach_set("uv", out.astype(np.float32).ravel())
         made.append(ob)
+    # the inside of the mouth, for when it opens
+    def plain(name, rgb, rough):
+        m = bpy.data.materials.new(name); m.use_nodes = True
+        b = m.node_tree.nodes["Principled BSDF"]
+        b.inputs["Base Color"].default_value = (*rgb, 1); b.inputs["Roughness"].default_value = rough
+        return m
+    for nm, rng, mt in (("Mouth", ict.RANGES["mouth"], plain("Morgan.Head.Mouth", (.075, .018, .015), .35)),
+                        ("Gums", ict.RANGES["gums"], plain("Morgan.Head.Gums", (.26, .075, .065), .25)),
+                        ("Teeth", ict.RANGES["teeth"], plain("Morgan.Head.Teeth", (.50, .43, .33), .18))):
+        ob, _ = SC.mesh(f"Head.Game.{nm}", coll, W, fv, ft, uv, [mt], None, np.flatnonzero(inr(rng)))
+        made.append(ob)
     Z = np.load(os.path.join(OUT, "game.npz"))
     me = bpy.data.meshes.new("Head.Game.Hair")
     me.from_pydata((Z["cards_v"] / 1000).tolist(), [], Z["cards_f"].tolist())
