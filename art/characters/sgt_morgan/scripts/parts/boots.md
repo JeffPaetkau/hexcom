@@ -511,3 +511,72 @@ separate in value, and the laces lie on the tongue; in clay the right boot's toe
 3. The lace pattern is still a regular X at hero scale (flat and lying on the tongue, but evenly spaced).
 4. The trousers-in-stays clash above should be checked by the trousers part with a parity test.
 5. A small dot on the left boot's lateral forefoot (round 10, where the sock clearance was smoothed).
+
+## 14. Round 14 (2026-12-22): the upper, sole and lacing rebuilt from scratch as pieces of leather
+
+All three critics, three rounds running: "a smooth rubber galosh", then (once the materials were lightened) "low pale
+trainers with pointed toes". Rounds 3 to 13 were one skin wrapped round take 1's last, with the panels, folds and edges
+displaced into it: the toe was as low as the last's, every edge was a soft step a cell or two wide, and no material setting
+could stop it reading as moulded. **Replaced.** `scripts/parts/boots_form.py` (new) builds the boot; `boots.py` keeps the sock,
+the 297 mm last (now a check, not the shape), the foot frame, the strap, the binding, the reports. §§4 to 13 describe the old
+construction; the sole plane (§1), the last (§6) and the object names still hold.
+
+**What was different from the drawing** (looked at first): silhouette: a wedge toe with a square front, a thin upper that
+sank from the ankle to the toe, no welt, the hem over the top third; value: the quarters the lightest thing on the boot, where the
+drawing's are the darkest; detail: no facing, no toe-cap seam, stripes instead of panels.
+
+**The method** (each step judged in clay in the hero frame before the next):
+1. `Form`: crown line, plan and squareness per station (`CROWN`, `PLAN`, `SQUARE`) in a smooth union with level sections of
+   the heel, ankle and shaft (`SHAFT`). It is swollen where it comes nearer than 4.2 mm to the skin (`Grid.clear`, at most
+   5.4 mm, at the inside of the ball).
+2. `Grid`: one mesh of the form, 1.35 mm cells, rings across the foot fanned round the ankle and up the shaft, with throat
+   coordinates (L down the throat, a round the ring). Unevenness, flex creases, ankle folds and the tongue's folds are displaced
+   here, so all the layers follow them (`shape`, a seed a boot).
+3. `panel()`: pieces cut on smooth side-view curves by splitting the triangles on the curve, 1.2 to 5.2 mm up, with a turned edge
+   and a closing wall: quarter (scooped at the ankle, bound edge), counter, two nested side overlays, toe cap, lace facings,
+   the cuff as a flap standing off the padded ankle. Stitch rows (0.42 mm thread) run 2.4 and 5.6 inside the edges.
+4. Sole: welt, grooved wall, 7 mm lugs with 5.4 mm gaps cut 12.5 up the wall (17 at the heel), a heel block, a 15 mm
+   arch, a rubber tab climbing the toe (`build_bumper`, the object `.Rand`). Stack 46 heel / 28 ball / 27 toe (was 40 / 25 / 24).
+5. Lacing: seven pairs of rolled eyelets (four on the facing, three on the cuff; spec 02 counted seven), bars and
+   crossings over the tongue, a bow with two loops and two ends. No speed hooks: the drawing shows eyelets on the cuff.
+6. One weight field for the whole boot (`grid_weights`, `bind_field`): each object's own nearest-skin weights put neighbours
+   on different faces at the ankle's hollow and tore the cuff in the hero pose.
+
+**Materials**: one dark full-grain leather everywhere (#302e2b, rough 0.47), a woven lining, a duller tongue, black rubber
+walls; brown dirt instead of the pale hangar dust. `placed_wear()` splices two point attributes into the library materials
+(the library is untouched): `worn` (turned edges, the toe) and `soil` (the foot of every edge, creases, over the welt).
+**`tools/look_loop.py` rebuilds a library material whose recipe hash has changed, and would drop this splice**; after a
+library change, rebuild the boots instead.
+
+**The trousers' hem** (`trousers.py` HEM, 76 / 118 -> 108 / 152): two numbers in another part. The drawn cuff's edge is 180 to 195
+over the floor (spec 02 §2.1), with the boot's cuff, strap and bow in view. At the old height the top third of the boot was
+hidden and the hem's front flipped up on the bow. It goes against trousers.md §11 item 2, which wanted it lower; put the
+two numbers back if the drawn height is not wanted.
+
+**Numbers** (`cache/parts/boots.json`; left / right): outsole 307.1 long, 122.9 at its widest section, 92.9 at the heel (123.5, 307
+before); the crown 67 mm over the tread 35 mm behind the tip and 76 at the lowest lacing; lowest eyelets h 82; posed lug bottoms
+-1.4 / -1.5. Whole boots under the mask (`look_stats.py`, graded, today's fill light): median #252424 drawn, #211f1e rendered,
+ratio 1.29 (1.32 in round 10b, in the old light). The hem's edge: 157 / 163 front, 136 / 138 back (rest z). The part's cache
+is 107 MB (38): about 190 000 vertices a boot.
+
+**Clashes** (`assemble.clash_report` on body, boots and trousers in the hero pose): the body in the soles 156 / 160 vertices, 13.3 mm
+(163, 6.8 before: the heel stack is 6 mm higher and its body is solid up to the welt, round the foot; out of sight); the uppers in the
+skin 5 / 6 vertices; the trousers in the tongues' tops 1 / 3 vertices, under the hem.
+
+**Renders**: `renders/boots/round14_ref_before_after.png` (reference, round 12, now; hero camera, graded Cycles),
+`renders/boots/round14_close_threequarter.png`. The figure in them is the 10:52 assembly of 2026-12-22 (its pose, carrier and head) with
+these boots and trousers swapped in; no round was run.
+
+### Still wrong, for round 15
+1. The toe is still a little too domed in the right boot's profile: the drawn cap runs flat back from a blunt front; the rubber
+   tab is a slab on its face where the drawn one leans back and is undercut to the ground.
+2. The lacing is busier than drawn: the crossings show between the bars, and the bow's loops and ends tangle with them. The
+   drawn lower rows read as single bars, and four or five straight strands fan from the knot.
+3. The cuff is a smooth tube. The drawn one is a stiff flap standing away from the ankle, front corners free, with a crumpled
+   strap loop on it.
+4. The leather is cleaner and more even than drawn: weaker creases across the vamp, less dirt in the seams at hero distance, and
+   the quarters take little of the cool side light that draws their edges in the picture.
+5. The drawn boots are about 10 % larger in the frame. The size here is the real one for this 274 mm foot (reality wins).
+6. The trouser leg over the boot is a straight tube with a cut edge; the drawn one is bunched above the boot (the trousers').
+   At the back of the right leg a small sliver of the boot shows through the hem.
+7. For the game export: the uppers are dense (above) and need a decimated version with the detail baked.

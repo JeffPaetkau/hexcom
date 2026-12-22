@@ -1042,7 +1042,7 @@ GRASP = {
 # fingertips on the lower half of the right face (y -25 to -11, within ~6 mm of its flat at -18.5; z -17 to +2: with
 # z up to +10 the first hold curled them to the face's top edge, where the drawing shows them at its lower edge), the thumb's
 # tip on the gun's left half near its face; the palm terms are in HOLD.
-GRASP_UNDER_L = {**{f: [("y", -11.0, -1, 2.0), ("y", -25.0, +1, 2.0), ("z", 2.0, -1, 2.0), ("z", -17.0, +1, 2.0)]
+GRASP_UNDER_L = {**{f: [("y", -8.0, -1, 2.5), ("y", -26.0, +1, 2.0), ("z", -4.0, -1, 2.0), ("z", -30.0, +1, 2.0)]
                     for f in ("finger2", "finger3", "finger4", "finger5")},
                  # the thumb's tip on the gun's left half and near its left face (+18.5): a first placement left it
                  # pointing at the muzzle 69 mm out in the air
@@ -1058,10 +1058,11 @@ HOLD = {
     # between y -6 and +16 (the bottom flat and the gun's left lower bevel, where a palm cupping from his side rests)
     # 2026-12-22: a flat palm-up hand cost 164 deg of forearm twist and tore the guard; the drawing (zoom_arm_lhand_clamp)
     # has the palm on his side of the handguard and below, the thumb over the rail, the fingers under and up
-    "palm_y_mm": (14.0, 34.0), "palm_z_max_mm": -2.0, "palm_pos_sigma_mm": 1.5,
+    "palm_y_mm": (20.0, 38.0), "palm_z_max_mm": 4.0, "palm_pos_sigma_mm": 1.5,
     # the palm normal (out of the palm) points up into the handguard: within palm_up_tol_deg of palm_up (gun +Z leaned
     # 15 deg toward the camera side, as a palm on the left lower bevel faces)
-    "palm_up": (0.0, -0.72, 0.694), "palm_up_tol_deg": 15.0, "palm_up_sigma_deg": 2.0,
+    # (the second try, 44 deg up, still cost 173 deg of twist: with the drawn elbow the palm can only face the gun's flank)
+    "palm_up": (0.0, -0.966, 0.259), "palm_up_tol_deg": 12.0, "palm_up_sigma_deg": 2.0,
     # no glove of fingers 2-5 at the rail: points over the handguard (x 120-460) within 14 mm of its top centre line may
     # not rise above z +15 (the rail's base is the octagon's top flat at +19; the slots and teeth to +26.5)
     "rail_z_mm": 15.0, "rail_sigma_mm": 1.0,
@@ -1070,8 +1071,8 @@ HOLD = {
     # palm's skin and the knuckles cannot rise to the corner itself), so the fingers rise up the right face, and the hand's axis
     # (wrist to middle MCP) within axis_tol_deg of gun -Y (a first aim without these hung the hand under the gun, the
     # knuckles 51 mm below the bore and the fingers pointing at the muzzle)
-    "knuckle_y_max_mm": 12.0, "knuckle_z_min_mm": -46.0, "knuckle_sigma_mm": 1.5,
-    "axis": (0.0, -0.62, -0.785), "axis_tol_deg": 28.0, "axis_sigma_deg": 2.5,
+    "knuckle_y_max_mm": 26.0, "knuckle_z_min_mm": -50.0, "knuckle_sigma_mm": 1.5,
+    "axis": (0.0, -0.20, -0.98), "axis_tol_deg": 35.0, "axis_sigma_deg": 2.5,
     # the arm-only placement (place_left_under): starts over the forearm's twist, the gun's surfaces off (the hand passes
     # through the handguard to get under it), then on
     "twist_starts_deg": (20.0, 55.0, 90.0), "aim_nfev": 60,     # supination only: the other way round is no arm's

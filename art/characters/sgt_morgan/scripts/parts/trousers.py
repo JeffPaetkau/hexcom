@@ -97,7 +97,10 @@ BLOUSE = {"cut_z": 75.0, "lift": {"L": 75.0, "R": 85.0}, "seed": 9, "seed_mm": 4
 # Leg opening: the boot's section at the collar is about 385 round; gap 12 gives the G3's 460. The first solve cut the hem at
 # z_back 88, z_front 138: in the hero frame the shaft still showed from the hooks down at the front (rest hem front 141-151);
 # now 76 / 118, so the front rests on the laces about 165 above the floor.
-HEM = {"gap": 12.0, "z_back": 76.0, "z_front": 118.0, "y_back": 80.0, "y_front": -70.0, "ring_goal": 0.18,
+# 2026-12-22 (with the boots' round 14, boots.md section 14): 108 / 152. The drawn cuff's edge stands 180-195 above the
+# floor (spec 02 section 2.1), with the boot's own cuff, strap and bow in view under it; 76 / 118 hid the boot's top
+# third, and on the new boots' bow the hem's front flipped up.
+HEM = {"gap": 12.0, "z_back": 108.0, "z_front": 152.0, "y_back": 80.0, "y_front": -70.0, "ring_goal": 0.18,
        "lift": {"L": 30.0, "R": 38.0}, "grow": 2.5, "slab": 5.0, "step": 6.0, "z_collar": 168.0,
        "parts": ("Upper", "Collar", "Tongue", "Hooks", "Laces", "Strap", "Buckle", "Keepers", "Tacks", "Stays",
                  "Eyelets")}

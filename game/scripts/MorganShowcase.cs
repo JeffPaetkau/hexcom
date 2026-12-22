@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using Godot;
 using Hexcom.Rules;
@@ -34,9 +36,14 @@ namespace Hexcom.Game;
 /// A capture: <c>-- --shot out.png --view side --at 12</c> starts <c>--at</c> seconds after the
 /// scene starts (the intro is the first <see cref="IntroSeconds"/>), waits <c>--shot-after</c>
 /// frames (default 10), saves the viewport and quits. <c>--view</c> is follow, front, three, side,
-/// close (a free camera that frames him exactly, for pictures) or tactical (the game's camera at its
+/// close, face, profile (a free camera that frames him exactly, for pictures) or tactical (the game's camera at its
 /// default pitch and distance). With Godot's own <c>--write-movie out.avi --fixed-fps 30
-/// --quit-after N</c> it records instead.
+/// --quit-after N</c> it records instead. <c>--face shout</c> holds one of the head's expressions.
+/// </para>
+/// <para>
+/// The head carries nine expressions as blend shapes (art/characters/sgt_morgan/scripts/parts/
+/// head_scan.py, FACE_KEYS). He blinks by himself; key 6 brings a camera to his face and back, and
+/// key 7 has him shout.
 /// </para>
 /// </remarks>
 public partial class MorganShowcase : Node3D
@@ -84,6 +91,14 @@ public partial class MorganShowcase : Node3D
     private Vector3 _cameraAt;
     private bool _cameraPlaced;
     private Vector2 _at, _facing;
+
+    private readonly List<(MeshInstance3D Mesh, int Shape, string Name)> _face = [];
+    private readonly RandomNumberGenerator _blinks = new() { Seed = 7 };
+    private float _nextBlink = 1.5f, _blinkAt = -10f, _shoutAt = -10f;
+    private string? _holdFace;
+    private Skeleton3D? _skeleton;
+    private int _headBone = -1;
+    private bool _faceCamera;
 
     private string? _shot;
     private int _shotAfter = 10;
@@ -144,6 +159,9 @@ public partial class MorganShowcase : Node3D
             GD.PushWarning("no AnimationPlayer in the model; he will glide");
         }
 
+        FindFace();
+        _holdFace = ValueOf(args, "--face");
+
         // The game's camera, with the game's bindings; Home and F are taken over (see the remarks).
         Bindings.Ensure();
         InputMap.ActionEraseEvents(Bindings.Home);
@@ -165,6 +183,40 @@ public partial class MorganShowcase : Node3D
             var window = GetWindow();
             window.Mode = Window.ModeEnum.Windowed;
             if (_shot is not null) window.Size = new Vector2I(1600, 900);
+        }
+    }
+
+    /// <summary>The head's expressions, wherever the importer put them, and the bone its camera looks at.</summary>
+    private void FindFace()
+    {
+        foreach (var node in _morgan.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            if (node is not MeshInstance3D { Mesh: ArrayMesh mesh } instance) continue;
+            for (var i = 0; i < mesh.GetBlendShapeCount(); i++) _face.Add((instance, i, mesh.GetBlendShapeName(i)));
+        }
+        _skeleton = _morgan.FindChildren("*", "Skeleton3D", true, false).FirstOrDefault() as Skeleton3D;
+        _headBone = _skeleton?.FindBone("head") ?? -1;
+        GD.Print($"face: {string.Join(", ", _face.Select(f => f.Name).Distinct())}");
+    }
+
+    /// <summary>Blinks every two to six seconds, a quarter of them double; a shout on demand.</summary>
+    private void Animate()
+    {
+        if (_face.Count == 0) return;
+        if (_t >= _nextBlink)
+        {
+            _blinkAt = _t;
+            _nextBlink = _t + (_blinks.Randf() < 0.25f ? 0.28f : _blinks.RandfRange(2f, 6f));
+        }
+        var b = _t - _blinkAt;                               // shut in 70 ms, open in 130: lids fall faster than they rise
+        var blink = b < 0.07f ? b / 0.07f : Mathf.Clamp(1f - (b - 0.09f) / 0.13f, 0f, 1f);
+        var s = _t - _shoutAt;
+        var shout = s is > 0f and < 1.1f ? Mathf.Sin(Mathf.Pi * s / 1.1f) * (0.75f + 0.25f * Mathf.Sin(s * 23f)) : 0f;
+        foreach (var (mesh, shape, name) in _face)
+        {
+            var w = name switch { "blink" => blink, "shout" => shout, "squint" => 0.15f, _ => 0f };
+            if (_holdFace is not null) w = name == _holdFace ? 1f : 0f;
+            mesh.SetBlendShapeValue(shape, w);
         }
     }
 
@@ -362,6 +414,7 @@ public partial class MorganShowcase : Node3D
             _playing = wanted;
         }
 
+        Animate();
         _farPlane.Position = new Vector3(at.X, World.FarPlaneHeight, at.Y);
         _terrainView.Update(at);
 
@@ -369,6 +422,7 @@ public partial class MorganShowcase : Node3D
         {
             if (Panned()) _follow = false;
             if (_follow && !_tactical.Dragging) _tactical.Set(focus: at);
+            if (_faceCamera) PlaceCamera(at, y, facing, delta, first);
         }
         else
         {
@@ -392,9 +446,17 @@ public partial class MorganShowcase : Node3D
     /// <summary>The game camera's bearing (zero north, clockwise) for looking along a ground direction.</summary>
     private static float Bearing(Vector2 look) => Mathf.RadToDeg(Mathf.Atan2(look.X, -look.Y));
 
+    /// <summary>Key 6: a camera at his face, and back to the game's own.</summary>
+    private void FaceCamera(bool on)
+    {
+        _faceCamera = on;
+        UseView(on ? "face" : "tactical");
+    }
+
     /// <summary>Keys 1 to 5: behind, front, side, close, the game's default; all centred on him, following.</summary>
     private void Preset(int key)
     {
+        if (_faceCamera) FaceCamera(false);
         var f = _facing;
         var side = new Vector2(-f.Y, f.X);
         var (look, pitch, distance) = key switch
@@ -441,6 +503,14 @@ public partial class MorganShowcase : Node3D
             case "close":
                 eye = body + forward * 1.7f - right * 0.7f + Vector3.Up * 1.55f;
                 look = body + Vector3.Up * 1.35f;
+                break;
+            case "face":
+            case "profile":
+                var head = body + Vector3.Up * 1.66f;
+                if (_skeleton is not null && _headBone >= 0)
+                    head = _skeleton.GlobalTransform * _skeleton.GetBoneGlobalPose(_headBone).Origin + Vector3.Up * 0.045f;
+                look = head;
+                eye = _view == "face" ? head + forward * 0.72f - right * 0.30f + Vector3.Up * 0.02f : head - right * 0.80f + forward * 0.05f;
                 break;
             case "tactical":
                 _tactical.Set(focus: at, yawDegrees: Bearing(-_along),
@@ -505,6 +575,8 @@ public partial class MorganShowcase : Node3D
             case Key.Key3: if (_interactive) Preset(3); break;
             case Key.Key4: if (_interactive) Preset(4); break;
             case Key.Key5: if (_interactive) Preset(5); break;
+            case Key.Key6: if (_interactive) FaceCamera(!_faceCamera); break;
+            case Key.Key7: _shoutAt = _t; break;
         }
     }
 
