@@ -664,3 +664,18 @@ Still wrong, seen in the still (`renders/scene/still_arms*.png`):
 3. The left knee sits higher than drawn (the accepted thigh length), so its cap covers less shin; the lower slot of the boss is lost
    where it crosses the face's edge, and the frame's lower corners hide under the boss.
 4. The pixel layout of the guards is by a cylinder's rule, good to about a centimetre: the drawn panel lines do not fall on ours.
+
+## 17. 2026-12-22, night: after the blind review of still_11 (armour 5/10)
+
+- **His right shoulder and upper arm are laid on the arm itself now** (`WRAP_CAP_R`, `WRAP_ARM_R`, `wrapped()`): rows down the arm and
+  columns round it from the side the camera sees, every corner at its own stand-off (3-20 mm) from the sleeve as the hero pose holds
+  it. The pixel layout had stood off up to 27 mm and read as a board. Walls 8-9 mm, bevels 5 mm, the cap over the deltoid to the strap,
+  the arm plate tucked under its lip. Section 15's `CAP_R`, `ARM_R`, `SHIFT["R"]` and `TURN` only place the paint on them now.
+- **One metal, not two.** The review's "blue-and-cream mottling" was the two-hue mix plus the hue of the wear read off the picture.
+  `armour_mat.plate` has one grey-brown per plate; dirt only darkens it; the picture's wear is used in light and dark alone, at 0.25-0.45;
+  scratches are few; wear is confined to edges, creases and slots, narrow and bright.
+- **Dark joints** (`seat()`): a thin near-black bed shows 2 mm round every plate that lies on another. More and larger screws, slots
+  and joint lines on the guards.
+- **Knee caps**: the rim 7 % larger and the boss 6 % smaller, so the rim, its slots and six studs show all round; flat facets with hard
+  creases (`sharp=9`); the high face and the lower one carry a darker paint (`knee_face`) than the facets that take the light.
+- Measured patch by patch with the hue's spread, scratch `samp3.py`; the numbers are in the session's report.

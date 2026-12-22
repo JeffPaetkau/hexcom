@@ -101,7 +101,7 @@ def main(render=True):
     # 2026-12-22: the arms' plates and wraps, laid out from the drawing on the hero-posed arm (arm_plates.py)
     views = PK.hero_views(rig)
     AM = MATS.build(img=PT.build())
-    parts, out["drawn_depth_gave_mm"] = AP.build_upper(coll, AM, rig, list(clothing["shirt"].all_objects), views)
+    parts, out["drawn_depth_gave_mm"] = AP.build_upper(coll, AM, rig, list(clothing["shirt"].all_objects), views, AP.strap_trees(rig))
     rigid += parts
     wraps = AP.build_wraps(coll, AM, under_a)
     s_, h_, inf = AP.build_forearms(coll, AM, bd, body, rig, clothing, views)

@@ -26,6 +26,8 @@ PAD_AT = {"L": -30.0, "R": 0.0}  # theta of the elbow pad's middle (arm_plates.E
 CUFF = 6.0                    # past the wrist joint
 # ease over the skin (mm) by s (upper arm 339 mm long, wrist at about 600): close, as drawn; the folds are the solver's
 EASE = [(-8, 2.5), (14, 5.0), (24, 8.5), (60, 8.0), (110, 7.0), (160, 5.0), (265, 5.0), (285, 8.5), (320, 10.0), (345, 10.0), (390, 9.0), (430, 6.0), (560, 5.0), (620, 5.0)]
+# more cloth where the drawing's right upper arm has it (mm on EASE)
+FULLER = {"L": [(0, 0.0), (600, 0.0)], "R": [(0, 0.0), (30, 5.0), (120, 7.0), (175, 3.0), (270, 3.0), (300, 0.0)]}
 # the folds the drawing shows: ([(s, theta), ...], height mm, half width mm), the crest along the line, steeper on its lower side
 FOLDS = {
     "L": [([(312, 172), (290, 118), (281, 62), (286, 20)], 9.0, 8.5), ([(334, 188), (306, 128), (296, 74), (302, 28)], 10.0, 9.0),
@@ -151,7 +153,7 @@ def tube(side, bd):
             ok = (k > 0) & (w > -1e-6) & (w < 1 + 1e-6)
             rr.append(k[ok].min() if ok.any() else R[j, i])
         R[j] += 0.85 * (np.array(rr) - R[j])
-    R = smooth_grid(R, 1.6, 1.4) + tab(EASE, sv)[:, None]
+    R = smooth_grid(R, 1.6, 1.4) + (tab(EASE, sv) + tab(FULLER[side], sv))[:, None]
     return arm, sv, th, c[:, None, :] + D * R[..., None]
 
 
@@ -402,7 +404,12 @@ def finish(shell, sleeves, mats):
     me.materials.append(mt)
     z = np.zeros(len(me.polygons) * 3)
     me.polygons.foreach_get("center", z)
-    me.polygons.foreach_set("material_index", (z.reshape(-1, 3)[:, 2] > 1.20).astype(np.int32))     # the shoulders are the sleeves' cloth
+    z = z.reshape(-1, 3)
+    # his right arm stands in the shade of the still's lamps where the drawing lights it: the same cloth, dustier
+    mr = bpy.data.materials.get("Shirt.Mat.SleeveR") or bpy.data.materials.new("Shirt.Mat.SleeveR")
+    mats.sleeve(mr, albedo="#38342f", worn="#7f766b", dirt="#0b0a08", crest=0.55)
+    me.materials.append(mr)
+    me.polygons.foreach_set("material_index", np.where(z[:, 2] < 1.20, 0, np.where(z[:, 0] < -0.10, 2, 1)).astype(np.int32))     # the shoulders are the sleeves' cloth
     me.update()
 
 

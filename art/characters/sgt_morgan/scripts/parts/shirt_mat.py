@@ -83,7 +83,7 @@ def sleeve(mat, albedo="#201f20", worn="#645e58", dirt="#060506", rough=0.78, cr
     return mat
 
 
-def fleece(mat, albedo="#40382d", pale="#6d6252", dirt="#070605", rough=0.92):
+def fleece(mat, albedo="#403930", pale="#6d6457", dirt="#070605", rough=0.92):
     """The scarf: a soft washed knit, olive-grey, dark in the creases, brushed pale on the folds; a hem stitched along the rim
     (`rim`, mm from the rolled edge)."""
     nb = K.new_tree(mat)

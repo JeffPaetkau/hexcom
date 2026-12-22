@@ -389,3 +389,9 @@ Still wrong, seen in the still:
 2. The right upper arm is about 0.4 x as bright as drawn: the drawing lights that cloth, our lamps leave it in shadow.
 3. The left sleeve still shows more stitching than folds above the elbow.
 4. The waist is dark but quiet: the drawn cloth has a blue-white lit edge at his left that needs a lamp, not a fold.
+
+## 16. 2026-12-22, night
+
+- The scarf's rolled edge 10-21 mm higher from his right ear round the throat to his left (`RIM_Z`), less bare neck.
+- The right upper sleeve is fuller (`FULLER`, up to 7 mm) and has its own dustier cloth (`Shirt.Mat.SleeveR`): the still's lamps leave
+  that arm in the shade where the drawing lights it.
