@@ -7,7 +7,11 @@ script; the .blend is an artifact. Left/Right are his own (his left is the viewe
 
 | File | What it does |
 |---|---|
-| `build_hangar.py` | the set: writes `cache/scene/hangar.blend`, collection `Set` with `Set.Floor/Left/Back/Ship/Right/Glow/Light` (about 8 s) |
+| `build_hangar.py` | the set: writes `cache/scene/hangar.blend`, collection `Set` with `Set.Floor/Left/Back/Ship/Right/Glow/Light` (about 20 s; paints missing textures first) |
+| `layout.py` | shared by the build and the painter: the paints table, the hull sheet, the floor's joints in reference pixels |
+| `textures.py` | paints every map as plain PBR files in `cache/scene/tex/` (about 2 min; `--only floor,hull,caseblue`) |
+| `export_set.py` | `cache/scene/godot/hangar.glb` and `hangar.json` |
+| `godot_check.sh`, `godot_check.gd` | import both into a throwaway Godot project and photograph it from the hero camera: `renders/scene/godot_hero.png` |
 | `kit.py` | the mesh builder, the materials and the reusable props |
 | `labels.py` | the stencil and sticker atlas `cache/scene/tex/labels.png` (PIL; the build calls it when the atlas is missing) |
 | `soldier.py` | assembles him fresh from `cache/parts` into `cache/scene/soldier.blend`, and a light stand-in into `standin.blend` |
@@ -29,7 +33,7 @@ take those parts from their `<part>_dev` cache while another agent is mid-round.
 Layout is written in **reference pixels plus a depth**: `fl(x, y)` casts a pixel onto the floor, `on_y(x, y, Y)` onto a
 vertical plane, `on_plane` onto a hull facet, all through the matched hero camera (`eval/camproj.py`, not changed). To move
 something, read its pixel off the reference and edit that line. Boxes chamfer with a second material (`<paint>.edge`, worn bare
-metal), which is what makes edges catch light. All repeated props share one mesh. 184 objects, 246 000 triangles.
+metal), which is what makes edges catch light. All repeated props share one mesh. 215 objects, 600 000 triangles.
 
 ## Layout (world metres, camera at (0, -4.5, 0.6) looking +Y)
 
@@ -60,22 +64,43 @@ the ship and make the long lamp reflections. These lamps are invisible to the ca
 Haze is a depth fog from the mist pass plus five soft additive cards (`Set.Glow`); bloom is the compositor's glare. AgX, Medium
 High Contrast, no further grade. Aperture f/2.4: take 1 measured f/1.5, which blurred the rack more than the picture does.
 
+`CheekCool` is a small cool lamp for his left cheek and side. `Sheen0-4` replaced the one broad warm lamp, so the pool breaks into streaks.
+`ShipRim` stands behind the ship and draws its top edges.
+
+## Surfaces (second pass, 2026-12-22)
+
+No Blender node mixes are left. `textures.py` paints base colour, ORM (occlusion, roughness, metallic) and normal maps with numpy:
+- **Paints**: 23 tiling sets at 0.6 to 4 m, 512 or 1024 px, each worn one with an `.edge` set (paint broken through to steel) for the chamfers.
+- **Hull**: one 8 x 4 m sheet at 4096 x 2048 with panel lines, rivets, hatches, stencils, chips along the lines and soot runs. `hulldark` and `nose`
+  are colour factors on the same maps. UVs are world X and Z, so a marking sits at the X and (4 - Z) written in `hull()`.
+- **Floor**: painted in world metres, two unique sheets: `NEAR` 5 x 5 m at 1.6 mm a pixel around him, `FAR` 22 x 22 m at 5.4 mm. Each slab is a connected
+  piece between the joints with its own tone and polish. Damp patches are placed by hand in the list inside `floor()`. A small tiling sheet covers the rest.
+- Contact grime is in the vertex colour (`Col`), multiplied into the base colour.
+- The fine concrete grain is Poly Haven concrete_floor_worn_001 (CC0). Everything else is generated.
+
+## Godot
+
+`hangar.glb` (60 MB, JPEG maps, Y up, 492 surfaces, 64 materials) has meshes and materials only. `hangar.json` has 31 lights, the haze cards, fog,
+glow, exposure and camera. Checked in Godot 4.7.2 with `godot_check.sh`: everything loads and the picture is recognisably the same.
+- `light_energy_physical` = on-axis W/sr / pi. Measured against a white wall, an `AreaLight3D` with attenuation 2 and normalised energy of that value matches Cycles.
+  `light_energy` is that times a trim fitted to the Blender picture (`TRIM` in `export_set.py`); use it first.
+- Godot's area lights have no spread, so the four lamps on him would flood the racks: set on render layer 1, him on layer 2, floor nodes on both,
+  and each light's `cull_mask` from the file.
+- Fog is fitted as depth fog. `tonemap_agx_contrast` 1.45 stands in for Blender's contrast look.
+- Not done: LODs, collision, lightmaps or probes, and any test with him in the scene.
+
 ## Decisions
 
 - No haze volume: it costs too much on this card, and Godot has the same fog and glow controls.
 - Nothing is projected or painted from the reference. The set holds up from other angles (`renders/scene/view_high.png`).
-- Textures are CC0 sets already in `assets/` (ambientCG Metal046B, Metal027, SurfaceImperfections017; Poly Haven
-  concrete_floor_worn_001; cgbookcase PolishedConcrete01) and the CC0 low-poly M4 from OpenGameArt. Nothing was downloaded.
+- The six rifles are the CC0 low-poly M4 from OpenGameArt already in `assets/`. Nothing was downloaded.
 
 ## Still wrong, or not done
 
-- The helmets are stubbier and boxier in the face than the drawn ones, and their visors do not glow blue.
-- The hanging vests read as stiff slabs. The big dark case is plainer than the drawn one.
-- The gantry over the ship is a guess at a shape that is mostly unreadable in the picture.
-- The rack side is a little brighter than the reference, the far wall left of the nose a little darker.
-- Floor seams are flatter; the drawn ones have more broken, glinting metal.
-- Hull paint is soft blotches; the drawn hull has finer chips and small markings.
-- Export: UVs are real, but the paint and floor materials are Blender node mixes of tiling maps. They must be baked, or rebuilt as
-  a Godot shader, before the set can go to Godot. Not tested in Godot.
-- `cache/parts/armour.blend` (13:05 on 2026-12-22) holds a left shoulder cap 0.44 x 0.30 x 0.48 m in the rest pose, about twice its size. The final render takes
-  armour and shirt from their `_dev` caches. Run `soldier.py` without `SGT_SCENE_DEV` once those parts land.
+- His left cheek is about 16 % darker than drawn (it was 27 %).
+- The hull is about a quarter brighter than drawn, and its facets are flatter: the drawn flank has a smoother, more sculpted form and a deeper window.
+- The floor on the viewer's right is about a fifth too bright, and the lamp streaks are cleaner than the drawn ones.
+- The big case's front is busier in its gaps but its panels are plainer than drawn; the drawn one has odd-shaped cut-outs.
+- Helmets are rounder and glossier than the drawn ones, whose masks are more mechanical.
+- The gantry and machinery at the top right are invented: the picture is mostly unreadable there.
+- In Godot: the upper rack area is about twice as bright as the reference, the red chest far too dark, and some spots show a visible edge on the portal columns.

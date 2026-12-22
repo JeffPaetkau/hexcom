@@ -9,10 +9,9 @@ import bpy
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__)); PROJECT = os.path.dirname(os.path.dirname(HERE))
+import layout as LY
+EDGED = LY.EDGED
 TEX = os.path.join(PROJECT, "cache", "scene", "tex")
-ASSET = os.path.join(PROJECT, "assets", "textures")
-# the photographic sets are 2K; the set never needs more than this many pixels of them (6 GB card shared with other jobs)
-FLOOR_PX = 2048
 
 
 def rotz(a):
@@ -27,76 +26,27 @@ def frame(x, z=(0, 0, 1)):
     return np.stack([x, y, np.cross(x, y)], 1)
 
 
-# ------------------------------------------------------------------ materials
-# name: (linear albedo, roughness, metallic, grime 0..1, wear 0..1, tile m)
-PAINT = {
-    "caseblue":  ((.046, .058, .070), .48, 0, .55, .50, 1.3),
-    "casedark":  ((.022, .025, .029), .50, 0, .45, .40, 1.3),
-    "casegrey":  ((.115, .115, .105), .55, 0, .55, .45, 1.3),
-    "caseolive": ((.060, .058, .046), .55, 0, .55, .45, 1.3),
-    "red":       ((.110, .018, .016), .45, 0, .55, .60, .9),
-    "yellow":    ((.230, .145, .045), .50, 0, .50, .50, .9),
-    "white":     ((.420, .430, .430), .60, 0, .60, .40, 1.3),
-    "steel":     ((.110, .120, .135), .42, .5, .60, .50, 1.5),
-    "steeldark": ((.030, .034, .040), .45, .3, .60, .35, 2.0),
-    "beam":      ((.055, .062, .072), .50, .2, .65, .35, 2.6),
-    "wall":      ((.085, .090, .095), .72, 0, .70, .10, 4.5),
-    "wallwarm":  ((.200, .185, .165), .75, 0, .65, .10, 4.5),
-    "walldark":  ((.018, .021, .025), .65, 0, .60, .15, 4.0),
-    "hull":      ((.105, .108, .112), .50, .15, .75, .45, 3.2),
-    "hulldark":  ((.036, .040, .046), .48, .15, .70, .40, 3.0),
-    "nose":      ((.020, .023, .028), .42, .15, .60, .35, 3.0),
-    "hullblack": ((.010, .011, .013), .45, 0, .40, .30, 2.0),
-    "grip":      ((.110, .118, .160), .40, .35, .55, .30, .8),
-    "bare":      ((.300, .310, .330), .38, .9, .55, .20, 1.2),
-    "rubber":    ((.012, .012, .013), .70, 0, .30, .00, 1.0),
-    "cloth":     ((.050, .046, .038), .90, 0, .35, .00, .7),
-    "clothgrey": ((.055, .060, .066), .90, 0, .35, .00, .7),
-    "gold":      ((.135, .098, .052), .28, .1, .45, .35, .8),
-    "helm":      ((.028, .028, .027), .30, .1, .45, .45, .8),
-    "gunmetal":  ((.018, .018, .020), .40, .4, .40, .50, .6),
-}
+# ------------------------------------------------------------------ materials: plain PBR maps painted by textures.py, so they export as they are
 LAMP = {   # emission colour (linear), strength: scene-linear radiance
     "L.cool":  ((.74, .90, 1.00), 14.0),
-    "L.cool2": ((.60, .82, 1.00), 7.0),
     "L.white": ((1.00, .98, .95), 15.0),
     "L.warm":  ((1.00, .62, .30), 16.0),
     "L.warmw": ((1.00, .80, .58), 5.5),
     "L.dim":   ((1.00, .74, .46), .75),
+    "L.slit":  ((1.00, .76, .50), .22),
     "L.teal":  ((.10, .55, .80), .4),
+    "L.visor": ((.10, .42, .95), .10),
     "L.strip": ((.62, .82, 1.00), .55),
     "L.roof":  ((.60, .82, 1.00), 1.6),
     "L.bay":   ((.58, .78, .98), .30),
     "L.win":   ((.60, .78, .95), .13),
     "L.haze":  ((.60, .78, .95), .42),
 }
-EDGED = {k for k, v in PAINT.items() if v[4] > 0}
 
 
-def make_textures():
-    """cache/scene/tex/grunge.png: three tiling grey maps from CC0 sets packed in RGB (blotches, scuffs, drips), 1024 px."""
-    os.makedirs(TEX, exist_ok=True)
-    out = os.path.join(TEX, "grunge.png")
-    src = [("Metal046B", "Metal046B_2K-JPG_Displacement.jpg"), ("Metal027", "Metal027_2K-JPG_Displacement.jpg"),
-           ("SurfaceImperfections017", "SurfaceImperfections017_2K-JPG_Roughness.jpg")]
-    if os.path.exists(out):
-        return out
-    ch = []
-    for d, f in src:
-        im = bpy.data.images.load(os.path.join(ASSET, d, f)); im.colorspace_settings.name = "Non-Color"
-        im.scale(1024, 1024)
-        a = np.empty(1024 * 1024 * 4, np.float32); im.pixels.foreach_get(a); a = a.reshape(1024, 1024, 4)[..., 0]
-        lo, hi = np.percentile(a, (2, 98)); ch.append(np.clip((a - lo) / (hi - lo), 0, 1)); bpy.data.images.remove(im)
-    o = np.ones((1024, 1024, 4), np.float32); o[..., :3] = np.stack(ch, -1)
-    im = bpy.data.images.new("grunge", 1024, 1024, alpha=False); im.colorspace_settings.name = "Non-Color"
-    im.pixels.foreach_set(o.ravel()); im.filepath_raw = out; im.file_format = "PNG"; im.save(); bpy.data.images.remove(im)
-    return out
-
-
-def _img(path, data=True, name=None, px=None):
-    im = bpy.data.images.load(path, check_existing=True)
-    im.colorspace_settings.name = "Non-Color" if data else "sRGB"
-    im.name = name or "Set." + os.path.basename(path)
+def _img(name, data):
+    p = os.path.join(TEX, name + ".png"); im = bpy.data.images.load(p, check_existing=True)
+    im.colorspace_settings.name = "Non-Color" if data else "sRGB"; im.name = "Set." + name
     return im
 
 
@@ -108,135 +58,67 @@ class Nodes:
     def n(self, kind, **inp):
         nd = self.t.nodes.new(kind)
         for k, v in inp.items():
-            if hasattr(nd, k):
-                setattr(nd, k, v)
+            setattr(nd, k, v)
         return nd
 
     def link(self, a, b):
         self.t.links.new(a, b)
 
-    def val(self, v, s):
-        """Set or link v onto socket s."""
-        if hasattr(v, "is_output"):
-            self.link(v, s)
-        else:
-            s.default_value = v
-
-    def math(self, op, a, b=0.0, c=0.0, clamp=False):
-        nd = self.n("ShaderNodeMath"); nd.operation = op; nd.use_clamp = clamp
-        for v, s in zip((a, b, c), nd.inputs):
-            self.val(v, s)
+    def math(self, op, a, b=0.0):
+        nd = self.n("ShaderNodeMath"); nd.operation = op
+        for v, s in zip((a, b), nd.inputs):
+            if hasattr(v, "is_output"): self.link(v, s)
+            else: s.default_value = v
         return nd.outputs[0]
 
-    def ramp(self, x, a, b, c=0.0, d=1.0):
-        nd = self.n("ShaderNodeMapRange"); nd.clamp = True; nd.interpolation_type = "SMOOTHSTEP"
-        for v, s in zip((x, a, b, c, d), nd.inputs):
-            self.val(v, s)
-        return nd.outputs[0]
-
-    def mix(self, f, a, b, mode="MIX"):
-        nd = self.n("ShaderNodeMix"); nd.data_type = "RGBA"; nd.blend_type = mode
-        self.val(f, nd.inputs[0])
-        self.val((*a, 1) if isinstance(a, tuple) and len(a) == 3 else a, nd.inputs[6])
-        self.val((*b, 1) if isinstance(b, tuple) and len(b) == 3 else b, nd.inputs[7])
+    def mul(self, a, b):
+        nd = self.n("ShaderNodeMix"); nd.data_type = "RGBA"; nd.blend_type = "MULTIPLY"; nd.inputs[0].default_value = 1.0; self.link(a, nd.inputs[6])
+        if hasattr(b, "is_output"): self.link(b, nd.inputs[7])
+        else: nd.inputs[7].default_value = (*b, 1)
         return nd.outputs[2]
 
-    def tex(self, im, scale=1.0, rot=0.0, off=(0, 0), box=False):
-        uv = self.n("ShaderNodeUVMap"); uv.uv_map = "UVMap"
-        mp = self.n("ShaderNodeMapping"); mp.inputs["Scale"].default_value = (scale,) * 3
-        mp.inputs["Rotation"].default_value = (0, 0, rot); mp.inputs["Location"].default_value = (*off, 0)
-        self.link(uv.outputs[0], mp.inputs[0])
-        nd = self.n("ShaderNodeTexImage"); nd.image = im; self.link(mp.outputs[0], nd.inputs[0])
-        return nd
+    def tex(self, im):
+        uv = self.n("ShaderNodeUVMap"); uv.uv_map = "UVMap"; nd = self.n("ShaderNodeTexImage"); nd.image = im; self.link(uv.outputs[0], nd.inputs[0]); return nd
 
 
-def paint_material(name):
-    base = name.replace(".edge", ""); edge = name.endswith(".edge")
-    col, rough, metal, grime, wear, tile = PAINT[base]
-    m = bpy.data.materials.new("Set." + name); N = Nodes(m)
-    g = _img(make_textures(), name="Set.grunge")
-    a, b = N.tex(g, 1.0), N.tex(g, 2.7, rot=.6, off=(.31, .77))
-    A = N.n("ShaderNodeSeparateColor"); N.link(a.outputs[0], A.inputs[0])
-    B = N.n("ShaderNodeSeparateColor"); N.link(b.outputs[0], B.inputs[0])
-    blot = N.math("MULTIPLY_ADD", A.outputs[0], .6, N.math("MULTIPLY", B.outputs[1], .4))
-    dark = tuple(c * (1 - .72 * grime) for c in col); light = tuple(min(1, c * (1 + .45 * grime)) for c in col)
-    c = N.mix(N.ramp(blot, .22, .78), dark, light)
-    dust = N.ramp(A.outputs[2], .45, .95, 0, .35 * grime)                     # drips and dust, greyish brown
-    c = N.mix(dust, c, tuple(.5 * x + .5 * y for x, y in zip(light, (.13, .115, .095))))
-    chip = N.ramp(B.outputs[1], .80 - .25 * wear, .97 - .2 * wear, 0, 1) if wear else 0.0
-    steel = (.24, .24, .245)
-    if edge:
-        chip = N.ramp(N.math("ADD", N.math("MULTIPLY", B.outputs[1], .6), N.math("MULTIPLY", A.outputs[0], .4)), .62 - .4 * wear, .85 - .3 * wear, .1, .95)
-    elif wear:
-        chip = N.math("MULTIPLY", chip, .35 * wear)
-    c = N.mix(chip, c, steel)
-    p = N.n("ShaderNodeBsdfPrincipled")
-    N.val(c, p.inputs["Base Color"])
-    r = N.math("ADD", rough - .16, N.math("MULTIPLY", N.math("ADD", B.outputs[0], A.outputs[1]), .17))
-    N.val(r, p.inputs["Roughness"])
-    N.val(N.math("MAXIMUM", metal, N.math("MULTIPLY", chip, .75)) if wear else metal, p.inputs["Metallic"])
+def map_material(name):
+    """<name>_base/_orm/_nor.png on a Principled BSDF, times the vertex colour (contact dirt) and, for the hull's tones, a factor."""
+    base = name.replace(".edge", ""); edge = name.endswith(".edge"); f = LY.HULL.get(base); src = ("hull" if f else base) + (".edge" if edge else "")
+    m = bpy.data.materials.new("Set." + name); N = Nodes(m); p = N.n("ShaderNodeBsdfPrincipled"); c = N.tex(_img(src + "_base", False)).outputs[0]
+    if f and base != "hull": c = N.mul(c, f if not edge else tuple(min(1, 1.5 * x) for x in f))
+    vc = N.n("ShaderNodeVertexColor", layer_name="Col"); N.link(N.mul(c, vc.outputs[0]), p.inputs["Base Color"])
+    s = N.n("ShaderNodeSeparateColor"); N.link(N.tex(_img(src + "_orm", True)).outputs[0], s.inputs[0]); N.link(s.outputs[1], p.inputs["Roughness"]); N.link(s.outputs[2], p.inputs["Metallic"])
+    if os.path.exists(os.path.join(TEX, src + "_nor.png")):
+        b = N.n("ShaderNodeNormalMap"); N.link(N.tex(_img(src + "_nor", True)).outputs[0], b.inputs[1]); N.link(b.outputs[0], p.inputs["Normal"])
     N.link(p.outputs[0], N.out.inputs[0])
-    m["tile"] = tile
+    tl = LY.HULL_TILE if f else LY.PAINT[base][5] if base in LY.PAINT else {"floor.out": 6.0}.get(base, 1.0)
+    if edge: tl = .5 if not f else .8
+    m["tile"] = tl if isinstance(tl, tuple) else (tl, tl)
     return m
 
 
 def lamp_material(name):
     col, s = LAMP[name]
     m = bpy.data.materials.new("Set." + name); N = Nodes(m)
-    e = N.n("ShaderNodeEmission"); e.inputs[0].default_value = (*col, 1); e.inputs[1].default_value = s
-    N.link(e.outputs[0], N.out.inputs[0]); m["tile"] = 1.0
-    m.diffuse_color = (*col, 1)
+    p = N.n("ShaderNodeBsdfPrincipled"); p.inputs["Base Color"].default_value = (.01, .01, .01, 1); p.inputs["Emission Color"].default_value = (*col, 1); p.inputs["Emission Strength"].default_value = s
+    N.link(p.outputs[0], N.out.inputs[0]); m["tile"] = (1.0, 1.0)
     return m
 
 
-def glass_material(name, col=(.012, .016, .020), rough=.12):
+def glass_material(name, col=(.012, .016, .020), rough=.12, glow=None):
     m = bpy.data.materials.new("Set." + name); N = Nodes(m)
     p = N.n("ShaderNodeBsdfPrincipled"); p.inputs["Base Color"].default_value = (*col, 1); p.inputs["Roughness"].default_value = rough
-    p.inputs["Coat Weight"].default_value = .5; N.link(p.outputs[0], N.out.inputs[0]); m["tile"] = 1.0
+    if glow: p.inputs["Emission Color"].default_value = (*glow[0], 1); p.inputs["Emission Strength"].default_value = glow[1]
+    N.link(p.outputs[0], N.out.inputs[0]); m["tile"] = (1.0, 1.0)
     return m
 
 
 def label_material():
-    """White stickers and stencils from one small atlas (textures.py draws it)."""
+    """White stickers and stencils from one small atlas (labels.py draws it)."""
     m = bpy.data.materials.new("Set.label"); N = Nodes(m)
-    t = N.tex(_img(os.path.join(TEX, "labels.png"), data=False, name="Set.labels")); t.extension = "CLIP"
+    t = N.tex(_img("labels", False)); t.extension = "CLIP"
     p = N.n("ShaderNodeBsdfPrincipled"); N.link(t.outputs[0], p.inputs["Base Color"]); N.link(t.outputs[1], p.inputs["Alpha"])
-    p.inputs["Roughness"].default_value = .6; N.link(p.outputs[0], N.out.inputs[0]); m["tile"] = 1.0
-    return m
-
-
-def floor_material():
-    """Sealed concrete: fine scratched grain (2.4 m tile), mottling (5.3 m), damp and polish (11 m); darker where damp."""
-    m = bpy.data.materials.new("Set.floor"); N = Nodes(m)
-    w = os.path.join(ASSET, "concrete_floor_worn_001"); q = os.path.join(ASSET, "cgbookcase_PolishedConcrete01")
-    d = N.tex(_img(os.path.join(w, "concrete_floor_worn_001_diff_2k.jpg"), False), 1 / 2.4)
-    r = N.tex(_img(os.path.join(w, "concrete_floor_worn_001_rough_2k.jpg")), 1 / 2.4)
-    nm = N.tex(_img(os.path.join(w, "concrete_floor_worn_001_nor_gl_2k.jpg")), 1 / 2.4)
-    mo = N.tex(_img(os.path.join(q, "PolishedConcrete01_2K_BaseColor.png")), 1 / 5.3, rot=.5)
-    g = N.tex(_img(make_textures(), name="Set.grunge"), 1 / 11.0, rot=.3, off=(.2, .6)); g2 = N.tex(_img(make_textures(), name="Set.grunge"), 1 / 3.1, rot=1.1)
-    G = N.n("ShaderNodeSeparateColor"); N.link(g.outputs[0], G.inputs[0]); H = N.n("ShaderNodeSeparateColor"); N.link(g2.outputs[0], H.inputs[0])
-    bw = N.n("ShaderNodeRGBToBW"); N.link(mo.outputs[0], bw.inputs[0])
-    c = N.mix(1.0, d.outputs[0], (.80, .84, .90), "MULTIPLY")
-    k = N.ramp(bw.outputs[0], .25, .62, .50, 1.35)
-    comb = N.n("ShaderNodeCombineColor")
-    for i in range(3):
-        N.link(k, comb.inputs[i])
-    c = N.mix(1.0, c, comb.outputs[0], "MULTIPLY")
-    damp = N.ramp(N.math("ADD", N.math("MULTIPLY", G.outputs[0], .7), N.math("MULTIPLY", H.outputs[1], .3)), .50, 1.0)
-    m["damp"] = 1
-    c = N.mix(N.math("MULTIPLY", damp, .45), c, (.010, .011, .012))
-    p = N.n("ShaderNodeBsdfPrincipled"); N.val(c, p.inputs["Base Color"])
-    rr = N.math("ADD", N.math("MULTIPLY", r.outputs[0], .26), N.math("MULTIPLY", N.math("ADD", H.outputs[1], bw.outputs[0]), .22))
-    sw = N.tex(_img(make_textures(), name="Set.grunge"), 1.0, off=(.1, .3)); sw.inputs[0].links[0].from_node.inputs["Scale"].default_value = (1 / 7.0, 1 / 1.6, 1)
-    SW = N.n("ShaderNodeSeparateColor"); N.link(sw.outputs[0], SW.inputs[0])                      # sweeping and traffic along the bay: long bands of more and less polish
-    rr = N.math("ADD", rr, N.math("MULTIPLY", N.math("ADD", SW.outputs[0], -.5), .17)); c = N.mix(N.ramp(SW.outputs[0], .35, .75, 0, .35), c, (.016, .017, .019))
-    N.val(c, p.inputs["Base Color"])
-    rr = N.math("ADD", rr, -.085)
-    rr = N.math("SUBTRACT", rr, N.math("MULTIPLY", damp, .10), clamp=True)
-    N.val(rr, p.inputs["Roughness"]); p.inputs["IOR"].default_value = 1.5
-    b = N.n("ShaderNodeNormalMap"); b.inputs[0].default_value = .32; N.link(nm.outputs[0], b.inputs[1]); wv = N.n("ShaderNodeBump"); wv.inputs["Strength"].default_value = .07; wv.inputs["Distance"].default_value = .02
-    N.link(N.math("ADD", H.outputs[0], bw.outputs[0]), wv.inputs["Height"]); N.link(b.outputs[0], wv.inputs["Normal"]); N.link(wv.outputs[0], p.inputs["Normal"])   # slight waviness: it breaks the lamps' streaks
-    N.link(p.outputs[0], N.out.inputs[0]); m["tile"] = 1.0
+    p.inputs["Roughness"].default_value = .6; N.link(p.outputs[0], N.out.inputs[0]); m["tile"] = (1.0, 1.0)
     return m
 
 
@@ -245,21 +127,14 @@ _mats = {}
 
 def mat(name):
     m = _mats.get(name)
-    if m is not None:
-        return m
-    if name in LAMP:
-        m = lamp_material(name)
-    elif name == "glass":
-        m = glass_material(name)
-    elif name == "visor":
-        m = glass_material(name, (.010, .018, .026), .07)
-    elif name == "label":
-        m = label_material()
-    elif name == "floor":
-        m = floor_material()
-    else:
-        m = paint_material(name)
-    _mats[name] = m
+    if m is None:
+        if name in LAMP: m = lamp_material(name)
+        elif name == "glass": m = glass_material(name)
+        elif name == "visor": m = glass_material(name, (.006, .012, .020), .06)
+        elif name == "visor.lit": m = glass_material(name, (.006, .012, .020), .08, LAMP["L.visor"])
+        elif name == "label": m = label_material()
+        else: m = map_material(name)
+        _mats[name] = m
     return m
 
 
@@ -342,7 +217,9 @@ class MB:
         ref = np.array([0, 0, 1.0]) if abs(T[0][2]) < .9 * np.linalg.norm(T[0]) else np.array([1.0, 0, 0])
         rr = np.broadcast_to(r, len(P))
         for p, t, rad in zip(P, T, rr):
-            t = t / np.linalg.norm(t); u = np.cross(t, ref); u /= np.linalg.norm(u); v = np.cross(t, u); ref = np.cross(u, t) if len(P) > 2 else ref
+            t = t / max(np.linalg.norm(t), 1e-9); u = np.cross(t, ref)
+            if np.linalg.norm(u) < 1e-3: u = np.cross(t, (0, 1, 0) if abs(t[1]) < .9 else (1, 0, 0))      # a bend that turns onto the reference axis
+            u /= np.linalg.norm(u); v = np.cross(t, u); ref = np.cross(u, t) if len(P) > 2 else ref
             for k in range(n):
                 a = 2 * math.pi * k / n; V.append(p + rad * (math.cos(a) * u + math.sin(a) * v))
         for i in range(len(P) - 1):
@@ -388,15 +265,18 @@ class MB:
         F = [[j * nu + i, j * nu + (i + 1) % nu, (j + 1) * nu + (i + 1) % nu, (j + 1) * nu + i] for j in range(nv) for i in range(nu)]
         self.add(V, F, m)
 
-    def mesh(self, name, smooth=False):
+    def mesh(self, name, smooth=False, dirt=0.0, jitter=True, angle=32):
+        """dirt: how far the colour falls toward the floor (contact grime, in the vertex colour)."""
         me = bpy.data.meshes.new("Set." + name)
-        V = np.concatenate(self.V); me.from_pydata(V.tolist(), [], self.F)
+        V = np.concatenate(self.V); bad = ~np.isfinite(V).all(1)
+        if bad.any(): raise ValueError(f"{name}: {bad.sum()} vertices are not numbers")
+        me.from_pydata(V.tolist(), [], self.F)
         for n in self.names:
             me.materials.append(mat(n))
         me.polygons.foreach_set("material_index", np.array(self.M, np.int32))
-        tile = np.array([me.materials[i].get("tile", 1.0) for i in range(len(self.names))])
-        jit = self.rng.uniform(0, 1, 2)
-        uv = me.uv_layers.new(name="UVMap"); buf = np.zeros((len(me.loops), 2), np.float32); L = 0
+        tile = np.array([tuple(me.materials[i]["tile"]) for i in range(len(self.names))])
+        jit = self.rng.uniform(0, 1, 2) if jitter else np.zeros(2)
+        uv = me.uv_layers.new(name="UVMap"); buf = np.zeros((len(me.loops), 2), np.float32); L = 0; li = np.empty(len(me.loops), np.int32); me.loops.foreach_get("vertex_index", li)
         for f, mi, u in zip(self.F, self.M, self.UV):
             k = len(f)
             if u is not None:
@@ -404,45 +284,54 @@ class MB:
             else:
                 p = V[f]; nr = np.cross(p[1] - p[0], p[2] - p[1]); a = int(np.argmax(np.abs(nr)))
                 i, j = {0: (1, 2), 1: (0, 2), 2: (0, 1)}[a]
-                buf[L:L + k] = p[:, (i, j)] / tile[mi] + (jit if tile[mi] != 1.0 else 0) + .37 * a
+                buf[L:L + k] = p[:, (i, j)] / tile[mi] + jit + (.37 * a if jitter else 0)
             L += k
         uv.data.foreach_set("uv", buf.ravel())
+        z = V[:, 2]; g = np.ones(len(V)) if not dirt else 1 - dirt * (1 - np.clip(z / .30, 0, 1)) ** 1.5 - .25 * dirt * (1 - np.clip(z / max(z.max(), .01), 0, 1))
+        c = me.color_attributes.new("Col", "BYTE_COLOR", "CORNER"); q = np.ones((len(li), 4), np.float32); q[:, :3] = g[li][:, None]; c.data.foreach_set("color", q.ravel())
         me.update()
         if smooth:
             me.shade_smooth()
-            me.set_sharp_from_angle(angle=math.radians(32))
+            me.set_sharp_from_angle(angle=math.radians(angle))
         return me
 
 
 # ------------------------------------------------------------------ props. Origin: middle of the footprint on the floor; front faces local -Y
 def case_a(w=.60, d=.50, h=.68, col="caseblue", seed=1):
-    """Moulded transport case (the big dark one under the bench): corner castings, lid line, latches, handle recess, lower panel."""
-    b = MB(seed)
-    b.box((0, 0, h / 2 + .01), (w - .035, d - .035, h - .03), col, .010)
-    cw = .085
+    """Moulded transport case as drawn: a black core that shows through deep gaps, corner castings with fork slots, a lid, a handle well,
+    a middle panel between two rods, a lower panel over a slotted sill, latches bridging the gaps."""
+    b = MB(seed); rn = np.random.default_rng(seed); s = min(1.0, h / .60, w / .5)
+    b.box((0, 0, h / 2), (w - .075, d - .075, h - .04), "hullblack", .004)
+    p = .088 * s; hz = lambda a, c: ((a + c) / 2 * h, (c - a) * h)
     for sx in (-1, 1):
         for sy in (-1, 1):
-            b.box((sx * (w / 2 - cw / 2), sy * (d / 2 - cw / 2), h * .40), (cw, cw, h * .78), col, .012)
-            b.box((sx * (w / 2 - cw / 2), sy * (d / 2 - cw / 2), h - .075), (cw + .012, cw + .012, .15), col, .016)
-            b.box((sx * (w / 2 - cw / 2), sy * (d / 2 - cw / 2), .05), (cw + .012, cw + .012, .10), col, .014)
-    for s, L, R in ((-1, w, None), (1, w, rotz(math.pi)), (0, d, rotz(-math.pi / 2)), (2, d, rotz(math.pi / 2))):
-        R = np.eye(3) if R is None else R
-        dep = (d if s in (-1, 1) else w) / 2
-        f = lambda c, sz, m, bev=.006: b.box(R @ np.array([c[0], -dep + c[1], c[2]]), sz, m, bev, R)
-        f((0, .008, h - .17), (L - .15, .03, .022), col)                                   # lid rim
-        f((0, .006, h * .50), (L - .16, .024, .018), col)                                  # mid rib
-        f((0, .004, h * .30), (L * .46, .03, h * .26), col, .01)                           # raised lower panel
-        f((0, .010, .085), (L - .16, .026, .05), col)
+            x, y = sx * (w / 2 - p / 2), sy * (d / 2 - p / 2)
+            for a, c, g in ((.0, .13, .012), (.145, .765, 0), (.78, 1.0, .014)):
+                z, zz = hz(a, c); b.box((x, y, z), (p + g, p + g, zz), col, .012 * s + .002)
+            for z in (.44, .62, .27):
+                b.box((x, y - sy * -(p / 2 - .004), z * h), (p * .38, .012, h * .075), "hullblack", .001); b.box((x + sx * (p / 2 - .004), y, z * h), (.012, p * .38, h * .075), "hullblack", .001)
+            for z in (.05, .90): b.box((x + sx * (p / 2 + .006), y, z * h), (.006, .014, .014), "bare", .002)
+    for q, L, dep in ((0, w, d), (2, w, d), (3, d, w), (1, d, w)):
+        R = rotz(q * math.pi / 2); dep = dep / 2
+        f = lambda c, sz, m, bev=.005: b.box(R @ np.array([c[0], -dep + c[1], c[2]]), sz, m, bev, R)
+        g = .052 * s; Lc = L - 2 * p - 2 * g - .01
+        z, zz = hz(.80, .985); f((0, .020, z), (Lc, .05, zz), col, .012); f((0, .000, h * .815), (Lc * .96, .02, .014), col); f((0, .004, h * .93), (Lc * .22, .03, .020), "hullblack")
+        z, zz = hz(.565, .775); f((0, .034, z), (Lc, .04, zz), col, .006); f((0, .012, h * .735), (Lc * .74, .036, h * .040), col, .008); f((0, .013, h * .640), (Lc * .22, .010, h * .065), "hullblack", .001); f((0, .014, h * .585), (Lc * .98, .022, .012), col)
+        z, zz = hz(.295, .545); f((0, .016, z), (Lc + g * .7, .05, zz), col, .010); f((0, -.008, h * .425), (Lc * .20, .006, h * .055), "hullblack", .001); f((0, -.006, h * .390), (Lc * .24, .020, .010), col, .003)
         for k in (-1, 1):
-            f((k * L * .30, .014, h * .62), (.085, .024, h * .42), "hullblack")            # the strap channels
-            f((k * L * .30, .000, h * .60), (.036, .034, h * .30), "casedark"); f((k * L * .30, .012, h * .13), (.10, .028, h * .17), "hullblack")
-            f((k * L * .30, -.010, h - .165), (.055, .03, .085), "steel")                   # latch
-            f((k * L * .30, -.004, .14), (.045, .03, .10), "steel")
-        f((0, .012, h * .64), (.20, .02, .10), "hullblack"); f((0, -.006, h * .675), (.21, .022, .022), col)
-        f((0, .003, h * .30), (.07, .034, .035), "hullblack")
-    b.label((-w / 2 + .043, -d / 2 - .002, h * .62), .05, .10, (2, 0)); b.label((-w / 2 + .043, -d / 2 - .009, h - .09), .055, .04, (0, 1))
-    b.label((w / 2 - .043, -d / 2 - .009, h - .09), .055, .04, (0, 1)); b.label((-w / 2 + .043, -d / 2 - .002, h * .28), .05, .09, (2, 0))
-    return b.mesh("case.a." + str(seed))
+            x = k * (Lc / 2 + g * .15); c0, c1 = (R @ np.array([x, -dep - .012, h * a]) for a in (.31, .53)); b.tube([c0, c1], .0055 * s, "bare", 6)
+            for a in (.31, .53): f((x, -.006, h * a), (.018, .022, .022), "steel", .004)
+        z, zz = hz(.12, .275); f((0, .030, z), (Lc, .05, zz), col, .008); f((0, .006, h * .20), (Lc * .14, .010, h * .04), "steel", .003); f((Lc * .22, .0055, h * .235), (.012, .006, .012), "bare", .002)
+        z, zz = hz(.02, .105); f((0, .018, z), (Lc + g, .05, zz), col, .008); f((Lc * .08, -.007, h * .052), (Lc * .30, .006, h * .055), "hullblack", .001)
+        for k in (-1, 1):
+            x = k * (Lc / 2 + g / 2 + .002); f((x, .016, h * .66), (g * .52, .03, h * .24), "gunmetal", .004); f((x, .002, h * .80), (g * .9, .028, h * .085), "steel", .006); f((x, -.012, h * .775), (g * .55, .010, h * .035), "bare", .003)
+            f((x, .018, h * .17), (g * .5, .03, h * .13), "gunmetal", .004); f((x, .004, h * .115), (g * .85, .022, h * .045), "steel", .005)
+    for y in (-.28, 0, .28): b.box((0, y * d, h - .010), (w * .62, .03, .022), col, .005)
+    e = -d / 2 - .009
+    for x, z, a, c, cell in ((-1, .905, .052, .030, (0, 1)), (1, .905, .052, .030, (0, 1)), (-1, .865, .052, .026, (0, 1)), (-1, .705, .034, .085, (2, 0)), (1, .70, .034, .070, (2, 0)), (-1, .20, .034, .085, (2, 0))):
+        b.label((x * (w / 2 - p / 2), e + (.0085 if z < .78 else .0015), z * h), a * s, c * s, cell)
+    b.label((w * .11, -d / 2 - .0105, h * .48), .11 * s, .05 * s, (int(rn.integers(0, 3)), 2)); b.label((-w * .10, -d / 2 + .0045, h * .905), .10 * s, .05 * s, (0, 3))
+    return b.mesh("case.a." + str(seed), dirt=.45)
 
 
 def case_b(w=.30, d=.50, h=.73, col="casegrey", seed=2):
@@ -462,7 +351,7 @@ def case_b(w=.30, d=.50, h=.73, col="casegrey", seed=2):
         b.box((w / 2 + .004, -.12, h * z), (.03, .09, .06), "steel")
     b.label((.0, -d / 2 + .007, h * .775), .085, .085, (0, 0)); b.label((.0, -d / 2 + .007, h * .635), .085, .12, (1, 0))
     b.label((-.03, -d / 2 + .009, h * .22), .14, .07, (0, 3))
-    return b.mesh("case.b")
+    return b.mesh("case.b", dirt=.45)
 
 
 def case_c(w=1.05, d=.60, h=.62, col="caseolive", seed=3):
@@ -479,7 +368,7 @@ def case_c(w=1.05, d=.60, h=.62, col="caseolive", seed=3):
             b.box((sx * w * .22, -d / 2 + .008, h * z), (w * .24, .012, .028), "hullblack")
             b.box((sx * w * .22, -d / 2 + .003, h * z + .022), (w * .26, .02, .01), col)
     b.label((0, -d / 2 - .0005 + .009, h * .60), .22, .09, (0, 2))
-    return b.mesh("case.c")
+    return b.mesh("case.c", dirt=.45)
 
 
 def crate(w=.9, d=.7, h=.8, col="casedark", seed=4, ribs=3):
@@ -497,7 +386,7 @@ def crate(w=.9, d=.7, h=.8, col="casedark", seed=4, ribs=3):
     for k in (-1, 1):
         b.box((k * w * .22, -d / 2 - .012, h - .10), (.06, .03, .10), "steel")
     b.label((w * .18, -d / 2 + .018, h * .55), .22, .11, ((seed % 3), 2))
-    return b.mesh(f"crate.{seed}")
+    return b.mesh(f"crate.{seed}", dirt=.45)
 
 
 def cabinet(w=.75, d=.6, h=1.45, col="hulldark", seed=5):
@@ -507,69 +396,111 @@ def cabinet(w=.75, d=.6, h=1.45, col="hulldark", seed=5):
         b.box((0, -d / 2 - .004, h * (.14 + .235 * k)), (w - .10, .03, h * .20), col, .008)
         b.box((0, -d / 2 - .024, h * (.19 + .235 * k)), (.22, .02, .025), "steel")
     b.box((0, 0, h + .02), (w + .03, d + .03, .05), "steel", .01)
-    return b.mesh(f"cabinet.{seed}")
+    return b.mesh(f"cabinet.{seed}", dirt=.45)
 
 
-def helmet(shell="helm", mask=True, seed=6):
-    """Closed helmet: a high round dome, a brow over a wide visor, cheek plates, a jaw guard with filters. About 0.25 x 0.29 x 0.31 m, face along local -Y."""
-    b = MB(seed)
-
-    def sh(p):
-        x, y, z = p; w = 1.0 - .16 * max(0, -z) ** 1.5; f = 1.0 - (.10 * max(0, -z) if y > 0 else 0)
-        return np.array([x * w, y * f, z])
-    b.ellipsoid((0, .01, .165), (.125, .145, .145), shell, 32, 20, -.92, 1.0, sh)
-    a = np.linspace(math.pi * 1.20, math.pi * 1.80, 17)                              # the visor: a curved band set proud of the shell
-    for z0, z1, k0, k1, m, o in ((.135, .188, 1.06, 1.03, "visor", 0), (.184, .212, 1.10, 1.00, shell, 0), (.120, .137, 1.04, 1.09, shell, 0)):
-        V = [(.125 * k * math.cos(t) * (1 if abs(math.cos(t)) < .9 else .99), .01 + .145 * k * math.sin(t), z) for z, k in ((z0, k0), (z1, k1)) for t in a]; n = len(a)
-        b.add(V, [[i, i + 1, n + i + 1, n + i] for i in range(n - 1)], m)
+def helmet(shell="helm", mask=True, seed=6, lit=False):
+    """Closed helmet, sculpted as one surface: high round dome, brow over a wide wrapped visor, cheeks running into a narrow jaw with a breather.
+    About 0.25 wide, 0.31 deep, 0.30 high; the face looks along local -Y."""
+    b = MB(seed); nu, nv = 72, 44; st = lambda x, a, c: (lambda q: q * q * (3 - 2 * q))(min(1.0, max(0.0, (x - a) / (c - a))))
+    V, F, M = [], [], []; vm = "visor.lit" if lit else "visor"
+    def band(a, z):                                                                   # 1 inside the visor opening: wide, dipping at the nose
+        lo, hi = -.20 - .10 * math.exp(-(a / .30) ** 2) + .16 * (abs(a) / 1.15) ** 2, .30 - .06 * (abs(a) / 1.15) ** 2
+        return min(st(z, lo - .02, lo + .03), 1 - st(z, hi - .03, hi + .02)) * (1 - st(abs(a), 1.05, 1.18))
+    for jv in range(nv + 1):
+        z = -math.cos(math.pi * (.10 + .90 * jv / nv)) if jv else -.96
+        for iu in range(nu):
+            t = 2 * math.pi * iu / nu; q = math.sqrt(max(0.0, 1 - z * z)); zz = z
+            if z < 0: q = (1 - abs(z) ** 3.2) ** .40                                     # fuller below the equator than a ball
+            x, y = q * math.cos(t), q * math.sin(t); a = math.atan2(x, -y); fr = max(0.0, math.cos(a))
+            low = st(-z, .12, .95); X = x * (1 - .34 * low * fr ** .6 - .10 * low); Y = y * (1 - .06 * low) - .16 * low * fr ** 3 + (.10 * low if y > 0 else 0)
+            rad = 1.0 + .035 * math.exp(-((z - .36) / .05) ** 2) * (1 - st(abs(a), 1.2, 1.5)) + .025 * math.exp(-((abs(a) - 1.24) / .07) ** 2) * (1 - st(abs(z), .3, .6)) - .030 * band(a, z)
+            rad += .020 * math.exp(-(a / .10) ** 2) * st(z, .45, .7) + .030 * math.exp(-((abs(a) - .55) / .16) ** 2) * low * (1 - st(-z, .7, .95))
+            V.append((X * .122 * rad, Y * .148 * rad + .01, .158 + zz * (.142 if z > 0 else .150)))
+    for jv in range(nv):
+        for iu in range(nu):
+            f = [jv * nu + iu, jv * nu + (iu + 1) % nu, (jv + 1) * nu + (iu + 1) % nu, (jv + 1) * nu + iu]; p = np.mean([V[i] for i in f], 0); a = math.atan2(p[0] / .122, -(p[1] - .01) / .148); z = (p[2] - .158) / (.142 if p[2] > .158 else .150)
+            F.append(f); w = band(a, z); M.append(vm if w > .55 else "rubber" if w > .08 else "gunmetal" if z < -.80 or (abs(a) < .34 and z < -.34 and mask) else shell)
+    b.add(V, F, M); b.add([V[i] for i in range(nu)], [list(range(nu))[::-1]], "hullblack")
     for s in (-1, 1):
-        b.cyl((s * .108, .025, .135), (s * .140, .025, .135), .046, "gunmetal", 16); b.cyl((s * .138, .025, .135), (s * .150, .025, .135), .028, shell, 12)
-        b.box((s * .122, -.055, .160), (.014, .05, .085), shell, .005, rotz(-s * .3))
-        if mask:
-            b.box((s * .072, -.100, .070), (.085, .055, .080), shell, .016, rotz(s * .62)); b.cyl((s * .052, -.130, .060), (s * .066, -.158, .048), .021, "gunmetal", 14); b.cyl((s * .064, -.154, .050), (s * .068, -.163, .046), .014, "steel", 12)
-    if mask:
-        b.box((0, -.128, .072), (.075, .050, .088), "gunmetal", .016); b.box((0, -.156, .075), (.036, .012, .040), "steel", .006)
-    b.box((0, -.118, .262), (.036, .022, .030), "gunmetal", .006, frame((1, 0, 0), (0, -.7, .7)))
-    b.tube([(.128 * math.cos(t), .015 + .148 * math.sin(t), .055) for t in np.linspace(.0, math.pi, 13)], .010, "gunmetal", 8)
-    return b.mesh("helmet." + shell + str(seed), smooth=True)
+        b.cyl((s * .108, .030, .135), (s * .134, .032, .135), .040, "gunmetal", 20, .25); b.cyl((s * .130, .031, .135), (s * .141, .032, .135), .023, shell, 16, .2); b.box((s * .127, -.010, .182), (.010, .052, .016), "gunmetal", .004, rotz(-s * .12))
+        if mask: b.cyl((s * .040, -.128, .056), (s * .060, -.156, .046), .020, "gunmetal", 16, .25); b.cyl((s * .058, -.153, .047), (s * .062, -.160, .045), .013, "steel", 12, .2)
+    if mask: b.box((0, -.158, .060), (.030, .014, .034), "gunmetal", .006); [b.box((0, -.166, .050 + .010 * i), (.022, .004, .0035), "hullblack", .001) for i in range(3)]
+    return b.mesh("helmet." + shell + str(seed) + (".lit" if lit else ""), smooth=True, angle=50)
+
+
+def _cloth(b, rings, col, nu=36, folds=7, depth=.10, seed=0, cap=True):
+    """Loft of soft rings (centre, half width, half depth): folds that deepen toward the hem and wander, so it reads as hanging cloth."""
+    r = np.random.default_rng(seed); ph = r.uniform(0, 6.3, 4); V, F = [], []; n = len(rings)
+    for i, (c, w, d) in enumerate(rings):
+        k = i / max(1, n - 1); am = depth * k ** 1.2
+        for u in range(nu):
+            a = 2 * math.pi * u / nu; g = 1 + am * (.62 * math.sin(folds * a + ph[0] + .9 * k) + .38 * math.sin((2 * folds - 3) * a + ph[1] - 1.7 * k)) + .035 * math.sin(3 * a + 9 * k + ph[2])
+            V.append((c[0] + w * math.cos(a) * g, c[1] + d * math.sin(a) * g, c[2] + .012 * k * math.sin(4 * a + ph[3])))
+    F = [[i * nu + u, (i + 1) * nu + u, (i + 1) * nu + (u + 1) % nu, i * nu + (u + 1) % nu] for i in range(n - 1) for u in range(nu)]
+    if cap: F += [list(range(nu)), [(n - 1) * nu + u for u in range(nu)][::-1]]
+    b.add(V, F, col)
+
+
+def garment(col="cloth", L=.78, sleeves=True, seed=8, belt=False):
+    """A field jacket or coat on a hanger; local origin at the hook, faces local -Y, about 0.44 across the shoulders."""
+    b = MB(seed); r = np.random.default_rng(seed); b.tube([(0, 0, .0), (.012, 0, .02), (0, 0, .035), (-.012, 0, .02), (0, 0, -.04)], .004, "bare", 6)
+    P = [(.0, .045, .040), (.02, .06, .050), (.045, .13, .060), (.075, .190, .070), (.12, .205, .080), (.20, .195, .088), (.32, .185, .085), (.45, .182, .080), (.60, .195, .082), (.75, .210, .088), (.90, .222, .094), (1.0, .228, .096)]
+    _cloth(b, [((r.normal(0, .006) * k, r.normal(0, .008) * k, -.05 - k * L * (1 if k > .15 else 1)), w, d) for k, w, d in P], col, folds=6, depth=.13, seed=seed)
+    if sleeves:
+        for s in (-1, 1):
+            q = [(0, .070, .062), (.12, .072, .066), (.3, .062, .058), (.5, .056, .054), (.7, .054, .052), (.88, .050, .048), (1.0, .046, .044)]
+            _cloth(b, [((s * (.185 + .055 * k ** .7), .012 * math.sin(5 * k + s), -.115 - k * .56), w * (1 + .10 * math.sin(26 * k + s)), d * (1 + .12 * math.sin(23 * k + 1))) for k, w, d in [(t_, *[np.interp(t_, [x[0] for x in q], [x[j] for x in q]) for j in (1, 2)]) for t_ in np.linspace(0, 1, 15)]], col, nu=18, folds=3, depth=.05, seed=seed + s)
+    b.tube([(.055 * math.cos(a), .046 * math.sin(a), -.045 + .012 * math.sin(a)) for a in np.linspace(.6, 5.7, 14)], .012, col, 7)
+    for s in (-1, 1): b.box((s * .095, -.082, -.05 - .30 * L), (.105, .022, .12), col, .008); b.box((s * .095, -.094, -.05 - .235 * L), (.108, .008, .035), col, .003)
+    if belt: b.tube([(.20 * math.cos(a), .088 * math.sin(a), -.05 - .52 * L) for a in np.linspace(0, 6.283, 25)], .014, "rubber", 6, caps=False)
+    return b.mesh(f"garment.{col}.{seed}", smooth=True, angle=60)
 
 
 def vest(col="cloth", seed=7):
-    """A plate carrier on a hanger; hangs from the local origin (the hook) down."""
-    b = MB(seed)
-    b.tube([(0, 0, 0), (0, 0, -.05), (-.02, 0, -.08), (-.17, 0, -.15)], .005, "steel", 6); b.tube([(0, 0, -.08), (.17, 0, -.15)], .005, "steel", 6)
+    """A plate carrier on a hanger: soft shell sagging from the shoulder straps, rounded pouches; origin at the hook."""
+    b = MB(seed); r = np.random.default_rng(seed); b.tube([(0, 0, .03), (0, 0, -.05), (-.02, 0, -.08), (-.17, 0, -.14)], .005, "bare", 6); b.tube([(0, 0, -.08), (.17, 0, -.14)], .005, "bare", 6)
     for sy in (-1, 1):
-        y = sy * .07
-        P = [(-.17, -.62), (.17, -.62), (.19, -.36), (.15, -.26), (.14, -.13), (.075, -.12), (.06, -.22), (-.06, -.22), (-.075, -.12), (-.14, -.13), (-.15, -.26), (-.19, -.36)]
-        b.prism(P, .045, col, o=(0, y - .022, 0))
+        _cloth(b, [((0, sy * (.055 + .010 * k), -.22 - .42 * k), .150 + .035 * math.sin(2.6 * k), .034 + .006 * k) for k in np.linspace(0, 1, 9)], col, nu=30, folds=5, depth=.07, seed=seed + sy)
         for i in range(3):
-            b.box((-.105 + .105 * i, y + sy * .045, -.52), (.085, .05, .17), col, .014)
-        b.box((0, y + sy * .03, -.33), (.22, .02, .10), col, .008)
-        for z in (-.40, -.36, -.29):
-            b.box((0, y + sy * .034, z), (.26, .008, .022), "rubber", .002)
+            x = -.108 + .108 * i; q = r.normal(0, .006); b.box((x, sy * .112 + q, -.53), (.090, .062, .165), col, .022); b.box((x, sy * .130 + q, -.462), (.094, .040, .050), col, .014); b.box((x, sy * .150 + q, -.50), (.022, .010, .070), "rubber", .003)
+        b.box((0, sy * .096, -.34), (.215, .022, .115), col, .010); b.box((.02, sy * .108, -.34), (.10, .006, .045), "rubber", .002)
     for sx in (-1, 1):
-        b.box((sx * .108, 0, -.115), (.065, .15, .022), col, .008); b.box((sx * .175, 0, -.52), (.02, .16, .15), col, .008)
-    return b.mesh("vest." + col, smooth=True)
+        P = [(sx * .105, .062 * math.cos(a), -.21 + .085 * math.sin(a)) for a in np.linspace(0, math.pi, 9)]
+        for p, q in zip(P[:-1], P[1:]): b.beam(p, q, .062, .020, col, up=(1, 0, 0), bev=.005)
+        b.box((sx * .178, 0, -.53), (.020, .12, .13), col, .008)
+    return b.mesh("vest." + col + str(seed), smooth=True, angle=50)
 
 
 def coat(col="clothgrey", seed=8):
     """A long padded garment or rifle bag hanging from a rail."""
-    b = MB(seed)
-    b.tube([(0, 0, 0), (0, 0, -.07)], .006, "steel", 6)
-    P = []
-    for z, w, d in ((-.07, .03, .03), (-.10, .10, .06), (-.15, .15, .08), (-.45, .16, .085), (-.80, .165, .09), (-1.0, .15, .08), (-1.03, .10, .05)):
-        P.append((z, w, d))
-    n, V, F = 16, [], []
-    for i, (z, w, d) in enumerate(P):
-        for k in range(n):
-            a = 2 * math.pi * k / n; r = 1 + .08 * math.sin(4 * a + i) ; V.append((w * math.cos(a) * r, d * math.sin(a) * r, z))
-    F = [[i * n + k, (i + 1) * n + k, (i + 1) * n + (k + 1) % n, i * n + (k + 1) % n] for i in range(len(P) - 1) for k in range(n)]
-    F.append([(len(P) - 1) * n + k for k in range(n)][::-1]); F.append(list(range(n)))
-    b.add(V, F, col)
-    for z in (-.30, -.72):
-        b.box((0, 0, z), (.345, .20, .035), "rubber", .004)
-    b.box((0, -.09, -.50), (.18, .05, .26), col, .015)
-    return b.mesh("coat." + col, smooth=True)
+    b = MB(seed); b.tube([(0, 0, .03), (0, 0, -.07)], .005, "bare", 6)
+    _cloth(b, [((0, 0, z), w, d) for z, w, d in ((-.06, .03, .03), (-.09, .09, .055), (-.14, .14, .075), (-.30, .155, .085), (-.50, .160, .090), (-.70, .165, .092), (-.90, .160, .088), (-1.0, .15, .08), (-1.03, .10, .05))], col, nu=30, folds=5, depth=.06, seed=seed)
+    for z in (-.30, -.72): b.tube([(.168 * math.cos(a), .100 * math.sin(a), z) for a in np.linspace(0, 6.283, 21)], .012, "rubber", 6, caps=False)
+    b.box((0, -.095, -.50), (.17, .045, .25), col, .018)
+    return b.mesh(f"coat.{col}.{seed}", smooth=True, angle=60)
+
+
+def coil(R=.17, r=.013, turns=5, seed=14, m="rubber"):
+    """A coil of cable or hose hanging from a hook at the local origin."""
+    b = MB(seed); q = np.random.default_rng(seed)
+    for i in range(turns): k = R * (1 + q.normal(0, .06)); y = (i - turns / 2) * r * 1.5; b.tube([(k * .82 * math.sin(a), y + .008 * math.sin(3 * a + i), -k * 1.12 + k * 1.10 * math.cos(a)) for a in np.linspace(0, 6.283, 26)], r, m, 7, caps=False)
+    b.box((0, 0, -.05), (.035, turns * r * 1.9, .05), "cloth", .006)
+    return b.mesh(f"coil.{seed}", smooth=True)
+
+
+def jerrycan(col="caseolive", seed=15):
+    b = MB(seed); b.box((0, 0, .215), (.345, .165, .43), col, .035); b.box((0, 0, .215), (.25, .172, .30), col, .012)
+    for s in (-1, 1):
+        for a, c in (((-.10, .14), (.10, .30)), ((-.10, .30), (.10, .14))): b.beam((a[0], s * .086, a[1]), (c[0], s * .086, c[1]), .02, .012, col, up=(0, s, 0))
+        b.tube([(-.10, s * .045, .43), (-.09, s * .045, .468), (.05, s * .045, .468), (.06, s * .045, .43)], .009, col, 7)
+    b.cyl((.13, 0, .42), (.145, 0, .475), .028, "steel", 12)
+    return b.mesh("jerrycan." + col, dirt=.4)
+
+
+def ammo_can(col="caseolive", seed=16):
+    b = MB(seed); b.box((0, 0, .085), (.29, .145, .165), col, .008); b.box((0, 0, .176), (.305, .158, .028), col, .008); b.beam((-.06, 0, .200), (.06, 0, .200), .02, .012, "steel"); b.box((.155, 0, .13), (.014, .05, .085), "steel", .003); b.label((0, -.0735, .095), .16, .08, (seed % 3, 2))
+    return b.mesh(f"ammo.{col}.{seed}", dirt=.4)
 
 
 def bench(w=1.55, d=.62, h=1.02, seed=9, shelf=True):
@@ -632,7 +563,7 @@ def chest(w=.62, d=.45, h=.56, seed=12):
         b.box((0, -d / 2 - .002, z), (w - .16, .03, .09), "red", .008); b.box((0, -d / 2 - .022, z + .02), (w - .30, .016, .018), "bare", .004)
         b.box((-w / 2 - .002, 0, z), (.03, d - .16, .085), "red", .008)
     b.tube([(-w / 2 - .01, -.08, h * .62), (-w / 2 - .05, -.08, h * .62), (-w / 2 - .05, .08, h * .62), (-w / 2 - .01, .08, h * .62)], .010, "steel", 8)
-    return b.mesh("chest")
+    return b.mesh("chest", dirt=.45)
 
 
 def strip_light(L=1.2, w=.16, lamp="L.warmw", seed=13):

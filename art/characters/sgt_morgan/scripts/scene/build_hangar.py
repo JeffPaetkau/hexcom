@@ -14,7 +14,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); SCR = os.path.dirname(HERE); 
 for p in (HERE, SCR):
     sys.path.insert(0, p)
 from eval import camproj
-import kit
+import kit, layout as LY
+from layout import fl
 from kit import MB, mat, rotz, frame
 CAM = camproj.HERO; EYE = np.array(camproj.HERO_LOC)
 OUT = os.path.join(PROJECT, "cache", "scene", "hangar.blend")
@@ -22,10 +23,6 @@ root = None
 
 
 # ------------------------------------------------------------------ pixels to metres
-def fl(x, y, z=0.0):
-    return CAM.floor_point([(x, y)], z)[0]
-
-
 def on_y(x, y, Y, k=0.0, X0=0.0):
     """The ray of pixel (x, y) meets the vertical plane Y + k (X - X0)."""
     o, d = CAM.ray([(x, y)]); o, d = o[0], d[0]
@@ -74,54 +71,46 @@ WARM, COOL, NEUT = (1.0, .74, .48), (.58, .78, 1.0), (1.0, .95, .88)
 
 
 # ------------------------------------------------------------------ floor
-SEAMS = [   # reference pixels: (points, kind)   kind: "edge" raised steel lips each side, "joint" plain dark joint, "grate" flush grating strip
-    ([(792, 803), (1230, 808), (1672, 814), (1900, 817)], "edge"),
-    ([(560, 748), (985, 748), (1672, 744), (1900, 744)], "edge"),
-    ([(840, 777), (1672, 772)], "joint"),
-    ([(300, 777), (632, 770), (800, 768)], "joint"),
-    ([(-60, 860), (25, 852), (600, 805), (888, 782)], "edge"),
-    ([(187, 857), (350, 865)], "edge"), ([(-60, 838), (187, 857)], "joint"),
-    ([(350, 865), (640, 858), (900, 852), (1125, 848)], "joint"),
-    ([(300, 962), (408, 938), (633, 903)], "edge"), ([(633, 903), (900, 868), (1125, 847)], "joint"),
-    ([(1125, 847), (1283, 813)], "grate"), ([(1283, 813), (1442, 790), (1550, 767)], "edge"), ([(1550, 767), (1640, 748)], "joint"),
-    ([(1125, 848), (1500, 893), (1800, 930)], "joint"), ([(420, 802), (650, 800), (792, 803)], "joint"),
-    ([(900, 757), (1330, 756)], "joint"), ([(1330, 757), (1672, 757)], "edge"), ([(640, 731), (1140, 730)], "edge"), ([(1000, 722), (1672, 720)], "edge"), ([(900, 706), (1672, 705)], "joint"),
-    ([(980, 748), (1130, 722), (1240, 706)], "joint"),
-]
-
-
 def floor():
-    b = MB(20)
-    b.quad([(-16, -12, 0), (24, -12, 0), (24, 30, 0), (-16, 30, 0)], "floor", [(-16, -12), (24, -12), (24, 30), (-16, 30)])
-    put(b.mesh("floor"), "Floor")
-    s = MB(21)
-    lines = [([fl(*p) for p in pts], k) for pts, k in SEAMS]
-    for y in (-2.6, -4.6, -7.0):                                                   # behind the camera's view: the same slab rhythm
-        lines.append(([np.array((-14, y, 0)), np.array((22, y, 0))], "joint"))
-    for pts, kind in lines:
+    """Two unique sheets where the camera looks (layout.NEAR inside layout.FAR), a tiling one outside, steel lips along the joints."""
+    b = MB(20); (nx, ny, nS, _), (fx, fy, fS, _) = LY.NEAR, LY.FAR
+    def q(x0, y0, x1, y1, m, uv): P = [(x0, y0, 0), (x1, y0, 0), (x1, y1, 0), (x0, y1, 0)]; b.quad(P, m, [uv(a[0], a[1]) for a in P])
+    un, uf, uo = (lambda x, y: ((x - nx) / nS, (y - ny) / nS)), (lambda x, y: ((x - fx) / fS, (y - fy) / fS)), (lambda x, y: (x / 6, y / 6))
+    ring = lambda X0, Y0, X1, Y1, x0, y0, x1, y1: ((X0, Y0, X1, y0), (X0, y1, X1, Y1), (X0, y0, x0, y1), (x1, y0, X1, y1))
+    q(nx, ny, nx + nS, ny + nS, "floor.near", un)
+    for c in ring(fx, fy, fx + fS, fy + fS, nx, ny, nx + nS, ny + nS): q(*c, "floor.far", uf)
+    for c in ring(-16, -12, 24, 27, fx, fy, fx + fS, fy + fS): q(*c, "floor.out", uo)
+    put(b.mesh("floor", jitter=False), "Floor")
+    s = MB(21); R = s.rng
+    for pts, kind in LY.seams_world():
+        pts = np.c_[pts, np.zeros(len(pts))]
         for a, c in zip(pts[:-1], pts[1:]):
-            d = (c - a) / np.linalg.norm(c - a); n = np.array([-d[1], d[0], 0]); L = np.linalg.norm(c - a)
-            w = {"edge": .022, "joint": .015, "grate": .075}[kind]
-            s.quad([a - n * w + (0, 0, .0012), c - n * w + (0, 0, .0012), c + n * w + (0, 0, .0012), a + n * w + (0, 0, .0012)], "hullblack")
-            if kind in ("edge", "grate"):
-                for q in (-1, 1):                                                  # steel lips, 3 mm proud, broken into lengths
-                    x = 0.0
-                    while x < L:
-                        l = min(L - x, s.rng.uniform(.12, .9))
-                        s.beam(a + d * x + n * q * (w + .014) + (0, 0, .001), a + d * (x + l - .006) + n * q * (w + .014) + (0, 0, .001), .028, .012, ("bare", "steel", "steeldark")[int(np.searchsorted((.34, .62), s.rng.random()))], bev=.004)
-                        x += l
+            L = np.linalg.norm(c - a); d = (c - a) / L; n = np.array([-d[1], d[0], 0]); w = {"edge": .022, "joint": .012, "grate": .080}[kind]
+            for q_ in (-1, 1):                                                      # angle iron set in the concrete: bent, bruised, gone in places
+                x = 0.0
+                while x < L:
+                    l = min(L - x, R.uniform(.05, .55)); miss = R.random() < (.12 if kind != "joint" else .72)
+                    if not miss:
+                        wd, ht = (R.uniform(.014, .030), R.uniform(.005, .012)) if kind != "joint" else (R.uniform(.006, .012), R.uniform(.002, .005)); o0, o1 = R.normal(0, .0022, 2)
+                        p0, p1 = a + d * x + n * q_ * (w + wd / 2 + o0) + (0, 0, R.uniform(0, .002)), a + d * (x + l - .004) + n * q_ * (w + wd / 2 + o1) + (0, 0, R.uniform(0, .002)); tl = R.normal(.10, .16)
+                        s.beam(p0, p1, wd, ht, ("bare", "steel", "steeldark")[int(np.searchsorted((.40, .68), R.random()))], up=np.array([0, 0, 1.0]) + n * q_ * tl, bev=.003)
+                        if R.random() < .30 and kind == "edge": s.box((p0 + p1) / 2 + n * q_ * .004 + (0, 0, ht * .5), (.014, .014, .003), "bare", .001)
+                    x += l + (R.uniform(.02, .10) if R.random() < .25 else 0)
+            for _ in range(int(L * (5 if kind == "edge" else 2.5))):                       # crumbs and swarf in the gap
+                g = a + d * R.uniform(0, L) + n * R.normal(0, w * .8); z = R.uniform(.003, .010); s.box(g + (0, 0, z * .4), (z * 1.6, z, z * .8), ("bare", "hullblack", "steel")[R.integers(3)], .001, rotz(R.uniform(0, 3)))
             if kind == "grate":
                 for x in np.arange(.02, L - .02, .034):
-                    p = a + d * x
-                    s.beam(p - n * w + (0, 0, .001), p + n * w + (0, 0, .001), .012, .005, "steel", bev=.002)
+                    g = a + d * x; s.beam(g - n * w + (0, 0, .001), g + n * w + (0, 0, .001), .012, .006, "steel" if R.random() < .8 else "bare", bev=.002)
     put(s.mesh("floor.seams"), "Floor")
 
 
 # ------------------------------------------------------------------ the viewer's left: bench, cases, rails
 def left():
     A = kit.case_a(); A2 = kit.case_a(.62, .5, .5, "casedark", 31); B = kit.case_b(); Cc = kit.case_c(); S = kit.case_a(.42, .42, .38, "caseblue", 32)
-    H1, H2, H3 = kit.helmet("helm"), kit.helmet("gold", True, 61), kit.helmet("helm", False, 62)
-    bench, V1, V2, coat, radio = kit.bench(), kit.vest("cloth"), kit.vest("clothgrey"), kit.coat(), kit.radio()
+    H1, H2, H3, HL = kit.helmet("helm"), kit.helmet("gold", True, 61), kit.helmet("helm", False, 62), kit.helmet("helm", True, 63, lit=True)
+    bench, V1, V2, coat, radio = kit.bench(), kit.vest("cloth"), kit.vest("clothgrey", 71), kit.coat(), kit.radio()
+    G1, G2, G3, G4 = kit.garment("cloth", .80, True, 81), kit.garment("clothgrey", .74, True, 82), kit.garment("clothdark", .95, True, 83, belt=True), kit.garment("cloth", .70, False, 84)
+    C1, C2, J, A1, A3 = kit.coil(), kit.coil(.13, .009, 8, 141, "gunmetal"), kit.jerrycan(), kit.ammo_can(), kit.ammo_can("casedark", 17)
 
     def front(me, xl, yl, w, d, yaw, dz=0, **k):
         """Place a prop by the reference pixel of its front corner on the viewer's right, on the floor."""
@@ -153,11 +142,14 @@ def left():
         k = np.cross(d[:2], (q - o)[:2]) / np.cross(d[:2], r[:2]); p = o + r * k; p[2] = z
         put(me, "Left", p, turn, None, (s, s, s))
     face = math.radians(66)                                                                                   # they look toward the viewer's right
-    on_bench(447, .16, H1, face - .1, .90); on_bench(489, .22, H1, face, .84); on_bench(514, .32, H3, face + .1, .84)
+    on_bench(447, .16, H1, face - .1, .90); on_bench(489, .20, HL, face - .25, .88); on_bench(514, .32, H3, face + .1, .84)
     on_bench(556, .16, H2, face, 1.14); on_bench(598, .36, H2, face - .2, .98); on_bench(420, .34, H2, face - .2, .95); on_bench(515, .46, radio, yaw - .3, 1.1, h + .13); on_bench(512, .46, kit.crate(.46, .3, .13, "casedark", 97, 2), yaw - .3)
     on_bench(622, .20, kit.case_a(.24, .16, .06, "casedark", 35), yaw)
     for i, (x, bk) in enumerate(((590, .50), (628, .5))):                                          # on the low shelf
         on_bench(x, bk, kit.crate(.34, .3, .26, "casedark" if i % 2 else "caseolive", 41 + i), yaw, 1, .02)
+    on_bench(628, .16, A3, yaw + .1, .9); on_bench(604, .12, kit.coil(.07, .006, 5, 143), 0.4, 1, h + .09); on_bench(470, .50, A1, yaw)
+    for x, bk, me, tn, z in ((575, .42, A1, .2, .02), (610, .38, A3, -.1, .02), (600, .40, A1, .15, .23), (640, .45, J, .1, .02), (520, .50, J, .2, .02), (545, .52, C1, .3, .50), (505, .46, C2, .2, .62)):
+        on_bench(x, bk, me, yaw + tn, 1, z + (.30 if me in (C1, C2) else 0))
     # bench 2 and what stands behind the menu
     l, d, n, yaw, L = bench_at((-40, 483), (205, 502), "2")
     for i, x in enumerate((10, 62, 112, 170)):
@@ -167,19 +159,33 @@ def left():
     front(kit.case_a(.60, .50, .60, "casedark", 36), 205, 790, .6, .5, math.radians(25))
     put(A2, "Left", fl(300, 770) + (0, .3, 0), .4); put(A2, "Left", fl(300, 770) + (0, .3, .5), .45)
     rack(front)
+    up = MB(58)                                                                   # pipes, conduits, hoses and hooks between the bench and the portal
+    for y, Yd, rr, m in ((244, 8.4, .055, "steel"), (258, 8.4, .035, "steeldark"), (268, 8.5, .022, "bare"), (30, 7.2, .07, "steeldark"), (58, 7.3, .035, "steel"), (118, 9.2, .05, "steeldark")):
+        up.tube([on_y(250, y - 10, Yd - .8), on_y(548, y, Yd)], rr, m, 10)
+        for x in range(290, 548, 58): q = on_y(x, y - 10 + 10 * (x - 250) / 298, Yd - .8 + .8 * (x - 250) / 298); up.box(q, (.05, rr * 2.6, rr * 2.6), "steel", .006)
+    for (x0, y0, Y0_), (x1, y1, Y1_), sag, rr in (((430, -20, 7.0), (505, -30, 7.4), .9, .016), ((436, -20, 7.1), (512, 40, 7.4), .7, .012), ((300, 60, 6.6), (462, 20, 7.6), 1.0, .020), ((455, 214, 7.6), (500, 216, 7.6), .38, .016), ((462, 214, 7.6), (496, 216, 7.6), .55, .012), ((509, 120, 8.0), (530, 262, 7.3), .30, .014), ((515, 40, 8.0), (533, 330, 7.3), .5, .018), ((330, 170, 6.8), (452, 212, 7.6), .55, .014), ((590, -30, 9.2), (640, 60, 8.5), .8, .016), ((602, -30, 9.3), (655, 150, 8.9), .9, .012)):
+        p, q = on_y(x0, y0, Y0_), on_y(x1, y1, Y1_); up.tube([p + (q - p) * t - np.array([0, 0, sag * 4 * t * (1 - t)]) for t in np.linspace(0, 1, 15)], rr, "rubber", 7)
+    for x, y0, y1, Yd, rr, m in ((444, -80, 214, 7.9, .030, "steel"), (451, -80, 330, 8.0, .018, "bare"), (512, -80, 420, 7.95, .030, "steel"), (524, -80, 470, 8.3, .022, "steeldark"), (583, -80, 700, 10.3, .035, "steel"), (606, 60, 700, 8.9, .028, "bare"), (616, -80, 640, 9.2, .04, "steeldark"), (633, -80, 760, 8.52, .018, "bare"), (662, 190, 760, 9.4, .05, "steel"), (672, 190, 760, 9.4, .025, "steeldark")):
+        up.tube([on_y(x, y0, Yd), on_y(x, y1, Yd)], rr, m, 9)
+    for x, y, w_, h_, Yd, m in ((444, 120, .16, .26, 7.8, "casedark"), (512, 62, .14, .22, 7.85, "casegrey"), (516, 150, .10, .30, 7.85, "casedark"), (535, 96, .10, .14, 7.25, "yellow"), (606, 118, .18, .24, 8.8, "casedark"), (632, 236, .15, .22, 8.45, "casegrey"), (610, 300, .14, .20, 8.8, "caseblue"), (662, 260, .22, .32, 9.3, "casedark"), (634, 330, .10, .16, 8.45, "red"), (560, 268, .22, .16, 9.1, "casedark"), (538, 420, .12, .18, 7.25, "casegrey")):
+        q = on_y(x, y, Yd); up.box(q, (w_, .12, h_), m, .010); up.box(q - (0, .065, -h_ * .2), (w_ * .5, .012, h_ * .16), "hullblack", .002)
+    for x in (438, 456, 470, 484, 498): q = on_y(x, 226, 7.62); up.beam(q + (0, 0, .06), q - (0, 0, .03), .018, .014, "bare"); up.beam(q - (0, .0, .03), q - (0, .06, .03), .014, .014, "bare")
+    put(up.mesh("services", smooth=True), "Left")
+    for x, y, Yd, me, tn, sc in ((470, 230, 7.55, C1, .3, 1.0), (490, 230, 7.55, C2, -.2, 1.2), (440, 230, 7.55, G2, .7, .9), (404, 212, 7.3, G3, .8, 1.0), (375, 205, 7.1, C1, .4, 1.3), (350, 210, 7.0, G1, .6, 1.0), (590, 330, 8.9, G3, .5, .8), (612, 322, 8.75, C2, .2, 1.1), (648, 292, 9.0, G2, .4, .85), (538, 200, 7.2, C2, .5, .9)):
+        q = on_y(x, y, Yd); put(me, "Left", q, tn, None, (sc, sc, sc))
     # the rails: posts at px 420 and 540, top bar y 283 -> 305
     a, c = on_y(424, 283, 4.6), on_y(540, 305, 5.9); w = np.linalg.norm((c - a)[:2]); yaw = math.atan2(c[1] - a[1], c[0] - a[0]); hh = 2.06
     r = kit.rail(1.75, hh, .14); m = (a + c) / 2; m[2] = 0; dr = np.array([math.cos(yaw), math.sin(yaw), 0]); put(r, "Left", m, yaw, None, (w / 1.75, 1, 1))
     def hang(me, base, dr, s, z, turn):
         p = base + dr * s; p = np.array([p[0], p[1], z]); put(me, "Left", p, turn)
-    for s, me, t in ((-.72, V2, .30), (-.40, V1, .25), (-.05, V2, .28), (.30, V1, .20), (.62, V2, .30)):
+    for s, me, t in ((-.74, G2, .35), (-.46, V2, .28), (-.22, G1, .42), (.02, V1, .30), (.22, G4, .22), (.44, V2, .36), (.64, G3, .30)):
         hang(me, m, dr, s * w / 1.6, hh - .18, yaw + t)
     for k, (p, q, hr) in enumerate((((-3.35, 2.55), (-2.72, 4.0), 2.0), ((-2.62, 4.15), (-2.12, 5.35), 2.0))):      # two more behind the menu
         p, q = np.array([*p, 0]), np.array([*q, 0]); w = np.linalg.norm(q - p); dr2 = (q - p) / w; yaw2 = math.atan2(dr2[1], dr2[0]); m2 = (p + q) / 2
         put(r, "Left", m2, yaw2, None, (w / 1.75, 1, hr / hh))
         if k == 0:
             for i in range(6):
-                hang(coat if i % 4 < 3 else V1, m2, dr2, -.66 + .24 * i, hr - .18, yaw2 + 1.75 + .1 * i)
+                hang((G3, coat, G2, V1, G1, coat)[i], m2, dr2, -.66 + .24 * i, hr - .18, yaw2 + 1.75 + .1 * i)
         else:
             rifles(m2, dr2, yaw2)
 
@@ -261,11 +267,12 @@ def portal():
     pstrip(b, (548, 14), (572, 2), 12.0, .17, "L.warmw"); pstrip(b, (548, 116), (574, 102), 12.0, .15, "L.warmw"); pstrip(b, (560, 91), (574, 88), 12.4, .07, "L.warmw")
     pbox(b, 575, 586, T, None, 10.8, .3, "walldark"); pbox(b, 586, 600, T, None, 11.4, .4, "wallwarm")
     pbox(b, 546, 586, 231, 247, 9.2, .2, "beam"); pbox(b, 548, 602, 305, 318, 9.6, .25, "steeldark"); pbox(b, 577, 592, 199, 216, 10.4, .2, "casedark")
-    pbox(b, 598, 611, 278, None, 9.0, .15, "steel"); pbox(b, 552, 570, 330, 430, 9.8, .3, "beam"); pbox(b, 552, 575, 430, None, 9.9, .4, "walldark")
+    pbox(b, 598, 611, 278, None, 9.0, .15, "steel"); pbox(b, 548, 556, 330, 470, 9.8, .3, "beam"); pbox(b, 552, 575, 462, None, 9.9, .4, "walldark")
     pbox(b, 600, 625, T, None, 9.4, .5, "walldark"); pbox(b, 624, 642, T, None, 8.6, .35, "beam"); pbox(b, 642, 682, T, None, 9.8, .3, "beam")
     pbox(b, 639, 680, 139, 150, 9.0, .5, "steel"); pbox(b, 642, 678, 150, 172, 9.1, .4, "casedark"); pbox(b, 640, 680, 173, 186, 9.0, .5, "steel"); pbox(b, 624, 632, 168, 204, 8.55, .05, "yellow")
     pbox(b, 680, 717, T, None, 8.5, .6, "hullblack"); pbox(b, 717, 748, T, None, 10.0, .3, "steeldark"); pbox(b, 748, 800, T, None, 10.4, .3, "walldark"); pbox(b, 790, 812, T, None, 9.6, .4, "steeldark")
     pbox(b, 812, 866, T, None, 11.0, .3, "walldark")
+    for x0, x1, y1, Yd in ((517.2, 519.0, 270, 12.4), (571, 574.5, 300, 12.3), (611.6, 614.4, 420, 12.3), (505.6, 506.6, 200, 12.4)): pbox(b, x0, x1, T, y1, Yd, .05, "L.slit")     # light through the gaps from the next bay
     put(b.mesh("portal"), "Back")
     # viewer's right of him: a tall panelled wall with a clerestory and lit strips
     c = MB(61); Y = 19.0
@@ -343,6 +350,24 @@ def overhead():
     pstrip(b, (1400, 116), (1436, 116), Y + .8, .12, "L.dim"); pstrip(b, (1530, 116), (1566, 116), Y + .8, .12, "L.dim")
     for (x0, y0, Y0_), (x1, y1, Y1_), sag, rr in (((1236, 40, 12.6), (1330, 60, 12.8), 1.0, .022), ((1300, 30, 12.9), (1410, 60, 12.8), .7, .018), ((1190, 118, 12.0), (1238, 200, 12.1), .35, .025), ((690, -40, 9.5), (900, -60, 14), 1.6, .03)):
         p, q = on_y(x0, y0, Y0_), on_y(x1, y1, Y1_); b.tube([p + (q - p) * t - np.array([0, 0, sag * 4 * t * (1 - t)]) for t in np.linspace(0, 1, 13)], rr, "rubber", 8)
+    # ducts, trusswork, hoists and cabinets lost in the dark above and behind the ship, with a few small warm lamps
+    q = np.random.default_rng(23)
+    for y0, y1, Yd, rr in ((8, -14, 15.6, .40), (92, 74, 18.8, .34), (-22, -50, 14.2, .26)):
+        a, c = on_y(1186, y0, Yd), on_y(2050, y1, Yd); b.cyl(a, c, rr, "beam", 20, .1); d = c - a
+        for t in np.linspace(.02, .98, 9): e = a + d * t; b.cyl(e - d * .006, e + d * .006, rr * 1.12, "steel", 20, .2)
+        for t in np.linspace(.1, .9, 5): e = a + d * t; b.tube([e + (0, 0, rr), e + (0, 0, rr + 1.6)], .018, "steeldark", 6)
+    for x in range(1190, 1990, 74):                                                    # a lattice girder deep behind
+        a, c = on_y(x, 178, 19.6), on_y(x + 74, 178, 19.6); e, g = on_y(x, 150, 19.6), on_y(x + 74, 150, 19.6); b.beam(a, c, .10, .10, "steeldark"); b.beam(e, g, .10, .10, "steeldark"); b.beam(a, g, .06, .06, "steeldark"); b.beam(e, a, .06, .06, "steeldark")
+    for i in range(26):                                                               # boxes and housings
+        x, y, Yd = q.uniform(1275, 1700), q.uniform(-20, 150), q.uniform(15.8, 19.4); w_, h_ = q.uniform(.2, .9), q.uniform(.15, .8); g = on_y(x, y, Yd); b.box(g, (w_, .4, h_), q.choice(("steeldark", "beam", "hulldark", "casedark")), .02)
+        if q.random() < .6: b.box(g - (0, .21, 0), (w_ * .6, .02, h_ * .5), "hullblack", .004)
+        if q.random() < .5: b.tube([g + (0, 0, h_ / 2), g + (.02, 0, 2.4)], .02, "steeldark", 6)
+    for x, y0, y1, Yd, rr in ((1284, -40, 190, 18.2, .07), (1296, -40, 190, 18.2, .04), (1390, -40, 170, 17.4, .06), (1452, -40, 160, 18.6, .09), (1561, -40, 160, 17.2, .05), (1573, -40, 160, 17.2, .05), (1618, 60, 185, 15.0, .06), (1206, 60, 230, 18.6, .05), (1146, 60, 330, 19.3, .05)): b.tube([on_y(x, y0, Yd), on_y(x, y1, Yd)], rr, q.choice(("steel", "steeldark", "bare")), 9)
+    for x, y in ((1312, 138), (1478, 92)):                                               # chain hoists
+        g = on_y(x, y, 14.6); b.box(g, (.26, .22, .34), "yellow", .03); b.tube([g, g + (0, 0, 2.0)], .014, "bare", 5); b.tube([g - (0, 0, .15), g - (0, 0, .42)], .012, "bare", 5); b.tube([g - (.0, 0, .42), g - (.05, 0, .50), g - (0, 0, .57), g - (-.05, 0, .50)], .016, "steel", 6)
+    for (x0, y0, Y0_), (x1, y1, Y1_), sag, rr in (((1320, 20, 15.0), (1480, 40, 15.0), 1.2, .03), ((1340, 10, 15.2), (1560, 30, 15.0), 1.5, .022), ((1500, 50, 14.8), (1640, 90, 14.4), .9, .026), ((1270, 100, 15.5), (1400, 90, 16.0), .7, .02)):
+        g, e = on_y(x0, y0, Y0_), on_y(x1, y1, Y1_); b.tube([g + (e - g) * t - np.array([0, 0, sag * 4 * t * (1 - t)]) for t in np.linspace(0, 1, 13)], rr, "rubber", 8)
+    for x, y, Yd in ((1306, 96, 16.6), (1609, 112, 15.6), (1446, 26, 15.0)): g = on_y(x, y, Yd); b.box(g, (.09, .06, .07), "L.dim", .015, e="L.dim"); b.box(g + (0, .06, 0), (.16, .08, .14), "steeldark", .01)
     put(b.mesh("gantry"), "Back")
 
 
@@ -500,7 +525,7 @@ def ship():
         h.cyl(f + (0, 0, .30), t, .15 * k, "steeldark", 16); h.cyl(f + (0, 0, .12), f + (0, 0, .45), .10 * k, "bare", 14)
         h.box(f + (0, 0, .06), (.62 * k, .5, .12), "hullblack", .03); h.beam(f + (.18, 0, .16), t + (.32, 0, -.05), .09, .09, "steel"); h.box(t + (0, 0, -.12), (.42 * k, .45, .22), "steeldark", .03)
         h.tube([f + (-.16, -.1, .18), f + (-.22, -.12, .5), t + (-.14, -.1, -.1)], .018, "rubber", 6)
-    put(h.mesh("dropship"), "Ship")
+    put(h.mesh("dropship", jitter=False), "Ship")
     ramp()
 
 
@@ -561,7 +586,7 @@ def right():
     ch = kit.chest(); yaw = math.radians(-24); p = fl(1640, 770); R = rotz(yaw); c = p + R @ np.array([.31, .225, 0]); put(ch, "Right", (c[0], c[1], 0), yaw)
     put(kit.case_b(.5, .45, .62, "casegrey", 95), "Right", (c[0] + .50, c[1] - .30, 0), yaw + .15); put(kit.case_a(.7, .5, .5, "caseblue", 96), "Right", (c[0] + 1.0, c[1] + .7, 0), yaw)
     gl = glow_material()                                                              # haze cards: soft additive billboards where lamps light the air
-    for x, y, r, Yd, k in ((1128, 585, 125, 18.0, 0), (1119, 540, 40, 14.7, 1), (1364, 560, 60, 13.9, 2), (560, 70, 80, 11.6, 2), (1113, 413, 34, 15.1, 0), (1010, 610, 330, 18.4, 3)):
+    for x, y, r, Yd, k in ((1128, 585, 125, 18.0, 0), (1119, 540, 52, 14.7, 1), (1364, 560, 60, 13.9, 2), (560, 70, 80, 11.6, 2), (1113, 413, 34, 15.1, 0), (1010, 610, 330, 18.4, 3), (1120, 330, 330, 18.6, 3)):
         c = on_y(x, y, Yd); s = r * (Yd + 4.5) / 2137
         me = bpy.data.meshes.new(f"Set.glow.{x}"); me.from_pydata([(-s, 0, -s), (s, 0, -s), (s, 0, s), (-s, 0, s)], [], [(0, 1, 2, 3)]); uv = me.uv_layers.new(name="UVMap")
         for i, q in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))): uv.data[i].uv = q
@@ -570,7 +595,7 @@ def right():
 
 def glow_material():
     out = []
-    for i, (col, s) in enumerate((((.52, .72, .92), .70), ((.7, .88, 1.0), .22), ((1.0, .72, .45), .10), ((.66, .79, .90), .04))):
+    for i, (col, s) in enumerate((((.52, .72, .92), .70), ((.7, .88, 1.0), .14), ((1.0, .72, .45), .10), ((.66, .79, .90), .04))):
         m = bpy.data.materials.new(f"Set.glow.{i}"); N = kit.Nodes(m)
         uv = N.n("ShaderNodeUVMap"); uv.uv_map = "UVMap"; g = N.n("ShaderNodeTexGradient"); g.gradient_type = "SPHERICAL"; mp = N.n("ShaderNodeMapping"); mp.inputs["Location"].default_value = (-1, -1, 0); mp.inputs["Scale"].default_value = (2, 2, 2)
         N.link(uv.outputs[0], mp.inputs[0]); N.link(mp.outputs[0], g.inputs[0]); f = N.math("MULTIPLY", N.math("POWER", g.outputs[1], 1.8), s)
@@ -582,21 +607,24 @@ def glow_material():
 def lights():
     # on him: the directions measured from the face (key from his right front above, cool from his left)
     area("Key", (-1.70, -2.00, 3.60), (0, 0, 1.25), (1.5, 1.5), 260, (1.0, .94, .87), spread=130)
-    area("Cool", (3.40, -1.05, 3.05), (0, 0, 1.15), (3, 3), 240, (.62, .81, 1.0), spread=130)
+    area("Cool", (3.40, -1.05, 3.05), (0, 0, 1.15), (3, 3), 305, (.62, .81, 1.0), spread=130)
+    area("CheekCool", (1.75, -2.45, 2.25), (.06, -.10, 1.66), (.8, .8), 34, (.62, .81, 1.0), spread=50)      # his left cheek and side, the head being turned that way
     area("Fill", (.70, -3.60, .90), (-.05, -.10, 1.60), (1.75, 1.75), 42, (.86, .93, 1.0), spread=120)
     # a pair of work lamps on a stand, straight behind him and hidden by him: the broad warm sheen on the floor
-    area("Sheen", (-.30, 9.0, 2.3), (-.20, 0.4, 0), (1.5, 1.1), 108, (1.0, .72, .43), spread=66)
+    for n, (x, Yd, w, e) in enumerate(((652, 7.6, .20, 9), (742, 9.0, .26, 23), (812, 9.0, .28, 24), (892, 9.0, .20, 15), (1004, 9.0, .20, 9))):      # several narrow heads, so the pool breaks into streaks
+        q = on_y(x, 500, Yd); area(f"Sheen{n}", (q[0], Yd, 2.0), (q[0] * .3 - .05, .3, 0), (w, 1.5), e, (1.0, .72, .43), spread=66)
     # the bay: cool light falling over the ship and the back of the hangar
-    area("ShipTop", (.2, 11.6, 6.6), (4.0, 16.5, 3.0), (4, 2), 165, (.80, .89, 1.0), spread=110); area("ShipFront", (-.6, 8.8, 1.5), (3.4, 15.0, 2.0), (2.4, 1.2), 85, (.92, .95, 1.0), spread=60)
-    area("Rack", (-.4, 1.2, 4.6), (-1.6, 4.2, .8), (2.0, 1.0), 108, (.80, .90, 1.0), spread=80); area("RackBack", (-2.9, 6.6, 4.4), (-1.6, 4.6, .9), (.8, .5), 14, WARM, spread=80); area("Helmets", (-1.0, 3.2, 3.4), (-1.2, 3.8, 1.1), (.5, .25), 16, (1.0, .84, .64), spread=90)
-    area("Columns", (.9, 4.6, 5.0), (-1.4, 8.4, 3.8), (.5, 2.5), 170, COOL, spread=70); area("RackHigh", (-1.6, 3.0, 6.6), (-3.6, 6.0, 3.2), (1.5, 1.0), 120, (.80, .90, 1.0), spread=80)
-    area("NoseBay", (2.9, 19.9, 2.3), (2.9, 21.0, .6), (1.2, .6), 90, COOL, spread=120); area("Belly", (4.0, 14.2, 1.0), (3.9, 15.6, .2), (.6, .3), 10, WARM); area("Gap", (-1.30, 10.6, 4.6), (-1.66, 12.8, 2.9), (.4, .8), 95, (1.0, .82, .60), spread=80)
-    area("RampTop", (4.6, 9.4, 4.4), (5.9, 12.8, .9), (1.6, .8), 230, (.70, .86, 1.0), spread=70); area("RightCase", (4.4, 2.0, 3.4), (3.4, 4.2, .4), (1.2, 1.2), 14, (.80, .90, 1.0), spread=90)
-    area("FarFloor", (3.4, 8.6, 7.2), (3.4, 8.8, 0), (5, 3), 480, (.60, .82, 1.0), spread=75)
-    for n, (x, w, e, c) in enumerate(((1120, .13, 7.5, (.46, .72, 1.0)), (1206, .10, 3.6, (.46, .72, 1.0)), (1346, .20, 2.2, (1.0, .70, .42)), (1530, .24, 1.8, (.54, .77, 1.0)))):
+    area("ShipTop", (.2, 11.6, 6.6), (4.0, 16.5, 3.0), (4, 2), 165, (.80, .89, 1.0), spread=110); area("ShipFront", (-.6, 8.8, 1.5), (3.4, 15.0, 2.0), (2.4, 1.2), 70, (.92, .95, 1.0), spread=60)
+    area("Rack", (-.4, 1.2, 4.6), (-1.6, 4.2, .8), (2.0, 1.0), 108, (.80, .90, 1.0), spread=80); area("RackBack", (-2.9, 6.6, 4.4), (-1.6, 4.6, .9), (.8, .5), 14, WARM, spread=80); area("Helmets", (-1.0, 3.2, 3.4), (-1.2, 3.8, 1.1), (.22, .12), 24, (1.0, .84, .64), spread=90)
+    area("Columns", (.9, 4.6, 5.0), (-1.4, 8.4, 3.8), (.5, 2.5), 130, COOL, spread=70); area("RackHigh", (-1.6, 3.0, 6.6), (-3.6, 6.0, 3.2), (1.5, 1.0), 120, (.80, .90, 1.0), spread=80)
+    area("NoseBay", (2.9, 19.9, 2.3), (2.9, 21.0, .6), (1.2, .6), 90, COOL, spread=120); area("Belly", (4.0, 14.2, 1.0), (3.9, 15.6, .2), (.6, .3), 15, WARM); area("Gap", (-1.30, 10.6, 4.6), (-1.66, 12.8, 2.9), (.4, .8), 95, (1.0, .82, .60), spread=80)
+    area("RampTop", (4.6, 9.4, 4.4), (5.9, 12.8, .9), (1.6, .8), 185, (.70, .86, 1.0), spread=70); area("RightCase", (4.4, 2.0, 3.4), (3.4, 4.2, .4), (1.2, 1.2), 14, (.80, .90, 1.0), spread=90)
+    area("FarFloor", (3.4, 8.6, 7.2), (3.4, 8.8, 0), (5, 3), 410, (.60, .82, 1.0), spread=75)
+    for n, (x, w, e, c) in enumerate(((1120, .13, 5.6, (.46, .72, 1.0)), (1206, .10, 2.7, (.46, .72, 1.0)), (1346, .20, 1.8, (1.0, .70, .42)), (1530, .24, 1.8, (.54, .77, 1.0)))):
         q = on_y(x, 600, 12.4); area(f"Streak{n}", (q[0], 12.4, 1.25), (q[0] * .30, -2.0, 0), (w, 1.5), e, c, spread=60)     # the lamps' long reflections on the floor
-    area("WallWash", (.9, 14.5, 3.2), (1.6, 19.0, 1.4), (1.6, 1.2), 105, (.93, .98, 1.0), spread=100)
-    area("BayDown", (6.05, 13.55, 2.75), (5.8, 12.5, .9), (1.3, .4), 17, (.62, .87, 1.0), spread=120); area("Gantry", (4.0, 9.6, 3.4), (3.6, 12.6, 5.4), (1.6, .8), 50, (.70, .85, 1.0), spread=90)
+    area("WallWash", (.9, 14.5, 3.2), (1.6, 19.0, 1.4), (1.6, 1.2), 150, (.93, .98, 1.0), spread=100)
+    area("ShipRim", (4.6, 20.0, 8.2), (4.6, 16.6, 4.2), (9, .8), 520, (.62, .80, 1.0), spread=130); area("Glint", (.35, 1.9, 2.5), (-1.2, 3.7, .6), (.22, .22), 9, (1.0, .74, .46), spread=90)
+    area("BayDown", (6.05, 13.55, 2.75), (5.8, 12.5, .9), (1.3, .4), 12, (.62, .87, 1.0), spread=120); area("Gantry", (4.0, 9.6, 3.4), (3.6, 12.6, 5.4), (1.6, .8), 50, (.70, .85, 1.0), spread=90)
 
 
 def build():
@@ -604,8 +632,11 @@ def build():
     t0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.preferences.addon_enable(module="io_scene_fbx")
     py = os.environ.get("SGT_PYIMG")
-    if not os.path.exists(os.path.join(kit.TEX, "labels.png")) and py:
+    if not os.path.exists(os.path.join(kit.TEX, "labels.png")):
         subprocess.run([py, os.path.join(HERE, "labels.py")], check=True)
+    miss = [k for k, f in [*((k, k) for k in LY.PAINT), ("hull", "hull"), ("floor", "floor.out")] if not os.path.exists(os.path.join(kit.TEX, f + "_base.png"))]
+    if miss:
+        subprocess.run([py, os.path.join(HERE, "textures.py"), "--only", ",".join(miss)], check=True)
     root = bpy.data.collections.new("Set"); bpy.context.scene.collection.children.link(root)
     floor(); left(); portal(); overhead(); ship(); right(); lights()
     tris = sum(len(o.data.loop_triangles) or sum(len(p.vertices) - 2 for p in o.data.polygons) for o in root.all_objects if o.type == "MESH")
