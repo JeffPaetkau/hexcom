@@ -485,3 +485,60 @@ frontal and flat: the folds hardly shade there, and round 15's cloth came out 2.
 7. Left for later (animation is off): the pad and pocket keep the thigh's angle in a bent knee; at 95 degrees and more the
    calf's rolls cut into the thigh. The game needs a decimated shell (94 000 vertices before subdivision) with folds baked.
 
+## 13. Round 16 (2026-12-22, second pass for the still): the print, the tan bands, the hips, the hem's tab
+
+Judged only in the hangar, from the reference's camera, on the belt's 15:13 straps (R 788 / 712, L 662, read from its source).
+
+**The cloth is painted now** (`scripts/parts/trousers_paint.py`, new). A dust mask can only add tan to one flat colour, so the
+print and the grime were lost. Each vertex gets a colour (`cloth_paint`): near-black and dark brown patches with a few tan-grey
+ones; worn tan with dirt and spots on the shin's front panel, the band over the pad and the hem's tab; creases darkened,
+crests worn paler. Its alpha lowers the roughness on thin crests: the small glints. The library's recipe keeps the weave and
+the ripstop; `shade()` takes over its base colour and roughness, so **call it again after any `materials.get()`** on
+`Trousers.Mat.Camo` (`look_loop.py` rebuilds the tree unless given `--no-update`). `dust_zones` is a thin even film again and
+section 15b's `DUST` table is gone.
+
+**Levels from a measurement, not by eye.** The cloth was rendered in one grey (0.05) and the drawing's luminance divided by
+it: that asks for an albedo near .02 on the thighs and inner shins, .034 on both front panels, .11 / .05 on the bands.
+
+**Shape.**
+- Bands over the pads (z 590-716): two deep loose rolls across the right one, one on the left, whose strap leaves less room.
+- The front of the hips, a new "leg" `F` whose points are (x, z) seen from in front: the fly's edge with its J of stitching,
+  the centre seam, the gusset, and six creases fanning from the crotch.
+- The hem: rolls 0.72 x and second rolls 0.84 x as high; the front tab is its own stiff piece over the laces (`TABS`, `tab15`).
+- Cargo pockets 8 mm deep (22), flaps 12 (27), flat under the leg rigs.
+- More and deeper small creases; 102 placed folds.
+
+**The legs are uneven because of the lamp `Set.Key`.** Scene luminance x 100 of grey cloth, lit by one lamp at a time (medians):
+
+| | right thigh | left thigh | right band | left band | right / left inner shin |
+|---|---|---|---|---|---|
+| Key as it is, (-2.70, -1.50, 2.75) | 0.62 | 9.49 | 0.19 | 4.32 | 0.21 / 6.47 |
+| all other lamps together, about | 1.3 | 0.3 | 2.1 | 2.6 | 1.9 / 1.1 |
+| Key moved to (-1.90, -2.60, 2.75) | 3.73 | 2.10 | 3.42 | 7.21 | 2.38 / 6.08 |
+
+The Key stands so far round to his right that his right-side gear shades the right leg while the left leg's inside faces it squarely. No
+paint can undo 15 to 1. The only paint difference between the legs is `left` 0.86. The moved Key was tried on the legs alone,
+at the same watts: his face and arms were not looked at.
+
+| Luminance in `still_tr2`, ours / drawing | right, mean (median) | left, mean (median) |
+|---|---|---|
+| thigh | 0.71 (0.40) | 2.08 (1.75) |
+| band over the pad | 0.51 (0.52) | 1.40 (1.05) |
+| shin's front panel | 0.96 (1.08) | 0.77 (0.75) |
+| inner shin | 0.54 (0.43) | 2.42 (2.14) |
+| stack | 1.18 (1.05) | 1.44 (1.52) |
+
+**Landed** 15:44; `belt.py` run once after it (15:47), the straps on the cloth in `renders/scene/still_tr2*.png`. Deepest
+belt-trousers overlap in the hero pose 6.1 mm (`Belt.Pouch.RF.Back` in the right cargo flap; 11.7 before), straps 3.5, all
+hidden. Rest and posed clearance to the skin 3.5 mm. Carrier and armour not rebuilt.
+`renders/trousers/round16_ref_before_after.png`: reference, still_05, still_tr2.
+
+### Still wrong
+1. The uneven legs (above): the left thigh and inner shin are twice the drawing's, the right about half.
+2. The band over the left pad is narrower than drawn (strap at 662), so it has one fold where the drawing shows more cloth.
+3. The bands' folds are softer than drawn and lack the drawn studs and stiff hem.
+4. The hem's stack is still wider than drawn; the tab reads, but lies flat where the drawn one curls over a black slot.
+5. The print reads on the shins and hips; between the straps and on the right thigh it is lost in shadow.
+6. The front of the crotch is a dark hollow, deeper than drawn.
+7. The right front panel is yellower than the drawing's (red / blue 2.5 against 1.6): the Key's warmth on tan.
+
