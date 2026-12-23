@@ -395,3 +395,10 @@ Still wrong, seen in the still:
 - The scarf's rolled edge 10-21 mm higher from his right ear round the throat to his left (`RIM_Z`), less bare neck.
 - The right upper sleeve is fuller (`FULLER`, up to 7 mm) and has its own dustier cloth (`Shirt.Mat.SleeveR`): the still's lamps leave
   that arm in the shade where the drawing lights it.
+
+## 17. 2026-12-22, evening: after the review of still_13
+
+- The scarf's front rim is about 8 reference px lower (`RIM_Z`): 1565 mm at the throat, between still_11's 1560 and still_13's 1581.
+- Its front drape: creases 23-27 mm deep where they were 13-15, sharper ridges, one more crease low on the front.
+
+Still wrong: the folds lie flatter across the front than the drawn diagonals, and the rim's roll is thinner than drawn.

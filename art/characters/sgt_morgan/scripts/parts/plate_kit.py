@@ -139,7 +139,7 @@ def hermite(t, X, crisp, tt):
     return out
 
 
-def fitted(rows, coll, name, centre, trees, gap=5.0, view=None, **kw):
+def fitted(rows, coll, name, centre, trees, gap=5.0, view=None, pull=None, **kw):
     """cage_field, its corners first moved out where the drawn depth would put the plate inside the real arm: each corner by
     the worst shortfall in the cells round it, so facets and creases stay straight. Returns (field, {"max": mm, "mean": mm})."""
     from mathutils import Vector
@@ -170,6 +170,14 @@ def fitted(rows, coll, name, centre, trees, gap=5.0, view=None, **kw):
                 w = np.clip(1 - np.abs(A - u) / du, 0, 1) * np.clip(1 - np.abs(B - v) / dv, 0, 1)
                 move[r, k] = F.normal(u, v) * float((need * w).max()) * 1.05
         P = P + move
+    for k, (g_, share) in (pull or {}).items():                # and columns brought in to touch: {column: (stand-off mm, share)}
+        F = cage_field(P, coll, name, centre, g=3.0, **kw)
+        for r in range(P.shape[0]):
+            n = F.normal(F.un[k], F.vn[r])
+            p = P[r, k] + n * 70.0
+            hit = [h[3] for h in (tr.ray_cast(Vector(p), Vector(-n), 130.0) for tr in trees[1:2]) if h[0] is not None]
+            if hit and min(hit) - 70.0 > g_:
+                P[r, k] -= n * (min(hit) - 70.0 - g_) * share
     F = cage_field(P, coll, name, centre, **kw)
     F.view = view
     d = np.linalg.norm(P - P0, axis=2)
@@ -250,12 +258,13 @@ class PlateField(K.Field):
 
     def plate(self, name, outline, thick, mat, chamfer=(2.5, 1.8), rim=None, cuts=(), under=None, gap=0.0, drape=0.0,
               spacing=5.0, step=2.4, corner=0.0, hfun=None, flat=False, sink=0.6, raster=True, crease=True, cav=0.0,
-              crease_r=1.2, lip=0.45, smooth_outline=False, sharp=32.0, crease_wear=2.0, bow=0.0, on_top=True, mitre=False):
+              crease_r=1.2, lip=0.45, smooth_outline=False, sharp=32.0, crease_wear=2.0, bow=0.0, on_top=True, mitre=False, corners=None):
         """A solid plate. outline: (u, v) mm; chamfer: (width, drop) of the edge's bevel; rim: (width, height) of a raised
         border; cuts: [(polygon, depth)] slots and recesses (depth < 0: a raised land); under: the closed back this many mm
         below the face (None: walls run down to what lies below); lip: how far the back is chamfered; bow: a crown (mm)
         toward the middle; crease_wear: mm added to a crease's distance in `ed` (0 wears as an edge); mitre: mesh lines up the
-        corners of a wide chamfer, for a faceted boss."""
+        corners of a wide chamfer, for a faceted boss; corners: points that wear as corners
+        beside the outline's own (attribute cor, mm from the nearest / 60)."""
         from mathutils import Vector
         from mathutils.geometry import delaunay_2d_cdt
         P = np.asarray(outline, float)
@@ -387,7 +396,7 @@ class PlateField(K.Field):
         incut = np.zeros(len(A))
         for poly, depth in cutp:
             dd = K.poly_dist(A, poly)
-            wear = np.minimum(wear, np.where(dd < 0, -dd + 0.2, 6.0))
+            wear = np.minimum(wear, np.where(dd < 0, -dd + 3.2, 6.0))          # a slot keeps a clean dark edge
             if depth > 0:
                 incut = np.maximum(incut, np.clip(dd / 0.6, 0, 1))
         if mitre:                                            # the boss's face has an edge of its own
@@ -445,6 +454,12 @@ class PlateField(K.Field):
         rnd = np.random.default_rng(seed + (hash_name(name) % 997)).uniform(0, 1, 2)
         self._attrs(ob.data, np.array(eda), np.array(ala), np.array(uv2), rnd, None, lo, hi)
         ob.data.attributes["cav"].data.foreach_set("value", np.array(cv_, np.float32))
+        cor = [P0[i] for i in range(len(P0)) if abs(np.cross(G.unit(P0[i] - P0[i - 1]), G.unit(P0[(i + 1) % len(P0)] - P0[i]))) > 0.35]
+        cor = np.array(cor + list(np.asarray(corners, float) if corners is not None else [])) if (cor or corners is not None) else P0[:1]
+        q2 = np.array(uv2)
+        ob.data.attributes.new("down", "FLOAT", "POINT").data.foreach_set("value", np.clip(q2[:, 1] / self.vs[-1], 0, 1).astype(np.float32))
+        cd_ = np.sqrt(((q2[:, None, :] - cor[None]) ** 2).sum(2).min(1))
+        ob.data.attributes.new("cor", "FLOAT", "POINT").data.foreach_set("value", np.clip(cd_ / 60.0, 0, 1).astype(np.float32))
         self.made.append((ob, np.array(anc), np.array(uv2)[:, 0], np.array(uv2)[:, 1], np.array(hs)))
         ob["plate_cav"] = 1
         if raster:

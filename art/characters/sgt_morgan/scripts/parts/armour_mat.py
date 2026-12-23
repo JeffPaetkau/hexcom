@@ -12,7 +12,7 @@ def lin(h):
 
 
 def plate(mat, albedo="#4a4748", under="#a88a64", steel="#8d8c8a", bright="#dccdb0", dirt="#0a0807", rough=0.47, value=1.0, edge_w=1.0,
-          edge_mm=2.4, scratch=1.0, chips=1.0, grime=1.0, spec=0.50, img=None, paint=0.0, metal=0.06):
+          edge_mm=2.4, scratch=1.0, chips=1.0, grime=1.0, spec=0.50, img=None, paint=0.0, metal=0.06, cont=0.0, low=None):
     """One worn dark metal: a single grey-brown (never two hues side by side: that read as mottling), broad soft dirt that only
     darkens it, a fine tight grain, and sharp narrow wear on edges and corners. paint: the light and dark of the wear read off
     the reference (armour_paint), its hue left out."""
@@ -23,6 +23,7 @@ def plate(mat, albedo="#4a4748", under="#a88a64", steel="#8d8c8a", bright="#dccd
     uv = nb.vmath("ADD", nb.uv("UV.Real"), off)
     ed = M("MULTIPLY", nb.attr("ed"), 20.0)
     cav = nb.attr("cav")
+    corner = M("SUBTRACT", 1.0, S(M("MULTIPLY", nb.attr("cor"), 60.0), 5.0, 26.0))          # 1 at a corner, 0 beyond 26 mm
     n0 = nb.noise_signed(uv, 9.0, 3.0, 0.55)             # 110 mm
     n1 = nb.noise_signed(uv, 30.0, 4.0, 0.62)            # 33 mm
     n2 = nb.noise_signed(uv, 120.0, 4.0, 0.66)           # 8 mm
@@ -38,6 +39,10 @@ def plate(mat, albedo="#4a4748", under="#a88a64", steel="#8d8c8a", bright="#dccd
     # dirt: broad and soft, darker toward the plate's middle distances, never lighter than the metal
     broad = S(M("ADD", M("MULTIPLY", n0, 0.8), M("ADD", M("MULTIPLY", n1, 0.55), M("MULTIPLY", streak, 0.25))), -0.55, 1.0)
     col = nb.mix(M("MULTIPLY", broad, 0.50 * grime), col, lin(dirt))
+    if low is not None:                                                     # the lower end rubbed pale: (from, to, share), in parts of its length
+        v = nb.attr("down")
+        w = S(M("ADD", v, M("ADD", M("MULTIPLY", n1, 0.30), M("MULTIPLY", n2, 0.18))), low[0], low[1])
+        col = nb.mix(M("MULTIPLY", w, low[2]), col, lin(under))
     # scratches: few, straight, thin
     def rot(a):
         return nb.node("ShaderNodeVectorRotate", rotation_type="Z_AXIS", inputs={"Vector": uv, "Angle": M("ADD", a, M("MULTIPLY", rnd, 1.1))}).outputs[0]
@@ -48,14 +53,15 @@ def plate(mat, albedo="#4a4748", under="#a88a64", steel="#8d8c8a", bright="#dccd
         fine = f if fine is None else M("MAXIMUM", fine, f)
     open_ = M("SUBTRACT", 1.0, M("MULTIPLY", cav, 0.95), clamp=True)
     fine = M("MULTIPLY", fine, S(M("ADD", n1, M("MULTIPLY", n2, 0.5)), 0.15, 0.7))          # in a few places only
-    col = nb.mix(M("MULTIPLY", M("MULTIPLY", fine, open_), 0.28 * scratch), col, lin(bright))
+    fine = M("MULTIPLY", fine, M("ADD", 0.10, M("MULTIPLY", corner, 0.90)))
+    col = nb.mix(M("MULTIPLY", M("MULTIPLY", fine, open_), 0.30 * scratch), col, lin(under))
     # wear: only at edges and corners. A nick is where the noise and the edge meet; the lip itself polished in runs
     near = M("SUBTRACT", 1.0, S(ed, 0.3, 5.0))
-    c = M("ADD", M("MULTIPLY", n2, 0.60), M("ADD", M("MULTIPLY", n3, 0.55), M("ADD", M("MULTIPLY", n1, 0.40), M("MULTIPLY", near, 0.75))))
+    c = M("ADD", M("MULTIPLY", n2, 0.60), M("ADD", M("MULTIPLY", n3, 0.55), M("ADD", M("MULTIPLY", n1, 0.40), M("ADD", M("MULTIPLY", near, 0.42), M("MULTIPLY", corner, 0.42)))))
     chip = M("MULTIPLY", M("MULTIPLY", S(c, 1.30 - 0.12 * chips, 1.36 - 0.12 * chips), S(near, 0.02, 0.25)), open_)
-    run = S(M("ADD", n1, M("ADD", M("MULTIPLY", n0, 0.6), M("MULTIPLY", n2, 0.35))), -0.55, 0.05)
+    run = S(M("ADD", n1, M("ADD", M("MULTIPLY", n0, 0.6), M("MULTIPLY", n2, 0.35))), -0.45 - cont, 0.15 - cont)
     e = M("MULTIPLY", M("MULTIPLY", M("SUBTRACT", 1.0, S(ed, 0.55 * edge_mm, 0.80 * edge_mm)), run), open_)
-    lip = M("MULTIPLY", M("MULTIPLY", M("SUBTRACT", 1.0, S(ed, 0.4, 1.0)), S(M("ADD", n1, M("MULTIPLY", n2, 0.7)), -0.35, 0.25)), open_)
+    lip = M("MULTIPLY", M("MULTIPLY", M("SUBTRACT", 1.0, S(ed, 0.4, 1.0)), S(M("ADD", n1, M("ADD", M("MULTIPLY", n2, 0.7), M("MULTIPLY", corner, 0.5))), -0.15 - cont, 0.45 - cont)), open_)
     col = nb.mix(M("MULTIPLY", e, 0.55 * edge_w), col, lin(under))
     col = nb.mix(M("MULTIPLY", chip, 0.85), col, lin(under))
     col = nb.mix(M("MULTIPLY", lip, 0.90 * edge_w), col, lin(bright))
@@ -72,15 +78,16 @@ def plate(mat, albedo="#4a4748", under="#a88a64", steel="#8d8c8a", bright="#dccd
 
 
 TABLE = {
-    "plate": ("plate", dict(paint=0.30)),
+    "plate": ("plate", dict(albedo="#55524f", paint=0.30)),
+    "frame": ("plate", dict(albedo="#8f8778", under="#b9ab92", bright="#ded4c0", paint=0.0, edge_w=0.4, chips=-1.5, scratch=0.0, grime=0.6, cont=0.8)),
     "tan": ("plate", dict(albedo="#50463a", under="#bfa27a", rough=0.50, metal=0.10, paint=0.30)),
     "guard": ("plate", dict(albedo="#59493a", under="#bda07a", rough=0.50, metal=0.10, paint=0.35)),
-    "plate_r": ("plate", dict(albedo="#433f3c", under="#c8b08a", paint=0.30)),
+    "plate_r": ("plate", dict(albedo="#34302d", under="#bfae92", bright="#fbf2e0", paint=0.30, edge_mm=3.8, edge_w=1.1, cont=0.5, rough=0.42, low=(0.66, 1.05, 0.45))),
     "tan_r": ("plate", dict(albedo="#6b5a45", under="#cdb48e", rough=0.50, metal=0.10, paint=0.30)),
     "guard_r": ("plate", dict(albedo="#a28c70", under="#cfb690", rough=0.50, metal=0.10, paint=0.35)),
     "knee": ("plate", dict(albedo="#665f57", under="#bba98d", bright="#d8cdb8", rough=0.40, paint=0.30, grime=0.8, edge_w=0.6, chips=-0.4)),
-    "knee_face": ("plate", dict(albedo="#453f39", under="#a3917a", bright="#c9bda8", rough=0.42, paint=0.45, grime=1.0, edge_w=0.6, chips=-0.4, value=1.8)),
-    "knee_rim": ("plate", dict(albedo="#5f4e39", under="#cfb48b", rough=0.46, metal=0.10, paint=0.25, grime=0.8)),
+    "knee_face": ("plate", dict(albedo="#4a443e", under="#8f806c", bright="#b8ad9b", rough=0.42, paint=0.45, grime=1.0, edge_w=0.6, chips=-0.4, value=1.8)),
+    "knee_rim": ("plate", dict(albedo="#574a3a", under="#b7a184", bright="#d6c9b2", rough=0.46, metal=0.10, paint=0.25, grime=0.8, edge_w=0.6, chips=-0.8)),
     "dark": ("plate", dict(albedo="#1d1b19", under="#6b5a44", edge_w=0.6, rough=0.5)),
     "line": ("hard", dict(albedo="#080706", edge="#0c0a08", under="#080706", rough=0.9, edge_w=0.0, chips=0.0, scratch=0.0)),
     "emblem": ("plate", dict(albedo="#1a242e", under="#4b555c", bright="#7f8a93", rough=0.60, spec=0.25, metal=0.0, edge_w=0.5, scratch=0.5)),

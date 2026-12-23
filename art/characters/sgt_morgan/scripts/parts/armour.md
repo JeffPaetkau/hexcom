@@ -679,3 +679,21 @@ Still wrong, seen in the still (`renders/scene/still_arms*.png`):
 - **Knee caps**: the rim 7 % larger and the boss 6 % smaller, so the rim, its slots and six studs show all round; flat facets with hard
   creases (`sharp=9`); the high face and the lower one carry a darker paint (`knee_face`) than the facets that take the light.
 - Measured patch by patch with the hue's spread, scratch `samp3.py`; the numbers are in the session's report.
+
+## 18. 2026-12-22, evening: after the review of still_13
+
+- **Right cap and arm plate turned out** (`WRAP_CAP_R`, `WRAP_ARM_R`): the front edge starts 42-67 degrees round the arm instead of 11-40, so
+  the still sees a narrow face and the bevels. Dark metal (`plate_r` #34302d) with a pale worn rim and a rubbed lower end
+  (`plate(low=...)`, on the new attribute `down`, 0-1 along the plate).
+- **Left cap's front edge touches the sleeve** (`fitted(pull={column: (stand-off mm, share)})`): the gap along it is closed.
+- **Scratches and chips gather at corners** (new attribute `cor`, mm from the nearest outline corner or given point / 60), fewer and in
+  the paint's own pale tone, not white. Slots have no wear line of their own (it came out as sawteeth on the mesh).
+- **Knee caps**: the boss's edges rolled over about 4 mm (`bevelled`, `sharp=30`), the rim browner-grey and its wear less yellow.
+- **Emblem**: a pointed shield inset in a thin clean frame (`frame`), and five tapered blades read off the drawing at 24 x.
+
+Still wrong, seen in `renders/scene/still_arms3.png`:
+1. The right cap and plate are still wider than drawn, and the pale lower end ends in a blotchy edge.
+2. The left cap's front flank is 0.64 x the drawn brightness and is plainer than drawn (no rivet cluster or brown rub).
+3. The knee caps' faces are now cleaner than drawn: they want the drawing's dark, low-contrast pitting, not scratches. His right cap's face
+   is 0.53 x as bright, his left 1.4 x.
+4. The emblem's blades are blunter than drawn at the still's size.
