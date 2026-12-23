@@ -93,8 +93,8 @@ def build_left(coll, M, trees, info, views):
             chamfer=(2.6, 2.2), under=6.5, corner=2.0)
     strip = [(4, 6), (10, 0), (u1 - 7, 0), (u1 + 3, 8), (u1 + 3, W - 16), (u1 - 9, W + 5), (10, W + 1), (0, W - 22), (0, 12)]
     c = 0.5 * u1 - 2
-    cuts = [(PK.slot((c, 20 + 11 * k), 7.5, 11, 0), 1.7) for k in range(4)]
-    cuts += [(PK.slot((c + 1, 84), 44, 4.2, 0), 1.6), (PK.disc((c + 1, W - 26), 5.2), 2.6)]
+    cuts = [(K.rect(c - 5.5, c + 5.5, 13 + 9.5 * k, 18.5 + 9.5 * k), 2.6) for k in range(4)]
+    cuts += [(PK.slot((c + 1, 74), 40, 3.6, 0), 1.8), (PK.disc((c + 1, W - 23), 5.6), 3.0)]
     F.plate(f"{n}.Rail", strip, 5.0, M["tan"], chamfer=(2.4, 2.4), corner=2.0, under=9.0, cuts=cuts, rim=(4.2, 0.7), on_top=False, gap=3.4)
     bolt(F, f"{n}.Bolt.1", (c + 9, W - 12), 3.0, 1.8, M["steel"])
     # ---- the box on its back half, on a bracket
@@ -116,12 +116,16 @@ def build_left(coll, M, trees, info, views):
     out = [(0, 8), (6, 0), (U - 14, 0), (U, 16), (U, W - 16), (U - 12, W), (F.un[1] * 0.75, W), (0, v4 + 3)]
     q = F.uv([(292, 232), (320, 236)])
     F.plate(f"{n}.Shell", out, 5.5, M["plate"], chamfer=(3.4, 3.0), corner=3.0, under=7.5, crease_wear=5.0,
-            cuts=[(PK.slot(q[0] + (6, 0), 4.0, 9, -20), 1.6), (PK.disc(F.uv([(437, 344)])[0], 2.2), 2.5)])
+            cuts=[(PK.slot(q[0] + (7, 0), 9, 4.4, 70), 2.6)])
+    # its lower band is a plate of its own, lapped on along the drawn crease and cut round the emblem's foot
+    hem = [(9, v4 + 9), (F.un[1] * 0.9, v4 + 1), (F.un[1] * 1.7, v4 + 5), (62, v4 + 21), (68, v4 + 25), (108, v4 + 26), (124, v4 + 12), (U - 5, v4 + 8), (U - 5, W - 19), (U - 16, W - 4.5), (F.un[1] * 0.85, W - 4.5)]
+    F.plate(f"{n}.Hem", hem, 2.0, M["plate"], chamfer=(1.7, 1.5), corner=1.5, crease=False, cuts=[(PK.disc(F.uv([(437, 344)])[0], 2.4), 1.6)])
     # the emblem: a shield-shaped inset (pointed low at the outside) in a thin raised frame with a deep dark line round it, and in it
     # four blades meeting off the middle, tapered to their tips. Corners read off reference_full.png at 24 x: e() takes them there
     e = lambda q: F.uv(np.array(q, float) * 0.1978 + [290.6, 70.3])      # noqa: E731
     pn = K.round_poly(e([(345, 345), (400, 250), (600, 300), (725, 400), (795, 560), (884, 1000), (892, 1130), (858, 1184), (700, 1112), (590, 1050), (510, 920), (460, 780), (390, 520)]), 5.0)
-    F.plate(f"{n}.Frame", grown(pn, 5.0), 2.6, M["frame"], chamfer=(1.6, 1.4), crease=False, crease_wear=6.0)
+    F.plate(f"{n}.Flange", grown(pn, 10.0), 0.9, M["tan"], chamfer=(0.8, 0.7), corner=2.0, crease=False)
+    F.plate(f"{n}.Frame", grown(pn, 4.4), 2.4, M["frame"], chamfer=(1.6, 1.4), crease=False, crease_wear=6.0)
     F.plate(f"{n}.Gasket", grown(pn, 2.6), 0.5, M["line"], chamfer=(0.4, 0.4), crease=False)
     F.plate(f"{n}.Panel", pn, 1.6, M["emblem"], chamfer=(1.0, 0.9), crease=False)
     for k, q in enumerate(([(468, 456), (560, 552), (652, 660), (674, 742), (640, 745), (612, 690), (532, 570)],
@@ -131,7 +135,11 @@ def build_left(coll, M, trees, info, views):
                            [(664, 802), (704, 852), (746, 878), (776, 896), (770, 960), (754, 1030), (734, 1000), (708, 910)])):
         F.plate(f"{n}.Mark.{k + 1}", grown((e(q) - e([(655, 735)])) * 1.10 + e([(655, 735)]), 0.55), 0.45, M["mark"], chamfer=(0.25, 0.25), step=1.0, spacing=2.2, crease=False, raster=False)
     a = F.uv([(287, 150), (317, 148)])
-    bolt(F, f"{n}.Bolt.1", a[0], 5.0, 2.2, M["steel"])
+    F.plate(f"{n}.Washer", PK.disc(a[0], 8.0), 1.3, M["tan"], chamfer=(1.0, 0.9), crease=False)
+    bolt(F, f"{n}.Bolt.1", a[0], 5.0, 2.0, M["dark"])
+    bolt(F, f"{n}.Bolt.3", (a[1][0] - 4, a[1][1] + 11), 2.0, 1.2, M["tan"], socket=False)
+    bolt(F, f"{n}.Bolt.4", (F.un[1] * 0.95, v4 + 14), 2.4, 1.4, M["dark"])
+    bolt(F, f"{n}.Bolt.5", (F.un[1] * 1.05, W - 13), 2.4, 1.4, M["dark"])
     bolt(F, f"{n}.Bolt.2", a[1], 2.6, 1.6, M["steel"], socket=False)
     fields.append(F)
     return fields
@@ -193,12 +201,12 @@ def build_right(coll, M, trees, info, views, over=()):
     n = "Pauldron.R.Tier2"
     U, W = F.us[-1], F.vs[-1]
     u1 = F.un[1]
-    F.plate(f"{n}.Shell", [(0, 4), (4, 0), (U - 12, 0), (U, 14), (U, W - 14), (U - 12, W), (5, W), (0, W - 9)], 8.0, M["plate"], chamfer=(4.4, 4.2), corner=2.0, under=10.0,
+    F.plate(f"{n}.Shell", [(0, 4), (4, 0), (U - 12, 0), (U, 14), (U, W - 14), (U - 12, W), (5, W), (0, W - 9)], 8.0, M["plate2"], chamfer=(4.4, 4.2), corner=2.0, under=10.0,
             cuts=[(PK.slot((0.52 * u1, W * 0.40), 46, 4.6, 0), 2.6), (PK.slot((0.52 * u1, W * 0.80), 12, 4.6, 0), 2.6)])
     bolt(F, f"{n}.Bolt.1", (0.52 * u1, W * 0.64), 4.0, 2.2, M["steel"])
     bolt(F, f"{n}.Bolt.2", (0.52 * u1, W - 12), 3.4, 2.0, M["steel"])
     seat(F, f"{n}.Seat", [(u1 + 5, 34), (U - 18, 34), (U - 18, W - 20), (u1 + 5, W - 20)], M)
-    F.plate(f"{n}.Over", [(u1 + 5, 34), (U - 18, 34), (U - 18, W - 20), (u1 + 5, W - 20)], 5.0, M["plate"], chamfer=(3.4, 3.4), corner=5.0)
+    F.plate(f"{n}.Over", [(u1 + 5, 34), (U - 18, 34), (U - 18, W - 20), (u1 + 5, W - 20)], 5.0, M["plate2"], chamfer=(3.4, 3.4), corner=5.0)
     fields = [F]
     F = wrapped(WRAP_CAP_R, near + list(over), "R", views, coll, "CapR", sh + (el - sh) * 0.08, crisp_u={1: np.array([.3, .8, 1, 1, 1, 1.0]), 2: np.array([0, 0, 0, .2, .6, .8])},
                 crisp_v={4: np.array([1, 1, .9, .6, .3])})
@@ -471,7 +479,7 @@ def build_guard(side, coll, M, trees, views, info):
     F, info[f"Guard{side}"] = PK.fitted(rows, coll, f"Guard{side}", 0.5 * (el + wr), trees, 5.0, crisp_u={1: .6, 2: 1.0, 3: 1.0, 4: 1.0, 5: 1.0},
                                         crisp_v={1: 0.7, 3: 0.7})
     N = f"Guard.{side}"
-    M = lit(M) if side == "R" else M
+    M = {**lit(M), "plate": lit(M)["tan"]} if side == "R" else M      # the drawn right guard is pale all over
     un, vn = F.un, F.vn
     U = lambda p: float(np.interp(p, GUARD_DEG, un))              # noqa: E731
     W = lambda s: float(np.interp(s, [r[0] for r in GUARD_ROWS], vn))      # noqa: E731
@@ -630,24 +638,27 @@ def build_knee(side, coll, M, surf, sgn):
     F = PK.PlateField(us, vs, S, N, coll, f"Knee{side}")
     before = set(coll.objects)
     n = f"Kneepad.{side}.Cap"
-    frame = [(-42, 80), (32, 85), (57, 66), (66, 36), (64, -30), (54, -66), (26, -84), (-22, -85), (-48, -60), (-51, -30), (-66, -4), (-66, 46)]
-    cuts = [([(-20, 73), (22, 75), (23, 70), (-20, 68)], 2.6), (PK.slot((56, 32), 14, 5.0, -8), 3.0), (PK.slot((57.5, 11), 9, 5.0), 3.0), (PK.slot((57, -14), 20, 4.6, 3), 3.0),
-            (PK.slot((-58, 26), 10, 5.0, 0), 3.0), (PK.slot((47, -60), 10, 5.6, -20), 3.0), (PK.slot((-41, -61), 10, 5.6, 25), 3.0)]
-    grow = 1.07                                                  # the rim shows all round the boss, its slots and studs with it
-    frame = [(u * grow, v * grow) for u, v in frame]
-    cuts = [([(u * grow, v * grow) for u, v in np.asarray(q)], h) for q, h in cuts]
-    F.plate(f"{n}.Frame", frame, 7.0, M["knee_rim"], chamfer=(4.2, 4.0), corner=2.0, under=8.0, cuts=cuts, crease=False)
+    # 2026-12-22 (still_15): the frame follows the boss closely, waisted on the inner side with a tab at its foot, as drawn
+    frame = [(-42, 80), (32, 86), (56, 67), (65, 38), (64, -30), (59, -64), (28, -90), (-24, -91), (-54, -69), (-56, -53), (-46, -45), (-47, -28), (-64, -5), (-65, 46)]
+    cuts = [([(-24, 74.5), (24, 78), (24.5, 72.5), (-24, 69)], 4.0), (PK.slot((56, 32), 14, 5.0, -8), 3.0), (PK.slot((57.5, 11), 9, 5.0), 3.0), (PK.slot((57, -14), 20, 4.6, 3), 3.0),
+            (PK.slot((-58, 26), 10, 5.0, 0), 3.0), (PK.slot((47, -60), 10, 5.6, -20), 3.0), (PK.slot((-46, -62), 9, 5.0, 25), 3.0)]
+    a_ = math.radians({"L": -5.0, "R": -4.0}[side])              # turned a little on the knee: its top and foot run as the drawn ones
+    tw = lambda q: np.asarray(q, float) @ np.array([[math.cos(a_), math.sin(a_)], [-math.sin(a_), math.cos(a_)]])      # noqa: E731
+    frame, cuts = tw(frame), [(tw(q), h) for q, h in cuts]
+    F.plate(f"{n}.Frame", frame, 8.5, M["knee_rim"], chamfer=(3.0, 2.8), corner=3.0, under=11.0, cuts=cuts, crease=False, rim=(5.0, 1.5))
     # the boss, corner by corner from the drawing (pixels of ref/zoom_armour_lknee_x8.png, height mm): a narrow dark face high
     # over a steep top facet that takes the light, long side facets, a lower face with a slot
-    out = [((158, 252), 3), ((408, 186), 3), ((528, 268), 3), ((550, 560), 3), ((524, 744), 4), ((346, 788), 4), ((226, 640), 3), ((128, 345), 3)]
-    inn = [((250, 356), 30), ((428, 312), 30), ((478, 585), 27), ((500, 716), 22), ((338, 752), 22), ((302, 628), 27)]
+    out = [((158, 252), 3), ((408, 186), 3), ((528, 268), 3), ((550, 560), 3), ((522, 756), 4), ((342, 774), 4), ((226, 640), 3), ((128, 345), 3)]
+    inn = [((250, 356), 30), ((428, 312), 30), ((478, 585), 27), ((497, 722), 22), ((334, 738), 22), ((302, 628), 27)]
     to = AP.knee_place()
 
     def cap_uv(q):
         q = np.array(q, float) * 0.625 - [250.0, 275.0]
         return to(q)
     pt = cap_uv([p for p, _h in out + inn])
-    pt = pt.mean(0) + (pt - pt.mean(0)) * 0.94
+    mid = pt.mean(0)
+    place = lambda q: tw(mid + (q - mid) * 0.97 + (0.0, 2.0))      # noqa: E731
+    pt = place(pt)
     hh = np.array([h for _p, h in out + inn], float)
     tri = [(0, 1, 9), (0, 9, 8), (1, 2, 9), (2, 3, 10), (2, 10, 9), (3, 4, 11), (3, 11, 10), (4, 5, 12), (4, 12, 11), (5, 6, 13), (5, 13, 12), (6, 7, 8), (6, 8, 13), (7, 0, 8),
            (8, 9, 10), (8, 10, 13), (13, 10, 11), (13, 11, 12)]
@@ -667,9 +678,10 @@ def build_knee(side, coll, M, surf, sgn):
         return np.mean([rise(a + x, b + y) for x, y in o], axis=0)
     F.creases = [pt[[a, b]] for a, b in ((0, 8), (1, 9), (2, 9), (3, 10), (4, 11), (5, 12), (6, 13), (7, 8), (8, 9), (9, 10), (10, 11), (11, 12), (12, 13), (13, 8), (13, 10))]
     F.max_wall = 40.0
-    seat(F, f"{n}.Seat", pt[:8], M, 2.6)
+    F.plate(f"{n}.Step", grown(pt[:8], 4.6), 2.6, M["knee_step"], chamfer=(1.6, 1.4), corner=1.5, crease=False)      # a layer between
+    seat(F, f"{n}.Seat", pt[:8], M, 1.8)
     boss_ = F.plate(f"{n}.Boss", pt[:8], 4.5, M["knee"], chamfer=(1.6, 1.4), spacing=6.0, crease_wear=0.6, crease_r=1.9, hfun=bevelled, corners=pt[8:],
-            cuts=[(cap_uv([(378, 716), (478, 692), (481, 709), (382, 733)]), 3.0)], sharp=30.0)
+            cuts=[(place(cap_uv([(376, 706), (476, 690), (479, 706), (380, 722)])), 3.0)], sharp=30.0)
     # the high face and the lower one are the darkest paint on the cap; the facets round them take the light
     me = boss_.data
     me.materials.append(M["knee_face"])
@@ -680,8 +692,8 @@ def build_knee(side, coll, M, surf, sgn):
             w = np.linalg.solve(np.column_stack([pt[list(t_)], np.ones(3)]).T, np.append(c_, 1.0))
             if (w > 0).all():
                 pg.material_index = 1
-    for k, q in enumerate(((-54, 66), (50, 76), (-37, -82), (62, 54), (-64, 4), (30, -86))):
-        bolt(F, f"{n}.Bolt.{k + 1}", q, 3.8, 2.2, M["steel"])
+    for k, q in enumerate(((-53, 58), (-54, 4), (-22, -82), (28, -81))):
+        bolt(F, f"{n}.Bolt.{k + 1}", tw(q), 2.7, 1.5, M["knee_rim"])
     F.cavity()
     f = AP.knee_uv(side)
     new = [o for o in coll.objects if o not in before]
@@ -697,5 +709,5 @@ def build_knee(side, coll, M, surf, sgn):
         for m_, anc, u_, v_, _h in F.made:
             if m_ is o:
                 uv_ = np.column_stack([F._bil(np.tile(us, (len(vs), 1)), u_, v_), F._bil(np.tile(vs[:, None], (1, len(us))), u_, v_)])
-        AP.set_uv(o, f(uv_))
+        AP.set_uv(o, f(uv_ @ np.array([[math.cos(a_), -math.sin(a_)], [math.sin(a_), math.cos(a_)]])))
     return new

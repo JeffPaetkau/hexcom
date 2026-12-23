@@ -28,7 +28,7 @@ def crumple(nb, uv, depth=1.0):
     return dark, lip, height
 
 
-def sleeve(mat, albedo="#201f20", worn="#645e58", dirt="#060506", rough=0.78, crest=0.55, tile=0.11, sheen=0.04):
+def sleeve(mat, albedo="#201f20", worn="#645e58", dirt="#060506", rough=0.78, crest=0.55, tile=0.11, sheen=0.04, at=(2.4, 6.4)):
     nb = K.new_tree(mat)
     M, S = nb.math, nb.smoothstep
     uv = nb.uv("UV.Real")
@@ -51,7 +51,7 @@ def sleeve(mat, albedo="#201f20", worn="#645e58", dirt="#060506", rough=0.78, cr
     grid = M("MAXIMUM", yarn(x), yarn(y))
     col = nb.vmath("SCALE", col, scale=M("ADD", 1.0, M("MULTIPLY", grid, 0.05)))
     # crests rubbed pale, valleys dark with dirt
-    w = M("MULTIPLY", S(M("ADD", rel, M("ADD", M("MULTIPLY", n2, 0.8), M("MULTIPLY", n3, 0.6))), 2.4, 6.4), M("ADD", 0.75, M("MULTIPLY", n1, 0.4)), clamp=True)
+    w = M("MULTIPLY", S(M("ADD", rel, M("ADD", M("MULTIPLY", n2, 0.8), M("MULTIPLY", n3, 0.6))), at[0], at[1]), M("ADD", 0.75, M("MULTIPLY", n1, 0.4)), clamp=True)
     scuff = M("MULTIPLY", S(M("ADD", M("MULTIPLY", n2, 0.6), M("MULTIPLY", n3, 0.55)), 0.7, 1.1), 0.22)
     col = nb.mix(M("MULTIPLY", M("MAXIMUM", w, scuff), crest), col, lin(worn))
     v = S(M("MULTIPLY", rel, -1.0), 0.1, 2.4)

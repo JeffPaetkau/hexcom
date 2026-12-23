@@ -407,7 +407,7 @@ def finish(shell, sleeves, mats):
     z = z.reshape(-1, 3)
     # his right arm stands in the shade of the still's lamps where the drawing lights it: the same cloth, dustier
     mr = bpy.data.materials.get("Shirt.Mat.SleeveR") or bpy.data.materials.new("Shirt.Mat.SleeveR")
-    mats.sleeve(mr, albedo="#38342f", worn="#7f766b", dirt="#0b0a08", crest=0.55)
+    mats.sleeve(mr, albedo="#38342f", worn="#81776b", dirt="#0b0a08", crest=0.54, at=(1.4, 6.4))
     me.materials.append(mr)
     me.polygons.foreach_set("material_index", np.where(z[:, 2] < 1.20, 0, np.where(z[:, 0] < -0.10, 2, 1)).astype(np.int32))     # the shoulders are the sleeves' cloth
     me.update()

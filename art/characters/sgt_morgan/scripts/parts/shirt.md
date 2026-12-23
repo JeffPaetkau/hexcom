@@ -402,3 +402,8 @@ Still wrong, seen in the still:
 - Its front drape: creases 23-27 mm deep where they were 13-15, sharper ridges, one more crease low on the front.
 
 Still wrong: the folds lie flatter across the front than the drawn diagonals, and the rim's roll is thinner than drawn.
+
+## 18. 2026-12-22, evening
+
+- `Shirt.Mat.SleeveR`: the pale cloth reaches lower down the folds (`sleeve(at=(from, to))`, mm of relief) while the base stays dark: 0.92 x
+  the drawn mean on the upper arm. The hollows between are still darker than drawn (median 0.021 against 0.048): that wants light, not paint.

@@ -697,3 +697,21 @@ Still wrong, seen in `renders/scene/still_arms3.png`:
 3. The knee caps' faces are now cleaner than drawn: they want the drawing's dark, low-contrast pitting, not scratches. His right cap's face
    is 0.53 x as bright, his left 1.4 x.
 4. The emblem's blades are blunter than drawn at the still's size.
+
+## 19. 2026-12-22, evening: after the unlabelled comparison (still_15)
+
+- **Slots wider than long never showed**: `PK.slot(c, L, w)` with L < w folds over itself. The left rail's four slots and the cap's small
+  hole are rectangles or proper slots now.
+- **Left cap**: warm brown-grey (`plate` #5a5754 with a soft brown rub from the edges, `rub`), more chips at the rim, pits; its lower band
+  is a lapped plate of its own (`Hem`) on the drawn crease, a brown flange shows round the emblem, a washer, bolt and studs at the inner edge.
+- **Knee caps**: the frame follows the boss (waist and foot tab on the inner side), 8.5 mm thick with a raised border; a `Step` layer lies between;
+  the whole cap turned 4-5 degrees to the drawn line; dark pitting (`pit`) and more of the drawing's own light and dark (`paint` 0.7-0.8);
+  creases polished instead of chipped.
+- **Right arm plate** has its own darker paint (`plate2_r`); the cap's pale end stops on its crease (`low`).
+- **Guards**: broad dark drags along the plate with paler ones beside (`scuff`), more of the drawing's wear; the right guard is pale all over.
+
+Still wrong, seen in `renders/scene/still_arms4.png`:
+1. The left cap sits about 5 px higher than drawn and its lower band is less faceted; the plate below lacks the drawn bright outer edge.
+2. The knees' lower halves: the drawn frame sweeps up into the boss's top facet as one piece, ours are still separate layers.
+3. The right guard's drawn curved collar and recessed emblem are not modelled; ours has straight panel lines there.
+4. His right knee's face is 0.78 x as bright as drawn; the left arm plate 0.82 x.
