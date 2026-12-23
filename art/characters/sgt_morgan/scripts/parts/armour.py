@@ -64,7 +64,7 @@ KNEE_FLAT = 8.0               # round 9: the sides lifted (u / hw)^2 x this off 
                               # shell over a thicker foam base and stops wrapping the knee like a tube (the "pillow")
 KNEE_FACET = (26.0, 24.0, 32.0)   # the facets' runs (mm) from the outline to the central plate: sides, top, bottom
 KNEE_BASE_OFF = 1.6           # over the trousers' knee pocket
-KNEE_DZ = -12.0               # cap centre relative to the knee joint (the pocket's centre)
+KNEE_DZ = -40.0               # cap centre relative to the knee joint (the pocket's centre)
 
 
 
@@ -104,6 +104,9 @@ def main(render=True):
     parts, out["drawn_depth_gave_mm"] = AP.build_upper(coll, AM, rig, list(clothing["shirt"].all_objects), views, AP.strap_trees(rig))
     rigid += parts
     wraps = AP.build_wraps(coll, AM, under_a)
+    pt_ = AP.pouch_tree(rig, "L")
+    if pt_ is not None:
+        G.say("left wrap pressed in by the pouches, mm:", AP.clear_of([o for o in wraps if ".L." in o.name], pt_, "L"))
     s_, h_, inf = AP.build_forearms(coll, AM, bd, body, rig, clothing, views)
     wraps += s_
     rigid += h_
@@ -171,7 +174,7 @@ def main(render=True):
         kpoint, _n = kvs(0.0)(0.0, 0.0)
         mounts += [(ob, kpoint) for ob in caps]
         # red tab on the lateral side facet (v 10 in the cap's frame), lying on it
-        pt, nt = kvs(cap_off + KNEE_CAP_T + 0.2, True)(KNEE_HW - 9.0, 12.0)
+        pt, nt = kvs(cap_off + KNEE_CAP_T + 0.2, True)(KNEE_HW + 3.0, 14.0)
         ob = G.rbox(f"Kneepad.{side}.Tab", coll, (30.0, 14.0, 3.0), G.frame(pt + nt * 1.6, -d_k, nt), M["red"],
                     bevel_mm=1.2)
         mounts.append((ob, kpoint))

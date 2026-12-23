@@ -262,7 +262,7 @@ class PlateField(K.Field):
         """A solid plate. outline: (u, v) mm; chamfer: (width, drop) of the edge's bevel; rim: (width, height) of a raised
         border; cuts: [(polygon, depth)] slots and recesses (depth < 0: a raised land); under: the closed back this many mm
         below the face (None: walls run down to what lies below); lip: how far the back is chamfered; bow: a crown (mm)
-        toward the middle; crease_wear: mm added to a crease's distance in `ed` (0 wears as an edge); mitre: mesh lines up the
+        toward the middle; crease_wear: mm added to a crease's distance in `ed` (0 wears as an edge), or a function of the crease; mitre: mesh lines up the
         corners of a wide chamfer, for a faceted boss; corners: points that wear as corners
         beside the outline's own (attribute cor, mm from the nearest / 60)."""
         from mathutils import Vector
@@ -400,11 +400,11 @@ class PlateField(K.Field):
             if depth > 0:
                 incut = np.maximum(incut, np.clip(dd / 0.6, 0, 1))
         if mitre:                                            # the boss's face has an edge of its own
-            wear = np.minimum(wear, np.abs(ed - cw) + crease_wear)
+            wear = np.minimum(wear, np.abs(ed - cw) + (2.0 if callable(crease_wear) else crease_wear))
         for ln in lines:
             c = K.resample(ln, 1.5)
             dd = np.sqrt(np.min(((A[:, None, :] - c[None]) ** 2).sum(2), axis=1))
-            wear = np.minimum(wear, dd + crease_wear)
+            wear = np.minimum(wear, dd + (crease_wear(ln) if callable(crease_wear) else crease_wear))
         hs, eda, ala, uv2, anc, cv_ = list(ht), list(wear), list(al), [tuple(q) for q in A], list(Bp), list(np.maximum(incut, cav))
         nb = {}
         for f in F:

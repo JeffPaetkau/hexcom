@@ -22,7 +22,7 @@ CUT_T = 0.16                  # the shell keeps this much of the arm (arm parame
 ARMHOLE = 20.0                # mm along the arm: the shell's edge, lying over the sleeve's head
 PLATES = {"L": 42.0, "R": 62.0}  # theta the arm plates face
 FACE = {"L": -46.0, "R": 0.0}    # added to every theta below: how far the solved pose turned each arm from the one they were read in
-PAD_AT = {"L": -30.0, "R": 0.0}  # theta of the elbow pad's middle (arm_plates.ELBOW_TURN reads it)
+PAD_AT = {"L": -62.0, "R": 0.0}  # theta of the elbow pad's middle (arm_plates.ELBOW_TURN reads it)
 CUFF = 6.0                    # past the wrist joint
 # ease over the skin (mm) by s (upper arm 339 mm long, wrist at about 600): close, as drawn; the folds are the solver's
 EASE = [(-8, 2.5), (14, 5.0), (24, 8.5), (60, 8.0), (110, 7.0), (160, 5.0), (265, 5.0), (285, 8.5), (320, 10.0), (345, 10.0), (390, 9.0), (430, 6.0), (560, 5.0), (620, 5.0)]
@@ -245,7 +245,7 @@ def authored(side, sv, th, g):
         q = SG.fbm(P * [an[0], an[1], an[1]], wl, sd).reshape(S.shape)
         H += amp * (0.42 - np.minimum(np.abs(q) * 1.6, 1.2))
     H += 0.6 * SG.fbm(P, 11.0, 5).reshape(S.shape)
-    pad = ss(0.22, 0.5, np.cos(np.radians(th - PAD_AT[side])))[None] * (ss(282, 298, sv) * (1 - ss(408, 424, sv)))[:, None]
+    pad = ss(*((0.5, 0.75) if side == "L" else (0.22, 0.5)), np.cos(np.radians(th - PAD_AT[side])))[None] * (ss(282, 298, sv) * (1 - ss(408, 424, sv)))[:, None]
     H *= 1 - 0.92 * pad                                      # flat under the elbow pad (arm_plates.build_elbow)
     H *= (0.12 + 0.88 * free)[:, None] * ss(16, 42, sv)[:, None]
     return H

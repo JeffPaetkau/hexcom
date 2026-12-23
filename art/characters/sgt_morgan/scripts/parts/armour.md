@@ -715,3 +715,25 @@ Still wrong, seen in `renders/scene/still_arms4.png`:
 2. The knees' lower halves: the drawn frame sweeps up into the boss's top facet as one piece, ours are still separate layers.
 3. The right guard's drawn curved collar and recessed emblem are not modelled; ours has straight panel lines there.
 4. His right knee's face is 0.78 x as bright as drawn; the left arm plate 0.82 x.
+
+## 20. 2026-12-22, night: shapes, judged in clay beside the drawing (after still_16)
+
+- **Forearm guards** (`build_guard`, new): one smooth cone from below the elbow to the wrist (`GUARD_ROWS`, no creases, `fillet=6`), thin
+  seams (`groove`), a grey face flush in it, a raised collar at the top, its other end folded round the crook over the shell, a low cuff,
+  a tag and a bracket. It starts 104 mm below the elbow (91 before), as drawn. Both sides.
+- **Left elbow** turned 32 degrees outward (`shirt_sleeves.PAD_AT["L"]` -62): its plates are seen edge-on, as drawn, not as more boxes above the guard.
+- **Left shoulder**: the cap 3-5 px wider to the front, its walls 7 mm with a 4.4 mm bevel, its front and outer faces flat with a worn crease
+  between them; the lower band larger; the upper-arm plate 7 px wider, 13 px lower and squarer, its rail half as wide.
+- **Knee caps** (`build_knee`, new): one moulded piece read off ref/zoom_armour_lknee_x8.png, a border running into a 16 mm boss (30 before),
+  5 % wider, 4 mm bevelled edge, six steel bolts.
+- **Knee height**: `KNEE_DZ` -40 (was -12), 28 mm lower, 13 px in the still. The limit is about -45: the patella reaches about 30 mm above the
+  joint's axis, and the cap's top edge (now 46 mm above it) has to cover it with a margin. The drawing's caps sit 45 mm under our joint.
+- **Left wrap** pressed in where the third pouch lies against the arm (`clear_of`, `pouch_tree`). assemble's clash report still names two
+  vertices at 18.5 mm: false; they are 14-19 mm outside the pouch, matched to the open front edge of its unclosed mesh.
+- **Right plates**: wider, brighter worn edges (`plate2_r`).
+
+Still wrong, seen in `renders/scene/still_arms5.png`:
+1. The forearm itself hangs steeper than drawn (the elbow about 27 px further in), so the guard cannot lie on the drawn one.
+2. The knees' lower faces tip down and stay dark; the drawn ones are lit brown.
+3. Between the left sleeve and the elbow pad the cloth is smooth, without folds.
+4. The knees' dark border slots are lost on his right (they face away).

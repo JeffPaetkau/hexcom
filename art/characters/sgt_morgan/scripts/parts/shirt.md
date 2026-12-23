@@ -407,3 +407,7 @@ Still wrong: the folds lie flatter across the front than the drawn diagonals, an
 
 - `Shirt.Mat.SleeveR`: the pale cloth reaches lower down the folds (`sleeve(at=(from, to))`, mm of relief) while the base stays dark: 0.92 x
   the drawn mean on the upper arm. The hollows between are still darker than drawn (median 0.021 against 0.048): that wants light, not paint.
+
+## 19. 2026-12-22, night
+
+- `PAD_AT["L"]` -62 (was -30): the elbow pad and plates turned outward; the folds are flattened under the pad alone there (41-60 degrees each side).
