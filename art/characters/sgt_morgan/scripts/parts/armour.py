@@ -165,7 +165,7 @@ def main(render=True):
                     M["black"], nu=32, nv=34, bevel_mm=3.0, segments=3, t_field_fn=base_t)
         soft.append((ob, None))                    # padded neoprene: follows the knee pocket
         # its upper lip (2026-12-22): the quilted neoprene the drawing shows over the cap, in three channels up to the trousers' cuff
-        lip0, lip1 = KNEE_HH - 10.0, KNEE_HH + 36.0
+        lip0, lip1 = KNEE_HH - 10.0, KNEE_HH + 5.0          # a thin dark rim: at +36 it hid the trousers' tan bands (their round 18 reaches the caps)
 
         def lip_t(u, v):
             k = (v - lip0) / (lip1 - lip0)
