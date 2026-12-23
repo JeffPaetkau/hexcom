@@ -126,9 +126,9 @@ def ladder(F, tag, pts, w0, w1, M, seed=0):
         lay(f"Rib{k}", K.rect(-h + 3.5, h - 3.5, b0, b1), 2.6 if k else 3.6, "web_grey", roll=1.4,
             hfun=lambda a, b, b0=b0, b1=b1: 1.8 * np.clip((b - b0) / (b1 - b0), 0, 1) ** 2)
     for s in (-1, 1):
-        lay("RailL" if s < 0 else "RailR", K.rect(*sorted((s * (h - 0.3), s * (h - 2.9))), f0, f1), 3.0, "rail", roll=1.2, edge0=0.55,
+        lay("RailL" if s < 0 else "RailR", K.rect(*sorted((s * (h - 0.3), s * (h - 3.3))), f0, f1), 4.0, "rail", roll=1.2, edge0=0.55,
             corner=1.5, spacing=3.0)
-    lay("Bar", K.rect(-h - 1.4, h + 1.4, f1 - 5.5, f1), 4.0, "tan_metal", roll=1.6, edge0=0.4, corner=2.0, spacing=3.0)
+    lay("Bar", K.rect(-h - 1.4, h + 1.4, f1 - 7.5, f1), 5.0, "tan_metal", roll=1.6, edge0=0.4, corner=2.0, spacing=3.0)
     # the shingles
     b = f1 - 1
     k = 0
@@ -141,6 +141,9 @@ def ladder(F, tag, pts, w0, w1, M, seed=0):
         lay(f"Fold{k}", [(-h, b), (h, b), (h, e + sk), (-h, e - sk)], 2.4, "web_dark", roll=1.0,
             hfun=lambda a, bb, b0=b, b1=e: 4.4 * np.clip((bb - b0) / (b1 - b0), 0, 1) ** 1.6 - 0.8 * np.cos(a / 9.0), corner=1.0,
             spacing=3.2, drape=1.5)
+        for s in (-1, 1):       # the folds' metal keepers: small, bright, one lip in two
+            if (k + (s > 0) + seed) % 2:
+                lay(f"End{k}{'L' if s < 0 else 'R'}", K.rect(*sorted((s * (h + 0.2), s * (h - 2.4))), e - 12, e - 1.5), 2.2, "rail", roll=0.9, corner=0.8, spacing=2.5, drape=1.0)
         b = e - 1.0
         k += 1
     K.stamp(sf)
@@ -162,13 +165,13 @@ def build_front(under, plate, coll, M):
     for k, z in enumerate((1354.0, 1303.0, 1252.0, 1201.0)):
         lay(f"PALS.{k + 1}", K.rect(-118, 122, z - 12.7, z + 12.7), 1.5, "web_dark", roll=0.7, spacing=4.5, drape=1.5,
             hfun=lambda a, b: 2.4 * np.abs(np.sin((a + 4.0) * math.pi / 38.1)) ** 0.7)
-    lay("Backing", K.rect(-104, 92, 1170, 1372), 0.7, "web_dark", roll=0.5, corner=3, spacing=6, drape=1)
+    lay("Backing", K.rect(-104, 92, 1170, 1372), 0.7, "void", roll=0.5, corner=3, spacing=6, drape=1)
     # ---- the side wings: an overlay from the strap to the armhole
     for s, t in ((1, "L"), (-1, "R")):
         if s > 0:           # his left: two flat panels with a dark seam between them, top-stitched, the lower one the root
-            lay("Wing.L", [(97, 1358), (150, 1376), (188, 1386), (202, 1360), (210, 1326), (209, 1205), (150, 1180), (97, 1180)], 3.2, "shell2", roll=1.0, noise=0.5,
+            lay("Wing.L", [(97, 1358), (150, 1376), (188, 1386), (202, 1360), (210, 1326), (209, 1205), (150, 1180), (97, 1180)], 3.2, "shell3", roll=1.0, noise=0.5,
                 corner=3.0, spacing=5.0, tape=4.0, tape_h=0.4)
-            lay("Wing.Upper", [(97, 1364), (150, 1382), (185, 1392), (170, 1424), (150, 1428), (122, 1412), (97, 1400)], 3.2, "shell2", roll=1.0, noise=0.5, corner=3.0,
+            lay("Wing.Upper", [(97, 1364), (150, 1382), (185, 1392), (170, 1424), (150, 1428), (122, 1412), (97, 1400)], 3.2, "shell3", roll=1.0, noise=0.5, corner=3.0,
                 spacing=5.0, tape=4.0, tape_h=0.4)
             lay("Wing.Seam", [(98, 1359.5), (150, 1377.5), (187, 1387.5), (186.5, 1390.5), (150, 1380.5), (98, 1362.5)], 0.9, "web_dark", roll=0.5, corner=0.5, drape=0, spacing=3.5)
         else:
@@ -176,7 +179,7 @@ def build_front(under, plate, coll, M):
                                   (150, 1178), (96, 1178)], s), 1.0, "shell2", noise=0.0, corner=4.0, spacing=5.0, tape=5.0, tape_h=0.15)
         lay(f"Yokepanel.{t}", mirror([(98, 1552), (164, 1552), (160, 1512), (156, 1470), (160, 1433), (146, 1424), (118, 1412), (97, 1404),
                                       (99, 1440), (104, 1490)], s), 1.8, "shell", crown=1.6, noise=0.8, corner=4.0, spacing=5.0)
-    lay("Backing.L", K.rect(86, 158, 1186, 1350), 0.8, "web_dark", roll=0.5, corner=3, spacing=6, drape=1)
+    lay("Backing.L", K.rect(86, 158, 1186, 1350), 0.8, "void", roll=0.5, corner=3, spacing=6, drape=1)
     # the wing's own furniture (drawn: a slanted seam, dark loop tape, a label, a tab): it was one bare swelling
     lay("Wing.Label", [(166, 1372), (184, 1352), (178, 1346), (160, 1366)], 1.0, "patch_grey", roll=0.6, corner=1.2, spacing=3)
     lay("Yoke.Rib", [(118, 1424), (124, 1500), (130, 1500), (125, 1424)], 1.4, "web_dark", roll=0.7, corner=1.0, spacing=3.5)
@@ -240,8 +243,8 @@ def build_front(under, plate, coll, M):
     for u, v in ((146, 1469.5), (-146, 1448), (128, 1415), (-128, 1398), (47, 1370), (-60, 1424), (48, 1424)):
         stud(u, v, 2.4, "steel", 0.8, 0.9)
     # ---- the strap runs
-    subs = [ladder(F, "L", [(127, 1541), (112, 1482), (97, 1440), (76, 1366)], 32.0, 28.5, M, seed=1)]
-    subs.append(ladder(F, "R", [(-128, 1541), (-108, 1482), (-103, 1440), (-103, 1364)], 32.0, 28.5, M, seed=2))
+    subs = [ladder(F, "L", [(127, 1541), (112, 1482), (97, 1440), (76, 1366)], 37.0, 35.0, M, seed=1)]
+    subs.append(ladder(F, "R", [(-128, 1541), (-108, 1482), (-103, 1440), (-103, 1364)], 37.0, 35.0, M, seed=2))
     # a black cable down the inside of his right strap, a hook, the side-release buckle and its hanging strap
     def cable(nm, pts, r, m, lift=0.6):
         q = K.spline(pts, 3.0)

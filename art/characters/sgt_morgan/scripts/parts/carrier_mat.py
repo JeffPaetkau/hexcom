@@ -13,7 +13,7 @@ def lin(h):
 
 
 def fabric(mat, albedo, edge="#ad9c7e", dirt="#100d09", tile=0.14, contrast=1.1, edge_w=0.65, stitch=0.5, rough=0.86,
-           sheen=0.03, weave=0.6, rib=0.0, grime=1.0, paint=0.0, mottle=0.5, spec=0.28, dust=0.25, patch=1.0, rub=1.0, stain=1.0, broken=0.0, paint_img=None):
+           sheen=0.03, weave=0.6, rib=0.0, grime=1.0, paint=0.0, mottle=0.5, spec=0.28, dust=0.25, patch=1.0, rub=1.0, stain=1.0, broken=0.0, calm=0.0, paint_img=None):
     """Nylon: R000's photographed worn Cordura as the variation about the albedo, broad stains, a stitch row 4 mm in from
     the edge, pale abraded edges, dark grime in the recesses; rib > 0: webbing (ribs across its width)."""
     nb = K.new_tree(mat)
@@ -49,8 +49,13 @@ def fabric(mat, albedo, edge="#ad9c7e", dirt="#100d09", tile=0.14, contrast=1.1,
     n4 = nb.noise_signed(uv, 130.0, 5.0, 0.72)
     mixn = nb.math("ADD", nb.math("MULTIPLY", n2, 0.55), nb.math("MULTIPLY", n4, 0.6))
     rubbed = nb.smoothstep(nb.math("ADD", mixn, nb.math("MULTIPLY", n1, 0.35)), 0.42, 0.85)
+    if calm:            # few large marks on quiet cloth instead of an all-over mottle: one broad noise, cut hard
+        nb1 = nb.noise_signed(uv, 7.5, 3.0, 0.55)
+        rubbed = nb.smoothstep(nb.math("ADD", nb1, nb.math("MULTIPLY", n4, 0.16)), 0.42, 0.62)
     col = nb.mix(nb.math("MULTIPLY", rubbed, 0.30 * patch * rub), col, lin(edge))
     st_ = nb.smoothstep(nb.math("SUBTRACT", nb.math("MULTIPLY", n1, -0.7), nb.math("MULTIPLY", n4, 0.45)), 0.25, 0.8)
+    if calm:
+        st_ = nb.smoothstep(nb.math("SUBTRACT", nb.math("MULTIPLY", nb1, -1.0), nb.math("MULTIPLY", n4, 0.16)), 0.40, 0.66)
     col = nb.mix(nb.math("MULTIPLY", st_, 0.55 * patch * stain, clamp=True), col, lin(dirt))
     # recesses: the kit's cavity and a short-range occlusion, broken by the stains
     ao = nb.node("ShaderNodeAmbientOcclusion", samples=8, inside=False, only_local=False, inputs={"Distance": 0.016}).outputs["AO"]
@@ -67,6 +72,8 @@ def fabric(mat, albedo, edge="#ad9c7e", dirt="#100d09", tile=0.14, contrast=1.1,
     if broken:      # rubbed at corners and in patches of an edge only, the width wandering: never an even line round a piece
         where = nb.math("ADD", nb.math("MULTIPLY", nb.attr("crn"), 0.95), nb.math("MULTIPLY", nb.smoothstep(
             nb.math("ADD", nb.math("MULTIPLY", n1, 0.55), nb.math("MULTIPLY", n2, 0.75)), 0.05, 0.70), 0.85), clamp=True)
+        if broken < 1:          # partly broken: some of the wear all along
+            where = nb.math("ADD", where, 0.6 * (1 - broken), clamp=True)
         fine = nb.smoothstep(nb.math("ADD", n3, nb.math("MULTIPLY", n4, 0.7)), -0.45, 0.75)
         reach = nb.math("MULTIPLY_ADD", where, 3.4, 0.5)
         near = nb.math("SUBTRACT", 1.0, nb.smoothstep(nb.math("DIVIDE", ed, reach), 0.25, 1.0))
@@ -125,6 +132,8 @@ def hard(mat, albedo, edge="#a5987c", under="#5d646b", rough=0.6, metal=0.0, edg
     if broken:
         where = nb.math("ADD", nb.math("MULTIPLY", nb.attr("crn"), 1.0), nb.math("MULTIPLY", nb.smoothstep(
             nb.math("ADD", nb.math("MULTIPLY", n1, 0.6), nb.math("MULTIPLY", n2, 0.7)), 0.0, 0.62), 0.95), clamp=True)
+        if broken < 1:
+            where = nb.math("ADD", where, 0.6 * (1 - broken), clamp=True)
         fine = nb.smoothstep(nb.math("ADD", n3, nb.math("MULTIPLY", n2, 0.6)), -0.5, 0.6)
         near = nb.math("SUBTRACT", 1.0, nb.smoothstep(nb.math("DIVIDE", ed, nb.math("MULTIPLY_ADD", where, 2.8 * edge_mm, 0.5)), 0.25, 1.0))
         e = nb.math("MULTIPLY", nb.math("MULTIPLY", near, where), fine)
@@ -147,18 +156,20 @@ def hard(mat, albedo, edge="#a5987c", under="#5d646b", rough=0.6, metal=0.0, edg
 
 # key: (kind, arguments); the material is Carrier.Mat.<Key, title case>
 TABLE = {
-    "shell": ("fabric", dict(albedo="#4a3f33", edge="#8f836f", stitch=0.9, stain=1.6, rub=0.9, grime=1.2)),
-    "shell2": ("fabric", dict(albedo="#5b4f3f", edge="#968a75", stitch=0.9, paint=0.7, stain=1.6, rub=0.9, grime=1.2)),
-    "pad": ("fabric", dict(albedo="#40372b", edge="#8f8570", stain=1.4, rub=0.7, grime=1.2, dust=0.1)),
-    "pouch": ("fabric", dict(albedo="#564b3a", edge="#a3977e", paint=0.45, dust=0.0, patch=1.2, rub=0.7, stain=1.3, grime=1.25)),
-    "pouch_grey": ("fabric", dict(albedo="#50473a", edge="#9c9280", paint=0.45, dust=0.0, patch=1.2, rub=0.7, stain=1.3, grime=1.25)),
-    "web_dark": ("fabric", dict(albedo="#2b2824", edge="#9a9082", rib=1.0, weave=0.3, mottle=0.45, contrast=0.8, stitch=0.0, edge_w=0.6)),
-    "web_grey": ("fabric", dict(albedo="#4d463c", edge="#a99e8a", rib=1.0, weave=0.3, contrast=0.8, stitch=0.0, edge_w=0.6)),
+    "shell": ("fabric", dict(albedo="#4a4033", edge="#8f836f", stitch=0.9, calm=1.0, mottle=0.18, contrast=0.8, patch=1.0, stain=0.8, rub=0.8, grime=1.2)),
+    "shell2": ("fabric", dict(albedo="#5a4f3e", edge="#968a75", stitch=0.9, calm=1.0, mottle=0.18, contrast=0.8, patch=1.0, paint=0.35, stain=0.8, rub=0.8, grime=1.2)),
+    "shell3": ("fabric", dict(albedo="#6d604c", edge="#a3967f", stitch=0.9, calm=1.0, mottle=0.18, contrast=0.8, patch=1.0, stain=0.7, rub=0.8, grime=1.0)),
+    "void": ("fabric", dict(albedo="#100f0d", edge="#1c1a17", stitch=0.0, rub=0.0, dust=0.0, mottle=0.2)),
+    "pad": ("fabric", dict(albedo="#443b2f", edge="#8f8570", stain=1.4, rub=0.7, grime=1.2, dust=0.1)),
+    "pouch": ("fabric", dict(albedo="#534b39", edge="#a69c82", calm=1.0, mottle=0.22, contrast=0.85, paint=0.45, dust=0.0, patch=1.2, rub=0.7, stain=0.75, grime=1.25)),
+    "pouch_grey": ("fabric", dict(albedo="#504a3b", edge="#a0977f", calm=1.0, mottle=0.22, contrast=0.85, paint=0.45, dust=0.0, patch=1.2, rub=0.7, stain=0.75, grime=1.25)),
+    "web_dark": ("fabric", dict(albedo="#221f1c", edge="#b9ae99", rib=1.0, weave=0.3, mottle=0.25, contrast=0.6, stitch=0.0, edge_w=0.68, broken=0.6, calm=1.0, rub=0.2, patch=0.7, dust=0.08)),
+    "web_grey": ("fabric", dict(albedo="#5f584d", edge="#c8beab", rib=1.0, weave=0.3, contrast=0.7, stitch=0.0, edge_w=0.8, broken=0.5, calm=1.0, mottle=0.25, rough=0.6, spec=0.5)),
     "web_olive": ("fabric", dict(albedo="#4f4839", edge="#948a76", rib=1.0, weave=0.4, contrast=0.9, stitch=0.0)),
     "web_tan": ("fabric", dict(albedo="#947f5f", edge="#b9a27a", rib=0.8, weave=0.3, stitch=0.0)),
-    "panel_hard": ("hard", dict(albedo="#4f4637", edge="#a0947b", under="#66727c", rough=0.62, chips=0.2, scratch=0.10, paint=0.7, bare=0.45, cont=0.6, mottle=0.35)),
+    "panel_hard": ("hard", dict(albedo="#554c3c", edge="#bcb196", under="#66727c", rough=0.57, chips=0.15, scratch=0.12, paint=0.4, bare=0.35, cont=0.6, mottle=0.14, edge_mm=1.2, edge_w=0.9, broken=0.5, spec=0.38)),
     "metal_worn": ("hard", dict(albedo="#46433f", edge="#d2c8b8", under="#8f8a80", rough=0.42, metal=0.5, edge_w=0.95, metal_edge=0.3, edge_mm=1.6, broken=0.0, cont=0.3, grime=0.7, chips=0.2)),
-    "rail": ("hard", dict(albedo="#a29c92", edge="#e4ded2", under="#6b665d", rough=0.36, metal=0.55, edge_w=0.8, metal_edge=0.2, edge_mm=1.2, broken=0.0, cont=0.0,
+    "rail": ("hard", dict(albedo="#b9b3a8", edge="#efeae0", under="#6b665d", rough=0.32, metal=0.5, edge_w=0.8, metal_edge=0.2, edge_mm=1.2, broken=0.0, cont=0.0,
                           grime=0.25, chips=0.3, mottle=0.35)),
     "scuff": ("hard", dict(albedo="#56616d", edge="#7a8791", under="#4c5057", rough=0.6, chips=0.6, scratch=0.6, mottle=0.6, grime=0.5)),
     "tan_metal": ("hard", dict(albedo="#93795a", edge="#e2cda8", under="#5b4a36", rough=0.45, metal=0.25, edge_mm=2.2, metal_edge=0.2, cont=1.0, grime=0.5, chips=0.2)),

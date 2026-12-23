@@ -517,3 +517,14 @@ on the adjusters (`rail`), dark webbing between and below; two deep creases with
 ones.
 **Still wrong:** the adjusters are half as wide as drawn and their webbing is darker than the drawn grey; the runs bow where
 they cross the plate's edge; the cables and hook at the pocket's left are simpler than drawn.
+
+## 18. 2026-12-22, fifth pass: the layers separated, the straps bold again
+
+- `calm` in `carrier_mat.fabric`: a few large rubbed and stained marks from one broad noise on quiet cloth, in place of the
+  all-over mottle, on the shell, wings, pouches and webbing. (`broken` between 0 and 1 now leaves some wear along the whole edge.)
+- The layers by value: a paler, harder, smoother admin panel with crisp rubbed edges; olive-brown pouches; near-black webbing
+  with pale edges; a black backing in the gaps (`void`); a lighter side panel under his left arm (`shell3`).
+- The strap runs are 37 -> 35 wide again (section 17 had slimmed them to 32 -> 28 and they sank into the vest), with grey
+  webbing and bright rails in the adjusters, a deeper tan bar, and small bright keepers on every other fold.
+- Tried and halved: a panel at 1.38 x the drawn brightness, pouches at r/g 1.2 (camouflage green).
+**Still wrong:** the drawn adjusters are longer and squarer, with a slotted frame; the runs still bow over the plate's edge.

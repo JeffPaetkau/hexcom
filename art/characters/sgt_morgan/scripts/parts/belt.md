@@ -424,3 +424,7 @@ thigh straps are 40 wide (46) at the same heights (788, 712, 662) with a little 
 light and went blue, 0.70 with 0.03 is what is in. The left stack's flaps have one deep crease each.
 **Still wrong:** the leather is now well under the drawn brightness, on request; the drawn straps' slides are thinner and sit
 flatter; section 16's list otherwise stands.
+
+## 18. 2026-12-22, fifth pass
+
+The leather hanger only: about 0.65 of the drawn brightness (0.47 before), on request.
