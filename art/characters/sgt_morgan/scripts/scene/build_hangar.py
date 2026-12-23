@@ -483,14 +483,17 @@ def lights():
     # broad fill, thin rims from behind. The big frontal key and the 3 m cool panel before it lit his shadow side twice too bright.
     # solved again once every part had its own paint (2026-12-22, 23 patches): the single key from far right left his right leg in
     # his own gear's shade and hit the inside of the left one square on, so it is now three small ones, one of them low
-    area("Key", (-2.70, -1.50, 2.75), (0, 0, 1.20), (.8, .8), 66, (1.0, .90, .78), spread=110)
-    area("KeyHigh", (-2.20, -1.90, 3.30), (0, 0, 1.20), (.6, .6), 122, (1.0, .90, .78), spread=110)
-    area("KeyLow", (-2.10, -2.60, 1.70), (0, 0, .75), (.8, .8), 80, (1.0, .90, .78), spread=100)
-    area("Cool", (3.40, -1.05, 3.05), (0, 0, 1.15), (3, 3), 68, (.62, .81, 1.0), spread=130)
-    area("CheekCool", (1.75, -2.45, 2.25), (.06, -.10, 1.50), (.8, .8), 102, (.62, .81, 1.0), spread=50)
-    area("Fill", (.70, -3.60, .90), (-.05, -.10, 1.60), (1.75, 1.75), 16, (.86, .93, 1.0), spread=120)
-    area("RimCool", (2.6, 1.9, 2.9), (0, 0, 1.2), (1.0, 1.0), 92, (.62, .81, 1.0), spread=110)
-    area("RimWarm", (-2.2, 2.2, 2.6), (0, 0, 1.1), (.8, .8), 12, (1.0, .80, .56), spread=110)
+    area("Key", (-2.70, -1.50, 2.75), (0, 0, 1.20), (.8, .8), 69, (1.0, .90, .78), spread=110)
+    area("KeyHigh", (-2.20, -1.90, 3.30), (0, 0, 1.20), (.6, .6), 63, (1.0, .90, .78), spread=110)
+    area("KeyLow", (-2.10, -2.60, 1.70), (0, 0, .75), (.8, .8), 40, (1.0, .90, .78), spread=100)
+    area("Cool", (3.40, -1.05, 3.05), (0, 0, 1.15), (3, 3), 118, (.62, .81, 1.0), spread=130)
+    area("CheekCool", (1.75, -2.45, 2.25), (.06, -.10, 1.50), (.8, .8), 58, (.62, .81, 1.0), spread=50)
+    area("Fill", (.70, -3.60, .90), (-.05, -.10, 1.60), (1.75, 1.75), 8, (.86, .93, 1.0), spread=120)
+    area("RimCool", (2.6, 1.9, 2.9), (0, 0, 1.2), (1.0, 1.0), 105, (.62, .81, 1.0), spread=110)
+    area("RimWarm", (-2.2, 2.2, 2.6), (0, 0, 1.1), (.8, .8), 18, (1.0, .80, .56), spread=110)
+    # half way to a third solve (every part landed): two that reach only him, his shaded right sleeve and the cold edge of his left shin
+    area("SleeveWarm", (-2.30, -2.70, 1.90), (-.30, 0, 1.38), (.4, .4), 190, (1.0, .90, .78), spread=40, only_set="him")
+    area("ShinCool", (1.70, -1.10, .75), (.22, 0, .38), (.5, .5), 36, (.62, .81, 1.0), spread=70, only_set="him")
     # a pair of work lamps on a stand, straight behind him and hidden by him: the broad warm sheen on the floor
     for n, (x, Yd, w, e) in enumerate(((652, 7.6, .20, 29), (742, 9.0, .26, 31), (812, 9.0, .28, 31), (892, 9.0, .20, 20), (1004, 9.0, .20, 12))):      # several narrow heads, so the pool breaks into streaks
         q = on_y(x, 500, Yd); area(f"Sheen{n}", (q[0], Yd, 2.0), (q[0] * .3 - .05, .3, 0), (w, 1.5), e, (1.0, .72, .43), spread=66)
@@ -507,7 +510,7 @@ def lights():
     # lamps that reach only the set: they give back what his own lamps lost when they were narrowed (measure.py)
     S = dict(only_set=True)
     # the floor was darkened to ground him; this gives him back the light it used to throw up at him, and touches nothing else
-    area("FloorBounce", (-1.8, -.1, .05), (0, -.05, 1.7), (2.0, 1.6), 13, (1.0, .92, .82), only_set="him")
+    area("FloorBounce", (-1.8, -.1, .05), (0, -.05, 1.7), (2.0, 1.6), 10, (1.0, .92, .82), only_set="him")
     area("BenchFill", (-2.3, .3, 2.3), (-1.45, 3.5, .6), (1.8, 1.2), 60, (.74, .89, 1.0), spread=120, **S)
     area("FloorLeft", (-2.0, -.8, 2.6), (-1.45, .7, 0), (.9, .6), 28, (1.0, .80, .60), spread=66, **S)
     area("FarWall", (-.3, 18.4, 2.8), (-.4, 24.2, 1.2), (2.2, 1.0), 130, (.93, .96, 1.0), spread=130, **S)

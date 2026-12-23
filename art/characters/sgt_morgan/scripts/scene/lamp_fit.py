@@ -11,9 +11,10 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import render_scene as RS
 BOX = (600, 0, 1000, 941)                                    # his part of the 1672 x 941 frame, y down
 # candidates beside the lamps build_hangar.py has: name -> position, target, size, watts, colour, spread
-TRY = {"KeyMid": ((-1.90, -2.60, 2.75), (0, 0, 1.2), .8, 90, (1.0, .90, .78), 110),                 # the trousers agent's trial: reaches both legs
-       "KeyMidLow": ((-2.10, -2.60, 1.70), (0, 0, .75), .8, 60, (1.0, .90, .78), 100), "KeyHigh": ((-2.20, -1.90, 3.30), (0, 0, 1.2), .6, 90, (1.0, .90, .78), 110)}
-OURS = ("Key", "Cool", "CheekCool", "Fill", "RimCool", "RimWarm")
+TRY = {"ShinCool": ((1.70, -1.10, .75), (.22, 0, .38), .5, 30, (.62, .81, 1.0), 70),                 # the cold edge down his left shin
+       "SleeveWarm": ((-2.30, -2.70, 1.90), (-.30, 0, 1.38), .4, 30, (1.0, .90, .78), 40),            # his right upper sleeve, in his own shade
+       "KneeWarm": ((-1.20, -3.00, .70), (-.15, 0, .55), .5, 30, (1.0, .90, .78), 50)}
+OURS = ("Key", "KeyHigh", "KeyLow", "Cool", "CheekCool", "Fill", "RimCool", "RimWarm", "FloorBounce")
 
 
 def record(sc):
