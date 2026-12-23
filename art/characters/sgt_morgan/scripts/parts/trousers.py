@@ -627,7 +627,7 @@ def drape10(V, F, E, bd, bvh0, boots):
 # the solver's. The cut is a snug envelope (the drawing's outline through its notches): the tube hugs the boot at `gap`,
 # the hem plane at z_back / z_front; the mesh is `cell` mm, halved below `fine_below`, where the rolls are.
 FORM = {"gap": 6.0, "flare": 12.0, "z_back": 138.0, "z_front": 159.0, "cell": 6.0, "fine_below": 1200.0, "clear_skin": 3.5,
-        "clear_boot": 2.0, "sleeve_step": 4.0, "strap_press": 0.12, "strap_puff": 3.5}
+        "clear_boot": 2.0, "sleeve_step": 4.0, "strap_press": 0.12, "strap_puff": 3.5, "band_in": 3.5}
 
 
 def refine_below(V, F, z):
@@ -777,14 +777,14 @@ def seams15(Vb, V, F, coll, mats):
             P, U = of.line(on, sl, pts)
             strips.append(of.ribbon(P, U, w, h))
             thread += [of.stitches(P, U, o, h - 0.25) for o in rows]
-        for k, w, h in (("low", 5.5, 1.5), ("top", 8.0, 2.2)):
+        for k, w, h in (("low", 3.6, 1.1), ("top", 5.0, 1.5)):
             P, U = of.line(on, leg, TF.SLEEVE[leg][k], straight=k == "low")
             strips.append(of.ribbon(P, U, w, h))
-            thread += [of.stitches(P, U, o, h - 0.2) for o in ((0.0,) if k == "low" else (-3.2, 3.2))]
+            thread += [of.stitches(P, U, o, h - 0.2) for o in ((0.0,) if k == "low" else (-1.8, 1.8))]
         cap = min(strap_heights()[leg]) - 22.0                    # the band's bound upper edge, just under the lowest strap
         P, U = of.line(on, leg, [(th, cap) for th in range(-84, 85, 12)])
-        strips.append(of.ribbon(P, U, 5.0, 1.6))
-        thread.append(of.stitches(P, U, 0.0, 1.6))
+        strips.append(of.ribbon(P, U, 3.4, 1.0))
+        thread.append(of.stitches(P, U, 0.0, 0.9))
         # the hem: two rows of stitching 16 and 20 mm above the edge, all round
         co, no = hem_plane()
         zs = lambda th: hem_z(leg, th) + 15.0   # noqa: E731
@@ -938,6 +938,15 @@ def build15(body, rig, folds=True):
     V = V + (W - V) * k_[:, None]
     near = (np.abs(V[:, 0]) < 112.0) & (V[:, 1] < 10.0) & (V[:, 2] > 866.0) & (V[:, 2] < 990.0)
     V = C.smooth_field(V, E, iters=60, lam=0.5, pin=~near)
+    V = C.push_out(V, bvh0, 4.0)
+    # the bands over the pads fit close: drawn in between the lowest strap and the knee
+    th_, sd_ = leg_frame_of(V)
+    for s_, sg_ in (("L", 1.0), ("R", -1.0)):
+        zt = min(strap_heights()[s_]) - 21.0
+        k_ = FORM["band_in"] * smoothstep(545.0, 585.0, V[:, 2]) * (1.0 - smoothstep(zt - 24.0, zt, V[:, 2])) * (sd_ == sg_)
+        m_ = np.nonzero(k_ > 0.01)[0]
+        d_ = V[m_, :2] - np.array([axis_xy(s_, z_) for z_ in V[m_, 2]])
+        V[m_, :2] -= d_ / np.maximum(np.linalg.norm(d_, axis=1), 1e-9)[:, None] * k_[m_][:, None]
     V = C.push_out(V, bvh0, 4.0)
     Vb = V.copy()
     if folds:

@@ -639,3 +639,41 @@ no vertex in the boots. `renders/trousers/round18_ref_before_after.png` (200 %):
 6. The left leg's outside is not cold enough: light, not paint.
 7. For the game: 161 000 vertices.
 
+## 16. Round 19 (2026-12-22, evening): torn-edged print and dirt in the shader, close bands, fully matte
+
+After the fifth unlabelled comparison: bands yellow-khaki and baggy, shins green and clean, bindings like even piping, a satin
+sheen on the thighs.
+
+- **Print and dirt moved from the vertices to the shader** (`shade`, noises on `rest_pos`). A 3 mm mesh cannot hold a sharp
+  paint edge, so every patch was blurred. The vertices keep what follows the form: each piece's shade, crease dark, crest wear,
+  dirt along seams, and `cloth_zone` (new attribute), which says where the tan cloth and its dirt lie. First try, dirt at 0.30 and
+  print at 0.58 / 1.7 of the cloth: bold camouflage. Now 0.48 and 0.74 / 1.32.
+- **Bands.** The same worn cloth, paler, broken by near-black patches; the tan ends at the inside of the knee, where the drawing's
+  creases are charcoal. Drawn in 3.5 mm (`band_in`; 8 gave the leg a waist over the pad). The big folds gave way to seven
+  small hard creases on each leg (`NIP`).
+- **Satin.** Roughness 1.0, specular 0.05, stronger thread bump, and the Principled's *Diffuse Roughness* at 1: rough cloth
+  scatters light back, so folds no longer roll off like satin. That last one did most.
+- **Bindings and seams** 3.4 to 5 mm wide (5 to 8), about 1 mm proud, dark, rubbed pale only in places.
+- **Paint by leg**, right over left with `left` counted: thighs 1.02, bands 1.15, inner shins 0.97, outer shins 0.89.
+
+| `still_tr5` (still_18) | luminance, ours / drawing, right | left |
+|---|---|---|
+| thigh | 1.13 (1.09) | 0.93 (1.11) |
+| band | 0.44 (0.43) | 0.82 (1.10) |
+| front panel | 1.26 (1.07) | 0.62 (1.11) |
+| inner shin | 1.13 (0.85) | 0.95 (0.79) |
+| stack | 0.87 (0.81) | 1.17 (1.40) |
+
+Red / green is within 0.05 of the drawing on both inner shins (1.03 and 1.21 against 1.00 and 1.16).
+
+**Landed** 20:08. Under the belt's straps the cloth moved 0.4 mm at most (vertex by vertex against 19:30), so the belt was not
+run. Skin clearance 3.5 mm rest and posed. `renders/trousers/round19_ref_before_after.png`.
+
+### Still wrong
+1. A dirt patch happens to lie on the upper left front panel, which is too dark for it (0.62). Moving the dirt noise (its offset)
+   would shift it; every other patch moves too.
+2. The right band's front is still half the drawing's brightness: the leg rig shades it.
+3. The band's creases run a little parallel, like combed cloth; the drawing's meet and fork.
+4. The V's binding nearly vanishes on the right leg now; the drawing has a thin pale edge there.
+5. The left leg's outside: blue / green 1.02 against 1.26, light rather than paint.
+6. Hems as in section 15: they stand over the boot more than they sag.
