@@ -51,14 +51,15 @@ def bolt(F, name, uv, r, h, mat, socket=True, on_top=True, lift=0.0):
 
 
 CAP_L = [   # rows from the neck side down; columns from the front edge over the face to the hidden back edge
-    [(212, 94, 34), (225, 62, 14), (243, 34, -10), (268, 26, -38), (286, 36, -66), (292, 56, -90)],
-    [(220, 130, 52), (266, 92, 38), (320, 58, 8), (356, 50, -30), (364, 72, -66), (356, 98, -92)],
-    [(237, 170, 66), (295, 140, 58), (355, 112, 38), (420, 120, -8), (428, 140, -52), (410, 160, -86)],
-    [(258, 230, 86), (317, 210, 80), (376, 194, 62), (465, 198, 6), (470, 212, -42), (446, 226, -78)],
-    [(281, 304, 110), (334, 288, 106), (393, 278, 88), (490, 306, 24), (494, 318, -28), (468, 328, -66)],
-    [(320, 364, 122), (359, 360, 121), (399, 356, 106), (500, 379, 44), (500, 386, -12), (474, 392, -52)],
-    [(352, 438, 128), (376, 442, 128), (404, 443, 116), (489, 459, 58), (488, 464, 2), (464, 466, -36)],
+    [(221, 100, 34), (233, 69, 15), (250, 43, -8), (274, 35, -36), (291, 44, -63), (297, 64, -86)],
+    [(228, 134, 52), (272, 98, 38), (323, 65, 9), (357, 58, -28), (365, 79, -63), (357, 103, -88)],
+    [(244, 172, 65), (299, 143, 57), (356, 117, 38), (418, 124, -7), (426, 143, -49), (409, 162, -82)],
+    [(264, 229, 85), (320, 210, 79), (376, 195, 61), (461, 198, 7), (466, 212, -40), (443, 225, -74)],
+    [(286, 299, 108), (336, 284, 104), (393, 274, 87), (485, 301, 24), (488, 312, -26), (464, 322, -63)],
+    [(323, 356, 120), (360, 352, 119), (398, 348, 104), (494, 370, 44), (494, 377, -10), (470, 383, -49)],
+    [(354, 426, 125), (376, 430, 125), (403, 431, 114), (484, 446, 57), (483, 451, 3), (460, 453, -34)],
 ]
+CAP_Z = lambda q: np.array([384.0, 206.0]) + (np.array(q, float) - [384.0, 206.0]) * 0.95      # noqa: E731  (what lies on it, scaled with it)
 ARM_L = [
     [(286, 430, 140), (323, 402, 132), (412, 418, 106), (486, 444, 48), (480, 454, -8)],
     [(318, 528, 164), (357, 524, 157), (448, 542, 130), (510, 558, 72), (502, 566, 14)],
@@ -114,17 +115,17 @@ def build_left(coll, M, trees, info, views):
     F.plate(f"{n}.Liner", [(9, 12), (U - 9, 12), (U - 9, W - 10), (F.un[1] - 4, W - 10), (9, v4 - 6)], 2.6, M["liner"], chamfer=(1, 1), under=2.6, gap=-4.7, crease=False)
     F.H[:] = 0
     out = [(0, 8), (6, 0), (U - 14, 0), (U, 16), (U, W - 16), (U - 12, W), (F.un[1] * 0.75, W), (0, v4 + 3)]
-    q = F.uv([(292, 232), (320, 236)])
+    q = F.uv(CAP_Z([(292, 232), (320, 236)]))
     F.plate(f"{n}.Shell", out, 7.0, M["plate"], chamfer=(4.4, 3.8), corner=3.0, under=9.0, crease_wear=lambda ln: 0.6 if abs(ln[0][0] - ln[1][0]) < 1 and abs(ln[0][0] - F.un[3]) < 1 else 5.0,
             cuts=[(PK.slot(q[0] + (7, 0), 9, 4.4, 70), 2.6)])
     # its lower band is a plate of its own, lapped on along the drawn crease and cut round the emblem's foot
     hem = [(9, v4 + 9), (F.un[1] * 0.9, v4 + 1), (F.un[1] * 1.7, v4 + 5), (62, v4 + 21), (68, v4 + 25), (108, v4 + 26), (130, v4 + 20), (U - 5, v4 + 17), (U - 5, W - 19), (U - 16, W - 4.5), (F.un[1] * 0.85, W - 4.5)]
-    F.plate(f"{n}.Hem", hem, 3.0, M["plate"], chamfer=(2.8, 2.5), corner=1.5, crease_wear=lambda ln: 0.6 if abs(ln[0][0] - F.un[3]) < 1 else 3.0, cuts=[(PK.disc(F.uv([(437, 344)])[0], 2.4), 1.6)])
+    F.plate(f"{n}.Hem", hem, 3.0, M["plate"], chamfer=(2.8, 2.5), corner=1.5, crease_wear=lambda ln: 0.6 if abs(ln[0][0] - F.un[3]) < 1 else 3.0, cuts=[(PK.disc(F.uv(CAP_Z([(437, 344)]))[0], 2.4), 1.6)])
     # the emblem: a shield-shaped inset (pointed low at the outside) in a thin raised frame with a deep dark line round it, and in it
     # four blades meeting off the middle, tapered to their tips. Corners read off reference_full.png at 24 x: e() takes them there
-    e = lambda q: F.uv(np.array(q, float) * 0.1978 + [290.6, 70.3])      # noqa: E731
+    e = lambda q: F.uv(CAP_Z(np.array(q, float) * 0.1978 + [290.6, 70.3]))      # noqa: E731
     pn = K.round_poly(e([(345, 345), (400, 250), (600, 300), (725, 400), (795, 560), (884, 1000), (892, 1130), (858, 1184), (700, 1112), (590, 1050), (510, 920), (460, 780), (390, 520)]), 5.0)
-    F.plate(f"{n}.Flange", grown(pn, 10.0), 0.9, M["tan"], chamfer=(0.8, 0.7), corner=2.0, crease=False)
+    F.plate(f"{n}.Flange", grown(pn, 9.0), 0.9, M["tan"], chamfer=(0.8, 0.7), corner=2.0, crease=False)
     F.plate(f"{n}.Frame", grown(pn, 4.4), 2.4, M["frame"], chamfer=(1.6, 1.4), crease=False, crease_wear=6.0)
     F.plate(f"{n}.Gasket", grown(pn, 2.6), 0.5, M["line"], chamfer=(0.4, 0.4), crease=False)
     F.plate(f"{n}.Panel", pn, 1.6, M["emblem"], chamfer=(1.0, 0.9), crease=False)
@@ -134,7 +135,7 @@ def build_left(coll, M, trees, info, views):
                            [(672, 742), (712, 750), (764, 792), (780, 862), (744, 838), (704, 790)],
                            [(664, 802), (704, 852), (746, 878), (776, 896), (770, 960), (754, 1030), (734, 1000), (708, 910)])):
         F.plate(f"{n}.Mark.{k + 1}", grown((e(q) - e([(655, 735)])) * 1.10 + e([(655, 735)]), 0.55), 0.45, M["mark"], chamfer=(0.25, 0.25), step=1.0, spacing=2.2, crease=False, raster=False)
-    a = F.uv([(287, 150), (317, 148)])
+    a = F.uv(CAP_Z([(287, 150), (317, 148)]))
     F.plate(f"{n}.Washer", PK.disc(a[0], 8.0), 1.3, M["tan"], chamfer=(1.0, 0.9), crease=False)
     bolt(F, f"{n}.Bolt.1", a[0], 5.0, 2.0, M["dark"])
     bolt(F, f"{n}.Bolt.3", (a[1][0] - 4, a[1][1] + 11), 2.0, 1.2, M["tan"], socket=False)

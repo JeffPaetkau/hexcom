@@ -164,6 +164,16 @@ def main(render=True):
                     lambda v: (-octagon_hw(v) - mb, octagon_hw(v) + mb), -KNEE_HH - mb, KNEE_HH + mb, KNEE_BASE_T,
                     M["black"], nu=32, nv=34, bevel_mm=3.0, segments=3, t_field_fn=base_t)
         soft.append((ob, None))                    # padded neoprene: follows the knee pocket
+        # its upper lip (2026-12-22): the quilted neoprene the drawing shows over the cap, in three channels up to the trousers' cuff
+        lip0, lip1 = KNEE_HH - 10.0, KNEE_HH + 36.0
+
+        def lip_t(u, v):
+            k = (v - lip0) / (lip1 - lip0)
+            q = abs(math.sin(math.pi * k * 3.5)) ** 0.45
+            return 1.2 + 6.8 * q * (1.0 - 0.25 * k) * G.smoothstep(66.0 - abs(u), 0.0, 9.0)
+        ob = G.slab(f"Kneepad.{side}.Lip", coll, kvs(KNEE_BASE_OFF, False), lambda v: (-66.0 + 0.10 * (v - lip0), 66.0 - 0.10 * (v - lip0)), lip0, lip1, 4.0,
+                    AM["knee_lip"], nu=30, nv=46, bevel_mm=0.8, segments=2, t_field_fn=lip_t)
+        soft.append((ob, None))
         cap_off = KNEE_BASE_OFF + KNEE_BASE_T + 0.8
         # 2026-12-22: the hard cap, plate by plate, from the drawing (arm_plates.build_knee)
         su = 1.0 if (leg.dirv(0.5) - leg.dirv(-0.5)) @ l_k > 0 else -1.0

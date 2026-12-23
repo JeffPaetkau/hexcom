@@ -15,8 +15,9 @@ import numpy as np
 import carrier_kit as CK
 import common as C
 
-NT = 80                       # columns
-STEP = 4.4                    # mm between rings
+NT = 136                      # columns
+STEP = 2.8                    # mm between rings
+KV, KU = 4.4 / STEP, NT / 80.0   # the blurs below were set in cells of a 4.4 mm x 80 column grid
 S0 = -8.0                     # the armhole ring (mm along the arm from the joint)
 CUT_T = 0.16                  # the shell keeps this much of the arm (arm parameter), then is cut across at ARMHOLE
 ARMHOLE = 20.0                # mm along the arm: the shell's edge, lying over the sleeve's head
@@ -153,7 +154,7 @@ def tube(side, bd):
             ok = (k > 0) & (w > -1e-6) & (w < 1 + 1e-6)
             rr.append(k[ok].min() if ok.any() else R[j, i])
         R[j] += 0.85 * (np.array(rr) - R[j])
-    R = smooth_grid(R, 1.6, 1.4) + (tab(EASE, sv) + tab(FULLER[side], sv))[:, None]
+    R = smooth_grid(R, 1.6 * KV, 1.4 * KU) + (tab(EASE, sv) + tab(FULLER[side], sv))[:, None]
     return arm, sv, th, c[:, None, :] + D * R[..., None]
 
 
@@ -174,7 +175,7 @@ def weights(bd, P, sigma=17.0, blur=True):
         out[i:i + 400] = k @ W0
     W = out.reshape(P.shape[0], P.shape[1], -1)
     if blur:
-        W = smooth_grid(W, 3.0, 2.0)
+        W = smooth_grid(W, 3.0 * KV, 2.0 * KU)
     return names, W / W.sum(2, keepdims=True)
 
 
@@ -199,6 +200,9 @@ def normals(g):
     return -n if float((n * (g - g.mean(1, keepdims=True))).sum()) < 0 else n
 
 
+SHARP = {"L": (0.80, 0.52), "R": (0.66, 0.46)}     # the drawn folds' height and width against the numbers in FOLDS (read as soft rolls at first)
+
+
 def authored(side, sv, th, g):
     """Height (mm) of the folds over the grid: the drawn ones, smaller ones between them running the same way, and fine creases."""
     import softgear as SG
@@ -207,18 +211,18 @@ def authored(side, sv, th, g):
     Y0 = np.ones(len(sv))[:, None] * th[None]
     H = np.zeros(S.shape)
     rng = np.random.default_rng(11 if side == "L" else 23)
-    todo = [([(s, a + FACE[side]) for s, a in q], h, w, 1.0) for q, h, w in FOLDS[side]]
-    for _ in range(26):                                      # the small ones: along the arm above the wrap, round the bend below
-        if rng.uniform() < 0.45:
+    todo = [([(s, a + FACE[side]) for s, a in q], h * SHARP[side][0], w * SHARP[side][1], 1.0) for q, h, w in FOLDS[side]]
+    for _ in range(20):                                      # the small ones: along the arm above the wrap, round the bend below
+        if rng.uniform() < 0.55:
             s0, t0 = rng.uniform(8, 110), rng.uniform(60, 230) + FACE[side]
             q = [(s0, t0), (s0 + rng.uniform(20, 50), t0 + rng.uniform(-22, 6)), (s0 + rng.uniform(55, 80), t0 + rng.uniform(-34, 4))]
-            todo.append((q, rng.uniform(1.4, 3.0), rng.uniform(3.8, 6.0), 1.0))
+            todo.append((q, rng.uniform(1.2, 2.6), rng.uniform(2.2, 3.6), 1.0))
         else:
             s0, t0 = rng.uniform(280, 385), rng.uniform(40, 190) + FACE[side]
             sl = rng.uniform(-0.35, 0.10) * (1 if t0 - FACE[side] > 100 else -1)
             ln = rng.uniform(26, 60)
             q = [(s0, t0), (s0 + sl * ln * 0.5 + rng.uniform(-3, 3), t0 + ln * 0.5), (s0 + sl * ln, t0 + ln)]
-            todo.append((q, rng.uniform(1.4, 3.2), rng.uniform(3.8, 6.0), 1.0))
+            todo.append((q, rng.uniform(1.2, 2.6), rng.uniform(2.2, 3.6), 1.0))
     for q, h, w, _k in todo:
         q = np.array(q, float)
         rr = float(np.interp(q[:, 0].mean(), sv, r)) * math.pi / 180
@@ -237,13 +241,14 @@ def authored(side, sv, th, g):
         lower = np.where((d[k, 1] * -1.0) * np.sign(n) > 0, 1.0, -1.0) if abs(q[-1, 0] - q[0, 0]) < 45 else np.sign(n)
         ends = ss(-0.05, 0.28, f) * (1 - ss(0.72, 1.05, f)) * np.exp(-(over / 8.0) ** 2)
         x = np.abs(n) / (w * np.where(lower > 0, 0.72, 1.2))
-        H += h * ends * 0.78 * (1.15 * np.exp(-1.2 * x ** 1.35) - 0.50 * np.exp(-0.5 * ((x - 2.0) / 0.6) ** 2))
-    free = (1 - ss(150, 172, sv) * (1 - ss(262, 276, sv))) * (1 - ss(408, 440, sv))
+        # a pinched crest, and hard under its steep side a narrow dark crease; the far side runs out flat
+        H += h * ends * (np.exp(-1.35 * x ** 1.15) - np.where(lower > 0, 0.85, 0.12) * np.exp(-0.5 * ((x - 2.1) / 0.55) ** 2))
+    free = (1 - ss(150, 172, sv) * (1 - ss(262, 276, sv))) * (1 - ss(424, 450, sv))
     P = np.column_stack([(S * 0.55).ravel(), (np.cos(np.radians(Y0)) * r[:, None]).ravel(), (np.sin(np.radians(Y0)) * r[:, None]).ravel()])
     # crumpling: ridged noise, sharp on the crests, stretched the way the cloth hangs
-    for wl, amp, sd, an in ((40.0, 7.0, 9, (1.3, 0.8)), (21.0, 4.0, 21, (1.4, 0.9))):
+    for wl, amp, sd, an in ((52.0, 2.4, 9, (0.8, 1.2)), (40.0, -2.6, 33, (0.6, 1.3)), (18.0, -0.7, 47, (0.8, 1.2))):      # < 0: creases pressed in
         q = SG.fbm(P * [an[0], an[1], an[1]], wl, sd).reshape(S.shape)
-        H += amp * (0.42 - np.minimum(np.abs(q) * 1.6, 1.2))
+        H += amp * (0.30 - np.minimum(np.abs(q) * 2.6, 1.0) ** 0.8)
     H += 0.6 * SG.fbm(P, 11.0, 5).reshape(S.shape)
     pad = ss(*((0.5, 0.75) if side == "L" else (0.22, 0.5)), np.cos(np.radians(th - PAD_AT[side])))[None] * (ss(282, 298, sv) * (1 - ss(408, 424, sv)))[:, None]
     H *= 1 - 0.92 * pad                                      # flat under the elbow pad (arm_plates.build_elbow)
@@ -267,7 +272,7 @@ def build(side, bd, body, rig, folds=True):
     Xp = np.einsum("ikl,il->ik", M[:, :3, :3], X) + M[:, :3, 3]
     G0 = Xp.reshape(nr, NT, 3)                              # the collapsed crook opened a little
     k = (ss(255, 300, sv) * (1 - ss(390, 430, sv)))[:, None, None]
-    G1 = G0 * (1 - k) + smooth_grid(G0, 5.0, 2.0) * k
+    G1 = G0 * (1 - k) + smooth_grid(G0, 5.0 * KV, 2.0 * KU) * k
     H = authored(side, sv, th, G1) if folds else np.zeros(G1.shape[:2])
     # under the plates on the outside of the upper arm the cloth lies flat
     flat = ss(0.30, 0.80, np.cos(np.radians(th - PLATES[side] - FACE[side]))) * 1.0
@@ -277,7 +282,7 @@ def build(side, bd, body, rig, folds=True):
     g = C.push_out(g.reshape(-1, 3), C.bvh_from(V0, F0), 2.2, iters=2)
     Xq = g
     g = Xq.reshape(nr, NT, 3)
-    relief = (H - smooth_grid(H, 4.0, 3.0)).ravel() + 0.4 * H.ravel()
+    relief = (H - smooth_grid(H, 2.2 * KV, 2.0 * KU)).ravel()      # only what stands out within about 10 mm: a narrow crest, a narrow hollow
     n0 = np.cross(g[2, 1] - g[2, 0], g[3, 0] - g[2, 0])
     if n0 @ (g[2, 0] - g[2].mean(0)) < 0:
         F = [f[::-1] for f in F]
@@ -400,16 +405,16 @@ def finish(shell, sleeves, mats):
         a = me.attributes.get(k) or me.attributes.new(k, "FLOAT", "POINT")
         a.data.foreach_set("value", v)
     mt = bpy.data.materials.get("Shirt.Mat.Sleeve") or bpy.data.materials.new("Shirt.Mat.Sleeve")
-    mats.sleeve(mt)
+    mats.sleeve(mt, albedo="#232327", worn="#5d5d60", dirt="#050506", crest=0.40, at=(0.9, 2.8))
     me.materials.append(mt)
     z = np.zeros(len(me.polygons) * 3)
     me.polygons.foreach_get("center", z)
     z = z.reshape(-1, 3)
     # his right arm stands in the shade of the still's lamps where the drawing lights it: the same cloth, dustier
     mr = bpy.data.materials.get("Shirt.Mat.SleeveR") or bpy.data.materials.new("Shirt.Mat.SleeveR")
-    mats.sleeve(mr, albedo="#38342f", worn="#81776b", dirt="#0b0a08", crest=0.54, at=(1.4, 6.4))
+    mats.sleeve(mr, albedo="#434143", worn="#767476", dirt="#08080a", crest=0.40, at=(0.9, 2.8))
     me.materials.append(mr)
-    me.polygons.foreach_set("material_index", np.where(z[:, 2] < 1.20, 0, np.where(z[:, 0] < -0.10, 2, 1)).astype(np.int32))     # the shoulders are the sleeves' cloth
+    me.polygons.foreach_set("material_index", np.where((z[:, 2] < 1.20) & (np.abs(z[:, 0]) < 0.24), 0, np.where(z[:, 0] < -0.10, 2, 1)).astype(np.int32))     # the shoulders are the sleeves' cloth
     me.update()
 
 

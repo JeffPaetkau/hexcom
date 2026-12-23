@@ -411,3 +411,14 @@ Still wrong: the folds lie flatter across the front than the drawn diagonals, an
 ## 19. 2026-12-22, night
 
 - `PAD_AT["L"]` -62 (was -30): the elbow pad and plates turned outward; the folds are flattened under the pad alone there (41-60 degrees each side).
+
+## 20. 2026-12-22, night: woven, creased, neutral (after still_17)
+
+- The sleeve's grid is finer (136 columns, rings every 2.8 mm; the old blurs scaled by `KV`, `KU`), so a crease can be 3 mm wide.
+- `authored`: each fold is a pinched crest with a narrow hollow under its steep side; the drawn folds at 0.46-0.52 x their width (`SHARP`), 20 small
+  ones, ridged noise partly pressed inward. 58 small ones and stronger noise read as an old man's skin; do not go back there.
+- `relief` is only what stands out within about 10 mm, so the pale crest and the dark hollow stay narrow.
+- Cloth near-neutral (`#232327` left, `#434143` right), the yarn and ripstop stronger, clouds gone, brown dirt only along the seams.
+- The material switch at z 1.20 cut across the left forearm at rest: the smooth dark patch by the elbow. Only the torso (|x| < 0.24) changes there now.
+
+Still wrong: the right upper sleeve's hollows are still lighter than drawn round the armpit, and the drawn folds fan from the armpit more than ours.

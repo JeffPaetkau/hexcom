@@ -737,3 +737,17 @@ Still wrong, seen in `renders/scene/still_arms5.png`:
 2. The knees' lower faces tip down and stay dark; the drawn ones are lit brown.
 3. Between the left sleeve and the elbow pad the cloth is smooth, without folds.
 4. The knees' dark border slots are lost on his right (they face away).
+
+## 21. 2026-12-22, night: faces, not outlines (after still_17)
+
+- `armour_mat.plate` gained `expose` (edge wear only within about 17 mm of a corner and in a few short runs), `mottle` (small dark patches of
+  worn-in dirt), `hair` (fine scratches over the whole face), `soot` (more grime in recesses), `gloss` (roughness 0.24 up and down, over a lower
+  base). On every plate but the right pauldron and arm plate (`plate_r`, `plate2_r`), which stay as they were.
+- **Left cap** 5 % smaller about its middle, emblem and studs with it (`CAP_Z`).
+- **Knee pads**: `Kneepad.*.Lip`, the pad's quilted upper lip in three channels, fills the band between cap and trouser cuff (`knee_lip`).
+- Knee paint darker.
+
+Still wrong, seen in `renders/scene/still_arms6.png`:
+1. The left cap's front is darker than drawn (0.78) and its lower band's mottling is stronger than drawn.
+2. The knees' top facets are 0.65 x as bright as drawn now, the faces 0.5-0.75 x.
+3. The red tab on the left knee is brighter and pinker than drawn.

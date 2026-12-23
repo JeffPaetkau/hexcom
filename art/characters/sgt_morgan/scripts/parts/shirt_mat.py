@@ -41,7 +41,7 @@ def sleeve(mat, albedo="#201f20", worn="#645e58", dirt="#060506", rough=0.78, cr
     # yarn slubs along the sleeve: the drawn denim-like grain
     slub = nb.noise_signed(nb.vmath("MULTIPLY", uv, (900.0, 60.0, 1.0)), 1.0, 2.0, 0.6)
     var = M("POWER", M("MAXIMUM", lum, 0.05), 0.9)
-    var = M("MULTIPLY", var, M("ADD", 1.0, M("ADD", M("MULTIPLY", n1, 0.18), M("ADD", M("MULTIPLY", n2, 0.14), M("MULTIPLY", slub, 0.16)))))
+    var = M("MULTIPLY", var, M("ADD", 1.0, M("ADD", M("MULTIPLY", n1, 0.05), M("ADD", M("MULTIPLY", n2, 0.07), M("MULTIPLY", slub, 0.24)))))
     col = nb.vmath("SCALE", lin(albedo), scale=M("MAXIMUM", var, 0.1))
     x, y, _z = nb.separate(uv)
     # ripstop: a heavier yarn every 5.5 mm both ways
@@ -49,15 +49,15 @@ def sleeve(mat, albedo="#201f20", worn="#645e58", dirt="#060506", rough=0.78, cr
         f = M("ABSOLUTE", M("SUBTRACT", M("FRACT", M("DIVIDE", c, 0.0055)), 0.5))
         return M("SUBTRACT", 1.0, S(f, 0.05, 0.12))
     grid = M("MAXIMUM", yarn(x), yarn(y))
-    col = nb.vmath("SCALE", col, scale=M("ADD", 1.0, M("MULTIPLY", grid, 0.05)))
+    col = nb.vmath("SCALE", col, scale=M("ADD", 1.0, M("MULTIPLY", grid, 0.12)))
     # crests rubbed pale, valleys dark with dirt
-    w = M("MULTIPLY", S(M("ADD", rel, M("ADD", M("MULTIPLY", n2, 0.8), M("MULTIPLY", n3, 0.6))), at[0], at[1]), M("ADD", 0.75, M("MULTIPLY", n1, 0.4)), clamp=True)
-    scuff = M("MULTIPLY", S(M("ADD", M("MULTIPLY", n2, 0.6), M("MULTIPLY", n3, 0.55)), 0.7, 1.1), 0.22)
+    w = M("MULTIPLY", S(M("ADD", rel, M("ADD", M("MULTIPLY", n2, 0.35), M("MULTIPLY", n3, 0.6))), at[0], at[1]), M("ADD", 0.75, M("MULTIPLY", n1, 0.4)), clamp=True)
+    scuff = M("MULTIPLY", S(M("ADD", M("MULTIPLY", n2, 0.6), M("MULTIPLY", n3, 0.55)), 0.7, 1.1), 0.05)
     col = nb.mix(M("MULTIPLY", M("MAXIMUM", w, scuff), crest), col, lin(worn))
-    v = S(M("MULTIPLY", rel, -1.0), 0.1, 2.4)
-    ao = nb.node("ShaderNodeAmbientOcclusion", samples=8, inside=False, only_local=False, inputs={"Distance": 0.018}).outputs["AO"]
+    v = S(M("MULTIPLY", rel, -1.0), 0.15, 1.5)
+    ao = nb.node("ShaderNodeAmbientOcclusion", samples=8, inside=False, only_local=False, inputs={"Distance": 0.010}).outputs["AO"]
     v = M("ADD", M("MULTIPLY", v, 0.85), M("MULTIPLY", S(M("SUBTRACT", 1.0, ao), 0.18, 0.7), 0.8), clamp=True)
-    col = nb.mix(M("MULTIPLY", v, 0.52), col, lin(dirt))
+    col = nb.mix(M("MULTIPLY", v, 0.72), col, lin(dirt))
     # a net of fine creases, sharp, the way worn cloth holds them: a dark line and a lit lip
     cr = crumple(nb, uv)
     col = nb.mix(M("MULTIPLY", cr[0], 0.55), col, lin(dirt))
@@ -65,6 +65,9 @@ def sleeve(mat, albedo="#201f20", worn="#645e58", dirt="#060506", rough=0.78, cr
     # seams: a pressed groove, the lap's pale rubbed lip on one side, two rows of stitches
     d = M("ABSOLUTE", seam)
     groove = M("SUBTRACT", 1.0, S(d, 0.3, 1.3))
+    # the dirt he carries lies along the seams, brown, nowhere else
+    near = M("MULTIPLY", M("SUBTRACT", 1.0, S(d, 1.5, 13.0)), S(M("ADD", n2, M("MULTIPLY", n3, 0.7)), -0.3, 0.7))
+    col = nb.mix(M("MULTIPLY", near, 0.30), col, lin("#4a3c2e"))
     lip = M("MULTIPLY", S(seam, 0.4, 1.2), M("SUBTRACT", 1.0, S(seam, 1.6, 3.2)))
     lip = M("MULTIPLY", lip, S(M("ADD", n2, M("MULTIPLY", n3, 0.6)), -0.9, 0.4))
     dash = S(M("ABSOLUTE", M("SUBTRACT", M("FRACT", M("DIVIDE", al, 3.6)), 0.5)), 0.12, 0.2)
