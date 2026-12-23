@@ -484,9 +484,9 @@ def lights():
     # broad fill, thin rims from behind. The big frontal key and the 3 m cool panel before it lit his shadow side twice too bright.
     # solved again once every part had its own paint (2026-12-22, 23 patches): the single key from far right left his right leg in
     # his own gear's shade and hit the inside of the left one square on, so it is now three small ones, one of them low
-    area("Key", (-2.70, -1.50, 2.75), (0, 0, 1.20), (1.6, 1.6), 69, (1.0, .90, .78), spread=110)
-    area("KeyHigh", (-2.20, -1.90, 3.30), (0, 0, 1.20), (1.6, 1.6), 63, (1.0, .90, .78), spread=110)
-    area("KeyLow", (-2.10, -2.60, 1.70), (0, 0, .75), (1.4, 1.4), 40, (1.0, .90, .78), spread=100)
+    area("Key", (-2.70, -1.50, 2.75), (0, 0, 1.20), (1.6, 1.6), 98, (1.0, .90, .78), spread=110)
+    area("KeyHigh", (-2.20, -1.90, 3.30), (0, 0, 1.20), (1.6, 1.6), 92, (1.0, .90, .78), spread=110)
+    area("KeyLow", (-2.10, -2.60, 1.70), (0, 0, .75), (1.4, 1.4), 58, (1.0, .90, .78), spread=100)
     area("Cool", (3.40, -1.05, 3.05), (0, 0, 1.15), (3, 3), 118, (.62, .81, 1.0), spread=130)
     area("CheekCool", (1.75, -2.45, 2.25), (.06, -.10, 1.50), (1.4, 1.4), 58, (.62, .81, 1.0), spread=50)
     area("Fill", (.70, -3.60, .90), (-.05, -.10, 1.60), (1.75, 1.75), 20, (.86, .93, 1.0), spread=120)
