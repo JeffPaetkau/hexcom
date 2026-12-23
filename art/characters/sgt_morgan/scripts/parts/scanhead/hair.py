@@ -15,7 +15,7 @@ if HERE not in sys.path:
 import ict
 NPZ = os.path.join(ict.WORK, "hair.npz")
 SEED = 7
-HP = dict(top_per_cm2=230, side_per_cm2=125, tuft_mm=6.4, len_top=(19, 34), len_side=(3.0, 13.0), lift=.95, curl=(14, 58),
+HP = dict(top_per_cm2=230, side_per_cm2=125, tuft_mm=6.4, len_top=(16, 29), len_side=(3.0, 13.0), lift=.95, curl=(14, 58),
           clump=.70, r_mm=.034, flyaway=.07)
 # the line on the profile picture between the clipped sides and the long top (picture pixels, front to back)
 LINE = [(500, 285), (560, 300), (640, 306), (760, 308), (880, 322), (980, 366), (1060, 430), (1110, 500)]
@@ -182,9 +182,10 @@ def make():
     front = ss(-18, 30, gp[:, 2] - (S[:9409, 2].max() - 62)) * gt      # the fringe over the forehead
     back_ = np.array([.50, .70, -.18]) + rng.normal(0, .26, (M, 3))      # the drawn fringe rises and sweeps to his left
     gd = unit(gd * (1 - .8 * front[:, None]) + back_ * (.8 * front[:, None]))
-    lift = HP["lift"] * (.8 + .4 * rng.random(M)) * (.14 + .86 * gt ** 1.6) * (1 + .55 * front)
+    lift = HP["lift"] * (.8 + .4 * rng.random(M)) * (.03 + .97 * gt ** 2.2) * (1 + .55 * front)
     GL = (HP["len_top"][0] + (HP["len_top"][1] - HP["len_top"][0]) * rng.random(M) ** 1.2) / scale
-    GL = GL * (.34 + .66 * gt) * (1 + .12 * front)
+    GL = GL * (1 + front * rng.normal(.04, .34, M)).clip(.45, 1.7)      # an uneven fringe: a few locks long, some short
+    GL = GL * (.24 + .76 * gt ** 1.3) * (1 + .12 * front)
     e0 = unit(gd + gn * lift[:, None])
     # each tuft curls over: about the axis across its run, tilted at random
     ax = unit(np.cross(gn, gd) + rng.normal(0, .38, (M, 3)))
@@ -275,7 +276,7 @@ def make():
     is_beard = (yf < -28) & (lf < .20) & (qf[:, 0] < 1) & (np.linalg.norm(pf - S[ict.LM68[62]], axis=1) > 0)
     lips = (np.abs(yf - (S[ict.LM68[62], 1] - ey)) < 9) & (xf_ < 27)
     is_beard &= ~lips
-    pk = np.where(is_brow, .62 * ss(.115, .05, lf), 0) + np.where(is_beard, .55 * ss(.21, .07, lf), 0)
+    pk = np.where(is_brow, .40 * ss(.115, .05, lf), 0) + np.where(is_beard, .40 * ss(.21, .07, lf), 0)
     kf_ = np.flatnonzero(rng.random(nf) < pk)
     pf, nfm, yf, lf, br = pf[kf_], nfm[kf_], yf[kf_], lf[kf_], is_brow[kf_]
     sf = np.where(pf[:, 0] >= 0, 1.0, -1.0); mir_ = np.c_[sf, np.ones((len(pf), 2))]
@@ -379,7 +380,7 @@ def build(coll, head, info, prefix="ScanHead", xf=lambda p: p):
         rad[:, -1] *= .3
         curves(prefix + ".Hair." + k.title(), coll, xf(Z[k]), rad, m, Z["col_" + k])
     m = material("Head.Mat.Hair.Fuzz", 1.0)
-    r_ = np.where(Z["fuzz_brow"], .036, .034)[:, None] * np.array([[1.0, .95, .8, .55, .15]])
+    r_ = np.where(Z["fuzz_brow"], .029, .028)[:, None] * np.array([[1.0, .95, .8, .55, .15]])
     curves(prefix + ".Fuzz", coll, xf(Z["fuzz"]), r_, m, Z["col_fuzz"])
     import scene as SC
     lm = SC.mat_simple("Lash", SC.lin("#1a120d"), .45)

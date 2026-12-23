@@ -116,6 +116,10 @@ def main():
             # the source pictures' frown lines between the brows, eased in colour here and in relief below
             calm = np.exp(-((pos[..., 0] / 13) ** 2 + ((pos[..., 1] - ey - 21) / 15) ** 2))
             out = out * (1 - .65 * calm[..., None]) + cv2.GaussianBlur(out, (0, 0), S / 110) * .65 * calm[..., None]
+            # brows and moustache a shade lighter and broken up: solid dark bars in the still
+            bar = np.clip((.115 - lo) / .06, 0, 1) * np.exp(-((py - 15) / 11) ** 2) * (px < 60) + np.clip((.13 - lo) / .07, 0, 1) * np.exp(-((py + 48) / 9) ** 2) * (px < 34)
+            bar = cv2.GaussianBlur(bar.astype(np.float32), (0, 0), S / 700)[..., None]
+            out = out * (1 + .55 * bar)
         out = out * (TONE * (1 - hairy[..., None]) + np.float32([.8, .76, .72]) * hairy[..., None])
         # the clipped sides: the pictures' flat light leaves hair and scalp there twice as bright as the drawing's (measured in the
         # hangar still, 2026-12-22), so he read as blond at the temples
