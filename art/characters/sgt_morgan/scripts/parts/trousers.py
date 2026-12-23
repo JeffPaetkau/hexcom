@@ -61,7 +61,7 @@ POCKETS = {
     # round 10 (m28): the pocket's top stood 28 mm above round 10's smaller knee cap (cap 132 x 176, centre 12 below
     # the joint) as a plain black band; now 6 mm above the cap's top, the bottom where it was (the drawn dark rim
     # under the cap)
-    "Knee": {"theta": 0.0, "dz": -14.0, "w": 80.0, "h": 96.0, "depth": 17.0, "edge": 38.0, "mat": "knee"},
+    "Knee": {"theta": 0.0, "dz": -42.0, "w": 80.0, "h": 84.0, "depth": 17.0, "edge": 38.0, "mat": "knee"},
     "Cargo": {"theta": 68.0, "z": 792.0, "w": 100.0, "h": 95.0, "depth": 8.0, "edge": 7.0, "tilt": -6.0},
     "CargoFlap": {"theta": 68.0, "z": 866.0, "w": 106.0, "h": 36.0, "depth": 12.0, "edge": 4.0, "tilt": -6.0},
     # round 15: the drawn calf pocket is a long narrow strip down the outside (hero x 935-957, y 668-752), not a pillow
@@ -626,7 +626,7 @@ def drape10(V, F, E, bd, bvh0, boots):
 # Round 15 (2026-12-22, trousers.md section 12): the folds authored one by one (trousers_folds.FOLDS) on the cut, instead of
 # the solver's. The cut is a snug envelope (the drawing's outline through its notches): the tube hugs the boot at `gap`,
 # the hem plane at z_back / z_front; the mesh is `cell` mm, halved below `fine_below`, where the rolls are.
-FORM = {"gap": 6.0, "flare": 12.0, "z_back": 143.0, "z_front": 169.0, "cell": 6.0, "fine_below": 625.0, "clear_skin": 3.5,
+FORM = {"gap": 6.0, "flare": 12.0, "z_back": 138.0, "z_front": 159.0, "cell": 6.0, "fine_below": 1200.0, "clear_skin": 3.5,
         "clear_boot": 2.0, "sleeve_step": 4.0, "strap_press": 0.12, "strap_puff": 3.5}
 
 
@@ -777,10 +777,14 @@ def seams15(Vb, V, F, coll, mats):
             P, U = of.line(on, sl, pts)
             strips.append(of.ribbon(P, U, w, h))
             thread += [of.stitches(P, U, o, h - 0.25) for o in rows]
-        for k, w in (("low", 7.0), ("top", 6.0)):
+        for k, w, h in (("low", 5.5, 1.5), ("top", 8.0, 2.2)):
             P, U = of.line(on, leg, TF.SLEEVE[leg][k], straight=k == "low")
-            strips.append(of.ribbon(P, U, w, 1.7 if k == "low" else 1.4))
-            thread.append(of.stitches(P, U, 0.0, 1.5 if k == "low" else 1.2))
+            strips.append(of.ribbon(P, U, w, h))
+            thread += [of.stitches(P, U, o, h - 0.2) for o in ((0.0,) if k == "low" else (-3.2, 3.2))]
+        cap = min(strap_heights()[leg]) - 22.0                    # the band's bound upper edge, just under the lowest strap
+        P, U = of.line(on, leg, [(th, cap) for th in range(-84, 85, 12)])
+        strips.append(of.ribbon(P, U, 5.0, 1.6))
+        thread.append(of.stitches(P, U, 0.0, 1.6))
         # the hem: two rows of stitching 16 and 20 mm above the edge, all round
         co, no = hem_plane()
         zs = lambda th: hem_z(leg, th) + 15.0   # noqa: E731
@@ -791,11 +795,47 @@ def seams15(Vb, V, F, coll, mats):
             ob = C.mesh_object(f"Trousers.{leg}.{nm}", a, f, coll, mat=mat)
             ob["sgt_clay"] = (0.52, 0.48, 0.42) if nm == "Seams" else (0.3, 0.3, 0.3)
             made.append((ob, v))
+        v, a, f = studs18(of, on, leg)
+        ob = C.mesh_object(f"Trousers.{leg}.Studs", a, f, coll, mat=mats["camo"])
+        ob["sgt_clay"] = (0.7, 0.7, 0.7)
+        made.append((ob, v))
         v, a, f = tab15(of, on, leg)
         ob = C.mesh_object(f"Trousers.{leg}.Tab", a, f, coll, mat=mats["camo"])
         ob["sgt_clay"] = (0.52, 0.48, 0.42)
         made.append((ob, v))
     return made
+
+
+def studs18(of, on, leg):
+    """The bands' studs (TF.STUDS): low domes 7 mm across. Returns (V, V on the cut, F)."""
+    top = np.array(TF.SLEEVE[leg]["top"], float)
+    top = top[np.argsort(top[:, 0])]
+    V, A, F = [], [], []
+    for th, up in TF.STUDS[leg]:
+        r = on(leg, th, float(np.interp(th, top[:, 0], top[:, 1])) + up)
+        if r is None:
+            continue
+        a, b, n = (x[0] for x in of.carry([r[0]]))
+        e1 = np.cross(n, [0.0, 0.0, 1.0])
+        e1 /= np.linalg.norm(e1)
+        e2 = np.cross(n, e1)
+        i0 = len(V)
+        for rad, h in ((3.6, -0.6), (3.4, 0.9), (2.4, 1.9), (0.9, 2.3)):
+            for q in range(10):
+                t = 2 * math.pi * q / 10
+                V.append(b + (e1 * math.cos(t) + e2 * math.sin(t)) * rad + n * h)
+                A.append(a)
+        for k in range(3):
+            for q in range(10):
+                w = (q + 1) % 10
+                F.append((i0 + k * 10 + q, i0 + k * 10 + w, i0 + k * 10 + 10 + w, i0 + k * 10 + 10 + q))
+        F.append(tuple(i0 + 30 + q for q in range(10)))
+    V, A = np.array(V), np.array(A)
+    c = V[:40].mean(0)
+    f = F[12]
+    if np.cross(V[f[1]] - V[f[0]], V[f[3]] - V[f[0]]) @ (V[f[0]] - c) < 0:
+        F = [tuple(reversed(q)) for q in F]
+    return V, A, F
 
 
 def tab15(of, on, leg):
@@ -809,8 +849,8 @@ def tab15(of, on, leg):
         v = j / nv
         for i in range(nu + 1):
             u = 2.0 * i / nu - 1.0
-            th = t["theta"] + u * t["half"] * (1.0 + 0.10 * v * t["flare"])
-            z = t["top"] + (t["bottom"] - t["top"]) * v + 2.2 * u * v * t["skew"] + 1.5 * math.sin(3.1 * u + 1.0) * v
+            th = t["theta"] + u * t["half"] * (1.0 + 0.10 * (v - 0.4) * t["flare"])
+            z = t["top"] + (t["bottom"] - t["top"]) * v + 2.2 * u * v * t["skew"] + 3.5 * (1.0 - u * u) * (1.0 - v) + 1.5 * math.sin(3.1 * u + 1.0) * v
             r = on(leg, th, max(z, lo))
             q, n = r
             n = np.array([n[0], n[1], 0.0]) / max(np.hypot(n[0], n[1]), 1e-6)
@@ -890,6 +930,15 @@ def build15(body, rig, folds=True):
     V = C.smooth_field(V, E, iters=40, lam=0.5, pin=(np.abs(V[:, 2] - step) > 34.0) | (V[:, 1] < -10.0))
     V = C.push_out(V, bvh0, 4.0)
     C.say(TAG, f"cut: {len(V)} verts, {len(F)} faces, cell {h} mm, halved below z {FORM['fine_below']:.0f}")
+    # the front of the crotch: the cut follows the legs apart and leaves a hollow the drawing has not; cloth bridges it
+    n0 = C.smooth_field(C.vertex_normals(V, F), E, iters=4, lam=0.5)
+    front = (np.abs(V[:, 0]) < 105.0) & (V[:, 1] < 0.0) & (V[:, 2] > 878.0) & (V[:, 2] < 985.0) & (n0[:, 1] < -0.35)
+    W = C.convexify_along(V, front, (0.0, 0.0, 0.0), (0.0, 0.0, 1.0), slab=6.0, k=0.9)
+    k_ = front * smoothstep(882.0, 932.0, V[:, 2]) * (1.0 - smoothstep(945.0, 985.0, V[:, 2])) * (1.0 - smoothstep(70.0, 105.0, np.abs(V[:, 0])))
+    V = V + (W - V) * k_[:, None]
+    near = (np.abs(V[:, 0]) < 112.0) & (V[:, 1] < 10.0) & (V[:, 2] > 866.0) & (V[:, 2] < 990.0)
+    V = C.smooth_field(V, E, iters=60, lam=0.5, pin=~near)
+    V = C.push_out(V, bvh0, 4.0)
     Vb = V.copy()
     if folds:
         # the knee sleeve lies under the shell: the shin and thigh cloth end over it (a 4 mm step)
@@ -908,7 +957,18 @@ def build15(body, rig, folds=True):
         D = D + D2 + TF.crumple(V, N)
         D = under_straps(V, D, N)
         V = V + D
-        V = C.taubin(V, E, iters=3, lam=0.4, mu=-0.42)
+        V = C.taubin(V, E, iters=1, lam=0.35, mu=-0.36)
+        # the hem hangs unevenly and turns in at its edge
+        co, no = hem_plane()
+        up = np.maximum((V - np.array(co)) @ np.array(no), 0.0)
+        w_ = np.where(V[:, 2] < 260.0, 1.0 - smoothstep(0.0, 30.0, up), 0.0)
+        th_, sd_ = leg_frame_of(V)
+        dip = TF.value_noise(np.column_stack([th_ * 1.3, sd_ * 400.0, np.zeros(len(V))]), 34.0, 91)
+        V[:, 2] += w_ * (7.5 * dip - 3.0)
+        for s_, sg_ in (("L", 1.0), ("R", -1.0)):
+            m_ = (w_ > 0) & (sd_ == sg_)
+            d_ = V[m_, :2] - axis_xy(s_, 170.0)
+            V[m_, :2] -= d_ / np.maximum(np.linalg.norm(d_, axis=1), 1e-9)[:, None] * (6.0 * w_[m_] ** 3)[:, None]
         Vq, Fq = boots.mesh()
         V = C.push_out(V, C.bvh_from(Vq, Fq), FORM["clear_boot"])
         V = C.push_out(V, bvh0, FORM["clear_skin"])
@@ -1105,9 +1165,10 @@ def main():
         C.bind(o, body, rig)
         if o in [ob] + pk or o.name.endswith(".Tab"):
             C.solidify(o, 1.5 if o is ob else 1.2, inward=True)
-            C.subsurf(o, 1)
+            if o is not ob or Vb is V:      # round 18: the shell is 3 mm all over; subdividing it only rounded the creases
+                C.subsurf(o, 1)
     Vr = np.array([tuple(v.co) for v in ob.data.vertices]) * 1000.0
-    smooth_k = 2 if Vb is not V else 1                 # round 15's 6 mm cells (8 before) spread less per pass
+    smooth_k = 8 if Vb is not V else 1                 # round 18: 3 mm cells spread a quarter as far per pass as 8 mm ones did twice over; at 2 the crotch creased into a flap
     # the seat, and (round 9) the gusset between the legs, which takes both thighs' mean motion
     smooth_weights(ob, (Vr[:, 2] > 860.0) | ((Vr[:, 2] > 740.0) & (np.abs(Vr[:, 0]) < 70.0)), iters=smooth_k * 14)
     # round 10 (m19, m32): 26 more passes over the seat behind only, so its cloth takes the pelvis's and both thighs' mean

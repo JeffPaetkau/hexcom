@@ -15,14 +15,15 @@ import trousers_folds as TF
 # Levels and hues are measured on patches of the hangar still against the drawing (trousers.md sections 13 and 14): under the
 # warm lamps the cloth must be painted all but neutral to read as the drawing's charcoal-brown, and the tan only just warm.
 # `left` is the one difference between the legs.
-PAINT = {"black": (.0112, .0102, .0093), "brown": (.0250, .0218, .0180), "grey": (.043, .0385, .0325),
-         "tan": (.120, .1055, .0885), "band": (.183, .151, .121), "worn": (.074, .065, .053), "bind": (.142, .117, .091),
-         "mud": (.054, .046, .037), "patch_mm": 118.0, "grey_from": 0.30, "crease": 0.52, "crest": 0.56, "panel": 0.90,
-         "band_mix": 0.96, "dirt": 0.60, "left": 0.86, "gain": 1.0,
+PAINT = {"black": (.0125, .0118, .0112), "brown": (.0215, .0196, .0174), "grey": (.040, .0368, .0325),
+         "tan": (.092, .0785, .064), "band": (.255, .203, .148), "worn": (.092, .082, .068), "bind": (.150, .122, .090),
+         "mud": (.052, .045, .037), "stud": (.19, .165, .13), "patch_mm": 118.0, "grey_from": 0.29, "crease": 0.62, "crest": 0.62,
+         "panel": 0.92, "band_mix": 0.96, "left": 0.92, "gain": 1.0, "thigh": {"R": 1.75, "L": 1.55}, "strap": {"R": 712.0, "L": 662.0},
          # the cloth between two seams is its own piece, cut and faded apart: (inner, front, outer, back) gain and tint (r, b)
-         "pieces": {"R": ((2.0, 0.92, 1.06), (1.0, 1.0, 1.0), (1.35, 1.03, 0.97), (0.9, 1.0, 1.0)),
-                    "L": ((0.68, 0.93, 1.10), (1.0, 1.0, 1.0), (2.5, 0.80, 1.32), (0.9, 1.0, 1.0))},
-         "rough": 0.96, "rough_worn": 0.88, "spec": 0.16, "slub": 0.22, "fray": 0.45, "bump": 1.9}
+         "pieces": {"R": ((2.00, 0.97, 1.02), (1.0, 1.0, 1.0), (1.55, 1.02, 0.97), (0.9, 1.0, 1.0)),
+                    "L": ((1.90, 0.97, 1.03), (1.0, 1.0, 1.0), (1.75, 0.92, 1.10), (0.9, 1.0, 1.0))},
+         "bands": {"R": 1.15, "L": 1.0},          # the right one stands in the leg rig's shadow; no leg is painted over 15 % apart
+         "rough": 0.94, "rough_worn": 0.80, "spec": 0.20, "slub": 0.16, "fray": 0.5, "bump": 1.0}
 
 
 def ss(a, b, x):
@@ -36,56 +37,69 @@ def colours(ob, frame):
     V = np.array([tuple(v.co) for v in ob.data.vertices]) * 1000.0
     z = V[:, 2]
     th, leg = frame(V)
-    vn = TF.value_noise
-    c = {k: np.array(P[k]) for k in ("black", "brown", "grey", "tan", "band", "worn", "bind", "mud")}
-    mix = lambda A, B, m: A * (1 - m[:, None]) + B * m[:, None]   # noqa: E731
-    # the print: broad patches with torn edges, leaning, brown on black, a few tan-grey ones over both
+    A3 = np.array([[0.36, 0.48, -0.80], [-0.80, 0.60, 0.0], [0.48, 0.64, 0.60]])       # off the axes: the lattice drew square patches
+
+    def vn(X, w, seed):
+        Y = X @ A3
+        return 0.72 * TF.value_noise(Y, w, seed) + 0.40 * TF.value_noise(Y[:, [1, 2, 0]] + 31.0, w * 0.53, seed + 500)
+    c = {k: np.array(P[k]) for k in ("black", "brown", "grey", "tan", "band", "worn", "bind", "mud", "stud")}
+    mix = lambda A, B, m: A * (1 - np.asarray(m)[:, None]) + B * np.asarray(m)[:, None]   # noqa: E731
+    side = np.where(leg > 0, "L", "R")
+    if ob.name.endswith(".Studs"):
+        return np.column_stack([np.repeat(c["stud"][None], len(V), 0) * (0.8 + 0.5 * ss(-0.5, 0.5, vn(V, 5.0, 81)))[:, None], np.full(len(V), 0.9)])
+    # the print: broad patches with fairly hard edges and little between them in value: no clouds
     q = V + 24.0 * np.column_stack([vn(V, 70.0, 51), vn(V, 70.0, 52), vn(V, 70.0, 53)])
     q = q * np.array([1.0, 1.0, 1.5]) + np.array([0.35, 0.0, 0.0]) * z[:, None]
-    e = 0.30 * vn(V, 17.0, 54)
+    e = 0.10 * vn(V, 6.0, 54)
     a = vn(q, P["patch_mm"], 55) + 0.45 * vn(q, P["patch_mm"] / 2.4, 56) + e
     b = vn(q + 300.0, P["patch_mm"] * 0.8, 57) + 0.4 * vn(q, P["patch_mm"] / 3.0, 58) + e
     col = np.repeat(c["black"][None], len(V), 0)
-    col = mix(col, c["brown"], ss(-0.10, 0.04, a))
-    col = mix(col, c["grey"], 0.85 * ss(P["grey_from"], P["grey_from"] + 0.12, b))
-    # the pieces between the seams, each a shade of its own
+    col = mix(col, c["brown"], ss(-0.05, 0.02, a))
+    col = mix(col, c["grey"], 0.8 * ss(P["grey_from"], P["grey_from"] + 0.06, b))
+    # the thighs' lamps are dimmer than the shins'; the pieces between the seams are each a shade of their own
+    up = ss(690.0, 740.0, z)
+    for lg, sg in (("L", 1.0), ("R", -1.0)):
+        col = col * np.where(leg == sg, 1.0 + (P["thigh"][lg] - 1.0) * up, 1.0)[:, None]
     below = 1 - ss(396.0, 470.0, z)
     for lg, sg in (("L", 1.0), ("R", -1.0)):
         inn, fro, out, bac = P["pieces"][lg]
         for (g, r_, b_), m in ((inn, (th > -101) & (th <= -15)), (out, (th > 37) & (th <= 115)), (bac, (th > 115) | (th <= -101))):
-            k = m * (leg == sg) * (0.35 + 0.65 * below)
+            k = m * (leg == sg) * below
             col = col * (1 + (np.array([g * r_, g, g * b_]) - 1)[None] * k[:, None])
-    # the worn tan cloth: the shin's front panel, and the band of the thigh above the pad
-    dirt = 1.0 - P["dirt"] * ss(-0.05, 0.55, vn(V, 38.0, 61) + 0.5 * vn(V, 13.0, 62))
-    spots = 1.0 - 0.55 * ss(0.45, 0.62, vn(V, 9.0, 63))
-    panel = ss(-19.0, -14.0, th) * (1 - ss(34.0, 39.0, th)) * (1 - ss(392.0, 402.0, z))
-    band = ss(590.0, 608.0, z) * (1 - ss(700.0, 716.0, z)) * ss(-112.0, -78.0, th) * (1 - ss(80.0, 112.0, th))
-    col = mix(col, c["tan"] * (dirt * spots)[:, None], P["panel"] * panel * (0.7 + 0.3 * ss(-0.4, 0.3, a)))
-    col = mix(col, c["band"] * (dirt * spots)[:, None], P["band_mix"] * band * (0.75 + 0.25 * ss(-0.4, 0.2, a)))
-    shine = np.zeros(len(V))
+    # the worn tan cloth: the shin's front panel, and the band between the lowest strap and the knee sleeve
+    flecks = (1.0 - 0.45 * ss(0.40, 0.52, vn(V, 6.5, 63) + 0.45 * vn(V, 34.0, 62))) * (1.0 - 0.22 * ss(-0.05, 0.4, vn(V, 52.0, 65)))
+    panel = ss(-17.0, -14.5, th) * (1 - ss(35.0, 37.5, th)) * (1 - ss(388.0, 396.0, z))
+    top = np.where(leg > 0, P["strap"]["L"], P["strap"]["R"])
+    band = (z > 540.0) * (1 - ss(-4.0, 4.0, z - top)) * ss(-112.0, -66.0, th) * (1 - ss(84.0, 112.0, th))
+    col = mix(col, c["tan"] * (flecks * (0.82 + 0.34 * ss(-0.35, 0.35, a)))[:, None], P["panel"] * panel)
+    edge = np.where(leg > 0, TF.in_sleeve("L", th, z), TF.in_sleeve("R", th, z))
+    soot = 1.0 - 0.45 * np.exp(-np.maximum(-edge - 5.0, 0.0) / 13.0) - 0.25 * ss(-30.0, -75.0, th)
+    col = mix(col, c["band"] * (np.where(leg > 0, P["bands"]["L"], P["bands"]["R"]) * soot * flecks * (0.68 + 0.50 * ss(-0.30, 0.30, a)))[:, None], P["band_mix"] * band)
+    wear = np.zeros(len(V))
     if ob.name.endswith((".Seams", ".Tab")):
-        # seams sit a little paler than the cloth; the knee sleeve's binding and the tab are worn tan
-        side = "L" if ".L." in ob.name else "R"
-        col = mix(col, c["worn"], 0.10 + 0.22 * ss(-0.2, 0.5, vn(V, 21.0, 64)))
+        lg = "L" if ".L." in ob.name else "R"
+        near = np.abs(TF.in_sleeve(lg, th, z)) < 8.0
+        cap = np.abs(z - (P["strap"][lg] - 22.0)) < 6.0
+        bound = near | (cap & (np.abs(th) < 90.0))
         if ob.name.endswith(".Seams"):
-            col = mix(col, c["bind"] * dirt[:, None], 0.8 * ((np.abs(TF.in_sleeve(side, th, z)) < 7.0) & (z < 480.0)))
+            col = mix(col * 1.25, c["bind"] * (0.75 + 0.5 * ss(-0.3, 0.3, vn(V, 14.0, 64)))[:, None], 0.62 * bound)
+            wear = np.where(bound, 0.8, 0.4)
         else:
-            col = mix(col, c["tan"] * (dirt ** 1.3 * spots)[:, None], np.full(len(V), 0.7))
+            col = c["tan"][None] * (0.62 * flecks * (0.75 + 0.35 * ss(-0.4, 0.4, vn(V, 19.0, 66))))[:, None]
     if not ob.name.endswith(".Seams"):
         E = np.array([tuple(q_.vertices) for q_ in ob.data.edges], int)
         F = [tuple(p.vertices) for p in ob.data.polygons]
         N = C.vertex_normals(V, F)
         lift = lambda it: ((V - C.smooth_field(V, E, iters=it, lam=0.5)) * N).sum(1)   # noqa: E731
-        big, fine = C.smooth_field(lift(40)[:, None], E, iters=2, lam=0.5)[:, 0], lift(6)
-        col = col * (1.0 - P["crease"] * (1 - ss(-1.6, 0.4, big)))[:, None]
-        wear = 0.35 + 0.65 * ss(-0.35, 0.45, vn(V, 31.0, 35))
-        crest = ss(0.7, 2.4, big) * wear
-        thin = ss(0.10, 0.34, fine) * wear
-        col = mix(col, np.maximum(c["worn"], col * 1.35), np.clip(P["crest"] * np.maximum(crest, thin), 0, 1))
-        shine = np.clip(thin * 0.8 + crest * 0.45, 0, 1)
-    # dirt: dried mud toward the hems, thrown up in splashes, and the dark line that gathers along each seam
-    low = (1 - ss(165.0, 330.0, z)) * ss(-0.35, 0.35, vn(V, 44.0, 71) + 0.6 * vn(V, 12.0, 72) + 0.5 * (1 - ss(165.0, 230.0, z)))
-    col = mix(col, c["mud"] * (0.7 + 0.5 * ss(-0.3, 0.4, vn(V, 17.0, 73)))[:, None], 0.62 * low)
+        big, fine = C.smooth_field(lift(40)[:, None], E, iters=1, lam=0.5)[:, 0], lift(5)
+        # dark in the hollows, pale on the thin crests only: a line, not a cloud
+        col = col * (1.0 - P["crease"] * (1 - ss(-1.7, -0.2, big)))[:, None] * (1.0 - 0.45 * (1 - ss(-0.42, -0.10, fine)))[:, None]
+        thin = ss(0.16, 0.42, fine) * (0.4 + 0.6 * ss(-0.3, 0.2, vn(V, 26.0, 35)))
+        col = mix(col, np.maximum(c["worn"], col * 1.45), np.clip(P["crest"] * thin, 0, 1))
+        wear = np.maximum(wear, thin)
+    # dirt where dirt gathers: along the seams, under the bindings, and as dried mud at the hem
+    low = (1 - ss(150.0, 235.0, z)) * ss(-0.15, 0.10, vn(V, 21.0, 71) + 0.5 * vn(V, 8.0, 72) + 0.45 * (1 - ss(150.0, 205.0, z)))
+    col = mix(col, c["mud"], 0.55 * low)
     if ob.name.endswith(".Shell"):
         near = np.zeros(len(V))
         for sl, pts, w_, _h, _r in TF.SEAMS:
@@ -95,24 +109,27 @@ def colours(ob, frame):
             t_ = np.interp(z, q_[:, 1], q_[:, 0])
             on = (leg == (1.0 if sl == "L" else -1.0)) & (z > q_[0, 1]) & (z < q_[-1, 1])
             d_ = np.abs((th - t_ + 180.0) % 360.0 - 180.0) * 1.3
-            near = np.maximum(near, on * np.exp(-((d_ - w_ * 0.5) / 5.0) ** 2))
-        col = col * (1 - 0.55 * near * (0.6 + 0.4 * ss(-0.4, 0.4, vn(V, 26.0, 74))))[:, None]
-        # the black slot round the hem's front tab: over it, beside it and under its lower edge
+            near = np.maximum(near, on * np.exp(-(np.maximum(d_ - w_ * 0.5, 0.0) / 6.0) ** 2))
+        for lg, sg in (("L", 1.0), ("R", -1.0)):
+            m = (leg == sg) & (z > 340.0) & (z < 640.0)
+            d_ = np.where(m, -TF.in_sleeve(lg, th, z), 99.0)
+            near = np.maximum(near, np.exp(-(np.maximum(d_ - 4.0, 0.0) / 8.0) ** 2) * m * (d_ > -2.0))
+            near = np.maximum(near, 0.8 * np.exp(-(np.maximum(P["strap"][lg] - 26.0 - z, 0.0) / 5.0) ** 2) * (leg == sg) * (z < P["strap"][lg] - 20.0) * (z > 560.0))
+        col = col * (1 - 0.62 * near * (0.65 + 0.35 * ss(-0.3, 0.3, vn(V, 15.0, 74))))[:, None]
+        # the black slot over the hem's front tab and beside it
         for lg, sg in (("L", 1.0), ("R", -1.0)):
             t = TF.TABS[lg]
             du = np.abs(th - t["theta"]) - t["half"]
-            hole = (leg == sg) * (1 - ss(2.0, 9.0, du)) * (1 - ss(t["top"] + 11.0, t["top"] + 17.0, z))
+            hole = (leg == sg) * (1 - ss(2.0, 7.0, du)) * (1 - ss(t["top"] + 5.0, t["top"] + 10.0, z))
             col = col * (1 - 0.9 * hole)[:, None]
     if ob.name.endswith(".Tab"):
         lg = "L" if ".L." in ob.name else "R"
         t = TF.TABS[lg]
-        rim = np.maximum(ss(t["top"] - 7.0, t["top"] - 1.0, z), ss(t["half"] - 5.0, t["half"] - 1.0, np.abs(th - t["theta"])))
-        col = mix(col, c["bind"], 0.6 * rim)
-        shine = np.maximum(shine, rim)
-    if ob.name.endswith(".Seams"):
-        shine = np.maximum(shine, 0.55)
+        rim = ss(t["top"] - 5.0, t["top"] - 1.0, z)
+        col = mix(col, c["bind"], 0.7 * rim)
+        wear = np.maximum(wear, rim)
     col = col * np.where(leg > 0, P["left"], 1.0)[:, None] * P["gain"]
-    return np.column_stack([col, shine])
+    return np.column_stack([col, np.clip(wear, 0, 1)])
 
 
 def write(ob, frame):
@@ -169,12 +186,12 @@ def shade(mat):
         return n.outputs[0]
     at = node("ShaderNodeAttribute", "Attr", attribute_name="cloth_paint")
     rest = node("ShaderNodeAttribute", "Rest", attribute_name="rest_pos").outputs["Vector"]
-    # slubs: thick threads running down and across the leg, long enough to show at two millimetres a pixel
-    warp, weft = noise("Warp", 4.6, (1.0, 1.0, 0.10), 1.0), noise("Weft", 5.2, (0.16, 0.16, 1.0), 1.0)
+    # slubs: short thick threads both ways, a grain at twice the picture's pixels, never long enough to smear
+    warp, weft = noise("Warp", 2.4, (1.0, 1.0, 0.22), 1.0), noise("Weft", 2.6, (0.26, 0.26, 1.0), 1.0)
     grain = noise("Grain", 1.5, detail=1.0)
     slub = math("ADD", math("ADD", warp, weft, "SlubA"), math("MULTIPLY", grain, 0.8, "GrainK"), "Slub")        # mean about 1.4
     f1 = math("MULTIPLY_ADD", math("ADD", slub, -1.4, "Slub0"), 2.4 * P["slub"], "SlubF", 1.0)
-    stain = math("MULTIPLY_ADD", noise("Stain", 15.0, detail=4.0), 1.5, "StainF", 0.25)
+    stain = math("MULTIPLY_ADD", noise("Stain", 9.0, detail=3.0), 0.5, "StainF", 0.75)
     ao = node("ShaderNodeAmbientOcclusion", "AO", samples=8)
     ao.inputs["Distance"].default_value = 0.014
     cav = math("MULTIPLY_ADD", ao.outputs["AO"], 0.8, "Cav", 0.2)
@@ -189,14 +206,12 @@ def shade(mat):
     L.new(fl, mx.inputs[0])
     L.new(sc.outputs[0], mx.inputs[6])
     mx.inputs[7].default_value = (.175, .150, .115, 1.0)
-    # creases: broken ridges at two sizes over the modelled folds, then the slubs themselves
-    ridge = math("MULTIPLY_ADD", noise("Crease", 34.0, (1.0, 1.0, 1.5), 2.0, dist=0.5), 2.0, "Cr0", -1.0)
-    ridge = math("SUBTRACT", 1.0, math("POWER", math("ABSOLUTE", ridge, 0.0, "Cr1"), 0.55, "Cr2"), "Cr3")
-    small = math("MULTIPLY_ADD", noise("Crease2", 15.0, (1.0, 1.0, 1.4), 1.0, dist=0.4), 2.0, "Cs0", -1.0)
-    small = math("SUBTRACT", 1.0, math("POWER", math("ABSOLUTE", small, 0.0, "Cs1"), 0.6, "Cs2"), "Cs3")
-    gate = ramp(noise("CreaseG", 60.0), 0.42, 0.58, "CrG")
-    h = math("ADD", math("MULTIPLY", math("MULTIPLY", ridge, gate, "Cr4"), 1.5, "Cr5"), math("MULTIPLY", small, 0.45, "Cs4"), "H0")
-    h = math("ADD", h, math("MULTIPLY", slub, 0.22, "SlubH"), "H1")
+    # creases: a few hard broken lines over the modelled folds, then the slubs
+    ridge = math("MULTIPLY_ADD", noise("Crease", 46.0, (1.0, 1.0, 1.7), 1.0, dist=0.6), 2.0, "Cr0", -1.0)
+    ridge = math("SUBTRACT", 1.0, math("MINIMUM", math("MULTIPLY", math("ABSOLUTE", ridge, 0.0, "Cr1"), 7.0, "Cr2"), 1.0, "Cr2b"), "Cr3")
+    gate = ramp(noise("CreaseG", 70.0), 0.48, 0.56, "CrG")
+    h = math("MULTIPLY", math("MULTIPLY", ridge, gate, "Cr4"), 0.25, "Cr5")
+    h = math("ADD", h, math("MULTIPLY", slub, 0.16, "SlubH"), "H1")
     bp = node("ShaderNodeBump", "Bump")
     bp.inputs["Strength"].default_value, bp.inputs["Distance"].default_value = 1.0, 0.001 * P["bump"]
     L.new(h, bp.inputs["Height"])

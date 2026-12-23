@@ -588,3 +588,54 @@ the lamps leave uneven are not told apart there. `renders/trousers/round17_ref_b
 5. The tab is a small flat flap; the drawn one is taller and tapers.
 6. The creases in the bump are finer than the drawing's few hard breaks.
 
+## 15. Round 18 (2026-12-22, evening): hard creases, the bands, looser hems, judged at 200 %
+
+Asked for: creases that are not "soft, leathery, blotchy and smeared", lighter thighs, hems that bunch over the boots, stiff
+worn bands with studs. Rendered and compared at 200 % (1 mm a pixel), where the earlier faults show and at 100 % did not.
+
+**Why it read as leather.** Four things, none of them the folds' placing:
+- *Noise.* 1-3 mm of crumple everywhere, some 200 small folds and a streaky bump melted into blotches. The drawing has clean
+  planes and a few hard breaks. The crumple is a fifth of what it was, the small folds about a third as many.
+- *The cross-section* (`crest`) was a bell curve. It is two flat flanks meeting in a narrow crest now, breaking sharply at the foot.
+- *The mesh.* 6 mm cells above the knee and a subdivision over it rounded every crease. 3 mm all over (161 000 vertices), the
+  shell not subdivided. **Weight smoothing goes by passes, not millimetres**: at the old count the finer mesh pinched the
+  crotch into a flap; `smooth_k` is 8 (2).
+- *Clouds in the paint.* Print edges are hard now, crest wear is a line, dirt lies only along seams, bindings and hems. The paint's
+  noise is turned off the axes: on them its lattice drew square "digital" patches.
+
+**Shape** (86 folds, the front ones new).
+- The crotch: the cut left a hollow between the legs that no fold could hide; its front is bridged above z 880 (`build15`).
+- The hems: a broad swell (`SWELL`) joins the last two rolls on the inside of the right leg and the outside of the left, as drawn,
+  where a notch used to cut off a separate cuff; the hem rolls are lumps with splits between them; the edge hangs unevenly and
+  turns in; it comes 10 mm lower in front. The tab narrows downward and stands open at the top.
+- The bands: the sleeve's upper edge is 22 mm lower and the V 12, with the pads; the knee pocket 28. Bound edges above and
+  below, studs (`STUDS`), one or two hard folds to the inside of each knee. Folds follow belt.py's straps as before.
+
+| Luminance, ours / drawing | `still_tr4` | still_17 |
+|---|---|---|
+| thigh, right / left | 1.09 / 1.11 | 0.95 / 0.72 |
+| inner shin, right / left | 0.88 / 0.79 | 0.64 / 0.81 |
+| front panel, right / left | 1.10 / 1.13 | 0.98 / 0.98 |
+| outer shin, left | 0.75 | 0.64 |
+| stack, right / left | 0.81 / 1.40 | 0.77 / 1.19 |
+| band, right / left | 0.43 / 0.88 | 0.67 / 1.30 |
+
+(The patches are my boxes, so the coordinator's thigh figures of 0.54 and 0.61 were taken elsewhere. The band boxes now lie partly
+on the armour's new pad, below.) Hue: red / green within 0.12 and blue / green within 0.07 of the drawing, but for the left leg's
+cold outside (0.96 against 1.26). Paint by leg, right over left, with
+`left` 0.92 counted: thighs 1.23, bands 1.25, inner shins 1.14, outer shins 0.96. The first two are over the 15 % asked for.
+
+**Landed** 19:30, `belt.py` run once after it (19:31): deepest overlap 6.3 mm, straps 2.9. Skin clearance 3.5 mm rest and posed,
+no vertex in the boots. `renders/trousers/round18_ref_before_after.png` (200 %): reference, still_17, still_tr4.
+
+### Still wrong
+1. **The armour's new ribbed pad over each knee cap hides the bands.** It landed while this was being built, to fill the bare grey
+   sleeve that the old trousers showed there. The band reaches down to the cap by itself now: on the left leg the pad covers
+   most of it, and its top edge stands off the cloth. It should go, or shrink to the drawn dark rim (about 6 px).
+2. The bands are flatter and cleaner than drawn: the studs hardly show, no tears or oil.
+3. The hems are looser and uneven but still stand as a sleeve over the shaft; the drawn cloth sags further out over the laces.
+4. The bindings of the V and the panels' seams are too even: piping rather than worn, frayed edges.
+5. The print is barely there on the shins; on the left front panel its patches still look a little square.
+6. The left leg's outside is not cold enough: light, not paint.
+7. For the game: 161 000 vertices.
+
