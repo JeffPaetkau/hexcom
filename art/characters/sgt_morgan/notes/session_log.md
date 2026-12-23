@@ -24,13 +24,16 @@ session must know. Take 1's log is `archive/v1/notes/session_log.md`.
   unlabelled pairs; use single reviews only for finding faults.**
 - **A lamp for one place must not reach another**: SleeveWarm at a 40 degree spread glared in his eye and cut hard shadows on his face.
   Look at the head at 200 % after every change of light.
-- **Four unlabelled pairs, four wins** (11 v 13, 13 v 15, 15 v 16, 16 v 17): each still clearly closer to the drawing than the one
-  before. What moved most: a relaxed brow (`RELAX` in place.py), ash-brown swept hair, one-shell guards, moulded knee caps 28 mm
-  lower, straps with metal rails. Fable was used twice, for single reviews; the pairs are Opus.
-- **When two reviewers want opposite things** (the right pauldron: more edge-on, then less), leave the part alone.
-- **Next**: sharper cloth creases (sleeves, trousers), wear on corners instead of outlines, hems over the boots, hair closer at the
-  temples with a broken hairline. Open for Jeff: the rifle at real size or as drawn; the left elbow, about 27 px too far in (pose).
-  The walk and the full Godot export wait for Jeff.
+- **Six unlabelled pairs, six wins** (11 v 13, 13 v 15, 15 v 16, 16 v 17, 17 v 18, 18 v 19); the last 9 points of 9. What moved most: a
+  relaxed brow (`RELAX` in place.py), ash-brown swept hair clipped flat at the sides, one-shell guards, moulded knee caps with tan
+  rims, straps with metal rails, matte trousers with hard creases. Fable was used twice, for single reviews; the pairs are Opus.
+- **What still separates still_19 from the drawing**, by the last reviewer's estimate: face and hair 30 %, the left arm's pose 20 %, cloth
+  from thigh to boot 20 %, light on the lower body 15 %, armour finish 10 %.
+- **When two reviewers want opposite things** (the right pauldron: more edge-on, then less), leave the part alone. **When several agree, still
+  measure**: "his face is too broad" was hair, not bone (scanhead/face_measure.py). A measuring box must move with its part: mine
+  missed the knee caps' 28 mm and had them painted too dark for a round.
+- **Next**: a feasibility test of the left elbow on copies (cache/r12elbow/); an edge light for the lower body; softer brows and hair that
+  blends into the sides. Open for Jeff: the rifle at real size or as drawn. The walk and the full Godot export wait for Jeff.
 
 ## 2026-11-16 — round 10's second pair, rounds 11 and 11b; stopped at about 21:45 while round 12 was building
 
