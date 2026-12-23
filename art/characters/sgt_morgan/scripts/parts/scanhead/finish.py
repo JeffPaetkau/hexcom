@@ -130,7 +130,7 @@ def main():
             L2 = np.log(np.maximum(cv2.GaussianBlur(tex @ np.float32([.2126, .7152, .0722]), (0, 0), 5 * k), 2e-3))
             fold = cv2.GaussianBlur(L2, (0, 0), 10 * k) - cv2.GaussianBlur(L2, (0, 0), 75 * k)
             bare_ = np.clip((np.exp(cv2.GaussianBlur(L2, (0, 0), 20 * k)) - .10) / .06, 0, 1)      # not brow, beard or hair
-            h = h + np.clip(fold, -.34, .18) * 1.5 * bare_
+            h = h + np.clip(fold, -.34, .18) * 1.05 * bare_
         h *= np.clip(cv2.GaussianBlur(w, (0, 0), 6 * k), 0, 1)
         cv2.imwrite(os.path.join(B.TEX, f"{name}_height.png"), (np.clip(.5 + h * (.8 if name == "face" else .4), 0, 1) * 65535).astype(np.uint16))
         prev.append(cv2.resize(s8(B.srgb(out)), (1300, 1300), interpolation=cv2.INTER_AREA))

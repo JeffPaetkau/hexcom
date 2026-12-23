@@ -18,7 +18,14 @@ session must know. Take 1's log is `archive/v1/notes/session_log.md`.
   strengths fitted to 17 patches of the reference. The key is small, warm and well round to his right.
 - **Left open**: the exporter hides the other parts while baking one, but neither the speed-up nor equal textures was
   confirmed (the comparison run was cut off); `shirt` and `armour` depend on `hero_pose.json` and assemble.py does not know it.
-- **Next**: scarf, shirt waist and armour paint; trousers; carrier value; then one blind review of the still.
+- **Evening: every part went round again for the still**, then two blind reviews (Fable, fresh each time). still_11: likeness 6.5, realism
+  5.5. still_13, after ten fixes: 6.5 and 5. **Absolute scores from different reviewers do not compare** (knee caps: "soft lumps", then
+  "low-poly"). An unlabelled side-by-side of the two (Opus) put still_13 closer on 11 of 12 points, boots equal. **Judge progress by
+  unlabelled pairs; use single reviews only for finding faults.**
+- **A lamp for one place must not reach another**: SleeveWarm at a 40 degree spread glared in his eye and cut hard shadows on his face.
+  Look at the head at 200 % after every change of light.
+- **Next**: scarf 10 px lower, right pauldron more edge-on with a bright rim, ship and shelves less black, floor streaks at the right,
+  clipped sides with visible hairs; then another pair. The walk and the full Godot export wait for Jeff.
 
 ## 2026-11-16 — round 10's second pair, rounds 11 and 11b; stopped at about 21:45 while round 12 was building
 

@@ -88,7 +88,7 @@ def mat_skin(tile):
     blot = n("ShaderNodeTexNoise", {"Vector": obj, "Scale": 170.0, "Detail": 5, "Roughness": .65}, noise_dimensions="3D").outputs[0]
     val = n.math("ADD", P["tone"], n.math("ADD", n.math("MULTIPLY", n.math("SUBTRACT", h, .5), .55), n.math("MULTIPLY", n.math("SUBTRACT", blot, .5), .20)))
     raw = col
-    col = n.mix(1.0, col, n("ShaderNodeCombineColor", {0: n.math("ADD", val, .03), 1: val, 2: val}).outputs[0], "MULTIPLY")
+    col = n.mix(1.0, col, n("ShaderNodeCombineColor", {0: n.math("SUBTRACT", val, .015), 1: val, 2: n.math("ADD", val, .045)}).outputs[0], "MULTIPLY")
     # hair and beard are rougher than skin and do not scatter
     bw = n("ShaderNodeRGBToBW", {0: raw}).outputs[0]
     dark = n("ShaderNodeMapRange", {0: bw, 1: .05, 2: .22, 3: 1.0, 4: 0.0}, clamp=True).outputs[0]

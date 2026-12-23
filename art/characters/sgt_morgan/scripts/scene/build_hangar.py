@@ -483,16 +483,16 @@ def lights():
     # broad fill, thin rims from behind. The big frontal key and the 3 m cool panel before it lit his shadow side twice too bright.
     # solved again once every part had its own paint (2026-12-22, 23 patches): the single key from far right left his right leg in
     # his own gear's shade and hit the inside of the left one square on, so it is now three small ones, one of them low
-    area("Key", (-2.70, -1.50, 2.75), (0, 0, 1.20), (.8, .8), 69, (1.0, .90, .78), spread=110)
-    area("KeyHigh", (-2.20, -1.90, 3.30), (0, 0, 1.20), (.6, .6), 63, (1.0, .90, .78), spread=110)
-    area("KeyLow", (-2.10, -2.60, 1.70), (0, 0, .75), (.8, .8), 40, (1.0, .90, .78), spread=100)
+    area("Key", (-2.70, -1.50, 2.75), (0, 0, 1.20), (1.6, 1.6), 69, (1.0, .90, .78), spread=110)
+    area("KeyHigh", (-2.20, -1.90, 3.30), (0, 0, 1.20), (1.6, 1.6), 63, (1.0, .90, .78), spread=110)
+    area("KeyLow", (-2.10, -2.60, 1.70), (0, 0, .75), (1.4, 1.4), 40, (1.0, .90, .78), spread=100)
     area("Cool", (3.40, -1.05, 3.05), (0, 0, 1.15), (3, 3), 118, (.62, .81, 1.0), spread=130)
-    area("CheekCool", (1.75, -2.45, 2.25), (.06, -.10, 1.50), (.8, .8), 58, (.62, .81, 1.0), spread=50)
-    area("Fill", (.70, -3.60, .90), (-.05, -.10, 1.60), (1.75, 1.75), 8, (.86, .93, 1.0), spread=120)
+    area("CheekCool", (1.75, -2.45, 2.25), (.06, -.10, 1.50), (1.4, 1.4), 58, (.62, .81, 1.0), spread=50)
+    area("Fill", (.70, -3.60, .90), (-.05, -.10, 1.60), (1.75, 1.75), 20, (.86, .93, 1.0), spread=120)
     area("RimCool", (2.6, 1.9, 2.9), (0, 0, 1.2), (1.0, 1.0), 105, (.62, .81, 1.0), spread=110)
     area("RimWarm", (-2.2, 2.2, 2.6), (0, 0, 1.1), (.8, .8), 18, (1.0, .80, .56), spread=110)
     # half way to a third solve (every part landed): two that reach only him, his shaded right sleeve and the cold edge of his left shin
-    area("SleeveWarm", (-2.30, -2.70, 1.90), (-.30, 0, 1.38), (.4, .4), 190, (1.0, .90, .78), spread=40, only_set="him")
+    area("SleeveWarm", (-2.30, -2.70, 1.90), (-.33, 0, 1.24), (.4, .4), 190, (1.0, .90, .78), spread=15, only_set="him")      # narrow: at 40 it reached his face, glared in his eye and cut hard shadows
     area("ShinCool", (1.70, -1.10, .75), (.22, 0, .38), (.5, .5), 36, (.62, .81, 1.0), spread=70, only_set="him")
     # a pair of work lamps on a stand, straight behind him and hidden by him: the broad warm sheen on the floor
     for n, (x, Yd, w, e) in enumerate(((652, 7.6, .20, 29), (742, 9.0, .26, 31), (812, 9.0, .28, 31), (892, 9.0, .20, 20), (1004, 9.0, .20, 12))):      # several narrow heads, so the pool breaks into streaks
