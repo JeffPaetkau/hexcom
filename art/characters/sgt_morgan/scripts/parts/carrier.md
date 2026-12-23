@@ -507,3 +507,13 @@ Judged only in the hangar still from the hero camera (`renders/scene/still_11.pn
 **Still wrong:** the wing under his left arm is still a plainer, rounder swelling than the drawn flat panel; the pouches'
 creases are mostly lost at this size; the strap adjusters lack the drawn bright rails and stand narrower; the panel lacks
 the drawn blue-grey scuffs at its corner; the pouch at his left flank is hidden by the arm, where the drawing shows part of it.
+
+## 17. 2026-12-22, fourth pass: a fresh reviewer on `still_15`
+
+Judged at 200 % in the still. Browner, darker cloth with visible top-stitching; blue-grey scuffs at the admin panel's corners
+(`scuff`, thin ragged layers); the side panel under his left arm made flat (`front_field`: each height is a straight line from
+strap to armhole that clears the body) and cut in two with a dark seam; strap runs 32 -> 28 wide (36 -> 32), bright rails only
+on the adjusters (`rail`), dark webbing between and below; two deep creases with a raised lip per flap in place of many shallow
+ones.
+**Still wrong:** the adjusters are half as wide as drawn and their webbing is darker than the drawn grey; the runs bow where
+they cross the plate's edge; the cables and hook at the pocket's left are simpler than drawn.

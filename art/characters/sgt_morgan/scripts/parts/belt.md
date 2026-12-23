@@ -416,3 +416,11 @@ latch; the leather is a narrow riveted strip.
 
 **Still wrong:** the right front hip cases are now a little dark and lack the drawn tan binding round the lid; the left stack
 stands about 6 px wider than drawn; the leather face is flatter than drawn; the cases' tops are rounder than the drawn boxes.
+
+## 17. 2026-12-22, fourth pass
+
+The leather hanger is a muted coyote brown in two lapped pieces, narrow and darker above, creased, stitched and riveted. The
+thigh straps are 40 wide (46) at the same heights (788, 712, 662) with a little sheen: rough 0.52 with sheen 0.10 took the cool
+light and went blue, 0.70 with 0.03 is what is in. The left stack's flaps have one deep crease each.
+**Still wrong:** the leather is now well under the drawn brightness, on request; the drawn straps' slides are thinner and sit
+flatter; section 16's list otherwise stands.

@@ -60,6 +60,27 @@ def front_field(under, plate, coll, clear=5.5):
     Rs = Rs + np.where(U > 0, 21.0, 14.0) * side
     # pressed in where the carbine's butt rests on his right side
     Rs = np.maximum(Rs - 7.0 * np.exp(-((U + 150) ** 2 + (Vv - 1388) ** 2) / (2 * 30.0 ** 2)), R + 1.5)
+    # his left side panel is flat, as drawn: across each height the surface from the strap to the armhole becomes the straight
+    # line that just clears it (it was one rounded swelling)
+    D3 = np.stack([D[:, 0], D[:, 1]], 1)
+    for j, z in enumerate(cv):
+        fv = float(np.clip((z - 1330) / 26, 0, 1) * np.clip((1476 - z) / 34, 0, 1))
+        if fv <= 0:
+            continue
+        P2 = C0 + D3 * Rs[j][:, None]
+        i0, i1 = int(np.argmin(np.abs(cu - 98))), int(np.argmin(np.abs(cu - 204)))
+        a, b = P2[i0], P2[i1]
+        nn = np.array([b[1] - a[1], a[0] - b[0]])
+        nn = nn / np.linalg.norm(nn)
+        nn = nn if nn[1] < 0 else -nn
+        hgt = (P2 - a) @ nn
+        off = 0.72 * float(hgt[i0:i1 + 1].max())
+        for i in range(i0 - 2, len(cu)):
+            t = float(np.clip((cu[i] - 92) / 20, 0, 1)) * float(np.clip((216 - cu[i]) / 12, 0, 1)) * fv
+            den = float(D3[i] @ nn)
+            if t > 0 and den > 0.15:
+                r = float(((a - C0[i]) @ nn + off) / den)
+                Rs[j, i] += t * np.clip(r - Rs[j, i], -4.0, 16.0)
     g = 1.5
     us, vs = np.arange(-224, 225, g), np.arange(1144, 1559, g)
     fu, fv = (us - cu[0]) / 6.0, (vs - cv[0]) / 6.0
@@ -96,7 +117,7 @@ def ladder(F, tag, pts, w0, w1, M, seed=0):
         return sf.layer(f"Carrier.Front.Ladder.{tag}.{nm}", o, t, M[m], **kw)
     hw = lambda b: 0.5 * (w0 + (w1 - w0) * b / L)          # noqa: E731
     # the long flat webbing under everything
-    lay("Base", [(-hw(0) + 2, 0), (hw(0) - 2, 0), (hw(L) - 2, L), (-hw(L) + 2, L)], 2.2, "web_dark", roll=0.8)
+    lay("Base", [(-hw(0) - 0.6, 0), (hw(0) + 0.6, 0), (hw(L) - 1, L), (-hw(L) + 1, L)], 2.2, "web_dark", roll=0.8)
     # the adjuster: 0-78 mm
     f0, f1 = 8.0, 84.0
     h = hw(40)
@@ -105,9 +126,9 @@ def ladder(F, tag, pts, w0, w1, M, seed=0):
         lay(f"Rib{k}", K.rect(-h + 3.5, h - 3.5, b0, b1), 2.6 if k else 3.6, "web_grey", roll=1.4,
             hfun=lambda a, b, b0=b0, b1=b1: 1.8 * np.clip((b - b0) / (b1 - b0), 0, 1) ** 2)
     for s in (-1, 1):
-        lay("RailL" if s < 0 else "RailR", K.rect(*sorted((s * (h + 1.2), s * (h - 3.4))), f0, f1), 3.2, "metal", roll=1.2, edge0=0.55,
+        lay("RailL" if s < 0 else "RailR", K.rect(*sorted((s * (h - 0.3), s * (h - 2.9))), f0, f1), 3.0, "rail", roll=1.2, edge0=0.55,
             corner=1.5, spacing=3.0)
-    lay("Bar", K.rect(-h - 1.5, h + 1.5, f1 - 9, f1 + 1), 4.4, "tan_metal", roll=1.6, edge0=0.4, corner=2.0, spacing=3.0)
+    lay("Bar", K.rect(-h - 1.4, h + 1.4, f1 - 5.5, f1), 4.0, "tan_metal", roll=1.6, edge0=0.4, corner=2.0, spacing=3.0)
     # the shingles
     b = f1 - 1
     k = 0
@@ -120,11 +141,6 @@ def ladder(F, tag, pts, w0, w1, M, seed=0):
         lay(f"Fold{k}", [(-h, b), (h, b), (h, e + sk), (-h, e - sk)], 2.4, "web_dark", roll=1.0,
             hfun=lambda a, bb, b0=b, b1=e: 4.4 * np.clip((bb - b0) / (b1 - b0), 0, 1) ** 1.6 - 0.8 * np.cos(a / 9.0), corner=1.0,
             spacing=3.2, drape=1.5)
-        for s in (-1, 1):
-            if rng.uniform() < 0.8:
-                bb = e - 7.5 + rng.uniform(-1, 1)
-                lay(f"End{k}{'L' if s < 0 else 'R'}", K.rect(*sorted((s * (h + 0.9), s * (h - 2.0))), bb - 6, bb + 6), 1.6, "metal",
-                    roll=0.8, corner=0.8, spacing=2.5, drape=1.0)
         b = e - 1.0
         k += 1
     K.stamp(sf)
@@ -149,16 +165,20 @@ def build_front(under, plate, coll, M):
     lay("Backing", K.rect(-104, 92, 1170, 1372), 0.7, "web_dark", roll=0.5, corner=3, spacing=6, drape=1)
     # ---- the side wings: an overlay from the strap to the armhole
     for s, t in ((1, "L"), (-1, "R")):
-        lay(f"Wing.{t}", mirror([(96, 1396), (122, 1405), (146, 1420), (167, 1418), (184, 1393), (201, 1361), (210, 1326), (209, 1205),
-                                 (150, 1178), (96, 1178)], s), 3.4 if s > 0 else 1.0, "shell2", roll=1.6, crown=1.2 if s > 0 else 0.0, crown_w=20, noise=1.0 if s > 0 else 0.0, corner=4.0, spacing=5.0,
-            tape=5.0, tape_h=0.5 if s > 0 else 0.15)
+        if s > 0:           # his left: two flat panels with a dark seam between them, top-stitched, the lower one the root
+            lay("Wing.L", [(97, 1358), (150, 1376), (188, 1386), (202, 1360), (210, 1326), (209, 1205), (150, 1180), (97, 1180)], 3.2, "shell2", roll=1.0, noise=0.5,
+                corner=3.0, spacing=5.0, tape=4.0, tape_h=0.4)
+            lay("Wing.Upper", [(97, 1364), (150, 1382), (185, 1392), (170, 1424), (150, 1428), (122, 1412), (97, 1400)], 3.2, "shell2", roll=1.0, noise=0.5, corner=3.0,
+                spacing=5.0, tape=4.0, tape_h=0.4)
+            lay("Wing.Seam", [(98, 1359.5), (150, 1377.5), (187, 1387.5), (186.5, 1390.5), (150, 1380.5), (98, 1362.5)], 0.9, "web_dark", roll=0.5, corner=0.5, drape=0, spacing=3.5)
+        else:
+            lay("Wing.R", mirror([(96, 1396), (122, 1405), (146, 1420), (167, 1418), (184, 1393), (201, 1361), (210, 1326), (209, 1205),
+                                  (150, 1178), (96, 1178)], s), 1.0, "shell2", noise=0.0, corner=4.0, spacing=5.0, tape=5.0, tape_h=0.15)
         lay(f"Yokepanel.{t}", mirror([(98, 1552), (164, 1552), (160, 1512), (156, 1470), (160, 1433), (146, 1424), (118, 1412), (97, 1404),
                                       (99, 1440), (104, 1490)], s), 1.8, "shell", crown=1.6, noise=0.8, corner=4.0, spacing=5.0)
     lay("Backing.L", K.rect(86, 158, 1186, 1350), 0.8, "web_dark", roll=0.5, corner=3, spacing=6, drape=1)
     # the wing's own furniture (drawn: a slanted seam, dark loop tape, a label, a tab): it was one bare swelling
-    lay("Wing.Loop", [(118, 1392), (150, 1404), (153, 1396), (121, 1384)], 1.4, "web_dark", roll=0.7, corner=1.2, spacing=3)
     lay("Wing.Label", [(166, 1372), (184, 1352), (178, 1346), (160, 1366)], 1.0, "patch_grey", roll=0.6, corner=1.2, spacing=3)
-    lay("Wing.Rib", [(112, 1356), (196, 1338), (196, 1331), (112, 1349)], 1.6, "web_dark", roll=0.8, corner=1.0, spacing=3.5)
     lay("Yoke.Rib", [(118, 1424), (124, 1500), (130, 1500), (125, 1424)], 1.4, "web_dark", roll=0.7, corner=1.0, spacing=3.5)
     xf = K.strap_xf((158, 1370), (138, 1398))
     lay("Wing.Tab", K.rect(-6.5, 6.5, 0, 34), 2.6, "web_dark", xf=xf, corner=1.5, spacing=3)
@@ -183,6 +203,11 @@ def build_front(under, plate, coll, M):
     lay("Panel.B", [(-29.5, 1442), (21, 1444.5), (22, 1479), (-27.5, 1476.5)], 1.1, "panel", roll=0.8, corner=1.5, drape=0, paint="panelB")
     lay("Panel.Web", [(-31, 1420.5), (22, 1423.5), (22, 1441), (-30, 1438.5)], 2.6, "web_dark", roll=1.6, corner=1.5, drape=0.5,
         hfun=lambda a, b: 0.5 * np.sin(b * 1.9))
+    for q, (u, v, w_, h_) in enumerate(((-69, 1481, 13, 9), (-60, 1484, 7, 5), (-67, 1446, 13, 12), (-58, 1449, 5, 4), (50, 1441, 6, 4), (72, 1486, 7, 5), (-40, 1431, 8, 3))):
+        r_ = np.random.default_rng(400 + q).uniform(0.5, 1.2, 15)          # the paint scuffed to blue-grey primer at the corners (drawn)
+        t_ = np.linspace(0, 2 * math.pi, 15, endpoint=False)
+        lay(f"Panel.Scuff{q}", np.column_stack([u + 0.5 * w_ * r_ * np.cos(t_), v + 0.5 * h_ * r_ * np.sin(t_)]), 0.12, "scuff", roll=0.1, corner=0.3, drape=0, spacing=2.5,
+            raster=False)
     lay("Panel.NameFrame", [(-28, 1482.5), (22, 1485), (22.5, 1495), (-26.5, 1493)], 1.8, "black", roll=0.6, corner=1.2, drape=0)
     lay("Panel.Name", [(-25.5, 1484.6), (19.5, 1486.9), (20, 1492.8), (-24.3, 1490.8)], 1.0, "label", roll=0.5, corner=0.8, drape=0)
     lay("Panel.Slot", [(-24, 1454), (-15, 1457.4), (15, 1459), (15.5, 1462), (-15, 1460.8), (-25, 1457)], 1.7, "black", roll=1.2, corner=1.2,
@@ -215,8 +240,8 @@ def build_front(under, plate, coll, M):
     for u, v in ((146, 1469.5), (-146, 1448), (128, 1415), (-128, 1398), (47, 1370), (-60, 1424), (48, 1424)):
         stud(u, v, 2.4, "steel", 0.8, 0.9)
     # ---- the strap runs
-    subs = [ladder(F, "L", [(127, 1541), (112, 1482), (97, 1440), (76, 1366)], 36.0, 32.0, M, seed=1)]
-    subs.append(ladder(F, "R", [(-128, 1541), (-108, 1482), (-103, 1440), (-103, 1364)], 36.0, 32.0, M, seed=2))
+    subs = [ladder(F, "L", [(127, 1541), (112, 1482), (97, 1440), (76, 1366)], 32.0, 28.5, M, seed=1)]
+    subs.append(ladder(F, "R", [(-128, 1541), (-108, 1482), (-103, 1440), (-103, 1364)], 32.0, 28.5, M, seed=2))
     # a black cable down the inside of his right strap, a hook, the side-release buckle and its hanging strap
     def cable(nm, pts, r, m, lift=0.6):
         q = K.spline(pts, 3.0)
@@ -279,12 +304,13 @@ def pouch(coll, name, size, Mx, M, seed=0, flap=0.45, lay_mat="pouch", tab="squa
         return F.layer(f"{name}.{nm}", o, t, M[m], **kw)
     # the magazine inside shows: two soft ridges down the front, creases across them where the cloth has set
     rng = np.random.default_rng(50 + seed)
-    cr = [(rng.uniform(0.12, 0.5) * h, rng.uniform(-0.5, 0.5), rng.uniform(0.9, 1.7)) for _ in range(5)]
+    cr = [(rng.uniform(0.12, 0.5) * h, rng.uniform(-0.5, 0.5), rng.uniform(2.6, 3.4)) for _ in range(2)]
 
     def relief(a, b):
         z = 1.1 * np.exp(-((np.abs(a) - 0.30 * w) / 6.0) ** 2)
         for v0, sl, am in cr:
-            z = z - am * np.exp(-((b - v0 - sl * a) / 2.2) ** 2)
+            t = b - v0 - sl * a
+            z = z - am * np.exp(-(t / 3.0) ** 2) + 0.55 * am * np.exp(-((t - 6.0) / 3.6) ** 2)
         return z
     lay("Front", [(-e + 1, 3), (e - 1, 3), (e - 1, vh + 8), (-e + 1, vh + 8)], 1.0, lay_mat, roll=0.8, corner=2, hfun=relief, drape=0, spacing=3.2)
     if low == "panel":
@@ -304,8 +330,10 @@ def pouch(coll, name, size, Mx, M, seed=0, flap=0.45, lay_mat="pouch", tab="squa
 
     def fold(a, b):
         z = 1.6 * np.clip(1 - (b - vh) / 16, 0, 1) ** 2
-        z = z - 1.7 * np.exp(-((b - vh - 0.45 * (h - vh) - (0.35 + 0.2 * (seed % 3)) * a) / 2.0) ** 2)
-        return z - 1.2 * np.exp(-((b - vh - 0.62 * (h - vh) + 0.3 * a) / 2.4) ** 2)
+        t = b - vh - (0.42 + 0.07 * (seed % 3)) * (h - vh) - (0.45 if seed % 2 else -0.55) * a
+        z = z - 2.9 * np.exp(-(t / 3.0) ** 2) + 1.5 * np.exp(-((t - 6.0) / 3.6) ** 2)
+        t = b - vh - 0.80 * (h - vh) - (-0.25 if seed % 2 else 0.35) * a
+        return z - 2.0 * np.exp(-(t / 2.6) ** 2) * np.clip(0.5 + a / w, 0, 1)
     nc = len(hemp)
     lay("Flap", hemp + [(e + 2.5, h + d - 12), (-e - 2.5, h + d - 12)], 3.4, fm, roll=0.8, edge0=0.65,
         crown=0.2, crown_w=10, noise=1.0, noise_mm=17, corner=[1.2] * nc + [1, 1], tape=0.0, gap=1.0, under=3.2,

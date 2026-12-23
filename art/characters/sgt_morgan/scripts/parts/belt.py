@@ -36,7 +36,7 @@ BELT_TOP_BELOW = 3.0                             # belt top 3 mm under the waist
 BELT_LIFT = 0.6                                  # round 10: the cinched band's inner face over the trousers (rounds 1-9: 1.0
                                                  # over the widest row, so up to 7 mm off where the waist narrows)
 STRAPS_Z = {"R": (788.0, 712.0), "L": (662.0,)}  # thigh straps' heights (rest); the trousers flatten their folds under them
-STRAP_BUCKLE = {"R": (48.0, 1.0, 46.0), "L": (-34.0, -1.0, 46.0)}   # the glide (u mm), the running end's way, the width
+STRAP_BUCKLE = {"R": (48.0, 1.0, 40.0), "L": (-34.0, -1.0, 40.0)}   # the glide (u mm), the running end's way, the width
 BELT_STACK = 12.0                                # the belt's layers over its inner face
 HOLSTER_THETA = -115.0                           # deg round the belt: right rear hip (round 10: -122 -> -115, where
                                                  # the hip is flatter and the grip can follow it)

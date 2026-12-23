@@ -17,10 +17,12 @@ PANEL_DEG = {"R": -10.0, "L": 31.0}               # the panels' middles round th
 MATS = {
     "belt_sleeve": ("fabric", dict(albedo="#332f27", stitch=0.5, edge="#857c6a", dust=0.2)),
     "belt_web": ("fabric", dict(albedo="#574d3c", edge="#958b76", rib=1.0, weave=0.3, contrast=0.9, stitch=0.35)),
-    "strap_black": ("fabric", dict(albedo="#272522", edge="#847d71", rib=0.8, weave=0.3, contrast=0.8, stitch=0.3, edge_w=0.45, mottle=0.4, spec=0.45)),
+    "strap_black": ("fabric", dict(albedo="#2a2825", edge="#847d71", rib=0.8, weave=0.3, contrast=0.8, stitch=0.3, edge_w=0.45, mottle=0.35, patch=0.6, rough=0.70, sheen=0.03, spec=0.42)),
     "strap_edge": ("fabric", dict(albedo="#302a22", edge="#6f624e", stitch=0.0, weave=0.4)),
-    "leather_tan": ("fabric", dict(albedo="#7a6246", edge="#a8957a", dirt="#120c07", grime=1.4, stain=1.7, rub=0.6, stitch=0.6, weave=0.15, contrast=0.5, mottle=0.6, rough=0.7,
+    "leather_tan": ("fabric", dict(albedo="#5f4d36", edge="#92805f", dirt="#0f0a06", grime=1.6, stain=1.9, rub=0.6, stitch=0.6, weave=0.15, contrast=0.5, mottle=0.6, rough=0.7,
                                    spec=0.4, patch=1.3)),
+    "leather_dark": ("fabric", dict(albedo="#3a2f22", edge="#75664f", dirt="#0f0a06", grime=1.6, stain=1.9, rub=0.6, stitch=0.9, weave=0.15, contrast=0.5, mottle=0.6,
+                                    rough=0.7, spec=0.35, patch=1.3)),
     "panel_black": ("fabric", dict(albedo="#2a2826", edge="#6f6a61", stitch=0.5, dust=0.2)),
     "panel_grey": ("fabric", dict(albedo="#32312d", edge="#7f7a70", stitch=0.5, weave=0.5, stain=1.4, grime=1.3, rub=0.7, dust=0.1)),
     "case_side": ("hard", dict(albedo="#252321", edge="#7f786c", under="#4c4945", rough=0.55, edge_w=0.7, chips=0.2, scratch=0.35)),
@@ -188,7 +190,7 @@ def drop_pouch(coll, nm, size, Mx, M, seed=0, mat="pouch_olive", lid="lid_grey",
     lay(F, "BuckleIn", K.rect(-7, 7, vh * 0.30 + 4, vh * 0.30 + 11), 1.0, "strap_black", roll=0.6, corner=1, spacing=3, drape=0)
     hp = [(q * (e + 2), vh + dz) for q, dz in FR.HEMS[hem]]
     lay(F, "Flap", hp + [(e + 2.5, h + d - 12), (-e - 2.5, h + d - 12)], 3.6, lid, roll=0.9, edge0=0.6, crown=0.2, noise=1.2,
-        noise_mm=19, corner=[1.5] * len(hp) + [1.2, 1.2], gap=1.0, under=3.2, hfun=lambda a, b: 1.8 * np.clip(1 - (b - vh) / 18, 0, 1) ** 2,
+        noise_mm=19, corner=[1.5] * len(hp) + [1.2, 1.2], gap=1.0, under=3.2, hfun=lambda a, b: 1.8 * np.clip(1 - (b - vh) / 18, 0, 1) ** 2 - 2.8 * np.exp(-((b - vh - 0.5 * (h - vh) - (0.5 if seed % 2 else -0.4) * a) / 3.0) ** 2),
         efun=lambda a, b: np.abs(b - (h - 1.0)) + 0.35)
     lay(F, "FlapBand", K.rect(-e - 1, e + 1, vh + 30, vh + 34), 0.8, mat, roll=0.6, drape=0.5)
     if tab == "clip":
@@ -238,7 +240,7 @@ def thigh_strap(F, nm, z, M, buckle_u, tail_dir, th=math.pi, w=44.0, edge=True, 
         hfun=lambda a, b: 1.0 * np.sin(np.abs(a - buckle_u) / 15.0) ** 2)
     lay(".Root", K.rect(*sorted((buckle_u - d * 58, buckle_u + d * 6)), z - h + 2, z + h - 2), 2.2, "strap_black", roll=0.9, drape=1.5, corner=1.5)
     lay(".RootTack", K.rect(*sorted((buckle_u - d * 54, buckle_u - d * 49)), z - h + 5, z + h - 5), 0.8, "strap_edge", roll=0.5, drape=0.5, spacing=3)
-    g = 25.5
+    g = 22.5
     for k, a in enumerate((-8.0, 0.0, 8.0)):      # the glide: three rods between two rails
         lay(f".Rod{k}", K.rect(buckle_u + a - 1.7, buckle_u + a + 1.7, z - g, z + g), 3.4 if k != 1 else 2.6, "strap_metal", roll=2.0, corner=1.6,
             drape=1.2, spacing=3)
@@ -286,14 +288,22 @@ def right_rig(F, coll, M):
     lay("Platform", [(c - 62, 638), (c + 60, 638), (c + 66, 660), (c + 66, 800), (c + 52, 832), (c + 34, 880), (c + 28, 1024), (c - 26, 1024), (c - 32, 880),
                      (c - 54, 832), (c - 66, 800), (c - 68, 660)], 6.0, "panel_black", roll=2.4, tape=5.5, tape_h=1.0, corner=12, crown=1.0, under=5.0,
         sink=0, drape=0)
-    lay("Leather", [(c + 12, 804), (c + 54, 799), (c + 51, 822), (c + 42, 850), (c + 31, 884), (c + 26, 940), (c + 25, 1022), (c + 3, 1022), (c + 4, 900), (c + 8, 846)], 2.6, "leather_tan", roll=1.2,
-        corner=6, crown=0.8, noise=1.8, noise_mm=24, tape=3.5, tape_h=0.5)
-    for q, z in enumerate((814, 858, 930, 990)):          # rivets down the leather, a lapped joint across it
-        lay(f"HangRivet{q}", K.rect(c + 19 - q, c + 24 - q, z, z + 5), 1.2, "case_side", roll=1.0, corner=2.4, drape=0, spacing=2.5)
-    lay("LeatherLap", [(c + 11, 872), (c + 36, 866), (c + 32, 888), (c + 10, 892)], 1.8, "leather_tan", roll=0.9, corner=2, noise=0.6, drape=1.5)
-    lay("HangStrap", K.rect(c - 22, c + 6, 850, 1022), 2.4, "strap_black", roll=0.9, corner=1.2, drape=2)
-    lay("HangGlide", K.rect(c - 26, c + 10, 918, 924), 3.4, "strap_metal", roll=1.6, corner=1.6, spacing=3)
-    lay("HangGlide2", K.rect(c - 26, c + 10, 932, 938), 3.4, "strap_metal", roll=1.6, corner=1.6, spacing=3)
+    # coyote leather, worn brown: broad only where it meets the panel, narrow above, the upper part dark under the pouch
+    def creased(a, b):
+        z = 0.0
+        for v0, sl, am in ((838, 0.35, 2.4), (868, -0.5, 2.0), (905, 0.3, 1.6)):
+            t = b - v0 - sl * (a - c - 28)
+            z = z - am * np.exp(-(t / 2.6) ** 2) + 0.6 * am * np.exp(-((t - 5.5) / 3.2) ** 2)
+        return z
+    lay("LeatherTop", [(c + 9, 872), (c + 34, 866), (c + 26, 930), (c + 22, 1022), (c + 9, 1022)], 2.4, "leather_dark", roll=1.1, corner=3, noise=1.2, noise_mm=22,
+        tape=3.0, tape_h=0.4, hfun=creased, spacing=3.6)
+    lay("Leather", [(c + 14, 804), (c + 50, 799), (c + 47, 822), (c + 39, 850), (c + 33, 880), (c + 9, 884), (c + 11, 846)], 2.6, "leather_tan", roll=1.2,
+        corner=[4, 6, 5, 5, 3, 3, 4], noise=1.6, noise_mm=20, tape=3.2, tape_h=0.5, hfun=creased, spacing=3.6)
+    for q, (a_, z) in enumerate(((19, 812), (41, 809), (15, 877), (29, 875))):
+        lay(f"HangRivet{q}", K.rect(c + a_, c + a_ + 4, z, z + 4), 1.2, "case_side", roll=1.0, corner=2.0, drape=0, spacing=2.5)
+    lay("HangStrap", K.rect(c - 22, c + 12, 850, 1022), 2.4, "strap_black", roll=0.9, corner=1.2, drape=2)
+    lay("HangGlide", K.rect(c - 26, c + 16, 918, 924), 3.4, "strap_metal", roll=1.6, corner=1.6, spacing=3)
+    lay("HangGlide2", K.rect(c - 26, c + 16, 932, 938), 3.4, "strap_metal", roll=1.6, corner=1.6, spacing=3)
     for k, z in enumerate((680, 730, 780)):
         lay(f"PALS{k}", K.rect(c - 60, c + 60, z - 12, z + 12), 1.6, "strap_black", roll=0.7, drape=1,
             hfun=lambda a, b: 1.8 * np.abs(np.sin((a - c) * math.pi / 38.1)) ** 0.7)
