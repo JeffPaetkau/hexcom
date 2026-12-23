@@ -16,10 +16,8 @@ HEM = 1160.0
 PLATE_T = 30.0             # plate and its pocket in front of the inner face
 PIVOT_Y, FAN_U, FAN_R = -10.0, 110.0, 130.0    # the shell's (u, v): straight ahead to |u| 110, then a fan round the side
 
-SHELL = [(0, 1158), (125, 1158), (152, 1166), (188, 1192), (196, 1250), (193, 1322), (180, 1356), (165, 1388), (155, 1428),
-         (152, 1470), (159, 1512), (170, 1549), (92, 1549), (87, 1532), (78, 1519), (62, 1513), (0, NECK)]
-POUCHES = [(-9.0, 0.0), (53.0, -1.5), (114.0, -3.0)]    # centre u, tilt deg
-POUCH = (53.0, 36.0, 164.0)
+SHELL = [(0, 1158), (125, 1158), (152, 1166), (200, 1192), (214, 1250), (214, 1322), (204, 1360), (186, 1394), (169, 1432),
+         (161, 1470), (165, 1512), (172, 1549), (92, 1549), (87, 1532), (78, 1519), (62, 1513), (0, NECK)]
 POUCH_TOP = 1363.0
 
 
@@ -34,7 +32,7 @@ def ray_dir(u):
 
 def front_field(under, plate, coll, clear=5.5):
     """The shell's outer surface: the shirt + clear, and the plate in its pocket, blended as cloth over both."""
-    cu, cv = np.arange(-216, 217, 6.0), np.arange(1140, 1562, 6.0)
+    cu, cv = np.arange(-228, 229, 6.0), np.arange(1140, 1562, 6.0)
     D, C0 = ray_dir(cu)
     R = np.full((len(cv), len(cu)), np.nan)
     for j, z in enumerate(cv):
@@ -55,10 +53,15 @@ def front_field(under, plate, coll, clear=5.5):
     e = np.maximum(np.hypot(ex, ez), ec)
     drop = np.where(e < 38, 46.0 * (e / 38.0) ** 1.6, 46.0 + (e - 38) * 3)
     Rs = smax(E + clear, w - drop, 14.0)
+    # the sides filled out toward the arms (drawn: no torso shows between the vest and the sleeves); not under the carbine's butt
+    side = np.clip((np.abs(U) - 106.0) / 46.0, 0, 1)
+    side = side * side * (3 - 2 * side) * np.clip((1505.0 - Vv) / 90.0, 0, 1)
+    side = np.where(U < 0, side * (1 - np.exp(-((U + 150) ** 2 + (Vv - 1388) ** 2) / (2 * 60.0 ** 2))), side)
+    Rs = Rs + np.where(U > 0, 21.0, 14.0) * side
     # pressed in where the carbine's butt rests on his right side
     Rs = np.maximum(Rs - 7.0 * np.exp(-((U + 150) ** 2 + (Vv - 1388) ** 2) / (2 * 30.0 ** 2)), R + 1.5)
     g = 1.5
-    us, vs = np.arange(-212, 213, g), np.arange(1144, 1559, g)
+    us, vs = np.arange(-224, 225, g), np.arange(1144, 1559, g)
     fu, fv = (us - cu[0]) / 6.0, (vs - cv[0]) / 6.0
     i, j = np.minimum(fu.astype(int), len(cu) - 2), np.minimum(fv.astype(int), len(cv) - 2)
     a, b = (fu - i)[None], (fv - j)[:, None]
@@ -143,14 +146,21 @@ def build_front(under, plate, coll, M):
     for k, z in enumerate((1354.0, 1303.0, 1252.0, 1201.0)):
         lay(f"PALS.{k + 1}", K.rect(-118, 122, z - 12.7, z + 12.7), 1.5, "web_dark", roll=0.7, spacing=4.5, drape=1.5,
             hfun=lambda a, b: 2.4 * np.abs(np.sin((a + 4.0) * math.pi / 38.1)) ** 0.7)
+    lay("Backing", K.rect(-104, 92, 1170, 1372), 0.7, "web_dark", roll=0.5, corner=3, spacing=6, drape=1)
     # ---- the side wings: an overlay from the strap to the armhole
     for s, t in ((1, "L"), (-1, "R")):
-        lay(f"Wing.{t}", mirror([(96, 1396), (122, 1405), (146, 1420), (157, 1416), (166, 1388), (180, 1357), (189, 1326), (190, 1205),
-                                 (150, 1178), (96, 1178)], s), 1.8 if s > 0 else 1.0, "shell2", crown=2.4 if s > 0 else 0.0, crown_w=20, noise=1.0 if s > 0 else 0.0, corner=4.0, spacing=5.0,
+        lay(f"Wing.{t}", mirror([(96, 1396), (122, 1405), (146, 1420), (167, 1418), (184, 1393), (201, 1361), (210, 1326), (209, 1205),
+                                 (150, 1178), (96, 1178)], s), 3.4 if s > 0 else 1.0, "shell2", roll=1.6, crown=1.2 if s > 0 else 0.0, crown_w=20, noise=1.0 if s > 0 else 0.0, corner=4.0, spacing=5.0,
             tape=5.0, tape_h=0.5 if s > 0 else 0.15)
-        lay(f"Yokepanel.{t}", mirror([(98, 1552), (164, 1552), (155, 1512), (148, 1470), (150, 1432), (142, 1424), (118, 1412), (97, 1404),
+        lay(f"Yokepanel.{t}", mirror([(98, 1552), (164, 1552), (160, 1512), (156, 1470), (160, 1433), (146, 1424), (118, 1412), (97, 1404),
                                       (99, 1440), (104, 1490)], s), 1.8, "shell", crown=1.6, noise=0.8, corner=4.0, spacing=5.0)
-    xf = K.strap_xf((152, 1370), (132, 1396))
+    lay("Backing.L", K.rect(86, 158, 1186, 1350), 0.8, "web_dark", roll=0.5, corner=3, spacing=6, drape=1)
+    # the wing's own furniture (drawn: a slanted seam, dark loop tape, a label, a tab): it was one bare swelling
+    lay("Wing.Loop", [(118, 1392), (150, 1404), (153, 1396), (121, 1384)], 1.4, "web_dark", roll=0.7, corner=1.2, spacing=3)
+    lay("Wing.Label", [(166, 1372), (184, 1352), (178, 1346), (160, 1366)], 1.0, "patch_grey", roll=0.6, corner=1.2, spacing=3)
+    lay("Wing.Rib", [(112, 1356), (196, 1338), (196, 1331), (112, 1349)], 1.6, "web_dark", roll=0.8, corner=1.0, spacing=3.5)
+    lay("Yoke.Rib", [(118, 1424), (124, 1500), (130, 1500), (125, 1424)], 1.4, "web_dark", roll=0.7, corner=1.0, spacing=3.5)
+    xf = K.strap_xf((158, 1370), (138, 1398))
     lay("Wing.Tab", K.rect(-6.5, 6.5, 0, 34), 2.6, "web_dark", xf=xf, corner=1.5, spacing=3)
     lay("Wing.TabEdge", K.rect(5.5, 7.5, 1, 33), 3.0, "metal", xf=xf, spacing=2.5, roll=0.8)
     # ---- the middle pocket
@@ -224,8 +234,8 @@ def build_front(under, plate, coll, M):
     lay("Buckle.Lip", K.rect(-27, -3, 1373, 1380), 3.2, "black", roll=1.4, corner=1.2, spacing=2.5, drape=0)
     lay("Hook.Plate", [(-68, 1368), (-49, 1366), (-46, 1378), (-55, 1386), (-69, 1382)], 4.0, "metal", roll=2.0, edge0=0.3, corner=2.5,
         flat=True, spacing=2.5)
-    lay("Hook.Gate", [(-66, 1371), (-52, 1369), (-50, 1376), (-64, 1379)], 2.2, "steel", roll=1.2, corner=1.6, spacing=2.2, drape=0.5)
-    lay("Hook.Pin", K.rect(-60, -56, 1380, 1384), 2.0, "steel", roll=1.2, corner=1.2, spacing=2.0, drape=0.5)
+    lay("Hook.Gate", [(-66, 1371), (-52, 1369), (-50, 1376), (-64, 1379)], 2.2, "metal", roll=1.2, corner=1.6, spacing=2.2, drape=0.5)
+    lay("Hook.Pin", K.rect(-60, -56, 1380, 1384), 2.0, "metal", roll=1.2, corner=1.2, spacing=2.0, drape=0.5)
     # a marker light standing in the gap between the second and third pouch
     fr = F.frame(92, 1338, 9.0, rot=2)
     ex.append((G.cyl("Carrier.Front.Marker", coll, fr[:3, 3] - fr[:3, 2] * 50, fr[:3, 2], 9.0, 84.0, M["black"], n=20, bevel_mm=2.0, dome=3.0), fr[:3, 3]))
@@ -247,34 +257,77 @@ def seat_on(F, u, v, size, rot=0.0, gap=0.0):
     return Mx
 
 
-def pouch(coll, name, size, Mx, M, seed=0, flap=0.45, lay_mat="pouch", tab="square", paint=None):
-    """A flapped magazine pouch: the soft body, a webbing row and seams on its front, the flap over its top (its edge
-    standing off the body), the pull tab with its square keeper and end."""
+HEMS = {"plain": [(-1, 0), (1, 0)],                                    # a flap's hem, (across -1..1, mm up)
+        "torn": [(-1, 1), (-0.62, -1), (-0.30, 2), (-0.22, 7), (-0.05, 1), (0.30, -2), (0.52, 2), (0.62, 9), (0.80, 5), (1, 8)],
+        "cut": [(-1, 9), (-0.70, 0), (0.50, -1), (1, 11)],
+        "round": [(-1, 7), (-0.86, 2), (-0.6, 0), (0.6, 0), (0.86, 2), (1, 7)]}
+
+
+def pouch(coll, name, size, Mx, M, seed=0, flap=0.45, lay_mat="pouch", tab="square", paint=None, hem="plain", flap_mat=None, sag=3.0,
+          low="panel", noise=1.0, tilt=0.0):
+    """A flapped magazine pouch: the loaded, sagging body with its seams, the flap over its top (its edge standing off the
+    body), a fastening. hem: the flap's lower edge (HEMS); tab: square (a tab with its keeper and tail), clip (a buckle),
+    strap (a long strap and a slide), none; low: what the lower front carries (panel, band, pocket); tilt: the hem's slope."""
     w, d, h = size
-    body = K.pouch_body(coll, name, size, Mx, M[lay_mat], seed=seed + 1, r=3.5, rb=3.5, bulge=0.5)
-    F = K.pouch_field(coll, name, size, Mx, r=3.5, bulge=0.5)
-    vh = h * (1 - flap)
+    fm = flap_mat or lay_mat
+    body = K.pouch_body(coll, name, size, Mx, M[lay_mat], seed=seed + 1, r=2.6, rb=2.6, bulge=0.8, noise=noise, nscale=22.0, sag=sag)
+    F = K.pouch_field(coll, name, size, Mx, r=1.4, bulge=0.8)
+    vh, e = h * (1 - flap), w / 2
 
     def lay(nm, o, t, m, **kw):
         kw.setdefault("spacing", 4.0)
         return F.layer(f"{name}.{nm}", o, t, M[m], **kw)
-    e = w / 2
-    lay("Lower", [(-e + 2, 6), (e - 2, 6), (e - 2, 0.27 * h), (-e + 2, 0.27 * h)], 1.6, lay_mat, crown=1.0, corner=3.0, noise=0.5,
-        paint=paint and paint + "Low")
-    lay("TabEnd", K.rect(-9.5, 9.5, vh - 34, vh + 8), 2.4, "web_olive", corner=1.0, roll=0.8)
-    lay("TabTack", K.rect(-9.5, 9.5, vh - 33, vh - 29), 0.8, "web_dark", roll=0.5, drape=0)
-    lay("Flap", [(-e - 2.0, vh), (e + 2.0, vh), (e + 2.5, h + d - 12), (-e - 2.5, h + d - 12)], 3.4, lay_mat, roll=0.9, edge0=0.6,
-        crown=0.2, crown_w=10, noise=0.9, noise_mm=19, corner=[2.5, 2.5, 1, 1], tape=0.0, gap=1.0, under=3.2,
-        paint=paint and paint + "Flap", hfun=lambda a, b: 1.4 * np.clip(1 - (b - vh) / 16, 0, 1) ** 2)
+    # the magazine inside shows: two soft ridges down the front, creases across them where the cloth has set
+    rng = np.random.default_rng(50 + seed)
+    cr = [(rng.uniform(0.12, 0.5) * h, rng.uniform(-0.5, 0.5), rng.uniform(0.9, 1.7)) for _ in range(5)]
+
+    def relief(a, b):
+        z = 1.1 * np.exp(-((np.abs(a) - 0.30 * w) / 6.0) ** 2)
+        for v0, sl, am in cr:
+            z = z - am * np.exp(-((b - v0 - sl * a) / 2.2) ** 2)
+        return z
+    lay("Front", [(-e + 1, 3), (e - 1, 3), (e - 1, vh + 8), (-e + 1, vh + 8)], 1.0, lay_mat, roll=0.8, corner=2, hfun=relief, drape=0, spacing=3.2)
+    if low == "panel":
+        lay("Lower", [(-e + 2, 6), (e - 2, 5), (e - 2, 0.25 * h), (-e + 2, 0.27 * h)], 1.8, lay_mat, crown=1.4, corner=3.0, noise=0.9, noise_mm=18,
+            paint=paint and paint + "Low")
+    elif low == "band":
+        lay("Band", [(-e - 1, 0.20 * h), (e + 1, 0.18 * h), (e + 1, 0.18 * h + 17), (-e - 1, 0.20 * h + 17)], 2.0, "web_dark", roll=0.8, noise=0.6, noise_mm=16)
+        lay("Lower", [(-e + 2, 5), (e - 2, 5), (e - 2, 0.15 * h), (-e + 2, 0.16 * h)], 1.4, lay_mat, crown=1.6, corner=3.0, noise=0.8)
+    else:
+        lay("Lower", [(-e + 3, 7), (e - 3, 8), (e - 3, 0.36 * h), (e - 14, 0.42 * h), (-e + 3, 0.40 * h)], 2.4, lay_mat, crown=2.2, corner=[4, 4, 5, 4, 3],
+            noise=1.0, noise_mm=18, tape=3.0, tape_h=0.5)
+    if tab in ("square", "strap"):
+        ln = 34 if tab == "square" else 62
+        lay("TabEnd", K.rect(-9.5, 9.5, vh - ln, vh + 8), 2.4, "web_olive", corner=1.0, roll=0.8, noise=0.5)
+        lay("TabTack", K.rect(-9.5, 9.5, vh - ln + 1, vh - ln + 5), 0.8, "web_dark", roll=0.5, drape=0)
+    hemp = [(a * (e + 2.0), vh + dz + tilt * a * e) for a, dz in HEMS[hem]]
+
+    def fold(a, b):
+        z = 1.6 * np.clip(1 - (b - vh) / 16, 0, 1) ** 2
+        z = z - 1.7 * np.exp(-((b - vh - 0.45 * (h - vh) - (0.35 + 0.2 * (seed % 3)) * a) / 2.0) ** 2)
+        return z - 1.2 * np.exp(-((b - vh - 0.62 * (h - vh) + 0.3 * a) / 2.4) ** 2)
+    nc = len(hemp)
+    lay("Flap", hemp + [(e + 2.5, h + d - 12), (-e - 2.5, h + d - 12)], 3.4, fm, roll=0.8, edge0=0.65,
+        crown=0.2, crown_w=10, noise=1.0, noise_mm=17, corner=[1.2] * nc + [1, 1], tape=0.0, gap=1.0, under=3.2,
+        paint=paint and paint + "Flap", hfun=fold, spacing=3.4, efun=lambda a, b: np.abs(b - (h - 0.6)) + 0.35)
+    if hem == "torn":                 # the liner showing at the tear, loose threads
+        lay("Liner", [(0.42 * e, vh - 3), (e - 1, vh - 2), (e - 1, vh + 12), (0.42 * e, vh + 10)], 1.0, "web_dark", roll=0.5, drape=0, raster=False)
     if tab == "square":
         lay("Tab", K.rect(-10.5, 10.5, vh - 13, vh + 14), 2.6, "web_olive", roll=1.0, corner=1.4, drape=2.5, tape=2.0, tape_h=0.4)
-    else:
-        lay("Tab", K.rect(-9, 9, vh - 20, vh + 12), 2.4, "web_olive", roll=1.0, corner=1.4, drape=2.5)
-        lay("Clip", [(-11, vh - 10), (11, vh - 10), (11, vh + 6), (6, vh + 9), (-6, vh + 9), (-11, vh + 6)], 4.2, "black", roll=1.6,
+    elif tab == "strap":
+        lay("Tab", K.rect(-9, 9, vh - 6, vh + 26), 2.4, "web_olive", roll=0.9, corner=1.2, drape=2.5)
+        for q in (-14, -7):
+            lay(f"Slide{q}", K.rect(-12.5, 12.5, vh + q - 1.4, vh + q + 1.4), 3.0, "metal", roll=1.3, corner=1, drape=1, spacing=3)
+        for s in (-1, 1):
+            lay(f"SlideS{s}", K.rect(*sorted((s * 12.8, s * 9.8)), vh - 15.4, vh - 5.6), 3.0, "metal", roll=1.3, corner=1, drape=1, spacing=3)
+    elif tab == "clip":
+        lay("Tab", K.rect(-9, 9, vh - 24, vh + 13), 2.4, "web_olive", roll=1.0, corner=1.4, drape=2.5)
+        lay("Clip", [(-11, vh - 9), (11, vh - 9), (11, vh + 6), (6, vh + 10), (-6, vh + 10), (-11, vh + 6)], 4.6, "black", roll=1.6,
             edge0=0.4, corner=2.0, spacing=3, drape=0.5)
-        lay("ClipIn", K.rect(-6.5, 6.5, vh - 6, vh + 2), 1.6, "web_dark", roll=0.8, spacing=3, drape=0)
+        lay("ClipIn", K.rect(-6.5, 6.5, vh - 5, vh + 3), 1.6, "metal", roll=0.8, spacing=3, drape=0)
+        lay("Bar", K.rect(-7, 8, vh - 36, vh - 31), 1.6, "web_dark", roll=0.8, corner=1, drape=1, spacing=3)
     st = []
-    for (a, b, m) in ((e - 6, vh + 6, "steel"), (-e + 7, 11, "steel")) if seed % 2 else ((e - 7, vh + 7, "steel"), (e - 9, 9, "steel")):
+    for (a, b, m) in ((e - 6, vh + 9, "steel"), (-e + 7, 11, "steel")) if seed % 2 else ((-e + 6, vh + 8, "steel"), (e - 9, 9, "steel")):
         p, n = F.at(a, b, -0.3)
         st.append(G.cyl(f"{name}.Stud{len(st)}", coll, p[0], n[0], 1.7, 0.7, M[m], n=10, bevel_mm=0.3, dome=0.6))
     F.cavity(5.0, 5.0)
@@ -283,23 +336,32 @@ def pouch(coll, name, size, Mx, M, seed=0, flap=0.45, lay_mat="pouch", tab="squa
 
 def build_pouches(F, coll, M):
     out = []
-    w, d, h = POUCH
-    # a flat dark pouch where the carbine's stock lies (drawn half hidden behind it)
-    Mx = seat_on(F, -70.0, POUCH_TOP - 72.0, (54.0, 13.0, 124.0), 1.5, gap=0.3)
-    body, Fp, st = pouch(coll, "Carrier.Pouch.4", (54.0, 13.0, 124.0), Mx, M, seed=8)
-    out.append((body, Fp, st, Mx))
-    for i, (u, rot) in enumerate(POUCHES):
-        vz = POUCH_TOP - h / 2
-        Mx = seat_on(F, u, vz, POUCH, rot, gap=0.3)
-        body, Fp, st = pouch(coll, f"Carrier.Pouch.{i + 1}", POUCH, Mx, M, seed=i, tab="clip" if i == 2 else "square",
-                             lay_mat="pouch_grey" if i == 2 else "pouch",
-                             paint=("pouchA", "pouchA", "pouchB")[i])
+
+    def one(nm, u, top, size, rot, **kw):
+        w, d, h = size
+        vz = top - h / 2
+        Mx = seat_on(F, u, vz, size, rot, gap=0.3)
+        body, Fp, st = pouch(coll, nm, size, Mx, M, **kw)
         out.append((body, Fp, st, Mx))
-        if i == 0:       # the strap out of the side-release buckle hangs over this pouch's flap (drawn)
-            Fp.layer("Carrier.Pouch.1.Hang", K.rect(-19, 3, 0.52 * h, h + 12), 2.4, M["web_dark"], roll=0.8, corner=1.0, spacing=3.5, drape=3)
-            Fp.layer("Carrier.Pouch.1.HangHem", K.rect(-19.5, 3.5, 0.52 * h - 1, 0.52 * h + 7), 1.8, M["web_dark"], roll=0.8, corner=1.0, spacing=3.5, drape=1)
-        # what the gap shows: the raster keeps the pouch as an occluder for the cavity pass
-        uu, vv = np.meshgrid(F.us, F.vs)
+        return Fp, (u, vz, w, h)
+    # a flat dark pouch where the carbine's stock lies (drawn half hidden behind it)
+    one("Carrier.Pouch.4", -70.0, POUCH_TOP - 6, (54.0, 13.0, 124.0), 2.5, seed=8, flap=0.36, hem="round", tab="none", low="band", lay_mat="pouch_grey", sag=1.0)
+    occ = []
+    # the first: grey flap torn at a corner under the hanging strap, a brown pocket below it
+    F1, q = one("Carrier.Pouch.1", -9.0, POUCH_TOP - 3, (52.0, 34.0, 158.0), 1.5, seed=0, flap=0.55, hem="torn", tab="none", low="pocket", flap_mat="pouch_grey",
+                sag=4.5, noise=1.3)
+    occ.append(q)
+    h = 158.0
+    F1.layer("Carrier.Pouch.1.Hang", [(-19, 0.50 * h), (2, 0.48 * h), (4, h + 12), (-18, h + 12)], 2.4, M["web_dark"], roll=0.8, corner=1.0, spacing=3.5, drape=3, noise=1.2, noise_mm=26)
+    F1.layer("Carrier.Pouch.1.HangHem", [(-19.5, 0.50 * h - 1), (2.5, 0.48 * h - 1), (2.8, 0.48 * h + 7), (-19.3, 0.50 * h + 7)], 1.8, M["web_dark"], roll=0.8, corner=1.0,
+             spacing=3.5, drape=1)
+    # the second: the tallest and squarest, a tab with a long tail
+    occ.append(one("Carrier.Pouch.2", 54.5, POUCH_TOP + 1, (51.0, 38.0, 168.0), -0.8, seed=1, flap=0.44, hem="plain", tab="square", low="panel", paint="pouchA", tilt=0.02)[1])
+    # the third: shorter, hanging askew, its flap cut at the corners, a buckle
+    occ.append(one("Carrier.Pouch.3", 122.0, POUCH_TOP - 9, (47.0, 35.0, 152.0), -4.5, seed=2, flap=0.50, hem="cut", tab="clip", low="band", lay_mat="pouch_grey", paint="pouchB",
+                   sag=3.5, tilt=-0.05)[1])
+    uu, vv = np.meshgrid(F.us, F.vs)        # what the gaps show: the raster keeps the pouches as occluders for the cavity pass
+    for u, vz, w, h in occ:
         m = (np.abs(uu - u) < w / 2) & (np.abs(vv - vz) < h / 2)
         F.H[m] = np.maximum(F.H[m], 30.0)
     return out

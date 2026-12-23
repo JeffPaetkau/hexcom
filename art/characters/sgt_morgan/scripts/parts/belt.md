@@ -402,3 +402,17 @@ latch; the leather is a narrow riveted strip.
 6. The belt is mostly hidden by the carbine; what shows lacks the drawn small pouches over it at his left front.
 7. The rigs lie over the trousers' cargo pockets and meet them (up to about 10 mm, hidden).
 8. Seen only from behind: the holster's hood is a plain convex block.
+
+## 16. 2026-12-22, third pass, after the first blind review of the still
+
+- **Colour**: the left pouches (they read as mustard), the left panel (blue) and the cases are dark olive to black with broken
+  grey-tan wear (carrier.md section 16). The left stack's bright tan clips are worn steel.
+- **Right front hip**: one bound lid over both cells, split by a groove, two latches.
+- **Left front**: three small flapped pouches 34-39 wide, standing 68-76 mm above the belt's middle between the carbine and his
+  forearm. In the still they sit in the carbine's shadow and show only faintly.
+- **The hanging tab** is a doubled 19 mm strap end with a dark weighted tip.
+- **Closer to the legs**: panels 4 and 3 deg further in, cases and pouches 8-12 mm shallower, the right pair closer together.
+- Strap heights unchanged: right 788 and 712, left 662.
+
+**Still wrong:** the right front hip cases are now a little dark and lack the drawn tan binding round the lid; the left stack
+stands about 6 px wider than drawn; the leather face is flatter than drawn; the cases' tops are rounder than the drawn boxes.

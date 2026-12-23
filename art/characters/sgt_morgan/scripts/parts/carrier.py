@@ -224,8 +224,8 @@ def main(render=True):
     out["pistol_mags"] = {"centres": [[round(float(v)) for v in m[:3, 3]] for _, _, m in pistols]}
 
     # a flapped pouch on the left flank, just behind the third magazine pouch (drawn, half hidden by the arm)
-    Mu, *_ = on_side(64.0, zc0 + 92.0, SIDE_POUCH)
-    side = FR.pouch(coll, "Carrier.UtilPouch.L", SIDE_POUCH, Mu, KM, seed=5, flap=0.42)
+    Mu, *_ = on_side(68.0, zc0 + 96.0, SIDE_POUCH)
+    side = FR.pouch(coll, "Carrier.UtilPouch.L", SIDE_POUCH, Mu, KM, seed=5, flap=0.40, hem="round", tab="strap", low="band", lay_mat="pouch_grey", sag=3.0)
 
     # ---------------------------------------------------------------- bind and finish
     kit = set()

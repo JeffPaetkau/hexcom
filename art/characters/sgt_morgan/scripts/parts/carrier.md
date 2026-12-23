@@ -489,3 +489,21 @@ reference): pouches 1.52 (the coordinator's box and measure) -> 1.01, panel 1.10
 - pouch corners 5 -> 3.5, bulge 1.6 -> 0.5, flatter flaps with harder edges;
 - the shell pressed in further under the carbine's butt, which the new arm pose had driven 5.2 mm into it.
 Still brighter than drawn: the flaps' upper edges (p95 0.14 against 0.12).
+
+## 16. 2026-12-22, third pass: the vest after the first blind review of the still (gear 5.5/10)
+
+Judged only in the hangar still from the hero camera (`renders/scene/still_11.png` = before).
+- **Wear is broken** (`broken` in `carrier_mat`, 1 for this part and the belt, 0 for everyone else who calls `fabric()`): pale
+  fibre only at a piece's corners (`crn`, a new vertex attribute from `carrier_kit`) and in patches of an edge, its width
+  wandering. Before, every piece carried an even line and read as outlined in gold. Edges are grey-tan now. Metal keeps an
+  even edge. A flap's top fold counts as an edge (`efun`).
+- **Darker and dirtier**: shell, wings and pouches down about a third, near-black webbing behind the pouches (`Backing`).
+- **Wider at the sides**: the shell stands 14 mm (his right) and 21 mm (his left) further off the ribs and its outline runs
+  10-18 mm further round, except under the carbine's butt. The black strip beside his left sleeve is nearly gone.
+- **The front pouches differ** (`pouch(hem, tab, low, sag, tilt)`): a grey flap torn at the corner under the hanging strap; a
+  tall square one with a long tab; a short one hung askew, its flap cut at the corners, on a buckle; a flat round-flapped one
+  behind the stock. Bottoms sag, creases and the magazine's ridges are modelled, top edges are hard.
+
+**Still wrong:** the wing under his left arm is still a plainer, rounder swelling than the drawn flat panel; the pouches'
+creases are mostly lost at this size; the strap adjusters lack the drawn bright rails and stand narrower; the panel lacks
+the drawn blue-grey scuffs at its corner; the pouch at his left flank is hidden by the arm, where the drawing shows part of it.

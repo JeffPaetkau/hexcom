@@ -255,7 +255,7 @@ class Field:
     # ---- the sewn piece
     def layer(self, name, outline, thick, mat, roll=None, edge0=0.0, crown=0.0, crown_w=14.0, tape=0.0, tape_h=0.8,
               noise=0.0, noise_mm=35.0, drape=3.0, gap=0.0, spacing=4.0, corner=0.0, hfun=None, under=None, xf=None,
-              paint=None, step=2.4, smooth_outline=False, raster=True, sink=0.7, flat=False, stitch=(True,), sharp=48.0):
+              paint=None, step=2.4, smooth_outline=False, raster=True, sink=0.7, flat=False, stitch=(True,), sharp=48.0, efun=None):
         """Lay a piece. outline: polygon in the piece's own (a, b) mm; xf(a, b) -> (u, v) places it on the field
         (default: they are u, v). thick: its thickness; the edge rolls over in `roll` mm from edge0 x thick; crown: extra
         puff toward the middle over crown_w mm; tape: a binding tape that wide along the edge, tape_h proud; hfun(a, b):
@@ -266,6 +266,7 @@ class Field:
         from mathutils import Vector
         from mathutils.geometry import delaunay_2d_cdt
         P = np.asarray(outline, float)
+        cnr = sharp_corners(P)
         if corner is not None and np.any(np.asarray(corner) > 0):
             P = round_poly(P, corner)
         if area(P) < 0:
@@ -382,6 +383,9 @@ class Field:
                     anc.append(Bp[i])
             for f in F:
                 faces.append(tuple(off[i] for i in f[::-1]))
+        if efun is not None:          # a fold rubs like an edge: efun(a, b) mm from it
+            q_ = np.array(uv2)
+            eda = list(np.minimum(np.array(eda), np.maximum(efun(q_[:, 0], q_[:, 1]), 0)))
         verts = np.array(verts)
         # face orientation: outward
         f0 = np.array([verts[list(f)][:3] for f in F[:200]])
@@ -396,7 +400,7 @@ class Field:
         except AttributeError:
             pass
         rnd = np.random.default_rng(seed).uniform(0, 1, 2)
-        self._attrs(me, np.array(eda), np.array(ala), np.array(uv2), rnd, paint, lo, hi)
+        self._attrs(me, np.array(eda), np.array(ala), np.array(uv2), rnd, paint, lo, hi, crn=corner_near(np.array(uv2), cnr))
         cat_u, cat_v = np.concatenate([u, np.zeros(len(verts) - len(u))]), np.concatenate([v, np.zeros(len(verts) - len(v))])
         A2 = np.array(uv2)
         cat_u, cat_v = (np.asarray(t, float) for t in xf(A2[:, 0], A2[:, 1]))
@@ -405,8 +409,9 @@ class Field:
             self._raster(P, xf, top, env if not flat else np.full_like(env, lift[0] - gap), gap)
         return ob
 
-    def _attrs(self, me, ed, al, uv, rnd, paint, lo, hi):
-        for nm, val in (("ed", np.clip(ed / 20.0, 0, 1)), ("al", al), ("cav", np.zeros(len(ed)))):
+    def _attrs(self, me, ed, al, uv, rnd, paint, lo, hi, crn=None):
+        for nm, val in (("ed", np.clip(ed / 20.0, 0, 1)), ("al", al), ("cav", np.zeros(len(ed))),
+                        ("crn", np.zeros(len(ed)) if crn is None else crn)):
             at = me.attributes.get(nm) or me.attributes.new(nm, "FLOAT", "POINT")
             at.data.foreach_set("value", np.asarray(val, np.float32))
         li = np.zeros(len(me.loops), int)
@@ -516,6 +521,22 @@ def limb_field(under, a, d, e0, e1, th, z, r0, coll, name, zref=None, sm=(3.0, 1
     return Field(us, vs, S, smooth(N, 2.0), coll, name)
 
 
+def sharp_corners(P, deg=28.0):
+    """An outline's corner points (where kit rubs first): the vertices that turn by more than deg."""
+    d0, d1 = P - np.roll(P, 1, axis=0), np.roll(P, -1, axis=0) - P
+    n0, n1 = np.maximum(np.linalg.norm(d0, axis=1), 1e-9), np.maximum(np.linalg.norm(d1, axis=1), 1e-9)
+    c = np.clip((d0 * d1).sum(1) / (n0 * n1), -1, 1)
+    return P[np.degrees(np.arccos(c)) > deg]
+
+
+def corner_near(Q, cnr, reach=11.0):
+    """1 at a corner falling to 0 at `reach` mm: carried as the vertex attribute crn (carrier_mat's `broken` wear)."""
+    if not len(cnr):
+        return np.zeros(len(Q))
+    d = np.sqrt(((Q[:, None, :] - cnr[None]) ** 2).sum(2)).min(1)
+    return np.clip(1 - d / reach, 0, 1) ** 1.3
+
+
 def rect(a0, a1, b0, b1):
     return np.array([(a0, b0), (a1, b0), (a1, b1), (a0, b1)], float)
 
@@ -553,7 +574,7 @@ def pouch_field(coll, name, size, M, r=8.0, bulge=2.0, over=None, g=1.0):
     return Field(us, vs, S, N, coll, name)
 
 
-def pouch_body(coll, name, size, M, mat, r=8.0, bulge=2.0, noise=0.6, seed=1, rb=7.0):
+def pouch_body(coll, name, size, M, mat, r=8.0, bulge=2.0, noise=0.6, seed=1, rb=7.0, sag=0.0, nscale=32.0):
     """The pouch's body: a soft rounded box (front bulged by its magazine, corners r, bottom and top edges rolled)."""
     w, d, h = size
     sec = round_poly([(-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2)], [2.0, 2.0, r, r], n=6)
@@ -575,9 +596,15 @@ def pouch_body(coll, name, size, M, mat, r=8.0, bulge=2.0, noise=0.6, seed=1, rb
     V, uv = np.array(V), np.array(uv)
     fl = V.reshape(-1, 3)
     if noise:
-        dn = noise * SG.fbm(fl + 40 * seed, 32.0, seed)
+        dn = noise * SG.fbm(fl + 40 * seed, nscale, seed)
         dd = np.column_stack([fl[:, 0] / (w / 2), np.maximum(fl[:, 1], 0) / (d / 2), np.zeros(len(fl))])
         fl = fl + dd * dn[:, None]
+    if sag:                       # a loaded pouch: its bottom hangs and swells
+        zb = fl[:, 2] + h / 2
+        k = np.exp(-zb / 20.0)
+        cx = np.clip(1 - (fl[:, 0] / (w / 2)) ** 2, 0, 1)
+        fl = fl + np.column_stack([np.sign(fl[:, 0]) * 0.25 * sag * np.exp(-((zb - 16) / 16.0) ** 2), np.where(fl[:, 1] > 0, 0.7, 0.0) * sag * np.exp(-((zb - 14) / 16.0) ** 2) * (0.4 + cx),
+                                   -sag * k * (0.35 + 0.65 * cx)])
     F = []
     for k in range(len(zs) - 1):
         for i in range(m):
@@ -594,7 +621,8 @@ def pouch_body(coll, name, size, M, mat, r=8.0, bulge=2.0, noise=0.6, seed=1, rb
     L = (co.reshape(-1, 3) * 1000.0 - M[:3, 3]) @ M[:3, :3]
     zz = L[:, 2] + h / 2
     ed = np.minimum(np.minimum(zz, h - zz), np.hypot(np.abs(L[:, 0]) - w / 2 + 1.5, np.maximum(d / 2 - L[:, 1], 0)))
-    for nm, val in (("ed", np.clip(np.maximum(ed, 0) / 20.0, 0, 1)), ("al", zz), ("cav", np.clip((d / 2 - L[:, 1]) / d, 0, 1) * 0.7)):
+    for nm, val in (("ed", np.clip(np.maximum(ed, 0) / 20.0, 0, 1)), ("al", zz), ("cav", np.clip((d / 2 - L[:, 1]) / d, 0, 1) * 0.7),
+                    ("crn", np.clip(1 - np.sqrt((np.abs(L[:, 0]) - w / 2) ** 2 + (d / 2 - L[:, 1]) ** 2 + np.minimum(np.abs(zz), np.abs(h - zz)) ** 2) / 13.0, 0, 1))):
         at = me.attributes.new(nm, "FLOAT", "POINT")
         at.data.foreach_set("value", np.asarray(val, np.float32))
     li = np.zeros(len(me.loops), int)
@@ -612,7 +640,7 @@ def plain_attrs(ob, ed=1.0):
     co = np.zeros(n * 3)
     me.vertices.foreach_get("co", co)
     co = co.reshape(-1, 3)
-    for nm, val in (("ed", np.full(n, ed)), ("al", np.zeros(n)), ("cav", np.zeros(n))):
+    for nm, val in (("ed", np.full(n, ed)), ("al", np.zeros(n)), ("cav", np.zeros(n)), ("crn", np.zeros(n))):
         if me.attributes.get(nm) is None:
             me.attributes.new(nm, "FLOAT", "POINT").data.foreach_set("value", np.asarray(val, np.float32))
     li = np.zeros(len(me.loops), int)

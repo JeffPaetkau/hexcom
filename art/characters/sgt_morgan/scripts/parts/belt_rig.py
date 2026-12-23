@@ -13,27 +13,28 @@ import gear_common as G
 from lib import gear_hardware as GH
 
 R0 = 100.0
-PANEL_DEG = {"R": -14.0, "L": 34.0}               # the panels' middles round the thighs (0 the front, + to his left)
+PANEL_DEG = {"R": -10.0, "L": 31.0}               # the panels' middles round the thighs (0 the front, + to his left)
 MATS = {
-    "belt_sleeve": ("fabric", dict(albedo="#3b352c", stitch=0.5, edge="#8d806a", dust=0.2)),
-    "belt_web": ("fabric", dict(albedo="#695d48", edge="#ac9c7c", rib=1.0, weave=0.3, contrast=0.9, stitch=0.35)),
-    "strap_black": ("fabric", dict(albedo="#393531", edge="#7a7468", rib=0.8, weave=0.3, contrast=0.8, stitch=0.3, edge_w=0.45, mottle=0.4, spec=0.45)),
+    "belt_sleeve": ("fabric", dict(albedo="#332f27", stitch=0.5, edge="#857c6a", dust=0.2)),
+    "belt_web": ("fabric", dict(albedo="#574d3c", edge="#958b76", rib=1.0, weave=0.3, contrast=0.9, stitch=0.35)),
+    "strap_black": ("fabric", dict(albedo="#272522", edge="#847d71", rib=0.8, weave=0.3, contrast=0.8, stitch=0.3, edge_w=0.45, mottle=0.4, spec=0.45)),
     "strap_edge": ("fabric", dict(albedo="#302a22", edge="#6f624e", stitch=0.0, weave=0.4)),
-    "leather_tan": ("fabric", dict(albedo="#8a7050", edge="#bfa57c", dirt="#120c07", grime=1.2, stain=1.2, rub=0.6, stitch=0.6, weave=0.15, contrast=0.5, mottle=0.6, rough=0.7,
+    "leather_tan": ("fabric", dict(albedo="#7a6246", edge="#a8957a", dirt="#120c07", grime=1.4, stain=1.7, rub=0.6, stitch=0.6, weave=0.15, contrast=0.5, mottle=0.6, rough=0.7,
                                    spec=0.4, patch=1.3)),
     "panel_black": ("fabric", dict(albedo="#2a2826", edge="#6f6a61", stitch=0.5, dust=0.2)),
-    "panel_grey": ("fabric", dict(albedo="#4d5154", edge="#8f9290", stitch=0.5, weave=0.5)),
+    "panel_grey": ("fabric", dict(albedo="#32312d", edge="#7f7a70", stitch=0.5, weave=0.5, stain=1.4, grime=1.3, rub=0.7, dust=0.1)),
     "case_side": ("hard", dict(albedo="#252321", edge="#7f786c", under="#4c4945", rough=0.55, edge_w=0.7, chips=0.2, scratch=0.35)),
-    "case_face": ("hard", dict(albedo="#2b2825", edge="#a8875c", under="#4a4540", rough=0.46, metal=0.35, chips=0.3, scratch=0.35, mottle=0.5,
-                               cont=0.4, edge_mm=1.5, edge_w=0.85, grime=1.1)),
-    "case_brown": ("hard", dict(albedo="#2f251b", edge_w=0.45, edge="#957b55", under="#2c2620", rough=0.55, chips=0.5, scratch=0.3, bare=0.3, mottle=0.55, cont=0.4,
+    "case_face": ("hard", dict(albedo="#2c2a27", edge="#93897a", under="#4a4540", rough=0.46, metal=0.35, chips=0.3, scratch=0.35, mottle=0.5,
+                               cont=0.4, edge_mm=1.7, edge_w=0.9, grime=1.1)),
+    "case_brown": ("hard", dict(albedo="#4b3d2c", edge_w=0.8, edge="#8f8068", under="#2c2620", rough=0.55, chips=0.5, scratch=0.3, bare=0.3, mottle=0.55, cont=0.4,
                                 edge_mm=1.5, grime=1.2)),
-    "clip_tan": ("hard", dict(albedo="#7d6341", edge="#d9bd8c", under="#5b4a36", rough=0.42, metal=0.3, cont=0.8, chips=0.2, grime=0.6)),
-    "pouch_olive": ("fabric", dict(albedo="#3b3426", edge="#8f7a58", paint=0.0, dust=0.02, patch=1.0, rub=0.4, stain=1.5, grime=1.3, tile=0.14)),
-    "pouch_brown": ("fabric", dict(albedo="#43371f", edge="#8a7049", dust=0.0, patch=1.0, rub=0.35, stain=1.5, grime=1.3)),
-    "lid_grey": ("fabric", dict(albedo="#4a4740", edge="#93825f", dust=0.05, patch=1.0, rub=0.5, stain=1.4, grime=1.2)),
-    "strap_metal": ("hard", dict(albedo="#3c3935", edge="#b5ab9b", under="#8f8a80", rough=0.38, metal=0.6, edge_w=0.95, metal_edge=0.3, edge_mm=1.6,
-                                 cont=0.8, grime=0.6, chips=0.1)),
+    "clip_tan": ("hard", dict(albedo="#5d4c35", edge="#b5a386", under="#5b4a36", rough=0.42, metal=0.3, cont=0.8, chips=0.2, grime=0.6)),
+    "pouch_olive": ("fabric", dict(albedo="#383429", edge="#827a68", paint=0.0, dust=0.02, patch=1.0, rub=0.4, stain=1.5, grime=1.3, tile=0.14)),
+    "pouch_brown": ("fabric", dict(albedo="#393226", edge="#7f7460", dust=0.0, patch=1.0, rub=0.35, stain=1.5, grime=1.3)),
+    "pouch_front": ("fabric", dict(albedo="#66573f", edge="#a99c82", dust=0.0, patch=1.0, rub=0.7, stain=1.2, grime=1.1)),
+    "lid_grey": ("fabric", dict(albedo="#3c3b34", edge="#8b8576", dust=0.05, patch=1.0, rub=0.5, stain=1.4, grime=1.2)),
+    "strap_metal": ("hard", dict(albedo="#3c3935", edge="#b5ab9b", under="#8f8a80", rough=0.38, metal=0.6, edge_w=0.85, metal_edge=0.3, edge_mm=1.5, broken=0.0,
+                                 cont=0.2, grime=0.6, chips=0.1)),
     "holster_hard": ("hard", dict(albedo="#23211f", edge="#77716a", under="#4a4844", rough=0.55, edge_w=0.6, chips=0.2, scratch=0.4)),
 }
 # the kit's short names on this part's own materials
@@ -110,7 +111,7 @@ def build_belt(F, coll, M):
 
 # --------------------------------------------------------------------------- cases and pouches
 
-def mag_case(coll, nm, size, Mx, M, lid=0.33, seed=0, face="case_face"):
+def mag_case(coll, nm, size, Mx, M, lid=0.33, seed=0, face="case_face", cap=True):
     """A tall worn magazine case, the magazine's narrow edge outward: black sides, a scuffed tan face, a lid over its upper
     third, a clip on the face under the lid. Returns ([rigid objects], [fields])."""
     w, d, h = size
@@ -130,16 +131,20 @@ def mag_case(coll, nm, size, Mx, M, lid=0.33, seed=0, face="case_face"):
     lay(F, "ClipStem", K.rect(-3.4, 3.4, hl - 44, hl - 12), 2.6, "clip_tan", roll=1.2, corner=2.6, drape=0, spacing=2.5)
     lay(F, "ClipHead", [(-8, hl - 17), (8, hl - 17), (9.5, hl - 5), (6, hl + 1), (-6, hl + 1), (-9.5, hl - 5)], 3.6, "clip_tan", roll=1.5, corner=3,
         drape=0, spacing=2.5)
-    # the lid: a cap over the top, a little wider and deeper than the body, its lip a dark line all round
-    lh = h * lid + 4
-    Ml = Mx.copy()
-    Ml[:3, 3] = Mx[:3, 3] + Mx[:3, 2] * (hl + lh / 2 - h / 2) + Mx[:3, 1] * 0.6
-    ls = (w + 4.5, d + 5.0, lh)
-    cap = K.pouch_body(coll, f"{nm}.Lid", ls, Ml, M["case_side"], r=5.0, rb=3.0, bulge=0.3, noise=0.15, seed=seed + 5)
-    FL = K.pouch_field(coll, f"{nm}.Lid", ls, Ml, r=5.0, bulge=0.3)
-    lay(FL, "Lid.Face", K.rect(-ls[0] / 2 + 1.2, ls[0] / 2 - 1.2, 2, lh + 6), 1.8, face, roll=1.0, edge0=0.4, corner=[2.5, 2.5, 1, 1], drape=0, noise=0.2)
-    lay(FL, "Lid.Emboss", K.rect(-7.5, 7.5, 9, lh - 9), 1.4, face, roll=1.0, corner=7, drape=0, spacing=3)
-    lay(FL, "Lid.Inner", K.rect(-3.6, 3.6, 14, lh - 14), 0.7, "case_side", roll=0.5, corner=3.4, drape=0, spacing=2.5)
+    objs, tops = [body], []
+    if cap:
+        # the lid: a cap over the top, a little wider and deeper than the body, its lip a dark line all round
+        lh = h * lid + 4
+        Ml = Mx.copy()
+        Ml[:3, 3] = Mx[:3, 3] + Mx[:3, 2] * (hl + lh / 2 - h / 2) + Mx[:3, 1] * 0.6
+        ls = (w + 4.5, d + 5.0, lh)
+        cap_ = K.pouch_body(coll, f"{nm}.Lid", ls, Ml, M["case_side"], r=5.0, rb=3.0, bulge=0.3, noise=0.15, seed=seed + 5)
+        FL = K.pouch_field(coll, f"{nm}.Lid", ls, Ml, r=5.0, bulge=0.3)
+        lay(FL, "Lid.Face", K.rect(-ls[0] / 2 + 1.2, ls[0] / 2 - 1.2, 2, lh + 6), 1.8, face, roll=1.0, edge0=0.4, corner=[2.5, 2.5, 1, 1], drape=0, noise=0.2)
+        lay(FL, "Lid.Emboss", K.rect(-7.5, 7.5, 9, lh - 9), 1.4, face, roll=1.0, corner=7, drape=0, spacing=3)
+        lay(FL, "Lid.Inner", K.rect(-3.6, 3.6, 14, lh - 14), 0.7, "case_side", roll=0.5, corner=3.4, drape=0, spacing=2.5)
+        objs.append(cap_)
+        tops.append(FL)
     # the sides: a pressed panel and a strap slot on each
     for s, tag in ((1, "A"), (-1, "B")):
         Ms = side_frame(Mx, size, s)
@@ -152,10 +157,10 @@ def mag_case(coll, nm, size, Mx, M, lid=0.33, seed=0, face="case_face"):
     for (a, b) in ((-e + 6.5, 17), (e - 6.5, 17)):
         p, n = F.at(a, b, -0.2)
         st.append(G.cyl(f"{nm}.Stud{len(st)}", coll, p[0], n[0], 1.9, 0.8, M["strap_metal"], n=10, bevel_mm=0.3, dome=0.7))
-    for f in (F, FL):
+    for f in [F] + tops:
         f.cavity(5.0, 4.0)
-    fields += [F, FL]
-    objs = [body, cap] + st
+    fields += [F] + tops
+    objs += st
     return objs, fields
 
 
@@ -167,10 +172,10 @@ def side_frame(Mx, size, s):
     return M
 
 
-def drop_pouch(coll, nm, size, Mx, M, seed=0, mat="pouch_olive", lid="lid_grey", flap=0.47, tab="clip", sides=True):
+def drop_pouch(coll, nm, size, Mx, M, seed=0, mat="pouch_olive", lid="lid_grey", flap=0.47, tab="clip", sides=True, hem="plain", sag=2.5):
     """One of the left stack's flapped pouches: kit pouch, a greyer worn flap, bound and patched sides."""
     w, d, h = size
-    body = K.pouch_body(coll, nm, size, Mx, M[mat], r=3.5, rb=4.0, bulge=0.5, noise=0.6, seed=seed + 1)
+    body = K.pouch_body(coll, nm, size, Mx, M[mat], r=3.5, rb=4.0, bulge=0.8, noise=0.9, nscale=24.0, sag=sag, seed=seed + 1)
     F = K.pouch_field(coll, nm, size, Mx, r=3.5, bulge=0.5)
     vh, e = h * (1 - flap), w / 2
 
@@ -181,12 +186,14 @@ def drop_pouch(coll, nm, size, Mx, M, seed=0, mat="pouch_olive", lid="lid_grey",
     lay(F, "Strap", K.rect(-8, 8, 10, vh + 8), 2.2, "belt_web", roll=0.8, corner=1.2)
     lay(F, "Buckle", K.rect(-11, 11, vh * 0.30, vh * 0.30 + 15), 3.0, "strap_metal", roll=1.3, edge0=0.4, corner=2, spacing=3, drape=1)
     lay(F, "BuckleIn", K.rect(-7, 7, vh * 0.30 + 4, vh * 0.30 + 11), 1.0, "strap_black", roll=0.6, corner=1, spacing=3, drape=0)
-    lay(F, "Flap", [(-e - 2, vh), (e + 2, vh), (e + 2.5, h + d - 12), (-e - 2.5, h + d - 12)], 3.6, lid, roll=1.0, edge0=0.55, crown=0.2, noise=0.9,
-        noise_mm=22, corner=[3.5, 3.5, 1.5, 1.5], gap=1.0, under=3.2, hfun=lambda a, b: 1.8 * np.clip(1 - (b - vh) / 18, 0, 1) ** 2)
+    hp = [(q * (e + 2), vh + dz) for q, dz in FR.HEMS[hem]]
+    lay(F, "Flap", hp + [(e + 2.5, h + d - 12), (-e - 2.5, h + d - 12)], 3.6, lid, roll=0.9, edge0=0.6, crown=0.2, noise=1.2,
+        noise_mm=19, corner=[1.5] * len(hp) + [1.2, 1.2], gap=1.0, under=3.2, hfun=lambda a, b: 1.8 * np.clip(1 - (b - vh) / 18, 0, 1) ** 2,
+        efun=lambda a, b: np.abs(b - (h - 1.0)) + 0.35)
     lay(F, "FlapBand", K.rect(-e - 1, e + 1, vh + 30, vh + 34), 0.8, mat, roll=0.6, drape=0.5)
     if tab == "clip":
         lay(F, "Tab", K.rect(-9, 9, vh - 16, vh + 20), 2.4, "belt_web", roll=1.0, corner=1.6, drape=2.5)
-        lay(F, "Clip", [(-10, vh - 8), (10, vh - 8), (10, vh + 8), (5, vh + 12), (-5, vh + 12), (-10, vh + 8)], 3.8, "clip_tan", roll=1.5, edge0=0.4,
+        lay(F, "Clip", [(-10, vh - 8), (10, vh - 8), (10, vh + 8), (5, vh + 12), (-5, vh + 12), (-10, vh + 8)], 3.8, "strap_metal", roll=1.5, edge0=0.4,
             corner=2.2, spacing=3, drape=0.5)
         lay(F, "ClipIn", K.rect(-5.5, 5.5, vh - 4, vh + 5), 1.4, "strap_black", roll=0.7, spacing=3, drape=0)
     else:
@@ -279,7 +286,7 @@ def right_rig(F, coll, M):
     lay("Platform", [(c - 62, 638), (c + 60, 638), (c + 66, 660), (c + 66, 800), (c + 52, 832), (c + 34, 880), (c + 28, 1024), (c - 26, 1024), (c - 32, 880),
                      (c - 54, 832), (c - 66, 800), (c - 68, 660)], 6.0, "panel_black", roll=2.4, tape=5.5, tape_h=1.0, corner=12, crown=1.0, under=5.0,
         sink=0, drape=0)
-    lay("Leather", [(c + 20, 804), (c + 52, 800), (c + 46, 836), (c + 30, 882), (c + 25, 1022), (c + 7, 1022), (c + 10, 900), (c + 16, 846)], 2.6, "leather_tan", roll=1.2,
+    lay("Leather", [(c + 12, 804), (c + 54, 799), (c + 51, 822), (c + 42, 850), (c + 31, 884), (c + 26, 940), (c + 25, 1022), (c + 3, 1022), (c + 4, 900), (c + 8, 846)], 2.6, "leather_tan", roll=1.2,
         corner=6, crown=0.8, noise=1.8, noise_mm=24, tape=3.5, tape_h=0.5)
     for q, z in enumerate((814, 858, 930, 990)):          # rivets down the leather, a lapped joint across it
         lay(f"HangRivet{q}", K.rect(c + 19 - q, c + 24 - q, z, z + 5), 1.2, "case_side", roll=1.0, corner=2.4, drape=0, spacing=2.5)
@@ -293,12 +300,12 @@ def right_rig(F, coll, M):
     rigid, fields = [], []
     fc = F.normal(np.array([c + 26.0]), np.array([725.0]))[0]
     up = np.array([0.20, 0.02, 1.0])                 # posed, their feet stand a little out from his leg, as drawn
-    for k, (u, v, size, rot) in enumerate(((c - 22, 724, (36.0, 58.0, 166.0), 0.0), (c + 22, 727, (38.0, 54.0, 164.0), 0.0))):
+    for k, (u, v, size, rot) in enumerate(((c - 16, 724, (35.0, 47.0, 166.0), 0.0), (c + 24, 727, (37.0, 46.0, 164.0), 0.0))):
         Mx = seat(F, u, v, size, rot, face=fc, turn=0.92, up=up + np.array([0.03 * k, 0, 0]))
         # the standoff block between the panel and the case (their backs are flat, the thigh is round)
         Mb = Mx.copy()
-        Mb[:3, 3] += -Mx[:3, 1] * (size[1] / 2 + (9.0 if k == 0 else 7.0)) + Mx[:3, 2] * 6.0
-        blk = G.rbox(f"Belt.Rig.R.Carrier.{k + 1}.Block", coll, (size[0] - 6.0, 22.0 if k == 0 else 18.0, 104.0), Mb, M["case_side"], bevel_mm=3.0)
+        Mb[:3, 3] += -Mx[:3, 1] * (size[1] / 2 + (7.0 if k == 0 else 5.0)) + Mx[:3, 2] * 6.0
+        blk = G.rbox(f"Belt.Rig.R.Carrier.{k + 1}.Block", coll, (size[0] - 6.0, 18.0 if k == 0 else 14.0, 104.0), Mb, M["case_side"], bevel_mm=3.0)
         o, f = mag_case(coll, f"Belt.Rig.R.Carrier.{k + 1}", size, Mx, M, seed=20 + k)
         rigid.append((o + [blk], f, Mx))
         if k == 0:
@@ -315,8 +322,8 @@ def right_rig(F, coll, M):
     K_ = np.array(rigid[0][2])
     foot = K_[:3, 3] - K_[:3, 2] * 82.0 - K_[:3, 1] * 16.0 + K_[:3, 0] * 4.0
     p = np.array([foot + K_[:3, 1] * (2.5 * math.sin(t * 2.4)) + K_[:3, 2] * (10 - 50 * t) + K_[:3, 0] * (2.5 * t) for t in np.linspace(0, 1, 14)])
-    tail = G.strip("Belt.Rig.R.Tail", coll, p, [K_[:3, 1]] * 14, 16.0, 2.4, M["strap_black"], bevel_mm=0.5)
-    tip = G.strip("Belt.Rig.R.TailTip", coll, p[-6:] + K_[:3, 1] * 2.2, [K_[:3, 1]] * 6, 17.5, 2.6, M["leather_tan"], bevel_mm=0.7)
+    tail = G.strip("Belt.Rig.R.Tail", coll, p, [K_[:3, 1]] * 14, 19.0, 4.4, M["strap_black"], bevel_mm=0.5)
+    tip = G.strip("Belt.Rig.R.TailTip", coll, p[-4:] - K_[:3, 1] * 1.2, [K_[:3, 1]] * 4, 21.5, 6.8, M["case_side"], bevel_mm=1.2)
     rigid.append(([tail, tip], [], K_))
     F.cavity()
     return rigid, fields
@@ -346,11 +353,11 @@ def left_rig(F, coll, M):
             hfun=lambda a, b: 1.8 * np.abs(np.sin((a - c) * math.pi / 38.1)) ** 0.7)
     rigid, fields = [], []
     fc = F.normal(np.array([c + 14.0]), np.array([770.0]))[0]
-    spec = ((c + 0, 774, (52.0, 58.0, 184.0), 2.0, "clip", "lid_grey"), (c + 41, 770, (36.0, 50.0, 178.0), 1.0, "clip", "lid_grey"),
-            (c + 68, 768, (22.0, 44.0, 174.0), 0.0, "tab", "pouch_olive"))
+    spec = ((c + 0, 774, (52.0, 49.0, 184.0), 2.0, "clip", "lid_grey"), (c + 41, 770, (36.0, 42.0, 178.0), 1.0, "clip", "lid_grey"),
+            (c + 68, 768, (22.0, 37.0, 174.0), 0.0, "tab", "pouch_olive"))
     for k, (u, v, size, rot, tab, lid) in enumerate(spec):
         Mx = seat(F, u, v, size, rot, face=fc, turn=0.45)
-        o, f = drop_pouch(coll, f"Belt.Rig.L.MagPouch.{k + 1}", size, Mx, M, seed=40 + 3 * k, tab=tab, lid=lid)
+        o, f = drop_pouch(coll, f"Belt.Rig.L.MagPouch.{k + 1}", size, Mx, M, seed=40 + 3 * k, tab=tab, lid=lid, hem=("cut", "round", "plain")[k], flap=(0.47, 0.42, 0.5)[k])
         rigid.append((o, f, Mx))
     F.cavity()
     return rigid, fields
@@ -358,7 +365,7 @@ def left_rig(F, coll, M):
 
 def join_all(coll):
     """Merge the sewn pieces into whole items."""
-    fams = [("Belt.Belt", "Belt.Belt."), ("Belt.Holster.Shell", tuple(f"Belt.Holster.{n}" for n in ("Guard", "Rib", "Slot", "Lever", "Stud"))), ("Belt.Pouch.RF.Back", "Belt.Pouch.RF."), ("Belt.Pouch.LF", "Belt.Pouch.LF."), ("Belt.Pouch.Rear", "Belt.Pouch.Rear."),
+    fams = [("Belt.Belt", "Belt.Belt."), ("Belt.Holster.Shell", tuple(f"Belt.Holster.{n}" for n in ("Guard", "Rib", "Slot", "Lever", "Stud"))), ("Belt.Pouch.RF.Back", "Belt.Pouch.RF."), ("Belt.Pouch.LF", "Belt.Pouch.LF."), ("Belt.Pouch.F1", "Belt.Pouch.F1."), ("Belt.Pouch.F2", "Belt.Pouch.F2."), ("Belt.Pouch.F3", "Belt.Pouch.F3."), ("Belt.Pouch.Rear", "Belt.Pouch.Rear."),
             ("Belt.Rig.R.Carrier.1", "Belt.Rig.R.Carrier.1."), ("Belt.Rig.R.Carrier.2", "Belt.Rig.R.Carrier.2."), ("Belt.Rig.R.Tail", "Belt.Rig.R.TailTip")]
     fams += [(f"Belt.Rig.L.MagPouch.{k}", f"Belt.Rig.L.MagPouch.{k}.") for k in (1, 2, 3)]
     fams += [(f"Belt.Rig.{s}.Strap.{k}", f"Belt.Rig.{s}.Strap.{k}.") for s in "LR" for k in (1, 2)]
@@ -369,16 +376,38 @@ def join_all(coll):
 def belt_pouches(hang, coll, M):
     """The pouches hanging on the belt. hang(deg, size, top_off) gives a frame lying on the belt and the hip."""
     out = []
-    # his right front hip: two narrow cells under one bound lid each, side by side (drawn, worn tan faces, black sides)
-    size = (78.0, 46.0, 138.0)
+    # his right front hip: two narrow cells under ONE bound lid (drawn): the lid's face split by a dark groove, its rim taped
+    size = (78.0, 44.0, 138.0)
     Mx = hang(-52.0, size, 30.0)
-    back = K.pouch_body(coll, "Belt.Pouch.RF.Back", (74.0, 10.0, 128.0), _shift(Mx, 0, -18.0, 0), M["panel_black"], r=3.0, rb=3.0, bulge=0, noise=0.2, seed=60)
+    back = K.pouch_body(coll, "Belt.Pouch.RF.Back", (74.0, 10.0, 128.0), _shift(Mx, 0, -17.0, 0), M["panel_black"], r=3.0, rb=3.0, bulge=0, noise=0.2, seed=60)
     objs, fields = [back], []
     for k, s in enumerate((-1, 1)):
-        o, f = mag_case(coll, f"Belt.Pouch.RF.{k + 1}", (34.0, 42.0, 136.0), _shift(Mx, s * 20.0, 2.0, s * -1.5), M, lid=0.40, seed=62 + 3 * k, face="case_brown")
+        o, f = mag_case(coll, f"Belt.Pouch.RF.{k + 1}", (33.0, 40.0, 134.0), _shift(Mx, s * 19.5, 2.0, s * -1.0), M, lid=0.42, seed=62 + 3 * k, face="case_brown", cap=False)
         objs += o
         fields += f
+    ls = (80.0, 47.0, 62.0)
+    Ml = _shift(Mx, 0.0, 2.6, 41.0)
+    objs.append(K.pouch_body(coll, "Belt.Pouch.RF.Lid", ls, Ml, M["panel_black"], r=5.0, rb=6.0, bulge=0.6, noise=0.7, nscale=22.0, seed=69))
+    FL = K.pouch_field(coll, "Belt.Pouch.RF.Lid", ls, Ml, r=5.0, bulge=0.6)
+
+    def lid(n_, o, t, m, **kw):
+        kw.setdefault("spacing", 3.6)
+        return FL.layer(f"Belt.Pouch.RF.Lid.{n_}", o, t, M[m], **kw)
+    lid("Skin", [(-40, 5), (-34, 0), (-3, -1), (3, -1), (34, 0), (40, 5), (41, ls[2] + 30), (-41, ls[2] + 30)], 2.6, "panel_black", roll=0.9, edge0=0.6, corner=1.5, drape=0,
+        noise=0.9, noise_mm=18, tape=4.5, tape_h=1.0)
+    for s in (-1, 1):
+        lid(f"Face{s}", K.rect(*sorted((s * 4.5, s * 34.5)), 7, ls[2] + 6), 1.8, "case_brown", roll=0.9, corner=2.5, drape=0.5, noise=0.7, noise_mm=16)
+        lid(f"Latch{s}", K.rect(*sorted((s * 15.5, s * 23.5)), 4, 22), 2.4, "strap_metal", roll=1.2, corner=2, drape=0.5, spacing=2.8)
+    lid("Groove", K.rect(-2.6, 2.6, 3, ls[2] + 14), 2.2, "strap_black", roll=1.0, drape=0.5, corner=1)
+    FL.cavity(5.0, 4.0)
+    fields.append(FL)
     out.append((objs, fields, Mx))
+    # his left front, beside the carbine: small flapped pouches in a row on the belt (drawn between the optic and his forearm)
+    for k, (deg, size, hem, mat) in enumerate(((19.0, (37.0, 24.0, 92.0), "round", "pouch_front"), (31.5, (34.0, 26.0, 96.0), "plain", "pouch_front"),
+                                               (44.5, (39.0, 24.0, 88.0), "cut", "pouch_front"))):
+        Mk = hang(deg, size, (72.0, 76.0, 68.0)[k])
+        o, f = small_pouch(coll, f"Belt.Pouch.F{k + 1}", size, Mk, M, seed=120 + k, mat=mat, hem=hem)
+        out.append((o, f, Mk))
     # his left hip: a dark flapped box
     size = (76.0, 44.0, 112.0)
     Mx = hang(66.0, size, 28.0)
@@ -420,3 +449,24 @@ def dress_holster(coll, Mh, size, M):
         st.append(G.cyl(f"Belt.Holster.Stud{len(st)}", coll, p[0], n[0], q, 1.4 if q > 4 else 0.9, M["strap_metal"], n=16, bevel_mm=0.4, dome=0.6))
     F.cavity(5.0, 4.0)
     return st, [F]
+
+
+def small_pouch(coll, nm, size, Mx, M, seed=0, mat="pouch_brown", hem="plain"):
+    """A small belt pouch: a soft body, a flap over more than half of it, a snap tab, a webbing row below."""
+    w, d, h = size
+    body = K.pouch_body(coll, nm, size, Mx, M[mat], r=3.0, rb=3.5, bulge=1.2, noise=0.8, nscale=16.0, sag=2.0, seed=seed)
+    F = K.pouch_field(coll, nm, size, Mx, r=2.6, bulge=1.2)
+    e, vh = w / 2, 0.42 * h
+
+    def lay(n_, o, t, m, **kw):
+        kw.setdefault("spacing", 3.2)
+        return F.layer(f"{nm}.{n_}", o, t, M[m], **kw)
+    lay("Web", K.rect(-e - 0.5, e + 0.5, 6, 16), 1.6, "strap_black", roll=0.7)
+    hp = [(q * (e + 1.5), vh + 0.6 * dz) for q, dz in FR.HEMS[hem]]
+    lay("Flap", hp + [(e + 1.8, h + d - 9), (-e - 1.8, h + d - 9)], 2.8, mat, roll=0.9, edge0=0.6, noise=0.8, noise_mm=14,
+        corner=[1.2] * len(hp) + [1, 1], gap=0.8, under=2.6, tape=3.0, tape_h=0.4, efun=lambda a, b: np.abs(b - (h - 0.6)) + 0.35)
+    lay("Tab", K.rect(-6, 6, vh - 9, vh + 9), 2.0, "belt_web", roll=0.8, corner=1.5, drape=2)
+    p, n = F.at(0.0, vh - 3.0, -0.2)
+    st = [G.cyl(f"{nm}.Snap", coll, p[0], n[0], 3.4, 1.0, M["strap_metal"], n=14, bevel_mm=0.3, dome=0.8)]
+    F.cavity(4.0, 4.0)
+    return [body] + st, [F]
