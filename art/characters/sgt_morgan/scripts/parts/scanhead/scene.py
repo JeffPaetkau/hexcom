@@ -15,7 +15,7 @@ for p in (HERE, SCRIPTS, os.path.join(SCRIPTS, "parts"), os.path.join(SCRIPTS, "
 import ict
 WORK, TEX = ict.WORK, os.path.join(ict.WORK, "tex")
 COLL = "Part.ScanHead"
-SKIN = dict(sss=.14, sss_scale=.001, sss_rgb=(2.0, 1.1, .8), rough=.45, spec=.55, bump_mm=.36, coat=.18, tone=.83)     # a darker skin that shines: one even mid-tone read as wax in the hangar
+SKIN = dict(sss=.14, sss_scale=.001, sss_rgb=(2.0, 1.1, .8), rough=.45, spec=.55, bump_mm=.36, coat=.18, tone=.91)     # a darker skin that shines: one even mid-tone read as wax in the hangar
 CUT_BELOW_EYES = 150.0                       # mm: the neck ends here, inside the gaiter
 
 
@@ -88,7 +88,7 @@ def mat_skin(tile):
     blot = n("ShaderNodeTexNoise", {"Vector": obj, "Scale": 170.0, "Detail": 5, "Roughness": .65}, noise_dimensions="3D").outputs[0]
     val = n.math("ADD", P["tone"], n.math("ADD", n.math("MULTIPLY", n.math("SUBTRACT", h, .5), .55), n.math("MULTIPLY", n.math("SUBTRACT", blot, .5), .20)))
     raw = col
-    col = n.mix(1.0, col, n("ShaderNodeCombineColor", {0: n.math("SUBTRACT", val, .015), 1: val, 2: n.math("ADD", val, .045)}).outputs[0], "MULTIPLY")
+    col = n.mix(1.0, col, n("ShaderNodeCombineColor", {0: n.math("SUBTRACT", val, .015), 1: val, 2: n.math("ADD", val, .085)}).outputs[0], "MULTIPLY")
     # hair and beard are rougher than skin and do not scatter
     bw = n("ShaderNodeRGBToBW", {0: raw}).outputs[0]
     dark = n("ShaderNodeMapRange", {0: bw, 1: .05, 2: .22, 3: 1.0, 4: 0.0}, clamp=True).outputs[0]

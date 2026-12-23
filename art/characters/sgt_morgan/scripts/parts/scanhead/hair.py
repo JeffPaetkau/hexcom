@@ -255,7 +255,7 @@ def make():
         return np.clip(c_ * np.exp(rng.normal(0, .22, len(c_)))[:, None], .003, .4)
     # the drawing's clipped sides are darker than the pictures' flat light says (finish.py darkens the scalp under them too)
     csh = .40 * tint(cc[A_sh], .7) * np.exp(rng.normal(0, .75, int(A_sh.sum())))[:, None]      # wide: even hairs melt into a painted patch
-    clg = tint(cc[J_[isl]] * .5 + tc[gi[isl]] * .5, .35)
+    clg = tint(cc[J_[isl]] * .5 + tc[gi[isl]] * .5, .35) * np.array([1.25, 1.42, 1.52])      # lighter and less red than the pictures: the drawing's ash brown
     to = lambda x: x @ A[:3] + A[3]
     # ---- brows and stubble: short hairs where the skin map is dark, along the pictures' own strokes
     im = B.lin(cv2.cvtColor(cv2.imread(os.path.join(B.TEX, "face_raw.png")), cv2.COLOR_BGR2RGB))
