@@ -8,7 +8,7 @@ def font(n):
         try: return ImageFont.truetype(f, n)
         except OSError: pass
     return ImageFont.load_default()
-W, K, G = (150, 153, 151, 255), (28, 30, 32, 255), (120, 124, 124, 215)
+W, K, G = (96, 98, 95, 255), (28, 30, 32, 255), (120, 124, 124, 215)
 def o(c, r): return c * S, r * S
 def text(c, r, s, n, col, dy=0):
     x, y = o(c, r); f = font(n); b = d.textbbox((0, 0), s, font=f); d.text((x + S / 2 - (b[2] + b[0]) / 2, y + S / 2 - (b[3] + b[1]) / 2 + dy), s, font=f, fill=col)
@@ -30,4 +30,4 @@ text(0, 3, "HX 22", 86, G); text(1, 3, "BAY 3", 88, G); text(2, 3, "NO STEP", 62
 # wear: knock holes into everything
 n = Image.effect_noise((S * 4, S * 4), 120).filter(ImageFilter.GaussianBlur(2.2)); a = im.getchannel("A")
 hole = n.point(lambda v: 255 if v > 112 else int(max(0, (v - 100) * 21)))
-im.putalpha(Image.composite(a, a.point(lambda v: int(v * .25)), hole)); im.save(os.path.join(OUT, "labels.png"))
+im.putalpha(Image.composite(a, a.point(lambda v: int(v * .25)), hole)); im = im.filter(ImageFilter.GaussianBlur(1.6)); im.save(os.path.join(OUT, "labels.png"))

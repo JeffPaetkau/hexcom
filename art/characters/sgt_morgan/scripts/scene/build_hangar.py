@@ -89,6 +89,7 @@ def floor():
     put(b.mesh("floor", jitter=False), "Floor")
     s = MB(21); R = s.rng
     for pts, kind in LY.seams_world():
+        if kind == "hair": continue
         pts = np.c_[pts, np.zeros(len(pts))]
         for a, c in zip(pts[:-1], pts[1:]):
             L = np.linalg.norm(c - a); d = (c - a) / L; n = np.array([-d[1], d[0], 0]); far = pts[:, 1].min() > 3.2; w = {"edge": .050 if far else .024, "joint": .024 if far else .013, "grate": .080}[kind]
@@ -459,7 +460,7 @@ def right():
     ch = kit.chest(); yaw = math.radians(-24); p = fl(1640, 770); R = rotz(yaw); c = p + R @ np.array([.31, .225, 0]); put(ch, "Right", (c[0], c[1], 0), yaw)
     put(kit.case_b(.5, .45, .62, "casegrey", 95), "Right", (c[0] + .50, c[1] - .30, 0), yaw + .15); put(kit.case_a(.7, .5, .5, "caseblue", 96), "Right", (c[0] + 1.0, c[1] + .7, 0), yaw)
     gl = glow_material()                                                              # haze cards: soft additive billboards where lamps light the air
-    for x, y, r, Yd, k in ((1128, 585, 125, 21.0, 0), (1119, 540, 52, 14.7, 1), (1364, 560, 60, 13.9, 2), (560, 70, 80, 11.6, 2), (1113, 413, 34, 15.1, 1), (1010, 610, 330, 21.4, 3), (1120, 330, 330, 21.2, 3), (1110, 640, 170, 12.2, 4), (815, 610, 150, 12.0, 4), (500, 640, 330, 1.9, 5), (1120, 66, 13, 12.3, 6), (1118.5, 538.5, 12, 14.8, 6)):
+    for x, y, r, Yd, k in ((1128, 585, 125, 21.0, 0), (1119, 540, 52, 14.7, 1), (1364, 560, 60, 13.9, 2), (560, 70, 80, 11.6, 2), (1113, 413, 34, 15.1, 1), (1010, 610, 330, 21.4, 3), (1120, 330, 330, 21.2, 3), (1110, 640, 170, 12.2, 4), (815, 610, 150, 12.0, 4), (500, 640, 330, 1.9, 5), (1120, 66, 9, 12.3, 6), (1118.5, 538.5, 8.5, 14.8, 6)):
         c = on_y(x, y, Yd); s = r * (Yd + 4.5) / 2137
         me = bpy.data.meshes.new(f"Set.glow.{x:.0f}.{y:.0f}"); me.from_pydata([(-s, 0, -s), (s, 0, -s), (s, 0, s), (-s, 0, s)], [], [(0, 1, 2, 3)]); uv = me.uv_layers.new(name="UVMap")
         for i, q in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))): uv.data[i].uv = q
@@ -468,7 +469,7 @@ def right():
 
 def glow_material():
     out = []
-    for i, (col, s) in enumerate((((.40, .66, .96), .75), ((.7, .88, 1.0), .14), ((1.0, .72, .45), .10), ((.66, .79, .90), .014), ((.46, .68, .96), .026), ((.60, .72, .90), .024), ((.78, .91, 1.0), 9.0))):
+    for i, (col, s) in enumerate((((.40, .66, .96), .75), ((.7, .88, 1.0), .14), ((1.0, .72, .45), .10), ((.66, .79, .90), .014), ((.46, .68, .96), .026), ((.60, .72, .90), .024), ((.78, .91, 1.0), 15.0))):
         m = bpy.data.materials.new(f"Set.glow.{i}"); N = kit.Nodes(m)
         uv = N.n("ShaderNodeUVMap"); uv.uv_map = "UVMap"; g = N.n("ShaderNodeTexGradient"); g.gradient_type = "SPHERICAL"; mp = N.n("ShaderNodeMapping"); mp.inputs["Location"].default_value = (-1, -1, 0); mp.inputs["Scale"].default_value = (2, 2, 2)
         N.link(uv.outputs[0], mp.inputs[0]); N.link(mp.outputs[0], g.inputs[0]); f = N.math("MULTIPLY", N.math("POWER", g.outputs[1], 1.8), s)
@@ -498,27 +499,29 @@ def lights():
     for n, (x, Yd, w, e) in enumerate(((652, 7.6, .20, 29), (742, 9.0, .26, 31), (812, 9.0, .28, 31), (892, 9.0, .20, 20), (1004, 9.0, .20, 12))):      # several narrow heads, so the pool breaks into streaks
         q = on_y(x, 500, Yd); area(f"Sheen{n}", (q[0], Yd, 2.0), (q[0] * .3 - .05, .3, 0), (w, 1.5), e, (1.0, .72, .43), spread=66)
     # the bay: cool light falling over the ship and the back of the hangar
-    area("ShipTop", (.2, 11.6, 6.6), (4.0, 16.5, 3.0), (4, 2), 80, (.92, .95, 1.0), spread=110); area("ShipFront", (-.6, 8.8, 1.5), (3.4, 15.0, 2.0), (2.4, 1.2), 7, (1.0, .96, .90), spread=60)
+    area("ShipTop", (.2, 11.6, 6.6), (4.0, 16.5, 3.0), (4, 2), 68, (.92, .95, 1.0), spread=110); area("ShipFront", (-.6, 8.8, 1.5), (3.4, 15.0, 2.0), (2.4, 1.2), 7, (1.0, .96, .90), spread=60)
     area("Rack", (-.4, 1.2, 4.6), (-1.6, 4.2, .8), (2.0, 1.0), 48, (.80, .90, 1.0), spread=80); area("RackBack", (-2.9, 6.6, 4.4), (-1.6, 4.6, .9), (.8, .5), 14, WARM, spread=80); area("Helmets", (-1.0, 3.2, 3.4), (-1.2, 3.8, 1.1), (.22, .12), 8, (1.0, .84, .64), spread=90)
-    area("Columns", (.9, 4.6, 5.0), (-1.4, 8.4, 3.8), (.5, 2.5), 95, COOL, spread=70); area("RackHigh", (-1.6, 3.0, 6.6), (-3.6, 6.0, 3.2), (1.5, 1.0), 120, (.80, .90, 1.0), spread=80)
+    area("Columns", (.9, 4.6, 5.0), (-1.4, 8.4, 3.8), (.5, 2.5), 95, COOL, spread=70); area("RackHigh", (-1.6, 3.0, 6.6), (-3.6, 6.0, 3.2), (1.5, 1.0), 230, (.80, .90, 1.0), spread=80)
     area("NoseBay", (3.4, 23.4, 2.3), (3.4, 24.5, .6), (1.2, .6), 90, COOL, spread=120); area("Belly", (4.0, 14.2, 1.0), (3.9, 15.6, .2), (.6, .3), 15, WARM); area("Gap", (-1.30, 10.6, 4.6), (-1.66, 12.8, 2.9), (.4, .8), 95, (1.0, .82, .60), spread=80)
     area("RampTop", (4.6, 9.4, 4.4), (5.9, 12.8, .9), (1.6, .8), 285, (.80, .87, 1.0), spread=70, only_set="Ramp"); area("RightCase", (4.4, 2.0, 3.4), (3.4, 4.2, .4), (1.2, 1.2), 14, (.80, .90, 1.0), spread=90)
     area("FarFloor", (3.4, 8.6, 7.2), (3.4, 8.8, 0), (5, 3), 215, (.60, .82, 1.0), spread=75)
-    for n, (x, w, e, c) in enumerate(((1120, .13, 2.7, (.46, .72, 1.0)), (1206, .10, 1.3, (.46, .72, 1.0)), (1346, .20, 1.4, (1.0, .70, .42)), (1530, .24, 1.1, (.54, .77, 1.0)))):
-        q = on_y(x, 600, 12.4); area(f"Streak{n}", (q[0], 12.4, 1.25), (q[0] * .30, -2.0, 0), (w, 1.5), e, c, spread=60)     # the lamps' long reflections on the floor
+    for n, (x, w, e, c) in enumerate(((1120, .13, 5.2, (.46, .72, 1.0)), (1206, .10, 2.6, (.46, .72, 1.0)), (1346, .18, 2.8, (1.0, .68, .38)), (1530, .20, 1.9, (.54, .77, 1.0)))):
+        q = on_y(x, 600, 12.4); area(f"Streak{n}", (q[0], 12.4, 1.25), (q[0] * .30, -2.0, 0), (w, 1.5), .8 * e, c, spread=60)     # the lamps' long reflections on the floor
     area("WallWash", (.9, 18.0, 3.2), (1.7, 22.6, 1.4), (1.6, 1.2), 16, (.93, .98, 1.0), spread=100)
     # lamps that reach only the set: they give back what his own lamps lost when they were narrowed (measure.py)
     S = dict(only_set=True)
     # the floor was darkened to ground him; this gives him back the light it used to throw up at him, and touches nothing else
     area("FloorBounce", (-1.8, -.1, .05), (0, -.05, 1.7), (2.0, 1.6), 10, (1.0, .92, .82), only_set="him")
-    area("BenchFill", (-2.3, .3, 2.3), (-1.45, 3.5, .6), (1.8, 1.2), 60, (.74, .89, 1.0), spread=120, **S)
-    area("FloorLeft", (-2.0, -.8, 2.6), (-1.45, .7, 0), (.9, .6), 28, (1.0, .80, .60), spread=66, **S)
+    area("BenchFill", (-2.3, .3, 2.3), (-1.45, 3.5, .6), (1.8, 1.2), 84, (.74, .89, 1.0), spread=120, **S)
+    area("FloorLeft", (-2.0, -.8, 2.6), (-1.45, .7, 0), (.9, .6), 38, (1.0, .80, .60), spread=66, **S)
     area("FarWall", (-.3, 18.4, 2.8), (-.4, 24.2, 1.2), (2.2, 1.0), 130, (.93, .96, 1.0), spread=130, **S)
     area("MidFill", (.8, 8.6, 3.4), (1.4, 14.6, .6), (2.0, 1.0), 44, (.90, .96, 1.0), spread=90, only_set="Right")
     area("HeadWall", (.5, 19.0, 5.2), on_y(900, 105, 22.6), (1.0, .8), 48, (1.0, .86, .66), spread=50, **S)
     area("WarmCrates", (3.6, 12.6, 1.9), (3.9, 13.2, .2), (.8, .3), 24, (1.0, .80, .56), spread=130, **S)
     area("ShipEdge", (2.9, 14.3, 7.4), (4.0, 17.0, 4.1), (6, .8), 160, (.68, .81, 1.0), spread=110, only_set="Ship")
-    area("BayIn", (7.6, 14.4, 3.3), (8.0, 15.8, 2.2), (.8, .5), 26, (.78, .96, .94), spread=150, only_set="Ship")
+    area("ShipLow", (-.4, 11.2, 1.3), (2.9, 17.2, 1.9), (2.0, .8), 21, (.86, .93, 1.0), spread=80, only_set="Ship"); area("ShipAft", (7.8, 8.6, 5.4), (7.4, 13.6, 3.2), (2.5, 1.0), 46, (.74, .86, 1.0), spread=90, only_set="Ship")
+    area("RackDeep", (-2.0, 4.6, 5.2), (-3.2, 8.2, 3.6), (1.4, .8), 30, (.78, .89, 1.0), spread=130, **S); area("RailFill", (-1.6, 2.4, 2.9), (-2.1, 4.9, 1.6), (1.2, .5), 22, (.86, .93, 1.0), spread=130, **S)
+    area("BayIn", (7.6, 14.4, 3.3), (8.0, 15.8, 2.2), (.8, .5), 70, (.78, .96, .94), spread=150, only_set="Ship")
     area("TopPanels", (6.9, 8.4, 4.8), (6.7, 12.9, 6.6), (3.6, 1.0), 215, (.60, .77, 1.0), spread=90, only_set="Gantry")
     area("Bracket", on_y(662, 118, 8.3), on_y(660, 200, 8.9), (.30, .12), .6, (.74, .88, 1.0), spread=140, **S)
     area("ShipRim", (4.6, 20.0, 8.2), (4.6, 16.6, 4.2), (9, .8), 400, (.62, .80, 1.0), spread=130); area("Glint", (.35, 1.9, 2.5), (-1.2, 3.7, .6), (.22, .22), 9, (1.0, .74, .46), spread=90)

@@ -183,7 +183,7 @@ def floor():
         def at(im, period, ox=0.0, oy=0.0, px_=2048, sx=1.0, sy=1.0): u, v = ((X * sx + ox) / period % 1) * px_, ((-Y * sy + oy) / period % 1) * px_; return cv2.remap(im, u.astype(np.float32), v.astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
         to = lambda p: np.round(np.stack([(p[:, 0] - x0) / mpp, (y0 + S - p[:, 1]) / mpp], 1) * 16).astype(np.int32)
         lab = cv2.remap(slab, ((X + 11) / 26 * slab.shape[1]).astype(np.float32), ((22 - Y) / 26 * slab.shape[0]).astype(np.float32), cv2.INTER_NEAREST).astype(np.int32) % len(T)
-        tt = T[lab]; tone = 1 + .15 * np.clip(tt[..., 0], -1.6, 1.8); sr = .035 * np.clip(tt[..., 1], -1.5, 2.0); warm = .035 * tt[..., 2]
+        tt = T[lab]; tone = 1 + .15 * np.clip(tt[..., 0], -1.6, 1.8); sr = .060 * np.clip(tt[..., 1], -1.5, 1.8); warm = .035 * tt[..., 2]
         big, mid, fine = at(grid("big", 2, 26, slope=1.4), 13.0), at(grid("mid", 4, 90, slope=1.1), 3.7, 1.3), at(grid("fine", 60, 700, slope=.5), 1.9)
         sweep = at(grid("sweep", 3, 120, slope=.9), 9.0, sx=.16, sy=1.0); det = at(g0, 2.4, .4); dh = at(h0, 2.4, .4)
         grain = at(grid("grain", 90, 900, slope=.2), 1.6, .5, .3, sy=.15)      # seen at 8 degrees a pixel is eight times deeper than wide: grit that reads has to run in depth
@@ -193,7 +193,9 @@ def floor():
         c *= 1 - np.array([.50, .44, .36], np.float32) * sm(X, .10, .65)[..., None] * (1 - sm(Y, 2.6, 5.0))[..., None]           # the slabs on the viewer's right are darker and bluer
         # wear lanes and drags polish; dust collects along the joints
         ln, wide = np.zeros((px, px), np.float32), np.zeros((px, px), np.float32)
-        for s, k in seams: cv2.polylines(ln, [to(s)], False, 1.0, max(1, round({"edge": .062, "joint": .026, "grate": .17}[k] / mpp)), cv2.LINE_AA, 4); cv2.polylines(wide, [to(s)], False, 1.0, max(1, round(.10 / mpp)), cv2.LINE_AA, 4)
+        hair = np.zeros((px, px), np.float32)
+        for s, k in seams: cv2.polylines(hair if k == "hair" else ln, [to(s)], False, 1.0, max(1, round({"edge": .062, "joint": .026, "grate": .17, "hair": .009}[k] / mpp)), cv2.LINE_AA, 4); cv2.polylines(wide, [to(s)], False, 1.0, max(1, round(.10 / mpp)), cv2.LINE_AA, 4)
+        ln = np.maximum(ln, hair * sm(mid * .55 + peb * .45, .40, .58) * .85)                    # filled with dirt here, open there
         wide = cv2.GaussianBlur(wide, (0, 0), .035 / mpp); crumb = sm(at(grid("crumb", 90, 900, slope=.4), 1.7) * .6 + mid * .4, .52, .68) * np.clip(wide * 1.6, 0, 1); c = lay(c, crumb * .45, (.120, .112, .100)); r += .12 * crumb; bandy = np.clip(at(grid("bandy", 2, 14, slope=1.2), 11.0, sx=.07, sy=1.0) - .5, -.5, .5); r += .16 * bandy; c *= (1 + .35 * bandy)[..., None]      # long swept bands across the bay
         c = lay(c, np.clip(wide * 1.3, 0, 1) * sm(big, .3, .7) * .45, (.018, .017, .016))
         L, D, B = (np.zeros((px, px), np.float32) for _ in range(3))
@@ -211,7 +213,7 @@ def floor():
         damp = sm(lo + .07 * (peb - .5), .640, .735); film = sm(lo, .50, .68) * (1 - damp)
         c *= (1 - .30 * film - .52 * damp)[..., None]; r = r - .05 * film; r = r + (.085 + .05 * fine - r) * damp * .9
         # trodden wet: soft darker prints where he has shifted his boots, so his reflection breaks up in them
-        foot = sum(np.exp(-((X - fx) / fw) ** 2 - ((Y - fy) / fd) ** 2) for fx, fy, fw, fd in FEET); foot = np.clip(foot, 0, 1) * (.55 + .45 * sm(mid * .5 + peb * .5, .30, .62)); c *= (1 - .52 * foot)[..., None]; r = r + (.20 + .10 * (grain - .5) - r) * foot * .66
+        foot = sum(np.exp(-((X - fx) / fw) ** 2 - ((Y - fy) / fd) ** 2) for fx, fy, fw, fd in FEET); foot = np.clip(foot, 0, 1) * (.55 + .45 * sm(mid * .5 + peb * .5, .30, .62)); c *= (1 - .44 * foot)[..., None]; r = r + (.20 + .10 * (grain - .5) - r) * foot * .66
         spots = sm(at(grid("spots", 14, 60, slope=.8), 6.1), .95, .99) * sm(big, .4, .7); c = lay(c, spots * .6, (.012, .011, .010)); r -= .07 * spots
         c = lay(c, ln * .88, (.010, .010, .010)); r = r + (.55 - r) * ln
         hg = .0016 * dh + .00022 * grit + .0007 * peb + .00045 * grain - .0025 * bite; hg = hg * (1 - .85 * damp) + .0017 * at(grid("wave", 3, 24, slope=1.6), 4.2) + .0008 * at(grid("wave2", 6, 40, slope=1.4), 2.3) - .003 * cv2.GaussianBlur(ln, (0, 0), 1.2)

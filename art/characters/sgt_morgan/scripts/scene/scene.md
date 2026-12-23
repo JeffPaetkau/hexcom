@@ -66,7 +66,7 @@ They give back what the set lost when his lamps were narrowed. The ramp's two ar
 they used to wash the hull beside it. `Sheen0-4` are warm lamps behind him that make the pool on the floor; `Streak0-3` make the long lamp reflections. None has a fitting modelled.
 `ShipRim` stands behind the ship and draws its top edges.
 Haze is a depth fog from the mist pass plus soft additive cards (`Set.Glow`); bloom is the compositor's glare. AgX, Medium High Contrast, no further
-grade. Aperture f/1.9.
+grade. Aperture f/2.2.
 
 ## Surfaces (second pass, 2026-12-22)
 
@@ -169,6 +169,29 @@ To change the shape edit `RINGS`, run `hull_check.py` both ways and compare `ren
 His right cheek is 1.024 of the old set's with the same man and the same lamps. Against still_11 it is 0.865, because RimWarm went from 125 to 12 and the
 paint of his temple changed in between.
 
+## Sixth pass: small corrections (2026-12-22)
+
+- **Lifted out of black**, with lamps that reach only the set: RackDeep and RailFill behind the benches, a stronger RackHigh and BenchFill; ShipLow, ShipAft and a stronger BayIn on the ship.
+- **Streak0-3** about doubled; the rougher floor had swallowed them.
+- **Joints of kind `hair`** (`layout.py`): slabs butted together, a broken 9 mm line in the texture only, no groove or lips. The two that read as a cable behind his boots are now
+  of this kind. Slabs differ more in polish, so a joint shows as a change of shine.
+- **Lamp discs**: aperture f/2.2, the two glow-card lamps a third smaller. **Labels**: duller and slightly blurred.
+
+| Region | still_11 | still_13 | still_14 |
+|---|---|---|---|
+| cases | 1.43 (1.20) | 0.91 (0.85) | 0.99 (0.91) |
+| benches | 1.39 (1.08) | 0.89 (0.81) | 0.89 (0.90) |
+| floor left | 1.05 (1.56) | 0.78 (0.86) | 0.93 (1.06) |
+| floor right | 1.37 (1.17) | 1.14 (0.97) | 1.38 (1.32) |
+| floor far | 1.12 (1.12) | 0.99 (1.22) | 1.29 (1.39) |
+| hull, lit side | 1.27 (1.33) | 1.20 (1.24) | 1.26 (1.33) |
+| hull top | 1.02 (0.90) | 0.98 (0.84) | 1.01 (0.88) |
+| hull, lower aft | 1.26 (1.13) | 1.08 (0.93) | 1.29 (1.18) |
+| under his right / left boot | 1.94 / 1.18 | 0.57 / 0.54 | 0.62 / 0.64 |
+| pool | 1.09 (1.14) | 0.98 (1.03) | 1.03 (1.05) |
+
+His cheek is 0.995 of the committed set's, same lamps, same man; forehead, left cheek, jaw and scarf are within 1 %.
+
 ## Decisions
 
 - No haze volume: it costs too much on this card, and Godot has the same fog and glow controls.
@@ -181,8 +204,9 @@ paint of his temple changed in between.
 - The loft bulges a little lower than the drawing behind the chin, about px 1270-1330; the landing gear hides most of it.
 - What lies under the UNIT STATS panel, the domes on the ship's back included, is invented.
 - Top right: a few panels are now too bright and the rest still dark (mean 1.67, median 0.83); the drawn ones are an even pale blue-grey.
-- Floor: less fine contrast than drawn at the left (0.17 against 0.23) and slightly less at the right; the drawn slabs are rougher and their seams glint more. The strip at the very bottom edge under his right boot's reflection is still too bright.
-- Under his left boot the shadow is a little deeper than drawn.
+- Floor: less fine contrast than drawn (0.17 against 0.23 at the left, 0.09 against 0.14 between his feet, 0.10 against 0.13 at the right); the drawn long seams are darker and glint more. The far floor on the right is about a third too bright. The strip at the very bottom edge under his right boot's reflection is still too bright.
+- The contact under both boots is deeper than drawn (about 0.6).
+- The columns left of his head are now too bright (1.54), from the lamps that lift the racks.
 - The benches look a little flat through the haze card that lifts their gaps.
 - The far crates are tidier than the drawn clutter.
 - Godot, from the second pass, before the ship and the set-only lamps changed: the upper rack too bright, the red chest far too dark, a visible spotlight edge.
