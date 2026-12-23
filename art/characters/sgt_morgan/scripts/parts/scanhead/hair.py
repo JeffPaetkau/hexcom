@@ -15,7 +15,7 @@ if HERE not in sys.path:
 import ict
 NPZ = os.path.join(ict.WORK, "hair.npz")
 SEED = 7
-HP = dict(top_per_cm2=230, side_per_cm2=125, tuft_mm=6.4, len_top=(16, 29), len_side=(3.0, 13.0), lift=.95, curl=(14, 58),
+HP = dict(top_per_cm2=230, side_per_cm2=125, tuft_mm=6.4, len_top=(19, 34), len_side=(3.0, 13.0), lift=.95, curl=(14, 58),
           clump=.70, r_mm=.034, flyaway=.07)
 # the line on the profile picture between the clipped sides and the long top (picture pixels, front to back)
 LINE = [(500, 285), (560, 300), (640, 306), (760, 308), (880, 322), (980, 366), (1060, 430), (1110, 500)]
@@ -178,9 +178,9 @@ def make():
             grid.setdefault(key, []).append(k); seeds.append(k)
     seeds = np.array(seeds); M = len(seeds)
     gp, gn, gt = p[seeds], nn[seeds], top[seeds]
-    gd = unit(flow(gp, gn, gt) * .8 + dr[seeds] * (1.0 * coh[seeds] * (seen[seeds] > .1))[:, None] + rng.normal(0, .28, (M, 3)))
+    gd = unit(flow(gp, gn, gt) * .8 + dr[seeds] * (1.0 * coh[seeds] * (seen[seeds] > .1))[:, None] + rng.normal(0, .20, (M, 3)) + np.array([.22, 0, .12]))
     front = ss(-18, 30, gp[:, 2] - (S[:9409, 2].max() - 62)) * gt      # the fringe over the forehead
-    back_ = np.array([0.0, .75, -.55]) + rng.normal(0, .35, (M, 3))
+    back_ = np.array([.50, .70, -.18]) + rng.normal(0, .26, (M, 3))      # the drawn fringe rises and sweeps to his left
     gd = unit(gd * (1 - .8 * front[:, None]) + back_ * (.8 * front[:, None]))
     lift = HP["lift"] * (.8 + .4 * rng.random(M)) * (.14 + .86 * gt ** 1.6) * (1 + .55 * front)
     GL = (HP["len_top"][0] + (HP["len_top"][1] - HP["len_top"][0]) * rng.random(M) ** 1.2) / scale

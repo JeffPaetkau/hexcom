@@ -494,7 +494,7 @@ def lights():
     area("RimWarm", (-2.2, 2.2, 2.6), (0, 0, 1.1), (.8, .8), 18, (1.0, .80, .56), spread=110)
     # half way to a third solve (every part landed): two that reach only him, his shaded right sleeve and the cold edge of his left shin
     area("SleeveWarm", (-2.30, -2.70, 1.90), (-.33, 0, 1.24), (.4, .4), 190, (1.0, .90, .78), spread=15, only_set="him")      # narrow: at 40 it reached his face, glared in his eye and cut hard shadows
-    area("ShinCool", (1.70, -1.10, .75), (.22, 0, .38), (.5, .5), 36, (.62, .81, 1.0), spread=70, only_set="him")
+    area("ShinCool", (1.70, -1.10, .80), (.24, 0, .46), (.5, .5), 36, (.62, .81, 1.0), spread=26, only_set="him")
     # a pair of work lamps on a stand, straight behind him and hidden by him: the broad warm sheen on the floor
     for n, (x, Yd, w, e) in enumerate(((652, 7.6, .20, 29), (742, 9.0, .26, 31), (812, 9.0, .28, 31), (892, 9.0, .20, 20), (1004, 9.0, .20, 12))):      # several narrow heads, so the pool breaks into streaks
         q = on_y(x, 500, Yd); area(f"Sheen{n}", (q[0], Yd, 2.0), (q[0] * .3 - .05, .3, 0), (w, 1.5), e, (1.0, .72, .43), spread=66)
