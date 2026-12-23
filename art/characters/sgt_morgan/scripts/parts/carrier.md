@@ -528,3 +528,14 @@ they cross the plate's edge; the cables and hook at the pocket's left are simple
   webbing and bright rails in the adjusters, a deeper tan bar, and small bright keepers on every other fold.
 - Tried and halved: a panel at 1.38 x the drawn brightness, pouches at r/g 1.2 (camouflage green).
 **Still wrong:** the drawn adjusters are longer and squarer, with a slotted frame; the runs still bow over the plate's edge.
+
+## 19. 2026-12-22, sixth pass: no outlines, metal adjusters
+
+- **Wear** (`broken`): its patches now need a much higher noise (0.4-0.85, was 0.0-0.7), so edges run clean between a few rubbed
+  corners; the pale top-stitching is halved. Section 18's partly-broken edges are gone: they read as dashes painted on.
+- **Adjusters** (`adjuster()`): five stacked metal plates with dark slots and lifted lips between two slim rails, a tan bar at
+  the foot, 20 % wider than the webbing below. The same buckle sits on the crest of each shoulder in place of the web lock. On
+  the folds below, one thin continuous metal line down a side and along every other lip replaces the crumbs.
+- **Admin panel**: section 17's tone, with low-contrast grime and scratches. **Pouches**: browner (r/g 1.38, b/g 0.62-0.65).
+**Still wrong:** the drawn adjuster has fewer, unequal plates and a deeper slot in the middle; ours are evenly spaced. The runs
+still bow over the plate's edge.

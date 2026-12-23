@@ -106,32 +106,38 @@ def mirror(P, s):
     return P
 
 
+def adjuster(lay, b0, b1, h, n=5, a0=0.0, tan=True):
+    """A framed metal adjuster (drawn): stacked grey plates with dark slots between them, each lower lip lifted, between two
+    slim bright rails; a tan bar at its foot. b runs from b0 to b1 along the strap, h is the half width, a0 its middle."""
+    lay("Adj.Well", K.rect(a0 - h + 1, a0 + h - 1, b0, b1), 1.6, "void", roll=0.6, drape=1.5)
+    foot = 8.0 if tan else 0.0
+    st = (b1 - foot - b0 - 2) / n
+    for k in range(n):
+        p0 = b0 + 1.5 + k * st
+        lay(f"Adj.Plate{k}", K.rect(a0 - h + 2.6, a0 + h - 2.6, p0, p0 + st - 2.8), 2.2, "plate_metal", roll=0.7, edge0=0.6, corner=0.8, drape=0.5, spacing=3.2,
+            hfun=lambda a, b, p0=p0, st=st: 2.2 * np.clip((b - p0) / (st - 2.8), 0, 1) ** 1.6)
+    for s in (-1, 1):
+        lay("Adj.RailL" if s < 0 else "Adj.RailR", K.rect(*sorted((a0 + s * (h + 0.2), a0 + s * (h - 2.4))), b0 - 1, b1), 4.6 if tan else 2.8, "rail" if tan else "plate_metal", roll=1.0, edge0=0.5, corner=1.0,
+            spacing=2.8, drape=0.8)
+    if tan:
+        lay("Adj.Bar", K.rect(a0 - h - 0.6, a0 + h + 0.6, b1 - foot, b1), 5.6, "tan_metal", roll=1.5, edge0=0.4, corner=1.6, spacing=3.0)
+
+
 def ladder(F, tag, pts, w0, w1, M, seed=0):
-    """The drawn strap run from the pad down to the pouches: a framed adjuster (pale worn metal rails, ribbed webbing, a
-    tan bottom bar), then webbing folded in shingles, each lip standing off the next, with worn metal ends."""
+    """The drawn strap run from the pad down to the pouches: the adjuster, broader than the webbing, then dark webbing folded
+    in shingles, each lip standing off the next, a thin continuous metal glint along a lip and down one side."""
     xf, L = K.path_xf(pts)
-    sf = K.strip_field(F, xf, L, 0.5 * max(w0, w1) + 1.0, F.coll, f"Ladder.{tag}")
+    sf = K.strip_field(F, xf, L, 0.6 * max(w0, w1) + 1.5, F.coll, f"Ladder.{tag}")
 
     def lay(nm, o, t, m, **kw):
         kw.setdefault("drape", 1.5)
         return sf.layer(f"Carrier.Front.Ladder.{tag}.{nm}", o, t, M[m], **kw)
     hw = lambda b: 0.5 * (w0 + (w1 - w0) * b / L)          # noqa: E731
-    # the long flat webbing under everything
-    lay("Base", [(-hw(0) - 0.6, 0), (hw(0) + 0.6, 0), (hw(L) - 1, L), (-hw(L) + 1, L)], 2.2, "web_dark", roll=0.8)
-    # the adjuster: 0-78 mm
-    f0, f1 = 8.0, 84.0
-    h = hw(40)
-    lay("Slide", K.rect(-h + 3, h - 3, f0 + 3, f1 - 4), 2.4, "web_grey", roll=1.0)
-    for k, (b0, b1) in enumerate(((f0 + 1, f0 + 9), (f0 + 17, f0 + 41), (f0 + 45, f0 + 60))):
-        lay(f"Rib{k}", K.rect(-h + 3.5, h - 3.5, b0, b1), 2.6 if k else 3.6, "web_grey", roll=1.4,
-            hfun=lambda a, b, b0=b0, b1=b1: 1.8 * np.clip((b - b0) / (b1 - b0), 0, 1) ** 2)
-    for s in (-1, 1):
-        lay("RailL" if s < 0 else "RailR", K.rect(*sorted((s * (h - 0.3), s * (h - 3.3))), f0, f1), 4.0, "rail", roll=1.2, edge0=0.55,
-            corner=1.5, spacing=3.0)
-    lay("Bar", K.rect(-h - 1.4, h + 1.4, f1 - 7.5, f1), 5.0, "tan_metal", roll=1.6, edge0=0.4, corner=2.0, spacing=3.0)
-    # the shingles
-    b = f1 - 1
-    k = 0
+    f0, f1 = 2.0, 84.0
+    ha = 1.2 * hw(40)
+    lay("Base", [(-ha, 0), (ha, 0), (ha, f1), (hw(f1), f1 + 3), (hw(L) - 1, L), (-hw(L) + 1, L), (-hw(f1), f1 + 3), (-ha, f1)], 2.2, "web_dark", roll=0.8)
+    adjuster(lay, f0, f1, ha)
+    b, k = f1 - 1, 0
     rng = np.random.default_rng(7 + seed)
     while b < L - 8:
         ln = 21.0 + 5.0 * rng.uniform(-0.6, 1)
@@ -141,9 +147,10 @@ def ladder(F, tag, pts, w0, w1, M, seed=0):
         lay(f"Fold{k}", [(-h, b), (h, b), (h, e + sk), (-h, e - sk)], 2.4, "web_dark", roll=1.0,
             hfun=lambda a, bb, b0=b, b1=e: 4.4 * np.clip((bb - b0) / (b1 - b0), 0, 1) ** 1.6 - 0.8 * np.cos(a / 9.0), corner=1.0,
             spacing=3.2, drape=1.5)
-        for s in (-1, 1):       # the folds' metal keepers: small, bright, one lip in two
-            if (k + (s > 0) + seed) % 2:
-                lay(f"End{k}{'L' if s < 0 else 'R'}", K.rect(*sorted((s * (h + 0.2), s * (h - 2.4))), e - 12, e - 1.5), 2.2, "rail", roll=0.9, corner=0.8, spacing=2.5, drape=1.0)
+        if k % 2 == 0:
+            lay(f"Lip{k}", [(-h + 1.5, e - sk - 2.2), (h - 1.5, e + sk - 2.2), (h - 1.5, e + sk - 1.1), (-h + 1.5, e - sk - 1.1)], 0.6, "glint", roll=0.4, corner=None, drape=0, spacing=2.5)
+        s = 1 if tag == "L" else -1            # the side toward the light's edge in the drawing: his left strap's outer side
+        lay(f"Side{k}", K.rect(*sorted((s * (h - 0.4), s * (h - 1.7))), b + 7, e - 2.5), 0.9, "glint", roll=0.5, corner=0.4, drape=0, spacing=2.5)
         b = e - 1.0
         k += 1
     K.stamp(sf)
@@ -474,15 +481,13 @@ def build_straps(under, coll, M, notch_z, strap_x, rear_in, rear_top, conform=No
             "pad", roll=2.6, edge0=0.2, crown=1.5, tape=5.0, tape_h=0.8, noise=1.0, corner=7.0, spacing=5.0, drape=2.0)
         lay("Web", K.rect(-21, 17, sp + 1, s1 - 6), 2.0, "web_olive", roll=0.8, spacing=5.0, drape=2.5)
         Lp = s1 - sp
-        for k, (f, ln, m) in enumerate(((0.045, 10, "web_dark"), (0.15, 26, "web_dark"), (0.34, 12, "web_dark"), (0.58, 14, "web_dark"),
-                                        (0.80, 14, "web_dark"))):
+        for k, (f, ln) in enumerate(((0.045, 10), (0.15, 26), (0.58, 14), (0.80, 14))):
             b = sp + f * Lp
-            lay(f"Tab{k}", K.rect(-25 if k != 1 else -19, 21 if k != 1 else 16, b, b + ln), 2.6, m, roll=1.0, corner=1.0, spacing=3.5, drape=4.0,
+            lay(f"Tab{k}", K.rect(-25 if k != 1 else -19, 21 if k != 1 else 16, b, b + ln), 2.6, "web_dark", roll=1.0, corner=1.0, spacing=3.5, drape=4.0,
                 hfun=lambda a, bb, b=b, ln=ln: 1.4 * np.clip(1 - (bb - b) / ln, 0, 1))
-        b = sp + 0.44 * Lp
-        lay("Lock", K.rect(-25, 21, b, b + 30), 2.4, "web_dark", roll=1.2, edge0=0.4, corner=2.0, spacing=3.5, drape=4)
-        lay("LockBarA", K.rect(-27, 23, b - 1, b + 5), 3.0, "metal", roll=1.4, corner=1.2, spacing=3.0, drape=0)
-        lay("LockBarB", K.rect(-27, 23, b + 25, b + 31), 3.0, "metal", roll=1.4, corner=1.2, spacing=3.0, drape=0)
+        # the buckle on the crest of the shoulder: the same stacked metal, its first lip toward the front (drawn)
+        b = sp + 0.29 * Lp
+        adjuster(lay, b, b + 0.24 * Lp, 24.0, n=5, a0=-2.0, tan=False)
         F.cavity()
         B.cavity()
         out[side] = {"field": F, "bed": B, "posed_gap_before": gaps, "pad_top_z": round(float(F.S[..., 2].max())), "len": round(float(Lp))}

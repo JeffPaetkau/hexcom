@@ -71,7 +71,7 @@ def fabric(mat, albedo, edge="#ad9c7e", dirt="#100d09", tile=0.14, contrast=1.1,
                                     nb.math("MULTIPLY", e2, 0.45)), nb.math("SUBTRACT", 1.0, nb.math("MULTIPLY", cav, 0.8)), clamp=True)
     if broken:      # rubbed at corners and in patches of an edge only, the width wandering: never an even line round a piece
         where = nb.math("ADD", nb.math("MULTIPLY", nb.attr("crn"), 0.95), nb.math("MULTIPLY", nb.smoothstep(
-            nb.math("ADD", nb.math("MULTIPLY", n1, 0.55), nb.math("MULTIPLY", n2, 0.75)), 0.05, 0.70), 0.85), clamp=True)
+            nb.math("ADD", nb.math("MULTIPLY", n1, 0.55), nb.math("MULTIPLY", n2, 0.75)), 0.42, 0.88), 0.7), clamp=True)
         if broken < 1:          # partly broken: some of the wear all along
             where = nb.math("ADD", where, 0.6 * (1 - broken), clamp=True)
         fine = nb.smoothstep(nb.math("ADD", n3, nb.math("MULTIPLY", n4, 0.7)), -0.45, 0.75)
@@ -90,7 +90,7 @@ def fabric(mat, albedo, edge="#ad9c7e", dirt="#100d09", tile=0.14, contrast=1.1,
         groove = nb.math("SUBTRACT", 1.0, nb.smoothstep(d, 0.5, 1.3))
         th = nb.math("MULTIPLY", line, dash)
         col = nb.mix(nb.math("MULTIPLY", groove, 0.45 * stitch), col, lin(dirt))
-        col = nb.mix(nb.math("MULTIPLY", th, (0.60 if not broken else 0.34) * stitch), col, lin(edge))
+        col = nb.mix(nb.math("MULTIPLY", th, (0.60 if not broken else 0.18) * stitch), col, lin(edge))
         height = nb.math("ADD", height, nb.math("SUBTRACT", nb.math("MULTIPLY", th, 0.00035), nb.math("MULTIPLY", groove, 0.00045)))
     # dust on what faces up
     nz = nb.separate(nb.geometry("Normal"))[2]
@@ -131,7 +131,7 @@ def hard(mat, albedo, edge="#a5987c", under="#5d646b", rough=0.6, metal=0.0, edg
                 nb.smoothstep(nb.math("ADD", n2, nb.math("MULTIPLY", n3, 0.6)), -1.0 - cont, 0.35 - 0.6 * cont))
     if broken:
         where = nb.math("ADD", nb.math("MULTIPLY", nb.attr("crn"), 1.0), nb.math("MULTIPLY", nb.smoothstep(
-            nb.math("ADD", nb.math("MULTIPLY", n1, 0.6), nb.math("MULTIPLY", n2, 0.7)), 0.0, 0.62), 0.95), clamp=True)
+            nb.math("ADD", nb.math("MULTIPLY", n1, 0.6), nb.math("MULTIPLY", n2, 0.7)), 0.40, 0.82), 0.75), clamp=True)
         if broken < 1:
             where = nb.math("ADD", where, 0.6 * (1 - broken), clamp=True)
         fine = nb.smoothstep(nb.math("ADD", n3, nb.math("MULTIPLY", n2, 0.6)), -0.5, 0.6)
@@ -161,16 +161,19 @@ TABLE = {
     "shell3": ("fabric", dict(albedo="#6d604c", edge="#a3967f", stitch=0.9, calm=1.0, mottle=0.18, contrast=0.8, patch=1.0, stain=0.7, rub=0.8, grime=1.0)),
     "void": ("fabric", dict(albedo="#100f0d", edge="#1c1a17", stitch=0.0, rub=0.0, dust=0.0, mottle=0.2)),
     "pad": ("fabric", dict(albedo="#443b2f", edge="#8f8570", stain=1.4, rub=0.7, grime=1.2, dust=0.1)),
-    "pouch": ("fabric", dict(albedo="#534b39", edge="#a69c82", calm=1.0, mottle=0.22, contrast=0.85, paint=0.45, dust=0.0, patch=1.2, rub=0.7, stain=0.75, grime=1.25)),
-    "pouch_grey": ("fabric", dict(albedo="#504a3b", edge="#a0977f", calm=1.0, mottle=0.22, contrast=0.85, paint=0.45, dust=0.0, patch=1.2, rub=0.7, stain=0.75, grime=1.25)),
-    "web_dark": ("fabric", dict(albedo="#221f1c", edge="#b9ae99", rib=1.0, weave=0.3, mottle=0.25, contrast=0.6, stitch=0.0, edge_w=0.68, broken=0.6, calm=1.0, rub=0.2, patch=0.7, dust=0.08)),
-    "web_grey": ("fabric", dict(albedo="#5f584d", edge="#c8beab", rib=1.0, weave=0.3, contrast=0.7, stitch=0.0, edge_w=0.8, broken=0.5, calm=1.0, mottle=0.25, rough=0.6, spec=0.5)),
+    "pouch": ("fabric", dict(albedo="#574b3c", edge="#a3977f", calm=1.0, mottle=0.22, contrast=0.85, paint=0.45, dust=0.0, patch=1.2, rub=0.7, stain=0.75, grime=1.25)),
+    "pouch_grey": ("fabric", dict(albedo="#53493c", edge="#9e937e", calm=1.0, mottle=0.22, contrast=0.85, paint=0.45, dust=0.0, patch=1.2, rub=0.7, stain=0.75, grime=1.25)),
+    "web_dark": ("fabric", dict(albedo="#221f1c", edge="#b9ae99", rib=1.0, weave=0.3, mottle=0.25, contrast=0.6, stitch=0.0, edge_w=0.6, calm=1.0, rub=0.15, patch=0.7, dust=0.08)),
+    "web_grey": ("fabric", dict(albedo="#5f584d", edge="#c8beab", rib=1.0, weave=0.3, contrast=0.7, stitch=0.0, edge_w=0.6, calm=1.0, mottle=0.25, rough=0.6, spec=0.5)),
     "web_olive": ("fabric", dict(albedo="#4f4839", edge="#948a76", rib=1.0, weave=0.4, contrast=0.9, stitch=0.0)),
     "web_tan": ("fabric", dict(albedo="#947f5f", edge="#b9a27a", rib=0.8, weave=0.3, stitch=0.0)),
-    "panel_hard": ("hard", dict(albedo="#554c3c", edge="#bcb196", under="#66727c", rough=0.57, chips=0.15, scratch=0.12, paint=0.4, bare=0.35, cont=0.6, mottle=0.14, edge_mm=1.2, edge_w=0.9, broken=0.5, spec=0.38)),
+    "panel_hard": ("hard", dict(albedo="#554b3b", edge="#a79b81", under="#5c666f", rough=0.58, chips=0.3, scratch=0.2, paint=0.6, bare=0.3, mottle=0.38, grime=1.2, edge_mm=1.2, edge_w=0.7, spec=0.38)),
     "metal_worn": ("hard", dict(albedo="#46433f", edge="#d2c8b8", under="#8f8a80", rough=0.42, metal=0.5, edge_w=0.95, metal_edge=0.3, edge_mm=1.6, broken=0.0, cont=0.3, grime=0.7, chips=0.2)),
     "rail": ("hard", dict(albedo="#b9b3a8", edge="#efeae0", under="#6b665d", rough=0.32, metal=0.5, edge_w=0.8, metal_edge=0.2, edge_mm=1.2, broken=0.0, cont=0.0,
                           grime=0.25, chips=0.3, mottle=0.35)),
+    "plate_metal": ("hard", dict(albedo="#777065", edge="#c9c1b3", under="#4a463f", rough=0.36, metal=0.55, edge_w=0.28, metal_edge=0.3, edge_mm=0.7, broken=0.0, cont=1.2,
+                                 grime=0.9, chips=0.15, scratch=0.5, mottle=0.35)),
+    "glint": ("hard", dict(albedo="#9d968a", edge="#d8d1c4", under="#9d968a", rough=0.34, metal=0.6, edge_w=0.4, broken=0.0, cont=1.2, chips=0.0, scratch=0.0, grime=0.3, mottle=0.3)),
     "scuff": ("hard", dict(albedo="#56616d", edge="#7a8791", under="#4c5057", rough=0.6, chips=0.6, scratch=0.6, mottle=0.6, grime=0.5)),
     "tan_metal": ("hard", dict(albedo="#93795a", edge="#e2cda8", under="#5b4a36", rough=0.45, metal=0.25, edge_mm=2.2, metal_edge=0.2, cont=1.0, grime=0.5, chips=0.2)),
     "stud": ("hard", dict(albedo="#8f9499", edge="#c6cbd0", under="#6b6f73", rough=0.35, metal=0.8)),
