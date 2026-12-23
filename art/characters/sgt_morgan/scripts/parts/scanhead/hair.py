@@ -15,7 +15,7 @@ if HERE not in sys.path:
 import ict
 NPZ = os.path.join(ict.WORK, "hair.npz")
 SEED = 7
-HP = dict(top_per_cm2=230, side_per_cm2=125, tuft_mm=6.4, len_top=(16, 29), len_side=(3.0, 13.0), lift=.95, curl=(14, 58),
+HP = dict(top_per_cm2=230, side_per_cm2=125, tuft_mm=6.4, len_top=(16, 29), len_side=(1.6, 5.5), lift=.95, curl=(14, 58),
           clump=.70, r_mm=.034, flyaway=.07)
 # the line on the profile picture between the clipped sides and the long top (picture pixels, front to back)
 LINE = [(500, 285), (560, 300), (640, 306), (760, 308), (880, 322), (980, 366), (1060, 430), (1110, 500)]
@@ -161,7 +161,7 @@ def make():
     L = L * (.8 + .4 * rng.random(n)) * (.55 + .45 * ss(-88, -50, y))
     d0 = unit(fl * .55 + dr * (.75 * coh * (seen > .15))[:, None] + rng.normal(0, .20, (n, 3)))
     d0 = unit(d0 - nn * (d0 * nn).sum(1, keepdims=True))
-    li = (.24 + .4 * top)[:, None]
+    li = (.10 + .5 * top)[:, None]
     dirs = unit(d0[:, None] * (1 - li[:, None] + .35 * s_[None, :, None]) + nn[:, None] * (li[:, None] * (1.25 - .75 * s_[None, :, None])))
     short = p[:, None] + np.concatenate([np.zeros((n, 1, 3)), np.cumsum((dirs[:, 1:] + dirs[:, :-1]) / 2, 1)], 1) / (K - 1) * L[:, None, None]
     # ---- the long top: tufts
@@ -185,7 +185,7 @@ def make():
     lift = HP["lift"] * (.8 + .4 * rng.random(M)) * (.03 + .97 * gt ** 2.2) * (1 + .55 * front)
     GL = (HP["len_top"][0] + (HP["len_top"][1] - HP["len_top"][0]) * rng.random(M) ** 1.2) / scale
     GL = GL * (1 + front * rng.normal(.04, .34, M)).clip(.45, 1.7)      # an uneven fringe: a few locks long, some short
-    GL = GL * (.24 + .76 * gt ** 1.3) * (1 + .12 * front)
+    GL = GL * (.15 + .85 * gt ** 1.5) * (1 + .12 * front)
     e0 = unit(gd + gn * lift[:, None])
     # each tuft curls over: about the axis across its run, tilted at random
     ax = unit(np.cross(gn, gd) + rng.normal(0, .38, (M, 3)))

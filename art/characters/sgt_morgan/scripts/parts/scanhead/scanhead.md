@@ -63,3 +63,6 @@ Judged at 145 px of head height, then at three times that in the same light (`re
   hedgehog; tufts 8.6 mm apart read as stars.
 - **The pale temple was a lamp, not paint**: RimWarm from behind grazed the clipped hairs. Found by switching lamps off one at a time.
 - **Render bigger, then shrink**: at 100 % the denoiser takes the pores and strands away; 200 % reduced to the frame keeps them.
+- **"His face is too broad" was hair, not bone** (three reviewers, still_16 to still_18). `face_measure.py`: jaw and cheekbones are 6 to 7 %
+  NARROWER than drawn for the eye distance, 3 % for the face's length. The clipped sides stood out past the ears; at 1.6 to 5.5 mm,
+  lying flat, the head reads as drawn. Leave the jaw alone.
