@@ -16,7 +16,7 @@ from eval import camera, render as R, scene as S
 from lib import env
 CACHE = os.path.join(PROJECT, "cache", "scene"); OUT = os.path.join(PROJECT, "renders", "scene")
 FOG = {"start": 4.0, "depth": 36.0, "density": .026, "clear": 12.0, "colour": (.036, .045, .053)}   # per metre beyond `clear`
-FSTOP, EXPOSURE = 2.4, 0.0
+FSTOP, EXPOSURE = 1.9, 0.0
 WORLD = (.0020, .0028, .0038)
 VIEWS = {"hero": None, "side": ((-6.5, -4.2, 2.3), (1.6, 6.5, 1.3), 26), "high": ((9.5, -5.5, 6.8), (.5, 7.5, .8), 24), "bench": ((-.55, 1.3, 1.35), (-1.15, 3.9, 1.0), 50), "ship": ((1.5, 5.5, 1.7), (4.6, 14.5, 1.7), 40), "back": ((6.6, 8.6, 1.9), (-.6, -.4, 1.05), 28)}
 
@@ -48,15 +48,15 @@ def compositor(sc):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--figure", default="soldier"); ap.add_argument("--percent", type=int, default=50); ap.add_argument("--samples", type=int, default=64)
-    ap.add_argument("--view", default="hero"); ap.add_argument("--clay", action="store_true"); ap.add_argument("--out", default="test"); ap.add_argument("--save", action="store_true"); ap.add_argument("--tex", type=int, default=0, help="limit texture size (0 = full)")
+    ap.add_argument("--view", default="hero"); ap.add_argument("--clay", action="store_true"); ap.add_argument("--out", default="test"); ap.add_argument("--crop", default="", help="x0,y0,x1,y1 in reference pixels: render only that box, black outside"); ap.add_argument("--him", default=os.path.join(CACHE, "soldier.blend"), help="another assembly of him"); ap.add_argument("--set", default=os.path.join(CACHE, "hangar.blend"), help="another build of the set"); ap.add_argument("--save", action="store_true"); ap.add_argument("--tex", type=int, default=0, help="limit texture size (0 = full)")
     a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:]); t0 = time.time()
     if a.figure == "soldier":
-        bpy.ops.wm.open_mainfile(filepath=os.path.join(CACHE, "soldier.blend"))
+        bpy.ops.wm.open_mainfile(filepath=os.path.abspath(a.him))
     else:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         if a.figure == "standin":
             load(os.path.join(CACHE, "standin.blend"), "Standin")
-    load(os.path.join(CACHE, "hangar.blend"), "Set")
+    load(os.path.abspath(a.set), "Set")
     sc = bpy.context.scene; camera.hero_camera(sc, dof=not a.clay); sc.camera.data.dof.aperture_fstop = FSTOP
     if VIEWS[a.view]:
         from mathutils import Vector
@@ -65,6 +65,7 @@ def main():
     w = bpy.data.worlds.new("Set.World"); w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (*WORLD, 1); sc.world = w
     w.mist_settings.start, w.mist_settings.depth, w.mist_settings.falloff = FOG["start"], FOG["depth"], "LINEAR"
     r = sc.render; r.resolution_x, r.resolution_y, r.resolution_percentage = 1672, 941, a.percent
+    if a.crop: x0, y0, x1, y1 = [int(v) for v in a.crop.split(",")]; r.use_border, r.use_crop_to_border = True, False; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = x0 / 1672, x1 / 1672, 1 - y1 / 941, 1 - y0 / 941
     os.makedirs(OUT, exist_ok=True); path = os.path.join(OUT, a.out + ".png")
     if a.clay:
         R._set_tier(sc, "form"); sc.display.shading.color_type = "SINGLE"; r.film_transparent = False

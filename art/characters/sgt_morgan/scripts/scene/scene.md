@@ -66,7 +66,7 @@ They give back what the set lost when his lamps were narrowed. The ramp's two ar
 they used to wash the hull beside it. `Sheen0-4` are warm lamps behind him that make the pool on the floor; `Streak0-3` make the long lamp reflections. None has a fitting modelled.
 `ShipRim` stands behind the ship and draws its top edges.
 Haze is a depth fog from the mist pass plus soft additive cards (`Set.Glow`); bloom is the compositor's glare. AgX, Medium High Contrast, no further
-grade. Aperture f/2.4: take 1 measured f/1.5, which blurred the rack more than the picture does.
+grade. Aperture f/1.9.
 
 ## Surfaces (second pass, 2026-12-22)
 
@@ -141,6 +141,34 @@ To change the shape edit `RINGS`, run `hull_check.py` both ways and compare `ren
 | top right | 0.89 (0.58) | 1.67 (0.83) |
 | his cheek against still_05 | 1.005 | 1.001 |
 
+## Fifth pass: grounding him, the floor, depth (2026-12-22)
+
+- **Contact**: the bright floor under his soles was the diffuse floor lit by his own front lamps, so shadow could not darken it. The concrete's albedo went from
+  .069 to .05 and its roughness from about .29 to .36. Dark soles, cast shadow and his reflection now come from geometry and lamps. On top of
+  that `FEET` in `textures.py` paints soft damp prints in front of each sole (albedo x .48 at most, smoother), which darken and break up his reflection.
+  **They are fixed to this pose**: if his feet move, move them.
+- **FloorBounce** (`only_set="him"`: everything but the set) gives him back the light the paler floor threw up at him.
+- **Surface**: grit drawn out in depth (`grain`), because at this camera height a pixel is eight times deeper than wide and round grit averages away. Chipped
+  joints, dull dust, tyre marks and scratches act mostly on roughness: on a floor seen by its shine, albedo marks do not show.
+- **Seam lips** near him are at most 0.2 m long and bare steel only when short. The rod at (390, 822) was one long bare lip.
+- **Depth**: aperture f/1.9. The lamps at (1120, 66) and (1118, 538) are soft-edged glow cards, no longer solid emitters. More blue in the haze under the ship and between his legs.
+- `render_scene.py` takes `--crop x0,y0,x1,y1`, `--set` and `--him`; the last two compare two sets with the same man.
+
+| Region | still_11 | still_12 |
+|---|---|---|
+| under his right boot, 690-752 x 899-914 | 1.94 (2.14) | 0.85 (0.86) |
+| under his left boot, 908-972 x 911-926 | 1.18 (1.22) | 0.76 (0.44) |
+| reflection, right boot, 700-752 x 914-940 | 3.69 (3.43) | 2.01 (1.07) |
+| reflection, left boot, 912-970 x 926-940 | 2.04 (2.06) | 1.38 (1.06) |
+| pool between his feet | 1.14 (1.20) | 0.99 (1.03) |
+| floor left / right | 1.05 (1.56) / 1.37 (1.17) | 1.02 (1.34) / 1.20 (1.05) |
+| cases, 505-640 x 600-770 | 1.43 (1.20) | 1.16 (1.00) |
+| between his legs | 0.85 (0.77) | 1.04 (1.05) |
+| wall by his head | 0.82 (0.87) | 0.71 (0.87) |
+
+His right cheek is 1.024 of the old set's with the same man and the same lamps. Against still_11 it is 0.865, because RimWarm went from 125 to 12 and the
+paint of his temple changed in between.
+
 ## Decisions
 
 - No haze volume: it costs too much on this card, and Godot has the same fog and glow controls.
@@ -153,8 +181,8 @@ To change the shape edit `RINGS`, run `hull_check.py` both ways and compare `ren
 - The loft bulges a little lower than the drawing behind the chin, about px 1270-1330; the landing gear hides most of it.
 - What lies under the UNIT STATS panel, the domes on the ship's back included, is invented.
 - Top right: a few panels are now too bright and the rest still dark (mean 1.67, median 0.83); the drawn ones are an even pale blue-grey.
-- The distance between his legs lost some light when the far wall moved back to clear the nose.
-- Floor right of him: the typical tone matches, the lamp streaks and the edge of the warm pool are still too bright.
+- Floor: less fine contrast than drawn at the left (0.17 against 0.23) and slightly less at the right; the drawn slabs are rougher and their seams glint more. The strip at the very bottom edge under his right boot's reflection is still too bright.
+- Under his left boot the shadow is a little deeper than drawn.
 - The benches look a little flat through the haze card that lifts their gaps.
 - The far crates are tidier than the drawn clutter.
 - Godot, from the second pass, before the ship and the set-only lamps changed: the upper rack too bright, the red chest far too dark, a visible spotlight edge.

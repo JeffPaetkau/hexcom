@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__)); PROJECT = os.path.dirname(os.path.dirname(HERE)); sys.path.insert(0, HERE)
 import layout as LY
 TEX = os.path.join(PROJECT, "cache", "scene", "tex"); ASSET = os.path.join(PROJECT, "assets", "textures"); os.makedirs(TEX, exist_ok=True)
+FEET = ((-.215, -.13, .13, .20), (-.235, -.42, .10, .20), (.200, -.28, .082, .15), (.205, -.52, .075, .16))              # x, y, half width, half depth: just in front of each sole, and toward the camera
 STEEL = np.array([.23, .23, .235]); RUST = np.array([.060, .030, .016]); DUST = np.array([.120, .108, .090]); SOOT = np.array([.008, .008, .009])
 
 
@@ -168,12 +169,12 @@ def floor():
     ys, xs = np.nonzero(m); look = np.zeros(idx.max() + 1, np.int32); look[idx[ys, xs]] = lab[ys, xs]; slab = look[idx].astype(np.float32)
     # scuffs, drags, tyre marks: one list in world metres, drawn into both sheets
     marks = []
-    for _ in range(900):
+    for _ in range(2600):
         p = np.array([rk.uniform(-7, 10), rk.uniform(-2.5, 14)]); 
         if rk.random() < .45: s, _k = seams[rk.integers(len(seams))]; i = rk.integers(len(s) - 1); p = s[i] + (s[i + 1] - s[i]) * rk.random() + rk.normal(0, .10, 2)
-        a = rk.normal(.15, .5) if rk.random() < .6 else rk.uniform(0, 3.14); L = rk.uniform(.03, .7) ** 1.3; k = rk.normal(0, .7); t = np.linspace(0, 1, 9); marks.append((p + np.stack([np.cos(a + k * t) * L * t, np.sin(a + k * t) * L * t], 1), rk.uniform(.0012, .006), rk.uniform(.2, .9), "l" if rk.random() < .68 else "d"))
+        a = rk.normal(.15, .5) if rk.random() < .6 else rk.uniform(0, 3.14); L = rk.uniform(.03, .7) ** 1.3; k = rk.normal(0, .7); t = np.linspace(0, 1, 9); marks.append((p + np.stack([np.cos(a + k * t) * L * t, np.sin(a + k * t) * L * t], 1), rk.uniform(.0008, .0045), rk.uniform(.25, 1.0), "l" if rk.random() < .68 else "d"))
     tyres = []
-    for x0, a, k, off in ((-1.6, 1.15, .35, .62), (2.6, 2.2, -.5, .70), (.4, 1.62, .12, .62)):
+    for x0, a, k, off in ((-1.35, 1.75, -.22, .60), (1.9, 1.30, .25, .58), (-1.6, 1.15, .35, .62), (2.6, 2.2, -.5, .70), (.4, 1.62, .12, .62)):
         t = np.linspace(0, 1, 40)
         for s in (-1, 1):
             q = np.stack([x0 + np.cumsum(np.cos(a + k * t)) * .42, -2.6 + np.cumsum(np.sin(a + k * t)) * .42], 1); n = np.stack([-np.sin(a + k * t), np.cos(a + k * t)], 1); tyres.append(q + n * s * off)
@@ -185,9 +186,11 @@ def floor():
         tt = T[lab]; tone = 1 + .15 * np.clip(tt[..., 0], -1.6, 1.8); sr = .035 * np.clip(tt[..., 1], -1.5, 2.0); warm = .035 * tt[..., 2]
         big, mid, fine = at(grid("big", 2, 26, slope=1.4), 13.0), at(grid("mid", 4, 90, slope=1.1), 3.7, 1.3), at(grid("fine", 60, 700, slope=.5), 1.9)
         sweep = at(grid("sweep", 3, 120, slope=.9), 9.0, sx=.16, sy=1.0); det = at(g0, 2.4, .4); dh = at(h0, 2.4, .4)
-        c = np.stack([.068 * (1 + warm), .069 * np.ones_like(X), .072 * (1 - warm)], -1) * (tone * det ** 1.2 * (.66 + .50 * mid + .24 * big) * (.94 + .12 * fine))[..., None]
-        r = .285 + sr + .15 * (mid - .5) + .17 * (sweep - .5) + .06 * (fine - .5) + .10 * (1 - det)
-        c *= 1 - np.array([.40, .34, .26], np.float32) * sm(X, .10, .65)[..., None] * (1 - sm(Y, 2.6, 5.0))[..., None]           # the slabs on the viewer's right are darker and bluer
+        grain = at(grid("grain", 90, 900, slope=.2), 1.6, .5, .3, sy=.15)      # seen at 8 degrees a pixel is eight times deeper than wide: grit that reads has to run in depth
+        grit, peb = at(grid("grit", 120, 1000, slope=.15), 1.55, .2), at(grid("peb", 30, 260, slope=.6), 2.1, .7)
+        c = np.stack([.049 * (1 + warm), .0495 * np.ones_like(X), .052 * (1 - warm)], -1) * (tone * det ** 1.8 * (.60 + .55 * mid + .28 * big) * (.50 + .40 * grit + .26 * peb + .42 * grain))[..., None]
+        r = .355 + sr + .15 * (mid - .5) + .15 * (sweep - .5) + .16 * (grit - .5) + .14 * (peb - .5) + .22 * (1 - det) + .36 * (grain - .5)
+        c *= 1 - np.array([.50, .44, .36], np.float32) * sm(X, .10, .65)[..., None] * (1 - sm(Y, 2.6, 5.0))[..., None]           # the slabs on the viewer's right are darker and bluer
         # wear lanes and drags polish; dust collects along the joints
         ln, wide = np.zeros((px, px), np.float32), np.zeros((px, px), np.float32)
         for s, k in seams: cv2.polylines(ln, [to(s)], False, 1.0, max(1, round({"edge": .062, "joint": .026, "grate": .17}[k] / mpp)), cv2.LINE_AA, 4); cv2.polylines(wide, [to(s)], False, 1.0, max(1, round(.10 / mpp)), cv2.LINE_AA, 4)
@@ -197,15 +200,21 @@ def floor():
         for q, w, v, k in marks: cv2.polylines(L if k == "l" else D, [to(q)], False, float(v), max(1, round(w / mpp)), cv2.LINE_AA, 4)
         for q in tyres: cv2.polylines(B, [to(q)], False, .55, round(.20 / mpp), cv2.LINE_AA, 4)
         B = cv2.GaussianBlur(B, (0, 0), .012 / mpp) * sm(at(grid("fine", 60, 700), .9, .3), .3, .8) * sm(mid, .35, .8)
-        c = lay(c, L * .5, (.150, .148, .145)); c = lay(c, np.maximum(D * .7, B * .6), (.016, .016, .017)); r += .05 * L - .05 * D - .03 * B
+        c = lay(c, L * .75, (.150, .148, .145)); c = lay(c, np.maximum(D * .8, B * .8), (.010, .010, .011)); r += .22 * L - .04 * D + .30 * B
+        # dust lies dull in broad patches; it has been walked and driven off elsewhere
+        dust = sm(at(grid("dust", 2, 60, slope=1.1), 6.7, 2.0), .56, .86) * (.45 + .75 * grit); c = lay(c, np.clip(dust, 0, 1) * .34, (.098, .092, .083)); r += .17 * dust
+        # the joints' lips are chipped: bites of broken aggregate, pale at the bottom, ragged at the rim
+        far_ = cv2.distanceTransform((ln < .5).astype(np.uint8), cv2.DIST_L2, 5) * mpp; bite = sm(peb * .6 + at(grid("bite", 14, 120, slope=.8), 1.3, .9) * .4 - far_ * 11, .40, .47) * (ln < .5); c = lay(c, bite * .75, np.array([.090, .086, .078]) * 1.0); c = lay(c, np.clip(cv2.GaussianBlur(bite.astype(np.float32), (0, 0), .006 / mpp) * 2, 0, 1) * (1 - bite) * .6, (.012, .012, .012)); r += .20 * bite
         # damp: films that follow the low ground and the joints, sharp at the lip, nearly mirror inside
         lo = big * .50 + .20 * at(grid("big", 2, 26, slope=1.4), 7.9, 3.0, 1.0) + mid * .22 + .16 * np.clip(wide, 0, 1)
-        for bx, by, bw, bd, bk in ((-.95, -.28, .60, .20, .30), (1.35, .10, .75, .22, .30), (.50, -.62, .40, .12, .26), (2.3, 2.1, .9, .30, .30), (-1.7, 1.3, .8, .22, .28), (.15, 1.5, .5, .2, .22), (3.6, 4.6, 1.2, .5, .3), (-.6, 5.2, 1.0, .5, .3), (5.5, 7.8, 1.6, .7, .3)): lo = lo + bk * np.exp(-((X - bx) / bw) ** 2 - ((Y - by) / bd) ** 2)
-        damp = sm(lo, .660, .700); film = sm(lo, .53, .68) * (1 - damp)
+        for bx, by, bw, bd, bk in ((-.95, -.28, .60, .20, .22), (1.35, .10, .75, .22, .30), (.50, -.62, .40, .12, .26), (2.3, 2.1, .9, .30, .30), (-1.7, 1.3, .8, .22, .28), (.15, 1.5, .5, .2, .22), (3.6, 4.6, 1.2, .5, .3), (-.6, 5.2, 1.0, .5, .3), (5.5, 7.8, 1.6, .7, .3)): lo = lo + bk * np.exp(-((X - bx) / bw) ** 2 - ((Y - by) / bd) ** 2)
+        damp = sm(lo + .07 * (peb - .5), .640, .735); film = sm(lo, .50, .68) * (1 - damp)
         c *= (1 - .30 * film - .52 * damp)[..., None]; r = r - .05 * film; r = r + (.085 + .05 * fine - r) * damp * .9
+        # trodden wet: soft darker prints where he has shifted his boots, so his reflection breaks up in them
+        foot = sum(np.exp(-((X - fx) / fw) ** 2 - ((Y - fy) / fd) ** 2) for fx, fy, fw, fd in FEET); foot = np.clip(foot, 0, 1) * (.55 + .45 * sm(mid * .5 + peb * .5, .30, .62)); c *= (1 - .52 * foot)[..., None]; r = r + (.20 + .10 * (grain - .5) - r) * foot * .66
         spots = sm(at(grid("spots", 14, 60, slope=.8), 6.1), .95, .99) * sm(big, .4, .7); c = lay(c, spots * .6, (.012, .011, .010)); r -= .07 * spots
         c = lay(c, ln * .88, (.010, .010, .010)); r = r + (.55 - r) * ln
-        hg = .0011 * dh + .00010 * fine; hg = hg * (1 - .85 * damp) + .0017 * at(grid("wave", 3, 24, slope=1.6), 4.2) + .0008 * at(grid("wave2", 6, 40, slope=1.4), 2.3) - .003 * cv2.GaussianBlur(ln, (0, 0), 1.2)
+        hg = .0016 * dh + .00022 * grit + .0007 * peb + .00045 * grain - .0025 * bite; hg = hg * (1 - .85 * damp) + .0017 * at(grid("wave", 3, 24, slope=1.6), 4.2) + .0008 * at(grid("wave2", 6, 40, slope=1.4), 2.3) - .003 * cv2.GaussianBlur(ln, (0, 0), 1.2)
         save("floor." + tag, np.clip(c, .004, 1), np.stack([1 - .6 * ln, np.clip(r, .06, .8), np.zeros_like(r)], -1), normal(hg.astype(np.float32), mpp, False), px // 2)
     rng = seed("floor.out"); n = 1024; q = noise(n, n, 2, 60, rng, slope=1.1); f = noise(n, n, 60, 400, rng, slope=.4); c = np.array([.05, .051, .054]) * (.7 + .5 * q + .15 * f)[..., None]; save("floor.out", c, np.stack([np.ones((n, n)), .30 + .12 * (q - .5), np.zeros((n, n))], -1), None, 512)
 

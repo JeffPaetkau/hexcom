@@ -55,7 +55,11 @@ def area(name, loc, target, size, energy, color, group="Light", shape="RECTANGLE
     ob = bpy.data.objects.new("Set." + name, L); d = np.asarray(target, float) - np.asarray(loc, float)
     ob.matrix_world = Matrix.LocRotScale(tuple(loc), Matrix(np.stack(aim(d), 1).tolist()).to_quaternion(), (1, 1, 1))
     ob.visible_camera = cam; coll(group).objects.link(ob)
-    if only_set: ob.light_linking.receiver_collection = root if only_set is True else coll(only_set)
+    if only_set == "him":                                                          # everything but the set
+        c = bpy.data.collections.get("Set.NotSet") or bpy.data.collections.new("Set.NotSet")
+        if root.name not in c.children: c.children.link(root); c.collection_children[0].light_linking.link_state = "EXCLUDE"
+        ob.light_linking.receiver_collection = c
+    elif only_set: ob.light_linking.receiver_collection = root if only_set is True else coll(only_set)
     return ob
 
 
@@ -92,11 +96,11 @@ def floor():
             for q_ in (-1, 1):                                                      # angle iron set in the concrete: bent, bruised, gone in places
                 x = 0.0
                 while x < L:
-                    l = min(L - x, R.uniform(.05, .55)); miss = R.random() < (.12 if kind != "joint" else .72)
+                    l = min(L - x, R.uniform(.03, .20) if not far else R.uniform(.05, .55)); miss = R.random() < (.12 if kind != "joint" else .72)
                     if not miss:
                         wd, ht = (R.uniform(.014, .030) * (1.7 if far else 1), R.uniform(.005, .012) * (1.6 if far else 1)) if kind != "joint" else (R.uniform(.006, .012), R.uniform(.002, .005)); o0, o1 = R.normal(0, .0022, 2)
-                        p0, p1 = a + d * x + n * q_ * (w + wd / 2 + o0) + (0, 0, R.uniform(0, .002)), a + d * (x + l - .004) + n * q_ * (w + wd / 2 + o1) + (0, 0, R.uniform(0, .002)); tl = R.normal(.10, .16)
-                        s.beam(p0, p1, wd, ht, ("yellow" if far and R.random() < .45 else "bare", "steel", "steeldark")[int(np.searchsorted((.40, .68), R.random()))], up=np.array([0, 0, 1.0]) + n * q_ * tl, bev=.003)
+                        p0, p1 = a + d * x + n * q_ * (w + wd / 2 + o0) + (0, 0, R.uniform(0, .002)), a + d * (x + l - .004) + n * q_ * (w + wd / 2 + o1) + (0, 0, R.uniform(0, .002)); tl = R.normal(.10, .16) if far else R.normal(.02, .07)
+                        s.beam(p0, p1, wd, ht, ("yellow" if far and R.random() < .45 else "bare", "steel", "steeldark")[int(np.searchsorted((.40, .68) if far else ((.20, .45) if l < .11 else (0, .25)), R.random()))], up=np.array([0, 0, 1.0]) + n * q_ * tl, bev=.003)
                         if R.random() < .30 and kind == "edge": s.box((p0 + p1) / 2 + n * q_ * .004 + (0, 0, ht * .5), (.014, .014, .003), "bare", .001)
                     x += l + (R.uniform(.02, .10) if R.random() < .25 else 0)
             for _ in range(int(L * (5 if kind == "edge" else 2.5))):                       # crumbs and swarf in the gap
@@ -344,7 +348,7 @@ def overhead():
         pbox(b, x1 - 4, x1 + 5, -90, 66, 12.9, .25, "steeldark")
     pbox(b, 1176, 1600, 52, 70, 12.95, .4, "steeldark"); pbox(b, 1590, 1760, -90, 150, 15.4, .3, "wall"); pbox(b, 1590, 1760, 92, 104, 15.0, .4, "beam")
     b.beam(on_y(1335, -20, 12.6), on_y(1366, 66, 12.6), .16, .16, "hullblack"); pstrip(b, (1350, 40), (1357, 52), 12.4, .06, "L.dim")
-    pstrip(b, (1590, 36), (1760, 5), 12.2, .13, "L.white"); pstrip(b, (1117, 60), (1124, 72), 12.4, .10, "L.cool")
+    pstrip(b, (1590, 36), (1760, 5), 12.2, .13, "L.white"); 
     pstrip(b, (1656, 177), (1661, 176), 12.9, .10, "L.cool"); pstrip(b, (1668, 176), (1700, 173), 12.9, .10, "L.cool")
     # a catwalk and pipe runs behind the ship's back, and the cables that hang from the gantry
     Y = 20.5; pbox(b, 1290, 2100, 128, 139, Y, 1.1, "beam"); 
@@ -450,21 +454,21 @@ def right():
     for y, a in ((593, 12), (613, 14), (635, 15)):
         p, q = on_y(1235, y - a * .3, 13.2), on_y(1235, y + a * .3, 13.2); s.box((p + q) / 2, (.055, .06, abs(p[2] - q[2])), "L.cool", .02, e="L.cool")
     p = on_y(1235, 690, 13.3); p[2] = 0; s.beam(p, on_y(1235, 583, 13.3), .13, .05, "steeldark"); put(s.mesh("stacklamp"), "Right")
-    w = MB(93); p = on_y(1118.5, 538.5, 14.9); w.cyl(p - (0, .1, 0), p, .05, "L.cool", 14); w.beam(p + (0, .05, 0), p + (0, .35, .35), .05, .05, "steeldark"); put(w.mesh("walllamp"), "Right")
+    w = MB(93); p = on_y(1118.5, 538.5, 14.9); w.beam(p + (0, .05, 0), p + (0, .35, .35), .05, .05, "steeldark"); put(w.mesh("walllamp"), "Right")
     # red chest and the grey case beside it, cut by the frame's right edge
     ch = kit.chest(); yaw = math.radians(-24); p = fl(1640, 770); R = rotz(yaw); c = p + R @ np.array([.31, .225, 0]); put(ch, "Right", (c[0], c[1], 0), yaw)
     put(kit.case_b(.5, .45, .62, "casegrey", 95), "Right", (c[0] + .50, c[1] - .30, 0), yaw + .15); put(kit.case_a(.7, .5, .5, "caseblue", 96), "Right", (c[0] + 1.0, c[1] + .7, 0), yaw)
     gl = glow_material()                                                              # haze cards: soft additive billboards where lamps light the air
-    for x, y, r, Yd, k in ((1128, 585, 125, 21.0, 0), (1119, 540, 52, 14.7, 1), (1364, 560, 60, 13.9, 2), (560, 70, 80, 11.6, 2), (1113, 413, 34, 15.1, 1), (1010, 610, 330, 21.4, 3), (1120, 330, 330, 21.2, 3), (1110, 640, 170, 12.2, 4), (815, 610, 150, 12.0, 4), (500, 640, 330, 1.9, 5)):
+    for x, y, r, Yd, k in ((1128, 585, 125, 21.0, 0), (1119, 540, 52, 14.7, 1), (1364, 560, 60, 13.9, 2), (560, 70, 80, 11.6, 2), (1113, 413, 34, 15.1, 1), (1010, 610, 330, 21.4, 3), (1120, 330, 330, 21.2, 3), (1110, 640, 170, 12.2, 4), (815, 610, 150, 12.0, 4), (500, 640, 330, 1.9, 5), (1120, 66, 13, 12.3, 6), (1118.5, 538.5, 12, 14.8, 6)):
         c = on_y(x, y, Yd); s = r * (Yd + 4.5) / 2137
-        me = bpy.data.meshes.new(f"Set.glow.{x}"); me.from_pydata([(-s, 0, -s), (s, 0, -s), (s, 0, s), (-s, 0, s)], [], [(0, 1, 2, 3)]); uv = me.uv_layers.new(name="UVMap")
+        me = bpy.data.meshes.new(f"Set.glow.{x:.0f}.{y:.0f}"); me.from_pydata([(-s, 0, -s), (s, 0, -s), (s, 0, s), (-s, 0, s)], [], [(0, 1, 2, 3)]); uv = me.uv_layers.new(name="UVMap")
         for i, q in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))): uv.data[i].uv = q
         me.materials.append(gl[k]); o = put(me, "Glow", c); o.visible_shadow = False; o.visible_diffuse = False; o.visible_glossy = k == 0
 
 
 def glow_material():
     out = []
-    for i, (col, s) in enumerate((((.44, .68, .94), .55), ((.7, .88, 1.0), .14), ((1.0, .72, .45), .10), ((.66, .79, .90), .014), ((.60, .74, .90), .016), ((.62, .74, .88), .027))):
+    for i, (col, s) in enumerate((((.40, .66, .96), .75), ((.7, .88, 1.0), .14), ((1.0, .72, .45), .10), ((.66, .79, .90), .014), ((.46, .68, .96), .026), ((.60, .72, .90), .024), ((.78, .91, 1.0), 9.0))):
         m = bpy.data.materials.new(f"Set.glow.{i}"); N = kit.Nodes(m)
         uv = N.n("ShaderNodeUVMap"); uv.uv_map = "UVMap"; g = N.n("ShaderNodeTexGradient"); g.gradient_type = "SPHERICAL"; mp = N.n("ShaderNodeMapping"); mp.inputs["Location"].default_value = (-1, -1, 0); mp.inputs["Scale"].default_value = (2, 2, 2)
         N.link(uv.outputs[0], mp.inputs[0]); N.link(mp.outputs[0], g.inputs[0]); f = N.math("MULTIPLY", N.math("POWER", g.outputs[1], 1.8), s)
@@ -486,9 +490,9 @@ def lights():
     area("CheekCool", (1.75, -2.45, 2.25), (.06, -.10, 1.50), (.8, .8), 102, (.62, .81, 1.0), spread=50)
     area("Fill", (.70, -3.60, .90), (-.05, -.10, 1.60), (1.75, 1.75), 16, (.86, .93, 1.0), spread=120)
     area("RimCool", (2.6, 1.9, 2.9), (0, 0, 1.2), (1.0, 1.0), 92, (.62, .81, 1.0), spread=110)
-    area("RimWarm", (-2.2, 2.2, 2.6), (0, 0, 1.1), (.8, .8), 125, (1.0, .80, .56), spread=110)
+    area("RimWarm", (-2.2, 2.2, 2.6), (0, 0, 1.1), (.8, .8), 12, (1.0, .80, .56), spread=110)
     # a pair of work lamps on a stand, straight behind him and hidden by him: the broad warm sheen on the floor
-    for n, (x, Yd, w, e) in enumerate(((652, 7.6, .20, 15), (742, 9.0, .26, 23), (812, 9.0, .28, 24), (892, 9.0, .20, 15), (1004, 9.0, .20, 9))):      # several narrow heads, so the pool breaks into streaks
+    for n, (x, Yd, w, e) in enumerate(((652, 7.6, .20, 29), (742, 9.0, .26, 31), (812, 9.0, .28, 31), (892, 9.0, .20, 20), (1004, 9.0, .20, 12))):      # several narrow heads, so the pool breaks into streaks
         q = on_y(x, 500, Yd); area(f"Sheen{n}", (q[0], Yd, 2.0), (q[0] * .3 - .05, .3, 0), (w, 1.5), e, (1.0, .72, .43), spread=66)
     # the bay: cool light falling over the ship and the back of the hangar
     area("ShipTop", (.2, 11.6, 6.6), (4.0, 16.5, 3.0), (4, 2), 80, (.92, .95, 1.0), spread=110); area("ShipFront", (-.6, 8.8, 1.5), (3.4, 15.0, 2.0), (2.4, 1.2), 7, (1.0, .96, .90), spread=60)
@@ -502,8 +506,10 @@ def lights():
     area("WallWash", (.9, 18.0, 3.2), (1.7, 22.6, 1.4), (1.6, 1.2), 16, (.93, .98, 1.0), spread=100)
     # lamps that reach only the set: they give back what his own lamps lost when they were narrowed (measure.py)
     S = dict(only_set=True)
-    area("BenchFill", (-2.3, .3, 2.3), (-1.45, 3.5, .6), (1.8, 1.2), 128, (.74, .89, 1.0), spread=120, **S)
-    area("FloorLeft", (-2.0, -.8, 2.6), (-1.45, .7, 0), (.9, .6), 36, (1.0, .82, .62), spread=66, **S)
+    # the floor was darkened to ground him; this gives him back the light it used to throw up at him, and touches nothing else
+    area("FloorBounce", (-1.8, -.1, .05), (0, -.05, 1.7), (2.0, 1.6), 13, (1.0, .92, .82), only_set="him")
+    area("BenchFill", (-2.3, .3, 2.3), (-1.45, 3.5, .6), (1.8, 1.2), 60, (.74, .89, 1.0), spread=120, **S)
+    area("FloorLeft", (-2.0, -.8, 2.6), (-1.45, .7, 0), (.9, .6), 28, (1.0, .80, .60), spread=66, **S)
     area("FarWall", (-.3, 18.4, 2.8), (-.4, 24.2, 1.2), (2.2, 1.0), 130, (.93, .96, 1.0), spread=130, **S)
     area("MidFill", (.8, 8.6, 3.4), (1.4, 14.6, .6), (2.0, 1.0), 44, (.90, .96, 1.0), spread=90, only_set="Right")
     area("HeadWall", (.5, 19.0, 5.2), on_y(900, 105, 22.6), (1.0, .8), 48, (1.0, .86, .66), spread=50, **S)
