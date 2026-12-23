@@ -11,6 +11,7 @@ import ict, geom as G, fit as F
 LOC = np.array([0.0, -4500.0, 600.0])
 PITCH = np.radians(93.9)
 EYE_DEPTH = -130.7                             # world y of the posed body's eyes (cache/assembled.blend, round 12)
+RELAX = {"browDown": -.40, "browInnerUp": .22, "eyeSquint": -.35, "eyeWide": .16}
 EXPR = 0.8                                     # how much of the drawing's own expression (less frown than R001's)
 
 
@@ -27,6 +28,10 @@ def main():
     Z = np.load(os.path.join(ict.WORK, "fit.npz"))
     J = json.load(open(os.path.join(ict.WORK, "fit.json")))
     P = S["P"] + EXPR * (Z["Phero"] - Z["P"])
+    D = ict.load(); names = [str(n) for n in D["expr_names"]]                  # three blind reviewers read him as scowling: brows up and apart, eyes a little open
+    for n, k in RELAX.items():
+        for s in ("_L", "_R"):
+            P = P + k * D["expr"][names.index(n + s)].astype(float) * 10.0
     # everything the refinement did not carry follows the nearest skin (lashes, tears, occlusion shells)
     from scipy.spatial import cKDTree
     d = S["P"] - S["P0"]

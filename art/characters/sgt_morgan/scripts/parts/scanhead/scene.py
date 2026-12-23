@@ -116,7 +116,7 @@ def mat_eye():
     vein = n("ShaderNodeTexNoise", {"Vector": pos, "Scale": 1.1, "Detail": 6, "Distortion": 2.2}, noise_dimensions="3D").outputs[0]
     vein = n("ShaderNodeMapRange", {0: n.math("ABSOLUTE", n.math("SUBTRACT", vein, .5)), 1: 0, 2: .02, 3: 1, 4: 0}, clamp=True).outputs[0]
     far = n("ShaderNodeMapRange", {0: r, 1: 6.0, 2: 11, 3: .15, 4: .8}, clamp=True).outputs[0]
-    base = n.mix(n("ShaderNodeMapRange", {0: r, 1: 6.2, 2: 11, 3: 0, 4: 1}, clamp=True).outputs[0], lin("#9f938a"), lin("#7d5c54"))
+    base = n.mix(n("ShaderNodeMapRange", {0: r, 1: 6.2, 2: 11, 3: 0, 4: 1}, clamp=True).outputs[0], lin("#877b72"), lin("#6d5049"))
     c = n.mix(n.math("MULTIPLY", vein, far), base, lin("#8e3a30"))
     white = n("ShaderNodeBsdfPrincipled", {"Base Color": c, "Roughness": .18, "Subsurface Weight": .12, "Subsurface Scale": .0012,
                                           "Subsurface Radius": (2, 1, .8), "Coat Weight": .7, "Coat Roughness": .04, "IOR": 1.38})
@@ -135,7 +135,7 @@ def mat_eye():
     wob = n.math("ADD", r, n.math("MULTIPLY", n.math("SUBTRACT", fib, .5), 1.1))
     # R001: dark slate grey, a brown ring round the pupil, a soft dark rim (radii in the model's mm, 1.17 smaller than life)
     c = n.ramp(n.math("DIVIDE", wob, 6.0), [(0.0, lin("#3a2818")), (.36, lin("#4a3622")), (.52, lin("#4b473c")), (.72, lin("#46483f")), (.82, lin("#292b27")), (.91, lin("#111110"))])
-    c = n.mix(.55, c, n.ramp(fib, [(.3, (.26, .25, .235, 1)), (.7, (1.15, 1.10, 1.03, 1))]), "MULTIPLY")
+    c = n.mix(.55, c, n.ramp(fib, [(.3, (.20, .19, .175, 1)), (.7, (.86, .80, .73, 1))]), "MULTIPLY")
     pup = n("ShaderNodeMapRange", {0: r, 1: 1.85, 2: 2.05, 3: 1, 4: 0}, clamp=True).outputs[0]
     c = n.mix(pup, c, (.001, .001, .001, 1))
     b = n("ShaderNodeBsdfPrincipled", {"Base Color": c, "Roughness": .55, "Specular IOR Level": .25})

@@ -113,6 +113,9 @@ def main():
             cool = np.clip(cool, 0, .4)[..., None]
             gr = (out @ np.float32([.2126, .7152, .0722]))[..., None] * np.float32([1.16, .97, .88])
             out = out * (1 - cool) + gr * cool
+            # the source pictures' frown lines between the brows, eased in colour here and in relief below
+            calm = np.exp(-((pos[..., 0] / 13) ** 2 + ((pos[..., 1] - ey - 21) / 15) ** 2))
+            out = out * (1 - .65 * calm[..., None]) + cv2.GaussianBlur(out, (0, 0), S / 110) * .65 * calm[..., None]
         out = out * (TONE * (1 - hairy[..., None]) + np.float32([.8, .76, .72]) * hairy[..., None])
         # the clipped sides: the pictures' flat light leaves hair and scalp there twice as bright as the drawing's (measured in the
         # hangar still, 2026-12-22), so he read as blond at the temples
@@ -130,7 +133,8 @@ def main():
             L2 = np.log(np.maximum(cv2.GaussianBlur(tex @ np.float32([.2126, .7152, .0722]), (0, 0), 5 * k), 2e-3))
             fold = cv2.GaussianBlur(L2, (0, 0), 10 * k) - cv2.GaussianBlur(L2, (0, 0), 75 * k)
             bare_ = np.clip((np.exp(cv2.GaussianBlur(L2, (0, 0), 20 * k)) - .10) / .06, 0, 1)      # not brow, beard or hair
-            h = h + np.clip(fold, -.34, .18) * 1.05 * bare_
+            h = h * (1 - .7 * calm)
+            h = h + (1 - .75 * calm) * np.clip(fold, -.34, .18) * 1.05 * bare_
         h *= np.clip(cv2.GaussianBlur(w, (0, 0), 6 * k), 0, 1)
         cv2.imwrite(os.path.join(B.TEX, f"{name}_height.png"), (np.clip(.5 + h * (.8 if name == "face" else .4), 0, 1) * 65535).astype(np.uint16))
         prev.append(cv2.resize(s8(B.srgb(out)), (1300, 1300), interpolation=cv2.INTER_AREA))
