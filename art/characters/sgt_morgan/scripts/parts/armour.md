@@ -751,3 +751,19 @@ Still wrong, seen in `renders/scene/still_arms6.png`:
 1. The left cap's front is darker than drawn (0.78) and its lower band's mottling is stronger than drawn.
 2. The knees' top facets are 0.65 x as bright as drawn now, the faces 0.5-0.75 x.
 3. The red tab on the left knee is brighter and pinker than drawn.
+
+## 22. 2026-12-22, late: even paint, small chips (after still_18, where the mottle lost the knees and guards)
+
+- The clouds came from five places, not one: `mottle`, the broad dirt, the soft brown rub, `gloss` and `scuff`. `cloud` (1 = as before) scales the
+  dirt and the rub; mottle 0.08-0.30, cloud 0.25-0.35, gloss 0.45 now. Guards: mottle 0.08, scuff 0.12 left, 0.6 right.
+- `nicks`: small sharp chips on the open face, a few together. The threshold is touchy: 0.56 gave a rash of speckles, 1.02 a few chips.
+- **Knee caps**: the rim stands 1.7 mm over the boss's foot (`step` in `bevelled`) and is lighter and tanner (#6b5d4a) than the facets (#59524a)
+  and the face (#443f3a), its edge worn nearly all round.
+- **Emblem**: the mark #ebe8de with no wear or dirt of its own.
+- The right pauldron and arm plate untouched.
+
+Still wrong, seen in `renders/scene/still_arms7.png`:
+1. The knees' faces carry an even sprinkle of small chips where the drawing has a few larger flakes at the lower edge.
+2. The knee rim's tan is a little yellower than drawn, and the boss is wider in proportion to it.
+3. The right guard is 1.2 x as bright as drawn and lacks the drawn dark scuffs.
+4. The cool highlights on the left cap's lower band and arm plate are broader than the drawn ones.

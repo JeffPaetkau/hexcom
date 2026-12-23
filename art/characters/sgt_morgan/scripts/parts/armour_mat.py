@@ -13,7 +13,7 @@ def lin(h):
 
 def plate(mat, albedo="#4a4748", under="#a88a64", steel="#8d8c8a", bright="#dccdb0", dirt="#0a0807", rough=0.47, value=1.0, edge_w=1.0,
           edge_mm=2.4, scratch=1.0, chips=1.0, grime=1.0, spec=0.50, img=None, paint=0.0, metal=0.06, cont=0.0, low=None, rub=None, pit=0.0, scuff=0.0,
-          expose=0.0, mottle=0.0, hair=0.10, soot=0.0, gloss=0.0):
+          expose=0.0, mottle=0.0, hair=0.10, soot=0.0, gloss=0.0, cloud=1.0, nicks=0.0):
     """One worn dark metal: a single grey-brown (never two hues side by side: that read as mottling), broad soft dirt that only
     darkens it, a fine tight grain, and sharp narrow wear on edges and corners. paint: the light and dark of the wear read off
     the reference (armour_paint), its hue left out."""
@@ -42,7 +42,7 @@ def plate(mat, albedo="#4a4748", under="#a88a64", steel="#8d8c8a", bright="#dccd
 
     # dirt: broad and soft, darker toward the plate's middle distances, never lighter than the metal
     broad = S(M("ADD", M("MULTIPLY", n0, 0.8), M("ADD", M("MULTIPLY", n1, 0.55), M("MULTIPLY", streak, 0.25))), -0.55, 1.0)
-    col = nb.mix(M("MULTIPLY", broad, 0.50 * grime), col, lin(dirt))
+    col = nb.mix(M("MULTIPLY", broad, 0.50 * grime * cloud), col, lin(dirt))
     if low is not None:                                                     # the lower end rubbed pale: (from, to, share), in parts of its length
         v = nb.attr("down")
         w = S(M("ADD", v, M("ADD", M("MULTIPLY", n2, 0.03), M("MULTIPLY", n3, 0.02))), low[0], low[1])
@@ -52,7 +52,7 @@ def plate(mat, albedo="#4a4748", under="#a88a64", steel="#8d8c8a", bright="#dccd
         col = nb.mix(M("MULTIPLY", w, 0.50 * mottle), col, lin(dirt))
     if rub is not None:                                                     # handled edges: a warm brown worn in broad and soft from the rim
         w = M("MULTIPLY", M("SUBTRACT", 1.0, S(M("ADD", ed, M("MULTIPLY", n2, 3.0)), 1.5, 15.0)), S(M("ADD", n1, M("MULTIPLY", n2, 0.6)), -0.7, 0.5))
-        w = M("MAXIMUM", w, M("MULTIPLY", S(M("ADD", n0, M("ADD", M("MULTIPLY", n1, 0.7), M("MULTIPLY", n2, 0.4))), 0.1, 1.0), 0.6))
+        w = M("MAXIMUM", w, M("MULTIPLY", S(M("ADD", n0, M("ADD", M("MULTIPLY", n1, 0.7), M("MULTIPLY", n2, 0.4))), 0.1, 1.0), 0.6 * cloud))
         col = nb.mix(M("MULTIPLY", w, rub[1]), col, lin(rub[0]))
     if scuff > 0:                                                           # broad drags along the plate, dark, with a paler one beside
         q = nb.vmath("MULTIPLY", rot(0.12), (85.0, 15.0, 1.0))
@@ -78,6 +78,11 @@ def plate(mat, albedo="#4a4748", under="#a88a64", steel="#8d8c8a", bright="#dccd
     fine = M("MULTIPLY", fine, S(M("ADD", n1, M("MULTIPLY", n2, 0.5)), 0.15, 0.7))          # in a few places only
     fine = M("MULTIPLY", fine, M("ADD", hair, M("MULTIPLY", corner, 1.0 - hair)))
     col = nb.mix(M("MULTIPLY", M("MULTIPLY", fine, open_), 0.30 * scratch), col, lin(under))
+    if nicks > 0:                                                           # small sharp chips on the open face, a few together
+        q = M("ADD", nb.noise_signed(uv, 260.0, 2.0, 0.5), M("MULTIPLY", n3, 0.25))
+        w = M("MULTIPLY", M("MULTIPLY", S(q, 1.02, 1.08), S(M("ADD", nb.noise_signed(uv, 24.0, 2.0, 0.5), M("MULTIPLY", corner, 0.45)), 0.12, 0.40)), open_)
+        col = nb.mix(M("MULTIPLY", w, 0.45 * nicks), col, lin(under))
+        ph = M("MAXIMUM", ph, M("MULTIPLY", w, 0.8)) if pit > 0 else M("MULTIPLY", w, 0.8)
     # wear: only at edges and corners. A nick is where the noise and the edge meet; the lip itself polished in runs
     near = M("SUBTRACT", 1.0, S(ed, 0.3, 5.0))
     c = M("ADD", M("MULTIPLY", n2, 0.60), M("ADD", M("MULTIPLY", n3, 0.55), M("ADD", M("MULTIPLY", n1, 0.40), M("ADD", M("MULTIPLY", near, 0.42), M("MULTIPLY", corner, 0.42)))))
@@ -107,22 +112,22 @@ def plate(mat, albedo="#4a4748", under="#a88a64", steel="#8d8c8a", bright="#dccd
 
 
 TABLE = {
-    "plate": ("plate", dict(albedo="#635f5b", under="#ad9475", bright="#dccaa8", rough=0.34, spec=0.50, metal=0.22, paint=0.45, rub=("#5f4935", 0.48), pit=0.6, chips=1.6, cont=0.35, edge_mm=3.4, expose=0.9, mottle=1.0, hair=0.5, soot=1.0, gloss=1.0)),
-    "frame": ("plate", dict(albedo="#6b6152", under="#b9a585", bright="#ded4c0", paint=0.0, edge_w=0.4, chips=-1.5, scratch=0.0, grime=0.6, cont=0.8, expose=0.9, mottle=1.0, hair=0.5, soot=1.0, gloss=1.0)),
-    "tan": ("plate", dict(albedo="#615446", under="#bfa27a", rough=0.36, metal=0.15, paint=0.50, rub=("#5f4a35", 0.35), pit=0.5, chips=1.4, cont=0.3, expose=0.9, mottle=1.0, hair=0.5, soot=1.0, gloss=1.0)),
-    "guard": ("plate", dict(albedo="#76634e", under="#bda07a", rough=0.36, metal=0.15, paint=0.45, scuff=0.5, pit=0.4, expose=0.9, mottle=1.0, hair=0.5, soot=1.0, gloss=1.0)),
+    "plate": ("plate", dict(albedo="#57534f", under="#b39c7e", bright="#eadcc0", rough=0.36, spec=0.50, metal=0.20, paint=0.30, rub=("#5f4935", 0.40), pit=0.3, chips=1.8, cont=0.35, edge_mm=3.6, edge_w=1.1, expose=0.75, nicks=1.0, mottle=0.30, hair=0.5, soot=0.8, gloss=0.45, cloud=0.35)),
+    "frame": ("plate", dict(albedo="#77694f", under="#b9a585", bright="#e4d9c2", paint=0.0, edge_w=0.6, chips=-1.5, scratch=0.0, grime=0.5, cont=0.8, expose=0.5, mottle=0.1, hair=0.1, soot=0.8, gloss=0.45, cloud=0.35)),
+    "tan": ("plate", dict(albedo="#5d5042", under="#c2a67e", bright="#eadbbb", rough=0.38, metal=0.12, paint=0.30, rub=("#5f4a35", 0.30), pit=0.3, chips=1.6, cont=0.3, edge_w=1.1, expose=0.75, nicks=1.0, mottle=0.30, hair=0.5, soot=0.8, gloss=0.45, cloud=0.35)),
+    "guard": ("plate", dict(albedo="#675848", under="#c2a67e", bright="#eadbbb", rough=0.40, metal=0.12, paint=0.22, scuff=0.12, pit=0.2, chips=1.6, expose=0.75, nicks=1.0, mottle=0.08, hair=0.5, soot=0.8, gloss=0.45, cloud=0.25)),
     "plate_r": ("plate", dict(albedo="#34302d", under="#bfae92", bright="#fbf2e0", paint=0.30, edge_mm=3.8, edge_w=1.1, cont=0.5, rough=0.42, low=(0.795, 0.825, 0.32), pit=0.4)),
     "plate2_r": ("plate", dict(albedo="#292522", under="#b8a688", bright="#f2e6cf", paint=0.30, edge_mm=3.8, edge_w=1.1, cont=0.6, rough=0.50, pit=0.5)),
-    "tan_r": ("plate", dict(albedo="#7a6956", under="#cdb898", rough=0.38, metal=0.12, paint=0.45, scuff=0.5, pit=0.4, expose=0.9, mottle=1.0, hair=0.5, soot=1.0, gloss=1.0)),
-    "guard_r": ("plate", dict(albedo="#ad997f", under="#d2bd9e", rough=0.38, metal=0.10, paint=0.75, scuff=1.3, pit=0.4, expose=0.9, mottle=1.0, hair=0.5, soot=1.0, gloss=1.0)),
-    "knee": ("plate", dict(albedo="#665f5b", under="#a8977e", bright="#d8ccb6", rough=0.32, metal=0.2, paint=0.70, grime=0.8, edge_w=0.6, chips=-0.4, cont=0.05, edge_mm=4.2, pit=0.8, scratch=0.4, expose=0.9, mottle=1.0, hair=0.5, soot=1.0, gloss=1.0)),
-    "knee_face": ("plate", dict(albedo="#544e4b", under="#8f806c", bright="#b8ad9b", rough=0.36, metal=0.2, paint=0.80, grime=1.0, edge_w=0.4, chips=-0.5, cont=0.05, edge_mm=4.2, value=1.8, pit=1.15, scratch=0.4, expose=0.9, mottle=1.0, hair=0.5, soot=1.0, gloss=1.0)),
-    "knee_rim": ("plate", dict(albedo="#605347", under="#b8a27f", bright="#e2d3b6", rough=0.34, metal=0.2, paint=0.45, pit=0.6, cont=0.4, grime=0.8, edge_w=0.6, chips=-0.8, expose=0.9, mottle=1.0, hair=0.5, soot=1.0, gloss=1.0)),
+    "tan_r": ("plate", dict(albedo="#726250", under="#d2be9e", bright="#f4e6ca", rough=0.38, metal=0.12, paint=0.30, scuff=0.2, pit=0.2, chips=1.6, expose=0.75, nicks=1.0, mottle=0.10, hair=0.5, soot=0.8, gloss=0.45, cloud=0.35)),
+    "guard_r": ("plate", dict(albedo="#9a8973", under="#d8c5a8", bright="#f6ead2", rough=0.40, metal=0.10, paint=0.45, scuff=0.6, pit=0.2, chips=1.6, expose=0.75, nicks=1.0, mottle=0.10, hair=0.5, soot=0.8, gloss=0.45, cloud=0.35)),
+    "knee": ("plate", dict(albedo="#59524a", under="#b3a28a", bright="#e2d6c0", rough=0.34, metal=0.2, paint=0.40, grime=0.8, edge_w=0.8, chips=0.2, cont=0.3, edge_mm=3.8, pit=0.4, scratch=0.5, expose=0.55, nicks=0.6, mottle=0.22, hair=0.5, soot=0.8, gloss=0.45, cloud=0.30)),
+    "knee_face": ("plate", dict(albedo="#443f3a", under="#9a8b76", bright="#cbbfab", rough=0.38, metal=0.2, paint=0.45, grime=0.9, edge_w=0.6, chips=0.2, cont=0.3, edge_mm=3.8, value=1.5, pit=0.8, scratch=0.5, expose=0.55, nicks=0.6, mottle=0.22, hair=0.5, soot=0.8, gloss=0.45, cloud=0.30)),
+    "knee_rim": ("plate", dict(albedo="#6b5d4a", under="#b8a585", bright="#efdfc0", rough=0.36, metal=0.15, paint=0.25, pit=0.25, cont=0.6, grime=0.6, edge_w=1.0, edge_mm=4.2, chips=0.6, expose=0.35, nicks=0.7, mottle=0.10, hair=0.5, soot=0.8, gloss=0.45, cloud=0.30)),
     "knee_step": ("plate", dict(albedo="#3a332b", under="#8a7558", bright="#b5a482", rough=0.5, paint=0.3, pit=0.6, cont=0.2, edge_w=0.7, chips=-0.5)),
     "dark": ("plate", dict(albedo="#1d1b19", under="#6b5a44", edge_w=0.6, rough=0.5)),
     "line": ("hard", dict(albedo="#080706", edge="#0c0a08", under="#080706", rough=0.9, edge_w=0.0, chips=0.0, scratch=0.0)),
     "emblem": ("plate", dict(albedo="#1a242e", under="#4b555c", bright="#7f8a93", rough=0.60, spec=0.25, metal=0.0, edge_w=0.5, scratch=0.5)),
-    "mark": ("plate", dict(albedo="#cfccc2", under="#2b3036", bright="#eeeae0", rough=0.62, spec=0.25, metal=0.0, edge_w=0.2, grime=0.3)),
+    "mark": ("plate", dict(albedo="#ebe8de", under="#c4c1b7", bright="#f6f3ea", rough=0.60, spec=0.30, metal=0.0, edge_w=0.0, grime=0.05, scratch=0.0, chips=-3.0, cloud=0.0)),
     "steel": ("hard", dict(albedo="#7d7f81", edge="#c2c4c6", under="#5c5d5e", rough=0.36, metal=0.8, grime=1.0)),
     "liner": ("fabric", dict(albedo="#232120", edge="#5c564d", stitch=0.4, edge_w=0.4, patch=0.5)),
     "wrap": ("fabric", dict(albedo="#2d2820", edge="#857459", stitch=0.55, patch=1.0, mottle=0.75, edge_w=0.6, dust=0.05, contrast=1.5)),

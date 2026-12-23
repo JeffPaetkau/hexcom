@@ -37,10 +37,9 @@ FOLDS = {
           ([(12, 176), (50, 158), (104, 152)], 5.5, 7.5), ([(10, 154), (46, 136), (90, 131)], 4.0, 7.0),
           ([(16, 198), (60, 182), (128, 172)], 6.0, 8.0), ([(24, 132), (70, 110), (118, 104)], 2.5, 7.0),
           ([(96, 176), (130, 140), (160, 108)], 4.0, 8.0), ([(120, 184), (150, 150), (170, 126)], 3.5, 7.0)],
-    "R": [([(4, 150), (34, 141), (82, 118)], 9.0, 6.5), ([(2, 163), (48, 158), (104, 139), (128, 122)], 11.0, 7.0),
-          ([(8, 181), (40, 172), (72, 168)], 8.0, 5.5), ([(60, 178), (98, 164), (150, 156)], 9.0, 6.5), ([(4, 200), (56, 190), (120, 194)], 10.0, 7.0),
-          ([(16, 122), (52, 116), (80, 104)], 5.0, 6.0), ([(104, 98), (138, 124), (160, 158)], 7.0, 6.5), ([(84, 206), (124, 184), (158, 176)], 7.0, 6.0),
-          ([(30, 132), (58, 146), (92, 152)], 5.0, 5.0), ([(126, 140), (150, 134), (170, 118)], 5.0, 5.0),
+    "R": [([(12, 193), (68, 187), (128, 178), (170, 171)], 11.0, 7.0), ([(8, 173), (58, 159), (114, 143), (160, 134)], 12.0, 8.0),      # falling steeply from the armpit and the
+          ([(6, 151), (48, 135), (94, 117)], 9.0, 8.5), ([(36, 209), (98, 205), (162, 195)], 8.0, 6.0),                               # strap, fanning a little
+          ([(64, 168), (104, 151), (140, 126)], 5.5, 5.0), ([(112, 194), (142, 178), (168, 157)], 6.0, 5.0),
           ([(292, 64), (282, 112), (286, 156), (300, 200)], 8.0, 8.0), ([(312, 74), (300, 118), (302, 160), (314, 204)], 9.0, 8.5),
           ([(334, 96), (322, 130), (322, 166), (330, 210)], 9.0, 8.0), ([(350, 120), (342, 150), (344, 186)], 7.0, 7.0),
           ([(278, 150), (294, 184), (300, 226)], 6.0, 7.0)],
@@ -200,7 +199,7 @@ def normals(g):
     return -n if float((n * (g - g.mean(1, keepdims=True))).sum()) < 0 else n
 
 
-SHARP = {"L": (0.80, 0.52), "R": (0.66, 0.46)}     # the drawn folds' height and width against the numbers in FOLDS (read as soft rolls at first)
+SHARP = {"L": (0.80, 0.52), "R": (0.80, 0.66)}     # the drawn folds' height and width against the numbers in FOLDS (read as soft rolls at first)
 
 
 def authored(side, sv, th, g):
@@ -212,7 +211,7 @@ def authored(side, sv, th, g):
     H = np.zeros(S.shape)
     rng = np.random.default_rng(11 if side == "L" else 23)
     todo = [([(s, a + FACE[side]) for s, a in q], h * SHARP[side][0], w * SHARP[side][1], 1.0) for q, h, w in FOLDS[side]]
-    for _ in range(20):                                      # the small ones: along the arm above the wrap, round the bend below
+    for _ in range(20 if side == "L" else 7):                                      # the small ones: along the arm above the wrap, round the bend below
         if rng.uniform() < 0.55:
             s0, t0 = rng.uniform(8, 110), rng.uniform(60, 230) + FACE[side]
             q = [(s0, t0), (s0 + rng.uniform(20, 50), t0 + rng.uniform(-22, 6)), (s0 + rng.uniform(55, 80), t0 + rng.uniform(-34, 4))]
@@ -248,6 +247,7 @@ def authored(side, sv, th, g):
     # crumpling: ridged noise, sharp on the crests, stretched the way the cloth hangs
     for wl, amp, sd, an in ((52.0, 2.4, 9, (0.8, 1.2)), (40.0, -2.6, 33, (0.6, 1.3)), (18.0, -0.7, 47, (0.8, 1.2))):      # < 0: creases pressed in
         q = SG.fbm(P * [an[0], an[1], an[1]], wl, sd).reshape(S.shape)
+        amp *= 1.0 if side == "L" else 0.45
         H += amp * (0.30 - np.minimum(np.abs(q) * 2.6, 1.0) ** 0.8)
     H += 0.6 * SG.fbm(P, 11.0, 5).reshape(S.shape)
     pad = ss(*((0.5, 0.75) if side == "L" else (0.22, 0.5)), np.cos(np.radians(th - PAD_AT[side])))[None] * (ss(282, 298, sv) * (1 - ss(408, 424, sv)))[:, None]
@@ -412,7 +412,7 @@ def finish(shell, sleeves, mats):
     z = z.reshape(-1, 3)
     # his right arm stands in the shade of the still's lamps where the drawing lights it: the same cloth, dustier
     mr = bpy.data.materials.get("Shirt.Mat.SleeveR") or bpy.data.materials.new("Shirt.Mat.SleeveR")
-    mats.sleeve(mr, albedo="#434143", worn="#767476", dirt="#08080a", crest=0.40, at=(0.9, 2.8))
+    mats.sleeve(mr, albedo="#2a2928", worn="#625f5b", dirt="#060606", crest=0.40, at=(0.9, 2.8), crum=0.35)
     me.materials.append(mr)
     me.polygons.foreach_set("material_index", np.where((z[:, 2] < 1.20) & (np.abs(z[:, 0]) < 0.24), 0, np.where(z[:, 0] < -0.10, 2, 1)).astype(np.int32))     # the shoulders are the sleeves' cloth
     me.update()

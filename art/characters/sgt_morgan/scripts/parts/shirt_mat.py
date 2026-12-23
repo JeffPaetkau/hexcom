@@ -28,7 +28,7 @@ def crumple(nb, uv, depth=1.0):
     return dark, lip, height
 
 
-def sleeve(mat, albedo="#201f20", worn="#645e58", dirt="#060506", rough=0.78, crest=0.55, tile=0.11, sheen=0.04, at=(2.4, 6.4)):
+def sleeve(mat, albedo="#201f20", worn="#645e58", dirt="#060506", rough=0.78, crest=0.55, tile=0.11, sheen=0.04, at=(2.4, 6.4), crum=1.0):
     nb = K.new_tree(mat)
     M, S = nb.math, nb.smoothstep
     uv = nb.uv("UV.Real")
@@ -59,9 +59,9 @@ def sleeve(mat, albedo="#201f20", worn="#645e58", dirt="#060506", rough=0.78, cr
     v = M("ADD", M("MULTIPLY", v, 0.85), M("MULTIPLY", S(M("SUBTRACT", 1.0, ao), 0.18, 0.7), 0.8), clamp=True)
     col = nb.mix(M("MULTIPLY", v, 0.72), col, lin(dirt))
     # a net of fine creases, sharp, the way worn cloth holds them: a dark line and a lit lip
-    cr = crumple(nb, uv)
-    col = nb.mix(M("MULTIPLY", cr[0], 0.55), col, lin(dirt))
-    col = nb.mix(M("MULTIPLY", cr[1], 0.30 * crest), col, lin(worn))
+    cr = crumple(nb, uv, crum)
+    col = nb.mix(M("MULTIPLY", cr[0], 0.55 * crum), col, lin(dirt))
+    col = nb.mix(M("MULTIPLY", cr[1], 0.30 * crest * crum), col, lin(worn))
     # seams: a pressed groove, the lap's pale rubbed lip on one side, two rows of stitches
     d = M("ABSOLUTE", seam)
     groove = M("SUBTRACT", 1.0, S(d, 0.3, 1.3))

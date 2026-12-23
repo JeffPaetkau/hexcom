@@ -422,3 +422,10 @@ Still wrong: the folds lie flatter across the front than the drawn diagonals, an
 - The material switch at z 1.20 cut across the left forearm at rest: the smooth dark patch by the elbow. Only the torso (|x| < 0.24) changes there now.
 
 Still wrong: the right upper sleeve's hollows are still lighter than drawn round the armpit, and the drawn folds fan from the armpit more than ours.
+
+## 21. 2026-12-22, late
+
+- Right upper sleeve: near-black like the left (#2a2928), six broad folds falling steeply from the armpit and the strap (`FOLDS["R"]`; laid more
+  across the arm they read as ribs), 7 small ones, its noise at 0.45, the shader's crumpling at 0.35 (`sleeve(crum=...)`).
+
+Still wrong: the folds are a little too smooth and long; the drawn ones break and cross near the armpit.

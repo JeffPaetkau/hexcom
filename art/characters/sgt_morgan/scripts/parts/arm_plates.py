@@ -718,7 +718,8 @@ def build_knee(side, coll, M, surf, sgn):
 
     def bevelled(a, b):                                          # its edges rolled over about 3 mm
         o = 1.3 * np.array([(0, 0), (0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (.7, .7), (-.7, .7), (.7, -.7), (-.7, -.7)])
-        return np.mean([rise(a + x, b + y) for x, y in o], axis=0)
+        step = 1.7 * np.clip(-K.poly_dist(np.column_stack([a, b]), out) / 1.4, 0, 1)      # the rim stands over the boss's foot
+        return np.mean([rise(a + x, b + y) for x, y in o], axis=0) + step
     inner = [(12 + k, 12 + (k + 1) % 6) for k in range(6)] + [(17, 14)] + ribs
     F.creases = [pt[[a, b]] for a, b in inner] + [pt[[k, (k + 1) % 12]] for k in range(12)]
     F.max_wall = 40.0
