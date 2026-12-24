@@ -31,8 +31,15 @@ Accepted state of the game folder: `cache/godot/good_11` (local only; to go back
   showcase) and installed: the head's third round (straighter hair, clear eyes, flat mouth, frown creases), a scarf that stands open, a slimmer near side of
   the neck (`scanhead/neck_line.py`), brighter racks and right floor (`scripts/godot/hangar.py`), softer sharpening (`FsrSharpness` 1.5 in `HangarSet.cs`).
   Costs: a little more sparkle on rails and helmets; a black slit in a scarf fold at 40 degrees right, further than he turns.
-- **What Jeff wants fixed now: the left arm and its hold under the rifle**, "does not look natural at all". Cause as far as known: the forearm turned 147 degrees
-  on the elbow (a real one gives about 90), because the elbow was pulled onto the drawn pixel. Now joint limits first, the drawing second: `cache/r13arm/`.
+- **What Jeff wants fixed now: the left arm and its hold under the rifle**, "does not look natural at all". Cause: the forearm turned 147 degrees on the elbow (a real
+  one stops near 77 that way), because `ARMS` pulled the elbow onto the drawn pixel. Joint limits come first now, the drawing second.
+  Jeff chose Hold 1 ("closest to reference. But the other holds might be used as he shifts. Also check the thumb."). Solved in clay, on copies only:
+  `cache/r13arm/holds/holds.json` (E = home, B = hand near the magazine, A = muzzle low, and the paths between them), pictures
+  `renders/pose/left_arm/holds_E_B_A_round2.png` and `final_holds.png`. With it goes the side pouch, forward and thinner, in `carrier.py`:
+  `SIDE_POUCH` (30, 16, 116), `on_side` angle 45.
+- **Stopped at 11:13 on Jeff's word** (test windows kept opening on their main monitor; never again while they use the PC). No source was changed. Left to do:
+  1. write pose, limits, sockets, holds and pouch into the sources (backup made in `cache/r13arm/before/`); 2. refit sleeves and arm plates (the left plates
+  were laid out for the twisted arm); 3. finish the shifting between holds (`cache/holds_motion/`, its measurements rest on old hold values); 4. export.
 - **Stop only processes you started, by exact PID.** An agent force-stopped every large python.exe at 08:00 and most likely killed Jeff's `cnc_sender.py`.
 - **Mocap** was used only for measured numbers. If CC BY recordings ever drive him directly they need a credit (`scripts/anim/mocap_sources.json`).
 
