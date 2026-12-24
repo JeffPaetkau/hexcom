@@ -75,6 +75,19 @@ public partial class TacticalCamera : Node3D
     /// </summary>
     public float? SubjectHeight { get; set; }
 
+    /// <summary>
+    /// What stands round the subject, if anything: the camera then comes closer where a rack or the roof would be in the way, and moves out again
+    /// where there is room. The distance asked for is kept, not changed. The board leaves it null.
+    /// </summary>
+    public HangarRoom? Room { get; set; }
+
+    private float _limit = FurthestFromSubject;                 // how far out Room lets it be, eased
+
+    /// <summary>The distance the camera is at: the one asked for, or less where the room says so.</summary>
+    private float Shown => Room is null ? _distance : Mathf.Min(_distance, _limit);
+
+    private const float DrawInRate = 14f, LetOutRate = 3f;
+
     private const float ClosestToSubject = 0.9f, FurthestFromSubject = 10f, LowestPitchOnSubject = -6f;
 
     private float Nearest => SubjectHeight is null ? Closest : ClosestToSubject;
@@ -158,6 +171,7 @@ public partial class TacticalCamera : Node3D
         _yaw = _yawTarget;
         _pitch = _pitchTarget;
         _distance = _distanceTarget;
+        _limit = RoomLeft();
         Place();
     }
 
@@ -356,7 +370,20 @@ public partial class TacticalCamera : Node3D
 
         // Distance eases in log space, so a notch in feels like a notch out.
         _distance = Mathf.Exp(Mathf.Lerp(Mathf.Log(_distance), Mathf.Log(_distanceTarget), t));
+
+        if (Room is null) return;
+        // Zooming is as quick as without it; only the room's own changes are eased, quickly in and slowly out.
+        var left = RoomLeft();
+        _limit = Mathf.Lerp(_limit, left, 1f - Mathf.Exp(-(left < _limit ? DrawInRate : LetOutRate) * delta));
     }
+
+    /// <summary>The furthest the room allows in this direction; never closer than the wheel can go.</summary>
+    private float RoomLeft()
+        => Room is null ? Most : Mathf.Max(Nearest, Room.Allow(OnGround(_focus) + Vector3.Up * LookHeight(_distance), _yaw, _pitch, Most));
+
+    /// <summary>The height looked at. The closer, the higher: from afar all of him, near to his face.</summary>
+    private float LookHeight(float distance)
+        => SubjectHeight is { } height ? Mathf.Lerp(height, 0.95f, Mathf.Clamp((distance - 1.2f) / 2.6f, 0f, 1f)) : 0f;
 
     /// <summary>The direction along the ground the camera looks in.</summary>
     private Vector3 Forward() => new(Mathf.Sin(_yaw), 0f, -Mathf.Cos(_yaw));
@@ -365,11 +392,10 @@ public partial class TacticalCamera : Node3D
 
     private void Place()
     {
-        // The closer, the higher: from afar all of him, near to his face.
-        var subject = SubjectHeight is { } height ? Mathf.Lerp(height, 0.95f, Mathf.Clamp((_distance - 1.2f) / 2.6f, 0f, 1f)) : 0f;
-        var ground = OnGround(_focus) + Vector3.Up * subject;
-        var back = -Forward() * (_distance * Mathf.Cos(_pitch));
-        var up = Vector3.Up * (_distance * Mathf.Sin(_pitch));
+        var distance = Shown;
+        var ground = OnGround(_focus) + Vector3.Up * LookHeight(distance);
+        var back = -Forward() * (distance * Mathf.Cos(_pitch));
+        var up = Vector3.Up * (distance * Mathf.Sin(_pitch));
 
         // Never inside a hill: a low camera behind a rise is lifted just clear of it.
         var position = ground + back + up;

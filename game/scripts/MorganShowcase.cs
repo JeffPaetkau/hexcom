@@ -206,7 +206,7 @@ public partial class MorganShowcase : Node3D
         InputMap.ActionEraseEvents(Bindings.Home);
         _camera = new Camera3D { Fov = 40f, Near = 0.05f, Far = 20000f };
         AddChild(_camera);
-        _tactical = new TacticalCamera { Terrain = _terrain, ControlsEnabled = _interactive, SubjectHeight = _standing is null ? null : 1.58f };
+        _tactical = new TacticalCamera { Terrain = _terrain, ControlsEnabled = _interactive, SubjectHeight = _standing is null ? null : 1.58f, Room = _standing is null || !Hangar ? null : HangarSet.Room };
         AddChild(_tactical);
 
         Pose(0f, first: true);
@@ -702,6 +702,7 @@ public partial class MorganShowcase : Node3D
     {
         _view = view;
         _cameraPlaced = false;
+        HangarRear.PlayersView = view is "tactical" or "player";
         if (view is "tactical" or "player")
         {
             foreach (var child in _tactical.GetChildren())

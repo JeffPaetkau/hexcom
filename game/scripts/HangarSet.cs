@@ -64,6 +64,9 @@ public static class HangarSet
             if (name is "Set_floor" or "Set.floor") Polish(mesh, data);
         }
 
+        if (HangarRear.Exists && !OS.GetCmdlineUserArgs().Contains("--no-rear")) HangarRear.Build(parent, set);
+        Room = new HangarRoom(set);
+
         var figureLamps = new Node3D { Name = "FigureLamps" };
         parent.AddChild(figureLamps);
         foreach (var light in data.GetProperty("lights").EnumerateArray())
@@ -98,6 +101,9 @@ public static class HangarSet
         return (new HeroCamera(Vector(camera.GetProperty("godot_position")),
             camera.GetProperty("pitch_up_deg").GetSingle(), camera.GetProperty("vertical_fov_deg").GetSingle()), figureLamps);
     }
+
+    /// <summary>What keeps the player's camera out of the racks; null without the set.</summary>
+    public static HangarRoom? Room { get; private set; }
 
     /// <summary>True until the cover starts to lift: whoever is behind it waits with his first move.</summary>
     public static bool Covered { get; private set; }
