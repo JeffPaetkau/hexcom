@@ -20,8 +20,8 @@ Accepted state of the game folder: `cache/godot/good_10` (local only; to go back
 - **Film**: `bash scripts/anim/film.sh` -> `renders/standing/morgan_standing.mp4` (66 s, 24 MB). The first compression froze his sway and jumped at
   every key frame; the settings in film.sh are measured against the raw recording, so keep them.
 - **Known flaws**: a notch of a few pixels at the right edge of his neck, a dark flap in the right armpit, thin hair behind the left ear, straps and
-  pouches that do not swing, the vest a little soft at arm's length, racks darker than in the still. The Blender still has not been rendered
-  again with the new head and scarf (still_21 has neither).
+  pouches that do not swing, the vest a little soft at arm's length, racks darker than in the still. In the Blender still with the new
+  head and scarf (`renders/scene/still_22.png`) the front hair renders smoother and paler than the drawing's.
 - **Mocap** was used only for measured numbers. If CC BY recordings ever drive him directly they need a credit (`scripts/anim/mocap_sources.json`).
 
 ## 2026-12-23 (evening): Jeff's review of still_19, and the 24-hour run
