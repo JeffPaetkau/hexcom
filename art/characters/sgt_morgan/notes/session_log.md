@@ -20,6 +20,23 @@ Jeff: "way better. Getting into actually usable territory." What he asked for:
 - **ChatGPT is reached headless** from E:/hexcom: `codex exec -m gpt-6.3-astra -c model_reasoning_effort=high -i <image> "<prompt>"`
   (Jeff chose the model). gen/REQUESTS.md is now only the record.
 
+### The night's work, up to 21:10
+
+- **The face is now fitted to the right man.** The earlier pictures (gen/R001) showed a different one. ChatGPT drew five views from the
+  reference's own head (`gen/R010/`), and the fit uses those plus the reference. See "The right man, and a neck that carries him" in
+  `scripts/parts/scanhead/scanhead.md`.
+- **The neck bump had a measured cause**: in the rest pose the head sat 9 mm off centre, 6 degrees down and 20 mm forward, and the head bone
+  took the whole turn. `scripts/stages/neck_solve.py` centres it and shares the turn over neck01-03 and the head.
+- **Colour**: hair browner, stubble and chin darker and warmer, the CheekCool lamp neutral. The chin was still about 1.3 to 1.6 times the
+  reference and the neck about 0.6 to 0.8 at the last measurement (id6); the final head (id7) was compared by eye only.
+- **Fixed at source**: black and bare patches at his nape (`finish.py` copied from empty texture). The view from behind has not been
+  rendered again since the fix.
+- **Left arm**: elbow wider, like the drawing; shirt, carrier and armour rebuilt for it (pose agent).
+- **Not checked yet**: a full still with every rebuilt part. still_21 was stopped to free the card for the game export. still_20 has the
+  new head and arm with the old scarf fit.
+- **In Godot** (agents, not committed yet): he stands and moves by layers in `game/scripts/motion/Standing.cs`, no clip; free mocap was used
+  only for measured numbers. The final soldier, the engine head and an honest frame rate are still to come.
+
 ## 2026-12-22: the head, the parts one by one, the hangar, the still
 
 - **Head** rebuilt from measured data (`scripts/parts/scanhead/scanhead.md`, PLAN decision 8). Jeff: "Much much much better", then
