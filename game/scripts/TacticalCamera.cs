@@ -69,6 +69,18 @@ public partial class TacticalCamera : Node3D
     /// <summary>The ground, for standing the focus on it and for finding what the cursor is over. Flat if null.</summary>
     public Rules.Terrain? Terrain { get; set; }
 
+    /// <summary>
+    /// Set to look at someone rather than at the ground: the height, in metres, of what the focus is on. The camera then orbits him instead of
+    /// the ground under the cursor, comes as close as a portrait, stays within ten metres and looks level or a little up. The board leaves it null.
+    /// </summary>
+    public float? SubjectHeight { get; set; }
+
+    private const float ClosestToSubject = 0.9f, FurthestFromSubject = 10f, LowestPitchOnSubject = -6f;
+
+    private float Nearest => SubjectHeight is null ? Closest : ClosestToSubject;
+    private float Most => SubjectHeight is null ? Furthest : FurthestFromSubject;
+    private float Lowest => SubjectHeight is null ? LowestPitchDegrees : LowestPitchOnSubject;
+
     /// <summary>Print every mouse button that arrives, for finding out what a mouse actually sends.</summary>
     public bool TraceInput { get; set; }
 
@@ -135,8 +147,8 @@ public partial class TacticalCamera : Node3D
     {
         if (focus is { } f) _focusTarget = new Vector3(f.X, 0f, f.Y);
         if (yawDegrees is { } y) _yawTarget = Mathf.DegToRad(y);
-        if (pitchDegrees is { } p) _pitchTarget = Mathf.DegToRad(Mathf.Clamp(p, LowestPitchDegrees, HighestPitchDegrees));
-        if (distance is { } d) _distanceTarget = Mathf.Clamp(d, Closest, Furthest);
+        if (pitchDegrees is { } p) _pitchTarget = Mathf.DegToRad(Mathf.Clamp(p, Lowest, HighestPitchDegrees));
+        if (distance is { } d) _distanceTarget = Mathf.Clamp(d, Nearest, Most);
     }
 
     /// <summary>Arrive at every target now. What a capture does instead of waiting.</summary>
@@ -151,7 +163,7 @@ public partial class TacticalCamera : Node3D
 
     /// <summary>One wheel notch in (positive) or out.</summary>
     public void Zoom(int notches)
-        => _distanceTarget = Mathf.Clamp(_distanceTarget / Mathf.Pow(ZoomStep, notches), Closest, Furthest);
+        => _distanceTarget = Mathf.Clamp(_distanceTarget / Mathf.Pow(ZoomStep, notches), Nearest, Most);
 
     private void ReadKeys(float delta)
     {
@@ -175,7 +187,8 @@ public partial class TacticalCamera : Node3D
     /// <summary>Pan when the cursor rests against an edge of a focused window.</summary>
     private void EdgePan(float delta)
     {
-        if (!GetWindow().HasFocus()) return;
+        // Round one man a cursor left at the edge would only lose him.
+        if (SubjectHeight is not null || !GetWindow().HasFocus()) return;
 
         var mouse = GetViewport().GetMousePosition();
         var size = GetViewport().GetVisibleRect().Size;
@@ -247,11 +260,13 @@ public partial class TacticalCamera : Node3D
             _yawTarget += motion.Relative.X * OrbitRadiansPerPixel;
             _pitchTarget = Mathf.Clamp(
                 _pitchTarget - motion.Relative.Y * OrbitRadiansPerPixel,
-                Mathf.DegToRad(LowestPitchDegrees),
+                Mathf.DegToRad(Lowest),
                 Mathf.DegToRad(HighestPitchDegrees));
             _yaw = _yawTarget;
             _pitch = _pitchTarget;
             Place();
+
+            if (SubjectHeight is not null) return;
 
             // Turning about the focus moved the pivot on screen; slide the focus so the pivot
             // is back under the cursor. A translation is exact, so one correction does it.
@@ -350,7 +365,9 @@ public partial class TacticalCamera : Node3D
 
     private void Place()
     {
-        var ground = OnGround(_focus);
+        // The closer, the higher: from afar all of him, near to his face.
+        var subject = SubjectHeight is { } height ? Mathf.Lerp(height, 0.95f, Mathf.Clamp((_distance - 1.2f) / 2.6f, 0f, 1f)) : 0f;
+        var ground = OnGround(_focus) + Vector3.Up * subject;
         var back = -Forward() * (_distance * Mathf.Cos(_pitch));
         var up = Vector3.Up * (_distance * Mathf.Sin(_pitch));
 
@@ -360,6 +377,8 @@ public partial class TacticalCamera : Node3D
         {
             position.Y = Mathf.Max(position.Y, (float)Terrain.Height(position.X, position.Z) + 1.5f);
         }
+
+        else if (SubjectHeight is not null) position.Y = Mathf.Max(position.Y, 0.12f);
 
         _camera.Position = position;
         _camera.LookAt(ground, Vector3.Up);

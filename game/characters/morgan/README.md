@@ -1,4 +1,4 @@
-# Sgt. Alex Morgan in Godot (first look)
+# Sgt. Alex Morgan in Godot
 
 A showcase of the soldier model from `art/characters/sgt_morgan/` walking on the game's terrain.
 It is not wired into the game: `scenes/World.tscn` is still the main scene and runs as before.
@@ -7,24 +7,28 @@ It is not wired into the game: `scenes/World.tscn` is still the main scene and r
 
 | File | What | In git |
 |---|---|---|
-| `morgan.glb` | the soldier: Morgan.Rig (MPFB default, 163 bones), one skinned mesh per part, baked textures, the `Rest` and `Hero` poses and the `Walk` and `Idle` animations | no (regenerated) |
-| `morgan_motion.json` | the export's record: walk speed, clip frames, measured height, triangle count | no (regenerated) |
-| `../../scenes/Morgan.tscn`, `../../scripts/MorganShowcase.cs` | the showcase scene | yes |
+| `morgan.glb` | the soldier: Morgan.Rig (MPFB's 163 bones and one `socket.<name>` bone per attachment point), one skinned mesh per part, the clips `Rest`, `Hero`, `Walk`, `Idle` | no (regenerated) |
+| `rifle.glb` | the carbine as separate equipment, its origin at the grip | no (regenerated) |
+| `morgan_<part>_{base,orm,normal}.png` | baked textures | no (regenerated) |
+| `materials/*.tres` | one material per name used in the .glb files, written by the export; tune them in `scripts/godot/materials.py` | not decided yet |
+| `import.gd` | run by Godot on importing the two .glb files: hangs the head's parts, sets the shadow stand-ins; written by `scripts/godot/materials.py` | not decided yet |
+| `head/` | the head's shaders, textures and meshes, from `scripts/parts/scanhead/engine.py` | no (regenerated) |
+| `morgan_motion.json` | the export's record: walk speed, measured height, triangle counts | no (regenerated) |
+| `../../scenes/Morgan.tscn`, `../../scenes/Hangar.tscn`, `../../scripts/MorganShowcase.cs` | the showcase scenes | yes |
+| `../../scripts/Equipment.cs` | hangs a weapon on a socket | yes |
+| `morgan_standing.json`, `../../scripts/motion/` | how he stands still in the hangar: his numbers, and the code | yes |
 
 ## Regenerate the model
 
-From `art/characters/sgt_morgan/` in Git Bash (needs `cache/assembled.blend`, built by
-`scripts/assemble.py`; the CMU clips download themselves into `assets/mocap/cmu/` the first time):
+From `art/characters/sgt_morgan/` in Git Bash (needs the part caches in `cache/parts/`):
 
 ```bash
 source cache/env.sh
-"$SGT_BLENDER" -b --python scripts/export_godot.py -- --stage all
+"$SGT_PYIMG" -I scripts/export_godot.py
 ```
 
-Add `--src <copy>.blend` to export from a snapshot while other agents rebuild the parts.
-`--stage mesh` (about 18 to 22 minutes on the RTX 3050: strip, decimate, bake) and `--stage anim` (about a
-minute: retarget, export) can be run separately; see the script's docstring and
-`scripts/export_godot.md` for what it simplifies and what is wrong.
+It redoes what changed, installs it here and runs Godot's import. `--pose` is for a new hero pose or new sockets only; `--rollback` puts the
+previous export back. How it works, and what to check: `scripts/export_godot.md`.
 
 ## Run
 
@@ -41,7 +45,11 @@ dotnet build Hexcom.Game.csproj
 
 It opens borderless full-screen like the game (F11 toggles a window; Escape quits).
 
-What happens: he stands in the model's rest pose (MPFB's A-pose, the carbine in his right hand),
+`res://scenes/Hangar.tscn` is the one to look at: he stands in the reference image's hangar at an even 30 frames a second. `--film` turns
+everything on for a recording, `--uncapped` lifts the 30, `--walk` is the old tour described below (options after a `--`). The first
+picture takes about five seconds, then a short fade.
+
+In `Morgan.tscn`, and with `--walk`: he stands in the model's rest pose (MPFB's A-pose, the carbine in his right hand),
 eases over 1.5 s into the reference image's pose (`hero_pose.json`, the carbine in both hands),
 holds it for 3 s, steps off into the walk, walks 18 m along the straightest, flattest stretch of
 paved road near the game's opening position, turns, walks back, stands for five seconds, turns,
@@ -67,6 +75,13 @@ ffmpeg -i morgan.avi -c:v libx264 -crf 22 -pix_fmt yuv420p morgan.mp4
 N frames before saving (10). `--view` picks a free camera fixed to him for pictures (follow, front,
 three, side, close, feet, feet_front) or `tactical`, the game camera at its default height. Without
 `--view` and `--shot` the game camera and its controls are live, as in an ordinary run.
+
+## Standing in the hangar
+
+`res://scenes/Hangar.tscn` puts him in the reference image's hangar, told to stand still: he breathes, sways, shifts his weight, looks
+about, eases his grip, and never repeats. No clip is involved. It opens at the reference's own camera; the wheel or the right button takes
+the camera from there (it orbits him and comes in to his face), and key 8 goes back. `-- --walk` brings back the old tour.
+Layers, tuning, tests and the film for a phone: `art/characters/sgt_morgan/scripts/anim/standing.md`.
 
 ## Running it from Windows PowerShell (5.1)
 

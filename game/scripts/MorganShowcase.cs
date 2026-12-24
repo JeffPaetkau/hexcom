@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using Godot;
+using Hexcom.Game.Motion;
 using Hexcom.Rules;
 
 namespace Hexcom.Game;
@@ -36,8 +37,8 @@ namespace Hexcom.Game;
 /// A capture: <c>-- --shot out.png --view side --at 12</c> starts <c>--at</c> seconds after the
 /// scene starts (the intro is the first <see cref="IntroSeconds"/>), waits <c>--shot-after</c>
 /// frames (default 10), saves the viewport and quits. <c>--view</c> is follow, front, three, side,
-/// close, face, profile (a free camera that frames him exactly, for pictures) or tactical (the game's camera at its
-/// default pitch and distance). With Godot's own <c>--write-movie out.avi --fixed-fps 30
+/// close, hands, legs, back, face, profile (a free camera that frames him exactly, for pictures) or tactical (the game's camera at its
+/// default pitch and distance). <c>film</c> is the moving shot made for showing him. With Godot's own <c>--write-movie out.avi --fixed-fps 30
 /// --quit-after N</c> it records instead. <c>--face shout</c> holds one of the head's expressions.
 /// </para>
 /// <para>
@@ -48,13 +49,20 @@ namespace Hexcom.Game;
 /// <para>
 /// <c>scenes/Hangar.tscn</c> is the same showcase with <see cref="Hangar"/> on: he stands in the
 /// reference image's hangar (<see cref="HangarSet"/>) instead of the terrain, at his modelled size,
-/// and walks a shorter loop on its floor. Key 8, and <c>--view hero</c>, is the reference's own camera.
+/// and stands there as a man told to stand still (<see cref="Standing"/>, tuned by <c>morgan_standing.json</c>). Key 8, and
+/// <c>--view hero</c>, is the reference's own camera; <c>--walk</c> brings back the old rest, hero pose and walk on a shorter loop.
+/// </para>
+/// <para>
+/// Standing takes <c>--seed N</c> (another man), <c>--at S</c> (S seconds in) and <c>--still</c> (time stopped there, for comparing
+/// pictures); <c>--plain</c> swaps the hangar for a bare floor and two lamps, many times faster to film. <c>--record out.csv --seconds 600</c> runs him that long as fast as it can, writes every joint and quits; it works headless.
 /// </para>
 /// </remarks>
 public partial class MorganShowcase : Node3D
 {
     private const string ModelPath = "res://characters/morgan/morgan.glb";
+    private const string RiflePath = "res://characters/morgan/rifle.glb";
     private const string MotionPath = "res://characters/morgan/morgan_motion.json";
+    private const string StandingPath = "res://characters/morgan/morgan_standing.json";
 
     /// <summary>The rules' standing man (summary.md, physical constants).</summary>
     private const float RulesHeight = 1.80f;
@@ -115,8 +123,11 @@ public partial class MorganShowcase : Node3D
     private float _nextBlink = 1.5f, _blinkAt = -10f, _shoutAt = -10f;
     private string? _holdFace;
     private Skeleton3D? _skeleton;
+    private Standing? _standing;
+    private bool _still;
     private int _headBone = -1;
     private bool _fixedCamera;
+    private float _filmFrom;
 
     private string? _shot;
     private int _shotAfter = 10;
@@ -134,13 +145,14 @@ public partial class MorganShowcase : Node3D
         ReadMotion();
         if (Hangar)
         {
-            if (!HangarSet.Exists)
+            if (Array.IndexOf(args, "--plain") >= 0) _hero = HangarSet.BuildPlain(this);
+            else if (!HangarSet.Exists)
             {
                 GD.PushError("res://characters/hangar is missing: run art/characters/sgt_morgan/scripts/scene/export_set.py and copy cache/scene/godot/hangar.* there");
                 GetTree().Quit(1);
                 return;
             }
-            (_hero, _figureLamps) = HangarSet.Build(this);
+            else (_hero, _figureLamps) = HangarSet.Build(this);
             // From the reference's mark towards its camera, past it, and back.
             _start = Vector2.Zero;
             _along = Vector2.Down;
@@ -162,7 +174,13 @@ public partial class MorganShowcase : Node3D
         _morgan = model.Instantiate<Node3D>();
         _morgan.Scale = Vector3.One * _scale;
         AddChild(_morgan);
-        if (Hangar) HangarSet.PlaceFigure(_morgan);
+        Node3D? rifle = null;
+        if (ResourceLoader.Exists(RiflePath))
+        {
+            rifle = GD.Load<PackedScene>(RiflePath).Instantiate<Node3D>();
+            Equipment.Hang(_morgan, rifle, "hand_R");
+        }
+        if (_figureLamps is not null) HangarSet.PlaceFigure(_morgan);
         _player = _morgan.FindChild("AnimationPlayer", true, false) as AnimationPlayer;
         if (_player is not null)
         {
@@ -179,14 +197,16 @@ public partial class MorganShowcase : Node3D
         }
 
         FindFace();
+        _filmFrom = _shot is null ? _t : 0f;                    // a film starts its moves where it starts; a still shows the shot that many seconds in
         _holdFace = ValueOf(args, "--face");
+        if (Hangar && Array.IndexOf(args, "--walk") < 0) Stand(args, rifle);
 
         // The game's camera, with the game's bindings; Home and F are taken over (see the remarks).
         Bindings.Ensure();
         InputMap.ActionEraseEvents(Bindings.Home);
         _camera = new Camera3D { Fov = 40f, Near = 0.05f, Far = 20000f };
         AddChild(_camera);
-        _tactical = new TacticalCamera { Terrain = _terrain, ControlsEnabled = _interactive };
+        _tactical = new TacticalCamera { Terrain = _terrain, ControlsEnabled = _interactive, SubjectHeight = _standing is null ? null : 1.58f };
         AddChild(_tactical);
 
         Pose(0f, first: true);
@@ -197,6 +217,20 @@ public partial class MorganShowcase : Node3D
             if (Hangar) FixedCamera("hero");
         }
         else UseView(_view);
+        if (_standing is not null)
+        {
+            // Walk up to the moment asked for: he decides things on the way, some of them by where the camera is, so it cannot be jumped to.
+            Pose(0f, first: false);
+            for (var t = 0f; t < _t; t += 1f / 60f) _standing.Step(1.0 / 60.0);
+            if (ValueOf(args, "--record") is { } record)
+            {
+                MotionProbe.Record(_standing, record, Number("--seconds", 600f), Number("--rate", 60f));
+                Leave(0);
+                return;
+            }
+            _still = Array.IndexOf(args, "--still") >= 0;
+            _standing.Paused = _still || HangarSet.Covered;
+        }
 
         if (!_interactive || Array.IndexOf(OS.GetCmdlineArgs(), "--write-movie") >= 0)
         {
@@ -204,6 +238,28 @@ public partial class MorganShowcase : Node3D
             window.Mode = Window.ModeEnum.Windowed;
             if (_shot is not null) window.Size = new Vector2I(1600, 900);
         }
+    }
+
+    /// <summary>Has him stand where he is, in his hero pose, as himself, from <c>--at</c> seconds in.</summary>
+    private void Stand(string[] args, Node3D? rifle)
+    {
+        if (_skeleton is null || _player is null || !_player.HasAnimation("Hero")) return;
+        _standing = new Standing
+        {
+            Name = "Standing",
+            BasePose = _player.GetAnimation("Hero"),
+            Tuning = StandingTuning.Load(StandingPath),
+            Seed = int.TryParse(ValueOf(args, "--seed"), out var seed) ? seed : 11,
+        };
+        _skeleton.AddChild(_standing);
+        _standing.Take(rifle);
+    }
+
+    /// <summary>Ends the program at once. An ordinary quit after a capture can hang while the engine frees the scene.</summary>
+    private static void Leave(int code)
+    {
+        if (code == 0) OS.Kill(OS.GetProcessId());
+        else System.Environment.Exit(code);
     }
 
     /// <summary>The game's own sky, sun and terrain, and a stretch of its road to walk on.</summary>
@@ -408,6 +464,13 @@ public partial class MorganShowcase : Node3D
     {
         if (_morgan is null) return;
         _t += (float)delta;
+        if (_standing is not null)
+        {
+            // His first minute begins when the picture does.
+            var waits = _still || HangarSet.Covered;
+            if (_standing.Paused && !waits) GD.Print($"he begins at {_standing.Clock:F2} s of his own time, {Time.GetTicksMsec() / 1000f:F1} s after the start");
+            _standing.Paused = waits;
+        }
         Pose((float)delta, first: false);
 
         if (_shot is not null && _shotAfter-- <= 0)
@@ -415,8 +478,8 @@ public partial class MorganShowcase : Node3D
             var image = GetViewport().GetTexture().GetImage();
             var error = image.SavePng(_shot);
             GD.Print(error == Error.Ok ? $"captured {image.GetWidth()}x{image.GetHeight()} to {_shot} at t={_t:F2}" : $"capture failed: {error}");
-            GetTree().Quit(error == Error.Ok ? 0 : 1);
             _shot = null;
+            Leave(error == Error.Ok ? 0 : 1);
         }
     }
 
@@ -445,7 +508,7 @@ public partial class MorganShowcase : Node3D
 
     private void Pose(float delta, bool first)
     {
-        var (at, facing, wanted, seek) = Schedule(_t);
+        var (at, facing, wanted, seek) = _standing is null ? Schedule(_t) : (_start, _along, "Hero", 0f);
         _at = at;
         _facing = facing;
         var y = Ground(at.X, at.Y);
@@ -460,7 +523,7 @@ public partial class MorganShowcase : Node3D
             _playing = wanted;
         }
 
-        Animate();
+        if (_standing is null || _holdFace is not null || _t - _shoutAt < 1.1f) Animate();
         if (_farPlane is not null) _farPlane.Position = new Vector3(at.X, World.FarPlaneHeight, at.Y);
         _terrainView?.Update(at);
         if (_figureLamps is not null) _figureLamps.Position = new Vector3(at.X, 0f, at.Y);
@@ -468,7 +531,7 @@ public partial class MorganShowcase : Node3D
         if (_interactive)
         {
             if (Panned()) _follow = false;
-            if (_follow && !_tactical.Dragging) _tactical.Set(focus: at);
+            if (_follow && !_tactical.Dragging) _tactical.Set(focus: at + Spot);
             if (_fixedCamera) PlaceCamera(at, y, facing, delta, first);
         }
         else
@@ -476,6 +539,9 @@ public partial class MorganShowcase : Node3D
             PlaceCamera(at, y, facing, delta, first);
         }
     }
+
+    /// <summary>Where on the floor he is from his own origin: the reference stands him a little behind his mark.</summary>
+    private Vector2 Spot => _standing is { } man ? new Vector2(man.Spot.X, man.Spot.Z) : Vector2.Zero;
 
     /// <summary>Whether the player is panning the game camera (keys, middle drag or a screen edge), which ends following.</summary>
     private bool Panned()
@@ -515,7 +581,7 @@ public partial class MorganShowcase : Node3D
             _ => (f, TacticalCamera.DefaultPitchDegrees, TacticalCamera.DefaultDistance),
         };
         _follow = true;
-        _tactical.Set(focus: _at, yawDegrees: Bearing(look), pitchDegrees: pitch, distance: distance);
+        _tactical.Set(focus: _at + Spot, yawDegrees: Bearing(look), pitchDegrees: pitch, distance: distance);
     }
 
     /// <summary>The free camera used for pictures and movies: fixed to him, low and close where the game camera cannot go.</summary>
@@ -526,12 +592,15 @@ public partial class MorganShowcase : Node3D
         var right = forward.Cross(Vector3.Up);
         Vector3 eye, look;
         _camera.Fov = _view == "hero" ? _hero.FieldOfView : 40f;
-        _camera.Attributes = _view == "hero" ? _heroLens : null;
+        _camera.Attributes = _view == "hero" && HangarSet.Film ? _heroLens : null;      // live, the blur smears his bright edges and costs a millisecond
         switch (_view)
         {
             case "hero":
                 _camera.Position = _hero.Position;
                 _camera.RotationDegrees = new Vector3(_hero.PitchUp, 0f, 0f);
+                return;
+            case "film":
+                Film(_t - _filmFrom);
                 return;
             case "front":
                 eye = body + forward * 5f + Vector3.Up * 1.3f;
@@ -553,6 +622,18 @@ public partial class MorganShowcase : Node3D
                 eye = body + forward * 2.6f + Vector3.Up * 0.45f;
                 look = body + Vector3.Up * 0.3f;
                 break;
+            case "back":
+                eye = body - forward * 4f + right * 1.2f + Vector3.Up * 1.4f;
+                look = body + Vector3.Up * 0.95f;
+                break;
+            case "hands":
+                eye = body + forward * 1.5f + right * 0.1f + Vector3.Up * 1.35f;
+                look = body - forward * 0.1f + Vector3.Up * 1.08f;
+                break;
+            case "legs":
+                eye = body + forward * 3.2f + Vector3.Up * 0.75f;
+                look = body - forward * 0.05f + Vector3.Up * 0.5f;
+                break;
             case "close":
                 eye = body + forward * 1.7f - right * 0.7f + Vector3.Up * 1.55f;
                 look = body + Vector3.Up * 1.35f;
@@ -565,6 +646,11 @@ public partial class MorganShowcase : Node3D
                 look = head;
                 eye = _view == "face" ? head + forward * 0.72f - right * 0.30f + Vector3.Up * 0.02f : head - right * 0.80f + forward * 0.05f;
                 break;
+            case "player":
+                // What a player sees who has come in close: --distance, --pitch, --yaw.
+                _tactical.Set(focus: at + Spot, yawDegrees: Number("--yaw", 0f), pitchDegrees: Number("--pitch", 0f), distance: Number("--distance", 2f));
+                _tactical.Settle();
+                return;
             case "tactical":
                 _tactical.Set(focus: at, yawDegrees: Bearing(-_along),
                     pitchDegrees: TacticalCamera.DefaultPitchDegrees, distance: TacticalCamera.DefaultDistance);
@@ -591,11 +677,30 @@ public partial class MorganShowcase : Node3D
         _camera.LookAtFromPosition(_cameraAt, look, Vector3.Up);
     }
 
+    /// <summary>
+    /// The shot made for showing him (<c>scripts/anim/film.sh</c>): the reference's own framing, a slow drift in to chest and head, a while
+    /// there, and out again. Straight along the reference camera's line, so the hangar behind him stays the one in the picture.
+    /// </summary>
+    private void Film(float t)
+    {
+        const float inFrom = 24f, inFor = 13f, outFrom = 50f, outFor = 12f;
+        var near = Ease.Reach((t - inFrom) / inFor) * (1f - Ease.Reach((t - outFrom) / outFor));
+        var wide = Basis.FromEuler(new Vector3(Mathf.DegToRad(_hero.PitchUp), 0f, 0f));
+        // What the reference's camera looks at where he stands, and what the near one does.
+        var ahead = _hero.Position - wide.Z * _hero.Position.Z;
+        var look = ahead.Lerp(new Vector3(-0.05f, 1.50f, 0f), near);
+        var eye = _hero.Position.Lerp(new Vector3(0.12f, 1.55f, 2.15f), near);
+        _camera.Fov = _hero.FieldOfView;
+        _heroLens.DofBlurFarDistance = 6f - (_hero.Position.Z - eye.Z) * 0.8f;
+        _camera.Attributes = HangarSet.Film ? _heroLens : null;
+        _camera.LookAtFromPosition(eye, look, Vector3.Up);
+    }
+
     private void UseView(string view)
     {
         _view = view;
         _cameraPlaced = false;
-        if (view == "tactical")
+        if (view is "tactical" or "player")
         {
             foreach (var child in _tactical.GetChildren())
             {
@@ -610,6 +715,15 @@ public partial class MorganShowcase : Node3D
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        // At the reference's own camera, the wheel or the right button takes over from where it stands; key 8 goes back.
+        if (_interactive && _fixedCamera && _standing is not null
+            && @event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown or MouseButton.Right or MouseButton.Middle })
+        {
+            FixedCamera(_view);
+            _follow = true;
+            _tactical.Set(focus: _at + Spot, yawDegrees: 0f, pitchDegrees: 0f, distance: 3.6f);
+            _tactical.Settle();
+        }
         if (@event is not InputEventKey { Pressed: true, Echo: false } key) return;
         switch (key.PhysicalKeycode != Key.None ? key.PhysicalKeycode : key.Keycode)
         {
@@ -621,7 +735,7 @@ public partial class MorganShowcase : Node3D
                 break;
             case Key.Home:
             case Key.F:
-                if (_interactive) { _follow = true; _tactical.Set(focus: _at); }
+                if (_interactive) { _follow = true; _tactical.Set(focus: _at + Spot); }
                 break;
             case Key.Key1: if (_interactive) Preset(1); break;
             case Key.Key2: if (_interactive) Preset(2); break;
@@ -633,6 +747,9 @@ public partial class MorganShowcase : Node3D
             case Key.Key8: if (_interactive && Hangar) FixedCamera("hero"); break;
         }
     }
+
+    private static float Number(string flag, float otherwise)
+        => float.TryParse(ValueOf(OS.GetCmdlineUserArgs(), flag), System.Globalization.CultureInfo.InvariantCulture, out var value) ? value : otherwise;
 
     private static string? ValueOf(string[] args, string flag)
     {

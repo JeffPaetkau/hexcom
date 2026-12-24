@@ -16,17 +16,31 @@ namespace Hexcom.Game;
 /// </para>
 /// <para>
 /// Godot's area lights cannot be narrowed, so the lamps meant for him would flood the racks. The
-/// set is on render layer 1, he is on layer 2 and the floor on both, and each lamp's cull mask in the
-/// file says which of them it lights.
+/// set is on render layer 1, he is on layer 2 and the floor on both and on layer 3 (bit value 4), and each lamp's cull mask
+/// in the file says which of them it lights: his own, the set's, or the ones that are only streaks in the wet floor. He has
+/// layer 4 (bit value 8) to himself, for the few lamps that must not touch the floor either.
 /// </para>
 /// </remarks>
 public static class HangarSet
 {
     private const string Folder = "res://characters/hangar/";
-    private const uint SetLayer = 1, FigureLayer = 2;
+    private const uint SetLayer = 1, FigureLayer = 2, FloorLayer = 4, FigureAlone = 8, SheenCaster = 16;
 
     /// <summary>The reference image's camera: where it stands, its upward tilt and its vertical field of view, degrees.</summary>
     public readonly record struct HeroCamera(Vector3 Position, float PitchUp, float FieldOfView);
+
+    /// <summary>
+    /// <c>--film</c>: everything on, supersampled and with the finest shadow filter, for a frame-locked recording where speed does not matter. Without it the scene is the one to play in:
+    /// no more than 1080 lines of 3D however large the window, a light stand-in for his shadows, half the multisampling, no bounced light in
+    /// screen space, cheaper lamps where the file has a "live" entry for one, and an even 30 frames a second (<c>--uncapped</c> lifts that).
+    /// </summary>
+    public static bool Film { get; } = OS.GetCmdlineUserArgs().Contains("--film");
+
+    /// <summary>The most lines the 3D is drawn at when played; a larger window gets it scaled up.</summary>
+    private const float LiveLines = 1080f;
+
+    /// <summary>On film the 3D is drawn this much larger each way and shrunk: thin rails and seams stay whole.</summary>
+    private const float FilmSupersampling = 1.5f;
 
     public static bool Exists => ResourceLoader.Exists(Folder + "hangar.glb") && FileAccess.FileExists(Folder + "hangar.json");
 
@@ -46,39 +60,163 @@ public static class HangarSet
         {
             var name = mesh.Name.ToString();
             var floor = name.StartsWith("Set_floor") || name.StartsWith("Set.floor");
-            mesh.Layers = floor ? SetLayer | FigureLayer : SetLayer;
+            mesh.Layers = floor ? SetLayer | FigureLayer | FloorLayer : SetLayer;
+            if (name is "Set_floor" or "Set.floor") Polish(mesh, data);
         }
 
         var figureLamps = new Node3D { Name = "FigureLamps" };
         parent.AddChild(figureLamps);
         foreach (var light in data.GetProperty("lights").EnumerateArray())
         {
-            var lamp = Lamp(light);
-            (lamp.LightCullMask == FigureLayer ? figureLamps : parent).AddChild(lamp);
+            if (Lamp(light) is not { } lamp) continue;
+            ((lamp.LightCullMask & (FigureLayer | FigureAlone)) != 0 && (lamp.LightCullMask & SetLayer) == 0 ? figureLamps : parent).AddChild(lamp);
         }
         foreach (var card in data.GetProperty("glow_cards").GetProperty("cards").EnumerateArray()) parent.AddChild(GlowCard(card));
         parent.AddChild(new WorldEnvironment { Name = "HangarAir", Environment = Air(data) });
 
-        parent.GetViewport().Msaa3D = Viewport.Msaa.Msaa4X;
+        parent.GetViewport().Msaa3D = Film ? Viewport.Msaa.Msaa4X : Viewport.Msaa.Msaa2X;
+        parent.GetViewport().ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Smaa;      // the lens blur and the glow undo the multisampling along his outline
         parent.GetViewport().PositionalShadowAtlasSize = 8192;
+        if (Film)
+        {
+            RenderingServer.PositionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftUltra);
+            parent.GetViewport().Scaling3DScale = FilmSupersampling;
+        }
+        else
+        {
+            // About 25 ms a frame at 4K on the machine this was tuned on: a 60 Hz screen would show that as a mix of one and two refreshes. Two each is even.
+            if (!OS.GetCmdlineUserArgs().Contains("--uncapped")) Engine.MaxFps = 30;
+            var window = parent.GetWindow();
+            FitLines(window);
+            window.SizeChanged += () => FitLines(window);
+        }
+
+        var arguments = OS.GetCmdlineUserArgs();
+        if (!arguments.Contains("--shot") && !arguments.Contains("--view") && !OS.GetCmdlineArgs().Contains("--write-movie")) Cover(parent);
 
         var camera = data.GetProperty("camera");
         return (new HeroCamera(Vector(camera.GetProperty("godot_position")),
             camera.GetProperty("pitch_up_deg").GetSingle(), camera.GetProperty("vertical_fov_deg").GetSingle()), figureLamps);
     }
 
-    /// <summary>Puts a figure on the layer the hangar's own lamps for him light.</summary>
+    /// <summary>True until the cover starts to lift: whoever is behind it waits with his first move.</summary>
+    public static bool Covered { get; private set; }
+
+    /// <summary>
+    /// A black cover while the first frames compile and upload what they need (0.4 s for the first one alone); it lifts once the picture
+    /// has run evenly for a while, so nobody sees him freeze.
+    /// </summary>
+    private static void Cover(Node3D parent)
+    {
+        Covered = true;
+        var layer = new CanvasLayer { Name = "Cover", Layer = 100 };
+        var black = new ColorRect { Color = Colors.Black, MouseFilter = Control.MouseFilterEnum.Ignore };
+        black.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        layer.AddChild(black);
+        parent.AddChild(layer);
+
+        const int evenFrames = 30;
+        const ulong slowest = 45_000, longest = 5_000_000;          // microseconds
+        var tree = parent.GetTree();
+        ulong first = 0, last = 0;
+        var even = 0;
+        void Watch()
+        {
+            var now = Time.GetTicksUsec();
+            if (first == 0) first = now;
+            even = last != 0 && now - last < slowest ? even + 1 : 0;
+            last = now;
+            if (even < evenFrames && now - first < longest) return;
+            tree.ProcessFrame -= Watch;
+            Covered = false;
+            if (!GodotObject.IsInstanceValid(layer)) return;
+            var fade = layer.CreateTween();
+            fade.TweenProperty(black, "color:a", 0f, 0.8f);
+            fade.TweenCallback(Callable.From(layer.QueueFree));
+        }
+        tree.ProcessFrame += Watch;
+    }
+
+    /// <summary>The wet floor's shine, trimmed to the picture it was matched to: Godot spreads the same roughness wider and blotchier than Cycles.</summary>
+    private static void Polish(MeshInstance3D floor, JsonElement data)
+    {
+        if (!data.TryGetProperty("floor", out var look)) return;
+        for (var i = 0; i < floor.Mesh.GetSurfaceCount(); i++)
+        {
+            if (floor.GetActiveMaterial(i) is not BaseMaterial3D material) continue;
+            material.Roughness = look.GetProperty("roughness").GetSingle();
+            material.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
+        }
+    }
+
+    private static void FitLines(Window window)
+    {
+        var scale = Mathf.Min(1f, LiveLines / Mathf.Max(1f, window.Size.Y));
+        window.Scaling3DMode = scale < 1f ? Viewport.Scaling3DModeEnum.Fsr : Viewport.Scaling3DModeEnum.Bilinear;
+        window.Scaling3DScale = scale;
+    }
+
+    /// <summary>A bare floor and two lamps instead, seen by the same camera: for judging movement quickly, not looks.</summary>
+    public static HeroCamera BuildPlain(Node3D parent)
+    {
+        parent.AddChild(new MeshInstance3D
+        {
+            Mesh = new PlaneMesh { Size = new Vector2(12f, 12f) },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.32f, 0.33f, 0.35f), Roughness = 1f },
+        });
+        parent.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-48f, 38f, 0f), LightEnergy = 1.6f, ShadowEnabled = true, DirectionalShadowMaxDistance = 14f });
+        parent.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-25f, -70f, 0f), LightEnergy = 0.6f });
+        parent.AddChild(new WorldEnvironment
+        {
+            Environment = new Environment
+            {
+                BackgroundMode = Environment.BGMode.Color,
+                BackgroundColor = new Color(0.5f, 0.53f, 0.56f),
+                AmbientLightSource = Environment.AmbientSource.Color,
+                AmbientLightColor = Colors.White,
+                AmbientLightEnergy = 0.55f,
+            },
+        });
+        parent.GetViewport().Msaa3D = Viewport.Msaa.Msaa2X;
+        if (!Exists) return new HeroCamera(new Vector3(0f, 0.95f, 4.6f), 0f, 26f);
+        using var doc = JsonDocument.Parse(FileAccess.GetFileAsString(Folder + "hangar.json"));
+        var camera = doc.RootElement.GetProperty("camera");
+        return new HeroCamera(Vector(camera.GetProperty("godot_position")), camera.GetProperty("pitch_up_deg").GetSingle(), camera.GetProperty("vertical_fov_deg").GetSingle());
+    }
+
+    /// <summary>
+    /// Puts a figure on the layer the hangar's own lamps for him light. His shadows come from the stand-in that characters/morgan/import.gd
+    /// set to cast them; on film his real meshes cast them instead, all but his dark reflection in the floor's sheen.
+    /// </summary>
+    /// <remarks>
+    /// Godot redraws a lamp's shadow only when something moves on a layer the lamp lights. The sheen lamps light the floor alone, so without the
+    /// floor's layer on the stand-in the reflection stayed where his boots had first stood.
+    /// </remarks>
     public static void PlaceFigure(Node figure)
     {
         foreach (var mesh in figure.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
-            mesh.Layers = FigureLayer;
+        {
+            var name = mesh.Name.ToString();
+            var standIn = name.EndsWith("_Shade");
+            mesh.Layers = !standIn ? FigureLayer | FigureAlone
+                : Film ? FloorLayer | SheenCaster
+                : FigureLayer | FigureAlone | FloorLayer | SheenCaster;
+            if (Film && !standIn && (name.StartsWith("Morgan_") || name == "Rifle_Mesh")) mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
+        }
     }
 
-    private static Light3D Lamp(JsonElement light)
+    /// <summary>One lamp of the file, or null for one the live scene goes without.</summary>
+    private static Light3D? Lamp(JsonElement light)
     {
         var godot = light.GetProperty("godot");
+        JsonElement live = default;
+        var cheaper = !Film && light.TryGetProperty("live", out live);
+        if (cheaper && live.TryGetProperty("off", out _)) return null;
+        bool Has(string key, out JsonElement value) => (cheaper && live.TryGetProperty(key, out value)) || godot.TryGetProperty(key, out value);
+        JsonElement Of(string key) => Has(key, out var value) ? value : throw new System.IO.InvalidDataException($"hangar.json: a lamp lacks {key}");
+
         Light3D lamp;
-        if (godot.GetProperty("node").GetString() == "AreaLight3D")
+        if (Of("node").GetString() == "AreaLight3D")
         {
             var size = light.GetProperty("size_m");
             lamp = new AreaLight3D
@@ -93,20 +231,31 @@ public static class HangarSet
         {
             lamp = new SpotLight3D
             {
-                SpotAngle = godot.GetProperty("spot_angle_deg").GetSingle(),
+                SpotAngle = Of("spot_angle_deg").GetSingle(),
                 SpotAttenuation = 2f,
                 SpotRange = 30f,
-                SpotAngleAttenuation = 0.8f,
-                LightSize = godot.GetProperty("light_size_m").GetSingle(),
+                SpotAngleAttenuation = Has("spot_angle_attenuation", out var edge) ? edge.GetSingle() : 0.8f,
+                LightSize = Of("light_size_m").GetSingle(),
             };
         }
         lamp.Name = light.GetProperty("name").GetString() ?? "Lamp";
         lamp.LightCullMask = light.GetProperty("cull_mask").GetUInt32();
         lamp.LightColor = Colour(light.GetProperty("colour_linear"));
-        lamp.LightEnergy = godot.GetProperty("light_energy").GetSingle();
-        lamp.ShadowEnabled = godot.GetProperty("shadow").GetBoolean();
-        var at = Vector(godot.GetProperty("position"));
-        lamp.LookAtFromPosition(at, at + Vector(godot.GetProperty("direction")), Vector(godot.GetProperty("up")));
+        lamp.LightEnergy = Of("light_energy").GetSingle();
+        lamp.ShadowEnabled = Of("shadow").GetBoolean();
+        // Optional per lamp (scripts/godot/hangar.py): the lamps on him cast only his own shadow, on him and the floor.
+        if (Has("shadow_caster_mask", out var casters)) lamp.ShadowCasterMask = casters.GetUInt32();
+        if (Has("shadow_bias", out var bias)) lamp.ShadowBias = bias.GetSingle();
+        if (Has("shadow_normal_bias", out var normalBias)) lamp.ShadowNormalBias = normalBias.GetSingle();
+        if (Has("shadow_blur", out var blur)) lamp.ShadowBlur = blur.GetSingle();
+        if (Has("range", out var range))
+        {
+            if (lamp is AreaLight3D area) area.AreaRange = range.GetSingle();
+            else if (lamp is SpotLight3D spot) spot.SpotRange = range.GetSingle();
+        }
+        if (Has("specular", out var specular)) lamp.LightSpecular = specular.GetSingle();
+        var at = Vector(Of("position"));
+        lamp.LookAtFromPosition(at, at + Vector(Of("direction")), Vector(Of("up")));
         return lamp;
     }
 
@@ -154,7 +303,7 @@ public static class HangarSet
             SsrEnabled = true,
             SsrMaxSteps = 96,
             SsaoEnabled = true,
-            SsilEnabled = true,
+            SsilEnabled = Film,
             FogEnabled = true,
             FogMode = Environment.FogModeEnum.Depth,
             FogLightColor = Colour(haze.GetProperty("colour_linear")),
@@ -171,6 +320,7 @@ public static class HangarSet
             GlowBlendMode = Environment.GlowBlendModeEnum.Additive,
         };
         air.Set("tonemap_agx_contrast", exposure.GetProperty("tonemap_agx_contrast").GetSingle());
+        if (exposure.TryGetProperty("tonemap_agx_white", out var white)) air.Set("tonemap_agx_white", white.GetSingle());
         return air;
     }
 

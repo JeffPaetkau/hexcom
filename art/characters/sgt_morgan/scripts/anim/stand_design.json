@@ -1,0 +1,38 @@
+{
+ "read_me": "One recommended value per item. basis = where it comes from; confidence is about the evidence, not the taste. Spectra come from medians across people and so understate power: use their shape and rescale to the rms given. lp3 = after a 3 Hz low-pass.",
+ "still": {
+  "applies_to": "told to stand still",
+  "model": {"value": "smooth coloured noise only, no separate posture-change events", "basis": "head of 200 people, 1447 min: step-like changes over 12 mm come 1.57/min, but 1.94/min in phase-randomised copies with the same spectrum", "confidence": "high"},
+  "pelvis_fore_aft": {"rms_mm_60s": 5.5, "p10_p90": [3.0, 9.2], "range_mm_60s": 22, "speed_rms_mm_s": 3.3, "spectrum": {"a": 1.53, "knee_hz": 0.53, "b": 5.4}, "basis": "quiet_60s, 53 trials, 27 people", "confidence": "high"},
+  "pelvis_sideways": {"rms_mm_60s": 2.9, "p10_p90": [1.8, 4.6], "range_mm_60s": 13, "speed_rms_mm_s": 2.3, "spectrum": {"a": 1.09, "knee_hz": 0.38, "b": 5.1}, "basis": "quiet_60s", "confidence": "high"},
+  "pelvis_vertical": {"rms_mm_60s": 0.23, "basis": "quiet_60s", "confidence": "high"},
+  "pelvis_rotation_rms_deg_60s": {"yaw": 0.33, "roll": 0.13, "pitch": 0.40, "basis": "quiet_60s; the yaw above 1 Hz is near marker noise", "confidence": "high"},
+  "chest_on_pelvis_rms_deg_60s": {"yaw": 0.27, "pitch": 0.47, "roll": 0.21, "basis": "quiet_60s; almost independent of the pelvis (yaw corr -0.14, pitch -0.26)", "confidence": "high"},
+  "head_on_chest_rms_deg_60s": {"yaw": 0.42, "pitch": 0.77, "roll": 0.33, "basis": "quiet_60s", "confidence": "high"},
+  "head_position": {"fore_aft_rms_mm_60s": 8.5, "sideways_rms_mm_60s": 4.9, "basis": "quiet_60s", "confidence": "high"},
+  "pendulum": {"head_over_pelvis_rms": {"fore_aft": 1.76, "sideways": 1.49}, "rigid_body_would_be": "about 1.72 (ratio of heights)", "correlation": {"fore_aft": 0.92, "sideways": 0.85}, "phase": "in step below 1 Hz; opposed (about 120-145 deg) above 1 Hz, where coherence is only 0.2", "basis": "quiet_links", "confidence": "high"},
+  "slow_drift": {"head_horizontal_rms_mm_by_window_s": {"5": 3.2, "10": 4.4, "30": 6.6, "60": 8.0, "120": 9.7, "300": 12.8}, "note": "keeps growing: let the noise run down to about 0.01 Hz", "basis": "long_still_head, 200 people", "confidence": "high"},
+  "load_share": {"heavier_leg": 0.54, "sd_within_trial": 0.016, "basis": "quiet_load", "confidence": "high"}
+ },
+ "relaxed": {
+  "applies_to": "free to move, feet mostly in place",
+  "event_rates": {"all_posture_changes_per_min": 2.2, "weight_transfers_per_30min": {"over_half_body_weight": 20, "10_to_50_percent": 60}, "sideways_shifts_per_30min": [9, 16.5], "fidgets_per_30min": {"fore_aft": [22, 30], "sideways": [15.5, 36]}, "slow_drifts_per_30min": [3, 6], "basis": "literature: Freitas 2005 (n 14), Duarte 1999 (n 10), Prado 2011 (n 19 young); not measurable in the free mocap", "confidence": "high for rate"},
+  "intervals": {"value": "gamma, shape about 1.5, mean from the rates", "basis": "inferred: published SD is 0.75-0.9 of the mean shift interval, spread over people; no raw interval data", "confidence": "low"},
+  "shift_size_mm": {"ordinary": [22, 66], "onto_one_leg": 180, "note": "pelvis travel; ordinary sizes are centre-of-pressure shifts (Duarte 22, Freitas 66), equal to body travel once settled. Onto one leg puts the pelvis over the loaded ankle, about half the stance width from centre", "basis": "literature; weight_shifts_onto_one_leg n 14", "confidence": "medium"},
+  "shift_duration_s": {"10_90_percent": 1.2, "p10_p90": [0.4, 2.2], "full_minimum_jerk_time": 2.3, "against_size": "no clear trend", "basis": "weight_shifts_settling, n 35 from 8 acted clips", "confidence": "low"},
+  "shift_shape": {"value": "minimum jerk, sometimes in two stages with a pause", "overshoot": "none to speak of", "basis": "shift_profiles.png; curves are matched at 10 % and 90 %, which flatters the fit", "confidence": "medium"},
+  "order": {"value": "hips, chest and head start together, spread about +-100 ms", "basis": "median lead chest -8 ms (n 25), head -4 ms (n 16)", "confidence": "medium"},
+  "pelvis_drop_unloaded_side": {"deg": 4, "p10_p90": [-4.5, 14], "mm_across_hips": 11, "basis": "weight_shifts_onto_one_leg n 14; 113_21 alone gives 34-45 mm", "confidence": "low"},
+  "shoulder_line": {"deg": -5, "note": "loaded shoulder drops: the shoulder line tilts against the hip line; chest rolls about -10 deg on the pelvis", "p10_p90": [-9, 3], "basis": "same", "confidence": "low"},
+  "pelvis_yaw_deg": {"value": -6, "note": "turns away from the loaded side", "p10_p90": [-14, 4], "confidence": "low"},
+  "pelvis_height_and_knees": {"height_mm": 0, "height_p10_p90": [-9, 8], "unloaded_knee_deg": 2.4, "p10_p90": [-3, 11], "basis": "same", "confidence": "low"},
+  "head_and_chest_travel": {"chest_over_pelvis": 1.0, "head_over_pelvis": 1.1, "basis": "same", "confidence": "medium"},
+  "foot_adjustments": {"size_mm": 45, "p10_p90": [11, 99], "duration_s": 0.32, "ankle_lift_mm": 7, "toe_lift_mm": 19, "rate": "not usable: 10.8/min here comes from clips of people pacing", "basis": "foot_moves small, n 43", "confidence": "low"}
+ },
+ "head_turns": {"peak_speed_deg_s": "5.8 * A^0.78", "duration_s": "0.57 + 0.0069 * A", "chest_share_of_turn": 0.25, "pelvis_share_of_turn": 0.17, "share_note": "both in space, turns over 15 deg with feet planted, n 56, very wide spread; chest includes pelvis", "chest_starts_after_head_ms": 67, "hold_wander_deg": 0.65, "eye_only_range_deg": 36, "head_per_deg_beyond": 0.77, "rate": "not usable: actors looking about, 32/min", "basis": "head_turns n 171; eye range and gain Stahl 1999", "confidence": "medium for speed, low for shares"},
+ "arms": {"hand_on_chest_rms_mm": {"fore_aft": 11.5, "sideways": 3.1, "vertical": 2.2}, "basis": "still_idle_one_actor, 16 clips of 7-19 s, one actor, no weapon", "confidence": "low; nothing found with a rifle in the hands"},
+ "breathing": {"rate_per_min": 16, "range": [12, 21], "cv_period": 0.12, "inspiration_fraction": 0.43, "cv_depth": 0.22, "belly_depth_mm": 3.6, "chest_depth_mm": 1.7, "sternum_rise_mm": 1.1, "shoulder_rise_mm": 0.9, "sighs_per_hour": 10, "basis": "belly: 45 trials of 15 people; chest: 53 trials of 27; rate and timing agree with Nierat (15.7/min, CV 0.11, 1.7 s in, 2.1 s out). One seated study gives 3-5 mm for the ribs. Sighs rest on weak web sources", "confidence": "high for timing, medium for size"},
+ "eyes": {"blinks_per_min": {"silent_looking_at_distance": 12, "resting": 17, "talking": 24}, "interval_distribution": "log-normal", "close_ms": 63, "closed_ms": 50, "open_ms": 138, "with_head_turns": "half of head moves of about 50 deg carry a blink", "saccade_duration_ms": "21 + 2.2 * A", "saccade_peak_deg_s": "500 * (1 - exp(-A / 14))", "fixation_ms": 450, "basis": "literature, mostly abstracts and secondary citations; the two saccade formulas have no identified source", "confidence": "medium"},
+ "smoothness_test": {"still_lp3_m_s3": {"pelvis_rms": 0.13, "pelvis_peak": 0.57, "pelvis_peak_p90": 0.78, "head_rms": 0.29, "head_peak": 1.2, "head_peak_p90": 1.95}, "during_shift_lp3_m_s3": {"pelvis_rms": 2.3, "pelvis_peak": 6.2, "p90_peak": 21}, "noise_floor_static_marker_rms": 0.008, "note": "low-pass your own signal at 3 Hz (4th order, zero phase) before differentiating, or the comparison means nothing", "basis": "quiet_60s fore-aft, weight_shifts_settling", "confidence": "high still, low during shifts"},
+ "load": {"value": "sway path about 1.6 times unloaded with a pack; number of posture changes unchanged", "basis": "Heller 2009 abstract (n 43), Duarte 2000 abstract", "confidence": "medium; no study of soldiers at ease or on sentry was found"}
+}

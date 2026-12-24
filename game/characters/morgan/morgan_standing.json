@@ -1,0 +1,54 @@
+{
+  // How Sgt. Morgan stands. Anything left out keeps the measured default in game/scripts/motion/StandingTuning.cs, which also says
+  // what each number means. "amount": 0 switches a layer off. Lengths in millimetres, angles in degrees, times in seconds.
+  // Left and right are his own. Everything is counted from his hero pose.
+  // The first minute. "do": lean, step, shift, settle, foot, shoulder, glance, neck, hitch, fingers, sigh; "which": a name from below.
+  "opening": [
+    { "at": 5.5, "do": "glance", "which": "a little right" },
+    { "at": 11.0, "do": "step", "which": "left foot in" },
+    { "at": 19.0, "do": "fingers" },
+    { "at": 24.5, "do": "glance", "which": "further to his left" },
+    { "at": 32.0, "do": "lean", "which": "on the left leg" },
+    { "at": 41.5, "do": "glance", "which": "you" },
+    { "at": 47.5, "do": "foot", "which": "turn" },
+    { "at": 54.0, "do": "hitch" },
+    { "at": 61.0, "do": "glance", "which": "off to his right" }
+  ],
+  "sway": { "amount": 1.0 },
+  "breath": { "amount": 1.0 },
+  "weight": {
+    "amount": 1.0,
+    "shiftEvery": 30,
+    "leanEvery": 48,
+    "stepEvery": 130,
+    // His feet are 47 cm apart in the hero pose: too wide to rest on either leg. So his first change of stance brings the left foot in,
+    // and from then on he swaps legs with his feet about 35 cm apart (scripts/anim/find_stances.py).
+    "leans": [
+      { "name": "on the right leg", "chance": 3, "leg": 1, "load": 0.11, "spread": 0.03, "knee": 6, "drop": -4.5, "turn": 2 },
+      { "name": "on the left leg", "chance": 3, "leg": 0, "load": -0.28, "spread": 0.03, "knee": 6, "drop": 4.5, "turn": -2 },
+      { "name": "on both", "chance": 1, "leg": 0.5, "load": -0.09, "spread": 0.05, "knee": 9, "drop": 0, "turn": 0 }
+    ],
+    "footings": [
+      { "name": "left foot in", "chance": 2, "leftFoot": [-105, -60, 5], "rightFoot": [0, 0, 0] },
+      { "name": "left foot forward", "chance": 1.5, "leftFoot": [-108, -12, 1], "rightFoot": [0, 0, 0] },
+      { "name": "left foot wider", "chance": 1, "leftFoot": [-68, -40, 3], "rightFoot": [0, 0, 0] },
+      { "name": "right foot in", "chance": 1.2, "leftFoot": [-105, -60, 5], "rightFoot": [28, 34, 7] }
+    ]
+  },
+  "look": {
+    "amount": 1.0,
+    "glanceEvery": 15,
+    // Away from the look into the distance over the viewer's right shoulder.
+    "sights": [
+      { "name": "further to his left", "chance": 3, "left": 17, "up": 0, "hold": [1.4, 4.0] },
+      { "name": "a little right", "chance": 3, "left": -16, "up": -1, "hold": [1.2, 3.5] },
+      { "name": "off to his right", "chance": 2, "left": -46, "up": 0, "scatter": 8, "hold": [1.5, 4.5] },
+      { "name": "up at the lights", "chance": 0.7, "left": 6, "up": 11, "hold": [1.0, 2.2] },
+      { "name": "the floor ahead", "chance": 1.2, "left": -8, "up": -17, "hold": [1.0, 2.6] },
+      { "name": "his rifle", "chance": 0.6, "left": -14, "up": -34, "hold": [0.8, 1.6] },
+      { "name": "you", "chance": 0.8, "camera": true, "scatter": 0, "hold": [1.0, 2.2] }
+    ]
+  },
+  "hold": { "amount": 1.0 },
+  "face": { "amount": 1.0, "blinksPerMinute": 13 }
+}

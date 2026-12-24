@@ -1,0 +1,3564 @@
+{
+ "schema": 1,
+ "assets_root": "assets/mocap/ (paths below are relative to it)",
+ "sources": [
+  {
+   "id": "cmu_stand",
+   "kind": "mocap",
+   "source": "CMU Graphics Lab Motion Capture Database, BVH conversion by B. Hahne (cgspeed)",
+   "source_page": "http://mocap.cs.cmu.edu/",
+   "license": "CMU: free for all uses, may be included in commercially sold products; the data itself may not be resold",
+   "license_url": "http://mocap.cs.cmu.edu/",
+   "license_note": "read on the source's home page through web.archive.org (site timed out) and in READMEFIRST.txt of the BVH mirror",
+   "attribution": "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. (requested, not required)",
+   "folder": "cmu_stand",
+   "fetched": "2026-12-23",
+   "total_bytes": 31742611,
+   "files": [
+    {
+     "path": "cmu_stand/40_10.bvh",
+     "url": "https://raw.githubusercontent.com/meshula/cmu-mocap/master/data/040/40_10.bvh",
+     "bytes": 4668859,
+     "sha256": "bae07b3e33b646f7b6cc14af8b041bf7e126e4b15c6802cf32dbb484a0fe2ec1",
+     "what": "wait for bus"
+    },
+    {
+     "path": "cmu_stand/40_11.bvh",
+     "url": "https://raw.githubusercontent.com/meshula/cmu-mocap/master/data/040/40_11.bvh",
+     "bytes": 4521687,
+     "sha256": "52300c763e14bde7cecc01558492c3db32f8b673a9f2f854d35b4086bec81b4b",
+     "what": "wait for bus"
+    },
+    {
+     "path": "cmu_stand/77_02.bvh",
+     "url": "https://raw.githubusercontent.com/meshula/cmu-mocap/master/data/077/77_02.bvh",
+     "bytes": 705155,
+     "sha256": "d6eef8f4ab182bef1bb5db0c46cbec0261b81a63ce1720b8a19777b7e79887a9",
+     "what": "standing"
+    },
+    {
+     "path": "cmu_stand/82_08.bvh",
+     "url": "https://raw.githubusercontent.com/meshula/cmu-mocap/master/data/082/82_08.bvh",
+     "bytes": 1276110,
+     "sha256": "5f3e7cbbd18456914f94f1e87d2da8515361e325467f86e06b0011ba201045de",
+     "what": "stand still; casual walk forward"
+    },
+    {
+     "path": "cmu_stand/111_28.bvh",
+     "url": "https://raw.githubusercontent.com/meshula/cmu-mocap/master/data/111/111_28.bvh",
+     "bytes": 1457989,
+     "sha256": "b44410be23d5895756b97960e0e40e78365f71a00ca4400edec6ea806d1a085d",
+     "what": "standing still"
+    },
+    {
+     "path": "cmu_stand/113_21.bvh",
+     "url": "https://raw.githubusercontent.com/meshula/cmu-mocap/master/data/113/113_21.bvh",
+     "bytes": 1040156,
+     "sha256": "127c9364e77f6a8eb4197a4d58959f71758072a4db2f05e0360464aef16ce57a",
+     "what": "standing still"
+    },
+    {
+     "path": "cmu_stand/137_28.bvh",
+     "url": "https://raw.githubusercontent.com/meshula/cmu-mocap/master/data/137/137_28.bvh",
+     "bytes": 2791961,
+     "sha256": "10ee250f5676265860a4fa4bad8c5d74af7116c038f9fea998e1bbd7f4d395ad",
+     "what": "Normal Wait"
+    },
+    {
+     "path": "cmu_stand/137_41.bvh",
+     "url": "https://raw.githubusercontent.com/meshula/cmu-mocap/master/data/137/137_41.bvh",
+     "bytes": 3904209,
+     "sha256": "15af7f86e07def201c894f054d4269088fc56bd7ec53abcfad129f39d90de777",
+     "what": "Strong Man Wait"
+    },
+    {
+     "path": "cmu_stand/137_19.bvh",
+     "url": "https://raw.githubusercontent.com/meshula/cmu-mocap/master/data/137/137_19.bvh",
+     "bytes": 4023601,
+     "sha256": "be8ba497ff6d9770f57385282cf4e793a700ae6e62b38ec9f33225b31b176ae3",
+     "what": "Gangly Teen Wait"
+    },
+    {
+     "path": "cmu_stand/140_06.bvh",
+     "url": "https://raw.githubusercontent.com/meshula/cmu-mocap/master/data/140/140_06.bvh",
+     "bytes": 2692800,
+     "sha256": "a4035318459ac8313c822fa8b6fbfc9fb873308a052ea410a67b26c679b16407",
+     "what": "idle"
+    },
+    {
+     "path": "cmu_stand/140_07.bvh",
+     "url": "https://raw.githubusercontent.com/meshula/cmu-mocap/master/data/140/140_07.bvh",
+     "bytes": 933574,
+     "sha256": "887e959672f854103229b6c14ceb40ed244bf92d61b6e0b70d02565b1c7dbd7b",
+     "what": "idle"
+    },
+    {
+     "path": "cmu_stand/141_20.bvh",
+     "url": "https://raw.githubusercontent.com/meshula/cmu-mocap/master/data/141/141_20.bvh",
+     "bytes": 584838,
+     "sha256": "2389be1626ccf21e840574b43412328a5ebd9f14948167a8de97cb9f5b21b170",
+     "what": "waiting"
+    },
+    {
+     "path": "cmu_stand/18_08.bvh",
+     "url": "https://raw.githubusercontent.com/meshula/cmu-mocap/master/data/018/18_08.bvh",
+     "bytes": 1567012,
+     "sha256": "b57e6ba15cf2bde4e6e4233da53425dde6d91952fb2bff17a89c5fce18a1a0ce",
+     "what": "conversation, explain with hand gestures (subject A)"
+    },
+    {
+     "path": "cmu_stand/19_08.bvh",
+     "url": "https://raw.githubusercontent.com/meshula/cmu-mocap/master/data/019/19_08.bvh",
+     "bytes": 1561412,
+     "sha256": "ec71249b3b3315325a57268e3d26b8b06fc895007573d60b78a9805e3295b845",
+     "what": "conversation, explain with hand gestures (subject B)"
+    },
+    {
+     "path": "cmu_stand/READMEFIRST.txt",
+     "url": "https://raw.githubusercontent.com/meshula/cmu-mocap/master/READMEFIRST.txt",
+     "bytes": 13248,
+     "sha256": "8e6fe2e640b3728ef2e43e722cb5ae9cdf0010028c0517c4226ed165f9037930",
+     "what": "release notes with CMU's terms"
+    }
+   ]
+  },
+  {
+   "id": "duarte_balance",
+   "kind": "mocap",
+   "source": "Santos, Fukuchi, Fukuchi & Duarte 2017, figshare",
+   "source_page": "https://doi.org/10.6084/m9.figshare.4525082",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "license_note": "shown as CC0 on the figshare item page",
+   "attribution": "none required; cite: dos Santos DA, Fukuchi CA, Fukuchi RK, Duarte M. 2017. A data set with kinematic and ground reaction forces of human balance. PeerJ 5:e3626",
+   "folder": "duarte_balance",
+   "fetched": "2026-12-23",
+   "total_bytes": 452298073,
+   "files": [
+    {
+     "path": "duarte_balance/PDSinfo.txt",
+     "url": "https://ndownloader.figshare.com/files/7669567",
+     "bytes": 141152,
+     "sha256": "042d6b2070fe828b23e538c2b569350a96e8a0f86bc5f0b89473f5a97e81e89c",
+     "what": "subject and trial metadata"
+    },
+    {
+     "path": "duarte_balance/PDS01OR1mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7664197",
+     "bytes": 7163195,
+     "sha256": "9c737404d14399e1d9accfd35c88b522cc49283c2830a93d1e6a9476808628d4",
+     "what": "young subject 1, 60 s quiet standing, eyes open, rigid surface, trial 1: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS01OR1grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7664194",
+     "bytes": 1213449,
+     "sha256": "516afbaedbfc8c500add7c2176973b36ab0e344ece4d60e04973f5bca581133a",
+     "what": "young subject 1, 60 s quiet standing, eyes open, rigid surface, trial 1: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS01OR2mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7664206",
+     "bytes": 7152461,
+     "sha256": "b4e2356706b13e407145c7629de0344afe75ed43d783a1b7b1d2727d344c0c9e",
+     "what": "young subject 1, 60 s quiet standing, eyes open, rigid surface, trial 2: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS01OR2grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7664203",
+     "bytes": 1217102,
+     "sha256": "df8048972ea1e58d362a0371fd5af101d726466d5aecbfb681f7933d554f5d56",
+     "what": "young subject 1, 60 s quiet standing, eyes open, rigid surface, trial 2: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS02OR1mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7664308",
+     "bytes": 7133141,
+     "sha256": "344c60cac43ff32006694bd65d3a6f46100f438162012cdc5bbdaec55e842da5",
+     "what": "young subject 2, 60 s quiet standing, eyes open, rigid surface, trial 1: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS02OR1grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7664305",
+     "bytes": 1233481,
+     "sha256": "5cf298192af6598b059cd6b52bf8c2e6993a657fdccb1399b6fba355632e1692",
+     "what": "young subject 2, 60 s quiet standing, eyes open, rigid surface, trial 1: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS02OR2mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7664317",
+     "bytes": 7134260,
+     "sha256": "05a849caae25a26d13f34e8014a6c249993f5a3c6d0ee1384f052a2df3eb8f0c",
+     "what": "young subject 2, 60 s quiet standing, eyes open, rigid surface, trial 2: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS02OR2grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7664314",
+     "bytes": 1226247,
+     "sha256": "1b388f5723432eb7b5523849f18761991287483d4bfe759a4d237b4a5f18f22c",
+     "what": "young subject 2, 60 s quiet standing, eyes open, rigid surface, trial 2: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS03OR1mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7664419",
+     "bytes": 7139081,
+     "sha256": "427c1f5c66eed36b5dbf0a1814d965d4bd5eea07b73fac77046c6aa698563037",
+     "what": "young subject 3, 60 s quiet standing, eyes open, rigid surface, trial 1: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS03OR1grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7664416",
+     "bytes": 1207949,
+     "sha256": "b60aaab288ab61d42af61b54ef3ecded5b2122fcdc1a9f04abdbfe56be3fefd6",
+     "what": "young subject 3, 60 s quiet standing, eyes open, rigid surface, trial 1: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS03OR2mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7664428",
+     "bytes": 7134536,
+     "sha256": "f0653a2c44923a4af685e195d89ba8ef64bbb8f2c77828a8199e009d9d0fb601",
+     "what": "young subject 3, 60 s quiet standing, eyes open, rigid surface, trial 2: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS03OR2grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7664425",
+     "bytes": 1208345,
+     "sha256": "1fbbb0b382a5bd7e4cebb4c2f987073adc38b853974a0d1d1a4de06b0518a7ce",
+     "what": "young subject 3, 60 s quiet standing, eyes open, rigid surface, trial 2: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS04OR1mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7664530",
+     "bytes": 7188260,
+     "sha256": "7d6c75b7671c69f5d861f0d0c3541cca3f7e1eb3f1eafee5f9d5ec9a258b5b38",
+     "what": "young subject 4, 60 s quiet standing, eyes open, rigid surface, trial 1: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS04OR1grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7664527",
+     "bytes": 1215509,
+     "sha256": "9624d6cbb05b764591749dfba69103e4cb27365fea7f1da692dd57d832ebc64f",
+     "what": "young subject 4, 60 s quiet standing, eyes open, rigid surface, trial 1: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS04OR2mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7664539",
+     "bytes": 7159958,
+     "sha256": "77f561355a2d8dfee9cd82543ede101140569d658cab915d18ec236b356e866a",
+     "what": "young subject 4, 60 s quiet standing, eyes open, rigid surface, trial 2: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS04OR2grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7664536",
+     "bytes": 1210529,
+     "sha256": "cf5e3d44bf2671dcb175897ae54134ff58de61663e6701f88f9f935a18a068c7",
+     "what": "young subject 4, 60 s quiet standing, eyes open, rigid surface, trial 2: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS05OR1mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7664641",
+     "bytes": 7188260,
+     "sha256": "431e6557de83d4ee647dd62414b639ab70b12a0d8fd5c517203131a135337435",
+     "what": "young subject 5, 60 s quiet standing, eyes open, rigid surface, trial 1: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS05OR1grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7664638",
+     "bytes": 1232367,
+     "sha256": "0b2325454625591801f9b3427408ae26cf391ce8513b25eeeac2d3941ec02586",
+     "what": "young subject 5, 60 s quiet standing, eyes open, rigid surface, trial 1: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS05OR2mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7664650",
+     "bytes": 7188260,
+     "sha256": "b786f35ee25d74e3ea3af97ffe167ab153d134434fc02e39d9198d7743d2422c",
+     "what": "young subject 5, 60 s quiet standing, eyes open, rigid surface, trial 2: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS05OR2grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7664647",
+     "bytes": 1235178,
+     "sha256": "0dbe851bac31c343759fae8141b41fefc9ffae44825967f9330e9ebd063dabc8",
+     "what": "young subject 5, 60 s quiet standing, eyes open, rigid surface, trial 2: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS06OR1mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7664752",
+     "bytes": 7150147,
+     "sha256": "fb5084dcae4f7aa1223f37758e1073644e812d072ca461cf6209a4ba8e514480",
+     "what": "young subject 6, 60 s quiet standing, eyes open, rigid surface, trial 1: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS06OR1grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7664749",
+     "bytes": 1228354,
+     "sha256": "323cb9b5fea73f35a508477d2fdc1218fa4927e6516bdc02114bcb98c6cb9879",
+     "what": "young subject 6, 60 s quiet standing, eyes open, rigid surface, trial 1: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS06OR2mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7664761",
+     "bytes": 7135998,
+     "sha256": "84f6324b337a6db20171fb6bca1b45c0eb41db3d7be88b0e49aed2a205d6e265",
+     "what": "young subject 6, 60 s quiet standing, eyes open, rigid surface, trial 2: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS06OR2grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7664758",
+     "bytes": 1228810,
+     "sha256": "49cb214e318ea2e2a3a27337deb49615dbe7a5a9a54d53e025fccf163e9cb0e2",
+     "what": "young subject 6, 60 s quiet standing, eyes open, rigid surface, trial 2: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS07OR1mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7664863",
+     "bytes": 7131757,
+     "sha256": "9305175926563628f1f50753e070313b081b5e85b058c554da733aa5a14e1e29",
+     "what": "young subject 7, 60 s quiet standing, eyes open, rigid surface, trial 1: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS07OR1grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7664860",
+     "bytes": 1217929,
+     "sha256": "b571dcee573d3e25e2130ca7b6918eb1716b7977bac61b8591083be351c74fef",
+     "what": "young subject 7, 60 s quiet standing, eyes open, rigid surface, trial 1: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS07OR2mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7664872",
+     "bytes": 7142369,
+     "sha256": "e1e7af4244666a6e383f66287cbd7ff0e77c0cdc40374148cfc51501dc65e97b",
+     "what": "young subject 7, 60 s quiet standing, eyes open, rigid surface, trial 2: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS07OR2grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7664869",
+     "bytes": 1219840,
+     "sha256": "ee499cfbfa508a6013d09a8ecc0997334e90e4e5c38e118a960672e34972b2f0",
+     "what": "young subject 7, 60 s quiet standing, eyes open, rigid surface, trial 2: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS08OR1mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7664974",
+     "bytes": 7152093,
+     "sha256": "713e61a21a67ff28d5418cdc7da7d3ee6bce2705cfe2dbf75f045b00792d3c06",
+     "what": "young subject 8, 60 s quiet standing, eyes open, rigid surface, trial 1: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS08OR1grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7664971",
+     "bytes": 1216409,
+     "sha256": "fd9ee66667854da93d168f02661071f3261e0502e567dc147bd6b53f5b76b0d6",
+     "what": "young subject 8, 60 s quiet standing, eyes open, rigid surface, trial 1: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS08OR2mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7664983",
+     "bytes": 7134260,
+     "sha256": "578fda9da7ba109b2c9d2411d9d31deaee6590a1eb2f63dbe95279dd0b86bff0",
+     "what": "young subject 8, 60 s quiet standing, eyes open, rigid surface, trial 2: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS08OR2grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7664980",
+     "bytes": 1214976,
+     "sha256": "ce50928f814cab1f987a8474f357248f8e6615f160e8c37a52fdd48885482cff",
+     "what": "young subject 8, 60 s quiet standing, eyes open, rigid surface, trial 2: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS09OR1mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7665085",
+     "bytes": 7187494,
+     "sha256": "023889947859bb7c0d2d0c45fb52cf8c4e5e3dfb85b7aa5a41dba52224ff8f3a",
+     "what": "young subject 9, 60 s quiet standing, eyes open, rigid surface, trial 1: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS09OR1grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7665082",
+     "bytes": 1209885,
+     "sha256": "30171f8105948341f346ccab990c10940ddebefb0a0f4bc16d69f92b2596c74c",
+     "what": "young subject 9, 60 s quiet standing, eyes open, rigid surface, trial 1: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS09OR2mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7665094",
+     "bytes": 7161877,
+     "sha256": "4146ff0f4bde183d27f2d8eed4a0bae2ed4ab9b8b8913b434044682bf10f2c92",
+     "what": "young subject 9, 60 s quiet standing, eyes open, rigid surface, trial 2: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS09OR2grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7665091",
+     "bytes": 1217365,
+     "sha256": "528faf8972b470515bc83bca3b4700e4489e8d64fea18c13ad4211467df85e85",
+     "what": "young subject 9, 60 s quiet standing, eyes open, rigid surface, trial 2: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS10OR1mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7665196",
+     "bytes": 7144686,
+     "sha256": "06e4880cf7ccf338637c68bdd73f496d402969cab67e58ce14ce49ce35140c6d",
+     "what": "young subject 10, 60 s quiet standing, eyes open, rigid surface, trial 1: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS10OR1grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7665193",
+     "bytes": 1222126,
+     "sha256": "daed7ff473894258e3cdac585df5a3373042c1aa7eeab6fc31d3b59a76033a56",
+     "what": "young subject 10, 60 s quiet standing, eyes open, rigid surface, trial 1: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS10OR2mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7665205",
+     "bytes": 7155050,
+     "sha256": "09d83d3fb2b84dffd9d921515f14a546fd3ce3ab275b2ddf687a592681c447b4",
+     "what": "young subject 10, 60 s quiet standing, eyes open, rigid surface, trial 2: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS10OR2grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7665202",
+     "bytes": 1225104,
+     "sha256": "6f4951e40df2414156e76391d58f70bbe17d776d1c08f94f5813bc23cdc35410",
+     "what": "young subject 10, 60 s quiet standing, eyes open, rigid surface, trial 2: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS11OR1mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7665307",
+     "bytes": 7159232,
+     "sha256": "0b4e05d186105089e167173ad10631eb6234adedd6592cf90fa3dc81a77cad56",
+     "what": "young subject 11, 60 s quiet standing, eyes open, rigid surface, trial 1: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS11OR1grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7665304",
+     "bytes": 1222373,
+     "sha256": "c1d04e2c4accd2391747e4e9a0c0cd71eff072f0a1bdaed2811be6202a360194",
+     "what": "young subject 11, 60 s quiet standing, eyes open, rigid surface, trial 1: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS11OR2mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7665316",
+     "bytes": 7144852,
+     "sha256": "55679507d57de027b1ab1c3812f9accdcb72f4f99262d49ddc713d31a78b34ce",
+     "what": "young subject 11, 60 s quiet standing, eyes open, rigid surface, trial 2: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS11OR2grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7665313",
+     "bytes": 1221389,
+     "sha256": "e01632bb9f014ff7e437d5313d15211bac796f36f2e50ef2ece0cdb1e32d6700",
+     "what": "young subject 11, 60 s quiet standing, eyes open, rigid surface, trial 2: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS12OR1mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7665418",
+     "bytes": 7193991,
+     "sha256": "67d810e6964bd373b2c124ada9bf2c4242be9bd229d646a6bb746ff3b259c7e3",
+     "what": "young subject 12, 60 s quiet standing, eyes open, rigid surface, trial 1: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS12OR1grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7665415",
+     "bytes": 1211083,
+     "sha256": "f8113a1d2a262f40bbd31917a6abbdada9bc77b6622c6e5504d7215a16706b2d",
+     "what": "young subject 12, 60 s quiet standing, eyes open, rigid surface, trial 1: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS12OR2mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7665427",
+     "bytes": 7182803,
+     "sha256": "1e593ca218c45d450b36a7de07fe510e531b01c0f0e91e9666f350abc01647dc",
+     "what": "young subject 12, 60 s quiet standing, eyes open, rigid surface, trial 2: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS12OR2grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7665424",
+     "bytes": 1212225,
+     "sha256": "ea5ba1fe0f088fa7c6df89cc4506edde26a9b64b164012c51e2790f20533aeae",
+     "what": "young subject 12, 60 s quiet standing, eyes open, rigid surface, trial 2: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS13OR1mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7665529",
+     "bytes": 7187337,
+     "sha256": "629ee81f651305447ec9684d74374184302b75c5c38d58d53f132a1c0b1b5a75",
+     "what": "young subject 13, 60 s quiet standing, eyes open, rigid surface, trial 1: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS13OR1grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7665526",
+     "bytes": 1226270,
+     "sha256": "e3d20e4c87fc809b8ae1ae59c3c89a7675330034dda7b690932ef295d2eaf30c",
+     "what": "young subject 13, 60 s quiet standing, eyes open, rigid surface, trial 1: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS13OR2mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7665538",
+     "bytes": 7169115,
+     "sha256": "d3e08283bfdf10396a0aa7e30f26dbcbc364181282858eea5abc70587715302a",
+     "what": "young subject 13, 60 s quiet standing, eyes open, rigid surface, trial 2: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS13OR2grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7665535",
+     "bytes": 1223333,
+     "sha256": "a2e6f1fb5464bd5dc0fee84aef733cbf9428869586867958408fa07e7e62f0de",
+     "what": "young subject 13, 60 s quiet standing, eyes open, rigid surface, trial 2: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS14OR1mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7665640",
+     "bytes": 7175943,
+     "sha256": "c20ea0769a3c870bc8cf2085f8d77bda8d371dc44a3de50d8e4a3d273f32a3d2",
+     "what": "young subject 14, 60 s quiet standing, eyes open, rigid surface, trial 1: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS14OR1grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7665637",
+     "bytes": 1218907,
+     "sha256": "975653ae4caf62925f5dbd8072dcc63d7354a4ac0a9487aad9cae01c71130a74",
+     "what": "young subject 14, 60 s quiet standing, eyes open, rigid surface, trial 1: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS14OR2mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7665649",
+     "bytes": 7176288,
+     "sha256": "c56907e0554ce4190d61329077c36e4460c80fabe24ddb9f4adff5cfb4e7eec1",
+     "what": "young subject 14, 60 s quiet standing, eyes open, rigid surface, trial 2: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS14OR2grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7665646",
+     "bytes": 1216888,
+     "sha256": "7969919cc098ca1db44f2d4954a3ee2b3f6edf8bc9ca8ecb7f7ec668a420b578",
+     "what": "young subject 14, 60 s quiet standing, eyes open, rigid surface, trial 2: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS15OR1mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7665751",
+     "bytes": 7128327,
+     "sha256": "360e30c690233565663a54bfcba675b4314a5113de9527ac125cbc2c5cd7f517",
+     "what": "young subject 15, 60 s quiet standing, eyes open, rigid surface, trial 1: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS15OR1grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7665748",
+     "bytes": 1218854,
+     "sha256": "e6cee3b1b0d87e58e7d36ed67d80a106983a6c6ad0760cab6321c29a888a0be1",
+     "what": "young subject 15, 60 s quiet standing, eyes open, rigid surface, trial 1: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS15OR2mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7665760",
+     "bytes": 7143776,
+     "sha256": "19ec02d4dfd44db2f05cbf6012f1cda5a76cc2792c7850f287487e4b4c7ece3e",
+     "what": "young subject 15, 60 s quiet standing, eyes open, rigid surface, trial 2: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS15OR2grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7665757",
+     "bytes": 1219846,
+     "sha256": "a13bd8187c81817b946aa6c8f80c42c347cbb069c46111f5fed0f02ddc088fdc",
+     "what": "young subject 15, 60 s quiet standing, eyes open, rigid surface, trial 2: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS16OR1mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7665862",
+     "bytes": 7188159,
+     "sha256": "44e78900ffaa4c534d2f54256beea6f2ec106288d6f455a24a7a2e0a036aa4aa",
+     "what": "young subject 16, 60 s quiet standing, eyes open, rigid surface, trial 1: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS16OR1grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7665859",
+     "bytes": 1211154,
+     "sha256": "c52e7c631e149f2b2f25fda75d056eb165f1e93f369668b297f6bdc79d18c4aa",
+     "what": "young subject 16, 60 s quiet standing, eyes open, rigid surface, trial 1: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS16OR2mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7665871",
+     "bytes": 7169670,
+     "sha256": "f9e934fcf8cb6d093c8f55fd57874cd573a1834a648a1b500d452225cd1d5638",
+     "what": "young subject 16, 60 s quiet standing, eyes open, rigid surface, trial 2: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS16OR2grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7665868",
+     "bytes": 1212839,
+     "sha256": "bf17b29d1d44c15d288fc9d7c5cf93beacc29f223482c8cec00fb78244568e2c",
+     "what": "young subject 16, 60 s quiet standing, eyes open, rigid surface, trial 2: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS17OR1mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7665973",
+     "bytes": 7150756,
+     "sha256": "bf9d262852441b9fd061d23110b62df4f88e06120e215999ffebfee58a2d71d1",
+     "what": "young subject 17, 60 s quiet standing, eyes open, rigid surface, trial 1: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS17OR1grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7665970",
+     "bytes": 1215011,
+     "sha256": "c2363f58f83c8794e10e36b674b31e111a1a683745fb3536e409f893e56aebed",
+     "what": "young subject 17, 60 s quiet standing, eyes open, rigid surface, trial 1: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS17OR2mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7665982",
+     "bytes": 7150699,
+     "sha256": "c123dc7bf602dcde9d531b7c9f6e1d8f38f60790565ddf67d437eea4a35733ed",
+     "what": "young subject 17, 60 s quiet standing, eyes open, rigid surface, trial 2: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS17OR2grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7665979",
+     "bytes": 1216639,
+     "sha256": "c60e685096bf51891613dcb577d4f05fb168b79b145dbfe60c132fce342a5bd1",
+     "what": "young subject 17, 60 s quiet standing, eyes open, rigid surface, trial 2: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS18OR1mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7666087",
+     "bytes": 7146022,
+     "sha256": "d4fb69b928f067d1180c6fb77efe88c35b78683989f456eee1531b807d138c71",
+     "what": "young subject 18, 60 s quiet standing, eyes open, rigid surface, trial 1: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS18OR1grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7666084",
+     "bytes": 1225971,
+     "sha256": "0f20be11a63172d13482808408b611b6421b89589226a6797fdbe8c5122332d4",
+     "what": "young subject 18, 60 s quiet standing, eyes open, rigid surface, trial 1: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS18OR2mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7666096",
+     "bytes": 7129594,
+     "sha256": "5e817a8c324f771451a660bd28770a11884a7d9ab2b2ad6fe85da0e2d0327262",
+     "what": "young subject 18, 60 s quiet standing, eyes open, rigid surface, trial 2: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS18OR2grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7666093",
+     "bytes": 1215463,
+     "sha256": "2d6b4cc3ea301d640816de6b6c0432cd7ba11da79ad4fbe228140e3e1f1f6b70",
+     "what": "young subject 18, 60 s quiet standing, eyes open, rigid surface, trial 2: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS19OR1mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7666198",
+     "bytes": 7153209,
+     "sha256": "d18a522e51245a7c9807b22019ce5c5e8cbfa2f16664d9367c42145f7c468bcc",
+     "what": "young subject 19, 60 s quiet standing, eyes open, rigid surface, trial 1: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS19OR1grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7666195",
+     "bytes": 1211930,
+     "sha256": "dde06c730ac5347f532b47b2c782a5606176182e45b668509fb9525f6955453c",
+     "what": "young subject 19, 60 s quiet standing, eyes open, rigid surface, trial 1: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS19OR2mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7666207",
+     "bytes": 7165870,
+     "sha256": "87a9c3dd07d744ac7273d2318295baef6a07bab242218151d8ebfac4484bab8c",
+     "what": "young subject 19, 60 s quiet standing, eyes open, rigid surface, trial 2: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS19OR2grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7666201",
+     "bytes": 1212976,
+     "sha256": "e9d73865823c53de3d2e6e3f0ba985ee4ef0b637ad3dda6b75a6201f1fbe22a6",
+     "what": "young subject 19, 60 s quiet standing, eyes open, rigid surface, trial 2: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS20OR1mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7666309",
+     "bytes": 7134260,
+     "sha256": "0e1ad23c575bb3c8f17b1ffc2003894c29fe19d0c48a505032d7ebdbd3cad856",
+     "what": "young subject 20, 60 s quiet standing, eyes open, rigid surface, trial 1: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS20OR1grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7666306",
+     "bytes": 1213374,
+     "sha256": "7c787e99b0fc9fa7901b487fb38013e5128038df71735180cf3e63083a02ed76",
+     "what": "young subject 20, 60 s quiet standing, eyes open, rigid surface, trial 1: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS20OR2mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7666318",
+     "bytes": 7173047,
+     "sha256": "a3fbb923c717b3c37104578b0f0d159ad0dd0f5b6006ab6f77792ae6e9c28a82",
+     "what": "young subject 20, 60 s quiet standing, eyes open, rigid surface, trial 2: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS20OR2grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7666315",
+     "bytes": 1226794,
+     "sha256": "f920597bb2c963477c3557a82d6ae886db0983eca9f9db0df0d85f1ae68bfbab",
+     "what": "young subject 20, 60 s quiet standing, eyes open, rigid surface, trial 2: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS21OR1mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7666420",
+     "bytes": 7155239,
+     "sha256": "87fe8d5763a94288e827b4934faa6b85e13da4fedca9525a69f1eb117111e9fb",
+     "what": "young subject 21, 60 s quiet standing, eyes open, rigid surface, trial 1: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS21OR1grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7666417",
+     "bytes": 1210213,
+     "sha256": "144b1a9d998753fd72580c726e679ad8fa68eaa2bddf2d8685a625f4047750f8",
+     "what": "young subject 21, 60 s quiet standing, eyes open, rigid surface, trial 1: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS21OR2mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7666432",
+     "bytes": 7147208,
+     "sha256": "9797bf6d4d012addeb78e6494d4975da72c75f9577b558388c0afc599be64bcc",
+     "what": "young subject 21, 60 s quiet standing, eyes open, rigid surface, trial 2: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS21OR2grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7666426",
+     "bytes": 1209330,
+     "sha256": "ca852e54b9946e8ec4a00998ece6a7165035fdf6b338730b915dccd1c008bf16",
+     "what": "young subject 21, 60 s quiet standing, eyes open, rigid surface, trial 2: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS22OR1mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7666534",
+     "bytes": 7194260,
+     "sha256": "62ed6b99600ed90d7049cb493da803260cca2972fc7e7d2ab6ced489d031459c",
+     "what": "young subject 22, 60 s quiet standing, eyes open, rigid surface, trial 1: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS22OR1grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7666528",
+     "bytes": 1218092,
+     "sha256": "5ff064b52c228b8aad32d7899994e5e04fafed9e5563d42f5d5352650639c7d3",
+     "what": "young subject 22, 60 s quiet standing, eyes open, rigid surface, trial 1: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS22OR2mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7666543",
+     "bytes": 7194103,
+     "sha256": "4fbb22a1f102a0bd003c2f73b4994bfbebaf1061cbdbefe470aeaee979c3ac94",
+     "what": "young subject 22, 60 s quiet standing, eyes open, rigid surface, trial 2: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS22OR2grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7666540",
+     "bytes": 1216875,
+     "sha256": "cf4fa50645dbc9ca82555a9a364686e02f881e15c65bd2ba1d6bc8d84ef652c9",
+     "what": "young subject 22, 60 s quiet standing, eyes open, rigid surface, trial 2: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS23OR1mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7666645",
+     "bytes": 7172720,
+     "sha256": "75c40d9e632fe8560988f0edead33fc8651071dc7a426a597b545374d22c53af",
+     "what": "young subject 23, 60 s quiet standing, eyes open, rigid surface, trial 1: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS23OR1grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7666642",
+     "bytes": 1211252,
+     "sha256": "1971ec16e323f4cb7bcfb70cb6f753a2c80f3b9c5490564246e03f5668658390",
+     "what": "young subject 23, 60 s quiet standing, eyes open, rigid surface, trial 1: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS23OR2mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7666654",
+     "bytes": 7164349,
+     "sha256": "b77ffa51e42de342826ea721b0882555d6fa11543ade0fe71dddb67d9c80af74",
+     "what": "young subject 23, 60 s quiet standing, eyes open, rigid surface, trial 2: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS23OR2grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7666651",
+     "bytes": 1210099,
+     "sha256": "0652b4a494541b8a42a1c6c92a234b51547f4a6270746c67dee8c5f9ade7fbf3",
+     "what": "young subject 23, 60 s quiet standing, eyes open, rigid surface, trial 2: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS24OR1mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7666756",
+     "bytes": 7138598,
+     "sha256": "a9ac8ac7b8afa0bcaf3149e65fcf0afbe5c2c716738d7c171ee7858eb7524b26",
+     "what": "young subject 24, 60 s quiet standing, eyes open, rigid surface, trial 1: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS24OR1grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7666753",
+     "bytes": 1234908,
+     "sha256": "2961ae18496d4bb4d8fc49c2adf734a68690b9a9897c4da2d1fac39b066aa2cf",
+     "what": "young subject 24, 60 s quiet standing, eyes open, rigid surface, trial 1: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS24OR2mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7666765",
+     "bytes": 7136628,
+     "sha256": "43743e33fbf7e915dfccbd7ffeeb59537b689294ae08d0ac840d81c122754e25",
+     "what": "young subject 24, 60 s quiet standing, eyes open, rigid surface, trial 2: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS24OR2grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7666762",
+     "bytes": 1232988,
+     "sha256": "58312bd5d2ec70680079e93c93ca74c0f64bb60be3dc571412aa553e0e5e2a4c",
+     "what": "young subject 24, 60 s quiet standing, eyes open, rigid surface, trial 2: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS25OR1mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7666867",
+     "bytes": 7122260,
+     "sha256": "5cf892918d4b5f38261cee3df5316560f20d66c2b777624967238bd46f54328d",
+     "what": "young subject 25, 60 s quiet standing, eyes open, rigid surface, trial 1: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS25OR1grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7666864",
+     "bytes": 1206392,
+     "sha256": "bca2873d61095541f0e8c777abc5d2f95066761a4ee0d778537040cd13af19d5",
+     "what": "young subject 25, 60 s quiet standing, eyes open, rigid surface, trial 1: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS25OR2mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7666876",
+     "bytes": 6988510,
+     "sha256": "56344f132051109d4ddc032175294d23b3daa21e9bc22bbb6825c35b9575925b",
+     "what": "young subject 25, 60 s quiet standing, eyes open, rigid surface, trial 2: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS25OR2grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7666870",
+     "bytes": 1206697,
+     "sha256": "45831fe690253144f69ec52d3eea369ce307bc950e8aaa44a1cd5048ed088bb7",
+     "what": "young subject 25, 60 s quiet standing, eyes open, rigid surface, trial 2: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS26OR1mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7666978",
+     "bytes": 7167240,
+     "sha256": "4519c6c98b04e71b762f40280bca6390d845f7668a71d49d68c71e524c38e31c",
+     "what": "young subject 26, 60 s quiet standing, eyes open, rigid surface, trial 1: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS26OR1grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7666975",
+     "bytes": 1222635,
+     "sha256": "152b8b343266fa754dc1b1280d88ed7ded2b36a1e652be1adbb924e80d41e1d1",
+     "what": "young subject 26, 60 s quiet standing, eyes open, rigid surface, trial 1: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS26OR2mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7666987",
+     "bytes": 7162645,
+     "sha256": "e5d7d08f558560cc71a65ca673ef7cf73ef81c1e6f0deeb2309dadd019ea4597",
+     "what": "young subject 26, 60 s quiet standing, eyes open, rigid surface, trial 2: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS26OR2grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7666984",
+     "bytes": 1225594,
+     "sha256": "3b702c8bc73ccc56d32a55dbcf3359d72013588bed0e7b6be2fc83ad83ec447b",
+     "what": "young subject 26, 60 s quiet standing, eyes open, rigid surface, trial 2: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS27OR1mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7667089",
+     "bytes": 7164560,
+     "sha256": "6ed9db2c2a1cc333f3dafde61f947272160d9d67e399d1e7a301ccaabc59810e",
+     "what": "young subject 27, 60 s quiet standing, eyes open, rigid surface, trial 1: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS27OR1grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7667086",
+     "bytes": 1213363,
+     "sha256": "892515674b65bd451aa28ecc5a6e7296d53ab700105905359b040e2d4bdf0f9d",
+     "what": "young subject 27, 60 s quiet standing, eyes open, rigid surface, trial 1: two force plates"
+    },
+    {
+     "path": "duarte_balance/PDS27OR2mkr.txt",
+     "url": "https://ndownloader.figshare.com/files/7667098",
+     "bytes": 7162658,
+     "sha256": "2c4953bd7d5214d1ebc6e3693b2c47cc9422b7f3445d58a5e5bbc63f1f9a0ed9",
+     "what": "young subject 27, 60 s quiet standing, eyes open, rigid surface, trial 2: 42 markers, m, 100 Hz"
+    },
+    {
+     "path": "duarte_balance/PDS27OR2grf.txt",
+     "url": "https://ndownloader.figshare.com/files/7667095",
+     "bytes": 1213139,
+     "sha256": "9e8c9704344c21a2a8961d9991a273233671be02b4528b6a767c39750bc49296",
+     "what": "young subject 27, 60 s quiet standing, eyes open, rigid surface, trial 2: two force plates"
+    }
+   ]
+  },
+  {
+   "id": "100style_idle",
+   "kind": "mocap",
+   "source": "The 100STYLE Dataset - Ian Mason",
+   "source_page": "https://zenodo.org/records/8127870",
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "The 100STYLE Dataset - Ian Mason (CC BY 4.0)",
+   "folder": "100style_idle",
+   "fetched": "2026-12-23",
+   "total_bytes": 133643084,
+   "files": [
+    {
+     "path": "100style_idle/Dataset_List.csv",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 6446,
+     "sha256": "f4db941e17b11f698d577044ca75543a72ba6e4cef77c6054de37e5ecd8c859c",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Dataset_List.csv"
+    },
+    {
+     "path": "100style_idle/Frame_Cuts.csv",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 10036,
+     "sha256": "e3c1d2beab6486e083622cef6a5402fe9b20edc75a9963ea30675c67ec29ee82",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Frame_Cuts.csv"
+    },
+    {
+     "path": "100style_idle/Kick_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1481432,
+     "sha256": "c0210ef7b03d0b29f4b5ec415fd916debb993ea5a591944c03dde2a10be4c557",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Kick/Kick_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Cat_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1509602,
+     "sha256": "5280a1f8b3999f2a2dda823033e4688122b37a0f6c6f17190fec13a5db44ee4c",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Cat/Cat_ID.bvh"
+    },
+    {
+     "path": "100style_idle/PigeonToed_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1774255,
+     "sha256": "6514f9bb125f4555af29b0c9a547298824bc2919cee91b0737c45acb94290fa4",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/PigeonToed/PigeonToed_ID.bvh"
+    },
+    {
+     "path": "100style_idle/ArmsBehindBack_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1513314,
+     "sha256": "3994fa04798328a1e907ebca6e4fd864b674deaea8314addc5e20a5e02228bdc",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/ArmsBehindBack/ArmsBehindBack_ID.bvh"
+    },
+    {
+     "path": "100style_idle/LimpLeft_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1220074,
+     "sha256": "6b1dd7863b7c476eeac6561fef37c3f35204ee3202445cb923108f4d5eefe943",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/LimpLeft/LimpLeft_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Strutting_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1402278,
+     "sha256": "a98391a24acf795cd37310fe5b38af88c3be0ff34bc5e087a29611c68ba45d76",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Strutting/Strutting_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Superman_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1236749,
+     "sha256": "2c470478586d7f1c59914c519a4be4dae2e47809dc77ed1ccc9cbbf4e71dae5a",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Superman/Superman_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Akimbo_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1158297,
+     "sha256": "5669e8987c17ea66beb54e575ed670fcc88b1d55f344e33d1c4ce7fe4e4c3e29",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Akimbo/Akimbo_ID.bvh"
+    },
+    {
+     "path": "100style_idle/OnToesCrouched_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1003668,
+     "sha256": "6acf15706cd114a32bd824b1f65e6a36d58630a9aa14864fe55fce4ee7307188",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/OnToesCrouched/OnToesCrouched_ID.bvh"
+    },
+    {
+     "path": "100style_idle/BentKnees_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1331868,
+     "sha256": "02cb16194188996dd2c37652aeabf6c7e9966f99a10f69de35cfb93f7e66b1a6",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/BentKnees/BentKnees_ID.bvh"
+    },
+    {
+     "path": "100style_idle/WiggleHips_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1761006,
+     "sha256": "5f15ab4b30bbbe84c903dc4ca490c27bf626c543b9e2373657ced3c9493e089e",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/WiggleHips/WiggleHips_ID.bvh"
+    },
+    {
+     "path": "100style_idle/TwoFootJump_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 933672,
+     "sha256": "797e1a34db9906e24d804e3824dfc5774912d71b510ec032dd8a9060fcc43271",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/TwoFootJump/TwoFootJump_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Elated_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1042174,
+     "sha256": "e400e99295abd5432af79c1d554a3ef5c09fa487fa6d83988d4a637ab63d9946",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Elated/Elated_ID.bvh"
+    },
+    {
+     "path": "100style_idle/LeanLeft_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1603688,
+     "sha256": "fce9a4c6606d1cf5918a1992a15eee0cb2d48d74ee8c97c8260189c3b0f59abf",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/LeanLeft/LeanLeft_ID.bvh"
+    },
+    {
+     "path": "100style_idle/ArmsBySide_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1312249,
+     "sha256": "07efd8a365bffd9b52986c84ca00c506defbb9b5b078963af5f6ceca391d0a47",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/ArmsBySide/ArmsBySide_ID.bvh"
+    },
+    {
+     "path": "100style_idle/LawnMower_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1390432,
+     "sha256": "fbd8890064bfea6a870835db0c2385983a039a0854cf0485a305dd8f42809b6b",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/LawnMower/LawnMower_ID.bvh"
+    },
+    {
+     "path": "100style_idle/BigSteps_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1297562,
+     "sha256": "c7f38c1dadf0204651c30c9006018ba6f154ce54a8a99e9959bd6c2f2fc873f9",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/BigSteps/BigSteps_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Heavyset_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1350990,
+     "sha256": "af92a3154ff35d4e287f05885e27d5aa14f541894973fe69d9405feaf0d6ad9e",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Heavyset/Heavyset_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Tiptoe_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1496087,
+     "sha256": "5b3ae520745f722dd9b3b2d046358fe680bc16510f76502c854dfdbdb5c7f264",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Tiptoe/Tiptoe_ID.bvh"
+    },
+    {
+     "path": "100style_idle/RightHop_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1421381,
+     "sha256": "ea0ba6b0a719534639bd973b6e8dc56f3b7363d24f603f0ae4377f57710b2ec3",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/RightHop/RightHop_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Monk_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1434736,
+     "sha256": "ff2837f1333bb67d76f4af0d23bbd841940c2a93c4f06bd727e6add6fd0b5aac",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Monk/Monk_ID.bvh"
+    },
+    {
+     "path": "100style_idle/WildArms_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1345500,
+     "sha256": "da991191228d63f2cef3b602bc7c02038791fe7e602bcdfe3cd3b4b477f1bd72",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/WildArms/WildArms_ID.bvh"
+    },
+    {
+     "path": "100style_idle/LeanRight_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1376877,
+     "sha256": "29e49848323527ce3e67edd4a80ce47da2bc3a38418008a991c6861a12dc7e80",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/LeanRight/LeanRight_ID.bvh"
+    },
+    {
+     "path": "100style_idle/HandsInPockets_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1478478,
+     "sha256": "27d182eac9439b5356dddc3f6d1a72eff3114ae4ea9eb3b5302f6826e2757b88",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/HandsInPockets/HandsInPockets_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Zombie_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1542804,
+     "sha256": "13cd5fa6315637422f861f05d2c926f392c8fd4f5c5276f62128f56c34159199",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Zombie/Zombie_ID.bvh"
+    },
+    {
+     "path": "100style_idle/RaisedLeftArm_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1435330,
+     "sha256": "f22b2acfd7a9665abc173a13b9344ffef76e365109edebf148ac0723af04e1d5",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/RaisedLeftArm/RaisedLeftArm_ID.bvh"
+    },
+    {
+     "path": "100style_idle/KarateChop_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1121375,
+     "sha256": "913c7b7a2f6885fd76f5b78c0ce278f6b15bed8617eab98e9bd0f78d140925ac",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/KarateChop/KarateChop_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Penguin_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1342097,
+     "sha256": "a1f7207466edeee91f023c22b510d4e4ca42bf609df8d0e2c90c59b4dfb81d02",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Penguin/Penguin_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Stiff_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1447654,
+     "sha256": "5144564c4aa4ea0b063b23ec2e6b17ec4b2d7f5d3fa19c5810724868ade4a308",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Stiff/Stiff_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Flapping_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1190990,
+     "sha256": "f4082c08dbe5598628aecd505d65877a20e0ded2d69d36ade8bc9bee2a6169f0",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Flapping/Flapping_ID.bvh"
+    },
+    {
+     "path": "100style_idle/DragLeftLeg_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1397909,
+     "sha256": "f92006c076506a76518cb7b28c38f7430147efcdf4332b41bc84d0d225b21b09",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/DragLeftLeg/DragLeftLeg_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Waving_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1154190,
+     "sha256": "7a3386f6269eb5ef78725f92748af23174c493f495655149b4fe44363f1b1101",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Waving/Waving_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Proud_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1096152,
+     "sha256": "9e29739d07c5b8d340011907099d11e298182de9280701d76e8497fd6826382b",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Proud/Proud_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Morris_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1274684,
+     "sha256": "28d9ef62fb1957699f885e0896bd0784942eaf41d789c8d88db285a74f0077be",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Morris/Morris_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Dinosaur_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1156307,
+     "sha256": "1185c5ff93df113f8c42095b56d3056ef7de193c5e4febc9d8d2853608487b4e",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Dinosaur/Dinosaur_ID.bvh"
+    },
+    {
+     "path": "100style_idle/DuckFoot_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1661358,
+     "sha256": "623c9e2ec7804e2293623d5390bd3428eebf55f2940d835197ec293fa9d4475c",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/DuckFoot/DuckFoot_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Balance_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1311954,
+     "sha256": "d7bd83f6626f03c684b2a60a6de9ff6feafc62ceea5a1809760e1dcd69783ac0",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Balance/Balance_ID.bvh"
+    },
+    {
+     "path": "100style_idle/GracefulArms_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1249404,
+     "sha256": "e0d3bd04f096f39eedd7320b28fe8121141b58b5d043e77f18e0364710d743df",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/GracefulArms/GracefulArms_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Old_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1924168,
+     "sha256": "78d62237a3c69f7b4907090e85ab5be6cec35e0234979510c3f3471673ed361f",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Old/Old_ID.bvh"
+    },
+    {
+     "path": "100style_idle/LookUp_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1367831,
+     "sha256": "99fbf9381d2eeabf7889d31b2ac14d7e9f3a2eb6bd5bb8e26b844d81d2c9c63d",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/LookUp/LookUp_ID.bvh"
+    },
+    {
+     "path": "100style_idle/LeanBack_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1179538,
+     "sha256": "c24395dcc55b59a7b92646b00c4e017972183545953d6a98ec0878564b7ed34e",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/LeanBack/LeanBack_ID.bvh"
+    },
+    {
+     "path": "100style_idle/WildLegs_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1284859,
+     "sha256": "95eaafd6a7139d1cc07ff45071a5f359999fee84533e79ab2f1b4cedd2ebf521",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/WildLegs/WildLegs_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Rushed_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1261431,
+     "sha256": "ed068f83d23818a04fab1b615b602b7ccdbc186ceb88be98b2f7cfd8695b7720",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Rushed/Rushed_ID.bvh"
+    },
+    {
+     "path": "100style_idle/HighKnees_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1049538,
+     "sha256": "922d9448d9ac5bd8ef39d3468888409d027f5ddb3de219eab81a18f821fd0240",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/HighKnees/HighKnees_ID.bvh"
+    },
+    {
+     "path": "100style_idle/LeftHop_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1129614,
+     "sha256": "02fd3fa7e5dc8de670cf22ce83bef17a76a3954cd7d59f3f79d59b477d25a23b",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/LeftHop/LeftHop_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Robot_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1344365,
+     "sha256": "a8f7c0109753c1dbad588cfc3dec6bd06146e659832eef661f77216f4a9ca849",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Robot/Robot_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Skip_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1037558,
+     "sha256": "95d4ced7929bd5ac5785bf204162c77c078ddde388922927da2feb82c58396d5",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Skip/Skip_ID.bvh"
+    },
+    {
+     "path": "100style_idle/CrowdAvoidance_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1180081,
+     "sha256": "a672dc3b5367f5e1cbd8f332d71cad4e762539f100bcb009bc66cd100c87743f",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/CrowdAvoidance/CrowdAvoidance_ID.bvh"
+    },
+    {
+     "path": "100style_idle/SlideFeet_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1506999,
+     "sha256": "c90e20ef49f71a5332a0fb99c61ccc3615c5bbc4ce495b5dd6544b6cf7fb33c0",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/SlideFeet/SlideFeet_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Neutral_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1465227,
+     "sha256": "71aead2e3246bdb47a5b839cb3e60e0574e9a1a046c071cc147e2922a35f259f",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Neutral/Neutral_ID.bvh"
+    },
+    {
+     "path": "100style_idle/ArmsAboveHead_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1408139,
+     "sha256": "e9b0bc1b45fe2b45ccbbf5cb1207826cb953184116aa78b4c02e496df8b535b8",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/ArmsAboveHead/ArmsAboveHead_ID.bvh"
+    },
+    {
+     "path": "100style_idle/TogetherStep_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1420397,
+     "sha256": "f2b1b2c90c569ae1b3445b2e0fa97721e82c797f04d586188ebafc1e7229b6aa",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/TogetherStep/TogetherStep_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Star_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1490295,
+     "sha256": "70d91ced1ec49a7460dc63d7d4a612386346dad344d2efb492b839af0c489943",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Star/Star_ID.bvh"
+    },
+    {
+     "path": "100style_idle/FairySteps_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1132449,
+     "sha256": "38bc6bce113c97762a25c817d2be59630a7c5d56fd2fca2ea03b705eaa41ef03",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/FairySteps/FairySteps_ID.bvh"
+    },
+    {
+     "path": "100style_idle/CrossOver_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1246121,
+     "sha256": "cbcd8fc5c351b2511549fa79454d8e8a599baf48ac01374940467acce02a241f",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/CrossOver/CrossOver_ID.bvh"
+    },
+    {
+     "path": "100style_idle/HandsBetweenLegs_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1133202,
+     "sha256": "51012556b735c450b4facd3641e5c842e589b6d4ab40550647ab1e3fc829eb03",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/HandsBetweenLegs/HandsBetweenLegs_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Angry_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1265792,
+     "sha256": "695db2d55a6af60e903afc9d797c92699e54b9c5cf98e74ab91bad704666f265",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Angry/Angry_ID.bvh"
+    },
+    {
+     "path": "100style_idle/BentForward_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1242064,
+     "sha256": "7db69e3307a9b2054be76931fb842b48c8693410ffbde76b5bbeeaddd31e5c97",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/BentForward/BentForward_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Lunge_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1120731,
+     "sha256": "9f7415f0beb6cb6b6f7cd3663738c9886184b9d93812d1f1046e757bdf8e1faa",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Lunge/Lunge_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Aeroplane_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1262991,
+     "sha256": "f8c8cc48fc5914a470359f7a53580d72882cc456b591085a299c9b2d42b15471",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Aeroplane/Aeroplane_ID.bvh"
+    },
+    {
+     "path": "100style_idle/ShieldedLeft_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1217882,
+     "sha256": "61ad8936711a0ee2395829883e7bd602ea54228f404915af62f4ee254f5b8cbf",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/ShieldedLeft/ShieldedLeft_ID.bvh"
+    },
+    {
+     "path": "100style_idle/BouncyLeft_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1117844,
+     "sha256": "a324b7c8c87cbaa6a126b5afcf97a356b223c8ecf1ca84ba8c83329693f317ad",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/BouncyLeft/BouncyLeft_ID.bvh"
+    },
+    {
+     "path": "100style_idle/FlickLegs_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1386178,
+     "sha256": "f2a92eb703d8a76aa2679d3667a4ba5a03aa9421675ca5dff8e700be19d464c9",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/FlickLegs/FlickLegs_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Sweep_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1540244,
+     "sha256": "258ebb005206801a18e403dbfe8e5a5e2759cc638c008948e7793da8f92be97b",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Sweep/Sweep_ID.bvh"
+    },
+    {
+     "path": "100style_idle/OnToesBentForward_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1277593,
+     "sha256": "9b5f32f760771f2a04a65f37725b2919b388aad8c720112d41f72f9b4450ef7f",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/OnToesBentForward/OnToesBentForward_ID.bvh"
+    },
+    {
+     "path": "100style_idle/ShieldedRight_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1286499,
+     "sha256": "e4e515b7c63a106ca9e6ce6676c3f2eb140b82876ee81fab0f148cd04c5eb271",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/ShieldedRight/ShieldedRight_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Swimming_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1149441,
+     "sha256": "2b866e87133331357e6bf4fd3509040ab1addbf9ff4e2602c75d02c52b6d110d",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Swimming/Swimming_ID.bvh"
+    },
+    {
+     "path": "100style_idle/LimpRight_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1208127,
+     "sha256": "95efea298607cc36b54b584fedd5baf19cb6eabdf1aa9727c224bfedc90ba7d2",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/LimpRight/LimpRight_ID.bvh"
+    },
+    {
+     "path": "100style_idle/BouncyRight_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1068979,
+     "sha256": "84afb65ed83fe9766443c77f28fb7adf81d0a8b07b35113d3d68ee6223862b28",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/BouncyRight/BouncyRight_ID.bvh"
+    },
+    {
+     "path": "100style_idle/PendulumHands_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1330422,
+     "sha256": "17be5cc2387f024145ec1376efb989f73d1dea80620fc898993bac5163d09c53",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/PendulumHands/PendulumHands_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Chicken_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1139020,
+     "sha256": "329bb333ad6ea35fcc32a86973166771b19a463a9ca8a159f933876ea109f20e",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Chicken/Chicken_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Punch_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1239820,
+     "sha256": "c0b5c3bc75b55d1da716fbc19f42b8135aed1e746639c96778ae1b21dfa14265",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Punch/Punch_ID.bvh"
+    },
+    {
+     "path": "100style_idle/WalkingStickLeft_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1519384,
+     "sha256": "0cce06d4436941e3da2f7d8ca62c5a6d133d4d96d23760f17069fff21b9871f7",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/WalkingStickLeft/WalkingStickLeft_ID.bvh"
+    },
+    {
+     "path": "100style_idle/RaisedRightArm_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1480924,
+     "sha256": "82da4e09cc794d11a5a4bfcd71a7356cf0dc22a9b81f64e261475a97f58c3e6d",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/RaisedRightArm/RaisedRightArm_ID.bvh"
+    },
+    {
+     "path": "100style_idle/OnHeels_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1597362,
+     "sha256": "44887ed76105b0384ca3c62057462d162de3e0d6c8ae34c641e14a55bfd2d132",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/OnHeels/OnHeels_ID.bvh"
+    },
+    {
+     "path": "100style_idle/StartStop_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1301843,
+     "sha256": "716893aeefb3b2df68f4e4aa0e2c9cbc5f90a085fde3c34bd708df113553be92",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/StartStop/StartStop_ID.bvh"
+    },
+    {
+     "path": "100style_idle/InTheDark_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1447695,
+     "sha256": "38f6a17e14fefa3ef417697e1a30ddab3c259478ee8a482b7c51f60ab3e7444e",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/InTheDark/InTheDark_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Rocket_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1222015,
+     "sha256": "f2835c4a7a5ead1a58d12cf3268a5f3ae69b66cfad5c82a41c2334fd3749e704",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Rocket/Rocket_ID.bvh"
+    },
+    {
+     "path": "100style_idle/March_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1263441,
+     "sha256": "bfa0b7d4e7e105c549c8bb53962cf4e131d3a3a625b1af8da9a4456925c7e04a",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/March/March_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Swat_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1285208,
+     "sha256": "33dbd31b42a0b592b843b8f96f3f0c4d0c78850fb6678066096f92b6e9165af9",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Swat/Swat_ID.bvh"
+    },
+    {
+     "path": "100style_idle/LegsApart_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1563091,
+     "sha256": "4f9de596fac7633303a7d2d60dd7b24e544951a04dde227a2044900b8d541aca",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/LegsApart/LegsApart_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Drunk_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1372540,
+     "sha256": "228fc268d3fb933749a96c9510a4d685d608e4636650e8573fff42ceb73d01dc",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Drunk/Drunk_ID.bvh"
+    },
+    {
+     "path": "100style_idle/SpinClock_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1314966,
+     "sha256": "c56b3702c4856b697940eb48c9fca5b2fe5827df694752824f72aae92bbf3a84",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/SpinClock/SpinClock_ID.bvh"
+    },
+    {
+     "path": "100style_idle/SwingArmsRound_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1360084,
+     "sha256": "c965708ceeac1791342eb0a7b229b677981054f4632fb5fc8e364a50174d069d",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/SwingArmsRound/SwingArmsRound_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Followed_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1241001,
+     "sha256": "763fe5ab62fba598a552032a5133a3c286a1fe3d3983a3532a4c583d44966b1d",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Followed/Followed_ID.bvh"
+    },
+    {
+     "path": "100style_idle/BeatChest_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1580050,
+     "sha256": "6ecb9c1a9010875d0628d487cd4eb3ba83bf9caa6b3f8ed26b1ebc49d47963cc",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/BeatChest/BeatChest_ID.bvh"
+    },
+    {
+     "path": "100style_idle/OnPhoneRight_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1473332,
+     "sha256": "44077214d85ae555d6365daf16f836ff7eea548329d1f0ef587e579793199fc5",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/OnPhoneRight/OnPhoneRight_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Depressed_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1625730,
+     "sha256": "b0ed9a0eada80df18424fdb5b9eea676cf3033a0b4910420ad4021c29f62d7f9",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Depressed/Depressed_ID.bvh"
+    },
+    {
+     "path": "100style_idle/OnPhoneLeft_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1288970,
+     "sha256": "d8dc50e5d8681b23c32d78ec7a59aee0e74cdd8399a9add3872b198885fb7840",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/OnPhoneLeft/OnPhoneLeft_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Quail_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1364131,
+     "sha256": "920cc633d68c3e8067e1fca5366c16328a1fa46c545058be9f4be3ca13240be4",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Quail/Quail_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Crouched_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1155703,
+     "sha256": "aa03c9671f38ca05e1073e8b15f961d3c4672f3e4e9ef21748dca1dabfa95e95",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Crouched/Crouched_ID.bvh"
+    },
+    {
+     "path": "100style_idle/ArmsFolded_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1289676,
+     "sha256": "94d32c7200b6359fec0be3118b67fd36b836917a36980f59cdd31052950bb296",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/ArmsFolded/ArmsFolded_ID.bvh"
+    },
+    {
+     "path": "100style_idle/WideLegs_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1474976,
+     "sha256": "865c90edba5f1a2c4f3aee21cfdde2e88067fe02e2c62c45056c9a73fd747a55",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/WideLegs/WideLegs_ID.bvh"
+    },
+    {
+     "path": "100style_idle/DragRightLeg_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1432723,
+     "sha256": "6acaaf4e799285e473f8cff8bd9fcf2789bf76fbc9631f1ff95eb05c8586173d",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/DragRightLeg/DragRightLeg_ID.bvh"
+    },
+    {
+     "path": "100style_idle/SwingShoulders_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1761754,
+     "sha256": "96de23533708ae196f5173314ed9600b6b0d6c360a9e8b4719cfc50ee2b7ef6b",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/SwingShoulders/SwingShoulders_ID.bvh"
+    },
+    {
+     "path": "100style_idle/SpinAntiClock_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1293547,
+     "sha256": "ce6b98d70c43b403ffe521e0b88e2c9a0a536c65a1e8ae93ddaa58f0029a561e",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/SpinAntiClock/SpinAntiClock_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Teapot_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1223652,
+     "sha256": "df0d78d9a5080dd5e2d4ed4eb20d555a8332363da8a9973cc63591a7c15c7fc4",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Teapot/Teapot_ID.bvh"
+    },
+    {
+     "path": "100style_idle/WalkingStickRight_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1616232,
+     "sha256": "ef907730ef906fdd540f6379144257fb6d6f64b9d711b2960a30a37efec56c85",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/WalkingStickRight/WalkingStickRight_ID.bvh"
+    },
+    {
+     "path": "100style_idle/Roadrunner_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1179478,
+     "sha256": "b7644c724e27f1d2c1ee9f0bb5cdb5e12c960c95dc961ccbda473c4a4ef765ee",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/Roadrunner/Roadrunner_ID.bvh"
+    },
+    {
+     "path": "100style_idle/WhirlArms_ID.bvh",
+     "url": "https://zenodo.org/api/records/8127870/files/100STYLE.zip/content",
+     "bytes": 1223078,
+     "sha256": "564f0396622f8f82dfdfcf4e37677bb8f190e599cfa3b9e6c20f1aa689d94093",
+     "what": "idle clip of one actor in this style, Xsens, 60 fps",
+     "zip_member": "100STYLE/WhirlArms/WhirlArms_ID.bvh"
+    }
+   ]
+  },
+  {
+   "id": "oslo_standstill",
+   "kind": "mocap",
+   "source": "Oslo Standstill Database: Championship of Standstill 2012 and 2018, Sverm 2011 (fourMs Lab, University of Oslo)",
+   "source_page": "https://zenodo.org/records/21986172 ; https://zenodo.org/records/21986369 ; https://zenodo.org/records/22045683",
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Jensenius, Zelechowska, Gonzalez-Sanchez: Championship of Standstill 2012 / 2018; Jensenius & Bjerkestrand: Sverm 2011. fourMs Lab, University of Oslo (CC BY 4.0)",
+   "folder": "oslo_standstill",
+   "fetched": "2026-12-23",
+   "total_bytes": 732635367,
+   "files": [
+    {
+     "path": "oslo_standstill/2012/nmD.tsv",
+     "url": "https://zenodo.org/api/records/21986172/files/Standstill2012.zip/content",
+     "bytes": 11086010,
+     "sha256": "5b00ca6e6daa86de18759cebe64de8bcac7d7a70095b00a1dc4051e9d05c3d99",
+     "what": "head marker per person, 100 Hz, mm, 6 min told to stand still",
+     "zip_member": "Standstill2012/mocap_data/nmD.tsv"
+    },
+    {
+     "path": "oslo_standstill/2012/nmF.tsv",
+     "url": "https://zenodo.org/api/records/21986172/files/Standstill2012.zip/content",
+     "bytes": 6462319,
+     "sha256": "1597580e5d0943bd2e9c4c0d22e5a2a8bf6276c71c4698e35636ec7c1807a3a6",
+     "what": "head marker per person, 100 Hz, mm, 6 min told to stand still",
+     "zip_member": "Standstill2012/mocap_data/nmF.tsv"
+    },
+    {
+     "path": "oslo_standstill/2012/nmB.tsv",
+     "url": "https://zenodo.org/api/records/21986172/files/Standstill2012.zip/content",
+     "bytes": 10159896,
+     "sha256": "8d09fe80a851d7a82adb7d08137180c82b9f4a1f3af11bd501f32dc0728e74f6",
+     "what": "head marker per person, 100 Hz, mm, 6 min told to stand still",
+     "zip_member": "Standstill2012/mocap_data/nmB.tsv"
+    },
+    {
+     "path": "oslo_standstill/2012/nmE.tsv",
+     "url": "https://zenodo.org/api/records/21986172/files/Standstill2012.zip/content",
+     "bytes": 8449410,
+     "sha256": "96cf95f9eb56b8e7af857564fd5f908a90f2f3022822cba6f9c8356ea4bb4c4b",
+     "what": "head marker per person, 100 Hz, mm, 6 min told to stand still",
+     "zip_member": "Standstill2012/mocap_data/nmE.tsv"
+    },
+    {
+     "path": "oslo_standstill/2012/nmG.tsv",
+     "url": "https://zenodo.org/api/records/21986172/files/Standstill2012.zip/content",
+     "bytes": 11263056,
+     "sha256": "aec6f09b5ef51d61a7f23c47f44d901d52f7c49f344c9a5daf055a10736a606e",
+     "what": "head marker per person, 100 Hz, mm, 6 min told to stand still",
+     "zip_member": "Standstill2012/mocap_data/nmG.tsv"
+    },
+    {
+     "path": "oslo_standstill/2012/nmH.tsv",
+     "url": "https://zenodo.org/api/records/21986172/files/Standstill2012.zip/content",
+     "bytes": 10375820,
+     "sha256": "4c1fa3fdf5d54e1443914c7cf0eb18046627e8d2240c9a022506b33c06a3a7c3",
+     "what": "head marker per person, 100 Hz, mm, 6 min told to stand still",
+     "zip_member": "Standstill2012/mocap_data/nmH.tsv"
+    },
+    {
+     "path": "oslo_standstill/2012/nmA.tsv",
+     "url": "https://zenodo.org/api/records/21986172/files/Standstill2012.zip/content",
+     "bytes": 8432197,
+     "sha256": "9483b0360a19623530f9bcad0d623174590233285eb8afbc7909d32da681a213",
+     "what": "head marker per person, 100 Hz, mm, 6 min told to stand still",
+     "zip_member": "Standstill2012/mocap_data/nmA.tsv"
+    },
+    {
+     "path": "oslo_standstill/2012/nmP.tsv",
+     "url": "https://zenodo.org/api/records/21986172/files/Standstill2012.zip/content",
+     "bytes": 20201387,
+     "sha256": "a2949bb9748f675216fea40bf30c0aa35862fa4eced83d19d174d34e24da25a8",
+     "what": "head marker per person, 100 Hz, mm, 6 min told to stand still",
+     "zip_member": "Standstill2012/mocap_data/nmP.tsv"
+    },
+    {
+     "path": "oslo_standstill/2012/nmC.tsv",
+     "url": "https://zenodo.org/api/records/21986172/files/Standstill2012.zip/content",
+     "bytes": 12185956,
+     "sha256": "ff191946cddfbfc62ea5d40bf22ddd93f17276a9aa298ded2fa9c1597be8c42c",
+     "what": "head marker per person, 100 Hz, mm, 6 min told to stand still",
+     "zip_member": "Standstill2012/mocap_data/nmC.tsv"
+    },
+    {
+     "path": "oslo_standstill/2018/participant_marker_key.tsv",
+     "url": "https://zenodo.org/api/records/21986369/files/Standstill2018.zip/content",
+     "bytes": 3578,
+     "sha256": "41f212470b4ba2ea3860213f3ca19d5cde95c3a0166d7944b260ff77b613d135",
+     "what": "head marker per person, 200 Hz, mm, 500 s told to stand still",
+     "zip_member": "Standstill2018/demographics/participant_marker_key.tsv"
+    },
+    {
+     "path": "oslo_standstill/2018/segments.tsv",
+     "url": "https://zenodo.org/api/records/21986369/files/Standstill2018.zip/content",
+     "bytes": 5710,
+     "sha256": "28706a7a030a4e4f203732abff8a4f1f292b09dd6a7d59110bff73e8052bcff2",
+     "what": "head marker per person, 200 Hz, mm, 500 s told to stand still",
+     "zip_member": "Standstill2018/sound_data/segments.tsv"
+    },
+    {
+     "path": "oslo_standstill/2018/B0001.tsv",
+     "url": "https://zenodo.org/api/records/21986369/files/Standstill2018.zip/content",
+     "bytes": 39974220,
+     "sha256": "129b7d9eee1779c63d2b772ba9a8b342c975318d027323adc973813f1e433914",
+     "what": "head marker per person, 200 Hz, mm, 500 s told to stand still",
+     "zip_member": "Standstill2018/mocap_data/B0001.tsv"
+    },
+    {
+     "path": "oslo_standstill/2018/H0001.tsv",
+     "url": "https://zenodo.org/api/records/21986369/files/Standstill2018.zip/content",
+     "bytes": 21645804,
+     "sha256": "95d420fd01acc2aff3d88e3d5c1a015a74e8ca3ddf594d1c01817d8cf939e354",
+     "what": "head marker per person, 200 Hz, mm, 500 s told to stand still",
+     "zip_member": "Standstill2018/mocap_data/H0001.tsv"
+    },
+    {
+     "path": "oslo_standstill/2018/C0001.tsv",
+     "url": "https://zenodo.org/api/records/21986369/files/Standstill2018.zip/content",
+     "bytes": 23922086,
+     "sha256": "c9c82d564a0e63a1c177b175cdc79e47ef5b2eb2dc6e9a1c49dd53cff176bc25",
+     "what": "head marker per person, 200 Hz, mm, 500 s told to stand still",
+     "zip_member": "Standstill2018/mocap_data/C0001.tsv"
+    },
+    {
+     "path": "oslo_standstill/2018/K0001.tsv",
+     "url": "https://zenodo.org/api/records/21986369/files/Standstill2018.zip/content",
+     "bytes": 18900340,
+     "sha256": "269eecd45f32e3e6ee274cb22d0092f9d92730c808edfc87bde0bdffe27095d5",
+     "what": "head marker per person, 200 Hz, mm, 500 s told to stand still",
+     "zip_member": "Standstill2018/mocap_data/K0001.tsv"
+    },
+    {
+     "path": "oslo_standstill/2018/D0001.tsv",
+     "url": "https://zenodo.org/api/records/21986369/files/Standstill2018.zip/content",
+     "bytes": 21615743,
+     "sha256": "3553fbf967f7cc2285c41ea4c7caf0490708532077a4ec1847a194f900f9ca81",
+     "what": "head marker per person, 200 Hz, mm, 500 s told to stand still",
+     "zip_member": "Standstill2018/mocap_data/D0001.tsv"
+    },
+    {
+     "path": "oslo_standstill/2018/L0001.tsv",
+     "url": "https://zenodo.org/api/records/21986369/files/Standstill2018.zip/content",
+     "bytes": 40059528,
+     "sha256": "0001ae14e72b46d862baf0cb5a8e58d37016ea74a61e7a40184e8fc7d3572351",
+     "what": "head marker per person, 200 Hz, mm, 500 s told to stand still",
+     "zip_member": "Standstill2018/mocap_data/L0001.tsv"
+    },
+    {
+     "path": "oslo_standstill/2018/M0001.tsv",
+     "url": "https://zenodo.org/api/records/21986369/files/Standstill2018.zip/content",
+     "bytes": 21272510,
+     "sha256": "21c07467ae32d8cf8e4b146c2345c08ff9ab79312950f75b6b6e7556cac7be00",
+     "what": "head marker per person, 200 Hz, mm, 500 s told to stand still",
+     "zip_member": "Standstill2018/mocap_data/M0001.tsv"
+    },
+    {
+     "path": "oslo_standstill/2018/A0001.tsv",
+     "url": "https://zenodo.org/api/records/21986369/files/Standstill2018.zip/content",
+     "bytes": 40106100,
+     "sha256": "8247b990e3532f8e06a2746de5ae65dc00fbc6e2c5bc72d2f86c2a57c4b55016",
+     "what": "head marker per person, 200 Hz, mm, 500 s told to stand still",
+     "zip_member": "Standstill2018/mocap_data/A0001.tsv"
+    },
+    {
+     "path": "oslo_standstill/2018/I0001.tsv",
+     "url": "https://zenodo.org/api/records/21986369/files/Standstill2018.zip/content",
+     "bytes": 18576332,
+     "sha256": "7a5d3b005116de0ebae5ee32bbbddd11ec361378d7fd3adb1e7bd9a0701884dc",
+     "what": "head marker per person, 200 Hz, mm, 500 s told to stand still",
+     "zip_member": "Standstill2018/mocap_data/I0001.tsv"
+    },
+    {
+     "path": "oslo_standstill/2018/F0001.tsv",
+     "url": "https://zenodo.org/api/records/21986369/files/Standstill2018.zip/content",
+     "bytes": 29116727,
+     "sha256": "097c500fc0b36e9b274b1122f15653124fcc6a619e1ac5a2b1b5789678920b2d",
+     "what": "head marker per person, 200 Hz, mm, 500 s told to stand still",
+     "zip_member": "Standstill2018/mocap_data/F0001.tsv"
+    },
+    {
+     "path": "oslo_standstill/2018/J0001.tsv",
+     "url": "https://zenodo.org/api/records/21986369/files/Standstill2018.zip/content",
+     "bytes": 26378911,
+     "sha256": "8778d3fb8baeff8ad97c7d337965c40fb42ce0f01ce8f09b0f05db55d531393d",
+     "what": "head marker per person, 200 Hz, mm, 500 s told to stand still",
+     "zip_member": "Standstill2018/mocap_data/J0001.tsv"
+    },
+    {
+     "path": "oslo_standstill/2018/E0001.tsv",
+     "url": "https://zenodo.org/api/records/21986369/files/Standstill2018.zip/content",
+     "bytes": 40003354,
+     "sha256": "c3a7976c02ebe79922aae8513df2a4bde19b09a39ca0b1c96f168e95da8cef0f",
+     "what": "head marker per person, 200 Hz, mm, 500 s told to stand still",
+     "zip_member": "Standstill2018/mocap_data/E0001.tsv"
+    },
+    {
+     "path": "oslo_standstill/2018/G0001.tsv",
+     "url": "https://zenodo.org/api/records/21986369/files/Standstill2018.zip/content",
+     "bytes": 21528871,
+     "sha256": "267bfa8fdc2c72e5819f96fb98fe35e50277b4e5b91dee7987bf1e49ae489283",
+     "what": "head marker per person, 200 Hz, mm, 500 s told to stand still",
+     "zip_member": "Standstill2018/mocap_data/G0001.tsv"
+    },
+    {
+     "path": "oslo_standstill/sverm2011/sverm2011_09_hode_sagital0002.tsv",
+     "url": "https://zenodo.org/api/records/22045683/files/Sverm2011.zip/content",
+     "bytes": 24482478,
+     "sha256": "8f6ccd139fa4d10d8dde8e9857118275f8d0cef37776f689dfb4296b5ab2ca21",
+     "what": "two people, up to 19 markers each, 100 Hz, mm, 10 min standstill or slow exercises",
+     "zip_member": "Sverm2011/mocap_data/sverm2011_09_hode_sagital0002.tsv"
+    },
+    {
+     "path": "oslo_standstill/sverm2011/sverm2011_01_stille0002.tsv",
+     "url": "https://zenodo.org/api/records/22045683/files/Sverm2011.zip/content",
+     "bytes": 7609678,
+     "sha256": "6015a50a9436ef7141acac7fe391cdc78e8bb68122d8453ba3bccfefd67e3218",
+     "what": "two people, up to 19 markers each, 100 Hz, mm, 10 min standstill or slow exercises",
+     "zip_member": "Sverm2011/mocap_data/sverm2011_01_stille0002.tsv"
+    },
+    {
+     "path": "oslo_standstill/sverm2011/sverm2011_02_ro0001.tsv",
+     "url": "https://zenodo.org/api/records/22045683/files/Sverm2011.zip/content",
+     "bytes": 14499704,
+     "sha256": "f808e03faec1ffe3b9e73e0143195b54bc623e43ce3169e64219ab7e815d799e",
+     "what": "two people, up to 19 markers each, 100 Hz, mm, 10 min standstill or slow exercises",
+     "zip_member": "Sverm2011/mocap_data/sverm2011_02_ro0001.tsv"
+    },
+    {
+     "path": "oslo_standstill/sverm2011/sverm2011_15_pust.tsv",
+     "url": "https://zenodo.org/api/records/22045683/files/Sverm2011.zip/content",
+     "bytes": 28907865,
+     "sha256": "1bccdabc8c24bad2c8dafedfca4953a3f50b9818e482ab36721cb7849437878c",
+     "what": "two people, up to 19 markers each, 100 Hz, mm, 10 min standstill or slow exercises",
+     "zip_member": "Sverm2011/mocap_data/sverm2011_15_pust.tsv"
+    },
+    {
+     "path": "oslo_standstill/sverm2011/sverm2011_11_hode_rotasjon0001.tsv",
+     "url": "https://zenodo.org/api/records/22045683/files/Sverm2011.zip/content",
+     "bytes": 25588621,
+     "sha256": "e440e55d33cb2ce54863548fe5a9b86085bc45eb4c19f3a3e4cb75fba501fe53",
+     "what": "two people, up to 19 markers each, 100 Hz, mm, 10 min standstill or slow exercises",
+     "zip_member": "Sverm2011/mocap_data/sverm2011_11_hode_rotasjon0001.tsv"
+    },
+    {
+     "path": "oslo_standstill/sverm2011/sverm2011_07_rotasjon0001.tsv",
+     "url": "https://zenodo.org/api/records/22045683/files/Sverm2011.zip/content",
+     "bytes": 22750661,
+     "sha256": "05230237bae2b5fc3b8c29a04489d78d63be194d34c3c4d66424b12701f308cf",
+     "what": "two people, up to 19 markers each, 100 Hz, mm, 10 min standstill or slow exercises",
+     "zip_member": "Sverm2011/mocap_data/sverm2011_07_rotasjon0001.tsv"
+    },
+    {
+     "path": "oslo_standstill/sverm2011/sverm2011_12_stillstand.tsv",
+     "url": "https://zenodo.org/api/records/22045683/files/Sverm2011.zip/content",
+     "bytes": 27285099,
+     "sha256": "327e715d7cb04801d93d9c85850f91652e632cd36be3dd8814e4bf4eaf3358c2",
+     "what": "two people, up to 19 markers each, 100 Hz, mm, 10 min standstill or slow exercises",
+     "zip_member": "Sverm2011/mocap_data/sverm2011_12_stillstand.tsv"
+    },
+    {
+     "path": "oslo_standstill/sverm2011/sverm2011_13_ro.tsv",
+     "url": "https://zenodo.org/api/records/22045683/files/Sverm2011.zip/content",
+     "bytes": 28219352,
+     "sha256": "3cf5ab4d7312e7143afb0a02b4820e72edfde5ca151ba8fec45bb221e4dba8af",
+     "what": "two people, up to 19 markers each, 100 Hz, mm, 10 min standstill or slow exercises",
+     "zip_member": "Sverm2011/mocap_data/sverm2011_13_ro.tsv"
+    },
+    {
+     "path": "oslo_standstill/sverm2011/sverm2011_03_rygg0001.tsv",
+     "url": "https://zenodo.org/api/records/22045683/files/Sverm2011.zip/content",
+     "bytes": 12810011,
+     "sha256": "232877a7d29f296e655140525c3c87dc14d3464484dd3cff028ae2032be5c33b",
+     "what": "two people, up to 19 markers each, 100 Hz, mm, 10 min standstill or slow exercises",
+     "zip_member": "Sverm2011/mocap_data/sverm2011_03_rygg0001.tsv"
+    },
+    {
+     "path": "oslo_standstill/sverm2011/sverm2011_08_knebøy0001.tsv",
+     "url": "https://zenodo.org/api/records/22045683/files/Sverm2011.zip/content",
+     "bytes": 25478831,
+     "sha256": "386305709788977fb962f518a301ece810fe55651c3ec4f5d6e99561b21a144f",
+     "what": "two people, up to 19 markers each, 100 Hz, mm, 10 min standstill or slow exercises",
+     "zip_member": "Sverm2011/mocap_data/sverm2011_08_knebøy0001.tsv"
+    },
+    {
+     "path": "oslo_standstill/sverm2011/sverm2011_14_intern_bevegelse.tsv",
+     "url": "https://zenodo.org/api/records/22045683/files/Sverm2011.zip/content",
+     "bytes": 29346298,
+     "sha256": "ff31c7dc9347580c728c28e9e06a93057fe8afd4031234379ceb6409faa0aa5c",
+     "what": "two people, up to 19 markers each, 100 Hz, mm, 10 min standstill or slow exercises",
+     "zip_member": "Sverm2011/mocap_data/sverm2011_14_intern_bevegelse.tsv"
+    },
+    {
+     "path": "oslo_standstill/sverm2011/sverm2011_10_hode_pendel0001.tsv",
+     "url": "https://zenodo.org/api/records/22045683/files/Sverm2011.zip/content",
+     "bytes": 23901188,
+     "sha256": "644e905c6c9c13b021661c1021b9332304534b44f62d6cfbcf7f890dad3df6bf",
+     "what": "two people, up to 19 markers each, 100 Hz, mm, 10 min standstill or slow exercises",
+     "zip_member": "Sverm2011/mocap_data/sverm2011_10_hode_pendel0001.tsv"
+    },
+    {
+     "path": "oslo_standstill/sverm2011/metadata_tables_dictionary.tsv",
+     "url": "https://zenodo.org/api/records/22045683/files/Sverm2011.zip/content",
+     "bytes": 5877,
+     "sha256": "adf4f3473d4e705e0a08a382484d16e3862cd9a6a0d81d638e0dcf00db77f035",
+     "what": "two people, up to 19 markers each, 100 Hz, mm, 10 min standstill or slow exercises",
+     "zip_member": "Sverm2011/metadata/metadata_tables_dictionary.tsv"
+    },
+    {
+     "path": "oslo_standstill/sverm2011/participants.tsv",
+     "url": "https://zenodo.org/api/records/22045683/files/Sverm2011.zip/content",
+     "bytes": 207,
+     "sha256": "c91b4df928326210b16af8f82dbef4f8cc01f92fd891a10501f667be0ecf7347",
+     "what": "two people, up to 19 markers each, 100 Hz, mm, 10 min standstill or slow exercises",
+     "zip_member": "Sverm2011/metadata/participants.tsv"
+    },
+    {
+     "path": "oslo_standstill/sverm2011/mocap_data_dictionary.tsv",
+     "url": "https://zenodo.org/api/records/22045683/files/Sverm2011.zip/content",
+     "bytes": 1575,
+     "sha256": "70752b8260e1a9f709c706de3d1bc401d894b27987b492475a38cbf29f4b73f0",
+     "what": "two people, up to 19 markers each, 100 Hz, mm, 10 min standstill or slow exercises",
+     "zip_member": "Sverm2011/metadata/mocap_data_dictionary.tsv"
+    },
+    {
+     "path": "oslo_standstill/sverm2011/analysis_windows_dictionary.tsv",
+     "url": "https://zenodo.org/api/records/22045683/files/Sverm2011.zip/content",
+     "bytes": 2089,
+     "sha256": "2f629106b0e773d5f6882e34a65b6eec5ac834b6577520f425f5b4ac1ebda76d",
+     "what": "two people, up to 19 markers each, 100 Hz, mm, 10 min standstill or slow exercises",
+     "zip_member": "Sverm2011/metadata/analysis_windows_dictionary.tsv"
+    },
+    {
+     "path": "oslo_standstill/sverm2011/sensor_provenance.tsv",
+     "url": "https://zenodo.org/api/records/22045683/files/Sverm2011.zip/content",
+     "bytes": 2528,
+     "sha256": "4a3eec6778c457f51c24c49cfd670e8b7168de26865d8aa703c81b6d50ea26c9",
+     "what": "two people, up to 19 markers each, 100 Hz, mm, 10 min standstill or slow exercises",
+     "zip_member": "Sverm2011/metadata/sensor_provenance.tsv"
+    },
+    {
+     "path": "oslo_standstill/sverm2011/trajectory_parts.tsv",
+     "url": "https://zenodo.org/api/records/22045683/files/Sverm2011.zip/content",
+     "bytes": 13323,
+     "sha256": "55b09b4cbeea510367937ce2de85e84680f050157784c91ea8a2f8610922d26d",
+     "what": "two people, up to 19 markers each, 100 Hz, mm, 10 min standstill or slow exercises",
+     "zip_member": "Sverm2011/metadata/trajectory_parts.tsv"
+    },
+    {
+     "path": "oslo_standstill/sverm2011/analysis_windows.tsv",
+     "url": "https://zenodo.org/api/records/22045683/files/Sverm2011.zip/content",
+     "bytes": 922,
+     "sha256": "65897f40cd3f586f597708a25237a321aeb462cba9a05d10c266c3f3ce4fc0ba",
+     "what": "two people, up to 19 markers each, 100 Hz, mm, 10 min standstill or slow exercises",
+     "zip_member": "Sverm2011/metadata/analysis_windows.tsv"
+    },
+    {
+     "path": "oslo_standstill/sverm2011/sensor_provenance_dictionary.tsv",
+     "url": "https://zenodo.org/api/records/22045683/files/Sverm2011.zip/content",
+     "bytes": 622,
+     "sha256": "9bc5fce392033bcacba3aeecebf5ca74ee158745b9993083d719cb43175030e6",
+     "what": "two people, up to 19 markers each, 100 Hz, mm, 10 min standstill or slow exercises",
+     "zip_member": "Sverm2011/metadata/sensor_provenance_dictionary.tsv"
+    },
+    {
+     "path": "oslo_standstill/sverm2011/recordings.tsv",
+     "url": "https://zenodo.org/api/records/22045683/files/Sverm2011.zip/content",
+     "bytes": 2573,
+     "sha256": "7cd61997449a1e8d8b1689dbbe035a46fc864eacd1d73bec39a6a57f0928d70f",
+     "what": "two people, up to 19 markers each, 100 Hz, mm, 10 min standstill or slow exercises",
+     "zip_member": "Sverm2011/metadata/recordings.tsv"
+    }
+   ]
+  },
+  {
+   "id": "hagio_breath",
+   "kind": "mocap",
+   "source": "Hagio, Obata & Nakazawa 2019, Dryad",
+   "source_page": "https://doi.org/10.5061/dryad.15b00t8 ; https://zenodo.org/records/5013552",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "attribution": "none required; cite: Hagio K, Obata H, Nakazawa K. Effects of breathing movement on the reduction of postural sway during postural-cognitive dual tasking",
+   "folder": "hagio_breath",
+   "fetched": "2026-12-23",
+   "total_bytes": 36403200,
+   "files": [
+    {
+     "path": "hagio_breath/breath/Breath_S01_MAStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "5186e4045ff224fd9f5517e44a6105ec2f7845c2ae0c373c67735af0b134ef48",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S01_MAStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S01_MAStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "f14ce7a272543cb6f454802f5f29a00d2da04004760574d6f0363b2ef2a642ec",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S01_MAStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S01_MAStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "c1acc6cdaa69e97ac2687e20af017bea4034b3b39407538a4aeeaf8f22709014",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S01_MAStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S01_QStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "0eecbe70924dc56de7f292880aef9654dcc4fac8d0af51aa90eb771b26db4d3d",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S01_QStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S01_QStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "b27635392e230962017ac44fc84f71e83440670d7e298160ef5da5bf8ee1a7c1",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S01_QStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S01_QStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "6df194b554b18580693d14fbd955cff64bbe1d2916339bb0110d8a6081d7af8f",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S01_QStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S02_MAStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "20faa0ee95156e6f610367fded7ccbb038795e22841777965b6bdb4ef9df7fcf",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S02_MAStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S02_MAStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "a703ef7ed571d2b262c8ae8069f98cfe2850f1d921035a961d2f567fa86dfbb0",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S02_MAStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S02_MAStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "d25ac37b1217e84be959cc899ae00b65d55852fedf7e09020ed0ffd6582abecc",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S02_MAStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S02_QStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "c7786cd46512f21458b82bd95410bc1be67eda84e47bba5dd42da55173685543",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S02_QStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S02_QStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "4961f49c0a104baee39effa2d45e6c900165750a0624d09defd79b192273e328",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S02_QStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S02_QStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "9393d4ccff3a6f1f065e5878eb519b0dbe3e4c3c8aa5dd48dc313f947bfb37ef",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S02_QStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S03_MAStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "f2ee05d3dc08678e9b6392ad6c5d5a1938ee951aec7fc165597209af30933ca0",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S03_MAStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S03_MAStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "4ce2a45a23dc1bb0f573eec27c97e6f7747a17311adf42cc2d7f70189ebdadfd",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S03_MAStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S03_MAStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "544b7d065f3869128c5efc4067a510fc35ea789eae044426abb5f12909ce50c7",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S03_MAStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S03_QStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "9cb8474480c0033a12b27e10ba755c4500bc2d3ca1c01a79adcd4af9cf4837b2",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S03_QStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S03_QStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "45830435279990af2aca395e2629be00c245a72699b7c89c9604eac13a750daf",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S03_QStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S03_QStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "37e57e218a9f99a28f36db8843948e4de37d66d4cb685c1886a7ba1405bed7e0",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S03_QStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S04_MAStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "46b48ccdcf232ee676eacd308768228cbcddc6329cbd45fe42f700338e41bd32",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S04_MAStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S04_MAStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "61021db87e5939e7d9d06115c12e85280e4c559cbc5349f4746697eef734cb0f",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S04_MAStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S04_MAStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "7b7bc47d4558e866d77dd0095da2bcc8dd3c43d0689ec1b90cfa9363b45cf895",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S04_MAStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S04_QStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "85d29d4b531cf145ced9f3333952063f104d841386f04f6cbad260deb1f0dc0d",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S04_QStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S04_QStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "d5c2ff4dfd36ec60ade3820a3f70c03934536667945fb94c9698277bf4a22f17",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S04_QStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S04_QStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "795ec108a646fbffa4ebeaf8a579debe7b2576bc7c8df839b3eada1ddb10f213",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S04_QStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S05_MAStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "a3a08d77be308242d062c88e6809363ae4b61fd4a975f7ce6a78a1b64b5c4c76",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S05_MAStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S05_MAStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "3ee110ca2912c5503e88810107f63ad70a8a6df5f7554265aec6c02f390ff441",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S05_MAStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S05_MAStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "a75d74bbfb08490ef7102621b5d8a5f706d769eec869c42f8860d679be77fffd",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S05_MAStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S05_QStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "d117acb84e9cb5bcc06098c0059efb352bb276dc15f50f34cf705e875d4dd9b9",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S05_QStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S05_QStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "6fd7ca03ef9c1801a46a534e3269de9b7ee904b51ee2dac7b1cc384ece1297c2",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S05_QStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S05_QStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "a1e680814e911bcb3fe3badda3bb941508303bf66daabb4380c2038ba25de79d",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S05_QStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S06_MAStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "28984bceed3b2b65b643ae1559b74b44c5f0a13ffda86f61271c8bafb07cbae3",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S06_MAStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S06_MAStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "9e98e2f68cb6973dc34f72de19562dc9dcdb9f6d0809301f262559f1a651d9ba",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S06_MAStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S06_MAStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "509618843eb0ab0d3e69e83b9bb6ee7156803f964dc3ba059f55074b78fe0c09",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S06_MAStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S06_QStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "e4f769efd2dad03752980a668e291f8a3d17aab4c3e450b6cb0605506e695d43",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S06_QStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S06_QStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "6f38104c7b359424bab02c14d38a4abca3ba0c8e6a10d90f36628be79ac64bd9",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S06_QStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S06_QStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "2c8a5e5384d3429d70f47ce7c020fa396c6220a36e83cb3a34af13608cd44c85",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S06_QStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S07_MAStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "0d4de2ba70034ccbf10ed5c4663e14b3a6f72ef27684682b976ee0c4d5b3fc08",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S07_MAStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S07_MAStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "0579cea45af231dad4afd67970b8146d95d857014edbde59159abf4e84a62fa4",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S07_MAStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S07_MAStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "ce6e93692bdf576a89f2cc79090c2a5d68e2d32ff56637de863d49baa0aaa00d",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S07_MAStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S07_QStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "8414a11b1e517cfee345148f5083aa0e57a95d177606473a58a1975e3d91367b",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S07_QStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S07_QStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "bc66980581c31ca68522ec8c811d932ba1391c670728a3db49ff52997075e5ab",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S07_QStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S07_QStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "3949b1a32142851a2f694816a4dbe7a899bfd50ecc309f186a3d4ac3623db7d4",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S07_QStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S08_MAStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "07f5f10ff2b60e1c29883ba751b6052221dba9a808ea149fff7fb8e3e01cb977",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S08_MAStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S08_MAStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "8e89faeb2ece34161859eef0e9a6ba215cefaa0a4542e3a633edcfb17e38953b",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S08_MAStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S08_MAStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "a7fe400afe6a8931f7460657eca7ea16040cc14bde3ca5fa8b40c2c251e7e6c1",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S08_MAStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S08_QStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "3ecbc55e4ce9b65e390a75be0454bea61e3b61061a200e668a0e1920110dc596",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S08_QStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S08_QStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "2ce4c9368fff847947f6cc11ff7bdb1083f122a685791ed91c5fa065e627fe4b",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S08_QStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S08_QStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "a3e3a8645dcdba0765b1a9e9e1a825e5588e1d8ff55055b0c5c557a1d5c6a0e6",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S08_QStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S09_MAStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "233d1a48824b8f156495baa836c56f16af706417e986c318a4dbd6b7ce8c2cc1",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S09_MAStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S09_MAStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "688fd7b835ed310f1962a105342e9e3799d402c12bea24b1770e63fb37e88526",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S09_MAStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S09_MAStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "9fcb2877f156c7cfcd412739e6f5f9f09a33c8788a543565aa240f42a20730c8",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S09_MAStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S09_QStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "7342b29ac7709f430d39b07ada0a0639b7ab3951df14553a51cd6a22456fd593",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S09_QStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S09_QStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "963f4bdcdfb88c4558009909e0e6ceb651f522d12628b2aef90debb97858fe5d",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S09_QStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S09_QStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "45d8015c1f9abad14ed137cfa556783cf50eac8328324c5f180174ea71b8cec3",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S09_QStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S10_MAStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "1c44280f97d0e4620b0277da6cd2bd4085273ee789af94a46740670ef1ba7e2d",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S10_MAStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S10_MAStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "af5061c0afa32a12b98ebdf4784187af9d7c352fb237d927ac229055b96f1462",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S10_MAStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S10_MAStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "8e0d6fc2d300b93512d708a43461d4c9337bb1396c136dc6cc11ca3c45cc2678",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S10_MAStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S10_QStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "dd9ece4300c63c0be4e18931d9109a3919be51308b27042432b40d870d179b7e",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S10_QStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S10_QStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "d57e62ef4bb1a28c70dbefb155e6427095dab0fe489ae95fd09e62b99bdd06f2",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S10_QStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S10_QStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "fe4b023244dcaaa99977f5b7bafce302352be033038524d2945b820ea6609786",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S10_QStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S11_MAStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "cd8a5d94d892bbc7bd508209149f67c5977bd4a5f57a67b6da9740aec8caba8c",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S11_MAStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S11_MAStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "a5b4b94e3cb36da56638ef51b4a1dae6fae9ae1a7b367646f3080888568aab5d",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S11_MAStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S11_MAStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "a669188179c4024ebb0329ad78b3d50f933232b1e784748538ecfdced08ecf2c",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S11_MAStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S11_QStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "af85867d3d026c1326bc230798fb7a824be8a64c9a8772ea6d0783849a453d79",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S11_QStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S11_QStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "d926985871c3451f369d2608e7ac95ce719dc92e3a31aa567ecd74aff60607e2",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S11_QStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S11_QStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "7c8b30541147229180489bd16af24e3951b77b4338e747e34fe3f2e61482115f",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S11_QStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S12_MAStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "d206639d65b6fc1f01e7b868474e5403032e9ccb1c2c6ad5fd9ececf68f8d4f6",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S12_MAStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S12_MAStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "f026a23fffbc1fe568a1c4e87ad5bfd42f823b4dd26874ea6967ba8ae11c97a1",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S12_MAStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S12_MAStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "63789d64fe29d838374e222be165e8850ecb0e6f3d9e771d34eeb454e849e4df",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S12_MAStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S12_QStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "76c8e1287785fa264cb3ddaccd4e8af0ffdb99dd2cc29ac0c59b746656b78733",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S12_QStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S12_QStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "a09d56a0c772e7821fa3996f8f380db9e4b0c255bc0af4fa7289b76269e65376",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S12_QStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S12_QStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "a933defd7dc637191fa243f69afab82c2cc6b4c5126101146462c1d2c99f1afb",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S12_QStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S13_MAStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "2f01a826b8b31bc951645845bb5086bb24e03f7a73e75a318eb112802d090f81",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S13_MAStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S13_MAStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "ff9f7f1667ef4520e7d3fa39c96bcec1300589eebaed492bdbfdf528d05e65e1",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S13_MAStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S13_MAStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "4e9bb980df25ad96ec779406850f8087cd3c2e7f7d25cb08a720e19365af5b23",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S13_MAStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S13_QStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "e49fe8bccab82b119cd3788078b701c3f69d03edb1da0d052048b808ab98ea74",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S13_QStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S13_QStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "20f87e52ce2a131ecd21fff87fddab5d2247c20d8090913b1729fe86a148a74d",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S13_QStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S13_QStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "924ef4ef6397b00395172bf3d75eb30c9b9f816667c75390ba9185fe4ca85010",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S13_QStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S14_MAStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "2eb60c1ef7c250f7d83f576b271b6c1f60fb79fcfb4699b3a6359d7cde09cb4a",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S14_MAStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S14_MAStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "4685e9d0dc42089fb346a65d08e0036fb3ee1d58090b312b81426f6566145b6a",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S14_MAStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S14_MAStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "00b2b8c8abf61a0889877f9bdad95590c242a058127f14e278415af1d6a93a07",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S14_MAStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S14_QStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "70e6e33b109916118dde4b849a9c8a5df0db0e79b2cc45078aa7a07e8ee3dbee",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S14_QStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S14_QStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "95708251c73759c3039415343ea851afa4e33ea1ccf4771079367a5b91d23d6c",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S14_QStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S14_QStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "663ccc823ac9b62b8150b1f150ccf386b698c7ba4944ada99bc3f9b6121a132a",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S14_QStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S15_MAStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "b629d0e2cb742e6fd35a33a6001543c1ef0f8f64b440487b3a8909331576fa2b",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S15_MAStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S15_MAStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "ffcdeb387ffd9ea595a4b0b1ddd08459cd88e932ed21d1ccdc70f8270421bc7e",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S15_MAStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S15_MAStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "bd67bf6afa4cecd812a79a672f2a4a919a7bae293f4d6fb6b81097092368e3f6",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S15_MAStT03.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S15_QStT01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "adaa9f407142f77a3257752654d76a83b6609b70cea170a8a0f8a73b54759fb9",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S15_QStT01.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S15_QStT02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "76732246d6c7f9dbc55f7b733301c82a51881d2605573555e390fc0be9642151",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S15_QStT02.xls"
+    },
+    {
+     "path": "hagio_breath/breath/Breath_S15_QStT03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Breath_data.zip/content",
+     "bytes": 147968,
+     "sha256": "cec5fa61c4d99928a8614e17f1118b1afa4ea9f3b1e4722c68b17f4106843220",
+     "what": "breathing movement (chest markers) in quiet standing and with mental arithmetic",
+     "zip_member": "Breath_data/Breath_S15_QStT03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S01_MASt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "6b0826632e296def4694e880f00a0dd06e24dda09266fae5f0eca40072a70fc0",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S01_MASt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S01_MASt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "8439f7f29898461124dffc874e87d3d94d38f0ad23b582747435342cf2a9589e",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S01_MASt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S01_MASt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "9f93fcf447b44d465f866105eaf7829fbb9d7a72eb5d1a07dd07b32a9e8097eb",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S01_MASt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S01_QSt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "4e21ceba1535e59f88668cf0594f1855b1b4282bbce53a9590303751d2886b2d",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S01_QSt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S01_QSt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "1dd3e8106f3be118eb36f81ffbb11cf103c86c2dc75015dc0a55d461bcf80ab8",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S01_QSt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S01_QSt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "152d1b325b26c84f150cfd7d5a3e91890777f453c27c972f8e6b14c7576dc4f7",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S01_QSt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S02_MASt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "0582f13cdf805d2e3ae4db15cf7fecf2197a1313c0666b48f93d9bb76d86571a",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S02_MASt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S02_MASt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "5f297c6afcc2da2f66fc8813ec35be62b1982d98b61faa71e843e0cfd0058bb1",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S02_MASt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S02_MASt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "ffc4f1bdc7f3a208c7dc206f9d2d375c763cd6abfe788dffc742b0fb295fb490",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S02_MASt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S02_QSt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "98626d035ceb85884018bd1bb5f485a7a3136724ff35047722b15c52e0f99a94",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S02_QSt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S02_QSt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "272e940a7c38bafe563f22542736ef6db48282640c50e2041560584a55882670",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S02_QSt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S02_QSt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "f12a401c22c3d70a3b4e30176cdd0e18b8d455f8cb1e3a482033eb765d7e6970",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S02_QSt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S03_MASt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "f558397e09ed8bc4587e51bb92c77fdbbf862c391b16ec4d11eb166bf4c7ea81",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S03_MASt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S03_MASt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "af3ae1af538450041e6f512aaa4bb8f2afe55d8b4fc3a4e2a7ca26541f4e2008",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S03_MASt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S03_MASt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "2380810bec94e17ae299a2bd3083478b612454771cbf30af985151c71d5c1aeb",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S03_MASt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S03_QSt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "3763bdf111b092e6647d0dd9b1ab615ce52746598949df68e6e09aeed99e5917",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S03_QSt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S03_QSt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "c0fda998e97e600432c4433265f4f0f631bbbbe7755d3503665fb67eaf178374",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S03_QSt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S03_QSt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "de7d5d55ccbf0766e2803b4bb8c0b0daf54a1c5bf502dcefe0cdbb97dca39907",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S03_QSt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S04_MASt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "5fe72cd6a945c294b5e479731c3b5ff46a08caf30227635af569157fadfef92b",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S04_MASt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S04_MASt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "ab2ebb959bd1e67df9fbd3c9c9adef396de74b39581ce3d0b873312abb7bd425",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S04_MASt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S04_MASt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "f2cb7270ef748ae9d347499109d19566f68b93215385f7b4f003d738d743a92f",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S04_MASt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S04_QSt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "3441cd3649078542e6ec08004ec33fc0a5928dfd0161f441360a7e75dbcb622f",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S04_QSt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S04_QSt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "5695ac03e04a2825541ab60f76e476a451213126c03fca94896c2f9fad68ae9a",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S04_QSt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S04_QSt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "cdf69a8e5c8d5effa6ed729d6591199f9bcd77c4621fa25e29bb685643cdc4d0",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S04_QSt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S05_MASt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "1ad7df781c99cf3cf7a0131dd9a37af7deba7832584bbbef7a69934610604837",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S05_MASt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S05_MASt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "b278877ee0c4a09d1eee85297d1dff73d22b10865ec0b55bcd0353eb4bfcbad0",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S05_MASt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S05_MASt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "9d475bb795fc1a6dcbad350ea288b7153cc10543ce371ccbbfdf9b503e2eb442",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S05_MASt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S05_QSt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "ea6ba78eabe3a7e80304b84bc495409837f4cbf5d5f5a25773f9100d697add83",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S05_QSt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S05_QSt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "2e23d34b52099cbfe7fbca32250a998a729498bbfda12426e3ad1cd63abd9548",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S05_QSt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S05_QSt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "220efcac0e2837ecb4df6e74da557ebddb9adcd78f9141689b69cdc2843e0a3b",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_data_S01-05/Angle_S05_QSt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S06_MASt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "8964d736b9fbe33776d2826b1af0d3571cbc9757cc191517f299122eb839269d",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S06_MASt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S06_MASt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "18a5f0a7b516025b96ba87e5d3960f4bea4c5233db9c734ae8eb90e53861fc1d",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S06_MASt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S06_MASt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "ea79650d50343b71072051f27f475b5c6d5593ecd3af36ff174c2f4b71f32512",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S06_MASt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S06_QSt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "c7ce0d531b33bb90aeb23234ece8e416af573ef440445578c62f50d53bd96675",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S06_QSt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S06_QSt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "955ca74fcbbb25daf325bbf5c88f6b3088dab9624eed6aaf93527fb11677c9ec",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S06_QSt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S06_QSt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "6fda77e891397cb5af9e1b21d192138b8f96f6a1b34149b4515b379f4a5b7037",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S06_QSt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S07_MASt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "a4d66d84994bd53c6d5e6941880450580c396b5326a4a9738007f64ef042d2a3",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S07_MASt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S07_MASt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "4671b0cd8cd2e9127efc52d6f69a791c63c38c226bb4390d6e25d0694c7542bb",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S07_MASt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S07_MASt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "e8dce17b3ee562d5d0edba6bb6934fa6f6f340bf0df3b6d50bc231ded4061a9c",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S07_MASt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S07_QSt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "9e6944e843980e83e5c4d6de95f489700de064cddecc76e26c4c1ef1dd239a27",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S07_QSt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S07_QSt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "d2bc36527196def226962176e40009adb46e100899edde4970cbb10a990100f6",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S07_QSt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S07_QSt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "f48b1d5e0d2a22ac7cf79d9a86ab21c6ab318225ca1e6c662ef753fd55a3cd6b",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S07_QSt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S08_MASt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "fa4c94a8239aa19383776c969e7d8ea9d648fa7d8e266f188293ff718870bcb4",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S08_MASt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S08_MASt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "f1811d154a80c21b13df9664429f224a3ce5a065d6e8fee49602b1727640a824",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S08_MASt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S08_MASt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "8a46dcdd35c2db7e882d36990adf1afb5a2701f6c828ce2fae9ca0e9130936bf",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S08_MASt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S08_QSt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "e8525e31abfd7b54cb5ac1235967c01e64ba803c9d1c66927c0a66ce2aabdb73",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S08_QSt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S08_QSt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "6dc87490bb24c83baebd948805aafe27472baf5127dfbc6aacd4732f6c944b8b",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S08_QSt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S08_QSt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "2b2c6ee0057859766831802782a3cfcb167814692e372ec7f5ae0905af8b96b3",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S08_QSt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S09_MASt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "b593f391f7acaa268f9c7aa26e81227820c22de593d97bf4ba9fe472a78d45b7",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S09_MASt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S09_MASt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "1b5102f7490fa8c1d35ea1a8cdff520132c613fb30c3ad70a2761f70ded7217a",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S09_MASt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S09_MASt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "b13943fd6c055052df4e2388dbe47552476f5820b19fc01fea49c3b2c5f67052",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S09_MASt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S09_QSt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "d8a36d87dc39f60b9b3afa3f567e6b970ba45af9ca6894f6363ff8e35c0c4cd5",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S09_QSt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S09_QSt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "ca9caf44b2590463488cf0f75a709cdd3198db532ab91bec2bd0941ec55d5147",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S09_QSt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S09_QSt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "6b1415eb64411200c159e49fc0f2723bc0718fd56e007dcbd4e0467a63318482",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S09_QSt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S10_MASt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "bc8c5777870ba9adc0394bbfbc878974e3e70c60afe340082f0338eed89eae06",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S10_MASt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S10_MASt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "26ac76cb6a11e169a68c05ed0bcc5411dc4522d1ce03ed472f21805af7ab255d",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S10_MASt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S10_MASt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "6762941743356b89434d94a33f52518d194e694c0171aa07f540993131921563",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S10_MASt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S10_QSt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "9e118970b992a0f6fe2d781e6b8c5a585d31307729f2db850c913dfb714f9c0f",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S10_QSt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S10_QSt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "b7b35e1dd7999d7438016ec184e1a891072bf4251d19a74f4fcbb4eeb0541967",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S10_QSt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S10_QSt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "cfdf60e138bd7339e8df596199bc9e498f79551b73ac8b7b248a443e4b588dd0",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S10_QSt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S11_MASt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "ad264c811d9d7dd21ffd200360a051e9b373a0f33d91b877bfe3fde47bd7a304",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S11_MASt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S11_MASt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "15bba1313ac340f80111063d0629b6b2650f1b54d17201f3650158119ece407d",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S11_MASt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S11_MASt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "87c3ac5269af3066c9a672f91ad44cf7df5c0dc0a9f2967c02ed50ec145de198",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S11_MASt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S11_QSt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "140c7c30119d608816bb7c7aa264d56675903270b6be08b9937c1ce6eb05dbc6",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S11_QSt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S11_QSt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "4f978b6d54889d9fe26c9341a3045741ae79173294eb0ade62e244ca0a281c59",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S11_QSt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S11_QSt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "da9fe2a0961e4becaec08bca89d9473b0953a73b76ae5bb379122d9228ac8b1d",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S11_QSt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S12_MASt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "b6699609c1bc9a5768991991c138cf5836e0bfb4238a04e8a9e30e01c5ac7b65",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S12_MASt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S12_MASt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "f242acd51d6ef3ed25df03ef58730a5375d77bf97470072a6231ad43c83b6228",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S12_MASt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S12_MASt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "c7051162e3f60e4d5ec9f424488e782d904aefb82608a1a4031e97b8ff83a182",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S12_MASt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S12_QSt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "43d31f0dc579eb3bb03e407d4270703ccb71a962a75aec57c4cadf6509961dec",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S12_QSt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S12_QSt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "e3b458ec99ac0d13262963d8f0bfea0432cc4c83b292b762dc132682496d977c",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S12_QSt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S12_QSt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "b5046bc29adf726d9950a8e6680ff6bb2c8f821d778baa5baba1d6ad2be621ad",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S12_QSt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S13_MASt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "c23384ed25bfa1fe023b5a8382b1f98fc55295d396a362ac179c10771c8ea296",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S13_MASt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S13_MASt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "8ae8dfc001ce0a8c4991ccab153f57204c2da0d00cacbf5ae5a2c627beb1196d",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S13_MASt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S13_MASt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "b7055bf105b9d3fc792eafce1d032b58cbb848367f6296cf321efcd532124360",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S13_MASt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S13_QSt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "7487ca102295e062054f8744b1cae97f36853873519850ad3d40d33aa3f06986",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S13_QSt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S13_QSt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "991b8cf407967ac5beb03e6d608935bcc29649789d08e73d1078b55da201b368",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S13_QSt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S13_QSt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "3cecc5db9aed45deabe40cabc31bbf21ec74ad00a0ff2f0cec461ef126ba0188",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S13_QSt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S14_MASt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "4f1bbd9d86a2a62d74d65ccb48aa1616604759eb796bcf81fc8c6ded96efe51a",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S14_MASt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S14_MASt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "991c42d96a60993948241925a80f93bc22aed747dee0225fc361316fce1b6244",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S14_MASt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S14_MASt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "960d4b80e4e37c806b96881bb15f35ba1d3efec654317365c140ad185955147a",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S14_MASt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S14_QSt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "9f407aa50875158d1e68e4def04e7f430bd133dc73fe98d93b8a855c3a7da730",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S14_QSt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S14_QSt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "8a1887080114edc49c649a04e120a0159e3aee64292d14667db9d957cfd0cabf",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S14_QSt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S14_QSt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "23dbb32809e2d3e443b51fa0aaf017defd75a736b2714f0f86cae9d692395908",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S14_QSt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S15_MASt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "4c7f80c989f111a5b35a0ef8e715ad9f5099f182ba49635e49e5a165e75a87cc",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S15_MASt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S15_MASt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "b98ab85c458b090b70fb10fd8771ece3ef1556ccd06532cf87f1fad71d1db54e",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S15_MASt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S15_MASt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "11e7ff88b4d3e7b19bd7a39ed835592deb359c82ff558d474aa9799ed2dfd256",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S15_MASt_T03.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S15_QSt_T01.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "6f42c624a0e3f3ed4b943e0a90f53b8dcfaed1d8d74be97514150eeb8685191b",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S15_QSt_T01.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S15_QSt_T02.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "ee2e67a4143733b8737ebe0a4bafb0c9c62674c3c6323e4c0288735c6415548e",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S15_QSt_T02.xls"
+    },
+    {
+     "path": "hagio_breath/angle/Angle_S15_QSt_T03.xls",
+     "url": "https://zenodo.org/api/records/5013552/files/Angle_data.zip/content",
+     "bytes": 256512,
+     "sha256": "6b83160aae14166a8b6f5ea6b37e57403f7b43aeeb90fa3f7ac4f8dc376bd8e6",
+     "what": "ankle, knee and hip angles",
+     "zip_member": "Angle_data/Angle_S15_QSt_T03.xls"
+    }
+   ]
+  }
+ ],
+ "generated": "2026-12-23 20:00:56",
+ "total_bytes": 1386722335
+}
