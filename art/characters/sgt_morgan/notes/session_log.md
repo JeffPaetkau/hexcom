@@ -33,8 +33,11 @@ Jeff: "way better. Getting into actually usable territory." What he asked for:
   Now each side's strip stops where its hair does. Tested on a copy (`cache/r10head/nape`); `cache/scanhead/tex` and head.blend still hold
   the version with wedges until `finish.py` and `head_scan.py` are run again. A thin hard line remains at the hairline. Not yet rendered.
 - **Left arm**: elbow wider, like the drawing; shirt, carrier and armour rebuilt for it (pose agent).
-- **Not checked yet**: a full still with every rebuilt part. still_21 was stopped to free the card for the game export. still_20 has the
-  new head and arm with the old scarf fit.
+- **still_21** (21:52) is the first full still with every rebuilt part and the nape fix in head.blend. On a 1 px grid over the drawing, read by
+  eye: brows, eyes, nose, mouth, ears and jaw width within about 2 px; the chin 2 to 3 px (about 5 mm) short, left as it is for now. Light
+  against the drawing: chin 1.3 to 1.6 times, forehead 1.05 to 1.25, neck 0.6 to 0.8. The back of the head has not been rendered in Cycles.
+- **Speed in Godot**, read with the PC quiet: 28 fps at 1920x1080 in the hero view, all of it GPU. The game opens full-screen at 3840x2160, not
+  measured. Being cut now, with `--film` planned to keep the full look for recordings.
 - **In Godot** (agents, not committed yet): he stands and moves by layers in `game/scripts/motion/Standing.cs`, no clip; free mocap was used
   only for measured numbers. The final soldier, the engine head and an honest frame rate are still to come.
 
