@@ -27,6 +27,11 @@ Accepted state of the game folder: `cache/godot/good_10` (local only; to go back
   taking up again when he walks: `cache/godot/gear/patch/` (this PC only), pictures in `renders/standing/gear/`.
 - **Likeness, a fresh eye** (drawing, still_22 and game side by side): the bones match, but "brother", not the same man. In order: hair (in the game it
   reads as curls), lashes that clump black, an arched mouth, neck and scarf, no frown creases, patchy stubble. Round 3 of the head works on it.
+- **A trial waits for Jeff's choice, not installed** (made before dawn on copies): round 3 of the head (`scripts/parts/scanhead_c/`, straighter hair, clear
+  eyes, flat mouth, frown creases), then a scarf that stands open and a slimmer near side of the neck (`neck_c.py`, `shirt_scarf_c.py`, `.md`, `round4_c/`),
+  and softer sharpening of the enlarged picture (`FsrSharpness` 1.5, `FSR_SOFT` in the trial's launcher; takes the worms out of the clipped hair).
+  Open it: `cache/round4_c/run_round4.cmd` (this PC only). Pictures `renders/head_engine/round4/`, film `renders/standing/morgan_standing_new_head.mp4`.
+  If chosen: head, neck, scarf and throat shade go in together, and the sharpening goes into `HangarSet.cs`.
 - **Mocap** was used only for measured numbers. If CC BY recordings ever drive him directly they need a credit (`scripts/anim/mocap_sources.json`).
 
 ## 2026-12-23 (evening): Jeff's review of still_19, and the 24-hour run

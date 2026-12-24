@@ -1,0 +1,169 @@
+{
+ "long": {
+  "shader": "hair.gdshader",
+  "params": {
+   "min_px": 1.7,
+   "spec": 1.0,
+   "density": 2.1,
+   "root_dark": 0.45,
+   "brown": 0.6,
+   "rim_tint": 1.0,
+   "gain": 1.6,
+   "deep": 0.1,
+   "through": 0.35,
+   "far_gain": 1.03,
+   "far_spec": 0.6,
+   "far_flat": 0.35
+  }
+ },
+ "short": {
+  "shader": "hair.gdshader",
+  "params": {
+   "spec": 0.25,
+   "density": 0.8,
+   "gain": 2.8,
+   "min_px": 0.5,
+   "rim_tint": 1.0,
+   "brown": 0.8,
+   "calm": 1.0,
+   "root_dark": 0.8,
+   "tint": [
+    0.88,
+    1.0,
+    1.14
+   ],
+   "through": 0.0,
+   "far_gain": 0.6,
+   "far_spec": 0.3
+  }
+ },
+ "fuzz": {
+  "shader": "hair_shadowed.gdshader",
+  "params": {
+   "scatter": 1.0,
+   "gain": 1.3,
+   "spec": 0.25,
+   "min_px": 0.5,
+   "brown": 0.6,
+   "rim_tint": 1.0,
+   "through": 0.2,
+   "far_gain": 0.7,
+   "far_spec": 0.0
+  }
+ },
+ "lash": {
+  "shader": "hair.gdshader",
+  "params": {
+   "min_px": 0.4,
+   "scatter": 0.3,
+   "spec": 0.5,
+   "width": 0.8,
+   "far_spec": 0.0,
+   "through": 0.2,
+   "brown": 0.5,
+   "far_gain": 0.8,
+   "far_cut": 0.5
+  }
+ },
+ "eye_R": {
+  "shader": "eye.gdshader",
+  "textures": {
+   "iris_map": "iris.png",
+   "white_map": "white.png",
+   "seen_map": "eye_seen_R.f32"
+  },
+  "params": {
+   "iris_tint": [
+    1.12,
+    1.14,
+    1.4
+   ]
+  }
+ },
+ "eye_L": {
+  "shader": "eye.gdshader",
+  "textures": {
+   "iris_map": "iris.png",
+   "white_map": "white.png",
+   "seen_map": "eye_seen_L.f32"
+  },
+  "params": {
+   "iris_tint": [
+    1.12,
+    1.14,
+    1.4
+   ]
+  }
+ },
+ "tear": {
+  "shader": "tear.gdshader",
+  "params": {}
+ },
+ "face": {
+  "shader": "skin.gdshader",
+  "textures": {
+   "albedo_map": "face_base.png",
+   "normal_map": "face_normal.png",
+   "gloss_map": "face_gloss.png",
+   "vis0": "face_vis0.png",
+   "vis1": "face_vis1.png"
+  },
+  "params": {
+   "gain": [
+    1.6,
+    1.54,
+    1.55
+   ],
+   "hair_gain": 1.33
+  }
+ },
+ "neck": {
+  "shader": "skin.gdshader",
+  "textures": {
+   "albedo_map": "neck_base.png",
+   "normal_map": "neck_normal.png",
+   "gloss_map": "neck_gloss.png",
+   "vis0": "neck_vis0.png",
+   "vis1": "neck_vis1.png"
+  },
+  "params": {
+   "gain": [
+    1.6,
+    1.54,
+    1.55
+   ]
+  }
+ },
+ "mouth": {
+  "shader": "mouth.gdshader",
+  "params": {
+   "colour": [
+    0.075,
+    0.018,
+    0.015
+   ]
+  }
+ },
+ "gums": {
+  "shader": "mouth.gdshader",
+  "params": {
+   "colour": [
+    0.26,
+    0.075,
+    0.065
+   ]
+  }
+ },
+ "teeth": {
+  "shader": "mouth.gdshader",
+  "params": {
+   "colour": [
+    0.5,
+    0.43,
+    0.33
+   ],
+   "rough": 0.3,
+   "lit": 0.07
+  }
+ }
+}
