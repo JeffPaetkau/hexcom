@@ -438,3 +438,31 @@ Still wrong: the folds are a little too smooth and long; the drawn ones break an
 
 Still wrong: the skin in the armpits stands up to 42 mm through the shell where the raised arm folds it (40 before; hidden); the sleeve's stitching
 still shows more than its folds above the guard.
+
+## 23. 2026-12-24: the scarf again, for the live soldier (`shirt_scarf.py`)
+
+The review of the Godot soldier: a stiff open hoop standing off his neck, smeared dark folds. New scarf, everything else in the shirt untouched
+(shell and waist vertex for vertex the same). The shirt before it: `cache/parts/shirt_before_scarf.blend`.
+
+**What to run.** `shirt.py` calls `shirt_scarf.build()` at its end, so a rebuilt shirt always has this scarf (tried in full; same result to the vertex).
+When only the head's neck or the straps change: `"$SGT_BLENDER" -b --python scripts/parts/shirt_scarf.py` (a minute). Both fit it to
+`cache/parts/head.blend`; another head: `--head head_b`, or `SGT_HEAD_PART=head_b` for shirt.py. **shirt.blend of 01:07 is fitted to `head_b` (00:58)**, the
+slimmer neck; on the head.blend of Dec 23 it is tight. `shirt.json` says which head. Without a head or carrier cache the old scarf stays, and it says so.
+
+- **Shape**: a tube folded over at the top, fitted to the *visible* head skin (his body's own neck is wider there but is not in the game), a 15-19 mm
+  roll at the edge, belly down to the plate. Folds are modelled first: `LINES` traced from the drawing (the long diagonal from the pinch at his
+  right up behind his left jaw, the crease under it, the fall from the pinch), `ROUND` invented for the sides and back.
+- **Then let go** for 24 frames as thick cloth (`settle`), of which only the fine creases and a little of the sinking are kept (`FINE`, `SAG`). A free
+  simulation of a tube with 40 % spare cloth gave crepe paper and took 7 minutes; do not go back there. The same input gives the same scarf.
+- **Weights**: the edge turns with neck01/02/03 (0.25/0.60/0.15, `NECK`) as one ring, 0.9 of it, fading to nothing 72 % of the way down; the foot is on
+  the spine and collar bones. A rule in `godot/table.py` SKIN that gives neck02 and neck03 to neck01 undoes this.
+- **Turned as the game turns it** (0.12/0.29/0.50/1), head on chest 40 degrees left and right, 15 up and down: no skin through the outer cloth. The
+  inner layer goes up to 3.5 mm into the jaw or neck, out of sight. 62 degrees left (40 past the hero pose): the jaw sinks 18 mm into the edge.
+- **Gap** 5-20 mm below the edge in the hero pose, on `head_b`: 4-11 mm at the back and left, 6-14 front, 5-16 right.
+- **Paint** (`shirt_mat.knit`): dark olive-brown #2c261f; V stitches 2.6 x 2.1 mm that wander and felt over in patches; attribute `hollow` (how much sky the
+  scarf's own folds take from a point, `hollows()`) goes near black with soft edges; ridges rubbed a little paler. Wobble at the scale of a
+  stitch turned the knit into fur, and noisy wear into dried mud: keep both low.
+- Against the drawing in Cycles: front 1.1-1.2 x (1.8 before), his left 0.5-0.6 x, his right 0.2 x: shadow there, left to the lamps.
+
+Still wrong: the drawn collar stands up more at his left and off more at his right; in profile the front still juts a little over the plate; seen
+very close the stitches look slightly like scales; the bake and the game have not been tried.

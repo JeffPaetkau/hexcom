@@ -62,6 +62,7 @@ public static class HangarSet
             var floor = name.StartsWith("Set_floor") || name.StartsWith("Set.floor");
             mesh.Layers = floor ? SetLayer | FigureLayer | FloorLayer : SetLayer;
             if (name is "Set_floor" or "Set.floor") Polish(mesh, data);
+            else if (floor) Seams(mesh);
         }
 
         if (HangarRear.Exists && !OS.GetCmdlineUserArgs().Contains("--no-rear")) HangarRear.Build(parent, set);
@@ -98,6 +99,7 @@ public static class HangarSet
         if (!arguments.Contains("--shot") && !arguments.Contains("--view") && !OS.GetCmdlineArgs().Contains("--write-movie")) Cover(parent);
 
         var camera = data.GetProperty("camera");
+        HangarRear.LightUnseen(set, Vector(camera.GetProperty("godot_position")));
         return (new HeroCamera(Vector(camera.GetProperty("godot_position")),
             camera.GetProperty("pitch_up_deg").GetSingle(), camera.GetProperty("vertical_fov_deg").GetSingle()), figureLamps);
     }
@@ -152,6 +154,18 @@ public static class HangarSet
             if (floor.GetActiveMaterial(i) is not BaseMaterial3D material) continue;
             material.Roughness = look.GetProperty("roughness").GetSingle();
             material.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
+            ContactShadow.TakeOn(material);
+        }
+    }
+
+    /// <summary>The joints and drains in the floor take his boots' contact shadow as the concrete does; copies, since the racks wear the same steel.</summary>
+    private static void Seams(MeshInstance3D mesh)
+    {
+        for (var i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+        {
+            if (mesh.GetActiveMaterial(i)?.Duplicate() is not BaseMaterial3D material) continue;
+            ContactShadow.TakeOn(material);
+            mesh.SetSurfaceOverrideMaterial(i, material);
         }
     }
 
@@ -198,8 +212,9 @@ public static class HangarSet
     /// Godot redraws a lamp's shadow only when something moves on a layer the lamp lights. The sheen lamps light the floor alone, so without the
     /// floor's layer on the stand-in the reflection stayed where his boots had first stood.
     /// </remarks>
-    public static void PlaceFigure(Node figure)
+    public static void PlaceFigure(Node3D figure)
     {
+        if (!OS.GetCmdlineUserArgs().Contains("--no-contact")) ContactShadow.Add(figure, FloorLayer);
         foreach (var mesh in figure.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
         {
             var name = mesh.Name.ToString();

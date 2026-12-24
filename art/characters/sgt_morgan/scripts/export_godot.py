@@ -8,7 +8,8 @@
   ... --dry         everything but the install; with SGT_GODOT_OUT set, in a folder of its own
   ... --no-godot    stop before the engine's import         --rollback put the previous export back
 
-cache/parts/<part>.blend -> scripts/godot/part.py (decimate; cull and unwrap; bake) -> cache/godot/parts -> figure.py (morgan.glb,
+cache/parts/<part>.blend -> scripts/godot/part.py (decimate; cull and unwrap; bake) -> cache/godot/parts -> layout.py, finish.py (the last touch on the
+textures; again whenever finish.py changed) -> figure.py (morgan.glb,
 rifle.glb) and materials.py (textures, .tres, import settings) -> game/characters/morgan -> Godot --import.
 A part is redone when its cache, its line in table.py or part.py changed; the log of each step is cache/godot/log/<part>.log.
 What was in the game folder is kept in cache/godot/previous until the next export. Notes: export_godot.md.
@@ -18,7 +19,7 @@ import argparse, concurrent.futures as cf, glob, hashlib, json, os, shutil, subp
 SCRIPTS = os.path.dirname(os.path.abspath(__file__)); PROJECT = os.path.dirname(SCRIPTS)
 sys.path[:0] = [SCRIPTS, os.path.join(SCRIPTS, "godot")]
 from lib import env  # noqa: E402
-import materials  # noqa: E402
+import finish, materials  # noqa: E402
 from table import PARTS, OUT  # noqa: E402
 
 GAME = os.path.normpath(os.path.join(PROJECT, "..", "..", "..", "game")); DEST = os.path.join(GAME, "characters", "morgan")
@@ -114,10 +115,20 @@ def main():
 
     def bake(p):
         s = blender(p, script, "--", p, "--bake", *size)
-        rec[p] = {"key": keys[p], "seconds": s}; json.dump(rec, open(record, "w"), indent=1)
+        rec[p] = {**rec.get(p, {}), "key": keys[p], "seconds": s}; json.dump(rec, open(record, "w"), indent=1)
         say(p, "baked,", s, "s")
     with cf.ThreadPoolExecutor(max(1, a.jobs)) as ex:
         list(ex.map(bake, sorted(todo, key=lambda p: -PARTS[p]["tris"])))
+    # the last touch: a part's finish depends on its bake and on finish.py, so tuning a look takes no bake
+    looks = {p: digest(*(os.path.join(OUT, f"{p}_{c}.png") for c in ("base", "orm", "normal")), os.path.join(SCRIPTS, "godot", "finish.py")) for p in finish.FINISH if os.path.exists(os.path.join(OUT, p + "_normal.png"))}
+    due = [p for p in looks if rec.get(p, {}).get("finish") != looks[p] or not os.path.exists(os.path.join(OUT, "finished", p + "_normal.png"))]
+    if due:
+        blender("layout", os.path.join(SCRIPTS, "godot", "layout.py"), "--", *due)
+        with open(os.path.join(LOG, "finish.log"), "w", encoding="utf-8") as f:
+            subprocess.run([sys.executable, "-I", os.path.join(SCRIPTS, "godot", "finish.py"), *due], stdout=f, stderr=subprocess.STDOUT, check=True)
+        for p in due:
+            rec.setdefault(p, {})["finish"] = looks[p]
+        json.dump(rec, open(record, "w"), indent=1); say("finished:", ", ".join(due))
     say("figure.py", blender("figure", os.path.join(SCRIPTS, "godot", "figure.py"), "--", "--out", STAGE if not a.dry else os.path.join(OUT, "game")), "s")
     if a.dry:
         say("dry run: nothing installed"); return

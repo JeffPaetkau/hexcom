@@ -29,7 +29,7 @@ PARTS = {
 # Skinning (figure.py, reskin): `move` gives one bone's share to another ({s}: the same side); loose pieces smaller than `rigid` metres are hard
 # in life and move as one, on their `bones` strongest bones (1).
 SKIN = {
-    "shirt": dict(move={"head": "neck01", "neck03": "neck01", "neck02": "neck01"}),
+    "shirt": dict(move={"head": "neck01"}, folds=True),              # the scarf's rolled edge turns with the neck, as shirt_scarf.py weights it
     "carrier": dict(move={"head": "spine01", "neck*": "spine01", "upperarm*": "clavicle.{s}", "shoulder01*": "clavicle.{s}", "breast*": "spine01", "pelvis*": "spine04", "spine05": "spine04"}, rigid=.16),
     "armour": dict(rigid=.30),
     "belt": dict(move={"lowerleg*": "upperleg02.{s}", "spine02": "spine04", "spine03": "spine04"}, rigid=.20),

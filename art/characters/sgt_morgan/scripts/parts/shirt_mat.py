@@ -115,3 +115,41 @@ def fleece(mat, albedo="#403930", pale="#6d6457", dirt="#070605", rough=0.92):
     K.output(nb, p.outputs[0])
     mat.diffuse_color = tuple(lin(albedo)) + (1.0,)
     return mat
+
+
+def knit(mat, albedo="#2c261f", worn="#5b5346", dark="#070605", rough=0.93, wale=0.0026, course=0.0021):
+    """The scarf since 2026-12-24: a heavy jersey knit, dark olive-brown, its stitches big enough to see close up (columns of V, `wale` m
+    apart, `course` m a row) but washed uneven: they wander, swell and felt over in patches. `hollow` (from the mesh, shirt_scarf.hollows)
+    goes near black, softly; the ridges (`relief`) are rubbed a little paler. A hem sewn under the rim."""
+    nb = K.new_tree(mat)
+    M, S = nb.math, nb.smoothstep
+    uv = nb.uv("UV.Real")
+    rel, rim, hol = nb.attr("relief"), nb.attr("rim"), nb.attr("hollow")
+    n0 = nb.noise_signed(uv, 34.0, 2.0, 0.5)
+    n1 = nb.noise_signed(uv, 13.0, 4.0, 0.6)
+    n2 = nb.noise_signed(uv, 85.0, 4.0, 0.65)
+    n3 = nb.noise_signed(uv, 900.0, 3.0, 0.7)
+    n4 = nb.noise_signed(uv, 260.0, 3.0, 0.6)
+    sep = nb.separate(uv)
+    x = M("ADD", M("MULTIPLY", sep[0], 1 / wale), M("ADD", M("MULTIPLY", n0, 0.7), M("MULTIPLY", n4, 0.05)))      # the columns wander
+    fx = M("ABSOLUTE", M("SUBTRACT", M("FRACT", x), 0.5))                                  # 0 in the middle of a column, .5 between two
+    y = M("ADD", M("ADD", M("MULTIPLY", sep[1], 1 / course), M("MULTIPLY", fx, 1.5)), M("ADD", M("MULTIPLY", n1, 1.3), M("MULTIPLY", n4, 0.06)))
+    leg = M("ADD", 0.5, M("MULTIPLY", M("SINE", M("MULTIPLY", y, 2 * 3.14159)), 0.5))      # the slanting legs of the stitches
+    gap = S(M("ADD", fx, M("MULTIPLY", n4, 0.07)), 0.28, 0.50)
+    st = M("MULTIPLY", M("ADD", 0.35, M("MULTIPLY", leg, 0.65)), M("SUBTRACT", 1.0, M("MULTIPLY", gap, 0.85)))      # 0 in the holes, 1 on the yarn
+    felt = S(M("ADD", n2, M("MULTIPLY", n1, 0.7)), -0.10, 0.55)                            # patches where the stitches are fulled together
+    st = M("ADD", M("MULTIPLY", st, M("SUBTRACT", 1.0, M("MULTIPLY", felt, 0.45))), M("MULTIPLY", felt, 0.26))
+    var = M("ADD", M("ADD", 0.70, M("MULTIPLY", st, 0.55)), M("ADD", M("MULTIPLY", n1, 0.24), M("ADD", M("MULTIPLY", n2, 0.12), M("MULTIPLY", n3, 0.16))))
+    col = nb.vmath("SCALE", lin(albedo), scale=M("MAXIMUM", var, 0.2))
+    crest = S(M("ADD", rel, M("ADD", M("MULTIPLY", n2, 0.9), M("MULTIPLY", n4, 0.3))), 0.4, 8.0)
+    wear = M("MULTIPLY", M("MULTIPLY", crest, S(M("ADD", n1, M("MULTIPLY", n2, 0.3)), -0.9, 0.6)), M("ADD", 0.25, M("MULTIPLY", st, 0.75)))
+    col = nb.mix(M("MULTIPLY", wear, 0.95), col, lin(worn))
+    deep = M("ADD", hol, M("MULTIPLY", S(M("MULTIPLY", rel, -1.0), 1.0, 7.0), 0.35), clamp=True)
+    col = nb.mix(M("MULTIPLY", deep, 0.92), col, lin(dark))
+    seam = M("SUBTRACT", 1.0, S(M("ABSOLUTE", M("SUBTRACT", rim, M("ADD", 20.0, M("MULTIPLY", n0, 1.5)))), 0.5, 1.6))
+    col = nb.mix(M("MULTIPLY", seam, 0.30), col, lin(dark))
+    h = M("ADD", M("MULTIPLY", st, 0.00040), M("ADD", M("MULTIPLY", n3, 0.00014), M("ADD", M("MULTIPLY", n2, 0.00015), M("MULTIPLY", seam, -0.0005))))
+    p = K.principled(nb, base=col, rough=rough, spec=0.18, sheen=0.10, sheen_rough=0.5, normal=nb.bump(h))
+    K.output(nb, p.outputs[0])
+    mat.diffuse_color = tuple(lin(albedo)) + (1.0,)
+    return mat

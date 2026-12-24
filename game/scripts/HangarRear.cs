@@ -36,8 +36,18 @@ public static class HangarRear
         uniform float peak = 2.0;
         uniform float power = 3.0;
         uniform float gain = 1.0;
+        uniform vec3 bounce = vec3(0.0);
+        varying vec3 world;
+        varying vec3 facing;
+        void vertex() {
+            world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+            facing = MODEL_NORMAL_MATRIX * NORMAL;
+        }
         void fragment() {
             vec3 light = pow(max(COLOR.rgb, vec3(0.0)), vec3(power)) * peak * gain;
+            // the glow of the lit floor round him, which the bake leaves out: the more a face looks that way, the more
+            float seen = dot(normalize(facing), normalize(vec3(0.0, 2.5, 0.0) - world)) * 0.5 + 0.5;
+            light += bounce * mix(0.35, 1.0, seen * seen);
             vec3 o = texture(orm, UV).rgb;
             vec2 b = texture(bumps, UV).xy * 2.0 - 1.0;
             vec3 n = normalize(NORMAL + TANGENT * b.x * 0.9 + BINORMAL * b.y * 0.9);
@@ -94,6 +104,61 @@ public static class HangarRear
         void fragment() { ALBEDO = tint * strength * far * pow(max(0.0, 1.0 - length(UV - 0.5) * 2.0), 1.6); }
         """;
 
+    /// <summary>The glow of the floor on things standing free on it, linear.</summary>
+    private static readonly Vector3 Bounce = new(0.24f, 0.29f, 0.35f);
+
+    /// <summary>
+    /// The set's own crates right of the picture's edge, which no lamp reaches: light added on top, but only on what the reference's camera
+    /// does not see, because it looks past it or at its far side. So that view stays as it is to the pixel.
+    /// </summary>
+    private const string Unseen = """
+        shader_type spatial;
+        render_mode unshaded, shadows_disabled, blend_add, depth_draw_never, fog_disabled;
+        uniform sampler2D base : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+        uniform sampler2D orm : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+        uniform vec3 tone = vec3(1.0);
+        uniform vec3 bounce;
+        uniform vec3 hero;
+        varying vec3 world;
+        varying vec3 facing;
+        void vertex() {
+            world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+            facing = MODEL_NORMAL_MATRIX * NORMAL;
+        }
+        void fragment() {
+            vec3 n = normalize(facing);
+            vec3 there = world - hero;
+            float beside = smoothstep(0.395, 0.425, abs(there.x) / max(-there.z, 0.01));     // the picture ends at 0.39
+            float behind = smoothstep(0.02, 0.2, dot(n, normalize(there)));
+            float seen = dot(n, normalize(vec3(0.0, 2.5, 0.0) - world)) * 0.5 + 0.5;
+            ALBEDO = texture(base, UV).rgb * tone * mix(1.0, texture(orm, UV).r, 0.6) * bounce * mix(0.35, 1.0, seen * seen) * max(beside, behind);
+        }
+        """;
+
+    private static readonly string[] Dark = ["Set_chest", "Set_case_b_001", "Set_case_a_96"];
+
+    /// <summary>Lights those crates for a player walking round, given where the reference's camera stands.</summary>
+    public static void LightUnseen(Node3D set, Vector3 hero)
+    {
+        Shader shader = new() { Code = Unseen };
+        foreach (var mesh in set.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().Where(m => Dark.Contains(m.Name.ToString())))
+        {
+            for (var i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+            {
+                if (mesh.GetActiveMaterial(i)?.Duplicate() is not BaseMaterial3D own) continue;
+                var tone = own.AlbedoColor.SrgbToLinear();
+                var light = new ShaderMaterial { Shader = shader };
+                light.SetShaderParameter("base", own.AlbedoTexture);
+                light.SetShaderParameter("orm", own.RoughnessTexture);
+                light.SetShaderParameter("tone", new Vector3(tone.R, tone.G, tone.B));
+                light.SetShaderParameter("bounce", Bounce * (mesh.Name == "Set_chest" ? 0.3f : 0.7f));      // the red chest straddles the picture's edge: half lit, so not bright
+                light.SetShaderParameter("hero", hero);
+                own.NextPass = light;                           // a copy: the racks wear the same paints
+                mesh.SetSurfaceOverrideMaterial(i, own);
+            }
+        }
+    }
+
     private static Node3D? _header;
 
     /// <summary>
@@ -141,8 +206,14 @@ public static class HangarRear
             for (var i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
             {
                 var name = mesh.Mesh.SurfaceGetMaterial(i)?.ResourceName ?? "";
-                var key = sheet ? name + "+" : name;
-                if (!made.TryGetValue(key, out var material)) made[key] = material = Make(name, sheet);
+                // Crates and drums stand free on the floor, in nobody's lamp: without the floor's glow they were black boxes.
+                var prop = name_.Contains("props");
+                var key = sheet ? name + "+" : prop ? name + "*" : name;
+                if (!made.TryGetValue(key, out var material))
+                {
+                    made[key] = material = Make(name, sheet);
+                    if (prop && material is ShaderMaterial lit && lit.Shader == paint) lit.SetShaderParameter("bounce", Bounce * (name.StartsWith("Set.red") ? 0.35f : 1f));      // red draws the eye off him
+                }
                 mesh.SetSurfaceOverrideMaterial(i, material);
             }
         }

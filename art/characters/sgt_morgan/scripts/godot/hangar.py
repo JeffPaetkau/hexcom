@@ -18,6 +18,7 @@ TUNE = {
     "Key": dict(SHADOW, gain=.61), "KeyHigh": dict(SHADOW, gain=.60), "KeyLow": dict(SHADOW, gain=.56), "Cool": dict(SHADOW, gain=.63, shadow_blur=.5), "CheekCool": dict(SHADOW, gain=.45),
     "Fill": dict(gain=.65), "RimCool": dict(SHADOW, gain=.75), "RimWarm": dict(gain=.70), "SleeveWarm": dict(SHADOW, gain=.52), "ShinCool": dict(gain=.38), "FloorBounce": dict(gain=.18),
 }
+FLOOR = 1.045                                                   # the shine gives back what the screen-space occlusion takes from it since his contact shadow (ContactShadow.TakeOn)
 DIM = .02                                                       # light at the edge of a lamp's range
 # lampscan.gd, 2026-12-23: switched off one by one, these change the hero picture no more than nothing does (mean under .0008 of white)
 DROP = {"Bracket", "NoseBay", "ShipFront", "BayDown", "BayIn", "WallWash", "HeadWall", "Helmets", "ShipRim", "ShipTop", "FloorBounce"}
@@ -66,7 +67,7 @@ def main(dst, only_json):
         # What a frame costs is lamps times pixels in their range, area lamps four times a spot (cost.gd, 2026-12-23: 18 ms for the area lamps, 11 the spots).
         mirror = n.startswith(("Sheen", "Streak"))              # seen only as streaks in the wet floor: on its layer alone, at full reach
         if mirror:
-            l["cull_mask"] = 4; g["shadow"] = False
+            l["cull_mask"] = 4; g["shadow"] = False; g["light_energy"] = round(g["light_energy"] * FLOOR, 4)
             if n.startswith("Sheen"):                           # behind him: his legs must cut the sheen, or he floats on a bright floor
                 g.update(SHADOW, shadow_caster_mask=16, shadow_bias=.01, shadow_normal_bias=.3, shadow_blur=.2)
             continue

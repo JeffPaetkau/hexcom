@@ -2,7 +2,7 @@
 
   "$SGT_PYIMG" -I scripts/godot/materials.py <folder> [part ...]
 
-<folder>/morgan_<part>_{base,orm,normal}.png     copied from cache/godot/parts (only when changed, so Godot re-imports only those)
+<folder>/morgan_<part>_{base,orm,normal}.png     copied from cache/godot/parts/finished (finish.py) or parts (only when changed, so Godot re-imports only those)
 <folder>/materials/<name>.tres                   one material per name used in the .glb files (LOOK below); tune the look here
 <folder>/*.import                                compression, mipmaps, normal-map and roughness handling; Godot fills in the rest and its uid is kept
 """
@@ -15,7 +15,7 @@ RES = "res://characters/morgan/"
 
 # material name -> extra properties. ORM: occlusion, roughness, metallic in one texture.
 LOOK = {
-    "Morgan.Trousers": {"metallic_specular": .25}, "Morgan.Shirt": {"metallic_specular": .25}, "Morgan.Gloves": {"metallic_specular": .42},
+    "Morgan.Trousers": {"metallic_specular": .25}, "Morgan.Shirt": {"metallic_specular": .25}, "Morgan.Gloves": {"metallic_specular": .30},
     "Morgan.Boots": {"metallic_specular": .42}, "Morgan.Carrier": {"metallic_specular": .33}, "Morgan.Belt": {"metallic_specular": .33},
     "Morgan.Armour": {"metallic_specular": .45}, "Morgan.Carbine": {"metallic_specular": .5},
 }
@@ -34,6 +34,12 @@ HEADS = {
     "Morgan.Head.Gums": (None, None, {"albedo_color": (.26, .075, .065), "roughness": .25}),
     "Morgan.Head.Teeth": (None, None, {"albedo_color": (.50, .43, .33), "roughness": .18}),
 }
+
+
+def source(part, ch):
+    """The finished map where there is one, else the bake."""
+    f = os.path.join(OUT, "finished", f"{part}_{ch}.png")
+    return f if os.path.exists(f) else os.path.join(OUT, f"{part}_{ch}.png")
 
 
 def copy(src, dst):
@@ -114,9 +120,9 @@ def main(folder, parts):
     for p in PARTS:
         name = "Morgan." + p.capitalize(); names.append(name)
         t = {ch: f"morgan_{p}_{ch}.png" for ch in ("base", "orm", "normal")}
-        if all(os.path.exists(os.path.join(OUT, f"{p}_{ch}.png")) for ch in t):
+        if all(os.path.exists(source(p, ch)) for ch in t):
             for ch, f in t.items():
-                if copy(os.path.join(OUT, f"{p}_{ch}.png"), os.path.join(folder, f)):
+                if copy(source(p, ch), os.path.join(folder, f)):
                     changed.append(f)
         for ch, f in t.items():
             settings(os.path.join(folder, f), "texture", texture(f, ch, t["normal"]))

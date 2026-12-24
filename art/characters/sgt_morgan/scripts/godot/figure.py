@@ -18,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); SCR = os.path.dirname(HERE); 
 for p in (HERE, SCR, os.path.join(SCR, "parts"), os.path.join(SCR, "stages")):
     sys.path.insert(0, p)
 import common as C, head_scan as HS, motion  # noqa: E402
+import folds as FO  # noqa: E402
 import part as PT  # noqa: E402
 from table import PARTS, OUT, SKIN  # noqa: E402
 
@@ -82,6 +83,7 @@ def reskin(ob, part, bones, H):
 
     move     a bone's share given to another: a plate carrier does not follow the neck, a scarf does not follow the skull
     rigid    loose pieces smaller than this (metres) are hard in life: one set of weights for the whole piece, its strongest bone(s)
+    folds    normals from the hero pose where the cloth folds through itself in the rest pose (black flecks otherwise)
     The parts are sculpted in the hero pose and carried back to rest through their first weights. So after a change of weights the rest shape
     is solved again: posed as the hero, every vertex lies exactly where the part's script put it. H: each bone's hero matrix, rest to posed."""
     rule = SKIN.get(part, {}); me = ob.data; W0 = weights(ob, bones); W = W0.copy()
@@ -104,6 +106,12 @@ def reskin(ob, part, bones, H):
     back = np.einsum("nij,nj->ni", np.linalg.inv((W @ Hf).reshape(-1, 4, 4)), posed)[:, :3]
     moved = np.linalg.norm(back - co[:, :3], axis=1)
     me.vertices.foreach_set("co", back.astype(np.float32).ravel()); me.update()
+    if rule.get("folds"):
+        T = PT.tri_array(me); M = (W @ Hf).reshape(-1, 4, 4)[:, :3, :3]; n0 = FO.normals(back, T); want = FO.normals(posed[:, :3], T)
+        got = np.einsum("nij,nj->ni", M, n0); got /= np.maximum(np.linalg.norm(got, axis=1, keepdims=True), 1e-9)
+        bad = (got * want).sum(1) < .77                                      # 40 degrees out: cloth that passes through itself only in the rest pose
+        n0[bad] = np.einsum("nij,nj->ni", np.linalg.inv(M[bad]), want[bad]); n0 /= np.maximum(np.linalg.norm(n0, axis=1, keepdims=True), 1e-9)
+        me.normals_split_custom_set_from_vertices(n0.astype(np.float32)); say(part, int(bad.sum()), "normals taken from the hero pose")
     ob.vertex_groups.clear()
     for i, n in enumerate(bones):
         idx = np.flatnonzero(W[:, i])
@@ -143,6 +151,21 @@ def shade(objs, name, tris_wanted, rig=None, inset=.0012, sink=0.0):
     return ob
 
 
+def soles(boots, bones, H, frames):
+    """Where each boot meets the floor in the hero pose: the outline of its lowest 7 mm, as points in the foot bone's own frame. The game lays a
+    contact shadow under it (ContactShadow.cs)."""
+    from mathutils.geometry import convex_hull_2d
+    co = PT.posed(boots, bones, H); floor = co[:, 2].min(); out = {}
+    for s, sign in (("L", 1), ("R", -1)):
+        P = co[(co[:, 0] * sign > 0) & (co[:, 2] < floor + .007)]
+        ring = P[convex_hull_2d([Vector(p[:2]) for p in P])]
+        step = np.linalg.norm(np.diff(ring, axis=0, append=ring[:1]), axis=1); at = np.r_[0, np.cumsum(step)]; closed = np.r_[ring, ring[:1]]
+        t = np.arange(24) / 24 * at[-1]; ring = np.stack([np.interp(t, at, closed[:, k]) for k in range(2)] + [np.full(24, floor)], 1)
+        M = frames["foot." + s].inverted()
+        out["foot." + s] = [[round(float(x), 4) for x in M @ Vector(p)] for p in ring]
+    return out
+
+
 def export(path, objs, **kw):
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs:
@@ -167,6 +190,7 @@ def main(out):
     C.apply_hero_pose(rig); bpy.context.view_layer.update()
     bones = [b.name for b in rig.data.bones]
     H = np.array([rig.pose.bones[n].matrix @ rig.data.bones[n].matrix_local.inverted() for n in bones])
+    feet = {n: rig.pose.bones[n].matrix.copy() for n in ("foot.L", "foot.R")}
     C.rest_pose(rig)
     rig.data.pose_position = "REST"
     tris = {}
@@ -187,6 +211,7 @@ def main(out):
         if a:
             low.data.attributes.remove(a)
         tris[p] = PT.tri_count(low.data); figure.append(low)
+    outline = soles(next(o for o in figure if o.name == "Morgan.Boots"), bones, H, feet)
     casts = shade(figure, "Morgan.Shade", 60000, rig, sink=.02)
     # his own skin shows nowhere but at the head, which brings its neck: the body stays out
     bpy.data.objects.remove(body, do_unlink=True)
@@ -212,7 +237,7 @@ def main(out):
     add_sockets(rig, sock["body"])
     rec = motion.add_actions(rig, bpy.data.objects["Morgan.Boots"])
     zs = max((o.matrix_world @ v.co).z for o in figure if o.name in ("Morgan.Head", "Morgan.Hair") for v in o.data.vertices)
-    rec["rest_height_m"] = round(zs - rec["rest_sole_z_m"], 4); rec["triangles"] = sum(tris.values()); rec["triangles_by_part"] = tris
+    rec["rest_height_m"] = round(zs - rec["rest_sole_z_m"], 4); rec["triangles"] = sum(tris.values()); rec["triangles_by_part"] = tris; rec["soles"] = outline
     rig.data.pose_position = "POSE"
     export(os.path.join(out, "morgan.glb"), [rig] + figure + [casts], export_skins=True, export_all_influences=False, export_morph=True, export_morph_normal=True, export_morph_animation=False,
            export_animations=True, export_animation_mode="ACTIONS", export_force_sampling=True, export_frame_range=False, export_nla_strips=True, export_anim_single_armature=True,

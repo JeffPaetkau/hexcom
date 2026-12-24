@@ -9,7 +9,8 @@ Shell: the torso, neck and arm skin (legs, head and hands excluded by bone weigh
 pushed out by an ease field (torso 5 mm, sleeves 10 to 14 mm tapering to 5 at the cuff, blended by the arm
 bones' weights), capped across the armpit, each sleeve segment moved toward its sectional convex hull,
 smoothed, cut at the collar line, the tucked hem and both wrists, pushed out to a minimum clearance.
-Gaiter: rings round the neck axis from a seat ring on the clavicles to a saddle-shaped top (higher at the
+Gaiter, since 2026-12-24: shirt_scarf.py, called at the end of main(); it replaces the one described next.
+Gaiter, round 1: rings round the neck axis from a seat ring on the clavicles to a saddle-shaped top (higher at the
 back), each point a ray to the skin plus the shirt collar plus the rolls' profile.
 Both bound to Morgan.Rig by weight transfer from Body.Mesh.
 """
@@ -341,6 +342,9 @@ def main():
     C.save_part(TAG, coll, {"measure_mm": meas, "clearance_rest": rest, "clearance_posed": posed,
                             "gaiter_over_shirt": {"rest": lay_rest, "posed": lay_pose}, "pose": used,
                             "materials": lib})
+    # 2026-12-24: the scarf made above is only a stand-in; the real one is put on the saved part (needs the head and carrier caches)
+    import shirt_scarf
+    coll = shirt_scarf.build(TAG, TAG) or coll
     if "--no-render" not in args:
         C.render_part(TAG, coll, (0, -40, 1260), (1400, 900), crops=("ref.torso_vest", "ref.arm_R", "ref.arm_L", "ref.soldier_full"))
 

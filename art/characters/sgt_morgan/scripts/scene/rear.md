@@ -33,6 +33,8 @@ source cache/env.sh
 - The bake takes metal, holes and bumps off the paints first. A black base colour bakes as no light at all, hence the grey stand-in under the decals.
 - `floor.light`: a sheet 1.2 mm over the floor that only adds, a 25 cm grid, faded out before the reference view begins. Real spots with next to no energy and full specular give the wet shine.
 - `floor.slab`: the far floor sheet mirrored over the plain outer one, which was visibly rougher.
+- `Bounce` (2026-12-24): the props get the glow of the lit floor on top, by which way a face looks; the bake left crates and drums black. The set's own three crates right of the picture's
+  edge (`LightUnseen`) get the same light in an added pass, only where the reference's camera looks past them or at their far side: that view does not change by a pixel.
 - COLOR must be clamped at 0 in the shader: multisampling extrapolates it below, and the power of a negative number is a white spark with a halo.
 - Paints come from `hangar.glb` by material name, so they are in memory once.
 
