@@ -22,6 +22,11 @@ Accepted state of the game folder: `cache/godot/good_10` (local only; to go back
 - **Known flaws**: a notch of a few pixels at the right edge of his neck, a dark flap in the right armpit, thin hair behind the left ear, straps and
   pouches that do not swing, the vest a little soft at arm's length, racks darker than in the still. In the Blender still with the new
   head and scarf (`renders/scene/still_22.png`) the front hair renders smoother and paler than the drawing's.
+- **Loose gear, tried and left out**: thigh cases, thigh pouches, strap end and back pouch on damped springs. It works without a new export (four
+  bones added when the model loads, +0.14 ms), but standing still it moves 2 to 5 mm, about 2 pixels in the reference view, so nobody sees it. Worth
+  taking up again when he walks: `cache/godot/gear/patch/` (this PC only), pictures in `renders/standing/gear/`.
+- **Likeness, a fresh eye** (drawing, still_22 and game side by side): the bones match, but "brother", not the same man. In order: hair (in the game it
+  reads as curls), lashes that clump black, an arched mouth, neck and scarf, no frown creases, patchy stubble. Round 3 of the head works on it.
 - **Mocap** was used only for measured numbers. If CC BY recordings ever drive him directly they need a credit (`scripts/anim/mocap_sources.json`).
 
 ## 2026-12-23 (evening): Jeff's review of still_19, and the 24-hour run
