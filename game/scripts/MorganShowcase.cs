@@ -523,7 +523,9 @@ public partial class MorganShowcase : Node3D
             _playing = wanted;
         }
 
-        if (_standing is null || _holdFace is not null || _t - _shoutAt < 1.1f) Animate();
+        var takesFace = _holdFace is not null || _t - _shoutAt < 1.1f;
+        if (_standing is not null) _standing.FaceTaken = takesFace;
+        if (_standing is null || takesFace) Animate();
         if (_farPlane is not null) _farPlane.Position = new Vector3(at.X, World.FarPlaneHeight, at.Y);
         _terrainView?.Update(at);
         if (_figureLamps is not null) _figureLamps.Position = new Vector3(at.X, 0f, at.Y);

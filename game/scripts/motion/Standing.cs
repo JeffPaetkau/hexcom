@@ -76,6 +76,9 @@ public partial class Standing : SkeletonModifier3D
     /// <summary>Hold the clock, to look at one moment.</summary>
     public bool Paused { get; set; }
 
+    /// <summary>Someone else has the face for now (a shout, a held expression); the eyes stay his.</summary>
+    public bool FaceTaken { get; set; }
+
     /// <summary>What the layers are doing, for a recorder or a debug line.</summary>
     public Weight Weighting => _weight;
     public Look Looking => _look;
@@ -379,6 +382,7 @@ public partial class Standing : SkeletonModifier3D
             var seen = rest.Inverse() * (_body.Turn[_head].Inverse() * ahead);
             eye.SetInstanceShaderParameter("gaze", new Vector2(MathF.Atan2(seen.X, seen.Z), MathF.Asin(Math.Clamp(seen.Y, -1f, 1f))));
         }
+        if (FaceTaken) return;
         foreach (var (mesh, shape, key) in _shapes) mesh.SetBlendShapeValue(shape, _face.Shape(key));
     }
 

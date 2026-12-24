@@ -17,11 +17,16 @@ cd ../../../game && dotnet build Hexcom.Game.csproj
 "$GODOT" --path . res://scenes/Hangar.tscn -- --shot x.png --view face --at 44 --still
 "$GODOT" --headless --path . res://scenes/Hangar.tscn -- --record stand.csv --seconds 600     # ten minutes in about one
 cd - && "$SGT_PYIMG" -I scripts/anim/check_standing.py stand.csv          # tests, and plots into renders/standing/
+"$SGT_PYIMG" -I scripts/anim/plot_motion.py stand.csv --to 70             # speeds frame by frame: jerks, dead stops, moves that begin together
 bash scripts/anim/film.sh                                                 # the film for Jeff's phone, from the real hangar
+"$SGT_PYIMG" -I scripts/anim/check_film.py renders/standing/morgan_standing.mp4
 ```
 
 `--seed N` is another man; `--plain` a bare floor that films about eight times faster; `--walk` the old rest, hero pose and walk.
-The same seed gives the same movement, so a time names a pose.
+The same seed gives the same movement, so a time names a pose. His clock starts when the hangar's black cover lifts.
+
+Keys in the hangar: the wheel zooms (0.9 to 10 m), the right button orbits, WASD pans, F or Home comes back to him, 1 to 5 are views
+round him, 6 his face, 8 the reference's own camera, F11 a window, Escape quits.
 
 ## The layers
 
@@ -53,9 +58,22 @@ minutes of ordinary people standing about, nor anyone standing with a rifle; the
 CC BY 4.0 (Oslo Standstill, 100STYLE) are only measured from. If their data itself ever drives him, they need a credit.
 
 Set by choice, not by data:
-- Breathing moves the chest and shoulders about three times what a resting man's does. At the reference's distance the real 0.9 mm is under a pixel.
+- Breathing moves the chest and shoulders about four times what a resting man's does: 3 to 5 pixels in a chest-up shot 900 lines high. At the reference's distance the real 0.9 mm is under a pixel.
 - Weight swaps come about every 50 s and small shifts every 30 s, near the published total of 2.2 changes a minute.
 - A shift overruns by 6 % and comes back (asked for in review); the mocap shows no clear overshoot.
 - His feet are 47 cm apart in the hero pose, too wide to rest on either leg, so his first move (at 11 s) brings the left foot in 12 cm.
   `find_stances.py` finds such placements. He never goes back to the hero pose's own footing.
 
+## What went wrong on the way, so it is not done again
+
+- **Hips tied to the feet.** The hips' place comes from the line between the feet, so a quick step threw the hips along with it. They now
+  take the foot's new place slowly (`FootPose.Borne`), and a lifted foot does not let them rise.
+- **Both knees bent for good.** The first version kept the hero pose's wide footing; resting on one leg then bent the wrong knee.
+- **The head went further than the hips** in a leg swap while the shoulders answered at once. They now answer once the hips are nearly there.
+- **Quaternions**: Godot refuses one that is a rounding error too long; `Body.Solve` normalises at every joint.
+
+## Not done
+
+- Swinging gear: straps and pouches have no bones of their own.
+- Relaxed weight shifts rest on thin data (above). Someone filming a friend standing about for ten minutes would settle more than any paper.
+- Other states (alert, walk, aim, hurt) do not exist yet; the layers are meant for them, but only standing has used them.
