@@ -429,3 +429,12 @@ Still wrong: the right upper sleeve's hollows are still lighter than drawn round
   across the arm they read as ribs), 7 small ones, its noise at 0.45, the shader's crumpling at 0.35 (`sleeve(crum=...)`).
 
 Still wrong: the folds are a little too smooth and long; the drawn ones break and cross near the armpit.
+
+## 22. 2026-12-23: rebuilt on the pose with the left elbow out (stages/README.md, 2026-12-23)
+
+- `FACE_BY_S` (new): the top of the left upper arm is turned 52 degrees less than its foot now, so the folds, seams and flat places there are laid out
+  that much further round; `FACE["L"]` holds from the wrap down. The elbow bends 54 degrees now (28), so the drawn folds lie in a real crook.
+- The scarf is fitted to the neck's new pose (20:23).
+
+Still wrong: the skin in the armpits stands up to 42 mm through the shell where the raised arm folds it (40 before; hidden); the sleeve's stitching
+still shows more than its folds above the guard.

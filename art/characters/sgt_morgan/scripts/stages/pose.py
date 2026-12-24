@@ -30,7 +30,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.dirname(os.path.dirname(HERE))
-HERO_JSON = os.path.join(HERE, "hero_pose.json")
+HERO_JSON = os.environ.get("SGT_HERO_JSON") or os.path.join(HERE, "hero_pose.json")          # another file: a trial pose
 BASE_BLEND = os.path.join(PROJECT, "cache", "stages", "base.blend")
 OUT_BLEND = os.path.join(PROJECT, "cache", "stages", "pose.blend")
 CHECK_JSON = os.path.join(PROJECT, "cache", "stages", "pose_check.json")
@@ -226,7 +226,9 @@ def run_solver():
         raise RuntimeError("no image Python (SGT_PYIMG or cache/env.json pyimg) to run pose_solve.py")
     if py.startswith("/") and os.name == "nt" and len(py) > 2 and py[2] == "/":   # Git Bash path /e/...
         py = py[1].upper() + ":" + py[2:]
-    r = subprocess.run([py, "-I", os.path.join(HERE, "pose_solve.py")], cwd=PROJECT)
+    state = os.path.join(HERE, "hero_pose_state.npz")      # go on from the pose we have: a fresh solve loses the hold (README "Round 11")
+    go_on = ["--continue-from", state, "--hold"] if os.path.exists(state) else []
+    r = subprocess.run([py, "-I", os.path.join(HERE, "pose_solve.py")] + go_on, cwd=PROJECT)
     if r.returncode:
         raise RuntimeError(f"pose_solve.py failed ({r.returncode})")
 

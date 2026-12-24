@@ -767,3 +767,14 @@ Still wrong, seen in `renders/scene/still_arms7.png`:
 2. The knee rim's tan is a little yellower than drawn, and the boss is wider in proportion to it.
 3. The right guard is 1.2 x as bright as drawn and lacks the drawn dark scuffs.
 4. The cool highlights on the left cap's lower band and arm plate are broader than the drawn ones.
+
+## 23. 2026-12-23: rebuilt on the pose with the left elbow out (stages/README.md, 2026-12-23)
+
+- Rebuilt, no number moved: the corners are carried onto the arm as the pose holds it. `upperarm01.L` is turned 45 degrees from rest there instead of 88
+  (`spread_twist`), so the plates sit about 50 degrees nearer the arm's outside when it hangs. The elbow cap now lies at the drawn cap's edge and the guard slants as drawn.
+- Clashes: with the shirt 3.4 mm at most (before 3.4), with the carrier and carbine none.
+
+Still wrong, seen in `renders/scene/elbow_01.png` (before the upper arm's turn was shared) and `cache/r12elbow/arm_r2.png` (clay, as built now):
+1. The left stack leans about 10 degrees more than drawn: our shoulder joint is 11 px further in and 21 px lower than drawn, so the upper arm slants.
+   The foot of the arm plate ends about 11 px outside the drawn one.
+2. The elbow cap sits about 15 px higher than drawn.

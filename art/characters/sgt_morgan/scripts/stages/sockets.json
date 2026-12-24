@@ -1,0 +1,647 @@
+{
+ "doc": "Sockets of Morgan.Rig, independent of any weapon. For every socket the body's frame (fixed to a bone) and the weapon's frame of the same name coincide: bone_world * body.frame = weapon_world * weapon.frame. So weapon_world = bone_world * A * inverse(F), and an IK target for a hand is wrist_world = weapon_world * F * inverse(A). Written by sockets.py from hero_pose.json; change it there, not here.",
+ "status": "final for the 2026-12-23 pose",
+ "conventions": {
+  "units": "metres, the model's own size (scale by whatever the game scales the man by); quaternions x, y, z, w",
+  "bone_space": "a bone's own axes with its head as the origin. The same numbers in Blender, glTF and Godot (the exporter keeps bone axes; checked on morgan.glb to 1e-6)",
+  "weapon_space_blender": "origin on the bore above the trigger, +X to the muzzle, +Z up through the sights, +Y the weapon's left",
+  "weapon_space_godot": "the same object after glTF: (x, y, z) -> (x, z, -y): +X to the muzzle, +Y up, -Z the weapon's left",
+  "hand_frame": "origin the middle of the gloved palm; +X the fingers' direction (wrist to middle knuckle); +Z the palm's normal, out of the palm into what it holds; the thumb is on -Y for the right hand, +Y for the left",
+  "attach_frame": "back and holster: +X along the bore to the muzzle; back +Z away from his back, holster +Z the way the sights face"
+ },
+ "body": {
+  "hand_R": {
+   "bone": "wrist.R",
+   "position": [
+    -0.02222,
+    0.07228,
+    -0.00705
+   ],
+   "quaternion_xyzw": [
+    -0.517757,
+    -0.441245,
+    0.530072,
+    0.506216
+   ],
+   "role": "the grip; leads: the weapon hangs from this hand"
+  },
+  "hand_L": {
+   "bone": "wrist.L",
+   "position": [
+    0.02223,
+    0.07221,
+    -0.00708
+   ],
+   "quaternion_xyzw": [
+    0.441246,
+    0.517757,
+    0.506215,
+    0.530072
+   ],
+   "role": "the support hand; follows by IK"
+  },
+  "stock": {
+   "bone": "spine01",
+   "position": [
+    -0.17627,
+    0.02938,
+    0.23836
+   ],
+   "quaternion_xyzw": [
+    -0.688416,
+    -0.062014,
+    -0.459583,
+    0.557693
+   ],
+   "role": "where a long gun's butt pad rests on the carrier, right of the breastbone",
+   "soft": {
+    "position_mm": 15,
+    "rotation": "free: the frame's axes are the low-ready direction only"
+   }
+  },
+  "ready": {
+   "bone": "spine01",
+   "position": [
+    0.01438,
+    -0.06366,
+    0.44721
+   ],
+   "quaternion_xyzw": [
+    -0.688416,
+    -0.062014,
+    -0.459583,
+    0.557693
+   ],
+   "role": "the carried weapon's own origin and axes in the hero pose (low ready), for an engine that lets the weapon ride on the chest and drives both hands to it"
+  },
+  "back": {
+   "bone": "spine02",
+   "position": [
+    -0.02,
+    0.0801,
+    -0.20296
+   ],
+   "quaternion_xyzw": [
+    -0.840099,
+    0.537523,
+    0.039246,
+    0.061338
+   ],
+   "role": "slung across the back, butt behind his right shoulder, muzzle down to his left; the plane clears the radio and the rear pouch"
+  },
+  "holster": {
+   "bone": "pelvis.R",
+   "position": [
+    -0.02598,
+    0.17343,
+    -0.0814
+   ],
+   "quaternion_xyzw": [
+    -0.555207,
+    -0.270655,
+    -0.78619,
+    0.019906
+   ],
+   "role": "the holster's mouth at the right rear hip, a sidearm muzzle down"
+  }
+ },
+ "arm_ik": {
+  "doc": "Start each frame's IK from the hero pose's arm (hero_pose.json), not from rest, and swing the bones the shortest way: the arm's own turn is shared over upperarm01, upperarm02, lowerarm01, lowerarm02 and the wrist there ('twist': deg against the parent), and a solver that rebuilds it from rest puts it all in one joint and wrings the sleeve. When the target turns the hand further, give lowerarm01 a quarter of it, lowerarm02 two thirds, counted from the elbow.",
+  "L": {
+   "chain": [
+    "upperarm01.L",
+    "upperarm02.L",
+    "lowerarm01.L",
+    "lowerarm02.L",
+    "wrist.L"
+   ],
+   "upper_length": 0.3392,
+   "fore_length": 0.2676,
+   "elbow_pole": {
+    "bone": "spine01",
+    "direction": [
+     0.9756,
+     0.1796,
+     0.1263
+    ],
+    "doc": "which way the elbow points off the shoulder-wrist line, in the chest bone's axes"
+   },
+   "wrist_deg": [
+    7.4,
+    4.9
+   ]
+  },
+  "R": {
+   "chain": [
+    "upperarm01.R",
+    "upperarm02.R",
+    "lowerarm01.R",
+    "lowerarm02.R",
+    "wrist.R"
+   ],
+   "upper_length": 0.3392,
+   "fore_length": 0.2677,
+   "elbow_pole": {
+    "bone": "spine01",
+    "direction": [
+     -0.7162,
+     -0.6521,
+     -0.2486
+    ],
+    "doc": "which way the elbow points off the shoulder-wrist line, in the chest bone's axes"
+   },
+   "wrist_deg": [
+    25.4,
+    30.2
+   ]
+  },
+  "twist": {
+   "forearm_turn_deg": -147.1,
+   "axial_step_deg": {
+    "upperarm02.L": 44.7,
+    "lowerarm01.L": 31.3,
+    "lowerarm02.L": 55.7,
+    "wrist.L": 43.3
+   },
+   "wrist_moved_mm": 0.0,
+   "elbow_moved_mm": 0.06
+  },
+  "limits_deg": {
+   "elbow": [
+    8,
+    145
+   ],
+   "wrist_flexion": [
+    -60,
+    70
+   ],
+   "wrist_ulnar": [
+    -20,
+    30
+   ]
+  }
+ },
+ "weapons": {
+  "ar12_carbine": {
+   "kind": "long gun",
+   "root_object": "Carbine.Root",
+   "frames": {
+    "hand_R": {
+     "blender": {
+      "position": [
+       -0.10132,
+       -0.0211,
+       -0.08442
+      ],
+      "quaternion_xyzw": [
+       -0.720195,
+       -0.05225,
+       -0.008646,
+       0.691747
+      ]
+     },
+     "godot": {
+      "position": [
+       -0.10132,
+       -0.08442,
+       0.0211
+      ],
+      "quaternion_xyzw": [
+       0.998394,
+       0.04306,
+       -0.030832,
+       0.020116
+      ]
+     }
+    },
+    "hand_L": {
+     "blender": {
+      "position": [
+       0.27021,
+       0.02226,
+       -0.01292
+      ],
+      "quaternion_xyzw": [
+       0.127036,
+       0.285171,
+       -0.423147,
+       0.85058
+      ]
+     },
+     "godot": {
+      "position": [
+       0.27021,
+       -0.01292,
+       -0.02226
+      ],
+      "quaternion_xyzw": [
+       -0.511623,
+       -0.097563,
+       -0.500856,
+       0.691279
+      ]
+     }
+    },
+    "stock": {
+     "blender": {
+      "position": [
+       -0.295,
+       0.0,
+       -0.04
+      ],
+      "quaternion_xyzw": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "godot": {
+      "position": [
+       -0.295,
+       -0.04,
+       0.0
+      ],
+      "quaternion_xyzw": [
+       -0.707107,
+       -0.0,
+       -0.0,
+       0.707107
+      ]
+     }
+    },
+    "ready": {
+     "blender": {
+      "position": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "quaternion_xyzw": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "godot": {
+      "position": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "quaternion_xyzw": [
+       -0.707107,
+       -0.0,
+       -0.0,
+       0.707107
+      ]
+     }
+    },
+    "back": {
+     "blender": {
+      "position": [
+       0.02,
+       0.03,
+       -0.01
+      ],
+      "quaternion_xyzw": [
+       0.707107,
+       0.0,
+       0.0,
+       0.707107
+      ]
+     },
+     "godot": {
+      "position": [
+       0.02,
+       -0.01,
+       -0.03
+      ],
+      "quaternion_xyzw": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     }
+    }
+   },
+   "hand_L_slide": {
+    "axis": "weapon +X",
+    "from_mm": -40,
+    "to_mm": 60,
+    "doc": "the handguard is one section from x 0.117 to 0.457: the support frame may slide this far along it"
+   },
+   "muzzle": [
+    0.545,
+    0.0,
+    0.0
+   ],
+   "fingers_wxyz": {
+    "doc": "local bone rotations closing each hand on this weapon",
+    "L": {
+     "finger1-1.L": [
+      0.98538381,
+      0.1451633,
+      0.01449482,
+      0.08795606
+     ],
+     "finger1-2.L": [
+      0.99324264,
+      0.01676459,
+      -3.6e-07,
+      0.11483907
+     ],
+     "finger1-3.L": [
+      0.98814924,
+      -0.05301177,
+      1.97e-06,
+      0.14405146
+     ],
+     "finger2-1.L": [
+      0.93744533,
+      0.33617425,
+      -0.00100359,
+      0.09045511
+     ],
+     "finger2-2.L": [
+      1.0,
+      1.5e-07,
+      -0.0,
+      4e-08
+     ],
+     "finger2-3.L": [
+      0.99970558,
+      0.02339046,
+      1e-07,
+      0.00645331
+     ],
+     "finger3-1.L": [
+      0.91560467,
+      0.39119992,
+      -0.0093027,
+      0.09243464
+     ],
+     "finger3-2.L": [
+      0.99068174,
+      0.13498494,
+      -1.79e-06,
+      0.0181319
+     ],
+     "finger3-3.L": [
+      0.96797889,
+      0.24671688,
+      5.9e-07,
+      0.04634274
+     ],
+     "finger4-1.L": [
+      0.9132061,
+      0.40165969,
+      -0.00261169,
+      0.06868249
+     ],
+     "finger4-2.L": [
+      0.96521279,
+      0.25794963,
+      -1.84e-06,
+      0.0427347
+     ],
+     "finger4-3.L": [
+      0.97809129,
+      0.20485785,
+      -3.83e-06,
+      0.03702272
+     ],
+     "finger5-1.L": [
+      0.90090339,
+      0.43397554,
+      0.0034972,
+      0.00510597
+     ],
+     "finger5-2.L": [
+      0.97684437,
+      0.21393697,
+      -1.12e-06,
+      0.00246133
+     ],
+     "finger5-3.L": [
+      0.98978263,
+      0.14253077,
+      -4.3e-07,
+      -0.00391541
+     ]
+    },
+    "R": {
+     "finger1-1.R": [
+      0.97437696,
+      0.22291733,
+      -0.01883837,
+      -0.02329188
+     ],
+     "finger1-2.R": [
+      0.99470381,
+      0.01484726,
+      2.6e-07,
+      -0.1017049
+     ],
+     "finger1-3.R": [
+      0.98702783,
+      -0.05544782,
+      -2.04e-06,
+      -0.15067049
+     ],
+     "finger2-1.R": [
+      0.98148625,
+      -0.1912792,
+      -0.0095261,
+      -0.00250167
+     ],
+     "finger2-2.R": [
+      1.0,
+      0.0,
+      0.0,
+      -0.0
+     ],
+     "finger2-3.R": [
+      1.0,
+      0.0,
+      -0.0,
+      -0.0
+     ],
+     "finger3-1.R": [
+      0.98466895,
+      0.12172191,
+      -0.0142638,
+      0.1241265
+     ],
+     "finger3-2.R": [
+      0.89947159,
+      0.43308953,
+      5.11e-06,
+      -0.05817495
+     ],
+     "finger3-3.R": [
+      0.9602215,
+      0.27443983,
+      -6.4e-07,
+      -0.05155046
+     ],
+     "finger4-1.R": [
+      0.95996346,
+      0.2721804,
+      -0.02746953,
+      0.0602777
+     ],
+     "finger4-2.R": [
+      0.97372906,
+      0.22464763,
+      1.59e-06,
+      -0.03721779
+     ],
+     "finger4-3.R": [
+      0.94792123,
+      0.31342749,
+      5.48e-06,
+      -0.05664403
+     ],
+     "finger5-1.R": [
+      0.95781338,
+      0.27951,
+      -0.02071581,
+      0.06354959
+     ],
+     "finger5-2.R": [
+      0.99880503,
+      0.04886927,
+      1.7e-07,
+      -0.00056225
+     ],
+     "finger5-3.R": [
+      0.99575083,
+      0.0920537,
+      1.6e-07,
+      0.00252874
+     ]
+    }
+   }
+  },
+  "p9_sidearm": {
+   "kind": "sidearm",
+   "frames": {
+    "holster": {
+     "blender": {
+      "position": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "quaternion_xyzw": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "godot": {
+      "position": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "quaternion_xyzw": [
+       -0.707107,
+       -0.0,
+       -0.0,
+       0.707107
+      ]
+     }
+    }
+   },
+   "doc": "the holster frame only: origin at the middle of the slide where the holster's mouth crosses it. Its grip frame has not been posed"
+  }
+ },
+ "adding_a_weapon": [
+  "Model it in the weapon space above (origin on the bore over the trigger).",
+  "hand_R: put the hand frame on its pistol grip: origin where the palm's middle meets the grip's right rear, +Z into the grip (toward the weapon's left), +X the way the fingers go round. A grip raked like the AR's can copy ar12_carbine's frame moved to its own grip.",
+  "hand_L: on the underside of its fore-end, no further forward than the carbine's (x 0.27) plus 60 mm; +Z up into the fore-end, +X mostly across it to the weapon's right and down. For another fore-end width move the origin along +Z by the difference of the half heights.",
+  "stock: the butt pad's middle, axes the weapon's. If its length of pull differs, keep hand_R and let the stock frame miss by up to the soft limit, or turn the weapon about the grip until the butt lies on the carrier.",
+  "back: origin at the middle of its left side, +X along the bore, +Z the weapon's right (its left side lies on his back).",
+  "fingers_wxyz: start from the carbine's; close them on the new grip."
+ ],
+ "follow": {
+  "doc": "The weapon held still in the world while the chest moves over it (the hardest case; with the weapon riding on the chest the hands never leave it). Largest move before a joint limit, each direction alone; elbow free to swing. Limits: elbow 8 to 145 deg, wrist flexion 70 / extension 60, ulnar 32 / radial 22, forearm twist at most 10 deg more than in the hero pose.",
+  "L": {
+   "forearm_turn_deg": -147.1,
+   "sway_to_his_left_mm": [
+    150.0,
+    null
+   ],
+   "sway_to_his_right_mm": [
+    150.0,
+    null
+   ],
+   "sway_forward_mm": [
+    150.0,
+    null
+   ],
+   "sway_back_mm": [
+    117.5,
+    "reach"
+   ],
+   "sway_up_mm": [
+    70.0,
+    "reach"
+   ],
+   "sway_down_mm": [
+    150.0,
+    null
+   ],
+   "torso_turn_left_deg": [
+    24.5,
+    "reach"
+   ],
+   "torso_turn_right_deg": [
+    29.0,
+    "wrist ulnar"
+   ],
+   "sway_30mm_with_turn_5deg": "within limits in every direction"
+  },
+  "R": {
+   "forearm_turn_deg": 1.9,
+   "sway_to_his_left_mm": [
+    150.0,
+    null
+   ],
+   "sway_to_his_right_mm": [
+    35.0,
+    "wrist ulnar"
+   ],
+   "sway_forward_mm": [
+    150.0,
+    null
+   ],
+   "sway_back_mm": [
+    150.0,
+    null
+   ],
+   "sway_up_mm": [
+    150.0,
+    null
+   ],
+   "sway_down_mm": [
+    17.5,
+    "wrist ulnar"
+   ],
+   "torso_turn_left_deg": [
+    30.0,
+    null
+   ],
+   "torso_turn_right_deg": [
+    30.0,
+    null
+   ],
+   "sway_30mm_with_turn_5deg": "1 of 48 directions fail: ['wrist ulnar']"
+  }
+ }
+}

@@ -929,3 +929,53 @@ cost 103. Palm centre (290, 19, -9) in the gun's frame, 15 degrees off its targe
 clear of the carrier. States: `cache/r11hold/pose_x_hold6.npz`, `hero_pose_hold6.json`.
 
 The carrier's straps and the head are placed in the hero pose: rebuild both after any new pose.
+
+## 2026-12-23: the left elbow out, the twist shared, the sockets
+
+**The elbow.** The drawing has his left elbow at (950, 350) and the forearm slanting in to the handguard; ours hung at (908, 325), 27 px in, with
+the arm nearly straight (28 deg). It could not swing out: shoulder and hand stood 589 mm apart on a 606 mm arm. What let it out: the hand slides back
+along the handguard (station 290 to 269 mm), the muzzle comes 3 deg nearer the body, the shoulder drops 9 px. `HOLD` and the new `ARMS` hold the
+targets; `refine_arms` fits the arms and the carbine alone, with the chest, legs and head held, so the vest, belt, trousers and boots stay as they were.
+
+| | Before | Now | Drawn |
+|---|---|---|---|
+| left shoulder, px | 891, 211 | 887, 219 | 898, 198 |
+| left elbow, px | 908, 325 | **938, 335** | 950, 350 |
+| left wrist, px | 862, 434 | 862, 435 | 878, 428 |
+| left elbow bent | 28 deg | 54 deg | |
+| hand turned on the elbow (0 = thumb toward the upper arm) | 145 deg | 147 deg | a real forearm gives about 90 |
+| axial step at upperarm01 / upperarm02 / lowerarm01 / lowerarm02 / wrist | 88 / 0 / 32 / 60 / 44 | 45 / 45 / 31 / 56 / 43 | |
+| palm centre in the gun | 290, 19, -9 | 269, 23, -13 | |
+| palm off its target; glove in the gun | 15 deg; 0.45 mm | 21 deg; 0.65 mm | |
+| carbine clear of the carrier; butt pad off it | 1.4; 5.2 mm | 1.1; 6.7 mm | |
+| right wrist to the little finger's side (soft limit 30) | 28 deg | 30 deg | |
+
+- **The trade is elbow against twist.** 162 deg puts the elbow at (943, 344), 147 here, 139 at (931, 326). With the elbow out to the side and the
+  thumb toward the muzzle no cupping hand gets near a real forearm's 90. Letting the palm tilt 42 deg along the gun gave 134 deg at (941, 341), but
+  the index finger's base then stood 30 mm off the handguard: not taken.
+- **`spread_twist`** shares the turn out on the finished bones (`ARMS["spread"]`), the elbow and hand left where they are; `upperarm02.L` is now a
+  posed bone. The upper arm's own turn had sat in one step at the shoulder, so in any other pose the shoulder cap went round to the back
+  of the arm. Now half of it is at `upperarm02`. The cap and plates are laid out on the posed arm, so they face the camera as before; the
+  sleeve's layout follows by `shirt_sleeves.FACE_BY_S` (after a change of the spread, set it from the camera's angle on each bone:
+  `cache/r12elbow/faceshift.py`).
+- **To go on from here**: `"$SGT_PYIMG" -I scripts/stages/pose_solve.py --continue-from scripts/stages/hero_pose_state.npz --hold` (6 min; tried: the left elbow lands within 6 mm, the hand within 4). With that
+  state nothing is placed anew. `pose.py --solve` does this by itself when the state exists. An older state (`cache/r11hold/`) still goes through
+  the whole placement first; that road with the new targets has not been run.
+- `--hold` keeps the neck and head bones that are in hero_pose.json (`KEEP_BONES`): they are set for the scan head (`neck_solve.py`).
+- After editing pose_solve.py without solving, `touch hero_pose.json`, or assemble.py solves again.
+- Trials and pictures: `cache/r12elbow/`; the pose before: `cache/r12elbow/hero_pose_before.json`.
+
+**Sockets** (`sockets.json`, written by `sockets.py` from hero_pose.json; run it after every new pose, with `--measure` after a new belt or carrier).
+The rifle is equipment: the body's frames name no weapon, and each weapon brings frames of the same names. One rule for all of them:
+
+    bone * body.frame = weapon * weapon.frame        weapon = bone * A * F^-1        wrist (IK target) = weapon * F * A^-1
+
+- Body: `hand_R`, `hand_L` (the middle of the gloved palm, +X the fingers, +Z out of the palm), `stock` (the butt pad on the carrier), `ready` (the
+  whole weapon on the chest, low ready), `back` (slung, butt behind his right shoulder), `holster` (the mouth of the belt holster).
+- Weapons: `ar12_carbine` has them all and its finger curls; `p9_sidearm` only the holster frame. `adding_a_weapon` says how another gun gets its own.
+- Bone axes are the same in Blender, glTF and Godot (checked on morgan.glb); a weapon's own axes are not, so its frames are given for both.
+- `follow`: how far the chest can move over a weapon held still in the world before a joint limit. Left: 70 mm up and 117 back (reach),
+  over 150 any other way, turns 24 deg to his left and 29 to his right. Right: 35 mm to his right and 17 down (the wrist, already bent to the little finger's
+  side), over 150 otherwise, turns over 30. A 3 cm sway with a 5 deg turn is within limits for the left in every direction and for the right in 47 of 48.
+  If the weapon rides on `ready`, neither hand is asked for anything.
+- Not posed: a shouldered (aiming) stock frame, and the sidearm's grip.

@@ -69,6 +69,8 @@ D = math.radians
 # 2-D targets (full-frame px) and sigmas. "mp" = MediaPipe heavy on the reference, "hand" = take 1's
 # analysts (analysis_pose_proportions.md, analysis_consolidated.md). Joint centres, not outlines: the
 # figure wears armour, a carrier and boots, so outline-based readings are moved inward where noted.
+KEEP_BONES = ("neck01", "neck02", "neck03", "head")      # --hold leaves these as hero_pose.json has them
+HOLD_STATE = os.path.join(HERE, "hero_pose_state.npz")    # the solver's state behind hero_pose.json (with --hold)
 TARGETS = {
     # head: skin, read exactly
     "pupil_R": ("lm", (800.0, 77.0), 3.0, "hand: iris centre"),
@@ -650,6 +652,15 @@ class Model:
         fl, dv = self.wrist_angles_from(J, s)
         return fl - self.wrist_rest[s][0], dv - self.wrist_rest[s][1]
 
+    def forearm_turn(self, P, s):
+        """deg the hand is turned about the forearm: 0 = the thumb toward the upper arm (neutral), + supinated, - pronated."""
+        S, E, W, i2, i5 = (P[f"{b}.{s}"][:3, 3] for b in ("upperarm01", "lowerarm01", "wrist", "finger2-1", "finger5-1"))
+        f = (W - E) / np.linalg.norm(W - E)
+        v = S - E - f * ((S - E) @ f)
+        k = i5 - i2 - f * ((i5 - i2) @ f)
+        n = np.cross(f, k) * (1.0 if s == "R" else -1.0)
+        return math.degrees(math.atan2(n @ v, -k @ v))
+
     def knee_flex(self, P, s):
         h, k, a = (P[n][:3, 3] for n in (f"upperleg01.{s}", f"lowerleg01.{s}", f"foot.{s}"))
         ang = self.angle(h, k, a)
@@ -716,8 +727,8 @@ class Model:
             _, tgt, sig, _ = TARGETS[n]
             if face_on:
                 sig *= FACE_SUPERSEDES.get(n, 1.0)
-            if HOLD["on"] and n == "lowerarm01.L":
-                sig = max(sig, HOLD["elbow_px_sigma"])
+            if HOLD["on"] and n in ARMS["px"]:
+                tgt, sig = ARMS["px"][n]
             add(f"px:{n}:x", p[0] - tgt[0], sig)
             add(f"px:{n}:y", p[1] - tgt[1], sig)
         # 2. the carbine on its pins and against the carrier, and the hands on the carbine
@@ -726,8 +737,9 @@ class Model:
         bp, mp = CAM.project([gun_point(G, CARBINE["butt_pad_centre"]), gun_point(G, CARBINE["muzzle"])])
         add("gun:butt_px:x", bp[0] - PIN_BUTT[0], 4.0)
         add("gun:butt_px:y", bp[1] - PIN_BUTT[1], 4.0)
-        add("gun:muzzle_px:x", mp[0] - PIN_MUZZLE[0], MUZZLE_SIGMA_PX)
-        add("gun:muzzle_px:y", mp[1] - PIN_MUZZLE[1], MUZZLE_SIGMA_PX)
+        pin, sg = ARMS["muzzle"] if HOLD["on"] else (PIN_MUZZLE, MUZZLE_SIGMA_PX)
+        add("gun:muzzle_px:x", mp[0] - pin[0], sg)
+        add("gun:muzzle_px:y", mp[1] - pin[1], sg)
         view = G[:3, 3] - np.asarray(camproj.HERO_LOC)
         view /= np.linalg.norm(view)
         add("gun:roll", math.degrees(math.asin(max(-1.0, min(1.0, float(-G[:3, 1] @ np.cross(G[:3, 0], view)))))), 10.0)
@@ -800,6 +812,8 @@ class Model:
             for nm, v in (("flex", wf), ("dev", wd)):
                 lo_, hi_ = WRIST_LIMITS[nm]
                 add(f"limit:wrist_{nm}_{s}", min(0.0, v - lo_) + max(0.0, v - hi_), 1.0)
+        if HOLD["on"]:                       # how far the hand is turned on the elbow: past 90 no forearm goes by itself
+            add("limit:forearm_turn_L", float(softplus((-self.forearm_turn(P, "L")) % 360.0 - ARMS["turn_max_deg"], 1.0)), ARMS["turn_sigma_deg"])
         # stance: the left foot 10-20 cm nearer the camera (consolidated §1)
         add("prior:stance_depth", (P["foot.L"][1, 3] - P["foot.R"][1, 3] + 0.15) * 1000, 60.0)
         # centre of mass over the support, 55 % toward the right ankle
@@ -945,7 +959,7 @@ class Model:
 
     def bounds(self):
         lo, hi = np.full(self.n, -np.inf), np.full(self.n, np.inf)
-        wl = 0.75 if HOLD["on"] else 1.1                   # the wrist is not where a forearm turns
+        wl = D(ARMS["caps_deg"][2]) if HOLD["on"] else 1.1      # the wrist is not where a forearm turns
         lim = {"spine05": 0.2, "spine04": 0.25, "spine03": 0.25, "spine02": 0.25, "spine01": 0.25, "neck01": 0.35,
                "neck02": 0.35, "neck03": 0.35, "head": 0.8, "clavicle.L": 0.4, "clavicle.R": 0.4,
                "upperarm01.L": 2.8, "upperarm01.R": 2.8, "wrist.L": wl, "wrist.R": 1.1, "upperleg01.L": 1.2,
@@ -963,9 +977,10 @@ class Model:
                     lo[i], hi[i] = D(5.0 - r0), D(150.0 - r0)
                 else:
                     lo[i], hi[i] = D(-6.0), D(60.0)
-                lo[i + 1], hi[i + 1] = D(-35.0), D(35.0)
+                c = ARMS["caps_deg"][0] if HOLD["on"] and n == "lowerarm01.L" else 35.0
+                lo[i + 1], hi[i + 1] = D(-c), D(c)
             elif kind == "twist":
-                lo[i], hi[i] = (D(-20.0), D(HOLD["twist_max_deg"])) if HOLD["on"] and n.endswith(".L") else (D(-110.0), D(110.0))
+                lo[i], hi[i] = (D(-20.0), D(ARMS["caps_deg"][1])) if HOLD["on"] and n.endswith(".L") else (D(-110.0), D(110.0))
             elif kind == "gun":
                 lo[i:i + 3], hi[i:i + 3] = -0.6, 0.6
                 lo[i + 3:i + 6], hi[i + 3:i + 6] = -0.25, 0.25
@@ -1049,14 +1064,14 @@ GRASP_UNDER_L = {**{f: [("y", -8.0, -1, 2.5), ("y", -26.0, +1, 2.0), ("z", -4.0,
                     for f in ("finger2", "finger3", "finger4", "finger5")},
                  # the thumb's tip on the gun's left half and near its left face (+18.5): a first placement left it
                  # pointing at the muzzle 69 mm out in the air
-                 "finger1": [("y", 3.0, +1, 3.0), ("y", 28.0, -1, 3.0)]}
+                 "finger1": [("y", 3.0, +1, 3.0), ("y", 28.0, -1, 3.0), ("z", 8.0, +1, 3.0)]}
 HOLD = {
     "on": False,               # set by --hold (round 11): GRASP["L"] becomes GRASP_UNDER_L and the palm terms below apply
     "rail_on": True,           # off while place_left_under aims the arm with the fingers fixed at a wrap
     # the palm centre (the mean of the glove's palm-side metacarpal points, gun frame, mm) along the handguard: the drawn
     # hand is 0.53 of the way from the receiver face to the drawn handguard's front (0.37 of the way to the muzzle), on
     # the real MCMR-13 (x 117 to 457) x 297 (277); round 7's was 252
-    "station_x_mm": 290.0, "station_sigma_mm": 2.0,
+    "station_x_mm": 268.0, "station_sigma_mm": 15.0,      # 2026-12-23: was 290 +- 2; the hand slides back as the elbow goes out
     # under the handguard (octagon 38.1 across the flats, bottom flat at z -19.05, 17 wide): the palm centre below z -14,
     # between y -6 and +16 (the bottom flat and the gun's left lower bevel, where a palm cupping from his side rests)
     # 2026-12-22: a flat palm-up hand cost 164 deg of forearm twist and tore the guard; the drawing (zoom_arm_lhand_clamp)
@@ -1065,7 +1080,7 @@ HOLD = {
     # the palm normal (out of the palm) points up into the handguard: within palm_up_tol_deg of palm_up (gun +Z leaned
     # 15 deg toward the camera side, as a palm on the left lower bevel faces)
     # (the second try, 44 deg up, still cost 173 deg of twist: with the drawn elbow the palm can only face the gun's flank)
-    "palm_up": (0.0, -0.42, 0.907), "palm_up_tol_deg": 28.0, "palm_up_sigma_deg": 2.0,
+    "palm_up": (0.0, -0.42, 0.907), "palm_up_tol_deg": 26.0, "palm_up_sigma_deg": 1.0,
     # no glove of fingers 2-5 at the rail: points over the handguard (x 120-460) within 14 mm of its top centre line may
     # not rise above z +15 (the rail's base is the octagon's top flat at +19; the slots and teeth to +26.5)
     "rail_z_mm": 15.0, "rail_sigma_mm": 1.0,
@@ -1074,19 +1089,45 @@ HOLD = {
     # palm's skin and the knuckles cannot rise to the corner itself), so the fingers rise up the right face, and the hand's axis
     # (wrist to middle MCP) within axis_tol_deg of gun -Y (a first aim without these hung the hand under the gun, the
     # knuckles 51 mm below the bore and the fingers pointing at the muzzle)
-    "knuckle_y_max_mm": 4.0, "knuckle_z_min_mm": -46.0, "knuckle_sigma_mm": 1.5,
-    "axis": (0.0, -0.85, -0.53), "axis_tol_deg": 40.0, "axis_sigma_deg": 2.5,
+    "knuckle_y_max_mm": 4.0, "knuckle_z_min_mm": -50.0, "knuckle_sigma_mm": 1.5,
+    "axis": (0.0, -0.85, -0.53), "axis_tol_deg": 45.0, "axis_sigma_deg": 2.5,
     # the arm-only placement (place_left_under): starts over the forearm's twist, the gun's surfaces off (the hand passes
     # through the handguard to get under it), then on
     # what decides the forearm's twist is where the elbow is, not the palm: with the elbow flared 25 cm in front of the
     # chest every cupping palm cost 164-186 deg. An arm gives about 60 here plus some at each end; the elbow goes back in
     # depth, which the camera hardly sees (its pixel and flexion priors are loosened under --hold)
-    "twist_max_deg": 60.0, "elbow_px_sigma": 22.0, "elbow_flex_sigma": 30.0,
+    "elbow_flex_sigma": 60.0,
     "twist_starts_deg": (10.0, 35.0, 58.0), "aim_nfev": 60,     # supination only: the other way round is no arm's
     "curl_starts": ((40.0, 60.0), (60.0, 80.0)),     # place_left_arm's finger starts (MCP, PIP) under the handguard
 }
+# 2026-12-23, the left elbow out where the drawing has it (README "the elbow"): what --hold asks of the arms. The elbow came 35 px
+# out by letting the hand slide back toward the receiver, the muzzle drop and the forearm slant; the chest and legs are not touched.
+ARMS = {
+    "blocks": ("clavicle.L", "clavicle.R", "upperarm01.L", "upperarm01.R", "lowerarm01.L", "lowerarm01.R", "lowerarm02.L", "lowerarm02.R",
+               "wrist.L", "wrist.R", "carbine"),
+    "px": {"lowerarm01.L": ((950.0, 350.0), 3.0), "upperarm01.L": ((893.0, 207.0), 3.0)},     # full-frame px, sigma
+    "muzzle": ((903.0, 550.0), 8.0),
+    "caps_deg": (45.0, 75.0, 50.0),          # the solver's own turn at the elbow, in the forearm and at the wrist; spread_twist shares it out
+    "turn_max_deg": 134.0, "turn_sigma_deg": 2.5,     # it settles at 147 (145 before): 162 puts the elbow on the drawn pixel
+    # spread_twist: where each bone stands past the elbow's own plane, as a share of the whole turn. upperarm01 in deg: -30 leaves it
+    # 45 deg round from rest instead of 96, so the shoulder does not wring and the cap stays on the arm's outside when he moves
+    "spread": {"upperarm01": -30.0, "upperarm02": 0.10, "lowerarm01": 0.27, "lowerarm02": 0.65}}
 FINGER_BOUNDS = {1: (-35.0, 95.0), 2: (0.0, 110.0), 3: (0.0, 85.0)}
 THUMB_BOUNDS = {1: (-40.0, 80.0), 2: (-20.0, 80.0), 3: (-10.0, 85.0)}
+
+
+def finger_basis_from(model):
+    """The fingers' rotations from model.finger_params (a saved state)."""
+    fb = {}
+    for s, t in model.finger_params.items():
+        k = 0
+        for b, al in finger_axes(model, s).items():
+            m = np.eye(3)
+            for ax, _ in al:
+                m = m @ rv(ax * D(t[k]))
+                k += 1
+            fb[b] = rot4(m)
+    return fb
 
 
 def finger_axes(model, s):
@@ -1602,9 +1643,96 @@ def place_left_under(model, x, verbose=True):
     return x, tried
 
 
+def refine_arms(model, x):
+    """--hold's last word (2026-12-23): the arms and the carbine alone, the chest, legs and head held, to ARMS' targets."""
+    idx = np.concatenate([np.arange(model.slices[b][0].start, model.slices[b][0].stop) for b in ARMS["blocks"]])
+    lo, hi = (b[idx] for b in model.bounds())
+    old, sig = set(model.hand_skip), CONTACT["pen_sigma_mm"]
+    model.hand_skip = {"L"}
+
+    def res(p):
+        xx = x.copy()
+        xx[idx] = p
+        return model.residuals(xx)
+    p = np.clip(x[idx], lo + 1e-9, hi - 1e-9)
+    for sg in (2.0, sig):
+        CONTACT["pen_sigma_mm"] = sg
+        sol = least_squares(res, p, bounds=(lo, hi), x_scale="jac", diff_step=1e-5, max_nfev=40, xtol=1e-6, ftol=1e-6)
+        p = sol.x
+    model.hand_skip = old
+    x = x.copy()
+    x[idx] = p
+    P, _, _ = model.pose(x)
+    Gi = np.linalg.inv(model.gun(x))
+    model.hand_local["L"] = {b: (Gi @ P[b])[:3, 3] for b in ("wrist.L", "finger2-1.L", "finger5-1.L")}
+    print(f"arms alone: cost {sol.cost:.2f} ({sol.nfev} evaluations)", flush=True)
+    return x, sol
+
+
+def spread_twist(model, basis, root_world, s="L"):
+    """The hand's turn shared along the arm (ARMS["spread"]), smoothly from the shoulder to the wrist, the hand and the elbow left
+    where they are. Works on the output bones, not on the solver's state. Returns (basis, record)."""
+    sk = model.sk
+    P0 = sk.fk(basis, root_world)
+    S, E, W = (P0[f"{b}.{s}"][:3, 3] for b in ("upperarm01", "lowerarm01", "wrist"))
+    u, f = (E - S) / np.linalg.norm(E - S), (W - E) / np.linalg.norm(W - E)
+    turn = model.forearm_turn(P0, s)
+    sg = 1.0 if turn > 0 else -1.0
+    h = basis[f"lowerarm01.{s}"][:3, :3]                          # the hinge without its turn: the elbow's own plane
+    a = model.hinge[f"lowerarm01.{s}"]
+    q = Rot.from_matrix(h).as_quat()
+    y = np.array([0.0, 1.0, 0.0])
+    tw = 2.0 * math.atan2(q[:3] @ y, q[3])
+    flat = P0[f"lowerarm01.{s}"][:3, :3] @ rv(-y * tw)            # lowerarm01 in the elbow's plane (a: its hinge)
+    sgn = np.sign((P0[f"lowerarm01.{s}"][:3, :3] @ y) @ f)
+    want = abs(turn) * sg
+    K = ARMS["spread"]
+    R = {"upperarm01": rv(u * D(K["upperarm01"]) * _spread_sign(P0, s, tw, sgn)) @ P0[f"upperarm01.{s}"][:3, :3]}
+    d = _spread_sign(P0, s, tw, sgn) * abs(want)
+    R["upperarm02"] = rv(u * D(d * K["upperarm02"])) @ P0[f"upperarm02.{s}"][:3, :3]
+    R["lowerarm01"] = rv(f * D(d * K["lowerarm01"])) @ flat
+    rel = sk.rel[f"lowerarm02.{s}"][:3, :3]
+    R["lowerarm02"] = rv(f * D(d * K["lowerarm02"])) @ flat @ rel
+    R["wrist"] = P0[f"wrist.{s}"][:3, :3]
+    chain = ("upperarm01", "upperarm02", "lowerarm01", "lowerarm02", "wrist")
+
+    def build(v):
+        """world rotations -> local ones, the whole arm swung by v (2 small rotations) to bring the elbow and wrist back"""
+        out = dict(basis)
+        A, B = rv(v[:3]), rv(v[3:])
+        parent = P0[sk.parent[f"upperarm01.{s}"]]
+        for b in chain:
+            n = f"{b}.{s}"
+            Rw = A @ R[b] if b.startswith("upper") else (B @ R[b] if b != "wrist" else R[b])
+            out[n] = rot4((parent @ sk.rel[n])[:3, :3].T @ Rw)
+            parent = parent @ sk.rel[n] @ out[n]
+        return out
+
+    def miss(v):
+        P = sk.fk(build(v), root_world)
+        return np.r_[(P[f"wrist.{s}"][:3, 3] - W) * 1e4, (P[f"lowerarm01.{s}"][:3, 3] - E) * 1e2, v]
+    v = least_squares(miss, np.zeros(6)).x
+    out = build(v)
+    P = sk.fk(out, root_world)
+    steps = {}
+    for b, p in zip(chain[1:], chain[:-1]):
+        n = f"{b}.{s}"
+        q = Rot.from_matrix(out[n][:3, :3]).as_quat()
+        t = sk.tail_local[n][:3] / np.linalg.norm(sk.tail_local[n][:3])
+        steps[n] = round((math.degrees(2 * math.atan2(q[:3] @ t, q[3])) + 180) % 360 - 180, 1)
+    return out, {"forearm_turn_deg": round(turn, 1), "axial_step_deg": steps,
+                 "wrist_moved_mm": round(float(np.linalg.norm(P[f"wrist.{s}"][:3, 3] - W)) * 1000, 3),
+                 "elbow_moved_mm": round(float(np.linalg.norm(P[f"lowerarm01.{s}"][:3, 3] - E)) * 1000, 2)}
+
+
+def _spread_sign(P, s, tw, sgn):
+    """+1 when the forearm's solved turn is right-handed about the arm's direction (shoulder to hand), else -1."""
+    return float(np.sign(tw * sgn)) or 1.0
+
+
 def hand_targets_npz(model):
     """Round 7: the left hand's targets (gun frame, m: wrist, index and little MCP) for a saved solver state."""
-    return {"hand_L": np.array([model.hand_local["L"][b] for b in ("wrist.L", "finger2-1.L", "finger5-1.L")])}
+    return {f"hand_{s}": np.array([model.hand_local[s][f"{b}.{s}"] for b in ("wrist", "finger2-1", "finger5-1")]) for s in "LR"}
 
 
 def joint_px(model, x):
@@ -1645,7 +1773,11 @@ def solve(restarts=3, seed=7, contact=True, refit_fingers=False, continue_from=N
     rng = np.random.default_rng(seed)
     best = None
     t0 = time.perf_counter()
-    for k in range(restarts):
+    ready = hold and continue_from and "arms" in np.load(continue_from).files      # refine_arms' own state: start there
+    if ready:
+        best = least_squares(lambda v: v, np.zeros(1))
+        best.x, best.cost = np.load(continue_from)["x"], 0.0
+    for k in range(0 if ready else restarts):
         x0 = np.zeros(model.n)
         # start the arms forward and in, toward the carbine, with random spread
         for s, sx in (("R", 1.0), ("L", -1.0)):
@@ -1671,7 +1803,11 @@ def solve(restarts=3, seed=7, contact=True, refit_fingers=False, continue_from=N
         model.contact_full = True
         stages["keypoints_only"]["contact"] = contact_report(model, x)
         model.contact_full = False
-        stages["place_hand"] = {"R": place_hand(model, x, "R")}
+        stages["place_hand"] = {}
+        if ready:
+            model.hand_local["R"] = dict(zip(("wrist.R", "finger2-1.R", "finger5-1.R"), np.load(continue_from)["hand_R"]))
+        else:
+            stages["place_hand"]["R"] = place_hand(model, x, "R")
         if refit_fingers:
             # the body as the last full solve left it (cache/stages/pose_x_pass1.npz), only the fingers again
             z = np.load(os.path.join(PROJECT, "cache", "stages", "pose_x_pass1.npz"))
@@ -1698,7 +1834,11 @@ def solve(restarts=3, seed=7, contact=True, refit_fingers=False, continue_from=N
                 model.hand_local["L"] = dict(zip(("wrist.L", "finger2-1.L", "finger5-1.L"), z["hand_L"]))
                 stages["hand_L_targets_from"] = os.path.relpath(continue_from, PROJECT).replace(os.sep, "/")
             model.contact_full = True
-            if place_left or hold:
+            arms_only = ready                                 # a state refine_arms has already been over: nothing is placed anew
+            if arms_only:
+                model.hand_local["L"] = dict(zip(("wrist.L", "finger2-1.L", "finger5-1.L"), z["hand_L"]))
+                model.finger_basis.update(finger_basis_from(model))
+            if (place_left or hold) and not arms_only:
                 # round 7: the left arm and fingers fitted round the handguard (place_left_arm), the right fingers
                 # refit, then the body at a soft penetration sigma before the usual fingers / whole glove / fingers.
                 # Round 11 (--hold): first the left arm aimed under the handguard (place_left_under)
@@ -1712,12 +1852,17 @@ def solve(restarts=3, seed=7, contact=True, refit_fingers=False, continue_from=N
                 CONTACT["pen_sigma_mm"] = sig_final
                 np.savez(os.path.join(PROJECT, "cache", "stages", "pose_x_left.npz"), x=x,
                          **{f"fp_{k}": v for k, v in getattr(model, "finger_params", {}).items()}, **hand_targets_npz(model))
-            fingers_out = {s: fit_fingers(model, x, s) for s in "RL"}
-            sol = run("continued: whole glove", 150)
-            x = sol.x
+            if not arms_only:
+                fingers_out = {s: fit_fingers(model, x, s) for s in "RL"}
+                sol = run("continued: whole glove", 150)
+                x = sol.x
+            if hold:
+                x, sol = refine_arms(model, x)
             np.savez(os.path.join(PROJECT, "cache", "stages", "pose_x_pass1.npz"), x=x,
                      **{f"fp_{k}": v for k, v in getattr(model, "finger_params", {}).items()}, **hand_targets_npz(model))
             fingers_out = {s: fit_fingers(model, x, s) for s in "RL"}
+            if hold:                                          # the state to go on from: hero_pose.json's own
+                np.savez(HOLD_STATE, x=x, arms=np.array(1), **{f"fp_{k}": v for k, v in model.finger_params.items()}, **hand_targets_npz(model))
             stages["continued_from"] = os.path.relpath(continue_from, PROJECT).replace(os.sep, "/")
         if not refit_fingers and not continue_from:
             def run(label, nfev=300):
@@ -1753,6 +1898,15 @@ def solve(restarts=3, seed=7, contact=True, refit_fingers=False, continue_from=N
     r, info, P = model.residuals(x, detail=True)
     basis, root_world = model.basis(x)
     basis.update(model.finger_basis or finger_basis(model, P))
+    spread = None
+    if hold:
+        basis, spread = spread_twist(model, basis, root_world)
+        if os.path.exists(OUT_JSON):          # the neck and head are set by hand for the scan (scripts/parts/scanhead): kept as they stand
+            was = json.load(open(OUT_JSON, encoding="utf-8"))["bones"]
+            for n in KEEP_BONES:
+                if n in was:
+                    q = was[n]
+                    basis[n] = rot4(Rot.from_quat([q[1], q[2], q[3], q[0]]).as_matrix())
     P = model.sk.fk(basis, root_world)
     root = model.root
     root_basis = np.linalg.inv(model.sk.rest[root]) @ root_world
@@ -1823,6 +1977,7 @@ def solve(restarts=3, seed=7, contact=True, refit_fingers=False, continue_from=N
         },
         "joints_px": joints,
         "readback": readback,
+        "arm_twist": spread,
         "residual_terms": {k: (round(float(v), 2) if isinstance(v, (int, float, np.floating)) else v)
                            for k, v in info.items() if not k.startswith("joint:")},
         "stages": stages,

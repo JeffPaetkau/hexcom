@@ -23,6 +23,15 @@ CUT_T = 0.16                  # the shell keeps this much of the arm (arm parame
 ARMHOLE = 20.0                # mm along the arm: the shell's edge, lying over the sleeve's head
 PLATES = {"L": 42.0, "R": 62.0}  # theta the arm plates face
 FACE = {"L": -46.0, "R": 0.0}    # added to every theta below: how far the solved pose turned each arm from the one they were read in
+# 2026-12-23: the turn is shared along the upper arm now (pose_solve.spread_twist), so its top is turned less than its foot: what is added
+# to FACE there, by mm along the arm
+FACE_BY_S = {"L": ((60.0, 190.0), (52.0, 0.0)), "R": ((0.0, 1.0), (0.0, 0.0))}
+
+
+def face(side, s):
+    return FACE[side] + np.interp(s, *FACE_BY_S[side])
+
+
 PAD_AT = {"L": -62.0, "R": 0.0}  # theta of the elbow pad's middle (arm_plates.ELBOW_TURN reads it)
 CUFF = 6.0                    # past the wrist joint
 # ease over the skin (mm) by s (upper arm 339 mm long, wrist at about 600): close, as drawn; the folds are the solver's
@@ -210,10 +219,11 @@ def authored(side, sv, th, g):
     Y0 = np.ones(len(sv))[:, None] * th[None]
     H = np.zeros(S.shape)
     rng = np.random.default_rng(11 if side == "L" else 23)
-    todo = [([(s, a + FACE[side]) for s, a in q], h * SHARP[side][0], w * SHARP[side][1], 1.0) for q, h, w in FOLDS[side]]
+    todo = [([(s, a + float(face(side, s))) for s, a in q], h * SHARP[side][0], w * SHARP[side][1], 1.0) for q, h, w in FOLDS[side]]
     for _ in range(20 if side == "L" else 7):                                      # the small ones: along the arm above the wrap, round the bend below
         if rng.uniform() < 0.55:
-            s0, t0 = rng.uniform(8, 110), rng.uniform(60, 230) + FACE[side]
+            s0, t0 = rng.uniform(8, 110), rng.uniform(60, 230)
+            t0 += float(face(side, s0))
             q = [(s0, t0), (s0 + rng.uniform(20, 50), t0 + rng.uniform(-22, 6)), (s0 + rng.uniform(55, 80), t0 + rng.uniform(-34, 4))]
             todo.append((q, rng.uniform(1.2, 2.6), rng.uniform(2.2, 3.6), 1.0))
         else:
@@ -275,8 +285,8 @@ def build(side, bd, body, rig, folds=True):
     G1 = G0 * (1 - k) + smooth_grid(G0, 5.0 * KV, 2.0 * KU) * k
     H = authored(side, sv, th, G1) if folds else np.zeros(G1.shape[:2])
     # under the plates on the outside of the upper arm the cloth lies flat
-    flat = ss(0.30, 0.80, np.cos(np.radians(th - PLATES[side] - FACE[side]))) * 1.0
-    H *= 1 - 0.75 * flat[None] * (1 - ss(262, 282, sv))[:, None]
+    flat = ss(0.30, 0.80, np.cos(np.radians(th[None] - PLATES[side] - face(side, sv)[:, None])))
+    H *= 1 - 0.75 * flat * (1 - ss(262, 282, sv))[:, None]
     g = G1 + normals(G1) * H[..., None]
     V0, F0 = body_posed(body)
     g = C.push_out(g.reshape(-1, 3), C.bvh_from(V0, F0), 2.2, iters=2)
@@ -320,7 +330,8 @@ def seam_field(side, s, th, r):
     """Signed distance (mm) to the nearest seam and the distance along it, for the shader's groove, lap and stitches."""
     best, along = np.full(len(s), 20.0), np.zeros(len(s))
     for q in SEAMS[side]:
-        q = np.array(q, float) + [0.0, FACE[side]]
+        q = np.array(q, float)
+        q[:, 1] += face(side, q[:, 0])
         full = q[-1, 1] - q[0, 1] > 350
         c = CK.resample(q * [1.0, 1.0], 2.0)
         L = np.concatenate([[0], np.cumsum(np.hypot(np.diff(c[:, 0]), np.radians(np.diff(c[:, 1])) * 58.0))])
