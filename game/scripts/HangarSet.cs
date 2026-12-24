@@ -123,9 +123,18 @@ public static class HangarSet
         layer.AddChild(black);
         parent.AddChild(layer);
 
-        // Windows opens a program started from another one's terminal behind that one. On top while covered puts it in front, and it stays there.
+        // Windows opens a program started from another one's terminal behind that one. On top and off again leaves it in front of the ordinary
+        // windows; but switching it off gives a full-screen window its frame back, so full screen is set anew.
         var window = parent.GetWindow();
+        var mode = window.Mode;
         window.AlwaysOnTop = true;
+        window.AlwaysOnTop = false;
+        if (mode is Window.ModeEnum.Fullscreen or Window.ModeEnum.ExclusiveFullscreen)
+        {
+            window.Mode = Window.ModeEnum.Windowed;
+            window.Mode = mode;
+        }
+
         window.GrabFocus();
 
         const int evenFrames = 30;
@@ -142,7 +151,6 @@ public static class HangarSet
             if (even < evenFrames && now - first < longest) return;
             tree.ProcessFrame -= Watch;
             Covered = false;
-            window.AlwaysOnTop = false;
             if (!GodotObject.IsInstanceValid(layer)) return;
             var fade = layer.CreateTween();
             fade.TweenProperty(black, "color:a", 0f, 0.8f);
