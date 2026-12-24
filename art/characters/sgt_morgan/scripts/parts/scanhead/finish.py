@@ -12,6 +12,47 @@ TONE = np.float32([.79, .63, .54])              # measured in the hangar still a
 FLATTEN = .34                                   # how much of the pictures' own soft shade (sockets, nose side) is evened out
 
 
+def features(out, pos, P, ey, S, w):
+    """What the drawing's face has and the pictures' has not (reviewed 2026-12-24): lines that give him his age, cooler lids, a firmer mouth, an even shadow of beard.
+    pos: model mm a texel. Returns the colour and the lines, 0..1, for the relief."""
+    L = P[ict.LM68]; x, y, z = pos[..., 0], pos[..., 1] - ey, pos[..., 2]; ax = np.abs(x); m = z > 40
+    gray = lambda c, h_: (c @ np.float32([.2126, .7152, .0722]))[..., None] * np.float32(h_)
+    def stroke(pts, wide):                                                # a soft line through points (x, y), thinning out at both ends
+        q = np.array(pts, float); t_ = np.linspace(0, 1, 60); k = np.linspace(0, 1, len(q)); c = np.stack([np.interp(t_, k, q[:, 0]), np.interp(t_, k, q[:, 1])], 1); a = np.sin(np.pi * np.clip(t_ * .9 + .05, 0, 1)) ** .7
+        xs, ys = x[::4, ::4].astype(np.float32), y[::4, ::4].astype(np.float32); best = np.zeros(xs.shape, np.float32)
+        box = (xs > q[:, 0].min() - 5 * wide) & (xs < q[:, 0].max() + 5 * wide) & (ys > q[:, 1].min() - 5 * wide) & (ys < q[:, 1].max() + 5 * wide); xb, yb = xs[box], ys[box]; v = np.zeros(len(xb), np.float32)
+        for (cx, cy), s in zip(c, a):
+            v = np.maximum(v, s * np.exp(-(((xb - cx) / wide) ** 2 + ((yb - cy) / (wide * 1.2)) ** 2) / 2))
+        best[box] = v
+        return cv2.resize(best, (x.shape[1], x.shape[0]), interpolation=cv2.INTER_LINEAR) * m
+    frown = np.maximum(stroke([(-6.5, 9), (-7.0, 17), (-5.6, 27)], 1.0), .75 * stroke([(5.8, 10), (6.6, 17), (5.6, 25)], 1.0))
+    bag = np.maximum(stroke([(-14, -8), (-21, -15), (-30, -18), (-39, -16)], 1.3), stroke([(14, -8), (21, -15), (30, -18), (39, -16)], 1.3))
+    # lids and sockets: the red goes, a little shade comes
+    lid = np.exp(-(((ax - 31) / 17) ** 2 + ((y + 8) / 5.5) ** 2) ** 1.5) * m; sock = np.exp(-(((ax - 24) / 17) ** 2 + ((y - 9) / 9) ** 2) ** 1.5) * m
+    k = np.clip(.55 * lid + .45 * sock, 0, .6)[..., None].astype(np.float32); out = out * (1 - k) + gray(out, [1.36, .93, .69]) * k
+    out = out * (1 - .10 * lid - .16 * sock)[..., None]
+    out = out * (1 - .34 * frown - .20 * bag)[..., None] * (1 + (.34 * frown + .20 * bag)[..., None] * np.float32([.10, -.02, -.06]))
+    # mouth: corners out of the dark, the lower lip redder and as wide as the drawn one
+    cor = sum(np.exp(-(((x - L[j][0]) / 4.2) ** 2 + ((pos[..., 1] - L[j][1]) / 3.2) ** 2)) for j in (48, 54)) * m
+    out = out * (1 + .60 * cor * np.clip((.16 - out @ np.float32([.2126, .7152, .0722])) / .12, 0, 1))[..., None]
+    mid, bot = (L[65] + L[66] + L[67]) / 3, L[57]; h_ = mid[1] - bot[1]; half = .5 * (L[54][0] - L[48][0])
+    u_ = np.clip(np.abs(x - mid[0]) / (half * .88), 0, 1.2); yc = mid[1] - .5 * h_ + (.5 * h_ + .5) * u_ ** 2; lip = np.exp(-(((pos[..., 1] - yc) / (.78 * h_ * np.sqrt(np.clip(1.05 - u_ ** 2, .05, 1)))) ** 2) ** 2) * (u_ < 1.02) * m
+    lip = cv2.GaussianBlur(lip.astype(np.float32), (0, 0), S / 700)[..., None]; out = out * (1 - lip + lip * np.float32([.80, .62, .64]))
+    # beard: an even shadow, densest along the jaw, so that moustache and chin patch do not stand alone
+    by = -y; jaw = ss_(38, 66, by + .30 * (ax - 40)) * (1 - ss_(104, 122, by)) * ss_(8, 30, z) * (1 - np.exp(-(ax / 12) ** 2) * (by < 62)); jaw = cv2.GaussianBlur((jaw * (.70 + .30 * ss_(62, 88, by))).astype(np.float32), (0, 0), S / 160)
+    lum = out @ np.float32([.2126, .7152, .0722]); wide = cv2.GaussianBlur(lum.astype(np.float32), (0, 0), S / 130); pale = np.clip((wide - .10) / .16, 0, 1)
+    out = out * (1 - (jaw * pale)[..., None] * np.float32([.52, .50, .46]))
+    front = np.exp(-(ax / 34) ** 4) * ss_(80, 97, by) * (1 - ss_(110, 124, by)) * m; out = out * (1 - (cv2.GaussianBlur(front.astype(np.float32), (0, 0), S / 130))[..., None] * np.float32([.40, .38, .35]))      # the front of the chin is as dark as the jaw in the drawing
+    patch = np.exp(-(((x) / 13) ** 2 + ((by - 71) / 9) ** 2) ** 1.5) * m; tash = np.exp(-(((ax - 20) / 12) ** 2 + ((by - 51) / 8) ** 2) ** 1.5) * m
+    out = out * (1 + (.62 * patch + .22 * tash) * np.clip((.14 - lum) / .09, 0, 1))[..., None]
+    return out.astype(np.float32), np.clip(frown + .8 * bag, 0, 1).astype(np.float32)
+
+
+def ss_(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
 def main():
     Z = np.load(os.path.join(ict.WORK, "bake.npz"))
     P = np.load(os.path.join(ict.WORK, "shape.npz"))["P"]
@@ -133,14 +174,14 @@ def main():
             by = ey - pos[..., 1]
             low_ = np.clip((by - 40) / 22, 0, 1) * np.clip((.36 - lo) / .16, 0, 1)
             chin = np.clip((by - 66) / 20, 0, 1) * np.clip((44 - px) / 20, 0, 1)
-            k_ = cv2.GaussianBlur(np.maximum(low_ * (.55 + .45 * chin), .62 * chin).astype(np.float32), (0, 0), S / 400)[..., None]
+            k_ = cv2.GaussianBlur(np.maximum(low_ * (.62 + .10 * chin), .34 * chin).astype(np.float32), (0, 0), S / 400)[..., None]
             out = out * (1 - k_ + k_ * np.float32([.60, .50, .41]))
             # ... and even: the pictures' has patches of 2 to 5 mm that read as spots a step away. Those go, the hairs' own scale and the beard's shape stay
-            cheek = np.clip((by - 36) / 16, 0, 1) * np.clip((px - 24) / 12, 0, 1); below = np.clip((by - 74) / 12, 0, 1)
+            cheek = np.clip((by - 36) / 16, 0, 1) * np.clip((px - 17) / 10, 0, 1); below = np.clip((by - 74) / 12, 0, 1)
             patch = cv2.GaussianBlur((np.maximum(cheek, below) * np.clip((.42 - lo) / .10, 0, 1) * (w > 0)).astype(np.float32), (0, 0), S / 250)
             ll = np.log(np.maximum(out @ np.float32([.2126, .7152, .0722]), 3e-3)).astype(np.float32)
             spots = cv2.GaussianBlur(ll, (0, 0), S / 900) - cv2.GaussianBlur(ll, (0, 0), S / 110)
-            out = out * (np.exp(-.42 * patch * spots) * (1 - .15 * patch))[..., None] * (1 + patch[..., None] * np.float32([-.03, .0, .08]))
+            out = out * (np.exp(-.62 * patch * spots) * (1 - .15 * patch))[..., None] * (1 + patch[..., None] * np.float32([-.03, .0, .08]))
             # before his left ear the pictures' seam left folds like melted wax: plain skin there, in colour and (below) in relief
             wax = np.exp(-(((pos[..., 2] - P[ict.LM68[16], 2] - 1.5) / 8) ** 2 + ((pos[..., 1] - ey + 30) / 16) ** 2) ** 2) * (pos[..., 0] > 52) * (nor[..., 0] > .35) * (np.abs(pos[..., 0]) < 74)
             wax = cv2.GaussianBlur(wax.astype(np.float32), (0, 0), S / 250)
@@ -157,7 +198,12 @@ def main():
         # the clipped sides: the pictures' flat light leaves hair and scalp there twice as bright as the drawing's (measured in the
         # hangar still, 2026-12-22), so he read as blond at the temples
         side = np.clip((.32 - lo) / .10, 0, 1) * np.clip((np.abs(pos[..., 0]) - 52) / 10, 0, 1) * np.clip((pos[..., 1] - ey - 4) / 14, 0, 1) * m
-        out = out * (1 - .52 * cv2.GaussianBlur(side.astype(np.float32), (0, 0), S / 500))[..., None]
+        s8 = lambda x: (np.clip(x, 0, 1) * 255 + .5).astype(np.uint8)
+        cv2.imwrite(os.path.join(B.TEX, f"{name}_roots.png"), cv2.cvtColor(s8(B.srgb(out * (1 - .52 * cv2.GaussianBlur(side.astype(np.float32), (0, 0), S / 500))[..., None])), cv2.COLOR_RGB2BGR))      # where hair grows is read off this one: repainting the skin must not give him another haircut
+        out = out * (1 - np.float32([.44, .42, .38])[None, None] * cv2.GaussianBlur(side.astype(np.float32), (0, 0), S / 500)[..., None])
+        line = np.zeros(out.shape[:2], np.float32)
+        if name == "face":
+            out, line = features(out, pos, P, ey, S, w)
         s8 = lambda x: (np.clip(x, 0, 1) * 255 + .5).astype(np.uint8)
         cv2.imwrite(os.path.join(B.TEX, f"{name}_albedo.png"), cv2.cvtColor(s8(B.srgb(out)), cv2.COLOR_RGB2BGR))
         # relief: fine light and dark of the skin, in log luminance, between two scales; hairs count less than pores
@@ -173,6 +219,7 @@ def main():
             h = h * (1 - .7 * calm) * (1 - .9 * wax)
             h = h + (1 - .75 * calm) * np.clip(fold, -.34, .18) * 1.05 * bare_ * (1 - .9 * wax)
         h *= np.clip(cv2.GaussianBlur(w, (0, 0), 6 * k), 0, 1)
+        h = h - .30 * line
         cv2.imwrite(os.path.join(B.TEX, f"{name}_height.png"), (np.clip(.5 + h * (.8 if name == "face" else .4), 0, 1) * 65535).astype(np.uint16))
         prev.append(cv2.resize(s8(B.srgb(out)), (1300, 1300), interpolation=cv2.INTER_AREA))
     cv2.imwrite(os.path.join(F.OUT, "maps.png"), cv2.cvtColor(np.concatenate(prev, 1), cv2.COLOR_RGB2BGR))

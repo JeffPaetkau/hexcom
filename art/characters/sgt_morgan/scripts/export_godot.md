@@ -77,7 +77,8 @@ a weapon on a socket. The glTF exporter turns objects to Y up but leaves bone ax
 | 3D resolution | at most 1080 lines, FSR up to the window | 1.5 times the window |
 | antialiasing | MSAA 2x, SMAA | MSAA 4x, SMAA |
 | his shadows | `Morgan_Shade`, `Rifle_Shade` (66k triangles) | his real meshes (460k) |
-| lamps | ten set lamps and two sheens off, Cool and Fill as spots, evenly filtered shadows | all, soft shadows by lamp size, finest filter |
+| sharpening of the enlarged picture | `Sharpness` 1.5 of 2 (the engine's 0.2 drew worms in the clipped hair) | none |
+| lamps | eleven set lamps and two sheens off, three of its own (`LIVE_ONLY`: racks, right floor), Cool and Fill as spots, evenly filtered shadows | all, soft shadows by lamp size, finest filter |
 | SSIL, lens blur | off | on |
 | frames | a fixed 30 (`--uncapped` lifts it) | as recorded |
 
@@ -132,3 +133,8 @@ The head's own skirt of skin (`collar.res`, hung by `head_parts.gd`) covers the 
 runs when morgan.glb is imported: after a change to it or to `collar.res`, delete `.godot/imported/morgan.glb-*` in the game and run `--import`, or the old
 skirt stays. Checked at 0, 15, 20 and 40 degrees each way. Still there: a notch a few pixels wide at the right edge of his neck, seen from straight ahead and close
 up with the head turned to his left; older than the skirt, cleaner with it.
+
+## Accepted states (`cache/godot/good_N`, this PC only)
+
+good_11 (2026-12-24, morning) is Jeff's choice C: round 3 head, slimmer neck, open scarf, brighter racks and right floor, softer sharpening. `cache/godot/good_11/README.txt` says how to
+go back to good_10, and which sources and part caches (`cache/godot/before_c/`) go with that: the game alone goes back in two minutes, but the next export would bring C again.

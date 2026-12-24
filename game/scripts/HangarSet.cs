@@ -39,6 +39,9 @@ public static class HangarSet
     /// <summary>The most lines the 3D is drawn at when played; a larger window gets it scaled up.</summary>
     private const float LiveLines = 1080f;
 
+    /// <summary>How the enlarged picture is sharpened: 0 is hardest, 2 softest. The engine's 0.2 drew worms in his clipped hair.</summary>
+    private const float Sharpness = 1.5f;
+
     /// <summary>On film the 3D is drawn this much larger each way and shrunk: thin rails and seams stay whole.</summary>
     private const float FilmSupersampling = 1.5f;
 
@@ -188,6 +191,7 @@ public static class HangarSet
         var scale = Mathf.Min(1f, LiveLines / Mathf.Max(1f, window.Size.Y));
         window.Scaling3DMode = scale < 1f ? Viewport.Scaling3DModeEnum.Fsr : Viewport.Scaling3DModeEnum.Bilinear;
         window.Scaling3DScale = scale;
+        window.FsrSharpness = Sharpness;
     }
 
     /// <summary>A bare floor and two lamps instead, seen by the same camera: for judging movement quickly, not looks.</summary>

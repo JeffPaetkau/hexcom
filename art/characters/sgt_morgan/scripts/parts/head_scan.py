@@ -175,6 +175,8 @@ def bl_build(argv):
     game = [o for o in coll.all_objects if o.name.startswith(("Head.Game.Skin", "Head.Game.Lash", "Head.Game.Mouth", "Head.Game.Gums", "Head.Game.Teeth"))]
     if game:
         print("[head] face keys on", face_keys(game, H), "meshes:", ", ".join(FACE_KEYS), flush=True)
+    import neck_line as NL
+    info["neck_line"] = NL.skin(rig, [bpy.data.objects[n] for n in ("Head.Skin", "Head.Game.Skin") if n in bpy.data.objects])      # after the keys: they move with it
     C.rest_pose(rig)
     extra = {"part": "head", "build": "scan head (scripts/parts/scanhead)", "pose": str(used), "placed": info, "objects": [o.name for o in coll.all_objects],
              "source": "ICT-FaceKit light model (MIT, USC ICT); gen/R010 pictures", "seconds": round(time.perf_counter() - t0, 1)}

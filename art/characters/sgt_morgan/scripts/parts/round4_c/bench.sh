@@ -1,2 +1,0 @@
-. /e/hexcom/art/characters/sgt_morgan/cache/round4_c/tools/env.sh; o=$R4/log/bench.txt; : > $o
-for k in 1 2 3; do for w in r4:$R4/game r3:$P/cache/scanhead_c/live; do n=${w%%:*}; timeout 80 "$GODOT" --path "${w#*:}" -s $P/scripts/godot/bench.gd -- --view hero </dev/null > $R4/log/bench_$n$k.log 2>&1; echo "$n $(grep -a '^\[bench\] hero' $R4/log/bench_$n$k.log | cut -c1-200)" >> $o; done; done; echo DONE >> $o

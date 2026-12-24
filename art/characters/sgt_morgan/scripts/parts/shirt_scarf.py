@@ -30,12 +30,12 @@ NC, N_IN, N_OUT = 176, 16, 58
 BEND = 60.0                               # stiffness of the settling cloth
 FINE, SAG = (0.30, 0.62), (0.08, 0.25)    # how much of its movement is taken, front and back: the creases, and the sinking as a whole
 AXIS = np.array([(1440, -86, 95), (1500, -83, 55), (1540, -81, 20), (1570, -80, -2), (1600, -78, -6), (1660, -72, -22)], float)   # z, x, y: the neck's middle
-# rolled edge: height; gap between cloth and neck; how thick the roll is
-RIM_Z = [(-180, 1650), (-150, 1650), (-120, 1643), (-95, 1626), (-70, 1605), (-45, 1584), (-22, 1570), (0, 1564), (22, 1573), (45, 1598), (68, 1630), (90, 1650), (120, 1658), (150, 1656)]
-GAP = [(-180, 4), (-90, 6), (-45, 7), (0, 8), (45, 6), (90, 5)]
-ROLL = [(-180, 15), (-90, 19), (-40, 18), (0, 16), (50, 16), (90, 16)]
+# rolled edge: height; gap between cloth and neck (it stands open, as drawn; with less than 23 at phi 45 the jaw comes through at 40 degrees left); how thick the roll is
+RIM_Z = [(-180, 1649), (-150, 1649), (-120, 1641), (-95, 1623), (-70, 1601), (-45, 1578), (-25, 1558), (-8, 1552), (8, 1557), (22, 1573), (35, 1588), (45, 1601), (68, 1633), (90, 1646), (120, 1654), (150, 1653)]
+GAP = [(-180, 6), (-140, 10), (-90, 19), (-60, 19), (-30, 15), (0, 12), (20, 14), (45, 23), (65, 22), (90, 19), (130, 9)]
+ROLL = [(-180, 17), (-90, 21), (-40, 23), (0, 23), (50, 22), (90, 20)]
 # the outer cloth: how far its belly stands off the neck, and where it ends on the shirt (distance from the axis)
-BELLY = [(-180, 28), (-120, 30), (-90, 33), (-60, 34), (-30, 31), (0, 30), (30, 32), (60, 32), (90, 31), (120, 30)]
+BELLY = [(-180, 28), (-120, 28), (-90, 29), (-60, 29), (-30, 30), (0, 32), (30, 31), (60, 31), (90, 34), (120, 32)]
 END_R = [(-180, 82), (-150, 93), (-120, 97), (-90, 99), (-60, 118), (-30, 142), (0, 152), (30, 148), (60, 130), (90, 108), (120, 98), (150, 93)]
 # what is drawn: (pixels of the reference), height mm, half width mm, lean (> 0: steeper below)
 LINES = [
@@ -47,6 +47,8 @@ LINES = [
     ([(812, 192), (822, 183), (832, 174)], 6, 6),
     ([(763, 167), (764, 175), (769, 184), (773, 194)], -18, 4),                                                              # the edge that falls from the pinch
     ([(768, 172), (772, 181), (780, 188), (792, 190)], 8, 8),
+    # the edge is a roll of its own: a crease follows it 12 mm down, and the roll above the crease stands proud
+    ([(766, 160), (775, 165), (786, 167), (798, 164.5), (809, 159), (820, 152), (832, 144), (843, 135)], -9, 3.6), ([(757, 150), (761, 157), (767, 163)], -6, 3.6),
     ([(754, 151), (759, 160), (763, 167)], -11, 4), ([(770, 162), (763, 167)], -10, 3.5), ([(752, 160), (755, 169), (761, 177)], 8, 7),
 ]
 # where the drawing does not look: (phi, share of the way from the edge to the foot), the same numbers after

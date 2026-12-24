@@ -6,7 +6,7 @@ session must know. Take 1's log is `archive/v1/notes/session_log.md`.
 ## 2026-12-24 (early morning): he stands in the hangar, live
 
 The checkpoint is there: `game/scenes/Hangar.tscn`, key 8 for the reference's camera, wheel and right button to look round him.
-Accepted state of the game folder: `cache/godot/good_10` (local only; to go back to an older one read `scripts/export_godot.md` first).
+Accepted state of the game folder: `cache/godot/good_11` (local only; to go back to an older one read `scripts/export_godot.md` first).
 
 - **Movement** (`game/scripts/motion/`, `scripts/anim/standing.md`): layers, no clip. 38 of 38 checks over 10 simulated minutes. Nobody has judged it
   as moving video yet: agents see stills, plots and measurements only.
@@ -27,14 +27,13 @@ Accepted state of the game folder: `cache/godot/good_10` (local only; to go back
   taking up again when he walks: `cache/godot/gear/patch/` (this PC only), pictures in `renders/standing/gear/`.
 - **Likeness, a fresh eye** (drawing, still_22 and game side by side): the bones match, but "brother", not the same man. In order: hair (in the game it
   reads as curls), lashes that clump black, an arched mouth, neck and scarf, no frown creases, patchy stubble. Round 3 of the head works on it.
-- **A trial waits for Jeff's choice, not installed** (made before dawn on copies): round 3 of the head (`scripts/parts/scanhead_c/`, straighter hair, clear
-  eyes, flat mouth, frown creases), then a scarf that stands open and a slimmer near side of the neck (`neck_c.py`, `shirt_scarf_c.py`, `.md`, `round4_c/`),
-  and softer sharpening of the enlarged picture (`FsrSharpness` 1.5, `FSR_SOFT` in the trial's launcher; takes the worms out of the clipped hair).
-  Open it: `cache/round4_c/run_round4.cmd` (this PC only). Pictures `renders/head_engine/round4/`, film `renders/standing/morgan_standing_new_head.mp4`.
-  If chosen: head, neck, scarf and throat shade go in together, and the sharpening goes into `HangarSet.cs`.
-- **Brighter racks and right floor, also waiting** (`scripts/scene/live_light_patch.py`: lamps in `hangar.json` only, on top of the trial above): racks 0.59 -> 0.94
-  of the drawing's brightness, right floor 0.50 -> 0.77, +0.3 ms. Costs: a little more sparkle on rails and helmets, low cases at far left too bright. Open it:
-  `cache/live_light/run_live_light.cmd` (this PC only), pictures `renders/scene/live_light/`. `scripts/godot/hangar.py` does not know the values: a new export loses them.
+- **Version C, chosen by Jeff** (07:40: "Overall looks really good. Head looks like the same man even if small details are off"; the hangar matters only as a
+  showcase) and installed: the head's third round (straighter hair, clear eyes, flat mouth, frown creases), a scarf that stands open, a slimmer near side of
+  the neck (`scanhead/neck_line.py`), brighter racks and right floor (`scripts/godot/hangar.py`), softer sharpening (`FsrSharpness` 1.5 in `HangarSet.cs`).
+  Costs: a little more sparkle on rails and helmets; a black slit in a scarf fold at 40 degrees right, further than he turns.
+- **What Jeff wants fixed now: the left arm and its hold under the rifle**, "does not look natural at all". Cause as far as known: the forearm turned 147 degrees
+  on the elbow (a real one gives about 90), because the elbow was pulled onto the drawn pixel. Now joint limits first, the drawing second: `cache/r13arm/`.
+- **Stop only processes you started, by exact PID.** An agent force-stopped every large python.exe at 08:00 and most likely killed Jeff's `cnc_sender.py`.
 - **Mocap** was used only for measured numbers. If CC BY recordings ever drive him directly they need a credit (`scripts/anim/mocap_sources.json`).
 
 ## 2026-12-23 (evening): Jeff's review of still_19, and the 24-hour run

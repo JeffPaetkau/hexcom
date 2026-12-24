@@ -56,6 +56,9 @@ def soften(p, eye, reach=(3, 14), sigma=5.0, amount=.55):
     return o
 
 
+SEAM = 1.15                             # model mm the middle of the mouth comes down
+
+
 def shut(p, eye, D):
     """Lips just touching, a little tension at the corners. The hero camera looks up from knee height, into a slit where the lower lip lies behind the upper.
     Nothing further than the lips' own surroundings moves: chin and jaw are what the scarf is fitted to."""
@@ -68,6 +71,7 @@ def shut(p, eye, D):
     my, mz = (at(up, 1) + at(lo, 1)) / 2, (at(up, 2) + at(lo, 2)) / 2; in_x = ss(xs[0], xs[0] + 7, x) * ss(xs[-1], xs[-1] - 7, x)
     dy = p[f, 1] - my; low = dy < 0; w = in_x * np.exp(-(dy / np.where(low, 6.5, 4.0)) ** 2) * np.exp(-((p[f, 2] - mz) / 9) ** 2)
     o[f, 1] += w * np.where(low, 1.05, -.65); o[f, 2] += w * np.where(low, 1.3, -.4)
+    o[f, 1] -= SEAM * near * np.exp(-((x - L[62][0]) / 13) ** 2)          # the drawn seam is nearly level: ours arched and read as a pout
     return o
 
 

@@ -2,6 +2,8 @@
 
   "$SGT_BLENDER" -b --python scripts/parts/scanhead/engine_rest.py      cache/parts/head.blend -> cache/scanhead/engine/rest.npz
 
+The scarf stands round the neck when it is worked out what the skin sees, so the shirt (cache/parts/shirt.blend) is built first; it in turn is fitted to the head.
+
 All in the engine's axes (metres, +Y up, he faces +Z), in the skeleton's rest space.
   A (3 x 4)      posed world millimetres (hair.npz, placed.npz) -> rest
   skin_v, skin_f, skin_ict, skin_uv (per loop)     Head.Game.Skin at rest; skin_w, skin_wn: weights and bones; keys: names; skin_d (keys, verts, 3): what each key moves
@@ -73,6 +75,33 @@ for s_, r in (("R", ict.EYE_R), ("L", ict.EYE_L)):
 prof = np.mean(prof, 0)
 V = g(co(s)) * 1000
 bvh = BVHTree.FromPolygons([Vector(v) for v in V], F.tolist())
+
+
+class Scarfed:
+    """The head, and on the throat's side the scarf round it, which shuts SHARE of the directions: shut out by all of them, the skin's shaded edge turned red."""
+    SHARE, TOP, FULL = .40, 1662.0, 1622.0           # rest height (mm): above TOP the scarf is not counted (the face), below FULL wholly
+
+    def __init__(self, head):
+        self.head, f = head, os.path.join(PROJECT, "cache", "parts", "shirt.blend")
+        if not os.path.exists(f):
+            print("[rest] WARNING: no", f, "- the neck is lit as if he wore no scarf", flush=True); self.TOP = -1e9; return
+        with bpy.data.libraries.load(f, link=False) as (_, d_):
+            d_.objects = ["Shirt.Gaiter"]
+        me = d_.objects[0].data
+        self.scarf = BVHTree.FromPolygons([Vector(v) for v in g(co(me)) * 1000], [tuple(x.vertices) for x in me.polygons])
+
+    def ray_cast(self, o, d_, reach):
+        h = self.head.ray_cast(o, d_, reach)
+        if h[0] is not None or o[1] > self.TOP:
+            return h
+        k = 1 - self.SHARE * min(1, max(0, (o[2] - 5) / 35)) * min(1, max(0, (self.TOP - o[1]) / (self.TOP - self.FULL)))
+        if k > 0 and (hash((round(d_[0], 4), round(d_[1], 4))) % 997) / 997 < k:      # the same directions for every point: no grain
+            return h
+        q = self.scarf.ray_cast(o, d_, reach)
+        return q if q[0] is not None else h
+
+
+bvh = Scarfed(bvh)
 n = 128; i = np.arange(n) + .5; zz = 1 - 2 * i / n; ph = np.pi * (1 + 5 ** .5) * i; rr = np.sqrt(1 - zz * zz)
 DIR = np.stack([rr * np.cos(ph), rr * np.sin(ph), zz], 1); DV = [Vector(d_) for d_ in DIR]
 import time; t0 = time.time()

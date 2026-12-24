@@ -44,6 +44,16 @@ LIVE = {
     # the sheen from three heads instead of five
     "Sheen1": dict(off=True), "Sheen3": dict(off=True),
 }
+# brighter racks and right floor (2026-12-24): racks .59 -> .94 of the drawing's brightness, right floor .50 -> .77, for .3 ms; pictures renders/scene/live_light/
+LIVE["BenchFill"].update(light_energy=13.0, specular=.05, direction=[.38, -.5, -.8], up=[0, 1, 0], spot_angle_deg=42.0, range=6.0)
+LIVE["RailFill"].update(light_energy=.8, specular=3.0)
+LIVE["FarFloor"].update(off=True)                               # FloorRight does its work
+# lamps of the live scene only: energy 0 on film
+LIVE_ONLY = {
+    "FloorRight": dict(cull_mask=4, colour=[.76, .87, 1.0], position=[3.9, 8.0, -4.6], direction=[0, -1, -.12], up=[0, 0, -1], light_energy=130.0, spot_angle_deg=46.0, range=22.0, specular=0.0),
+    "RackWarm": dict(cull_mask=1, colour=[1.0, .72, .45], position=[-.7, 2.6, -3.8], direction=[-.2, -.85, .1], up=[0, 0, -1], light_energy=4.0, spot_angle_deg=50.0, range=4.5, specular=.8),
+    "RedChest": dict(cull_mask=1, colour=[.8, .92, 1.0], position=[2.4, 2.6, -.6], direction=[.27, -.42, -.86], up=[0, 1, 0], light_energy=18.0, spot_angle_deg=20.0, range=7.5, specular=.4),
+}
 
 
 # what the live lamps need to give the film's brightness back
@@ -86,6 +96,10 @@ def main(dst, only_json):
         k = LIVE_GAIN.get(l["name"])
         if k:
             l.setdefault("live", {})["light_energy"] = round(l["godot"]["light_energy"] * k, 4)
+    for n, c in LIVE_ONLY.items():
+        g = {k: c[k] for k in ("position", "direction", "up", "spot_angle_deg", "range", "specular")}
+        d["lights"].append({"name": n, "type": "live only", "colour_linear": c["colour"], "godot": dict(g, node="SpotLight3D", shadow=False, light_size_m=0.0, light_energy=0.0),
+                            "cull_mask": c["cull_mask"], "on": "floor" if c["cull_mask"] == 4 else "set", "live": {"light_energy": c["light_energy"]}})
     d["exposure"]["godot"].update(WORLD.get("exposure", {})); d["world"].update(WORLD.get("world", {}))
     d["floor"] = {"roughness": .8}                              # times the floor's own roughness map
     json.dump(d, open(os.path.join(dst, "hangar.json"), "w", encoding="utf-8"), indent=1)

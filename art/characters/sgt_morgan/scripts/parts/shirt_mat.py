@@ -117,10 +117,13 @@ def fleece(mat, albedo="#403930", pale="#6d6457", dirt="#070605", rough=0.92):
     return mat
 
 
+LIP = [(0, .85), (5, .97), (10, .93), (15, .43), (19, .43), (28, .52), (39, .52)]      # the scarf by mm from its edge, over the last: the roll rubbed paler, its underside dark
+
+
 def knit(mat, albedo="#2c261f", worn="#5b5346", dark="#070605", rough=0.93, wale=0.0026, course=0.0021):
     """The scarf since 2026-12-24: a heavy jersey knit, dark olive-brown, its stitches big enough to see close up (columns of V, `wale` m
     apart, `course` m a row) but washed uneven: they wander, swell and felt over in patches. `hollow` (from the mesh, shirt_scarf.hollows)
-    goes near black, softly; the ridges (`relief`) are rubbed a little paler. A hem sewn under the rim."""
+    goes near black, softly; the ridges (`relief`) are rubbed a little paler; LIP sets off the rolled edge (`rim`: mm from it)."""
     nb = K.new_tree(mat)
     M, S = nb.math, nb.smoothstep
     uv = nb.uv("UV.Real")
@@ -146,9 +149,17 @@ def knit(mat, albedo="#2c261f", worn="#5b5346", dark="#070605", rough=0.93, wale
     col = nb.mix(M("MULTIPLY", wear, 0.95), col, lin(worn))
     deep = M("ADD", hol, M("MULTIPLY", S(M("MULTIPLY", rel, -1.0), 1.0, 7.0), 0.35), clamp=True)
     col = nb.mix(M("MULTIPLY", deep, 0.92), col, lin(dark))
-    seam = M("SUBTRACT", 1.0, S(M("ABSOLUTE", M("SUBTRACT", rim, M("ADD", 20.0, M("MULTIPLY", n0, 1.5)))), 0.5, 1.6))
-    col = nb.mix(M("MULTIPLY", seam, 0.30), col, lin(dark))
-    h = M("ADD", M("MULTIPLY", st, 0.00040), M("ADD", M("MULTIPLY", n3, 0.00014), M("ADD", M("MULTIPLY", n2, 0.00015), M("MULTIPLY", seam, -0.0005))))
+    nt = mat.node_tree
+    lip = nt.nodes.new("ShaderNodeValToRGB")
+    lip.color_ramp.interpolation = "B_SPLINE"
+    e = lip.color_ramp.elements
+    for mm, _ in LIP[1:-1]:
+        e.new(mm / 40)
+    for k, (mm, v) in zip(e, LIP):
+        k.position, k.color = mm / 40, (v, v, v, 1)
+    nt.links.new(M("DIVIDE", rim, 40.0), lip.inputs[0])
+    col = nb.vmath("SCALE", nb.vmath("MULTIPLY", col, lip.outputs[0]), scale=1 / LIP[-1][1])
+    h = M("ADD", M("MULTIPLY", st, 0.00040), M("ADD", M("MULTIPLY", n3, 0.00014), M("MULTIPLY", n2, 0.00015)))
     p = K.principled(nb, base=col, rough=rough, spec=0.18, sheen=0.10, sheen_rough=0.5, normal=nb.bump(h))
     K.output(nb, p.outputs[0])
     mat.diffuse_color = tuple(lin(albedo)) + (1.0,)

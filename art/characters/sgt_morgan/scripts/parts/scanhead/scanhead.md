@@ -97,7 +97,7 @@ mouth and teeth meshes; its hair, eyes and lashes no longer go into morgan.glb.
 
 | Step | Command | Makes |
 |---|---|---|
-| 1 | `"$SGT_BLENDER" -b --python scripts/parts/scanhead/engine_rest.py` | `cache/scanhead/engine/rest.npz`: the head in the skeleton's rest pose, face keys, what each point sees |
+| 1 | `"$SGT_BLENDER" -b --python scripts/parts/scanhead/engine_rest.py` (after the shirt: the scarf shades the throat) | `cache/scanhead/engine/rest.npz`: the head in the skeleton's rest pose, face keys, what each point sees |
 | 2 | `"$SGT_PYIMG" -I scripts/parts/scanhead/engine.py` | hair, eyes, collar, skin, then the `.res` meshes. The baked light takes 5 min when the strands changed, else the whole is 3 min |
 | 3 | `scripts/godot/materials.py` (part of the export), or `engine.py install` | copies into `game/characters/morgan/head/`, writes the materials, `installed.json` |
 
@@ -166,3 +166,27 @@ To see under the cloth, give the look loop `"hide": ["Shirt"]`; `turn` works aga
 
 Still weak: the key `press` at full strength opens a pixel-wide nick beside his right nostril. `engine.py` treats the last 410 long strands as the forehead lock, and `hair.py` now makes fewer than that, so some
 ordinary strands get its darker colour; it is part of the approved look. The scalp close behind his left ear is thinly haired in a near profile; his right clipped side is darker than the drawn one (red 103 against 136).
+
+## Third round (2026-12-24, before dawn; Jeff chose it in the morning, in the game since good_11)
+
+A fresh reviewer's five points, and the neck and scarf that go with them. The head before it: `cache/godot/before_c/` (this PC only).
+
+| Point | What was found | Where |
+|---|---|---|
+| Hair reads as curls | true. A tuft was 8.6 mm, 6 pixels in the game, each with its own bend and dark root | `hair.py`: 13 mm tufts, one drifting direction, longer and straighter; below the grade clipped hair, not short tufts; `far_flat` in the shader |
+| Front 20 to 25 px too low | only at the peak, 4 px of the drawing; his right side was 5 to 7 too *high* | `press()` moves the top onto `OUTLINE`, the drawn outline, in the hero camera; `TIPS` picks the tufts that stand up; `cache/scanhead_c/tools/sil.py` (this PC only) measured it |
+| Lashes hide the eye | true. A lash is drawn a pixel wide, .65 mm, at its full 8 mm | `far_cut` (shorter far off), the lower ones go first (`engine.py`, `low`) |
+| Mouth, creases, lids, beard | true, but for the jaw, which was as dark as drawn already; the chin patch was too strong and the front of the chin too light | `SEAM` in `place.py`, `features()` in `finish.py` |
+
+Learnt: **what is fitted to the hero view must fade out behind the ears** (`ahead`, `ah_`): the first try gave him a lid of hair and specks from behind. Look at t = 63 too, where he
+turns his other temple: a strip of hair put beside it for the hero view stood on bare skin there. The clip is read off `*_roots.png`, so repainting the skin does not cut his hair anew.
+Not `--shot` as it comes: that is 900 lines. The game draws 1080 and enlarges them (FSR) on a 4K screen, so judge hair at 3840 x 2160. The engine's own sharpening drew worms in the
+clipped hair: `Sharpness` 1.5 in `HangarSet.cs`.
+
+**The neck** (`neck_line.py`). The outline on his right ran 5 px of the drawing outside the drawn one: one field moves the skin (`head_scan.py` calls it) and the stubble on it
+(`hair.py`), nothing on the face, jaw or ear. `foot()` holds the breadth below z 1605, where the scan widens again and stood out of the open scarf as a spur, and draws the skin 32 mm further down.
+
+**The throat's shade** (`Scarfed` in `engine_rest.py`). The scarf counts in what the throat sees, at 40 % of its directions: with all of them the skin shader turned the edge red.
+
+**Order, always all of it**, because the scarf is fitted to the neck and the neck's shade to the scarf: `hair.py`, `head_scan.py`, `shirt_scarf.py` (shirt.md section 24), `engine_rest.py`,
+`engine.py`, then the export. Rebuilt this way from the sources, head and scarf came out the same as the chosen ones to the vertex.

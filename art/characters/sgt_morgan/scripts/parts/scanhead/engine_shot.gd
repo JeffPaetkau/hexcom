@@ -197,7 +197,8 @@ func turn_head(turn: Vector2) -> void:
 		for b in bones:
 			var i := skel.find_bone(b)
 			var g := skel.get_bone_global_pose(i)
-			var r := Basis(Vector3.UP, deg_to_rad(turn.x / 4)) * Basis(Vector3.RIGHT, deg_to_rad(-turn.y / 4))
+			var k: float = {"neck01": .12, "neck02": .17, "neck03": .21, "head": .50}[b]      # as his motion spreads a turn: .12 .29 .50 1
+			var r := Basis(Vector3.UP, deg_to_rad(turn.x * k)) * Basis(Vector3.RIGHT, deg_to_rad(-turn.y * k))
 			g.basis = r * g.basis
 			skel.set_bone_global_pose(i, g)
 

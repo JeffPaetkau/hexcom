@@ -11,10 +11,11 @@ OUT = os.environ.get("SGT_GODOT_OUT") or os.path.join(PROJECT, "cache", "godot",
 # extrude / reach   how far out rays start, and how far they look, metres      ao   occlusion distance
 # near      parts whose game meshes shade this one      flat   no levels: the objects belong to one surface
 # under     colour under worn transparent paint         drop   objects never exported
+# cull      False: unseen triangles stay (in the shirt only 34, deep in the folds of the scarf)
 PARTS = {
     "trousers": dict(tris=52000, size=4096, flat=True, sharp=0, extrude=.004, reach=.014, near=("armour", "belt", "boots", "carrier"),
                      hosts={".Stitches": "Trousers.Shell", ".Studs": "Trousers.Shell", ".Seams": "Trousers.Shell"}, shares={"Shell": 5.0, "Pocket": 1.0, "Tab": .3}),
-    "shirt": dict(tris=44000, size=4096, sharp=0, extrude=.003, reach=.012, near=("armour", "carrier", "belt"), shares={"Shell": 3.0, "Gaiter": 1.2, "Waist": .35}),
+    "shirt": dict(tris=44000, size=4096, sharp=0, cull=False, extrude=.003, reach=.012, near=("armour", "carrier", "belt"), shares={"Shell": 3.0, "Gaiter": 1.2, "Waist": .35}),
     "boots": dict(tris=56000, size=4096, flat=True, sharp=60, extrude=.002, reach=.008, near=("trousers",), drop=("Sock.",),
                   hosts={".Stitches": "Boot.{s}.Upper", ".Tacks": "Boot.{s}.Upper"},
                   shares={"Upper": 1.4, "Sole": .6, "Lugs": .45, "Laces": .7, "Eyelets": .35, "Stays": .6, "": 1.0}),

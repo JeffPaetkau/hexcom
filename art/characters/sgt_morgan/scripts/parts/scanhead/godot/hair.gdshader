@@ -22,6 +22,8 @@ uniform float root_dark = 0.80;
 uniform float deep = 1.0;               // light left at the root of a long hair, among its neighbours; full light at the tip
 uniform vec3 tint = vec3(1.0);
 uniform float gain = 1.0;
+uniform float far_cut = 1.0;            // far off: how much of its length a hair keeps (lashes: at full length they become bars over the eye)
+uniform float far_flat = 0.0;           // far off: how much of the difference between dark root and light tip goes; at a pixel a hair it reads as grain
 uniform float far_gain = 1.0;           // the same from far off, where each ribbon stands for several hairs and one bright one is a speck
 
 varying vec3 v_tan;
@@ -48,6 +50,7 @@ void vertex() {
 	float stay = clamp((keep - UV2.x) / max(0.12 * keep, 0.001) + 0.5, 0.0, 1.0);
 	stay = keep > 0.995 ? 1.0 : stay;
 	float taper = 1.0 - 0.72 * keep * UV.y * UV.y;
+	taper *= mix(1.0, clamp((far_cut - UV.y) / 0.25, 0.0, 1.0), far_cut < 1.0 ? smoothstep(0.2, 0.7, 1.0 - keep) : 0.0);
 	float w = wide * taper * step(0.001, stay) * stay;
 	bool tip = UV.y > 0.999;
 	VERTEX = p + side * (tip ? 0.0 : sgn * w);
@@ -72,7 +75,8 @@ float seen(vec3 d) {
 }
 
 void fragment() {
-	vec3 c = v_col * tint * mix(root_dark, 1.25, smoothstep(0.05, 0.95, v_v));
+	float vv = mix(v_v, 0.62, far_flat * v_far / max(calm, 0.01));
+	vec3 c = v_col * tint * mix(root_dark, 1.25, smoothstep(0.05, 0.95, vv));
 	LIGHT_VERTEX = VERTEX + normalize(NORMAL) * 0.004;
 	ALBEDO = c;
 	ROUGHNESS = 0.6;
@@ -136,5 +140,5 @@ void light() {
 	S += sqrt(C) * pow(C / lum, vec3(1.0 - tr)) * (wrap / PI) * scatter;
 	vec3 own_ = C / max(dot(C, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
 	S = mix(S, dot(S, vec3(0.2126, 0.7152, 0.0722)) * own_, brown);
-	SPECULAR_LIGHT += max(S, vec3(0.0)) * LIGHT_COLOR * level * tr * gain * mix(deep, 1.0, smoothstep(0.15, 0.95, v_v)) * mix(1.0, far_gain, v_far / max(calm, 0.01));
+	SPECULAR_LIGHT += max(S, vec3(0.0)) * LIGHT_COLOR * level * tr * gain * mix(deep, 1.0, smoothstep(0.15, 0.95, mix(v_v, 0.62, far_flat * v_far / max(calm, 0.01)))) * mix(1.0, far_gain, v_far / max(calm, 0.01));
 }

@@ -465,4 +465,18 @@ slimmer neck; on the head.blend of Dec 23 it is tight. `shirt.json` says which h
 - Against the drawing in Cycles: front 1.1-1.2 x (1.8 before), his left 0.5-0.6 x, his right 0.2 x: shadow there, left to the lamps.
 
 Still wrong: the drawn collar stands up more at his left and off more at his right; in profile the front still juts a little over the plate; seen
-very close the stitches look slightly like scales; the bake and the game have not been tried.
+very close the stitches look slightly like scales.
+
+## 24. 2026-12-24, morning: the scarf stands open, as drawn (Jeff's choice; in the game since good_11)
+
+Same method, other numbers in `shirt_scarf.py` (`RIM_Z`, `GAP`, `ROLL`, `BELLY`, two more `LINES`) and a rolled edge in the paint (`LIP` in `shirt_mat.py`; the sewn line 20 mm under
+the edge read as a shirt's hem and is out). It is fitted to the slimmer neck of `scanhead/neck_line.py`, so `shirt.blend` and `head.blend` belong together.
+
+- **Measured** (hero view at t = 22, the drawing's pixels, about 2.1 mm each): front edge at x 782 / 800 / 810 / 820: drawn 159.5 / 155.5 / 152 / 147, before 153.7 / 153.7 / 152 / 146,
+  now 160 / 157 / 153.5 / 148. The neck's outline on his right: drawn 771 to 772, before 764 to 768, now 771 to 773.
+- A crease 12 mm under the edge and a paler edge make the roll. At his left (phi 45) the gap is 23 mm: with less, the jaw came through at 40 degrees left.
+- `cull=False` in `godot/table.py`: the cull took only 34 triangles, deep in the folds.
+- The head turns from about 9 degrees right to 34 left on the chest and nods 25 at most (600 s recorded).
+
+Still wrong: a black slit in a fold at his right with the head 40 degrees to his right, further than he turns; cause not known (not the cull). With the head 15 degrees down in the
+hero turn, 8 of 2464 points of the outer cloth lie up to 4.6 mm inside the chin.

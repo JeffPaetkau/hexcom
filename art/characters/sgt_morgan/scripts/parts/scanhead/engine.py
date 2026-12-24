@@ -201,8 +201,10 @@ def hair():
         return np.broadcast_to(m, (len(D), *P.shape)) if t_ is tree else m
     fz, lz = resample(fuzz, 3), resample(lash, 5)
     br = Z["fuzz_brow"]
-    c = pack(fz, np.where(br, .029, .028) * np.exp(RNG.normal(0, .15, len(fz))), Z["col_fuzz"], RNG.random(len(fz)) * np.where(br, .8, 1)); c["name"] = "fuzz"
-    e = pack(lz, np.full(len(lz), .050), np.tile(np.float32([.012, .008, .006]), (len(lz), 1)), RNG.random(len(lz)) * .7); e["name"] = "lash"
+    c = pack(fz, np.where(br, .029, .028) * np.exp(RNG.normal(0, .15, len(fz))), Z["col_fuzz"], np.where(br, .8 * (r_ := RNG.random(len(fz))), .13 + .87 * r_)); c["name"] = "fuzz"
+    ec_ = R["eye_c"][(lz[:, 0, 0] > lz[:, 0, 0].mean()).astype(int)]; low = lz[:, 0, 1] < ec_[:, 1] - 1.0            # the lower lid's are the first to go far off
+    say("lower lashes", int(low.sum()), "of", len(low))
+    e = pack(lz, np.full(len(lz), .050), np.tile(np.float32([.012, .008, .006]), (len(lz), 1)), np.where(low, .45 + .55 * RNG.random(len(lz)), RNG.random(len(lz)) * .6)); e["name"] = "lash"
     for s, P, t_, D in ((c, fz, tree, kd), (e, lz, lt, R["lash_d"])):
         m = moved(P, t_, D); K = P.shape[1]; pt = np.r_[np.repeat(np.arange(K - 1), 2), K - 1]
         s["keys"] = [str(k) for k in R["keys"]]; s["delta"] = m[:, :, pt].reshape(len(D), -1, 3)
