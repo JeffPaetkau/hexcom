@@ -32,6 +32,9 @@ Accepted state of the game folder: `cache/godot/good_10` (local only; to go back
   and softer sharpening of the enlarged picture (`FsrSharpness` 1.5, `FSR_SOFT` in the trial's launcher; takes the worms out of the clipped hair).
   Open it: `cache/round4_c/run_round4.cmd` (this PC only). Pictures `renders/head_engine/round4/`, film `renders/standing/morgan_standing_new_head.mp4`.
   If chosen: head, neck, scarf and throat shade go in together, and the sharpening goes into `HangarSet.cs`.
+- **Brighter racks and right floor, also waiting** (`scripts/scene/live_light_patch.py`: lamps in `hangar.json` only, on top of the trial above): racks 0.59 -> 0.94
+  of the drawing's brightness, right floor 0.50 -> 0.77, +0.3 ms. Costs: a little more sparkle on rails and helmets, low cases at far left too bright. Open it:
+  `cache/live_light/run_live_light.cmd` (this PC only), pictures `renders/scene/live_light/`. `scripts/godot/hangar.py` does not know the values: a new export loses them.
 - **Mocap** was used only for measured numbers. If CC BY recordings ever drive him directly they need a credit (`scripts/anim/mocap_sources.json`).
 
 ## 2026-12-23 (evening): Jeff's review of still_19, and the 24-hour run
