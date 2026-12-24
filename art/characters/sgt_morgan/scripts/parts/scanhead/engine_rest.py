@@ -4,7 +4,7 @@
 
 All in the engine's axes (metres, +Y up, he faces +Z), in the skeleton's rest space.
   A (3 x 4)      posed world millimetres (hair.npz, placed.npz) -> rest
-  skin_v, skin_f, skin_ict, skin_uv (per loop)     Head.Game.Skin at rest; keys: names; skin_d (keys, verts, 3): what each key moves
+  skin_v, skin_f, skin_ict, skin_uv (per loop)     Head.Game.Skin at rest; skin_w, skin_wn: weights and bones; keys: names; skin_d (keys, verts, 3): what each key moves
   lash_v, lash_d                                    the lash strips' vertices and keys
 """
 import os, sys
@@ -99,7 +99,12 @@ for k in range(len(V)):
     for m_ in np.flatnonzero(DIR @ N[k] > -.1):
         sv[k, m_] = bvh.ray_cast(p, DV[m_], 160.0)[0] is None
 print("[rest] skin seen", round(time.time() - t0, 1), "s", flush=True)
-np.savez(os.path.join(OUT, "rest.npz"), A=A, skin_v=g(co(s)), skin_f=F, skin_fl=FL, skin_uv=uv.reshape(-1, 2), skin_mat=mat, skin_ict=ids(s), skin_d=d, keys=np.array(names),
+vg = [x.name for x in O["Head.Game.Skin"].vertex_groups]; sw = np.zeros((len(V), len(vg)), np.float32)       # the bones the skin hangs on
+for v in s.vertices:
+    for x in v.groups:
+        sw[v.index, x.group] = x.weight
+used = np.flatnonzero(sw.max(0) > 0)
+np.savez(os.path.join(OUT, "rest.npz"), skin_w=sw[:, used], skin_wn=np.array([vg[k] for k in used]), A=A, skin_v=g(co(s)), skin_f=F, skin_fl=FL, skin_uv=uv.reshape(-1, 2), skin_mat=mat, skin_ict=ids(s), skin_d=d, keys=np.array(names),
          lash_v=np.concatenate(lv), lash_d=np.concatenate(ld, 1), eye_c=np.array(ec), eye_b=np.array(eb), eye_angle=AN, eye_r=prof, dirs=DIR, eye_seen=ev, skin_seen=sv, skin_n=N)
 print("[rest] skin", len(s.vertices), "verts", len(F), "tris; keys", names)
 sys.stdout.flush(); os._exit(0)

@@ -17,6 +17,7 @@ uniform float rough_add = 0.0;
 uniform float f0 = 0.030;
 uniform float spec = 1.0;
 uniform float coat = 0.18;
+uniform float hair_spec = 0.25;         // shine left where hair is painted on
 uniform float scatter = 1.0;
 uniform float vis_power = 1.0;
 
@@ -27,9 +28,10 @@ varying vec4 f_v0;
 varying vec4 f_v1;
 varying float f_oil;
 varying float f_soft;
+varying float f_in;                     // vertex colour: less light further down inside the scarf (the skirt only; 1 elsewhere)
 
 void fragment() {
-	vec4 g = texture(gloss_map, UV);
+	vec4 g = texture(gloss_map, UV); f_in = COLOR.r;
 	ALBEDO = texture(albedo_map, UV).rgb * tint;
 	vec3 gn = normalize(NORMAL);
 	LIGHT_VERTEX = VERTEX + gn * 0.004;     // shadows are looked up 4 mm off the skin
@@ -42,7 +44,7 @@ void fragment() {
 	f_oil = g.g; f_soft = 1.0 - g.b;
 	f_v0 = texture(vis0, UV); f_v1 = texture(vis1, UV);
 	f_v0 = vec4(f_v0.r * 3.6, (f_v0.gba - 0.5) * 4.0); f_v1 = (f_v1 - 0.5) * 4.0;
-	AO = clamp(0.282095 * f_v0.x * 1.9, 0.0, 1.0) * g.a;
+	AO = clamp(0.282095 * f_v0.x * 1.9, 0.0, 1.0) * g.a * f_in;
 	AO_LIGHT_AFFECT = 0.0;
 }
 
@@ -73,7 +75,8 @@ void light() {
 	vec3 through = mix(vec3(s), pow(vec3(s), vec3(0.62, 0.95, 1.1)), scatter * f_soft);
 	// light that skin hands to skin: shaded places are lifted, in the skin's own colour
 	through = through / (1.0 - ALBEDO * (1.0 - through) * 0.9);
-	DIFFUSE_LIGHT += dif * through * gain * mix(hair_gain, 1.0, f_soft) * LIGHT_COLOR * level;
+	DIFFUSE_LIGHT += dif * through * gain * mix(hair_gain, 1.0, f_soft) * LIGHT_COLOR * level * f_in;
+	s *= mix(hair_spec, 1.0, f_soft) * f_in;
 	s *= smoothstep(0.0, 0.55, s);          // no shine deep in a nostril or an ear
 	vec3 h = normalize(L + VIEW);
 	float nv = max(dot(NORMAL, VIEW), 1e-3); float l = max(nl, 0.0); float nh = max(dot(NORMAL, h), 0.0);

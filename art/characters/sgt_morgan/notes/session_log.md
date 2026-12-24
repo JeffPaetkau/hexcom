@@ -3,6 +3,27 @@
 Newest first. One entry per working session: what was done, what is next, anything a fresh
 session must know. Take 1's log is `archive/v1/notes/session_log.md`.
 
+## 2026-12-24 (early morning): he stands in the hangar, live
+
+The checkpoint is there: `game/scenes/Hangar.tscn`, key 8 for the reference's camera, wheel and right button to look round him.
+Accepted state of the game folder: `cache/godot/good_10` (local only; to go back to an older one read `scripts/export_godot.md` first).
+
+- **Movement** (`game/scripts/motion/`, `scripts/anim/standing.md`): layers, no clip. 38 of 38 checks over 10 simulated minutes. Nobody has judged it
+  as moving video yet: agents see stills, plots and measurements only.
+- **Speed**: about 26 ms a frame at 3840x2160 (RTX 3050), capped at an even 30 fps (`--uncapped` lifts it). A black cover hides the first 7 to 10 s.
+  60 fps would need the set's light baked.
+- **Hangar**: the half behind the reference's camera is built (`scripts/scene/rear.md`). Between about 195 and 240 degrees the racks keep the
+  camera within 2.8 m of him.
+- **A fresh reviewer** put the head first among what gave him away. So: swept, lower hair, brown sides, firm mouth, chin 5 mm longer, slimmer
+  neck; a soft scarf traced from the drawing (`shirt_scarf.py`); dry gloves, painted shoulder plate, finished back, footprints under the boots.
+  In an unlabelled test the new head won 8 of 8 pairs; that was before the last changes to hair and mouth.
+- **Film**: `bash scripts/anim/film.sh` -> `renders/standing/morgan_standing.mp4` (66 s, 24 MB). The first compression froze his sway and jumped at
+  every key frame; the settings in film.sh are measured against the raw recording, so keep them.
+- **Known flaws**: a notch of a few pixels at the right edge of his neck, a dark flap in the right armpit, thin hair behind the left ear, straps and
+  pouches that do not swing, the vest a little soft at arm's length, racks darker than in the still. The Blender still has not been rendered
+  again with the new head and scarf (still_21 has neither).
+- **Mocap** was used only for measured numbers. If CC BY recordings ever drive him directly they need a credit (`scripts/anim/mocap_sources.json`).
+
 ## 2026-12-23 (evening): Jeff's review of still_19, and the 24-hour run
 
 Jeff: "way better. Getting into actually usable territory." What he asked for:

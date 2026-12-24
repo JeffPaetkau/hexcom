@@ -101,8 +101,7 @@ mouth and teeth meshes; its hair, eyes and lashes no longer go into morgan.glb.
 | 2 | `"$SGT_PYIMG" -I scripts/parts/scanhead/engine.py` | hair, eyes, collar, skin, then the `.res` meshes. The baked light takes 5 min when the strands changed, else the whole is 3 min |
 | 3 | `scripts/godot/materials.py` (part of the export), or `engine.py install` | copies into `game/characters/morgan/head/`, writes the materials, `installed.json` |
 
-After each import of morgan.glb, `import.gd` (written by `scripts/godot/materials.py`) calls `head_parts.gd`, which hangs the parts on the bones: `HeadParts` on `head`, `CollarPart` on
-`spine01`. All values are in `engine_look.json`; both the look loop and the game read it. `hair_shadowed.gdshader` is written from
+After each import of morgan.glb, `import.gd` (written by `scripts/godot/materials.py`) calls `head_parts.gd`, which hangs the parts on the bones: `HeadParts` on `head`; `CollarPart` is skinned. All values are in `engine_look.json`; both the look loop and the game read it. `hair_shadowed.gdshader` is written from
 `hair.gdshader`. To go back to the old head, delete `installed.json` and export.
 
 **Look loop.** `engine_shot.gd --watch` keeps one Godot open on a private copy of the game and reads shaders and values afresh for
@@ -126,7 +125,11 @@ each job (about 2 s a picture); cameras are in `engine_views.json`, the Cycles p
 which waxed the pores. `gain` 1.60/1.54/1.55 stands for the bounces Cycles has and the engine lacks. `skin()` also fills the bare
 wedges the photographs left at the nape, fades the hair's edge there, and takes the grey out of the upper lid, which shows when he blinks.
 
-**Collar**: the neck's sheet ends at a ragged edge that showed when he looked down over a shoulder; a short skirt carries it under the shirt.
+**Collar** (the skirt): the skin ends at a ragged edge inside the scarf, which showed as pale teeth when he turned 20 to 40 degrees to his right. `collar()` lays an even
+ring of 96 steps over that edge and on down into the shirt. It starts 7 mm above the teeth on the skin and passes outside them, because the foot flares there; its top hangs
+on the same bones as the skin it continues, its foot on `spine01`; vertex colour darkens it inside the scarf (`f_in` in `skin.gdshader`, 1 for all other skin). Two traps:
+the neck material also ends at its seam with the face, so take the edge of the whole skin; and `head_parts.gd` runs when morgan.glb is **imported**, so after a change
+to it delete `.godot/imported/morgan.glb-*` and import again, or the old node stays with a surface that has no material (white).
 
 **Dots on the side of the neck** when he turns to his right are not the head's: the lamp `Cool` is 3 x 3 m, so the scarf's soft shadow is wider
 than the engine's few samples can fill. `"shadow_blur": 0.5` on that lamp in hangar.json takes nearly all of them away at no cost.
@@ -137,3 +140,29 @@ hair changes less than the chest straps. Cost, measured by the export agent on a
 
 **Weaker than Cycles**: the forehead locks throw no shadow on the skin; ears do not glow. The lids follow the gaze only through
 `blink`, which the motion code sets when he looks down.
+
+## Second round in the engine (2026-12-24, night)
+
+A fresh reviewer named the head first among what gives him away. Everything was tried on copies and compared with the drawing; the numbers are from the hero view.
+
+| What was wrong | Cause | Where it is put right |
+|---|---|---|
+| Clipped sides silver grey at 63 s, white specks behind | light passing *through* single short hairs, and the skin's own shine under them | `through` 0, `brown`, `far_gain`, `far_spec` in `hair.gdshader`; `hair_spec` in `skin.gdshader`; values in `engine_look.json` |
+| Hair like a cap with even spikes | one length up to the clipper line, tufts lifted off a skin that faces forward at the hairline | `hair.py`: the grade is 45 mm wide, all tufts sweep to his left, the fringe goes up and over, tufts are 8.6 mm apart |
+| Hair one flat brown | the root was darkened in colour only, and scatter takes the root of the colour | `deep`: light left at the root of a long hair |
+| Lone spike at the crown | nothing held a tuft to its neighbours | `lim`: 6 mm above them along the middle, up to 15 at the sides. 3 mm everywhere made a helmet |
+| Face too short and wide, blank | the pictures' face, not the drawing's | `place.py`: `lean` (chin 5 mm down, jaw corners 1.6 mm in), `soften` (jaw into neck), `TENSE`, `shut` (lips) |
+| Neck too wide | fitted to the body's own | `SLIM` in `head_scan.py`, right down to the foot. **The scarf is fitted to this neck: do not change it alone** |
+| Stubble in spots, wax-like folds before his left ear | the pictures and a seam in them | `finish.py`: `patch`, `wax` |
+
+Learnt on the way:
+- **Look at shape in clay** (`clay.py`). A jaw cut twice as deep looked right under stubble and read as gaunt and pinched in clay.
+- **Look at shine in the running game.** Close views at 4x MSAA showed none of the specks that 2x at 1080 lines did.
+- The skin is in morgan.glb, the hair is not: after a change of shape the look loop shows new stubble on an old chin until the figure is exported.
+- The resting squint is in the shape, so `blink` in `head_scan.face_keys` takes it off again; without that the lids overshoot.
+- `HEAD_ENG`, `HEAD_SRC`, `SCANHEAD_WORK`, `SGT_HEAD_AS` and `HEAD_FAST=1` (coarse light, one minute instead of six) keep a trial apart from the accepted head.
+
+To see under the cloth, give the look loop `"hide": ["Shirt"]`; `turn` works again since it stops the standing motion.
+
+Still weak: the key `press` at full strength opens a pixel-wide nick beside his right nostril. `engine.py` treats the last 410 long strands as the forehead lock, and `hair.py` now makes fewer than that, so some
+ordinary strands get its darker colour; it is part of the approved look. The scalp close behind his left ear is thinly haired in a near profile; his right clipped side is darker than the drawn one (red 103 against 136).

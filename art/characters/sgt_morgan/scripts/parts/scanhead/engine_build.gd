@@ -6,7 +6,9 @@ extends SceneTree
 func _initialize() -> void:
 	var a := OS.get_cmdline_user_args()
 	var hp := GDScript.new()
-	hp.source_code = FileAccess.get_file_as_string((get_script() as Script).resource_path.get_base_dir().path_join("godot/head_parts.gd")); hp.reload()
+	var src := OS.get_environment("HEAD_SRC")                               # a trial's own folder of shaders and scripts
+	if src == "": src = (get_script() as Script).resource_path.get_base_dir().path_join("godot")
+	hp.source_code = FileAccess.get_file_as_string(src.path_join("head_parts.gd")); hp.reload()
 	DirAccess.make_dir_recursive_absolute(a[1])
 	for k in ["hair", "fuzz", "tear", "eye", "collar"]:
 		var m: ArrayMesh = hp.mesh(a[0].path_join(k + ".bin"))

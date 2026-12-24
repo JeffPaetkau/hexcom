@@ -15,8 +15,8 @@ if HERE not in sys.path:
 import ict
 NPZ = os.path.join(ict.WORK, "hair.npz")
 SEED = 7
-HP = dict(top_per_cm2=230, side_per_cm2=125, tuft_mm=5.4, len_top=(20, 37), len_side=(1.6, 5.5), lift=.78, curl=(8, 42),
-          clump=.62, r_mm=.034, flyaway=.07)
+HP = dict(top_per_cm2=230, side_per_cm2=125, tuft_mm=8.6, len_top=(18, 30), len_side=(1.6, 7.0), lift=.67, curl=(16, 58),
+          clump=.60, r_mm=.034, flyaway=.07)
 # the line on each profile picture between the clipped sides and the long top (picture pixels)
 LINE = {"prof": [(480, 262), (540, 290), (620, 300), (760, 310), (860, 330), (940, 380), (990, 440), (1010, 500)],
         "rprof": [(255, 410), (280, 365), (330, 332), (400, 312), (500, 308), (600, 308), (700, 302), (790, 285)]}
@@ -104,20 +104,29 @@ def make():
         lx, ly = np.array(LINE[q_["view"]], float).T
         over[g_] = np.interp(pp[:, 0], lx, ly) - pp[:, 1]            # px above the clipper line (+ = long)
         onear[g_] = (np.linalg.norm((pp - q_["mid"]) / [78, 100], axis=1) < 1) & (np.abs(p[g_, 0]) > 50)
-    over = np.where(np.abs(p[:, 0]) < 38, np.maximum(over, 60 * ss(38, 20, np.abs(p[:, 0])) - 200 * (p[:, 2] < S[ict.LM68[0], 2] - 15) * (p[:, 1] < ey + 34)), over)
-    top = ss(-20, 62, over)
+    over = np.where(np.abs(p[:, 0]) < 38, np.maximum(over, 125 * ss(38, 20, np.abs(p[:, 0])) - 200 * (p[:, 2] < S[ict.LM68[0], 2] - 15) * (p[:, 1] < ey + 34)), over)
+    top = ss(-26, 128, over)                                         # 0 clipped, 1 the full top: a grade of about 45 mm, no step
     y, z = p[:, 1] - ey, p[:, 2]
     zear = S[ict.LM68[0], 2]                                        # the ear's front
     blind = (z < zear - 60) & (y > -78)
     temple = (np.abs(p[:, 0]) > 56) & (y > 34) & (z < zear + 34)
-    ok = ((lum < .115) | blind | temple) & ((y > 34 + 10 * ss(20, 50, np.abs(p[:, 0]))) | ((z < zear + 26) & (y > -12)) | (z < zear - 38))
-    ok &= ~onear
+    brow_ = ss(62, 48, np.abs(p[:, 0])) * ss(26, 36, y) * (z > S[:9409, 2].max() - 75)      # the front hairline: single hairs thin out over 8 mm of skin, not an edge
+    lum = np.where((brow_ > .5) & (lum < .19), lum * np.exp(rng.normal(0, .30, n)), lum)
+    ok = ((lum < .115) | ((brow_ > .5) & (lum < .15)) | blind | temple) & ((y > 34 + 10 * ss(20, 50, np.abs(p[:, 0]))) | ((z < zear + 26) & (y > -12)) | (z < zear - 38))
+    behind = onear & (z < zear - 17) & (z > zear - 62) & (np.abs(p[:, 0]) < 76.5) & (y > -14) & (y < 40) & (nn[:, 0] * side > .72)     # the scalp behind the ear: the profile picture shows the ear there
+    ok = (ok & ~onear) | behind
+    print("roots behind the ears", int(behind.sum()))
     ok &= y > -92
     dens = np.where(top > .3, HP["top_per_cm2"], HP["side_per_cm2"]) / max(HP["top_per_cm2"], HP["side_per_cm2"])
-    dens = dens * np.where(blind, 1, np.where(temple, .8, ss(.115, .06, lum) ** .6))
+    dens = dens * np.where(blind | behind, 1, np.where(temple, .8, ss(.115, .06, lum) ** .6))
     ok &= rng.random(n) < dens
+    edge = np.zeros(n)
+    fr_ = np.flatnonzero(ok & (brow_ > .5))
+    if len(fr_):                                                     # how near the outer edge of the front hairline a root stands: few neighbours below it
+        from scipy.spatial import cKDTree as KD_
+        q_ = p[fr_] - [0, 0, 0]; m_ = KD_(q_).query_ball_point(q_ + np.array([0, -4.5, 1.5]), 3.2, return_length=True); edge[fr_] = 1 - ss(0, np.percentile(m_, 55), m_)
     i = np.flatnonzero(ok)
-    p, nn, pm, nm, side, top, y, z, over = (x[i] for x in (p, nn, pm, nm, side, top, y, z, over))
+    p, nn, pm, nm, side, top, y, z, over, edge = (x[i] for x in (p, nn, pm, nm, side, top, y, z, over, edge))
     n = len(i)
     print("roots", n, "long", int((top > .5).sum()), "scalp cm2", round(float(area.sum())), round(time.time() - t0, 1), "s")
 
@@ -152,6 +161,9 @@ def make():
         fwd = unit(P_ - crown)
         base = fwd * np.array([.7, .55, 1.0]) + np.array([0, .12, .25])
         down = np.array([0, -1.0, 0.0]) + np.c_[np.zeros(len(P_)), np.zeros(len(P_)), np.where(P_[:, 2] > zear - 20, .35, -.25)]
+        sweep = np.array([1.0, .10, .38]) - np.array([0, .40, 0]) * ss(20, 70, P_[:, 0])[:, None]      # the drawing: from his right over to his left, and down there
+        base = base * .30 + sweep * .85
+        t = ss(.18, .80, t)
         d = base * t[:, None] + down * (1 - t[:, None])
         return unit(d - N_ * (d * N_).sum(1, keepdims=True))
 
@@ -161,11 +173,11 @@ def make():
     K = 9
     s_ = np.linspace(0, 1, K)
     # ---- the clipped sides: short, straight, following the picture
-    L = HP["len_side"][0] + (HP["len_side"][1] - HP["len_side"][0]) * ss(-90, 0, over) ** 1.5
+    L = HP["len_side"][0] + (HP["len_side"][1] - HP["len_side"][0]) * ss(-90, 40, over) ** 1.5
     L = L * (.8 + .4 * rng.random(n)) * (.55 + .45 * ss(-88, -50, y))
     d0 = unit(fl * .55 + dr * (.75 * coh * (seen > .15))[:, None] + rng.normal(0, .20, (n, 3)))
     d0 = unit(d0 - nn * (d0 * nn).sum(1, keepdims=True))
-    li = (.10 + .5 * top)[:, None]
+    li = (.10 + .22 * top)[:, None]
     dirs = unit(d0[:, None] * (1 - li[:, None] + .35 * s_[None, :, None]) + nn[:, None] * (li[:, None] * (1.25 - .75 * s_[None, :, None])))
     short = p[:, None] + np.concatenate([np.zeros((n, 1, 3)), np.cumsum((dirs[:, 1:] + dirs[:, :-1]) / 2, 1)], 1) / (K - 1) * L[:, None, None]
     # ---- the long top: tufts
@@ -182,17 +194,20 @@ def make():
             grid.setdefault(key, []).append(k); seeds.append(k)
     seeds = np.array(seeds); M = len(seeds)
     gp, gn, gt = p[seeds], nn[seeds], top[seeds]
-    gd = unit(flow(gp, gn, gt) * .8 + dr[seeds] * (1.0 * coh[seeds] * (seen[seeds] > .1))[:, None] + rng.normal(0, .20, (M, 3)) + np.array([.22, 0, .12]))
+    gd = unit(flow(gp, gn, gt) * .8 + dr[seeds] * (1.0 * coh[seeds] * (seen[seeds] > .1))[:, None] + rng.normal(0, .20, (M, 3)) + np.array([.10, 0, .05]))
     front = ss(-18, 30, gp[:, 2] - (S[:9409, 2].max() - 62)) * gt      # the fringe over the forehead
-    back_ = np.array([.50, .70, -.18]) + rng.normal(0, .26, (M, 3))      # the drawn fringe rises and sweeps to his left
+    back_ = np.array([.42, .80, -.22]) + rng.normal(0, .34, (M, 3))      # the drawn fringe rises and sweeps to his left
     gd = unit(gd * (1 - .8 * front[:, None]) + back_ * (.8 * front[:, None]))
-    lift = HP["lift"] * (.8 + .4 * rng.random(M)) * (.03 + .97 * gt ** 3.0) * (1 + .55 * front)
+    lift = HP["lift"] * (.65 + .7 * rng.random(M)) * (1 + .5 * ss(6, 34, gp[:, 0])) * (.04 + .96 * ss(.35, 1.0, gt)) * (1 + 1.1 * front)
     GL = (HP["len_top"][0] + (HP["len_top"][1] - HP["len_top"][0]) * rng.random(M) ** 1.2) / scale
     GL = GL * (1 + front * rng.normal(.04, .34, M)).clip(.45, 1.7)      # an uneven fringe: a few locks long, some short
-    GL = GL * (.15 + .85 * gt ** 1.5) * (1 + .12 * front)
-    e0 = unit(gd + gn * lift[:, None])
+    GL = GL * np.exp(rng.normal(0, .20, M)) * (.24 + .76 * ss(.10, .95, gt)) * (1 + .10 * front)
+    up_ = np.array([.80, .62, -.62]) + rng.normal(0, .20, (M, 3))       # at the hairline the skin faces forward: there "off the skin" is up, not out, and his roots show
+    fr = (.92 * ss(.02, .45, front))[:, None]
+    e0 = unit(unit(gd + gn * lift[:, None]) * (1 - fr) + unit(up_ + gn * .15) * fr)
+    print("fringe tufts", int((fr > .4).sum()), "of", M)
     # each tuft curls over: about the axis across its run, tilted at random
-    ax = unit(np.cross(gn, gd) + rng.normal(0, .38, (M, 3)))
+    ax = unit(np.cross(gn, gd) + rng.normal(0, .36, (M, 3)))
     curl = np.radians(HP["curl"][0] + (HP["curl"][1] - HP["curl"][0]) * rng.random(M)) * (.55 + .45 * gt) * (1 - .35 * front)
     wave = rng.normal(0, .12, M)
     Kt = 14
@@ -212,17 +227,20 @@ def make():
     # low on the sides nothing stands off the head: a stray tuft there breaks the clipped outline
     dist, j = sk.query(g.reshape(-1, 3))
     h = ((g.reshape(-1, 3) - S[j]) * Nn[j]).sum(1).reshape(M, Kt)
-    lim = 4 + 30 * ss(.40, .95, gt)
+    lim = 2.6 + (21 + 5 * ss(-12, 14, gp[:, 0]) * ss(-40, 0, gp[:, 2] - (S[:9409, 2].max() - 75)) + 4 * (rng.random(M) < .22)) * ss(.30, 1.0, gt)      # highest a little left of the middle, behind the forehead; a tuft in five stands proud
+    peak = h.max(1); nb = cKDTree(gp).query(gp, k=9)[1][:, 1:]                       # and none stands alone: along the middle at most 6 mm above the tufts about it (3 everywhere made a helmet of him), more to the sides
+    lim = np.minimum(lim, np.maximum(np.median(np.minimum(peak, lim)[nb], 1) + (6.0 + 9.0 * ss(13, 24, np.abs(gp[:, 0]))) / scale, 2.6))
     g -= (Nn[j].reshape(M, Kt, 3) * np.clip(h - lim[:, None], 0, None)[..., None])
     # strands of the top join their nearest tufts
     dist, jn = cKDTree(gp).query(p[J_], k=3)
     pick = np.where(rng.random(len(J_)) < .82, 0, np.where(rng.random(len(J_)) < .7, 1, 2))
     gi = jn[np.arange(len(J_)), pick]
     ln = np.clip(rng.normal(.95, .13, len(J_)), .55, 1.2)
+    hl = edge[J_]
     fly = rng.random(len(J_)) < HP["flyaway"]
     cl = np.where(fly, .25, np.clip(rng.normal(HP["clump"], .12, len(J_)), .3, .97))
     # two scales: strands gather in locks 2.4 mm apart, locks lean into their tuft
-    lock = np.unique((p[J_] // (2.8 / scale)).astype(int), axis=0, return_inverse=True)[1].ravel()
+    lock = np.unique((p[J_] // (3.6 / scale)).astype(int), axis=0, return_inverse=True)[1].ravel()
     nl = lock.max() + 1
     cnt = np.bincount(lock, minlength=nl)[:, None]
     lc = np.stack([np.bincount(lock, p[J_][:, k], nl) for k in range(3)], 1) / cnt
@@ -230,10 +248,11 @@ def make():
     first = np.zeros(nl, int); first[lock[::-1]] = np.arange(len(J_))[::-1]
     same = rng.random(len(J_)) < .9
     gi = np.where(same, gi[first[lock]], gi)                        # a lock belongs to one tuft
-    llen = np.clip(rng.normal(.90, .13, nl), .5, 1.1)[lock]
-    ln = np.where(same, llen * rng.normal(1, .05, len(J_)), ln)
+    llen = np.clip(rng.normal(.86, .19, nl), .4, 1.15)[lock]
+    ln = np.where(same, llen * rng.normal(1, .10, len(J_)), ln)
     off_l = lc[lock] - gp[gi]                                       # tuft -> lock
     off_s = p[J_] - lc[lock]                                        # lock -> strand
+    ln = ln * (1 - .62 * hl * rng.random(len(J_)) ** .5)              # the outermost hairs are short
     kf = np.clip(st[None] * ln[:, None], 0, 1.25) * (Kt - 1)
     k0 = np.minimum(kf.astype(int), Kt - 2); w = (kf - k0)[..., None]
     gg = g[gi]
@@ -241,26 +260,26 @@ def make():
     ct_ = np.clip(rng.normal(HP["clump"], .16, nl), .25, .95)[lock]
     ct_ = np.where(fly, .2, ct_)
     keep_l = 1 - ct_[:, None] * ss(.05, 1.05, st)[None]
-    keep_s = 1 - np.where(fly, .1, .82)[:, None] * ss(0, .8, st)[None]
+    keep_s = 1 - np.where(fly, .1, np.clip(rng.normal(.60, .16, nl), .2, .9)[lock])[:, None] * ss(0, .8, st)[None]
     def wave_(m_, amp):
         z_ = rng.normal(0, 1, (m_, 3, 3))
         return amp * sum(z_[:, h_][:, None] * np.sin(st[None, :, None] * (2.5 + 2.5 * h_) + z_[:, h_, :1][:, None] * 9) / (h_ + 1) for h_ in range(3))
     wl = wave_(nl, 1.0)[lock]
     ws = wave_(len(J_), 1.0)
     grow = st[None, :, None] ** 1.2
-    long_ = path + off_l[:, None] * keep_l[..., None] + off_s[:, None] * keep_s[..., None] + wl * grow * .50 + ws * grow * np.where(fly, 2.2, .28)[:, None, None]
+    long_ = path + off_l[:, None] * keep_l[..., None] + off_s[:, None] * keep_s[..., None] + wl * grow * .70 + ws * grow * np.where(fly, 2.0, .34)[:, None, None]
     dist, j = sk.query(long_.reshape(-1, 3))                         # nothing under the skin
     h = ((long_.reshape(-1, 3) - S[j]) * Nn[j]).sum(1)
     long_ += (Nn[j] * np.clip(np.tile(np.minimum(.3 + 4 * st, 1.6), len(J_)) - h, 0, 8)[:, None]).reshape(long_.shape) * np.minimum(st * 5, 1)[None, :, None]
     # ---- blend by the clipper line
     b_ = top[J_]
-    isl = rng.random(len(J_)) < ss(.02, .75, b_)
+    isl = rng.random(len(J_)) < ss(.02, .45, b_)
     A_sh = np.ones(n, bool); A_sh[J_[isl]] = False
     # the loose lock on his forehead, his right side: a few thin strands of the fringe hang down over the skin
     lk = []
     fc = cams["front"]
     tid_, bc_, _ = G.render(S, T, fc)
-    for (x0, y0), (x1, y1), m_, sag in (((504, 226), (488, 330), 150, -6), ((520, 226), (513, 318), 120, 7), ((484, 230), (462, 300), 90, -4), ((548, 224), (540, 276), 50, 5)):
+    for (x0, y0), (x1, y1), m_, sag in (((506, 222), (456, 368), 150, 11), ((516, 222), (489, 338), 90, 7)):
         s14 = np.linspace(0, 1, Kt)
         px_ = np.c_[x0 + (x1 - x0) * s14 + sag * np.sin(np.pi * s14), y0 + (y1 - y0) * s14]
         q_ = px_.astype(int); t_ = tid_[q_[:, 1], q_[:, 0]]
@@ -279,7 +298,7 @@ def make():
         c_ = c_ * (1 - k_) + mean * k_
         return np.clip(c_ * np.exp(rng.normal(0, .22, len(c_)))[:, None], .003, .4)
     # the drawing's clipped sides are darker than the pictures' flat light says (finish.py darkens the scalp under them too)
-    csh = np.array([.70, .66, .62]) * tint(cc[A_sh], .7) * np.exp(rng.normal(0, .75, int(A_sh.sum())))[:, None]      # wide: even hairs melt into a painted patch
+    csh = np.array([.70, .66, .62]) * tint(cc[A_sh], .7) * np.exp(rng.normal(0, .42, int(A_sh.sum())))[:, None]      # uneven, or hairs melt into a painted patch; wider than this the palest read as specks from behind
     clg = tint(cc[J_[isl]] * .5 + tc[gi[isl]] * .5, .35) * np.array([1.95, 2.02, 2.05])      # the drawing's lit brown, measured in the still
     to = lambda x: x @ A[:3] + A[3]
     # ---- brows and stubble: short hairs where the skin map is dark, along the pictures' own strokes
@@ -319,9 +338,9 @@ def make():
     lf_ = np.where(br, .16, .42)[:, None]
     s6 = np.linspace(0, 1, 5)
     fuzz = pf[:, None] + (d0 * (1 - lf_))[:, None] * (s6[None, :, None] * Lf[:, None, None]) + (nfm * lf_)[:, None] * ((s6 - .45 * s6 ** 2)[None, :, None] * Lf[:, None, None])
-    cfz = np.where(br[:, None], np.float32([.030, .020, .014]), np.float32([.062, .040, .027])) * np.exp(rng.normal(0, .35, len(pf)))[:, None]
-    grey = (~br) & (rng.random(len(pf)) < .10)
-    cfz[grey] = np.float32([.26, .23, .20])
+    cfz = np.where(br[:, None], np.float32([.030, .020, .014]), np.float32([.046, .030, .020])) * np.exp(rng.normal(0, .35, len(pf)))[:, None]
+    grey = (~br) & (rng.random(len(pf)) < .04)
+    cfz[grey] = np.float32([.15, .12, .095])                      # paler ones, no white: those glint in the shade under the chin
     print("brow hairs", int(br.sum()), "stubble", int((~br).sum()))
     # ---- lashes: strands drawn inside the model's own lash strips
     from scipy.interpolate import LinearNDInterpolator
@@ -352,6 +371,12 @@ def make():
                 if np.isfinite(x_).all():
                     lash.append(x_)
     lash = np.array(lash)
+    # the pictures' face (S) is not quite the placed one (his expression, the leaner jaw): each strand goes with the skin at its root
+    kd_ = cKDTree(S[:11248]); mv = P[:11248] - S[:11248]
+    def on(q_):
+        d_, j_ = kd_.query(q_[:, 0], k=6); w_ = 1 / np.maximum(d_, .3) ** 2
+        return q_ + ((mv[j_] * w_[..., None]).sum(1) / w_.sum(1, keepdims=True))[:, None]
+    short, long_, lk, fuzz = on(short), on(long_), on(lk), on(fuzz)
     np.savez(NPZ, short=to(short[A_sh]).astype(np.float32), long=to(np.concatenate([long_[isl], lk])).astype(np.float32), col_short=csh.astype(np.float32),
              col_long=np.concatenate([clg, np.tile(np.median(clg, 0) * .8, (len(lk), 1)) * np.exp(rng.normal(0, .2, len(lk)))[:, None]]).astype(np.float32), lash=to(lash).astype(np.float32), fuzz=to(fuzz).astype(np.float32), col_fuzz=cfz.astype(np.float32), fuzz_brow=br, guides=to(g).astype(np.float32), mean=mean)
     print("short", int(A_sh.sum()), "long", int(isl.sum()), "tufts", M, "lashes", len(lash), "mean colour", mean.round(3), round(time.time() - t0, 1), "s")

@@ -50,6 +50,8 @@ static func mesh(path: String) -> ArrayMesh:
 		if s.has("custom0"):
 			a[Mesh.ARRAY_CUSTOM0] = s.custom0.data; flags |= Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 			a[Mesh.ARRAY_CUSTOM1] = s.custom1.data; flags |= Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
+		if s.has("bones"):
+			a[Mesh.ARRAY_BONES] = s.bones.data; a[Mesh.ARRAY_WEIGHTS] = s.weights.data; m.set_meta("bones", s.bone_names)
 		a[Mesh.ARRAY_INDEX] = s.index.data
 		var shapes: Array[Array] = []
 		if s.has("delta"):
@@ -109,10 +111,12 @@ static func attach(root: Node, meshes: Dictionary, mats: Dictionary, eyes: Dicti
 	var c := skel.get_node_or_null("CollarPart")
 	if c:
 		skel.remove_child(c); c.free()
-	if meshes.has("collar"):                                               # the neck goes on under the shirt, on the bone its foot hangs on
-		c = BoneAttachment3D.new(); c.name = "CollarPart"; skel.add_child(c); c.bone_name = "spine01"
-		var mi := MeshInstance3D.new(); mi.name = "Collar"; mi.mesh = meshes.collar; mi.transform = skel.get_bone_global_rest(skel.find_bone("spine01")).affine_inverse()
-		mi.set_surface_override_material(0, mats.neck); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; c.add_child(mi)
+	if meshes.has("collar"):                                               # the skin goes on under the scarf; its top turns with the edge it continues
+		var mi := MeshInstance3D.new(); mi.name = "CollarPart"; mi.mesh = meshes.collar; skel.add_child(mi)
+		var sk := Skin.new()
+		for b in meshes.collar.get_meta("bones"): sk.add_named_bind(b, skel.get_bone_global_rest(skel.find_bone(b)).affine_inverse())
+		mi.skin = sk; mi.skeleton = NodePath("..")
+		mi.set_surface_override_material(0, mats.neck); mi.set_surface_override_material(1, mats.face); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return at
 
 
@@ -121,7 +125,7 @@ static func hang(root: Node) -> void:
 	var meshes := {}; var mats := {}
 	for k in ["hair", "fuzz", "tear", "eye", "collar"]: meshes[k] = load(DIR + k + ".res")
 	for k in ["long", "short", "fuzz", "lash", "tear", "eye_R", "eye_L"]: mats[k] = load(DIR + k + ".tres")
-	mats.neck = load("res://characters/morgan/materials/Morgan.Head.Neck.tres")
+	mats.neck = load("res://characters/morgan/materials/Morgan.Head.Neck.tres"); mats.face = load("res://characters/morgan/materials/Morgan.Head.Face.tres")
 	var at := attach(root, meshes, mats, eye_places(DIR + "eyes.json"))
 	for a in [at, at.get_parent().get_node("CollarPart")]:
 		a.owner = root

@@ -125,3 +125,10 @@ pose's normals (`folds.py`), `layout.py` marks them (`fold`), `finish.py` fills 
 Head turns: `round.gd --head 40` (or -40) turns the head on the chest, the neck sharing it as in the game; spot `neck` shows scarf and jaw.
 
 Full run from nothing, dry, eight parts at 4K: 862 s (geometry 130, bakes 506, finishing 185, figure 33).
+
+## The neck's edge under the scarf (2026-12-24, good_10)
+
+The head's own skirt of skin (`collar.res`, hung by `head_parts.gd`) covers the ragged end of the neck and turns with the neck's bones. `head_parts.gd` only
+runs when morgan.glb is imported: after a change to it or to `collar.res`, delete `.godot/imported/morgan.glb-*` in the game and run `--import`, or the old
+skirt stays. Checked at 0, 15, 20 and 40 degrees each way. Still there: a notch a few pixels wide at the right edge of his neck, seen from straight ahead and close
+up with the head turned to his left; older than the skirt, cleaner with it.

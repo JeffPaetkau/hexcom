@@ -20,8 +20,10 @@ var turn := Vector2.ZERO
 var opts := {}
 
 
-const ENG := "E:/hexcom/art/characters/sgt_morgan/cache/scanhead/engine/"
-const SHD := "E:/hexcom/art/characters/sgt_morgan/scripts/parts/scanhead/godot/"
+static func env(n: String, d: String) -> String: return OS.get_environment(n) if OS.get_environment(n) != "" else d
+# HEAD_ENG, HEAD_SRC: a trial head elsewhere (the .bin files; the shaders with engine_look.json one folder up)
+var ENG := env("HEAD_ENG", "E:/hexcom/art/characters/sgt_morgan/cache/scanhead/engine/")
+var SHD := env("HEAD_SRC", "E:/hexcom/art/characters/sgt_morgan/scripts/parts/scanhead/godot/")
 var watch := false
 var last := -1
 var meshes := {}
@@ -72,11 +74,11 @@ func build_parts(all: bool) -> void:
 		for k in ["hair", "fuzz", "tear", "eye", "collar"]: meshes[k] = HP.mesh(ENG + k + ".bin")
 		HP.attach(morgan, meshes, mats, HP.eye_places(ENG + "eyes.json"))
 		for n in morgan.find_children("HeadParts", "", true, false)[0].get_children(): n.layers = 2 | 8
-		morgan.find_children("Collar", "", true, false)[0].layers = 2 | 8
+		morgan.find_children("Collar*", "MeshInstance3D", true, false)[0].layers = 2 | 8
 	for mi in morgan.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():
 			var n := ""
-			if mi.get_parent().name != "HeadParts" and mi.name != "Collar":
+			if mi.get_parent().name != "HeadParts" and not String(mi.name).begins_with("Collar"):
 				var o: Material = mi.mesh.surface_get_material(i)
 				var nm: String = "" if o == null else (o.resource_name if o.resource_name != "" else o.resource_path.get_file())
 				if nm.contains("Head.Face"): n = "face"
@@ -94,6 +96,8 @@ func pose_and_lamps() -> void:
 	RenderingServer.positional_soft_shadow_filter_set_quality(int(job.get("soft", 2)))      # 2 is the project's setting
 	for i in rest_pose: skel.set_bone_pose(i, rest_pose[i])
 	var t: Array = job.get("turn", [0, 0])
+	for m in node.find_children("*", "MeshInstance3D", true, false):              # "hide": ["Shirt"] shows what is under the cloth
+		if String(m.name).begins_with("Morgan") : m.visible = not job.get("hide", []).any(func(h): return String(m.name).contains(h))
 	turn_head(Vector2(t[0], t[1]))
 	set_keys()
 	for l in node.find_children("*", "Light3D", true, false):
@@ -171,6 +175,7 @@ func place(v: String) -> void:
 func setup() -> void:
 	node.set_process(false)
 	skel = node.find_children("*", "Skeleton3D", true, false)[0]
+	for m in node.find_children("*", "SkeletonModifier3D", true, false): m.active = false      # the standing motion would pose him over what is asked for here
 	morgan = skel.get_parent()
 	while morgan.get_parent() != node:
 		morgan = morgan.get_parent()

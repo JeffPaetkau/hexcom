@@ -135,6 +135,16 @@ def main():
             chin = np.clip((by - 66) / 20, 0, 1) * np.clip((44 - px) / 20, 0, 1)
             k_ = cv2.GaussianBlur(np.maximum(low_ * (.55 + .45 * chin), .62 * chin).astype(np.float32), (0, 0), S / 400)[..., None]
             out = out * (1 - k_ + k_ * np.float32([.60, .50, .41]))
+            # ... and even: the pictures' has patches of 2 to 5 mm that read as spots a step away. Those go, the hairs' own scale and the beard's shape stay
+            cheek = np.clip((by - 36) / 16, 0, 1) * np.clip((px - 24) / 12, 0, 1); below = np.clip((by - 74) / 12, 0, 1)
+            patch = cv2.GaussianBlur((np.maximum(cheek, below) * np.clip((.42 - lo) / .10, 0, 1) * (w > 0)).astype(np.float32), (0, 0), S / 250)
+            ll = np.log(np.maximum(out @ np.float32([.2126, .7152, .0722]), 3e-3)).astype(np.float32)
+            spots = cv2.GaussianBlur(ll, (0, 0), S / 900) - cv2.GaussianBlur(ll, (0, 0), S / 110)
+            out = out * (np.exp(-.42 * patch * spots) * (1 - .15 * patch))[..., None] * (1 + patch[..., None] * np.float32([-.03, .0, .08]))
+            # before his left ear the pictures' seam left folds like melted wax: plain skin there, in colour and (below) in relief
+            wax = np.exp(-(((pos[..., 2] - P[ict.LM68[16], 2] - 1.5) / 8) ** 2 + ((pos[..., 1] - ey + 30) / 16) ** 2) ** 2) * (pos[..., 0] > 52) * (nor[..., 0] > .35) * (np.abs(pos[..., 0]) < 74)
+            wax = cv2.GaussianBlur(wax.astype(np.float32), (0, 0), S / 250)
+            out = out * (1 - .9 * wax[..., None]) + cv2.GaussianBlur(out, (0, 0), S / 130) * .9 * wax[..., None]
             # upper lids and sockets came out orange in the hangar's one-sided light: a little cooler and darker
             sock = np.exp(-((px - 31) / 20) ** 2 - ((py - 9) / 9) ** 2)[..., None] * .55
             gr = (out @ np.float32([.2126, .7152, .0722]))[..., None] * np.float32([1.14, .97, .90])
@@ -160,8 +170,8 @@ def main():
             L2 = np.log(np.maximum(cv2.GaussianBlur(tex @ np.float32([.2126, .7152, .0722]), (0, 0), 5 * k), 2e-3))
             fold = cv2.GaussianBlur(L2, (0, 0), 10 * k) - cv2.GaussianBlur(L2, (0, 0), 75 * k)
             bare_ = np.clip((np.exp(cv2.GaussianBlur(L2, (0, 0), 20 * k)) - .10) / .06, 0, 1)      # not brow, beard or hair
-            h = h * (1 - .7 * calm)
-            h = h + (1 - .75 * calm) * np.clip(fold, -.34, .18) * 1.05 * bare_
+            h = h * (1 - .7 * calm) * (1 - .9 * wax)
+            h = h + (1 - .75 * calm) * np.clip(fold, -.34, .18) * 1.05 * bare_ * (1 - .9 * wax)
         h *= np.clip(cv2.GaussianBlur(w, (0, 0), 6 * k), 0, 1)
         cv2.imwrite(os.path.join(B.TEX, f"{name}_height.png"), (np.clip(.5 + h * (.8 if name == "face" else .4), 0, 1) * 65535).astype(np.uint16))
         prev.append(cv2.resize(s8(B.srgb(out)), (1300, 1300), interpolation=cv2.INTER_AREA))

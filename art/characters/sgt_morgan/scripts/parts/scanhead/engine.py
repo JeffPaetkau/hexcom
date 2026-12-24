@@ -17,6 +17,8 @@ T0 = time.time()
 RNG = np.random.default_rng(11)
 # ribbons: how many, points along each, half width in mm at the root as a multiple of the strand's own share
 HAIR = dict(long=30000, long_pts=6, short=58613, short_pts=3, cell=2.0, dirs=192, d_mm=.05, sigma=.55)
+if os.environ.get("HEAD_FAST"):                                          # a haircut to look at, not to keep: coarser light
+    HAIR.update(cell=3.0, dirs=48)
 
 
 def say(*a):
@@ -259,25 +261,50 @@ def tear():
 
 
 def collar():
-    """The neck's sheet ends at a ragged edge that shows when he looks down over a shoulder: go on with it, outwards and down under the shirt."""
-    R = np.load(os.path.join(OUT, "rest.npz")); V = R["skin_v"] * 1000; F = R["skin_f"]; UV = R["skin_uv"][R["skin_fl"]]; ne = R["skin_mat"] == 1; F, UV = F[ne], UV[ne]
-    u, inv = np.unique(np.round(V, 2), axis=0, return_inverse=True); inv = inv.ravel(); G = inv[F]
+    """The skin ends at a ragged edge inside the scarf, which shows when he turns or looks down over a shoulder: go on with it, all round, down under
+    the shirt. The foot flares, so the skirt starts over the teeth and passes outside them. The skirt's top hangs on the same bones as the edge it continues, its foot on spine01. (Take the edge of the whole skin: the neck material
+    alone also ends at its seam with the face, and a skirt on that seam had no front.)"""
+    R = np.load(os.path.join(OUT, "rest.npz")); V = R["skin_v"] * 1000; F = R["skin_f"]; UV = R["skin_uv"][R["skin_fl"]]; mt = R["skin_mat"]; names = [str(x) for x in R["skin_wn"]]
+    u, first, inv = np.unique(np.round(V, 2), axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); G = inv[F]
     E = np.concatenate([G[:, [0, 1]], G[:, [1, 2]], G[:, [2, 0]]]); S = np.sort(E, 1); _, i, c = np.unique(S, axis=0, return_index=True, return_counts=True)
-    r0 = np.concatenate([UV[:, 0], UV[:, 1], UV[:, 2]]); r1 = np.concatenate([UV[:, 1], UV[:, 2], UV[:, 0]]); i = i[c == 1]
-    i = i[(u[E[i]][:, :, 1] < 1612).all(1)]; e = E[i]; q0, q1 = r0[i], r1[i]          # the open edges at the foot of the neck
-    ids = np.unique(e); P = u[ids]; mid = np.array([P[:, 0].mean(), 0, np.median(P[:, 2])])
-    out = unit((P - mid) * [1, 0, 1]); an = np.arctan2(out[:, 0], out[:, 2])
-    d = np.angle(np.exp(1j * (an[:, None] - an[None]))); w = np.exp(-(d / .16) ** 2 / 2); w /= w.sum(1, keepdims=True); even = w @ P                                # the edge without its teeth
-    rad = np.linalg.norm((even - mid) * [1, 0, 1], axis=1, keepdims=True); up = np.array([0, 1.0, 0])
-    ring = [P - out * 2.5 + up * 3, mid * [1, 0, 1] + out * (rad + 3) + up * (np.minimum(P[:, 1:2], even[:, 1:2]) - 8), mid * [1, 0, 1] + out * (rad + 5) + up * (even[:, 1:2] - 22), mid * [1, 0, 1] + out * (rad + 4) + up * (even[:, 1:2] - 38)]
-    at = {k: j for j, k in enumerate(ids)}; a = np.array([at[k] for k in e[:, 0]]); b = np.array([at[k] for k in e[:, 1]]); n = len(e); X, N, T, Q = [], [], [], []
-    for k, rg in enumerate(ring):
-        X += [rg[a], rg[b]]; o = unit(out + up * .5); N += [o[a], o[b]]; Q += [q0, q1]; t = unit(np.cross(up, out)); T += [np.c_[t[a], np.ones(n)], np.c_[t[b], np.ones(n)]]
-    I = []; r = np.arange(n)
-    for k in range(len(ring) - 1):
-        A, B_, C, D_ = (r + n * j for j in (2 * k, 2 * k + 1, 2 * k + 2, 2 * k + 3)); I += [np.c_[A, B_, C], np.c_[B_, D_, C]]
-    q = np.concatenate(Q).astype(float); q[:, 1] = 1 - q[:, 1]
-    write("collar", [dict(name="collar", vertex=np.concatenate(X) / 1000, normal=np.concatenate(N), tangent=np.concatenate(T), uv=q, index=np.concatenate(I))])
+    r0 = np.concatenate([UV[:, 0], UV[:, 1], UV[:, 2]]); r1 = np.concatenate([UV[:, 1], UV[:, 2], UV[:, 0]]); me = np.r_[mt, mt, mt]; i = i[c == 1]
+    i = i[(u[E[i]][:, :, 1] < 1640).all(1)]; e, q0, q1, me = E[i], r0[i], r1[i], me[i]
+    ids = np.unique(e); P = u[ids]; mid = np.array([P[:, 0].mean(), 0, (P[:, 2].min() + P[:, 2].max()) / 2]); up = np.array([0, 1.0, 0]); K = 96
+    q_ = (P - mid) * [1, 0, 1]; pa = np.arctan2(q_[:, 0], q_[:, 2]); far = np.linalg.norm(q_, axis=1); own = R["skin_w"][first[ids]]
+    an = np.arange(K) * 2 * np.pi / K; out = np.c_[np.sin(an), np.zeros(K), np.cos(an)]                    # an even ring: the edge itself doubles back on its way round
+    d = np.abs(np.angle(np.exp(1j * (an[:, None] - pa[None])))); w = np.exp(-(d / .12) ** 2 / 2); w /= w.sum(1, keepdims=True); near = d < .16 + d.min(1, keepdims=True)
+    wr = np.exp(-(np.angle(np.exp(1j * (an[:, None] - an[None]))) / .09) ** 2 / 2); wr /= wr.sum(1, keepdims=True); chest = np.zeros((K, own.shape[1])); chest[:, names.index("spine01")] = 1
+    top = wr @ np.where(near, P[None, :, 1], -1e9).max(1); low = wr @ np.where(near, P[None, :, 1], 1e9).min(1)
+    wide = wr @ np.where(near, far[None], 0).max(1); own_ = w @ own                                       # the edge without its teeth: above them all, below them all, outside them all
+    tri = V[F[(V[F][:, :, 1].min(1) < 1640)]]; tf = F[(V[F][:, :, 1].min(1) < 1640)]; ab, ac = tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]
+
+    def on_skin(y):
+        """The outermost point of the skin at height y in each vertex's direction, and the bones it hangs on."""
+        rad, bw, nn = wide.copy(), own_.copy(), out.copy()
+        for k in range(K):
+            o = mid * [1, 0, 1] + up * y[k]; h = np.cross(out[k], ac); det = (ab * h).sum(1); det[np.abs(det) < 1e-9] = 1e-9; s = o - tri[:, 0]; a_ = (s * h).sum(1) / det
+            q = np.cross(s, ab); b_ = (q @ out[k]) / det; r = (ac * q).sum(1) / det; ok = (a_ > -1e-6) & (b_ > -1e-6) & (a_ + b_ < 1 + 1e-6) & (r > 20) & (r < wide[k] + 15)
+            if ok.any():
+                m = np.flatnonzero(ok)[r[ok].argmax()]; c_ = np.array([1 - a_[m] - b_[m], a_[m], b_[m]]); rad[k] = r[m]; bw[k] = c_ @ R["skin_w"][tf[m]]; nn[k] = c_ @ R["skin_n"][tf[m]]
+        return wr @ rad, wr @ bw, unit(wr @ nn)
+    r1_, w1, n1 = on_skin(top + 7); r2_, w2, n2 = on_skin(top + 3); at_ = lambda r, y: mid * [1, 0, 1] + out * r[:, None] + up * y[:, None]
+    ring = [at_(r1_ - .4, top + 7), at_(r2_ + .5, top + 3), at_(np.maximum(wide, r2_) + .8, low - 1), at_(wide - 1.5, low - 14), at_(wide - 5, low - 34)]
+    bone = [w1, w2, own_, .5 * own_ + .5 * chest, chest]; norm = [n1, n2, unit(n2 + out), out, out]; shade = [1, .85, .42, .15, .06]      # the scarf stands round it: dark further down
+    em = u[e].mean(1) - mid; ea = np.arctan2(em[:, 0], em[:, 2]); a0, a1 = (np.arctan2((u[e[:, k]] - mid)[:, 0], (u[e[:, k]] - mid)[:, 2]) for k in (0, 1))
+    seg = np.arange(K); nxt = (seg + 1) % K; pick = np.abs(np.angle(np.exp(1j * (an[:, None] + np.pi / K - ea[None])))).argmin(1)          # each step round has the colour of the nearest edge
+    turn = np.angle(np.exp(1j * (a1 - a0)))[pick] < 0; u0 = np.where(turn[:, None], q1[pick], q0[pick]); u1 = np.where(turn[:, None], q0[pick], q1[pick]); sm = me[pick]; surf = []
+    for m, name in ((1, "collar"), (0, "collar_face")):
+        a = seg[sm == m]; b = nxt[sm == m]; n = len(a); X, N, T, Q, B, W_, C_ = [], [], [], [], [], [], []
+        for rg, bw, o, sh in zip(ring, bone, norm, shade):
+            X += [rg[a], rg[b]]; C_ += [np.full((2 * n, 4), int(255 * sh), np.uint8)]; N += [o[a], o[b]]; Q += [u0[a], u1[a]]; t = unit(np.cross(up, out)); T += [np.c_[t[a], np.ones(n)], np.c_[t[b], np.ones(n)]]
+            tb = np.argsort(-bw, 1)[:, :4]; tw = np.take_along_axis(bw, tb, 1); tw = tw / tw.sum(1, keepdims=True); B += [tb[a], tb[b]]; W_ += [tw[a], tw[b]]
+        I = []; r = np.arange(n)
+        for k in range(len(ring) - 1):
+            A, B_, C, D_ = (r + n * j for j in (2 * k, 2 * k + 1, 2 * k + 2, 2 * k + 3)); I += [np.c_[A, B_, C], np.c_[B_, D_, C]]
+        q = np.concatenate(Q).astype(float); q[:, 1] = 1 - q[:, 1]
+        surf.append(dict(name=name, vertex=np.concatenate(X) / 1000, normal=np.concatenate(N), tangent=np.concatenate(T), uv=q, index=np.concatenate(I), bones=np.concatenate(B).astype(np.int32),
+                         weights=np.concatenate(W_), color=np.concatenate(C_), bone_names=names))
+    write("collar", surf)
 
 
 # ------------------------------------------------------------------------------------------------ skin
@@ -396,18 +423,20 @@ def skin():
             bl = R["skin_d"][list(R["keys"]).index("blink")] * 1000; w = np.clip(np.linalg.norm(bl, axis=1) / 8, 0, 1) * (bl[:, 2] < 0)
             w = np.clip(up(at(w[:, None].astype(np.float32))), 0, 1)[..., None] * .75; lum = (alb @ np.float32([.2126, .7152, .0722]))[..., None]
             hue = np.float32([1.62, .86, .60]); alb = alb * (1 - w) + (lum * 1.12) * hue / (hue @ np.float32([.2126, .7152, .0722])) * w
-        val = SKIN["tone"] + (h - .5) * .55 + (up(blot) - .5) * .20
-        col = np.clip(alb, 0, 1) * np.clip(np.stack([val - .015, val, val + .085], 2), 0, 2)
+        val = SKIN["tone"] + (h - .5) * .55 + (up(blot) - .5) * .30
+        # blood lies unevenly: patches a centimetre or two across, a little redder or sallower than the mean
+        flush = sum(lattice(pos * .055 * 2 ** o + 31 * o, 47 + o) * .6 ** o for o in range(3)); flush = up(((flush - flush.mean()) / flush.std()).reshape(K, K)).clip(-2, 2) * .022
+        col = np.clip(alb, 0, 1) * np.clip(np.stack([val - .052 + flush, val, val + .080 - flush * .6], 2), 0, 2)
         put = lambda n, x: cv2.imwrite(os.path.join(OUT, f"{name}_{n}.png"), x, [cv2.IMWRITE_PNG_COMPRESSION, 3])
         put("base", (np.clip(B.srgb(col), 0, 1) * 255 + .5).astype(np.uint8)[..., ::-1])
-        H = (h + up(pore) * .22) * SKIN["bump_mm"]; per = cv2.resize(mmt, (S, S)) / S
+        H = (h + up(pore) * .32) * SKIN["bump_mm"]; per = cv2.resize(mmt, (S, S)) / S
         gx, gy = cv2.Sobel(H, cv2.CV_32F, 1, 0, scale=.125) / per, cv2.Sobel(H, cv2.CV_32F, 0, 1, scale=.125) / per
         n = np.stack([-gx, gy, np.ones_like(H)], 2); n /= np.linalg.norm(n, axis=2, keepdims=True)
         say(name, "relief slope", np.degrees(np.arctan(np.hypot(gx, gy)))[::7, ::7].mean().round(2), "degrees on average")
         put("normal", ((n[..., ::-1] * .5 + .5) * 255 + .5).astype(np.uint8))
         dn = lambda x: cv2.resize(x, (K, K), interpolation=cv2.INTER_AREA)
         dark = np.clip((.22 - alb @ np.float32([.2126, .7152, .0722])) / .17, 0, 1); hd, dk = dn(h), dn(dark)
-        ro = SKIN["rough"] + dk * .16 - oil_t * .10 - (hd - .5) * .35 + (blot - .5) * .30
+        ro = SKIN["rough"] + dk * .16 - oil_t * .10 - (hd - .5) * .35 + (blot - .5) * .45 + (.5 - pore) * .06
         cav = np.clip(1 - np.clip(cv2.GaussianBlur(hd, (0, 0), 6) - hd, 0, 1) * 2.2, .4, 1)
         put("gloss", (np.clip(np.dstack([dk, oil_t, ro, cav]), 0, 1) * 255 + .5).astype(np.uint8))         # b g r a
         q9 = at(SH); q9 = cv2.GaussianBlur(q9, (0, 0), .8); q9 = cv2.resize(q9, (512, 512), interpolation=cv2.INTER_AREA)
@@ -452,8 +481,8 @@ def eye_maps():
 
 
 # ------------------------------------------------------------------------------------------------ into the game
-SHADERS = os.path.join(HERE, "godot")
-LOOK = os.path.join(HERE, "engine_look.json")          # the materials: shader, textures, values. The look loop and the game read the same file
+SHADERS = os.environ.get("HEAD_SRC") or os.path.join(HERE, "godot")
+LOOK = os.path.join(os.path.dirname(os.path.abspath(SHADERS.rstrip("/"))), "engine_look.json")          # the materials: shader, textures, values. The look loop and the game read the same file
 GLB = {"face": "Morgan.Head.Face", "neck": "Morgan.Head.Neck", "mouth": "Morgan.Head.Mouth", "gums": "Morgan.Head.Gums", "teeth": "Morgan.Head.Teeth"}      # these names are in morgan.glb
 
 

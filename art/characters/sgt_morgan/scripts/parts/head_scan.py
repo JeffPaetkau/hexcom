@@ -23,6 +23,7 @@ SCRIPTS = os.path.join(PROJECT, "scripts")
 for p in (SCRIPTS, HERE, os.path.join(SCRIPTS, "stages"), os.path.join(HERE, "scanhead")):
     if p not in sys.path:
         sys.path.insert(0, p)
+SLIM = .930                                      # the neck where it shows, against the body's: the drawing's is slimmer. Right down to its foot: widening again there brings the sheet's ragged edge into sight
 NECK = ("neck01", "neck02", "neck03")
 HIDE = ("Body.Eyes", "Body.Eyebrows", "Body.Eyelashes")
 
@@ -79,7 +80,7 @@ def neck_fit(R, t, body, eye):
     at = lambda M, k: np.interp(R[:, 2], zk, np.convolve(np.pad(M[:, k], 2, "edge"), np.ones(5) / 5, "valid"))
     e = np.clip((t - .25) / .6, 0, 1); e = e * e * (3 - 2 * e)
     for k in (0, 1):
-        m = at(A, k); g = np.clip(at(B, k + 2) / np.maximum(at(A, k + 2), 1), .9, 1.1)
+        m = at(A, k); g = np.clip(at(B, k + 2) * (SLIM if k == 0 else 1.0) / np.maximum(at(A, k + 2), 1), .86, 1.1)
         out[:, k] = R[:, k] * (1 - e) + ((R[:, k] - m) * g + (at(B, k) if k == 0 else np.clip(at(B, k), m - 14, m + 14))) * e
     return out, [[float(z - eye[2])] + (B[i] - A[i]).round(1).tolist() for i, z in enumerate(zk)][::4]
 
@@ -102,6 +103,8 @@ def face_keys(objs, H):
         ob.shape_key_add(name="Basis")
         for key, parts in FACE_KEYS.items():
             d = sum(D["expr"][names.index(p)] for p in parts)[ids].astype(float) * 10.0 @ A / 1000 @ H[:3, :3].T
+            if key == "blink":                                          # shut is shut: what the resting squint has already raised comes off again
+                d = d - json.load(open(os.path.join(ict.WORK, "placed.json"))).get("tense", {}).get("eyeSquint", 0) * sum(D["expr"][names.index(p)] for p in FACE_KEYS["squint"])[ids].astype(float) * 10.0 @ A / 1000 @ H[:3, :3].T
             if np.abs(d).max() < 2e-5:
                 d = d * 0
             k = ob.shape_key_add(name=key)
@@ -130,6 +133,8 @@ def bl_build(argv):
     import game as GM
     if os.path.exists(os.path.join(GM.OUT, "game.npz")):
         GM.build(coll, info, np.load(os.path.join(SC.WORK, "placed.npz"))["W"])
+    else:
+        print("[head] WARNING: no", os.path.join(GM.OUT, "game.npz"), "- the game meshes are left out", flush=True)
     n = 0
     for ob in list(coll.all_objects):
         if ob.type == "CURVES":

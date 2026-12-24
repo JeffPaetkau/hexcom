@@ -11,14 +11,19 @@ uniform float width = 1.0;              // times the strand's own share of the h
 uniform float min_px = 0.75;            // the thinnest a ribbon gets, in pixels
 uniform float rough = 0.34;
 uniform float shift = 0.06;             // radians the highlight moves towards the root
+uniform float brown = 0.0;              // short hair on a scalp: how far all its light keeps the hair's own hue, whatever the lamp
 uniform float calm = 0.6;               // far off, a ribbon stands for many: their highlights blur together
 uniform float scatter = 1.0;
 uniform float spec = 1.0;
+uniform float far_spec = 1.0;           // shine left on a ribbon that is thinner than a pixel: a single lit stubble or lash is a spark that comes and goes
+uniform float through = 1.0;            // light passing through a fibre from behind: right for loose hair, white specks on hair cropped to the scalp
 uniform float rim_tint = 0.8;           // how far the shine of a lamp behind him takes the hair's own colour, as it does after many hairs
 uniform float density = 1.0;            // exponent on the baked transmission
 uniform float root_dark = 0.80;
-uniform vec3 tint : source_color = vec3(1.0);
+uniform float deep = 1.0;               // light left at the root of a long hair, among its neighbours; full light at the tip
+uniform vec3 tint = vec3(1.0);
 uniform float gain = 1.0;
+uniform float far_gain = 1.0;           // the same from far off, where each ribbon stands for several hairs and one bright one is a speck
 
 varying vec3 v_tan;
 varying vec3 v_side;
@@ -68,7 +73,7 @@ float seen(vec3 d) {
 }
 
 void fragment() {
-	vec3 c = v_col * tint * mix(root_dark, 1.12, smoothstep(0.0, 0.8, v_v));
+	vec3 c = v_col * tint * mix(root_dark, 1.25, smoothstep(0.05, 0.95, v_v));
 	LIGHT_VERTEX = VERTEX + normalize(NORMAL) * 0.004;
 	ALBEDO = c;
 	ROUGHNESS = 0.6;
@@ -101,6 +106,7 @@ void light() {
 	float ch = sqrt(clamp(0.5 + 0.5 * cphi, 0.0, 1.0));
 	float b = mix(rough * rough * mix(0.85, 1.2, v_rnd), 0.30, v_far);
 	float s = shift * mix(0.6, 1.4, fract(v_rnd * 7.31));
+	float sp = mix(1.0, far_spec, clamp(v_far / max(calm, 0.01) * 1.6, 0.0, 1.0));
 	vec3 S = vec3(0.0);
 	{	// straight off the surface
 		float bp = b * sqrt(2.0) * ch;
@@ -108,7 +114,7 @@ void light() {
 		float f = 1.0 - sqrt(clamp(0.5 + 0.5 * vl, 0.0, 1.0));
 		float f5 = 0.9535 * f * f * f * f * f;
 		vec3 own = C / max(max(C.r, C.g), C.b);
-		S += M * 0.25 * ch * spec * (0.0465 + f5 * mix(vec3(1.0), own, rim_tint));
+		S += M * 0.25 * ch * spec * sp * (0.0465 + f5 * mix(vec3(1.0), own, rim_tint));
 	}
 	{	// through the fibre: the lit edge
 		float M = gauss(b * 0.5 + 0.02, sl + sv + s);
@@ -117,17 +123,19 @@ void light() {
 		float f0 = 1.0 - cd * sqrt(clamp(1.0 - h * h, 0.0, 1.0));
 		float F = 0.0465 + 0.9535 * pow(f0, 5.0);
 		vec3 Tp = pow(C, vec3(0.5 * sqrt(max(1.0 - h * h * a * a, 0.0)) / cd));
-		S += M * exp(-3.65 * cphi - 3.98) * (1.0 - F) * (1.0 - F) * Tp;
+		S += M * exp(-3.65 * cphi - 3.98) * (1.0 - F) * (1.0 - F) * Tp * through * sp;
 	}
 	{	// in, off the back wall and out: the coloured second highlight
 		float M = gauss(b * 2.0, sl + sv + 4.0 * s);
 		float F = 0.0465 + 0.9535 * pow(1.0 - cd * 0.5, 5.0);
-		S += M * exp(17.0 * cphi - 16.78) * (1.0 - F) * (1.0 - F) * F * pow(C, vec3(0.8 / cd)) * spec;
+		S += M * exp(17.0 * cphi - 16.78) * (1.0 - F) * (1.0 - F) * F * pow(C, vec3(0.8 / cd)) * spec * sp;
 	}
 	// what the hairs around pass on
 	vec3 fn = normalize(V - T * sv);
 	float wrap = clamp((dot(fn, L) + 1.0) / 4.0, 0.0, 1.0);
 	float lum = dot(C, vec3(0.2126, 0.7152, 0.0722));
 	S += sqrt(C) * pow(C / lum, vec3(1.0 - tr)) * (wrap / PI) * scatter;
-	SPECULAR_LIGHT += max(S, vec3(0.0)) * LIGHT_COLOR * level * tr * gain;
+	vec3 own_ = C / max(dot(C, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
+	S = mix(S, dot(S, vec3(0.2126, 0.7152, 0.0722)) * own_, brown);
+	SPECULAR_LIGHT += max(S, vec3(0.0)) * LIGHT_COLOR * level * tr * gain * mix(deep, 1.0, smoothstep(0.15, 0.95, v_v)) * mix(1.0, far_gain, v_far / max(calm, 0.01));
 }
