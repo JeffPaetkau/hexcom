@@ -29,8 +29,9 @@ Jeff: "way better. Getting into actually usable territory." What he asked for:
   took the whole turn. `scripts/stages/neck_solve.py` centres it and shares the turn over neck01-03 and the head.
 - **Colour**: hair browner, stubble and chin darker and warmer, the CheekCool lamp neutral. The chin was still about 1.3 to 1.6 times the
   reference and the neck about 0.6 to 0.8 at the last measurement (id6); the final head (id7) was compared by eye only.
-- **Fixed at source**: black and bare patches at his nape (`finish.py` copied from empty texture). The view from behind has not been
-  rendered again since the fix.
+- **Nape, fixed in two goes**: `finish.py` filled the unseen back of the head from empty texture (black patches), then from bare skin (wedges).
+  Now each side's strip stops where its hair does. Tested on a copy (`cache/r10head/nape`); `cache/scanhead/tex` and head.blend still hold
+  the version with wedges until `finish.py` and `head_scan.py` are run again. A thin hard line remains at the hairline. Not yet rendered.
 - **Left arm**: elbow wider, like the drawing; shirt, carrier and armour rebuilt for it (pose agent).
 - **Not checked yet**: a full still with every rebuilt part. still_21 was stopped to free the card for the game export. still_20 has the
   new head and arm with the old scarf fit.

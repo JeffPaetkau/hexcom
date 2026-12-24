@@ -66,6 +66,8 @@ def main():
                 w = np.maximum(w, (a > .3).astype(np.float32))
         if name == "neck":
             # the back of the head, which no picture shows: the clipped hair either side of the gap, carried across it
+            lum = tex @ np.float32([.2126, .7152, .0722]); wk = (w > 0).astype(np.float32)
+            dark = cv2.GaussianBlur(lum * wk, (0, 0), S / 200) / np.maximum(cv2.GaussianBlur(wk, (0, 0), S / 200), 1e-3) < .13
             for _ in range(2):
                 T2, W2 = tex.copy(), w.copy()
                 for y in range(0, S):
@@ -81,12 +83,17 @@ def main():
                         continue
                     g = np.arange(l + 1, r)
                     # strokes copied from the neighbouring strip, not mirrored: from the left up to the middle, then the right
-                    runs = (L_[-1] - L_[np.flatnonzero(np.diff(L_) > 1)[-1] + 1] if (np.diff(L_) > 1).any() else len(L_),
-                            R_[np.flatnonzero(np.diff(R_) > 1)[0]] - R_[0] if (np.diff(R_) > 1).any() else len(R_))      # unbroken picture only
-                    st = min(gap // 2 + 14, int(min(runs)) - 8)
-                    if st < 20:
+                    # each side's strip ends where its picture does, and where clipped hair turns to bare skin
+                    def run(edge, step):
+                        n = 0
+                        while n < gap and 0 <= edge + step * n < S and w[y, edge + step * n] > 0 and dark[y, edge + step * n] == dark[y, edge]:
+                            n += 1
+                        return min(gap // 2 + 14, n - 4)
+                    sl, sr = run(l, -1), run(r, 1)
+                    if max(sl, sr) < 20:
                         continue
-                    a_, b_ = l - st + (g - l) % st, r + st - (r - g) % st
+                    a_ = l - sl + (g - l) % sl if sl >= 20 else r + sr - (r - g) % sr
+                    b_ = r + sr - (r - g) % sr if sr >= 20 else l - sl + (g - l) % sl
                     f = np.clip((g - (l + r) / 2) / 14 + .5, 0, 1)[:, None]
                     T2[y, g] = tex[y, np.clip(a_, 0, S - 1)] * (1 - f) + tex[y, np.clip(b_, 0, S - 1)] * f
                     W2[y, g] = 1
