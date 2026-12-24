@@ -89,3 +89,51 @@ body", "the original has this kinda casual look into the distance". All three ha
 - **A trial head beside the accepted one**: `SCANHEAD_WORK`, `SGT_HERO_JSON`, `SGT_HEAD_AS=_dev`, `SGT_SCENE_DEV=head`, `SGT_SCENE_ONLY=head,shirt,carrier`,
   `SGT_SCENE_OUT`; a look then costs about a minute. `bake.py --size 2048` for trials; 4096 needs 8 GB of memory.
 - The steps table above still describes each step; "Still wrong" 2 and 4 are settled by this round.
+
+## In the engine (2026-12-23, night)
+
+The head in Godot, second way: `engine.py` in place of `game.py`'s hair cards and painted eyes. `game.py` still makes the skin,
+mouth and teeth meshes; its hair, eyes and lashes no longer go into morgan.glb.
+
+| Step | Command | Makes |
+|---|---|---|
+| 1 | `"$SGT_BLENDER" -b --python scripts/parts/scanhead/engine_rest.py` | `cache/scanhead/engine/rest.npz`: the head in the skeleton's rest pose, face keys, what each point sees |
+| 2 | `"$SGT_PYIMG" -I scripts/parts/scanhead/engine.py` | hair, eyes, collar, skin, then the `.res` meshes. The baked light takes 5 min when the strands changed, else the whole is 3 min |
+| 3 | `scripts/godot/materials.py` (part of the export), or `engine.py install` | copies into `game/characters/morgan/head/`, writes the materials, `installed.json` |
+
+After each import of morgan.glb, `import.gd` (written by `scripts/godot/materials.py`) calls `head_parts.gd`, which hangs the parts on the bones: `HeadParts` on `head`, `CollarPart` on
+`spine01`. All values are in `engine_look.json`; both the look loop and the game read it. `hair_shadowed.gdshader` is written from
+`hair.gdshader`. To go back to the old head, delete `installed.json` and export.
+
+**Look loop.** `engine_shot.gd --watch` keeps one Godot open on a private copy of the game and reads shaders and values afresh for
+each job (about 2 s a picture); cameras are in `engine_views.json`, the Cycles pictures to compare with come from `engine_ref.py`.
+
+**Hair, brows, lashes, stubble** are ribbons on the real strands, turned to the camera in the vertex shader.
+- Opaque, without alpha: alpha to coverage puts a material in Godot's transparent pass. MSAA smooths the outline; 2x is enough.
+- A ribbon is never thinner than about a pixel. Each has a rank, and as ribbons widen the high ranks go, so density stays the same at
+  any distance and nothing crawls. The levels of detail are prefixes of the same ranked list. Two traps: `PROJECTION_MATRIX[1][1]`
+  is negative in Godot (without `abs` nothing widens), and any other floor on the width must count in the thinning, or lashes
+  turn into black bars far off.
+- Light: Marschner's three paths (fits by Karis) plus scatter between hairs. What reaches a point through the hair and past the skull
+  is baked per point as spherical harmonics. Hair takes no shadow maps (its own made one side black) and casts none; its shade on
+  the skin is in the skin's `vis` maps. Stubble and brows do take shadow maps, or they glitter under the jaw.
+- `rim_tint` colours the shine of lamps behind him; white shine made the crown blue-grey.
+
+**Eyes**: one ball, an iris seen through a refracting cornea, lids' shade baked as harmonics. Aim them with the instance parameter
+`gaze` (radians, yaw to his left, pitch up) on `Eye_R` and `Eye_L`; do not turn the nodes. Spots stand for soft boxes, so their glint is dimmed.
+
+**Skin** scatters per channel in `light()` (red wraps further and sees a smoother surface), not by the engine's blur over the screen,
+which waxed the pores. `gain` 1.60/1.54/1.55 stands for the bounces Cycles has and the engine lacks. `skin()` also fills the bare
+wedges the photographs left at the nape, fades the hair's edge there, and takes the grey out of the upper lid, which shows when he blinks.
+
+**Collar**: the neck's sheet ends at a ragged edge that showed when he looked down over a shoulder; a short skirt carries it under the shirt.
+
+**Dots on the side of the neck** when he turns to his right are not the head's: the lamp `Cool` is 3 x 3 m, so the scarf's soft shadow is wider
+than the engine's few samples can fill. `"shadow_blur": 0.5` on that lamp in hangar.json takes nearly all of them away at no cost.
+
+**Checked in the live hangar** (Hangar.tscn, 2x MSAA, standing motion): a minute chest-up and 20 s from the hero camera; blinks, glances to 38
+degrees, lids, scarf. For a 4K window the game draws 1080 lines and scales up with FSR; tested by shifting the picture by parts of a pixel, the
+hair changes less than the chest straps. Cost, measured by the export agent on a quiet card: 1.0 ms for head and hair, hero view, 1080 lines.
+
+**Weaker than Cycles**: the forehead locks throw no shadow on the skin; ears do not glow. The lids follow the gaze only through
+`blink`, which the motion code sets when he looks down.

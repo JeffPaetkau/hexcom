@@ -4,7 +4,8 @@
   build(coll, head, info, xf)                          in Blender (head_scan.py): Head.Game.* objects, hidden from Cycles
 
 ob["sgt_role"] = "export", ob["sgt_game"] = "ready": scripts/export_godot.py takes these as they are and drops the
-render objects. Cards: three to a tuft, along the same guides the strands follow, so both heads wear one haircut.
+render objects. Since 2026-12-23 hair, eyes and lashes in the engine come from engine.py instead (scanhead.md, "In the engine");
+skin, mouth and teeth are still these. Cards: three to a tuft, along the same guides the strands follow, so both heads wear one haircut.
 """
 import json, os, sys
 import numpy as np
