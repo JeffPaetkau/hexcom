@@ -3,6 +3,23 @@
 Newest first. One entry per working session: what was done, what is next, anything a fresh
 session must know. Take 1's log is `archive/v1/notes/session_log.md`.
 
+## 2026-12-23 (evening): Jeff's review of still_19, and the 24-hour run
+
+Jeff: "way better. Getting into actually usable territory." What he asked for:
+
+- **The gun does not matter**: it will be swappable equipment. So: sockets and hand IK, not a hand welded to one rifle.
+- **Pose and rigging matter as systems to build off of.**
+- **The neck has a weird bump**, "like the head was just plopped on a random body".
+- **Head and gaze** do not feel right: the original has a casual look into the distance.
+- **The face looks like someone, but it is not the reference man.**
+- **Next checkpoint: this scene, live in Godot, with him just standing there.** A soldier told to stand still: breathing, subtle weight
+  shifts, slight adjustments. Not doing anything, not going anywhere. Plus a recorded video.
+- Not watching; up to 24 hours (to about 19:30 on Dec 24). Budget: 99.9 % at the reset (Tue Dec 29, 3 PM), up to 10 % ahead of the bar
+  for this run. Fable or GPT only where they add real value. Free, openly licensed motion capture may be downloaded; record source and
+  licence. The whole PC may be used.
+- **ChatGPT is reached headless** from E:/hexcom: `codex exec -m gpt-6.3-astra -c model_reasoning_effort=high -i <image> "<prompt>"`
+  (Jeff chose the model). gen/REQUESTS.md is now only the record.
+
 ## 2026-12-22: the head, the parts one by one, the hangar, the still
 
 - **Head** rebuilt from measured data (`scripts/parts/scanhead/scanhead.md`, PLAN decision 8). Jeff: "Much much much better", then
