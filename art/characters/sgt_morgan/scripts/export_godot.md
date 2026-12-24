@@ -51,6 +51,7 @@ What the still never showed. Each texel's place on him comes from `layout.py`, s
 | belt, carrier, armour | buckles and snaps less metallic, rougher, darker |
 | shirt, scarf (2026-12-24) | its front lies on the drawing in the game's light (1.03 to 1.12); the sides had a third of it, now 0.35 to 0.45. Folds as baked |
 | shirt, folds | where cloth passes through itself in the rest pose the bake is wrong (black flecks in the scarf's front crease, a torn patch in the right armpit): `mend` |
+| shirt, right sleeve | a sawtooth down the fold and the lip of a flap in the armpit: `calm` averages the normals of the hero pose and writes the difference into the normal map. Folded faces share texels there; `OUTSIDE` gives them to the outer face |
 | armour, left shoulder | its neutral grey was bare steel in the cool light: matt olive-grey paint, metal only at worn edges and scratches |
 | armour, knees | normal map and paint sharpened, a broken bright line on the ridges, dark corners |
 

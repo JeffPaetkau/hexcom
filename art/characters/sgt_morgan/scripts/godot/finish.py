@@ -38,6 +38,9 @@ def noise(P, size, seed=0, octaves=3, stretch=(1, 1, 1)):
     return out / tot
 
 
+OUTSIDE = {"shirt": ((-.42, -.10, 1.34), (-.20, .14, 1.60), (-.87, -.50, 0))}      # part: a box in the hero pose, and which way is out (his right armpit)
+
+
 class Sheet:
     """One part's textures with the place of every texel on him. Work on self.i, the texels in use; `at` picks some of those."""
 
@@ -48,8 +51,12 @@ class Sheet:
         d = np.load(os.path.join(OUT, part + "_layout.npz"))
         px = d["uv"] * [n, -n] + [0, n]                                     # columns, rows
         who = np.full((n, n), -1, np.int32)
-        for k, t in enumerate(np.round(px * 16).astype(np.int32)):
-            cv2.fillConvexPoly(who, t, k, lineType=8, shift=4)
+        tri = np.round(px * 16).astype(np.int32); order = np.arange(len(tri))
+        if part in OUTSIDE:                                                  # folded cloth lies double in the texture there: the outermost face wins
+            lo, hi, way = (np.array(v) for v in OUTSIDE[part]); c = d["hero"].mean(1); near = ((c > lo) & (c < hi)).all(1)
+            order = np.argsort(np.where(near, 1 + c @ way, -9), kind="stable")
+        for k in order:
+            cv2.fillConvexPoly(who, tri[k], int(k), lineType=8, shift=4)
         # sixteen texels of margin belong to the nearest triangle, as in the bake
         near, lab = cv2.distanceTransformWithLabels((who < 0).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
         of = np.zeros(lab.max() + 1, np.int32); of[lab[who >= 0]] = who[who >= 0]
@@ -147,6 +154,36 @@ def mend(s, at_mask, steep=.75):
     print("[finish]   mended", round(100 * float(soft.sum() / max(at_mask.sum(), 1)), 2), "% of the texels")
 
 
+def calm(s, w, r, out, ragged=None, one=False):
+    """Light falls on the texels under w (0 to 1) as on a smooth surface: where a steep fold came out of the decimation as a sawtooth, or a flap of the
+    armpit lies over the next. The normals of the hero pose are averaged over r metres and the difference goes into the normal map; colour and
+    shade are averaged with them. The mesh stays. out: which way the cloth faces there, a row per texel or one for all; one: that alone is the
+    normal, for cloth seen from both sides (the game turns the normal of a back face round, but not the map's two directions)."""
+    from scipy.spatial import cKDTree
+    at = np.flatnonzero(w > .004); w = w[at]; H = s.H[at]; out = np.broadcast_to(np.asarray(out, np.float32), s.H.shape)[at]
+    front = np.ones(len(at)) if one else np.maximum(step(-.1, .3, (s.HN[at] * out).sum(1)), 1e-3)
+    cell, inv = np.unique(np.floor(H / (r * .22)).astype(np.int32), axis=0, return_inverse=True); inv = inv.ravel()
+    bring = lambda X: np.stack([np.bincount(inv, X[:, k] * front) for k in range(X.shape[1])], 1)
+    n = np.bincount(inv, front); mid = bring(H) / n[:, None]; V = np.c_[bring(s.HN[at]), bring(s.base[at]), bring(s.orm[at, :2])]; tree = cKDTree(mid)
+    d, j = tree.query(mid, k=160, distance_upper_bound=r * 2.2, workers=-1); ok = np.isfinite(d); j = np.where(ok, j, 0)
+    g = np.where(ok, np.exp(-.5 * (d / r) ** 2), 0); tot = (g * n[j]).sum(1); V = np.einsum("nk,nkc->nc", g, V[j]) / tot[:, None]
+    # from the cells back to the texels, without steps
+    d, j = tree.query(H, k=6, workers=-1); g = 1 / (d + r * .03) ** 2; g /= g.sum(1, keepdims=True); V = np.einsum("nk,nkc->nc", g, V[j]).astype(np.float32)
+    if ragged:                                                               # only where neighbouring faces disagree
+        w = w * step(*ragged, 1 - np.linalg.norm(V[:, :3], axis=1))
+    print("[finish]   calmed", int((w > .5).sum()), "texels")
+    unit = lambda x: x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-6)
+    want = unit(out if one else V[:, :3]); w = w * front
+    # the texture's directions in the hero pose: those at rest, turned as the normal was, square to it as the game has them
+    a, b = s.N[at], s.HN[at]; c = np.cross(a, b); k = 1 / np.maximum(1 + (a * b).sum(1, keepdims=True), .05)
+    turn = lambda x: x + np.cross(c, x) + np.cross(c, np.cross(c, x)) * k
+    T = turn(s.T[at]); T = unit(T - b * (T * b).sum(1, keepdims=True)); B = np.cross(b, T); B *= np.where((B * turn(s.B[at])).sum(1, keepdims=True) < 0, -1, 1)
+    up = (want * b).sum(1); up = np.maximum(np.abs(up) if one else up, .2)
+    for q, D in enumerate((T, B)):
+        s.tilt[at, q] = s.tilt[at, q] * (1 - .8 * w) + w * np.clip((want * D).sum(1) / up, -4, 4)
+    s.base[at] += w[:, None] * .85 * (V[:, 3:6] - s.base[at]); s.orm[at, 0] += w * (V[:, 6] - s.orm[at, 0]); s.orm[at, 1] += w * .8 * (V[:, 7] - s.orm[at, 1])
+
+
 def trousers(s):
     x, y, z = s.P.T
     behind = step(-.05, .45, s.N[:, 1]) * step(.12, .22, z)
@@ -208,6 +245,14 @@ def shirt(s):
     # its front then lies on the drawing in the game's light; its sides had a third of it, now .35 to .45: rubbed paler, his left one greyer
     at = np.flatnonzero(scarf); side = s.HN[at, 0]
     grade(s, at, step(.42, .85, -side), (1.80, 1.77, 1.74)); grade(s, at, step(.42, .85, side), (1.60, 1.76, 2.00))
+    # his right sleeve: a sawtooth down the fold behind the seam, and the lip of the flap in the armpit
+    hx, hy, hz = s.H.T; sleeve = s.level == 0; away = np.c_[hx + .30, hy - .10, 0 * hz]; away /= np.maximum(np.linalg.norm(away, axis=1, keepdims=True), 1e-6)
+    calm(s, sleeve * step(-.27, -.31, hx) * step(1.36, 1.39, hz) * step(.14, .10, hy), .009, away, (.05, .16))
+    pit = sleeve * step(.056, .036, np.linalg.norm(s.H - (-.246, .045, 1.443), axis=1)) * step(-.29, -.275, hx)
+    calm(s, pit, .014, (-.84, -.36, .40), one=True)
+    at = np.flatnonzero(pit > .004); P = s.H[at]                             # and the cloth's weave and wear again
+    weave = noise(P, .0016, 91, 2, (1, 1, 4)) + noise(P, .0016, 92, 2, (4, 4, 1)) + 1.4 * noise(P, .012, 93, 4) - 1.7
+    s.base[at] *= (1 + pit[at] * np.clip(weave * .55, -.35, .35))[:, None]
     # the back and the backs of the sleeves: the same crackle halved, the cloth dry
     at = np.flatnonzero(~waist & ~scarf & (back > .003) & (z > 1.05)); w = back[at]; P = s.P[at]
     s.tilt[at] *= (1 - .42 * w)[:, None]
