@@ -123,6 +123,11 @@ public static class HangarSet
         layer.AddChild(black);
         parent.AddChild(layer);
 
+        // Windows opens a program started from another one's terminal behind that one. On top while covered puts it in front, and it stays there.
+        var window = parent.GetWindow();
+        window.AlwaysOnTop = true;
+        window.GrabFocus();
+
         const int evenFrames = 30;
         const ulong slowest = 45_000, longest = 5_000_000;          // microseconds
         var tree = parent.GetTree();
@@ -137,6 +142,7 @@ public static class HangarSet
             if (even < evenFrames && now - first < longest) return;
             tree.ProcessFrame -= Watch;
             Covered = false;
+            window.AlwaysOnTop = false;
             if (!GodotObject.IsInstanceValid(layer)) return;
             var fade = layer.CreateTween();
             fade.TweenProperty(black, "color:a", 0f, 0.8f);
