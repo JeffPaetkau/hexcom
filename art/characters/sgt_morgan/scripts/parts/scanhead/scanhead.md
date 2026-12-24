@@ -66,3 +66,26 @@ Judged at 145 px of head height, then at three times that in the same light (`re
 - **"His face is too broad" was hair, not bone** (three reviewers, still_16 to still_18). `face_measure.py`: jaw and cheekbones are 6 to 7 %
   NARROWER than drawn for the eye distance, 3 % for the face's length. The clipped sides stood out past the ears; at 1.6 to 5.5 mm,
   lying flat, the head reads as drawn. Leave the jaw alone.
+
+## The right man, and a neck that carries him (2026-12-23, evening)
+
+Jeff on still_19: "it's not the same guy as the reference", "the neck has a weird bump like the head was just plopped on a random
+body", "the original has this kinda casual look into the distance". All three had one cause each.
+
+- **R001 is another man.** Squarer, heavier brow, scowling; the head had been fitted faithfully to him. `gen/R010` is the drawing's own face
+  carried round by the image model (three-quarter from the crop first, then front, both profiles and the other three-quarter from that one).
+  `fit.py` now takes six pictures: those five (`PLAIN`) and the drawing. Exact slopes made the fit minutes instead of a quarter hour.
+- **Both sides are his own now**: no mirrored pictures. Each ear has its marks on its own profile (`refine.py` `EAR_L`, `EAR_R`; the mesh's points in
+  `ear_points.json`). The profiles wear the ears 3 to 9 mm higher than the front views; the shape follows the views that face the camera and the
+  projection remembers where each profile had them (`P_side`).
+- **Eyeballs are seated against their own lids** (`seat_balls`, `lids_clear`); moved with the socket's mean, they came through the lids.
+- **The nose moves as one piece** (`lining`): moved point by point a wing tore and its lining showed.
+- **The loose lock** is painted out of the skin (`bake.py` `without_lock`) and grown as hair.
+- **The neck bump**: posed only for the hero camera, the head undone into the rest pose sat 9 mm off the neck's middle, 6 degrees down and 20 mm forward, and
+  the head bone took the whole turn. `scripts/stages/neck_solve.py` gives the head a level, centred rest place and bends neck01-03 and head until it
+  lands on the drawing (within 2.5 mm); `head_scan.py` `neck_weights` lets the neck bones take over one after the other below the jaw and
+  `neck_fit` brings the foot of the neck onto the body's own. Look at it with `cache/neck/look.py` style clay views, bare and with the scarf.
+- **Order when the face or the pose changes**: `run.py --from fit` (or later step), `neck_solve.py`, `head_scan.py`.
+- **A trial head beside the accepted one**: `SCANHEAD_WORK`, `SGT_HERO_JSON`, `SGT_HEAD_AS=_dev`, `SGT_SCENE_DEV=head`, `SGT_SCENE_ONLY=head,shirt,carrier`,
+  `SGT_SCENE_OUT`; a look then costs about a minute. `bake.py --size 2048` for trials; 4096 needs 8 GB of memory.
+- The steps table above still describes each step; "Still wrong" 2 and 4 are settled by this round.

@@ -83,7 +83,7 @@ LOGS = os.path.join(CACHE, "assemble_logs")
 ASSEMBLED = os.path.join(CACHE, "assembled.blend")
 BASE_BLEND = os.path.join(CACHE, "stages", "base.blend")
 BASE_JSON = os.path.join(CACHE, "stages", "base.json")
-HERO_JSON = os.path.join(SCRIPTS, "stages", "hero_pose.json")
+HERO_JSON = os.environ.get("SGT_HERO_JSON") or os.path.join(SCRIPTS, "stages", "hero_pose.json")
 REF_PRESETS = os.path.join(SCRIPTS, "eval", "presets", "ref.json")
 SEARCH = (SCRIPTS, os.path.join(SCRIPTS, "parts"), os.path.join(SCRIPTS, "stages"))
 

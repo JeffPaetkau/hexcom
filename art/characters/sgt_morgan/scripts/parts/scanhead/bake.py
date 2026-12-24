@@ -1,4 +1,4 @@
-"""The pictures as the skin: project R001's three views onto the head, blend them, take their lighting out.
+"""The pictures as the skin: project R010's five views onto the head, blend them, take their lighting out.
 
   "$SGT_PYIMG" -I scripts/parts/scanhead/bake.py [--size 4096]
       shape.npz, fit.json -> cache/scanhead/tex/{face,neck}_albedo.png (sRGB), _height.png (16-bit), _hair.png, _beard.png
@@ -24,6 +24,25 @@ def srgb(x):
 def sh(n):
     x, y, z = n[..., 0], n[..., 1], n[..., 2]
     return np.stack([np.ones_like(x), x, y, z, x * y, y * z, x * z, x * x - y * y, 3 * z * z - 1], -1)
+
+
+# a loose lock hangs over his forehead in the pictures: skin is put back under it here, and hair.py grows it as hair
+LOCK = {"front": (446, 250, 508, 334), "rtq": (450, 226, 520, 308), "rprof": (742, 210, 822, 314)}
+
+
+def without_lock(img, v):
+    if v not in LOCK:
+        return img
+    x0, y0, x1, y1 = LOCK[v]
+    a = img[y0:y1, x0:x1]
+    l = cv2.cvtColor(a, cv2.COLOR_RGB2GRAY).astype(np.float32)
+    bg = cv2.morphologyEx(cv2.GaussianBlur(l, (0, 0), 1.5), cv2.MORPH_CLOSE, np.ones((25, 25)))      # the skin's own brightness
+    m = ((l < .86 * bg) & (bg > 105)).astype(np.uint8)
+    m = cv2.dilate(m, np.ones((5, 5)))
+    out = img.copy()
+    b = cv2.inpaint(a, m, 7, cv2.INPAINT_TELEA)
+    out[y0:y1, x0:x1] = b
+    return out
 
 
 def texmap(D, P, N, tile, S):
@@ -65,25 +84,24 @@ def main():
     t0 = time.time()
     os.makedirs(TEX, exist_ok=True)
     D = ict.load()
-    P = np.load(os.path.join(ict.WORK, "shape.npz"))["P"]
+    SH = np.load(os.path.join(ict.WORK, "shape.npz"))
+    P, PS = SH["P"], SH["P_side"]                                 # PS: the ears where the profile pictures have them
     J = json.load(open(os.path.join(ict.WORK, "fit.json")))
-    cams = {v: G.Cam(**J["cams"][v]) for v in ("front", "tq", "prof")}
+    cams = {v: G.Cam(**J["cams"][v]) for v in F.PLAIN}
     T = np.concatenate([ict.tris(D["fv"], k) for k in F.SHELL])
     N = G.normals(P, T)
-    img = {v: F.picture(v) for v in cams}
+    img = {v: without_lock(F.picture(v), v) for v in cams}
     man = {v: cv2.erode(F.mask_of(img[v]), np.ones((7, 7))) for v in cams}
     # bend the side pictures by the leftover flow, so their features land where the front's do
     warp = {"front": img["front"]}
     yy, xx = np.mgrid[0:1254, 0:1254].astype(np.float32)
-    src = "front"
-    for v in ("tq", "prof"):
+    for v, src in (("tq", "front"), ("prof", "tq"), ("rtq", "front"), ("rprof", "rtq")):
         im, m = R.resynth(P, T, N, warp[src], cams[src], cams[v])
         fl, ok = R.flow(im, img[v], m)
         w = cv2.GaussianBlur(ok.astype(np.float32), (0, 0), 14)
         f = cv2.GaussianBlur(fl * ok[..., None], (0, 0), 14) / np.maximum(w, .02)[..., None] * np.clip(w * 2.5, 0, 1)[..., None]
         warp[v] = cv2.remap(img[v], xx + f[..., 0], yy + f[..., 1], cv2.INTER_CUBIC)
         man[v] = cv2.remap(man[v], xx + f[..., 0], yy + f[..., 1], cv2.INTER_NEAREST)
-        src = v
     L = {v: lin(warp[v]) for v in cams}
     # the shirt: dark and grey, low in the picture
     for v in cams:
@@ -91,7 +109,7 @@ def main():
         shirt = (yy > 880) & (hsv[..., 1] < 85) & (hsv[..., 2] < 90)
         shirt = cv2.dilate(cv2.morphologyEx(shirt.astype(np.uint8), cv2.MORPH_OPEN, np.ones((9, 9))), np.ones((31, 31)))
         man[v] = man[v] * (1 - shirt)
-    zbuf = {v: G.render(P, T, cams[v])[2] for v in cams}
+    zbuf = {v: G.render(PS if v.endswith("prof") else P, T, cams[v])[2] for v in cams}
     # lighting: each view's brightness as a smooth function of the surface direction, measured on bare skin
     light = {}
     for v in cams:
@@ -117,16 +135,18 @@ def main():
     for tile, name in ((0, "face"), (1, "neck")):
         SS = S if tile == 0 else S // 2
         m, pos, nor = texmap(D, P, N, tile, SS)
-        pm, nm = pos[m].astype(float), nor[m].astype(float)
+        pf, nm = pos[m].astype(float), nor[m].astype(float)
+        ps = texmap(D, PS, N, tile, SS)[1][m].astype(float)
         layers = {}
         for v in cams:
             c = cams[v]
+            pm = ps if v.endswith("prof") else pf
             xy, z = c.project(pm)
             d = c.eye - pm
             f = (nm * d).sum(1) / np.linalg.norm(d, axis=1)
             xi = np.clip(xy.astype(int), 1, 1252)
             see = (z < zbuf[v][xi[:, 1], xi[:, 0]] + 1.6) & (f > .12)
-            if v == "prof":                                      # just behind a nearer edge (the ear's rim over the scalp): the edge's own picture spills there
+            if v.endswith("prof"):                               # just behind a nearer edge (the ear's rim over the scalp): the edge's own picture spills there
                 near = cv2.erode(np.where(zbuf[v] > 1e8, 1e8, zbuf[v]).astype(np.float32), np.ones((23, 23)))
                 see &= z < near[xi[:, 1], xi[:, 0]] + 9.0
             see &= (xy[:, 0] > 2) & (xy[:, 1] > 2) & (xy[:, 0] < 1252) & (xy[:, 1] < 1252)
@@ -135,24 +155,22 @@ def main():
             shade = np.exp(np.clip((sh(nm)[:, 1:] @ light[v][1:]) - (sh(np.array([[0., 0, 1]]))[:, 1:] @ light[v][1:]), -.9, .35))
             col = np.maximum(col, 0) / (1 + .85 * (shade - 1))[:, None].astype(np.float32)
             wt = np.where(see & (mn > .9), np.clip(f - .12, 0, 1) ** 2.2, 0)
-            if v != "prof":                                      # the ear's picture is the profile's alone: the others put it elsewhere
-                pl = pm * np.c_[np.sign(pm[:, 0]), np.ones((len(pm), 2))]
-                e_ = cams["prof"].project(pl)[0]
-                r_ = np.linalg.norm((e_ - [732, 604]) / [92, 128], axis=1)
-                wt = wt * np.where(np.abs(pm[:, 0]) > 45, np.clip((r_ - .95) / .25, 0, 1), 1)
+            if not v.endswith("prof"):                           # an ear's picture is its own profile's alone: the others put it elsewhere
+                for q_ in R.SIDES.values():
+                    e_ = cams[q_["view"]].project(ps)[0]
+                    r_ = np.linalg.norm((e_ - q_["mid"]) / [88, 112], axis=1)
+                    wt = wt * np.where(q_["s"] * pm[:, 0] > 45, np.clip((r_ - .95) / .25, 0, 1), 1)
             C_, W_ = np.zeros((SS, SS, 3), np.float32), np.zeros((SS, SS), np.float32)
             C_[m] = col
             W_[m] = wt
             soft = cv2.erode((W_ > 0).astype(np.uint8), np.ones((5, 5)), iterations=SS // 512).astype(np.float32)   # keep off the occlusion edges
             W_ *= cv2.GaussianBlur(soft, (0, 0), SS / 340)
             layers[v] = (C_, W_)
-        u = np.zeros((SS, SS), np.float32); u[m] = pm[:, 0]
-        flip = lambda a: a[:, ::-1].copy()
-        for v in ("tq", "prof"):                                  # his right side: the left side's pictures, mirrored
+        u = np.zeros((SS, SS), np.float32); u[m] = pf[:, 0]
+        for v, s_ in (("tq", 1), ("prof", 1), ("rtq", -1), ("rprof", -1)):      # each side from its own pictures
             C_, W_ = layers[v]
-            layers[v + "_m"] = (flip(C_), flip(W_) * np.clip((-u - 12) / 18, 0, 1))
-            layers[v] = (C_, W_ * np.clip((u + 30) / 18, 0, 1))
-        pref = {"front": 1.0, "tq": .75, "tq_m": .7, "prof": .8, "prof_m": .75}
+            layers[v] = (C_, W_ * np.clip((s_ * u + 30) / 18, 0, 1))
+        pref = {"front": 1.0, "tq": .75, "rtq": .8, "prof": .8, "rprof": .8}
         lay = {k: (c, w * pref[k]) for k, (c, w) in layers.items()}
         ref = lay["front"]
         # colour: each side picture brought to the front's where they overlap (smooth gain)
@@ -183,10 +201,12 @@ def main():
             hi = hi + (c - low) * (sharp[k] / ts)[..., None]
         have = (tot > 1e-5).astype(np.float32)
         tex = np.maximum(lo + hi, .002) * have[..., None]
-        out[name] = (tex, have, m, pos, nor)
+        flag = np.zeros((len(P), 3)); flag[SH["inner"]] = 1            # the nostrils' inside
+        inner = texmap(D, flag, N, tile, SS)[1][..., 0]
+        out[name] = (tex, have, m, pos, nor, inner)
         print(name, "covered", round(float(have[m].mean()), 3), round(time.time() - t0, 1), "s", flush=True)
         cv2.imwrite(os.path.join(TEX, f"{name}_raw.png"), cv2.cvtColor((srgb(tex) * 255).astype(np.uint8), cv2.COLOR_RGB2BGR))
-    np.savez(os.path.join(ict.WORK, "bake.npz"), **{f"{n}_{k}": a for n, t in out.items() for k, a in zip(("tex", "have", "m", "pos", "nor"), t)})
+    np.savez(os.path.join(ict.WORK, "bake.npz"), **{f"{n}_{k}": a for n, t in out.items() for k, a in zip(("tex", "have", "m", "pos", "nor", "inner"), t)})
     a = cv2.resize((srgb(out["face"][0]) * 255).astype(np.uint8), (1400, 1400), interpolation=cv2.INTER_AREA)
     b = cv2.resize((srgb(out["neck"][0]) * 255).astype(np.uint8), (1400, 1400), interpolation=cv2.INTER_AREA)
     cv2.imwrite(os.path.join(F.OUT, "bake_raw.png"), cv2.cvtColor(np.concatenate([a, b], 1), cv2.COLOR_RGB2BGR))

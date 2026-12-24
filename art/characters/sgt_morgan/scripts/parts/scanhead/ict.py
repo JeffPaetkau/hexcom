@@ -13,7 +13,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 SRC = os.path.join(PROJECT, "assets", "ai", "ict_facekit", "FaceXModel")
-WORK = os.path.join(PROJECT, "cache", "scanhead")
+WORK = os.environ.get("SCANHEAD_WORK") or os.path.join(PROJECT, "cache", "scanhead")     # another folder: a trial head
 NPZ = os.path.join(WORK, "ict.npz")
 
 # vertex ranges (README of the model)

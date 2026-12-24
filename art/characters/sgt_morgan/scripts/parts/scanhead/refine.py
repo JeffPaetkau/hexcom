@@ -68,110 +68,142 @@ def flow(a, b, m):
     return cv2.GaussianBlur(f, (0, 0), 2.0), ok
 
 
-# The same anatomical points on R001's profile and on the fitted model seen by the same camera, read by eye off a grid
-# (renders/scanhead/ear_marks.png: both cropped at (620, 470), 900 px for 270). Without them the outlines alone left the
-# modelled ear 13 mm behind the pictured one, and the projection printed a second ear on it (Jeff saw it, 2026-12-22).
-EAR = [((598, 222), (742, 240)), ((507, 108), (640, 135)), ((430, 78), (560, 92)), ((570, 170), (700, 188)), ((610, 290), (772, 295)), ((590, 400), (787, 415)), ((530, 540), (755, 530)),
-       ((430, 680), (650, 710)), ((320, 780), (520, 810)), ((215, 817), (370, 858)), ((140, 760), (245, 790)), ((175, 580), (352, 650)),
-       ((225, 600), (390, 692)), ((225, 490), (417, 530)), ((245, 400), (415, 470)), ((420, 150), (580, 208)), ((545, 265), (735, 268)),
-       ((290, 275), (460, 370)), ((300, 215), (485, 260)), ((385, 345), (560, 455)), ((430, 430), (610, 530)), ((400, 555), (565, 655)),
-       ((300, 565), (470, 660))]
+# 23 anatomical points of the ear, the same on the mesh (ear_points.json: triangle and barycentrics, left ear) and on each
+# profile picture, read by eye off a grid (a crop enlarged 5 x, the right ear mirrored). Without them the outlines alone
+# left the modelled ear 13 mm behind the pictured one, and the projection printed a second ear on it (2026-12-22).
+EAR_L = [(862, 290), (735, 118), (630, 88), (815, 200), (876, 370), (858, 500), (780, 675), (640, 840), (480, 930), (320, 1000), (195, 880), (262, 690),
+         (320, 735), (333, 590), (370, 502), (600, 160), (790, 330), (430, 360), (455, 250), (545, 440), (615, 560), (560, 695), (410, 705)]
+EAR_R = [(868, 290), (745, 115), (620, 83), (822, 195), (880, 390), (862, 500), (770, 690), (640, 840), (470, 940), (310, 1010), (155, 880), (217, 690),
+         (265, 745), (295, 590), (330, 522), (600, 162), (805, 330), (400, 360), (440, 250), (540, 440), (600, 580), (540, 700), (380, 712)]
+SIDES = {"L": dict(s=1, view="prof", px=np.array(EAR_L, float) / 5 + [590, 430], mid=(697.0, 539.0)),
+         "R": dict(s=-1, view="rprof", px=np.array(EAR_R, float) / 5 * [-1, 1] + [650, 460], mid=(546.0, 569.0))}
 
 
-def ear_marks(P, T, cam):
-    """EAR's model-side points as places on the mesh: (triangle vertices, barycentrics)."""
-    m = np.array([e[1] for e in EAR], float) / 900 * 270 + [620, 470]
-    k = 4.0
-    c = G.Cam(cam.r, cam.t, cam.f * k, (cam.cx - 600) * k, (cam.cy - 450) * k, 1300, 1300)
-    tid, bc, _ = G.render(P, T, c)
-    q = ((m - [600, 450]) * k).astype(int)
-    ok = tid[q[:, 1], q[:, 0]] >= 0
-    return T[tid[q[:, 1], q[:, 0]]], bc[q[:, 1], q[:, 0]].astype(float), ok
+def ear_marks(mir, side):
+    """The mesh's own ear points: (triangle vertices, barycentrics)."""
+    J = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ear_points.json")))
+    t = np.array(J["tri"])
+    return (t if side == "L" else mir[t]), np.array(J["bary"])
 
 
-def ear_zone(P, cam, c=(735.0, 604.0)):
+def ear_zone(P, cam, c, s):
     xy, z = cam.project(P[:NV])
-    r = np.linalg.norm((xy - np.array(c)) / [150, 175], axis=1)
-    side = np.clip((P[:NV, 0] - 34) / 24, 0, 1)
+    r = np.linalg.norm((xy - np.array(c)) / [140, 150], axis=1)
+    side = np.clip((s * P[:NV, 0] - 34) / 24, 0, 1)
     return xy, z, r, side * side * (3 - 2 * side)
 
 
-SWING = 3.0      # mm: the three-quarter picture puts the ear about 9 mm from where the profile does; the profile shows it square on
+SWING = 6.0      # mm at most
 
 
-def ear_warp(P, cam, mir, marks, tq, tq_edge):
-    """Settle the ear last: a thin-plate warp in the profile picture's plane that lays the mesh's own ear points on the
-    pictured ones, held still 60 mm away, then the ear swung out or in until the three-quarter view's outline agrees.
-    The same on his right side."""
+def ear_warp(P, side, cam, mir, front, front_edge):
+    """Settle an ear last: a thin-plate warp in its profile picture's plane that lays the mesh's own ear points on the
+    pictured ones, held still 60 mm away, then the ear swung out or in until the front view's outline agrees."""
     from scipy.interpolate import RBFInterpolator
-    tt, bb, ok = marks
-    dst = (np.array([e[0] for e in EAR], float) / 900 * 270 + [620, 470])[ok]
-    # how far it stands off the head: the three-quarter outline between the ear's top and lobe
-    c = np.array([700.0, 604.0]); P = P.copy(); total = 0.0
+    tt, bb = ear_marks(mir, side)
+    s, dst, mid = SIDES[side]["s"], SIDES[side]["px"], SIDES[side]["mid"]
+    P = P.copy(); total = 0.0; far = 0.0
+    e = front_edge[(front_edge[:, 1] > 500) & (front_edge[:, 1] < 645) & (s * (front_edge[:, 0] - 627) > 0)]
     for it in range(4):
-        xy, z, r, side = ear_zone(P, cam, c)
-        q, zq = tq.project(P[:NV])
-        e = tq_edge[(tq_edge[:, 0] > 850) & (tq_edge[:, 1] > 505) & (tq_edge[:, 1] < 690)]
-        ear = (r < .8) & (side > .5)
+        src = cam.project(np.einsum("nk,nkj->nj", bb, P[tt]))[0]
+        xy, z, r, sd = ear_zone(P, cam, src.mean(0), s)
+        th = np.linspace(0, 2 * np.pi, 24, endpoint=False)
+        ring = src.mean(0) + np.stack([np.cos(th) * 170, np.sin(th) * 180], 1)
+        f = RBFInterpolator(np.r_[src, ring], np.r_[dst - src, np.zeros((24, 2))], kernel="thin_plate_spline", smoothing=1.0)
+        k = np.flatnonzero((r < 1.24) & (sd > 0))
+        d = f(xy[k]) * (sd[k] * np.clip((1.24 - r[k]) / .2, 0, 1))[:, None]
+        D3 = (d[:, :1] * cam.R[0] + d[:, 1:] * cam.R[1]) * (z[k] / cam.f)[:, None]
+        P[k] += D3; far = max(far, float(np.linalg.norm(D3, axis=1).max()))
+        # how far it stands off the head: the front view's outline between the ear's top and lobe
+        xy, z, r, sd = ear_zone(P, cam, mid, s)
+        q, zq = front.project(P[:NV])
+        ear = (r < .8) & (sd > .5)
         gap = []
-        for y in range(515, 685, 10):
-            m = ear & (np.abs(q[:, 1] - y) < 7)
+        for y in range(505, 640, 8):
+            m = ear & (np.abs(q[:, 1] - y) < 6)
             j = np.abs(e[:, 1] - y) < 4
             if m.any() and j.any():
-                gap.append(np.median(e[j, 0]) - q[m, 0].max())
+                gap.append(s * np.median(e[j, 0]) - (s * q[m, 0]).max())
         g = float(np.median(gap))
-        jx = tq.f * (tq.R[0, 0] / zq.mean())
-        # only what stands proud of the skull swings; its root stays
-        root = np.percentile(P[:NV][ear, 0], 12)
-        w = np.clip((P[:NV, 0] - root) / 14, 0, 1) * np.clip((1.05 - r) / .25, 0, 1) * (side > 0)
-        step = float(np.clip(total + g / jx, -SWING, SWING) - total); total += step
-        dx = np.zeros((NV, 3)); dx[:, 0] = w * step
-        P[:NV] += dx + dx[mir] * [-1, 1, 1]
-    print("ear outline in the three-quarter view, px off", round(g, 2), "swung", round(total, 1), "mm")
-    for it in range(2):
-        src = cam.project(np.einsum("nk,nkj->nj", bb, P[tt]))[0][ok]
-        xy, z, r, side = ear_zone(P, cam, src.mean(0))
-        th = np.linspace(0, 2 * np.pi, 24, endpoint=False)
-        ring = src.mean(0) + np.stack([np.cos(th) * 185, np.sin(th) * 200], 1)
-        f = RBFInterpolator(np.r_[src, ring], np.r_[dst - src, np.zeros((24, 2))], kernel="thin_plate_spline", smoothing=1.0)
-        k = np.flatnonzero((r < 1.24) & (side > 0))
-        d = f(xy[k]) * (side[k] * np.clip((1.24 - r[k]) / .2, 0, 1))[:, None]
-        D3 = np.zeros((NV, 3))
-        D3[k] = (d[:, :1] * cam.R[0] + d[:, 1:] * cam.R[1]) * (z[k] / cam.f)[:, None]
-        P[:NV] += D3 + D3[mir] * [-1, 1, 1]
-    src = cam.project(np.einsum("nk,nkj->nj", bb, P[tt]))[0][ok]
-    print("ear marks, px off", np.linalg.norm(src - dst, axis=1).mean().round(2), "moved up to", round(float(np.linalg.norm(D3, axis=1).max()), 1))
+        root = np.percentile(s * P[:NV][ear, 0], 12)               # only what stands proud of the skull swings; its root stays
+        w = np.clip((s * P[:NV, 0] - root) / 14, 0, 1) * np.clip((1.05 - r) / .25, 0, 1) * (sd > 0)
+        step = float(np.clip(total + g * zq.mean() / front.f, -SWING, SWING) - total); total += step
+        P[:NV, 0] += s * w * step
+    src = cam.project(np.einsum("nk,nkj->nj", bb, P[tt]))[0]
+    print("ear", side, "marks px off", np.linalg.norm(src - dst, axis=1).mean().round(2), "first warp mm", round(far, 1),
+          "| front outline px off", round(g, 2), "swung mm", round(total, 1))
     return P
 
 
-def lining(D, P, gap=1.3):
-    """The nostrils' inner walls stay at least gap mm under the outer skin (the fit let one through)."""
+def lining(D, P, P0, width=7.0):
+    """The nose's wings and nostrils move as one piece: the refinement's movement smoothed over 7 mm there, the inner walls
+    taking the outer skin's. Moved point by point, a wing tore open and its lining came through (2026-12-23)."""
     M = D["mean"].astype(float) * 10
     TF = ict.tris(D["fv"], ict.FACE)
     tip = M[ict.LM68[30]]
-    near = np.flatnonzero((np.abs(M[:9409, 0]) < 26) & (np.abs(M[:9409, 1] - tip[1] + 4) < 24) & (M[:9409, 2] > tip[2] - 36))
-    # outer skin: what some direction in front, beside or above sees; the lining is seen from none of them
-    seen = np.zeros(len(M), bool)
+    x, y, z = np.abs(M[:9409, 0]), M[:9409, 1] - tip[1] + 6, M[:9409, 2] - tip[2]
+    near = np.flatnonzero((x < 34) & (np.abs(y) < 30) & (z > -42))
+    seen = np.zeros(len(M), bool)                                   # outer skin: what some direction in front, beside or above sees
     Nm = G.normals(M, TF)
     for yaw in (-85, -50, -20, 0, 20, 50, 85):
         for pit in (-35, 0):
             c = G.Cam([np.radians(-pit), np.radians(yaw), 0], [0, 0, 1500], 4200, 600, 600, 1200, 1200)
-            v, _, _ = visible(M, TF, c, Nm, .05)                  # all vertices: border faces use the neck's
+            v, _, _ = visible(M, TF, c, Nm, .05)
             seen |= v
-    inner = near[~seen[near]]
     outer = near[seen[near]]
     P = P.copy()
-    moved = 0
-    for _ in range(4):
-        N = G.normals(P, TF)
-        d, j = cKDTree(P[outer]).query(P[inner], k=4)
-        o, no = P[outer[j]], N[outer[j]]
-        s = ((P[inner][:, None] - o) * no).sum(2).max(1)
-        push = np.where(d[:, 0] < 7, np.clip(s + gap, 0, 3), 0)
-        P[inner] -= no.mean(1) / np.linalg.norm(no.mean(1), axis=1, keepdims=True) * push[:, None]
-        moved = max(moved, float(push.max()))
-    print("nostril lining", len(inner), "vertices, pushed in at most", round(moved, 2), "mm")
-    return P
+    d, j = cKDTree(P0[outer]).query(P0[near], k=60)
+    w = np.exp(-.5 * (d / width) ** 2) + 1e-9
+    smooth = ((P - P0)[outer[j]] * w[..., None]).sum(1) / w.sum(1)[:, None]
+    f = np.clip((24 - x[near]) / 8, 0, 1) * np.clip((20 - np.abs(y[near])) / 8, 0, 1)
+    f = np.where(seen[near], f * f * (3 - 2 * f) * np.clip((9 - y[near]) / 8, 0, 1), 1)[:, None]      # the bridge keeps its detail
+    new = P0[near] + (P - P0)[near] * (1 - f) + smooth * f
+    print("nose piece", len(near), "points,", int((~seen[near]).sum()), "inside; smoothing moved them at most", round(float(np.linalg.norm(new - P[near], axis=1).max()), 2), "mm")
+    P[near] = new
+    inner = near[~seen[near]]
+    return P, inner
+
+
+def balls(P):
+    """Each eyeball's middle and radius (sphere through its white)."""
+    out = []
+    for a, b in (ict.EYE_L, ict.EYE_R):
+        q = P[a:a + 770]; q = q[q[:, 2] < np.percentile(q[:, 2], 60)]
+        x = np.linalg.lstsq(np.c_[2 * q, np.ones(len(q))], (q ** 2).sum(1), rcond=None)[0]
+        out.append((x[:3], float(np.sqrt(x[3] + (x[:3] ** 2).sum()))))
+    return out
+
+
+def seat_balls(P, P0):
+    """Each eyeball moves, rigid, to where the lids that rest on it still rest on it."""
+    out = []
+    for (a, b), (o0, r0) in zip((ict.EYE_L, ict.EYE_R), balls(P0)):
+        d0 = np.linalg.norm(P0[:NV] - o0, axis=1) - r0
+        k = np.flatnonzero((d0 < 2.5) & (P0[:NV, 2] > o0[2] + .35 * r0))
+        o = o0 + np.median(P[k] - P0[k], 0)
+        for _ in range(30):
+            v = P[k] - o; d = np.linalg.norm(v, axis=1)
+            e = d - r0 - d0[k]
+            w = 1 / (1 + (e / .8) ** 2) * np.where(e < 0, 3.0, 1.0)     # too close counts more than a gap
+            A = -v / d[:, None]
+            o = o + np.linalg.solve((A * w[:, None]).T @ A + .02 * w.sum() * np.eye(3), -(A * w[:, None]).T @ e)
+        P[a:b] = P0[a:b] + o - o0
+        out.append((o - o0).round(1).tolist())
+    return out
+
+
+def lids_clear(P, P0, D):
+    """Lids lie on the eyeball, never in it: whatever came closer than the scan model itself allows goes back out."""
+    worst = 0.0
+    for (o, r_), (o0, r0) in zip(balls(P), balls(P0)):
+        near = np.flatnonzero((np.linalg.norm(P0[:NV] - o0, axis=1) < r0 + 9) & (P0[:NV, 2] > o0[2]))
+        d0 = np.linalg.norm(P0[near] - o0, axis=1) - r0
+        v = P[near] - o; d = np.linalg.norm(v, axis=1) - r_
+        need = np.minimum(np.maximum(d0, .15), .9) * .9              # the thickness the lid had, up to a millimetre
+        push = np.clip(need - d, 0, 6)
+        worst = max(worst, float(push.max()))
+        P[near] += v / np.linalg.norm(v, axis=1, keepdims=True) * push[:, None]
+    return worst
 
 
 def main():
@@ -193,12 +225,11 @@ def main():
     img = {v: F.picture(v) for v in cams}
     lm = {v: G.landmarks(img[v]) for v in cams}
     edge = {v: F.edge_points(v, img[v]) for v in F.EDGES}
-    ey_ = edge["front"][:, 1]; edge["front"] = edge["front"][ey_ > 730]
-    e_ = edge["tq"]; edge["tq"] = e_[~((e_[:, 0] > 850) & (e_[:, 1] < 720))]
+    for v in ("front", "rtq"):                                     # the ears are settled last
+        edge[v] = edge[v][edge[v][:, 1] > 672]
     trees = {v: cKDTree(edge[v]) for v in edge}
     mean = D["mean"]
     mir = cKDTree(mean[:NV]).query(mean[:NV] * [-1, 1, 1])[1]
-    marks = ear_marks(P0, T, cams["prof"])
     P = P0.copy()
     # Laplacian on edges of everything that deforms
     q = D["fv"][D["fv"][:, 0] < NV]
@@ -237,7 +268,7 @@ def main():
             return jx, jy
 
         st = {}
-        for a, b in (("front", "tq"), ("tq", "front"), ("tq", "prof")):
+        for a, b in (("front", "tq"), ("tq", "front"), ("tq", "prof"), ("front", "rtq"), ("rtq", "front"), ("rtq", "rprof")):
             im, m = resynth(P, T, N, img[a], cams[a], cams[b])
             # skin only: no hair (dark, busy), no backdrop
             fl, ok = flow(im, img[b], m)
@@ -245,7 +276,8 @@ def main():
             x, y = np.clip(xy[:, 0].astype(int), 0, 1253), np.clip(xy[:, 1].astype(int), 0, 1253)
             g = v & ok[y, x] & (np.arange(NV) < 11248)
             g &= P[:NV, 1] < P0[:9409, 1].max() - 58          # below the hairline
-            g &= ~((ear_zone(P, cams["prof"])[2] < 1.0) & (P[:NV, 0] > 40))     # the ear is settled last, by its own marks
+            for q_ in SIDES.values():                               # the ears are settled last, by their own marks
+                g &= ~((ear_zone(P, cams[q_["view"]], q_["mid"], q_["s"])[2] < 1.0) & (q_["s"] * P[:NV, 0] > 40))
             i = np.flatnonzero(g)
             d = fl[y[i], x[i]]
             st[a + ">" + b] = (len(i), round(float(np.median(np.linalg.norm(d, axis=1))), 2))
@@ -254,10 +286,7 @@ def main():
             one = np.ones((len(i), 1))
             for JJ, dd in ((jx, d[:, 0]), (jy, d[:, 1])):
                 add(i[:, None], one, JJ, dd, w)
-                mi = mir[i]                                          # the same on his right side, which no picture shows
-                only = P[i, 0] > 28
-                add(mi[only][:, None], one[only], JJ[only] * [-1, 1, 1], dd[only], w[only] * (0.45 if b == "tq" else 1.0))
-        for v, w in (("front", 0.35), ("tq", 0.18)):                 # features by landmark
+        for v, w in (("front", 0.35), ("tq", 0.18), ("rtq", 0.25)):                 # features by landmark
             p = np.einsum("nk,nkj->nj", cb, P[ct])
             n = np.einsum("nk,nkj->nj", cb, N[ct])
             d = cams[v].eye - p
@@ -269,7 +298,7 @@ def main():
             jx, jy = jac(cams[v], p[ok])
             for JJ, dd in ((jx, r[:, 0]), (jy, r[:, 1])):
                 add(ct[ok], cb[ok], JJ, dd, np.full(ok.sum(), w))
-        for v, w in (("front", 0.6), ("tq", 0.25)):                   # lids: the edge of the visible eyeball on the pictured lid line
+        for v, w in (("front", 0.6), ("tq", 0.25), ("rtq", 0.35)):                   # lids: the edge of the visible eyeball on the pictured lid line
             k = 3.0
             c = cams[v].scaled(k)
             for E, rng in ((EYE_R, ict.EYE_R), (EYE_L, ict.EYE_L)):
@@ -315,8 +344,6 @@ def main():
             jx, jy = jac(c, np.einsum("nk,nkj->nj", bb, P[tt]))
             J3 = jx * nn[:, :1] + jy * nn[:, 1:]
             add(tt, bb, J3, r, np.full(len(r), 0.16))
-            if v != "front":
-                add(mir[tt], bb, J3 * [-1, 1, 1], r, np.full(len(r), 0.08))
         A = sp.coo_matrix((np.concatenate(val), (np.concatenate(rows), np.concatenate(cols))), (nr, NV * 3)).tocsr()
         b = np.concatenate(rhs)
         lam = [14.0, 10.0, 9.0, 8.0][it]
@@ -327,13 +354,32 @@ def main():
         gvec = A.T @ b - lam ** 2 * (L3.T @ (L3 @ off.ravel())) - small ** 2 * off.ravel()
         d = spl.spsolve(H.tocsc(), gvec).reshape(-1, 3)
         P[:NV] += np.clip(d, -6, 6)
-        for a, b_, sk in ((ict.EYE_L, "L", ict.SOCKET_L), (ict.EYE_R, "R", ict.SOCKET_R)):   # eyeballs move with their sockets' mean
-            P[a[0]:a[1]] = P0[a[0]:a[1]] + (P[sk[0]:sk[1]] - P0[sk[0]:sk[1]]).mean(0) * [1, 1, 0.5]
+        st["balls moved mm"] = seat_balls(P, P0)
+        st["lids pushed out mm"] = round(lids_clear(P, P0, D), 2)
         print(it, st, "max move", round(float(np.linalg.norm(P - P0, axis=1).max()), 1), round(time.time() - t0, 1), "s", flush=True)
-    P = lining(D, P)
-    full = F.edge_points("tq", img["tq"])
-    P = ear_warp(P, cams["prof"], mir, marks, cams["tq"], full)
-    np.savez(os.path.join(ict.WORK, "shape.npz"), P=P, P0=P0, mir=mir)
+    P, inner = lining(D, P, P0)
+    full = F.edge_points("front", img["front"])
+    for q_ in "LR":
+        P = ear_warp(P, q_, cams[SIDES[q_]["view"]], mir, cams["front"], full)
+    # the side pictures wear the ears 5 mm higher than the front and three-quarter ones: meet the views that face the
+    # camera, and keep the place each ear has in its own picture (P_side) for the projection
+    P_side = P.copy()
+    for q_, seen in (("L", {"front": (492, 668)}), ("R", {"front": (483, 662), "rtq": (492, 660)})):
+        s_, mid, cam = SIDES[q_]["s"], SIDES[q_]["mid"], cams[SIDES[q_]["view"]]
+        xy, z, rr, sd = ear_zone(P_side, cam, mid, s_)
+        root = np.percentile(s_ * P[:NV][(rr < .8) & (sd > .5), 0], 12)
+        tt, bb = ear_marks(mir, q_)
+        ends = np.einsum("nk,nkj->nj", bb, P[tt])[[2, 9]]             # the ear's top and the lobe's foot
+        mm = []
+        for v, tb in seen.items():
+            q, zq = cams[v].project(ends)
+            off = float(np.mean(np.array(tb) - q[:, 1]))              # px down
+            mm.append(off * zq.mean() / cams[v].f)
+        w = np.clip((1.5 - rr) / .75, 0, 1) * (sd > 0) * np.clip((s_ * P[:NV, 0] - root + 12) / 20, 0, 1)
+        w = w * w * (3 - 2 * w)
+        P[:NV, 1] -= w * .8 * np.mean(mm)
+        print("ear", q_, "lower than its profile picture by mm", np.round(mm, 1), "taken .8 of the mean")
+    np.savez(os.path.join(ict.WORK, "shape.npz"), P=P, P0=P0, mir=mir, P_side=P_side, inner=inner)
     N = G.normals(P, T)
     rows = []
     for v in cams:
@@ -341,7 +387,8 @@ def main():
         clay = G.shade(P, T, c, F.skincol(len(P)))
         im, m = resynth(P, T, N, img["front"], cams["front"], c)
         im2, m2 = resynth(P, T, N, img["tq"], cams["tq"], c)
-        im = np.where(m[..., None], im, np.where(m2[..., None], im2, 60)).astype(np.uint8)
+        im3, m3 = resynth(P, T, N, img["rtq"], cams["rtq"], c)
+        im = np.where(m[..., None], im, np.where(m2[..., None], im2, np.where(m3[..., None], im3, 60))).astype(np.uint8)
         rows.append(np.concatenate([cv2.resize(x, (620, 620), interpolation=cv2.INTER_AREA) for x in (img[v], clay, im)]))
     cv2.imwrite(os.path.join(F.OUT, "refine.png"), cv2.cvtColor(np.concatenate(rows, 1), cv2.COLOR_RGB2BGR))
 

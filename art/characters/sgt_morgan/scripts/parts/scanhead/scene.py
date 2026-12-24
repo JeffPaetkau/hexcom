@@ -15,7 +15,7 @@ for p in (HERE, SCRIPTS, os.path.join(SCRIPTS, "parts"), os.path.join(SCRIPTS, "
 import ict
 WORK, TEX = ict.WORK, os.path.join(ict.WORK, "tex")
 COLL = "Part.ScanHead"
-SKIN = dict(sss=.14, sss_scale=.001, sss_rgb=(2.0, 1.1, .8), rough=.45, spec=.55, bump_mm=.36, coat=.18, tone=.91)     # a darker skin that shines: one even mid-tone read as wax in the hangar
+SKIN = dict(sss=.14, sss_scale=.001, sss_rgb=(1.5, 1.05, .85), rough=.45, spec=.55, bump_mm=.36, coat=.18, tone=.91)     # a darker skin that shines: one even mid-tone read as wax in the hangar
 CUT_BELOW_EYES = 150.0                       # mm: the neck ends here, inside the gaiter
 
 
@@ -133,8 +133,8 @@ def mat_eye():
     ang = n("ShaderNodeAttribute", attribute_name="eye_ang").outputs["Vector"]
     fib = n("ShaderNodeTexNoise", {"Vector": ang, "Scale": 9, "Detail": 5, "Roughness": .7}, noise_dimensions="3D").outputs[0]
     wob = n.math("ADD", r, n.math("MULTIPLY", n.math("SUBTRACT", fib, .5), 1.1))
-    # R001: dark slate grey, a brown ring round the pupil, a soft dark rim (radii in the model's mm, 1.17 smaller than life)
-    c = n.ramp(n.math("DIVIDE", wob, 6.0), [(0.0, lin("#3a2818")), (.36, lin("#4a3622")), (.52, lin("#4b473c")), (.72, lin("#46483f")), (.82, lin("#292b27")), (.91, lin("#111110"))])
+    # R010: hazel, brown round the pupil and grey-green outside, a soft dark rim (radii in the model's mm, 1.17 smaller than life)
+    c = n.ramp(n.math("DIVIDE", wob, 6.0), [(0.0, lin("#402a16")), (.36, lin("#4e371f")), (.52, lin("#463a27")), (.72, lin("#393526")), (.82, lin("#23211a")), (.91, lin("#0e0d0b"))])
     c = n.mix(.55, c, n.ramp(fib, [(.3, (.20, .19, .175, 1)), (.7, (.86, .80, .73, 1))]), "MULTIPLY")
     pup = n("ShaderNodeMapRange", {0: r, 1: 1.85, 2: 2.05, 3: 1, 4: 0}, clamp=True).outputs[0]
     c = n.mix(pup, c, (.001, .001, .001, 1))

@@ -10,9 +10,9 @@ import ict, geom as G, fit as F
 
 LOC = np.array([0.0, -4500.0, 600.0])
 PITCH = np.radians(93.9)
-EYE_DEPTH = -130.7                             # world y of the posed body's eyes (cache/assembled.blend, round 12)
-RELAX = {"browDown": -.40, "browInnerUp": .22, "eyeSquint": -.35, "eyeWide": .16}
-EXPR = 0.8                                     # how much of the drawing's own expression (less frown than R001's)
+EYE_DEPTH = -112.0                             # world y of his eyes: 20 mm further back than round 12, so the head rests over the body's own neck
+RELAX = {}                                     # a last touch on the expression, by the model's own shapes
+EXPR = 1.0                                     # how much of the drawing's own expression (less frown than R001's)
 
 
 def world(cam, P):
@@ -77,7 +77,7 @@ def main():
         info["gaze_" + name] = np.degrees(x).round(2).tolist()
         info["ball_" + name] = o.round(2).tolist()
         info["residual_" + name] = g(x)[:2].round(2).tolist()
-    m = (gaze["R"] + gaze["L"]) / 2                                  # one far point: both eyes turn alike
+    m = .6 * gaze["R"] + .4 * gaze["L"]                              # one far point: both eyes turn alike; the near eye is read better
     ball = np.zeros((2, 3))
     for i, (name, rng) in enumerate((("R", ict.EYE_R), ("L", ict.EYE_L))):
         o = np.array(info["ball_" + name])

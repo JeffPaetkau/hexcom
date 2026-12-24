@@ -1,5 +1,6 @@
-"""Fit the scanned-face model to the man: one identity, four pictures (R001 front, three-quarter, profile; the
-reference itself), by MediaPipe landmarks and outlines.
+"""Fit the scanned-face model to the man: one identity, six pictures (R010's front, both three-quarters, both
+profiles; the reference itself), by MediaPipe landmarks and outlines. R010 is the reference's own face carried round by
+the image model (gen/R010); R001, used until 2026-12-23, was a different, squarer man (Jeff saw it).
 
   "$SGT_PYIMG" -I scripts/parts/scanhead/fit.py            -> cache/scanhead/fit.npz, fit.json, renders/scanhead/fit.png
 """
@@ -13,12 +14,17 @@ import ict, geom as G
 P_ = ict.PROJECT
 OUT = os.path.join(P_, "renders", "scanhead")
 F_HERO = 46.0 / 36.0 * 1672
-VIEWS = {"front": ("gen/R001/front.png", 0.0), "tq": ("gen/R001/threequarter_left.png", -45.0),
-         "prof": ("gen/R001/profile_left.png", -88.0), "hero": ("ref/crop_head_face.png", 25.0)}
+VIEWS = {"front": ("gen/R010/b_front.png", 0.0), "tq": ("gen/R010/e_other_threequarter.png", -38.0),
+         "prof": ("gen/R010/c_left_profile.png", -88.0), "rtq": ("gen/R010/a_threequarter.png", 18.0),
+         "rprof": ("gen/R010/d_right_profile.png", 88.0), "hero": ("ref/crop_head_face.png", 25.0)}
+PLAIN = [v for v in VIEWS if v != "hero"]
 # the outline pieces that are skin against the backdrop: (side, y0, y1) in the picture's pixels
-EDGES = {"front": [("L", 520, 715), ("R", 515, 710), ("L", 760, 960), ("R", 760, 960)],
-         "tq": [("L", 330, 900), ("R", 500, 690), ("R", 740, 930)],
-         "prof": [("L", 262, 1130), ("R", 850, 985)]}
+EDGES = {"front": [("L", 495, 650), ("R", 495, 655), ("L", 690, 880), ("R", 690, 880)],
+         "tq": [("L", 325, 820), ("L", 840, 930), ("R", 725, 870)],
+         "prof": [("L", 300, 1050), ("R", 750, 880)],
+         "rtq": [("L", 500, 650), ("R", 510, 650), ("L", 690, 920), ("R", 690, 880)],
+         "rprof": [("R", 280, 1060), ("L", 790, 910)]}
+FACELINE = {"prof": (300, 1050, 0, 530), "rprof": (280, 1060, 700, 1254)}      # the profile's own contour: y0, y1, x0, x1
 SHELL = [ict.FACE, ict.NECK, ict.SOCKET_L, ict.SOCKET_R, ict.EYE_L, ict.EYE_R]
 EXPR = ["browDown_L", "browDown_R", "browInnerUp_L", "browInnerUp_R", "browOuterUp_L", "browOuterUp_R",
         "eyeSquint_L", "eyeSquint_R", "eyeBlink_L", "eyeBlink_R", "eyeWide_L", "eyeWide_R", "noseSneer_L", "noseSneer_R",
@@ -40,7 +46,7 @@ def cam0(v):
 
 
 def mask_of(img):
-    """The man against the plain backdrop of R001."""
+    """The man against the plain backdrop."""
     lab = cv2.cvtColor(img, cv2.COLOR_RGB2LAB).astype(np.float32)
     bg = np.median(np.concatenate([lab[:200, :150].reshape(-1, 3), lab[:200, -150:].reshape(-1, 3)]), 0)
     m = (np.abs(lab - bg) * [1, 2.2, 2.2]).sum(2) > 26
@@ -62,9 +68,10 @@ def edge_points(v, img):
     # the underside of the chin and jaw, where the outline runs flat: the contour itself in the same boxes
     p = np.array(pts, float)
     cs = max(cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0], key=len)[:, 0].astype(float) + 0.5
-    if v == "prof":
-        cs = cs[(cs[:, 1] > 262) & (cs[:, 1] < 1130) & (cs[:, 0] < 520)][::3]
-        p = np.concatenate([p[p[:, 0] > 600], cs])
+    if v in FACELINE:
+        y0, y1, x0, x1 = FACELINE[v]
+        cs = cs[(cs[:, 1] > y0) & (cs[:, 1] < y1) & (cs[:, 0] > x0) & (cs[:, 0] < x1)][::3]
+        p = np.concatenate([p[(p[:, 0] < x0) | (p[:, 0] > x1)], cs])
     return p
 
 
@@ -120,7 +127,7 @@ def main():
     trees = {v: cKDTree(edge[v]) for v in edge}
     vs = list(VIEWS)
     cams = {v: cam0(v) for v in vs}
-    w, e1, e2 = np.zeros(nI), np.zeros(nE), np.zeros(nE)           # identity, R001's expression, the drawing's
+    w, e1, e2 = np.zeros(nI), np.zeros(nE), np.zeros(nE)           # identity, the pictures' expression, the drawing's
 
     def shape(w, e):
         return M + np.tensordot(np.concatenate([w, e]), B, 1)
@@ -139,7 +146,7 @@ def main():
             cs[v] = G.Cam(q[:3], q[3:6] * 100, f0[v] * np.exp(q[6]), c.cx, c.cy, c.w, c.h)
         return w, e1, e2, cs
 
-    sig = {"front": 5.0, "tq": 6.0, "prof": 9.0, "hero": 6.0}
+    sig = {"front": 5.0, "tq": 6.0, "prof": 14.0, "rtq": 5.0, "rprof": 14.0, "hero": 5.0}
     corr = None
     for it in range(7):
         P1, P2 = shape(w, e1), shape(w, e2)
@@ -206,8 +213,61 @@ def main():
                 out.append([np.log(q.f / f0[v]) / (1e-3 if v == "hero" else 0.15)])
             return np.concatenate(out)
 
+        def jac(x):
+            """res()'s slopes: exact in the shape, by small steps in each camera's own seven numbers."""
+            w, e1, e2, cs = unpack(x)
+            nx = len(x)
+            rows = [np.zeros((nI, nx)), np.zeros((nE, nx)), np.zeros((nE, nx))] + [np.zeros((nE, nx)) for _ in range(4)]
+            i1, i2 = nI + np.arange(nE), nI + nE + np.arange(nE)
+            rows[0][np.arange(nI), np.arange(nI)] = lamI
+            rows[1][np.arange(nE), i1] = lamE; rows[2][np.arange(nE), i2] = lamE
+            rows[3][np.arange(nE), i1] = 30 * (e1 < 0); rows[4][np.arange(nE), i2] = 30 * (e2 < 0)
+            rows[5][np.arange(nE), i1] = 30 * (e1 > 1); rows[6][np.arange(nE), i2] = 30 * (e2 > 1)
+            for k, v in enumerate(vs):
+                Mi, Bi, tgt, wt, cn = pre[v]
+                ie = i2 if v == "hero" else i1
+                co = np.concatenate([w, x[ie]])
+                cols = np.r_[np.arange(nI), ie]
+                ic = nI + 2 * nE + 7 * k + np.arange(7)
+
+                def slopes(M_, B_):
+                    X = M_ + np.tensordot(co, B_, 1)
+                    q = cs[v].cam(X); z = q[:, 2]
+                    dq = B_ @ cs[v].R.T                                     # (modes, n, 3)
+                    f = cs[v].f
+                    J = np.stack([f * (dq[..., 0] / z - q[:, 0] * dq[..., 2] / z ** 2), f * (dq[..., 1] / z - q[:, 1] * dq[..., 2] / z ** 2)], -1)
+                    p0 = cs[v].project(X)[0]
+                    C = []
+                    for j in range(7):
+                        x2 = x.copy(); h = 1e-6; x2[ic[j]] += h
+                        C.append((unpack(x2)[3][v].project(X)[0] - p0) / h)
+                    return p0, np.concatenate([J, np.stack(C)])              # (modes + 7, n, 2)
+
+                p, J = slopes(Mi, Bi)
+                r = (p - tgt) / sig[v] * wt[:, None]
+                J = J / sig[v] * wt[None, :, None]
+                u = 1 + (r ** 2).sum(1) / 9
+                J = J / np.sqrt(u)[None, :, None] - r[None] * ((J * r[None]).sum(2) / 9 / u ** 1.5)[..., None]
+                R_ = np.zeros((2 * len(p), nx)); R_[:, np.r_[cols, ic]] = J.reshape(len(J), -1).T
+                rows.append(R_)
+                if cn is not None:
+                    p, J = slopes(cn[0], cn[1])
+                    sc = 4.0 if it < 4 else 2.5
+                    d = ((p - cn[2]) * cn[3]).sum(1) / sc
+                    Jd = (J * cn[3][None]).sum(2) / sc / (1 + d ** 2 / 9) ** 1.5
+                    R_ = np.zeros((len(p), nx)); R_[:, np.r_[cols, ic]] = Jd.T
+                    rows.append(R_)
+                R_ = np.zeros((1, nx)); R_[0, ic[6]] = 1 / (1e-3 if v == "hero" else 0.15)
+                rows.append(R_)
+            return np.concatenate(rows)
+
         x0 = pack(w, e1, e2, cams)
-        s = least_squares(res, x0, method="trf", x_scale="jac", max_nfev=25 if it else 60)
+        if it == 1 and "--check" in sys.argv:
+            from scipy.optimize._numdiff import approx_derivative
+            x1 = x0 + 1e-3
+            A_, B_ = jac(x1), approx_derivative(res, x1)
+            print("slopes agree to", float(np.abs(A_ - B_).max() / np.abs(B_).max()), flush=True)
+        s = least_squares(res, x0, jac=jac, method="trf", x_scale="jac", max_nfev=25 if it else 60)
         w, e1, e2, cams = unpack(s.x)
         st = {}
         for v in vs:
@@ -222,7 +282,7 @@ def main():
     P1, P2 = shape(w, e1), shape(w, e2)
     np.savez(os.path.join(ict.WORK, "fit.npz"), P=P1, Phero=P2, w=w, e1=e1, e2=e2, corr_ids=corr[0], corr_t=corr[1], corr_b=corr[2])
     json.dump({"cams": {v: cams[v].dump() for v in vs}, "stats_px_landmark_outline": st,
-               "expr_r001": dict(zip(EXPR, e1.round(3))), "expr_drawing": dict(zip(EXPR, e2.round(3)))},
+               "expr_pictures": dict(zip(EXPR, e1.round(3))), "expr_drawing": dict(zip(EXPR, e2.round(3)))},
               open(os.path.join(ict.WORK, "fit.json"), "w"), indent=1, default=float)
     rows = [[], [], []]
     for v in vs:

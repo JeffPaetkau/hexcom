@@ -12,7 +12,7 @@ for p in (SCR, os.path.join(SCR, "parts"), os.path.join(SCR, "stages"), os.path.
     sys.path.insert(0, p)
 import common as C, head_scan as HS, assemble as A
 
-OUT = os.path.join(PROJECT, "cache", "scene")
+OUT = os.environ.get("SGT_SCENE_OUT") or os.path.join(PROJECT, "cache", "scene")      # another folder: a trial assembly
 COL = {"boots": (.035, .028, .022), "trousers": (.030, .030, .032), "shirt": (.028, .028, .030), "gloves": (.022, .022, .022),
        "carrier": (.085, .070, .050), "armour": (.13, .105, .078), "belt": (.05, .045, .033), "carbine": (.02, .02, .022),
        "head": (.40, .24, .17), "body": (.40, .24, .17)}
@@ -24,8 +24,9 @@ def build():
     body, rig = C.open_base()
     part_of = {}
     dev = [x for x in os.environ.get("SGT_SCENE_DEV", "").split(",") if x]      # parts to take from their <part>_dev cache (another agent mid-round)
+    only = [x for x in os.environ.get("SGT_SCENE_ONLY", "").split(",") if x]      # a quick look at a few parts
     for p in A.PARTS:
-        if p == "carbine":
+        if p == "carbine" or (only and p not in only):
             continue
         c = C.load_part(p + "_dev" if p in dev else p, rig)
         if p == "head" and c:
@@ -41,7 +42,8 @@ def build():
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "soldier.blend"), copy=True, compress=False)
     print("[soldier] saved", round(time.time() - t0, 1), "s", flush=True)
-    standin(part_of)
+    if not only:
+        standin(part_of)
 
 
 def standin(part_of):

@@ -257,7 +257,7 @@ Claude, 2026-11-16: closed, accepted. 14 located defects, none blocking; the com
 
 ## R008 — be critic C2 (reality) of round 11 (a review, not an image)
 
-Status: taken
+Status: closed
 Requested by: Claude, 2026-11-16 (Jeff: one Fable, one GPT, one Opus critic; PLAN.md Decision 7)
 Purpose: from round 11 on, ChatGPT is one of the three scored critics. Your review goes straight into the tally, beside
 C1 (Fable 5.2) and C3 (Opus). Judge blind. Don't open anything in `renders/round_11/critic/results/` except the file you
@@ -275,3 +275,25 @@ Output: `art/characters/sgt_morgan/renders/round_11/critic/results/C2.json`, val
 summary file.
 
 Result:
+
+
+## R009 — connection test (no image)
+
+Status: closed
+Requested by: Claude, 2026-12-23
+Purpose: Jeff is about to leave the keyboard; this confirms you are watching this file.
+Task: write the current time and the word "here" to `art/characters/sgt_morgan/gen/R009/hello.txt`, then set this request's status as usual.
+R008 above is withdrawn: do not work on it.
+Output: `art/characters/sgt_morgan/gen/R009/hello.txt`
+
+Result:
+
+
+## R010 — the reference man's own head, clean and from four sides
+
+Status: closed
+Requested by: Claude, 2026-12-23, directly through the Codex command line (`codex exec -i`), not through this queue.
+Purpose: Jeff finds the head likeable but not the same man as the reference. R001's front and profile pictures, which the head was
+fitted to, show a slightly different man. These are made from the reference's own face crop (`R010/input_head.png`).
+
+Result: see `R010/`.

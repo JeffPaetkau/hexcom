@@ -48,7 +48,7 @@ for p in (SCRIPTS, HERE):
 
 BASE_BLEND = os.path.join(PROJECT, "cache", "stages", "base.blend")
 BASE_JSON = os.path.join(PROJECT, "cache", "stages", "base.json")
-HERO_JSON = os.path.join(PROJECT, "scripts", "stages", "hero_pose.json")
+HERO_JSON = os.environ.get("SGT_HERO_JSON") or os.path.join(PROJECT, "scripts", "stages", "hero_pose.json")
 PARTS_DIR = os.path.join(PROJECT, "cache", "parts")
 RENDERS = os.path.join(PROJECT, "renders")
 REF_DIR = os.path.join(PROJECT, "ref")
