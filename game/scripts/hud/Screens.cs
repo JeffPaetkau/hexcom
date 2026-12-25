@@ -391,7 +391,8 @@ public partial class BriefingScreen : HudScreen
 
         // Names after everything else, each at the first side of its thing where it lies on nothing.
         if (start is { } from) taken.Add(new Rect2(from - new Vector2(12, 12), new Vector2(24, 24)));
-        foreach (var mark in plan.Marks) taken.Add(new Rect2(On(mark.At) - new Vector2(14, 14), new Vector2(28, 28)));
+        // A site may have many places to start; the ones the chosen way hides must not push the names about.
+        foreach (var mark in plan.Marks) if (start is null || mark.Kind != PlanMarkKind.Start) taken.Add(new Rect2(On(mark.At) - new Vector2(14, 14), new Vector2(28, 28)));
         var solid = plan.Shapes.Where(s => s.Kind == PlanKind.Building).Select(s => Around(s.Points.Select(On))).ToList();
 
         void Name(Rect2 thing, string words, Font font, int size, Color colour, bool besideFirst)
