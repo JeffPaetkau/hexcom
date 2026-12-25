@@ -186,15 +186,19 @@ public sealed partial class HandTest : Node
             _failed++;
             GD.Print($"hand: FAILED with {e}");
         }
+        foreach (var line in _said) GD.Print(line);
         GD.Print($"hand: {_step} steps, {_failed} failed");
         GetTree().Quit(_failed > 0 ? 4 : 0);
     }
+
+    private readonly System.Collections.Generic.List<string> _said = new();
 
     private void Check(string what, bool held, string detail = "")
     {
         _step++;
         if (!held) _failed++;
-        GD.Print($"hand: {(held ? "ok    " : "FAILED")} {what} {(held ? "" : detail)}");
+        // Kept to the end: printing one line costs a tenth of a second, which a measurement would take for the game's.
+        _said.Add($"hand: {(held ? "ok    " : "FAILED")} {what} {(held ? "" : detail)}");
     }
 
     private async Task Picture()

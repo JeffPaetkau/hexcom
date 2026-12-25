@@ -197,7 +197,7 @@ public partial class TagLayer : HudPart
             var box = shape;
             if (seat % 2 == 1) box.Position = new Vector2(-shape.End.X, shape.Position.Y);
             var at = new Rect2(anchor + SeatOffset(seat) + box.Position, box.Size);
-            if (!_taken.Any(at.Intersects)) return true;
+            if (!_taken.Any(t => at.Intersects(t))) return true;
         }
         if (memory.Bare <= 0) memory.Bare = 1f;
         return false;
@@ -284,7 +284,7 @@ public partial class TagLayer : HudPart
         var watching = State.Phase == HudPhase.Orders && State.Target is null && State.Hover is { } hex && hex.Watchers.Contains(e.Id);
         var strength = e.SeenByActive || focus ? 1f : 0.72f;
 
-        bool Fits(int at) { var anchor = new Vector2(head.X, head.Y - 30); var box = Clear(anchor, Size(at)); return !_taken.Any(new Rect2(box + Size(at).Position, Size(at).Size).Intersects); }
+        bool Fits(int at) { var anchor = new Vector2(head.X, head.Y - 30); var box = Clear(anchor, Size(at)); var spot = new Rect2(box + Size(at).Position, Size(at).Size); return !_taken.Any(t => spot.Intersects(t)); }
         Rect2 Size(int at)
         {
             var (a, b) = Describe(e, at == 1);
