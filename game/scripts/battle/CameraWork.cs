@@ -22,46 +22,47 @@ public sealed class CameraWork
     /// <summary>Whether the battle should wait for the camera to arrive.</summary>
     public bool OnItsWay => _camera.Gliding;
 
+    /// <summary>The part of the screen clear of the panels, and the part left over while a reaction is asked about.</summary>
+    private static readonly Rect2 Clear = new(0.12f, 0.2f, 0.76f, 0.56f), Roomy = new(0.06f, 0.15f, 0.88f, 0.66f), Above = new(0.14f, 0.2f, 0.72f, 0.38f);
+
+    private const float Furthest = 62f;
+
     /// <summary>Go and look at a place unless it is comfortably on the screen already.</summary>
-    /// <param name="margin">The share of the screen's edge that does not count as comfortably on.</param>
-    public void Look(Vector3 at, float margin = 0.14f, bool always = false)
+    public void Look(Vector3 at) => Show(Roomy, at);
+
+    /// <summary>The same, but only when he is all but off it: for one of ours on the move.</summary>
+    public void Keep(Vector3 at) => Show(new Rect2(0.04f, 0.12f, 0.92f, 0.74f), at);
+
+    /// <summary>Get two places into the free middle of the screen, stepping back if they are far apart.</summary>
+    /// <param name="asked">The player asked for it, by aiming: their hand on the camera a moment ago does not count against it.</param>
+    public void LookAtBoth(Vector3 first, Vector3 second, bool asked = false)
     {
-        if (!Follow && !always) return;
-        if (_camera.SinceTouched < HandsOff && !always) return;
-        if (OnScreen(at, margin)) return;
-        _camera.GlideTo(new Vector2(at.X, at.Z));
+        if (Inside(Roomy, first) && Inside(Roomy, second)) return;
+        Go(Clear, asked, first, second);
     }
 
-    /// <summary>Look at two places at once if they fit, or at the first of them.</summary>
-    public void LookAtBoth(Vector3 first, Vector3 second)
-    {
-        if (OnScreen(first, 0.1f) && OnScreen(second, 0.1f)) return;
-        var near = first.DistanceTo(second) < _camera.Distance * 0.9f;
-        Look(near ? (first + second) / 2f : first, near ? 0.3f : 0.14f);
-    }
-
-    /// <summary>Look at two places with the lower part of the screen taken by a panel: both should come out above it.</summary>
+    /// <summary>Look at two places with the lower half of the screen taken by a panel.</summary>
     public void LookAbove(Vector3 first, Vector3 second)
     {
-        if (_camera.SinceTouched < HandsOff || (High(first) && High(second))) return;
-        var near = first.DistanceTo(second) < _camera.Distance * 1.1f;
-        var middle = near ? (first + second) / 2f : first;
-        // Aim nearer than the middle, so that the middle comes out in the upper half.
-        var lens = _camera.Lens.GlobalPosition;
-        var back = new Vector3(lens.X - middle.X, 0f, lens.Z - middle.Z).Normalized() * _camera.Distance * 0.3f;
-        _camera.GlideTo(new Vector2(middle.X + back.X, middle.Z + back.Z));
-
-        bool High(Vector3 at) => OnScreen(at, 0.12f) && _camera.Lens.UnprojectPosition(at).Y < _camera.Lens.GetViewport().GetVisibleRect().Size.Y * 0.6f;
+        if (!Inside(Above, first) || !Inside(Above, second)) Go(Above, true, first, second);
     }
 
-    /// <summary>Whether a place can be seen clear of the screen's edges and of the panels along its top and bottom.</summary>
-    public bool OnScreen(Vector3 at, float margin)
+    private void Show(Rect2 enough, Vector3 at)
+    {
+        if (!Inside(enough, at)) Go(Clear, false, at);
+    }
+
+    private void Go(Rect2 part, bool asked, params Vector3[] places)
+    {
+        if (!asked && (!Follow || _camera.SinceTouched < HandsOff)) return;
+        var (focus, distance) = _camera.Fit(places, part, Furthest);
+        _camera.GlideTo(focus, distance);
+    }
+
+    private bool Inside(Rect2 part, Vector3 at)
     {
         var lens = _camera.Lens;
-        if (lens.IsPositionBehind(at)) return false;
-        var size = lens.GetViewport().GetVisibleRect().Size;
-        var point = lens.UnprojectPosition(at) / size;
-        return point.X > margin && point.X < 1f - margin && point.Y > margin + 0.03f && point.Y < 1f - margin - 0.12f;
+        return !lens.IsPositionBehind(at) && part.HasPoint(lens.UnprojectPosition(at) / lens.GetViewport().GetVisibleRect().Size);
     }
 
     public void Jolt(Shake shake)

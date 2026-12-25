@@ -283,11 +283,11 @@ public sealed class HudFeed
         var list = new List<MarkerView>();
         foreach (var c in _stage.Contacts)
         {
-            if (c.Mind.ThinksAt is { } thinks && Cast.Drawn(c))
+            // Where he is right about it his own tag says so; it is where he is wrong that is worth a mark.
+            if (c.Mind.ThinksAt is { } thinks && Cast.Drawn(c) && !_stage.Own.Any(o => o.InPlay && o.Hex.DistanceTo(thinks) <= 1))
                 list.Add(new MarkerView
                 {
-                    Id = $"thinks-{c.Subject}", Kind = MarkerKind.ThinksHere, At = At(thinks), Label = $"{(c.Mind.Role is { } r ? Words.Of(r) : "He")} thinks here", Whose = Id(c.Subject),
-                    Right = _stage.Own.Any(o => o.InPlay && o.Hex.DistanceTo(thinks) <= 1),
+                    Id = $"thinks-{c.Subject}", Kind = MarkerKind.ThinksHere, At = At(thinks), Label = c.Mind.Role is { } r ? Words.Of(r) : "He", Whose = Id(c.Subject),
                 });
 
             if (Cast.Drawn(c) || c.Rung == Rung.Unaware || _cast.Of(c.Subject) is { Showing: not Showing.Hidden }) continue;
@@ -523,7 +523,9 @@ public sealed class HudFeed
     private void Fans(Soldier? me)
     {
         var wanted = new HashSet<string>();
-        foreach (var own in _stage.Own.Where(o => o.InPlay && o.Held is not null))
+        // Every arc at once hides the ground, so one is shown when he is pointed at or asked, and all while another is being chosen.
+        var choosing = me is not null && _intent.Mode is Mode.Overwatch or Mode.Ambush;
+        foreach (var own in _stage.Own.Where(o => o.InPlay && o.Held is not null && (choosing || _intent.HoverUnit == o.Id || _intent.Offer?.Reactor == o.Id)))
         {
             var id = $"held-{own.Id}";
             wanted.Add(id);

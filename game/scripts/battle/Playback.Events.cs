@@ -19,6 +19,7 @@ public sealed partial class Playback
     private readonly Dictionary<int, Rung> _knewUs = new();
     private readonly HashSet<int> _announced = new();
     private bool _grenadeShown;
+    private double _bannered = -1000;
 
     private Sound? Ear => Sound.Instance;
 
@@ -52,10 +53,10 @@ public sealed partial class Playback
         switch (e)
         {
             case TurnBegan t when _stage.OwnOf(t.Soldier) is { } own:
-                _eye.Look(At(own.Hex), 0.22f);
+                _eye.Look(At(own.Hex));
                 return false;
             case Stepped s when _stage.IsOurs(s.Soldier):
-                _eye.Look(s.ToSpot.ToVector(), 0.08f);
+                _eye.Keep(s.ToSpot.ToVector());
                 return false;
             case Stepped s:
                 _eye.Look(s.FromSpot.ToVector());
@@ -425,6 +426,7 @@ public sealed partial class Playback
 
     private void Hear(NoiseHeard n)
     {
+        if (_stage.Explained(n)) return;
         var at = At(n.Place);
         _marks.Ripple(at, Mathf.Max(3f, (float)n.Blur), MarkSide.Theirs);
         var cue = n.Noise switch
@@ -462,7 +464,9 @@ public sealed partial class Playback
             var line = observer is null ? null : $"{Capital(NameOf(c.Subject))}, {At(observer.Hex).DistanceTo(at):0} m {Bearings.Words(Bearings.From(At(observer.Hex), at))}";
             Reveal(at);
             Ear?.Play(Cue.Noticed);
-            _hud.Announce(new Banner("CONTACT", line, BannerKind.Alert));
+            // One banner for a group: the rest of them are in the log.
+            if (_clock - _bannered > 60) _hud.Announce(new Banner("CONTACT", line, BannerKind.Alert));
+            _bannered = _clock;
             _hud.AddLog(new LogLine($"{observer?.Name ?? "Somebody"} sees {NameOf(c.Subject)}.", LogKind.Ours));
             Hold(0.6);
         }

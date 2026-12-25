@@ -475,7 +475,7 @@ public sealed partial class Intent : Node
         }
         else if (Hands && !_camera.Dragging && !_hud.CursorOnInterface && !_hud.PageOpen)
         {
-            var mouse = GetViewport().GetMousePosition();
+            var mouse = _mouse;
             var origin = _camera.Lens.ProjectRayOrigin(mouse);
             var direction = _camera.Lens.ProjectRayNormal(mouse);
             Cursor = OnDeck(origin, direction) ?? _camera.GroundUnder(mouse);
@@ -550,6 +550,14 @@ public sealed partial class Intent : Node
     }
 
     // ---- the buttons ----
+
+    // Kept from the events rather than asked of the system, so that made-up events work the same as a hand.
+    private Vector2 _mouse = new(-1f, -1f);
+
+    public override void _Input(InputEvent @event)
+    {
+        if (@event is InputEventMouse mouse) _mouse = mouse.Position;
+    }
 
     public override void _UnhandledInput(InputEvent @event)
     {

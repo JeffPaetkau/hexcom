@@ -120,10 +120,60 @@ public partial class TacticalCamera : Node3D
     private const float GlideRate = 5.5f, GlideDone = 0.6f;
 
     /// <summary>Go and look at a place of the battle's choosing: slower than the hand, and given up at once when the hand takes over.</summary>
-    public void GlideTo(Vector2 focus)
+    /// <param name="distance">How far back to be there; null for as far as the player last chose.</param>
+    public void GlideTo(Vector2 focus, float? distance = null)
     {
         _focusTarget = new Vector3(focus.X, 0f, focus.Y);
+        _distanceTarget = Mathf.Clamp(distance ?? _chosenDistance, Nearest, Most);
         Gliding = true;
+    }
+
+    private float _chosenDistance = DefaultDistance;
+
+    /// <summary>The distance the player last chose, by the wheel or by <see cref="Set"/>.</summary>
+    public float ChosenDistance => _chosenDistance;
+
+    /// <summary>
+    /// Where the camera would have to look, and from how far, for some places to come out inside a part of the screen (0 to 1 each way), at
+    /// the angle it has now. It never comes closer than the player chose.
+    /// </summary>
+    public (Vector2 Focus, float Distance) Fit(System.Collections.Generic.IReadOnlyList<Vector3> places, Rect2 part, float furthest)
+    {
+        var aspect = _camera.GetViewport().GetVisibleRect().Size.Aspect();
+        var tall = Mathf.Tan(Mathf.DegToRad(FieldOfView) / 2f);
+        var looking = new Basis(Vector3.Up, -_yawTarget) * new Basis(Vector3.Right, -_pitchTarget);
+        var middle = Vector3.Zero;
+        foreach (var place in places) middle += place / places.Count;
+
+        var focus = middle;
+        var distance = _chosenDistance;
+        for (; ; distance *= 1.12f)
+        {
+            focus = middle;
+            var fits = false;
+            for (var i = 0; i < 5; i++)
+            {
+                var from = focus + looking.Z * distance;
+                Vector2 low = new(9f, 9f), high = new(-9f, -9f);
+                foreach (var place in places)
+                {
+                    var seen = looking.Inverse() * (place - from);
+                    var depth = Mathf.Max(0.5f, -seen.Z);
+                    var at = new Vector2(0.5f + seen.X / (depth * tall * aspect * 2f), 0.5f - seen.Y / (depth * tall * 2f));
+                    low = low.Min(at);
+                    high = high.Max(at);
+                }
+                fits = low.X >= part.Position.X && low.Y >= part.Position.Y && high.X <= part.End.X && high.Y <= part.End.Y;
+
+                // Slide the focus until the middle of what is seen is in the middle of the part.
+                var off = (low + high) / 2f - part.GetCenter();
+                var across = looking.X * (off.X * distance * tall * aspect * 2f);
+                var along = new Vector3(Mathf.Sin(_yawTarget), 0f, -Mathf.Cos(_yawTarget)) * (-off.Y * distance * tall * 2f / Mathf.Sin(_pitchTarget));
+                focus += across + along;
+            }
+            if (fits || distance * 1.12f > furthest) break;
+        }
+        return (new Vector2(focus.X, focus.Z), distance);
     }
 
     private void Touched()
@@ -206,7 +256,7 @@ public partial class TacticalCamera : Node3D
         if (focus is { } f) _focusTarget = new Vector3(f.X, 0f, f.Y);
         if (yawDegrees is { } y) _yawTarget = Mathf.DegToRad(y);
         if (pitchDegrees is { } p) _pitchTarget = Mathf.DegToRad(Mathf.Clamp(p, Lowest, HighestPitchDegrees));
-        if (distance is { } d) _distanceTarget = Mathf.Clamp(d, Nearest, Most);
+        if (distance is { } d) _distanceTarget = _chosenDistance = Mathf.Clamp(d, Nearest, Most);
     }
 
     /// <summary>Arrive at every target now. What a capture does instead of waiting.</summary>
@@ -222,7 +272,10 @@ public partial class TacticalCamera : Node3D
 
     /// <summary>One wheel notch in (positive) or out.</summary>
     public void Zoom(int notches)
-        => _distanceTarget = Mathf.Clamp(_distanceTarget / Mathf.Pow(ZoomStep, notches), Nearest, Most);
+    {
+        SinceTouched = 0f;
+        _distanceTarget = _chosenDistance = Mathf.Clamp(_distanceTarget / Mathf.Pow(ZoomStep, notches), Nearest, Most);
+    }
 
     private void ReadKeys(float delta)
     {

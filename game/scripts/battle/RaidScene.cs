@@ -78,6 +78,7 @@ public partial class RaidScene : Node3D
         if (_asked.Scenario is null && !_asked.SkipBriefing && !_asked.Auto) _hud.OpenBriefing(Papers.Briefing(_plan, _roster, Portrait));
         else Start();
         if (_asked is { Shot: not null, Scenario: null, Auto: false }) _pictures.Ready();
+        if (_asked.HandTest) AddChild(new HandTest(_referee, _stage, _intent, _cast, _camera, _hud, _pictures, _asked.Shots));
     }
 
     /// <summary>The battle itself, wound on to a scenario's moment if one was asked for: a seed that never gets there is passed over for the next.</summary>
@@ -148,7 +149,7 @@ public partial class RaidScene : Node3D
             Terrain = new Heights(_site, field),
             HomePoint = Home,
             Bounds = new Rect2(-58, -49, 120, 98),
-            ControlsEnabled = !_asked.Unattended,
+            ControlsEnabled = !_asked.Unattended || _asked.HandTest,
         };
         AddChild(_camera);
         _eye = new CameraWork(_camera);
@@ -160,11 +161,11 @@ public partial class RaidScene : Node3D
         AddChild(_playback);
         _playback.Played += _ => _still = 0;
 
-        _intent = new Intent(_referee, _stage, _survey, _cast, _camera, _site, _hud, _footing) { Hands = !_asked.Unattended };
+        _intent = new Intent(_referee, _stage, _survey, _cast, _camera, _site, _hud, _footing) { Hands = !_asked.Unattended || _asked.HandTest };
         AddChild(_intent);
         _intent.Aimed += target =>
         {
-            if (_survey.Active is { } me) _eye.LookAtBoth(_footing.At(me.Hex), target.Feet);
+            if (_survey.Active is { } me) _eye.LookAtBoth(_footing.At(me.Hex), target.Feet, true);
         };
         _feed = new HudFeed(_stage, _intent, _survey, _cast, field, _marks, _hud, _footing);
 
@@ -198,7 +199,7 @@ public partial class RaidScene : Node3D
     /// <summary>Where the camera opens: over the squad with the station ahead of them, or where a capture wants it.</summary>
     private void Frame()
     {
-        _camera.Set(_asked.Focus ?? Home(), _asked.Yaw ?? (_asked.Scenario is null ? 50f : 20f), _asked.Pitch ?? 48f, _asked.Zoom ?? 26f);
+        _camera.Set(_asked.Focus ?? Home(), _asked.Yaw ?? (_asked.Scenario is null ? 50f : 20f), _asked.Pitch ?? 48f, _asked.Zoom ?? 31f);
         _camera.Settle();
     }
 
@@ -431,7 +432,7 @@ public partial class RaidScene : Node3D
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (@event is not InputEventKey { Pressed: true, Echo: false } key || _asked.Unattended) return;
+        if (@event is not InputEventKey { Pressed: true, Echo: false } key || (_asked.Unattended && !_asked.HandTest)) return;
         switch (key.Keycode)
         {
             case Key.F11:

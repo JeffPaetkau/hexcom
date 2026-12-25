@@ -86,6 +86,10 @@ public sealed class Stage
         Version++;
     }
 
+    /// <summary>Whether a noise comes from somebody already in view, so that it says nothing new.</summary>
+    public bool Explained(NoiseHeard n)
+        => _contacts.Values.Any(c => c.InView && c.Rung >= Rung.Alerted && c.Place.DistanceTo(n.Place) <= n.Blur + 2);
+
     /// <summary>Take in what an event changes. The picture of it is the playback's business.</summary>
     public void Apply(BattleEvent e)
     {
@@ -140,7 +144,7 @@ public sealed class Stage
             case ContactChanged c when IsOurs(c.Observer):
                 _contacts[(c.Observer, c.Subject)] = c.Contact;
                 break;
-            case NoiseHeard n:
+            case NoiseHeard n when !Explained(n):
                 // One marker for one source: footsteps that go on move it rather than laying a trail.
                 _noises.RemoveAll(o => o.Noise == n.Noise && o.Place.DistanceTo(n.Place) <= 6);
                 _noises.Add(new HeardNoise(_nextNoise++, n.Noise, n.Place, n.Blur, Round));
