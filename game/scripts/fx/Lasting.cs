@@ -23,8 +23,8 @@ internal sealed partial class Stains : Node3D
         decal.TextureAlbedo = _pictures[(int)kind] ??= Draw(kind);
         size *= dice.RandfRange(0.85f, 1.25f);
         decal.Size = new Vector3(size, kind == Kind.Scorch ? 0.8f : 0.2f, size);
-        decal.NormalFade = 0.3f;
-        decal.AlbedoMix = kind == Kind.Scorch ? 0.85f : 0.95f;
+        decal.NormalFade = 0f;
+        decal.AlbedoMix = 1f; decal.UpperFade = 0.05f; decal.LowerFade = 0.05f;
         var side = (Math.Abs(normal.Y) < 0.9f ? Vector3.Up : Vector3.Right).Cross(normal).Normalized();
         decal.GlobalTransform = new Transform3D(new Basis(side, normal, side.Cross(normal)).Rotated(normal, dice.Randf() * Mathf.Tau), at);
         decal.Visible = true;
@@ -65,7 +65,7 @@ internal sealed partial class Stains : Node3D
                         break;
                     default:
                         var streaks = ray * 0.75f + n * 0.28f;
-                        c = new Color(0.025f, 0.022f, 0.02f) { A = 0.92f * Mathf.SmoothStep(0.92f, 0.12f, r + streaks * (0.35f + r * 0.5f)) };
+                        c = new Color(0.025f, 0.022f, 0.02f) { A = 0.95f * Mathf.SmoothStep(0.95f, 0.05f, r + streaks * (0.25f + r * 0.6f)) };
                         break;
                 }
                 c.A *= Mathf.SmoothStep(1f, 0.88f, r);

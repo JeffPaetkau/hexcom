@@ -185,6 +185,9 @@ public partial class FxDemo : Node3D
             case "alarm": _effects.SetAlarm("a", new Vector3(7.6f, 3.2f, -1.4f), true); break;
             case "core": _effects.SetCore("c", new Vector3(5.5f, 1.1f, -5f), true); break;
             case "dropship": _ = _effects.DropShipDust(Stand(new Vector2(0f, 6f)), 5f); break;
+            case "stains":
+                for (var i = 0; i < 5; i++) _effects.Impact(new[] { Surface.Concrete, Surface.Metal, Surface.Dirt, Surface.Glass, Surface.Concrete }[i], new Vector3(1f + i * 0.5f, 0.03f, 3f), Vector3.Up, i == 4 ? Gun.EnergyRifle : Gun.Rifle);
+                break;
             case "step": _effects.Dust(Stand(new Vector2(-3f, 3f))); break;
             default: return false;
         }
