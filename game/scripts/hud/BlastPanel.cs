@@ -51,12 +51,15 @@ public partial class BlastPanel : HudPart
 
     private static bool Short(BlastView b) => b.FallsShort >= 0.1f;
 
+    /// <summary>The warning, unless all it can be about is falling short: that has its own line below, with the figure.</summary>
+    private static string? Warned(BlastView b) => Short(b) && !b.Caught.Any(c => c.Ours) ? null : b.Warning;
+
     private float HeightOf()
     {
         if (_shown is not { } b) return 100;
         var height = 48f;
         if (b.Refusal is not null) return height + 54 + 38;
-        if (b.Warning is not null) height += 38;
+        if (Warned(b) is not null) height += 38;
         height += b.Caught.Count == 0 ? 30 : 22 + Math.Min(b.Caught.Count, Rows) * Row + (b.Caught.Count > Rows ? 20 : 0);
         height += (b.GivesAway.Count + (Short(b) ? 1 : 0)) * 22 + (b.GivesAway.Count > 0 || Short(b) ? 14 : 4);
         return height + 66;
@@ -86,7 +89,7 @@ public partial class BlastPanel : HudPart
         }
 
         var ours = b.Caught.Any(c => c.Ours);
-        if (b.Warning is { } warning)
+        if (Warned(b) is { } warning)
         {
             var strip = new Rect2(10, y, W - 20, 29);
             var tint = ours ? Red : Amber;
