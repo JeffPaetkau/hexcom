@@ -67,7 +67,9 @@ public static class OutpostRoster
         yield return At("post-gate", "Vasik", Role.Sentry, Armoury.GuardRifle);
         yield return At("post-tower", "Drum", Role.Watchman, Armoury.GuardBeam, Guard with { Perception = 12, Aim = 1 });
         yield return At("post-pad", "Sorel", Role.Sentry, Armoury.GuardBeam);
-        yield return At("post-door", "Jansa", Role.Sentry, Armoury.GuardRifle, Guard with { Perception = 13, HitPoints = 25 });
+        // The back door, which is the one that a squad coming quietly makes for.
+        yield return At("post-door", "Jansa", Role.Sentry, Armoury.GuardRifle, Guard with { Perception = 13, HitPoints = 25 }) with
+            { At = new Point(-7, -22.5), Facing = 330, Assignment = new Assignment() };
         yield return At("post-core", "Hale", Role.Sentry, Armoury.GuardRifle, Guard with { Perception = 14, Aim = 4, HitPoints = 26 });
         yield return At("post-officer", "Lt. Brandt", Role.Officer, Armoury.Sidearm, Guard with { Initiative = 12, Perception = 13, Aim = 5, HitPoints = 24 });
         yield return At(beat, "Ilic", Role.Patrolman, Armoury.GuardRifle, Guard with { Perception = 13 }, route: "round", team: "patrol");
