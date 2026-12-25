@@ -12,16 +12,17 @@ internal static class Portraits
     public static Task<Texture2D> Of(Node near, SoldierLook look, int size)
     {
         var key = (look.Faction, look.Role, size);
-        if (!Made.TryGetValue(key, out Task<Texture2D>? task)) Made[key] = task = Draw(near, look, size);
+        if (!Made.TryGetValue(key, out Task<Texture2D>? task)) Made[key] = task = Draw(near.GetTree(), look, size);
         return task;
     }
 
-    private static async Task<Texture2D> Draw(Node near, SoldierLook look, int size)
+    private static async Task<Texture2D> Draw(SceneTree tree, SoldierLook look, int size)
     {
+        // The tree and not the caller: the picture is kept for good, and would keep the caller's whole scene with it, or never be finished if that scene went first.
         var view = new SubViewport { Size = new Vector2I(size, size), OwnWorld3D = true, TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always, Msaa3D = Viewport.Msaa.Msaa4X };
         // The caller may be in the middle of being added itself.
-        await near.ToSignal(near.GetTree(), SceneTree.SignalName.ProcessFrame);
-        near.GetTree().Root.AddChild(view);
+        await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+        tree.Root.AddChild(view);
         Soldier s = Soldier.Create(look);
         s.ByHand = true;
         view.AddChild(s);
@@ -48,8 +49,8 @@ internal static class Portraits
         Vector3 eyes = s.EyePosition;
         camera.LookAtFromPosition(eyes + new Vector3(-0.50f, 0.04f, -1.55f), eyes + new Vector3(0.02f, -0.105f, 0.10f));
         camera.Current = true;
-        for (int i = 0; i < 6; i++) await near.ToSignal(near.GetTree(), SceneTree.SignalName.ProcessFrame);
-        await near.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        for (int i = 0; i < 6; i++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+        await tree.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         var picture = ImageTexture.CreateFromImage(view.GetTexture().GetImage());
         view.QueueFree();
         return picture;
