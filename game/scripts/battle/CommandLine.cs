@@ -18,6 +18,7 @@ public sealed class CommandLine
         When = Text("--shot-when");
         ShotEvery = Number("--shot-every");
         Read = Number("--read");
+        Smoke = Pair("--smoke");
         Shots = Text("--shots") ?? "shots";
         Scenario = Text("--scenario");
         Settle = Number("--settle") ?? 1.5f;
@@ -35,6 +36,7 @@ public sealed class CommandLine
         SoundCheck = Has("--sound-check");
         Careful = Has("--careful") || Has("--switch");
         Switch = Has("--switch");
+        SmokeFirst = Has("--smoke-first");
         Again = Int("--again") ?? 0;
         SkipBriefing = Has("--skip-briefing");
         Trials = Has("--trials");
@@ -60,6 +62,9 @@ public sealed class CommandLine
 
     /// <summary>With <c>--auto</c>: open the briefing and begin this many seconds after the outpost is ready, as a player would.</summary>
     public float? Read { get; }
+
+    /// <summary>For a picture: smoke let off here, in the shape the rules give it, though nobody in the battle knows of it.</summary>
+    public Vector2? Smoke { get; }
 
     public string Shots { get; }
 
@@ -92,6 +97,9 @@ public sealed class CommandLine
     public bool Careful { get; }
 
     public bool Switch { get; }
+
+    /// <summary>The bot puts smoke between itself and the first it sees.</summary>
+    public bool SmokeFirst { get; }
 
     /// <summary>Keep the sound on in an unattended run and print what plays. <c>run.sh</c> gives the game a dummy driver, so nothing is heard.</summary>
     public bool SoundCheck { get; }

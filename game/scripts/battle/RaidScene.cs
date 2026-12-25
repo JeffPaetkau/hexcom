@@ -253,7 +253,7 @@ public partial class RaidScene : Node3D
 
         _playback.Face = id => _stage.OwnOf(id) is { } own ? Portrait(Side.Player, own.Role) : _stage.Best(id)?.Mind.Role is { } role ? Portrait(Side.Hostile, role) : null;
 
-        if (_asked.Auto) _bot = new AutoPlayer(_asked.Careful ? new Careful(Bot(), Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty, Way).WaysIn.First(w => w.Id == Way).Route!, _plan, _asked.Switch) : Bot(), _referee, _intent, _footing) { Patience = _asked.Headless ? 0 : 0.6 / _settings.Speed * 2 };
+        if (_asked.Auto) _bot = new AutoPlayer(_asked.SmokeFirst ? new Smoker(Bot()) : _asked.Careful ? new Careful(Bot(), Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty, Way).WaysIn.First(w => w.Id == Way).Route!, _plan, _asked.Switch) : Bot(), _referee, _intent, _footing) { Patience = _asked.Headless ? 0 : 0.6 / _settings.Speed * 2 };
 
         foreach (var (who, picture) in portraits ?? new()) _feed.Portraits[who] = picture;
 
@@ -266,9 +266,19 @@ public partial class RaidScene : Node3D
         _stage.Set(_referee.Look());
         _cast.Settle(true);
         _playback.KnowThem();
-        _playback.SetSmoke(_referee.View.Field.Clouds);
+        _playback.SetSmoke(_asked.Smoke is { } puff ? new[] { Puff(field, puff) } : _referee.View.Field.Clouds);
         Frame();
         ApplySettings();
+    }
+
+    /// <summary>A cloud for <c>--smoke</c>, by the rules' own reckoning, which they keep to themselves.</summary>
+    private Cloud Puff(Field field, Vector2 at)
+    {
+        foreach (var door in _plan.Doors) GD.Print($"door {door.Id} at {(door.A.ToVector() + door.B.ToVector()) / 2f} open {field.IsOpen(door.Id)}");
+        var fill = typeof(Field).GetMethod("Fill", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var cloud = (Cloud)fill.Invoke(field, new object[] { Hex.At(at.X, at.Y), 3.0, 2.6 })!;
+        _marks.ShowSmoke("puff", cloud.Centre.ToVector(), (float)cloud.Radius, (x, z) => cloud.Over(new Rules.Sites.Point(x, z)));
+        return cloud;
     }
 
     private SquadBot Bot() => new(_seed, Approach.Outpost.FirstOrDefault(a => a.Name == Way));
@@ -339,7 +349,7 @@ public partial class RaidScene : Node3D
         while (_referee.Busy) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (!IsInstanceValid(this)) return;
         _feed.Refresh(PhaseNow(), true);
-        if (!_started) _hud.OpenBriefing(Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty, Way));
+        if (!_started && _hud.PageOpen) _hud.OpenBriefing(Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty, Way));
     }
 
     /// <summary>
@@ -675,7 +685,8 @@ public partial class RaidScene : Node3D
         if (_asked.Scenario is { } scenario)
         {
             if (Scenarios.Then(scenario) is { } action) _intent.Choose(action);
-            if (_asked.Hover is null && _intent.Targets().FirstOrDefault(-1) is var t and >= 0 && _cast.Of(t) is { } target) _intent.CursorAt = target.Feet;
+            if (_asked.Hover is null && _intent.Targets().FirstOrDefault(-1) is var t and >= 0 && _cast.Of(t) is { } target)
+                _intent.CursorAt = scenario == "smoke" ? _footing.At(Smoker.Before(_battle.Active!.Hex, _stage.Best(t)!.Place)) : target.Feet;
             _pictures.Ready();
         }
         else if (_asked.AtRound is { } round && _battle.Round >= round) _pictures.Ready();

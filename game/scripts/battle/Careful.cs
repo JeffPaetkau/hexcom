@@ -75,3 +75,30 @@ public sealed class Careful : IMind
 
     private static Vector2 At(Hex hex) => hex.Point().ToVector();
 }
+
+/// <summary>For the tests: whoever has smoke and somebody in view puts it between them, and then the other mind goes on.</summary>
+public sealed class Smoker : IMind
+{
+    private readonly IMind _then;
+
+    public Smoker(IMind then) => _then = then;
+
+    public ReactionOption React(SideView view, ReactionOffer offer) => _then.React(view, offer);
+
+    public Order Decide(SideView view, Soldier me)
+    {
+        if (me.Smokes > 0)
+            foreach (var them in view.ContactsOf(me.Id).Where(c => c.InView))
+                if (view.Plan(new ThrowOrder(Before(me.Hex, them.Place), GrenadeKind.Smoke)) is { Allowed: true, Smoke.Cuts: { Count: > 0 } cuts } plan && cuts.Any(c => c.Hidden))
+                    return plan.Order;
+        return _then.Decide(view, me);
+    }
+
+    /// <summary>A little way in front of him, towards the other.</summary>
+    public static Hex Before(Hex from, Hex to)
+    {
+        var (a, b) = (from.Point().ToVector(), to.Point().ToVector());
+        var at = a + (b - a).LimitLength(Mathf.Min(8f, a.DistanceTo(b) / 2f));
+        return Hex.At(at.X, at.Y);
+    }
+}

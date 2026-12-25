@@ -8,7 +8,7 @@ namespace Hexcom.Game.Play;
 /// <summary>Moments worth a picture. The match is played by bots without one until the moment comes, then the picture takes over from there.</summary>
 public static class Scenarios
 {
-    public const string Names = "start contact shot aiming burst overwatch watching remembered grenade reaction firefight inside indoors core debrief account";
+    public const string Names = "start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account";
 
     /// <summary>Whether a battle has got to a scenario's moment. Null for a name that is not one.</summary>
     public static Func<Battle, bool>? Reached(string name) => name switch
@@ -17,6 +17,7 @@ public static class Scenarios
         "contact" or "overwatch" => b => Ours(b) && Sees(b),
         "aiming" or "shot" or "burst" => b => Ours(b) && Sees(b) && b.View(Side.Player).ContactsOf(b.Active!.Id).Any(c => c.InView && b.Plan(new FireOrder(c.Subject)) is { Allowed: true, Shot.Chance: > 0.3 }) && (name != "burst" || b.Active!.Weapon.Mode("Burst") is not null),
         "grenade" => b => Ours(b) && Sees(b) && b.Active!.Grenades > 0 && b.View(Side.Player).ContactsOf(b.Active.Id).Any(c => c.InView && c.Rung >= Rung.Alerted && b.Plan(new ThrowOrder(c.Place)).Allowed),
+        "smoke" => b => Ours(b) && Sees(b) && b.Active!.Smokes > 0,
         "reaction" => b => b.Phase == Phase.Reaction && b.Window!.Asked == Side.Player,
         "watching" => b => Ours(b) && b.Plan(new EndTurnOrder()).Keeps is not null,
         "remembered" => b => Ours(b) && b.View(Side.Player).Remembered.Count > 0,
@@ -30,7 +31,7 @@ public static class Scenarios
     };
 
     /// <summary>The action to have chosen once there, or null.</summary>
-    public static string? Then(string name) => name switch { "aiming" => "fire:Standard", "burst" => "fire:Burst", "overwatch" => "overwatch", "grenade" => "grenade", _ => null };
+    public static string? Then(string name) => name switch { "aiming" => "fire:Standard", "burst" => "fire:Burst", "overwatch" => "overwatch", "grenade" => "grenade", "smoke" => "smoke", _ => null };
 
     private static bool Ours(Battle b) => b.Phase == Phase.Order && b.Active is { Side: Side.Player } a && a.Ap >= 60;
 
