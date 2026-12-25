@@ -93,7 +93,7 @@ void fragment() {
 		cover = -1.30 * light * soft;
 	}
 
-	glow += mix(hue, vec3(1.0), 0.3) * front * 0.35 * inside;
+	glow += mix(hue, vec3(1.0), 0.2) * front * 0.13 * inside;
 	float k = on_ground * strength * swept;
 	ALBEDO = glow * k * brightness;
 	ALPHA = clamp(cover * k, -2.0, 1.0);

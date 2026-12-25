@@ -177,9 +177,10 @@ public partial class Marks : Node3D
 
     /// <summary>
     /// Show the ground an arc covers, as an outline on the plan (x, z) already clipped by the walls. Theirs is hatched.
+    /// Give one already held a weight of about 0.35, so it does not compete with the one being planned or with the reach.
     /// <see cref="Arc"/> makes a plain outline if there is none to hand.
     /// </summary>
-    public void ShowOverwatch(string id, Vector3 apex, IReadOnlyList<Vector2> outline, MarkSide side = MarkSide.Ours, float up = 1.5f, float down = 1.5f)
+    public void ShowOverwatch(string id, Vector3 apex, IReadOnlyList<Vector2> outline, MarkSide side = MarkSide.Ours, float up = 1.5f, float down = 1.5f, float weight = 1f)
     {
         if (outline.Count < 3) { HideOverwatch(id); return; }
 
@@ -202,6 +203,7 @@ public partial class Marks : Node3D
         if (!_cones.TryGetValue(id, out var cone)) _cones[id] = cone = Add(new Projector("mark_cone", 1));
         cone.Set("field", ImageTexture.CreateFromImage(Image.CreateFromData(width, height, false, Image.Format.Rf, MemoryMarshal.AsBytes(data.AsSpan()))));
         cone.Set("area", Corner(area));
+        cone.Set("weight", weight);
         cone.Set("apex", apex);
         cone.Set("furthest", furthest);
         cone.Set(Param.Tint, side == MarkSide.Theirs ? Theirs : side == MarkSide.Ours ? new Color(0.50f, 0.86f, 1.0f) : Neutral);
