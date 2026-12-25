@@ -119,7 +119,7 @@ def dirt():
     col = np.stack([.50 + .16 * (mid - .5) + .10 * (fine - .5), .50 + .15 * (mid - .5) + .10 * (fine - .5), .50 + .11 * (mid - .5) + .11 * (fine - .5)], 2)
     for count, size, seed, lift in ((7000, 3.6, 21, .14), (1500, 6.5, 22, .22), (130, 12, 23, .34)):
         f1, f2, who = cells(count, seed=seed, squash=1.3)
-        f1, who = ragged((f1, who), size * .8, seed * 7, low=N / size / 6)
+        f1, who = ragged((f1, who), size * .30, seed * 7, low=N / size / 6)
         r = np.random.default_rng(seed)
         radius = size * (r.random(count) ** 1.8 * .9 + .25)[who]
         radius *= (noise(1.4, seed=31) > .3) * .6 + .4
@@ -134,7 +134,9 @@ def dirt():
     crack = smooth(3.4, .6, (f2 - f1) + 5 * (noise(1.6, seed=42, low=6) - .5)) * smooth(.5, .72, noise(2.4, seed=43))
     h -= crack * .22
     col *= 1 - .4 * crack[..., None]
-    nx, ny = normal(ranks(h), .11, 4)
+    # Softened before its slopes are taken: grain a texel wide, under a sun this low, turns into black pepper.
+    h = np.real(np.fft.ifft2(np.fft.fft2(h) * np.exp(-2 * (np.pi * 1.6) ** 2 * (np.fft.fftfreq(N)[:, None] ** 2 + np.fft.fftfreq(N)[None, :] ** 2))))
+    nx, ny = normal(ranks(h), .06, 4)
     return np.clip(col, 0, 1), np.dstack([nx, ny, .86 + .12 * fine, ranks(h)])
 
 

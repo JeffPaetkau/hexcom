@@ -12,7 +12,7 @@ void fragment() {
 	float n2 = texture(noise_map, vec2(UV.x * 0.31 - TIME * 0.034, h * 0.9)).r;
 	float lines = 0.5 + 0.5 * sin(h * 95.0 - TIME * 2.6);
 	lines = mix(lines, 0.5, clamp(fwidth(h) * 40.0, 0.0, 1.0));
-	float veil = 0.05 + 0.20 * smoothstep(0.35, 0.95, n * 0.65 + n2 * 0.45) * (0.45 + 0.55 * lines);
+	float veil = 0.045 + 0.10 * smoothstep(0.25, 1.0, n * 0.65 + n2 * 0.45) * (0.45 + 0.55 * lines);
 	vec3 hue = mix(vec3(0.10, 0.72, 1.0), vec3(1.0, 0.10, 0.04), alarm);
 	ALBEDO = hue * (veil + edge * 0.5) * 0.62;
 	ALPHA = 1.0;
