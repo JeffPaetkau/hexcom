@@ -158,6 +158,12 @@ public sealed record TurnSlot
     /// <summary>His state of mind when we know it, for a dot under the portrait. Null otherwise.</summary>
     public Mind? Mind { get; init; }
 
+    /// <summary>
+    /// The one acting now: drawn large. Set it on the first slot, or on none when whoever is acting is not known to the squad;
+    /// the strip then starts with the next one it does know. While one of ours is up the first slot is taken as acting anyway.
+    /// </summary>
+    public bool Acting { get; init; }
+
     /// <summary>True for the first slot of the next round: a round mark is drawn before it.</summary>
     public bool StartsRound { get; init; }
 
@@ -566,3 +572,9 @@ public sealed record DebriefView
 public sealed record DebriefSoldier(string Name, string Role, bool Alive, int Hp, int HpMax, int Shots, int Hits, int Downed, Texture2D? Portrait = null);
 
 public sealed record Statistic(string Label, string Value);
+
+public enum OptionKind { Toggle, Slider, Choice }
+
+/// <summary>One line on the options page. The caller owns what it means; see <see cref="BattleHud.Options"/>.</summary>
+/// <param name="Value">0 or 1 for a toggle, 0 to 1 for a slider, the index for a choice.</param>
+public sealed record OptionView(string Id, string Name, OptionKind Kind, float Value, IReadOnlyList<string>? Choices = null, string? Detail = null);

@@ -1,0 +1,457 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Godot;
+
+namespace Hexcom.Game.Interface;
+
+/// <summary>
+/// The interface on its own, over a mock-up of an outpost at dusk, in one made-up moment after another.
+/// </summary>
+/// <remarks>
+/// <code>
+/// godot --path game --windowed --position 7700,760 res://scenes/HudDemo.tscn -- --shot out.png --state aiming --size 1920x1080
+/// godot ... -- --all folder --size 3840x2160
+/// </code>
+/// Without a capture it runs live: PageUp and PageDown go through the moments, and what the interface asks for is printed.
+/// </remarks>
+public partial class HudDemo : Node3D
+{
+    private readonly Dictionary<string, Vector3> _heads = new();
+    private readonly Dictionary<string, Node3D> _figures = new();
+    private BattleHud _hud = null!;
+    private Camera3D _camera = null!;
+    private readonly Queue<string> _left = new();
+    private string _state = "orders";
+    private string? _folder, _file;
+    private int _frames;
+    private HudState _shown = new();
+
+    private static readonly string[] Moments =
+    {
+        "orders", "hover", "hover-far", "aiming", "aiming-refused", "overwatch", "reaction", "surprise", "others", "ten", "ten-more",
+        "contact", "alarm", "round", "hits", "log", "core", "briefing", "pause", "options", "debrief", "lost",
+    };
+
+    public override void _Ready()
+    {
+        var args = OS.GetCmdlineUserArgs();
+        string? Value(string flag) { var at = Array.IndexOf(args, flag); return at >= 0 && at + 1 < args.Length ? args[at + 1] : null; }
+
+        _file = Value("--shot");
+        _folder = Value("--all");
+        _state = Value("--state") ?? "orders";
+        if (_file is not null || _folder is not null)
+        {
+            var window = GetWindow();
+            window.Mode = Window.ModeEnum.Windowed;
+            window.Borderless = true;
+            window.Unfocusable = true;
+            if (Value("--size") is { } size && size.Split('x') is { Length: 2 } wh)
+                window.Size = new Vector2I(int.Parse(wh[0], CultureInfo.InvariantCulture), int.Parse(wh[1], CultureInfo.InvariantCulture));
+            window.Position = new Vector2I(7700, 760);
+        }
+        if (_folder is not null)
+        {
+            foreach (var moment in (Value("--only")?.Split(',') ?? Moments)) _left.Enqueue(moment);
+            _state = _left.Dequeue();
+        }
+
+        BuildPlace();
+        BuildPeople();
+
+        _hud = new BattleHud { Locate = id => _heads.TryGetValue(id, out var at) ? at : null };
+        AddChild(_hud);
+        _hud.Options = new[]
+        {
+            new OptionView("speed", "Battle speed", OptionKind.Choice, 1, new[] { "Slow", "Normal", "Fast", "Fastest" }),
+            new OptionView("follow", "Camera follows the action", OptionKind.Toggle, 1),
+            new OptionView("edge", "Move the view at the screen’s edge", OptionKind.Toggle, 0),
+            new OptionView("reach", "Show how far he can go", OptionKind.Choice, 0, new[] { "Outline", "Hexes", "Path only" }),
+            new OptionView("master", "Volume", OptionKind.Slider, 0.8f),
+            new OptionView("effects", "Effects", OptionKind.Slider, 0.9f),
+            new OptionView("music", "Music", OptionKind.Slider, 0.5f),
+            new OptionView("interface", "Interface", OptionKind.Slider, 0.6f),
+            new OptionView("fullscreen", "Full screen", OptionKind.Toggle, 1),
+        };
+        Listen();
+        Enter(_state);
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_file is null && _folder is null) return;
+        _frames++;
+        if (_frames == 5) _hud.Settle();
+        if (_frames < 9) return;
+
+        var path = _file ?? System.IO.Path.Combine(_folder!, _state + ".png");
+        var image = GetViewport().GetTexture().GetImage();
+        var error = image.SavePng(path);
+        GD.Print($"{error}: {image.GetWidth()}x{image.GetHeight()} {path}");
+        if (_left.TryDequeue(out var next)) { _frames = 0; Enter(_state = next); return; }
+        GetTree().Quit(error == Error.Ok ? 0 : 1);
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (@event is not InputEventKey { Pressed: true } key) return;
+        var at = Array.IndexOf(Moments, _state);
+        if (key.Keycode == Key.Pagedown) Enter(_state = Moments[(at + 1) % Moments.Length]);
+        if (key.Keycode == Key.Pageup) Enter(_state = Moments[(at + Moments.Length - 1) % Moments.Length]);
+    }
+
+    private void Listen()
+    {
+        _hud.ActionChosen += id =>
+        {
+            GD.Print($"action {id}");
+            _hud.Show(_shown = _shown with { Selected = id, Target = id is "snap" or "standard" or "aimed" ? Aim(id) : null });
+        };
+        _hud.Confirmed += () => { GD.Print("confirmed"); _hud.Pop(_heads["tower"], "−31", PopKind.Damage); };
+        _hud.Cancelled += () => { GD.Print("cancelled"); _hud.Show(_shown = _shown with { Selected = null, Target = null }); };
+        _hud.EndTurnPressed += () => { GD.Print("end turn"); Enter("others"); };
+        _hud.NextTarget += way => GD.Print($"next target {way}");
+        _hud.UnitClicked += id => GD.Print($"clicked {id}");
+        _hud.UnitHovered += id => GD.Print($"hovered {id}");
+        _hud.ReactionAnswered += id => { GD.Print($"answered {id ?? "hold"}"); Enter("others"); };
+        _hud.BriefingAccepted += () => { GD.Print("begin"); Enter("orders"); };
+        _hud.RetryPressed += () => { GD.Print("retry"); Enter("briefing"); };
+        _hud.QuitPressed += () => GetTree().Quit();
+        _hud.OptionChanged += (id, value) => GD.Print($"option {id} = {value}");
+        _hud.Paused += on => GD.Print($"paused {on}");
+    }
+
+    // ---- The moments
+
+    private static readonly SoldierView Reyes = new()
+    {
+        Id = "reyes", Name = "Reyes", Role = "Leader", Ap = 75, Hp = 58, HpMax = 70, Stance = HudStance.Crouching, Grenades = 1,
+        Weapon = new WeaponView { Name = "Pulse carbine", Family = WeaponFamily.Energy, Heat = 0.42f, ShotsUntilHot = 3 }, Notice = Notice.Exposed,
+    };
+
+    private static readonly SoldierView Voss = new()
+    {
+        Id = "voss", Name = "Voss", Role = "Marksman", Ap = 100, Hp = 60, HpMax = 60, Stance = HudStance.Standing,
+        Weapon = new WeaponView { Name = "Longrifle", Family = WeaponFamily.Kinetic, Rounds = 6, Magazine = 8, Spare = 3 }, Notice = Notice.Hidden,
+    };
+
+    private static readonly MissionView Raid = new()
+    {
+        Title = "Raid", Objective = "Take the data core from the main building", Next = "Then out: gate, fence gap or landing pad",
+    };
+
+    private static List<ActionView> Bar(float snap, float standard, float aimed, string? shots = null) => new()
+    {
+        new() { Id = "move", Kind = ActionKind.Move, Name = "Move", Detail = "Click where he should go" },
+        new() { Id = "snap", Kind = ActionKind.SnapShot, Name = "Snap shot", Cost = 25, Chance = snap, Refusal = shots, Detail = "Quick and rough" },
+        new() { Id = "standard", Kind = ActionKind.StandardShot, Name = "Standard shot", Cost = 40, Chance = standard, Refusal = shots, Detail = "Shoulder, breathe, fire" },
+        new() { Id = "aimed", Kind = ActionKind.AimedShot, Name = "Aimed shot", Cost = 60, Chance = aimed, Refusal = shots, Detail = "Slow, and the best chance he has" },
+        new() { Id = "grenade", Kind = ActionKind.Grenade, Name = "Grenade", Cost = 35, Badge = "1", Detail = "Everyone within 4 m of where it lands" },
+        new() { Id = "overwatch", Kind = ActionKind.Overwatch, Name = "Overwatch", Cost = 10, Detail = "Watch an arc and fire at whoever crosses it; ends his turn" },
+        new() { Id = "ambush", Kind = ActionKind.Ambush, Name = "Set ambush", Cost = 10, Detail = "Hold fire until you give the word, then all fire at once" },
+        new() { Id = "stand", Kind = ActionKind.Stand, Name = "Stand up", Cost = 8, Detail = "Faster on his feet, easier to see" },
+        new() { Id = "cool", Kind = ActionKind.Cool, Name = "Vent heat", Cost = 30, Detail = "Cools the cell all the way" },
+    };
+
+    private static readonly TurnSlot[] Order =
+    {
+        new() { Id = "reyes", Name = "Reyes", Role = "Leader", Acting = true },
+        new() { Id = "gate1", Name = "Sentry", Side = HudSide.Theirs, Mind = Mind.Suspicious },
+        new() { Id = "kade", Name = "Kade", Role = "Scout" },
+        new() { Id = "tower", Name = "Tower watch", Side = HudSide.Theirs, Mind = Mind.Unaware },
+        new() { Id = "ito", Name = "Ito", Role = "Gunner", Holding = true },
+        new() { Id = "shape", Name = "", Side = HudSide.Theirs, ShapeOnly = true, StartsRound = true },
+        new() { Id = "voss", Name = "Voss", Role = "Marksman" },
+        new() { Id = "gate2", Name = "Sentry", Side = HudSide.Theirs },
+    };
+
+    private HudState Base() => new()
+    {
+        Phase = HudPhase.Orders, Round = 3, Soldier = Reyes, Order = Order, EndTurnBanks = 52, Mission = Raid,
+        Actions = Bar(0.38f, 0.56f, 0.72f),
+        Enemies = new EnemyTag[]
+        {
+            new() { Id = "tower", At = default, Name = "Tower watch", Knowledge = Knowledge.Mind, Doing = "Looking out", Mind = Mind.Unaware, Sureness = 0f },
+            new() { Id = "gate1", At = default, Name = "Sentry", Knowledge = Knowledge.Mind, Doing = "Stopped", Mind = Mind.Suspicious, Sureness = 0.35f, Noticed = "reyes" },
+            new() { Id = "gate2", At = default, Name = "Sentry", Knowledge = Knowledge.Doing, Doing = "On guard", SeenByActive = false },
+            new() { Id = "shape", At = default, Knowledge = Knowledge.Shape, SeenByActive = false },
+        },
+        Squad = new SquadTag[]
+        {
+            new() { Id = "reyes", At = default, Name = "Reyes", Hp = 58, HpMax = 70, Active = true, Notice = Notice.Suspected, By = new[] { "gate1" } },
+            new() { Id = "kade", At = default, Name = "Kade", Hp = 60, HpMax = 60, Notice = Notice.Hidden },
+            new() { Id = "ito", At = default, Name = "Ito", Hp = 80, HpMax = 80, Notice = Notice.Hidden, Overwatch = true },
+            new() { Id = "voss", At = default, Name = "Voss", Hp = 60, HpMax = 60, Notice = Notice.Exposed, By = new[] { "tower" } },
+        },
+        Markers = new MarkerView[]
+        {
+            new() { Id = "steps", Kind = MarkerKind.Sound, At = new Vector3(9, 0, -9), Radius = 2.6f, Label = "Footsteps" },
+            new() { Id = "seen", Kind = MarkerKind.LastSeen, At = new Vector3(-12, 0, -6.5f), Label = "Patrolman", Age = 2, Freshness = 0.5f },
+            new() { Id = "core", Kind = MarkerKind.Objective, At = new Vector3(4.5f, 0, -17), Label = "Data core" },
+        },
+    };
+
+    private static TargetView Aim(string mode) => new()
+    {
+        Id = "gate1", Name = "Sentry", Mode = mode switch { "snap" => "Snap shot", "standard" => "Standard shot", _ => "Aimed shot" },
+        Cost = mode switch { "snap" => 25, "standard" => 40, _ => 60 }, Chance = mode switch { "snap" => 0.38f, "standard" => 0.56f, _ => 0.72f },
+        Reasons = new[]
+        {
+            new ChanceReason("Range 17 m", 58), new ChanceReason("Low wall hides half of him", -21), new ChanceReason("Standing still", 10),
+            new ChanceReason("Aimed", 25),
+        },
+        DamageMin = 26, DamageMax = 34, Hp = 60, HpMax = 60, HitsToDrop = 2,
+        GivesAway = new[] { new GivesAway(GiveawayKind.Light, "The beam points straight at you", true), new GivesAway(GiveawayKind.Quiet, "Hardly heard beyond 12 m", false) },
+        Index = 1, Count = 3,
+    };
+
+    private HudState Ten()
+    {
+        var minds = new[] { Mind.Unaware, Mind.Suspicious, Mind.Searching, Mind.KnowsWhere, Mind.Alerted };
+        var names = new[] { "Sentry", "Sentry", "Rifleman", "Rifleman", "Officer", "Gunner", "Patrolman", "Patrolman", "Core guard", "Tower watch" };
+        var doing = new[] { "On guard", "Taking cover", "Flanking", "Firing", "Calling it in", "Holding", "Coming to look", "Following", null, "Looking out" };
+        var ids = new[] { "gate1", "gate2", "r1", "r2", "officer", "gunner", "p1", "p2", "shape", "tower" };
+        var mind = new Mind?[] { Mind.KnowsWhere, Mind.KnowsWhere, Mind.Searching, Mind.KnowsWhere, Mind.Alerted, null, Mind.Suspicious, Mind.Unaware, null, Mind.Unaware };
+        var sure = new[] { 1f, 1f, 0.6f, 1f, 0.8f, 0, 0.4f, 0.1f, 0, 0f };
+        var enemies = ids.Select((id, i) => new EnemyTag
+        {
+            Id = id, At = default, Name = names[i], Doing = doing[i], Mind = mind[i], Sureness = sure[i], Noticed = mind[i] == Mind.KnowsWhere ? (i == 0 ? "reyes" : "ito") : null,
+            Knowledge = id == "shape" ? Knowledge.Shape : mind[i] is null ? Knowledge.Doing : Knowledge.Mind, SeenByActive = i % 3 != 2, Overwatch = i == 5, Health = i == 3 ? 0.45f : 1f,
+        }).ToArray();
+        return Base() with
+        {
+            Round = 6, Enemies = enemies, Mission = Raid with { AlarmRaised = true, ReliefIn = 3 },
+            Order = Order.Concat(new TurnSlot[] { new() { Id = "officer", Name = "Officer", Side = HudSide.Theirs, Mind = Mind.Alerted }, new() { Id = "r1", Name = "Rifleman", Side = HudSide.Theirs, Mind = Mind.Searching } }).ToArray(),
+            Squad = new SquadTag[]
+            {
+                new() { Id = "reyes", At = default, Name = "Reyes", Hp = 58, HpMax = 70, Active = true, Notice = Notice.Noticed, By = new[] { "gate1" } },
+                new() { Id = "kade", At = default, Name = "Kade", Hp = 21, HpMax = 60, Notice = Notice.Hidden },
+                new() { Id = "ito", At = default, Name = "Ito", Hp = 44, HpMax = 80, Notice = Notice.Noticed, Overwatch = true, By = new[] { "gate2", "r2" } },
+                new() { Id = "voss", At = default, Name = "Voss", Hp = 60, HpMax = 60, Notice = Notice.Suspected, By = new[] { "p1" } },
+            },
+            Markers = new MarkerView[]
+            {
+                new() { Id = "think", Kind = MarkerKind.ThinksHere, At = new Vector3(-9, 0, 3.5f), Label = "Rifleman", Whose = "r1", Radius = 1.5f },
+                new() { Id = "steps", Kind = MarkerKind.Sound, At = new Vector3(9, 0, -9), Radius = 2.6f, Label = "Footsteps", Age = 1, Freshness = 0.6f },
+                new() { Id = "seen", Kind = MarkerKind.LastSeen, At = new Vector3(-12, 0, -6.5f), Label = "Gunner", Age = 1, Freshness = 0.7f },
+                new() { Id = "core", Kind = MarkerKind.Objective, At = new Vector3(4.5f, 0, -17), Label = "Data core" },
+            },
+        };
+    }
+
+    private void Enter(string moment)
+    {
+        _hud.ClosePause(); _hud.CloseBriefing(); _hud.CloseDebrief(); _hud.HoldMore(false);
+        var capture = _file is not null || _folder is not null;
+        if (capture) _hud.PointAt(new Vector2(-50, -50));
+        var state = Base();
+        var hover = new HexView { At = new Vector3(1, 0, 1), Cost = 35, Strides = 7, Banked = 28, KnownEnemies = 3, CoveredFrom = 2, Cover = CoverGrade.Low, SeenBy = 1 };
+        switch (moment)
+        {
+            case "hover":
+                state = state with { Hover = hover, Preview = new ApPreview(35, 28) };
+                Point(new Vector3(1, 0, 1));
+                break;
+            case "hover-far":
+                state = state with { Hover = hover with { Cost = 90, Strides = 18, Banked = 0, CoveredFrom = 0, SeenBy = 3, Note = "Too far this turn" }, Preview = new ApPreview(90, 0) };
+                Point(new Vector3(8, 0, -3));
+                break;
+            case "aiming": state = state with { Selected = "aimed", Target = Aim("aimed"), Preview = new ApPreview(60, 10) }; break;
+            case "aiming-refused": state = state with { Selected = "standard", Target = Aim("standard") with { Refusal = "The gate house is in the way" } }; break;
+            case "overwatch":
+                state = state with
+                {
+                    Soldier = Voss with { Overwatch = true, OverwatchArc = 60, Ap = 40 }, Selected = "overwatch", Order = Order.Skip(6).Concat(Order.Take(2)).ToArray(),
+                    Actions = Bar(0.2f, 0.4f, 0.65f, "No target in view"),
+                };
+                break;
+            case "reaction": state = React(false); break;
+            case "surprise": state = React(true); break;
+            case "others": state = state with { Phase = HudPhase.Others, Order = Order.Skip(1).Select((s, i) => s with { Acting = i == 0 }).ToArray() }; break;
+            case "ten": state = Ten(); break;
+            case "ten-more": state = Ten(); _hud.HoldMore(true); break;
+            case "contact": _hud.Announce(new Banner("CONTACT", "Sentry by the gate house", BannerKind.Alert)); break;
+            case "alarm":
+                state = Ten();
+                _hud.Announce(new Banner("ALARM RAISED", "Relief in three rounds", BannerKind.Grave));
+                break;
+            case "round": _hud.Announce(new Banner("ROUND 4")); break;
+            case "hits":
+                _hud.Pop(_heads["gate1"], "−31", PopKind.Damage);
+                _hud.Pop(_heads["tower"], "Miss", PopKind.Miss);
+                _hud.Pop(_heads["ito"], "Reaction", PopKind.Note);
+                Talk();
+                break;
+            case "log": Talk(); _hud.ToggleLog(); break;
+            case "core":
+                state = state with { Soldier = Reyes with { CarryingCore = true, Hp = 16, Notice = Notice.Noticed, Ap = 20 }, Mission = Raid with { Objective = "Get out with the core", Next = null, AlarmRaised = true, ReliefIn = 1 } };
+                break;
+            case "briefing": _hud.OpenBriefing(Brief()); break;
+            case "pause": _hud.OpenPause(); break;
+            case "options": _hud.OpenPause("options"); break;
+            case "debrief": _hud.OpenDebrief(Won()); break;
+            case "lost": _hud.OpenDebrief(Lost()); break;
+        }
+        if (moment != "log" && _logOpen) _hud.ToggleLog();
+        _logOpen = moment == "log";
+        _hud.Show(_shown = state);
+    }
+
+    private bool _logOpen;
+
+    private void Point(Vector3 at) { if (_file is not null || _folder is not null) _hud.PointAt(_camera.UnprojectPosition(at)); }
+
+    private void Talk()
+    {
+        foreach (var line in new LogLine[]
+        {
+            new("Reyes fires, aimed: 72%", LogKind.Ours), new("Sentry hit for 31", LogKind.Ours), new("Sentry calls it in on the radio", LogKind.Theirs),
+            new("Tower watch turns towards the beam", LogKind.Theirs), new("Ito reacts: snap shot misses", LogKind.Ours), new("Footsteps by the generator", LogKind.Warning),
+        }) _hud.AddLog(line);
+    }
+
+    private HudState React(bool surprise)
+    {
+        var state = Base();
+        var path = new[] { new Vector3(-4.2f, 0, -6.6f), new Vector3(-2.2f, 0, -5.4f), new Vector3(0.4f, 0, -4.4f) };
+        return state with
+        {
+            Phase = HudPhase.Reaction, Target = null, Order = Order.Skip(1).Select((s, i) => s with { Acting = i == 0 }).ToArray(),
+            Reaction = new ReactionView
+            {
+                ReactorId = surprise ? "reyes" : "ito", ReactorName = surprise ? "Reyes" : "Ito", ReactorRole = surprise ? "Leader" : "Gunner", Bank = surprise ? 26 : 62,
+                Why = surprise ? "Surprise" : "Overwatch", MoverId = "gate1", MoverName = "Sentry", MoverDoing = "runs for the generator",
+                MoveTicks = 48, Spans = new[] { new MoveSpan(0, 22, Exposure.Open, "In the open"), new MoveSpan(22, 34, Exposure.Partly, "Low wall"), new MoveSpan(34, 48, Exposure.Hidden, "Behind the wall") },
+                Options = surprise
+                    ? new ReactionOption[]
+                    {
+                        new() { Id = "turn", Kind = ActionKind.Crouch, Name = "Get down", Cost = 8, Starts = 5, Lands = 13, Outcome = "Behind the sandbags before he looks", Verdict = Verdict.Good, Suggested = true },
+                        new() { Id = "snap", Kind = ActionKind.SnapShot, Name = "Snap shot", Cost = 25, Starts = 5, Lands = 30, Chance = 0.22f, Outcome = "Only his head over the low wall", Verdict = Verdict.Doubtful, LandsAt = path[1] },
+                        new() { Id = "call", Kind = ActionKind.CallIn, Name = "Call it in", Cost = 10, Starts = 5, Lands = 15, Outcome = "The others know where he is", Verdict = Verdict.Neutral },
+                    }
+                    : new ReactionOption[]
+                    {
+                        new() { Id = "snap", Kind = ActionKind.SnapShot, Name = "Snap shot", Cost = 15, Starts = 0, Lands = 15, Chance = 0.64f, Outcome = "Hits him in the open", Verdict = Verdict.Good, Suggested = true, LandsAt = path[0] },
+                        new() { Id = "standard", Kind = ActionKind.StandardShot, Name = "Standard shot", Cost = 28, Starts = 0, Lands = 28, Chance = 0.41f, Outcome = "Half hidden by the low wall", Verdict = Verdict.Doubtful, LandsAt = path[1] },
+                        new() { Id = "aimed", Kind = ActionKind.AimedShot, Name = "Aimed shot", Cost = 45, Starts = 0, Lands = 45, Chance = 0f, Outcome = "Behind the wall by then", Verdict = Verdict.Bad, LandsAt = path[2] },
+                    },
+            },
+        };
+    }
+
+    private static BriefingView Brief() => new()
+    {
+        Kind = "Raid", Title = "Outpost Kessel", Place = "Dusk, clear, a light wind from the west",
+        Situation = "A relay outpost holds a data core we want. The garrison is small, bored and does not expect company. Go in however you like, take the core from the main building and get out again. If the alarm goes, a relief team is a few minutes away.",
+        Objectives = new[] { "Take the data core from the main building", "Get everyone out by any of the ways in" },
+        WaysIn = new WayIn[] { new("A", "Front gate", "Short, lit, two sentries"), new("B", "Fence gap", "Dark, a long crawl"), new("C", "Rear wall", "Over the top, by the generator"), new("D", "Landing pad", "Open ground, nobody looks") },
+        Squad = new SquadMember[] { new("Reyes", "Leader", "Pulse carbine"), new("Kade", "Scout", "Compact SMG"), new("Ito", "Gunner", "Automatic rifle"), new("Voss", "Marksman", "Longrifle") },
+        Opposition = new[] { "Two sentries on the gate, one man in the tower", "A patrol of two along the fence", "Others inside; how many is not known" },
+        Plan = new PlanMap(new Rect2(-48, -34, 96, 66), new PlanShape[]
+        {
+            new(PlanKind.Road, new Vector2[] { new(-6, 32), new(2, 32), new(3, 6), new(-3, 6) }),
+            new(PlanKind.Pad, Circle(new Vector2(30, -14), 9), true, "Pad"),
+            new(PlanKind.Fence, new Vector2[] { new(-8, 12), new(-34, 12), new(-34, -2), }, false), new(PlanKind.Fence, new Vector2[] { new(-34, -7), new(-34, -26), new(-14, -26) }, false),
+            new(PlanKind.Wall, new Vector2[] { new(-14, -26), new(16, -26), new(16, -25), new(-14, -25) }), new(PlanKind.Fence, new Vector2[] { new(16, -26), new(18, -26), new(18, 12), new(4, 12) }, false),
+            new(PlanKind.Building, new Vector2[] { new(-6, -20), new(11, -20), new(11, -7), new(3, -7), new(3, -4), new(-6, -4) }, true, "Main"), new(PlanKind.Room, new Vector2[] { new(3, -20), new(3, -7) }, false),
+            new(PlanKind.Building, new Vector2[] { new(-28, -20), new(-15, -20), new(-15, -11), new(-28, -11) }, true, "Barracks"),
+            new(PlanKind.Building, new Vector2[] { new(-12, 6), new(-7, 6), new(-7, 11), new(-12, 11) }, true, "Gate"), new(PlanKind.Building, new Vector2[] { new(11, 4), new(15, 4), new(15, 8), new(11, 8) }, true, "Tower"),
+            new(PlanKind.Building, new Vector2[] { new(12, -23), new(16, -23), new(16, -19), new(12, -19) }, true, "Power"), new(PlanKind.Prop, new Vector2[] { new(-24, 0), new(-18, 0), new(-18, 2.4f), new(-24, 2.4f) }), new(PlanKind.Prop, new Vector2[] { new(-22, 4), new(-16, 5), new(-16.4f, 7.4f), new(-22.4f, 6.4f) }),
+        }, new PlanMark[]
+        {
+            new(PlanMarkKind.WayIn, new Vector2(-1, 12), "A"), new(PlanMarkKind.WayIn, new Vector2(-34, -4.5f), "B"), new(PlanMarkKind.WayIn, new Vector2(2, -25.5f), "C"), new(PlanMarkKind.WayIn, new Vector2(20, -8), "D"),
+            new(PlanMarkKind.Objective, new Vector2(7, -15), "Core"), new(PlanMarkKind.Start, new Vector2(-14, 27), "You start here"), new(PlanMarkKind.Enemy, new Vector2(-4.5f, 10), ""), new(PlanMarkKind.Enemy, new Vector2(5, 9), ""), new(PlanMarkKind.Enemy, new Vector2(13, 6), ""),
+        }),
+    };
+
+    private static Vector2[] Circle(Vector2 at, float radius) => Enumerable.Range(0, 32).Select(i => at + Vector2.Right.Rotated(i * Mathf.Tau / 32) * radius).ToArray();
+
+    private static DebriefView Won() => new()
+    {
+        Outcome = Outcome.Won, Verdict = "Core taken", Summary = "In by the fence gap, out by the pad. The alarm went in round 6 and the relief came to an empty yard.",
+        Statistics = new Statistic[] { new("Rounds", "9"), new("Enemies down", "6 of 11"), new("Rounds unseen", "5"), new("Hits", "14 of 23"), new("Alarm", "Round 6") },
+        Squad = new DebriefSoldier[] { new("Reyes", "Leader", true, 38, 70, 7, 4, 2), new("Kade", "Scout", true, 60, 60, 4, 3, 1), new("Ito", "Gunner", true, 21, 80, 9, 4, 1), new("Voss", "Marksman", true, 60, 60, 3, 3, 2) },
+    };
+
+    private static DebriefView Lost() => new()
+    {
+        Outcome = Outcome.Lost, Verdict = "Nobody came back", Summary = "The gate held. Two went down in the open before the rest reached cover.",
+        Statistics = new Statistic[] { new("Rounds", "7"), new("Enemies down", "3"), new("Rounds unseen", "1"), new("Hits", "8 of 21"), new("Alarm", "Round 2") },
+        Squad = new DebriefSoldier[] { new("Reyes", "Leader", false, 0, 70, 7, 2, 1), new("Kade", "Scout", false, 0, 60, 4, 1, 0), new("Ito", "Gunner", false, 0, 80, 9, 4, 2), new("Voss", "Marksman", false, 0, 60, 1, 1, 0) },
+    };
+
+    // ---- The backdrop: enough of a place at dusk for tags to have something to hang on and glass something to blur
+
+    private void Box(Vector3 middle, Vector3 size, Color colour, float turn = 0, float glow = 0)
+    {
+        var look = new StandardMaterial3D { AlbedoColor = colour, Roughness = 0.85f };
+        if (glow > 0) { look.EmissionEnabled = true; look.Emission = colour; look.EmissionEnergyMultiplier = glow; }
+        AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size, Material = look }, Position = middle, RotationDegrees = new Vector3(0, turn, 0) });
+    }
+
+    private void Lamp(Vector3 at, Color colour, float range)
+    {
+        Box(at, new Vector3(0.35f, 0.12f, 0.35f), colour, 0, 5);
+        Box(new Vector3(at.X, at.Y / 2, at.Z), new Vector3(0.1f, at.Y, 0.1f), new Color(0.15f, 0.16f, 0.17f));
+        AddChild(new OmniLight3D { Position = at + Vector3.Down * 0.4f, LightColor = colour, OmniRange = range, LightEnergy = 3.2f, ShadowEnabled = true });
+    }
+
+    private void BuildPlace()
+    {
+        AddChild(new WorldEnvironment
+        {
+            Environment = new Godot.Environment
+            {
+                BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(0.36f, 0.27f, 0.29f), AmbientLightSource = Godot.Environment.AmbientSource.Color,
+                AmbientLightColor = new Color(0.42f, 0.5f, 0.68f), AmbientLightEnergy = 0.55f, TonemapMode = Godot.Environment.ToneMapper.Aces, SsaoEnabled = true,
+                FogEnabled = true, FogLightColor = new Color(0.42f, 0.33f, 0.34f), FogDensity = 0.007f,
+            },
+        });
+        AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-16, -62, 0), LightColor = new Color(1f, 0.66f, 0.42f), LightEnergy = 1.7f, ShadowEnabled = true });
+
+        var concrete = new Color(0.4f, 0.4f, 0.39f);
+        Box(new Vector3(0, -0.5f, -10), new Vector3(160, 1, 160), new Color(0.27f, 0.25f, 0.2f));
+        Box(new Vector3(-0.5f, 0.01f, 0), new Vector3(7, 0.02f, 60), new Color(0.23f, 0.23f, 0.235f));
+        Box(new Vector3(4, 2.4f, -17), new Vector3(16, 4.8f, 9), concrete);
+        Box(new Vector3(4, 5f, -17), new Vector3(16.8f, 0.4f, 9.8f), new Color(0.24f, 0.26f, 0.28f));
+        Box(new Vector3(8, 5.9f, -18), new Vector3(4, 1.4f, 3), new Color(0.3f, 0.32f, 0.33f));
+        Box(new Vector3(4, 1.3f, -12.46f), new Vector3(1.8f, 2.6f, 0.1f), new Color(0.9f, 0.7f, 0.4f), 0, 1.3f);
+        for (var i = 0; i < 4; i++) Box(new Vector3(-2.4f + i * 4.2f, 3.3f, -12.46f), new Vector3(1.6f, 0.7f, 0.1f), new Color(0.95f, 0.8f, 0.55f), 0, 1.6f);
+        Box(new Vector3(-17, 1.8f, -14), new Vector3(11, 3.6f, 7), new Color(0.35f, 0.37f, 0.34f), 12);
+        Box(new Vector3(-5.4f, 1.4f, -3), new Vector3(3, 2.8f, 3), concrete);
+        Box(new Vector3(-9.6f, 0.55f, -2), new Vector3(5, 1.1f, 0.4f), concrete); Box(new Vector3(5.5f, 0.55f, -2.4f), new Vector3(5, 1.1f, 0.4f), concrete, 8);
+        // the tower
+        foreach (var (x, z) in new[] { (12f, -5f), (14.4f, -5f), (12f, -7.4f), (14.4f, -7.4f) }) Box(new Vector3(x, 3, z), new Vector3(0.25f, 6, 0.25f), new Color(0.22f, 0.24f, 0.25f));
+        Box(new Vector3(13.2f, 6.1f, -6.2f), new Vector3(3.2f, 0.25f, 3.2f), new Color(0.25f, 0.27f, 0.28f)); Box(new Vector3(13.2f, 6.7f, -4.7f), new Vector3(3.2f, 1f, 0.12f), new Color(0.25f, 0.27f, 0.28f));
+        Box(new Vector3(-0.8f, 0.7f, -6), new Vector3(2.6f, 1.4f, 1.3f), new Color(0.36f, 0.33f, 0.22f), 20); Box(new Vector3(9, 0.6f, 1), new Vector3(1.2f, 1.2f, 1.2f), new Color(0.3f, 0.26f, 0.17f), 32);
+        Box(new Vector3(-3.4f, 0.5f, 4.4f), new Vector3(3, 1f, 0.7f), new Color(0.42f, 0.38f, 0.28f), -8); Box(new Vector3(5.8f, 0.5f, 6), new Vector3(2.4f, 1f, 0.8f), new Color(0.42f, 0.38f, 0.28f), 14);
+        for (var i = 0; i < 9; i++) if (i != 4) Box(new Vector3(-34 + i * 8.3f, 1.2f, -1.6f), new Vector3(8.2f, 0.06f, 0.06f), new Color(0.3f, 0.32f, 0.33f));
+        for (var i = 0; i < 18; i++) if (i is not (8 or 9)) Box(new Vector3(-38 + i * 4.15f, 1.1f, -1.6f), new Vector3(0.09f, 2.2f, 0.09f), new Color(0.3f, 0.32f, 0.33f));
+        Lamp(new Vector3(-3.2f, 4.6f, -1.2f), new Color(1f, 0.8f, 0.52f), 13); Lamp(new Vector3(-10, 4.6f, -10), new Color(1f, 0.8f, 0.52f), 13); Lamp(new Vector3(13.6f, 4.6f, -12), new Color(0.75f, 0.88f, 1f), 13);
+
+        _camera = new Camera3D { Position = new Vector3(-3.5f, 14.5f, 19.5f), Fov = 45, Current = true, Far = 300 };
+        AddChild(_camera);
+        _camera.LookAt(new Vector3(0.2f, 0.5f, -5.6f), Vector3.Up);
+    }
+
+    private void Man(string id, Vector3 at, bool theirs, bool low = false)
+    {
+        var tall = low ? 1.25f : 1.8f;
+        var cloth = theirs ? new Color(0.33f, 0.27f, 0.24f) : new Color(0.2f, 0.26f, 0.29f);
+        void Part(Mesh mesh, Vector3 offset, Color colour) { ((PrimitiveMesh)mesh).Material = new StandardMaterial3D { AlbedoColor = colour, Roughness = 0.8f }; AddChild(new MeshInstance3D { Mesh = mesh, Position = at + offset }); }
+        Part(new CapsuleMesh { Radius = 0.24f, Height = tall - 0.28f }, new Vector3(0, (tall - 0.28f) / 2, 0), cloth);
+        Part(new SphereMesh { Radius = 0.14f, Height = 0.29f }, new Vector3(0, tall - 0.15f, 0), cloth.Lightened(0.15f));
+        Part(new BoxMesh { Size = new Vector3(0.07f, 0.1f, 0.8f) }, new Vector3(0.2f, tall * 0.7f, theirs ? 0.35f : -0.35f), new Color(0.1f, 0.1f, 0.1f));
+        _heads[id] = at + new Vector3(0, tall, 0);
+    }
+
+    private void BuildPeople()
+    {
+        Man("reyes", new Vector3(-3.2f, 0, 5.4f), false, true); Man("ito", new Vector3(5.6f, 0, 7.1f), false, true); Man("kade", new Vector3(-11.5f, 0, 4.2f), false, true); Man("voss", new Vector3(1.6f, 0, 10.2f), false);
+        Man("gate1", new Vector3(-7.4f, 0, -5.2f), true); Man("gate2", new Vector3(5f, 0, -3.8f), true); Man("tower", new Vector3(13.2f, 6.2f, -6f), true); Man("shape", new Vector3(-13.6f, 0, -8.8f), true);
+        Man("r1", new Vector3(-1.4f, 0, -7.6f), true); Man("r2", new Vector3(3.4f, 0, -5.2f), true); Man("officer", new Vector3(1.8f, 0, -10.8f), true); Man("gunner", new Vector3(8.4f, 0, -7.6f), true);
+        Man("p1", new Vector3(-17.4f, 0, -4.2f), true); Man("p2", new Vector3(-18.8f, 0, -5.2f), true);
+    }
+}
