@@ -31,36 +31,43 @@ internal static class Actions
             .Key(2.45f, null);
     }
 
+    /// <summary>The right boot goes back, he winds up over it, strides at the target with the left and throws over the top with his whole body.</summary>
     public static Clip Throw(Vector3 toward, float strength)
     {
         Edit low = (ref Pose p) => { p.Aiming = 0; p.Hold(new(-0.04f, -0.34f, -0.24f), 58, -14, 0); p.Head = new(-4, 0, 0); };
+        Vector3 back = new(0.17f, -48, 0.20f), ahead = new(-0.12f, 2, -0.50f), home = new(-0.145f, 6, -0.18f);
         return new Clip()
             .Key(0.30f, (ref Pose p) => { low(ref p); p.Right(new(0.20f, -0.48f, -0.10f), new(-0.2f, -0.9f, -0.3f), Left); p.Chest = new(8, 0, 0); })
+            .On(0.32f, s => s.Brace = (home, back, 0))
             .Key(0.72f, (ref Pose p) =>
             {
-                low(ref p); p.Chest = new(-9, -46, 8); p.Hip = new(-3, -30, 4); p.Head = new(-6, 0, 0);
-                p.Right(new(0.36f, 0.16f, 0.26f), new(0.1f, 0.7f, 0.7f), new(0, 0.6f, -0.6f)); p.RightElbow = new(0.8f, -0.4f, 0.5f);
-                p.Pelvis += new Vector3(0.03f, -0.03f, 0.05f);
+                low(ref p); p.Chest = new(-16, -58, 12); p.Hip = new(-5, -40, 6); p.Head = new(-4, 6, 0);
+                p.Right(new(0.40f, 0.14f, 0.30f), new(0.1f, 0.7f, 0.7f), new(0, 0.6f, -0.6f)); p.RightElbow = new(0.8f, -0.4f, 0.5f);
+                p.Pelvis += new Vector3(0.05f, -0.07f, 0.15f);
             })
-            .Key(0.84f, (ref Pose p) =>
+            .On(0.64f, s => s.Brace = (ahead, back, 0))
+            .Key(0.86f, (ref Pose p) =>
             {
-                low(ref p); p.Chest = new(0, -14, 4); p.Hip = new(3, -6, 0);
-                p.Right(new(0.32f, 0.44f, -0.04f), new(0, 0.95f, 0.2f), Fore); p.RightElbow = new(0.8f, 0.3f, -0.4f);
+                low(ref p); p.Chest = new(-6, -22, 6); p.Hip = new(3, -8, 0);
+                p.Right(new(0.34f, 0.44f, 0.02f), new(0, 0.95f, 0.2f), Fore); p.RightElbow = new(0.8f, 0.3f, -0.4f);
+                p.Pelvis += new Vector3(0.01f, -0.08f, -0.06f);
             }, Clip.Way.In)
-            .Key(0.92f, (ref Pose p) =>
+            .Key(0.94f, (ref Pose p) =>
             {
-                low(ref p); p.Chest = new(12, 10, 0); p.Hip = new(6, 6, 0);
-                p.Right(new(0.20f, 0.34f, -0.42f), new(-0.1f, 0.6f, -0.8f), new(0, -0.6f, -0.6f)); p.RightOpen = 0.8f; p.RightElbow = new(0.8f, -0.2f, 0);
+                low(ref p); p.Chest = new(14, 12, 0); p.Hip = new(8, 10, 0);
+                p.Right(new(0.20f, 0.36f, -0.46f), new(-0.1f, 0.6f, -0.8f), new(0, -0.6f, -0.6f)); p.RightOpen = 0.8f; p.RightElbow = new(0.8f, -0.2f, 0);
+                p.Pelvis += new Vector3(-0.01f, -0.10f, -0.18f);
             }, Clip.Way.Straight)
-            .On(0.90f, s => s.LetGo(toward, strength))
-            .Key(1.12f, (ref Pose p) =>
+            .On(0.92f, s => { s.LetGo(toward, strength); s.Brace = (ahead, back, 34); })
+            .Key(1.16f, (ref Pose p) =>
             {
-                low(ref p); p.Chest = new(26, 26, -4); p.Hip = new(10, 14, 0); p.Head = new(6, 0, 0);
-                p.Right(new(-0.02f, -0.24f, -0.46f), new(-0.4f, -0.5f, -0.8f), new(-0.2f, -0.8f, 0.4f)); p.RightOpen = 0.8f;
-                p.Pelvis += new Vector3(-0.02f, -0.05f, -0.07f);
+                low(ref p); p.Chest = new(36, 34, -6); p.Hip = new(15, 20, 0); p.Head = new(2, -8, 0);
+                p.Right(new(-0.06f, -0.26f, -0.48f), new(-0.4f, -0.5f, -0.8f), new(-0.2f, -0.8f, 0.4f)); p.RightOpen = 0.8f;
+                p.Pelvis += new Vector3(-0.03f, -0.13f, -0.27f);
             }, Clip.Way.Out)
-            .Key(1.32f, (ref Pose p) => { low(ref p); p.Chest = new(20, 16, -2); p.Right(new(0.02f, -0.34f, -0.36f), new(-0.4f, -0.5f, -0.8f), new(-0.2f, -0.8f, 0.4f)); })
-            .Key(1.75f, null);
+            .Key(1.40f, (ref Pose p) => { low(ref p); p.Chest = new(22, 16, -2); p.Hip = new(8, 8, 0); p.Pelvis += new Vector3(0, -0.08f, -0.16f); p.Right(new(0.02f, -0.34f, -0.36f), new(-0.4f, -0.5f, -0.8f), new(-0.2f, -0.8f, 0.4f)); })
+            .On(1.42f, s => s.Brace = null)
+            .Key(1.90f, null);
     }
 
     public static Clip Radio()

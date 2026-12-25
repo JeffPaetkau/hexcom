@@ -46,6 +46,7 @@ internal sealed class SoldierBody
             m.SetInstanceShaderParameter("rim_power", ours ? 0.12f : 0.24f);
             m.SetInstanceShaderParameter("lift", ours ? 0.14f : 0.0f);
         }
+        _gun.SetInstanceShaderParameter("stout", 0.011f);
     }
 
     private float Glow => _look.Faction == Faction.Squad ? 1.9f : 2.0f;

@@ -150,7 +150,9 @@ def our_helmet(kind):
         q = p - HEAD; return step(-q[:, 2] - .052) * within(q[:, 1], -.080, .012) * step(.118 - np.abs(q[:, 0])) * 1.
 
     def accent(p, n):
-        q = p - HEAD; return within(np.abs(q[:, 0]), -.01, .030) * step(q[:, 1] - .045) * within(q[:, 2], -.2, .2)
+        q = p - HEAD
+        if kind == "scout": return step(q[:, 1] - .050) * 1.                      # his whole crown: seen from above it is what tells him from the others
+        return within(np.abs(q[:, 0]), -.01, .030) * step(q[:, 1] - .045) * within(q[:, 2], -.2, .2)
     return Piece(f, HEAD - .22, HEAD + .20, coat(GREY, light=light, dark=dark, accent=accent, **OURS), {"Head": 1}, 1500, .0035)
 
 
@@ -290,6 +292,7 @@ def their_helmet(kind):
         q = p - HEAD; x = np.abs(q[:, 0]); y, z = q[:, 1], q[:, 2]
         m = within(x, -.01, .040) * step(y - .042)
         if kind == "officer": m = step(y - .042) * 1.
+        if kind == "watch": m = np.maximum(m, within(z, -.022, .040) * step(y - .042))
         return m
     top = .24 if kind == "officer" else .28 if kind == "watch" else .19
     return Piece(f, HEAD - V(.17, .20, .22), HEAD + V(.17, top, .22), coat(IRON, rough=.52, metal=.18, light=light, accent=accent, wear=(.29, .285, .28)), {"Head": 1}, 1700, .0035)
@@ -415,7 +418,7 @@ def enemy():
     for s in (1, -1):
         k = side(s)
         out["cap" + k] = pauldron(s, (.118, .114, .086), .018, .014, lines((.030, .082)), dark_paint, 700, tiers=2, lamp=True)
-        out["bigcap" + k] = pauldron(s, (.160, .156, .110), .026, .006, lines((.012, .034), (.050, .100)), dark_paint, 950, tiers=2, lamp=True)
+        out["bigcap" + k] = pauldron(s, (.160, .156, .110), .026, .006, lines((-.3, .034), (.050, .100)), dark_paint, 950, tiers=2, lamp=True)
         out["forearm" + k] = forearm(s)
         out["thigh" + k] = guard("ThighR", "ShinR", s, .24, .72, .008, 1.70, {"Thigh" + k: 1}, 420, mark=(.52, .64))
         out["shin" + k] = guard("ShinR", "FootR", s, .20, .78, .007, 1.75, {"Shin" + k: 1}, 420)
