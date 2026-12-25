@@ -132,6 +132,90 @@ public class OutpostTests
         Assert.False(reached(Outpost.Places.Single(p => p.Kind == PlaceKind.Objective).At));
     }
 
+    /// <summary>Where each lot of starts is making for.</summary>
+    private static readonly Dictionary<string, Point[]> WaysIn = new()
+    {
+        ["gate"] = new Point[] { new(4.75, 26) },
+        ["gap"] = new Point[] { new(-31.2, -10.9) },
+        ["rear"] = new Point[] { new(-6, -32.2) },
+        ["pad"] = new Point[] { new(47.2, 3.6), new(50.2, -7.7) },
+    };
+
+    [Fact]
+    public void Each_way_in_has_four_starts_and_the_squad_may_leave_by_three_corners()
+    {
+        var starts = Outpost.Places.Where(p => p.Kind == PlaceKind.Start).ToList();
+        Assert.Equal(WaysIn.Keys.OrderBy(k => k), starts.Select(p => p.Group!).Distinct().OrderBy(k => k));
+        foreach (var four in starts.GroupBy(p => p.Group))
+        {
+            Assert.Equal(4, four.Count());
+            foreach (var a in four) foreach (var b in four) Assert.True(a == b || a.At.DistanceTo(b.At) > 1.5, $"{a.Id} stands on {b.Id}");
+        }
+
+        var exits = Outpost.Places.Where(p => p.Kind == PlaceKind.Exit).ToList();
+        Assert.Equal(3, exits.Count);
+        Assert.Contains(exits, e => e.At.X > 40);
+    }
+
+    [Fact]
+    public void Nobody_on_post_can_see_any_start()
+    {
+        foreach (var post in Outpost.Places.Where(p => p.Kind == PlaceKind.Post))
+        {
+            var eye = Outpost.Ground.Height(post.At.X, post.At.Z) + 1.65 + (post.Id == "post-tower" ? Outpost.Decks.Single().Height : 0);
+            foreach (var start in Outpost.Places.Where(p => p.Kind == PlaceKind.Start))
+                Assert.False(Spots((post.At.X, eye, post.At.Z), start.At, 1.25), $"{post.Id} sees {start.Id}");
+        }
+    }
+
+    [Theory]
+    [InlineData(7)]
+    [InlineData(9)]
+    [InlineData(6)]
+    [InlineData(1)]
+    [InlineData(8)]
+    [InlineData(10)]
+    public void The_patrol_sees_no_start_in_its_first_three_rounds(int stop)
+    {
+        // It strolls thirteen metres a round; the six stops are where it is on the six nights.
+        var round = Outpost.Places.Where(p => p.Kind == PlaceKind.Patrol).Select(p => p.At).ToList();
+        var left = 39.0;
+        for (var i = stop - 1; left > 0; i++)
+        {
+            Point a = round[i % round.Count], b = round[(i + 1) % round.Count];
+            var leg = a.DistanceTo(b);
+            for (var d = 0.0; d <= Math.Min(leg, left); d += 1)
+            {
+                Point at = new(a.X + (b.X - a.X) * d / leg, a.Z + (b.Z - a.Z) * d / leg);
+                foreach (var start in Outpost.Places.Where(p => p.Kind == PlaceKind.Start))
+                    Assert.False(Spots((at.X, Outpost.Ground.Height(at.X, at.Z) + 1.65, at.Z), start.At, 1.25), $"{start.Id} is seen from {at}");
+            }
+            left -= leg;
+        }
+    }
+
+    [Fact]
+    public void Each_start_reaches_its_way_in_within_a_turn_and_a_half()
+    {
+        // A turn is a hundred points and a metre of open ground five; what the slopes add is allowed for in the limit.
+        foreach (var (way, ends) in WaysIn)
+        {
+            var far = ends.Select(e => Distances(e)).ToList();
+            foreach (var start in Outpost.Places.Where(p => p.Kind == PlaceKind.Start && p.Group == way))
+                Assert.InRange(far.Min(f => f(start.At)), 20, 29);
+        }
+    }
+
+    [Fact]
+    public void The_relief_comes_from_the_south_and_needs_a_turn_and_a_half_to_the_yard()
+    {
+        var relief = Outpost.Places.Single(p => p.Kind == PlaceKind.Relief).At;
+        Assert.True(relief.Z > 40);
+        var toYard = Distances(new Point(4.6, 20.5))(relief);
+        Assert.InRange(toYard, 27, 33);
+        Assert.True(Distances(new Point(47.2, 3.6))(relief) > toYard + 10);
+    }
+
     [Fact]
     public void The_tower_watches_the_gate_and_is_blind_to_the_gap_and_the_rear()
     {
@@ -225,7 +309,61 @@ public class OutpostTests
 
         if (Outpost.Walls.Any(w => w.Matter is Matter.Solid or Matter.Light && !(w.Id.StartsWith("tower") ) && Stops(w.A, w.B, w.Foot, w.Top))) return false;
         if (Outpost.Doors.Any(d => !d.Open && Stops(d.A, d.B, 0, d.Height))) return false;
-        return !Outpost.Props.Any(p => Enumerable.Range(0, 4).Any(i => Stops(Box(p)[i], Box(p)[(i + 1) % 4], 0, p.Height)));
+        return !Outpost.Props.Any(p =>
+        {
+            var on = Outpost.Ground.Height(p.Centre.X, p.Centre.Z);         // out in the country a boulder stands on a slope, not at nought
+            return Enumerable.Range(0, 4).Any(i => Stops(Box(p)[i], Box(p)[(i + 1) % 4], on, on + p.Height));
+        });
+    }
+
+    /// <summary>As <see cref="Sees"/>, with the lie of the land in the way as well.</summary>
+    private static bool Spots((double X, double Y, double Z) eye, Point at, double height)
+    {
+        if (!Sees(eye, at, height)) return false;
+        double top = Outpost.Ground.Height(at.X, at.Z) + height, far = at.DistanceTo(new Point(eye.X, eye.Z));
+        for (var d = 0.5; d < far; d += 0.5)
+            if (Outpost.Ground.Height(eye.X + (at.X - eye.X) * d / far, eye.Z + (at.Z - eye.Z) * d / far) > eye.Y + (top - eye.Y) * d / far) return false;
+        return true;
+    }
+
+    /// <summary>How far it is to walk from anywhere to one place, on the flat, round what is in the way.</summary>
+    private static Func<Point, double> Distances(Point from)
+    {
+        const double cell = 0.5;
+        var clear = Walk(Outpost, Array.Empty<(Point, Point)>());
+        var best = new Dictionary<(int, int), double>();
+        var queue = new PriorityQueue<(int I, int J), double>();
+        (int, int) Of(Point p) => ((int)Math.Round(p.X / cell), (int)Math.Round(p.Z / cell));
+        bool Free(int i, int j)
+        {
+            Point p = new(i * cell, j * cell);
+            return p.X > Outpost.SouthWest.X + 0.3 && p.X < Outpost.NorthEast.X - 0.3 && p.Z > Outpost.NorthEast.Z + 0.3 && p.Z < Outpost.SouthWest.Z - 0.3 && clear(p);
+        }
+        best[Of(from)] = 0;
+        queue.Enqueue(Of(from), 0);
+        while (queue.TryDequeue(out var c, out var d))
+        {
+            if (d > best[c]) continue;
+            for (var i = -2; i <= 2; i++)
+            for (var j = -2; j <= 2; j++)
+            {
+                var next = (c.I + i, c.J + j);
+                var far = d + cell * Math.Sqrt(i * i + j * j);
+                if ((i, j) == (0, 0) || best.TryGetValue(next, out var old) && old <= far || !Free(next.Item1, next.Item2) || !Free(c.I + i / 2, c.J + j / 2)) continue;
+                best[next] = far;
+                queue.Enqueue(next, far);
+            }
+        }
+        // From whichever corners of the grid are free beside him: the nearest may be just inside a rock's margin.
+        return p =>
+        {
+            var (i, j) = Of(p);
+            var near = double.PositiveInfinity;
+            for (var a = i - 1; a <= i + 1; a++)
+            for (var b = j - 1; b <= j + 1; b++)
+                if (best.TryGetValue((a, b), out var d)) near = Math.Min(near, d + p.DistanceTo(new Point(a * cell, b * cell)));
+            return near;
+        };
     }
 
     /// <summary>Everywhere a man half a metre across can walk from the start, through doors but over nothing unless he may vault.</summary>
