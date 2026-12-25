@@ -316,7 +316,7 @@ public partial class Effects : Node3D
         _glows.Take().Begin(at + up * 1.4f, new Color(1f, 0.62f, 0.30f), 16f * size, 16f * size, 0.55f, 2.4f, shadows: true);
 
         Presets.Blast(size, (spray, way) => Spray(spray, low, way, ground: ground));
-        _stains.Add(Stains.Kind.Scorch, at, up, blast * 0.55f, _dice);
+        _stains.Add(Stains.Kind.Scorch, at, up, blast * 1.15f, _dice);
         Jolt(0.55f * size);
         Punch(0.045f);
         return Until(0.05f);
