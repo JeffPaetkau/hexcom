@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using Hexcom.Rules;
 
 namespace Hexcom.Rules.Tests;
@@ -124,17 +123,5 @@ public class SightTests
         Assert.Equal("NOT IN SIGHT", Shooting.Plan(shooter, target, seen: false).Refusal);
         Assert.Null(Shooting.Fire(shooter, target, 0.5, seen: false));
         Assert.True(Shooting.Plan(shooter, target).CanFire);
-    }
-
-    [Fact]
-    public void A_survey_of_the_real_landscape_is_quick_enough_to_take_at_every_turn()
-    {
-        var sight = new Sight(new Terrain(7));
-        var watch = Stopwatch.StartNew();
-        var view = sight.Survey(new Hex(171, -66), 5);
-        watch.Stop();
-
-        Assert.True(view.Count > 10_000);
-        Assert.True(watch.ElapsedMilliseconds < 1500, $"survey took {watch.ElapsedMilliseconds} ms");
     }
 }

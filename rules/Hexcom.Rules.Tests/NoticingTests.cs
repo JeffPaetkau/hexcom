@@ -121,7 +121,7 @@ public class NoticingTests
             while (battle.Active!.Side == Side.Hostile) battle.Commit(new EndTurnOrder());
             var shot = battle.Commit(new FireOrder(1, "Standard"));
             Assert.True(shot.Allowed, shot.Refusal);
-            battle.AnswerSuggested();
+            while (battle.Window is { } w) battle.Answer(1, w.Offers[0].Options.Single(o => o.Action == ReactionAction.Hold));
 
             var far = battle.View(Side.Hostile).ContactsOf(2);
             if (!wakes) Assert.Empty(far);
