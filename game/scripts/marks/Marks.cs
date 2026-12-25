@@ -38,11 +38,16 @@ public partial class Marks : Node3D
     private float _reveal = 1f;
     private Task<ReachField?>? _building;
 
+    // For pictures: --reach a, b or c after the -- wins over whatever the settings say.
+    private static readonly ReachStyle? Asked = Array.IndexOf(OS.GetCmdlineUserArgs(), "--reach") is var at and >= 0 && at + 1 < OS.GetCmdlineUserArgs().Length
+        ? OS.GetCmdlineUserArgs()[at + 1].ToLowerInvariant() switch { "a" => ReachStyle.Edge, "b" => ReachStyle.Contours, "c" => ReachStyle.Pool, _ => null }
+        : null;
+
     /// <summary>How the reach is drawn. May be changed while it is shown.</summary>
     public ReachStyle Style
     {
         get => _style;
-        set { _style = value; _reach?.Set("style", (int)value); }
+        set { _style = Asked ?? value; _reach?.Set("style", (int)_style); }
     }
 
     /// <summary>Multiplies the light of every mark, for scenes much brighter or darker than dusk.</summary>
@@ -399,7 +404,7 @@ public partial class Marks : Node3D
     private static void Cover(Projector mark, Rect2 area, float lowest, float highest)
     {
         var centre = area.GetCenter();
-        mark.Cover(new Vector3(centre.X, (lowest + highest) / 2f, centre.Y), new Vector3(area.Size.X, highest - lowest + 1.2f, area.Size.Y));
+        mark.Cover(new Vector3(centre.X, (lowest + highest) / 2f, centre.Y), new Vector3(area.Size.X, highest - lowest + 4f, area.Size.Y));
     }
 
     private static void Round(Projector mark, Kind kind, Vector3 at, float radius, Color tint, float half, float up = 0.45f)
