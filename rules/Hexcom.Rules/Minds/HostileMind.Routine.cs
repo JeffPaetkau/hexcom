@@ -13,7 +13,7 @@ public sealed partial class HostileMind
     private Act Routine(SideView view, Soldier me, Head head)
     {
         if (head.Route.Count > 0) return Patrol(view, me, head);
-        return me.Role switch
+        return _heads[me.Id].Duty switch
         {
             Role.Trooper => OffDuty(view, me, head),
             Role.Officer => Rounds(view, me, head),
@@ -169,7 +169,7 @@ public sealed partial class HostileMind
             if (head.Pause-- > 0) return Face(view, me, Bearing.Wrap(head.HomeFacing + head.Luck.Next(-50, 50)), Activity.Idle, "at his desk");
 
             // Off to look in on one of the nearer posts.
-            var visit = Mates(view, me).Where(m => m.Role is Role.Sentry && (_lay.Walk(me.Hex, _heads[m.Id].Home) ?? 999) < 32).OrderBy(_ => head.Luck.Next()).FirstOrDefault();
+            var visit = Mates(view, me).Where(m => _heads[m.Id].Duty is Role.Sentry && (_lay.Walk(me.Hex, _heads[m.Id].Home) ?? 999) < 32).OrderBy(_ => head.Luck.Next()).FirstOrDefault();
             if (visit is null) return End(Activity.Idle, "at his desk");
             head.Partner = visit.Id;
         }

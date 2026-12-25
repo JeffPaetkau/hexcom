@@ -146,8 +146,10 @@ internal sealed class Fighter
             places = places.OrderByDescending(p => p.Hex == me.Hex ? 1e9 : p.Guess).Take(MostPlaces).ToList();
 
         Intent? best = null;
+        var likely = new List<Intent>();
         foreach (var (hex, cost, _) in places)
         {
+            best = null;
             var task = Task(want, hex);
             var crowd = 0.0;
             foreach (var m in mates)
@@ -186,9 +188,40 @@ internal sealed class Fighter
                         best = new Intent(hex, end, me.Stance, now.Target, now.Mode, true, score, now.Worth, risk, task);
                 }
             }
+            if (best is not null) likely.Add(best);
+        }
+
+        // What it costs to get there: the best few again, with somebody taking a shot at him on the way.
+        best = null;
+        foreach (var i in likely.OrderByDescending(i => i.Score).Take(8))
+        {
+            var after = i with { Score = i.Score - nerve * OnTheWay(view, me, i.End, threats) };
+            if (best is null || after.Score > best.Score) best = after;
         }
 
         return best ?? new Intent(me.Hex, me.Stance, me.Stance, null, "", false, 0, 0, 0, 0);
+    }
+
+    /// <summary>What crossing to a place might cost him: one shot from each who could follow him over the open part of it.</summary>
+    private double OnTheWay(SideView view, Soldier me, Hex to, IReadOnlyList<Threat> threats)
+    {
+        if (to == me.Hex || threats.Count == 0) return 0;
+        var way = Mover.Way(view, to, Gait.Walk);
+        var sum = 0.0;
+        foreach (var t in threats.Where(t => t.Fresh))
+        {
+            double worst = 0, open = 0;
+            for (var i = 1; i < way.Count - 1; i++)
+            {
+                if (_lay.Exposure(t.At, Stance.Standing, way[i], Stance.Standing) is not (> 0.3 and var seen)) continue;
+                open += _lay.Metres(way[i - 1], way[i]);
+                worst = Math.Max(worst, seen * Falloff(Armoury.GuardRifle, _lay.Metres(t.At, way[i])));
+            }
+
+            sum += t.Credence * worst * 8 * Math.Min(1, open / 6);
+        }
+
+        return sum;
     }
 
     /// <summary>
