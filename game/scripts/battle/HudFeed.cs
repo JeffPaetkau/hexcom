@@ -478,13 +478,42 @@ public sealed class HudFeed
         }
     }
 
+    private List<ReachCell> Cells(Soldier me, Reach reach) => reach.All.Select(r => new ReachCell(At(r.Hex), r.Cost, Survey.Band(me, r.BankAfter))).ToList();
+
+    /// <summary>
+    /// Draws everything an order needs once behind the briefing: the first time costs several frames, and the player's first turn is no
+    /// place for them. Only while the referee is idle; <see cref="Rehearsed"/> puts it away.
+    /// </summary>
+    public void Rehearse(Soldier me, Reach reach)
+    {
+        _ = Build(HudPhase.Orders);
+        _barriers = _survey.Barriers();
+        _barriersOf = _field.Version;
+        _marks.ShowReach(Cells(me, reach), _barriers, At(me.Hex));
+        var far = reach.All.OrderByDescending(r => r.Cost).First();
+        _marks.ShowPath(new List<PathStop> { new(At(me.Hex), ReachBand.Aimed), new(At(far.Hex), ReachBand.Snap) });
+        _marks.ShowGhost(At(far.Hex), 0f, true);
+        _marks.ShowCursor(At(far.Hex), CursorKind.Move);
+        _marks.ShowSightLines(new[] { new SightLine(Eye(me), At(far.Hex) + Vector3.Up, SightKind.Clear) });
+        _ = _survey.Fan(At(me.Hex), 0f, 90f);
+    }
+
+    public void Rehearsed()
+    {
+        _marks.HideReach();
+        _marks.HidePath();
+        _marks.HideGhost();
+        _marks.HideCursor();
+        _marks.HideSightLines();
+    }
+
     private void Moving(Soldier me)
     {
         if (_survey.Reach is { } reach && !ReferenceEquals(reach, _reachShown))
         {
             _reachShown = reach;
             if (_barriersOf != _field.Version) (_barriers, _barriersOf) = (_survey.Barriers(), _field.Version);
-            var cells = reach.All.Select(r => new ReachCell(At(r.Hex), r.Cost, Survey.Band(me, r.BankAfter))).ToList();
+            var cells = Cells(me, reach);
 
             // Where a friend stands cannot be walked to, and a hole in the light round his boots says nothing worth knowing.
             foreach (var friend in _stage.Own.Where(o => o.InPlay && o.Id != me.Id && !reach.Contains(o.Hex)))

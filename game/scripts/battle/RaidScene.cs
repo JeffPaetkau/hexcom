@@ -375,9 +375,17 @@ public partial class RaidScene : Node3D
             _ = _effects.Fire(gun, at + Vector3.Left * 3f, Enum.GetValues<Fx.Surface>().Select(s => new Landing(at + Vector3.Right * (int)s * 0.4f, s, Vector3.Up)).ToList());
         _ = _effects.Explode(at, 3f);
         _effects.BreakGlass(at, Vector3.Forward, 1f, 1f, Vector3.Forward);
+        // A scenario is already at an order, and has its own things on the ground.
+        var rehearsing = !_started && !_wanted && _asked.Scenario is null && !_referee.Busy;
+        if (rehearsing && _referee.View.Own.FirstOrDefault() is { } first) _feed.Rehearse(first, _referee.View.Reach(first, Gait.Crouched));
         for (var i = 0; i < 12; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (!IsInstanceValid(this)) return;
         _effects.Clear();
+        if (rehearsing && !_started) _feed.Rehearsed();
+
+        // What building the outpost left behind is cleared away now, and not in the middle of the first turn.
+        System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
+        if (!_started) GC.Collect();
 
         // Muting put out every loop and the music, so they start from here and not before.
         _sound.Muted = muted;

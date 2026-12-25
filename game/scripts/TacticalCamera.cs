@@ -371,7 +371,8 @@ public partial class TacticalCamera : Node3D
                     _orbiting = false;
                     if (!HoldsPointer) break;
                     Input.MouseMode = Input.MouseModeEnum.Visible;
-                    Input.WarpMouse(_orbitReturn);
+                    // The viewport's own, which knows how far the layout is stretched: Input's wants pixels of the window.
+                    GetViewport().WarpMouse(_orbitReturn);
                 }
                 break;
         }

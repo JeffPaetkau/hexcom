@@ -197,8 +197,10 @@ public sealed partial class HandTest : Node
         GD.Print($"hand: {(held ? "ok    " : "FAILED")} {what} {(held ? "" : detail)}");
     }
 
-    private async Task Picture() 
+    private async Task Picture()
     {
+        // Saving one takes a tenth of a second, which would be all that a measurement saw.
+        if (OS.GetCmdlineUserArgs().Contains("--measure")) return;
         await Frames(2);
         _pictures.Save(this, Path.Combine(_folder, $"hand-{_step:00}.png"), "");
     }
@@ -241,7 +243,9 @@ public sealed partial class HandTest : Node
 
     private async Task Move(Vector2 to)
     {
-        GetViewport().PushInput(new InputEventMouseMotion { Position = to, GlobalPosition = to, Relative = to - _at });
+        // In pixels of the window, as a real mouse is told: at any size but 1600 by 900 the layout is stretched.
+        var stretch = GetViewport().GetFinalTransform();
+        GetViewport().PushInput(new InputEventMouseMotion { Position = stretch * to, GlobalPosition = stretch * to, Relative = stretch.BasisXform(to - _at) });
         _at = to;
         _hud.PointAt(to);
         await Frames(3);
@@ -275,5 +279,5 @@ public sealed partial class HandTest : Node
     }
 
     private void Button(MouseButton button, bool down)
-        => GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = button, Pressed = down, Position = _at, GlobalPosition = _at });
+        => GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = button, Pressed = down, Position = GetViewport().GetFinalTransform() * _at, GlobalPosition = GetViewport().GetFinalTransform() * _at });
 }
