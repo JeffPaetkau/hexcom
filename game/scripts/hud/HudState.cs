@@ -297,7 +297,14 @@ public sealed record HexView
 
     /// <summary>What else the move would risk, a line each: seen on the way, too little left to react.</summary>
     public IReadOnlyList<string> Risks { get; init; } = Array.Empty<string>();
+
+    /// <summary>Who might see him, on the way or there, but only if something holds that the squad cannot know. Quieter than what is known, and not counted in <see cref="SeenBy"/>.</summary>
+    public IReadOnlyList<PerhapsSeen> Perhaps { get; init; } = Array.Empty<PerhapsSeen>();
 }
+
+/// <param name="Words">Who and on what condition: "Sentry, if he is looking this way", "Tower watch, if still there".</param>
+/// <param name="Id">His <see cref="EnemyTag.Id"/>, for a faint line to him. Null when he has no tag.</param>
+public sealed record PerhapsSeen(string Words, string? Id = null);
 
 public enum CoverGrade { None, Low, High }
 
