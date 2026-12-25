@@ -78,7 +78,7 @@ public class MissionTests
         battle.Commit(new EndTurnOrder());
         Assert.True(battle.Commit(new UseOrder()).Allowed);
         Assert.True(battle.Mission.AlarmRaised);
-        while (battle.Round < 4)
+        while (battle.Round < 1 + battle.Rules.Mission.ReliefAfter)
         {
             Assert.False(battle.Everyone[2].InPlay);
             battle.Commit(new EndTurnOrder());

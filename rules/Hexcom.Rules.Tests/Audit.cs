@@ -110,16 +110,16 @@ public sealed class Audit
 
     private bool NearOrInSight(Side side, Point place, double ears)
         => _battle.Everyone.Any(o => o.Side == side && _been[o.Id].Any(h =>
-            _battle.Field.Stand(h).Plan.DistanceTo(place) <= ears || Around(place).Any(p => _battle.Field.Sees(Body.Eye(_battle.Field.Stand(h), o.Stance), p) || _was.Sees(Body.Eye(_battle.Field.Stand(h), o.Stance), p))));
+            _battle.Field.Stand(h).Plan.DistanceTo(place) <= ears || _stood[o.Id].Any(a => Around(place).Any(p => _battle.Field.Sees(Body.Eye(_battle.Field.Stand(h), a), p) || _was.Sees(Body.Eye(_battle.Field.Stand(h), a), p)))));
 
     /// <summary>Points beside a door or a window, for it hides its own middle.</summary>
     private IEnumerable<Spot> Around(Point place)
     {
-        foreach (var r in new[] { 0.2, 0.45, 0.7, 1.6, 2.4 })
-        for (var a = 0; a < 24; a++)
-        foreach (var up in new[] { 0.6, 1.5 })
+        foreach (var r in new[] { 0.15, 0.3, 0.45, 0.6, 0.7, 1.6, 2.4 })
+        for (var a = 0; a < 48; a++)
+        foreach (var up in new[] { 0.6, 1.27, 1.44, 1.66 })
         {
-            double x = place.X + r * Math.Cos(a * Math.PI / 12), z = place.Z + r * Math.Sin(a * Math.PI / 12);
+            double x = place.X + r * Math.Cos(a * Math.PI / 24), z = place.Z + r * Math.Sin(a * Math.PI / 24);
             yield return new Spot(x, _battle.Field.GroundAt(x, z) + up, z);
         }
     }
@@ -214,7 +214,8 @@ public sealed class Audit
             var near = _been[c.Subject].Min(h => Away(h, c.Place));
             var came = c.How switch
             {
-                LearnedBy.Sight => Glimpsed(s, c.Subject) && near < 0.1,
+                // Two who bump into each other round a corner need not have had a line before they touched.
+                LearnedBy.Sight => near < 0.1 && (Glimpsed(s, c.Subject) || _been[s.Id].Any(h => Away(h, c.Place) < 2.2)),
                 LearnedBy.Sound => near <= c.Blur + 1.5 || fresh.Any(e => e is GrenadeBurst g && g.Centre.Plan.DistanceTo(_battle.Field.Stand(c.Place).Plan) <= c.Blur + 2),
                 LearnedBy.Flash => fresh.Any(e => e is ShotFired f && f.Shooter == c.Subject) && near <= c.Blur + 1.5,
                 LearnedBy.BeingShot => fresh.Any(e => e is ShotFired f && f.Shooter == c.Subject && f.Aimed == s.Id) && near <= c.Blur + 1.5,
