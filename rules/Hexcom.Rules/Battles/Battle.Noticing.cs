@@ -180,6 +180,7 @@ public sealed partial class Battle
         if (track.Certainty >= n.Alerted && !track.Startled)
         {
             track.Startled = true;
+            _startles[track.Observer] = _startles.GetValueOrDefault(track.Observer) + 1;
             _everyone[track.Subject].Record.TimesSpotted++;
             if (observer.Side == Side.Hostile) _firstSpotted ??= Round;
             _startled.Add((track.Observer, track.Subject));
