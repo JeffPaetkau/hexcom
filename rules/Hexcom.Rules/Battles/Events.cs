@@ -1,0 +1,164 @@
+using System;
+using System.Collections.Generic;
+using Hexcom.Rules.Grounds;
+
+namespace Hexcom.Rules.Battles;
+
+/// <summary>Which sides are entitled to know a thing.</summary>
+[Flags]
+public enum Sides
+{
+    None = 0,
+    Player = 1,
+    Hostile = 2,
+    Both = 3,
+}
+
+public static class SidesOf
+{
+    public static Sides Flag(this Side side) => side == Side.Player ? Sides.Player : Sides.Hostile;
+
+    public static Side Other(this Side side) => side == Side.Player ? Side.Hostile : Side.Player;
+
+    public static bool Includes(this Sides sides, Side side) => (sides & side.Flag()) != 0;
+}
+
+/// <summary>
+/// Something that happened. Events come in order; <see cref="At"/> is the battle clock in ticks (one AP, a tenth of a second) when it
+/// began, so two that overlap can be played together. A view plays only those whose <see cref="KnownTo"/> includes its side, and then
+/// has nothing to hide: an event says nothing its audience is not entitled to.
+/// </summary>
+public abstract record BattleEvent
+{
+    public int At { get; init; }
+
+    public Sides KnownTo { get; init; }
+
+    /// <summary>Its place in the battle's log.</summary>
+    public int Index { get; init; }
+}
+
+// ---- the shape of the battle ----
+
+public sealed record RoundBegan(int Round) : BattleEvent;
+
+/// <summary>Known to an opponent only when he has the soldier in view.</summary>
+public sealed record TurnBegan(int Soldier) : BattleEvent;
+
+public sealed record TurnEnded(int Soldier, int Banked) : BattleEvent;
+
+/// <summary>A move, a shot or a trap has come to a moment that can be answered. See <see cref="Battle.Window"/>.</summary>
+public sealed record WindowOpened(Side Asked, int Subject) : BattleEvent;
+
+// ---- bodies ----
+
+/// <summary>One stride, vault, climb or doorway. It starts at <see cref="BattleEvent.At"/> and takes <paramref name="Ticks"/>.</summary>
+/// <param name="ToView">Whether the opponents have him in view when he gets there; if not, the picture fades him out on the way.</param>
+public sealed record Stepped(int Soldier, Hex From, Hex To, Spot FromSpot, Spot ToSpot, StepKind Kind, Stance Stance, double Facing, int Ticks, bool ToView) : BattleEvent;
+
+public sealed record MoveEnded(int Soldier, Hex Place) : BattleEvent;
+
+public sealed record Turned(int Soldier, double From, double To, int Ticks) : BattleEvent;
+
+public sealed record StanceChanged(int Soldier, Stance Stance, int Ticks) : BattleEvent;
+
+public sealed record ArcHeld(int Soldier, HeldArc Arc) : BattleEvent;
+
+/// <summary>An arc was given up: used, or his next turn came.</summary>
+public sealed record ArcDropped(int Soldier) : BattleEvent;
+
+// ---- shooting ----
+
+public enum Struck
+{
+    Nothing,
+    Soldier,
+    Wall,
+    Prop,
+    Glass,
+    Ground,
+}
+
+/// <summary>One round. Known to whoever sees the shooter; an opponent who does not gets a <see cref="ShotGlimpsed"/> instead.</summary>
+/// <param name="Aimed">Whom it was meant for.</param>
+/// <param name="End">Where it stopped: on a body, a wall, the ground, or away in the air.</param>
+/// <param name="StruckSoldier">Who was hit, who may not be who was meant.</param>
+/// <param name="StruckId">The wall, door or prop it stopped on.</param>
+public sealed record ShotFired(int Shooter, int Aimed, WeaponFamily Family, string Weapon, string Mode, int Round, int Rounds, Spot Muzzle, Spot End, Struck Struck, int? StruckSoldier, string? StruckId) : BattleEvent;
+
+/// <summary>A round seen from the wrong end: a crack and a hole in a wall, from over there somewhere.</summary>
+/// <param name="From">A rough point it came from; for a beam, the point the line was first seen.</param>
+public sealed record ShotGlimpsed(WeaponFamily Family, Spot From, Spot End, Struck Struck, int? StruckSoldier) : BattleEvent;
+
+public sealed record Hurt(int Soldier, int Damage, int HitPointsLeft, int? By) : BattleEvent;
+
+public sealed record WentDown(int Soldier, int? By) : BattleEvent;
+
+/// <summary>Rounds came close enough to spoil what he was saving himself for.</summary>
+public sealed record Suppressed(int Soldier, int BankLost) : BattleEvent;
+
+public sealed record WeaponReadied(int Soldier, WeaponFamily Family, int Ticks) : BattleEvent;
+
+public sealed record GrenadeThrown(int Soldier, Spot From, Spot To, double Peak, int Ticks) : BattleEvent;
+
+public sealed record GrenadeBurst(Spot Centre, double Radius) : BattleEvent;
+
+public sealed record GlassBroken(string WallId) : BattleEvent;
+
+// ---- knowing ----
+
+public enum NoiseKind
+{
+    Footsteps,
+    Shot,
+    Beam,
+    Blast,
+    Voice,
+    Door,
+    Siren,
+    Glass,
+    Reload,
+}
+
+/// <summary>A side heard something it could not see being done.</summary>
+/// <param name="Place">Where it seemed to come from.</param>
+/// <param name="Blur">How far out that may be, metres.</param>
+/// <param name="Listener">The soldier who heard it best.</param>
+public sealed record NoiseHeard(NoiseKind Noise, Hex Place, double Blur, int Listener) : BattleEvent;
+
+/// <summary>One soldier's idea of an opponent went up or down a rung, or he came into or went out of view.</summary>
+public sealed record ContactChanged(Contact Contact, Rung Before, bool WasInView) : BattleEvent
+{
+    public int Observer => Contact.Observer;
+    public int Subject => Contact.Subject;
+}
+
+public sealed record AlertnessChanged(int Soldier, Alertness Before, Alertness After) : BattleEvent;
+
+/// <summary>What one soldier knows about another reached his friends.</summary>
+public sealed record WordPassed(int Caller, Channel Channel, int About, Hex Place, IReadOnlyList<int> Reached) : BattleEvent;
+
+public sealed record ActivityDeclared(int Soldier, Activity Activity, string Reason) : BattleEvent;
+
+/// <summary>Somebody acted out of turn. What came of it follows as its own events.</summary>
+public sealed record Reacted(int Soldier, ReactionKind Kind, ReactionAction Action) : BattleEvent;
+
+// ---- things ----
+
+public sealed record DoorMoved(string DoorId, bool Open, bool Forced, int? By) : BattleEvent;
+
+public sealed record AlarmRaised(string? PanelId, int? By, int ReliefRound) : BattleEvent;
+
+public sealed record AlarmCut(string PanelId, int By) : BattleEvent;
+
+public sealed record ReliefArrived(IReadOnlyList<int> Soldiers) : BattleEvent;
+
+// ---- the mission ----
+
+public sealed record CoreTaken(int By) : BattleEvent;
+
+public sealed record CoreDropped(Hex Place) : BattleEvent;
+
+public sealed record SoldierLeft(int Soldier, string ExitId, bool WithCore) : BattleEvent;
+
+public sealed record MissionEnded(Verdict Verdict) : BattleEvent;

@@ -2,13 +2,6 @@ using System;
 
 namespace Hexcom.Rules;
 
-/// <summary>Who a soldier fights for.</summary>
-public enum Side
-{
-    Player,
-    Hostile,
-}
-
 /// <summary>
 /// A soldier on the board: which side, where they stand, what they pay, what they carry, what
 /// they have left to spend this turn, and how much more they can take.

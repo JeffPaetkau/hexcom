@@ -1,0 +1,55 @@
+using System.Collections.Generic;
+using Hexcom.Rules.Sites;
+
+namespace Hexcom.Rules.Battles;
+
+public enum Verdict
+{
+    /// <summary>Still going.</summary>
+    Undecided,
+
+    /// <summary>Out with the core.</summary>
+    Won,
+
+    /// <summary>Nobody got out.</summary>
+    Lost,
+
+    /// <summary>Out without it.</summary>
+    Abandoned,
+}
+
+public enum CoreState
+{
+    InPlace,
+    Carried,
+    Dropped,
+    Out,
+}
+
+/// <summary>How the raid stands. What the hostile side knows of it is up to its minds; the squad may see all of this.</summary>
+/// <param name="CoreAt">Where the core is, wherever that is. Null once out.</param>
+/// <param name="ReliefRound">The round the relief team arrives, once the alarm has gone.</param>
+public sealed record MissionState(
+    CoreState Core,
+    Hex? CoreAt,
+    int? Carrier,
+    IReadOnlyList<Place> Exits,
+    bool AlarmRaised,
+    int? ReliefRound,
+    bool ReliefHere,
+    Verdict Verdict,
+    MissionStatistics Statistics)
+{
+    public bool Over => Verdict != Verdict.Undecided;
+}
+
+public sealed record MissionStatistics(
+    int Rounds,
+    int SquadOut,
+    int SquadDown,
+    int HostilesDown,
+    int Shots,
+    int Hits,
+    int? FirstShotRound,
+    int? FirstSpottedRound,
+    int? AlarmRound);

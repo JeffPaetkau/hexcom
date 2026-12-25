@@ -1,0 +1,203 @@
+using System.Collections.Generic;
+using Hexcom.Rules.Grounds;
+
+namespace Hexcom.Rules.Battles;
+
+public enum Stance
+{
+    Standing,
+    Crouching,
+}
+
+/// <summary>What somebody is there to do: it picks his kit, his picture and how his mind works.</summary>
+public enum Role
+{
+    Leader,
+    Scout,
+    Gunner,
+    Marksman,
+    Sentry,
+    Watchman,
+    Patrolman,
+    Trooper,
+    Officer,
+}
+
+/// <summary>How switched on somebody is, whoever he does or does not know about. It decides how much a look is worth.</summary>
+public enum Alertness
+{
+    /// <summary>Bored, off duty, chatting.</summary>
+    Relaxed,
+
+    /// <summary>Something was not right. He stays like this for the rest of the night.</summary>
+    Wary,
+
+    /// <summary>He knows there is an enemy about.</summary>
+    Alert,
+
+    /// <summary>He is in a fight.</summary>
+    Combat,
+}
+
+/// <summary>What somebody is visibly up to. Minds declare it; an opponent who knows enough about him can read it.</summary>
+public enum Activity
+{
+    Idle,
+    Guarding,
+    Patrolling,
+    Resting,
+    Looking,
+    Searching,
+    TakingCover,
+    Fighting,
+    Flanking,
+    FallingBack,
+    CallingIn,
+}
+
+/// <summary>What a soldier is made of. Ten is ordinary for each.</summary>
+public sealed record SoldierStats
+{
+    public static readonly SoldierStats Default = new();
+
+    /// <summary>How early in a round he tends to act.</summary>
+    public int Initiative { get; init; } = 10;
+
+    /// <summary>How well he looks and listens.</summary>
+    public int Perception { get; init; } = 10;
+
+    /// <summary>How well he shoots.</summary>
+    public int Aim { get; init; } = 10;
+
+    public int HitPoints { get; init; } = 30;
+
+    /// <summary>How far his footsteps carry, against an ordinary man's.</summary>
+    public double Loudness { get; init; } = 1.0;
+
+    /// <summary>What he pays for things.</summary>
+    public CostProfile Costs { get; init; } = CostProfile.Default;
+}
+
+/// <summary>A declared arc, held with the points in the bank: overwatch alone, or an ambush waiting for its signal.</summary>
+public sealed record HeldArc(double Bearing, double Degrees, bool Ambush = false)
+{
+    public bool Covers(double bearing) => Grounds.Bearing.Apart(Bearing, bearing) <= Degrees / 2 + 1e-6;
+}
+
+/// <summary>What somebody has to do when nothing is happening: a post, a beat, a bunk. Minds read it; the rules do not.</summary>
+/// <param name="PlaceId">His place in the site, if he has one.</param>
+/// <param name="Route">The patrol group he walks, if he walks one.</param>
+/// <param name="Team">Who he moves with when trouble starts.</param>
+public sealed record Assignment(string? PlaceId = null, string? Route = null, string? Team = null);
+
+/// <summary>
+/// Somebody in the battle, as the battle keeps him. Everything can be read and nothing can be set from outside: only orders change
+/// a soldier. Your own side's are handed out by <see cref="SideView"/>; an opponent is only ever a <see cref="Contact"/>.
+/// </summary>
+public sealed class Soldier
+{
+    public const int FullTurn = 100;
+
+    internal Soldier(int id, RosterEntry entry)
+    {
+        Id = id;
+        Name = entry.Name;
+        Side = entry.Side;
+        Role = entry.Role;
+        Stats = entry.Stats;
+        Weapon = entry.Weapon;
+        Assignment = entry.Assignment;
+        Facing = Bearing.Wrap(entry.Facing);
+        Stance = entry.Stance;
+        Alertness = entry.Alertness;
+        Activity = entry.Activity;
+        HitPoints = entry.Stats.HitPoints;
+        Loaded = entry.Weapon.Magazine;
+        Grenades = entry.Grenades;
+    }
+
+    /// <summary>His number for the whole battle, from 0.</summary>
+    public int Id { get; }
+
+    public string Name { get; }
+
+    public Side Side { get; }
+
+    public Role Role { get; }
+
+    public SoldierStats Stats { get; }
+
+    public Firearm Weapon { get; }
+
+    public Assignment Assignment { get; }
+
+    public Hex Hex { get; internal set; }
+
+    /// <summary>The compass bearing he looks along, degrees.</summary>
+    public double Facing { get; internal set; }
+
+    public Stance Stance { get; internal set; }
+
+    public int HitPoints { get; internal set; }
+
+    /// <summary>Points left this turn.</summary>
+    public int Ap { get; internal set; }
+
+    /// <summary>Points kept from his last turn, for acting out of turn.</summary>
+    public int Bank { get; internal set; }
+
+    /// <summary>Rounds left in the magazine of a kinetic weapon.</summary>
+    public int Loaded { get; internal set; }
+
+    /// <summary>Heat in an energy weapon's cell; at its limit it will not fire until it cools.</summary>
+    public int Heat { get; internal set; }
+
+    public int Grenades { get; internal set; }
+
+    public Alertness Alertness { get; internal set; }
+
+    public Activity Activity { get; internal set; }
+
+    /// <summary>In words, why he is doing what he is doing: his mind says so, and the summary or a debug view can show it.</summary>
+    public string Reason { get; internal set; } = "";
+
+    public HeldArc? Held { get; internal set; }
+
+    public bool CarriesCore { get; internal set; }
+
+    /// <summary>Whether he has had his turn this round.</summary>
+    public bool Acted { get; internal set; }
+
+    public bool Down => HitPoints <= 0;
+
+    /// <summary>He got out by an exit.</summary>
+    public bool Left { get; internal set; }
+
+    /// <summary>He has not arrived yet: a relief team before it is called.</summary>
+    public bool Waiting { get; internal set; }
+
+    public bool InPlay => !Down && !Left && !Waiting;
+
+    public SoldierRecord Record { get; } = new();
+
+    internal int LastTrouble { get; set; } = -100;
+
+    internal bool EverAlerted { get; set; }
+
+    public override string ToString() => $"{Name} at {Hex}";
+}
+
+/// <summary>What one soldier did, for the summary.</summary>
+public sealed class SoldierRecord
+{
+    public int Shots { get; internal set; }
+    public int Hits { get; internal set; }
+    public int DamageDone { get; internal set; }
+    public int DamageTaken { get; internal set; }
+    public int Downed { get; internal set; }
+    public int MetresMoved { get; internal set; }
+    public int Reactions { get; internal set; }
+
+    /// <summary>How many opponents came to be sure of him.</summary>
+    public int TimesSpotted { get; internal set; }
+}
