@@ -304,6 +304,9 @@ public sealed partial class Battle
         var heard = new List<(Soldier Who, double Far)>();
         var friendly = new List<(Soldier Who, double Far)>();
         if (shot) LearnNews(source, Topic.Shooting);
+
+        // A grenade bursts where it was thrown to. Whoever has any idea where the thrower is learns nothing about him from that.
+        var nameless = kind == NoiseKind.Blast && ContactOf(source.Side.Other(), source) is not null;
         foreach (var listener in InPlay)
         {
             if (listener == source) continue;
@@ -325,6 +328,11 @@ public sealed partial class Battle
             var track = Of(listener, source);
             if (shot) Rouse(listener, bang.Rouses);
             if (track.InView) continue;
+            if (nameless)
+            {
+                heard.Add((listener, far));
+                continue;
+            }
 
             // Far shooting tells nothing to a man who already has a fair idea where somebody is.
             if (shot && far > Rules.Noise.ShotNear && track.Certainty >= Rules.Noticing.Searching) continue;
@@ -348,7 +356,7 @@ public sealed partial class Battle
             if (who.Count == 0) return;
             var best = who.OrderBy(h => h.Far).ThenBy(h => h.Who.Id).First();
             var blur = shot ? Rules.Noise.OfShot(best.Far).Blur : Rules.Noise.BlurPerMetre * best.Far;
-            Note(new NoiseHeard(kind, ours ? place : Of(best.Who, source).Place, blur, best.Who.Id, who.Select(h => h.Who.Id).ToArray(), ours), side.Flag());
+            Note(new NoiseHeard(kind, ours ? place : nameless ? Smear(place, blur) : Of(best.Who, source).Place, blur, best.Who.Id, who.Select(h => h.Who.Id).ToArray(), ours), side.Flag());
         }
     }
 
