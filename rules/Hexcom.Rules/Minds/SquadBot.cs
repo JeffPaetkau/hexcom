@@ -153,7 +153,7 @@ public sealed class SquadBot : IMind
         if (turn.Moves < 1 && (strung < 14 || _rash || me.CarriesCore))
         {
             turn.Moves++;
-            var low = !_rash && (!_loud || me.CarriesCore == false) && me.Hex.Point() is var p && InSightOfThem(view, p) && !me.CarriesCore;
+            var low = !_rash && !me.CarriesCore && InSightOfThem(view, me.Hex.Point());
             var gait = low ? Gait.Crouched : Gait.Walk;
             var spend = _rash ? me.Ap : me.CarriesCore ? me.Ap - 10 : me.Ap - 30;
             var leg = _mover.Covered(view, me, goal, spend, threats, mates, 1.5, gait);
@@ -164,7 +164,7 @@ public sealed class SquadBot : IMind
     }
 
     /// <summary>From the outer rocks inwards somebody might be looking, whether or not we know of him.</summary>
-    private static bool InSightOfThem(SideView view, Point p) => view.Field.BuildingAt(p.Hex()) is null && p.X > -42 && p.X < 56 && p.Z < 38;
+    private static bool InSightOfThem(SideView view, Point p) => view.Field.BuildingAt(p.Hex()) is null && p.X > -42 && p.X < 56;
 
     private static Hex? Reach(MissionState m) => m.CoreAt;
 
