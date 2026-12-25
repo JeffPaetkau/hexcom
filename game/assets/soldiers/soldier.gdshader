@@ -8,12 +8,13 @@ uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic;
 uniform float near_by = 7.0;
 uniform float far_off = 32.0;
 
-instance uniform vec3 accent : source_color = vec3(0.1, 0.85, 1.0);
-instance uniform vec3 paint : source_color = vec3(0.1, 0.5, 0.6);
-instance uniform vec3 rim : source_color = vec3(0.5, 0.7, 1.0);
-instance uniform float rim_power = 0.5;
-instance uniform float lift = 0.1;
-instance uniform float glow = 3.0;
+// Slots are numbered because a second material on the same mesh (the edges, a hologram) would otherwise write into the same ones.
+instance uniform vec3 accent : source_color, instance_index(0) = vec3(0.1, 0.85, 1.0);
+instance uniform vec3 paint : source_color, instance_index(1) = vec3(0.1, 0.5, 0.6);
+instance uniform vec3 rim : source_color, instance_index(2) = vec3(0.5, 0.7, 1.0);
+instance uniform float rim_power : instance_index(3) = 0.5;
+instance uniform float lift : instance_index(4) = 0.1;
+instance uniform float glow : instance_index(5) = 3.0;
 
 void fragment() {
 	vec4 c = texture(base, UV), o = texture(orm, UV);
@@ -28,5 +29,5 @@ void fragment() {
 	NORMAL_MAP_DEPTH = 1.0 - 0.4 * away;
 	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), mix(3.5, 1.7, away));
 	float above = 0.55 + 0.45 * dot(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-	EMISSION = accent * c.a * glow * (1.0 + away) + rim * edge * above * rim_power * mix(0.12, 1.0, away) + colour * lift * away;
+	EMISSION = accent * c.a * glow * (1.0 + 2.5 * away) + rim * edge * above * rim_power * mix(0.12, 1.0, away) + colour * lift * away;
 }

@@ -3,8 +3,8 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_back, shadows_disabled, fog_disabled;
 #include "front.gdshaderinc"
 
-instance uniform vec4 tint : source_color = vec4(1.0, 0.4, 0.1, 0.2);
-instance uniform float drift = 1.0;
+instance uniform vec4 tint : source_color, instance_index(8) = vec4(1.0, 0.4, 0.1, 0.2);
+instance uniform float drift : instance_index(9) = 1.0;
 
 void vertex() { POSITION = to_front(PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0))); }
 
