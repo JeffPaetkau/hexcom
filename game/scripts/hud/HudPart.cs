@@ -106,6 +106,9 @@ public abstract partial class HudPart : Control
 
     public bool Covers(Vector2 at) => Solid && Visible && Wanted && new Rect2(Position, Size).HasPoint(at);
 
+    /// <summary>Come in again from nothing.</summary>
+    protected void Restart() => _reveal.Value = 0;
+
     /// <summary>Skip every slide, for a picture.</summary>
     public virtual void Settle() { _reveal.Snap(_reveal.Goal); Dirty(); }
 

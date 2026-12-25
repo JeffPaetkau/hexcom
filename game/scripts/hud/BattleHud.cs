@@ -111,6 +111,7 @@ public partial class BattleHud : CanvasLayer
     private readonly ReactionPanel _reaction = new();
     private readonly HexTip _tip = new();
     private readonly BannerPart _banner = new();
+    private readonly TipPart _tips = new();
     private readonly BriefingScreen _briefing = new();
     private readonly DebriefScreen _debrief = new();
     private readonly PauseScreen _pause = new();
@@ -123,7 +124,7 @@ public partial class BattleHud : CanvasLayer
     {
         Layer = 10;
         // From the back to the front.
-        _parts.AddRange(new HudPart[] { _tags, _mission, _strip, _log, _soldier, _bar, _end, _target, _reaction, _banner, _tip, _briefing, _debrief, _pause });
+        _parts.AddRange(new HudPart[] { _tags, _mission, _strip, _log, _soldier, _bar, _end, _target, _reaction, _tips, _banner, _tip, _briefing, _debrief, _pause });
         foreach (var part in _parts)
         {
             part.Hud = this;
@@ -150,6 +151,16 @@ public partial class BattleHud : CanvasLayer
 
     public void Announce(Banner banner) => _banner.Say(banner);
 
+    /// <summary>
+    /// A quiet word to a first-time player, under the mission lines at the top left. It goes by itself, a new one replaces it, and it never
+    /// takes a click. Two or three lines of text read best. When to say what is the caller's business.
+    /// </summary>
+    public void ShowTip(string title, string text, double seconds = 14) => _tips.Say(title, text, seconds);
+
+    public void HideTip() => _tips.Wanted = false;
+
+    internal float MissionDepth => MissionLine.Depth(State.Mission);
+
     /// <summary>Words that rise from a place and fade: "-34", "Miss".</summary>
     public void Pop(Vector3 at, string text, PopKind kind) => _tags.Pop(at, text, kind);
 
@@ -170,8 +181,8 @@ public partial class BattleHud : CanvasLayer
 
     public void ClosePause() { _pause.Close(); Paused?.Invoke(false); }
 
-    /// <summary>Drop every banner and rising number still waiting or showing, for a restart.</summary>
-    public void ClearFeedback() { _banner.Clear(); _tags.Clear(); }
+    /// <summary>Drop every banner, rising number and tip still waiting or showing, for a restart.</summary>
+    public void ClearFeedback() { _banner.Clear(); _tags.Clear(); HideTip(); }
 
     public void ToggleLog() => _log.Toggle();
 
@@ -199,7 +210,7 @@ public partial class BattleHud : CanvasLayer
     internal IEnumerable<Rect2> Furniture()
     {
         foreach (var part in _parts)
-            if (part is SoldierPanel or ActionBar or EndTurnButton or TargetPanel or ReactionPanel or TurnStrip or MissionLine && part.Wanted && part.Home.Size.X > 0)
+            if (part is SoldierPanel or ActionBar or EndTurnButton or TargetPanel or ReactionPanel or TurnStrip or MissionLine or TipPart && part.Wanted && part.Home.Size.X > 0)
                 // The soldier's panel carries his marks above it.
                 yield return part is SoldierPanel ? part.Home.GrowIndividual(4, 34, 4, 4) : part.Home.Grow(4);
     }
