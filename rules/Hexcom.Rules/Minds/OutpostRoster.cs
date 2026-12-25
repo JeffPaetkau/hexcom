@@ -17,7 +17,7 @@ public static class OutpostRoster
     /// <param name="way">The way in the squad has chosen: the group of a start place, "gate", "gap", "rear" or "pad". Null for the gap.</param>
     /// <param name="model">How hard they are to be: give it here as well as to the mind, for how well they shoot. Null for normal.</param>
     public static IReadOnlyList<RosterEntry> Build(Site site, int night = 0, string? way = null, MindModel? model = null)
-        => Squad(site, way).Concat(Garrison(site, night).Concat(Relief(site)).Select(e => e with { Stats = e.Stats with { Aim = e.Stats.Aim + (model?.Marksmanship ?? 0) } })).ToList();
+        => Squad(site, way).Concat(Garrison(site, night, way).Concat(Relief(site)).Select(e => e with { Stats = e.Stats with { Aim = e.Stats.Aim + (model?.Marksmanship ?? 0) } })).ToList();
 
     /// <summary>The places the squad starts from for a way in, one each where there are enough.</summary>
     public static IReadOnlyList<Place> StartsFor(Site site, string? way)
@@ -51,10 +51,22 @@ public static class OutpostRoster
         yield return One("Lindqvist", Role.Marksman, Armoury.LongRifle, 0.6, 2.4, new SoldierStats { Initiative = 10, Perception = 12, Aim = 14, HitPoints = 28 });
     }
 
-    public static IEnumerable<RosterEntry> Garrison(Site site, int night = 0)
+    /// <summary>
+    /// Where on its round the patrol may be when the squad arrives, for each way in: out of sight, more than thirty metres off, and not about to
+    /// come by in the first two rounds. Nobody is to be found out before he has done anything. Walk it through again before adding a stop.
+    /// </summary>
+    private static int[] BeatsFor(string? way) => way switch
     {
-        // Where on its round the patrol is when the squad arrives. The site keeps every start out of sight of these six, so another needs a look there.
-        var beat = $"patrol-{new[] { 7, 9, 6, 1, 8, 10 }[((night % 6) + 6) % 6]}";
+        "gate" => new[] { 7, 9, 6, 8 },
+        "rear" => new[] { 9, 1, 8, 10 },
+        "pad" => new[] { 1, 6, 10, 2 },
+        _ => new[] { 9, 7, 1, 8, 10 },
+    };
+
+    public static IEnumerable<RosterEntry> Garrison(Site site, int night = 0, string? way = null)
+    {
+        var beats = BeatsFor(way);
+        var beat = $"patrol-{beats[((night % beats.Length) + beats.Length) % beats.Length]}";
         RosterEntry At(string place, string name, Role role, Firearm weapon, SoldierStats? stats = null, string? team = null, string? route = null, int grenades = 0, double dx = 0)
         {
             var p = site.Places.First(x => x.Id == place);

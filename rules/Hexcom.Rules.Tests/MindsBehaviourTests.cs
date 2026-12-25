@@ -115,10 +115,11 @@ public class MindsBehaviourTests
         for (var seed = 1; seed < 100; seed++)
         {
             var walk = new Puppet().Do("Reyes", 2, new StanceOrder(Stance.Standing), new MoveOrder(new Point(-15, 45).Hex())).Do("Reyes", 3, new MoveOrder(new Point(-26, 44).Hex()))
-                .Do("Reyes", 4, new MoveOrder(new Point(-38, 46).Hex())).Do("Reyes", 5, new MoveOrder(new Point(-49, 44).Hex()));
-            var play = With(seed, 9, walk, ("Reyes", -24, 44));
+                .Do("Reyes", 4, new MoveOrder(new Point(-38, 46).Hex())).Do("Reyes", 5, new MoveOrder(new Point(-49, 40).Hex())).Do("Reyes", 6, new MoveOrder(new Point(-50, 38).Hex()), new LeaveOrder());
+            // The others are nowhere on his trail: whoever goes to look is to find nobody.
+            var play = With(seed, 12, walk, ("Reyes", -24, 44), ("Morgan", -50, -37), ("Okafor", -49, -38.5), ("Lindqvist", -51.5, -36));
             var seen = play.Battle.Log.OfType<ContactChanged>().Where(c => play.Battle.Everyone[c.Observer].Side == Side.Hostile).Select(c => c.Contact.Certainty).DefaultIfEmpty().Max();
-            if (seen is < 50 or >= 75 || !play.Hostile.Trace.Thoughts.Any(t => t.Mood == "Searching")) continue;
+            if (seen is < 50 or >= 75 || !play.Hostile.Trace.Thoughts.Any(t => t.Mood == "Searching" && t.Round <= 10)) continue; // Early enough for somebody to get there.
 
             _out.WriteLine($"seed {seed}\n{play.Story()}");
             var thoughts = play.Hostile.Trace.Thoughts;
@@ -333,5 +334,105 @@ public class MindsBehaviourTests
 
         Assert.True(closed > 0, "nobody ever closed up");
         Assert.True(sat <= 1, $"{sat} of them sat out four rounds of a fight in front of nobody");
+    }
+
+    [Fact]
+    public void Where_they_think_the_trouble_is_does_not_go_back_and_forth_within_a_round()
+    {
+        int rounds = 0, back = 0;
+        for (var seed = 1201; seed <= 1208; seed++)
+        {
+            var play = MindsPlay.Raid(seed, new[] { "gap", "gate", "pad", "rear" }[seed % 4]);
+            foreach (var round in play.Hostile.Trace.Plans.Where(p => p.Words.StartsWith("trouble ", StringComparison.Ordinal)).GroupBy(p => p.Round))
+            {
+                rounds++;
+                var places = round.Select(p => p.Words.Split(';')[0]).ToList();
+                places = places.Where((p, n) => n == 0 || p != places[n - 1]).ToList();
+                if (places.Distinct().Count() < places.Count) back++;
+            }
+        }
+
+        _out.WriteLine($"{back} of {rounds} rounds");
+        Assert.True(rounds > 20 && back <= rounds * 0.08, $"in {back} of {rounds} rounds they changed their minds and changed them back");
+    }
+
+    [Theory]
+    [InlineData("gap", 7, 5)]
+    [InlineData("rear", 7, 5)]
+    [InlineData("pad", 7, 5)]
+    [InlineData("gate", 9, 7)]
+    public void The_relief_gives_somebody_new_to_it_two_rounds_more_and_so_it_does_whoever_comes_up_its_own_road(string way, int easy, int others)
+    {
+        int After(MindModel model) => model.Rules(RuleBook.Default, way).Mission.ReliefAfter;
+        Assert.Equal((easy, others, others), (After(MindModel.Easy), After(MindModel.Normal), After(MindModel.Hard)));
+    }
+
+    [Fact]
+    public void The_patrol_is_nowhere_near_the_squad_when_it_arrives_nor_about_to_be()
+    {
+        var site = Outpost.Build();
+        var faults = new List<string>();
+        foreach (var way in new[] { "gap", "gate", "rear", "pad" })
+            foreach (var (model, name, seeds) in new[] { (MindModel.Easy, "easy", 4), (MindModel.Normal, "normal", 10), (MindModel.Hard, "hard", 4) })
+                for (var seed = 1; seed <= seeds; seed++)
+                {
+                    var starts = OutpostRoster.StartsFor(site, way).Select(p => p.At).ToList();
+                    var near = 999.0;
+                    var noticed = false;
+                    // The bot goes in as a player would, so that the two rounds are not only those of a squad that lies still.
+                    _ = new Rehearsal(site, OutpostRoster.Build(site, seed, way, model), new SquadBot(seed, Approach.Outpost.First(a => a.Name == way)), new HostileMind(seed, model), seed, way, RuleBook.Default, 2, battle =>
+                    {
+                        var patrol = battle.Everyone.Where(s => s.Side == Side.Hostile && s.Assignment.Route is not null).ToList();
+                        return _ =>
+                        {
+                            if (battle.Round > 2) return;
+                            near = Math.Min(near, patrol.Min(p => starts.Min(s => s.DistanceTo(p.Hex.Point()))));
+                            // Once there is shooting they come, and should.
+                            if (battle.Mission.AlarmRaised || battle.Log.Any(e => e is ShotFired)) return;
+                            noticed |= patrol.Any(p => battle.View(Side.Hostile).ContactsOf(p.Id).Any(c => c.How == LearnedBy.Sight && c.Certainty > 0));
+                        };
+                    });
+                    if (near <= 30 || noticed) faults.Add($"{way} {name} seed {seed}: {near:0} m{(noticed ? ", noticed" : "")}");
+                }
+
+        Assert.True(faults.Count == 0, $"{faults.Count}: {string.Join("; ", faults.Take(12))}");
+    }
+
+    /// <summary>They open up on the gate from behind the rocks, and then stay down and let off a shot now and then.</summary>
+    private sealed class Siege : IMind
+    {
+        public Order Decide(SideView view, Soldier me)
+        {
+            if (me.Name == "Lindqvist")
+            {
+                if (view.Round == 1 && view.Field.Nearest(new Point(-15, 40)) is { } rock && me.Hex != rock && view.Plan(new MoveOrder(rock)).Allowed) return new MoveOrder(rock);
+                if (view.Round % 2 == 0 && !me.Acted)
+                    foreach (var c in view.ContactsOf(me.Id).Where(c => c.InView))
+                        if (view.Plan(new FireOrder(c.Subject, "Snap")).Allowed) return new FireOrder(c.Subject, "Snap");
+            }
+
+            var down = new StanceOrder(Stance.Crouching);
+            return me.Stance != Stance.Crouching && view.Plan(down).Allowed ? down : new EndTurnOrder();
+        }
+
+        public ReactionOption React(SideView view, ReactionOffer offer) => offer.Options.First(o => o.Action == ReactionAction.Hold);
+    }
+
+    [Fact]
+    public void In_a_stand_off_somebody_comes_to_look()
+    {
+        int holding = 0, looking = 0;
+        for (var seed = 1; seed <= 8; seed++)
+        {
+            var play = new Rehearsal(Station, OutpostRoster.Build(Station, seed, "gate"), new Siege(), new HostileMind(seed), seed, "gate", MindModel.Normal.Rules(RuleBook.Default, "gate"), 9);
+            var free = play.Hostile.Trace.Thoughts.Where(t => t.Round is >= 3 and <= 8 && t.Name is "Ilic" or "Marek" or "Tomas" or "Brok").ToList();
+            var went = free.Where(t => t.Reason.StartsWith("looking for", StringComparison.Ordinal) || t.Reason.StartsWith("going to look", StringComparison.Ordinal) || t.Reason.StartsWith("searching", StringComparison.Ordinal)).ToList();
+            Assert.True(went.Count > 0, $"seed {seed}: nobody came");
+            looking += went.Count;
+            holding += free.Count(t => t.Reason.StartsWith("holding them", StringComparison.Ordinal) || t.Reason.StartsWith("keeping their heads down", StringComparison.Ordinal));
+        }
+
+        _out.WriteLine($"holding {holding}, looking {looking}");
+        Assert.True(holding * 3 < looking, $"{holding} turns spent holding nobody against {looking} looking for them");
     }
 }
