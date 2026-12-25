@@ -47,6 +47,9 @@ public interface IFigure
 
     void CarryCore(bool on);
 
+    /// <summary>How he carries himself.</summary>
+    void Feel(Alertness alertness);
+
     Vector3 HeadTop { get; }
 }
 
@@ -110,6 +113,8 @@ public sealed partial class PegFigure : Node3D, IFigure
     }
 
     public void CarryCore(bool on) { }
+
+    public void Feel(Alertness alertness) { }
 
     public Vector3 HeadTop => GlobalPosition + Vector3.Up * (_fallen ? 0.4f : _crouched ? 1.25f : 1.8f);
 }

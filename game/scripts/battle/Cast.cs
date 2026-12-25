@@ -124,6 +124,9 @@ public sealed partial class Cast : Node3D
         foreach (var actor in _actors.Values.ToList())
         {
             if (actor.Side == Side.Hostile) Recast(actor);
+            actor.Figure.Feel(actor.Side == Side.Player
+                ? _stage.Fighting ? Alertness.Combat : Alertness.Alert
+                : _stage.Best(actor.Id)?.Mind.Alertness ?? Alertness.Wary);
             var how = How(actor);
             if (how == actor.Showing) continue;
             actor.Figure.Show(how, how == Showing.Hidden && actor.Side == Side.Player ? 0.8f : FadeSeconds / Speed);

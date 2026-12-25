@@ -43,6 +43,11 @@ public sealed class Stage
     /// <summary>Opponents seen to go down.</summary>
     public IReadOnlySet<int> Fallen => _fallen;
 
+    /// <summary>Shots have been fired this round or last.</summary>
+    public bool Fighting => Round - _lastShot <= 1;
+
+    private int _lastShot = -10;
+
     /// <summary>Goes up whenever anything here changed, so the feed knows to look again.</summary>
     public int Version { get; private set; }
 
@@ -94,6 +99,9 @@ public sealed class Stage
             case TurnBegan t:
                 Active = IsOurs(t.Soldier) ? t.Soldier : null;
                 if (Active is not null) Viewer = Active;
+                break;
+            case ShotFired or ShotGlimpsed or GrenadeBurst:
+                _lastShot = Round;
                 break;
             case TurnEnded:
                 Active = null;
