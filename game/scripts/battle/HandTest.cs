@@ -89,7 +89,7 @@ public sealed partial class HandTest : Node
                 await Ours();
                 var short_ = _cast.Of(me.Id)!.Feet.DistanceTo(_intent.PlaceOf(me.Hex));
                 Check("the next order is taken while he is still walking", short_ > 0.5f, $"he was {short_:0.0} m short");
-                var further = Near(me.Hex, 8, me.Ap);
+                var further = Near(me.Hex, 6, me.Ap - 14);
                 await Click(OnScreen(further));
                 await Ours();
                 Check("and he goes on to it", me.Hex == further, $"he is at {me.Hex}, not {further}");
@@ -100,7 +100,7 @@ public sealed partial class HandTest : Node
             var before = me.Facing;
             await Right(_at + new Vector2(180f, 60f));
             await Ours();
-            Check("a right click turns him", Math.Abs(me.Facing - before) > 5, $"{before:0} to {me.Facing:0}");
+            Check("a right click turns him", Math.Abs(me.Facing - before) > 5, $"{before:0} to {me.Facing:0} with {me.Ap} points");
             before = me.Facing;
             log = _referee.View.LogLength;
             await Drag(new Vector2(700f, 400f), new Vector2(820f, 430f));
