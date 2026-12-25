@@ -1,0 +1,393 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Hexcom.Rules.Grounds;
+
+namespace Hexcom.Rules.Battles;
+
+// An action as it runs, and the moments at which others may act inside it. The points an action costs are a clock: a reaction that starts at
+// one tick and costs so many lands that many later, against wherever the mover has got to.
+public sealed partial class Battle
+{
+    /// <summary>An order being carried out: a walk along its steps, or something done on the spot.</summary>
+    private sealed class Running
+    {
+        public Running(Soldier subject, int began, IReadOnlyList<PathStep> steps) => (Subject, Began, Steps) = (subject, began, steps);
+
+        /// <summary>Whom any reaction is to.</summary>
+        public readonly Soldier Subject;
+
+        public readonly int Began;
+        public readonly IReadOnlyList<PathStep> Steps;
+
+        /// <summary>The step he has reached.</summary>
+        public int At;
+
+        public int Tick;
+
+        /// <summary>He was stopped by somebody he had not seen.</summary>
+        public bool Stopped;
+
+        /// <summary>For an ambush: who gave the signal. The answers are then his own side's.</summary>
+        public Soldier? Springer;
+
+        public readonly HashSet<int> Asked = new();
+        public readonly List<Pending> Pending = new();
+
+        public bool Walking => !Stopped && At + 1 < Steps.Count;
+
+        /// <summary>Where he will be at a tick, if nothing else stops him.</summary>
+        public Hex HexAt(int tick)
+        {
+            if (Steps.Count == 0) return Subject.Hex;
+            var at = At;
+            while (at + 1 < Steps.Count && Steps[at + 1].Tick <= tick) at++;
+            return Steps[at].Hex;
+        }
+    }
+
+    /// <summary>A reaction on its way: first its start, then its landing.</summary>
+    private sealed record Pending(int At, bool Lands, ReactionOffer Offer, ReactionOption Option);
+
+    private Running? _running;
+
+    private void Run(Running running)
+    {
+        _running = running;
+        GoOn();
+    }
+
+    /// <summary>Carry the running action on to its end, or to the next moment somebody has to answer.</summary>
+    private void GoOn()
+    {
+        var run = _running!;
+
+        if (run.Steps.Count == 0 && run.Subject.InPlay && Offer(run)) return;
+
+        while (true)
+        {
+            if (run.Subject.InPlay && run.Walking)
+            {
+                var next = run.Steps[run.At + 1];
+                LandThrough(run, next.Tick - 1);
+                if (!run.Subject.InPlay) continue;
+
+                Clock = run.Began + next.Tick;
+                run.Tick = next.Tick;
+                if (!TakeStep(run, run.Steps[run.At], next)) continue;
+
+                LandThrough(run, next.Tick);
+                Flush();
+                if (run.Subject.InPlay && Offer(run)) return;
+            }
+            else if (run.Pending.Count > 0) LandThrough(run, run.Pending.Min(p => p.At));
+            else break;
+        }
+
+        if (run.Steps.Count > 0 && run.Subject.InPlay) Note(new MoveEnded(run.Subject.Id, run.Subject.Hex), Audience(run.Subject));
+        _running = null;
+        _startled.Clear();
+        CheckVerdict();
+        if (_verdict == Verdict.Undecided && Active is { InPlay: false }) EndTurn();
+    }
+
+    /// <summary>One stride: a door if there is one, the sound of it, and a look for everybody who had a view of it.</summary>
+    private bool TakeStep(Running run, PathStep from, PathStep to)
+    {
+        var s = run.Subject;
+        var began = run.Began + from.Tick;
+        if (Standing(to.Hex) is { } someone && someone != s && (someone.Side != s.Side || run.At + 2 >= run.Steps.Count))
+        {
+            // Round a corner and into somebody. He stops short, gets back what he did not spend, and they both know it.
+            run.Stopped = true;
+            s.Ap += run.Steps[^1].Tick - from.Tick;
+            Clock = began;
+            if (_everyone.Any(o => o != s && o.InPlay && o.Hex == s.Hex)) s.Hex = Field.Nearest(Field.Stand(s.Hex).Plan, h => Standing(h) is not null) ?? s.Hex;
+            if (someone.Side != s.Side)
+            {
+                Raise(Of(s, someone), Rules.Noticing.Engaged, LearnedBy.Sight, someone.Hex, 0);
+                Raise(Of(someone, s), Rules.Noticing.Engaged, LearnedBy.Sight, s.Hex, 0);
+                SettleAll(s);
+            }
+
+            return false;
+        }
+
+        var before = InViewOf(s.Side.Other(), s);
+        if (to.Door is { } door && !Field.IsOpen(door)) MoveDoor(s, door, true, began);
+
+        s.Hex = to.Hex;
+        s.Facing = to.Facing;
+        s.Record.MetresMoved++;
+        run.At++;
+
+        Watch(s, to.Tick - from.Tick, moving: true);
+        var after = InViewOf(s.Side.Other(), s);
+        Note(new Stepped(s.Id, from.Hex, to.Hex, from.Spot, to.Spot, to.Kind, s.Stance, to.Facing, to.Tick - from.Tick, after),
+            s.Side.Flag() | (before || after ? s.Side.Other().Flag() : Sides.None), began);
+
+        var carries = (s.Stance == Stance.Standing ? Rules.Noise.Walk : Rules.Noise.CrouchedWalk) * s.Stats.Loudness;
+        Sound(s, s.Hex, NoiseKind.Footsteps, carries, Rules.Noise.FootfallGain);
+        return true;
+    }
+
+    // ---- the window ----
+
+    /// <summary>Whether anybody has something to choose at this moment; if so the battle stops here for the answers.</summary>
+    private bool Offer(Running run)
+    {
+        var offers = new List<ReactionOffer>();
+        var subject = run.Subject;
+        var sprung = run.Springer is not null;
+
+        if (!sprung)
+        {
+            foreach (var reactor in Opponents(subject))
+            {
+                if (run.Asked.Contains(reactor.Id)) continue;
+
+                var watching = reactor.Held is { } arc && Of(reactor, subject).InView && arc.Covers(Bearing.Of(reactor.Hex, subject.Hex) ?? arc.Bearing);
+                if (watching && reactor.Held!.Ambush) sprung = true;
+                else if (watching && HeldOffer(run, reactor) is { } held) offers.Add(held);
+                else if (_startled.Contains((reactor.Id, subject.Id)) && SurpriseOffer(run, reactor) is { } surprise) offers.Add(surprise);
+            }
+        }
+
+        if (sprung)
+            foreach (var member in Armed(run.Springer ?? Opponents(subject).First(), subject))
+            {
+                offers.RemoveAll(o => o.Reactor == member.Id);
+                if (AmbushOffer(run, member) is { } trap) offers.Add(trap);
+            }
+
+        _startled.Clear();
+        if (offers.Count == 0) return false;
+
+        foreach (var offer in offers) run.Asked.Add(offer.Reactor);
+        var asked = _everyone[offers[0].Reactor].Side;
+        Window = new ReactionWindow(asked, subject.Id, run.Tick, run.Steps.Count > 0 ? run.Steps[^1].Tick : run.Tick, offers.OrderBy(o => o.Reactor).ToList());
+        Note(new WindowOpened(asked, subject.Id), asked.Flag());
+        Flush();
+        return true;
+    }
+
+    /// <summary>Those of a side lying in wait who can see the prey.</summary>
+    private IEnumerable<Soldier> Armed(Soldier of, Soldier prey)
+        => _everyone.Where(m => m.InPlay && m.Side == of.Side && m.Held is { Ambush: true } && CanAimAt(m, prey));
+
+    private ReactionOffer? HeldOffer(Running run, Soldier reactor)
+    {
+        // He may wait for the moment, anywhere on the way still to go, when most of him shows.
+        var options = new List<ReactionOption>();
+        foreach (var mode in reactor.Weapon.Modes)
+        {
+            var cost = reactor.Stats.Costs.Shot(mode.Ap);
+            if (cost > reactor.Bank || WeaponRefusal(reactor, mode) is not null) continue;
+
+            ReactionOption? best = null;
+            foreach (var start in Starts(run, cost))
+            {
+                var at = run.HexAt(start + cost);
+                if (!reactor.Held!.Covers(Bearing.Of(reactor.Hex, at) ?? reactor.Held.Bearing)) continue;
+                if (Aimed(run, reactor, mode, start, cost, Rules.Reactions.Aim(reactor.Held)) is { } o && (best is null || o.Worth > best.Worth + 0.2)) best = o;
+            }
+
+            if (best is not null && best.Shot!.Chance >= Rules.Reactions.LeastChance) options.Add(best);
+        }
+
+        return Made(run, reactor, ReactionKind.Overwatch, reactor.Bank, options, holding: 0);
+    }
+
+    private static IEnumerable<int> Starts(Running run, int cost)
+    {
+        yield return run.Tick;
+        for (var i = run.At + 1; i < run.Steps.Count; i++)
+            if (run.Steps[i].Tick - cost > run.Tick) yield return run.Steps[i].Tick - cost;
+    }
+
+    private ReactionOffer? AmbushOffer(Running run, Soldier member)
+    {
+        var options = new List<ReactionOption>();
+        foreach (var mode in member.Weapon.Modes)
+        {
+            var cost = member.Stats.Costs.Shot(mode.Ap);
+            if (cost > member.Bank || WeaponRefusal(member, mode) is not null) continue;
+            if (Aimed(run, member, mode, run.Tick, cost, Rules.Reactions.Ambush) is { } shot) options.Add(shot);
+        }
+
+        return Made(run, member, ReactionKind.Ambush, member.Bank, options, holding: 0);
+    }
+
+    private ReactionOffer? SurpriseOffer(Running run, Soldier reactor)
+    {
+        var purse = (int)(reactor.Bank * Rules.Reactions.SurpriseShare);
+        if (purse <= 0) return null;
+
+        var subject = run.Subject;
+        var start = run.Tick + Rules.Reactions.SurpriseDelay;
+        var options = new List<ReactionOption>();
+        var costs = reactor.Stats.Costs;
+
+        if (CanAimAt(reactor, subject))
+            foreach (var mode in reactor.Weapon.Modes)
+            {
+                var cost = costs.Shot(mode.Ap);
+                if (cost > purse || WeaponRefusal(reactor, mode) is not null) continue;
+                if (Aimed(run, reactor, mode, start, cost, 1) is { } shot) options.Add(shot);
+            }
+
+        var toward = Bearing.Of(reactor.Hex, Of(reactor, subject).Place) ?? reactor.Facing;
+        var angle = Bearing.Apart(toward, reactor.Facing);
+        var turning = costs.Turn(Rules.Prices.TurnPerSixth * angle / 60);
+        if (angle > 30 && turning <= purse)
+            options.Add(new ReactionOption(ReactionAction.Turn, turning, start, start + turning, run.HexAt(start + turning), angle > Rules.Noticing.FrontArc / 2 ? 3 : 1, "Turn to face him", Facing: toward));
+
+        var ducking = costs.Turn(Rules.Prices.Stance);
+        if (reactor.Stance == Stance.Standing && ducking <= purse)
+        {
+            var hex = run.HexAt(start + ducking);
+            var spared = Field.Exposure(hex, subject.Stance, reactor.Hex, Stance.Standing) - Field.Exposure(hex, subject.Stance, reactor.Hex, Stance.Crouching);
+            options.Add(new ReactionOption(ReactionAction.Crouch, ducking, start, start + ducking, hex, 0.5 + 6 * spared, "Get down"));
+        }
+
+        var calling = costs.Handle(Rules.Prices.Radio);
+        if (calling <= purse && Unreported(reactor).Count > 0)
+            options.Add(new ReactionOption(ReactionAction.Call, calling, start, start + calling, run.HexAt(start + calling), reactor.Side == Side.Hostile ? 4 : 1, "Call it in"));
+
+        // Somebody who has not been noticed has more to lose by a shot than a shot is likely to win.
+        var unnoticed = Contact(Of(reactor, subject)).Mind.Noticed is null or < Rung.Searching;
+        return Made(run, reactor, ReactionKind.Surprise, purse, options, holding: reactor.Side == Side.Player && unnoticed ? 9 : 0.4);
+    }
+
+    /// <summary>A shot started at a tick, against wherever he will be when it lands; null when there would be nothing to hit.</summary>
+    private ReactionOption? Aimed(Running run, Soldier reactor, FireMode mode, int start, int cost, double aim)
+    {
+        var lands = start + cost;
+        var hex = run.HexAt(lands);
+        var moving = run.Steps.Count > 0 && lands < run.Steps[^1].Tick;
+        var shot = Shot(reactor, reactor.Hex, reactor.Stance, run.Subject, hex, run.Subject.Stance, mode, aim, moving);
+        if (shot.Chance < 0.03) return null;
+
+        var worth = shot.ExpectedDamage + 12 * shot.DownChance - 0.05 * cost;
+        var words = $"{mode.Name}, {shot.Chance:P0}{(mode.Rounds > 1 ? $" a round, {mode.Rounds} rounds" : "")}";
+        return new ReactionOption(ReactionAction.Fire, cost, start, lands, hex, worth, words, shot);
+    }
+
+    private ReactionOffer? Made(Running run, Soldier reactor, ReactionKind kind, int purse, List<ReactionOption> options, double holding)
+    {
+        if (options.Count == 0) return null;
+        options.Add(new ReactionOption(ReactionAction.Hold, 0, run.Tick, run.Tick, run.Subject.Hex, holding, "Hold"));
+        var suggested = options.OrderByDescending(o => o.Worth).First();
+        return new ReactionOffer(reactor.Id, run.Subject.Id, kind, purse, options, suggested, Stretches(run, reactor));
+    }
+
+    /// <summary>The rest of the way as the reactor will see it: how much of the mover shows, from which tick to which.</summary>
+    private IReadOnlyList<Stretch> Stretches(Running run, Soldier reactor)
+    {
+        var stretches = new List<Stretch>();
+        for (var i = run.At; i < run.Steps.Count; i++)
+        {
+            var until = i + 1 < run.Steps.Count ? run.Steps[i + 1].Tick : run.Steps[i].Tick;
+            var shows = Field.Exposure(reactor.Hex, reactor.Stance, run.Steps[i].Hex, run.Subject.Stance);
+            if (stretches.Count > 0 && Math.Abs(stretches[^1].Exposure - shows) < 0.05) stretches[^1] = stretches[^1] with { To = until };
+            else stretches.Add(new Stretch(run.Steps[i].Tick, until, shows));
+        }
+
+        return stretches;
+    }
+
+    /// <summary>Answer one offer of the open window with one of its options. The last answer sends the battle on.</summary>
+    public void Answer(int reactor, ReactionOption option)
+    {
+        var window = Window ?? throw new InvalidOperationException("Nothing is waiting for an answer.");
+        var offer = window.Open.FirstOrDefault(o => o.Reactor == reactor) ?? throw new ArgumentException("He was not asked, or has answered.", nameof(reactor));
+        if (!offer.Options.Contains(option)) throw new ArgumentException("That was not one of the options.", nameof(option));
+
+        window.Put(reactor, option);
+        if (window.Open.Any()) return;
+
+        Window = null;
+        var run = _running!;
+        foreach (var o in window.Offers)
+        {
+            var chosen = window.Answers[o.Reactor];
+            var who = _everyone[o.Reactor];
+
+            // The trap is sprung for everybody who lay in it, whether or not he fired.
+            if (o.Kind == ReactionKind.Ambush) who.Held = null;
+            if (chosen.Action == ReactionAction.Hold) continue;
+
+            who.Bank -= chosen.Cost;
+            who.Record.Reactions++;
+            run.Pending.Add(new Pending(chosen.Starts, false, o, chosen));
+            run.Pending.Add(new Pending(chosen.Lands, true, o, chosen));
+        }
+
+        GoOn();
+        Flush();
+    }
+
+    /// <summary>Answer everything still open with its suggestion.</summary>
+    public void AnswerSuggested()
+    {
+        foreach (var offer in Window?.Open.ToList() ?? new List<ReactionOffer>()) Answer(offer.Reactor, offer.Suggested);
+    }
+
+    // ---- landing ----
+
+    private void LandThrough(Running run, int tick)
+    {
+        while (run.Pending.Where(p => p.At <= tick).OrderBy(p => p.At).ThenBy(p => p.Lands).ThenBy(p => p.Offer.Reactor).FirstOrDefault() is { } next)
+        {
+            run.Pending.Remove(next);
+            Clock = run.Began + next.At;
+            var who = _everyone[next.Offer.Reactor];
+            if (!who.InPlay) continue;
+
+            if (!next.Lands)
+            {
+                if (next.Option.Action != ReactionAction.Fire || run.Subject.InPlay)
+                    Note(new Reacted(who.Id, next.Offer.Kind, next.Option.Action), Audience(who));
+                continue;
+            }
+
+            Land(run, who, next);
+        }
+    }
+
+    private void Land(Running run, Soldier who, Pending reaction)
+    {
+        var option = reaction.Option;
+        switch (option.Action)
+        {
+            case ReactionAction.Fire when run.Subject.InPlay:
+                var aim = reaction.Offer.Kind switch
+                {
+                    ReactionKind.Overwatch when who.Held is { } arc => Rules.Reactions.Aim(arc),
+                    ReactionKind.Ambush => Rules.Reactions.Ambush,
+                    _ => 1,
+                };
+                Shoot(who, run.Subject, option.Shot!.Mode, Clock, aim, run.Walking);
+                break;
+
+            case ReactionAction.Turn:
+                Face(who, option.Facing!.Value, option.Cost);
+                Look(who, run.Subject, option.Cost, run.Walking);
+                break;
+
+            case ReactionAction.Crouch:
+                TakeStance(who, Stance.Crouching, option.Cost);
+                break;
+
+            case ReactionAction.Call:
+                Tell(who, Channel.Radio, Unreported(who));
+                break;
+        }
+
+        if (who.Held is not null && who.Bank < who.Weapon.Modes.Min(m => who.Stats.Costs.Shot(m.Ap)))
+        {
+            who.Held = null;
+            Note(new ArcDropped(who.Id), Audience(who));
+        }
+    }
+}

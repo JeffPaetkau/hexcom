@@ -1,0 +1,400 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Hexcom.Rules.Grounds;
+
+namespace Hexcom.Rules.Battles;
+
+// Who knows what about whom: looking, listening, telling and forgetting.
+public sealed partial class Battle
+{
+    /// <summary>What one soldier holds about one opponent, as it changes.</summary>
+    private sealed class Track
+    {
+        public Track(int observer, int subject) => (Observer, Subject) = (observer, subject);
+
+        public readonly int Observer, Subject;
+        public double Certainty;
+        public Hex Place;
+        public double Blur;
+        public Stance Stance;
+        public double? Heading;
+        public LearnedBy How;
+        public int Confirmed;
+        public bool InView;
+        public bool Identified;
+
+        /// <summary>He has been startled by this one, and will not be again until he has half forgotten him.</summary>
+        public bool Startled;
+
+        /// <summary>He has passed this one on.</summary>
+        public bool Reported;
+
+        /// <summary>Something confirmed it since the observer's last turn ended.</summary>
+        public bool Fresh;
+
+        // What was last said about it in the log.
+        public Rung ShownRung;
+        public Hex ShownPlace;
+        public bool ShownInView;
+    }
+
+    private readonly Track[,] _tracks;
+    private readonly HashSet<(int Observer, int Body)> _bodiesFound = new();
+    private readonly Dictionary<int, int?> _downedBy = new();
+
+    /// <summary>Those who have just been startled, and by whom: the running action turns them into offers.</summary>
+    private readonly List<(int Observer, int Subject)> _startled = new();
+
+    private Track Of(Soldier observer, Soldier subject) => _tracks[observer.Id, subject.Id];
+
+    private bool InViewOf(Side side, Soldier subject)
+    {
+        foreach (var o in _everyone)
+            if (o.Side == side && o.InPlay && _tracks[o.Id, subject.Id].InView) return true;
+        return false;
+    }
+
+    private double Metres(Hex a, Hex b) => Field.Stand(a).DistanceTo(Field.Stand(b));
+
+    private double Attention(Soldier observer, Hex place)
+    {
+        var bearing = Bearing.Of(observer.Hex, place);
+        return bearing is null ? 1 : Rules.Noticing.Attention(Bearing.Apart(observer.Facing, bearing.Value));
+    }
+
+    // ---- looking ----
+
+    /// <summary>One soldier looks at one opponent for a while.</summary>
+    private void Look(Soldier observer, Soldier subject, double ticks, bool moving)
+    {
+        var track = Of(observer, subject);
+        var exposure = Field.Exposure(observer.Hex, observer.Stance, subject.Hex, subject.Stance);
+        if (exposure >= Rules.Noticing.LeastExposure)
+        {
+            var attention = Attention(observer, subject.Hex);
+            var gain = Rules.Noticing.Worth(ticks, exposure, Metres(observer.Hex, subject.Hex), attention,
+                Rules.Noticing.Of(subject.Stance, moving), observer.Alertness, observer.Stats.Perception);
+            if (observer.Held is { } arc && arc.Covers(Bearing.Of(observer.Hex, subject.Hex) ?? arc.Bearing)) gain *= Rules.Noticing.HeldArc;
+            if (gain > 0.01)
+            {
+                Raise(track, track.Certainty + gain, LearnedBy.Sight, subject.Hex, 0);
+                track.Stance = subject.Stance;
+                track.Heading = subject.Facing;
+                if (track.Certainty >= Rules.Noticing.Searching) track.Identified = true;
+            }
+        }
+
+        Settle(track);
+    }
+
+    /// <summary>Everybody who could see a soldier takes a look at what he is doing, for as long as it takes, and he at them.</summary>
+    private void Watch(Soldier doer, int ticks, bool moving)
+    {
+        foreach (var other in Opponents(doer))
+        {
+            Look(other, doer, ticks, moving);
+            Look(doer, other, ticks, moving: false);
+        }
+
+        FindBodies(doer);
+    }
+
+    private void LookRound(Soldier soldier)
+    {
+        var ticks = Math.Max(Rules.Noticing.LeastLook, soldier.Ap);
+        foreach (var other in Opponents(soldier))
+        {
+            var track = Of(soldier, other);
+            Look(soldier, other, ticks, moving: false);
+            if (!track.Fresh && track.Certainty > 0)
+            {
+                track.Certainty = Math.Max(0, track.Certainty - Rules.Noticing.Fades);
+                if (track.Certainty < Rules.Noticing.Searching) track.Startled = track.Reported = false;
+            }
+
+            track.Fresh = track.InView;
+            Settle(track);
+        }
+
+        FindBodies(soldier);
+    }
+
+    private void FindBodies(Soldier observer)
+    {
+        foreach (var (body, by) in _downedBy)
+        {
+            var friend = _everyone[body];
+            if (friend.Side != observer.Side || _bodiesFound.Contains((observer.Id, body))) continue;
+            if (Metres(observer.Hex, friend.Hex) > Rules.Noticing.BodyMetres || Attention(observer, friend.Hex) <= Rules.Noticing.RearShare) continue;
+            if (Field.Exposure(observer.Hex, observer.Stance, friend.Hex, Stance.Crouching) < Rules.Noticing.LeastExposure) continue;
+
+            _bodiesFound.Add((observer.Id, body));
+            Rouse(observer, Alertness.Alert);
+            if (by is not { } killer || !_everyone[killer].InPlay || _everyone[killer].Side == observer.Side) continue;
+
+            var track = Of(observer, _everyone[killer]);
+            if (track.Certainty >= Rules.Noticing.Searching) continue;
+            Raise(track, Rules.Noticing.Searching, LearnedBy.Body, friend.Hex, 15);
+            Settle(track);
+        }
+    }
+
+    /// <summary>He is surer now, and knows it from this.</summary>
+    private void Raise(Track track, double to, LearnedBy how, Hex place, double blur)
+    {
+        var observer = _everyone[track.Observer];
+        var before = track.Certainty;
+        var n = Rules.Noticing;
+        track.Certainty = Math.Max(before, Math.Min(to, n.Ceiling));
+        track.How = how;
+        track.Place = place;
+        track.Blur = blur;
+        track.Confirmed = Round;
+        track.Fresh = true;
+        if (how != LearnedBy.Sight) track.Heading = null;
+
+        if (track.Certainty >= n.Alerted) Rouse(observer, Alertness.Combat);
+        else if (track.Certainty >= n.Searching) Rouse(observer, Alertness.Alert);
+        else if (track.Certainty >= n.Suspicious) Rouse(observer, Alertness.Wary);
+
+        if (track.Certainty >= n.Alerted && !track.Startled)
+        {
+            track.Startled = true;
+            _everyone[track.Subject].Record.TimesSpotted++;
+            if (observer.Side == Side.Hostile) _firstSpotted ??= Round;
+            _startled.Add((track.Observer, track.Subject));
+        }
+    }
+
+    /// <summary>Work out whether he has him in view, keep the place up to date while he has, and say what changed.</summary>
+    private void Settle(Track track)
+    {
+        Soldier observer = _everyone[track.Observer], subject = _everyone[track.Subject];
+        track.InView = observer.InPlay && subject.InPlay && track.Certainty >= Rules.Noticing.Alerted
+            && Field.Exposure(observer.Hex, observer.Stance, subject.Hex, subject.Stance) >= Rules.Noticing.LeastExposure
+            && Metres(observer.Hex, subject.Hex) <= Rules.Noticing.FarthestMetres
+            && Attention(observer, subject.Hex) > Rules.Noticing.RearShare;
+
+        if (track.InView)
+        {
+            track.Place = subject.Hex;
+            track.Blur = 0;
+            track.Stance = subject.Stance;
+            track.Heading = subject.Facing;
+            track.How = LearnedBy.Sight;
+            track.Confirmed = Round;
+            track.Fresh = track.Identified = true;
+        }
+
+        var rung = Rules.Noticing.RungOf(track.Certainty);
+        var moved = rung != Rung.Unaware && !track.InView && track.Place.DistanceTo(track.ShownPlace) >= 2;
+        if (rung == track.ShownRung && track.InView == track.ShownInView && !moved) return;
+
+        var rose = rung > track.ShownRung;
+        var before = (track.ShownRung, track.ShownInView);
+        (track.ShownRung, track.ShownInView, track.ShownPlace) = (rung, track.InView, track.Place);
+        Note(new ContactChanged(Contact(track), before.ShownRung, before.ShownInView), observer.Side.Flag());
+
+        // A pointed finger costs nothing, but only his own eyes are worth pointing with.
+        if (rose && track.How is LearnedBy.Sight or LearnedBy.Flash) Tell(observer, Channel.Hand, new[] { track });
+    }
+
+    private void SettleAll(Soldier about)
+    {
+        foreach (var other in Opponents(about))
+        {
+            Settle(Of(other, about));
+            Settle(Of(about, other));
+        }
+    }
+
+    // ---- listening ----
+
+    private double Earshot(Soldier listener, Hex place)
+    {
+        var metres = Metres(listener.Hex, place);
+        return Field.BuildingAt(listener.Hex) == Field.BuildingAt(place) ? metres : metres * Rules.Noise.ThroughWalls;
+    }
+
+    /// <summary>A sound is made. Opponents learn from it where somebody is; friends hear a fight or a siren and wake up.</summary>
+    private void Sound(Soldier source, Hex place, NoiseKind kind, double radius, double gain, bool shot = false)
+    {
+        var heard = new List<(Soldier Who, double Far)>();
+        var friendly = new List<(Soldier Who, double Far)>();
+        foreach (var listener in InPlay)
+        {
+            if (listener == source) continue;
+            var ears = listener.Alertness == Alertness.Relaxed ? Rules.Noise.RelaxedEars : Rules.Noise.WaryEars;
+            var reach = shot ? radius : radius * ears * listener.Stats.Perception / 10.0;
+            var far = Earshot(listener, place);
+            if (far >= reach) continue;
+
+            if (listener.Side == source.Side)
+            {
+                if (!shot) continue;
+                Rouse(listener, Alertness.Alert);
+                if (!Friends(source).Contains(listener) || Metres(listener.Hex, place) > 6) friendly.Add((listener, far));
+                continue;
+            }
+
+            var track = Of(listener, source);
+            if (shot) Rouse(listener, Alertness.Alert);
+            if (track.InView) continue;
+
+            var blur = Rules.Noise.BlurPerMetre * far;
+            var to = shot
+                ? Math.Max(track.Certainty, Rules.Noise.ShotCertainty)
+                : Math.Max(track.Certainty, Math.Min(track.Certainty + gain * (1 - far / reach), Rules.Noise.SmallCeiling));
+            if (to <= track.Certainty && track.Certainty < Rules.Noticing.Searching) continue;
+
+            Raise(track, to, LearnedBy.Sound, Smear(place, blur), blur);
+            Settle(track);
+            heard.Add((listener, far));
+        }
+
+        Tell(heard, source.Side.Other(), false);
+        Tell(friendly, source.Side, true);
+
+        void Tell(List<(Soldier Who, double Far)> who, Side side, bool ours)
+        {
+            if (who.Count == 0) return;
+            var best = who.OrderBy(h => h.Far).ThenBy(h => h.Who.Id).First();
+            var blur = Rules.Noise.BlurPerMetre * best.Far;
+            Note(new NoiseHeard(kind, ours ? place : Of(best.Who, source).Place, blur, best.Who.Id, who.Select(h => h.Who.Id).ToArray(), ours), side.Flag());
+        }
+    }
+
+    /// <summary>A place misjudged by up to a blur.</summary>
+    private Hex Smear(Hex place, double blur)
+    {
+        if (blur < 0.6) return place;
+        var a = _dice.NextDouble() * 2 * Math.PI;
+        var r = blur * Math.Sqrt(_dice.NextDouble());
+        var (x, z) = place.Centre;
+        return Hex.At(x + r * Math.Cos(a), z + r * Math.Sin(a));
+    }
+
+    // ---- telling ----
+
+    /// <summary>Pass on what he holds. What arrives is a rough place at a share of his certainty.</summary>
+    private void Tell(Soldier caller, Channel channel, IReadOnlyList<Track> about)
+    {
+        foreach (var track in about)
+        {
+            var worth = Math.Min(track.Certainty * Rules.Talk.Share, Rules.Talk.Ceiling);
+            if (worth < Rules.Noticing.Suspicious * 0.7) continue;
+
+            var reached = new List<int>();
+            foreach (var friend in Friends(caller))
+            {
+                if (!Reaches(caller, friend, channel)) continue;
+
+                var theirs = _tracks[friend.Id, track.Subject];
+                if (theirs.InView) continue;
+                var newer = theirs.Certainty >= Rules.Noticing.Searching && theirs.Confirmed < track.Confirmed;
+                if (worth <= theirs.Certainty && !newer) continue;
+
+                Raise(theirs, worth, LearnedBy.Told, track.Place, track.Blur + (channel == Channel.Hand ? 1 : Rules.Talk.Blur));
+                theirs.Stance = track.Stance;
+                theirs.Identified |= track.Identified;
+                reached.Add(friend.Id);
+                Settle(theirs);
+            }
+
+            if (channel != Channel.Hand) track.Reported = true;
+            if (reached.Count > 0) Note(new WordPassed(caller.Id, channel, track.Subject, track.Place, reached), caller.Side.Flag());
+        }
+
+        if (channel == Channel.Shout) Sound(caller, caller.Hex, NoiseKind.Voice, Rules.Talk.ShoutMetres, Rules.Noise.SmallGain);
+        if (channel == Channel.Radio) Sound(caller, caller.Hex, NoiseKind.Voice, Rules.Talk.RadioOverheard, Rules.Noise.SmallGain);
+    }
+
+    private bool Reaches(Soldier caller, Soldier friend, Channel channel) => channel switch
+    {
+        Channel.Radio or Channel.Siren => true,
+        Channel.Shout => Metres(caller.Hex, friend.Hex) <= Rules.Talk.ShoutMetres,
+        _ => Metres(caller.Hex, friend.Hex) <= 40 && Attention(friend, caller.Hex) > Rules.Noticing.RearShare
+             && Field.Exposure(friend.Hex, friend.Stance, caller.Hex, caller.Stance) >= Rules.Noticing.LeastExposure,
+    };
+
+    /// <summary>What he has seen for himself and the others have not heard.</summary>
+    private List<Track> Unreported(Soldier soldier)
+        => Opponents(soldier).Select(o => Of(soldier, o))
+            .Where(t => !t.Reported && t.Certainty >= Rules.Noticing.Alerted && Friends(soldier).Any(f => _tracks[f.Id, t.Subject].Certainty < Rules.Noticing.Searching))
+            .ToList();
+
+    /// <summary>
+    /// On his own turn he puts a new contact on the radio by himself, if he has the points and nobody hostile is near enough to hear. Out
+    /// of turn it is a choice, so somebody who is dealt with before his turn comes never makes the call.
+    /// </summary>
+    private void Report(Soldier soldier)
+    {
+        var cost = soldier.Stats.Costs.Handle(Rules.Prices.Radio);
+        if (soldier.Ap < cost) return;
+
+        var news = Unreported(soldier);
+        if (news.Count == 0) return;
+        if (soldier.Side == Side.Player && ContactsOf(soldier).Any(c => c.InView && Metres(soldier.Hex, c.Place) <= Rules.Talk.RadioSilence && c.Mind.Noticed is null or < Rung.Alerted)) return;
+
+        soldier.Ap -= cost;
+        Tell(soldier, Channel.Radio, news);
+        Clock += cost;
+    }
+
+    // ---- as a contact ----
+
+    private Contact Contact(Track track)
+    {
+        var rung = Rules.Noticing.RungOf(track.Certainty);
+        return new Contact(track.Observer, track.Subject, track.Certainty, rung, track.Place, track.Blur, track.Stance, track.Heading, track.How,
+            Round - track.Confirmed, track.InView, Read(track, rung));
+    }
+
+    /// <summary>What can be told of his mind: the surer the observer and the plainer the view, the more.</summary>
+    private MindReading Read(Track track, Rung rung)
+    {
+        if (!track.Identified) return MindReading.Nothing;
+
+        var subject = _everyone[track.Subject];
+        var reading = new MindReading(subject.Role, subject.Name);
+        if (rung < Rung.Alerted || !track.InView) return reading;
+        reading = reading with { Activity = subject.Activity };
+        if (rung < Rung.Engaged) return reading;
+
+        Track? surest = null;
+        foreach (var o in _everyone)
+            if (o.Side != subject.Side && o.InPlay && _tracks[subject.Id, o.Id] is { } t && (surest is null || t.Certainty > surest.Certainty)) surest = t;
+        var noticed = Rules.Noticing.RungOf(surest?.Certainty ?? 0);
+        return reading with
+        {
+            Alertness = subject.Alertness,
+            Noticed = noticed,
+            ThinksOf = noticed == Rung.Unaware ? null : surest!.Subject,
+            ThinksAt = noticed == Rung.Unaware ? null : surest!.Place,
+        };
+    }
+
+    internal IReadOnlyList<Contact> ContactsOf(Soldier observer)
+        => _everyone.Where(s => s.Side != observer.Side && Known(observer.Side, s)).Select(s => Of(observer, s))
+            .Where(t => t.Certainty >= Rules.Noticing.Suspicious).Select(Contact).ToList();
+
+    internal Contact? ContactOf(Side side, Soldier subject)
+    {
+        if (!Known(side, subject)) return null;
+        Track? best = null;
+        foreach (var o in _everyone)
+        {
+            if (o.Side != side || !o.InPlay) continue;
+            var t = _tracks[o.Id, subject.Id];
+            if (best is null || (t.InView, t.Certainty).CompareTo((best.InView, best.Certainty)) > 0) best = t;
+        }
+
+        return best is null || best.Certainty < Rules.Noticing.Suspicious ? null : Contact(best);
+    }
+
+    /// <summary>Whether a side still counts somebody: not once it has seen him fall.</summary>
+    private bool Known(Side side, Soldier subject) => !subject.Waiting && !_fallKnown.Contains((side, subject.Id));
+
+    private readonly HashSet<(Side, int)> _fallKnown = new();
+}

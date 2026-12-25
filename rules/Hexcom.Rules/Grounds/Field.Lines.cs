@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Hexcom.Rules.Battles;
 using Hexcom.Rules.Sites;
 
@@ -15,7 +16,7 @@ public static class Body
     public static double ChestHeight(Stance stance) => stance == Stance.Standing ? 1.35 : 0.88;
 
     /// <summary>How high a weapon is held.</summary>
-    public static double MuzzleHeight(Stance stance) => stance == Stance.Standing ? 1.45 : 0.98;
+    public static double MuzzleHeight(Stance stance) => stance == Stance.Standing ? 1.52 : 1.06;
 
     public static Spot Eye(Spot feet, Stance stance) => feet with { Y = feet.Y + EyeHeight(stance) };
 
@@ -78,7 +79,17 @@ public sealed partial class Field
     }
 
     /// <summary>The same between any two points.</summary>
-    public Look Trace(Spot eye, Spot feet, Stance stance)
+    public Look Trace(Spot eye, Spot feet, Stance stance) => Trace(eye, feet, stance, null);
+
+    /// <summary>The parts of him a round could be on its way to, each with its share and what is left of a round that gets there.</summary>
+    internal List<(Spot At, double Share, double Force)> OpenParts(Spot eye, Spot feet, Stance stance, WeaponFamily family)
+    {
+        var parts = new List<(Spot, double, double, double)>();
+        Trace(eye, feet, stance, parts);
+        return parts.Select(p => (p.Item1, p.Item2, family == WeaponFamily.Kinetic ? p.Item3 : p.Item4)).Where(p => p.Item3 > 0).ToList();
+    }
+
+    private Look Trace(Spot eye, Spot feet, Stance stance, List<(Spot At, double Share, double Round, double Beam)>? parts)
     {
         Traced++;
         double dx = feet.X - eye.X, dz = feet.Z - eye.Z;
@@ -139,6 +150,7 @@ public sealed partial class Field
             if (beam) beams += share;
             rounds += share * round;
             glass |= pane && (beam || round > 0);
+            parts?.Add((new Spot(x, y, z), share, round, beam ? 1 : 0));
         }
 
         return new Look((float)eyes, (float)rounds, (float)beams, glass);
