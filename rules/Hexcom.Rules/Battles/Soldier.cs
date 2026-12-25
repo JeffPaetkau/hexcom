@@ -164,6 +164,9 @@ public sealed class Soldier
 
     public HeldArc? Held { get; internal set; }
 
+    /// <summary>The arc he was last on overwatch over, if he has done nothing else of his own accord since. Ending his turn takes it up again.</summary>
+    public HeldArc? Watches { get; internal set; }
+
     public bool CarriesCore { get; internal set; }
 
     /// <summary>Whether he has had his turn this round.</summary>
@@ -185,6 +188,9 @@ public sealed class Soldier
     internal int LastTrouble { get; set; } = 1;
 
     internal bool EverAlerted { get; set; }
+
+    /// <summary>He was relaxed when this turn began, and nothing but his own eyes and small sounds has woken him since.</summary>
+    internal bool Dozing { get; set; }
 
     public override string ToString() => $"{Name} at {Hex}";
 }

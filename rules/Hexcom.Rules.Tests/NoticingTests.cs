@@ -46,8 +46,12 @@ public class NoticingTests
         => Assert.Null(WalksBefore(Rung.Suspicious, new(0, -5), new(0, 5), new(30, 0), 270, Alertness.Relaxed, Gait.Crouched));
 
     [Fact]
-    public void At_eight_metres_and_facing_him_the_guard_has_him_within_a_few_strides()
-        => Assert.InRange(WalksBefore(Rung.Alerted, new(0, -5), new(0, 5), new(8, 0), 270, Alertness.Relaxed)!.Value, 2, 5);
+    public void At_eight_metres_and_facing_him_the_guard_is_after_him_within_a_few_strides_and_at_five_has_him()
+    {
+        Assert.InRange(WalksBefore(Rung.Searching, new(0, -5), new(0, 5), new(8, 0), 270, Alertness.Relaxed)!.Value, 2, 5);
+        Assert.Null(WalksBefore(Rung.Alerted, new(0, -5), new(0, 5), new(8, 0), 270, Alertness.Relaxed));
+        Assert.InRange(WalksBefore(Rung.Alerted, new(0, -5), new(0, 5), new(5, 0), 270, Alertness.Relaxed)!.Value, 1, 5);
+    }
 
     [Fact]
     public void From_behind_he_notices_nothing_until_the_other_is_nearly_on_him()
@@ -271,5 +275,118 @@ public class NoticingTests
         Assert.DoesNotContain(ours, e => e is WordPassed);
         Assert.Equal(seen, ours.Any(e => e is SeenCalling { Caller: 1, Channel: Channel.Radio }));
         Assert.DoesNotContain(battle.View(Side.Hostile).EventsFrom(0), e => e is SeenCalling);
+    }
+
+    /// <summary>One of ours sees a guard at his post, turns his back and lets the rounds go by until the guard is no contact of anybody's.</summary>
+    private static Battle Forgotten(bool leaves)
+    {
+        var battle = new Battle(Plans.Empty(60, new Wall("w", new Point(22, -8), new Point(22, 8), 3)), new[] { Rosters.Ours(new(0, 0), 90), Rosters.Theirs(new(18, 0), 90) }, 1);
+        foreach (var look in new[] { 145, 35, 145, 35, 270 }) battle.Commit(new TurnOrder(look));
+        Assert.True(battle.View(Side.Player).ContactOn(1)!.Identified);
+        Assert.Empty(battle.View(Side.Player).Remembered);
+        while (battle.Active!.Side == Side.Player || battle.View(Side.Player).ContactOn(1) is not null)
+        {
+            if (leaves && battle.Active.Id == 1 && battle.Field.Nearest(new(26, -4)) is { } away && battle.Active.Hex != away) battle.Commit(new MoveOrder(away));
+            battle.AnswerSuggested();
+            battle.Commit(new EndTurnOrder());
+            Assert.True(battle.Round < 20);
+        }
+
+        while (battle.Active!.Side == Side.Hostile) battle.Commit(new EndTurnOrder());
+        return battle;
+    }
+
+    [Fact]
+    public void A_guard_lost_track_of_is_remembered_at_his_post_and_a_plan_still_warns_of_him()
+    {
+        var battle = Forgotten(leaves: false);
+        var view = battle.View(Side.Player);
+        Assert.Empty(view.Contacts);
+        var mark = Assert.Single(view.Remembered);
+        Assert.Equal((battle.Everyone[1].Hex, false), (mark.Place, mark.InView));
+        Assert.True(mark.RoundsOld > 3);
+        Assert.Single(view.Report(battle.Active!.Hex, Stance.Standing).Lines);
+
+        // Close past him he would be heard, if he is still there.
+        var plan = battle.Plan(new MoveOrder(battle.Field.Nearest(new(15, 1))!.Value));
+        Assert.True(plan.Allowed, plan.Refusal);
+        Assert.True(Assert.Single(plan.Witnesses).FromMemory);
+    }
+
+    [Fact]
+    public void He_is_forgotten_once_somebody_has_seen_his_post_empty()
+    {
+        var battle = Forgotten(leaves: true);
+        var view = battle.View(Side.Player);
+        Assert.Single(view.Remembered);
+        foreach (var look in new[] { 90, 145, 35, 145, 35, 145, 35 }) battle.Commit(new TurnOrder(look));
+        battle.Commit(new EndTurnOrder());
+        Assert.Empty(view.Remembered);
+        Assert.Empty(view.Contacts);
+    }
+
+    // ---- believing one's eyes, and looking out of the light ----
+
+    [Theory]
+    [InlineData(14, Alertness.Relaxed, false)]
+    [InlineData(14, Alertness.Wary, true)]
+    [InlineData(5, Alertness.Relaxed, true)]
+    public void A_relaxed_man_only_wonders_the_first_turn_unless_it_is_right_in_front_of_him(double metres, Alertness awake, bool sure)
+    {
+        // Back and forth before his eyes for a whole turn.
+        var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, -3)), Rosters.Theirs(new(metres, 0), 270, alertness: awake) }, 1);
+        for (var i = 0; i < 3; i++)
+        {
+            battle.Commit(new MoveOrder(battle.Field.Nearest(new(0, i % 2 == 0 ? 3 : -3))!.Value));
+            battle.AnswerSuggested();
+        }
+
+        var contact = Assert.Single(battle.View(Side.Hostile).ContactsOf(1));
+        if (sure) Assert.True(contact.Rung >= Rung.Alerted);
+        else Assert.Equal(Rung.Searching, contact.Rung);
+
+        battle.Commit(new EndTurnOrder());
+        while (battle.Active!.Side == Side.Hostile) battle.Commit(new EndTurnOrder());
+        Assert.True(battle.View(Side.Hostile).ContactsOf(1).Single().Rung >= Rung.Alerted);
+    }
+
+    [Fact]
+    public void A_shot_at_him_he_believes_at_once()
+    {
+        var battle = Rosters.Duel(14, theyFace: 90);
+        foreach (var look in new[] { 145, 35, 145, 35 }) battle.Commit(new TurnOrder(look));
+        Assert.True(battle.Commit(new FireOrder(1, "Snap")).Allowed);
+        Assert.True(battle.View(Side.Hostile).ContactsOf(1).Single().Rung >= Rung.Alerted);
+    }
+
+    [Fact]
+    public void Out_of_a_lit_room_he_sees_half_as_well_and_the_plan_gives_that_as_the_reason_until_the_lights_go()
+    {
+        // A guard in an open-fronted shed with a lamp in it.
+        double Sure(bool lamp, bool cut, out Witness? witness)
+        {
+            var site = Plans.Empty(60) with
+            {
+                Buildings = new[] { new Building("shed", "Shed", new Point[] { new(18, -4), new(24, -4), new(24, 4), new(18, 4) }, 3) },
+                Lamps = lamp ? new[] { new Lamp("in", new Point(21, 0), 2.6, 6) } : System.Array.Empty<Lamp>(),
+                Places = new[] { new Place("switch", PlaceKind.Power, new Point(0, -3)) },
+            };
+            var battle = new Battle(site, new[] { Rosters.Ours(new(0, -3)), Rosters.Theirs(new(20, 0), 270, alertness: Alertness.Wary) }, 1);
+            foreach (var look in new[] { 145, 35, 145 }) battle.Commit(new TurnOrder(look));
+            if (cut) Assert.True(battle.Commit(new UseOrder("switch")).Allowed);
+            battle.Commit(new EndTurnOrder());
+            battle.Commit(new TurnOrder(280));
+            battle.Commit(new EndTurnOrder());
+            var before = battle.View(Side.Hostile).ContactsOf(1).Single().Certainty;
+            var plan = battle.Plan(new MoveOrder(battle.Field.Nearest(new(0, -1))!.Value));
+            witness = plan.Witnesses.FirstOrDefault();
+            return before;
+        }
+
+        double dark = Sure(false, false, out var plain), lit = Sure(true, false, out var dazzled);
+        Assert.True(lit < dark * 0.6, $"{lit} against {dark}");
+        Assert.True(dazzled is { FromLitRoom: true } && plain is not { FromLitRoom: true });
+        Sure(true, true, out var after);
+        Assert.False(after is { FromLitRoom: true });
     }
 }

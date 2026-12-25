@@ -249,13 +249,17 @@ public sealed partial class Battle
 
     private ReactionOffer? SurpriseOffer(Running run, Soldier reactor)
     {
-        var purse = (int)(reactor.Bank * Rules.Reactions.SurpriseShare);
-        if (purse <= 0) return null;
-
         var subject = run.Subject;
-        var start = run.Tick + Rules.Reactions.SurpriseDelay;
         var options = new List<ReactionOption>();
         var costs = reactor.Stats.Costs;
+
+        // In a fight already, and the man is on top of him or will be by the time he can fire: there is no surprise in it.
+        var quickest = costs.Shot(reactor.Weapon.Modes.Min(m => m.Ap));
+        var atHand = reactor.Alertness == Alertness.Combat
+            && Math.Min(Metres(reactor.Hex, subject.Hex), Metres(reactor.Hex, run.HexAt(run.Tick + quickest))) <= Rules.Reactions.AtHandMetres;
+        var purse = atHand ? reactor.Bank : (int)(reactor.Bank * Rules.Reactions.SurpriseShare);
+        if (purse <= 0) return null;
+        var start = run.Tick + (atHand ? 0 : Rules.Reactions.SurpriseDelay);
 
         if (Of(reactor, subject).InView)
             foreach (var mode in reactor.Weapon.Modes)

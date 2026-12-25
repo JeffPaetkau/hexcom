@@ -116,6 +116,14 @@ public sealed partial class Field
         return b < 0 ? null : _buildings[b].Building;
     }
 
+    /// <summary>Whether a lamp in the same building throws its light on a hex. The power is not asked about.</summary>
+    internal bool LitIndoors(Hex hex)
+    {
+        if (BuildingAt(hex) is not { } room) return false;
+        var at = Stand(hex).Plan;
+        return Site.Lamps.Any(l => l.At.DistanceTo(at) <= l.Reach && Inside(room.Outline, l.At.X, l.At.Z));
+    }
+
     /// <summary>Every hex a soldier can stand in.</summary>
     public IEnumerable<Hex> Standable()
     {

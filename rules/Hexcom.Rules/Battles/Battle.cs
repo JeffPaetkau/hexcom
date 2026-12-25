@@ -193,6 +193,8 @@ public sealed partial class Battle
     private void BeginTurn(Soldier soldier)
     {
         _passedUp.Clear();
+        _fired.Clear();
+        MarkTheUnaware();
         soldier.Ap = Soldier.FullTurn;
         soldier.Bank = 0;
         soldier.Heat = Math.Max(0, soldier.Heat - soldier.Weapon.CoolsPerTurn);
@@ -242,8 +244,15 @@ public sealed partial class Battle
         if (alertness >= Alertness.Alert) soldier.EverAlerted = true;
     }
 
-    /// <summary>Trouble: he is at least this awake, and the quiet is counted from now.</summary>
+    /// <summary>Something nobody could sleep through: he is at least this awake, and believes what he sees from now on.</summary>
     private void Rouse(Soldier soldier, Alertness least)
+    {
+        soldier.Dozing = false;
+        Stir(soldier, least);
+    }
+
+    /// <summary>Trouble: he is at least this awake, and the quiet is counted from now.</summary>
+    private void Stir(Soldier soldier, Alertness least)
     {
         soldier.LastTrouble = Round;
         if (soldier.Alertness < least) Become(soldier, least);
