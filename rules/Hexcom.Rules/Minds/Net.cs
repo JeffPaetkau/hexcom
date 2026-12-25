@@ -402,7 +402,7 @@ internal sealed class Net
 
             // Trouble that goes on somewhere else, or the core walking away, is worth more than an empty gate: he goes to get between them and
             // the way out. While they still have to come and fetch it one of the posts is left manned.
-            if (fronts.Count > 0 && DutyOf(s.Id) == Role.Sentry && _lay.Metres(home, near!.Value) > 30 && _troubleSince >= 0
+            if (fronts.Count > 0 && DutyOf(s.Id) == Role.Sentry && (CoreGone || Core is not { } kept || _lay.Metres(home, kept) > 16) && _lay.Metres(home, near!.Value) > 30 && _troubleSince >= 0
                 && (CoreGone || (round - _troubleSince >= _model.CutOffAfter && (_cutters.Count == 0 || _cutters.Contains(s.Id)))))
             {
                 _cutters.Add(s.Id);

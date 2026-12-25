@@ -10,7 +10,7 @@ namespace Hexcom.Rules.Minds;
 /// <summary>Who is at the relay station tonight, and who is coming for the core. Positions come from the site's named places.</summary>
 public static class OutpostRoster
 {
-    public static readonly SoldierStats Guard = new() { Initiative = 9, Perception = 10, Aim = 4, HitPoints = 24 };
+    public static readonly SoldierStats Guard = new() { Initiative = 9, Perception = 10, Aim = 2, HitPoints = 24 };
 
     /// <summary>The raid as it is played: your four, ten of theirs, and three more who come when the alarm goes.</summary>
     /// <param name="night">Which night it is: where on its round the patrol happens to be.</param>
@@ -65,15 +65,15 @@ public static class OutpostRoster
         }
 
         yield return At("post-gate", "Vasik", Role.Sentry, Armoury.GuardRifle);
-        yield return At("post-tower", "Drum", Role.Watchman, Armoury.GuardBeam, Guard with { Perception = 12, Aim = 6 });
+        yield return At("post-tower", "Drum", Role.Watchman, Armoury.GuardBeam, Guard with { Perception = 12, Aim = 1 });
         yield return At("post-pad", "Sorel", Role.Sentry, Armoury.GuardBeam);
-        yield return At("post-core", "Hale", Role.Sentry, Armoury.GuardRifle, Guard with { HitPoints = 26 });
-        yield return At("post-officer", "Lt. Brandt", Role.Officer, Armoury.Sidearm, Guard with { Initiative = 12, Perception = 11, Aim = 6, HitPoints = 24 });
-        yield return At(beat, "Ilic", Role.Patrolman, Armoury.GuardRifle, route: "round", team: "patrol");
-        yield return At(beat, "Marek", Role.Patrolman, Armoury.GuardBeam, route: "round", team: "patrol", dx: 1.6);
-        yield return At("rest-table-a", "Tomas", Role.Trooper, Armoury.GuardRifle, Guard with { Aim = 6, HitPoints = 25 }, "off-duty", grenades: 1);
+        yield return At("post-door", "Jansa", Role.Sentry, Armoury.GuardRifle, Guard with { Perception = 13, HitPoints = 25 });
+        yield return At("post-core", "Hale", Role.Sentry, Armoury.GuardRifle, Guard with { Perception = 14, Aim = 4, HitPoints = 26 });
+        yield return At("post-officer", "Lt. Brandt", Role.Officer, Armoury.Sidearm, Guard with { Initiative = 12, Perception = 13, Aim = 5, HitPoints = 24 });
+        yield return At(beat, "Ilic", Role.Patrolman, Armoury.GuardRifle, Guard with { Perception = 13 }, route: "round", team: "patrol");
+        yield return At(beat, "Marek", Role.Patrolman, Armoury.GuardBeam, Guard with { Perception = 13 }, route: "round", team: "patrol", dx: 1.6);
+        yield return At("rest-table-a", "Tomas", Role.Trooper, Armoury.GuardRifle, Guard with { Aim = 2, HitPoints = 25 }, "off-duty", grenades: 1);
         yield return At("rest-table-b", "Brok", Role.Trooper, Heavy, Guard with { Initiative = 8, HitPoints = 29, Costs = new CostProfile { Movement = 1.2 } }, "off-duty");
-        yield return At("rest-bunk", "Jansa", Role.Trooper, Armoury.GuardRifle, Guard with { Aim = 6, HitPoints = 25 }, "off-duty");
     }
 
     public static IEnumerable<RosterEntry> Relief(Site site)
@@ -82,7 +82,7 @@ public static class OutpostRoster
         RosterEntry One(string name, Firearm weapon, double dx, double dz, int hp, int grenades = 0) => new()
         {
             Name = name, Side = Side.Hostile, Role = Role.Trooper, Weapon = weapon, At = new Point(p.At.X + dx, p.At.Z + dz), Facing = p.FacingDegrees,
-            Stats = Guard with { Aim = 6, HitPoints = hp }, Alertness = Alertness.Alert, Grenades = grenades, Relief = true, Assignment = new Assignment(Team: "relief"),
+            Stats = Guard with { Aim = 4, HitPoints = hp }, Alertness = Alertness.Alert, Grenades = grenades, Relief = true, Assignment = new Assignment(Team: "relief"),
         };
         yield return One("Sgt. Kovar", Armoury.GuardRifle, 0, 0, 26, 1);
         yield return One("Pell", Armoury.GuardBeam, 1.6, 1, 24);
@@ -90,5 +90,5 @@ public static class OutpostRoster
     }
 
     /// <summary>Their automatic rifle: the squad's own gun in rougher hands.</summary>
-    public static readonly Firearm Heavy = Armoury.AutoRifle with { Name = "Squad gun", Damage = 13, Accuracy = 0.7 };
+    public static readonly Firearm Heavy = Armoury.AutoRifle with { Name = "Squad gun", Damage = 12, Accuracy = 0.64 };
 }
