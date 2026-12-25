@@ -116,6 +116,8 @@ side by side.
 - From behind, nothing further off than 4 m is noticed at all.
 - Somebody is **in view** when a soldier has a line to him, is at least alerted (75) to him and has not got his back to him. Below that he is a
   marker, even with a line. A soldier may also turn and fire at somebody behind him whom he was sure of within the last round (the plan warns); if the man has gone he pays only for the turn.
+- A shot or a blast within 35 m tells who hears it roughly where (60, blur 0.12 a metre) and makes him alert. Further off it is only shooting, that
+  way: 35, blur 0.3 a metre, and wary. Friends of the shooter are roused the same way.
 - Told and heard certainty stop at 70 and 60: nobody is startled by, or can shoot at, what he was only told.
 - A surprise happens once, when a contact first passes 75, and again only after it has faded below 50.
 - Overwatch answers a move, a shot or anything else done in the arc by somebody in view; the option waits for the best moment on the way left.

@@ -251,22 +251,26 @@ public sealed partial class Battle
             var reach = shot ? radius : radius * ears * listener.Stats.Perception / 10.0;
             var far = Earshot(listener, place);
             if (far >= reach) continue;
+            var bang = Rules.Noise.OfShot(far);
 
             if (listener.Side == source.Side)
             {
                 if (!shot) continue;
-                Rouse(listener, Alertness.Alert);
+                Rouse(listener, bang.Rouses);
                 if (!Friends(source).Contains(listener) || Metres(listener.Hex, place) > 6) friendly.Add((listener, far));
                 continue;
             }
 
             var track = Of(listener, source);
-            if (shot) Rouse(listener, Alertness.Alert);
+            if (shot) Rouse(listener, bang.Rouses);
             if (track.InView) continue;
 
-            var blur = Rules.Noise.BlurPerMetre * far;
+            // Far shooting tells nothing to a man who already has a fair idea where somebody is.
+            if (shot && far > Rules.Noise.ShotNear && track.Certainty >= Rules.Noticing.Searching) continue;
+
+            var blur = shot ? bang.Blur : Rules.Noise.BlurPerMetre * far;
             var to = shot
-                ? Math.Max(track.Certainty, Rules.Noise.ShotCertainty)
+                ? Math.Max(track.Certainty, bang.Certainty)
                 : Math.Max(track.Certainty, Math.Min(track.Certainty + gain * (1 - far / reach), Rules.Noise.SmallCeiling));
             if (to <= track.Certainty && track.Certainty < Rules.Noticing.Searching) continue;
 
@@ -282,7 +286,7 @@ public sealed partial class Battle
         {
             if (who.Count == 0) return;
             var best = who.OrderBy(h => h.Far).ThenBy(h => h.Who.Id).First();
-            var blur = Rules.Noise.BlurPerMetre * best.Far;
+            var blur = shot ? Rules.Noise.OfShot(best.Far).Blur : Rules.Noise.BlurPerMetre * best.Far;
             Note(new NoiseHeard(kind, ours ? place : Of(best.Who, source).Place, blur, best.Who.Id, who.Select(h => h.Who.Id).ToArray(), ours), side.Flag());
         }
     }

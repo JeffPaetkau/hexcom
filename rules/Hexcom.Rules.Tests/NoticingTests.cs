@@ -107,14 +107,14 @@ public class NoticingTests
     }
 
     [Fact]
-    public void A_kinetic_shot_wakes_everybody_and_tells_them_roughly_where_and_an_energy_shot_does_not()
+    public void A_kinetic_shot_tells_a_man_not_far_off_roughly_where_and_an_energy_shot_tells_him_nothing()
     {
         foreach (var (weapon, wakes) in new[] { (Armoury.AutoRifle, true), (Armoury.Carbine, false) })
         {
             var wall = new Wall("w", new Point(-20, -10), new Point(50, -10), 4);
             var battle = new Battle(Plans.Empty(60, wall), new[]
             {
-                Rosters.Ours(new(0, 0), weapon: weapon), Rosters.Theirs(new(12, 0), 90), Rosters.Theirs(new(20, -40), 0, name: "Far"),
+                Rosters.Ours(new(0, 0), weapon: weapon), Rosters.Theirs(new(12, 0), 90), Rosters.Theirs(new(12, -28), 0, name: "Not far"),
             }, 3);
             battle.Commit(new TurnOrder(91));
             battle.Commit(new EndTurnOrder());
@@ -128,10 +128,30 @@ public class NoticingTests
             else
             {
                 Assert.Equal(LearnedBy.Sound, Assert.Single(far).How);
-                Assert.True(far[0].Blur > 3);
+                Assert.InRange(far[0].Blur, 3, 5);
                 Assert.Equal(Rung.Searching, far[0].Rung);
+                Assert.True(battle.Everyone[2].Alertness >= Alertness.Alert);
             }
         }
+    }
+
+    [Fact]
+    public void Shooting_a_long_way_off_makes_a_man_wary_and_gives_him_a_direction_but_not_a_target()
+    {
+        var wall = new Wall("w", new Point(-20, -10), new Point(50, -10), 4);
+        var battle = new Battle(Plans.Empty(60, wall), new[]
+        {
+            Rosters.Ours(new(0, 0), weapon: Armoury.AutoRifle), Rosters.Theirs(new(12, 0), 90), Rosters.Theirs(new(20, -55), 0, name: "Far"),
+        }, 3);
+        battle.Commit(new EndTurnOrder());
+        while (battle.Active!.Side == Side.Hostile) battle.Commit(new EndTurnOrder());
+        Assert.True(battle.Commit(new FireOrder(1)).Allowed);
+        while (battle.Window is { } w) battle.Answer(1, w.Offers[0].Options.Single(o => o.Action == ReactionAction.Hold));
+
+        var heard = Assert.Single(battle.View(Side.Hostile).ContactsOf(2));
+        Assert.Equal((LearnedBy.Sound, Rung.Suspicious), (heard.How, heard.Rung));
+        Assert.True(heard.Blur > 12);
+        Assert.Equal(Alertness.Wary, battle.Everyone[2].Alertness);
     }
 
     [Fact]
