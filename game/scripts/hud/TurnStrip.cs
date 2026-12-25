@@ -105,6 +105,16 @@ public partial class TurnStrip : HudPart
         Portrait(at, slot.Portrait, slot.Role, theirs && !slot.ShapeOnly, slot.ShapeOnly, acting || hot ? colour : colour.Fade(0.4f), acting ? 10 : 8, acting || hot ? 1f : 0.86f);
         DrawRect(new Rect2(at.Position.X, at.Position.Y, at.Size.X - (acting ? 10 : 8), acting ? 3 : 2), colour);
 
+        // Opposite the badge, and off the face.
+        if (slot.Number is { } number)
+        {
+            var size = acting ? 17 : 14;
+            var words = $"{number}";
+            var plate = new Rect2(at.Position + new Vector2(0, acting ? 3 : 2), new Vector2(HudStyle.Width(words, Heavy, size) + 8, size + 2));
+            this.Fill(Cut(plate, 0, 0, 5, 0), new Color(Dark, 0.82f));
+            this.Words(plate.Position + new Vector2(4, 0), words, Heavy, size, Ink);
+        }
+
         if (slot.Mind is { } mind) Spot(at, HudIcons.Of(mind), Of(mind));
         else if (slot.Holding) Spot(at, "overwatch", Cyan);
 

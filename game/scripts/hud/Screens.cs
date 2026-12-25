@@ -248,6 +248,7 @@ public partial class BriefingScreen : HudScreen
             }
             Mark(o + new Vector2(10, y + 10), way.Mark, on, lit, !choosing);
             this.Words(o + new Vector2(32, y), way.Name, Strong, 18, on || lit || !choosing ? Ink : new Color(0.8f, 0.9f, 0.93f));
+            if (way.Grade is { } grade) PaintGrade(new Vector2(o.X + leftW - 14, o.Y + y + 3), grade, way.GradeWord, on || lit);
             this.Paragraph(o + new Vector2(32, y + 21), way.Note, Body, 16, leftW - 40, on ? new Color(0.8f, 0.92f, 0.95f) : Soft, 1.22f);
             y += tall + 10;
         }
@@ -311,6 +312,20 @@ public partial class BriefingScreen : HudScreen
         }
         Button(new Rect2(o + new Vector2(mapX + mapW - 280, 790), new Vector2(280, 54)), "go", "BEGIN", "SPACE", true, () => Hud.RaiseBriefingAccepted());
         Button(new Rect2(o + new Vector2(mapX + mapW - 280 - 212, 790), new Vector2(200, 54)), "menu", "OPTIONS", "O", false, () => Hud.OpenPause());
+    }
+
+    /// <summary>How hard a way is, set from its right end: three bars, as many of them full, and the word before them.</summary>
+    private void PaintGrade(Vector2 end, int grade, string? word, bool bright)
+    {
+        var colour = grade switch { <= 1 => Good, 2 => Amber, _ => Orange };
+        const float wide = 6f, step = 9f, tall = 13f, lean = 3f;
+        for (var i = 0; i < 3; i++)
+        {
+            var x = end.X - (3 - i) * step;
+            var bar = new[] { new Vector2(x + lean, end.Y), new Vector2(x + lean + wide, end.Y), new Vector2(x + wide, end.Y + tall), new Vector2(x, end.Y + tall) };
+            this.Fill(bar, i < grade ? colour : new Color(1, 1, 1, 0.13f));
+        }
+        if (word is not null) this.WordsRight(new Vector2(end.X - 3 * step - 8, end.Y - 2), word, Body, 15, bright ? Ink : Soft);
     }
 
     /// <summary>The lettered hexagon of a way in: full when it is the chosen one, on the list and on the map alike.</summary>
