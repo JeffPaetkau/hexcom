@@ -21,7 +21,7 @@ public sealed partial class Battle
 
     /// <summary>
     /// The best few shots at known opponents he would have from the end of a way, with the points he would have left. Those he could really take
-    /// come first: what the others see is no use to him until he has made the man out with his own eyes.
+    /// come first, and of those the ones at somebody who is certainly there: what the others see is no use to him until he has made the man out with his own eyes.
     /// </summary>
     private IReadOnlyList<ShotAfter> ShotsAfter(Soldier s, IReadOnlyList<PathStep> steps, Stance stance)
     {
@@ -48,7 +48,7 @@ public sealed partial class Battle
             shots.Add((new ShotAfter(contact.Subject, best.Mode, best.Chance, best.DownChance, affordable, turn, best.StoppedBy, contact.RoundsOld, refusal, find, contact.InView), best.ExpectedDamage));
         }
 
-        return shots.OrderByDescending(x => x.Shot.Refusal is null && x.Shot.Affordable).ThenByDescending(x => x.Worth).ThenBy(x => x.Shot.Enemy)
+        return shots.OrderByDescending(x => x.Shot.Refusal is null && x.Shot.Affordable).ThenByDescending(x => x.Shot.InView).ThenByDescending(x => x.Worth).ThenBy(x => x.Shot.Enemy)
             .Take(Rules.Shooting.ShotsForecast).Select(x => x.Shot).ToList();
     }
 
