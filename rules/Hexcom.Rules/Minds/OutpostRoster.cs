@@ -14,38 +14,45 @@ public static class OutpostRoster
 
     /// <summary>The raid as it is played: your four, ten of theirs, and three more who come when the alarm goes.</summary>
     /// <param name="night">Which night it is: where on its round the patrol happens to be.</param>
-    /// <param name="way">The way in the squad has chosen: the group of a start place, "gate", "gap", "rear" or "pad". Null for the first there is.</param>
+    /// <param name="way">The way in the squad has chosen: the group of a start place, "gate", "gap", "rear" or "pad". Null for the gap.</param>
     /// <param name="model">How hard they are to be: give it here as well as to the mind, for how well they shoot. Null for normal.</param>
     public static IReadOnlyList<RosterEntry> Build(Site site, int night = 0, string? way = null, MindModel? model = null)
-        => Squad(site, way).Concat(Garrison(site, night, way).Concat(Relief(site)).Select(e => e with { Stats = e.Stats with { Aim = e.Stats.Aim + (model?.Marksmanship ?? 0) } })).ToList();
+        => Squad(site, way).Concat(Garrison(site, night).Concat(Relief(site)).Select(e => e with { Stats = e.Stats with { Aim = e.Stats.Aim + (model?.Marksmanship ?? 0) } })).ToList();
 
-    /// <summary>Where the squad starts for a way in.</summary>
-    public static Place StartFor(Site site, string? way)
+    /// <summary>The places the squad starts from for a way in, one each where there are enough.</summary>
+    public static IReadOnlyList<Place> StartsFor(Site site, string? way)
     {
         var starts = site.Places.Where(p => p.Kind == PlaceKind.Start).ToList();
-        return starts.FirstOrDefault(p => p.Group == way) ?? starts[0];
+        var own = starts.Where(p => p.Group == (way ?? "gap")).ToList();
+        return own.Count > 0 ? own : starts;
     }
 
     public static IEnumerable<RosterEntry> Squad(Site site, string? way = null)
     {
-        var start = StartFor(site, way);
-        RosterEntry One(string name, Role role, Firearm weapon, double dx, double dz, SoldierStats stats, int grenades = 0) => new()
+        var starts = StartsFor(site, way);
+        var next = 0;
+        RosterEntry One(string name, Role role, Firearm weapon, double dx, double dz, SoldierStats stats, int grenades = 0)
         {
-            Name = name, Side = Side.Player, Role = role, Weapon = weapon, At = new Point(start.At.X + dx, start.At.Z + dz), Facing = start.FacingDegrees,
-            Stance = Stance.Crouching, Stats = stats, Alertness = Alertness.Alert, Grenades = grenades,
-        };
+            var own = next < starts.Count && starts.Count >= 4;
+            var place = own ? starts[next] : starts[0];
+            next++;
+            return new RosterEntry
+            {
+                Name = name, Side = Side.Player, Role = role, Weapon = weapon, At = own ? place.At : new Point(place.At.X + dx, place.At.Z + dz), Facing = place.FacingDegrees,
+                Stance = Stance.Crouching, Stats = stats, Alertness = Alertness.Alert, Grenades = grenades,
+            };
+        }
+
         yield return One("Morgan", Role.Leader, Armoury.Carbine, 0, 0, new SoldierStats { Initiative = 12, Perception = 11, Aim = 11, HitPoints = 32 }, 1);
         yield return One("Reyes", Role.Scout, Armoury.Smg, 1.8, -1.2, new SoldierStats { Initiative = 15, Perception = 13, Aim = 10, HitPoints = 28, Loudness = 0.6, Costs = CostProfile.Scout }, 1);
         yield return One("Okafor", Role.Gunner, Armoury.AutoRifle, -1.5, 1.8, new SoldierStats { Initiative = 9, Perception = 9, Aim = 11, HitPoints = 36, Loudness = 1.2, Costs = new CostProfile { Movement = 1.2 } }, 1);
         yield return One("Lindqvist", Role.Marksman, Armoury.LongRifle, 0.6, 2.4, new SoldierStats { Initiative = 10, Perception = 12, Aim = 14, HitPoints = 28 });
     }
 
-    public static IEnumerable<RosterEntry> Garrison(Site site, int night = 0, string? way = null)
+    public static IEnumerable<RosterEntry> Garrison(Site site, int night = 0)
     {
-        // The patrol starts anywhere but beside the squad's own hiding place.
-        var hiding = StartFor(site, way).At;
-        var beats = new[] { 7, 9, 6, 1, 8, 10, 2, 3, 4, 5 }.Select(n => site.Places.FirstOrDefault(p => p.Id == $"patrol-{n}")).Where(p => p is not null && p.At.DistanceTo(hiding) > 38).Take(6).ToList();
-        var beat = beats.Count == 0 ? "patrol-7" : beats[((night % beats.Count) + beats.Count) % beats.Count]!.Id;
+        // Where on its round the patrol is when the squad arrives. The site keeps every start out of sight of these six, so another needs a look there.
+        var beat = $"patrol-{new[] { 7, 9, 6, 1, 8, 10 }[((night % 6) + 6) % 6]}";
         RosterEntry At(string place, string name, Role role, Firearm weapon, SoldierStats? stats = null, string? team = null, string? route = null, int grenades = 0, double dx = 0)
         {
             var p = site.Places.First(x => x.Id == place);
