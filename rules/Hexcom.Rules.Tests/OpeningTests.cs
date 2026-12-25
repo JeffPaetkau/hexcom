@@ -182,12 +182,14 @@ public class OpeningTests
     {
         var site = Plans.Empty(40) with
         {
-            Places = new[] { new Place("switch", PlaceKind.Power, new(1, 0)), new Place("road", PlaceKind.Relief, new(30, 30)) },
+            Places = new[] { new Place("switch", PlaceKind.Power, new(1, 0)), new Place("road", PlaceKind.Relief, new(30, 30), Name: "The south road") },
         };
         var battle = new Battle(site, new[] { Rosters.Ours(new(0, 0)), Rosters.Theirs(new(30, 0), 90), Rosters.Theirs(new(30, 30), name: "Relief") with { Relief = true } }, 1);
-        Assert.Contains("10 rounds", battle.Plan(new UseOrder("switch")).Warning);
+        Assert.Contains("10 rounds, by the south road", battle.Plan(new UseOrder("switch")).Warning);
+        Assert.Equal("road", battle.Mission.ReliefBy?.Id);
         battle.Commit(new UseOrder("switch"));
-        Assert.Equal(11, battle.View(Side.Player).EventsFrom(0).OfType<PowerCut>().Single().ReliefRound);
+        var cut = battle.View(Side.Player).EventsFrom(0).OfType<PowerCut>().Single();
+        Assert.Equal((11, "The south road"), (cut.ReliefRound, cut.From));
         while (battle.Round < 11)
         {
             Assert.False(battle.Everyone[2].InPlay);

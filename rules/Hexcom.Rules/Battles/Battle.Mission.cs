@@ -22,7 +22,10 @@ public sealed partial class Battle
     public MissionState Mission => new(
         _core, _core == CoreState.Carried ? Carrier!.Hex : _coreAt, Carrier?.Id, _exits, _alarm, _reliefRound, _reliefHere, _verdict,
         new MissionStatistics(Round, Squad.Count(s => s.Left), Squad.Count(s => s.Down), _everyone.Count(s => s.Side == Side.Hostile && s.Down),
-            Squad.Sum(s => s.Record.Shots), Squad.Sum(s => s.Record.Hits), _firstShot, _firstSpotted, _alarmRound), _powerCut);
+            Squad.Sum(s => s.Record.Shots), Squad.Sum(s => s.Record.Hits), _firstShot, _firstSpotted, _alarmRound), _powerCut, ReliefBy);
+
+    /// <summary>The way the relief will come, if there is a relief: the squad was told at the briefing.</summary>
+    private Place? ReliefBy => _reliefAt.Count > 0 ? Site.Places.FirstOrDefault(p => p.Kind == PlaceKind.Relief) : null;
 
     private IEnumerable<Soldier> Squad => _everyone.Where(s => s.Side == Side.Player);
 
@@ -104,7 +107,7 @@ public sealed partial class Battle
         _alarmRound = Round;
         _reliefRound = Round + Rules.Mission.ReliefAfter;
         var seen = InViewOf(Side.Player, by);
-        Note(new AlarmRaised(seen ? panel.Id : null, seen ? by.Id : null, _reliefRound.Value), Sides.Both);
+        Note(new AlarmRaised(seen ? panel.Id : null, seen ? by.Id : null, _reliefRound.Value, ReliefBy?.Name), Sides.Both);
         foreach (var s in InPlay.Where(s => s.Side == Side.Hostile)) Rouse(s, Alertness.Alert);
         Tell(by, Channel.Siren, ContactsOf(by).Select(c => _tracks[by.Id, c.Subject]).ToList());
         var hears = InPlay.Where(s => s.Side == Side.Hostile && s != by).Select(s => s.Id).ToArray();
@@ -124,7 +127,7 @@ public sealed partial class Battle
             Rouse(s, Alertness.Alert);
         }
 
-        if (team.Count > 0) Note(new ReliefArrived(team.Select(s => s.Id).ToArray()), Sides.Hostile);
+        if (team.Count > 0) Note(new ReliefArrived(team.Select(s => s.Id).ToArray(), ReliefBy?.Name), Sides.Hostile);
         foreach (var s in team)
             foreach (var o in Opponents(s)) Settle(Of(o, s));
     }

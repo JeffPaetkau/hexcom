@@ -156,6 +156,8 @@ side by side.
 - `SideView.Remembered`: sentries, watchmen and officers who are no longer contacts, at their last known place, until one of ours has looked hard enough
   to have noticed a man there. Plans and `Report` count them; a `Witness` from memory says `FromMemory`. Patrols and troopers walk about, so are not kept.
 - Putting the power out brings the relief 10 rounds later, unless the alarm brings it sooner. The plan's warning says so, and `PowerCut.ReliefRound`.
+- The squad knows from the start which way the relief will come: `Mission.ReliefBy` is the place, and `From` on `AlarmRaised`, `PowerCut` and
+  `ReliefArrived` its name. How long it takes is `MissionRules.ReliefAfter`: whoever sets up the battle gives it by difficulty and way in.
 - Somebody relaxed who had no idea of an opponent when a turn began gets no surer of him than searching (74) before it ends, unless the man is within 6 m
   straight in front, or he is shot at, told, or woken by a shot, a siren or the lights going out.
 - Out of a lit room (a lamp of the same building reaches him) he sees half as well beyond 8 m, anybody outside it, until the power is cut. Both sides.
