@@ -106,8 +106,11 @@ public partial class HudDemo : Node3D
         GetTree().Quit(error == Error.Ok ? 0 : 1);
     }
 
+    private string _seen = "";
+
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (@event is InputEventMouseButton b) _seen += $"{b.ButtonIndex} {(b.Pressed ? "down" : "up")}, ";
         if (@event is not InputEventKey { Pressed: true } key) return;
         var at = Array.IndexOf(Moments, _state);
         if (key.Keycode == Key.Pagedown) Enter(_state = Moments[(at + 1) % Moments.Length]);
@@ -215,7 +218,20 @@ public partial class HudDemo : Node3D
         yield return ("its result", () => { _hud.UpdateExchange(shot with { Shooter = "Voss", Result = "Killed", Outcome = ExchangeResult.Down }); _began = Time.GetTicksMsec(); });
         for (var i = 0; i < 7; i++) yield return ("later", () => GD.Print($"after {(Time.GetTicksMsec() - _began) / 1000.0:0.0} s showing {_hud.ExchangeDepth > 0}"));
         yield return ("cleared", () => { _hud.ShowExchange(shot); _hud.ClearFeedback(); GD.Print($"showing {_hud.ExchangeDepth > 0}"); });
-        yield return ("debrief", () => Enter("debrief"));
+        void Up(MouseButton button, bool down) => Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = button, Pressed = down, Position = screen / 2, GlobalPosition = screen / 2 });
+        foreach (var button in new[] { MouseButton.Left, MouseButton.Right, MouseButton.Middle })
+        {
+            yield return ($"{button} goes down on the ground", () => { _hud.CloseDebrief(); _seen = ""; Up(button, true); });
+            yield return ("the debrief opens, and it comes up", () => { Enter("debrief"); Up(button, false); });
+            yield return ("so the battle has seen", () => GD.Print(_seen));
+            yield return ("pressed again on the page", () => { _seen = ""; Up(button, true); Up(button, false); });
+            yield return ("the battle has seen", () => GD.Print(_seen));
+        }
+        yield return ("debrief", () => { _hud.CloseDebrief(); Enter("debrief"); GD.Print("space, R and enter at once"); foreach (var k in new[] { Key.Space, Key.R, Key.Enter }) Key_(k).Item2(); });
+        yield return ("wait", () => { });
+        yield return ("wait", () => { });
+        yield return Key_(Key.Space);
+        yield return ("still there", () => GD.Print(_hud.PageOpen));
         yield return Key_(Key.K);
         yield return ("the account is at", () => GD.Print(_hud.Scrolled));
         yield return Click("wheel over the account", () => screen / 2, MouseButton.WheelDown);
