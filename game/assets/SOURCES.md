@@ -17,3 +17,7 @@ Run it with the folder that holds the source textures as its argument.
 | Decals and lettering | drawn by the script; letters rasterised from Bahnschrift, a font that comes with Windows | ours, font licensed with Windows |
 
 All geometry is built in code (`scripts/site`). Nothing was downloaded for it.
+
+## Other folders
+
+- `sound/`: every sound and the music, synthesised by `tools/sound/make.py`; see `sound/SOURCES.md`.
