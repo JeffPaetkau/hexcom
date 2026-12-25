@@ -36,6 +36,7 @@ public partial class RaidScene : Node3D
     private Marks _marks = null!;
     private Effects _effects = null!;
     private Sound _sound = null!;
+    private Tips _tips = null!;
     private BattleHud _hud = null!;
     private TacticalCamera _camera = null!;
     private CameraWork _eye = null!;
@@ -146,8 +147,12 @@ public partial class RaidScene : Node3D
 
         _marks = new Marks { Immediate = _asked.Shot is not null };
         AddChild(_marks);
-        _sound = new Sound { Muted = _asked.Unattended };
+        _sound = new Sound();
         AddChild(_sound);
+
+        // It settles this for itself on the way in, and knows only some of the ways to run unattended.
+        if (_asked.Unattended) _sound.Muted = true;
+        Hum();
         _effects = new Effects { Sound = _sound, GroundAt = _site.HeightAt };
         AddChild(_effects);
 
@@ -167,7 +172,12 @@ public partial class RaidScene : Node3D
 
         _playback = new Playback(_referee, _stage, _cast, _eye, _site, _effects, _marks, _hud, _footing) { Instant = _asked.Headless };
         AddChild(_playback);
-        _playback.Played += _ => _still = 0;
+        _tips = new Tips(_hud, _settings);
+        _playback.Played += e =>
+        {
+            _still = 0;
+            _tips.Heed(e, _stage);
+        };
 
         _intent = new Intent(_referee, _stage, _survey, _cast, _camera, _site, _hud, _footing) { Hands = !_asked.Unattended || _asked.HandTest };
         AddChild(_intent);
@@ -412,6 +422,7 @@ public partial class RaidScene : Node3D
     private void Open()
     {
         _intent.Reopen();
+        _tips.Say(_battle.Active!.Ap < 60 ? "end" : "move");
         if (_battle.Round > _asked.RoundLimit && _asked.Unattended) Fail($"no end by round {_battle.Round}");
         if (_asked.Hover is { } at) _intent.CursorAt = new Vector3(at.X, _site.HeightAt(at.X, at.Y), at.Y);
         if (_asked.Shot is null || _pictures.Waiting) return;
@@ -430,6 +441,7 @@ public partial class RaidScene : Node3D
         _intent.Ask(offer, _battle.Window!.Tick);
         _askedAt = Time.GetTicksMsec();
         _sound.Play(Cue.Reaction);
+        _tips.Say("reaction");
         _reframe = 2;
         if (_asked is { Shot: not null, Scenario: "reaction" }) _pictures.Ready();
     }
@@ -497,6 +509,17 @@ public partial class RaidScene : Node3D
             }
             return false;
         }
+    }
+
+    /// <summary>What the place sounds like when nothing happens.</summary>
+    private void Hum()
+    {
+        _sound.Start("wind", Loop.Wind);
+        if (_battle.Mission.PowerCut) return;
+        foreach (var prop in _plan.Props.Where(p => p.Look == "generator"))
+            _sound.Start(prop.Id, Loop.Generator, new Vector3((float)prop.Centre.X, _site.GroundAt((float)prop.Centre.X, (float)prop.Centre.Z) + 1f, (float)prop.Centre.Z));
+        if (_plan.Walls.FirstOrDefault(w => w.Matter == Matter.Field) is { } fence)
+            _sound.Start("fence", Loop.FieldHum, new Vector3((float)(fence.A.X + fence.B.X) / 2f, 1f, (float)(fence.A.Z + fence.B.Z) / 2f));
     }
 
     private void Listen()
