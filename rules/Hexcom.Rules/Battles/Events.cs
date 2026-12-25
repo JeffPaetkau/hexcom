@@ -167,7 +167,8 @@ public sealed record AlarmRaised(string? PanelId, int? By, int ReliefRound) : Ba
 
 /// <summary>The lights go out, and with them the energy fence and the alarm.</summary>
 /// <param name="By">Whose hand was on the switch, if that was seen.</param>
-public sealed record PowerCut(int? By) : BattleEvent;
+/// <param name="ReliefRound">When the relief team will come to see why the station does not answer. Null if this brings it no sooner.</param>
+public sealed record PowerCut(int? By, int? ReliefRound = null) : BattleEvent;
 
 public sealed record AlarmCut(string PanelId, int By) : BattleEvent;
 
