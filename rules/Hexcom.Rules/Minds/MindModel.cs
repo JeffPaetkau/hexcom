@@ -66,7 +66,7 @@ public sealed record MindModel
     // ---- fighting ----
 
     /// <summary>Weight on the damage he expects to take. Higher hides more.</summary>
-    public double Caution { get; init; } = 0.9;
+    public double Caution { get; init; } = 0.7;
 
     /// <summary>What putting somebody down is worth on top of the damage, as a share of his hit points.</summary>
     public double DownBonus { get; init; } = 0.6;

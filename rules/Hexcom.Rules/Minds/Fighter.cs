@@ -156,7 +156,7 @@ internal sealed class Fighter
                 if (gap < _model.Elbow) crowd += 2.5 * (1 - gap / _model.Elbow) + 0.8;
             }
 
-            var haste = hex == me.Hex ? -1.2 : cost * 0.012;
+            var haste = hex == me.Hex ? -2.2 : cost * 0.012;
             var blur = mistake * Luck(salt, hex);
             foreach (var end in Stances)
             {
@@ -241,6 +241,7 @@ internal sealed class Fighter
             best = Math.Max(best, t.Credence * chance * me.Weapon.Damage);
         }
 
-        return _model.Later * best;
+        // Whoever may turn up, a man with a shot in hand is better placed than one who has just run himself out.
+        return _model.Later * best + 1.2;
     }
 }

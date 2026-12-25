@@ -16,7 +16,7 @@ public sealed record Approach(string Name, IReadOnlyList<Point> Via)
         new Approach("gate", new Point[] { new(-21, 34), new(-9, 35.5), new(4.5, 28), new(3, 15) }),
         new Approach("gap", new Point[] { new(-37, 12), new(-34.5, -6), new(-28.5, -10.8), new(-17, -8) }),
         new Approach("rear", new Point[] { new(-37, 12), new(-37, -14), new(-24, -33), new(-6, -33) }),
-        new Approach("pad", new Point[] { new(-14, 37), new(20, 35), new(37, 22), new(42, 11), new(31, -1) }),
+        new Approach("pad", new Point[] { new(-14, 42), new(22, 42.5), new(46, 31), new(53, 8), new(41, -1) }),
     };
 }
 
@@ -121,19 +121,19 @@ public sealed class SquadBot : IMind
             if (!_loud && !_rash)
             {
                 var together = threats.Where(t => t.Shootable).Select(t => squad.Sum(s => _fighter.Shooting(s, s.Hex, s.Stance, t, 60, false).Worth)).DefaultIfEmpty(0).Max();
-                quiet = together > 34 ? 0 : 16;
+                quiet = together > 36 ? 0 : 18;
             }
 
             var close = threats.Where(t => t.Fresh || _lay.Metres(t.At, me.Hex) < 40).ToList();
             if (close.Count > 0 && (_loud || quiet == 0 || turn.Moves == 0))
             {
-                var want = new Want(flood, room, _loud ? pull : 0.5, Nerve: _rash ? 0.3 : me.CarriesCore ? 1.3 : 1, Quiet: quiet);
-                var intent = _fighter.Choose(view, me, close.Where(t => !futile.Contains(t.Id) || !t.Shootable).ToList(), want, mates, unchecked(_seed * 97 + me.Id * 13 + view.Round * 7), me.Ap, Skill.Mistake);
+                var want = new Want(flood, room, _loud ? pull : 0.5, Nerve: _rash ? 0.3 : me.CarriesCore ? 1.0 : 0.35, Quiet: quiet);
+                var intent = _fighter.Choose(view, me, close.Where(t => !futile.Contains(t.Id) || !t.Shootable).ToList(), want, mates, unchecked(_seed * 97 + me.Id * 13 + view.Round / 2 * 7), me.Ap, Skill.Mistake);
                 if (intent.Target is { } target && (intent.ShootFirst || intent.End == me.Hex) && !futile.Contains(target))
                 {
                     if (intent.ShootStance != me.Stance && Can(view, new StanceOrder(intent.ShootStance))) return (new StanceOrder(intent.ShootStance), "ready to shoot");
                     var fire = new FireOrder(target, intent.Mode);
-                    if (view.Plan(fire) is { Allowed: true, Shot: { } shot } line && !HostileMind.FriendInTheWay(line) && shot.Chance > 0.12) return (fire, $"shoots, {shot.Chance:P0}");
+                    if (view.Plan(fire) is { Allowed: true, Shot: { } shot } line && !HostileMind.FriendInTheWay(line) && shot.Chance > (_loud || _rash ? 0.12 : 0.45)) return (fire, $"shoots, {shot.Chance:P0}");
                     futile.Add(target);
                 }
 
@@ -171,7 +171,8 @@ public sealed class SquadBot : IMind
     private Hex Goal(SideView view, Soldier me, List<Soldier> squad, List<Threat> threats, out double room, out double pull)
     {
         room = 1;
-        pull = 0.35;
+        // Once the alarm has gone there is a clock on it.
+        pull = view.Mission.AlarmRaised ? 0.6 : 0.4;
         var mission = view.Mission;
         if (mission.Core is CoreState.Carried or CoreState.Out)
         {
@@ -183,7 +184,7 @@ public sealed class SquadBot : IMind
         }
 
         var core = mission.CoreAt is { } c ? _lay!.Near(c.Point(), 3) ?? c : squad[0].Hex;
-        while (_leg < _way.Count && squad.Count(s => _lay!.Metres(s.Hex, _way[_leg]) < 8 || _lay.Flood(core)[s.Hex] < _lay.Flood(core)[_way[_leg]]) * 2 >= squad.Count) _leg++;
+        while (_leg < _way.Count && squad.Count(s => _lay!.Metres(s.Hex, _way[_leg]) < 8 || _lay.Flood(core)[s.Hex] < _lay.Flood(core)[_way[_leg]]) * (_loud ? 3 : 2) >= squad.Count) _leg++;
         if (_leg < _way.Count)
         {
             room = 4;
@@ -193,7 +194,7 @@ public sealed class SquadBot : IMind
         // One or two go in for it; the others stand where they can see the doors.
         var taker = squad.OrderBy(s => _lay!.Flood(core)[s.Hex] + (s.Role == Role.Marksman ? 100 : 0)).First();
         room = taker == me ? 0.5 : 7;
-        pull = taker == me ? 0.6 : 0.4;
+        pull = taker == me ? 0.9 : 0.5;
         return core;
     }
 

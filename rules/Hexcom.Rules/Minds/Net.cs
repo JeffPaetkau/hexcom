@@ -227,10 +227,12 @@ internal sealed class Net
         {
             var runner = (from s in left.Values
                           where s.Role is not Role.Watchman
+                          // Somebody who only heard a bang looks up first and runs second.
+                          where KnownSince(s.Id) < round || s.Alertness == Alertness.Combat || live.Any(r => r.Seen && r.Certainty >= 75 && r.KnownBy.Contains(s.Id))
                           from p in Panels
                           let walk = _lay.Walk(s.Hex, p.Hex)
                           where walk is not null && walk <= _model.AlarmRun && fronts.All(f => _lay.Metres(f.At, p.Hex) > 7)
-                          let busy = view.ContactsOf(s.Id).Any(c => c.InView && c.Rung >= Rung.Alerted) ? 12 : 0
+                          let busy = (view.ContactsOf(s.Id).Any(c => c.InView && c.Rung >= Rung.Alerted) ? 12 : 0) + (s.Acted ? 9 : 0)
                           orderby walk + busy
                           select (Soldier: s, Panel: p)).FirstOrDefault();
             if (runner.Soldier is not null)
