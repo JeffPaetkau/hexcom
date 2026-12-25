@@ -97,6 +97,7 @@ public sealed class HudFeed
             Actions = open ? _intent.Actions : Array.Empty<ActionView>(),
             Selected = _intent.Selected,
             EndTurnBanks = me is null ? null : _survey.Plan(new EndTurnOrder()).BankAfter, EndTurnKeeps = me is not null && _survey.Plan(new EndTurnOrder()).Keeps is not null,
+            EndTurnKeepsWhat = me is null ? null : _survey.Plan(new EndTurnOrder()).Keeps is { } kept ? kept.Ambush ? "ambush" : "overwatch" : null,
             Blast = open && _intent is { Mode: Mode.Grenade, Selected: not "smoke" } ? Throwing() : null,
             Smoke = open && _intent is { Mode: Mode.Grenade, Selected: "smoke" } ? Smoking() : null,
             Target = open ? Aiming() : null,
@@ -306,10 +307,13 @@ public sealed class HudFeed
         {
             Cost = plan.Cost, Refusal = plan.Refusal, Warning = plan.Warning, FallsShort = (float)blast.Landings.Where(l => l.FallsShort).Sum(l => l.Chance),
             Caught = blast.Victims.Select(v => new BlastCatch(_stage.NameOf(v.Soldier),
-                _stage.IsOurs(v.Soldier), v.Least, v.Most, (float)v.Chance, (float)v.DownChance, !_stage.IsOurs(v.Soldier) && _stage.Best(v.Soldier) is null or { InView: false })).ToList(),
+                _stage.IsOurs(v.Soldier), v.Least, v.Most, (float)v.Chance, (float)v.DownChance, !_stage.IsOurs(v.Soldier) && _stage.Best(v.Soldier) is null or { InView: false }) { SeenAgo = Ago(v.Soldier) }).ToList(),
             GivesAway = Warned(plan) is { } warned ? new[] { warned } : Array.Empty<GivesAway>(),
         };
     }
+
+    /// <summary>How long ago he was last known to be where he is drawn; null when he is there to be seen.</summary>
+    private int? Ago(int id) => _stage.Best(id) is { InView: false } c ? c.RoundsOld : null;
 
     /// <summary>Whom smoke at the cursor would hide from whom, as far as the squad knows where they are.</summary>
     private SmokeView? Smoking()
@@ -321,7 +325,7 @@ public sealed class HudFeed
         {
             Cost = plan.Cost, Refusal = plan.Refusal, ThinsRound = smoke.ThinsRound, GoneRound = smoke.GoneRound, FallsShort = (float)smoke.Landings.Where(l => l.FallsShort).Sum(l => l.Chance),
             Cuts = smoke.Cuts.Select(c => new SmokeCut(_stage.NameOf(c.Own), _stage.NameOf(c.Enemy),
-                (float)c.Before, (float)c.After, c.Hidden, _stage.Best(c.Enemy) is null or { InView: false })).ToList(),
+                (float)c.Before, (float)c.After, c.Hidden, _stage.Best(c.Enemy) is null or { InView: false }) { SeenAgo = Ago(c.Enemy) }).ToList(),
             GivesAway = Warned(plan) is { } warned ? new[] { warned } : Array.Empty<GivesAway>(),
         };
     }
@@ -395,6 +399,9 @@ public sealed class HudFeed
                 Label = kind switch { MarkerKind.LastSeen => _stage.NameOf(c.Subject), MarkerKind.Sound => "Heard", _ => "Movement" },
             });
         }
+        if (_stage.Mission is { ReliefHere: false, ReliefRound: not null } && Road is { } road)
+            list.Add(new MarkerView { Id = "relief", Kind = MarkerKind.Relief, At = new Vector3(road.X, (float)_field.GroundAt(road.X, road.Y), road.Y), Label = "Relief" });
+
         // Nobody has him in mind any more, but he kept a post there and nobody has seen it empty.
         foreach (var c in _stage.Remembered.Where(c => _stage.Best(c.Subject) is null or { Rung: Rung.Unaware }))
             list.Add(new MarkerView { Id = $"post-{c.Subject}", Kind = MarkerKind.LastSeen, At = At(c.Place), Age = c.RoundsOld, Freshness = 0.15f, Label = c.Mind.Role is not null ? $"{_stage.NameOf(c.Subject)}?" : "Somebody?" });
@@ -450,9 +457,13 @@ public sealed class HudFeed
             },
             Next = Exit(m),
             AlarmRaised = m.AlarmRaised,
+            ReliefFrom = m.ReliefHere || m.ReliefRound is null || Road is not { } road ? null : $"by the {Bearings.Words(Bearings.From(Vector3.Zero, new Vector3(road.X, 0, road.Y)))} road",
             ReliefIn = m.ReliefHere ? 0 : m.ReliefRound is { } r ? Math.Max(0, r - _stage.Round) : null,
         };
     }
+
+    /// <summary>Where the relief comes in: the squad knows the road from the briefing.</summary>
+    private Vector2? Road => _field.Site.Places.FirstOrDefault(p => p.Kind == Rules.Sites.PlaceKind.Relief)?.At.ToVector();
 
     // ---- a reaction ----
 
