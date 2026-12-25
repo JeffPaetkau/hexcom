@@ -29,7 +29,8 @@ public enum CoreState
 /// <summary>How the raid stands. What the hostile side knows of it is up to its minds; the squad may see all of this.</summary>
 /// <param name="CoreAt">Where the core is, wherever that is. Null once out.</param>
 /// <param name="PowerCut">The generator has been switched off: no energy fence, no alarm, dim lamps. It stays off.</param>
-/// <param name="ReliefRound">The round the relief team arrives, once the alarm has gone.</param>
+/// <param name="ReliefRound">The round the relief team arrives, once the alarm has gone or the power is off.</param>
+/// <param name="ReliefBy">Where it will come in. The squad knows from the start. Null if there is no relief.</param>
 public sealed record MissionState(
     CoreState Core,
     Hex? CoreAt,
@@ -40,7 +41,8 @@ public sealed record MissionState(
     bool ReliefHere,
     Verdict Verdict,
     MissionStatistics Statistics,
-    bool PowerCut)
+    bool PowerCut,
+    Place? ReliefBy = null)
 {
     public bool Over => Verdict != Verdict.Undecided;
 }

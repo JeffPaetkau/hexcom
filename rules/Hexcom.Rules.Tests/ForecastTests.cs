@@ -1,0 +1,168 @@
+using System;
+using System.Diagnostics;
+using System.Linq;
+using Hexcom.Rules.Battles;
+using Hexcom.Rules.Grounds;
+using Hexcom.Rules.Sites;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Hexcom.Rules.Tests;
+
+/// <summary>What the player is told before he gives an order, beyond its price and who would notice.</summary>
+public sealed class ForecastTests
+{
+    private readonly ITestOutputHelper _out;
+
+    public ForecastTests(ITestOutputHelper @out) => _out = @out;
+
+    /// <summary>One of ours with one of theirs in plain view, at the start of our turn.</summary>
+    private static Battle Seen(double metres, Alertness theirs, params Wall[] walls)
+    {
+        var battle = Rosters.Duel(metres, theirs, walls: walls);
+        CombatTests.Until(battle, 0);
+        return battle;
+    }
+
+    private static Hex At(Battle battle, double x, double z) => battle.Field.Nearest(new(x, z))!.Value;
+
+    [Fact]
+    public void A_move_tells_the_shot_he_would_have_from_its_end_with_the_points_he_would_have_left()
+    {
+        var battle = Seen(25, Alertness.Relaxed);
+        var plan = battle.Plan(new MoveOrder(At(battle, 0, 4), Gait.Walk));
+        Assert.True(plan.Allowed, plan.Refusal);
+        var shot = Assert.Single(plan.Move!.Shots);
+        Assert.Equal((1, true, Stopper.None, 0, (string?)null), (shot.Enemy, shot.Affordable, shot.StoppedBy, shot.RoundsOld, shot.Refusal));
+        Assert.True(shot.TurnCost > 0);
+
+        // Once there it is as was said.
+        Assert.True(battle.Commit(plan.Order).Allowed);
+        battle.AnswerSuggested();
+        Assert.True(battle.Active is { Id: 0 });
+        var there = battle.Plan(new FireOrder(1, shot.Mode.Name));
+        Assert.True(there.Allowed, there.Refusal);
+        Assert.Equal(shot.Chance, there.Shot!.Chance, 6);
+    }
+
+    [Fact]
+    public void A_move_too_long_to_shoot_after_says_so_and_one_out_of_sight_offers_no_shot()
+    {
+        var battle = Seen(25, Alertness.Relaxed, new Wall("w", new(5, -20), new(5, -4), 3));
+        var longest = battle.View(Side.Player).Reach(battle.Active!).All.Where(r => Math.Abs(battle.Field.Stand(r.Hex).Plan.X) < 2 && battle.Field.Stand(r.Hex).Plan.Z > 0).MaxBy(r => r.Cost).Hex;
+        var far = battle.Plan(new MoveOrder(longest, Gait.Walk));
+        Assert.False(Assert.Single(far.Move!.Shots).Affordable);
+        Assert.Empty(battle.Plan(new MoveOrder(At(battle, 3, -12), Gait.Walk)).Move!.Shots);
+    }
+
+    [Theory]
+    [InlineData(Matter.Field, Stopper.EnergyFence)]
+    [InlineData(Matter.Glass, Stopper.Glass)]
+    public void What_can_be_seen_through_and_not_shot_through_is_named(Matter matter, Stopper stopper)
+    {
+        var battle = Seen(20, Alertness.Alert, new Wall("w", new(10, -20), new(10, 20), 3, matter));
+        var shot = battle.Plan(new MoveOrder(At(battle, 0, 2), Gait.Walk)).Move!.Shots.Single();
+        Assert.Equal(stopper, shot.StoppedBy);
+        var line = battle.View(Side.Player).Report(At(battle, 0, 2), Stance.Standing).Lines.Single();
+        Assert.Equal(stopper, line.StoppedBy);
+        if (stopper != Stopper.EnergyFence) return;
+        Assert.Equal((0.0, 0.0), (shot.Chance, line.HitChance));
+        Assert.Equal("The energy fence stops it", battle.Plan(new FireOrder(1)).Refusal);
+    }
+
+    [Fact]
+    public void Every_order_names_whoever_has_him_in_his_sights()
+    {
+        var unaware = Rosters.Duel(20, Alertness.Relaxed, theyFace: 90);
+        CombatTests.Until(unaware, 0);
+        foreach (var quiet in new Order[] { new EndTurnOrder(), new StanceOrder(Stance.Crouching), new TurnOrder(0) }) Assert.Empty(unaware.Plan(quiet).Threats);
+
+        // This one has shot at him, and there is nothing left to guess.
+        var battle = Seen(20, Alertness.Alert, new Wall("w", new(10, -30), new(10, -3), 3), new Wall("low", new(2, -3), new(2, 3), 1));
+        battle.Commit(new EndTurnOrder());
+        for (var i = 0; i < 400 && !battle.Log.OfType<ShotFired>().Any(s => s.Shooter == 1); i++)
+        {
+            if (battle.Phase == Phase.Reaction) battle.AnswerSuggested();
+            else if (battle.Active!.Id == 1 && battle.Plan(new FireOrder(0, "Snap")).Allowed) battle.Commit(new FireOrder(0, "Snap"));
+            else battle.Commit(new EndTurnOrder());
+        }
+
+        CombatTests.Until(battle, 0);
+        var here = Assert.Single(battle.Plan(new StanceOrder(Stance.Crouching)).Threats);
+        Assert.Equal(1, here.Enemy);
+        Assert.True(here.Chance > 0 && here.OnTheWay > here.Chance, $"{here}");
+        foreach (var order in new Order[] { new EndTurnOrder(), new TurnOrder(0), new ThrowOrder(At(battle, 12, 5)), new FireOrder(1) })
+        {
+            var plan = battle.Plan(order);
+            Assert.True(plan.Allowed, $"{order}: {plan.Refusal}");
+            Assert.Equal(1, Assert.Single(plan.Threats).Enemy);
+        }
+
+        // Behind the wall he is out of it, though not on the way there.
+        var away = Assert.Single(battle.Plan(new MoveOrder(At(battle, 5, -12), Gait.Walk)).Threats);
+        Assert.Equal(0, away.Chance);
+        Assert.True(away.OnTheWay > 0);
+    }
+
+    [Fact]
+    public void A_grenade_at_somebody_out_of_view_reckons_with_his_having_gone()
+    {
+        // The wall hides him from everywhere but where our man starts.
+        var battle = Seen(14, Alertness.Relaxed, new Wall("w", new(8, 1.5), new(8, 30), 3));
+        var at = new ThrowOrder(At(battle, 14, 0));
+        var seen = battle.Plan(at).Blast!.Victims.Single(v => v.Soldier == 1);
+        Assert.Equal((1.0, 0), (seen.StillThere, seen.RoundsOld));
+
+        battle.Commit(new MoveOrder(At(battle, 3, 10), Gait.Walk));
+        BlastVictim? last = null;
+        for (var round = 0; round < 3; round++)
+        {
+            battle.AnswerSuggested();
+            var contact = battle.View(Side.Player).ContactOn(1);
+            if (contact is not { InView: false, Rung: >= Rung.Searching }) break;
+            var plan = battle.Plan(at);
+            if (plan.Blast?.Victims.SingleOrDefault(v => v.Soldier == 1) is { } now)
+            {
+                _out.WriteLine($"{now}");
+                Assert.Equal((contact.RoundsOld, 0), (now.RoundsOld, now.Least));
+                Assert.True(now.StillThere < (last?.StillThere ?? 1) && now.Chance <= now.StillThere);
+                last = now;
+            }
+
+            battle.Commit(new EndTurnOrder());
+            CombatTests.Until(battle, 0);
+        }
+
+        Assert.True(last is { RoundsOld: >= 1 });
+    }
+
+    [Fact]
+    public void The_forecast_of_a_move_is_quick_enough_to_follow_the_pointer()
+    {
+        var battle = new Battle(Rosters.Station, Rosters.Outpost(Rosters.Station), 3);
+        var minds = new Wanderer(3);
+        var clock = new Stopwatch();
+        double worst = 0, all = 0;
+        int count = 0, most = 0;
+        for (var i = 0; i < 1500 && battle.Phase != Phase.Over && count < 1500; i++)
+        {
+            if (battle.Phase == Phase.Reaction) { battle.AnswerSuggested(); continue; }
+            var me = battle.Active!;
+            var view = battle.View(me.Side);
+            if (i % 10 == 0 && view.Contacts.Count > 2)
+                foreach (var to in view.Reach(me).All.Select(r => r.Hex).Where((_, k) => k % 23 == 0))
+                {
+                    clock.Restart();
+                    battle.Plan(new MoveOrder(to, Gait.Walk));
+                    clock.Stop();
+                    (worst, all, count, most) = (Math.Max(worst, clock.Elapsed.TotalMilliseconds), all + clock.Elapsed.TotalMilliseconds, count + 1, Math.Max(most, view.Contacts.Count));
+                }
+
+            if (!battle.Commit(minds.Decide(view, me)).Allowed) battle.Commit(new EndTurnOrder());
+        }
+
+        _out.WriteLine($"{count} plans, up to {most} contacts: {all / count:0.00} ms each, {worst:0.0} at worst");
+        Assert.True(count > 100);
+        Assert.InRange(all / count, 0, 8);
+    }
+}

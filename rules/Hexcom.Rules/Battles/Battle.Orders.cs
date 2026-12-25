@@ -16,8 +16,7 @@ public sealed partial class Battle
 
     // ---- planning ----
 
-    /// <summary>What an order to the active soldier would come to. Changes nothing.</summary>
-    public OrderPlan Plan(Order order)
+    private OrderPlan Planned(Order order)
     {
         if (Phase == Phase.Over) return No(order, "The mission is over");
         if (Phase == Phase.Reaction) return No(order, "Waiting for a reaction");
@@ -29,8 +28,8 @@ public sealed partial class Battle
         switch (order)
         {
             case EndTurnOrder:
-                // Somebody who was watching an arc, and has done nothing else since, goes on watching it.
-                return s.Watches is { } arc && PlanHold(s, order, costs.Handle(prices.Overwatch), arc.Degrees) is { Allowed: true } again ? again with { Keeps = arc } : Yes(order, 0);
+                // Somebody who was watching an arc, or lying in ambush, and has done nothing else since, goes on with it.
+                return s.Watches is { } arc && PlanHold(s, order, costs.Handle(arc.Ambush ? prices.ArmAmbush : prices.Overwatch), arc.Degrees) is { Allowed: true } again ? again with { Keeps = arc } : Yes(order, 0);
 
             case DeclareOrder:
                 return Yes(order, 0);
@@ -74,7 +73,7 @@ public sealed partial class Battle
             case UseOrder use:
                 var (refusal, price, act) = Usable(s, use.PlaceId);
                 if (act is null) return No(order, refusal!);
-                return Yes(order, costs.Handle(price), warning: PowerBringsRelief && s.Side == Side.Player && SwitchBy(s, use.PlaceId) is not null ? $"The station stops answering: the relief comes in {Rules.Mission.ReliefAfterPower} rounds" : null);
+                return Yes(order, costs.Handle(price), warning: PowerBringsRelief && s.Side == Side.Player && SwitchBy(s, use.PlaceId) is not null ? $"The station stops answering: the relief comes in {Rules.Mission.ReliefAfterPower} rounds{(ReliefBy?.Name is { } road ? $", by {char.ToLowerInvariant(road[0])}{road[1..]}" : "")}" : null);
 
             case CallOrder call:
                 if (call.Channel is Channel.Hand or Channel.Siren) return No(order, "Not something he can choose");
@@ -115,7 +114,10 @@ public sealed partial class Battle
             return No(move, Standing(move.To) is { } there && (there.Side == s.Side || InViewOf(s.Side, there)) ? "Somebody is there" : "Cannot get there this turn");
 
         var stance = StanceCost(s, move.Gait);
-        return Priced(s, move, steps[^1].Tick, WitnessesOf(s, steps, move.Gait)) with { Move = new MovePlan(move.Gait, steps, stance) };
+        return Priced(s, move, steps[^1].Tick, WitnessesOf(s, steps, move.Gait)) with
+        {
+            Move = new MovePlan(move.Gait, steps, stance, ShotsFrom(s, move.To, StanceOf(move.Gait), steps[^1].Facing, s.Ap - steps[^1].Tick)),
+        };
     }
 
     private int StanceCost(Soldier s, Gait gait) => StanceOf(gait) == s.Stance ? 0 : s.Stats.Costs.Turn(Rules.Prices.Stance);
@@ -158,7 +160,7 @@ public sealed partial class Battle
                      && Attention(s, track.Place) <= Rules.Noticing.RearShare;
         if (!track.InView && !behind) return plan with { Refusal = "He cannot see him" };
         if (shot.Range > s.Weapon.Range) return plan with { Refusal = "Out of range" };
-        if (shot.Exposure <= 0) return plan with { Refusal = "Something is in the way" };
+        if (shot.Exposure <= 0) return plan with { Refusal = shot.StoppedBy == Stopper.EnergyFence ? "The energy fence stops it" : "Something is in the way" };
         if (WeaponRefusal(s, mode) is { } why) return plan with { Refusal = why };
 
         return plan with
@@ -197,8 +199,8 @@ public sealed partial class Battle
         var victims = new List<BlastVictim>();
         foreach (var v in InPlay)
         {
-            if (v.Side == s.Side) Add(v, v.Hex, v.Stance, v.HitPoints);
-            else if (ContactOf(s.Side, v) is { Rung: >= Rung.Searching } c) Add(v, c.Place, c.Stance, Math.Max(1, v.Stats.HitPoints - _damageSeen[v.Id]));
+            if (v.Side == s.Side) Add(v, v.Hex, v.Stance, v.HitPoints, 1, 0);
+            else if (ContactOf(s.Side, v) is { Rung: >= Rung.Searching } c) Add(v, c.Place, c.Stance, Math.Max(1, v.Stats.HitPoints - _damageSeen[v.Id]), StillThere(c), c.RoundsOld);
         }
 
         var plan = Priced(s, toss, s.Stats.Costs.Handle(Rules.Grenades.Ap), Hearers(s, toss.At, Rules.Noise.Blast, loud: true));
@@ -213,12 +215,12 @@ public sealed partial class Battle
             },
         };
 
-        void Add(Soldier v, Hex at, Stance stance, int left)
+        void Add(Soldier v, Hex at, Stance stance, int left, double there, int old)
         {
             var hurts = landings.Select(l => (l.Chance, Damage: (int)Math.Round(BlastDamage(FieldOf(s.Side), l.At, v, at, stance)))).ToList();
             if (hurts.All(h => h.Damage < 1)) return;
-            victims.Add(new BlastVictim(v.Id, hurts.Sum(h => h.Chance * h.Damage), hurts.Min(h => h.Damage), hurts.Max(h => h.Damage),
-                hurts.Where(h => h.Damage >= 1).Sum(h => h.Chance), hurts.Where(h => h.Damage >= left).Sum(h => h.Chance)));
+            victims.Add(new BlastVictim(v.Id, there * hurts.Sum(h => h.Chance * h.Damage), there < 1 ? 0 : hurts.Min(h => h.Damage), hurts.Max(h => h.Damage),
+                there * hurts.Where(h => h.Damage >= 1).Sum(h => h.Chance), there * hurts.Where(h => h.Damage >= left).Sum(h => h.Chance), there, old));
         }
     }
 
@@ -499,7 +501,7 @@ public sealed partial class Battle
     {
         if (Bearing.Apart(s.Facing, arc.Bearing) > 1) Face(s, arc.Bearing, 4);
         s.Held = arc;
-        s.Watches = arc.Ambush ? null : arc;
+        s.Watches = arc;
         Note(new ArcHeld(s.Id, arc), s.Side.Flag());
         Clock = done;
         EndTurn();

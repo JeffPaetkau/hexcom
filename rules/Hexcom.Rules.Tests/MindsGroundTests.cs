@@ -7,6 +7,7 @@ using Hexcom.Rules.Grounds;
 using Hexcom.Rules.Minds;
 using Hexcom.Rules.Sites;
 using Xunit.Abstractions;
+using Threat = Hexcom.Rules.Minds.Threat;
 
 namespace Hexcom.Rules.Tests;
 

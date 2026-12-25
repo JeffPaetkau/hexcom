@@ -34,7 +34,7 @@ public partial class HudDemo : Node3D
     private static readonly string[] Moments =
     {
         "orders", "hover", "hover-far", "aiming", "aiming-refused", "refused", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
-        "contact", "alarm", "round", "bunched", "hover-perhaps", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
+        "contact", "alarm", "round", "bunched", "hover-perhaps", "hover-full", "hover-safe", "danger", "danger-aiming", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
     };
 
     public override void _Ready()
@@ -190,6 +190,8 @@ public partial class HudDemo : Node3D
         yield return Key_(Key.Escape);
         yield return Key_(Key.Escape);
         yield return Key_(Key.Backspace);
+        yield return ("a dangerous end of turn", () => Enter("danger"));
+        yield return Click("its amber band", () => _hud.PlaceOf("end") - new Vector2(0, 34));
         yield return ("reaction comes", () => Enter("reaction"));
         yield return Key_(Key.Space);
         yield return ("reaction comes", () => Enter("reaction"));
@@ -502,6 +504,45 @@ public partial class HudDemo : Node3D
                 };
                 Point(new Vector3(1, 0, 1));
                 Path(new Vector3(-3.2f, 0, 5.4f), new Vector3(-0.8f, 0, 2.6f), new Vector3(1, 0, 1));
+                break;
+            case "hover-full":
+                state = state with
+                {
+                    Hover = hover with
+                    {
+                        Risks = new[] { "Sentry 1 would notice on the way", "Too little left to react" }, Shot = new ShotFrom(0.72f, "sentry 2", "glass first"), Banked = 4,
+                        Perhaps = new PerhapsSeen[] { new("Officer, if still there"), new("Patrolman 1, if he is looking this way") },
+                    },
+                    Preview = new ApPreview(70, 4),
+                };
+                Point(new Vector3(1, 0, 1));
+                Path(new Vector3(-3.2f, 0, 5.4f), new Vector3(-0.8f, 0, 2.6f), new Vector3(1, 0, 1));
+                break;
+            case "hover-safe":
+                state = state with { Hover = hover with { SeenBy = 0, Watchers = Array.Empty<string>(), CoveredFrom = 3, Cover = CoverGrade.High, Shot = new ShotFrom(0, "", "No shot: the energy fence stops it") }, Preview = new ApPreview(35, 28) };
+                Point(new Vector3(1, 0, 1));
+                Path(new Vector3(-3.2f, 0, 5.4f), new Vector3(-0.8f, 0, 2.6f), new Vector3(1, 0, 1));
+                break;
+            case "danger":
+                state = state with
+                {
+                    Selected = "overwatch", EndTurnKeepsWhat = "ambush", EndTurnDanger = "Sentry 1 has you in his sights",
+                    Actions = state.Actions.Select(a => a.Kind is ActionKind.Overwatch or ActionKind.Grenade or ActionKind.Stand ? a with { Danger = "Sentry 1 has you in his sights" } : a).ToArray(),
+                    Mission = Raid with { AlarmRaised = true, ReliefIn = 4, ReliefFrom = "by the south road" },
+                    Markers = state.Markers.Append(new MarkerView { Id = "relief", Kind = MarkerKind.Relief, At = new Vector3(60, 0, 40), Label = "Relief" }).ToArray(),
+                };
+                break;
+            case "aiming-blocked": state = state with { Selected = "standard", Target = Aim("standard") with { Chance = 0, WhyNot = "The energy fence stops it", Reasons = new[] { new ChanceReason("Range 17 m") } } }; break;
+            case "danger-aiming": state = state with { Selected = "standard", Target = Aim("standard"), EndTurnDanger = "The machine gunner in the barracks has you in his sights" }; break;
+            case "blast-ago":
+                state = state with
+                {
+                    Selected = "grenade",
+                    Blast = new BlastView { Cost = 35, Caught = new BlastCatch[] { new("Sentry 1", false, 9, 22, 1f, 0.38f), new("Patrolman 2", false, 0, 17, 0.72f, 0.03f, true) { SeenAgo = 2 }, new("Officer", false, 0, 12, 0.4f, 0, true) } },
+                };
+                break;
+            case "smoke-ago":
+                state = state with { Selected = "smoke", Smoke = new SmokeView { Cost = 35, ThinsRound = 6, GoneRound = 7, Cuts = new SmokeCut[] { new("Reyes", "Tower watch", 0.8f, 0, true), new("Lindqvist", "Patrolman 2", 0.5f, 0, true, true) { SeenAgo = 2 }, new("Ito", "Sentry 2", 0.6f, 0.25f, false) { SeenAgo = 1 } } } };
                 break;
             case "burst":
                 state = state with { Selected = "snap", Target = Aim("snap") with { Mode = "Burst", Chance = 0.61f, Rounds = new[] { 0.61f, 0.49f, 0.37f } } };

@@ -444,6 +444,23 @@ public sealed partial class Intent : Node
             yield return new ActionView { Id = "call", Kind = ActionKind.CallIn, Name = "Radio", Cost = call.Cost, Detail = "Tell the others where everybody he knows of is." };
     }
 
+    /// <summary>What an action on the bar would do as things stand, or null where that depends on what is pointed at next.</summary>
+    public Order? OrderOf(string id)
+    {
+        if (Me is not { } me) return null;
+        var (kind, what) = id.Split(':', 2) is [var k, var w] ? (k, w) : (id, "");
+        return kind switch
+        {
+            "ready" => new ReadyWeaponOrder(),
+            "stance" => new StanceOrder(me.Stance == Stance.Standing ? Stance.Crouching : Stance.Standing),
+            "use" => new UseOrder(),
+            "door" => new DoorOrder(what),
+            "call" => new CallOrder(),
+            "grenade" => new ThrowOrder(me.Hex),
+            _ => null,
+        };
+    }
+
     private static string? Unloaded(Soldier me)
         => me.Weapon.Magazine > 0 && me.Loaded == 0 ? "The magazine is empty" : null;
 
