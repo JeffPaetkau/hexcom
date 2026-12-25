@@ -34,7 +34,7 @@ public partial class HudDemo : Node3D
     private static readonly string[] Moments =
     {
         "orders", "hover", "hover-far", "aiming", "aiming-refused", "refused", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
-        "contact", "alarm", "round", "hits", "log", "core", "briefing", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
+        "contact", "alarm", "round", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
     };
 
     public override void _Ready()
@@ -118,6 +118,7 @@ public partial class HudDemo : Node3D
 
     private IEnumerator<(string What, Action Do)>? _probe;
     private int _wait;
+    private ulong _began;
     private readonly List<double> _cost = new();
 
     private void Probe()
@@ -206,6 +207,14 @@ public partial class HudDemo : Node3D
         yield return ("a tip for a thing", () => _hud.ShowTip("Tip", "Do it.", id: "move"));
         yield return ("another thing done", () => { _hud.HideTip("end"); GD.Print($"tip showing {_hud.TipShowing}"); });
         yield return ("the thing done", () => { _hud.HideTip("move"); GD.Print($"tip showing {_hud.TipShowing}"); });
+        var shot = new Exchange("Ito", null, true, "Sentry", null, "Standard shot", "", ExchangeResult.Pending);
+        yield return ("an exchange, and a banner with it", () => { _hud.ShowExchange(shot); _hud.Announce(new Banner("CONTACT")); });
+        yield return ("its result", () => _hud.UpdateExchange(shot with { Result = "Missed", Outcome = ExchangeResult.Miss }));
+        yield return ("another at once", () => _hud.ShowExchange(shot with { Shooter = "Voss" }));
+        for (var i = 1; i <= 3; i++) yield return ($"pending, {i}", () => GD.Print($"showing {_hud.ExchangeDepth > 0}"));
+        yield return ("its result", () => { _hud.UpdateExchange(shot with { Shooter = "Voss", Result = "Killed", Outcome = ExchangeResult.Down }); _began = Time.GetTicksMsec(); });
+        for (var i = 0; i < 7; i++) yield return ("later", () => GD.Print($"after {(Time.GetTicksMsec() - _began) / 1000.0:0.0} s showing {_hud.ExchangeDepth > 0}"));
+        yield return ("cleared", () => { _hud.ShowExchange(shot); _hud.ClearFeedback(); GD.Print($"showing {_hud.ExchangeDepth > 0}"); });
         yield return ("debrief", () => Enter("debrief"));
         yield return Key_(Key.K);
         yield return ("the account is at", () => GD.Print(_hud.Scrolled));
@@ -430,6 +439,23 @@ public partial class HudDemo : Node3D
             case "alarm":
                 state = Ten();
                 _hud.Announce(new Banner("ALARM RAISED", "Relief in three rounds", BannerKind.Grave));
+                break;
+            case "shot-pending":
+                _hud.ShowExchange(new Exchange("Ito", null, true, "Sentry", null, "Standard shot", "", ExchangeResult.Pending));
+                break;
+            case "shot-hit":
+                state = state with { Phase = HudPhase.Others, Order = Order.Skip(1).Select((s, i) => s with { Acting = i == 0 }).ToArray() };
+                _hud.ShowExchange(new Exchange("Trooper", null, false, "Reyes", null, "Overwatch, burst of 3", "1 of 3 hit, 13 damage", ExchangeResult.Hit));
+                _hud.Pop(_heads["reyes"], "−13", PopKind.Damage);
+                break;
+            case "shot-miss": _hud.ShowExchange(new Exchange("Tower watch", null, false, "Kade", null, "Aimed shot", "Missed", ExchangeResult.Miss)); break;
+            case "shot-down":
+                _hud.ShowExchange(new Exchange("Voss", null, true, "Sentry", null, "Reaction, snap shot", "Killed", ExchangeResult.Down));
+                _hud.Announce(new Banner("ALARM RAISED", "Relief in three rounds", BannerKind.Grave));
+                break;
+            case "shot-unseen":
+                _hud.StandIns = false;
+                _hud.ShowExchange(new Exchange("Somebody unseen", null, false, "Reyes", null, "From the north-east", "Reyes is down", ExchangeResult.Down));
                 break;
             case "round": _hud.Announce(new Banner("ROUND 4")); break;
             case "hits":

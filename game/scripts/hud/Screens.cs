@@ -177,7 +177,7 @@ public partial class BriefingScreen : HudScreen
 
     public override bool Key(Key key)
     {
-        if (key is Godot.Key.Space or Godot.Key.Enter or Godot.Key.KpEnter && (Focus is null or "go")) { Hud.RaiseBriefingAccepted(); return true; }
+        if (key is Godot.Key.Space or Godot.Key.Enter or Godot.Key.KpEnter && Focus != "menu") { Hud.RaiseBriefingAccepted(); return true; }
         if (key is Godot.Key.O or Godot.Key.Escape) { Hud.OpenPause(); return true; }
         // The letters before anything else: A and D would mean left and right on another page.
         if (View?.WaysIn.FirstOrDefault(w => w.Id is not null && w.Mark.Length == 1 && w.Mark[0] == (char)key) is { Id: { } way }) { Choose(way); return true; }

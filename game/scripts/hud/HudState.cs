@@ -516,6 +516,15 @@ public enum BannerKind
 /// <param name="Line">One short line below, or null.</param>
 public sealed record Banner(string Title, string? Line = null, BannerKind Kind = BannerKind.Quiet);
 
+public enum ExchangeResult { Pending, Miss, Hit, Down }
+
+/// <summary>One man's fire at another, through BattleHud.ShowExchange and, when it is known what came of it, UpdateExchange.</summary>
+/// <param name="Shooter">"Trooper", or "Somebody unseen": then leave the portrait out, and a shape stands for him.</param>
+/// <param name="How">"Overwatch, burst of 3".</param>
+/// <param name="Result">"1 of 3 hit, 13 damage", "Missed". Short: it is written large. Not shown while pending.</param>
+/// <param name="TargetOurs">Only for a shot at one's own side; otherwise he is on the other one.</param>
+public sealed record Exchange(string Shooter, Texture2D? ShooterPortrait, bool ShooterOurs, string Target, Texture2D? TargetPortrait, string How, string Result, ExchangeResult Outcome, bool? TargetOurs = null);
+
 public enum PopKind { Damage, Miss, Heal, Note, Killed }
 
 public enum LogKind { Plain, Ours, Theirs, Warning }
