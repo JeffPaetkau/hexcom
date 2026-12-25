@@ -114,7 +114,11 @@ public partial class RaidScene : Node3D
         Practise();
         if (!_asked.Headless)
         {
-            Portraits();
+            // The first thing looked at: nothing begins without the faces.
+            var faces = Time.GetTicksMsec();
+            await Portraits();
+            if (!IsInstanceValid(this) || !IsInsideTree()) return;
+            GD.Print($"faces drawn in {Time.GetTicksMsec() - faces} ms, {faces - began} ms after the start");
             Warm();
         }
 
@@ -262,6 +266,7 @@ public partial class RaidScene : Node3D
         _stage.Set(_referee.Look());
         _cast.Settle(true);
         _playback.KnowThem();
+        _playback.SetSmoke(_referee.View.Field.Clouds);
         Frame();
         ApplySettings();
     }
@@ -321,13 +326,14 @@ public partial class RaidScene : Node3D
         _camera.Settle();
     }
 
-    private async void Portraits()
+    private async Task Portraits()
     {
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         foreach (var (side, role) in _roster.Select(r => (r.Side, r.Role)).Distinct().ToList())
         {
             var picture = await Soldiers.Soldier.Portrait(this, SoldierFigure.LookOf(side, role));
-            if (!IsInstanceValid(this) || picture is null) return;
+            if (!IsInstanceValid(this)) return;
+            if (picture is null) continue;
             _feed.Portraits[(side, role)] = picture;
         }
         while (_referee.Busy) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);

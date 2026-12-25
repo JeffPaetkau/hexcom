@@ -290,7 +290,9 @@ public sealed class HudFeed
 
     private static GivesAway? Warned(OrderPlan plan)
     {
-        var would = plan.Witnesses.Count(x => x.After > x.Before);
+        var would = plan.Witnesses.Count(x => x.After > x.Before && Certain(x));
+        var might = plan.Witnesses.Count(x => x.After > x.Before && !Certain(x));
+        if (would == 0 && might > 0) return new GivesAway(GiveawayKind.Noise, might == 1 ? "One might be warned" : $"{might} might be warned", true);
         return would == 0 ? null : new GivesAway(GiveawayKind.Noise, would == 1 ? "One we know of would be warned" : $"{would} we know of would be warned", true);
     }
 
@@ -341,18 +343,26 @@ public sealed class HudFeed
             At = report.Spot.ToVector(), Cost = here ? null : move?.Cost, Strides = move?.Move is { } way ? Metres(way) : 0, Banked = here ? null : move?.BankAfter,
             KnownEnemies = lines.Count, CoveredFrom = covered,
             Cover = lines.Count == 0 || worst >= 0.85 ? CoverGrade.None : worst >= 0.35 ? CoverGrade.Low : CoverGrade.High,
-            SeenBy = watchers.Count, Watchers = watchers.Select(Id).ToList(), Risks = here || move is not { Allowed: true } ? Array.Empty<string>() : Risks(me, move, watchers),
+            SeenBy = watchers.Count, Watchers = watchers.Select(Id).ToList(), Risks = here || move is not { Allowed: true } ? Array.Empty<string>() : Risks(me, move, watchers), Perhaps = here || move is not { Allowed: true } ? Array.Empty<PerhapsSeen>() : Perhaps(move, watchers),
             Note = here ? null : move?.Refusal ?? move?.Warning ?? (move is null ? "Too far this turn" : null),
         };
     }
+
+    private static bool Certain(Witness w) => !w.IfLooking && !w.FromMemory;
+
+    /// <summary>Who might notice, if he is where he was or has turned round since.</summary>
+    private List<PerhapsSeen> Perhaps(OrderPlan move, List<int> atTheEnd)
+        => move.Witnesses.Where(w => w.Sees && !Certain(w) && !atTheEnd.Contains(w.Enemy)).OrderBy(w => w.FromMemory).ThenByDescending(w => w.After)
+            .Select(w => new PerhapsSeen((_stage.RoleOf(w.Enemy) is { } role ? Words.Of(role) : "Hostile")
+                + (w.IfLooking && w.FromMemory ? ", if still there and looking" : w.FromMemory ? ", if still there" : ", if he is looking this way"), Id(w.Enemy))).ToList();
 
     /// <summary>An order runs to its end, so what it may run into is said beforehand: who would notice him on the way, and whether he could still answer.</summary>
     private List<string> Risks(Soldier me, OrderPlan move, List<int> atTheEnd)
     {
         var risks = new List<string>();
-        var onTheWay = move.Witnesses.Where(w => w.Sees && !atTheEnd.Contains(w.Enemy)).Select(w => w.Enemy).ToList();
-        if (onTheWay.Count == 1) risks.Add($"{(_stage.RoleOf(onTheWay[0]) is { } role ? $"The {Words.Of(role).ToLowerInvariant()}" : "Somebody")} would notice on the way");
-        else if (onTheWay.Count > 1) risks.Add($"{onTheWay.Count} would notice on the way");
+        var all = move.Witnesses.Where(w => w.Sees && Certain(w) && !atTheEnd.Contains(w.Enemy)).Select(w => w.Enemy).ToList();
+        string Who(int one) => _stage.RoleOf(one) is { } role ? $"The {Words.Of(role).ToLowerInvariant()}" : "Somebody";
+        if (all.Count > 0) risks.Add(all.Count == 1 ? $"{Who(all[0])} would notice on the way" : $"{all.Count} would notice on the way");
         if (Survey.Band(me, move.BankAfter) == ReachBand.Spent) risks.Add("Too little left to react");
         return risks;
     }
@@ -514,7 +524,7 @@ public sealed class HudFeed
         if (me is null)
         {
             _marks.HideCursor();
-            _marks.HideThrow();
+            PutAway();
             _marks.HideNoise();
             if (_intent.Offer is { } offer) Window(offer);
             else _marks.HideSightLines();
@@ -524,11 +534,11 @@ public sealed class HudFeed
         switch (_intent.Mode)
         {
             case Mode.Move:
-                _marks.HideThrow();
+                PutAway();
                 Moving(me);
                 break;
             case Mode.Aim:
-                _marks.HideThrow();
+                PutAway();
                 AimLine(me);
                 break;
             case Mode.Grenade:
@@ -539,6 +549,12 @@ public sealed class HudFeed
                 _marks.HideSightLines();
                 break;
         }
+    }
+
+    private void PutAway()
+    {
+        _marks.HideThrow();
+        _marks.HideSmoke("aim");
     }
 
     private List<ReachCell> Cells(Soldier me, Reach reach) => reach.All.Select(r => new ReachCell(At(r.Hex), r.Cost, Survey.Band(me, r.BankAfter))).ToList();
@@ -652,12 +668,25 @@ public sealed class HudFeed
         _marks.HideSightLines();
         if (_intent.Cursor is not { } at)
         {
-            _marks.HideThrow();
+            PutAway();
             _marks.HideCursor();
             return;
         }
         var plan = _survey.Plan(_intent.ThrowAt(at));
         _marks.ShowLandings(plan is { Allowed: true, Blast.Landings: { } landings } ? landings.Select(l => (At(l.At), (float)l.Chance, l.FallsShort)).ToList() : null);
+        if (_intent.Selected == "smoke")
+        {
+            if (plan is { Allowed: true, Smoke: { Cloud: { } cloud } smoke })
+            {
+                _marks.ShowLandings(smoke.Landings.Select(l => (At(l.At), (float)l.Chance, l.FallsShort)).ToList());
+                _marks.ShowSmoke("aim", cloud.Centre.ToVector(), (float)cloud.Radius, (x, z) => cloud.Over(new Rules.Sites.Point(x, z)));
+            }
+            else _marks.HideSmoke("aim");
+            _marks.ShowThrow(Eye(me), plan.Smoke is { } s ? s.Cloud.Centre.ToVector() : at, 0f, plan.Allowed);
+            _marks.ShowCursor(At(Hex.At(at.X, at.Z)), plan.Allowed ? CursorKind.Neutral : CursorKind.Refused);
+            return;
+        }
+        _marks.HideSmoke("aim");
         _marks.ShowThrow(Eye(me), plan.Blast is { } b ? At(b.At) : at, (float)(plan.Blast?.Radius ?? 4), plan.Allowed);
         _marks.ShowCursor(At(Hex.At(at.X, at.Z)), plan.Allowed ? CursorKind.Attack : CursorKind.Refused);
     }
