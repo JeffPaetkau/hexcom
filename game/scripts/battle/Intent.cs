@@ -69,6 +69,9 @@ public sealed partial class Intent : Node
     /// <summary>Orders are being taken: it is our soldier's turn and nothing is still being played.</summary>
     public bool Open { get; private set; }
 
+    /// <summary>Where a hex is on the ground.</summary>
+    public Vector3 PlaceOf(Hex hex) => _footing.At(hex);
+
     /// <summary>A window is waiting for the player's answer.</summary>
     public ReactionOffer? Offer { get; private set; }
 

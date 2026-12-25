@@ -81,6 +81,21 @@ public sealed partial class HandTest : Node
             Check("a click walks there", me.Hex == goal, $"he is at {me.Hex}");
             Check("and leaves him the rest of his turn", _referee.View.Active == me && me.Ap < 100, $"{me.Ap} left");
 
+            // With nobody about, the next order can be given before he has got there, and he goes on to it.
+            if (!_stage.Contacts.Any(Cast.Drawn) && me.Ap > 55)
+            {
+                Hex Near(Hex not, int least, int most) => _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost > least && r.Cost < most && r.Hex != not).OrderBy(r => -r.Hex.Q).First().Hex;
+                await Click(OnScreen(Near(me.Hex, 28, 38)));
+                await Ours();
+                var short_ = _cast.Of(me.Id)!.Feet.DistanceTo(_intent.PlaceOf(me.Hex));
+                Check("the next order is taken while he is still walking", short_ > 0.5f, $"he was {short_:0.0} m short");
+                var further = Near(me.Hex, 8, me.Ap);
+                await Click(OnScreen(further));
+                await Ours();
+                Check("and he goes on to it", me.Hex == further, $"he is at {me.Hex}, not {further}");
+                await Frames(60);
+            }
+
             // A short right click turns him.
             var before = me.Facing;
             await Right(_at + new Vector2(180f, 60f));

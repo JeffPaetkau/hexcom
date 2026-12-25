@@ -187,8 +187,7 @@ public partial class RaidScene : Node3D
         AddChild(_sound);
 
         // It settles this for itself on the way in, and knows only some of the ways to run unattended.
-        if (_asked.Unattended) _sound.Muted = true;
-        Hum();
+        if (_asked.Unattended) _sound.Muted = !_asked.SoundCheck;
         _effects = new Effects { Sound = _sound, GroundAt = _site.HeightAt };
         AddChild(_effects);
 
@@ -339,9 +338,37 @@ public partial class RaidScene : Node3D
     /// Set everything off once, just under the ground in front of the camera while the briefing covers the screen: the card makes its shaders
     /// ready the first time each is drawn, and that must not happen in the middle of the first shot.
     /// </summary>
+    private readonly Dictionary<string, int> _heard = new();
+    private double _heardFor;
+
+    /// <summary>Counts what starts to play, and prints it every few seconds with what is playing on.</summary>
+    private void Overhear(double delta)
+    {
+        if (!_asked.SoundCheck) return;
+        var on = new List<string>();
+        foreach (var child in _sound.GetChildren())
+        {
+            var (playing, stream, at) = child switch
+            {
+                AudioStreamPlayer p => (p.Playing, p.Stream, p.GetPlaybackPosition()), AudioStreamPlayer3D p => (p.Playing, p.Stream, p.GetPlaybackPosition()), _ => (false, null, 0f),
+            };
+            if (!playing || stream is null) continue;
+            var name = stream is AudioStreamSynchronized ? $"music ({_mood})" : System.IO.Path.GetFileNameWithoutExtension(stream.ResourcePath);
+            on.Add(name);
+            if (at < delta * 1.5) _heard[name] = _heard.GetValueOrDefault(name) + 1;
+        }
+        if ((_heardFor += delta) < 5) return;
+        _heardFor = 0;
+        GD.Print($"sound: on {string.Join(" ", on.Distinct().OrderBy(n => n))}; started {string.Join(" ", _heard.OrderBy(h => h.Key).Select(h => $"{h.Key}x{h.Value}"))}");
+        _heard.Clear();
+    }
+
+    private bool _warming;
+
     private async void Warm()
     {
         var muted = _sound.Muted;
+        _warming = true;
         _sound.Muted = true;
         var at = _camera.Focus + Vector3.Down * 2.5f;
         foreach (var gun in Enum.GetValues<Gun>())
@@ -351,7 +378,12 @@ public partial class RaidScene : Node3D
         for (var i = 0; i < 12; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (!IsInstanceValid(this)) return;
         _effects.Clear();
+
+        // Muting put out every loop and the music, so they start from here and not before.
         _sound.Muted = muted;
+        _mood = Mood.Silent;
+        _warming = false;
+        Hum();
     }
 
     private Texture2D? Portrait(Side side, Role role) => _feed?.Portraits.GetValueOrDefault((side, role));
@@ -506,6 +538,7 @@ public partial class RaidScene : Node3D
         Uncover();
         Lap("uncover");
         Listen();
+        Overhear(delta);
         Lap("listen");
         if (_asked.Unattended && !_asked.HandTest && !_asked.Headless && _intent.CursorAt is { } at) _hud.PointAt(_camera.Lens.UnprojectPosition(at));
         Lap("point");
@@ -665,6 +698,7 @@ public partial class RaidScene : Node3D
 
     private void Listen()
     {
+        if (_warming) return;
         var mood = !_started ? Mood.Calm : _over ? Mood.Silent : _stage.Fighting || _stage.Mission is { AlarmRaised: true } ? Mood.Combat : Mood.Calm;
         if (mood == _mood) return;
         _mood = mood;

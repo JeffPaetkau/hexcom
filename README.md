@@ -54,6 +54,7 @@ bash run.sh 280 --auto --seed 11 --shot-every 1 --shots E:/somewhere # a bot pla
 bash run.sh 110 headless --auto --seed 11                            # a whole match in seconds, no window
 bash run.sh 75 --scenario firefight --auto --size 4k --measure       # frame times and hitches; --trials finds what costs them
 bash run.sh 60 --scenario shot --seed 3 --hand-test                  # made-up mouse and keys through a turn
+bash run.sh 60 --auto --scenario firefight --sound-check               # what is playing, printed; nothing is heard
 ```
 
 Moments for `--scenario`: `start contact shot aiming overwatch grenade reaction firefight inside indoors core debrief`. More flags: `--at-round N`,
