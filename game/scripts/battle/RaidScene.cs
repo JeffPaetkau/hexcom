@@ -127,6 +127,7 @@ public partial class RaidScene : Node3D
         var field = _battle.Field;
         _site = new SiteView(_plan);
         AddChild(_site);
+        if (_site.GetChildCount() == 0 && !_asked.Headless) AddChild(new BareSite(_site));
 
         _footing = new Footing(field, _site);
         _stage = new Stage();
@@ -194,6 +195,7 @@ public partial class RaidScene : Node3D
 
     private async void Portraits()
     {
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         foreach (var (side, role) in _roster.Select(r => (r.Side, r.Role)).Distinct().ToList())
         {
             var picture = await Soldiers.Soldier.Portrait(this, SoldierFigure.LookOf(side, role));
