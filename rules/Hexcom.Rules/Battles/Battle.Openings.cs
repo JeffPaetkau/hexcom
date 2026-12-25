@@ -94,12 +94,20 @@ public sealed partial class Battle
         if (doer.InPlay) Suspect(observer, doer, Rules.Noticing.SignWorth, Field.MiddleOf(id).Hex(), 3);
     }
 
-    /// <summary>Something makes him think somebody has been at a place, unless he already knows better.</summary>
-    private void Suspect(Soldier observer, Soldier whom, double worth, Hex place, double blur)
+    /// <summary>
+    /// Something makes him think somebody has been at a place: a door, a broken pane, a body, a grenade gone off. It is no sighting. If any of his
+    /// side has an idea where the man is, that stands, and is not moved to where he only left his mark.
+    /// </summary>
+    private void Suspect(Soldier observer, Soldier whom, double worth, Hex place, double blur, LearnedBy how = LearnedBy.Sign)
+    {
+        if (ContactOf(observer.Side, whom) is null) Think(observer, whom, worth, place, blur, how);
+    }
+
+    private void Think(Soldier observer, Soldier whom, double worth, Hex place, double blur, LearnedBy how)
     {
         var track = Of(observer, whom);
         if (track.InView || track.Certainty >= worth) return;
-        Raise(track, worth, LearnedBy.Sign, place, blur);
+        Raise(track, worth, how, place, blur);
         Settle(track);
     }
 
@@ -127,7 +135,9 @@ public sealed partial class Battle
         var guards = Opponents(by).ToList();
         foreach (var guard in guards) Rouse(guard, Alertness.Wary);
         var goes = guards.Where(g => g.Alertness < Alertness.Combat).OrderBy(g => Field.Stand(g.Hex).Plan.DistanceTo(place.At)).ThenBy(g => g.Id).FirstOrDefault();
-        if (goes is not null) Suspect(goes, by, Rules.Noticing.Searching, Field.Nearest(place.At) ?? place.At.Hex(), 3);
+
+        // Whoever threw the switch had his hand on it: that is where he is.
+        if (goes is not null) Think(goes, by, Rules.Noticing.Searching, Field.Nearest(place.At) ?? place.At.Hex(), 3, LearnedBy.Sign);
         SettleAll(by);
     }
 }
