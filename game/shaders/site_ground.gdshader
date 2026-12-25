@@ -127,6 +127,8 @@ void fragment() {
 		colour *= 1.0 - 0.30 * smoothstep(1.2, 2.2, bed) * (1.0 - smoothstep(2.8, 5.0, bed));
 		float stony = (1.0 - smoothstep(1.2, 3.6, bed)) * smoothstep(0.34, 0.54, mid.b * 0.5 + fine.r * 0.25 + broad.g * 0.3);
 		stony = max(stony, open * smoothstep(0.66, 0.76, mid.b * 0.6 + broad.r * 0.35) * 0.8);
+		// Ballast tipped over the soft places in the yard.
+		stony = max(stony, (1.0 - smoothstep(-3.0, 0.0, far.b)) * smoothstep(0.52, 0.66, broad.g * 0.55 + mid.b * 0.45) * 0.75);
 		if (stony > 0.01) {
 			vec3 g = texture(albedo_soft, vec3(p / 2.5, GRAVEL)).rgb;
 			vec4 gs = texture(surface_soft, vec3(p / 2.5, GRAVEL));
@@ -202,7 +204,13 @@ void fragment() {
 		vec3 rock_n = normalize(up + (nx * w.x + ny * w.y + nz * w.z) * 1.3);
 		float beds = texture(noise_map, vec2(at.y * (COLOR.r > 0.5 ? 0.33 : 0.021) + mid.r * 0.06, 0.37)).g;
 		a = mix(vec3(0.5), mix(vec3(dot(a, vec3(0.333))), a, 0.35), 1.7);
-		vec3 stone = rock_colour * a * 2.0 * mix(0.52, 1.12, smoothstep(0.25, 0.75, beds)) * mix(0.72, 1.12, fine.g);
+		vec3 stone = rock_colour * a * 2.0 * (COLOR.r > 0.5 ? mix(0.52, 1.12, smoothstep(0.25, 0.75, beds)) : mix(0.80, 1.06, beds)) * mix(0.72, 1.12, fine.g);
+		if (COLOR.r < 0.5) {
+			// Far cliffs: joints down the face and broad stains, or the beds alone read as wallpaper.
+			float joint = texture(noise_map, vec2((at.x - at.z) * 0.016, at.y * 0.0035)).r;
+			float stain = texture(noise_map, (at.xz + at.y) * 0.0042).b;
+			stone *= mix(0.62, 1.10, smoothstep(0.30, 0.56, joint)) * mix(0.78, 1.18, stain);
+		}
 		// Paler where the light and the wind get at it, dust on its shoulders.
 		stone = mix(stone, trodden_colour * (0.8 + 0.4 * fine.g), smoothstep(0.70, 0.95, up.y + (fine.r - 0.5) * 0.5) * 0.6 * COLOR.r);
 		stone *= mix(1.0, 0.75 + 0.6 * COLOR.g, COLOR.r);
