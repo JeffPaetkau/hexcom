@@ -212,7 +212,7 @@ public partial class FxDemo : Node3D
                         if (wall.Thickness > 0.2f && Geometry2D.SegmentIntersectsSegment(new Vector2(burst.X, burst.Z), new Vector2(burst.X, burst.Z) + square, wall.A, wall.B).VariantType != Variant.Type.Nil) return false;
                     return true;
                 }
-                if (name == "cloudAim") { _marks.ShowSmoke("aim", burst, 3f, Over); _marks.ShowThrow(gun, burst, 0f); break; }
+                if (name == "cloudAim") { _marks.ShowSmoke("aim", burst, 3f, Over); _marks.ShowThrow(gun, burst, 0f); _marks.ShowLandings(new[] { (burst, 0.6f, false), (burst + Vector3.Right, 0.25f, false), (burst + Vector3.Back * 2f, 0.15f, true) }, harmless: true); break; }
                 foreach (var (mx, mz) in new[] { (0.6f, 1.2f), (-1.8f, -0.4f), (4.2f, 0.5f) })
                     AddChild(new MeshInstance3D { Mesh = new CapsuleMesh { Radius = 0.28f, Height = 1.8f }, Position = burst + new Vector3(mx, 0.9f, mz), MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.16f, 0.18f, 0.15f) } });
                 _effects.SetSmoke("s", burst, 3f, 2.6f, Over, thin: false, grown: name is not ("cloud" or "cloudIn" or "cloudBy"));
