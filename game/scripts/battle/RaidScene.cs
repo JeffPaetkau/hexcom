@@ -700,6 +700,16 @@ public partial class RaidScene : Node3D
         var pressed = _battle.Active!.Smokes > 0 && _battle.Active.Ap >= 40 && _stage.Contacts.Any(c => c.InView && c.Mind.Noticed is >= Rung.Searching);
         _tips.Say(pressed ? "smoke" : _battle.Active.Ap < 60 ? "end" : "move");
         if (_battle.Round > _asked.RoundLimit && _asked.Unattended) Fail($"no end by round {_battle.Round}");
+        // For a picture of a text that hangs on where one points: the first place it holds.
+        if (_asked is { When: "perhaps", Scenario: not null } && _survey.Reach is { } around
+            && around.All.FirstOrDefault(r => _survey.Plan(new MoveOrder(r.Hex, _survey.Gait)) is { Allowed: true } p && p.Witnesses.Any(w => w.Sees && (w.IfLooking || w.FromMemory))) is { Cost: > 0 } there)
+            _intent.CursorAt = _footing.At(there.Hex);
+        if (_asked is { When: "ago", Scenario: not null }
+            && _stage.Contacts.FirstOrDefault(c => c is { InView: false, RoundsOld: > 0 } && _survey.Plan(new ThrowOrder(c.Place)) is { Allowed: true, Blast.Victims.Count: > 0 }) is { } old)
+        {
+            _intent.Choose("grenade");
+            _intent.CursorAt = _footing.At(old.Place);
+        }
         if (_asked.Hover is { } at) _intent.CursorAt = new Vector3(at.X, _site.HeightAt(at.X, at.Y), at.Y);
         if (_asked.Shot is null || _asked.When is not null || _pictures.Waiting) return;
         if (_asked.Scenario is { } scenario)
