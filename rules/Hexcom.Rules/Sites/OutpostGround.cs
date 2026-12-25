@@ -156,9 +156,9 @@ public sealed class OutpostGround : IGround
         var level = at >= _road.Length - 1 ? _road[^1] : _road[(int)at] + (_road[(int)at + 1] - _road[(int)at]) * (at - (int)at);
         h += (level - h) * (1 - Smooth(RoadHalfWidth, RoadHalfWidth + 6, road));
 
-        // The wash: a flat bed two metres wide or so, wandering, and banks a man can scramble up.
+        // The wash: a flat bed two metres wide, and banks a man can scramble up. Only the banks wander: the bed keeps its whole depth, for it is cover.
         var wash = WashDistance(p);
-        if (wash < 8) h -= 1.4 * (1 - Smooth(1.0, 5.6, wash + 1.5 * _warp.Fbm(x / 7, z / 7, 2)));
+        if (wash < 8) h -= 1.4 * (1 - Smooth(1.0, 6.4, wash + 1.0 * Smooth(0.8, 3.0, wash) * _warp.Fbm(x / 7, z / 7, 2)));
 
         h += PadRise * (1 - Smooth(PadRadius, PadRadius + 1.3, PadRadius + OctagonDistance(p, PadRadius)));
         return h;

@@ -63,6 +63,11 @@ void fragment() {
 
 	// Where the concrete is: cast slabs, each a little longer or shorter than its neighbour, so the edge is broken in steps and not ruled.
 	vec2 local = turned(pad_turn) * to_pad;
+	if (on_pad) {
+		// Its eight sides are known exactly, so they are not taken from the map.
+		vec2 a8 = abs(local);
+		far.r = max(max(a8.x, a8.y), (a8.x + a8.y) * 0.70710678) - 10.5;
+	}
 	vec2 s = on_pad ? local + 1.75 : turned(slab_turn) * p;
 	float size = on_pad ? 3.5 : 3.0;
 	vec2 cell = floor(s / size);
@@ -78,7 +83,7 @@ void fragment() {
 
 	if (paved < 1.0) {
 		// Dirt at two scales and two angles, so that no tile shows.
-		float swap = smoothstep(0.44, 0.56, mid.r);
+		float swap = smoothstep(0.485, 0.515, mid.r);
 		vec3 dirt = vec3(0.0);
 		vec4 dirt_s = vec4(0.0);
 		if (swap < 0.99) {
@@ -98,7 +103,7 @@ void fragment() {
 		rough = dirt_s.z;
 
 		// Bigger drifts of colour: pale dust, darker soil, a grey-green crust of something growing in the open country.
-		colour *= mix(0.74, 1.20, smoothstep(0.2, 0.8, mix(broad.r, mid.r, 0.45)));
+		colour *= mix(0.86, 1.24, smoothstep(0.2, 0.8, mix(broad.r, mid.r, 0.45)));
 		float open = smoothstep(-1.0, 6.0, far.b) * smoothstep(-0.5, 2.5, far.g);
 		float crust = open * smoothstep(0.44, 0.62, broad.g * 0.55 + mid.g * 0.5) * smoothstep(0.86, 0.96, up.y);
 		colour = mix(colour, moss_colour * dirt * 2.0 * (0.65 + 0.7 * fine.g), crust * 0.75);
@@ -117,10 +122,10 @@ void fragment() {
 
 		// The wash: pale silt laid down in the bed, darker undercut banks, and broken stone in drifts rather than all over.
 		float bed = far.a + (mid.g - 0.5) * 1.8 + (fine.g - 0.5) * 0.5;
-		float silt = 1.0 - smoothstep(0.7, 1.9, bed);
-		colour = mix(colour, trodden_colour * (0.78 + 0.5 * mid.r), silt * 0.65);
+		float silt = (1.0 - smoothstep(0.3, 1.7, bed)) * smoothstep(0.36, 0.58, broad.r * 0.5 + mid.b * 0.5);
+		colour = mix(colour, trodden_colour * (0.74 + 0.4 * mid.r), silt * 0.5);
 		colour *= 1.0 - 0.30 * smoothstep(1.2, 2.2, bed) * (1.0 - smoothstep(2.8, 5.0, bed));
-		float stony = (1.0 - smoothstep(1.4, 3.4, bed)) * smoothstep(0.42, 0.60, mid.b * 0.5 + fine.r * 0.25 + broad.g * 0.3);
+		float stony = (1.0 - smoothstep(1.2, 3.6, bed)) * smoothstep(0.34, 0.54, mid.b * 0.5 + fine.r * 0.25 + broad.g * 0.3);
 		stony = max(stony, open * smoothstep(0.66, 0.76, mid.b * 0.6 + broad.r * 0.35) * 0.8);
 		if (stony > 0.01) {
 			vec3 g = texture(albedo_soft, vec3(p / 2.5, GRAVEL)).rgb;
@@ -140,8 +145,8 @@ void fragment() {
 	if (paved > 0.0) {
 		vec2 in_cell = (fract(s / size) - 0.5) * size;
 		float joint = size * 0.5 - max(abs(in_cell.x), abs(in_cell.y));
-		vec3 c = texture(albedo_map, vec3(s / 3.0 + tone * 0.37, CONCRETE)).rgb;
-		vec4 cs = texture(surface_map, vec3(s / 3.0 + tone * 0.37, CONCRETE));
+		vec3 c = texture(albedo_soft, vec3(s / 3.0 + tone * 0.37, CONCRETE)).rgb;
+		vec4 cs = texture(surface_soft, vec3(s / 3.0 + tone * 0.37, CONCRETE));
 		vec3 made = concrete_colour * c * 2.0 * mix(0.80, 1.10, tone);
 		made *= mix(0.70, 1.10, smoothstep(0.15, 0.85, mid.r * 0.55 + broad.b * 0.3 + fine.r * 0.25));
 		if (on_pad) {
