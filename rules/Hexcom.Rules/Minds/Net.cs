@@ -42,6 +42,7 @@ internal sealed class Net
     private readonly Dictionary<int, Hex> _spots = new();
     private readonly Random _luck;
     private bool _dirty = true;
+    private bool _sure;
     private int _settled = -1;
     private int _pursuit = -1;
 
@@ -211,6 +212,18 @@ internal sealed class Net
         // As long as somebody has one of them in his sights it is a fight; the moment nobody has, it is a chase.
         var hot = fronts.Any(f => f.Age == 0) || people.Any(p => view.ContactsOf(p.Id).Any(c => c.InView));
         if (hot) _pursuit = round;
+
+        _sure |= view.Mission.AlarmRaised || live.Any(r => r.Subject == -1 || r.Certainty >= 75) || people.Any(p => p.Alertness == Alertness.Combat);
+        if (!_sure)
+        {
+            // Somebody thinks he saw something. The nearest pair with nothing better to do goes to look; nobody turns out the barracks for it.
+            if (fronts.Count == 0) return;
+            var near = people.Where(p => p.Role is Role.Patrolman or Role.Trooper).GroupBy(TeamOf)
+                .Select(g => (Name: g.Key, Men: g.OrderBy(m => _lay.Walk(m.Hex, fronts[0].At) ?? 999).Take(2).ToList()))
+                .OrderBy(t => (_lay.Walk(t.Men[0].Hex, fronts[0].At) ?? 999) + (t.Men[0].Role == Role.Trooper ? 25 : 0)).Take(1).ToList();
+            if (near.Count > 0) Hunt(view, near, fronts.Take(1).ToList());
+            return;
+        }
 
         var left = people.ToDictionary(p => p.Id);
         void Give(Soldier s, Errand e)
@@ -399,7 +412,7 @@ internal sealed class Net
     /// <summary>In pairs, outwards from where they were last seen: one looks and one watches over him.</summary>
     private void Hunt(SideView view, List<(string Name, List<Soldier> Men)> teams, List<Front> fronts)
     {
-        var pairs = teams.SelectMany(t => t.Men.Chunk(2)).OrderBy(p => _lay.Walk(p[0].Hex, fronts[0].At) ?? 999).ToList();
+        var pairs = teams.SelectMany(t => Pairs(t.Men)).OrderBy(p => _lay.Walk(p[0].Hex, fronts[0].At) ?? 999).ToList();
         var words = new List<string>();
         for (var i = 0; i < pairs.Count; i++)
         {
@@ -413,14 +426,31 @@ internal sealed class Net
                 continue;
             }
 
-            var looker = pair.OrderBy(m => _lay.Walk(m.Hex, front.At) ?? 999).First();
+            var looker = pair.OrderBy(m => (_lookers.Contains(m.Id) ? -15 : 0) + (_lay.Walk(m.Hex, front.At) ?? 999)).First();
+            foreach (var m in pair) _lookers.Remove(m.Id);
+            _lookers.Add(looker.Id);
             _errands[looker.Id] = new Errand(Job.Search, towards, front.At, pair.Length > 1 ? pair.First(m => m != looker).Id : null, CoreGone ? $"after whoever has the core, {_marks.Of(towards)}" : $"looking for them {_marks.Of(towards)}");
             foreach (var m in pair.Where(m => m != looker))
                 _errands[m.Id] = new Errand(Job.Cover, front.At, front.At, looker.Id, $"covering {looker.Name}");
             words.Add($"{looker.Name} looking{(pair.Length > 1 ? ", covered by " + pair.First(m => m != looker).Name : "")}");
         }
 
-        _trace.Settle(view, $"lost them {_marks.Of(fronts[0].At)}; {string.Join("; ", words)}");
+        _trace.Settle(view, $"{(_sure ? "lost them" : "somebody may be")} {_marks.Of(fronts[0].At)}; {string.Join("; ", words)}");
+    }
+
+    private readonly HashSet<int> _lookers = new();
+
+    /// <summary>By twos, and an odd man goes along with the last pair rather than off by himself.</summary>
+    private static IEnumerable<Soldier[]> Pairs(List<Soldier> men)
+    {
+        var pairs = men.Chunk(2).ToList();
+        if (pairs.Count > 1 && pairs[^1].Length == 1)
+        {
+            pairs[^2] = pairs[^2].Append(pairs[^1][0]).ToArray();
+            pairs.RemoveAt(pairs.Count - 1);
+        }
+
+        return pairs;
     }
 
     /// <summary>Where somebody last seen going that way will have got to, by the lights of whoever is after him.</summary>
@@ -455,11 +485,12 @@ internal sealed class Net
             if (m.Role == Role.Patrolman) continue;
             var spot = doors.Where(d => used.All(u => _lay.Metres(u, d) > 2.5)).OrderBy(d => used.Count(u => _lay.Metres(u, d) < 9) * 25 + (_lay.Walk(m.Hex, d) ?? 999)).Cast<Hex?>().FirstOrDefault() ?? m.Hex;
             used.Add(spot);
-            _errands[m.Id] = new Errand(Job.Guard, spot, Nearest(fronts, spot), null, $"watching {_marks.Of(spot)}");
+            _errands[m.Id] = new Errand(Job.Guard, spot, Nearest(fronts, spot), null, $"watching the {_doorNames.GetValueOrDefault(spot, "way in")}");
         }
     }
 
     private List<Hex>? _guardSpots;
+    private readonly Dictionary<Hex, string> _doorNames = new();
 
     /// <summary>Places behind something just outside the doors of the building the core is in.</summary>
     private List<Hex> GuardSpots()
@@ -467,15 +498,22 @@ internal sealed class Net
         if (_guardSpots is not null) return _guardSpots;
         var spots = new List<Hex>();
         var home = Core is { } c ? _lay.Field.BuildingAt(c)?.Id : null;
+        var outline = _lay.Field.Site.Buildings.FirstOrDefault(b => b.Id == home)?.Outline;
         foreach (var d in _lay.Field.Site.Doors.Where(d => d.Building is not null && d.Building == home))
         {
             var middle = new Point((d.A.X + d.B.X) / 2, (d.A.Z + d.B.Z) / 2);
+            var side = outline is null ? "" : Bearing.Of(new Point(outline.Average(o => o.X), outline.Average(o => o.Z)), middle) is { } b ? (Math.Round(b / 90) % 4) switch { 0 => "back ", 1 => "east ", 2 => "front ", _ => "west " } : "";
             if (_lay.Near(middle, 3, h => _lay.Field.BuildingAt(h) is null) is not { } step) continue;
             var a = _lay.Near(middle, 8, h => _lay.Field.BuildingAt(h) is null && _lay.HasCover(h) && _lay.Metres(h, step) > 2);
             if (a is { } first)
             {
                 spots.Add(first);
-                if (_lay.Near(middle, 9, h => _lay.Field.BuildingAt(h) is null && _lay.HasCover(h) && _lay.Metres(h, first) > 4 && _lay.Metres(h, step) > 2) is { } second) spots.Add(second);
+                _doorNames[first] = side + "door";
+                if (_lay.Near(middle, 9, h => _lay.Field.BuildingAt(h) is null && _lay.HasCover(h) && _lay.Metres(h, first) > 4 && _lay.Metres(h, step) > 2) is { } second)
+                {
+                    spots.Add(second);
+                    _doorNames.TryAdd(second, side + "door");
+                }
             }
         }
 
