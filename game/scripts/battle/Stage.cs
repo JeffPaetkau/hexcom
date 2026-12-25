@@ -116,6 +116,9 @@ public sealed class Stage
     public string Called(int id)
         => _own.TryGetValue(id, out var own) ? own.Name : RoleOf(id) is not { } role ? "a hostile" : Numbered(id, role) ? NameOf(id).ToLowerInvariant() : $"the {Words.Of(role).ToLowerInvariant()}";
 
+    /// <summary>His number among his kind, once the squad knows of a second.</summary>
+    public int? NumberOf(int id) => RoleOf(id) is { } role && Numbered(id, role) ? _numbers[id] : null;
+
     private bool Numbered(int id, Role role) => _met.GetValueOrDefault(role) > 1 && _numbers.ContainsKey(id);
 
     private void Meet(Contact c)

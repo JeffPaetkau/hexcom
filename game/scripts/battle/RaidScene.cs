@@ -88,7 +88,7 @@ public partial class RaidScene : Node3D
             _settings.Save();
         };
         var briefed = _asked.Scenario is null && !_asked.SkipBriefing && (!_asked.Auto || _asked.Read is not null);
-        if (briefed) _hud.OpenBriefing(Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty, Way));
+        if (briefed) _hud.OpenBriefing(Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty, Way, _battle.Rules.Mission.ReliefAfter));
 
         // The outpost takes seconds to put together, so that is done out of the tree on another thread while the briefing is read.
         var began = Time.GetTicksMsec();
@@ -253,7 +253,7 @@ public partial class RaidScene : Node3D
 
         _playback.Face = id => _stage.OwnOf(id) is { } own ? Portrait(Side.Player, own.Role) : _stage.Best(id)?.Mind.Role is { } role ? Portrait(Side.Hostile, role) : null;
 
-        if (_asked.Auto) _bot = new AutoPlayer(_asked.SmokeFirst ? new Smoker(Bot()) : _asked.Careful ? new Careful(Bot(), Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty, Way).WaysIn.First(w => w.Id == Way).Route!, _plan, _asked.Switch) : Bot(), _referee, _intent, _footing) { Patience = _asked.Headless ? 0 : 0.6 / _settings.Speed * 2 };
+        if (_asked.Auto) _bot = new AutoPlayer(_asked.SmokeFirst ? new Smoker(Bot()) : _asked.Careful ? new Careful(Bot(), Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty, Way, _battle.Rules.Mission.ReliefAfter).WaysIn.First(w => w.Id == Way).Route!, _plan, _asked.Switch) : Bot(), _referee, _intent, _footing) { Patience = _asked.Headless ? 0 : 0.6 / _settings.Speed * 2 };
 
         foreach (var (who, picture) in portraits ?? new()) _feed.Portraits[who] = picture;
 
@@ -349,7 +349,7 @@ public partial class RaidScene : Node3D
         while (_referee.Busy) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (!IsInstanceValid(this)) return;
         _feed.Refresh(PhaseNow(), true);
-        if (!_started && _hud.PageOpen) _hud.OpenBriefing(Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty, Way));
+        if (!_started && _hud.PageOpen) _hud.OpenBriefing(Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty, Way, _battle.Rules.Mission.ReliefAfter));
     }
 
     /// <summary>
