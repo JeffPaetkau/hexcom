@@ -207,7 +207,7 @@ public partial class RaidScene : Node3D
 
         _playback = new Playback(_referee, _stage, _cast, _eye, _site, _effects, _marks, _hud, _footing) { Instant = _asked.Headless };
         AddChild(_playback);
-        _tips = new Tips(_hud, _settings);
+        _tips = new Tips(_hud, _settings) { Silent = _asked.Scenario is not null };
         _playback.Played += e =>
         {
             _still = 0;
@@ -220,6 +220,12 @@ public partial class RaidScene : Node3D
         {
             if (_survey.Active is { } me) _eye.LookAtBoth(_footing.At(me.Hex), target.Feet, true);
         };
+        _intent.Given += order =>
+        {
+            if (order is MoveOrder) _tips.Done("move");
+            if (order is EndTurnOrder) _tips.Done("end");
+        };
+        _intent.Answered += () => _tips.Done("reaction");
         _feed = new HudFeed(_stage, _intent, _survey, _cast, field, _marks, _hud, _footing) { Lap = Lap };
 
         if (_asked.Auto) _bot = new AutoPlayer(new SquadBot(_seed), _referee, _intent, _footing) { Patience = _asked.Headless ? 0 : 0.6 / _settings.Speed * 2 };
@@ -455,6 +461,7 @@ public partial class RaidScene : Node3D
         if (!_playback.Idle)
         {
             _still = 0;
+            if (_bot is null && !_intent.Open && _stage.Active is { } walker && _playback.OnlyWalking(walker) && _battle.Phase == Phase.Order && _battle.Active!.Id == walker) Open();
             return;
         }
 

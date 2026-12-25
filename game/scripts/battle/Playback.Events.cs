@@ -75,7 +75,7 @@ public sealed partial class Playback
             case WentDown d when _cast.Of(d.Soldier) is { } lost:
                 _eye.Look(lost.Feet);
                 break;
-            case ContactChanged c when Cast.Drawn(c.Contact) && !_announced.Contains(c.Subject):
+            case ContactChanged c when Cast.Drawn(c.Contact) && !_announced.Contains(c.Subject) && Worth(c):
                 _eye.Look(At(c.Contact.Place));
                 break;
             default:
@@ -85,6 +85,11 @@ public sealed partial class Playback
         HoldUntil(() => !_eye.OnItsWay, 1.6 * Rate);
         return true;
     }
+
+    /// <summary>Whether a man just seen is worth going to look at: always while it is quiet, and in a fight only when he is close.</summary>
+    private bool Worth(ContactChanged c)
+        => _stage.Mission is not { AlarmRaised: true } && !_stage.Fighting
+            || _stage.OwnOf(c.Observer) is { } observer && At(observer.Hex).DistanceTo(At(c.Contact.Place)) < 22f;
 
     /// <summary>Where the squad is headed: the core, and once they have it the nearest way out.</summary>
     private Vector3 Goal(Vector3 from)
@@ -252,7 +257,7 @@ public sealed partial class Playback
         if (_stage.OwnOf(t.Soldier) is not { } own) return;
         Ear?.Play(Cue.YourTurn);
         _marks.ShowActive(At(own.Hex));
-        Hold(0.15);
+        if (!Quiet) Hold(0.15);
     }
 
     private void Step(Stepped s)
@@ -464,7 +469,7 @@ public sealed partial class Playback
         if (cue is { } heard) Ear?.PlayAt(heard, at, n.Noise == NoiseKind.Footsteps ? 0f : -4f);
         if (_stage.OwnOf(n.Listener) is { } listener)
             _hud.AddLog(new LogLine($"{listener.Name} hears {Words.Of(n.Noise)} to the {Bearings.Words(Bearings.From(At(listener.Hex), at))}.", LogKind.Warning));
-        if (n.Noise is not NoiseKind.Siren) Hold(0.2);
+        if (n.Noise is not NoiseKind.Siren && !Quiet) Hold(0.2);
     }
 
     private void Notice(ContactChanged c, Contact? knew)
@@ -492,10 +497,13 @@ public sealed partial class Playback
             Reveal(at);
             Ear?.Play(Cue.Noticed);
             // One banner for a group: the rest of them are in the log.
-            if (_clock - _bannered > 60) _hud.Announce(new Banner("CONTACT", line, BannerKind.Alert));
+            var worth = Worth(c);
+            if (worth && _clock - _bannered > 60) _hud.Announce(new Banner("CONTACT", line, BannerKind.Alert));
             _bannered = _clock;
             _hud.AddLog(new LogLine($"{observer?.Name ?? "Somebody"} sees {NameOf(c.Subject)}.", LogKind.Ours));
-            Hold(0.6);
+
+            // Long enough to find him, whatever the speed of play: the camera goes back to the walk straight after.
+            Hold(worth ? 1.1 * Rate : 0.1);
         }
 
         // What he makes of us has gone up: the one change in him the player must not miss.

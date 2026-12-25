@@ -67,6 +67,9 @@ public sealed partial class Intent : Node
     }
 
     /// <summary>Orders are being taken: it is our soldier's turn and nothing is still being played.</summary>
+    /// <summary>From farther off than this the bright edge round a man would hide him; the marks round his feet do then.</summary>
+    private const float EdgeWithin = 22f;
+
     public bool Open { get; private set; }
 
     /// <summary>A window is waiting for the player's answer.</summary>
@@ -157,6 +160,10 @@ public sealed partial class Intent : Node
 
     // ---- orders ----
 
+    public event Action<Order>? Given;
+
+    public event Action? Answered;
+
     public bool Give(Order order)
     {
         if (!Open || _referee.Busy) return false;
@@ -169,6 +176,7 @@ public sealed partial class Intent : Node
         Sound.Instance?.Play(Cue.Confirm);
         Shut();
         _referee.Submit(order);
+        Given?.Invoke(order);
         return true;
     }
 
@@ -195,6 +203,7 @@ public sealed partial class Intent : Node
         if (Offer is not { } offer) return;
         Shut();
         _referee.Answer(offer.Reactor, answer);
+        Answered?.Invoke();
     }
 
     // ---- the bar ----
@@ -463,7 +472,7 @@ public sealed partial class Intent : Node
     public override void _Process(double delta)
     {
         Point();
-        _cast.Light(HoverUnit);
+        _cast.Light(_camera.Distance < EdgeWithin ? HoverUnit : null);
         _site.HoverDoor(Open && Mode == Mode.Move ? HoverDoor : null);
         _site.HoverPlace(Open && Mode == Mode.Move ? HoverPlace?.Id : null);
     }

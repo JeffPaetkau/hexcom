@@ -22,17 +22,33 @@ public sealed class Tips
     private readonly BattleHud _hud;
     private readonly Settings _settings;
     private ulong _said;
+    private string? _up;
 
     public Tips(BattleHud hud, Settings settings) => (_hud, _settings) = (hud, settings);
 
+    /// <summary>Set for a battle entered in the middle.</summary>
+    public bool Silent { get; init; }
+
     public void Say(string id)
     {
+        if (Silent) return;
         // One at a time: what is up now is not taken away before it can be read, except by what cannot wait.
         if (id is not ("reaction" or "noticed") && Godot.Time.GetTicksMsec() - _said < 14000 && _said > 0) return;
         if (!_settings.Tips || !Words.TryGetValue(id, out var tip) || !_settings.TipsSeen.Add(id)) return;
         _said = Godot.Time.GetTicksMsec();
+        _up = id;
         _hud.ShowTip(tip.Title, tip.Text);
         _settings.Save();
+    }
+
+    /// <summary>The player has just done what a tip was about: it has nothing more to say.</summary>
+    public void Done(string id)
+    {
+        _settings.TipsSeen.Add(id);
+        if (_up != id) return;
+        _up = null;
+        _said = 0;
+        _hud.HideTip();
     }
 
     /// <summary>What an event just shown calls for.</summary>

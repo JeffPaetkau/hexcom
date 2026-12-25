@@ -36,7 +36,8 @@ public sealed class CameraWork
         var way = goal - at;
         way.Y = 0f;
         var ahead = at + way.LimitLength(14f);
-        if (!Inside(new Rect2(0.2f, 0.3f, 0.6f, 0.44f), at) || !Inside(Clear, ahead)) Go(Clear, false, at, ahead);
+        // Two men far apart may have sent it a long way back; it comes in again for the next turn.
+        if (_camera.Distance > _camera.ChosenDistance * 1.2f || !Inside(new Rect2(0.2f, 0.3f, 0.6f, 0.44f), at) || !Inside(Clear, ahead)) Go(Clear, false, at, ahead);
     }
 
     /// <summary>The same, but only when he is all but off it: for one of ours on the move.</summary>
