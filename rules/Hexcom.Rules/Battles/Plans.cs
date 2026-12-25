@@ -35,7 +35,8 @@ public sealed record OrderPlan(
 /// <param name="After">How sure he would be.</param>
 /// <param name="FromMemory">He is not a contact any more: this is if he is still where he was last known to be.</param>
 /// <param name="FromLitRoom">He would be looking out of a lit room, and so sees half as well: the reason it is no worse.</param>
-public sealed record Witness(int Enemy, bool Sees, bool Hears, Rung Before, Rung After, bool FromMemory = false, bool FromLitRoom = false);
+/// <param name="IfLooking">He was last seen looking another way, a round ago or more, and would see it if he has turned since.</param>
+public sealed record Witness(int Enemy, bool Sees, bool Hears, Rung Before, Rung After, bool FromMemory = false, bool FromLitRoom = false, bool IfLooking = false);
 
 /// <summary>The way a move would go: the hexes in order, the first being where he stands, with the tick he reaches each.</summary>
 public sealed record MovePlan(Gait Gait, IReadOnlyList<PathStep> Steps, int StanceCost);

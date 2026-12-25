@@ -21,6 +21,9 @@ public sealed partial class Battle
         public double? Heading;
         public LearnedBy How;
         public int Confirmed;
+
+        /// <summary>The same by the clock, to tell which of two sightings in one round is the later.</summary>
+        public int At;
         public bool InView;
         public bool Identified;
 
@@ -198,7 +201,7 @@ public sealed partial class Battle
         track.How = how;
         track.Place = place;
         track.Blur = blur;
-        track.Confirmed = Round;
+        (track.Confirmed, track.At) = (Round, Clock);
         track.Fresh = true;
         if (how != LearnedBy.Sight) track.Heading = null;
 
@@ -235,12 +238,12 @@ public sealed partial class Battle
             track.Stance = subject.Stance;
             track.Heading = subject.Facing;
             track.How = LearnedBy.Sight;
-            track.Confirmed = Round;
+            (track.Confirmed, track.At) = (Round, Clock);
             track.Fresh = track.Identified = true;
             SeeThrough(observer, subject);
             if (Read(track, Rules.Noticing.RungOf(track.Certainty)) is { Alertness: not null } mind) _lastRead[(observer.Side, subject.Id)] = (mind, Round);
         }
-        else if (had) track.Confirmed = Round; // up to this moment he was watching
+        else if (had) (track.Confirmed, track.At) = (Round, Clock); // up to this moment he was watching
 
         var rung = Rules.Noticing.RungOf(track.Certainty);
         var moved = rung != Rung.Unaware && !track.InView && track.Place.DistanceTo(track.ShownPlace) >= 2;
@@ -363,7 +366,7 @@ public sealed partial class Battle
 
                 // Old news is old news at the other end too.
                 Raise(theirs, worth, LearnedBy.Told, track.Place, track.Blur + (channel == Channel.Hand ? 1 : Rules.Talk.Blur));
-                theirs.Confirmed = track.Confirmed;
+                (theirs.Confirmed, theirs.At) = (track.Confirmed, track.At);
                 theirs.Fresh = track.Confirmed >= Round - 1;
                 theirs.Stance = track.Stance;
                 theirs.Identified |= track.Identified;
@@ -437,7 +440,7 @@ public sealed partial class Battle
     {
         var rung = Rules.Noticing.RungOf(track.Certainty);
         return new Contact(track.Observer, track.Subject, track.Certainty, rung, track.Place, track.Blur, track.Stance, track.Heading, track.How,
-            track.InView ? 0 : Round - track.Confirmed, track.InView, Read(track, rung));
+            track.InView ? 0 : Round - track.Confirmed, track.InView, Read(track, rung)) { At = track.At };
     }
 
     /// <summary>What can be told of his mind: the surer the observer and the plainer the view, the more.</summary>
@@ -468,18 +471,25 @@ public sealed partial class Battle
         => _everyone.Where(s => s.Side != observer.Side && Known(observer.Side, s)).Select(s => Of(observer, s))
             .Where(t => t.Certainty >= Rules.Noticing.Suspicious).Select(Contact).ToList();
 
+    /// <summary>What a side holds of somebody: as sure as its surest, and where the one who knew last had him.</summary>
     internal Contact? ContactOf(Side side, Soldier subject)
     {
         if (!Known(side, subject)) return null;
-        Track? best = null;
+        Track? best = null, last = null;
         foreach (var o in _everyone)
         {
             if (o.Side != side || !o.InPlay) continue;
             var t = _tracks[o.Id, subject.Id];
             if (best is null || (t.InView, t.Certainty).CompareTo((best.InView, best.Certainty)) > 0) best = t;
+            if (t.Certainty >= Rules.Noticing.Searching && (last is null || (t.At, t.Certainty).CompareTo((last.At, last.Certainty)) > 0)) last = t;
         }
 
-        return best is null || best.Certainty < Rules.Noticing.Suspicious ? null : Contact(best);
+        if (best is null || best.Certainty < Rules.Noticing.Suspicious) return null;
+        var contact = Contact(best);
+        return best.InView || last is null || last.At <= best.At ? contact : contact with
+        {
+            Place = last.Place, Blur = last.Blur, Stance = last.Stance, Heading = last.Heading, How = last.How, RoundsOld = Round - last.Confirmed, At = last.At,
+        };
     }
 
     /// <summary>Whether a side still counts somebody: not once it has seen him fall.</summary>
