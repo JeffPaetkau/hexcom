@@ -188,7 +188,7 @@ public class FieldTests
         var field = new Field(site);
         Hex a = field.Nearest(new Point(-4, 0))!.Value, b = field.Nearest(new Point(4, 0))!.Value;
         Assert.Equal(0, field.Exposure(a, Stance.Standing, b, Stance.Standing));
-        field.SetDoor("d", true);
+        field.SetOpening("d", true);
         Assert.True(field.Exposure(a, Stance.Standing, b, Stance.Standing) > 0.9);
     }
 

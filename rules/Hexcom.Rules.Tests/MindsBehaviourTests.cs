@@ -1,0 +1,138 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Hexcom.Rules.Battles;
+using Hexcom.Rules.Grounds;
+using Hexcom.Rules.Minds;
+using Hexcom.Rules.Sites;
+using Xunit.Abstractions;
+
+namespace Hexcom.Rules.Tests;
+
+/// <summary>How the people of the outpost behave: before trouble, when something is not right, in a fight and afterwards.</summary>
+public class MindsBehaviourTests
+{
+    private readonly ITestOutputHelper _out;
+
+    public MindsBehaviourTests(ITestOutputHelper output) => _out = output;
+
+    private static readonly Site Station = Outpost.Build();
+
+    /// <summary>The outpost with the squad put where a test wants it. Anybody not named waits at the start, well out of it.</summary>
+    private static Rehearsal With(int seed, int rounds, IMind squad, params (string Name, double X, double Z)[] placed)
+    {
+        var roster = OutpostRoster.Build(Station, seed).Select(e =>
+        {
+            foreach (var (name, x, z) in placed)
+                if (e.Name == name) return e with { At = new Point(x, z) };
+            return e.Side == Side.Player ? e with { At = new Point(-51 + (e.Name[0] % 4), 42 - (e.Name[0] % 3)) } : e;
+        }).ToList();
+        return new Rehearsal(Station, roster, squad, new HostileMind(seed), seed, roundLimit: rounds);
+    }
+
+    private static Soldier Man(Rehearsal play, string name) => play.Battle.Everyone.First(s => s.Name == name);
+
+    private static IEnumerable<Soldier> Theirs(Rehearsal play) => play.Battle.Everyone.Where(s => s.Side == Side.Hostile && !s.Waiting);
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void On_a_quiet_night_everybody_has_something_to_do_and_nobody_is_in_a_hurry(int seed)
+    {
+        var play = With(seed, 12, new Puppet());
+        Assert.False(play.Battle.Mission.AlarmRaised);
+        foreach (var s in Theirs(play))
+        {
+            var moved = s.Record.MetresMoved;
+            var did = play.Hostile.Trace.Thoughts.Count(t => t.Soldier == s.Id && t.Order != "ends his turn");
+            _out.WriteLine($"{s.Name}: {moved} steps, {did} doings, {s.Alertness}, {string.Join("; ", play.Hostile.Trace.Thoughts.Where(t => t.Soldier == s.Id).Select(t => t.Reason).Distinct())}");
+            Assert.Equal(Alertness.Relaxed, s.Alertness);
+            Assert.True(did >= 2, $"{s.Name} stood like a post");
+            Assert.True(moved <= 12 * 15, $"{s.Name} ran about");
+            if (s.Role is Role.Sentry or Role.Watchman)
+                Assert.True(s.Hex.Point().DistanceTo(Station.Places.First(p => p.Id == s.Assignment.PlaceId).At) < 5, $"{s.Name} left his post");
+        }
+
+        // The patrol gets round and stays together.
+        var pair = Theirs(play).Where(s => s.Role == Role.Patrolman).ToList();
+        Assert.All(pair, p => Assert.True(p.Record.MetresMoved > 40));
+        Assert.True(pair[0].Hex.Point().DistanceTo(pair[1].Hex.Point()) < 14);
+    }
+
+    [Fact]
+    public void What_nobody_has_seen_or_heard_changes_nothing()
+    {
+        // The same night twice, with the squad hidden in two quite different places.
+        string Diary(double x, double z)
+        {
+            var play = With(4, 8, new Puppet(), ("Morgan", x, z), ("Reyes", x - 1, z + 1), ("Okafor", x - 2, z), ("Lindqvist", x - 1, z - 1));
+            Assert.All(Theirs(play), s => Assert.Equal(Alertness.Relaxed, s.Alertness));
+            return string.Join("\n", play.Hostile.Trace.Thoughts.Select(t => $"{t.Round} {t.Name} {t.Hex} {t.Order} {t.Reason}").OrderBy(t => t, StringComparer.Ordinal));
+        }
+
+        Assert.Equal(Diary(-51, 42), Diary(-49, -41));
+    }
+
+    [Fact]
+    public void One_shot_wakes_the_place_and_each_does_his_own_job()
+    {
+        var play = With(2, 5, new Puppet().Do("Lindqvist", 1, new StanceOrder(Stance.Standing), new FireOrder(4)), ("Lindqvist", -9.5, 34.6));
+        play = With(2, 6, new Puppet().Do("Lindqvist", 2, new StanceOrder(Stance.Standing), new FireOrder(Man(play, "Vasik").Id, "Standard"), new StanceOrder(Stance.Crouching)), ("Lindqvist", -9.5, 34.6));
+        _out.WriteLine(play.Story());
+        Assert.True(Man(play, "Lindqvist").Record.Shots > 0, "the test never got its shot off");
+        Assert.All(Theirs(play).Where(s => s.InPlay), s => Assert.True(s.Alertness > Alertness.Relaxed, $"{s.Name} is oblivious"));
+        Assert.NotNull(play.Battle.Mission.Statistics.AlarmRound);
+
+        var core = Station.Places.First(p => p.Kind == PlaceKind.Objective).At;
+        Assert.True(Man(play, "Hale").Hex.Point().DistanceTo(core) < 8, "nobody stayed with the core");
+        Assert.True(Man(play, "Sorel").Hex.Point().DistanceTo(Station.Places.First(p => p.Id == "post-pad").At) < 11, "the pad was left open");
+        var reasons = play.Hostile.Trace.Thoughts.Where(t => t.Round == 4).Select(t => t.Reason).Distinct().Count();
+        Assert.True(reasons >= 5, "they are all doing the same thing");
+    }
+
+    [Fact]
+    public void Having_lost_him_they_search_outwards_and_then_go_back_to_a_wary_watch()
+    {
+        var run = new Puppet().Do("Lindqvist", 2, new StanceOrder(Stance.Standing), new FireOrder(4, "Snap"), new MoveOrder(new Point(-22, 32).Hex()));
+        for (var r = 3; r < 9; r++) run.Do("Lindqvist", r, new MoveOrder(new Point(-50, 40).Hex(), Gait.Walk));
+        var play = With(2, 20, run, ("Lindqvist", -9.5, 34.6));
+        _out.WriteLine(play.Story());
+        var thoughts = play.Hostile.Trace.Thoughts;
+        Assert.Contains(thoughts, t => t.Mood == "Searching" && t.Order.Contains("to ("));
+        Assert.DoesNotContain(Theirs(play), s => s.Alertness == Alertness.Relaxed);
+
+        // Never all in one place.
+        var mobile = Theirs(play).Where(s => s.InPlay).ToList();
+        Assert.True(mobile.Max(a => mobile.Count(b => a.Hex.Point().DistanceTo(b.Hex.Point()) < 8)) <= 5);
+    }
+
+    [Fact]
+    public void A_shape_in_the_distance_brings_a_pair_to_look_and_not_the_whole_garrison()
+    {
+        var walk = new Puppet().Do("Reyes", 2, new StanceOrder(Stance.Standing), new MoveOrder(new Point(-20, 38).Hex())).Do("Reyes", 3, new StanceOrder(Stance.Crouching))
+            .Do("Reyes", 4, new MoveOrder(new Point(-30, 38).Hex()));
+        var play = With(2, 11, walk, ("Reyes", -29, 38));
+        var thoughts = play.Hostile.Trace.Thoughts;
+
+        Assert.False(play.Battle.Mission.AlarmRaised, "the alarm for a shape in the dark");
+        Assert.Contains(thoughts, t => t.Name == "Drum" && t.Reason.StartsWith("looking at something", StringComparison.Ordinal));
+        Assert.Contains(thoughts, t => t.Name == "Drum" && t.Order.StartsWith("calls", StringComparison.Ordinal));
+        var went = thoughts.Where(t => t.Reason.StartsWith("going to look", StringComparison.Ordinal) || t.Reason.StartsWith("searching", StringComparison.Ordinal)).Select(t => t.Name).Distinct().ToList();
+        Assert.InRange(went.Count, 1, 3);
+        Assert.Contains(thoughts, t => t.Reason.StartsWith("covering", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Everything_anybody_does_comes_with_a_reason()
+    {
+        var play = MindsPlay.Raid(3);
+        Assert.All(play.Hostile.Trace.Thoughts, t => Assert.False(string.IsNullOrWhiteSpace(t.Reason)));
+        Assert.Contains(play.Battle.Log, e => e is ActivityDeclared);
+        Assert.Empty(play.Refused);
+    }
+
+    [Fact]
+    public void The_same_seed_plays_the_same_match()
+        => Assert.Equal(MindsPlay.Raid(5).Story(), MindsPlay.Raid(5).Story());
+}

@@ -13,10 +13,10 @@ public sealed partial class Battle
 
     // ---- how a shot stands ----
 
-    /// <summary>A shot from anywhere at anywhere: the sums alone, with no question of whether he may.</summary>
-    internal ShotPlan Shot(Soldier shooter, Hex from, Stance stance, Soldier target, Hex at, Stance targetStance, FireMode mode, double aim = 1, bool moving = false)
+    /// <summary>A shot from anywhere at anywhere over the ground as it is, or as a side knows it: the sums alone, with no question of whether he may.</summary>
+    internal ShotPlan Shot(Field field, Soldier shooter, Hex from, Stance stance, Soldier target, Hex at, Stance targetStance, FireMode mode, double aim = 1, bool moving = false)
     {
-        var look = Field.LookAt(from, stance, at, targetStance);
+        var look = field.LookAt(from, stance, at, targetStance);
         var weapon = shooter.Weapon;
         var metres = Metres(from, at);
         var exposure = look.For(weapon.Family);
@@ -115,7 +115,7 @@ public sealed partial class Battle
 
             var stands = Field.Stand(target.Hex);
             var parts = Field.OpenParts(eye, stands, target.Stance, weapon.Family);
-            var plan = Shot(shooter, shooter.Hex, shooter.Stance, target, target.Hex, target.Stance, mode, aim, moving);
+            var plan = Shot(Field, shooter, shooter.Hex, shooter.Stance, target, target.Hex, target.Stance, mode, aim, moving);
             var chest = Body.Chest(stands, target.Stance);
 
             if (plan.BreaksGlass && Field.Fly(eye, parts.Count > 0 ? parts[0].At : chest, weapon.Family, stopsOnGlass: true) is { Struck: Struck.Glass } pane)
@@ -154,17 +154,26 @@ public sealed partial class Battle
 
             void Land(Spot end, Struck struck, Soldier? hit, string? id, int damage)
             {
+                // Each side is told who was struck only if it can see him: a stray may find somebody nobody knew was there.
+                Side own = shooter.Side, blind = own.Other();
                 var seers = Audience(shooter);
-                Note(new ShotFired(shooter.Id, target.Id, weapon.Family, weapon.Name, mode.Name, round, mode.Rounds, muzzle, end, struck, hit?.Id, id), seers, at);
+                var shot = new ShotFired(shooter.Id, target.Id, weapon.Family, weapon.Name, mode.Name, round, mode.Rounds, muzzle, end, struck, Seen(own), id);
+                if (Seen(own) == Seen(blind)) Note(shot, seers, at);
+                else
+                {
+                    Note(shot, own.Flag(), at);
+                    if (seers.Includes(blind)) Note(shot with { StruckSoldier = Seen(blind) }, blind.Flag(), at);
+                }
 
-                var blind = shooter.Side.Other();
+                int? Seen(Side side) => hit is not null && Audience(hit).Includes(side) ? hit.Id : null;
+
                 if (!seers.Includes(blind) && (hit is not null || Opponents(shooter).Any(o => Metres(o.Hex, Hex.At(end.X, end.Z)) < 12)))
                 {
                     var rough = muzzle.Towards(end, weapon.Family == WeaponFamily.Energy ? 0.3 : 0.6);
-                    Note(new ShotGlimpsed(weapon.Family, rough, end, struck, hit?.Id), blind.Flag(), at);
+                    Note(new ShotGlimpsed(weapon.Family, rough, end, struck, Seen(blind)), blind.Flag(), at);
                 }
 
-                if (struck == Struck.Glass && id is not null) Shatter(id, at);
+                if (struck == Struck.Glass && id is not null) Alter(shooter, id, true, forced: false, at);
                 if (hit is not null)
                 {
                     shooter.Record.Hits += hit.Side == shooter.Side ? 0 : 1;
@@ -191,19 +200,13 @@ public sealed partial class Battle
         return parts[^1];
     }
 
-    private void Shatter(string wallId, int at)
-    {
-        Field.Break(wallId);
-        Note(new GlassBroken(wallId), Sides.Both, at);
-    }
-
     private void Injure(Soldier victim, int damage, Soldier? by, int at)
     {
         var dealt = Math.Min(damage, victim.HitPoints);
         victim.HitPoints -= dealt;
         victim.Record.DamageTaken += dealt;
-        _damageSeen[victim.Id] += dealt;
-        var audience = Audience(victim) | (by?.Side.Flag() ?? Sides.None);
+        var audience = Audience(victim);
+        if (audience == Sides.Both) _damageSeen[victim.Id] += dealt;
         Note(new Hurt(victim.Id, dealt, victim.HitPoints, by?.Id), audience, at);
         if (by is not null && by.Side != victim.Side) by.Record.DamageDone += dealt;
         if (!victim.Down) return;
@@ -257,7 +260,7 @@ public sealed partial class Battle
         {
             var on = from.Towards(to, share);
             if (Bearing.Of(eye.Plan, on.Plan) is { } bearing && Bearing.Apart(bearing, watcher.Facing) > Rules.Noticing.SideArc / 2) continue;
-            if (Field.Fly(eye, on, WeaponFamily.Energy, stopsOnGlass: false).Struck == Struck.Nothing) return true;
+            if (Field.Sees(eye, on)) return true;
         }
 
         return false;
@@ -265,13 +268,13 @@ public sealed partial class Battle
 
     // ---- grenades ----
 
-    private double BlastDamage(Hex centre, Soldier victim, Hex at, Stance stance)
+    private double BlastDamage(Field field, Hex centre, Soldier victim, Hex at, Stance stance)
     {
         var g = Rules.Grenades;
         var metres = Metres(centre, at);
         if (metres > g.Radius) return 0;
-        var burst = Field.Stand(centre) with { };
-        var open = metres < 0.7 ? 1 : Field.Trace(burst with { Y = burst.Y + 0.4 }, Field.Stand(at), stance).Beams;
+        var burst = field.Stand(centre);
+        var open = metres < 0.7 ? 1 : field.Trace(burst with { Y = burst.Y + 0.4 }, field.Stand(at), stance).Beams;
         return open * (g.Damage + (g.EdgeDamage - g.Damage) * metres / g.Radius);
     }
 
@@ -280,8 +283,15 @@ public sealed partial class Battle
         var scatter = Metres(thrower.Hex, aimed) * Rules.Grenades.Scatter;
         var landed = Smear(aimed, scatter);
         if (!Field.CanStand(landed)) landed = aimed;
+        Spot from = Body.Eye(Field.Stand(thrower.Hex), Stance.Standing), to = Field.Stand(landed);
 
-        Spot from = Body.Eye(Field.Stand(thrower.Hex), thrower.Stance), to = Field.Stand(landed);
+        // Scattered behind a wall, or thrown at a door he thought was open, it falls short of what it hit.
+        if (Field.LobStops(from, to, Rules.Grenades.Peak) is { } wall && Field.LookAt(thrower.Hex, Stance.Standing, landed, Stance.Standing) is not { Beams: > 0.3f, Glass: false })
+        {
+            landed = Field.Nearest(wall.Towards(from, Math.Min(1, 0.5 / Math.Max(0.5, wall.DistanceTo(from)))).Plan) ?? aimed;
+            to = Field.Stand(landed);
+        }
+
         thrower.Facing = Bearing.Of(thrower.Hex, landed) ?? thrower.Facing;
         var witnesses = Audience(thrower);
         Note(new GrenadeThrown(thrower.Id, from, to, Rules.Grenades.Peak, 10), witnesses, at - 10);
@@ -290,7 +300,7 @@ public sealed partial class Battle
 
         foreach (var victim in InPlay.ToList())
         {
-            var damage = (int)Math.Round(BlastDamage(landed, victim, victim.Hex, victim.Stance));
+            var damage = (int)Math.Round(BlastDamage(Field, landed, victim, victim.Hex, victim.Stance));
             if (damage > 0) Injure(victim, damage, thrower, at);
         }
 

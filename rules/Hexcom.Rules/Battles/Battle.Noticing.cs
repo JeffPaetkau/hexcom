@@ -103,10 +103,12 @@ public sealed partial class Battle
     private void LookRound(Soldier soldier)
     {
         var ticks = Math.Max(Rules.Noticing.LeastLook, soldier.Ap);
-        foreach (var other in Opponents(soldier))
+        foreach (var other in _everyone)
         {
+            // Those who have fallen or gone unseen fade like anybody else he has lost.
+            if (other.Side == soldier.Side || other.Waiting) continue;
             var track = Of(soldier, other);
-            Look(soldier, other, ticks, moving: false);
+            if (other.InPlay) Look(soldier, other, ticks, moving: false);
             if (!track.Fresh && track.Certainty > 0)
             {
                 track.Certainty = Math.Max(0, track.Certainty - Rules.Noticing.Fades);
@@ -122,12 +124,23 @@ public sealed partial class Battle
 
     private void FindBodies(Soldier observer)
     {
+        SeeOpenings(observer);
         foreach (var (body, by) in _downedBy)
         {
             var friend = _everyone[body];
-            if (friend.Side != observer.Side || _bodiesFound.Contains((observer.Id, body))) continue;
-            if (Metres(observer.Hex, friend.Hex) > Rules.Noticing.BodyMetres || Attention(observer, friend.Hex) <= Rules.Noticing.RearShare) continue;
-            if (Field.Exposure(observer.Hex, observer.Stance, friend.Hex, Stance.Crouching) < Rules.Noticing.LeastExposure) continue;
+            if (friend.Side != observer.Side)
+            {
+                if (!_fallKnown.Contains((observer.Side, body)) && SeesBody(observer, friend))
+                {
+                    _fallKnown.Add((observer.Side, body));
+                    Note(new WentDown(body, null, FoundSo: true), observer.Side.Flag());
+                }
+
+                continue;
+            }
+
+            if (_bodiesFound.Contains((observer.Id, body))) continue;
+            if (!SeesBody(observer, friend)) continue;
 
             _bodiesFound.Add((observer.Id, body));
             Rouse(observer, Alertness.Alert);
@@ -139,6 +152,10 @@ public sealed partial class Battle
             Settle(track);
         }
     }
+
+    private bool SeesBody(Soldier observer, Soldier body)
+        => Metres(observer.Hex, body.Hex) <= Rules.Noticing.BodyMetres && Attention(observer, body.Hex) > Rules.Noticing.RearShare
+           && Field.Exposure(observer.Hex, observer.Stance, body.Hex, Stance.Crouching) >= Rules.Noticing.LeastExposure;
 
     /// <summary>He is surer now, and knows it from this.</summary>
     private void Raise(Track track, double to, LearnedBy how, Hex place, double blur)
@@ -185,6 +202,7 @@ public sealed partial class Battle
             track.How = LearnedBy.Sight;
             track.Confirmed = Round;
             track.Fresh = track.Identified = true;
+            SeeThrough(observer, subject);
         }
 
         var rung = Rules.Noticing.RungOf(track.Certainty);
@@ -320,7 +338,7 @@ public sealed partial class Battle
 
     /// <summary>What he has seen for himself and the others have not heard.</summary>
     private List<Track> Unreported(Soldier soldier)
-        => Opponents(soldier).Select(o => Of(soldier, o))
+        => _everyone.Where(o => o.Side != soldier.Side && Known(soldier.Side, o)).Select(o => Of(soldier, o))
             .Where(t => !t.Reported && t.Certainty >= Rules.Noticing.Alerted && Friends(soldier).Any(f => _tracks[f.Id, t.Subject].Certainty < Rules.Noticing.Searching))
             .ToList();
 

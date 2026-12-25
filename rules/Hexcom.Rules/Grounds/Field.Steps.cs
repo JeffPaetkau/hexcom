@@ -40,6 +40,14 @@ public sealed partial class Field
         return _steps[index] ??= LinksFrom(hex).Select(l => new NextStep(l.To, l.Price, l.Kind)).ToArray();
     }
 
+    /// <summary>The shut door between two hexes a step apart, if there is one.</summary>
+    internal string? ShutBetween(Hex from, Hex to)
+    {
+        foreach (var link in LinksFrom(from))
+            if (link.To == to) return link.Door is { Gone: false } door ? door.Id : null;
+        return null;
+    }
+
     /// <summary>The doors that a step out of a hex goes through.</summary>
     internal IEnumerable<string> Doors(Hex hex) => LinksFrom(hex).Where(l => l.Door is not null).Select(l => l.Door!.Id);
 

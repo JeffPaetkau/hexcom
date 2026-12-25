@@ -64,6 +64,7 @@ public sealed record PriceList
     public double PickUpCore { get; init; } = 8;
     public double RaiseAlarm { get; init; } = 20;
     public double CutAlarm { get; init; } = 25;
+    public double CutPower { get; init; } = 25;
     public double Shout { get; init; } = 5;
     public double Radio { get; init; } = 8;
     public double Leave { get; init; } = 5;
@@ -125,6 +126,12 @@ public sealed record NoticeRules
     /// <summary>Rounds of quiet before alert cools to wary, and wary to relaxed for those who were never sure.</summary>
     public int AlertCools { get; init; } = 5;
 
+    /// <summary>How far off it can be told whether a door is open or a window whole.</summary>
+    public double OpeningMetres { get; init; } = 60;
+
+    /// <summary>Certainty that somebody has been by, from a door that should be shut or a pane that should be whole.</summary>
+    public double SignWorth { get; init; } = 35;
+
     /// <summary>How far a dead friend is recognised.</summary>
     public double BodyMetres { get; init; } = 35;
 
@@ -179,6 +186,10 @@ public sealed record NoiseRules
     public double CrouchedWalk { get; init; } = 2.5;
     public double Door { get; init; } = 8;
     public double Kick { get; init; } = 45;
+
+    /// <summary>How near a sound must be for the ear to know which door or window it was.</summary>
+    public double TellsWhich { get; init; } = 10;
+
     public double Reload { get; init; } = 6;
     public double Glass { get; init; } = 30;
     public double Blast { get; init; } = 400;

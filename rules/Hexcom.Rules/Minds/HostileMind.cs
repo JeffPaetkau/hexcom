@@ -116,7 +116,7 @@ public sealed partial class HostileMind : IMind
                 case WordPassed w when w.Channel != Channel.Siren:
                     var known = view.ContactsOf(w.Caller).FirstOrDefault(c => c.Subject == w.About);
                     // What he passes on may be a round or two old already, and saying it again does not make it new.
-                    _net.Told(view.Round, view.Round - (known?.RoundsOld ?? 0), w.Caller, w.About, w.Place, known?.Blur ?? 3, known?.Certainty ?? 55,
+                    _net.Told(view.Round, view.Round - (known?.RoundsOld ?? 0) - (known?.How == LearnedBy.Body ? 3 : 0), w.Caller, w.About, w.Place, known?.Blur ?? 3, known?.Certainty ?? 55,
                         known is { How: LearnedBy.Sight or LearnedBy.BeingShot }, known?.Heading, w.Reached);
                     break;
                 case NoiseHeard n when n.Noise is NoiseKind.Shot or NoiseKind.Blast:
@@ -145,6 +145,7 @@ public sealed partial class HostileMind : IMind
         head.Round = view.Round;
         head.Orders = head.Moves = head.Frozen = 0;
         head.StartAp = me.Ap;
+        head.Glance = view.Round % 3 == me.Id % 3 ? head.Luck.Next(-50, 50) : 0;
         head.Called = head.Pottered = head.Closed = head.WordToMate = false;
         head.Pending = null;
         head.Futile.Clear();
@@ -195,7 +196,10 @@ public sealed partial class HostileMind : IMind
         }
 
         // Something more than what he already thought nothing of.
-        var on2 = contacts.Where(c => !Forgotten(head, c, round) && c.RoundsOld <= Model.SearchRounds).OrderByDescending(c => c.Certainty - c.RoundsOld * 8).FirstOrDefault();
+        var on2 = contacts.Where(c => !Forgotten(head, c, round) && c.RoundsOld <= Model.SearchRounds
+                // Somebody else's half-seen shape on the far side of the place is not his to stare at.
+                && (c.How != LearnedBy.Told || c.Rung >= Rung.Searching || _lay.Metres(c.Place, me.Hex) < 25))
+            .OrderByDescending(c => c.Certainty - c.RoundsOld * 8).FirstOrDefault();
         if (on2 is not null)
         {
             head.Trail = (on2.Subject, on2.Place, on2.Blur, round - on2.RoundsOld);
@@ -295,6 +299,6 @@ public sealed partial class HostileMind : IMind
         head.Called = true;
         var order = new CallOrder(Channel.Radio);
         if (!Can(view, order)) return null;
-        return new Act(order, Activity.CallingIn, $"calling it in: somebody {_marks.Of(c.Place)}");
+        return new Act(order, Activity.CallingIn, c.How == LearnedBy.Body ? $"calling it in: a man down {_marks.Of(c.Place)}" : $"calling it in: somebody {_marks.Of(c.Place)}");
     }
 }

@@ -160,8 +160,14 @@ public sealed partial class Field
         return new Look((float)eyes, (float)rounds, (float)beams, glass);
     }
 
-    /// <summary>What a round fired along a line stops on: the first thing that stops its family, or the ground, or nothing.</summary>
-    internal Impact Fly(Spot from, Spot to, WeaponFamily family, bool stopsOnGlass)
+    /// <summary>Whether an eye could follow a line from one spot to another.</summary>
+    internal bool Sees(Spot from, Spot to) => Fly(from, to, null, stopsOnGlass: false).Struck == Struck.Nothing;
+
+    /// <summary>
+    /// What a round fired along a line stops on: the first thing that stops its family, or the ground, or nothing. With no family it is a
+    /// look that flies, and is stopped by what hides.
+    /// </summary>
+    internal Impact Fly(Spot from, Spot to, WeaponFamily? family, bool stopsOnGlass)
     {
         Gather(from.X, from.Z, to.X, to.Z);
         var first = 1.0;
@@ -172,7 +178,7 @@ public sealed partial class Field
 
         foreach (var box in _path)
         {
-            if (box.Matter == Matter.Mesh || (box.Matter == Matter.Glass && !stopsOnGlass)) continue;
+            if (box.Matter == Matter.Mesh || (family is null && box.Matter == Matter.Field) || (box.Matter == Matter.Glass && !stopsOnGlass)) continue;
             if (!box.Crosses(from.X, from.Z, to.X, to.Z, 0, out var t0, out var t1)) continue;
 
             var tm = (t0 + t1) / 2;
@@ -224,7 +230,10 @@ public sealed partial class Field
     }
 
     /// <summary>Whether something can be lobbed from one spot to another over what stands between, rising to a peak above the higher end.</summary>
-    internal bool Lob(Spot from, Spot to, double peak)
+    internal bool Lob(Spot from, Spot to, double peak) => LobStops(from, to, peak) is null;
+
+    /// <summary>Where something lobbed would hit what stands in its way, or null if it gets there.</summary>
+    internal Spot? LobStops(Spot from, Spot to, double peak)
     {
         var last = from;
         const int pieces = 10;
@@ -233,11 +242,11 @@ public sealed partial class Field
             var t = (double)i / pieces;
             var on = from.Towards(to, t);
             var next = on with { Y = on.Y + 4 * peak * t * (1 - t) + (i == pieces ? 0.2 : 0) };
-            if (Fly(last, next, WeaponFamily.Energy, stopsOnGlass: true).Struck is not (Struck.Nothing or Struck.Ground)) return false;
+            if (Fly(last, next, WeaponFamily.Energy, stopsOnGlass: true) is { Struck: not (Struck.Nothing or Struck.Ground) } hit) return hit.At;
             last = next;
         }
 
-        return true;
+        return null;
     }
 
     private static double? Plane(double level, Spot from, Spot to)

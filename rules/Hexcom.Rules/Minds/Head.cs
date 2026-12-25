@@ -55,6 +55,9 @@ internal sealed class Head
     public bool Pottered;
     public bool Closed;
     public int Frozen;
+
+    /// <summary>How far off straight he looks this turn, when he is only keeping watch.</summary>
+    public double Glance;
     public (Order Order, Activity Activity, string Reason, string Detail)? Pending;
     public readonly HashSet<int> Futile = new();
 

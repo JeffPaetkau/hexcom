@@ -82,7 +82,7 @@ public enum Struck
 /// <summary>One round. Known to whoever sees the shooter; an opponent who does not gets a <see cref="ShotGlimpsed"/> instead.</summary>
 /// <param name="Aimed">Whom it was meant for.</param>
 /// <param name="End">Where it stopped: on a body, a wall, the ground, or away in the air.</param>
-/// <param name="StruckSoldier">Who was hit, who may not be who was meant.</param>
+/// <param name="StruckSoldier">Who was hit, who may not be who was meant. Null when the round struck somebody this side cannot see.</param>
 /// <param name="StruckId">The wall, door or prop it stopped on.</param>
 public sealed record ShotFired(int Shooter, int Aimed, WeaponFamily Family, string Weapon, string Mode, int Round, int Rounds, Spot Muzzle, Spot End, Struck Struck, int? StruckSoldier, string? StruckId) : BattleEvent;
 
@@ -92,7 +92,8 @@ public sealed record ShotGlimpsed(WeaponFamily Family, Spot From, Spot End, Stru
 
 public sealed record Hurt(int Soldier, int Damage, int HitPointsLeft, int? By) : BattleEvent;
 
-public sealed record WentDown(int Soldier, int? By) : BattleEvent;
+/// <param name="FoundSo">He fell unseen by this side, which has just come upon him.</param>
+public sealed record WentDown(int Soldier, int? By, bool FoundSo = false) : BattleEvent;
 
 /// <summary>Rounds came close enough to spoil what he was saving himself for.</summary>
 public sealed record Suppressed(int Soldier, int BankLost) : BattleEvent;
@@ -103,7 +104,8 @@ public sealed record GrenadeThrown(int Soldier, Spot From, Spot To, double Peak,
 
 public sealed record GrenadeBurst(Spot Centre, double Radius) : BattleEvent;
 
-public sealed record GlassBroken(string WallId) : BattleEvent;
+/// <summary>A pane is gone, as one side has come to know it: see <see cref="DoorMoved"/>.</summary>
+public sealed record GlassBroken(string WallId, bool FoundSo = false) : BattleEvent;
 
 // ---- knowing ----
 
@@ -147,10 +149,20 @@ public sealed record Reacted(int Soldier, ReactionKind Kind, ReactionAction Acti
 
 // ---- things ----
 
-public sealed record DoorMoved(string DoorId, bool Open, bool Forced, int? By) : BattleEvent;
+/// <summary>
+/// A side knows a door stands otherwise than it did. Each side has its own of these, when one of its own saw or heard it move, or later, on
+/// seeing how it stands: until then its <see cref="SideView.Field"/> has it as it last knew it.
+/// </summary>
+/// <param name="By">Who moved it, if that was seen.</param>
+/// <param name="FoundSo">Nobody of this side knew when it happened: somebody has just noticed. No movement and no sound to play.</param>
+public sealed record DoorMoved(string DoorId, bool Open, bool Forced, int? By, bool FoundSo = false) : BattleEvent;
 
 /// <summary>The siren goes. Which panel, and whose hand, only if the squad saw it done.</summary>
 public sealed record AlarmRaised(string? PanelId, int? By, int ReliefRound) : BattleEvent;
+
+/// <summary>The lights go out, and with them the energy fence and the alarm.</summary>
+/// <param name="By">Whose hand was on the switch, if that was seen.</param>
+public sealed record PowerCut(int? By) : BattleEvent;
 
 public sealed record AlarmCut(string PanelId, int By) : BattleEvent;
 

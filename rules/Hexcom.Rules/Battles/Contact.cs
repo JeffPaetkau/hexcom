@@ -36,6 +36,9 @@ public enum LearnedBy
 
     /// <summary>He found one of his own lying there.</summary>
     Body,
+
+    /// <summary>Something was not as he left it: a door standing open, a broken window, the lights out.</summary>
+    Sign,
 }
 
 /// <summary>What one soldier holds about one opponent. Immutable: ask again after anything happens.</summary>
