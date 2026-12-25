@@ -24,7 +24,8 @@ public sealed record OwnState(int Id, string Name, Role Role, Firearm Weapon, He
 /// <summary>Everything the squad knew when an order had been worked out. It follows that order's events in the queue.</summary>
 /// <param name="Active">Ours whose turn it is, or null on anybody else's.</param>
 public sealed record Snapshot(int Round, int Clock, int? Active, IReadOnlyList<OwnState> Own, IReadOnlyList<Contact> Contacts,
-    IReadOnlyDictionary<int, IReadOnlyList<Contact>> ByObserver, IReadOnlyList<StripEntry> Strip, MissionState Mission);
+    IReadOnlyDictionary<int, IReadOnlyList<Contact>> ByObserver, IReadOnlyList<StripEntry> Strip, MissionState Mission,
+    IReadOnlyList<Contact> Remembered);
 
 /// <summary>
 /// Runs the battle on a thread of its own, so an enemy can think while the last one is still being watched. Everything it lets out is
@@ -209,6 +210,6 @@ public sealed class Referee
     {
         var own = View.Own.ToList();
         return new Snapshot(View.Round, View.Clock, View.Active?.Id, own.Select(OwnState.Of).ToList(), View.Contacts.ToList(),
-            own.ToDictionary(s => s.Id, s => (IReadOnlyList<Contact>)View.ContactsOf(s.Id).ToList()), View.Strip.ToList(), View.Mission);
+            own.ToDictionary(s => s.Id, s => (IReadOnlyList<Contact>)View.ContactsOf(s.Id).ToList()), View.Strip.ToList(), View.Mission, View.Remembered.ToList());
     }
 }

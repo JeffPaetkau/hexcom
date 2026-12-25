@@ -96,7 +96,8 @@ public sealed class HudFeed
             Order = Slots(),
             Actions = open ? _intent.Actions : Array.Empty<ActionView>(),
             Selected = _intent.Selected,
-            EndTurnBanks = me is null ? null : _survey.Plan(new EndTurnOrder()).BankAfter,
+            EndTurnBanks = me is null ? null : _survey.Plan(new EndTurnOrder()).BankAfter, EndTurnKeeps = me is not null && _survey.Plan(new EndTurnOrder()).Keeps is not null,
+            Blast = open && _intent.Mode == Mode.Grenade ? Throwing() : null,
             Target = open ? Aiming() : null,
             Hover = open && _intent.Mode == Mode.Move ? HoverOf(move) : null,
             Enemies = _stage.Contacts.Where(c => _cast.Of(c.Subject) is { Showing: not Showing.Hidden }).Select(TagOf).ToList(),
@@ -255,26 +256,25 @@ public sealed class HudFeed
             reasons.Add(new ChanceReason($"Range {shot.Range:0} m{(shot.Range > me.Weapon.Optimal ? ", far for this weapon" : "")}"));
             reasons.Add(new ChanceReason(shot.Exposure >= 0.95 ? "In the open" : $"{shot.Exposure * 100:0}% of him exposed"));
             if (contact.Stance == Stance.Crouching) reasons.Add(new ChanceReason("Crouching"));
-            reasons.Add(new ChanceReason(mode.Rounds > 1 ? $"{mode.Rounds} rounds, each at this chance" : mode.Aim > 1.1 ? "Aimed, steadier" : mode.Aim < 0.9 ? "Snap, wilder" : "Unhurried"));
+            if (mode.Rounds == 1) reasons.Add(new ChanceReason(mode.Aim > 1.1 ? "Aimed, steadier" : mode.Aim < 0.9 ? "Snap, wilder" : "Unhurried"));
             if (shot.BreaksGlass) reasons.Add(new ChanceReason("Through glass"));
         }
         if (plan.Warning is { } warning) reasons.Add(new ChanceReason(char.ToUpperInvariant(warning[0]) + warning[1..]));
 
         var w = me.Weapon;
         var gives = new List<GivesAway>();
-        var would = plan.Witnesses.Count(x => x.After > x.Before);
         if (w.Family == Rules.Battles.WeaponFamily.Kinetic) gives.Add(new GivesAway(GiveawayKind.Noise, w.Loudness >= 200 ? "Heard by everyone" : $"Heard out to {w.Loudness:0} m", true));
         else
         {
             gives.Add(new GivesAway(GiveawayKind.Light, "The beam points back at you", true));
             gives.Add(new GivesAway(GiveawayKind.Quiet, $"Heard only within {w.Loudness:0} m", false));
         }
-        if (would > 0) gives.Add(new GivesAway(GiveawayKind.Noise, would == 1 ? "One we know of would be warned" : $"{would} we know of would be warned", true));
+        if (Warned(plan) is { } warned) gives.Add(warned);
 
         return new TargetView
         {
             Id = Id(id), Name = contact.Mind.Role is { } role ? Words.Of(role) : "Hostile", Mode = mode.Rounds > 1 ? "Burst" : $"{mode.Name} shot",
-            Cost = plan.Cost, Chance = (float)(shot?.Chance ?? 0), Reasons = reasons.Take(6).ToList(),
+            Cost = plan.Cost, Chance = (float)(shot?.Chance ?? 0), Rounds = mode.Rounds > 1 && shot is not null ? shot.Rounds.Select(r => (float)r).ToList() : Array.Empty<float>(), Reasons = reasons.Take(6).ToList(),
             DamageMin = (int)Math.Round(w.Damage * (1 - w.Spread)), DamageMax = (int)Math.Round(w.Damage * (1 + w.Spread)),
             HitsToDrop = Hits(w.Damage * (1 + w.Spread), id), HitsToDropAtWorst = Hits(w.Damage * (1 - w.Spread), id),
             Hp = _stage.LeftOf(id), HpMax = _stage.LeftOf(id) is null ? null : Ordinary,
@@ -286,6 +286,27 @@ public sealed class HudFeed
     private static readonly int Ordinary = OutpostRoster.Guard.HitPoints;
 
     private int Hits(double damage, int id) => Math.Max(1, (int)Math.Ceiling((_stage.LeftOf(id) ?? Ordinary) / damage));
+
+    private static GivesAway? Warned(OrderPlan plan)
+    {
+        var would = plan.Witnesses.Count(x => x.After > x.Before);
+        return would == 0 ? null : new GivesAway(GiveawayKind.Noise, would == 1 ? "One we know of would be warned" : $"{would} we know of would be warned", true);
+    }
+
+    /// <summary>What a grenade at the cursor may do, to ours as well.</summary>
+    private BlastView? Throwing()
+    {
+        if (_intent.Cursor is not { } at) return null;
+        var plan = _survey.Plan(new ThrowOrder(Hex.At(at.X, at.Z)));
+        if (plan.Blast is not { } blast) return new BlastView { Cost = plan.Cost, Refusal = plan.Refusal ?? "He cannot throw there" };
+        return new BlastView
+        {
+            Cost = plan.Cost, Refusal = plan.Refusal, Warning = plan.Warning, FallsShort = (float)blast.Landings.Where(l => l.FallsShort).Sum(l => l.Chance),
+            Caught = blast.Victims.Select(v => new BlastCatch(_stage.OwnOf(v.Soldier)?.Name ?? (_stage.RoleOf(v.Soldier) is { } role ? Words.Of(role) : "Hostile"),
+                _stage.IsOurs(v.Soldier), v.Least, v.Most, (float)v.Chance, (float)v.DownChance, !_stage.IsOurs(v.Soldier) && _stage.Best(v.Soldier) is null or { InView: false })).ToList(),
+            GivesAway = Warned(plan) is { } warned ? new[] { warned } : Array.Empty<GivesAway>(),
+        };
+    }
 
     private HexView? HoverOf(OrderPlan? move)
     {
@@ -314,7 +335,7 @@ public sealed class HudFeed
     {
         var risks = new List<string>();
         var onTheWay = move.Witnesses.Where(w => w.Sees && !atTheEnd.Contains(w.Enemy)).Select(w => w.Enemy).ToList();
-        if (onTheWay.Count == 1) risks.Add($"{(_stage.Best(onTheWay[0])?.Mind.Role is { } role ? $"The {Words.Of(role).ToLowerInvariant()}" : "Somebody")} would notice on the way");
+        if (onTheWay.Count == 1) risks.Add($"{(_stage.RoleOf(onTheWay[0]) is { } role ? $"The {Words.Of(role).ToLowerInvariant()}" : "Somebody")} would notice on the way");
         else if (onTheWay.Count > 1) risks.Add($"{onTheWay.Count} would notice on the way");
         if (Survey.Band(me, move.BankAfter) == ReachBand.Spent) risks.Add("Too little left to react");
         return risks;
@@ -349,6 +370,9 @@ public sealed class HudFeed
                 Label = kind switch { MarkerKind.LastSeen => c.Mind.Role is { } role ? Words.Of(role) : "Hostile", MarkerKind.Sound => "Heard", _ => "Movement" },
             });
         }
+        // Nobody has him in mind any more, but he kept a post there and nobody has seen it empty.
+        foreach (var c in _stage.Remembered.Where(c => _stage.Best(c.Subject) is null or { Rung: Rung.Unaware }))
+            list.Add(new MarkerView { Id = $"post-{c.Subject}", Kind = MarkerKind.LastSeen, At = At(c.Place), Age = c.RoundsOld, Freshness = 0.15f, Label = c.Mind.Role is { } post ? $"{Words.Of(post)}?" : "Somebody?" });
         foreach (var n in _stage.Noises.Where(n => !list.Any(m => At(n.Place).DistanceTo(m.At) < 4f)))
             list.Add(new MarkerView
             {
@@ -617,6 +641,7 @@ public sealed class HudFeed
             return;
         }
         var plan = _survey.Plan(new ThrowOrder(Hex.At(at.X, at.Z)));
+        _marks.ShowLandings(plan is { Allowed: true, Blast.Landings: { } landings } ? landings.Select(l => (At(l.At), (float)l.Chance, l.FallsShort)).ToList() : null);
         _marks.ShowThrow(Eye(me), plan.Blast is { } b ? At(b.At) : at, (float)(plan.Blast?.Radius ?? 4), plan.Allowed);
         _marks.ShowCursor(At(Hex.At(at.X, at.Z)), plan.Allowed ? CursorKind.Attack : CursorKind.Refused);
     }

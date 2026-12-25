@@ -135,7 +135,7 @@ public partial class EndTurnButton : HudPart
         if (State.EndTurnBanks is { } bank)
         {
             this.Icon("bank", new Vector2(25, 45), 14, bank > 0 ? Soft : Faint);
-            this.Words(new Vector2(37, 37), bank > 0 ? $"banks {bank} AP for reactions" : "nothing left to bank", Body, 14, bank > 0 ? Soft : Faint);
+            this.Words(new Vector2(37, 37), State.EndTurnKeeps ? $"overwatch goes on, banks {bank}" : bank > 0 ? $"banks {bank} AP for reactions" : "nothing left to bank", Body, 14, bank > 0 ? Soft : Faint);
         }
         Zone(new Rect2(0, 0, W, H), "end", () => Hud.RaiseEndTurn());
     }

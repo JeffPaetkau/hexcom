@@ -62,6 +62,9 @@ public sealed record HudState
     /// <summary>What ending the turn now would bank for reactions, under the End turn button. Null hides the figure.</summary>
     public int? EndTurnBanks { get; init; }
 
+    /// <summary>Ending the turn now goes on with the overwatch he was on.</summary>
+    public bool EndTurnKeeps { get; init; }
+
     /// <summary>The shot being lined up. Not null means "aiming": the target panel is open and the target's tag shows the chance.</summary>
     public TargetView? Target { get; init; }
 
