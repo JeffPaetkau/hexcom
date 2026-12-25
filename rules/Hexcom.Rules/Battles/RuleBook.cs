@@ -122,6 +122,14 @@ public sealed record NoticeRules
 
     public double LitRoomMetres { get; init; } = 8;
 
+    /// <summary>
+    /// How near somebody must be, and how much of him must show, to be made out at once by a man who is looking straight at him while a mate who has
+    /// him in view says where. An ordinary fighting distance and a fair part of the man: far off, or behind a sill, he has to be found.
+    /// </summary>
+    public double PointedOutMetres { get; init; } = 40;
+
+    public double PointedOutExposure { get; init; } = 0.4;
+
     public double WalkingUpright { get; init; } = 1;
     public double WalkingCrouched { get; init; } = 0.35;
     public double StillUpright { get; init; } = 0.5;

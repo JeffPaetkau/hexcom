@@ -476,6 +476,39 @@ public class CombatTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_blast_does_not_move_the_man_who_threw_it_to_where_it_burst(bool known)
+    {
+        // He steps behind the wall and throws from there, over it, to a place well away from himself.
+        var walls = new[] { new Wall("w", new(12, -30), new(12, 5), 2.5) };
+        var battle = new Battle(Plans.Empty(40, walls), new[]
+        {
+            Rosters.Ours(new(0, 0), 90, initiative: 20), Rosters.Theirs(new(16, known ? 7 : 0), 270) with { Grenades = 1 },
+        }, 1);
+        battle.Commit(new EndTurnOrder());
+        Until(battle, 1);
+        if (known)
+        {
+            Assert.NotNull(battle.View(Side.Player).ContactOn(1));
+            battle.Commit(new MoveOrder(battle.Field.Nearest(new(16, 1))!.Value));
+            for (var i = 0; i < 9 && battle.Phase == Phase.Reaction; i++) battle.AnswerSuggested();
+        }
+
+        var before = battle.View(Side.Player).ContactOn(1);
+        Assert.Equal(known, before is not null);
+        var burst = battle.Field.Nearest(new(2, -14))!.Value;
+        var toss = battle.Commit(new ThrowOrder(burst));
+        Assert.True(toss.Allowed, toss.Refusal);
+        for (var i = 0; i < 9 && battle.Phase == Phase.Reaction; i++) battle.AnswerSuggested();
+
+        var after = battle.View(Side.Player).ContactOn(1)!;
+        Assert.Contains(battle.View(Side.Player).EventsFrom(0), e => e is NoiseHeard { Noise: NoiseKind.Blast, Friendly: false });
+        if (known) Assert.Equal((before!.Place, before.How, before.Certainty), (after.Place, after.How, after.Certainty));
+        else Assert.Equal(LearnedBy.Sound, after.How);
+    }
+
+    [Theory]
     [InlineData(GrenadeKind.Frag, 0.20)]
     [InlineData(GrenadeKind.Smoke, 0)]
     public void A_grenade_counts_as_a_shot_and_smoke_does_not(GrenadeKind kind, double worse)

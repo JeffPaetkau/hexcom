@@ -112,6 +112,27 @@ public sealed partial class Battle
     private bool LooksOutOfLight(Hex from, Hex to, double metres)
         => metres > Rules.Noticing.LitRoomMetres && !_powerCut && Field.BuildingAt(from) is { } room && Field.BuildingAt(to) != room && Field.LitIndoors(from);
 
+    /// <summary>
+    /// "By the shed, left of the lamp." On his own turn, at its start and after each thing he does, he makes out at once whoever a mate has in view at
+    /// that moment, if he is awake to it, looks straight at the place and has a fair view of the man. It is his own eyes that find him: without a
+    /// line, or with his back turned, he has no more than he was told, and nobody is made out from old news or a guess.
+    /// </summary>
+    private void PickOut(Soldier s)
+    {
+        foreach (var o in Opponents(s).ToList())
+        {
+            var track = Of(s, o);
+            if (track.InView || Attention(s, o.Hex) < 1 || !PointedOut(s, o, Field, s.Hex, s.Stance, o.Hex, o.Stance, s.Alertness)) continue;
+            Raise(track, Rules.Noticing.Alerted, LearnedBy.Sight, o.Hex, 0);
+            Settle(track);
+        }
+    }
+
+    /// <summary>Whether he would make somebody out at once from there, once he faced him, because a mate can tell him where to look.</summary>
+    private bool PointedOut(Soldier s, Soldier o, Field field, Hex from, Stance stance, Hex at, Stance his, Alertness awake)
+        => awake >= Alertness.Alert && Metres(from, at) <= Rules.Noticing.PointedOutMetres && !LooksOutOfLight(from, at, Metres(from, at))
+           && field.Exposure(from, stance, at, his) >= Rules.Noticing.PointedOutExposure && Friends(s).Any(f => Of(f, o).InView && !KeepsSilent(f));
+
     /// <summary>At the start of every turn: who is half asleep, and of whom nobody has any idea.</summary>
     private void MarkTheUnaware()
     {
@@ -283,6 +304,9 @@ public sealed partial class Battle
         var heard = new List<(Soldier Who, double Far)>();
         var friendly = new List<(Soldier Who, double Far)>();
         if (shot) LearnNews(source, Topic.Shooting);
+
+        // A grenade bursts where it was thrown to. Whoever has any idea where the thrower is learns nothing about him from that.
+        var nameless = kind == NoiseKind.Blast && ContactOf(source.Side.Other(), source) is not null;
         foreach (var listener in InPlay)
         {
             if (listener == source) continue;
@@ -304,6 +328,11 @@ public sealed partial class Battle
             var track = Of(listener, source);
             if (shot) Rouse(listener, bang.Rouses);
             if (track.InView) continue;
+            if (nameless)
+            {
+                heard.Add((listener, far));
+                continue;
+            }
 
             // Far shooting tells nothing to a man who already has a fair idea where somebody is.
             if (shot && far > Rules.Noise.ShotNear && track.Certainty >= Rules.Noticing.Searching) continue;
@@ -327,7 +356,7 @@ public sealed partial class Battle
             if (who.Count == 0) return;
             var best = who.OrderBy(h => h.Far).ThenBy(h => h.Who.Id).First();
             var blur = shot ? Rules.Noise.OfShot(best.Far).Blur : Rules.Noise.BlurPerMetre * best.Far;
-            Note(new NoiseHeard(kind, ours ? place : Of(best.Who, source).Place, blur, best.Who.Id, who.Select(h => h.Who.Id).ToArray(), ours), side.Flag());
+            Note(new NoiseHeard(kind, ours ? place : nameless ? Smear(place, blur) : Of(best.Who, source).Place, blur, best.Who.Id, who.Select(h => h.Who.Id).ToArray(), ours), side.Flag());
         }
     }
 
@@ -432,9 +461,12 @@ public sealed partial class Battle
     private List<Track> NewsFor(Soldier soldier, int points)
     {
         if (points < RadioCost(soldier)) return new List<Track>();
-        var hush = soldier.Side == Side.Player && ContactsOf(soldier).Any(c => c.InView && Metres(soldier.Hex, c.Place) <= Rules.Talk.RadioSilence && c.Mind.Noticed is null or < Rung.Alerted);
-        return hush ? new List<Track>() : Unreported(soldier);
+        return KeepsSilent(soldier) ? new List<Track>() : Unreported(soldier);
     }
+
+    /// <summary>One of the squad with somebody close by who has not noticed him does not speak unless told to.</summary>
+    private bool KeepsSilent(Soldier soldier)
+        => soldier.Side == Side.Player && ContactsOf(soldier).Any(c => c.InView && Metres(soldier.Hex, c.Place) <= Rules.Talk.RadioSilence && c.Mind.Noticed is null or < Rung.Alerted);
 
     // ---- as a contact ----
 
