@@ -703,6 +703,13 @@ internal static class Parts
         foreach (var s in new[] { -1f, 1f }) k.Decal(Marks.Screen(s > 0 ? 3 : 2), P(0.1f, h + 0.24f, d * 0.26f + s * 0.021f), Vector3.Back * s, Vector3.Up, 0.56f, 0.33f, null, 1.8f, 0.002f);
         k.Box(P(-w * 0.25f, h + 0.01f, -d * 0.1f), P(0.3f, 0.02f, 0.22f), Paints.Bone, 0.004f);
         k.Drum(P(w * 0.38f, h, -d * 0.15f), 0.045f, 0.1f, Paints.Orange, 10, 0.008f);
+        // His own corner of it: a picture in a frame, a lamp, papers he has not got to.
+        k.Box(P(-w * 0.40f, h + 0.09f, d * 0.24f), P(0.15f, 0.18f, 0.025f), Paints.Orange.Darker(0.6f), 0.006f);
+        k.Box(P(-w * 0.40f, h + 0.09f, d * 0.24f - 0.015f), P(0.11f, 0.14f, 0.004f), Paints.Bone, 0);
+        k.Drum(P(w * 0.40f, h, d * 0.28f), 0.06f, 0.02f, Paints.DarkSteel, 12, 0.005f);
+        k.Bar(P(w * 0.40f, h, d * 0.28f), P(w * 0.36f, h + 0.34f, d * 0.20f), 0.012f, Paints.DarkSteel, 6);
+        k.Box(P(w * 0.33f, h + 0.34f, d * 0.12f), P(0.12f, 0.05f, 0.18f), Paints.WarmLight with { Glow = 1.4f }, 0.015f);
+        for (var i = 0; i < 4; i++) k.Box(P(-w * 0.10f + i * 0.02f, h + 0.012f + i * 0.012f, -d * 0.26f), P(0.22f, 0.012f, 0.30f), i == 2 ? Paints.Teal : Paints.Bone.Darker(0.95f), 0);
     }
 
     private static void Table(Kit k, float w, float d, float h, Random rng)
@@ -718,6 +725,13 @@ internal static class Parts
             var at = P((float)(rng.NextDouble() - 0.5) * w * 0.8f, h, (float)(rng.NextDouble() - 0.5) * d * 0.7f);
             if (i % 2 == 0) k.Drum(at, 0.04f, 0.10f, i == 0 ? Paints.Orange : Paints.Bone, 10, 0.008f);
             else k.Block(at, P(0.32f, 0.025f, 0.22f), i == 1 ? Paints.Olive : Paints.Slate, 0.01f);
+        }
+        // A hand of cards left face down, and the pot.
+        for (var i = 0; i < 9; i++)
+        {
+            k.Push(P((float)(rng.NextDouble() - 0.5) * w * 0.5f, h, (float)(rng.NextDouble() - 0.5) * d * 0.6f), (float)rng.NextDouble() * 360);
+            k.Block(P(0, 0.001f, 0), P(0.065f, 0.004f, 0.095f), i % 3 == 0 ? Paints.Bone : Paints.Red, 0);
+            k.Pop();
         }
     }
 
@@ -770,6 +784,10 @@ internal static class Parts
         k.Block(P(-w * 0.38f, 0.1f, 0), P(w * 0.24f, h - 0.1f, d), Paints.Canvas.Darker(0.8f), 0.07f);
         for (var i = 0; i < 2; i++) k.Block(P(w * 0.10f, 0.20f, (i - 0.5f) * (d / 2 - 0.1f)), P(w * 0.72f, 0.24f, d / 2 - 0.14f), Paints.Canvas, 0.07f);
         foreach (var s in new[] { -1f, 1f }) k.Block(P(0.04f, 0.1f, s * (d / 2 - 0.08f)), P(w * 0.9f, 0.48f, 0.16f), Paints.Canvas.Darker(0.8f), 0.05f);
+        k.Push(new Transform3D(Basis.FromEuler(new Vector3(0.1f, 0.5f, 0.5f)), P(-w * 0.10f, 0.42f, -d * 0.28f)));
+        k.Block(Vector3.Zero, P(0.12f, 0.36f, 0.36f), Paints.Orange with { Stuff = Stuff.Cloth }, 0.05f);
+        k.Pop();
+        k.Block(P(w * 0.10f, 0.43f, d * 0.22f), P(w * 0.66f, 0.05f, d * 0.26f), Paints.Blanket, 0.02f);
     }
 
     private static void Bunk(Kit k, float w, float d, float h, Random rng)
@@ -785,5 +803,13 @@ internal static class Parts
         }
         for (var i = 0; i < 4; i++) k.Bar(P(w / 2 - 0.02f, 0.5f + i * 0.28f, d / 2 - 0.45f), P(w / 2 - 0.02f, 0.5f + i * 0.28f, d / 2 - 0.08f), 0.014f, Paints.Steel, 5);
         k.Block(P(0, 0, d * 0.22f), P(w * 0.7f, 0.26f, 0.6f), Paints.Olive, 0.03f);
+        // Boots half under it, a book on the blanket, a towel over the rail, pictures by the pillow.
+        for (var i = 0; i < 2; i++)
+        {
+            k.Block(P(w / 2 + 0.02f, 0, -d * 0.10f + i * 0.14f), P(0.26f, 0.09f, 0.10f), Paints.Rubber, 0.025f);
+            k.Block(P(w / 2 - 0.06f, 0.08f, -d * 0.10f + i * 0.14f), P(0.11f, 0.16f, 0.10f), Paints.Rubber, 0.025f);
+        }
+        k.Block(P(0.06f, h - 0.17f, d * 0.05f), P(0.15f, 0.03f, 0.21f), CrateColours[rng.Next(CrateColours.Length)], 0.004f);
+        k.Box(P(-w * 0.10f, h - 0.16f, d / 2 - 0.02f), P(0.34f, 0.46f, 0.03f), rng.NextDouble() < 0.5 ? Paints.Blanket : Paints.Canvas, 0.012f);
     }
 }

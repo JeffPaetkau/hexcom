@@ -4,6 +4,7 @@ using System.Linq;
 using Godot;
 using Hexcom.Game.Interface;
 using Hexcom.Rules.Battles;
+using Hexcom.Rules.Minds;
 using Hexcom.Rules.Sites;
 using Side = Hexcom.Rules.Side;
 using Verdict = Hexcom.Rules.Battles.Verdict;
@@ -13,7 +14,7 @@ namespace Hexcom.Game.Play;
 /// <summary>What is said before the raid and after it.</summary>
 public static class Papers
 {
-    public static BriefingView Briefing(Site site, IReadOnlyList<RosterEntry> roster, Func<Side, Role, Texture2D?> portrait, int difficulty) => new()
+    public static BriefingView Briefing(Site site, IReadOnlyList<RosterEntry> roster, Func<Side, Role, Texture2D?> portrait, int difficulty, string? way) => new()
     {
         Choices = new[]
         {
@@ -28,20 +29,32 @@ public static class Papers
         Kind = "Raid",
         Title = "Kestrel",
         Place = "A relay station in the dry uplands, an hour before the shift changes",
-        Situation = "The station's data core holds the convoy routes. Four of you go in on foot from the south-west, take it from the command block and "
+        Situation = "The station's data core holds the convoy routes. Four of you go in on foot, take it from the command block and "
             + "walk out again. They do not know you are coming. If the alarm goes, a relief team is on the road within a few rounds; the raid goes on.",
-        Objectives = new[] { "Take the data core from the command block", "Get it out by either exit", "Bring everybody home" },
+        Objectives = new[] { "Take the data core from the command block", "Get it out by any of the three exits", "Bring everybody home" },
         WaysIn = new[]
         {
-            new WayIn("A", "Front gate", "Shortest. The gate and the tower watch it"),
-            new WayIn("B", "Gap in the fence", "Nobody watches it. Beside the barracks"),
-            new WayIn("C", "Rear wall", "A long walk. Only the patrol goes there"),
-            new WayIn("D", "Landing pad", "No fence, one watcher, bare concrete"),
+            In(site, "A", "gate", "Front gate", "The gate and the tower watch it", "Up the road from block to block, three pairs of eyes, most of the garrison close by.",
+                (-18.2f, 35.6f), (-14, 39), (-13.5f, 39), (-5.5f, 32.5f), (4.8f, 25.7f), (6.5f, 5), (6.5f, -8.5f), (4, -9.5f), (2.5f, -12.7f), (4, -15), (3.4f, -17.3f)),
+            In(site, "B", "gap", "Gap in the fence", "Between the generator and the barracks", "Nobody watches it, but it opens beside the barracks; the generator is on the way.",
+                (-39.2f, -30.8f), (-38.5f, -26), (-31.4f, -12), (-30.4f, -10.7f), (-20, -11), (-7, -12), (3.5f, -14.5f), (3.4f, -17.3f)),
+            In(site, "C", "rear", "Rear wall", "Only the patrol goes there", "Close to the core and out of sight, but the patrol comes past and there is no cover to run back to.",
+                (-29, -36.3f), (-14, -33), (-6, -31), (-4, -18), (-3.5f, -13.5f), (-2.5f, -13), (3.5f, -14.5f), (3.4f, -17.3f)),
+            In(site, "D", "pad", "Landing pad", "No fence, one watcher, bare concrete", "No fence and one watcher; twenty metres of bare concrete.",
+                (45.2f, -29.1f), (43.5f, -26.5f), (44.5f, -25.2f), (42.5f, -22.5f), (33.1f, -15), (16, -11), (9.5f, -14.5f), (4, -15), (3.4f, -17.3f)),
         },
+        Way = way,
         Squad = roster.Where(r => r.Side == Side.Player).Select(r => new SquadMember(r.Name, Words.Of(r.Role), r.Weapon.Name, portrait(Side.Player, r.Role))).ToList(),
         Opposition = new[] { "One on the gate, one in the tower", "One on the landing pad", "A pair walking the fence", "An officer and a guard by the core", "Three or so off duty in the barracks" },
         Plan = PlanOf(site),
     };
+
+    /// <summary>The ways in the site has a place to start for.</summary>
+    public static IReadOnlyList<string> Starts(Site site) => site.Places.Where(p => p is { Kind: PlaceKind.Start, Group: not null }).Select(p => p.Group!).Distinct().ToList();
+
+    /// <summary>A way in with the walk from where it starts to the core. The corners are laid by hand between the walls and through the doors.</summary>
+    private static WayIn In(Site site, string mark, string id, string name, string note, string bargain, params (float X, float Z)[] route)
+        => Starts(site).Contains(id) ? new WayIn(mark, name, note, id, bargain, route.Select(p => new Vector2(p.X, p.Z)).ToList()) : new WayIn(mark, name, note);
 
     private static PlanMap PlanOf(Site site)
     {
@@ -56,12 +69,12 @@ public static class Papers
 
         var marks = new List<PlanMark>
         {
-            new(PlanMarkKind.WayIn, new Vector2(4.8f, 27.5f), "A"), new(PlanMarkKind.WayIn, new Vector2(-31.5f, -10.7f), "B"),
-            new(PlanMarkKind.WayIn, new Vector2(-6f, -32.5f), "C"), new(PlanMarkKind.WayIn, new Vector2(51.5f, -7.7f), "D"),
+            new(PlanMarkKind.WayIn, new Vector2(4.8f, 25.7f), "A"), new(PlanMarkKind.WayIn, new Vector2(-30.4f, -10.7f), "B"),
+            new(PlanMarkKind.WayIn, new Vector2(-6f, -31f), "C"), new(PlanMarkKind.WayIn, new Vector2(33.1f, -15f), "D"),
         };
         foreach (var place in site.Places)
         {
-            if (place.Kind == PlaceKind.Start) marks.Add(new PlanMark(PlanMarkKind.Start, V(place.At), "Start"));
+            if (place is { Kind: PlaceKind.Start, Group: null }) marks.Add(new PlanMark(PlanMarkKind.Start, V(place.At), "Start"));
             if (place.Kind == PlaceKind.Exit) marks.Add(new PlanMark(PlanMarkKind.Exit, V(place.At), "Exit"));
             if (place.Kind == PlaceKind.Objective) marks.Add(new PlanMark(PlanMarkKind.Objective, V(place.At), "Core"));
         }
@@ -85,8 +98,8 @@ public static class Papers
                 Verdict.Won when s.FirstSpottedRound is null => "In and out, and nobody ever knew you were there.",
                 Verdict.Won when !m.AlarmRaised => "The core is out, and the alarm never went.",
                 Verdict.Won => lost == 0 ? "They were ready for you by the end, and it did them no good." : $"The core is out. {Number(lost)} stayed behind.",
-                Verdict.Lost => "The core is still in its cradle and the station knows how you came.",
-                _ => $"{Number(home)} got away, and the core stays where it was.",
+                Verdict.Lost => m.Core == CoreState.InPlace ? "The core is still in its cradle and the station knows how you came." : "The core got as far as the man who carried it.",
+                _ => $"{Number(home)} got away, {(m.Core == CoreState.InPlace ? "and the core stays where it was" : "and the core was left behind")}.",
             },
             Squad = end.Own.Select(o => new DebriefSoldier(o.Name, Words.Of(o.Role), !o.Down, o.Hp, o.HpMax, o.Record.Shots, o.Record.Hits, o.Record.Downed, portrait(Side.Player, o.Role))).ToList(),
             Statistics = new[]

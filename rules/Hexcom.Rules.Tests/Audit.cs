@@ -145,6 +145,9 @@ public sealed class Audit
             };
             if (own is { } id) That(_battle.Everyone[id].Side == side, what, $"{side} is told {e}");
 
+            var body = e switch { ShotFired x => x.Struck == Struck.Soldier && x.StruckSoldier is null, ShotGlimpsed x => x.Struck == Struck.Soldier && x.StruckSoldier is null, _ => false };
+            That(!body, what, $"{side} is told that somebody it does not know of was hit: {e}");
+
             // Things seen done.
             foreach (var who in Named(e))
                 if (_battle.Everyone[who].Side != side) That(Glimpsed(side, who), what, $"{side} could not have seen {_battle.Everyone[who]} do {e}");
@@ -167,6 +170,7 @@ public sealed class Audit
             StanceChanged x => new int?[] { x.Soldier },
             ShotFired x => new[] { x.Shooter, x.StruckSoldier },
             ShotGlimpsed x => new[] { x.StruckSoldier },
+            SeenCalling x => new int?[] { x.Caller },
             Hurt x => new int?[] { x.Soldier },
             WentDown x => new int?[] { x.Soldier },
             Suppressed x => new int?[] { x.Soldier },

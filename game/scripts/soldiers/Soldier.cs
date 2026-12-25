@@ -440,6 +440,9 @@ public partial class Soldier : Node3D
 
     private float GroundBetween(Vector3 at) => _motion is WalkMotion || _driven ? at.Y : GlobalPosition.Y;
 
+    /// <summary>Where an action wants his boots (left, right, and how far the right heel is up) instead of where he stands; gone when it ends.</summary>
+    internal (Vector3 Left, Vector3 Right, float Heel)? Brace { get; set; }
+
     private Vector3 FootSpot(Vector3 foot)
     {
         Vector3 at = ToGlobal(new Vector3(foot.X, 0, foot.Z));
@@ -498,7 +501,9 @@ public partial class Soldier : Node3D
         if (!_gait.Active && _fallen == null)
         {
             float hurry = 1 + Mathf.Min(Mathf.Abs(_turnSpeed) * 0.25f, 1.2f);
-            _feet.Stand(dt, FootSpot(_pose.FootL), Yaw + Mathf.DegToRad(_pose.FootL.Y), _pose.HeelL, FootSpot(_pose.FootR), Yaw + Mathf.DegToRad(_pose.FootR.Y), _pose.HeelR, hurry);
+            if (_motion == null) Brace = null;
+            (Vector3 l, Vector3 r, float heel) = Brace ?? (_pose.FootL, _pose.FootR, _pose.HeelR);
+            _feet.Stand(dt, FootSpot(l), Yaw + Mathf.DegToRad(l.Y), _pose.HeelL, FootSpot(r), Yaw + Mathf.DegToRad(r.Y), heel, hurry);
         }
 
         _solver.Solve(p, Boot(0), Boot(1), _weapon, aim, _kick);

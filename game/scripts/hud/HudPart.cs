@@ -144,7 +144,7 @@ public abstract partial class HudPart : Control
 
     protected void Zone(Rect2 at, string id, Action? click) => Zones.Add(new HudZone(at, id, click));
 
-    /// <summary>A portrait in a cut frame, or the drawn stand-in where there is none.</summary>
+    /// <summary>A portrait in a cut frame. Without one the frame is empty, or holds a drawn bust when that is asked for; a mere shape always has its own.</summary>
     protected void Portrait(Rect2 at, Texture2D? picture, string role, bool theirs, bool shape, Color edge, float cut, float dim = 1f)
     {
         var frame = Cut(at, 0, cut, 0, cut);
@@ -160,7 +160,7 @@ public abstract partial class HudPart : Control
             for (var i = 0; i < frame.Length; i++) uv[i] = (from + (frame[i] - at.Position) / scale) / size;
             DrawPolygon(frame, new[] { new Color(1, 1, 1, dim) }, uv, picture);
         }
-        else
+        else if (shape || Hud.StandIns)
         {
             var side = Mathf.Min(at.Size.X * 1.06f, at.Size.Y * 0.98f);
             var tone = shape ? Soft : theirs ? new Color(1f, 0.66f, 0.56f) : new Color(0.62f, 0.87f, 0.94f);

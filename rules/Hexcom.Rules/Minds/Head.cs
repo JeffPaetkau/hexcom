@@ -68,6 +68,9 @@ internal sealed class Head
     public (Activity, string)? Said;
     public bool HadHisFright;
 
+    /// <summary>What news he last passed on, when, and of what place.</summary>
+    public readonly Dictionary<Topic, (int Round, Hex Place)> Spoke = new();
+
     /// <summary>He is running over ground somebody may be watching.</summary>
     public bool Dash;
 
@@ -83,11 +86,31 @@ internal sealed class Head
     /// <summary>A fight he heard with nobody telling him anything: where from, and when.</summary>
     public (Hex Place, double Blur, int Round)? Heard;
 
+    public int HeardSince;
+
+    /// <summary>What he did about it last round, so that he does something else this time.</summary>
+    public Trick Did = Trick.None;
+    public int DidRound = -1;
+    public bool Asked;
+    public bool Told;
+
     public (int Subject, Hex Place, double Blur, int Round)? Trail;
     public Hex? SearchSpot;
     public int SearchSpotSince;
     public bool WordToMate;
     public int Partner = -1;
+}
+
+/// <summary>What a man does at a post when the trouble is somewhere else.</summary>
+internal enum Trick
+{
+    None,
+    Cover,
+    Ask,
+    NearSide,
+    OwnFront,
+    Listen,
+    AllRound,
 }
 
 internal enum Job
@@ -118,6 +141,12 @@ internal enum Job
 
     /// <summary>Watch over the one who is looking.</summary>
     Cover,
+
+    /// <summary>Nobody is giving orders: get into the best hole within reach, fight from it, and keep calling.</summary>
+    DigIn,
+
+    /// <summary>Get between them and the way out.</summary>
+    CutOff,
 
     /// <summary>Stand somewhere useful and watch.</summary>
     Guard,

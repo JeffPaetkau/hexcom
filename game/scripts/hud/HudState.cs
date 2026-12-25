@@ -97,6 +97,9 @@ public sealed record SoldierView
     /// <summary>AP in one stride, which is what one division of the bar stands for.</summary>
     public int ApPerStride { get; init; } = 5;
 
+    /// <summary>What a stride costs him as he stands now, for the words: creeping costs more than walking.</summary>
+    public double StrideCost { get; init; } = 5;
+
     public int Hp { get; init; }
     public int HpMax { get; init; }
     public HudStance Stance { get; init; }
@@ -115,6 +118,9 @@ public sealed record SoldierView
 
     /// <summary>Whether they know about him, the same as on his <see cref="SquadTag"/>.</summary>
     public Notice Notice { get; init; }
+
+    /// <summary>What to say of it, where the usual words would claim more than the squad knows.</summary>
+    public string? NoticeWords { get; init; }
 }
 
 public enum WeaponFamily { Kinetic, Energy }
@@ -273,6 +279,9 @@ public sealed record HexView
 
     /// <summary>Why he cannot go ("too far this turn"), or a warning worth a line ("in his overwatch arc"). Null for neither.</summary>
     public string? Note { get; init; }
+
+    /// <summary>What else the move would risk, a line each: seen on the way, too little left to react.</summary>
+    public IReadOnlyList<string> Risks { get; init; } = Array.Empty<string>();
 }
 
 public enum CoverGrade { None, Low, High }
@@ -516,6 +525,15 @@ public enum BannerKind
 /// <param name="Line">One short line below, or null.</param>
 public sealed record Banner(string Title, string? Line = null, BannerKind Kind = BannerKind.Quiet);
 
+public enum ExchangeResult { Pending, Miss, Hit, Down }
+
+/// <summary>One man's fire at another, through BattleHud.ShowExchange and, when it is known what came of it, UpdateExchange.</summary>
+/// <param name="Shooter">"Trooper", or "Somebody unseen": then leave the portrait out, and a shape stands for him.</param>
+/// <param name="How">"Overwatch, burst of 3".</param>
+/// <param name="Result">"1 of 3 hit, 13 damage", "Missed". Short: it is written large. Not shown while pending.</param>
+/// <param name="TargetOurs">Only for a shot at one's own side; otherwise he is on the other one.</param>
+public sealed record Exchange(string Shooter, Texture2D? ShooterPortrait, bool ShooterOurs, string Target, Texture2D? TargetPortrait, string How, string Result, ExchangeResult Outcome, bool? TargetOurs = null);
+
 public enum PopKind { Damage, Miss, Heal, Note, Killed }
 
 public enum LogKind { Plain, Ours, Theirs, Warning }
@@ -534,7 +552,12 @@ public sealed record BriefingView
     /// <summary>Two or three sentences.</summary>
     public required string Situation { get; init; }
     public IReadOnlyList<string> Objectives { get; init; } = Array.Empty<string>();
+
+    /// <summary>One of them is always chosen when they have an <see cref="WayIn.Id"/>; a choice raises <see cref="BattleHud.WayChosen"/>.</summary>
     public IReadOnlyList<WayIn> WaysIn { get; init; } = Array.Empty<WayIn>();
+
+    /// <summary>The one chosen when the page opens, by id; the first when it is not given.</summary>
+    public string? Way { get; init; }
     public IReadOnlyList<SquadMember> Squad { get; init; } = Array.Empty<SquadMember>();
 
     /// <summary>What is known of the other side: "Two on the gate", "One in the tower".</summary>
@@ -545,8 +568,12 @@ public sealed record BriefingView
     public IReadOnlyList<OptionView> Choices { get; init; } = Array.Empty<OptionView>();
 }
 
-/// <param name="Mark">The letter it has on the plan: "A".</param>
-public sealed record WayIn(string Mark, string Name, string Note);
+/// <param name="Mark">The letter it has on the plan, "A", and the key that chooses it.</param>
+/// <param name="Note">Under its name in the list: what it is like, in half a dozen words.</param>
+/// <param name="Id">"gate". Without it the row only informs and cannot be chosen.</param>
+/// <param name="Bargain">One line shown while it is chosen: what it gives and what it costs.</param>
+/// <param name="Route">World X and Z from where the squad starts, through the way in, to the objective. Drawn while it is chosen; its first point is marked as the start.</param>
+public sealed record WayIn(string Mark, string Name, string Note, string? Id = null, string Bargain = "", IReadOnlyList<Vector2>? Route = null);
 
 public sealed record SquadMember(string Name, string Role, string Weapon, Texture2D? Portrait = null);
 
@@ -556,6 +583,7 @@ public enum PlanKind { Building, Room, Wall, Fence, Road, Pad, Ground, Water, Pr
 /// <param name="Closed">Filled area, or an open line such as a fence.</param>
 public sealed record PlanShape(PlanKind Kind, IReadOnlyList<Vector2> Points, bool Closed = true, string? Label = null);
 
+/// <remarks>A way in is joined to its row by its letter. A Start is left out while a chosen way draws its own.</remarks>
 public enum PlanMarkKind { WayIn, Objective, Start, Exit, Enemy }
 
 public sealed record PlanMark(PlanMarkKind Kind, Vector2 At, string Label);

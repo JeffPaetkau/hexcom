@@ -43,6 +43,9 @@ public sealed partial class Battle
     private readonly HashSet<(int Observer, int Body)> _bodiesFound = new();
     private readonly Dictionary<int, int?> _downedBy = new();
 
+    /// <summary>What each side last read of each opponent's mind, and in which round.</summary>
+    private readonly Dictionary<(Side Reader, int Subject), (MindReading Mind, int Round)> _lastRead = new();
+
     /// <summary>Those who have just been startled, and by whom: the running action turns them into offers.</summary>
     private readonly List<(int Observer, int Subject)> _startled = new();
 
@@ -127,6 +130,7 @@ public sealed partial class Battle
     private void FindBodies(Soldier observer)
     {
         SeeOpenings(observer);
+        MissTheCore(observer);
         foreach (var (body, by) in _downedBy)
         {
             var friend = _everyone[body];
@@ -145,6 +149,7 @@ public sealed partial class Battle
             if (!SeesBody(observer, friend)) continue;
 
             _bodiesFound.Add((observer.Id, body));
+            LearnNews(observer, Topic.ManDown);
             Rouse(observer, Alertness.Alert);
             if (by is not { } killer || !_everyone[killer].InPlay || _everyone[killer].Side == observer.Side) continue;
 
@@ -180,6 +185,7 @@ public sealed partial class Battle
         if (track.Certainty >= n.Alerted && !track.Startled)
         {
             track.Startled = true;
+            _startles[track.Observer] = _startles.GetValueOrDefault(track.Observer) + 1;
             _everyone[track.Subject].Record.TimesSpotted++;
             if (observer.Side == Side.Hostile) _firstSpotted ??= Round;
             _startled.Add((track.Observer, track.Subject));
@@ -206,6 +212,7 @@ public sealed partial class Battle
             track.Confirmed = Round;
             track.Fresh = track.Identified = true;
             SeeThrough(observer, subject);
+            if (Read(track, Rules.Noticing.RungOf(track.Certainty)) is { Alertness: not null } mind) _lastRead[(observer.Side, subject.Id)] = (mind, Round);
         }
         else if (had) track.Confirmed = Round; // up to this moment he was watching
 
@@ -244,6 +251,7 @@ public sealed partial class Battle
     {
         var heard = new List<(Soldier Who, double Far)>();
         var friendly = new List<(Soldier Who, double Far)>();
+        if (shot) LearnNews(source, Topic.Shooting);
         foreach (var listener in InPlay)
         {
             if (listener == source) continue;
@@ -251,6 +259,7 @@ public sealed partial class Battle
             var reach = shot ? radius : radius * ears * listener.Stats.Perception / 10.0;
             var far = Earshot(listener, place);
             if (far >= reach) continue;
+            if (shot) LearnNews(listener, Topic.Shooting);
             var bang = Rules.Noise.OfShot(far);
 
             if (listener.Side == source.Side)
@@ -306,6 +315,7 @@ public sealed partial class Battle
     /// <summary>Pass on what he holds. What arrives is a rough place at a share of his certainty.</summary>
     private void Tell(Soldier caller, Channel channel, IReadOnlyList<Track> about)
     {
+        Seen(caller, channel);
         foreach (var track in about)
         {
             var worth = Math.Min(track.Certainty * Rules.Talk.Share, Rules.Talk.Ceiling);
@@ -320,8 +330,12 @@ public sealed partial class Battle
                 if (theirs.InView) continue;
                 var newer = theirs.Certainty >= Rules.Noticing.Searching && theirs.Confirmed < track.Confirmed;
                 if (worth <= theirs.Certainty && !newer) continue;
+                if (theirs.Certainty >= Rules.Noticing.Searching && theirs.Confirmed > track.Confirmed) continue;
 
+                // Old news is old news at the other end too.
                 Raise(theirs, worth, LearnedBy.Told, track.Place, track.Blur + (channel == Channel.Hand ? 1 : Rules.Talk.Blur));
+                theirs.Confirmed = track.Confirmed;
+                theirs.Fresh = track.Confirmed >= Round - 1;
                 theirs.Stance = track.Stance;
                 theirs.Identified |= track.Identified;
                 reached.Add(friend.Id);
@@ -332,6 +346,17 @@ public sealed partial class Battle
             if (reached.Count > 0) Note(new WordPassed(caller.Id, channel, track.Subject, track.Place, reached), caller.Side.Flag());
         }
 
+        Overheard(caller, channel);
+    }
+
+    /// <summary>Anybody watching him sees that he calls, and no more than that.</summary>
+    private void Seen(Soldier caller, Channel channel)
+    {
+        if (channel is Channel.Radio or Channel.Shout && InViewOf(caller.Side.Other(), caller)) Note(new SeenCalling(caller.Id, channel), caller.Side.Other().Flag());
+    }
+
+    private void Overheard(Soldier caller, Channel channel)
+    {
         if (channel == Channel.Shout) Sound(caller, caller.Hex, NoiseKind.Voice, Rules.Talk.ShoutMetres, Rules.Noise.SmallGain);
         if (channel == Channel.Radio) Sound(caller, caller.Hex, NoiseKind.Voice, Rules.Talk.RadioOverheard, Rules.Noise.SmallGain);
     }
@@ -344,28 +369,37 @@ public sealed partial class Battle
              && Field.Exposure(friend.Hex, friend.Stance, caller.Hex, caller.Stance) >= Rules.Noticing.LeastExposure,
     };
 
-    /// <summary>What he has seen for himself and the others have not heard.</summary>
+    /// <summary>What he has seen for himself, lately, and the others have not heard.</summary>
     private List<Track> Unreported(Soldier soldier)
         => _everyone.Where(o => o.Side != soldier.Side && Known(soldier.Side, o)).Select(o => Of(soldier, o))
-            .Where(t => !t.Reported && t.Certainty >= Rules.Noticing.Alerted && Friends(soldier).Any(f => _tracks[f.Id, t.Subject].Certainty < Rules.Noticing.Searching))
+            .Where(t => !t.Reported && t.Confirmed >= Round - 1 && t.Certainty >= Rules.Noticing.Alerted && Friends(soldier).Any(f => _tracks[f.Id, t.Subject].Certainty < Rules.Noticing.Searching))
             .ToList();
 
     /// <summary>
     /// On his own turn he puts a new contact on the radio by himself, if he has the points and nobody hostile is near enough to hear. Out
-    /// of turn it is a choice, so somebody who is dealt with before his turn comes never makes the call.
+    /// of turn it is a choice, so somebody who is dealt with before his turn comes never makes the call. A man who has settled down to watch
+    /// an arc leaves it for his next turn.
     /// </summary>
     private void Report(Soldier soldier)
     {
-        var cost = soldier.Stats.Costs.Handle(Rules.Prices.Radio);
-        if (soldier.Ap < cost) return;
-
-        var news = Unreported(soldier);
+        if (soldier.Held is not null) return;
+        var news = NewsFor(soldier, soldier.Ap);
         if (news.Count == 0) return;
-        if (soldier.Side == Side.Player && ContactsOf(soldier).Any(c => c.InView && Metres(soldier.Hex, c.Place) <= Rules.Talk.RadioSilence && c.Mind.Noticed is null or < Rung.Alerted)) return;
 
+        var cost = RadioCost(soldier);
         soldier.Ap -= cost;
         Tell(soldier, Channel.Radio, news);
         Clock += cost;
+    }
+
+    private int RadioCost(Soldier soldier) => soldier.Stats.Costs.Handle(Rules.Prices.Radio);
+
+    /// <summary>What he would put on the radio by himself with so many points left.</summary>
+    private List<Track> NewsFor(Soldier soldier, int points)
+    {
+        if (points < RadioCost(soldier)) return new List<Track>();
+        var hush = soldier.Side == Side.Player && ContactsOf(soldier).Any(c => c.InView && Metres(soldier.Hex, c.Place) <= Rules.Talk.RadioSilence && c.Mind.Noticed is null or < Rung.Alerted);
+        return hush ? new List<Track>() : Unreported(soldier);
     }
 
     // ---- as a contact ----

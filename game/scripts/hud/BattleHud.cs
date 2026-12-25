@@ -44,6 +44,9 @@ public partial class BattleHud : CanvasLayer
     public event Action<string?>? ReactionPointedAt;
 
     public event Action? BriefingAccepted;
+
+    /// <summary>A way in was chosen on the briefing, by <see cref="WayIn.Id"/>. Not raised for the one it opens with: ask <see cref="Way"/> when it is accepted.</summary>
+    public event Action<string>? WayChosen;
     public event Action? RetryPressed;
     public event Action? QuitPressed;
 
@@ -60,6 +63,15 @@ public partial class BattleHud : CanvasLayer
 
     /// <summary>The lines of the options page. Empty leaves the page out of the menu.</summary>
     public IReadOnlyList<OptionView> Options { get => _options; set { _options = value; _pause.Dirty(); } }
+
+    /// <summary>The way in that is chosen on the briefing now, and after it.</summary>
+    public string? Way => _briefing.Way;
+
+    /// <summary>
+    /// Draw a bust for a man whose picture is not there. Off, his frame stays empty until it comes, which is right for a game whose
+    /// pictures arrive a moment late.
+    /// </summary>
+    public bool StandIns { get; set; }
 
     /// <summary>True when the cursor is on the interface, so the battle should not light the ground under it.</summary>
     public bool CursorOnInterface { get; private set; }
@@ -111,6 +123,7 @@ public partial class BattleHud : CanvasLayer
     private readonly ReactionPanel _reaction = new();
     private readonly HexTip _tip = new();
     private readonly BannerPart _banner = new();
+    private readonly ExchangePart _exchange = new();
     private readonly TipPart _tips = new();
     private readonly BriefingScreen _briefing = new();
     private readonly DebriefScreen _debrief = new();
@@ -124,7 +137,7 @@ public partial class BattleHud : CanvasLayer
     {
         Layer = 10;
         // From the back to the front.
-        _parts.AddRange(new HudPart[] { _tags, _mission, _strip, _log, _soldier, _bar, _end, _target, _reaction, _tips, _banner, _tip, _briefing, _debrief, _pause });
+        _parts.AddRange(new HudPart[] { _tags, _mission, _strip, _log, _soldier, _bar, _end, _target, _reaction, _tips, _exchange, _banner, _tip, _briefing, _debrief, _pause });
         foreach (var part in _parts)
         {
             part.Hud = this;
@@ -152,12 +165,34 @@ public partial class BattleHud : CanvasLayer
     public void Announce(Banner banner) => _banner.Say(banner);
 
     /// <summary>
+    /// Who shoots at whom, under the turn strip; banners make room below it. Another one takes its place at once. It goes two and a half
+    /// seconds after its result, or after eight without one.
+    /// </summary>
+    public void ShowExchange(Exchange exchange) => _exchange.Say(exchange);
+
+    /// <summary>The same exchange, its result now known.</summary>
+    public void UpdateExchange(Exchange exchange) => _exchange.Tell(exchange);
+
+    /// <summary>How far down the banners have to stand.</summary>
+    internal float ExchangeDepth => _exchange.Wanted ? _exchange.Home.Size.Y + 20f : 0;
+
+    /// <summary>
     /// A quiet word to a first-time player, under the mission lines at the top left. It goes by itself, a new one replaces it, and it never
     /// takes a click. Two or three lines of text read best. When to say what is the caller's business.
     /// </summary>
-    public void ShowTip(string title, string text, double seconds = 14) => _tips.Say(title, text, seconds);
+    /// <remarks>
+    /// Give it an id and call <see cref="HideTip(string)"/> with it when the player has done the thing: he needs no telling then. One shown in
+    /// a reaction goes with the reaction, and any goes when a second round has begun since.
+    /// </remarks>
+    public void ShowTip(string title, string text, double seconds = 14, string? id = null) => _tips.Say(title, text, seconds, id);
 
     public void HideTip() => _tips.Wanted = false;
+
+    /// <summary>The thing was done: take that tip away if it is the one showing. Safe to call every time the thing is done.</summary>
+    public void HideTip(string id) { if (_tips.Id == id) HideTip(); }
+
+    /// <summary>What the hover card keeps off: the man whose turn it is with his tag, then every other tag.</summary>
+    internal TagLayer Tags => _tags;
 
     internal float MissionDepth => MissionLine.Depth(State.Mission);
 
@@ -166,11 +201,12 @@ public partial class BattleHud : CanvasLayer
 
     public void AddLog(LogLine line) => _log.Add(line);
 
-    public void OpenBriefing(BriefingView view) { _briefing.View = view; _briefing.Open(); }
+    /// <summary>Open it, or give it new contents while it is open; then what has been chosen on it stays chosen.</summary>
+    public void OpenBriefing(BriefingView view) { _briefing.Give(view); _briefing.Arrive(0.3f); }
 
     public void CloseBriefing() => _briefing.Close();
 
-    public void OpenDebrief(DebriefView view) { _debrief.View = view; _debrief.Open(); }
+    public void OpenDebrief(DebriefView view) { _debrief.View = view; _debrief.Arrive(1f); }
 
     /// <summary>The debrief already at the other side's account.</summary>
     public void OpenAccount(DebriefView view, bool atEnd = false) { OpenDebrief(view); _debrief.Read(true); if (atEnd) _debrief.ScrollToEnd(); }
@@ -184,8 +220,8 @@ public partial class BattleHud : CanvasLayer
 
     public void ClosePause() { _pause.Close(); Paused?.Invoke(false); }
 
-    /// <summary>Drop every banner, rising number and tip still waiting or showing, for a restart.</summary>
-    public void ClearFeedback() { _banner.Clear(); _tags.Clear(); HideTip(); }
+    /// <summary>Drop every banner, exchange, rising number and tip still waiting or showing, for a restart.</summary>
+    public void ClearFeedback() { _banner.Clear(); _tags.Clear(); _exchange.Clear(); HideTip(); }
 
     public void ToggleLog() => _log.Toggle();
 
@@ -195,13 +231,29 @@ public partial class BattleHud : CanvasLayer
     /// <summary>For demonstrations and pictures: put the cursor somewhere without a hand on the mouse.</summary>
     public void PointAt(Vector2 at) { _pinned = true; Cursor = at; Hover(); }
 
+    /// <summary>Back to the real mouse after <see cref="PointAt"/>.</summary>
+    public void LetGo() => _pinned = false;
+
     /// <summary>The middle of a clickable place by its name, such as an action's id, for demonstrations and tests.</summary>
-    public Vector2 PlaceOf(string id)
+    /// <param name="last">The last place of that name, where there are two: a way in is on the list first and then on the map.</param>
+    public Vector2 PlaceOf(string id, bool last = false)
     {
+        var found = new Vector2(-1, -1);
         for (var i = _parts.Count - 1; i >= 0; i--)
-            if (_parts[i].Wanted) foreach (var zone in _parts[i].Zones) if (zone.Id == id) return _parts[i].Position + zone.At.GetCenter();
-        return new Vector2(-1, -1);
+            if (_parts[i].Wanted)
+                foreach (var zone in _parts[i].Zones)
+                    if (zone.Id == id)
+                    {
+                        found = _parts[i].Position + zone.At.GetCenter();
+                        if (!last) return found;
+                    }
+        return found;
     }
+
+    /// <summary>For tests: whether a tip is up, how far down the account has been scrolled, and where its bar is.</summary>
+    public bool TipShowing => _tips.Wanted;
+    internal float Scrolled => _debrief.Scrolled;
+    internal Rect2 ScrollBar => _debrief.ScrollBar;
 
     public void HoldMore(bool on) => More = on;
 
@@ -213,7 +265,7 @@ public partial class BattleHud : CanvasLayer
     internal IEnumerable<Rect2> Furniture()
     {
         foreach (var part in _parts)
-            if (part is SoldierPanel or ActionBar or EndTurnButton or TargetPanel or ReactionPanel or TurnStrip or MissionLine or TipPart && part.Wanted && part.Home.Size.X > 0)
+            if (part is SoldierPanel or ActionBar or EndTurnButton or TargetPanel or ReactionPanel or TurnStrip or MissionLine or TipPart or ExchangePart && part.Wanted && part.Home.Size.X > 0)
                 // The soldier's panel carries his marks above it.
                 yield return part is SoldierPanel ? part.Home.GrowIndividual(4, 34, 4, 4) : part.Home.Grow(4);
     }
@@ -239,6 +291,7 @@ public partial class BattleHud : CanvasLayer
     }
 
     internal void RaiseBriefingAccepted() { _briefing.Close(); BriefingAccepted?.Invoke(); }
+    internal void RaiseWay(string id) => WayChosen?.Invoke(id);
     internal void RaiseRetry() { if (_pause.Wanted) ClosePause(); _debrief.Close(); RetryPressed?.Invoke(); }
     internal void RaiseQuit() => QuitPressed?.Invoke();
 
@@ -299,7 +352,7 @@ public partial class BattleHud : CanvasLayer
             case InputEventMouseButton wheel when PageOpen:
                 if (wheel is { Pressed: true, ButtonIndex: MouseButton.WheelDown }) Page?.Wheel(1);
                 if (wheel is { Pressed: true, ButtonIndex: MouseButton.WheelUp }) Page?.Wheel(-1);
-                Used();
+                if (wheel.Pressed) Used();
                 break;
             case InputEventKey key:
                 OnKey(key);
@@ -307,21 +360,33 @@ public partial class BattleHud : CanvasLayer
         }
     }
 
-    private void Used() => GetViewport().SetInputAsHandled();
+    // Only what goes down is ever kept from the others. A page can open while a button is held, and whoever took the press, above all
+    // the camera with the mouse captured, has to see it come up again.
+    private void Used()
+    {
+        // What was asked for may have taken the whole scene away, as trying again does.
+        if (IsInsideTree()) GetViewport().SetInputAsHandled();
+    }
 
     private void OnLeft(InputEventMouseButton button)
     {
         if (!_pinned) Cursor = button.Position;
+        if (!button.Pressed) return;
         if (Under(Cursor) is not { } under) return;
         // A bare marker on the map says something and wants nothing: the click is for the ground behind it.
         if (!under.Part.Solid && under.Zone?.Click is null) return;
-        if (button.Pressed) under.Zone?.Click?.Invoke();
+        if (under.Part is not HudScreen { DeafToClicks: true }) under.Zone?.Click?.Invoke();
         Used();
     }
 
     private void OnRight(InputEventMouseButton button)
     {
-        if (PageOpen) { Used(); return; }
+        if (PageOpen)
+        {
+            _rightAt = null;
+            if (button.Pressed) Used();
+            return;
+        }
         if (button.Pressed) { _rightAt = button.Position; return; }
         var click = _rightAt is { } from && from.DistanceTo(button.Position) < 6f;
         _rightAt = null;
@@ -351,6 +416,7 @@ public partial class BattleHud : CanvasLayer
         {
             // Sliders and lists repeat while a key is held; buttons do not.
             if (e.Echo && key is not (Key.Left or Key.Right or Key.Up or Key.Down or Key.Pageup or Key.Pagedown)) { Used(); return; }
+            if (page.Deaf && key != Key.Escape && key != Key.F11) { Used(); return; }
             if (page.Key(key) || key != Key.F11) Used();
             return;
         }

@@ -9,11 +9,20 @@ public sealed record MindModel
     /// <summary>Beatable by a careful player, hard on one who runs in.</summary>
     public static readonly MindModel Normal = new();
 
-    /// <summary>Slower to act, quicker to lose the thread, and takes cover less well.</summary>
-    public static readonly MindModel Easy = new() { Mistake = 4.5, HesitateChance = 0.45, KitRounds = 2, FlankShare = 0, SearchRounds = 3, PoorShot = 0.3 };
+    /// <summary>Slower to act, quicker to lose the thread, worse shots, and each team fights its own fight.</summary>
+    public static readonly MindModel Easy = new()
+    {
+        Mistake = 4.5, HesitateChance = 0.5, KitRounds = 3, FlankShare = 0, SearchRounds = 4, PoorShot = 0.24, Marksmanship = -4, CutOffAfter = 6, Leaderless = 6, TrapRounds = 1,
+    };
 
-    /// <summary>Few mistakes, and a team that uses them against you.</summary>
-    public static readonly MindModel Hard = new() { Mistake = 0.8, HesitateChance = 0.05, KitRounds = 0, Caution = 1.15, SearchRounds = 8, PoorShot = 0.12 };
+    /// <summary>Few mistakes, better shots, and a team that uses yours against you. No more cautious than the others: a careful enemy is a kind one.</summary>
+    public static readonly MindModel Hard = new()
+    {
+        Mistake = 1.0, HesitateChance = 0.1, KitRounds = 1, PoorShot = 0.15, Marksmanship = 4, CutOffAfter = 2, Leaderless = 2,
+    };
+
+    /// <summary>Points of Aim these people have over what the roster gives them. The roster applies it: see <see cref="OutpostRoster.Build"/>.</summary>
+    public int Marksmanship { get; init; }
 
     // ---- before trouble ----
 
@@ -40,6 +49,12 @@ public sealed record MindModel
     /// <summary>Rounds he looks at a thing before he either goes over or forgets it.</summary>
     public int LookRounds { get; init; } = 2;
 
+    /// <summary>
+    /// How sure somebody who has gone looking has to be before he tells the others. Below the rung at which he starts, because by the time it
+    /// is his turn the shape has faded a little, and nobody should be left searching by himself without a word to anyone.
+    /// </summary>
+    public double WorthTelling { get; init; } = 38;
+
     /// <summary>How sure he has to be before he will leave his post to look.</summary>
     public double GoAndLookAt { get; init; } = 42;
 
@@ -61,7 +76,7 @@ public sealed record MindModel
     public double AlarmRun { get; init; } = 24;
 
     /// <summary>Rounds the off-duty people need to find their boots.</summary>
-    public int KitRounds { get; init; } = 1;
+    public int KitRounds { get; init; } = 2;
 
     // ---- fighting ----
 
@@ -99,10 +114,19 @@ public sealed record MindModel
     public int FormUpRounds { get; init; } = 2;
 
     /// <summary>Metres of ground somebody could be shot on that a team will still cross to get round, one at a time. More than this and they do not go.</summary>
-    public double OpenDash { get; init; } = 16;
+    public double OpenDash { get; init; } = 20;
+
+    /// <summary>Rounds after one of them drops that the others will not go the same way.</summary>
+    public int TrapRounds { get; init; } = 3;
+
+    /// <summary>Rounds of trouble after which a post that has seen none of it sends its man to cut them off.</summary>
+    public int CutOffAfter { get; init; } = 3;
 
     /// <summary>Rounds the teams each fight for themselves after their officer goes down, before somebody takes over.</summary>
     public int Leaderless { get; init; } = 4;
+
+    /// <summary>Rounds between one change of guard and the next.</summary>
+    public int WatchRounds { get; init; } = 7;
 
     /// <summary>Beyond this many metres a shot is only "shooting, over that way".</summary>
     public double FarShot { get; init; } = 35;

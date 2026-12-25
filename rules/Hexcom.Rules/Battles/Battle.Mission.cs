@@ -14,7 +14,7 @@ public sealed partial class Battle
     private List<Place> _exits = new();
     private Place? _objective;
     private CoreState _core;
-    private Hex? _coreAt;
+    private Hex? _coreAt, _stand;
     private Verdict _verdict;
     private bool _alarm, _reliefHere;
     private int? _reliefRound, _alarmRound, _firstShot, _firstSpotted;
@@ -32,7 +32,7 @@ public sealed partial class Battle
     {
         _exits = Site.Places.Where(p => p.Kind == PlaceKind.Exit).ToList();
         _objective = Site.Places.FirstOrDefault(p => p.Kind == PlaceKind.Objective);
-        _coreAt = _objective is null ? null : Field.Nearest(_objective.At);
+        _stand = _coreAt = _objective is null ? null : Field.Nearest(_objective.At);
     }
 
     private Place? ExitAt(Hex hex) => _exits.FirstOrDefault(e => e.At.DistanceTo(Field.Stand(hex).Plan) <= e.Radius);

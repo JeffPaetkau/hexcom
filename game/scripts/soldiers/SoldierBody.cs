@@ -42,10 +42,11 @@ internal sealed class SoldierBody
             m.SetInstanceShaderParameter("accent", light);
             m.SetInstanceShaderParameter("paint", ours ? light.Lerp(new Color(0.02f, 0.62f, 0.80f), 0.6f) : light.Lerp(new Color(0.74f, 0.15f, 0.04f), 0.75f));
             m.SetInstanceShaderParameter("glow", Glow);
-            m.SetInstanceShaderParameter("rim", ours ? new Color(0.62f, 0.86f, 1.0f) : new Color(1.0f, 0.26f, 0.12f));
-            m.SetInstanceShaderParameter("rim_power", ours ? 0.12f : 0.13f);
+            m.SetInstanceShaderParameter("rim", ours ? new Color(0.62f, 0.86f, 1.0f) : new Color(1.0f, 0.44f, 0.22f));
+            m.SetInstanceShaderParameter("rim_power", ours ? 0.12f : 0.24f);
             m.SetInstanceShaderParameter("lift", ours ? 0.14f : 0.0f);
         }
+        _gun.SetInstanceShaderParameter("stout", 0.011f);
     }
 
     private float Glow => _look.Faction == Faction.Squad ? 1.9f : 2.0f;
@@ -94,7 +95,7 @@ internal sealed class SoldierBody
             if (mode == SoldierHighlight.None) continue;
             bool ghost = mode == SoldierHighlight.Ghost;
             Color body = ghost ? c.Lerp(new Color(0.75f, 0.78f, 0.82f), 0.65f) : c.Lerp(ours ? Colors.White : new Color(1, 0.12f, 0.05f), 0.25f);
-            m.SetInstanceShaderParameter("tint", body with { A = ghost ? 0.10f : 0.13f });
+            m.SetInstanceShaderParameter("tint", body with { A = ghost ? 0.17f : 0.24f });
             m.SetInstanceShaderParameter("edge", body.Lerp(Colors.White, ghost ? 0f : 0.15f) with { A = ghost ? 0.42f : 0.95f });
             m.SetInstanceShaderParameter("edge_width", ghost ? 1.4f : 2.8f);
             m.SetInstanceShaderParameter("drift", ghost ? 0f : 1f);

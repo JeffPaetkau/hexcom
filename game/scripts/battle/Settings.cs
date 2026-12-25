@@ -24,6 +24,9 @@ public sealed class Settings
 
     public int ReachStyle { get; set; }
 
+    /// <summary>The way in chosen last.</summary>
+    public string Way { get; set; } = "gap";
+
     /// <summary>0 easy, 1 normal, 2 hard. Chosen on the briefing.</summary>
     public int Difficulty { get; set; } = 1;
 
@@ -52,6 +55,7 @@ public sealed class Settings
         settings.Follow = file.GetValue(Section, "follow", settings.Follow).AsBool();
         settings.ReachStyle = file.GetValue(Section, "reach_style", settings.ReachStyle).AsInt32();
         settings.Difficulty = Mathf.Clamp(file.GetValue(Section, "difficulty", settings.Difficulty).AsInt32(), 0, 2);
+        settings.Way = file.GetValue(Section, "way", settings.Way).AsString();
         settings.Tips = file.GetValue(Section, "tips", settings.Tips).AsBool();
         settings.TipsSeen.UnionWith(file.GetValue(Section, "tips_seen", System.Array.Empty<string>()).AsStringArray());
         settings.Windowed = file.GetValue(Section, "windowed", settings.Windowed).AsBool();
@@ -122,6 +126,7 @@ public sealed class Settings
         file.SetValue(Section, "reach_style", ReachStyle);
         file.SetValue(Section, "windowed", Windowed);
         file.SetValue(Section, "tips", Tips);
+        file.SetValue(Section, "way", Way);
         file.SetValue(Section, "difficulty", Difficulty);
         file.SetValue(Section, "tips_seen", TipsSeen.ToArray());
         if (file.Save(Path) is var error and not Error.Ok) GD.PushWarning($"settings not saved: {error}");

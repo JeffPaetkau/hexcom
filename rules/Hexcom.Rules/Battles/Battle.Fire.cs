@@ -26,9 +26,8 @@ public sealed partial class Battle
         var rounds = weapon.Magazine > 0 ? Math.Min(mode.Rounds, shooter.Loaded) : mode.Rounds;
         if (look.Glass) rounds--;
         var left = Math.Max(1, target.Stats.HitPoints - _damageSeen[target.Id]);
-        var needed = (int)Math.Ceiling(left / (double)weapon.Damage);
         return new ShotPlan(shooter.Id, target.Id, mode, metres, exposure, chance, chance * Math.Max(0, rounds) * weapon.Damage,
-            AtLeast(needed, Math.Max(0, rounds), chance), look.Glass);
+            Downs(weapon, left, rounds, chance), look.Glass);
     }
 
     internal double HitChance(Firearm weapon, double metres, double exposure, FireMode mode, int skill, Stance stance, double aim, bool moving)
@@ -48,18 +47,33 @@ public sealed partial class Battle
         return Math.Clamp(chance, r.Least, r.Most);
     }
 
-    private static double AtLeast(int hits, int rounds, double chance)
+    /// <summary>The chance that a burst takes a man's last points, with the luck of each hit's damage counted.</summary>
+    private static double Downs(Firearm weapon, int left, int rounds, double chance)
     {
-        if (hits > rounds) return 0;
-        double sum = 0;
-        for (var k = hits; k <= rounds; k++)
+        double least = weapon.Damage * (1 - weapon.Spread), most = weapon.Damage * (1 + weapon.Spread);
+        if (rounds <= 0 || rounds * Math.Round(most) < left) return 0;
+
+        // The chance of having done each amount so far, all that is enough counted together at the end.
+        var done = new double[left + 1];
+        done[0] = 1;
+        for (var round = 0; round < rounds; round++)
         {
-            double ways = 1;
-            for (var i = 0; i < k; i++) ways = ways * (rounds - i) / (i + 1);
-            sum += ways * Math.Pow(chance, k) * Math.Pow(1 - chance, rounds - k);
+            var next = new double[left + 1];
+            for (var had = 0; had <= left; had++)
+            {
+                if (done[had] == 0) continue;
+                next[had] += done[had] * (1 - chance);
+                for (var dealt = (int)Math.Round(least); dealt <= (int)Math.Round(most); dealt++)
+                    next[Math.Min(left, had + dealt)] += done[had] * chance * Share(dealt);
+            }
+
+            done = next;
         }
 
-        return sum;
+        return done[left];
+
+        double Share(int dealt)
+            => most - least < 1e-9 ? 1 : Math.Max(0, Math.Min(most, dealt + 0.5) - Math.Max(least, dealt - 0.5)) / (most - least);
     }
 
     /// <summary>Why the weapon itself will not fire, in the player's words.</summary>
@@ -157,20 +171,23 @@ public sealed partial class Battle
                 // Each side is told who was struck only if it can see him: a stray may find somebody nobody knew was there.
                 Side own = shooter.Side, blind = own.Other();
                 var seers = Audience(shooter);
-                var shot = new ShotFired(shooter.Id, target.Id, weapon.Family, weapon.Name, mode.Name, round, mode.Rounds, muzzle, end, struck, Seen(own), id);
+                var shot = new ShotFired(shooter.Id, target.Id, weapon.Family, weapon.Name, mode.Name, round, mode.Rounds, muzzle, end, As(own), Seen(own), id);
                 if (Seen(own) == Seen(blind)) Note(shot, seers, at);
                 else
                 {
                     Note(shot, own.Flag(), at);
-                    if (seers.Includes(blind)) Note(shot with { StruckSoldier = Seen(blind) }, blind.Flag(), at);
+                    if (seers.Includes(blind)) Note(shot with { Struck = As(blind), StruckSoldier = Seen(blind) }, blind.Flag(), at);
                 }
 
                 int? Seen(Side side) => hit is not null && Audience(hit).Includes(side) ? hit.Id : null;
 
+                // To those who do not know there was anybody there, the round just goes off into the dark.
+                Struck As(Side side) => hit is not null && Seen(side) is null ? Struck.Nothing : struck;
+
                 if (!seers.Includes(blind) && (hit is not null || Opponents(shooter).Any(o => Metres(o.Hex, Hex.At(end.X, end.Z)) < 12)))
                 {
                     var rough = muzzle.Towards(end, weapon.Family == WeaponFamily.Energy ? 0.3 : 0.6);
-                    Note(new ShotGlimpsed(weapon.Family, rough, end, struck, Seen(blind)), blind.Flag(), at);
+                    Note(new ShotGlimpsed(weapon.Family, rough, end, As(blind), Seen(blind)), blind.Flag(), at);
                 }
 
                 if (struck == Struck.Glass && id is not null) Alter(shooter, id, true, forced: false, at);
@@ -216,6 +233,7 @@ public sealed partial class Battle
         victim.Held = null;
         Note(new WentDown(victim.Id, by?.Id), audience, at);
         _downedBy[victim.Id] = by?.Id;
+        MissAFriend(victim);
         foreach (var side in new[] { Side.Player, Side.Hostile })
             if (audience.Includes(side)) _fallKnown.Add((side, victim.Id));
 

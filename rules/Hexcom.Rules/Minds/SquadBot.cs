@@ -8,15 +8,16 @@ using Hexcom.Rules.Sites;
 namespace Hexcom.Rules.Minds;
 
 /// <summary>One way of going about the raid: points to pass on the way to the core.</summary>
-public sealed record Approach(string Name, IReadOnlyList<Point> Via)
+/// <param name="Forced">There is no creeping past whoever watches this way: they have to be dealt with first.</param>
+public sealed record Approach(string Name, IReadOnlyList<Point> Via, bool Forced = false)
 {
     /// <summary>The four ways into the relay station.</summary>
     public static readonly IReadOnlyList<Approach> Outpost = new[]
     {
-        new Approach("gate", new Point[] { new(-21, 34), new(-9, 35.5), new(4.5, 28), new(3, 15) }),
+        new Approach("gate", new Point[] { new(-21, 34), new(-9, 35.5), new(4.5, 28), new(3, 15) }, Forced: true),
         new Approach("gap", new Point[] { new(-37, 12), new(-34.5, -6), new(-28.5, -10.8), new(-17, -8) }),
         new Approach("rear", new Point[] { new(-37, 12), new(-37, -14), new(-24, -33), new(-6, -33) }),
-        new Approach("pad", new Point[] { new(-14, 42), new(22, 42.5), new(46, 31), new(53, 8), new(41, -1) }),
+        new Approach("pad", new Point[] { new(-14, 42), new(22, 42.5), new(46, 31), new(53, 8), new(41, -1) }, Forced: true),
     };
 }
 
@@ -77,7 +78,7 @@ public sealed class SquadBot : IMind
         var fire = offer.Options.Where(o => o.Action == ReactionAction.Fire && o.Shot is not null).OrderByDescending(o => o.Shot!.ExpectedDamage - o.Cost * 0.03).FirstOrDefault();
         var hold = offer.Options.FirstOrDefault(o => o.Action == ReactionAction.Hold) ?? offer.Suggested;
         var about = view.ContactOn(offer.Subject);
-        if (offer.Kind == ReactionKind.Ambush && fire is not null) return fire;
+        if (offer.Kind == ReactionKind.Ambush && fire is not null) return _word == view.Round || _loud || about?.Mind.Noticed >= Rung.Alerted ? fire : hold;
         if (!_loud && about?.Mind.Noticed is null or < Rung.Searching && (fire?.Shot?.DownChance ?? 0) < 0.35) return hold;
         if (fire is not null && fire.Shot!.Chance >= 0.25) return fire;
         return offer.Suggested.Action == ReactionAction.Fire ? hold : offer.Suggested;
@@ -91,6 +92,7 @@ public sealed class SquadBot : IMind
             if (e is ShotFired or ShotGlimpsed or AlarmRaised or Hurt) _loud = true;
         if (view.Contacts.Any(c => c.InView && c.Mind.Noticed >= Rung.Alerted)) _loud = true;
         _heardTo = upTo;
+        if (_loud && _loudSince < 0) _loudSince = view.Round;
     }
 
     private (Order, string) Next(SideView view, Soldier me, ref (int Round, int Moves, int Orders, HashSet<int> Futile) turn)
@@ -116,6 +118,9 @@ public sealed class SquadBot : IMind
         var goal = Goal(view, me, squad, threats, out var room, out var pull);
         var flood = _lay!.Flood(goal);
 
+        // Somebody is about and nobody has noticed us: pick the ground to do it from, get everybody onto it, and wait for a good moment.
+        if (!_loud && !_rash && _approach?.Forced != false && FromHere(view, me, squad, mates, threats, ref turn) is { } patient) return patient;
+
         if (_loud || threats.Any(t => t.Shootable))
         {
             // Nobody has noticed: not worth the noise unless there are enough of us on him, or he is right in the way.
@@ -126,9 +131,14 @@ public sealed class SquadBot : IMind
                 quiet = 30;
             }
 
+            // Whoever is in front waits for one other: nobody goes into a room full of them by himself.
+            if (_loud && !_rash && !me.CarriesCore && mates.Count > 0 && mission.Core == CoreState.InPlace && !threats.Any(t => t.Shootable)
+                && (mates.Min(m => flood[m.Hex]) - flood[me.Hex]) / 5 > 9) return Finish(view, me, threats, goal);
+
             var close = threats.Where(t => t.Fresh || _lay.Metres(t.At, me.Hex) < 40).ToList();
             if (close.Count > 0 && (_loud || quiet == 0 || turn.Moves == 0))
             {
+                if (_loud && Grenade(view, me, mates, close) is { } bomb) return (bomb, "grenade");
                 var want = new Want(flood, room, _loud ? pull : 0.5, Nerve: _rash ? 0.3 : me.CarriesCore ? 1.0 : 0.35, Quiet: quiet);
                 var intent = _fighter.Choose(view, me, close.Where(t => !futile.Contains(t.Id) || !t.Shootable).ToList(), want, mates, unchecked(_seed * 97 + me.Id * 13 + view.Round / 2 * 7), me.Ap, Skill.Mistake);
                 if (intent.Target is { } target && (intent.ShootFirst || intent.End == me.Hex) && !futile.Contains(target))
@@ -155,7 +165,9 @@ public sealed class SquadBot : IMind
         if (turn.Moves < 1 && (strung < 14 || _rash || me.CarriesCore))
         {
             turn.Moves++;
-            var low = !_rash && !me.CarriesCore && InSightOfThem(view, me.Hex.Point());
+            // In dead ground, with nobody near enough to hear him, he walks. Creeping everywhere takes all night.
+            var low = !_rash && !me.CarriesCore && InSightOfThem(view, me.Hex.Point())
+                      && threats.Any(t => _lay.Metres(t.At, me.Hex) < 16 || (_lay.Metres(t.At, me.Hex) < 50 && _lay.Exposure(t.At, Stance.Standing, me.Hex, Stance.Standing) > 0.1));
             var gait = low ? Gait.Crouched : Gait.Walk;
             var spend = _rash ? me.Ap : me.CarriesCore ? me.Ap - 10 : me.Ap - 30;
             var leg = _mover.Covered(view, me, goal, spend, threats, mates, 1.5, gait);
@@ -184,6 +196,9 @@ public sealed class SquadBot : IMind
             pull = me.CarriesCore ? 1.1 : 0.7;
             return exit;
         }
+
+        // They come to him first: having picked the ground he stays on it for a couple of rounds and lets them walk into it.
+        if (_loud && !_rash && _base is not null && view.Round - _loudSince < 3) pull *= 0.3;
 
         var core = mission.CoreAt is { } c ? _lay!.Near(c.Point(), 3) ?? c : squad[0].Hex;
         while (_leg < _way.Count && squad.Count(s => _lay!.Metres(s.Hex, _way[_leg]) < 8 || _lay.Flood(core)[s.Hex] < _lay.Flood(core)[_way[_leg]]) * (_loud ? 3 : 2) >= squad.Count) _leg++;
@@ -228,16 +243,101 @@ public sealed class SquadBot : IMind
         if (mine.Count == 0) return null;
         var prey = mine[0];
         var bearing = Bearing.Of(me.Hex, prey.At) ?? me.Facing;
-        if (mates.Any(m => m.Held is { Ambush: true } && Shot(m, prey) > 0.35) && Can(view, new SpringAmbushOrder(prey.Id))) return (new SpringAmbushOrder(prey.Id), "gives the word");
-        if (squad.Count(s => Shot(s, prey) > 0.45) < 2 || Shot(me, prey) < 0.45 || _waited > 8) return null;
+        var armed = mates.Count(m => m.Held is { Ambush: true } && Shot(m, prey) > 0.35);
+        if (armed > 0 && _armedSince < 0) _armedSince = view.Round;
+        // Two others besides him, unless it has been a while or the man is on the point of seeing them.
+        if (armed >= (view.Round - _armedSince >= 3 || view.ContactOn(prey.Id)?.Mind.Noticed >= Rung.Searching ? 1 : Math.Min(2, mates.Count)) && Can(view, new SpringAmbushOrder(prey.Id)))
+        {
+            // Nobody fires before this.
+            _word = view.Round;
+            return (new SpringAmbushOrder(prey.Id), "gives the word");
+        }
+
+        var ready = squad.Count(s => Shot(s, prey) > 0.45);
+        if (ready < Math.Min(squad.Count, view.Round - _baseSince > 8 ? 2 : 3) || Shot(me, prey) < 0.45) return null;
         var lie = new ArmAmbushOrder(bearing, 60);
         if (!Can(view, lie)) return null;
-        _waited++;
         return (lie, "lies in wait");
     }
 
-    private int _waited;
+    /// <summary>
+    /// The first place on the way in from which one of them can be got at becomes the ground to do it from. Everybody comes up to it and finds
+    /// something to lie behind with a line out, and only then does anybody think of firing. Null when it is time to go on.
+    /// </summary>
+    private (Order, string)? FromHere(SideView view, Soldier me, List<Soldier> squad, List<Soldier> mates, List<Threat> threats, ref (int Round, int Moves, int Orders, HashSet<int> Futile) turn)
+    {
+        if (view.Mission.Core is CoreState.Carried or CoreState.Out) return null;
+        var near = threats.Where(t => t.Certainty >= 60 && t.Fresh && _lay!.Metres(t.At, me.Hex) < 40).ToList();
+        if (_base is null)
+        {
+            if (near.Count == 0 || view.Round < _baseSince + 3) return null;
+            (_base, _baseSince) = (me.Hex, view.Round);
+        }
+
+        var ground = _base!.Value;
+        var waited = view.Round - _baseSince;
+        if (waited > 14 || (waited > 5 && threats.All(t => _lay!.Metres(t.At, ground) > 45 || !t.Fresh)))
+        {
+            // Nobody has come by. On to the next bit.
+            (_base, _baseSince) = (null, view.Round);
+            return null;
+        }
+
+        if (Trap(view, me, squad, mates, threats) is { } trap) return trap;
+        if (turn.Moves < 1)
+        {
+            turn.Moves++;
+            if (_lay!.Walk(me.Hex, ground) is > 11)
+            {
+                if (_mover.Covered(view, me, ground, me.Ap - 12, threats, mates, 1.2, Gait.Crouched) is { } leg && Can(view, new MoveOrder(leg, Gait.Crouched))) return (new MoveOrder(leg, Gait.Crouched), "comes up");
+            }
+            else if (near.Count > 0)
+            {
+                double Lines(Hex h, Stance stance) => near.Max(t => _lay.Field.LookAt(h, stance, t.At, t.Stance).Glass ? 0 : me.Weapon.Modes.Where(m => m.Ap <= 45).Max(m => _fighter.Chance(me, h, stance, t, m)));
+                double Seen(Hex h) => near.Max(t => _lay.Exposure(t.At, Stance.Standing, h, Stance.Crouching));
+                double Worth(Hex h) => Lines(h, Stance.Crouching) - Seen(h) * 0.4 + (_lay.HasCover(h) ? 0.15 : 0);
+                var best = view.Reach(me, Gait.Crouched, me.Ap - 20).All
+                    .Where(r => r.Hex != me.Hex && _lay.HasCover(r.Hex) && _lay.Metres(r.Hex, ground) < 11 && near.All(t => _lay.Metres(t.At, r.Hex) > 13) && mates.All(m => _lay.Metres(m.Hex, r.Hex) > 2.5))
+                    .Select(r => (r.Hex, Worth: Worth(r.Hex) - r.Cost * 0.001)).OrderByDescending(x => x.Worth).Take(6)
+                    .Select(x => (x.Hex, Worth: x.Worth - 0.02 * _mover.Open(Mover.Way(view, x.Hex, Gait.Crouched), near))).OrderByDescending(x => x.Worth).FirstOrDefault();
+                if (best.Worth > Worth(me.Hex) + 0.12 && Can(view, new MoveOrder(best.Hex, Gait.Crouched))) return (new MoveOrder(best.Hex, Gait.Crouched), "gets into place");
+            }
+        }
+
+        if (me.Stance == Stance.Standing && Can(view, new StanceOrder(Stance.Crouching))) return (new StanceOrder(Stance.Crouching), "gets down");
+        var look = threats.Where(t => t.Fresh).OrderBy(t => _lay!.Metres(t.At, me.Hex)).Select(t => (Hex?)t.At).FirstOrDefault();
+        if (_turned != (me.Id, view.Round) && look is { } at && Bearing.Of(me.Hex, at) is { } b && Bearing.Apart(b, me.Facing) > 25 && Can(view, new TurnOrder(b)))
+        {
+            _turned = (me.Id, view.Round);
+            return (new TurnOrder(b), "looks that way");
+        }
+
+        return (new EndTurnOrder(), "lies still until the others are ready");
+    }
+
+    private Hex? _base;
+    private int _baseSince = -3;
+    private int _loudSince = -1;
+
     private (int, int) _turned;
+    /// <summary>For somebody who has dug himself in where a rifle does not reach him, and for two at once.</summary>
+    private Order? Grenade(SideView view, Soldier me, List<Soldier> mates, List<Threat> threats)
+    {
+        if (me.Grenades == 0) return null;
+        foreach (var t in threats.Where(t => t.Fresh && t.Blur < 3 && t.Certainty >= 60 && _lay!.Metres(t.At, me.Hex) is > 7 and < 25))
+        {
+            var order = new ThrowOrder(t.At);
+            var plan = view.Plan(order);
+            if (!plan.Allowed || plan.Blast is null || mates.Any(m => _lay!.Metres(m.Hex, t.At) < 6.5)) continue;
+            var caught = threats.Count(o => o.Fresh && _lay!.Metres(o.At, t.At) < 4);
+            if (caught > 1 || _lay!.Exposure(me.Hex, me.Stance, t.At, t.Stance) < 0.45) return order;
+        }
+
+        return null;
+    }
+
+    private int _word = -1;
+    private int _armedSince = -1;
 
     private static bool Can(SideView view, Order order) => view.Plan(order).Allowed;
 }

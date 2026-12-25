@@ -14,7 +14,8 @@ namespace Hexcom.Game.Interface;
 /// An enemy is one hexagon. What is in it says what he knows of us, how full it is says how sure he is, its colour how
 /// bad that is. Words come beside it only where there is room or reason: few enemies about, one of them pointed at,
 /// aimed at or newly changed, or Ctrl held. Tags that would lie on one another are moved apart and keep a thin line to
-/// their man, and they stay where they were put until that no longer works, so they do not hop about.
+/// their man, and they stay where they were put until that no longer works, so they do not hop about. Before a tag is moved
+/// far it gives up its words: a small tag at its own man says more than a full one above somebody else.
 /// </remarks>
 public partial class TagLayer : HudPart
 {
@@ -30,6 +31,7 @@ public partial class TagLayer : HudPart
         public float Changed = 99;
         public Eased Fill;
         public int Unseen;
+        public float Bare;
     }
 
     private sealed class Pop_
@@ -39,6 +41,8 @@ public partial class TagLayer : HudPart
         public PopKind Kind;
         public float Age;
         public int Rank;
+        public int Side;
+        public float Wide, Low;
     }
 
     private readonly Dictionary<string, Memory> _memory = new();
@@ -47,6 +51,12 @@ public partial class TagLayer : HudPart
     private readonly List<Rect2> _furniture = new();
     private float _clock;
     private bool _settled;
+
+    /// <summary>Every place that has a tag or a panel on it, as last drawn.</summary>
+    internal IReadOnlyList<Rect2> Taken => _taken;
+
+    /// <summary>The man whose turn it is, from his tag to his feet, as last drawn.</summary>
+    internal Rect2? Mover { get; private set; }
 
     public TagLayer() => Slide = Vector2.Zero;
 
@@ -66,6 +76,7 @@ public partial class TagLayer : HudPart
         foreach (var memory in _memory.Values)
         {
             memory.Changed += delta;
+            memory.Bare -= delta;
             memory.Fill.Step(delta, 6f);
         }
         for (var i = _pops.Count - 1; i >= 0; i--)
@@ -78,7 +89,7 @@ public partial class TagLayer : HudPart
 
     public override void Settle()
     {
-        foreach (var memory in _memory.Values) { memory.Fill.Snap(memory.Fill.Goal); memory.Changed = 99; }
+        foreach (var memory in _memory.Values) { memory.Fill.Snap(memory.Fill.Goal); memory.Changed = 99; memory.Bare = 0; }
         _settled = true;
         base.Settle();
     }
@@ -117,6 +128,7 @@ public partial class TagLayer : HudPart
         _furniture.AddRange(Hud.Furniture());
         _taken.AddRange(_furniture);
 
+        Mover = null;
         PaintRings();
         PaintBeliefLines();
         PaintWatchers();
@@ -136,14 +148,14 @@ public partial class TagLayer : HudPart
     /// Put a tag of this size near its place without lying on another: the last seat if it still works, else the nearest that does.
     /// The size is measured from the anchor, and a mirrored seat puts the words on the other side.
     /// </summary>
-    private Vector2 Seat(string id, Vector2 anchor, Rect2 shape, out bool mirrored)
+    private Vector2 Seat(string id, Vector2 anchor, Rect2 shape, out bool mirrored, bool oneWay = false)
     {
         if (!_memory.TryGetValue(id, out var memory)) _memory[id] = memory = new Memory();
         memory.Unseen = 0;
         anchor = Clear(anchor, shape);
         var best = 0;
         var least = float.MaxValue;
-        for (var seat = 0; seat < 18; seat++)
+        for (var seat = 0; seat < Seats; seat += oneWay ? 2 : 1)
         {
             var at = Rect(seat);
             var clash = 0f;
@@ -174,6 +186,26 @@ public partial class TagLayer : HudPart
     }
 
     /// <summary>
+    /// Whether a tag of this size would find a place near its man without lying on anything. Once it did not, the answer stays no for a
+    /// second, so that words do not flicker while men walk past one another.
+    /// </summary>
+    private bool Room(string id, Vector2 anchor, Rect2 shape, bool oneWay = false, float near = 30f)
+    {
+        if (!_memory.TryGetValue(id, out var memory)) _memory[id] = memory = new Memory();
+        anchor = Clear(anchor, shape);
+        for (var seat = 0; seat < Seats && memory.Bare <= 0; seat += oneWay ? 2 : 1)
+        {
+            if (SeatOffset(seat).Length() > near) continue;
+            var box = shape;
+            if (seat % 2 == 1) box.Position = new Vector2(-shape.End.X, shape.Position.Y);
+            var at = new Rect2(anchor + SeatOffset(seat) + box.Position, box.Size);
+            if (!_taken.Any(t => at.Intersects(t))) return true;
+        }
+        if (memory.Bare <= 0) memory.Bare = 1f;
+        return false;
+    }
+
+    /// <summary>
     /// The nearest height at which a tag is off the panels: below the strip and the mission line, above whatever stands at
     /// the bottom. A man behind a panel keeps a tag on its edge rather than losing it.
     /// </summary>
@@ -190,6 +222,8 @@ public partial class TagLayer : HudPart
         return anchor;
     }
 
+    private const int Seats = 22;
+
     /// <summary>The places tried, two to a height: words right, words left; then further up, a little to the side.</summary>
     private static Vector2 SeatOffset(int seat) => (seat / 2) switch
     {
@@ -201,6 +235,8 @@ public partial class TagLayer : HudPart
         5 => new Vector2(26, -24),
         6 => new Vector2(0, -84),
         7 => new Vector2(0, 26),
+        8 => new Vector2(-46, 0),
+        9 => new Vector2(46, 0),
         _ => new Vector2(0, 50),
     };
 
@@ -246,8 +282,18 @@ public partial class TagLayer : HudPart
         var onHim = ours is not null && e.Mind is >= Mind.Suspicious && (e.Noticed == ours || State.Squad.Any(s => s.Id == ours && s.By.Contains(e.Id)));
         var loud = _crowd ? onHim || e.Mind == Mind.KnowsWhere : e.Mind is >= Mind.Suspicious;
         var level = focus || few ? 2 : fresh || loud ? 1 : 0;
+        if (level > 0 && !focus && !(onHim && e.Mind == Mind.KnowsWhere) && !Room(e.Id, new Vector2(head.X, head.Y - 30), Size(level))) level = level == 2 && Fits(1) ? 1 : 0;
         var watching = State.Phase == HudPhase.Orders && State.Target is null && State.Hover is { } hex && hex.Watchers.Contains(e.Id);
         var strength = e.SeenByActive || focus ? 1f : 0.72f;
+
+        bool Fits(int at) { var anchor = new Vector2(head.X, head.Y - 30); var box = Clear(anchor, Size(at)); var spot = new Rect2(box + Size(at).Position, Size(at).Size); return !_taken.Any(t => spot.Intersects(t)); }
+        Rect2 Size(int at)
+        {
+            var (a, b) = Describe(e, at == 1);
+            var w = at == 1 ? HudStyle.Width(b != "" ? b : a, Strong, 16) : Mathf.Max(a == "" ? 0 : HudStyle.Width(a, Caps, 12), HudStyle.Width(b, Strong, 16));
+            var h = Mathf.Max(2 * R + 2, at == 2 && a != "" ? 36f : 26f);
+            return new Rect2(-R - 1, -h / 2f, 2 * R + 6 + w + 12, h);
+        }
 
         var (first, second) = Describe(e, level == 1);
         var colour = e.Mind is { } mind ? Of(mind) : e.Knowledge == Knowledge.Shape ? Soft : new Color(1f, 0.5f, 0.43f);
@@ -364,7 +410,9 @@ public partial class TagLayer : HudPart
 
     private void PaintSquad()
     {
-        foreach (var s in State.Squad)
+        // The man whose turn it is first: where they stand close together it is the others' tags that make way, for his and for him.
+        var plates = new List<Action>();
+        foreach (var s in State.Squad.OrderByDescending(s => s.Active).ThenByDescending(s => Hot == s.Id))
         {
             var head = Head(s.Id, s.At);
             if (!See(head, out var on) || !OnScreen(on)) continue;
@@ -376,41 +424,71 @@ public partial class TagLayer : HudPart
                 continue;
             }
             var many = s.By.Count;
-            var name = HudStyle.Width(s.Name, Strong, 16);
+            var hot = Hot == s.Id;
+            var called = s.Name;
+            var name = HudStyle.Width(called, Strong, 16);
             var tail = s.Overwatch || s.AmbushSet || s.CarryingCore ? 18f : 0;
             var wide = Mathf.Max(name + tail, 44);
             var shape = new Rect2(-wide / 2f - 25, -14, wide + 32, 28);
-            var middle = new Vector2(Mathf.Clamp(on.X, 6 - shape.Position.X, Home.Size.X - 6 - shape.End.X), on.Y - 26);
+            var middle = Middle();
+            if (!s.Active && !hot && !Hud.More && !Room(s.Id, middle, shape, true))
+            {
+                // His initial, his sign and his health, close above his own head.
+                called = s.Name[..1];
+                name = HudStyle.Width(called, Strong, 16);
+                wide = name + tail;
+                shape = new Rect2(-wide / 2f - 23, -13, wide + 28, 26);
+                middle = Middle();
+            }
+            Vector2 Middle() => new(Mathf.Clamp(on.X, 6 - shape.Position.X, Home.Size.X - 6 - shape.End.X), on.Y - 26);
+            Rect2 body = default;
+            if (s.Active)
+            {
+                var feet = See(head + Vector3.Down * 1.7f, out var foot) ? foot : on;
+                var half = Mathf.Max(12f, Mathf.Abs(feet.Y - on.Y) * 0.35f);
+                body = new Rect2(on.X - half, on.Y - 4, 2 * half, Mathf.Max(feet.Y - on.Y, 0) + 10);
+                _taken.Add(body);
+            }
             var seat = SeatPlain(s.Id, middle, shape);
             var left = seat.X - wide / 2f;
             var colour = Of(s.Notice);
-            var hot = Hot == s.Id;
 
             var plate = new Rect2(seat + shape.Position, shape.Size);
-            this.Fill(Cut(plate, 6, 0, 6, 0), new Color(Dark, s.Active ? 0.78f : 0.6f));
-            if (s.Active || hot) this.Outline(Cut(plate, 6, 0, 6, 0), Cyan.Fade(s.Active ? 0.75f : 0.4f));
+            if (s.Active) Mover = plate.Merge(body).Grow(5);
+            else if (plate.End.Y < on.Y - 4 || Mathf.Abs(seat.X - on.X) > 12)
+            {
+                // It ends in a dot on his own head: in a huddle that is what says whose it is. Every line lies under every tag.
+                DrawLine(new Vector2(Mathf.Clamp(on.X, plate.Position.X + 4, plate.End.X - 4), plate.End.Y), on, Cyan.Fade(0.6f), 1.2f, true);
+                DrawCircle(on, 2.2f, Cyan.Fade(0.85f));
+            }
 
-            this.Icon(HudIcons.Of(s.Notice), new Vector2(left - 11, seat.Y - (many > 1 ? 4 : 0)), 18, colour.Fade(s.Notice == Notice.Hidden ? 0.8f : 1f));
-            if (many > 1) this.WordsMid(new Vector2(left - 11, seat.Y + 2), $"{many}", Strong, 12, colour);
-            this.Words(new Vector2(left, seat.Y - 12), s.Name, Strong, 16, s.Active ? Ink : new Color(0.8f, 0.92f, 0.95f));
-            if (tail > 0) this.Icon(s.CarryingCore ? "core" : s.AmbushSet ? "ambush" : "overwatch", new Vector2(left + name + 11, seat.Y - 4), 14, s.CarryingCore ? Good : Cyan);
+            plates.Add(() =>
+            {
+                this.Fill(Cut(plate, 6, 0, 6, 0), new Color(Dark, s.Active ? 0.85f : 0.66f));
+                if (s.Active || hot) this.Outline(Cut(plate, 6, 0, 6, 0), Cyan.Fade(s.Active ? 0.75f : 0.4f));
 
-            var share = s.HpMax > 0 ? (float)s.Hp / s.HpMax : 0;
-            DrawRect(new Rect2(left, seat.Y + 7, wide, 3), new Color(1, 1, 1, 0.16f));
-            DrawRect(new Rect2(left, seat.Y + 7, wide * share, 3), OfHealth(share));
-            if (s.Active) this.Fill(new[] { new Vector2(seat.X - 5, plate.End.Y + 1), new Vector2(seat.X + 5, plate.End.Y + 1), new Vector2(seat.X, plate.End.Y + 7) }, Cyan);
-            else if (plate.End.Y < on.Y - 4) DrawLine(new Vector2(seat.X, plate.End.Y), on + new Vector2(0, -4), Cyan.Fade(0.4f), 1, true);
+                this.Icon(HudIcons.Of(s.Notice), new Vector2(left - 11, seat.Y - (many > 1 ? 4 : 0)), 18, colour.Fade(s.Notice == Notice.Hidden ? 0.8f : 1f));
+                if (many > 1) this.WordsMid(new Vector2(left - 11, seat.Y + 2), $"{many}", Strong, 12, colour);
+                this.Words(new Vector2(left, seat.Y - 12), called, Strong, 16, s.Active ? Ink : new Color(0.8f, 0.92f, 0.95f));
+                if (tail > 0) this.Icon(s.CarryingCore ? "core" : s.AmbushSet ? "ambush" : "overwatch", new Vector2(left + name + 11, seat.Y - 4), 14, s.CarryingCore ? Good : Cyan);
+
+                var share = s.HpMax > 0 ? (float)s.Hp / s.HpMax : 0;
+                DrawRect(new Rect2(left, seat.Y + 7, wide, 3), new Color(1, 1, 1, 0.16f));
+                DrawRect(new Rect2(left, seat.Y + 7, wide * share, 3), OfHealth(share));
+                if (s.Active) this.Fill(new[] { new Vector2(seat.X - 5, plate.End.Y + 1), new Vector2(seat.X + 5, plate.End.Y + 1), new Vector2(seat.X, plate.End.Y + 7) }, Cyan);
+            });
 
             var id = s.Id;
             Zone(plate, id, () => Hud.RaiseClick(id));
             Zone(new Rect2(on.X - 12, on.Y - 6, 24, 40), id, () => Hud.RaiseClick(id));
         }
+        foreach (var plate in plates) plate();
     }
 
     private Vector2 SeatPlain(string id, Vector2 anchor, Rect2 shape)
     {
-        // Ours are symmetrical, so both sides of a height are the same seat.
-        return Seat(id, anchor, shape, out _).Round();
+        // Ours are drawn one way only, so only those seats are tried.
+        return Seat(id, anchor, shape, out _, true).Round();
     }
 
     /// <summary>From a soldier of ours pointed at, to each enemy who has noticed or may see him.</summary>
@@ -496,6 +574,11 @@ public partial class TagLayer : HudPart
             var (first, second) = Tell(m);
             var worded = place || m.Kind == MarkerKind.ThinksHere || hot || State.Markers.Count + State.Enemies.Count <= 9 || m.Age == 0;
             if (m.Kind == MarkerKind.ThinksHere && !hot && State.Target is not null) worded = false;
+            if (worded && !hot && !place)
+            {
+                var full = Mathf.Max(HudStyle.Width(first, Strong, 14), second == "" ? 0 : HudStyle.Width(second, Body, 13));
+                worded = Room("m:" + m.Id, on, new Rect2(-11, -11, 28 + full, second != "" ? 27 : 22));
+            }
             var words = worded ? Mathf.Max(HudStyle.Width(first, Strong, 14), second == "" ? 0 : HudStyle.Width(second, Body, 13)) : 0;
             var shape = new Rect2(-11, -11, worded ? 22 + 6 + words : 22, second != "" && worded ? 27 : 22);
             var at = Seat("m:" + m.Id, on, shape, out var mirrored).Round();
@@ -645,7 +728,16 @@ public partial class TagLayer : HudPart
             // A hit lands large and settles.
             var punch = p.Kind == PopKind.Damage ? Mathf.RoundToInt(size * (1 + 0.45f * Mathf.Max(0, 1 - p.Age / 0.14f))) : size;
             // Beside his body, so that it never lies on his tag.
-            this.WordsOver(on + new Vector2(20, 36 - 36 * rise + p.Rank * 28), p.Text, font, punch, colour.Fade(alpha));
+            // On whichever side no tag is in the way, and it keeps to that side while it rises.
+            if (p.Side == 0)
+            {
+                var wide = HudStyle.Width(p.Text, font, size);
+                float Lies(float x) => _taken.Except(_furniture).Sum(t => { var both = t.Intersection(new Rect2(on.X + x, on.Y, wide, size + 36)); return both.Size.X * both.Size.Y; });
+                p.Side = Lies(-20 - wide) < Lies(20) ? -1 : 1;
+                p.Wide = wide;
+                p.Low = Mathf.Min(Lies(-20 - wide), Lies(20)) > 40 ? 30 : 0;
+            }
+            this.WordsOver(on + new Vector2(p.Side > 0 ? 20 : -20 - p.Wide, 36 - 36 * rise + p.Low + p.Rank * 28), p.Text, font, punch, colour.Fade(alpha));
         }
     }
 

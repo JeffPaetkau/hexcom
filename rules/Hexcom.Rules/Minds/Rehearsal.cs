@@ -50,6 +50,12 @@ public sealed class Rehearsal
 
     public List<string> Refused { get; } = new();
 
+    /// <summary>Hostiles dropped within a few steps of where another had just been: each one is somebody who walked into the same trap.</summary>
+    public int Followed { get; private set; }
+
+    /// <summary>Turns a man on a post ended with his back to somebody he knew to be about, and all the turns he knew it.</summary>
+    public (int Turns, int Of) BackTurned { get; private set; }
+
     /// <summary>Hostile turns that took too long to think about.</summary>
     public List<string> Slow { get; } = new();
 
@@ -66,6 +72,7 @@ public sealed class Rehearsal
         var oblivious = new HashSet<string>();
         var noticed = new Dictionary<int, double>();
         var read = 0;
+        var fell = new List<(int Round, Point At, Point[] Then)>();
         Hostile.Prepare(battle.View(Side.Hostile));
 
         while (battle.Phase != Phase.Over && battle.Round <= roundLimit && orders < 20000)
@@ -91,6 +98,14 @@ public sealed class Rehearsal
                     if (whose.Item2 >= 0 && battle.Everyone[whose.Item2].Side == Side.Hostile)
                     {
                         thinking.Add(turn);
+                        var man = battle.Everyone[whose.Item2];
+                        var near = !man.InPlay || man.Role is not (Role.Sentry or Role.Watchman) ? null
+                            : battle.View(Side.Hostile).ContactsOf(man.Id).Where(c => c.RoundsOld <= 1 && c.Certainty >= 50 && c.How != LearnedBy.Body).OrderBy(c => man.Hex.Point().DistanceTo(c.Place.Point())).FirstOrDefault();
+                        if (near is not null && Bearing.Of(man.Hex, near.Place) is { } there)
+                        {
+                            if (Bearing.Apart(there, man.Held?.Bearing ?? man.Facing) > 90) Slow.Add($"BACK R{battle.Round} {man.Name} knows {near.How} {near.Certainty:0} at {man.Hex.Point().DistanceTo(near.Place.Point()):0} m: {man.Reason}");
+                            BackTurned = (BackTurned.Turns + (Bearing.Apart(there, man.Held?.Bearing ?? man.Facing) > 90 ? 1 : 0), BackTurned.Of + 1);
+                        }
                     }
 
                     turn = 0;
@@ -119,6 +134,15 @@ public sealed class Rehearsal
             {
                 switch (battle.Log[read])
                 {
+                    case WentDown d when battle.Everyone[d.Soldier] is { Side: Side.Hostile } dead:
+                        if (fell.Any(o => battle.Round - o.Round <= 2 && o.At.DistanceTo(dead.Hex.Point()) < 4 && o.Then[dead.Id].DistanceTo(o.At) > 5))
+                        {
+                            Followed++;
+                            Slow.Add($"FOLLOWED R{battle.Round} {dead.Name}: {Hostile.Trace.Thoughts.LastOrDefault(t => t.Soldier == dead.Id && t.Order.Contains("to ("))}");
+                        }
+
+                        fell.Add((battle.Round, dead.Hex.Point(), battle.Everyone.Select(s => s.Hex.Point()).ToArray()));
+                        break;
                     case NoiseHeard { Noise: NoiseKind.Shot or NoiseKind.Blast } n when battle.Everyone[n.Listener].Side == Side.Hostile:
                         foreach (var id in n.Listeners) loudSince.TryAdd(id, battle.Round);
                         break;
@@ -172,6 +196,7 @@ public sealed class Rehearsal
                 Hurt e => $"      {N(e.Soldier)} is hurt for {e.Damage}, {e.HitPointsLeft} left",
                 WentDown e => $"      ** {N(e.Soldier)} is down",
                 ContactChanged e when e.Before != e.Contact.Rung && e.Contact.Rung > e.Before => $"      {N(e.Observer)} -> {N(e.Subject)}: {e.Before} to {e.Contact.Rung} by {e.Contact.How.ToString().ToLowerInvariant()}, {Metres(e):0} m",
+                WordPassed { Topic: not Topic.Contacts } e => $"      ** {N(e.Caller)} to {(e.Reached.Count > 4 ? $"all {e.Reached.Count}" : string.Join(", ", e.Reached.Select(N)))}: {Saying(e.Topic)} ({e.Channel.ToString().ToLowerInvariant()})",
                 WordPassed e => $"      {N(e.Caller)} tells {string.Join(", ", e.Reached.Select(N))} about {N(e.About)} ({e.Channel.ToString().ToLowerInvariant()})",
                 AlarmRaised e => $"      ** THE ALARM, relief in round {e.ReliefRound}",
                 ReliefArrived => "      ** the relief arrives",
@@ -195,4 +220,12 @@ public sealed class Rehearsal
 
         double Metres(ContactChanged e) => e.Contact.Place.Point().DistanceTo(Battle.Everyone[e.Observer].Hex.Point());
     }
+
+    private static string Saying(Topic topic) => topic switch
+    {
+        Topic.CoreGone => "the core is gone",
+        Topic.ManDown => "a man is down",
+        Topic.Shooting => "what is that shooting",
+        _ => "orders",
+    };
 }

@@ -9,8 +9,9 @@ namespace Hexcom.Rules.Sites;
 /// <remarks>
 /// <para>
 /// <b>The plan.</b> North is up. The main building stands across the north of the yard with its back to a low rear wall; barracks west,
-/// generator shed north-west, landing pad east, gate south with its gatehouse, watch tower in the south-east corner. The squad starts behind
-/// a knoll to the south-west. Nothing shares an axis with anything else.
+/// generator shed north-west, landing pad east, gate south with its gatehouse, watch tower in the south-east corner. The squad starts near
+/// whichever way in it chose, in dead ground (<see cref="Place.Group"/> of a <see cref="PlaceKind.Start"/>: gate, gap, rear or pad). It may
+/// leave by the south-west, the north-west or the north-east. Nothing shares an axis with anything else.
 /// </para>
 /// <para>
 /// <b>Who looks where, and what he does not see.</b>
@@ -22,15 +23,17 @@ namespace Hexcom.Rules.Sites;
 /// 170 metres, eight turns or so with its pauses: the gap and the rear are looked at only as it passes. Nobody has the north.
 /// </para>
 /// <para>
-/// <b>Ways in, shortest first.</b>
-/// <i>The front gate</i>: shortest and paved, blocks and a dead hauler to creep up behind, and three pairs of eyes. A fight here wakes the barracks,
+/// <b>Ways in.</b> From start to core by the shortest walk: the rear wall about 51 metres, the pad 53, the gap 59, the gate 74.
+/// <i>The front gate</i>: the longest, and paved; rocks, blocks and a dead hauler to creep up behind, and three pairs of eyes. A fight here wakes the barracks,
 /// but the containers and the gatehouse keep it from the pad.
 /// <i>The landing pad</i>: no fence at all, only waist-high blast walls with gaps, and twenty metres of bare concrete under one watcher; then the
 /// shuttle and the containers hide you as far as the porch door.
-/// <i>The gap in the fence</i>: close to the start by way of the wash and in nobody's view, but it opens between the generator, whose noise covers
+/// <i>The gap in the fence</i>: up out of the wash and in nobody's view, but it opens between the generator, whose noise covers
 /// you, and the barracks windows, with three men behind them. The west door is twenty-five metres on, from crate to pipes to tank.
-/// <i>The rear wall</i>: follow the wash right round, a turn and a half longer, vault a wall 1.2 metres high into a strip that only the patrol
+/// <i>The rear wall</i>: from the rocks behind it, vault a wall 1.2 metres high into a strip that only the patrol
 /// visits, and the store's back door is two rooms from the core.
+/// <i>The relief</i> comes up the road from the south and needs a turn and a half to the yard, over two to the pad: it presses whoever is at the
+/// front, and leaves the pad time to get clear.
 /// </para>
 /// <para>
 /// <b>Fighting in it.</b> The main building, the container row and the barracks cut the ground into four: front yard, west lane, rear strip and
@@ -274,12 +277,16 @@ public static class Outpost
         b.Prop("road-block-a", "block", new(0.6, 31.2), 1.7, 0.8, 1.0, 14);
         b.Prop("road-block-b", "block", new(12.6, 31.0), 1.7, 0.8, 1.0, -28);
         Rock("rock-front-a", -20.2, 30.6, 4.2, 2.8, 2.2, 28);
+        // Two more with a way out between them: without these there is no dead ground near the gate to start in.
+        Rock("rock-front-c", -15.5, 36.0, 5.6, 3.0, 2.7, 30);
+        Rock("rock-front-d", -15.5, 30.0, 5.6, 3.0, 2.7, 60);
         Rock("rock-front-b", -27.4, 25.6, 2.5, 2.0, 1.1, -14);
         // By the start, and up the wash to the gap.
         Rock("rock-start-a", -37.6, 29.6, 4.6, 2.8, 2.4, 52);
         Rock("rock-start-b", -38.6, 19.0, 2.6, 2.0, 1.1, 10);
         Rock("rock-west-a", -38.4, 5.6, 3.2, 2.2, 2.0, 74);
         Rock("rock-west-b", -36.6, -6.6, 2.4, 1.8, 1.1, -30);
+        Rock("rock-west-d", -36.2, -27.6, 3.8, 2.4, 2.2, 104);
         Rock("rock-west-c", -37.2, -16.4, 3.4, 2.4, 2.1, 18);
         // Behind.
         Rock("rock-rear-a", -25.6, -30.6, 3.4, 2.2, 1.9, -26);
@@ -288,6 +295,8 @@ public static class Outpost
         Rock("rock-rear-d", 24.0, -36.4, 4.8, 3.2, 2.6, -12);
         // East and south-east.
         Rock("rock-east-a", 41.8, -25.4, 3.8, 3.0, 2.2, 44);
+        Rock("rock-east-e", 46.5, -26.0, 4.2, 2.6, 2.3, 45);
+        Rock("rock-east-f", 39.0, -29.0, 4.2, 2.6, 2.3, 45);
         Rock("rock-east-b", 54.6, -13.0, 2.8, 2.0, 1.2, 70);
         Rock("rock-east-c", 53.0, 12.4, 4.2, 2.8, 2.3, -38);
         Rock("rock-east-d", 40.6, 18.8, 2.6, 2.0, 1.1, 22);
@@ -305,10 +314,17 @@ public static class Outpost
         void At(string id, PlaceKind kind, double x, double z, double facing, string name, double radius = 1, string? group = null)
             => b.Places.Add(new Place(id, kind, new Point(x, z), radius, Wrap(facing), group, name));
 
-        At("start", PlaceKind.Start, -44, 32.5, 60, "Behind the knoll", 4);
+        // Four places to a way in, for the way the player picks at the briefing. Each lot is in ground no post can see into, whichever way he
+        // turns, nor the patrol on its first legs on any night, and a turn and a half's walk from the way in: 21 to 27 metres.
+        // The gap comes first: whoever is not told a way takes the first.
+        Start("gap", 60, "Down in the wash", (-42.4, -29.5), (-38.1, -30.0), (-39.0, -31.5), (-37.2, -32.0));
+        Start("gate", 60, "Behind the rocks by the road", (-19.0, 34.0), (-20.8, 32.4), (-17.3, 38.0), (-15.6, 38.1));
+        Start("rear", 80, "In the rocks behind the rear wall", (-29.4, -37.0), (-28.6, -35.5), (-27.7, -37.0), (-30.3, -35.5));
+        Start("pad", 150, "Under the boulders north-east of the pad", (43.3, -28.0), (44.2, -29.5), (45.9, -29.5), (47.6, -29.5));
         At("exit-south-west", PlaceKind.Exit, -50.5, 38, 230, "Back the way we came", 4);
         At("exit-north-west", PlaceKind.Exit, -49, -37, 310, "Up the wash", 4);
-        At("relief", PlaceKind.Relief, 52, 41.4, 285, "The road", 3);
+        At("exit-north-east", PlaceKind.Exit, 53, -38.5, 45, "Down the east slope", 4);
+        At("relief", PlaceKind.Relief, 24.2, 42.4, 307, "The road", 3);
 
         Local(MainFrame, "core-stand", PlaceKind.Objective, 0, -3.4, 0, "The data core", 1.5);
 
@@ -339,6 +355,11 @@ public static class Outpost
         Local(ShedFrame, "alarm-shed", PlaceKind.Alarm, 3.9, 1.6, 270, "Shed alarm");
 
         Local(ShedFrame, "power-shed", PlaceKind.Power, -1.55, -0.2, 270, "Generator switch");
+
+        void Start(string way, double facing, string name, params (double X, double Z)[] four)
+        {
+            for (var i = 0; i < four.Length; i++) At($"start-{way}-{i + 1}", PlaceKind.Start, four[i].X, four[i].Z, facing, name, group: way);
+        }
 
         void Local(Frame f, string id, PlaceKind kind, double u, double v, double facing, string name, double radius = 1)
         {

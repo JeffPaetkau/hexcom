@@ -166,6 +166,13 @@ public sealed partial class Field
 
     internal Point MiddleOf(string openingId) => _openings[openingId].Centre;
 
+    /// <summary>Whether there is indoors on both sides of it.</summary>
+    internal bool IsInner(string openingId)
+    {
+        var box = _openings[openingId];
+        return new[] { -1, 1 }.All(side => _buildings.Any(b => Inside(b.Building.Outline, box.Centre.X - side * box.Uz, box.Centre.Z + side * box.Ux)));
+    }
+
     internal bool IsPane(string openingId) => _openings[openingId].Kind == BoxKind.Wall;
 
     /// <summary>Open or shut a door, or break a pane: the sill under one stays, and can now be climbed over.</summary>

@@ -16,13 +16,14 @@ internal static class MindsPlay
         "Meadow", new Flat(), (walls ?? Array.Empty<Wall>()).ToList(), Array.Empty<Door>(), (props ?? Array.Empty<Prop>()).ToList(), Array.Empty<Deck>(), Array.Empty<Climb>(),
         Array.Empty<Building>(), (places ?? Array.Empty<Place>()).ToList(), Array.Empty<Lamp>(), new Point(-30, 30), new Point(30, -30));
 
-    /// <summary>The rules the game is played by.</summary>
-    public static readonly RuleBook Rules = RuleBook.Default;
+    /// <summary>The rules the game is played by. HEXCOM_RELIEF tries another number of rounds for the relief to come in.</summary>
+    public static readonly RuleBook Rules = Environment.GetEnvironmentVariable("HEXCOM_RELIEF") is { Length: > 0 } after
+        ? RuleBook.Default with { Mission = RuleBook.Default.Mission with { ReliefAfter = int.Parse(after) } } : RuleBook.Default;
 
     public static Rehearsal Raid(int seed, string way = "gate", bool rash = false, MindModel? model = null, Func<Battle, Action<string>>? watcher = null)
     {
         var site = Outpost.Build();
-        return new Rehearsal(site, OutpostRoster.Build(site, seed), new SquadBot(seed, Approach.Outpost.First(a => a.Name == way), rash), new HostileMind(seed, model), seed, way, Rules, watcher: watcher);
+        return new Rehearsal(site, OutpostRoster.Build(site, seed, way, model), new SquadBot(seed, Approach.Outpost.First(a => a.Name == way), rash), new HostileMind(seed, model), seed, way, Rules, watcher: watcher);
     }
 
     /// <summary>A squad that does nothing at all, so that the others can be watched at their own business.</summary>

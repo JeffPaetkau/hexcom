@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -54,7 +55,8 @@ public static class Account
                     stirred = $"{Who(own.Key)} {(rank switch { 1 => "notices something", 2 => "knows somebody is there and goes looking", _ => "sees one of you" })}";
                 }
                 // The last two things he did say enough; a man who only turned his head and went on says nothing.
-                lines.AddRange(his.TakeLast(2));
+                // After the first round only what is out of the ordinary is worth a line, and one is enough for a man at his usual work.
+                lines.AddRange(his.Any(l => l.Mood != AccountMood.Calm) ? his.Where(l => l.Mood != AccountMood.Calm).TakeLast(2) : number == 1 ? his.Take(1) : Array.Empty<AccountLine>());
                 foreach (var thought in own) worst[own.Key] = System.Math.Max(worst.GetValueOrDefault(own.Key), Rank(thought.Mood));
             }
 

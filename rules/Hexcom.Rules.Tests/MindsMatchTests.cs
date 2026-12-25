@@ -10,7 +10,7 @@ namespace Hexcom.Rules.Tests;
 
 /// <summary>
 /// Whole matches. The batch runs only when HEXCOM_RAIDS says which: "gate,gap:1-10" for ways and seeds, with "rash" among the ways for a
-/// squad that runs in. HEXCOM_RAIDS_OUT names a folder for the results and, with HEXCOM_STORIES set, each match as a story.
+/// squad that runs in. HEXCOM_LEVEL is easy, normal or hard. HEXCOM_RAIDS_OUT names a folder for the results and, with HEXCOM_STORIES set, each match as a story.
 /// </summary>
 public class MindsMatchTests
 {
@@ -24,6 +24,7 @@ public class MindsMatchTests
         if (Environment.GetEnvironmentVariable("HEXCOM_RAIDS") is not { Length: > 0 } what) return;
         var folder = Environment.GetEnvironmentVariable("HEXCOM_RAIDS_OUT") ?? ".";
         var stories = Environment.GetEnvironmentVariable("HEXCOM_STORIES") is { Length: > 0 };
+        var level = Environment.GetEnvironmentVariable("HEXCOM_LEVEL") switch { "easy" => MindModel.Easy, "hard" => MindModel.Hard, "old" => MindModel.Normal with { TrapRounds = 0, CutOffAfter = 99 }, _ => MindModel.Normal };
         var parts = what.Split(':');
         var seeds = parts[1].Split('-').Select(int.Parse).ToArray();
         Directory.CreateDirectory(folder);
@@ -33,8 +34,8 @@ public class MindsMatchTests
             foreach (var way in parts[0].Split(','))
             {
                 var rash = way.StartsWith("rash", StringComparison.Ordinal);
-                var play = MindsPlay.Raid(seed, rash ? "gate" : way, rash);
-                File.AppendAllText(file, (rash ? "RASH " : "") + play.Result + Environment.NewLine);
+                var play = MindsPlay.Raid(seed, rash ? "gate" : way, rash, level);
+                File.AppendAllText(file, (rash ? "RASH " : "") + play.Result + $"  followed {play.Followed} backs {play.BackTurned.Turns}/{play.BackTurned.Of}" + Environment.NewLine);
                 foreach (var no in play.Refused.Take(4)) File.AppendAllText(file, "    refused " + no + Environment.NewLine);
                 foreach (var slow in play.Slow) File.AppendAllText(file, "    slow " + slow + Environment.NewLine);
                 if (stories) File.WriteAllText(Path.Combine(folder, $"story-{way}-{seed}.txt"), play.Result + Environment.NewLine + play.Story());

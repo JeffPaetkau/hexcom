@@ -6,6 +6,7 @@ using Godot;
 using Hexcom.Game.Interface;
 using Hexcom.Rules;
 using Hexcom.Rules.Battles;
+using Hexcom.Rules.Sites;
 
 namespace Hexcom.Game.Play;
 
@@ -15,10 +16,13 @@ namespace Hexcom.Game.Play;
 /// </summary>
 public sealed partial class HandTest : Node
 {
-    private readonly Referee _referee;
-    private readonly Stage _stage;
-    private readonly Intent _intent;
-    private readonly Cast _cast;
+    private Referee _referee => _live().Referee;
+    private Stage _stage => _live().Stage;
+    private Intent _intent => _live().Intent;
+    private Cast _cast => _live().Cast;
+
+    /// <summary>Asked for each time: another way in chosen on the briefing replaces them all.</summary>
+    private readonly Func<(Referee Referee, Stage Stage, Intent Intent, Cast Cast)> _live;
     private readonly TacticalCamera _camera;
     private readonly BattleHud _hud;
     private readonly Pictures _pictures;
@@ -26,8 +30,8 @@ public sealed partial class HandTest : Node
     private int _failed, _step;
     private Vector2 _at;
 
-    public HandTest(Referee referee, Stage stage, Intent intent, Cast cast, TacticalCamera camera, BattleHud hud, Pictures pictures, string folder)
-        => (_referee, _stage, _intent, _cast, _camera, _hud, _pictures, _folder) = (referee, stage, intent, cast, camera, hud, pictures, folder);
+    public HandTest(Func<(Referee, Stage, Intent, Cast)> live, TacticalCamera camera, BattleHud hud, Pictures pictures, string folder)
+        => (_live, _camera, _hud, _pictures, _folder) = (live, camera, hud, pictures, folder);
 
     public override void _Ready()
     {
@@ -43,8 +47,16 @@ public sealed partial class HandTest : Node
             if (_hud.PageOpen)
             {
                 Check("the briefing is up", true);
+                await Press(Key.Down);
+                await Frames(90);
+                await Press(Key.Down);
+                // Begun before the battle for that choice is ready: it has to wait for it, and be the right one.
                 await Press(Key.Space);
                 Check("space begins", !_hud.PageOpen);
+                await Ours();
+                var way = _hud.Way;
+                var starts = _referee.Battle.Site.Places.Where(p => p.Kind == PlaceKind.Start && p.Group == way).Select(p => p.At.ToVector()).ToList();
+                Check($"the squad starts where it was told, {way}", starts.Count > 0 && _stage.Own.All(o => _cast.Of(o.Id) is { } a && starts.Min(p => p.DistanceTo(new Vector2(a.Feet.X, a.Feet.Z))) < 2f));
             }
             await Ours();
 
@@ -69,11 +81,26 @@ public sealed partial class HandTest : Node
             Check("a click walks there", me.Hex == goal, $"he is at {me.Hex}");
             Check("and leaves him the rest of his turn", _referee.View.Active == me && me.Ap < 100, $"{me.Ap} left");
 
+            // With nobody about, the next order can be given before he has got there, and he goes on to it.
+            if (!_stage.Contacts.Any(Cast.Drawn) && me.Ap > 55 && !OS.GetCmdlineUserArgs().Contains("--scenario"))
+            {
+                Hex Near(Hex not, int least, int most) => _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost > least && r.Cost < most && r.Hex != not).OrderBy(r => -r.Hex.Q).First().Hex;
+                await Click(OnScreen(Near(me.Hex, 28, 38)));
+                await Ours();
+                var short_ = _cast.Of(me.Id)!.Feet.DistanceTo(_intent.PlaceOf(me.Hex));
+                Check("the next order is taken while he is still walking", short_ > 0.5f, $"he was {short_:0.0} m short");
+                var further = Near(me.Hex, 6, me.Ap - 14);
+                await Click(OnScreen(further));
+                await Ours();
+                Check("and he goes on to it", me.Hex == further, $"he is at {me.Hex}, not {further}");
+                await Frames(60);
+            }
+
             // A short right click turns him.
             var before = me.Facing;
             await Right(_at + new Vector2(180f, 60f));
             await Ours();
-            Check("a right click turns him", Math.Abs(me.Facing - before) > 5, $"{before:0} to {me.Facing:0}");
+            Check("a right click turns him", Math.Abs(me.Facing - before) > 5, $"{before:0} to {me.Facing:0} with {me.Ap} points");
             before = me.Facing;
             log = _referee.View.LogLength;
             await Drag(new Vector2(700f, 400f), new Vector2(820f, 430f));
@@ -92,9 +119,15 @@ public sealed partial class HandTest : Node
                 Check("a click on him lines up", _intent.Mode == Mode.Aim && _intent.Target == target, $"{_intent.Mode} {_intent.Target}");
                 await Frames(30);
                 var shots = me.Record.Shots;
+                var refused = _referee.View.Plan(new FireOrder(target, _intent.FireMode!.Name)).Refusal;
                 await Click(_camera.Lens.UnprojectPosition(_cast.Of(target)!.Chest));
                 await Ours();
-                Check("and a second click fires", me.Record.Shots > shots, $"{me.Record.Shots}");
+                if (refused is null) Check("and a second click fires", me.Record.Shots > shots, $"{me.Record.Shots}");
+                else
+                {
+                    Check($"a second click does not fire what is refused ({refused})", me.Record.Shots == shots && _intent.Mode == Mode.Aim);
+                    await Press(Key.Escape);
+                }
             }
             else GD.Print("hand: nobody to aim at");
 
@@ -107,6 +140,17 @@ public sealed partial class HandTest : Node
                 await Click(new Vector2(1200f, 300f));
                 await Press(Key.Escape);
                 Check("Escape shuts it and nothing happened behind it", !_hud.PageOpen && _referee.View.LogLength == log);
+
+                // A page that opens while a button is down must not leave the camera holding the mouse, nor let its keys move the view behind it.
+                Button(MouseButton.Right, true);
+                await Move(_at + new Vector2(60f, 10f));
+                var held = _camera.Dragging;
+                await Press(Key.Escape);
+                Button(MouseButton.Right, false);
+                await Frames(3);
+                Check("a button held while the menu opens is let go", held && _hud.PageOpen && !_camera.Dragging, $"held {held}, page {_hud.PageOpen}, still dragging {_camera.Dragging}");
+                await Press(Key.Escape);
+                if (_hud.PageOpen) await Press(Key.Escape);
             }
 
             // Overwatch: by the bar, out of it, in again and set.
@@ -148,19 +192,25 @@ public sealed partial class HandTest : Node
             _failed++;
             GD.Print($"hand: FAILED with {e}");
         }
+        foreach (var line in _said) GD.Print(line);
         GD.Print($"hand: {_step} steps, {_failed} failed");
         GetTree().Quit(_failed > 0 ? 4 : 0);
     }
+
+    private readonly System.Collections.Generic.List<string> _said = new();
 
     private void Check(string what, bool held, string detail = "")
     {
         _step++;
         if (!held) _failed++;
-        GD.Print($"hand: {(held ? "ok    " : "FAILED")} {what} {(held ? "" : detail)}");
+        // Kept to the end: printing one line costs a tenth of a second, which a measurement would take for the game's.
+        _said.Add($"hand: {(held ? "ok    " : "FAILED")} {what} {(held ? "" : detail)}");
     }
 
-    private async Task Picture() 
+    private async Task Picture()
     {
+        // Saving one takes a tenth of a second, which would be all that a measurement saw.
+        if (OS.GetCmdlineUserArgs().Contains("--measure")) return;
         await Frames(2);
         _pictures.Save(this, Path.Combine(_folder, $"hand-{_step:00}.png"), "");
     }
@@ -203,7 +253,9 @@ public sealed partial class HandTest : Node
 
     private async Task Move(Vector2 to)
     {
-        GetViewport().PushInput(new InputEventMouseMotion { Position = to, GlobalPosition = to, Relative = to - _at });
+        // In pixels of the window, as a real mouse is told: at any size but 1600 by 900 the layout is stretched.
+        var stretch = GetViewport().GetFinalTransform();
+        GetViewport().PushInput(new InputEventMouseMotion { Position = stretch * to, GlobalPosition = stretch * to, Relative = stretch.BasisXform(to - _at) });
         _at = to;
         _hud.PointAt(to);
         await Frames(3);
@@ -237,5 +289,5 @@ public sealed partial class HandTest : Node
     }
 
     private void Button(MouseButton button, bool down)
-        => GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = button, Pressed = down, Position = _at, GlobalPosition = _at });
+        => GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = button, Pressed = down, Position = GetViewport().GetFinalTransform() * _at, GlobalPosition = GetViewport().GetFinalTransform() * _at });
 }

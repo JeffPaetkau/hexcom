@@ -168,8 +168,10 @@ public sealed partial class Battle
                 if (run.Asked.Contains(reactor.Id)) continue;
 
                 var watching = reactor.Held is { } arc && Of(reactor, subject).InView && arc.Covers(Bearing.Of(reactor.Hex, subject.Hex) ?? arc.Bearing);
-                if (watching && reactor.Held!.Ambush) sprung = true;
-                else if (watching && HeldOffer(run, reactor) is { } held) offers.Add(held);
+
+                // A trap closes when there is something in it, not at the first glimpse across the yard.
+                if (watching && reactor.Held!.Ambush && AmbushOffer(run, reactor) is { } ready && BestChance(ready) >= Rules.Reactions.AskChance) sprung = true;
+                else if (watching && !reactor.Held!.Ambush && HeldOffer(run, reactor) is { } held) offers.Add(held);
                 else if (_startled.Contains((reactor.Id, subject.Id)) && SurpriseOffer(run, reactor) is { } surprise) offers.Add(surprise);
             }
         }
@@ -182,6 +184,12 @@ public sealed partial class Battle
             }
 
         _startled.Clear();
+        foreach (var quiet in offers.Where(o => !WorthAsking(run, o)).ToList())
+        {
+            offers.Remove(quiet);
+            Carry(run, quiet, Unasked(run, quiet));
+        }
+
         if (offers.Count == 0) return false;
 
         foreach (var offer in offers) run.Asked.Add(offer.Reactor);
@@ -257,28 +265,32 @@ public sealed partial class Battle
                 if (Aimed(run, reactor, mode, start, cost, 1) is { } shot) options.Add(shot);
             }
 
+        // Somebody of the squad who has not been noticed has more to lose by a shot than a shot is likely to win: he keeps still and watches,
+        // or gets down if the man is about to look his way.
+        var danger = reactor.Side == Side.Player ? DangerTo(run, reactor) : Danger.None;
+        var hidden = reactor.Side == Side.Player && danger != Danger.Knows && (Contact(Of(reactor, subject)).Mind.Noticed is null or < Rung.Searching);
+        const double keepStill = 9;
+
         var toward = Bearing.Of(reactor.Hex, Of(reactor, subject).Place) ?? reactor.Facing;
         var angle = Bearing.Apart(toward, reactor.Facing);
         var turning = costs.Turn(Rules.Prices.TurnPerSixth * angle / 60);
         if (angle > 30 && turning <= purse)
-            options.Add(new ReactionOption(ReactionAction.Turn, turning, start, start + turning, run.HexAt(start + turning), angle > Rules.Noticing.FrontArc / 2 ? 3 : 1, "Turn to face him", Facing: toward));
+            options.Add(new ReactionOption(ReactionAction.Turn, turning, start, start + turning, run.HexAt(start + turning),
+                hidden && FreeToTurn(reactor, subject, toward) ? keepStill + 0.2 : angle > Rules.Noticing.FrontArc / 2 ? 3 : 1, "Turn to face him", Facing: toward));
 
         var ducking = costs.Turn(Rules.Prices.Stance);
         if (reactor.Stance == Stance.Standing && ducking <= purse)
         {
             var hex = run.HexAt(start + ducking);
-            var known = FieldOf(reactor.Side);
-            var spared = known.Exposure(hex, subject.Stance, reactor.Hex, Stance.Standing) - known.Exposure(hex, subject.Stance, reactor.Hex, Stance.Crouching);
-            options.Add(new ReactionOption(ReactionAction.Crouch, ducking, start, start + ducking, hex, 0.5 + 6 * spared, "Get down"));
+            var worth = 0.5 + 6 * SparedByDucking(reactor, hex, subject.Stance);
+            options.Add(new ReactionOption(ReactionAction.Crouch, ducking, start, start + ducking, hex, hidden && danger == Danger.WillSee ? keepStill + worth : worth, "Get down"));
         }
 
         var calling = costs.Handle(Rules.Prices.Radio);
         if (calling <= purse && Unreported(reactor).Count > 0)
             options.Add(new ReactionOption(ReactionAction.Call, calling, start, start + calling, run.HexAt(start + calling), reactor.Side == Side.Hostile ? 4 : 1, "Call it in"));
 
-        // Somebody who has not been noticed has more to lose by a shot than a shot is likely to win.
-        var unnoticed = Contact(Of(reactor, subject)).Mind.Noticed is null or < Rung.Searching;
-        return Made(run, reactor, ReactionKind.Surprise, purse, options, holding: reactor.Side == Side.Player && unnoticed ? 9 : 0.4);
+        return Made(run, reactor, ReactionKind.Surprise, purse, options, holding: hidden ? keepStill : 0.4);
     }
 
     /// <summary>A shot started at a tick, against wherever he will be when it lands; null when there would be nothing to hit.</summary>
@@ -333,20 +345,27 @@ public sealed partial class Battle
         foreach (var o in window.Offers)
         {
             var chosen = window.Answers[o.Reactor];
-            var who = _everyone[o.Reactor];
-
-            // The trap is sprung for everybody who lay in it, whether or not he fired.
-            if (o.Kind == ReactionKind.Ambush) who.Held = null;
-            if (chosen.Action == ReactionAction.Hold) continue;
-
-            who.Bank -= chosen.Cost;
-            who.Record.Reactions++;
-            run.Pending.Add(new Pending(chosen.Starts, false, o, chosen));
-            run.Pending.Add(new Pending(chosen.Lands, true, o, chosen));
+            if (chosen.Action != ReactionAction.Fire && BestChance(o) > 0) _passedUp[(o.Reactor, o.Subject)] = BestChance(o);
+            Carry(run, o, chosen);
         }
 
         GoOn();
         Flush();
+    }
+
+    /// <summary>Pay for an answer and set it on its way.</summary>
+    private void Carry(Running run, ReactionOffer offer, ReactionOption chosen)
+    {
+        var who = _everyone[offer.Reactor];
+
+        // The trap is sprung for everybody who lay in it, whether or not he fired.
+        if (offer.Kind == ReactionKind.Ambush) who.Held = null;
+        if (chosen.Action == ReactionAction.Hold) return;
+
+        who.Bank -= chosen.Cost;
+        who.Record.Reactions++;
+        run.Pending.Add(new Pending(chosen.Starts, false, offer, chosen));
+        run.Pending.Add(new Pending(chosen.Lands, true, offer, chosen));
     }
 
     /// <summary>Answer everything still open with its suggestion.</summary>

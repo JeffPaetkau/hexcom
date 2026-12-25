@@ -205,4 +205,71 @@ public class NoticingTests
         Assert.True(witness.Sees && witness.After > witness.Before);
         Assert.Equal(before, battle.Log.Count);
     }
+
+    [Fact]
+    public void Old_news_is_not_worth_the_radio_and_is_old_at_the_other_end_when_somebody_insists()
+    {
+        // He points somebody out to a friend who cannot see the man, then turns his back for some rounds.
+        var battle = new Battle(Plans.Empty(60, new Wall("w", new Point(2, 3), new Point(2, 40), 3)), new[]
+        {
+            Rosters.Ours(new(0, 0), 90, initiative: 40), Rosters.Ours(new(0, 6), 0, initiative: 20, name: "Friend"), Rosters.Theirs(new(20, 0), 90),
+        }, 1);
+        foreach (var look in new[] { 145, 35, 145, 35, 145 }) battle.Commit(new TurnOrder(look));
+        Assert.Contains(battle.Log, e => e is WordPassed { Caller: 0, Channel: Channel.Hand });
+        battle.Commit(new TurnOrder(270));
+        while (battle.Round < 5 || battle.Active!.Id != 0) battle.Commit(new EndTurnOrder());
+
+        Assert.DoesNotContain(battle.Log, e => e is WordPassed { Channel: Channel.Radio });
+        Assert.Equal(100, battle.Everyone[0].Ap);
+
+        var seen = battle.View(Side.Player).ContactsOf(0).Single();
+        Assert.True(seen.RoundsOld >= 3);
+        Assert.True(battle.Commit(new CallOrder(Channel.Radio)).Allowed);
+        var told = battle.View(Side.Player).ContactsOf(1).Single();
+        Assert.Equal(LearnedBy.Told, told.How);
+        Assert.Equal(seen.RoundsOld, told.RoundsOld);
+    }
+
+    [Fact]
+    public void A_man_last_seen_in_a_fight_is_not_taken_for_unaware_once_he_is_out_of_sight()
+    {
+        var battle = Rosters.Duel(20, Alertness.Combat);
+        while (battle.Round < 2 || battle.Active!.Id != 0) Pass();
+        battle.Commit(new TurnOrder(91));
+        Assert.Equal(Alertness.Combat, battle.View(Side.Player).ContactOn(1)!.Mind.Alertness);
+        battle.Commit(new TurnOrder(270));
+        Assert.Null(battle.View(Side.Player).ContactOn(1)!.Mind.Alertness);
+
+        var plan = battle.Plan(new MoveOrder(battle.Field.Nearest(new(0, 5))!.Value));
+        Assert.All(plan.Witnesses, w => Assert.True(w.Before >= Rung.Searching));
+
+        void Pass()
+        {
+            while (battle.Window is { } window) battle.Answer(window.Open.First().Reactor, window.Open.First().Options.First(o => o.Action == ReactionAction.Hold));
+            battle.Commit(new EndTurnOrder());
+        }
+    }
+
+    [Theory]
+    [InlineData(90, true)]
+    [InlineData(270, false)]
+    public void A_guard_calling_in_plain_view_is_seen_to_call_and_no_more(double weFace, bool seen)
+    {
+        // The guard knows of one of ours and has a friend far off to tell; another of ours is watching him, or is not.
+        var battle = new Battle(Plans.Empty(60, new Wall("w", new Point(30, -40), new Point(30, 40), 3)), new[]
+        {
+            Rosters.Ours(new(0, 0), weFace, initiative: 40), Rosters.Theirs(new(20, 0), 270, alertness: Alertness.Combat, initiative: 20), Rosters.Theirs(new(45, 0), 90, name: "Away"),
+        }, 1);
+        while (battle.Round < 3 && !battle.Log.Any(e => e is WordPassed { Caller: 1, Channel: Channel.Radio }))
+        {
+            while (battle.Window is { } window) battle.Answer(window.Open.First().Reactor, window.Open.First().Options.First(o => o.Action == ReactionAction.Hold));
+            battle.Commit(new EndTurnOrder());
+        }
+
+        Assert.Contains(battle.Log, e => e is WordPassed { Caller: 1, Channel: Channel.Radio });
+        var ours = battle.View(Side.Player).EventsFrom(0).ToList();
+        Assert.DoesNotContain(ours, e => e is WordPassed);
+        Assert.Equal(seen, ours.Any(e => e is SeenCalling { Caller: 1, Channel: Channel.Radio }));
+        Assert.DoesNotContain(battle.View(Side.Hostile).EventsFrom(0), e => e is SeenCalling);
+    }
 }

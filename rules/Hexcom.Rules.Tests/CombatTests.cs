@@ -281,4 +281,53 @@ public class CombatTests
         Assert.True(battle.Everyone.Select(s => s.Hex).Distinct().Count() == 2);
         Assert.True(battle.View(Side.Player).ContactOn(1) is { InView: true });
     }
+
+    [Fact]
+    public void A_lucky_hit_can_down_a_man_an_average_one_would_not_and_the_plan_says_so()
+    {
+        // 22 a hit, give or take 15%, at a man of 24: a little over a quarter of the hits are enough.
+        var battle = new Battle(Plans.Empty(40), new[] { Rosters.Ours(new(0, 0), 90, Armoury.LongRifle), Rosters.Theirs(new(20, 0), 90) with { Stats = new SoldierStats { Initiative = 1, HitPoints = 24 } } }, 1);
+        Until(battle, 0);
+        var shot = battle.Plan(new FireOrder(1)).Shot!;
+        Assert.InRange(shot.DownChance / shot.Chance, 0.2, 0.35);
+    }
+
+    [Fact]
+    public void The_bank_a_plan_promises_is_the_bank_he_gets_whether_or_not_he_has_something_to_report()
+    {
+        foreach (var watches in new[] { true, false })
+        {
+            var battle = new Battle(Plans.Empty(60, new Wall("w", new Point(-10, -30), new Point(-10, 30), 3)), new[]
+            {
+                Rosters.Ours(new(0, 0), 90), Rosters.Ours(new(-30, 0), 270, name: "Away"), Rosters.Theirs(new(20, 0), 90),
+            }, 1);
+            foreach (var look in new[] { 145, 35, 145, 35, 145 }) battle.Commit(new TurnOrder(look));
+            Assert.True(battle.View(Side.Player).ContactOn(2)!.InView);
+
+            var plan = battle.Commit(watches ? new OverwatchOrder(90, 60) : new EndTurnOrder());
+            Assert.True(plan.Allowed, plan.Refusal);
+            Assert.Equal(plan.BankAfter, battle.Everyone[0].Bank);
+            Assert.Equal(!watches, battle.Log.Any(e => e is WordPassed { Caller: 0, Channel: Channel.Radio }));
+        }
+    }
+
+    [Fact]
+    public void A_stray_that_finds_somebody_nobody_knew_of_looks_like_a_miss()
+    {
+        // A man crouches behind the one being shot at, and the shooter has never noticed him.
+        var strays = 0;
+        for (var seed = 1; seed <= 150; seed++)
+        {
+            var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, 0), 90, Armoury.AutoRifle), Rosters.Theirs(new(20, 0), 90), Rosters.Theirs(new(55, 1), 90, name: "Behind") with { Stance = Stance.Crouching } }, seed);
+            for (var i = 0; i < 6 && battle.View(Side.Player).ContactOn(1) is not { InView: true }; i++) battle.Commit(new TurnOrder(i % 2 == 0 ? 145 : 35));
+            if (battle.View(Side.Player).ContactOn(2) is { InView: true } || !battle.Commit(new FireOrder(1, "Burst")).Allowed) continue;
+
+            var truth = battle.Everyone[2].HitPoints < 30;
+            foreach (var shot in battle.View(Side.Player).EventsFrom(0).OfType<ShotFired>()) Assert.Equal(shot.Struck == Struck.Soldier, shot.StruckSoldier is not null);
+            if (truth && !battle.View(Side.Player).EventsFrom(0).Any(e => e is ShotFired { StruckSoldier: 2 })) strays++;
+        }
+
+        _out.WriteLine($"{strays} strays");
+        Assert.True(strays > 0);
+    }
 }
