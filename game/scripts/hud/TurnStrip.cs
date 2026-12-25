@@ -219,7 +219,7 @@ public partial class LogPanel : HudPart
     public override void Arrange(Vector2 screen)
     {
         var height = Open ? Mathf.Min(screen.Y - 330, 420) : 150f;
-        Home = new Rect2(screen.X - 20 - 300, screen.Y - 20 - 62 - 18 - height, 300, height);
+        Home = new Rect2(screen.X - 20 - 300, screen.Y - 20 - EndTurnButton.TallOf(State) - 18 - height, 300, height);
         Glass.Visible = Open;
         Glass.Place(new Rect2(0, 0, 300, height));
     }

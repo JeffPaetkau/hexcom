@@ -20,7 +20,7 @@ public abstract partial class ThrowPanel : HudPart
     public override void Arrange(Vector2 screen)
     {
         var height = HeightOf();
-        Home = new Rect2(screen.X - 20 - W, screen.Y - 20 - 62 - 14 - height, W, height);
+        Home = new Rect2(screen.X - 20 - W, screen.Y - 20 - EndTurnButton.TallOf(State) - 14 - height, W, height);
         Glass.Place(new Rect2(0, 0, W, height));
         Glass.Cut = new Vector4(16, 0, 16, 0);
         Glass.Bar = new Vector4(0, 0, 2, 0);

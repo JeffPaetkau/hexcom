@@ -65,6 +65,9 @@ public sealed record HudState
     /// <summary>Ending the turn now goes on with the overwatch he was on.</summary>
     public bool EndTurnKeeps { get; init; }
 
+    /// <summary>What ending the turn as he stands would leave him to: "Sentry 1 has you in his sights". Null draws nothing.</summary>
+    public string? EndTurnDanger { get; init; }
+
     /// <summary>What goes on: "overwatch", "ambush". Given, it says so whether or not <see cref="EndTurnKeeps"/> is set.</summary>
     public string? EndTurnKeepsWhat { get; init; }
 

@@ -34,7 +34,7 @@ public partial class HudDemo : Node3D
     private static readonly string[] Moments =
     {
         "orders", "hover", "hover-far", "aiming", "aiming-refused", "refused", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
-        "contact", "alarm", "round", "bunched", "hover-perhaps", "hover-full", "hover-safe", "danger", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
+        "contact", "alarm", "round", "bunched", "hover-perhaps", "hover-full", "hover-safe", "danger", "danger-aiming", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
     };
 
     public override void _Ready()
@@ -190,6 +190,8 @@ public partial class HudDemo : Node3D
         yield return Key_(Key.Escape);
         yield return Key_(Key.Escape);
         yield return Key_(Key.Backspace);
+        yield return ("a dangerous end of turn", () => Enter("danger"));
+        yield return Click("its amber band", () => _hud.PlaceOf("end") - new Vector2(0, 34));
         yield return ("reaction comes", () => Enter("reaction"));
         yield return Key_(Key.Space);
         yield return ("reaction comes", () => Enter("reaction"));
@@ -524,13 +526,14 @@ public partial class HudDemo : Node3D
             case "danger":
                 state = state with
                 {
-                    Selected = "overwatch", EndTurnKeepsWhat = "ambush",
+                    Selected = "overwatch", EndTurnKeepsWhat = "ambush", EndTurnDanger = "Sentry 1 has you in his sights",
                     Actions = state.Actions.Select(a => a.Kind is ActionKind.Overwatch or ActionKind.Grenade or ActionKind.Stand ? a with { Danger = "Sentry 1 has you in his sights" } : a).ToArray(),
                     Mission = Raid with { AlarmRaised = true, ReliefIn = 4, ReliefFrom = "by the south road" },
                     Markers = state.Markers.Append(new MarkerView { Id = "relief", Kind = MarkerKind.Relief, At = new Vector3(60, 0, 40), Label = "Relief" }).ToArray(),
                 };
                 break;
             case "aiming-blocked": state = state with { Selected = "standard", Target = Aim("standard") with { Chance = 0, WhyNot = "The energy fence stops it", Reasons = new[] { new ChanceReason("Range 17 m") } } }; break;
+            case "danger-aiming": state = state with { Selected = "standard", Target = Aim("standard"), EndTurnDanger = "The machine gunner in the barracks has you in his sights" }; break;
             case "blast-ago":
                 state = state with
                 {
