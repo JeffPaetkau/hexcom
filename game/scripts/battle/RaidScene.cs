@@ -680,7 +680,9 @@ public partial class RaidScene : Node3D
         Lap("before opening");
         _intent.Reopen();
         Lap("reopen");
-        _tips.Say(_battle.Active!.Ap < 60 ? "end" : "move");
+        // Somebody who knows of him has him in view: that is what the smoke is for.
+        var pressed = _battle.Active!.Smokes > 0 && _battle.Active.Ap >= 40 && _stage.Contacts.Any(c => c.InView && c.Mind.Noticed is >= Rung.Searching);
+        _tips.Say(pressed ? "smoke" : _battle.Active.Ap < 60 ? "end" : "move");
         if (_battle.Round > _asked.RoundLimit && _asked.Unattended) Fail($"no end by round {_battle.Round}");
         if (_asked.Hover is { } at) _intent.CursorAt = new Vector3(at.X, _site.HeightAt(at.X, at.Y), at.Y);
         if (_asked.Shot is null || _asked.When is not null || _pictures.Waiting) return;
