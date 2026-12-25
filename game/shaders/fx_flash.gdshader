@@ -50,6 +50,6 @@ void fragment() {
 	}
 	float depth = texture(depth_tex, SCREEN_UV).r;
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
-	lit *= clamp((VERTEX.z - v.z / v.w) / 0.15 + 0.35, 0.0, 1.0);
+	lit *= clamp((VERTEX.z - v.z / v.w) / (0.10 + size * 0.45) + 0.25, 0.0, 1.0);
 	ALBEDO = mix(tint, core, clamp(lit * 0.9, 0.0, 0.9)) * lit * power;
 }

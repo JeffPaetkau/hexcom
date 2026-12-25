@@ -134,8 +134,8 @@ public partial class Effects : Node3D
         Gun.Smg => new(0.072f, 170f, 0, 2.6f, 0.013f, 5.0f, 0.5f, 0.42f, 2.2f, 0.35f, 0.07f, Cue.Smg),
         Gun.Rifle => new(0.098f, 230f, 0, 4.2f, 0.017f, 6.5f, 0.7f, 0.62f, 3.4f, 0.55f, 0.11f, Cue.Rifle),
         Gun.Marksman => new(0.5f, 420f, 0, 9f, 0.022f, 9.0f, 3.0f, 0.95f, 6.0f, 1.0f, 0.26f, Cue.Marksman),
-        Gun.EnergyCarbine => new(0.115f, 130f, 1, 2.4f, 0.028f, 6.0f, 0.75f, 0.50f, 2.6f, 0.15f, 0.06f, Cue.EnergyCarbine),
-        _ => new(0.35f, 900f, 2, 60f, 0.034f, 8.0f, 1.5f, 0.85f, 5.0f, 0.3f, 0.16f, Cue.EnergyRifle),
+        Gun.EnergyCarbine => new(0.115f, 130f, 1, 2.4f, 0.020f, 6.0f, 0.75f, 0.50f, 2.6f, 0.15f, 0.06f, Cue.EnergyCarbine),
+        _ => new(0.35f, 900f, 2, 60f, 0.022f, 7.0f, 1.5f, 0.70f, 4.0f, 0.3f, 0.16f, Cue.EnergyRifle),
     };
 
     private static bool Kinetic(Gun gun) => gun is Gun.Smg or Gun.Rifle or Gun.Marksman;
@@ -182,7 +182,7 @@ public partial class Effects : Node3D
         _glows.Take().Begin(at + ahead * 0.35f + Vector3.Up * 0.05f, tint, kick.Light, 5f + kick.Light, Kinetic(gun) ? 0.075f : 0.16f, 1.2f);
         Jolt(kick.Jolt);
 
-        var size = kick.Flash * _dice.RandfRange(0.85f, 1.2f);
+        var size = kick.Flash * _dice.RandfRange(0.85f, 1.2f) * Mathf.Sqrt(Legible(at));
         if (Kinetic(gun))
         {
             _flashes.Take().Begin(0, at, ahead, size, 9f, 0.055f, tint, _dice.Randf());
@@ -216,9 +216,10 @@ public partial class Effects : Node3D
         normal = normal.Normalized();
         var force = gun switch { Gun.Smg => 0.75f, Gun.Rifle => 1f, Gun.Marksman => 1.5f, Gun.EnergyCarbine => 0.8f, _ => 1.3f };
         var off = at + normal * 0.03f;
+        var legible = Legible(at);
 
         foreach (var (spray, straight) in Presets.Of(surface))
-            Spray(spray with { Speed = spray.Speed * (0.7f + 0.3f * force), Size = spray.Size * (0.75f + 0.25f * force) }, off, straight ? normal : (normal + Vector3.Up * 0.35f).Normalized());
+            Spray(spray with { Speed = spray.Speed * (0.7f + 0.3f * force) * Mathf.Sqrt(legible), Size = spray.Size * (0.75f + 0.25f * force) * legible }, off, straight ? normal : (normal + Vector3.Up * 0.35f).Normalized());
 
         switch (surface)
         {
@@ -228,7 +229,7 @@ public partial class Effects : Node3D
                 break;
             case Surface.Field:
                 FlareField(at, normal);
-                break;
+                return;
         }
 
         if (!Kinetic(gun) && surface != Surface.Field)
@@ -247,7 +248,7 @@ public partial class Effects : Node3D
         Sound?.PlayAt(surface switch
         {
             Surface.Concrete => Cue.HitConcrete, Surface.Metal => Cue.HitMetal, Surface.Dirt => Cue.HitDirt, Surface.Glass => Cue.HitGlass,
-            Surface.Body => Cue.HitBody, Surface.Armour => Cue.HitArmour, Surface.Field => Cue.HitField, _ => Cue.HitWood,
+            Surface.Body => Cue.HitBody, Surface.Armour => Cue.HitArmour, _ => Cue.HitWood,
         }, at);
         if (Kinetic(gun) && surface is Surface.Metal or Surface.Concrete && _dice.Randf() < 0.22f) Sound?.PlayAt(Cue.Ricochet, at);
         if (surface is Surface.Body or Surface.Armour && gun is Gun.Marksman or Gun.EnergyRifle) Punch(0.05f);
@@ -310,8 +311,8 @@ public partial class Effects : Node3D
         var ground = Ground(at, 0f);
         Sound?.PlayAt(Cue.Grenade, at);
 
-        _flashes.Take().Begin(2, low + up * 0.5f, up, 5.5f * size, 9f, 0.16f, new Color(1f, 0.72f, 0.40f), _dice.Randf());
-        _flashes.Take().Begin(1, low + up * 0.3f, up, 3.2f * size, 8f, 0.09f, new Color(1f, 0.78f, 0.50f), _dice.Randf());
+        _flashes.Take().Begin(2, low + up * 0.5f, up, 4.0f * size, 5f, 0.13f, new Color(1f, 0.72f, 0.40f), _dice.Randf());
+        _flashes.Take().Begin(1, low + up * 0.3f, up, 3.0f * size, 6f, 0.08f, new Color(1f, 0.78f, 0.50f), _dice.Randf());
         _glows.Take().Begin(at + up * 1.4f, new Color(1f, 0.62f, 0.30f), 16f * size, 16f * size, 0.55f, 2.4f, shadows: true);
 
         Presets.Blast(size, (spray, way) => Spray(spray, low, way, ground: ground));
@@ -382,6 +383,10 @@ public partial class Effects : Node3D
 
     private void Spray(Spray spray, Vector3 at, Vector3 ahead, Color? tint = null, float? ground = null)
         => _bursts.Take().Begin(spray, at, ahead, ground ?? Ground(at, 2.5f), _dice.Randf() * 100f, tint, spray.Stuff == Stuff.Puff ? Wind : Vector3.Zero);
+
+    /// <summary>Small things are drawn larger the further off the viewer is, so a hit still reads from the height the game is played at.</summary>
+    private float Legible(Vector3 at)
+        => GetViewport().GetCamera3D() is { } camera ? Mathf.Lerp(1f, 1.9f, Mathf.SmoothStep(8f, 40f, camera.GlobalPosition.DistanceTo(at))) : 1f;
 
     /// <summary>The ground under a place, or some way below it when nobody has said.</summary>
     private float Ground(Vector3 at, float below) => GroundAt?.Invoke(at.X, at.Z) ?? at.Y - below;

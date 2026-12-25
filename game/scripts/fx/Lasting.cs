@@ -93,10 +93,10 @@ internal sealed partial class Alarm : Node3D
             _head.AddChild(new SpotLight3D
             {
                 LightColor = Red, LightEnergy = i == 0 ? 9f : 5f, SpotRange = 16f, SpotAngle = 26f, SpotAttenuation = 0.9f,
-                RotationDegrees = new Vector3(-14f, i * 180f, 0f), ShadowEnabled = false,
+                RotationDegrees = new Vector3(-14f, i * 180f, 0f), ShadowEnabled = i == 0,
             });
             var look = new ShaderMaterial { Shader = Projector.Load("fx_sweep") };
-            look.SetShaderParameter("tint", Red);
+            look.SetShaderParameter(Param.Tint, Red);
             var cone = new MeshInstance3D
             {
                 Mesh = new CylinderMesh { TopRadius = 0.05f, BottomRadius = 1.7f, Height = 6.5f, CapTop = false, CapBottom = false, RadialSegments = 32, Rings = 1 },
@@ -110,19 +110,19 @@ internal sealed partial class Alarm : Node3D
         }
         AddChild(new OmniLight3D { LightColor = Red, LightEnergy = 0.7f, OmniRange = 4f });
         AddChild(new MeshInstance3D { Mesh = new QuadMesh { Size = Vector2.One }, MaterialOverride = _lens, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new Aabb(-Vector3.One, Vector3.One * 2f) });
-        _lens.SetShaderParameter("kind", 2);
-        _lens.SetShaderParameter("size", 0.7f);
-        _lens.SetShaderParameter("tint", Red);
+        _lens.SetShaderParameter(Param.Kind, 2);
+        _lens.SetShaderParameter(Param.Size, 0.7f);
+        _lens.SetShaderParameter(Param.Tint, Red);
     }
 
     public void Tick(float delta)
     {
         _turn += delta * Mathf.Tau / 1.7f;
         _head.Rotation = new Vector3(0f, _turn, 0f);
-        _lens.SetShaderParameter("origin", GlobalPosition);
+        _lens.SetShaderParameter(Param.Origin, GlobalPosition);
         var towards = GetViewport().GetCamera3D() is { } camera ? camera.GlobalPosition - GlobalPosition : Vector3.Back;
         var facing = Mathf.Abs(new Vector3(-Mathf.Sin(_turn), 0f, -Mathf.Cos(_turn)).Dot(new Vector3(towards.X, 0f, towards.Z).Normalized()));
-        _lens.SetShaderParameter("power", 2.5f + 6f * Mathf.Pow(facing, 12f));
+        _lens.SetShaderParameter(Param.Power, 2.5f + 6f * Mathf.Pow(facing, 12f));
     }
 }
 

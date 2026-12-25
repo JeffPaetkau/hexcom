@@ -88,6 +88,11 @@ public partial class FxDemo : Node3D
         var image = GetViewport().GetTexture().GetImage();
         var error = image.SavePng(_shot);
         GD.Print(error == Error.Ok ? $"captured {image.GetWidth()}x{image.GetHeight()} to {_shot}" : $"capture failed: {error}");
+        image.Dispose();
+
+        // The engine now and then trips over C# leftovers collected while it shuts down; collect them first.
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
         GetTree().Quit(error == Error.Ok ? 0 : 1);
     }
 

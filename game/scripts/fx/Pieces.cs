@@ -85,7 +85,7 @@ internal sealed partial class Burst : MultiMeshInstance3D, IPiece
         Follow = null;
 
         look.SetShaderParameter("seed", seed);
-        look.SetShaderParameter("origin", at);
+        look.SetShaderParameter(Param.Origin, at);
         look.SetShaderParameter("ahead", ahead.Normalized());
         look.SetShaderParameter("spread", spray.Spread);
         look.SetShaderParameter("ring", spray.Ring ? 1f : 0f);
@@ -98,13 +98,13 @@ internal sealed partial class Burst : MultiMeshInstance3D, IPiece
         look.SetShaderParameter("bounce", spray.Bounce);
         look.SetShaderParameter("ground", ground);
         look.SetShaderParameter("wind", wind);
-        look.SetShaderParameter("size", spray.Size);
-        look.SetShaderParameter("tint", tint ?? spray.Tint);
+        look.SetShaderParameter(Param.Size, spray.Size);
+        look.SetShaderParameter(Param.Tint, tint ?? spray.Tint);
         switch (spray.Stuff)
         {
             case Stuff.Spark:
                 look.SetShaderParameter("streak", spray.Streak);
-                look.SetShaderParameter("power", spray.Power);
+                look.SetShaderParameter(Param.Power, spray.Power);
                 look.SetShaderParameter("hot", tint is { } t ? t.Lerp(Colors.White, 0.6f) : spray.Hot);
                 look.SetShaderParameter("cool", tint ?? spray.Cool);
                 break;
@@ -123,15 +123,15 @@ internal sealed partial class Burst : MultiMeshInstance3D, IPiece
 
         _age = 0f;
         _lasts = spray.Lasts;
-        look.SetShaderParameter("age", 0f);
+        look.SetShaderParameter(Param.Age, 0f);
         Visible = true;
     }
 
     public bool Tick(float delta)
     {
         _age += delta;
-        _look.SetShaderParameter("age", _age);
-        if (Follow is not null && IsInstanceValid(Follow) && Follow.IsInsideTree()) _look.SetShaderParameter("origin", Follow.GlobalPosition);
+        _look.SetShaderParameter(Param.Age, _age);
+        if (Follow is not null && IsInstanceValid(Follow) && Follow.IsInsideTree()) _look.SetShaderParameter(Param.Origin, Follow.GlobalPosition);
         return _age < _lasts;
     }
 
@@ -171,14 +171,14 @@ internal sealed partial class Flash : MeshInstance3D, IPiece
     public void Begin(int kind, Vector3 at, Vector3 ahead, float size, float power, float lasts, Color tint, float seed)
     {
         GlobalPosition = at;
-        _look.SetShaderParameter("kind", kind);
-        _look.SetShaderParameter("origin", at);
+        _look.SetShaderParameter(Param.Kind, kind);
+        _look.SetShaderParameter(Param.Origin, at);
         _look.SetShaderParameter("ahead", ahead);
-        _look.SetShaderParameter("size", size);
-        _look.SetShaderParameter("power", power);
-        _look.SetShaderParameter("tint", tint);
+        _look.SetShaderParameter(Param.Size, size);
+        _look.SetShaderParameter(Param.Power, power);
+        _look.SetShaderParameter(Param.Tint, tint);
         _look.SetShaderParameter("seed", seed);
-        _look.SetShaderParameter("age", 0f);
+        _look.SetShaderParameter(Param.Age, 0f);
         _age = 0f; _lasts = lasts;
         Visible = true;
     }
@@ -186,7 +186,7 @@ internal sealed partial class Flash : MeshInstance3D, IPiece
     public bool Tick(float delta)
     {
         _age += delta;
-        _look.SetShaderParameter("age", Mathf.Clamp(_age / _lasts, 0f, 1f));
+        _look.SetShaderParameter(Param.Age, Mathf.Clamp(_age / _lasts, 0f, 1f));
         return _age < _lasts;
     }
 
@@ -242,16 +242,16 @@ internal sealed partial class Streak : MeshInstance3D, IPiece
     public void Begin(int kind, Vector3 from, Vector3 to, float speed, float tail, float halfWidth, float power, float linger, Color tint)
     {
         GlobalPosition = from;
-        _look.SetShaderParameter("kind", kind);
+        _look.SetShaderParameter(Param.Kind, kind);
         _look.SetShaderParameter("from", from);
         _look.SetShaderParameter("to", to);
         _look.SetShaderParameter("tail", tail);
         _look.SetShaderParameter("half_width", halfWidth);
-        _look.SetShaderParameter("power", power);
+        _look.SetShaderParameter(Param.Power, power);
         _look.SetShaderParameter("linger", linger);
-        _look.SetShaderParameter("tint", tint);
-        _look.SetShaderParameter("head", 0f);
-        _look.SetShaderParameter("age", 0f);
+        _look.SetShaderParameter(Param.Tint, tint);
+        _look.SetShaderParameter(Param.Head, 0f);
+        _look.SetShaderParameter(Param.Age, 0f);
         _speed = speed; _age = 0f;
         _lasts = from.DistanceTo(to) / speed + Math.Max(linger, tail * 2f / speed);
         Visible = true;
@@ -260,8 +260,8 @@ internal sealed partial class Streak : MeshInstance3D, IPiece
     public bool Tick(float delta)
     {
         _age += delta;
-        _look.SetShaderParameter("head", _age * _speed);
-        _look.SetShaderParameter("age", _age);
+        _look.SetShaderParameter(Param.Head, _age * _speed);
+        _look.SetShaderParameter(Param.Age, _age);
         return _age < _lasts;
     }
 
@@ -289,16 +289,16 @@ internal sealed partial class Flare : MeshInstance3D, IPiece
         var up = Math.Abs(normal.Y) > 0.95f ? Vector3.Forward : Vector3.Up;
         var side = up.Cross(normal).Normalized();
         GlobalTransform = new Transform3D(new Basis(side * size, normal.Cross(side).Normalized() * size, normal.Normalized()), at + normal * 0.02f);
-        _look.SetShaderParameter("tint", tint);
+        _look.SetShaderParameter(Param.Tint, tint);
         _age = 0f;
-        _look.SetShaderParameter("age", 0f);
+        _look.SetShaderParameter(Param.Age, 0f);
         Visible = true;
     }
 
     public bool Tick(float delta)
     {
         _age += delta;
-        _look.SetShaderParameter("age", Mathf.Clamp(_age / Lasts, 0f, 1f));
+        _look.SetShaderParameter(Param.Age, Mathf.Clamp(_age / Lasts, 0f, 1f));
         return _age < Lasts;
     }
 

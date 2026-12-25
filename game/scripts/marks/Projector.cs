@@ -56,7 +56,7 @@ internal partial class Projector : MeshInstance3D
         _wanted = 1f;
         if (now) _strength = 1f;
         Visible = true;
-        Set("strength", _strength);
+        Set(Param.Strength, _strength);
     }
 
     public void Fade() => _wanted = 0f;
@@ -68,11 +68,11 @@ internal partial class Projector : MeshInstance3D
         if (Lasts > 0f)
         {
             Age += delta;
-            Set("phase", Mathf.Clamp(Age / Lasts, 0f, 1f));
+            Set(Param.Phase, Mathf.Clamp(Age / Lasts, 0f, 1f));
             if (Age >= Lasts) { _wanted = 0f; _strength = 0f; }
         }
-        Set("strength", _strength);
-        Set("brightness", brightness);
+        Set(Param.Strength, _strength);
+        Set(Param.Brightness, brightness);
         if (Out) Visible = false;
     }
 }
