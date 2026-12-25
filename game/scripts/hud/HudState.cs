@@ -65,6 +65,9 @@ public sealed record HudState
     /// <summary>The shot being lined up. Not null means "aiming": the target panel is open and the target's tag shows the chance.</summary>
     public TargetView? Target { get; init; }
 
+    /// <summary>While a grenade is in hand and the cursor is on a place: what it would do there.</summary>
+    public BlastView? Blast { get; init; }
+
     /// <summary>The hex under the cursor, or null when the cursor is on nothing that can be walked to.</summary>
     public HexView? Hover { get; init; }
 
@@ -217,6 +220,9 @@ public sealed record TargetView
     public required string Mode { get; init; }
     public int Cost { get; init; }
     public float Chance { get; init; }
+
+    /// <summary>For a burst, the chance of each round in turn, the first the same as <see cref="Chance"/>; they climb and go wider. Empty for a single shot.</summary>
+    public IReadOnlyList<float> Rounds { get; init; } = Array.Empty<float>();
 
     /// <summary>Why the chance is what it is, most telling first. At most six.</summary>
     public IReadOnlyList<ChanceReason> Reasons { get; init; } = Array.Empty<ChanceReason>();

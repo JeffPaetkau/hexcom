@@ -34,7 +34,7 @@ public partial class HudDemo : Node3D
     private static readonly string[] Moments =
     {
         "orders", "hover", "hover-far", "aiming", "aiming-refused", "refused", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
-        "contact", "alarm", "round", "bunched", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
+        "contact", "alarm", "round", "bunched", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
     };
 
     public override void _Ready()
@@ -485,6 +485,33 @@ public partial class HudDemo : Node3D
                 _hud.StandIns = false;
                 _hud.ShowExchange(new Exchange("Somebody unseen", null, false, "Reyes", null, "From the north-east", "Reyes is down", ExchangeResult.Down));
                 break;
+            case "burst":
+                state = state with { Selected = "snap", Target = Aim("snap") with { Mode = "Burst", Chance = 0.61f, Rounds = new[] { 0.61f, 0.49f, 0.37f } } };
+                break;
+            case "blast":
+                state = state with
+                {
+                    Selected = "grenade", Preview = new ApPreview(35, 28),
+                    Blast = new BlastView
+                    {
+                        Cost = 35, FallsShort = 0.04f, GivesAway = new[] { new GivesAway(GiveawayKind.Noise, "Heard by everyone", true) },
+                        Caught = new BlastCatch[] { new("Sentry", false, 9, 22, 1f, 0.38f), new("Patrolman", false, 0, 17, 0.72f, 0.03f), new("Officer", false, 0, 12, 0.4f, 0, true) },
+                    },
+                };
+                break;
+            case "blast-ours":
+                state = state with
+                {
+                    Selected = "grenade", Preview = new ApPreview(35, 28),
+                    Blast = new BlastView
+                    {
+                        Cost = 35, FallsShort = 0.18f, Warning = "One of ours is too close", GivesAway = new[] { new GivesAway(GiveawayKind.Noise, "Heard by everyone", true) },
+                        Caught = new BlastCatch[] { new("Sentry", false, 9, 22, 1f, 0.38f), new("Ito", true, 0, 14, 0.55f, 0.08f) },
+                    },
+                };
+                break;
+            case "blast-nobody": state = state with { Selected = "grenade", Blast = new BlastView { Cost = 35, Warning = "It may catch on something and fall short", FallsShort = 0.31f } }; break;
+            case "blast-refused": state = state with { Selected = "grenade", Blast = new BlastView { Refusal = "Too far to throw" } }; break;
             case "bunched":
                 (_bunched["kade"], _bunched["ito"], _bunched["voss"]) = (new Vector3(-0.8f, 0, 0.9f), new Vector3(0.7f, 0, 1.2f), new Vector3(0.2f, 0, -0.9f));
                 break;

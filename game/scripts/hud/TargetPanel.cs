@@ -35,7 +35,7 @@ public partial class TargetPanel : HudPart
         if (_shown is not { } t) return 100;
         var height = 56f;
         if (t.Refusal is not null) return height + 54 + 34;
-        height += 66 + t.Reasons.Count * 21 + 14;
+        height += 66 + (t.Reasons.Count + (t.Rounds.Count > 1 ? 1 : 0)) * 21 + 14;
         height += t.Hp is not null ? 44 : t.HitsToDrop is not null ? 26 : -6;
         height += t.GivesAway.Count > 0 ? t.GivesAway.Count * 22 + 10 : 0;
         return height + 66;
@@ -81,13 +81,26 @@ public partial class TargetPanel : HudPart
         var tint = OfChance(t.Chance);
         var wide = this.Words(new Vector2(pad - 2, y - 2), $"{Mathf.RoundToInt(_chance.Value * 100)}", Heavy, 60, tint);
         this.Words(new Vector2(pad + wide + 1, y + 5), "%", Strong, 26, tint);
-        this.Label(new Vector2(pad + wide + 3, y + 34), "to hit", Soft);
+        this.Label(new Vector2(pad + wide + 3, y + 34), t.Rounds.Count > 1 ? "first round" : "to hit", Soft);
         // The damage beside it: the two numbers a shot is weighed by.
         var damage = t.DamageMin == t.DamageMax ? $"{t.DamageMin}" : $"{t.DamageMin}–{t.DamageMax}";
         this.WordsRight(new Vector2(W - pad, y + 5), damage, Strong, 26, Ink);
         this.WordsRight(new Vector2(W - pad, y + 34), "DAMAGE", Caps, 12, Soft);
         y += 66;
 
+        if (t.Rounds.Count > 1)
+        {
+            // The big figure is the first round's alone, and the others are worse.
+            this.Words(new Vector2(pad, y), $"{t.Rounds.Count} rounds, climbing", Body, 16, Soft);
+            var x = W - pad;
+            for (var i = t.Rounds.Count - 1; i >= 0; i--)
+            {
+                var words = $"{Mathf.RoundToInt(t.Rounds[i] * 100)}" + (i == t.Rounds.Count - 1 ? "%" : "");
+                this.WordsRight(new Vector2(x, y), words, Strong, 16, OfChance(t.Rounds[i]));
+                x -= HudStyle.Width(words, Strong, 16) + 11;
+            }
+            y += 21;
+        }
         foreach (var reason in t.Reasons)
         {
             this.Words(new Vector2(pad, y), Fit(reason.Label, Body, 16, 200), Body, 16, Soft);
