@@ -565,20 +565,34 @@ public sealed class HudFeed
     /// </summary>
     public void Rehearse(Soldier me, Reach reach)
     {
-        _ = Build(HudPhase.Orders);
+        // Letters are cut the first time they are drawn at a size, so the whole interface goes behind the briefing once.
+        var far = reach.All.OrderByDescending(r => r.Cost).First();
+        var state = Build(HudPhase.Orders);
+        _hud.Show(state with
+        {
+            Actions = Enum.GetValues<ActionKind>().Take(10).Select((k, i) => new ActionView { Id = $"{k}", Kind = k, Name = $"{k} shot", Cost = 8 + 7 * i, Badge = "x3", Detail = "The quick brown fox jumps over the lazy dog, 0123456789 %." }).ToList(),
+            Selected = $"{ActionKind.Grenade}", Preview = new ApPreview(38, 41), EndTurnBanks = 70,
+            Hover = new HexView { At = At(far.Hex), Cost = far.Cost, Strides = 12, Banked = 27, KnownEnemies = 2, CoveredFrom = 1, Cover = CoverGrade.Low, SeenBy = 1, Risks = new[] { "Too little left to react" } },
+            Smoke = new SmokeView { Cost = 30, ThinsRound = 5, GoneRound = 6 },
+        });
         _barriers = _survey.Barriers();
         _barriersOf = _field.Version;
         _marks.ShowReach(Cells(me, reach), _barriers, At(me.Hex));
-        var far = reach.All.OrderByDescending(r => r.Cost).First();
         _marks.ShowPath(new List<PathStop> { new(At(me.Hex), ReachBand.Aimed), new(At(far.Hex), ReachBand.Snap) });
         _marks.ShowGhost(At(far.Hex), 0f, true);
         _marks.ShowCursor(At(far.Hex), CursorKind.Move);
         _marks.ShowSightLines(new[] { new SightLine(Eye(me), At(far.Hex) + Vector3.Up, SightKind.Clear) });
         _ = _survey.Fan(At(me.Hex), 0f, 90f);
+        _marks.ShowThrow(Eye(me), At(far.Hex), 4f, true);
+        _marks.ShowLandings(new[] { (At(far.Hex), 1f, false) });
+        _marks.ShowSmoke("aim", At(far.Hex), 3f, (_, _) => true);
     }
 
     public void Rehearsed()
     {
+        PutAway();
+        _shown = default;
+        _hud.Show(State);
         _marks.HideReach();
         _marks.HidePath();
         _marks.HideGhost();
