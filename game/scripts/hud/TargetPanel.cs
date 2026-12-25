@@ -84,8 +84,18 @@ public partial class TargetPanel : HudPart
         this.Label(new Vector2(pad + wide + 3, y + 34), t.Rounds.Count > 1 ? "first round" : "to hit", Soft);
         // The damage beside it: the two numbers a shot is weighed by.
         var damage = t.DamageMin == t.DamageMax ? $"{t.DamageMin}" : $"{t.DamageMin}–{t.DamageMax}";
-        this.WordsRight(new Vector2(W - pad, y + 5), damage, Strong, 26, Ink);
-        this.WordsRight(new Vector2(W - pad, y + 34), "DAMAGE", Caps, 12, Soft);
+        if (t.WhyNot is { } why)
+        {
+            // What it would do does not matter when it does not get there.
+            var left = pad + wide + 58;
+            var lines = Break(why, Strong, 16, W - pad - left);
+            for (var i = 0; i < lines.Count && i < 3; i++) this.Words(new Vector2(left, y + (lines.Count > 2 ? 0 : 7) + i * 19), lines[i], Strong, 16, Amber);
+        }
+        else
+        {
+            this.WordsRight(new Vector2(W - pad, y + 5), damage, Strong, 26, Ink);
+            this.WordsRight(new Vector2(W - pad, y + 34), "DAMAGE", Caps, 12, Soft);
+        }
         y += 66;
 
         if (t.Rounds.Count > 1)
@@ -157,12 +167,13 @@ public partial class TargetPanel : HudPart
         var box = new Rect2(10, y, W - 20, 28);
         if (t.Refusal is null)
         {
+            var edge = t.WhyNot is null ? Cyan : Amber;
             var hot = Hot == "fire";
-            this.Fill(Cut(box, 7, 0, 7, 0), Cyan.Fade(hot ? 0.32f : 0.16f));
-            this.Outline(Cut(box, 7, 0, 7, 0), Cyan.Fade(hot ? 1f : 0.55f));
-            var x = pad + 2 + this.Key(new Vector2(pad + 2, y + 5), "SPACE", Cyan) + 9;
+            this.Fill(Cut(box, 7, 0, 7, 0), edge.Fade(hot ? 0.32f : 0.16f));
+            this.Outline(Cut(box, 7, 0, 7, 0), edge.Fade(hot ? 1f : 0.55f));
+            var x = pad + 2 + this.Key(new Vector2(pad + 2, y + 5), "SPACE", edge) + 9;
             this.Words(new Vector2(x, y + 6), "Fire", Strong, 17, Ink);
-            this.WordsRight(new Vector2(W - pad - 4, y + 6), $"{t.Cost} AP", Strong, 17, Cyan);
+            this.WordsRight(new Vector2(W - pad - 4, y + 6), $"{t.Cost} AP", Strong, 17, edge);
             Zone(box, "fire", () => Hud.RaiseConfirm());
             y += 32;
             x = pad;
@@ -243,24 +254,51 @@ public partial class HexTip : HudPart
         return best;
     }
 
-    private List<(string Icon, string Words, Color Colour)> Lines()
+    private readonly record struct Line(string Icon, string Words, Color Colour, string? Tail = null)
     {
-        var lines = new List<(string, string, Color)>();
+        public float Width => 34 + HudStyle.Width(Words, Body, 15) + (Tail is null ? 0 : 8 + HudStyle.Width(Tail, Body, 13)) + 14;
+    }
+
+    /// <summary>More than this is not read before the click. Dangers are never dropped for it.</summary>
+    private const int Most = 5;
+
+    /// <summary>What he runs into first, then what the place is worth, then what only may be, then what is said elsewhere too.</summary>
+    private List<Line> Lines()
+    {
+        var lines = new List<Line>();
         if (_shown is not { } h) return lines;
+        if (h.KnownEnemies > 0 && h.SeenBy > 0) lines.Add(new("eye", h.KnownEnemies == 1 ? "In his sight" : $"In sight of {h.SeenBy} of {h.KnownEnemies}", Amber));
+        if (h.Note is { } note) lines.Add(new("warning", note, Amber));
+        foreach (var risk in h.Risks) lines.Add(new("warning", risk, Amber));
+
+        var covered = h.Cover != CoverGrade.None && h.CoveredFrom > 0;
         if (h.KnownEnemies > 0)
         {
             var from = h.KnownEnemies == 1 ? "" : h.CoveredFrom == h.KnownEnemies ? " from all" : $" from {h.CoveredFrom} of {h.KnownEnemies}";
-            lines.Add(h.CoveredFrom == 0 || h.Cover == CoverGrade.None ? ("shield-none", "No cover", Amber)
-                : h.Cover == CoverGrade.Low ? ("shield-low", "Low cover" + from, Ink) : ("shield-high", "Full cover" + from, Good));
-            lines.Add(h.SeenBy == 0 ? ("eye-closed", "Out of their sight", Good) : ("eye", h.KnownEnemies == 1 ? "In his sight" : $"In sight of {h.SeenBy} of {h.KnownEnemies}", Amber));
+            lines.Add(!covered ? new("shield-none", "No cover", Amber) : h.Cover == CoverGrade.Low ? new("shield-low", "Low cover" + from, Ink) : new("shield-high", "Full cover" + from, Good));
         }
-        if (h.Banked is { } bank && h.Cost is not null) lines.Add(("bank", bank > 0 ? $"{bank} banked if you end there" : "Nothing left to bank", bank > 0 ? Soft : Faint));
-        if (h.Note is { } note) lines.Add(("warning", note, Amber));
-        foreach (var risk in h.Risks) lines.Add(("warning", risk, Amber));
-        // Quieter than what is certain, and never so many that they bury it.
-        const int most = 3;
-        for (var i = 0; i < h.Perhaps.Count && i < most; i++) lines.Add(("question", h.Perhaps[i].Words, Soft.Fade(0.72f)));
-        if (h.Perhaps.Count > most) lines.Add(("question", $"and {h.Perhaps.Count - most} more might", Soft.Fade(0.72f)));
+        Line? shot = h.Shot switch
+        {
+            null => null,
+            { Chance: < 0.005f } no => new("standard", no.Note ?? "No shot from there", Soft),
+            var s => new("standard", $"{Percent(s.Chance)} at {s.At} from there", Ink, s.Note),
+        };
+        Line? hidden = h.KnownEnemies > 0 && h.SeenBy == 0 ? new("eye-closed", "Out of their sight", Good) : null;
+        Line? banked = h.Banked is { } bank && h.Cost is not null ? new("bank", bank > 0 ? $"{bank} banked if you end there" : "Nothing left to bank", bank > 0 ? Soft : Faint) : null;
+        var maybe = Math.Min(h.Perhaps.Count, 3);
+
+        // Dropped in this order: the bank, which his own panel says as well; all but one who only might see him; and that he is
+        // out of sight, where full cover says as much.
+        int Count() => lines.Count + (shot is null ? 0 : 1) + (hidden is null ? 0 : 1) + (banked is null ? 0 : 1) + maybe;
+        if (Count() > Most) banked = null;
+        while (Count() > Most && maybe > 1) maybe--;
+        if (Count() > Most && covered && h.Cover == CoverGrade.High && h.CoveredFrom == h.KnownEnemies) hidden = null;
+
+        if (hidden is { } a) lines.Add(a);
+        if (shot is { } b) lines.Add(b);
+        for (var i = 0; i < maybe; i++)
+            lines.Add(new("question", h.Perhaps[i].Words, Soft.Fade(0.72f), i == maybe - 1 && h.Perhaps.Count > maybe ? $"and {h.Perhaps.Count - maybe} more" : null));
+        if (banked is { } c) lines.Add(c);
         return lines;
     }
 
@@ -268,7 +306,7 @@ public partial class HexTip : HudPart
     {
         var lines = Lines();
         var width = 130f;
-        foreach (var line in lines) width = Mathf.Max(width, 34 + HudStyle.Width(line.Words, Body, 15) + 14);
+        foreach (var line in lines) width = Mathf.Max(width, line.Width);
         var height = 38f + lines.Count * 20 + (lines.Count > 0 ? 6 : 0);
         return new Vector2(width, height);
     }
@@ -292,10 +330,11 @@ public partial class HexTip : HudPart
         }
         else this.Words(new Vector2(12, 11), "Cannot go there", Strong, 17, Amber);
         var y = 38f;
-        foreach (var (icon, words, colour) in Lines())
+        foreach (var line in Lines())
         {
-            this.Icon(icon, new Vector2(20, y + 8), 16, colour);
-            this.Words(new Vector2(34, y), words, Body, 15, colour);
+            this.Icon(line.Icon, new Vector2(20, y + 8), 16, line.Colour);
+            var wide = this.Words(new Vector2(34, y), line.Words, Body, 15, line.Colour);
+            if (line.Tail is { } tail) this.Words(new Vector2(42 + wide, y + 2), tail, Body, 13, Faint);
             y += 20;
         }
     }
