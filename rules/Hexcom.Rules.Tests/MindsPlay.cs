@@ -22,7 +22,7 @@ internal static class MindsPlay
     public static Rehearsal Raid(int seed, string way = "gate", bool rash = false, MindModel? model = null, Func<Battle, Action<string>>? watcher = null)
     {
         var site = Outpost.Build();
-        return new Rehearsal(site, OutpostRoster.Build(site, seed), new SquadBot(seed, Approach.Outpost.First(a => a.Name == way), rash), new HostileMind(seed, model), seed, way, Rules, watcher: watcher);
+        return new Rehearsal(site, OutpostRoster.Build(site, seed, way, model), new SquadBot(seed, Approach.Outpost.First(a => a.Name == way), rash), new HostileMind(seed, model), seed, way, Rules, watcher: watcher);
     }
 
     /// <summary>A squad that does nothing at all, so that the others can be watched at their own business.</summary>

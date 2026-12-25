@@ -43,6 +43,9 @@ internal sealed class Fighter
         _model = model;
     }
 
+    /// <summary>Whether a way goes where one of his own has just been dropped. Nobody follows him through the same door.</summary>
+    public Func<IReadOnlyList<Hex>, bool> Deadly { get; set; } = _ => false;
+
     // ---- the two basic questions ----
 
     /// <summary>The share of a weapon's accuracy left at a distance: the same shape the rules use, near enough to compare places by.</summary>
@@ -205,9 +208,9 @@ internal sealed class Fighter
     /// <summary>What crossing to a place might cost him: one shot from each who could follow him over the open part of it.</summary>
     private double OnTheWay(SideView view, Soldier me, Hex to, IReadOnlyList<Threat> threats)
     {
-        if (to == me.Hex || threats.Count == 0) return 0;
+        if (to == me.Hex) return 0;
         var way = Mover.Way(view, to, Gait.Walk);
-        var sum = 0.0;
+        var sum = Deadly(way) ? 60.0 : 0.0;
         foreach (var t in threats.Where(t => t.Fresh))
         {
             double worst = 0, open = 0;

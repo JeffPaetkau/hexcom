@@ -26,6 +26,7 @@ public sealed partial class HostileMind : IMind
     private Landmarks _marks = null!;
     private Net _net = null!;
     private int _heardTo;
+    private int _round;
 
     public HostileMind(int seed = 1, MindModel? model = null)
     {
@@ -83,6 +84,7 @@ public sealed partial class HostileMind : IMind
 
     private void Wake(SideView view)
     {
+        _round = view.Round;
         if (_net is null)
         {
             _lay = new Lay(view.Field);
@@ -99,6 +101,9 @@ public sealed partial class HostileMind : IMind
                     .Where(p => p.Item2 is not null).Select(p => (p.Id, p.Item2!.Value)).ToList(),
             };
         }
+
+        _mover.Dread = h => _net.Bloodied(h, _round);
+        _fighter.Deadly = way => _net.Deadly(way, _round);
 
         foreach (var s in view.Own)
         {
@@ -172,6 +177,8 @@ public sealed partial class HostileMind : IMind
                     if (_heads.TryGetValue(d.Soldier, out var fallen))
                     {
                         _net.Stir();
+                        var place = view.Own.First(o => o.Id == d.Soldier).Hex;
+                        if (Noticed(view, place)) _net.Fell(place, view.Round);
                         // The ones who see their officer drop are as shaken as by the first shot.
                         if (fallen.Duty == Role.Officer)
                             foreach (var m in view.Own.Where(s => s.InPlay && _lay.Metres(s.Hex, view.Own.First(o => o.Id == d.Soldier).Hex) < 25)) _heads[m.Id].HadHisFright = false;
@@ -183,6 +190,12 @@ public sealed partial class HostileMind : IMind
 
         _heardTo = upTo;
     }
+
+    /// <summary>
+    /// Whether the others know that somebody fell there: they saw it, or were close enough to hear him go down. What nobody saw or heard
+    /// they find out from the body.
+    /// </summary>
+    private bool Noticed(SideView view, Hex hex) => Witnessed(view, hex) || view.Own.Any(s => s.InPlay && _lay.Metres(s.Hex, hex) < 13);
 
     /// <summary>Whether anybody still on his feet was where he could see something happen there.</summary>
     private bool Witnessed(SideView view, Hex hex)
@@ -199,6 +212,8 @@ public sealed partial class HostileMind : IMind
         head.Futile.Clear();
         Look(view, me, head);
         MissTheCore(view, me);
+        // He has come upon one of theirs lying there, and tells himself what that means.
+        if (view.ContactsOf(me.Id).FirstOrDefault(c => c.How == LearnedBy.Body && c.RoundsOld <= 1) is { } body) _net.Fell(body.Place, view.Round);
         _net.RollCall(view);
         Relieve(view, me, head);
     }
