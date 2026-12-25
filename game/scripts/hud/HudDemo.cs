@@ -34,7 +34,7 @@ public partial class HudDemo : Node3D
     private static readonly string[] Moments =
     {
         "orders", "hover", "hover-far", "aiming", "aiming-refused", "refused", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
-        "contact", "alarm", "round", "hits", "log", "core", "briefing", "pause", "options", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
+        "contact", "alarm", "round", "hits", "log", "core", "briefing", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
     };
 
     public override void _Ready()
@@ -71,7 +71,7 @@ public partial class HudDemo : Node3D
         BuildPlace();
         BuildPeople();
 
-        _hud = new BattleHud { Locate = id => _heads.TryGetValue(id, out var at) ? at + _away : null };
+        _hud = new BattleHud { Locate = id => _heads.TryGetValue(id, out var at) ? at + _away : null, StandIns = true };
         AddChild(_hud);
         _hud.Options = new[]
         {
@@ -94,6 +94,7 @@ public partial class HudDemo : Node3D
         if (_probe is not null) { Probe(); return; }
         if (_file is null && _folder is null) return;
         _frames++;
+        if (_frames == 3 && _state == "briefing-pad") _hud.PointAt(_hud.PlaceOf("way:rear"));
         if (_frames == 5) _hud.Settle();
         if (_frames < 9) return;
 
@@ -191,11 +192,45 @@ public partial class HudDemo : Node3D
         yield return Key_(Key.Right);
         yield return Key_(Key.Right);
         yield return Click("easy", () => _hud.PlaceOf("c:difficulty0"));
+        yield return Key_(Key.Down);
+        yield return Key_(Key.Down);
+        yield return Key_(Key.Down);
+        yield return Key_(Key.Up);
+        yield return Key_(Key.A);
+        yield return Key_(Key.D);
+        yield return Click("the row of the rear wall", () => _hud.PlaceOf("way:rear"));
+        yield return Click("the gap on the map", () => _hud.PlaceOf("way:gap", true));
+        yield return ("the same page again, with its pictures", () => { _hud.OpenBriefing(Brief() with { Way = "gate" }); GD.Print($"still {_hud.Way}"); });
+        yield return Key_(Key.Tab);
         yield return Key_(Key.Space);
+        yield return ("a tip for a thing", () => _hud.ShowTip("Tip", "Do it.", id: "move"));
+        yield return ("another thing done", () => { _hud.HideTip("end"); GD.Print($"tip showing {_hud.TipShowing}"); });
+        yield return ("the thing done", () => { _hud.HideTip("move"); GD.Print($"tip showing {_hud.TipShowing}"); });
         yield return ("debrief", () => Enter("debrief"));
         yield return Key_(Key.K);
+        yield return ("the account is at", () => GD.Print(_hud.Scrolled));
         yield return Click("wheel over the account", () => screen / 2, MouseButton.WheelDown);
+        yield return ("the account is at", () => GD.Print(_hud.Scrolled));
+        yield return Click("wheel back", () => screen / 2, MouseButton.WheelUp);
+        yield return ("the account is at", () => GD.Print(_hud.Scrolled));
         yield return Key_(Key.Pagedown);
+        yield return ("the account is at", () => GD.Print(_hud.Scrolled));
+        foreach (var (what, part, down) in new[] { ("take the bar", 0.05f, true), ("draw it to the middle", 0.5f, true), ("draw it to the end", 0.98f, true), ("let go", 0.98f, false), ("move away without it", 0.1f, false) })
+        {
+            yield return (what, () => Drag(part, down, what is "take the bar" or "let go"));
+            yield return ("the account is at", () => GD.Print(_hud.Scrolled));
+        }
+        _hud.LetGo();
+
+        void Drag(float part, bool down, bool button)
+        {
+            var bar = _hud.ScrollBar;
+            var at = new Vector2(bar.GetCenter().X, bar.Position.Y + bar.Size.Y * part);
+            var spot = GetViewport().GetFinalTransform() * at;
+            // The real mouse is elsewhere, and the interface asks where it is every frame.
+            _hud.PointAt(at);
+            if (button) Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = spot, GlobalPosition = spot });
+        }
         yield return ("on the account", () => GD.Print(_hud.PlaceOf("back").X > 0));
         yield return Key_(Key.Escape);
         yield return Click("what they knew", () => _hud.PlaceOf("account"));
@@ -220,6 +255,7 @@ public partial class HudDemo : Node3D
         _hud.UnitHovered += id => GD.Print($"hovered {id}");
         _hud.ReactionAnswered += id => { GD.Print($"answered {id ?? "hold"}"); Enter("others"); };
         _hud.BriefingAccepted += () => { GD.Print("begin"); Enter("orders"); };
+        _hud.WayChosen += id => GD.Print($"way {id}, and asked: {_hud.Way}");
         _hud.RetryPressed += () => { GD.Print("retry"); Enter("briefing"); };
         _hud.QuitPressed += () => GetTree().Quit();
         _hud.OptionChanged += (id, value) => GD.Print($"option {id} = {value}");
@@ -346,6 +382,7 @@ public partial class HudDemo : Node3D
 
     private void Enter(string moment)
     {
+        _hud.StandIns = true;
         _hud.ClosePause(); _hud.CloseBriefing(); _hud.CloseDebrief(); _hud.HoldMore(false); _hud.ClearFeedback();
         var capture = _file is not null || _folder is not null;
         if (capture) _hud.PointAt(new Vector2(-50, -50));
@@ -415,6 +452,14 @@ public partial class HudDemo : Node3D
                 state = state with { Soldier = Reyes with { CarryingCore = true, Hp = 16, Notice = Notice.Noticed, Ap = 20 }, Mission = Raid with { Objective = "Get out with the core", Next = null, AlarmRaised = true, ReliefIn = 1 } };
                 break;
             case "briefing": _hud.OpenBriefing(Brief()); break;
+            case "briefing-pad": _hud.OpenBriefing(Brief() with { Way = "pad" }); break;
+            case "briefing-late": _hud.StandIns = false; _hud.OpenBriefing(Brief()); break;
+            case "hover-near":
+                _hud.StandIns = false;
+                state = state with { Hover = hover, Preview = new ApPreview(35, 28) };
+                Point(new Vector3(-5.4f, 0, 2.6f));
+                Path(new Vector3(-3.2f, 0, 5.4f), new Vector3(-5.4f, 0, 2.6f));
+                break;
             case "pause": _hud.OpenPause(); break;
             case "options": _hud.OpenPause("options"); break;
             case "debrief": _hud.OpenDebrief(Won()); break;
@@ -493,7 +538,14 @@ public partial class HudDemo : Node3D
         Kind = "Raid", Title = "Outpost Kessel", Place = "Dusk, clear, a light wind from the west",
         Situation = "A relay outpost holds a data core we want. The garrison is small, bored and does not expect company. Go in however you like, take the core from the main building and get out again. If the alarm goes, a relief team is a few minutes away.",
         Objectives = new[] { "Take the data core from the main building", "Get everyone out by any of the ways in" },
-        WaysIn = new WayIn[] { new("A", "Front gate", "Short, lit, two sentries"), new("B", "Fence gap", "Dark and in nobody’s view, but it is a long crawl and it opens right beside the barracks"), new("C", "Rear wall", "Over the top, by the generator"), new("D", "Landing pad", "Open ground, nobody looks") },
+        Way = "gap",
+        WaysIn = new WayIn[]
+        {
+            new("A", "Front gate", "Short, lit, two sentries", "gate", "Thirty metres of lit road. Fast if both sentries fall at once.", new Vector2[] { new(-6, 29), new(-1, 12), new(-1, -1), new(7, -3), new(8, -8), new(7, -15) }),
+            new("B", "Fence gap", "Dark and in nobody’s view, but it is a long crawl and it opens right beside the barracks", "gap", "Nobody watches it, but a noise there wakes the barracks.", new Vector2[] { new(-44, 14), new(-41, -2), new(-34, -4.5f), new(-14, -6), new(-10, -12), new(7, -15) }),
+            new("C", "Rear wall", "Over the top, by the generator", "rear", "The longest walk, and the shortest way to the core once over.", new Vector2[] { new(-42, -29), new(-20, -31), new(2, -30), new(2, -22), new(7, -15) }),
+            new("D", "Landing pad", "Open ground, nobody looks", "pad", "No fence at all, and nothing to hide behind for forty metres.", new Vector2[] { new(44, 12), new(36, -2), new(20, -8), new(13, -12), new(7, -15) }),
+        },
         Squad = new SquadMember[] { new("Reyes", "Leader", "Pulse carbine"), new("Kade", "Scout", "Compact SMG"), new("Ito", "Gunner", "Automatic rifle"), new("Voss", "Marksman", "Longrifle") },
         Opposition = new[] { "Two sentries on the gate, one man in the tower", "A patrol of two along the fence", "Others inside; how many is not known" },
         Choices = new[]

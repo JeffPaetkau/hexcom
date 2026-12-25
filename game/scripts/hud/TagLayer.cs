@@ -48,6 +48,12 @@ public partial class TagLayer : HudPart
     private float _clock;
     private bool _settled;
 
+    /// <summary>Every place that has a tag or a panel on it, as last drawn.</summary>
+    internal IReadOnlyList<Rect2> Taken => _taken;
+
+    /// <summary>The man whose turn it is, from his tag to his feet, as last drawn.</summary>
+    internal Rect2? Mover { get; private set; }
+
     public TagLayer() => Slide = Vector2.Zero;
 
     public override bool Solid => false;
@@ -117,6 +123,7 @@ public partial class TagLayer : HudPart
         _furniture.AddRange(Hud.Furniture());
         _taken.AddRange(_furniture);
 
+        Mover = null;
         PaintRings();
         PaintBeliefLines();
         PaintWatchers();
@@ -388,6 +395,12 @@ public partial class TagLayer : HudPart
 
             var plate = new Rect2(seat + shape.Position, shape.Size);
             this.Fill(Cut(plate, 6, 0, 6, 0), new Color(Dark, s.Active ? 0.78f : 0.6f));
+            if (s.Active)
+            {
+                var feet = See(head + Vector3.Down * 1.7f, out var foot) ? foot : on;
+                var half = Mathf.Max(12f, Mathf.Abs(feet.Y - on.Y) * 0.35f);
+                Mover = plate.Merge(new Rect2(on.X - half, on.Y - 4, 2 * half, Mathf.Max(feet.Y - on.Y, 0) + 10)).Grow(5);
+            }
             if (s.Active || hot) this.Outline(Cut(plate, 6, 0, 6, 0), Cyan.Fade(s.Active ? 0.75f : 0.4f));
 
             this.Icon(HudIcons.Of(s.Notice), new Vector2(left - 11, seat.Y - (many > 1 ? 4 : 0)), 18, colour.Fade(s.Notice == Notice.Hidden ? 0.8f : 1f));

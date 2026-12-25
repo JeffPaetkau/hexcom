@@ -28,6 +28,9 @@ public partial class AccountView : Control
         Visible = false;
     }
 
+    /// <summary>How far down it is, in units.</summary>
+    public float At => _at.Value;
+
     private float Most => Mathf.Max(0, _tall - Size.Y);
     private float Room => Size.X - 26f;
 
