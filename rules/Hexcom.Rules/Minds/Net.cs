@@ -239,14 +239,16 @@ internal sealed partial class Net
         var live = _reports.Values.Where(r => round - r.Round <= _model.SearchRounds && r.KnownBy.Count > 0).ToList();
         foreach (var p in people)
         {
-            var own = _known[p.Id] = Fronts(live.Where(r => r.KnownBy.Contains(p.Id)).ToList(), round);
+            var own = _known[p.Id] = Fronts(live.Where(r => r.KnownBy.Contains(p.Id)).ToList(), round, p.Id);
             // As long as he has one of them in his sights, or hears that somebody has, it is a fight; after that it is a chase.
             if (own.Any(f => f.Age == 0) || view.ContactsOf(p.Id).Any(c => c.InView) || (own.Count > 0 && _losses.Any(l => l.KnownBy.Contains(p.Id) && round - l.Round <= 1))) _hot.Add(p.Id);
             if (_hot.Contains(p.Id)) _pursuit[p.Id] = round;
+            if (view.ContactsOf(p.Id).Any(c => c.InView && c.Rung >= Rung.Alerted)) _saw[p.Id] = round;
+            else if (_hot.Contains(p.Id)) _saw.TryAdd(p.Id, round);
         }
 
         MindTheOfficer(view, people);
-        var fronts = Fronts(live, round);
+        var fronts = Fronts(live, round, Everybody);
         foreach (var p in people)
             if (view.Mission.AlarmRaised || p.Alertness == Alertness.Combat || KnowsCoreGone(p.Id) || live.Any(r => r.KnownBy.Contains(p.Id) && (r.Subject < 0 || r.Certainty >= 75))) _sure.Add(p.Id);
         var unsure = people.Where(p => !_sure.Contains(p.Id)).ToList();
@@ -361,7 +363,11 @@ internal sealed partial class Net
         if (blind.Count > 0) Watch(view, Teams(blind));
         var teams = Joined(Teams(left.Values.Except(blind)));
 
-        var fighting = teams.Where(t => t.Men.Any(m => _hot.Contains(m.Id))).ToList();
+        // Noise alone does not make a fight. When none of a team has had anybody in his sights for a while they stop holding what may be an
+        // empty rock and send one to look, unless they are on their way round it already.
+        bool Staring((string Name, List<Soldier> Men) t) => t.Men.All(m => round - _saw.GetValueOrDefault(m.Id, round) >= _model.StareRounds)
+                                                             && !(_flanks.TryGetValue(t.Name, out var plan) && !plan.NoWay);
+        var fighting = teams.Where(t => t.Men.Any(m => _hot.Contains(m.Id)) && !Staring(t)).ToList();
         var chasing = teams.Where(t => !fighting.Contains(t) && t.Men.Any(m => _pursuit.TryGetValue(m.Id, out var since) && round - since <= _model.SearchRounds)).ToList();
         if (fighting.Count > 0) Fight(view, people, fighting, fronts);
         else _flanks.Clear();
@@ -372,13 +378,27 @@ internal sealed partial class Net
     /// <summary>What each knows of where the trouble is, and who has reason to think it is still going on.</summary>
     private readonly Dictionary<int, List<Front>> _known = new();
     private readonly HashSet<int> _hot = new();
+
+    /// <summary>When each last had one of them in his own sights, or when the fight reached him.</summary>
+    private readonly Dictionary<int, int> _saw = new();
     private readonly HashSet<int> _sure = new();
     private readonly Dictionary<int, Hex> _where = new();
 
     private bool IsHot(int soldier) => _hot.Contains(soldier);
 
     /// <summary>Where he would go to find them.</summary>
-    private Hex Theirs(Soldier s) => Nearest(_known[s.Id], s.Hex)!.Value;
+    /// <summary>The one of the places he knows of that is his to deal with. He does not turn from it to another that is only a little nearer.</summary>
+    private Hex Theirs(Soldier s)
+    {
+        var known = _known[s.Id];
+        double Price(Front f) => _lay.Metres(f.At, s.Hex) + f.Age * 10;
+        var best = known.OrderBy(Price).First();
+        if (_his.TryGetValue(s.Id, out var had) && known.Where(f => _lay.Metres(f.At, had) < 10).Select(f => (Front?)f).FirstOrDefault() is { } still && Price(still) < Price(best) + _model.Steady) best = still;
+        _his[s.Id] = best.At;
+        return best.At;
+    }
+
+    private readonly Dictionary<int, Hex> _his = new();
 
     private static List<(string Name, List<Soldier> Men)> Teams(IEnumerable<Soldier> men)
         => men.GroupBy(TeamOf).Select(g => (Name: g.Key, Men: g.OrderBy(s => s.Id).ToList())).ToList();
@@ -403,9 +423,19 @@ internal sealed partial class Net
 
     private readonly record struct Front(Hex At, double Weight, int Age, double Blur, double? Heading);
 
-    /// <summary>Where the trouble is: the reports gathered into at most two places.</summary>
-    private List<Front> Fronts(List<Report> live, int round)
+    private const int Everybody = -1;
+
+    private readonly Dictionary<int, List<(Hex At, int Round)>> _held = new();
+
+    /// <summary>
+    /// Where the trouble is: the reports gathered into at most two places. People do not change their minds about that with every shout: the
+    /// place they have in mind stands until the news of it is two rounds older than of another, or there is a good deal more of that, or whoever
+    /// was there has been seen elsewhere.
+    /// </summary>
+    private List<Front> Fronts(List<Report> live, int round, int whose)
     {
+        var held = _held.GetValueOrDefault(whose) ?? new List<(Hex At, int Round)>();
+        double Known(Report r) => held.Count > 0 && _lay.Metres(held[0].At, r.Place) < 10 ? 1.9 : held.Count > 1 && _lay.Metres(held[1].At, r.Place) < 10 ? 1.4 : 1;
         // A noise adds nothing once somebody has seen who is making it.
         if (live.Any(r => r.Subject >= 0 && round - r.Round <= 1)) live = live.Where(r => r.Subject >= 0).ToList();
         double Weight(Report r) => Math.Pow(0.6, round - r.Round) / (1 + r.Blur / 10);
@@ -413,13 +443,17 @@ internal sealed partial class Net
         var rest = live;
         while (rest.Count > 0 && fronts.Count < 2)
         {
-            var heart = rest.OrderByDescending(r => rest.Where(o => _lay.Metres(o.Place, r.Place) < 14).Sum(Weight)).First();
+            var heart = rest.OrderByDescending(r => rest.Where(o => _lay.Metres(o.Place, r.Place) < 14).Sum(Weight) * Known(r)).First();
             var close = rest.Where(o => _lay.Metres(o.Place, heart.Place) < 14).ToList();
             var at = _lay.Near(heart.Place.Point(), 6) ?? heart.Place;
+            // A few metres this way or that in the same round is the same place.
+            foreach (var h in held.Where(h => _lay.Metres(h.At, at) is var off && (off < 4 || (off < 8 && (h.Round == round || heart.Round <= h.Round)))).Take(1)) at = h.At;
             fronts.Add(new Front(at, close.Sum(Weight), close.Min(r => round - r.Round), heart.Blur, heart.Heading));
-            rest = rest.Where(o => _lay.Metres(o.Place, heart.Place) >= 26).ToList();
+            // A second place has to be well away from the first to count as one; once it does, it does not stop at every step.
+            rest = rest.Where(o => _lay.Metres(o.Place, heart.Place) is var off && (off >= 26 || (off >= 17 && held.Any(h => _lay.Metres(h.At, o.Place) < 10)))).ToList();
         }
 
+        _held[whose] = fronts.Select(f => (f.At, held.Where(h => h.At == f.At).Select(h => (int?)h.Round).FirstOrDefault() ?? round)).ToList();
         return fronts;
     }
 
