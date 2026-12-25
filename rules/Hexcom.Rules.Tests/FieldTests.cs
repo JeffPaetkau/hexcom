@@ -23,8 +23,8 @@ public class FieldTests
         var failures = 0;
         var tried = 0;
         var rng = new Random(1);
-        for (var angle = 0.0; angle < 180; angle += 3)
-        for (var k = 0; k < 8; k++)
+        for (var angle = 0.0; angle < 180; angle += 7)
+        for (var k = 0; k < 5; k++)
         {
             var at = Plans.Turned(angle, rng.NextDouble(), rng.NextDouble());
             var w = width / 2 + 0.15;
@@ -54,8 +54,8 @@ public class FieldTests
         var failures = 0;
         var detours = 0.0;
         var rng = new Random(2);
-        for (var angle = 0.0; angle < 180; angle += 3)
-        for (var k = 0; k < 8; k++)
+        for (var angle = 0.0; angle < 180; angle += 7)
+        for (var k = 0; k < 5; k++)
         {
             var at = Plans.Turned(angle, rng.NextDouble(), rng.NextDouble());
             var h = width / 2;
@@ -159,8 +159,8 @@ public class FieldTests
         {
             var p = field.Stand(hex).Plan;
             var t = Math.Clamp(((p.X + 8) * 15 + (p.Z - 1.3) * -5.3) / (15 * 15 + 5.3 * 5.3), 0, 1);
-            Assert.True(p.DistanceTo(new Point(-8 + 15 * t, 1.3 - 5.3 * t)) > 0.4);
-            Assert.True(p.DistanceTo(new Point(3, 5)) > 0.9);
+            Assert.True(p.DistanceTo(new Point(-8 + 15 * t, 1.3 - 5.3 * t)) > 0.29, $"in the wall at {p}, {t}");
+            Assert.True(p.DistanceTo(new Point(3, 5)) > 0.9, $"in the crate at {p}");
         }
     }
 

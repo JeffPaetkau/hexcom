@@ -89,7 +89,7 @@ public sealed partial class SideView
     // ---- the ground ----
 
     /// <summary>Where one of ours can get to with a budget (default: his points left), and what it would leave him.</summary>
-    public Reach Reach(Soldier soldier, Gait gait = Gait.Walk, int? budget = null) => throw new NotImplementedException();
+    public Grounds.Reach Reach(Soldier soldier, Gait gait = Gait.Walk, int? budget = null) => throw new NotImplementedException();
 
     /// <summary>What a hex offers against the known opponents, or only against those one of ours knows of himself.</summary>
     public HexReport Report(Hex hex, Stance stance, int? asKnownTo = null) => throw new NotImplementedException();
