@@ -74,7 +74,11 @@ public partial class RaidScene : Node3D
         _cast.Settle(true);
         Frame();
         ApplySettings();
-        if (!_asked.Headless) Portraits();
+        if (!_asked.Headless)
+        {
+            Portraits();
+            Warm();
+        }
 
         if (_asked.Scenario is null && !_asked.SkipBriefing && !_asked.Auto) _hud.OpenBriefing(Papers.Briefing(_plan, _roster, Portrait));
         else Start();
@@ -204,7 +208,9 @@ public partial class RaidScene : Node3D
     /// <summary>Where the camera opens: over the squad with the station ahead of them, or where a capture wants it.</summary>
     private void Frame()
     {
-        _camera.Set(_asked.Focus ?? Home(), _asked.Yaw ?? (_asked.Scenario is null ? 50f : 20f), _asked.Pitch ?? 48f, _asked.Zoom ?? 31f);
+        var opening = _asked.Scenario is null;
+        var ahead = opening ? new Vector2(11f, -10f) : Vector2.Zero;
+        _camera.Set(_asked.Focus ?? Home() + ahead, _asked.Yaw ?? (opening ? 38f : 20f), _asked.Pitch ?? (opening ? 43f : 48f), _asked.Zoom ?? 38f);
         _camera.Settle();
     }
 
@@ -219,6 +225,25 @@ public partial class RaidScene : Node3D
         }
         _feed.Refresh(PhaseNow(), true);
         if (!_started) _hud.OpenBriefing(Papers.Briefing(_plan, _roster, Portrait));
+    }
+
+    /// <summary>
+    /// Set everything off once, just under the ground in front of the camera while the briefing covers the screen: the card makes its shaders
+    /// ready the first time each is drawn, and that must not happen in the middle of the first shot.
+    /// </summary>
+    private async void Warm()
+    {
+        var muted = _sound.Muted;
+        _sound.Muted = true;
+        var at = _camera.Focus + Vector3.Down * 2.5f;
+        foreach (var gun in Enum.GetValues<Gun>())
+            _ = _effects.Fire(gun, at + Vector3.Left * 3f, Enum.GetValues<Fx.Surface>().Select(s => new Landing(at + Vector3.Right * (int)s * 0.4f, s, Vector3.Up)).ToList());
+        _ = _effects.Explode(at, 3f);
+        _effects.BreakGlass(at, Vector3.Forward, 1f, 1f, Vector3.Forward);
+        for (var i = 0; i < 12; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (!IsInstanceValid(this)) return;
+        _effects.Clear();
+        _sound.Muted = muted;
     }
 
     private Texture2D? Portrait(Side side, Role role) => _feed.Portraits.GetValueOrDefault((side, role));
@@ -348,6 +373,7 @@ public partial class RaidScene : Node3D
 
         Uncover();
         Listen();
+        if (_asked.Unattended && !_asked.HandTest && !_asked.Headless && _intent.CursorAt is { } at) _hud.PointAt(_camera.Lens.UnprojectPosition(at));
         KeepPace(delta);
         Measure(delta);
         _pictures.Tick(this, delta, Note(), () => GetTree().Quit());

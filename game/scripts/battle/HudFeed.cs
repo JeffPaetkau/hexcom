@@ -269,7 +269,8 @@ public sealed class HudFeed
         if (_intent.Hover is not { } hex || _survey.Active is not { } me || _intent.HoverUnit is not null) return null;
         var report = _survey.Report(hex, me.Stance);
         var lines = report.Lines;
-        if (!report.Standable && move is null) return null;
+        // Out of reach or where he stands already, a card is worth its room only if there is somebody to have cover from.
+        if (move is null && (!report.Standable || report.Lines.Count == 0)) return null;
 
         var covered = lines.Count(l => l.OfMe < 0.6);
         var worst = lines.Count == 0 ? 0 : lines.Max(l => l.OfMe);
@@ -280,7 +281,7 @@ public sealed class HudFeed
             KnownEnemies = lines.Count, CoveredFrom = covered,
             Cover = lines.Count == 0 || worst >= 0.85 ? CoverGrade.None : worst >= 0.35 ? CoverGrade.Low : CoverGrade.High,
             SeenBy = lines.Count(l => l.OfMe > 0.02 && l.Watching),
-            Note = here ? "He is here" : move?.Refusal ?? move?.Warning ?? (move is null ? "Too far this turn" : null),
+            Note = here ? null : move?.Refusal ?? move?.Warning ?? (move is null ? "Too far this turn" : null),
         };
     }
 
