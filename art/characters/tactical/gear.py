@@ -394,10 +394,10 @@ def their_pack(kind):
 def cape(ours=False):
     """From the shoulders down the back: the officer's half cape in rust, the marksman's in the cloth of his hood with a pale hem."""
     def f(p):
-        x, y, z = p.T; t = np.clip((1.56 - y) / .52, 0, 1); back = (.262 if ours else .125) + .085 * t + .016 * np.sin(x * 46 + 1.2) * t + .05 * np.clip(1 - y / 1.5, 0, 1)
+        x, y, z = p.T; t = np.clip((1.56 - y) / .52, 0, 1); back = (.222 if ours else .125) + (.045 if ours else .085) * t + .016 * np.sin(x * 46 + 1.2) * t + .05 * np.clip(1 - y / 1.5, 0, 1)
         side_ = np.clip((-x - .20) / .06, 0, 1); d = z - back + .30 * side_ * .3; d = np.abs(d) - .006
         
-        if ours: d = np.abs(z - np.where(y > 1.50, back - (y - 1.50) * 2.4, back) - .35 * np.maximum(np.abs(x) - .13, 0) * -1.1) - .006; d = np.maximum(d, np.abs(x) - (.165 + .075 * t)); d = np.maximum(d, y - 1.590); return np.maximum(d, .93 + .12 * np.abs(x) + .02 * np.sin(x * 60) - y) * .5
+        if ours: d = np.abs(z - np.where(y > 1.47, back - (y - 1.47) * 1.5, back) + 2.2 * np.maximum(np.abs(x) - .07, 0) ** 1.6) - .006; d = np.maximum(d, np.abs(x) - (.165 + .075 * t)); d = np.maximum(d, y - 1.590); return np.maximum(d, .93 + .12 * np.abs(x) + .02 * np.sin(x * 60) - y) * .5
         d = np.maximum(d, np.abs(x + .055 + .03 * t) - (.170 + .060 * t)); d = np.maximum(d, y - 1.575 - .1 * np.minimum(x + .1, 0)); return np.maximum(d, .96 + .10 * (x + .1) - y) * .8
 
     def w(p):
