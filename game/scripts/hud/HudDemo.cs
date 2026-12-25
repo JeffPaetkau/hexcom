@@ -34,7 +34,7 @@ public partial class HudDemo : Node3D
     private static readonly string[] Moments =
     {
         "orders", "hover", "hover-far", "aiming", "aiming-refused", "refused", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
-        "contact", "alarm", "round", "hits", "log", "core", "briefing", "pause", "options", "debrief", "lost", "tip", "tip-alarm", "tip-reaction",
+        "contact", "alarm", "round", "hits", "log", "core", "briefing", "pause", "options", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
     };
 
     public override void _Ready()
@@ -187,7 +187,21 @@ public partial class HudDemo : Node3D
         yield return Key_(Key.Escape);
         yield return Key_(Key.Space);
         yield return Click("end turn", () => _hud.PlaceOf("end"));
+        yield return ("briefing", () => Enter("briefing"));
+        yield return Key_(Key.Right);
+        yield return Key_(Key.Right);
+        yield return Click("easy", () => _hud.PlaceOf("c:difficulty0"));
+        yield return Key_(Key.Space);
         yield return ("debrief", () => Enter("debrief"));
+        yield return Key_(Key.K);
+        yield return Click("wheel over the account", () => screen / 2, MouseButton.WheelDown);
+        yield return Key_(Key.Pagedown);
+        yield return ("on the account", () => GD.Print(_hud.PlaceOf("back").X > 0));
+        yield return Key_(Key.Escape);
+        yield return Click("what they knew", () => _hud.PlaceOf("account"));
+        yield return ("on the account", () => GD.Print(_hud.PlaceOf("back").X > 0));
+        yield return Click("back", () => _hud.PlaceOf("back"));
+        yield return ("on the account", () => GD.Print(_hud.PlaceOf("back").X > 0));
         yield return Key_(Key.R);
     }
 
@@ -404,6 +418,8 @@ public partial class HudDemo : Node3D
             case "pause": _hud.OpenPause(); break;
             case "options": _hud.OpenPause("options"); break;
             case "debrief": _hud.OpenDebrief(Won()); break;
+            case "account": _hud.OpenAccount(Won()); break;
+            case "account-end": _hud.OpenAccount(Won(), true); break;
             case "lost": _hud.OpenDebrief(Lost()); break;
         }
         if (moment != "log" && _logOpen) _hud.ToggleLog();
@@ -480,6 +496,13 @@ public partial class HudDemo : Node3D
         WaysIn = new WayIn[] { new("A", "Front gate", "Short, lit, two sentries"), new("B", "Fence gap", "Dark and in nobody’s view, but it is a long crawl and it opens right beside the barracks"), new("C", "Rear wall", "Over the top, by the generator"), new("D", "Landing pad", "Open ground, nobody looks") },
         Squad = new SquadMember[] { new("Reyes", "Leader", "Pulse carbine"), new("Kade", "Scout", "Compact SMG"), new("Ito", "Gunner", "Automatic rifle"), new("Voss", "Marksman", "Longrifle") },
         Opposition = new[] { "Two sentries on the gate, one man in the tower", "A patrol of two along the fence", "Others inside; how many is not known" },
+        Choices = new[]
+        {
+            new OptionView("difficulty", "Difficulty", OptionKind.Choice, 1, new[] { "Easy", "Normal", "Hard" }, null, new[]
+            {
+                "They are slow to notice and shoot badly.", "They notice and shoot as trained soldiers do.", "They are sharp, talk at once and shoot well. The relief is a round nearer.",
+            }),
+        },
         Plan = new PlanMap(new Rect2(-48, -34, 96, 66), new PlanShape[]
         {
             new(PlanKind.Road, new Vector2[] { new(-6, 32), new(2, 32), new(3, 6), new(-3, 6) }),
@@ -501,10 +524,27 @@ public partial class HudDemo : Node3D
 
     private static DebriefView Won() => new()
     {
-        Outcome = Outcome.Won, Verdict = "Core taken", Summary = "In by the fence gap, out by the pad. The alarm went in round 6 and the relief came to an empty yard.",
+        Account = Night(), Outcome = Outcome.Won, Verdict = "Core taken", Summary = "In by the fence gap, out by the pad. The alarm went in round 6 and the relief came to an empty yard.",
         Statistics = new Statistic[] { new("Rounds", "9"), new("Enemies down", "6 of 11"), new("Rounds unseen", "5"), new("Hits", "14 of 23"), new("Alarm", "Round 6") },
         Squad = new DebriefSoldier[] { new("Reyes", "Leader", true, 38, 70, 7, 4, 2), new("Kade", "Scout", true, 60, 60, 4, 3, 1), new("Ito", "Gunner", true, 21, 80, 9, 4, 1), new("Voss", "Marksman", true, 60, 60, 3, 3, 2) },
     };
+
+    private static AccountRound[] Night()
+    {
+        AccountLine L(string who, string words, AccountMood mood) => new(who, words, mood);
+        return new AccountRound[]
+        {
+            new(1, "A quiet evening", new[] { L("Sentry Holm", "at the gate, talking to Brandt", AccountMood.Calm), L("Sentry Brandt", "at the gate, back to the road", AccountMood.Calm), L("Tower watch", "looking out to the west", AccountMood.Calm) }),
+            new(2, "Nothing to report", new[] { L("Patrolman Dorn", "walking the north fence", AccountMood.Calm) }),
+            new(3, "The patrol hears something", new[] { L("Patrolman Dorn", "heard steps beyond the fence gap; stopped to listen", AccountMood.Uneasy), L("Patrolman Aske", "waiting for Dorn", AccountMood.Calm) }),
+            new(4, "It was probably an animal", new[] { L("Patrolman Dorn", "going to look by the generators", AccountMood.Uneasy), L("Patrolman Aske", "following ten metres behind, watching the containers because Dorn asked him to, and thinking about supper", AccountMood.Uneasy) }),
+            new(5, "Someone is inside the fence", new[] { L("Patrolman Dorn", "saw a shape between the containers", AccountMood.Searching), L("Patrolman Aske", "told by Dorn; covering him", AccountMood.Searching), L("Officer Reuss", "in the command block, knew nothing", AccountMood.Calm) }),
+            new(6, "A shot, and the whole post is awake", new[] { L("Patrolman Dorn", "shot by the containers", AccountMood.Down), L("Patrolman Aske", "saw where the beam came from and fired back", AccountMood.Fighting), L("Sentry Holm", "ran for the alarm panel", AccountMood.Searching), L("Sentry Brandt", "took cover facing the wrong way", AccountMood.Searching), L("Officer Reuss", "called the relief", AccountMood.Searching), L("Tower watch", "turned the light on the yard", AccountMood.Searching) }),
+            new(7, "They search the wrong side of the yard", new[] { L("Trooper Vik", "out of the barracks, to the vehicles", AccountMood.Searching), L("Trooper Lund", "with Vik", AccountMood.Searching), L("Patrolman Aske", "lost sight of them; still shooting at the containers", AccountMood.Fighting) }),
+            new(8, "The core is gone", new[] { L("Core guard", "shot at the door", AccountMood.Down), L("Officer Reuss", "heard the door and turned; saw one of them leave by the back", AccountMood.Fighting), L("Trooper Vik", "sent to the rear wall", AccountMood.Searching) }),
+            new(9, "The relief comes to an empty yard", new[] { L("Relief leader", "in by the gate, nobody to shoot at", AccountMood.Searching), L("Officer Reuss", "still guarding the back door", AccountMood.Uneasy) }),
+        };
+    }
 
     private static DebriefView Lost() => new()
     {

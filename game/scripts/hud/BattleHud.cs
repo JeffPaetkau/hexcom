@@ -172,6 +172,9 @@ public partial class BattleHud : CanvasLayer
 
     public void OpenDebrief(DebriefView view) { _debrief.View = view; _debrief.Open(); }
 
+    /// <summary>The debrief already at the other side's account.</summary>
+    public void OpenAccount(DebriefView view, bool atEnd = false) { OpenDebrief(view); _debrief.Read(true); if (atEnd) _debrief.ScrollToEnd(); }
+
     public void CloseDebrief() => _debrief.Close();
 
     public void OpenPause() { _pause.Reset(); _pause.Open(); Paused?.Invoke(true); }
@@ -293,7 +296,9 @@ public partial class BattleHud : CanvasLayer
             case InputEventMouseButton { ButtonIndex: MouseButton.Right } button:
                 OnRight(button);
                 break;
-            case InputEventMouseButton when PageOpen:
+            case InputEventMouseButton wheel when PageOpen:
+                if (wheel is { Pressed: true, ButtonIndex: MouseButton.WheelDown }) Page?.Wheel(1);
+                if (wheel is { Pressed: true, ButtonIndex: MouseButton.WheelUp }) Page?.Wheel(-1);
                 Used();
                 break;
             case InputEventKey key:
@@ -345,7 +350,7 @@ public partial class BattleHud : CanvasLayer
         if (Page is { } page)
         {
             // Sliders and lists repeat while a key is held; buttons do not.
-            if (e.Echo && key is not (Key.Left or Key.Right or Key.Up or Key.Down)) { Used(); return; }
+            if (e.Echo && key is not (Key.Left or Key.Right or Key.Up or Key.Down or Key.Pageup or Key.Pagedown)) { Used(); return; }
             if (page.Key(key) || key != Key.F11) Used();
             return;
         }
