@@ -31,7 +31,7 @@ internal sealed class Box
     /// <summary>The level it stands on if that is a deck or a prop's own spot; null to follow the ground along its length.</summary>
     public double? Base { get; init; }
 
-    public bool Locked { get; init; }
+    public bool Locked { get; set; }
 
     /// <summary>An open door or a broken pane is not there.</summary>
     public bool Gone { get; set; }

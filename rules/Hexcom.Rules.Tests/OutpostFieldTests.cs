@@ -17,7 +17,7 @@ public class OutpostFieldTests
     [Fact]
     public void Everywhere_that_matters_can_be_walked_to_from_the_start()
     {
-        var site = Outpost.Build();
+        var site = Rosters.Station;
         var clock = Stopwatch.StartNew();
         var field = new Field(site);
         _out.WriteLine($"laid out in {clock.Elapsed.TotalMilliseconds:F0} ms, {field.Standable().Count()} hexes");
@@ -34,7 +34,7 @@ public class OutpostFieldTests
     [Fact]
     public void Every_door_can_be_used_and_the_rear_wall_can_be_vaulted()
     {
-        var site = Outpost.Build();
+        var site = Rosters.Station;
         var field = new Field(site);
         var used = field.Standable().SelectMany(h => field.Doors(h)).ToHashSet();
         Assert.Empty(site.Doors.Select(d => d.Id).Except(used));
@@ -47,7 +47,7 @@ public class OutpostFieldTests
     [Fact]
     public void A_look_across_the_outpost_is_quick()
     {
-        var field = new Field(Outpost.Build());
+        var field = new Field(Rosters.Station);
         var hexes = field.Standable().ToList();
         var rng = new Random(1);
         var clock = Stopwatch.StartNew();

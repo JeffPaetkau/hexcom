@@ -80,8 +80,27 @@ view, and a "movement" or "sound" marker below that, `Blur` metres wide. `Contac
 `Plan(...).Witnesses` says which known opponents would see or hear the order.
 A mind should decide from `ContactsOf(me)`, and declare what it is doing with `DeclareOrder` (free).
 
+## Quickness
+
+About 5 µs for a new sight line, remembered until a door moves or a pane breaks; about 2 ms for a turn's reach; a hover (`Plan` of a move and
+`Report`) well under a millisecond. One caller at a time: reading a view fills caches. There is no static state, so battles may run side by side.
+
 ## Choices
 
 - Facing is any compass bearing. Turning costs by the angle, 4 a sixth of a turn. A shot includes turning to it.
-- A walk through a closed, unlocked door opens it as part of the move, at the price of opening it.
-- A closed door may be opened and shut by `DoorOrder`; a locked one is kicked in, loudly, by anybody without the keys (the hostile side has them).
+- A walk through a shut, unlocked door opens it as part of the move, at the price of opening it. A locked one is kicked in with `DoorOrder`,
+  loudly, by the squad; the hostile side has the keys. Doors and broken panes are known to both sides at once.
+- Somebody is **in view** when a soldier has a line to him, is at least alerted (75) to him and has not got his back to him. Below that he is a
+  marker, even with a line. A soldier may shoot at anybody he was sure of within the last round and has a line to, whichever way he faces.
+- Told and heard certainty stop at 70 and 60: nobody is startled by, or can shoot at, what he was only told.
+- A surprise happens once, when a contact first passes 75, and again only after it has faded below 50.
+- Overwatch answers a move, a shot or anything else done in the arc by somebody in view; the option waits for the best moment on the way left.
+- Reactions are not themselves reacted to. After a shot from the bank a watcher keeps his arc while he can afford another.
+- Out of turn, calling it in is a choice made with the bank; on his own turn a soldier reports a new contact by himself (8 AP). So a guard
+  dealt with before his next turn never makes the call. The squad keeps off the radio within 7 m of somebody who has not noticed them.
+- The first round through glass only breaks it. A round through something light does half damage.
+- A near miss takes 5 points from the target's bank: that is what suppression is.
+- Friends can be walked past but not stopped on; nobody slips past an enemy closer than 0.6 m, or diagonally between two soldiers.
+- Walking into somebody unseen stops the move, gives back what was not spent, and both know it.
+- The squad never cools below alert. Hostiles who were ever alert cool to wary and stay there.
+- The verdict comes when nobody of the squad is left in play. `WithdrawOrder` ends it at once: those standing in an exit are out.

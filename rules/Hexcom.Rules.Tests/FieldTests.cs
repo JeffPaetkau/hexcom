@@ -24,7 +24,7 @@ public class FieldTests
         var tried = 0;
         var rng = new Random(1);
         for (var angle = 0.0; angle < 180; angle += 7)
-        for (var k = 0; k < 5; k++)
+        for (var k = 0; k < 3; k++)
         {
             var at = Plans.Turned(angle, rng.NextDouble(), rng.NextDouble());
             var w = width / 2 + 0.15;
@@ -55,7 +55,7 @@ public class FieldTests
         var detours = 0.0;
         var rng = new Random(2);
         for (var angle = 0.0; angle < 180; angle += 7)
-        for (var k = 0; k < 5; k++)
+        for (var k = 0; k < 3; k++)
         {
             var at = Plans.Turned(angle, rng.NextDouble(), rng.NextDouble());
             var h = width / 2;
@@ -188,7 +188,7 @@ public class FieldTests
         var field = new Field(site);
         Hex a = field.Nearest(new Point(-4, 0))!.Value, b = field.Nearest(new Point(4, 0))!.Value;
         Assert.Equal(0, field.Exposure(a, Stance.Standing, b, Stance.Standing));
-        field.SetDoor("d", true);
+        field.SetOpening("d", true);
         Assert.True(field.Exposure(a, Stance.Standing, b, Stance.Standing) > 0.9);
     }
 

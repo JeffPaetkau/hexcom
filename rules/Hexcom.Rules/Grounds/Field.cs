@@ -16,7 +16,7 @@ public sealed partial class Field
     private const double Cell = 4;
 
     private readonly List<Box> _boxes = new();
-    private readonly Dictionary<string, Box> _doors = new();
+    private readonly Dictionary<string, Box> _openings = new();
     private readonly List<Box>?[] _cells;
     private readonly int _cellsX, _cellsZ;
     private readonly double _minX, _minZ, _maxX, _maxZ;
@@ -151,30 +151,50 @@ public sealed partial class Field
     /// <summary>The height of the ground at a point, decks aside.</summary>
     public double GroundAt(double x, double z) => _heights.At(x, z);
 
-    // ---- doors and glass ----
+    // ---- doors, glass and power ----
 
-    public bool IsOpen(string doorId) => _doors.TryGetValue(doorId, out var d) && d.Gone;
+    public bool IsOpen(string doorId) => _openings.TryGetValue(doorId, out var d) && d.Gone;
 
-    public bool IsLocked(string doorId) => _doors.TryGetValue(doorId, out var d) && d is { Gone: false, Locked: true };
+    public bool IsLocked(string doorId) => _openings.TryGetValue(doorId, out var d) && d is { Gone: false, Locked: true };
+
+    public bool IsBroken(string paneId) => IsOpen(paneId);
 
     /// <summary>How near a point is to a door, metres.</summary>
-    public double ToDoor(string doorId, Point from) => _doors[doorId].Distance(from);
+    public double ToDoor(string doorId, Point from) => _openings[doorId].Distance(from);
 
-    internal void SetDoor(string doorId, bool open)
+    internal IEnumerable<string> Openings => _openings.Keys;
+
+    internal Point MiddleOf(string openingId) => _openings[openingId].Centre;
+
+    internal bool IsPane(string openingId) => _openings[openingId].Kind == BoxKind.Wall;
+
+    /// <summary>Open or shut a door, or break a pane: the sill under one stays, and can now be climbed over.</summary>
+    internal void SetOpening(string id, bool open, bool locked = false)
     {
-        _doors[doorId].Gone = open;
+        var box = _openings[id];
+        (box.Gone, box.Locked) = (open, locked);
+        if (box.Kind == BoxKind.Wall) ForgetSteps();
         Changed();
     }
 
-    /// <summary>Break a pane. The sill under it stays, and can now be climbed over.</summary>
-    internal void Break(string wallId)
+    internal bool HasLock(string id) => _openings[id].Locked;
+
+    /// <summary>Whether two fields over one site have a door or a pane alike.</summary>
+    internal bool Agrees(Field other, string id) => _openings[id].Gone == other._openings[id].Gone && _openings[id].Locked == other._openings[id].Locked;
+
+    /// <summary>Take down everything that stands only while there is power.</summary>
+    internal void CutPower()
     {
         foreach (var box in _boxes)
-            if (box.Id == wallId && box.Matter == Matter.Glass) box.Gone = true;
+            if (box.Matter == Matter.Field) box.Gone = true;
+        ForgetSteps();
+        Changed();
+    }
 
+    private void ForgetSteps()
+    {
         Array.Clear(_links);
         Array.Clear(_steps);
-        Changed();
     }
 
     private void Changed()
@@ -182,6 +202,26 @@ public sealed partial class Field
         Version++;
         _looks.Clear();
     }
+
+    /// <summary>Whether an eye has a line to some part of a door or a pane, from its own side of it.</summary>
+    internal bool SeesOpening(Spot eye, string id)
+    {
+        var box = _openings[id];
+        double nx = -box.Uz, nz = box.Ux;
+        var side = (eye.X - box.Centre.X) * nx + (eye.Z - box.Centre.Z) * nz >= 0 ? 1 : -1;
+        var off = side * (box.HalfThickness + 0.12);
+        foreach (var along in new[] { 0, -0.75, 0.75, -0.4, 0.4 })
+        foreach (var up in new[] { 0.6, 0.25 })
+        {
+            double x = box.Centre.X + box.Ux * box.HalfLength * along + nx * off, z = box.Centre.Z + box.Uz * box.HalfLength * along + nz * off;
+            if (Sees(eye, new Spot(x, BaseOf(box, x, z) + box.Height * up, z))) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether a line passes through a door or a pane, or near enough.</summary>
+    internal bool Through(string id, Spot from, Spot to) => _openings[id].Crosses(from.X, from.Z, to.X, to.Z, 0.5, out _, out _);
 
     // ---- laying it out ----
 
@@ -221,7 +261,7 @@ public sealed partial class Field
             Foot = foot, Height = height, Matter = matter, Locked = locked, Gone = open,
         };
         Add(box);
-        if (kind == BoxKind.Door) _doors[id] = box;
+        if (kind == BoxKind.Door || matter == Matter.Glass) _openings[id] = box;
     }
 
     private void Add(Box box) => _boxes.Add(box);

@@ -38,6 +38,7 @@ public sealed partial class Battle
         Site = site;
         Seed = seed;
         Field = new Field(site, Rules.Moving);
+        _asKnown = new[] { new Field(site, Rules.Moving), new Field(site, Rules.Moving) };
         _dice = new Random(seed);
         _views = new[] { new SideView(this, Side.Player), new SideView(this, Side.Hostile) };
 
@@ -67,6 +68,7 @@ public sealed partial class Battle
 
     public RuleBook Rules { get; }
 
+    /// <summary>The ground as it is. A side plans on the ground as it knows it: <see cref="SideView.Field"/>.</summary>
     public Field Field { get; }
 
     public Phase Phase => _verdict != Verdict.Undecided ? Phase.Over : Window is not null ? Phase.Reaction : Phase.Order;
@@ -167,7 +169,7 @@ public sealed partial class Battle
         if (soldier.Held is not null)
         {
             soldier.Held = null;
-            Note(new ArcDropped(soldier.Id), Audience(soldier));
+            Note(new ArcDropped(soldier.Id), soldier.Side.Flag());
         }
 
         Note(new TurnBegan(soldier.Id), Audience(soldier));
@@ -197,6 +199,7 @@ public sealed partial class Battle
         var quiet = Round - soldier.LastTrouble;
         var before = soldier.Alertness;
         if (before == Alertness.Combat && quiet > Rules.Noticing.CombatCools) Become(soldier, Alertness.Alert);
+        else if (soldier.Side == Side.Player) return; // on a raid nobody goes off the boil
         else if (before == Alertness.Alert && quiet > Rules.Noticing.AlertCools) Become(soldier, Alertness.Wary);
         else if (before == Alertness.Wary && !soldier.EverAlerted && quiet > Rules.Noticing.AlertCools) Become(soldier, Alertness.Relaxed);
     }
