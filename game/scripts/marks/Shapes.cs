@@ -76,13 +76,13 @@ internal sealed class Curve
         last = band;
     }
 
-    /// <summary>Red: metres from the line, green: metres along it, blue: its height, for every texel near it.</summary>
+    /// <summary>Red: metres to the side of the line, green: metres along it, blue: its height, alpha: metres from it on either side.</summary>
     public float[] Rasterise(Vector2 low, int width, int height, float texel)
     {
         const float wide = 0.85f;
-        var data = new float[width * height * 3];
+        var data = new float[width * height * 4];
         var best = new float[width * height];
-        for (var i = 0; i < best.Length; i++) { best[i] = 4f; data[i * 3] = 2f; }
+        for (var i = 0; i < best.Length; i++) { best[i] = 4f; data[i * 4 + 3] = 2f; }
 
         for (var i = 0; i + 1 < _points.Count; i++)
         {
@@ -102,9 +102,10 @@ internal sealed class Curve
                     var o = y * width + x;
                     if (d >= best[o]) continue;
                     best[o] = d;
-                    data[o * 3] = d;
-                    data[o * 3 + 1] = _along[i] + held * length;
-                    data[o * 3 + 2] = Mathf.Lerp(_points[i].Y, _points[i + 1].Y, Math.Clamp(held, 0f, 1f));
+                    data[o * 4] = d * MathF.Sign(run.Cross(p) + 1e-9f);
+                    data[o * 4 + 3] = d;
+                    data[o * 4 + 1] = _along[i] + held * length;
+                    data[o * 4 + 2] = Mathf.Lerp(_points[i].Y, _points[i + 1].Y, Math.Clamp(held, 0f, 1f));
                 }
         }
         return data;

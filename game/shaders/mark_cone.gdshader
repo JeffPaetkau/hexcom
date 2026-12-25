@@ -30,8 +30,8 @@ void fragment() {
 	float hatch = abs(fract((p.x - p.y) * 0.8) - 0.5) / 0.8 * 0.7071;
 	float hatching = line(hatch - 0.2, 0.012, px) * inside * hatched;
 
-	float haze = inside * (mix(0.13, 0.035, far) + 0.05 * sweep * (1.0 - far)) + 0.14 * inside * exp(-max(d, 0.0) * 4.0) * mix(1.0, 0.4, far);
-	float lit = edge * mix(1.4, 0.7, far) + ring * 0.28 + hatching * 0.24;
+	float haze = inside * (mix(0.11, 0.03, far) + 0.05 * sweep * (1.0 - far)) + 0.14 * inside * exp(-max(d, 0.0) * 4.0) * mix(1.0, 0.4, far);
+	float lit = edge * mix(1.4, 0.7, far) + ring * 0.28 + hatching * 0.17;
 	float k = on_ground * strength * smoothstep(0.35, 0.6, r);
 	ALBEDO = (mix(tint, vec3(1.0), 0.2) * lit + tint * haze) * k * brightness;
 	ALPHA = clamp(max(inside * mix(0.18, 0.08, far), max(min(lit, 1.0) * 0.8, 0.22 * exp(-abs(d) * 8.0))) * k, 0.0, 1.0);

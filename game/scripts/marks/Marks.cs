@@ -141,7 +141,7 @@ public partial class Marks : Node3D
 
         _path ??= Add(new Projector("mark_path", 2));
         _path.Rate = 16f;
-        _path.Set("field", ImageTexture.CreateFromImage(Image.CreateFromData(width, height, false, Image.Format.Rgbf, MemoryMarshal.AsBytes(data.AsSpan()))));
+        _path.Set("field", ImageTexture.CreateFromImage(Image.CreateFromData(width, height, false, Image.Format.Rgbaf, MemoryMarshal.AsBytes(data.AsSpan()))));
         _path.Set("area", Corner(area));
         _path.Set("whole", way.Length);
         _path.Set("snap_from", way.SnapFrom);
@@ -238,7 +238,7 @@ public partial class Marks : Node3D
     }
 
     /// <summary>
-    /// Lines through the air between a place and those who matter to it. Ours run out, cool; theirs run in, hot. Clear is unbroken,
+    /// Lines through the air between a place and those who matter to it. Ours are cool, theirs hot, and light runs along each from the eye that looks. Clear is unbroken,
     /// partly covered is dashed, blocked is a thin dotted trace that stops at a cross.
     /// </summary>
     public void ShowSightLines(IReadOnlyList<SightLine> lines)
@@ -248,23 +248,20 @@ public partial class Marks : Node3D
         var ribbon = new Ribbon();
         foreach (var sight in lines)
         {
-            // The two directions between the same people run side by side.
-            var run = sight.To - sight.From;
-            var aside = run.Cross(Vector3.Up).Normalized() * 0.07f;
-            Vector3 from = sight.From + aside, to = sight.To + aside;
+            Vector3 from = sight.From, to = sight.To, them = sight.Side == MarkSide.Theirs ? from : to;
             var tint = Of(sight.Side);
             switch (sight.Kind)
             {
                 case SightKind.Clear:
                     ribbon.Line(from, to, tint, 0f, 1f);
-                    ribbon.Ring(to, 0.16f, tint);
+                    ribbon.Ring(them, sight.Side == MarkSide.Theirs ? 0.22f : 0.15f, tint);
                     break;
                 case SightKind.Partly:
                     ribbon.Line(from, to, tint with { A = 0.85f }, 1f, 1f);
-                    ribbon.Ring(to, 0.11f, tint with { A = 0.7f });
+                    ribbon.Ring(them, sight.Side == MarkSide.Theirs ? 0.22f : 0.15f, tint with { A = 0.6f });
                     break;
                 default:
-                    var stop = (sight.BlockedAt ?? from.Lerp(to, 0.5f)) + (sight.BlockedAt is null ? Vector3.Zero : aside);
+                    var stop = sight.BlockedAt ?? from.Lerp(to, 0.5f);
                     ribbon.Line(from, stop, tint with { A = 0.40f }, 2f, 0f);
                     ribbon.Cross(stop, 0.16f, tint with { A = 0.85f });
                     break;
@@ -287,10 +284,10 @@ public partial class Marks : Node3D
         var ribbon = new Ribbon();
         var points = new List<Vector3>();
         for (var i = 0; i <= 40; i++) points.Add(Lob.At(from, to, i / 40f));
-        ribbon.Line(points, tint, allowed ? 1f : 2f, 1f);
+        ribbon.Line(points, tint, allowed ? 1f : 2f, 0.5f);
 
         _throw ??= Add(new Projector("mark_line", 7, new ArrayMesh()));
-        _throw.Set("half_width", 0.03f);
+        _throw.Set("half_width", 0.04f);
         _throw.Mesh = ribbon.Build();
         _throw.GlobalTransform = Transform3D.Identity;
         _throw.Show();
