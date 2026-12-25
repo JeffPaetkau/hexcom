@@ -10,6 +10,9 @@ public static class Words
         Role.Watchman => "Watchman", Role.Patrolman => "Patrol", Role.Trooper => "Trooper", _ => role.ToString(),
     };
 
+    /// <summary>For a picture with room for no more. No two kinds share one.</summary>
+    public static string Letter(Role role) => role == Role.Scout ? "Sc" : Of(role)[..1];
+
     public static string Of(Activity activity) => activity switch
     {
         Activity.Idle => "Idle", Activity.Guarding => "On guard", Activity.Patrolling => "On patrol", Activity.Resting => "Off duty",

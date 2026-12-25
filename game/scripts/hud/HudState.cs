@@ -173,6 +173,15 @@ public sealed record TurnSlot
     /// <summary>Somebody known to be there but not made out: drawn as a question mark. Do not use it for those the squad has never noticed.</summary>
     public bool ShapeOnly { get; init; }
 
+    /// <summary>
+    /// Two or three characters small on the picture, "S3" for Sentry 3: several kinds share a picture, so a number alone would not tell
+    /// them apart. Null draws nothing.
+    /// </summary>
+    public string? Mark { get; init; }
+
+    /// <summary>The number alone, used where there is no <see cref="Mark"/>.</summary>
+    public int? Number { get; init; }
+
     /// <summary>His state of mind when we know it, for a dot under the portrait. Null otherwise.</summary>
     public Mind? Mind { get; init; }
 
@@ -595,7 +604,14 @@ public sealed record BriefingView
 /// <param name="Id">"gate". Without it the row only informs and cannot be chosen.</param>
 /// <param name="Bargain">One line shown while it is chosen: what it gives and what it costs.</param>
 /// <param name="Route">World X and Z from where the squad starts, through the way in, to the objective. Drawn while it is chosen; its first point is marked as the start.</param>
-public sealed record WayIn(string Mark, string Name, string Note, string? Id = null, string Bargain = "", IReadOnlyList<Vector2>? Route = null);
+public sealed record WayIn(string Mark, string Name, string Note, string? Id = null, string Bargain = "", IReadOnlyList<Vector2>? Route = null)
+{
+    /// <summary>How hard it is, 1 to 3, as so many bars at the end of its row. Null draws nothing.</summary>
+    public int? Grade { get; init; }
+
+    /// <summary>The same in a word or three, before the bars: "Hardest".</summary>
+    public string? GradeWord { get; init; }
+}
 
 public sealed record SquadMember(string Name, string Role, string Weapon, Texture2D? Portrait = null);
 

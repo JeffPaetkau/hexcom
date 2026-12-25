@@ -309,4 +309,29 @@ public class MindsBehaviourTests
 
         Assert.True(watched > 0, "nobody thought of it");
     }
+
+    [Fact]
+    public void Somebody_told_to_hold_them_who_can_see_nobody_goes_to_where_he_can()
+    {
+        int closed = 0, sat = 0;
+        for (var seed = 1143; seed <= 1150; seed++)
+        {
+            var play = MindsPlay.Raid(seed, seed % 2 == 0 ? "gate" : "pad");
+            foreach (var man in play.Hostile.Trace.Thoughts.GroupBy(t => t.Soldier))
+            {
+                closed += man.Count(t => t.Reason.StartsWith("cannot see them from here", StringComparison.Ordinal));
+                var run = 0;
+                foreach (var turn in man.GroupBy(t => t.Round).OrderBy(g => g.Key))
+                {
+                    var front = turn.Any(t => t.Reason.StartsWith("holding them", StringComparison.Ordinal) || t.Reason.StartsWith("keeping their heads down", StringComparison.Ordinal));
+                    var did = turn.Any(t => t.Order.StartsWith("walks", StringComparison.Ordinal) || t.Order.StartsWith("fires", StringComparison.Ordinal) || t.Order.StartsWith("throws", StringComparison.Ordinal));
+                    run = front && !did ? run + 1 : 0;
+                    if (run == 4) sat++;
+                }
+            }
+        }
+
+        Assert.True(closed > 0, "nobody ever closed up");
+        Assert.True(sat <= 1, $"{sat} of them sat out four rounds of a fight in front of nobody");
+    }
 }
