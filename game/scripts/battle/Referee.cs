@@ -58,6 +58,9 @@ public sealed class Referee
     /// <summary>How many times somebody's mind failed and was passed over; a match with any is a bug worth reporting.</summary>
     public int Faults { get; private set; }
 
+    /// <summary>Done on the referee's thread just before the player is asked for an order.</summary>
+    public Action? Prepare { get; set; }
+
     public bool Take(out object item) => _out.TryDequeue(out item!);
 
     public void Begin() => Run(() => { });
@@ -97,7 +100,11 @@ public sealed class Referee
                     }
                     else
                     {
-                        if (Battle.Active!.Side == Side.Player) return;
+                        if (Battle.Active!.Side == Side.Player)
+                        {
+                            Prepare?.Invoke();
+                            return;
+                        }
                         OrderFor(_hostile);
                     }
                     Hand();

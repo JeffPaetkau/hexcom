@@ -35,6 +35,32 @@ public sealed class Survey
 
     public string SlowestWas { get; private set; } = "";
 
+    /// <summary>
+    /// Work out what will be asked first, on the referee's own thread before the player gets the order: the whole reach costs more than a frame.
+    /// </summary>
+    public void Prepare()
+    {
+        Forget();
+        _for = _view.LogLength;
+        if (Active is not { } me) return;
+        _ = Reach;
+        Report(me.Hex, me.Stance);
+        Plan(new EndTurnOrder());
+        foreach (var contact in _view.ContactsOf(me.Id))
+            if (contact.InView && contact.Rung >= Rung.Alerted)
+                foreach (var mode in me.Weapon.Modes) Plan(new FireOrder(contact.Subject, mode.Name));
+    }
+
+    private int _for = -1;
+
+    /// <summary>Forget everything unless it was worked out for how things stand now.</summary>
+    public void Refresh()
+    {
+        if (_for == _view.LogLength) return;
+        Forget();
+        _for = _view.LogLength;
+    }
+
     /// <summary>Something happened: forget everything.</summary>
     public void Forget()
     {

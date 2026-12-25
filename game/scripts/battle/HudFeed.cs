@@ -457,7 +457,17 @@ public sealed class HudFeed
         {
             _reachShown = reach;
             if (_barriersOf != _field.Version) (_barriers, _barriersOf) = (_survey.Barriers(), _field.Version);
-            _marks.ShowReach(reach.All.Select(r => new ReachCell(At(r.Hex), r.Cost, Survey.Band(me, r.BankAfter))).ToList(), _barriers!, At(me.Hex));
+            var cells = reach.All.Select(r => new ReachCell(At(r.Hex), r.Cost, Survey.Band(me, r.BankAfter))).ToList();
+
+            // Where a friend stands cannot be walked to, and a hole in the light round his boots says nothing worth knowing.
+            foreach (var friend in _stage.Own.Where(o => o.InPlay && o.Id != me.Id && !reach.Contains(o.Hex)))
+            {
+                Reached? near = null;
+                for (var d = 0; d < 6; d++)
+                    if (reach.At(friend.Hex.Neighbour(d)) is { } r && (near is null || r.Cost < near.Value.Cost)) near = r;
+                if (near is { } n) cells.Add(new ReachCell(At(friend.Hex), n.Cost, Survey.Band(me, n.BankAfter)));
+            }
+            _marks.ShowReach(cells, _barriers!, At(me.Hex));
         }
 
         if (_intent.HoverUnit is { } unit && _cast.Of(unit) is { } pointed)

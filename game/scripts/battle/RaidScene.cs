@@ -136,6 +136,7 @@ public partial class RaidScene : Node3D
         _footing = new Footing(field, _site);
         _stage = new Stage();
         _survey = new Survey(_referee.View);
+        _referee.Prepare = _survey.Prepare;
         _cast = new Cast(_stage, _footing, (side, role) => _asked.Headless ? new PegFigure(side, role) : new SoldierFigure(side, role));
         AddChild(_cast);
 
@@ -442,9 +443,34 @@ public partial class RaidScene : Node3D
             var open = _playback.Shown.ContainsKey(building.Id) || (_intent.Cursor is { } c && Plan.Inside(building.Outline, new Rules.Sites.Point(c.X, c.Z)));
             foreach (var actor in _cast.All)
                 open |= actor.Showing != Showing.Hidden && Plan.Inside(building.Outline, new Rules.Sites.Point(actor.Feet.X, actor.Feet.Z));
-            if (open) _openBuildings.Add(building.Id);
+            if (open || Hides(building)) _openBuildings.Add(building.Id);
         }
         _site.Cutaway(_openBuildings, _camera.Lens.GlobalPosition);
+    }
+
+    /// <summary>Whether a building stands between the camera and somebody the player is dealing with now.</summary>
+    private bool Hides(Building building)
+    {
+        var eye = _camera.Lens.GlobalPosition;
+        foreach (var id in new[] { _stage.Active, _intent.Target, _intent.HoverUnit, _intent.Offer?.Subject, _intent.Offer?.Reactor })
+            if (id is { } i && _cast.Of(i) is { Showing: not Showing.Hidden } actor && Between(actor.Chest)) return true;
+        return _intent.Open && _intent.Mode == Mode.Move && _intent.Cursor is { } c && Between(c + Vector3.Up * 0.3f);
+
+        bool Between(Vector3 at)
+        {
+            var middle = building.Outline[0];
+            var top = _site.GroundAt((float)middle.X, (float)middle.Z) + (float)building.RoofHeight + 0.2f;
+            var way = eye - at;
+            // Only the stretch below the roof can be inside it.
+            if (way.Y <= 0.01f || at.Y >= top) return false;
+            var reach = Mathf.Min(1f, (top - at.Y) / way.Y);
+            for (var s = 0; s <= 16; s++)
+            {
+                var p = at + way * (reach * s / 16f);
+                if (Plan.Inside(building.Outline, new Rules.Sites.Point(p.X, p.Z))) return true;
+            }
+            return false;
+        }
     }
 
     private void Listen()
@@ -460,6 +486,7 @@ public partial class RaidScene : Node3D
         if (!_asked.Measure) return;
         _frames++;
         _worst = Math.Max(_worst, delta);
+        if (delta > 0.045) GD.Print($"hitch {delta * 1000:0} ms after {_playback.LastPlayed}; {Note()}; script {Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:0} ms, pipelines {Performance.GetMonitor(Performance.Monitor.PipelineCompilationsDraw)}");
         if ((_measured += delta) < 2) return;
         var viewport = GetViewport().GetViewportRid();
         GD.Print($"fps {_frames / _measured:0.0} at {_sharpness:0.00} worst {_worst * 1000:0.0} ms; gpu {RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport):0.0} ms cpu {RenderingServer.ViewportGetMeasuredRenderTimeCpu(viewport):0.0} ms; "
