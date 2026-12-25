@@ -29,13 +29,16 @@ public sealed record RehearsalResult(
 /// <summary>Plays matches with nobody watching and keeps the battle, so that it can be measured and read.</summary>
 public sealed class Rehearsal
 {
-    public Rehearsal(Site site, IReadOnlyList<RosterEntry> roster, IMind player, HostileMind hostile, int seed, string approach = "", RuleBook? rules = null, int roundLimit = 40)
+    public Rehearsal(Site site, IReadOnlyList<RosterEntry> roster, IMind player, HostileMind hostile, int seed, string approach = "", RuleBook? rules = null, int roundLimit = 40, Func<Battle, Action<string>>? watcher = null)
     {
         Battle = new Battle(site, roster, seed, rules);
         Hostile = hostile;
         Player = player;
+        _after = watcher?.Invoke(Battle);
         Result = Play(seed, approach, roundLimit);
     }
+
+    private readonly Action<string>? _after;
 
     public Battle Battle { get; }
 
@@ -111,6 +114,7 @@ public sealed class Rehearsal
                 }
             }
 
+            _after?.Invoke($"seed {seed}, round {battle.Round}, order {orders}");
             for (; read < battle.Log.Count; read++)
             {
                 switch (battle.Log[read])
