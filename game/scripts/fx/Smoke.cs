@@ -72,16 +72,22 @@ internal sealed partial class SmokeCloud : MeshInstance3D
     {
         var shape = SmokeShape.Of(centre, radius, over);
         var data = new float[shape.Side * shape.Side * 2];
+        float lowest = 0f, highest = 0f;
         for (var y = 0; y < shape.Side; y++)
             for (var x = 0; x < shape.Side; x++)
             {
                 var i = y * shape.Side + x;
                 var floor = ground?.Invoke(shape.Area.Position.X + (x + 0.5f) * shape.Area.Size.X / shape.Side, shape.Area.Position.Y + (y + 0.5f) * shape.Area.Size.Y / shape.Side) - centre.Y ?? 0f;
                 data[i * 2] = shape.Inside[i];
-                data[i * 2 + 1] = Math.Abs(floor) > 1.3f ? 0f : floor;      // on a roof or a deck the ground below is not its floor
+                if (Math.Abs(floor) > 1.3f) floor = 0f;      // on a roof or a deck the ground below is not its floor
+                data[i * 2 + 1] = floor;
+                if (shape.Inside[i] <= 0f) continue;
+                lowest = Math.Min(lowest, floor);
+                highest = Math.Max(highest, floor);
             }
 
         _look.SetShaderParameter("shape", ImageTexture.CreateFromImage(Image.CreateFromData(shape.Side, shape.Side, false, Image.Format.Rgf, MemoryMarshal.AsBytes(data.AsSpan()))));
+        _look.SetShaderParameter("floors", new Vector2(lowest, highest));
         _look.SetShaderParameter("billows", Billows());
         _look.SetShaderParameter("area", new Vector4(shape.Area.Position.X, shape.Area.Position.Y, shape.Area.Size.X, shape.Area.Size.Y));
         _look.SetShaderParameter("centre", centre);
