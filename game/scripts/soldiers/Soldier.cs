@@ -547,6 +547,26 @@ public partial class Soldier : Node3D
         return new FootState { Ball = ToLocal(b.At), Yaw = Mathf.RadToDeg(Mathf.AngleDifference(Yaw, b.Yaw)), Pitch = b.Pitch };
     }
 
+    /// <summary>For the demo's checks: how far boots on the ground and hands on the weapon are from where they belong, and the sharpest bend of an ankle.</summary>
+    internal (float Foot, float Hand, float Ankle) Errors()
+    {
+        float foot = 0, hand = 0, ankle = 0;
+        for (int side = 0; side < 2; side++)
+        {
+            int bone = side == 0 ? Rig.FootL : Rig.FootR;
+            Vector3 ball = _solver.Joints[bone] + _solver.Turns[bone] * new Vector3(0, -Rig.AnkleHeight, _feet[side].Pitch >= 0 ? -Rig.BallAhead : Rig.HeelBehind);
+            FootState b = Boot(side);
+            Vector3 want = b.Ball + (b.Pitch >= 0 ? Vector3.Zero : Rig.Turn(0, b.Yaw, 0) * new Vector3(0, 0, Rig.BallAhead + Rig.HeelBehind));
+            foot = Mathf.Max(foot, (ball - want).Length() * (_shown.Loose > 0 ? 0 : 1));
+            Vector3 shin = _solver.Turns[bone - 1] * (Rig.Rest[bone] - Rig.Rest[bone - 1]).Normalized();
+            ankle = Mathf.Max(ankle, Mathf.RadToDeg(Mathf.Abs((_solver.Turns[bone] * Vector3.Down).AngleTo(shin))));
+        }
+
+        if (_shown.RightOn >= 0.999f) hand = (_solver.PalmOf(true).Origin - _solver.Gun * _weapon.GripRight.Origin).Length();
+        if (_shown.LeftOn >= 0.999f) hand = Mathf.Max(hand, (_solver.PalmOf(false).Origin - _solver.Gun * (_weapon.GripLeft.Origin + _shown.LeftSlide)).Length());
+        return (foot, hand, ankle);
+    }
+
     private Transform3D GunNow => _gunLoose ? GlobalTransform.AffineInverse() * _gunAt : _solver.Gun;
 
     private void GunFalls(float dt)

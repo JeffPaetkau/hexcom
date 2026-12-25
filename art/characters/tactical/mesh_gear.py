@@ -1,0 +1,29 @@
+"""Every piece of gear as a dense mesh, for the decimator. Uses gear.py. (1 min)"""
+import os, sys, time
+import numpy as np
+from skimage import measure
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import rig as R, gear as G, weapons as WP  # noqa: E401,E402
+from sdf import body, grad  # noqa: E402
+
+only = [a for a in sys.argv[1:] if a not in ("squad", "enemy", "weapons")]; which = [a for a in sys.argv[1:] if a not in only]
+for faction, make in (("squad", G.squad), ("enemy", G.enemy), ("weapons", WP.weapons)):
+    if which and faction not in which: continue
+    out = {}
+    path = f"{R.CACHE}/gear_{faction}.npz"
+    if only and os.path.exists(path): out = dict(np.load(path))
+    for name, p in make().items():
+        if only and not any(name.startswith(o) for o in only): continue
+        t0 = time.time(); n = np.ceil((p.hi - p.lo) / p.step).astype(int) + 1
+        g = np.stack(np.meshgrid(*[p.lo[i] + np.arange(n[i]) * p.step for i in range(3)], indexing="ij"), -1).reshape(-1, 3)
+        f = np.concatenate([p.f(c) for c in np.array_split(g, max(1, len(g) // 400000))]).reshape(n)
+        f = np.pad(f, 1, constant_values=.02)
+        if f.min() >= 0: print("[gear]", faction, name, "EMPTY"); continue
+        v, t, _, _ = measure.marching_cubes(f, 0, spacing=(p.step,) * 3); v = v + p.lo - p.step
+        touch = (np.abs(v - p.lo).min() < p.step * 1.01) or (np.abs(v - p.hi).min() < p.step * .5)
+        m = v[t].mean(1); fn = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
+        b = body(m); away = (fn * grad(body, m, .008)).sum(1); keep = ~((b < .055) & (away < -.45) | (b < -.012)) if not p.cloth and faction != 'weapons' else b > -9    # nobody sees the side turned to his body
+        t = t[keep]; used = np.unique(t); to = np.full(len(v), -1); to[used] = np.arange(len(used)); v, t = v[used], to[t]
+        out[name + ".v"], out[name + ".t"] = v.astype(np.float32), t.astype(np.int32); out[name + ".n"] = np.array(p.tris)
+        print("[gear]", faction, f"{name:16}", len(t), v.min(0).round(2), v.max(0).round(2), "CLIPPED" if touch else "", f"{time.time() - t0:.1f}", flush=True)
+    np.savez(path, **out)

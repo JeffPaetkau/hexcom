@@ -1,0 +1,401 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using Environment = Godot.Environment;
+
+namespace Hexcom.Game.Soldiers;
+
+/// <summary>
+/// The soldiers alone on a dusk-lit floor, to look at and to take pictures of.
+/// </summary>
+/// <remarks>
+/// <para>Live: 1 to 9 pick an action, C crouches, M changes the mood, H the way they are drawn, the right button orbits,
+/// the wheel zooms, Escape quits. After <c>--</c>:</para>
+/// <list type="bullet">
+/// <item><c>--shot out.png</c> one picture; <c>--strip N</c> makes it a sheet of N moments, from <c>--at</c> to <c>--until</c>.</item>
+/// <item><c>--roles leader,officer</c> who stands there (default all); <c>--action aim|fire|walk|...</c>; <c>--crouch</c>; <c>--mood alert</c>.</item>
+/// <item><c>--view front|three|side|back|left|top|tactical</c>, <c>--away metres</c>, <c>--height m</c>, <c>--fov deg</c>, <c>--size 1920x1080</c>, <c>--tile 400x640</c>, <c>--cols n</c>.</item>
+/// <item><c>--draw outline|ghost</c>, <c>--portraits</c> all the portraits on one sheet, <c>--bench N</c> frame times with N of them walking, <c>--slide</c> how far a planted boot moves.</item>
+/// </list>
+/// </remarks>
+public partial class SoldierDemo : Node3D
+{
+    private static readonly SoldierRole[] Everyone = Enum.GetValues<SoldierRole>();
+    private readonly Dictionary<string, string> _args = new();
+    private readonly List<Soldier> _men = new();
+    private Node _stage = null!;
+    private SubViewport? _view;
+    private Camera3D _camera = null!;
+    private float _yaw = 200, _pitch = 12, _away = 9;
+    private Vector3 _focus = new(0, 1, 0);
+
+    public override void _Ready()
+    {
+        string[] args = OS.GetCmdlineUserArgs();
+        for (int i = 0; i < args.Length; i++)
+        {
+            if (!args[i].StartsWith("--")) continue;
+            bool value = i + 1 < args.Length && !args[i + 1].StartsWith("--");
+            _args[args[i][2..]] = value ? args[i + 1] : "";
+        }
+
+        bool picture = Has("shot") || Has("bench") || Has("slide");
+        if (picture)
+        {
+            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
+            DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.NoFocus, true);
+            DisplayServer.WindowSetSize(new Vector2I(320, 180));
+            Vector2I size = Pair("size", new Vector2I(1920, 1080));
+            _view = new SubViewport { Size = size, OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always, Msaa3D = Viewport.Msaa.Msaa2X };
+            if (Has("fsr")) { _view.Scaling3DMode = Viewport.Scaling3DModeEnum.Fsr; _view.Scaling3DScale = 0.67f; }
+            AddChild(_view);
+            _stage = _view;
+        }
+        else
+        {
+            _stage = this;
+        }
+
+        Set();
+        if (Has("bench")) _ = Guard(Bench());
+        else if (Has("slide")) _ = Guard(Slide());
+        else if (Has("portraits")) _ = Guard(PortraitSheet());
+        else
+        {
+            Line();
+            if (picture) _ = Guard(Picture());
+        }
+    }
+
+    private async Task Guard(Task work)
+    {
+        try { await work; }
+        catch (Exception e) { GD.PrintErr(e.ToString()); }
+        GetTree().Quit();
+    }
+
+    // ---- the floor and the light --------------------------------------------------------------------------------------
+
+    private void Set()
+    {
+        bool day = Has("day");
+        var sky = new ProceduralSkyMaterial
+        {
+            SkyTopColor = new Color(0.10f, 0.14f, 0.24f), SkyHorizonColor = new Color(0.52f, 0.40f, 0.36f),
+            GroundHorizonColor = new Color(0.30f, 0.26f, 0.26f), GroundBottomColor = new Color(0.10f, 0.10f, 0.12f), SkyEnergyMultiplier = day ? 1.6f : 0.75f,
+        };
+        _stage.AddChild(new WorldEnvironment
+        {
+            Environment = new Environment
+            {
+                BackgroundMode = Environment.BGMode.Sky, Sky = new Sky { SkyMaterial = sky }, AmbientLightSource = Environment.AmbientSource.Sky, AmbientLightEnergy = 1.0f,
+                TonemapMode = Environment.ToneMapper.Agx, TonemapExposure = 1.15f, SsaoEnabled = true, SsaoIntensity = 1.6f, GlowEnabled = true, GlowIntensity = 0.5f, GlowBloom = 0.02f,
+                GlowHdrThreshold = 1.1f,
+            },
+        });
+        var sun = new DirectionalLight3D { LightColor = new Color(1.0f, 0.80f, 0.62f), LightEnergy = day ? 2.6f : 1.5f, ShadowEnabled = true, DirectionalShadowMaxDistance = 70 };
+        _stage.AddChild(sun);
+        sun.LookAtFromPosition(new Vector3(-14, 11, -10), Vector3.Zero);
+        var fill = new DirectionalLight3D { LightColor = new Color(0.45f, 0.60f, 0.95f), LightEnergy = 0.45f };
+        _stage.AddChild(fill);
+        fill.LookAtFromPosition(new Vector3(10, 9, 14), Vector3.Zero);
+
+        Image grid = Image.CreateEmpty(512, 512, true, Image.Format.Rgb8);
+        var noise = new FastNoiseLite { Frequency = 0.02f, FractalOctaves = 4 };
+        for (int y = 0; y < 512; y++)
+        {
+            for (int x = 0; x < 512; x++)
+            {
+                float n = 0.235f + 0.035f * noise.GetNoise2D(x, y);
+                bool joint = x % 256 < 3 || y % 256 < 3;
+                if (joint) n *= 0.6f;
+                grid.SetPixel(x, y, new Color(n, n * 0.98f, n * 0.94f));
+            }
+        }
+
+        grid.GenerateMipmaps();
+        var floor = new MeshInstance3D
+        {
+            Mesh = new PlaneMesh { Size = new Vector2(200, 200) },
+            MaterialOverride = new StandardMaterial3D { AlbedoTexture = ImageTexture.CreateFromImage(grid), Uv1Scale = new Vector3(100, 100, 1), Roughness = 0.85f, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic },
+        };
+        _stage.AddChild(floor);
+        _camera = new Camera3D { Fov = Number("fov", 40) };
+        _stage.AddChild(_camera);
+        _camera.Current = true;
+    }
+
+    private void Line()
+    {
+        SoldierRole[] who = Has("roles") ? _args["roles"].Split(',').Select(r => Enum.Parse<SoldierRole>(r, true)).ToArray() : Everyone;
+        float gap = Number("gap", 1.3f);
+        for (int i = 0; i < who.Length; i++)
+        {
+            Soldier s = Soldier.Create(new SoldierLook(who[i] <= SoldierRole.Marksman ? Faction.Squad : Faction.Enemy, who[i]) { Seed = i });
+            s.ByHand = Has("shot");
+            _stage.AddChild(s);
+            if (Has("mood")) s.SetMood(Enum.Parse<SoldierMood>(_args["mood"], true));
+            if (Has("crouch")) { s.Instant = true; _ = s.SetStance(SoldierStance.Crouched); s.Instant = false; }
+            s.PlaceAt(new Vector3((i - (who.Length - 1) / 2f) * gap, 0, 0), 0);
+            if (Has("draw")) s.SetHighlight(Enum.Parse<SoldierHighlight>(_args["draw"], true));
+            _men.Add(s);
+        }
+    }
+
+    private static readonly string[] Names = { "aim", "fire", "reload", "throw", "walk", "radio", "signal", "look", "die", "use", "vault", "climb", "flinch", "turn", "crouch", "run", "die2", "die3", "forward", "down", "crouchwalk", "patrol", "stand" };
+
+    private static void Play(Soldier s, string what)
+    {
+        Vector3 fore = -s.GlobalBasis.Z, right = s.GlobalBasis.X, at = s.GlobalPosition;
+        List<Vector3> away(float m) => new() { at, at + fore * m };
+        switch (what)
+        {
+            case "aim": s.SetMood(SoldierMood.Combat); s.AimAt(at + fore * 12 + right * 2.5f + Vector3.Up * 1.2f); break;
+            case "aimup": s.SetMood(SoldierMood.Combat); s.AimAt(at + fore * 7 + Vector3.Up * 6f); break;
+            case "aimdown": s.SetMood(SoldierMood.Combat); s.AimAt(at + fore * 5 + Vector3.Down * 2f); break;
+            case "fire": s.SetMood(SoldierMood.Combat); s.AimAt(at + fore * 14 + Vector3.Up * 1.2f); s.Fire(); s.Fire(); s.LowerWeapon(); break;
+            case "reload": s.Reload(); break;
+            case "throw": s.Throw(at + fore * 12); break;
+            case "walk": s.Walk(away(6)); break;
+            case "corner": s.Walk(new[] { at, at + fore * 2, at + fore * 3 + right * 1.7f, at + fore * 2.5f + right * 4 }); break;
+            case "patrol": s.Walk(away(4), SoldierPace.Patrol); break;
+            case "run": s.Walk(away(9), SoldierPace.Run); break;
+            case "crouchwalk": s.Walk(away(4), SoldierStance.Crouched); break;
+            case "turn": s.Face(-fore + right * 0.05f); break;
+            case "crouch": s.SetStance(s.Stance == SoldierStance.Standing ? SoldierStance.Crouched : SoldierStance.Standing); break;
+            case "radio": s.Radio(); break;
+            case "signal": s.Signal(); break;
+            case "forward": s.Signal(SoldierSign.Forward); break;
+            case "down": s.Signal(SoldierSign.GetDown); break;
+            case "look": s.LookAround(); break;
+            case "use": s.Use(); break;
+            case "vault": s.Vault(at + fore * 1.9f); break;
+            case "climb": s.Climb(at + fore * 0.9f + Vector3.Up * 3); break;
+            case "climbdown": s.Climb(at + fore * 0.9f + Vector3.Down * 3); break;
+            case "flinch": s.Flinch(fore + right * 0.6f); break;
+            case "die": s.Die(fore); break;
+            case "die2": s.Die(-fore); break;
+            case "die3": s.Die(right); break;
+        }
+    }
+
+    // ---- pictures ----------------------------------------------------------------------------------------------------
+
+    private async Task Picture()
+    {
+        float at = Number("at", 0), until = Number("until", at + 1.5f);
+        int n = Has("strip") ? (int)Number("strip", 8) : 1;
+        foreach (Soldier s in _men) s.Advance(1f);
+        Vector3 start = _men[_men.Count / 2].GlobalPosition;
+        if (Has("action")) foreach (Soldier s in _men) Play(s, _args["action"]);
+        if (Has("prop")) Prop(_args["prop"]);
+        float now = 0;
+        void To(float t)
+        {
+            while (now < t - 1e-4f)
+            {
+                float step = Math.Min(1 / 60f, t - now);
+                foreach (Soldier s in _men) s.Advance(step);
+                now += step;
+            }
+        }
+
+        Vector2I tile = Pair("tile", new Vector2I(400, 640)), size = _view!.Size;
+        int cols = (int)Number("cols", Math.Min(n, 8));
+        Image? sheet = n > 1 ? Image.CreateEmpty(tile.X * cols, tile.Y * ((n + cols - 1) / cols), false, Image.Format.Rgb8) : null;
+        for (int i = 0; i < n; i++)
+        {
+            To(n == 1 ? at : Mathf.Lerp(at, until, i / (float)(n - 1)));
+            Vector3 middle = Vector3.Zero;
+            foreach (Soldier s in _men) middle += s.GlobalPosition / _men.Count;
+            Aim(Has("still") ? start : middle);
+            for (int k = 0; k < (i == 0 ? 8 : 2); k++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            Image picture = _view.GetTexture().GetImage();
+            picture.Convert(Image.Format.Rgb8);
+            if (sheet == null) { picture.SavePng(_args["shot"]); break; }
+            sheet.BlitRect(picture, new Rect2I((size.X - tile.X) / 2, (size.Y - tile.Y) / 2, tile.X, tile.Y), new Vector2I(i % cols * tile.X, i / cols * tile.Y));
+        }
+
+        sheet?.SavePng(_args["shot"]);
+        GD.Print("saved ", _args["shot"]);
+    }
+
+    private void Prop(string what)
+    {
+        Vector3 size = what == "wall" ? new Vector3(4, 0.95f, 0.18f) : new Vector3(0.5f, 3.4f, 0.04f), at = what == "wall" ? new Vector3(0, 0.475f, -0.95f) : new Vector3(0, 1.7f, -0.40f);
+        _stage.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size }, Position = at, MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.35f, 0.36f, 0.38f), Roughness = 0.9f } });
+    }
+
+    private void Aim(Vector3 at)
+    {
+        string view = Has("view") ? _args["view"] : "front";
+        float away = Number("away", view == "tactical" ? 30 : 8), height = Number("height", view == "tactical" ? 0.9f : 0.95f);
+        (float bearing, float up) = view switch
+        {
+            "front" => (0f, 4f), "three" => (32f, 10f), "left" => (-90f, 4f), "side" => (90f, 4f), "back" => (180f, 6f), "backthree" => (215f, 14f), "top" => (0f, 80f), "tactical" => (28f, 48f), _ => (0f, 4f),
+        };
+        bearing = Number("bearing", bearing); up = Number("up", up);
+        Vector3 from = new Basis(Vector3.Up, -Mathf.DegToRad(bearing)) * new Basis(Vector3.Right, Mathf.DegToRad(up)) * Vector3.Forward;
+        Vector3 focus = at + Vector3.Up * height + Vector3.Right * Number("aside", 0);
+        _camera.LookAtFromPosition(focus + from * away, focus);
+    }
+
+    private async Task PortraitSheet()
+    {
+        int size = (int)Number("portrait", 256);
+        Image sheet = Image.CreateEmpty(size * 5, size * 2, false, Image.Format.Rgb8);
+        sheet.Fill(new Color(0.10f, 0.13f, 0.16f));
+        for (int i = 0; i < Everyone.Length; i++)
+        {
+            SoldierRole r = Everyone[i];
+            Texture2D t = await Soldier.Portrait(this, new SoldierLook(r <= SoldierRole.Marksman ? Faction.Squad : Faction.Enemy, r), size);
+            Image p = t.GetImage();
+            var under = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+            under.Fill(new Color(0.10f, 0.13f, 0.16f));
+            p.Convert(Image.Format.Rgba8);
+            under.BlendRect(p, new Rect2I(0, 0, size, size), Vector2I.Zero);
+            under.Convert(Image.Format.Rgb8);
+            sheet.BlitRect(under, new Rect2I(0, 0, size, size), new Vector2I(i % 5 * size, i / 5 * size));
+        }
+
+        sheet.SavePng(_args["shot"]);
+        GD.Print("saved ", _args["shot"]);
+    }
+
+    // ---- measurements ------------------------------------------------------------------------------------------------
+
+    /// <summary>Frame times with a crowd walking under the tactical camera.</summary>
+    private async Task Bench()
+    {
+        int n = (int)Number("bench", 16);
+        for (int i = 0; i < n; i++)
+        {
+            SoldierRole r = Everyone[i % Everyone.Length];
+            Soldier s = Soldier.Create(new SoldierLook(r <= SoldierRole.Marksman ? Faction.Squad : Faction.Enemy, r) { Seed = i });
+            _stage.AddChild(s);
+            s.PlaceAt(new Vector3((i % 4 - 1.5f) * 2.2f, 0, (i / 4 - 1.5f) * 2.2f), 90 * (i % 4));
+            _men.Add(s);
+        }
+
+        Aim(Vector3.Zero);
+        Engine.MaxFps = 0;
+        DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
+        RenderingServer.ViewportSetMeasureRenderTime(_view!.GetViewportRid(), true);
+        async Task<string> measure()
+        {
+            for (int k = 0; k < 60; k++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            var gpu = new List<double>(); var frame = new List<double>();
+            double cpu = 0;
+            ulong last = Time.GetTicksUsec();
+            for (int k = 0; k < 240; k++)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                ulong t = Time.GetTicksUsec();
+                frame.Add((t - last) / 1000.0); last = t;
+                gpu.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(_view.GetViewportRid()));
+                cpu += Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000 / 240;
+            }
+
+            gpu.Sort(); frame.Sort();
+            return $"gpu {gpu[120]:0.00} ms, frame {frame[120]:0.00} ms, 1% worst {frame[237]:0.00} ms, scripts {cpu:0.00} ms, " +
+                   $"{RenderingServer.ViewportGetRenderInfo(_view.GetViewportRid(), RenderingServer.ViewportRenderInfoType.Visible, RenderingServer.ViewportRenderInfo.DrawCallsInFrame)} draws, " +
+                   $"{RenderingServer.ViewportGetRenderInfo(_view.GetViewportRid(), RenderingServer.ViewportRenderInfoType.Visible, RenderingServer.ViewportRenderInfo.PrimitivesInFrame)} triangles";
+        }
+
+        foreach (Soldier s in _men) _ = Pace(s);
+        GD.Print($"{n} walking: ", await measure());
+        foreach (Soldier s in _men) s.Visible = false;
+        GD.Print("nobody: ", await measure());
+    }
+
+    private static async Task Pace(Soldier s)
+    {
+        for (int i = 0; i < 40; i++)
+        {
+            Vector3 at = s.GlobalPosition;
+            await s.Walk(new[] { at, at - s.GlobalBasis.Z * 3 });
+            await s.Face(s.GlobalBasis.Z);
+        }
+    }
+
+    /// <summary>The furthest any boot moves while it is meant to be on the ground, as the skeleton really stands.</summary>
+    private Task Slide()
+    {
+        foreach (string what in new[] { "walk", "patrol", "run", "crouchwalk", "corner", "turn", "crouch", "aim", "fire", "throw", "reload", "driven2x", "driven8x" })
+        {
+            Soldier s = Soldier.Create(SoldierLook.Squad(SoldierRole.Leader));
+            s.ByHand = true;
+            _stage.AddChild(s);
+            s.PlaceAt(Vector3.Zero, 0);
+            bool driven = what.StartsWith("driven");
+            float fast = driven ? what[6] - '0' : 1;
+            if (!driven) Play(s, what);
+            else s.Speed = fast;
+            float worst = 0, hands = 0, most = 0, gone = 0;
+            string when = "";
+            for (int i = 0; i < 260; i++)
+            {
+                if (driven)
+                {
+                    float next = Math.Min(gone + 2f * fast / 60, 7);
+                    s.Move(new Vector3(0, 0, -next), 0, next > gone ? 2 : 0, false);
+                    gone = next;
+                }
+
+                s.Advance(1 / 60f);
+                (float foot, float hand, float bend) = s.Errors();
+                if (foot > worst) { worst = foot; when = $"{i / 60f:0.00}"; }
+                hands = Math.Max(hands, hand); most = Math.Max(most, bend);
+            }
+
+            GD.Print($"{what,-11} boot off its mark by at most {worst * 100:0.0} cm (at {when} s); a hand off the weapon by at most {hands * 100:0.0} cm; ankle bent at most {most:0} degrees");
+            s.QueueFree();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    // ---- live --------------------------------------------------------------------------------------------------------
+
+    public override void _Process(double delta)
+    {
+        if (_view != null) return;
+        Vector3 from = new Basis(Vector3.Up, Mathf.DegToRad(_yaw)) * new Basis(Vector3.Right, -Mathf.DegToRad(_pitch)) * Vector3.Back;
+        _camera.LookAtFromPosition(_focus + from * _away, _focus);
+    }
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        switch (e)
+        {
+            case InputEventMouseMotion m when m.ButtonMask.HasFlag(MouseButtonMask.Right):
+                _yaw -= m.Relative.X * 0.3f; _pitch = Mathf.Clamp(_pitch + m.Relative.Y * 0.3f, -5, 85);
+                break;
+            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp }: _away *= 0.9f; break;
+            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown }: _away *= 1.1f; break;
+            case InputEventKey { Pressed: true, Echo: false } k:
+                int n = (int)(k.Keycode - Key.Key1) + (k.ShiftPressed ? 9 : 0);
+                if (k.Keycode == Key.Escape) GetTree().Quit();
+                else if (k.Keycode is >= Key.Key1 and <= Key.Key9 && n < Names.Length) foreach (Soldier s in _men) Play(s, Names[n]);
+                else if (k.Keycode == Key.C) foreach (Soldier s in _men) Play(s, "crouch");
+                else if (k.Keycode == Key.R) foreach (Soldier s in _men) s.Revive();
+                else if (k.Keycode == Key.M) foreach (Soldier s in _men) s.SetMood((SoldierMood)(((int)s.Mood + 1) % 4));
+                else if (k.Keycode == Key.H) foreach (Soldier s in _men) s.SetHighlight((SoldierHighlight)(((int)s.Shown + 1) % 3), 0.3f);
+                break;
+        }
+    }
+
+    private bool Has(string name) => _args.ContainsKey(name);
+
+    private float Number(string name, float otherwise) => Has(name) ? float.Parse(_args[name], CultureInfo.InvariantCulture) : otherwise;
+
+    private Vector2I Pair(string name, Vector2I otherwise)
+    {
+        if (!Has(name)) return otherwise;
+        string[] p = _args[name].Split('x');
+        return new Vector2I(int.Parse(p[0]), int.Parse(p[1]));
+    }
+}

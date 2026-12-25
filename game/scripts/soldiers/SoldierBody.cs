@@ -6,20 +6,49 @@ namespace Hexcom.Game.Soldiers;
 /// <summary>What is drawn of a soldier: one skinned mesh, one weapon, and the ways of showing him.</summary>
 internal sealed class SoldierBody
 {
+    private const string Folder = "res://assets/soldiers/";
+    private static readonly Dictionary<string, Material> Materials = new();
+    private static readonly Dictionary<string, Mesh> Meshes = new();
+
     private readonly Skeleton3D _skeleton = Rig.Build();
     private readonly MeshInstance3D _figure, _gun;
+    private readonly SoldierLook _look;
+    private Node3D? _core;
+    private float _fade = 1, _fadeTo = 1, _fadeRate = 1, _heat;
+    private float _shown = 1, _shownRate = 1;
 
     public SoldierBody(Node3D owner, SoldierLook look, WeaponSpec weapon)
     {
+        _look = look;
         owner.AddChild(_skeleton);
-        _figure = new MeshInstance3D { Name = "Figure", Mesh = Placeholder.Body(look), Skin = Rig.BuildSkin() };
+        Mesh? man = Load("man_" + Asset(look.Role)), gun = Load("gun_" + weapon.Asset);
+        _figure = new MeshInstance3D { Name = "Figure", Mesh = man ?? Placeholder.Body(look), Skin = Rig.BuildSkin() };
         _skeleton.AddChild(_figure);
         _figure.Skeleton = new NodePath("..");
-        _gun = new MeshInstance3D { Name = "Weapon", Mesh = Placeholder.Gun(weapon) };
+        _gun = new MeshInstance3D { Name = "Weapon", Mesh = gun ?? Placeholder.Gun(weapon) };
         owner.AddChild(_gun);
+        if (man != null) _figure.SetSurfaceOverrideMaterial(0, Solid(look.Faction == Faction.Squad ? "squad" : "enemy"));
+        if (gun != null) _gun.SetSurfaceOverrideMaterial(0, Solid("weapons"));
+        Color light = look.AccentOrDefault;
+        bool ours = look.Faction == Faction.Squad;
+        foreach (MeshInstance3D m in Parts)
+        {
+            m.SetInstanceShaderParameter("accent", light);
+            m.SetInstanceShaderParameter("paint", ours ? light.Darkened(0.35f) : light.Darkened(0.30f).Lerp(new Color(0.45f, 0.13f, 0.03f), 0.5f));
+            m.SetInstanceShaderParameter("glow", ours ? 2.6f : 3.4f);
+        }
     }
 
+    private MeshInstance3D[] Parts => new[] { _figure, _gun };
+
     public SoldierHighlight Mode { get; private set; }
+
+    /// <summary>The mesh for a role; several of theirs share one.</summary>
+    public static string Asset(SoldierRole role) => role switch
+    {
+        SoldierRole.Sentry or SoldierRole.Patrolman => "guard",
+        _ => role.ToString().ToLowerInvariant(),
+    };
 
     public void Write(PoseSolver solver, Transform3D gun)
     {
@@ -27,12 +56,115 @@ internal sealed class SoldierBody
         _gun.Transform = gun;
     }
 
-    public void Highlight(SoldierHighlight mode, float seconds) => Mode = mode;
-    public void Fade(float to, float seconds) => _figure.Transparency = _gun.Transparency = 1 - to;
-    public void Hover(Color? edge) { }
-    public void Carry(bool core) { }
-    public void Flash() { }
-    public void Advance(float dt) { }
+    public void Highlight(SoldierHighlight mode, float seconds)
+    {
+        if (mode == Mode) return;
+        Mode = mode;
+        bool ours = _look.Faction == Faction.Squad;
+        Color c = _look.AccentOrDefault;
+        foreach (MeshInstance3D m in Parts)
+        {
+            m.MaterialOverride = mode == SoldierHighlight.None ? null : Hologram();
+            m.CastShadow = mode == SoldierHighlight.None ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off;
+            if (mode == SoldierHighlight.None) continue;
+            bool ghost = mode == SoldierHighlight.Ghost;
+            Color body = ghost ? c.Lerp(new Color(0.75f, 0.78f, 0.82f), 0.65f) : c.Lerp(ours ? Colors.White : new Color(1, 0.12f, 0.05f), 0.25f);
+            m.SetInstanceShaderParameter("tint", body with { A = ghost ? 0.13f : 0.22f });
+            m.SetInstanceShaderParameter("edge", body.Lerp(Colors.White, ghost ? 0f : 0.15f) with { A = ghost ? 0.42f : 0.95f });
+            m.SetInstanceShaderParameter("edge_width", ghost ? 1.4f : 2.2f);
+            m.SetInstanceShaderParameter("drift", ghost ? 0f : 1f);
+        }
+
+        if (_core != null) _core.Visible = mode == SoldierHighlight.None;
+        if (seconds <= 0) return;
+        _shown = 0; _shownRate = 1 / seconds;
+    }
+
+    public void Fade(float to, float seconds)
+    {
+        _fadeTo = Mathf.Clamp(to, 0, 1);
+        _fadeRate = seconds <= 0 ? 1e6f : 1 / seconds;
+        if (seconds <= 0) Advance(1);
+    }
+
+    public void Hover(Color? edge)
+    {
+        foreach (MeshInstance3D m in Parts)
+        {
+            m.MaterialOverlay = edge == null || Mode != SoldierHighlight.None ? null : Shader("rim");
+            if (edge is { } c) { m.SetInstanceShaderParameter("edge", c); m.SetInstanceShaderParameter("edge_width", 2.5f); }
+        }
+    }
+
+    /// <summary>The data core: a lit canister in a frame, strapped low on his back.</summary>
+    public void Carry(bool core)
+    {
+        if (!core) { _core?.QueueFree(); _core = null; return; }
+        if (_core != null) return;
+        var hang = new BoneAttachment3D { BoneName = "Spine" };
+        _skeleton.AddChild(hang);
+        _core = hang;
+        var frame = new StandardMaterial3D { AlbedoColor = new Color(0.16f, 0.17f, 0.19f), Metallic = 0.6f, Roughness = 0.4f };
+        var lit = new StandardMaterial3D { AlbedoColor = Colors.Black, EmissionEnabled = true, Emission = new Color(0.55f, 0.85f, 1f), EmissionEnergyMultiplier = 5 };
+        Vector3 at = new(0, -0.02f, 0.20f);
+        void Add(Mesh mesh, Vector3 off, Material m) => hang.AddChild(new MeshInstance3D { Mesh = mesh, Position = at + off, RotationDegrees = new Vector3(0, 0, 90), MaterialOverride = m });
+        Add(new CylinderMesh { TopRadius = 0.050f, BottomRadius = 0.050f, Height = 0.20f, RadialSegments = 20 }, Vector3.Zero, lit);
+        foreach (float x in new[] { -0.115f, 0f, 0.115f }) Add(new CylinderMesh { TopRadius = 0.066f, BottomRadius = 0.066f, Height = x == 0 ? 0.025f : 0.05f, RadialSegments = 20 }, new Vector3(x, 0, 0), frame);
+    }
+
+    /// <summary>The weapon's cell flares as it fires, and fades.</summary>
+    public void Flash() => _heat = 1;
+
+    public void Advance(float dt)
+    {
+        if (_heat > 0)
+        {
+            _heat = Mathf.Max(0, _heat - dt * 5);
+            _gun.SetInstanceShaderParameter("glow", (_look.Faction == Faction.Squad ? 2.6f : 3.4f) * (1 + 2.5f * _heat));
+        }
+
+        if (_fade == _fadeTo && _shown >= 1) return;
+        _fade = Mathf.MoveToward(_fade, _fadeTo, _fadeRate * dt);
+        _shown = Mathf.Min(1, _shown + _shownRate * dt);
+        float t = 1 - _fade * _shown;
+        foreach (MeshInstance3D m in Parts) { m.Transparency = t; m.Visible = t < 0.999f; }
+    }
+
+    private static Mesh? Load(string name)
+    {
+        if (Meshes.TryGetValue(name, out Mesh? m)) return m;
+        string path = Folder + name + ".res";
+        if (!ResourceLoader.Exists(path)) return null;
+        return Meshes[name] = GD.Load<Mesh>(path);
+    }
+
+    private static Material Solid(string sheet)
+    {
+        if (Materials.TryGetValue(sheet, out Material? made)) return made;
+        var m = new ShaderMaterial { Shader = GD.Load<Shader>(Folder + "soldier.gdshader") };
+        foreach ((string slot, string file) in new[] { ("base", "base"), ("orm", "orm"), ("relief", "normal") })
+        {
+            m.SetShaderParameter(slot, GD.Load<Texture2D>($"{Folder}{sheet}_{file}.png"));
+        }
+
+        return Materials[sheet] = m;
+    }
+
+    private static ShaderMaterial Shader(string name)
+    {
+        if (Materials.TryGetValue(name, out Material? made)) return (ShaderMaterial)made;
+        var m = new ShaderMaterial { Shader = GD.Load<Shader>(Folder + name + ".gdshader") };
+        Materials[name] = m;
+        return m;
+    }
+
+    private static ShaderMaterial Hologram()
+    {
+        ShaderMaterial fill = Shader("hologram"), edge = Shader("edge");
+        fill.RenderPriority = 20; edge.RenderPriority = 21;
+        fill.NextPass = edge;
+        return fill;
+    }
 }
 
 /// <summary>Boxes on the skeleton, for when a mesh is missing.</summary>
