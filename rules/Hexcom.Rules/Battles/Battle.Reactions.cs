@@ -367,7 +367,7 @@ public sealed partial class Battle
         var who = _everyone[offer.Reactor];
 
         // The trap is sprung for everybody who lay in it, whether or not he fired.
-        if (offer.Kind == ReactionKind.Ambush) who.Held = null;
+        if (offer.Kind == ReactionKind.Ambush) who.Held = who.Watches = null;
         if (chosen.Action == ReactionAction.Hold) return;
 
         who.Bank -= chosen.Cost;
