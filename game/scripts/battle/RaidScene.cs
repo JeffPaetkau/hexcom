@@ -87,7 +87,7 @@ public partial class RaidScene : Node3D
             if (_built) ApplySettings();
             _settings.Save();
         };
-        var briefed = _asked.Scenario is null && !_asked.SkipBriefing && !_asked.Auto;
+        var briefed = _asked.Scenario is null && !_asked.SkipBriefing && (!_asked.Auto || _asked.Read is not null);
         if (briefed) _hud.OpenBriefing(Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty, Way));
 
         // The outpost takes seconds to put together, so that is done out of the tree on another thread while the briefing is read.
@@ -111,6 +111,7 @@ public partial class RaidScene : Node3D
         }
         Furnish();
         Assemble();
+        Practise();
         if (!_asked.Headless)
         {
             Portraits();
@@ -119,6 +120,7 @@ public partial class RaidScene : Node3D
 
         _built = true;
         if (!briefed || _wanted) Start();
+        if (_asked.Read is { } reading) GetTree().CreateTimer(reading).Timeout += () => _hud.RaiseBriefingAccepted();
         if (_asked is { Shot: not null, Scenario: null, Auto: false }) _pictures.Ready();
         if (_asked.Trials) AddChild(new Trials(_site, new Trials.Marks_(on => _marks.Visible = on), _cast, _hud, GetViewport()));
         if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots));
@@ -383,16 +385,60 @@ public partial class RaidScene : Node3D
         _effects.Clear();
         if (rehearsing && !_started) _feed.Rehearsed();
 
-        // What building the outpost left behind is cleared away now, and not in the middle of the first turn.
-        System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
-        if (!_started) GC.Collect();
-
         // Muting put out every loop and the music, so they start from here and not before.
         _sound.Muted = muted;
         _mood = Mood.Silent;
         _warming = false;
         Hum();
+
+        // What building the outpost and practising left behind is cleared away now, and not in the middle of the first turn.
+        while (_practice is { IsCompleted: false } && !_started)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (!IsInstanceValid(this)) return;
+        }
+        if (_practice is { Exception: { } trouble }) GD.Print($"the practice failed: {trouble.InnerException}");
+        _practice = null;
+        System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
+        if (!_started) GC.Collect();
     }
+
+    private static bool _practised;
+
+    /// <summary>
+    /// Two rounds of another battle with the same men, on a thread of its own while the briefing is read: the first time a piece of the
+    /// rules is used costs many times the second, and that is not to fall on the player's first order.
+    /// </summary>
+    private void Practise()
+    {
+        if (_practised || _started || _wanted || _asked.Headless) return;
+        _practised = true;
+        var (plan, roster, seed, way, mind, squad) = (_plan, _roster, _seed + 1, Way, Opponent(), Bot());
+        _practice = Task.Run(() =>
+        {
+            var battle = new Battle(plan, roster, seed, start: way);
+            var referee = new Referee(battle, mind);
+            var survey = new Survey(referee.View);
+            referee.Wind(squad, b =>
+            {
+                if (b.Phase == Phase.Order && b.Active!.Side == Side.Player)
+                {
+                    survey.Prepare();
+                    if (survey.Reach is { } reach)
+                        foreach (var spot in reach.All.Where((_, i) => i % 40 == 0))
+                        {
+                            survey.Plan(new MoveOrder(spot.Hex, survey.Gait));
+                            survey.Report(spot.Hex, b.Active.Stance);
+                        }
+                    survey.Barriers();
+                    referee.Look();
+                }
+                return _started || b.Round > 2;
+            }, 3);
+        });
+    }
+
+    private Task? _practice;
 
     private Texture2D? Portrait(Side side, Role role) => _feed?.Portraits.GetValueOrDefault((side, role));
 
@@ -572,6 +618,7 @@ public partial class RaidScene : Node3D
     private void Carry(double delta)
     {
         _bot?.Drive(delta);
+        Lap("bot");
         if (!_playback.Idle)
         {
             _still = 0;
@@ -612,7 +659,9 @@ public partial class RaidScene : Node3D
 
     private void Open()
     {
+        Lap("before opening");
         _intent.Reopen();
+        Lap("reopen");
         _tips.Say(_battle.Active!.Ap < 60 ? "end" : "move");
         if (_battle.Round > _asked.RoundLimit && _asked.Unattended) Fail($"no end by round {_battle.Round}");
         if (_asked.Hover is { } at) _intent.CursorAt = new Vector3(at.X, _site.HeightAt(at.X, at.Y), at.Y);
@@ -746,12 +795,16 @@ public partial class RaidScene : Node3D
     {
         // The window outlives the battle, and would keep the whole of it in memory after "try again".
         if (!_asked.Headless) GetWindow().SizeChanged -= Sharpen;
+        if (_opening.Count > 0) GD.Print("the first frames: " + string.Join(' ', _opening));
         foreach (var line in _measures) GD.Print(line);
     }
+
+    private readonly System.Collections.Generic.List<string> _opening = new();
 
     private void Measure(double delta)
     {
         if (!_asked.Measure) return;
+        if (_started && _opening.Count < 300) _opening.Add($"{delta * 1000:0}{(delta > 0.022 && _bots < 5 ? $" ({_lapsBefore.Trim()})" : "")}");
         _frames++;
         if (_bots < 20) _worst = Math.Max(_worst, delta);
         var paused = GC.GetTotalPauseDuration().TotalMilliseconds;

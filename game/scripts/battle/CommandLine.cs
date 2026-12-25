@@ -17,6 +17,7 @@ public sealed class CommandLine
         AtRound = Int("--at-round");
         When = Text("--shot-when");
         ShotEvery = Number("--shot-every");
+        Read = Number("--read");
         Shots = Text("--shots") ?? "shots";
         Scenario = Text("--scenario");
         Settle = Number("--settle") ?? 1.5f;
@@ -56,6 +57,9 @@ public sealed class CommandLine
 
     /// <summary>Seconds between the pictures of a whole match.</summary>
     public float? ShotEvery { get; }
+
+    /// <summary>With <c>--auto</c>: open the briefing and begin this many seconds after the outpost is ready, as a player would.</summary>
+    public float? Read { get; }
 
     public string Shots { get; }
 

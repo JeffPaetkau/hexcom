@@ -84,7 +84,9 @@ public sealed partial class Intent : Node
 
     public FireMode? FireMode { get; private set; }
 
-    public double Arc { get; private set; } = 90;
+    public const double FirstArc = 90;
+
+    public double Arc { get; private set; } = FirstArc;
 
     /// <summary>The hex under the cursor, eased on to the nearest one he can reach.</summary>
     public Hex? Hover { get; private set; }
