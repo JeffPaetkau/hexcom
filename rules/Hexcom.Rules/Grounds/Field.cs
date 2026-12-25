@@ -174,6 +174,15 @@ public sealed partial class Field
 
     internal Point MiddleOf(string openingId) => _openings[openingId].Centre;
 
+    /// <summary>A point so far beyond an opening, seen from somewhere on this side of it.</summary>
+    internal Point Beyond(string openingId, Point from, double metres)
+    {
+        var box = _openings[openingId];
+        var (nx, nz) = (-box.Uz, box.Ux);
+        var away = (from.X - box.Centre.X) * nx + (from.Z - box.Centre.Z) * nz > 0 ? -metres : metres;
+        return new Point(box.Centre.X + nx * away, box.Centre.Z + nz * away);
+    }
+
     /// <summary>Whether there is indoors on both sides of it.</summary>
     internal bool IsInner(string openingId)
     {

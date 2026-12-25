@@ -68,7 +68,10 @@ public sealed partial class Battle
                 if (Site.Doors.All(d => d.Id != door.DoorId)) return No(order, "No such door");
                 if (Field.ToDoor(door.DoorId, Field.Stand(s.Hex).Plan) > Rules.Mission.Reach) return No(order, "Too far away");
                 var kick = FieldOf(s.Side).IsLocked(door.DoorId) && s.Side == Side.Player;
-                return Yes(order, costs.Handle(kick ? prices.KickDoor : prices.Door), Hearers(s, s.Hex, kick ? Rules.Noise.Kick : Rules.Noise.Door), kick ? "Locked: he will kick it in" : null);
+                return Yes(order, costs.Handle(kick ? prices.KickDoor : prices.Door), Hearers(s, s.Hex, kick ? Rules.Noise.Kick : Rules.Noise.Door), kick ? "Locked: he will kick it in" : null) with
+                {
+                    Door = FieldOf(s.Side).IsOpen(door.DoorId) ? null : DoorFrom(s, door.DoorId, s.Hex, s.Stance),
+                };
 
             case UseOrder use:
                 var (refusal, price, act) = Usable(s, use.PlaceId);
@@ -118,6 +121,7 @@ public sealed partial class Battle
         return Priced(s, move, steps[^1].Tick, WitnessesOf(s, steps, move.Gait, spotted)) with
         {
             CouldFire = FiredAtBy(s, steps, stanceAfter, spotted),
+            Door = Enumerable.Range(1, steps.Count - 1).Where(i => steps[i].Door is not null).Select(i => DoorFrom(s, steps[i].Door!, steps[i - 1].Hex, stanceAfter)).FirstOrDefault(),
             Move = new MovePlan(move.Gait, steps, stance, ShotsAfter(s, steps, stanceAfter)),
         };
     }

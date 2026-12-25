@@ -273,6 +273,44 @@ public sealed class ForecastTests
         Assert.Empty(dull.Plan(new MoveOrder(At(dull, 0, 6), Gait.Walk)).CouldFire);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Opening_a_door_shows_who_would_have_a_line_through_it_and_whether_anybody_has_looked_in(bool known)
+    {
+        // A room with a door in its west wall and a window in its south wall. The guard inside looks at the door; a mate may be at the window.
+        Building room = new("b", "Hut", new Point[] { new(5, -6), new(20, -6), new(20, 6), new(5, 6) }, 3);
+        var walls = new[]
+        {
+            new Wall("w1", new(5, -6), new(5, -0.7), 3), new Wall("w2", new(5, 0.7), new(5, 6), 3), new Wall("n", new(5, -6), new(20, -6), 3), new Wall("e", new(20, -6), new(20, 6), 3),
+            new Wall("s1", new(5, 6), new(9, 6), 3), new Wall("sill", new(9, 6), new(16, 6), 0.8), new Wall("s2", new(16, 6), new(20, 6), 3),
+        };
+        var site = Plans.Empty(40, walls) with { Doors = new[] { new Door("d", new(5, -0.7), new(5, 0.7), Building: "b") }, Buildings = new[] { room } };
+        var battle = new Battle(site, new[]
+        {
+            Rosters.Ours(new(3.5, 0), 90, initiative: 20), Rosters.Ours(known ? new(11, 9) : new(-20, 9), 0, alertness: Alertness.Combat, name: "Mate", initiative: 30),
+            Rosters.Theirs(new(15, 0), 90, initiative: 1),
+        }, 1);
+        CombatTests.Until(battle, 0);
+        Assert.Equal(known, battle.View(Side.Player).ContactOn(2) is { InView: true });
+
+        foreach (var order in new Order[] { new DoorOrder("d"), new MoveOrder(At(battle, 6.5, 0), Gait.Walk) })
+        {
+            var plan = battle.Plan(order);
+            Assert.True(plan.Allowed, plan.Refusal);
+            Assert.Equal(("d", !known), (plan.Door!.DoorId, plan.Door.Unseen));
+            if (!known) Assert.Empty(plan.Door.Lines);
+            else Assert.True(Assert.Single(plan.Door.Lines) is { Enemy: 2, Chance: > 0.3, InView: true });
+        }
+
+        // Asking has opened nothing. Once it is open there is nothing more to say, nor about a move that goes through no door.
+        Assert.False(battle.Field.IsOpen("d"));
+        Assert.Null(battle.Plan(new MoveOrder(At(battle, 0, 3), Gait.Walk)).Door);
+        battle.Commit(new DoorOrder("d"));
+        battle.AnswerSuggested();
+        Assert.Null(battle.Plan(new DoorOrder("d")).Door);
+    }
+
     [Fact]
     public void The_forecast_of_a_move_is_quick_enough_to_follow_the_pointer()
     {
