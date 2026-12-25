@@ -405,7 +405,7 @@ public sealed partial class Intent : Node
         var kinetic = me.Weapon.Family == Rules.Battles.WeaponFamily.Kinetic;
         yield return new ActionView
         {
-            Id = "ready", Kind = kinetic ? ActionKind.Reload : ActionKind.Cool, Name = kinetic ? "Reload" : "Vent heat", Cost = ready.Cost, Refusal = ready.Refusal,
+            Id = "ready", Kind = kinetic ? ActionKind.Reload : ActionKind.Cool, Name = kinetic ? "Reload" : "Vent heat", Cost = ready.Allowed ? ready.Cost : null, Refusal = ready.Refusal,
             Detail = kinetic ? "Change the magazine." : "Let the cell cool so it does not lock.",
         };
 

@@ -23,7 +23,7 @@ public sealed class CameraWork
     public bool OnItsWay => _camera.Gliding;
 
     /// <summary>The part of the screen clear of the panels, and the part left over while a reaction is asked about.</summary>
-    private static readonly Rect2 Clear = new(0.12f, 0.2f, 0.76f, 0.56f), Roomy = new(0.06f, 0.15f, 0.88f, 0.66f), Above = new(0.14f, 0.2f, 0.72f, 0.38f);
+    private static readonly Rect2 Clear = new(0.12f, 0.2f, 0.76f, 0.56f), Roomy = new(0.06f, 0.15f, 0.88f, 0.66f);
 
     private const float Furthest = 62f;
 
@@ -41,10 +41,13 @@ public sealed class CameraWork
         Go(Clear, asked, first, second);
     }
 
-    /// <summary>Look at two places with the lower half of the screen taken by a panel.</summary>
-    public void LookAbove(Vector3 first, Vector3 second)
+    /// <summary>Look at two places within the part of the screen the interface leaves free, in its own units.</summary>
+    public void LookWithin(Rect2 free, Vector3 first, Vector3 second)
     {
-        if (!Inside(Above, first) || !Inside(Above, second)) Go(Above, true, first, second);
+        var size = _camera.Lens.GetViewport().GetVisibleRect().Size;
+        var part = new Rect2(free.Position / size, free.Size / size);
+        var inner = part.GrowIndividual(-part.Size.X * 0.08f, -part.Size.Y * 0.16f, -part.Size.X * 0.08f, -part.Size.Y * 0.08f);
+        if (!Inside(inner, first) || !Inside(inner, second)) Go(inner, true, first, second);
     }
 
     private void Show(Rect2 enough, Vector3 at)

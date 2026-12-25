@@ -52,6 +52,7 @@ public partial class RaidScene : Node3D
     private int _frames, _lastEvents;
     private double _worst;
     private ulong _askedAt;
+    private int _reframe;
 
     public override void _Ready()
     {
@@ -307,6 +308,10 @@ public partial class RaidScene : Node3D
         if (_started && !_menu && !_over) Carry(delta);
         if (_started) _feed.Refresh(PhaseNow());
 
+        // The prompt has to be up before it is known how much of the screen it leaves.
+        if (_reframe > 0 && --_reframe == 0 && _intent.Offer is { } offer && _cast.Of(offer.Reactor) is { } reactor && _cast.Of(offer.Subject) is { } subject)
+            _eye.LookWithin(_hud.FreeArea, subject.Chest, reactor.Chest);
+
         Uncover();
         Listen();
         Measure(delta);
@@ -364,7 +369,7 @@ public partial class RaidScene : Node3D
         _intent.Ask(offer, _battle.Window!.Tick);
         _askedAt = Time.GetTicksMsec();
         _sound.Play(Cue.Reaction);
-        if (_cast.Of(offer.Reactor) is { } reactor && _cast.Of(offer.Subject) is { } subject) _eye.LookAbove(subject.Feet, reactor.Feet);
+        _reframe = 2;
         if (_asked is { Shot: not null, Scenario: "reaction" }) _pictures.Ready();
     }
 

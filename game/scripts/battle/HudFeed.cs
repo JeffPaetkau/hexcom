@@ -353,7 +353,7 @@ public sealed class HudFeed
         {
             ReactorId = Id(offer.Reactor), ReactorName = reactor.Name, ReactorRole = Words.Of(reactor.Role), ReactorPortrait = Portrait(Side.Player, reactor.Role),
             Bank = offer.Purse, Why = offer.Kind.ToString(), MoverId = Id(offer.Subject),
-            MoverName = mover?.Mind.Role is { } role ? Words.Of(role) : "Hostile", MoverDoing = mover?.Mind.Activity is { } a ? Words.Of(a) : "On the move",
+            MoverName = mover?.Mind.Role is { } role ? Words.Of(role) : "Hostile", MoverDoing = offer.Stretches.Count > 0 ? "is on the move" : "is about to act",
             MoveTicks = Math.Max(last, offer.Stretches.Count > 0 ? offer.Stretches.Max(t => t.To) - now : 0),
             Spans = offer.Stretches.Where(t => t.To > now).Select(t => new MoveSpan(Math.Max(0, t.From - now), t.To - now, t.Exposure > 0.7 ? Ui.Exposure.Open : t.Exposure > 0.05 ? Ui.Exposure.Partly : Ui.Exposure.Hidden,
                 t.Exposure > 0.7 ? "In the open" : t.Exposure > 0.05 ? "Partly covered" : "Out of sight")).ToList(),
@@ -365,12 +365,20 @@ public sealed class HudFeed
                     ReactionAction.Turn => ActionKind.Turn, ReactionAction.Crouch => ActionKind.Crouch, ReactionAction.Call => ActionKind.CallIn,
                     _ => x.o.Shot?.Mode.Name switch { "Snap" => ActionKind.SnapShot, "Aimed" => ActionKind.AimedShot, "Burst" => ActionKind.Burst, _ => ActionKind.StandardShot },
                 },
-                Outcome = x.o.Words, Suggested = Equals(x.o, offer.Suggested),
+                Outcome = OutcomeOf(x.o), Suggested = Equals(x.o, offer.Suggested),
                 Verdict = x.o.Shot is not { } s ? Ui.Verdict.Neutral : s.Chance >= 0.55 ? Ui.Verdict.Good : s.Chance >= 0.25 ? Ui.Verdict.Doubtful : Ui.Verdict.Bad,
                 LandsAt = At(x.o.CatchesAt),
             }).ToList(),
         };
     }
+
+    private static string OutcomeOf(Rules.Battles.ReactionOption o) => o.Action switch
+    {
+        ReactionAction.Fire => o.Shot is not { } s ? "" : s.Exposure > 0.75 ? "Catches him in the open" : s.Exposure > 0.35 ? "He is partly covered by then"
+            : s.Exposure > 0.02 ? "Little of him shows by then" : "He is out of sight by then",
+        ReactionAction.Turn => "Faces him, ready for his next move", ReactionAction.Crouch => "Harder to hit",
+        ReactionAction.Call => "The others learn where he is", _ => "",
+    };
 
     private static string NameOf(Rules.Battles.ReactionOption o) => o.Action switch
     {
