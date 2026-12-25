@@ -326,6 +326,7 @@ public partial class Marks : Node3D
         }
         _landings ??= Add(new Projector("mark_line", 7, new ArrayMesh()));
         _landings.Set("half_width", 0.075f);
+        _landings.Set("slack", 0.35f);
         _landings.Mesh = ribbon.Build();
         _landings.GlobalTransform = Transform3D.Identity;
         _landings.Show();
