@@ -203,6 +203,7 @@ public sealed class Audit
         foreach (var c in _battle.View(s.Side).ContactsOf(s.Id))
         {
             var subject = _battle.Everyone[c.Subject];
+            That(_battle.View(s.Side).Remembered.All(r => r.Subject != c.Subject || _battle.View(s.Side).ContactOn(c.Subject) is null), what, $"{subject} is both a contact and a memory");
             if (c.InView)
             {
                 That(subject.InPlay && c.Place == subject.Hex, what, $"{s} has {subject} in view at {c.Place}");

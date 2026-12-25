@@ -57,5 +57,5 @@ bash run.sh 60 --scenario shot --seed 3 --hand-test                  # made-up m
 bash run.sh 60 --auto --scenario firefight --sound-check             # what is playing, printed; nothing is heard
 ```
 
-Moments for `--scenario`: `start contact shot aiming overwatch grenade reaction firefight inside indoors core debrief account`. More flags: `--at-round N`,
+Moments for `--scenario`: `start contact shot aiming burst overwatch grenade reaction firefight inside indoors core debrief account`. More flags: `--at-round N`,
 `--skip-briefing`, `--way gap|gate|rear|pad`, `--again N` (try again N times), `--difficulty easy|normal|hard`, `--reach a|b|c` (how the walking range is drawn), `--speed N`, `--rounds N`, `--size 1080|4k`, `--hover x,z`, `--focus x,z`, `--yaw`, `--pitch`, `--zoom`.

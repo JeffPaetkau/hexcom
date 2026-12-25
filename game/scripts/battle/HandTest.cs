@@ -71,6 +71,34 @@ public sealed partial class HandTest : Node
             Check("nor does a right click on one", _referee.View.LogLength == log);
             if (_intent.Mode != Mode.Move) await Press(Key.Escape);
 
+            // Where somebody is in view at once he is dealt with first: after a walk he may be out of it.
+            async Task Aim()
+            {
+                var faced = me.Facing;
+                await Press(Key.Tab);
+                Check("Tab lines up on somebody", _intent.Mode == Mode.Aim && _intent.Target is not null, _intent.Mode.ToString());
+                await Frames(40);
+                await Picture();
+                await Right(new Vector2(700f, 300f));
+                Check("a right click backs out and does not turn him", _intent.Mode == Mode.Move && me.Facing == faced);
+                var target = _intent.Targets()[0];
+                await Click(_camera.Lens.UnprojectPosition(_cast.Of(target)!.Chest));
+                Check("a click on him lines up", _intent.Mode == Mode.Aim && _intent.Target == target, $"{_intent.Mode} {_intent.Target}");
+                await Frames(30);
+                var shots = me.Record.Shots;
+                var refused = _referee.View.Plan(new FireOrder(target, _intent.FireMode!.Name)).Refusal;
+                await Click(_camera.Lens.UnprojectPosition(_cast.Of(target)!.Chest));
+                await Ours();
+                if (refused is null) Check("and a second click fires", me.Record.Shots > shots, $"{me.Record.Shots}");
+                else
+                {
+                    Check($"a second click does not fire what is refused ({refused})", me.Record.Shots == shots && _intent.Mode == Mode.Aim);
+                    await Press(Key.Escape);
+                }
+            }
+            var aimed = _intent.Targets().Count > 0;
+            if (aimed) await Aim();
+
             // Point, then walk.
             var goal = _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost is > 15 and < 40).OrderBy(r => r.Hex.Q).First().Hex;
             await Move(OnScreen(goal));
@@ -106,30 +134,8 @@ public sealed partial class HandTest : Node
             await Drag(new Vector2(700f, 400f), new Vector2(820f, 430f));
             Check("a right drag only turns the camera", me.Facing == before && _referee.View.LogLength == log);
 
-            if (_intent.Targets().Count > 0)
-            {
-                await Press(Key.Tab);
-                Check("Tab lines up on somebody", _intent.Mode == Mode.Aim && _intent.Target is not null, _intent.Mode.ToString());
-                await Frames(40);
-                await Picture();
-                await Right(new Vector2(700f, 300f));
-                Check("a right click backs out and does not turn him", _intent.Mode == Mode.Move && me.Facing == before);
-                var target = _intent.Targets()[0];
-                await Click(_camera.Lens.UnprojectPosition(_cast.Of(target)!.Chest));
-                Check("a click on him lines up", _intent.Mode == Mode.Aim && _intent.Target == target, $"{_intent.Mode} {_intent.Target}");
-                await Frames(30);
-                var shots = me.Record.Shots;
-                var refused = _referee.View.Plan(new FireOrder(target, _intent.FireMode!.Name)).Refusal;
-                await Click(_camera.Lens.UnprojectPosition(_cast.Of(target)!.Chest));
-                await Ours();
-                if (refused is null) Check("and a second click fires", me.Record.Shots > shots, $"{me.Record.Shots}");
-                else
-                {
-                    Check($"a second click does not fire what is refused ({refused})", me.Record.Shots == shots && _intent.Mode == Mode.Aim);
-                    await Press(Key.Escape);
-                }
-            }
-            else GD.Print("hand: nobody to aim at");
+            if (!aimed && _intent.Targets().Count > 0) await Aim();
+            else if (!aimed) GD.Print("hand: nobody to aim at");
 
             if (_referee.View.Active == me)
             {

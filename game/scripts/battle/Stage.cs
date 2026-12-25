@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Hexcom.Rules;
@@ -88,6 +89,12 @@ public sealed class Stage
                 return best;
             });
 
+    /// <summary>Men on fixed posts who have faded from every mind, where they last stood, until one of ours sees the place empty.</summary>
+    public IReadOnlyList<Contact> Remembered { get; private set; } = Array.Empty<Contact>();
+
+    /// <summary>What to call somebody known of, or once known of.</summary>
+    public Role? RoleOf(int subject) => Best(subject)?.Mind.Role ?? Remembered.FirstOrDefault(c => c.Subject == subject)?.Mind.Role;
+
     public Contact? Best(int subject)
         => _contacts.Values.Where(c => c.Subject == subject).OrderByDescending(c => c.InView).ThenByDescending(c => c.Certainty).FirstOrDefault();
 
@@ -99,6 +106,7 @@ public sealed class Stage
         if (Active is not null) Viewer = Active;
         Mission = snapshot.Mission;
         Strip = snapshot.Strip;
+        Remembered = snapshot.Remembered;
         _own.Clear();
         foreach (var s in snapshot.Own) _own[s.Id] = s;
         _contacts.Clear();

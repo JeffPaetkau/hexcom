@@ -213,11 +213,12 @@ public sealed partial class Playback
                 Hold(0.8);
                 break;
 
-            case PowerCut:
+            case PowerCut cut:
                 _site.SetPower(false);
                 foreach (var id in new[] { "generator-a", "generator-b", "fence", "siren" }) Ear?.Stop(id, 0.6f);
                 _hud.Announce(new Banner("POWER CUT", "The energy fence is down and the lamps are out"));
                 _hud.AddLog(new LogLine("The power is out.", LogKind.Ours));
+                if (cut.ReliefRound is { } comes) _hud.AddLog(new LogLine($"Somebody will come to see to it: relief in round {comes}.", LogKind.Warning));
                 Hold(0.8);
                 break;
 

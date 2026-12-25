@@ -29,6 +29,9 @@ public sealed partial class Battle
         switch (order)
         {
             case EndTurnOrder:
+                // Somebody who was watching an arc, and has done nothing else since, goes on watching it.
+                return s.Watches is { } arc && PlanHold(s, order, costs.Handle(prices.Overwatch), arc.Degrees) is { Allowed: true } again ? again with { Keeps = arc } : Yes(order, 0);
+
             case DeclareOrder:
                 return Yes(order, 0);
 
@@ -70,7 +73,8 @@ public sealed partial class Battle
 
             case UseOrder use:
                 var (refusal, price, act) = Usable(s, use.PlaceId);
-                return act is null ? No(order, refusal!) : Yes(order, costs.Handle(price));
+                if (act is null) return No(order, refusal!);
+                return Yes(order, costs.Handle(price), warning: PowerBringsRelief && s.Side == Side.Player && SwitchBy(s, use.PlaceId) is not null ? $"The station stops answering: the relief comes in {Rules.Mission.ReliefAfterPower} rounds" : null);
 
             case CallOrder call:
                 if (call.Channel is Channel.Hand or Channel.Siren) return No(order, "Not something he can choose");
@@ -186,24 +190,32 @@ public sealed partial class Battle
         if (!FieldOf(s.Side).Lob(Body.Eye(Field.Stand(s.Hex), Stance.Standing), Field.Stand(toss.At), Rules.Grenades.Peak)
             && FieldOf(s.Side).LookAt(s.Hex, Stance.Standing, toss.At, Stance.Standing) is not { Beams: > 0.3f, Glass: false }) return No(toss, "Something is in the way");
 
+        var landings = Landings(FieldOf(s.Side), s, toss.At);
         var victims = new List<BlastVictim>();
         foreach (var v in InPlay)
         {
-            if (v.Side == s.Side) Add(v, v.Hex, v.Stance);
-            else if (ContactOf(s.Side, v) is { Rung: >= Rung.Searching } c) Add(v, c.Place, c.Stance);
+            if (v.Side == s.Side) Add(v, v.Hex, v.Stance, v.HitPoints);
+            else if (ContactOf(s.Side, v) is { Rung: >= Rung.Searching } c) Add(v, c.Place, c.Stance, Math.Max(1, v.Stats.HitPoints - _damageSeen[v.Id]));
         }
 
         var plan = Priced(s, toss, s.Stats.Costs.Handle(Rules.Grenades.Ap), Hearers(s, toss.At, Rules.Noise.Blast, loud: true));
         return plan with
         {
-            Blast = new BlastPlan(toss.At, Rules.Grenades.Radius, metres * Rules.Grenades.Scatter, victims),
-            Warning = victims.Any(v => _everyone[v.Soldier].Side == s.Side) ? "One of ours is too close" : null,
+            Blast = new BlastPlan(toss.At, Rules.Grenades.Radius, metres * Rules.Grenades.Scatter, victims, landings),
+            Warning = victims.Where(v => _everyone[v.Soldier].Side == s.Side).Select(v => (double?)v.Chance).Max() switch
+            {
+                >= 0.5 => "One of ours is too close",
+                > 0 => "One of ours could be caught",
+                _ => landings.Where(l => l.FallsShort).Sum(l => l.Chance) >= 0.1 ? "It may catch on something and fall short" : null,
+            },
         };
 
-        void Add(Soldier v, Hex at, Stance stance)
+        void Add(Soldier v, Hex at, Stance stance, int left)
         {
-            var damage = BlastDamage(FieldOf(s.Side), toss.At, v, at, stance);
-            if (damage >= 1) victims.Add(new BlastVictim(v.Id, damage));
+            var hurts = landings.Select(l => (l.Chance, Damage: (int)Math.Round(BlastDamage(FieldOf(s.Side), l.At, v, at, stance)))).ToList();
+            if (hurts.All(h => h.Damage < 1)) return;
+            victims.Add(new BlastVictim(v.Id, hurts.Sum(h => h.Chance * h.Damage), hurts.Min(h => h.Damage), hurts.Max(h => h.Damage),
+                hurts.Where(h => h.Damage >= 1).Sum(h => h.Chance), hurts.Where(h => h.Damage >= left).Sum(h => h.Chance)));
         }
     }
 
@@ -224,10 +236,11 @@ public sealed partial class Battle
         var witnesses = new List<Witness>();
         var stance = StanceOf(gait);
         var n = Rules.Noticing;
-        foreach (var contact in Contacts(s.Side))
+        foreach (var contact in Contacts(s.Side).Concat(Remembered(s.Side)))
         {
             var (before, awake) = Guess(contact, s);
             double sure = before, heard = before;
+            var dazzled = false;
             var reach = (gait == Gait.Walk ? Rules.Noise.Walk : Rules.Noise.CrouchedWalk) * s.Stats.Loudness * Rules.Noise.WaryEars;
             for (var i = 1; i < steps.Count; i++)
             {
@@ -237,11 +250,18 @@ public sealed partial class Battle
                 if (metres > n.FarthestMetres) continue;
 
                 var attention = contact.Heading is { } h && Bearing.Of(contact.Place, hex) is { } b ? n.Attention(Bearing.Apart(h, b)) : 0.5;
-                sure += n.Worth(steps[i].Tick - steps[i - 1].Tick, FieldOf(s.Side).Exposure(contact.Place, contact.Stance, hex, stance), metres, attention, n.Of(stance, true), awake, 10);
+                var gain = n.Worth(steps[i].Tick - steps[i - 1].Tick, FieldOf(s.Side).Exposure(contact.Place, contact.Stance, hex, stance), metres, attention, n.Of(stance, true), awake, 10);
+                if (gain > 0 && LooksOutOfLight(contact.Place, hex, metres))
+                {
+                    gain *= n.LitRoom;
+                    dazzled = true;
+                }
+
+                sure = awake == Alertness.Relaxed && before < n.Suspicious ? Believed(sure, gain, metres, attention) : sure + gain;
             }
 
             Rung was = n.RungOf(before), sees = n.RungOf(Math.Min(sure, n.Ceiling)), hears = n.RungOf(heard);
-            if (sees > was || hears > was) witnesses.Add(new Witness(contact.Subject, sees > was, hears > was, was, sees > hears ? sees : hears));
+            if (sees > was || hears > was) witnesses.Add(new Witness(contact.Subject, sees > was, hears > was, was, sees > hears ? sees : hears, contact.Rung == Rung.Unaware, dazzled));
         }
 
         return witnesses;
@@ -267,7 +287,7 @@ public sealed partial class Battle
     private IReadOnlyList<Witness> Hearers(Soldier s, Hex place, double radius, bool loud = false)
     {
         var witnesses = new List<Witness>();
-        foreach (var contact in Contacts(s.Side))
+        foreach (var contact in Contacts(s.Side).Concat(Remembered(s.Side)))
         {
             var metres = Metres(contact.Place, place);
             if (metres >= radius) continue;
@@ -275,7 +295,7 @@ public sealed partial class Battle
             var (before, _) = Guess(contact, s);
             var after = loud ? Math.Max(before, Rules.Noise.OfShot(metres).Certainty) : Math.Max(before, Math.Min(before + Rules.Noise.SmallGain * (1 - metres / radius), Rules.Noise.SmallCeiling));
             Rung was = Rules.Noticing.RungOf(before), now = Rules.Noticing.RungOf(after);
-            if (now > was) witnesses.Add(new Witness(contact.Subject, false, true, was, now));
+            if (now > was) witnesses.Add(new Witness(contact.Subject, false, true, was, now, contact.Rung == Rung.Unaware));
         }
 
         return witnesses;
@@ -285,7 +305,7 @@ public sealed partial class Battle
     {
         var n = Rules.Noticing;
         var witnesses = new List<Witness>();
-        foreach (var contact in Contacts(s.Side))
+        foreach (var contact in Contacts(s.Side).Concat(Remembered(s.Side)))
         {
             var (before, _) = Guess(contact, s);
             var metres = Metres(contact.Place, s.Hex);
@@ -296,7 +316,7 @@ public sealed partial class Battle
             if (sees) after += 100 * s.Weapon.Flash * attention;
             if (contact.Subject == target.Id) after = Math.Max(after, n.Alerted);
             Rung was = n.RungOf(before), now = n.RungOf(Math.Min(after, n.Ceiling));
-            if (now > was) witnesses.Add(new Witness(contact.Subject, sees, hears, was, now));
+            if (now > was) witnesses.Add(new Witness(contact.Subject, sees, hears, was, now, contact.Rung == Rung.Unaware));
         }
 
         return witnesses;
@@ -315,6 +335,7 @@ public sealed partial class Battle
 
         var s = Active!;
         s.Ap -= plan.Cost;
+        if (order is not (EndTurnOrder or DeclareOrder)) s.Watches = null;
         _startled.Clear();
         Carry(s, order, plan);
         Flush();
@@ -327,7 +348,8 @@ public sealed partial class Battle
         switch (order)
         {
             case EndTurnOrder:
-                EndTurn();
+                if (plan.Keeps is { } same) Hold(s, same, done);
+                else EndTurn();
                 return;
 
             case DeclareOrder declare:
@@ -448,6 +470,7 @@ public sealed partial class Battle
     {
         if (Bearing.Apart(s.Facing, arc.Bearing) > 1) Face(s, arc.Bearing, 4);
         s.Held = arc;
+        s.Watches = arc.Ambush ? null : arc;
         Note(new ArcHeld(s.Id, arc), s.Side.Flag());
         Clock = done;
         EndTurn();

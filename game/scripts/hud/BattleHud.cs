@@ -101,7 +101,7 @@ public partial class BattleHud : CanvasLayer
             foreach (var part in _parts)
                 if (part is SoldierPanel or ActionBar or EndTurnButton or ReactionPanel && part.Wanted && part.Home.Size.Y > 0)
                     floor = Mathf.Min(floor, part.Home.Position.Y);
-            var right = _target.Wanted ? _target.Home.Position.X : screen.X;
+            var right = _target.Wanted ? _target.Home.Position.X : _blast.Wanted ? _blast.Home.Position.X : screen.X;
             return new Rect2(0, 118, right, Mathf.Max(floor - 118, 100));
         }
     }
@@ -120,6 +120,7 @@ public partial class BattleHud : CanvasLayer
     private readonly MissionLine _mission = new();
     private readonly LogPanel _log = new();
     private readonly TargetPanel _target = new();
+    private readonly BlastPanel _blast = new();
     private readonly ReactionPanel _reaction = new();
     private readonly HexTip _tip = new();
     private readonly BannerPart _banner = new();
@@ -137,7 +138,7 @@ public partial class BattleHud : CanvasLayer
     {
         Layer = 10;
         // From the back to the front.
-        _parts.AddRange(new HudPart[] { _tags, _mission, _strip, _log, _soldier, _bar, _end, _target, _reaction, _tips, _exchange, _banner, _tip, _briefing, _debrief, _pause });
+        _parts.AddRange(new HudPart[] { _tags, _mission, _strip, _log, _soldier, _bar, _end, _target, _blast, _reaction, _tips, _exchange, _banner, _tip, _briefing, _debrief, _pause });
         foreach (var part in _parts)
         {
             part.Hud = this;
@@ -265,7 +266,7 @@ public partial class BattleHud : CanvasLayer
     internal IEnumerable<Rect2> Furniture()
     {
         foreach (var part in _parts)
-            if (part is SoldierPanel or ActionBar or EndTurnButton or TargetPanel or ReactionPanel or TurnStrip or MissionLine or TipPart or ExchangePart && part.Wanted && part.Home.Size.X > 0)
+            if (part is SoldierPanel or ActionBar or EndTurnButton or TargetPanel or BlastPanel or ReactionPanel or TurnStrip or MissionLine or TipPart or ExchangePart && part.Wanted && part.Home.Size.X > 0)
                 // The soldier's panel carries his marks above it.
                 yield return part is SoldierPanel ? part.Home.GrowIndividual(4, 34, 4, 4) : part.Home.Grow(4);
     }

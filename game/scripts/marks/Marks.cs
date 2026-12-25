@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Godot;
@@ -294,7 +295,7 @@ public partial class Marks : Node3D
         ribbon.Line(points, tint, allowed ? 1f : 2f, 0.5f);
 
         _throw ??= Add(new Projector("mark_line", 7, new ArrayMesh()));
-        _throw.Set("half_width", 0.04f);
+        _throw.Set("half_width", 0.075f);
         _throw.Mesh = ribbon.Build();
         _throw.GlobalTransform = Transform3D.Identity;
         _throw.Show();
@@ -303,7 +304,36 @@ public partial class Marks : Node3D
         Round(_blast, Kind.Blast, to, blast, allowed ? new Color(1f, 0.45f, 0.16f) : tint, blast + 0.6f, 1.2f);
     }
 
-    public void HideThrow() { _throw?.Fade(); _blast?.Fade(); }
+    /// <summary>
+    /// Everywhere a grenade may come down: a small hexagon at each, the larger the likelier, and in amber where it would fall short.
+    /// </summary>
+    public void ShowLandings(IReadOnlyList<(Vector3 At, float Chance, bool Short)>? places)
+    {
+        if (places is null || places.Count == 0)
+        {
+            _landings?.Fade();
+            return;
+        }
+        var ribbon = new Ribbon();
+        var most = places.Max(p => p.Chance);
+        foreach (var (at, chance, falls) in places)
+        {
+            var share = Mathf.Sqrt(chance / most);
+            var size = 0.2f + 0.3f * share;
+            var points = new Vector3[7];
+            for (var i = 0; i < 7; i++) points[i] = at + new Vector3(Mathf.Cos(i * Mathf.Pi / 3), 0.05f, Mathf.Sin(i * Mathf.Pi / 3)) * new Vector3(size, 1, size);
+            ribbon.Line(points, (falls ? new Color(1f, 0.6f, 0.05f) : new Color(1f, 0.22f, 0.06f)) with { A = 0.6f + 0.4f * share }, 0f, 0.5f);
+        }
+        _landings ??= Add(new Projector("mark_line", 7, new ArrayMesh()));
+        _landings.Set("half_width", 0.075f);
+        _landings.Mesh = ribbon.Build();
+        _landings.GlobalTransform = Transform3D.Identity;
+        _landings.Show();
+    }
+
+    private Projector? _landings;
+
+    public void HideThrow() { _throw?.Fade(); _blast?.Fade(); _landings?.Fade(); }
 
     // ---- what is heard and guessed -------------------------------------------------------------------------------------------
 
