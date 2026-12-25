@@ -32,6 +32,30 @@ def reduce(ob, tris, keep=None):
     bpy.context.view_layer.objects.active = ob; bpy.ops.object.modifier_apply(modifier="d"); ob.vertex_groups.clear()
 
 
+def faithful(ob, v):
+    """How far, in mm, 99 % of the dense surface lies at most from the light one."""
+    from mathutils.bvhtree import BVHTree
+    b = BVHTree.FromPolygons([x.co for x in ob.data.vertices], [tuple(p.vertices) for p in ob.data.polygons])
+    return 1000 * np.percentile([b.find_nearest(x)[3] for x in v[np.random.default_rng(0).choice(len(v), min(3000, len(v)), False)]], 99)
+
+
+def calm(me, uv):
+    """An island of slivers has next to no area, so giving all islands one scale by area blows it up over the whole sheet: such islands go back by the length of their edges."""
+    n = len(uv); t = np.array([p.vertices for p in me.polygons]); v = np.array([x.co for x in me.vertices])[t]; at = np.arange(n)
+    def root(i):
+        while at[i] != i: at[i] = at[at[i]]; i = at[i]
+        return i
+    seen = {}
+    for f in range(n):
+        for c in range(3):
+            k = (int(t[f, c]), round(float(uv[f, c, 0]), 6), round(float(uv[f, c, 1]), 6)); g = seen.setdefault(k, f)
+            if g != f: at[root(f)] = root(g)
+    isle = np.unique([root(i) for i in range(n)], return_inverse=True)[1]
+    r = np.bincount(isle, np.linalg.norm(uv - np.roll(uv, 1, 1), axis=2).sum(1)) / np.maximum(np.bincount(isle, np.linalg.norm(v - np.roll(v, 1, 1), axis=2).sum(1)), 1e-9)
+    area = np.linalg.norm(np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0]), axis=1); o = np.argsort(r[isle]); usual = r[isle][o][np.searchsorted(np.cumsum(area[o]), area.sum() / 2)]
+    s = np.minimum(1, 1.3 * usual / np.maximum(r, 1e-12)); print("[low] islands", len(r), "calmed", int((s < 1).sum()), flush=True); return uv * s[isle][:, None, None]
+
+
 def charts(ob, W):
     """Cuts the body into front, back and side pieces of each limb and unfolds them: a few dozen large islands in place of a thousand crumbs."""
     b = R.B; me = ob.data; part = np.zeros(23, int)
@@ -67,7 +91,7 @@ def charts(ob, W):
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["squad", "enemy", "weapons"]
 for faction in args:
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    g = np.load(f"{R.CACHE}/gear_{faction}.npz"); names = ["body"] + sorted({n[:-2] for n in g.files if n.endswith(".v")}); obs = []
+    g = np.load(f"{R.CACHE}/gear_{faction}.npz"); names = ["body"] + sorted({n[:-2] for n in g.files if n.endswith(".v")}); obs = []; off = {}
     if faction in BODY:
         s = np.load(f"{R.CACHE}/shell_{faction}.npz"); s = {k: s[k] for k in s.files}; ob = mesh("body", s["v"], s["tri"]); W = s["w"]
         # face and hands keep more than their share: the weight is how gladly a vertex goes
@@ -78,7 +102,10 @@ for faction in args:
         keep = np.array([.35 if fine[k.find(v.co)[1]] else 1. for v in ob.data.vertices]); reduce(ob, BODY[faction], keep); obs.append(ob)
         charts(ob, np.array([W[k.find(v.co)[1]] for v in ob.data.vertices]))
     for n in names[1:]:
-        o = mesh(n, g[n + ".v"], g[n + ".t"]); want = int(g[n + ".n"]); reduce(o, max(want * 6, 4000)) if len(o.data.polygons) > want * 9 else None; reduce(o, want); obs.append(o)
+        # On a perfectly flat face every collapse costs nothing and the decimator puts the vertices anywhere: a tremble of 0.02 mm keeps it honest.
+        v = g[n + ".v"]; o = mesh(n, v + np.random.default_rng(1).normal(0, 2e-5, v.shape), g[n + ".t"]); want = int(g[n + ".n"]); reduce(o, want); obs.append(o); off[n] = faithful(o, v)
+    print("[low]", faction, "mm off:", " ".join(f"{n} {d:.1f}" for n, d in off.items()), flush=True)
+    if bad := [n for n, d in off.items() if d > 10]: raise SystemExit(f"[low] lost their shape: {bad}")
     for i, o in enumerate(obs, start=0 if faction in BODY else 1):
         a = o.data.attributes.new("piece", "INT", "FACE"); a.data.foreach_set("value", np.full(len(o.data.polygons), i, np.int32)); o.select_set(True)
         print("[low]", faction, names[i], len(o.data.polygons), flush=True)
@@ -95,7 +122,7 @@ for faction in args:
     bpy.ops.uv.smart_project(angle_limit=np.radians(74), island_margin=0, area_weight=.3, correct_aspect=False, scale_to_bounds=False)
     bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.average_islands_scale()
     bpy.ops.object.mode_set(mode="OBJECT"); n = len(me.polygons); piece = np.empty(n, np.int32); me.attributes["piece"].data.foreach_get("value", piece)
-    uv = np.empty(n * 6, np.float32); me.uv_layers["uv"].data.foreach_get("uv", uv); uv = uv.reshape(n, 3, 2); uv[piece > 0] *= SIZE[faction]; me.uv_layers["uv"].data.foreach_set("uv", uv.ravel())
+    uv = np.empty(n * 6, np.float32); me.uv_layers["uv"].data.foreach_get("uv", uv); uv = calm(me, uv.reshape(n, 3, 2)); uv[piece > 0] *= SIZE[faction]; me.uv_layers["uv"].data.foreach_set("uv", uv.ravel())
     bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.uv.pack_islands(margin=.0016, margin_method="FRACTION", rotate=True, shape_method="CONVEX")
     bpy.ops.object.mode_set(mode="OBJECT"); me.uv_layers["uv"].data.foreach_get("uv", ravel := np.empty(n * 6, np.float32)); uv = ravel.reshape(n, 3, 2)
     v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", v); t = np.empty(n * 3, np.int32); me.loops.foreach_get("vertex_index", t)

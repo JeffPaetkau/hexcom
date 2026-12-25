@@ -323,7 +323,7 @@ def belly():
     def w(p):
         o = np.zeros((len(p), 23), np.float32); t = np.clip((p[:, 1] - 1.05) / .10, 0, 1); u = np.clip((p[:, 1] - 1.15) / .08, 0, 1)
         o[:, B["Pelvis"]] = 1 - t; o[:, B["Spine"]] = t * (1 - u); o[:, B["Chest"]] = t * u; return o
-    return plate((0, 1.135, 0), (.20, .095, .22), .013, .016, w, coat(DARK, rough=.6, metal=.1, wear=(.2, .2, .2)), 650, r=.03, extra=extra)
+    return plate((0, 1.135, 0), (.20, .095, .22), .013, .016, w, coat(DARK, rough=.6, metal=.1, wear=(.2, .2, .2)), 1000, r=.03, extra=extra)
 
 
 def tassets():
