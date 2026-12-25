@@ -20,6 +20,9 @@ internal sealed class Landmarks
         return _known[hex] = Find(hex);
     }
 
+    /// <summary>The same as the way to somewhere rather than the place itself.</summary>
+    public string Via(Hex hex) => Of(hex) is var w && w.StartsWith("in the ", StringComparison.Ordinal) ? "through the " + w[7..] : w;
+
     private string Find(Hex hex)
     {
         if (_field.BuildingAt(hex) is { } b) return "in the " + b.Name.ToLowerInvariant();

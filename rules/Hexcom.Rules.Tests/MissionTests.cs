@@ -138,4 +138,22 @@ public class MissionTests
         Assert.True(battle.Field.IsOpen("d"));
         Assert.Contains(battle.Log, e => e is DoorMoved { DoorId: "d", Open: true, Forced: false });
     }
+
+    [Theory]
+    [InlineData("gap")]
+    [InlineData("gate")]
+    [InlineData("rear")]
+    [InlineData("pad")]
+    public void Each_way_into_the_outpost_has_a_spot_for_each_of_the_squad_where_nobody_sees_him(string way)
+    {
+        var battle = new Battle(Rosters.Station, Rosters.Outpost(Rosters.Station), 1, start: way);
+        var spots = Rosters.Station.Places.Where(p => p.Kind == PlaceKind.Start && p.Group == way).ToList();
+        var squad = battle.Everyone.Where(s => s.Side == Side.Player).ToList();
+        Assert.Equal(4, squad.Count);
+        for (var i = 0; i < 4; i++) Assert.True(squad[i].Hex.Point().DistanceTo(spots[i].At) < 1);
+
+        // Everybody passes his first turn, and still no guard has an inkling.
+        while (battle.Round == 1) battle.Commit(new EndTurnOrder());
+        Assert.All(battle.Everyone.Where(s => s.Side == Side.Hostile), h => Assert.Empty(battle.View(Side.Hostile).ContactsOf(h.Id)));
+    }
 }

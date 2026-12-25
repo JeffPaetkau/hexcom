@@ -9,7 +9,7 @@ instance uniform vec3 glow : source_color = vec3(1.0, 0.75, 0.45);
 
 varying float high;
 
-void vertex() { high = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y; }
+void vertex() { high = VERTEX.y; }
 
 void fragment() {
 	if (high > cut_at) discard;

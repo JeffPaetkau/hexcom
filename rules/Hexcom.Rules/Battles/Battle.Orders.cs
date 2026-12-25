@@ -96,7 +96,7 @@ public sealed partial class Battle
     private OrderPlan No(Order order, string why) => new(order, why, 0, Active?.Ap ?? 0, Active is null ? 0 : Rules.Turns.Banked(Active.Ap), Nobody);
 
     private OrderPlan Priced(Soldier s, Order order, int cost, IReadOnlyList<Witness> witnesses)
-        => new(order, cost > s.Ap ? "Not enough points" : null, cost, s.Ap - cost, Rules.Turns.Banked(Math.Max(0, s.Ap - cost)), witnesses);
+        => new(order, cost > s.Ap ? "Not enough points" : null, cost, s.Ap - cost, Rules.Turns.Banked(Math.Max(0, s.Ap - cost - (NewsFor(s, s.Ap - cost).Count > 0 ? RadioCost(s) : 0))), witnesses);
 
     private Soldier? Someone(int id) => id >= 0 && id < _everyone.Count ? _everyone[id] : null;
 
@@ -169,6 +169,8 @@ public sealed partial class Battle
         var plan = Priced(s, order, cost, Nobody);
         if (!plan.Allowed) return plan;
 
+        // Watching comes before talking: his report waits for his next turn, and the bank is as promised.
+        plan = plan with { BankAfter = Rules.Turns.Banked(plan.ApAfter) };
         var cheapest = s.Weapon.Modes.Min(m => s.Stats.Costs.Shot(m.Ap));
         if (plan.BankAfter < cheapest) return plan with { Refusal = "Too few points left to shoot with" };
         return WeaponRefusal(s, s.Weapon.Modes.OrderBy(m => m.Rounds).First()) is { } why ? plan with { Refusal = why } : plan;
@@ -244,11 +246,21 @@ public sealed partial class Battle
         return witnesses;
     }
 
+    /// <summary>How sure of somebody an opponent is and how awake, by what can be read of him now or could when he was last plain to see.</summary>
     private (double Certainty, Alertness Awake) Guess(Contact contact, Soldier of)
     {
         var mind = contact.Mind;
-        var certainty = mind.ThinksOf == of.Id ? Rules.Noticing.Threshold(mind.Noticed ?? Rung.Unaware) : 0;
-        return (certainty, mind.Alertness ?? Alertness.Wary);
+        var since = 0;
+        if (mind.Alertness is null && _lastRead.TryGetValue((of.Side, contact.Subject), out var last)) (mind, since) = (last.Mind, Round - last.Round);
+
+        // A fight nobody has kept up will have cooled by now.
+        var awake = mind.Alertness ?? Alertness.Wary;
+        if (awake == Alertness.Combat && since > Rules.Noticing.CombatCools) awake = Alertness.Alert;
+
+        // A man in a fight, or just out of one, knows there are more of them than the one he is after.
+        var certainty = awake switch { Alertness.Combat => Rules.Noticing.Searching, Alertness.Alert => Rules.Noticing.Suspicious, _ => 0 };
+        if (mind.ThinksOf == of.Id && since <= Rules.Noticing.CombatCools) certainty = Math.Max(certainty, Rules.Noticing.Threshold(mind.Noticed ?? Rung.Unaware));
+        return (certainty, awake);
     }
 
     private IReadOnlyList<Witness> Hearers(Soldier s, Hex place, double radius, bool loud = false)
@@ -260,7 +272,7 @@ public sealed partial class Battle
             if (metres >= radius) continue;
 
             var (before, _) = Guess(contact, s);
-            var after = loud ? Math.Max(before, Rules.Noise.ShotCertainty) : Math.Max(before, Math.Min(before + Rules.Noise.SmallGain * (1 - metres / radius), Rules.Noise.SmallCeiling));
+            var after = loud ? Math.Max(before, Rules.Noise.OfShot(metres).Certainty) : Math.Max(before, Math.Min(before + Rules.Noise.SmallGain * (1 - metres / radius), Rules.Noise.SmallCeiling));
             Rung was = Rules.Noticing.RungOf(before), now = Rules.Noticing.RungOf(after);
             if (now > was) witnesses.Add(new Witness(contact.Subject, false, true, was, now));
         }
@@ -275,8 +287,9 @@ public sealed partial class Battle
         foreach (var contact in Contacts(s.Side))
         {
             var (before, _) = Guess(contact, s);
-            var hears = Metres(contact.Place, s.Hex) < s.Weapon.Loudness;
-            var after = hears ? Math.Max(before, Rules.Noise.ShotCertainty) : before;
+            var metres = Metres(contact.Place, s.Hex);
+            var hears = metres < s.Weapon.Loudness;
+            var after = hears ? Math.Max(before, Rules.Noise.OfShot(metres).Certainty) : before;
             var attention = contact.Heading is { } h && Bearing.Of(contact.Place, s.Hex) is { } b ? n.Attention(Bearing.Apart(h, b)) : 0.5;
             var sees = attention > n.RearShare && FieldOf(s.Side).Exposure(contact.Place, contact.Stance, s.Hex, s.Stance) >= n.LeastExposure;
             if (sees) after += 100 * s.Weapon.Flash * attention;

@@ -12,8 +12,9 @@ public sealed partial class HostileMind
 {
     private Act Routine(SideView view, Soldier me, Head head)
     {
+        if (Relieving(view, me, head) is { } change) return change;
         if (head.Route.Count > 0) return Patrol(view, me, head);
-        return me.Role switch
+        return _heads[me.Id].Duty switch
         {
             Role.Trooper => OffDuty(view, me, head),
             Role.Officer => Rounds(view, me, head),
@@ -136,6 +137,8 @@ public sealed partial class HostileMind
         var words = head.Said is { } said && said.Item1 == Activity.Resting ? said.Item2 : "off duty";
         if (head.Pottered) return End(Activity.Resting, words);
         head.Pottered = true;
+        // Somebody who has just come off his post has the walk in first.
+        if (view.Field.BuildingAt(me.Hex) is null && _mover.Straight(view, me, head.Home, Model.StrollAp) is { } inside) return new Act(new MoveOrder(inside), Activity.Resting, "off watch, going in to get warm");
         if (head.Pause > 0) head.Pause--;
         else if (head.Luck.NextDouble() < 0.45)
         {
@@ -169,7 +172,7 @@ public sealed partial class HostileMind
             if (head.Pause-- > 0) return Face(view, me, Bearing.Wrap(head.HomeFacing + head.Luck.Next(-50, 50)), Activity.Idle, "at his desk");
 
             // Off to look in on one of the nearer posts.
-            var visit = Mates(view, me).Where(m => m.Role is Role.Sentry && (_lay.Walk(me.Hex, _heads[m.Id].Home) ?? 999) < 32).OrderBy(_ => head.Luck.Next()).FirstOrDefault();
+            var visit = Mates(view, me).Where(m => _heads[m.Id].Duty is Role.Sentry && (_lay.Walk(me.Hex, _heads[m.Id].Home) ?? 999) < 32).OrderBy(_ => head.Luck.Next()).FirstOrDefault();
             if (visit is null) return End(Activity.Idle, "at his desk");
             head.Partner = visit.Id;
         }

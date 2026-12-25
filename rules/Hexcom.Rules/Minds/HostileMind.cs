@@ -26,6 +26,7 @@ public sealed partial class HostileMind : IMind
     private Landmarks _marks = null!;
     private Net _net = null!;
     private int _heardTo;
+    private int _round;
 
     public HostileMind(int seed = 1, MindModel? model = null)
     {
@@ -83,6 +84,7 @@ public sealed partial class HostileMind : IMind
 
     private void Wake(SideView view)
     {
+        _round = view.Round;
         if (_net is null)
         {
             _lay = new Lay(view.Field);
@@ -91,12 +93,17 @@ public sealed partial class HostileMind : IMind
             _marks = new Landmarks(view.Field);
             _net = new Net(Model, _lay, _fighter, _marks, Trace, _seed)
             {
+                Mover = _mover,
+                DutyOf = id => _heads.TryGetValue(id, out var h) ? h.Duty : Role.Trooper,
                 HomeOf = id => _heads.TryGetValue(id, out var h) ? h.Home : default,
                 Core = view.Field.Site.Places.Where(p => p.Kind == PlaceKind.Objective).Select(p => _lay.Near(p.At)).FirstOrDefault(),
                 Panels = view.Field.Site.Places.Where(p => p.Kind == PlaceKind.Alarm).Select(p => (p.Id, _lay.Near(p.At)))
                     .Where(p => p.Item2 is not null).Select(p => (p.Id, p.Item2!.Value)).ToList(),
             };
         }
+
+        _mover.Dread = h => _net.Bloodied(h, _round);
+        _fighter.Deadly = way => _net.Deadly(way, _round);
 
         foreach (var s in view.Own)
         {
@@ -106,6 +113,7 @@ public sealed partial class HostileMind : IMind
             var head = new Head(s.Id, _seed)
             {
                 Home = s.Hex,
+                Duty = s.Role,
                 HomeFacing = post?.FacingDegrees ?? s.Facing,
                 Route = s.Assignment.Route is { } r ? places.Where(p => p.Kind == PlaceKind.Patrol && p.Group == r).ToList() : Array.Empty<Place>(),
             };
@@ -133,9 +141,24 @@ public sealed partial class HostileMind : IMind
                         known is { How: LearnedBy.Sight or LearnedBy.BeingShot }, known?.Heading, w.Reached);
                     break;
                 case NoiseHeard n when n.Noise is NoiseKind.Shot or NoiseKind.Blast:
+                    var near = new List<int>();
                     foreach (var id in n.Listeners)
-                        if (_heads.TryGetValue(id, out var h)) h.Heard = (n.Place, n.Blur, view.Round);
-                    _net.HeardFight(view.Round, n.Place, n.Blur, n.Listeners.Where(_heads.ContainsKey));
+                    {
+                        if (!_heads.TryGetValue(id, out var h) || view.Own.FirstOrDefault(s => s.Id == id) is not { } ears) continue;
+                        var far = _lay.Metres(ears.Hex, n.Place) * (view.Field.BuildingAt(ears.Hex) == view.Field.BuildingAt(n.Place) ? 1 : 1.5);
+                        if (far <= Model.FarShot) near.Add(id);
+                        else if (h.Heard is not { } before || view.Round > before.Round)
+                        {
+                            // All a far-off man has is a direction, and he is some way out even in that.
+                            var out_ = 0.3 * far;
+                            var at = n.Place.Point();
+                            h.Heard = (new Point(at.X + (h.Luck.NextDouble() - 0.5) * out_, at.Z + (h.Luck.NextDouble() - 0.5) * out_).Hex(), out_, view.Round);
+                            h.HeardSince = h.Heard is { } b && view.Round - b.Round <= 3 && h.HeardSince > 0 ? h.HeardSince : view.Round;
+                        }
+                    }
+
+                    if (near.Count > 0) _net.HeardFight(view.Round, n.Place, n.Blur, near);
+                    else _net.Rumour(view.Round, n.Place, 0.3 * 45);
                     break;
                 case AlarmRaised:
                     _net.Everyone(view.Round, view.Own.Where(s => s.InPlay).Select(s => s.Id));
@@ -143,8 +166,23 @@ public sealed partial class HostileMind : IMind
                 case ReliefArrived r:
                     _net.Everyone(view.Round, r.Soldiers, withPlaces: true);
                     break;
+                case Hurt h when _heads.ContainsKey(h.Soldier):
+                    var hit = view.Own.First(s => s.Id == h.Soldier).Hex;
+                    if (Witnessed(view, hit)) _net.ShotOver(hit, view.Round, 34);
+                    break;
+                case ShotGlimpsed g:
+                    if (Witnessed(view, new Point(g.End.X, g.End.Z).Hex())) _net.ShotOver(new Point(g.End.X, g.End.Z).Hex(), view.Round, 12);
+                    break;
                 case WentDown d:
-                    if (_heads.ContainsKey(d.Soldier)) _net.Stir();
+                    if (_heads.TryGetValue(d.Soldier, out var fallen))
+                    {
+                        _net.Stir();
+                        var place = view.Own.First(o => o.Id == d.Soldier).Hex;
+                        if (Noticed(view, place)) _net.Fell(place, view.Round);
+                        // The ones who see their officer drop are as shaken as by the first shot.
+                        if (fallen.Duty == Role.Officer)
+                            foreach (var m in view.Own.Where(s => s.InPlay && _lay.Metres(s.Hex, view.Own.First(o => o.Id == d.Soldier).Hex) < 25)) _heads[m.Id].HadHisFright = false;
+                    }
                     else _net.Gone(d.Soldier);
                     break;
             }
@@ -152,6 +190,16 @@ public sealed partial class HostileMind : IMind
 
         _heardTo = upTo;
     }
+
+    /// <summary>
+    /// Whether the others know that somebody fell there: they saw it, or were close enough to hear him go down. What nobody saw or heard
+    /// they find out from the body.
+    /// </summary>
+    private bool Noticed(SideView view, Hex hex) => Witnessed(view, hex) || view.Own.Any(s => s.InPlay && _lay.Metres(s.Hex, hex) < 13);
+
+    /// <summary>Whether anybody still on his feet was where he could see something happen there.</summary>
+    private bool Witnessed(SideView view, Hex hex)
+        => view.Own.Any(s => s.InPlay && (s.Hex == hex || (_lay.Metres(s.Hex, hex) < 40 && _lay.Field.CanStand(hex) && _lay.Exposure(s.Hex, Stance.Standing, hex, Stance.Standing) > 0.2)));
 
     private void NewTurn(SideView view, Soldier me, Head head)
     {
@@ -164,6 +212,10 @@ public sealed partial class HostileMind : IMind
         head.Futile.Clear();
         Look(view, me, head);
         MissTheCore(view, me);
+        // He has come upon one of theirs lying there, and tells himself what that means.
+        if (view.ContactsOf(me.Id).FirstOrDefault(c => c.How == LearnedBy.Body && c.RoundsOld <= 1) is { } body) _net.Fell(body.Place, view.Round);
+        _net.RollCall(view);
+        Relieve(view, me, head);
     }
 
     // ---- the ladder of what comes first ----
@@ -179,6 +231,7 @@ public sealed partial class HostileMind : IMind
 
         if (head.Mood == Mood.Fighting) return Fight(view, me, head, contacts, threats, errand);
         if (errand is not null) return Run(view, me, head, contacts, threats, errand);
+        if (head.Heard is { } h && view.Round - h.Round <= 2 && head.Mood is Mood.Routine or Mood.Guarding or Mood.Suspicious && head.Duty != Role.Officer) return FarOff(view, me, head, h.Place);
         return head.Mood switch
         {
             Mood.Suspicious => LookAt(view, me, head, contacts),
@@ -210,6 +263,8 @@ public sealed partial class HostileMind : IMind
 
         // Something more than what he already thought nothing of.
         var on2 = contacts.Where(c => !Forgotten(head, c, round) && c.RoundsOld <= Model.SearchRounds
+                // Shooting a long way off is a direction and not a man.
+                && !(c.How == LearnedBy.Sound && c.Certainty < 50 && _lay.Metres(c.Place, me.Hex) > 22 && head.Heard is not null)
                 // Somebody else's half-seen shape on the far side of the place is not his to stare at.
                 && (c.How != LearnedBy.Told || c.Rung >= Rung.Searching || _lay.Metres(c.Place, me.Hex) < 25))
             .OrderByDescending(c => c.Certainty - c.RoundsOld * 8).FirstOrDefault();

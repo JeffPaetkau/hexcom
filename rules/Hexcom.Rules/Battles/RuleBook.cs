@@ -132,6 +132,9 @@ public sealed record NoticeRules
     /// <summary>How far off it can be told whether a door is open or a window whole.</summary>
     public double OpeningMetres { get; init; } = 60;
 
+    /// <summary>The same for a door between two rooms: from further off, through a window, it is nobody's business.</summary>
+    public double InnerOpeningMetres { get; init; } = 15;
+
     /// <summary>Certainty that somebody has been by, from a door that should be shut or a pane that should be whole.</summary>
     public double SignWorth { get; init; } = 35;
 
@@ -206,14 +209,27 @@ public sealed record NoiseRules
     /// <summary>The surest small sounds alone can make anybody.</summary>
     public double SmallCeiling { get; init; } = 60;
 
-    /// <summary>A shot or a blast makes everybody in earshot at least this sure there is somebody over there.</summary>
+    /// <summary>A shot or a blast this near is somebody over there. From further off it is only shooting, that way, far.</summary>
+    public double ShotNear { get; init; } = 35;
+
+    /// <summary>How sure a near one makes everybody who hears it, at the least.</summary>
     public double ShotCertainty { get; init; } = 60;
+
+    /// <summary>How sure a far one does.</summary>
+    public double FarShotCertainty { get; init; } = 35;
+
+    /// <summary>How far out a far one is placed, per metre away.</summary>
+    public double FarBlurPerMetre { get; init; } = 0.3;
 
     /// <summary>How far out a sound is placed, per metre away.</summary>
     public double BlurPerMetre { get; init; } = 0.12;
 
     /// <summary>Sound going into or out of a building counts as coming from this much further.</summary>
     public double ThroughWalls { get; init; } = 1.5;
+
+    /// <summary>What a shot or a blast at a distance tells whoever hears it.</summary>
+    public (double Certainty, double Blur, Alertness Rouses) OfShot(double metres)
+        => metres <= ShotNear ? (ShotCertainty, BlurPerMetre * metres, Alertness.Alert) : (FarShotCertainty, FarBlurPerMetre * metres, Alertness.Wary);
 
     public double RelaxedEars { get; init; } = 0.8;
     public double WaryEars { get; init; } = 1.1;
@@ -281,6 +297,15 @@ public sealed record ReactionRules
 
     /// <summary>A held shot worse than this is not worth asking about; he waits for a better.</summary>
     public double LeastChance { get; init; } = 0.1;
+
+    /// <summary>The player is stopped for a shot at least this good; for less his soldiers use their heads. A trap closes on no less either.</summary>
+    public double AskChance { get; init; } = 0.15;
+
+    /// <summary>Having let one go, he is asked about the same man again in the same turn only for a shot this much better.</summary>
+    public double AskAgain { get; init; } = 0.15;
+
+    /// <summary>Getting down must hide this much of a man to be worth asking about.</summary>
+    public double WorthDucking { get; init; } = 0.1;
 
     /// <summary>The aim bonus of a held arc: 60 degrees, 120, 180.</summary>
     public double Narrow { get; init; } = 1.25;

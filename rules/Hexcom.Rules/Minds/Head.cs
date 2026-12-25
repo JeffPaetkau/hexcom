@@ -42,6 +42,9 @@ internal sealed class Head
     // ---- his post or beat ----
     public Hex Home;
     public double HomeFacing;
+
+    /// <summary>What he is doing tonight: a sentry who has been relieved is off duty, and the one who relieved him is not.</summary>
+    public Role Duty;
     public IReadOnlyList<Place> Route = Array.Empty<Place>();
     public int Stop;
     public int Pause;
@@ -65,6 +68,12 @@ internal sealed class Head
     public (Activity, string)? Said;
     public bool HadHisFright;
 
+    /// <summary>He is running over ground somebody may be watching.</summary>
+    public bool Dash;
+
+    /// <summary>What he has just told somebody to do.</summary>
+    public string? Orderly;
+
     /// <summary>Turns he still needs to get dressed and find his rifle.</summary>
     public int KitLeft;
 
@@ -74,6 +83,14 @@ internal sealed class Head
     /// <summary>A fight he heard with nobody telling him anything: where from, and when.</summary>
     public (Hex Place, double Blur, int Round)? Heard;
 
+    public int HeardSince;
+
+    /// <summary>What he did about it last round, so that he does something else this time.</summary>
+    public Trick Did = Trick.None;
+    public int DidRound = -1;
+    public bool Asked;
+    public bool Told;
+
     public (int Subject, Hex Place, double Blur, int Round)? Trail;
     public Hex? SearchSpot;
     public int SearchSpotSince;
@@ -81,10 +98,25 @@ internal sealed class Head
     public int Partner = -1;
 }
 
+/// <summary>What a man does at a post when the trouble is somewhere else.</summary>
+internal enum Trick
+{
+    None,
+    Cover,
+    Ask,
+    NearSide,
+    OwnFront,
+    Listen,
+    AllRound,
+}
+
 internal enum Job
 {
     /// <summary>Stay on his post and fight from it.</summary>
     Hold,
+
+    /// <summary>Run the fight from behind it.</summary>
+    Direct,
 
     /// <summary>Stay with the core whatever happens.</summary>
     GuardCore,
@@ -106,6 +138,12 @@ internal enum Job
 
     /// <summary>Watch over the one who is looking.</summary>
     Cover,
+
+    /// <summary>Nobody is giving orders: get into the best hole within reach, fight from it, and keep calling.</summary>
+    DigIn,
+
+    /// <summary>Get between them and the way out.</summary>
+    CutOff,
 
     /// <summary>Stand somewhere useful and watch.</summary>
     Guard,
