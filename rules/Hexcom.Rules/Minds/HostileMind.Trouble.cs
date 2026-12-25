@@ -146,13 +146,25 @@ public sealed partial class HostileMind
         var live = threats.Where(t => !head.Futile.Contains(t.Id)).ToList();
         var intent = _fighter.Choose(view, me, threats, want, Mates(view, me), Salt(me, view), ap, Model.Mistake);
 
+        // Standing in the open and getting the worse of it, he looks for somewhere to be instead of trading shots.
+        if (intent.End == me.Hex && intent.Risk > intent.Gain && head.Moves < 2 && !_lay.HasCover(me.Hex))
+        {
+            var away = _fighter.Choose(view, me, threats, want, Mates(view, me), Salt(me, view), ap, Model.Mistake, leave: true);
+            if (away.End != me.Hex && away.Risk < intent.Risk * 0.7)
+            {
+                head.Moves++;
+                var out_ = new MoveOrder(away.End);
+                if (Can(view, out_)) return Again(head, out_, Activity.TakingCover, "caught in the open, getting behind something", away.Detail);
+            }
+        }
+
         if (intent.Target is { } target && (intent.ShootFirst || intent.End == me.Hex) && live.Any(t => t.Id == target))
         {
             if (intent.ShootStance != me.Stance && Can(view, new StanceOrder(intent.ShootStance)))
                 return Again(head, new StanceOrder(intent.ShootStance), activity, words, intent.Detail);
             var fire = new FireOrder(target, intent.Mode);
             var plan = view.Plan(fire);
-            if (plan.Allowed && !FriendInTheWay(plan) && plan.Shot is { } shot && (shot.Chance >= Model.PoorShot * 0.7 || (want.Suppress && shot.Mode.Rounds > 1 && shot.Chance > 0.04)))
+            if (plan.Allowed && !FriendInTheWay(plan) && !MateOnTheLine(view, me, threats.First(t => t.Id == target).At) && plan.Shot is { } shot && (shot.Chance >= Model.PoorShot * 0.7 || (want.Suppress && shot.Mode.Rounds > 1 && shot.Chance > 0.04)))
                 return Again(head, fire, activity, $"firing at the one {_marks.Of(threats.First(t => t.Id == target).At)}{(want.Suppress ? " to keep his head down" : "")}", $"{shot.Chance:P0}, {intent.Detail}");
             head.Futile.Add(target);
         }
@@ -318,6 +330,14 @@ public sealed partial class HostileMind
     {
         var activity = Activity.Guarding;
         var room = errand.Job == Job.GuardCore ? 2.0 : 3.5;
+        // Guarding it from the wrong side of a shut door is not guarding it.
+        if (errand.Job == Job.GuardCore && head.Moves < 2 && _net.Core is { } kept && me.Hex != errand.Where && _lay.Exposure(me.Hex, Stance.Standing, kept, Stance.Standing) < 0.3
+            && _mover.Straight(view, me, errand.Where, me.Ap - 20) is { } inside)
+        {
+            head.Moves++;
+            return Again(head, new MoveOrder(inside), activity, $"{errand.Why}, going in to it");
+        }
+
         if (head.Moves == 0 && head.DidRound != view.Round)
         {
             head.Moves++;
@@ -327,6 +347,10 @@ public sealed partial class HostileMind
             if (to.End != me.Hex && (_lay.Walk(me.Hex, errand.Where) > room || to.Risk < Model.Caution * _fighter.Danger(me.Hex, me.Stance, believed) - 2))
                 return Again(head, new MoveOrder(to.End), activity, errand.Why, to.Detail);
         }
+
+        // Shooting on the other side of a wall is not something to wait out, whatever he was told to wait for.
+        if (head.CloseBy is { } bang && view.Round - bang.Round <= 1 && errand.Job is Job.Flank or Job.CutOff or Job.Cover or Job.Search or Job.Guard or Job.Hold or Job.DigIn)
+            return Advance(view, me, head, believed, new Errand(Job.Assault, bang.Place, bang.Place, null, $"shooting right beside him, going in {_marks.Of(bang.Place)}"));
 
         // Trouble that is somebody else's for now leaves him his own post to see to, and more than one way of doing it.
         var off = errand.Trouble is { } far && _lay.Metres(far, me.Hex) > 32 ? far : head.Heard is { } h && view.Round - h.Round <= 3 && _lay.Metres(h.Place, me.Hex) > 32 ? h.Place : (Hex?)null;

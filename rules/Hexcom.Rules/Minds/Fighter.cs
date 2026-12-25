@@ -120,7 +120,7 @@ internal sealed class Fighter
     // ---- the choice ----
 
     /// <summary>Looks over everywhere he can get to and weighs shooting, being shot at, and what he is there for.</summary>
-    public Intent Choose(SideView view, Soldier me, IReadOnlyList<Threat> threats, Want want, IReadOnlyList<Soldier> mates, int salt, int ap, double mistake)
+    public Intent Choose(SideView view, Soldier me, IReadOnlyList<Threat> threats, Want want, IReadOnlyList<Soldier> mates, int salt, int ap, double mistake, bool leave = false)
     {
         var reach = view.Reach(me, Gait.Walk, ap);
         var frail = 1 + 0.8 * (1 - (double)me.HitPoints / me.Stats.HitPoints);
@@ -134,6 +134,7 @@ internal sealed class Fighter
         var places = new List<(Hex Hex, int Cost, double Guess)>();
         foreach (var r in reach.All)
         {
+            if (r.Hex == me.Hex && leave) continue;
             if (r.Hex != me.Hex)
             {
                 if (taken.Contains(r.Hex) || r.Cost > ap) continue;

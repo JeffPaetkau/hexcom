@@ -150,6 +150,7 @@ public sealed partial class HostileMind : IMind
                     {
                         if (!_heads.TryGetValue(id, out var h) || view.Own.FirstOrDefault(s => s.Id == id) is not { } ears) continue;
                         var far = _lay.Metres(ears.Hex, n.Place) * (view.Field.BuildingAt(ears.Hex) == view.Field.BuildingAt(n.Place) ? 1 : 1.5);
+                        if (!n.Friendly && _lay.Metres(ears.Hex, n.Place) < Model.NextDoor) h.CloseBy = (n.Place, view.Round);
                         if (far <= Model.FarShot) near.Add(id);
                         else if (h.Heard is not { } before || view.Round > before.Round)
                         {
@@ -182,16 +183,18 @@ public sealed partial class HostileMind : IMind
                     {
                         _net.Stir();
                         var place = view.Own.First(o => o.Id == d.Soldier).Hex;
-                        _net.Fell(d.Soldier, place, view.Round, Witnesses(view, place, 13));
+                        var saw = Witnesses(view, place, 13);
+                        _net.Fell(d.Soldier, place, view.Round, saw);
+                        foreach (var id in saw.Where(id => _lay.Metres(view.Own.First(s => s.Id == id).Hex, place) < Model.NextDoor)) _heads[id].CloseBy = (place, view.Round);
                         // The ones who see their officer drop are as shaken as by the first shot.
                         if (fallen.Duty == Role.Officer)
                             foreach (var m in view.Own.Where(s => s.InPlay && _lay.Metres(s.Hex, view.Own.First(o => o.Id == d.Soldier).Hex) < 25)) _heads[m.Id].HadHisFright = false;
                     }
                     else
                     {
-                        var saw = _net.PlaceOf(d.Soldier) is { } there ? Witnesses(view, there) : new HashSet<int>();
-                        if (d.By is { } by) saw.Add(by);
-                        _net.Gone(d.Soldier, saw);
+                        var witnesses = _net.PlaceOf(d.Soldier) is { } there ? Witnesses(view, there) : new HashSet<int>();
+                        if (d.By is { } by) witnesses.Add(by);
+                        _net.Gone(d.Soldier, witnesses);
                     }
 
                     break;
