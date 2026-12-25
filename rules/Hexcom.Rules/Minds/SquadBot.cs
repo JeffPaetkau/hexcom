@@ -133,7 +133,7 @@ public sealed class SquadBot : IMind
                 {
                     if (intent.ShootStance != me.Stance && Can(view, new StanceOrder(intent.ShootStance))) return (new StanceOrder(intent.ShootStance), "ready to shoot");
                     var fire = new FireOrder(target, intent.Mode);
-                    if (view.Plan(fire) is { Allowed: true, Shot: { } shot } && shot.Chance > 0.12) return (fire, $"shoots, {shot.Chance:P0}");
+                    if (view.Plan(fire) is { Allowed: true, Shot: { } shot } line && !HostileMind.FriendInTheWay(line) && shot.Chance > 0.12) return (fire, $"shoots, {shot.Chance:P0}");
                     futile.Add(target);
                 }
 
@@ -164,7 +164,7 @@ public sealed class SquadBot : IMind
     }
 
     /// <summary>From the outer rocks inwards somebody might be looking, whether or not we know of him.</summary>
-    private static bool InSightOfThem(SideView view, Point p) => view.Field.BuildingAt(p.Hex()) is null && p.X > -40 && p.X < 56 && p.Z < 38;
+    private static bool InSightOfThem(SideView view, Point p) => view.Field.BuildingAt(p.Hex()) is null && p.X > -42 && p.X < 56 && p.Z < 38;
 
     private static Hex? Reach(MissionState m) => m.CoreAt;
 

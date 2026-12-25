@@ -13,7 +13,8 @@ public static class OutpostRoster
     public static readonly SoldierStats Guard = new() { Initiative = 9, Perception = 10, Aim = 9, HitPoints = 27 };
 
     /// <summary>The raid as it is played: your four, ten of theirs, and four more who come when the alarm goes.</summary>
-    public static IReadOnlyList<RosterEntry> Build(Site site) => Squad(site).Concat(Garrison(site)).Concat(Relief(site)).ToList();
+    /// <param name="night">Which night it is: where on its round the patrol happens to be.</param>
+    public static IReadOnlyList<RosterEntry> Build(Site site, int night = 0) => Squad(site).Concat(Garrison(site, night)).Concat(Relief(site)).ToList();
 
     public static IEnumerable<RosterEntry> Squad(Site site)
     {
@@ -29,8 +30,10 @@ public static class OutpostRoster
         yield return One("Lindqvist", Role.Marksman, Armoury.LongRifle, 0.6, 2.4, new SoldierStats { Initiative = 10, Perception = 12, Aim = 14, HitPoints = 28 });
     }
 
-    public static IEnumerable<RosterEntry> Garrison(Site site)
+    public static IEnumerable<RosterEntry> Garrison(Site site, int night = 0)
     {
+        // The patrol starts anywhere but beside the squad's own hiding place.
+        var beat = $"patrol-{new[] { 7, 9, 6, 1, 8, 10 }[((night % 6) + 6) % 6]}";
         RosterEntry At(string place, string name, Role role, Firearm weapon, SoldierStats? stats = null, string? team = null, string? route = null, int grenades = 0, double dx = 0)
         {
             var p = site.Places.First(x => x.Id == place);
@@ -47,8 +50,8 @@ public static class OutpostRoster
         yield return At("post-pad", "Sorel", Role.Sentry, Armoury.GuardBeam);
         yield return At("post-core", "Hale", Role.Sentry, Armoury.GuardRifle, Guard with { HitPoints = 30 });
         yield return At("post-officer", "Lt. Brandt", Role.Officer, Armoury.Sidearm, Guard with { Initiative = 12, Perception = 11, Aim = 11, HitPoints = 28 });
-        yield return At("patrol-3", "Ilic", Role.Patrolman, Armoury.GuardRifle, route: "round", team: "patrol");
-        yield return At("patrol-3", "Marek", Role.Patrolman, Armoury.GuardBeam, route: "round", team: "patrol", dx: 1.6);
+        yield return At(beat, "Ilic", Role.Patrolman, Armoury.GuardRifle, route: "round", team: "patrol");
+        yield return At(beat, "Marek", Role.Patrolman, Armoury.GuardBeam, route: "round", team: "patrol", dx: 1.6);
         yield return At("rest-table-a", "Tomas", Role.Trooper, Armoury.GuardRifle, Guard with { Aim = 10, HitPoints = 29 }, "off-duty", grenades: 1);
         yield return At("rest-table-b", "Brok", Role.Trooper, Heavy, Guard with { Initiative = 8, HitPoints = 33, Costs = new CostProfile { Movement = 1.2 } }, "off-duty");
         yield return At("rest-bunk", "Jansa", Role.Trooper, Armoury.GuardRifle, Guard with { Aim = 10, HitPoints = 29 }, "off-duty");

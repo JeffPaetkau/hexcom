@@ -17,6 +17,7 @@ internal sealed class Report
     public int Round;
     public int By;
     public bool Seen;
+    public double Certainty;
     public readonly HashSet<int> KnownBy = new();
 }
 
@@ -77,8 +78,10 @@ internal sealed class Net
 
     // ---- what comes in ----
 
-    public void Told(int round, int caller, int subject, Hex place, double blur, bool seen, IEnumerable<int> reached)
+    public void Told(int round, int caller, int subject, Hex place, double blur, double certainty, bool seen, IEnumerable<int> reached)
     {
+        // "Something moved over there" is not trouble yet: those who were nudged have it on their own minds, and that is all.
+        if (certainty < 50) return;
         if (!_reports.TryGetValue(subject, out var r)) _reports[subject] = r = new Report { Subject = subject };
         // A squadmate's vaguer word does not wipe out a better one of the same round.
         if (r.Round < round || r.Blur >= blur)
@@ -87,6 +90,8 @@ internal sealed class Net
             r.Blur = blur;
             r.Seen = seen;
         }
+
+        r.Certainty = r.Round < round ? certainty : Math.Max(r.Certainty, certainty);
 
         r.Round = round;
         r.By = caller;
@@ -218,7 +223,7 @@ internal sealed class Net
         }
 
         // The alarm: the nearest who can get to a panel without going through them, if it has not gone already.
-        if (!view.Mission.AlarmRaised && live.Any(r => r.Seen || r.Subject == -1))
+        if (!view.Mission.AlarmRaised && live.Any(r => (r.Seen && r.Certainty >= 75) || r.Subject == -1 || people.Any(p => p.Alertness == Alertness.Combat)))
         {
             var runner = (from s in left.Values
                           where s.Role is not Role.Watchman
@@ -292,6 +297,8 @@ internal sealed class Net
         foreach (var front in fronts)
         {
             var mine = teams.Where(t => Nearest(fronts, t.Men[0].Hex) == front.At).OrderBy(t => t.Men.Min(m => _lay.Walk(m.Hex, front.At) ?? 999)).ToList();
+            // Whoever was sent round goes on going round: the two teams do not swap jobs because one has got nearer.
+            mine = mine.OrderBy(t => _flanks.TryGetValue(t.Name, out var on) && _lay.Metres(on.Trouble, front.At) < 14 ? 1 : 0).ToList();
             for (var i = 0; i < mine.Count; i++)
             {
                 var (name, men) = mine[i];

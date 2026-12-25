@@ -115,7 +115,7 @@ public sealed partial class HostileMind : IMind
             {
                 case WordPassed w when w.Channel != Channel.Siren:
                     var known = view.ContactsOf(w.Caller).FirstOrDefault(c => c.Subject == w.About);
-                    _net.Told(view.Round, w.Caller, w.About, w.Place, known?.Blur ?? 3, known is { How: LearnedBy.Sight or LearnedBy.BeingShot }, w.Reached);
+                    _net.Told(view.Round, w.Caller, w.About, w.Place, known?.Blur ?? 3, known?.Certainty ?? 55, known is { How: LearnedBy.Sight or LearnedBy.BeingShot }, w.Reached);
                     break;
                 case NoiseHeard n when n.Noise is NoiseKind.Shot or NoiseKind.Blast:
                     foreach (var id in n.Listeners)
@@ -232,6 +232,10 @@ public sealed partial class HostileMind : IMind
     private static bool Can(SideView view, Order order) => view.Plan(order).Allowed;
 
     private double Towards(Soldier me, Hex hex) => Bearing.Of(me.Hex, hex) ?? me.Facing;
+
+    /// <summary>Turns that way, or if he is as good as looking there already, stops for this turn.</summary>
+    private static Act Face(SideView view, Soldier me, double bearing, Activity activity, string reason)
+        => Bearing.Apart(me.Facing, bearing) > 10 && Can(view, new TurnOrder(bearing)) ? new Act(new TurnOrder(bearing), activity, reason) : End(activity, reason);
 
     private static Act End(Activity activity, string reason, string detail = "") => new(new EndTurnOrder(), activity, reason, detail);
 
