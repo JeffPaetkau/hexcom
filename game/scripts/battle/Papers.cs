@@ -1,0 +1,94 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Hexcom.Game.Interface;
+using Hexcom.Rules.Battles;
+using Hexcom.Rules.Sites;
+using Side = Hexcom.Rules.Side;
+using Verdict = Hexcom.Rules.Battles.Verdict;
+
+namespace Hexcom.Game.Play;
+
+/// <summary>What is said before the raid and after it.</summary>
+public static class Papers
+{
+    public static BriefingView Briefing(Site site, IReadOnlyList<RosterEntry> roster, Func<Side, Role, Texture2D?> portrait) => new()
+    {
+        Kind = "Raid",
+        Title = "Kestrel",
+        Place = "A relay station in the dry uplands, an hour before the shift changes",
+        Situation = "The station's data core holds the convoy routes. Four of you go in on foot from the south-west, take it from the command block and "
+            + "walk out again. They do not know you are coming. If the alarm goes, a relief team is on the road within a few rounds; the raid goes on.",
+        Objectives = new[] { "Take the data core from the command block", "Get it out by either exit", "Bring everybody home" },
+        WaysIn = new[]
+        {
+            new WayIn("A", "Front gate", "Shortest. The gate and the tower watch it"),
+            new WayIn("B", "Gap in the fence", "Nobody watches it. Beside the barracks"),
+            new WayIn("C", "Rear wall", "A long walk. Only the patrol goes there"),
+            new WayIn("D", "Landing pad", "No fence, one watcher, bare concrete"),
+        },
+        Squad = roster.Where(r => r.Side == Side.Player).Select(r => new SquadMember(r.Name, Words.Of(r.Role), r.Weapon.Name, portrait(Side.Player, r.Role))).ToList(),
+        Opposition = new[] { "One on the gate, one in the tower", "One on the landing pad", "A pair walking the fence", "An officer and a guard by the core", "Three or so off duty in the barracks" },
+        Plan = PlanOf(site),
+    };
+
+    private static PlanMap PlanOf(Site site)
+    {
+        static Vector2 V(Rules.Sites.Point p) => p.ToVector();
+        var shapes = new List<PlanShape>();
+        foreach (var b in site.Buildings) shapes.Add(new PlanShape(PlanKind.Building, b.Outline.Select(V).ToList(), true, b.Name));
+        foreach (var d in site.Decks) shapes.Add(new PlanShape(PlanKind.Building, Rules.Sites.Plan.Corners(d.Centre, d.Width, d.Depth, d.TurnDegrees).Select(V).ToList(), true, "Tower"));
+        foreach (var w in site.Walls.Where(w => w.Foot < 0.5 && w.Matter != Matter.Glass))
+            shapes.Add(new PlanShape(w.Matter is Matter.Mesh or Matter.Field ? PlanKind.Fence : PlanKind.Wall, new[] { V(w.A), V(w.B) }, false));
+        foreach (var p in site.Props.Where(p => p.Width * p.Depth > 2.5))
+            shapes.Add(new PlanShape(PlanKind.Prop, Rules.Sites.Plan.Corners(p.Centre, p.Width, p.Depth, p.TurnDegrees).Select(V).ToList()));
+
+        var marks = new List<PlanMark>
+        {
+            new(PlanMarkKind.WayIn, new Vector2(4.8f, 27.5f), "A"), new(PlanMarkKind.WayIn, new Vector2(-31.5f, -10.7f), "B"),
+            new(PlanMarkKind.WayIn, new Vector2(-6f, -32.5f), "C"), new(PlanMarkKind.WayIn, new Vector2(51.5f, -7.7f), "D"),
+        };
+        foreach (var place in site.Places)
+        {
+            if (place.Kind == PlaceKind.Start) marks.Add(new PlanMark(PlanMarkKind.Start, V(place.At), "Start"));
+            if (place.Kind == PlaceKind.Exit) marks.Add(new PlanMark(PlanMarkKind.Exit, V(place.At), "Exit"));
+            if (place.Kind == PlaceKind.Objective) marks.Add(new PlanMark(PlanMarkKind.Objective, V(place.At), "Core"));
+        }
+        var low = new Vector2((float)Math.Min(site.SouthWest.X, site.NorthEast.X), (float)Math.Min(site.SouthWest.Z, site.NorthEast.Z));
+        var high = new Vector2((float)Math.Max(site.SouthWest.X, site.NorthEast.X), (float)Math.Max(site.SouthWest.Z, site.NorthEast.Z));
+        return new PlanMap(new Rect2(low, high - low), shapes, marks);
+    }
+
+    public static DebriefView Debrief(Snapshot end, Func<Side, Role, Texture2D?> portrait)
+    {
+        var m = end.Mission;
+        var s = m.Statistics;
+        var home = end.Own.Count(o => o.Left && !o.Down);
+        var lost = end.Own.Count(o => o.Down);
+        return new DebriefView
+        {
+            Outcome = m.Verdict switch { Verdict.Won => Outcome.Won, Verdict.Lost => Outcome.Lost, _ => Outcome.Abandoned },
+            Verdict = m.Verdict switch { Verdict.Won => lost == 0 ? "Core taken, everybody home" : "Core taken", Verdict.Lost => "Nobody came back", _ => "Out without the core" },
+            Summary = m.Verdict switch
+            {
+                Verdict.Won when s.FirstSpottedRound is null => "In and out, and nobody ever knew you were there.",
+                Verdict.Won when !m.AlarmRaised => "The core is out, and the alarm never went.",
+                Verdict.Won => lost == 0 ? "They were ready for you by the end, and it did them no good." : $"The core is out. {Number(lost)} stayed behind.",
+                Verdict.Lost => "The core is still in its cradle and the station knows how you came.",
+                _ => $"{Number(home)} got away, and the core stays where it was.",
+            },
+            Squad = end.Own.Select(o => new DebriefSoldier(o.Name, Words.Of(o.Role), !o.Down, o.Hp, o.HpMax, o.Record.Shots, o.Record.Hits, o.Record.Downed, portrait(Side.Player, o.Role))).ToList(),
+            Statistics = new[]
+            {
+                new Statistic("Rounds", s.Rounds.ToString()), new Statistic("Home", $"{home} of {end.Own.Count}"), new Statistic("Hostiles down", s.HostilesDown.ToString()),
+                new Statistic("Shots", s.Shots.ToString()), new Statistic("Hits", s.Hits.ToString()),
+                new Statistic("Noticed in round", s.FirstSpottedRound is { } f ? f.ToString() : "Never"),
+                new Statistic("First shot in round", s.FirstShotRound is { } g ? g.ToString() : "None"),
+                new Statistic("Alarm in round", s.AlarmRound is { } a ? a.ToString() : "Never"),
+            },
+        };
+    }
+
+    private static string Number(int n) => n switch { 0 => "Nobody", 1 => "One", 2 => "Two", 3 => "Three", 4 => "Four", _ => n.ToString() };
+}

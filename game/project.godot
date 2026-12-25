@@ -1,5 +1,5 @@
 ; Engine configuration file.
-; Hexcom — the Godot presentation layer. Take 2: the interface comes first, the rules follow it.
+; Hexcom, the picture and the interface. The rules are in ../rules.
 
 config_version=5
 
@@ -7,19 +7,16 @@ config_version=5
 
 config/name="Hexcom"
 config/description="Turn-based tactics on a hex grid."
-run/main_scene="res://scenes/World.tscn"
+run/main_scene="res://scenes/Raid.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 
 [display]
 
 window/size/viewport_width=1600
 window/size/viewport_height=900
-; Borderless fullscreen (mode 3) on a chosen screen (position type 3), so there is no flicker
-; from moving it after. Screen 0 is the left monitor on this machine; World.cs moves it there
-; if the numbering differs. F11 drops to a window; a capture run always uses one.
-window/size/mode=3
-window/size/initial_position_type=3
-window/size/initial_screen=0
+; It starts as a window so that a test run (with --position) never covers the main monitor; RaidScene goes fullscreen on the primary one
+; when somebody is really playing.
+window/size/mode=0
 ; The HUD is laid out for 1600 by 900 and scaled to the window; the 3D view renders at full size.
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"

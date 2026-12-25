@@ -1,0 +1,79 @@
+using Godot;
+using Hexcom.Game.Fx;
+
+namespace Hexcom.Game.Play;
+
+/// <summary>
+/// Takes the camera to what matters when it is off the screen, and otherwise leaves it alone. The player's hand always wins: nothing here
+/// moves the camera while they are moving it or just after.
+/// </summary>
+public sealed class CameraWork
+{
+    /// <summary>How long after the player last moved the camera it is still theirs, seconds.</summary>
+    private const float HandsOff = 1.2f;
+
+    private readonly TacticalCamera _camera;
+
+    public CameraWork(TacticalCamera camera) => _camera = camera;
+
+    /// <summary>The player's preference; a capture or a bot run keeps it on.</summary>
+    public bool Follow { get; set; } = true;
+
+    /// <summary>Whether the battle should wait for the camera to arrive.</summary>
+    public bool OnItsWay => _camera.Gliding;
+
+    /// <summary>The part of the screen clear of the panels, and the part left over while a reaction is asked about.</summary>
+    private static readonly Rect2 Clear = new(0.12f, 0.2f, 0.76f, 0.56f), Roomy = new(0.06f, 0.15f, 0.88f, 0.66f);
+
+    private const float Furthest = 62f;
+
+    /// <summary>Go and look at a place unless it is comfortably on the screen already.</summary>
+    public void Look(Vector3 at) => Show(Roomy, at);
+
+    /// <summary>One of ours is up: get him well on to the screen.</summary>
+    public void Greet(Vector3 at) => Show(new Rect2(0.2f, 0.22f, 0.6f, 0.5f), at);
+
+    /// <summary>The same, but only when he is all but off it: for one of ours on the move.</summary>
+    public void Keep(Vector3 at) => Show(new Rect2(0.04f, 0.12f, 0.92f, 0.74f), at);
+
+    /// <summary>Get two places into the free middle of the screen, stepping back if they are far apart.</summary>
+    /// <param name="asked">The player asked for it, by aiming: their hand on the camera a moment ago does not count against it.</param>
+    public void LookAtBoth(Vector3 first, Vector3 second, bool asked = false)
+    {
+        if (Inside(Roomy, first) && Inside(Roomy, second)) return;
+        Go(Clear, asked, first, second);
+    }
+
+    /// <summary>Look at two places within the part of the screen the interface leaves free, in its own units.</summary>
+    public void LookWithin(Rect2 free, Vector3 first, Vector3 second)
+    {
+        var size = _camera.Lens.GetViewport().GetVisibleRect().Size;
+        var part = new Rect2(free.Position / size, free.Size / size);
+        var inner = part.GrowIndividual(-part.Size.X * 0.08f, -part.Size.Y * 0.16f, -part.Size.X * 0.08f, -part.Size.Y * 0.08f);
+        if (!Inside(inner, first) || !Inside(inner, second)) Go(inner, true, first, second);
+    }
+
+    private void Show(Rect2 enough, Vector3 at)
+    {
+        if (!Inside(enough, at)) Go(Clear, false, at);
+    }
+
+    private void Go(Rect2 part, bool asked, params Vector3[] places)
+    {
+        if (!asked && (!Follow || _camera.SinceTouched < HandsOff)) return;
+        var (focus, distance) = _camera.Fit(places, part, Furthest);
+        _camera.GlideTo(focus, distance);
+    }
+
+    private bool Inside(Rect2 part, Vector3 at)
+    {
+        var lens = _camera.Lens;
+        return !lens.IsPositionBehind(at) && part.HasPoint(lens.UnprojectPosition(at) / lens.GetViewport().GetVisibleRect().Size);
+    }
+
+    public void Jolt(Shake shake)
+    {
+        _camera.Jolt = shake.Offset;
+        _camera.JoltRoll = shake.RollRadians;
+    }
+}

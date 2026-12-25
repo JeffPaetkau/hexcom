@@ -1,0 +1,49 @@
+// Shared by every mark that lies on the ground: a box is drawn, and each pixel in it asks the depth buffer what ground it is over.
+// So marks follow slopes, steps and decks by themselves and never fight the ground for depth.
+
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
+uniform sampler2D normal_tex : hint_normal_roughness_texture, filter_nearest, repeat_disable;
+uniform float brightness = 1.0;
+uniform float strength = 1.0;       // fades the whole mark in and out
+
+struct Ground {
+	vec3 at;        // world position of what is under the pixel
+	float up;       // 1 on flat ground, 0 on a wall
+	float pixel;    // metres one pixel covers there, along the ground
+};
+
+Ground ground_under(vec2 uv, mat4 inv_projection, mat4 inv_view, float viewport_height) {
+	Ground g;
+	float depth = texture(depth_tex, uv).r;
+	vec4 view = inv_projection * vec4(uv * 2.0 - 1.0, depth, 1.0);
+	view.xyz /= view.w;
+	g.at = (inv_view * vec4(view.xyz, 1.0)).xyz;
+	vec3 n = normalize(texture(normal_tex, uv).rgb * 2.0 - 1.0);
+	g.up = (inv_view * vec4(n, 0.0)).y;
+	float facing = abs(dot(n, normalize(view.xyz)));
+	g.pixel = -view.z * 2.0 * abs(inv_projection[1][1]) / viewport_height * mix(1.0, 1.0 / max(facing, 0.2), 0.5);
+	return g;
+}
+
+// A line of a given half width round d = 0, never thinner than a pixel and a bit, so it does not break up from far off.
+float line(float d, float half_width, float pixel) {
+	float w = max(half_width, pixel * 0.65);
+	return 1.0 - smoothstep(w - pixel * 0.6, w + pixel * 0.6, abs(d));
+}
+
+float hash12(vec2 p) {
+	vec3 q = fract(vec3(p.xyx) * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
+
+float noise12(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+vec2 rotate2(vec2 p, float a) {
+	float c = cos(a), s = sin(a);
+	return vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+}

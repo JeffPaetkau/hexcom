@@ -1,0 +1,163 @@
+using System.Collections.Generic;
+using System.Linq;
+using Hexcom.Rules;
+using Hexcom.Rules.Battles;
+
+namespace Hexcom.Game.Play;
+
+/// <summary>Something heard and not seen, kept on the ground for a round or two.</summary>
+public sealed record HeardNoise(int Key, NoiseKind Noise, Hex Place, double Blur, int Round);
+
+/// <summary>
+/// The battle as far as the picture has got. The referee is ahead of it; this follows as each event is played, and is set straight by
+/// each snapshot. Everything drawn reads this and nothing else.
+/// </summary>
+public sealed class Stage
+{
+    private const int NoiseRounds = 2, MostNoises = 6;
+
+    private readonly Dictionary<(int Observer, int Subject), Contact> _contacts = new();
+    private readonly Dictionary<int, OwnState> _own = new();
+    private readonly List<HeardNoise> _noises = new();
+    private readonly HashSet<int> _fallen = new();
+    private readonly Dictionary<int, int> _left = new();
+    private int _nextNoise;
+
+    public Snapshot? Last { get; private set; }
+
+    public int Round { get; private set; } = 1;
+
+    /// <summary>Ours whose turn it is, or null.</summary>
+    public int? Active { get; private set; }
+
+    /// <summary>The last of ours to have had a turn: whose eyes the picture is drawn through on everybody else's.</summary>
+    public int? Viewer { get; private set; }
+
+    public IReadOnlyCollection<OwnState> Own => _own.Values;
+
+    public MissionState? Mission { get; private set; }
+
+    public IReadOnlyList<StripEntry> Strip { get; private set; } = new List<StripEntry>();
+
+    public IReadOnlyList<HeardNoise> Noises => _noises;
+
+    /// <summary>Opponents seen to go down.</summary>
+    public IReadOnlySet<int> Fallen => _fallen;
+
+    /// <summary>Shots have been fired this round or last.</summary>
+    public bool Fighting => Round - _lastShot <= 1;
+
+    private int _lastShot = -10;
+
+    /// <summary>What an opponent has left, if we saw him hit.</summary>
+    public int? LeftOf(int subject) => _left.TryGetValue(subject, out var left) ? left : null;
+
+    /// <summary>Goes up whenever anything here changed, so the feed knows to look again.</summary>
+    public int Version { get; private set; }
+
+    public OwnState? OwnOf(int? id) => id is { } i && _own.TryGetValue(i, out var s) ? s : null;
+
+    public bool IsOurs(int id) => _own.ContainsKey(id);
+
+    public Contact? ContactOf(int observer, int subject) => _contacts.TryGetValue((observer, subject), out var c) ? c : null;
+
+    /// <summary>For each opponent known at all, what the best informed of ours holds; in view if any of them has him in view.</summary>
+    public IEnumerable<Contact> Contacts
+        => _contacts.Values.Where(c => !_fallen.Contains(c.Subject)).GroupBy(c => c.Subject)
+            .Select(g =>
+            {
+                var best = g.OrderByDescending(c => c.InView).ThenByDescending(c => c.Certainty).First();
+                return best;
+            });
+
+    public Contact? Best(int subject)
+        => _contacts.Values.Where(c => c.Subject == subject).OrderByDescending(c => c.InView).ThenByDescending(c => c.Certainty).FirstOrDefault();
+
+    public void Set(Snapshot snapshot)
+    {
+        Last = snapshot;
+        Round = snapshot.Round;
+        Active = snapshot.Active;
+        if (Active is not null) Viewer = Active;
+        Mission = snapshot.Mission;
+        Strip = snapshot.Strip;
+        _own.Clear();
+        foreach (var s in snapshot.Own) _own[s.Id] = s;
+        _contacts.Clear();
+        foreach (var (observer, list) in snapshot.ByObserver)
+            foreach (var c in list) _contacts[(observer, c.Subject)] = c;
+        Viewer ??= _own.Keys.Cast<int?>().FirstOrDefault();
+        Version++;
+    }
+
+    /// <summary>Whether a noise comes from somebody already in view, so that it says nothing new.</summary>
+    public bool Explained(NoiseHeard n)
+        => n.Friendly || _contacts.Values.Any(c => c.InView && c.Rung >= Rung.Alerted && c.Place.DistanceTo(n.Place) <= n.Blur + 2)
+            || _own.Values.Any(o => o.InPlay && o.Hex.DistanceTo(n.Place) <= n.Blur + 1);
+
+    /// <summary>Take in what an event changes. The picture of it is the playback's business.</summary>
+    public void Apply(BattleEvent e)
+    {
+        Version++;
+        switch (e)
+        {
+            case RoundBegan r:
+                Round = r.Round;
+                _noises.RemoveAll(n => r.Round - n.Round >= NoiseRounds);
+                break;
+            case TurnBegan t:
+                Active = IsOurs(t.Soldier) ? t.Soldier : null;
+                if (Active is not null) Viewer = Active;
+                break;
+            case ShotFired or ShotGlimpsed or GrenadeBurst:
+                _lastShot = Round;
+                break;
+            case TurnEnded:
+                Active = null;
+                break;
+            case Stepped s when _own.TryGetValue(s.Soldier, out var mover):
+                _own[s.Soldier] = mover with { Hex = s.To, Facing = (float)s.Facing, Stance = s.Stance };
+                break;
+            case Turned t when _own.TryGetValue(t.Soldier, out var turner):
+                _own[t.Soldier] = turner with { Facing = (float)t.To };
+                break;
+            case StanceChanged c when _own.TryGetValue(c.Soldier, out var who):
+                _own[c.Soldier] = who with { Stance = c.Stance };
+                break;
+            case ArcHeld a when _own.TryGetValue(a.Soldier, out var holder):
+                _own[a.Soldier] = holder with { Held = a.Arc };
+                break;
+            case ArcDropped a when _own.TryGetValue(a.Soldier, out var dropper):
+                _own[a.Soldier] = dropper with { Held = null };
+                break;
+            case Hurt h when _own.TryGetValue(h.Soldier, out var hurt):
+                _own[h.Soldier] = hurt with { Hp = h.HitPointsLeft, Down = h.HitPointsLeft <= 0 };
+                break;
+            case Hurt h:
+                _left[h.Soldier] = h.HitPointsLeft;
+                break;
+            case WentDown d:
+                if (_own.TryGetValue(d.Soldier, out var lost)) _own[d.Soldier] = lost with { Hp = 0, Down = true };
+                else _fallen.Add(d.Soldier);
+                break;
+            case SoldierLeft l when _own.TryGetValue(l.Soldier, out var gone):
+                _own[l.Soldier] = gone with { Left = true };
+                break;
+            case CoreTaken c:
+                foreach (var id in _own.Keys.ToList()) _own[id] = _own[id] with { CarriesCore = id == c.By };
+                break;
+            case CoreDropped:
+                foreach (var id in _own.Keys.ToList()) _own[id] = _own[id] with { CarriesCore = false };
+                break;
+            case ContactChanged c when IsOurs(c.Observer):
+                _contacts[(c.Observer, c.Subject)] = c.Contact;
+                break;
+            case NoiseHeard n when !Explained(n):
+                // One marker for one source: footsteps that go on move it rather than laying a trail.
+                _noises.RemoveAll(o => o.Noise == n.Noise && o.Place.DistanceTo(n.Place) <= 6);
+                _noises.Add(new HeardNoise(_nextNoise++, n.Noise, n.Place, n.Blur, Round));
+                if (_noises.Count > MostNoises) _noises.RemoveAt(0);
+                break;
+        }
+    }
+}

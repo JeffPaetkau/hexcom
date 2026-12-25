@@ -1,0 +1,107 @@
+using System.Collections.Generic;
+using Godot;
+using Hexcom.Game.Interface;
+
+namespace Hexcom.Game.Play;
+
+/// <summary>The player's preferences, kept between runs in <c>user://settings.cfg</c>.</summary>
+public sealed class Settings
+{
+    private const string Path = "user://settings.cfg", Section = "raid";
+
+    /// <summary>How many times real time the battle is played at.</summary>
+    public float Speed { get; set; } = 2f;
+
+    public float Master { get; set; } = 0.8f;
+    public float Effects { get; set; } = 0.9f;
+    public float Music { get; set; } = 0.5f;
+    public float Interface { get; set; } = 0.7f;
+    public bool EdgePan { get; set; } = true;
+
+    /// <summary>Whether the camera glides to what happens off screen.</summary>
+    public bool Follow { get; set; } = true;
+
+    public int ReachStyle { get; set; }
+    public bool Windowed { get; set; }
+
+    /// <summary>False for a capture, which must neither depend on nor change what the player chose.</summary>
+    public bool Kept { get; init; } = true;
+
+    public static Settings Load()
+    {
+        var settings = new Settings();
+        var file = new ConfigFile();
+        if (file.Load(Path) != Error.Ok) return settings;
+
+        settings.Speed = (float)file.GetValue(Section, "speed", settings.Speed).AsDouble();
+        settings.Master = (float)file.GetValue(Section, "master", settings.Master).AsDouble();
+        settings.Effects = (float)file.GetValue(Section, "effects", settings.Effects).AsDouble();
+        settings.Music = (float)file.GetValue(Section, "music", settings.Music).AsDouble();
+        settings.Interface = (float)file.GetValue(Section, "interface", settings.Interface).AsDouble();
+        settings.EdgePan = file.GetValue(Section, "edge_pan", settings.EdgePan).AsBool();
+        settings.Follow = file.GetValue(Section, "follow", settings.Follow).AsBool();
+        settings.ReachStyle = file.GetValue(Section, "reach_style", settings.ReachStyle).AsInt32();
+        settings.Windowed = file.GetValue(Section, "windowed", settings.Windowed).AsBool();
+        return settings;
+    }
+
+    private static readonly float[] Speeds = { 1f, 1.5f, 2f, 3f, 4f };
+
+    /// <summary>The preferences as the interface lists them.</summary>
+    public IReadOnlyList<OptionView> Pages() => new OptionView[]
+    {
+        new("speed", "Battle speed", OptionKind.Choice, Nearest(Speed), new[] { "Real time", "1.5x", "2x", "3x", "4x" }, "Hold Space while things happen to hurry them."),
+        new("follow", "Camera follows the action", OptionKind.Toggle, Follow ? 1f : 0f, null, "Glide to what happens off the screen. Your own hand on the camera always comes first."),
+        new("edge", "Pan at the screen's edge", OptionKind.Toggle, EdgePan ? 1f : 0f),
+        new("reach", "Movement range drawn as", OptionKind.Choice, ReachStyle, new[] { "Edges", "Contours", "Pool of light" }),
+        new("windowed", "Play in a window", OptionKind.Toggle, Windowed ? 1f : 0f, null, "Also on F11."),
+        new("master", "Volume", OptionKind.Slider, Master),
+        new("effects", "Effects", OptionKind.Slider, Effects),
+        new("music", "Music", OptionKind.Slider, Music),
+        new("interface", "Interface sounds", OptionKind.Slider, Interface),
+    };
+
+    private static int Nearest(float speed)
+    {
+        var best = 0;
+        for (var i = 1; i < Speeds.Length; i++)
+            if (Mathf.Abs(Speeds[i] - speed) < Mathf.Abs(Speeds[best] - speed)) best = i;
+        return best;
+    }
+
+    /// <summary>One of them changed on the interface. False for one that is not ours.</summary>
+    public bool Change(string id, float value)
+    {
+        switch (id)
+        {
+            case "speed": Speed = Speeds[Mathf.Clamp((int)value, 0, Speeds.Length - 1)]; break;
+            case "follow": Follow = value > 0.5f; break;
+            case "edge": EdgePan = value > 0.5f; break;
+            case "reach": ReachStyle = (int)value; break;
+            case "windowed": Windowed = value > 0.5f; break;
+            case "master": Master = value; break;
+            case "effects": Effects = value; break;
+            case "music": Music = value; break;
+            case "interface": Interface = value; break;
+            default: return false;
+        }
+        return true;
+    }
+
+    public void Save()
+    {
+        if (!Kept) return;
+
+        var file = new ConfigFile();
+        file.SetValue(Section, "speed", Speed);
+        file.SetValue(Section, "master", Master);
+        file.SetValue(Section, "effects", Effects);
+        file.SetValue(Section, "music", Music);
+        file.SetValue(Section, "interface", Interface);
+        file.SetValue(Section, "edge_pan", EdgePan);
+        file.SetValue(Section, "follow", Follow);
+        file.SetValue(Section, "reach_style", ReachStyle);
+        file.SetValue(Section, "windowed", Windowed);
+        if (file.Save(Path) is var error and not Error.Ok) GD.PushWarning($"settings not saved: {error}");
+    }
+}

@@ -1,0 +1,522 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Hexcom.Rules.Battles;
+using Hexcom.Rules.Grounds;
+using Hexcom.Rules.Sites;
+
+namespace Hexcom.Rules.Minds;
+
+/// <summary>A thing somebody told the others, or that several of them heard.</summary>
+/// <param name="Subject">Whom it is about, or -1 for shooting nobody has put a name to.</param>
+internal sealed class Report
+{
+    public int Subject;
+    public Hex Place;
+    public double Blur;
+    public int Round;
+    public int By;
+    public bool Seen;
+    public double Certainty;
+    public double? Heading;
+    public readonly HashSet<int> KnownBy = new();
+}
+
+/// <summary>
+/// What passes for command: who has been told what, and what each of those people should therefore be doing. It works only from words that
+/// actually reached somebody and from noises they actually heard, so a man nobody told gets no errand, and a dead man's sighting that he
+/// never called in is not in it.
+/// </summary>
+internal sealed class Net
+{
+    private readonly MindModel _model;
+    private readonly Lay _lay;
+    private readonly Fighter _fighter;
+    private readonly Landmarks _marks;
+    private readonly Trace _trace;
+    private readonly Dictionary<int, Report> _reports = new();
+    private readonly Dictionary<int, int> _knowSince = new();
+    private readonly Dictionary<int, Errand> _errands = new();
+    private readonly Dictionary<Hex, int> _cleared = new();
+    private readonly Dictionary<string, FlankPlan> _flanks = new();
+    private readonly Dictionary<int, Hex> _spots = new();
+    private readonly Random _luck;
+    private bool _dirty = true;
+    private bool _sure;
+    private int _settled = -1;
+    private int _pursuit = -1;
+
+    private sealed class FlankPlan
+    {
+        public Hex Trouble, Form;
+        public int Since, FirstThere = -1;
+        public bool In;
+        public readonly HashSet<int> Men = new();
+    }
+
+    public Net(MindModel model, Lay lay, Fighter fighter, Landmarks marks, Trace trace, int seed)
+    {
+        (_model, _lay, _fighter, _marks, _trace) = (model, lay, fighter, marks, trace);
+        _luck = new Random(seed * 31 + 5);
+    }
+
+    public Hex? Core { get; set; }
+
+    /// <summary>Somebody has seen the stand empty and said so.</summary>
+    public bool CoreGone { get; set; }
+
+    public IReadOnlyList<(string Id, Hex Hex)> Panels { get; set; } = Array.Empty<(string, Hex)>();
+
+    public Func<int, Hex> HomeOf { get; set; } = _ => default;
+
+    public bool Knows(int soldier) => _knowSince.ContainsKey(soldier);
+
+    public int KnownSince(int soldier) => _knowSince.TryGetValue(soldier, out var r) ? r : int.MaxValue;
+
+    public IEnumerable<Report> Reports => _reports.Values;
+
+    /// <summary>Whether everybody has already been told of somebody being about there.</summary>
+    public bool Stale(int subject, Hex place, int round)
+        => !_reports.TryGetValue(subject, out var r) || (_lay.Metres(r.Place, place) > 7 && round > r.Round) || round - r.Round >= 3;
+
+    public Report? About(int soldier)
+        => _reports.Values.Where(r => r.KnownBy.Contains(soldier)).OrderByDescending(r => r.Round * 100 - r.Blur + (r.Seen ? 20 : 0)).FirstOrDefault();
+
+    // ---- what comes in ----
+
+    public void Told(int round, int confirmed, int caller, int subject, Hex place, double blur, double certainty, bool seen, double? heading, IEnumerable<int> reached)
+    {
+        // "Something moved over there" is not trouble yet: those who were nudged have it on their own minds, and that is all.
+        if (certainty < 50) return;
+        if (!_reports.TryGetValue(subject, out var r)) _reports[subject] = r = new Report { Subject = subject };
+        // A squadmate's vaguer word does not wipe out a better one of the same round.
+        if (r.KnownBy.Count == 0 || confirmed > r.Round || (confirmed == r.Round && r.Blur >= blur))
+        {
+            r.Place = place;
+            r.Blur = blur;
+            r.Seen = seen;
+            r.Heading = heading ?? r.Heading;
+        }
+
+        r.Certainty = r.Round < confirmed ? certainty : Math.Max(r.Certainty, certainty);
+
+        r.Round = Math.Max(r.Round, confirmed);
+        r.By = caller;
+        r.KnownBy.Add(caller);
+        Learn(caller, round);
+        foreach (var id in reached)
+        {
+            r.KnownBy.Add(id);
+            Learn(id, round);
+        }
+
+        _dirty = true;
+    }
+
+    public void HeardFight(int round, Hex place, double blur, IEnumerable<int> listeners)
+    {
+        if (!_reports.TryGetValue(-1, out var r)) _reports[-1] = r = new Report { Subject = -1 };
+        if (r.Round < round) r.KnownBy.Clear();
+        r.Place = place;
+        r.Blur = Math.Max(4, blur);
+        r.Round = round;
+        foreach (var id in listeners)
+        {
+            r.KnownBy.Add(id);
+            Learn(id, round);
+        }
+
+        _dirty = true;
+    }
+
+    /// <summary>The siren, or a relief team told on the way in.</summary>
+    public void Everyone(int round, IEnumerable<int> all, bool withPlaces = false)
+    {
+        foreach (var id in all)
+        {
+            Learn(id, round);
+            if (withPlaces)
+                foreach (var r in _reports.Values) r.KnownBy.Add(id);
+        }
+
+        _dirty = true;
+    }
+
+    public void Gone(int subject)
+    {
+        if (_reports.Remove(subject)) _dirty = true;
+    }
+
+    public void Stir() => _dirty = true;
+
+    private void Learn(int id, int round) => _knowSince.TryAdd(id, round);
+
+    // ---- ground already looked at ----
+
+    public void Clear(IEnumerable<Hex> hexes, int round)
+    {
+        foreach (var h in hexes) _cleared[h] = round;
+    }
+
+    public bool IsClear(Hex hex, int round) => _cleared.TryGetValue(hex, out var r) && round - r <= 4;
+
+    /// <summary>
+    /// The next place worth looking: near where he was last known, outwards as time goes by, out of sight, not looked at yet and not where
+    /// somebody else is already going.
+    /// </summary>
+    public Hex? NextSpot(Soldier me, Hex last, double blur, int age, Func<Hex, bool>? allowed = null)
+    {
+        var round = _settled;
+        var reach = Math.Min(_model.SearchReach, 5 + blur * 0.6 + _model.FugitiveSpeed * (age + 0.5));
+        var walk = _lay.Flood(me.Hex);
+        var others = _spots.Where(s => s.Key != me.Id).Select(s => s.Value).ToList();
+        Hex? best = null;
+        var least = double.MaxValue;
+        foreach (var h in Lay.Around(last, (int)Math.Ceiling(reach)))
+        {
+            var away = _lay.Metres(last, h);
+            if (away > reach || !_lay.Field.CanStand(h) || !_lay.HasCover(h) || IsClear(h, round) || !walk.Reaches(h)) continue;
+            var ap = walk[h];
+            if (allowed is not null && !allowed(h)) continue;
+            var price = away * 0.8 + ap / 5 * 0.35 + Fighter.Luck(me.Id * 31 + round / 2, h) * 3;
+            foreach (var o in others)
+                if (_lay.Metres(o, h) < 9) price += 12;
+            if (price < least) (least, best) = (price, h);
+        }
+
+        if (best is { } b) _spots[me.Id] = b;
+        else _spots.Remove(me.Id);
+        return best;
+    }
+
+    // ---- who does what ----
+
+    public Errand? For(SideView view, Soldier me)
+    {
+        if (!Knows(me.Id)) return null;
+        if (_dirty || _settled != view.Round) Settle(view);
+        return _errands.TryGetValue(me.Id, out var e) ? e : null;
+    }
+
+    private void Settle(SideView view)
+    {
+        _dirty = false;
+        _settled = view.Round;
+        _errands.Clear();
+        var round = view.Round;
+        var people = view.Own.Where(s => s.InPlay && Knows(s.Id)).ToList();
+        if (people.Count == 0) return;
+
+        var live = _reports.Values.Where(r => round - r.Round <= _model.SearchRounds).ToList();
+        var fronts = Fronts(live, round);
+        // As long as somebody has one of them in his sights it is a fight; the moment nobody has, it is a chase.
+        var hot = fronts.Any(f => f.Age == 0) || people.Any(p => view.ContactsOf(p.Id).Any(c => c.InView));
+        if (hot) _pursuit = round;
+
+        _sure |= view.Mission.AlarmRaised || live.Any(r => r.Subject == -1 || r.Certainty >= 75) || people.Any(p => p.Alertness == Alertness.Combat);
+        if (!_sure)
+        {
+            // Somebody thinks he saw something. The nearest pair with nothing better to do goes to look; nobody turns out the barracks for it.
+            if (fronts.Count == 0) return;
+            var near = people.Where(p => p.Role is Role.Patrolman or Role.Trooper).GroupBy(TeamOf)
+                .Select(g => (Name: g.Key, Men: g.OrderBy(m => _lay.Walk(m.Hex, fronts[0].At) ?? 999).Take(2).ToList()))
+                .OrderBy(t => (_lay.Walk(t.Men[0].Hex, fronts[0].At) ?? 999) + (t.Men[0].Role == Role.Trooper ? 25 : 0)).Take(1).ToList();
+            if (near.Count > 0) Hunt(view, near, fronts.Take(1).ToList());
+            return;
+        }
+
+        var left = people.ToDictionary(p => p.Id);
+        void Give(Soldier s, Errand e)
+        {
+            _errands[s.Id] = e;
+            left.Remove(s.Id);
+        }
+
+        // Somebody always stays with the core, told or not; if the one who should be there is gone, the nearest who knows it takes his place.
+        if (Core is { } core && !CoreGone)
+        {
+            bool Keeper(Soldier s) => _lay.Metres(HomeOf(s.Id), core) < 6 && s.Role is not Role.Officer;
+            var keeper = view.Own.FirstOrDefault(s => s.InPlay && Keeper(s));
+            keeper ??= people.Where(s => s.Role is not Role.Watchman).OrderBy(s => _lay.Walk(s.Hex, core) ?? 999).FirstOrDefault(s => (_lay.Walk(s.Hex, core) ?? 999) < 45);
+            if (keeper is not null && left.ContainsKey(keeper.Id))
+                Give(keeper, new Errand(Job.GuardCore, CoreWatch(core), Nearest(fronts, core), null, "staying with the core"));
+        }
+
+        // The alarm: the nearest who can get to a panel without going through them, if it has not gone already.
+        if (!view.Mission.AlarmRaised && live.Any(r => (r.Seen && r.Certainty >= 75) || r.Subject == -1 || people.Any(p => p.Alertness == Alertness.Combat)))
+        {
+            var runner = (from s in left.Values
+                          where s.Role is not Role.Watchman
+                          // Somebody who only heard a bang looks up first and runs second.
+                          where KnownSince(s.Id) < round || s.Alertness == Alertness.Combat || live.Any(r => r.Seen && r.Certainty >= 75 && r.KnownBy.Contains(s.Id))
+                          from p in Panels
+                          let walk = _lay.Walk(s.Hex, p.Hex)
+                          where walk is not null && walk <= _model.AlarmRun && fronts.All(f => _lay.Metres(f.At, p.Hex) > 7)
+                          let busy = (view.ContactsOf(s.Id).Any(c => c.InView && c.Rung >= Rung.Alerted) ? 12 : 0) + (s.Acted ? 9 : 0)
+                          orderby walk + busy
+                          select (Soldier: s, Panel: p)).FirstOrDefault();
+            if (runner.Soldier is not null)
+                Give(runner.Soldier, new Errand(Job.Alarm, runner.Panel.Hex, Nearest(fronts, runner.Panel.Hex), null, "going for the alarm"));
+        }
+
+        // The exits stay watched and the officer stays where he can be found.
+        foreach (var s in left.Values.Where(s => s.Role is Role.Sentry or Role.Watchman or Role.Officer).ToList())
+        {
+            var home = HomeOf(s.Id);
+            var near = Nearest(fronts, home);
+            Give(s, new Errand(Job.Hold, home, near, null, s.Role == Role.Officer ? "directing from his office" : $"holding his post {_marks.Of(home)}"));
+        }
+
+        if (left.Count == 0) return;
+
+        // Off-duty people have to find their boots first.
+        foreach (var s in left.Values.Where(s => s.Role == Role.Trooper && round - KnownSince(s.Id) < _model.KitRounds && s.Alertness < Alertness.Combat).ToList())
+            Give(s, new Errand(Job.KitUp, s.Hex, null, null, "grabbing his kit"));
+
+        var teams = left.Values.GroupBy(TeamOf).Select(g => (Name: g.Key, Men: g.OrderBy(s => s.Id).ToList())).ToList();
+        if (teams.Count == 0) return;
+
+        if (fronts.Count > 0 && hot) Fight(view, people, teams, fronts);
+        else if (fronts.Count > 0 && round - _pursuit <= _model.SearchRounds) Hunt(view, teams, fronts);
+        else Watch(view, teams, fronts);
+        foreach (var gone in _flanks.Keys.Where(k => !hot).ToList()) _flanks.Remove(gone);
+    }
+
+    public static string TeamOf(Soldier s) => s.Assignment.Team ?? s.Assignment.Route ?? s.Role.ToString();
+
+    private readonly record struct Front(Hex At, double Weight, int Age, double Blur, double? Heading);
+
+    /// <summary>Where the trouble is: the reports gathered into at most two places.</summary>
+    private List<Front> Fronts(List<Report> live, int round)
+    {
+        // A noise adds nothing once somebody has seen who is making it.
+        if (live.Any(r => r.Subject >= 0 && round - r.Round <= 1)) live = live.Where(r => r.Subject >= 0).ToList();
+        double Weight(Report r) => Math.Pow(0.6, round - r.Round) / (1 + r.Blur / 10);
+        var fronts = new List<Front>();
+        var rest = live;
+        while (rest.Count > 0 && fronts.Count < 2)
+        {
+            var heart = rest.OrderByDescending(r => rest.Where(o => _lay.Metres(o.Place, r.Place) < 14).Sum(Weight)).First();
+            var close = rest.Where(o => _lay.Metres(o.Place, heart.Place) < 14).ToList();
+            var at = _lay.Near(heart.Place.Point(), 6) ?? heart.Place;
+            fronts.Add(new Front(at, close.Sum(Weight), close.Min(r => round - r.Round), heart.Blur, heart.Heading));
+            rest = rest.Where(o => _lay.Metres(o.Place, heart.Place) >= 26).ToList();
+        }
+
+        return fronts;
+    }
+
+    private Hex? Nearest(List<Front> fronts, Hex from)
+        => fronts.Count == 0 ? null : fronts.OrderBy(f => _lay.Metres(f.At, from) + f.Age * 10).First().At;
+
+    private void Fight(SideView view, List<Soldier> people, List<(string Name, List<Soldier> Men)> teams, List<Front> fronts)
+    {
+        // An officer who is in the picture can keep one team busy in front while another goes round. Without him a team only looks after itself.
+        var directed = people.Any(p => p.Role == Role.Officer);
+        var hold = new HashSet<string>();
+        var words = new List<string>();
+
+        foreach (var front in fronts)
+        {
+            var mine = teams.Where(t => Nearest(fronts, t.Men[0].Hex) == front.At).OrderBy(t => t.Men.Min(m => _lay.Walk(m.Hex, front.At) ?? 999)).ToList();
+            // Whoever was sent round goes on going round: the two teams do not swap jobs because one has got nearer.
+            mine = mine.OrderBy(t => _flanks.TryGetValue(t.Name, out var on) && _lay.Metres(on.Trouble, front.At) < 14 ? 1 : 0).ToList();
+            for (var i = 0; i < mine.Count; i++)
+            {
+                var (name, men) = mine[i];
+                var wholeTeamFixes = i == 0 && directed && mine.Count > 1;
+                // Two men stay together, whichever they do.
+                var fixers = wholeTeamFixes || men.Count == 1 || _model.FlankShare <= 0 || (men.Count == 2 && (i == 0 || !directed))
+                    ? men
+                    : i > 0 && directed ? new List<Soldier>()
+                    : men.OrderByDescending(m => Heavy(m) ? 1 : 0).ThenBy(m => _flanks.TryGetValue(name, out var on) && on.Men.Contains(m.Id) ? 1 : 0).ThenBy(m => _lay.Metres(m.Hex, front.At))
+                        .Take(Math.Max(1, men.Count - (int)Math.Round(men.Count * _model.FlankShare))).ToList();
+                var flankers = men.Except(fixers).ToList();
+                foreach (var m in fixers)
+                    _errands[m.Id] = new Errand(Job.Fix, front.At, front.At, null, Heavy(m) ? $"keeping their heads down {_marks.Of(front.At)}" : $"holding them {_marks.Of(front.At)}", Heavy(m));
+                if (flankers.Count > 0)
+                {
+                    hold.Add(name);
+                    Flank(view, name, flankers, front.At, people.Where(p => !flankers.Contains(p)).ToList());
+                }
+
+                words.Add($"{name}: {string.Join(", ", fixers.Select(m => m.Name))}{(fixers.Count > 0 ? " in front" : "")}{(flankers.Count > 0 && fixers.Count > 0 ? "; " : "")}{(flankers.Count > 0 ? string.Join(", ", flankers.Select(m => m.Name)) + (_flanks[name].In ? " going in from the side" : " going round " + _marks.Of(_flanks[name].Form)) : "")}");
+            }
+        }
+
+        foreach (var gone in _flanks.Keys.Where(k => !hold.Contains(k)).ToList()) _flanks.Remove(gone);
+        _trace.Settle(view, $"trouble {string.Join(" and ", fronts.Select(f => _marks.Of(f.At)))}; {string.Join("; ", words)}");
+    }
+
+    private static bool Heavy(Soldier s) => s.Weapon.Modes.Any(m => m.Rounds > 1);
+
+    private void Flank(SideView view, string name, List<Soldier> men, Hex trouble, List<Soldier> others)
+    {
+        var round = view.Round;
+        if (!_flanks.TryGetValue(name, out var plan) || _lay.Metres(plan.Trouble, trouble) > 12)
+        {
+            var form = FormUp(men, trouble, others);
+            _flanks[name] = plan = new FlankPlan { Trouble = trouble, Form = form ?? men[0].Hex, Since = round, In = form is null };
+        }
+
+        plan.Men.UnionWith(men.Select(m => m.Id));
+
+        // Go in together: when the last is up, or the first has waited long enough.
+        var there = men.Count(m => (_lay.Walk(m.Hex, plan.Form) ?? 99) < 7);
+        if (there > 0 && plan.FirstThere < 0) plan.FirstThere = round;
+        if (!plan.In && (there == men.Count || (plan.FirstThere >= 0 && round - plan.FirstThere >= _model.FormUpRounds) || round - plan.Since > 6)) plan.In = true;
+
+        var taken = new List<Hex>();
+        foreach (var m in men)
+        {
+            if (plan.In)
+            {
+                _errands[m.Id] = new Errand(Job.Assault, trouble, trouble, null, $"going in on them {_marks.Of(trouble)}");
+                continue;
+            }
+
+            var own = _lay.Near(plan.Form.Point(), 5, h => (_lay.HasCover(h) || _lay.Metres(h, plan.Form) < 3) && taken.All(o => _lay.Metres(o, h) >= 2.6)
+                                                            && _lay.Exposure(trouble, Stance.Standing, h, Stance.Crouching) < 0.4) ?? plan.Form;
+            taken.Add(own);
+            _errands[m.Id] = new Errand(Job.Flank, own, trouble, null, $"going round {_marks.Of(plan.Form)}");
+        }
+    }
+
+    /// <summary>Somewhere to the side of them, out of their sight, that the team can get to without crossing in front.</summary>
+    private Hex? FormUp(List<Soldier> men, Hex trouble, List<Soldier> others)
+    {
+        var from = _lay.Flood(men[0].Hex);
+        var there = trouble.Point();
+        var front = others.Where(o => _lay.Metres(o.Hex, trouble) < 45).ToList();
+        var facing = front.Count > 0
+            ? Bearing.Of(there, new Point(front.Average(o => o.Hex.Point().X), front.Average(o => o.Hex.Point().Z)))
+            : Bearing.Of(there, men[0].Hex.Point());
+        Hex? best = null;
+        var least = double.MaxValue;
+        for (var ring = -1; ring <= 1; ring++)
+            for (var bearing = 0; bearing < 360; bearing += 15)
+            {
+                var (x, z) = Bearing.Vector(bearing);
+                var d = _model.FlankDistance + ring * 3.5;
+                if (_lay.Near(new Point(there.X + x * d, there.Z + z * d), 2, _lay.HasCover) is not { } h || !from.Reaches(h)) continue;
+                var ap = from[h];
+                var side = facing is { } f ? Bearing.Apart(f, bearing) : 90;
+                var price = ap / 5 * 0.55 + Math.Abs(side - 95) * 0.14 + _lay.Exposure(trouble, Stance.Standing, h, Stance.Crouching) * 14
+                            + (_lay.Walk(h, trouble) is { } w ? Math.Max(0, w - d * 1.6) * 0.5 : 60) + _luck.NextDouble() * 6;
+                if (price < least) (least, best) = (price, h);
+            }
+
+        return best;
+    }
+
+    /// <summary>In pairs, outwards from where they were last seen: one looks and one watches over him.</summary>
+    private void Hunt(SideView view, List<(string Name, List<Soldier> Men)> teams, List<Front> fronts)
+    {
+        var pairs = teams.SelectMany(t => Pairs(t.Men)).OrderBy(p => _lay.Walk(p[0].Hex, fronts[0].At) ?? 999).ToList();
+        var words = new List<string>();
+        for (var i = 0; i < pairs.Count; i++)
+        {
+            var front = fronts[i % fronts.Count];
+            var towards = Ahead(front);
+            var pair = pairs[i];
+            // Two pairs look; whoever is left goes back to watching doors, so that they are not all in one bush.
+            if (i >= 2 * fronts.Count)
+            {
+                Watch(view, new List<(string, List<Soldier>)> { ("rest", pair.ToList()) }, fronts);
+                continue;
+            }
+
+            var looker = pair.OrderBy(m => (_lookers.Contains(m.Id) ? -15 : 0) + (_lay.Walk(m.Hex, front.At) ?? 999)).First();
+            foreach (var m in pair) _lookers.Remove(m.Id);
+            _lookers.Add(looker.Id);
+            _errands[looker.Id] = new Errand(Job.Search, towards, front.At, pair.Length > 1 ? pair.First(m => m != looker).Id : null, CoreGone ? $"after whoever has the core, {_marks.Of(towards)}" : $"looking for them {_marks.Of(towards)}");
+            foreach (var m in pair.Where(m => m != looker))
+                _errands[m.Id] = new Errand(Job.Cover, front.At, front.At, looker.Id, $"covering {looker.Name}");
+            words.Add($"{looker.Name} looking{(pair.Length > 1 ? ", covered by " + pair.First(m => m != looker).Name : "")}");
+        }
+
+        _trace.Settle(view, $"{(_sure ? "lost them" : "somebody may be")} {_marks.Of(fronts[0].At)}; {string.Join("; ", words)}");
+    }
+
+    private readonly HashSet<int> _lookers = new();
+
+    /// <summary>By twos, and an odd man goes along with the last pair rather than off by himself.</summary>
+    private static IEnumerable<Soldier[]> Pairs(List<Soldier> men)
+    {
+        var pairs = men.Chunk(2).ToList();
+        if (pairs.Count > 1 && pairs[^1].Length == 1)
+        {
+            pairs[^2] = pairs[^2].Append(pairs[^1][0]).ToArray();
+            pairs.RemoveAt(pairs.Count - 1);
+        }
+
+        return pairs;
+    }
+
+    /// <summary>Where somebody last seen going that way will have got to, by the lights of whoever is after him.</summary>
+    private Hex Ahead(Front front)
+    {
+        if (front.Heading is not { } way || front.Age < 1) return front.At;
+        var (x, z) = Bearing.Vector(way);
+        var from = front.At.Point();
+        for (var metres = Math.Min(16, 6.0 * front.Age); metres > 2; metres -= 3)
+            if (_lay.Near(new Point(from.X + x * metres, from.Z + z * metres), 3) is { } h && _lay.Walk(front.At, h) is { } walk && walk < metres * 1.8 + 3) return h;
+        return front.At;
+    }
+
+    private Hex? _coreWatch;
+
+    /// <summary>Where to stand to have the core under one's eyes, a few steps off and with something to get behind.</summary>
+    private Hex CoreWatch(Hex core)
+        => _coreWatch ??= Lay.Around(core, 6)
+            .Where(h => h != core && _lay.Field.CanStand(h) && _lay.Field.BuildingAt(h) == _lay.Field.BuildingAt(core) && (_lay.Walk(h, core) ?? 99) < 7
+                        && _lay.Exposure(h, Stance.Crouching, core, Stance.Standing) > 0.5)
+            .OrderByDescending(h => Math.Min(4, _lay.Metres(h, core)) + (_lay.HasCover(h) ? 1.5 : 0) - Math.Max(0, (_lay.Walk(h, core) ?? 0) - _lay.Metres(h, core)))
+            .Cast<Hex?>().FirstOrDefault() ?? core;
+
+    /// <summary>Nothing to chase: stand where it would matter, two to a door, looking out.</summary>
+    private void Watch(SideView view, List<(string Name, List<Soldier> Men)> teams, List<Front> fronts)
+    {
+        var doors = GuardSpots();
+        var used = _errands.Values.Where(e => e.Job == Job.Guard).Select(e => e.Where).ToList();
+        foreach (var m in teams.SelectMany(t => t.Men))
+        {
+            // A patrol goes back to walking its beat: that is how the rest of the fence gets watched.
+            if (m.Role == Role.Patrolman) continue;
+            var spot = doors.Where(d => used.All(u => _lay.Metres(u, d) > 2.5)).OrderBy(d => used.Count(u => _lay.Metres(u, d) < 9) * 25 + (_lay.Walk(m.Hex, d) ?? 999)).Cast<Hex?>().FirstOrDefault() ?? m.Hex;
+            used.Add(spot);
+            _errands[m.Id] = new Errand(Job.Guard, spot, Nearest(fronts, spot), null, $"watching the {_doorNames.GetValueOrDefault(spot, "way in")}");
+        }
+    }
+
+    private List<Hex>? _guardSpots;
+    private readonly Dictionary<Hex, string> _doorNames = new();
+
+    /// <summary>Places behind something just outside the doors of the building the core is in.</summary>
+    private List<Hex> GuardSpots()
+    {
+        if (_guardSpots is not null) return _guardSpots;
+        var spots = new List<Hex>();
+        var home = Core is { } c ? _lay.Field.BuildingAt(c)?.Id : null;
+        var outline = _lay.Field.Site.Buildings.FirstOrDefault(b => b.Id == home)?.Outline;
+        foreach (var d in _lay.Field.Site.Doors.Where(d => d.Building is not null && d.Building == home))
+        {
+            var middle = new Point((d.A.X + d.B.X) / 2, (d.A.Z + d.B.Z) / 2);
+            var side = outline is null ? "" : Bearing.Of(new Point(outline.Average(o => o.X), outline.Average(o => o.Z)), middle) is { } b ? (Math.Round(b / 90) % 4) switch { 0 => "back ", 1 => "east ", 2 => "front ", _ => "west " } : "";
+            if (_lay.Near(middle, 3, h => _lay.Field.BuildingAt(h) is null) is not { } step) continue;
+            var a = _lay.Near(middle, 8, h => _lay.Field.BuildingAt(h) is null && _lay.HasCover(h) && _lay.Metres(h, step) > 2);
+            if (a is { } first)
+            {
+                spots.Add(first);
+                _doorNames[first] = side + "door";
+                if (_lay.Near(middle, 9, h => _lay.Field.BuildingAt(h) is null && _lay.HasCover(h) && _lay.Metres(h, first) > 4 && _lay.Metres(h, step) > 2) is { } second)
+                {
+                    spots.Add(second);
+                    _doorNames.TryAdd(second, side + "door");
+                }
+            }
+        }
+
+        return _guardSpots = spots;
+    }
+}

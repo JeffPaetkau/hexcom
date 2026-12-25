@@ -1,0 +1,421 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Godot;
+
+namespace Hexcom.Game.Fx;
+
+/// <summary>
+/// Shots, impacts, explosions and weather of a fight. Knows no rules. Everything is pooled and puts itself away; the methods that return a
+/// task finish when the thing has landed, not when the last smoke has gone.
+/// </summary>
+/// <remarks>
+/// The camera should add <see cref="Shake"/> to itself every frame, and the battle may multiply its own clock by <see cref="TimeScale"/>
+/// so a heavy hit holds for an instant. Both are zero cost to ignore. Awaited tasks also finish if the node leaves the tree.
+/// </remarks>
+public partial class Effects : Node3D
+{
+    private readonly RandomNumberGenerator _dice = new() { Seed = 7 };
+    private readonly List<(float At, Action What)> _due = new();
+    private readonly List<TaskCompletionSource> _waiting = new();
+    private readonly Dictionary<string, Alarm> _alarms = new();
+    private readonly Dictionary<string, Core> _cores = new();
+
+    private Pool<Burst> _bursts = null!;
+    private Pool<Flash> _flashes = null!;
+    private Pool<Glow> _glows = null!;
+    private Pool<Streak> _streaks = null!;
+    private Pool<Flare> _flares = null!;
+    private Pool<Case> _cases = null!;
+    private Stains _stains = null!;
+    private Texture2D _noise = null!;
+
+    private float _now, _trauma, _pause;
+
+    /// <summary>How fast effects run: 1 is real time, 2 twice as fast.</summary>
+    public float Speed { get; set; } = 1f;
+
+    /// <summary>If set, effects play their own sounds in step with the picture.</summary>
+    public Sound? Sound { get; set; }
+
+    /// <summary>The height of the ground at a place, for where cases, chips and dust come to rest. Level with the impact if not set.</summary>
+    public Func<float, float, float>? GroundAt { get; set; }
+
+    /// <summary>Which way and how hard the air moves, metres a second.</summary>
+    public Vector3 Wind { get; set; } = new(0.35f, 0f, 0.15f);
+
+    /// <summary>How much the camera is allowed to shake: 0 for none.</summary>
+    public float ShakeStrength { get; set; } = 1f;
+
+    /// <summary>What the camera may add to itself this frame.</summary>
+    public Shake Shake { get; private set; }
+
+    /// <summary>How much of normal speed the battle should run at right now: 1, or less for the instant after a heavy hit.</summary>
+    public float TimeScale => _pause > 0f ? 0.12f : 1f;
+
+    /// <summary>Whether anything is still on screen or still to come.</summary>
+    public bool Busy => _due.Count > 0 || _bursts.Busy + _flashes.Busy + _streaks.Busy + _flares.Busy > 0;
+
+    private static readonly Color Ours = new(0.30f, 0.72f, 1.0f);
+    private static readonly Color Theirs = new(1.0f, 0.22f, 0.30f);
+    private static readonly Color Flame = new(1.0f, 0.66f, 0.30f);
+
+    public override void _Ready()
+    {
+        var grain = new FastNoiseLite { NoiseType = FastNoiseLite.NoiseTypeEnum.Simplex, Frequency = 0.022f, FractalOctaves = 4, Seed = 11 };
+        var picture = grain.GetSeamlessImage(256, 256);
+        picture.GenerateMipmaps();
+        _noise = ImageTexture.CreateFromImage(picture);
+
+        _bursts = new Pool<Burst>(this, 90, () => new Burst(_noise));
+        _flashes = new Pool<Flash>(this, 24, () => new Flash());
+        _glows = new Pool<Glow>(this, 8, () => new Glow());
+        _streaks = new Pool<Streak>(this, 40, () => new Streak(_noise));
+        _flares = new Pool<Flare>(this, 10, () => new Flare(_noise));
+        _cases = new Pool<Case>(this, 40, () => new Case());
+        AddChild(_stains = new Stains());
+    }
+
+    public override void _Process(double delta)
+    {
+        var real = (float)delta;
+        _pause = Math.Max(0f, _pause - real);
+        var step = real * Speed * (_pause > 0f ? 0.25f : 1f);
+        _now += step;
+
+        // What is due may make more that is due.
+        for (var i = 0; i < _due.Count; i++)
+        {
+            if (_due[i].At > _now) continue;
+            var what = _due[i].What;
+            _due.RemoveAt(i--);
+            what();
+        }
+
+        _bursts.Tick(step); _flashes.Tick(step); _glows.Tick(step); _streaks.Tick(step); _flares.Tick(step); _cases.Tick(step);
+        foreach (var alarm in _alarms.Values) alarm.Tick(step);
+        foreach (var core in _cores.Values) core.Tick(step);
+
+        _trauma = Math.Max(0f, _trauma - real * 2.2f);
+        var size = _trauma * _trauma * ShakeStrength;
+        var t = Time.GetTicksMsec() / 1000f;
+        Shake = size < 1e-4f ? Shake.None : new Shake(new Vector3(Wobble(t, 0f), Wobble(t, 5.3f), Wobble(t, 9.1f) * 0.5f) * size * 0.45f, Wobble(t, 2.7f) * size * 0.02f);
+    }
+
+    public override void _ExitTree()
+    {
+        foreach (var wait in _waiting.ToArray()) wait.TrySetResult();
+        _waiting.Clear();
+        _due.Clear();
+    }
+
+    /// <summary>Stop everything at once and let every waiting task finish. Alarms and cores stay.</summary>
+    public void Clear()
+    {
+        _due.Clear();
+        _bursts.Clear(); _flashes.Clear(); _glows.Clear(); _streaks.Clear(); _flares.Clear(); _cases.Clear();
+        _stains.Clear();
+        foreach (var wait in _waiting.ToArray()) wait.TrySetResult();
+        _waiting.Clear();
+    }
+
+    /// <summary>Jolt the camera: 0.2 is a shot close by, 1 an explosion on top of it.</summary>
+    public void Jolt(float amount) => _trauma = Math.Min(1f, _trauma + amount);
+
+    /// <summary>Hold everything for an instant, as a heavy hit deserves. Seconds of real time.</summary>
+    public void Punch(float seconds = 0.07f) => _pause = Math.Max(_pause, seconds);
+
+    // ---- shots ---------------------------------------------------------------------------------------------------------------
+
+    private sealed record Kick(float Every, float Speed, int Streak, float Tail, float Half, float Power, float Linger, float Flash, float Light, float Smoke, float Jolt, Cue Sound);
+
+    private static Kick Of(Gun gun) => gun switch
+    {
+        Gun.Smg => new(0.072f, 170f, 0, 2.6f, 0.013f, 5.0f, 0.5f, 0.42f, 2.2f, 0.35f, 0.07f, Cue.Smg),
+        Gun.Rifle => new(0.098f, 230f, 0, 4.2f, 0.017f, 6.5f, 0.7f, 0.62f, 3.4f, 0.55f, 0.11f, Cue.Rifle),
+        Gun.Marksman => new(0.5f, 420f, 0, 9f, 0.022f, 9.0f, 3.0f, 0.95f, 6.0f, 1.0f, 0.26f, Cue.Marksman),
+        Gun.EnergyCarbine => new(0.115f, 130f, 1, 2.4f, 0.020f, 6.0f, 0.75f, 0.50f, 2.6f, 0.15f, 0.06f, Cue.EnergyCarbine),
+        _ => new(0.35f, 900f, 2, 60f, 0.022f, 7.0f, 1.5f, 0.70f, 4.0f, 0.3f, 0.16f, Cue.EnergyRifle),
+    };
+
+    private static bool Kinetic(Gun gun) => gun is Gun.Smg or Gun.Rifle or Gun.Marksman;
+
+    /// <summary>Seconds between the rounds of a burst, for whoever moves the shooter's arms.</summary>
+    public static float Interval(Gun gun) => Of(gun).Every;
+
+    /// <summary>
+    /// One trigger pull: a round for each landing, spaced as the weapon fires. Done when the last has landed. The side only colours energy.
+    /// </summary>
+    public Task Fire(Gun gun, Vector3 muzzle, IReadOnlyList<Landing> rounds, MarkSide side = MarkSide.Ours)
+    {
+        if (rounds.Count == 0) return Task.CompletedTask;
+        var kick = Of(gun);
+        var tint = Kinetic(gun) ? Flame : side == MarkSide.Theirs ? Theirs : Ours;
+        var done = Wait();
+        var last = 0f;
+
+        for (var i = 0; i < rounds.Count; i++)
+        {
+            var round = rounds[i];
+            var leaves = i * kick.Every;
+            var lands = leaves + muzzle.DistanceTo(round.At) / kick.Speed;
+            last = Math.Max(last, lands);
+
+            After(leaves, () => Muzzle(gun, kick, muzzle, round.At, tint));
+            if (round.Through is not null)
+                foreach (var passed in round.Through)
+                    After(leaves + muzzle.DistanceTo(passed.At) / kick.Speed, () => Pass(passed, round.At - muzzle, tint));
+            if (!round.Lost)
+                After(lands, () => Impact(round.Surface, round.At, round.Normal == Vector3.Zero ? (muzzle - round.At).Normalized() : round.Normal, gun, side));
+        }
+
+        if (kick.Smoke > 0.3f) After((rounds.Count - 1) * kick.Every + 0.06f, () => Wisp(muzzle, kick.Smoke * (0.6f + 0.12f * rounds.Count)));
+        After(last, () => Done(done));
+        return done.Task;
+    }
+
+    private void Muzzle(Gun gun, Kick kick, Vector3 at, Vector3 to, Color tint)
+    {
+        var ahead = (to - at).Normalized();
+        Sound?.PlayAt(kick.Sound, at);
+        _streaks.Take().Begin(kick.Streak, at, to, kick.Speed, kick.Tail, kick.Half, kick.Power, kick.Linger, tint);
+        _glows.Take().Begin(at + ahead * 0.35f + Vector3.Up * 0.05f, tint, kick.Light, 5f + kick.Light, Kinetic(gun) ? 0.075f : 0.16f, 1.2f);
+        Jolt(kick.Jolt);
+
+        var size = kick.Flash * _dice.RandfRange(0.85f, 1.2f) * Mathf.Sqrt(Legible(at));
+        if (Kinetic(gun))
+        {
+            _flashes.Take().Begin(0, at, ahead, size, 9f, 0.055f, tint, _dice.Randf());
+            _flashes.Take().Begin(1, at + ahead * 0.06f, ahead, size * 0.62f, 6f, 0.05f, tint, _dice.Randf());
+            Spray(Presets.MuzzleSparks, at, ahead);
+            Spray(Presets.MuzzleGas with { Size = Presets.MuzzleGas.Size * (0.6f + kick.Smoke) }, at + ahead * 0.1f, ahead);
+
+            var right = ahead.Cross(Vector3.Up).Normalized();
+            var breech = at - ahead * 0.45f;
+            var toss = right * _dice.RandfRange(1.6f, 2.6f) + Vector3.Up * _dice.RandfRange(1.3f, 2.2f) - ahead * _dice.RandfRange(0f, 0.6f);
+            _cases.Take().Begin(breech, toss, Ground(breech, 1.4f), _dice, gun == Gun.Marksman ? 1.8f : gun == Gun.Smg ? 1.0f : 1.3f);
+        }
+        else
+        {
+            _flashes.Take().Begin(2, at + ahead * 0.05f, ahead, size * 0.8f, 5f, gun == Gun.EnergyRifle ? 0.22f : 0.11f, tint, _dice.Randf());
+            _flashes.Take().Begin(1, at + ahead * 0.05f, ahead, size * 0.55f, 5f, 0.07f, tint, _dice.Randf());
+        }
+    }
+
+    private void Pass(Passed passed, Vector3 way, Color tint)
+    {
+        if (passed.Surface == Surface.Field) FlareField(passed.At, passed.Normal);
+        else if (passed.Surface == Surface.Glass && passed.Breaks) BreakGlass(passed.At, passed.Normal, 1f, 1f, way.Normalized());
+        else Impact(passed.Surface, passed.At, passed.Normal);
+    }
+
+    /// <summary>Something hits something. The gun decides how hard, and whether it burns.</summary>
+    public void Impact(Surface surface, Vector3 at, Vector3 normal, Gun gun = Gun.Rifle, MarkSide side = MarkSide.Ours)
+    {
+        if (normal == Vector3.Zero) normal = Vector3.Up;
+        normal = normal.Normalized();
+        var force = gun switch { Gun.Smg => 0.75f, Gun.Rifle => 1f, Gun.Marksman => 1.5f, Gun.EnergyCarbine => 0.8f, _ => 1.3f };
+        var off = at + normal * 0.03f;
+        var legible = Legible(at);
+
+        foreach (var (spray, straight) in Presets.Of(surface))
+            Spray(spray with { Speed = spray.Speed * (0.7f + 0.3f * force) * Mathf.Sqrt(legible), Size = spray.Size * (0.75f + 0.25f * force) * legible }, off, straight ? normal : (normal + Vector3.Up * 0.35f).Normalized());
+
+        switch (surface)
+        {
+            case Surface.Metal or Surface.Armour:
+                _flashes.Take().Begin(1, off, normal, 0.45f * force, 6f, 0.07f, Flame, _dice.Randf());
+                _glows.Take().Begin(off + normal * 0.15f, Flame, 1.3f * force, 3.5f, 0.09f);
+                break;
+            case Surface.Field:
+                FlareField(at, normal);
+                return;
+        }
+
+        if (!Kinetic(gun) && surface != Surface.Field)
+        {
+            var tint = side == MarkSide.Theirs ? Theirs : Ours;
+            _flashes.Take().Begin(2, off, normal, 0.7f * force, 5f, 0.20f, tint, _dice.Randf());
+            _flashes.Take().Begin(1, off, normal, 0.5f * force, 5f, 0.08f, tint, _dice.Randf());
+            _glows.Take().Begin(off + normal * 0.2f, tint, 2.6f * force, 5f, 0.30f);
+            Spray(Presets.Molten, off, normal);
+            Spray(Presets.Scorched, off, Vector3.Up);
+        }
+
+        if (surface is not (Surface.Body or Surface.Armour or Surface.Field))
+            _stains.Add(surface switch { Surface.Glass => Stains.Kind.Crack, Surface.Dirt => Stains.Kind.Scuff, _ => Kinetic(gun) ? Stains.Kind.Pock : Stains.Kind.Burn }, at, normal, 0.16f * force, _dice);
+
+        Sound?.PlayAt(surface switch
+        {
+            Surface.Concrete => Cue.HitConcrete, Surface.Metal => Cue.HitMetal, Surface.Dirt => Cue.HitDirt, Surface.Glass => Cue.HitGlass,
+            Surface.Body => Cue.HitBody, Surface.Armour => Cue.HitArmour, _ => Cue.HitWood,
+        }, at);
+        if (Kinetic(gun) && surface is Surface.Metal or Surface.Concrete && _dice.Randf() < 0.22f) Sound?.PlayAt(Cue.Ricochet, at);
+        if (surface is Surface.Body or Surface.Armour && gun is Gun.Marksman or Gun.EnergyRifle) Punch(0.05f);
+    }
+
+    /// <summary>A pane goes. Centre and size are of the glass; push is the way it was hit.</summary>
+    public void BreakGlass(Vector3 centre, Vector3 normal, float width, float height, Vector3 push)
+    {
+        var way = (push.Normalized() + Vector3.Up * 0.15f).Normalized();
+        Spray(Presets.GlassShards with { Scatter = Math.Min(width, height) * 0.4f, Count = width * height > 1.5f ? 90 : 60 }, centre, way);
+        Spray(Presets.GlassShards with { Scatter = Math.Min(width, height) * 0.4f, Count = 30, Speed = new Vector2(0.3f, 1.6f) }, centre, -way);
+        Spray(Presets.GlassGlitter with { Scatter = Math.Min(width, height) * 0.4f }, centre, way);
+        Sound?.PlayAt(Cue.GlassBreak, centre);
+        Jolt(0.05f);
+    }
+
+    /// <summary>An energy fence takes a hit, or somebody touches it.</summary>
+    public void FlareField(Vector3 at, Vector3 normal)
+    {
+        _flares.Take().Begin(at, normal == Vector3.Zero ? Vector3.Back : normal, 2.6f, new Color(0.35f, 0.75f, 1f));
+        _glows.Take().Begin(at + normal * 0.3f, new Color(0.35f, 0.75f, 1f), 1.8f, 5f, 0.35f);
+        Sound?.PlayAt(Cue.HitField, at);
+    }
+
+    // ---- grenades ------------------------------------------------------------------------------------------------------------
+
+    /// <summary>A thrown grenade from the hand to the ground and its explosion. Done at the bang.</summary>
+    public async Task Grenade(Vector3 from, Vector3 to, float blast)
+    {
+        var ball = new MeshInstance3D
+        {
+            Mesh = new SphereMesh { Radius = 0.045f, Height = 0.11f, RadialSegments = 12, Rings = 6 },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.12f, 0.14f, 0.13f), Metallic = 0.6f, Roughness = 0.4f, EmissionEnabled = true, Emission = new Color(1f, 0.25f, 0.1f), EmissionEnergyMultiplier = 0.4f },
+        };
+        AddChild(ball);
+        Sound?.PlayAt(Cue.GrenadeThrow, from);
+        var air = Lob.Seconds(from, to);
+        const int steps = 60;
+        for (var i = 0; i <= steps; i++)
+        {
+            var t = i / (float)steps;
+            After(air * t, () =>
+            {
+                if (!IsInstanceValid(ball)) return;
+                ball.GlobalPosition = Lob.At(from, to, t) + Vector3.Up * 0.05f;
+                ball.Rotation = new Vector3(t * 14f, t * 9f, 0f);
+            });
+        }
+        await Until(air + 0.12f);
+        if (IsInstanceValid(ball)) ball.QueueFree();
+        await Explode(to, blast);
+    }
+
+    /// <summary>A bang on the ground. The blast is the radius that hurts. Done at the flash.</summary>
+    public Task Explode(Vector3 at, float blast)
+    {
+        var size = Mathf.Clamp(blast / 3.5f, 0.4f, 2f);
+        var up = Vector3.Up;
+        var low = at + up * 0.25f;
+        var ground = Ground(at, 0f);
+        Sound?.PlayAt(Cue.Grenade, at);
+
+        _flashes.Take().Begin(2, low + up * 0.5f, up, 4.0f * size, 5f, 0.13f, new Color(1f, 0.72f, 0.40f), _dice.Randf());
+        _flashes.Take().Begin(1, low + up * 0.3f, up, 3.0f * size, 6f, 0.08f, new Color(1f, 0.78f, 0.50f), _dice.Randf());
+        _glows.Take().Begin(at + up * 1.4f, new Color(1f, 0.62f, 0.30f), 16f * size, 16f * size, 0.55f, 2.4f, shadows: true);
+
+        Presets.Blast(size, (spray, way) => Spray(spray, low, way, ground: ground));
+        _stains.Add(Stains.Kind.Scorch, at, up, blast * 1.15f, _dice);
+        Jolt(0.55f * size);
+        Punch(0.045f);
+        return Until(0.05f);
+    }
+
+    // ---- small and lasting things --------------------------------------------------------------------------------------------
+
+    /// <summary>A wisp from a hot barrel that stays with it. Heat from 0 to 1.</summary>
+    public void BarrelSmoke(Node3D barrel, float heat = 1f)
+    {
+        var burst = _bursts.Take();
+        burst.Begin(Presets.Wisp with { Thick = Presets.Wisp.Thick * Mathf.Clamp(heat, 0.2f, 1f), Births = 1.6f }, barrel.GlobalPosition, Vector3.Up, -1000f, _dice.Randf() * 100f, null, Wind);
+        burst.Follow = barrel;
+    }
+
+    private void Wisp(Vector3 at, float amount) => Spray(Presets.Wisp with { Thick = Presets.Wisp.Thick * Mathf.Clamp(amount, 0.3f, 1.2f) }, at, Vector3.Up);
+
+    /// <summary>A little dust from the ground: a boot, a fall, somebody landing.</summary>
+    public void Dust(Vector3 at, float amount = 1f)
+        => Spray(Presets.StepDust with { Size = Presets.StepDust.Size * (0.6f + 0.5f * amount), Thick = Presets.StepDust.Thick * Math.Min(1.4f, amount) }, at + Vector3.Up * 0.05f, Vector3.Up);
+
+    /// <summary>The ring of dust under an arriving drop ship. Done when it dies down.</summary>
+    public Task DropShipDust(Vector3 at, float seconds = 6f)
+    {
+        var ground = Ground(at, 0f);
+        for (var i = 0; i < 3; i++)
+        {
+            var wave = i;
+            After(seconds * wave / 3f, () =>
+            {
+                Spray(Presets.Downwash with { Births = seconds * 0.4f }, at + Vector3.Up * 0.3f, Vector3.Up, ground: ground);
+                Spray(Presets.DownwashGrit with { Births = seconds * 0.4f }, at + Vector3.Up * 0.1f, Vector3.Up, ground: ground);
+                Jolt(0.18f);
+            });
+        }
+        return Until(seconds);
+    }
+
+    /// <summary>A red lamp turning over an alarm panel, for as long as it is on.</summary>
+    public void SetAlarm(string id, Vector3 at, bool on)
+    {
+        if (!on)
+        {
+            if (_alarms.Remove(id, out var old)) old.QueueFree();
+            return;
+        }
+        if (!_alarms.TryGetValue(id, out var alarm)) { _alarms[id] = alarm = new Alarm(); AddChild(alarm); }
+        alarm.GlobalPosition = at;
+    }
+
+    /// <summary>The light of the data core: a slow pulse and motes rising. Off when it has been taken.</summary>
+    public void SetCore(string id, Vector3 at, bool on)
+    {
+        if (!on)
+        {
+            if (_cores.Remove(id, out var old)) old.QueueFree();
+            return;
+        }
+        if (!_cores.TryGetValue(id, out var core)) { _cores[id] = core = new Core(_noise); AddChild(core); }
+        core.Place(at);
+    }
+
+    // ---- workings ------------------------------------------------------------------------------------------------------------
+
+    private void Spray(Spray spray, Vector3 at, Vector3 ahead, Color? tint = null, float? ground = null)
+        => _bursts.Take().Begin(spray, at, ahead, ground ?? Ground(at, 2.5f), _dice.Randf() * 100f, tint, spray.Stuff == Stuff.Puff ? Wind : Vector3.Zero);
+
+    /// <summary>Small things are drawn larger the further off the viewer is, so a hit still reads from the height the game is played at.</summary>
+    private float Legible(Vector3 at)
+        => GetViewport().GetCamera3D() is { } camera ? Mathf.Lerp(1f, 1.9f, Mathf.SmoothStep(8f, 40f, camera.GlobalPosition.DistanceTo(at))) : 1f;
+
+    /// <summary>The ground under a place, or some way below it when nobody has said.</summary>
+    private float Ground(Vector3 at, float below) => GroundAt?.Invoke(at.X, at.Z) ?? at.Y - below;
+
+    private void After(float seconds, Action what)
+    {
+        if (seconds <= 0f) what();
+        else _due.Add((_now + seconds, what));
+    }
+
+    private TaskCompletionSource Wait()
+    {
+        var wait = new TaskCompletionSource();
+        _waiting.Add(wait);
+        return wait;
+    }
+
+    private void Done(TaskCompletionSource wait)
+    {
+        _waiting.Remove(wait);
+        wait.TrySetResult();
+    }
+
+    private Task Until(float seconds)
+    {
+        var wait = Wait();
+        After(seconds, () => Done(wait));
+        return wait.Task;
+    }
+
+    private static float Wobble(float t, float phase) => Mathf.Sin(t * 37f + phase) * 0.6f + Mathf.Sin(t * 61f + phase * 2.1f) * 0.4f;
+}

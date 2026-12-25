@@ -1,0 +1,410 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace Hexcom.Game.Interface;
+
+/// <summary>
+/// The battle interface. Give it states, listen to its events; it knows no rules and keeps no count of its own.
+/// </summary>
+/// <remarks>
+/// Add one to the scene, set <see cref="Locate"/>, call <see cref="Show"/> whenever something changed. It takes only the keys and
+/// clicks it uses, before anybody else sees them, and leaves the rest: W A S D, Q, E, F, Home, Shift, the wheel and
+/// both drags are the camera's, a click on the ground is the battle's, and so is a short right-click with nothing selected.
+/// </remarks>
+public partial class BattleHud : CanvasLayer
+{
+    // ---- What the player asked for. All of them are raised by mouse and keyboard alike.
+
+    /// <summary>An action was picked from the bar, by <see cref="ActionView.Id"/>. Answer by showing a state with it selected, or do it at once.</summary>
+    public event Action<string>? ActionChosen;
+
+    /// <summary>Space or Enter outside a reaction, when something is selected, aimed at or previewed: do it.</summary>
+    public event Action? Confirmed;
+
+    /// <summary>Esc or a right-click that was not a drag, with something selected: go back to moving.</summary>
+    public event Action? Cancelled;
+
+    /// <summary>Backspace or the button. Ignored for the first third of a second of a turn, so that a second press meant for the last one does not end it.</summary>
+    public event Action? EndTurnPressed;
+
+    /// <summary>Tab (+1) or Shift+Tab (-1), also the arrows on the target panel.</summary>
+    public event Action<int>? NextTarget;
+
+    /// <summary>A figure, a tag or a portrait was clicked, by unit id; ours or theirs.</summary>
+    public event Action<string>? UnitClicked;
+
+    /// <summary>The cursor came on to a tag or a portrait, or left it (null), so the figure can be lit.</summary>
+    public event Action<string?>? UnitHovered;
+
+    /// <summary>The answer to a reaction by <see cref="ReactionOption.Id"/>; null is "hold fire".</summary>
+    public event Action<string?>? ReactionAnswered;
+
+    /// <summary>The cursor is on an option (null: on none), so the battle can show the mover there.</summary>
+    public event Action<string?>? ReactionPointedAt;
+
+    public event Action? BriefingAccepted;
+    public event Action? RetryPressed;
+    public event Action? QuitPressed;
+
+    /// <summary>The pause menu opened (true) or closed; hold the battle's own clock while it is.</summary>
+    public event Action<bool>? Paused;
+
+    /// <summary>An option was changed on the options page. The interface has already taken the new value into <see cref="Options"/>.</summary>
+    public event Action<string, float>? OptionChanged;
+
+    // ---- What the battle says.
+
+    /// <summary>Where the top of a unit's head is now, by id, asked every frame so tags follow figures as they walk. Null falls back on the record.</summary>
+    public Func<string, Vector3?>? Locate { get; set; }
+
+    /// <summary>The lines of the options page. Empty leaves the page out of the menu.</summary>
+    public IReadOnlyList<OptionView> Options { get => _options; set { _options = value; _pause.Dirty(); } }
+
+    /// <summary>True when the cursor is on the interface, so the battle should not light the ground under it.</summary>
+    public bool CursorOnInterface { get; private set; }
+
+    /// <summary>True while a page (briefing, pause, debrief) covers the battle.</summary>
+    public bool PageOpen => Page is not null;
+
+    /// <summary>Ctrl is held: everything known is put into words.</summary>
+    public bool More { get; private set; }
+
+    /// <summary>The cursor in units of the layout.</summary>
+    public Vector2 Cursor { get; private set; }
+
+    /// <summary>The screen in units of the layout: 900 high, or 1600 wide, whichever is the tighter.</summary>
+    public Vector2 Screen => GetViewport().GetVisibleRect().Size;
+
+    /// <summary>
+    /// The middle of the screen that no panel covers, in the units of Camera3D.UnprojectPosition. Keep what the player must see in
+    /// it: during a reaction, the man who moves and the places he will be.
+    /// </summary>
+    public Rect2 FreeArea
+    {
+        get
+        {
+            var screen = Screen;
+            var floor = screen.Y - 20f;
+            foreach (var part in _parts)
+                if (part is SoldierPanel or ActionBar or EndTurnButton or ReactionPanel && part.Wanted && part.Home.Size.Y > 0)
+                    floor = Mathf.Min(floor, part.Home.Position.Y);
+            var right = _target.Wanted ? _target.Home.Position.X : screen.X;
+            return new Rect2(0, 118, right, Mathf.Max(floor - 118, 100));
+        }
+    }
+
+    /// <summary>The reaction the cursor is on, for the map to light the same one.</summary>
+    public string? ReactionHot { get; private set; }
+
+    public HudState State { get; private set; } = new();
+
+    private IReadOnlyList<OptionView> _options = Array.Empty<OptionView>();
+    private readonly TagLayer _tags = new();
+    private readonly SoldierPanel _soldier = new();
+    private readonly ActionBar _bar = new();
+    private readonly EndTurnButton _end = new();
+    private readonly TurnStrip _strip = new();
+    private readonly MissionLine _mission = new();
+    private readonly LogPanel _log = new();
+    private readonly TargetPanel _target = new();
+    private readonly ReactionPanel _reaction = new();
+    private readonly HexTip _tip = new();
+    private readonly BannerPart _banner = new();
+    private readonly BriefingScreen _briefing = new();
+    private readonly DebriefScreen _debrief = new();
+    private readonly PauseScreen _pause = new();
+    private readonly List<HudPart> _parts = new();
+    private double _sinceTurn;
+    private Vector2? _rightAt;
+    private string? _hovered;
+
+    public BattleHud()
+    {
+        Layer = 10;
+        // From the back to the front.
+        _parts.AddRange(new HudPart[] { _tags, _mission, _strip, _log, _soldier, _bar, _end, _target, _reaction, _banner, _tip, _briefing, _debrief, _pause });
+        foreach (var part in _parts)
+        {
+            part.Hud = this;
+            AddChild(part);
+        }
+        _tags.Wanted = _banner.Wanted = true;
+        ProcessMode = ProcessModeEnum.Always;
+    }
+
+    private HudScreen? Page => _pause.Wanted ? _pause : _debrief.Wanted ? _debrief : _briefing.Wanted ? _briefing : null;
+
+    /// <summary>Show this now. Cheap to call whenever something changed, and once per frame does no harm.</summary>
+    public void Show(HudState state)
+    {
+        if (state.Phase != State.Phase || state.Soldier?.Id != State.Soldier?.Id)
+        {
+            var turn = state.Phase == HudPhase.Reaction || State.Phase is HudPhase.Others or HudPhase.Reaction || state.Soldier?.Id != State.Soldier?.Id;
+            if (turn) _sinceTurn = 0;
+        }
+        State = state;
+        foreach (var part in _parts) if (part is not HudScreen) part.Take(state);
+        if (state.Phase != HudPhase.Reaction) ReactionHot = null;
+    }
+
+    public void Announce(Banner banner) => _banner.Say(banner);
+
+    /// <summary>Words that rise from a place and fade: "-34", "Miss".</summary>
+    public void Pop(Vector3 at, string text, PopKind kind) => _tags.Pop(at, text, kind);
+
+    public void AddLog(LogLine line) => _log.Add(line);
+
+    public void OpenBriefing(BriefingView view) { _briefing.View = view; _briefing.Open(); }
+
+    public void CloseBriefing() => _briefing.Close();
+
+    public void OpenDebrief(DebriefView view) { _debrief.View = view; _debrief.Open(); }
+
+    public void CloseDebrief() => _debrief.Close();
+
+    public void OpenPause() { _pause.Reset(); _pause.Open(); Paused?.Invoke(true); }
+
+    /// <summary>The pause menu at one of its pages: "options" or "controls".</summary>
+    public void OpenPause(string page) { OpenPause(); _pause.Goto(page); }
+
+    public void ClosePause() { _pause.Close(); Paused?.Invoke(false); }
+
+    /// <summary>Drop every banner and rising number still waiting or showing, for a restart.</summary>
+    public void ClearFeedback() { _banner.Clear(); _tags.Clear(); }
+
+    public void ToggleLog() => _log.Toggle();
+
+    /// <summary>End every slide at once, for a picture.</summary>
+    public void Settle() { foreach (var part in _parts) part.Settle(); }
+
+    /// <summary>For demonstrations and pictures: put the cursor somewhere without a hand on the mouse.</summary>
+    public void PointAt(Vector2 at) { _pinned = true; Cursor = at; Hover(); }
+
+    /// <summary>The middle of a clickable place by its name, such as an action's id, for demonstrations and tests.</summary>
+    public Vector2 PlaceOf(string id)
+    {
+        for (var i = _parts.Count - 1; i >= 0; i--)
+            if (_parts[i].Wanted) foreach (var zone in _parts[i].Zones) if (zone.Id == id) return _parts[i].Position + zone.At.GetCenter();
+        return new Vector2(-1, -1);
+    }
+
+    public void HoldMore(bool on) => More = on;
+
+    private bool _pinned;
+
+    // ---- For the parts.
+
+    /// <summary>Where the panels are, for the tags to keep clear of.</summary>
+    internal IEnumerable<Rect2> Furniture()
+    {
+        foreach (var part in _parts)
+            if (part is SoldierPanel or ActionBar or EndTurnButton or TargetPanel or ReactionPanel or TurnStrip or MissionLine && part.Wanted && part.Home.Size.X > 0)
+                // The soldier's panel carries his marks above it.
+                yield return part is SoldierPanel ? part.Home.GrowIndividual(4, 34, 4, 4) : part.Home.Grow(4);
+    }
+
+    internal void RaiseAction(string id) { if (State.Phase == HudPhase.Orders) ActionChosen?.Invoke(id); }
+
+    internal void Refuse(string id)
+    {
+        // The reason is already in the line above the bar; the click makes sure it has been seen.
+        foreach (var action in State.Actions)
+            if (action.Id == id && action.Refusal is { } why) AddLog(new LogLine($"{action.Name}: {why}", LogKind.Warning));
+    }
+
+    internal void RaiseConfirm() { if (State.Phase == HudPhase.Orders) Confirmed?.Invoke(); }
+    internal void RaiseEndTurn() { if (State.Phase == HudPhase.Orders && _sinceTurn > 0.3) { _sinceTurn = 0; EndTurnPressed?.Invoke(); } }
+    internal void RaiseNext(int way) => NextTarget?.Invoke(way);
+    internal void RaiseClick(string id) => UnitClicked?.Invoke(id);
+
+    internal void RaiseReaction(string? id)
+    {
+        // The same guard: the prompt can come up under a key that was meant for something else.
+        if (State.Phase == HudPhase.Reaction && _sinceTurn > 0.3) { _sinceTurn = 0; ReactionAnswered?.Invoke(id); }
+    }
+
+    internal void RaiseBriefingAccepted() { _briefing.Close(); BriefingAccepted?.Invoke(); }
+    internal void RaiseRetry() { if (_pause.Wanted) ClosePause(); _debrief.Close(); RetryPressed?.Invoke(); }
+    internal void RaiseQuit() => QuitPressed?.Invoke();
+
+    internal void RaiseOption(string id, float value)
+    {
+        var changed = new List<OptionView>(_options);
+        for (var i = 0; i < changed.Count; i++) if (changed[i].Id == id) changed[i] = changed[i] with { Value = value };
+        _options = changed;
+        OptionChanged?.Invoke(id, value);
+    }
+
+    // ---- Input. All in one place, so that nothing on the screen takes a click it has no use for.
+
+    public override void _Process(double delta)
+    {
+        _sinceTurn += delta;
+        if (!_pinned) Cursor = GetViewport().GetMousePosition();
+        Hover();
+    }
+
+    private (HudPart Part, HudZone? Zone)? Under(Vector2 at)
+    {
+        if (Page is { } page) return (page, page.ZoneAt(at));
+        for (var i = _parts.Count - 1; i >= 0; i--)
+        {
+            var part = _parts[i];
+            if (part is HudScreen) continue;
+            if (part.ZoneAt(at) is { } zone) return (part, zone);
+            if (part.Covers(at)) return (part, null);
+        }
+        return null;
+    }
+
+    private void Hover()
+    {
+        var under = Under(Cursor);
+        foreach (var part in _parts) part.SetHot(under is { } u && u.Part == part ? u.Zone?.Id : null);
+        CursorOnInterface = under is { } on && (on.Part != _tags || on.Zone?.Click is null);
+        var unit = under is { } v && v.Part is TagLayer or TurnStrip ? under?.Zone?.Id : null;
+        if (unit != _hovered) UnitHovered?.Invoke(_hovered = unit);
+        var react = under is { } w && w.Part == _reaction ? w.Zone?.Id : null;
+        if (react != ReactionHot) ReactionPointedAt?.Invoke(ReactionHot = react);
+    }
+
+    public override void _Input(InputEvent @event)
+    {
+        switch (@event)
+        {
+            case InputEventMouseMotion motion:
+                if (!_pinned) Cursor = motion.Position;
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left } button:
+                OnLeft(button);
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Right } button:
+                OnRight(button);
+                break;
+            case InputEventMouseButton when PageOpen:
+                Used();
+                break;
+            case InputEventKey key:
+                OnKey(key);
+                break;
+        }
+    }
+
+    private void Used() => GetViewport().SetInputAsHandled();
+
+    private void OnLeft(InputEventMouseButton button)
+    {
+        if (!_pinned) Cursor = button.Position;
+        if (Under(Cursor) is not { } under) return;
+        // A bare marker on the map says something and wants nothing: the click is for the ground behind it.
+        if (!under.Part.Solid && under.Zone?.Click is null) return;
+        if (button.Pressed) under.Zone?.Click?.Invoke();
+        Used();
+    }
+
+    private void OnRight(InputEventMouseButton button)
+    {
+        if (PageOpen) { Used(); return; }
+        if (button.Pressed) { _rightAt = button.Position; return; }
+        var click = _rightAt is { } from && from.DistanceTo(button.Position) < 6f;
+        _rightAt = null;
+        if (click && State.Phase == HudPhase.Orders && Backable) Cancelled?.Invoke();
+        // Never marked as used: the camera has to see the button come up again.
+    }
+
+    /// <summary>Something is chosen that can be backed out of.</summary>
+    public bool Backable
+    {
+        get
+        {
+            if (State.Target is not null) return true;
+            if (State.Selected is not { } id) return false;
+            foreach (var action in State.Actions) if (action.Id == id) return action.Kind != ActionKind.Move;
+            return true;
+        }
+    }
+
+    private void OnKey(InputEventKey e)
+    {
+        var key = e.Keycode != Key.None ? e.Keycode : e.PhysicalKeycode;
+        if (key == Key.Ctrl) { More = e.Pressed; return; }
+        if (!e.Pressed || e.CtrlPressed || e.AltPressed || e.MetaPressed) return;
+
+        if (Page is { } page)
+        {
+            // Sliders and lists repeat while a key is held; buttons do not.
+            if (e.Echo && key is not (Key.Left or Key.Right or Key.Up or Key.Down)) { Used(); return; }
+            if (page.Key(key) || key != Key.F11) Used();
+            return;
+        }
+        if (e.Echo) return;
+
+        if (key == Key.L) { ToggleLog(); Used(); return; }
+
+        if (State.Phase == HudPhase.Reaction && State.Reaction is { } reaction)
+        {
+            if (Digit(key) is { } n)
+            {
+                if (n <= reaction.Options.Count) { if (reaction.Options[n - 1].Refusal is null) RaiseReaction(reaction.Options[n - 1].Id); }
+                else if (n == reaction.Options.Count + 1) RaiseReaction(null);
+                Used();
+            }
+            else if (key is Key.Space or Key.Enter or Key.KpEnter)
+            {
+                string? suggested = null;
+                foreach (var option in reaction.Options) if (option.Suggested) { suggested = option.Id; break; }
+                RaiseReaction(suggested);
+                Used();
+            }
+            else if (key == Key.Escape) { RaiseReaction(null); Used(); }
+            return;
+        }
+
+        switch (key)
+        {
+            case Key.Escape:
+                if (State.Phase == HudPhase.Orders && Backable) Cancelled?.Invoke(); else OpenPause();
+                Used();
+                return;
+        }
+        if (State.Phase != HudPhase.Orders) return;
+
+        switch (key)
+        {
+            case Key.Space or Key.Enter or Key.KpEnter:
+                if (State.Selected is not null || State.Target is not null || State.Preview is not null) { RaiseConfirm(); Used(); }
+                break;
+            case Key.Backspace: RaiseEndTurn(); Used(); break;
+            case Key.Tab: RaiseNext(e.ShiftPressed ? -1 : 1); Used(); break;
+            case Key.R: Pick(ActionKind.Reload, ActionKind.Cool); break;
+            case Key.G: Pick(ActionKind.Grenade); break;
+            case Key.C: Pick(ActionKind.Crouch, ActionKind.Stand); break;
+            case Key.V: Pick(ActionKind.Overwatch); break;
+            case Key.B: Pick(ActionKind.Ambush); break;
+            case Key.X: Pick(ActionKind.TakeCore, ActionKind.Use, ActionKind.Door, ActionKind.Leave); break;
+            default:
+                if (Digit(key) is { } slot && slot <= State.Actions.Count) { Choose(State.Actions[slot - 1]); Used(); }
+                break;
+        }
+    }
+
+    private static int? Digit(Key key) => key switch
+    {
+        >= Key.Key1 and <= Key.Key9 => (int)(key - Key.Key1) + 1,
+        >= Key.Kp1 and <= Key.Kp9 => (int)(key - Key.Kp1) + 1,
+        _ => null,
+    };
+
+    private void Pick(params ActionKind[] kinds)
+    {
+        foreach (var kind in kinds)
+            foreach (var action in State.Actions)
+                if (action.Kind == kind) { Choose(action); Used(); return; }
+    }
+
+    private void Choose(ActionView action)
+    {
+        if (action.Refusal is null) RaiseAction(action.Id); else Refuse(action.Id);
+    }
+}
