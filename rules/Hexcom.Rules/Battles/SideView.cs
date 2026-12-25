@@ -45,8 +45,11 @@ public sealed partial class SideView
 
     public int Clock => _battle.Clock;
 
-    /// <summary>The ground with the hexes on it: what can be stood on, where doors stand open.</summary>
-    public Field Field => _battle.Field;
+    /// <summary>
+    /// The ground with the hexes on it, as this side knows it: a door somebody else has moved stands here as this side last knew it, until one
+    /// of its own sees or hears otherwise. Everything the view works out is worked out on this.
+    /// </summary>
+    public Field Field => _battle.FieldOf(Side);
 
     public RuleBook Rules => _battle.Rules;
 
@@ -151,7 +154,7 @@ public sealed partial class SideView
     /// </summary>
     public ShotPlan? ShotFrom(Soldier soldier, Hex hex, Stance stance, int target, FireMode mode)
         => ContactsOf(soldier.Id).FirstOrDefault(c => c.Subject == target) is { } c
-            ? _battle.Shot(soldier, hex, stance, _battle.Everyone[target], c.Place, c.Stance, mode)
+            ? _battle.Shot(Field, soldier, hex, stance, _battle.Everyone[target], c.Place, c.Stance, mode)
             : null;
 
     private Soldier Ours(int id)

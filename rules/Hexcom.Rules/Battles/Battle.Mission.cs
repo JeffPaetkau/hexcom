@@ -22,7 +22,7 @@ public sealed partial class Battle
     public MissionState Mission => new(
         _core, _core == CoreState.Carried ? Carrier!.Hex : _coreAt, Carrier?.Id, _exits, _alarm, _reliefRound, _reliefHere, _verdict,
         new MissionStatistics(Round, Squad.Count(s => s.Left), Squad.Count(s => s.Down), _everyone.Count(s => s.Side == Side.Hostile && s.Down),
-            Squad.Sum(s => s.Record.Shots), Squad.Sum(s => s.Record.Hits), _firstShot, _firstSpotted, _alarmRound));
+            Squad.Sum(s => s.Record.Shots), Squad.Sum(s => s.Record.Hits), _firstShot, _firstSpotted, _alarmRound), _powerCut);
 
     private IEnumerable<Soldier> Squad => _everyone.Where(s => s.Side == Side.Player);
 
@@ -64,9 +64,17 @@ public sealed partial class Battle
             if (placeId is not null) return (_core is CoreState.Carried or CoreState.Out ? "It has been taken" : "Too far away", 0, null);
         }
 
+        var generator = Site.Places.FirstOrDefault(p => p.Kind == PlaceKind.Power && (placeId is null || p.Id == placeId) && p.At.DistanceTo(feet) <= reach);
+        if (generator is not null)
+        {
+            if (_powerCut) return ("The power is already off", 0, null);
+            return soldier.Side == Side.Player ? (null, Rules.Prices.CutPower, s => CutPower(generator, s)) : ("Best left running", 0, null);
+        }
+
         var panel = Site.Places.Where(p => p.Kind == PlaceKind.Alarm && (placeId is null || p.Id == placeId))
             .OrderBy(p => p.At.DistanceTo(feet)).FirstOrDefault();
         if (panel is null || panel.At.DistanceTo(feet) > reach) return (placeId is null ? "Nothing to use here" : "Too far away", 0, null);
+        if (_powerCut) return ("There is no power", 0, null);
         if (_cut.Contains(panel.Id)) return ("The panel is dead", 0, null);
         if (soldier.Side == Side.Player) return (null, Rules.Prices.CutAlarm, s => CutAlarm(panel, s));
         if (_alarm) return ("The alarm is already going", 0, null);

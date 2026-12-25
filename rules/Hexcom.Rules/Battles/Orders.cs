@@ -51,7 +51,7 @@ public sealed record ThrowOrder(Hex At) : Order;
 /// <summary>Open or shut a door within reach. A locked one is kicked in, loudly, by anybody without the keys.</summary>
 public sealed record DoorOrder(string DoorId) : Order;
 
-/// <summary>Use the thing in reach: take the core, raise the alarm at a panel (hostile) or cut it (player). Null picks the nearest.</summary>
+/// <summary>Use the thing in reach: take the core, throw the generator switch, cut an alarm panel (the squad), or raise the alarm at one (hostile). Null picks the nearest.</summary>
 public sealed record UseOrder(string? PlaceId = null) : Order;
 
 /// <summary>Tell the others what he knows about somebody, or about everybody he knows of.</summary>
