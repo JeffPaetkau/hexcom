@@ -12,13 +12,13 @@ public sealed record MindModel
     /// <summary>Slower to act, quicker to lose the thread, worse shots, and each team fights its own fight.</summary>
     public static readonly MindModel Easy = new()
     {
-        Mistake = 4.5, HesitateChance = 0.5, KitRounds = 2, FlankShare = 0, SearchRounds = 4, PoorShot = 0.24, Marksmanship = -4, CutOffAfter = 6, Leaderless = 6, TrapRounds = 1,
+        Mistake = 4.5, HesitateChance = 0.5, KitRounds = 3, FlankShare = 0, SearchRounds = 4, PoorShot = 0.24, Marksmanship = -4, CutOffAfter = 6, Leaderless = 6, TrapRounds = 1,
     };
 
     /// <summary>Few mistakes, better shots, and a team that uses yours against you. No more cautious than the others: a careful enemy is a kind one.</summary>
     public static readonly MindModel Hard = new()
     {
-        Mistake = 1.0, HesitateChance = 0.1, KitRounds = 0, PoorShot = 0.15, Marksmanship = 4, CutOffAfter = 2, Leaderless = 2,
+        Mistake = 1.0, HesitateChance = 0.1, KitRounds = 1, PoorShot = 0.15, Marksmanship = 4, CutOffAfter = 2, Leaderless = 2,
     };
 
     /// <summary>Points of Aim these people have over what the roster gives them. The roster applies it: see <see cref="OutpostRoster.Build"/>.</summary>
@@ -49,6 +49,12 @@ public sealed record MindModel
     /// <summary>Rounds he looks at a thing before he either goes over or forgets it.</summary>
     public int LookRounds { get; init; } = 2;
 
+    /// <summary>
+    /// How sure somebody who has gone looking has to be before he tells the others. Below the rung at which he starts, because by the time it
+    /// is his turn the shape has faded a little, and nobody should be left searching by himself without a word to anyone.
+    /// </summary>
+    public double WorthTelling { get; init; } = 38;
+
     /// <summary>How sure he has to be before he will leave his post to look.</summary>
     public double GoAndLookAt { get; init; } = 42;
 
@@ -70,7 +76,7 @@ public sealed record MindModel
     public double AlarmRun { get; init; } = 24;
 
     /// <summary>Rounds the off-duty people need to find their boots.</summary>
-    public int KitRounds { get; init; } = 1;
+    public int KitRounds { get; init; } = 2;
 
     // ---- fighting ----
 

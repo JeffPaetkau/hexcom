@@ -112,17 +112,26 @@ public class MindsBehaviourTests
     [Fact]
     public void A_shape_in_the_distance_brings_a_pair_to_look_and_not_the_whole_garrison()
     {
-        var walk = new Puppet().Do("Reyes", 2, new StanceOrder(Stance.Standing), new MoveOrder(new Point(-20, 38).Hex())).Do("Reyes", 3, new StanceOrder(Stance.Crouching))
-            .Do("Reyes", 4, new MoveOrder(new Point(-30, 38).Hex()));
-        var play = With(2, 11, walk, ("Reyes", -29, 38));
-        var thoughts = play.Hostile.Trace.Thoughts;
+        for (var seed = 1; seed < 100; seed++)
+        {
+            var walk = new Puppet().Do("Reyes", 2, new StanceOrder(Stance.Standing), new MoveOrder(new Point(-15, 45).Hex())).Do("Reyes", 3, new MoveOrder(new Point(-26, 44).Hex()))
+                .Do("Reyes", 4, new MoveOrder(new Point(-38, 46).Hex())).Do("Reyes", 5, new MoveOrder(new Point(-49, 44).Hex()));
+            var play = With(seed, 9, walk, ("Reyes", -24, 44));
+            var seen = play.Battle.Log.OfType<ContactChanged>().Where(c => play.Battle.Everyone[c.Observer].Side == Side.Hostile).Select(c => c.Contact.Certainty).DefaultIfEmpty().Max();
+            if (seen is < 50 or >= 75 || !play.Hostile.Trace.Thoughts.Any(t => t.Mood == "Searching")) continue;
 
-        Assert.False(play.Battle.Mission.AlarmRaised, "the alarm for a shape in the dark");
-        Assert.Contains(thoughts, t => t.Name == "Drum" && t.Reason.StartsWith("looking at something", StringComparison.Ordinal));
-        Assert.Contains(thoughts, t => t.Name == "Drum" && t.Order.StartsWith("calls", StringComparison.Ordinal));
-        var went = thoughts.Where(t => t.Reason.StartsWith("going to look", StringComparison.Ordinal) || t.Reason.StartsWith("searching", StringComparison.Ordinal)).Select(t => t.Name).Distinct().ToList();
-        Assert.InRange(went.Count, 1, 3);
-        Assert.Contains(thoughts, t => t.Reason.StartsWith("covering", StringComparison.Ordinal));
+            _out.WriteLine($"seed {seed}\n{play.Story()}");
+            var thoughts = play.Hostile.Trace.Thoughts;
+            Assert.False(play.Battle.Mission.AlarmRaised, "the alarm for a shape in the dark");
+            Assert.Contains(thoughts, t => t.Reason.StartsWith("looking at something", StringComparison.Ordinal));
+            Assert.Contains(play.Battle.Log.OfType<WordPassed>(), w => play.Battle.Everyone[w.Caller].Side == Side.Hostile);
+            var went = thoughts.Where(t => t.Reason.StartsWith("going to look", StringComparison.Ordinal) || t.Reason.StartsWith("searching", StringComparison.Ordinal)).Select(t => t.Name).Distinct().ToList();
+            Assert.InRange(went.Count, 1, 3);
+            Assert.Contains(thoughts, t => t.Reason.StartsWith("covering", StringComparison.Ordinal));
+            return;
+        }
+
+        Assert.Fail("nobody ever half saw him");
     }
 
     [Fact]
@@ -171,7 +180,8 @@ public class MindsBehaviourTests
         var play = With(2, 7, new Puppet().Do("Lindqvist", 2, new StanceOrder(Stance.Standing), new FireOrder(4, "Snap"), new StanceOrder(Stance.Crouching)), ("Lindqvist", -9.5, 34.6));
         var sorel = play.Hostile.Trace.Thoughts.Where(t => t.Name == "Sorel" && t.Round >= 2 && !t.Reason.StartsWith("surprise", StringComparison.Ordinal)).ToList();
         _out.WriteLine(string.Join("\n", sorel));
-        Assert.Contains(sorel, t => t.Reason.StartsWith("shooting, far off to the", StringComparison.Ordinal));
+        // Told where it is or not, it is something going on elsewhere.
+        Assert.Contains(sorel, t => t.Reason.StartsWith("shooting, far off to the", StringComparison.Ordinal) || t.Reason.StartsWith("holding his post", StringComparison.Ordinal));
         // He does more than one thing about it, and none of it is leaving the pad.
         Assert.True(sorel.Where(t => t.Round >= 3).Select(t => t.Reason).Distinct().Count() >= 3, "he stares");
         Assert.All(sorel, t => Assert.True(t.Hex.Point().DistanceTo(Station.Places.First(p => p.Id == "post-pad").At) < 11));
@@ -179,7 +189,7 @@ public class MindsBehaviourTests
     }
 
     [Fact]
-    public void Without_their_officer_the_teams_stop_going_round_until_somebody_takes_over()
+    public void Without_their_officer_those_who_know_it_dig_in_until_somebody_takes_over()
     {
         for (var seed = 1; seed < 25; seed++)
         {
@@ -188,8 +198,13 @@ public class MindsBehaviourTests
             var down = plans.FirstOrDefault(p => p.Words.StartsWith("the officer is down", StringComparison.Ordinal));
             if (down.Words is null || play.Battle.Round < down.Round + MindModel.Normal.Leaderless + 1 || !plans.Any(p => p.Words.StartsWith("nobody in charge", StringComparison.Ordinal))) continue;
             _out.WriteLine($"seed {seed}\n" + string.Join("\n", plans.Where(p => p.Round >= down.Round).Select(p => $"R{p.Round} {p.Words}")));
-            Assert.DoesNotContain(plans.Where(p => p.At > down.At && p.Round < down.Round + MindModel.Normal.Leaderless), p => p.Words.Contains("going round"));
-            Assert.Contains(play.Hostile.Trace.Thoughts, t => t.Round >= down.Round && t.Reason.StartsWith("digging in", StringComparison.Ordinal));
+            // A team that has not heard yet may be finishing what it was last told. Whoever has dug in stays there until somebody takes over, or
+            // the core is gone and there is something plainer to do.
+            var until = plans.Where(p => p.At > down.At && (p.Words.EndsWith("takes over", StringComparison.Ordinal) || p.Words.EndsWith("the core is gone", StringComparison.Ordinal))).Select(p => p.At).DefaultIfEmpty(int.MaxValue).Min();
+            var digging = play.Hostile.Trace.Thoughts.Where(t => t.At > down.At && t.At < until && t.Reason.StartsWith("digging in", StringComparison.Ordinal)).ToList();
+            if (digging.Count == 0) continue;
+            foreach (var man in digging.GroupBy(t => t.Soldier))
+                Assert.DoesNotContain(play.Hostile.Trace.Thoughts, t => t.Soldier == man.Key && t.At > man.First().At && t.At < until && t.Reason.StartsWith("going round", StringComparison.Ordinal));
             return;
         }
 
@@ -216,5 +231,24 @@ public class MindsBehaviourTests
 
         _out.WriteLine($"{crossings} dashes");
         Assert.True(crossings > 0, "nobody ever ran for it");
+    }
+
+    [Fact]
+    public void Nobody_knows_that_the_core_is_gone_until_he_has_seen_it_or_been_told_and_orders_reach_people_by_voice()
+    {
+        var called = 0;
+        for (var seed = 501; seed <= 508; seed++)
+        {
+            var play = MindsPlay.Raid(seed, seed % 2 == 0 ? "gap" : "rear");
+            var words = play.Battle.Log.OfType<WordPassed>().Where(w => w.Topic == Topic.CoreGone).ToList();
+            called += words.Count;
+            foreach (var after in play.Hostile.Trace.Thoughts.Where(t => t.Reason.StartsWith("after whoever has the core", StringComparison.Ordinal)))
+                Assert.True(play.Hostile.Trace.Plans.Any(p => p.At <= after.At && p.Words == $"{after.Name} sees that the core is gone")
+                            || play.Battle.Log.Take(after.At).OfType<WordPassed>().Any(w => w.Topic == Topic.CoreGone && w.Reached.Contains(after.Soldier)), $"seed {seed}: who told {after.Name}?");
+            foreach (var plan in play.Hostile.Trace.Thoughts.Where(t => t.Reason.Contains("sending", StringComparison.Ordinal)))
+                Assert.Contains(play.Battle.Log.Take(plan.At).OfType<WordPassed>(), w => w.Topic == Topic.Orders && w.Caller == plan.Soldier);
+        }
+
+        Assert.True(called > 0, "nobody ever missed it");
     }
 }

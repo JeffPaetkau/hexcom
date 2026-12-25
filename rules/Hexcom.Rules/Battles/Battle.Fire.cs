@@ -233,6 +233,7 @@ public sealed partial class Battle
         victim.Held = null;
         Note(new WentDown(victim.Id, by?.Id), audience, at);
         _downedBy[victim.Id] = by?.Id;
+        MissAFriend(victim);
         foreach (var side in new[] { Side.Player, Side.Hostile })
             if (audience.Includes(side)) _fallKnown.Add((side, victim.Id));
 
