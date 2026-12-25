@@ -251,4 +251,62 @@ public class MindsBehaviourTests
 
         Assert.True(called > 0, "nobody ever missed it");
     }
+
+    [Fact]
+    public void Whoever_stays_with_the_core_stands_where_he_can_see_it()
+    {
+        var stand = new Field(Station).Nearest(Station.Places.First(p => p.Kind == PlaceKind.Objective).At)!.Value;
+        var stayed = 0;
+        foreach (var (seed, way) in new[] { (41, "pad"), (803, "gate"), (805, "gap"), (806, "rear") })
+        {
+            var play = MindsPlay.Raid(seed, way);
+            // The doors as they were left, since a man in the next room can see it through an open one.
+            var field = play.Battle.View(Side.Hostile).Field;
+            var held = play.Hostile.Trace.Thoughts.Where(t => t.Reason.StartsWith("staying with the core", StringComparison.Ordinal) && t.Order.StartsWith("holds", StringComparison.Ordinal)).ToList();
+            stayed += held.Count;
+            // Somebody new to the job may need a turn to get there.
+            foreach (var man in held.GroupBy(t => t.Soldier))
+                Assert.True(man.Skip(1).All(t => field.Exposure(t.Hex, Stance.Standing, stand, Stance.Standing) > 0.2), $"seed {seed}: {man.First().Name} guards a wall");
+        }
+
+        Assert.True(stayed > 0, "nobody ever stayed with it");
+    }
+
+    [Fact]
+    public void Smoke_is_thrown_to_hide_somebody_and_those_who_face_it_watch_its_edges()
+    {
+        int theirs = 0, ours = 0, edges = 0;
+        for (var seed = 1101; seed <= 1106; seed++)
+        {
+            var play = MindsPlay.Raid(seed, new[] { "gap", "gate", "pad", "rear" }[seed % 4]);
+            theirs += play.Hostile.Trace.Thoughts.Count(t => t.Order.StartsWith("throws smoke", StringComparison.Ordinal));
+            ours += play.Battle.Everyone.Where(s => s.Side == Side.Player).Sum(s => (s.Name is "Morgan" or "Reyes" ? 1 : 0) - s.Smokes);
+            edges += play.Hostile.Trace.Thoughts.Count(t => t.Reason.Contains("the edge of the smoke"));
+            // Nobody throws his away with nothing to hide from.
+            foreach (var t in play.Hostile.Trace.Thoughts.Where(t => t.Order.StartsWith("throws smoke", StringComparison.Ordinal)))
+                Assert.Matches("get out of it|get across|get behind", t.Reason);
+        }
+
+        _out.WriteLine($"theirs {theirs}, ours {ours}, edges {edges}");
+        Assert.True(ours > 0 && edges > 0, $"ours {ours}, edges {edges}");
+    }
+
+    [Fact]
+    public void Once_the_siren_has_gone_one_of_them_watches_the_way_the_squad_came_and_only_one_who_could_know_it()
+    {
+        var watched = 0;
+        for (var seed = 1101; seed <= 1108; seed++)
+        {
+            var play = MindsPlay.Raid(seed, seed % 2 == 0 ? "gap" : "rear");
+            var log = play.Battle.Log;
+            foreach (var t in play.Hostile.Trace.Thoughts.Where(t => t.Reason.StartsWith("watching the way they came", StringComparison.Ordinal)))
+            {
+                watched++;
+                Assert.True(log.Take(t.At).Any(e => e is AlarmRaised), $"seed {seed}: {t.Name} before the siren");
+                Assert.True(log.Take(t.At).Any(e => (e is ContactChanged c && c.Observer == t.Soldier) || (e is WordPassed w && w.Reached.Contains(t.Soldier))), $"seed {seed}: {t.Name} out of thin air");
+            }
+        }
+
+        Assert.True(watched > 0, "nobody thought of it");
+    }
 }

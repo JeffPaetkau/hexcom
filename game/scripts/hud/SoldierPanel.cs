@@ -84,11 +84,17 @@ public partial class SoldierPanel : HudPart
         var kinetic = w.Family == WeaponFamily.Kinetic;
         var hot = kinetic ? w.Rounds == 0 : w.Heat >= 1f;
         this.Icon(kinetic ? "kinetic" : "energy", at + new Vector2(6, 9), 15, hot ? Red : Soft);
-        this.Words(at + new Vector2(20, 0), Fit(w.Name, Strong, 17, 200), Strong, 17, Ink);
-        if (s.Grenades is { } grenades)
+        this.Words(at + new Vector2(20, 0), Fit(w.Name, Strong, 17, s.Smokes is null ? 200 : 166), Strong, 17, Ink);
+        var right = W - 14;
+        Count("smoke", s.Smokes);
+        Count("grenade", s.Grenades);
+
+        void Count(string icon, int? left)
         {
-            this.WordsRight(new Vector2(W - 14, at.Y), $"{grenades}", Strong, 17, grenades > 0 ? Ink : Faint);
-            this.Icon("grenade", new Vector2(W - 34, at.Y + 9), 19, grenades > 0 ? Soft : Faint);
+            if (left is not { } n) return;
+            this.WordsRight(new Vector2(right, at.Y), $"{n}", Strong, 17, n > 0 ? Ink : Faint);
+            this.Icon(icon, new Vector2(right - 20, at.Y + 9), 19, n > 0 ? Soft : Faint);
+            right -= 44;
         }
 
         var bar = new Rect2(at.X + 20, at.Y + 23, 200, 7);

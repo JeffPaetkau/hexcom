@@ -82,12 +82,20 @@ public sealed class Stage
 
     /// <summary>For each opponent known at all, what the best informed of ours holds; in view if any of them has him in view.</summary>
     public IEnumerable<Contact> Contacts
-        => _contacts.Values.Where(c => !_fallen.Contains(c.Subject)).GroupBy(c => c.Subject)
-            .Select(g =>
-            {
-                var best = g.OrderByDescending(c => c.InView).ThenByDescending(c => c.Certainty).First();
-                return best;
-            });
+        => _contacts.Values.Where(c => !_fallen.Contains(c.Subject) && Counts(c)).GroupBy(c => c.Subject)
+            .Select(Joined);
+
+    /// <summary>What a man who is down or gone last saw is worth nothing any more.</summary>
+    private bool Counts(Contact c) => _own.TryGetValue(c.Observer, out var o) && o.InPlay;
+
+    /// <summary>As the rules join them: as certain as the surest of ours, but out of view he is where he was last known to be by anybody.</summary>
+    private static Contact Joined(IEnumerable<Contact> held)
+    {
+        var all = held.ToList();
+        var best = all.OrderByDescending(c => c.InView).ThenByDescending(c => c.Certainty).First();
+        if (best.InView || all.Where(c => c.Certainty >= 50).MaxBy(c => c.At) is not { } last) return best;
+        return best with { Place = last.Place, Blur = last.Blur, Stance = last.Stance, Heading = last.Heading, How = last.How, RoundsOld = last.RoundsOld, At = last.At };
+    }
 
     /// <summary>Men on fixed posts who have faded from every mind, where they last stood, until one of ours sees the place empty.</summary>
     public IReadOnlyList<Contact> Remembered { get; private set; } = Array.Empty<Contact>();
@@ -96,7 +104,7 @@ public sealed class Stage
     public Role? RoleOf(int subject) => Best(subject)?.Mind.Role ?? Remembered.FirstOrDefault(c => c.Subject == subject)?.Mind.Role;
 
     public Contact? Best(int subject)
-        => _contacts.Values.Where(c => c.Subject == subject).OrderByDescending(c => c.InView).ThenByDescending(c => c.Certainty).FirstOrDefault();
+        => _contacts.Values.Where(c => c.Subject == subject && Counts(c)).ToList() is { Count: > 0 } held ? Joined(held) : null;
 
     public void Set(Snapshot snapshot)
     {

@@ -17,14 +17,14 @@ public static class Rosters
         => new()
         {
             Name = name, Side = Side.Player, Role = Role.Leader, Weapon = weapon ?? Armoury.Carbine, At = at, Facing = facing, Alertness = alertness,
-            Stats = new SoldierStats { Initiative = initiative }, Grenades = 1,
+            Stats = new SoldierStats { Initiative = initiative }, Grenades = 1, Smokes = 1,
         };
 
     public static RosterEntry Theirs(Point at, double facing = 270, Firearm? weapon = null, Alertness alertness = Alertness.Relaxed, int initiative = 1, string name = "Theirs")
         => new()
         {
             Name = name, Side = Side.Hostile, Role = Role.Sentry, Weapon = weapon ?? Armoury.GuardRifle, At = at, Facing = facing, Alertness = alertness,
-            Stats = new SoldierStats { Initiative = initiative },
+            Stats = new SoldierStats { Initiative = initiative }, Smokes = 1,
         };
 
     public static List<RosterEntry> Outpost(Site site)

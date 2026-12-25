@@ -39,6 +39,8 @@ public sealed class Audit
     {
         foreach (var id in _battle.Field.Openings.Where(id => !_was.Agrees(_battle.Field, id))) _was.SetOpening(id, _battle.Field.IsOpen(id), _battle.Field.HasLock(id));
         if (_battle.Mission.PowerCut) _was.CutPower();
+        foreach (var gone in _was.Clouds.Where(c => _battle.Field.Clouds.All(o => o.Id != c.Id)).ToList()) _was.ClearCloud(gone.Id);
+        foreach (var cloud in _battle.Field.Clouds.Where(c => !_was.Clouds.Contains(c)).ToList()) _was.SetCloud(cloud);
 
         foreach (var s in _battle.Everyone)
         {
@@ -71,6 +73,8 @@ public sealed class Audit
         }
 
         People(what);
+        foreach (var side in new[] { Side.Player, Side.Hostile })
+            That(_battle.View(side).Field.Clouds.All(c => _battle.Field.Clouds.Contains(c)), what, $"{side} reckons with smoke that is not there");
         foreach (var e in fresh) Entitled(e, fresh, what);
         foreach (var s in _battle.Everyone.Where(s => s.InPlay)) Holds(s, fresh, what);
         for (var i = Math.Max(1, _read); i < _battle.Log.Count; i++) That(_battle.Log[i].At >= _battle.Log[i - 1].At, what, $"out of order: {_battle.Log[i]}\n   straight after {_battle.Log[i - 1]}");
@@ -91,7 +95,7 @@ public sealed class Audit
         {
             That(_battle.Field.CanStand(s.Hex), what, $"{s} stands where nobody can");
             That(s.Ap is >= 0 and <= 100 && s.Bank is >= 0 and <= 100, what, $"{s} has {s.Ap} and {s.Bank} banked");
-            That(s.Loaded >= 0 && (s.Weapon.HeatLimit == 0 || s.Heat <= s.Weapon.HeatLimit) && s.Grenades >= 0, what, $"{s}: {s.Loaded} loaded, heat {s.Heat}");
+            That(s.Loaded >= 0 && (s.Weapon.HeatLimit == 0 || s.Heat <= s.Weapon.HeatLimit) && s.Grenades >= 0 && s.Smokes >= 0, what, $"{s}: {s.Loaded} loaded, heat {s.Heat}");
             That(here.Count(o => o.Hex == s.Hex) == 1 || _battle.Phase == Phase.Reaction, what, $"{s} shares his hex");
         }
     }
@@ -152,12 +156,25 @@ public sealed class Audit
             foreach (var who in Named(e))
                 if (_battle.Everyone[who].Side != side) That(Glimpsed(side, who), what, $"{side} could not have seen {_battle.Everyone[who]} do {e}");
 
+            // Smoke: thrown by one of his own, or in sight or hearing.
+            if (e is SmokeGrew grew && !fresh.Any(f => f is GrenadeThrown { Kind: GrenadeKind.Smoke } t && _battle.Everyone[t.Soldier].Side == side))
+                That(CloudNoticed(side, grew.Cloud), what, $"{side} could not have known {e}");
+            if (e is SmokeThinned or SmokeGone)
+                That(_battle.View(side).EventsFrom(0).OfType<SmokeGrew>().Any(s => s.Cloud.Id == (e is SmokeThinned th ? th.Cloud : ((SmokeGone)e).Cloud)), what, $"{side} is told of smoke it never knew: {e}");
+
             // Doors and panes: his own doing, or in sight or hearing.
             var opening = e switch { DoorMoved d => d.DoorId, GlassBroken g => g.WallId, _ => null };
             if (opening is not null && !Did(side, opening, fresh))
                 That(NearOrInSight(side, Middle(opening), 13), what, $"{side} could not have known {e}");
         }
     }
+
+    private bool CloudNoticed(Side side, Cloud cloud)
+        => _battle.Everyone.Any(o => o.Side == side && _been[o.Id].Any(h => _battle.Field.Stand(h).DistanceTo(cloud.Centre) <= 15.1 || _stood[o.Id].Any(a =>
+        {
+            var eye = Body.Eye(_battle.Field.Stand(h), a);
+            return Around(cloud.Centre.Plan).Any(p => _battle.Field.SeesInClearAir(eye, p with { Y = cloud.Centre.Y + 1.3 }) || _battle.Field.SeesInClearAir(eye, p with { Y = cloud.Centre.Y + 2.4 }));
+        })));
 
     private static IEnumerable<int> Named(BattleEvent e)
     {

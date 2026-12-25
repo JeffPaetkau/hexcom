@@ -39,10 +39,10 @@ public sealed partial class HostileMind
 
     /// <summary>His post was the core and the core is gone: nothing there is worth going back to.</summary>
     private bool PostIsGone(Head head, Soldier me)
-        => _net.KnowsCoreGone(me.Id) && _net.Core is { } core && _lay.Metres(head.Home, core) < 6 && _heads[me.Id].Duty != Role.Officer;
+        => _net.KnowsCoreGone(me.Id) && _net.AtCore(head.Home) && _heads[me.Id].Duty != Role.Officer;
 
     private bool IsLastAtCore(SideView view, Soldier me)
-        => !_net.KnowsCoreGone(me.Id) && _net.Core is { } core && _lay.Metres(_heads[me.Id].Home, core) < 6 && _heads[me.Id].Duty != Role.Officer;
+        => !_net.KnowsCoreGone(me.Id) && _net.AtCore(_heads[me.Id].Home) && _heads[me.Id].Duty != Role.Officer;
 
 
     private Act GiveUp(SideView view, Soldier me, Head head, int subject, Hex place)
@@ -140,11 +140,25 @@ public sealed partial class HostileMind
         var hurt = (double)me.HitPoints / me.Stats.HitPoints < Model.FallBackAt;
         var (want, activity, words) = Purpose(view, me, head, errand, on.Place, where, hurt);
 
+        if (hurt && head.Moves == 0 && Screen.Between(view, _lay, me, threats) is { } smoke) return Again(head, smoke, Activity.FallingBack, "hurt, throwing smoke to get out of it");
+
         if (Grenade(view, me, threats) is { } bomb) return Again(head, bomb, Activity.Fighting, $"grenade at the one {where}");
 
         var ap = Math.Max(0, me.Ap - head.Frozen);
         var live = threats.Where(t => !head.Futile.Contains(t.Id)).ToList();
         var intent = _fighter.Choose(view, me, threats, want, Mates(view, me), Salt(me, view), ap, Model.Mistake);
+
+        // Standing in the open and getting the worse of it, he looks for somewhere to be instead of trading shots.
+        if (intent.End == me.Hex && intent.Risk > intent.Gain && head.Moves < 2 && !_lay.HasCover(me.Hex))
+        {
+            var away = _fighter.Choose(view, me, threats, want, Mates(view, me), Salt(me, view), ap, Model.Mistake, leave: true);
+            if (away.End != me.Hex && away.Risk < intent.Risk * 0.7)
+            {
+                head.Moves++;
+                var out_ = new MoveOrder(away.End);
+                if (Can(view, out_)) return Again(head, out_, Activity.TakingCover, "caught in the open, getting behind something", away.Detail);
+            }
+        }
 
         if (intent.Target is { } target && (intent.ShootFirst || intent.End == me.Hex) && live.Any(t => t.Id == target))
         {
@@ -152,7 +166,7 @@ public sealed partial class HostileMind
                 return Again(head, new StanceOrder(intent.ShootStance), activity, words, intent.Detail);
             var fire = new FireOrder(target, intent.Mode);
             var plan = view.Plan(fire);
-            if (plan.Allowed && !FriendInTheWay(plan) && plan.Shot is { } shot && (shot.Chance >= Model.PoorShot * 0.7 || (want.Suppress && shot.Mode.Rounds > 1 && shot.Chance > 0.04)))
+            if (plan.Allowed && !FriendInTheWay(plan) && !MateOnTheLine(view, me, threats.First(t => t.Id == target).At) && plan.Shot is { } shot && (shot.Chance >= Model.PoorShot * 0.7 || (want.Suppress && shot.Mode.Rounds > 1 && shot.Chance > 0.04)))
                 return Again(head, fire, activity, $"firing at the one {_marks.Of(threats.First(t => t.Id == target).At)}{(want.Suppress ? " to keep his head down" : "")}", $"{shot.Chance:P0}, {intent.Detail}");
             head.Futile.Add(target);
         }
@@ -195,7 +209,7 @@ public sealed partial class HostileMind
         switch (errand?.Job)
         {
             case Job.GuardCore:
-                return (new Want(_lay.Flood(errand.Where), 1.5, 1.2, errand.Where, 4), Activity.Guarding, "staying with the core and fighting from there");
+                return (new Want(_lay.Flood(errand.Where), 1.5, 1.2, errand.Where, 4, InSightOf: _net.Core), Activity.Guarding, "staying with the core and fighting from there");
             case Job.Direct:
                 return (new Want(_lay.Flood(errand.Where), 2.5, 0.7, Nerve: 1.5), _lay.Metres(enemy, me.Hex) < 20 ? Activity.FallingBack : Activity.Fighting,
                     _lay.Metres(enemy, me.Hex) < 20 ? $"too close to run it from here, one {where}" : $"directing, with one {where} in his own sights");
@@ -261,6 +275,15 @@ public sealed partial class HostileMind
         if (errand.Job is Job.Fix or Job.Flank or Job.Assault or Job.Search && (double)me.HitPoints / me.Stats.HitPoints < Model.FallBackAt)
             return Stand(view, me, head, believed, new Errand(Job.Guard, me.Hex, errand.Trouble, null, "hurt, staying back and watching"));
 
+        // Shooting on the other side of a wall is not something to wait out, whatever he was told to wait for.
+        if (head.CloseBy is { } bang && view.Round - bang.Round <= 1 && errand.Job is Job.Flank or Job.CutOff or Job.Cover or Job.Search or Job.Guard or Job.Hold or Job.DigIn)
+        {
+            // Where a mate has just been dropped he does not go in after him; he covers the way in, and goes when it has been quiet a moment.
+            if (_net.Trap(bang.Place, view.Round))
+                return Settle(view, me, head, believed, Towards(me, bang.Place), Activity.Fighting, $"covering the way in {_marks.Of(bang.Place)}, where {NameAt(view, bang.Place) ?? "one of them"} went down", hold: true);
+            return Advance(view, me, head, believed, new Errand(Job.Assault, bang.Place, bang.Place, null, $"shooting right beside him, going in {_marks.Of(bang.Place)}"));
+        }
+
         switch (errand.Job)
         {
             case Job.Alarm:
@@ -318,10 +341,19 @@ public sealed partial class HostileMind
     {
         var activity = Activity.Guarding;
         var room = errand.Job == Job.GuardCore ? 2.0 : 3.5;
+        // Guarding it from the wrong side of a shut door is not guarding it.
+        if (errand.Job == Job.GuardCore && head.Moves < 2 && _net.Core is { } kept && me.Hex != errand.Where && _lay.Exposure(me.Hex, Stance.Standing, kept, Stance.Standing) < 0.3
+            && _mover.Straight(view, me, errand.Where, me.Ap - 20) is { } inside)
+        {
+            head.Moves++;
+            return Again(head, new MoveOrder(inside), activity, $"{errand.Why}, going in to it");
+        }
+
         if (head.Moves == 0 && head.DidRound != view.Round)
         {
             head.Moves++;
-            var want = new Want(_lay.Flood(errand.Where), room, 0.9, errand.Where, errand.Job == Job.Guard ? 999 : Model.FightingLeash);
+            var want = new Want(_lay.Flood(errand.Where), room, 0.9, errand.Where, errand.Job == Job.Guard ? 999 : Model.FightingLeash,
+                InSightOf: errand.Job == Job.GuardCore ? _net.Core : null);
             var spend = Math.Min(me.Ap, errand.Job == Job.Guard ? 100 : 55);
             var to = _fighter.Choose(view, me, believed, want, Mates(view, me), Salt(me, view), spend, Model.Mistake * 0.5);
             if (to.End != me.Hex && (_lay.Walk(me.Hex, errand.Where) > room || to.Risk < Model.Caution * _fighter.Danger(me.Hex, me.Stance, believed) - 2))
@@ -409,6 +441,7 @@ public sealed partial class HostileMind
             double Clear(Hex h) => (trouble is { } t && _lay.Metres(h, t) < Model.FlankDistance * 0.7 ? 12 : 0) + _net.Bloodied(h, view.Round);
             if (_mover.Covered(view, me, errand.Where, me.Ap - 15, eyes, Mates(view, me), 1.6, Gait.Walk, Clear, 1.2) is { } leg)
             {
+                if (_mover.Open(Mover.Way(view, leg, Gait.Walk), eyes) > 4 && Screen.Between(view, _lay, me, eyes) is { } smoke) return Again(head, smoke, Activity.Flanking, $"throwing smoke to get across, {errand.Why}");
                 if (Bounding(view, me, head, leg, eyes) is { } wait) return Settle(view, me, head, believed, facing, Activity.Flanking, wait, hold: true);
                 head.Moves++;
                 return Again(head, new MoveOrder(leg), Activity.Flanking, head.Dash ? $"crossing the open, {errand.Why}" : errand.Why);

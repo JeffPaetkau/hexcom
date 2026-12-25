@@ -51,6 +51,7 @@ public sealed partial class HostileMind : IMind
         foreach (var head in _heads.Values) _lay.Flood(head.Home);
         foreach (var (_, panel) in _net.Panels) _lay.Flood(panel);
         if (_net.Core is { } core) _lay.Flood(core);
+        _net.LearnWaysOut();
     }
 
     public Order Decide(SideView view, Soldier me)
@@ -97,7 +98,7 @@ public sealed partial class HostileMind : IMind
                 Mover = _mover,
                 DutyOf = id => _heads.TryGetValue(id, out var h) ? h.Duty : Role.Trooper,
                 HomeOf = id => _heads.TryGetValue(id, out var h) ? h.Home : default,
-                Core = view.Field.Site.Places.Where(p => p.Kind == PlaceKind.Objective).Select(p => _lay.Near(p.At)).FirstOrDefault(),
+                Core = view.Field.Site.Places.Where(p => p.Kind == PlaceKind.Objective).Select(p => view.Field.Nearest(p.At)).FirstOrDefault(),
                 Panels = view.Field.Site.Places.Where(p => p.Kind == PlaceKind.Alarm).Select(p => (p.Id, _lay.Near(p.At)))
                     .Where(p => p.Item2 is not null).Select(p => (p.Id, p.Item2!.Value)).ToList(),
             };
@@ -150,6 +151,7 @@ public sealed partial class HostileMind : IMind
                     {
                         if (!_heads.TryGetValue(id, out var h) || view.Own.FirstOrDefault(s => s.Id == id) is not { } ears) continue;
                         var far = _lay.Metres(ears.Hex, n.Place) * (view.Field.BuildingAt(ears.Hex) == view.Field.BuildingAt(n.Place) ? 1 : 1.5);
+                        if (!n.Friendly && _lay.Metres(ears.Hex, n.Place) < Model.NextDoor) h.CloseBy = (n.Place, view.Round);
                         if (far <= Model.FarShot) near.Add(id);
                         else if (h.Heard is not { } before || view.Round > before.Round)
                         {
@@ -163,11 +165,16 @@ public sealed partial class HostileMind : IMind
 
                     _net.HeardFight(view.Round, n.Place, n.Blur, near);
                     break;
+                case NoiseHeard { Noise: NoiseKind.Pop, Friendly: false } pop:
+                    // Smoke does not come out of nowhere. Whoever hears it knows that there is somebody behind it.
+                    _net.HeardFight(view.Round, pop.Place, 5, pop.Listeners.Where(_heads.ContainsKey));
+                    break;
                 case AlarmRaised:
                     _net.Everyone(view.Round, view.Own.Where(s => s.InPlay).Select(s => s.Id));
                     break;
                 case ReliefArrived r:
                     _net.Everyone(view.Round, r.Soldiers, withPlaces: true);
+                    foreach (var id in r.Soldiers.Where(_heads.ContainsKey)) _heads[id].Dismounts = true;
                     break;
                 case Hurt h when _heads.ContainsKey(h.Soldier):
                     var hit = view.Own.First(s => s.Id == h.Soldier).Hex;
@@ -182,16 +189,18 @@ public sealed partial class HostileMind : IMind
                     {
                         _net.Stir();
                         var place = view.Own.First(o => o.Id == d.Soldier).Hex;
-                        _net.Fell(d.Soldier, place, view.Round, Witnesses(view, place, 13));
+                        var saw = Witnesses(view, place, 13);
+                        _net.Fell(d.Soldier, place, view.Round, saw);
+                        foreach (var id in saw.Where(id => _lay.Metres(view.Own.First(s => s.Id == id).Hex, place) < Model.NextDoor)) _heads[id].CloseBy = (place, view.Round);
                         // The ones who see their officer drop are as shaken as by the first shot.
                         if (fallen.Duty == Role.Officer)
                             foreach (var m in view.Own.Where(s => s.InPlay && _lay.Metres(s.Hex, view.Own.First(o => o.Id == d.Soldier).Hex) < 25)) _heads[m.Id].HadHisFright = false;
                     }
                     else
                     {
-                        var saw = _net.PlaceOf(d.Soldier) is { } there ? Witnesses(view, there) : new HashSet<int>();
-                        if (d.By is { } by) saw.Add(by);
-                        _net.Gone(d.Soldier, saw);
+                        var witnesses = _net.PlaceOf(d.Soldier) is { } there ? Witnesses(view, there) : new HashSet<int>();
+                        if (d.By is { } by) witnesses.Add(by);
+                        _net.Gone(d.Soldier, witnesses);
                     }
 
                     break;
@@ -242,6 +251,7 @@ public sealed partial class HostileMind : IMind
         head.Futile.Clear();
         Look(view, me, head);
         MissTheCore(view, me);
+        if (view.ContactsOf(me.Id).FirstOrDefault(c => c.How == LearnedBy.Sign || (c.How == LearnedBy.Sight && c.Rung >= Rung.Searching)) is { } sign) _net.FirstSign(me.Id, sign.Place);
         // He has come upon one of theirs lying there, and tells himself what that means.
         if (view.ContactsOf(me.Id).FirstOrDefault(c => c.How == LearnedBy.Body && c.RoundsOld <= 1) is { } body
             && view.Own.Where(s => s.Down).OrderBy(s => _lay.Metres(s.Hex, body.Place)).FirstOrDefault() is { } man) _net.Fell(man.Id, body.Place, view.Round, new[] { me.Id });
@@ -259,6 +269,7 @@ public sealed partial class HostileMind : IMind
         var threats = contacts.Select(Threat.From).ToList();
         var errand = _net.For(view, me);
 
+        if (head.Dismounts && Dismount(view, me, head, threats) is { } down) return down;
         if (!contacts.Any(c => c.InView && c.Rung >= Rung.Alerted) || me.Ap >= 65)
             if (News(view, me, head) is { } news) return news;
         if (head.Mood == Mood.Fighting) return Fight(view, me, head, contacts, threats, errand);
@@ -374,6 +385,13 @@ public sealed partial class HostileMind : IMind
             : threats.Count > 0 && _lay.HasCover(me.Hex) && !hold ? Stance.Crouching : me.Stance);
         if (want != me.Stance && Can(view, new StanceOrder(want))) return new Act(new StanceOrder(want), activity, reason);
 
+        // There is nothing to see in the middle of a cloud. Somebody will come out at one side of it.
+        if (hold && !threats.Any(t => t.Shootable) && Screen.Edge(view.Field, me, bearing) is { } edge)
+        {
+            (bearing, width) = (edge, Math.Min(width, 90));
+            if (!reason.Contains("smoke", StringComparison.Ordinal)) reason += ", watching the edge of the smoke";
+        }
+
         if (hold && Fighter.RoundsReady(me) > 0)
         {
             var arc = new OverwatchOrder(bearing, width);
@@ -430,5 +448,25 @@ public sealed partial class HostileMind : IMind
         if (head.Heard is { } h && head.HeardSince < round && round - h.Round <= 2 && head.KitLeft == 0 && _net.About(me.Id) is null)
             return Say(Topic.Shooting, h.Place, $"asking on the radio what the shooting is {_marks.Of(h.Place)}");
         return null;
+    }
+
+    /// <summary>
+    /// The first thing anybody does who has just been set down on a road in the middle of a fight: get behind something that is between him
+    /// and them. Only then does he look for somebody to shoot at.
+    /// </summary>
+    private Act? Dismount(SideView view, Soldier me, Head head, List<Threat> threats)
+    {
+        head.Dismounts = false;
+        var eyes = _net.Eyes(view.Round, threats, me.Id);
+        double Bare(Hex h) => eyes.Count > 0 ? eyes.Sum(e => _fighter.Danger(h, Stance.Crouching, e)) : 0;
+        var here = Bare(me.Hex);
+        if (_lay.HasCover(me.Hex) && here < 1) return null;
+        var taken = Mates(view, me).Select(m => m.Hex).ToHashSet();
+        var best = view.Reach(me, Gait.Walk, me.Ap - 8).All.Where(r => r.Hex != me.Hex && _lay.HasCover(r.Hex) && taken.All(m => _lay.Metres(m, r.Hex) > 1.9))
+            .Select(r => (r.Hex, Price: Bare(r.Hex) * 2 + r.Cost * 0.03)).OrderBy(x => x.Price).FirstOrDefault();
+        if (best.Hex == default || best.Price > here * 2 + 4) return Screen.Between(view, _lay, me, eyes) is { } smoke ? Again(head, smoke, Activity.TakingCover, "nothing to get behind, throwing smoke") : null;
+        head.Moves++;
+        var run = new MoveOrder(best.Hex);
+        return Can(view, run) ? Again(head, run, Activity.TakingCover, "off the truck and behind something") : null;
     }
 }

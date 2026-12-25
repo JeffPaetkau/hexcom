@@ -17,6 +17,8 @@ public sealed class CommandLine
         AtRound = Int("--at-round");
         When = Text("--shot-when");
         ShotEvery = Number("--shot-every");
+        Read = Number("--read");
+        Smoke = Pair("--smoke");
         Shots = Text("--shots") ?? "shots";
         Scenario = Text("--scenario");
         Settle = Number("--settle") ?? 1.5f;
@@ -32,6 +34,9 @@ public sealed class CommandLine
         Difficulty = Text("--difficulty") switch { "easy" => 0, "hard" => 2, "normal" => 1, _ => null };
         Way = Text("--way");
         SoundCheck = Has("--sound-check");
+        Careful = Has("--careful") || Has("--switch");
+        Switch = Has("--switch");
+        SmokeFirst = Has("--smoke-first");
         Again = Int("--again") ?? 0;
         SkipBriefing = Has("--skip-briefing");
         Trials = Has("--trials");
@@ -54,6 +59,12 @@ public sealed class CommandLine
 
     /// <summary>Seconds between the pictures of a whole match.</summary>
     public float? ShotEvery { get; }
+
+    /// <summary>With <c>--auto</c>: open the briefing and begin this many seconds after the outpost is ready, as a player would.</summary>
+    public float? Read { get; }
+
+    /// <summary>For a picture: smoke let off here, in the shape the rules give it, though nobody in the battle knows of it.</summary>
+    public Vector2? Smoke { get; }
 
     public string Shots { get; }
 
@@ -81,6 +92,14 @@ public sealed class CommandLine
     public bool Measure { get; }
 
     public bool SkipBriefing { get; }
+
+    /// <summary>The bot creeps along the way the briefing draws before it fights; with <c>--switch</c> it puts the lights out first.</summary>
+    public bool Careful { get; }
+
+    public bool Switch { get; }
+
+    /// <summary>The bot puts smoke between itself and the first it sees.</summary>
+    public bool SmokeFirst { get; }
 
     /// <summary>Keep the sound on in an unattended run and print what plays. <c>run.sh</c> gives the game a dummy driver, so nothing is heard.</summary>
     public bool SoundCheck { get; }

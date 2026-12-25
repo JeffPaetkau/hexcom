@@ -167,6 +167,24 @@ public sealed partial class Playback
                 _grenadeShown = false;
                 break;
 
+            case SmokeGrew s:
+                if (!s.FoundSo) Reveal(s.Cloud.Centre.ToVector());
+                Smoke(s.Cloud, s.FoundSo);
+                if (!s.FoundSo)
+                {
+                    _hud.AddLog(new LogLine($"Smoke: thick until round {s.ThinsRound}, gone in round {s.GoneRound}.", LogKind.Plain));
+                    Hold(0.9);
+                }
+                break;
+
+            case SmokeThinned s:
+                _effects.ThinSmoke($"{s.Cloud}");
+                break;
+
+            case SmokeGone s:
+                _effects.ClearSmoke($"{s.Cloud}");
+                break;
+
             case GlassBroken g:
                 if (g.FoundSo) _site.BreakGlass(g.WallId);
                 else Shatter(g.WallId);
@@ -488,21 +506,32 @@ public sealed partial class Playback
         Hold(0.8);
     }
 
+    private void Smoke(Rules.Grounds.Cloud cloud, bool grown)
+        => _effects.SetSmoke($"{cloud.Id}", cloud.Centre.ToVector(), (float)cloud.Radius, (float)cloud.Height, (x, z) => cloud.Over(new Rules.Sites.Point(x, z)), cloud.Density < 1, grown);
+
+    /// <summary>The smoke that stands already, as the squad knows it.</summary>
+    public void SetSmoke(IEnumerable<Rules.Grounds.Cloud> clouds)
+    {
+        _effects.ClearAllSmoke();
+        foreach (var cloud in clouds) Smoke(cloud, true);
+    }
+
     private void Throw(GrenadeThrown g)
     {
-        _grenadeShown = true;
+        var smoke = g.Kind == GrenadeKind.Smoke;
+        _grenadeShown = !smoke;
         var from = g.From.ToVector();
         var to = g.To.ToVector();
         Reveal(to);
         if (Drawn(g.Soldier) is not { } thrower)
         {
-            HoldFor(_effects.Grenade(from, to, 4f), 6);
+            HoldFor(smoke ? _effects.SmokeGrenade(from, to) : _effects.Grenade(from, to, 4f), 6);
             return;
         }
         thrower.Wanted = Bearings.From(thrower.Feet, to, thrower.Bearing);
         thrower.Figure.Do(Deed.Throw, 0.8f);
         Ear?.PlayAt(Cue.GrenadeThrow, from);
-        Hold(0.5, () => HoldFor(_effects.Grenade(from, to, 4f), 6, () => Hold(0.3)));
+        Hold(0.5, () => HoldFor(smoke ? _effects.SmokeGrenade(from, to) : _effects.Grenade(from, to, 4f), 6, () => Hold(smoke ? 0 : 0.3)));
     }
 
     private void Shatter(string wallId)
@@ -527,7 +556,7 @@ public sealed partial class Playback
         _marks.Ripple(at, Mathf.Max(3f, (float)n.Blur), MarkSide.Theirs);
         var cue = n.Noise switch
         {
-            NoiseKind.Voice => Cue.RadioTheirs, NoiseKind.Door => Cue.DoorOpen, NoiseKind.Glass => Cue.GlassBreak, NoiseKind.Reload => Cue.Reload,
+            NoiseKind.Voice => Cue.RadioTheirs, NoiseKind.Door => Cue.DoorOpen, NoiseKind.Glass => Cue.GlassBreak, NoiseKind.Reload => Cue.Reload, NoiseKind.Pop => Cue.SmokePop,
             NoiseKind.Footsteps => Cue.StepDirt, _ => (Cue?)null,
         };
         if (cue is { } heard) Ear?.PlayAt(heard, at, n.Noise == NoiseKind.Footsteps ? 0f : -4f);

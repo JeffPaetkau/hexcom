@@ -84,7 +84,12 @@ public sealed partial class Intent : Node
 
     public FireMode? FireMode { get; private set; }
 
-    public double Arc { get; private set; } = 90;
+    /// <summary>The throw of whichever kind he has in hand.</summary>
+    public ThrowOrder ThrowAt(Vector3 at) => new(Hex.At(at.X, at.Z), Selected == "smoke" ? GrenadeKind.Smoke : GrenadeKind.Frag);
+
+    public const double FirstArc = 90;
+
+    public double Arc { get; private set; } = FirstArc;
 
     /// <summary>The hex under the cursor, eased on to the nearest one he can reach.</summary>
     public Hex? Hover { get; private set; }
@@ -260,8 +265,8 @@ public sealed partial class Intent : Node
                 if (Mode == mode) Arc = Arcs[(Array.IndexOf(Arcs, Arc) + 1) % Arcs.Length];
                 SetMode(mode, id);
                 break;
-            case "grenade":
-                if (Mode == Mode.Grenade) Cancel();
+            case "grenade" or "smoke":
+                if (Mode == Mode.Grenade && Selected == id) Cancel();
                 else SetMode(Mode.Grenade, id);
                 break;
             case "stance":
@@ -332,7 +337,7 @@ public sealed partial class Intent : Node
                 Give(new ArmAmbushOrder(ArcBearing(me), Arc));
                 break;
             case Mode.Grenade when Cursor is { } at:
-                Give(new ThrowOrder(Hex.At(at.X, at.Z)));
+                Give(ThrowAt(at));
                 break;
         }
     }
@@ -353,7 +358,7 @@ public sealed partial class Intent : Node
 
     private void Relist()
     {
-        Actions = Me is { } me && Open ? List(me).Take(9).ToList() : Array.Empty<ActionView>();
+        Actions = Me is { } me && Open ? List(me).Take(10).ToList() : Array.Empty<ActionView>();
         Version++;
     }
 
@@ -409,6 +414,13 @@ public sealed partial class Intent : Node
             {
                 Id = "grenade", Kind = ActionKind.Grenade, Name = "Grenade", Badge = me.Grenades.ToString(), Cost = _survey.Plan(new ThrowOrder(me.Hex)).Cost,
                 Detail = "Throw a grenade: everybody near where it lands is hurt, behind cover or not.",
+            };
+
+        if (me.Smokes > 0)
+            yield return new ActionView
+            {
+                Id = "smoke", Kind = ActionKind.Smoke, Name = "Smoke", Badge = me.Smokes.ToString(), Cost = _survey.Plan(new ThrowOrder(me.Hex, GrenadeKind.Smoke)).Cost,
+                Detail = "Throw smoke: nobody sees through it, they or we, for three rounds. Rounds still go through.",
             };
 
         var ready = _survey.Plan(new ReadyWeaponOrder());

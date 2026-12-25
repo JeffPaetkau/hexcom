@@ -214,6 +214,30 @@ public partial class Marks : Node3D
         cone.Show();
     }
 
+    /// <summary>
+    /// Show the ground smoke covers, or would cover if thrown there: a pale hatched patch that stops where the smoke does. The question is
+    /// whether there is smoke over a point (x, z). For a throw being planned, give <see cref="ShowThrow"/> no blast.
+    /// </summary>
+    public void ShowSmoke(string id, Vector3 centre, float radius, Func<float, float, bool> over, float weight = 1f)
+    {
+        var shape = SmokeShape.Of(centre, radius, over);
+        if (!_patches.TryGetValue(id, out var patch)) _patches[id] = patch = Add(new Projector("mark_cone", 2));
+        patch.Set("field", ImageTexture.CreateFromImage(Image.CreateFromData(shape.Side, shape.Side, false, Image.Format.Rf, MemoryMarshal.AsBytes(shape.Inside.AsSpan()))));
+        patch.Set("area", Corner(shape.Area));
+        patch.Set("plain", 1f);
+        patch.Set("weight", weight);
+        patch.Set("hatched", 1f);
+        patch.Set("apex", centre);
+        patch.Set(Param.Tint, new Color(0.86f, 0.90f, 0.94f));
+        patch.Set("heights", new Vector2(centre.Y - 1.3f, centre.Y + 1.3f));
+        Cover(patch, shape.Area, centre.Y - 1.3f, centre.Y + 1.3f);
+        patch.Show();
+    }
+
+    public void HideSmoke(string id) { if (_patches.TryGetValue(id, out var patch)) patch.Fade(); }
+
+    private readonly Dictionary<string, Projector> _patches = new();
+
     public void HideOverwatch(string id) { if (_cones.TryGetValue(id, out var cone)) cone.Fade(); }
 
     /// <summary>
@@ -285,7 +309,7 @@ public partial class Marks : Node3D
 
     public void HideSightLines() => _sights?.Fade();
 
-    /// <summary>Show a throw from the hand to the ground, and what it would hurt there.</summary>
+    /// <summary>Show a throw from the hand to the ground, and what it would hurt there. No blast, no ring: smoke hurts nobody.</summary>
     public void ShowThrow(Vector3 from, Vector3 to, float blast, bool allowed = true)
     {
         var tint = allowed ? Spent : new Color(0.62f, 0.62f, 0.66f);
@@ -300,6 +324,7 @@ public partial class Marks : Node3D
         _throw.GlobalTransform = Transform3D.Identity;
         _throw.Show();
 
+        if (blast <= 0f) { _blast?.Fade(); return; }
         _blast ??= Add(new Projector("mark_ground", 3));
         Round(_blast, Kind.Blast, to, blast, allowed ? new Color(1f, 0.45f, 0.16f) : tint, blast + 0.6f, 1.2f);
     }

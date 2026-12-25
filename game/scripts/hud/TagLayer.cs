@@ -513,10 +513,14 @@ public partial class TagLayer : HudPart
     {
         if (State.Phase != HudPhase.Orders || State.Target is not null || State.Hover is not { } hex) return;
         if (!See(hex.At + Vector3.Up * 1.1f, out var from)) return;
-        foreach (var id in hex.Watchers)
+        foreach (var id in hex.Watchers) Line(id, 0.8f, 5);
+        // One who only might see him: thinner on the ground, as he is on the card.
+        foreach (var one in hex.Perhaps) if (one.Id is { } id && !hex.Watchers.Contains(id)) Line(id, 0.34f, 9);
+
+        void Line(string id, float strength, float gap)
         {
             var enemy = State.Enemies.FirstOrDefault(e => e.Id == id);
-            if (enemy is not null && See(Head(id, enemy.At) + Vector3.Down * 0.15f, out var to)) this.Dashes(to, from, Amber.Fade(0.8f), 1.4f, 3, 5, -_clock * 16f);
+            if (enemy is not null && See(Head(id, enemy.At) + Vector3.Down * 0.15f, out var to)) this.Dashes(to, from, Amber.Fade(strength), 1.4f, 3, gap, -_clock * 16f);
         }
     }
 

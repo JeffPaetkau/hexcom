@@ -224,7 +224,9 @@ public sealed partial class Battle
             if (best is not null && best.Shot!.Chance >= Rules.Reactions.LeastChance) options.Add(best);
         }
 
-        return Made(run, reactor, ReactionKind.Overwatch, reactor.Bank, options, holding: 0);
+        // He is set to shoot, but a man who walks by none the wiser is not worth the whole raid.
+        var quietly = reactor.Side == Side.Player && Quiet(reactor.Side) && DangerTo(run, reactor) == Danger.None && Unnoticed(Of(reactor, run.Subject));
+        return Made(run, reactor, ReactionKind.Overwatch, reactor.Bank, options, holding: 0, quietly);
     }
 
     private static IEnumerable<int> Starts(Running run, int cost)
@@ -272,7 +274,7 @@ public sealed partial class Battle
         // Somebody of the squad who has not been noticed has more to lose by a shot than a shot is likely to win: he keeps still and watches,
         // or gets down if the man is about to look his way.
         var danger = reactor.Side == Side.Player ? DangerTo(run, reactor) : Danger.None;
-        var hidden = reactor.Side == Side.Player && danger != Danger.Knows && (Contact(Of(reactor, subject)).Mind.Noticed is null or < Rung.Searching);
+        var hidden = reactor.Side == Side.Player && danger != Danger.Knows && Unnoticed(Of(reactor, subject));
         const double keepStill = 9;
 
         var toward = Bearing.Of(reactor.Hex, Of(reactor, subject).Place) ?? reactor.Facing;
@@ -294,7 +296,7 @@ public sealed partial class Battle
         if (calling <= purse && Unreported(reactor).Count > 0)
             options.Add(new ReactionOption(ReactionAction.Call, calling, start, start + calling, run.HexAt(start + calling), reactor.Side == Side.Hostile ? 4 : 1, "Call it in"));
 
-        return Made(run, reactor, ReactionKind.Surprise, purse, options, holding: hidden ? keepStill : 0.4);
+        return Made(run, reactor, ReactionKind.Surprise, purse, options, holding: hidden ? keepStill : 0.4, quietly: hidden && Quiet(reactor.Side));
     }
 
     /// <summary>A shot started at a tick, against wherever he will be when it lands; null when there would be nothing to hit.</summary>
@@ -311,11 +313,13 @@ public sealed partial class Battle
         return new ReactionOption(ReactionAction.Fire, cost, start, lands, hex, worth, words, shot);
     }
 
-    private ReactionOffer? Made(Running run, Soldier reactor, ReactionKind kind, int purse, List<ReactionOption> options, double holding)
+    private ReactionOffer? Made(Running run, Soldier reactor, ReactionKind kind, int purse, List<ReactionOption> options, double holding, bool quietly = false)
     {
         if (options.Count == 0) return null;
         options.Add(new ReactionOption(ReactionAction.Hold, 0, run.Tick, run.Tick, run.Subject.Hex, holding, "Hold"));
-        var suggested = options.OrderByDescending(o => o.Worth).First();
+
+        // The advice is what a new player takes without thinking, so it never gives the squad away. The shots are there for whoever wants them.
+        var suggested = options.Where(o => !quietly || o.Action != ReactionAction.Fire).OrderByDescending(o => o.Worth).First();
         return new ReactionOffer(reactor.Id, run.Subject.Id, kind, purse, options, suggested, Stretches(run, reactor));
     }
 
