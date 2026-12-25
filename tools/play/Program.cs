@@ -20,6 +20,7 @@ string? Option(string name)
 var game = Option("--game") ?? "raid";
 var seed = Option("--seed");
 var night = Option("--night");
+var way = Option("--way");
 var folder = Environment.GetEnvironmentVariable("HEXCOM_PLAY") ?? Path.Combine(FindRoot(), "tmp", "play");
 var file = Path.Combine(folder, game + ".txt");
 var verb = a.Count > 0 ? a[0] : "help";
@@ -27,14 +28,14 @@ var verb = a.Count > 0 ? a[0] : "help";
 if (verb == "help")
 {
     Console.WriteLine("""
-        play [--game NAME] new --seed N [--night N]     begin a raid (the night, by default the seed, is where the patrol happens to be)
+        play [--game NAME] new --seed N [--night N] [--way gate|gap|rear|pad]   begin a raid (the night, by default the seed, is where the patrol happens to be)
         play look                                       how things stand, with the map round the active soldier
         play do "ORDER; ORDER; ..."                     stops early at a moment to answer, a refusal, a new face or the end of the turn
         play answer NAME|all N|hold|suggested           answer a moment
         play what-if X,Z [walk|crouch]                  a move there: cost, bank, who would see it, shots from there
         play try "ORDER"                                what an order would come to
         play shots / contacts / reach / spots [walk|crouch] [X,Z]
-        play march X,Z [walk|crouch] [ROUNDS] [keep N]  everybody moves that way turn after turn, keeping N points back, until anything at all is noticed
+        play march X,Z [walk|crouch] [ROUNDS] [keep N] [out]  everybody moves that way turn after turn, keeping N points back, until anything at all is noticed; with out, each leaves when he can
         play map [all | X,Z [RADIUS]] [reach]
         play events [N]                                 everything known to have happened, or the last N lines' worth of log
         play reveal [FROM [TO]] / play summary          only once it is over
@@ -48,7 +49,7 @@ if (verb == "new")
 {
     var n = int.Parse(seed ?? "1");
     if (File.Exists(file)) File.Move(file, Path.Combine(folder, $"{game}-{DateTime.Now:MMdd-HHmmss}.txt"));
-    var fresh = Table.New(file, n, night is null ? n : int.Parse(night));
+    var fresh = Table.New(file, n, night is null ? n : int.Parse(night), way);
     var first = new Screen(fresh);
     first.Events(0);
     first.Standing();
@@ -89,7 +90,7 @@ switch (verb)
         screen.Short();
         break;
     }
-    case "march": March(a[1], a.Skip(2).Any(x => x.StartsWith('w')) ? "walk" : "crouch", a.Skip(2).Where(x => int.TryParse(x, out _)).Select(int.Parse).DefaultIfEmpty(1).First(), a.IndexOf("keep") is > 0 and var k ? int.Parse(a[k + 1]) : 0); screen.Short(); break;
+    case "march": March(a[1], a.Skip(2).Any(x => x.StartsWith('w')) ? "walk" : "crouch", a.Skip(2).Where(x => int.TryParse(x, out _)).Select(int.Parse).DefaultIfEmpty(1).First(), a.IndexOf("keep") is > 0 and var k ? int.Parse(a[k + 1]) : 0, a.Contains("out")); screen.Short(); break;
     case "what-if": screen.WhatIf(a[1], a.ElementAtOrDefault(2)); break;
     case "try": screen.Try(string.Join(' ', a.Skip(1))); break;
     case "shots": screen.Shots(); break;
@@ -127,7 +128,7 @@ string? Toward(Soldier me, Point goal, string gait, int keep)
     return FormattableString.Invariant($"move {p.X:0.00},{p.Z:0.00} {gait}");
 }
 
-void March(string to, string gait, int rounds, int keep)
+void March(string to, string gait, int rounds, int keep, bool leaving)
 {
     var goal = PointOf(to);
     var last = view.Round + rounds;
@@ -138,12 +139,13 @@ void March(string to, string gait, int rounds, int keep)
         still++;
         var mark = new Point(goal.X + offsets[me.Id % 4].X, goal.Z + offsets[me.Id % 4].Z);
         var mine = view.LogLength;
+        if (leaving && table.Say("leave") is null) { Console.WriteLine($"  {me.Name} leaves"); still = 0; continue; }
         if (Toward(me, mark, gait, keep) is { } line)
         {
             if (table.Say(line) is { } no) { Console.WriteLine($"  {me.Name}: {no}"); return; }
             still = 0;
         }
-                bool Odd(BattleEvent e) => e is NoiseHeard or Hurt or ShotGlimpsed or DoorMoved or AlarmRaised or WentDown || e is ContactChanged c && (c.Contact.Rung > c.Before || c.Contact.InView != c.WasInView);
+        bool Odd(BattleEvent e) => e is NoiseHeard or Hurt or ShotGlimpsed or DoorMoved or AlarmRaised or WentDown || e is ContactChanged c && (c.Contact.Rung > c.Before || c.Contact.InView != c.WasInView);
         if (view.EventsFrom(mine).Any(Odd) || view.Window is not null) { screen.Events(mine); return; }
         if (view.Active == me) table.Say("end");
         if (view.EventsFrom(mine).Any(Odd) || view.Window is not null) { screen.Events(mine); return; }

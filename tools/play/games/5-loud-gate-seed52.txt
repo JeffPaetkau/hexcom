@@ -1,0 +1,117 @@
+seed 52 night 52 way gate
+move -14,35 w
+crouch
+end
+move -8.66,35.00 w
+move -6.93,34.00 w
+end
+move -10,35 w
+end
+move -11.26,34.50 w
+crouch
+end
+fire E1 burst
+watch 30 120
+move -8,35 w
+crouch
+watch 45 120
+move -9,33 c
+watch 30 120
+crouch
+watch 45 120
+crouch
+watch 30 120
+watch 30 120
+watch 30 120
+watch 30 120
+watch 30 120
+move -6,33 w
+crouch
+watch 45 120
+move -7,31 w
+fire E6 burst
+end
+move -9,31 w
+fire E6 standard
+end
+answer Rey 3
+answer Lin 1
+move 3,22 w
+move -1,25 w
+end
+crouch
+watch 0 180
+watch 10 180
+answer Oka 3
+answer Lin hold
+throw 3,10
+move -3,24.5 w
+watch 330 180
+move -5,29 w
+crouch
+watch 0 180
+watch 20 180
+crouch
+watch 10 180
+watch 100 180
+answer Lin 2
+answer Oka 2
+answer Rey 2
+answer Rey 1
+fire E10 standard
+move -12,34 w
+end
+fire E8 burst
+move -5,23 w
+crouch
+end
+move -11,35 w
+fire E8 standard
+fire E8 snap
+move -12,34 w
+end
+move -3,24 w
+end
+watch 10 180
+reload
+crouch
+watch 90 180
+answer Rey 3
+answer Rey 1
+move -4,22.5 w
+crouch
+watch 0 180
+move -5,19 w
+fire E5 burst
+move -5,22.5 w
+end
+move -5,21 w
+move -5,20 w
+throw 3,6
+end
+watch 90 180
+reload
+crouch
+watch 310 180
+watch 60 180
+answer Rey 2
+move -10,17 w
+fire E4 burst
+end
+move -12.12,2.00 w
+end
+move -28.58,34.50 w
+end
+move -12.12,1.00 w
+end
+move -45.03,38.00 w
+end
+move -8,-13 w
+end
+move -48.50,38.00 w
+leave
+move -3,-12 w
+watch 90 120
+move 2,-14 w
+move 3,-16.5 w
+use
