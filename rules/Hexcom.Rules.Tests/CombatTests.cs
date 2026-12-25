@@ -386,7 +386,7 @@ public class CombatTests
         var first = battle.Plan(new FireOrder(1, "Snap")).Shot!.Chance;
         battle.Commit(new FireOrder(1, "Snap"));
         while (battle.Window is { } window) battle.Answer(window.Open.First().Reactor, window.Open.First().Options.First(o => o.Action == ReactionAction.Hold));
-        Assert.Equal(first - 0.10, battle.Plan(new FireOrder(1, "Snap")).Shot!.Chance, 6);
+        Assert.Equal(first - 0.20, battle.Plan(new FireOrder(1, "Snap")).Shot!.Chance, 6);
 
         Until(battle, 0);
         Assert.Equal(first, battle.Plan(new FireOrder(1, "Snap")).Shot!.Chance, 6);
@@ -451,5 +451,17 @@ public class CombatTests
         Assert.Null(battle.Everyone[0].Watches);
         Assert.Null(battle.Commit(new EndTurnOrder()).Keeps);
         Assert.Null(battle.Everyone[0].Held);
+    }
+
+    [Theory]
+    [InlineData(GrenadeKind.Frag, 0.20)]
+    [InlineData(GrenadeKind.Smoke, 0)]
+    public void A_grenade_counts_as_a_shot_and_smoke_does_not(GrenadeKind kind, double worse)
+    {
+        var battle = Seen(15);
+        var before = battle.Plan(new FireOrder(1, "Snap")).Shot!.Chance;
+        Assert.True(battle.Commit(new ThrowOrder(battle.Field.Nearest(new(-14, 0))!.Value, kind)).Allowed);
+        battle.AnswerSuggested();
+        Assert.Equal(before - worse, battle.Plan(new FireOrder(1, "Snap")).Shot!.Chance, 6);
     }
 }
