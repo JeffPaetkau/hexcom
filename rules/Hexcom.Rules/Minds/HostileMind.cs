@@ -110,6 +110,7 @@ public sealed partial class HostileMind : IMind
                 Route = s.Assignment.Route is { } r ? places.Where(p => p.Kind == PlaceKind.Patrol && p.Group == r).ToList() : Array.Empty<Place>(),
             };
             if (head.Route.Count > 0) head.Stop = NearestStop(head.Route, s.Hex);
+            if (s.Role == Role.Trooper && s.Alertness == Alertness.Relaxed) head.KitLeft = Model.KitRounds;
             _heads[s.Id] = head;
         }
     }

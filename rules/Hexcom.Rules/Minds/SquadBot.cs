@@ -77,6 +77,7 @@ public sealed class SquadBot : IMind
         var fire = offer.Options.Where(o => o.Action == ReactionAction.Fire && o.Shot is not null).OrderByDescending(o => o.Shot!.ExpectedDamage - o.Cost * 0.03).FirstOrDefault();
         var hold = offer.Options.FirstOrDefault(o => o.Action == ReactionAction.Hold) ?? offer.Suggested;
         var about = view.ContactOn(offer.Subject);
+        if (offer.Kind == ReactionKind.Ambush && fire is not null) return fire;
         if (!_loud && about?.Mind.Noticed is null or < Rung.Searching && (fire?.Shot?.DownChance ?? 0) < 0.35) return hold;
         if (fire is not null && fire.Shot!.Chance >= 0.25) return fire;
         return offer.Suggested.Action == ReactionAction.Fire ? hold : offer.Suggested;
@@ -107,7 +108,8 @@ public sealed class SquadBot : IMind
         var mission = view.Mission;
 
         // Hands on the thing we came for.
-        if (mission.Core is CoreState.InPlace or CoreState.Dropped && Can(view, new UseOrder())) return (new UseOrder(), "takes the core");
+        var take = new UseOrder(mission.Core == CoreState.InPlace ? view.Field.Site.Places.FirstOrDefault(p => p.Kind == PlaceKind.Objective)?.Id : null);
+        if (mission.Core is CoreState.InPlace or CoreState.Dropped && mission.CoreAt is { } lies && _lay!.Metres(lies, me.Hex) < 2.5 && Can(view, take)) return (take, "takes the core");
         if (Can(view, new LeaveOrder()) && (me.CarriesCore || mission.Core == CoreState.Out || (mission.Core == CoreState.Carried && Reach(mission) is { } c0 && _lay!.Metres(c0, me.Hex) < 6)))
             return (new LeaveOrder(), "gets out");
 
@@ -120,8 +122,8 @@ public sealed class SquadBot : IMind
             var quiet = 0.0;
             if (!_loud && !_rash)
             {
-                var together = threats.Where(t => t.Shootable).Select(t => squad.Sum(s => _fighter.Shooting(s, s.Hex, s.Stance, t, 60, false).Worth)).DefaultIfEmpty(0).Max();
-                quiet = together > 36 ? 0 : 18;
+                if (Trap(view, me, squad, mates, threats) is { } trap) return trap;
+                quiet = 30;
             }
 
             var close = threats.Where(t => t.Fresh || _lay.Metres(t.At, me.Hex) < 40).ToList();
@@ -205,9 +207,37 @@ public sealed class SquadBot : IMind
         var worst = threats.OrderByDescending(t => _fighter.Danger(me.Hex, Stance.Standing, t)).FirstOrDefault();
         var bearing = threats.Count > 0 ? Bearing.Of(me.Hex, worst.At) : Bearing.Of(me.Hex, goal);
         if (_loud && view.Plan(new OverwatchOrder(bearing ?? me.Facing, 90)) is { Allowed: true, BankAfter: >= 25 }) return (new OverwatchOrder(bearing ?? me.Facing, 90), "watches");
-        if (bearing is { } b && Bearing.Apart(b, me.Facing) > 25 && Can(view, new TurnOrder(b))) return (new TurnOrder(b), "looks that way");
+        if (_turned != (me.Id, view.Round) && bearing is { } b && Bearing.Apart(b, me.Facing) > 25 && Can(view, new TurnOrder(b))) 
+        {
+            _turned = (me.Id, view.Round);
+            return (new TurnOrder(b), "looks that way");
+        }
+
         return (new EndTurnOrder(), "waits");
     }
+
+    /// <summary>
+    /// The way to open a fight: wait until two or more of them have him cold, lie in wait, and all fire on the word of whoever's turn comes
+    /// first. Null when it is better to go on creeping.
+    /// </summary>
+    private (Order, string)? Trap(SideView view, Soldier me, List<Soldier> squad, List<Soldier> mates, List<Threat> threats)
+    {
+        double Shot(Soldier s, Threat t) => _lay!.Metres(s.Hex, t.At) > 45 || _lay.Field.LookAt(s.Hex, s.Stance, t.At, t.Stance).Glass
+            ? 0 : s.Weapon.Modes.Where(m => m.Ap <= 45).Max(m => 1 - Math.Pow(1 - _fighter.Chance(s, s.Hex, s.Stance, t, m), m.Rounds));
+        var mine = threats.Where(t => t.Shootable).OrderByDescending(t => squad.Sum(s => Shot(s, t))).ToList();
+        if (mine.Count == 0) return null;
+        var prey = mine[0];
+        var bearing = Bearing.Of(me.Hex, prey.At) ?? me.Facing;
+        if (mates.Any(m => m.Held is { Ambush: true } && Shot(m, prey) > 0.35) && Can(view, new SpringAmbushOrder(prey.Id))) return (new SpringAmbushOrder(prey.Id), "gives the word");
+        if (squad.Count(s => Shot(s, prey) > 0.45) < 2 || Shot(me, prey) < 0.45 || _waited > 8) return null;
+        var lie = new ArmAmbushOrder(bearing, 60);
+        if (!Can(view, lie)) return null;
+        _waited++;
+        return (lie, "lies in wait");
+    }
+
+    private int _waited;
+    private (int, int) _turned;
 
     private static bool Can(SideView view, Order order) => view.Plan(order).Allowed;
 }

@@ -243,7 +243,7 @@ internal sealed class Net
         }
 
         // The alarm: the nearest who can get to a panel without going through them, if it has not gone already.
-        if (!view.Mission.AlarmRaised && live.Any(r => (r.Seen && r.Certainty >= 75) || r.Subject == -1 || people.Any(p => p.Alertness == Alertness.Combat)))
+        if (!view.Mission.AlarmRaised && !view.Mission.PowerCut && live.Any(r => (r.Seen && r.Certainty >= 75) || r.Subject == -1 || people.Any(p => p.Alertness == Alertness.Combat)))
         {
             var runner = (from s in left.Values
                           where s.Role is not Role.Watchman
@@ -263,18 +263,17 @@ internal sealed class Net
         foreach (var s in left.Values.Where(s => s.Role is Role.Sentry or Role.Watchman or Role.Officer).ToList())
         {
             var home = HomeOf(s.Id);
+            // An empty stand needs no guarding: he goes after them with the rest.
+            if (CoreGone && Core is { } stand && s.Role == Role.Sentry && _lay.Metres(home, stand) < 6) continue;
             var near = Nearest(fronts, home);
             Give(s, new Errand(Job.Hold, home, near, null, s.Role == Role.Officer ? "directing from his office" : $"holding his post {_marks.Of(home)}"));
         }
 
         if (left.Count == 0) return;
 
-        // Off-duty people have to find their boots first.
-        foreach (var s in left.Values.Where(s => s.Role == Role.Trooper && round - KnownSince(s.Id) < _model.KitRounds && s.Alertness < Alertness.Combat).ToList())
-            Give(s, new Errand(Job.KitUp, s.Hex, null, null, "grabbing his kit"));
-
         var teams = left.Values.GroupBy(TeamOf).Select(g => (Name: g.Key, Men: g.OrderBy(s => s.Id).ToList())).ToList();
         if (teams.Count == 0) return;
+        teams = Joined(teams);
 
         if (fronts.Count > 0 && hot) Fight(view, people, teams, fronts);
         else if (fronts.Count > 0 && round - _pursuit <= _model.SearchRounds) Hunt(view, teams, fronts);
@@ -283,6 +282,22 @@ internal sealed class Net
     }
 
     public static string TeamOf(Soldier s) => s.Assignment.Team ?? s.Assignment.Route ?? s.Role.ToString();
+
+    /// <summary>Somebody whose mates are down falls in with the nearest others: nobody goes to war by himself if there is anybody to go with.</summary>
+    private List<(string Name, List<Soldier> Men)> Joined(List<(string Name, List<Soldier> Men)> teams)
+    {
+        teams = teams.OrderByDescending(t => t.Men.Count).ThenBy(t => t.Name, StringComparer.Ordinal).ToList();
+        for (var i = teams.Count - 1; i > 0; i--)
+        {
+            if (teams[i].Men.Count > 1) continue;
+            var alone = teams[i].Men[0];
+            var to = Enumerable.Range(0, i).OrderBy(k => teams[k].Men.Min(m => _lay.Metres(m.Hex, alone.Hex))).First();
+            teams[to].Men.Add(alone);
+            teams.RemoveAt(i);
+        }
+
+        return teams;
+    }
 
     private readonly record struct Front(Hex At, double Weight, int Age, double Blur, double? Heading);
 
@@ -320,10 +335,17 @@ internal sealed class Net
         {
             var mine = teams.Where(t => Nearest(fronts, t.Men[0].Hex) == front.At).OrderBy(t => t.Men.Min(m => _lay.Walk(m.Hex, front.At) ?? 999)).ToList();
             // Whoever was sent round goes on going round: the two teams do not swap jobs because one has got nearer.
-            mine = mine.OrderBy(t => _flanks.TryGetValue(t.Name, out var on) && _lay.Metres(on.Trouble, front.At) < 14 ? 1 : 0).ToList();
+            mine = mine.OrderBy(t => _flanks.ContainsKey(t.Name) ? 1 : 0).ToList();
             for (var i = 0; i < mine.Count; i++)
             {
                 var (name, men) = mine[i];
+                if (i >= (CoreGone ? 3 : 2))
+                {
+                    // Two teams are enough for one place. The rest see to it that this is not a trick to draw everybody off.
+                    Watch(view, new List<(string, List<Soldier>)> { mine[i] }, fronts, evenPatrol: true);
+                    continue;
+                }
+
                 var wholeTeamFixes = i == 0 && directed && mine.Count > 1;
                 // Two men stay together, whichever they do.
                 var fixers = wholeTeamFixes || men.Count == 1 || _model.FlankShare <= 0 || (men.Count == 2 && (i == 0 || !directed))
@@ -426,6 +448,14 @@ internal sealed class Net
                 continue;
             }
 
+            if (pair.Length == 1 && _sure && !CoreGone)
+            {
+                // The last of them does not go beating the bushes alone. He finds cover with a view of the place and waits for help.
+                _errands[pair[0].Id] = new Errand(Job.Cover, front.At, front.At, null, $"on his own, watching {_marks.Of(front.At)}");
+                words.Add($"{pair[0].Name} watching, on his own");
+                continue;
+            }
+
             var looker = pair.OrderBy(m => (_lookers.Contains(m.Id) ? -15 : 0) + (_lay.Walk(m.Hex, front.At) ?? 999)).First();
             foreach (var m in pair) _lookers.Remove(m.Id);
             _lookers.Add(looker.Id);
@@ -475,14 +505,14 @@ internal sealed class Net
             .Cast<Hex?>().FirstOrDefault() ?? core;
 
     /// <summary>Nothing to chase: stand where it would matter, two to a door, looking out.</summary>
-    private void Watch(SideView view, List<(string Name, List<Soldier> Men)> teams, List<Front> fronts)
+    private void Watch(SideView view, List<(string Name, List<Soldier> Men)> teams, List<Front> fronts, bool evenPatrol = false)
     {
         var doors = GuardSpots();
         var used = _errands.Values.Where(e => e.Job == Job.Guard).Select(e => e.Where).ToList();
         foreach (var m in teams.SelectMany(t => t.Men))
         {
             // A patrol goes back to walking its beat: that is how the rest of the fence gets watched.
-            if (m.Role == Role.Patrolman) continue;
+            if (m.Role == Role.Patrolman && !evenPatrol) continue;
             var spot = doors.Where(d => used.All(u => _lay.Metres(u, d) > 2.5)).OrderBy(d => used.Count(u => _lay.Metres(u, d) < 9) * 25 + (_lay.Walk(m.Hex, d) ?? 999)).Cast<Hex?>().FirstOrDefault() ?? m.Hex;
             used.Add(spot);
             _errands[m.Id] = new Errand(Job.Guard, spot, Nearest(fronts, spot), null, $"watching the {_doorNames.GetValueOrDefault(spot, "way in")}");

@@ -135,4 +135,20 @@ public class MindsBehaviourTests
     [Fact]
     public void The_same_seed_plays_the_same_match()
         => Assert.Equal(MindsPlay.Raid(5).Story(), MindsPlay.Raid(5).Story());
+
+    [Theory]
+    [InlineData(6, "gap")]
+    [InlineData(7, "gate")]
+    public void Nobody_in_a_whole_match_knows_what_he_had_no_means_of_knowing(int seed, string way)
+        => MindsPlay.Raid(seed, way, watcher: battle => new Audit(battle).Check);
+
+    [Fact]
+    public void When_the_lights_go_out_somebody_goes_to_see()
+    {
+        var power = Station.Places.First(p => p.Kind == PlaceKind.Power);
+        var play = With(3, 9, new Puppet().Do("Reyes", 2, new UseOrder(power.Id)).Do("Reyes", 3, new MoveOrder(new Point(-34, -20).Hex(), Gait.Crouched)), ("Reyes", power.At.X, power.At.Z));
+        Assert.True(play.Battle.Mission.PowerCut, "the test never cut it");
+        _out.WriteLine(play.Story());
+        Assert.Contains(Theirs(play), s => play.Hostile.Trace.Thoughts.Any(t => t.Soldier == s.Id && t.Mood is "Searching" or "Suspicious" && t.Order.Contains("to (")));
+    }
 }
