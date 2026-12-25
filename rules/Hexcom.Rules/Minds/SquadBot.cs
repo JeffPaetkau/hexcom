@@ -1,0 +1,212 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Hexcom.Rules.Battles;
+using Hexcom.Rules.Grounds;
+using Hexcom.Rules.Sites;
+
+namespace Hexcom.Rules.Minds;
+
+/// <summary>One way of going about the raid: points to pass on the way to the core.</summary>
+public sealed record Approach(string Name, IReadOnlyList<Point> Via)
+{
+    /// <summary>The four ways into the relay station.</summary>
+    public static readonly IReadOnlyList<Approach> Outpost = new[]
+    {
+        new Approach("gate", new Point[] { new(-21, 34), new(-9, 35.5), new(4.5, 28), new(3, 15) }),
+        new Approach("gap", new Point[] { new(-37, 12), new(-34.5, -6), new(-28.5, -10.8), new(-17, -8) }),
+        new Approach("rear", new Point[] { new(-37, 12), new(-37, -14), new(-24, -33), new(-6, -33) }),
+        new Approach("pad", new Point[] { new(-14, 37), new(20, 35), new(37, 22), new(42, 11), new(31, -1) }),
+    };
+}
+
+/// <summary>
+/// A stand-in for a decent player: goes in low by one of the ways, keeps together, looks before it crosses, opens fire when several of them
+/// can, fights from cover, takes the core and gets out. It exists to measure the other side by, not to be beaten.
+/// </summary>
+public sealed class SquadBot : IMind
+{
+    private static readonly MindModel Skill = new() { Mistake = 1.5, Caution = 1.0, PoorShot = 0.2, TaskPull = 0.4 };
+
+    private readonly Approach? _approach;
+    private readonly int _seed;
+    private Lay? _lay;
+    private Fighter _fighter = null!;
+    private Mover _mover = null!;
+    private List<Hex> _way = new();
+    private int _leg;
+    private bool _loud;
+    private int _heardTo;
+    private readonly Dictionary<int, (int Round, int Moves, int Orders, HashSet<int> Futile)> _turns = new();
+    private readonly bool _rash;
+
+    /// <param name="rash">Runs in upright by the shortest way and shoots at whatever it sees: the player the enemy should punish.</param>
+    public SquadBot(int seed = 1, Approach? approach = null, bool rash = false) => (_seed, _approach, _rash) = (seed, approach, rash);
+
+    public Trace Trace { get; } = new();
+
+    public string Plan => _approach?.Name ?? "";
+
+    private void Wake(SideView view)
+    {
+        if (_lay is not null) return;
+        _lay = new Lay(view.Field);
+        _fighter = new Fighter(_lay, Skill);
+        _mover = new Mover(_lay, _fighter);
+        _way = (_approach?.Via ?? Array.Empty<Point>()).Select(p => _lay.Near(p)).Where(h => h is not null).Select(h => h!.Value).ToList();
+    }
+
+    public Order Decide(SideView view, Soldier me)
+    {
+        Wake(view);
+        if (!_turns.TryGetValue(me.Id, out var turn) || turn.Round != view.Round) turn = (view.Round, 0, 0, new HashSet<int>());
+        turn.Orders++;
+        _turns[me.Id] = turn;
+        if (turn.Orders > 12) return new EndTurnOrder();
+        Hear(view);
+        var (order, why) = Next(view, me, ref turn);
+        _turns[me.Id] = turn;
+        Trace.Think(view, me, _loud ? "Loud" : "Quiet", order, why, "");
+        return order;
+    }
+
+    public ReactionOption React(SideView view, ReactionOffer offer)
+    {
+        Wake(view);
+        Hear(view);
+        var fire = offer.Options.Where(o => o.Action == ReactionAction.Fire && o.Shot is not null).OrderByDescending(o => o.Shot!.ExpectedDamage - o.Cost * 0.03).FirstOrDefault();
+        var hold = offer.Options.FirstOrDefault(o => o.Action == ReactionAction.Hold) ?? offer.Suggested;
+        var about = view.ContactOn(offer.Subject);
+        if (!_loud && about?.Mind.Noticed is null or < Rung.Searching && (fire?.Shot?.DownChance ?? 0) < 0.35) return hold;
+        if (fire is not null && fire.Shot!.Chance >= 0.25) return fire;
+        return offer.Suggested.Action == ReactionAction.Fire ? hold : offer.Suggested;
+    }
+
+    /// <summary>Once anybody has shot, or has been plainly seen, there is nothing left to be quiet about.</summary>
+    private void Hear(SideView view)
+    {
+        var upTo = view.LogLength;
+        foreach (var e in view.EventsFrom(_heardTo))
+            if (e is ShotFired or ShotGlimpsed or AlarmRaised or Hurt) _loud = true;
+        if (view.Contacts.Any(c => c.InView && c.Mind.Noticed >= Rung.Alerted)) _loud = true;
+        _heardTo = upTo;
+    }
+
+    private (Order, string) Next(SideView view, Soldier me, ref (int Round, int Moves, int Orders, HashSet<int> Futile) turn)
+    {
+        var squad = view.Own.Where(s => s.InPlay).ToList();
+        var mates = squad.Where(s => s.Id != me.Id).ToList();
+        var threats = view.Contacts.Select(c =>
+        {
+            // The bot may use what any of its people see, but he fires only at what he sees himself.
+            var t = Threat.From(c);
+            var own = view.ContactsOf(me.Id).FirstOrDefault(x => x.Subject == c.Subject);
+            return t with { Shootable = own is { InView: true, Rung: >= Rung.Alerted } };
+        }).ToList();
+        var futile = turn.Futile;
+        var mission = view.Mission;
+
+        // Hands on the thing we came for.
+        if (mission.Core is CoreState.InPlace or CoreState.Dropped && Can(view, new UseOrder())) return (new UseOrder(), "takes the core");
+        if (Can(view, new LeaveOrder()) && (me.CarriesCore || mission.Core == CoreState.Out || (mission.Core == CoreState.Carried && Reach(mission) is { } c0 && _lay!.Metres(c0, me.Hex) < 6)))
+            return (new LeaveOrder(), "gets out");
+
+        var goal = Goal(view, me, squad, threats, out var room, out var pull);
+        var flood = _lay!.Flood(goal);
+
+        if (_loud || threats.Any(t => t.Shootable))
+        {
+            // Nobody has noticed: not worth the noise unless there are enough of us on him, or he is right in the way.
+            var quiet = 0.0;
+            if (!_loud && !_rash)
+            {
+                var together = threats.Where(t => t.Shootable).Select(t => squad.Sum(s => _fighter.Shooting(s, s.Hex, s.Stance, t, 60, false).Worth)).DefaultIfEmpty(0).Max();
+                quiet = together > 34 ? 0 : 16;
+            }
+
+            var close = threats.Where(t => t.Fresh || _lay.Metres(t.At, me.Hex) < 40).ToList();
+            if (close.Count > 0 && (_loud || quiet == 0 || turn.Moves == 0))
+            {
+                var want = new Want(flood, room, _loud ? pull : 0.5, Nerve: _rash ? 0.3 : me.CarriesCore ? 1.3 : 1, Quiet: quiet);
+                var intent = _fighter.Choose(view, me, close.Where(t => !futile.Contains(t.Id) || !t.Shootable).ToList(), want, mates, unchecked(_seed * 97 + me.Id * 13 + view.Round * 7), me.Ap, Skill.Mistake);
+                if (intent.Target is { } target && (intent.ShootFirst || intent.End == me.Hex) && !futile.Contains(target))
+                {
+                    if (intent.ShootStance != me.Stance && Can(view, new StanceOrder(intent.ShootStance))) return (new StanceOrder(intent.ShootStance), "ready to shoot");
+                    var fire = new FireOrder(target, intent.Mode);
+                    if (view.Plan(fire) is { Allowed: true, Shot: { } shot } && shot.Chance > 0.12) return (fire, $"shoots, {shot.Chance:P0}");
+                    futile.Add(target);
+                }
+
+                if (intent.End != me.Hex && turn.Moves < 2)
+                {
+                    turn.Moves++;
+                    if (Can(view, new MoveOrder(intent.End))) return (new MoveOrder(intent.End), $"moves up ({intent.Detail})");
+                }
+
+                if (Fighter.RoundsReady(me) < me.Weapon.Modes.Max(m => m.Rounds) && Can(view, new ReadyWeaponOrder())) return (new ReadyWeaponOrder(), "reloads");
+                return Finish(view, me, close, goal);
+            }
+        }
+
+        // Nobody about: go on, in bounds, together.
+        var strung = mates.Count == 0 ? 0 : mates.Max(m => flood.GetValueOrDefault(m.Hex, 9999)) / 5 - flood.GetValueOrDefault(me.Hex, 9999) / 5;
+        if (turn.Moves < 1 && (strung < 14 || _rash || me.CarriesCore))
+        {
+            turn.Moves++;
+            var low = !_rash && (!_loud || me.CarriesCore == false) && me.Hex.Point() is var p && InSightOfThem(view, p) && !me.CarriesCore;
+            var gait = low ? Gait.Crouched : Gait.Walk;
+            var spend = _rash ? me.Ap : me.CarriesCore ? me.Ap - 10 : me.Ap - 30;
+            var leg = _mover.Covered(view, me, goal, spend, threats, mates, 1.5, gait);
+            if (leg is { } l && l != me.Hex && Can(view, new MoveOrder(l, gait))) return (new MoveOrder(l, gait), "goes on");
+        }
+
+        return Finish(view, me, threats, goal);
+    }
+
+    /// <summary>From the outer rocks inwards somebody might be looking, whether or not we know of him.</summary>
+    private static bool InSightOfThem(SideView view, Point p) => view.Field.BuildingAt(p.Hex()) is null && p.X > -40 && p.X < 56 && p.Z < 38;
+
+    private static Hex? Reach(MissionState m) => m.CoreAt;
+
+    private Hex Goal(SideView view, Soldier me, List<Soldier> squad, List<Threat> threats, out double room, out double pull)
+    {
+        room = 1;
+        pull = 0.35;
+        var mission = view.Mission;
+        if (mission.Core is CoreState.Carried or CoreState.Out)
+        {
+            var carrier = squad.FirstOrDefault(s => s.CarriesCore) ?? me;
+            var exit = mission.Exits.Select(e => _lay!.Near(e.At)).Where(h => h is not null).Select(h => h!.Value)
+                .OrderBy(h => _lay!.Flood(h).GetValueOrDefault(carrier.Hex, 9999) / 5 + threats.Count(t => t.Fresh && _lay!.Metres(t.At, h) < _lay!.Metres(carrier.Hex, h)) * 6).First();
+            pull = me.CarriesCore ? 1.1 : 0.7;
+            return exit;
+        }
+
+        var core = mission.CoreAt is { } c ? _lay!.Near(c.Point(), 3) ?? c : squad[0].Hex;
+        while (_leg < _way.Count && squad.Count(s => _lay!.Metres(s.Hex, _way[_leg]) < 8 || _lay.Flood(core).GetValueOrDefault(s.Hex, 9999) < _lay.Flood(core).GetValueOrDefault(_way[_leg], 9999)) * 2 >= squad.Count) _leg++;
+        if (_leg < _way.Count)
+        {
+            room = 4;
+            return _way[_leg];
+        }
+
+        // One or two go in for it; the others stand where they can see the doors.
+        var taker = squad.OrderBy(s => _lay!.Flood(core).GetValueOrDefault(s.Hex, 9999) + (s.Role == Role.Marksman ? 100 : 0)).First();
+        room = taker == me ? 0.5 : 7;
+        pull = taker == me ? 0.6 : 0.4;
+        return core;
+    }
+
+    private (Order, string) Finish(SideView view, Soldier me, List<Threat> threats, Hex goal)
+    {
+        if (Fighter.RoundsReady(me) * 2 <= (me.Weapon.Magazine > 0 ? me.Weapon.Magazine : 4) && Can(view, new ReadyWeaponOrder())) return (new ReadyWeaponOrder(), "reloads");
+        if (!_rash && me.Stance == Stance.Standing && Can(view, new StanceOrder(Stance.Crouching))) return (new StanceOrder(Stance.Crouching), "gets down");
+        var worst = threats.OrderByDescending(t => _fighter.Danger(me.Hex, Stance.Standing, t)).FirstOrDefault();
+        var bearing = threats.Count > 0 ? Bearing.Of(me.Hex, worst.At) : Bearing.Of(me.Hex, goal);
+        if (_loud && view.Plan(new OverwatchOrder(bearing ?? me.Facing, 90)) is { Allowed: true, BankAfter: >= 25 }) return (new OverwatchOrder(bearing ?? me.Facing, 90), "watches");
+        if (bearing is { } b && Bearing.Apart(b, me.Facing) > 25 && Can(view, new TurnOrder(b))) return (new TurnOrder(b), "looks that way");
+        return (new EndTurnOrder(), "waits");
+    }
+
+    private static bool Can(SideView view, Order order) => view.Plan(order).Allowed;
+}
