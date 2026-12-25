@@ -79,6 +79,7 @@ public partial class RaidScene : Node3D
         if (_asked.Scenario is null && !_asked.SkipBriefing && !_asked.Auto) _hud.OpenBriefing(Papers.Briefing(_plan, _roster, Portrait));
         else Start();
         if (_asked is { Shot: not null, Scenario: null, Auto: false }) _pictures.Ready();
+        if (_asked.Trials) AddChild(new Trials(_site, new Trials.Marks_(on => _marks.Visible = on), _cast, _hud, GetViewport()));
         if (_asked.HandTest) AddChild(new HandTest(_referee, _stage, _intent, _cast, _camera, _hud, _pictures, _asked.Shots));
     }
 
@@ -223,7 +224,7 @@ public partial class RaidScene : Node3D
     private void ApplySettings()
     {
         _playback.Speed = _settings.Speed;
-        _eye.Follow = _settings.Follow;
+        _eye.Follow = _settings.Follow && _asked.Focus is null;
         _camera.EdgePanning = _settings.EdgePan;
         _marks.Style = (ReachStyle)Mathf.Clamp(_settings.ReachStyle, 0, 2);
         _sound[Volume.Master] = _settings.Master;

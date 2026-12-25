@@ -29,6 +29,7 @@ public sealed class CommandLine
         Size = Text("--size") == "1080" ? new Vector2I(1920, 1080) : Text("--size") == "4k" ? new Vector2I(3840, 2160) : new Vector2I(1600, 900);
         Measure = Has("--measure");
         SkipBriefing = Has("--skip-briefing");
+        Trials = Has("--trials");
         HandTest = Has("--hand-test");
         Headless = DisplayServer.GetName() == "headless";
     }
@@ -73,13 +74,16 @@ public sealed class CommandLine
 
     public bool SkipBriefing { get; }
 
+    /// <summary>Find where the frame time goes, one thing at a time.</summary>
+    public bool Trials { get; }
+
     /// <summary>Play part of a turn with made-up mouse and key events and say what came of each.</summary>
     public bool HandTest { get; }
 
     public bool Headless { get; }
 
     /// <summary>A run nobody is sitting at: windowed, out of the way, silent, and it quits by itself.</summary>
-    public bool Unattended => Auto || Shot is not null || ShotEvery is not null || Scenario is not null || Measure || Headless || HandTest;
+    public bool Unattended => Auto || Shot is not null || ShotEvery is not null || Scenario is not null || Measure || Headless || HandTest || Trials;
 
     private bool Has(string flag) => Array.IndexOf(_args, flag) >= 0;
 
