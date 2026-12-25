@@ -260,7 +260,7 @@ public sealed partial class Battle
             if (metres >= radius) continue;
 
             var (before, _) = Guess(contact, s);
-            var after = loud ? Math.Max(before, Rules.Noise.ShotCertainty) : Math.Max(before, Math.Min(before + Rules.Noise.SmallGain * (1 - metres / radius), Rules.Noise.SmallCeiling));
+            var after = loud ? Math.Max(before, Rules.Noise.OfShot(metres).Certainty) : Math.Max(before, Math.Min(before + Rules.Noise.SmallGain * (1 - metres / radius), Rules.Noise.SmallCeiling));
             Rung was = Rules.Noticing.RungOf(before), now = Rules.Noticing.RungOf(after);
             if (now > was) witnesses.Add(new Witness(contact.Subject, false, true, was, now));
         }
@@ -275,8 +275,9 @@ public sealed partial class Battle
         foreach (var contact in Contacts(s.Side))
         {
             var (before, _) = Guess(contact, s);
-            var hears = Metres(contact.Place, s.Hex) < s.Weapon.Loudness;
-            var after = hears ? Math.Max(before, Rules.Noise.ShotCertainty) : before;
+            var metres = Metres(contact.Place, s.Hex);
+            var hears = metres < s.Weapon.Loudness;
+            var after = hears ? Math.Max(before, Rules.Noise.OfShot(metres).Certainty) : before;
             var attention = contact.Heading is { } h && Bearing.Of(contact.Place, s.Hex) is { } b ? n.Attention(Bearing.Apart(h, b)) : 0.5;
             var sees = attention > n.RearShare && FieldOf(s.Side).Exposure(contact.Place, contact.Stance, s.Hex, s.Stance) >= n.LeastExposure;
             if (sees) after += 100 * s.Weapon.Flash * attention;
