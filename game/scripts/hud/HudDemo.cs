@@ -34,7 +34,7 @@ public partial class HudDemo : Node3D
     private static readonly string[] Moments =
     {
         "orders", "hover", "hover-far", "aiming", "aiming-refused", "refused", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
-        "contact", "alarm", "round", "bunched", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
+        "contact", "alarm", "round", "bunched", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
     };
 
     public override void _Ready()
@@ -161,6 +161,14 @@ public partial class HudDemo : Node3D
         yield return Key_(Key.Tab, true);
         yield return Key_(Key.Space);
         yield return Key_(Key.Escape);
+        yield return Key_(Key.T);
+        yield return Key_(Key.Key0);
+        yield return Key_(Key.Escape);
+        yield return ("smoke in hand", () => Enter("smoke"));
+        yield return Click("throw it", () => _hud.PlaceOf("throw"));
+        yield return Key_(Key.Space);
+        yield return Key_(Key.Escape);
+        yield return ("orders", () => Enter("orders"));
         yield return Key_(Key.V);
         yield return Click("the ground, short", () => screen / 2, MouseButton.Right);
         yield return Key_(Key.Key2);
@@ -302,7 +310,7 @@ public partial class HudDemo : Node3D
 
     private static readonly SoldierView Reyes = new()
     {
-        Id = "reyes", Name = "Reyes", Role = "Leader", Ap = 75, Hp = 58, HpMax = 70, Stance = HudStance.Crouching, Grenades = 1,
+        Id = "reyes", Name = "Reyes", Role = "Leader", Ap = 75, Hp = 58, HpMax = 70, Stance = HudStance.Crouching, Grenades = 1, Smokes = 1,
         Weapon = new WeaponView { Name = "Pulse carbine", Family = WeaponFamily.Energy, Heat = 0.42f, ShotsUntilHot = 3 }, Notice = Notice.Suspected,
     };
 
@@ -324,6 +332,7 @@ public partial class HudDemo : Node3D
         new() { Id = "standard", Kind = ActionKind.StandardShot, Name = "Standard shot", Cost = 40, Chance = standard, Refusal = shots, Detail = "Shoulder, breathe, fire" },
         new() { Id = "aimed", Kind = ActionKind.AimedShot, Name = "Aimed shot", Cost = 60, Chance = aimed, Refusal = shots, Detail = "Slow, and the best chance he has" },
         new() { Id = "grenade", Kind = ActionKind.Grenade, Name = "Grenade", Cost = 35, Badge = "1", Detail = "Everyone within 4 m of where it lands" },
+        new() { Id = "smoke", Kind = ActionKind.Smoke, Name = "Smoke", Cost = 35, Badge = "1", Detail = "A cloud nobody sees through, for three rounds" },
         new() { Id = "overwatch", Kind = ActionKind.Overwatch, Name = "Overwatch", Cost = 10, Detail = "Watch an arc and fire at whoever crosses it; ends his turn" },
         new() { Id = "ambush", Kind = ActionKind.Ambush, Name = "Set ambush", Cost = 10, Detail = "Hold fire until you give the word, then all fire at once" },
         new() { Id = "stand", Kind = ActionKind.Stand, Name = "Stand up", Cost = 8, Detail = "Faster on his feet, easier to see" },
@@ -510,6 +519,19 @@ public partial class HudDemo : Node3D
                     },
                 };
                 break;
+            case "smoke":
+                state = state with
+                {
+                    Selected = "smoke", Preview = new ApPreview(35, 28),
+                    Smoke = new SmokeView
+                    {
+                        Cost = 35, ThinsRound = 6, GoneRound = 7, FallsShort = 0.22f, GivesAway = new[] { new GivesAway(GiveawayKind.Quiet, "Hardly heard beyond 12 m", false) },
+                        Cuts = new SmokeCut[] { new("Ito", "Sentry", 0.6f, 0.25f, false), new("Reyes", "Tower watch", 0.8f, 0, true), new("Reyes", "Sentry", 0.5f, 0, true), new("Voss", "Machine gunner", 0.5f, 0, true, true) },
+                    },
+                };
+                break;
+            case "smoke-nobody": state = state with { Selected = "smoke", Smoke = new SmokeView { Cost = 35, ThinsRound = 6, GoneRound = 7 } }; break;
+            case "smoke-refused": state = state with { Selected = "smoke", Smoke = new SmokeView { Refusal = "Too far to throw" } }; break;
             case "blast-nobody": state = state with { Selected = "grenade", Blast = new BlastView { Cost = 35, Warning = "It may catch on something and fall short", FallsShort = 0.31f } }; break;
             case "blast-refused": state = state with { Selected = "grenade", Blast = new BlastView { Refusal = "Too far to throw" } }; break;
             case "bunched":
