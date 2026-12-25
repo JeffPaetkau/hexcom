@@ -324,7 +324,8 @@ public sealed partial class Playback
 
     private Surface SurfaceOf(Struck struck, string? id, int? soldier) => struck switch
     {
-        Struck.Soldier => Surface.Body,
+        // A round that hit somebody the squad cannot see must not sound or look as if it did.
+        Struck.Soldier => soldier is null ? Surface.Dirt : Surface.Body,
         Struck.Glass => Surface.Glass,
         Struck.Ground => Surface.Dirt,
         Struck.Prop => _site.Site.Props.FirstOrDefault(p => p.Id == id)?.Look is "rock" or "barrier" or "block" ? Surface.Concrete : Surface.Metal,

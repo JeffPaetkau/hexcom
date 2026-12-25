@@ -59,6 +59,9 @@ public sealed class Stage
 
     public bool IsOurs(int id) => _own.ContainsKey(id);
 
+    /// <summary>Whether somebody has been shot at in the last round, whoever did it: he is known of, seen or not.</summary>
+    public bool UnderFire(int own) => _contacts.Any(c => c.Key.Item1 == own && c.Value is { How: LearnedBy.BeingShot, RoundsOld: <= 1 });
+
     public Contact? ContactOf(int observer, int subject) => _contacts.TryGetValue((observer, subject), out var c) ? c : null;
 
     /// <summary>For each opponent known at all, what the best informed of ours holds; in view if any of them has him in view.</summary>

@@ -186,10 +186,10 @@ public partial class SoldierPanel : HudPart
         var who = by.Count == 1 ? State.Enemies.FirstOrDefault(e => e.Id == by[0])?.Name : null;
         switch (s.Notice)
         {
-            case Notice.Hidden: Add("eye-closed", "Unseen", Of(Notice.Hidden)); break;
-            case Notice.Exposed: Add("eye", "In view, not noticed", Of(Notice.Exposed)); break;
-            case Notice.Suspected: Add("eye", who is not null ? $"{who} is suspicious" : by.Count > 1 ? $"{by.Count} are suspicious" : "They suspect", Of(Notice.Suspected)); break;
-            default: Add("eye-lock", who is not null ? $"{who} is on to {s.Name}" : by.Count > 1 ? $"{by.Count} are on to {s.Name}" : $"They are on to {s.Name}", Of(Notice.Noticed)); break;
+            case Notice.Hidden: Add("eye-closed", s.NoticeWords ?? "No watcher in sight", Of(Notice.Hidden)); break;
+            case Notice.Exposed: Add("eye", s.NoticeWords ?? "In view, not noticed", Of(Notice.Exposed)); break;
+            case Notice.Suspected: Add("eye", s.NoticeWords ?? (who is not null ? $"{who} is suspicious" : by.Count > 1 ? $"{by.Count} are suspicious" : "They suspect"), Of(Notice.Suspected)); break;
+            default: Add("eye-lock", s.NoticeWords ?? (who is not null ? $"{who} is on to {s.Name}" : by.Count > 1 ? $"{by.Count} are on to {s.Name}" : $"They are on to {s.Name}"), Of(Notice.Noticed)); break;
         }
     }
 }

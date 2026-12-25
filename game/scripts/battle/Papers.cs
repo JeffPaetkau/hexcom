@@ -98,8 +98,8 @@ public static class Papers
                 Verdict.Won when s.FirstSpottedRound is null => "In and out, and nobody ever knew you were there.",
                 Verdict.Won when !m.AlarmRaised => "The core is out, and the alarm never went.",
                 Verdict.Won => lost == 0 ? "They were ready for you by the end, and it did them no good." : $"The core is out. {Number(lost)} stayed behind.",
-                Verdict.Lost => "The core is still in its cradle and the station knows how you came.",
-                _ => $"{Number(home)} got away, and the core stays where it was.",
+                Verdict.Lost => m.Core == CoreState.InPlace ? "The core is still in its cradle and the station knows how you came." : "The core got as far as the man who carried it.",
+                _ => $"{Number(home)} got away, {(m.Core == CoreState.InPlace ? "and the core stays where it was" : "and the core was left behind")}.",
             },
             Squad = end.Own.Select(o => new DebriefSoldier(o.Name, Words.Of(o.Role), !o.Down, o.Hp, o.HpMax, o.Record.Shots, o.Record.Hits, o.Record.Downed, portrait(Side.Player, o.Role))).ToList(),
             Statistics = new[]

@@ -100,6 +100,9 @@ public partial class TacticalCamera : Node3D
     /// <summary>Whether resting the cursor against the screen's edge pans.</summary>
     public bool EdgePanning { get; set; } = true;
 
+    /// <summary>Off while a page is up: its keys are not the camera's, and a cursor resting at the edge of it means nothing.</summary>
+    public bool Listening { get; set; } = true;
+
     /// <summary>Where Home (or F) goes, on the plan. The origin if null.</summary>
     public System.Func<Vector2>? HomePoint { get; set; }
 
@@ -219,8 +222,11 @@ public partial class TacticalCamera : Node3D
 
         if (ControlsEnabled && !_dragging && !_orbiting)
         {
-            ReadKeys((float)delta);
-            EdgePan((float)delta);
+            if (Listening)
+            {
+                ReadKeys((float)delta);
+                EdgePan((float)delta);
+            }
         }
 
         Ease((float)delta);

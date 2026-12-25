@@ -6,6 +6,7 @@ using Hexcom.Game.Fx;
 using Hexcom.Game.Interface;
 using Hexcom.Rules;
 using Hexcom.Rules.Battles;
+using Hexcom.Rules.Minds;
 using Hexcom.Rules.Grounds;
 using Ui = Hexcom.Game.Interface;
 using Side = Hexcom.Rules.Side;
@@ -124,13 +125,14 @@ public sealed class HudFeed
         };
     }
 
-    private SoldierView SoldierOf(OwnState o, Dictionary<int, (Notice Notice, List<string> By)> sights)
+    private SoldierView SoldierOf(OwnState o, Dictionary<int, (Notice Notice, List<string> By, string? Words)> sights)
     {
         var w = o.Weapon;
         return new SoldierView
         {
             Id = Id(o.Id), Name = o.Name, Role = Words.Of(o.Role), Portrait = Portrait(Side.Player, o.Role),
-            Ap = o.Ap, ApMax = Soldier.FullTurn, Hp = o.Hp, HpMax = o.HpMax,
+            // While orders open during a walk the picture is behind the battle: what he has to spend is what the battle says.
+            Ap = _intent.Open && _survey.Active is { } me && me.Id == o.Id ? me.Ap : o.Ap, ApMax = Soldier.FullTurn, Hp = o.Hp, HpMax = o.HpMax,
             Stance = o.Stance == Stance.Crouching ? HudStance.Crouching : HudStance.Standing,
             Weapon = new WeaponView
             {
@@ -140,7 +142,7 @@ public sealed class HudFeed
             },
             Grenades = o.Grenades > 0 ? o.Grenades : null,
             Overwatch = o.Held is { Ambush: false }, OverwatchArc = o.Held is { Ambush: false } arc ? (int)arc.Degrees : null, AmbushSet = o.Held is { Ambush: true },
-            CarryingCore = o.CarriesCore, Notice = sights.TryGetValue(o.Id, out var s) ? s.Notice : Notice.Hidden,
+            CarryingCore = o.CarriesCore, Notice = sights.TryGetValue(o.Id, out var s) ? s.Notice : Notice.Hidden, NoticeWords = s.Words,
         };
     }
 
@@ -184,9 +186,9 @@ public sealed class HudFeed
         };
     }
 
-    private SquadTag TagOf(OwnState o, Dictionary<int, (Notice Notice, List<string> By)> sights)
+    private SquadTag TagOf(OwnState o, Dictionary<int, (Notice Notice, List<string> By, string? Words)> sights)
     {
-        var (notice, by) = sights.TryGetValue(o.Id, out var s) ? s : (Notice.Hidden, new List<string>());
+        var (notice, by, _) = sights.TryGetValue(o.Id, out var s) ? s : (Notice.Hidden, new List<string>(), (string?)null);
         return new SquadTag
         {
             Id = Id(o.Id), At = _cast.Of(o.Id)?.Figure.HeadTop ?? At(o.Hex) + Vector3.Up * 1.9f, Name = o.Name, Hp = o.Hp, HpMax = o.HpMax,
@@ -199,13 +201,14 @@ public sealed class HudFeed
     /// For each of ours, whether he is noticed as far as the squad can tell: from what we can read in the minds of those we see, and
     /// otherwise from whether one of them has him in front of him.
     /// </summary>
-    private Dictionary<int, (Notice Notice, List<string> By)> Sights()
+    private Dictionary<int, (Notice Notice, List<string> By, string? Words)> Sights()
     {
         var known = _stage.Contacts.Where(c => c.InView && c.Rung >= Rung.Alerted).ToList();
-        var result = new Dictionary<int, (Notice, List<string>)>();
+        var result = new Dictionary<int, (Notice, List<string>, string?)>();
         foreach (var own in _stage.Own.Where(o => o.InPlay))
         {
-            var worst = Notice.Hidden;
+            var worst = _stage.UnderFire(own.Id) ? Notice.Noticed : Notice.Hidden;
+            string? words = worst == Notice.Noticed ? "Shot at from somewhere" : null;
             var by = new List<string>();
             foreach (var c in known)
             {
@@ -214,12 +217,16 @@ public sealed class HudFeed
                     notice = c.Mind.Noticed is Rung.Alerted or Rung.Engaged ? Notice.Noticed : c.Mind.Noticed is Rung.Suspicious or Rung.Searching ? Notice.Suspected : notice;
                 else if (_stage.ContactOf(own.Id, c.Subject) is { InView: true } && c.Heading is { } heading
                     && Bearing.Apart(heading, Bearings.From(At(c.Place), At(own.Hex))) <= 60)
-                    notice = Notice.Exposed;
+                    // Only the one he is surest of can be read in him. A man on his guard may well have seen this one too.
+                    notice = c.Mind.Noticed >= Rung.Searching || c.Mind.Alertness == Alertness.Combat ? Notice.Suspected : Notice.Exposed;
                 if (notice == Notice.Hidden) continue;
                 by.Add(Id(c.Subject));
-                if (notice > worst) worst = notice;
+
+                // Said plainly only of what can be read in him; otherwise it is a question.
+                var sure = c.Mind.ThinksOf == own.Id || notice == Notice.Exposed && c.Mind.Noticed == Rung.Unaware;
+                if (notice > worst || notice == worst && sure) (worst, words) = (notice, sure ? null : "Being watched?");
             }
-            result[own.Id] = (worst, by);
+            result[own.Id] = (worst, by, words);
         }
         return result;
     }
@@ -266,7 +273,7 @@ public sealed class HudFeed
     }
 
     /// <summary>The hit points of an ordinary man, which is what a stranger is taken for.</summary>
-    private const int Ordinary = 28;
+    private static readonly int Ordinary = OutpostRoster.Guard.HitPoints;
 
     private int Hits(double damage, int id) => Math.Max(1, (int)Math.Ceiling((_stage.LeftOf(id) ?? Ordinary) / damage));
 
@@ -387,7 +394,7 @@ public sealed class HudFeed
         return new ReactionView
         {
             ReactorId = Id(offer.Reactor), ReactorName = reactor.Name, ReactorRole = Words.Of(reactor.Role), ReactorPortrait = Portrait(Side.Player, reactor.Role),
-            Bank = offer.Purse, Why = offer.Kind.ToString(), MoverId = Id(offer.Subject),
+            Bank = Math.Max(reactor.Bank, offer.Purse), Why = offer.Purse < reactor.Bank ? $"{offer.Kind}: {offer.Purse} AP at most" : offer.Kind.ToString(), MoverId = Id(offer.Subject),
             MoverName = mover?.Mind.Role is { } role ? Words.Of(role) : "Hostile", MoverDoing = offer.Stretches.Count > 0 ? "is on the move" : "is about to act",
             MoveTicks = Math.Max(last, offer.Stretches.Count > 0 ? offer.Stretches.Max(t => t.To) - now : 0),
             Spans = offer.Stretches.Where(t => t.To > now).Select(t => new MoveSpan(Math.Max(0, t.From - now), t.To - now, t.Exposure > 0.7 ? Ui.Exposure.Open : t.Exposure > 0.05 ? Ui.Exposure.Partly : Ui.Exposure.Hidden,

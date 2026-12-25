@@ -115,6 +115,9 @@ public sealed record SoldierView
 
     /// <summary>Whether they know about him, the same as on his <see cref="SquadTag"/>.</summary>
     public Notice Notice { get; init; }
+
+    /// <summary>What to say of it, where the usual words would claim more than the squad knows.</summary>
+    public string? NoticeWords { get; init; }
 }
 
 public enum WeaponFamily { Kinetic, Energy }

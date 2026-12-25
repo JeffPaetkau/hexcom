@@ -8,7 +8,7 @@ namespace Hexcom.Game.Play;
 /// <summary>Moments worth a picture. The match is played by bots without one until the moment comes, then the picture takes over from there.</summary>
 public static class Scenarios
 {
-    public const string Names = "start contact shot aiming overwatch grenade reaction firefight inside indoors core debrief";
+    public const string Names = "start contact shot aiming overwatch grenade reaction firefight inside indoors core debrief account";
 
     /// <summary>Whether a battle has got to a scenario's moment. Null for a name that is not one.</summary>
     public static Func<Battle, bool>? Reached(string name) => name switch
@@ -23,7 +23,7 @@ public static class Scenarios
             && b.View(Side.Player).ContactsOf(b.Active.Id).Any(c => c.InView && b.Field.BuildingAt(c.Place)?.Id == "main"),
         "indoors" => b => Ours(b) && b.Field.BuildingAt(b.Active!.Hex)?.Id == "main",
         "core" => b => Ours(b) && b.Mission.Core == CoreState.Carried,
-        "debrief" => b => b.Phase == Phase.Over,
+        "debrief" or "account" => b => b.Phase == Phase.Over,
         _ => null,
     };
 

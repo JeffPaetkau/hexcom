@@ -104,7 +104,7 @@ public partial class RaidScene : Node3D
         GD.Print($"outpost built in {Time.GetTicksMsec() - began} ms");
         while (_referee.Busy) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
-        if (_madeFor != Wanted)
+        while (_madeFor != Wanted)
         {
             MakeBattle();
             while (_referee.Busy) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -490,9 +490,13 @@ public partial class RaidScene : Node3D
         _referee.Begin();
     }
 
+    private bool _retry, _told;
+
     private void Again()
     {
-        if (_referee.Busy) return;
+        // The battle may be in the middle of an enemy's turn: as soon as it is done, then.
+        _retry = _referee.Busy;
+        if (_retry) return;
         _again = null;
         GetTree().ReloadCurrentScene();
     }
@@ -523,6 +527,8 @@ public partial class RaidScene : Node3D
         _lap = began;
         _playback.Hurrying = !_asked.Unattended && (Input.IsKeyPressed(Key.Space) && !_intent.Open && _intent.Offer is null && Time.GetTicksMsec() - _askedAt > 500);
         _playback.Paused = _menu || !_started;
+        _camera.Listening = !_hud.PageOpen;
+        if (_retry) Again();
         _eye.Jolt(_effects.Shake);
 
         if (_started && !_menu && !_over) Carry(delta);
@@ -578,7 +584,18 @@ public partial class RaidScene : Node3D
                 if (!_intent.Open) Open();
                 break;
             default:
-                if (_referee.Faults > 50) Fail("too many faults");
+                if (_referee.Faults > 50)
+                {
+                    if (_asked.Unattended) Fail("too many faults");
+                    else if (!_told)
+                    {
+                        using var file = FileAccess.Open("user://fault.txt", FileAccess.ModeFlags.Write);
+                        file?.StoreString($"seed {_seed}, way {Way}, difficulty {_settings.Difficulty}\n\n{_referee.Report()}");
+                        _hud.Announce(new Banner("SOMETHING WENT WRONG", "The battle cannot go on: Escape, then Restart. A report was saved", BannerKind.Grave));
+                    }
+                    _told = true;
+                    break;
+                }
                 _referee.Begin();
                 break;
         }
@@ -619,7 +636,9 @@ public partial class RaidScene : Node3D
         _sound.Stop("siren", 3f);
         var won = end.Mission.Verdict == Rules.Battles.Verdict.Won;
         _sound.Play(won ? Cue.Victory : Cue.Defeat);
-        _hud.OpenDebrief(Papers.Debrief(end, Portrait) with { Account = Account.Of(_battle, _referee.Thoughts) });
+        var debrief = Papers.Debrief(end, Portrait) with { Account = Account.Of(_battle, _referee.Thoughts) };
+        if (_asked.Scenario == "account") _hud.OpenAccount(debrief);
+        else _hud.OpenDebrief(debrief);
         GD.Print($"over: seed {_seed} {end.Mission.Verdict} in round {end.Round}, {end.Mission.Statistics}; faults {_referee.Faults}; orders {_bot?.Orders}");
         if (_asked.Headless && _asked.Auto)
             foreach (var r in Account.Of(_battle, _referee.Thoughts)) GD.Print($"  {r.Round}. {r.Headline}: {string.Join("; ", r.Lines.Select(l => $"{l.Who}, {l.Words} ({l.Mood})"))}");

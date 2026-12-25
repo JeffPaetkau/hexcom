@@ -75,6 +75,17 @@ public sealed class Referee
     /// <summary>How many times somebody's mind failed and was passed over; a match with any is a bug worth reporting.</summary>
     public int Faults { get; private set; }
 
+    private readonly ConcurrentQueue<string> _faults = new();
+
+    private void Note(string what)
+    {
+        GD.Print($"FAULT {what}");
+        _faults.Enqueue($"round {Battle.Round}, event {Battle.Log.Count}: {what}");
+    }
+
+    /// <summary>Everything that went wrong and what had happened up to then, for whoever has to find out why.</summary>
+    public string Report() => string.Join("\n\n", _faults) + "\n\n" + string.Join("\n", Battle.Log.TakeLast(400));
+
     /// <summary>Done on the referee's thread just before the player is asked for an order.</summary>
     public Action? Prepare { get; set; }
 
@@ -132,7 +143,7 @@ public sealed class Referee
             {
                 Faults++;
                 GD.PushError($"The battle failed: {e}");
-                GD.Print($"FAULT {e}");
+                Note($"{e}");
             }
         });
     }
@@ -152,7 +163,7 @@ public sealed class Referee
         catch (Exception e)
         {
             Faults++;
-            GD.Print($"FAULT {active.Name}'s mind: {e}");
+            Note($"{active.Name}'s mind: {e}");
             order = new EndTurnOrder();
         }
 
@@ -177,7 +188,7 @@ public sealed class Referee
             catch (Exception e)
             {
                 Faults++;
-                GD.Print($"FAULT a mind's reaction: {e}");
+                Note($"a mind's reaction: {e}");
                 answer = offer.Suggested;
             }
             Battle.Answer(offer.Reactor, answer);
