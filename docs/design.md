@@ -73,6 +73,11 @@ alert, and bored guards do not.
   less; a kinetic shot is heard over the whole map, but past about 35 m only as "shooting, that way"; an energy shot carries a short way but its beam shows the shooter to anyone
   looking.
 - Certainty decays when nothing confirms it. An alerted unit never goes back to relaxed.
+- A relaxed man gets no further than "searching" about somebody new within one turn, unless he is shot at, told, or bumped into. From
+  a lit room into the dark, beyond 8 m, he notices half as well [ours].
+- A soldier who is alert, faces the place and has a clear line within 40 m makes out at once whoever a mate has in view [ours].
+- A known man on a fixed post stays as a faint mark, and in the forecasts, until somebody has seen the place empty [ours].
+- A burst, a body or a broken pane tells where *it* is, never where the one who caused it stands.
 
 **Knowing his mind** [Jeff]. As your certainty about an enemy grows, so does what you know of *his* awareness: first a shape,
 then who he is, then what he is doing, then whether he has noticed anyone, and whom. A man hidden in a tower who watches an enemy
@@ -101,10 +106,21 @@ land after he reaches cover.
 - **Surprise**: a contact crossing into being noticed. Everyone has it. Half the bank, a beat late: fire, turn, crouch, call it in.
 - **Overwatch**: declared arc (60/120/180°), the whole bank, on time, with an aim bonus for a narrow arc.
 - **Ambush**: several soldiers hold for one signal and all fire before anyone answers.
+- Both carry on into the next turn at the same price if the soldier is given nothing else to do [ours].
+- **At hand**: a man already fighting who is surprised within 4 m has his whole bank at once. Both sides [ours].
 - Once per crossing, only units who can act are asked, and holding fire is always allowed for the deliberate ones.
 
 The game pauses for the player only when one of theirs has points and a real choice (a shot worth taking, getting out of sight
-in time, a first call), with a suggested answer taken by one key. The rest happens by itself.
+in time, a first call), with a suggested answer taken by one key. The rest happens by itself. While the raid is still a secret the
+suggestion is never to shoot somebody who has noticed nothing, on overwatch either; an ambush still suggests it [ours].
+
+## Told before, not after
+
+What kills careful play is not being told enough before an order, so every forecast says it, danger first, about five lines [ours]:
+who would see him there, who could hit him there or on the way, his cover, the best shot he would have from there and what stops it,
+what is known behind a door. **A forecast says only what the squad knows**: "might" for a man who may have turned or gone, never that
+somebody is on overwatch, never a hint about a room nobody has seen. A shot it promises can be fired. Every number on the screen comes
+from one sum.
 
 ## Weapons [ours, "not stuck on a solution"]
 
@@ -117,7 +133,14 @@ The two families fit the awareness system rather than a table of counters:
 | Runs on | magazines, reload | a cell that heats; too many shots and it must cool |
 
 Shields and armour come later. **About two hits put a man down** [ours, tuned by play]. Shooting is a hit chance: range × exposure ×
-aim (snap 25 AP, standard 40, aimed 60); adjacent in the open cannot miss [Jeff: "happy for now"]. A miss goes somewhere. Grenades: one each for some.
+aim (snap 25 AP, standard 40, aimed 60); adjacent in the open cannot miss [Jeff: "happy for now"]. A miss goes somewhere. No one man
+should usually put a healthy one down in one action: each further round of a burst is 12 points worse, and each further shot in a turn
+20 worse, reactions included; a grenade counts as a shot [ours].
+
+- **Frag grenade**: 22 at the centre, behind cover too. The forecast covers everywhere it may burst and warns about our own.
+- **Smoke** [ours]: 3 m in radius, thick for three rounds counting the first, thin for one more. Two metres of it hide a man altogether;
+  rounds go through, but nobody can aim at somebody it hides. It works both ways. Whoever sees it grows wary and learns nothing about who
+  threw it. Morgan and Reyes carry one each, and so do two of theirs.
 
 ## The mission [Jeff: "sounds good"]
 
@@ -126,10 +149,15 @@ alarm makes it harder and does not end it.
 
 - Your 4: leader (energy carbine), scout (quick, quiet, kinetic SMG), gunner (kinetic automatic rifle), marksman (long kinetic rifle).
 - Their 10 or so: gate sentries, a tower watch, a walking patrol, an off-duty team in the barracks, an officer, a guard on the core.
-  Each has a post or a routine and a job when trouble starts. After the alarm a relief team arrives a few rounds later.
+  Each has a post or a routine and a job when trouble starts. After the alarm a relief team of three comes by the south road: 5 rounds
+  later, 7 on Easy, and 2 more when the squad came by the gate [ours].
 - Four ways in: the front gate, a gap in the fence, over the rear wall, round by the landing pad. The player picks one on the briefing and
-  starts about 25 m from it, so the walking is short [ours].
-- A generator switch in the shed cuts the energy fence, the alarm and the lamps, and everybody notices [ours].
+  starts about 25 m from it, so the walking is short; no patrolman comes within 30 m of the start in the first two rounds [ours].
+  The gate is the bold and hardest way, the gap in between, the rear and the pad (down a gully) reward patience. The briefing says so.
+- A generator switch in the shed cuts the energy fence, the alarm and the lamps, and everybody notices. The relief then comes after 10
+  rounds, because the station no longer answers [ours].
+- Easy, Normal and Hard change how fast the guards settle on something, how well they shoot and when the relief comes, never what they
+  are allowed to know [ours].
 - Ends: out with the core (won, better with everyone alive), everyone down (lost), out without it (abandoned). Then a summary.
 
 ## Enemy minds
@@ -139,4 +167,6 @@ alarm makes it harder and does not end it.
 - Suspicious: stops, turns, looks. Searching: goes to look, usually in pairs, another covers. Alerted: cover, call it in.
   Engaged: fights by role: hold, suppress, flank, fall back when hurt.
 - After losing you: search outwards from the last place, then a wary guard, never relaxed again.
-- The player should be able to tell why each one did what he did.
+- Nobody goes on waiting beside a killing, fires through a mate, or takes a second shot from the open when it is not worth the risk.
+- Once the alarm is up, one of them covers the way the squad came in, if he saw it, was told, or found a sign of it.
+- The player should be able to tell why each one did what he did. After the raid "What they knew" tells it round by round.
