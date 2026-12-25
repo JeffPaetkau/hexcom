@@ -170,7 +170,7 @@ public sealed class HudFeed
             var mind = own is null ? MindOf(_stage.Best(entry.Soldier)) : null;
             slots.Add(new TurnSlot
             {
-                Id = Id(entry.Soldier), Name = own?.Name ?? (entry.Role is { } r ? Words.Of(r) : "Unknown"), Role = entry.Role is { } role ? Words.Of(role) : "",
+                Id = Id(entry.Soldier), Name = own?.Name ?? (entry.Role is null ? "Unknown" : _stage.NameOf(entry.Soldier)), Role = entry.Role is { } role ? Words.Of(role) : "",
                 Side = entry.Side == Side.Player ? HudSide.Ours : HudSide.Theirs, Portrait = Portrait(entry.Side, entry.Role),
                 ShapeOnly = entry.Side == Side.Hostile && entry.Role is null, Mind = mind, StartsRound = starts, Acting = entry.Active, Holding = own?.Held is not null,
             });
@@ -190,7 +190,7 @@ public sealed class HudFeed
         {
             Id = Id(c.Subject), At = _cast.Of(c.Subject)?.Figure.HeadTop ?? At(c.Place) + Vector3.Up * 1.9f,
             Knowledge = mind is not null ? Knowledge.Mind : c.Mind.Activity is not null ? Knowledge.Doing : c.Mind.Role is not null ? Knowledge.Hostile : Knowledge.Shape,
-            Name = c.Mind.Role is { } role ? Words.Of(role) : "Hostile", Doing = c.Mind.Activity is { } a ? Words.Of(a) : null, Mind = mind,
+            Name = _stage.NameOf(c.Subject), Doing = c.Mind.Activity is { } a ? Words.Of(a) : null, Mind = mind,
             Sureness = mind switch { Mind.Suspicious => 0.35f, Mind.Searching => 0.6f, Mind.Alerted => 0.85f, Mind.KnowsWhere => 1f, _ => 0f },
             Health = _stage.LeftOf(c.Subject) is { } left ? Mathf.Clamp((float)left / Ordinary, 0.05f, 1f) : null,
             Noticed = c.Mind.ThinksOf is { } who ? Id(who) : null,
@@ -274,7 +274,7 @@ public sealed class HudFeed
 
         return new TargetView
         {
-            Id = Id(id), Name = contact.Mind.Role is { } role ? Words.Of(role) : "Hostile", Mode = mode.Rounds > 1 ? "Burst" : $"{mode.Name} shot",
+            Id = Id(id), Name = _stage.NameOf(id), Mode = mode.Rounds > 1 ? "Burst" : $"{mode.Name} shot",
             Cost = plan.Cost, Chance = (float)(shot?.Chance ?? 0), Rounds = mode.Rounds > 1 && shot is not null ? shot.Rounds.Select(r => (float)r).ToList() : Array.Empty<float>(), Reasons = reasons.Take(6).ToList(),
             DamageMin = (int)Math.Round(w.Damage * (1 - w.Spread)), DamageMax = (int)Math.Round(w.Damage * (1 + w.Spread)),
             HitsToDrop = Hits(w.Damage * (1 + w.Spread), id), HitsToDropAtWorst = Hits(w.Damage * (1 - w.Spread), id),
@@ -305,7 +305,7 @@ public sealed class HudFeed
         return new BlastView
         {
             Cost = plan.Cost, Refusal = plan.Refusal, Warning = plan.Warning, FallsShort = (float)blast.Landings.Where(l => l.FallsShort).Sum(l => l.Chance),
-            Caught = blast.Victims.Select(v => new BlastCatch(_stage.OwnOf(v.Soldier)?.Name ?? (_stage.RoleOf(v.Soldier) is { } role ? Words.Of(role) : "Hostile"),
+            Caught = blast.Victims.Select(v => new BlastCatch(_stage.NameOf(v.Soldier),
                 _stage.IsOurs(v.Soldier), v.Least, v.Most, (float)v.Chance, (float)v.DownChance, !_stage.IsOurs(v.Soldier) && _stage.Best(v.Soldier) is null or { InView: false })).ToList(),
             GivesAway = Warned(plan) is { } warned ? new[] { warned } : Array.Empty<GivesAway>(),
         };
@@ -320,7 +320,7 @@ public sealed class HudFeed
         return new SmokeView
         {
             Cost = plan.Cost, Refusal = plan.Refusal, ThinsRound = smoke.ThinsRound, GoneRound = smoke.GoneRound, FallsShort = (float)smoke.Landings.Where(l => l.FallsShort).Sum(l => l.Chance),
-            Cuts = smoke.Cuts.Select(c => new SmokeCut(_stage.OwnOf(c.Own)?.Name ?? "One of ours", _stage.RoleOf(c.Enemy) is { } role ? Words.Of(role) : "Hostile",
+            Cuts = smoke.Cuts.Select(c => new SmokeCut(_stage.NameOf(c.Own), _stage.NameOf(c.Enemy),
                 (float)c.Before, (float)c.After, c.Hidden, _stage.Best(c.Enemy) is null or { InView: false })).ToList(),
             GivesAway = Warned(plan) is { } warned ? new[] { warned } : Array.Empty<GivesAway>(),
         };
@@ -353,7 +353,7 @@ public sealed class HudFeed
     /// <summary>Who might notice, if he is where he was or has turned round since.</summary>
     private List<PerhapsSeen> Perhaps(OrderPlan move, List<int> atTheEnd)
         => move.Witnesses.Where(w => w.Sees && !Certain(w) && !atTheEnd.Contains(w.Enemy)).OrderBy(w => w.FromMemory).ThenByDescending(w => w.After)
-            .Select(w => new PerhapsSeen((_stage.RoleOf(w.Enemy) is { } role ? Words.Of(role) : "Hostile")
+            .Select(w => new PerhapsSeen(_stage.NameOf(w.Enemy)
                 + (w.IfLooking && w.FromMemory ? ", if still there and looking" : w.FromMemory ? ", if still there" : ", if he is looking this way"), Id(w.Enemy))).ToList();
 
     /// <summary>An order runs to its end, so what it may run into is said beforehand: who would notice him on the way, and whether he could still answer.</summary>
@@ -361,8 +361,7 @@ public sealed class HudFeed
     {
         var risks = new List<string>();
         var all = move.Witnesses.Where(w => w.Sees && Certain(w) && !atTheEnd.Contains(w.Enemy)).Select(w => w.Enemy).ToList();
-        string Who(int one) => _stage.RoleOf(one) is { } role ? $"The {Words.Of(role).ToLowerInvariant()}" : "Somebody";
-        if (all.Count > 0) risks.Add(all.Count == 1 ? $"{Who(all[0])} would notice on the way" : $"{all.Count} would notice on the way");
+        if (all.Count > 0) risks.Add(all.Count == 1 ? $"{Playback.Capital(_stage.Called(all[0]))} would notice on the way" : $"{all.Count} would notice on the way");
         if (Survey.Band(me, move.BankAfter) == ReachBand.Spent) risks.Add("Too little left to react");
         return risks;
     }
@@ -385,7 +384,7 @@ public sealed class HudFeed
             if (c.Mind.ThinksAt is { } thinks && Cast.Drawn(c) && !_stage.Own.Any(o => o.InPlay && o.Hex.DistanceTo(thinks) <= 1))
                 list.Add(new MarkerView
                 {
-                    Id = $"thinks-{c.Subject}", Kind = MarkerKind.ThinksHere, At = At(thinks), Label = c.Mind.Role is { } r ? Words.Of(r) : "He", Whose = Id(c.Subject),
+                    Id = $"thinks-{c.Subject}", Kind = MarkerKind.ThinksHere, At = At(thinks), Label = c.Mind.Role is null ? "He" : _stage.NameOf(c.Subject), Whose = Id(c.Subject),
                 });
 
             if (Cast.Drawn(c) || c.Rung == Rung.Unaware || _cast.Of(c.Subject) is { Showing: not Showing.Hidden }) continue;
@@ -393,12 +392,12 @@ public sealed class HudFeed
             list.Add(new MarkerView
             {
                 Id = $"contact-{c.Subject}", Kind = kind, At = At(c.Place), Radius = (float)c.Blur, Age = c.RoundsOld, Freshness = Fresh(c),
-                Label = kind switch { MarkerKind.LastSeen => c.Mind.Role is { } role ? Words.Of(role) : "Hostile", MarkerKind.Sound => "Heard", _ => "Movement" },
+                Label = kind switch { MarkerKind.LastSeen => _stage.NameOf(c.Subject), MarkerKind.Sound => "Heard", _ => "Movement" },
             });
         }
         // Nobody has him in mind any more, but he kept a post there and nobody has seen it empty.
         foreach (var c in _stage.Remembered.Where(c => _stage.Best(c.Subject) is null or { Rung: Rung.Unaware }))
-            list.Add(new MarkerView { Id = $"post-{c.Subject}", Kind = MarkerKind.LastSeen, At = At(c.Place), Age = c.RoundsOld, Freshness = 0.15f, Label = c.Mind.Role is { } post ? $"{Words.Of(post)}?" : "Somebody?" });
+            list.Add(new MarkerView { Id = $"post-{c.Subject}", Kind = MarkerKind.LastSeen, At = At(c.Place), Age = c.RoundsOld, Freshness = 0.15f, Label = c.Mind.Role is not null ? $"{_stage.NameOf(c.Subject)}?" : "Somebody?" });
         foreach (var n in _stage.Noises.Where(n => !list.Any(m => At(n.Place).DistanceTo(m.At) < 4f)))
             list.Add(new MarkerView
             {
@@ -468,7 +467,7 @@ public sealed class HudFeed
         {
             ReactorId = Id(offer.Reactor), ReactorName = reactor.Name, ReactorRole = Words.Of(reactor.Role), ReactorPortrait = Portrait(Side.Player, reactor.Role),
             Bank = Math.Max(reactor.Bank, offer.Purse), Why = offer.Purse < reactor.Bank ? $"{offer.Kind}: {offer.Purse} AP at most" : offer.Kind.ToString(), MoverId = Id(offer.Subject),
-            MoverName = mover?.Mind.Role is { } role ? Words.Of(role) : "Hostile", MoverDoing = offer.Stretches.Count > 0 ? "is on the move" : "is about to act",
+            MoverName = _stage.NameOf(offer.Subject), MoverDoing = offer.Stretches.Count > 0 ? "is on the move" : "is about to act",
             MoveTicks = Math.Max(last, offer.Stretches.Count > 0 ? offer.Stretches.Max(t => t.To) - now : 0),
             Spans = offer.Stretches.Where(t => t.To > now).Select(t => new MoveSpan(Math.Max(0, t.From - now), t.To - now, t.Exposure > 0.7 ? Ui.Exposure.Open : t.Exposure > 0.05 ? Ui.Exposure.Partly : Ui.Exposure.Hidden,
                 t.Exposure > 0.7 ? "In the open" : t.Exposure > 0.05 ? "Partly covered" : "Out of sight")).ToList(),

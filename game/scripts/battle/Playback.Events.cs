@@ -26,13 +26,9 @@ public sealed partial class Playback
     // ---- who and where ----
 
     /// <summary>A name the squad may use for somebody.</summary>
-    public string NameOf(int id)
-    {
-        if (_stage.OwnOf(id) is { } own) return own.Name;
-        return _stage.Best(id)?.Mind.Role is { } role ? $"the {Words.Of(role).ToLowerInvariant()}" : "a hostile";
-    }
+    public string NameOf(int id) => _stage.Called(id);
 
-    private static string Capital(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
+    internal static string Capital(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
 
     private Vector3 At(Hex hex) => _footing.At(hex);
 
