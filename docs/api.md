@@ -139,6 +139,21 @@ side by side.
   referee refuses what the caller cannot know: the core only if he has seen the stand empty or been told; a man down if he fell within 13 m or in his
   sight or was found; shooting if he heard some in the last two rounds; orders never. It makes no contact, but it wakes whom it reaches: alert, or wary for shooting.
 - The relief takes 5 rounds from the alarm.
+- Bursts climb: `ShotPlan.Rounds` has each round's chance, 12 points less than the one before. Every shot (one `FireOrder` or one shot from the bank)
+  after a man's first in the same turn, whoever's turn it is, is 10 points worse. `ShotPlan.Chance` is the first round's.
+- A grenade does 22 at the centre. `BlastPlan.Landings` lists every hex it may burst in, falling short included, and each `BlastVictim` has the least
+  and the most it may do him, the chance that it hurts him and the chance that it puts him down. The warning says if one of ours could be caught.
+- `SideView.Remembered`: sentries, watchmen and officers who are no longer contacts, at their last known place, until one of ours has looked hard enough
+  to have noticed a man there. Plans and `Report` count them; a `Witness` from memory says `FromMemory`. Patrols and troopers walk about, so are not kept.
+- Putting the power out brings the relief 10 rounds later, unless the alarm brings it sooner. The plan's warning says so, and `PowerCut.ReliefRound`.
+- Somebody relaxed who had no idea of an opponent when a turn began gets no surer of him than searching (74) before it ends, unless the man is within 6 m
+  straight in front, or he is shot at, told, or woken by a shot, a siren or the lights going out.
+- Out of a lit room (a lamp of the same building reaches him) he sees half as well beyond 8 m, anybody outside it, until the power is cut. Both sides.
+  `Witness.FromLitRoom` says that a forecast is milder for that.
+- Whoever was on overwatch and gives no order but to end his turn goes on watching the same arc at the same price: `OrderPlan.Keeps`, and
+  `Soldier.Watches` during his turn. Any other order ends it. An ambush has to be laid again.
+- Somebody already in combat, surprised by a man within 4 m of him or about to be, has his whole bank and loses no beat.
+- A move runs to its end whoever comes into view: the owner's ruling.
 - What a witness is thought to know rests on the last reading of his mind: somebody last seen in a fight counts as searching at least, not unaware.
 - Whether a door between two rooms stands open is noticed within 15 m, any other door or window within 60.
 - Told and heard certainty stop at 70 and 60: nobody is startled by, or can shoot at, what he was only told.

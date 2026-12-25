@@ -73,7 +73,7 @@ public sealed partial class Battle
             var attention = Rules.Noticing.Attention(Bearing.Apart(facing, Bearing.Of(from, reactor.Hex) ?? facing));
             if (attention <= Rules.Noticing.RearShare && metres > Rules.Noticing.RearMetres) return 0;
             return Rules.Noticing.Worth(ticks, FieldOf(reactor.Side).Exposure(from, subject.Stance, reactor.Hex, reactor.Stance), metres, attention,
-                Rules.Noticing.Of(reactor.Stance, moving: false), mind.Alertness ?? Alertness.Wary, SoldierStats.Default.Perception);
+                Rules.Noticing.Of(reactor.Stance, moving: false), mind.Alertness ?? Alertness.Wary, SoldierStats.Default.Perception) * (LooksOutOfLight(from, reactor.Hex, metres) ? Rules.Noticing.LitRoom : 1);
         }
     }
 

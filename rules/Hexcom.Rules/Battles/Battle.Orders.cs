@@ -29,6 +29,9 @@ public sealed partial class Battle
         switch (order)
         {
             case EndTurnOrder:
+                // Somebody who was watching an arc, and has done nothing else since, goes on watching it.
+                return s.Watches is { } arc && PlanHold(s, order, costs.Handle(prices.Overwatch), arc.Degrees) is { Allowed: true } again ? again with { Keeps = arc } : Yes(order, 0);
+
             case DeclareOrder:
                 return Yes(order, 0);
 
@@ -70,7 +73,8 @@ public sealed partial class Battle
 
             case UseOrder use:
                 var (refusal, price, act) = Usable(s, use.PlaceId);
-                return act is null ? No(order, refusal!) : Yes(order, costs.Handle(price));
+                if (act is null) return No(order, refusal!);
+                return Yes(order, costs.Handle(price), warning: PowerBringsRelief && s.Side == Side.Player && SwitchBy(s, use.PlaceId) is not null ? $"The station stops answering: the relief comes in {Rules.Mission.ReliefAfterPower} rounds" : null);
 
             case CallOrder call:
                 if (call.Channel is Channel.Hand or Channel.Siren) return No(order, "Not something he can choose");
@@ -236,6 +240,7 @@ public sealed partial class Battle
         {
             var (before, awake) = Guess(contact, s);
             double sure = before, heard = before;
+            var dazzled = false;
             var reach = (gait == Gait.Walk ? Rules.Noise.Walk : Rules.Noise.CrouchedWalk) * s.Stats.Loudness * Rules.Noise.WaryEars;
             for (var i = 1; i < steps.Count; i++)
             {
@@ -245,11 +250,18 @@ public sealed partial class Battle
                 if (metres > n.FarthestMetres) continue;
 
                 var attention = contact.Heading is { } h && Bearing.Of(contact.Place, hex) is { } b ? n.Attention(Bearing.Apart(h, b)) : 0.5;
-                sure += n.Worth(steps[i].Tick - steps[i - 1].Tick, FieldOf(s.Side).Exposure(contact.Place, contact.Stance, hex, stance), metres, attention, n.Of(stance, true), awake, 10);
+                var gain = n.Worth(steps[i].Tick - steps[i - 1].Tick, FieldOf(s.Side).Exposure(contact.Place, contact.Stance, hex, stance), metres, attention, n.Of(stance, true), awake, 10);
+                if (gain > 0 && LooksOutOfLight(contact.Place, hex, metres))
+                {
+                    gain *= n.LitRoom;
+                    dazzled = true;
+                }
+
+                sure = awake == Alertness.Relaxed && before < n.Suspicious ? Believed(sure, gain, metres, attention) : sure + gain;
             }
 
             Rung was = n.RungOf(before), sees = n.RungOf(Math.Min(sure, n.Ceiling)), hears = n.RungOf(heard);
-            if (sees > was || hears > was) witnesses.Add(new Witness(contact.Subject, sees > was, hears > was, was, sees > hears ? sees : hears, contact.Rung == Rung.Unaware));
+            if (sees > was || hears > was) witnesses.Add(new Witness(contact.Subject, sees > was, hears > was, was, sees > hears ? sees : hears, contact.Rung == Rung.Unaware, dazzled));
         }
 
         return witnesses;
@@ -323,6 +335,7 @@ public sealed partial class Battle
 
         var s = Active!;
         s.Ap -= plan.Cost;
+        if (order is not (EndTurnOrder or DeclareOrder)) s.Watches = null;
         _startled.Clear();
         Carry(s, order, plan);
         Flush();
@@ -335,7 +348,8 @@ public sealed partial class Battle
         switch (order)
         {
             case EndTurnOrder:
-                EndTurn();
+                if (plan.Keeps is { } same) Hold(s, same, done);
+                else EndTurn();
                 return;
 
             case DeclareOrder declare:
@@ -456,6 +470,7 @@ public sealed partial class Battle
     {
         if (Bearing.Apart(s.Facing, arc.Bearing) > 1) Face(s, arc.Bearing, 4);
         s.Held = arc;
+        s.Watches = arc.Ambush ? null : arc;
         Note(new ArcHeld(s.Id, arc), s.Side.Flag());
         Clock = done;
         EndTurn();

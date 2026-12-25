@@ -27,6 +27,9 @@ public sealed partial class Battle
         /// <summary>He has been startled by this one, and will not be again until he has half forgotten him.</summary>
         public bool Startled;
 
+        /// <summary>He had no idea of this one when the turn began.</summary>
+        public bool New = true;
+
         /// <summary>He has passed this one on.</summary>
         public bool Reported;
 
@@ -81,9 +84,11 @@ public sealed partial class Battle
             var gain = Rules.Noticing.Worth(ticks, exposure, Metres(observer.Hex, subject.Hex), attention,
                 Rules.Noticing.Of(subject.Stance, moving), observer.Alertness, observer.Stats.Perception);
             if (observer.Held is { } arc && arc.Covers(Bearing.Of(observer.Hex, subject.Hex) ?? arc.Bearing)) gain *= Rules.Noticing.HeldArc;
+            if (LooksOutOfLight(observer.Hex, subject.Hex, Metres(observer.Hex, subject.Hex))) gain *= Rules.Noticing.LitRoom;
             if (gain > 0.01)
             {
-                Raise(track, track.Certainty + gain, LearnedBy.Sight, subject.Hex, 0);
+                var to = observer.Dozing && track.New ? Believed(track.Certainty, gain, Metres(observer.Hex, subject.Hex), attention) : track.Certainty + gain;
+                Raise(track, to, LearnedBy.Sight, subject.Hex, 0);
                 track.Stance = subject.Stance;
                 track.Heading = subject.Facing;
                 if (track.Certainty >= Rules.Noticing.Searching) track.Identified = true;
@@ -92,6 +97,22 @@ public sealed partial class Battle
 
         Settle(track);
         LookOver(observer, subject, ticks);
+    }
+
+    /// <summary>How sure a look makes somebody relaxed of a man he had no idea of: not sure enough to act on this turn, unless it is right in front of him.</summary>
+    private double Believed(double before, double gain, double metres, double attention)
+        => metres < Rules.Noticing.UnmissableMetres && attention >= 1 ? before + gain : Math.Max(before, Math.Min(before + gain, Rules.Noticing.Alerted - 1));
+
+    /// <summary>Whether somebody would be looking from a lit room into the night, where he sees little beyond his own window.</summary>
+    private bool LooksOutOfLight(Hex from, Hex to, double metres)
+        => metres > Rules.Noticing.LitRoomMetres && !_powerCut && Field.BuildingAt(from) is { } room && Field.BuildingAt(to) != room && Field.LitIndoors(from);
+
+    /// <summary>At the start of every turn: who is half asleep, and of whom nobody has any idea.</summary>
+    private void MarkTheUnaware()
+    {
+        foreach (var s in _everyone) s.Dozing = s.Alertness == Alertness.Relaxed;
+        foreach (var track in _tracks)
+            if (track is not null) track.New = track.Certainty < Rules.Noticing.Suspicious;
     }
 
     /// <summary>Everybody who could see a soldier takes a look at what he is doing, for as long as it takes, and he at them.</summary>
@@ -180,9 +201,11 @@ public sealed partial class Battle
         track.Fresh = true;
         if (how != LearnedBy.Sight) track.Heading = null;
 
-        if (track.Certainty >= n.Alerted) Rouse(observer, Alertness.Combat);
-        else if (track.Certainty >= n.Searching) Rouse(observer, Alertness.Alert);
-        else if (track.Certainty >= n.Suspicious) Rouse(observer, Alertness.Wary);
+        // What wakes him is more than his own eyes and ears if he is shot at, or told, or finds a friend dead: then he believes it at once.
+        if (how is LearnedBy.BeingShot or LearnedBy.Flash or LearnedBy.Told or LearnedBy.Body) observer.Dozing = false;
+        if (track.Certainty >= n.Alerted) Stir(observer, Alertness.Combat);
+        else if (track.Certainty >= n.Searching) Stir(observer, Alertness.Alert);
+        else if (track.Certainty >= n.Suspicious) Stir(observer, Alertness.Wary);
 
         if (track.Certainty >= n.Alerted && !track.Startled)
         {

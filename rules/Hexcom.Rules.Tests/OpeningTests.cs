@@ -176,4 +176,25 @@ public class OpeningTests
         Assert.Equal(notices, battle.View(Side.Hostile).Field.IsOpen("d"));
         Assert.Equal(notices ? Alertness.Wary : Alertness.Relaxed, battle.Everyone[1].Alertness);
     }
+
+    [Fact]
+    public void A_station_that_stops_answering_brings_the_relief_and_the_player_is_told()
+    {
+        var site = Plans.Empty(40) with
+        {
+            Places = new[] { new Place("switch", PlaceKind.Power, new(1, 0)), new Place("road", PlaceKind.Relief, new(30, 30)) },
+        };
+        var battle = new Battle(site, new[] { Rosters.Ours(new(0, 0)), Rosters.Theirs(new(30, 0), 90), Rosters.Theirs(new(30, 30), name: "Relief") with { Relief = true } }, 1);
+        Assert.Contains("10 rounds", battle.Plan(new UseOrder("switch")).Warning);
+        battle.Commit(new UseOrder("switch"));
+        Assert.Equal(11, battle.View(Side.Player).EventsFrom(0).OfType<PowerCut>().Single().ReliefRound);
+        while (battle.Round < 11)
+        {
+            Assert.False(battle.Everyone[2].InPlay);
+            Next(battle);
+        }
+
+        Assert.True(battle.Everyone[2].InPlay);
+        Assert.False(battle.Mission.AlarmRaised);
+    }
 }

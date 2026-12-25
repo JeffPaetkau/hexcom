@@ -26,9 +26,17 @@ public sealed partial class Battle
         var rounds = weapon.Magazine > 0 ? Math.Min(mode.Rounds, shooter.Loaded) : mode.Rounds;
         if (look.Glass) rounds--;
         var left = Math.Max(1, target.Stats.HitPoints - _damageSeen[target.Id]);
-        return new ShotPlan(shooter.Id, target.Id, mode, metres, exposure, chance, chance * Math.Max(0, rounds) * weapon.Damage,
-            Downs(weapon, left, rounds, chance), look.Glass);
+        var chances = Enumerable.Range(look.Glass ? 1 : 0, Math.Max(0, rounds)).Select(round => Settled(chance, shooter, round)).ToArray();
+        return new ShotPlan(shooter.Id, target.Id, mode, metres, exposure, chances.Length > 0 ? chances[0] : Settled(chance, shooter, 0), chances.Sum() * weapon.Damage,
+            Downs(weapon, left, chances), look.Glass, chances);
     }
+
+    /// <summary>How many times each has fired since the turn began, his own or anybody's.</summary>
+    private readonly Dictionary<int, int> _fired = new();
+
+    /// <summary>A chance after the climb of the burst and the shots he has already loosed off this turn.</summary>
+    private double Settled(double chance, Soldier shooter, int round)
+        => chance <= 0 ? 0 : Math.Max(Rules.Shooting.Least, chance - round * Rules.Shooting.PerFurtherRound - _fired.GetValueOrDefault(shooter.Id) * Rules.Shooting.PerFurtherShot);
 
     internal double HitChance(Firearm weapon, double metres, double exposure, FireMode mode, int skill, Stance stance, double aim, bool moving)
     {
@@ -48,15 +56,15 @@ public sealed partial class Battle
     }
 
     /// <summary>The chance that a burst takes a man's last points, with the luck of each hit's damage counted.</summary>
-    private static double Downs(Firearm weapon, int left, int rounds, double chance)
+    private static double Downs(Firearm weapon, int left, IReadOnlyList<double> chances)
     {
         double least = weapon.Damage * (1 - weapon.Spread), most = weapon.Damage * (1 + weapon.Spread);
-        if (rounds <= 0 || rounds * Math.Round(most) < left) return 0;
+        if (chances.Count * Math.Round(most) < left) return 0;
 
         // The chance of having done each amount so far, all that is enough counted together at the end.
         var done = new double[left + 1];
         done[0] = 1;
-        for (var round = 0; round < rounds; round++)
+        foreach (var chance in chances)
         {
             var next = new double[left + 1];
             for (var had = 0; had <= left; had++)
@@ -130,6 +138,7 @@ public sealed partial class Battle
             var stands = Field.Stand(target.Hex);
             var parts = Field.OpenParts(eye, stands, target.Stance, weapon.Family);
             var plan = Shot(Field, shooter, shooter.Hex, shooter.Stance, target, target.Hex, target.Stance, mode, aim, moving);
+            var sure = HitChance(weapon, plan.Range, plan.Exposure, mode, shooter.Stats.Aim, shooter.Stance, aim, moving);
             var chest = Body.Chest(stands, target.Stance);
 
             if (plan.BreaksGlass && Field.Fly(eye, parts.Count > 0 ? parts[0].At : chest, weapon.Family, stopsOnGlass: true) is { Struck: Struck.Glass } pane)
@@ -138,7 +147,7 @@ public sealed partial class Battle
                 continue;
             }
 
-            if (parts.Count > 0 && _dice.NextDouble() < plan.Chance)
+            if (parts.Count > 0 && _dice.NextDouble() < Settled(sure, shooter, round - 1))
             {
                 var part = Pick(parts);
                 var damage = weapon.Damage * (1 + weapon.Spread * (2 * _dice.NextDouble() - 1)) * (part.Force < 1 ? Rules.Shooting.ThroughLight : 1);
@@ -206,6 +215,7 @@ public sealed partial class Battle
             Note(new Suppressed(target.Id, lost), Audience(target), at);
         }
 
+        _fired[shooter.Id] = _fired.GetValueOrDefault(shooter.Id) + 1;
         GiveAway(shooter, target, weapon);
     }
 

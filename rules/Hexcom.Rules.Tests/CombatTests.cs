@@ -369,4 +369,87 @@ public class CombatTests
         Assert.InRange((double)helped / bursts, forecast[1].Chance - 0.12, forecast[1].Chance + 0.12);
         Assert.InRange(far, 0, bursts / 50);
     }
+
+    // ---- settling down to shoot ----
+
+    [Fact]
+    public void Each_round_of_a_burst_is_wilder_than_the_last_and_so_is_each_shot_of_the_turn()
+    {
+        var battle = Seen(15, Armoury.Smg);
+        var burst = battle.Plan(new FireOrder(1, "Burst")).Shot!;
+        Assert.Equal(3, burst.Rounds.Count);
+        Assert.Equal(burst.Chance, burst.Rounds[0]);
+        Assert.Equal(0.12, burst.Rounds[0] - burst.Rounds[1], 6);
+        Assert.Equal(0.12, burst.Rounds[1] - burst.Rounds[2], 6);
+        Assert.Equal(burst.Rounds.Sum() * 12, burst.ExpectedDamage, 6);
+
+        var first = battle.Plan(new FireOrder(1, "Snap")).Shot!.Chance;
+        battle.Commit(new FireOrder(1, "Snap"));
+        while (battle.Window is { } window) battle.Answer(window.Open.First().Reactor, window.Open.First().Options.First(o => o.Action == ReactionAction.Hold));
+        Assert.Equal(first - 0.10, battle.Plan(new FireOrder(1, "Snap")).Shot!.Chance, 6);
+
+        Until(battle, 0);
+        Assert.Equal(first, battle.Plan(new FireOrder(1, "Snap")).Shot!.Chance, 6);
+    }
+
+    [Fact]
+    public void Nobody_healthy_usually_dies_to_one_action()
+    {
+        foreach (var weapon in new[] { Armoury.Carbine, Armoury.Smg, Armoury.AutoRifle, Armoury.LongRifle, Armoury.GuardRifle, Armoury.GuardBeam, Armoury.Sidearm })
+        foreach (var metres in new[] { 3, 8, 15, 25 })
+        {
+            var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, 0), 90, weapon), Rosters.Theirs(new(metres, 0), 90) with { Stats = new SoldierStats { Initiative = 1, HitPoints = 24 } } }, 1);
+            Until(battle, 0);
+            foreach (var mode in weapon.Modes)
+            {
+                if (battle.Plan(new FireOrder(1, mode.Name)).Shot is not { } shot) continue;
+                _out.WriteLine($"{weapon.Name} {mode.Name} at {metres}: {string.Join(" ", shot.Rounds.Select(r => r.ToString("P0")))}, downs {shot.DownChance:P0}");
+                Assert.True(shot.DownChance < 0.5);
+            }
+        }
+    }
+
+    [Fact]
+    public void A_man_in_a_fight_has_his_whole_bank_for_somebody_who_comes_round_the_corner_on_top_of_him()
+    {
+        // The corner is at his elbow, or across the yard.
+        foreach (var (at, purse, beat) in new[] { (new Point(12.5, -2), 50, 0), (new Point(-10, -5), 25, 5) })
+        {
+            var walls = new[] { new Wall("side", new Point(10, 1), new Point(10, 30), 3), new Wall("end", new Point(10, 1), new Point(14.2, 1), 3) };
+            var battle = new Battle(Plans.Empty(60, walls), new[] { Rosters.Ours(new(15, 9), 0, initiative: 1), Rosters.Theirs(at, at.X > 0 ? 170 : 110, alertness: Alertness.Combat, initiative: 40) }, 3);
+            while (battle.Active!.Ap > 73) battle.Commit(new TurnOrder(Bearing.Wrap(battle.Active.Facing + 20)));
+            battle.Commit(new TurnOrder(100));
+            var bank = battle.Commit(new EndTurnOrder()).BankAfter;
+            battle.Commit(new MoveOrder(battle.Field.Nearest(new(15, -6))!.Value));
+            var offer = battle.Window!.Offers.Single();
+            Assert.Equal(ReactionKind.Surprise, offer.Kind);
+            Assert.Equal(purse == 50 ? bank : bank / 2, offer.Purse);
+            Assert.All(offer.Options.Where(o => o.Action != ReactionAction.Hold), o => Assert.Equal(battle.Window.Tick + beat, o.Starts));
+        }
+    }
+
+    // ---- going on watching ----
+
+    [Fact]
+    public void Somebody_on_overwatch_who_does_nothing_else_goes_on_watching_at_the_same_price()
+    {
+        var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, 0), 90), Rosters.Theirs(new(40, 40), 180) }, 1);
+        var first = battle.Commit(new OverwatchOrder(60, 120));
+        Until(battle, 0);
+        Assert.Null(battle.Everyone[0].Held);
+        Assert.Equal(new HeldArc(60, 120), battle.Everyone[0].Watches);
+
+        var plan = battle.Commit(new EndTurnOrder());
+        Assert.Equal(new HeldArc(60, 120), plan.Keeps);
+        Assert.Equal((first.Cost, first.BankAfter), (plan.Cost, plan.BankAfter));
+        Assert.Equal(new HeldArc(60, 120), battle.Everyone[0].Held);
+        Assert.Equal(plan.BankAfter, battle.Everyone[0].Bank);
+
+        // Anything else he does ends it.
+        Until(battle, 0);
+        battle.Commit(new TurnOrder(90));
+        Assert.Null(battle.Everyone[0].Watches);
+        Assert.Null(battle.Commit(new EndTurnOrder()).Keeps);
+        Assert.Null(battle.Everyone[0].Held);
+    }
 }

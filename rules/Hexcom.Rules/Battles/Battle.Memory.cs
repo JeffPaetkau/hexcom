@@ -42,6 +42,7 @@ public sealed partial class Battle
 
         var worth = Rules.Noticing.Worth(ticks, FieldOf(observer.Side).Exposure(observer.Hex, observer.Stance, last.Place, last.Stance), Metres(observer.Hex, last.Place),
             Attention(observer, last.Place), Rules.Noticing.Of(last.Stance, moving: false), observer.Alertness, observer.Stats.Perception);
+        if (LooksOutOfLight(observer.Hex, last.Place, Metres(observer.Hex, last.Place))) worth *= Rules.Noticing.LitRoom;
         if (worth <= 0) return;
 
         var key = (observer.Side, subject.Id);

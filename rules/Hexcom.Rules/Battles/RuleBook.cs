@@ -109,6 +109,17 @@ public sealed record NoticeRules
     public double Alert { get; init; } = 8;
     public double Combat { get; init; } = 40;
 
+    /// <summary>
+    /// Straight in front and nearer than this, even a man half asleep takes in at once what he is looking at. Otherwise somebody relaxed who had
+    /// no idea of an opponent gets no further than searching for him before the turn is over: it takes a moment to believe one's eyes.
+    /// </summary>
+    public double UnmissableMetres { get; init; } = 6;
+
+    /// <summary>What a look out of a lit room into the night is worth, beyond <see cref="LitRoomMetres"/>.</summary>
+    public double LitRoom { get; init; } = 0.5;
+
+    public double LitRoomMetres { get; init; } = 8;
+
     public double WalkingUpright { get; init; } = 1;
     public double WalkingCrouched { get; init; } = 0.35;
     public double StillUpright { get; init; } = 0.5;
@@ -274,6 +285,12 @@ public sealed record ShootingRules
 
     public double CrouchedShooter { get; init; } = 1.05;
 
+    /// <summary>Off the chance of each round of a burst after the first, and again for each after that: the muzzle climbs.</summary>
+    public double PerFurtherRound { get; init; } = 0.12;
+
+    /// <summary>Off the chance of a man's every shot after his first in the same turn, whoever's turn it is.</summary>
+    public double PerFurtherShot { get; init; } = 0.10;
+
     /// <summary>Against somebody on the move.</summary>
     public double Moving { get; init; } = 0.85;
 
@@ -297,6 +314,9 @@ public sealed record ReactionRules
 {
     /// <summary>The share of his bank a surprised man can lay hands on.</summary>
     public double SurpriseShare { get; init; } = 0.5;
+
+    /// <summary>Somebody already fighting has his whole bank and loses no beat against a man this near, or about to be.</summary>
+    public double AtHandMetres { get; init; } = 4;
 
     /// <summary>The beat he loses first.</summary>
     public int SurpriseDelay { get; init; } = 5;
@@ -346,6 +366,9 @@ public sealed record MissionRules
 {
     /// <summary>Rounds from the alarm to the relief team: long enough that they do not land in the middle of the first firefight.</summary>
     public int ReliefAfter { get; init; } = 5;
+
+    /// <summary>Rounds from the lights going out to the relief team, if no alarm has brought it sooner: the station has stopped answering.</summary>
+    public int ReliefAfterPower { get; init; } = 10;
 
     /// <summary>How near he must be to a thing to use it.</summary>
     public double Reach { get; init; } = 1.7;
