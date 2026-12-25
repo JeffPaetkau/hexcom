@@ -30,8 +30,8 @@ public partial class Sound : Node
         [Cue.HitGlass] = new("hit_glass", 5, -7f, 0.08f), [Cue.HitBody] = new("hit_body", 5, -3f, 0.06f), [Cue.HitArmour] = new("hit_armour", 5, -4f, 0.06f),
         [Cue.HitField] = new("hit_field", 4, -5f, 0.05f), [Cue.HitWood] = new("hit_wood", 4, -7f, 0.08f), [Cue.GlassBreak] = new("glass_break", 4, -3f, 0.05f, 2),
 
-        [Cue.StepDirt] = new("step_dirt", 8, -8f, 0.07f, 6), [Cue.StepConcrete] = new("step_concrete", 8, -9f, 0.07f, 6), [Cue.StepMetal] = new("step_metal", 8, -8f, 0.06f, 6),
-        [Cue.CrouchStep] = new("crouch_step", 6, -11f, 0.07f, 4), [Cue.BodyFall] = new("body_fall", 3, -4f), [Cue.Vault] = new("vault", 3, -7f), [Cue.Cloth] = new("cloth", 4, -10f, 0.08f),
+        [Cue.StepDirt] = new("step_dirt", 8, -5f, 0.07f, 6), [Cue.StepConcrete] = new("step_concrete", 8, -6f, 0.07f, 6), [Cue.StepMetal] = new("step_metal", 8, -5f, 0.06f, 6),
+        [Cue.CrouchStep] = new("crouch_step", 6, -8f, 0.07f, 4), [Cue.BodyFall] = new("body_fall", 3, -4f), [Cue.Vault] = new("vault", 3, -7f), [Cue.Cloth] = new("cloth", 4, -10f, 0.08f),
 
         [Cue.DoorOpen] = new("door_open", 2, -5f, 0.02f), [Cue.DoorShut] = new("door_shut", 2, -5f, 0.02f), [Cue.AlarmPanel] = new("alarm_panel", 2, -3f, 0f),
         [Cue.RadioOurs] = new("radio_ours", 5, -9f, 0.03f, 2), [Cue.RadioTheirs] = new("radio_theirs", 5, -7f, 0.03f, 2), [Cue.Shout] = new("shout", 4, -5f, 0.06f, 2),
@@ -45,7 +45,7 @@ public partial class Sound : Node
 
     private static readonly Dictionary<Loop, (string File, float Gain)> Loops = new()
     {
-        [Loop.Wind] = ("wind", -16f), [Loop.Generator] = ("generator", -12f), [Loop.AlarmSiren] = ("alarm_siren", -8f),
+        [Loop.Wind] = ("wind", -19f), [Loop.Generator] = ("generator", -15f), [Loop.AlarmSiren] = ("alarm_siren", -8f),
         [Loop.FieldHum] = ("field_hum", -14f), [Loop.DropShipIdle] = ("drop_ship_idle", -5f),
     };
 
@@ -59,7 +59,7 @@ public partial class Sound : Node
     private readonly List<(AudioStreamPlayer3D Player, Cue Cue)> _placed = new();
     private readonly List<(AudioStreamPlayer Player, Cue Cue)> _flat = new();
     private readonly Dictionary<string, Running> _loops = new();
-    private readonly float[] _volumes = { 0.8f, 1f, 0.7f, 0.8f };
+    private readonly float[] _volumes = { 0.9f, 1f, 0.7f, 0.8f };
     private readonly Queue<string> _toLoad = new();
 
     private AudioStreamPlayer? _music;
@@ -222,7 +222,7 @@ public partial class Sound : Node
             AddChild(_music);
         }
         if (!_music.Playing) _music.Play();
-        (_calmWanted, _combatWanted) = mood switch { Mood.Calm => (-7f, Off), Mood.Combat => (-10f, -8f), _ => (Off, Off) };
+        (_calmWanted, _combatWanted) = mood switch { Mood.Calm => (-9f, Off), Mood.Combat => (-13f, -10f), _ => (Off, Off) };
         _moodRate = 1f / Math.Max(seconds, 0.05f);
     }
 
