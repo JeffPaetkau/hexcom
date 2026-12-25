@@ -171,6 +171,7 @@ public sealed partial class Playback : Node
             {
                 _stage.Apply(e);
                 if (e is DoorMoved door) _site.SetDoor(door.DoorId, door.Open, false);
+                if (e is PowerCut) _site.SetPower(false);
                 Played?.Invoke(e);
             }
         }

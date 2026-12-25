@@ -128,7 +128,7 @@ public partial class RaidScene : Node3D
 
     private void Build()
     {
-        var field = _battle.Field;
+        var field = _referee.View.Field;
         _site = new SiteView(_plan);
         AddChild(_site);
         if (_site.GetChildCount() == 0 && !_asked.Headless) AddChild(new BareSite(_site));
@@ -191,6 +191,7 @@ public partial class RaidScene : Node3D
             if (field.IsOpen(door.Id) != door.Open) _site.SetDoor(door.Id, field.IsOpen(door.Id), false);
         if (_battle.Mission.AlarmRaised) _site.SetAlarm(true);
         if (_battle.Mission.Core != CoreState.InPlace) _site.SetCoreTaken(true);
+        if (_battle.Mission.PowerCut) _site.SetPower(false);
     }
 
     private Vector2 Home()

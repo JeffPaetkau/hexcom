@@ -435,8 +435,15 @@ public sealed partial class Intent : Node
         var use = _survey.Plan(new UseOrder());
         if (use.Allowed)
         {
-            var core = _stage.Mission is { Core: CoreState.InPlace or CoreState.Dropped, CoreAt: { } at } && at.DistanceTo(me.Hex) <= 3;
-            return new ActionView { Id = "use", Kind = core ? ActionKind.TakeCore : ActionKind.Use, Name = core ? "Take the core" : "Cut the alarm", Cost = use.Cost, Detail = core ? "What we came for." : "Silence the siren. The relief may already be on its way." };
+            var here = _footing.At(me.Hex);
+            var core = _stage.Mission is { Core: CoreState.InPlace or CoreState.Dropped, CoreAt: { } at } && at.DistanceTo(me.Hex) <= 2;
+            var power = !core && _site.Site.Places.Where(p => p.Kind is PlaceKind.Power or PlaceKind.Alarm)
+                .OrderBy(p => p.At.ToVector().DistanceTo(new Vector2(here.X, here.Z))).FirstOrDefault() is { Kind: PlaceKind.Power };
+            return new ActionView
+            {
+                Id = "use", Kind = core ? ActionKind.TakeCore : ActionKind.Use, Name = core ? "Take the core" : power ? "Cut the power" : "Cut the alarm", Cost = use.Cost,
+                Detail = core ? "What we came for." : power ? "Lamps, energy fence and alarm all go out, for good." : "Silence the siren. The relief may already be on its way.",
+            };
         }
 
         var from = _field.Stand(me.Hex).Plan;
@@ -498,7 +505,7 @@ public sealed partial class Intent : Node
     {
         var hex = Hex.At(at.X, at.Z);
         foreach (var place in _site.Site.Places)
-            if (place.Kind is PlaceKind.Objective or PlaceKind.Alarm && new Vector2(at.X, at.Z).DistanceTo(place.At.ToVector()) < 1.1f) HoverPlace = place;
+            if (place.Kind is PlaceKind.Objective or PlaceKind.Alarm or PlaceKind.Power && new Vector2(at.X, at.Z).DistanceTo(place.At.ToVector()) < 1.1f) HoverPlace = place;
 
         Hover = hex;
         if (!Open || _referee.Busy || _survey.Reach is not { } reach || reach.Contains(hex) || (Me is { } me && me.Hex == hex)) return;

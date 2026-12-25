@@ -155,7 +155,8 @@ public sealed partial class Playback
                 break;
 
             case GlassBroken g:
-                Shatter(g.WallId);
+                if (g.FoundSo) _site.BreakGlass(g.WallId);
+                else Shatter(g.WallId);
                 break;
 
             case NoiseHeard n:
@@ -192,6 +193,13 @@ public sealed partial class Playback
                 Ear?.Play(Cue.AlarmPanel);
                 _hud.Announce(new Banner("ALARM RAISED", $"Relief team in round {a.ReliefRound}", BannerKind.Grave));
                 _hud.AddLog(new LogLine($"The alarm is up. Relief is due in round {a.ReliefRound}.", LogKind.Warning));
+                Hold(0.8);
+                break;
+
+            case PowerCut p:
+                _site.SetPower(false);
+                _hud.Announce(new Banner("POWER CUT", "The energy fence is down and the lamps are out"));
+                _hud.AddLog(new LogLine("The power is out.", LogKind.Ours));
                 Hold(0.8);
                 break;
 
@@ -383,6 +391,13 @@ public sealed partial class Playback
 
     private void GoDown(WentDown d)
     {
+        if (d.FoundSo && _stage.Best(d.Soldier) is { } found)
+        {
+            var body = _cast.Need(d.Soldier, At(found.Place), (float)(found.Heading ?? 0));
+            body.Feet = At(found.Place);
+            _cast.Drop(body, body.Feet + Vector3.Forward, true);
+            return;
+        }
         if (_cast.Of(d.Soldier) is not { } lost) return;
         var ours = _stage.IsOurs(d.Soldier);
         var from = d.By is { } by && _cast.Of(by) is { } a ? a.Feet : lost.Feet + Bearings.Ahead(lost.Bearing);
@@ -485,6 +500,11 @@ public sealed partial class Playback
 
     private void Door(DoorMoved d)
     {
+        if (d.FoundSo)
+        {
+            _site.SetDoor(d.DoorId, d.Open, false);
+            return;
+        }
         _site.SetDoor(d.DoorId, d.Open, true, Rate);
         if (_site.Site.Doors.FirstOrDefault(x => x.Id == d.DoorId) is not { } door) return;
         var middle = (door.A.ToVector() + door.B.ToVector()) / 2f;

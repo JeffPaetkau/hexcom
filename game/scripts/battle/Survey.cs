@@ -96,7 +96,7 @@ public sealed class Survey
         var site = _view.Field.Site;
         var barriers = new List<Barrier>();
         foreach (var wall in site.Walls)
-            if (wall.Foot < 0.5) barriers.Add(new Barrier(wall.A.ToVector(), wall.B.ToVector(), (float)wall.Thickness));
+            if (wall.Foot < 0.5 && !(wall.Matter == Matter.Field && _view.Mission.PowerCut)) barriers.Add(new Barrier(wall.A.ToVector(), wall.B.ToVector(), (float)wall.Thickness));
         foreach (var prop in site.Props)
             barriers.AddRange(Barrier.Box(prop.Centre.ToVector(), (float)prop.Width, (float)prop.Depth, (float)prop.TurnDegrees));
         return barriers;
