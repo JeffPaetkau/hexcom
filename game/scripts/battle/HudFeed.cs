@@ -396,7 +396,7 @@ public sealed class HudFeed
     private List<PerhapsSeen> Perhaps(OrderPlan move, List<int> atTheEnd)
         => move.Witnesses.Where(w => w.Sees && !Certain(w) && !atTheEnd.Contains(w.Enemy)).OrderBy(w => w.FromMemory).ThenByDescending(w => w.After)
             .Select(w => new PerhapsSeen(_stage.NameOf(w.Enemy)
-                + (w.IfLooking && w.FromMemory ? ", if still there and looking" : w.FromMemory ? ", if still there" : ", if he is looking this way"), Id(w.Enemy))).ToList();
+                + (w.IfLooking && w.FromMemory ? " sees him if still there and looking" : w.FromMemory ? " sees him if still there" : " sees him if he looks this way"), Id(w.Enemy))).ToList();
 
     /// <summary>An order runs to its end, so what it may run into is said beforehand: who would notice him on the way, and whether he could still answer.</summary>
     private List<string> Risks(Soldier me, OrderPlan move, List<int> atTheEnd)

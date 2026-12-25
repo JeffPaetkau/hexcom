@@ -131,15 +131,22 @@ public partial class RaidScene : Node3D
         if (_asked.Read is { } reading) GetTree().CreateTimer(reading).Timeout += () => _hud.RaiseBriefingAccepted();
         if (_asked is { Shot: not null, Scenario: null, Auto: false }) _pictures.Ready();
         if (_asked.Trials) AddChild(new Trials(_site, new Trials.Marks_(on => _marks.Visible = on), _cast, _hud, GetViewport()));
-        if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots));
+        if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation));
     }
 
     private MindModel Model => _settings.Difficulty switch { 0 => MindModel.Easy, 2 => MindModel.Hard, _ => MindModel.Normal };
 
     /// <summary>How long the relief takes hangs on the garrison and on the way in, so it is asked for the pair chosen now.</summary>
-    private RuleBook Book => RuleBook.Default;
+    private RuleBook Book => Model.Rules(RuleBook.Default, Way);
 
-    private BriefingView Brief() => Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty, Way, Book.Mission.ReliefAfter);
+    private string _situation = "";
+
+    private BriefingView Brief()
+    {
+        var page = Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty, Way, Book.Mission.ReliefAfter);
+        _situation = page.Situation;
+        return page;
+    }
 
     /// <summary>Another choice may change what the page says.</summary>
     private void Rebrief()
