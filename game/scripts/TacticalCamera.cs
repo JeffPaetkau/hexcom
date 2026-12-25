@@ -100,6 +100,9 @@ public partial class TacticalCamera : Node3D
     /// <summary>Where Home (or F) goes, on the plan. The origin if null.</summary>
     public System.Func<Vector2>? HomePoint { get; set; }
 
+    /// <summary>The part of the plan the focus may not leave, or null for no edge to the world.</summary>
+    public Rect2? Bounds { get; set; }
+
     /// <summary>The lens itself, for projecting things on to the screen.</summary>
     public Camera3D Lens => _camera;
 
@@ -410,6 +413,12 @@ public partial class TacticalCamera : Node3D
     private void Ease(float delta)
     {
         var t = 1f - Mathf.Exp(-Smoothing * delta);
+
+        if (Bounds is { } bounds)
+        {
+            var end = bounds.End;
+            _focusTarget = new Vector3(Mathf.Clamp(_focusTarget.X, bounds.Position.X, end.X), 0f, Mathf.Clamp(_focusTarget.Z, bounds.Position.Y, end.Y));
+        }
 
         _focus = _focus.Lerp(_focusTarget, Gliding ? 1f - Mathf.Exp(-GlideRate * delta) : t);
         if (Gliding && _focus.DistanceTo(_focusTarget) < GlideDone) Gliding = false;

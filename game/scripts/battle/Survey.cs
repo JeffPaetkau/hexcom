@@ -23,13 +23,10 @@ public sealed class Survey
     private readonly Dictionary<Order, OrderPlan> _plans = new();
     private readonly Dictionary<(Hex, Stance), HexReport> _reports = new();
     private Reach? _reach;
-    private readonly List<(Vector2 A, Vector2 B)> _tall;
+    private List<Barrier> _tall = new();
+    private int _tallOf = -1;
 
-    public Survey(SideView view)
-    {
-        _view = view;
-        _tall = TallEdges(view.Field.Site).ToList();
-    }
+    public Survey(SideView view) => _view = view;
 
     public Soldier? Active => _view.Active;
 
@@ -78,36 +75,19 @@ public sealed class Survey
     /// <summary>The outline of an arc on the ground, cut off where a wall or something taller than a crouching man stands in it.</summary>
     public IReadOnlyList<Vector2> Fan(Vector3 apex, float bearing, float degrees, float reach = ArcReach)
     {
-        var from = new Vector2(apex.X, apex.Z);
-        var points = new List<Vector2>();
-        var steps = Math.Max(12, (int)(degrees / 2.5f));
-        for (var i = 0; i <= steps; i++)
-        {
-            var ahead = Bearings.Ahead(bearing - degrees / 2f + degrees * i / steps);
-            var direction = new Vector2(ahead.X, ahead.Z);
-            var length = reach;
-            foreach (var (a, b) in _tall)
-            {
-                if (Geometry2D.SegmentIntersectsSegment(from + direction * 0.4f, from + direction * reach, a, b).AsVector2OrNull() is { } cut)
-                    length = Math.Min(length, from.DistanceTo(cut));
-            }
-            points.Add(from + direction * length);
-        }
-        return points;
+        if (_tallOf != _view.Field.Version) (_tall, _tallOf) = (Tall(_view.Field.Site).ToList(), _view.Field.Version);
+        return Marks.Arc(apex, bearing, degrees, reach, _tall);
     }
 
-    private IEnumerable<(Vector2, Vector2)> TallEdges(Site site)
+    private IEnumerable<Barrier> Tall(Site site)
     {
         foreach (var wall in site.Walls)
-            if (wall.Foot < EyeHeight && wall.Height > EyeHeight && wall.Matter is Matter.Solid or Matter.Light && wall.Foot < 0.5) yield return (wall.A.ToVector(), wall.B.ToVector());
+            if (wall.Foot < 0.5 && wall.Height > EyeHeight && wall.Matter is Matter.Solid or Matter.Light) yield return new Barrier(wall.A.ToVector(), wall.B.ToVector(), (float)wall.Thickness);
         foreach (var door in site.Doors)
-            if (!_view.Field.IsOpen(door.Id)) yield return (door.A.ToVector(), door.B.ToVector());
+            if (!_view.Field.IsOpen(door.Id)) yield return new Barrier(door.A.ToVector(), door.B.ToVector(), 0.1f);
         foreach (var prop in site.Props)
-        {
-            if (prop.Height < EyeHeight) continue;
-            var corners = Rules.Sites.Plan.Corners(prop.Centre, prop.Width, prop.Depth, prop.TurnDegrees);
-            for (var i = 0; i < 4; i++) yield return (corners[i].ToVector(), corners[(i + 1) % 4].ToVector());
-        }
+            if (prop.Height > EyeHeight)
+                foreach (var side in Barrier.Box(prop.Centre.ToVector(), (float)prop.Width, (float)prop.Depth, (float)prop.TurnDegrees)) yield return side;
     }
 
     /// <summary>What nobody walks through, for the marks on the ground to stop at.</summary>
@@ -121,9 +101,4 @@ public sealed class Survey
             barriers.AddRange(Barrier.Box(prop.Centre.ToVector(), (float)prop.Width, (float)prop.Depth, (float)prop.TurnDegrees));
         return barriers;
     }
-}
-
-internal static class Variants
-{
-    public static Vector2? AsVector2OrNull(this Variant value) => value.VariantType == Variant.Type.Vector2 ? value.AsVector2() : null;
 }
