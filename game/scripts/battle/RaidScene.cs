@@ -517,8 +517,15 @@ public partial class RaidScene : Node3D
         GD.Print($"over: seed {_seed} {end.Mission.Verdict} in round {end.Round}, {end.Mission.Statistics}; faults {_referee.Faults}; orders {_bot?.Orders}");
         if (_asked.Headless && _asked.Auto)
             foreach (var r in Account.Of(_battle, _referee.Thoughts)) GD.Print($"  {r.Round}. {r.Headline}: {string.Join("; ", r.Lines.Select(l => $"{l.Who}, {l.Words} ({l.Mood})"))}");
-        if (_asked.Unattended) _pictures.Ready();
+        if (_restarts < _asked.Again)
+        {
+            _restarts++;
+            GetTree().CreateTimer(0.5).Timeout += Again;
+        }
+        else if (_asked.Unattended) _pictures.Ready();
     }
+
+    private static int _restarts;
 
     private void Fail(string why)
     {
