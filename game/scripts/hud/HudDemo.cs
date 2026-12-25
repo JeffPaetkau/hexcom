@@ -33,7 +33,7 @@ public partial class HudDemo : Node3D
 
     private static readonly string[] Moments =
     {
-        "orders", "hover", "hover-far", "aiming", "aiming-refused", "overwatch", "reaction", "surprise", "others", "ten", "ten-more",
+        "orders", "hover", "hover-far", "aiming", "aiming-refused", "refused", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
         "contact", "alarm", "round", "hits", "log", "core", "briefing", "pause", "options", "debrief", "lost",
     };
 
@@ -64,7 +64,7 @@ public partial class HudDemo : Node3D
         BuildPlace();
         BuildPeople();
 
-        _hud = new BattleHud { Locate = id => _heads.TryGetValue(id, out var at) ? at : null };
+        _hud = new BattleHud { Locate = id => _heads.TryGetValue(id, out var at) ? at + _away : null };
         AddChild(_hud);
         _hud.Options = new[]
         {
@@ -249,6 +249,7 @@ public partial class HudDemo : Node3D
         _hud.ClosePause(); _hud.CloseBriefing(); _hud.CloseDebrief(); _hud.HoldMore(false); _hud.ClearFeedback();
         var capture = _file is not null || _folder is not null;
         if (capture) _hud.PointAt(new Vector2(-50, -50));
+        _away = Vector3.Zero;
         var state = Base();
         var hover = new HexView { At = new Vector3(1, 0, 1), Cost = 35, Strides = 7, Banked = 28, KnownEnemies = 3, CoveredFrom = 2, Cover = CoverGrade.Low, SeenBy = 1 };
         switch (moment)
@@ -263,6 +264,15 @@ public partial class HudDemo : Node3D
                 break;
             case "aiming": state = state with { Selected = "aimed", Target = Aim("aimed"), Preview = new ApPreview(60, 10) }; break;
             case "aiming-refused": state = state with { Selected = "standard", Target = Aim("standard") with { Refusal = "The gate house is in the way" } }; break;
+            case "refused":
+                state = state with { Actions = Bar(0.2f, 0.4f, 0.65f, "No target in view"), Hover = null };
+                if (capture) _hud.PointAt(_hud.Screen - new Vector2(_hud.Screen.X / 2f + 90, 60));
+                break;
+            case "behind":
+                // Men behind the panels and under the strip, to see that their tags keep off both.
+                state = Ten();
+                _away = new Vector3(0.6f, 0, 9.5f);
+                break;
             case "overwatch":
                 state = state with
                 {
@@ -306,6 +316,7 @@ public partial class HudDemo : Node3D
     }
 
     private bool _logOpen;
+    private Vector3 _away;
 
     private void Point(Vector3 at) { if (_file is not null || _folder is not null) _hud.PointAt(_camera.UnprojectPosition(at)); }
 
@@ -352,7 +363,7 @@ public partial class HudDemo : Node3D
         Kind = "Raid", Title = "Outpost Kessel", Place = "Dusk, clear, a light wind from the west",
         Situation = "A relay outpost holds a data core we want. The garrison is small, bored and does not expect company. Go in however you like, take the core from the main building and get out again. If the alarm goes, a relief team is a few minutes away.",
         Objectives = new[] { "Take the data core from the main building", "Get everyone out by any of the ways in" },
-        WaysIn = new WayIn[] { new("A", "Front gate", "Short, lit, two sentries"), new("B", "Fence gap", "Dark, a long crawl"), new("C", "Rear wall", "Over the top, by the generator"), new("D", "Landing pad", "Open ground, nobody looks") },
+        WaysIn = new WayIn[] { new("A", "Front gate", "Short, lit, two sentries"), new("B", "Fence gap", "Dark and in nobody’s view, but it is a long crawl and it opens right beside the barracks"), new("C", "Rear wall", "Over the top, by the generator"), new("D", "Landing pad", "Open ground, nobody looks") },
         Squad = new SquadMember[] { new("Reyes", "Leader", "Pulse carbine"), new("Kade", "Scout", "Compact SMG"), new("Ito", "Gunner", "Automatic rifle"), new("Voss", "Marksman", "Longrifle") },
         Opposition = new[] { "Two sentries on the gate, one man in the tower", "A patrol of two along the fence", "Others inside; how many is not known" },
         Plan = new PlanMap(new Rect2(-48, -34, 96, 66), new PlanShape[]
@@ -361,10 +372,10 @@ public partial class HudDemo : Node3D
             new(PlanKind.Pad, Circle(new Vector2(30, -14), 9), true, "Pad"),
             new(PlanKind.Fence, new Vector2[] { new(-8, 12), new(-34, 12), new(-34, -2), }, false), new(PlanKind.Fence, new Vector2[] { new(-34, -7), new(-34, -26), new(-14, -26) }, false),
             new(PlanKind.Wall, new Vector2[] { new(-14, -26), new(16, -26), new(16, -25), new(-14, -25) }), new(PlanKind.Fence, new Vector2[] { new(16, -26), new(18, -26), new(18, 12), new(4, 12) }, false),
-            new(PlanKind.Building, new Vector2[] { new(-6, -20), new(11, -20), new(11, -7), new(3, -7), new(3, -4), new(-6, -4) }, true, "Main"), new(PlanKind.Room, new Vector2[] { new(3, -20), new(3, -7) }, false),
+            new(PlanKind.Building, new Vector2[] { new(-6, -20), new(11, -20), new(11, -7), new(3, -7), new(3, -4), new(-6, -4) }, true, "Command block"), new(PlanKind.Room, new Vector2[] { new(3, -20), new(3, -7) }, false),
             new(PlanKind.Building, new Vector2[] { new(-28, -20), new(-15, -20), new(-15, -11), new(-28, -11) }, true, "Barracks"),
-            new(PlanKind.Building, new Vector2[] { new(-12, 6), new(-7, 6), new(-7, 11), new(-12, 11) }, true, "Gate"), new(PlanKind.Building, new Vector2[] { new(11, 4), new(15, 4), new(15, 8), new(11, 8) }, true, "Tower"),
-            new(PlanKind.Building, new Vector2[] { new(12, -23), new(16, -23), new(16, -19), new(12, -19) }, true, "Power"), new(PlanKind.Prop, new Vector2[] { new(-24, 0), new(-18, 0), new(-18, 2.4f), new(-24, 2.4f) }), new(PlanKind.Prop, new Vector2[] { new(-22, 4), new(-16, 5), new(-16.4f, 7.4f), new(-22.4f, 6.4f) }),
+            new(PlanKind.Building, new Vector2[] { new(-12, 6), new(-7, 6), new(-7, 11), new(-12, 11) }, true, "Gatehouse"), new(PlanKind.Building, new Vector2[] { new(11, 4), new(15, 4), new(15, 8), new(11, 8) }, true, "Tower"),
+            new(PlanKind.Building, new Vector2[] { new(12, -23), new(16, -23), new(16, -19), new(12, -19) }, true, "Generator"), new(PlanKind.Prop, new Vector2[] { new(-24, 0), new(-18, 0), new(-18, 2.4f), new(-24, 2.4f) }), new(PlanKind.Prop, new Vector2[] { new(-22, 4), new(-16, 5), new(-16.4f, 7.4f), new(-22.4f, 6.4f) }),
         }, new PlanMark[]
         {
             new(PlanMarkKind.WayIn, new Vector2(-1, 12), "A"), new(PlanMarkKind.WayIn, new Vector2(-34, -4.5f), "B"), new(PlanMarkKind.WayIn, new Vector2(2, -25.5f), "C"), new(PlanMarkKind.WayIn, new Vector2(20, -8), "D"),

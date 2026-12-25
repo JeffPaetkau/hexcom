@@ -44,6 +44,7 @@ public partial class TagLayer : HudPart
     private readonly Dictionary<string, Memory> _memory = new();
     private readonly List<Pop_> _pops = new();
     private readonly List<Rect2> _taken = new();
+    private readonly List<Rect2> _furniture = new();
     private float _clock;
     private bool _settled;
 
@@ -111,7 +112,9 @@ public partial class TagLayer : HudPart
         _camera = GetViewport().GetCamera3D();
         if (_camera is null) return;
         _taken.Clear();
-        _taken.AddRange(Hud.Furniture());
+        _furniture.Clear();
+        _furniture.AddRange(Hud.Furniture());
+        _taken.AddRange(_furniture);
 
         PaintRings();
         PaintBeliefLines();
@@ -135,9 +138,10 @@ public partial class TagLayer : HudPart
     {
         if (!_memory.TryGetValue(id, out var memory)) _memory[id] = memory = new Memory();
         memory.Unseen = 0;
+        anchor = Clear(anchor, shape);
         var best = 0;
         var least = float.MaxValue;
-        for (var seat = 0; seat < 14; seat++)
+        for (var seat = 0; seat < 18; seat++)
         {
             var at = Rect(seat);
             var clash = 0f;
@@ -146,7 +150,7 @@ public partial class TagLayer : HudPart
                 var both = at.Intersection(other);
                 clash += both.Size.X * both.Size.Y;
             }
-            var cost = clash * 4f + SeatOffset(seat).Length() * 0.6f + (seat % 2) * 6f - (seat == memory.Seat && memory.Placed ? 26f : 0f);
+            var cost = Mathf.Sqrt(clash) * 9f + SeatOffset(seat).Length() * 0.6f + (seat % 2) * 6f - (seat == memory.Seat && memory.Placed ? 26f : 0f);
             if (cost < least) { least = cost; best = seat; }
         }
         memory.Seat = best;
@@ -165,6 +169,23 @@ public partial class TagLayer : HudPart
         }
     }
 
+    /// <summary>
+    /// The nearest height at which a tag is off the panels: below the strip and the mission line, above whatever stands at
+    /// the bottom. A man behind a panel keeps a tag on its edge rather than losing it.
+    /// </summary>
+    private Vector2 Clear(Vector2 anchor, Rect2 shape)
+    {
+        foreach (var panel in _furniture)
+        {
+            // Both sides of him, because the words may go either way.
+            var reach = Mathf.Max(shape.End.X, -shape.Position.X);
+            var body = new Rect2(anchor.X - Mathf.Min(reach, 24), anchor.Y + shape.Position.Y, 2 * Mathf.Min(reach, 24), shape.Size.Y);
+            if (!body.Intersects(panel)) continue;
+            anchor.Y = panel.GetCenter().Y < Home.Size.Y / 2f ? panel.End.Y - shape.Position.Y + 2 : panel.Position.Y - shape.End.Y - 2;
+        }
+        return anchor;
+    }
+
     /// <summary>The places tried, two to a height: words right, words left; then further up, a little to the side.</summary>
     private static Vector2 SeatOffset(int seat) => (seat / 2) switch
     {
@@ -174,7 +195,9 @@ public partial class TagLayer : HudPart
         3 => new Vector2(0, -60),
         4 => new Vector2(-26, -24),
         5 => new Vector2(26, -24),
-        _ => new Vector2(0, -84),
+        6 => new Vector2(0, -84),
+        7 => new Vector2(0, 26),
+        _ => new Vector2(0, 50),
     };
 
     // ---- Enemies
@@ -362,7 +385,7 @@ public partial class TagLayer : HudPart
             DrawRect(new Rect2(left, seat.Y + 7, wide, 3), new Color(1, 1, 1, 0.16f));
             DrawRect(new Rect2(left, seat.Y + 7, wide * share, 3), OfHealth(share));
             if (s.Active) this.Fill(new[] { new Vector2(seat.X - 5, plate.End.Y + 1), new Vector2(seat.X + 5, plate.End.Y + 1), new Vector2(seat.X, plate.End.Y + 7) }, Cyan);
-            else DrawLine(new Vector2(seat.X, plate.End.Y), on + new Vector2(0, -4), Cyan.Fade(0.4f), 1, true);
+            else if (plate.End.Y < on.Y - 4) DrawLine(new Vector2(seat.X, plate.End.Y), on + new Vector2(0, -4), Cyan.Fade(0.4f), 1, true);
 
             var id = s.Id;
             Zone(plate, id, () => Hud.RaiseClick(id));

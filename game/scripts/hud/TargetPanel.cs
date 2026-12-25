@@ -36,7 +36,7 @@ public partial class TargetPanel : HudPart
         var height = 56f;
         if (t.Refusal is not null) return height + 54 + 44;
         height += 66 + t.Reasons.Count * 21 + 14;
-        height += t.Hp is not null ? 44 : 26;
+        height += t.Hp is not null ? 44 : t.HitsToDrop is not null ? 26 : -6;
         height += t.GivesAway.Count > 0 ? t.GivesAway.Count * 22 + 10 : 0;
         return height + 44;
     }
@@ -99,7 +99,7 @@ public partial class TargetPanel : HudPart
             y += 21;
         }
         y += 6;
-        DrawLine(new Vector2(pad, y), new Vector2(W - pad, y), Hair, 1);
+        if (t.Hp is not null || t.HitsToDrop is not null) DrawLine(new Vector2(pad, y), new Vector2(W - pad, y), Hair, 1);
         y += 8;
 
         if (t.HitsToDrop is { } hits)
@@ -118,7 +118,7 @@ public partial class TargetPanel : HudPart
             DrawRect(new Rect2(bar.Position, Part(most), 7), Red);
             DrawRect(new Rect2(bar.Position.X + Part(least) - 1, bar.Position.Y - 3, 1.5f, 13), Ink);
         }
-        y += t.Hp is not null ? 44 : 26;
+        y += t.Hp is not null ? 44 : t.HitsToDrop is not null ? 26 : -6;
 
         if (t.GivesAway.Count > 0)
         {

@@ -117,8 +117,7 @@ public partial class BriefingScreen : HudScreen
         {
             Mark(o + new Vector2(10, y + 10), way.Mark, Cyan);
             this.Words(o + new Vector2(32, y), way.Name, Strong, 18, Ink);
-            this.WordsRight(o + new Vector2(leftW, y + 1), Fit(way.Note, Body, 16, 300), Body, 16, Soft);
-            y += 32;
+            y += 21 + this.Paragraph(o + new Vector2(32, y + 21), way.Note, Body, 16, leftW - 32, Soft, 1.22f) + 7;
         }
         if (v.Opposition.Count > 0)
         {
@@ -128,7 +127,7 @@ public partial class BriefingScreen : HudScreen
             {
                 this.Icon("hostile", o + new Vector2(9, y + 9), 11, Red);
                 this.Words(o + new Vector2(30, y), line, Body, 17, Soft);
-                y += 24;
+                y += 23;
             }
         }
 
@@ -207,15 +206,39 @@ public partial class BriefingScreen : HudScreen
                         for (var d = 6f; d < length; d += 12) DrawLine(points[i - 1] + along / length * d - across, points[i - 1] + along / length * d + across, line, 1, true);
                     }
             }
-            if (shape.Label is { } label)
-            {
-                var middle = points.Aggregate(Vector2.Zero, (a, b) => a + b) / points.Length;
-                // A name goes in the shape if it fits there, otherwise under it.
-                var (low, high, bottom) = (points.Min(p => p.X), points.Max(p => p.X), points.Max(p => p.Y));
-                var fits = HudStyle.Width(label.ToUpperInvariant(), Caps, 12) + 12 < high - low;
-                this.WordsMid(fits ? middle - new Vector2(0, 6) : new Vector2((low + high) / 2f, bottom + 5), label.ToUpperInvariant(), Caps, 12, Soft.Fade(0.9f));
-            }
         }
+
+        // Names after everything else, each at the first side of its thing where it lies on nothing.
+        var taken = new List<Rect2>();
+        foreach (var mark in plan.Marks) taken.Add(new Rect2(On(mark.At) - new Vector2(14, 14), new Vector2(28, 28)));
+        var solid = plan.Shapes.Where(s => s.Kind == PlanKind.Building).Select(s => Around(s.Points.Select(On))).ToList();
+
+        void Name(Rect2 thing, string words, Font font, int size, Color colour, bool besideFirst)
+        {
+            var wide = HudStyle.Width(words, font, size);
+            var c = thing.GetCenter();
+            var above = new Rect2(c.X - wide / 2f, thing.Position.Y - size - 5, wide, size + 2);
+            var below = new Rect2(c.X - wide / 2f, thing.End.Y + 4, wide, size + 2);
+            var right = new Rect2(thing.End.X + 6, c.Y - size / 2f - 1, wide, size + 2);
+            var left = new Rect2(thing.Position.X - 6 - wide, c.Y - size / 2f - 1, wide, size + 2);
+            var tries = besideFirst ? new[] { right, left, below, above } : new[] { above, below, right, left };
+            var best = tries[0];
+            var least = float.MaxValue;
+            foreach (var at in tries)
+            {
+                float cost = room.Encloses(at) ? 0 : 5000;
+                foreach (var other in taken) cost += at.Intersection(other).Area * 3;
+                foreach (var other in solid) cost += at.Intersection(other).Area;
+                if (cost < least) { least = cost; best = at; }
+                if (cost <= 0) break;
+            }
+            taken.Add(best);
+            this.WordsOver(best.Position, words, font, size, colour);
+        }
+
+        foreach (var shape in plan.Shapes)
+            if (shape.Label is { } label && shape.Points.Count > 1)
+                Name(Around(shape.Points.Select(On)), label.ToUpperInvariant(), Caps, 12, Soft, false);
 
         foreach (var mark in plan.Marks)
         {
@@ -228,17 +251,25 @@ public partial class BriefingScreen : HudScreen
                     this.Fill(Hexagon(at, 14), new Color(Dark, 0.9f));
                     this.Outline(Hexagon(at, 14), Amber, 1.6f);
                     this.Icon("core", at, 17, Amber);
-                    this.WordsOver(at + new Vector2(20, -9), mark.Label, Strong, 17, Amber);
+                    if (mark.Label != "") Name(new Rect2(at - new Vector2(14, 14), new Vector2(28, 28)), mark.Label, Strong, 17, Amber, true);
                     break;
                 case PlanMarkKind.Enemy:
                     this.Icon("hostile", at, 13, Red);
-                    if (mark.Label != "") this.Words(at + new Vector2(10, -7), mark.Label, Body, 14, new Color(1f, 0.62f, 0.55f));
+                    if (mark.Label != "") Name(new Rect2(at - new Vector2(6, 6), new Vector2(12, 12)), mark.Label, Body, 14, new Color(1f, 0.62f, 0.55f), true);
                     break;
                 default:
                     this.Icon(mark.Kind == PlanMarkKind.Exit ? "exit" : "flag", at, 18, Ink);
-                    this.Words(at + new Vector2(14, -8), mark.Label, Strong, 15, Ink);
+                    if (mark.Label != "") Name(new Rect2(at - new Vector2(9, 9), new Vector2(18, 18)), mark.Label, Strong, 15, Ink, true);
                     break;
             }
+        }
+
+        static Rect2 Around(IEnumerable<Vector2> points)
+        {
+            var all = points.ToList();
+            var box = new Rect2(all[0], Vector2.Zero);
+            foreach (var p in all) box = box.Expand(p);
+            return box;
         }
 
         // Ten metres and north, small, in the corner a map has them in.

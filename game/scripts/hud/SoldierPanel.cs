@@ -6,7 +6,7 @@ namespace Hexcom.Game.Interface;
 /// <summary>Bottom left: who is up, his points and what the order under the cursor would leave of them, his health and his weapon.</summary>
 public partial class SoldierPanel : HudPart
 {
-    private const float W = 416f, H = 178f;
+    private const float W = 416f, H = 186f;
     private Eased _ap, _hp, _spend, _bank;
     private string? _who;
 
@@ -117,53 +117,53 @@ public partial class SoldierPanel : HudPart
         }
     }
 
-    /// <summary>The points as strides. What an order would take is hatched, what would go into the bank is underlined.</summary>
+    /// <summary>
+    /// The points as strides. An order under the cursor says "100 → 38" and hatches what it would take, so that nothing looks
+    /// spent before it is; what would go into the bank is underlined.
+    /// </summary>
     private void PaintPoints(SoldierView s, float y)
     {
         var preview = State.Preview;
         var after = _ap.Value - _spend.Value;
-        var short_ = preview is not null && preview.Spend > s.Ap;
+        var over = preview is not null && preview.Spend > s.Ap;
 
-        var shown = preview is null ? s.Ap : s.Ap - preview.Spend;
-        this.Words(new Vector2(12, y - 2), $"{Mathf.Max(shown, 0)}", Heavy, 34, short_ ? Red : Cyan);
-        this.Label(new Vector2(13, y + 27), "AP", Faint);
+        var x = 12f + this.Words(new Vector2(12, y - 2), $"{Mathf.RoundToInt(_ap.Value)}", Heavy, 30, Cyan);
+        x += 4 + this.Words(new Vector2(x + 4, y + 8), "AP", Strong, 15, Cyan);
+        var right = new Vector2(W - 14, y + 6);
+        if (preview is null)
+            this.WordsRight(right, $"{s.Ap / Mathf.Max(1, s.ApPerStride)} strides this turn", Body, 15, Soft);
+        else if (over)
+            this.WordsRight(right, $"needs {preview.Spend}", Strong, 16, Red);
+        else
+        {
+            this.Icon("arrow", new Vector2(x + 20, y + 13), 17, Soft);
+            var wide = this.Words(new Vector2(x + 36, y - 2), $"{s.Ap - preview.Spend}", Heavy, 30, Ink);
+            this.Words(new Vector2(x + 40 + wide, y + 8), "left", Body, 15, Soft);
+            var words = preview.Banked > 0 ? $"banks {preview.Banked}" : "nothing to bank";
+            var tint = preview.Banked > 0 ? Ink : Faint;
+            this.WordsRight(right, words, Body, 15, tint);
+            this.Icon("bank", new Vector2(right.X - HudStyle.Width(words, Body, 15) - 12, right.Y + 8), 15, tint);
+        }
 
-        var bar = new Rect2(66, y + 3, W - 66 - 14, 15);
+        var bar = new Rect2(12, y + 30, W - 12 - 17, 13);
         var cells = Mathf.Max(1, s.ApMax / Mathf.Max(1, s.ApPerStride));
         var pitch = bar.Size.X / cells;
         for (var i = 0; i < cells; i++)
         {
             // Each stride a slanted cell, so the bar reads as steps and not as a thing that drains smoothly.
-            var from = i * s.ApPerStride;
+            var middle = (i + 0.5f) * s.ApPerStride;
             var cell = Slant(new Rect2(bar.Position.X + i * pitch, bar.Position.Y, pitch - 2f, bar.Size.Y));
-            if (from + s.ApPerStride * 0.5f <= after) this.Fill(cell, Cyan);
-            else if (from + s.ApPerStride * 0.5f <= _ap.Value)
+            if (middle <= after) this.Fill(cell, Cyan);
+            else if (middle <= _ap.Value)
             {
-                this.Fill(cell, (short_ ? Red : Amber).Fade(0.75f));
+                var tint = over ? Red : Amber;
+                this.Fill(cell, tint.Fade(0.22f));
+                this.Outline(cell, tint.Fade(0.85f));
             }
             else this.Fill(cell, new Color(1, 1, 1, 0.085f));
         }
-
         if (_bank.Value > 1f)
-        {
-            var end = bar.Position.X + bar.Size.X * _bank.Value / s.ApMax;
-            DrawRect(new Rect2(bar.Position.X, bar.End.Y + 3, end - bar.Position.X, 2), Ink.Fade(0.8f));
-        }
-
-        var line = new Vector2(66, y + 25);
-        if (preview is null) this.Words(line, $"{s.Ap / Mathf.Max(1, s.ApPerStride)} strides left this turn", Body, 14, Soft);
-        else if (short_) this.Words(line, $"Needs {preview.Spend}, has {s.Ap}", Strong, 14, Red);
-        else
-        {
-            this.Words(line, $"Spends {preview.Spend}", Strong, 14, Amber);
-            Right(preview.Banked > 0 ? $"then {preview.Banked} to bank for reactions" : "then nothing to bank", preview.Banked > 0);
-        }
-
-        void Right(string words, bool any)
-        {
-            this.WordsRight(new Vector2(W - 14, line.Y), words, Body, 14, any ? Ink : Faint);
-            this.Icon("bank", new Vector2(W - 14 - HudStyle.Width(words, Body, 14) - 11, line.Y + 8), 14, any ? Ink : Faint);
-        }
+            DrawRect(new Rect2(bar.Position.X, bar.End.Y + 3, bar.Size.X * _bank.Value / s.ApMax, 2), Ink.Fade(0.75f));
     }
 
     private static Vector2[] Slant(Rect2 r) => new[]

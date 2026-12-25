@@ -137,7 +137,7 @@ public partial class MissionLine : HudPart
 
     public override void Arrange(Vector2 screen)
     {
-        Home = new Rect2(20, 16, 380, 120);
+        Home = new Rect2(20, 16, 340, State.Mission is { AlarmRaised: false, ReliefIn: null } ? 58 : 98);
         Glass.Visible = false;
     }
 

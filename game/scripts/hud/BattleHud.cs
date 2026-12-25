@@ -76,6 +76,24 @@ public partial class BattleHud : CanvasLayer
     /// <summary>The screen in units of the layout: 900 high, or 1600 wide, whichever is the tighter.</summary>
     public Vector2 Screen => GetViewport().GetVisibleRect().Size;
 
+    /// <summary>
+    /// The middle of the screen that no panel covers, in the units of Camera3D.UnprojectPosition. Keep what the player must see in
+    /// it: during a reaction, the man who moves and the places he will be.
+    /// </summary>
+    public Rect2 FreeArea
+    {
+        get
+        {
+            var screen = Screen;
+            var floor = screen.Y - 20f;
+            foreach (var part in _parts)
+                if (part is SoldierPanel or ActionBar or EndTurnButton or ReactionPanel && part.Wanted && part.Home.Size.Y > 0)
+                    floor = Mathf.Min(floor, part.Home.Position.Y);
+            var right = _target.Wanted ? _target.Home.Position.X : screen.X;
+            return new Rect2(0, 118, right, Mathf.Max(floor - 118, 100));
+        }
+    }
+
     /// <summary>The reaction the cursor is on, for the map to light the same one.</summary>
     public string? ReactionHot { get; private set; }
 
@@ -173,7 +191,7 @@ public partial class BattleHud : CanvasLayer
     internal IEnumerable<Rect2> Furniture()
     {
         foreach (var part in _parts)
-            if (part is SoldierPanel or ActionBar or EndTurnButton or TargetPanel or ReactionPanel or TurnStrip && part.Wanted && part.Home.Size.X > 0)
+            if (part is SoldierPanel or ActionBar or EndTurnButton or TargetPanel or ReactionPanel or TurnStrip or MissionLine && part.Wanted && part.Home.Size.X > 0)
                 // The soldier's panel carries his marks above it.
                 yield return part is SoldierPanel ? part.Home.GrowIndividual(4, 34, 4, 4) : part.Home.Grow(4);
     }

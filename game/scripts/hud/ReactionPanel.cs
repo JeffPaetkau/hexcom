@@ -11,7 +11,7 @@ namespace Hexcom.Game.Interface;
 /// </summary>
 public partial class ReactionPanel : HudPart
 {
-    private const float W = 1040f, Top = 132f, Row = 36f, X0 = 334f, X1 = 742f;
+    private const float W = 1160f, Top = 74f, Row = 28f, Side = 176f, X0 = 486f, X1 = 850f;
     private ReactionView? _shown;
     private float _age;
 
@@ -31,7 +31,7 @@ public partial class ReactionPanel : HudPart
     public override void Arrange(Vector2 screen)
     {
         var rows = (_shown?.Options.Count ?? 0) + 1;
-        var height = Top + rows * Row + 12;
+        var height = Top + rows * Row + 9;
         Home = new Rect2(Mathf.Round((screen.X - W) / 2f), screen.Y - 20 - height, W, height);
         Glass.Place(new Rect2(0, 0, W, height));
         Glass.Cut = new Vector4(18, 0, 18, 0);
@@ -51,17 +51,19 @@ public partial class ReactionPanel : HudPart
     protected override void Paint()
     {
         if (_shown is not { } r) return;
-        Portrait(new Rect2(18, 18, 62, 70), r.ReactorPortrait, r.ReactorRole, false, false, Cyan.Fade(0.5f), 10);
-        var x = 96f;
-        this.Label(new Vector2(x, 17), r.Why, Amber, 13);
-        this.Words(new Vector2(x, 33), Fit(r.ReactorName, Strong, 23, 210), Strong, 23, Ink);
-        this.Icon("bank", new Vector2(x + 7, 69), 14, Soft);
-        this.Words(new Vector2(x + 19, 61), $"{r.Bank} AP banked", Body, 15, Soft);
+        // Who may act stands at the side, so that the height goes to the question and not to him.
+        this.Label(new Vector2(18, 11), r.Why, Amber, 13);
+        Portrait(new Rect2(18, 31, 54, 60), r.ReactorPortrait, r.ReactorRole, false, false, Cyan.Fade(0.5f), 9);
+        this.Words(new Vector2(82, 33), Fit(r.ReactorName, Strong, 20, Side - 84), Strong, 20, Ink);
+        this.Words(new Vector2(82, 57), $"{r.Bank} AP", Strong, 17, Cyan);
+        this.Label(new Vector2(82, 76), "banked", Soft, 11);
+        DrawRect(new Rect2(Side, 14, 1, Home.Size.Y - 28), Hair);
 
         // Who moves and what he is up to, over his own band.
-        var wide = this.Words(new Vector2(X0, 16), r.MoverName, Strong, 21, new Color(1f, 0.55f, 0.47f));
-        this.Words(new Vector2(X0 + wide + 8, 16), r.MoverDoing, Body, 21, Ink);
-        this.WordsRight(new Vector2(W - 20, 20), "HIS MOVE IS SET. ACT DURING IT?", Caps, 12, Faint);
+        var wide = this.Words(new Vector2(X0, 9), r.MoverName, Strong, 20, new Color(1f, 0.55f, 0.47f));
+        this.Words(new Vector2(X0 + wide + 7, 9), r.MoverDoing, Body, 20, Ink);
+        this.Words(new Vector2(Side + 18, 36), "His move is set.", Body, 16, Soft);
+        this.Words(new Vector2(Side + 18, 54), "Act while he makes it?", Strong, 16, Ink);
 
         var last = r.MoveTicks;
         foreach (var o in r.Options) last = Math.Max(last, o.Lands);
@@ -78,10 +80,14 @@ public partial class ReactionPanel : HudPart
         PaintHold(r, r.Options.Count, Top + r.Options.Count * Row, suggested < 0);
     }
 
-    private const float BandTop = 66f, BandTall = 20f;
+    private const float BandTop = 35f, BandTall = 17f;
 
     private void PaintMove(ReactionView r, Func<float, float> at, float sweep)
     {
+        // The whole move first, as out of sight; the stretches where he shows go on top.
+        var all = new Rect2(at(0), BandTop, Mathf.Max((at(r.MoveTicks) - at(0)) * sweep - 2, 1), BandTall);
+        DrawRect(all, new Color(1, 1, 1, 0.07f));
+        DrawRect(new Rect2(all.Position.X, all.GetCenter().Y, all.Size.X, 1), Faint.Fade(0.8f));
         foreach (var s in r.Spans)
         {
             var from = at(s.From);
@@ -104,8 +110,6 @@ public partial class ReactionPanel : HudPart
                     ink = Ink;
                     break;
                 default:
-                    DrawRect(band, new Color(1, 1, 1, 0.07f));
-                    DrawRect(new Rect2(band.Position.X, band.GetCenter().Y, band.Size.X, 1), Faint.Fade(0.8f));
                     ink = Soft;
                     break;
             }
@@ -113,7 +117,7 @@ public partial class ReactionPanel : HudPart
             var fits = HudStyle.Width(s.Label, Strong, 14) + 12 < at(s.To) - from;
             if (fits && sweep >= 1)
             {
-                var spot = new Vector2(band.GetCenter().X, BandTop + 3);
+                var spot = new Vector2(band.GetCenter().X, BandTop + 2);
                 if (s.Exposure != Exposure.Open)
                     DrawRect(new Rect2(spot.X - HudStyle.Width(s.Label, Strong, 14) / 2f - 5, BandTop, HudStyle.Width(s.Label, Strong, 14) + 10, BandTall), new Color(0.05f, 0.065f, 0.075f, 0.92f));
                 this.WordsMid(spot, s.Label, Strong, 14, ink);
@@ -121,13 +125,13 @@ public partial class ReactionPanel : HudPart
         }
 
         // The clock under it. Seconds, because the points are time and a second means something to anybody.
-        var y = BandTop + BandTall + 5;
+        var y = BandTop + BandTall + 3;
         var step = r.MoveTicks > 60 ? 20 : 10;
         for (var tick = 0; at(tick) <= X1 + 1; tick += 5)
         {
             var whole = tick % step == 0;
-            DrawRect(new Rect2(at(tick), y, 1, whole ? 6 : 3), Soft.Fade(whole ? 0.7f : 0.35f));
-            if (whole) this.WordsMid(new Vector2(at(tick), y + 8), tick == 0 ? "now" : $"{tick / 10} s", Body, 13, Faint);
+            DrawRect(new Rect2(at(tick), y, 1, whole ? 5 : 3), Soft.Fade(whole ? 0.7f : 0.35f));
+            if (whole) this.WordsMid(new Vector2(at(tick), y + 5), tick == 0 ? "now" : $"{tick / 10} s", Body, 13, Faint);
         }
     }
 
@@ -136,12 +140,12 @@ public partial class ReactionPanel : HudPart
         var hot = Hot == o.Id;
         var mid = y + Row / 2f;
         var colour = Of(o.Verdict);
-        Ground(new Rect2(10, y + 1, W - 20, Row - 2), suggested, hot);
+        Ground(new Rect2(Side + 9, y + 1, W - Side - 18, Row - 2), suggested, hot);
 
         KeyFor(index, y, suggested);
-        this.Icon(HudIcons.Of(o.Kind), new Vector2(106, mid), 22, suggested || hot ? Ink : Soft);
-        this.Words(new Vector2(126, mid - 9), Fit(o.Name, Strong, 18, 130), Strong, 18, Ink);
-        this.WordsRight(new Vector2(X0 - 18, mid - 7), $"{o.Cost} AP", Body, 15, Soft);
+        this.Icon(HudIcons.Of(o.Kind), new Vector2(Side + 102, mid), 20, suggested || hot ? Ink : Soft);
+        this.Words(new Vector2(Side + 120, mid - 9), Fit(o.Name, Strong, 18, 122), Strong, 18, Ink);
+        this.WordsRight(new Vector2(X0 - 14, mid - 7), $"{o.Cost} AP", Body, 15, Soft);
 
         // Waiting, then doing, then the moment it lands, and from there straight up to his band.
         var start = at(o.Starts);
@@ -153,33 +157,35 @@ public partial class ReactionPanel : HudPart
         {
             DrawRect(new Rect2(land - 0.5f, BandTop - 3, 1, mid - BandTop), colour.Fade(suggested || hot ? 0.95f : 0.4f));
             DrawRect(new Rect2(land - 3, BandTop - 5, 6, 3), colour);
-            this.Fill(Diamond(new Vector2(land, mid), 6.5f), colour);
+            this.Fill(Diamond(new Vector2(land, mid), 6f), colour);
         }
 
-        if (o.Chance is { } chance) this.WordsRight(new Vector2(X1 + 66, mid - 10), Percent(chance), Heavy, 21, colour);
-        var words = Fit(o.Outcome, Body, 17, W - 20 - X1 - 84);
+        if (o.Chance is { } chance) this.WordsRight(new Vector2(X1 + 66, mid - 10), Percent(chance), Heavy, 20, colour);
+        // What it is called is on the left already: say here only what comes of it.
+        var said = string.Equals(o.Outcome.Trim().TrimEnd('.'), o.Name, StringComparison.OrdinalIgnoreCase);
+        var words = said ? "" : Fit(o.Outcome, Body, 17, W - 20 - X1 - 84);
         this.Words(new Vector2(X1 + 80, mid - 9), words, suggested ? Strong : Body, 17, o.Verdict == Verdict.Bad ? Soft : Ink);
         var id = o.Id;
-        Zone(new Rect2(10, y, W - 20, Row), id, () => Hud.RaiseReaction(id));
+        Zone(new Rect2(Side + 9, y, W - Side - 18, Row), id, () => Hud.RaiseReaction(id));
     }
 
     private void PaintHold(ReactionView r, int index, float y, bool suggested)
     {
         var mid = y + Row / 2f;
-        Ground(new Rect2(10, y + 1, W - 20, Row - 2), suggested, Hot == "hold");
+        Ground(new Rect2(Side + 9, y + 1, W - Side - 18, Row - 2), suggested, Hot == "hold");
         KeyFor(index, y, suggested);
-        this.Icon("hold", new Vector2(106, mid), 20, Soft);
-        this.Words(new Vector2(126, mid - 9), "Hold fire", Strong, 18, Ink);
+        this.Icon("hold", new Vector2(Side + 102, mid), 18, Soft);
+        this.Words(new Vector2(Side + 120, mid - 9), "Hold fire", Strong, 18, Ink);
         this.Words(new Vector2(X0, mid - 8), $"Keeps all {r.Bank} AP for the next chance", Body, 16, Soft);
-        Zone(new Rect2(10, y, W - 20, Row), "hold", () => Hud.RaiseReaction(null));
+        Zone(new Rect2(Side + 9, y, W - Side - 18, Row), "hold", () => Hud.RaiseReaction(null));
     }
 
     private void KeyFor(int index, float y, bool suggested)
     {
         var key = $"{index + 1}";
-        var at = new Vector2(20, y + (Row - 20) / 2f);
-        this.Key(at, key, suggested ? Cyan : Soft, 20);
-        if (suggested) this.Key(at + new Vector2(25, 0), "SPACE", Cyan, 20);
+        var at = new Vector2(Side + 16, y + (Row - 19) / 2f);
+        this.Key(at, key, suggested ? Cyan : Soft, 19);
+        if (suggested) this.Key(at + new Vector2(23, 0), "SPACE", Cyan, 19);
     }
 
     private void Ground(Rect2 at, bool suggested, bool hot)
