@@ -14,9 +14,10 @@ namespace Hexcom.Rules.Minds;
 /// <param name="Nerve">Multiplier on the danger he counts: below one for somebody told to push.</param>
 /// <param name="Suppress">Fire at them is worth something even when it is unlikely to hit.</param>
 /// <param name="Quiet">What firing at all costs, for somebody who would rather not be heard yet.</param>
+/// <param name="InSightOf">Something he must not let out of his sight: he goes nowhere that he could not see it from.</param>
 internal sealed record Want(
     Lay.Distances? Goal = null, double Room = 2, double Pull = 0.5, Hex? Post = null, double Leash = 999,
-    double Nerve = 1, bool Suppress = false, double Quiet = 0);
+    double Nerve = 1, bool Suppress = false, double Quiet = 0, Hex? InSightOf = null);
 
 /// <summary>The best found: where to end up, how, and what to shoot from where on the way.</summary>
 internal sealed record Intent(
@@ -104,7 +105,7 @@ internal sealed class Fighter
             var chance = Chance(me, from, stance, t, mode);
             if (chance <= 0) continue;
             var shots = Math.Min(ap / cost, ready / mode.Rounds);
-            var damage = shots * mode.Rounds * chance * me.Weapon.Damage;
+            var damage = Hits(chance, shots, mode.Rounds) * me.Weapon.Damage;
             var down = Math.Min(1, damage / 28.0);
             var worth = Math.Min(damage, 32) + _model.DownBonus * 28 * down * down;
             // A long shot costs a round and shows where he is; only somebody told to keep heads down takes it for its own sake.
@@ -116,6 +117,24 @@ internal sealed class Fighter
 
         return best;
     }
+
+    /// <summary>
+    /// How many rounds he can expect to land. Everybody knows how a burst climbs and how the second and third hurried shot go wide, so nobody
+    /// counts on them.
+    /// </summary>
+    private static double Hits(double chance, int shots, int rounds)
+    {
+        var sum = 0.0;
+        for (var s = 0; s < shots; s++)
+            for (var r = 0; r < rounds; r++) sum += Math.Max(Prices.Least, chance - s * Prices.PerFurtherShot - r * Prices.PerFurtherRound);
+        return sum;
+    }
+
+    /// <summary>The chance that at least one round of a burst lands.</summary>
+    public double AnyHit(double chance, int rounds)
+        => 1 - Enumerable.Range(0, rounds).Aggregate(1.0, (miss, r) => miss * (1 - (chance <= 0 ? 0 : Math.Max(Prices.Least, chance - r * Prices.PerFurtherRound))));
+
+    private static readonly ShootingRules Prices = RuleBook.Default.Shooting;
 
     // ---- the choice ----
 
@@ -139,6 +158,7 @@ internal sealed class Fighter
             {
                 if (taken.Contains(r.Hex) || r.Cost > ap) continue;
                 if (want.Post is { } post && _lay.Metres(post, r.Hex) > want.Leash && _lay.Metres(post, r.Hex) >= _lay.Metres(post, me.Hex)) continue;
+                if (want.InSightOf is { } kept && _lay.Exposure(r.Hex, Stance.Standing, kept, Stance.Standing) < 0.3) continue;
             }
 
             var cover = _lay.HasCover(r.Hex);

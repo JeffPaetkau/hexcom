@@ -238,7 +238,7 @@ public sealed class SquadBot : IMind
     private (Order, string)? Trap(SideView view, Soldier me, List<Soldier> squad, List<Soldier> mates, List<Threat> threats)
     {
         double Shot(Soldier s, Threat t) => _lay!.Metres(s.Hex, t.At) > 45 || _lay.Field.LookAt(s.Hex, s.Stance, t.At, t.Stance).Glass
-            ? 0 : s.Weapon.Modes.Where(m => m.Ap <= 45).Max(m => 1 - Math.Pow(1 - _fighter.Chance(s, s.Hex, s.Stance, t, m), m.Rounds));
+            ? 0 : s.Weapon.Modes.Where(m => m.Ap <= 45).Max(m => _fighter.AnyHit(_fighter.Chance(s, s.Hex, s.Stance, t, m), m.Rounds));
         var mine = threats.Where(t => t.Shootable).OrderByDescending(t => squad.Sum(s => Shot(s, t))).ToList();
         if (mine.Count == 0) return null;
         var prey = mine[0];

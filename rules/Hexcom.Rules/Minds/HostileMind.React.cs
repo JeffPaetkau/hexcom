@@ -68,10 +68,10 @@ public sealed partial class HostileMind
             if (!m.InPlay || m.Id == me.Id) continue;
             var p = m.Hex.Point();
             var along = ((p.X - a.X) * dx + (p.Z - a.Z) * dz) / length;
-            if (along <= 0.5 || along > length + 1.5) continue;
+            if (along <= 0.5 || along > length + 3) continue;
             var off = Math.Abs((p.X - a.X) * dz - (p.Z - a.Z) * dx) / length;
             // Rounds spread the farther they go.
-            if (off < 0.8 + along * 0.02) return true;
+            if (off < 0.7 + along * 0.06) return true;
         }
 
         return false;

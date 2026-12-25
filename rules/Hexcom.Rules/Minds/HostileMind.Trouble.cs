@@ -39,10 +39,10 @@ public sealed partial class HostileMind
 
     /// <summary>His post was the core and the core is gone: nothing there is worth going back to.</summary>
     private bool PostIsGone(Head head, Soldier me)
-        => _net.KnowsCoreGone(me.Id) && _net.Core is { } core && _lay.Metres(head.Home, core) < 6 && _heads[me.Id].Duty != Role.Officer;
+        => _net.KnowsCoreGone(me.Id) && _net.AtCore(head.Home) && _heads[me.Id].Duty != Role.Officer;
 
     private bool IsLastAtCore(SideView view, Soldier me)
-        => !_net.KnowsCoreGone(me.Id) && _net.Core is { } core && _lay.Metres(_heads[me.Id].Home, core) < 6 && _heads[me.Id].Duty != Role.Officer;
+        => !_net.KnowsCoreGone(me.Id) && _net.AtCore(_heads[me.Id].Home) && _heads[me.Id].Duty != Role.Officer;
 
 
     private Act GiveUp(SideView view, Soldier me, Head head, int subject, Hex place)
@@ -207,7 +207,7 @@ public sealed partial class HostileMind
         switch (errand?.Job)
         {
             case Job.GuardCore:
-                return (new Want(_lay.Flood(errand.Where), 1.5, 1.2, errand.Where, 4), Activity.Guarding, "staying with the core and fighting from there");
+                return (new Want(_lay.Flood(errand.Where), 1.5, 1.2, errand.Where, 4, InSightOf: _net.Core), Activity.Guarding, "staying with the core and fighting from there");
             case Job.Direct:
                 return (new Want(_lay.Flood(errand.Where), 2.5, 0.7, Nerve: 1.5), _lay.Metres(enemy, me.Hex) < 20 ? Activity.FallingBack : Activity.Fighting,
                     _lay.Metres(enemy, me.Hex) < 20 ? $"too close to run it from here, one {where}" : $"directing, with one {where} in his own sights");
@@ -272,6 +272,15 @@ public sealed partial class HostileMind
         // Somebody who has crawled out of it with half his blood gone is not sent back in. He watches from where he is.
         if (errand.Job is Job.Fix or Job.Flank or Job.Assault or Job.Search && (double)me.HitPoints / me.Stats.HitPoints < Model.FallBackAt)
             return Stand(view, me, head, believed, new Errand(Job.Guard, me.Hex, errand.Trouble, null, "hurt, staying back and watching"));
+
+        // Shooting on the other side of a wall is not something to wait out, whatever he was told to wait for.
+        if (head.CloseBy is { } bang && view.Round - bang.Round <= 1 && errand.Job is Job.Flank or Job.CutOff or Job.Cover or Job.Search or Job.Guard or Job.Hold or Job.DigIn)
+        {
+            // Where a mate has just been dropped he does not go in after him; he covers the way in, and goes when it has been quiet a moment.
+            if (_net.Trap(bang.Place, view.Round))
+                return Settle(view, me, head, believed, Towards(me, bang.Place), Activity.Fighting, $"covering the way in {_marks.Of(bang.Place)}, where {NameAt(view, bang.Place) ?? "one of them"} went down", hold: true);
+            return Advance(view, me, head, believed, new Errand(Job.Assault, bang.Place, bang.Place, null, $"shooting right beside him, going in {_marks.Of(bang.Place)}"));
+        }
 
         switch (errand.Job)
         {
@@ -341,16 +350,13 @@ public sealed partial class HostileMind
         if (head.Moves == 0 && head.DidRound != view.Round)
         {
             head.Moves++;
-            var want = new Want(_lay.Flood(errand.Where), room, 0.9, errand.Where, errand.Job == Job.Guard ? 999 : Model.FightingLeash);
+            var want = new Want(_lay.Flood(errand.Where), room, 0.9, errand.Where, errand.Job == Job.Guard ? 999 : Model.FightingLeash,
+                InSightOf: errand.Job == Job.GuardCore ? _net.Core : null);
             var spend = Math.Min(me.Ap, errand.Job == Job.Guard ? 100 : 55);
             var to = _fighter.Choose(view, me, believed, want, Mates(view, me), Salt(me, view), spend, Model.Mistake * 0.5);
             if (to.End != me.Hex && (_lay.Walk(me.Hex, errand.Where) > room || to.Risk < Model.Caution * _fighter.Danger(me.Hex, me.Stance, believed) - 2))
                 return Again(head, new MoveOrder(to.End), activity, errand.Why, to.Detail);
         }
-
-        // Shooting on the other side of a wall is not something to wait out, whatever he was told to wait for.
-        if (head.CloseBy is { } bang && view.Round - bang.Round <= 1 && errand.Job is Job.Flank or Job.CutOff or Job.Cover or Job.Search or Job.Guard or Job.Hold or Job.DigIn)
-            return Advance(view, me, head, believed, new Errand(Job.Assault, bang.Place, bang.Place, null, $"shooting right beside him, going in {_marks.Of(bang.Place)}"));
 
         // Trouble that is somebody else's for now leaves him his own post to see to, and more than one way of doing it.
         var off = errand.Trouble is { } far && _lay.Metres(far, me.Hex) > 32 ? far : head.Heard is { } h && view.Round - h.Round <= 3 && _lay.Metres(h.Place, me.Hex) > 32 ? h.Place : (Hex?)null;
