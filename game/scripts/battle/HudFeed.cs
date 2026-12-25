@@ -94,7 +94,7 @@ public sealed class HudFeed
             Soldier = own is null ? null : SoldierOf(own, sights),
             Preview = plan is { Allowed: true, Cost: > 0 } ? new ApPreview(plan.Cost, plan.BankAfter) : null,
             Order = Slots(),
-            Actions = open ? _intent.Actions : Array.Empty<ActionView>(),
+            Actions = open ? _intent.Actions.Select(Warned).ToList() : Array.Empty<ActionView>(),
             Selected = _intent.Selected,
             EndTurnBanks = me is null ? null : _survey.Plan(new EndTurnOrder()).BankAfter, EndTurnKeeps = me is not null && _survey.Plan(new EndTurnOrder()).Keeps is not null,
             EndTurnKeepsWhat = me is null ? null : _survey.Plan(new EndTurnOrder()).Keeps is { } kept ? kept.Ambush ? "ambush" : "overwatch" : null,
@@ -282,6 +282,7 @@ public sealed class HudFeed
             DamageMin = (int)Math.Round(w.Damage * (1 - w.Spread)), DamageMax = (int)Math.Round(w.Damage * (1 + w.Spread)),
             HitsToDrop = Hits(w.Damage * (1 + w.Spread), id), HitsToDropAtWorst = Hits(w.Damage * (1 - w.Spread), id),
             Hp = _stage.LeftOf(id), HpMax = _stage.LeftOf(id) is null ? null : Ordinary,
+            WhyNot = shot is { StoppedBy: Stopper.EnergyFence } ? "The energy fence stops it" : null,
             GivesAway = gives, Refusal = plan.Refusal, Index = targets.ToList().IndexOf(id) + 1, Count = targets.Count,
         };
     }
@@ -350,9 +351,44 @@ public sealed class HudFeed
             KnownEnemies = lines.Count, CoveredFrom = covered,
             Cover = lines.Count == 0 || worst >= 0.85 ? CoverGrade.None : worst >= 0.35 ? CoverGrade.Low : CoverGrade.High,
             SeenBy = watchers.Count, Watchers = watchers.Select(Id).ToList(), Risks = here || move is not { Allowed: true } ? Array.Empty<string>() : Risks(me, move, watchers), Perhaps = here || move is not { Allowed: true } ? Array.Empty<PerhapsSeen>() : Perhaps(move, watchers),
+            Shot = here || move is not { Allowed: true, Move: { } } ? null : From(move.Move.Shots),
             Note = here ? null : move?.Refusal ?? move?.Warning ?? (move is null ? "Too far this turn" : null),
         };
     }
+
+    /// <summary>The best shot he would have from there, or why there is none though he would see somebody.</summary>
+    private ShotFrom? From(IReadOnlyList<ShotAfter> shots)
+    {
+        if (shots.Count == 0) return null;
+        var best = shots[0];
+        var who = _stage.Called(best.Enemy);
+        if (best.StoppedBy == Stopper.EnergyFence) return new ShotFrom(0, who, $"No shot at {who}: the energy fence stops it");
+        if (best.Refusal is { } no) return new ShotFrom(0, who, $"No shot at {who}: {char.ToLowerInvariant(no[0])}{no[1..]}");
+        if (!best.Affordable) return new ShotFrom(0, who, $"A line to {who}, but no points left to shoot");
+        if (best.Chance < 0.005) return null;
+        var notes = new List<string>();
+        if (best.StoppedBy == Stopper.Glass) notes.Add("glass first");
+        if (best.RoundsOld > 0) notes.Add(best.RoundsOld == 1 ? "seen a round ago" : $"seen {best.RoundsOld} rounds ago");
+        notes.Add(best.Mode.Name.ToLowerInvariant());
+        return new ShotFrom((float)best.Chance, who, string.Join(", ", notes));
+    }
+
+    /// <summary>Who has him in his sights while he does it or once it is done, the likeliest first. Said only of those who could hit him.</summary>
+    private string? InSights(OrderPlan plan, bool move = false)
+    {
+        var those = plan.Threats.Where(t => Math.Max(t.Chance, t.OnTheWay) >= 0.05).ToList();
+        if (those.Count == 0) return null;
+        var first = those[0];
+        var odds = $"{those.Max(t => Math.Max(t.Chance, t.OnTheWay)) * 100:0}%";
+        var who = Playback.Capital(_stage.Called(first.Enemy)) + (those.Count > 1 ? $" and {those.Count - 1} more" : "");
+        var seen = those.Any(t => t.InView);
+        // On a move this stands beside "in sight of": that is who looks that way, this is who knows of him already and could hit him.
+        if (move) return $"{who} {(seen ? "can" : "might")} hit him {(first.Chance >= 0.05 ? "there" : "on the way")}, {odds}";
+        return $"{who} {(those.Count > 1 ? seen ? "have" : "may have" : seen ? "has" : "may have")} him in {(those.Count > 1 ? "their" : "his")} sights, {odds}";
+    }
+
+    private ActionView Warned(ActionView action)
+        => action.Refusal is null && _intent.OrderOf(action.Id) is { } order && _survey.Plan(order) is { Allowed: true } plan && InSights(plan) is { } danger ? action with { Danger = danger } : action;
 
     private static bool Certain(Witness w) => !w.IfLooking && !w.FromMemory;
 
@@ -367,8 +403,9 @@ public sealed class HudFeed
     {
         var risks = new List<string>();
         var all = move.Witnesses.Where(w => w.Sees && Certain(w) && !atTheEnd.Contains(w.Enemy)).Select(w => w.Enemy).ToList();
+        if (InSights(move, true) is { } danger) risks.Add(danger);
         if (all.Count > 0) risks.Add(all.Count == 1 ? $"{Playback.Capital(_stage.Called(all[0]))} would notice on the way" : $"{all.Count} would notice on the way");
-        if (Survey.Band(me, move.BankAfter) == ReachBand.Spent) risks.Add("Too little left to react");
+        if (Survey.Band(me, move.BankAfter) == ReachBand.Spent && risks.Count < 2) risks.Add("Too little left to react");
         return risks;
     }
 
