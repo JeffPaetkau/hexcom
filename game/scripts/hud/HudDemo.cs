@@ -34,7 +34,7 @@ public partial class HudDemo : Node3D
     private static readonly string[] Moments =
     {
         "orders", "hover", "hover-far", "aiming", "aiming-refused", "refused", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
-        "contact", "alarm", "round", "hits", "log", "core", "briefing", "pause", "options", "debrief", "lost",
+        "contact", "alarm", "round", "hits", "log", "core", "briefing", "pause", "options", "debrief", "lost", "tip", "tip-alarm", "tip-reaction",
     };
 
     public override void _Ready()
@@ -162,6 +162,9 @@ public partial class HudDemo : Node3D
         yield return Key_(Key.Escape);
         yield return Click("third action", () => _hud.PlaceOf("standard"));
         yield return Key_(Key.Escape);
+        yield return ("a tip", () => _hud.ShowTip("Tip", "A click here goes through to the ground."));
+        yield return Click("through the tip", () => new Vector2(120, 110));
+        yield return ("is the cursor on the interface", () => GD.Print(_hud.CursorOnInterface));
         yield return Click("the sentry", () => _camera.UnprojectPosition(_heads["gate1"]) + new Vector2(0, 12));
         yield return Click("bare ground", () => new Vector2(screen.X * 0.6f, screen.Y * 0.62f));
         yield return Key_(Key.Escape);
@@ -383,6 +386,15 @@ public partial class HudDemo : Node3D
                 _hud.Pop(_heads["tower"], "Miss", PopKind.Miss);
                 _hud.Pop(_heads["ito"], "Reaction", PopKind.Note);
                 Talk();
+                break;
+            case "tip": _hud.ShowTip("He is bored, not blind", "A guard takes a while to notice you. The hexagon over his head fills as he gets surer; get out of his sight before it is full."); break;
+            case "tip-alarm":
+                state = Ten();
+                _hud.ShowTip("Points you keep are not lost", "Most of what is left at the end of a turn is banked, and pays for reactions while others move.");
+                break;
+            case "tip-reaction":
+                state = React(false);
+                _hud.ShowTip("Act during his move", "The bar is his move in seconds. Each answer lands where its line ends: quick ones catch him in the open.");
                 break;
             case "log": Talk(); _hud.ToggleLog(); break;
             case "core":

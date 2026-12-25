@@ -135,9 +135,17 @@ public partial class MissionLine : HudPart
 
     public override bool Solid => false;
 
+    /// <summary>How far down it reaches, for what stands below it.</summary>
+    public static float Depth(MissionView? mission) => mission switch
+    {
+        null => 0,
+        { AlarmRaised: false, ReliefIn: null } => mission.Next is null ? 38 : 58,
+        _ => mission.Next is null ? 78 : 98,
+    };
+
     public override void Arrange(Vector2 screen)
     {
-        Home = new Rect2(20, 16, 340, State.Mission is { AlarmRaised: false, ReliefIn: null } ? 58 : 98);
+        Home = new Rect2(20, 16, 340, Depth(State.Mission));
         Glass.Visible = false;
     }
 
