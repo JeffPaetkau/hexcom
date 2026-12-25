@@ -68,7 +68,7 @@ public static class OutpostRoster
 
         yield return At("post-gate", "Vasik", Role.Sentry, Armoury.GuardRifle, Guard with { Aim = 0, HitPoints = 20 });
         yield return At("post-tower", "Drum", Role.Watchman, Armoury.GuardBeam, Guard with { Perception = 12, Aim = 1, HitPoints = 20 });
-        yield return At("post-pad", "Sorel", Role.Sentry, Armoury.GuardBeam, Guard with { Aim = 5 });
+        yield return At("post-pad", "Sorel", Role.Sentry, Armoury.GuardBeam, Guard with { Aim = 5, HitPoints = 28 });
         // The back door, which is the one that a squad coming quietly makes for. Round the corner from the rocks behind the wall, so that whoever
         // starts there is not looked at before he has done anything.
         yield return At("post-door", "Jansa", Role.Sentry, Armoury.GuardRifle, Guard with { Perception = 13, Aim = 9, HitPoints = 26 }) with
@@ -77,7 +77,7 @@ public static class OutpostRoster
         yield return At("post-officer", "Lt. Brandt", Role.Officer, Armoury.Sidearm, Guard with { Initiative = 12, Perception = 13, Aim = 8, HitPoints = 26 });
         yield return At(beat, "Ilic", Role.Patrolman, Armoury.GuardRifle, Guard with { Perception = 13 }, route: "round", team: "patrol");
         yield return At(beat, "Marek", Role.Patrolman, Armoury.GuardBeam, Guard with { Perception = 13 }, route: "round", team: "patrol", dx: 1.6);
-        yield return At("rest-table-a", "Tomas", Role.Trooper, Armoury.GuardRifle, Guard with { Perception = 13, Aim = 9, HitPoints = 27 }, "off-duty", grenades: 1);
+        yield return At("rest-table-a", "Tomas", Role.Trooper, Armoury.GuardRifle, Guard with { Perception = 13, Aim = 4, HitPoints = 24 }, "off-duty", grenades: 1);
         yield return At("rest-table-b", "Brok", Role.Trooper, Heavy, Guard with { Initiative = 8, HitPoints = 29, Costs = new CostProfile { Movement = 1.2 } }, "off-duty") with { Smokes = 1 };
     }
 

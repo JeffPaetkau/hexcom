@@ -77,6 +77,9 @@ internal sealed partial class Net
             => give(m, new Errand(Job.CutOff, post.Spot, Nearest(_known[m.Id], post.Spot) ?? Core, null, $"watching the way they came, {_marks.Of(post.Spot)}"));
     }
 
+    /// <summary>He is there for when they leave, so that nobody coming yet is no reason to go.</summary>
+    public bool WatchesTheWayOut(int soldier) => _watchers.ContainsKey(soldier);
+
     private (Hex Spot, Place Out)? WayHome(Soldier man)
     {
         if (WaysOut.Count == 0) return null;

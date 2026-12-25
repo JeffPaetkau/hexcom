@@ -134,7 +134,7 @@ public sealed class SquadBot : IMind
             }
 
             // Whoever is in front waits for one other: nobody goes into a room full of them by himself.
-            if (_loud && !_rash && !me.CarriesCore && mates.Count > 0 && mission.Core == CoreState.InPlace && !threats.Any(t => t.Shootable)
+            if (_loud && !_rash && !Hurry(view) && !me.CarriesCore && mates.Count > 0 && mission.Core == CoreState.InPlace && !threats.Any(t => t.Shootable)
                 && (mates.Min(m => flood[m.Hex]) - flood[me.Hex]) / 5 > 9) return Finish(view, me, threats, goal);
 
             var close = threats.Where(t => t.Fresh || _lay.Metres(t.At, me.Hex) < 40).ToList();
@@ -188,6 +188,10 @@ public sealed class SquadBot : IMind
 
     private static Hex? Reach(MissionState m) => m.CoreAt;
 
+    /// <summary>The relief is three rounds off or less and they have not got what they came for.</summary>
+    private bool Hurry(SideView view)
+        => !_rash && view.Mission is { Core: CoreState.InPlace, ReliefRound: { } due } && due - view.Round is >= 0 and <= 3 && _loudSince >= 0 && view.Round - _loudSince >= 1;
+
     private Hex Goal(SideView view, Soldier me, List<Soldier> squad, List<Threat> threats, out double room, out double pull)
     {
         room = 1;
@@ -203,8 +207,12 @@ public sealed class SquadBot : IMind
             return exit;
         }
 
+        // The clock on the wall says when more of them come, and by which road. He would rather be indoors by then than have them behind him.
+        var hurry = Hurry(view);
+        if (hurry) pull = 1.1;
+
         // They come to him first: having picked the ground he stays on it for a couple of rounds and lets them walk into it.
-        if (_loud && !_rash && _base is not null && view.Round - _loudSince < 3) pull *= 0.3;
+        if (!hurry && _loud && !_rash && _base is not null && view.Round - _loudSince < 3) pull *= 0.3;
 
         var core = mission.CoreAt is { } c ? _lay!.Near(c.Point(), 3) ?? c : squad[0].Hex;
         while (_leg < _way.Count && squad.Count(s => _lay!.Metres(s.Hex, _way[_leg]) < 8 || _lay.Flood(core)[s.Hex] < _lay.Flood(core)[_way[_leg]]) * (_loud ? 3 : 2) >= squad.Count) _leg++;
@@ -217,7 +225,7 @@ public sealed class SquadBot : IMind
         // One or two go in for it; the others stand where they can see the doors.
         var taker = squad.OrderBy(s => _lay!.Flood(core)[s.Hex] + (s.Role == Role.Marksman ? 100 : 0)).First();
         room = taker == me ? 0.5 : 7;
-        pull = taker == me ? 0.9 : 0.5;
+        pull = Math.Max(taker == me ? 0.9 : 0.5, hurry ? 0.8 : 0);
         return core;
     }
 

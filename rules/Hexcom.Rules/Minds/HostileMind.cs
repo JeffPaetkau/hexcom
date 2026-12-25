@@ -245,6 +245,8 @@ public sealed partial class HostileMind : IMind
         head.Round = view.Round;
         head.Orders = head.Moves = head.Frozen = 0;
         head.StartAp = me.Ap;
+        if (_lay.Metres(head.WasAt, me.Hex) > 2.5) head.Busy = view.Round - 1;
+        head.WasAt = me.Hex;
         head.Glance = view.Round % 3 == me.Id % 3 ? head.Luck.Next(-50, 50) : 0;
         head.Called = head.Pottered = head.Closed = head.WordToMate = false;
         head.Pending = null;
