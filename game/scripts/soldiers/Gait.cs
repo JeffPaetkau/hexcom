@@ -78,7 +78,7 @@ public sealed class Gait
             // Slow off the ground, quick past the other leg, quick to the ground: the shape of a measured walk.
             float e = Mathf.Lerp(t * t * (3 - 2 * t), 1 - Mathf.Pow(1 - t, 1.6f), 0.25f);
             Vector3 now = _from.Lerp(to, e);
-            now.Y = Mathf.Lerp(_from.Y, to.Y, Mathf.Clamp(t * 1.4f, 0, 1)) + style.Rise * Mathf.Pow(Mathf.Sin(Mathf.Pi * Mathf.Pow(t, 0.75f)), 1.2f) + Math.Max(0, to.Y - _from.Y) * 0.3f * Mathf.Sin(t * Mathf.Pi);
+            now.Y = Mathf.Lerp(_from.Y, to.Y, Mathf.Clamp(t * 1.4f, 0, 1)) + style.Rise * Mathf.Pow(Mathf.Max(0, Mathf.Sin(Mathf.Pi * Mathf.Pow(t, 0.75f))), 1.2f) + Math.Max(0, to.Y - _from.Y) * 0.3f * Mathf.Sin(t * Mathf.Pi);
             boot.At = now;
             boot.Yaw = Mathf.LerpAngle(_fromYaw, yaw, e);
             float top = Math.Max(style.Heel, _fromPitch);

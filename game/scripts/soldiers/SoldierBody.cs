@@ -13,6 +13,7 @@ internal sealed class SoldierBody
     private readonly Skeleton3D _skeleton = Rig.Build();
     private readonly MeshInstance3D _figure, _gun;
     private readonly SoldierLook _look;
+    private readonly MeshInstance3D _under;
     private Node3D? _core;
     private float _fade = 1, _fadeTo = 1, _fadeRate = 1, _heat;
     private float _shown = 1, _shownRate = 1;
@@ -27,6 +28,11 @@ internal sealed class SoldierBody
         _figure.Skeleton = new NodePath("..");
         _gun = new MeshInstance3D { Name = "Weapon", Mesh = gun ?? Placeholder.Gun(weapon) };
         owner.AddChild(_gun);
+        _under = new MeshInstance3D
+        {
+            Name = "Contact", Mesh = new PlaneMesh { Size = new Vector2(3.2f, 3.2f) }, MaterialOverride = Shader("contact"), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        owner.AddChild(_under);
         if (man != null) _figure.SetSurfaceOverrideMaterial(0, Solid(look.Faction == Faction.Squad ? "squad" : "enemy"));
         if (gun != null) _gun.SetSurfaceOverrideMaterial(0, Solid("weapons"));
         Color light = look.AccentOrDefault;
@@ -34,10 +40,15 @@ internal sealed class SoldierBody
         foreach (MeshInstance3D m in Parts)
         {
             m.SetInstanceShaderParameter("accent", light);
-            m.SetInstanceShaderParameter("paint", ours ? light.Darkened(0.35f) : light.Darkened(0.30f).Lerp(new Color(0.45f, 0.13f, 0.03f), 0.5f));
-            m.SetInstanceShaderParameter("glow", ours ? 2.6f : 3.4f);
+            m.SetInstanceShaderParameter("paint", ours ? light.Lerp(new Color(0.02f, 0.62f, 0.80f), 0.6f) : light.Lerp(new Color(0.74f, 0.15f, 0.04f), 0.75f));
+            m.SetInstanceShaderParameter("glow", Glow);
+            m.SetInstanceShaderParameter("rim", ours ? new Color(0.62f, 0.86f, 1.0f) : new Color(1.0f, 0.26f, 0.12f));
+            m.SetInstanceShaderParameter("rim_power", ours ? 0.12f : 0.13f);
+            m.SetInstanceShaderParameter("lift", ours ? 0.14f : 0.0f);
         }
     }
+
+    private float Glow => _look.Faction == Faction.Squad ? 1.9f : 2.0f;
 
     private MeshInstance3D[] Parts => new[] { _figure, _gun };
 
@@ -50,10 +61,24 @@ internal sealed class SoldierBody
         _ => role.ToString().ToLowerInvariant(),
     };
 
-    public void Write(PoseSolver solver, Transform3D gun)
+    /// <param name="ground">Height of the floor under him in his own space: not 0 when he is on a ladder or over a wall.</param>
+    public void Write(PoseSolver solver, Transform3D gun, float ground)
     {
         solver.Write(_skeleton);
         _gun.Transform = gun;
+        _under.Position = new Vector3(0, ground + 0.012f, 0);
+        Vector3 hips = solver.Joints[Rig.Pelvis], chest = solver.Joints[Rig.Chest] + solver.Turns[Rig.Chest] * new Vector3(0, 0.15f, 0);
+        Blot("left", solver.Joints[Rig.FootL] + solver.Turns[Rig.FootL] * new Vector3(0, 0, -0.06f), 0.24f, Rig.AnkleHeight, 0.16f, 0.92f);
+        Blot("right", solver.Joints[Rig.FootR] + solver.Turns[Rig.FootR] * new Vector3(0, 0, -0.06f), 0.24f, Rig.AnkleHeight, 0.16f, 0.92f);
+        Blot("hips", hips, 0.62f, 0.15f, 1.35f, 0.95f);
+        Blot("chest", chest, 0.58f, 0.15f, 1.55f, 0.85f);
+
+        // Darkest when the part touches the ground, gone when it is `reach` above it.
+        void Blot(string name, Vector3 at, float size, float rest, float reach, float most)
+        {
+            float up = Mathf.Clamp((at.Y - ground - rest) / reach, 0, 1);
+            _under.SetInstanceShaderParameter(name, new Vector4(at.X, at.Z, size, most * (1 - up)));
+        }
     }
 
     public void Highlight(SoldierHighlight mode, float seconds)
@@ -75,6 +100,7 @@ internal sealed class SoldierBody
             m.SetInstanceShaderParameter("drift", ghost ? 0f : 1f);
         }
 
+        _under.Visible = mode == SoldierHighlight.None;
         if (_core != null) _core.Visible = mode == SoldierHighlight.None;
         if (seconds <= 0) return;
         _shown = 0; _shownRate = 1 / seconds;
@@ -120,7 +146,7 @@ internal sealed class SoldierBody
         if (_heat > 0)
         {
             _heat = Mathf.Max(0, _heat - dt * 5);
-            _gun.SetInstanceShaderParameter("glow", (_look.Faction == Faction.Squad ? 2.6f : 3.4f) * (1 + 2.5f * _heat));
+            _gun.SetInstanceShaderParameter("glow", Glow * (1 + 2.5f * _heat));
         }
 
         if (_fade == _fadeTo && _shown >= 1) return;
@@ -128,6 +154,7 @@ internal sealed class SoldierBody
         _shown = Mathf.Min(1, _shown + _shownRate * dt);
         float t = 1 - _fade * _shown;
         foreach (MeshInstance3D m in Parts) { m.Transparency = t; m.Visible = t < 0.999f; }
+        _under.Transparency = t;
     }
 
     private static Mesh? Load(string name)

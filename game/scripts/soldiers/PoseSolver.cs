@@ -243,8 +243,8 @@ internal static class VectorMore
     public static Vector3 Slerp2(this Vector3 from, Vector3 to, float most)
     {
         float angle = from.AngleTo(to);
-        if (angle < 1e-4f) return from;
-        Vector3 axis = from.Cross(to).Normalized();
-        return from.Rotated(axis, Math.Min(angle, most));
+        Vector3 axis = from.Cross(to);
+        float size = axis.Length();
+        return angle < 1e-4f || size < 1e-7f ? from : from.Rotated((axis / size).Normalized(), Math.Min(angle, most));
     }
 }
