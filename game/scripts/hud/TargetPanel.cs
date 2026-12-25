@@ -256,6 +256,7 @@ public partial class HexTip : HudPart
         }
         if (h.Banked is { } bank && h.Cost is not null) lines.Add(("bank", bank > 0 ? $"{bank} banked if you end there" : "Nothing left to bank", bank > 0 ? Soft : Faint));
         if (h.Note is { } note) lines.Add(("warning", note, Amber));
+        foreach (var risk in h.Risks) lines.Add(("warning", risk, Amber));
         return lines;
     }
 
