@@ -52,12 +52,12 @@ public sealed partial class HostileMind
         {
             // He drifts back to looking where he is supposed to.
             return Bearing.Apart(me.Facing, head.HomeFacing) > 20 && head.Luck.NextDouble() < 0.7
-                ? new Act(new TurnOrder(head.HomeFacing), Activity.Guarding, doing)
+                ? Face(view, me, head.HomeFacing, Activity.Guarding, doing)
                 : End(Activity.Guarding, doing);
         }
 
         if (Company(view, me, head) is { } mate && head.Luck.NextDouble() < 0.35)
-            return new Act(new TurnOrder(Towards(me, mate.Hex)), Activity.Idle, $"passing the time with {mate.Name}");
+            return Face(view, me, Towards(me, mate.Hex), Activity.Idle, $"passing the time with {mate.Name}");
 
         if (head.Luck.NextDouble() < 0.3)
         {
@@ -66,7 +66,7 @@ public sealed partial class HostileMind
         }
 
         var swing = (head.Luck.NextDouble() * 2 - 1) * Model.HeadSwing;
-        return new Act(new TurnOrder(Bearing.Wrap(head.HomeFacing + swing)), Activity.Guarding, doing);
+        return Face(view, me, Bearing.Wrap(head.HomeFacing + swing), Activity.Guarding, doing);
     }
 
     /// <summary>Round the stops with a pause at each. A pair goes together: the first leads, and waits for the other.</summary>
@@ -95,14 +95,14 @@ public sealed partial class HostileMind
             var side = _heads[lead.Id].Pause > 0 && !Wary(head) && head.Luck.NextDouble() < 0.4
                 ? Towards(me, lead.Hex)
                 : Bearing.Wrap(lead.Facing + (head.Luck.Next(2) == 0 ? -70 : 70));
-            return new Act(new TurnOrder(side), Activity.Patrolling, words);
+            return Face(view, me, side, Activity.Patrolling, words);
         }
 
         if (head.Pause > 0)
         {
             head.Pause--;
             var at = head.Route[(head.Stop + head.Route.Count - 1) % head.Route.Count];
-            return new Act(new TurnOrder(Bearing.Wrap(at.FacingDegrees + (head.Luck.NextDouble() * 2 - 1) * Model.HeadSwing)), Activity.Patrolling, "stopped for a look round");
+            return Face(view, me, Bearing.Wrap(at.FacingDegrees + (head.Luck.NextDouble() * 2 - 1) * Model.HeadSwing), Activity.Patrolling, "stopped for a look round");
         }
 
         // He does not walk off without the other one.
@@ -150,7 +150,7 @@ public sealed partial class HostileMind
         }
 
         if (Company(view, me, head) is { } mate)
-            return new Act(new TurnOrder(Towards(me, mate.Hex)), Activity.Resting, $"off duty, talking to {mate.Name}");
+            return Face(view, me, Towards(me, mate.Hex), Activity.Resting, $"off duty, talking to {mate.Name}");
         return End(Activity.Resting, "off duty, half asleep");
     }
 
@@ -166,7 +166,7 @@ public sealed partial class HostileMind
                 if (_mover.Straight(view, me, head.Home, Model.StrollAp) is { } back) return new Act(new MoveOrder(back), Activity.Patrolling, "going back to his desk");
             }
 
-            if (head.Pause-- > 0) return new Act(new TurnOrder(Bearing.Wrap(head.HomeFacing + head.Luck.Next(-50, 50))), Activity.Idle, "at his desk");
+            if (head.Pause-- > 0) return Face(view, me, Bearing.Wrap(head.HomeFacing + head.Luck.Next(-50, 50)), Activity.Idle, "at his desk");
 
             // Off to look in on one of the nearer posts.
             var visit = Mates(view, me).Where(m => m.Role is Role.Sentry && (_lay.Walk(me.Hex, _heads[m.Id].Home) ?? 999) < 32).OrderBy(_ => head.Luck.Next()).FirstOrDefault();
@@ -185,7 +185,7 @@ public sealed partial class HostileMind
         {
             head.Partner = -1;
             head.Pause = 2 + head.Luck.Next(3);
-            return new Act(new TurnOrder(Towards(me, man.Hex)), Activity.Patrolling, $"having a word with {man.Name}");
+            return Face(view, me, Towards(me, man.Hex), Activity.Patrolling, $"having a word with {man.Name}");
         }
 
         return _mover.Straight(view, me, man.Hex, Model.StrollAp, allowed: h => _lay.Metres(h, man.Hex) >= 1.5) is { } on
@@ -203,7 +203,7 @@ public sealed partial class HostileMind
         var heard = c is { How: LearnedBy.Sound };
         var words = $"{(heard ? "checking a noise" : "looking at something")} {_marks.Of(place)}";
         var bearing = Towards(me, place);
-        if (Bearing.Apart(me.Facing, bearing) > 15 && Can(view, new TurnOrder(bearing))) return new Act(new TurnOrder(bearing), Activity.Looking, words);
+        if (Bearing.Apart(me.Facing, bearing) > 15 && Can(view, new TurnOrder(bearing))) return Face(view, me, bearing, Activity.Looking, words);
 
         var mate = Company(view, me, head);
         if (!head.WordToMate && mate is not null && c is { Certainty: >= 34 } && view.Round == head.MoodSince)

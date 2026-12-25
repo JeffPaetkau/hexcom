@@ -15,7 +15,7 @@ namespace Hexcom.Rules.Minds;
 /// <param name="Suppress">Fire at them is worth something even when it is unlikely to hit.</param>
 /// <param name="Quiet">What firing at all costs, for somebody who would rather not be heard yet.</param>
 internal sealed record Want(
-    IReadOnlyDictionary<Hex, double>? Goal = null, double Room = 2, double Pull = 0.5, Hex? Post = null, double Leash = 999,
+    Lay.Distances? Goal = null, double Room = 2, double Pull = 0.5, Hex? Post = null, double Leash = 999,
     double Nerve = 1, bool Suppress = false, double Quiet = 0);
 
 /// <summary>The best found: where to end up, how, and what to shoot from where on the way.</summary>
@@ -50,8 +50,9 @@ internal sealed class Fighter
     {
         if (metres > w.Range) return 0;
         var far = metres <= w.Optimal ? 1 : 1 - (1 - w.FarShare) * (metres - w.Optimal) / (w.Range - w.Optimal);
-        var near = w.Clumsy > 0 && metres < w.Clumsy ? 0.55 + 0.45 * metres / w.Clumsy : 1;
-        return far * near;
+        var close = metres < w.Optimal ? 1 + 0.2 * (1 - metres / w.Optimal) : 1;
+        var near = metres < w.Clumsy ? 0.5 + 0.5 * metres / w.Clumsy : 1;
+        return far * close * near;
     }
 
     /// <summary>The damage somebody he believes in might do him in a round, standing or crouching there. Their weapon is taken to be a rifle.</summary>
@@ -61,7 +62,7 @@ internal sealed class Fighter
         if (metres > 90) return 0;
         var seen = Math.Max(_lay.Exposure(t.At, Stance.Standing, hex, stance), t.Fresh ? 0 : 0.05);
         if (metres < 2) seen = Math.Max(seen, 0.6);
-        return t.Credence * seen * 0.78 * Falloff(Armoury.GuardRifle, metres) * 14 * 1.9;
+        return t.Credence * Math.Pow(seen, 0.85) * 0.74 * Falloff(Armoury.GuardRifle, metres) * 14 * 1.9;
     }
 
     public double Danger(Hex hex, Stance stance, IReadOnlyList<Threat> threats)
@@ -77,9 +78,10 @@ internal sealed class Fighter
         var metres = _lay.Metres(from, t.At);
         var reach = Falloff(me.Weapon, metres);
         if (reach <= 0) return 0;
+        if (metres < 1.8) return 0.97;
         var look = _lay.Field.LookAt(from, stance, t.At, t.Stance);
         if (look.Eyes < 0.02) return 0;
-        return Math.Min(0.95, me.Weapon.Accuracy * mode.Aim * reach * look.For(me.Weapon.Family) * (0.9 + me.Stats.Aim * 0.01));
+        return Math.Min(0.95, me.Weapon.Accuracy * mode.Aim * reach * Math.Pow(look.For(me.Weapon.Family), 0.85) * (1 + (me.Stats.Aim - 10) * 0.03));
     }
 
     /// <summary>Rounds he can fire before he has to stop and see to his weapon.</summary>
@@ -207,7 +209,7 @@ internal sealed class Fighter
     private double Task(Want want, Hex hex)
     {
         if (want.Goal is null) return 0;
-        var metres = want.Goal.TryGetValue(hex, out var ap) ? ap / 5.0 : 80;
+        var metres = Math.Min(200, want.Goal[hex] / 5.0);
         return want.Pull * Math.Max(0, metres - want.Room);
     }
 

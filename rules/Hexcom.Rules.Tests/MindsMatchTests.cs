@@ -1,0 +1,44 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Hexcom.Rules.Battles;
+using Hexcom.Rules.Minds;
+using Xunit.Abstractions;
+
+namespace Hexcom.Rules.Tests;
+
+/// <summary>
+/// Whole matches. The batch runs only when HEXCOM_RAIDS says which: "gate,gap:1-10" for ways and seeds, with "rash" among the ways for a
+/// squad that runs in. HEXCOM_RAIDS_OUT names a folder for the results and, with HEXCOM_STORIES set, each match as a story.
+/// </summary>
+public class MindsMatchTests
+{
+    private readonly ITestOutputHelper _out;
+
+    public MindsMatchTests(ITestOutputHelper output) => _out = output;
+
+    [Fact]
+    public void Batch()
+    {
+        if (Environment.GetEnvironmentVariable("HEXCOM_RAIDS") is not { Length: > 0 } what) return;
+        var folder = Environment.GetEnvironmentVariable("HEXCOM_RAIDS_OUT") ?? ".";
+        var stories = Environment.GetEnvironmentVariable("HEXCOM_STORIES") is { Length: > 0 };
+        var parts = what.Split(':');
+        var seeds = parts[1].Split('-').Select(int.Parse).ToArray();
+        Directory.CreateDirectory(folder);
+        var file = Path.Combine(folder, $"raids-{parts[0].Replace(',', '-')}-{parts[1]}.txt");
+        File.WriteAllText(file, "");
+        for (var seed = seeds[0]; seed <= seeds[^1]; seed++)
+            foreach (var way in parts[0].Split(','))
+            {
+                var rash = way.StartsWith("rash", StringComparison.Ordinal);
+                var play = MindsPlay.Raid(seed, rash ? "gate" : way, rash);
+                File.AppendAllText(file, (rash ? "RASH " : "") + play.Result + Environment.NewLine);
+                foreach (var no in play.Refused.Take(4)) File.AppendAllText(file, "    refused " + no + Environment.NewLine);
+                if (stories) File.WriteAllText(Path.Combine(folder, $"story-{way}-{seed}.txt"), play.Result + Environment.NewLine + play.Story());
+            }
+
+        _out.WriteLine(File.ReadAllText(file));
+    }
+}

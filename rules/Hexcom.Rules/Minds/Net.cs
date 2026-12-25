@@ -17,6 +17,7 @@ internal sealed class Report
     public int Round;
     public int By;
     public bool Seen;
+    public double Certainty;
     public readonly HashSet<int> KnownBy = new();
 }
 
@@ -77,8 +78,10 @@ internal sealed class Net
 
     // ---- what comes in ----
 
-    public void Told(int round, int caller, int subject, Hex place, double blur, bool seen, IEnumerable<int> reached)
+    public void Told(int round, int caller, int subject, Hex place, double blur, double certainty, bool seen, IEnumerable<int> reached)
     {
+        // "Something moved over there" is not trouble yet: those who were nudged have it on their own minds, and that is all.
+        if (certainty < 50) return;
         if (!_reports.TryGetValue(subject, out var r)) _reports[subject] = r = new Report { Subject = subject };
         // A squadmate's vaguer word does not wipe out a better one of the same round.
         if (r.Round < round || r.Blur >= blur)
@@ -87,6 +90,8 @@ internal sealed class Net
             r.Blur = blur;
             r.Seen = seen;
         }
+
+        r.Certainty = r.Round < round ? certainty : Math.Max(r.Certainty, certainty);
 
         r.Round = round;
         r.By = caller;
@@ -163,7 +168,8 @@ internal sealed class Net
         foreach (var h in Lay.Around(last, (int)Math.Ceiling(reach)))
         {
             var away = _lay.Metres(last, h);
-            if (away > reach || !_lay.Field.CanStand(h) || !_lay.HasCover(h) || IsClear(h, round) || !walk.TryGetValue(h, out var ap)) continue;
+            if (away > reach || !_lay.Field.CanStand(h) || !_lay.HasCover(h) || IsClear(h, round) || !walk.Reaches(h)) continue;
+            var ap = walk[h];
             if (allowed is not null && !allowed(h)) continue;
             var price = away * 0.8 + ap / 5 * 0.35 + Fighter.Luck(me.Id * 31 + round / 2, h) * 3;
             foreach (var o in others)
@@ -217,7 +223,7 @@ internal sealed class Net
         }
 
         // The alarm: the nearest who can get to a panel without going through them, if it has not gone already.
-        if (!view.Mission.AlarmRaised && live.Any(r => r.Seen || r.Subject == -1))
+        if (!view.Mission.AlarmRaised && live.Any(r => (r.Seen && r.Certainty >= 75) || r.Subject == -1 || people.Any(p => p.Alertness == Alertness.Combat)))
         {
             var runner = (from s in left.Values
                           where s.Role is not Role.Watchman
@@ -291,6 +297,8 @@ internal sealed class Net
         foreach (var front in fronts)
         {
             var mine = teams.Where(t => Nearest(fronts, t.Men[0].Hex) == front.At).OrderBy(t => t.Men.Min(m => _lay.Walk(m.Hex, front.At) ?? 999)).ToList();
+            // Whoever was sent round goes on going round: the two teams do not swap jobs because one has got nearer.
+            mine = mine.OrderBy(t => _flanks.TryGetValue(t.Name, out var on) && _lay.Metres(on.Trouble, front.At) < 14 ? 1 : 0).ToList();
             for (var i = 0; i < mine.Count; i++)
             {
                 var (name, men) = mine[i];
@@ -366,7 +374,8 @@ internal sealed class Net
             {
                 var (x, z) = Bearing.Vector(bearing);
                 var d = _model.FlankDistance + ring * 3.5;
-                if (_lay.Near(new Point(there.X + x * d, there.Z + z * d), 2, _lay.HasCover) is not { } h || !from.TryGetValue(h, out var ap)) continue;
+                if (_lay.Near(new Point(there.X + x * d, there.Z + z * d), 2, _lay.HasCover) is not { } h || !from.Reaches(h)) continue;
+                var ap = from[h];
                 var side = facing is { } f ? Bearing.Apart(f, bearing) : 90;
                 var price = ap / 5 * 0.55 + Math.Abs(side - 95) * 0.14 + _lay.Exposure(trouble, Stance.Standing, h, Stance.Crouching) * 14
                             + (_lay.Walk(h, trouble) is { } w ? Math.Max(0, w - d * 1.6) * 0.5 : 60) + _luck.NextDouble() * 6;

@@ -133,7 +133,7 @@ public sealed class SquadBot : IMind
                 {
                     if (intent.ShootStance != me.Stance && Can(view, new StanceOrder(intent.ShootStance))) return (new StanceOrder(intent.ShootStance), "ready to shoot");
                     var fire = new FireOrder(target, intent.Mode);
-                    if (view.Plan(fire) is { Allowed: true, Shot: { } shot } && shot.Chance > 0.12) return (fire, $"shoots, {shot.Chance:P0}");
+                    if (view.Plan(fire) is { Allowed: true, Shot: { } shot } line && !HostileMind.FriendInTheWay(line) && shot.Chance > 0.12) return (fire, $"shoots, {shot.Chance:P0}");
                     futile.Add(target);
                 }
 
@@ -149,7 +149,7 @@ public sealed class SquadBot : IMind
         }
 
         // Nobody about: go on, in bounds, together.
-        var strung = mates.Count == 0 ? 0 : mates.Max(m => flood.GetValueOrDefault(m.Hex, 9999)) / 5 - flood.GetValueOrDefault(me.Hex, 9999) / 5;
+        var strung = mates.Count == 0 ? 0 : mates.Max(m => flood[m.Hex]) / 5 - flood[me.Hex] / 5;
         if (turn.Moves < 1 && (strung < 14 || _rash || me.CarriesCore))
         {
             turn.Moves++;
@@ -164,7 +164,7 @@ public sealed class SquadBot : IMind
     }
 
     /// <summary>From the outer rocks inwards somebody might be looking, whether or not we know of him.</summary>
-    private static bool InSightOfThem(SideView view, Point p) => view.Field.BuildingAt(p.Hex()) is null && p.X > -40 && p.X < 56 && p.Z < 38;
+    private static bool InSightOfThem(SideView view, Point p) => view.Field.BuildingAt(p.Hex()) is null && p.X > -42 && p.X < 56 && p.Z < 38;
 
     private static Hex? Reach(MissionState m) => m.CoreAt;
 
@@ -177,13 +177,13 @@ public sealed class SquadBot : IMind
         {
             var carrier = squad.FirstOrDefault(s => s.CarriesCore) ?? me;
             var exit = mission.Exits.Select(e => _lay!.Near(e.At)).Where(h => h is not null).Select(h => h!.Value)
-                .OrderBy(h => _lay!.Flood(h).GetValueOrDefault(carrier.Hex, 9999) / 5 + threats.Count(t => t.Fresh && _lay!.Metres(t.At, h) < _lay!.Metres(carrier.Hex, h)) * 6).First();
+                .OrderBy(h => _lay!.Flood(h)[carrier.Hex] / 5 + threats.Count(t => t.Fresh && _lay!.Metres(t.At, h) < _lay!.Metres(carrier.Hex, h)) * 6).First();
             pull = me.CarriesCore ? 1.1 : 0.7;
             return exit;
         }
 
         var core = mission.CoreAt is { } c ? _lay!.Near(c.Point(), 3) ?? c : squad[0].Hex;
-        while (_leg < _way.Count && squad.Count(s => _lay!.Metres(s.Hex, _way[_leg]) < 8 || _lay.Flood(core).GetValueOrDefault(s.Hex, 9999) < _lay.Flood(core).GetValueOrDefault(_way[_leg], 9999)) * 2 >= squad.Count) _leg++;
+        while (_leg < _way.Count && squad.Count(s => _lay!.Metres(s.Hex, _way[_leg]) < 8 || _lay.Flood(core)[s.Hex] < _lay.Flood(core)[_way[_leg]]) * 2 >= squad.Count) _leg++;
         if (_leg < _way.Count)
         {
             room = 4;
@@ -191,7 +191,7 @@ public sealed class SquadBot : IMind
         }
 
         // One or two go in for it; the others stand where they can see the doors.
-        var taker = squad.OrderBy(s => _lay!.Flood(core).GetValueOrDefault(s.Hex, 9999) + (s.Role == Role.Marksman ? 100 : 0)).First();
+        var taker = squad.OrderBy(s => _lay!.Flood(core)[s.Hex] + (s.Role == Role.Marksman ? 100 : 0)).First();
         room = taker == me ? 0.5 : 7;
         pull = taker == me ? 0.6 : 0.4;
         return core;

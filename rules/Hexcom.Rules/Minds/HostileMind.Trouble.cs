@@ -136,12 +136,13 @@ public sealed partial class HostileMind
                 return Again(head, new StanceOrder(intent.ShootStance), activity, words, intent.Detail);
             var fire = new FireOrder(target, intent.Mode);
             var plan = view.Plan(fire);
-            if (plan.Allowed && plan.Shot is { } shot && (shot.Chance >= Model.PoorShot * 0.7 || (want.Suppress && shot.Mode.Rounds > 1 && shot.Chance > 0.04)))
+            if (plan.Allowed && !FriendInTheWay(plan) && plan.Shot is { } shot && (shot.Chance >= Model.PoorShot * 0.7 || (want.Suppress && shot.Mode.Rounds > 1 && shot.Chance > 0.04)))
                 return Again(head, fire, activity, $"firing at the one {_marks.Of(threats.First(t => t.Id == target).At)}{(want.Suppress ? " to keep his head down" : "")}", $"{shot.Chance:P0}, {intent.Detail}");
             head.Futile.Add(target);
         }
 
-        if (intent.End != me.Hex && head.Moves < 2)
+        // Once settled he does not fidget: a second move has to be worth getting up for.
+        if (intent.End != me.Hex && (head.Moves == 0 || (head.Moves == 1 && _lay.Metres(intent.End, me.Hex) > 3)))
         {
             head.Moves++;
             var run = new MoveOrder(intent.End);
@@ -155,6 +156,8 @@ public sealed partial class HostileMind
         return Settle(view, me, head, threats, Towards(me, best.At), activity == Activity.Fighting && !best.Shootable ? Activity.TakingCover : activity, words, hold: true,
             width: best.Blur < 3 ? 60 : 90, stance: intent.End == me.Hex ? intent.EndStance : null);
     }
+
+    internal static bool FriendInTheWay(OrderPlan plan) => plan.Warning?.Contains("friend", StringComparison.OrdinalIgnoreCase) == true;
 
     private static Act Again(Head head, Order order, Activity activity, string reason, string detail)
     {
