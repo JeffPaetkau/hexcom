@@ -2,7 +2,7 @@ using System;
 using System.Globalization;
 using Godot;
 
-namespace Hexcom.Game.Raid;
+namespace Hexcom.Game.Play;
 
 /// <summary>What this run was asked for after <c>--</c>. README.md lists the flags for people.</summary>
 public sealed class CommandLine

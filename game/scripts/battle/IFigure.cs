@@ -1,0 +1,115 @@
+using Godot;
+using Hexcom.Rules.Battles;
+using Side = Hexcom.Rules.Side;
+
+namespace Hexcom.Game.Play;
+
+/// <summary>How plainly somebody is drawn.</summary>
+public enum Showing
+{
+    Hidden,
+
+    /// <summary>The active soldier sees him.</summary>
+    Solid,
+
+    /// <summary>Only a squadmate does.</summary>
+    Outline,
+}
+
+/// <summary>Something done once with the whole body or the hands.</summary>
+public enum Deed { Vault, Climb, Throw, Reload, Cool, Use, Call }
+
+/// <summary>What the playback asks of a soldier's body. One implementation wraps the soldiers' own figures; the other is a peg for the time before them.</summary>
+public interface IFigure
+{
+    Node3D Node { get; }
+
+    /// <summary>Multiplier on everything that takes time.</summary>
+    float Speed { set; }
+
+    /// <summary>Every frame: where the feet are, which way he faces and how fast he goes over the ground on screen, 0 for standing.</summary>
+    void Drive(Vector3 feet, float bearing, float metresPerSecond, bool crouched, double delta);
+
+    void Aim(Vector3? at);
+
+    /// <summary>Pull the trigger, and where the muzzle was as he did.</summary>
+    Vector3 Fire(Vector3 at);
+
+    void Hit(Vector3 from);
+
+    void Fall(Vector3 from, bool atOnce);
+
+    void Do(Deed deed, float seconds);
+
+    void Show(Showing how, float seconds);
+
+    void Highlight(bool on);
+
+    void CarryCore(bool on);
+
+    Vector3 HeadTop { get; }
+}
+
+/// <summary>A capsule with a nose.</summary>
+public sealed partial class PegFigure : Node3D, IFigure
+{
+    private readonly StandardMaterial3D _skin;
+    private readonly Node3D _body = new();
+    private bool _crouched, _fallen;
+
+    public PegFigure(Side side, Role role)
+    {
+        Name = $"Peg {role}";
+        _skin = new StandardMaterial3D
+        {
+            AlbedoColor = side == Side.Player ? new Color(0.25f, 0.5f, 0.75f) : new Color(0.75f, 0.25f, 0.2f),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        };
+        _body.AddChild(new MeshInstance3D { Mesh = new CapsuleMesh { Radius = 0.25f, Height = 1.8f, Material = _skin }, Position = new Vector3(0f, 0.9f, 0f) });
+        _body.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.08f, 0.08f, 0.9f), Material = _skin }, Position = new Vector3(0.18f, 1.35f, -0.4f) });
+        AddChild(_body);
+    }
+
+    public Node3D Node => this;
+
+    public float Speed { get; set; } = 1f;
+
+    public void Drive(Vector3 feet, float bearing, float metresPerSecond, bool crouched, double delta)
+    {
+        Position = feet;
+        RotationDegrees = new Vector3(0f, -bearing, 0f);
+        _crouched = crouched;
+        if (!_fallen) _body.Scale = _body.Scale.Lerp(new Vector3(1f, crouched ? 0.69f : 1f, 1f), 0.2f);
+    }
+
+    public void Aim(Vector3? at) { }
+
+    public Vector3 Fire(Vector3 at) => ToGlobal(new Vector3(0.18f, _crouched ? 0.95f : 1.35f, -0.85f));
+
+    public void Hit(Vector3 from) { }
+
+    public void Fall(Vector3 from, bool atOnce)
+    {
+        _fallen = true;
+        if (atOnce) _body.RotationDegrees = new Vector3(88f, 0f, 0f);
+        else CreateTween().TweenProperty(_body, "rotation_degrees", new Vector3(88f, 0f, 0f), 0.5f / Speed);
+    }
+
+    public void Do(Deed deed, float seconds) { }
+
+    public void Show(Showing how, float seconds)
+    {
+        Visible = how != Showing.Hidden;
+        _skin.AlbedoColor = new Color(_skin.AlbedoColor, how == Showing.Outline ? 0.35f : 1f);
+    }
+
+    public void Highlight(bool on)
+    {
+        _skin.EmissionEnabled = on;
+        _skin.Emission = new Color(0.4f, 0.4f, 0.4f);
+    }
+
+    public void CarryCore(bool on) { }
+
+    public Vector3 HeadTop => GlobalPosition + Vector3.Up * (_fallen ? 0.4f : _crouched ? 1.25f : 1.8f);
+}

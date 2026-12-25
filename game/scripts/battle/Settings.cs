@@ -1,6 +1,6 @@
 using Godot;
 
-namespace Hexcom.Game.Raid;
+namespace Hexcom.Game.Play;
 
 /// <summary>The player's preferences, kept between runs in <c>user://settings.cfg</c>.</summary>
 public sealed class Settings

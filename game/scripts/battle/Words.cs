@@ -1,0 +1,34 @@
+using Hexcom.Rules.Battles;
+
+namespace Hexcom.Game.Play;
+
+/// <summary>The rules' names in the player's words.</summary>
+public static class Words
+{
+    public static string Of(Role role) => role switch
+    {
+        Role.Watchman => "Watchman", Role.Patrolman => "Patrol", Role.Trooper => "Trooper", _ => role.ToString(),
+    };
+
+    public static string Of(Activity activity) => activity switch
+    {
+        Activity.Idle => "Idle", Activity.Guarding => "On guard", Activity.Patrolling => "On patrol", Activity.Resting => "Off duty",
+        Activity.Looking => "Looking about", Activity.Searching => "Searching", Activity.TakingCover => "Taking cover", Activity.Fighting => "Fighting",
+        Activity.Flanking => "Going round", Activity.FallingBack => "Falling back", Activity.CallingIn => "Calling in", _ => activity.ToString(),
+    };
+
+    /// <summary>For after "hears".</summary>
+    public static string Of(NoiseKind noise) => noise switch
+    {
+        NoiseKind.Footsteps => "footsteps", NoiseKind.Shot => "a shot", NoiseKind.Beam => "a beam weapon", NoiseKind.Blast => "an explosion",
+        NoiseKind.Voice => "a voice", NoiseKind.Door => "a door", NoiseKind.Siren => "the siren", NoiseKind.Glass => "glass breaking",
+        NoiseKind.Reload => "somebody reloading", _ => "something",
+    };
+
+    /// <summary>For a label on the map.</summary>
+    public static string Label(NoiseKind noise) => noise switch
+    {
+        NoiseKind.Shot => "Shot", NoiseKind.Beam => "Beam", NoiseKind.Blast => "Explosion", NoiseKind.Voice => "Voice", NoiseKind.Door => "Door",
+        NoiseKind.Siren => "Siren", NoiseKind.Glass => "Glass", NoiseKind.Reload => "Reloading", _ => noise.ToString(),
+    };
+}

@@ -6,8 +6,9 @@ using System.Threading.Tasks;
 using Godot;
 using Hexcom.Rules;
 using Hexcom.Rules.Battles;
+using Side = Hexcom.Rules.Side;
 
-namespace Hexcom.Game.Raid;
+namespace Hexcom.Game.Play;
 
 /// <summary>One of ours as the picture may show them at a moment: copied, so the battle can go on ahead of what is being played.</summary>
 public sealed record OwnState(int Id, string Name, Role Role, Firearm Weapon, Hex Hex, float Facing, Stance Stance, int Hp, int HpMax, int Ap, int Bank,
@@ -161,9 +162,11 @@ public sealed class Referee
     /// <summary>Hand over what has happened since last time, and how things stand now.</summary>
     private void Hand()
     {
-        foreach (var e in View.EventsFrom(_seen)) _out.Enqueue(e);
+        // In one piece, so the picture never sees half of a burst.
+        var batch = new List<object>(View.EventsFrom(_seen));
         _seen = View.LogLength;
-        if (Battle.Phase != Phase.Reaction) _out.Enqueue(Look());
+        if (Battle.Phase != Phase.Reaction) batch.Add(Look());
+        if (batch.Count > 0) _out.Enqueue(batch);
     }
 
     public Snapshot Look()
