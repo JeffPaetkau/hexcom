@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Hexcom.Rules.Battles;
 using Hexcom.Rules.Grounds;
+using Hexcom.Rules.Sites;
 
 namespace Hexcom.Rules.Minds;
 
@@ -188,7 +189,8 @@ public sealed partial class HostileMind
             case Job.GuardCore:
                 return (new Want(_lay.Flood(errand.Where), 1.5, 1.2, errand.Where, 4), Activity.Guarding, "staying with the core and fighting from there");
             case Job.Direct:
-                return (new Want(_lay.Flood(errand.Where), 2.5, 0.7, Nerve: 1.5), Activity.FallingBack, $"too close to run it from here, one {where}");
+                return (new Want(_lay.Flood(errand.Where), 2.5, 0.7, Nerve: 1.5), _lay.Metres(enemy, me.Hex) < 20 ? Activity.FallingBack : Activity.Fighting,
+                    _lay.Metres(enemy, me.Hex) < 20 ? $"too close to run it from here, one {where}" : $"directing, with one {where} in his own sights");
             case Job.Hold:
                 return (new Want(_lay.Flood(errand.Where), 4, 0.5, errand.Where, Model.FightingLeash), Activity.Fighting, $"holding his post against the one {where}");
             case Job.Fix:
@@ -296,7 +298,7 @@ public sealed partial class HostileMind
     {
         var activity = Activity.Guarding;
         var room = errand.Job == Job.GuardCore ? 2.0 : 3.5;
-        if (head.Moves == 0)
+        if (head.Moves == 0 && head.DidRound != view.Round)
         {
             head.Moves++;
             var want = new Want(_lay.Flood(errand.Where), room, 0.9, errand.Where, errand.Job == Job.Guard ? 999 : Model.FightingLeash);
@@ -306,9 +308,26 @@ public sealed partial class HostileMind
                 return Again(head, new MoveOrder(to.End), activity, errand.Why, to.Detail);
         }
 
+        // Trouble that is somebody else's for now leaves him his own post to see to, and more than one way of doing it.
+        var off = errand.Trouble is { } far && _lay.Metres(far, me.Hex) > 32 ? far : head.Heard is { } h && view.Round - h.Round <= 3 && _lay.Metres(h.Place, me.Hex) > 32 ? h.Place : (Hex?)null;
+        if (errand.Job != Job.GuardCore && off is { } noise && !believed.Any(b => b.Fresh && b.Id >= 0 && _lay.Metres(b.At, me.Hex) < 40))
+            return MindHisPost(view, me, head, noise, errand.Why, errand.Where, believed);
+
         var front = errand.Job == Job.Guard && _net.Core is { } core ? Bearing.Wrap(Towards(me, core) + 180) : head.HomeFacing;
         var bearing = front;
-        if (errand.Job == Job.GuardCore && _net.Core is { } stand) bearing = Towards(me, stand);
+        var why = errand.Why;
+        if (errand.Job == Job.GuardCore && _net.Core is { } stand)
+        {
+            bearing = Towards(me, stand);
+            // Anybody who wants it has to come through a door, and he cannot watch them all at once.
+            var doors = view.Field.Site.Doors.Where(d => d.Building is not null && d.Building == view.Field.BuildingAt(stand)?.Id).OrderBy(d => d.Id, StringComparer.Ordinal).ToList();
+            if (doors.Count > 0 && !believed.Any(b => b.Fresh && b.Id >= 0 && _lay.Metres(b.At, me.Hex) < 25) && (view.Round + me.Id) % 3 != 0)
+            {
+                var door = doors[(view.Round * 2 + me.Id) / 3 % doors.Count];
+                bearing = Bearing.Of(me.Hex.Point(), new Point((door.A.X + door.B.X) / 2, (door.A.Z + door.B.Z) / 2)) ?? bearing;
+                why += $", watching the {_net.DoorName(door)}";
+            }
+        }
         else if (errand.Trouble is { } t)
         {
             var there = Towards(me, t);
@@ -318,13 +337,13 @@ public sealed partial class HostileMind
 
         // Somebody who has been staring at one place looks about him now and then.
         if (!believed.Any(b => b.Fresh)) bearing = Bearing.Wrap(bearing + head.Glance);
-        return Settle(view, me, head, believed, bearing, activity, errand.Why, hold: true, width: 120);
+        return Settle(view, me, head, believed, bearing, activity, why, hold: true, width: 120);
     }
 
     /// <summary>Gets to where he can run it from, tells people what to do, and keeps his head down.</summary>
     private Act Direct(SideView view, Soldier me, Head head, List<Threat> believed, Errand errand)
     {
-        var from = $"directing from {_marks.Of(errand.Where)}";
+        var from = $"directing, {_marks.Of(errand.Where)}";
         if (_net.Told() is { } orders) head.Orderly = orders;
         if (head.Moves < 2 && _lay.Metres(me.Hex, errand.Where) > 1.5)
         {

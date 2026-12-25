@@ -137,6 +137,29 @@ internal sealed class Net
         _dirty = true;
     }
 
+    private (int Round, Hex Place, double Blur)? _rumour;
+
+    /// <summary>Shooting that nobody was near enough to say anything useful about.</summary>
+    public void Rumour(int round, Hex place, double blur)
+    {
+        if (_rumour is null || _rumour.Value.Round < round - 2) _rumour = (round, place, blur);
+    }
+
+    /// <summary>
+    /// They ask each other on the radio what the shooting was. By the next round, if nobody has been able to say, it is taken to be real,
+    /// somewhere over there: a place as rough as the noise was.
+    /// </summary>
+    public void RollCall(SideView view)
+    {
+        if (_rumour is not { } r || view.Round <= r.Round) return;
+        _rumour = null;
+        if (_reports.Values.Any(x => x.Round >= r.Round && x.Certainty >= 50)) return;
+        var all = view.Own.Where(s => s.InPlay).Select(s => s.Id).ToList();
+        HeardFight(view.Round, _lay.Near(r.Place.Point(), 6) ?? r.Place, r.Blur, all);
+        var silent = view.Own.Where(s => s.Down).Select(s => s.Name).ToList();
+        _trace.Settle(view, $"asking round on the radio: shooting {_marks.Of(r.Place)}{(silent.Count > 0 ? $", and {string.Join(" and ", silent.Take(2))} does not answer" : ", and nobody knows whose")}");
+    }
+
     /// <summary>The siren, or a relief team told on the way in.</summary>
     public void Everyone(int round, IEnumerable<int> all, bool withPlaces = false)
     {
@@ -420,7 +443,7 @@ internal sealed class Net
 
                 var wholeTeamFixes = i == 0 && directed && mine.Count > 1;
                 // Two men stay together, whichever they do.
-                var fixers = wholeTeamFixes || men.Count == 1 || _model.FlankShare <= 0 || (men.Count == 2 && (i == 0 || !directed))
+                var fixers = wholeTeamFixes || (_officerDown >= 0 && !directed) || men.Count == 1 || _model.FlankShare <= 0 || (men.Count == 2 && (i == 0 || !directed))
                     ? men
                     : i > 0 && directed ? new List<Soldier>()
                     : men.OrderByDescending(m => Heavy(m) ? 1 : 0).ThenBy(m => _flanks.TryGetValue(name, out var on) && on.Men.Contains(m.Id) ? 1 : 0).ThenBy(m => _lay.Metres(m.Hex, front.At))
@@ -442,14 +465,14 @@ internal sealed class Net
                     hold.Add(name);
                 }
 
-                words.Add($"{name}: {string.Join(", ", fixers.Select(m => m.Name))}{(fixers.Count > 0 ? " in front" : "")}{(flankers.Count > 0 && fixers.Count > 0 ? "; " : "")}{(flankers.Count > 0 ? string.Join(", ", flankers.Select(m => m.Name)) + (_flanks[name].In ? " going in from the side" : " going round " + _marks.Of(_flanks[name].Form)) : "")}");
+                words.Add($"{name}: {string.Join(", ", fixers.Select(m => m.Name))}{(fixers.Count > 0 ? " in front" : "")}{(flankers.Count > 0 && fixers.Count > 0 ? "; " : "")}{(flankers.Count > 0 ? string.Join(", ", flankers.Select(m => m.Name)) + (_flanks[name].In ? " going in from the side" : " going round " + _marks.Via(_flanks[name].Form)) : "")}");
             }
         }
 
         foreach (var gone in _flanks.Keys.Where(k => !hold.Contains(k)).ToList()) _flanks.Remove(gone);
         var round2 = _flanks.Values.FirstOrDefault(p => !p.NoWay && !p.In && p.Men.Count > 0);
         var sent = round2 is null ? $"telling them to hold {_marks.Of(fronts[0].At)}"
-            : $"sending {string.Join(" and ", people.Where(p => round2.Men.Contains(p.Id)).Take(2).Select(p => p.Name))} round {_marks.Of(round2.Form)}";
+            : $"sending {string.Join(" and ", people.Where(p => round2.Men.Contains(p.Id)).Take(2).Select(p => p.Name))} round {_marks.Via(round2.Form)}";
         if (directed && sent != _lastOrders) _orders = _lastOrders = sent;
         _trace.Settle(view, $"trouble {string.Join(" and ", fronts.Select(f => _marks.Of(f.At)))}; {string.Join("; ", words)}");
     }
@@ -487,7 +510,7 @@ internal sealed class Net
             var own = _lay.Near(plan.Form.Point(), 5, h => (_lay.HasCover(h) || _lay.Metres(h, plan.Form) < 3) && taken.All(o => _lay.Metres(o, h) >= 2.6)
                                                             && _lay.Exposure(trouble, Stance.Standing, h, Stance.Crouching) < 0.4) ?? plan.Form;
             taken.Add(own);
-            _errands[m.Id] = new Errand(Job.Flank, own, trouble, null, $"going round {_marks.Of(plan.Form)}");
+            _errands[m.Id] = new Errand(Job.Flank, own, trouble, null, $"going round {_marks.Via(plan.Form)}");
         }
 
         return true;
@@ -707,27 +730,35 @@ internal sealed class Net
     private List<Hex>? _guardSpots;
     private readonly Dictionary<Hex, string> _doorNames = new();
 
+    /// <summary>What they call a door of the building the core is in.</summary>
+    public string DoorName(Door d)
+    {
+        var outline = _lay.Field.Site.Buildings.FirstOrDefault(b => b.Id == d.Building)?.Outline;
+        if (outline is null) return "door";
+        var middle = new Point((d.A.X + d.B.X) / 2, (d.A.Z + d.B.Z) / 2);
+        return (Math.Round((Bearing.Of(new Point(outline.Average(o => o.X), outline.Average(o => o.Z)), middle) ?? 180) / 90) % 4) switch { 0 => "back door", 1 => "east door", 2 => "front door", _ => "west door" };
+    }
+
     /// <summary>Places behind something just outside the doors of the building the core is in.</summary>
     private List<Hex> GuardSpots()
     {
         if (_guardSpots is not null) return _guardSpots;
         var spots = new List<Hex>();
         var home = Core is { } c ? _lay.Field.BuildingAt(c)?.Id : null;
-        var outline = _lay.Field.Site.Buildings.FirstOrDefault(b => b.Id == home)?.Outline;
         foreach (var d in _lay.Field.Site.Doors.Where(d => d.Building is not null && d.Building == home))
         {
             var middle = new Point((d.A.X + d.B.X) / 2, (d.A.Z + d.B.Z) / 2);
-            var side = outline is null ? "" : Bearing.Of(new Point(outline.Average(o => o.X), outline.Average(o => o.Z)), middle) is { } b ? (Math.Round(b / 90) % 4) switch { 0 => "back ", 1 => "east ", 2 => "front ", _ => "west " } : "";
+            var name = DoorName(d);
             if (_lay.Near(middle, 3, h => _lay.Field.BuildingAt(h) is null) is not { } step) continue;
             var a = _lay.Near(middle, 8, h => _lay.Field.BuildingAt(h) is null && _lay.HasCover(h) && _lay.Metres(h, step) > 2);
             if (a is { } first)
             {
                 spots.Add(first);
-                _doorNames[first] = side + "door";
+                _doorNames[first] = name;
                 if (_lay.Near(middle, 9, h => _lay.Field.BuildingAt(h) is null && _lay.HasCover(h) && _lay.Metres(h, first) > 4 && _lay.Metres(h, step) > 2) is { } second)
                 {
                     spots.Add(second);
-                    _doorNames.TryAdd(second, side + "door");
+                    _doorNames.TryAdd(second, name);
                 }
             }
         }

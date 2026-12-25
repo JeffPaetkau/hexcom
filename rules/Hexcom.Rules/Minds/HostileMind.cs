@@ -136,9 +136,24 @@ public sealed partial class HostileMind : IMind
                         known is { How: LearnedBy.Sight or LearnedBy.BeingShot }, known?.Heading, w.Reached);
                     break;
                 case NoiseHeard n when n.Noise is NoiseKind.Shot or NoiseKind.Blast:
+                    var near = new List<int>();
                     foreach (var id in n.Listeners)
-                        if (_heads.TryGetValue(id, out var h)) h.Heard = (n.Place, n.Blur, view.Round);
-                    _net.HeardFight(view.Round, n.Place, n.Blur, n.Listeners.Where(_heads.ContainsKey));
+                    {
+                        if (!_heads.TryGetValue(id, out var h) || view.Own.FirstOrDefault(s => s.Id == id) is not { } ears) continue;
+                        var far = _lay.Metres(ears.Hex, n.Place) * (view.Field.BuildingAt(ears.Hex) == view.Field.BuildingAt(n.Place) ? 1 : 1.5);
+                        if (far <= Model.FarShot) near.Add(id);
+                        else if (h.Heard is not { } before || view.Round > before.Round)
+                        {
+                            // All a far-off man has is a direction, and he is some way out even in that.
+                            var out_ = 0.3 * far;
+                            var at = n.Place.Point();
+                            h.Heard = (new Point(at.X + (h.Luck.NextDouble() - 0.5) * out_, at.Z + (h.Luck.NextDouble() - 0.5) * out_).Hex(), out_, view.Round);
+                            h.HeardSince = h.Heard is { } b && view.Round - b.Round <= 3 && h.HeardSince > 0 ? h.HeardSince : view.Round;
+                        }
+                    }
+
+                    if (near.Count > 0) _net.HeardFight(view.Round, n.Place, n.Blur, near);
+                    else _net.Rumour(view.Round, n.Place, 0.3 * 45);
                     break;
                 case AlarmRaised:
                     _net.Everyone(view.Round, view.Own.Where(s => s.InPlay).Select(s => s.Id));
@@ -184,6 +199,8 @@ public sealed partial class HostileMind : IMind
         head.Futile.Clear();
         Look(view, me, head);
         MissTheCore(view, me);
+        _net.RollCall(view);
+        Relieve(view, me, head);
     }
 
     // ---- the ladder of what comes first ----
@@ -199,6 +216,7 @@ public sealed partial class HostileMind : IMind
 
         if (head.Mood == Mood.Fighting) return Fight(view, me, head, contacts, threats, errand);
         if (errand is not null) return Run(view, me, head, contacts, threats, errand);
+        if (head.Heard is { } h && view.Round - h.Round <= 2 && head.Mood is Mood.Routine or Mood.Guarding or Mood.Suspicious && head.Duty != Role.Officer) return FarOff(view, me, head, h.Place);
         return head.Mood switch
         {
             Mood.Suspicious => LookAt(view, me, head, contacts),
@@ -230,6 +248,8 @@ public sealed partial class HostileMind : IMind
 
         // Something more than what he already thought nothing of.
         var on2 = contacts.Where(c => !Forgotten(head, c, round) && c.RoundsOld <= Model.SearchRounds
+                // Shooting a long way off is a direction and not a man.
+                && !(c.How == LearnedBy.Sound && c.Certainty < 50 && _lay.Metres(c.Place, me.Hex) > 22 && head.Heard is not null)
                 // Somebody else's half-seen shape on the far side of the place is not his to stare at.
                 && (c.How != LearnedBy.Told || c.Rung >= Rung.Searching || _lay.Metres(c.Place, me.Hex) < 25))
             .OrderByDescending(c => c.Certainty - c.RoundsOld * 8).FirstOrDefault();
