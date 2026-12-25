@@ -84,6 +84,12 @@ public sealed partial class SideView
 
     public Contact? ContactOn(int subject) => Contacts.FirstOrDefault(c => c.Subject == subject);
 
+    /// <summary>
+    /// Opponents who are no longer contacts, where they were last known to be, until somebody has seen that place empty: a faint mark, and
+    /// counted in what a plan and a <see cref="Report"/> warn of. Their rung is <see cref="Rung.Unaware"/>.
+    /// </summary>
+    public IReadOnlyList<Contact> Remembered => _battle.Remembered(Side);
+
     /// <summary>What one of ours holds himself. A mind decides for a soldier from these, not from the side's.</summary>
     public IReadOnlyList<Contact> ContactsOf(int observer) => _battle.ContactsOf(Ours(observer));
 
@@ -124,12 +130,12 @@ public sealed partial class SideView
         return new Grounds.Reach(soldier.Hex, reached, hex => ways.PathTo(hex, soldier.Facing, hex == soldier.Hex ? 0 : stance));
     }
 
-    /// <summary>What a hex offers against the known opponents, or only against those one of ours knows of himself.</summary>
+    /// <summary>What a hex offers against the known opponents and those remembered, or only against those one of ours knows of himself.</summary>
     public HexReport Report(Hex hex, Stance stance, int? asKnownTo = null)
     {
         var lines = new List<Exposure>();
         var spot = Field.Stand(hex);
-        foreach (var contact in asKnownTo is { } who ? ContactsOf(who) : Contacts)
+        foreach (var contact in asKnownTo is { } who ? ContactsOf(who) : Contacts.Concat(Remembered))
         {
             var theirs = Field.LookAt(contact.Place, contact.Stance, hex, stance);
             var ours = Field.Exposure(hex, stance, contact.Place, contact.Stance);

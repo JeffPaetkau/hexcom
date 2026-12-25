@@ -138,7 +138,12 @@ public sealed partial class Battle
 
         Note(new SoldierLeft(soldier.Id, exit.Id, withCore), Sides.Player | Audience(soldier));
         foreach (var o in _everyone)
-            if (o.Side != soldier.Side) _tracks[o.Id, soldier.Id].InView = false;
+            if (o.Side != soldier.Side)
+            {
+                // What he had before his eyes to the last, the others remember from now.
+                if (_tracks[soldier.Id, o.Id].InView) _tracks[soldier.Id, o.Id].Confirmed = Round;
+                _tracks[o.Id, soldier.Id].InView = _tracks[soldier.Id, o.Id].InView = false;
+            }
     }
 
     private void Withdraw()

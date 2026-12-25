@@ -332,7 +332,7 @@ public sealed record GrenadeRules
     public double Radius { get; init; } = 4.5;
 
     /// <summary>Damage at the middle, falling evenly to <see cref="EdgeDamage"/> at the edge.</summary>
-    public int Damage { get; init; } = 28;
+    public int Damage { get; init; } = 22;
 
     public int EdgeDamage { get; init; } = 6;
 

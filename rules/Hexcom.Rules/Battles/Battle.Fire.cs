@@ -296,19 +296,37 @@ public sealed partial class Battle
         return open * (g.Damage + (g.EdgeDamage - g.Damage) * metres / g.Radius);
     }
 
+    /// <summary>Where a grenade that would come down in a hex ends up. Scattered behind a wall, or thrown at a door he thought was open, it falls short of what it hit.</summary>
+    private (Hex At, bool FallsShort) Lands(Field field, Soldier thrower, Hex aimed, Hex at)
+    {
+        if (!field.CanStand(at)) at = aimed;
+        Spot from = Body.Eye(field.Stand(thrower.Hex), Stance.Standing), to = field.Stand(at);
+        if (field.LobStops(from, to, Rules.Grenades.Peak) is not { } wall || field.LookAt(thrower.Hex, Stance.Standing, at, Stance.Standing) is { Beams: > 0.3f, Glass: false }) return (at, false);
+        return (field.Nearest(wall.Towards(from, Math.Min(1, 0.5 / Math.Max(0.5, wall.DistanceTo(from)))).Plan) ?? aimed, true);
+    }
+
+    /// <summary>Everywhere a throw may burst, on the ground as a side knows it, and how likely each is.</summary>
+    private List<BlastLanding> Landings(Field field, Soldier thrower, Hex aimed)
+    {
+        // The scatter is even over a disc, so points spread evenly over the same disc stand for it.
+        const int points = 60;
+        var scatter = Metres(thrower.Hex, aimed) * Rules.Grenades.Scatter;
+        var (x, z) = aimed.Centre;
+        var hexes = scatter < LeastBlur ? new[] { aimed } : Enumerable.Range(0, points).Select(i =>
+        {
+            double r = scatter * Math.Sqrt((i + 0.5) / points), a = i * Math.PI * (3 - Math.Sqrt(5));
+            return Hex.At(x + r * Math.Cos(a), z + r * Math.Sin(a));
+        });
+        var all = hexes.ToList();
+        return all.GroupBy(h => h).Select(g => (Lands: Lands(field, thrower, aimed, g.Key), Share: (double)g.Count() / all.Count))
+            .GroupBy(l => l.Lands).Select(g => new BlastLanding(g.Key.At, g.Sum(l => l.Share), g.Key.FallsShort)).OrderByDescending(l => l.Chance).ToList();
+    }
+
     private void Burst(Soldier thrower, Hex aimed, int at)
     {
         var scatter = Metres(thrower.Hex, aimed) * Rules.Grenades.Scatter;
-        var landed = Smear(aimed, scatter);
-        if (!Field.CanStand(landed)) landed = aimed;
+        var landed = Lands(Field, thrower, aimed, Smear(aimed, scatter)).At;
         Spot from = Body.Eye(Field.Stand(thrower.Hex), Stance.Standing), to = Field.Stand(landed);
-
-        // Scattered behind a wall, or thrown at a door he thought was open, it falls short of what it hit.
-        if (Field.LobStops(from, to, Rules.Grenades.Peak) is { } wall && Field.LookAt(thrower.Hex, Stance.Standing, landed, Stance.Standing) is not { Beams: > 0.3f, Glass: false })
-        {
-            landed = Field.Nearest(wall.Towards(from, Math.Min(1, 0.5 / Math.Max(0.5, wall.DistanceTo(from)))).Plan) ?? aimed;
-            to = Field.Stand(landed);
-        }
 
         thrower.Facing = Bearing.Of(thrower.Hex, landed) ?? thrower.Facing;
         var witnesses = Audience(thrower);

@@ -330,4 +330,43 @@ public class CombatTests
         _out.WriteLine($"{strays} strays");
         Assert.True(strays > 0);
     }
+
+    [Fact]
+    public void A_grenade_forecast_covers_every_place_it_may_burst()
+    {
+        // A gap in a wall, just wide enough to throw through if it goes straight. A friend stands on this side of it.
+        var walls = new[] { new Wall("n", new Point(10, -20), new Point(10, -0.7), 4), new Wall("s", new Point(10, 0.7), new Point(10, 20), 4), new Wall("lid", new Point(10, -0.7), new Point(10, 0.7), 2, Foot: 2.2) };
+        int bursts = 0, hurt = 0, helped = 0, far = 0;
+        var forecast = new BlastVictim[2];
+        for (var seed = 1; seed <= 200; seed++)
+        {
+            var battle = new Battle(Plans.Empty(40, walls), new[]
+            {
+                Rosters.Ours(new(-4, 0), 90, initiative: 40), Rosters.Ours(new(7.5, 1.5), 90, name: "Friend", initiative: 20), Rosters.Theirs(new(17, 0), 90) with { Stats = new SoldierStats { Initiative = 1, HitPoints = 60 } },
+            }, seed);
+            for (var i = 0; i < 6 && battle.View(Side.Player).ContactOn(2) is not { InView: true }; i++) battle.Commit(new TurnOrder(i % 2 == 0 ? 145 : 35));
+            var plan = battle.Plan(new ThrowOrder(battle.Field.Nearest(new(16, 0))!.Value));
+            Assert.True(plan.Allowed, plan.Refusal);
+            Assert.Equal(1, plan.Blast!.Landings.Sum(l => l.Chance), 6);
+            Assert.NotNull(plan.Warning);
+            forecast[0] = Assert.Single(plan.Blast.Victims, v => v.Soldier == 1);
+            forecast[1] = Assert.Single(plan.Blast.Victims, v => v.Soldier == 2);
+
+            battle.Commit(plan.Order);
+            bursts++;
+            var at = battle.Log.OfType<GrenadeBurst>().Single().Centre.Plan.Hex();
+            if (plan.Blast.Landings.All(l => l.At != at)) far++;
+            for (var k = 0; k < 2; k++)
+            {
+                var lost = battle.Everyone[k + 1].Stats.HitPoints - battle.Everyone[k + 1].HitPoints;
+                Assert.InRange(lost, forecast[k].Least, forecast[k].Most);
+                if (lost > 0) _ = k == 0 ? hurt++ : helped++;
+            }
+        }
+
+        _out.WriteLine($"friend {hurt}/{bursts} against {forecast[0]}, enemy {helped}/{bursts} against {forecast[1]}, {far} outside");
+        Assert.InRange((double)hurt / bursts, forecast[0].Chance - 0.12, forecast[0].Chance + 0.12);
+        Assert.InRange((double)helped / bursts, forecast[1].Chance - 0.12, forecast[1].Chance + 0.12);
+        Assert.InRange(far, 0, bursts / 50);
+    }
 }

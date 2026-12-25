@@ -91,6 +91,7 @@ public sealed partial class Battle
         }
 
         Settle(track);
+        LookOver(observer, subject, ticks);
     }
 
     /// <summary>Everybody who could see a soldier takes a look at what he is doing, for as long as it takes, and he at them.</summary>
@@ -114,6 +115,7 @@ public sealed partial class Battle
             if (other.Side == soldier.Side || other.Waiting) continue;
             var track = Of(soldier, other);
             if (other.InPlay) Look(soldier, other, ticks, moving: false);
+            else LookOver(soldier, other, ticks);
             if (!track.Fresh && track.Certainty > 0)
             {
                 track.Certainty = Math.Max(0, track.Certainty - Rules.Noticing.Fades);
@@ -300,10 +302,13 @@ public sealed partial class Battle
         }
     }
 
+    /// <summary>Less than this is within the hex.</summary>
+    private const double LeastBlur = 0.6;
+
     /// <summary>A place misjudged by up to a blur.</summary>
     private Hex Smear(Hex place, double blur)
     {
-        if (blur < 0.6) return place;
+        if (blur < LeastBlur) return place;
         var a = _dice.NextDouble() * 2 * Math.PI;
         var r = blur * Math.Sqrt(_dice.NextDouble());
         var (x, z) = place.Centre;
