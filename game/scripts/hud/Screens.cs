@@ -784,7 +784,7 @@ public partial class PauseScreen : HudScreen
         }),
         ("Straight to an action", new[]
         {
-            ("G", "Grenade"), ("R", "Reload or cool"), ("C", "Crouch or stand"), ("V", "Overwatch"), ("B", "Ambush"), ("X", "Use, open, take"),
+            ("G", "Grenade"), ("T", "Smoke"), ("R", "Reload or cool"), ("C", "Crouch or stand"), ("V", "Overwatch"), ("B", "Ambush"), ("X", "Use, open, take"),
         }),
     };
 

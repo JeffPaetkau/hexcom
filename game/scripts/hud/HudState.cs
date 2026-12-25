@@ -71,6 +71,9 @@ public sealed record HudState
     /// <summary>While a grenade is in hand and the cursor is on a place: what it would do there.</summary>
     public BlastView? Blast { get; init; }
 
+    /// <summary>The same for smoke.</summary>
+    public SmokeView? Smoke { get; init; }
+
     /// <summary>The hex under the cursor, or null when the cursor is on nothing that can be walked to.</summary>
     public HexView? Hover { get; init; }
 
@@ -113,6 +116,9 @@ public sealed record SoldierView
 
     /// <summary>Grenades left. Null when he carries none at all.</summary>
     public int? Grenades { get; init; }
+
+    /// <summary>Smoke grenades left. Null when he carries none at all.</summary>
+    public int? Smokes { get; init; }
 
     public bool Overwatch { get; init; }
 
@@ -187,7 +193,7 @@ public sealed record TurnSlot
 public enum ActionKind
 {
     Move, SnapShot, StandardShot, AimedShot, Burst, Overwatch, Ambush, Crouch, Stand, Reload, Cool, Grenade,
-    Use, Door, TakeCore, Turn, Hide, CallIn, Shout, HoldFire, Melee, Leave,
+    Use, Door, TakeCore, Turn, Hide, CallIn, Shout, HoldFire, Melee, Leave, Smoke,
 }
 
 public sealed record ActionView
