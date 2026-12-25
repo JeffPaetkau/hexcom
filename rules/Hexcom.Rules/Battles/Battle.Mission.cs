@@ -92,7 +92,8 @@ public sealed partial class Battle
         _alarm = true;
         _alarmRound = Round;
         _reliefRound = Round + Rules.Mission.ReliefAfter;
-        Note(new AlarmRaised(panel.Id, by.Id, _reliefRound.Value), Sides.Both);
+        var seen = InViewOf(Side.Player, by);
+        Note(new AlarmRaised(seen ? panel.Id : null, seen ? by.Id : null, _reliefRound.Value), Sides.Both);
         foreach (var s in InPlay.Where(s => s.Side == Side.Hostile)) Rouse(s, Alertness.Alert);
         Tell(by, Channel.Siren, ContactsOf(by).Select(c => _tracks[by.Id, c.Subject]).ToList());
         var hears = InPlay.Where(s => s.Side == Side.Hostile && s != by).Select(s => s.Id).ToArray();

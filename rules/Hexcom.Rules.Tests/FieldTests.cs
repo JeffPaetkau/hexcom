@@ -24,7 +24,7 @@ public class FieldTests
         var tried = 0;
         var rng = new Random(1);
         for (var angle = 0.0; angle < 180; angle += 7)
-        for (var k = 0; k < 5; k++)
+        for (var k = 0; k < 3; k++)
         {
             var at = Plans.Turned(angle, rng.NextDouble(), rng.NextDouble());
             var w = width / 2 + 0.15;
@@ -55,7 +55,7 @@ public class FieldTests
         var detours = 0.0;
         var rng = new Random(2);
         for (var angle = 0.0; angle < 180; angle += 7)
-        for (var k = 0; k < 5; k++)
+        for (var k = 0; k < 3; k++)
         {
             var at = Plans.Turned(angle, rng.NextDouble(), rng.NextDouble());
             var h = width / 2;

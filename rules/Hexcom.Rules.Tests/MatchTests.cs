@@ -49,6 +49,29 @@ public class MatchTests
     }
 
     [Fact]
+    public void Hovering_over_a_hex_is_quick()
+    {
+        var battle = Outpost(2);
+        MatchRunner.Play(battle, new Wanderer(8), new Wanderer(9), 5);
+        while (battle.Phase == Phase.Reaction || battle.Active!.Side != Side.Player)
+            if (battle.Phase == Phase.Reaction) battle.AnswerSuggested();
+            else battle.Commit(new EndTurnOrder());
+
+        var view = battle.View(Side.Player);
+        var hexes = view.Reach(battle.Active!).All.Where(r => r.Cost > 0).Select(r => r.Hex).ToList();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        foreach (var hex in hexes)
+        {
+            view.Plan(new MoveOrder(hex));
+            view.Report(hex, Stance.Standing);
+        }
+
+        var each = clock.Elapsed.TotalMilliseconds / hexes.Count;
+        _out.WriteLine($"{each:F2} ms a hex over {hexes.Count}, {view.Contacts.Count} contacts");
+        Assert.True(each < 5);
+    }
+
+    [Fact]
     public void The_squad_is_told_nothing_of_a_hostile_it_has_never_noticed()
     {
         var battle = Outpost(11);

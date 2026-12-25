@@ -53,6 +53,9 @@ public sealed partial class Field
     /// <summary>A hair off the top of everything, so that somebody crouched behind a breast-high wall can just look over it.</summary>
     private const double Lip = 0.05;
 
+    /// <summary>More looks than this are not worth the memory.</summary>
+    private const int Remembered = 2_000_000;
+
     private readonly Dictionary<long, Look> _looks = new();
     private readonly List<Box> _path = new();
 
@@ -74,6 +77,7 @@ public sealed partial class Field
         if (_looks.TryGetValue(key, out var known)) return known;
 
         var look = Trace(Body.Eye(At(i, eye).Spot, eyeStance), At(j, body).Spot, bodyStance);
+        if (_looks.Count > Remembered) _looks.Clear();
         _looks[key] = look;
         return look;
     }
