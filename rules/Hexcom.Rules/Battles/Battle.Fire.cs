@@ -31,7 +31,7 @@ public sealed partial class Battle
             Downs(weapon, left, chances), look.Glass, chances);
     }
 
-    /// <summary>How many times each has fired since the turn began, his own or anybody's.</summary>
+    /// <summary>How many times each has fired, or thrown something that hurts, since the turn began, his own or anybody's.</summary>
     private readonly Dictionary<int, int> _fired = new();
 
     /// <summary>A chance after the climb of the burst and the shots he has already loosed off this turn.</summary>
@@ -335,6 +335,7 @@ public sealed partial class Battle
     private void Burst(Soldier thrower, Hex aimed, int at)
     {
         var scatter = Metres(thrower.Hex, aimed) * Rules.Grenades.Scatter;
+        _fired[thrower.Id] = _fired.GetValueOrDefault(thrower.Id) + 1;
         var landed = Lands(Field, thrower, aimed, Smear(aimed, scatter)).At;
         Spot from = Body.Eye(Field.Stand(thrower.Hex), Stance.Standing), to = Field.Stand(landed);
 
