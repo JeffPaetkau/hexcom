@@ -313,8 +313,8 @@ public sealed record GrenadeRules
 
 public sealed record MissionRules
 {
-    /// <summary>Rounds from the alarm to the relief team.</summary>
-    public int ReliefAfter { get; init; } = 3;
+    /// <summary>Rounds from the alarm to the relief team: long enough that they do not land in the middle of the first firefight.</summary>
+    public int ReliefAfter { get; init; } = 5;
 
     /// <summary>How near he must be to a thing to use it.</summary>
     public double Reach { get; init; } = 1.7;

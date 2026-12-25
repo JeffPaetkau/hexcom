@@ -70,6 +70,19 @@ In order, with `At` in battle ticks (when it begins) and `KnownTo`. `View.Events
 - `Reacted` names the reaction; its shot, turn or call follows as ordinary events.
 - Turn, stance, door, glass, alarm, grenade, core and exits each have their own.
 
+## Doors, windows and the power
+
+`view.Field` is the ground **as that side knows it**. A door somebody else moved stands there as it was last known to stand, until one of the
+side sees it, hears it from within 10 m, or sees somebody through it. `battle.Field` is the truth: for the referee and tests only. Draw doors and
+glass from `view.Field` and the view's own events.
+
+- `DoorMoved` and `GlassBroken` come to each side separately. `FoundSo` true means it happened earlier, unnoticed: set it so, without sound or
+  movement. `By` is null unless the doer was seen.
+- `WentDown.FoundSo`: a body come upon. `ShotFired.StruckSoldier` is null when the round struck somebody your side cannot see.
+- `UseOrder` at the generator (`PlaceKind.Power`) sets `Mission.PowerCut`, for good: every `Matter.Field` wall is gone, the alarm panels are dead,
+  the lamps should dim. `PowerCut` goes to both sides. Every guard is at least wary, and the nearest not in a fight is given a contact at the
+  switch (searching, by `Sign`), so an ordinary mind goes to look.
+
 ## Knowing
 
 `Contacts` is the side's picture, best informed soldier first; `ContactsOf(id)` one soldier's own. Rungs at 25/50/75/100.
@@ -85,13 +98,24 @@ A mind should decide from `ContactsOf(me)`, and declare what it is doing with `D
 About 5 µs for a new sight line, remembered until a door moves or a pane breaks; about 2 ms for a turn's reach; a hover (`Plan` of a move and
 `Report`) well under a millisecond. One caller at a time: reading a view fills caches. There is no static state, so battles may run side by side.
 
+## The audit
+
+`StressTests` plays random battles and checks after every order that nothing impossible happened and nobody knows what he could not (`Audit.cs`).
+Three run with the suite; `HEXCOM_STRESS=1-50 dotnet test rules/Hexcom.Rules.Tests --filter StressTests` runs those seeds, and several such ranges can go
+side by side.
+
 ## Choices
 
 - Facing is any compass bearing. Turning costs by the angle, 4 a sixth of a turn. A shot includes turning to it.
 - A walk through a shut, unlocked door opens it as part of the move, at the price of opening it. A locked one is kicked in with `DoorOrder`,
-  loudly, by the squad; the hostile side has the keys. Doors and broken panes are known to both sides at once.
+  loudly, by the squad, and locks no more; the hostile side has the keys.
+- A way planned through a door that has been shut since stops at it, and the points not spent come back.
+- A hostile who finds a door or a pane not as his side left it is suspicious of the place (35, `LearnedBy.Sign`). The squad gets no such contact, since
+  guards use their own doors: it only learns how the door stands.
+- The switch works once and for good, and only for the squad. A relief team already called still comes. Dim lamps do not affect sight.
+- From behind, nothing further off than 4 m is noticed at all.
 - Somebody is **in view** when a soldier has a line to him, is at least alerted (75) to him and has not got his back to him. Below that he is a
-  marker, even with a line. A soldier may shoot at anybody he was sure of within the last round and has a line to, whichever way he faces.
+  marker, even with a line. A soldier may also turn and fire at somebody behind him whom he was sure of within the last round (the plan warns); if the man has gone he pays only for the turn.
 - Told and heard certainty stop at 70 and 60: nobody is startled by, or can shoot at, what he was only told.
 - A surprise happens once, when a contact first passes 75, and again only after it has faded below 50.
 - Overwatch answers a move, a shot or anything else done in the arc by somebody in view; the option waits for the best moment on the way left.
