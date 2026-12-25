@@ -548,6 +548,8 @@ public sealed partial class Playback
 
     // ---- knowing ----
 
+    private (string, int) _told;
+
     private void Hear(NoiseHeard n)
     {
         if (_stage.Explained(n)) return;
@@ -560,7 +562,12 @@ public sealed partial class Playback
         };
         if (cue is { } heard) Ear?.PlayAt(heard, at, n.Noise == NoiseKind.Footsteps ? 0f : -4f);
         if (_stage.OwnOf(n.Listener) is { } listener)
-            _hud.AddLog(new LogLine($"{listener.Name} hears {Words.Of(n.Noise)} to the {Bearings.Words(Bearings.From(At(listener.Hex), at))}.", LogKind.Warning));
+        {
+            // Somebody walking on is one thing heard, not one for each of his strides.
+            var line = $"{listener.Name} hears {Words.Of(n.Noise)} to the {Bearings.Words(Bearings.From(At(listener.Hex), at))}.";
+            if (_told != (line, _stage.Round)) _hud.AddLog(new LogLine(line, LogKind.Warning));
+            _told = (line, _stage.Round);
+        }
         if (n.Noise is not NoiseKind.Siren && !Quiet) Hold(0.2);
     }
 
