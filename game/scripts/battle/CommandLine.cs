@@ -28,6 +28,8 @@ public sealed class CommandLine
         Hover = Pair("--hover");
         Size = Text("--size") == "1080" ? new Vector2I(1920, 1080) : Text("--size") == "4k" ? new Vector2I(3840, 2160) : new Vector2I(1600, 900);
         Measure = Has("--measure");
+        Difficulty = Text("--difficulty") switch { "easy" => 0, "hard" => 2, "normal" => 1, _ => null };
+        Again = Int("--again") ?? 0;
         SkipBriefing = Has("--skip-briefing");
         Trials = Has("--trials");
         HandTest = Has("--hand-test");
@@ -73,6 +75,12 @@ public sealed class CommandLine
     public bool Measure { get; }
 
     public bool SkipBriefing { get; }
+
+    /// <summary>How many times to press "try again" at the debrief before stopping.</summary>
+    public int Again { get; }
+
+    /// <summary>0 easy, 1 normal, 2 hard; null leaves it to the player's choice.</summary>
+    public int? Difficulty { get; }
 
     /// <summary>Find where the frame time goes, one thing at a time.</summary>
     public bool Trials { get; }

@@ -70,6 +70,8 @@ public sealed partial class Playback : Node
     /// <summary>The buildings something seen just happened in, with the seconds left to keep them open to view.</summary>
     public Dictionary<string, float> Shown { get; } = new();
 
+    public string LastPlayed { get; private set; } = "";
+
     /// <summary>Called for each event as it is played, for whoever keeps count.</summary>
     public event Action<BattleEvent>? Played;
 
@@ -153,6 +155,7 @@ public sealed partial class Playback : Node
 
             _waiting.RemoveAt(0);
             Play(next);
+            LastPlayed = next.GetType().Name;
             Played?.Invoke(next);
         }
     }

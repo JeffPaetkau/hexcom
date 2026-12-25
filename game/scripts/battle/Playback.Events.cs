@@ -53,7 +53,7 @@ public sealed partial class Playback
         switch (e)
         {
             case TurnBegan t when _stage.OwnOf(t.Soldier) is { } own:
-                _eye.Greet(At(own.Hex));
+                _eye.Greet(At(own.Hex), Goal(At(own.Hex)));
                 return false;
             case Stepped s when _stage.IsOurs(s.Soldier):
                 _eye.Keep(s.ToSpot.ToVector());
@@ -84,6 +84,14 @@ public sealed partial class Playback
         if (!_eye.OnItsWay) return false;
         HoldUntil(() => !_eye.OnItsWay, 1.6 * Rate);
         return true;
+    }
+
+    /// <summary>Where the squad is headed: the core, and once they have it the nearest way out.</summary>
+    private Vector3 Goal(Vector3 from)
+    {
+        if (_stage.Mission is not { } mission) return from;
+        if (mission.Core is CoreState.InPlace or CoreState.Dropped && mission.CoreAt is { } core) return At(core);
+        return mission.Exits.Select(x => new Vector3((float)x.At.X, from.Y, (float)x.At.Z)).OrderBy(from.DistanceTo).FirstOrDefault(from);
     }
 
     // ---- one by one ----
@@ -190,14 +198,16 @@ public sealed partial class Playback
             case AlarmRaised a:
                 _site.SetAlarm(true);
                 Ear?.Start("siren", Loop.AlarmSiren);
-                Ear?.Play(Cue.AlarmPanel);
+                if (_site.Site.Places.FirstOrDefault(p => p.Id == a.PanelId) is { } panel)
+                    Ear?.PlayAt(Cue.AlarmPanel, new Vector3((float)panel.At.X, _site.GroundAt((float)panel.At.X, (float)panel.At.Z) + 1.2f, (float)panel.At.Z));
                 _hud.Announce(new Banner("ALARM RAISED", $"Relief team in round {a.ReliefRound}", BannerKind.Grave));
                 _hud.AddLog(new LogLine($"The alarm is up. Relief is due in round {a.ReliefRound}.", LogKind.Warning));
                 Hold(0.8);
                 break;
 
-            case PowerCut p:
+            case PowerCut:
                 _site.SetPower(false);
+                foreach (var id in new[] { "generator-a", "generator-b", "fence", "siren" }) Ear?.Stop(id, 0.6f);
                 _hud.Announce(new Banner("POWER CUT", "The energy fence is down and the lamps are out"));
                 _hud.AddLog(new LogLine("The power is out.", LogKind.Ours));
                 Hold(0.8);

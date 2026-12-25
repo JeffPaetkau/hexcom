@@ -117,7 +117,7 @@ public sealed partial class Intent : Node
 
     public void Reopen()
     {
-        _survey.Forget();
+        _survey.Refresh();
         Offer = null;
         PointedReaction = null;
         Open = Me is not null;
@@ -479,6 +479,7 @@ public sealed partial class Intent : Node
         if (CursorAt is { } given)
         {
             Cursor = given;
+            HoverUnit = _cast.Near(given)?.Id;
             Settle(given);
         }
         else if (Hands && !_camera.Dragging && !_hud.CursorOnInterface && !_hud.PageOpen)

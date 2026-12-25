@@ -98,13 +98,22 @@ public sealed record MindModel
     /// <summary>Rounds the first of a team waits for the last before going in.</summary>
     public int FormUpRounds { get; init; } = 2;
 
+    /// <summary>Metres of ground somebody could be shot on that a team will still cross to get round, one at a time. More than this and they do not go.</summary>
+    public double OpenDash { get; init; } = 16;
+
+    /// <summary>Rounds the teams each fight for themselves after their officer goes down, before somebody takes over.</summary>
+    public int Leaderless { get; init; } = 4;
+
+    /// <summary>Beyond this many metres a shot is only "shooting, over that way".</summary>
+    public double FarShot { get; init; } = 35;
+
     // ---- being human ----
 
     /// <summary>How far out his judgement of a place or an action can be, in hit points either way.</summary>
-    public double Mistake { get; init; } = 2.2;
+    public double Mistake { get; init; } = 2.8;
 
     /// <summary>The chance that the first moment of a fight costs him most of a turn.</summary>
-    public double HesitateChance { get; init; } = 0.2;
+    public double HesitateChance { get; init; } = 0.3;
 
     /// <summary>What he has lost of that turn, points.</summary>
     public int HesitateAp { get; init; } = 45;

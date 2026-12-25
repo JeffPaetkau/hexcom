@@ -18,8 +18,8 @@ namespace Hexcom.Game.Fx;
 public partial class Marks : Node3D
 {
     // The palette. Ours is cool and theirs is hot; amber is a price or a doubt.
-    public static readonly Color Aimed = new(0.45f, 0.95f, 1.0f);
-    public static readonly Color Snap = new(0.22f, 0.62f, 1.0f);
+    public static readonly Color Aimed = new(0.30f, 0.86f, 1.0f);
+    public static readonly Color Snap = new(0.70f, 0.89f, 0.96f);
     public static readonly Color Spent = new(1.0f, 0.63f, 0.25f);
     public static readonly Color Theirs = new(1.0f, 0.27f, 0.16f);
     public static readonly Color Neutral = new(0.86f, 0.93f, 1.0f);
@@ -38,11 +38,16 @@ public partial class Marks : Node3D
     private float _reveal = 1f;
     private Task<ReachField?>? _building;
 
+    // For pictures: --reach a, b or c after the -- wins over whatever the settings say.
+    private static readonly ReachStyle? Asked = Array.IndexOf(OS.GetCmdlineUserArgs(), "--reach") is var at and >= 0 && at + 1 < OS.GetCmdlineUserArgs().Length
+        ? OS.GetCmdlineUserArgs()[at + 1].ToLowerInvariant() switch { "a" => ReachStyle.Edge, "b" => ReachStyle.Contours, "c" => ReachStyle.Pool, _ => null }
+        : null;
+
     /// <summary>How the reach is drawn. May be changed while it is shown.</summary>
     public ReachStyle Style
     {
         get => _style;
-        set { _style = value; _reach?.Set("style", (int)value); }
+        set { _style = Asked ?? value; _reach?.Set("style", (int)_style); }
     }
 
     /// <summary>Multiplies the light of every mark, for scenes much brighter or darker than dusk.</summary>
@@ -172,9 +177,10 @@ public partial class Marks : Node3D
 
     /// <summary>
     /// Show the ground an arc covers, as an outline on the plan (x, z) already clipped by the walls. Theirs is hatched.
+    /// Give one already held a weight of about 0.35, so it does not compete with the one being planned or with the reach.
     /// <see cref="Arc"/> makes a plain outline if there is none to hand.
     /// </summary>
-    public void ShowOverwatch(string id, Vector3 apex, IReadOnlyList<Vector2> outline, MarkSide side = MarkSide.Ours, float up = 1.5f, float down = 1.5f)
+    public void ShowOverwatch(string id, Vector3 apex, IReadOnlyList<Vector2> outline, MarkSide side = MarkSide.Ours, float up = 1.5f, float down = 1.5f, float weight = 1f)
     {
         if (outline.Count < 3) { HideOverwatch(id); return; }
 
@@ -197,6 +203,7 @@ public partial class Marks : Node3D
         if (!_cones.TryGetValue(id, out var cone)) _cones[id] = cone = Add(new Projector("mark_cone", 1));
         cone.Set("field", ImageTexture.CreateFromImage(Image.CreateFromData(width, height, false, Image.Format.Rf, MemoryMarshal.AsBytes(data.AsSpan()))));
         cone.Set("area", Corner(area));
+        cone.Set("weight", weight);
         cone.Set("apex", apex);
         cone.Set("furthest", furthest);
         cone.Set(Param.Tint, side == MarkSide.Theirs ? Theirs : side == MarkSide.Ours ? new Color(0.50f, 0.86f, 1.0f) : Neutral);
@@ -366,6 +373,12 @@ public partial class Marks : Node3D
 
     public void HideAll() { foreach (var mark in _all) mark.Fade(); }
 
+    public override void _Ready()
+    {
+        // Read every shader now, so the first hover does not wait for one.
+        foreach (var name in new[] { "mark_reach", "mark_ground", "mark_path", "mark_cone", "mark_line", "mark_shaft", "mark_ghost" }) Projector.Load(name);
+    }
+
     public override void _Process(double delta)
     {
         PutUpReach();
@@ -393,7 +406,7 @@ public partial class Marks : Node3D
     private static void Cover(Projector mark, Rect2 area, float lowest, float highest)
     {
         var centre = area.GetCenter();
-        mark.Cover(new Vector3(centre.X, (lowest + highest) / 2f, centre.Y), new Vector3(area.Size.X, highest - lowest + 1.2f, area.Size.Y));
+        mark.Cover(new Vector3(centre.X, (lowest + highest) / 2f, centre.Y), new Vector3(area.Size.X, highest - lowest + 4f, area.Size.Y));
     }
 
     private static void Round(Projector mark, Kind kind, Vector3 at, float radius, Color tint, float half, float up = 0.45f)

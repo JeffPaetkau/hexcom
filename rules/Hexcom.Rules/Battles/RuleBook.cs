@@ -206,14 +206,27 @@ public sealed record NoiseRules
     /// <summary>The surest small sounds alone can make anybody.</summary>
     public double SmallCeiling { get; init; } = 60;
 
-    /// <summary>A shot or a blast makes everybody in earshot at least this sure there is somebody over there.</summary>
+    /// <summary>A shot or a blast this near is somebody over there. From further off it is only shooting, that way, far.</summary>
+    public double ShotNear { get; init; } = 35;
+
+    /// <summary>How sure a near one makes everybody who hears it, at the least.</summary>
     public double ShotCertainty { get; init; } = 60;
+
+    /// <summary>How sure a far one does.</summary>
+    public double FarShotCertainty { get; init; } = 35;
+
+    /// <summary>How far out a far one is placed, per metre away.</summary>
+    public double FarBlurPerMetre { get; init; } = 0.3;
 
     /// <summary>How far out a sound is placed, per metre away.</summary>
     public double BlurPerMetre { get; init; } = 0.12;
 
     /// <summary>Sound going into or out of a building counts as coming from this much further.</summary>
     public double ThroughWalls { get; init; } = 1.5;
+
+    /// <summary>What a shot or a blast at a distance tells whoever hears it.</summary>
+    public (double Certainty, double Blur, Alertness Rouses) OfShot(double metres)
+        => metres <= ShotNear ? (ShotCertainty, BlurPerMetre * metres, Alertness.Alert) : (FarShotCertainty, FarBlurPerMetre * metres, Alertness.Wary);
 
     public double RelaxedEars { get; init; } = 0.8;
     public double WaryEars { get; init; } = 1.1;
@@ -313,8 +326,8 @@ public sealed record GrenadeRules
 
 public sealed record MissionRules
 {
-    /// <summary>Rounds from the alarm to the relief team.</summary>
-    public int ReliefAfter { get; init; } = 3;
+    /// <summary>Rounds from the alarm to the relief team: long enough that they do not land in the middle of the first firefight.</summary>
+    public int ReliefAfter { get; init; } = 5;
 
     /// <summary>How near he must be to a thing to use it.</summary>
     public double Reach { get; init; } = 1.7;

@@ -33,7 +33,7 @@ internal sealed class ReachField
     /// <summary>Red, green, blue: metres inside the edge of each band, negative outside. Alpha: cost as a share of the dearest.</summary>
     public required Image Distances { get; init; }
 
-    /// <summary>Red and green: the lowest and highest ground people stand on near here.</summary>
+    /// <summary>Red and green: the lowest and highest ground people stand on near here. Blue: metres to the nearest barrier. Alpha: metres inside the outermost edge alone, as if nothing stood in the way within it.</summary>
     public required Image Heights { get; init; }
 
     /// <summary>The corner of the picture on the plan and its size, metres.</summary>
@@ -147,6 +147,12 @@ internal sealed class ReachField
                     if (other.Known) best = Math.Min(best, other.Cost + rate * other.At.DistanceTo(grid[i].At));
                 }
                 prices[i] = best;
+
+                // One hex left out with the rest all round it is somebody standing there, and a hole in the light round his boots says nothing.
+                var around = 0;
+                foreach (var (dq, dr) in Beside6)
+                    if (q + dq >= 0 && q + dq < columns && r + dr >= 0 && r + dr < rows && grid[(q + dq) * rows + r + dr].Known) around++;
+                if (around >= 5) counts[i] = false;
             }
         for (var i = 0; i < grid.Length; i++)
             for (var o = 0; o < offsets.Count; o++)
@@ -207,7 +213,7 @@ internal sealed class ReachField
         var fields = new float[Bands][];
         for (var band = 0; band < Bands; band++) fields[band] = new float[width * height];
         var cost01 = new float[width * height];
-        var levels = new float[width * height * 2];
+        var levels = new float[width * height * 4];
 
         Parallel.For(0, height, Few, y =>
         {
@@ -244,10 +250,16 @@ internal sealed class ReachField
                 for (var band = 0; band < Bands; band++)
                     fields[band][i] = Math.Min(total > 1e-4f ? sums[band] / total : -1f, wall);
                 cost01[i] = known > 1e-4f ? costs / known / dearest : 1f;
-                levels[i * 2] = under == float.MaxValue ? from.Y : under;
-                levels[i * 2 + 1] = over == float.MinValue ? from.Y : over;
+                levels[i * 4 + 2] = wall;
+                levels[i * 4] = under == float.MaxValue ? from.Y : under;
+                levels[i * 4 + 1] = over == float.MinValue ? from.Y : over;
             }
         });
+
+        DropScraps(fields, width, height, grid, low, perMetre, new Vector2(from.X, from.Z));
+
+        var whole = Outline.Distances(Soften(WithoutHoles(fields[Bands - 1], width, height), width, height), width, height, texel);
+        for (var i = 0; i < whole.Length; i++) levels[i * 4 + 3] = whole[i];
 
         var packed = new float[width * height * 4];
         Parallel.For(0, Bands, Few, band =>
@@ -260,7 +272,7 @@ internal sealed class ReachField
         return new ReachField
         {
             Distances = Image.CreateFromData(width, height, false, Image.Format.Rgbaf, MemoryMarshal.AsBytes(packed.AsSpan())),
-            Heights = Image.CreateFromData(width, height, false, Image.Format.Rgf, MemoryMarshal.AsBytes(levels.AsSpan())),
+            Heights = Image.CreateFromData(width, height, false, Image.Format.Rgbaf, MemoryMarshal.AsBytes(levels.AsSpan())),
             Area = new Rect2(low - Vector2.One * texel / 2f, new Vector2(width, height) * texel),
             Lowest = lowest,
             Highest = highest,
@@ -358,6 +370,84 @@ internal sealed class ReachField
         var nearest = 5f;
         foreach (var wall in close) nearest = Math.Min(nearest, Geometry.Distance(at, wall.A, wall.B) - wall.Half - WallGap);
         return nearest;
+    }
+
+    private static readonly (int, int)[] Beside6 = { (1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1) };
+
+    /// <summary>The same shape with everything it surrounds filled in, so its outermost edge can be told from the edges round obstacles.</summary>
+    private static float[] WithoutHoles(float[] field, int width, int height)
+    {
+        var outside = new bool[field.Length];
+        var stack = new Stack<int>();
+        for (var x = 0; x < width; x++) { Visit(x); Visit((height - 1) * width + x); }
+        for (var y = 0; y < height; y++) { Visit(y * width); Visit(y * width + width - 1); }
+        while (stack.TryPop(out var i))
+        {
+            int x = i % width, y = i / width;
+            if (x > 0) Visit(i - 1);
+            if (x < width - 1) Visit(i + 1);
+            if (y > 0) Visit(i - width);
+            if (y < height - 1) Visit(i + width);
+        }
+
+        var filled = new float[field.Length];
+        for (var i = 0; i < filled.Length; i++) filled[i] = field[i] > 0f || outside[i] ? field[i] : 0.3f;
+        return filled;
+
+        void Visit(int i)
+        {
+            if (outside[i] || field[i] > 0f) return;
+            outside[i] = true;
+            stack.Push(i);
+        }
+    }
+
+    /// <summary>
+    /// Take out patches that hold only a hex or three and do not join the rest: a place whose centre lies just inside the outline of a
+    /// boulder or a table, which would show as a ring of light under it.
+    /// </summary>
+    private static void DropScraps(float[][] fields, int width, int height, Cell[] grid, Vector2 low, float perMetre, Vector2 from)
+    {
+        var outer = fields[Bands - 1];
+        var patch = new int[outer.Length];
+        var count = 0;
+        var stack = new Stack<int>();
+        for (var start = 0; start < outer.Length; start++)
+        {
+            if (outer[start] <= 0f || patch[start] != 0) continue;
+            patch[start] = ++count;
+            stack.Push(start);
+            while (stack.TryPop(out var i))
+            {
+                int x = i % width, y = i / width;
+                if (x > 0) Visit(i - 1);
+                if (x < width - 1) Visit(i + 1);
+                if (y > 0) Visit(i - width);
+                if (y < height - 1) Visit(i + width);
+            }
+        }
+
+        int PatchAt(Vector2 at)
+        {
+            var p = (at - low) * perMetre;
+            return patch[Math.Clamp(Mathf.RoundToInt(p.Y), 0, height - 1) * width + Math.Clamp(Mathf.RoundToInt(p.X), 0, width - 1)];
+        }
+
+        var holds = new int[count + 1];
+        foreach (var cell in grid) if (cell.Known) holds[PatchAt(cell.At)]++;
+        holds[PatchAt(from)] = int.MaxValue;
+        for (var i = 0; i < patch.Length; i++)
+        {
+            if (patch[i] == 0 || holds[patch[i]] > 3) continue;
+            foreach (var field in fields) field[i] = -Math.Max(0.05f, Math.Abs(field[i]));
+        }
+
+        void Visit(int i)
+        {
+            if (outer[i] <= 0f || patch[i] != 0) return;
+            patch[i] = count;
+            stack.Push(i);
+        }
     }
 
     private static float[] Soften(float[] field, int width, int height)

@@ -30,11 +30,17 @@ public sealed class CameraWork
     /// <summary>Go and look at a place unless it is comfortably on the screen already.</summary>
     public void Look(Vector3 at) => Show(Roomy, at);
 
-    /// <summary>One of ours is up: get him well on to the screen.</summary>
-    public void Greet(Vector3 at) => Show(new Rect2(0.2f, 0.22f, 0.6f, 0.5f), at);
+    /// <summary>One of ours is up: get him well on to the screen, with some of the ground he is headed for.</summary>
+    public void Greet(Vector3 at, Vector3 goal)
+    {
+        var way = goal - at;
+        way.Y = 0f;
+        var ahead = at + way.LimitLength(14f);
+        if (!Inside(new Rect2(0.2f, 0.3f, 0.6f, 0.44f), at) || !Inside(Clear, ahead)) Go(Clear, false, at, ahead);
+    }
 
     /// <summary>The same, but only when he is all but off it: for one of ours on the move.</summary>
-    public void Keep(Vector3 at) => Show(new Rect2(0.04f, 0.12f, 0.92f, 0.74f), at);
+    public void Keep(Vector3 at) => Show(new Rect2(0.08f, 0.2f, 0.84f, 0.6f), at);
 
     /// <summary>Get two places into the free middle of the screen, stepping back if they are far apart.</summary>
     /// <param name="asked">The player asked for it, by aiming: their hand on the camera a moment ago does not count against it.</param>

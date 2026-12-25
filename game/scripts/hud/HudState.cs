@@ -540,6 +540,9 @@ public sealed record BriefingView
     /// <summary>What is known of the other side: "Two on the gate", "One in the tower".</summary>
     public IReadOnlyList<string> Opposition { get; init; } = Array.Empty<string>();
     public PlanMap? Plan { get; init; }
+
+    /// <summary>Asked beside the Begin button, such as how hard it is to be. One or two; a change raises <see cref="BattleHud.OptionChanged"/>.</summary>
+    public IReadOnlyList<OptionView> Choices { get; init; } = Array.Empty<OptionView>();
 }
 
 /// <param name="Mark">The letter it has on the plan: "A".</param>
@@ -576,7 +579,19 @@ public sealed record DebriefView
 
     /// <summary>"Rounds" "9". At most eight.</summary>
     public IReadOnlyList<Statistic> Statistics { get; init; } = Array.Empty<Statistic>();
+
+    /// <summary>What the other side knew and did, for the page behind "What they knew". Empty leaves the button out.</summary>
+    public IReadOnlyList<AccountRound> Account { get; init; } = Array.Empty<AccountRound>();
 }
+
+/// <param name="Headline">The round in a few words: "The patrol hears something". It has to fit one line.</param>
+public sealed record AccountRound(int Round, string Headline, IReadOnlyList<AccountLine> Lines);
+
+/// <param name="Words">What he did, without his name: "going to look by the generators".</param>
+public sealed record AccountLine(string Who, string Words, AccountMood Mood);
+
+/// <summary>How it stood with him, in the colours and signs of the badges in the battle.</summary>
+public enum AccountMood { Calm, Uneasy, Searching, Fighting, Down }
 
 public sealed record DebriefSoldier(string Name, string Role, bool Alive, int Hp, int HpMax, int Shots, int Hits, int Downed, Texture2D? Portrait = null);
 
@@ -586,4 +601,9 @@ public enum OptionKind { Toggle, Slider, Choice }
 
 /// <summary>One line on the options page. The caller owns what it means; see <see cref="BattleHud.Options"/>.</summary>
 /// <param name="Value">0 or 1 for a toggle, 0 to 1 for a slider, the index for a choice.</param>
-public sealed record OptionView(string Id, string Name, OptionKind Kind, float Value, IReadOnlyList<string>? Choices = null, string? Detail = null);
+/// <param name="Details">For a toggle or a choice: a line for each value, shown in place of <paramref name="Detail"/>.</param>
+public sealed record OptionView(string Id, string Name, OptionKind Kind, float Value, IReadOnlyList<string>? Choices = null, string? Detail = null, IReadOnlyList<string>? Details = null)
+{
+    /// <summary>The line to show for the value it has.</summary>
+    public string? Said => Details is { } all && Mathf.RoundToInt(Value) is var at && at >= 0 && at < all.Count ? all[at] : Detail;
+}

@@ -41,7 +41,7 @@ internal sealed class Mover
     /// many points of walking a hit point of danger is worth going round for.
     /// </summary>
     public Hex? Covered(SideView view, Soldier me, Hex goal, int budget, IReadOnlyList<Threat> threats, IReadOnlyList<Soldier> mates,
-        double fear = 1.2, Gait gait = Gait.Walk, Func<Hex, double>? also = null)
+        double fear = 1.2, Gait gait = Gait.Walk, Func<Hex, double>? also = null, double openly = 0.8)
     {
         // A route is a broad choice: the worst few of them, looked at from every other hex, settle it at a fraction of the work.
         var worst = threats.OrderByDescending(t => t.Credence).Take(3).ToList();
@@ -62,8 +62,7 @@ internal sealed class Mover
         if (way.Count < 2) return Straight(view, me, goal, budget, gait);
 
         var reach = view.Reach(me, gait, Math.Min(budget, me.Ap));
-        Hex? best = null;
-        var bestScore = double.MinValue;
+        var legs = new List<(Hex Hex, double Score)>();
         var along = 0.0;
         var rate = me.Stats.Costs.Movement * (gait == Gait.Crouched ? view.Field.Prices.Crouched : 1);
         for (var i = 1; i < way.Count; i++)
@@ -72,12 +71,49 @@ internal sealed class Mover
             if (reach.At(way[i]) is not { } r) continue;
             // The order goes by the cheapest way, not by this one: stop before the two part company.
             if (r.Cost < along * 0.75 - 6) break;
-            var score = i + (_lay.HasCover(way[i]) ? 3.5 : 0) - 0.35 * _fighter.Danger(way[i], Stance.Crouching, threats);
-            if (score <= bestScore) continue;
-            bestScore = score;
-            best = way[i];
+            legs.Add((way[i], i + (_lay.HasCover(way[i]) ? 3.5 : 0) - 0.35 * _fighter.Danger(way[i], Stance.Crouching, threats)));
+        }
+
+        // The order takes its own way there: of the likely ends, the one whose way shows him least.
+        Hex? best = null;
+        var most = double.MinValue;
+        foreach (var (hex, score) in legs.OrderByDescending(l => l.Score).Take(7))
+        {
+            var net = score - openly * Open(Way(view, hex, gait), worst);
+            if (net > most) (most, best) = (net, hex);
         }
 
         return best ?? Straight(view, me, goal, budget, gait);
+    }
+
+    /// <summary>The hexes an order to go there would really cross.</summary>
+    public static IReadOnlyList<Hex> Way(SideView view, Hex to, Gait gait)
+        => view.Plan(new MoveOrder(to, gait)) is { Allowed: true, Move: { } move } ? move.Steps.Select(s => s.Hex).ToList() : Array.Empty<Hex>();
+
+    /// <summary>Metres of a way on which one of them could draw a bead on somebody walking it.</summary>
+    public double Open(IReadOnlyList<Hex> way, IReadOnlyList<Threat> eyes)
+    {
+        var open = 0.0;
+        for (var i = 1; i < way.Count; i++)
+            if (eyes.Any(e => e.Credence > 0.25 && _lay.Metres(e.At, way[i]) < 70 && _lay.Exposure(e.At, Stance.Standing, way[i], Stance.Standing) > 0.3)) open += _lay.Metres(way[i - 1], way[i]);
+        return open;
+    }
+
+    /// <summary>The whole of the way there that shows him least, and how much of it is open.</summary>
+    public (double Metres, double Open) Best(Hex from, Hex to, IReadOnlyList<Threat> eyes, double fear)
+    {
+        var seen = new Dictionary<Hex, double>();
+        double Toll(Hex h)
+        {
+            var near = new Hex(h.Q & ~1, h.R & ~1);
+            if (!_lay.Field.CanStand(near)) near = h;
+            if (!seen.TryGetValue(near, out var danger)) seen[near] = danger = fear * _fighter.Danger(near, Stance.Standing, eyes);
+            return danger;
+        }
+
+        var way = _lay.Route(from, to, Toll);
+        var metres = 0.0;
+        for (var i = 1; i < way.Count; i++) metres += _lay.Metres(way[i - 1], way[i]);
+        return way.Count == 0 ? (999, 999) : (metres, Open(way, eyes));
     }
 }

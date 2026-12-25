@@ -13,8 +13,18 @@ namespace Hexcom.Game.Play;
 /// <summary>What is said before the raid and after it.</summary>
 public static class Papers
 {
-    public static BriefingView Briefing(Site site, IReadOnlyList<RosterEntry> roster, Func<Side, Role, Texture2D?> portrait) => new()
+    public static BriefingView Briefing(Site site, IReadOnlyList<RosterEntry> roster, Func<Side, Role, Texture2D?> portrait, int difficulty) => new()
     {
+        Choices = new[]
+        {
+            new OptionView("difficulty", "Garrison", OptionKind.Choice, difficulty, new[] { "Easy", "Normal", "Hard" })
+            {
+                Details = new[]
+                {
+                    "Slow to settle on anything, and they give up looking soon.", "They make mistakes, but not many twice.", "They search for longer, waste no time and seldom choose badly.",
+                },
+            },
+        },
         Kind = "Raid",
         Title = "Kestrel",
         Place = "A relay station in the dry uplands, an hour before the shift changes",

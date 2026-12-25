@@ -31,13 +31,17 @@ public sealed partial class HostileMind
             && ((_lay.Walk(mate.Hex, place) ?? 99), mate.Id).CompareTo(((_lay.Walk(me.Hex, place) ?? 99), me.Id)) < 0)
             return CoverMate(view, me, head, threats, mate, place);
 
-        var leash = head.Route.Count > 0 || me.Role == Role.Trooper ? 999 : Model.GuardLeash;
+        var leash = head.Route.Count > 0 || _heads[me.Id].Duty == Role.Trooper || PostIsGone(head, me) ? 999 : Model.GuardLeash;
         if (IsLastAtCore(view, me)) leash = 4;
         return Search(view, me, head, threats, place, blur, age, leash);
     }
 
+    /// <summary>His post was the core and the core is gone: nothing there is worth going back to.</summary>
+    private bool PostIsGone(Head head, Soldier me)
+        => _net.CoreGone && _net.Core is { } core && _lay.Metres(head.Home, core) < 6 && _heads[me.Id].Duty != Role.Officer;
+
     private bool IsLastAtCore(SideView view, Soldier me)
-        => _net.Core is { } core && _lay.Metres(_heads[me.Id].Home, core) < 6 && me.Role != Role.Officer;
+        => !_net.CoreGone && _net.Core is { } core && _lay.Metres(_heads[me.Id].Home, core) < 6 && _heads[me.Id].Duty != Role.Officer;
 
 
     private Act GiveUp(SideView view, Soldier me, Head head, int subject, Hex place)
@@ -121,6 +125,9 @@ public sealed partial class HostileMind
             if (news is not null && CallIn(view, me, head, news) is { } call) return call;
         }
 
+        // Going round is only worth anything if they do not see him at it: with nobody in his sights he keeps to the covered way.
+        if (errand is { Job: Job.Flank } && first.Count == 0) return GoRound(view, me, head, threats, errand);
+
         var hurt = (double)me.HitPoints / me.Stats.HitPoints < Model.FallBackAt;
         var (want, activity, words) = Purpose(view, me, head, errand, on.Place, where, hurt);
 
@@ -180,8 +187,10 @@ public sealed partial class HostileMind
         {
             case Job.GuardCore:
                 return (new Want(_lay.Flood(errand.Where), 1.5, 1.2, errand.Where, 4), Activity.Guarding, "staying with the core and fighting from there");
+            case Job.Direct:
+                return (new Want(_lay.Flood(errand.Where), 2.5, 0.7, Nerve: 1.5), Activity.FallingBack, $"too close to run it from here, one {where}");
             case Job.Hold:
-                return (new Want(_lay.Flood(errand.Where), 4, 0.5, errand.Where, Model.FightingLeash), Activity.Fighting, me.Role == Role.Officer ? $"directing, with one {where}" : $"holding his post against the one {where}");
+                return (new Want(_lay.Flood(errand.Where), 4, 0.5, errand.Where, Model.FightingLeash), Activity.Fighting, $"holding his post against the one {where}");
             case Job.Fix:
                 return (new Want(_lay.Flood(enemy), 16, 0.45, Suppress: errand.Heavy), Activity.Fighting, errand.Why);
             case Job.Flank:
@@ -191,7 +200,7 @@ public sealed partial class HostileMind
         }
 
         // On his own with it: a guard stays by his post, anybody else keeps his distance and his cover.
-        if (head.Route.Count == 0 && me.Role != Role.Trooper)
+        if (head.Route.Count == 0 && _heads[me.Id].Duty != Role.Trooper && !PostIsGone(head, me))
             return (new Want(_lay.Flood(head.Home), 4, 0.5, head.Home, Model.FightingLeash), Activity.Fighting, $"fighting from his post, one {where}");
         return (new Want(_lay.Flood(enemy), 22, 0.35), Activity.Fighting, $"in a fight with one {where}");
     }
@@ -226,13 +235,21 @@ public sealed partial class HostileMind
         var own = contacts.Where(c => c.How != LearnedBy.Told && c.Certainty >= 50 && c.RoundsOld <= 1).OrderByDescending(c => c.Certainty).FirstOrDefault();
         if (own is not null && CallIn(view, me, head, own) is { } call) return call;
 
+        // Off-duty people have to find their boots first; a man running for the alarm goes without.
+        if (head.KitLeft > 0 && errand.Job != Job.Alarm)
+        {
+            head.KitLeft--;
+            head.Orders = 99;
+            return Settle(view, me, head, Array.Empty<Threat>(), me.Facing, Activity.Resting, "grabbing his boots and his rifle", hold: false);
+        }
+
         switch (errand.Job)
         {
-            case Job.KitUp:
-                return Settle(view, me, head, Array.Empty<Threat>(), me.Facing, Activity.Resting, errand.Why, hold: false);
-
             case Job.Alarm:
                 return RunForAlarm(view, me, head, threats, errand);
+
+            case Job.Direct:
+                return Direct(view, me, head, believed, errand);
 
             case Job.GuardCore:
             case Job.Hold:
@@ -304,21 +321,56 @@ public sealed partial class HostileMind
         return Settle(view, me, head, believed, bearing, activity, errand.Why, hold: true, width: 120);
     }
 
+    /// <summary>Gets to where he can run it from, tells people what to do, and keeps his head down.</summary>
+    private Act Direct(SideView view, Soldier me, Head head, List<Threat> believed, Errand errand)
+    {
+        var from = $"directing from {_marks.Of(errand.Where)}";
+        if (_net.Told() is { } orders) head.Orderly = orders;
+        if (head.Moves < 2 && _lay.Metres(me.Hex, errand.Where) > 1.5)
+        {
+            head.Moves++;
+            var eyes = _net.Eyes(view.Round, believed, me.Id);
+            if (_mover.Covered(view, me, errand.Where, me.Ap - 20, eyes, Mates(view, me), 1.8, openly: 1.5) is { } leg)
+                return Again(head, new MoveOrder(leg), Activity.Guarding, $"going where he can see {_marks.Of(errand.Where)}");
+        }
+
+        var words = head.Orderly is { } said ? $"{from}, {said}" : from;
+        head.Orderly = null;
+        if (head.Said is { } last && last.Item2.StartsWith(from, StringComparison.Ordinal) && head.Orders > 1) words = last.Item2;
+        return Settle(view, me, head, believed, Towards(me, errand.Trouble ?? errand.Where), Activity.Guarding, words, hold: true);
+    }
+
     private Act GoRound(SideView view, Soldier me, Head head, List<Threat> believed, Errand errand)
     {
         var left = _lay.Walk(me.Hex, errand.Where) ?? 0;
-        if (left < 2) return Settle(view, me, head, believed, Towards(me, errand.Trouble ?? errand.Where), Activity.Flanking, "in place, waiting for the others", hold: true);
+        var facing = Towards(me, errand.Trouble ?? errand.Where);
+        if (left < 2) return Settle(view, me, head, believed, facing, Activity.Flanking, "in place, waiting for the others", hold: true);
         if (head.Moves < 2 && me.Ap > 20)
         {
-            head.Moves++;
+            var eyes = _net.Eyes(view.Round, believed, me.Id);
             var trouble = errand.Trouble;
-            // Keep out of their sight and well clear of them, however long the way.
-            double Clear(Hex h) => trouble is { } t && _lay.Metres(h, t) < Model.FlankDistance * 0.7 ? 12 : 0;
-            if (_mover.Covered(view, me, errand.Where, me.Ap - 15, believed, Mates(view, me), 1.6, Gait.Walk, Clear) is { } leg)
-                return Again(head, new MoveOrder(leg), Activity.Flanking, errand.Why);
+            // Keep out of their sight and well clear of them, however long the way, and off ground where somebody has just been hit.
+            double Clear(Hex h) => (trouble is { } t && _lay.Metres(h, t) < Model.FlankDistance * 0.7 ? 12 : 0) + _net.Bloodied(h, view.Round);
+            if (_mover.Covered(view, me, errand.Where, me.Ap - 15, eyes, Mates(view, me), 1.6, Gait.Walk, Clear, 1.2) is { } leg)
+            {
+                if (Bounding(view, me, head, leg, eyes) is { } wait) return Settle(view, me, head, believed, facing, Activity.Flanking, wait, hold: true);
+                head.Moves++;
+                return Again(head, new MoveOrder(leg), Activity.Flanking, head.Dash ? $"crossing the open, {errand.Why}" : errand.Why);
+            }
         }
 
-        return Settle(view, me, head, believed, Towards(me, errand.Trouble ?? errand.Where), Activity.Flanking, errand.Why, hold: true);
+        return Settle(view, me, head, believed, facing, Activity.Flanking, errand.Why, hold: true);
+    }
+
+    /// <summary>
+    /// Ground that somebody may be looking at is crossed one at a time, with the other one watching. Gives the reason to wait if it is not
+    /// his turn, and notes it if he is about to run for it.
+    /// </summary>
+    private string? Bounding(SideView view, Soldier me, Head head, Hex leg, List<Threat> eyes)
+    {
+        head.Dash = _mover.Open(Mover.Way(view, leg, Gait.Walk), eyes) > 3;
+        if (!head.Dash || _net.HisBound(me, view.Round) || _net.Partner(view, me) is not { } mate) return null;
+        return $"watching while {mate.Name} crosses";
     }
 
     /// <summary>Up to where he can do some good, in bounds that end behind something, and not first into the open with nobody watching over him.</summary>
@@ -331,9 +383,10 @@ public sealed partial class HostileMind
         if (head.Moves < 2 && me.Ap > 15)
         {
             head.Moves++;
+            var eyes = _net.Eyes(view.Round, believed, me.Id);
             if (away > (assault ? 24 : 38))
             {
-                if (_mover.Covered(view, me, goal, me.Ap - 28, believed, Mates(view, me), 1.0) is { } leg) return Again(head, new MoveOrder(leg), activity, errand.Why);
+                if (_mover.Covered(view, me, goal, me.Ap - 28, eyes, Mates(view, me), 1.3, also: h => _net.Bloodied(h, view.Round)) is { } leg) return Again(head, new MoveOrder(leg), activity, errand.Why);
             }
             else
             {
@@ -341,7 +394,12 @@ public sealed partial class HostileMind
                     ? new Want(_lay.Flood(goal), 6, 0.75, Nerve: 0.8)
                     : new Want(_lay.Flood(goal), 15, 0.5, Suppress: errand.Heavy);
                 var to = _fighter.Choose(view, me, believed, want, Mates(view, me), Salt(me, view), me.Ap - 28, Model.Mistake);
-                if (to.End != me.Hex) return Again(head, new MoveOrder(to.End), activity, errand.Why, to.Detail);
+                if (to.End != me.Hex)
+                {
+                    // They go in by turns until they are close enough to go in together.
+                    if (assault && away > 11 && Bounding(view, me, head, to.End, eyes) is { } wait) return Settle(view, me, head, believed, Towards(me, goal), activity, wait, hold: true);
+                    return Again(head, new MoveOrder(to.End), activity, errand.Why, to.Detail);
+                }
             }
         }
 

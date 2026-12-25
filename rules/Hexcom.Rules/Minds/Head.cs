@@ -42,6 +42,9 @@ internal sealed class Head
     // ---- his post or beat ----
     public Hex Home;
     public double HomeFacing;
+
+    /// <summary>What he is doing tonight: a sentry who has been relieved is off duty, and the one who relieved him is not.</summary>
+    public Role Duty;
     public IReadOnlyList<Place> Route = Array.Empty<Place>();
     public int Stop;
     public int Pause;
@@ -65,6 +68,15 @@ internal sealed class Head
     public (Activity, string)? Said;
     public bool HadHisFright;
 
+    /// <summary>He is running over ground somebody may be watching.</summary>
+    public bool Dash;
+
+    /// <summary>What he has just told somebody to do.</summary>
+    public string? Orderly;
+
+    /// <summary>Turns he still needs to get dressed and find his rifle.</summary>
+    public int KitLeft;
+
     /// <summary>What he looked into and thought nothing of: only something more will make him look again.</summary>
     public readonly Dictionary<int, (double Certainty, Hex Place, int Round)> Dismissed = new();
 
@@ -80,11 +92,11 @@ internal sealed class Head
 
 internal enum Job
 {
-    /// <summary>Finding his boots.</summary>
-    KitUp,
-
     /// <summary>Stay on his post and fight from it.</summary>
     Hold,
+
+    /// <summary>Run the fight from behind it.</summary>
+    Direct,
 
     /// <summary>Stay with the core whatever happens.</summary>
     GuardCore,

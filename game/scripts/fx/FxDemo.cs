@@ -30,7 +30,9 @@ public partial class FxDemo : Node3D
     private string[] _show = Array.Empty<string>();
     private float _at = 0.8f, _clock;
     private int _warm;
-    private bool _started, _done;
+    private bool _started, _done, _time;
+    private int _frame;
+    private readonly List<double> _on = new(), _off = new();
 
     public override void _Ready()
     {
@@ -43,6 +45,9 @@ public partial class FxDemo : Node3D
         DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.NoFocus, _shot is not null);
         window.Mode = Window.ModeEnum.Windowed;
         window.Size = new Vector2I(1600, 900);
+
+        _time = Array.IndexOf(OS.GetCmdlineUserArgs(), "--time") >= 0;
+        RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), _time);
 
         BuildYard();
         BuildLight();
@@ -76,12 +81,26 @@ public partial class FxDemo : Node3D
             return;
         }
         _clock += (float)delta;
+        if (_time) Measure();
         if (_shot is not null && _clock >= _at) Shoot();
     }
+
+    /// <summary>With <c>--time</c>: what the marks and effects on screen cost the graphics card, by drawing every other half second without them.</summary>
+    private void Measure()
+    {
+        var frame = _frame++;
+        var with = frame / 30 % 2 == 0;
+        _marks.Visible = _effects.Visible = with;
+        if (frame % 30 > 8) (with ? _on : _off).Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid()));
+    }
+
+    private static double Middle(List<double> times) { times.Sort(); return times.Count == 0 ? 0 : times[times.Count / 2]; }
 
     private async void Shoot()
     {
         _done = true;
+        if (_time) GD.Print($"gpu {Middle(_on):0.00} ms with, {Middle(_off):0.00} ms without");
+        _marks.Visible = _effects.Visible = true;
         _effects.ProcessMode = ProcessModeEnum.Disabled;
         _marks.ProcessMode = ProcessModeEnum.Disabled;
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
@@ -188,10 +207,29 @@ public partial class FxDemo : Node3D
             case "stains":
                 for (var i = 0; i < 5; i++) _effects.Impact(new[] { Surface.Concrete, Surface.Metal, Surface.Dirt, Surface.Glass, Surface.Concrete }[i], new Vector3(1f + i * 0.5f, 0.03f, 3f), Vector3.Up, i == 4 ? Gun.EnergyRifle : Gun.Rifle);
                 break;
+            case "sounds": Tour(); break;
             case "step": _effects.Dust(Stand(new Vector2(-3f, 3f))); break;
             default: return false;
         }
         return true;
+    }
+
+    /// <summary>Every sound in turn, to hear them, or to see that none is missing.</summary>
+    private async void Tour()
+    {
+        _sound.Start("wind", Loop.Wind);
+        _sound.Start("generator", Loop.Generator, new Vector3(6f, 1f, 6f));
+        _sound.SetMood(Mood.Calm);
+        foreach (var cue in Enum.GetValues<Cue>())
+        {
+            GD.Print($"hear {cue}");
+            if (cue >= Cue.Hover) _sound.Play(cue); else _sound.PlayAt(cue, new Vector3(0f, 1f, 3f));
+            if (cue == Cue.HitConcrete) _sound.SetMood(Mood.Combat);
+            if (cue == Cue.DoorOpen) _sound.Start("siren", Loop.AlarmSiren, new Vector3(7f, 3f, -2f));
+            if (cue == Cue.Hover) _sound.Stop("siren", 2f);
+            await ToSignal(GetTree().CreateTimer(0.7), SceneTreeTimer.SignalName.Timeout);
+        }
+        _sound.SetMood(Mood.Silent);
     }
 
     private void Sights()

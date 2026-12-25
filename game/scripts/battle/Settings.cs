@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using Hexcom.Game.Interface;
 
@@ -22,6 +23,15 @@ public sealed class Settings
     public bool Follow { get; set; } = true;
 
     public int ReachStyle { get; set; }
+
+    /// <summary>0 easy, 1 normal, 2 hard. Chosen on the briefing.</summary>
+    public int Difficulty { get; set; } = 1;
+
+    /// <summary>Whether a new player is told things, and which they have been told.</summary>
+    public bool Tips { get; set; } = true;
+
+    public HashSet<string> TipsSeen { get; } = new();
+
     public bool Windowed { get; set; }
 
     /// <summary>False for a capture, which must neither depend on nor change what the player chose.</summary>
@@ -41,6 +51,9 @@ public sealed class Settings
         settings.EdgePan = file.GetValue(Section, "edge_pan", settings.EdgePan).AsBool();
         settings.Follow = file.GetValue(Section, "follow", settings.Follow).AsBool();
         settings.ReachStyle = file.GetValue(Section, "reach_style", settings.ReachStyle).AsInt32();
+        settings.Difficulty = Mathf.Clamp(file.GetValue(Section, "difficulty", settings.Difficulty).AsInt32(), 0, 2);
+        settings.Tips = file.GetValue(Section, "tips", settings.Tips).AsBool();
+        settings.TipsSeen.UnionWith(file.GetValue(Section, "tips_seen", System.Array.Empty<string>()).AsStringArray());
         settings.Windowed = file.GetValue(Section, "windowed", settings.Windowed).AsBool();
         return settings;
     }
@@ -54,6 +67,7 @@ public sealed class Settings
         new("follow", "Camera follows the action", OptionKind.Toggle, Follow ? 1f : 0f, null, "Glide to what happens off the screen. Your own hand on the camera always comes first."),
         new("edge", "Pan at the screen's edge", OptionKind.Toggle, EdgePan ? 1f : 0f),
         new("reach", "Movement range drawn as", OptionKind.Choice, ReachStyle, new[] { "Edges", "Contours", "Pool of light" }),
+        new("tips", "Tips for a new player", OptionKind.Toggle, Tips ? 1f : 0f, null, "Each is shown once. Turn this off and on again to see them again."),
         new("windowed", "Play in a window", OptionKind.Toggle, Windowed ? 1f : 0f, null, "Also on F11."),
         new("master", "Volume", OptionKind.Slider, Master),
         new("effects", "Effects", OptionKind.Slider, Effects),
@@ -78,6 +92,11 @@ public sealed class Settings
             case "follow": Follow = value > 0.5f; break;
             case "edge": EdgePan = value > 0.5f; break;
             case "reach": ReachStyle = (int)value; break;
+            case "difficulty": Difficulty = Mathf.Clamp((int)value, 0, 2); break;
+            case "tips":
+                Tips = value > 0.5f;
+                if (!Tips) TipsSeen.Clear();
+                break;
             case "windowed": Windowed = value > 0.5f; break;
             case "master": Master = value; break;
             case "effects": Effects = value; break;
@@ -102,6 +121,9 @@ public sealed class Settings
         file.SetValue(Section, "follow", Follow);
         file.SetValue(Section, "reach_style", ReachStyle);
         file.SetValue(Section, "windowed", Windowed);
+        file.SetValue(Section, "tips", Tips);
+        file.SetValue(Section, "difficulty", Difficulty);
+        file.SetValue(Section, "tips_seen", TipsSeen.ToArray());
         if (file.Save(Path) is var error and not Error.Ok) GD.PushWarning($"settings not saved: {error}");
     }
 }

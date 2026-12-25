@@ -91,6 +91,8 @@ public sealed partial class HostileMind : IMind
             _marks = new Landmarks(view.Field);
             _net = new Net(Model, _lay, _fighter, _marks, Trace, _seed)
             {
+                Mover = _mover,
+                DutyOf = id => _heads.TryGetValue(id, out var h) ? h.Duty : Role.Trooper,
                 HomeOf = id => _heads.TryGetValue(id, out var h) ? h.Home : default,
                 Core = view.Field.Site.Places.Where(p => p.Kind == PlaceKind.Objective).Select(p => _lay.Near(p.At)).FirstOrDefault(),
                 Panels = view.Field.Site.Places.Where(p => p.Kind == PlaceKind.Alarm).Select(p => (p.Id, _lay.Near(p.At)))
@@ -106,10 +108,12 @@ public sealed partial class HostileMind : IMind
             var head = new Head(s.Id, _seed)
             {
                 Home = s.Hex,
+                Duty = s.Role,
                 HomeFacing = post?.FacingDegrees ?? s.Facing,
                 Route = s.Assignment.Route is { } r ? places.Where(p => p.Kind == PlaceKind.Patrol && p.Group == r).ToList() : Array.Empty<Place>(),
             };
             if (head.Route.Count > 0) head.Stop = NearestStop(head.Route, s.Hex);
+            if (s.Role == Role.Trooper && s.Alertness == Alertness.Relaxed) head.KitLeft = Model.KitRounds;
             _heads[s.Id] = head;
         }
     }
@@ -142,8 +146,21 @@ public sealed partial class HostileMind : IMind
                 case ReliefArrived r:
                     _net.Everyone(view.Round, r.Soldiers, withPlaces: true);
                     break;
+                case Hurt h when _heads.ContainsKey(h.Soldier):
+                    var hit = view.Own.First(s => s.Id == h.Soldier).Hex;
+                    if (Witnessed(view, hit)) _net.ShotOver(hit, view.Round, 34);
+                    break;
+                case ShotGlimpsed g:
+                    if (Witnessed(view, new Point(g.End.X, g.End.Z).Hex())) _net.ShotOver(new Point(g.End.X, g.End.Z).Hex(), view.Round, 12);
+                    break;
                 case WentDown d:
-                    if (_heads.ContainsKey(d.Soldier)) _net.Stir();
+                    if (_heads.TryGetValue(d.Soldier, out var fallen))
+                    {
+                        _net.Stir();
+                        // The ones who see their officer drop are as shaken as by the first shot.
+                        if (fallen.Duty == Role.Officer)
+                            foreach (var m in view.Own.Where(s => s.InPlay && _lay.Metres(s.Hex, view.Own.First(o => o.Id == d.Soldier).Hex) < 25)) _heads[m.Id].HadHisFright = false;
+                    }
                     else _net.Gone(d.Soldier);
                     break;
             }
@@ -151,6 +168,10 @@ public sealed partial class HostileMind : IMind
 
         _heardTo = upTo;
     }
+
+    /// <summary>Whether anybody still on his feet was where he could see something happen there.</summary>
+    private bool Witnessed(SideView view, Hex hex)
+        => view.Own.Any(s => s.InPlay && (s.Hex == hex || (_lay.Metres(s.Hex, hex) < 40 && _lay.Field.CanStand(hex) && _lay.Exposure(s.Hex, Stance.Standing, hex, Stance.Standing) > 0.2)));
 
     private void NewTurn(SideView view, Soldier me, Head head)
     {

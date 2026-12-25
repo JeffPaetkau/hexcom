@@ -59,14 +59,20 @@ public sealed class HudFeed
     public HudState State { get; private set; } = new();
 
     /// <summary>Show how things stand, if anything has changed since last time.</summary>
+    /// <summary>Told as each part of the work is done, to find what is slow.</summary>
+    public Action<string>? Lap { get; set; }
+
     public void Refresh(HudPhase phase, bool force = false)
     {
         var now = (_stage.Version, _intent.Version, _intent.Open, phase);
         if (now == _shown && !force) return;
         _shown = now;
         State = Build(phase);
+        Lap?.Invoke("feed:build");
         _hud.Show(State);
+        Lap?.Invoke("feed:show");
         Ground();
+        Lap?.Invoke("feed:ground");
     }
 
     // ---- the interface ----
@@ -269,7 +275,8 @@ public sealed class HudFeed
         if (_intent.Hover is not { } hex || _survey.Active is not { } me || _intent.HoverUnit is not null) return null;
         var report = _survey.Report(hex, me.Stance);
         var lines = report.Lines;
-        if (!report.Standable && move is null) return null;
+        // Out of reach or where he stands already, a card is worth its room only if there is somebody to have cover from.
+        if (move is null && (!report.Standable || report.Lines.Count == 0)) return null;
 
         var covered = lines.Count(l => l.OfMe < 0.6);
         var worst = lines.Count == 0 ? 0 : lines.Max(l => l.OfMe);
@@ -280,7 +287,7 @@ public sealed class HudFeed
             KnownEnemies = lines.Count, CoveredFrom = covered,
             Cover = lines.Count == 0 || worst >= 0.85 ? CoverGrade.None : worst >= 0.35 ? CoverGrade.Low : CoverGrade.High,
             SeenBy = lines.Count(l => l.OfMe > 0.02 && l.Watching),
-            Note = here ? "He is here" : move?.Refusal ?? move?.Warning ?? (move is null ? "Too far this turn" : null),
+            Note = here ? null : move?.Refusal ?? move?.Warning ?? (move is null ? "Too far this turn" : null),
         };
     }
 
@@ -457,7 +464,17 @@ public sealed class HudFeed
         {
             _reachShown = reach;
             if (_barriersOf != _field.Version) (_barriers, _barriersOf) = (_survey.Barriers(), _field.Version);
-            _marks.ShowReach(reach.All.Select(r => new ReachCell(At(r.Hex), r.Cost, Survey.Band(me, r.BankAfter))).ToList(), _barriers!, At(me.Hex));
+            var cells = reach.All.Select(r => new ReachCell(At(r.Hex), r.Cost, Survey.Band(me, r.BankAfter))).ToList();
+
+            // Where a friend stands cannot be walked to, and a hole in the light round his boots says nothing worth knowing.
+            foreach (var friend in _stage.Own.Where(o => o.InPlay && o.Id != me.Id && !reach.Contains(o.Hex)))
+            {
+                Reached? near = null;
+                for (var d = 0; d < 6; d++)
+                    if (reach.At(friend.Hex.Neighbour(d)) is { } r && (near is null || r.Cost < near.Value.Cost)) near = r;
+                if (near is { } n) cells.Add(new ReachCell(At(friend.Hex), n.Cost, Survey.Band(me, n.BankAfter)));
+            }
+            _marks.ShowReach(cells, _barriers!, At(me.Hex));
         }
 
         if (_intent.HoverUnit is { } unit && _cast.Of(unit) is { } pointed)
@@ -553,7 +570,7 @@ public sealed class HudFeed
             var id = $"held-{own.Id}";
             wanted.Add(id);
             if (_fans.Contains(id)) continue;
-            _marks.ShowOverwatch(id, At(own.Hex), _survey.Fan(At(own.Hex), (float)own.Held!.Bearing, (float)own.Held.Degrees));
+            _marks.ShowOverwatch(id, At(own.Hex), _survey.Fan(At(own.Hex), (float)own.Held!.Bearing, (float)own.Held.Degrees), weight: 0.35f);
         }
         if (me is not null && _intent.Mode is Mode.Overwatch or Mode.Ambush)
         {

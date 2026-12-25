@@ -69,7 +69,7 @@ internal static class Actions
         {
             p.Aiming = 0; p.Hold(new(0.20f, -0.44f, -0.14f), 24, -52, 0);
             p.Left(new(-0.115f, 0.225f, -0.045f), new(0.05f, 0.80f, 0.45f), new(1, 0.1f, 0.1f)); p.LeftOpen = 0.55f;
-            p.LeftElbow = new(-0.75f, -0.8f, -0.35f);
+            p.LeftElbow = new(-0.8f, -1.0f, -0.25f);
         };
         return new Clip()
             .Key(0.45f, (ref Pose p) => { talk(ref p); p.Head = new(9, 10, -5); })
