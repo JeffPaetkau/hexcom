@@ -95,7 +95,7 @@ public sealed partial class HostileMind
         return Settle(view, me, head, believed, Towards(me, place), Activity.Searching, words, hold: true);
     }
 
-    private int Salt(Soldier me, SideView view) => unchecked(_seed * 397 + me.Id * 7331 + view.Round * 91);
+    private int Salt(Soldier me, SideView view) => unchecked(_seed * 397 + me.Id * 7331 + (view.Round + me.Id) / 3 * 91);
 
     // ---- a fight ----
 
@@ -299,7 +299,7 @@ public sealed partial class HostileMind
         }
 
         // Somebody who has been staring at one place looks about him now and then.
-        if (view.Round % 3 == me.Id % 3) bearing = Bearing.Wrap(bearing + head.Luck.Next(-50, 50));
+        if (view.Round % 3 == me.Id % 3 && !believed.Any(b => b.Fresh)) bearing = Bearing.Wrap(bearing + head.Luck.Next(-50, 50));
         return Settle(view, me, head, believed, bearing, activity, errand.Why, hold: true, width: 120);
     }
 

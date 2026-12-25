@@ -47,6 +47,7 @@ public sealed partial class HostileMind
             && _fighter.Danger(me.Hex, Stance.Standing, threats) - _fighter.Danger(me.Hex, Stance.Crouching, threats) > 1.5) return (crouch, "ducks");
         if (turn is not null && view.ContactsOf(me.Id).FirstOrDefault(c => c.Subject == offer.Subject) is { } on
             && Bearing.Apart(Bearing.Of(me.Hex, on.Place) ?? me.Facing, me.Facing) > 50) return (turn, "swings round");
-        return chance >= Model.PoorShot ? (fire!, $"snaps one off, {chance:P0}") : (hold, "waits for a better moment");
+        if (chance >= Model.PoorShot) return (fire!, $"snaps one off, {chance:P0}");
+        return crouch is not null && me.Stance == Stance.Standing ? (crouch, "gets low") : (hold, "waits for a better moment");
     }
 }
