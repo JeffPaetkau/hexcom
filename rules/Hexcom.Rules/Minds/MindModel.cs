@@ -101,10 +101,10 @@ public sealed record MindModel
     // ---- being human ----
 
     /// <summary>How far out his judgement of a place or an action can be, in hit points either way.</summary>
-    public double Mistake { get; init; } = 2.2;
+    public double Mistake { get; init; } = 2.8;
 
     /// <summary>The chance that the first moment of a fight costs him most of a turn.</summary>
-    public double HesitateChance { get; init; } = 0.2;
+    public double HesitateChance { get; init; } = 0.3;
 
     /// <summary>What he has lost of that turn, points.</summary>
     public int HesitateAp { get; init; } = 45;

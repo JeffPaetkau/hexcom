@@ -269,10 +269,6 @@ internal sealed class Net
 
         if (left.Count == 0) return;
 
-        // Off-duty people have to find their boots first.
-        foreach (var s in left.Values.Where(s => s.Role == Role.Trooper && round - KnownSince(s.Id) < _model.KitRounds && s.Alertness < Alertness.Combat).ToList())
-            Give(s, new Errand(Job.KitUp, s.Hex, null, null, "grabbing his kit"));
-
         var teams = left.Values.GroupBy(TeamOf).Select(g => (Name: g.Key, Men: g.OrderBy(s => s.Id).ToList())).ToList();
         if (teams.Count == 0) return;
 

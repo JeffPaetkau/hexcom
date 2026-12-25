@@ -226,11 +226,16 @@ public sealed partial class HostileMind
         var own = contacts.Where(c => c.How != LearnedBy.Told && c.Certainty >= 50 && c.RoundsOld <= 1).OrderByDescending(c => c.Certainty).FirstOrDefault();
         if (own is not null && CallIn(view, me, head, own) is { } call) return call;
 
+        // Off-duty people have to find their boots first; a man running for the alarm goes without.
+        if (head.KitLeft > 0 && errand.Job != Job.Alarm)
+        {
+            head.KitLeft--;
+            head.Orders = 99;
+            return Settle(view, me, head, Array.Empty<Threat>(), me.Facing, Activity.Resting, "grabbing his boots and his rifle", hold: false);
+        }
+
         switch (errand.Job)
         {
-            case Job.KitUp:
-                return Settle(view, me, head, Array.Empty<Threat>(), me.Facing, Activity.Resting, errand.Why, hold: false);
-
             case Job.Alarm:
                 return RunForAlarm(view, me, head, threats, errand);
 

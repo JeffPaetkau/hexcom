@@ -120,8 +120,8 @@ public sealed class SquadBot : IMind
             var quiet = 0.0;
             if (!_loud && !_rash)
             {
-                var together = threats.Where(t => t.Shootable).Select(t => squad.Sum(s => _fighter.Shooting(s, s.Hex, s.Stance, t, 60, false).Worth)).DefaultIfEmpty(0).Max();
-                quiet = together > 36 ? 0 : 18;
+                if (Trap(view, me, squad, mates, threats) is { } trap) return trap;
+                quiet = 30;
             }
 
             var close = threats.Where(t => t.Fresh || _lay.Metres(t.At, me.Hex) < 40).ToList();
@@ -208,6 +208,28 @@ public sealed class SquadBot : IMind
         if (bearing is { } b && Bearing.Apart(b, me.Facing) > 25 && Can(view, new TurnOrder(b))) return (new TurnOrder(b), "looks that way");
         return (new EndTurnOrder(), "waits");
     }
+
+    /// <summary>
+    /// The way to open a fight: wait until two or more of them have him cold, lie in wait, and all fire on the word of whoever's turn comes
+    /// first. Null when it is better to go on creeping.
+    /// </summary>
+    private (Order, string)? Trap(SideView view, Soldier me, List<Soldier> squad, List<Soldier> mates, List<Threat> threats)
+    {
+        double Shot(Soldier s, Threat t) => _lay!.Metres(s.Hex, t.At) > 45 || _lay.Field.LookAt(s.Hex, s.Stance, t.At, t.Stance).Glass
+            ? 0 : s.Weapon.Modes.Where(m => m.Ap <= 45).Max(m => 1 - Math.Pow(1 - _fighter.Chance(s, s.Hex, s.Stance, t, m), m.Rounds));
+        var mine = threats.Where(t => t.Shootable).OrderByDescending(t => squad.Sum(s => Shot(s, t))).ToList();
+        if (mine.Count == 0) return null;
+        var prey = mine[0];
+        var bearing = Bearing.Of(me.Hex, prey.At) ?? me.Facing;
+        if (mates.Any(m => m.Held is { Ambush: true } && Shot(m, prey) > 0.35) && Can(view, new SpringAmbushOrder(prey.Id))) return (new SpringAmbushOrder(prey.Id), "gives the word");
+        if (squad.Count(s => Shot(s, prey) > 0.45) < 2 || Shot(me, prey) < 0.45 || _waited > 8) return null;
+        var lie = new ArmAmbushOrder(bearing, 60);
+        if (!Can(view, lie)) return null;
+        _waited++;
+        return (lie, "lies in wait");
+    }
+
+    private int _waited;
 
     private static bool Can(SideView view, Order order) => view.Plan(order).Allowed;
 }

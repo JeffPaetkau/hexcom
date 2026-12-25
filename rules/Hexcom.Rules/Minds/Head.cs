@@ -65,6 +65,9 @@ internal sealed class Head
     public (Activity, string)? Said;
     public bool HadHisFright;
 
+    /// <summary>Turns he still needs to get dressed and find his rifle.</summary>
+    public int KitLeft;
+
     /// <summary>What he looked into and thought nothing of: only something more will make him look again.</summary>
     public readonly Dictionary<int, (double Certainty, Hex Place, int Round)> Dismissed = new();
 
@@ -80,9 +83,6 @@ internal sealed class Head
 
 internal enum Job
 {
-    /// <summary>Finding his boots.</summary>
-    KitUp,
-
     /// <summary>Stay on his post and fight from it.</summary>
     Hold,
 
