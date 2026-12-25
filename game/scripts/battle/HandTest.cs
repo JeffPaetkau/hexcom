@@ -134,6 +134,17 @@ public sealed partial class HandTest : Node
                 await Click(new Vector2(1200f, 300f));
                 await Press(Key.Escape);
                 Check("Escape shuts it and nothing happened behind it", !_hud.PageOpen && _referee.View.LogLength == log);
+
+                // A page that opens while a button is down must not leave the camera holding the mouse, nor let its keys move the view behind it.
+                Button(MouseButton.Right, true);
+                await Move(_at + new Vector2(60f, 10f));
+                var held = _camera.Dragging;
+                await Press(Key.Escape);
+                Button(MouseButton.Right, false);
+                await Frames(3);
+                Check("a button held while the menu opens is let go", held && _hud.PageOpen && !_camera.Dragging, $"held {held}, page {_hud.PageOpen}, still dragging {_camera.Dragging}");
+                await Press(Key.Escape);
+                if (_hud.PageOpen) await Press(Key.Escape);
             }
 
             // Overwatch: by the bar, out of it, in again and set.

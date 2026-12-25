@@ -639,6 +639,10 @@ public partial class RaidScene : Node3D
         var debrief = Papers.Debrief(end, Portrait) with { Account = Account.Of(_battle, _referee.Thoughts) };
         if (_asked.Scenario == "account") _hud.OpenAccount(debrief);
         else _hud.OpenDebrief(debrief);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        GD.Print($"memory: ours {GC.GetTotalMemory(true) / 1048576} MB, Godot {OS.GetStaticMemoryUsage() / 1048576} MB, video {Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576:0} MB, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, orphans {Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}, resources {Performance.GetMonitor(Performance.Monitor.ObjectResourceCount)}, objects {Performance.GetMonitor(Performance.Monitor.ObjectCount)}");
         GD.Print($"over: seed {_seed} {end.Mission.Verdict} in round {end.Round}, {end.Mission.Statistics}; faults {_referee.Faults}; orders {_bot?.Orders}");
         if (_asked.Headless && _asked.Auto)
             foreach (var r in Account.Of(_battle, _referee.Thoughts)) GD.Print($"  {r.Round}. {r.Headline}: {string.Join("; ", r.Lines.Select(l => $"{l.Who}, {l.Words} ({l.Mood})"))}");
@@ -731,6 +735,8 @@ public partial class RaidScene : Node3D
 
     public override void _ExitTree()
     {
+        // The window outlives the battle, and would keep the whole of it in memory after "try again".
+        if (!_asked.Headless) GetWindow().SizeChanged -= Sharpen;
         foreach (var line in _measures) GD.Print(line);
     }
 

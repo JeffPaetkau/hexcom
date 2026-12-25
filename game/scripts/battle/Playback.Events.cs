@@ -180,15 +180,13 @@ public sealed partial class Playback
                 Notice(c, knew);
                 break;
 
-            case WordPassed w when Drawn(w.Caller) is { } caller:
-                if (w.Channel is Channel.Radio or Channel.Shout)
-                {
-                    caller.Figure.Do(Deed.Call, 1f);
-                    var ours = _stage.IsOurs(w.Caller);
-                    Ear?.PlayAt(w.Channel == Channel.Shout ? Cue.Shout : ours ? Cue.RadioOurs : Cue.RadioTheirs, caller.Chest);
-                    _hud.Pop(caller.Figure.HeadTop, w.Channel == Channel.Shout ? "Shouts" : "On the radio", PopKind.Note);
-                    if (!ours) _hud.AddLog(new LogLine($"{Capital(NameOf(w.Caller))} {(w.Channel == Channel.Shout ? "shouts a warning" : "reports in")}.", LogKind.Theirs));
-                }
+            case WordPassed { Channel: Channel.Radio or Channel.Shout } w when Drawn(w.Caller) is { } caller:
+                Call(caller, w.Channel, true);
+                break;
+
+            case SeenCalling c when Drawn(c.Caller) is { } caller:
+                Call(caller, c.Channel, false);
+                _hud.AddLog(new LogLine($"{Capital(NameOf(c.Caller))} {(c.Channel == Channel.Shout ? "shouts a warning" : "reports in")}.", LogKind.Theirs));
                 break;
 
             case Reacted { Kind: not ReactionKind.Surprise } r when Drawn(r.Soldier) is null:
@@ -255,6 +253,13 @@ public sealed partial class Playback
                 break;
         }
         _cast.Look();
+    }
+
+    private void Call(Actor caller, Channel channel, bool ours)
+    {
+        caller.Figure.Do(Deed.Call, 1f);
+        Ear?.PlayAt(channel == Channel.Shout ? Cue.Shout : ours ? Cue.RadioOurs : Cue.RadioTheirs, caller.Chest);
+        _hud.Pop(caller.Figure.HeadTop, channel == Channel.Shout ? "Shouts" : "On the radio", PopKind.Note);
     }
 
     private void Turn(TurnBegan t)
