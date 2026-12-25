@@ -116,7 +116,7 @@ public sealed partial class Battle
         var stance = StanceCost(s, move.Gait);
         return Priced(s, move, steps[^1].Tick, WitnessesOf(s, steps, move.Gait)) with
         {
-            Move = new MovePlan(move.Gait, steps, stance, ShotsFrom(s, move.To, StanceOf(move.Gait), steps[^1].Facing, s.Ap - steps[^1].Tick)),
+            Move = new MovePlan(move.Gait, steps, stance, ShotsAfter(s, steps, StanceOf(move.Gait))),
         };
     }
 
@@ -159,9 +159,7 @@ public sealed partial class Battle
         var behind = !track.InView && track.Certainty >= Rules.Noticing.Alerted && track.Confirmed >= Round - 1
                      && Attention(s, track.Place) <= Rules.Noticing.RearShare;
         if (!track.InView && !behind) return plan with { Refusal = "He cannot see him" };
-        if (shot.Range > s.Weapon.Range) return plan with { Refusal = "Out of range" };
-        if (shot.Exposure <= 0) return plan with { Refusal = shot.StoppedBy == Stopper.EnergyFence ? "The energy fence stops it" : "Something is in the way" };
-        if (WeaponRefusal(s, mode) is { } why) return plan with { Refusal = why };
+        if ((ShotRefusal(s, shot) ?? WeaponRefusal(s, mode)) is { } why) return plan with { Refusal = why };
 
         return plan with
         {

@@ -137,6 +137,81 @@ public sealed class ForecastTests
     }
 
     [Fact]
+    public void A_shot_promised_from_the_end_of_a_move_is_there_when_he_arrives()
+    {
+        int kept = 0, broken = 0, rightlyNot = 0, tooModest = 0;
+        var seeds = (Environment.GetEnvironmentVariable("HEXCOM_STRESS") ?? "6-7").Split('-').Select(int.Parse).ToArray();
+        for (var seed = seeds[0]; seed <= seeds[1]; seed++)
+        {
+            var battle = new Battle(Rosters.Station, Rosters.Outpost(Rosters.Station), seed);
+            var dice = new Random(seed);
+            var mind = new Wanderer(seed);
+            for (var i = 0; i < 260 && battle.Phase != Phase.Over; i++)
+            {
+                if (battle.Phase == Phase.Reaction) { battle.AnswerSuggested(); continue; }
+                var me = battle.Active!;
+                var view = battle.View(me.Side);
+                var ways = view.Reach(me).All.Select(r => r.Hex).Where(h => h != me.Hex).ToList();
+                if (ways.Count == 0 || !view.Contacts.Any(c => c.Rung >= Rung.Searching))
+                {
+                    if (!battle.Commit(mind.Decide(view, me)).Allowed) battle.Commit(new EndTurnOrder());
+                    continue;
+                }
+
+                var plan = battle.Plan(new MoveOrder(ways[dice.Next(ways.Count)], (Gait)dice.Next(2)));
+                if (!plan.Allowed) { battle.Commit(new EndTurnOrder()); continue; }
+                var stood = battle.Everyone.Select(s => (s.Hex, s.Stance)).ToList();
+                var mark = battle.Log.Count;
+                battle.Commit(plan.Order);
+
+                // Only where nothing else happened on the way.
+                var quiet = battle.Phase == Phase.Order && battle.Active == me && me.Hex == plan.Move!.Steps[^1].Hex && battle.Everyone.All(s => s == me || (s.Hex, s.Stance) == stood[s.Id])
+                            && !battle.Log.Skip(mark).Any(e => e is Reacted or DoorMoved or GlassBroken or SmokeThinned);
+                if (quiet)
+                    foreach (var shot in plan.Move!.Shots.Where(s => s.InView && s.Affordable))
+                    {
+                        var there = battle.Plan(new FireOrder(shot.Enemy, shot.Mode.Name));
+                        if (shot.Refusal is null && there.Allowed) kept++;
+                        else if (shot.Refusal is null) { broken++; _out.WriteLine($"{seed}: {me.Name} {shot}: {there.Refusal}"); }
+
+                        // He may turn and fire at where he himself last had the man, but the others can see that he has gone from there.
+                        else if (!there.Allowed || view.ContactsOf(me.Id).Single(c => c.Subject == shot.Enemy).Place != battle.Everyone[shot.Enemy].Hex) rightlyNot++;
+                        else { tooModest++; _out.WriteLine($"{seed}: {me.Name} {shot}: could after all"); }
+                        if (there.Allowed && shot.Refusal is null) Assert.Equal(shot.Chance, there.Shot!.Chance, 6);
+                    }
+
+                if (battle.Phase == Phase.Order) battle.Commit(new EndTurnOrder());
+            }
+        }
+
+        _out.WriteLine($"{kept} kept, {broken} broken, {rightlyNot} rightly not promised, {tooModest} that he had after all");
+        Assert.Equal(0, broken);
+        Assert.True(kept > 20 && rightlyNot > 2);
+        Assert.InRange(tooModest, 0, (kept + rightlyNot) / 50);
+    }
+
+    [Fact]
+    public void What_only_the_others_see_is_no_shot_until_he_has_made_him_out_himself()
+    {
+        // The long wall keeps the second of ours from seeing what the first has in plain view, until he walks to its end.
+        var battle = new Battle(Plans.Empty(60, new Wall("w", new(6, 3), new(6, 30), 3)), new[]
+        {
+            Rosters.Ours(new(0, 0), 90, initiative: 30), Rosters.Ours(new(0, 12), 90, name: "Second", initiative: 20), Rosters.Theirs(new(45, 0), 90, initiative: 1),
+        }, 1);
+        CombatTests.Until(battle, 1);
+        Assert.True(battle.View(Side.Player).ContactOn(2) is { InView: true });
+        Assert.False(battle.View(Side.Player).ContactsOf(1).Any(c => c.InView));
+
+        var plan = battle.Plan(new MoveOrder(At(battle, 1, 3), Gait.Walk));
+        var shot = Assert.Single(plan.Move!.Shots);
+        _out.WriteLine($"{shot}");
+        Assert.Equal("He will not have picked him out yet", shot.Refusal);
+        Assert.True(shot is { InView: true, FindCost: > 0, Chance: > 0 });
+        battle.Commit(plan.Order);
+        Assert.Equal("He cannot see him", battle.Plan(new FireOrder(2)).Refusal);
+    }
+
+    [Fact]
     public void The_forecast_of_a_move_is_quick_enough_to_follow_the_pointer()
     {
         var battle = new Battle(Rosters.Station, Rosters.Outpost(Rosters.Station), 3);

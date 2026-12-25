@@ -112,7 +112,9 @@ view, and a "movement" or "sound" marker below that, `Blur` metres wide. `Contac
 far as can be told, and could shoot him while he does it or where it leaves him, with about the chance of a standard shot. A door the order itself
 opens, or smoke it throws, is not reckoned with there.
 `Plan(a move).Move.Shots` has the best three shots he would have from its end, with the points left. `StoppedBy` on a shot, a threat and an exposure
-says why somebody can be seen and not hit: the energy fence stops everything, a pane only the first round. Shots and threats at somebody out of view
+says why somebody can be seen and not hit: the energy fence stops everything, a pane only the first round. A shot is promised only when `Refusal` is
+null and `Affordable` true: it counts what this soldier will have made out with his own eyes on arriving, by the sum the noticing uses, whoever else
+sees the man. If he will not have ("He will not have picked him out yet"), `FindCost` is what he would have to spend facing him first. Shots and threats at somebody out of view
 suppose him still where he was last known to be: show `RoundsOld`.
 A mind should decide from `ContactsOf(me)`, and declare what it is doing with `DeclareOrder` (free).
 

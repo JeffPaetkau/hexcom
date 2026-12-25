@@ -19,29 +19,89 @@ public sealed partial class Battle
         return plan.Allowed && Active is { } s ? plan with { Threats = ThreatsTo(s, plan) } : plan;
     }
 
-    /// <summary>The best few shots at known opponents from a hex, with so many points left for them.</summary>
-    private IReadOnlyList<ShotAfter> ShotsFrom(Soldier s, Hex hex, Stance stance, double facing, int points)
+    /// <summary>
+    /// The best few shots at known opponents he would have from the end of a way, with the points he would have left. Those he could really take
+    /// come first: what the others see is no use to him until he has made the man out with his own eyes.
+    /// </summary>
+    private IReadOnlyList<ShotAfter> ShotsAfter(Soldier s, IReadOnlyList<PathStep> steps, Stance stance)
     {
         var field = FieldOf(s.Side);
+        var (hex, facing, points) = (steps[^1].Hex, steps[^1].Facing, s.Ap - steps[^1].Tick);
+        var contacts = Contacts(s.Side).Where(c => c.Rung >= Rung.Searching).OrderBy(c => c.Subject).ToList();
+        if (contacts.All(c => field.LookAt(hex, stance, c.Place, c.Stance).Eyes < Rules.Noticing.LeastExposure)) return Array.Empty<ShotAfter>();
+
         var shots = new List<(ShotAfter Shot, double Worth)>();
-        foreach (var contact in Contacts(s.Side))
+        foreach (var (contact, find) in MadeOut(s, steps, stance, contacts))
         {
-            if (contact.Rung < Rung.Searching) continue;
             var look = field.LookAt(hex, stance, contact.Place, contact.Stance);
             if (look.Eyes < Rules.Noticing.LeastExposure) continue;
 
             var target = _everyone[contact.Subject];
-            var modes = s.Weapon.Modes.Where(m => s.Stats.Costs.Shot(m.Ap) <= points).ToList();
+            var modes = s.Weapon.Modes.Where(m => s.Stats.Costs.Shot(m.Ap) <= points - find).ToList();
             var affordable = modes.Count > 0;
             if (!affordable) modes.Add(s.Weapon.Modes.MinBy(m => m.Ap)!);
             var best = modes.Select(m => Shot(field, s, hex, stance, target, contact.Place, contact.Stance, m)).MaxBy(p => p.ExpectedDamage)!;
 
             var toward = Bearing.Of(hex, contact.Place) ?? facing;
-            shots.Add((new ShotAfter(contact.Subject, best.Mode, best.Chance, best.DownChance, affordable, s.Stats.Costs.Turn(Rules.Prices.TurnPerSixth * Bearing.Apart(facing, toward) / 60),
-                best.StoppedBy, contact.RoundsOld, WeaponRefusal(s, best.Mode)), best.ExpectedDamage));
+            var turn = s.Stats.Costs.Turn(Rules.Prices.TurnPerSixth * Bearing.Apart(facing, toward) / 60);
+            var refusal = ShotRefusal(s, best) ?? (find > 0 ? "He will not have picked him out yet" : WeaponRefusal(s, best.Mode));
+            shots.Add((new ShotAfter(contact.Subject, best.Mode, best.Chance, best.DownChance, affordable, turn, best.StoppedBy, contact.RoundsOld, refusal, find, contact.InView), best.ExpectedDamage));
         }
 
-        return shots.OrderByDescending(x => x.Worth).ThenBy(x => x.Shot.Enemy).Take(Rules.Shooting.ShotsForecast).Select(x => x.Shot).ToList();
+        return shots.OrderByDescending(x => x.Shot.Refusal is null && x.Shot.Affordable).ThenByDescending(x => x.Worth).ThenBy(x => x.Shot.Enemy)
+            .Take(Rules.Shooting.ShotsForecast).Select(x => x.Shot).ToList();
+    }
+
+    /// <summary>Why a shot cannot get there, whoever sees him.</summary>
+    private static string? ShotRefusal(Soldier s, ShotPlan shot)
+        => shot.Range > s.Weapon.Range ? "Out of range"
+            : shot.Exposure > 0 ? null
+            : shot.StoppedBy == Stopper.EnergyFence ? "The energy fence stops it" : "Something is in the way";
+
+    /// <summary>
+    /// How many points he would still have to spend on facing each of these at the end of a way before he could shoot at him: none if he will have
+    /// made him out by then. It is the sum <see cref="Look"/> does at every step, if they stay where they are.
+    /// </summary>
+    private List<(Contact Contact, int Find)> MadeOut(Soldier s, IReadOnlyList<PathStep> steps, Stance stance, IReadOnlyList<Contact> contacts)
+    {
+        var n = Rules.Noticing;
+        // Making one of them out wakes him for the rest, but only if it is certain that the man is there to be made out.
+        var awake = contacts.Select(_ => s.Alertness).ToArray();
+        var sure = contacts.Select(c => _tracks[s.Id, c.Subject].Certainty).ToArray();
+        var noticed = contacts.Select(c => _tracks[s.Id, c.Subject] is var t && (t.InView || t.Confirmed >= Round - 1 && t.Place == c.Place)).ToArray();
+
+        for (var i = 1; i < steps.Count; i++)
+            for (var k = 0; k < contacts.Count; k++)
+            {
+                var at = contacts[k].Place;
+                var attention = Attention(steps[i].Hex, steps[i].Facing, at);
+                var gain = Gain(k, steps[i].Hex, steps[i].Tick - steps[i - 1].Tick, attention);
+                if (gain <= 0.01) continue;
+                sure[k] = s.Dozing && _tracks[s.Id, contacts[k].Subject].New ? Believed(sure[k], gain, Metres(steps[i].Hex, at), attention) : sure[k] + gain;
+                noticed[k] = true;
+                var wakes = sure[k] >= n.Alerted ? Alertness.Combat : sure[k] >= n.Searching ? Alertness.Alert : sure[k] >= n.Suspicious ? Alertness.Wary : Alertness.Relaxed;
+                for (var j = 0; j < contacts.Count; j++)
+                    if (wakes > awake[j] && (j == k || contacts[k].InView)) awake[j] = wakes;
+            }
+
+        return contacts.Select((c, k) =>
+        {
+            var (hex, facing) = (steps[^1].Hex, steps[^1].Facing);
+
+            // Behind him he may turn and fire at somebody he was sure of a moment ago.
+            if (sure[k] >= n.Alerted && (noticed[k] || Attention(hex, facing, c.Place) > n.RearShare)) return (c, 0);
+            var turn = s.Stats.Costs.Turn(Rules.Prices.TurnPerSixth * Bearing.Apart(facing, Bearing.Of(hex, c.Place) ?? facing) / 60);
+            var each = Gain(k, hex, 1, 1);
+            return (c, Math.Max(Math.Max(1, turn), each <= 0 ? int.MaxValue / 2 : (int)Math.Ceiling(Math.Min(10000, (n.Alerted - sure[k]) / each))));
+        }).ToList();
+
+        double Gain(int k, Hex from, int ticks, double attention)
+        {
+            var c = contacts[k];
+            var metres = Metres(from, c.Place);
+            var gain = n.Worth(ticks, FieldOf(s.Side).Exposure(from, stance, c.Place, c.Stance), metres, attention, n.Of(c.Stance, false), awake[k], s.Stats.Perception);
+            return LooksOutOfLight(from, c.Place, metres) ? gain * n.LitRoom : gain;
+        }
     }
 
     /// <summary>Those certain of him, as far as his side can tell, who could shoot him where the order leaves him or on his way there.</summary>
