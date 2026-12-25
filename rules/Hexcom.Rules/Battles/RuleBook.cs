@@ -290,8 +290,8 @@ public sealed record ShootingRules
     /// <summary>Off the chance of each round of a burst after the first, and again for each after that: the muzzle climbs.</summary>
     public double PerFurtherRound { get; init; } = 0.12;
 
-    /// <summary>Off the chance of a man's every shot after his first in the same turn, whoever's turn it is.</summary>
-    public double PerFurtherShot { get; init; } = 0.10;
+    /// <summary>Off the chance of a man's every shot after his first in the same turn, whoever's turn it is. A grenade that hurts counts as a shot.</summary>
+    public double PerFurtherShot { get; init; } = 0.20;
 
     /// <summary>Against somebody on the move.</summary>
     public double Moving { get; init; } = 0.85;
