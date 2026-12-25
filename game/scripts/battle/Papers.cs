@@ -37,11 +37,11 @@ public static class Papers
         {
             In(site, 3, "A", "gate", "Front gate", "The gate and the tower watch it", "Up the road from block to block, three pairs of eyes, most of the garrison close by.",
                 (-19.1f, 36.2f), (-16.9f, 37.3f), (-13.5f, 39), (-5.5f, 32.5f), (4.8f, 25.7f), (6.5f, 5), (6.5f, -8.5f), (4, -9.5f), (2.5f, -12.7f), (4, -15), (3.4f, -17.3f)),
-            In(site, 1, "B", "gap", "Gap in the fence", "Between the generator and the barracks", "Kind to the patient: nobody watches it, but it opens beside the barracks. The generator is on the way.",
+            In(site, 1, "B", "gap", "Gap in the fence", "Between the generator and the barracks", "Rewards patience: nobody watches it, but it opens beside the barracks. The generator is on the way.",
                 (-38.5f, -26), (-31.4f, -12), (-30.4f, -10.7f), (-20, -11), (-7, -12), (3.5f, -14.5f), (3.4f, -17.3f)),
             In(site, 2, "C", "rear", "Rear wall", "Only the patrol goes there", "Close to the core and out of sight, but the patrol comes past and there is no cover to run back to.",
                 (-14, -33), (-6, -31), (-4, -18), (-3.5f, -13.5f), (-2.5f, -13), (3.5f, -14.5f), (3.4f, -17.3f)),
-            In(site, 1, "D", "pad", "Landing pad", "A gully, one watcher, bare concrete", "Kind to the patient: a gully as far as the pad, then one watcher and twenty metres of bare concrete.",
+            In(site, 1, "D", "pad", "Landing pad", "A gully, one watcher, bare concrete", "Rewards patience: a gully as far as the pad, then one watcher and twenty metres of bare concrete.",
                 (48.4f, -32.6f), (44.6f, -27.6f), (41.6f, -22.8f), (38.9f, -19.2f), (36, -19.6f), (33.8f, -16.2f), (34.4f, -14.2f), (32.9f, -12.9f), (24.2f, -10.9f), (16, -11), (9.5f, -14.5f), (4, -15), (3.4f, -17.3f)),
         },
         Way = way,
@@ -57,7 +57,7 @@ public static class Papers
     private static WayIn In(Site site, int grade, string mark, string id, string name, string note, string bargain, params (float X, float Z)[] route)
         => (Starts(site).Contains(id) ? new WayIn(mark, name, note, id, bargain, route.Select(p => new Vector2(p.X, p.Z)).Prepend(site.Places.First(p => p.Kind == PlaceKind.Start && p.Group == id).At.ToVector()).ToList()) : new WayIn(mark, name, note)) with
         {
-            Grade = grade, GradeWord = grade switch { 1 => "Kindest", 2 => "Hard", _ => "Hardest" },
+            Grade = grade, GradeWord = grade switch { 1 => "Easier", 2 => "In between", _ => "Hardest" },
         };
 
     private static string Rounds(int count)

@@ -66,6 +66,11 @@ public sealed class Stage
     /// <summary>In which round each of ours was last fired at, as far as we saw or felt it. How a contact was learnt does not tell: the next sight of him writes over it.</summary>
     private readonly Dictionary<int, int> _shotAt = new();
 
+    private readonly HashSet<int> _fired = new();
+
+    /// <summary>Whether he has fired or thrown something that hurts since the turn began, his own or anybody's: the next is less sure for it.</summary>
+    public bool FiredThisTurn(int own) => _fired.Contains(own);
+
     /// <summary>Whether the last to fire at him was somebody we could see.</summary>
     public bool SawShooter(int own) => _sawShooter.Contains(own);
 
@@ -163,6 +168,9 @@ public sealed class Stage
         if (e is ShotFired f && !IsOurs(f.Shooter))
             foreach (var own in new[] { f.Aimed, f.StruckSoldier ?? f.Aimed }.Distinct().Where(IsOurs)) ShotAt(own, true);
         if (e is ShotGlimpsed { StruckSoldier: { } struck } && IsOurs(struck)) ShotAt(struck, false);
+        if (e is TurnBegan) _fired.Clear();
+        if (e is ShotFired { Shooter: var by }) _fired.Add(by);
+        if (e is GrenadeThrown { Kind: GrenadeKind.Frag, Soldier: var lobbed }) _fired.Add(lobbed);
         Version++;
         switch (e)
         {
