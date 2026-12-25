@@ -40,6 +40,18 @@ public sealed partial class HostileMind : IMind
 
     // ---- the interface ----
 
+    /// <summary>
+    /// Learns the ground before the first turn: about a third of a second, best spent behind a loading screen. It happens by itself on the
+    /// first turn otherwise.
+    /// </summary>
+    public void Prepare(SideView view)
+    {
+        Wake(view);
+        foreach (var head in _heads.Values) _lay.Flood(head.Home);
+        foreach (var (_, panel) in _net.Panels) _lay.Flood(panel);
+        if (_net.Core is { } core) _lay.Flood(core);
+    }
+
     public Order Decide(SideView view, Soldier me)
     {
         Wake(view);

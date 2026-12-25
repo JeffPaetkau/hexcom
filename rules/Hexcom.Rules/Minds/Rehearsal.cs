@@ -47,6 +47,9 @@ public sealed class Rehearsal
 
     public List<string> Refused { get; } = new();
 
+    /// <summary>Hostile turns that took too long to think about.</summary>
+    public List<string> Slow { get; } = new();
+
     private RehearsalResult Play(int seed, string approach, int roundLimit)
     {
         var battle = Battle;
@@ -60,6 +63,7 @@ public sealed class Rehearsal
         var oblivious = new HashSet<string>();
         var noticed = new Dictionary<int, double>();
         var read = 0;
+        Hostile.Prepare(battle.View(Side.Hostile));
 
         while (battle.Phase != Phase.Over && battle.Round <= roundLimit && orders < 20000)
         {
@@ -81,7 +85,11 @@ public sealed class Rehearsal
                 var active = battle.Active!;
                 if (whose != (battle.Round, active.Id))
                 {
-                    if (whose.Item2 >= 0 && battle.Everyone[whose.Item2].Side == Side.Hostile) thinking.Add(turn);
+                    if (whose.Item2 >= 0 && battle.Everyone[whose.Item2].Side == Side.Hostile)
+                    {
+                        thinking.Add(turn);
+                    }
+
                     turn = 0;
                     refusedNow = 0;
                     whose = (battle.Round, active.Id);
@@ -89,7 +97,11 @@ public sealed class Rehearsal
 
                 var mind = active.Side == Side.Player ? Player : Hostile;
                 watch.Restart();
+                var traced = battle.Field.Traced;
+                var cpu = Process.GetCurrentProcess().TotalProcessorTime;
+                var collected = GC.CollectionCount(2);
                 var order = mind.Decide(battle.View(active.Side), active);
+                if (watch.ElapsedMilliseconds > 150 && active.Side == Side.Hostile) Slow.Add($"R{battle.Round} {active.Name} {Trace.Say(order)} {watch.ElapsedMilliseconds} ms, {(Process.GetCurrentProcess().TotalProcessorTime - cpu).TotalMilliseconds:0} ms of processor, {battle.Field.Traced - traced} looks, {GC.CollectionCount(2) - collected} collections");
                 turn += watch.Elapsed.TotalMilliseconds;
                 var plan = battle.Commit(order);
                 if (!plan.Allowed)
