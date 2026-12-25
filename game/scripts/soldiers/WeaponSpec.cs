@@ -1,0 +1,41 @@
+using System.Collections.Generic;
+using Godot;
+
+namespace Hexcom.Game.Soldiers;
+
+/// <summary>
+/// The points of a weapon hands and shots need. Its origin is the middle of the pistol grip, barrel along -Z, up +Y.
+/// The meshes are built to the same numbers in <c>art/characters/tactical/weapons.py</c>.
+/// </summary>
+public sealed record WeaponSpec(WeaponKind Kind, string Asset)
+{
+    /// <summary>The middle of the butt pad.</summary>
+    public Vector3 Butt { get; init; } = new(0, 0.055f, 0.235f);
+    public Vector3 Muzzle { get; init; } = new(0, 0.075f, -0.52f);
+    /// <summary>Where the left palm goes: under the fore-end, a little to the left.</summary>
+    public Vector3 ForeEnd { get; init; } = new(-0.022f, 0.030f, -0.31f);
+    /// <summary>Where the left hand goes to change the magazine or cell.</summary>
+    public Vector3 Magazine { get; init; } = new(-0.01f, -0.09f, -0.10f);
+
+    public int Burst { get; init; } = 1;
+    /// <summary>Seconds between the rounds of a burst.</summary>
+    public float Gap { get; init; } = 0.11f;
+    /// <summary>Metres back, degrees up, degrees aside for each round.</summary>
+    public Vector3 Kick { get; init; } = new(0.035f, 3.0f, 0.6f);
+    public bool Energy { get; init; }
+
+    public Transform3D GripRight => new(new Basis(Pose.Palm(new Vector3(0, 0.12f, -1), new Vector3(-1, 0, 0))), new Vector3(0.022f, 0, 0.008f));
+    public Transform3D GripLeft => new(new Basis(Pose.Palm(new Vector3(0.10f, -0.05f, -1), new Vector3(0.75f, 0.66f, 0))), ForeEnd);
+
+    private static readonly Dictionary<WeaponKind, WeaponSpec> All = new()
+    {
+        [WeaponKind.EnergyCarbine] = new(WeaponKind.EnergyCarbine, "energy_carbine") { Muzzle = new(0, 0.075f, -0.47f), ForeEnd = new(-0.024f, 0.022f, -0.29f), Kick = new(0.020f, 1.6f, 0.2f), Energy = true, Burst = 1, Magazine = new(-0.02f, 0.02f, -0.12f) },
+        [WeaponKind.Smg] = new(WeaponKind.Smg, "smg") { Butt = new(0, 0.060f, 0.205f), Muzzle = new(0, 0.075f, -0.34f), ForeEnd = new(-0.018f, 0.010f, -0.215f), Magazine = new(-0.01f, -0.10f, -0.09f), Burst = 4, Gap = 0.075f, Kick = new(0.018f, 1.5f, 0.7f) },
+        [WeaponKind.AutoRifle] = new(WeaponKind.AutoRifle, "auto_rifle") { Muzzle = new(0, 0.075f, -0.68f), ForeEnd = new(-0.030f, 0.012f, -0.32f), Magazine = new(-0.03f, -0.09f, -0.13f), Burst = 6, Gap = 0.095f, Kick = new(0.028f, 1.5f, 0.8f) },
+        [WeaponKind.MarksmanRifle] = new(WeaponKind.MarksmanRifle, "marksman_rifle") { Butt = new(0, 0.055f, 0.255f), Muzzle = new(0, 0.075f, -0.90f), ForeEnd = new(-0.022f, 0.030f, -0.33f), Magazine = new(-0.01f, -0.07f, -0.12f), Kick = new(0.060f, 5.0f, 1.0f) },
+        [WeaponKind.KineticRifle] = new(WeaponKind.KineticRifle, "kinetic_rifle") { Muzzle = new(0, 0.075f, -0.56f), Burst = 3, Gap = 0.09f, Kick = new(0.030f, 2.0f, 0.7f) },
+        [WeaponKind.EnergyRifle] = new(WeaponKind.EnergyRifle, "energy_rifle") { Muzzle = new(0, 0.080f, -0.62f), ForeEnd = new(-0.028f, 0.020f, -0.32f), Kick = new(0.022f, 1.8f, 0.2f), Energy = true, Magazine = new(-0.02f, 0.02f, -0.14f) },
+    };
+
+    public static WeaponSpec Of(WeaponKind kind) => All[kind];
+}

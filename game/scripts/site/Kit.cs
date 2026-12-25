@@ -1,0 +1,435 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace Hexcom.Game.SiteParts;
+
+/// <summary>What a surface is made of: a square of the texture arrays. The order is make_textures.py's.</summary>
+internal enum Stuff { Concrete, Paint, Steel, Dark, Tread, Grille, Cloth, Rock, Dirt, Gravel }
+
+/// <summary>How a lit surface behaves: steady, red in an alarm, a slow blink, a flicker, or only lit in an alarm.</summary>
+internal enum Lit { Steady, Strip, Blink, Flicker, AlarmOnly }
+
+/// <summary>A paint job: what is under it, its colour, and how rough, metallic and bright it is.</summary>
+internal readonly record struct Finish(Stuff Stuff, Color Tint, float Rough = 0.6f, float Metal = 0f, float Glow = 0f, Lit Lit = Lit.Steady)
+{
+    public Finish Darker(float by) => this with { Tint = new Color(Tint.R * by, Tint.G * by, Tint.B * by) };
+}
+
+/// <summary>
+/// Builds a mesh out of bevelled boxes, prisms, turned shapes and decals, all in one of two materials, so a building of a thousand parts is
+/// two draw calls. What each part is made of rides in its vertices: paint in the colour, wear in its alpha, the rest in CUSTOM0.
+/// </summary>
+/// <remarks>
+/// Every edge worth seeing gets a bevel, because a bevel catches light where a knife edge draws nothing, and the bevel's corners carry the
+/// wear mask, so paint is chipped where paint chips.
+/// </remarks>
+internal sealed class Kit
+{
+    private readonly List<Vector3> _v = new(), _n = new();
+    private readonly List<float> _t = new();
+    private readonly List<Color> _c = new();
+    private readonly List<Vector2> _uv = new(), _uv2 = new();
+    private readonly List<byte> _x = new();
+    private readonly List<int> _i = new();
+
+    private readonly List<Vector3> _dv = new(), _dn = new();
+    private readonly List<Color> _dc = new();
+    private readonly List<Vector2> _duv = new(), _duv2 = new();
+    private readonly List<int> _di = new();
+
+    private readonly Stack<Transform3D> _stack = new();
+    private Vector2 _slide;
+
+    /// <summary>Where the current part's own axes lie in the world.</summary>
+    public Transform3D Frame { get; private set; } = Transform3D.Identity;
+
+    /// <summary>The ground under the current part: dirt is splashed up from here.</summary>
+    public float Floor { get; set; }
+
+    public bool Empty => _i.Count == 0 && _di.Count == 0;
+    public int Triangles => _i.Count / 3 + _di.Count / 3;
+
+    /// <summary>Work in a part's own axes until the matching <see cref="Pop"/>.</summary>
+    public void Push(Transform3D local)
+    {
+        _stack.Push(Frame);
+        Frame *= local;
+        // Slide the textures so that two crates of a kind are not twins.
+        var o = Frame.Origin;
+        _slide = new Vector2(Mathf.PosMod(o.X * 1.37f + o.Z * 0.71f, 7f), Mathf.PosMod(o.Z * 1.13f - o.X * 0.57f + o.Y, 7f));
+    }
+
+    public void Push(Vector3 at, float turnDegrees = 0f) => Push(new Transform3D(new Basis(Vector3.Up, -Mathf.DegToRad(turnDegrees)), at));
+
+    public void Pop() => Frame = _stack.Pop();
+
+    // Faces ------------------------------------------------------------------------------------------------------------------------
+
+    private int Vertex(Vector3 p, Vector3 n, Vector3 t, Finish f, float wear)
+    {
+        var b = n.Cross(t);
+        _v.Add(Frame * p);
+        _n.Add((Frame.Basis * n).Normalized());
+        var wt = (Frame.Basis * t).Normalized();
+        _t.Add(wt.X); _t.Add(wt.Y); _t.Add(wt.Z); _t.Add(1f);
+        _c.Add(new Color(f.Tint.R, f.Tint.G, f.Tint.B, wear));
+        _uv.Add(new Vector2(p.Dot(t), -p.Dot(b)) + _slide);
+        _uv2.Add(new Vector2(_v[^1].Y - Floor, (float)f.Lit));
+        _x.Add((byte)f.Stuff);
+        _x.Add((byte)Mathf.Clamp(f.Rough * 255f, 0f, 255f));
+        _x.Add((byte)Mathf.Clamp(f.Metal * 255f, 0f, 255f));
+        _x.Add((byte)Mathf.Clamp(f.Glow * 255f / 8f, 0f, 255f));
+        return _v.Count - 1;
+    }
+
+    private static Vector3 Along(Vector3 n)
+        => Mathf.Abs(n.Y) > 0.8f ? (Vector3.Right - n * n.X).Normalized() : Vector3.Up.Cross(n).Normalized();
+
+    private void Triangle(int a, int b, int c, Vector3 outward)
+    {
+        // Godot's front faces run clockwise. Judged on the finished vertices, so mirrored frames come out right as well.
+        var turn = (_v[c] - _v[a]).Cross(_v[b] - _v[a]).Dot(Frame.Basis * outward);
+        _i.Add(a);
+        if (turn >= 0f) { _i.Add(b); _i.Add(c); }
+        else { _i.Add(c); _i.Add(b); }
+    }
+
+    /// <summary>A flat four-sided face, corners in order either way round.</summary>
+    public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 outward, Finish f, float wear = 0f)
+    {
+        var t = Along(outward);
+        int i = Vertex(a, outward, t, f, wear), j = Vertex(b, outward, t, f, wear), k = Vertex(c, outward, t, f, wear), l = Vertex(d, outward, t, f, wear);
+        Triangle(i, j, k, outward);
+        Triangle(i, k, l, outward);
+    }
+
+    public void Tri(Vector3 a, Vector3 b, Vector3 c, Vector3 outward, Finish f, float wear = 0f)
+    {
+        var t = Along(outward);
+        Triangle(Vertex(a, outward, t, f, wear), Vertex(b, outward, t, f, wear), Vertex(c, outward, t, f, wear), outward);
+    }
+
+    // Solids -----------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>A box standing on its own y = 0, bevelled. No bottom face unless asked for.</summary>
+    public void Block(Vector3 foot, Vector3 size, Finish f, float bevel = 0.03f, bool bottom = false)
+        => Box(foot + Vector3.Up * size.Y / 2f, size, f, bevel, bottom);
+
+    /// <summary>A box about its middle, bevelled on every edge.</summary>
+    public void Box(Vector3 middle, Vector3 size, Finish f, float bevel = 0.03f, bool bottom = true)
+    {
+        var h = size / 2f;
+        bevel = Mathf.Min(bevel, Mathf.Min(h.X, Mathf.Min(h.Y, h.Z)) * 0.8f);
+        if (bevel < 0.002f) bevel = 0f;
+        var k = h - Vector3.One * bevel;
+
+        for (var axis = 0; axis < 3; axis++)
+        for (var sign = -1; sign <= 1; sign += 2)
+        {
+            if (axis == 1 && sign < 0 && !bottom) continue;
+            Vector3 n = Unit(axis) * sign, u = Unit((axis + 1) % 3), w = Unit((axis + 2) % 3);
+            float hu = k[(axis + 1) % 3], hw = k[(axis + 2) % 3];
+            var c = middle + n * h[axis];
+            Quad(c - u * hu - w * hw, c + u * hu - w * hw, c + u * hu + w * hw, c - u * hu + w * hw, n, f);
+        }
+        if (bevel == 0f) return;
+
+        // Twelve edges: for each pair of axes, the four sign pairs.
+        for (var axis = 0; axis < 3; axis++)
+        for (var s = 0; s < 4; s++)
+        {
+            int i = (axis + 1) % 3, j = (axis + 2) % 3;
+            float si = (s & 1) == 0 ? 1 : -1, sj = (s & 2) == 0 ? 1 : -1;
+            if (!bottom && (i == 1 && si < 0 || j == 1 && sj < 0)) continue;
+            Vector3 ni = Unit(i) * si, nj = Unit(j) * sj, along = Unit(axis) * k[axis];
+            var p = middle + ni * h[i] + nj * k[j];
+            var q = middle + ni * k[i] + nj * h[j];
+            Quad(p - along, p + along, q + along, q - along, (ni + nj).Normalized(), f, 1f);
+        }
+
+        for (var s = 0; s < 8; s++)
+        {
+            float x = (s & 1) == 0 ? 1 : -1, y = (s & 2) == 0 ? 1 : -1, z = (s & 4) == 0 ? 1 : -1;
+            if (!bottom && y < 0) continue;
+            var n = new Vector3(x, y, z).Normalized();
+            Tri(middle + new Vector3(x * h.X, y * k.Y, z * k.Z), middle + new Vector3(x * k.X, y * h.Y, z * k.Z), middle + new Vector3(x * k.X, y * k.Y, z * h.Z), n, f, 1f);
+        }
+    }
+
+    private static Vector3 Unit(int axis) => axis == 0 ? Vector3.Right : axis == 1 ? Vector3.Up : Vector3.Back;
+
+    /// <summary>A block narrower at the top than the foot: a plinth, a hood, a turret.</summary>
+    public void Taper(Vector3 foot, Vector2 below, Vector2 above, float height, Finish f, float bevel = 0.03f, Vector2 lean = default)
+    {
+        Vector3 Low(float x, float z) => foot + new Vector3(x * below.X / 2, 0, z * below.Y / 2);
+        Vector3 High(float x, float z, float inset) => foot + new Vector3(lean.X + x * (above.X / 2 - inset), height, lean.Y + z * (above.Y / 2 - inset));
+        Vector3 Shoulder(float x, float z)
+        {
+            var t = 1f - bevel / height;
+            return foot + new Vector3(Mathf.Lerp(x * below.X / 2, lean.X + x * above.X / 2, t), height - bevel, Mathf.Lerp(z * below.Y / 2, lean.Y + z * above.Y / 2, t));
+        }
+
+        Quad(High(-1, -1, bevel), High(1, -1, bevel), High(1, 1, bevel), High(-1, 1, bevel), Vector3.Up, f);
+        (float X, float Z)[] round = { (-1, -1), (1, -1), (1, 1), (-1, 1) };
+        for (var i = 0; i < 4; i++)
+        {
+            var (ax, az) = round[i];
+            var (bx, bz) = round[(i + 1) % 4];
+            Vector3 a = Low(ax, az), b = Low(bx, bz), c = Shoulder(bx, bz), d = Shoulder(ax, az);
+            var out1 = Facing(a, b, c, new Vector3((ax + bx) / 2, 0, (az + bz) / 2));
+            Quad(a, b, c, d, out1, f);
+            Vector3 e = High(bx, bz, bevel), g = High(ax, az, bevel);
+            Quad(d, c, e, g, Facing(d, c, e, new Vector3((ax + bx) / 2, 0.6f, (az + bz) / 2)), f, 1f);
+        }
+    }
+
+    private static Vector3 Facing(Vector3 a, Vector3 b, Vector3 c, Vector3 towards)
+    {
+        var n = (b - a).Cross(c - a).Normalized();
+        return n.Dot(towards) < 0 ? -n : n;
+    }
+
+    /// <summary>
+    /// A flat outline in x and y, pushed out along z from the middle: the side view of a hull, a barrier, a buttress. Its two end faces are
+    /// bevelled; put the outline's own corners where its long edges should break.
+    /// </summary>
+    public void Prism(IReadOnlyList<Vector2> outline, float depth, Finish f, float bevel = 0.03f, Finish? sides = null)
+    {
+        var count = outline.Count;
+        var area = 0f;
+        for (var i = 0; i < count; i++) area += outline[i].Cross(outline[(i + 1) % count]);
+        var turn = area > 0 ? 1f : -1f;
+
+        var inner = new Vector2[count];
+        for (var i = 0; i < count; i++)
+        {
+            Vector2 p = outline[(i + count - 1) % count], q = outline[i], r = outline[(i + 1) % count];
+            Vector2 n1 = Normal(p, q), n2 = Normal(q, r), m = (n1 + n2).Normalized();
+            inner[i] = q - m * (bevel / Mathf.Max(0.4f, m.Dot(n1)));
+        }
+
+        Vector2 Normal(Vector2 a, Vector2 b) => new Vector2(b.Y - a.Y, a.X - b.X).Normalized() * turn;
+        static Vector3 At(Vector2 p, float z) => new(p.X, p.Y, z);
+
+        float half = depth / 2, body = half - bevel;
+        var ends = Geometry2D.TriangulatePolygon(inner);
+        for (var side = -1; side <= 1; side += 2)
+        {
+            var n = Vector3.Back * side;
+            for (var k = 0; k + 2 < ends.Length; k += 3) Tri(At(inner[ends[k]], half * side), At(inner[ends[k + 1]], half * side), At(inner[ends[k + 2]], half * side), n, f);
+            if (bevel <= 0f) continue;
+            for (var i = 0; i < count; i++)
+            {
+                var j = (i + 1) % count;
+                var m = Normal(outline[i], outline[j]);
+                Quad(At(outline[i], body * side), At(outline[j], body * side), At(inner[j], half * side), At(inner[i], half * side), (new Vector3(m.X, m.Y, 0) + n).Normalized(), f, 1f);
+            }
+        }
+        for (var i = 0; i < count; i++)
+        {
+            var j = (i + 1) % count;
+            var m = Normal(outline[i], outline[j]);
+            Quad(At(outline[i], -body), At(outline[j], -body), At(outline[j], body), At(outline[i], body), new Vector3(m.X, m.Y, 0), sides ?? f);
+        }
+    }
+
+    /// <summary>A shape turned about the y axis from pairs of radius and height, from the bottom up. Corners stay corners.</summary>
+    public void Lathe(IReadOnlyList<Vector2> profile, Finish f, int sides = 16, Vector3 at = default, float wear = 0.25f)
+    {
+        for (var k = 0; k + 1 < profile.Count; k++)
+        {
+            Vector2 p = profile[k], q = profile[k + 1];
+            if (p.DistanceTo(q) < 1e-4f) continue;
+            var m = new Vector2(q.Y - p.Y, p.X - q.X).Normalized();
+            var worn = p.DistanceTo(q) < 0.06f ? 1f : wear * 0.3f;
+            for (var s = 0; s < sides; s++)
+            {
+                float a0 = Mathf.Tau * s / sides, a1 = Mathf.Tau * (s + 1) / sides;
+                Vector3 d0 = new(Mathf.Cos(a0), 0, Mathf.Sin(a0)), d1 = new(Mathf.Cos(a1), 0, Mathf.Sin(a1));
+                Vector3 n0 = (d0 * m.X + Vector3.Up * m.Y).Normalized(), n1 = (d1 * m.X + Vector3.Up * m.Y).Normalized();
+                Vector3 t0 = new(-d0.Z, 0, d0.X), t1 = new(-d1.Z, 0, d1.X);
+                var i = Vertex(at + d0 * p.X + Vector3.Up * p.Y, n0, t0, f, worn);
+                var j = Vertex(at + d1 * p.X + Vector3.Up * p.Y, n1, t1, f, worn);
+                var l = Vertex(at + d1 * q.X + Vector3.Up * q.Y, n1, t1, f, worn);
+                var o = Vertex(at + d0 * q.X + Vector3.Up * q.Y, n0, t0, f, worn);
+                // Round the shape the texture runs by arc length, not by the flat axes a face would use.
+                float r = Mathf.Max(p.X, q.X);
+                _uv[i] = _slide + new Vector2(a0 * r, -p.Y - p.X); _uv[j] = _slide + new Vector2(a1 * r, -p.Y - p.X);
+                _uv[l] = _slide + new Vector2(a1 * r, -q.Y - q.X); _uv[o] = _slide + new Vector2(a0 * r, -q.Y - q.X);
+                var outward = (n0 + n1).Normalized();
+                if (p.X > 1e-4f) Triangle(i, j, l, outward);
+                if (q.X > 1e-4f) Triangle(i, l, o, outward);
+            }
+        }
+    }
+
+    /// <summary>A drum on end with softened rims.</summary>
+    public void Drum(Vector3 foot, float radius, float height, Finish f, int sides = 16, float bevel = 0.03f)
+        => Lathe(new Vector2[] { new(radius - bevel, 0), new(radius, bevel), new(radius, height - bevel), new(radius - bevel, height), new(0, height) }, f, sides, foot);
+
+    /// <summary>A round bar between two points.</summary>
+    public void Bar(Vector3 a, Vector3 b, float radius, Finish f, int sides = 8, bool caps = true)
+    {
+        var along = b - a;
+        var length = along.Length();
+        if (length < 1e-3f) return;
+        var y = along / length;
+        var x = (Mathf.Abs(y.Y) > 0.9f ? Vector3.Right : Vector3.Up).Cross(y).Normalized();
+        Push(new Transform3D(new Basis(x, y, x.Cross(y)), a));
+        var profile = new List<Vector2>();
+        if (caps) profile.Add(new Vector2(0, 0));
+        profile.Add(new Vector2(radius, 0));
+        profile.Add(new Vector2(radius, length));
+        if (caps) profile.Add(new Vector2(0, length));
+        Lathe(profile, f, sides, wear: 0.5f);
+        Pop();
+    }
+
+    /// <summary>A pipe through some points, its corners swept round.</summary>
+    public void Pipe(IReadOnlyList<Vector3> points, float radius, Finish f, float bend = 0.15f, int sides = 8)
+    {
+        var path = new List<Vector3> { points[0] };
+        for (var i = 1; i + 1 < points.Count; i++)
+        {
+            Vector3 p = points[i], a = (points[i - 1] - p), b = (points[i + 1] - p);
+            var cut = Mathf.Min(bend, Mathf.Min(a.Length(), b.Length()) * 0.45f);
+            Vector3 from = p + a.Normalized() * cut, to = p + b.Normalized() * cut;
+            for (var s = 0; s <= 4; s++)
+            {
+                var t = s / 4f;
+                path.Add(from.Lerp(p, t).Lerp(p.Lerp(to, t), t));
+            }
+        }
+        path.Add(points[^1]);
+
+        // Rings carried along the path without twisting.
+        var ring = new int[path.Count, sides];
+        var dir = (path[1] - path[0]).Normalized();
+        var side = (Mathf.Abs(dir.Y) > 0.9f ? Vector3.Right : Vector3.Up).Cross(dir).Normalized();
+        var run = 0f;
+        for (var i = 0; i < path.Count; i++)
+        {
+            var d = ((i + 1 < path.Count ? path[i + 1] - path[i] : Vector3.Zero) + (i > 0 ? path[i] - path[i - 1] : Vector3.Zero)).Normalized();
+            side = (side - d * side.Dot(d)).Normalized();
+            var other = d.Cross(side);
+            if (i > 0) run += path[i].DistanceTo(path[i - 1]);
+            for (var s = 0; s < sides; s++)
+            {
+                var a = Mathf.Tau * s / sides;
+                var n = side * Mathf.Cos(a) + other * Mathf.Sin(a);
+                ring[i, s] = Vertex(path[i] + n * radius, n, d, f, 0.2f);
+                _uv[^1] = _slide + new Vector2(run, a * radius);
+            }
+        }
+        for (var i = 0; i + 1 < path.Count; i++)
+        for (var s = 0; s < sides; s++)
+        {
+            int q = (s + 1) % sides;
+            var mid = Mathf.Tau * (s + 0.5f) / sides;
+            var outward = (_n[ring[i, s]] + _n[ring[i, q]]);
+            outward = Frame.Basis.Inverse() * outward;
+            Triangle(ring[i, s], ring[i, q], ring[i + 1, q], outward);
+            Triangle(ring[i, s], ring[i + 1, q], ring[i + 1, s], outward);
+        }
+    }
+
+    // Decals -----------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// A mark laid on a surface: its middle, which way it faces, which way is up on it, and its size. Tint multiplies the sheet; glow lights it.
+    /// </summary>
+    public void Decal(Rect2 cell, Vector3 middle, Vector3 outward, Vector3 up, float width, float height, Color? tint = null, float glow = 0f, float lift = 0.006f)
+    {
+        outward = outward.Normalized();
+        var right = up.Cross(outward).Normalized();
+        up = outward.Cross(right);
+        var c = middle + outward * lift;
+        Span<Vector3> p = stackalloc[]
+        {
+            c - right * width / 2 + up * height / 2, c + right * width / 2 + up * height / 2, c + right * width / 2 - up * height / 2, c - right * width / 2 - up * height / 2,
+        };
+        Span<Vector2> t = stackalloc[] { cell.Position, cell.Position + new Vector2(cell.Size.X, 0), cell.End, cell.Position + new Vector2(0, cell.Size.Y) };
+        var first = _dv.Count;
+        for (var i = 0; i < 4; i++)
+        {
+            _dv.Add(Frame * p[i]);
+            _dn.Add((Frame.Basis * outward).Normalized());
+            _dc.Add(tint ?? Colors.White);
+            _duv.Add(t[i]);
+            _duv2.Add(new Vector2(_dv[^1].Y - Floor, glow));
+        }
+        var turn = (_dv[first + 2] - _dv[first]).Cross(_dv[first + 1] - _dv[first]).Dot(_dn[first]);
+        _di.AddRange(turn >= 0 ? new[] { first, first + 1, first + 2, first, first + 2, first + 3 } : new[] { first, first + 2, first + 1, first, first + 3, first + 2 });
+    }
+
+    // Out --------------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>The mesh: solid parts first, decals second.</summary>
+    public ArrayMesh Build(Material solid, Material decals)
+    {
+        var mesh = new ArrayMesh();
+        if (_i.Count > 0)
+        {
+            var a = new Godot.Collections.Array();
+            a.Resize((int)Mesh.ArrayType.Max);
+            a[(int)Mesh.ArrayType.Vertex] = _v.ToArray();
+            a[(int)Mesh.ArrayType.Normal] = _n.ToArray();
+            a[(int)Mesh.ArrayType.Tangent] = _t.ToArray();
+            a[(int)Mesh.ArrayType.Color] = _c.ToArray();
+            a[(int)Mesh.ArrayType.TexUV] = _uv.ToArray();
+            a[(int)Mesh.ArrayType.TexUV2] = _uv2.ToArray();
+            a[(int)Mesh.ArrayType.Custom0] = _x.ToArray();
+            a[(int)Mesh.ArrayType.Index] = _i.ToArray();
+            var format = (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.Rgba8Unorm << (int)Mesh.ArrayFormat.FormatCustom0Shift);
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a, flags: format);
+            mesh.SurfaceSetMaterial(0, solid);
+        }
+        if (_di.Count > 0)
+        {
+            var a = new Godot.Collections.Array();
+            a.Resize((int)Mesh.ArrayType.Max);
+            a[(int)Mesh.ArrayType.Vertex] = _dv.ToArray();
+            a[(int)Mesh.ArrayType.Normal] = _dn.ToArray();
+            a[(int)Mesh.ArrayType.Color] = _dc.ToArray();
+            a[(int)Mesh.ArrayType.TexUV] = _duv.ToArray();
+            a[(int)Mesh.ArrayType.TexUV2] = _duv2.ToArray();
+            a[(int)Mesh.ArrayType.Index] = _di.ToArray();
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a);
+            mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, decals);
+        }
+        return mesh;
+    }
+
+    /// <summary>The mesh in a node of its own, or null if nothing was made.</summary>
+    public MeshInstance3D? Node(string name, Material solid, Material decals, uint layers = 1, bool shadows = true)
+        => Empty ? null : new MeshInstance3D
+        {
+            Name = name,
+            Mesh = Build(solid, decals),
+            Layers = layers,
+            CastShadow = shadows ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+}
+
+/// <summary>Where each mark is on site_decals.png, in shares of the sheet.</summary>
+internal static class Marks
+{
+    private static Rect2 Cell(float x, float y, float w = 1, float h = 1) => new(x / 8f + 0.001f, y / 8f + 0.001f, w / 8f - 0.002f, h / 8f - 0.002f);
+
+    public static readonly Rect2 Kestrel = Cell(0, 0, 4), Command = Cell(4, 0, 4), Barracks = Cell(0, 1, 4), Generator = Cell(4, 1, 4);
+    public static readonly Rect2 K07 = Cell(0, 2, 2), Gate = Cell(2, 2, 2), Fuel = Cell(4, 2, 2), Pad2 = Cell(6, 2, 2);
+    public static readonly Rect2 Core = Cell(6, 3, 2), Hazard = Cell(0, 4, 4), Danger = Cell(4, 4), Arrow = Cell(5, 4), Badge = Cell(6, 4, 2, 2);
+    public static readonly Rect2 Entry = Cell(0, 5, 1, 0.5f), Ears = Cell(0, 5.5f, 1, 0.5f), NoStep = Cell(1, 5, 1, 0.5f), Volts = Cell(1, 5.5f, 1, 0.5f);
+    public static readonly Rect2 Runs = Cell(0, 6, 2, 2), Oil = Cell(2, 6, 2, 2), Scorch = Cell(4, 6, 2, 2), Cracks = Cell(6, 6, 2, 2);
+
+    public static Rect2 Number(int n) => Cell(((n - 1) % 6 + 6) % 6, 3);
+    public static Rect2 Screen(int n) => Cell(2 + (n % 4 + 4) % 4, 5);
+
+    /// <summary>A length of hazard stripe that keeps its slant: as much of the strip as suits the shape.</summary>
+    public static Rect2 Stripe(float width, float height)
+    {
+        var share = Mathf.Min(1f, width / height / 4f);
+        return new Rect2(Hazard.Position, new Vector2(Hazard.Size.X * share, Hazard.Size.Y));
+    }
+}

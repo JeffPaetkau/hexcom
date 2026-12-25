@@ -1,0 +1,221 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Hexcom.Rules.Grounds;
+using Hexcom.Rules.Sites;
+
+namespace Hexcom.Rules.Battles;
+
+/// <summary>What the battle is waiting for.</summary>
+public enum Phase
+{
+    /// <summary>An order for <see cref="Battle.Active"/>.</summary>
+    Order,
+
+    /// <summary>Answers to <see cref="Battle.Window"/>.</summary>
+    Reaction,
+
+    Over,
+}
+
+/// <summary>
+/// One raid, from its first turn to its verdict. Driven from outside by orders and answers, and wholly decided by the seed and those.
+/// </summary>
+public sealed partial class Battle
+{
+    private readonly List<Soldier> _everyone = new();
+    private readonly List<BattleEvent> _log = new();
+    private readonly List<BattleEvent> _unsorted = new();
+    private readonly Random _dice;
+    private readonly SideView[] _views;
+
+    /// <summary>This round's order, those who have acted included.</summary>
+    private List<Soldier> _order = new();
+
+    public Battle(Site site, IReadOnlyList<RosterEntry> roster, int seed, RuleBook? rules = null)
+    {
+        Rules = rules ?? RuleBook.Default;
+        Site = site;
+        Seed = seed;
+        Field = new Field(site, Rules.Moving);
+        _asKnown = new[] { new Field(site, Rules.Moving), new Field(site, Rules.Moving) };
+        _dice = new Random(seed);
+        _views = new[] { new SideView(this, Side.Player), new SideView(this, Side.Hostile) };
+
+        foreach (var entry in roster)
+        {
+            var soldier = new Soldier(_everyone.Count, entry) { Waiting = entry.Relief, Bank = Rules.Turns.OpeningBank };
+            _everyone.Add(soldier);
+            if (!entry.Relief) Settle(soldier, entry.At);
+            else _reliefAt[soldier.Id] = entry.At;
+        }
+
+        _tracks = new Track[_everyone.Count, _everyone.Count];
+        for (var i = 0; i < _everyone.Count; i++)
+        for (var j = 0; j < _everyone.Count; j++)
+            if (_everyone[i].Side != _everyone[j].Side) _tracks[i, j] = new Track(i, j);
+        _damageSeen = new int[_everyone.Count];
+
+        SetUpMission();
+        BeginRound();
+        NextTurn();
+        Flush();
+    }
+
+    public Site Site { get; }
+
+    public int Seed { get; }
+
+    public RuleBook Rules { get; }
+
+    /// <summary>The ground as it is. A side plans on the ground as it knows it: <see cref="SideView.Field"/>.</summary>
+    public Field Field { get; }
+
+    public Phase Phase => _verdict != Verdict.Undecided ? Phase.Over : Window is not null ? Phase.Reaction : Phase.Order;
+
+    public int Round { get; private set; }
+
+    /// <summary>Ticks since the battle began. Every action moves it on by what it cost.</summary>
+    public int Clock { get; private set; }
+
+    /// <summary>Whose turn it is. Null only when it is over.</summary>
+    public Soldier? Active { get; private set; }
+
+    public ReactionWindow? Window { get; private set; }
+
+    /// <summary>Everybody, both sides: the truth. For the referee, the runner and tests; a screen or a mind reads a <see cref="SideView"/>.</summary>
+    public IReadOnlyList<Soldier> Everyone => _everyone;
+
+    /// <summary>Everything that has happened, in order, both sides' secrets included.</summary>
+    public IReadOnlyList<BattleEvent> Log => _log;
+
+    public SideView View(Side side) => _views[(int)side];
+
+    internal IReadOnlyList<Soldier> TurnOrder => _order;
+
+    private IEnumerable<Soldier> InPlay => _everyone.Where(s => s.InPlay);
+
+    private IEnumerable<Soldier> Opponents(Soldier of) => _everyone.Where(s => s.InPlay && s.Side != of.Side);
+
+    private IEnumerable<Soldier> Friends(Soldier of) => _everyone.Where(s => s.InPlay && s.Side == of.Side && s != of);
+
+    private Soldier? Standing(Hex hex) => _everyone.FirstOrDefault(s => s.InPlay && s.Hex == hex);
+
+    private void Settle(Soldier soldier, Point at)
+    {
+        soldier.Hex = Field.Nearest(at, h => Standing(h) is { } s && s != soldier, within: 8)
+            ?? throw new ArgumentException($"There is nowhere for {soldier.Name} to stand near {at}.");
+    }
+
+    // ---- the log ----
+
+    /// <summary>
+    /// Note something that happened. While an action runs its events are gathered and put in order of time before they are logged, because
+    /// a shot may land half way through a stride that is only known to be finished later.
+    /// </summary>
+    private void Note(BattleEvent e, Sides knownTo, int? at = null) => _unsorted.Add(e with { At = at ?? Clock, KnownTo = knownTo });
+
+    private void Flush()
+    {
+        foreach (var e in _unsorted.OrderBy(e => e.At)) _log.Add(e with { Index = _log.Count });
+        _unsorted.Clear();
+    }
+
+    /// <summary>His own side, and the other if anybody there has him in view.</summary>
+    private Sides Audience(Soldier soldier)
+        => soldier.Side.Flag() | (InViewOf(soldier.Side.Other(), soldier) ? soldier.Side.Other().Flag() : Sides.None);
+
+    // ---- rounds and turns ----
+
+    private void BeginRound()
+    {
+        Round++;
+        Note(new RoundBegan(Round), Sides.Both);
+        BringRelief();
+
+        foreach (var s in _everyone) s.Acted = false;
+        _order = InPlay.Select(s => (Soldier: s, Roll: s.Stats.Initiative + _dice.NextDouble() * Rules.Turns.Luck))
+            .OrderByDescending(x => x.Roll).ThenBy(x => x.Soldier.Id).Select(x => x.Soldier).ToList();
+    }
+
+    private void NextTurn()
+    {
+        while (true)
+        {
+            CheckVerdict();
+            if (_verdict != Verdict.Undecided)
+            {
+                Active = null;
+                return;
+            }
+
+            if (_order.FirstOrDefault(s => s.InPlay && !s.Acted) is not { } next)
+            {
+                BeginRound();
+                continue;
+            }
+
+            Active = next;
+            BeginTurn(next);
+            return;
+        }
+    }
+
+    private void BeginTurn(Soldier soldier)
+    {
+        soldier.Ap = Soldier.FullTurn;
+        soldier.Bank = 0;
+        soldier.Heat = Math.Max(0, soldier.Heat - soldier.Weapon.CoolsPerTurn);
+        if (soldier.Held is not null)
+        {
+            soldier.Held = null;
+            Note(new ArcDropped(soldier.Id), soldier.Side.Flag());
+        }
+
+        Note(new TurnBegan(soldier.Id), Audience(soldier));
+        CoolDown(soldier);
+        Report(soldier);
+    }
+
+    /// <summary>His last look round, the bank, and on to the next man.</summary>
+    private void EndTurn()
+    {
+        var soldier = Active!;
+        if (soldier.InPlay)
+        {
+            LookRound(soldier);
+            Report(soldier);
+            soldier.Bank = Rules.Turns.Banked(soldier.Ap);
+            soldier.Ap = 0;
+            Note(new TurnEnded(soldier.Id, soldier.Bank), soldier.Side.Flag());
+        }
+
+        soldier.Acted = true;
+        NextTurn();
+    }
+
+    private void CoolDown(Soldier soldier)
+    {
+        var quiet = Round - soldier.LastTrouble;
+        var before = soldier.Alertness;
+        if (before == Alertness.Combat && quiet > Rules.Noticing.CombatCools) Become(soldier, Alertness.Alert);
+        else if (soldier.Side == Side.Player) return; // on a raid nobody goes off the boil
+        else if (before == Alertness.Alert && quiet > Rules.Noticing.AlertCools) Become(soldier, Alertness.Wary);
+        else if (before == Alertness.Wary && !soldier.EverAlerted && quiet > Rules.Noticing.AlertCools) Become(soldier, Alertness.Relaxed);
+    }
+
+    private void Become(Soldier soldier, Alertness alertness)
+    {
+        if (soldier.Alertness == alertness) return;
+        Note(new AlertnessChanged(soldier.Id, soldier.Alertness, alertness), soldier.Side.Flag());
+        soldier.Alertness = alertness;
+        if (alertness >= Alertness.Alert) soldier.EverAlerted = true;
+    }
+
+    /// <summary>Trouble: he is at least this awake, and the quiet is counted from now.</summary>
+    private void Rouse(Soldier soldier, Alertness least)
+    {
+        soldier.LastTrouble = Round;
+        if (soldier.Alertness < least) Become(soldier, least);
+    }
+}

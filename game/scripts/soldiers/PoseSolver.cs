@@ -1,0 +1,250 @@
+using System;
+using Godot;
+
+namespace Hexcom.Game.Soldiers;
+
+/// <summary>Where a boot is, in the soldier's space: the sole under the ball of the foot, its turn and its tilt.</summary>
+public struct FootState
+{
+    public Vector3 Ball;
+    /// <summary>Degrees to his left.</summary>
+    public float Yaw;
+    /// <summary>Degrees: above zero the heel is up and he stands on the ball; below, the toes are up and he stands on the heel.</summary>
+    public float Pitch;
+}
+
+/// <summary>Turns a <see cref="Pose"/> and two boots into bone turns: hands reach the weapon and soles stay where they were put.</summary>
+public sealed class PoseSolver
+{
+    /// <summary>Where the butt sits, from the shoulders, in the chest's frame.</summary>
+    public static readonly Vector3 Pocket = new(0.150f, -0.010f, -0.125f);
+
+    private static readonly Vector3 SlungAt = new(-0.04f, -0.22f, 0.27f);
+
+    public readonly Basis[] Turns = new Basis[Rig.Count];
+    public readonly Vector3[] Joints = new Vector3[Rig.Count];
+
+    /// <summary>The weapon, in the soldier's space.</summary>
+    public Transform3D Gun { get; private set; } = Transform3D.Identity;
+
+    /// <summary>The chest's frame, origin between the shoulders.</summary>
+    public Transform3D ChestFrame { get; private set; } = Transform3D.Identity;
+
+    public Transform3D PalmOf(bool right)
+    {
+        int bone = right ? Rig.HandR : Rig.HandL;
+        Transform3D rest = right ? Rig.PalmR : Rig.PalmL;
+        return new Transform3D(Turns[bone] * rest.Basis, Joints[bone] + Turns[bone] * (rest.Origin - Rig.Rest[bone]));
+    }
+
+    /// <param name="aim">Unit direction the barrel must point when aiming, in the soldier's space.</param>
+    public void Solve(in Pose p, in FootState left, in FootState right, WeaponSpec weapon, Vector3 aim, Vector3 kick)
+    {
+        Basis hip = Rig.Turn(p.Hip), chest = Rig.Turn(p.Chest);
+        Quaternion hipQ = hip.GetRotationQuaternion(), chestQ = chest.GetRotationQuaternion();
+        FootState l = left, r = right;
+        Transform3D ankleL = Ankle(l), ankleR = Ankle(r);
+        if (p.Loose > 0)
+        {
+            Basis pointL = hip * Rig.Turn(p.PointL, p.FootL.Y, 0), pointR = hip * Rig.Turn(p.PointR, p.FootR.Y, 0);
+            ankleL = ankleL.InterpolateWith(new Transform3D(pointL, p.LooseL), p.Loose);
+            ankleR = ankleR.InterpolateWith(new Transform3D(pointR, p.LooseR), p.Loose);
+        }
+
+        // The hips come down until both boots can be reached; a leg is never stretched.
+        Vector3 pelvis = p.Pelvis;
+        pelvis.Y = Mathf.Min(pelvis.Y, Mathf.Min(Reachable(pelvis, hip, ankleL.Origin, false), Reachable(pelvis, hip, ankleR.Origin, true)));
+
+        Joints[Rig.Pelvis] = pelvis; Turns[Rig.Pelvis] = hip;
+        Turns[Rig.Spine] = new Basis(hipQ.Slerp(chestQ, 0.45f));
+        Turns[Rig.Chest] = chest;
+        Place(Rig.Spine); Place(Rig.Chest); Place(Rig.Neck);
+
+        Vector3 look = p.Head;
+        look.Y = p.Chest.Y + Mathf.Clamp(look.Y - p.Chest.Y, -78, 78);
+        look.X = p.Chest.X + Mathf.Clamp(look.X - p.Chest.X, -55, 45);
+        Quaternion headQ = Rig.Turn(look).GetRotationQuaternion();
+        Turns[Rig.Neck] = new Basis(chestQ.Slerp(headQ, 0.45f));
+        Turns[Rig.Head] = new Basis(headQ);
+        Place(Rig.Head);
+
+        Vector3 shoulders = Joints[Rig.Chest] + chest * (Rig.Shoulders - Rig.Rest[Rig.Chest]);
+        ChestFrame = new Transform3D(chest, shoulders);
+
+        var gun = new Transform3D(chest * new Basis(p.GunTurn), shoulders + chest * p.Gun);
+        if (p.Aiming > 0)
+        {
+            Basis barrel = LookAlong(aim);
+            gun = gun.InterpolateWith(new Transform3D(barrel, shoulders + chest * Pocket - barrel * weapon.Butt), p.Aiming);
+        }
+
+        if (p.Slung > 0)
+        {
+            var back = new Transform3D(chest * new Basis(new Vector3(0.12f, 0.35f, 0.93f).Normalized(), Mathf.DegToRad(118)) , shoulders + chest * SlungAt);
+            back.Basis = chest * Rig.Turn(0, 90, 0) * Rig.Turn(62, 0, 0);
+            gun = gun.InterpolateWith(back, p.Slung);
+        }
+
+        if (kick != Vector3.Zero)
+        {
+            // x back along the barrel, y muzzle up, z muzzle to the right
+            gun.Origin += gun.Basis.Z * kick.X;
+            gun.Basis *= new Basis(Vector3.Right, Mathf.DegToRad(kick.Y)) * new Basis(Vector3.Up, -Mathf.DegToRad(kick.Z));
+        }
+
+        Gun = gun.Orthonormalized();
+
+        Transform3D gripR = Gun * weapon.GripRight;
+        Transform3D gripL = Gun * weapon.GripLeft.Translated(p.LeftSlide);
+        var freeR = new Transform3D(chest * new Basis(p.RightTurn), shoulders + chest * p.RightHand);
+        var freeL = new Transform3D(chest * new Basis(p.LeftTurn), shoulders + chest * p.LeftHand);
+        Arm(true, freeR.InterpolateWith(gripR, Ease(p.RightOn)), chest * p.RightElbow, p.RightOpen);
+        Arm(false, freeL.InterpolateWith(gripL, Ease(p.LeftOn)), chest * p.LeftElbow, p.LeftOpen);
+
+        Leg(false, ankleL, p.KneeL, l, p.Loose);
+        Leg(true, ankleR, p.KneeR, r, p.Loose);
+    }
+
+    public void Write(Skeleton3D skeleton)
+    {
+        skeleton.SetBonePosePosition(0, Joints[0]);
+        for (int i = 0; i < Rig.Count; i++)
+        {
+            int parent = Rig.Parents[i];
+            Basis local = parent < 0 ? Turns[i] : Turns[parent].Transposed() * Turns[i];
+            skeleton.SetBonePoseRotation(i, local.Orthonormalized().GetRotationQuaternion());
+        }
+    }
+
+    public static Basis LookAlong(Vector3 direction)
+    {
+        Vector3 z = -direction.Normalized();
+        Vector3 up = Mathf.Abs(z.Y) > 0.98f ? Vector3.Forward * Mathf.Sign(z.Y) : Vector3.Up;
+        Vector3 x = up.Cross(z).Normalized();
+        return new Basis(x, z.Cross(x), z);
+    }
+
+    private static float Ease(float t) => t * t * (3 - 2 * t);
+
+    private void Place(int bone)
+    {
+        int parent = Rig.Parents[bone];
+        Joints[bone] = Joints[parent] + Turns[parent] * Rig.Offset(bone);
+    }
+
+    private static Transform3D Ankle(in FootState f)
+    {
+        Basis yaw = Rig.Turn(0, f.Yaw, 0), tilt = Rig.Turn(f.Pitch, f.Yaw, 0);
+        Vector3 pivot = f.Ball, arm;
+        if (f.Pitch >= 0)
+        {
+            arm = new Vector3(0, Rig.AnkleHeight, Rig.BallAhead);
+        }
+        else
+        {
+            pivot += yaw * new Vector3(0, 0, Rig.BallAhead + Rig.HeelBehind);
+            arm = new Vector3(0, Rig.AnkleHeight, -Rig.HeelBehind);
+        }
+
+        return new Transform3D(tilt, pivot + tilt * arm);
+    }
+
+    private static readonly float ThighLength = (Rig.Rest[Rig.ShinR] - Rig.Rest[Rig.ThighR]).Length(), ShinLength = (Rig.Rest[Rig.FootR] - Rig.Rest[Rig.ShinR]).Length();
+
+    private static float Reachable(Vector3 pelvis, Basis hip, Vector3 ankle, bool right)
+    {
+        Vector3 socket = pelvis + hip * (Rig.Rest[right ? Rig.ThighR : Rig.ThighL] - Rig.Rest[Rig.Pelvis]);
+        float reach = (ThighLength + ShinLength) * 0.992f, across = new Vector2(socket.X - ankle.X, socket.Z - ankle.Z).Length();
+        if (across >= reach) return pelvis.Y;
+        return ankle.Y + Mathf.Sqrt(reach * reach - across * across) - (socket.Y - pelvis.Y);
+    }
+
+    private void Leg(bool right, Transform3D ankle, Vector3 pole, in FootState foot, float loose)
+    {
+        int thigh = right ? Rig.ThighR : Rig.ThighL, shin = thigh + 1, sole = thigh + 2, toes = thigh + 3;
+        Place(thigh);
+        TwoBones(thigh, shin, sole, ankle.Origin, pole, Vector3.Forward);
+        Turns[sole] = ankle.Basis;
+        Turns[toes] = foot.Pitch > 0 && loose < 0.5f ? Rig.Turn(0, foot.Yaw, 0) : ankle.Basis;
+        Place(toes);
+    }
+
+    private void Arm(bool right, Transform3D palm, Vector3 pole, float open)
+    {
+        int clavicle = right ? Rig.ClavicleR : Rig.ClavicleL, upper = clavicle + 1, lower = clavicle + 2, hand = clavicle + 3, fingers = clavicle + 4;
+        Transform3D rest = right ? Rig.PalmR : Rig.PalmL;
+        Basis handTurn = palm.Basis * rest.Basis.Transposed();
+        Vector3 wrist = palm.Origin - handTurn * (rest.Origin - Rig.Rest[hand]);
+
+        // The shoulder goes with a far reach, as a man's does.
+        Turns[clavicle] = Turns[Rig.Chest];
+        Place(clavicle); Place(upper);
+        Vector3 span = wrist - Joints[upper];
+        float length = (Rig.Rest[lower] - Rig.Rest[upper]).Length() + (Rig.Rest[hand] - Rig.Rest[lower]).Length();
+        float want = Mathf.Clamp((span.Length() - length * 0.80f) / length, 0, 0.35f) + 0.10f * Mathf.Clamp((Turns[Rig.Chest].Transposed() * span).Y / length + 0.2f, 0, 1.2f);
+        Vector3 bone = Joints[upper] - Joints[clavicle];
+        Vector3 to = bone + span.Normalized() * want * length;
+        Turns[clavicle] = Between(bone, bone.Slerp2(to, Mathf.DegToRad(26))) * Turns[Rig.Chest];
+        Place(upper);
+
+        Vector3 restPole = Rig.Rest[lower] - Rig.Rest[upper];
+        TwoBones(upper, lower, hand, wrist, pole, restPole);
+
+        // Half the hand's turn about the forearm is the forearm's own.
+        Vector3 axis = (Rig.Rest[hand] - Rig.Rest[lower]).Normalized();
+        Quaternion q = (Turns[lower].Transposed() * handTurn).GetRotationQuaternion();
+        float twist = 2 * Mathf.Atan2(new Vector3(q.X, q.Y, q.Z).Dot(axis), q.W);
+        twist = Mathf.Wrap(twist, -Mathf.Pi, Mathf.Pi);
+        Turns[lower] *= new Basis(axis, twist * 0.5f);
+        Turns[hand] = handTurn;
+        Place(fingers);
+        Turns[fingers] = handTurn * new Basis(rest.Basis.Y, (right ? 1 : 1) * Mathf.DegToRad(open * 55));
+    }
+
+    /// <summary>Two bones reaching for a point, bending towards the pole. Leaves the end joint placed.</summary>
+    private void TwoBones(int upper, int lower, int end, Vector3 target, Vector3 pole, Vector3 restPole)
+    {
+        Vector3 a = Joints[upper];
+        float l1 = Rig.Offset(lower).Length(), l2 = Rig.Offset(end).Length();
+        Vector3 line = target - a;
+        float d = Mathf.Clamp(line.Length(), Mathf.Abs(l1 - l2) + 0.06f, (l1 + l2) * 0.9985f);
+        Vector3 dir = line.Normalized();
+        Vector3 bend = (pole - dir * pole.Dot(dir)).Normalized();
+        if (bend == Vector3.Zero) bend = dir.Cross(Vector3.Right).Normalized();
+        float along = (l1 * l1 + d * d - l2 * l2) / (2 * d), across = Mathf.Sqrt(Mathf.Max(0, l1 * l1 - along * along));
+        Vector3 mid = a + dir * along + bend * across, tip = a + dir * d;
+
+        Vector3 restLine = (Rig.Rest[end] - Rig.Rest[upper]).Normalized();
+        Vector3 restBend = (restPole - restLine * restPole.Dot(restLine)).Normalized();
+        Vector3 restAxis = restLine.Cross(restBend), axis = dir.Cross(bend);
+        Turns[upper] = Frame(mid - a, axis) * Frame(Rig.Offset(lower), restAxis).Transposed();
+        Turns[lower] = Frame(tip - mid, axis) * Frame(Rig.Offset(end), restAxis).Transposed();
+        Joints[lower] = mid; Joints[end] = tip;
+    }
+
+    private static Basis Frame(Vector3 along, Vector3 axis)
+    {
+        Vector3 x = along.Normalized();
+        Vector3 z = (axis - x * axis.Dot(x)).Normalized();
+        return new Basis(x, z.Cross(x), z);
+    }
+
+    public static Basis Between(Vector3 from, Vector3 to)
+    {
+        Vector3 a = from.Normalized(), b = to.Normalized(), axis = a.Cross(b);
+        float s = axis.Length();
+        return s < 1e-5f ? Basis.Identity : new Basis(axis / s, Mathf.Atan2(s, a.Dot(b)));
+    }
+}
+
+internal static class VectorMore
+{
+    /// <summary><paramref name="from"/> turned towards <paramref name="to"/> by no more than an angle.</summary>
+    public static Vector3 Slerp2(this Vector3 from, Vector3 to, float most)
+    {
+        float angle = from.AngleTo(to);
+        if (angle < 1e-4f) return from;
+        Vector3 axis = from.Cross(to).Normalized();
+        return from.Rotated(axis, Math.Min(angle, most));
+    }
+}

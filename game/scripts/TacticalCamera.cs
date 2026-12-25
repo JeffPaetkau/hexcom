@@ -67,7 +67,7 @@ public partial class TacticalCamera : Node3D
     public bool ControlsEnabled { get; set; } = true;
 
     /// <summary>The ground, for standing the focus on it and for finding what the cursor is over. Flat if null.</summary>
-    public Rules.Terrain? Terrain { get; set; }
+    public Rules.IGround? Terrain { get; set; }
 
     /// <summary>
     /// Set to look at someone rather than at the ground: the height, in metres, of what the focus is on. The camera then orbits him instead of
@@ -93,6 +93,99 @@ public partial class TacticalCamera : Node3D
     private float Nearest => SubjectHeight is null ? Closest : ClosestToSubject;
     private float Most => SubjectHeight is null ? Furthest : FurthestFromSubject;
     private float Lowest => SubjectHeight is null ? LowestPitchDegrees : LowestPitchOnSubject;
+
+    /// <summary>Whether an orbit takes the pointer and puts it back after. Off for a test with made-up events: the real pointer is somebody's.</summary>
+    public bool HoldsPointer { get; set; } = true;
+
+    /// <summary>Whether resting the cursor against the screen's edge pans.</summary>
+    public bool EdgePanning { get; set; } = true;
+
+    /// <summary>Where Home (or F) goes, on the plan. The origin if null.</summary>
+    public System.Func<Vector2>? HomePoint { get; set; }
+
+    /// <summary>The part of the plan the focus may not leave, or null for no edge to the world.</summary>
+    public Rect2? Bounds { get; set; }
+
+    /// <summary>The lens itself, for projecting things on to the screen.</summary>
+    public Camera3D Lens => _camera;
+
+    /// <summary>Added to the picture for a frame: the jolt of something going off near by.</summary>
+    public Vector3 Jolt { get; set; }
+
+    public float JoltRoll { get; set; }
+
+    /// <summary>Seconds since the player's hand last moved the camera, so nothing else moves it while they are at it.</summary>
+    public float SinceTouched { get; private set; } = 1000f;
+
+    /// <summary>Whether a glide asked for by <see cref="GlideTo"/> is still on its way.</summary>
+    public bool Gliding { get; private set; }
+
+    private const float GlideRate = 5.5f, GlideDone = 0.6f;
+
+    /// <summary>Go and look at a place of the battle's choosing: slower than the hand, and given up at once when the hand takes over.</summary>
+    /// <param name="distance">How far back to be there; null for as far as the player last chose.</param>
+    public void GlideTo(Vector2 focus, float? distance = null)
+    {
+        _focusTarget = new Vector3(focus.X, 0f, focus.Y);
+        _distanceTarget = Mathf.Clamp(distance ?? _chosenDistance, Nearest, Most);
+        Gliding = true;
+    }
+
+    private float _chosenDistance = DefaultDistance;
+
+    /// <summary>The distance the player last chose, by the wheel or by <see cref="Set"/>.</summary>
+    public float ChosenDistance => _chosenDistance;
+
+    /// <summary>
+    /// Where the camera would have to look, and from how far, for some places to come out inside a part of the screen (0 to 1 each way), at
+    /// the angle it has now. It never comes closer than the player chose.
+    /// </summary>
+    public (Vector2 Focus, float Distance) Fit(System.Collections.Generic.IReadOnlyList<Vector3> places, Rect2 part, float furthest)
+    {
+        var aspect = _camera.GetViewport().GetVisibleRect().Size.Aspect();
+        var tall = Mathf.Tan(Mathf.DegToRad(FieldOfView) / 2f);
+        var looking = new Basis(Vector3.Up, -_yawTarget) * new Basis(Vector3.Right, -_pitchTarget);
+        var middle = Vector3.Zero;
+        foreach (var place in places) middle += place / places.Count;
+
+        var focus = middle;
+        var distance = _chosenDistance;
+        for (; ; distance *= 1.12f)
+        {
+            focus = middle;
+            var fits = false;
+            for (var i = 0; i < 5; i++)
+            {
+                var from = focus + looking.Z * distance;
+                Vector2 low = new(9f, 9f), high = new(-9f, -9f);
+                foreach (var place in places)
+                {
+                    var seen = looking.Inverse() * (place - from);
+                    var depth = Mathf.Max(0.5f, -seen.Z);
+                    var at = new Vector2(0.5f + seen.X / (depth * tall * aspect * 2f), 0.5f - seen.Y / (depth * tall * 2f));
+                    low = low.Min(at);
+                    high = high.Max(at);
+                }
+                fits = low.X >= part.Position.X && low.Y >= part.Position.Y && high.X <= part.End.X && high.Y <= part.End.Y;
+
+                // Slide the focus until the middle of what is seen is in the middle of the part.
+                var off = (low + high) / 2f - part.GetCenter();
+                var across = looking.X * (off.X * distance * tall * aspect * 2f);
+                var along = new Vector3(Mathf.Sin(_yawTarget), 0f, -Mathf.Cos(_yawTarget)) * (-off.Y * distance * tall * 2f / Mathf.Sin(_pitchTarget));
+                focus += across + along;
+            }
+            if (fits || distance * 1.12f > furthest) break;
+        }
+        return (new Vector2(focus.X, focus.Z), distance);
+    }
+
+    private void Touched()
+    {
+        SinceTouched = 0f;
+        if (!Gliding) return;
+        Gliding = false;
+        _focusTarget = _focus;
+    }
 
     /// <summary>Print every mouse button that arrives, for finding out what a mouse actually sends.</summary>
     public bool TraceInput { get; set; }
@@ -121,6 +214,9 @@ public partial class TacticalCamera : Node3D
 
     public override void _Process(double delta)
     {
+        SinceTouched += (float)delta;
+        if (_dragging || _orbiting) SinceTouched = 0f;
+
         if (ControlsEnabled && !_dragging && !_orbiting)
         {
             ReadKeys((float)delta);
@@ -149,7 +245,9 @@ public partial class TacticalCamera : Node3D
     /// <summary>Back to the origin, looking north from the default height and distance.</summary>
     public void Home()
     {
-        _focusTarget = Vector3.Zero;
+        var home = HomePoint?.Invoke() ?? Vector2.Zero;
+        _focusTarget = new Vector3(home.X, 0f, home.Y);
+        if (HomePoint is not null && _distance > 0f) return;      // back to him, at the angle and distance chosen
         _yawTarget = 0f;
         _pitchTarget = Mathf.DegToRad(DefaultPitchDegrees);
         _distanceTarget = DefaultDistance;
@@ -161,7 +259,7 @@ public partial class TacticalCamera : Node3D
         if (focus is { } f) _focusTarget = new Vector3(f.X, 0f, f.Y);
         if (yawDegrees is { } y) _yawTarget = Mathf.DegToRad(y);
         if (pitchDegrees is { } p) _pitchTarget = Mathf.DegToRad(Mathf.Clamp(p, Lowest, HighestPitchDegrees));
-        if (distance is { } d) _distanceTarget = Mathf.Clamp(d, Nearest, Most);
+        if (distance is { } d) _distanceTarget = _chosenDistance = Mathf.Clamp(d, Nearest, Most);
     }
 
     /// <summary>Arrive at every target now. What a capture does instead of waiting.</summary>
@@ -177,7 +275,10 @@ public partial class TacticalCamera : Node3D
 
     /// <summary>One wheel notch in (positive) or out.</summary>
     public void Zoom(int notches)
-        => _distanceTarget = Mathf.Clamp(_distanceTarget / Mathf.Pow(ZoomStep, notches), Nearest, Most);
+    {
+        SinceTouched = 0f;
+        _distanceTarget = _chosenDistance = Mathf.Clamp(_distanceTarget / Mathf.Pow(ZoomStep, notches), Nearest, Most);
+    }
 
     private void ReadKeys(float delta)
     {
@@ -186,6 +287,7 @@ public partial class TacticalCamera : Node3D
         var move = Input.GetVector(Bindings.Left, Bindings.Right, Bindings.Back, Bindings.Forward);
         if (move != Vector2.Zero)
         {
+            Touched();
             var speed = _distanceTarget * PanRate * fast;
             _focusTarget += (Right() * move.X + Forward() * move.Y) * speed * delta;
         }
@@ -193,6 +295,7 @@ public partial class TacticalCamera : Node3D
         // Held keys turn continuously, the way the mouse does; the easing gives them their
         // start and stop.
         var turn = Input.GetAxis(Bindings.TurnLeft, Bindings.TurnRight);
+        if (turn != 0f) SinceTouched = 0f;
         if (turn != 0f) _yawTarget += turn * Mathf.DegToRad(TurnDegreesPerSecond) * fast * delta;
 
         if (Input.IsActionJustPressed(Bindings.Home)) Home();
@@ -202,7 +305,7 @@ public partial class TacticalCamera : Node3D
     private void EdgePan(float delta)
     {
         // Round one man a cursor left at the edge would only lose him.
-        if (SubjectHeight is not null || !GetWindow().HasFocus()) return;
+        if (!EdgePanning || SubjectHeight is not null || !GetWindow().HasFocus()) return;
 
         var mouse = GetViewport().GetMousePosition();
         var size = GetViewport().GetVisibleRect().Size;
@@ -215,6 +318,7 @@ public partial class TacticalCamera : Node3D
         if (mouse.Y > size.Y - EdgeMarginPixels) push.Y -= 1;
         if (push == Vector2.Zero) return;
 
+        Touched();
         _focusTarget += (Right() * push.X + Forward() * push.Y) * _distanceTarget * PanRate * delta;
     }
 
@@ -234,6 +338,7 @@ public partial class TacticalCamera : Node3D
             case MouseButton.Middle:
                 if (button.Pressed && GroundUnder(button.Position) is { } point)
                 {
+                    Touched();
                     _dragging = true;
                     _grabbed = point;
                 }
@@ -247,16 +352,18 @@ public partial class TacticalCamera : Node3D
             case MouseButton.Right:
                 if (button.Pressed)
                 {
+                    Touched();
                     // The orbit turns about the ground under the cursor, or about the focus
                     // when the cursor is on the sky.
                     _orbiting = true;
                     _orbitReturn = button.Position;
                     _pivot = GroundUnder(button.Position) ?? _focus;
-                    Input.MouseMode = Input.MouseModeEnum.Captured;
+                    if (HoldsPointer) Input.MouseMode = Input.MouseModeEnum.Captured;
                 }
                 else if (_orbiting)
                 {
                     _orbiting = false;
+                    if (!HoldsPointer) break;
                     Input.MouseMode = Input.MouseModeEnum.Visible;
                     Input.WarpMouse(_orbitReturn);
                 }
@@ -364,7 +471,14 @@ public partial class TacticalCamera : Node3D
     {
         var t = 1f - Mathf.Exp(-Smoothing * delta);
 
-        _focus = _focus.Lerp(_focusTarget, t);
+        if (Bounds is { } bounds)
+        {
+            var end = bounds.End;
+            _focusTarget = new Vector3(Mathf.Clamp(_focusTarget.X, bounds.Position.X, end.X), 0f, Mathf.Clamp(_focusTarget.Z, bounds.Position.Y, end.Y));
+        }
+
+        _focus = _focus.Lerp(_focusTarget, Gliding ? 1f - Mathf.Exp(-GlideRate * delta) : t);
+        if (Gliding && _focus.DistanceTo(_focusTarget) < GlideDone) Gliding = false;
         _yaw = Mathf.Lerp(_yaw, _yawTarget, t);
         _pitch = Mathf.Lerp(_pitch, _pitchTarget, t);
 
@@ -408,5 +522,8 @@ public partial class TacticalCamera : Node3D
 
         _camera.Position = position;
         _camera.LookAt(ground, Vector3.Up);
+        if (Jolt == Vector3.Zero && JoltRoll == 0f) return;
+        _camera.Position += _camera.Basis * Jolt;
+        _camera.RotateObjectLocal(Vector3.Back, JoltRoll);
     }
 }

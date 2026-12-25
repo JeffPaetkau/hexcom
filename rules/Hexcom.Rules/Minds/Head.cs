@@ -1,0 +1,118 @@
+using System;
+using System.Collections.Generic;
+using Hexcom.Rules.Battles;
+using Hexcom.Rules.Grounds;
+using Hexcom.Rules.Sites;
+
+namespace Hexcom.Rules.Minds;
+
+internal enum Mood
+{
+    /// <summary>Another dull night.</summary>
+    Routine,
+
+    /// <summary>Something was not right; looking at it.</summary>
+    Suspicious,
+
+    /// <summary>Somebody is out there; going to look.</summary>
+    Searching,
+
+    /// <summary>There is an enemy, and he has him.</summary>
+    Fighting,
+
+    /// <summary>It is over, or has gone quiet. His rounds again, but with his eyes open.</summary>
+    Guarding,
+}
+
+/// <summary>What one soldier has in his head from one turn to the next.</summary>
+internal sealed class Head
+{
+    public Head(int soldier, int seed)
+    {
+        Soldier = soldier;
+        Luck = new Random(unchecked(seed * 7919 + soldier * 104729 + 17));
+    }
+
+    public int Soldier { get; }
+    public Random Luck { get; }
+
+    public Mood Mood = Mood.Routine;
+    public int MoodSince;
+
+    // ---- his post or beat ----
+    public Hex Home;
+    public double HomeFacing;
+    public IReadOnlyList<Place> Route = Array.Empty<Place>();
+    public int Stop;
+    public int Pause;
+
+    // ---- this turn ----
+    public int Round = -1;
+    public int Orders;
+    public int Moves;
+    public int StartAp;
+    public bool Called;
+    public bool Pottered;
+    public bool Closed;
+    public int Frozen;
+
+    /// <summary>How far off straight he looks this turn, when he is only keeping watch.</summary>
+    public double Glance;
+    public (Order Order, Activity Activity, string Reason, string Detail)? Pending;
+    public readonly HashSet<int> Futile = new();
+
+    // ---- what he remembers ----
+    public (Activity, string)? Said;
+    public bool HadHisFright;
+
+    /// <summary>What he looked into and thought nothing of: only something more will make him look again.</summary>
+    public readonly Dictionary<int, (double Certainty, Hex Place, int Round)> Dismissed = new();
+
+    /// <summary>A fight he heard with nobody telling him anything: where from, and when.</summary>
+    public (Hex Place, double Blur, int Round)? Heard;
+
+    public (int Subject, Hex Place, double Blur, int Round)? Trail;
+    public Hex? SearchSpot;
+    public int SearchSpotSince;
+    public bool WordToMate;
+    public int Partner = -1;
+}
+
+internal enum Job
+{
+    /// <summary>Finding his boots.</summary>
+    KitUp,
+
+    /// <summary>Stay on his post and fight from it.</summary>
+    Hold,
+
+    /// <summary>Stay with the core whatever happens.</summary>
+    GuardCore,
+
+    /// <summary>Get to an alarm panel.</summary>
+    Alarm,
+
+    /// <summary>Keep them looking this way.</summary>
+    Fix,
+
+    /// <summary>Get round the side with the others, and form up.</summary>
+    Flank,
+
+    /// <summary>Go in.</summary>
+    Assault,
+
+    /// <summary>Look for them.</summary>
+    Search,
+
+    /// <summary>Watch over the one who is looking.</summary>
+    Cover,
+
+    /// <summary>Stand somewhere useful and watch.</summary>
+    Guard,
+}
+
+/// <summary>What the planner wants of one soldier.</summary>
+/// <param name="Where">Where to do it.</param>
+/// <param name="Trouble">Where the trouble is thought to be, if that is known.</param>
+/// <param name="With">The one he is doing it with, or for.</param>
+internal sealed record Errand(Job Job, Hex Where, Hex? Trouble, int? With, string Why, bool Heavy = false);

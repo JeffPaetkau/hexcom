@@ -1,0 +1,34 @@
+using System;
+using System.Linq;
+using Hexcom.Rules.Battles;
+using Side = Hexcom.Rules.Side;
+
+namespace Hexcom.Game.Play;
+
+/// <summary>Moments worth a picture. The match is played by bots without one until the moment comes, then the picture takes over from there.</summary>
+public static class Scenarios
+{
+    public const string Names = "start contact shot aiming overwatch grenade reaction firefight indoors core debrief";
+
+    /// <summary>Whether a battle has got to a scenario's moment. Null for a name that is not one.</summary>
+    public static Func<Battle, bool>? Reached(string name) => name switch
+    {
+        "start" => b => Ours(b),
+        "contact" or "overwatch" => b => Ours(b) && Sees(b),
+        "aiming" or "shot" => b => Ours(b) && Sees(b) && b.View(Side.Player).ContactsOf(b.Active!.Id).Any(c => c.InView && b.Plan(new FireOrder(c.Subject)) is { Allowed: true, Shot.Chance: > 0.3 }),
+        "grenade" => b => Ours(b) && Sees(b) && b.Active!.Grenades > 0,
+        "reaction" => b => b.Phase == Phase.Reaction && b.Window!.Asked == Side.Player,
+        "firefight" => b => Ours(b) && Sees(b) && b.Mission.Statistics.Shots >= 8,
+        "indoors" => b => Ours(b) && b.Field.BuildingAt(b.Active!.Hex)?.Id == "main",
+        "core" => b => Ours(b) && b.Mission.Core == CoreState.Carried,
+        "debrief" => b => b.Phase == Phase.Over,
+        _ => null,
+    };
+
+    /// <summary>The action to have chosen once there, or null.</summary>
+    public static string? Then(string name) => name switch { "aiming" => "fire:Standard", "overwatch" => "overwatch", "grenade" => "grenade", _ => null };
+
+    private static bool Ours(Battle b) => b.Phase == Phase.Order && b.Active is { Side: Side.Player } a && a.Ap >= 60;
+
+    private static bool Sees(Battle b) => b.View(Side.Player).ContactsOf(b.Active!.Id).Any(c => c.InView && c.Rung >= Rung.Alerted);
+}

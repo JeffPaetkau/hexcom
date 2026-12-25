@@ -1,0 +1,217 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Hexcom.Rules.Battles;
+using Hexcom.Rules.Grounds;
+using Side = Hexcom.Rules.Side;
+
+namespace Hexcom.Game.Play;
+
+/// <summary>Somebody on the picture: his figure and where the playback has him.</summary>
+public sealed class Actor
+{
+    public required int Id { get; init; }
+    public required Side Side { get; init; }
+    public required IFigure Figure { get; set; }
+
+    /// <summary>The role he is drawn as. An enemy not yet made out is drawn as an ordinary trooper.</summary>
+    public Role Role { get; set; }
+
+    public Vector3 Feet { get; set; }
+
+    /// <summary>The bearing he is turning to; <see cref="Bearing"/> follows it.</summary>
+    public float Wanted { get; set; }
+
+    public float Bearing { get; set; }
+    public bool Crouched { get; set; }
+    public bool Down { get; set; }
+
+    /// <summary>Metres a second over the screen, as the last step had it.</summary>
+    public float Pace { get; set; }
+
+    /// <summary>The frame a step last moved him, so the legs stop when no step follows.</summary>
+    public ulong MovedOn { get; set; }
+
+    public bool Aiming { get; set; }
+
+    public Showing Showing { get; set; } = Showing.Hidden;
+
+    /// <summary>A step has him in the picture whatever the contacts say, until it ends.</summary>
+    public bool Held { get; set; }
+
+    public Vector3 Chest => Feet + Vector3.Up * (Crouched ? 0.8f : 1.2f);
+}
+
+/// <summary>Everybody who is drawn. Our own always; an enemy only once he has been seen, and only as the stage says he may be.</summary>
+public sealed partial class Cast : Node3D
+{
+    private const float TurnRate = 540f, FadeSeconds = 0.35f;
+
+    private readonly Dictionary<int, Actor> _actors = new();
+    private readonly Stage _stage;
+    private readonly Footing _footing;
+    private readonly Func<Side, Role, IFigure> _make;
+    private int _lit = -1;
+
+    public Cast(Stage stage, Footing footing, Func<Side, Role, IFigure> make)
+    {
+        Name = "Cast";
+        _stage = stage;
+        _footing = footing;
+        _make = make;
+    }
+
+    public float Speed { get; set; } = 1f;
+
+    public IEnumerable<Actor> All => _actors.Values;
+
+    public Actor? Of(int id) => _actors.TryGetValue(id, out var a) ? a : null;
+
+    /// <summary>The figure for somebody, made if he has none yet.</summary>
+    public Actor Need(int id, Vector3 feet, float bearing)
+    {
+        if (_actors.TryGetValue(id, out var actor)) return actor;
+
+        var own = _stage.OwnOf(id);
+        var side = own is null ? Side.Hostile : Side.Player;
+        var role = own?.Role ?? _stage.Best(id)?.Mind.Role ?? Role.Trooper;
+        actor = new Actor { Id = id, Side = side, Role = role, Figure = _make(side, role), Feet = feet, Bearing = bearing, Wanted = bearing };
+        _actors[id] = actor;
+        AddChild(actor.Figure.Node);
+        actor.Figure.Show(Showing.Hidden, 0f);
+        actor.Figure.Drive(feet, bearing, 0f, false, 0);
+        return actor;
+    }
+
+    /// <summary>Put everybody where the stage has them and show them as it allows: after a snapshot, when nothing is being played.</summary>
+    public void Settle(bool atOnce = false)
+    {
+        foreach (var own in _stage.Own)
+        {
+            var at = _footing.At(own.Hex);
+            var actor = Need(own.Id, at, own.Facing);
+            if (!actor.Down)
+            {
+                actor.Feet = at;
+                actor.Wanted = own.Facing;
+                if (atOnce) actor.Bearing = own.Facing;
+                actor.Crouched = own.Stance == Stance.Crouching;
+            }
+            actor.Figure.CarryCore(own.CarriesCore);
+            if (own.Down && !actor.Down) Drop(actor, actor.Feet, true);
+        }
+
+        foreach (var contact in _stage.Contacts)
+        {
+            if (!Drawn(contact)) continue;
+            var at = _footing.At(contact.Place);
+            var actor = Need(contact.Subject, at, (float)(contact.Heading ?? 0));
+            if (actor.Down) continue;
+            actor.Feet = at;
+            if (contact.Heading is { } heading) actor.Wanted = (float)heading;
+            actor.Crouched = contact.Stance == Stance.Crouching;
+        }
+        Look();
+    }
+
+    /// <summary>Whether an enemy may be drawn as a figure.</summary>
+    public static bool Drawn(Contact contact) => contact.InView && contact.Rung >= Rung.Alerted;
+
+    /// <summary>How each should be drawn now. Cheap: called whenever the stage changed.</summary>
+    public void Look()
+    {
+        foreach (var actor in _actors.Values.ToList())
+        {
+            if (actor.Side == Side.Hostile) Recast(actor);
+            actor.Figure.Feel(actor.Side == Side.Player
+                ? _stage.Fighting ? Alertness.Combat : Alertness.Alert
+                : _stage.Best(actor.Id)?.Mind.Alertness ?? Alertness.Wary);
+            var how = How(actor);
+            if (how == actor.Showing) continue;
+            actor.Figure.Show(how, how == Showing.Hidden && actor.Side == Side.Player ? 0.8f : FadeSeconds / Speed);
+            actor.Showing = how;
+        }
+    }
+
+    private Showing How(Actor actor)
+    {
+        if (_stage.OwnOf(actor.Id) is { } own) return own.Left ? Showing.Hidden : Showing.Solid;
+        if (actor.Down || actor.Held) return Showing.Solid;
+        if (_stage.Best(actor.Id) is not { } best || !Drawn(best)) return Showing.Hidden;
+
+        // On the enemy's turn the player sees whatever any of ours sees; on ours it matters who.
+        if (_stage.Active is not { } active) return Showing.Solid;
+        return _stage.ContactOf(active, actor.Id) is { InView: true } ? Showing.Solid : Showing.Outline;
+    }
+
+    /// <summary>Change a stranger's figure for the right one once we know what he is.</summary>
+    private void Recast(Actor actor)
+    {
+        if (actor.Down || _stage.Best(actor.Id)?.Mind.Role is not { } role || role == actor.Role) return;
+
+        actor.Figure.Node.QueueFree();
+        actor.Role = role;
+        actor.Figure = _make(actor.Side, role);
+        AddChild(actor.Figure.Node);
+        actor.Figure.Drive(actor.Feet, actor.Bearing, 0f, actor.Crouched, 0);
+        actor.Figure.Show(actor.Showing, 0f);
+        actor.Aiming = false;
+    }
+
+    public void Drop(Actor actor, Vector3 from, bool atOnce)
+    {
+        if (actor.Down) return;
+        actor.Down = true;
+        actor.Figure.Fall(from, atOnce);
+    }
+
+    /// <summary>Light one figure under the cursor and put the last one out.</summary>
+    public void Light(int? id)
+    {
+        var next = id ?? -1;
+        if (next == _lit) return;
+        Of(_lit)?.Figure.Highlight(false);
+        Of(next)?.Figure.Highlight(true);
+        _lit = next;
+    }
+
+    public override void _Process(double delta)
+    {
+        var frame = Engine.GetProcessFrames();
+        foreach (var actor in _actors.Values)
+        {
+            actor.Figure.Speed = Speed;
+            var turn = Bearings.Difference(actor.Bearing, actor.Wanted);
+            var most = TurnRate * Speed * (float)delta;
+            actor.Bearing = Mathf.PosMod(actor.Bearing + Mathf.Clamp(turn, -most, most), 360f);
+            var moving = frame - actor.MovedOn <= 1;
+            if (actor.Down) continue;
+            actor.Figure.Drive(actor.Feet, actor.Bearing, moving ? actor.Pace : 0f, actor.Crouched, delta);
+        }
+    }
+
+    /// <summary>Whoever is drawn standing at a place on the ground.</summary>
+    public Actor? Near(Vector3 at) => _actors.Values.FirstOrDefault(a => !a.Down && a.Showing != Showing.Hidden && a.Feet.DistanceTo(at) < 0.4f);
+
+    /// <summary>Whoever is drawn under a ray, nearest first: a man is taken as an upright cylinder a little wider than he is.</summary>
+    public Actor? Under(Vector3 origin, Vector3 direction, bool standingOnly = true)
+    {
+        Actor? best = null;
+        var nearest = float.MaxValue;
+        foreach (var actor in _actors.Values)
+        {
+            if (actor.Showing == Showing.Hidden || (standingOnly && actor.Down)) continue;
+
+            var top = actor.Crouched ? 1.25f : 1.85f;
+            var low = actor.Feet + Vector3.Up * 0.35f;
+            var points = Geometry3D.GetClosestPointsBetweenSegments(origin, origin + direction * 600f, low, actor.Feet + Vector3.Up * (top - 0.25f));
+            var gap = points[0].DistanceTo(points[1]);
+            var along = origin.DistanceTo(points[0]);
+            if (gap > 0.42f || along >= nearest) continue;
+            nearest = along;
+            best = actor;
+        }
+        return best;
+    }
+}

@@ -1,0 +1,130 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Hexcom.Game.Fx;
+using Hexcom.Rules;
+using Hexcom.Rules.Battles;
+using Hexcom.Rules.Grounds;
+using Hexcom.Rules.Sites;
+using Soldier = Hexcom.Rules.Battles.Soldier;
+
+namespace Hexcom.Game.Play;
+
+/// <summary>
+/// Answers to "what if" for the soldier whose turn it is, asked of the rules once and kept until something changes: the cursor asks
+/// again every frame. Only to be asked while the referee is idle.
+/// </summary>
+public sealed class Survey
+{
+    private const float ArcReach = 26f, EyeHeight = 1.3f;
+
+    private readonly SideView _view;
+    private readonly Dictionary<Order, OrderPlan> _plans = new();
+    private readonly Dictionary<(Hex, Stance), HexReport> _reports = new();
+    private Reach? _reach;
+    private List<Barrier> _tall = new();
+    private int _tallOf = -1;
+
+    public Survey(SideView view) => _view = view;
+
+    public Soldier? Active => _view.Active;
+
+    /// <summary>The slowest answer so far, milliseconds, for the performance check.</summary>
+    public double Slowest { get; private set; }
+
+    public string SlowestWas { get; private set; } = "";
+
+    /// <summary>
+    /// Work out what will be asked first, on the referee's own thread before the player gets the order: the whole reach costs more than a frame.
+    /// </summary>
+    public void Prepare()
+    {
+        Forget();
+        _for = _view.LogLength;
+        if (Active is not { } me) return;
+        _ = Reach;
+        Report(me.Hex, me.Stance);
+        Plan(new EndTurnOrder());
+        foreach (var contact in _view.ContactsOf(me.Id))
+            if (contact.InView && contact.Rung >= Rung.Alerted)
+                foreach (var mode in me.Weapon.Modes) Plan(new FireOrder(contact.Subject, mode.Name));
+    }
+
+    private int _for = -1;
+
+    /// <summary>Forget everything unless it was worked out for how things stand now.</summary>
+    public void Refresh()
+    {
+        if (_for == _view.LogLength) return;
+        Forget();
+        _for = _view.LogLength;
+    }
+
+    /// <summary>Something happened: forget everything.</summary>
+    public void Forget()
+    {
+        _plans.Clear();
+        _reports.Clear();
+        _reach = null;
+    }
+
+    /// <summary>He goes as he stands: a crouching soldier creeps.</summary>
+    public Gait Gait => Active?.Stance == Stance.Crouching ? Gait.Crouched : Gait.Walk;
+
+    public Reach? Reach => Active is { } a ? _reach ??= Timed("reach", () => _view.Reach(a, Gait)) : null;
+
+    public OrderPlan Plan(Order order)
+        => _plans.TryGetValue(order, out var plan) ? plan : _plans[order] = Timed(order.GetType().Name, () => _view.Plan(order));
+
+    public HexReport Report(Hex hex, Stance stance)
+        => _reports.TryGetValue((hex, stance), out var report) ? report : _reports[(hex, stance)] = Timed("report", () => _view.Report(hex, stance));
+
+    private T Timed<T>(string what, Func<T> ask)
+    {
+        var start = System.Diagnostics.Stopwatch.GetTimestamp();
+        var answer = ask();
+        var took = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        if (took > Slowest) (Slowest, SlowestWas) = (took, what);
+        return answer;
+    }
+
+    /// <summary>What could still be fired out of turn with so much in the bank.</summary>
+    public static ReachBand Band(Soldier soldier, int bank)
+    {
+        var modes = soldier.Weapon.Modes;
+        var snap = modes.Min(m => soldier.Stats.Costs.Shot(m.Ap));
+        var aimed = modes.Where(m => m.Rounds == 1).Max(m => soldier.Stats.Costs.Shot(m.Ap));
+        return bank >= aimed ? ReachBand.Aimed : bank >= snap ? ReachBand.Snap : ReachBand.Spent;
+    }
+
+    /// <summary>The outline of an arc on the ground, cut off where a wall or something taller than a crouching man stands in it.</summary>
+    public IReadOnlyList<Vector2> Fan(Vector3 apex, float bearing, float degrees, float reach = ArcReach)
+    {
+        if (_tallOf != _view.Field.Version) (_tall, _tallOf) = (Tall(_view.Field.Site).ToList(), _view.Field.Version);
+        return Marks.Arc(apex, bearing, degrees, reach, _tall);
+    }
+
+    private IEnumerable<Barrier> Tall(Site site)
+    {
+        foreach (var wall in site.Walls)
+            if (wall.Foot < 0.5 && wall.Height > EyeHeight && wall.Matter is Matter.Solid or Matter.Light) yield return new Barrier(wall.A.ToVector(), wall.B.ToVector(), (float)wall.Thickness);
+        foreach (var door in site.Doors)
+            if (!_view.Field.IsOpen(door.Id)) yield return new Barrier(door.A.ToVector(), door.B.ToVector(), 0.1f);
+        foreach (var prop in site.Props)
+            if (prop.Height > EyeHeight)
+                foreach (var side in Barrier.Box(prop.Centre.ToVector(), (float)prop.Width, (float)prop.Depth, (float)prop.TurnDegrees)) yield return side;
+    }
+
+    /// <summary>What nobody walks through, for the marks on the ground to stop at.</summary>
+    public IReadOnlyList<Barrier> Barriers()
+    {
+        var site = _view.Field.Site;
+        var barriers = new List<Barrier>();
+        foreach (var wall in site.Walls)
+            if (wall.Foot < 0.5 && !(wall.Matter == Matter.Field && _view.Mission.PowerCut)) barriers.Add(new Barrier(wall.A.ToVector(), wall.B.ToVector(), (float)wall.Thickness));
+        foreach (var prop in site.Props)
+            barriers.AddRange(Barrier.Box(prop.Centre.ToVector(), (float)prop.Width, (float)prop.Depth, (float)prop.TurnDegrees));
+        return barriers;
+    }
+}

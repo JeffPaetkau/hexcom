@@ -1,0 +1,111 @@
+namespace Hexcom.Rules.Minds;
+
+/// <summary>
+/// How good and how brave the hostile side is. Every number of their behaviour that is balance is here. Distances are metres, times are rounds
+/// and worths are hit points: a score of 5 is "as good as doing five points of damage".
+/// </summary>
+public sealed record MindModel
+{
+    /// <summary>Beatable by a careful player, hard on one who runs in.</summary>
+    public static readonly MindModel Normal = new();
+
+    /// <summary>Slower to act, quicker to lose the thread, and takes cover less well.</summary>
+    public static readonly MindModel Easy = new() { Mistake = 4.5, HesitateChance = 0.45, KitRounds = 2, FlankShare = 0, SearchRounds = 3, PoorShot = 0.3 };
+
+    /// <summary>Few mistakes, and a team that uses them against you.</summary>
+    public static readonly MindModel Hard = new() { Mistake = 0.8, HesitateChance = 0.05, KitRounds = 0, Caution = 1.15, SearchRounds = 8, PoorShot = 0.12 };
+
+    // ---- before trouble ----
+
+    /// <summary>What a patrol spends of its 100 points walking: the pace of somebody with all night.</summary>
+    public int StrollAp { get; init; } = 65;
+
+    /// <summary>What anybody else spends pottering about his post.</summary>
+    public int PotterAp { get; init; } = 28;
+
+    /// <summary>How often somebody on his own post does something in a round rather than just stand there.</summary>
+    public double Restless { get; init; } = 0.6;
+
+    /// <summary>How far he turns his head from the way he should be looking, degrees either side.</summary>
+    public double HeadSwing { get; init; } = 65;
+
+    /// <summary>How far from the middle of his post he wanders.</summary>
+    public double PostRoom { get; init; } = 2.5;
+
+    /// <summary>Two people this close, with nothing going on, talk.</summary>
+    public double ChatDistance { get; init; } = 5;
+
+    // ---- suspicion and searching ----
+
+    /// <summary>Rounds he looks at a thing before he either goes over or forgets it.</summary>
+    public int LookRounds { get; init; } = 2;
+
+    /// <summary>How sure he has to be before he will leave his post to look.</summary>
+    public double GoAndLookAt { get; init; } = 42;
+
+    /// <summary>How far from his own post a guard will go to look into something.</summary>
+    public double GuardLeash { get; init; } = 16;
+
+    /// <summary>Rounds without anything before a search is given up.</summary>
+    public int SearchRounds { get; init; } = 6;
+
+    /// <summary>How fast a searcher thinks somebody who got away could be moving, metres a round.</summary>
+    public double FugitiveSpeed { get; init; } = 7;
+
+    /// <summary>The furthest from the last place anybody looks.</summary>
+    public double SearchReach { get; init; } = 28;
+
+    // ---- the alarm ----
+
+    /// <summary>How far a man will run for an alarm panel, metres of walking.</summary>
+    public double AlarmRun { get; init; } = 24;
+
+    /// <summary>Rounds the off-duty people need to find their boots.</summary>
+    public int KitRounds { get; init; } = 1;
+
+    // ---- fighting ----
+
+    /// <summary>Weight on the damage he expects to take. Higher hides more.</summary>
+    public double Caution { get; init; } = 0.7;
+
+    /// <summary>What putting somebody down is worth on top of the damage, as a share of his hit points.</summary>
+    public double DownBonus { get; init; } = 0.6;
+
+    /// <summary>A shot under this chance is a waste of a round and gives him away.</summary>
+    public double PoorShot { get; init; } = 0.17;
+
+    /// <summary>What a point held back to act out of turn is worth against one spent now.</summary>
+    public double Later { get; init; } = 0.5;
+
+    /// <summary>What each metre further from where he is meant to be costs him.</summary>
+    public double TaskPull { get; init; } = 0.55;
+
+    /// <summary>How far from his post a guard fights.</summary>
+    public double FightingLeash { get; init; } = 9;
+
+    /// <summary>Two men closer than this are one target.</summary>
+    public double Elbow { get; init; } = 2.6;
+
+    /// <summary>Below this share of his hit points he looks to get out of it.</summary>
+    public double FallBackAt { get; init; } = 0.4;
+
+    /// <summary>The distance a flanking team forms up at.</summary>
+    public double FlankDistance { get; init; } = 17;
+
+    /// <summary>The share of the mobile people sent round the side while the others hold.</summary>
+    public double FlankShare { get; init; } = 0.6;
+
+    /// <summary>Rounds the first of a team waits for the last before going in.</summary>
+    public int FormUpRounds { get; init; } = 2;
+
+    // ---- being human ----
+
+    /// <summary>How far out his judgement of a place or an action can be, in hit points either way.</summary>
+    public double Mistake { get; init; } = 2.2;
+
+    /// <summary>The chance that the first moment of a fight costs him most of a turn.</summary>
+    public double HesitateChance { get; init; } = 0.2;
+
+    /// <summary>What he has lost of that turn, points.</summary>
+    public int HesitateAp { get; init; } = 45;
+}

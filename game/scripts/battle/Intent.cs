@@ -1,0 +1,676 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Hexcom.Game.Fx;
+using Hexcom.Game.Interface;
+using Hexcom.Rules;
+using Hexcom.Rules.Battles;
+using Hexcom.Rules.Grounds;
+using Hexcom.Rules.Sites;
+using ReactionOption = Hexcom.Rules.Battles.ReactionOption;
+using Soldier = Hexcom.Rules.Battles.Soldier;
+
+namespace Hexcom.Game.Play;
+
+/// <summary>What the cursor means at the moment.</summary>
+public enum Mode { Move, Aim, Overwatch, Ambush, Grenade }
+
+/// <summary>
+/// Turns the mouse, the keys and the action bar into orders. It never changes the battle itself: an order goes to the referee, and
+/// what may be ordered comes from the rules' own plan of it.
+/// </summary>
+public sealed partial class Intent : Node
+{
+    /// <summary>A right button that comes up this soon and this near to where it went down is a click and not an orbit.</summary>
+    private const float ClickPixels = 7f;
+    private const ulong ClickMilliseconds = 350;
+
+    private static readonly double[] Arcs = { 60, 90, 120, 180 };
+
+    private readonly Referee _referee;
+    private readonly Stage _stage;
+    private readonly Survey _survey;
+    private readonly Cast _cast;
+    private readonly TacticalCamera _camera;
+    private readonly SiteView _site;
+    private readonly BattleHud _hud;
+    private readonly Field _field;
+    private readonly Footing _footing;
+
+    private float _rightMoved;
+    private ulong _rightAt, _cancelledOn;
+    private bool _rightDown;
+
+    public Intent(Referee referee, Stage stage, Survey survey, Cast cast, TacticalCamera camera, SiteView site, BattleHud hud, Footing footing)
+    {
+        Name = "Intent";
+        _referee = referee;
+        _stage = stage;
+        _survey = survey;
+        _cast = cast;
+        _camera = camera;
+        _site = site;
+        _hud = hud;
+        _field = referee.View.Field;
+        _footing = footing;
+
+        hud.ActionChosen += Choose;
+        hud.Confirmed += Confirm;
+        hud.Cancelled += Cancel;
+        hud.EndTurnPressed += EndTurn;
+        hud.NextTarget += StepTarget;
+        hud.UnitClicked += id => { if (int.TryParse(id, out var unit)) ClickUnit(unit); };
+        hud.UnitHovered += id => PointedUnit = int.TryParse(id, out var unit) ? unit : null;
+        hud.ReactionAnswered += Answer;
+        hud.ReactionPointedAt += id => { PointedReaction = id; Version++; };
+    }
+
+    /// <summary>Orders are being taken: it is our soldier's turn and nothing is still being played.</summary>
+    public bool Open { get; private set; }
+
+    /// <summary>A window is waiting for the player's answer.</summary>
+    public ReactionOffer? Offer { get; private set; }
+
+    public Mode Mode { get; private set; }
+
+    /// <summary>The action chosen on the bar, or null for the default, moving.</summary>
+    public string? Selected { get; private set; }
+
+    public int? Target { get; private set; }
+
+    public FireMode? FireMode { get; private set; }
+
+    public double Arc { get; private set; } = 90;
+
+    /// <summary>The hex under the cursor, eased on to the nearest one he can reach.</summary>
+    public Hex? Hover { get; private set; }
+
+    /// <summary>Where the cursor meets the ground.</summary>
+    public Vector3? Cursor { get; private set; }
+
+    public string? HoverDoor { get; private set; }
+
+    public Place? HoverPlace { get; private set; }
+
+    /// <summary>Somebody under the cursor on the map or on the interface.</summary>
+    public int? HoverUnit { get; private set; }
+
+    private int? PointedUnit { get; set; }
+
+    public string? PointedReaction { get; private set; }
+
+    /// <summary>A place to treat as under the cursor: for a bot and for captures.</summary>
+    public Vector3? CursorAt { get; set; }
+
+    /// <summary>The mouse is a person's. Off for a bot, whose cursor nobody should jog.</summary>
+    public bool Hands { get; set; } = true;
+
+    public int Version { get; private set; }
+
+    /// <summary>The bar, worked out afresh when the state changes.</summary>
+    public IReadOnlyList<ActionView> Actions { get; private set; } = Array.Empty<ActionView>();
+
+    private Soldier? Me => _survey.Active;
+
+    // ---- opening and shutting ----
+
+    public void Reopen()
+    {
+        _survey.Refresh();
+        Offer = null;
+        PointedReaction = null;
+        Open = Me is not null;
+        SetMode(Mode.Move, null);
+        Relist();
+    }
+
+    /// <summary>Where on the mover's own clock the question was put.</summary>
+    public int OfferedAt { get; private set; }
+
+    public void Ask(ReactionOffer offer, int tick)
+    {
+        OfferedAt = tick;
+        Offer = offer;
+        PointedReaction = null;
+        Version++;
+    }
+
+    public void Shut()
+    {
+        if (!Open && Offer is null) return;
+        Open = false;
+        Offer = null;
+        Mode = Mode.Move;
+        Selected = null;
+        Target = null;
+        Version++;
+    }
+
+    private void SetMode(Mode mode, string? selected)
+    {
+        Mode = mode;
+        Selected = selected;
+        if (mode != Mode.Aim) (Target, FireMode) = (null, null);
+        Version++;
+    }
+
+    // ---- orders ----
+
+    public bool Give(Order order)
+    {
+        if (!Open || _referee.Busy) return false;
+        var plan = _survey.Plan(order);
+        if (!plan.Allowed)
+        {
+            Refuse(plan.Refusal!);
+            return false;
+        }
+        Sound.Instance?.Play(Cue.Confirm);
+        Shut();
+        _referee.Submit(order);
+        return true;
+    }
+
+    private void Refuse(string why)
+    {
+        Sound.Instance?.Play(Cue.Refuse);
+        var at = Cursor ?? (Me is { } me ? _footing.At(me.Hex) : Vector3.Zero);
+        _hud.Pop(at + Vector3.Up * 0.5f, why.Length > 0 ? char.ToUpperInvariant(why[0]) + why[1..] : why, PopKind.Note);
+    }
+
+    public void EndTurn() => Give(new EndTurnOrder());
+
+    private void Answer(string? id)
+    {
+        if (Offer is not { } offer || _referee.Busy) return;
+        var answer = id is not null && int.TryParse(id, out var i) && i >= 0 && i < offer.Options.Count
+            ? offer.Options[i]
+            : offer.Options.FirstOrDefault(o => o.Action == ReactionAction.Hold) ?? offer.Suggested;
+        AnswerWith(answer);
+    }
+
+    public void AnswerWith(ReactionOption answer)
+    {
+        if (Offer is not { } offer) return;
+        Shut();
+        _referee.Answer(offer.Reactor, answer);
+    }
+
+    // ---- the bar ----
+
+    /// <summary>Whom he could shoot at, best chance first.</summary>
+    public IReadOnlyList<int> Targets()
+    {
+        if (Me is not { } me) return Array.Empty<int>();
+        var mode = FireMode ?? Usual(me);
+        return _stage.Contacts
+            .Where(c => _stage.ContactOf(me.Id, c.Subject) is { InView: true, Rung: >= Rung.Alerted })
+            .Select(c => (c.Subject, Chance: _survey.Plan(new FireOrder(c.Subject, mode.Name)).Shot?.Chance ?? 0))
+            .OrderByDescending(t => t.Chance)
+            .Select(t => t.Subject)
+            .ToList();
+    }
+
+    private static FireMode Usual(Soldier me) => me.Weapon.Mode("Standard") ?? me.Weapon.Modes[0];
+
+    public void Choose(string id)
+    {
+        if (!Open || Me is not { } me) return;
+        if (Actions.FirstOrDefault(a => a.Id == id) is not { } action) return;
+        // A shot that cannot be taken still opens the panel, which says why, so long as there is somebody to aim at.
+        var kind = id.Split(':')[0];
+        if (action.Refusal is { } refusal && (kind != "fire" || Targets().Count == 0))
+        {
+            Refuse(refusal);
+            return;
+        }
+
+        Sound.Instance?.Play(Cue.Select);
+        if (kind == "fire")
+        {
+            // Choosing the mode already chosen backs out of it.
+            if (Selected == id)
+            {
+                Cancel();
+                return;
+            }
+            FireMode = me.Weapon.Mode(id[5..]);
+            var targets = Targets();
+            var keep = Target is { } t && targets.Contains(t) ? Target : targets.Cast<int?>().FirstOrDefault();
+            Mode = Mode.Aim;
+            Selected = id;
+            Aim(keep);
+            return;
+        }
+
+        switch (kind)
+        {
+            case "overwatch" or "ambush":
+                var mode = kind == "overwatch" ? Mode.Overwatch : Mode.Ambush;
+                if (Mode == mode) Arc = Arcs[(Array.IndexOf(Arcs, Arc) + 1) % Arcs.Length];
+                SetMode(mode, id);
+                break;
+            case "grenade":
+                if (Mode == Mode.Grenade) Cancel();
+                else SetMode(Mode.Grenade, id);
+                break;
+            case "stance":
+                Give(new StanceOrder(me.Stance == Stance.Standing ? Stance.Crouching : Stance.Standing));
+                break;
+            case "ready":
+                Give(new ReadyWeaponOrder());
+                break;
+            case "use":
+                Give(new UseOrder());
+                break;
+            case "leave":
+                Give(new LeaveOrder());
+                break;
+            case "door":
+                Give(new DoorOrder(id[5..]));
+                break;
+            case "call":
+                Give(new CallOrder());
+                break;
+            case "spring":
+                if (Targets() is { Count: > 0 } prey) Give(new SpringAmbushOrder(prey[0]));
+                break;
+        }
+    }
+
+    /// <summary>Line up on somebody, with the camera on him.</summary>
+    public void Aim(int? target)
+    {
+        Target = target;
+        Version++;
+        Relist();
+        if (target is { } id && _cast.Of(id) is { } actor) Aimed?.Invoke(actor);
+    }
+
+    public event Action<Actor>? Aimed;
+
+    private void StepTarget(int by)
+    {
+        if (!Open) return;
+        var targets = Targets();
+        if (targets.Count == 0)
+        {
+            Refuse("nobody in his view to aim at");
+            return;
+        }
+        if (Mode != Mode.Aim)
+        {
+            Choose($"fire:{Usual(Me!).Name}");
+            return;
+        }
+        var at = Target is { } t ? targets.ToList().IndexOf(t) : -1;
+        Aim(targets[(at + by + targets.Count) % targets.Count]);
+    }
+
+    public void Confirm()
+    {
+        if (!Open || Me is not { } me) return;
+        switch (Mode)
+        {
+            case Mode.Aim when Target is { } target && FireMode is { } mode:
+                Give(new FireOrder(target, mode.Name));
+                break;
+            case Mode.Overwatch:
+                Give(new OverwatchOrder(ArcBearing(me), Arc));
+                break;
+            case Mode.Ambush:
+                Give(new ArmAmbushOrder(ArcBearing(me), Arc));
+                break;
+            case Mode.Grenade when Cursor is { } at:
+                Give(new ThrowOrder(Hex.At(at.X, at.Z)));
+                break;
+        }
+    }
+
+    public double ArcBearing(Soldier me)
+    {
+        var from = _footing.At(me.Hex);
+        return Cursor is { } at ? Math.Round(Bearings.From(from, at, (float)me.Facing)) : me.Facing;
+    }
+
+    public void Cancel()
+    {
+        _cancelledOn = Engine.GetProcessFrames();
+        if (!Open || Mode == Mode.Move) return;
+        SetMode(Mode.Move, null);
+        Relist();
+    }
+
+    private void Relist()
+    {
+        Actions = Me is { } me && Open ? List(me).Take(9).ToList() : Array.Empty<ActionView>();
+        Version++;
+    }
+
+    private IEnumerable<ActionView> List(Soldier me)
+    {
+        var targets = Targets();
+        var best = Target ?? targets.Cast<int?>().FirstOrDefault();
+        foreach (var mode in me.Weapon.Modes)
+        {
+            var plan = best is { } t ? _survey.Plan(new FireOrder(t, mode.Name)) : null;
+            yield return new ActionView
+            {
+                Id = $"fire:{mode.Name}",
+                Kind = mode.Rounds > 1 ? ActionKind.Burst : mode.Name switch { "Snap" => ActionKind.SnapShot, "Aimed" => ActionKind.AimedShot, _ => ActionKind.StandardShot },
+                Name = mode.Rounds > 1 ? "Burst" : $"{mode.Name} shot",
+                Cost = plan?.Cost ?? me.Stats.Costs.Shot(mode.Ap),
+                Chance = plan is { Allowed: true, Shot: { } shot } ? (float)shot.Chance : null,
+                Refusal = plan is null ? Unloaded(me) ?? "Nobody in his view to shoot at" : plan.Refusal,
+                Detail = mode.Rounds > 1 ? $"{mode.Rounds} rounds, each less sure." : mode.Name switch
+                {
+                    "Snap" => "Quick and wild.", "Aimed" => "Slow and sure.", _ => "The ordinary shot.",
+                },
+                Badge = mode.Rounds > 1 ? $"x{mode.Rounds}" : null,
+            };
+        }
+
+        yield return new ActionView
+        {
+            Id = "overwatch", Kind = ActionKind.Overwatch, Name = "Overwatch", Cost = null, Refusal = _survey.Plan(new OverwatchOrder(me.Facing, Arc)).Refusal,
+            Detail = "End the turn covering an arc: whoever moves in it can be shot on the spot. Press again for a wider or narrower arc.",
+            Badge = Mode == Mode.Overwatch ? $"{Arc:0}°" : null,
+        };
+
+        var lying = _stage.Own.Any(o => o.Held is { Ambush: true } && o.InPlay);
+        if (lying && targets.Count > 0)
+            yield return new ActionView
+            {
+                Id = "spring", Kind = ActionKind.Ambush, Name = "Spring ambush", Refusal = _survey.Plan(new SpringAmbushOrder(targets[0])).Refusal,
+                Detail = "Give the signal: everybody lying in wait who can see him fires at once.",
+            };
+        else
+            yield return new ActionView
+            {
+                Id = "ambush", Kind = ActionKind.Ambush, Name = "Ambush", Refusal = _survey.Plan(new ArmAmbushOrder(me.Facing, Arc)).Refusal,
+                Detail = "End the turn lying in wait: nobody fires until one of you gives the signal or somebody walks into an arc.",
+                Badge = Mode == Mode.Ambush ? $"{Arc:0}°" : null,
+            };
+
+        if (Handy(me) is { } handy) yield return handy;
+
+        if (me.Grenades > 0)
+            yield return new ActionView
+            {
+                Id = "grenade", Kind = ActionKind.Grenade, Name = "Grenade", Badge = me.Grenades.ToString(), Cost = _survey.Plan(new ThrowOrder(me.Hex)).Cost,
+                Detail = "Throw a grenade: everybody near where it lands is hurt, behind cover or not.",
+            };
+
+        var ready = _survey.Plan(new ReadyWeaponOrder());
+        var kinetic = me.Weapon.Family == Rules.Battles.WeaponFamily.Kinetic;
+        yield return new ActionView
+        {
+            Id = "ready", Kind = kinetic ? ActionKind.Reload : ActionKind.Cool, Name = kinetic ? "Reload" : "Vent heat", Cost = ready.Allowed ? ready.Cost : null, Refusal = ready.Refusal,
+            Detail = kinetic ? "Change the magazine." : "Let the cell cool so it does not lock.",
+        };
+
+        var stance = _survey.Plan(new StanceOrder(me.Stance == Stance.Standing ? Stance.Crouching : Stance.Standing));
+        yield return new ActionView
+        {
+            Id = "stance", Kind = me.Stance == Stance.Standing ? ActionKind.Crouch : ActionKind.Stand, Name = me.Stance == Stance.Standing ? "Crouch" : "Stand",
+            Cost = stance.Cost, Refusal = stance.Refusal,
+            Detail = me.Stance == Stance.Standing ? "Lower, quieter and harder to hit; slower to move." : "Quicker to move, and easier to see.",
+        };
+
+        var call = _survey.Plan(new CallOrder());
+        if (call.Allowed)
+            yield return new ActionView { Id = "call", Kind = ActionKind.CallIn, Name = "Radio", Cost = call.Cost, Detail = "Tell the others where everybody he knows of is." };
+    }
+
+    private static string? Unloaded(Soldier me)
+        => me.Weapon.Magazine > 0 && me.Loaded == 0 ? "The magazine is empty" : null;
+
+    /// <summary>The thing within reach, if there is one: the way out, the core, a panel, a door.</summary>
+    private ActionView? Handy(Soldier me)
+    {
+        var leave = _survey.Plan(new LeaveOrder());
+        if (leave.Allowed) return new ActionView { Id = "leave", Kind = ActionKind.Leave, Name = "Leave", Cost = leave.Cost, Detail = me.CarriesCore ? "Get out with the core." : "Get out. He does not come back." };
+
+        var use = _survey.Plan(new UseOrder());
+        if (use.Allowed)
+        {
+            var here = _footing.At(me.Hex);
+            var core = _stage.Mission is { Core: CoreState.InPlace or CoreState.Dropped, CoreAt: { } at } && at.DistanceTo(me.Hex) <= 2;
+            var power = !core && _site.Site.Places.Where(p => p.Kind is PlaceKind.Power or PlaceKind.Alarm)
+                .OrderBy(p => p.At.ToVector().DistanceTo(new Vector2(here.X, here.Z))).FirstOrDefault() is { Kind: PlaceKind.Power };
+            return new ActionView
+            {
+                Id = "use", Kind = core ? ActionKind.TakeCore : ActionKind.Use, Name = core ? "Take the core" : power ? "Cut the power" : "Cut the alarm", Cost = use.Cost,
+                Detail = core ? "What we came for." : power ? "Lamps, energy fence and alarm all go out, for good." : "Silence the siren. The relief may already be on its way.",
+            };
+        }
+
+        var from = _field.Stand(me.Hex).Plan;
+        foreach (var door in _site.Site.Doors.Where(d => _field.ToDoor(d.Id, from) < 1.8).OrderBy(d => _field.ToDoor(d.Id, from)))
+        {
+            var plan = _survey.Plan(new DoorOrder(door.Id));
+            if (!plan.Allowed) continue;
+            var open = _field.IsOpen(door.Id);
+            var locked = _field.IsLocked(door.Id);
+            return new ActionView { Id = $"door:{door.Id}", Kind = ActionKind.Door, Name = open ? "Shut door" : locked ? "Kick door in" : "Open door", Cost = plan.Cost, Detail = plan.Warning };
+        }
+        return null;
+    }
+
+    // ---- the cursor ----
+
+    public override void _Process(double delta)
+    {
+        Point();
+        _cast.Light(HoverUnit);
+        _site.HoverDoor(Open && Mode == Mode.Move ? HoverDoor : null);
+        _site.HoverPlace(Open && Mode == Mode.Move ? HoverPlace?.Id : null);
+    }
+
+    private void Point()
+    {
+        var before = (Hover, HoverUnit, HoverDoor, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor);
+        Hover = null;
+        HoverUnit = null;
+        HoverDoor = null;
+        HoverPlace = null;
+
+        if (CursorAt is { } given)
+        {
+            Cursor = given;
+            HoverUnit = _cast.Near(given)?.Id;
+            Settle(given);
+        }
+        else if (Hands && !_camera.Dragging && !_hud.CursorOnInterface && !_hud.PageOpen)
+        {
+            var mouse = _mouse;
+            var origin = _camera.Lens.ProjectRayOrigin(mouse);
+            var direction = _camera.Lens.ProjectRayNormal(mouse);
+            Cursor = OnDeck(origin, direction) ?? _camera.GroundUnder(mouse);
+            HoverUnit = _cast.Under(origin, direction)?.Id;
+            if (Cursor is { } at)
+            {
+                HoverDoor = DoorUnder(origin, direction, origin.DistanceTo(at) + 0.5f);
+                Settle(at);
+            }
+        }
+        else Cursor = null;
+
+        if (PointedUnit is { } pointed) HoverUnit = pointed;
+        if (before != (Hover, HoverUnit, HoverDoor, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor)) Version++;
+    }
+
+    /// <summary>The hex meant: the one under the cursor, or the nearest he can reach when that one is a crate or a wall.</summary>
+    private void Settle(Vector3 at)
+    {
+        var hex = Hex.At(at.X, at.Z);
+        foreach (var place in _site.Site.Places)
+            if (place.Kind is PlaceKind.Objective or PlaceKind.Alarm or PlaceKind.Power && new Vector2(at.X, at.Z).DistanceTo(place.At.ToVector()) < 1.1f) HoverPlace = place;
+
+        Hover = hex;
+        if (!Open || _referee.Busy || _survey.Reach is not { } reach || reach.Contains(hex) || (Me is { } me && me.Hex == hex)) return;
+        var nearest = 0.95f;
+        for (var d = 0; d < 6; d++)
+        {
+            var next = hex.Neighbour(d);
+            if (!reach.Contains(next)) continue;
+            var (x, z) = next.Centre;
+            var away = new Vector2(at.X - (float)x, at.Z - (float)z).Length();
+            if (away >= nearest) continue;
+            nearest = away;
+            Hover = next;
+        }
+    }
+
+    private Vector3? OnDeck(Vector3 origin, Vector3 direction)
+    {
+        foreach (var deck in _site.Site.Decks)
+        {
+            var height = _site.GroundAt((float)deck.Centre.X, (float)deck.Centre.Z) + (float)deck.Height;
+            if (direction.Y >= -1e-4f || origin.Y <= height) continue;
+            var at = origin + direction * ((height - origin.Y) / direction.Y);
+            var (along, across) = Plan.ToLocal(deck.Centre, deck.TurnDegrees, new Rules.Sites.Point(at.X, at.Z));
+            if (Math.Abs(along) <= deck.Width / 2 && Math.Abs(across) <= deck.Depth / 2) return at;
+        }
+        return null;
+    }
+
+    private string? DoorUnder(Vector3 origin, Vector3 direction, float limit)
+    {
+        string? found = null;
+        foreach (var door in _site.Site.Doors)
+        {
+            var a = door.A.ToVector();
+            var b = door.B.ToVector();
+            var ground = _site.GroundAt((a.X + b.X) / 2f, (a.Y + b.Y) / 2f);
+            var foot = new Vector3(a.X, ground, a.Y);
+            var other = new Vector3(b.X, ground, b.Y);
+            var up = Vector3.Up * (float)door.Height;
+            var hit = Geometry3D.RayIntersectsTriangle(origin, direction, foot, other, other + up);
+            if (hit.VariantType != Variant.Type.Vector3) hit = Geometry3D.RayIntersectsTriangle(origin, direction, foot, other + up, foot + up);
+            if (hit.VariantType != Variant.Type.Vector3) continue;
+            var away = origin.DistanceTo(hit.AsVector3());
+            if (away >= limit) continue;
+            limit = away;
+            found = door.Id;
+        }
+        return found;
+    }
+
+    // ---- the buttons ----
+
+    // Kept from the events rather than asked of the system, so that made-up events work the same as a hand.
+    private Vector2 _mouse = new(-1f, -1f);
+
+    public override void _Input(InputEvent @event)
+    {
+        if (@event is InputEventMouse mouse) _mouse = mouse.Position;
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (!Hands) return;
+        switch (@event)
+        {
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }:
+                Click();
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }:
+                _rightDown = true;
+                _rightMoved = 0f;
+                _rightAt = Time.GetTicksMsec();
+                _rightOn = Cursor;
+                break;
+            case InputEventMouseMotion motion when _rightDown:
+                _rightMoved += motion.Relative.Length();
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: false } when _rightDown:
+                _rightDown = false;
+                if (_rightMoved <= ClickPixels && Time.GetTicksMsec() - _rightAt <= ClickMilliseconds) RightClick();
+                break;
+        }
+    }
+
+    private Vector3? _rightOn;
+
+    private void RightClick()
+    {
+        if (!Open || Me is not { } me) return;
+        if (Mode != Mode.Move)
+        {
+            Cancel();
+            return;
+        }
+        // The interface hears the same click and may have backed out of something with it already.
+        if (Engine.GetProcessFrames() - _cancelledOn <= 1 || _rightOn is not { } at) return;
+        var bearing = Bearings.From(_footing.At(me.Hex), at, (float)me.Facing);
+        if (Math.Abs(Bearings.Difference((float)me.Facing, bearing)) < 8f) return;
+        Give(new TurnOrder(Math.Round(bearing)));
+    }
+
+    private void ClickUnit(int id)
+    {
+        if (_stage.IsOurs(id))
+        {
+            if (_cast.Of(id) is { } friend) _camera.GlideTo(new Vector2(friend.Feet.X, friend.Feet.Z));
+            return;
+        }
+        if (!Open)
+            return;
+        if (Targets().Contains(id)) ClickEnemy(id);
+        else if (_cast.Of(id) is { Showing: not Showing.Hidden } enemy)
+        {
+            _camera.GlideTo(new Vector2(enemy.Feet.X, enemy.Feet.Z));
+            Refuse("only a squadmate sees him");
+        }
+    }
+
+    private void ClickEnemy(int id)
+    {
+        if (Mode == Mode.Aim && Target == id) Confirm();
+        else if (Mode == Mode.Aim) Aim(id);
+        else
+        {
+            FireMode = Usual(Me!);
+            Mode = Mode.Aim;
+            Selected = $"fire:{FireMode.Name}";
+            Sound.Instance?.Play(Cue.Select);
+            Aim(id);
+        }
+    }
+
+    public void Click()
+    {
+        if (!Open || Me is not { } me) return;
+
+        if (Mode is Mode.Overwatch or Mode.Ambush or Mode.Grenade)
+        {
+            Confirm();
+            return;
+        }
+
+        if (HoverUnit is { } unit && !_stage.IsOurs(unit))
+        {
+            ClickUnit(unit);
+            return;
+        }
+
+        // A click on the ground while aiming is more likely a slip than an order to run out into it.
+        if (Mode == Mode.Aim) return;
+
+        if (HoverPlace is { } place && _survey.Plan(new UseOrder(place.Id)).Allowed)
+        {
+            Give(new UseOrder(place.Id));
+            return;
+        }
+
+        if (HoverDoor is { } door && _survey.Plan(new DoorOrder(door)).Allowed && Actions.Any(a => a.Id == $"door:{door}"))
+        {
+            Give(new DoorOrder(door));
+            return;
+        }
+
+        if (Hover is { } hex && hex != me.Hex) Give(new MoveOrder(hex, _survey.Gait));
+    }
+}

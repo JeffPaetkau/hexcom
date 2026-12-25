@@ -1,0 +1,249 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Godot;
+using Hexcom.Game.Fx;
+using Hexcom.Game.Interface;
+using Hexcom.Rules.Battles;
+using Hexcom.Rules.Grounds;
+using Hexcom.Rules.Sites;
+
+namespace Hexcom.Game.Play;
+
+/// <summary>
+/// Plays what happened, in order, on the battle's own clock: a tick is a tenth of a second, so two things that overlapped are seen to.
+/// The clock jumps over any stretch in which nothing the squad knows of happens, so a hidden enemy's turn takes no time and gives nothing away.
+/// </summary>
+/// <remarks>
+/// An event begins when the clock reaches it. Most run on the clock (a step). Some hold it (a shot in flight, the camera on its way), since
+/// the eye needs longer for them than the rules do.
+/// </remarks>
+public sealed partial class Playback : Node
+{
+    private const double TicksPerSecond = 10;
+
+    /// <summary>How much faster while the player holds the key for it.</summary>
+    private const float Hurry = 5f;
+
+    private readonly List<object> _waiting = new();
+    private readonly List<Act> _acts = new();
+    private readonly List<Act> _begun = new();
+    private readonly Referee _referee;
+    private readonly Stage _stage;
+    private readonly Cast _cast;
+    private readonly CameraWork _eye;
+    private readonly Footing _footing;
+    private readonly SiteView _site;
+    private readonly Effects _effects;
+    private readonly Marks _marks;
+    private readonly BattleHud _hud;
+    private double _clock;
+    private int _attended = -1;
+
+    public Playback(Referee referee, Stage stage, Cast cast, CameraWork eye, SiteView site, Effects effects, Marks marks, BattleHud hud, Footing footing)
+    {
+        Name = "Playback";
+        _referee = referee;
+        _stage = stage;
+        _cast = cast;
+        _eye = eye;
+        _footing = footing;
+        _site = site;
+        _effects = effects;
+        _marks = marks;
+        _hud = hud;
+    }
+
+    /// <summary>Times real time.</summary>
+    public float Speed { get; set; } = 2f;
+
+    public bool Hurrying { get; set; }
+
+    /// <summary>Nothing is drawn moving and nothing waited for: a match with nobody watching.</summary>
+    public bool Instant { get; set; }
+
+    public bool Paused { get; set; }
+
+    /// <summary>Everything handed over has been played.</summary>
+    public bool Idle => _waiting.Count == 0 && _acts.Count == 0 && _begun.Count == 0 && _referee.Drained;
+
+    /// <summary>The buildings something seen just happened in, with the seconds left to keep them open to view.</summary>
+    public Dictionary<string, float> Shown { get; } = new();
+
+    public string LastPlayed { get; private set; } = "";
+
+    /// <summary>Called for each event as it is played, for whoever keeps count.</summary>
+    public event Action<BattleEvent>? Played;
+
+    private float Rate => Speed * (Hurrying ? Hurry : 1f);
+
+    public override void _Process(double delta)
+    {
+        while (_referee.Take(out var item))
+        {
+            if (item is IEnumerable<object> many) _waiting.AddRange(many);
+            else _waiting.Add(item);
+        }
+
+        if (Paused) return;
+        if (Instant)
+        {
+            PlayAtOnce();
+            return;
+        }
+
+        foreach (var id in new List<string>(Shown.Keys))
+            if ((Shown[id] -= (float)delta) <= 0f) Shown.Remove(id);
+
+        _effects.Speed = Rate;
+        _cast.Speed = Rate;
+        var seconds = delta * Rate * _effects.TimeScale;
+
+        // A long frame must not swallow a whole walk; and several short things may end and begin within one frame.
+        var left = Math.Min(seconds, 0.5);
+        var holding = false;
+        foreach (var act in _acts) holding |= act.Holds;
+        if (!holding) _clock += left * TicksPerSecond;
+
+        Begin();
+        for (var i = _acts.Count - 1; i >= 0; i--)
+        {
+            _acts[i].Advance(_clock, left);
+            if (!_acts[i].Done) continue;
+            var done = _acts[i];
+            _acts.RemoveAt(i);
+            done.Finish?.Invoke();
+        }
+        _acts.AddRange(_begun);
+        _begun.Clear();
+        Begin();
+        _acts.AddRange(_begun);
+        _begun.Clear();
+    }
+
+    /// <summary>Begin everything the clock has reached, and jump it forward when nothing is going on.</summary>
+    private void Begin()
+    {
+        while (_waiting.Count > 0)
+        {
+            foreach (var act in _acts) if (act.Holds) return;
+            foreach (var act in _begun) if (act.Holds) return;
+
+            if (_waiting[0] is Snapshot snapshot)
+            {
+                // A snapshot sets everybody where the rules have them, so what is still moving must arrive first.
+                if (_acts.Count > 0 || _begun.Count > 0) return;
+                _waiting.RemoveAt(0);
+                _clock = Math.Max(_clock, snapshot.Clock);
+                _stage.Set(snapshot);
+                _cast.Settle();
+                continue;
+            }
+
+            var next = (BattleEvent)_waiting[0];
+            if (next.At > _clock)
+            {
+                if (_acts.Count > 0 || _begun.Count > 0) return;
+                _clock = next.At;
+            }
+
+            if (_attended != next.Index)
+            {
+                _attended = next.Index;
+                if (Attend(next)) return;
+            }
+
+            _waiting.RemoveAt(0);
+            Play(next);
+            LastPlayed = next.GetType().Name;
+            Played?.Invoke(next);
+        }
+    }
+
+    private void PlayAtOnce()
+    {
+        foreach (var item in _waiting)
+        {
+            if (item is Snapshot snapshot)
+            {
+                _clock = snapshot.Clock;
+                _stage.Set(snapshot);
+                _cast.Settle(true);
+            }
+            else if (item is BattleEvent e)
+            {
+                _stage.Apply(e);
+                if (e is DoorMoved door) _site.SetDoor(door.DoorId, door.Open, false);
+                if (e is PowerCut) _site.SetPower(false);
+                Played?.Invoke(e);
+            }
+        }
+        _waiting.Clear();
+    }
+
+    // ---- things that take time ----
+
+    private abstract class Act
+    {
+        public bool Holds { get; init; }
+        public bool Done { get; protected set; }
+        public Action? Finish { get; init; }
+        public abstract void Advance(double clock, double seconds);
+    }
+
+    /// <summary>Something that lasts a stretch of the battle's clock.</summary>
+    private sealed class Span : Act
+    {
+        private readonly double _start, _ticks;
+        private readonly Action<float> _at;
+
+        public Span(double start, double ticks, Action<float> at)
+        {
+            _start = start;
+            _ticks = Math.Max(0.01, ticks);
+            _at = at;
+        }
+
+        public override void Advance(double clock, double seconds)
+        {
+            var share = Math.Clamp((clock - _start) / _ticks, 0, 1);
+            _at((float)share);
+            Done = share >= 1;
+        }
+    }
+
+    /// <summary>A pause, in seconds at the speed of play.</summary>
+    private sealed class Pause : Act
+    {
+        private double _left;
+        public Pause(double seconds) => _left = seconds;
+        public override void Advance(double clock, double seconds) => Done = (_left -= seconds) <= 0;
+    }
+
+    /// <summary>Until something else says it is over, or too long has gone by for it to be believed.</summary>
+    private sealed class Until : Act
+    {
+        private readonly Func<bool> _over;
+        private double _patience;
+
+        public Until(Func<bool> over, double patience)
+        {
+            _over = over;
+            _patience = patience;
+        }
+
+        public override void Advance(double clock, double seconds) => Done = _over() || (_patience -= seconds) <= 0;
+    }
+
+    private void Along(double start, double ticks, Action<float> at, Action? then = null)
+        => _begun.Add(new Span(start, ticks, at) { Finish = then });
+
+    private void Hold(double seconds, Action? then = null) => _begun.Add(new Pause(seconds) { Holds = true, Finish = then });
+
+    private void Later(double seconds, Action then) => _begun.Add(new Pause(seconds) { Finish = then });
+
+    private void HoldUntil(Func<bool> over, double patience, Action? then = null)
+        => _begun.Add(new Until(over, patience) { Holds = true, Finish = then });
+
+    private void HoldFor(Task task, double patience, Action? then = null) => HoldUntil(() => task.IsCompleted, patience, then);
+}

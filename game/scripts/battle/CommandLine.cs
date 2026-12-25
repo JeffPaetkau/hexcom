@@ -1,0 +1,109 @@
+using System;
+using System.Globalization;
+using Godot;
+
+namespace Hexcom.Game.Play;
+
+/// <summary>What this run was asked for after <c>--</c>. README.md lists the flags for people.</summary>
+public sealed class CommandLine
+{
+    private readonly string[] _args = OS.GetCmdlineUserArgs();
+
+    public CommandLine()
+    {
+        Seed = Int("--seed");
+        Auto = Has("--auto");
+        Shot = Text("--shot");
+        AtRound = Int("--at-round");
+        ShotEvery = Number("--shot-every");
+        Shots = Text("--shots") ?? "shots";
+        Scenario = Text("--scenario");
+        Settle = Number("--settle") ?? 1.5f;
+        Speed = Number("--speed");
+        RoundLimit = Int("--rounds") ?? 60;
+        Focus = Pair("--focus");
+        Yaw = Number("--yaw");
+        Pitch = Number("--pitch");
+        Zoom = Number("--zoom");
+        Hover = Pair("--hover");
+        Size = Text("--size") == "1080" ? new Vector2I(1920, 1080) : Text("--size") == "4k" ? new Vector2I(3840, 2160) : new Vector2I(1600, 900);
+        Measure = Has("--measure");
+        SkipBriefing = Has("--skip-briefing");
+        Trials = Has("--trials");
+        HandTest = Has("--hand-test");
+        Headless = DisplayServer.GetName() == "headless";
+    }
+
+    public int? Seed { get; }
+
+    /// <summary>The squad is played by a bot, through the same path as the mouse.</summary>
+    public bool Auto { get; }
+
+    /// <summary>Take one picture here and quit.</summary>
+    public string? Shot { get; }
+
+    public int? AtRound { get; }
+
+    /// <summary>Seconds between the pictures of a whole match.</summary>
+    public float? ShotEvery { get; }
+
+    public string Shots { get; }
+
+    /// <summary>A moment to jump to: see <see cref="Scenarios"/>.</summary>
+    public string? Scenario { get; }
+
+    /// <summary>Seconds to let the picture settle before it is taken.</summary>
+    public float Settle { get; }
+
+    public float? Speed { get; }
+
+    public int RoundLimit { get; }
+
+    public Vector2? Focus { get; }
+    public float? Yaw { get; }
+    public float? Pitch { get; }
+    public float? Zoom { get; }
+
+    /// <summary>A place on the plan to treat as the cursor.</summary>
+    public Vector2? Hover { get; }
+
+    public Vector2I Size { get; }
+
+    /// <summary>Print frame times once a second.</summary>
+    public bool Measure { get; }
+
+    public bool SkipBriefing { get; }
+
+    /// <summary>Find where the frame time goes, one thing at a time.</summary>
+    public bool Trials { get; }
+
+    /// <summary>Play part of a turn with made-up mouse and key events and say what came of each.</summary>
+    public bool HandTest { get; }
+
+    public bool Headless { get; }
+
+    /// <summary>A run nobody is sitting at: windowed, out of the way, silent, and it quits by itself.</summary>
+    public bool Unattended => Auto || Shot is not null || ShotEvery is not null || Scenario is not null || Measure || Headless || HandTest || Trials;
+
+    private bool Has(string flag) => Array.IndexOf(_args, flag) >= 0;
+
+    private string? Text(string flag)
+    {
+        var at = Array.IndexOf(_args, flag);
+        return at >= 0 && at + 1 < _args.Length ? _args[at + 1] : null;
+    }
+
+    private int? Int(string flag) => int.TryParse(Text(flag), out var value) ? value : null;
+
+    private float? Number(string flag) => float.TryParse(Text(flag), NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : null;
+
+    private Vector2? Pair(string flag)
+    {
+        var parts = Text(flag)?.Split(',');
+        return parts is { Length: 2 }
+            && float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var x)
+            && float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var z)
+            ? new Vector2(x, z)
+            : null;
+    }
+}

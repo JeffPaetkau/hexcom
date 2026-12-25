@@ -1,0 +1,241 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using Hexcom.Game.Interface;
+using Hexcom.Rules;
+using Hexcom.Rules.Battles;
+
+namespace Hexcom.Game.Play;
+
+/// <summary>
+/// Plays with events pushed into the viewport as a mouse and a keyboard would send them, and checks that each did what a hand would expect.
+/// The owner's own mouse is never touched. Best started from <c>--scenario contact</c>, where there is somebody to aim at.
+/// </summary>
+public sealed partial class HandTest : Node
+{
+    private readonly Referee _referee;
+    private readonly Stage _stage;
+    private readonly Intent _intent;
+    private readonly Cast _cast;
+    private readonly TacticalCamera _camera;
+    private readonly BattleHud _hud;
+    private readonly Pictures _pictures;
+    private readonly string _folder;
+    private int _failed, _step;
+    private Vector2 _at;
+
+    public HandTest(Referee referee, Stage stage, Intent intent, Cast cast, TacticalCamera camera, BattleHud hud, Pictures pictures, string folder)
+        => (_referee, _stage, _intent, _cast, _camera, _hud, _pictures, _folder) = (referee, stage, intent, cast, camera, hud, pictures, folder);
+
+    public override void _Ready()
+    {
+        Directory.CreateDirectory(_folder);
+        Run();
+    }
+
+    private async void Run()
+    {
+        try
+        {
+            await Frames(30);
+            if (_hud.PageOpen)
+            {
+                Check("the briefing is up", true);
+                await Press(Key.Space);
+                Check("space begins", !_hud.PageOpen);
+            }
+            await Ours();
+
+            var me = _referee.View.Active!;
+            var log = _referee.View.LogLength;
+
+            // On the panel in the corner: nothing may reach the ground under it.
+            await Click(new Vector2(200f, 800f));
+            await Click(new Vector2(800f, 830f + 20f));
+            Check("a click on a panel gives no order", _referee.View.LogLength == log && _intent.Open);
+            await Right(new Vector2(200f, 800f));
+            Check("nor does a right click on one", _referee.View.LogLength == log);
+            if (_intent.Mode != Mode.Move) await Press(Key.Escape);
+
+            // Point, then walk.
+            var goal = _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost is > 15 and < 40).OrderBy(r => r.Hex.Q).First().Hex;
+            await Move(OnScreen(goal));
+            Check($"pointing at {goal} finds it", _intent.Hover == goal, $"found {_intent.Hover}");
+            await Picture();
+            await Click(OnScreen(goal));
+            await Ours();
+            Check("a click walks there", me.Hex == goal, $"he is at {me.Hex}");
+            Check("and leaves him the rest of his turn", _referee.View.Active == me && me.Ap < 100, $"{me.Ap} left");
+
+            // A short right click turns him.
+            var before = me.Facing;
+            await Right(_at + new Vector2(180f, 60f));
+            await Ours();
+            Check("a right click turns him", Math.Abs(me.Facing - before) > 5, $"{before:0} to {me.Facing:0}");
+            before = me.Facing;
+            log = _referee.View.LogLength;
+            await Drag(new Vector2(700f, 400f), new Vector2(820f, 430f));
+            Check("a right drag only turns the camera", me.Facing == before && _referee.View.LogLength == log);
+
+            if (_intent.Targets().Count > 0)
+            {
+                await Press(Key.Tab);
+                Check("Tab lines up on somebody", _intent.Mode == Mode.Aim && _intent.Target is not null, _intent.Mode.ToString());
+                await Frames(40);
+                await Picture();
+                await Right(new Vector2(700f, 300f));
+                Check("a right click backs out and does not turn him", _intent.Mode == Mode.Move && me.Facing == before);
+                var target = _intent.Targets()[0];
+                await Click(_camera.Lens.UnprojectPosition(_cast.Of(target)!.Chest));
+                Check("a click on him lines up", _intent.Mode == Mode.Aim && _intent.Target == target, $"{_intent.Mode} {_intent.Target}");
+                await Frames(30);
+                var shots = me.Record.Shots;
+                await Click(_camera.Lens.UnprojectPosition(_cast.Of(target)!.Chest));
+                await Ours();
+                Check("and a second click fires", me.Record.Shots > shots, $"{me.Record.Shots}");
+            }
+            else GD.Print("hand: nobody to aim at");
+
+            if (_referee.View.Active == me)
+            {
+                await Press(Key.Escape);
+                Check("Escape opens the menu", _hud.PageOpen);
+                await Picture();
+                log = _referee.View.LogLength;
+                await Click(new Vector2(1200f, 300f));
+                await Press(Key.Escape);
+                Check("Escape shuts it and nothing happened behind it", !_hud.PageOpen && _referee.View.LogLength == log);
+            }
+
+            // Overwatch: by the bar, out of it, in again and set.
+            await Ours();
+            for (var i = 0; i < 4 && _intent.Actions.First(a => a.Id == "overwatch").Refusal is { } no; i++)
+            {
+                GD.Print($"hand: no overwatch: {no}");
+                await Frames(25);
+                await Press(Key.Backspace);
+                await Ours();
+            }
+            me = _referee.View.Active!;
+            var watch = _intent.Actions.ToList().FindIndex(a => a.Id == "overwatch");
+            await Press(Key.Key1 + watch);
+            Check("its number picks overwatch", _intent.Mode == Mode.Overwatch, _intent.Mode.ToString());
+            await Move(new Vector2(900f, 330f));
+            await Frames(10);
+            await Picture();
+            await Right(new Vector2(900f, 330f));
+            Check("a right click backs out of it", _intent.Mode == Mode.Move);
+            await Press(Key.Key1 + watch);
+            await Click(new Vector2(900f, 330f));
+            await Frames(5);
+            Check("a click on the ground sets it and ends his turn", _referee.Busy || _referee.View.Active != me || me.Held is not null);
+
+            // Now let turns go by with the end-turn key, answering whatever is asked.
+            for (var turns = 0; turns < 6 && _referee.Battle.Phase != Phase.Over; turns++)
+            {
+                await Ours();
+                if (_referee.Battle.Phase == Phase.Over) break;
+                var who = _referee.View.Active;
+                await Frames(25);
+                await Press(Key.Backspace);
+                Check("Backspace ends the turn", _referee.Busy || _referee.View.Active != who || !_intent.Open);
+            }
+        }
+        catch (Exception e)
+        {
+            _failed++;
+            GD.Print($"hand: FAILED with {e}");
+        }
+        GD.Print($"hand: {_step} steps, {_failed} failed");
+        GetTree().Quit(_failed > 0 ? 4 : 0);
+    }
+
+    private void Check(string what, bool held, string detail = "")
+    {
+        _step++;
+        if (!held) _failed++;
+        GD.Print($"hand: {(held ? "ok    " : "FAILED")} {what} {(held ? "" : detail)}");
+    }
+
+    private async Task Picture() 
+    {
+        await Frames(2);
+        _pictures.Save(this, Path.Combine(_folder, $"hand-{_step:00}.png"), "");
+    }
+
+    private async Task Frames(int n)
+    {
+        for (var i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+    }
+
+    /// <summary>Until an order is wanted, answering reactions with the space bar on the way.</summary>
+    private async Task Ours()
+    {
+        await Frames(3);
+        for (var i = 0; i < 6000 && !_intent.Open; i++)
+        {
+            if (_referee.Battle.Phase == Phase.Over && !_referee.Busy) return;
+            if (_intent.Offer is { } offer)
+            {
+                await Frames(40);
+                await Picture();
+                await Press(Key.Space);
+                await Frames(3);
+                Check("space answers a reaction", _intent.Offer != offer);
+            }
+            await Frames(1);
+        }
+        if (!_intent.Open) throw new TimeoutException("no order was ever asked for");
+        await Frames(3);
+    }
+
+    private Vector2 OnScreen(Hex hex) => _camera.Lens.UnprojectPosition(_referee.View.Field.Stand(hex).ToVector());
+
+    private async Task Press(Key key)
+    {
+        GetViewport().PushInput(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = true });
+        await Frames(2);
+        GetViewport().PushInput(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = false });
+        await Frames(2);
+    }
+
+    private async Task Move(Vector2 to)
+    {
+        GetViewport().PushInput(new InputEventMouseMotion { Position = to, GlobalPosition = to, Relative = to - _at });
+        _at = to;
+        _hud.PointAt(to);
+        await Frames(3);
+    }
+
+    private async Task Click(Vector2 at)
+    {
+        await Move(at);
+        Button(MouseButton.Left, true);
+        await Frames(2);
+        Button(MouseButton.Left, false);
+        await Frames(2);
+    }
+
+    private async Task Right(Vector2 at)
+    {
+        await Move(at);
+        Button(MouseButton.Right, true);
+        await Frames(2);
+        Button(MouseButton.Right, false);
+        await Frames(3);
+    }
+
+    private async Task Drag(Vector2 from, Vector2 to)
+    {
+        await Move(from);
+        Button(MouseButton.Right, true);
+        for (var i = 1; i <= 6; i++) await Move(from.Lerp(to, i / 6f));
+        Button(MouseButton.Right, false);
+        await Frames(4);
+    }
+
+    private void Button(MouseButton button, bool down)
+        => GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = button, Pressed = down, Position = _at, GlobalPosition = _at });
+}

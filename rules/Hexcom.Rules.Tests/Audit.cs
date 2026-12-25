@@ -1,0 +1,235 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Hexcom.Rules.Battles;
+using Hexcom.Rules.Grounds;
+using Hexcom.Rules.Sites;
+
+namespace Hexcom.Rules.Tests;
+
+/// <summary>
+/// Follows a battle order by order and complains when anything is so that cannot be, or is known to somebody who had no means of knowing it.
+/// What could be known it works out for itself from where people have been, not from what the battle says.
+/// </summary>
+public sealed class Audit
+{
+    private readonly Battle _battle;
+    private readonly List<Contact>[] _held;
+    private readonly HashSet<Hex>[] _been;
+    private readonly HashSet<double>[] _faced;
+    private readonly HashSet<Stance>[] _stood;
+    private readonly Field _was;
+    private int _read;
+
+    public Audit(Battle battle)
+    {
+        _battle = battle;
+        _was = new Field(battle.Site);
+        _held = battle.Everyone.Select(_ => new List<Contact>()).ToArray();
+        _been = battle.Everyone.Select(_ => new HashSet<Hex>()).ToArray();
+        _faced = battle.Everyone.Select(_ => new HashSet<double>()).ToArray();
+        _stood = battle.Everyone.Select(_ => new HashSet<Stance>()).ToArray();
+        Remember();
+        _read = battle.Log.Count;
+    }
+
+    public int Events => _read;
+
+    private void Remember()
+    {
+        foreach (var id in _battle.Field.Openings.Where(id => !_was.Agrees(_battle.Field, id))) _was.SetOpening(id, _battle.Field.IsOpen(id), _battle.Field.HasLock(id));
+        if (_battle.Mission.PowerCut) _was.CutPower();
+
+        foreach (var s in _battle.Everyone)
+        {
+            _been[s.Id].Clear();
+            _faced[s.Id].Clear();
+            _stood[s.Id].Clear();
+            _been[s.Id].Add(s.Hex);
+            _faced[s.Id].Add(s.Facing);
+            _stood[s.Id].Add(s.Stance);
+            _held[s.Id] = _battle.View(s.Side).ContactsOf(s.Id).ToList();
+        }
+    }
+
+    /// <summary>Check everything since the last time. <paramref name="what"/> is said in any complaint.</summary>
+    public void Check(string what)
+    {
+        var fresh = _battle.Log.Skip(_read).ToList();
+        foreach (var e in fresh)
+        {
+            if (e is Stepped s) _been[s.Soldier].UnionWith(new[] { s.From, s.To });
+            if (e is Stepped t) _faced[t.Soldier].Add(t.Facing);
+            if (e is Turned u) _faced[u.Soldier].Add(u.To);
+            if (e is StanceChanged c) _stood[c.Soldier].Add(c.Stance);
+        }
+
+        foreach (var s in _battle.Everyone)
+        {
+            _been[s.Id].Add(s.Hex);
+            _faced[s.Id].Add(s.Facing);
+        }
+
+        People(what);
+        foreach (var e in fresh) Entitled(e, fresh, what);
+        foreach (var s in _battle.Everyone.Where(s => s.InPlay)) Holds(s, fresh, what);
+        for (var i = Math.Max(1, _read); i < _battle.Log.Count; i++) That(_battle.Log[i].At >= _battle.Log[i - 1].At, what, $"out of order: {_battle.Log[i]}\n   straight after {_battle.Log[i - 1]}");
+
+        _read = _battle.Log.Count;
+        Remember();
+    }
+
+    private static void That(bool so, string what, string complaint)
+    {
+        if (!so) throw new InvalidOperationException($"{complaint}\n   after {what}");
+    }
+
+    private void People(string what)
+    {
+        var here = _battle.Everyone.Where(s => s.InPlay).ToList();
+        foreach (var s in here)
+        {
+            That(_battle.Field.CanStand(s.Hex), what, $"{s} stands where nobody can");
+            That(s.Ap is >= 0 and <= 100 && s.Bank is >= 0 and <= 100, what, $"{s} has {s.Ap} and {s.Bank} banked");
+            That(s.Loaded >= 0 && (s.Weapon.HeatLimit == 0 || s.Heat <= s.Weapon.HeatLimit) && s.Grenades >= 0, what, $"{s}: {s.Loaded} loaded, heat {s.Heat}");
+            That(here.Count(o => o.Hex == s.Hex) == 1 || _battle.Phase == Phase.Reaction, what, $"{s} shares his hex");
+        }
+    }
+
+    // ---- what somebody could have seen ----
+
+    /// <summary>Whether anybody of a side could, from anywhere he has been, have had a line to any place a soldier has been.</summary>
+    private bool Glimpsed(Side side, int subject) => _battle.Everyone.Any(o => o.Side == side && Glimpsed(o, subject));
+
+    private bool Glimpsed(Soldier o, int subject)
+        => _been[o.Id].Any(from => _been[subject].Any(to => Line(o, from, to, _stood[subject])));
+
+    private bool Line(Soldier o, Hex from, Hex to, IEnumerable<Stance> stances)
+        => _faced[o.Id].Any(f => Bearing.Of(from, to) is not { } b || Bearing.Apart(b, f) <= 100.1 || Away(from, to) <= 4)
+           && _stood[o.Id].Any(a => stances.Any(b => _battle.Field.Exposure(from, a, to, b) >= 0.05 || _was.Exposure(from, a, to, b) >= 0.05));
+
+    private bool NearOrInSight(Side side, Point place, double ears)
+        => _battle.Everyone.Any(o => o.Side == side && _been[o.Id].Any(h =>
+            _battle.Field.Stand(h).Plan.DistanceTo(place) <= ears || Around(place).Any(p => _battle.Field.Sees(Body.Eye(_battle.Field.Stand(h), o.Stance), p) || _was.Sees(Body.Eye(_battle.Field.Stand(h), o.Stance), p))));
+
+    /// <summary>Points beside a door or a window, for it hides its own middle.</summary>
+    private IEnumerable<Spot> Around(Point place)
+    {
+        foreach (var r in new[] { 0.2, 0.45, 0.7, 1.6, 2.4 })
+        for (var a = 0; a < 24; a++)
+        foreach (var up in new[] { 0.6, 1.5 })
+        {
+            double x = place.X + r * Math.Cos(a * Math.PI / 12), z = place.Z + r * Math.Sin(a * Math.PI / 12);
+            yield return new Spot(x, _battle.Field.GroundAt(x, z) + up, z);
+        }
+    }
+
+    private void Entitled(BattleEvent e, List<BattleEvent> fresh, string what)
+    {
+        foreach (var side in new[] { Side.Player, Side.Hostile })
+        {
+            if (!e.KnownTo.Includes(side)) continue;
+
+            // Things that are a side's own business.
+            int? own = e switch
+            {
+                TurnEnded x => x.Soldier,
+                ArcHeld x => x.Soldier,
+                ArcDropped x => x.Soldier,
+                AlertnessChanged x => x.Soldier,
+                ActivityDeclared x => x.Soldier,
+                WordPassed x => x.Caller,
+                ContactChanged x => x.Observer,
+                NoiseHeard x => x.Listener,
+                _ => null,
+            };
+            if (own is { } id) That(_battle.Everyone[id].Side == side, what, $"{side} is told {e}");
+
+            // Things seen done.
+            foreach (var who in Named(e))
+                if (_battle.Everyone[who].Side != side) That(Glimpsed(side, who), what, $"{side} could not have seen {_battle.Everyone[who]} do {e}");
+
+            // Doors and panes: his own doing, or in sight or hearing.
+            var opening = e switch { DoorMoved d => d.DoorId, GlassBroken g => g.WallId, _ => null };
+            if (opening is not null && !Did(side, opening, fresh))
+                That(NearOrInSight(side, Middle(opening), 13), what, $"{side} could not have known {e}");
+        }
+    }
+
+    private static IEnumerable<int> Named(BattleEvent e)
+    {
+        int?[] named = e switch
+        {
+            TurnBegan x => new int?[] { x.Soldier },
+            Stepped x => new int?[] { x.Soldier },
+            MoveEnded x => new int?[] { x.Soldier },
+            Turned x => new int?[] { x.Soldier },
+            StanceChanged x => new int?[] { x.Soldier },
+            ShotFired x => new[] { x.Shooter, x.StruckSoldier },
+            ShotGlimpsed x => new[] { x.StruckSoldier },
+            Hurt x => new int?[] { x.Soldier },
+            WentDown x => new int?[] { x.Soldier },
+            Suppressed x => new int?[] { x.Soldier },
+            WeaponReadied x => new int?[] { x.Soldier },
+            GrenadeThrown x => new int?[] { x.Soldier },
+            Reacted x => new int?[] { x.Soldier },
+            DoorMoved x => new[] { x.By },
+            AlarmRaised x => new[] { x.By },
+            PowerCut x => new[] { x.By },
+            _ => Array.Empty<int?>(),
+        };
+        return named.OfType<int>();
+    }
+
+    private bool Did(Side side, string opening, List<BattleEvent> fresh)
+        => fresh.Any(e => e is DoorMoved { By: { } by } d && d.DoorId == opening && _battle.Everyone[by].Side == side)
+           || fresh.Any(e => e is ShotFired s && s.StruckId == opening && _battle.Everyone[s.Shooter].Side == side);
+
+    private Point Middle(string id)
+    {
+        if (_battle.Site.Doors.FirstOrDefault(d => d.Id == id) is { } door) return new Point((door.A.X + door.B.X) / 2, (door.A.Z + door.B.Z) / 2);
+        var wall = _battle.Site.Walls.First(w => w.Id == id);
+        return new Point((wall.A.X + wall.B.X) / 2, (wall.A.Z + wall.B.Z) / 2);
+    }
+
+    // ---- what somebody holds ----
+
+    private void Holds(Soldier s, List<BattleEvent> fresh, string what)
+    {
+        foreach (var c in _battle.View(s.Side).ContactsOf(s.Id))
+        {
+            var subject = _battle.Everyone[c.Subject];
+            if (c.InView)
+            {
+                That(subject.InPlay && c.Place == subject.Hex, what, $"{s} has {subject} in view at {c.Place}");
+                That(Glimpsed(s, c.Subject), what, $"{s} has {subject} in view with no line to him");
+                continue;
+            }
+
+            That(c.Mind.Noticed is null && c.Mind.Activity is null, what, $"{s} reads the mind of {subject}, whom he cannot see");
+
+            // A place he did not hold before must have come from somewhere.
+            if (_held[s.Id].FirstOrDefault(h => h.Subject == c.Subject) is { } before && before.Place == c.Place) continue;
+
+            var near = _been[c.Subject].Min(h => Away(h, c.Place));
+            var came = c.How switch
+            {
+                LearnedBy.Sight => Glimpsed(s, c.Subject) && near < 0.1,
+                LearnedBy.Sound => near <= c.Blur + 1.5 || fresh.Any(e => e is GrenadeBurst g && g.Centre.Plan.DistanceTo(_battle.Field.Stand(c.Place).Plan) <= c.Blur + 2),
+                LearnedBy.Flash => fresh.Any(e => e is ShotFired f && f.Shooter == c.Subject) && near <= c.Blur + 1.5,
+                LearnedBy.BeingShot => fresh.Any(e => e is ShotFired f && f.Shooter == c.Subject && f.Aimed == s.Id) && near <= c.Blur + 1.5,
+                LearnedBy.Told => _battle.Everyone.Any(f => f.Side == s.Side && f != s && (_held[f.Id].Any(h => h.Subject == c.Subject && h.Place == c.Place)
+                                      || _battle.View(s.Side).ContactsOf(f.Id).Any(h => h.Subject == c.Subject && (h.Place == c.Place || h.InView))))
+                                  || fresh.OfType<ContactChanged>().Any(e => e.Subject == c.Subject && e.Observer != s.Id && e.Contact.Place == c.Place)
+                                  || fresh.OfType<WordPassed>().Any(e => e.About == c.Subject && e.Place == c.Place),
+                LearnedBy.Body => _battle.Everyone.Any(f => f.Side == s.Side && f.Down && Away(f.Hex, c.Place) < 1.5),
+                LearnedBy.Sign => c.Blur > 0 && !c.Identified || _battle.Site.Doors.Any(d => Middle(d.Id).DistanceTo(_battle.Field.Stand(c.Place).Plan) < 2) || _battle.Mission.PowerCut
+                                  || _battle.Site.Walls.Any(w => w.Matter == Matter.Glass && Middle(w.Id).DistanceTo(_battle.Field.Stand(c.Place).Plan) < 2),
+                _ => false,
+            };
+            That(came, what, $"{s} holds {subject} at {c.Place} by {c.How}, blur {c.Blur:F1}, and could not");
+        }
+    }
+
+    private double Away(Hex a, Hex b) => _battle.Field.Stand(a).Plan.DistanceTo(_battle.Field.Stand(b).Plan);
+}

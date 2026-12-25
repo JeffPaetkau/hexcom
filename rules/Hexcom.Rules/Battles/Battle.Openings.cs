@@ -1,0 +1,127 @@
+using System.Collections.Generic;
+using System.Linq;
+using Hexcom.Rules.Grounds;
+using Hexcom.Rules.Sites;
+
+namespace Hexcom.Rules.Battles;
+
+// Doors, windows and the power: what each side knows of how they stand. The truth is Field; each side has a field of its own in which things
+// are as it last knew them, and everything it plans is worked out on that.
+public sealed partial class Battle
+{
+    private readonly Field[] _asKnown;
+
+    /// <summary>For each side, the doors and panes that are not as it thinks.</summary>
+    private readonly HashSet<string>[] _mistaken = { new(), new() };
+
+    private readonly Dictionary<string, int> _lastTouched = new();
+
+    internal Field FieldOf(Side side) => _asKnown[(int)side];
+
+    /// <summary>A door moves or a pane breaks. The doer's side knows; the other learns of it only by eye or ear.</summary>
+    private void Alter(Soldier doer, string id, bool open, bool forced, int at)
+    {
+        var locked = Field.HasLock(id) && !forced;
+        Field.SetOpening(id, open, locked);
+        _lastTouched[id] = doer.Id;
+
+        foreach (var side in new[] { Side.Player, Side.Hostile })
+            if (Field.Agrees(FieldOf(side), id)) _mistaken[(int)side].Remove(id);
+            else _mistaken[(int)side].Add(id);
+
+        Learn(doer, id, at, asItHappened: true, forced);
+        foreach (var other in Opponents(doer).ToList())
+            if (_mistaken[(int)other.Side].Contains(id) && (SeesOpening(other, id) || Near(other, id) <= Rules.Noise.TellsWhich))
+                Learn(other, id, at, asItHappened: true, forced);
+
+        foreach (var a in InPlay.Where(s => s.Side == Side.Player))
+            foreach (var b in Opponents(a))
+            {
+                Settle(Of(a, b));
+                Settle(Of(b, a));
+            }
+    }
+
+    private double Near(Soldier listener, string id)
+        => Field.Stand(listener.Hex).Plan.DistanceTo(Field.MiddleOf(id));
+
+    private bool SeesOpening(Soldier observer, string id)
+    {
+        var feet = Field.Stand(observer.Hex);
+        var middle = Field.MiddleOf(id);
+        var metres = feet.Plan.DistanceTo(middle);
+        if (metres > Rules.Noticing.OpeningMetres) return false;
+
+        // Beside a door he knows how it stands whichever way he is looking.
+        if (metres > 2 && Bearing.Of(feet.Plan, middle) is { } b && Rules.Noticing.Attention(Bearing.Apart(b, observer.Facing)) <= Rules.Noticing.RearShare) return false;
+        return Field.SeesOpening(Body.Eye(feet, observer.Stance), id);
+    }
+
+    /// <summary>He looks about him, and may see that something is not as his side left it.</summary>
+    private void SeeOpenings(Soldier observer)
+    {
+        if (_mistaken[(int)observer.Side].Count == 0 || !observer.InPlay) return;
+        foreach (var id in _mistaken[(int)observer.Side].OrderBy(i => i, System.StringComparer.Ordinal).ToList())
+            if (SeesOpening(observer, id)) Learn(observer, id, Clock, asItHappened: false, forced: false);
+    }
+
+    /// <summary>He sees somebody, so whatever he had thought was shut between them is not.</summary>
+    private void SeeThrough(Soldier observer, Soldier subject)
+    {
+        if (_mistaken[(int)observer.Side].Count == 0) return;
+        if (FieldOf(observer.Side).Exposure(observer.Hex, observer.Stance, subject.Hex, subject.Stance) >= Rules.Noticing.LeastExposure) return;
+
+        var eye = Body.Eye(Field.Stand(observer.Hex), observer.Stance);
+        var lines = Field.SeenParts(eye, Field.Stand(subject.Hex), subject.Stance).ToList();
+        foreach (var id in _mistaken[(int)observer.Side].OrderBy(i => i, System.StringComparer.Ordinal).ToList())
+            if (lines.Any(part => Field.Through(id, eye, part))) Learn(observer, id, Clock, asItHappened: false, forced: false);
+    }
+
+    private void Learn(Soldier observer, string id, int at, bool asItHappened, bool forced)
+    {
+        var side = observer.Side;
+        _mistaken[(int)side].Remove(id);
+        FieldOf(side).SetOpening(id, Field.IsOpen(id), Field.HasLock(id));
+
+        var doer = _lastTouched.TryGetValue(id, out var d) ? _everyone[d] : null;
+        var seen = doer is not null && (doer.Side == side || (asItHappened && InViewOf(side, doer)));
+        if (Field.IsPane(id)) Note(new GlassBroken(id, !asItHappened), side.Flag(), at);
+        else Note(new DoorMoved(id, Field.IsOpen(id), forced, seen ? doer!.Id : null, !asItHappened), side.Flag(), at);
+
+        // His own side's comings and goings he knows about, so this was somebody else. The squad expects guards to use their doors.
+        if (side != Side.Hostile || seen || doer is null) return;
+        Rouse(observer, Alertness.Wary);
+        if (doer.InPlay) Suspect(observer, doer, Rules.Noticing.SignWorth, Field.MiddleOf(id).Hex(), 3);
+    }
+
+    /// <summary>Something makes him think somebody has been at a place, unless he already knows better.</summary>
+    private void Suspect(Soldier observer, Soldier whom, double worth, Hex place, double blur)
+    {
+        var track = Of(observer, whom);
+        if (track.InView || track.Certainty >= worth) return;
+        Raise(track, worth, LearnedBy.Sign, place, blur);
+        Settle(track);
+    }
+
+    // ---- the power ----
+
+    private bool _powerCut;
+
+    private void CutPower(Place place, Soldier by)
+    {
+        _powerCut = true;
+        Field.CutPower();
+        foreach (var field in _asKnown) field.CutPower();
+
+        // Nobody can miss the lights going.
+        var seen = InViewOf(by.Side.Other(), by);
+        Note(new PowerCut(by.Id), by.Side.Flag());
+        Note(new PowerCut(seen ? by.Id : null), by.Side.Other().Flag());
+
+        var guards = Opponents(by).ToList();
+        foreach (var guard in guards) Rouse(guard, Alertness.Wary);
+        var goes = guards.Where(g => g.Alertness < Alertness.Combat).OrderBy(g => Field.Stand(g.Hex).Plan.DistanceTo(place.At)).ThenBy(g => g.Id).FirstOrDefault();
+        if (goes is not null) Suspect(goes, by, Rules.Noticing.Searching, Field.Nearest(place.At) ?? place.At.Hex(), 3);
+        SettleAll(by);
+    }
+}
