@@ -1,0 +1,154 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Hexcom.Rules.Grounds;
+using Hexcom.Rules.Sites;
+
+namespace Hexcom.Rules.Battles;
+
+// The raid itself: the core, the ways out, the alarm and who it brings.
+public sealed partial class Battle
+{
+    private readonly Dictionary<int, Point> _reliefAt = new();
+    private readonly HashSet<string> _cut = new();
+    private List<Place> _exits = new();
+    private Place? _objective;
+    private CoreState _core;
+    private Hex? _coreAt;
+    private Verdict _verdict;
+    private bool _alarm, _reliefHere;
+    private int? _reliefRound, _alarmRound, _firstShot, _firstSpotted;
+
+    public MissionState Mission => new(
+        _core, _core == CoreState.Carried ? Carrier!.Hex : _coreAt, Carrier?.Id, _exits, _alarm, _reliefRound, _reliefHere, _verdict,
+        new MissionStatistics(Round, Squad.Count(s => s.Left), Squad.Count(s => s.Down), _everyone.Count(s => s.Side == Side.Hostile && s.Down),
+            Squad.Sum(s => s.Record.Shots), Squad.Sum(s => s.Record.Hits), _firstShot, _firstSpotted, _alarmRound));
+
+    private IEnumerable<Soldier> Squad => _everyone.Where(s => s.Side == Side.Player);
+
+    private Soldier? Carrier => _everyone.FirstOrDefault(s => s.CarriesCore && s.InPlay);
+
+    private void SetUpMission()
+    {
+        _exits = Site.Places.Where(p => p.Kind == PlaceKind.Exit).ToList();
+        _objective = Site.Places.FirstOrDefault(p => p.Kind == PlaceKind.Objective);
+        _coreAt = _objective is null ? null : Field.Nearest(_objective.At);
+    }
+
+    private Place? ExitAt(Hex hex) => _exits.FirstOrDefault(e => e.At.DistanceTo(Field.Stand(hex).Plan) <= e.Radius);
+
+    private void DropCore(Soldier carrier, int at)
+    {
+        if (!carrier.CarriesCore) return;
+        carrier.CarriesCore = false;
+        _core = CoreState.Dropped;
+        _coreAt = carrier.Hex;
+        Note(new CoreDropped(carrier.Hex), Sides.Both, at);
+    }
+
+    /// <summary>What a soldier could use from where he is: the core or a panel, with the price, or why not.</summary>
+    private (string? Refusal, double Price, Action<Soldier>? Do) Usable(Soldier soldier, string? placeId)
+    {
+        var feet = Field.Stand(soldier.Hex).Plan;
+        var reach = Rules.Mission.Reach;
+
+        if (soldier.Side == Side.Player && (placeId is null || placeId == _objective?.Id))
+        {
+            var near = _core switch
+            {
+                CoreState.InPlace => _objective is not null && _objective.At.DistanceTo(feet) <= Math.Max(reach, _objective.Radius),
+                CoreState.Dropped => _coreAt is { } lies && Field.Stand(lies).Plan.DistanceTo(feet) <= reach,
+                _ => false,
+            };
+            if (near) return (null, _core == CoreState.InPlace ? Rules.Prices.TakeCore : Rules.Prices.PickUpCore, TakeCore);
+            if (placeId is not null) return (_core is CoreState.Carried or CoreState.Out ? "It has been taken" : "Too far away", 0, null);
+        }
+
+        var panel = Site.Places.Where(p => p.Kind == PlaceKind.Alarm && (placeId is null || p.Id == placeId))
+            .OrderBy(p => p.At.DistanceTo(feet)).FirstOrDefault();
+        if (panel is null || panel.At.DistanceTo(feet) > reach) return (placeId is null ? "Nothing to use here" : "Too far away", 0, null);
+        if (_cut.Contains(panel.Id)) return ("The panel is dead", 0, null);
+        if (soldier.Side == Side.Player) return (null, Rules.Prices.CutAlarm, s => CutAlarm(panel, s));
+        if (_alarm) return ("The alarm is already going", 0, null);
+        return (null, Rules.Prices.RaiseAlarm, s => RaiseAlarm(panel, s));
+    }
+
+    private void TakeCore(Soldier soldier)
+    {
+        _core = CoreState.Carried;
+        _coreAt = null;
+        soldier.CarriesCore = true;
+        Note(new CoreTaken(soldier.Id), Audience(soldier));
+    }
+
+    private void CutAlarm(Place panel, Soldier by)
+    {
+        _cut.Add(panel.Id);
+        Note(new AlarmCut(panel.Id, by.Id), Audience(by));
+    }
+
+    private void RaiseAlarm(Place panel, Soldier by)
+    {
+        _alarm = true;
+        _alarmRound = Round;
+        _reliefRound = Round + Rules.Mission.ReliefAfter;
+        Note(new AlarmRaised(panel.Id, by.Id, _reliefRound.Value), Sides.Both);
+        foreach (var s in InPlay.Where(s => s.Side == Side.Hostile)) Rouse(s, Alertness.Alert);
+        Tell(by, Channel.Siren, ContactsOf(by).Select(c => _tracks[by.Id, c.Subject]).ToList());
+        var hears = InPlay.Where(s => s.Side == Side.Hostile && s != by).Select(s => s.Id).ToArray();
+        if (hears.Length > 0) Note(new NoiseHeard(NoiseKind.Siren, by.Hex, 0, hears[0], hears, true), Sides.Hostile);
+    }
+
+    private void BringRelief()
+    {
+        if (_reliefHere || _reliefRound is not { } due || Round < due) return;
+        _reliefHere = true;
+
+        var team = _everyone.Where(s => s.Waiting).ToList();
+        foreach (var s in team)
+        {
+            s.Waiting = false;
+            Settle(s, _reliefAt[s.Id]);
+            Rouse(s, Alertness.Alert);
+        }
+
+        if (team.Count > 0) Note(new ReliefArrived(team.Select(s => s.Id).ToArray()), Sides.Hostile);
+        foreach (var s in team)
+            foreach (var o in Opponents(s)) Settle(Of(o, s));
+    }
+
+    private void Leave(Soldier soldier, Place exit)
+    {
+        soldier.Left = true;
+        var withCore = soldier.CarriesCore;
+        if (withCore)
+        {
+            soldier.CarriesCore = false;
+            _core = CoreState.Out;
+        }
+
+        Note(new SoldierLeft(soldier.Id, exit.Id, withCore), Sides.Player | Audience(soldier));
+        foreach (var o in _everyone)
+            if (o.Side != soldier.Side) _tracks[o.Id, soldier.Id].InView = false;
+    }
+
+    private void Withdraw()
+    {
+        foreach (var s in Squad.Where(s => s.InPlay).ToList())
+            if (ExitAt(s.Hex) is { } exit) Leave(s, exit);
+        End();
+    }
+
+    private void CheckVerdict()
+    {
+        if (_verdict == Verdict.Undecided && !Squad.Any(s => s.InPlay)) End();
+    }
+
+    private void End()
+    {
+        _verdict = _core == CoreState.Out ? Verdict.Won : Squad.Any(s => s.Left) ? Verdict.Abandoned : Verdict.Lost;
+        Active = null;
+        Window = null;
+        Note(new MissionEnded(_verdict), Sides.Both);
+    }
+}

@@ -123,8 +123,10 @@ public enum NoiseKind
 /// <summary>A side heard something it could not see being done.</summary>
 /// <param name="Place">Where it seemed to come from.</param>
 /// <param name="Blur">How far out that may be, metres.</param>
-/// <param name="Listener">The soldier who heard it best.</param>
-public sealed record NoiseHeard(NoiseKind Noise, Hex Place, double Blur, int Listener) : BattleEvent;
+/// <param name="Listener">The soldier who heard it best; the place is as he judged it.</param>
+/// <param name="Listeners">Everybody of the side who heard it.</param>
+/// <param name="Friendly">It was one of their own: a shot, a blast or the siren, heard from away.</param>
+public sealed record NoiseHeard(NoiseKind Noise, Hex Place, double Blur, int Listener, IReadOnlyList<int> Listeners, bool Friendly) : BattleEvent;
 
 /// <summary>One soldier's idea of an opponent went up or down a rung, or he came into or went out of view.</summary>
 public sealed record ContactChanged(Contact Contact, Rung Before, bool WasInView) : BattleEvent
