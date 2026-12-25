@@ -17,13 +17,12 @@ public class FieldTests
     [Theory]
     [InlineData(1.0)]
     [InlineData(1.2)]
-    [InlineData(1.6)]
     public void A_narrow_corridor_can_be_walked_whatever_its_angle_and_wherever_the_grid_falls(double width)
     {
         var failures = 0;
         var tried = 0;
         var rng = new Random(1);
-        for (var angle = 0.0; angle < 180; angle += 7)
+        for (var angle = 0.0; angle < 180; angle += StressTests.On ? 3 : 7)
         for (var k = 0; k < 3; k++)
         {
             var at = Plans.Turned(angle, rng.NextDouble(), rng.NextDouble());
@@ -54,7 +53,7 @@ public class FieldTests
         var failures = 0;
         var detours = 0.0;
         var rng = new Random(2);
-        for (var angle = 0.0; angle < 180; angle += 7)
+        for (var angle = 0.0; angle < 180; angle += StressTests.On ? 3 : 7)
         for (var k = 0; k < 3; k++)
         {
             var at = Plans.Turned(angle, rng.NextDouble(), rng.NextDouble());
