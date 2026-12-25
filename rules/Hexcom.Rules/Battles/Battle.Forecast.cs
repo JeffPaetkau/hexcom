@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Hexcom.Rules.Grounds;
+using Hexcom.Rules.Sites;
 
 namespace Hexcom.Rules.Battles;
 
@@ -127,6 +128,81 @@ public sealed partial class Battle
         return threats is null ? Array.Empty<Threat>() : threats.OrderByDescending(t => Math.Max(t.Chance, t.OnTheWay)).ThenBy(t => t.Enemy).ToList();
     }
 
+    /// <summary>A known opponent who would be sure of somebody by a step of his way, and how awake he is taken to be.</summary>
+    private readonly record struct Spotted(Contact By, Alertness Awake, int AtStep, bool IfLooking);
+
+    /// <summary>
+    /// Of those who would make him out on his way, the ones who are up and looking and would then have a shot at him before he is through. Whether any
+    /// of them has settled down to wait for just that, nobody on this side can know, and so it is not said.
+    /// </summary>
+    private IReadOnlyList<Threat> FiredAtBy(Soldier s, IReadOnlyList<PathStep> steps, Stance stance, List<Spotted> spotted)
+    {
+        var threats = new List<Threat>();
+        foreach (var (by, awake, first, ifLooking) in spotted)
+        {
+            if (awake < Alertness.Alert || CertainOf(by, s)) continue;
+
+            var onTheWay = 0.0;
+            for (var i = first; i < steps.Count; i++) onTheWay = Math.Max(onTheWay, HisShot(by, steps[i].Hex, stance, moving: true).Chance);
+            var (there, stopper, _) = HisShot(by, steps[^1].Hex, stance, moving: false);
+            if (onTheWay > 0) threats.Add(new Threat(by.Subject, there, onTheWay, stopper, by.InView, by.RoundsOld) { IfLooking = ifLooking });
+        }
+
+        return threats.OrderByDescending(t => t.OnTheWay).ThenBy(t => t.Enemy).ToList();
+    }
+
+    // ---- doors ----
+
+    /// <summary>In which round one of the squad last saw into the room behind a door, on either side of it.</summary>
+    private readonly Dictionary<(string Door, Hex Beyond), int> _lookedIn = new();
+
+    /// <summary>What a door would lay open if he opened it from where he would be standing: only what his side knows, and where it has not looked.</summary>
+    private DoorPlan DoorFrom(Soldier s, string id, Hex from, Stance stance)
+    {
+        var field = FieldOf(s.Side);
+        var lines = new List<Threat>();
+        foreach (var contact in Contacts(s.Side).Where(c => c.Rung >= Rung.Searching).Concat(Remembered(s.Side)))
+        {
+            if (field.Exposure(contact.Place, contact.Stance, from, stance) >= Rules.Noticing.LeastExposure) continue;
+            var (chance, stopper, sees) = HisShot(contact, from, moving: false, field.LookThrough(id, contact.Place, contact.Stance, from, stance));
+            if (sees) lines.Add(new Threat(contact.Subject, chance, 0, stopper, contact.InView, contact.RoundsOld));
+        }
+
+        // The guards know their own rooms.
+        var feet = Field.Stand(from).Plan;
+        var beyond = RoomsBy(Site.Doors.First(d => d.Id == id)).Where(h => Field.Stand(h).Plan.DistanceTo(feet) > Field.MiddleOf(id).DistanceTo(feet)).ToList();
+        var unseen = s.Side == Side.Player && beyond.Any(room => !LookedIn(id, room));
+        return new DoorPlan(id, lines.OrderByDescending(t => t.Chance).ThenBy(t => t.Enemy).ToList(), unseen);
+    }
+
+    private bool LookedIn(string id, Hex room)
+        => (_lookedIn.TryGetValue((id, room), out var round) && round == Round) || Squad.Any(o => o.InPlay && SeesInto(o, room));
+
+    private bool SeesInto(Soldier o, Hex room)
+        => Metres(o.Hex, room) <= Rules.Noticing.OpeningMetres && Attention(o, room) > Rules.Noticing.RearShare
+           && FieldOf(o.Side).Exposure(o.Hex, o.Stance, room, Stance.Standing) >= Rules.Noticing.PointedOutExposure;
+
+    /// <summary>One of the squad looks about him: the rooms he can see into, behind whatever doors, have been looked into this round.</summary>
+    private void LookIntoRooms(Soldier observer)
+    {
+        if (observer.Side != Side.Player || !observer.InPlay) return;
+        foreach (var door in Site.Doors)
+            foreach (var room in RoomsBy(door))
+                if (!(_lookedIn.TryGetValue((door.Id, room), out var round) && round == Round) && SeesInto(observer, room)) _lookedIn[(door.Id, room)] = Round;
+    }
+
+    /// <summary>The hexes just inside a door on either side of it, where there is an inside.</summary>
+    private IReadOnlyList<Hex> RoomsBy(Door door)
+    {
+        if (_rooms.TryGetValue(door.Id, out var known)) return known;
+        var middle = Field.MiddleOf(door.Id);
+        double dx = door.B.Z - door.A.Z, dz = door.A.X - door.B.X;
+        var sides = new[] { new Point(middle.X + dx, middle.Z + dz), new Point(middle.X - dx, middle.Z - dz) };
+        return _rooms[door.Id] = sides.Select(p => Field.Nearest(Field.Beyond(door.Id, p, Rules.Noticing.BeyondDoor))).OfType<Hex>().Where(h => Field.BuildingAt(h) is not null).ToList();
+    }
+
+    private readonly Dictionary<string, IReadOnlyList<Hex>> _rooms = new();
+
     /// <summary>How likely an opponent is to be about where he was last known to be, as far as a grenade is concerned.</summary>
     private double StillThere(Contact contact)
     {
@@ -151,11 +227,12 @@ public sealed partial class Battle
 
     /// <summary>About what a standard shot of a known opponent's would have at somebody in a hex, and what stops it.</summary>
     internal (double Chance, Stopper StoppedBy, bool Sees) HisShot(Contact contact, Hex hex, Stance stance, bool moving)
+        => HisShot(contact, hex, moving, FieldOf(_everyone[contact.Observer].Side).LookAt(contact.Place, contact.Stance, hex, stance));
+
+    private (double Chance, Stopper StoppedBy, bool Sees) HisShot(Contact contact, Hex hex, bool moving, Look look)
     {
         // Until he has been recognised he is taken to carry what most of them carry.
         var weapon = contact.Identified ? _everyone[contact.Subject].Weapon : Armoury.GuardRifle;
-        var field = FieldOf(_everyone[contact.Observer].Side);
-        var look = field.LookAt(contact.Place, contact.Stance, hex, stance);
         var chance = HitChance(weapon, Metres(contact.Place, hex), look.For(weapon.Family), weapon.Mode("Standard") ?? weapon.Modes[0], 10, contact.Stance, 1, moving);
         return (chance, look.StoppedBy(weapon.Family), look.Eyes >= Rules.Noticing.LeastExposure);
     }

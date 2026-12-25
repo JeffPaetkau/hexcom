@@ -111,6 +111,12 @@ view, and a "movement" or "sound" marker below that, `Blur` metres wide. `Contac
 `Plan(...).Witnesses` says which known opponents would see or hear the order. `Plan(...).Threats`, on every order, says who already knows of him, as
 far as can be told, and could shoot him while he does it or where it leaves him, with about the chance of a standard shot. A door the order itself
 opens, or smoke it throws, is not reckoned with there.
+`CouldFire`, on a move, has those last known to be alert or fighting (after the siren, everybody) who would make him out on the way and then have a shot at
+him: `OnTheWay` is the best of it from that step on, and `IfLooking` says that it is so only if the man has turned since he was last seen. It never says
+that somebody is on overwatch, for the squad cannot know.
+`Door`, on an order that opens one and on a move through one (the first on the way), has in `Lines` the known opponents who get a line to him only through
+it, with their chance, and in `Unseen` whether it leads indoors where nobody of the squad has looked in this round (2 m behind the door, through a
+window or another door too). Neither says a word about anybody the squad does not know of.
 `Plan(a move).Move.Shots` has the best three shots he would have from its end, with the points left. `StoppedBy` on a shot, a threat and an exposure
 says why somebody can be seen and not hit: the energy fence stops everything, a pane only the first round. A shot is promised only when `Refusal` is
 null and `Affordable` true: it counts what this soldier will have made out with his own eyes on arriving, by the sum the noticing uses, whoever else
