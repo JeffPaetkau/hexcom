@@ -279,6 +279,9 @@ public sealed record HexView
 
     /// <summary>Why he cannot go ("too far this turn"), or a warning worth a line ("in his overwatch arc"). Null for neither.</summary>
     public string? Note { get; init; }
+
+    /// <summary>What else the move would risk, a line each: seen on the way, too little left to react.</summary>
+    public IReadOnlyList<string> Risks { get; init; } = Array.Empty<string>();
 }
 
 public enum CoverGrade { None, Low, High }

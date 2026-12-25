@@ -82,7 +82,7 @@ public sealed partial class HandTest : Node
             Check("and leaves him the rest of his turn", _referee.View.Active == me && me.Ap < 100, $"{me.Ap} left");
 
             // With nobody about, the next order can be given before he has got there, and he goes on to it.
-            if (!_stage.Contacts.Any(Cast.Drawn) && me.Ap > 55)
+            if (!_stage.Contacts.Any(Cast.Drawn) && me.Ap > 55 && !OS.GetCmdlineUserArgs().Contains("--scenario"))
             {
                 Hex Near(Hex not, int least, int most) => _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost > least && r.Cost < most && r.Hex != not).OrderBy(r => -r.Hex.Q).First().Hex;
                 await Click(OnScreen(Near(me.Hex, 28, 38)));
@@ -119,9 +119,15 @@ public sealed partial class HandTest : Node
                 Check("a click on him lines up", _intent.Mode == Mode.Aim && _intent.Target == target, $"{_intent.Mode} {_intent.Target}");
                 await Frames(30);
                 var shots = me.Record.Shots;
+                var refused = _referee.View.Plan(new FireOrder(target, _intent.FireMode!.Name)).Refusal;
                 await Click(_camera.Lens.UnprojectPosition(_cast.Of(target)!.Chest));
                 await Ours();
-                Check("and a second click fires", me.Record.Shots > shots, $"{me.Record.Shots}");
+                if (refused is null) Check("and a second click fires", me.Record.Shots > shots, $"{me.Record.Shots}");
+                else
+                {
+                    Check($"a second click does not fire what is refused ({refused})", me.Record.Shots == shots && _intent.Mode == Mode.Aim);
+                    await Press(Key.Escape);
+                }
             }
             else GD.Print("hand: nobody to aim at");
 

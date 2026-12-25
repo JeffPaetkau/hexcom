@@ -298,14 +298,26 @@ public sealed class HudFeed
         var covered = lines.Count(l => l.OfMe < 0.6);
         var worst = lines.Count == 0 ? 0 : lines.Max(l => l.OfMe);
         var here = hex == me.Hex;
+        var watchers = lines.Where(l => l.OfMe > 0.02 && l.Watching).Select(l => l.Enemy.Subject).ToList();
         return new HexView
         {
             At = report.Spot.ToVector(), Cost = here ? null : move?.Cost, Strides = move?.Move is { } way ? Metres(way) : 0, Banked = here ? null : move?.BankAfter,
             KnownEnemies = lines.Count, CoveredFrom = covered,
             Cover = lines.Count == 0 || worst >= 0.85 ? CoverGrade.None : worst >= 0.35 ? CoverGrade.Low : CoverGrade.High,
-            SeenBy = lines.Count(l => l.OfMe > 0.02 && l.Watching),
+            SeenBy = watchers.Count, Watchers = watchers.Select(Id).ToList(), Risks = here || move is not { Allowed: true } ? Array.Empty<string>() : Risks(me, move, watchers),
             Note = here ? null : move?.Refusal ?? move?.Warning ?? (move is null ? "Too far this turn" : null),
         };
+    }
+
+    /// <summary>An order runs to its end, so what it may run into is said beforehand: who would notice him on the way, and whether he could still answer.</summary>
+    private List<string> Risks(Soldier me, OrderPlan move, List<int> atTheEnd)
+    {
+        var risks = new List<string>();
+        var onTheWay = move.Witnesses.Where(w => w.Sees && !atTheEnd.Contains(w.Enemy)).Select(w => w.Enemy).ToList();
+        if (onTheWay.Count == 1) risks.Add($"{(_stage.Best(onTheWay[0])?.Mind.Role is { } role ? $"The {Words.Of(role).ToLowerInvariant()}" : "Somebody")} would notice on the way");
+        else if (onTheWay.Count > 1) risks.Add($"{onTheWay.Count} would notice on the way");
+        if (Survey.Band(me, move.BankAfter) == ReachBand.Spent) risks.Add("Too little left to react");
+        return risks;
     }
 
     private static int Metres(MovePlan way)
