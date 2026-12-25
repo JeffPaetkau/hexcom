@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 
 namespace Hexcom.Rules.Sites;
@@ -82,8 +83,11 @@ public sealed class OutpostGround : IGround
             for (var i = 0; i < Side; i++)
             {
                 double x = -Baked + i * Cell, z = -Baked + j * Cell;
-                _heights[j * Side + i] = (float)Raw(x, z);
-                _surfaces[j * Side + i] = Raw(new Point(x, z));
+                var p = new Point(x, z);
+                var road = AlongRoad(p, out var along);
+                var shelf = ShelfDistance(p);
+                _heights[j * Side + i] = (float)Raw(p, shelf, road, along);
+                _surfaces[j * Side + i] = Raw(p, shelf, road - RoadHalfWidth);
             }
         });
     }
@@ -121,34 +125,47 @@ public sealed class OutpostGround : IGround
     public static double ShelfDistance(Point p) => OutlineDistance(Shelf, p);
 
     /// <summary>How far a point is from the bed of the wash.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static double WashDistance(Point p)
     {
         var best = double.MaxValue;
-        for (var i = 0; i + 1 < Wash.Count; i++) best = Math.Min(best, Plan.DistanceTo(Wash[i], Wash[i + 1], p));
-        return best;
+        for (var i = 0; i + 1 < Wash.Count; i++) best = Math.Min(best, SquareTo(Wash[i], Wash[i + 1], p));
+        return Math.Sqrt(best);
     }
 
-    private static Surface Raw(Point p)
-        => PavedDistance(p) <= 0 ? Surface.Paved : RoadDistance(p) <= 0 || ShelfDistance(p) <= -2 ? Surface.Track : Surface.Open;
+    private static Surface Raw(Point p) => Raw(p, ShelfDistance(p), RoadDistance(p));
 
+    /// <summary>All the concrete is on the levelled shelf or within the pad's reach of it, so nothing far out need be asked.</summary>
+    private static Surface Raw(Point p, double shelf, double road)
+        => shelf < 16 && PavedDistance(p) <= 0 ? Surface.Paved : road <= 0 || shelf <= -2 ? Surface.Track : Surface.Open;
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private double Raw(double x, double z)
     {
         var p = new Point(x, z);
-        var h = Natural(x, z) * Shelved(p);
-
         var road = AlongRoad(p, out var at);
+        return Raw(p, ShelfDistance(p), road, at);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private double Raw(Point p, double shelf, double road, double at)
+    {
+        double x = p.X, z = p.Z;
+        var h = shelf <= 0 ? 0 : Natural(x, z) * Smooth(0, 15, shelf);
+
         var level = at >= _road.Length - 1 ? _road[^1] : _road[(int)at] + (_road[(int)at + 1] - _road[(int)at]) * (at - (int)at);
         h += (level - h) * (1 - Smooth(RoadHalfWidth, RoadHalfWidth + 6, road));
 
-        // The wash: a flat bed two metres wide and banks a man can scramble up.
+        // The wash: a flat bed two metres wide or so, wandering, and banks a man can scramble up.
         var wash = WashDistance(p);
-        h -= 1.4 * (1 - Smooth(1.0, 5.6, wash));
+        if (wash < 8) h -= 1.4 * (1 - Smooth(1.0, 5.6, wash + 1.5 * _warp.Fbm(x / 7, z / 7, 2)));
 
         h += PadRise * (1 - Smooth(PadRadius, PadRadius + 1.3, PadRadius + OctagonDistance(p, PadRadius)));
         return h;
     }
 
     /// <summary>The country before anybody built on it.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private double Natural(double x, double z)
     {
         var wx = x + 14 * _warp.Fbm(x / 90, z / 90, 2);
@@ -176,6 +193,7 @@ public sealed class OutpostGround : IGround
     private static double Shelved(Point p) => Smooth(0, 15, OutlineDistance(Shelf, p));
 
     /// <summary>The distance to the middle of the road, and how far along it that is, in points of the line.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static double AlongRoad(Point p, out double at)
     {
         at = 0;
@@ -193,11 +211,22 @@ public sealed class OutpostGround : IGround
         return best;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static double OutlineDistance(IReadOnlyList<Point> outline, Point p)
     {
         var best = double.MaxValue;
-        for (var i = 0; i < outline.Count; i++) best = Math.Min(best, Plan.DistanceTo(outline[i], outline[(i + 1) % outline.Count], p));
+        for (var i = 0; i < outline.Count; i++) best = Math.Min(best, SquareTo(outline[i], outline[(i + 1) % outline.Count], p));
+        best = Math.Sqrt(best);
         return Plan.Inside(outline, p) ? -best : best;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static double SquareTo(Point a, Point b, Point p)
+    {
+        double dx = b.X - a.X, dz = b.Z - a.Z, px = p.X - a.X, pz = p.Z - a.Z;
+        var t = Math.Clamp((px * dx + pz * dz) / (dx * dx + dz * dz), 0, 1);
+        (px, pz) = (px - dx * t, pz - dz * t);
+        return px * px + pz * pz;
     }
 
     /// <summary>Distance outside the landing pad's eight-sided edge, near enough.</summary>
@@ -210,6 +239,7 @@ public sealed class OutpostGround : IGround
 
     public const double PadTurn = 13;
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static double Smooth(double from, double to, double v)
     {
         var t = Math.Clamp((v - from) / (to - from), 0, 1);

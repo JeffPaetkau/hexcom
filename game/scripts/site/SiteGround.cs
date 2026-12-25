@@ -18,8 +18,11 @@ internal static class SiteGround
     public static void Build(Node3D into, Site site, Paints paints)
     {
         var material = paints.Ground;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         material.SetShaderParameter("distances", Distances(site));
+        GD.Print($"    distances {clock.ElapsedMilliseconds}"); clock.Restart();
         material.SetShaderParameter("contact", Contact(site));
+        GD.Print($"    contact {clock.ElapsedMilliseconds}"); clock.Restart();
         material.SetShaderParameter("reach", (float)OutpostGround.Baked);
         material.SetShaderParameter("pad_at", new Vector2((float)OutpostGround.Pad.X, (float)OutpostGround.Pad.Z));
         material.SetShaderParameter("pad_turn", Mathf.DegToRad((float)OutpostGround.PadTurn));
@@ -30,12 +33,15 @@ internal static class SiteGround
         for (var z = -reach; z < reach - 1; z += Quads * cell)
             into.AddChild(Patch(site, x, z, cell, Quads, 0.5f, material));
 
-        // The country beyond, coarser with distance. Each ring's inner edge tucks under the finer one.
-        Ring(into, site, material, reach, 576, 6, 32);
-        Ring(into, site, material, 576, 3072, 48, 26);
+        // The country beyond, coarser with distance. A patch is exactly as wide as the hole inside its ring, or a second sheet of land would lie
+        // over the first, to be paid for in every pixel and to show through floors.
+        Ring(into, site, material, reach, 576, 6, (int)(2 * reach / 6));
+        Ring(into, site, material, 576, 2880, 48, 24);
 
+        GD.Print($"    land {clock.ElapsedMilliseconds}"); clock.Restart();
         into.AddChild(Boulders(site, material));
         Scatter(into, site, paints);
+        GD.Print($"    stones {clock.ElapsedMilliseconds}"); clock.Restart();
     }
 
     private static void Ring(Node3D into, Site site, Material material, float inner, float outer, float cell, int quads)
@@ -115,7 +121,7 @@ internal static class SiteGround
 
     private static ImageTexture Distances(Site site)
     {
-        const int size = 1024;
+        const int size = 768;
         var bytes = new byte[size * size * 8];
         var step = 2 * OutpostGround.Baked / size;
         Parallel.For(0, size, j =>
@@ -180,15 +186,55 @@ internal static class SiteGround
             for (var i = 0; i < stops.Count; i++) Mark(tread, new[] { stops[i].At, stops[(i + 1) % stops.Count].At }, 1.1, d => (float)(0.45 * Fall(d, 1.1)), false);
         }
 
-        var bytes = new byte[size * size * 2];
+        // Where vehicles have been driven: from the gate to where each of them stands, and round by the pad.
+        var wheels = new float[size * size];
+        foreach (var drive in Drives)
+        {
+            var path = Curve(drive);
+            for (var i = 0; i + 1 < path.Count; i++)
+            {
+                double dx = path[i + 1].X - path[i].X, dz = path[i + 1].Z - path[i].Z, l = Math.Sqrt(dx * dx + dz * dz);
+                foreach (var side in new[] { -0.82, 0.82 })
+                {
+                    Point a = new(path[i].X - dz / l * side, path[i].Z + dx / l * side), b = new(path[i + 1].X - dz / l * side, path[i + 1].Z + dx / l * side);
+                    Mark(wheels, new[] { a, b }, 0.34, d => (float)Math.Clamp(1.5 - d / 0.2, 0, 1), false);
+                }
+            }
+        }
+
+        var bytes = new byte[size * size * 3];
         for (var i = 0; i < shut.Length; i++)
         {
-            bytes[i * 2] = (byte)(shut[i] * 255);
-            bytes[i * 2 + 1] = (byte)(tread[i] * 255);
+            bytes[i * 3] = (byte)(shut[i] * 255);
+            bytes[i * 3 + 1] = (byte)(tread[i] * 255);
+            bytes[i * 3 + 2] = (byte)(wheels[i] * 255);
         }
-        var image = Image.CreateFromData(size, size, false, Image.Format.Rg8, bytes);
+        var image = Image.CreateFromData(size, size, false, Image.Format.Rgb8, bytes);
         image.GenerateMipmaps();
         return ImageTexture.CreateFromImage(image);
+    }
+
+    private static readonly Point[][] Drives =
+    {
+        new Point[] { new(5, 31), new(4.6, 24), new(6.5, 16), new(9.5, 11.5), new(13.4, 9.6), new(17.5, 11.5) },
+        new Point[] { new(5, 30), new(4.4, 22), new(1, 17), new(-4.5, 16.6), new(-9.6, 13.2) },
+        new Point[] { new(4.8, 26), new(5.4, 17), new(9, 8.5), new(14.5, 2.5), new(20.4, 1.6), new(26, -1), new(31, -3) },
+        new Point[] { new(4.4, 20), new(-1.4, 10.4), new(-8, 8.6), new(-12.4, 3), new(-15.4, -6), new(-15.4, -11.8) },
+        new Point[] { new(20, 1.6), new(26.6, -4), new(29.4, -11.4), new(30.4, -18), new(26, -20), new(20, -19.6) },
+    };
+
+    private static List<Point> Curve(Point[] c)
+    {
+        var points = new List<Point>();
+        for (var i = 0; i + 1 < c.Length; i++)
+        {
+            Point p0 = c[Math.Max(i - 1, 0)], p1 = c[i], p2 = c[i + 1], p3 = c[Math.Min(i + 2, c.Length - 1)];
+            var steps = Math.Max(2, (int)p1.DistanceTo(p2));
+            for (var s = 0; s < steps; s++) points.Add(new Point(At(p0.X, p1.X, p2.X, p3.X, (double)s / steps), At(p0.Z, p1.Z, p2.Z, p3.Z, (double)s / steps)));
+        }
+        points.Add(c[^1]);
+        return points;
+        static double At(double a, double b, double c, double d, double t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
     }
 
     // Stone and scrub ----------------------------------------------------------------------------------------------------------------
@@ -205,7 +251,7 @@ internal static class SiteGround
             var seed = rock.Id.Aggregate(17, (h, ch) => h * 31 + ch) & 0xffff;
             var at = new Vector3((float)rock.Centre.X, (float)site.Ground.Height(rock.Centre.X, rock.Centre.Z), (float)rock.Centre.Z);
             var frame = new Transform3D(new Basis(Vector3.Up, -Mathf.DegToRad((float)rock.TurnDegrees)), at);
-            Boulder(seed, new Vector3((float)rock.Width, (float)rock.Height, (float)rock.Depth), 22, frame, v, n, c, idx);
+            Boulder(seed, new Vector3((float)rock.Width, (float)rock.Height, (float)rock.Depth), 22, 14, frame, v, n, c, idx);
         }
         return new MeshInstance3D { Name = "boulders", Mesh = Mesh(v.ToArray(), n.ToArray(), c.ToArray(), idx.ToArray(), material) };
     }
@@ -213,9 +259,8 @@ internal static class SiteGround
     /// <summary>
     /// A cube blown into a pillow and then sliced by planes at random, which is how stone breaks: flat faces, sharp arrises, no two alike.
     /// </summary>
-    private static void Boulder(int seed, Vector3 size, int cuts, Transform3D frame, List<Vector3> v, List<Vector3> n, List<Color> c, List<int> idx)
+    private static void Boulder(int seed, Vector3 size, int cuts, int grid, Transform3D frame, List<Vector3> v, List<Vector3> n, List<Color> c, List<int> idx)
     {
-        const int grid = 14;
         var rng = new Random(seed);
         var planes = new List<(Vector3 N, float D)>();
         for (var i = 0; i < cuts; i++)
@@ -314,7 +359,7 @@ internal static class SiteGround
             var n = new List<Vector3>();
             var c = new List<Color>();
             var idx = new List<int>();
-            Boulder(900 + k, new Vector3(2, 1.6f, 2), 9, Transform3D.Identity, v, n, c, idx);
+            Boulder(900 + k, new Vector3(2, 1.6f, 2), 9, 3, Transform3D.Identity, v, n, c, idx);
             into.AddChild(Many($"stones_{k}", Mesh(v.ToArray(), n.ToArray(), c.ToArray(), idx.ToArray(), paints.Ground), stones[k], null, 90));
         }
 
