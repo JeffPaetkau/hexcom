@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace Hexcom.Rules.Sites;
 
@@ -75,13 +76,16 @@ public sealed class OutpostGround : IGround
             _road[i] = sum / weight;
         }
 
-        for (var j = 0; j < Side; j++)
-        for (var i = 0; i < Side; i++)
+        // Nothing one spot needs is worked out at another, so the rows can go side by side.
+        Parallel.For(0, Side, j =>
         {
-            double x = -Baked + i * Cell, z = -Baked + j * Cell;
-            _heights[j * Side + i] = (float)Raw(x, z);
-            _surfaces[j * Side + i] = Raw(new Point(x, z));
-        }
+            for (var i = 0; i < Side; i++)
+            {
+                double x = -Baked + i * Cell, z = -Baked + j * Cell;
+                _heights[j * Side + i] = (float)Raw(x, z);
+                _surfaces[j * Side + i] = Raw(new Point(x, z));
+            }
+        });
     }
 
     public double Height(double x, double z)
@@ -179,6 +183,8 @@ public sealed class OutpostGround : IGround
         for (var i = 0; i + 1 < RoadLine.Count; i++)
         {
             Point a = RoadLine[i], b = RoadLine[i + 1];
+            // The points are at most four metres apart, so one much further off than the best so far cannot beat it.
+            if (Math.Abs(p.X - a.X) > best + 6 || Math.Abs(p.Z - a.Z) > best + 6) continue;
             double dx = b.X - a.X, dz = b.Z - a.Z;
             var t = Math.Clamp(((p.X - a.X) * dx + (p.Z - a.Z) * dz) / (dx * dx + dz * dz), 0, 1);
             var d = p.DistanceTo(new Point(a.X + dx * t, a.Z + dz * t));
