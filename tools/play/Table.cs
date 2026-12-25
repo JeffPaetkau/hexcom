@@ -199,6 +199,7 @@ internal sealed class Table
             "ambush" => new ArmAmbushOrder(Way(w[1]), w.Length > 2 ? double.Parse(w[2], CultureInfo.InvariantCulture) : 120),
             "spring" => new SpringAmbushOrder(Who(w[1])),
             "throw" => new ThrowOrder(HexOf(w[1])),
+            "smoke" => new ThrowOrder(HexOf(w[1]), GrenadeKind.Smoke),
             "door" => new DoorOrder(w.Length > 1 ? w[1] : Site.Doors.OrderBy(d => View.Field.ToDoor(d.Id, me.Hex.Point())).First().Id),
             "use" => new UseOrder(w.Length > 1 ? w[1] : null),
             "call" => new CallOrder(w.Length > 1 && w[1] == "shout" ? Channel.Shout : Channel.Radio),

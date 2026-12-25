@@ -22,6 +22,8 @@ var seed = Option("--seed");
 var night = Option("--night");
 var way = Option("--way");
 var level = Option("--level") ?? "normal";
+var as_ = Option("--as");
+var full = a.Remove("--full");
 var folder = Environment.GetEnvironmentVariable("HEXCOM_PLAY") ?? Path.Combine(FindRoot(), "tmp", "play");
 var file = Path.Combine(folder, game + ".txt");
 var verb = a.Count > 0 ? a[0] : "help";
@@ -31,9 +33,11 @@ if (verb == "help")
     Console.WriteLine("""
         play [--game NAME] new --seed N [--night N] [--way gate|gap|rear|pad] [--level easy|normal|hard]   begin a raid (the night, by default the seed, is where the patrol happens to be)
         play look                                       how things stand, with the map round the active soldier
-        play do "ORDER; ORDER; ..."                     stops early at a moment to answer, a refusal, a new face or the end of the turn
+        play [--as NAME] [--full] do "ORDER; ORDER; ..." for NAME only, if given; stops early at a moment to answer, a refusal, a new face or the end of the turn
         play answer NAME|all N|hold|suggested           answer a moment
         play what-if X,Z [walk|crouch]                  a move there: cost, bank, who would see it, shots from there
+        play card X,Z [walk|crouch]                     the same as the game's own card has it, and no more
+        play tips                                       what the game tells somebody new
         play try "ORDER"                                what an order would come to
         play shots / contacts / reach / spots [walk|crouch] [X,Z]
         play march X,Z [walk|crouch] [ROUNDS] [keep N] [out]  everybody moves that way turn after turn, keeping N points back, until anything at all is noticed; with out, each leaves when he can
@@ -41,7 +45,7 @@ if (verb == "help")
         play events [N]                                 everything known to have happened, or the last N lines' worth of log
         play reveal [FROM [TO]] / play summary          only once it is over
         ORDERS: move X,Z [walk|crouch]; toward X,Z [walk|crouch] [KEEP] as far that way as the points go, keeping some; turn B; crouch; stand; fire E1 [snap|standard|aimed|burst]; reload; watch B [DEG]; ambush B [DEG];
-                spring E1; throw X,Z; door [ID]; use [ID]; call [radio|shout]; leave; end; withdraw. A bearing B is degrees, n/ne/.., X,Z or E1.
+                spring E1; throw X,Z; smoke X,Z; door [ID]; use [ID]; call [radio|shout]; leave; end; withdraw. A bearing B is degrees, n/ne/.., X,Z or E1.
         """);
     return;
 }
@@ -73,10 +77,14 @@ switch (verb)
     case "do" or "answer":
     {
         var lines = verb == "answer" ? new[] { "answer " + string.Join(' ', a.Skip(1)) } : string.Join(' ', a.Skip(1)).Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var given = 0;
+        var first = view.Active;
         foreach (var said in lines)
         {
             var line = said;
             var who = view.Active;
+            // A row of orders is for one man: when it stops halfway, the next row must not go to him by mistake, nor to the next in turn.
+            if (as_ is not null && who?.Name.StartsWith(as_, StringComparison.OrdinalIgnoreCase) != true) { Console.WriteLine($"  !! It is {who?.Name ?? "nobody"}'s turn, not {as_}'s: nothing done"); break; }
             if (said.StartsWith("toward ") && who is not null)
             {
                 var w = said.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -85,14 +93,18 @@ switch (verb)
             var inView = view.Contacts.Count(c => c.InView);
             Console.WriteLine($"> {who?.Name ?? ""}: {line}");
             if (table.Say(line) is { } refusal) { Console.WriteLine($"  REFUSED: {refusal}"); break; }
-            screen.Events(table.Before);
+            given++;
+            screen.Events(table.Before, !full);
             if (view.Window is not null || view.Active != who || view.Mission.Over || view.Contacts.Count(c => c.InView) > inView) break;
         }
+        if (given < lines.Length) Console.WriteLine($"  !! NOT GIVEN: {string.Join("; ", lines.Skip(given))}{(view.Active == first && first is not null ? $"  (still {first.Name}'s turn)" : "")}");
         screen.Short();
         break;
     }
     case "march": March(a[1], a.Skip(2).Any(x => x.StartsWith('w')) ? "walk" : "crouch", a.Skip(2).Where(x => int.TryParse(x, out _)).Select(int.Parse).DefaultIfEmpty(1).First(), a.IndexOf("keep") is > 0 and var k ? int.Parse(a[k + 1]) : 0, a.Contains("out")); screen.Short(); break;
     case "what-if": screen.WhatIf(a[1], a.ElementAtOrDefault(2)); break;
+    case "card": screen.Card(a[1], a.ElementAtOrDefault(2)); break;
+    case "tips": Screen.Tips(FindRoot()); break;
     case "try": screen.Try(string.Join(' ', a.Skip(1))); break;
     case "shots": screen.Shots(); break;
     case "contacts": screen.Contacts(); break;
