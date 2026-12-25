@@ -5,7 +5,7 @@ data core and get out. [summary.md](summary.md) is the plan and what was learned
 
 ## Playing
 
-Godot 4.7.2 .NET is needed (WinGet: `GodotEngine.GodotEngine.Mono`; it is not on the PATH). Build, let Godot import what is new, and run:
+Double-click `play.cmd`: it builds, imports what is new and starts the raid. By hand: Godot 4.7.2 .NET is needed (WinGet: `GodotEngine.GodotEngine.Mono`; it is not on the PATH). Build, let Godot import what is new, and run:
 
 ```powershell
 $godot = "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\GodotEngine.GodotEngine.Mono_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe"
