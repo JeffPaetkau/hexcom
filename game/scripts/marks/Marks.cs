@@ -1,39 +1,412 @@
+using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using Godot;
 
 namespace Hexcom.Game.Fx;
 
 /// <summary>
 /// Everything drawn on the ground to plan with. Knows no rules: places and enums in, light on the ground out. Marks are projected onto
-/// whatever is there, so slopes, steps and decks need no care from the caller.
+/// whatever is there, so slopes, steps and decks need no care from the caller; walls, props and people more than a hand above the
+/// ground are left alone.
 /// </summary>
+/// <remarks>
+/// Heights matter: give every place its ground height. Calling a Show again moves or changes the mark, so it can be called every frame
+/// the mouse moves; only <see cref="ShowReach"/> should wait for a real change. Do not alter the lists given to it afterwards. Everything eases in and out.
+/// </remarks>
 public partial class Marks : Node3D
 {
-    public ReachStyle Style { get; set; } = ReachStyle.Edge;
+    // The palette. Ours is cool and theirs is hot; amber is a price or a doubt.
+    public static readonly Color Aimed = new(0.45f, 0.95f, 1.0f);
+    public static readonly Color Snap = new(0.22f, 0.62f, 1.0f);
+    public static readonly Color Spent = new(1.0f, 0.63f, 0.25f);
+    public static readonly Color Theirs = new(1.0f, 0.27f, 0.16f);
+    public static readonly Color Neutral = new(0.86f, 0.93f, 1.0f);
+    public static readonly Color Gold = new(1.0f, 0.80f, 0.36f);
+    public static readonly Color Way = new(0.42f, 1.0f, 0.66f);
+
+    private enum Kind { Cursor, Active, Ripple, Noise, LastSeen, Movement, Heard, Believed, Zone, Blast, Stand }
+
+    private readonly List<Projector> _all = new();
+    private readonly Dictionary<string, Projector> _cones = new(), _contacts = new();
+    private readonly Dictionary<string, (Projector Ring, Projector Shaft)> _beacons = new();
+    private readonly List<Projector> _ripples = new();
+
+    private Projector? _reach, _cursor, _active, _path, _noise, _blast, _stand, _figure, _sights, _throw;
+    private ReachStyle _style;
+    private float _reveal = 1f;
+    private Task<ReachField?>? _building;
+
+    /// <summary>How the reach is drawn. May be changed while it is shown.</summary>
+    public ReachStyle Style
+    {
+        get => _style;
+        set { _style = value; _reach?.Set("style", (int)value); }
+    }
+
+    /// <summary>Multiplies the light of every mark, for scenes much brighter or darker than dusk.</summary>
     public float Brightness { get; set; } = 1f;
 
-    public void ShowReach(IReadOnlyList<ReachCell> cells, IReadOnlyList<Barrier> barriers, Vector3 from) { }
-    public void HideReach() { }
-    public void ShowCursor(Vector3 at, CursorKind kind = CursorKind.Neutral) { }
-    public void HideCursor() { }
-    public void ShowPath(IReadOnlyList<PathStop> stops) { }
-    public void HidePath() { }
-    public void ShowGhost(Vector3 at, float facingDegrees, bool crouched = false) { }
-    public void HideGhost() { }
-    public void ShowActive(Vector3 at, MarkSide side = MarkSide.Ours) { }
-    public void HideActive() { }
-    public void ShowOverwatch(string id, Vector3 apex, IReadOnlyList<Vector2> outline, MarkSide side = MarkSide.Ours) { }
-    public void HideOverwatch(string id) { }
-    public void ShowSightLines(IReadOnlyList<SightLine> lines) { }
-    public void HideSightLines() { }
-    public void Ripple(Vector3 at, float radius, MarkSide side = MarkSide.Neutral) { }
-    public void ShowNoise(Vector3 at, float radius) { }
-    public void HideNoise() { }
-    public void ShowContact(string id, ContactMark kind, Vector3 at, float blur = 0f, float freshness = 1f) { }
-    public void HideContact(string id) { }
-    public void ShowBeacon(string id, BeaconKind kind, Vector3 at, float radius) { }
-    public void HideBeacon(string id) { }
-    public void ShowThrow(Vector3 from, Vector3 to, float blast, bool allowed = true) { }
-    public void HideThrow() { }
-    public void HideAll() { }
+    /// <summary>The body shown where the soldier will stand, feet at the origin facing north (-Z). Null for a plain figure of light.</summary>
+    public Mesh? GhostFigure { get; set; }
+
+    /// <summary>Wait for the reach to be worked out instead of putting it up when ready. For pictures.</summary>
+    public bool Immediate { get; set; }
+
+    /// <summary>Points between the fine lines of <see cref="ReachStyle.Contours"/>.</summary>
+    public float ContourInterval { get; set; } = 10f;
+
+    // ---- reach --------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Show how far the soldier at <paramref name="from"/> can go. The barriers are whatever cannot be walked through: walls, shut doors,
+    /// fences, and props as <see cref="Barrier.Box"/>. A hex left out of the cells is left out of the picture, even one alone in the middle.
+    /// </summary>
+    public void ShowReach(IReadOnlyList<ReachCell> cells, IReadOnlyList<Barrier> barriers, Vector3 from)
+    {
+        // Some tens of milliseconds of arithmetic, so it is done aside and put up a frame or two later.
+        _building = Task.Run(() => ReachField.Build(cells, barriers, from));
+        if (Immediate) { _building.Wait(); PutUpReach(); }
+    }
+
+    private void PutUpReach()
+    {
+        if (_building is not { IsCompleted: true } done) return;
+        _building = null;
+        if (done.IsFaulted) GD.PushError(done.Exception!.ToString());
+        if (!done.IsCompletedSuccessfully || done.Result is not { } field) { _reach?.Fade(); return; }
+
+        _reach ??= Add(new Projector("mark_reach", 0));
+        _reach.Set("fields", ImageTexture.CreateFromImage(field.Distances));
+        _reach.Set("levels", ImageTexture.CreateFromImage(field.Heights));
+        _reach.Set("area", Corner(field.Area));
+        _reach.Set("dearest", field.DearestCost);
+        _reach.Set("interval", ContourInterval);
+        _reach.Set("style", (int)_style);
+        Cover(_reach, field.Area, field.Lowest, field.Highest);
+        _reveal = 0f;
+        _reach.Set("reveal", 0f);
+        _reach.Show();
+    }
+
+    public void HideReach() { _building = null; _reach?.Fade(); }
+
+    // ---- the soldier's own marks ---------------------------------------------------------------------------------------------
+
+    public void ShowCursor(Vector3 at, CursorKind kind = CursorKind.Neutral)
+    {
+        _cursor ??= Add(new Projector("mark_ground", 6));
+        _cursor.Rate = 20f;
+        var tint = kind switch { CursorKind.Move => Aimed, CursorKind.Attack => Theirs, CursorKind.Refused => new Color(0.62f, 0.62f, 0.66f), _ => Neutral };
+        Round(_cursor, Kind.Cursor, at, kind == CursorKind.Attack ? 0.56f : 0.44f, tint, 1.0f);
+    }
+
+    public void HideCursor() => _cursor?.Fade();
+
+    public void ShowActive(Vector3 at, MarkSide side = MarkSide.Ours)
+    {
+        _active ??= Add(new Projector("mark_ground", 5));
+        Round(_active, Kind.Active, at, 0.5f, Of(side), 1.0f);
+    }
+
+    public void HideActive() => _active?.Fade();
+
+    /// <summary>
+    /// Show the way from the first stop to the last. The stops may zigzag from hex to hex: the line is drawn as somebody would walk it, never
+    /// more than about 0.4 m from a stop. Each stop's band says what is left to bank there.
+    /// </summary>
+    public void ShowPath(IReadOnlyList<PathStop> stops)
+    {
+        if (stops.Count < 2) { HidePath(); return; }
+
+        var way = Curve.Through(stops);
+        var low = new Vector2(float.MaxValue, float.MaxValue);
+        var high = -low;
+        float lowest = float.MaxValue, highest = float.MinValue;
+        foreach (var p in way.Points)
+        {
+            var plan = new Vector2(p.X, p.Z);
+            low = low.Min(plan); high = high.Max(plan);
+            lowest = Math.Min(lowest, p.Y); highest = Math.Max(highest, p.Y);
+        }
+        low -= Vector2.One * 0.9f; high += Vector2.One * 0.9f;
+
+        var size = high - low;
+        var perMetre = Math.Min(10f, 640f / Math.Max(size.X, size.Y));
+        int width = Mathf.CeilToInt(size.X * perMetre) + 1, height = Mathf.CeilToInt(size.Y * perMetre) + 1;
+        var texel = 1f / perMetre;
+        var data = way.Rasterise(low, width, height, texel);
+        var area = new Rect2(low - Vector2.One * texel / 2f, new Vector2(width, height) * texel);
+
+        _path ??= Add(new Projector("mark_path", 2));
+        _path.Rate = 16f;
+        _path.Set("field", ImageTexture.CreateFromImage(Image.CreateFromData(width, height, false, Image.Format.Rgbf, MemoryMarshal.AsBytes(data.AsSpan()))));
+        _path.Set("area", Corner(area));
+        _path.Set("whole", way.Length);
+        _path.Set("snap_from", way.SnapFrom);
+        _path.Set("spent_from", way.SpentFrom);
+        Cover(_path, area, lowest, highest);
+        _path.Show();
+    }
+
+    public void HidePath() => _path?.Fade();
+
+    /// <summary>Show where the soldier would stand and face. Compass degrees, 0 north, clockwise.</summary>
+    public void ShowGhost(Vector3 at, float facingDegrees, bool crouched = false)
+    {
+        _stand ??= Add(new Projector("mark_ground", 4));
+        _stand.Set("turn", Mathf.DegToRad(facingDegrees));
+        Round(_stand, Kind.Stand, at, 0.46f, Aimed, 1.4f);
+
+        _figure ??= Add(new Projector("mark_ghost", 1, Figure.Standing));
+        _figure.Mesh = GhostFigure ?? (crouched ? Figure.Crouching : Figure.Standing);
+        _figure.Set("tint", Aimed);
+        _figure.GlobalTransform = new Transform3D(new Basis(Vector3.Up, -Mathf.DegToRad(facingDegrees)), at);
+        _figure.Show();
+    }
+
+    public void HideGhost() { _stand?.Fade(); _figure?.Fade(); }
+
+    // ---- fighting ------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Show the ground an arc covers, as an outline on the plan (x, z) already clipped by the walls. Theirs is hatched.
+    /// <see cref="Arc"/> makes a plain outline if there is none to hand.
+    /// </summary>
+    public void ShowOverwatch(string id, Vector3 apex, IReadOnlyList<Vector2> outline, MarkSide side = MarkSide.Ours, float up = 1.5f, float down = 1.5f)
+    {
+        if (outline.Count < 3) { HideOverwatch(id); return; }
+
+        var low = outline[0];
+        var high = outline[0];
+        var furthest = 1f;
+        foreach (var p in outline)
+        {
+            low = low.Min(p); high = high.Max(p);
+            furthest = Math.Max(furthest, p.DistanceTo(new Vector2(apex.X, apex.Z)));
+        }
+        low -= Vector2.One; high += Vector2.One;
+        var size = high - low;
+        var perMetre = Math.Min(8f, 512f / Math.Max(size.X, size.Y));
+        int width = Mathf.CeilToInt(size.X * perMetre) + 1, height = Mathf.CeilToInt(size.Y * perMetre) + 1;
+        var texel = 1f / perMetre;
+        var data = Outline.FromPolygon(outline, low, width, height, texel);
+        var area = new Rect2(low - Vector2.One * texel / 2f, new Vector2(width, height) * texel);
+
+        if (!_cones.TryGetValue(id, out var cone)) _cones[id] = cone = Add(new Projector("mark_cone", 1));
+        cone.Set("field", ImageTexture.CreateFromImage(Image.CreateFromData(width, height, false, Image.Format.Rf, MemoryMarshal.AsBytes(data.AsSpan()))));
+        cone.Set("area", Corner(area));
+        cone.Set("apex", apex);
+        cone.Set("furthest", furthest);
+        cone.Set("tint", side == MarkSide.Theirs ? Theirs : side == MarkSide.Ours ? new Color(0.50f, 0.86f, 1.0f) : Neutral);
+        cone.Set("hatched", side == MarkSide.Theirs ? 1f : 0f);
+        cone.Set("heights", new Vector2(apex.Y - down, apex.Y + up));
+        Cover(cone, area, apex.Y - down, apex.Y + up);
+        cone.Show();
+    }
+
+    public void HideOverwatch(string id) { if (_cones.TryGetValue(id, out var cone)) cone.Fade(); }
+
+    /// <summary>
+    /// An arc's outline with straight walls taken out of it: apex, how wide, how far, and what stops the eye. For demonstrations and for
+    /// callers without a sight query of their own.
+    /// </summary>
+    public static List<Vector2> Arc(Vector3 apex, float facingDegrees, float widthDegrees, float reach, IReadOnlyList<Barrier> barriers)
+    {
+        var from = new Vector2(apex.X, apex.Z);
+        var outline = new List<Vector2> { from };
+        var steps = (int)(widthDegrees * 3f);
+        for (var i = 0; i <= steps; i++)
+        {
+            var bearing = Mathf.DegToRad(facingDegrees - widthDegrees / 2f + widthDegrees * i / steps);
+            var ahead = new Vector2(Mathf.Sin(bearing), -Mathf.Cos(bearing));
+            var far = reach;
+            foreach (var wall in barriers)
+            {
+                var e = wall.B - wall.A;
+                var cross = ahead.Cross(e);
+                if (Math.Abs(cross) < 1e-6f) continue;
+                var f = wall.A - from;
+                var t = f.Cross(e) / cross;
+                var s = f.Cross(ahead) / cross;
+                if (t > 0f && s is >= 0f and <= 1f) far = Math.Min(far, Math.Max(0f, t - wall.Thickness / 2f));
+            }
+            outline.Add(from + ahead * far);
+        }
+        return outline;
+    }
+
+    /// <summary>
+    /// Lines through the air between a place and those who matter to it. Ours run out, cool; theirs run in, hot. Clear is unbroken,
+    /// partly covered is dashed, blocked is a thin dotted trace that stops at a cross.
+    /// </summary>
+    public void ShowSightLines(IReadOnlyList<SightLine> lines)
+    {
+        if (lines.Count == 0) { HideSightLines(); return; }
+
+        var ribbon = new Ribbon();
+        foreach (var sight in lines)
+        {
+            // The two directions between the same people run side by side.
+            var run = sight.To - sight.From;
+            var aside = run.Cross(Vector3.Up).Normalized() * 0.07f;
+            Vector3 from = sight.From + aside, to = sight.To + aside;
+            var tint = Of(sight.Side);
+            switch (sight.Kind)
+            {
+                case SightKind.Clear:
+                    ribbon.Line(from, to, tint, 0f, 1f);
+                    ribbon.Ring(to, 0.16f, tint);
+                    break;
+                case SightKind.Partly:
+                    ribbon.Line(from, to, tint with { A = 0.85f }, 1f, 1f);
+                    ribbon.Ring(to, 0.11f, tint with { A = 0.7f });
+                    break;
+                default:
+                    var stop = (sight.BlockedAt ?? from.Lerp(to, 0.5f)) + (sight.BlockedAt is null ? Vector3.Zero : aside);
+                    ribbon.Line(from, stop, tint with { A = 0.40f }, 2f, 0f);
+                    ribbon.Cross(stop, 0.16f, tint with { A = 0.85f });
+                    break;
+            }
+        }
+
+        _sights ??= Add(new Projector("mark_line", 7, new ArrayMesh()));
+        _sights.Rate = 20f;
+        _sights.Mesh = ribbon.Build();
+        _sights.GlobalTransform = Transform3D.Identity;
+        _sights.Show();
+    }
+
+    public void HideSightLines() => _sights?.Fade();
+
+    /// <summary>Show a throw from the hand to the ground, and what it would hurt there.</summary>
+    public void ShowThrow(Vector3 from, Vector3 to, float blast, bool allowed = true)
+    {
+        var tint = allowed ? Spent : new Color(0.62f, 0.62f, 0.66f);
+        var ribbon = new Ribbon();
+        var points = new List<Vector3>();
+        for (var i = 0; i <= 40; i++) points.Add(Lob.At(from, to, i / 40f));
+        ribbon.Line(points, tint, allowed ? 1f : 2f, 1f);
+
+        _throw ??= Add(new Projector("mark_line", 7, new ArrayMesh()));
+        _throw.Set("half_width", 0.03f);
+        _throw.Mesh = ribbon.Build();
+        _throw.GlobalTransform = Transform3D.Identity;
+        _throw.Show();
+
+        _blast ??= Add(new Projector("mark_ground", 3));
+        Round(_blast, Kind.Blast, to, blast, allowed ? new Color(1f, 0.45f, 0.16f) : tint, blast + 0.6f, 1.2f);
+    }
+
+    public void HideThrow() { _throw?.Fade(); _blast?.Fade(); }
+
+    // ---- what is heard and guessed -------------------------------------------------------------------------------------------
+
+    /// <summary>A noise running out over the ground, once.</summary>
+    public void Ripple(Vector3 at, float radius, MarkSide side = MarkSide.Neutral)
+    {
+        var ripple = _ripples.Find(r => r.Out && !r.Visible);
+        if (ripple is null) _ripples.Add(ripple = Add(new Projector("mark_ground", 3)));
+        ripple.Age = 0f;
+        ripple.Lasts = 0.5f + Mathf.Sqrt(Math.Min(radius, 40f)) * 0.22f;
+        ripple.Rate = 100f;
+        ripple.Set("phase", 0f);
+        Round(ripple, Kind.Ripple, at, radius, Of(side), radius + 0.5f, 2.5f);
+    }
+
+    /// <summary>How far a noise would carry, for as long as it is being thought about.</summary>
+    public void ShowNoise(Vector3 at, float radius)
+    {
+        _noise ??= Add(new Projector("mark_ground", 1));
+        Round(_noise, Kind.Noise, at, radius, new Color(1f, 0.82f, 0.45f), radius + 0.6f, 2.5f);
+    }
+
+    public void HideNoise() => _noise?.Fade();
+
+    /// <summary>
+    /// A sign for somebody not in sight. <paramref name="blur"/> is how far off it may be in metres; <paramref name="freshness"/> runs from 1,
+    /// just now, to 0, stale, and empties the ring like a clock.
+    /// </summary>
+    public void ShowContact(string id, ContactMark kind, Vector3 at, float blur = 0f, float freshness = 1f, MarkSide? side = null)
+    {
+        if (!_contacts.TryGetValue(id, out var sign)) _contacts[id] = sign = Add(new Projector("mark_ground", 4));
+        var tint = side is { } s ? Of(s) : kind is ContactMark.Movement or ContactMark.Sound ? Spent : Theirs;
+        sign.Set("freshness", Mathf.Clamp(freshness, 0f, 1f));
+        sign.Set("blur", blur);
+        Round(sign, Kind.LastSeen + (int)kind, at, 0.5f, tint, Math.Max(1.6f, blur + 0.5f), blur > 0.6f ? 1.5f : 0.45f);
+    }
+
+    public void HideContact(string id) { if (_contacts.TryGetValue(id, out var sign)) sign.Fade(); }
+
+    // ---- places to go --------------------------------------------------------------------------------------------------------
+
+    /// <summary>A place that matters: a zone on the ground and a column of light over it.</summary>
+    public void ShowBeacon(string id, BeaconKind kind, Vector3 at, float radius)
+    {
+        if (!_beacons.TryGetValue(id, out var beacon))
+            _beacons[id] = beacon = (Add(new Projector("mark_ground", 1)), Add(new Projector("mark_shaft", 1, Shaft)));
+
+        var tint = kind switch { BeaconKind.Exit => Way, BeaconKind.Objective => Gold, _ => Theirs };
+        Round(beacon.Ring, Kind.Zone, at, radius, tint, radius + 0.6f, 1.2f);
+        beacon.Shaft.Set("tint", tint);
+        var height = kind == BeaconKind.Exit ? 5f : 7f;
+        beacon.Shaft.GlobalTransform = new Transform3D(Basis.FromScale(new Vector3(radius, height, radius)), at + Vector3.Up * height / 2f);
+        beacon.Shaft.Show();
+    }
+
+    public void HideBeacon(string id)
+    {
+        if (!_beacons.TryGetValue(id, out var beacon)) return;
+        beacon.Ring.Fade();
+        beacon.Shaft.Fade();
+    }
+
+    // ---- all of them ---------------------------------------------------------------------------------------------------------
+
+    /// <summary>Everything to do with planning a move, at once. Contacts, beacons and overwatch stay.</summary>
+    public void HidePlanning() { HideReach(); HideCursor(); HidePath(); HideGhost(); HideSightLines(); HideThrow(); HideNoise(); }
+
+    public void HideAll() { foreach (var mark in _all) mark.Fade(); }
+
+    public override void _Process(double delta)
+    {
+        PutUpReach();
+        foreach (var mark in _all) mark.Tick((float)delta, Brightness);
+        if (_reveal < 1f && _reach is not null)
+        {
+            _reveal = Mathf.MoveToward(_reveal, 1f, (float)delta * 3.5f);
+            _reach.Set("reveal", _reveal);
+        }
+    }
+
+    private static readonly CylinderMesh Shaft = new() { TopRadius = 1f, BottomRadius = 1f, Height = 1f, CapTop = false, CapBottom = false, RadialSegments = 48, Rings = 1 };
+
+    private Projector Add(Projector mark)
+    {
+        _all.Add(mark);
+        AddChild(mark);
+        return mark;
+    }
+
+    private static Color Of(MarkSide side) => side switch { MarkSide.Ours => Aimed, MarkSide.Theirs => Theirs, _ => Neutral };
+
+    private static Vector4 Corner(Rect2 area) => new(area.Position.X, area.Position.Y, area.Size.X, area.Size.Y);
+
+    private static void Cover(Projector mark, Rect2 area, float lowest, float highest)
+    {
+        var centre = area.GetCenter();
+        mark.Cover(new Vector3(centre.X, (lowest + highest) / 2f, centre.Y), new Vector3(area.Size.X, highest - lowest + 1.2f, area.Size.Y));
+    }
+
+    private static void Round(Projector mark, Kind kind, Vector3 at, float radius, Color tint, float half, float up = 0.45f)
+    {
+        mark.Set("kind", (int)kind);
+        mark.Set("centre", at);
+        mark.Set("radius", radius);
+        mark.Set("tint", tint);
+        mark.Set("reach_up", up);
+        mark.Cover(at, new Vector3(half * 2f, up * 2f + 0.4f, half * 2f));
+        mark.Show();
+    }
 }
