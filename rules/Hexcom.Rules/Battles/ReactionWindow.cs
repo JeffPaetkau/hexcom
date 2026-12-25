@@ -52,7 +52,11 @@ public sealed record ReactionOption(
 
 /// <summary>What one soldier may do about it.</summary>
 /// <param name="Purse">How many points he may spend on it.</param>
-public sealed record ReactionOffer(int Reactor, int Subject, ReactionKind Kind, int Purse, IReadOnlyList<ReactionOption> Options, ReactionOption Suggested);
+/// <param name="Stretches">The rest of the mover's way as this one will see it. Empty when he is not moving.</param>
+public sealed record ReactionOffer(int Reactor, int Subject, ReactionKind Kind, int Purse, IReadOnlyList<ReactionOption> Options, ReactionOption Suggested, IReadOnlyList<Stretch> Stretches);
+
+/// <summary>From one tick of the action to another, how much of the mover shows.</summary>
+public sealed record Stretch(int From, int To, double Exposure);
 
 /// <summary>
 /// The moment the battle is stopped at, waiting for one side's answers. Give each offer an answer with <see cref="Battle.Answer"/>;
@@ -62,11 +66,12 @@ public sealed class ReactionWindow
 {
     private readonly Dictionary<int, ReactionOption> _answers = new();
 
-    internal ReactionWindow(Side asked, int subject, int tick, IReadOnlyList<ReactionOffer> offers)
+    internal ReactionWindow(Side asked, int subject, int tick, int ends, IReadOnlyList<ReactionOffer> offers)
     {
         Asked = asked;
         Subject = subject;
         Tick = tick;
+        Ends = ends;
         Offers = offers;
     }
 
@@ -78,6 +83,9 @@ public sealed class ReactionWindow
 
     /// <summary>Where on the committed action's clock it is stopped.</summary>
     public int Tick { get; }
+
+    /// <summary>The tick on the same clock at which the action would be over.</summary>
+    public int Ends { get; }
 
     public IReadOnlyList<ReactionOffer> Offers { get; }
 

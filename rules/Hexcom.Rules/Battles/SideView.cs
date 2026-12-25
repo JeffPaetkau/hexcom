@@ -71,29 +71,92 @@ public sealed partial class SideView
     public int LogLength => _battle.Log.Count;
 
     /// <summary>What an order to the active soldier would come to. Refused if it is not this side's turn.</summary>
-    public OrderPlan Plan(Order order) => _battle.Plan(order);
+    public OrderPlan Plan(Order order)
+        => _battle.Phase == Phase.Order && Active is null ? new OrderPlan(order, "Not our turn", 0, 0, 0, Array.Empty<Witness>()) : _battle.Plan(order);
 
     // ---- knowing ----
 
     /// <summary>The side's contacts: for each opponent, what the best informed of ours holds, in view if anybody has him in view.</summary>
-    public IReadOnlyList<Contact> Contacts => throw new NotImplementedException();
+    public IReadOnlyList<Contact> Contacts => _battle.Contacts(Side);
 
-    public Contact? ContactOn(int subject) => throw new NotImplementedException();
+    public Contact? ContactOn(int subject) => Contacts.FirstOrDefault(c => c.Subject == subject);
 
     /// <summary>What one of ours holds himself. A mind decides for a soldier from these, not from the side's.</summary>
-    public IReadOnlyList<Contact> ContactsOf(int observer) => throw new NotImplementedException();
+    public IReadOnlyList<Contact> ContactsOf(int observer) => _battle.ContactsOf(Ours(observer));
 
     /// <summary>The turn order, as far as this side can know it.</summary>
-    public IReadOnlyList<StripEntry> Strip => throw new NotImplementedException();
+    public IReadOnlyList<StripEntry> Strip
+    {
+        get
+        {
+            var strip = new List<StripEntry>();
+            foreach (var s in _battle.TurnOrder)
+            {
+                if (!s.InPlay && s.Side == Side) continue;
+                var active = s == _battle.Active;
+                if (s.Side == Side) strip.Add(new StripEntry(s.Id, s.Side, s.Name, s.Role, s.Acted, active));
+                else if (_battle.ContactOf(Side, s) is { Rung: >= Rung.Searching } c)
+                    strip.Add(new StripEntry(s.Id, s.Side, c.Mind.Name, c.Mind.Role, s.Acted, active && c.InView));
+            }
+
+            return strip;
+        }
+    }
 
     // ---- the ground ----
 
     /// <summary>Where one of ours can get to with a budget (default: his points left), and what it would leave him.</summary>
-    public Grounds.Reach Reach(Soldier soldier, Gait gait = Gait.Walk, int? budget = null) => throw new NotImplementedException();
+    public Grounds.Reach Reach(Soldier soldier, Gait gait = Gait.Walk, int? budget = null)
+    {
+        Ours(soldier.Id);
+        var ways = _battle.WaysOf(soldier, gait, budget ?? soldier.Ap);
+        var stance = (gait == Gait.Crouched) == (soldier.Stance == Stance.Crouching) ? 0 : soldier.Stats.Costs.Turn(Rules.Prices.Stance);
+        var reached = new Dictionary<Hex, Reached>();
+        foreach (var hex in ways.Hexes)
+        {
+            var cost = hex == soldier.Hex ? 0 : ways.CostOf(hex) + stance;
+            reached[hex] = new Reached(hex, cost, soldier.Ap - cost, Rules.Turns.Banked(Math.Max(0, soldier.Ap - cost)));
+        }
+
+        return new Grounds.Reach(soldier.Hex, reached, hex => ways.PathTo(hex, soldier.Facing, hex == soldier.Hex ? 0 : stance));
+    }
 
     /// <summary>What a hex offers against the known opponents, or only against those one of ours knows of himself.</summary>
-    public HexReport Report(Hex hex, Stance stance, int? asKnownTo = null) => throw new NotImplementedException();
+    public HexReport Report(Hex hex, Stance stance, int? asKnownTo = null)
+    {
+        var lines = new List<Exposure>();
+        var spot = Field.Stand(hex);
+        foreach (var contact in asKnownTo is { } who ? ContactsOf(who) : Contacts)
+        {
+            var theirs = Field.LookAt(contact.Place, contact.Stance, hex, stance);
+            var ours = Field.Exposure(hex, stance, contact.Place, contact.Stance);
 
-    /// <summary>How a shot by one of ours would stand from a hex he might be in, at a contact where it was last known to be.</summary>
-    public ShotPlan? ShotFrom(Soldier soldier, Hex hex, Stance stance, int target, FireMode mode) => throw new NotImplementedException();
+            // Until he has been recognised he is taken to carry what most of them carry.
+            var weapon = contact.Identified ? _battle.Everyone[contact.Subject].Weapon : Armoury.GuardRifle;
+            var standard = weapon.Mode("Standard") ?? weapon.Modes[0];
+            var metres = Field.Stand(contact.Place).DistanceTo(spot);
+            var toRounds = theirs.For(weapon.Family);
+            var watching = contact.Heading is { } h && (Bearing.Of(contact.Place, hex) is not { } b || Bearing.Apart(h, b) <= Rules.Noticing.FrontArc / 2 + 0.01);
+            lines.Add(new Exposure(contact, metres, theirs.Eyes, toRounds, ours, watching,
+                _battle.HitChance(weapon, metres, toRounds, standard, 10, contact.Stance, 1, false),
+                Body.Eye(Field.Stand(contact.Place), contact.Stance), Body.Chest(spot, stance)));
+        }
+
+        return new HexReport(hex, spot, stance, Field.CanStand(hex), Field.BuildingAt(hex)?.Id, lines.Count == 0 ? 0 : lines.Max(l => l.OfMe), lines.Sum(l => l.HitChance), lines);
+    }
+
+    /// <summary>
+    /// How a shot by one of ours would stand from a hex he might be in, at a contact where it was last known to be. Null when he knows of no
+    /// such opponent. It does not ask whether he may: a chance of 0 is no line or out of range.
+    /// </summary>
+    public ShotPlan? ShotFrom(Soldier soldier, Hex hex, Stance stance, int target, FireMode mode)
+        => ContactsOf(soldier.Id).FirstOrDefault(c => c.Subject == target) is { } c
+            ? _battle.Shot(soldier, hex, stance, _battle.Everyone[target], c.Place, c.Stance, mode)
+            : null;
+
+    private Soldier Ours(int id)
+    {
+        var soldier = _battle.Everyone[id];
+        return soldier.Side == Side ? soldier : throw new ArgumentException($"{id} is not one of this side's soldiers.");
+    }
 }

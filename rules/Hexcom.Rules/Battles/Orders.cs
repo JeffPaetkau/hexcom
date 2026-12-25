@@ -64,3 +64,6 @@ public sealed record LeaveOrder : Order;
 public sealed record DeclareOrder(Activity Activity, string Reason = "") : Order;
 
 public sealed record EndTurnOrder : Order;
+
+/// <summary>Call the mission off: whoever is standing in an exit is out, and whoever is not is left behind. The squad's only.</summary>
+public sealed record WithdrawOrder : Order;
