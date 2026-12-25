@@ -27,7 +27,7 @@ internal sealed class Table
         _file = file;
         var model = level switch { "easy" => MindModel.Easy, "hard" => MindModel.Hard, "normal" => MindModel.Normal, _ => throw new ArgumentException($"no such level as {level}") };
         Site = Outpost.Build();
-        Battle = new Battle(Site, OutpostRoster.Build(Site, night, way, model), seed, start: way);
+        Battle = new Battle(Site, OutpostRoster.Build(Site, night, way, model), seed, model.Rules(RuleBook.Default, way), start: way);
         View = Battle.View(Side.Player);
         _hostile = new HostileMind(seed, model);
         _hostile.Prepare(Battle.View(Side.Hostile));
