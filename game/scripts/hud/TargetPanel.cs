@@ -175,6 +175,9 @@ public partial class TargetPanel : HudPart
 public partial class HexTip : HudPart
 {
     private HexView? _shown;
+    private Vector2 _off;
+    private int _corner = -1;
+    private bool _snap = true;
 
     public HexTip() => Slide = new Vector2(0, 5);
 
@@ -186,7 +189,46 @@ public partial class HexTip : HudPart
         return s.Hover is not null && s.Target is null && s.Phase == HudPhase.Orders;
     }
 
-    protected override bool Animate(float delta) => true; // it follows the cursor
+    protected override bool Animate(float delta)
+    {
+        var goal = Corner(Tall());
+        _off = _snap ? goal : _off.Lerp(goal, 1f - Mathf.Exp(-22f * delta));
+        _snap = Reveal < 0.3f;
+        return true; // it follows the cursor
+    }
+
+    public override void Settle() { _snap = true; base.Settle(); }
+
+    /// <summary>
+    /// Which side of the cursor it stands on: the one that hides least of the man who is moving, his tag and the way he will go, and
+    /// after that of the others. It keeps its side until another is clearly better.
+    /// </summary>
+    private Vector2 Corner(Vector2 size)
+    {
+        var screen = Hud.Screen;
+        var cursor = Hud.Cursor;
+        var man = Hud.Tags.Mover;
+        var best = Vector2.Zero;
+        var least = float.MaxValue;
+        var chosen = 0;
+        for (var i = 0; i < 4; i++)
+        {
+            var off = new Vector2(i % 3 == 0 ? 22 : -22 - size.X, i < 2 ? 20 : -20 - size.Y);
+            var at = new Rect2(cursor + off, size);
+            var cost = i * 250f - (i == _corner ? 700f : 0);
+            var kept = at.Intersection(new Rect2(12, 12, screen - new Vector2(24, 24)));
+            cost += (at.Area - kept.Area) * 40;
+            foreach (var other in Hud.Tags.Taken) cost += at.Intersection(other).Area;
+            if (man is { } m)
+            {
+                cost += at.Intersection(m).Area * 20;
+                for (var step = 1; step < 10; step++) if (at.HasPoint(cursor.Lerp(m.GetCenter(), step / 10f))) cost += 260;
+            }
+            if (cost < least) (least, best, chosen) = (cost, off, i);
+        }
+        _corner = chosen;
+        return best;
+    }
 
     private List<(string Icon, string Words, Color Colour)> Lines()
     {
@@ -204,17 +246,20 @@ public partial class HexTip : HudPart
         return lines;
     }
 
-    public override void Arrange(Vector2 screen)
+    private Vector2 Tall()
     {
         var lines = Lines();
         var width = 130f;
         foreach (var line in lines) width = Mathf.Max(width, 34 + HudStyle.Width(line.Words, Body, 15) + 14);
         var height = 38f + lines.Count * 20 + (lines.Count > 0 ? 6 : 0);
-        var at = Hud.Cursor + new Vector2(22, 20);
-        if (at.X + width > screen.X - 12) at.X = Hud.Cursor.X - 22 - width;
-        if (at.Y + height > screen.Y - 12) at.Y = Hud.Cursor.Y - 20 - height;
-        Home = new Rect2(at.Round(), width, height);
-        Glass.Place(new Rect2(0, 0, width, height));
+        return new Vector2(width, height);
+    }
+
+    public override void Arrange(Vector2 screen)
+    {
+        var size = Tall();
+        Home = new Rect2((Hud.Cursor + _off).Round(), size);
+        Glass.Place(new Rect2(Vector2.Zero, size));
         Glass.Cut = new Vector4(0, 10, 0, 10);
     }
 

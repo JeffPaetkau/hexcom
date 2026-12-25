@@ -14,17 +14,27 @@ public partial class TipPart : HudPart
     private string _title = "", _text = "";
     private List<string> _lines = new();
     private double _left;
+    private HudPhase _phase;
+    private int _round;
+
+    /// <summary>What it is about, so that doing it can take it away.</summary>
+    public string? Id { get; private set; }
 
     public TipPart() => Slide = new Vector2(-14, 0);
 
     public override bool Solid => false;
 
-    // It comes and goes by its own clock, not by the state.
-    protected override bool Wants(HudState s) => Wanted;
-
-    public void Say(string title, string text, double seconds)
+    // It comes and goes by its own clock, but words about a moment go with the moment.
+    protected override bool Wants(HudState s)
     {
-        (_title, _text, _left) = (title, text, seconds);
+        if (_phase == HudPhase.Reaction && s.Phase != HudPhase.Reaction) return false;
+        return Wanted && s.Round < _round + 2;
+    }
+
+    public void Say(string title, string text, double seconds, string? id)
+    {
+        (_title, _text, _left, Id) = (title, text, seconds, id);
+        (_phase, _round) = (Hud.State.Phase, Hud.State.Round);
         _lines = Break(_text, Body, 16, W - 2 * Pad);
         // A new one comes in afresh, so that it is seen to be a new one.
         Restart();

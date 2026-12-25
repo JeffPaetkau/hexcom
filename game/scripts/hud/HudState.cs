@@ -534,7 +534,12 @@ public sealed record BriefingView
     /// <summary>Two or three sentences.</summary>
     public required string Situation { get; init; }
     public IReadOnlyList<string> Objectives { get; init; } = Array.Empty<string>();
+
+    /// <summary>One of them is always chosen when they have an <see cref="WayIn.Id"/>; a choice raises <see cref="BattleHud.WayChosen"/>.</summary>
     public IReadOnlyList<WayIn> WaysIn { get; init; } = Array.Empty<WayIn>();
+
+    /// <summary>The one chosen when the page opens, by id; the first when it is not given.</summary>
+    public string? Way { get; init; }
     public IReadOnlyList<SquadMember> Squad { get; init; } = Array.Empty<SquadMember>();
 
     /// <summary>What is known of the other side: "Two on the gate", "One in the tower".</summary>
@@ -545,8 +550,12 @@ public sealed record BriefingView
     public IReadOnlyList<OptionView> Choices { get; init; } = Array.Empty<OptionView>();
 }
 
-/// <param name="Mark">The letter it has on the plan: "A".</param>
-public sealed record WayIn(string Mark, string Name, string Note);
+/// <param name="Mark">The letter it has on the plan, "A", and the key that chooses it.</param>
+/// <param name="Note">Under its name in the list: what it is like, in half a dozen words.</param>
+/// <param name="Id">"gate". Without it the row only informs and cannot be chosen.</param>
+/// <param name="Bargain">One line shown while it is chosen: what it gives and what it costs.</param>
+/// <param name="Route">World X and Z from where the squad starts, through the way in, to the objective. Drawn while it is chosen; its first point is marked as the start.</param>
+public sealed record WayIn(string Mark, string Name, string Note, string? Id = null, string Bargain = "", IReadOnlyList<Vector2>? Route = null);
 
 public sealed record SquadMember(string Name, string Role, string Weapon, Texture2D? Portrait = null);
 
@@ -556,6 +565,7 @@ public enum PlanKind { Building, Room, Wall, Fence, Road, Pad, Ground, Water, Pr
 /// <param name="Closed">Filled area, or an open line such as a fence.</param>
 public sealed record PlanShape(PlanKind Kind, IReadOnlyList<Vector2> Points, bool Closed = true, string? Label = null);
 
+/// <remarks>A way in is joined to its row by its letter. A Start is left out while a chosen way draws its own.</remarks>
 public enum PlanMarkKind { WayIn, Objective, Start, Exit, Enemy }
 
 public sealed record PlanMark(PlanMarkKind Kind, Vector2 At, string Label);
