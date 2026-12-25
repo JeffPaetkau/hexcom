@@ -15,7 +15,7 @@ namespace Hexcom.Rules.Minds;
 /// <param name="Suppress">Fire at them is worth something even when it is unlikely to hit.</param>
 /// <param name="Quiet">What firing at all costs, for somebody who would rather not be heard yet.</param>
 internal sealed record Want(
-    IReadOnlyDictionary<Hex, int>? Goal = null, double Room = 2, double Pull = 0.5, Hex? Post = null, double Leash = 999,
+    IReadOnlyDictionary<Hex, double>? Goal = null, double Room = 2, double Pull = 0.5, Hex? Post = null, double Leash = 999,
     double Nerve = 1, bool Suppress = false, double Quiet = 0);
 
 /// <summary>The best found: where to end up, how, and what to shoot from where on the way.</summary>
@@ -115,7 +115,7 @@ internal sealed class Fighter
     // ---- the choice ----
 
     /// <summary>Looks over everywhere he can get to and weighs shooting, being shot at, and what he is there for.</summary>
-    public Intent Choose(SideView view, Soldier me, IReadOnlyList<Threat> threats, Want want, IReadOnlyList<Soldier> mates, Random luck, int ap, double mistake)
+    public Intent Choose(SideView view, Soldier me, IReadOnlyList<Threat> threats, Want want, IReadOnlyList<Soldier> mates, int salt, int ap, double mistake)
     {
         var reach = view.Reach(me, Gait.Walk, ap);
         var frail = 1 + 0.8 * (1 - (double)me.HitPoints / me.Stats.HitPoints);
@@ -155,7 +155,7 @@ internal sealed class Fighter
             }
 
             var haste = hex == me.Hex ? -1.2 : cost * 0.012;
-            var blur = mistake * (luck.NextDouble() * 2 - 1);
+            var blur = mistake * Luck(salt, hex);
             foreach (var end in Stances)
             {
                 var risk = nerve * Danger(hex, end, threats);
@@ -187,6 +187,19 @@ internal sealed class Fighter
         }
 
         return best ?? new Intent(me.Hex, me.Stance, me.Stance, null, "", false, 0, 0, 0, 0);
+    }
+
+    /// <summary>
+    /// How wrong he is about a place this turn, -1 to 1. The same each time he looks at it, so that he does not dither.
+    /// </summary>
+    internal static double Luck(int salt, Hex hex)
+    {
+        unchecked
+        {
+            var h = (uint)salt * 2654435761u ^ (uint)hex.Q * 73856093u ^ (uint)hex.R * 19349663u;
+            h ^= h >> 15; h *= 2246822519u; h ^= h >> 13; h *= 3266489917u; h ^= h >> 16;
+            return h / (double)uint.MaxValue * 2 - 1;
+        }
     }
 
     private static readonly Stance[] Stances = { Stance.Crouching, Stance.Standing };

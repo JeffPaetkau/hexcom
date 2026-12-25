@@ -15,7 +15,7 @@ internal sealed class Lay
 {
     private const int FloodsKept = 96;
 
-    private readonly Dictionary<Hex, Dictionary<Hex, int>> _floods = new();
+    private readonly Dictionary<Hex, Dictionary<Hex, double>> _floods = new();
     private readonly Queue<Hex> _floodOrder = new();
     private readonly Dictionary<Hex, bool> _cover = new();
     private readonly List<(Point A, Point B, double Reach)> _edges = new();
@@ -48,18 +48,18 @@ internal sealed class Lay
     }
 
     /// <summary>Points of walking from every hex to a goal, over the whole map.</summary>
-    public IReadOnlyDictionary<Hex, int> Flood(Hex goal)
+    public IReadOnlyDictionary<Hex, double> Flood(Hex goal)
     {
         if (_floods.TryGetValue(goal, out var known)) return known;
-        var cost = new Dictionary<Hex, int> { [goal] = 0 };
-        var open = new PriorityQueue<Hex, int>();
+        var cost = new Dictionary<Hex, double> { [goal] = 0 };
+        var open = new PriorityQueue<Hex, double>();
         open.Enqueue(goal, 0);
         while (open.TryDequeue(out var at, out var spent))
         {
             if (spent > cost[at]) continue;
             foreach (var step in Field.StepsFrom(at))
             {
-                var next = spent + step.Cost;
+                var next = spent + step.Price;
                 if (cost.TryGetValue(step.To, out var old) && old <= next) continue;
                 cost[step.To] = next;
                 open.Enqueue(step.To, next);
@@ -96,7 +96,7 @@ internal sealed class Lay
             foreach (var step in Field.StepsFrom(at))
             {
                 if (closed.Contains(step.To) || !left.TryGetValue(step.To, out var rest)) continue;
-                var next = cost[at] + step.Cost + toll(step.To);
+                var next = cost[at] + step.Price + toll(step.To);
                 if (cost.TryGetValue(step.To, out var old) && old <= next) continue;
                 cost[step.To] = next;
                 back[step.To] = at;
