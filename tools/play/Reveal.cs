@@ -18,7 +18,7 @@ internal sealed class Reveal
 
     private static string P(Hex h) => h.Point() is var p ? $"{p.X:0},{p.Z:0}" : "";
 
-    private string N(int id) => _b.Everyone[id].Name + (_b.Everyone[id].Side == Side.Hostile ? $"/{_b.Everyone[id].Role.ToString()[..2]}" : "");
+    private string N(int id) => id < 0 ? "nobody" : _b.Everyone[id].Name + (_b.Everyone[id].Side == Side.Hostile ? $"/{_b.Everyone[id].Role.ToString()[..2]}" : "");
 
     public void Story(int fromRound, int toRound)
     {
@@ -55,7 +55,7 @@ internal sealed class Reveal
         Hurt h => $"{N(h.Soldier)} loses {h.Damage}, {h.HitPointsLeft} left",
         WentDown d when !d.FoundSo => $"** {N(d.Soldier)} is down",
         ContactChanged c when c.Contact.Rung > c.Before && (c.Contact.Rung >= Rung.Alerted || c.Contact.How is not (LearnedBy.Told or LearnedBy.Sound)) && _b.Everyone[c.Observer].Side == Side.Hostile => $"{N(c.Observer)} about {N(c.Subject)}: {c.Before} -> {c.Contact.Rung} by {c.Contact.How}, thinks {P(c.Contact.Place)}",
-        WordPassed w when w.Channel != Channel.Hand && _b.Everyone[w.Caller].Side == Side.Hostile => $"{N(w.Caller)} tells {string.Join(", ", w.Reached.Select(N))} about {N(w.About)} by {w.Channel}",
+        WordPassed w when w.Channel != Channel.Hand && _b.Everyone[w.Caller].Side == Side.Hostile => $"{N(w.Caller)} tells {string.Join(", ", w.Reached.Select(N))} {(w.About < 0 ? $"({w.Topic})" : "about " + N(w.About))} by {w.Channel}",
         AlertnessChanged a when _b.Everyone[a.Soldier].Side == Side.Hostile => $"{N(a.Soldier)} is {a.After} (was {a.Before})",
         Reacted r => $"{N(r.Soldier)} REACTS: {r.Kind} {r.Action}",
         AlarmRaised a => $"** ALARM, relief in round {a.ReliefRound}",
