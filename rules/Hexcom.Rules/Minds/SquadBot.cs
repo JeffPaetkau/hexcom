@@ -140,6 +140,9 @@ public sealed class SquadBot : IMind
             var close = threats.Where(t => t.Fresh || _lay.Metres(t.At, me.Hex) < 40).ToList();
             if (close.Count > 0 && (_loud || quiet == 0 || turn.Moves == 0))
             {
+                // One smoke each: for getting out of it hurt, for whoever has the core, or for a run at it with several of them looking.
+                if (_loud && !_rash && turn.Moves == 0 && (me.CarriesCore || me.HitPoints * 2 < me.Stats.HitPoints || close.Count(t => t.Fresh && _lay.Exposure(t.At, t.Stance, me.Hex, Stance.Standing) > 0.3) > 1)
+                    && Screen.Between(view, _lay, me, close) is { } smoke) return (smoke, "smoke");
                 if (_loud && Grenade(view, me, mates, close) is { } bomb) return (bomb, "grenade");
                 var want = new Want(flood, room, _loud ? pull : 0.5, Nerve: _rash ? 0.3 : me.CarriesCore ? 1.0 : 0.35, Quiet: quiet);
                 var intent = _fighter.Choose(view, me, close.Where(t => !futile.Contains(t.Id) || !t.Shootable).ToList(), want, mates, unchecked(_seed * 97 + me.Id * 13 + view.Round / 2 * 7), me.Ap, Skill.Mistake);

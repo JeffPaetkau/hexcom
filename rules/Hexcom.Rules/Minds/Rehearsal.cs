@@ -200,6 +200,7 @@ public sealed class Rehearsal
                 WordPassed e => $"      {N(e.Caller)} tells {string.Join(", ", e.Reached.Select(N))} about {N(e.About)} ({e.Channel.ToString().ToLowerInvariant()})",
                 AlarmRaised e => $"      ** THE ALARM, relief in round {e.ReliefRound}",
                 ReliefArrived => "      ** the relief arrives",
+                SmokeGrew e => $"      ** smoke {marks.Of(new Hexcom.Rules.Sites.Point(e.Cloud.Centre.X, e.Cloud.Centre.Z).Hex())}, gone in round {e.GoneRound}",
                 GrenadeBurst e => "      ** a grenade goes off",
                 CoreTaken e => $"      ** {N(e.By)} has the core",
                 SoldierLeft e => $"      {N(e.Soldier)} gets out{(e.WithCore ? " with the core" : "")}",

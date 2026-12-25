@@ -40,6 +40,8 @@ public static class OutpostRoster
             {
                 Name = name, Side = Side.Player, Role = role, Weapon = weapon, At = own ? place.At : new Point(place.At.X + dx, place.At.Z + dz), Facing = place.FacingDegrees,
                 Stance = Stance.Crouching, Stats = stats, Alertness = Alertness.Alert, Grenades = grenades,
+                // One smoke each for the two who go first.
+                Smokes = name is "Morgan" or "Reyes" ? 1 : 0,
             };
         }
 
@@ -76,7 +78,7 @@ public static class OutpostRoster
         yield return At(beat, "Ilic", Role.Patrolman, Armoury.GuardRifle, Guard with { Perception = 13 }, route: "round", team: "patrol");
         yield return At(beat, "Marek", Role.Patrolman, Armoury.GuardBeam, Guard with { Perception = 13 }, route: "round", team: "patrol", dx: 1.6);
         yield return At("rest-table-a", "Tomas", Role.Trooper, Armoury.GuardRifle, Guard with { Perception = 13, Aim = 9, HitPoints = 27 }, "off-duty", grenades: 1);
-        yield return At("rest-table-b", "Brok", Role.Trooper, Heavy, Guard with { Initiative = 8, HitPoints = 29, Costs = new CostProfile { Movement = 1.2 } }, "off-duty");
+        yield return At("rest-table-b", "Brok", Role.Trooper, Heavy, Guard with { Initiative = 8, HitPoints = 29, Costs = new CostProfile { Movement = 1.2 } }, "off-duty") with { Smokes = 1 };
     }
 
     public static IEnumerable<RosterEntry> Relief(Site site)
@@ -87,7 +89,7 @@ public static class OutpostRoster
             Name = name, Side = Side.Hostile, Role = Role.Trooper, Weapon = weapon, At = new Point(p.At.X + dx, p.At.Z + dz), Facing = p.FacingDegrees,
             Stats = Guard with { Aim = 1, HitPoints = hp }, Alertness = Alertness.Alert, Grenades = grenades, Relief = true, Assignment = new Assignment(Team: "relief"),
         };
-        yield return One("Sgt. Kovar", Armoury.GuardRifle, 0, 0, 26, 1);
+        yield return One("Sgt. Kovar", Armoury.GuardRifle, 0, 0, 26, 1) with { Smokes = 1 };
         yield return One("Pell", Armoury.GuardBeam, 1.6, 1, 24);
         yield return One("Anders", Heavy, -1.4, 1.6, 29);
     }

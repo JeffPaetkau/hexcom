@@ -140,6 +140,8 @@ public sealed partial class HostileMind
         var hurt = (double)me.HitPoints / me.Stats.HitPoints < Model.FallBackAt;
         var (want, activity, words) = Purpose(view, me, head, errand, on.Place, where, hurt);
 
+        if (hurt && head.Moves == 0 && Screen.Between(view, _lay, me, threats) is { } smoke) return Again(head, smoke, Activity.FallingBack, "hurt, throwing smoke to get out of it");
+
         if (Grenade(view, me, threats) is { } bomb) return Again(head, bomb, Activity.Fighting, $"grenade at the one {where}");
 
         var ap = Math.Max(0, me.Ap - head.Frozen);
@@ -439,6 +441,7 @@ public sealed partial class HostileMind
             double Clear(Hex h) => (trouble is { } t && _lay.Metres(h, t) < Model.FlankDistance * 0.7 ? 12 : 0) + _net.Bloodied(h, view.Round);
             if (_mover.Covered(view, me, errand.Where, me.Ap - 15, eyes, Mates(view, me), 1.6, Gait.Walk, Clear, 1.2) is { } leg)
             {
+                if (_mover.Open(Mover.Way(view, leg, Gait.Walk), eyes) > 4 && Screen.Between(view, _lay, me, eyes) is { } smoke) return Again(head, smoke, Activity.Flanking, $"throwing smoke to get across, {errand.Why}");
                 if (Bounding(view, me, head, leg, eyes) is { } wait) return Settle(view, me, head, believed, facing, Activity.Flanking, wait, hold: true);
                 head.Moves++;
                 return Again(head, new MoveOrder(leg), Activity.Flanking, head.Dash ? $"crossing the open, {errand.Why}" : errand.Why);
