@@ -5,12 +5,12 @@ render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, shad
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform float brightness = 1.0;
 uniform float strength = 1.0;
-uniform float half_width = 0.018;
+uniform float half_width = 0.022;
 uniform float behind = 0.22;        // how much is left of it behind things
 
 varying float along;
 varying float across;
-varying flat vec2 pattern;          // x: 0 solid, 1 dashed, 2 dotted. y: which way it runs
+varying flat vec2 pattern;          // x: 0 solid, 1 dashed, 2 dotted. y: 0 still, 0.5 runs, 1 runs and keeps to its right, so two ways between two people never cover each other
 varying float wide;
 
 void vertex() {
@@ -18,9 +18,9 @@ void vertex() {
 	vec3 run = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 out_ = normalize(cross(run, normalize(at)));
 	float px = -at.z * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
-	float w = max(half_width, px * 0.8);
+	float w = max(half_width, px * 0.95);
 	wide = w / (w * 4.0);
-	at += out_ * UV.y * w * 4.0;
+	at += out_ * (UV.y * 4.0 + (UV2.y > 0.9 ? 2.4 : 0.0)) * w;
 	along = UV.x;
 	across = UV.y;
 	pattern = UV2;
@@ -32,7 +32,7 @@ void fragment() {
 	float d = abs(across);
 	float core = 1.0 - smoothstep(wide * 0.7, wide * 1.2, d);
 	float halo = exp(-d * 5.0) * (1.0 - smoothstep(0.7, 1.0, d));
-	float run = along - TIME * 3.0 * pattern.y;
+	float run = along - TIME * 3.0 * step(0.1, pattern.y);
 	float on = 1.0;
 	if (pattern.x > 1.5) on = smoothstep(0.30, 0.24, abs(fract(along * 2.6) - 0.5));
 	else if (pattern.x > 0.5) on = smoothstep(0.33, 0.30, abs(fract(run * 0.8) - 0.5));
@@ -42,6 +42,6 @@ void fragment() {
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
 	float hidden = smoothstep(0.02, 0.12, v.z / v.w - VERTEX.z);
 	float k = on * COLOR.a * strength * mix(1.0, behind, hidden);
-	ALBEDO = (mix(COLOR.rgb, vec3(1.0), 0.25) * core * (1.1 + 1.6 * pulse) + COLOR.rgb * halo * 0.28) * k * brightness;
+	ALBEDO = (mix(COLOR.rgb, vec3(1.0), 0.08) * core * (1.0 + 1.6 * pulse) + COLOR.rgb * halo * 0.34) * k * brightness;
 	ALPHA = clamp((core * 0.85 + halo * 0.25) * k, 0.0, 1.0);
 }

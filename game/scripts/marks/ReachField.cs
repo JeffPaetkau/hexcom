@@ -25,7 +25,7 @@ internal sealed class ReachField
     private const float ColumnStep = 0.8660254f;    // metres east per column
     private const float Kernel = 2.2f;             // how far a hex pulls, metres
     private const float WallGap = 0.12f;            // light left between a wall's face and the edge
-    private const float Margin = 0.10f;             // how clearly each centre is kept on its side, metres
+    private const float Margin = 0.06f;             // how clearly each centre is kept on its side, metres
     private const float FreeEnd = 0.45f;            // over how much of a loose wall end the shadow behind it softens
     private const int MostTexels = 420;
     private const float Beside = 0.55f;             // hexes this near a barrier are shut by it, not by their price

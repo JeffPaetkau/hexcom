@@ -4,7 +4,7 @@ render_mode unshaded, cull_front, depth_test_disabled, depth_draw_never, shadows
 
 #include "mark_project.gdshaderinc"
 
-uniform sampler2D field : filter_linear, repeat_disable;    // r: metres left or right of the line, g: metres along it, b: its height
+uniform sampler2D field : filter_linear, repeat_disable;    // r: metres to the side of the line, g: along it, b: its height, a: metres from it
 uniform vec4 area;
 uniform float whole = 1.0;
 uniform float snap_from = 1000.0;       // metres along at which only a snap shot is left
@@ -17,10 +17,10 @@ void fragment() {
 	Ground g = ground_under(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, VIEWPORT_SIZE.y);
 	vec2 uv = (g.at.xz - area.xy) / area.zw;
 	if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) discard;
-	vec3 f = texture(field, uv).rgb;
+	vec4 f = texture(field, uv);
 	float side = abs(f.r), along = f.g, px = g.pixel;
 	float on_ground = (1.0 - smoothstep(0.3, 0.45, abs(g.at.y - f.b))) * smoothstep(0.35, 0.6, g.up);
-	if (side > 0.65 || on_ground <= 0.0) discard;
+	if (f.a > 0.65 || on_ground <= 0.0) discard;
 
 	const float start = 0.62;           // clear of the soldier's own ring
 	float stop = whole - 0.52;          // and of the ring at the end

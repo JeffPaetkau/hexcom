@@ -124,7 +124,7 @@ public partial class FxDemo : Node3D
             case "overwatch": Cone("a", here, -20f, 60f, MarkSide.Ours); break;
             case "overwatch120": Cone("a", here, -20f, 120f, MarkSide.Ours); break;
             case "overwatch180": Cone("a", here, -20f, 180f, MarkSide.Ours); break;
-            case "theirs": Cone("b", Stand(new Vector2(9f, -9f)), 215f, 120f, MarkSide.Theirs); break;
+            case "theirs": Cone("b", Stand(new Vector2(12.5f, 2f)), 285f, 120f, MarkSide.Theirs); break;
             case "sight": Sights(); break;
             case "noise": _marks.ShowNoise(here, 7f); break;
             case "ripple": _marks.Ripple(here, 12f); break;
@@ -157,9 +157,9 @@ public partial class FxDemo : Node3D
         _marks.ShowSightLines(new[]
         {
             new SightLine(eye, At(-1f, -9f), SightKind.Clear),
-            new SightLine(eye, At(-1f, -9f), SightKind.Clear, MarkSide.Theirs),
+            new SightLine(At(-1f, -9f), eye, SightKind.Clear, MarkSide.Theirs),
             new SightLine(eye, At(-3f, 7f), SightKind.Partly),
-            new SightLine(eye, At(-3f, 7f), SightKind.Clear, MarkSide.Theirs),
+            new SightLine(At(-3f, 7f), eye, SightKind.Clear, MarkSide.Theirs),
             new SightLine(eye, At(8f, -5f), SightKind.Blocked, MarkSide.Ours, eye.Lerp(At(8f, -5f), 0.66f)),
         });
     }

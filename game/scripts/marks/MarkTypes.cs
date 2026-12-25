@@ -65,8 +65,8 @@ public enum CursorKind { Neutral, Move, Attack, Refused }
 public enum SightKind { Clear, Partly, Blocked }
 
 /// <summary>
-/// One line of sight for the picture. <paramref name="From"/> and <paramref name="To"/> are eye and body points in the air, not ground
-/// points. <paramref name="Side"/> says who is looking: ours look out, theirs look in. <paramref name="BlockedAt"/> is where it stops, if known.
+/// One line of sight for the picture. <paramref name="From"/> is always the eye that looks and <paramref name="To"/> what it looks at,
+/// both in the air, not on the ground. <paramref name="Side"/> says whose eye it is; give both ways if both can see. <paramref name="BlockedAt"/> is where it stops, if known.
 /// </summary>
 public readonly record struct SightLine(Vector3 From, Vector3 To, SightKind Kind, MarkSide Side = MarkSide.Ours, Vector3? BlockedAt = null);
 
