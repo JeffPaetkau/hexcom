@@ -24,8 +24,8 @@ public static class MatchRunner
     private const int Declared = 10;
     private const int PerTurn = 60;
 
-    public static MatchResult Play(Site site, IReadOnlyList<RosterEntry> roster, IMind player, IMind hostile, int seed, RuleBook? rules = null, int roundLimit = 40)
-        => Play(new Battle(site, roster, seed, rules), player, hostile, roundLimit);
+    public static MatchResult Play(Site site, IReadOnlyList<RosterEntry> roster, IMind player, IMind hostile, int seed, RuleBook? rules = null, int roundLimit = 40, string? start = null)
+        => Play(new Battle(site, roster, seed, rules, start), player, hostile, roundLimit);
 
     public static MatchResult Play(Battle battle, IMind player, IMind hostile, int roundLimit = 40)
     {

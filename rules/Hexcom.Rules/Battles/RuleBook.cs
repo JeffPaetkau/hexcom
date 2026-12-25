@@ -132,6 +132,9 @@ public sealed record NoticeRules
     /// <summary>How far off it can be told whether a door is open or a window whole.</summary>
     public double OpeningMetres { get; init; } = 60;
 
+    /// <summary>The same for a door between two rooms: from further off, through a window, it is nobody's business.</summary>
+    public double InnerOpeningMetres { get; init; } = 15;
+
     /// <summary>Certainty that somebody has been by, from a door that should be shut or a pane that should be whole.</summary>
     public double SignWorth { get; init; } = 35;
 
@@ -294,6 +297,15 @@ public sealed record ReactionRules
 
     /// <summary>A held shot worse than this is not worth asking about; he waits for a better.</summary>
     public double LeastChance { get; init; } = 0.1;
+
+    /// <summary>The player is stopped for a shot at least this good; for less his soldiers use their heads. A trap closes on no less either.</summary>
+    public double AskChance { get; init; } = 0.15;
+
+    /// <summary>Having let one go, he is asked about the same man again in the same turn only for a shot this much better.</summary>
+    public double AskAgain { get; init; } = 0.15;
+
+    /// <summary>Getting down must hide this much of a man to be worth asking about.</summary>
+    public double WorthDucking { get; init; } = 0.1;
 
     /// <summary>The aim bonus of a held arc: 60 degrees, 120, 180.</summary>
     public double Narrow { get; init; } = 1.25;

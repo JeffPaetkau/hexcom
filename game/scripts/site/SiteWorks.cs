@@ -242,13 +242,16 @@ internal sealed class SiteWorks
         {
             _k.Taper(Leg(i, 0) - Vector3.Up * 0.05f, new Vector2(0.85f, 0.85f), new Vector2(0.6f, 0.6f), 0.5f, Paints.DarkConcrete, 0.06f);
             Vector3 a = Leg(i, 0.35f), b = Leg(i, h - 0.1f);
-            _k.Bar(a, b, 0.11f, Paints.Slate, 10);
+            _k.Bar(a, b, 0.17f, Paints.Slate, 10);
+            _k.Box(Leg(i, 0.50f), new Vector3(0.52f, 0.09f, 0.52f), Paints.DarkSteel, 0.02f);
+            _k.Box(Leg(i, h - 0.42f), new Vector3(0.50f, 0.34f, 0.50f), Paints.DarkSteel, 0.05f);
+            _k.Box(Leg(i, 3.0f), new Vector3(0.44f, 0.50f, 0.44f), Paints.DarkSteel, 0.05f);
             for (var s = 0; s < 2; s++)
             {
                 float y0 = 0.7f + s * 2.4f, y1 = y0 + 2.2f;
-                _k.Bar(Leg(i, y0), Leg((i + 1) % 4, y1), 0.04f, Paints.Steel, 6, false);
-                _k.Bar(Leg((i + 1) % 4, y0), Leg(i, y1), 0.04f, Paints.Steel, 6, false);
-                _k.Bar(Leg(i, y1 + 0.1f), Leg((i + 1) % 4, y1 + 0.1f), 0.05f, Paints.Slate, 6, false);
+                _k.Bar(Leg(i, y0), Leg((i + 1) % 4, y1), 0.055f, Paints.Steel, 6, false);
+                _k.Bar(Leg((i + 1) % 4, y0), Leg(i, y1), 0.055f, Paints.Steel, 6, false);
+                _k.Bar(Leg(i, y1 + 0.1f), Leg((i + 1) % 4, y1 + 0.1f), 0.075f, Paints.Slate, 6, false);
             }
         }
         // The deck: a deep edge beam, plate, stripes, plates of armour leaning out a little above it.
@@ -351,6 +354,26 @@ internal sealed class SiteWorks
         Mark(Marks.Cracks, 2.0, -4.6, 40, 3.2f, 3.2f, 0.7f);
         Mark(Marks.Cracks, 38.2, 1.9, 10, 3.6f, 3.6f, 0.6f);
         Mark(Marks.Scorch, 33.0, -2.2, 0, 4.0f, 3.6f, 0.55f);
+        Mark(Marks.Oil, 6.0, 15.0, 10, 2.2f, 2.8f, 0.45f);
+        Mark(Marks.Oil, 27.0, -10.5, 60, 2.4f, 2.0f, 0.5f);
+
+        // Who stands where in the yard: a bay for each vehicle, one for freight, and a walk from the barracks to the command block.
+        void Line(double x0, double z0, double x1, double z1)
+        {
+            double dx = x1 - x0, dz = z1 - z0;
+            Mark(Marks.Line, (x0 + x1) / 2, (z0 + z1) / 2, (float)(Math.Atan2(dx, -dz) * 180 / Math.PI), 0.12f, (float)Math.Sqrt(dx * dx + dz * dz), 0.55f);
+        }
+        void Bay(double x, double z, double width, double depth, double turn)
+        {
+            // Three sides: it is open where one drives in.
+            var c = Plan.Corners(new Point(x, z), width, depth, turn);
+            for (var i = 0; i < 3; i++) Line(c[i].X, c[i].Z, c[i + 1].X, c[i + 1].Z);
+        }
+        Bay(-9.6, 13.2, 5.6, 3.4, -32);
+        Bay(13.6, 13.6, 7.6, 4.2, 34);
+        Bay(20.4, -3.2, 7.4, 3.8, 81);
+        Bay(20.6, 6.8, 7.4, 3.8, 78);
+        foreach (var side in new[] { -0.9, 0.9 }) Line(-13.4, 1.0 + side, -3.6, -2.4 + side);
 
         foreach (var i in new[] { 0.52, 0.60, 0.68, 0.76 })
         {

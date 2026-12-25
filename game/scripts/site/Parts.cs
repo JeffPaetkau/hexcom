@@ -88,7 +88,8 @@ internal static class Parts
             foreach (var x in new[] { -w * 0.2f, w * 0.2f }) k.Box(P(x, h * 0.68f, z * (d / 2 - 0.015f)), P(0.10f, 0.20f, 0.05f), Paints.Steel, 0.012f);
             k.Decal(Marks.Number(rng.Next(1, 7)), P(0, h * 0.38f, z * (d / 2 - 0.04f)), Vector3.Back * z, Vector3.Up, h * 0.36f, h * 0.36f, new Color(1, 1, 1, 0.8f));
         }
-        k.Decal(rng.NextDouble() < 0.5 ? Marks.K07 : Marks.Arrow, P(0, h + 0.002f, 0), Vector3.Up, rng.NextDouble() < 0.5 ? Vector3.Forward : Vector3.Back, w * 0.62f, w * 0.31f, new Color(1, 1, 1, 0.8f));
+        // Most lids are bare: a yard where everything is labelled is a yard of labels.
+        if (rng.NextDouble() < 0.4) k.Decal(rng.NextDouble() < 0.5 ? Marks.K07 : Marks.Arrow, P(0, h + 0.002f, 0), Vector3.Up, rng.NextDouble() < 0.5 ? Vector3.Forward : Vector3.Back, w * 0.62f, w * 0.31f, new Color(1, 1, 1, 0.8f));
     }
 
     private static void TallCrate(Kit k, float w, float d, float h, Random rng)
@@ -553,7 +554,6 @@ internal static class Parts
         k.Pop();
         foreach (var s in new[] { -1f, 1f })
         {
-            k.Box(P(a - 3.35f, 2.72f, s * 1.075f), P(0.9f, 0.40f, 0.05f), Paints.Black with { Rough = 0.06f, Metal = 0.4f }, 0.03f);
             // Engine pods: intake forward, a hot ring behind.
             k.Push(new Transform3D(new Basis(Vector3.Up, Vector3.Right, Vector3.Forward), P(-a + 0.05f, 1.75f, s * 1.22f)));
             k.Lathe(new Vector2[] { new(0.30f, 0.02f), new(0.42f, 0), new(0.47f, 0.10f), new(0.48f, 0.55f), new(0.54f, 0.75f), new(0.54f, 2.2f), new(0.46f, 2.75f), new(0.40f, 2.80f), new(0.34f, 2.62f), new(0, 2.5f) }, Paints.DarkSteel, 20);
