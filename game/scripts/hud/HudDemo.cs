@@ -19,7 +19,10 @@ namespace Hexcom.Game.Interface;
 public partial class HudDemo : Node3D
 {
     private readonly Dictionary<string, Vector3> _heads = new();
-    private readonly Dictionary<string, Node3D> _figures = new();
+    private readonly Dictionary<string, List<Node3D>> _figures = new();
+
+    /// <summary>Noon on pale ground, to see whether everything still reads.</summary>
+    private static bool Bright => Array.IndexOf(OS.GetCmdlineUserArgs(), "--bright") >= 0;
     private BattleHud _hud = null!;
     private Camera3D _camera = null!;
     private readonly Queue<string> _left = new();
@@ -128,7 +131,7 @@ public partial class HudDemo : Node3D
     private static readonly SoldierView Reyes = new()
     {
         Id = "reyes", Name = "Reyes", Role = "Leader", Ap = 75, Hp = 58, HpMax = 70, Stance = HudStance.Crouching, Grenades = 1,
-        Weapon = new WeaponView { Name = "Pulse carbine", Family = WeaponFamily.Energy, Heat = 0.42f, ShotsUntilHot = 3 }, Notice = Notice.Exposed,
+        Weapon = new WeaponView { Name = "Pulse carbine", Family = WeaponFamily.Energy, Heat = 0.42f, ShotsUntilHot = 3 }, Notice = Notice.Suspected,
     };
 
     private static readonly SoldierView Voss = new()
@@ -222,8 +225,8 @@ public partial class HudDemo : Node3D
         }).ToArray();
         return Base() with
         {
-            Round = 6, Enemies = enemies, Mission = Raid with { AlarmRaised = true, ReliefIn = 3 },
-            Order = Order.Concat(new TurnSlot[] { new() { Id = "officer", Name = "Officer", Side = HudSide.Theirs, Mind = Mind.Alerted }, new() { Id = "r1", Name = "Rifleman", Side = HudSide.Theirs, Mind = Mind.Searching } }).ToArray(),
+            Round = 6, Enemies = enemies, Soldier = Reyes with { Notice = Notice.Noticed }, Mission = Raid with { AlarmRaised = true, ReliefIn = 3 },
+            Order = Order.Select(o => enemies.FirstOrDefault(e => e.Id == o.Id) is { } e ? o with { Mind = e.Mind } : o).Concat(new TurnSlot[] { new() { Id = "officer", Name = "Officer", Side = HudSide.Theirs, Mind = Mind.Alerted }, new() { Id = "r1", Name = "Rifleman", Side = HudSide.Theirs, Mind = Mind.Searching } }).ToArray(),
             Squad = new SquadTag[]
             {
                 new() { Id = "reyes", At = default, Name = "Reyes", Hp = 58, HpMax = 70, Active = true, Notice = Notice.Noticed, By = new[] { "gate1" } },
@@ -243,7 +246,7 @@ public partial class HudDemo : Node3D
 
     private void Enter(string moment)
     {
-        _hud.ClosePause(); _hud.CloseBriefing(); _hud.CloseDebrief(); _hud.HoldMore(false);
+        _hud.ClosePause(); _hud.CloseBriefing(); _hud.CloseDebrief(); _hud.HoldMore(false); _hud.ClearFeedback();
         var capture = _file is not null || _folder is not null;
         if (capture) _hud.PointAt(new Vector2(-50, -50));
         var state = Base();
@@ -296,6 +299,9 @@ public partial class HudDemo : Node3D
         }
         if (moment != "log" && _logOpen) _hud.ToggleLog();
         _logOpen = moment == "log";
+        // Only those the squad knows of stand about, as in the game.
+        foreach (var (id, parts) in _figures)
+            foreach (var part in parts) part.Visible = state.Enemies.Any(e => e.Id == id) || state.Squad.Any(s => s.Id == id);
         _hud.Show(_shown = state);
     }
 
@@ -404,12 +410,12 @@ public partial class HudDemo : Node3D
         {
             Environment = new Godot.Environment
             {
-                BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(0.36f, 0.27f, 0.29f), AmbientLightSource = Godot.Environment.AmbientSource.Color,
-                AmbientLightColor = new Color(0.42f, 0.5f, 0.68f), AmbientLightEnergy = 0.55f, TonemapMode = Godot.Environment.ToneMapper.Aces, SsaoEnabled = true,
-                FogEnabled = true, FogLightColor = new Color(0.42f, 0.33f, 0.34f), FogDensity = 0.007f,
+                BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = Bright ? new Color(0.72f, 0.78f, 0.84f) : new Color(0.34f, 0.33f, 0.4f), AmbientLightSource = Godot.Environment.AmbientSource.Color,
+                AmbientLightColor = new Color(0.42f, 0.55f, 0.8f), AmbientLightEnergy = Bright ? 1.3f : 0.75f, TonemapMode = Godot.Environment.ToneMapper.Aces, SsaoEnabled = true,
+                FogEnabled = true, FogLightColor = new Color(0.4f, 0.37f, 0.42f), FogDensity = 0.007f,
             },
         });
-        AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-16, -62, 0), LightColor = new Color(1f, 0.66f, 0.42f), LightEnergy = 1.7f, ShadowEnabled = true });
+        AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-16, -62, 0), LightColor = Bright ? new Color(1f, 0.95f, 0.86f) : new Color(1f, 0.74f, 0.52f), LightEnergy = Bright ? 2.6f : 1.0f, ShadowEnabled = true });
 
         var concrete = new Color(0.4f, 0.4f, 0.39f);
         Box(new Vector3(0, -0.5f, -10), new Vector3(160, 1, 160), new Color(0.27f, 0.25f, 0.2f));
@@ -440,7 +446,7 @@ public partial class HudDemo : Node3D
     {
         var tall = low ? 1.25f : 1.8f;
         var cloth = theirs ? new Color(0.33f, 0.27f, 0.24f) : new Color(0.2f, 0.26f, 0.29f);
-        void Part(Mesh mesh, Vector3 offset, Color colour) { ((PrimitiveMesh)mesh).Material = new StandardMaterial3D { AlbedoColor = colour, Roughness = 0.8f }; AddChild(new MeshInstance3D { Mesh = mesh, Position = at + offset }); }
+        void Part(Mesh mesh, Vector3 offset, Color colour) { ((PrimitiveMesh)mesh).Material = new StandardMaterial3D { AlbedoColor = colour, Roughness = 0.8f }; var node = new MeshInstance3D { Mesh = mesh, Position = at + offset }; AddChild(node); if (!_figures.TryGetValue(id, out var all)) _figures[id] = all = new List<Node3D>(); all.Add(node); }
         Part(new CapsuleMesh { Radius = 0.24f, Height = tall - 0.28f }, new Vector3(0, (tall - 0.28f) / 2, 0), cloth);
         Part(new SphereMesh { Radius = 0.14f, Height = 0.29f }, new Vector3(0, tall - 0.15f, 0), cloth.Lightened(0.15f));
         Part(new BoxMesh { Size = new Vector3(0.07f, 0.1f, 0.8f) }, new Vector3(0.2f, tall * 0.7f, theirs ? 0.35f : -0.35f), new Color(0.1f, 0.1f, 0.1f));

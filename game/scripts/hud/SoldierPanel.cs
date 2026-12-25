@@ -112,7 +112,7 @@ public partial class SoldierPanel : HudPart
                 var t = (float)i / cells;
                 DrawRect(new Rect2(bar.Position.X + i * bar.Size.X / cells, bar.Position.Y, bar.Size.X / cells - 1.5f, bar.Size.Y), cool.Lerp(Orange, Mathf.SmoothStep(0.35f, 0.9f, t)));
             }
-            var words = hot ? "Must cool" : w.ShotsUntilHot is { } left ? $"{left} shots cool" : "Heat";
+            var words = hot ? "Must cool" : w.ShotsUntilHot is { } left ? left == 1 ? "1 shot left" : $"{left} shots left" : "Heat";
             this.Words(new Vector2(bar.End.X + 10, bar.Position.Y - 4), words, Body, 15, hot ? Red : Soft);
         }
     }
@@ -151,11 +151,7 @@ public partial class SoldierPanel : HudPart
         }
 
         var line = new Vector2(66, y + 25);
-        if (preview is null)
-        {
-            this.Words(line, $"{s.Ap / Mathf.Max(1, s.ApPerStride)} strides", Body, 14, Soft);
-            if (State.EndTurnBanks is { } now) Right($"ending now banks {now}", now > 0);
-        }
+        if (preview is null) this.Words(line, $"{s.Ap / Mathf.Max(1, s.ApPerStride)} strides left this turn", Body, 14, Soft);
         else if (short_) this.Words(line, $"Needs {preview.Spend}, has {s.Ap}", Strong, 14, Red);
         else
         {

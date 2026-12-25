@@ -7,7 +7,7 @@ namespace Hexcom.Game.Interface;
 /// <summary>Bottom middle: what he can do. One sheet of glass, one cell an action, one line above it saying what the lit one is.</summary>
 public partial class ActionBar : HudPart
 {
-    private const float Cell = 62f, Head = 30f, Foot = 20f;
+    private const float Cell = 68f, Tall = 64f, Head = 30f, Foot = 20f;
 
     protected override bool Wants(HudState s) => s.Actions.Count > 0 && s.Phase is HudPhase.Orders or HudPhase.Busy;
 
@@ -32,8 +32,8 @@ public partial class ActionBar : HudPart
         var width = WidthOf();
         // Middle of the screen, unless the soldier's panel is in the way.
         var left = Mathf.Max((screen.X - width) / 2f, 20 + 416 + 20);
-        Home = new Rect2(Mathf.Round(left), screen.Y - 20 - Foot - Cell - Head, width, Head + Cell + Foot);
-        Glass.Place(new Rect2(0, Head, width, Cell));
+        Home = new Rect2(Mathf.Round(left), screen.Y - 20 - Foot - Tall - Head, width, Head + Tall + Foot);
+        Glass.Place(new Rect2(0, Head, width, Tall));
         Glass.Cut = new Vector4(0, 12, 0, 12);
     }
 
@@ -50,15 +50,15 @@ public partial class ActionBar : HudPart
             var action = State.Actions[i];
             if (i > 0 && Group(action.Kind) != Group(State.Actions[i - 1].Kind))
             {
-                DrawLine(new Vector2(x + 5, Head + 12), new Vector2(x + 5, Head + Cell - 12), Hair, 1);
+                DrawLine(new Vector2(x + 5, Head + 12), new Vector2(x + 5, Head + Tall - 12), Hair, 1);
                 x += 10;
             }
-            var cell = new Rect2(x, Head, Cell, Cell);
+            var cell = new Rect2(x, Head, Cell, Tall);
             var selected = action.Id == chosen || (chosen is null && action.Kind == ActionKind.Move);
             var hot = Hot == action.Id;
             var refused = action.Refusal is not null;
             if (hot || (selected && told is null)) told = action;
-            PaintCell(cell, action, i + 1, selected, hot, refused);
+            PaintCell(cell, action, i + 1, i == State.Actions.Count - 1, selected, hot, refused);
             var id = action.Id;
             Zone(cell, id, refused ? () => Hud.Refuse(id) : () => Hud.RaiseAction(id));
             x += Cell;
@@ -67,21 +67,23 @@ public partial class ActionBar : HudPart
         if (told is not null) PaintLine(told, x);
     }
 
-    private void PaintCell(Rect2 cell, ActionView action, int key, bool selected, bool hot, bool refused)
+    private void PaintCell(Rect2 cell, ActionView action, int key, bool last, bool selected, bool hot, bool refused)
     {
         var colour = refused ? Faint.Fade(0.6f) : selected ? Cyan : hot ? Ink : Soft;
         if (selected)
         {
-            this.Fill(Cut(cell.Grow(-2), 0, 0, 0, 0), Cyan.Fade(0.14f));
+            this.Fill(Cut(cell.Grow(-1), 0, last ? 12 : 0, 0, key == 1 ? 12 : 0), Cyan.Fade(0.15f));
             DrawRect(new Rect2(cell.Position.X + 2, cell.Position.Y, cell.Size.X - 4, 2), Cyan);
         }
-        else if (hot) this.Fill(Cut(cell.Grow(-2), 0, 0, 0, 0), new Color(1, 1, 1, 0.07f));
+        else if (hot) this.Fill(Cut(cell.Grow(-1), 0, last ? 12 : 0, 0, key == 1 ? 12 : 0), new Color(1, 1, 1, 0.07f));
 
         this.Words(cell.Position + new Vector2(7, 5), $"{key}", Strong, 13, refused ? Faint.Fade(0.5f) : selected ? Cyan : Faint);
-        this.Icon(HudIcons.Of(action.Kind), cell.Position + new Vector2(Cell / 2f, 27), 29, colour);
-        if (action.Badge is { } badge) this.WordsRight(cell.Position + new Vector2(Cell - 7, 5), badge, Strong, 13, colour);
+        this.Icon(HudIcons.Of(action.Kind), cell.Position + new Vector2(Cell / 2f, 29), 29, colour);
+        // The name is always there: an icon is only quick for somebody who already knows it.
+        this.WordsMid(cell.Position + new Vector2(Cell / 2f, 47), HudIcons.Short(action.Kind), Strong, 13, refused ? Faint.Fade(0.6f) : selected ? Cyan : Soft);
         if (action.Cost is { } cost)
-            this.WordsMid(cell.Position + new Vector2(Cell / 2f, 45), $"{cost} AP", Strong, 13, refused ? Faint.Fade(0.6f) : selected ? Cyan : Soft);
+            this.WordsRight(cell.Position + new Vector2(Cell - 7, 5), $"{cost}", Strong, 14, refused ? Faint.Fade(0.6f) : selected ? Cyan : Ink);
+        if (action.Badge is { } badge) this.WordsRight(cell.Position + new Vector2(Cell - 7, 30), "×" + badge, Strong, 13, colour);
         if (action.Chance is { } chance && !refused)
         {
             var words = Percent(chance);
@@ -93,13 +95,13 @@ public partial class ActionBar : HudPart
 
     private void PaintLine(ActionView action, float width)
     {
-        var name = action.Name;
+        var name = action.Cost is { } cost ? $"{action.Name} · {cost} AP" : action.Name;
         var rest = action.Refusal ?? action.Detail ?? "";
         var w1 = HudStyle.Width(name, Strong, 18);
         var w2 = rest.Length > 0 ? 12 + HudStyle.Width(rest, Body, 16) : 0;
         var at = new Vector2(Mathf.Round((width - w1 - w2) / 2f), 6);
         // A shade behind the words that fades out at both ends, so that they read over anything without a box.
-        this.Shade(new Rect2(at.X - 60, 0, w1 + w2 + 120, Head - 3), 0.62f);
+        this.Shade(new Rect2(at.X - 80, -8, w1 + w2 + 160, Head + 12), 0.8f);
         this.Words(at, name, Strong, 18, action.Refusal is null ? Ink : Soft);
         if (w2 > 0) this.Words(at + new Vector2(w1 + 12, 1), rest, Body, 16, action.Refusal is null ? Soft : Amber);
     }

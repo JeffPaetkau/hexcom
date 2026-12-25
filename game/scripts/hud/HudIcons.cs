@@ -54,6 +54,18 @@ public static class HudIcons
         _ => "use",
     };
 
+    /// <summary>The word under the icon on the action bar, short enough for its cell.</summary>
+    public static string Short(ActionKind kind) => kind switch
+    {
+        ActionKind.SnapShot => "Snap",
+        ActionKind.StandardShot => "Standard",
+        ActionKind.AimedShot => "Aimed",
+        ActionKind.TakeCore => "Take core",
+        ActionKind.CallIn => "Call it in",
+        ActionKind.HoldFire => "Hold",
+        _ => kind.ToString(),
+    };
+
     public static string Of(Mind mind) => mind switch
     {
         Mind.Unaware => "eye-closed",

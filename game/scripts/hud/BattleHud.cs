@@ -152,6 +152,9 @@ public partial class BattleHud : CanvasLayer
 
     public void ClosePause() { _pause.Close(); Paused?.Invoke(false); }
 
+    /// <summary>Drop every banner and rising number still waiting or showing, for a restart.</summary>
+    public void ClearFeedback() { _banner.Clear(); _tags.Clear(); }
+
     public void ToggleLog() => _log.Toggle();
 
     /// <summary>End every slide at once, for a picture.</summary>
@@ -171,7 +174,8 @@ public partial class BattleHud : CanvasLayer
     {
         foreach (var part in _parts)
             if (part is SoldierPanel or ActionBar or EndTurnButton or TargetPanel or ReactionPanel or TurnStrip && part.Wanted && part.Home.Size.X > 0)
-                yield return part.Home.Grow(4);
+                // The soldier's panel carries his marks above it.
+                yield return part is SoldierPanel ? part.Home.GrowIndividual(4, 34, 4, 4) : part.Home.Grow(4);
     }
 
     internal void RaiseAction(string id) { if (State.Phase == HudPhase.Orders) ActionChosen?.Invoke(id); }

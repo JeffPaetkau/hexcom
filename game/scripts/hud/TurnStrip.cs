@@ -80,6 +80,15 @@ public partial class TurnStrip : HudPart
             Tile(slot, new Rect2(x, acting ? 0 : 5, acting ? Big : Small, acting ? BigTall : Tall), acting);
             x += acting ? Big : Small;
         }
+        if (State.UnknownsMayAct && State.Order.Count > 1)
+        {
+            // Said once, at the end, for whoever wonders what the dots are.
+            const string words = "others unseen may act between";
+            var wide = HudStyle.Width(words, Body, 13);
+            var at = new Vector2(x - _shift.Value - wide, 5 + Tall + 6);
+            Dots(at + new Vector2(-8, 7));
+            this.WordsOver(at, words, Body, 13, Soft.Fade(0.8f));
+        }
     }
 
     private void Dots(Vector2 at)
@@ -90,11 +99,11 @@ public partial class TurnStrip : HudPart
     private void Tile(TurnSlot slot, Rect2 at, bool acting)
     {
         var theirs = slot.Side == HudSide.Theirs;
-        var colour = theirs ? Red : Cyan;
+        var colour = slot.ShapeOnly ? Soft : theirs ? Red : Cyan;
         var hot = Hot == slot.Id;
         this.Fill(Cut(at.Grow(2), 0, 10, 0, 10), new Color(Dark, 0.6f));
-        Portrait(at, slot.Portrait, slot.Role, theirs, slot.ShapeOnly, acting || hot ? colour : colour.Fade(0.4f), acting ? 10 : 8, acting || hot ? 1f : 0.86f);
-        DrawRect(new Rect2(at.Position.X, at.Position.Y, at.Size.X - (acting ? 10 : 8), acting ? 3 : 2), slot.ShapeOnly ? Soft : colour);
+        Portrait(at, slot.Portrait, slot.Role, theirs && !slot.ShapeOnly, slot.ShapeOnly, acting || hot ? colour : colour.Fade(0.4f), acting ? 10 : 8, acting || hot ? 1f : 0.86f);
+        DrawRect(new Rect2(at.Position.X, at.Position.Y, at.Size.X - (acting ? 10 : 8), acting ? 3 : 2), colour);
 
         if (slot.Mind is { } mind) Spot(at, HudIcons.Of(mind), Of(mind));
         else if (slot.Holding) Spot(at, "overwatch", Cyan);
@@ -135,7 +144,7 @@ public partial class MissionLine : HudPart
     protected override void Paint()
     {
         if (State.Mission is not { } m) return;
-        this.Shade(new Rect2(-150, -8, 560, m.Next is null ? 50 : 72), 0.5f);
+        this.ShadeFromLeft(new Rect2(-20, -24, 540, m.Next is null ? 84 : 104), 0.66f);
         DrawRect(new Rect2(0, 2, 3, m.Next is null ? 34 : 54), Cyan);
         this.Label(new Vector2(13, 0), $"{m.Title}  ·  Round {State.Round}", Cyan, 12);
         this.WordsOver(new Vector2(13, 16), m.Objective, Strong, 19, Ink);
@@ -290,7 +299,7 @@ public partial class BannerPart : HudPart
             var a = _others.Value;
             const string words = "ENEMY MOVES";
             var w = HudStyle.Width(words, Title, 17);
-            this.Shade(new Rect2(mid - 200, -3, 400, 27), 0.55f * a);
+            this.Shade(new Rect2(mid - 210, -12, 420, 48), 0.75f * a);
             this.Words(new Vector2(mid - w / 2f, 2), words, Title, 17, Amber.Fade(a));
             // A light running along a hairline says that time goes by, without saying for whom.
             var run = Mathf.PosMod(_pulse * 0.45f, 1f);
@@ -307,7 +316,7 @@ public partial class BannerPart : HudPart
         var big = banner.Kind == BannerKind.Quiet ? 26 : 36;
         var wide = HudStyle.Width(banner.Title, Title, big);
         var tall = banner.Line is null ? big + 18f : big + 40f;
-        this.Shade(new Rect2(mid - 400 * into, 0, 800 * into, tall), 0.78f * alpha);
+        this.Shade(new Rect2(mid - 400 * into, -14, 800 * into, tall + 28), 0.86f * alpha);
         DrawRect(new Rect2(mid - 210 * into, 0, 420 * into, 1), colour.Fade(0.8f * alpha));
         DrawRect(new Rect2(mid - 210 * into, tall, 420 * into, 1), colour.Fade(0.8f * alpha));
         this.Words(new Vector2(mid - wide / 2f + (1 - into) * 14, 10), banner.Title, Title, big, colour.Fade(alpha));
