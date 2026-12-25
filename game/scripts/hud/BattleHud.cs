@@ -362,7 +362,11 @@ public partial class BattleHud : CanvasLayer
 
     // Only what goes down is ever kept from the others. A page can open while a button is held, and whoever took the press, above all
     // the camera with the mouse captured, has to see it come up again.
-    private void Used() => GetViewport().SetInputAsHandled();
+    private void Used()
+    {
+        // What was asked for may have taken the whole scene away, as trying again does.
+        if (IsInsideTree()) GetViewport().SetInputAsHandled();
+    }
 
     private void OnLeft(InputEventMouseButton button)
     {

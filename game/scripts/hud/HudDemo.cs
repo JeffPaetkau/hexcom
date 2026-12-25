@@ -262,7 +262,15 @@ public partial class HudDemo : Node3D
         yield return ("on the account", () => GD.Print(_hud.PlaceOf("back").X > 0));
         yield return Click("back", () => _hud.PlaceOf("back"));
         yield return ("on the account", () => GD.Print(_hud.PlaceOf("back").X > 0));
-        yield return Key_(Key.R);
+        var gone = () => { GD.Print("the scene goes"); RemoveChild(_hud); };
+        foreach (var key in new[] { true, false })
+        {
+            yield return ("debrief", () => { _hud.CloseDebrief(); Enter("debrief"); _hud.RetryPressed += gone; });
+            yield return ("wait", () => { });
+            yield return ("wait", () => { });
+            yield return key ? Key_(Key.R) : Click("try again", () => _hud.PlaceOf("retry"));
+            yield return ("no error above", () => { _hud.RetryPressed -= gone; AddChild(_hud); });
+        }
     }
 
     private void Listen()
