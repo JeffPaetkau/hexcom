@@ -86,7 +86,7 @@ public partial class Marks : Node3D
         _reach.Set("style", (int)_style);
         Cover(_reach, field.Area, field.Lowest, field.Highest);
         _reveal = 0f;
-        _reach.Set("reveal", 0f);
+        _reach.Set(Param.Reveal, 0f);
         _reach.Show();
     }
 
@@ -161,7 +161,7 @@ public partial class Marks : Node3D
 
         _figure ??= Add(new Projector("mark_ghost", 1, Figure.Standing));
         _figure.Mesh = GhostFigure ?? (crouched ? Figure.Crouching : Figure.Standing);
-        _figure.Set("tint", Aimed);
+        _figure.Set(Param.Tint, Aimed);
         _figure.GlobalTransform = new Transform3D(new Basis(Vector3.Up, -Mathf.DegToRad(facingDegrees)), at);
         _figure.Show();
     }
@@ -199,7 +199,7 @@ public partial class Marks : Node3D
         cone.Set("area", Corner(area));
         cone.Set("apex", apex);
         cone.Set("furthest", furthest);
-        cone.Set("tint", side == MarkSide.Theirs ? Theirs : side == MarkSide.Ours ? new Color(0.50f, 0.86f, 1.0f) : Neutral);
+        cone.Set(Param.Tint, side == MarkSide.Theirs ? Theirs : side == MarkSide.Ours ? new Color(0.50f, 0.86f, 1.0f) : Neutral);
         cone.Set("hatched", side == MarkSide.Theirs ? 1f : 0f);
         cone.Set("heights", new Vector2(apex.Y - down, apex.Y + up));
         Cover(cone, area, apex.Y - down, apex.Y + up);
@@ -308,7 +308,7 @@ public partial class Marks : Node3D
         ripple.Age = 0f;
         ripple.Lasts = 0.5f + Mathf.Sqrt(Math.Min(radius, 40f)) * 0.22f;
         ripple.Rate = 100f;
-        ripple.Set("phase", 0f);
+        ripple.Set(Param.Phase, 0f);
         Round(ripple, Kind.Ripple, at, radius, Of(side), radius + 0.5f, 2.5f);
     }
 
@@ -346,7 +346,7 @@ public partial class Marks : Node3D
 
         var tint = kind switch { BeaconKind.Exit => Way, BeaconKind.Objective => Gold, _ => Theirs };
         Round(beacon.Ring, Kind.Zone, at, radius, tint, radius + 0.6f, 1.2f);
-        beacon.Shaft.Set("tint", tint);
+        beacon.Shaft.Set(Param.Tint, tint);
         var height = kind == BeaconKind.Exit ? 5f : 7f;
         beacon.Shaft.GlobalTransform = new Transform3D(Basis.FromScale(new Vector3(radius, height, radius)), at + Vector3.Up * height / 2f);
         beacon.Shaft.Show();
@@ -373,7 +373,7 @@ public partial class Marks : Node3D
         if (_reveal < 1f && _reach is not null)
         {
             _reveal = Mathf.MoveToward(_reveal, 1f, (float)delta * 3.5f);
-            _reach.Set("reveal", _reveal);
+            _reach.Set(Param.Reveal, _reveal);
         }
     }
 
@@ -398,11 +398,11 @@ public partial class Marks : Node3D
 
     private static void Round(Projector mark, Kind kind, Vector3 at, float radius, Color tint, float half, float up = 0.45f)
     {
-        mark.Set("kind", (int)kind);
-        mark.Set("centre", at);
-        mark.Set("radius", radius);
-        mark.Set("tint", tint);
-        mark.Set("reach_up", up);
+        mark.Set(Param.Kind, (int)kind);
+        mark.Set(Param.Centre, at);
+        mark.Set(Param.Radius, radius);
+        mark.Set(Param.Tint, tint);
+        mark.Set(Param.ReachUp, up);
         mark.Cover(at, new Vector3(half * 2f, up * 2f + 0.4f, half * 2f));
         mark.Show();
     }
