@@ -1,0 +1,309 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using Hexcom.Rules;
+using Hexcom.Rules.Battles;
+using Hexcom.Rules.Grounds;
+using Hexcom.Rules.Sites;
+
+namespace Hexcom.Play;
+
+/// <summary>What the player may see, as text. Everything here comes from the player's <see cref="SideView"/>.</summary>
+internal sealed class Screen
+{
+    private readonly Table _t;
+    private readonly SideView _v;
+
+    public Screen(Table table) => (_t, _v) = (table, table.View);
+
+    private static string P(Hex h) => h.Point() is var p ? $"{p.X:0},{p.Z:0}" : "";
+    private string Name(int id) => _v.Own.FirstOrDefault(s => s.Id == id)?.Name ?? Enemy(id);
+
+    private string Enemy(int id) => _t.Met.TryGetValue(id, out var who) ? $"{_t.LabelOf(id)}({who})" : _t.LabelOf(id);
+
+    // ---- how things stand ----
+
+    public void Standing()
+    {
+        var m = _v.Mission;
+        Console.WriteLine($"== Round {_v.Round}  clock {_v.Clock / 10.0:0} s  core {m.Core}{(m.CoreAt is { } c ? $" at {P(c)}" : "")}{(m.Carrier is { } who ? $" with {Name(who)}" : "")}"
+            + $"{(m.AlarmRaised ? $"  ALARM RAISED, relief {(m.ReliefHere ? "is here" : $"in round {m.ReliefRound}")}" : "")}{(m.PowerCut ? "  power cut" : "")}{(m.Over ? $"  OVER: {m.Verdict}" : "")}");
+        Console.WriteLine("Turn: " + string.Join(" > ", _v.Strip.Select(s => (s.Active ? "*" : s.Acted ? "(" : "") + (s.Side == Side.Player ? s.Name : _t.LabelOf(s.Soldier)) + (s.Acted && !s.Active ? ")" : ""))));
+        foreach (var s in _v.Own)
+        {
+            if (!s.InPlay) { Console.WriteLine($"  {s.Name}: {(s.Left ? "out" : "DOWN")}"); continue; }
+            var ammo = s.Weapon.Magazine > 0 ? $"{s.Loaded}/{s.Weapon.Magazine} rounds" : $"heat {s.Heat}/{s.Weapon.HeatLimit}";
+            Console.WriteLine($" {(s == _v.Active ? "*" : " ")}{s.Name,-9} {s.Role,-8} {P(s.Hex),7}{(_v.Field.BuildingAt(s.Hex) is { } b ? $" in {b.Name}" : "")} {s.Stance.ToString().ToLowerInvariant()}, faces {s.Facing:0}  HP {s.HitPoints}/{s.Stats.HitPoints}  AP {s.Ap} bank {s.Bank}  {s.Weapon.Name} {ammo}  gren {s.Grenades}"
+                + (s.Held is { } h ? $"  holding {h.Degrees:0} deg at {h.Bearing:0}{(h.Ambush ? " (ambush)" : "")}" : "") + (s.CarriesCore ? "  CORE" : ""));
+        }
+
+        Contacts();
+        if (_v.Window is { } window) Window(window);
+    }
+
+    /// <summary>The same in few words, for after each order.</summary>
+    public void Short()
+    {
+        var m = _v.Mission;
+        Console.WriteLine($"== R{_v.Round}{(m.Core == CoreState.InPlace ? "" : $" core {m.Core}")}{(m.AlarmRaised ? $" ALARM, relief {(m.ReliefHere ? "here" : $"R{m.ReliefRound}")}" : "")}{(m.PowerCut ? " power cut" : "")}{(m.Over ? $" OVER: {m.Verdict}" : "")}  "
+            + string.Join(" > ", _v.Strip.Select(s => (s.Active ? "*" : s.Acted ? "(" : "") + (s.Side == Side.Player ? s.Name : _t.LabelOf(s.Soldier)) + (s.Acted && !s.Active ? ")" : ""))));
+        foreach (var s in _v.Own)
+        {
+            var arm = s.Weapon.Magazine > 0 ? $"{s.Loaded}/{s.Weapon.Magazine}" : $"heat {s.Heat}";
+            Console.WriteLine(!s.InPlay ? $"  {s.Name}: {(s.Left ? "out" : "DOWN")}"
+                : $" {(s == _v.Active ? "*" : " ")}{s.Name} {P(s.Hex)}{(_v.Field.BuildingAt(s.Hex) is { } b ? $" in {b.Id}" : "")}{(s.Stance == Stance.Crouching ? " low" : "")} >{s.Facing:0} hp{s.HitPoints} {(s == _v.Active ? $"AP {s.Ap}" : $"bank {s.Bank}")} {arm}{(s.Held is { } h ? $" holds {h.Degrees:0}@{h.Bearing:0}" : "")}{(s.CarriesCore ? " CORE" : "")}");
+        }
+        Contacts();
+        if (_v.Window is { } window) Window(window);
+    }
+
+    public void Contacts()
+    {
+        var list = _v.Contacts.Where(c => c.Rung > Rung.Unaware).ToList();
+        if (list.Count == 0) { Console.WriteLine("No contacts."); return; }
+        var me = _v.Active;
+        foreach (var c in list)
+        {
+            var seers = _v.Own.Where(s => s.InPlay && _v.ContactsOf(s.Id).Any(x => x.Subject == c.Subject && x.InView)).Select(s => s.Name[..2]).ToList();
+            var mind = c.Mind;
+            var know = new List<string>();
+            if (mind.Activity is { } a) know.Add(a.ToString());
+            if (mind.Alertness is { } al) know.Add(al.ToString().ToLowerInvariant());
+            if (mind.Noticed is { } n) know.Add(n == Rung.Unaware ? "HAS NO IDEA" : $"noticed {(mind.ThinksOf is { } of ? Name(of) : "somebody")} ({n}){(mind.ThinksAt is { } at ? $" thinks at {P(at)}" : "")}");
+            Console.WriteLine($"  {Enemy(c.Subject),-22} {(c.InView ? $"SEEN by {string.Join("/", seers)}" : $"not in view, {c.RoundsOld} rounds old, by {c.How}")} {c.Rung} at {P(c.Place)}{(_v.Field.BuildingAt(c.Place) is { } inside ? $" (in {inside.Name})" : "")}{(c.Blur > 0 ? $" +-{c.Blur:0}m" : "")} {(c.Stance == Stance.Crouching ? "crouched" : "standing")}"
+                + $"{(c.Heading is { } h ? $" faces {h:0}" : "")}{(me is not null ? $"  {me.Hex.Point().DistanceTo(c.Place.Point()):0} m from {me.Name}" : "")}{(know.Count > 0 ? "  [" + string.Join(", ", know) + "]" : "")}");
+        }
+    }
+
+    private void Window(ReactionWindow w)
+    {
+        Console.WriteLine($"-- A MOMENT: {Name(w.Subject)}, tick {w.Tick} of {w.Ends}");
+        foreach (var o in w.Open)
+        {
+            Console.WriteLine($"   {Name(o.Reactor)}: {o.Kind}, {o.Purse} points");
+            for (var i = 0; i < o.Options.Count; i++)
+            {
+                var x = o.Options[i];
+                Console.WriteLine($"     {i + 1}{(x == o.Suggested ? "*" : " ")} {x.Words}  cost {x.Cost}, lands at {x.Lands}, he will be at {P(x.CatchesAt)}{(x.Shot is { } s ? $"  {s.Chance:P0} x{s.Mode.Rounds}, down {s.DownChance:P0}" : "")}");
+            }
+        }
+    }
+
+    // ---- what happened ----
+
+    public void Events(int from)
+    {
+        var walk = new Dictionary<int, (Hex From, Hex To, int Steps)>();
+        void EndWalk(int id)
+        {
+            if (walk.Remove(id, out var w)) Console.WriteLine($"  {Name(id)} moves {P(w.From)} -> {P(w.To)}");
+        }
+
+        foreach (var e in _v.EventsFrom(from))
+        {
+            if (e is Stepped s)
+            {
+                walk[s.Soldier] = walk.TryGetValue(s.Soldier, out var w) ? (w.From, s.To, w.Steps + 1) : (s.From, s.To, 1);
+                if (!s.ToView && _v.Own.All(o => o.Id != s.Soldier)) { EndWalk(s.Soldier); Console.WriteLine($"  {Name(s.Soldier)} goes out of view"); }
+                continue;
+            }
+            if (e is MoveEnded me) { EndWalk(me.Soldier); continue; }
+            if (Say(e) is not { } line) continue;
+            foreach (var id in walk.Keys.ToList()) EndWalk(id);
+            Console.WriteLine("  " + line);
+        }
+        foreach (var id in walk.Keys.ToList()) EndWalk(id);
+    }
+
+    private bool Ours(int id) => _v.Own.Any(s => s.Id == id);
+
+    private string? Say(BattleEvent e) => e switch
+    {
+        RoundBegan r => $"---- round {r.Round}",
+        TurnBegan t => Ours(t.Soldier) ? $"- {Name(t.Soldier)}'s turn" : $"- {Name(t.Soldier)} acts",
+        Turned t when !Ours(t.Soldier) => $"{Name(t.Soldier)} turns to {t.To:0}",
+        StanceChanged c when !Ours(c.Soldier) => $"{Name(c.Soldier)} {(c.Stance == Stance.Crouching ? "gets down" : "stands up")}",
+        ShotFired f => $"{Name(f.Shooter)} fires ({f.Weapon} {f.Mode} {f.Round}/{f.Rounds}) at {Name(f.Aimed)}: {(f.StruckSoldier is { } hit ? $"HITS {Name(hit)}" : $"misses, {f.Struck.ToString().ToLowerInvariant()} {f.StruckId}")}",
+        ShotGlimpsed g => $"A {(g.Family == WeaponFamily.Energy ? "beam" : "shot")} from about {g.From.X:0},{g.From.Z:0} strikes {(g.StruckSoldier is { } hit ? Name(hit) : g.Struck.ToString().ToLowerInvariant())} at {g.End.X:0},{g.End.Z:0}",
+        Hurt h => $"{Name(h.Soldier)} loses {h.Damage}{(Ours(h.Soldier) ? $", {h.HitPointsLeft} left" : "")}",
+        WentDown d => $"** {Name(d.Soldier)} IS DOWN{(d.FoundSo ? " (found so)" : "")}",
+        Suppressed s => $"{Name(s.Soldier)} is pinned, -{s.BankLost} bank",
+        WeaponReadied r when !Ours(r.Soldier) => $"{Name(r.Soldier)} reloads",
+        GrenadeThrown g => $"{Name(g.Soldier)} throws a grenade to {g.To.X:0},{g.To.Z:0}",
+        GrenadeBurst g => $"** grenade bursts at {g.Centre.X:0},{g.Centre.Z:0}",
+        GlassBroken g => $"glass broken: {g.WallId}",
+        NoiseHeard n => $"{Name(n.Listener)} hears {n.Noise.ToString().ToLowerInvariant()} near {P(n.Place)} (+-{n.Blur:0} m)",
+        ContactChanged c when c.Contact.InView && !c.WasInView => $"{Name(c.Observer)} SEES {Enemy(c.Subject)} at {P(c.Contact.Place)} ({c.Contact.Rung})",
+        ContactChanged c when !c.Contact.InView && c.WasInView => $"{Name(c.Observer)} loses sight of {Enemy(c.Subject)}",
+        ContactChanged c when c.Contact.Rung > c.Before => $"{Name(c.Observer)}: {Enemy(c.Subject)} {c.Before} -> {c.Contact.Rung} at {P(c.Contact.Place)} by {c.Contact.How}",
+        WordPassed w when w.Channel != Channel.Hand => $"{Name(w.Caller)} tells {string.Join(", ", w.Reached.Select(Name))} about {Name(w.About)} by {w.Channel.ToString().ToLowerInvariant()}",
+        Reacted r => $"{Name(r.Soldier)} REACTS: {r.Kind} {r.Action}",
+        ArcHeld a when !Ours(a.Soldier) => $"{Name(a.Soldier)} holds an arc",
+        DoorMoved d => $"door {d.DoorId} is {(d.Open ? "open" : "shut")}{(d.Forced ? ", kicked in" : "")}{(d.By is { } by ? $" by {Name(by)}" : "")}{(d.FoundSo ? " (found so)" : "")}",
+        AlarmRaised a => $"** THE ALARM GOES{(a.By is { } by ? $", raised by {Name(by)}" : "")}. Relief in round {a.ReliefRound}",
+        PowerCut => "** The lights go out: the power is cut",
+        AlarmCut c => $"alarm panel {c.PanelId} is cut",
+        ReliefArrived => "** the relief team arrives",
+        CoreTaken c => $"** {Name(c.By)} has the core",
+        CoreDropped d => $"** the core lies at {P(d.Place)}",
+        SoldierLeft l => $"** {Name(l.Soldier)} gets out{(l.WithCore ? " with the core" : "")}",
+        MissionEnded m => $"==== {m.Verdict}",
+        _ => null,
+    };
+
+    // ---- the ground ----
+
+    public void Map(Point centre, double halfWidth, double halfHeight, int perMetre, Reach? reach = null)
+    {
+        double x0 = Math.Round(centre.X - halfWidth), x1 = Math.Round(centre.X + halfWidth), z0 = Math.Round(centre.Z - halfHeight), z1 = Math.Round(centre.Z + halfHeight);
+        var width = (int)((x1 - x0) * perMetre) + 1;
+        var ruler = new StringBuilder("      ");
+        for (var i = 0; i < width; i++)
+        {
+            var x = x0 + i / (double)perMetre;
+            if (Math.Abs(x - Math.Round(x)) < 0.01 && (int)Math.Round(x) % 5 == 0) { var mark = $"|{x:0}"; ruler.Append(mark); i += mark.Length - 1; }
+            else ruler.Append(' ');
+        }
+        Console.WriteLine(ruler);
+
+        var rows = new List<char[]>();
+        for (var z = z0; z <= z1; z++)
+        {
+            var row = new char[width];
+            for (var i = 0; i < width; i++) row[i] = Glyph(new Point(x0 + i / (double)perMetre, z), 0.5 / perMetre, reach);
+            rows.Add(row);
+        }
+
+        void Put(Point p, string mark)
+        {
+            int row = (int)Math.Round(p.Z - z0), col = (int)Math.Round((p.X - x0) * perMetre);
+            if (row < 0 || row >= rows.Count) return;
+            for (var i = 0; i < mark.Length; i++) if (col + i >= 0 && col + i < width) rows[row][col + i] = mark[i];
+        }
+
+        foreach (var place in _t.Site.Places)
+            if (place.Kind is PlaceKind.Alarm) Put(place.At, "A");
+            else if (place.Kind is PlaceKind.Power) Put(place.At, "$");
+        if (_v.Mission is { Core: CoreState.InPlace or CoreState.Dropped, CoreAt: { } core }) Put(core.Point(), "*");
+        foreach (var c in _v.Contacts.Where(c => c.Rung > Rung.Unaware).OrderBy(c => c.InView)) Put(c.Place.Point(), (c.InView ? "E" : "e") + _t.LabelOf(c.Subject)[1..]);
+        foreach (var s in _v.Own.Where(s => s.InPlay)) Put(s.Hex.Point(), s == _v.Active ? "@" + s.Name[0] : s.Name[..1]);
+        for (var i = 0; i < rows.Count; i++) Console.WriteLine($"{z0 + i,5} {new string(rows[i])}");
+        Console.WriteLine("      # wall  = window/low wall  : mesh  ~ energy fence  + door  ' open door  O high prop  o low cover  . ground  , indoors  T deck  E seen  e last known  $ switch  A alarm  * core" + (reach is not null ? "  - reachable" : ""));
+    }
+
+    private char Glyph(Point p, double half, Reach? reach)
+    {
+        var field = _v.Field;
+        foreach (var d in _t.Site.Doors)
+            if (Hexcom.Rules.Sites.Plan.DistanceTo(d.A, d.B, p) <= 0.5) return field.IsOpen(d.Id) ? '\'' : '+';
+        var best = (Glyph: '\0', Away: 0.55, Rank: 0);
+        foreach (var w in _t.Site.Walls)
+        {
+            if (w.Foot > 2) continue;
+            var away = Hexcom.Rules.Sites.Plan.DistanceTo(w.A, w.B, p);
+            if (away > 0.5) continue;
+            if (w.Matter == Matter.Field && _v.Mission.PowerCut) continue;
+            var g = w.Matter switch { Matter.Mesh => ':', Matter.Field => '~', Matter.Glass => '=', _ => w.Top < 1.3 ? '=' : '#' };
+            var rank = g == '#' ? 1 : 2;
+            if (best.Glyph == '\0' || rank > best.Rank) best = (g, away, rank);
+        }
+        if (best.Glyph != '\0') return best.Glyph;
+        foreach (var prop in _t.Site.Props)
+        {
+            var (along, across) = Hexcom.Rules.Sites.Plan.ToLocal(prop.Centre, prop.TurnDegrees, p);
+            if (Math.Abs(along) <= prop.Width / 2 + 0.2 && Math.Abs(across) <= prop.Depth / 2 + 0.2) return prop.Height > 1.3 ? 'O' : 'o';
+        }
+        var hex = p.Hex();
+        if (!field.CanStand(hex)) return ' ';
+        if (field.OnDeck(hex)) return 'T';
+        if (reach?.Contains(hex) == true) return '-';
+        return field.BuildingAt(hex) is not null ? ',' : '.';
+    }
+
+    // ---- thinking about it ----
+
+    public void ReachSummary()
+    {
+        if (_v.Active is not { } me) return;
+        foreach (var gait in new[] { Gait.Walk, Gait.Crouched })
+        {
+            var all = _v.Reach(me, gait).All.Where(r => r.Hex != me.Hex).ToList();
+            if (all.Count == 0) continue;
+            string Far(double bearing) => all.Where(r => Bearing.Of(me.Hex, r.Hex) is { } b && Bearing.Apart(b, bearing) < 25).OrderByDescending(r => me.Hex.Point().DistanceTo(r.Hex.Point())).Select(r => $"{Bearing.Name(bearing)} {P(r.Hex)} ({r.Cost})").FirstOrDefault() ?? "";
+            Console.WriteLine($"Reach {gait}: {all.Count} hexes; furthest {string.Join(", ", Enumerable.Range(0, 8).Select(i => Far(i * 45)).Where(s => s.Length > 0))}");
+        }
+    }
+
+    /// <summary>Hexes within reach where the known opponents can see least of him, nearest a point first when one is given.</summary>
+    public void Spots(Gait gait, Point? toward, int count = 12)
+    {
+        if (_v.Active is not { } me) return;
+        var stance = gait == Gait.Crouched ? Stance.Crouching : Stance.Standing;
+        var all = _v.Reach(me, gait).All.Select(r => (R: r, Rep: _v.Report(r.Hex, stance))).ToList();
+        foreach (var (r, rep) in all.OrderBy(x => toward is { } t ? x.R.Hex.Point().DistanceTo(t) + x.Rep.Danger * 10 : x.Rep.Danger * 100 + x.R.Cost).Take(count))
+            Console.WriteLine($"  {P(r.Hex),7} cost {r.Cost}, bank {r.BankAfter}, worst seen {rep.Worst:P0}, danger {rep.Danger:0.00}{(rep.Indoors is { } i ? $" in {i}" : "")}");
+    }
+
+    public void WhatIf(string at, string? how)
+    {
+        if (_v.Active is not { } me) { Console.WriteLine("Not our turn."); return; }
+        var hex = _t.HexOf(at);
+        foreach (var gait in how is null ? new[] { Gait.Walk, Gait.Crouched } : new[] { how.StartsWith('c') ? Gait.Crouched : Gait.Walk })
+        {
+            var stance = gait == Gait.Crouched ? Stance.Crouching : Stance.Standing;
+            var plan = _v.Plan(new MoveOrder(hex, gait));
+            Console.WriteLine(hex == me.Hex ? $"{gait} here" : plan.Allowed ? $"{gait} to {P(hex)}: cost {plan.Cost}, {plan.ApAfter} AP left, bank {plan.BankAfter}{(plan.Warning is { } warn ? $"  ({warn})" : "")}" : $"{gait} to {P(hex)}: {plan.Refusal}");
+            if (plan.Move is { } move)
+            {
+                var doors = move.Steps.Where(s => s.Door is not null || s.Kind is StepKind.Vault or StepKind.Ladder or StepKind.Stairs).Select(s => $"{s.Kind} {s.Door} at {P(s.Hex)}");
+                if (doors.Any()) Console.WriteLine("   by way of " + string.Join(", ", doors));
+            }
+            Witnesses(plan);
+            var report = _v.Report(hex, stance);
+            foreach (var l in report.Lines.Where(l => l.Enemy.Rung > Rung.Unaware))
+            {
+                var modes = l.OfHim > 0 ? string.Join(" ", me.Weapon.Modes.Select(m => _v.ShotFrom(me, hex, stance, l.Enemy.Subject, m) is { Chance: > 0 } s ? $"{m.Name.ToLowerInvariant()} {s.Chance:P0}" : "")) : "";
+                Console.WriteLine($"   {Enemy(l.Enemy.Subject)}: {l.Metres:0} m, sees {l.OfMe:P0} of me{(l.OfMe > 0 ? l.Watching ? " (looking that way)" : " (not looking that way)" : "")}, his shot {l.HitChance:P0}; I see {l.OfHim:P0} of him  {modes}");
+            }
+            if (report.Lines.Count(l => l.Enemy.Rung > Rung.Unaware) == 0) Console.WriteLine("   nobody known to see it");
+        }
+    }
+
+    private void Witnesses(OrderPlan plan)
+    {
+        foreach (var w in plan.Witnesses)
+            Console.WriteLine($"   ! {Enemy(w.Enemy)} would {(w.Sees ? "see" : "")}{(w.Sees && w.Hears ? " and " : "")}{(w.Hears ? "hear" : "")} it: {w.Before} -> {w.After}");
+    }
+
+    public void Try(string line)
+    {
+        Order order;
+        try { order = _t.Parse(line.Split(' ', StringSplitOptions.RemoveEmptyEntries)); }
+        catch (Exception e) { Console.WriteLine($"not understood: {e.Message}"); return; }
+        var plan = _v.Plan(order);
+        Console.WriteLine(plan.Allowed ? $"\"{line}\": cost {plan.Cost}, {plan.ApAfter} AP left, bank {plan.BankAfter}{(plan.Warning is { } w ? $"  ({w})" : "")}" : $"\"{line}\": {plan.Refusal}");
+        if (plan.Shot is { } s) Console.WriteLine($"   {s.Chance:P0} a round x{s.Mode.Rounds}, {s.Range:0} m, {s.Exposure:P0} of him shows, expected {s.ExpectedDamage:0.0}, down {s.DownChance:P0}{(s.BreaksGlass ? ", breaks glass first" : "")}");
+        if (plan.Blast is { } b) Console.WriteLine($"   burst {b.Radius:0.0} m, scatter {b.Scatter:0.0} m: {string.Join(", ", b.Victims.Select(v => $"{Name(v.Soldier)} {v.ExpectedDamage:0}"))}");
+        Witnesses(plan);
+    }
+
+    public void Shots()
+    {
+        if (_v.Active is not { } me) { Console.WriteLine("Not our turn."); return; }
+        var any = false;
+        foreach (var c in _v.ContactsOf(me.Id).Where(c => c.InView))
+        {
+            any = true;
+            Console.WriteLine($" at {Enemy(c.Subject)}, {me.Hex.Point().DistanceTo(c.Place.Point()):0} m");
+            foreach (var mode in me.Weapon.Modes)
+            {
+                var plan = _v.Plan(new FireOrder(c.Subject, mode.Name));
+                Console.WriteLine(plan is { Allowed: true, Shot: { } s }
+                    ? $"   {mode.Name}: {plan.Cost} AP ({plan.ApAfter} left), {s.Chance:P0} x{mode.Rounds}, expected {s.ExpectedDamage:0.0}, down {s.DownChance:P0}, shows {s.Exposure:P0}{(plan.Warning is { } w ? $" ({w})" : "")}  tells {string.Join(", ", plan.Witnesses.Select(x => $"{_t.LabelOf(x.Enemy)} {x.Before}->{x.After}"))}"
+                    : $"   {mode.Name}: {plan.Refusal}");
+            }
+        }
+        if (!any) Console.WriteLine($" {me.Name} has nobody in view.");
+    }
+}
