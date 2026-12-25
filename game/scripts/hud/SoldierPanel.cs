@@ -133,7 +133,7 @@ public partial class SoldierPanel : HudPart
         x += 4 + this.Words(new Vector2(x + 4, y + 8), "AP", Strong, 15, Cyan);
         var right = new Vector2(W - 14, y + 6);
         if (preview is null)
-            this.WordsRight(right, $"{s.Ap / Mathf.Max(1, s.ApPerStride)} strides this turn", Body, 15, Soft);
+            this.WordsRight(right, Strides(s), Body, 15, Soft);
         else if (over)
             this.WordsRight(right, $"needs {preview.Spend}", Strong, 16, Red);
         else
@@ -173,6 +173,12 @@ public partial class SoldierPanel : HudPart
         new Vector2(r.Position.X + 3, r.Position.Y), new Vector2(r.End.X + 3, r.Position.Y),
         new Vector2(r.End.X, r.End.Y), new Vector2(r.Position.X, r.End.Y),
     };
+
+    private static string Strides(SoldierView s)
+    {
+        var n = (int)(s.Ap / System.Math.Max(1, s.StrideCost) + 0.001);
+        return $"{n} {(n == 1 ? "stride" : "strides")} this turn";
+    }
 
     private void PaintChips(SoldierView s)
     {

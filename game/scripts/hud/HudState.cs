@@ -97,6 +97,9 @@ public sealed record SoldierView
     /// <summary>AP in one stride, which is what one division of the bar stands for.</summary>
     public int ApPerStride { get; init; } = 5;
 
+    /// <summary>What a stride costs him as he stands now, for the words: creeping costs more than walking.</summary>
+    public double StrideCost { get; init; } = 5;
+
     public int Hp { get; init; }
     public int HpMax { get; init; }
     public HudStance Stance { get; init; }

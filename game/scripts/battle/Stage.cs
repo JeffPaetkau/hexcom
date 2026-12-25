@@ -60,7 +60,22 @@ public sealed class Stage
     public bool IsOurs(int id) => _own.ContainsKey(id);
 
     /// <summary>Whether somebody has been shot at in the last round, whoever did it: he is known of, seen or not.</summary>
-    public bool UnderFire(int own) => _contacts.Any(c => c.Key.Item1 == own && c.Value is { How: LearnedBy.BeingShot, RoundsOld: <= 1 });
+    public bool UnderFire(int own) => _shotAt.TryGetValue(own, out var round) && Round - round <= 1 || _contacts.Any(c => c.Key.Item1 == own && c.Value is { How: LearnedBy.BeingShot, RoundsOld: <= 1 });
+
+    /// <summary>In which round each of ours was last fired at, as far as we saw or felt it. How a contact was learnt does not tell: the next sight of him writes over it.</summary>
+    private readonly Dictionary<int, int> _shotAt = new();
+
+    /// <summary>Whether the last to fire at him was somebody we could see.</summary>
+    public bool SawShooter(int own) => _sawShooter.Contains(own);
+
+    private readonly HashSet<int> _sawShooter = new();
+
+    private void ShotAt(int own, bool seen)
+    {
+        _shotAt[own] = Round;
+        if (seen) _sawShooter.Add(own);
+        else _sawShooter.Remove(own);
+    }
 
     public Contact? ContactOf(int observer, int subject) => _contacts.TryGetValue((observer, subject), out var c) ? c : null;
 
@@ -101,6 +116,9 @@ public sealed class Stage
     /// <summary>Take in what an event changes. The picture of it is the playback's business.</summary>
     public void Apply(BattleEvent e)
     {
+        if (e is ShotFired f && !IsOurs(f.Shooter))
+            foreach (var own in new[] { f.Aimed, f.StruckSoldier ?? f.Aimed }.Distinct().Where(IsOurs)) ShotAt(own, true);
+        if (e is ShotGlimpsed { StruckSoldier: { } struck } && IsOurs(struck)) ShotAt(struck, false);
         Version++;
         switch (e)
         {

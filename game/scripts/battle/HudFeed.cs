@@ -125,6 +125,16 @@ public sealed class HudFeed
         };
     }
 
+    /// <summary>What a stride costs each of ours on his feet and creeping, kept because the rules may only be asked while they are idle.</summary>
+    private readonly Dictionary<int, (double Walking, double Creeping)> _strides = new();
+
+    private double StrideOf(OwnState o)
+    {
+        if (_intent.Open && _survey.Active is { } me) _strides[me.Id] = (_survey.StrideOf(me, false), _survey.StrideOf(me, true));
+        var (walking, creeping) = _strides.TryGetValue(o.Id, out var known) ? known : (5.0, 8.0);
+        return o.Stance == Stance.Crouching ? creeping : walking;
+    }
+
     private SoldierView SoldierOf(OwnState o, Dictionary<int, (Notice Notice, List<string> By, string? Words)> sights)
     {
         var w = o.Weapon;
@@ -133,7 +143,7 @@ public sealed class HudFeed
             Id = Id(o.Id), Name = o.Name, Role = Words.Of(o.Role), Portrait = Portrait(Side.Player, o.Role),
             // While orders open during a walk the picture is behind the battle: what he has to spend is what the battle says.
             Ap = _intent.Open && _survey.Active is { } me && me.Id == o.Id ? me.Ap : o.Ap, ApMax = Soldier.FullTurn, Hp = o.Hp, HpMax = o.HpMax,
-            Stance = o.Stance == Stance.Crouching ? HudStance.Crouching : HudStance.Standing,
+            Stance = o.Stance == Stance.Crouching ? HudStance.Crouching : HudStance.Standing, StrideCost = StrideOf(o),
             Weapon = new WeaponView
             {
                 Name = w.Name, Family = w.Family == Rules.Battles.WeaponFamily.Energy ? Ui.WeaponFamily.Energy : Ui.WeaponFamily.Kinetic,
@@ -208,7 +218,7 @@ public sealed class HudFeed
         foreach (var own in _stage.Own.Where(o => o.InPlay))
         {
             var worst = _stage.UnderFire(own.Id) ? Notice.Noticed : Notice.Hidden;
-            string? words = worst == Notice.Noticed ? "Shot at from somewhere" : null;
+            string? words = worst != Notice.Noticed ? null : _stage.SawShooter(own.Id) ? "Just shot at" : "Shot at from somewhere";
             var by = new List<string>();
             foreach (var c in known)
             {
@@ -338,7 +348,7 @@ public sealed class HudFeed
         {
             if (m.CoreAt is { } core && m.Core is CoreState.InPlace or CoreState.Dropped)
                 list.Add(new MarkerView { Id = "core", Kind = MarkerKind.Objective, At = At(m.CoreAt!.Value) + Vector3.Up * 1.2f, Label = "Data core" });
-            if (m.Core == CoreState.Carried)
+            if (m.Core is CoreState.Carried or CoreState.Out)
                 foreach (var exit in m.Exits)
                     list.Add(new MarkerView { Id = exit.Id, Kind = MarkerKind.Exit, At = At(exit.At.Hex()), Radius = (float)exit.Radius, Label = exit.Name ?? "Way out" });
         }
@@ -354,12 +364,12 @@ public sealed class HudFeed
     /// <summary>The nearest way out for whoever has the core, or for the squad while nobody has.</summary>
     private string? Exit(MissionState m)
     {
-        var who = _stage.OwnOf(m.Carrier) ?? _stage.OwnOf(_stage.Active ?? _stage.Viewer);
+        var who = (m.Core == CoreState.Carried ? _stage.OwnOf(m.Carrier) : null) ?? _stage.OwnOf(_stage.Active ?? _stage.Viewer);
         if (who is null || m.Exits.Count == 0) return null;
         var from = At(who.Hex);
         Vector3 Of(Rules.Sites.Place x) => new((float)x.At.X, from.Y, (float)x.At.Z);
         var exit = m.Exits.MinBy(x => from.DistanceTo(Of(x)))!;
-        return m.Core == CoreState.Carried
+        return m.Core is CoreState.Carried or CoreState.Out
             ? $"Nearest way out: {Bearings.Words(Bearings.From(from, Of(exit)))}, {from.DistanceTo(Of(exit)):0} m"
             : $"Then out by any of the {(m.Exits.Count == 3 ? "three" : m.Exits.Count)} exits";
     }
@@ -374,6 +384,7 @@ public sealed class HudFeed
             {
                 CoreState.Carried => "Get the core out",
                 CoreState.Dropped => "Pick the core up again",
+                CoreState.Out => "The core is out. Bring the others home",
                 _ => "Take the data core from the command block",
             },
             Next = Exit(m),
@@ -659,7 +670,7 @@ public sealed class HudFeed
             wanted.Add("core");
             _marks.ShowBeacon("core", BeaconKind.Objective, At(core), 1.2f);
         }
-        if (m.Core == CoreState.Carried)
+        if (m.Core is CoreState.Carried or CoreState.Out)
             foreach (var exit in m.Exits)
             {
                 wanted.Add(exit.Id);
