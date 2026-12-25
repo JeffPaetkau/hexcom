@@ -124,7 +124,8 @@ public sealed partial class Playback : Node
         var left = Math.Min(seconds, 0.5);
         var holding = false;
         foreach (var act in _acts) holding |= act.Holds;
-        if (!holding) _clock += left * TicksPerSecond;
+        // It stands still while the player thinks. Let it run on, and his next order is long overdue by the time it is given: the man is there at once.
+        if (!holding && (_acts.Count > 0 || _waiting.Count > 0)) _clock += left * TicksPerSecond;
 
         Begin();
         for (var i = _acts.Count - 1; i >= 0; i--)
@@ -155,7 +156,7 @@ public sealed partial class Playback : Node
                 // A snapshot sets everybody where the rules have them, so what is still moving must arrive first.
                 if (_acts.Count > 0 || _begun.Count > 0) return;
                 _waiting.RemoveAt(0);
-                _clock = Math.Max(_clock, snapshot.Clock);
+                _clock = snapshot.Clock;
                 _stage.Set(snapshot);
                 _cast.Settle();
                 continue;

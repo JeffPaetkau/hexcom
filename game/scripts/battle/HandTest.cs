@@ -113,24 +113,44 @@ public sealed partial class HandTest : Node
             var aimed = _intent.Targets().Count > 0;
             if (aimed) await Aim();
 
+            // One of his own men: nothing is shown, and a click sends him nowhere. Past the man's head the ground is meant, and says so.
+            if (_stage.Own.FirstOrDefault(o => o.InPlay && o.Id != me.Id && new Rect2(250f, 180f, 1000f, 480f).HasPoint(_camera.Lens.UnprojectPosition(_cast.Of(o.Id)!.Feet))) is { } mate)
+            {
+                var stood = me.Hex;
+                await Click(_camera.Lens.UnprojectPosition(_cast.Of(mate.Id)!.Feet + Vector3.Up * 0.02f));
+                await Frames(60);
+                Check("a click on one of ours sends nobody anywhere", _referee.View.Active == me && _intent.Open && me.Hex == stood);
+                await Frames(60);
+                await Move(_camera.Lens.UnprojectPosition(_cast.Of(mate.Id)!.Chest));
+                await Frames(10);
+                Check("the ground past a man is only ordered with its card up", _intent.HoverUnit is not null || _intent.Hover is null || _intent.Hover == me.Hex || _hud.State.Hover is not null, $"{_intent.Hover} unit {_intent.HoverUnit} ground {_intent.Cursor}");
+                await Picture();
+            }
+
+            // Think for a while: he must still be seen to walk afterwards.
+            await Frames(400);
+
             // Point, then walk.
-            var goal = _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost is > 15 and < 40).OrderBy(r => r.Hex.Q).First().Hex;
+            var goal = _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost is > 15 and < 40 && Clear(r.Hex)).OrderBy(r => r.Hex.Q).First().Hex;
             await Move(OnScreen(goal));
             Check($"pointing at {goal} finds it", _intent.Hover == goal, $"found {_intent.Hover}");
             await Picture();
+            var left = _cast.Of(me.Id)!.Feet;
             await Click(OnScreen(goal));
+            Check("after a long think he sets out, and is not there at once", _cast.Of(me.Id)!.Feet.DistanceTo(left) < 1f, $"{_cast.Of(me.Id)!.Feet.DistanceTo(left):0.0} m in a few frames");
             await Ours();
+            await Frames(200);
             Check("a click walks there", me.Hex == goal, $"he is at {me.Hex}");
             Check("and leaves him the rest of his turn", _referee.View.Active == me && me.Ap < 100, $"{me.Ap} left");
 
             // With nobody about, the next order can be given before he has got there, and he goes on to it.
             if (!_stage.Contacts.Any(Cast.Drawn) && me.Ap > 55 && !OS.GetCmdlineUserArgs().Contains("--scenario"))
             {
-                Hex Near(Hex not, int least, int most) => _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost > least && r.Cost < most && r.Hex != not).OrderBy(r => -r.Hex.Q).First().Hex;
+                Hex Near(Hex not, int least, int most) => _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost > least && r.Cost < most && r.Hex != not && Clear(r.Hex)).OrderBy(r => -r.Hex.Q).First().Hex;
                 await Click(OnScreen(Near(me.Hex, 28, 38)));
                 await Ours();
                 var short_ = _cast.Of(me.Id)!.Feet.DistanceTo(_intent.PlaceOf(me.Hex));
-                Check("the next order is taken while he is still walking", short_ > 0.5f, $"he was {short_:0.0} m short");
+                Check("the next order is taken while he is still walking", short_ > 0.5f, $"he was {short_:0.0} m short, unit {_intent.HoverUnit} hover {_intent.Hover} at {me.Hex} {me.Ap}");
                 var further = Near(me.Hex, 6, me.Ap - 14);
                 await Click(OnScreen(further));
                 await Ours();
@@ -285,6 +305,9 @@ public sealed partial class HandTest : Node
         if (!_intent.Open) throw new TimeoutException("no order was ever asked for");
         await Frames(3);
     }
+
+    /// <summary>Not where one of ours or his tag is in the way.</summary>
+    private bool Clear(Hex hex) => _stage.Own.All(o => _camera.Lens.UnprojectPosition(_cast.Of(o.Id)!.Feet) is var at && Math.Abs(at.X - OnScreen(hex).X) > 70f | OnScreen(hex).Y > at.Y + 25f | OnScreen(hex).Y < at.Y - 130f);
 
     private Vector2 OnScreen(Hex hex) => _camera.Lens.UnprojectPosition(_referee.View.Field.Stand(hex).ToVector());
 
