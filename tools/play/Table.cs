@@ -22,13 +22,14 @@ internal sealed class Table
     private readonly Dictionary<int, string> _labels = new();
     private readonly List<string> _lines = new();
 
-    public Table(string file, int seed, int night, string? way)
+    public Table(string file, int seed, int night, string? way, string level)
     {
         _file = file;
+        var model = level switch { "easy" => MindModel.Easy, "hard" => MindModel.Hard, "normal" => MindModel.Normal, _ => throw new ArgumentException($"no such level as {level}") };
         Site = Outpost.Build();
-        Battle = new Battle(Site, OutpostRoster.Build(Site, night, way), seed, start: way);
+        Battle = new Battle(Site, OutpostRoster.Build(Site, night, way, model), seed, start: way);
         View = Battle.View(Side.Player);
-        _hostile = new HostileMind(seed);
+        _hostile = new HostileMind(seed, model);
         _hostile.Prepare(Battle.View(Side.Hostile));
         Seed = seed;
         Night = night;
@@ -51,18 +52,19 @@ internal sealed class Table
     /// <summary>Every moment the player was asked to answer out of turn.</summary>
     public List<string> Asked { get; } = new();
 
-    public static Table New(string file, int seed, int night, string? way)
+    public static Table New(string file, int seed, int night, string? way, string level)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        File.WriteAllLines(file, new[] { $"seed {seed} night {night}" + (way is null ? "" : $" way {way}") });
-        return new Table(file, seed, night, way);
+        File.WriteAllLines(file, new[] { $"seed {seed} night {night}" + (way is null ? "" : $" way {way}") + $" level {level}" });
+        return new Table(file, seed, night, way, level);
     }
 
     public static Table Open(string file)
     {
         var lines = File.ReadAllLines(file).Where(l => l.Trim().Length > 0).ToList();
         var head = lines[0].Split(' ');
-        var table = new Table(file, int.Parse(head[1]), int.Parse(head[3]), head.ElementAtOrDefault(5));
+        string? Named(string name) => Array.IndexOf(head, name) is >= 0 and var i ? head[i + 1] : null;
+        var table = new Table(file, int.Parse(head[1]), int.Parse(head[3]), Named("way"), Named("level") ?? "normal");
         foreach (var line in lines.Skip(1))
             if (table.Say(line, replay: true) is { } refusal) Console.WriteLine($"!! replay: \"{line}\" is now refused: {refusal}. The rules have changed under this game.");
         return table;

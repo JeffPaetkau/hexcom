@@ -21,6 +21,7 @@ var game = Option("--game") ?? "raid";
 var seed = Option("--seed");
 var night = Option("--night");
 var way = Option("--way");
+var level = Option("--level") ?? "normal";
 var folder = Environment.GetEnvironmentVariable("HEXCOM_PLAY") ?? Path.Combine(FindRoot(), "tmp", "play");
 var file = Path.Combine(folder, game + ".txt");
 var verb = a.Count > 0 ? a[0] : "help";
@@ -28,7 +29,7 @@ var verb = a.Count > 0 ? a[0] : "help";
 if (verb == "help")
 {
     Console.WriteLine("""
-        play [--game NAME] new --seed N [--night N] [--way gate|gap|rear|pad]   begin a raid (the night, by default the seed, is where the patrol happens to be)
+        play [--game NAME] new --seed N [--night N] [--way gate|gap|rear|pad] [--level easy|normal|hard]   begin a raid (the night, by default the seed, is where the patrol happens to be)
         play look                                       how things stand, with the map round the active soldier
         play do "ORDER; ORDER; ..."                     stops early at a moment to answer, a refusal, a new face or the end of the turn
         play answer NAME|all N|hold|suggested           answer a moment
@@ -49,7 +50,7 @@ if (verb == "new")
 {
     var n = int.Parse(seed ?? "1");
     if (File.Exists(file)) File.Move(file, Path.Combine(folder, $"{game}-{DateTime.Now:MMdd-HHmmss}.txt"));
-    var fresh = Table.New(file, n, night is null ? n : int.Parse(night), way);
+    var fresh = Table.New(file, n, night is null ? n : int.Parse(night), way, level);
     var first = new Screen(fresh);
     first.Events(0);
     first.Standing();

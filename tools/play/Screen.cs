@@ -61,6 +61,7 @@ internal sealed class Screen
     public void Contacts()
     {
         var list = _v.Contacts.Where(c => c.Rung > Rung.Unaware).ToList();
+        foreach (var r in _v.Remembered) Console.WriteLine($"  {_t.LabelOf(r.Subject)} was last known at {P(r.Place)}, and nobody has looked since");
         if (list.Count == 0) { Console.WriteLine("No contacts."); return; }
         var me = _v.Active;
         foreach (var c in list)
@@ -261,19 +262,20 @@ internal sealed class Screen
             }
             Witnesses(plan);
             var report = _v.Report(hex, stance);
-            foreach (var l in report.Lines.Where(l => l.Enemy.Rung > Rung.Unaware))
+            foreach (var l in report.Lines.Where(l => l.Enemy.Rung > Rung.Unaware || _v.Remembered.Any(m => m.Subject == l.Enemy.Subject)))
             {
                 var modes = l.OfHim > 0 ? string.Join(" ", me.Weapon.Modes.Select(m => _v.ShotFrom(me, hex, stance, l.Enemy.Subject, m) is { Chance: > 0 } s ? $"{m.Name.ToLowerInvariant()} {s.Chance:P0}" : "")) : "";
                 Console.WriteLine($"   {Enemy(l.Enemy.Subject)}: {l.Metres:0} m, sees {l.OfMe:P0} of me{(l.OfMe > 0 ? l.Watching ? " (looking that way)" : " (not looking that way)" : "")}, his shot {l.HitChance:P0}; I see {l.OfHim:P0} of him  {modes}");
             }
-            if (report.Lines.Count(l => l.Enemy.Rung > Rung.Unaware) == 0) Console.WriteLine("   nobody known to see it");
+            if (report.Lines.Count(l => l.Enemy.Rung > Rung.Unaware || _v.Remembered.Any(m => m.Subject == l.Enemy.Subject)) == 0) Console.WriteLine("   nobody known to see it");
         }
     }
 
     private void Witnesses(OrderPlan plan)
     {
         foreach (var w in plan.Witnesses)
-            Console.WriteLine($"   ! {Enemy(w.Enemy)} would {(w.Sees ? "see" : "")}{(w.Sees && w.Hears ? " and " : "")}{(w.Hears ? "hear" : "")} it: {w.Before} -> {w.After}");
+            Console.WriteLine($"   ! {Enemy(w.Enemy)} would {(w.Sees ? "see" : "")}{(w.Sees && w.Hears ? " and " : "")}{(w.Hears ? "hear" : "")} it: {w.Before} -> {w.After}{(w.FromMemory ? " (if he is still there)" : "")}{(w.FromLitRoom ? " (looking out of a lit room)" : "")}");
+        if (plan.Keeps is not null) Console.WriteLine("   he goes on watching");
     }
 
     public void Try(string line)
@@ -283,8 +285,8 @@ internal sealed class Screen
         catch (Exception e) { Console.WriteLine($"not understood: {e.Message}"); return; }
         var plan = _v.Plan(order);
         Console.WriteLine(plan.Allowed ? $"\"{line}\": cost {plan.Cost}, {plan.ApAfter} AP left, bank {plan.BankAfter}{(plan.Warning is { } w ? $"  ({w})" : "")}" : $"\"{line}\": {plan.Refusal}");
-        if (plan.Shot is { } s) Console.WriteLine($"   {s.Chance:P0} a round x{s.Mode.Rounds}, {s.Range:0} m, {s.Exposure:P0} of him shows, expected {s.ExpectedDamage:0.0}, down {s.DownChance:P0}{(s.BreaksGlass ? ", breaks glass first" : "")}");
-        if (plan.Blast is { } b) Console.WriteLine($"   burst {b.Radius:0.0} m, scatter {b.Scatter:0.0} m: {string.Join(", ", b.Victims.Select(v => $"{Name(v.Soldier)} {v.ExpectedDamage:0}"))}");
+        if (plan.Shot is { } s) Console.WriteLine($"   {string.Join("/", s.Rounds.Select(r => $"{r * 100:0}"))} %, {s.Range:0} m, {s.Exposure:P0} of him shows, expected {s.ExpectedDamage:0.0}, down {s.DownChance:P0}{(s.BreaksGlass ? ", breaks glass first" : "")}");
+        if (plan.Blast is { } b) Console.WriteLine($"   burst {b.Radius:0.0} m, scatter {b.Scatter:0.0} m: {string.Join(", ", b.Victims.Select(v => $"{Name(v.Soldier)} {v.Least}-{v.Most}, hurt {v.Chance:P0}, down {v.DownChance:P0}"))}{(b.Landings.Where(l => l.FallsShort).Sum(l => l.Chance) is > 0 and var fall ? $"; falls short {fall:P0}" : "")}");
         Witnesses(plan);
     }
 
@@ -300,7 +302,7 @@ internal sealed class Screen
             {
                 var plan = _v.Plan(new FireOrder(c.Subject, mode.Name));
                 Console.WriteLine(plan is { Allowed: true, Shot: { } s }
-                    ? $"   {mode.Name}: {plan.Cost} AP ({plan.ApAfter} left), {s.Chance:P0} x{mode.Rounds}, expected {s.ExpectedDamage:0.0}, down {s.DownChance:P0}, shows {s.Exposure:P0}{(plan.Warning is { } w ? $" ({w})" : "")}  tells {string.Join(", ", plan.Witnesses.Select(x => $"{_t.LabelOf(x.Enemy)} {x.Before}->{x.After}"))}"
+                    ? $"   {mode.Name}: {plan.Cost} AP ({plan.ApAfter} left), {string.Join("/", s.Rounds.Select(r => $"{r * 100:0}"))} %, expected {s.ExpectedDamage:0.0}, down {s.DownChance:P0}, shows {s.Exposure:P0}{(plan.Warning is { } w ? $" ({w})" : "")}  tells {string.Join(", ", plan.Witnesses.Select(x => $"{_t.LabelOf(x.Enemy)} {x.Before}->{x.After}"))}"
                     : $"   {mode.Name}: {plan.Refusal}");
             }
         }
