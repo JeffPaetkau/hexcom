@@ -53,13 +53,14 @@ public partial class SiteDemo : Node3D
 
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var site = Outpost.Build();
+        GD.Print($"site {clock.ElapsedMilliseconds}");
         _view = new SiteView(site);
         GD.Print($"built in {clock.ElapsedMilliseconds} ms");
 
         Node host = this;
         if (Has("--bench"))
         {
-            _bench = new SubViewport { Size = new Vector2I(3840, 2160), Scaling3DMode = Viewport.Scaling3DModeEnum.Fsr, Scaling3DScale = 0.67f, Msaa3D = Viewport.Msaa.Msaa2X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
+            _bench = new SubViewport { Size = new Vector2I(3840, 2160), Scaling3DMode = Viewport.Scaling3DModeEnum.Fsr, Scaling3DScale = Value("--scale") is { } sc ? Numbers(sc)[0] : 0.67f, Msaa3D = Viewport.Msaa.Msaa2X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
             AddChild(_bench);
             host = _bench;
             GetViewport().Disable3D = true;
@@ -72,9 +73,19 @@ public partial class SiteDemo : Node3D
         _camera.ControlsEnabled = !picture;
 
         _host = host;
+        // What costs what: --off ssao,glow,sun,spots,fog,msaa
+        var off = (Value("--off") ?? "").Split(',');
+        if (off.Contains("ssao")) _view.Air.SsaoEnabled = false;
+        if (off.Contains("glow")) _view.Air.GlowEnabled = false;
+        if (off.Contains("fog")) _view.Air.FogEnabled = false;
+        if (off.Contains("sun")) _view.Sun.ShadowEnabled = false;
+        if (off.Contains("spots")) foreach (var spot in _view.FindChildren("*", "SpotLight3D", true, false)) ((SpotLight3D)spot).ShadowEnabled = false;
+        if (off.Contains("msaa") && _bench is not null) _bench.Msaa3D = Viewport.Msaa.Disabled;
+        foreach (var name in off.Where(o => o.StartsWith("node:"))) foreach (var node in _view.GetChildren().OfType<Node3D>().Where(n => n.Name.ToString().StartsWith(name[5..]))) node.Visible = false;
         if (Value("--batch") is { } list) foreach (var line in System.IO.File.ReadAllLines(list)) if (line.Trim().Length > 0) _batch.Enqueue(line.Split(' ', StringSplitOptions.RemoveEmptyEntries));
         if (_batch.Count > 0) _args = _batch.Dequeue();
         Set();
+        if (Has("--trials")) StartTrials();
         if (OS.GetCmdlineUserArgs().Contains("--people")) People(host, site);
     }
 
@@ -111,10 +122,12 @@ public partial class SiteDemo : Node3D
     /// <summary>Plain figures of the right size at the places, to judge scale and contrast by.</summary>
     private void People(Node host, Site site)
     {
-        var skins = new[] { new Color(0.20f, 0.24f, 0.22f), new Color(0.36f, 0.15f, 0.12f), new Color(0.30f, 0.33f, 0.38f) };
-        foreach (var place in site.Places.Where(p => p.Kind is PlaceKind.Post or PlaceKind.Patrol or PlaceKind.Rest or PlaceKind.Start))
+        // The squad in pale kit, the garrison nearly black: both have to stand off the ground.
+        Color squad = new(0.60f, 0.59f, 0.54f), garrison = new(0.13f, 0.12f, 0.125f);
+        var extra = new[] { (-10.0, 9.0), (2.0, 6.5), (15.5, -2.0), (-15.0, -9.5), (29.0, -9.0), (-31.0, 14.0), (11.0, 21.5), (4.0, -12.5) }.Select((at, i) => new Place($"extra-{i}", PlaceKind.Start, new Point(at.Item1, at.Item2), 1, i * 47));
+        foreach (var place in site.Places.Where(p => p.Kind is PlaceKind.Post or PlaceKind.Patrol or PlaceKind.Rest or PlaceKind.Start).Concat(extra))
         {
-            var skin = new StandardMaterial3D { AlbedoColor = skins[(int)place.Kind % 3], Roughness = 0.7f };
+            var skin = new StandardMaterial3D { AlbedoColor = place.Kind == PlaceKind.Start ? squad : garrison, Roughness = 0.7f };
             var man = new Node3D { Position = new Vector3((float)place.At.X, _view.HeightAt((float)place.At.X, (float)place.At.Z), (float)place.At.Z), RotationDegrees = new Vector3(0, -(float)place.FacingDegrees, 0) };
             void Limb(Vector3 at, float r, float h, Vector3 tilt = default) => man.AddChild(new MeshInstance3D { Mesh = new CapsuleMesh { Radius = r, Height = h }, Position = at, RotationDegrees = tilt, MaterialOverride = skin });
             Limb(new Vector3(-0.12f, 0.42f, 0), 0.10f, 0.86f);
@@ -126,9 +139,61 @@ public partial class SiteDemo : Node3D
         }
     }
 
+    /// <summary>One thing off at a time, round and round in one run, so that whatever else the machine is doing falls on all of them alike.</summary>
+    private List<(string Name, Action<bool> Switch, List<double> Times)>? _trials;
+
+    private void StartTrials()
+    {
+        List<Node> All(string type) => _view.FindChildren("*", type, true, false).ToList();
+        void Show(IEnumerable<Node> nodes, bool on) { foreach (var n in nodes) ((Node3D)n).Visible = on; }
+        var spots = All("SpotLight3D").Cast<SpotLight3D>().Where(s => s.Visible && s.GetParent() == _view).ToList();
+        var shadowed = spots.Where(s => s.ShadowEnabled).ToList();
+        var omnis = All("OmniLight3D").Cast<OmniLight3D>().Where(o => o.Visible).ToList();
+        IEnumerable<Node> Named(string start) => _view.GetChildren().Where(n => n.Name.ToString().StartsWith(start));
+        _trials = new()
+        {
+            ("everything", _ => { }, new()),
+            ("no ssao", on => _view.Air.SsaoEnabled = on, new()),
+            ("no glow", on => _view.Air.GlowEnabled = on, new()),
+            ("no sun shadow", on => _view.Sun.ShadowEnabled = on, new()),
+            ("no lamp shadows", on => { foreach (var s in shadowed) s.ShadowEnabled = on; }, new()),
+            ("no spots", on => Show(spots, on), new()),
+            ("no omnis", on => Show(omnis, on), new()),
+            ("no msaa", on => _bench!.Msaa3D = on ? Viewport.Msaa.Msaa2X : Viewport.Msaa.Disabled, new()),
+            ("no ground", on => Show(Named("ground"), on), new()),
+            ("no scrub or stones", on => Show(Named("s").Where(n => n.Name.ToString()[1] is 'c' or 't'), on), new()),
+            ("no fences", on => Show(Named("fence"), on), new()),
+            ("no beams", on => Show(Named("beam"), on), new()),
+            ("no yard", on => Show(Named("yard"), on), new()),
+            ("no site", on => _view.Visible = on, new()),
+        };
+        _trials[0].Switch(false);
+    }
+
+    private void Trial()
+    {
+        const int each = 26, skip = 10, rounds = 4;
+        var step = _frame / each;
+        var (_, change, times) = _trials![step % _trials.Count];
+        if (_frame % each == skip) times.Add(0);
+        if (_frame % each == 0) change(false);
+        if (_frame % each > skip) times.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(_bench!.GetViewportRid()));
+        if (_frame % each == each - 1) change(true);
+        if (_frame < each * _trials.Count * rounds) return;
+        var whole = Middle(_trials[0].Times);
+        foreach (var t in _trials) GD.Print($"{t.Name,-20} {Middle(t.Times),6:F2} ms  saves {whole - Middle(t.Times),6:F2}");
+        GetTree().Quit();
+        static double Middle(List<double> v) { var s = v.Where(x => x > 0).OrderBy(x => x).ToList(); return s[s.Count / 4]; }
+    }
+
     public override void _Process(double delta)
     {
         _frame++;
+        if (_trials is not null)
+        {
+            Trial();
+            return;
+        }
         if (_bench is not null)
         {
             if (_frame > 60)
