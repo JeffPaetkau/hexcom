@@ -330,7 +330,7 @@ public static class Outpost
         At("exit-south-west", PlaceKind.Exit, -50.5, 38, 230, "Back the way we came", 4);
         At("exit-north-west", PlaceKind.Exit, -49, -37, 310, "Up the wash", 4);
         At("exit-north-east", PlaceKind.Exit, 54, -25.5, 80, "Down the east slope", 4);
-        At("relief", PlaceKind.Relief, 24.2, 42.4, 307, "The road", 3);
+        At("relief", PlaceKind.Relief, 24.2, 42.4, 307, "The south road", 3);
 
         Local(MainFrame, "core-stand", PlaceKind.Objective, 0, -3.4, 0, "The data core", 1.5);
 

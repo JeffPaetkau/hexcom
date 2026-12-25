@@ -73,7 +73,7 @@ public sealed partial class Battle
             case UseOrder use:
                 var (refusal, price, act) = Usable(s, use.PlaceId);
                 if (act is null) return No(order, refusal!);
-                return Yes(order, costs.Handle(price), warning: PowerBringsRelief && s.Side == Side.Player && SwitchBy(s, use.PlaceId) is not null ? $"The station stops answering: the relief comes in {Rules.Mission.ReliefAfterPower} rounds" : null);
+                return Yes(order, costs.Handle(price), warning: PowerBringsRelief && s.Side == Side.Player && SwitchBy(s, use.PlaceId) is not null ? $"The station stops answering: the relief comes in {Rules.Mission.ReliefAfterPower} rounds{(ReliefBy?.Name is { } road ? $", by {char.ToLowerInvariant(road[0])}{road[1..]}" : "")}" : null);
 
             case CallOrder call:
                 if (call.Channel is Channel.Hand or Channel.Siren) return No(order, "Not something he can choose");

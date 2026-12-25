@@ -177,16 +177,18 @@ public sealed record Reacted(int Soldier, ReactionKind Kind, ReactionAction Acti
 public sealed record DoorMoved(string DoorId, bool Open, bool Forced, int? By, bool FoundSo = false) : BattleEvent;
 
 /// <summary>The siren goes. Which panel, and whose hand, only if the squad saw it done.</summary>
-public sealed record AlarmRaised(string? PanelId, int? By, int ReliefRound) : BattleEvent;
+/// <param name="From">The way the relief will come, by its place's name: "The south road".</param>
+public sealed record AlarmRaised(string? PanelId, int? By, int ReliefRound, string? From = null) : BattleEvent;
 
 /// <summary>The lights go out, and with them the energy fence and the alarm.</summary>
 /// <param name="By">Whose hand was on the switch, if that was seen.</param>
 /// <param name="ReliefRound">When the relief team will come to see why the station does not answer. Null if this brings it no sooner.</param>
-public sealed record PowerCut(int? By, int? ReliefRound = null) : BattleEvent;
+/// <param name="From">The way it will come.</param>
+public sealed record PowerCut(int? By, int? ReliefRound = null, string? From = null) : BattleEvent;
 
 public sealed record AlarmCut(string PanelId, int By) : BattleEvent;
 
-public sealed record ReliefArrived(IReadOnlyList<int> Soldiers) : BattleEvent;
+public sealed record ReliefArrived(IReadOnlyList<int> Soldiers, string? From = null) : BattleEvent;
 
 // ---- the mission ----
 
