@@ -116,9 +116,9 @@ public class MindsBehaviourTests
         {
             var walk = new Puppet().Do("Reyes", 2, new StanceOrder(Stance.Standing), new MoveOrder(new Point(-15, 45).Hex())).Do("Reyes", 3, new MoveOrder(new Point(-26, 44).Hex()))
                 .Do("Reyes", 4, new MoveOrder(new Point(-38, 46).Hex())).Do("Reyes", 5, new MoveOrder(new Point(-49, 44).Hex()));
-            var play = With(seed, 9, walk, ("Reyes", -24, 44));
+            var play = With(seed, 14, walk, ("Reyes", -24, 44));
             var seen = play.Battle.Log.OfType<ContactChanged>().Where(c => play.Battle.Everyone[c.Observer].Side == Side.Hostile).Select(c => c.Contact.Certainty).DefaultIfEmpty().Max();
-            if (seen is < 50 or >= 75 || !play.Hostile.Trace.Thoughts.Any(t => t.Mood == "Searching")) continue;
+            if (seen is < 50 or >= 75 || !play.Hostile.Trace.Thoughts.Any(t => t.Mood == "Searching" && t.Round <= 10)) continue; // Early enough for somebody to get there.
 
             _out.WriteLine($"seed {seed}\n{play.Story()}");
             var thoughts = play.Hostile.Trace.Thoughts;
