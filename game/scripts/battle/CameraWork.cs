@@ -40,6 +40,20 @@ public sealed class CameraWork
         Look(near ? (first + second) / 2f : first, near ? 0.3f : 0.14f);
     }
 
+    /// <summary>Look at two places with the lower part of the screen taken by a panel: both should come out above it.</summary>
+    public void LookAbove(Vector3 first, Vector3 second)
+    {
+        if (_camera.SinceTouched < HandsOff || (High(first) && High(second))) return;
+        var near = first.DistanceTo(second) < _camera.Distance * 1.1f;
+        var middle = near ? (first + second) / 2f : first;
+        // Aim nearer than the middle, so that the middle comes out in the upper half.
+        var lens = _camera.Lens.GlobalPosition;
+        var back = new Vector3(lens.X - middle.X, 0f, lens.Z - middle.Z).Normalized() * _camera.Distance * 0.3f;
+        _camera.GlideTo(new Vector2(middle.X + back.X, middle.Z + back.Z));
+
+        bool High(Vector3 at) => OnScreen(at, 0.12f) && _camera.Lens.UnprojectPosition(at).Y < _camera.Lens.GetViewport().GetVisibleRect().Size.Y * 0.6f;
+    }
+
     /// <summary>Whether a place can be seen clear of the screen's edges and of the panels along its top and bottom.</summary>
     public bool OnScreen(Vector3 at, float margin)
     {

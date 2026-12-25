@@ -150,9 +150,9 @@ public sealed class HudFeed
             var mind = own is null ? MindOf(_stage.Best(entry.Soldier)) : null;
             slots.Add(new TurnSlot
             {
-                Id = Id(entry.Soldier), Name = entry.Name ?? (entry.Role is { } r ? Words.Of(r) : "Unknown"), Role = entry.Role is { } role ? Words.Of(role) : "",
+                Id = Id(entry.Soldier), Name = own?.Name ?? (entry.Role is { } r ? Words.Of(r) : "Unknown"), Role = entry.Role is { } role ? Words.Of(role) : "",
                 Side = entry.Side == Side.Player ? HudSide.Ours : HudSide.Theirs, Portrait = Portrait(entry.Side, entry.Role),
-                ShapeOnly = entry.Side == Side.Hostile && entry.Role is null, Mind = mind, StartsRound = starts, Holding = own?.Held is not null,
+                ShapeOnly = entry.Side == Side.Hostile && entry.Role is null, Mind = mind, StartsRound = starts, Acting = entry.Active, Holding = own?.Held is not null,
             });
         }
         return slots;
@@ -347,18 +347,19 @@ public sealed class HudFeed
         var reactor = _stage.OwnOf(offer.Reactor)!;
         var mover = _stage.Best(offer.Subject);
         var options = offer.Options.Select((o, i) => (o, i)).Where(x => x.o.Action != ReactionAction.Hold).OrderBy(x => x.o.Lands).Take(5).ToList();
-        var last = Math.Max(1, offer.Options.Max(o => o.Lands));
+        var now = _intent.OfferedAt;
+        var last = Math.Max(1, offer.Options.Max(o => o.Lands) - now);
         return new ReactionView
         {
             ReactorId = Id(offer.Reactor), ReactorName = reactor.Name, ReactorRole = Words.Of(reactor.Role), ReactorPortrait = Portrait(Side.Player, reactor.Role),
             Bank = offer.Purse, Why = offer.Kind.ToString(), MoverId = Id(offer.Subject),
             MoverName = mover?.Mind.Role is { } role ? Words.Of(role) : "Hostile", MoverDoing = mover?.Mind.Activity is { } a ? Words.Of(a) : "On the move",
-            MoveTicks = Math.Max(last, offer.Stretches.Count > 0 ? offer.Stretches.Max(t => t.To) : 0),
-            Spans = offer.Stretches.Select(t => new MoveSpan(t.From, t.To, t.Exposure > 0.7 ? Ui.Exposure.Open : t.Exposure > 0.05 ? Ui.Exposure.Partly : Ui.Exposure.Hidden,
+            MoveTicks = Math.Max(last, offer.Stretches.Count > 0 ? offer.Stretches.Max(t => t.To) - now : 0),
+            Spans = offer.Stretches.Where(t => t.To > now).Select(t => new MoveSpan(Math.Max(0, t.From - now), t.To - now, t.Exposure > 0.7 ? Ui.Exposure.Open : t.Exposure > 0.05 ? Ui.Exposure.Partly : Ui.Exposure.Hidden,
                 t.Exposure > 0.7 ? "In the open" : t.Exposure > 0.05 ? "Partly covered" : "Out of sight")).ToList(),
             Options = options.Select(x => new Ui.ReactionOption
             {
-                Id = x.i.ToString(), Name = NameOf(x.o), Cost = x.o.Cost, Starts = x.o.Starts, Lands = x.o.Lands, Chance = (float?)x.o.Shot?.Chance,
+                Id = x.i.ToString(), Name = NameOf(x.o), Cost = x.o.Cost, Starts = Math.Max(0, x.o.Starts - now), Lands = Math.Max(0, x.o.Lands - now), Chance = (float?)x.o.Shot?.Chance,
                 Kind = x.o.Action switch
                 {
                     ReactionAction.Turn => ActionKind.Turn, ReactionAction.Crouch => ActionKind.Crouch, ReactionAction.Call => ActionKind.CallIn,

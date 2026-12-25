@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using Godot;
+using Hexcom.Game.Interface;
 
 namespace Hexcom.Game.Play;
 
@@ -41,6 +43,49 @@ public sealed class Settings
         settings.ReachStyle = file.GetValue(Section, "reach_style", settings.ReachStyle).AsInt32();
         settings.Windowed = file.GetValue(Section, "windowed", settings.Windowed).AsBool();
         return settings;
+    }
+
+    private static readonly float[] Speeds = { 1f, 1.5f, 2f, 3f, 4f };
+
+    /// <summary>The preferences as the interface lists them.</summary>
+    public IReadOnlyList<OptionView> Pages() => new OptionView[]
+    {
+        new("speed", "Battle speed", OptionKind.Choice, Nearest(Speed), new[] { "Real time", "1.5x", "2x", "3x", "4x" }, "Hold Space while things happen to hurry them."),
+        new("follow", "Camera follows the action", OptionKind.Toggle, Follow ? 1f : 0f, null, "Glide to what happens off the screen. Your own hand on the camera always comes first."),
+        new("edge", "Pan at the screen's edge", OptionKind.Toggle, EdgePan ? 1f : 0f),
+        new("reach", "Movement range drawn as", OptionKind.Choice, ReachStyle, new[] { "Edges", "Contours", "Pool of light" }),
+        new("windowed", "Play in a window", OptionKind.Toggle, Windowed ? 1f : 0f, null, "Also on F11."),
+        new("master", "Volume", OptionKind.Slider, Master),
+        new("effects", "Effects", OptionKind.Slider, Effects),
+        new("music", "Music", OptionKind.Slider, Music),
+        new("interface", "Interface sounds", OptionKind.Slider, Interface),
+    };
+
+    private static int Nearest(float speed)
+    {
+        var best = 0;
+        for (var i = 1; i < Speeds.Length; i++)
+            if (Mathf.Abs(Speeds[i] - speed) < Mathf.Abs(Speeds[best] - speed)) best = i;
+        return best;
+    }
+
+    /// <summary>One of them changed on the interface. False for one that is not ours.</summary>
+    public bool Change(string id, float value)
+    {
+        switch (id)
+        {
+            case "speed": Speed = Speeds[Mathf.Clamp((int)value, 0, Speeds.Length - 1)]; break;
+            case "follow": Follow = value > 0.5f; break;
+            case "edge": EdgePan = value > 0.5f; break;
+            case "reach": ReachStyle = (int)value; break;
+            case "windowed": Windowed = value > 0.5f; break;
+            case "master": Master = value; break;
+            case "effects": Effects = value; break;
+            case "music": Music = value; break;
+            case "interface": Interface = value; break;
+            default: return false;
+        }
+        return true;
     }
 
     public void Save()

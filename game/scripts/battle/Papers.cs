@@ -23,13 +23,13 @@ public static class Papers
         Objectives = new[] { "Take the data core from the command block", "Get it out by either exit", "Bring everybody home" },
         WaysIn = new[]
         {
-            new WayIn("A", "Front gate", "Shortest, with cover up the road, and three pairs of eyes on it"),
-            new WayIn("B", "Gap in the fence", "In nobody's view, but it opens beside the barracks"),
-            new WayIn("C", "Rear wall", "A long walk round, and only the patrol visits"),
-            new WayIn("D", "Landing pad", "No fence, one watcher, twenty metres of bare concrete"),
+            new WayIn("A", "Front gate", "Shortest. The gate and the tower watch it"),
+            new WayIn("B", "Gap in the fence", "Nobody watches it. Beside the barracks"),
+            new WayIn("C", "Rear wall", "A long walk. Only the patrol goes there"),
+            new WayIn("D", "Landing pad", "No fence, one watcher, bare concrete"),
         },
         Squad = roster.Where(r => r.Side == Side.Player).Select(r => new SquadMember(r.Name, Words.Of(r.Role), r.Weapon.Name, portrait(Side.Player, r.Role))).ToList(),
-        Opposition = new[] { "Two on the gate, one in the tower", "One on the landing pad, one on the front door", "A patrol walking the fence", "An officer and a guard by the core", "A few off duty in the barracks" },
+        Opposition = new[] { "One on the gate, one in the tower", "One on the landing pad", "A pair walking the fence", "An officer and a guard by the core", "Three or so off duty in the barracks" },
         Plan = PlanOf(site),
     };
 
@@ -83,9 +83,9 @@ public static class Papers
             {
                 new Statistic("Rounds", s.Rounds.ToString()), new Statistic("Home", $"{home} of {end.Own.Count}"), new Statistic("Hostiles down", s.HostilesDown.ToString()),
                 new Statistic("Shots", s.Shots.ToString()), new Statistic("Hits", s.Hits.ToString()),
-                new Statistic("First noticed", s.FirstSpottedRound is { } f ? $"Round {f}" : "Never"),
-                new Statistic("First shot", s.FirstShotRound is { } g ? $"Round {g}" : "None"),
-                new Statistic("Alarm", s.AlarmRound is { } a ? $"Round {a}" : "Never"),
+                new Statistic("Noticed in round", s.FirstSpottedRound is { } f ? f.ToString() : "Never"),
+                new Statistic("First shot in round", s.FirstShotRound is { } g ? g.ToString() : "None"),
+                new Statistic("Alarm in round", s.AlarmRound is { } a ? a.ToString() : "Never"),
             },
         };
     }

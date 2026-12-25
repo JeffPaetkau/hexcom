@@ -51,6 +51,7 @@ public partial class RaidScene : Node3D
     private double _still, _measured;
     private int _frames, _lastEvents;
     private double _worst;
+    private ulong _askedAt;
 
     public override void _Ready()
     {
@@ -173,6 +174,14 @@ public partial class RaidScene : Node3D
         _hud.RetryPressed += Again;
         _hud.QuitPressed += Quit;
         _hud.Paused += open => _menu = open;
+        _hud.Options = _settings.Pages();
+        _hud.OptionChanged += (id, value) =>
+        {
+            if (!_settings.Change(id, value)) return;
+            if (id == "windowed") Resize();
+            ApplySettings();
+            _settings.Save();
+        };
 
         foreach (var door in _plan.Doors)
             if (field.IsOpen(door.Id) != door.Open) _site.SetDoor(door.Id, field.IsOpen(door.Id), false);
@@ -238,6 +247,18 @@ public partial class RaidScene : Node3D
         window.SizeChanged += Sharpen;
     }
 
+    private void Resize()
+    {
+        if (!_settings.Windowed)
+        {
+            Fullscreen();
+            return;
+        }
+        GetWindow().Mode = Window.ModeEnum.Windowed;
+        GetWindow().Size = new Vector2I(1600, 900);
+        GetWindow().MoveToCenter();
+    }
+
     private static void Fullscreen()
     {
         DisplayServer.WindowSetCurrentScreen(DisplayServer.GetPrimaryScreen());
@@ -278,7 +299,7 @@ public partial class RaidScene : Node3D
 
     public override void _Process(double delta)
     {
-        _playback.Hurrying = !_asked.Unattended && (Input.IsKeyPressed(Key.Ctrl) || (Input.IsKeyPressed(Key.Space) && !_intent.Open && _intent.Offer is null));
+        _playback.Hurrying = !_asked.Unattended && (Input.IsKeyPressed(Key.Space) && !_intent.Open && _intent.Offer is null && Time.GetTicksMsec() - _askedAt > 500);
         _playback.Paused = _menu || !_started;
         _eye.Jolt(_effects.Shake);
 
@@ -339,9 +360,10 @@ public partial class RaidScene : Node3D
 
     private void Ask(ReactionOffer offer)
     {
-        _intent.Ask(offer);
+        _intent.Ask(offer, _battle.Window!.Tick);
+        _askedAt = Time.GetTicksMsec();
         _sound.Play(Cue.Reaction);
-        if (_cast.Of(offer.Reactor) is { } reactor && _cast.Of(offer.Subject) is { } subject) _eye.LookAtBoth(subject.Feet, reactor.Feet);
+        if (_cast.Of(offer.Reactor) is { } reactor && _cast.Of(offer.Subject) is { } subject) _eye.LookAbove(subject.Feet, reactor.Feet);
         if (_asked is { Shot: not null, Scenario: "reaction" }) _pictures.Ready();
     }
 
@@ -412,17 +434,10 @@ public partial class RaidScene : Node3D
         if (@event is not InputEventKey { Pressed: true, Echo: false } key || _asked.Unattended) return;
         switch (key.Keycode)
         {
-            case Key.Escape:
-                if (!_over && _started) _hud.OpenPause();
-                break;
             case Key.F11:
                 _settings.Windowed = !_settings.Windowed;
-                if (_settings.Windowed)
-                {
-                    GetWindow().Mode = Window.ModeEnum.Windowed;
-                    GetWindow().Size = new Vector2I(1600, 900);
-                }
-                else Fullscreen();
+                Resize();
+                _hud.Options = _settings.Pages();
                 _settings.Save();
                 break;
         }

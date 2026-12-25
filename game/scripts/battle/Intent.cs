@@ -125,8 +125,12 @@ public sealed partial class Intent : Node
         Relist();
     }
 
-    public void Ask(ReactionOffer offer)
+    /// <summary>Where on the mover's own clock the question was put.</summary>
+    public int OfferedAt { get; private set; }
+
+    public void Ask(ReactionOffer offer, int tick)
     {
+        OfferedAt = tick;
         Offer = offer;
         PointedReaction = null;
         Version++;
@@ -469,7 +473,7 @@ public sealed partial class Intent : Node
             Cursor = given;
             Settle(given);
         }
-        else if (Hands && !_camera.Dragging && !_hud.CursorOnInterface)
+        else if (Hands && !_camera.Dragging && !_hud.CursorOnInterface && !_hud.PageOpen)
         {
             var mouse = GetViewport().GetMousePosition();
             var origin = _camera.Lens.ProjectRayOrigin(mouse);
