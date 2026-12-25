@@ -688,6 +688,18 @@ public sealed partial class Intent : Node
         }
     }
 
+    /// <summary>What a click would do to the thing pointed at, if he can reach it from where he stands: open that door, take the core. The card says so.</summary>
+    public (Order Order, string Name)? Direct
+    {
+        get
+        {
+            if (!Open || Mode != Mode.Move) return null;
+            if (HoverPlace is { } place && _survey.Plan(new UseOrder(place.Id)).Allowed) return (new UseOrder(place.Id), Actions.FirstOrDefault(a => a.Id == "use")?.Name ?? "Use it");
+            if (HoverDoor is { } door && Actions.FirstOrDefault(a => a.Id == $"door:{door}") is { } handy && _survey.Plan(new DoorOrder(door)).Allowed) return (new DoorOrder(door), handy.Name);
+            return null;
+        }
+    }
+
     public void Click()
     {
         if (!Open || Me is not { } me) return;
@@ -707,15 +719,9 @@ public sealed partial class Intent : Node
         // A click on the ground while aiming is more likely a slip than an order to run out into it.
         if (Mode == Mode.Aim) return;
 
-        if (HoverPlace is { } place && _survey.Plan(new UseOrder(place.Id)).Allowed)
+        if (Direct is { } direct)
         {
-            Give(new UseOrder(place.Id));
-            return;
-        }
-
-        if (HoverDoor is { } door && _survey.Plan(new DoorOrder(door)).Allowed && Actions.Any(a => a.Id == $"door:{door}"))
-        {
-            Give(new DoorOrder(door));
+            Give(direct.Order);
             return;
         }
 
