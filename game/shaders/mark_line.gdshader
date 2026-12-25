@@ -8,10 +8,14 @@ uniform float strength = 1.0;
 uniform float half_width = 0.022;
 uniform float behind = 0.22;        // how much is left of it behind things
 
+uniform float slack = 0.02;         // how deep in something it may lie and still count as in front: more for lines drawn on uneven ground
+
 varying float along;
 varying float across;
 varying flat vec2 pattern;          // x: 0 solid, 1 dashed, 2 dotted. y: 0 still, 0.5 runs, 1 runs and keeps to its right, so two ways between two people never cover each other
 varying float wide;
+varying flat vec3 hue;
+varying float far;                  // how far down the view this is: what VERTEX says is turned once more by the engine after vertex()
 
 void vertex() {
 	vec3 at = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -24,8 +28,9 @@ void vertex() {
 	along = UV.x;
 	across = UV.y;
 	pattern = UV2;
+	hue = pow(COLOR.rgb, vec3(2.2));     // colours on vertices come as they are written, and as light an orange so read is a pale yellow
 	POSITION = PROJECTION_MATRIX * vec4(at, 1.0);
-	VERTEX = at;
+	far = at.z;
 }
 
 void fragment() {
@@ -40,8 +45,10 @@ void fragment() {
 
 	float depth = texture(depth_tex, SCREEN_UV).r;
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
-	float hidden = smoothstep(0.02, 0.12, v.z / v.w - VERTEX.z);
+	float hidden = smoothstep(slack, slack + 0.10, v.z / v.w - far);
 	float k = on * COLOR.a * strength * mix(1.0, behind, hidden);
-	ALBEDO = (mix(COLOR.rgb, vec3(1.0), 0.08) * core * (1.0 + 1.6 * pulse) + COLOR.rgb * halo * 0.34) * k * brightness;
-	ALPHA = clamp((core * 0.85 + halo * 0.25) * k, 0.0, 1.0);
+	// The core covers what is under it and a dark seam runs along both its sides, so lamplit paving neither shines through nor washes it out.
+	float seam = (1.0 - smoothstep(wide * 1.6, wide * 3.2, d)) * (1.0 - core);
+	ALBEDO = (hue * core * (1.05 + 1.2 * pulse) + hue * halo * (1.0 - core) * 0.22) * k * brightness;
+	ALPHA = clamp((core + seam * 0.55 + halo * 0.12) * k, 0.0, 1.0);
 }

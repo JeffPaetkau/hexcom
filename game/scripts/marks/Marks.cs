@@ -295,7 +295,7 @@ public partial class Marks : Node3D
         ribbon.Line(points, tint, allowed ? 1f : 2f, 0.5f);
 
         _throw ??= Add(new Projector("mark_line", 7, new ArrayMesh()));
-        _throw.Set("half_width", 0.075f);
+        _throw.Set("half_width", 0.05f);
         _throw.Mesh = ribbon.Build();
         _throw.GlobalTransform = Transform3D.Identity;
         _throw.Show();
@@ -325,7 +325,8 @@ public partial class Marks : Node3D
             ribbon.Line(points, (falls ? new Color(1f, 0.6f, 0.05f) : new Color(1f, 0.22f, 0.06f)) with { A = 0.6f + 0.4f * share }, 0f, 0.5f);
         }
         _landings ??= Add(new Projector("mark_line", 7, new ArrayMesh()));
-        _landings.Set("half_width", 0.075f);
+        _landings.Set("half_width", 0.06f);
+        _landings.Set("slack", 0.35f);
         _landings.Mesh = ribbon.Build();
         _landings.GlobalTransform = Transform3D.Identity;
         _landings.Show();
