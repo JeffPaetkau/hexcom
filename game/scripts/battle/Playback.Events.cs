@@ -33,7 +33,7 @@ public sealed partial class Playback
 
     private static string Capital(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
 
-    private Vector3 At(Hex hex) => _field.Stand(hex).ToVector();
+    private Vector3 At(Hex hex) => _footing.At(hex);
 
     private bool Seen(int id) => _cast.Of(id) is { } a && (a.Showing != Showing.Hidden || a.Held);
 

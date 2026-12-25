@@ -36,12 +36,13 @@ public sealed partial class Intent : Node
     private readonly SiteView _site;
     private readonly BattleHud _hud;
     private readonly Field _field;
+    private readonly Footing _footing;
 
     private float _rightMoved;
     private ulong _rightAt, _cancelledOn;
     private bool _rightDown;
 
-    public Intent(Referee referee, Stage stage, Survey survey, Cast cast, TacticalCamera camera, SiteView site, BattleHud hud)
+    public Intent(Referee referee, Stage stage, Survey survey, Cast cast, TacticalCamera camera, SiteView site, BattleHud hud, Footing footing)
     {
         Name = "Intent";
         _referee = referee;
@@ -52,6 +53,7 @@ public sealed partial class Intent : Node
         _site = site;
         _hud = hud;
         _field = referee.View.Field;
+        _footing = footing;
 
         hud.ActionChosen += Choose;
         hud.Confirmed += Confirm;
@@ -169,7 +171,7 @@ public sealed partial class Intent : Node
     private void Refuse(string why)
     {
         Sound.Instance?.Play(Cue.Refuse);
-        var at = Cursor ?? (Me is { } me ? _field.Stand(me.Hex).ToVector() : Vector3.Zero);
+        var at = Cursor ?? (Me is { } me ? _footing.At(me.Hex) : Vector3.Zero);
         _hud.Pop(at + Vector3.Up * 0.5f, why.Length > 0 ? char.ToUpperInvariant(why[0]) + why[1..] : why, PopKind.Note);
     }
 
@@ -323,7 +325,7 @@ public sealed partial class Intent : Node
 
     public double ArcBearing(Soldier me)
     {
-        var from = _field.Stand(me.Hex).ToVector();
+        var from = _footing.At(me.Hex);
         return Cursor is { } at ? Math.Round(Bearings.From(from, at, (float)me.Facing)) : me.Facing;
     }
 
@@ -581,7 +583,7 @@ public sealed partial class Intent : Node
         }
         // The interface hears the same click and may have backed out of something with it already.
         if (Engine.GetProcessFrames() - _cancelledOn <= 1 || _rightOn is not { } at) return;
-        var bearing = Bearings.From(_field.Stand(me.Hex).ToVector(), at, (float)me.Facing);
+        var bearing = Bearings.From(_footing.At(me.Hex), at, (float)me.Facing);
         if (Math.Abs(Bearings.Difference((float)me.Facing, bearing)) < 8f) return;
         Give(new TurnOrder(Math.Round(bearing)));
     }

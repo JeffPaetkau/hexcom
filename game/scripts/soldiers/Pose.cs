@@ -61,7 +61,7 @@ public struct Pose
             Chest = a.Chest.Lerp(b.Chest, t),
             Head = a.Head.Lerp(b.Head, t),
             Gun = a.Gun.Lerp(b.Gun, t),
-            GunTurn = a.GunTurn.Slerp(b.GunTurn, t),
+            GunTurn = a.GunTurn.Normalized().Slerp(b.GunTurn.Normalized(), t),
             Aiming = Mathf.Lerp(a.Aiming, b.Aiming, t),
             Slung = Mathf.Lerp(a.Slung, b.Slung, t),
             RightOn = Mathf.Lerp(a.RightOn, b.RightOn, t),

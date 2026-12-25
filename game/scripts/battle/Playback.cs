@@ -32,7 +32,7 @@ public sealed partial class Playback : Node
     private readonly Stage _stage;
     private readonly Cast _cast;
     private readonly CameraWork _eye;
-    private readonly Field _field;
+    private readonly Footing _footing;
     private readonly SiteView _site;
     private readonly Effects _effects;
     private readonly Marks _marks;
@@ -40,14 +40,14 @@ public sealed partial class Playback : Node
     private double _clock;
     private int _attended = -1;
 
-    public Playback(Referee referee, Stage stage, Cast cast, CameraWork eye, SiteView site, Effects effects, Marks marks, BattleHud hud)
+    public Playback(Referee referee, Stage stage, Cast cast, CameraWork eye, SiteView site, Effects effects, Marks marks, BattleHud hud, Footing footing)
     {
         Name = "Playback";
         _referee = referee;
         _stage = stage;
         _cast = cast;
         _eye = eye;
-        _field = referee.View.Field;
+        _footing = footing;
         _site = site;
         _effects = effects;
         _marks = marks;

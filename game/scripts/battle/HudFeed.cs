@@ -24,6 +24,7 @@ public sealed class HudFeed
     private readonly Survey _survey;
     private readonly Cast _cast;
     private readonly Field _field;
+    private readonly Footing _footing;
     private readonly Marks _marks;
     private readonly BattleHud _hud;
     private readonly HashSet<string> _marked = new(), _fans = new(), _beacons = new();
@@ -32,13 +33,14 @@ public sealed class HudFeed
     private IReadOnlyList<Barrier>? _barriers;
     private int _barriersOf = -1;
 
-    public HudFeed(Stage stage, Intent intent, Survey survey, Cast cast, Field field, Marks marks, BattleHud hud)
+    public HudFeed(Stage stage, Intent intent, Survey survey, Cast cast, Field field, Marks marks, BattleHud hud, Footing footing)
     {
         _stage = stage;
         _intent = intent;
         _survey = survey;
         _cast = cast;
         _field = field;
+        _footing = footing;
         _marks = marks;
         _hud = hud;
         hud.Locate = id => int.TryParse(id, out var i) && cast.Of(i) is { } a ? a.Figure.HeadTop : null;
@@ -51,7 +53,7 @@ public sealed class HudFeed
 
     private static string Id(int id) => id.ToString();
 
-    private Vector3 At(Hex hex) => _field.Stand(hex).ToVector();
+    private Vector3 At(Hex hex) => _footing.At(hex);
 
     /// <summary>The last thing shown, for the pictures' notes.</summary>
     public HudState State { get; private set; } = new();
@@ -351,7 +353,9 @@ public sealed class HudFeed
             ReactorId = Id(offer.Reactor), ReactorName = reactor.Name, ReactorRole = Words.Of(reactor.Role), ReactorPortrait = Portrait(Side.Player, reactor.Role),
             Bank = offer.Purse, Why = offer.Kind.ToString(), MoverId = Id(offer.Subject),
             MoverName = mover?.Mind.Role is { } role ? Words.Of(role) : "Hostile", MoverDoing = mover?.Mind.Activity is { } a ? Words.Of(a) : "On the move",
-            MoveTicks = last,
+            MoveTicks = Math.Max(last, offer.Stretches.Count > 0 ? offer.Stretches.Max(t => t.To) : 0),
+            Spans = offer.Stretches.Select(t => new MoveSpan(t.From, t.To, t.Exposure > 0.7 ? Ui.Exposure.Open : t.Exposure > 0.05 ? Ui.Exposure.Partly : Ui.Exposure.Hidden,
+                t.Exposure > 0.7 ? "In the open" : t.Exposure > 0.05 ? "Partly covered" : "Out of sight")).ToList(),
             Options = options.Select(x => new Ui.ReactionOption
             {
                 Id = x.i.ToString(), Name = NameOf(x.o), Cost = x.o.Cost, Starts = x.o.Starts, Lands = x.o.Lands, Chance = (float?)x.o.Shot?.Chance,

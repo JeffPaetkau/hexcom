@@ -30,6 +30,7 @@ public partial class RaidScene : Node3D
     private Referee _referee = null!;
     private Stage _stage = null!;
     private Survey _survey = null!;
+    private Footing _footing = null!;
     private Cast _cast = null!;
     private SiteView _site = null!;
     private Marks _marks = null!;
@@ -127,9 +128,10 @@ public partial class RaidScene : Node3D
         _site = new SiteView(_plan);
         AddChild(_site);
 
+        _footing = new Footing(field, _site);
         _stage = new Stage();
         _survey = new Survey(_referee.View);
-        _cast = new Cast(_stage, field, (side, role) => new SoldierFigure(side, role));
+        _cast = new Cast(_stage, _footing, (side, role) => _asked.Headless ? new PegFigure(side, role) : new SoldierFigure(side, role));
         AddChild(_cast);
 
         _marks = new Marks();
@@ -152,19 +154,19 @@ public partial class RaidScene : Node3D
         _hud = new BattleHud();
         AddChild(_hud);
 
-        _playback = new Playback(_referee, _stage, _cast, _eye, _site, _effects, _marks, _hud) { Instant = _asked.Headless };
+        _playback = new Playback(_referee, _stage, _cast, _eye, _site, _effects, _marks, _hud, _footing) { Instant = _asked.Headless };
         AddChild(_playback);
         _playback.Played += _ => _still = 0;
 
-        _intent = new Intent(_referee, _stage, _survey, _cast, _camera, _site, _hud) { Hands = !_asked.Unattended };
+        _intent = new Intent(_referee, _stage, _survey, _cast, _camera, _site, _hud, _footing) { Hands = !_asked.Unattended };
         AddChild(_intent);
         _intent.Aimed += target =>
         {
-            if (_survey.Active is { } me) _eye.LookAtBoth(field.Stand(me.Hex).ToVector(), target.Feet);
+            if (_survey.Active is { } me) _eye.LookAtBoth(_footing.At(me.Hex), target.Feet);
         };
-        _feed = new HudFeed(_stage, _intent, _survey, _cast, field, _marks, _hud);
+        _feed = new HudFeed(_stage, _intent, _survey, _cast, field, _marks, _hud, _footing);
 
-        if (_asked.Auto) _bot = new AutoPlayer(new SquadBot(_seed), _referee, _intent) { Patience = _asked.Headless ? 0 : 0.6 / _settings.Speed * 2 };
+        if (_asked.Auto) _bot = new AutoPlayer(new SquadBot(_seed), _referee, _intent, _footing) { Patience = _asked.Headless ? 0 : 0.6 / _settings.Speed * 2 };
 
         _hud.BriefingAccepted += Start;
         _hud.RetryPressed += Again;
@@ -180,7 +182,7 @@ public partial class RaidScene : Node3D
     private Vector2 Home()
     {
         if (_stage.OwnOf(_stage.Active ?? _stage.Viewer) is not { } own) return Vector2.Zero;
-        return _battle.Field.Stand(own.Hex).Plan.ToVector();
+        return _footing.At(own.Hex) is var at ? new Vector2(at.X, at.Z) : Vector2.Zero;
     }
 
     /// <summary>Where the camera opens: over the squad with the station ahead of them, or where a capture wants it.</summary>

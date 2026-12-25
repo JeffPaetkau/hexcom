@@ -50,15 +50,15 @@ public sealed partial class Cast : Node3D
 
     private readonly Dictionary<int, Actor> _actors = new();
     private readonly Stage _stage;
-    private readonly Field _field;
+    private readonly Footing _footing;
     private readonly Func<Side, Role, IFigure> _make;
     private int _lit = -1;
 
-    public Cast(Stage stage, Field field, Func<Side, Role, IFigure> make)
+    public Cast(Stage stage, Footing footing, Func<Side, Role, IFigure> make)
     {
         Name = "Cast";
         _stage = stage;
-        _field = field;
+        _footing = footing;
         _make = make;
     }
 
@@ -89,7 +89,7 @@ public sealed partial class Cast : Node3D
     {
         foreach (var own in _stage.Own)
         {
-            var at = _field.Stand(own.Hex).ToVector();
+            var at = _footing.At(own.Hex);
             var actor = Need(own.Id, at, own.Facing);
             if (!actor.Down)
             {
@@ -105,7 +105,7 @@ public sealed partial class Cast : Node3D
         foreach (var contact in _stage.Contacts)
         {
             if (!Drawn(contact)) continue;
-            var at = _field.Stand(contact.Place).ToVector();
+            var at = _footing.At(contact.Place);
             var actor = Need(contact.Subject, at, (float)(contact.Heading ?? 0));
             if (actor.Down) continue;
             actor.Feet = at;

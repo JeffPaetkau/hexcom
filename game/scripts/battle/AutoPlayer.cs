@@ -1,5 +1,4 @@
 using System;
-using System.Threading.Tasks;
 using Godot;
 using Hexcom.Rules.Battles;
 using Hexcom.Rules.Grounds;
@@ -15,18 +14,17 @@ public sealed class AutoPlayer
     private readonly IMind _mind;
     private readonly Referee _referee;
     private readonly Intent _intent;
-    private readonly Field _field;
-    private Task<Order>? _thinking;
+    private readonly Footing _footing;
     private Order? _order;
     private double _wait;
     private int _orders, _turnClock = -1;
 
-    public AutoPlayer(IMind mind, Referee referee, Intent intent)
+    public AutoPlayer(IMind mind, Referee referee, Intent intent, Footing footing)
     {
         _mind = mind;
         _referee = referee;
         _intent = intent;
-        _field = referee.View.Field;
+        _footing = footing;
         intent.Hands = false;
     }
 
@@ -61,19 +59,15 @@ public sealed class AutoPlayer
 
         if (_order is null)
         {
-            if (_thinking is null)
-            {
-                var view = _referee.View;
-                _thinking = Task.Run(() => _mind.Decide(view, me));
-                return;
-            }
-            if (!_thinking.IsCompleted) return;
             var turn = _referee.Battle.Round * 100 + me.Id;
             _orders = turn == _turnClock ? _orders + 1 : 0;
             _turnClock = turn;
-            if (_thinking.IsFaulted) GD.Print($"FAULT the bot's mind: {_thinking.Exception}");
-            _order = _thinking.IsFaulted || _orders > 30 ? new EndTurnOrder() : _thinking.Result;
-            _thinking = null;
+            try { _order = _orders > 30 ? new EndTurnOrder() : _mind.Decide(_referee.View, me); }
+            catch (Exception e)
+            {
+                GD.Print($"FAULT the bot's mind: {e}");
+                _order = new EndTurnOrder();
+            }
             _wait = Show(_order) ? Patience : 0;
         }
 
@@ -93,18 +87,18 @@ public sealed class AutoPlayer
         switch (order)
         {
             case MoveOrder move:
-                _intent.CursorAt = _field.Stand(move.To).ToVector();
+                _intent.CursorAt = _footing.At(move.To);
                 return true;
             case FireOrder fire:
                 _intent.Choose($"fire:{fire.Mode}");
                 _intent.Aim(fire.Target);
                 return true;
             case OverwatchOrder watch:
-                if (_referee.View.Active is { } me) _intent.CursorAt = _field.Stand(me.Hex).ToVector() + Bearings.Ahead((float)watch.Bearing) * 8f;
+                if (_referee.View.Active is { } me) _intent.CursorAt = _footing.At(me.Hex) + Bearings.Ahead((float)watch.Bearing) * 8f;
                 _intent.Choose("overwatch");
                 return true;
             case ThrowOrder lob:
-                _intent.CursorAt = _field.Stand(lob.At).ToVector();
+                _intent.CursorAt = _footing.At(lob.At);
                 _intent.Choose("grenade");
                 return true;
             default:
