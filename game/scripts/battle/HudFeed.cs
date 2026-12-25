@@ -438,7 +438,7 @@ public sealed class HudFeed
                 Label = kind switch { MarkerKind.LastSeen => _stage.NameOf(c.Subject), MarkerKind.Sound => "Heard", _ => "Movement" },
             });
         }
-        if (_stage.Mission is { ReliefHere: false, ReliefRound: not null } && Road is { } road)
+        if (_stage.Mission is { ReliefHere: false, ReliefRound: not null, ReliefBy.At: var by } && by.ToVector() is var road)
             list.Add(new MarkerView { Id = "relief", Kind = MarkerKind.Relief, At = new Vector3(road.X, (float)_field.GroundAt(road.X, road.Y), road.Y), Label = "Relief" });
 
         // Nobody has him in mind any more, but he kept a post there and nobody has seen it empty.
@@ -496,13 +496,10 @@ public sealed class HudFeed
             },
             Next = Exit(m),
             AlarmRaised = m.AlarmRaised,
-            ReliefFrom = m.ReliefHere || m.ReliefRound is null || Road is not { } road ? null : $"by the {Bearings.Words(Bearings.From(Vector3.Zero, new Vector3(road.X, 0, road.Y)))} road",
+            ReliefFrom = m.ReliefHere || m.ReliefRound is null || m.ReliefBy is null ? null : Playback.By(m.ReliefBy.Name)[2..],
             ReliefIn = m.ReliefHere ? 0 : m.ReliefRound is { } r ? Math.Max(0, r - _stage.Round) : null,
         };
     }
-
-    /// <summary>Where the relief comes in: the squad knows the road from the briefing.</summary>
-    private Vector2? Road => _field.Site.Places.FirstOrDefault(p => p.Kind == Rules.Sites.PlaceKind.Relief)?.At.ToVector();
 
     // ---- a reaction ----
 
