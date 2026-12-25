@@ -65,6 +65,8 @@ public abstract partial class ThrowPanel : HudPart
         this.Words(new Vector2(Pad + 6 + this.Key(new Vector2(Pad, y + 36), "ESC", Faint, 16), y + 37), "back out", Body, 14, Soft);
     }
 
+    protected static string Ago(int rounds) => rounds == 1 ? "a round ago" : $"{rounds} rounds ago";
+
     /// <summary>Small chances are said to be small, not to be nothing.</summary>
     protected static string Percent(float chance) => chance < 0.005f ? "–" : chance < 0.05f ? "<5%" : $"{Mathf.RoundToInt(chance * 100)}%";
 }

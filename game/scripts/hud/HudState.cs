@@ -65,6 +65,9 @@ public sealed record HudState
     /// <summary>Ending the turn now goes on with the overwatch he was on.</summary>
     public bool EndTurnKeeps { get; init; }
 
+    /// <summary>What goes on: "overwatch", "ambush". Given, it says so whether or not <see cref="EndTurnKeeps"/> is set.</summary>
+    public string? EndTurnKeepsWhat { get; init; }
+
     /// <summary>The shot being lined up. Not null means "aiming": the target panel is open and the target's tag shows the chance.</summary>
     public TargetView? Target { get; init; }
 
@@ -224,6 +227,9 @@ public sealed record ActionView
     /// <summary>One plain sentence saying what it does, for the tooltip.</summary>
     public string? Detail { get; init; }
 
+    /// <summary>What doing it would run into: "Sentry 1 has you in his sights". Marked on the button, and said before the detail.</summary>
+    public string? Danger { get; init; }
+
     /// <summary>A small count on the corner: grenades left, rounds used by a burst.</summary>
     public string? Badge { get; init; }
 }
@@ -238,6 +244,9 @@ public sealed record TargetView
     public required string Mode { get; init; }
     public int Cost { get; init; }
     public float Chance { get; init; }
+
+    /// <summary>Why it is nothing, beside a chance of 0: "The energy fence stops it". It stands where the damage would.</summary>
+    public string? WhyNot { get; init; }
 
     /// <summary>For a burst, the chance of each round in turn, the first the same as <see cref="Chance"/>; they climb and go wider. Empty for a single shot.</summary>
     public IReadOnlyList<float> Rounds { get; init; } = Array.Empty<float>();
@@ -309,7 +318,14 @@ public sealed record HexView
 
     /// <summary>Who might see him, on the way or there, but only if something holds that the squad cannot know. Quieter than what is known, and not counted in <see cref="SeenBy"/>.</summary>
     public IReadOnlyList<PerhapsSeen> Perhaps { get; init; } = Array.Empty<PerhapsSeen>();
+
+    /// <summary>The best shot he would have from there. Null says nothing of shots.</summary>
+    public ShotFrom? Shot { get; init; }
 }
+
+/// <param name="At">Whom, as it stands in a sentence: "sentry 2".</param>
+/// <param name="Note">Smaller, behind it: "glass first", "must turn, 7". With a chance of 0 it is the whole line: "No shot: the energy fence stops it".</param>
+public sealed record ShotFrom(float Chance, string At, string? Note = null);
 
 /// <param name="Words">Who and on what condition: "Sentry, if he is looking this way", "Tower watch, if still there".</param>
 /// <param name="Id">His <see cref="EnemyTag.Id"/>, for a faint line to him. Null when he has no tag.</param>
@@ -535,6 +551,9 @@ public sealed record MissionView
 
     /// <summary>Rounds until the relief team arrives, when the squad knows; 0 is "here". Null shows nothing.</summary>
     public int? ReliefIn { get; init; }
+
+    /// <summary>Which way they come, to follow a comma: "by the south road".</summary>
+    public string? ReliefFrom { get; init; }
 }
 
 // Things that happen once are not state. They are said to the interface as they happen, through BattleHud.Announce,

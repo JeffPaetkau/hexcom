@@ -30,7 +30,11 @@ public sealed record SmokeView
 /// <summary>One of ours, one of theirs, and how much of ours he could see now and through the smoke, 0 to 1.</summary>
 /// <param name="Hidden">He would see nothing at all of him.</param>
 /// <param name="Possible">He was there once and may have gone.</param>
-public sealed record SmokeCut(string Ours, string Theirs, float Before, float After, bool Hidden, bool Possible = false);
+public sealed record SmokeCut(string Ours, string Theirs, float Before, float After, bool Hidden, bool Possible = false)
+{
+    /// <summary>How many rounds ago he was last seen, said instead of "maybe". Null or 0 says nothing of it.</summary>
+    public int? SeenAgo { get; init; }
+}
 
 /// <summary>Right, while smoke is in hand: whom it hides from whom, and for how long.</summary>
 public partial class SmokePanel : ThrowPanel
@@ -104,13 +108,15 @@ public partial class SmokePanel : ThrowPanel
     /// <summary>"Reyes from Tower watch", which with the word over it is a sentence.</summary>
     private void PaintCut(SmokeCut c, float y)
     {
-        var quiet = c.Possible ? 0.65f : 1f;
-        var tail = c.Possible ? "maybe" : c.Hidden ? "" : $"{Mathf.RoundToInt(c.Before * 100)} → {Mathf.RoundToInt(c.After * 100)}%";
+        var old = c.SeenAgo > 0;
+        var unsure = old || c.Possible;
+        var quiet = unsure ? 0.65f : 1f;
+        var tail = old ? Ago(c.SeenAgo!.Value) : c.Possible ? "maybe" : c.Hidden ? "" : $"{Mathf.RoundToInt(c.Before * 100)} → {Mathf.RoundToInt(c.After * 100)}%";
         var room = W - 2 * Pad - (tail == "" ? 0 : HudStyle.Width(tail, Strong, 16) + 10);
         var x = Pad;
         x += this.Words(new Vector2(x, y), Fit(c.Ours, Strong, 17, 100), Strong, 17, Cyan.Fade(quiet)) + 5;
         x += this.Words(new Vector2(x, y + 1), c.Hidden ? "from" : "for", Body, 16, Soft.Fade(quiet)) + 5;
         this.Words(new Vector2(x, y), Fit(c.Theirs, Strong, 17, Pad + room - x), Strong, 17, new Color(1f, 0.62f, 0.55f).Fade(quiet));
-        if (tail != "") this.WordsRight(new Vector2(W - Pad, y + 1), tail, c.Possible ? Body : Strong, 16, c.Possible ? Faint : Ink);
+        if (tail != "") this.WordsRight(new Vector2(W - Pad, y + 1), tail, unsure ? Body : Strong, unsure ? 14 : 16, unsure ? Faint.Lerp(Soft, 0.4f) : Ink);
     }
 }

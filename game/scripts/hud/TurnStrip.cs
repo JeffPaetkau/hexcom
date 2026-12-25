@@ -154,8 +154,17 @@ public partial class MissionLine : HudPart
 
     public override void Arrange(Vector2 screen)
     {
-        Home = new Rect2(20, 16, 340, Depth(State.Mission));
+        Home = new Rect2(20, 16, Mathf.Max(340, State.Mission is { } m && (m.AlarmRaised || m.ReliefIn is not null) ? Pill(m).All : 0), Depth(State.Mission));
         Glass.Visible = false;
+    }
+
+    private static (string Words, string? Detail, float At, float All) Pill(MissionView m)
+    {
+        var words = m.AlarmRaised ? "Alarm raised" : "Relief on the way";
+        var at = 34 + HudStyle.Width(words.ToUpperInvariant(), Caps, 13) + 12;
+        var detail = m.ReliefIn switch { null => null, <= 0 => "Relief has arrived", 1 => "Relief next round", var n => $"Relief in {n} rounds" };
+        if (detail is not null && m.ReliefFrom is { } from) detail += ", " + from;
+        return (words, detail, at, at + (detail is null ? 0 : HudStyle.Width(detail, Strong, 15) + 16));
     }
 
     protected override void Paint()
@@ -169,10 +178,7 @@ public partial class MissionLine : HudPart
 
         if (!m.AlarmRaised && m.ReliefIn is null) return;
         var y = m.Next is null ? 50f : 70f;
-        var words = m.AlarmRaised ? "Alarm raised" : "Relief on the way";
-        var w = 34 + HudStyle.Width(words.ToUpperInvariant(), Caps, 13) + 12;
-        var detail = m.ReliefIn switch { null => null, <= 0 => "Relief has arrived", 1 => "Relief next round", var n => $"Relief in {n} rounds" };
-        var all = w + (detail is null ? 0 : HudStyle.Width(detail, Strong, 15) + 16);
+        var (words, detail, w, all) = Pill(m);
         var box = Cut(new Rect2(0, y, all, 26), 0, 7, 0, 7);
         this.Fill(box, new Color(0.16f, 0.03f, 0.02f, 0.88f));
         this.Outline(box, Red.Fade(0.65f));
