@@ -136,7 +136,7 @@ public sealed partial class HostileMind
     /// </summary>
     private void Relieve(SideView view, Soldier me, Head head)
     {
-        if (view.Mission.AlarmRaised || _net.Reports.Any(r => view.Round - r.Round < 5))
+        if (view.Mission.AlarmRaised || _net.Reports.Any(r => view.Round - r.Round < 5 && r.KnownBy.Contains(me.Id)))
         {
             _change = null;
             return;

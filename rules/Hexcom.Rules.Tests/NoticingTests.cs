@@ -249,4 +249,27 @@ public class NoticingTests
             battle.Commit(new EndTurnOrder());
         }
     }
+
+    [Theory]
+    [InlineData(90, true)]
+    [InlineData(270, false)]
+    public void A_guard_calling_in_plain_view_is_seen_to_call_and_no_more(double weFace, bool seen)
+    {
+        // The guard knows of one of ours and has a friend far off to tell; another of ours is watching him, or is not.
+        var battle = new Battle(Plans.Empty(60, new Wall("w", new Point(30, -40), new Point(30, 40), 3)), new[]
+        {
+            Rosters.Ours(new(0, 0), weFace, initiative: 40), Rosters.Theirs(new(20, 0), 270, alertness: Alertness.Combat, initiative: 20), Rosters.Theirs(new(45, 0), 90, name: "Away"),
+        }, 1);
+        while (battle.Round < 3 && !battle.Log.Any(e => e is WordPassed { Caller: 1, Channel: Channel.Radio }))
+        {
+            while (battle.Window is { } window) battle.Answer(window.Open.First().Reactor, window.Open.First().Options.First(o => o.Action == ReactionAction.Hold));
+            battle.Commit(new EndTurnOrder());
+        }
+
+        Assert.Contains(battle.Log, e => e is WordPassed { Caller: 1, Channel: Channel.Radio });
+        var ours = battle.View(Side.Player).EventsFrom(0).ToList();
+        Assert.DoesNotContain(ours, e => e is WordPassed);
+        Assert.Equal(seen, ours.Any(e => e is SeenCalling { Caller: 1, Channel: Channel.Radio }));
+        Assert.DoesNotContain(battle.View(Side.Hostile).EventsFrom(0), e => e is SeenCalling);
+    }
 }

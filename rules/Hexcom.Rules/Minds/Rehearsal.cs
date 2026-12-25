@@ -196,6 +196,7 @@ public sealed class Rehearsal
                 Hurt e => $"      {N(e.Soldier)} is hurt for {e.Damage}, {e.HitPointsLeft} left",
                 WentDown e => $"      ** {N(e.Soldier)} is down",
                 ContactChanged e when e.Before != e.Contact.Rung && e.Contact.Rung > e.Before => $"      {N(e.Observer)} -> {N(e.Subject)}: {e.Before} to {e.Contact.Rung} by {e.Contact.How.ToString().ToLowerInvariant()}, {Metres(e):0} m",
+                WordPassed { Topic: not Topic.Contacts } e => $"      ** {N(e.Caller)} to {(e.Reached.Count > 4 ? $"all {e.Reached.Count}" : string.Join(", ", e.Reached.Select(N)))}: {Saying(e.Topic)} ({e.Channel.ToString().ToLowerInvariant()})",
                 WordPassed e => $"      {N(e.Caller)} tells {string.Join(", ", e.Reached.Select(N))} about {N(e.About)} ({e.Channel.ToString().ToLowerInvariant()})",
                 AlarmRaised e => $"      ** THE ALARM, relief in round {e.ReliefRound}",
                 ReliefArrived => "      ** the relief arrives",
@@ -219,4 +220,12 @@ public sealed class Rehearsal
 
         double Metres(ContactChanged e) => e.Contact.Place.Point().DistanceTo(Battle.Everyone[e.Observer].Hex.Point());
     }
+
+    private static string Saying(Topic topic) => topic switch
+    {
+        Topic.CoreGone => "the core is gone",
+        Topic.ManDown => "a man is down",
+        Topic.Shooting => "what is that shooting",
+        _ => "orders",
+    };
 }

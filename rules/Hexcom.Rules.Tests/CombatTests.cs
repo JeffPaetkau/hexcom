@@ -310,4 +310,24 @@ public class CombatTests
             Assert.Equal(!watches, battle.Log.Any(e => e is WordPassed { Caller: 0, Channel: Channel.Radio }));
         }
     }
+
+    [Fact]
+    public void A_stray_that_finds_somebody_nobody_knew_of_looks_like_a_miss()
+    {
+        // A man crouches behind the one being shot at, and the shooter has never noticed him.
+        var strays = 0;
+        for (var seed = 1; seed <= 150; seed++)
+        {
+            var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, 0), 90, Armoury.AutoRifle), Rosters.Theirs(new(20, 0), 90), Rosters.Theirs(new(55, 1), 90, name: "Behind") with { Stance = Stance.Crouching } }, seed);
+            for (var i = 0; i < 6 && battle.View(Side.Player).ContactOn(1) is not { InView: true }; i++) battle.Commit(new TurnOrder(i % 2 == 0 ? 145 : 35));
+            if (battle.View(Side.Player).ContactOn(2) is { InView: true } || !battle.Commit(new FireOrder(1, "Burst")).Allowed) continue;
+
+            var truth = battle.Everyone[2].HitPoints < 30;
+            foreach (var shot in battle.View(Side.Player).EventsFrom(0).OfType<ShotFired>()) Assert.Equal(shot.Struck == Struck.Soldier, shot.StruckSoldier is not null);
+            if (truth && !battle.View(Side.Player).EventsFrom(0).Any(e => e is ShotFired { StruckSoldier: 2 })) strays++;
+        }
+
+        _out.WriteLine($"{strays} strays");
+        Assert.True(strays > 0);
+    }
 }

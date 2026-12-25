@@ -20,7 +20,7 @@ public sealed partial class HostileMind
         var age = view.Round - since;
 
         // Told or not, somebody else should hear of it once he is this sure.
-        if (c is { Certainty: >= 50 } && c.How != LearnedBy.Told && CallIn(view, me, head, c) is { } call) return call;
+        if (c is not null && c.Certainty >= Model.WorthTelling && c.How != LearnedBy.Told && CallIn(view, me, head, c) is { } call) return call;
 
         if (age > Model.SearchRounds) return GiveUp(view, me, head, subject, place);
 
@@ -39,10 +39,10 @@ public sealed partial class HostileMind
 
     /// <summary>His post was the core and the core is gone: nothing there is worth going back to.</summary>
     private bool PostIsGone(Head head, Soldier me)
-        => _net.CoreGone && _net.Core is { } core && _lay.Metres(head.Home, core) < 6 && _heads[me.Id].Duty != Role.Officer;
+        => _net.KnowsCoreGone(me.Id) && _net.Core is { } core && _lay.Metres(head.Home, core) < 6 && _heads[me.Id].Duty != Role.Officer;
 
     private bool IsLastAtCore(SideView view, Soldier me)
-        => !_net.CoreGone && _net.Core is { } core && _lay.Metres(_heads[me.Id].Home, core) < 6 && _heads[me.Id].Duty != Role.Officer;
+        => !_net.KnowsCoreGone(me.Id) && _net.Core is { } core && _lay.Metres(_heads[me.Id].Home, core) < 6 && _heads[me.Id].Duty != Role.Officer;
 
 
     private Act GiveUp(SideView view, Soldier me, Head head, int subject, Hex place)
