@@ -128,10 +128,15 @@ public abstract partial class HudPart : Control
         }
     }
 
+    /// <summary>Time all parts together have spent drawing, for the demo to report.</summary>
+    public static double Spent { get; set; }
+
     public override void _Draw()
     {
+        var began = Time.GetTicksUsec();
         Zones.Clear();
         Paint();
+        Spent += (Time.GetTicksUsec() - began) / 1000.0;
     }
 
     protected void Zone(Rect2 at, string id, Action? click) => Zones.Add(new HudZone(at, id, click));

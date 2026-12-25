@@ -34,11 +34,11 @@ public partial class TargetPanel : HudPart
     {
         if (_shown is not { } t) return 100;
         var height = 56f;
-        if (t.Refusal is not null) return height + 54 + 44;
+        if (t.Refusal is not null) return height + 54 + 34;
         height += 66 + t.Reasons.Count * 21 + 14;
         height += t.Hp is not null ? 44 : t.HitsToDrop is not null ? 26 : -6;
         height += t.GivesAway.Count > 0 ? t.GivesAway.Count * 22 + 10 : 0;
-        return height + 44;
+        return height + 66;
     }
 
     protected override bool Animate(float delta)
@@ -103,7 +103,7 @@ public partial class TargetPanel : HudPart
         y += 8;
 
         if (t.HitsToDrop is { } hits)
-            this.Words(new Vector2(pad, y + 1), hits <= 1 ? "One hit puts him down" : $"{hits} hits to put him down", Strong, 16, Ink);
+            this.Words(new Vector2(pad, y + 1), Hits(hits, t.HitsToDropAtWorst), Strong, 16, Ink);
         if (t.Hp is { } hp && t.HpMax is { } max && max > 0)
         {
             this.WordsRight(new Vector2(W - pad, y + 2), $"{hp} HP", Body, 15, Soft);
@@ -132,8 +132,11 @@ public partial class TargetPanel : HudPart
                 y += 22;
             }
         }
-        Foot(t, Home.Size.Y - 38);
+        Foot(t, Home.Size.Y - 60);
     }
+
+    private static string Hits(int least, int? most)
+        => most is { } worst && worst > least ? $"{least} to {worst} hits to kill" : least <= 1 ? "One hit kills" : $"{least} hits to kill";
 
     private void Foot(TargetView t, float y)
     {
@@ -148,6 +151,11 @@ public partial class TargetPanel : HudPart
             this.Words(new Vector2(x, y + 6), "Fire", Strong, 17, Ink);
             this.WordsRight(new Vector2(W - pad - 4, y + 6), $"{t.Cost} AP", Strong, 17, Cyan);
             Zone(box, "fire", () => Hud.RaiseConfirm());
+            y += 32;
+            x = pad;
+            if (t.Count > 1) { x += this.Key(new Vector2(x, y + 4), "TAB", Faint, 16) + 6; x += this.Words(new Vector2(x, y + 5), "next target", Body, 14, Soft) + 14; }
+            x += this.Key(new Vector2(x, y + 4), "ESC", Faint, 16) + 6;
+            this.Words(new Vector2(x, y + 5), "back out", Body, 14, Soft);
         }
         else
         {
@@ -189,9 +197,9 @@ public partial class HexTip : HudPart
             var from = h.KnownEnemies == 1 ? "" : h.CoveredFrom == h.KnownEnemies ? " from all" : $" from {h.CoveredFrom} of {h.KnownEnemies}";
             lines.Add(h.CoveredFrom == 0 || h.Cover == CoverGrade.None ? ("shield-none", "No cover", Amber)
                 : h.Cover == CoverGrade.Low ? ("shield-low", "Low cover" + from, Ink) : ("shield-high", "Full cover" + from, Good));
-            lines.Add(h.SeenBy == 0 ? ("eye-closed", "Out of their sight", Good) : ("eye", h.SeenBy == 1 ? "One could see him" : $"{h.SeenBy} could see him", Amber));
+            lines.Add(h.SeenBy == 0 ? ("eye-closed", "Out of their sight", Good) : ("eye", h.KnownEnemies == 1 ? "In his sight" : $"In sight of {h.SeenBy} of {h.KnownEnemies}", Amber));
         }
-        if (h.Banked is { } bank && h.Cost is not null) lines.Add(("bank", bank > 0 ? $"Banks {bank}" : "Nothing left to bank", bank > 0 ? Soft : Faint));
+        if (h.Banked is { } bank && h.Cost is not null) lines.Add(("bank", bank > 0 ? $"{bank} banked if you end there" : "Nothing left to bank", bank > 0 ? Soft : Faint));
         if (h.Note is { } note) lines.Add(("warning", note, Amber));
         return lines;
     }
