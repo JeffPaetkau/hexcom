@@ -50,9 +50,11 @@ public class MindsBehaviourTests
             Assert.Equal(Alertness.Relaxed, s.Alertness);
             Assert.True(did >= 2, $"{s.Name} stood like a post");
             Assert.True(moved <= 12 * 15, $"{s.Name} ran about");
-            if (s.Role is Role.Sentry or Role.Watchman)
-                Assert.True(s.Hex.Point().DistanceTo(Station.Places.First(p => p.Id == s.Assignment.PlaceId).At) < 5, $"{s.Name} left his post");
         }
+
+        // Whoever has the watch, every post has somebody on it.
+        foreach (var post in Station.Places.Where(p => p.Id is "post-gate" or "post-tower" or "post-pad" or "post-core"))
+            Assert.True(Theirs(play).Min(s => s.Hex.Point().DistanceTo(post.At)) < 5, $"nobody at {post.Id}");
 
         // The patrol gets round and stays together.
         var pair = Theirs(play).Where(s => s.Role == Role.Patrolman).ToList();
@@ -150,5 +152,68 @@ public class MindsBehaviourTests
         Assert.True(play.Battle.Mission.PowerCut, "the test never cut it");
         _out.WriteLine(play.Story());
         Assert.Contains(Theirs(play), s => play.Hostile.Trace.Thoughts.Any(t => t.Soldier == s.Id && t.Mood is "Searching" or "Suspicious" && t.Order.Contains("to (")));
+    }
+
+    [Fact]
+    public void Before_the_night_is_old_somebody_is_relieved()
+    {
+        var play = With(1, 22, new Puppet());
+        var change = play.Hostile.Trace.Plans.FirstOrDefault(p => p.Words.Contains("has relieved"));
+        _out.WriteLine(string.Join("\n", play.Hostile.Trace.Plans.Select(p => $"R{p.Round} {p.Words}")));
+        Assert.NotNull(change.Words);
+        foreach (var post in Station.Places.Where(p => p.Id is "post-gate" or "post-tower" or "post-pad" or "post-core"))
+            Assert.True(Theirs(play).Min(s => s.Hex.Point().DistanceTo(post.At)) < 5, $"nobody at {post.Id}");
+    }
+
+    [Fact]
+    public void Shooting_a_long_way_off_is_a_direction_and_not_a_target()
+    {
+        var play = With(2, 7, new Puppet().Do("Lindqvist", 2, new StanceOrder(Stance.Standing), new FireOrder(4, "Snap"), new StanceOrder(Stance.Crouching)), ("Lindqvist", -9.5, 34.6));
+        var sorel = play.Hostile.Trace.Thoughts.Where(t => t.Name == "Sorel" && t.Round >= 2 && !t.Reason.StartsWith("surprise", StringComparison.Ordinal)).ToList();
+        _out.WriteLine(string.Join("\n", sorel));
+        Assert.Contains(sorel, t => t.Reason.StartsWith("shooting, far off to the", StringComparison.Ordinal));
+        // He does more than one thing about it, and none of it is leaving the pad.
+        Assert.True(sorel.Where(t => t.Round >= 3).Select(t => t.Reason).Distinct().Count() >= 3, "he stares");
+        Assert.All(sorel, t => Assert.True(t.Hex.Point().DistanceTo(Station.Places.First(p => p.Id == "post-pad").At) < 11));
+        Assert.DoesNotContain(sorel, t => t.Mood == "Fighting");
+    }
+
+    [Fact]
+    public void Without_their_officer_the_teams_stop_going_round_until_somebody_takes_over()
+    {
+        for (var seed = 1; seed < 25; seed++)
+        {
+            var play = MindsPlay.Raid(seed, seed % 2 == 0 ? "gap" : "rear");
+            var plans = play.Hostile.Trace.Plans;
+            var down = plans.FirstOrDefault(p => p.Words.StartsWith("the officer is down", StringComparison.Ordinal));
+            if (down.Words is null || play.Battle.Round < down.Round + MindModel.Normal.Leaderless + 1) continue;
+            _out.WriteLine($"seed {seed}\n" + string.Join("\n", plans.Where(p => p.Round >= down.Round).Select(p => $"R{p.Round} {p.Words}")));
+            Assert.DoesNotContain(plans.Where(p => p.At > down.At && p.Round < down.Round + MindModel.Normal.Leaderless), p => p.Words.Contains("going round"));
+            return;
+        }
+
+        Assert.Fail("nobody ever got the officer");
+    }
+
+    [Fact]
+    public void Nobody_is_sent_round_over_open_ground_they_are_watching_and_two_never_cross_together()
+    {
+        var crossings = 0;
+        for (var seed = 1; seed <= 6; seed++)
+        {
+            var play = MindsPlay.Raid(seed, seed % 2 == 0 ? "gate" : "pad");
+            var dashes = play.Hostile.Trace.Thoughts.Where(t => t.Reason.StartsWith("crossing the open", StringComparison.Ordinal) && t.Order.Contains("to (")).ToList();
+            var waits = play.Hostile.Trace.Thoughts.Where(t => t.Reason.StartsWith("watching while", StringComparison.Ordinal)).ToList();
+            crossings += dashes.Count;
+            foreach (var w in waits)
+            {
+                var who = w.Reason["watching while ".Length..].Split(' ')[0];
+                Assert.DoesNotContain(dashes, d => d.Round == w.Round && d.Soldier == w.Soldier && d.At > w.At);
+                Assert.NotEqual(w.Name, who);
+            }
+        }
+
+        _out.WriteLine($"{crossings} dashes");
+        Assert.True(crossings > 0, "nobody ever ran for it");
     }
 }

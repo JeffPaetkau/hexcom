@@ -104,6 +104,9 @@ public sealed record MindModel
     /// <summary>Rounds the teams each fight for themselves after their officer goes down, before somebody takes over.</summary>
     public int Leaderless { get; init; } = 4;
 
+    /// <summary>Rounds between one change of guard and the next.</summary>
+    public int WatchRounds { get; init; } = 7;
+
     /// <summary>Beyond this many metres a shot is only "shooting, over that way".</summary>
     public double FarShot { get; init; } = 35;
 

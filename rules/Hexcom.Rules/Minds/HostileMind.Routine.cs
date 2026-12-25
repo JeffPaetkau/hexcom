@@ -12,6 +12,7 @@ public sealed partial class HostileMind
 {
     private Act Routine(SideView view, Soldier me, Head head)
     {
+        if (Relieving(view, me, head) is { } change) return change;
         if (head.Route.Count > 0) return Patrol(view, me, head);
         return _heads[me.Id].Duty switch
         {
@@ -136,6 +137,8 @@ public sealed partial class HostileMind
         var words = head.Said is { } said && said.Item1 == Activity.Resting ? said.Item2 : "off duty";
         if (head.Pottered) return End(Activity.Resting, words);
         head.Pottered = true;
+        // Somebody who has just come off his post has the walk in first.
+        if (view.Field.BuildingAt(me.Hex) is null && _mover.Straight(view, me, head.Home, Model.StrollAp) is { } inside) return new Act(new MoveOrder(inside), Activity.Resting, "off watch, going in to get warm");
         if (head.Pause > 0) head.Pause--;
         else if (head.Luck.NextDouble() < 0.45)
         {

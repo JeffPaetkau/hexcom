@@ -83,11 +83,31 @@ internal sealed class Head
     /// <summary>A fight he heard with nobody telling him anything: where from, and when.</summary>
     public (Hex Place, double Blur, int Round)? Heard;
 
+    public int HeardSince;
+
+    /// <summary>What he did about it last round, so that he does something else this time.</summary>
+    public Trick Did = Trick.None;
+    public int DidRound = -1;
+    public bool Asked;
+    public bool Told;
+
     public (int Subject, Hex Place, double Blur, int Round)? Trail;
     public Hex? SearchSpot;
     public int SearchSpotSince;
     public bool WordToMate;
     public int Partner = -1;
+}
+
+/// <summary>What a man does at a post when the trouble is somewhere else.</summary>
+internal enum Trick
+{
+    None,
+    Cover,
+    Ask,
+    NearSide,
+    OwnFront,
+    Listen,
+    AllRound,
 }
 
 internal enum Job
