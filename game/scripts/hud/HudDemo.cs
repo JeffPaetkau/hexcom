@@ -342,13 +342,13 @@ public partial class HudDemo : Node3D
     private static readonly TurnSlot[] Order =
     {
         new() { Id = "reyes", Name = "Reyes", Role = "Leader", Acting = true },
-        new() { Id = "gate1", Name = "Sentry", Side = HudSide.Theirs, Mind = Mind.Suspicious },
+        new() { Id = "gate1", Name = "Sentry 1", Number = 1, Side = HudSide.Theirs, Mind = Mind.Suspicious },
         new() { Id = "kade", Name = "Kade", Role = "Scout" },
         new() { Id = "tower", Name = "Tower watch", Side = HudSide.Theirs, Mind = Mind.Unaware },
         new() { Id = "ito", Name = "Ito", Role = "Gunner", Holding = true },
         new() { Id = "shape", Name = "", Side = HudSide.Theirs, ShapeOnly = true, StartsRound = true },
         new() { Id = "voss", Name = "Voss", Role = "Marksman" },
-        new() { Id = "gate2", Name = "Sentry", Side = HudSide.Theirs },
+        new() { Id = "gate2", Name = "Sentry 2", Number = 2, Side = HudSide.Theirs },
     };
 
     private HudState Base() => new()
@@ -407,7 +407,7 @@ public partial class HudDemo : Node3D
         return Base() with
         {
             Round = 6, Enemies = enemies, Soldier = Reyes with { Notice = Notice.Noticed }, Mission = Raid with { AlarmRaised = true, ReliefIn = 3 },
-            Order = Order.Select(o => enemies.FirstOrDefault(e => e.Id == o.Id) is { } e ? o with { Mind = e.Mind } : o).Concat(new TurnSlot[] { new() { Id = "officer", Name = "Officer", Side = HudSide.Theirs, Mind = Mind.Alerted }, new() { Id = "r1", Name = "Rifleman", Side = HudSide.Theirs, Mind = Mind.Searching } }).ToArray(),
+            Order = Order.Select(o => enemies.FirstOrDefault(e => e.Id == o.Id) is { } e ? o with { Mind = e.Mind } : o).Concat(new TurnSlot[] { new() { Id = "officer", Name = "Officer", Side = HudSide.Theirs, Mind = Mind.Alerted }, new() { Id = "r1", Name = "Rifleman 12", Number = 12, Side = HudSide.Theirs, Mind = Mind.Searching } }).ToArray(),
             Squad = new SquadTag[]
             {
                 new() { Id = "reyes", At = default, Name = "Reyes", Hp = 58, HpMax = 70, Active = true, Notice = Notice.Noticed, By = new[] { "gate1" } },
@@ -656,10 +656,10 @@ public partial class HudDemo : Node3D
         Way = "gap",
         WaysIn = new WayIn[]
         {
-            new("A", "Front gate", "Short, lit, two sentries", "gate", "Thirty metres of lit road. Fast if both sentries fall at once.", new Vector2[] { new(-6, 29), new(-1, 12), new(-1, -1), new(7, -3), new(8, -8), new(7, -15) }),
-            new("B", "Fence gap", "Dark and in nobody’s view, but it is a long crawl and it opens right beside the barracks", "gap", "Nobody watches it, but a noise there wakes the barracks.", new Vector2[] { new(-44, 14), new(-41, -2), new(-34, -4.5f), new(-14, -6), new(-10, -12), new(7, -15) }),
-            new("C", "Rear wall", "Over the top, by the generator", "rear", "The longest walk, and the shortest way to the core once over.", new Vector2[] { new(-42, -29), new(-20, -31), new(2, -30), new(2, -22), new(7, -15) }),
-            new("D", "Landing pad", "Open ground, nobody looks", "pad", "No fence at all, and nothing to hide behind for forty metres.", new Vector2[] { new(44, 12), new(36, -2), new(20, -8), new(13, -12), new(7, -15) }),
+            new("A", "Front gate", "Short, lit, two sentries", "gate", "Thirty metres of lit road. Fast if both sentries fall at once.", new Vector2[] { new(-6, 29), new(-1, 12), new(-1, -1), new(7, -3), new(8, -8), new(7, -15) }) { Grade = 3, GradeWord = "Hardest" },
+            new("B", "Fence gap", "Dark and in nobody’s view, but it is a long crawl and it opens right beside the barracks", "gap", "Nobody watches it, but a noise there wakes the barracks.", new Vector2[] { new(-44, 14), new(-41, -2), new(-34, -4.5f), new(-14, -6), new(-10, -12), new(7, -15) }) { Grade = 1, GradeWord = "Kindest to patience" },
+            new("C", "Rear wall", "Over the top, by the generator", "rear", "The longest walk, and the shortest way to the core once over.", new Vector2[] { new(-42, -29), new(-20, -31), new(2, -30), new(2, -22), new(7, -15) }) { Grade = 2, GradeWord = "Between" },
+            new("D", "Landing pad", "Open ground, nobody looks", "pad", "No fence at all, and nothing to hide behind for forty metres.", new Vector2[] { new(44, 12), new(36, -2), new(20, -8), new(13, -12), new(7, -15) }) { Grade = 1, GradeWord = "Kindest to patience" },
         },
         Squad = new SquadMember[] { new("Reyes", "Leader", "Pulse carbine"), new("Kade", "Scout", "Compact SMG"), new("Ito", "Gunner", "Automatic rifle"), new("Voss", "Marksman", "Longrifle") },
         Opposition = new[] { "Two sentries on the gate, one man in the tower", "A patrol of two along the fence", "Others inside; how many is not known" },
