@@ -22,8 +22,11 @@ public sealed class CameraWork
     /// <summary>Whether the battle should wait for the camera to arrive.</summary>
     public bool OnItsWay => _camera.Gliding;
 
-    /// <summary>The part of the screen clear of the panels, and the part left over while a reaction is asked about.</summary>
-    private static readonly Rect2 Clear = new(0.12f, 0.2f, 0.76f, 0.56f), Roomy = new(0.06f, 0.15f, 0.88f, 0.66f);
+    /// <summary>
+    /// Where the camera puts what it goes to, and where it lets things be. Both begin below the turn strip and the caption of a shot, with
+    /// room for the tag over a man's head.
+    /// </summary>
+    private static readonly Rect2 Clear = new(0.12f, 0.31f, 0.76f, 0.45f), Roomy = new(0.06f, 0.26f, 0.88f, 0.55f);
 
     private const float Furthest = 62f;
 
@@ -43,7 +46,7 @@ public sealed class CameraWork
     }
 
     /// <summary>The same, but only when he is all but off it: for one of ours on the move.</summary>
-    public void Keep(Vector3 at) => Show(new Rect2(0.08f, 0.2f, 0.84f, 0.6f), at);
+    public void Keep(Vector3 at) => Show(new Rect2(0.08f, 0.25f, 0.84f, 0.55f), at);
 
     /// <summary>Get two places into the free middle of the screen, stepping back if they are far apart.</summary>
     /// <param name="asked">The player asked for it, by aiming: their hand on the camera a moment ago does not count against it.</param>

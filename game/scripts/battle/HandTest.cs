@@ -27,11 +27,12 @@ public sealed partial class HandTest : Node
     private readonly BattleHud _hud;
     private readonly Pictures _pictures;
     private readonly string _folder;
+    private readonly Func<string> _situation;
     private int _failed, _step;
     private Vector2 _at;
 
-    public HandTest(Func<(Referee, Stage, Intent, Cast)> live, TacticalCamera camera, BattleHud hud, Pictures pictures, string folder)
-        => (_live, _camera, _hud, _pictures, _folder) = (live, camera, hud, pictures, folder);
+    public HandTest(Func<(Referee, Stage, Intent, Cast)> live, TacticalCamera camera, BattleHud hud, Pictures pictures, string folder, Func<string> situation)
+        => (_live, _camera, _hud, _pictures, _folder, _situation) = (live, camera, hud, pictures, folder, situation);
 
     public override void _Ready()
     {
@@ -47,13 +48,17 @@ public sealed partial class HandTest : Node
             if (_hud.PageOpen)
             {
                 Check("the briefing is up", true);
-                await Press(Key.Down);
+                for (var i = 0; i < 3; i++) await Press(Key.Up);
+                var (gate, text) = (_hud.Way, _situation());
                 await Frames(90);
-                await Press(Key.Down);
+                await Picture();
+                for (var i = 0; i < 3; i++) await Press(Key.Down);
+                Check("the page says another time for the relief by another way in", gate == "gate" && _hud.Way != gate && _situation() != text, $"{gate} {_hud.Way}");
                 // Begun before the battle for that choice is ready: it has to wait for it, and be the right one.
                 await Press(Key.Space);
                 Check("space begins", !_hud.PageOpen);
                 await Ours();
+                Check("and it is the time the battle keeps to", _situation().Contains($" {Papers.Rounds(_referee.Battle.Rules.Mission.ReliefAfter)} later"), _situation());
                 var way = _hud.Way;
                 var starts = _referee.Battle.Site.Places.Where(p => p.Kind == PlaceKind.Start && p.Group == way).Select(p => p.At.ToVector()).ToList();
                 Check($"the squad starts where it was told, {way}", starts.Count > 0 && _stage.Own.All(o => _cast.Of(o.Id) is { } a && starts.Min(p => p.DistanceTo(new Vector2(a.Feet.X, a.Feet.Z))) < 2f));

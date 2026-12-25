@@ -83,12 +83,16 @@ public partial class RaidScene : Node3D
         {
             if (!_settings.Change(id, value)) return;
             if (id == "windowed") Resize();
-            if (id == "difficulty") MakeAgain();
+            if (id == "difficulty")
+            {
+                Rebrief();
+                MakeAgain();
+            }
             if (_built) ApplySettings();
             _settings.Save();
         };
         var briefed = _asked.Scenario is null && !_asked.SkipBriefing && (!_asked.Auto || _asked.Read is not null);
-        if (briefed) _hud.OpenBriefing(Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty, Way, _battle.Rules.Mission.ReliefAfter));
+        if (briefed) _hud.OpenBriefing(Brief());
 
         // The outpost takes seconds to put together, so that is done out of the tree on another thread while the briefing is read.
         var began = Time.GetTicksMsec();
@@ -127,10 +131,28 @@ public partial class RaidScene : Node3D
         if (_asked.Read is { } reading) GetTree().CreateTimer(reading).Timeout += () => _hud.RaiseBriefingAccepted();
         if (_asked is { Shot: not null, Scenario: null, Auto: false }) _pictures.Ready();
         if (_asked.Trials) AddChild(new Trials(_site, new Trials.Marks_(on => _marks.Visible = on), _cast, _hud, GetViewport()));
-        if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots));
+        if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation));
     }
 
     private MindModel Model => _settings.Difficulty switch { 0 => MindModel.Easy, 2 => MindModel.Hard, _ => MindModel.Normal };
+
+    /// <summary>How long the relief takes hangs on the garrison and on the way in, so it is asked for the pair chosen now.</summary>
+    private RuleBook Book => Model.Rules(RuleBook.Default, Way);
+
+    private string _situation = "";
+
+    private BriefingView Brief()
+    {
+        var page = Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty, Way, Book.Mission.ReliefAfter);
+        _situation = page.Situation;
+        return page;
+    }
+
+    /// <summary>Another choice may change what the page says.</summary>
+    private void Rebrief()
+    {
+        if (!_started && _hud.PageOpen) _hud.OpenBriefing(Brief());
+    }
 
     private HostileMind Opponent() => new(_seed, Model);
 
@@ -144,7 +166,7 @@ public partial class RaidScene : Node3D
         _roster = OutpostRoster.Build(_plan, _seed, Way, Model);
         for (var attempt = 0; ; attempt++)
         {
-            _battle = new Battle(_plan, _roster, _seed, start: Way);
+            _battle = new Battle(_plan, _roster, _seed, Book, start: Way);
             _referee = new Referee(_battle, Opponent());
             if (reached is null)
             {
@@ -253,7 +275,7 @@ public partial class RaidScene : Node3D
 
         _playback.Face = id => _stage.OwnOf(id) is { } own ? Portrait(Side.Player, own.Role) : _stage.Best(id)?.Mind.Role is { } role ? Portrait(Side.Hostile, role) : null;
 
-        if (_asked.Auto) _bot = new AutoPlayer(_asked.SmokeFirst ? new Smoker(Bot()) : _asked.Careful ? new Careful(Bot(), Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty, Way, _battle.Rules.Mission.ReliefAfter).WaysIn.First(w => w.Id == Way).Route!, _plan, _asked.Switch) : Bot(), _referee, _intent, _footing) { Patience = _asked.Headless ? 0 : 0.6 / _settings.Speed * 2 };
+        if (_asked.Auto) _bot = new AutoPlayer(_asked.SmokeFirst ? new Smoker(Bot()) : _asked.Careful ? new Careful(Bot(), Brief().WaysIn.First(w => w.Id == Way).Route!, _plan, _asked.Switch) : Bot(), _referee, _intent, _footing) { Patience = _asked.Headless ? 0 : 0.6 / _settings.Speed * 2 };
 
         foreach (var (who, picture) in portraits ?? new()) _feed.Portraits[who] = picture;
 
@@ -296,6 +318,7 @@ public partial class RaidScene : Node3D
     {
         _settings.Way = way;
         _settings.Save();
+        Rebrief();
         MakeAgain();
     }
 
@@ -349,7 +372,7 @@ public partial class RaidScene : Node3D
         while (_referee.Busy) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (!IsInstanceValid(this)) return;
         _feed.Refresh(PhaseNow(), true);
-        if (!_started && _hud.PageOpen) _hud.OpenBriefing(Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty, Way, _battle.Rules.Mission.ReliefAfter));
+        Rebrief();
     }
 
     /// <summary>
@@ -431,10 +454,10 @@ public partial class RaidScene : Node3D
     {
         if (_practised || _started || _wanted || _asked.Headless) return;
         _practised = true;
-        var (plan, roster, seed, way, mind, squad) = (_plan, _roster, _seed + 1, Way, Opponent(), Bot());
+        var (plan, roster, seed, way, mind, squad, book) = (_plan, _roster, _seed + 1, Way, Opponent(), Bot(), Book);
         _practice = Task.Run(() =>
         {
-            var battle = new Battle(plan, roster, seed, start: way);
+            var battle = new Battle(plan, roster, seed, book, start: way);
             var referee = new Referee(battle, mind);
             var survey = new Survey(referee.View);
             referee.Wind(squad, b =>
@@ -617,7 +640,7 @@ public partial class RaidScene : Node3D
         Lap("uncover");
         Listen();
         Overhear(delta);
-        if (_asked.When is { } when && !_pictures.Waiting && (_playback.Sign == when || _feed.State.Soldier?.NoticeWords == when || _feed.State.Hover?.Risks.Any(r => r.Contains(when)) == true || _feed.State.Markers.Any(m => m.Label == when) || when == "keeps" && _feed.State.EndTurnKeeps)) _pictures.Ready();
+        if (_asked.When is { } when && !_pictures.Waiting && (_playback.Sign == when || _feed.State.Soldier?.NoticeWords == when || _feed.State.Hover?.Risks.Any(r => r.Contains(when)) == true || _feed.State.Markers.Any(m => m.Label == when) || when == _feed.State.EndTurnKeepsWhat || when == "perhaps" && _feed.State.Hover?.Perhaps.Count > 0 || when == "ago" && (_feed.State.Blast?.Caught.Any(c => c.SeenAgo > 0) == true || _feed.State.Smoke?.Cuts.Any(c => c.SeenAgo > 0) == true) || when == "keeps" && _feed.State.EndTurnKeeps)) _pictures.Ready();
         Lap("listen");
         if (_asked.Unattended && !_asked.HandTest && !_asked.Headless && _intent.CursorAt is { } at) _hud.PointAt(_camera.Lens.UnprojectPosition(at));
         Lap("point");
@@ -684,6 +707,16 @@ public partial class RaidScene : Node3D
         var pressed = _battle.Active!.Smokes > 0 && _battle.Active.Ap >= 40 && _stage.Contacts.Any(c => c.InView && c.Mind.Noticed is >= Rung.Searching);
         _tips.Say(pressed ? "smoke" : _battle.Active.Ap < 60 ? "end" : "move");
         if (_battle.Round > _asked.RoundLimit && _asked.Unattended) Fail($"no end by round {_battle.Round}");
+        // For a picture of a text that hangs on where one points: the first place it holds.
+        if (_asked is { When: "perhaps", Scenario: not null } && _survey.Reach is { } around
+            && around.All.FirstOrDefault(r => _survey.Plan(new MoveOrder(r.Hex, _survey.Gait)) is { Allowed: true } p && p.Witnesses.Any(w => w.Sees && (w.IfLooking || w.FromMemory))) is { Cost: > 0 } there)
+            _intent.CursorAt = _footing.At(there.Hex);
+        if (_asked is { When: "ago", Scenario: not null }
+            && _stage.Contacts.FirstOrDefault(c => c is { InView: false, RoundsOld: > 0 } && _survey.Plan(new ThrowOrder(c.Place)) is { Allowed: true, Blast.Victims.Count: > 0 }) is { } old)
+        {
+            _intent.Choose("grenade");
+            _intent.CursorAt = _footing.At(old.Place);
+        }
         if (_asked.Hover is { } at) _intent.CursorAt = new Vector3(at.X, _site.HeightAt(at.X, at.Y), at.Y);
         if (_asked.Shot is null || _asked.When is not null || _pictures.Waiting) return;
         if (_asked.Scenario is { } scenario)

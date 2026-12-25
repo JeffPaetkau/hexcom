@@ -396,7 +396,7 @@ public sealed class HudFeed
     private List<PerhapsSeen> Perhaps(OrderPlan move, List<int> atTheEnd)
         => move.Witnesses.Where(w => w.Sees && !Certain(w) && !atTheEnd.Contains(w.Enemy)).OrderBy(w => w.FromMemory).ThenByDescending(w => w.After)
             .Select(w => new PerhapsSeen(_stage.NameOf(w.Enemy)
-                + (w.IfLooking && w.FromMemory ? ", if still there and looking" : w.FromMemory ? ", if still there" : ", if he is looking this way"), Id(w.Enemy))).ToList();
+                + (w.IfLooking && w.FromMemory ? " sees him if still there and looking" : w.FromMemory ? " sees him if still there" : " sees him if he looks this way"), Id(w.Enemy))).ToList();
 
     /// <summary>An order runs to its end, so what it may run into is said beforehand: who would notice him on the way, and whether he could still answer.</summary>
     private List<string> Risks(Soldier me, OrderPlan move, List<int> atTheEnd)
@@ -472,12 +472,13 @@ public sealed class HudFeed
     private string? Exit(MissionState m)
     {
         var who = (m.Core == CoreState.Carried ? _stage.OwnOf(m.Carrier) : null) ?? _stage.OwnOf(_stage.Active ?? _stage.Viewer);
+        if (who is not { InPlay: true }) who = _stage.Own.FirstOrDefault(o => o.InPlay);
         if (who is null || m.Exits.Count == 0) return null;
         var from = At(who.Hex);
         Vector3 Of(Rules.Sites.Place x) => new((float)x.At.X, from.Y, (float)x.At.Z);
         var exit = m.Exits.MinBy(x => from.DistanceTo(Of(x)))!;
         return m.Core is CoreState.Carried or CoreState.Out
-            ? $"Nearest way out: {Bearings.Words(Bearings.From(from, Of(exit)))}, {from.DistanceTo(Of(exit)):0} m"
+            ? from.DistanceTo(Of(exit)) <= exit.Radius ? $"{who.Name} is at the way out: he can leave" : $"Nearest way out: {Bearings.Words(Bearings.From(from, Of(exit)))}, {from.DistanceTo(Of(exit)):0} m"
             : $"Then out by any of the {(m.Exits.Count == 3 ? "three" : m.Exits.Count)} exits";
     }
 
