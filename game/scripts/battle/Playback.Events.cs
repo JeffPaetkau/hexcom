@@ -255,9 +255,13 @@ public sealed partial class Playback
         _cast.Look();
     }
 
+    /// <summary>The last thing worth a picture that happened, for <c>--shot-when</c>.</summary>
+    public string Sign { get; private set; } = "";
+
     private void Call(Actor caller, Channel channel, bool ours)
     {
         caller.Figure.Do(Deed.Call, 1f);
+        if (!ours) Sign = "enemy calls";
         Ear?.PlayAt(channel == Channel.Shout ? Cue.Shout : ours ? Cue.RadioOurs : Cue.RadioTheirs, caller.Chest);
         _hud.Pop(caller.Figure.HeadTop, channel == Channel.Shout ? "Shouts" : "On the radio", PopKind.Note);
     }

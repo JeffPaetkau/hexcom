@@ -15,6 +15,7 @@ public sealed class CommandLine
         Auto = Has("--auto");
         Shot = Text("--shot");
         AtRound = Int("--at-round");
+        When = Text("--shot-when");
         ShotEvery = Number("--shot-every");
         Shots = Text("--shots") ?? "shots";
         Scenario = Text("--scenario");
@@ -47,6 +48,9 @@ public sealed class CommandLine
     public string? Shot { get; }
 
     public int? AtRound { get; }
+
+    /// <summary>Take the picture when the soldier's panel or a sign over somebody first says this.</summary>
+    public string? When { get; }
 
     /// <summary>Seconds between the pictures of a whole match.</summary>
     public float? ShotEvery { get; }
