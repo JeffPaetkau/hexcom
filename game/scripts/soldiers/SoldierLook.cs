@@ -53,7 +53,7 @@ public sealed record SoldierLook(Faction Faction, SoldierRole Role)
         _ => WeaponKind.EnergyRifle,
     };
 
-    public Color AccentOrDefault => Accent ?? (Faction == Faction.Squad ? new Color(0.10f, 0.85f, 1.0f) : new Color(1.0f, 0.36f, 0.06f));
+    public Color AccentOrDefault => Accent ?? (Faction == Faction.Squad ? new Color(0.10f, 0.85f, 1.0f) : new Color(1.0f, 0.24f, 0.035f));
 
     public static SoldierLook Squad(SoldierRole role) => new(Faction.Squad, role);
     public static SoldierLook Enemy(SoldierRole role) => new(Faction.Enemy, role);

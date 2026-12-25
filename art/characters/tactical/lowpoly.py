@@ -32,6 +32,38 @@ def reduce(ob, tris, keep=None):
     bpy.context.view_layer.objects.active = ob; bpy.ops.object.modifier_apply(modifier="d"); ob.vertex_groups.clear()
 
 
+def charts(ob, W):
+    """Cuts the body into front, back and side pieces of each limb and unfolds them: a few dozen large islands in place of a thousand crumbs."""
+    b = R.B; me = ob.data; part = np.zeros(23, int)
+    for i, group in enumerate((("Pelvis", "Spine", "Chest", "ClavicleL", "ClavicleR"), ("Neck", "Head"), ("UpperArmL",), ("UpperArmR",), ("LowerArmL",), ("LowerArmR",), ("HandL", "FingersL"), ("HandR", "FingersR"),
+                               ("ThighL",), ("ThighR",), ("ShinL",), ("ShinR",), ("FootL", "ToesL"), ("FootR", "ToesR"))):
+        for n in group: part[b[n]] = i
+    ends = [("Pelvis", "Neck"), ("Neck", "Head"), ("UpperArmL", "LowerArmL"), ("UpperArmR", "LowerArmR"), ("LowerArmL", "HandL"), ("LowerArmR", "HandR"), ("HandL", "FingersL"), ("HandR", "FingersR"), ("ThighL", "ShinL"), ("ThighR", "ShinR"), ("ShinL", "FootL"), ("ShinR", "FootR"), ("ToesL", "FootL"), ("ToesR", "FootR")]
+    t = np.array([p.vertices for p in me.polygons]); n = np.array([p.normal for p in me.polygons]); P = np.zeros((len(W), 14))
+    for i in range(23): P[:, part[i]] += W[:, i]
+    lab = P[t].sum(1).argmax(1); sides = np.zeros(len(t), int)
+    for i, (a, c) in enumerate(ends):
+        ax = R.REST[b[c]] - R.REST[b[a]]; ax /= np.linalg.norm(ax); f = np.array([0, 0, -1.]) if i not in (12, 13, 6, 7) else np.array([1., 0, 0]) if i in (12, 13) else np.array([-.7 if i == 6 else .7, .7, 0]); f -= ax * (f @ ax); f /= np.linalg.norm(f); o = np.cross(ax, f); m = lab == i
+        q = np.arctan2(n[m] @ o, n[m] @ f); sides[m] = np.floor((q + np.pi / 4) / (np.pi / 2)).astype(int) % 4 if i in (0, 8, 9, 10, 11) else (np.abs(q) > np.pi / 2)
+    lab = lab * 4 + sides; bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); near = [[e.link_faces[0 if e.link_faces[1] == f else 1].index for e in f.edges if len(e.link_faces) == 2] for f in bm.faces]
+    wide = [set(x) | {k for j in x for k in near[j]} for x in near]
+    for _ in range(14):
+        new = lab.copy()
+        for i, x in enumerate(wide):
+            if len(x) > 2:
+                v, c = np.unique(np.append(lab[list(x)], lab[i]), return_counts=True); new[i] = v[c.argmax()] if c.max() > (lab[list(x)] == lab[i]).sum() + 1 else lab[i]
+        if (new == lab).all(): break
+        lab = new
+    for e in bm.edges: e.seam = bool(len(e.link_faces) != 2 or lab[e.link_faces[0].index] != lab[e.link_faces[1].index])
+    bm.to_mesh(me); bm.free(); me.uv_layers.new(name="uv"); bpy.ops.object.select_all(action="DESELECT"); ob.select_set(True); bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.unwrap(method="MINIMUM_STRETCH", iterations=250, margin=0, fill_holes=False); bpy.ops.object.mode_set(mode="OBJECT")
+    uv = np.empty(len(t) * 6, np.float32); me.uv_layers["uv"].data.foreach_get("uv", uv); uv = uv.reshape(-1, 3, 2); a, c = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]; ua = np.abs(a[:, 0] * c[:, 1] - a[:, 1] * c[:, 0]); wa = np.array([p.area for p in me.polygons]) * 2
+    r = np.sqrt(ua / np.maximum(wa, 1e-12)); again = np.zeros(len(t), np.int32); left = 0
+    for c in np.unique(lab):                                                       # a chart that would not lie flat goes to the plain projector instead
+        m = lab == c; q = r[m] / max(np.average(r[m], weights=wa[m]), 1e-12); bad = wa[m][(q < .55) | (q > 1.9)].sum() / wa[m].sum(); again[m] = bad > .22; left += bad > .22
+    me.attributes.new("again", "INT", "FACE").data.foreach_set("value", again); print("[low] charts", len(np.unique(lab)), "given up", left, flush=True)
+
+
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["squad", "enemy", "weapons"]
 for faction in args:
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -44,18 +76,27 @@ for faction in args:
         from mathutils.kdtree import KDTree
         k = KDTree(len(W) // 8 + 1); [k.insert(s["v"][i], i) for i in range(0, len(W), 8)]; k.balance()
         keep = np.array([.35 if fine[k.find(v.co)[1]] else 1. for v in ob.data.vertices]); reduce(ob, BODY[faction], keep); obs.append(ob)
+        charts(ob, np.array([W[k.find(v.co)[1]] for v in ob.data.vertices]))
     for n in names[1:]:
         o = mesh(n, g[n + ".v"], g[n + ".t"]); want = int(g[n + ".n"]); reduce(o, max(want * 6, 4000)) if len(o.data.polygons) > want * 9 else None; reduce(o, want); obs.append(o)
     for i, o in enumerate(obs, start=0 if faction in BODY else 1):
         a = o.data.attributes.new("piece", "INT", "FACE"); a.data.foreach_set("value", np.full(len(o.data.polygons), i, np.int32)); o.select_set(True)
         print("[low]", faction, names[i], len(o.data.polygons), flush=True)
-    bpy.context.view_layer.objects.active = obs[0]; bpy.ops.object.join(); me = obs[0].data
-    me.uv_layers.new(name="uv"); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=np.radians(62), island_margin=0, area_weight=.3, correct_aspect=False, scale_to_bounds=False)
-    bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.average_islands_scale()
+    for o in obs[1:]: o.data.uv_layers.new(name="uv")
+    bpy.context.view_layer.objects.active = obs[0]; bpy.ops.object.join(); me = obs[0].data; piece = np.empty(len(me.polygons), np.int32); me.attributes["piece"].data.foreach_get("value", piece)
+    again = np.zeros(len(me.polygons), np.int32)
+    if "again" in me.attributes: me.attributes["again"].data.foreach_get("value", again)
+    if "uv" not in me.uv_layers: me.uv_layers.new(name="uv")
+    bpy.context.tool_settings.mesh_select_mode = (False, False, True)
+    for v in me.vertices: v.select = False
+    for e in me.edges: e.select = False
+    for p in me.polygons: p.select = bool(piece[p.index] > 0 or again[p.index])
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.uv.smart_project(angle_limit=np.radians(74), island_margin=0, area_weight=.3, correct_aspect=False, scale_to_bounds=False)
+    bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.average_islands_scale()
     bpy.ops.object.mode_set(mode="OBJECT"); n = len(me.polygons); piece = np.empty(n, np.int32); me.attributes["piece"].data.foreach_get("value", piece)
     uv = np.empty(n * 6, np.float32); me.uv_layers["uv"].data.foreach_get("uv", uv); uv = uv.reshape(n, 3, 2); uv[piece > 0] *= SIZE[faction]; me.uv_layers["uv"].data.foreach_set("uv", uv.ravel())
-    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.uv.pack_islands(margin=.0016, margin_method="FRACTION", rotate=True, shape_method="AABB")
+    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.uv.pack_islands(margin=.0016, margin_method="FRACTION", rotate=True, shape_method="CONVEX")
     bpy.ops.object.mode_set(mode="OBJECT"); me.uv_layers["uv"].data.foreach_get("uv", ravel := np.empty(n * 6, np.float32)); uv = ravel.reshape(n, 3, 2)
     v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", v); t = np.empty(n * 3, np.int32); me.loops.foreach_get("vertex_index", t)
     a = uv[:, 1] - uv[:, 0]; b = uv[:, 2] - uv[:, 0]; print("[low]", faction, "sheet used", round(float(np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]).sum() / 2), 3), "lo", uv.min(), "hi", uv.max(), flush=True)

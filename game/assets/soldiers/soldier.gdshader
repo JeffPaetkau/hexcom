@@ -1,23 +1,32 @@
 // A soldier or a weapon. The accent colour comes from the look: paint where orm.a says so, light where base.a does.
+// Far away he is lifted off the ground behind him: a rim of his side's colour, and his pale parts a little lit from within.
 shader_type spatial;
 
 uniform sampler2D base : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D orm : filter_linear_mipmap_anisotropic;
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic;
-uniform float relief_depth = 1.0;
+uniform float near_by = 7.0;
+uniform float far_off = 32.0;
 
 instance uniform vec3 accent : source_color = vec3(0.1, 0.85, 1.0);
 instance uniform vec3 paint : source_color = vec3(0.1, 0.5, 0.6);
+instance uniform vec3 rim : source_color = vec3(0.5, 0.7, 1.0);
+instance uniform float rim_power = 0.5;
+instance uniform float lift = 0.1;
 instance uniform float glow = 3.0;
 
 void fragment() {
 	vec4 c = texture(base, UV), o = texture(orm, UV);
-	ALBEDO = mix(c.rgb, paint * (0.55 + 0.9 * c.r), o.a) * (1.0 - 0.9 * c.a);
+	float away = smoothstep(near_by, far_off, length(VERTEX));
+	vec3 colour = mix(c.rgb, paint * (0.75 + 0.5 * c.g), o.a) * (1.0 - 0.9 * c.a);
+	ALBEDO = colour;
 	AO = o.r;
 	AO_LIGHT_AFFECT = 0.35;
 	ROUGHNESS = o.g;
 	METALLIC = o.b;
 	NORMAL_MAP = texture(relief, UV).rgb;
-	NORMAL_MAP_DEPTH = relief_depth;
-	EMISSION = accent * c.a * glow;
+	NORMAL_MAP_DEPTH = 1.0 - 0.4 * away;
+	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), mix(3.5, 1.7, away));
+	float above = 0.55 + 0.45 * dot(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	EMISSION = accent * c.a * glow * (1.0 + away) + rim * edge * above * rim_power * mix(0.12, 1.0, away) + colour * lift * away;
 }
