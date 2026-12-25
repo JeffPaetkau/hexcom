@@ -138,7 +138,7 @@ side by side.
 - `CallOrder` with a `Topic` (`CoreGone`, `ManDown`, `Shooting`, `Orders`) is the garrison's news other than contacts, at the same price and overheard the same way. The
   referee refuses what the caller cannot know: the core only if he has seen the stand empty or been told; a man down if he fell within 13 m or in his
   sight or was found; shooting if he heard some in the last two rounds; orders never. It makes no contact, but it wakes whom it reaches: alert, or wary for shooting.
-- The relief takes 7 rounds from the alarm.
+- The relief takes 5 rounds from the alarm.
 - What a witness is thought to know rests on the last reading of his mind: somebody last seen in a fight counts as searching at least, not unaware.
 - Whether a door between two rooms stands open is noticed within 15 m, any other door or window within 60.
 - Told and heard certainty stop at 70 and 60: nobody is startled by, or can shoot at, what he was only told.
