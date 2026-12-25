@@ -67,8 +67,6 @@ public partial class RaidScene : Node3D
         _seed = _again ?? _asked.Seed ?? (int)(Time.GetUnixTimeFromSystem() % 100000);
         _again = null;
         _plan = Outpost.Build();
-        // Two of the six nights walk the patrol into the squad in the first rounds, before a player has had a choice to make.
-        _roster = OutpostRoster.Build(_plan, new[] { 0, 2, 4, 5 }[(_seed % 4 + 4) % 4]);
         if (_asked.Way is { } way) _settings.Way = way;
         if (_asked.Difficulty is { } level) _settings.Difficulty = level;
         MakeBattle();
@@ -85,7 +83,7 @@ public partial class RaidScene : Node3D
         {
             if (!_settings.Change(id, value)) return;
             if (id == "windowed") Resize();
-            if (id == "difficulty" && !_started) _referee.Ready(Opponent());
+            if (id == "difficulty") MakeAgain();
             if (_built) ApplySettings();
             _settings.Save();
         };
@@ -106,7 +104,7 @@ public partial class RaidScene : Node3D
         GD.Print($"outpost built in {Time.GetTicksMsec() - began} ms");
         while (_referee.Busy) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
-        if (_madeFor != Way)
+        if (_madeFor != Wanted)
         {
             MakeBattle();
             while (_referee.Busy) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -126,7 +124,9 @@ public partial class RaidScene : Node3D
         if (_asked.HandTest) AddChild(new HandTest(_referee, _stage, _intent, _cast, _camera, _hud, _pictures, _asked.Shots));
     }
 
-    private HostileMind Opponent() => new(_seed, _settings.Difficulty switch { 0 => MindModel.Easy, 2 => MindModel.Hard, _ => MindModel.Normal });
+    private MindModel Model => _settings.Difficulty switch { 0 => MindModel.Easy, 2 => MindModel.Hard, _ => MindModel.Normal };
+
+    private HostileMind Opponent() => new(_seed, Model);
 
     /// <summary>The battle itself, wound on to a scenario's moment if one was asked for: a seed that never gets there is passed over for the next.</summary>
     private void MakeBattle()
@@ -134,7 +134,8 @@ public partial class RaidScene : Node3D
         var reached = _asked.Scenario is { } name ? Scenarios.Reached(name) : null;
         if (_asked.Scenario is not null && reached is null) GD.Print($"no scenario {_asked.Scenario}; there are: {Scenarios.Names}");
 
-        _madeFor = Way;
+        _madeFor = Wanted;
+        _roster = OutpostRoster.Build(_plan, _seed, Way, Model);
         for (var attempt = 0; ; attempt++)
         {
             _battle = new Battle(_plan, _roster, _seed, start: Way);
@@ -270,18 +271,25 @@ public partial class RaidScene : Node3D
     private string? Way => Papers.Starts(_plan).Contains(_settings.Way) ? _settings.Way : Papers.Starts(_plan).FirstOrDefault();
 
     private bool _moving;
-    private string? _madeFor;
+    private (string?, int) _madeFor;
 
-    /// <summary>Another way in was picked: the squad has to be somewhere else, so it is another battle.</summary>
-    private async void Move(string way)
+    /// <summary>What was chosen on the briefing: another way in or another garrison is another battle.</summary>
+    private (string?, int) Wanted => (Way, _settings.Difficulty);
+
+    private void Move(string way)
     {
-        if (way == _settings.Way) return;
         _settings.Way = way;
         _settings.Save();
+        MakeAgain();
+    }
+
+    /// <summary>Set the battle up afresh for what is chosen now, if that has changed.</summary>
+    private async void MakeAgain()
+    {
         if (!_built || _started || _moving) return;
 
         _moving = true;
-        while (_madeFor != Way)
+        while (_madeFor != Wanted)
         {
             while (_referee.Busy) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             if (!IsInstanceValid(this)) return;

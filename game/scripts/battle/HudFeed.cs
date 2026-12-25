@@ -344,6 +344,19 @@ public sealed class HudFeed
 
     private static float Fresh(Contact c) => Mathf.Clamp(1f - c.RoundsOld * 0.22f, 0.15f, 1f);
 
+    /// <summary>The nearest way out for whoever has the core, or for the squad while nobody has.</summary>
+    private string? Exit(MissionState m)
+    {
+        var who = _stage.OwnOf(m.Carrier) ?? _stage.OwnOf(_stage.Active ?? _stage.Viewer);
+        if (who is null || m.Exits.Count == 0) return null;
+        var from = At(who.Hex);
+        Vector3 Of(Rules.Sites.Place x) => new((float)x.At.X, from.Y, (float)x.At.Z);
+        var exit = m.Exits.MinBy(x => from.DistanceTo(Of(x)))!;
+        return m.Core == CoreState.Carried
+            ? $"Nearest way out: {Bearings.Words(Bearings.From(from, Of(exit)))}, {from.DistanceTo(Of(exit)):0} m"
+            : $"Then out by any of the {(m.Exits.Count == 3 ? "three" : m.Exits.Count)} exits";
+    }
+
     private MissionView? Mission()
     {
         if (_stage.Mission is not { } m) return null;
@@ -356,7 +369,7 @@ public sealed class HudFeed
                 CoreState.Dropped => "Pick the core up again",
                 _ => "Take the data core from the command block",
             },
-            Next = m.Core == CoreState.Carried ? "By the way you came, or up the wash" : "Then out by the south-west or the north-west",
+            Next = Exit(m),
             AlarmRaised = m.AlarmRaised,
             ReliefIn = m.ReliefHere ? 0 : m.ReliefRound is { } r ? Math.Max(0, r - _stage.Round) : null,
         };
