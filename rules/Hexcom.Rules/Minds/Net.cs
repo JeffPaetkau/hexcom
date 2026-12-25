@@ -243,7 +243,7 @@ internal sealed class Net
         }
 
         // The alarm: the nearest who can get to a panel without going through them, if it has not gone already.
-        if (!view.Mission.AlarmRaised && live.Any(r => (r.Seen && r.Certainty >= 75) || r.Subject == -1 || people.Any(p => p.Alertness == Alertness.Combat)))
+        if (!view.Mission.AlarmRaised && !view.Mission.PowerCut && live.Any(r => (r.Seen && r.Certainty >= 75) || r.Subject == -1 || people.Any(p => p.Alertness == Alertness.Combat)))
         {
             var runner = (from s in left.Values
                           where s.Role is not Role.Watchman
@@ -320,6 +320,13 @@ internal sealed class Net
             for (var i = 0; i < mine.Count; i++)
             {
                 var (name, men) = mine[i];
+                if (i >= 2)
+                {
+                    // Two teams are enough for one place. The rest see to it that this is not a trick to draw everybody off.
+                    Watch(view, new List<(string, List<Soldier>)> { mine[i] }, fronts, evenPatrol: true);
+                    continue;
+                }
+
                 var wholeTeamFixes = i == 0 && directed && mine.Count > 1;
                 // Two men stay together, whichever they do.
                 var fixers = wholeTeamFixes || men.Count == 1 || _model.FlankShare <= 0 || (men.Count == 2 && (i == 0 || !directed))
@@ -471,14 +478,14 @@ internal sealed class Net
             .Cast<Hex?>().FirstOrDefault() ?? core;
 
     /// <summary>Nothing to chase: stand where it would matter, two to a door, looking out.</summary>
-    private void Watch(SideView view, List<(string Name, List<Soldier> Men)> teams, List<Front> fronts)
+    private void Watch(SideView view, List<(string Name, List<Soldier> Men)> teams, List<Front> fronts, bool evenPatrol = false)
     {
         var doors = GuardSpots();
         var used = _errands.Values.Where(e => e.Job == Job.Guard).Select(e => e.Where).ToList();
         foreach (var m in teams.SelectMany(t => t.Men))
         {
             // A patrol goes back to walking its beat: that is how the rest of the fence gets watched.
-            if (m.Role == Role.Patrolman) continue;
+            if (m.Role == Role.Patrolman && !evenPatrol) continue;
             var spot = doors.Where(d => used.All(u => _lay.Metres(u, d) > 2.5)).OrderBy(d => used.Count(u => _lay.Metres(u, d) < 9) * 25 + (_lay.Walk(m.Hex, d) ?? 999)).Cast<Hex?>().FirstOrDefault() ?? m.Hex;
             used.Add(spot);
             _errands[m.Id] = new Errand(Job.Guard, spot, Nearest(fronts, spot), null, $"watching the {_doorNames.GetValueOrDefault(spot, "way in")}");

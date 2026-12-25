@@ -77,6 +77,7 @@ public sealed class SquadBot : IMind
         var fire = offer.Options.Where(o => o.Action == ReactionAction.Fire && o.Shot is not null).OrderByDescending(o => o.Shot!.ExpectedDamage - o.Cost * 0.03).FirstOrDefault();
         var hold = offer.Options.FirstOrDefault(o => o.Action == ReactionAction.Hold) ?? offer.Suggested;
         var about = view.ContactOn(offer.Subject);
+        if (offer.Kind == ReactionKind.Ambush && fire is not null) return fire;
         if (!_loud && about?.Mind.Noticed is null or < Rung.Searching && (fire?.Shot?.DownChance ?? 0) < 0.35) return hold;
         if (fire is not null && fire.Shot!.Chance >= 0.25) return fire;
         return offer.Suggested.Action == ReactionAction.Fire ? hold : offer.Suggested;
@@ -107,7 +108,8 @@ public sealed class SquadBot : IMind
         var mission = view.Mission;
 
         // Hands on the thing we came for.
-        if (mission.Core is CoreState.InPlace or CoreState.Dropped && Can(view, new UseOrder())) return (new UseOrder(), "takes the core");
+        var take = new UseOrder(mission.Core == CoreState.InPlace ? view.Field.Site.Places.FirstOrDefault(p => p.Kind == PlaceKind.Objective)?.Id : null);
+        if (mission.Core is CoreState.InPlace or CoreState.Dropped && mission.CoreAt is { } lies && _lay!.Metres(lies, me.Hex) < 2.5 && Can(view, take)) return (take, "takes the core");
         if (Can(view, new LeaveOrder()) && (me.CarriesCore || mission.Core == CoreState.Out || (mission.Core == CoreState.Carried && Reach(mission) is { } c0 && _lay!.Metres(c0, me.Hex) < 6)))
             return (new LeaveOrder(), "gets out");
 
