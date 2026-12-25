@@ -193,7 +193,7 @@ public partial class RaidScene : Node3D
         {
             if (_survey.Active is { } me) _eye.LookAtBoth(_footing.At(me.Hex), target.Feet, true);
         };
-        _feed = new HudFeed(_stage, _intent, _survey, _cast, field, _marks, _hud, _footing);
+        _feed = new HudFeed(_stage, _intent, _survey, _cast, field, _marks, _hud, _footing) { Lap = Lap };
 
         if (_asked.Auto) _bot = new AutoPlayer(new SquadBot(_seed), _referee, _intent, _footing) { Patience = _asked.Headless ? 0 : 0.6 / _settings.Speed * 2 };
 
@@ -377,24 +377,52 @@ public partial class RaidScene : Node3D
     private HudPhase PhaseNow()
         => _intent.Offer is not null ? HudPhase.Reaction : _intent.Open ? HudPhase.Orders : _stage.Active is not null ? HudPhase.Busy : HudPhase.Others;
 
+    private double _spent, _bots;
+    private string _laps = "", _lapsBefore = "";
+    private ulong _lap;
+
+    /// <summary>Notes a part of the frame that took long, for <c>--measure</c>.</summary>
+    internal void Lap(string part)
+    {
+        if (!_asked.Measure) return;
+        var now = Time.GetTicksUsec();
+        if (now - _lap > 4000) _laps += $" {part} {(now - _lap) / 1000}";
+        _lap = now;
+    }
+
     public override void _Process(double delta)
     {
+        var began = Time.GetTicksUsec();
+        _laps = "";
+        _lap = began;
         _playback.Hurrying = !_asked.Unattended && (Input.IsKeyPressed(Key.Space) && !_intent.Open && _intent.Offer is null && Time.GetTicksMsec() - _askedAt > 500);
         _playback.Paused = _menu || !_started;
         _eye.Jolt(_effects.Shake);
 
         if (_started && !_menu && !_over) Carry(delta);
+        Lap("carry");
         if (_started) _feed.Refresh(PhaseNow());
+        Lap("feed");
 
         // The prompt has to be up before it is known how much of the screen it leaves.
         if (_reframe > 0 && --_reframe == 0 && _intent.Offer is { } offer && _cast.Of(offer.Reactor) is { } reactor && _cast.Of(offer.Subject) is { } subject)
             _eye.LookWithin(_hud.FreeArea, subject.Chest, reactor.Chest);
 
+        Lap("frame");
         Uncover();
+        Lap("uncover");
         Listen();
+        Lap("listen");
         if (_asked.Unattended && !_asked.HandTest && !_asked.Headless && _intent.CursorAt is { } at) _hud.PointAt(_camera.Lens.UnprojectPosition(at));
+        Lap("point");
         KeepPace(delta);
+        Lap("pace");
         Measure(delta);
+        Lap("measure");
+        _spent = (Time.GetTicksUsec() - began) / 1000.0;
+        _bots = _bot?.Thought ?? 0;
+        _lapsBefore = _laps;
+        Lap("rest");
         _pictures.Tick(this, delta, Note(), () => GetTree().Quit());
     }
 
@@ -541,18 +569,32 @@ public partial class RaidScene : Node3D
         _sound.SetMood(mood);
     }
 
+    private double _paused, _length;
+
+    /// <summary>Kept until the end: writing a line out takes longer than a frame, and would be measured itself.</summary>
+    private readonly List<string> _measures = new();
+
+    public override void _ExitTree()
+    {
+        foreach (var line in _measures) GD.Print(line);
+    }
+
     private void Measure(double delta)
     {
         if (!_asked.Measure) return;
         _frames++;
-        _worst = Math.Max(_worst, delta);
-        if (delta > 0.045) GD.Print($"hitch {delta * 1000:0} ms after {_playback.LastPlayed}; {Note()}; script {Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:0} ms, pipelines {Performance.GetMonitor(Performance.Monitor.PipelineCompilationsDraw)}");
+        if (_bots < 20) _worst = Math.Max(_worst, delta);
+        var paused = GC.GetTotalPauseDuration().TotalMilliseconds;
+        if (delta > 0.045)
+            _measures.Add($"hitch {delta * 1000:0} ms after {_playback.LastPlayed}; {Note()}; the frame before: raid {_spent - _bots:0} ms ({_lapsBefore.Trim()}), bot {_bots:0} ms; collector {paused - _paused:0} ms, collections {GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)}, heap {GC.GetTotalMemory(false) / 1048576} MB, pipelines {Performance.GetMonitor(Performance.Monitor.PipelineCompilationsDraw)}");
+        _paused = paused;
         if ((_measured += delta) < 2) return;
         var viewport = GetViewport().GetViewportRid();
-        GD.Print($"fps {_frames / _measured:0.0} at {_sharpness:0.00} worst {_worst * 1000:0.0} ms; gpu {RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport):0.0} ms cpu {RenderingServer.ViewportGetMeasuredRenderTimeCpu(viewport):0.0} ms; "
+        _measures.Add($"fps {_frames / _measured:0.0} at {_sharpness:0.00} worst but for the bot {_worst * 1000:0.0} ms; gpu {RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport):0.0} ms cpu {RenderingServer.ViewportGetMeasuredRenderTimeCpu(viewport):0.0} ms; "
             + $"draws {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)}; slowest answer {_survey.SlowestWas} {_survey.Slowest:0.0} ms; {Note()}");
         _measured = _worst = 0;
         _frames = 0;
+        if ((_length += 2) >= 40) GetTree().Quit();
     }
 
     public override void _UnhandledInput(InputEvent @event)

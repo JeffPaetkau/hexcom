@@ -59,14 +59,20 @@ public sealed class HudFeed
     public HudState State { get; private set; } = new();
 
     /// <summary>Show how things stand, if anything has changed since last time.</summary>
+    /// <summary>Told as each part of the work is done, to find what is slow.</summary>
+    public Action<string>? Lap { get; set; }
+
     public void Refresh(HudPhase phase, bool force = false)
     {
         var now = (_stage.Version, _intent.Version, _intent.Open, phase);
         if (now == _shown && !force) return;
         _shown = now;
         State = Build(phase);
+        Lap?.Invoke("feed:build");
         _hud.Show(State);
+        Lap?.Invoke("feed:show");
         Ground();
+        Lap?.Invoke("feed:ground");
     }
 
     // ---- the interface ----

@@ -33,7 +33,17 @@ public sealed class AutoPlayer
 
     public int Orders { get; private set; }
 
+    /// <summary>How long the last frame waited for the bot to think, milliseconds: no player costs that.</summary>
+    public double Thought { get; private set; }
+
     public void Drive(double delta)
+    {
+        var began = Time.GetTicksUsec();
+        Play(delta);
+        Thought = (Time.GetTicksUsec() - began) / 1000.0;
+    }
+
+    private void Play(double delta)
     {
         if (_intent.Offer is { } offer)
         {
