@@ -20,6 +20,7 @@ public sealed class Stage
     private readonly Dictionary<int, OwnState> _own = new();
     private readonly List<HeardNoise> _noises = new();
     private readonly HashSet<int> _fallen = new();
+    private readonly Dictionary<int, int> _left = new();
     private int _nextNoise;
 
     public Snapshot? Last { get; private set; }
@@ -47,6 +48,9 @@ public sealed class Stage
     public bool Fighting => Round - _lastShot <= 1;
 
     private int _lastShot = -10;
+
+    /// <summary>What an opponent has left, if we saw him hit.</summary>
+    public int? LeftOf(int subject) => _left.TryGetValue(subject, out var left) ? left : null;
 
     /// <summary>Goes up whenever anything here changed, so the feed knows to look again.</summary>
     public int Version { get; private set; }
@@ -88,7 +92,8 @@ public sealed class Stage
 
     /// <summary>Whether a noise comes from somebody already in view, so that it says nothing new.</summary>
     public bool Explained(NoiseHeard n)
-        => _contacts.Values.Any(c => c.InView && c.Rung >= Rung.Alerted && c.Place.DistanceTo(n.Place) <= n.Blur + 2);
+        => _contacts.Values.Any(c => c.InView && c.Rung >= Rung.Alerted && c.Place.DistanceTo(n.Place) <= n.Blur + 2)
+            || _own.Values.Any(o => o.InPlay && o.Hex.DistanceTo(n.Place) <= n.Blur + 1);
 
     /// <summary>Take in what an event changes. The picture of it is the playback's business.</summary>
     public void Apply(BattleEvent e)
@@ -127,6 +132,9 @@ public sealed class Stage
                 break;
             case Hurt h when _own.TryGetValue(h.Soldier, out var hurt):
                 _own[h.Soldier] = hurt with { Hp = h.HitPointsLeft, Down = h.HitPointsLeft <= 0 };
+                break;
+            case Hurt h:
+                _left[h.Soldier] = h.HitPointsLeft;
                 break;
             case WentDown d:
                 if (_own.TryGetValue(d.Soldier, out var lost)) _own[d.Soldier] = lost with { Hp = 0, Down = true };

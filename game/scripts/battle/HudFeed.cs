@@ -172,6 +172,7 @@ public sealed class HudFeed
             Knowledge = mind is not null ? Knowledge.Mind : c.Mind.Activity is not null ? Knowledge.Doing : c.Mind.Role is not null ? Knowledge.Hostile : Knowledge.Shape,
             Name = c.Mind.Role is { } role ? Words.Of(role) : "Hostile", Doing = c.Mind.Activity is { } a ? Words.Of(a) : null, Mind = mind,
             Sureness = mind switch { Mind.Suspicious => 0.35f, Mind.Searching => 0.6f, Mind.Alerted => 0.85f, Mind.KnowsWhere => 1f, _ => 0f },
+            Health = _stage.LeftOf(c.Subject) is { } left ? Mathf.Clamp((float)left / Ordinary, 0.05f, 1f) : null,
             Noticed = c.Mind.ThinksOf is { } who ? Id(who) : null,
             SeenByActive = _cast.Of(c.Subject)?.Showing != Showing.Outline,
         };
@@ -252,9 +253,16 @@ public sealed class HudFeed
             Id = Id(id), Name = contact.Mind.Role is { } role ? Words.Of(role) : "Hostile", Mode = mode.Rounds > 1 ? "Burst" : $"{mode.Name} shot",
             Cost = plan.Cost, Chance = (float)(shot?.Chance ?? 0), Reasons = reasons.Take(6).ToList(),
             DamageMin = (int)Math.Round(w.Damage * (1 - w.Spread)), DamageMax = (int)Math.Round(w.Damage * (1 + w.Spread)),
+            HitsToDrop = Hits(w.Damage * (1 + w.Spread), id), HitsToDropAtWorst = Hits(w.Damage * (1 - w.Spread), id),
+            Hp = _stage.LeftOf(id), HpMax = _stage.LeftOf(id) is null ? null : Ordinary,
             GivesAway = gives, Refusal = plan.Refusal, Index = targets.ToList().IndexOf(id) + 1, Count = targets.Count,
         };
     }
+
+    /// <summary>The hit points of an ordinary man, which is what a stranger is taken for.</summary>
+    private const int Ordinary = 28;
+
+    private int Hits(double damage, int id) => Math.Max(1, (int)Math.Ceiling((_stage.LeftOf(id) ?? Ordinary) / damage));
 
     private HexView? HoverOf(OrderPlan? move)
     {
@@ -305,7 +313,7 @@ public sealed class HudFeed
                 Label = kind switch { MarkerKind.LastSeen => c.Mind.Role is { } role ? Words.Of(role) : "Hostile", MarkerKind.Sound => "Heard", _ => "Movement" },
             });
         }
-        foreach (var n in _stage.Noises)
+        foreach (var n in _stage.Noises.Where(n => !list.Any(m => At(n.Place).DistanceTo(m.At) < 4f)))
             list.Add(new MarkerView
             {
                 Id = $"noise-{n.Key}", Kind = MarkerKind.Sound, At = At(n.Place), Radius = (float)n.Blur, Label = Words.Label(n.Noise), Age = _stage.Round - n.Round,

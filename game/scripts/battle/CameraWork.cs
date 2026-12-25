@@ -30,6 +30,9 @@ public sealed class CameraWork
     /// <summary>Go and look at a place unless it is comfortably on the screen already.</summary>
     public void Look(Vector3 at) => Show(Roomy, at);
 
+    /// <summary>One of ours is up: get him well on to the screen.</summary>
+    public void Greet(Vector3 at) => Show(new Rect2(0.2f, 0.22f, 0.6f, 0.5f), at);
+
     /// <summary>The same, but only when he is all but off it: for one of ours on the move.</summary>
     public void Keep(Vector3 at) => Show(new Rect2(0.04f, 0.12f, 0.92f, 0.74f), at);
 

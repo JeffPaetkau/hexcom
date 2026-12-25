@@ -53,7 +53,7 @@ public sealed partial class Playback
         switch (e)
         {
             case TurnBegan t when _stage.OwnOf(t.Soldier) is { } own:
-                _eye.Look(At(own.Hex));
+                _eye.Greet(At(own.Hex));
                 return false;
             case Stepped s when _stage.IsOurs(s.Soldier):
                 _eye.Keep(s.ToSpot.ToVector());
@@ -62,10 +62,12 @@ public sealed partial class Playback
                 _eye.Look(s.FromSpot.ToVector());
                 break;
             case ShotFired { Round: <= 1 } s:
-                _eye.LookAtBoth(s.Muzzle.ToVector(), s.End.ToVector());
+                // Where a miss ends up is no place to look.
+                var from = Drawn(s.Shooter)?.Feet ?? s.Muzzle.ToVector();
+                _eye.LookAtBoth(from, Drawn(s.Aimed)?.Feet ?? (s.Struck == Struck.Nothing ? from : s.End.ToVector()));
                 break;
             case ShotGlimpsed s:
-                _eye.Look(s.End.ToVector());
+                _eye.Look(s.Struck == Struck.Nothing ? s.From.ToVector() : s.End.ToVector());
                 break;
             case GrenadeThrown g:
                 _eye.LookAtBoth(g.To.ToVector(), g.From.ToVector());
