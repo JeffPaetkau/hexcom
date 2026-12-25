@@ -51,9 +51,10 @@ public sealed partial class Field
     /// </summary>
     /// <param name="closed">Hexes that cannot be entered: opponents known to be there.</param>
     /// <param name="taken">Hexes that can be passed through and not stopped in: friends.</param>
-    internal Ways Explore(Hex from, double budget, Walker walker, Func<Hex, bool> closed, Func<Hex, bool> taken)
+    internal Ways Explore(Hex from, double budget, Walker walker, IReadOnlyCollection<Hex> closed, IReadOnlyCollection<Hex> taken)
     {
         var ways = new Ways(this, from, walker);
+        var bodies = closed.Select(Stand).ToArray();
         var frontier = new PriorityQueue<Hex, double>();
         ways.Put(from, 0, from, default);
         frontier.Enqueue(from, 0);
@@ -70,7 +71,7 @@ public sealed partial class Field
                 var total = soFar + step;
                 if (Math.Round(total, MidpointRounding.AwayFromZero) > budget) continue;
                 if (ways.PriceOf(link.To) <= total + 1e-9) continue;
-                if (closed(link.To)) continue;
+                if (closed.Contains(link.To) || Brushes(Stand(here), Stand(link.To), bodies)) continue;
 
                 // Between two soldiers standing shoulder to shoulder there is no way through.
                 if (link.Diagonal && Full(link.SqueezeA) && Full(link.SqueezeB)) continue;
@@ -81,11 +82,19 @@ public sealed partial class Field
         }
 
         foreach (var hex in ways.Hexes.ToList())
-            if (hex != from && taken(hex)) ways.Bar(hex);
+            if (hex != from && taken.Contains(hex)) ways.Bar(hex);
 
         return ways;
 
-        bool Full(Hex hex) => closed(hex) || taken(hex);
+        bool Full(Hex hex) => closed.Contains(hex) || taken.Contains(hex);
+    }
+
+    /// <summary>Whether a step would shoulder past one of some bodies: in a passage one man wide nobody slips by.</summary>
+    internal static bool Brushes(Spot a, Spot b, params Spot[] bodies)
+    {
+        foreach (var body in bodies)
+            if (Math.Abs(body.Y - b.Y) < 1.5 && Plan.DistanceTo(a.Plan, b.Plan, body.Plan) < 0.6) return true;
+        return false;
     }
 
     private static double? PriceOf(Link link, Walker walker)

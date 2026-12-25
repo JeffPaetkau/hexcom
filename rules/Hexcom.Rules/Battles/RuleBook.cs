@@ -183,7 +183,7 @@ public sealed record NoiseRules
     public double Glass { get; init; } = 30;
     public double Blast { get; init; } = 400;
 
-    /// <summary>What a footfall beside him is worth; it falls to nothing at the edge of hearing.</summary>
+    /// <summary>What each metre walked beside him is worth; it falls to nothing at the edge of hearing.</summary>
     public double FootfallGain { get; init; } = 20;
 
     /// <summary>What a door, a voice or a magazine is worth beside him.</summary>
@@ -242,7 +242,7 @@ public sealed record ShootingRules
     public double Moving { get; init; } = 0.85;
 
     public double Least { get; init; } = 0.02;
-    public double Most { get; init; } = 0.97;
+    public double Most { get; init; } = 0.95;
 
     /// <summary>Within this distance, in the open, nobody misses.</summary>
     public double Adjacent { get; init; } = 1.8;

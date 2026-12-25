@@ -96,7 +96,7 @@ public sealed partial class Battle
     {
         var s = run.Subject;
         var began = run.Began + from.Tick;
-        if (Standing(to.Hex) is { } someone && someone != s && (someone.Side != s.Side || run.At + 2 >= run.Steps.Count))
+        if ((Standing(to.Hex) ?? Opponents(s).FirstOrDefault(o => Field.Brushes(from.Spot, to.Spot, Field.Stand(o.Hex)))) is { } someone && someone != s && (someone.Side != s.Side || run.At + 2 >= run.Steps.Count))
         {
             // Round a corner and into somebody. He stops short, gets back what he did not spend, and they both know it.
             run.Stopped = true;
@@ -118,7 +118,8 @@ public sealed partial class Battle
 
         s.Hex = to.Hex;
         s.Facing = to.Facing;
-        s.Record.MetresMoved++;
+        var metres = from.Hex.Point().DistanceTo(to.Hex.Point());
+        s.Record.MetresMoved += metres;
         run.At++;
 
         Watch(s, to.Tick - from.Tick, moving: true);
@@ -127,7 +128,7 @@ public sealed partial class Battle
             s.Side.Flag() | (before || after ? s.Side.Other().Flag() : Sides.None), began);
 
         var carries = (s.Stance == Stance.Standing ? Rules.Noise.Walk : Rules.Noise.CrouchedWalk) * s.Stats.Loudness;
-        Sound(s, s.Hex, NoiseKind.Footsteps, carries, Rules.Noise.FootfallGain);
+        Sound(s, s.Hex, NoiseKind.Footsteps, carries, Rules.Noise.FootfallGain * metres);
         return true;
     }
 
@@ -264,7 +265,7 @@ public sealed partial class Battle
     {
         var lands = start + cost;
         var hex = run.HexAt(lands);
-        var moving = run.Steps.Count > 0 && lands < run.Steps[^1].Tick;
+        var moving = run.Steps.Count > 0 && lands <= run.Steps[^1].Tick;
         var shot = Shot(reactor, reactor.Hex, reactor.Stance, run.Subject, hex, run.Subject.Stance, mode, aim, moving);
         if (shot.Chance < 0.03) return null;
 
@@ -367,7 +368,7 @@ public sealed partial class Battle
                     ReactionKind.Ambush => Rules.Reactions.Ambush,
                     _ => 1,
                 };
-                Shoot(who, run.Subject, option.Shot!.Mode, Clock, aim, run.Walking);
+                Shoot(who, run.Subject, option.Shot!.Mode, Clock, aim, moving: run.Steps.Count > 0 && option.Lands <= run.Steps[^1].Tick);
                 break;
 
             case ReactionAction.Turn:

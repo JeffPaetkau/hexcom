@@ -1,0 +1,284 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Hexcom.Rules.Battles;
+using Hexcom.Rules.Grounds;
+using Hexcom.Rules.Sites;
+using Xunit.Abstractions;
+
+namespace Hexcom.Rules.Tests;
+
+public class CombatTests
+{
+    private readonly ITestOutputHelper _out;
+
+    public CombatTests(ITestOutputHelper output) => _out = output;
+
+    /// <summary>Let everybody end his turn, holding every reaction, until it is somebody's turn again.</summary>
+    private static void Until(Battle battle, int soldier)
+    {
+        do
+        {
+            battle.AnswerSuggested();
+            battle.Commit(new EndTurnOrder());
+            Assert.True(battle.Round < 50);
+        }
+        while (battle.Active!.Id != soldier);
+    }
+
+    private static Battle Seen(double metres, Firearm? weapon = null, Alertness theirs = Alertness.Relaxed, double theyFace = 270, int seed = 1, params Wall[] walls)
+    {
+        var battle = Rosters.Duel(metres, theirs, theyFace, seed, weapon, null, walls);
+        Until(battle, 0);
+        return battle;
+    }
+
+    [Fact]
+    public void The_chance_falls_with_distance_and_with_what_is_hidden_and_rises_with_time_taken()
+    {
+        foreach (var weapon in new[] { Armoury.Carbine, Armoury.Smg, Armoury.AutoRifle, Armoury.LongRifle, Armoury.GuardRifle, Armoury.GuardBeam })
+        {
+            _out.WriteLine(weapon.Name);
+            foreach (var mode in weapon.Modes)
+            {
+                var row = new List<double>();
+                foreach (var metres in new[] { 2.0, 5, 10, 20, 30, 40, 60, 80 })
+                    row.Add(Seen(5).HitChance(weapon, metres, 1, mode, 10, Stance.Standing, 1, false));
+                _out.WriteLine($"   {mode.Name,-9}{string.Join(" ", row.Select(c => $"{c,5:P0}"))}");
+                for (var i = 4; i < row.Count; i++) Assert.True(row[i] <= row[i - 1] + 1e-9);
+            }
+        }
+
+        var low = new Wall("w", new Point(18.5, -5), new Point(18.5, 5), 1.05);
+        double open = Seen(20).Plan(new FireOrder(1)).Shot!.Chance, behind = Seen(20, walls: low).Plan(new FireOrder(1)).Shot!.Chance;
+        Assert.True(behind < open - 0.1, $"{behind} against {open}");
+        Assert.True(Seen(20).Plan(new FireOrder(1, "Aimed")).Shot!.Chance > open);
+        Assert.True(Seen(20).Plan(new FireOrder(1, "Snap")).Shot!.Chance < open);
+    }
+
+    [Fact]
+    public void Beside_a_man_in_the_open_nobody_misses()
+        => Assert.Equal(1, Seen(1.7, theyFace: 90).Plan(new FireOrder(1, "Snap")).Shot!.Chance);
+
+    [Fact]
+    public void About_two_hits_put_a_man_down()
+    {
+        foreach (var weapon in new[] { Armoury.Carbine, Armoury.AutoRifle, Armoury.LongRifle, Armoury.GuardRifle, Armoury.GuardBeam, Armoury.Smg })
+            Assert.InRange(30.0 / weapon.Damage, 1.3, 2.6);
+    }
+
+    [Fact]
+    public void The_dice_agree_with_the_forecast()
+    {
+        int hits = 0, shots = 0;
+        var forecast = 0.0;
+        for (var seed = 0; seed < 300; seed++)
+        {
+            var battle = Seen(25, seed: seed);
+            var plan = battle.Commit(new FireOrder(1));
+            forecast += plan.Shot!.Chance;
+            shots++;
+            hits += battle.Log.OfType<ShotFired>().First().StruckSoldier == 1 ? 1 : 0;
+        }
+
+        _out.WriteLine($"{hits} of {shots}, forecast {forecast:F0}");
+        Assert.InRange(hits / (double)shots, forecast / shots - 0.08, forecast / shots + 0.08);
+    }
+
+    [Fact]
+    public void A_miss_lands_somewhere_and_says_what_it_struck()
+    {
+        var wall = new Wall("backstop", new Point(35, -20), new Point(35, 20), 4);
+        var struck = new List<Struck>();
+        for (var seed = 0; seed < 60; seed++)
+        {
+            var battle = Seen(30, seed: seed, walls: wall);
+            battle.Commit(new FireOrder(1, "Snap"));
+            struck.AddRange(battle.Log.OfType<ShotFired>().Where(s => s.StruckSoldier is null).Select(s => s.Struck));
+        }
+
+        _out.WriteLine(string.Join(" ", struck.GroupBy(s => s).Select(g => $"{g.Key} {g.Count()}")));
+        Assert.True(struck.Count(s => s == Struck.Wall) > 5);
+        Assert.DoesNotContain(Struck.Soldier, struck);
+    }
+
+    [Fact]
+    public void The_first_round_through_a_window_only_breaks_it()
+    {
+        var pane = new Wall("pane", new Point(10, -5), new Point(10, 5), 3, Matter.Glass, 0.08);
+        var battle = Seen(20, Armoury.AutoRifle, walls: pane);
+        var plan = battle.Plan(new FireOrder(1));
+        Assert.True(plan.Shot!.BreaksGlass);
+        battle.Commit(plan.Order);
+        battle.AnswerSuggested();
+        Assert.Contains(battle.Log, e => e is GlassBroken { WallId: "pane" });
+        Assert.Equal(30, battle.Everyone[1].HitPoints);
+        Assert.False(battle.Plan(new FireOrder(1)).Shot!.BreaksGlass);
+    }
+
+    [Fact]
+    public void A_magazine_empties_and_a_cell_heats_until_they_are_seen_to()
+    {
+        var battle = Seen(60, Armoury.LongRifle);
+        var me = battle.Everyone[0];
+        while (battle.Plan(new FireOrder(1)).Refusal != "Magazine empty")
+        {
+            Assert.True(battle.Round < 50);
+            if (battle.Plan(new FireOrder(1)).Allowed) battle.Commit(new FireOrder(1));
+            else battle.Commit(new EndTurnOrder());
+            battle.AnswerSuggested();
+            if (!battle.Everyone[1].InPlay || battle.Round > 12) return;
+        }
+
+        Assert.Equal(0, me.Loaded);
+        battle.Commit(new ReadyWeaponOrder());
+        Assert.Equal(6, me.Loaded);
+    }
+
+    // ---- acting out of turn ----
+
+    [Fact]
+    public void A_man_on_overwatch_catches_a_runner_in_the_open_during_his_move()
+    {
+        // The hostile goes first and holds the lane; ours runs across it.
+        var battle = new Battle(Plans.Empty(40), new[]
+        {
+            Rosters.Ours(new(0, -8), initiative: 1), Rosters.Theirs(new(20, 0), 270, alertness: Alertness.Combat, initiative: 20),
+        }, 2);
+        Assert.Equal(1, battle.Active!.Id);
+        Assert.True(battle.Commit(new OverwatchOrder(270, 60)).Allowed);
+        battle.Commit(new MoveOrder(battle.Field.Nearest(new(0, 9))!.Value));
+
+        Assert.Equal(Phase.Reaction, battle.Phase);
+        var offer = Assert.Single(battle.Window!.Offers);
+        Assert.Equal(ReactionKind.Overwatch, offer.Kind);
+        Assert.Contains(offer.Options, o => o.Action == ReactionAction.Hold);
+        Assert.NotEmpty(offer.Stretches);
+
+        var shot = offer.Options.First(o => o.Shot?.Mode.Name == "Snap");
+        battle.Answer(1, shot);
+        var fired = battle.Log.OfType<ShotFired>().First();
+        var steps = battle.Log.OfType<Stepped>().ToList();
+        Assert.Contains(steps, s => s.At >= fired.At);
+        Assert.Equal(70 - 3 - shot.Cost, battle.Everyone[1].Bank + 0, 4.0);
+    }
+
+    [Fact]
+    public void A_slow_shot_lands_after_the_runner_has_reached_cover_and_the_offer_says_so()
+    {
+        var wall = new Wall("w", new Point(3, 1), new Point(3, 20), 3);
+        var battle = new Battle(Plans.Empty(40, wall), new[]
+        {
+            Rosters.Ours(new(0, -6), initiative: 1), Rosters.Theirs(new(20, 0), 270, alertness: Alertness.Combat, initiative: 20),
+        }, 2);
+        battle.Commit(new OverwatchOrder(270, 60));
+        battle.Commit(new MoveOrder(battle.Field.Nearest(new(0, 8))!.Value));
+        var offer = battle.Window!.Offers[0];
+        Assert.Contains(offer.Options, o => o.Shot?.Mode.Name == "Snap" && o.Shot.Chance > 0.3);
+        Assert.DoesNotContain(offer.Options, o => o.Shot?.Mode.Name == "Aimed" && o.Shot.Chance > 0.3);
+    }
+
+    [Fact]
+    public void Somebody_surprised_has_half_his_bank_and_a_beat_to_lose()
+    {
+        // Ours has banked; a hostile comes round the corner in front of him.
+        var wall = new Wall("w", new Point(10, 1), new Point(10, 30), 3);
+        var battle = new Battle(Plans.Empty(40, wall), new[] { Rosters.Ours(new(0, 0), 90), Rosters.Theirs(new(15, 8), 0) }, 5);
+        Until(battle, 1);
+        battle.Commit(new MoveOrder(battle.Field.Nearest(new(15, -5))!.Value));
+
+        Assert.Equal(Phase.Reaction, battle.Phase);
+        Assert.Equal(Side.Player, battle.Window!.Asked);
+        var offer = Assert.Single(battle.Window.Offers);
+        Assert.Equal(ReactionKind.Surprise, offer.Kind);
+        Assert.Equal(35, offer.Purse);
+        Assert.All(offer.Options.Where(o => o.Action != ReactionAction.Hold), o => Assert.Equal(battle.Window.Tick + 5, o.Starts));
+
+        // He is not known of, so the suggestion is to let the man walk by.
+        Assert.Equal(ReactionAction.Hold, offer.Suggested.Action);
+        battle.AnswerSuggested();
+        Assert.Equal(Phase.Order, battle.Phase);
+        Assert.Contains(battle.Log, e => e is MoveEnded { Soldier: 1 });
+    }
+
+    [Fact]
+    public void A_man_with_nothing_banked_is_not_asked()
+    {
+        var battle = new Battle(Plans.Empty(40), new[] { Rosters.Ours(new(0, 0), 90, alertness: Alertness.Relaxed), Rosters.Theirs(new(15, 8), 0) }, 5);
+        for (var bearing = 180; battle.Active!.Ap > 14; bearing = 180 - bearing) battle.Commit(new TurnOrder(bearing));
+        battle.Commit(new EndTurnOrder());
+        battle.Commit(new MoveOrder(battle.Field.Nearest(new(8, 0))!.Value));
+        Assert.Equal(Phase.Order, battle.Phase);
+    }
+
+    [Fact]
+    public void An_ambush_fires_together_before_the_prey_can_answer()
+    {
+        var battle = new Battle(Plans.Empty(40), new[]
+        {
+            Rosters.Ours(new(0, 0), 90, initiative: 40), Rosters.Ours(new(0, 6), 90, initiative: 30), Rosters.Ours(new(0, -6), 90, initiative: 20), Rosters.Theirs(new(18, 0), 90),
+        }, 4);
+        battle.Commit(new TurnOrder(91));
+        battle.Commit(new EndTurnOrder());
+        while (battle.Active!.Side == Side.Player) Assert.True(battle.Commit(new ArmAmbushOrder(90)).Allowed);
+        while (battle.Active!.Id != 0)
+        {
+            battle.Commit(new EndTurnOrder());
+            Assert.True(battle.Round < 4);
+        }
+
+        var spring = battle.Commit(new SpringAmbushOrder(3));
+        Assert.True(spring.Allowed, spring.Refusal);
+        Assert.Equal(2, battle.Window!.Offers.Count);
+        Assert.All(battle.Window.Offers, o => Assert.Equal(ReactionKind.Ambush, o.Kind));
+        battle.AnswerSuggested();
+        Assert.Equal(2, battle.Log.OfType<ShotFired>().Select(s => s.Shooter).Distinct().Count());
+        Assert.DoesNotContain(battle.Log.OfType<Reacted>(), r => r.Soldier == 3);
+    }
+
+    [Fact]
+    public void Nothing_else_can_be_ordered_while_an_answer_is_waited_for()
+    {
+        var battle = new Battle(Plans.Empty(40), new[]
+        {
+            Rosters.Ours(new(0, -8), initiative: 1), Rosters.Theirs(new(20, 0), 270, alertness: Alertness.Combat, initiative: 20),
+        }, 2);
+        battle.Commit(new OverwatchOrder(270, 60));
+        battle.Commit(new MoveOrder(battle.Field.Nearest(new(0, 9))!.Value));
+        Assert.False(battle.Commit(new EndTurnOrder()).Allowed);
+        Assert.Throws<ArgumentException>(() => battle.Answer(0, battle.Window!.Offers[0].Suggested));
+    }
+
+    [Fact]
+    public void A_grenade_hurts_those_in_the_open_and_not_those_behind_a_wall()
+    {
+        var wall = new Wall("w", new Point(16.4, -3), new Point(16.4, 3), 3);
+        var battle = new Battle(Plans.Empty(40, wall), new[]
+        {
+            Rosters.Ours(new(0, 0), 90), Rosters.Theirs(new(15, 1.5), 90, name: "Open"), Rosters.Theirs(new(17.6, 0), 90, name: "Behind"),
+        }, 4);
+        battle.Commit(new TurnOrder(91));
+        var toss = battle.Commit(new ThrowOrder(battle.Field.Nearest(new(15, 0))!.Value));
+        Assert.True(toss.Allowed, toss.Refusal);
+        battle.AnswerSuggested();
+        Assert.True(battle.Everyone[1].HitPoints < 20);
+        Assert.Equal(30, battle.Everyone[2].HitPoints);
+        Assert.Equal(0, battle.Everyone[0].Grenades);
+    }
+
+    [Fact]
+    public void Walking_into_somebody_unseen_stops_the_move_and_introduces_them()
+    {
+        // A passage one man wide, and somebody half asleep going down it.
+        var walls = new[] { new Wall("n", new Point(2, -0.75), new Point(12, -0.75), 3), new Wall("s", new Point(2, 0.75), new Point(12, 0.75), 3) };
+        var battle = new Battle(Plans.Empty(40, walls), new[]
+        {
+            Rosters.Ours(new(0, 0), 90, alertness: Alertness.Relaxed) with { Stats = new SoldierStats { Initiative = 20, Perception = 1 } }, Rosters.Theirs(new(8, 0), 90),
+        }, 4);
+        var plan = battle.Commit(new MoveOrder(battle.Field.Nearest(new(11, 0))!.Value));
+        Assert.True(plan.Allowed);
+        battle.AnswerSuggested();
+        Assert.True(battle.Everyone.Select(s => s.Hex).Distinct().Count() == 2);
+        Assert.True(battle.View(Side.Player).ContactOn(1) is { InView: true });
+    }
+}

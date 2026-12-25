@@ -64,7 +64,7 @@ public sealed partial class Battle
 
             case DoorOrder door:
                 if (Site.Doors.All(d => d.Id != door.DoorId)) return No(order, "No such door");
-                if (Field.ToDoor(door.DoorId, Field.Stand(s.Hex).Plan) > 1.2) return No(order, "Too far away");
+                if (Field.ToDoor(door.DoorId, Field.Stand(s.Hex).Plan) > Rules.Mission.Reach) return No(order, "Too far away");
                 var kick = Field.IsLocked(door.DoorId) && s.Side == Side.Player;
                 return Yes(order, costs.Handle(kick ? prices.KickDoor : prices.Door), Hearers(s, s.Hex, kick ? Rules.Noise.Kick : Rules.Noise.Door), kick ? "Locked: he will kick it in" : null);
 
@@ -136,7 +136,7 @@ public sealed partial class Battle
         var taken = Friends(s).Select(f => f.Hex).ToHashSet();
         var rate = s.Stats.Costs.Movement * (gait == Gait.Crouched ? Rules.Moving.Crouched : 1);
         var walker = new Walker(rate, s.Stats.Costs.Handle(Rules.Prices.Door), Keys: s.Side == Side.Hostile);
-        return _ways[key] = Field.Explore(s.Hex, budget - StanceCost(s, gait), walker, closed.Contains, taken.Contains);
+        return _ways[key] = Field.Explore(s.Hex, budget - StanceCost(s, gait), walker, closed, taken);
     }
 
     private OrderPlan PlanFire(Soldier s, FireOrder fire)
@@ -232,7 +232,7 @@ public sealed partial class Battle
             {
                 var hex = steps[i].Hex;
                 var metres = Metres(contact.Place, hex);
-                if (metres < reach) heard = Math.Max(heard, Math.Min(heard + Rules.Noise.FootfallGain * (1 - metres / reach), Rules.Noise.SmallCeiling));
+                if (metres < reach) heard = Math.Max(heard, Math.Min(heard + Rules.Noise.FootfallGain * steps[i - 1].Hex.Point().DistanceTo(hex.Point()) * (1 - metres / reach), Rules.Noise.SmallCeiling));
                 if (metres > n.FarthestMetres) continue;
 
                 var attention = contact.Heading is { } h && Bearing.Of(contact.Place, hex) is { } b ? n.Attention(Bearing.Apart(h, b)) : 0.5;

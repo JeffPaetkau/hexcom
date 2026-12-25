@@ -149,6 +149,7 @@ public sealed record Reacted(int Soldier, ReactionKind Kind, ReactionAction Acti
 
 public sealed record DoorMoved(string DoorId, bool Open, bool Forced, int? By) : BattleEvent;
 
+/// <summary>The siren goes. Which panel, and whose hand, only if the squad saw it done.</summary>
 public sealed record AlarmRaised(string? PanelId, int? By, int ReliefRound) : BattleEvent;
 
 public sealed record AlarmCut(string PanelId, int By) : BattleEvent;
