@@ -1,0 +1,139 @@
+using System;
+using Godot;
+using static Hexcom.Game.Interface.HudStyle;
+
+namespace Hexcom.Game.Interface;
+
+/// <summary>Bottom middle: what he can do. One sheet of glass, one cell an action, one line above it saying what the lit one is.</summary>
+public partial class ActionBar : HudPart
+{
+    private const float Cell = 62f, Head = 30f, Foot = 20f;
+
+    protected override bool Wants(HudState s) => s.Actions.Count > 0 && s.Phase is HudPhase.Orders or HudPhase.Busy;
+
+    private static int Group(ActionKind kind) => kind switch
+    {
+        ActionKind.Move => 0,
+        ActionKind.SnapShot or ActionKind.StandardShot or ActionKind.AimedShot or ActionKind.Burst or ActionKind.Grenade or ActionKind.Melee => 1,
+        ActionKind.Overwatch or ActionKind.Ambush => 2,
+        _ => 3,
+    };
+
+    private float WidthOf()
+    {
+        var width = 0f;
+        for (var i = 0; i < State.Actions.Count; i++)
+            width += Cell + (i > 0 && Group(State.Actions[i].Kind) != Group(State.Actions[i - 1].Kind) ? 10 : 0);
+        return width;
+    }
+
+    public override void Arrange(Vector2 screen)
+    {
+        var width = WidthOf();
+        // Middle of the screen, unless the soldier's panel is in the way.
+        var left = Mathf.Max((screen.X - width) / 2f, 20 + 416 + 20);
+        Home = new Rect2(Mathf.Round(left), screen.Y - 20 - Foot - Cell - Head, width, Head + Cell + Foot);
+        Glass.Place(new Rect2(0, Head, width, Cell));
+        Glass.Cut = new Vector4(0, 12, 0, 12);
+    }
+
+    public override bool Solid => true;
+
+    protected override void Paint()
+    {
+        Strength = State.Phase == HudPhase.Busy ? 0.45f : 1f;
+        var x = 0f;
+        ActionView? told = null;
+        var chosen = State.Selected;
+        for (var i = 0; i < State.Actions.Count; i++)
+        {
+            var action = State.Actions[i];
+            if (i > 0 && Group(action.Kind) != Group(State.Actions[i - 1].Kind))
+            {
+                DrawLine(new Vector2(x + 5, Head + 12), new Vector2(x + 5, Head + Cell - 12), Hair, 1);
+                x += 10;
+            }
+            var cell = new Rect2(x, Head, Cell, Cell);
+            var selected = action.Id == chosen || (chosen is null && action.Kind == ActionKind.Move);
+            var hot = Hot == action.Id;
+            var refused = action.Refusal is not null;
+            if (hot || (selected && told is null)) told = action;
+            PaintCell(cell, action, i + 1, selected, hot, refused);
+            var id = action.Id;
+            Zone(cell, id, refused ? () => Hud.Refuse(id) : () => Hud.RaiseAction(id));
+            x += Cell;
+        }
+        if (Hot is { } over) foreach (var action in State.Actions) if (action.Id == over) told = action;
+        if (told is not null) PaintLine(told, x);
+    }
+
+    private void PaintCell(Rect2 cell, ActionView action, int key, bool selected, bool hot, bool refused)
+    {
+        var colour = refused ? Faint.Fade(0.6f) : selected ? Cyan : hot ? Ink : Soft;
+        if (selected)
+        {
+            this.Fill(Cut(cell.Grow(-2), 0, 0, 0, 0), Cyan.Fade(0.14f));
+            DrawRect(new Rect2(cell.Position.X + 2, cell.Position.Y, cell.Size.X - 4, 2), Cyan);
+        }
+        else if (hot) this.Fill(Cut(cell.Grow(-2), 0, 0, 0, 0), new Color(1, 1, 1, 0.07f));
+
+        this.Words(cell.Position + new Vector2(7, 5), $"{key}", Strong, 13, refused ? Faint.Fade(0.5f) : selected ? Cyan : Faint);
+        this.Icon(HudIcons.Of(action.Kind), cell.Position + new Vector2(Cell / 2f, 27), 29, colour);
+        if (action.Badge is { } badge) this.WordsRight(cell.Position + new Vector2(Cell - 7, 5), badge, Strong, 13, colour);
+        if (action.Cost is { } cost)
+            this.WordsMid(cell.Position + new Vector2(Cell / 2f, 45), $"{cost} AP", Strong, 13, refused ? Faint.Fade(0.6f) : selected ? Cyan : Soft);
+        if (action.Chance is { } chance && !refused)
+        {
+            var words = Percent(chance);
+            var tint = OfChance(chance);
+            this.WordsMid(new Vector2(cell.GetCenter().X, cell.End.Y + 3), words, Strong, 16, new Color(Dark, 0.7f));
+            this.WordsOver(new Vector2(cell.GetCenter().X - HudStyle.Width(words, Strong, 16) / 2f, cell.End.Y + 3), words, Strong, 16, tint);
+        }
+    }
+
+    private void PaintLine(ActionView action, float width)
+    {
+        var name = action.Name;
+        var rest = action.Refusal ?? action.Detail ?? "";
+        var w1 = HudStyle.Width(name, Strong, 18);
+        var w2 = rest.Length > 0 ? 12 + HudStyle.Width(rest, Body, 16) : 0;
+        var at = new Vector2(Mathf.Round((width - w1 - w2) / 2f), 6);
+        // A shade behind the words that fades out at both ends, so that they read over anything without a box.
+        this.Shade(new Rect2(at.X - 60, 0, w1 + w2 + 120, Head - 3), 0.62f);
+        this.Words(at, name, Strong, 18, action.Refusal is null ? Ink : Soft);
+        if (w2 > 0) this.Words(at + new Vector2(w1 + 12, 1), rest, Body, 16, action.Refusal is null ? Soft : Amber);
+    }
+}
+
+/// <summary>Bottom right: the end of the turn, on its own key and away from everything else.</summary>
+public partial class EndTurnButton : HudPart
+{
+    private const float W = 206f, H = 62f;
+
+    public EndTurnButton() => Slide = new Vector2(20, 0);
+
+    protected override bool Wants(HudState s) => s.Phase is HudPhase.Orders or HudPhase.Busy && s.Soldier is not null;
+
+    public override void Arrange(Vector2 screen)
+    {
+        Home = new Rect2(screen.X - 20 - W, screen.Y - 20 - H, W, H);
+        Glass.Place(new Rect2(0, 0, W, H));
+        Glass.Cut = new Vector4(12, 0, 12, 0);
+        Glass.Edge = Hot is null ? new Color(0.6f, 0.85f, 0.95f, 0.3f) : Cyan.Fade(0.9f);
+        Glass.Tint = Hot is null ? new Color(0.02f, 0.045f, 0.06f, 0.8f) : new Color(0.03f, 0.13f, 0.17f, 0.88f);
+    }
+
+    protected override void Paint()
+    {
+        Strength = State.Phase == HudPhase.Busy ? 0.45f : 1f;
+        var spent = State.Soldier is { } s && s.Ap < s.ApPerStride;
+        this.Words(new Vector2(18, State.EndTurnBanks is null ? 22 : 12), "END TURN", Title, 19, spent || Hot is not null ? Cyan : Ink);
+        this.Key(new Vector2(W - 18 - KeyWidth("BKSP", 20), 12), "BKSP", Soft, 20);
+        if (State.EndTurnBanks is { } bank)
+        {
+            this.Icon("bank", new Vector2(25, 45), 14, bank > 0 ? Soft : Faint);
+            this.Words(new Vector2(37, 37), bank > 0 ? $"banks {bank} AP for reactions" : "nothing left to bank", Body, 14, bank > 0 ? Soft : Faint);
+        }
+        Zone(new Rect2(0, 0, W, H), "end", () => Hud.RaiseEndTurn());
+    }
+}
