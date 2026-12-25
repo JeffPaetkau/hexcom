@@ -259,6 +259,7 @@ internal sealed class Net
                 Give(runner.Soldier, new Errand(Job.Alarm, runner.Panel.Hex, Nearest(fronts, runner.Panel.Hex), null, "going for the alarm"));
         }
 
+        var spent = !CoreGone && !view.Own.Any(s => s.InPlay && (s.Role is Role.Trooper or Role.Patrolman));
         // The exits stay watched and the officer stays where he can be found.
         foreach (var s in left.Values.Where(s => s.Role is Role.Sentry or Role.Watchman or Role.Officer).ToList())
         {
@@ -266,6 +267,14 @@ internal sealed class Net
             // An empty stand needs no guarding: he goes after them with the rest.
             if (CoreGone && Core is { } stand && s.Role == Role.Sentry && _lay.Metres(home, stand) < 6) continue;
             var near = Nearest(fronts, home);
+            // When nobody is left to send, a far post is worth less than the core: he falls back on it instead of watching an empty yard.
+            if (spent && s.Role == Role.Sentry && Core is { } last && _lay.Metres(home, last) > 8 && (near is null || _lay.Metres(near.Value, home) > 25))
+            {
+                var by = _lay.Near(last.Point(), 9, h => _lay.HasCover(h) && _lay.Metres(h, last) > 3) ?? last;
+                Give(s, new Errand(Job.Guard, by, near, null, "falling back on the core"));
+                continue;
+            }
+
             Give(s, new Errand(Job.Hold, home, near, null, s.Role == Role.Officer ? "directing from his office" : $"holding his post {_marks.Of(home)}"));
         }
 
