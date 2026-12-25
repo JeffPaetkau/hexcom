@@ -5,7 +5,7 @@ render_mode unshaded, cull_front, depth_test_disabled, depth_draw_never, shadows
 #include "mark_project.gdshaderinc"
 
 uniform sampler2D fields : filter_linear, repeat_disable;   // rgb: metres inside each band's edge; a: cost, share of the dearest
-uniform sampler2D levels : filter_linear, repeat_disable;   // rg: lowest and highest standing ground nearby
+uniform sampler2D levels : filter_linear, repeat_disable;   // rg: lowest and highest standing ground nearby; b: metres to a barrier
 uniform vec4 area;          // corner x, z, size x, z
 uniform int style = 0;
 uniform float dearest = 100.0;      // the dearest cost, in points
@@ -21,7 +21,7 @@ void fragment() {
 	if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) discard;
 
 	vec4 f = texture(fields, uv);
-	vec2 level = texture(levels, uv).rg;
+	vec3 level = texture(levels, uv).rgb;
 	float off = max(level.x - g.at.y, g.at.y - level.y);
 	float on_ground = (1.0 - smoothstep(0.28, 0.42, off)) * smoothstep(0.45, 0.7, g.up);
 	float d = f.b;
@@ -40,22 +40,24 @@ void fragment() {
 	float swept = 1.0 - smoothstep(reveal * 1.15 - 0.12, reveal * 1.15, f.a);
 	float front = reveal < 1.0 ? smoothstep(reveal * 1.15 - 0.18, reveal * 1.15 - 0.06, f.a) * swept : 0.0;
 
+	// Where the edge only follows a wall it says nothing new, so it is quieter there than where the points run out.
+	float edge_kept = mix(0.38, 1.0, smoothstep(0.12, 0.55, level.b));
 	vec3 glow = vec3(0.0);
 	float cover = 0.0;
 
 	if (style == 0) {
 		// A: faint fill, crisp edge with light falling inwards, thinner lines where the bank drops.
 		float edge = line(d - 0.03, 0.035, px);
-		float fall = inside * exp(-max(d, 0.0) * 3.2);
+		float fall = inside * exp(-max(d, 0.0) * 3.2) * mix(0.55, 1.0, edge_kept);
 		float outer_dark = exp(-abs(d) * 7.0);
 		float b1 = line(f.g, 0.02, px) * apart_snap * inside;
 		float b0 = line(f.r, 0.02, px) * apart_aimed * inside;
 		float bfall = (exp(-max(f.g, 0.0) * 4.0) * step(0.0, f.g) * apart_snap + exp(-max(f.r, 0.0) * 4.0) * step(0.0, f.r) * apart_aimed) * inside;
 
 		glow += hue * (0.028 * inside + 0.22 * fall + 0.10 * bfall);
-		glow += hue * edge * 1.9;
+		glow += hue * edge * 1.9 * edge_kept;
 		glow += mix(snap, vec3(1.0), 0.15) * b1 * 0.95 + mix(aimed, vec3(1.0), 0.15) * b0 * 0.95;
-		cover = max(max(0.07 * inside + 0.28 * fall, 0.34 * outer_dark), max(edge, max(b0, b1)) * 0.9);
+		cover = max(max(0.07 * inside + 0.28 * fall, 0.34 * outer_dark), max(edge * edge_kept, max(b0, b1)) * 0.9);
 	} else if (style == 1) {
 		// B: thin lines of equal cost and nothing between them.
 		vec2 texel = 1.5 / vec2(textureSize(fields, 0));
@@ -71,9 +73,9 @@ void fragment() {
 		float b1 = line(f.g, 0.022, px) * apart_snap * inside;
 		float b0 = line(f.r, 0.022, px) * apart_aimed * inside;
 		float pulse = pow(1.0 - fract((TIME * 9.0 - cost) / 60.0), 10.0);
-		float lines = max(max(edge, b1), max(b0, fine * 0.42));
+		float lines = max(max(edge * edge_kept, b1), max(b0, fine * 0.42));
 		vec3 tint = mix(spent, mix(snap, aimed, smoothstep(-0.3, 0.05, f.r)), smoothstep(-0.05, 0.05, f.g));
-		glow = tint * (edge * 1.5 + max(b0, b1) * 1.3 + fine * (0.42 + 0.5 * pulse));
+		glow = tint * (edge * 1.5 * edge_kept + max(b0, b1) * 1.3 + fine * (0.42 + 0.5 * pulse));
 		cover = max(lines * 0.85, 0.22 * exp(-min(abs(d), min(abs(f.g), abs(f.r))) * 7.0) * smoothstep(-0.4, 0.0, d));
 	} else {
 		// C: a lamp over the soldier whose light runs out with his points. It lifts what is on the ground rather than painting over it:

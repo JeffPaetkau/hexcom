@@ -366,6 +366,12 @@ public partial class Marks : Node3D
 
     public void HideAll() { foreach (var mark in _all) mark.Fade(); }
 
+    public override void _Ready()
+    {
+        // Read every shader now, so the first hover does not wait for one.
+        foreach (var name in new[] { "mark_reach", "mark_ground", "mark_path", "mark_cone", "mark_line", "mark_shaft", "mark_ghost" }) Projector.Load(name);
+    }
+
     public override void _Process(double delta)
     {
         PutUpReach();
