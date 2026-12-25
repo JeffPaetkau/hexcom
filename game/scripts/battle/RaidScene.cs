@@ -138,11 +138,11 @@ public partial class RaidScene : Node3D
         _cast = new Cast(_stage, _footing, (side, role) => _asked.Headless ? new PegFigure(side, role) : new SoldierFigure(side, role));
         AddChild(_cast);
 
-        _marks = new Marks();
+        _marks = new Marks { Immediate = _asked.Shot is not null };
         AddChild(_marks);
         _sound = new Sound { Muted = _asked.Unattended };
         AddChild(_sound);
-        _effects = new Effects { Sound = _sound };
+        _effects = new Effects { Sound = _sound, GroundAt = _site.HeightAt };
         AddChild(_effects);
 
         _camera = new TacticalCamera

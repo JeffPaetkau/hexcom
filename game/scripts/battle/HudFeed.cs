@@ -268,12 +268,19 @@ public sealed class HudFeed
         var here = hex == me.Hex;
         return new HexView
         {
-            At = report.Spot.ToVector(), Cost = here ? null : move?.Cost, Strides = move?.Move is { } way ? way.Steps.Count - 1 : 0, Banked = here ? null : move?.BankAfter,
+            At = report.Spot.ToVector(), Cost = here ? null : move?.Cost, Strides = move?.Move is { } way ? Metres(way) : 0, Banked = here ? null : move?.BankAfter,
             KnownEnemies = lines.Count, CoveredFrom = covered,
             Cover = lines.Count == 0 || worst >= 0.85 ? CoverGrade.None : worst >= 0.35 ? CoverGrade.Low : CoverGrade.High,
             SeenBy = lines.Count(l => l.OfMe > 0.02 && l.Watching),
             Note = here ? "He is here" : move?.Refusal ?? move?.Warning ?? (move is null ? "Too far this turn" : null),
         };
+    }
+
+    private static int Metres(MovePlan way)
+    {
+        var metres = 0.0;
+        for (var i = 1; i < way.Steps.Count; i++) metres += way.Steps[i].Spot.DistanceTo(way.Steps[i - 1].Spot);
+        return Math.Max(1, (int)Math.Round(metres));
     }
 
     // ---- markers ----
