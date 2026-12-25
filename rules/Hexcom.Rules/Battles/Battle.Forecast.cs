@@ -66,6 +66,19 @@ public sealed partial class Battle
         return threats is null ? Array.Empty<Threat>() : threats.OrderByDescending(t => Math.Max(t.Chance, t.OnTheWay)).ThenBy(t => t.Enemy).ToList();
     }
 
+    /// <summary>How likely an opponent is to be about where he was last known to be, as far as a grenade is concerned.</summary>
+    private double StillThere(Contact contact)
+    {
+        if (contact.InView) return 1;
+
+        // A man with a post keeps to it, until something draws him off.
+        var g = Rules.Grenades;
+        var side = _everyone[contact.Observer].Side;
+        var awake = contact.Mind.Alertness ?? (_lastRead.TryGetValue((side, contact.Subject), out var last) ? last.Mind.Alertness : null) ?? Alertness.Wary;
+        var stays = KeepsAPost(_everyone[contact.Subject]) && Known(side, _everyone[contact.Subject]) && awake < Alertness.Alert && !_alarm;
+        return (stays ? g.PostUnseen : g.Unseen) * Math.Pow(stays ? g.PostEachRound : g.EachRound, contact.RoundsOld) * g.Radius * g.Radius / (g.Radius * g.Radius + contact.Blur * contact.Blur);
+    }
+
     /// <summary>He has been read as being after this one, or has just fired at him.</summary>
     private bool CertainOf(Contact contact, Soldier of)
     {

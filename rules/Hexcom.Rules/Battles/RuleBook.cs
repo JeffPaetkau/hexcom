@@ -365,6 +365,16 @@ public sealed record GrenadeRules
     public double Scatter { get; init; } = 0.06;
 
     public double Peak { get; init; } = 3;
+
+    /// <summary>
+    /// What a forecast makes of somebody nobody has in view: the likelihood that he is still about there, and its share left after each round. A
+    /// man at his post, not known to be roused, is likelier to be there than one who walks about or is in a fight.
+    /// </summary>
+    public double Unseen { get; init; } = 0.8;
+
+    public double EachRound { get; init; } = 0.6;
+    public double PostUnseen { get; init; } = 0.95;
+    public double PostEachRound { get; init; } = 0.9;
 }
 
 /// <summary>A smoke grenade is thrown like the other kind and at the same price.</summary>
