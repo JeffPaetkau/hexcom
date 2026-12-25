@@ -135,7 +135,8 @@ public partial class SoldierPanel : HudPart
         var after = _ap.Value - _spend.Value;
         var over = preview is not null && preview.Spend > s.Ap;
 
-        var x = 12f + this.Words(new Vector2(12, y - 2), $"{Mathf.RoundToInt(_ap.Value)}", Heavy, 30, Cyan);
+        // The figure is right at once, as the one beside it is; only the bar slides.
+        var x = 12f + this.Words(new Vector2(12, y - 2), $"{s.Ap}", Heavy, 30, Cyan);
         x += 4 + this.Words(new Vector2(x + 4, y + 8), "AP", Strong, 15, Cyan);
         var right = new Vector2(W - 14, y + 6);
         if (preview is null)
