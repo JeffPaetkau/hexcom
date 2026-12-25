@@ -249,7 +249,7 @@ internal static class SiteGround
             var seed = rock.Id.Aggregate(17, (h, ch) => h * 31 + ch) & 0xffff;
             var at = new Vector3((float)rock.Centre.X, (float)site.Ground.Height(rock.Centre.X, rock.Centre.Z), (float)rock.Centre.Z);
             var frame = new Transform3D(new Basis(Vector3.Up, -Mathf.DegToRad((float)rock.TurnDegrees)), at);
-            Boulder(seed, new Vector3((float)rock.Width, (float)rock.Height, (float)rock.Depth), 22, 14, frame, v, n, c, idx);
+            Boulder(seed, new Vector3((float)rock.Width, (float)rock.Height, (float)rock.Depth), 16, 14, frame, v, n, c, idx);
         }
         return new MeshInstance3D { Name = "boulders", Mesh = Mesh(v.ToArray(), n.ToArray(), c.ToArray(), idx.ToArray(), material) };
     }
@@ -265,7 +265,7 @@ internal static class SiteGround
         {
             var a = (float)rng.NextDouble() * Mathf.Tau;
             var y = (float)rng.NextDouble() * 1.5f - 0.35f;
-            planes.Add((new Vector3(Mathf.Cos(a), y, Mathf.Sin(a)).Normalized(), 0.72f + 0.26f * (float)rng.NextDouble()));
+            planes.Add((new Vector3(Mathf.Cos(a), y, Mathf.Sin(a)).Normalized(), 0.62f + 0.34f * (float)rng.NextDouble()));
         }
         // Beds: a couple of ledges round it.
         var ledges = Enumerable.Range(0, 3).Select(_ => (float)rng.NextDouble() * 1.4f - 0.5f).ToArray();
@@ -278,7 +278,7 @@ internal static class SiteGround
                 var over = p.Dot(pn) - pd;
                 if (over > 0) p -= pn * over * 0.94f;
             }
-            foreach (var ledge in ledges) if (p.Y > ledge) p = new Vector3(p.X * 0.95f, p.Y, p.Z * 0.95f);
+            foreach (var ledge in ledges) if (p.Y > ledge) p = new Vector3(p.X * 0.90f, p.Y, p.Z * 0.90f);
             return p;
         }
 
@@ -323,7 +323,7 @@ internal static class SiteGround
             {
                 var round = (new Vector3(p.X / size.X, (p.Y - size.Y * 0.4f) / size.Y, p.Z / size.Z)).Normalized();
                 v.Add(frame * p);
-                n.Add((frame.Basis * (m * 0.8f + round * 0.2f)).Normalized());
+                n.Add((frame.Basis * (m * 0.93f + round * 0.07f)).Normalized());
                 c.Add(new Color(1, Mathf.Clamp(p.Y / size.Y, 0f, 1f) * 0.7f + 0.1f, 0));
             }
             var turn = (v[first + 2] - v[first]).Cross(v[first + 1] - v[first]).Dot(frame.Basis * m);
@@ -339,15 +339,15 @@ internal static class SiteGround
         var boxes = site.Props.Select(p => (p.Centre, Radius: Math.Sqrt(p.Width * p.Width + p.Depth * p.Depth) / 2)).ToArray();
 
         var stones = Enumerable.Range(0, 3).Select(_ => new List<Transform3D>()).ToArray();
-        for (var i = 0; i < 5200; i++)
+        for (var i = 0; i < 7000; i++)
         {
             var p = new Point(rng.NextDouble() * 180 - 90, rng.NextDouble() * 170 - 85);
             double shelf = OutpostGround.ShelfDistance(p), wash = OutpostGround.WashDistance(p), road = OutpostGround.RoadDistance(p);
             if (road < 0.3 || shelf < 0.2 || OutpostGround.PavedDistance(p) < 0.5) continue;
             var near = boxes.Where(b => b.Radius > 1.2).Select(b => b.Centre.DistanceTo(p) - b.Radius).DefaultIfEmpty(9).Min();
-            var want = 0.10 + (wash < 2.4 ? 0.5 : 0) + (near < 1.6 ? 0.45 : 0) + Math.Max(0, noise.Fbm(p.X / 16, p.Z / 16, 2)) * 0.9;
+            var want = 0.10 + (wash < 3.4 ? 0.65 : 0) + (near < 1.6 ? 0.45 : 0) + Math.Max(0, noise.Fbm(p.X / 16, p.Z / 16, 2)) * 0.9;
             if (rng.NextDouble() > want || near < 0) continue;
-            var s = 0.08f + 0.30f * (float)Math.Pow(rng.NextDouble(), 3.2);
+            var s = 0.08f + (wash < 3.4 ? 0.42f : 0.30f) * (float)Math.Pow(rng.NextDouble(), 3.2);
             var basis = new Basis(Vector3.Up, (float)rng.NextDouble() * Mathf.Tau).Scaled(new Vector3(s * 1.3f, s * (0.6f + 0.4f * (float)rng.NextDouble()), s));
             stones[i % 3].Add(new Transform3D(basis, Ground(site, p, -0.12f * s)));
         }
@@ -363,14 +363,14 @@ internal static class SiteGround
 
         var tufts = new List<Transform3D>();
         var shades = new List<Color>();
-        for (var i = 0; i < 15000; i++)
+        for (var i = 0; i < 26000; i++)
         {
             var p = new Point(rng.NextDouble() * 180 - 90, rng.NextDouble() * 170 - 85);
             double shelf = OutpostGround.ShelfDistance(p), wash = OutpostGround.WashDistance(p);
             if (OutpostGround.RoadDistance(p) < 0.4 || shelf < -1.2 || OutpostGround.PavedDistance(p) < 0.4 || wash < 1.4) continue;
             var want = (noise.Fbm(p.X / 13 + 4, p.Z / 13, 3) - 0.02) * 2.6 * Math.Clamp((shelf + 1.2) / 5, 0.12, 1);
             if (rng.NextDouble() > want || boxes.Any(b => b.Centre.DistanceTo(p) < b.Radius * 0.9)) continue;
-            var s = 0.55f + 0.75f * (float)rng.NextDouble();
+            var s = 0.65f + 0.85f * (float)rng.NextDouble();
             tufts.Add(new Transform3D(new Basis(Vector3.Up, (float)rng.NextDouble() * Mathf.Tau).Scaled(new Vector3(s, s * (0.7f + 0.5f * (float)rng.NextDouble()), s)), Ground(site, p, -0.02f)));
             var t = (float)rng.NextDouble();
             shades.Add(new Color(0.62f, 0.54f, 0.36f).Lerp(new Color(0.40f, 0.44f, 0.34f), t * t).Lerp(new Color(0.56f, 0.32f, 0.26f), rng.NextDouble() < 0.12 ? 0.7f : 0f));

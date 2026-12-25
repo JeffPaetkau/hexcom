@@ -341,7 +341,7 @@ internal sealed class SiteWorks
             _k.Decal(cell, On(new Point(x, z)), Vector3.Up, dir, w, h, (tint ?? Colors.White) with { A = a }, 0, 0.02f);
         }
         var pad = OutpostGround.Pad;
-        var p = Plan.ToWorld(pad, OutpostGround.PadTurn, -5.4, 6.6);
+        var p = Plan.ToWorld(pad, OutpostGround.PadTurn, 4.2, 7.4);
         Mark(Marks.Pad2, p.X, p.Z, (float)OutpostGround.PadTurn, 3.4f, 1.7f);
         Mark(Marks.Arrow, 4.7, 27.4, -4, 1.7f, 1.7f, 0.75f);
         Mark(Marks.Stripe(6.0f, 0.5f), 4.9, 24.4, 86.5f + 90, 6.0f, 0.42f, 0.7f);

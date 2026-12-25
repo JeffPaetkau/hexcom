@@ -352,7 +352,7 @@ public partial class SiteView : Node3D
             }
             Shine(new OmniLight3D
             {
-                Name = lamp.Id, Position = at, LightColor = hue, LightEnergy = lamp.Colour == "red" ? 1.2f : 2.4f, OmniRange = reach, OmniAttenuation = 1.2f,
+                Name = lamp.Id, Position = at, LightColor = hue, LightEnergy = lamp.Colour == "red" ? 0.35f : 2.4f, OmniRange = reach, OmniAttenuation = 1.2f,
                 LightCullMask = MovingLayer | OutdoorLayer, LightSpecular = 0.5f,
             });
         }
@@ -433,7 +433,7 @@ public partial class SiteView : Node3D
 
         Sun = new DirectionalLight3D
         {
-            Name = "sun", LightColor = new Color(1f, 0.87f, 0.72f), LightEnergy = 1.7f, ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits,
+            Name = "sun", LightColor = new Color(1f, 0.85f, 0.68f), LightEnergy = 1.7f, ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits,
             DirectionalShadowMaxDistance = 130f, DirectionalShadowSplit1 = 0.35f, ShadowBias = 0.04f, ShadowNormalBias = 1.2f, ShadowBlur = 1.2f, LightAngularDistance = 0f,
             DirectionalShadowBlendSplits = false, LightSpecular = 0.8f, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
         };
