@@ -1,3 +1,5 @@
+using Hexcom.Rules.Battles;
+
 namespace Hexcom.Rules.Minds;
 
 /// <summary>
@@ -12,17 +14,34 @@ public sealed record MindModel
     /// <summary>Slower to act, quicker to lose the thread, worse shots, and each team fights its own fight.</summary>
     public static readonly MindModel Easy = new()
     {
-        Mistake = 4.5, HesitateChance = 0.5, KitRounds = 3, FlankShare = 0, SearchRounds = 4, PoorShot = 0.24, Marksmanship = -7, CutOffAfter = 6, Leaderless = 6, TrapRounds = 1,
+        Mistake = 4.5, HesitateChance = 0.5, KitRounds = 3, FlankShare = 0, SearchRounds = 4, PoorShot = 0.24, Marksmanship = -3, CutOffAfter = 6, Leaderless = 6, TrapRounds = 1,
+        ReliefAfter = 7,
     };
 
     /// <summary>Few mistakes, better shots, and a team that uses yours against you. No more cautious than the others: a careful enemy is a kind one.</summary>
     public static readonly MindModel Hard = new()
     {
-        Mistake = 1.0, HesitateChance = 0.1, KitRounds = 1, PoorShot = 0.15, Marksmanship = 11, CutOffAfter = 2, Leaderless = 2,
+        Mistake = 1.0, HesitateChance = 0.1, KitRounds = 1, PoorShot = 0.15, Marksmanship = 15, CutOffAfter = 2, Leaderless = 2,
     };
 
     /// <summary>Points of Aim these people have over what the roster gives them. The roster applies it: see <see cref="OutpostRoster.Build"/>.</summary>
     public int Marksmanship { get; init; } = 3;
+
+    /// <summary>Rounds from the siren to the relief, if not what the rules say: somebody new to this gets longer to be gone in.</summary>
+    public int? ReliefAfter { get; init; }
+
+    /// <summary>Rounds more than that for a squad which comes by the gate. The relief comes up the same road, and would be at its back.</summary>
+    public int GateGrace { get; init; } = 2;
+
+    /// <summary>The rules for a raid against these people by one of the ways in. Whoever sets up a battle passes his own through here.</summary>
+    public RuleBook Rules(RuleBook rules, string? way)
+        => rules with { Mission = rules.Mission with { ReliefAfter = (ReliefAfter ?? rules.Mission.ReliefAfter) + (way == "gate" ? GateGrace : 0) } };
+
+    /// <summary>Rounds of a fight in which none of a team has seen anybody before they send one of them to look.</summary>
+    public int StareRounds { get; init; } = 2;
+
+    /// <summary>How much nearer, in metres, another lot of them must be before he leaves the one he is dealing with for it. A round's age counts ten.</summary>
+    public double Steady { get; init; } = 9;
 
     // ---- before trouble ----
 
