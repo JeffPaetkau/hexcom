@@ -50,7 +50,7 @@ public sealed partial class Battle
         var feet = Field.Stand(observer.Hex);
         var middle = Field.MiddleOf(id);
         var metres = feet.Plan.DistanceTo(middle);
-        if (metres > Rules.Noticing.OpeningMetres) return false;
+        if (metres > (Field.IsInner(id) ? Rules.Noticing.InnerOpeningMetres : Rules.Noticing.OpeningMetres)) return false;
 
         // Beside a door he knows how it stands whichever way he is looking.
         if (metres > 2 && Bearing.Of(feet.Plan, middle) is { } b && Rules.Noticing.Attention(Bearing.Apart(b, observer.Facing)) <= Rules.Noticing.RearShare) return false;

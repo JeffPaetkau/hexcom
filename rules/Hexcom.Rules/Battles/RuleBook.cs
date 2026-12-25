@@ -132,6 +132,9 @@ public sealed record NoticeRules
     /// <summary>How far off it can be told whether a door is open or a window whole.</summary>
     public double OpeningMetres { get; init; } = 60;
 
+    /// <summary>The same for a door between two rooms: from further off, through a window, it is nobody's business.</summary>
+    public double InnerOpeningMetres { get; init; } = 15;
+
     /// <summary>Certainty that somebody has been by, from a door that should be shut or a pane that should be whole.</summary>
     public double SignWorth { get; init; } = 35;
 
