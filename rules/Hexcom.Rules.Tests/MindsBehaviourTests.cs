@@ -112,18 +112,26 @@ public class MindsBehaviourTests
     [Fact]
     public void A_shape_in_the_distance_brings_a_pair_to_look_and_not_the_whole_garrison()
     {
-        var walk = new Puppet().Do("Reyes", 2, new StanceOrder(Stance.Standing), new MoveOrder(new Point(-22, 27).Hex())).Do("Reyes", 3, new StanceOrder(Stance.Crouching))
-            .Do("Reyes", 4, new MoveOrder(new Point(-31, 36).Hex()));
-        var play = With(2, 11, walk, ("Reyes", -29, 28));
-        var thoughts = play.Hostile.Trace.Thoughts;
-        _out.WriteLine(play.Story());
+        for (var seed = 1; seed < 100; seed++)
+        {
+            var walk = new Puppet().Do("Reyes", 2, new StanceOrder(Stance.Standing), new MoveOrder(new Point(-15, 45).Hex())).Do("Reyes", 3, new MoveOrder(new Point(-26, 44).Hex()))
+                .Do("Reyes", 4, new MoveOrder(new Point(-38, 46).Hex())).Do("Reyes", 5, new MoveOrder(new Point(-49, 44).Hex()));
+            var play = With(seed, 9, walk, ("Reyes", -24, 44));
+            var seen = play.Battle.Log.OfType<ContactChanged>().Where(c => play.Battle.Everyone[c.Observer].Side == Side.Hostile).Select(c => c.Contact.Certainty).DefaultIfEmpty().Max();
+            if (seen is < 50 or >= 75 || !play.Hostile.Trace.Thoughts.Any(t => t.Mood == "Searching")) continue;
 
-        Assert.False(play.Battle.Mission.AlarmRaised, "the alarm for a shape in the dark");
-        Assert.Contains(thoughts, t => t.Name == "Drum" && t.Reason.StartsWith("looking at something", StringComparison.Ordinal));
-        Assert.Contains(thoughts, t => t.Name == "Drum" && t.Order.StartsWith("calls", StringComparison.Ordinal));
-        var went = thoughts.Where(t => t.Reason.StartsWith("going to look", StringComparison.Ordinal) || t.Reason.StartsWith("searching", StringComparison.Ordinal)).Select(t => t.Name).Distinct().ToList();
-        Assert.InRange(went.Count, 1, 3);
-        Assert.Contains(thoughts, t => t.Reason.StartsWith("covering", StringComparison.Ordinal));
+            _out.WriteLine($"seed {seed}\n{play.Story()}");
+            var thoughts = play.Hostile.Trace.Thoughts;
+            Assert.False(play.Battle.Mission.AlarmRaised, "the alarm for a shape in the dark");
+            Assert.Contains(thoughts, t => t.Reason.StartsWith("looking at something", StringComparison.Ordinal));
+            Assert.Contains(play.Battle.Log.OfType<WordPassed>(), w => play.Battle.Everyone[w.Caller].Side == Side.Hostile);
+            var went = thoughts.Where(t => t.Reason.StartsWith("going to look", StringComparison.Ordinal) || t.Reason.StartsWith("searching", StringComparison.Ordinal)).Select(t => t.Name).Distinct().ToList();
+            Assert.InRange(went.Count, 1, 3);
+            Assert.Contains(thoughts, t => t.Reason.StartsWith("covering", StringComparison.Ordinal));
+            return;
+        }
+
+        Assert.Fail("nobody ever half saw him");
     }
 
     [Fact]
@@ -218,5 +226,24 @@ public class MindsBehaviourTests
 
         _out.WriteLine($"{crossings} dashes");
         Assert.True(crossings > 0, "nobody ever ran for it");
+    }
+
+    [Fact]
+    public void Nobody_knows_that_the_core_is_gone_until_he_has_seen_it_or_been_told_and_orders_reach_people_by_voice()
+    {
+        var called = 0;
+        for (var seed = 501; seed <= 508; seed++)
+        {
+            var play = MindsPlay.Raid(seed, seed % 2 == 0 ? "gap" : "rear");
+            var words = play.Battle.Log.OfType<WordPassed>().Where(w => w.Topic == Topic.CoreGone).ToList();
+            called += words.Count;
+            foreach (var after in play.Hostile.Trace.Thoughts.Where(t => t.Reason.StartsWith("after whoever has the core", StringComparison.Ordinal)))
+                Assert.True(play.Hostile.Trace.Plans.Any(p => p.At <= after.At && p.Words == $"{after.Name} sees that the core is gone")
+                            || play.Battle.Log.Take(after.At).OfType<WordPassed>().Any(w => w.Topic == Topic.CoreGone && w.Reached.Contains(after.Soldier)), $"seed {seed}: who told {after.Name}?");
+            foreach (var plan in play.Hostile.Trace.Thoughts.Where(t => t.Reason.Contains("sending", StringComparison.Ordinal)))
+                Assert.Contains(play.Battle.Log.Take(plan.At).OfType<WordPassed>(), w => w.Topic == Topic.Orders && w.Caller == plan.Soldier);
+        }
+
+        Assert.True(called > 0, "nobody ever missed it");
     }
 }

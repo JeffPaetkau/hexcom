@@ -93,7 +93,7 @@ internal sealed partial class Net
     public void Told(int round, int confirmed, int caller, int subject, Hex place, double blur, double certainty, bool seen, double? heading, IEnumerable<int> reached, bool onAir)
     {
         // "Something moved over there" is not trouble yet: those who were nudged have it on their own minds, and that is all.
-        if (certainty < 50) return;
+        if (certainty < _model.WorthTelling) return;
         if (!_reports.TryGetValue(subject, out var r)) _reports[subject] = r = new Report { Subject = subject };
         // A squadmate's vaguer word does not wipe out a better one of the same round.
         if (r.KnownBy.Count == 0 || confirmed > r.Round || (confirmed == r.Round && r.Blur >= blur))
@@ -159,7 +159,7 @@ internal sealed partial class Net
     public List<Threat> Eyes(int round, IEnumerable<Threat> own, int soldier)
     {
         var eyes = own.Select(t => t with { Credence = t.Fresh ? Math.Max(t.Credence, 0.7) : t.Credence }).ToList();
-        foreach (var r in _reports.Values.Where(r => round - r.Round <= 3 && r.Certainty >= 50 && r.KnownBy.Contains(soldier)))
+        foreach (var r in _reports.Values.Where(r => round - r.Round <= 3 && r.Certainty >= _model.WorthTelling && r.KnownBy.Contains(soldier)))
             if (eyes.All(e => e.Id != r.Subject && _lay.Metres(e.At, r.Place) > 3))
                 eyes.Add(new Threat(r.Subject, _lay.Near(r.Place.Point(), 4) ?? r.Place, r.Blur, Stance.Standing, 0.8 - 0.15 * (round - r.Round), round - r.Round <= 1, false, r.Certainty, r.Heading));
         return eyes;
@@ -572,14 +572,16 @@ internal sealed partial class Net
     {
         if (_block is { } was && _lay.Metres(was.Trouble, trouble) < 15 && _cutters.Count < 2) return was.Spot;
         var front = fronts.FirstOrDefault(f => f.At == trouble);
-        var away = front.Heading ?? (Core is { } core ? Bearing.Of(core, trouble) : null) ?? 180;
+        // With the core in their hands they are leaving, and he knows the ways out of here as well as they do.
+        var leaving = KnowsCoreGone(man.Id) ? WayOut(trouble) : null;
+        var away = leaving ?? front.Heading ?? (Core is { } core ? Bearing.Of(core, trouble) : null) ?? 180;
         var there = trouble.Point();
         var walk = _lay.Flood(man.Hex);
         var eyes = Eyes(_settled, Array.Empty<Threat>(), man.Id);
         var best = man.Hex;
         var least = double.MaxValue;
         foreach (var turn in new[] { 0, -30, 30, -60, 60, -90, 90 })
-            foreach (var metres in new[] { 18.0, 25 })
+            foreach (var metres in leaving is null ? new[] { 18.0, 25 } : new[] { 18.0, 25, 34 })
             {
                 var (x, z) = Bearing.Vector(Bearing.Wrap(away + turn));
                 if (_lay.Near(new Point(there.X + x * metres, there.Z + z * metres), 3, _lay.HasCover) is not { } h || !walk.Reaches(h)) continue;
@@ -726,8 +728,8 @@ internal sealed partial class Net
             var pair = pairs[i];
             var own = _known[pair[0].Id];
             var front = own[i % own.Count];
-            var towards = Ahead(front);
             var gone = pair.All(m => KnowsCoreGone(m.Id));
+            var towards = Ahead(gone && front.Heading is null ? front with { Heading = WayOut(front.At) } : front);
             // Two pairs look; whoever is left goes back to watching doors, so that they are not all in one bush.
             if (i >= 2 * fronts.Count)
             {
@@ -780,6 +782,10 @@ internal sealed partial class Net
             if (_lay.Near(new Point(from.X + x * metres, from.Z + z * metres), 3) is { } h && _lay.Walk(front.At, h) is { } walk && walk < metres * 1.8 + 3) return h;
         return front.At;
     }
+
+    /// <summary>The direction of the nearest way out from somewhere.</summary>
+    private double? WayOut(Hex from)
+        => _lay.Field.Site.Places.Where(p => p.Kind == PlaceKind.Exit).OrderBy(p => p.At.DistanceTo(from.Point())).Select(p => Bearing.Of(from.Point(), p.At)).FirstOrDefault();
 
     private Hex? _coreWatch;
 

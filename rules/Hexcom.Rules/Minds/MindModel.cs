@@ -49,6 +49,12 @@ public sealed record MindModel
     /// <summary>Rounds he looks at a thing before he either goes over or forgets it.</summary>
     public int LookRounds { get; init; } = 2;
 
+    /// <summary>
+    /// How sure somebody who has gone looking has to be before he tells the others. Below the rung at which he starts, because by the time it
+    /// is his turn the shape has faded a little, and nobody should be left searching by himself without a word to anyone.
+    /// </summary>
+    public double WorthTelling { get; init; } = 38;
+
     /// <summary>How sure he has to be before he will leave his post to look.</summary>
     public double GoAndLookAt { get; init; } = 42;
 
