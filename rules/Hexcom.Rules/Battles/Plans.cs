@@ -99,9 +99,11 @@ public sealed record BlastPlan(Hex At, double Radius, double Scatter, IReadOnlyL
 /// <param name="FallsShort">It hits something on the way and drops there.</param>
 public sealed record BlastLanding(Hex At, double Chance, bool FallsShort);
 
-/// <param name="ExpectedDamage">Over all the places it may land, those that miss him included.</param>
-/// <param name="Least">The damage of the worst throw, 0 if one may miss him altogether.</param>
+/// <param name="ExpectedDamage">Over all the places it may land, those that miss him included, and that he may have gone.</param>
+/// <param name="Least">The damage of the worst throw, 0 if one may miss him altogether or he may have gone.</param>
 /// <param name="Most">The damage of the best.</param>
 /// <param name="Chance">That it hurts him at all.</param>
 /// <param name="DownChance">That it puts him down. For an opponent, as far as his state is known.</param>
-public sealed record BlastVictim(int Soldier, double ExpectedDamage, int Least, int Most, double Chance, double DownChance);
+/// <param name="StillThere">How likely he is to be near enough where he was last known to be. It is in the chances already. 1 when he is in view.</param>
+/// <param name="RoundsOld">How old that is.</param>
+public sealed record BlastVictim(int Soldier, double ExpectedDamage, int Least, int Most, double Chance, double DownChance, double StillThere = 1, int RoundsOld = 0);

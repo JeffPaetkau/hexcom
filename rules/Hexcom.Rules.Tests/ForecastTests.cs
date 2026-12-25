@@ -105,6 +105,38 @@ public sealed class ForecastTests
     }
 
     [Fact]
+    public void A_grenade_at_somebody_out_of_view_reckons_with_his_having_gone()
+    {
+        // The wall hides him from everywhere but where our man starts.
+        var battle = Seen(14, Alertness.Relaxed, new Wall("w", new(8, 1.5), new(8, 30), 3));
+        var at = new ThrowOrder(At(battle, 14, 0));
+        var seen = battle.Plan(at).Blast!.Victims.Single(v => v.Soldier == 1);
+        Assert.Equal((1.0, 0), (seen.StillThere, seen.RoundsOld));
+
+        battle.Commit(new MoveOrder(At(battle, 3, 10), Gait.Walk));
+        BlastVictim? last = null;
+        for (var round = 0; round < 3; round++)
+        {
+            battle.AnswerSuggested();
+            var contact = battle.View(Side.Player).ContactOn(1);
+            if (contact is not { InView: false, Rung: >= Rung.Searching }) break;
+            var plan = battle.Plan(at);
+            if (plan.Blast?.Victims.SingleOrDefault(v => v.Soldier == 1) is { } now)
+            {
+                _out.WriteLine($"{now}");
+                Assert.Equal((contact.RoundsOld, 0), (now.RoundsOld, now.Least));
+                Assert.True(now.StillThere < (last?.StillThere ?? 1) && now.Chance <= now.StillThere);
+                last = now;
+            }
+
+            battle.Commit(new EndTurnOrder());
+            CombatTests.Until(battle, 0);
+        }
+
+        Assert.True(last is { RoundsOld: >= 1 });
+    }
+
+    [Fact]
     public void The_forecast_of_a_move_is_quick_enough_to_follow_the_pointer()
     {
         var battle = new Battle(Rosters.Station, Rosters.Outpost(Rosters.Station), 3);

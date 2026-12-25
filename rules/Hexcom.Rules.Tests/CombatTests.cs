@@ -234,6 +234,9 @@ public class CombatTests
         battle.AnswerSuggested();
         Assert.Equal(2, battle.Log.OfType<ShotFired>().Select(s => s.Shooter).Distinct().Count());
         Assert.DoesNotContain(battle.Log.OfType<Reacted>(), r => r.Soldier == 3);
+
+        // The trap is sprung: nobody lies in it any more.
+        Assert.All(battle.Everyone, s => Assert.Equal(((HeldArc?)null, (HeldArc?)null), (s.Held, s.Watches)));
     }
 
     [Fact]
@@ -451,6 +454,25 @@ public class CombatTests
         Assert.Null(battle.Everyone[0].Watches);
         Assert.Null(battle.Commit(new EndTurnOrder()).Keeps);
         Assert.Null(battle.Everyone[0].Held);
+    }
+
+    [Fact]
+    public void An_ambush_not_sprung_is_kept_up_at_the_same_price_until_he_does_something_else()
+    {
+        var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, 0), 90), Rosters.Theirs(new(40, 40), 180) }, 1);
+        var first = battle.Commit(new ArmAmbushOrder(60, 120));
+        for (var round = 0; round < 2; round++)
+        {
+            Until(battle, 0);
+            var plan = battle.Commit(new EndTurnOrder());
+            Assert.Equal(new HeldArc(60, 120, Ambush: true), plan.Keeps);
+            Assert.Equal((first.Cost, first.BankAfter), (plan.Cost, plan.BankAfter));
+            Assert.Equal(plan.Keeps, battle.Everyone[0].Held);
+        }
+
+        Until(battle, 0);
+        battle.Commit(new StanceOrder(Stance.Crouching));
+        Assert.Null(battle.Commit(new EndTurnOrder()).Keeps);
     }
 
     [Theory]

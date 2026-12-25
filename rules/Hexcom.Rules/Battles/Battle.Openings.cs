@@ -119,9 +119,10 @@ public sealed partial class Battle
         // Nobody can miss the lights going.
         var seen = InViewOf(by.Side.Other(), by);
         int? relief = PowerBringsRelief ? Round + Rules.Mission.ReliefAfterPower : null;
+        var from = relief is null ? null : ReliefBy?.Name;
         _reliefRound = relief ?? _reliefRound;
-        Note(new PowerCut(by.Id, relief), by.Side.Flag());
-        Note(new PowerCut(seen ? by.Id : null, relief), by.Side.Other().Flag());
+        Note(new PowerCut(by.Id, relief, from), by.Side.Flag());
+        Note(new PowerCut(seen ? by.Id : null, relief, from), by.Side.Other().Flag());
 
         var guards = Opponents(by).ToList();
         foreach (var guard in guards) Rouse(guard, Alertness.Wary);

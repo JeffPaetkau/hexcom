@@ -151,15 +151,20 @@ side by side.
   after a man's first in the same turn, whoever's turn it is, is 20 points worse, and a frag grenade counts as one. `ShotPlan.Chance` is the first round's.
 - A grenade does 22 at the centre. `BlastPlan.Landings` lists every hex it may burst in, falling short included, and each `BlastVictim` has the least
   and the most it may do him, the chance that it hurts him and the chance that it puts him down. The warning says if one of ours could be caught.
+  An opponent out of view may have gone: `StillThere` (0.8 this round, 0.6 of that for each round since; 0.95 and 0.9 for a post not known to be
+  roused; less for a rough place) is in the chances and the expected damage already, and `RoundsOld` says how old the sighting is.
 - `SideView.Remembered`: sentries, watchmen and officers who are no longer contacts, at their last known place, until one of ours has looked hard enough
   to have noticed a man there. Plans and `Report` count them; a `Witness` from memory says `FromMemory`. Patrols and troopers walk about, so are not kept.
 - Putting the power out brings the relief 10 rounds later, unless the alarm brings it sooner. The plan's warning says so, and `PowerCut.ReliefRound`.
+- The squad knows from the start which way the relief will come: `Mission.ReliefBy` is the place, and `From` on `AlarmRaised`, `PowerCut` and
+  `ReliefArrived` its name. How long it takes is `MissionRules.ReliefAfter`: whoever sets up the battle gives it by difficulty and way in.
 - Somebody relaxed who had no idea of an opponent when a turn began gets no surer of him than searching (74) before it ends, unless the man is within 6 m
   straight in front, or he is shot at, told, or woken by a shot, a siren or the lights going out.
 - Out of a lit room (a lamp of the same building reaches him) he sees half as well beyond 8 m, anybody outside it, until the power is cut. Both sides.
   `Witness.FromLitRoom` says that a forecast is milder for that.
 - Whoever was on overwatch and gives no order but to end his turn goes on watching the same arc at the same price: `OrderPlan.Keeps`, and
-  `Soldier.Watches` during his turn. Any other order ends it. An ambush has to be laid again.
+  `Soldier.Watches` during his turn. Any other order ends it. The same goes for an ambush (`HeldArc.Ambush`), which
+  also ends for everybody it was sprung for, whether or not he fired.
 - Somebody already in combat, surprised by a man within 4 m of him or about to be, has his whole bank and loses no beat.
 - A move runs to its end whoever comes into view: the owner's ruling.
 - Smoke is `ThrowOrder(at, GrenadeKind.Smoke)`, from `RosterEntry.Smokes` and `Soldier.Smokes`, at the price and reach of the other kind. The cloud (3 m,
