@@ -156,4 +156,106 @@ public class MissionTests
         while (battle.Round == 1) battle.Commit(new EndTurnOrder());
         Assert.All(battle.Everyone.Where(s => s.Side == Side.Hostile), h => Assert.Empty(battle.View(Side.Hostile).ContactsOf(h.Id)));
     }
+
+    // ---- news ----
+
+    private static CallOrder News(Topic topic) => new(Channel.Radio, Topic: topic);
+
+    [Fact]
+    public void Only_a_guard_who_has_seen_the_empty_stand_or_been_told_can_say_the_core_is_gone()
+    {
+        // One guard with his back to the stand, two more behind a wall; ours takes it unseen.
+        var site = Small() with { Walls = new[] { new Wall("w", new Point(17, -30), new Point(17, 30), 3) } };
+        var battle = new Battle(site, new[]
+        {
+            Rosters.Ours(new(3, 0)) with { Stance = Stance.Crouching }, Rosters.Theirs(new(14, 0), 90, initiative: 10, name: "Keeper"),
+            Rosters.Theirs(new(25, 0), 90, initiative: 5, name: "Second"), Rosters.Theirs(new(25, 8), 90, name: "Third"),
+        }, 1);
+        Assert.True(battle.Commit(new UseOrder()).Allowed);
+        battle.Commit(new EndTurnOrder());
+
+        Assert.Equal(1, battle.Active!.Id);
+        Assert.Equal("Nothing to tell them", battle.Plan(News(Topic.CoreGone)).Refusal);
+        battle.Commit(new TurnOrder(270));
+        battle.AnswerSuggested();
+        var before = battle.Everyone[1].Ap;
+        var contacts = battle.View(Side.Hostile).ContactsOf(2).Count;
+        var call = battle.Commit(News(Topic.CoreGone));
+        Assert.True(call.Allowed, call.Refusal);
+        Assert.Equal(before - 8, battle.Everyone[1].Ap);
+
+        var word = Assert.Single(battle.View(Side.Hostile).EventsFrom(0).OfType<WordPassed>(), w => w.Topic == Topic.CoreGone);
+        Assert.Equal((-1, battle.Everyone[1].Hex), (word.About, word.Place));
+        Assert.Equal(new[] { 2, 3 }, word.Reached);
+        Assert.Equal(contacts, battle.View(Side.Hostile).ContactsOf(2).Count);
+        Assert.DoesNotContain(battle.View(Side.Player).EventsFrom(0), e => e is WordPassed);
+
+        // He has not seen it, but he has been told.
+        battle.Commit(new EndTurnOrder());
+        while (battle.Active!.Id != 2)
+        {
+            battle.AnswerSuggested();
+            battle.Commit(new EndTurnOrder());
+        }
+
+        Assert.True(battle.Plan(News(Topic.CoreGone)).Allowed);
+    }
+
+    [Fact]
+    public void Shooting_and_a_man_down_are_told_by_those_who_heard_or_saw_and_the_shooting_grows_old()
+    {
+        var battle = new Battle(Plans.Empty(60, new Wall("w", new Point(30, -50), new Point(30, 50), 3)), new[]
+        {
+            Rosters.Ours(new(0, 0), weapon: Armoury.AutoRifle), Rosters.Theirs(new(1.7, 0), 90, initiative: 3) with { Stats = new SoldierStats { Initiative = 3, HitPoints = 5 } },
+            Rosters.Theirs(new(8, 3), 90, initiative: 10, name: "Near"), Rosters.Theirs(new(50, 0), 90, initiative: 5, name: "Far"),
+        }, 1);
+        battle.Commit(new TurnOrder(92));
+        Assert.True(battle.Commit(new FireOrder(1)).Allowed);
+        Hold(battle);
+        Assert.True(battle.Everyone[1].Down);
+        Assert.Equal("Nothing to tell them", battle.Plan(News(Topic.Shooting)).Refusal); // the squad has no such call
+
+        Until(battle, 2);
+        Assert.True(battle.Plan(News(Topic.ManDown)).Allowed);
+        Assert.True(battle.Plan(News(Topic.Shooting)).Allowed);
+        Assert.False(battle.Plan(News(Topic.CoreGone)).Allowed);
+
+        Until(battle, 3);
+        Assert.False(battle.Plan(News(Topic.ManDown)).Allowed);
+        Assert.True(battle.Plan(News(Topic.Shooting)).Allowed);
+
+        while (battle.Round < 4 || battle.Active!.Id != 3) Until(battle, 3);
+        Assert.False(battle.Plan(News(Topic.Shooting)).Allowed);
+    }
+
+    [Fact]
+    public void Orders_go_to_whoever_can_hear_them_and_need_somebody_who_can()
+    {
+        var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(-50, 0), 270), Rosters.Theirs(new(0, 0), 90, initiative: 10), Rosters.Theirs(new(40, 0), 90, name: "Far") }, 1);
+        Until(battle, 1);
+        Assert.Equal("Nobody would hear", battle.Plan(new CallOrder(Channel.Shout, Topic: Topic.Orders)).Refusal);
+        var there = Hex.At(20, 10);
+        Assert.True(battle.Commit(new CallOrder(Channel.Radio, Topic: Topic.Orders, Place: there)).Allowed);
+        var word = Assert.Single(battle.Log.OfType<WordPassed>());
+        Assert.Equal((Topic.Orders, there), (word.Topic, word.Place));
+        Assert.Equal(new[] { 2 }, word.Reached);
+        Assert.Empty(battle.View(Side.Hostile).ContactsOf(2));
+    }
+
+    private static void Hold(Battle battle)
+    {
+        while (battle.Window is { } window) battle.Answer(window.Open.First().Reactor, window.Open.First().Options.First(o => o.Action == ReactionAction.Hold));
+    }
+
+    /// <summary>Everybody passes until it is somebody's turn; if it is his already, his next.</summary>
+    private static void Until(Battle battle, int soldier)
+    {
+        do
+        {
+            battle.Commit(new EndTurnOrder());
+            Hold(battle);
+            Assert.True(battle.Round < 20);
+        }
+        while (battle.Active!.Id != soldier);
+    }
 }

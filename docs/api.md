@@ -92,7 +92,8 @@ glass from `view.Field` and the view's own events.
 
 - `DoorMoved` and `GlassBroken` come to each side separately. `FoundSo` true means it happened earlier, unnoticed: set it so, without sound or
   movement. `By` is null unless the doer was seen.
-- `WentDown.FoundSo`: a body come upon. `ShotFired.StruckSoldier` is null when the round struck somebody your side cannot see.
+- `WentDown.FoundSo`: a body come upon. `ShotFired.StruckSoldier` is null when the round struck somebody your side cannot see. `Struck` is then `Nothing`.
+- `SeenCalling`: an opponent in view is on the radio or shouting. Your own side's calls are `WordPassed`, which the other side never gets.
 - `UseOrder` at the generator (`PlaceKind.Power`) sets `Mission.PowerCut`, for good: every `Matter.Field` wall is gone, the alarm panels are dead,
   the lamps should dim. `PowerCut` goes to both sides. Every guard is at least wary, and the nearest not in a fight is given a contact at the
   switch (searching, by `Sign`), so an ordinary mind goes to look.
@@ -134,6 +135,10 @@ side by side.
   way: 35, blur 0.3 a metre, and wary. Friends of the shooter are roused the same way.
 - Told news is as old as it was with the teller (`Contact.RoundsOld`). A soldier reports by himself only what he saw this round or last, and not when
   he has just gone on overwatch or into ambush: then it waits for his next turn. `OrderPlan.BankAfter` counts the report.
+- `CallOrder` with a `Topic` (`CoreGone`, `ManDown`, `Shooting`, `Orders`) is the garrison's news other than contacts, at the same price and overheard the same way. The
+  referee refuses what the caller cannot know: the core only if he has seen the stand empty or been told; a man down if he fell within 13 m or in his
+  sight or was found; shooting if he heard some in the last two rounds; orders never. It makes no contact, but it wakes whom it reaches: alert, or wary for shooting.
+- The relief takes 7 rounds from the alarm.
 - What a witness is thought to know rests on the last reading of his mind: somebody last seen in a fight counts as searching at least, not unaware.
 - Whether a door between two rooms stands open is noticed within 15 m, any other door or window within 60.
 - Told and heard certainty stop at 70 and 60: nobody is startled by, or can shoot at, what he was only told.
