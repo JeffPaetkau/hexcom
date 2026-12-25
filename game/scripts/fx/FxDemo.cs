@@ -49,7 +49,7 @@ public partial class FxDemo : Node3D
 
         AddChild(_marks = new Marks { Name = "Marks", Immediate = _shot is not null });
         AddChild(_sound = new Sound { Name = "Sound" });
-        AddChild(_effects = new Effects { Name = "Effects", Sound = _sound });
+        AddChild(_effects = new Effects { Name = "Effects", Sound = _sound, GroundAt = GroundAt });
 
         var focus = Pair("--focus") ?? Vector2.Zero;
         float pitch = Mathf.DegToRad(Number("--pitch") ?? 52f), yaw = Mathf.DegToRad(Number("--yaw") ?? 0f), back = Number("--zoom") ?? 34f;
@@ -147,7 +147,44 @@ public partial class FxDemo : Node3D
         }
     }
 
-    private bool Effect(string name) => false;
+    private bool Effect(string name)
+    {
+        // Shooter by the crates; targets on walls, boxes and the ground around the yard.
+        Vector3 Muzzle(float x, float z) => new(x, GroundAt(x, z) + 1.42f, z);
+        var gun = Muzzle(-0.6f, 7.4f);
+        var wall = new Vector3(4.6f, 1.5f, -2.62f);
+        var wallNormal = new Vector3(-Mathf.Sin(Mathf.DegToRad(17f)), 0f, Mathf.Cos(Mathf.DegToRad(17f)));
+        Vector3 Near(Vector3 at, float by) => at + new Vector3((float)GD.RandRange(-by, by), (float)GD.RandRange(-by, by), 0f);
+
+        switch (name)
+        {
+            case "rifle": _ = _effects.Fire(Gun.Rifle, gun, new[] { new Landing(Near(wall, 0.4f), Surface.Concrete, wallNormal), new Landing(Near(wall, 0.4f), Surface.Concrete, wallNormal), new Landing(Near(wall, 0.4f), Surface.Concrete, wallNormal), new Landing(Near(wall, 0.4f), Surface.Concrete, wallNormal) }); break;
+            case "smg": _ = _effects.Fire(Gun.Smg, gun, new[] { new Landing(new Vector3(4.2f, 0.8f, 5.9f), Surface.Metal, new Vector3(-0.4f, 0f, 0.9f)), new Landing(new Vector3(4.4f, 0.9f, 5.9f), Surface.Metal, new Vector3(-0.4f, 0f, 0.9f)), new Landing(new Vector3(3.2f, 0.05f, 5.4f), Surface.Dirt, Vector3.Up) }); break;
+            case "marksman": _ = _effects.Fire(Gun.Marksman, gun, new[] { new Landing(wall, Surface.Armour, wallNormal) }); break;
+            case "carbine": _ = _effects.Fire(Gun.EnergyCarbine, gun, new[] { new Landing(Near(wall, 0.3f), Surface.Concrete, wallNormal), new Landing(Near(wall, 0.3f), Surface.Concrete, wallNormal), new Landing(Near(wall, 0.3f), Surface.Concrete, wallNormal) }); break;
+            case "energy": _ = _effects.Fire(Gun.EnergyRifle, gun, new[] { new Landing(wall, Surface.Concrete, wallNormal) }); break;
+            case "enemy": _ = _effects.Fire(Gun.EnergyRifle, Muzzle(11f, 3.4f), new[] { new Landing(new Vector3(-3f, 1f, 5.7f), Surface.Metal, new Vector3(0.9f, 0f, -0.2f)) }, MarkSide.Theirs); break;
+            case "explode": _ = _effects.Explode(Stand(new Vector2(-1f, 3f)), 3.5f); break;
+            case "grenade": _ = _effects.Grenade(gun, Stand(new Vector2(-6f, 4f)), 3.5f); break;
+            case "impacts":
+                var x = -4.5f;
+                foreach (var surface in Enum.GetValues<Surface>())
+                {
+                    _effects.Impact(surface, new Vector3(x, surface == Surface.Dirt ? GroundAt(x, 3f) : 1.1f, 3f), surface == Surface.Dirt ? Vector3.Up : new Vector3(0.3f, 0f, 1f));
+                    x += 1.4f;
+                }
+                break;
+            case "glass": _effects.BreakGlass(new Vector3(0f, 1.6f, 3f), Vector3.Back, 1.4f, 1.0f, new Vector3(0.5f, 0f, 1f)); break;
+            case "field": _effects.FlareField(new Vector3(0f, 1.3f, 3f), Vector3.Back); break;
+            case "smoke": var barrel = new Node3D { Position = new Vector3(0f, 1.4f, 3f) }; AddChild(barrel); _effects.BarrelSmoke(barrel); break;
+            case "alarm": _effects.SetAlarm("a", new Vector3(7.6f, 3.2f, -1.4f), true); break;
+            case "core": _effects.SetCore("c", new Vector3(5.5f, 1.1f, -5f), true); break;
+            case "dropship": _ = _effects.DropShipDust(Stand(new Vector2(0f, 6f)), 5f); break;
+            case "step": _effects.Dust(Stand(new Vector2(-3f, 3f))); break;
+            default: return false;
+        }
+        return true;
+    }
 
     private void Sights()
     {
