@@ -255,12 +255,14 @@ public class MindsBehaviourTests
     [Fact]
     public void Whoever_stays_with_the_core_stands_where_he_can_see_it()
     {
-        var field = new Field(Station);
-        var stand = field.Nearest(Station.Places.First(p => p.Kind == PlaceKind.Objective).At)!.Value;
+        var stand = new Field(Station).Nearest(Station.Places.First(p => p.Kind == PlaceKind.Objective).At)!.Value;
         var stayed = 0;
         foreach (var (seed, way) in new[] { (41, "pad"), (803, "gate"), (805, "gap"), (806, "rear") })
         {
-            var held = MindsPlay.Raid(seed, way).Hostile.Trace.Thoughts.Where(t => t.Reason.StartsWith("staying with the core", StringComparison.Ordinal) && t.Order.StartsWith("holds", StringComparison.Ordinal)).ToList();
+            var play = MindsPlay.Raid(seed, way);
+            // The doors as they were left, since a man in the next room can see it through an open one.
+            var field = play.Battle.View(Side.Hostile).Field;
+            var held = play.Hostile.Trace.Thoughts.Where(t => t.Reason.StartsWith("staying with the core", StringComparison.Ordinal) && t.Order.StartsWith("holds", StringComparison.Ordinal)).ToList();
             stayed += held.Count;
             // Somebody new to the job may need a turn to get there.
             foreach (var man in held.GroupBy(t => t.Soldier))

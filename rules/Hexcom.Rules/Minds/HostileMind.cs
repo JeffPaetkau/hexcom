@@ -97,7 +97,7 @@ public sealed partial class HostileMind : IMind
                 Mover = _mover,
                 DutyOf = id => _heads.TryGetValue(id, out var h) ? h.Duty : Role.Trooper,
                 HomeOf = id => _heads.TryGetValue(id, out var h) ? h.Home : default,
-                Core = view.Field.Site.Places.Where(p => p.Kind == PlaceKind.Objective).Select(p => _lay.Near(p.At)).FirstOrDefault(),
+                Core = view.Field.Site.Places.Where(p => p.Kind == PlaceKind.Objective).Select(p => view.Field.Nearest(p.At)).FirstOrDefault(),
                 Panels = view.Field.Site.Places.Where(p => p.Kind == PlaceKind.Alarm).Select(p => (p.Id, _lay.Near(p.At)))
                     .Where(p => p.Item2 is not null).Select(p => (p.Id, p.Item2!.Value)).ToList(),
             };
