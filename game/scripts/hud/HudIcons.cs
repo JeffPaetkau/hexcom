@@ -54,6 +54,18 @@ public static class HudIcons
         _ => "use",
     };
 
+    /// <summary>The word under the icon on the action bar, short enough for its cell.</summary>
+    public static string Short(ActionKind kind) => kind switch
+    {
+        ActionKind.SnapShot => "Snap",
+        ActionKind.StandardShot => "Standard",
+        ActionKind.AimedShot => "Aimed",
+        ActionKind.TakeCore => "Take core",
+        ActionKind.CallIn => "Call it in",
+        ActionKind.HoldFire => "Hold",
+        _ => kind.ToString(),
+    };
+
     public static string Of(Mind mind) => mind switch
     {
         Mind.Unaware => "eye-closed",
@@ -139,6 +151,7 @@ public static class HudIcons
         ["warning"] = "<path d=\"M12 3.400 21.600 20H2.400z\"/><path d=\"M12 9.600v5\" stroke-width=\"2\"/><path d=\"M12 17.400v.1\" stroke-width=\"2\"/>",
         ["left"] = "<path d=\"M14.500 5.500 8 12l6.500 6.500\" stroke-width=\"2\"/>",
         ["right"] = "<path d=\"M9.500 5.500 16 12l-6.500 6.500\" stroke-width=\"2\"/>",
+        ["arrow"] = "<path d=\"M3 12h17M14 6l6 6-6 6\" stroke-width=\"2\"/>",
         ["tick"] = "<path d=\"M4.500 12.500 10 18 19.500 7\" stroke-width=\"2\"/>",
         ["kinetic"] = "<path " + Solid + " d=\"M9 9.500 12 3.500l3 6V19H9zM8 20.200h8V22H8z\"/>",
         ["energy"] = "<path " + Solid + " d=\"M14 2 5 13.500h5.500L9 22l9.500-12H13z\"/>",

@@ -86,8 +86,6 @@ public static class HudStyle
         if (Faces.TryGetValue((weight, spacing), out var face)) return face;
         var tag = TextServerManager.GetPrimaryInterface().NameToTag("wght");
         var made = new FontVariation { BaseFont = File(), VariationOpentype = new Godot.Collections.Dictionary { { tag, weight } } };
-        // Figures of one width, so that a number does not jiggle as it counts.
-        made.OpentypeFeatures = new Godot.Collections.Dictionary { { TextServerManager.GetPrimaryInterface().NameToTag("tnum"), 1 } };
         if (spacing != 0) made.SpacingGlyph = spacing;
         Faces[(weight, spacing)] = made;
         return made;
@@ -266,6 +264,7 @@ public partial class HudGlass : ColorRect
     public Color Accent { set => _look.SetShaderParameter("accent", value); }
     public Color Edge { set => _look.SetShaderParameter("edge", value); }
     public Color Tint { set => _look.SetShaderParameter("tint", value); }
+    public float Sheen { set => _look.SetShaderParameter("sheen", value); }
     public float Blur { set => _look.SetShaderParameter("blur", value); }
 
     public void Place(Rect2 at)
@@ -278,21 +277,29 @@ public partial class HudGlass : ColorRect
 
 public static class HudShade
 {
-    private static GradientTexture2D? _shade;
+    private static Texture2D? _both, _right;
 
     /// <summary>A dark band that fades out to the left and right, to put words on without drawing a box.</summary>
     public static void Shade(this CanvasItem on, Rect2 at, float strength)
+        => on.DrawTextureRect(_both ??= Soft(x => Rise(x / 0.3f) * Rise((1 - x) / 0.3f)), at, false, new Color(HudStyle.Dark, strength));
+
+    /// <summary>The same for words that stand against the left edge: full there, gone at the right.</summary>
+    public static void ShadeFromLeft(this CanvasItem on, Rect2 at, float strength)
+        => on.DrawTextureRect(_right ??= Soft(x => Rise((1 - x) / 0.65f)), at, false, new Color(HudStyle.Dark, strength));
+
+    private static float Rise(float t) { t = Mathf.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+
+    /// <summary>Soft above and below as well, or the band is seen as a band.</summary>
+    private static Texture2D Soft(System.Func<float, float> across)
     {
-        _shade ??= new GradientTexture2D
-        {
-            Width = 256, Height = 4, Fill = GradientTexture2D.FillEnum.Linear,
-            FillFrom = new Vector2(0, 0), FillTo = new Vector2(1, 0),
-            Gradient = new Gradient
+        const int w = 128, h = 32;
+        var image = Image.CreateEmpty(w, h, false, Image.Format.Rgba8);
+        for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
             {
-                Offsets = new[] { 0f, 0.22f, 0.5f, 0.78f, 1f },
-                Colors = new[] { new Color(1, 1, 1, 0), new Color(1, 1, 1, 0.8f), Colors.White, new Color(1, 1, 1, 0.8f), new Color(1, 1, 1, 0) },
-            },
-        };
-        on.DrawTextureRect(_shade, at, false, new Color(HudStyle.Dark, strength));
+                var v = (y + 0.5f) / h;
+                image.SetPixel(x, y, new Color(1, 1, 1, across((x + 0.5f) / w) * Rise(v / 0.28f) * Rise((1 - v) / 0.28f)));
+            }
+        return ImageTexture.CreateFromImage(image);
     }
 }

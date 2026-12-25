@@ -19,7 +19,10 @@ namespace Hexcom.Game.Interface;
 public partial class HudDemo : Node3D
 {
     private readonly Dictionary<string, Vector3> _heads = new();
-    private readonly Dictionary<string, Node3D> _figures = new();
+    private readonly Dictionary<string, List<Node3D>> _figures = new();
+
+    /// <summary>Noon on pale ground, to see whether everything still reads.</summary>
+    private static bool Bright => Array.IndexOf(OS.GetCmdlineUserArgs(), "--bright") >= 0;
     private BattleHud _hud = null!;
     private Camera3D _camera = null!;
     private readonly Queue<string> _left = new();
@@ -30,7 +33,7 @@ public partial class HudDemo : Node3D
 
     private static readonly string[] Moments =
     {
-        "orders", "hover", "hover-far", "aiming", "aiming-refused", "overwatch", "reaction", "surprise", "others", "ten", "ten-more",
+        "orders", "hover", "hover-far", "aiming", "aiming-refused", "refused", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
         "contact", "alarm", "round", "hits", "log", "core", "briefing", "pause", "options", "debrief", "lost",
     };
 
@@ -58,10 +61,17 @@ public partial class HudDemo : Node3D
             _state = _left.Dequeue();
         }
 
+        if (Array.IndexOf(args, "--probe") >= 0)
+        {
+            _probe = Presses();
+            var window = GetWindow();
+            window.Unfocusable = true;
+        }
+
         BuildPlace();
         BuildPeople();
 
-        _hud = new BattleHud { Locate = id => _heads.TryGetValue(id, out var at) ? at : null };
+        _hud = new BattleHud { Locate = id => _heads.TryGetValue(id, out var at) ? at + _away : null };
         AddChild(_hud);
         _hud.Options = new[]
         {
@@ -81,6 +91,7 @@ public partial class HudDemo : Node3D
 
     public override void _Process(double delta)
     {
+        if (_probe is not null) { Probe(); return; }
         if (_file is null && _folder is null) return;
         _frames++;
         if (_frames == 5) _hud.Settle();
@@ -100,6 +111,76 @@ public partial class HudDemo : Node3D
         var at = Array.IndexOf(Moments, _state);
         if (key.Keycode == Key.Pagedown) Enter(_state = Moments[(at + 1) % Moments.Length]);
         if (key.Keycode == Key.Pageup) Enter(_state = Moments[(at + Moments.Length - 1) % Moments.Length]);
+    }
+
+    // ---- The keys and clicks, pressed by themselves: what is asked for is printed against what was done
+
+    private IEnumerator<(string What, Action Do)>? _probe;
+    private int _wait;
+
+    private void Probe()
+    {
+        // A third of a second apart, because the interface refuses faster ones on purpose.
+        if (_wait-- > 0) return;
+        _wait = 30;
+        if (!_probe!.MoveNext()) { GetTree().Quit(); return; }
+        GD.Print($"--- {_probe.Current.What}");
+        _probe.Current.Do();
+    }
+
+    private IEnumerator<(string, Action)> Presses()
+    {
+        (string, Action) Key_(Key key, bool shift = false) => ($"key {(shift ? "shift " : "")}{key}", () =>
+        {
+            foreach (var down in new[] { true, false }) Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down, ShiftPressed = shift });
+        });
+        (string, Action) Click(string what, Func<Vector2> at, MouseButton button = MouseButton.Left, Vector2 drag = default) => ($"{button} {what}", () =>
+        {
+            var spot = GetViewport().GetFinalTransform() * at();
+            Input.ParseInputEvent(new InputEventMouseMotion { Position = spot, GlobalPosition = spot });
+            Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = button, Pressed = true, Position = spot, GlobalPosition = spot });
+            Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = button, Pressed = false, Position = spot + drag, GlobalPosition = spot + drag });
+        });
+        var screen = _hud.Screen;
+        yield return Key_(Key.Space);
+        yield return Key_(Key.Key4);
+        yield return Key_(Key.Tab);
+        yield return Key_(Key.Tab, true);
+        yield return Key_(Key.Space);
+        yield return Key_(Key.Escape);
+        yield return Key_(Key.V);
+        yield return Click("the ground, short", () => screen / 2, MouseButton.Right);
+        yield return Key_(Key.Key2);
+        yield return Click("the ground, dragged", () => screen / 2, MouseButton.Right, new Vector2(60, 0));
+        yield return Click("fire on the target panel", () => _hud.PlaceOf("fire"));
+        yield return Click("next on the target panel", () => _hud.PlaceOf("right"));
+        yield return Key_(Key.Escape);
+        yield return Click("third action", () => _hud.PlaceOf("standard"));
+        yield return Key_(Key.Escape);
+        yield return Click("the sentry", () => _camera.UnprojectPosition(_heads["gate1"]) + new Vector2(0, 12));
+        yield return Click("bare ground", () => new Vector2(screen.X * 0.6f, screen.Y * 0.62f));
+        yield return Key_(Key.Escape);
+        yield return Key_(Key.Down);
+        yield return Key_(Key.Down);
+        yield return Key_(Key.Enter);
+        yield return Key_(Key.Escape);
+        yield return Key_(Key.Escape);
+        yield return Key_(Key.Backspace);
+        yield return ("reaction comes", () => Enter("reaction"));
+        yield return Key_(Key.Space);
+        yield return ("reaction comes", () => Enter("reaction"));
+        yield return Key_(Key.Key3);
+        yield return ("reaction comes", () => Enter("reaction"));
+        yield return Key_(Key.Key4);
+        yield return ("reaction comes", () => Enter("reaction"));
+        yield return Click("second option", () => _hud.PlaceOf("standard"));
+        yield return ("briefing", () => Enter("briefing"));
+        yield return Key_(Key.O);
+        yield return Key_(Key.Escape);
+        yield return Key_(Key.Space);
+        yield return Click("end turn", () => _hud.PlaceOf("end"));
+        yield return ("debrief", () => Enter("debrief"));
+        yield return Key_(Key.R);
     }
 
     private void Listen()
@@ -128,7 +209,7 @@ public partial class HudDemo : Node3D
     private static readonly SoldierView Reyes = new()
     {
         Id = "reyes", Name = "Reyes", Role = "Leader", Ap = 75, Hp = 58, HpMax = 70, Stance = HudStance.Crouching, Grenades = 1,
-        Weapon = new WeaponView { Name = "Pulse carbine", Family = WeaponFamily.Energy, Heat = 0.42f, ShotsUntilHot = 3 }, Notice = Notice.Exposed,
+        Weapon = new WeaponView { Name = "Pulse carbine", Family = WeaponFamily.Energy, Heat = 0.42f, ShotsUntilHot = 3 }, Notice = Notice.Suspected,
     };
 
     private static readonly SoldierView Voss = new()
@@ -222,8 +303,8 @@ public partial class HudDemo : Node3D
         }).ToArray();
         return Base() with
         {
-            Round = 6, Enemies = enemies, Mission = Raid with { AlarmRaised = true, ReliefIn = 3 },
-            Order = Order.Concat(new TurnSlot[] { new() { Id = "officer", Name = "Officer", Side = HudSide.Theirs, Mind = Mind.Alerted }, new() { Id = "r1", Name = "Rifleman", Side = HudSide.Theirs, Mind = Mind.Searching } }).ToArray(),
+            Round = 6, Enemies = enemies, Soldier = Reyes with { Notice = Notice.Noticed }, Mission = Raid with { AlarmRaised = true, ReliefIn = 3 },
+            Order = Order.Select(o => enemies.FirstOrDefault(e => e.Id == o.Id) is { } e ? o with { Mind = e.Mind } : o).Concat(new TurnSlot[] { new() { Id = "officer", Name = "Officer", Side = HudSide.Theirs, Mind = Mind.Alerted }, new() { Id = "r1", Name = "Rifleman", Side = HudSide.Theirs, Mind = Mind.Searching } }).ToArray(),
             Squad = new SquadTag[]
             {
                 new() { Id = "reyes", At = default, Name = "Reyes", Hp = 58, HpMax = 70, Active = true, Notice = Notice.Noticed, By = new[] { "gate1" } },
@@ -243,9 +324,10 @@ public partial class HudDemo : Node3D
 
     private void Enter(string moment)
     {
-        _hud.ClosePause(); _hud.CloseBriefing(); _hud.CloseDebrief(); _hud.HoldMore(false);
+        _hud.ClosePause(); _hud.CloseBriefing(); _hud.CloseDebrief(); _hud.HoldMore(false); _hud.ClearFeedback();
         var capture = _file is not null || _folder is not null;
         if (capture) _hud.PointAt(new Vector2(-50, -50));
+        _away = Vector3.Zero;
         var state = Base();
         var hover = new HexView { At = new Vector3(1, 0, 1), Cost = 35, Strides = 7, Banked = 28, KnownEnemies = 3, CoveredFrom = 2, Cover = CoverGrade.Low, SeenBy = 1 };
         switch (moment)
@@ -260,6 +342,15 @@ public partial class HudDemo : Node3D
                 break;
             case "aiming": state = state with { Selected = "aimed", Target = Aim("aimed"), Preview = new ApPreview(60, 10) }; break;
             case "aiming-refused": state = state with { Selected = "standard", Target = Aim("standard") with { Refusal = "The gate house is in the way" } }; break;
+            case "refused":
+                state = state with { Actions = Bar(0.2f, 0.4f, 0.65f, "No target in view"), Hover = null };
+                if (capture) _hud.PointAt(_hud.Screen - new Vector2(_hud.Screen.X / 2f + 90, 60));
+                break;
+            case "behind":
+                // Men behind the panels and under the strip, to see that their tags keep off both.
+                state = Ten();
+                _away = new Vector3(0.6f, 0, 9.5f);
+                break;
             case "overwatch":
                 state = state with
                 {
@@ -296,10 +387,14 @@ public partial class HudDemo : Node3D
         }
         if (moment != "log" && _logOpen) _hud.ToggleLog();
         _logOpen = moment == "log";
+        // Only those the squad knows of stand about, as in the game.
+        foreach (var (id, parts) in _figures)
+            foreach (var part in parts) part.Visible = state.Enemies.Any(e => e.Id == id) || state.Squad.Any(s => s.Id == id);
         _hud.Show(_shown = state);
     }
 
     private bool _logOpen;
+    private Vector3 _away;
 
     private void Point(Vector3 at) { if (_file is not null || _folder is not null) _hud.PointAt(_camera.UnprojectPosition(at)); }
 
@@ -346,7 +441,7 @@ public partial class HudDemo : Node3D
         Kind = "Raid", Title = "Outpost Kessel", Place = "Dusk, clear, a light wind from the west",
         Situation = "A relay outpost holds a data core we want. The garrison is small, bored and does not expect company. Go in however you like, take the core from the main building and get out again. If the alarm goes, a relief team is a few minutes away.",
         Objectives = new[] { "Take the data core from the main building", "Get everyone out by any of the ways in" },
-        WaysIn = new WayIn[] { new("A", "Front gate", "Short, lit, two sentries"), new("B", "Fence gap", "Dark, a long crawl"), new("C", "Rear wall", "Over the top, by the generator"), new("D", "Landing pad", "Open ground, nobody looks") },
+        WaysIn = new WayIn[] { new("A", "Front gate", "Short, lit, two sentries"), new("B", "Fence gap", "Dark and in nobody’s view, but it is a long crawl and it opens right beside the barracks"), new("C", "Rear wall", "Over the top, by the generator"), new("D", "Landing pad", "Open ground, nobody looks") },
         Squad = new SquadMember[] { new("Reyes", "Leader", "Pulse carbine"), new("Kade", "Scout", "Compact SMG"), new("Ito", "Gunner", "Automatic rifle"), new("Voss", "Marksman", "Longrifle") },
         Opposition = new[] { "Two sentries on the gate, one man in the tower", "A patrol of two along the fence", "Others inside; how many is not known" },
         Plan = new PlanMap(new Rect2(-48, -34, 96, 66), new PlanShape[]
@@ -355,10 +450,10 @@ public partial class HudDemo : Node3D
             new(PlanKind.Pad, Circle(new Vector2(30, -14), 9), true, "Pad"),
             new(PlanKind.Fence, new Vector2[] { new(-8, 12), new(-34, 12), new(-34, -2), }, false), new(PlanKind.Fence, new Vector2[] { new(-34, -7), new(-34, -26), new(-14, -26) }, false),
             new(PlanKind.Wall, new Vector2[] { new(-14, -26), new(16, -26), new(16, -25), new(-14, -25) }), new(PlanKind.Fence, new Vector2[] { new(16, -26), new(18, -26), new(18, 12), new(4, 12) }, false),
-            new(PlanKind.Building, new Vector2[] { new(-6, -20), new(11, -20), new(11, -7), new(3, -7), new(3, -4), new(-6, -4) }, true, "Main"), new(PlanKind.Room, new Vector2[] { new(3, -20), new(3, -7) }, false),
+            new(PlanKind.Building, new Vector2[] { new(-6, -20), new(11, -20), new(11, -7), new(3, -7), new(3, -4), new(-6, -4) }, true, "Command block"), new(PlanKind.Room, new Vector2[] { new(3, -20), new(3, -7) }, false),
             new(PlanKind.Building, new Vector2[] { new(-28, -20), new(-15, -20), new(-15, -11), new(-28, -11) }, true, "Barracks"),
-            new(PlanKind.Building, new Vector2[] { new(-12, 6), new(-7, 6), new(-7, 11), new(-12, 11) }, true, "Gate"), new(PlanKind.Building, new Vector2[] { new(11, 4), new(15, 4), new(15, 8), new(11, 8) }, true, "Tower"),
-            new(PlanKind.Building, new Vector2[] { new(12, -23), new(16, -23), new(16, -19), new(12, -19) }, true, "Power"), new(PlanKind.Prop, new Vector2[] { new(-24, 0), new(-18, 0), new(-18, 2.4f), new(-24, 2.4f) }), new(PlanKind.Prop, new Vector2[] { new(-22, 4), new(-16, 5), new(-16.4f, 7.4f), new(-22.4f, 6.4f) }),
+            new(PlanKind.Building, new Vector2[] { new(-12, 6), new(-7, 6), new(-7, 11), new(-12, 11) }, true, "Gatehouse"), new(PlanKind.Building, new Vector2[] { new(11, 4), new(15, 4), new(15, 8), new(11, 8) }, true, "Tower"),
+            new(PlanKind.Building, new Vector2[] { new(12, -23), new(16, -23), new(16, -19), new(12, -19) }, true, "Generator"), new(PlanKind.Prop, new Vector2[] { new(-24, 0), new(-18, 0), new(-18, 2.4f), new(-24, 2.4f) }), new(PlanKind.Prop, new Vector2[] { new(-22, 4), new(-16, 5), new(-16.4f, 7.4f), new(-22.4f, 6.4f) }),
         }, new PlanMark[]
         {
             new(PlanMarkKind.WayIn, new Vector2(-1, 12), "A"), new(PlanMarkKind.WayIn, new Vector2(-34, -4.5f), "B"), new(PlanMarkKind.WayIn, new Vector2(2, -25.5f), "C"), new(PlanMarkKind.WayIn, new Vector2(20, -8), "D"),
@@ -404,12 +499,12 @@ public partial class HudDemo : Node3D
         {
             Environment = new Godot.Environment
             {
-                BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(0.36f, 0.27f, 0.29f), AmbientLightSource = Godot.Environment.AmbientSource.Color,
-                AmbientLightColor = new Color(0.42f, 0.5f, 0.68f), AmbientLightEnergy = 0.55f, TonemapMode = Godot.Environment.ToneMapper.Aces, SsaoEnabled = true,
-                FogEnabled = true, FogLightColor = new Color(0.42f, 0.33f, 0.34f), FogDensity = 0.007f,
+                BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = Bright ? new Color(0.72f, 0.78f, 0.84f) : new Color(0.34f, 0.33f, 0.4f), AmbientLightSource = Godot.Environment.AmbientSource.Color,
+                AmbientLightColor = new Color(0.42f, 0.55f, 0.8f), AmbientLightEnergy = Bright ? 1.3f : 0.75f, TonemapMode = Godot.Environment.ToneMapper.Aces, SsaoEnabled = true,
+                FogEnabled = true, FogLightColor = new Color(0.4f, 0.37f, 0.42f), FogDensity = 0.007f,
             },
         });
-        AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-16, -62, 0), LightColor = new Color(1f, 0.66f, 0.42f), LightEnergy = 1.7f, ShadowEnabled = true });
+        AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-16, -62, 0), LightColor = Bright ? new Color(1f, 0.95f, 0.86f) : new Color(1f, 0.74f, 0.52f), LightEnergy = Bright ? 2.6f : 1.0f, ShadowEnabled = true });
 
         var concrete = new Color(0.4f, 0.4f, 0.39f);
         Box(new Vector3(0, -0.5f, -10), new Vector3(160, 1, 160), new Color(0.27f, 0.25f, 0.2f));
@@ -440,7 +535,7 @@ public partial class HudDemo : Node3D
     {
         var tall = low ? 1.25f : 1.8f;
         var cloth = theirs ? new Color(0.33f, 0.27f, 0.24f) : new Color(0.2f, 0.26f, 0.29f);
-        void Part(Mesh mesh, Vector3 offset, Color colour) { ((PrimitiveMesh)mesh).Material = new StandardMaterial3D { AlbedoColor = colour, Roughness = 0.8f }; AddChild(new MeshInstance3D { Mesh = mesh, Position = at + offset }); }
+        void Part(Mesh mesh, Vector3 offset, Color colour) { ((PrimitiveMesh)mesh).Material = new StandardMaterial3D { AlbedoColor = colour, Roughness = 0.8f }; var node = new MeshInstance3D { Mesh = mesh, Position = at + offset }; AddChild(node); if (!_figures.TryGetValue(id, out var all)) _figures[id] = all = new List<Node3D>(); all.Add(node); }
         Part(new CapsuleMesh { Radius = 0.24f, Height = tall - 0.28f }, new Vector3(0, (tall - 0.28f) / 2, 0), cloth);
         Part(new SphereMesh { Radius = 0.14f, Height = 0.29f }, new Vector3(0, tall - 0.15f, 0), cloth.Lightened(0.15f));
         Part(new BoxMesh { Size = new Vector3(0.07f, 0.1f, 0.8f) }, new Vector3(0.2f, tall * 0.7f, theirs ? 0.35f : -0.35f), new Color(0.1f, 0.1f, 0.1f));

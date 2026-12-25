@@ -44,6 +44,7 @@ public partial class TagLayer : HudPart
     private readonly Dictionary<string, Memory> _memory = new();
     private readonly List<Pop_> _pops = new();
     private readonly List<Rect2> _taken = new();
+    private readonly List<Rect2> _furniture = new();
     private float _clock;
     private bool _settled;
 
@@ -77,10 +78,12 @@ public partial class TagLayer : HudPart
 
     public override void Settle()
     {
-        foreach (var memory in _memory.Values) memory.Fill.Snap(memory.Fill.Goal);
+        foreach (var memory in _memory.Values) { memory.Fill.Snap(memory.Fill.Goal); memory.Changed = 99; }
         _settled = true;
         base.Settle();
     }
+
+    public void Clear() => _pops.Clear();
 
     public void Pop(Vector3 at, string text, PopKind kind)
     {
@@ -109,7 +112,9 @@ public partial class TagLayer : HudPart
         _camera = GetViewport().GetCamera3D();
         if (_camera is null) return;
         _taken.Clear();
-        _taken.AddRange(Hud.Furniture());
+        _furniture.Clear();
+        _furniture.AddRange(Hud.Furniture());
+        _taken.AddRange(_furniture);
 
         PaintRings();
         PaintBeliefLines();
@@ -133,9 +138,10 @@ public partial class TagLayer : HudPart
     {
         if (!_memory.TryGetValue(id, out var memory)) _memory[id] = memory = new Memory();
         memory.Unseen = 0;
+        anchor = Clear(anchor, shape);
         var best = 0;
         var least = float.MaxValue;
-        for (var seat = 0; seat < 14; seat++)
+        for (var seat = 0; seat < 18; seat++)
         {
             var at = Rect(seat);
             var clash = 0f;
@@ -144,7 +150,7 @@ public partial class TagLayer : HudPart
                 var both = at.Intersection(other);
                 clash += both.Size.X * both.Size.Y;
             }
-            var cost = clash * 4f + SeatOffset(seat).Length() * 0.6f + (seat % 2) * 6f - (seat == memory.Seat && memory.Placed ? 26f : 0f);
+            var cost = Mathf.Sqrt(clash) * 9f + SeatOffset(seat).Length() * 0.6f + (seat % 2) * 6f - (seat == memory.Seat && memory.Placed ? 26f : 0f);
             if (cost < least) { least = cost; best = seat; }
         }
         memory.Seat = best;
@@ -163,6 +169,23 @@ public partial class TagLayer : HudPart
         }
     }
 
+    /// <summary>
+    /// The nearest height at which a tag is off the panels: below the strip and the mission line, above whatever stands at
+    /// the bottom. A man behind a panel keeps a tag on its edge rather than losing it.
+    /// </summary>
+    private Vector2 Clear(Vector2 anchor, Rect2 shape)
+    {
+        foreach (var panel in _furniture)
+        {
+            // Both sides of him, because the words may go either way.
+            var reach = Mathf.Max(shape.End.X, -shape.Position.X);
+            var body = new Rect2(anchor.X - Mathf.Min(reach, 24), anchor.Y + shape.Position.Y, 2 * Mathf.Min(reach, 24), shape.Size.Y);
+            if (!body.Intersects(panel)) continue;
+            anchor.Y = panel.GetCenter().Y < Home.Size.Y / 2f ? panel.End.Y - shape.Position.Y + 2 : panel.Position.Y - shape.End.Y - 2;
+        }
+        return anchor;
+    }
+
     /// <summary>The places tried, two to a height: words right, words left; then further up, a little to the side.</summary>
     private static Vector2 SeatOffset(int seat) => (seat / 2) switch
     {
@@ -172,7 +195,9 @@ public partial class TagLayer : HudPart
         3 => new Vector2(0, -60),
         4 => new Vector2(-26, -24),
         5 => new Vector2(26, -24),
-        _ => new Vector2(0, -84),
+        6 => new Vector2(0, -84),
+        7 => new Vector2(0, 26),
+        _ => new Vector2(0, 50),
     };
 
     // ---- Enemies
@@ -214,18 +239,18 @@ public partial class TagLayer : HudPart
         var level = focus || few ? 2 : fresh || e.Mind is >= Mind.Suspicious ? 1 : 0;
         var strength = e.SeenByActive || focus ? 1f : 0.72f;
 
-        var (first, second) = Describe(e);
+        var (first, second) = Describe(e, level == 1);
         var colour = e.Mind is { } mind ? Of(mind) : e.Knowledge == Knowledge.Shape ? Soft : new Color(1f, 0.5f, 0.43f);
         if (level == 1) (first, second) = ("", second != "" ? second : first);
 
         var words = level == 0 ? 0f : Mathf.Max(first == "" ? 0 : HudStyle.Width(first, Caps, 12), HudStyle.Width(second, Strong, 16));
         var chance = target && State.Target is { Refusal: null } shot ? Percent(shot.Chance) : null;
         var chanceWide = chance is null ? 0 : HudStyle.Width(chance, Heavy, 27) + 12;
-        var tall = level == 2 ? 36f : 24f;
+        var tall = level == 2 && first != "" ? 36f : 26f;
         var wide = level == 0 ? 0 : words + 12 + chanceWide;
         var shape = new Rect2(-R - 1, -Mathf.Max(R + 1, tall / 2f), R + 1 + (level == 0 ? R + 1 : R + 5 + wide), Mathf.Max(2 * R + 2, tall));
 
-        var anchor = head + new Vector2(0, -30);
+        var anchor = new Vector2(Mathf.Clamp(head.X, 24, Home.Size.X - 24), Mathf.Max(head.Y - 30, 24));
         var at = Seat(e.Id, anchor, shape, out var mirrored).Round();
 
         // The line down to his head. Longer when the tag had to move.
@@ -238,20 +263,20 @@ public partial class TagLayer : HudPart
             var plate = new Rect2(at.X, at.Y - tall / 2f, R + 5 + wide, tall);
             if (mirrored) plate.Position = new Vector2(at.X - plate.Size.X, plate.Position.Y);
             this.Fill(mirrored ? Cut(plate, 6, 0, 0, 6) : Cut(plate, 0, 6, 6, 0), new Color(Dark, 0.72f * strength));
-            var x = mirrored ? at.X - R - 5 - words : at.X + R + 6;
+            var x = mirrored ? at.X - R - 8 - words : at.X + R + 7;
             var y = at.Y - tall / 2f;
             if (level == 2 && first != "")
             {
                 this.Words(new Vector2(x, y + 4), first, Caps, 12, Soft.Fade(strength));
                 this.Words(new Vector2(x, y + 17), second, Strong, 16, colour.Fade(strength));
             }
-            else this.Words(new Vector2(x, at.Y - 8), second, Strong, 16, colour.Fade(strength));
+            else this.Words(new Vector2(x, at.Y - 9), second, Strong, 16, colour.Fade(strength));
             if (chance is not null)
                 this.Words(new Vector2(mirrored ? plate.Position.X + 8 : x + words + 10, at.Y - 14), chance, Heavy, 27, OfChance(State.Target!.Chance));
-            if (e.Health is { } health && (focus || health < 0.99f))
+            if (e.Health is { } health and < 0.99f)
             {
-                DrawRect(new Rect2(x, plate.End.Y - 2, words, 2), new Color(1, 1, 1, 0.14f));
-                DrawRect(new Rect2(x, plate.End.Y - 2, words * Mathf.Clamp(health, 0, 1), 2), Red.Fade(strength));
+                DrawRect(new Rect2(plate.Position.X, plate.End.Y, plate.Size.X, 3), new Color(Dark, 0.8f));
+                DrawRect(new Rect2(plate.Position.X, plate.End.Y, plate.Size.X * Mathf.Clamp(health, 0, 1), 3), Red.Fade(strength));
             }
         }
 
@@ -263,7 +288,7 @@ public partial class TagLayer : HudPart
         Zone(new Rect2(head.X - 12, head.Y - 6, 24, 40), id, () => Hud.RaiseClick(id));
     }
 
-    private (string First, string Second) Describe(EnemyTag e)
+    private (string First, string Second) Describe(EnemyTag e, bool brief)
     {
         var name = e.Name.ToUpperInvariant();
         switch (e.Knowledge)
@@ -279,8 +304,8 @@ public partial class TagLayer : HudPart
             Mind.Unaware => "No idea you’re here",
             Mind.Suspicious => "Suspicious",
             Mind.Searching => "Searching",
-            Mind.Alerted => "Knows you’re about",
-            _ => who is null ? "Knows where you are" : $"Knows where {who} is",
+            Mind.Alerted => brief ? "Alert" : "Knows you’re about",
+            _ => brief ? (who is null ? "On to you" : $"On to {who}") : who is null ? "Knows where you are" : $"Knows where {who} is",
         });
     }
 
@@ -360,7 +385,7 @@ public partial class TagLayer : HudPart
             DrawRect(new Rect2(left, seat.Y + 7, wide, 3), new Color(1, 1, 1, 0.16f));
             DrawRect(new Rect2(left, seat.Y + 7, wide * share, 3), OfHealth(share));
             if (s.Active) this.Fill(new[] { new Vector2(seat.X - 5, plate.End.Y + 1), new Vector2(seat.X + 5, plate.End.Y + 1), new Vector2(seat.X, plate.End.Y + 7) }, Cyan);
-            else DrawLine(new Vector2(seat.X, plate.End.Y), on + new Vector2(0, -4), Cyan.Fade(0.4f), 1, true);
+            else if (plate.End.Y < on.Y - 4) DrawLine(new Vector2(seat.X, plate.End.Y), on + new Vector2(0, -4), Cyan.Fade(0.4f), 1, true);
 
             var id = s.Id;
             Zone(plate, id, () => Hud.RaiseClick(id));
@@ -593,9 +618,8 @@ public partial class TagLayer : HudPart
             var alpha = Mathf.Clamp(p.Age / 0.06f, 0, 1) * (1 - Mathf.Clamp((p.Age - 1.2f) / 0.5f, 0, 1));
             // A hit lands large and settles.
             var punch = p.Kind == PopKind.Damage ? Mathf.RoundToInt(size * (1 + 0.45f * Mathf.Max(0, 1 - p.Age / 0.14f))) : size;
-            var wide = HudStyle.Width(p.Text, font, punch);
-            // Beside him, not over his tag.
-            this.WordsOver(on + new Vector2(20, -6 - 34 * rise + p.Rank * 28), p.Text, font, punch, colour.Fade(alpha));
+            // Beside his body, so that it never lies on his tag.
+            this.WordsOver(on + new Vector2(20, 36 - 36 * rise + p.Rank * 28), p.Text, font, punch, colour.Fade(alpha));
         }
     }
 

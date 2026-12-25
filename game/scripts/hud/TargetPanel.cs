@@ -36,7 +36,7 @@ public partial class TargetPanel : HudPart
         var height = 56f;
         if (t.Refusal is not null) return height + 54 + 44;
         height += 66 + t.Reasons.Count * 21 + 14;
-        height += t.Hp is not null ? 44 : 26;
+        height += t.Hp is not null ? 44 : t.HitsToDrop is not null ? 26 : -6;
         height += t.GivesAway.Count > 0 ? t.GivesAway.Count * 22 + 10 : 0;
         return height + 44;
     }
@@ -99,7 +99,7 @@ public partial class TargetPanel : HudPart
             y += 21;
         }
         y += 6;
-        DrawLine(new Vector2(pad, y), new Vector2(W - pad, y), Hair, 1);
+        if (t.Hp is not null || t.HitsToDrop is not null) DrawLine(new Vector2(pad, y), new Vector2(W - pad, y), Hair, 1);
         y += 8;
 
         if (t.HitsToDrop is { } hits)
@@ -110,14 +110,15 @@ public partial class TargetPanel : HudPart
             var bar = new Rect2(pad, y + 24, W - 2 * pad, 7);
             float Part(float points) => bar.Size.X * points / max;
             DrawRect(bar, new Color(1, 1, 1, 0.09f));
-            DrawRect(new Rect2(bar.Position, Part(hp), 7), Red);
-            // What a hit would take: the sure part bright, the part that hangs on luck dimmer.
+            // What he would have left after a hit, then what hangs on luck, then what is sure to go.
             var least = Mathf.Max(0, hp - t.DamageMin);
             var most = Mathf.Max(0, hp - t.DamageMax);
-            DrawRect(new Rect2(bar.Position.X + Part(most), bar.Position.Y, Part(least - most), 7), new Color(1f, 0.75f, 0.7f));
-            DrawRect(new Rect2(bar.Position.X + Part(least), bar.Position.Y, Part(hp - least), 7), Ink);
+            DrawRect(new Rect2(bar.Position.X + Part(most), bar.Position.Y, Part(least - most), 7), Red.Fade(0.55f));
+            DrawRect(new Rect2(bar.Position.X + Part(least), bar.Position.Y, Part(hp - least), 7), Red.Fade(0.24f));
+            DrawRect(new Rect2(bar.Position, Part(most), 7), Red);
+            DrawRect(new Rect2(bar.Position.X + Part(least) - 1, bar.Position.Y - 3, 1.5f, 13), Ink);
         }
-        y += t.Hp is not null ? 44 : 26;
+        y += t.Hp is not null ? 44 : t.HitsToDrop is not null ? 26 : -6;
 
         if (t.GivesAway.Count > 0)
         {

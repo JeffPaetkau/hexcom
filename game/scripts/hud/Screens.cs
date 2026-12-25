@@ -31,8 +31,9 @@ public abstract partial class HudScreen : HudPart
         Glass.Place(new Rect2(Vector2.Zero, screen));
         Glass.Cut = Vector4.Zero;
         Glass.Edge = new Color(0, 0, 0, 0);
-        Glass.Blur = 4.2f;
-        Glass.Tint = new Color(0.012f, 0.03f, 0.04f, 0.86f);
+        Glass.Blur = 4.6f;
+        Glass.Sheen = 0;
+        Glass.Tint = new Color(0.022f, 0.05f, 0.066f, 0.8f);
     }
 
     /// <summary>A key while this page is up; true if it was used.</summary>
@@ -116,8 +117,7 @@ public partial class BriefingScreen : HudScreen
         {
             Mark(o + new Vector2(10, y + 10), way.Mark, Cyan);
             this.Words(o + new Vector2(32, y), way.Name, Strong, 18, Ink);
-            this.WordsRight(o + new Vector2(leftW, y + 1), Fit(way.Note, Body, 16, 300), Body, 16, Soft);
-            y += 27;
+            y += 21 + this.Paragraph(o + new Vector2(32, y + 21), way.Note, Body, 16, leftW - 32, Soft, 1.22f) + 7;
         }
         if (v.Opposition.Count > 0)
         {
@@ -127,13 +127,13 @@ public partial class BriefingScreen : HudScreen
             {
                 this.Icon("hostile", o + new Vector2(9, y + 9), 11, Red);
                 this.Words(o + new Vector2(30, y), line, Body, 17, Soft);
-                y += 24;
+                y += 23;
             }
         }
 
         const float mapX = 540f, mapY = 56f, mapW = 900f, mapH = 610f;
         var frame = new Rect2(o + new Vector2(mapX, mapY), new Vector2(mapW, mapH));
-        this.Fill(Cut(frame, 0, 20, 0, 20), new Color(0.02f, 0.06f, 0.075f, 0.75f));
+        this.Fill(Cut(frame, 0, 20, 0, 20), new Color(0.03f, 0.085f, 0.105f, 0.6f));
         if (v.Plan is { } plan) PaintPlan(plan, frame.Grow(-14));
         this.Outline(Cut(frame, 0, 20, 0, 20), Cyan.Fade(0.35f));
 
@@ -206,12 +206,39 @@ public partial class BriefingScreen : HudScreen
                         for (var d = 6f; d < length; d += 12) DrawLine(points[i - 1] + along / length * d - across, points[i - 1] + along / length * d + across, line, 1, true);
                     }
             }
-            if (shape.Label is { } label)
-            {
-                var middle = points.Aggregate(Vector2.Zero, (a, b) => a + b) / points.Length;
-                this.WordsMid(middle - new Vector2(0, 6), label.ToUpperInvariant(), Caps, 12, Soft.Fade(0.9f));
-            }
         }
+
+        // Names after everything else, each at the first side of its thing where it lies on nothing.
+        var taken = new List<Rect2>();
+        foreach (var mark in plan.Marks) taken.Add(new Rect2(On(mark.At) - new Vector2(14, 14), new Vector2(28, 28)));
+        var solid = plan.Shapes.Where(s => s.Kind == PlanKind.Building).Select(s => Around(s.Points.Select(On))).ToList();
+
+        void Name(Rect2 thing, string words, Font font, int size, Color colour, bool besideFirst)
+        {
+            var wide = HudStyle.Width(words, font, size);
+            var c = thing.GetCenter();
+            var above = new Rect2(c.X - wide / 2f, thing.Position.Y - size - 5, wide, size + 2);
+            var below = new Rect2(c.X - wide / 2f, thing.End.Y + 4, wide, size + 2);
+            var right = new Rect2(thing.End.X + 6, c.Y - size / 2f - 1, wide, size + 2);
+            var left = new Rect2(thing.Position.X - 6 - wide, c.Y - size / 2f - 1, wide, size + 2);
+            var tries = besideFirst ? new[] { right, left, below, above } : new[] { above, below, right, left };
+            var best = tries[0];
+            var least = float.MaxValue;
+            foreach (var at in tries)
+            {
+                float cost = room.Encloses(at) ? 0 : 5000;
+                foreach (var other in taken) cost += at.Intersection(other).Area * 3;
+                foreach (var other in solid) cost += at.Intersection(other).Area;
+                if (cost < least) { least = cost; best = at; }
+                if (cost <= 0) break;
+            }
+            taken.Add(best);
+            this.WordsOver(best.Position, words, font, size, colour);
+        }
+
+        foreach (var shape in plan.Shapes)
+            if (shape.Label is { } label && shape.Points.Count > 1)
+                Name(Around(shape.Points.Select(On)), label.ToUpperInvariant(), Caps, 12, Soft, false);
 
         foreach (var mark in plan.Marks)
         {
@@ -224,17 +251,25 @@ public partial class BriefingScreen : HudScreen
                     this.Fill(Hexagon(at, 14), new Color(Dark, 0.9f));
                     this.Outline(Hexagon(at, 14), Amber, 1.6f);
                     this.Icon("core", at, 17, Amber);
-                    this.Words(at + new Vector2(20, -9), mark.Label, Strong, 17, Amber);
+                    if (mark.Label != "") Name(new Rect2(at - new Vector2(14, 14), new Vector2(28, 28)), mark.Label, Strong, 17, Amber, true);
                     break;
                 case PlanMarkKind.Enemy:
                     this.Icon("hostile", at, 13, Red);
-                    if (mark.Label != "") this.Words(at + new Vector2(10, -7), mark.Label, Body, 14, new Color(1f, 0.62f, 0.55f));
+                    if (mark.Label != "") Name(new Rect2(at - new Vector2(6, 6), new Vector2(12, 12)), mark.Label, Body, 14, new Color(1f, 0.62f, 0.55f), true);
                     break;
                 default:
                     this.Icon(mark.Kind == PlanMarkKind.Exit ? "exit" : "flag", at, 18, Ink);
-                    this.Words(at + new Vector2(14, -8), mark.Label, Strong, 15, Ink);
+                    if (mark.Label != "") Name(new Rect2(at - new Vector2(9, 9), new Vector2(18, 18)), mark.Label, Strong, 15, Ink, true);
                     break;
             }
+        }
+
+        static Rect2 Around(IEnumerable<Vector2> points)
+        {
+            var all = points.ToList();
+            var box = new Rect2(all[0], Vector2.Zero);
+            foreach (var p in all) box = box.Expand(p);
+            return box;
         }
 
         // Ten metres and north, small, in the corner a map has them in.
@@ -352,7 +387,7 @@ public partial class PauseScreen : HudScreen
         var y = 268f;
         void Item(string id, string words, string? key, Action click)
         {
-            Button(new Rect2(o + new Vector2(0, y), new Vector2(300, 50)), id, words, key, id == "resume" || _page == id, click);
+            Button(new Rect2(o + new Vector2(0, y), new Vector2(300, 50)), id, words, key, id == "resume" || _page == id || (id == "controls" && _page == ""), click);
             y += 60;
         }
         Item("resume", "RESUME", "ESC", () => Hud.ClosePause());
@@ -441,7 +476,6 @@ public partial class PauseScreen : HudScreen
             ("ESC / Right-click", "Back out"),
             ("TAB", "Next target"),
             ("BKSP", "End turn"),
-            ("G  R  C  V  B  X", "Grenade, reload, crouch, overwatch, ambush, use"),
         }),
         ("Reactions", new[]
         {
@@ -459,6 +493,10 @@ public partial class PauseScreen : HudScreen
             ("CTRL", "Hold to show everything known"),
             ("L", "What happened"),
         }),
+        ("Straight to an action", new[]
+        {
+            ("G", "Grenade"), ("R", "Reload or cool"), ("C", "Crouch or stand"), ("V", "Overwatch"), ("B", "Ambush"), ("X", "Use, open, take"),
+        }),
     };
 
     private void PaintControls(Vector2 at)
@@ -474,7 +512,7 @@ public partial class PauseScreen : HudScreen
             foreach (var (keys, does) in lines)
             {
                 this.Key(new Vector2(x, y), keys, Soft, 22);
-                var from = x + Mathf.Max(KeyWidth(keys, 22) + 12, 96);
+                var from = x + Mathf.Max(KeyWidth(keys, 22) + 12, 124);
                 this.Paragraph(new Vector2(from, y + 3), does, Body, 17, x + 380 - from, Ink, 1.2f);
                 y += Break(does, Body, 17, x + 380 - from).Count > 1 ? 50 : 32;
             }
