@@ -60,7 +60,9 @@ public sealed partial class Battle
     private double Attention(Soldier observer, Hex place)
     {
         var bearing = Bearing.Of(observer.Hex, place);
-        return bearing is null ? 1 : Rules.Noticing.Attention(Bearing.Apart(observer.Facing, bearing.Value));
+        if (bearing is null) return 1;
+        var attention = Rules.Noticing.Attention(Bearing.Apart(observer.Facing, bearing.Value));
+        return attention > Rules.Noticing.RearShare || Metres(observer.Hex, place) <= Rules.Noticing.RearMetres ? attention : 0;
     }
 
     // ---- looking ----
@@ -188,6 +190,7 @@ public sealed partial class Battle
     private void Settle(Track track)
     {
         Soldier observer = _everyone[track.Observer], subject = _everyone[track.Subject];
+        var had = track.InView;
         track.InView = observer.InPlay && subject.InPlay && track.Certainty >= Rules.Noticing.Alerted
             && Field.Exposure(observer.Hex, observer.Stance, subject.Hex, subject.Stance) >= Rules.Noticing.LeastExposure
             && Metres(observer.Hex, subject.Hex) <= Rules.Noticing.FarthestMetres
@@ -204,6 +207,7 @@ public sealed partial class Battle
             track.Fresh = track.Identified = true;
             SeeThrough(observer, subject);
         }
+        else if (had) track.Confirmed = Round; // up to this moment he was watching
 
         var rung = Rules.Noticing.RungOf(track.Certainty);
         var moved = rung != Rung.Unaware && !track.InView && track.Place.DistanceTo(track.ShownPlace) >= 2;
@@ -366,7 +370,7 @@ public sealed partial class Battle
     {
         var rung = Rules.Noticing.RungOf(track.Certainty);
         return new Contact(track.Observer, track.Subject, track.Certainty, rung, track.Place, track.Blur, track.Stance, track.Heading, track.How,
-            Round - track.Confirmed, track.InView, Read(track, rung));
+            track.InView ? 0 : Round - track.Confirmed, track.InView, Read(track, rung));
     }
 
     /// <summary>What can be told of his mind: the surer the observer and the plainer the view, the more.</summary>

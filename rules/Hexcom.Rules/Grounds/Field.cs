@@ -220,8 +220,8 @@ public sealed partial class Field
         return false;
     }
 
-    /// <summary>Whether a line passes through a door or a pane, or near enough.</summary>
-    internal bool Through(string id, Spot from, Spot to) => _openings[id].Crosses(from.X, from.Z, to.X, to.Z, 0.5, out _, out _);
+    /// <summary>Whether a line passes through a door or a pane.</summary>
+    internal bool Through(string id, Spot from, Spot to) => _openings[id].Crosses(from.X, from.Z, to.X, to.Z, 0, out _, out _);
 
     // ---- laying it out ----
 

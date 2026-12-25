@@ -339,6 +339,7 @@ public sealed partial class Battle
                 return;
 
             case FireOrder:
+                Clock = done;
                 Shoot(s, _everyone[plan.Shot!.Target], plan.Shot.Mode, done);
                 break;
 
@@ -363,10 +364,12 @@ public sealed partial class Battle
 
             case ThrowOrder toss:
                 s.Grenades--;
+                Clock = done;
                 Burst(s, toss.At, done);
                 break;
 
             case DoorOrder door:
+                Clock = done;
                 MoveDoor(s, door.DoorId, !FieldOf(s.Side).IsOpen(door.DoorId), done);
                 break;
 

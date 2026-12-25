@@ -101,6 +101,9 @@ public sealed record NoticeRules
     public double SideShare { get; init; } = 0.45;
     public double RearShare { get; init; } = 0.02;
 
+    /// <summary>Behind him, further off than this he notices nothing at all.</summary>
+    public double RearMetres { get; init; } = 4;
+
     public double Relaxed { get; init; } = 1;
     public double Wary { get; init; } = 2.5;
     public double Alert { get; init; } = 8;
