@@ -357,6 +357,37 @@ internal sealed class SiteWorks
         Mark(Marks.Oil, 6.0, 15.0, 10, 2.2f, 2.8f, 0.45f);
         Mark(Marks.Oil, 27.0, -10.5, 60, 2.4f, 2.0f, 0.5f);
 
+        Mark(Marks.Oil, 11.4, 11.6, 120, 1.6f, 1.6f, 0.6f);
+        Mark(Marks.Oil, -11.6, 14.6, 200, 1.4f, 1.2f, 0.6f);
+        Mark(Marks.Oil, 33.6, -12.6, 15, 1.8f, 1.6f, 0.6f);
+        Mark(Marks.Oil, -22.6, -11.8, 70, 1.8f, 1.4f, 0.65f);
+        Mark(Marks.Oil, 19.0, -22.0, 40, 1.5f, 1.5f, 0.6f);
+        Mark(Marks.Scorch, 40.6, -9.0, 80, 3.2f, 2.8f, 0.4f);
+        Mark(Marks.Cracks, 10.8, -1.6, 75, 2.6f, 2.6f, 0.6f);
+        Mark(Marks.Cracks, 4.0, 23.0, 20, 2.8f, 2.8f, 0.6f);
+
+        // Cables run out over the ground and never tidied away, thin enough to step on.
+        void Cable(Finish f, params (double X, double Z)[] way)
+        {
+            var points = new List<Vector3>();
+            for (var i = 0; i + 1 < way.Length; i++)
+            {
+                double dx = way[i + 1].X - way[i].X, dz = way[i + 1].Z - way[i].Z, l = Math.Sqrt(dx * dx + dz * dz);
+                var steps = Math.Max(2, (int)(l / 0.8));
+                for (var k = i == 0 ? 0 : 1; k <= steps; k++)
+                {
+                    double t = (double)k / steps, lazy = 0.16 * Math.Sin(t * Math.PI * 2 + i * 1.7) * Math.Min(1, l / 4);
+                    points.Add(On(new Point(way[i].X + dx * t - dz / l * lazy, way[i].Z + dz * t + dx / l * lazy), 0.022f));
+                }
+            }
+            _k.Pipe(points, 0.022f, f, 0.05f, 5);
+        }
+        Cable(Paints.Rubber, (-19.0, -9.9), (-16.8, -9.0), (-15.3, -11.9));
+        Cable(Paints.Orange.Darker(0.8f), (-19.2, -10.2), (-16.4, -7.2), (-12.6, -6.6), (-8.6, -9.0));
+        Cable(Paints.Rubber, (3.9, 9.0), (6.4, 9.9), (9.4, 9.0));
+        Cable(Paints.Orange.Darker(0.8f), (33.2, -13.4), (31.0, -13.6), (28.8, -15.5));
+        Cable(Paints.Rubber, (36.4, 7.9), (34.2, 6.2), (31.6, 4.2));
+
         // Who stands where in the yard: a bay for each vehicle, one for freight, and a walk from the barracks to the command block.
         void Line(double x0, double z0, double x1, double z1)
         {

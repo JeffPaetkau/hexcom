@@ -39,6 +39,14 @@ public sealed class OutpostGround : IGround
         new(-58, 26), new(-50, 19), new(-43, 9), new(-42, -3), new(-44, -15), new(-41, -27), new(-32, -36.5), new(-18, -40.5), new(-3, -40), new(10, -42), new(27, -48),
     };
 
+    /// <summary>
+    /// A gully the rain has cut down to the pad from the north-east: deep enough for a crouching man to come along unseen from the pad, the tower
+    /// and the fence all at once, which no arrangement of rocks can do.
+    /// </summary>
+    public static readonly IReadOnlyList<Point> Gully = Curve(new Point[] { new(54.5, -37.5), new(48.4, -32.6), new(44.6, -27.6), new(41.6, -22.8), new(38.8, -18.8) });
+
+    private const double GullyDepth = 1.7;
+
     /// <summary>The road in, from the lowlands to the gate and on into the yard.</summary>
     public static readonly IReadOnlyList<Point> RoadLine = Curve(new Point[]
     {
@@ -124,13 +132,22 @@ public sealed class OutpostGround : IGround
     /// <summary>How far outside the levelled, trodden shelf a point is; negative on it.</summary>
     public static double ShelfDistance(Point p) => OutlineDistance(Shelf, p);
 
-    /// <summary>How far a point is from the bed of the wash.</summary>
+    /// <summary>How far a point is from the bed of the wash, or of the gully: for the picture, which strews both with stones.</summary>
+    public static double WashDistance(Point p) => Math.Min(Along(Wash, p), AlongGully(p, out _) + 0.6);
+
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    public static double WashDistance(Point p)
+    private static double Along(IReadOnlyList<Point> line, Point p)
     {
         var best = double.MaxValue;
-        for (var i = 0; i + 1 < Wash.Count; i++) best = Math.Min(best, SquareTo(Wash[i], Wash[i + 1], p));
+        for (var i = 0; i + 1 < line.Count; i++) best = Math.Min(best, SquareTo(line[i], line[i + 1], p));
         return Math.Sqrt(best);
+    }
+
+    /// <summary>The distance to the bed of the gully, and how far from there it still is to the mouth.</summary>
+    private static double AlongGully(Point p, out double left)
+    {
+        left = p.DistanceTo(Gully[^1]);
+        return p.X < 30 || p.Z > -10 ? 99 : Along(Gully, p);
     }
 
     private static Surface Raw(Point p) => Raw(p, ShelfDistance(p), RoadDistance(p));
@@ -157,8 +174,12 @@ public sealed class OutpostGround : IGround
         h += (level - h) * (1 - Smooth(RoadHalfWidth, RoadHalfWidth + 6, road));
 
         // The wash: a flat bed two metres wide, and banks a man can scramble up. Only the banks wander: the bed keeps its whole depth, for it is cover.
-        var wash = WashDistance(p);
+        var wash = Along(Wash, p);
         if (wash < 8) h -= 1.4 * (1 - Smooth(1.0, 6.4, wash + 1.0 * Smooth(0.8, 3.0, wash) * _warp.Fbm(x / 7, z / 7, 2)));
+
+        // The gully: the same shape, shallowing over its last three metres so that one can walk out of it.
+        var gully = AlongGully(p, out var left);
+        if (gully < 5.4) h -= GullyDepth * Smooth(0, 4, left) * (1 - Smooth(0.8, 5.4, gully));
 
         h += PadRise * (1 - Smooth(PadRadius, PadRadius + 1.3, PadRadius + OctagonDistance(p, PadRadius)));
         return h;

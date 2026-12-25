@@ -138,7 +138,7 @@ public class OutpostTests
         ["gate"] = new Point[] { new(4.75, 26) },
         ["gap"] = new Point[] { new(-31.2, -10.9) },
         ["rear"] = new Point[] { new(-6, -32.2) },
-        ["pad"] = new Point[] { new(47.2, 3.6), new(50.2, -7.7) },
+        ["pad"] = new Point[] { new(39.4, -17.2) },
     };
 
     [Fact]
@@ -191,6 +191,40 @@ public class OutpostTests
                     Assert.False(Spots((at.X, Outpost.Ground.Height(at.X, at.Z) + 1.65, at.Z), start.At, 1.25), $"{start.Id} is seen from {at}");
             }
             left -= leg;
+        }
+    }
+
+    [Fact]
+    public void From_the_pad_starts_a_man_can_creep_unseen_to_within_five_metres_of_the_pad()
+    {
+        // The start being hidden is not enough: the first bound has to be as well, from every post and every stop of the patrol.
+        var eyes = Outpost.Places.Where(p => p.Kind is PlaceKind.Post or PlaceKind.Patrol)
+            .Select(p => (p.At.X, Outpost.Ground.Height(p.At.X, p.At.Z) + 1.65 + (p.Id == "post-tower" ? Outpost.Decks.Single().Height : 0), p.At.Z)).ToList();
+        var known = new Dictionary<(int, int), bool>();
+        var clear = Walk(Outpost, Array.Empty<(Point, Point)>());
+        bool Hidden((int I, int J) c)
+        {
+            if (known.TryGetValue(c, out var h)) return h;
+            Point p = new(c.I * 0.5, c.J * 0.5);
+            return known[c] = p.X < Outpost.NorthEast.X - 0.3 && p.Z > Outpost.NorthEast.Z + 0.3 && clear(p) && !eyes.Any(e => Spots(e, p, 1.25));
+        }
+
+        var goal = WaysIn["pad"][0];
+        foreach (var start in Outpost.Places.Where(p => p.Kind == PlaceKind.Start && p.Group == "pad"))
+        {
+            var from = ((int)Math.Round(start.At.X * 2), (int)Math.Round(start.At.Z * 2));
+            var seen = new HashSet<(int, int)> { from };
+            var queue = new Queue<(int I, int J)>(seen);
+            var nearest = start.At.DistanceTo(goal);
+            while (queue.TryDequeue(out var c))
+            {
+                nearest = Math.Min(nearest, goal.DistanceTo(new Point(c.I * 0.5, c.J * 0.5)));
+                foreach (var next in new[] { (c.I + 1, c.J), (c.I - 1, c.J), (c.I, c.J + 1), (c.I, c.J - 1) })
+                    if (Hidden(next) && seen.Add(next)) queue.Enqueue(next);
+            }
+
+            // What is left in the open is less than the last bound to the pad's edge.
+            Assert.True(nearest < 5, $"{start.Id} is seen {nearest:F0} m short of the pad");
         }
     }
 

@@ -18,7 +18,7 @@ namespace Hexcom.Game.Soldiers;
 /// <item><c>--shot out.png</c> one picture; <c>--strip N</c> makes it a sheet of N moments, from <c>--at</c> to <c>--until</c>.</item>
 /// <item><c>--roles leader,officer</c> who stands there (default all); <c>--action aim|fire|walk|...</c>; <c>--crouch</c>; <c>--mood alert</c>.</item>
 /// <item><c>--view front|three|side|back|left|top|tactical</c>, <c>--away metres</c>, <c>--height m</c>, <c>--fov deg</c>, <c>--size 1920x1080</c>, <c>--tile 400x640</c>, <c>--cols n</c>.</item>
-/// <item><c>--draw outline|ghost</c>, <c>--portraits</c> all the portraits on one sheet, <c>--bench N</c> frame times with N of them walking, <c>--slide</c> how far a planted boot moves.</item>
+/// <item><c>--draw outline|ghost</c>, <c>--hover</c>, <c>--portraits</c> all the portraits on one sheet, <c>--bench N</c> frame times with N of them walking, <c>--slide</c> how far a planted boot moves.</item>
 /// </list>
 /// </remarks>
 public partial class SoldierDemo : Node3D
@@ -103,16 +103,18 @@ public partial class SoldierDemo : Node3D
         _stage.AddChild(fill);
         fill.LookAtFromPosition(new Vector3(10, 9, 14), Vector3.Zero);
 
+        bool sand = Has("sand");
         Image grid = Image.CreateEmpty(512, 512, true, Image.Format.Rgb8);
         var noise = new FastNoiseLite { Frequency = 0.02f, FractalOctaves = 4 };
         for (int y = 0; y < 512; y++)
         {
             for (int x = 0; x < 512; x++)
             {
-                float n = 0.235f + 0.035f * noise.GetNoise2D(x, y);
-                bool joint = x % 256 < 3 || y % 256 < 3;
+                // --sand: the raid's own yard, as bright and as orange
+                float n = (sand ? 0.62f : 0.235f) + (sand ? 0.10f : 0.035f) * noise.GetNoise2D(x, y);
+                bool joint = !sand && (x % 256 < 3 || y % 256 < 3);
                 if (joint) n *= 0.6f;
-                grid.SetPixel(x, y, new Color(n, n * 0.98f, n * 0.94f));
+                grid.SetPixel(x, y, sand ? new Color(n, n * 0.66f, n * 0.45f) : new Color(n, n * 0.98f, n * 0.94f));
             }
         }
 
@@ -140,6 +142,7 @@ public partial class SoldierDemo : Node3D
             if (Has("mood")) s.SetMood(Enum.Parse<SoldierMood>(_args["mood"], true));
             if (Has("crouch")) { s.Instant = true; _ = s.SetStance(SoldierStance.Crouched); s.Instant = false; }
             s.PlaceAt(new Vector3((i - (who.Length - 1) / 2f) * gap, 0, 0), 0);
+            if (Has("hover")) s.SetHover(who[i] <= SoldierRole.Marksman ? Colors.White : new Color(1.0f, 0.35f, 0.25f));
             if (Has("draw")) s.SetHighlight(Enum.Parse<SoldierHighlight>(_args["draw"], true));
             _men.Add(s);
         }

@@ -74,6 +74,18 @@ public partial class Effects : Node3D
         _flares = new Pool<Flare>(this, 10, () => new Flare(_noise));
         _cases = new Pool<Case>(this, 40, () => new Case());
         AddChild(_stains = new Stains());
+        WarmUp();
+    }
+
+    /// <summary>Draw one of everything far below the ground, so the first shot of a battle does not wait for a shader or a picture.</summary>
+    private void WarmUp()
+    {
+        var away = new Vector3(0f, -400f, 0f);
+        foreach (var stuff in Enum.GetValues<Stuff>()) _bursts.Take().Begin(new Spray(stuff, 8), away, Vector3.Up, -1000f, 1f, null, Vector3.Zero);
+        _flashes.Take().Begin(1, away, Vector3.Up, 1f, 1f, 0.1f, Flame, 1f);
+        _streaks.Take().Begin(2, away, away + Vector3.Right, 100f, 1f, 0.02f, 1f, 0.1f, Flame);
+        _flares.Take().Begin(away, Vector3.Back, 1f, Flame);
+        _stains.Prepare();
     }
 
     public override void _Process(double delta)

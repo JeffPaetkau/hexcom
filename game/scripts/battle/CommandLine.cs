@@ -15,6 +15,7 @@ public sealed class CommandLine
         Auto = Has("--auto");
         Shot = Text("--shot");
         AtRound = Int("--at-round");
+        When = Text("--shot-when");
         ShotEvery = Number("--shot-every");
         Shots = Text("--shots") ?? "shots";
         Scenario = Text("--scenario");
@@ -28,6 +29,10 @@ public sealed class CommandLine
         Hover = Pair("--hover");
         Size = Text("--size") == "1080" ? new Vector2I(1920, 1080) : Text("--size") == "4k" ? new Vector2I(3840, 2160) : new Vector2I(1600, 900);
         Measure = Has("--measure");
+        Difficulty = Text("--difficulty") switch { "easy" => 0, "hard" => 2, "normal" => 1, _ => null };
+        Way = Text("--way");
+        SoundCheck = Has("--sound-check");
+        Again = Int("--again") ?? 0;
         SkipBriefing = Has("--skip-briefing");
         Trials = Has("--trials");
         HandTest = Has("--hand-test");
@@ -43,6 +48,9 @@ public sealed class CommandLine
     public string? Shot { get; }
 
     public int? AtRound { get; }
+
+    /// <summary>Take the picture when the soldier's panel or a sign over somebody first says this.</summary>
+    public string? When { get; }
 
     /// <summary>Seconds between the pictures of a whole match.</summary>
     public float? ShotEvery { get; }
@@ -73,6 +81,18 @@ public sealed class CommandLine
     public bool Measure { get; }
 
     public bool SkipBriefing { get; }
+
+    /// <summary>Keep the sound on in an unattended run and print what plays. <c>run.sh</c> gives the game a dummy driver, so nothing is heard.</summary>
+    public bool SoundCheck { get; }
+
+    /// <summary>The way in: gate, gap, rear or pad.</summary>
+    public string? Way { get; }
+
+    /// <summary>How many times to press "try again" at the debrief before stopping.</summary>
+    public int Again { get; }
+
+    /// <summary>0 easy, 1 normal, 2 hard; null leaves it to the player's choice.</summary>
+    public int? Difficulty { get; }
 
     /// <summary>Find where the frame time goes, one thing at a time.</summary>
     public bool Trials { get; }

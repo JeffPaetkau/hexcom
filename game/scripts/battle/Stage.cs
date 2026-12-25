@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Hexcom.Rules;
@@ -59,6 +60,24 @@ public sealed class Stage
 
     public bool IsOurs(int id) => _own.ContainsKey(id);
 
+    /// <summary>Whether somebody has been shot at in the last round, whoever did it: he is known of, seen or not.</summary>
+    public bool UnderFire(int own) => _shotAt.TryGetValue(own, out var round) && Round - round <= 1 || _contacts.Any(c => c.Key.Item1 == own && c.Value is { How: LearnedBy.BeingShot, RoundsOld: <= 1 });
+
+    /// <summary>In which round each of ours was last fired at, as far as we saw or felt it. How a contact was learnt does not tell: the next sight of him writes over it.</summary>
+    private readonly Dictionary<int, int> _shotAt = new();
+
+    /// <summary>Whether the last to fire at him was somebody we could see.</summary>
+    public bool SawShooter(int own) => _sawShooter.Contains(own);
+
+    private readonly HashSet<int> _sawShooter = new();
+
+    private void ShotAt(int own, bool seen)
+    {
+        _shotAt[own] = Round;
+        if (seen) _sawShooter.Add(own);
+        else _sawShooter.Remove(own);
+    }
+
     public Contact? ContactOf(int observer, int subject) => _contacts.TryGetValue((observer, subject), out var c) ? c : null;
 
     /// <summary>For each opponent known at all, what the best informed of ours holds; in view if any of them has him in view.</summary>
@@ -69,6 +88,12 @@ public sealed class Stage
                 var best = g.OrderByDescending(c => c.InView).ThenByDescending(c => c.Certainty).First();
                 return best;
             });
+
+    /// <summary>Men on fixed posts who have faded from every mind, where they last stood, until one of ours sees the place empty.</summary>
+    public IReadOnlyList<Contact> Remembered { get; private set; } = Array.Empty<Contact>();
+
+    /// <summary>What to call somebody known of, or once known of.</summary>
+    public Role? RoleOf(int subject) => Best(subject)?.Mind.Role ?? Remembered.FirstOrDefault(c => c.Subject == subject)?.Mind.Role;
 
     public Contact? Best(int subject)
         => _contacts.Values.Where(c => c.Subject == subject).OrderByDescending(c => c.InView).ThenByDescending(c => c.Certainty).FirstOrDefault();
@@ -81,6 +106,7 @@ public sealed class Stage
         if (Active is not null) Viewer = Active;
         Mission = snapshot.Mission;
         Strip = snapshot.Strip;
+        Remembered = snapshot.Remembered;
         _own.Clear();
         foreach (var s in snapshot.Own) _own[s.Id] = s;
         _contacts.Clear();
@@ -98,6 +124,9 @@ public sealed class Stage
     /// <summary>Take in what an event changes. The picture of it is the playback's business.</summary>
     public void Apply(BattleEvent e)
     {
+        if (e is ShotFired f && !IsOurs(f.Shooter))
+            foreach (var own in new[] { f.Aimed, f.StruckSoldier ?? f.Aimed }.Distinct().Where(IsOurs)) ShotAt(own, true);
+        if (e is ShotGlimpsed { StruckSoldier: { } struck } && IsOurs(struck)) ShotAt(struck, false);
         Version++;
         switch (e)
         {

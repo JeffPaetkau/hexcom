@@ -135,9 +135,17 @@ public partial class MissionLine : HudPart
 
     public override bool Solid => false;
 
+    /// <summary>How far down it reaches, for what stands below it.</summary>
+    public static float Depth(MissionView? mission) => mission switch
+    {
+        null => 0,
+        { AlarmRaised: false, ReliefIn: null } => mission.Next is null ? 38 : 58,
+        _ => mission.Next is null ? 78 : 98,
+    };
+
     public override void Arrange(Vector2 screen)
     {
-        Home = new Rect2(20, 16, 340, State.Mission is { AlarmRaised: false, ReliefIn: null } ? 58 : 98);
+        Home = new Rect2(20, 16, 340, Depth(State.Mission));
         Glass.Visible = false;
     }
 
@@ -242,7 +250,7 @@ public partial class BannerPart : HudPart
     private readonly Queue<Banner> _waiting = new();
     private Banner? _now;
     private float _age;
-    private Eased _others;
+    private Eased _others, _down;
     private float _pulse;
 
     private const float Stay = 1.9f;
@@ -265,14 +273,16 @@ public partial class BannerPart : HudPart
 
     public override void Arrange(Vector2 screen)
     {
-        Home = new Rect2(screen.X / 2f - 400, 122, 800, 96);
+        Home = new Rect2(screen.X / 2f - 400, 122 + Mathf.Round(_down.Value), 800, 96);
         Glass.Visible = false;
     }
 
     protected override bool Animate(float delta)
     {
         _others.Goal = State.Phase == HudPhase.Others && _now is null ? 1 : 0;
-        var moving = _others.Step(delta, 14f);
+        // Who shot whom stands in this place while it is up, and nothing may cover that.
+        _down.Goal = Hud.ExchangeDepth;
+        var moving = _others.Step(delta, 14f) | _down.Step(delta, 20f);
         _pulse += delta;
         if (_now is not null)
         {
@@ -288,6 +298,7 @@ public partial class BannerPart : HudPart
         base.Settle();
         Animate(0);
         _others.Snap(_others.Goal);
+        _down.Snap(Hud.ExchangeDepth);
         _age = _now is null ? 0 : 0.4f;
     }
 

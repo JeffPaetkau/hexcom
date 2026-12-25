@@ -64,8 +64,7 @@ public sealed partial class Battle
             if (placeId is not null) return (_core is CoreState.Carried or CoreState.Out ? "It has been taken" : "Too far away", 0, null);
         }
 
-        var generator = Site.Places.FirstOrDefault(p => p.Kind == PlaceKind.Power && (placeId is null || p.Id == placeId) && p.At.DistanceTo(feet) <= reach);
-        if (generator is not null)
+        if (SwitchBy(soldier, placeId) is { } generator)
         {
             if (_powerCut) return ("The power is already off", 0, null);
             return soldier.Side == Side.Player ? (null, Rules.Prices.CutPower, s => CutPower(generator, s)) : ("Best left running", 0, null);
@@ -80,6 +79,10 @@ public sealed partial class Battle
         if (_alarm) return ("The alarm is already going", 0, null);
         return (null, Rules.Prices.RaiseAlarm, s => RaiseAlarm(panel, s));
     }
+
+    /// <summary>The generator's switch, if he can reach it and means it.</summary>
+    private Place? SwitchBy(Soldier soldier, string? placeId)
+        => Site.Places.FirstOrDefault(p => p.Kind == PlaceKind.Power && (placeId is null || p.Id == placeId) && p.At.DistanceTo(Field.Stand(soldier.Hex).Plan) <= Rules.Mission.Reach);
 
     private void TakeCore(Soldier soldier)
     {
@@ -138,7 +141,12 @@ public sealed partial class Battle
 
         Note(new SoldierLeft(soldier.Id, exit.Id, withCore), Sides.Player | Audience(soldier));
         foreach (var o in _everyone)
-            if (o.Side != soldier.Side) _tracks[o.Id, soldier.Id].InView = false;
+            if (o.Side != soldier.Side)
+            {
+                // What he had before his eyes to the last, the others remember from now.
+                if (_tracks[soldier.Id, o.Id].InView) _tracks[soldier.Id, o.Id].Confirmed = Round;
+                _tracks[o.Id, soldier.Id].InView = _tracks[soldier.Id, o.Id].InView = false;
+            }
     }
 
     private void Withdraw()

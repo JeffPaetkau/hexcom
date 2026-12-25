@@ -9,8 +9,8 @@ uniform vec4 area;
 uniform float whole = 1.0;
 uniform float snap_from = 1000.0;       // metres along at which only a snap shot is left
 uniform float spent_from = 1000.0;
-uniform vec3 aimed : source_color = vec3(0.45, 0.95, 1.0);
-uniform vec3 snap : source_color = vec3(0.22, 0.62, 1.0);
+uniform vec3 aimed : source_color = vec3(0.30, 0.86, 1.0);
+uniform vec3 snap : source_color = vec3(0.70, 0.89, 0.96);
 uniform vec3 spent : source_color = vec3(1.0, 0.63, 0.25);
 
 void fragment() {
@@ -19,7 +19,7 @@ void fragment() {
 	if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) discard;
 	vec4 f = texture(field, uv);
 	float side = abs(f.r), along = f.g, px = g.pixel;
-	float on_ground = (1.0 - smoothstep(0.3, 0.45, abs(g.at.y - f.b))) * smoothstep(0.35, 0.6, g.up);
+	float on_ground = (1.0 - smoothstep(0.6, 0.8, abs(g.at.y - f.b))) * smoothstep(0.35, 0.6, g.up);
 	if (f.a > 0.65 || on_ground <= 0.0) discard;
 
 	const float start = 0.62;           // clear of the soldier's own ring

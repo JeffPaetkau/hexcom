@@ -30,6 +30,12 @@ internal sealed partial class Stains : Node3D
         decal.Visible = true;
     }
 
+    /// <summary>Draw every picture now, not at the first hit.</summary>
+    public void Prepare()
+    {
+        foreach (var kind in Enum.GetValues<Kind>()) _pictures[(int)kind] ??= Draw(kind);
+    }
+
     public void Clear() { foreach (var decal in _all) decal.Visible = false; }
 
     /// <summary>Each stain is drawn once from noise: a dark middle, a paler broken rim, ragged edges.</summary>

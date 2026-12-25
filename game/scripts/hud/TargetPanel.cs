@@ -35,7 +35,7 @@ public partial class TargetPanel : HudPart
         if (_shown is not { } t) return 100;
         var height = 56f;
         if (t.Refusal is not null) return height + 54 + 34;
-        height += 66 + t.Reasons.Count * 21 + 14;
+        height += 66 + (t.Reasons.Count + (t.Rounds.Count > 1 ? 1 : 0)) * 21 + 14;
         height += t.Hp is not null ? 44 : t.HitsToDrop is not null ? 26 : -6;
         height += t.GivesAway.Count > 0 ? t.GivesAway.Count * 22 + 10 : 0;
         return height + 66;
@@ -81,13 +81,26 @@ public partial class TargetPanel : HudPart
         var tint = OfChance(t.Chance);
         var wide = this.Words(new Vector2(pad - 2, y - 2), $"{Mathf.RoundToInt(_chance.Value * 100)}", Heavy, 60, tint);
         this.Words(new Vector2(pad + wide + 1, y + 5), "%", Strong, 26, tint);
-        this.Label(new Vector2(pad + wide + 3, y + 34), "to hit", Soft);
+        this.Label(new Vector2(pad + wide + 3, y + 34), t.Rounds.Count > 1 ? "first round" : "to hit", Soft);
         // The damage beside it: the two numbers a shot is weighed by.
         var damage = t.DamageMin == t.DamageMax ? $"{t.DamageMin}" : $"{t.DamageMin}–{t.DamageMax}";
         this.WordsRight(new Vector2(W - pad, y + 5), damage, Strong, 26, Ink);
         this.WordsRight(new Vector2(W - pad, y + 34), "DAMAGE", Caps, 12, Soft);
         y += 66;
 
+        if (t.Rounds.Count > 1)
+        {
+            // The big figure is the first round's alone, and the others are worse.
+            this.Words(new Vector2(pad, y), $"{t.Rounds.Count} rounds, climbing", Body, 16, Soft);
+            var x = W - pad;
+            for (var i = t.Rounds.Count - 1; i >= 0; i--)
+            {
+                var words = $"{Mathf.RoundToInt(t.Rounds[i] * 100)}" + (i == t.Rounds.Count - 1 ? "%" : "");
+                this.WordsRight(new Vector2(x, y), words, Strong, 16, OfChance(t.Rounds[i]));
+                x -= HudStyle.Width(words, Strong, 16) + 11;
+            }
+            y += 21;
+        }
         foreach (var reason in t.Reasons)
         {
             this.Words(new Vector2(pad, y), Fit(reason.Label, Body, 16, 200), Body, 16, Soft);
@@ -175,6 +188,9 @@ public partial class TargetPanel : HudPart
 public partial class HexTip : HudPart
 {
     private HexView? _shown;
+    private Vector2 _off;
+    private int _corner = -1;
+    private bool _snap = true;
 
     public HexTip() => Slide = new Vector2(0, 5);
 
@@ -186,7 +202,46 @@ public partial class HexTip : HudPart
         return s.Hover is not null && s.Target is null && s.Phase == HudPhase.Orders;
     }
 
-    protected override bool Animate(float delta) => true; // it follows the cursor
+    protected override bool Animate(float delta)
+    {
+        var goal = Corner(Tall());
+        _off = _snap ? goal : _off.Lerp(goal, 1f - Mathf.Exp(-22f * delta));
+        _snap = Reveal < 0.3f;
+        return true; // it follows the cursor
+    }
+
+    public override void Settle() { _snap = true; base.Settle(); }
+
+    /// <summary>
+    /// Which side of the cursor it stands on: the one that hides least of the man who is moving, his tag and the way he will go, and
+    /// after that of the others. It keeps its side until another is clearly better.
+    /// </summary>
+    private Vector2 Corner(Vector2 size)
+    {
+        var screen = Hud.Screen;
+        var cursor = Hud.Cursor;
+        var man = Hud.Tags.Mover;
+        var best = Vector2.Zero;
+        var least = float.MaxValue;
+        var chosen = 0;
+        for (var i = 0; i < 4; i++)
+        {
+            var off = new Vector2(i % 3 == 0 ? 22 : -22 - size.X, i < 2 ? 20 : -20 - size.Y);
+            var at = new Rect2(cursor + off, size);
+            var cost = i * 250f - (i == _corner ? 700f : 0);
+            var kept = at.Intersection(new Rect2(12, 12, screen - new Vector2(24, 24)));
+            cost += (at.Area - kept.Area) * 40;
+            foreach (var other in Hud.Tags.Taken) cost += at.Intersection(other).Area;
+            if (man is { } m)
+            {
+                cost += at.Intersection(m).Area * 20;
+                for (var step = 1; step < 10; step++) if (at.HasPoint(cursor.Lerp(m.GetCenter(), step / 10f))) cost += 260;
+            }
+            if (cost < least) (least, best, chosen) = (cost, off, i);
+        }
+        _corner = chosen;
+        return best;
+    }
 
     private List<(string Icon, string Words, Color Colour)> Lines()
     {
@@ -201,20 +256,24 @@ public partial class HexTip : HudPart
         }
         if (h.Banked is { } bank && h.Cost is not null) lines.Add(("bank", bank > 0 ? $"{bank} banked if you end there" : "Nothing left to bank", bank > 0 ? Soft : Faint));
         if (h.Note is { } note) lines.Add(("warning", note, Amber));
+        foreach (var risk in h.Risks) lines.Add(("warning", risk, Amber));
         return lines;
     }
 
-    public override void Arrange(Vector2 screen)
+    private Vector2 Tall()
     {
         var lines = Lines();
         var width = 130f;
         foreach (var line in lines) width = Mathf.Max(width, 34 + HudStyle.Width(line.Words, Body, 15) + 14);
         var height = 38f + lines.Count * 20 + (lines.Count > 0 ? 6 : 0);
-        var at = Hud.Cursor + new Vector2(22, 20);
-        if (at.X + width > screen.X - 12) at.X = Hud.Cursor.X - 22 - width;
-        if (at.Y + height > screen.Y - 12) at.Y = Hud.Cursor.Y - 20 - height;
-        Home = new Rect2(at.Round(), width, height);
-        Glass.Place(new Rect2(0, 0, width, height));
+        return new Vector2(width, height);
+    }
+
+    public override void Arrange(Vector2 screen)
+    {
+        var size = Tall();
+        Home = new Rect2((Hud.Cursor + _off).Round(), size);
+        Glass.Place(new Rect2(Vector2.Zero, size));
         Glass.Cut = new Vector4(0, 10, 0, 10);
     }
 

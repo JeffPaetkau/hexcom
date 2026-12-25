@@ -1,10 +1,20 @@
 """Every piece of gear as a dense mesh, for the decimator. Uses gear.py. (1 min)"""
 import os, sys, time
 import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 from skimage import measure
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rig as R, gear as G, weapons as WP  # noqa: E401,E402
 from sdf import body, grad  # noqa: E402
+
+
+def tidy(v, t):
+    """Without the crumbs that culling the hidden side leaves (parts under 1 % of the piece) and the points nobody uses."""
+    c, part = connected_components(coo_matrix((np.ones(len(t) * 2), (np.r_[t[:, 0], t[:, 1]], np.r_[t[:, 1], t[:, 2]])), (len(v), len(v))), False)
+    t = t[np.bincount(part[t[:, 0]], minlength=c)[part[t[:, 0]]] >= len(t) * .01]
+    used = np.unique(t); to = np.full(len(v), -1); to[used] = np.arange(len(used)); return v[used], to[t]
+
 
 only = [a for a in sys.argv[1:] if a not in ("squad", "enemy", "weapons")]; which = [a for a in sys.argv[1:] if a not in only]
 for faction, make in (("squad", G.squad), ("enemy", G.enemy), ("weapons", WP.weapons)):
@@ -23,7 +33,7 @@ for faction, make in (("squad", G.squad), ("enemy", G.enemy), ("weapons", WP.wea
         touch = (np.abs(v - p.lo).min() < p.step * 1.01) or (np.abs(v - p.hi).min() < p.step * .5)
         m = v[t].mean(1); fn = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
         b = body(m); away = (fn * grad(body, m, .008)).sum(1); keep = ~((b < .055) & (away < -.45) | (b < -.012)) if not p.cloth and faction != 'weapons' else b > -9    # nobody sees the side turned to his body
-        t = t[keep]; used = np.unique(t); to = np.full(len(v), -1); to[used] = np.arange(len(used)); v, t = v[used], to[t]
+        v, t = tidy(v, t[keep])
         out[name + ".v"], out[name + ".t"] = v.astype(np.float32), t.astype(np.int32); out[name + ".n"] = np.array(p.tris)
         print("[gear]", faction, f"{name:16}", len(t), v.min(0).round(2), v.max(0).round(2), "CLIPPED" if touch else "", f"{time.time() - t0:.1f}", flush=True)
     np.savez(path, **out)

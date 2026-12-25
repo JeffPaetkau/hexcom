@@ -133,7 +133,7 @@ public partial class SoldierPanel : HudPart
         x += 4 + this.Words(new Vector2(x + 4, y + 8), "AP", Strong, 15, Cyan);
         var right = new Vector2(W - 14, y + 6);
         if (preview is null)
-            this.WordsRight(right, $"{s.Ap / Mathf.Max(1, s.ApPerStride)} strides this turn", Body, 15, Soft);
+            this.WordsRight(right, Strides(s), Body, 15, Soft);
         else if (over)
             this.WordsRight(right, $"needs {preview.Spend}", Strong, 16, Red);
         else
@@ -174,6 +174,12 @@ public partial class SoldierPanel : HudPart
         new Vector2(r.End.X, r.End.Y), new Vector2(r.Position.X, r.End.Y),
     };
 
+    private static string Strides(SoldierView s)
+    {
+        var n = (int)(s.Ap / System.Math.Max(1, s.StrideCost) + 0.001);
+        return $"{n} {(n == 1 ? "stride" : "strides")} this turn";
+    }
+
     private void PaintChips(SoldierView s)
     {
         var at = new Vector2(0, -29);
@@ -186,10 +192,10 @@ public partial class SoldierPanel : HudPart
         var who = by.Count == 1 ? State.Enemies.FirstOrDefault(e => e.Id == by[0])?.Name : null;
         switch (s.Notice)
         {
-            case Notice.Hidden: Add("eye-closed", "Unseen", Of(Notice.Hidden)); break;
-            case Notice.Exposed: Add("eye", "In view, not noticed", Of(Notice.Exposed)); break;
-            case Notice.Suspected: Add("eye", who is not null ? $"{who} is suspicious" : by.Count > 1 ? $"{by.Count} are suspicious" : "They suspect", Of(Notice.Suspected)); break;
-            default: Add("eye-lock", who is not null ? $"{who} is on to {s.Name}" : by.Count > 1 ? $"{by.Count} are on to {s.Name}" : $"They are on to {s.Name}", Of(Notice.Noticed)); break;
+            case Notice.Hidden: Add("eye-closed", s.NoticeWords ?? "No watcher in sight", Of(Notice.Hidden)); break;
+            case Notice.Exposed: Add("eye", s.NoticeWords ?? "In view, not noticed", Of(Notice.Exposed)); break;
+            case Notice.Suspected: Add("eye", s.NoticeWords ?? (who is not null ? $"{who} is suspicious" : by.Count > 1 ? $"{by.Count} are suspicious" : "They suspect"), Of(Notice.Suspected)); break;
+            default: Add("eye-lock", s.NoticeWords ?? (who is not null ? $"{who} is on to {s.Name}" : by.Count > 1 ? $"{by.Count} are on to {s.Name}" : $"They are on to {s.Name}"), Of(Notice.Noticed)); break;
         }
     }
 }

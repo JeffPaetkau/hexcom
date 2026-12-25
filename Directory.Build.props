@@ -1,0 +1,7 @@
+<Project>
+  <!-- Working out where a soldier can go is several times slower unoptimised, and Godot only ever loads the Debug build.
+       To step through code: dotnet build Hexcom.sln -p:Optimize=false -->
+  <PropertyGroup>
+    <Optimize>true</Optimize>
+  </PropertyGroup>
+</Project>

@@ -21,7 +21,23 @@ public abstract partial class HudScreen : HudPart
 
     protected override bool Wants(HudState s) => Wanted;
 
-    public void Open() { Wanted = true; Focus = null; Dirty(); }
+    private ulong _deafUntil, _arrived;
+
+    /// <summary>
+    /// A page that comes by itself takes no keys for a moment: the one that lands on it was meant for the battle, and would send it
+    /// away unread. Clicks count again sooner, since they have to be aimed.
+    /// </summary>
+    internal bool Deaf => Time.GetTicksMsec() < _deafUntil;
+    internal bool DeafToClicks => Deaf && Time.GetTicksMsec() < _arrived + 350;
+
+    /// <summary>Open without having been asked for by the player; deaf for so many seconds, unless it was up already.</summary>
+    internal void Arrive(float deaf)
+    {
+        if (!Wanted) { _arrived = Time.GetTicksMsec(); _deafUntil = _arrived + (ulong)(deaf * 1000); }
+        Open();
+    }
+
+    public virtual void Open() { Wanted = true; Focus = null; Dirty(); }
     public void Close() { Wanted = false; Dirty(); }
 
     public override void Arrange(Vector2 screen)
@@ -52,6 +68,9 @@ public abstract partial class HudScreen : HudPart
         return false;
     }
 
+    /// <summary>The wheel, a notch down (+1) or up (-1).</summary>
+    public virtual void Wheel(int way) { }
+
     protected bool Lit(string id) => Hot == id || (Hot is null && Focus == id);
 
     protected void Button(Rect2 at, string id, string words, string? key, bool main, Action click)
@@ -81,12 +100,111 @@ public abstract partial class HudScreen : HudPart
 /// <summary>Before the mission: what for, who goes, who is there, and a plan with the ways in.</summary>
 public partial class BriefingScreen : HudScreen
 {
-    public BriefingView? View;
+    private BriefingView? _view;
+    private readonly List<OptionView> _choices = new();
+
+    private float _clock;
+
+    public BriefingView? View => _view;
+
+    /// <summary>The way in that is chosen, by id.</summary>
+    public string? Way { get; private set; }
+
+    /// <summary>New contents. Portraits arrive while it is being read, and that must not undo what has been chosen.</summary>
+    public void Give(BriefingView view)
+    {
+        var again = Wanted && _view?.Title == view.Title;
+        if (!again || view.WaysIn.All(w => w.Id != Way)) Way = view.WaysIn.Any(w => w.Id is not null && w.Id == view.Way) ? view.Way : view.WaysIn.FirstOrDefault(w => w.Id is not null)?.Id;
+        var before = again ? _choices.ToList() : new List<OptionView>();
+        _view = view;
+        _choices.Clear();
+        foreach (var c in view.Choices) _choices.Add(before.FirstOrDefault(b => b.Id == c.Id) is { } was ? c with { Value = was.Value } : c);
+        _same = again;
+    }
+
+    private bool _same;
+
+    public override void Open()
+    {
+        var focus = _same ? Focus : null;
+        base.Open();
+        Focus = focus;
+        _same = false;
+    }
+
+    private void Choose(string id)
+    {
+        if (id == Way) return;
+        Way = id;
+        Hud.RaiseWay(id);
+        Dirty();
+    }
+
+    /// <summary>To the next way in, down or up the list. It stops at the ends, as the other choices do.</summary>
+    private bool Step(int by)
+    {
+        var ways = View?.WaysIn.Where(w => w.Id is not null).ToList();
+        if (ways is not { Count: > 0 }) return false;
+        Choose(ways[Mathf.Clamp(ways.FindIndex(w => w.Id == Way) + by, 0, ways.Count - 1)].Id!);
+        return true;
+    }
+
+    // The dashes creep towards the objective, which says which way the route is walked.
+    protected override bool Animate(float delta) { _clock += delta; return View?.WaysIn.Any(w => w.Id == Way && w.Route is not null) == true; }
+
+    private void Turn(int which, int way)
+    {
+        var c = _choices[which];
+        var count = c.Kind == OptionKind.Toggle ? 2 : Math.Max(1, c.Choices?.Count ?? 1);
+        // It stops at the ends: from Hard one more press must not land on Easy.
+        var value = Mathf.Clamp(Mathf.RoundToInt(c.Value) + way, 0, count - 1);
+        if (value == Mathf.RoundToInt(c.Value)) return;
+        _choices[which] = c with { Value = value };
+        Hud.RaiseOption(c.Id, value);
+        Dirty();
+    }
+
+    private void PaintChoice(int which, Rect2 at)
+    {
+        var c = _choices[which];
+        var id = "c:" + c.Id;
+        var names = c.Kind == OptionKind.Toggle ? new[] { "Off", "On" } : c.Choices ?? Array.Empty<string>();
+        var now = Mathf.RoundToInt(c.Value);
+        this.Label(at.Position + new Vector2(1, 0), c.Name, Lit(id) ? Ink : Cyan, 12);
+        Stops.Add(id);
+        var x = at.Position.X;
+        var y = at.Position.Y + 17;
+        for (var i = 0; i < names.Count; i++)
+        {
+            var wide = Mathf.Max(HudStyle.Width(names[i], Strong, 17) + 26, 68);
+            var cell = new Rect2(x, y, wide, 27);
+            var spot = id + i;
+            var lit = Hot == spot;
+            var shape = Cut(cell, i == 0 ? 7 : 0, 0, i == names.Count - 1 ? 7 : 0, 0);
+            this.Fill(shape, i == now ? Cyan.Fade(0.26f) : new Color(1, 1, 1, lit ? 0.1f : 0.04f));
+            this.Outline(shape, i == now ? Cyan.Fade(0.9f) : lit ? Cyan.Fade(0.6f) : Hair);
+            this.WordsMid(new Vector2(cell.GetCenter().X, y + 5), names[i], Strong, 17, i == now ? Ink : Soft);
+            var step = i - now;
+            Zone(cell, spot, () => Turn(which, step));
+            x += wide + 4;
+        }
+        if (c.Said is { } said) this.Paragraph(new Vector2(at.Position.X + 1, y + 33), said, Body, 15, at.Size.X, Soft, 1.2f);
+    }
 
     public override bool Key(Key key)
     {
-        if (key is Godot.Key.Space or Godot.Key.Enter or Godot.Key.KpEnter && (Focus is null or "go")) { Hud.RaiseBriefingAccepted(); return true; }
+        if (key is Godot.Key.Space or Godot.Key.Enter or Godot.Key.KpEnter && Focus != "menu") { Hud.RaiseBriefingAccepted(); return true; }
         if (key is Godot.Key.O or Godot.Key.Escape) { Hud.OpenPause(); return true; }
+        // The letters before anything else: A and D would mean left and right on another page.
+        if (View?.WaysIn.FirstOrDefault(w => w.Id is not null && w.Mark.Length == 1 && w.Mark[0] == (char)key) is { Id: { } way }) { Choose(way); return true; }
+        if (key is Godot.Key.Up or Godot.Key.W && Step(-1)) return true;
+        if (key is Godot.Key.Down or Godot.Key.S && Step(1)) return true;
+        if (key is Godot.Key.Left or Godot.Key.Right && _choices.Count > 0)
+        {
+            var at = Focus is { } id && id.StartsWith("c:") ? _choices.FindIndex(c => c.Id == id[2..]) : 0;
+            Turn(Mathf.Max(at, 0), key == Godot.Key.Right ? 1 : -1);
+            return true;
+        }
         return base.Key(key);
     }
 
@@ -112,12 +230,26 @@ public partial class BriefingScreen : HudScreen
             y += this.Paragraph(o + new Vector2(30, y), v.Objectives[i], Strong, 18, leftW - 30, Ink) + 7;
         }
         y += 20;
-        y += Heading(o + new Vector2(0, y), "Ways in", leftW);
+        var choosing = v.WaysIn.Any(w => w.Id is not null);
+        y += Heading(o + new Vector2(0, y), choosing ? "Choose the way in" : "Ways in", leftW);
         foreach (var way in v.WaysIn)
         {
-            Mark(o + new Vector2(10, y + 10), way.Mark, Cyan);
-            this.Words(o + new Vector2(32, y), way.Name, Strong, 18, Ink);
-            y += 21 + this.Paragraph(o + new Vector2(32, y + 21), way.Note, Body, 16, leftW - 32, Soft, 1.22f) + 7;
+            var tall = 21 + Break(way.Note, Body, 16, leftW - 40).Count * 16 * 1.22f;
+            var on = way.Id is not null && way.Id == Way;
+            var id = "way:" + way.Id;
+            var lit = way.Id is not null && Hot == id;
+            if (way.Id is { } chosen)
+            {
+                var row = new Rect2(o + new Vector2(-10, y - 5), new Vector2(leftW + 10, tall + 7));
+                var shape = Cut(row, 0, 8, 0, 8);
+                if (on || lit) this.Fill(shape, on ? Cyan.Fade(0.17f) : new Color(1, 1, 1, 0.055f));
+                if (on || lit) this.Outline(shape, on ? Cyan.Fade(0.85f) : Cyan.Fade(0.4f));
+                Zone(row, id, () => Choose(chosen));
+            }
+            Mark(o + new Vector2(10, y + 10), way.Mark, on, lit, !choosing);
+            this.Words(o + new Vector2(32, y), way.Name, Strong, 18, on || lit || !choosing ? Ink : new Color(0.8f, 0.9f, 0.93f));
+            this.Paragraph(o + new Vector2(32, y + 21), way.Note, Body, 16, leftW - 40, on ? new Color(0.8f, 0.92f, 0.95f) : Soft, 1.22f);
+            y += tall + 10;
         }
         if (v.Opposition.Count > 0)
         {
@@ -134,7 +266,28 @@ public partial class BriefingScreen : HudScreen
         const float mapX = 540f, mapY = 56f, mapW = 900f, mapH = 610f;
         var frame = new Rect2(o + new Vector2(mapX, mapY), new Vector2(mapW, mapH));
         this.Fill(Cut(frame, 0, 20, 0, 20), new Color(0.03f, 0.085f, 0.105f, 0.6f));
-        if (v.Plan is { } plan) PaintPlan(plan, frame.Grow(-14));
+        var going = v.WaysIn.FirstOrDefault(w => w.Id is not null && w.Id == Way);
+        var foot = going is { Bargain: not "" } ? 44f : 0;
+        if (v.Plan is { } plan) PaintPlan(plan, frame.Grow(-14).GrowIndividual(0, 0, 0, -foot), v.WaysIn, going);
+        if (foot > 0)
+        {
+            // What the chosen way gives and costs, along the bottom of the map it is drawn on.
+            var strip = new Rect2(frame.Position.X, frame.End.Y - foot, frame.Size.X, foot);
+            this.Fill(Cut(strip, 0, 0, 0, 20), Cyan.Fade(0.1f));
+            DrawRect(new Rect2(strip.Position, strip.Size.X, 1), Cyan.Fade(0.35f));
+            Mark(strip.Position + new Vector2(36, foot / 2), going!.Mark, true, false, false);
+            var x = strip.Position.X + 58;
+            x += this.Words(new Vector2(x, strip.Position.Y + 12), going.Name, Strong, 18, Ink) + 14;
+            var far = "";
+            if (going.Route is { Count: > 1 } route)
+            {
+                var metres = 0f;
+                for (var i = 1; i < route.Count; i++) metres += route[i].DistanceTo(route[i - 1]);
+                far = $"{Mathf.RoundToInt(metres / 5) * 5} m on foot";
+                this.WordsRight(new Vector2(strip.End.X - 18, strip.Position.Y + 13), far, Strong, 16, Cyan);
+            }
+            this.Words(new Vector2(x, strip.Position.Y + 13), Fit(going.Bargain, Body, 17, strip.End.X - 36 - HudStyle.Width(far, Strong, 16) - x), Body, 17, new Color(0.8f, 0.92f, 0.95f));
+        }
         this.Outline(Cut(frame, 0, 20, 0, 20), Cyan.Fade(0.35f));
 
         // The squad under the plan, and the way on under them.
@@ -151,20 +304,43 @@ public partial class BriefingScreen : HudScreen
             this.Words(at + new Vector2(80, 52), Fit(s.Weapon, Body, 15, each - 88), Body, 15, Soft);
         }
 
+        for (var i = 0; i < _choices.Count; i++)
+        {
+            var share = (mapW - 280 - 212 - 24) / _choices.Count;
+            PaintChoice(i, new Rect2(o + new Vector2(mapX + i * share, 784), new Vector2(share - 12, 80)));
+        }
         Button(new Rect2(o + new Vector2(mapX + mapW - 280, 790), new Vector2(280, 54)), "go", "BEGIN", "SPACE", true, () => Hud.RaiseBriefingAccepted());
         Button(new Rect2(o + new Vector2(mapX + mapW - 280 - 212, 790), new Vector2(200, 54)), "menu", "OPTIONS", "O", false, () => Hud.OpenPause());
     }
 
-    private void Mark(Vector2 at, string letter, Color colour)
+    /// <summary>The lettered hexagon of a way in: full when it is the chosen one, on the list and on the map alike.</summary>
+    private void Mark(Vector2 at, string letter, bool on, bool lit, bool plain, float size = 12f)
     {
-        this.Fill(Hexagon(at, 12), new Color(Dark, 0.95f));
-        this.Fill(Hexagon(at, 12), colour.Fade(0.28f));
-        this.Outline(Hexagon(at, 12), colour, 1.5f);
-        this.WordsMid(at - new Vector2(0, 8), letter, Heavy, 16, Ink);
+        this.Fill(Hexagon(at, size), new Color(Dark, 0.95f));
+        this.Fill(Hexagon(at, size), Cyan.Fade(on ? 1f : lit ? 0.5f : plain ? 0.28f : 0.14f));
+        this.Outline(Hexagon(at, size), Cyan.Fade(on || lit || plain ? 1f : 0.65f), 1.5f);
+        this.WordsMid(at - new Vector2(0, 8), letter, Heavy, 16, on ? Dark : Ink);
+    }
+
+    /// <summary>Dashes along the whole of a line that turns, so that they do not start afresh at each corner.</summary>
+    private void Trail(IReadOnlyList<Vector2> line, float shortBy, Color colour, float width, float phase)
+    {
+        const float dash = 9f, gap = 7f;
+        var total = -shortBy;
+        for (var i = 1; i < line.Count; i++) total += line[i].DistanceTo(line[i - 1]);
+        var from = 0f;
+        for (var i = 1; i < line.Count; i++)
+        {
+            var length = line[i].DistanceTo(line[i - 1]);
+            var end = Mathf.Min(length, total - from);
+            if (end <= 0) break;
+            this.Dashes(line[i - 1], line[i - 1] + (line[i] - line[i - 1]) / length * end, colour, width, dash, gap, Mathf.PosMod(from - phase, dash + gap));
+            from += length;
+        }
     }
 
     /// <summary>The place drawn as a surveyor would: quiet ground, buildings lighter, fences as ticks, marks on top.</summary>
-    private void PaintPlan(PlanMap plan, Rect2 room)
+    private void PaintPlan(PlanMap plan, Rect2 room, IReadOnlyList<WayIn> ways, WayIn? going)
     {
         var scale = Mathf.Min(room.Size.X / plan.Bounds.Size.X, room.Size.Y / plan.Bounds.Size.Y);
         var offset = room.GetCenter() - plan.Bounds.GetCenter() * scale;
@@ -208,9 +384,31 @@ public partial class BriefingScreen : HudScreen
             }
         }
 
-        // Names after everything else, each at the first side of its thing where it lies on nothing.
+        // The way that is pointed at comes up faintly beside the chosen one, so that two can be held against each other.
         var taken = new List<Rect2>();
-        foreach (var mark in plan.Marks) taken.Add(new Rect2(On(mark.At) - new Vector2(14, 14), new Vector2(28, 28)));
+        Vector2? start = null;
+        foreach (var way in ways)
+        {
+            var on = way == going;
+            if (way.Route is not { Count: > 1 } route || way.Id is null || !on && Hot != "way:" + way.Id) continue;
+            var line = route.Select(On).ToList();
+            var goal = plan.Marks.FirstOrDefault(m => m.Kind == PlanMarkKind.Objective);
+            if (goal is not null && On(goal.At).DistanceTo(line[^1]) > 4) line.Add(On(goal.At));
+            if (on)
+            {
+                Trail(line, 20, new Color(Dark, 0.75f), 5.5f, _clock * 14f);
+                start = line[0];
+                for (var i = 1; i < line.Count; i++)
+                    for (var d = 0f; d < line[i].DistanceTo(line[i - 1]); d += 10) taken.Add(new Rect2(line[i - 1].MoveToward(line[i], d) - new Vector2(5, 5), new Vector2(10, 10)));
+            }
+            Trail(line, 20, Cyan.Fade(on ? 1f : 0.4f), on ? 2.6f : 1.6f, on ? _clock * 14f : 0);
+            if (!on) this.Fill(Hexagon(line[0], 5), Cyan.Fade(0.5f));
+        }
+
+        // Names after everything else, each at the first side of its thing where it lies on nothing.
+        if (start is { } from) taken.Add(new Rect2(from - new Vector2(12, 12), new Vector2(24, 24)));
+        // A site may have many places to start; the ones the chosen way hides must not push the names about.
+        foreach (var mark in plan.Marks) if (start is null || mark.Kind != PlanMarkKind.Start) taken.Add(new Rect2(On(mark.At) - new Vector2(14, 14), new Vector2(28, 28)));
         var solid = plan.Shapes.Where(s => s.Kind == PlanKind.Building).Select(s => Around(s.Points.Select(On))).ToList();
 
         void Name(Rect2 thing, string words, Font font, int size, Color colour, bool besideFirst)
@@ -246,7 +444,15 @@ public partial class BriefingScreen : HudScreen
             if (!In(at)) continue;
             switch (mark.Kind)
             {
-                case PlanMarkKind.WayIn: Mark(at, mark.Label, Cyan); break;
+                case PlanMarkKind.WayIn:
+                    var way = ways.FirstOrDefault(w => w.Mark == mark.Label);
+                    var id = "way:" + way?.Id;
+                    var chosen = way is not null && way == going;
+                    if (chosen) this.Outline(Hexagon(at, 20), Cyan.Fade(0.5f), 1.4f);
+                    Mark(at, mark.Label, chosen, way?.Id is not null && Hot == id, going is null, chosen ? 14 : 12);
+                    if (way?.Id is { } pick) Zone(new Rect2(at - new Vector2(20, 20), new Vector2(40, 40)), id, () => Choose(pick));
+                    break;
+                case PlanMarkKind.Start when start is not null: break;
                 case PlanMarkKind.Objective:
                     this.Fill(Hexagon(at, 14), new Color(Dark, 0.9f));
                     this.Outline(Hexagon(at, 14), Amber, 1.6f);
@@ -262,6 +468,13 @@ public partial class BriefingScreen : HudScreen
                     if (mark.Label != "") Name(new Rect2(at - new Vector2(9, 9), new Vector2(18, 18)), mark.Label, Strong, 15, Ink, true);
                     break;
             }
+        }
+
+        if (start is { } flag)
+        {
+            this.Fill(Hexagon(flag, 11), new Color(Dark, 0.9f));
+            this.Icon("flag", flag, 18, Ink);
+            Name(new Rect2(flag - new Vector2(11, 11), new Vector2(22, 22)), plan.Marks.FirstOrDefault(m => m.Kind == PlanMarkKind.Start)?.Label ?? "Start", Strong, 15, Ink, true);
         }
 
         static Rect2 Around(IEnumerable<Vector2> points)
@@ -283,17 +496,87 @@ public partial class BriefingScreen : HudScreen
 /// <summary>After it: how it went, in one word, then in numbers, then by man.</summary>
 public partial class DebriefScreen : HudScreen
 {
-    public DebriefView? View;
+    private readonly AccountView _account = new();
+    private DebriefView? _view;
+    private bool _reading;
+
+    public DebriefScreen() => AddChild(_account);
+
+    public DebriefView? View
+    {
+        get => _view;
+        set
+        {
+            _view = value;
+            _reading = false;
+            _account.Fill(value?.Account ?? Array.Empty<AccountRound>(), new Vector2(Wide - 240, 566));
+        }
+    }
+
+    /// <summary>To the other side's account of it, or back.</summary>
+    public void Read(bool on) { _reading = on && _view is { Account.Count: > 0 }; Focus = null; Dirty(); }
+
+    internal float Scrolled => _account.At;
+    internal Rect2 ScrollBar => _account.BarPlace;
+
+    public override void Wheel(int way) { if (_reading) _account.Move(way * 90); }
+
+    protected override bool Animate(float delta)
+    {
+        _account.Visible = _reading;
+        _account.Position = Origin + new Vector2(120, 206);
+        if (_reading) _account.Tick(delta, Hud.Cursor);
+        return false;
+    }
+
+    public override void Settle() { _account.Settle(); base.Settle(); }
+
+    public void ScrollToEnd() => _account.ToEnd(true);
+
+    private bool ReadKey(Key key)
+    {
+        switch (key)
+        {
+            case Godot.Key.Escape or Godot.Key.K or Godot.Key.Enter or Godot.Key.KpEnter: Read(false); return true;
+            case Godot.Key.Up or Godot.Key.W: _account.Move(-70); return true;
+            case Godot.Key.Down or Godot.Key.S: _account.Move(70); return true;
+            case Godot.Key.Pageup: _account.Leaf(-1); return true;
+            case Godot.Key.Pagedown or Godot.Key.Space: _account.Leaf(1); return true;
+            case Godot.Key.Home: _account.ToEnd(false); return true;
+            case Godot.Key.End: _account.ToEnd(true); return true;
+        }
+        return false;
+    }
+
+    private void PaintAccount()
+    {
+        var o = Origin + new Vector2(120, 0);
+        this.Label(o + new Vector2(1, 92), "The other side of it", Amber, 15);
+        this.Words(o + new Vector2(-2, 110), "What they knew", Heavy, 54, Ink);
+        this.WordsRight(o + new Vector2(Wide - 240, 142), "round by round", Body, 18, Soft);
+        Zone(_account.BarPlace, "bar", () => _account.Hold());
+        Button(new Rect2(o + new Vector2(0, 796), new Vector2(200, 50)), "back", "BACK", "ESC", true, () => Read(false));
+        var x = o.X + 224;
+        foreach (var (key, does) in new[] { ("UP DOWN", "scroll"), ("PAGE UP DOWN", "a page") })
+        {
+            x += this.Key(new Vector2(x, o.Y + 813), key, Faint, 18) + 7;
+            x += this.Words(new Vector2(x, o.Y + 814), does, Body, 16, Soft) + 18;
+        }
+    }
 
     public override bool Key(Key key)
     {
-        if (key == Godot.Key.R || (key is Godot.Key.Space or Godot.Key.Enter && Focus is null)) { Hud.RaiseRetry(); return true; }
+        if (_reading) return ReadKey(key);
+        if (key == Godot.Key.K && _view is { Account.Count: > 0 }) { Read(true); return true; }
+        // Not Space, which hurries the battle along and is tapped without looking.
+        if (key == Godot.Key.R || (key is Godot.Key.Enter or Godot.Key.KpEnter && Focus is null)) { Hud.RaiseRetry(); return true; }
         return base.Key(key);
     }
 
     protected override void Page()
     {
         if (View is not { } v) return;
+        if (_reading) { PaintAccount(); return; }
         var o = Origin + new Vector2(120, 0);
         const float width = Wide - 240;
         var (colour, word) = v.Outcome switch
@@ -349,7 +632,13 @@ public partial class DebriefScreen : HudScreen
 
         y += 14;
         Button(new Rect2(o + new Vector2(0, y), new Vector2(280, 54)), "retry", "TRY AGAIN", "R", true, () => Hud.RaiseRetry());
-        Button(new Rect2(o + new Vector2(294, y), new Vector2(200, 54)), "quit", "QUIT", null, false, () => Hud.RaiseQuit());
+        var x = 294f;
+        if (v.Account.Count > 0)
+        {
+            Button(new Rect2(o + new Vector2(x, y), new Vector2(290, 54)), "account", "WHAT THEY KNEW", "K", false, () => Read(true));
+            x += 304;
+        }
+        Button(new Rect2(o + new Vector2(x, y), new Vector2(200, 54)), "quit", "QUIT", null, false, () => Hud.RaiseQuit());
     }
 }
 
@@ -410,8 +699,8 @@ public partial class PauseScreen : HudScreen
             var id = "o:" + option.Id;
             var row = new Rect2(at.X, y, width, 48);
             if (Lit(id)) this.Fill(Cut(row, 0, 8, 0, 8), new Color(1, 1, 1, 0.06f));
-            this.Words(new Vector2(at.X + 14, y + (option.Detail is null ? 14 : 6)), option.Name, Strong, 19, Ink);
-            if (option.Detail is { } detail) this.Words(new Vector2(at.X + 14, y + 27), Fit(detail, Body, 14, 420), Body, 14, Faint);
+            this.Words(new Vector2(at.X + 14, y + (option.Said is null ? 14 : 6)), option.Name, Strong, 19, Ink);
+            if (option.Said is { } detail) this.Words(new Vector2(at.X + 14, y + 27), Fit(detail, Body, 14, 420), Body, 14, Faint);
             Zone(row, id, () => Nudge(option.Id, 1));
             if (!Stops.Contains(id)) Stops.Add(id);
             var right = at.X + width - 14;

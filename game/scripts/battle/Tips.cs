@@ -1,0 +1,64 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Hexcom.Game.Interface;
+using Hexcom.Rules.Battles;
+
+namespace Hexcom.Game.Play;
+
+/// <summary>A few words to somebody who has not played before, each at the moment it is of use and never again.</summary>
+public sealed class Tips
+{
+    private static readonly Dictionary<string, (string Title, string Text)> Words = new()
+    {
+        ["move"] = ("Click the ground to walk", "He goes at once. Inside the inner line he still banks points for reactions afterwards. A right click turns him."),
+        ["end"] = ("Points you keep are not lost", "Most of what is left at the end of a turn is banked, and pays for reactions while others move."),
+        ["guard"] = ("He does not know yet", "The mark over his head shows what he makes of you. Out of his sight, behind him and crouched, you can get close."),
+        ["noticed"] = ("Somebody is on to you", "He tells the others by shout or radio. Stop him first, or be somewhere else when they come looking."),
+        ["reaction"] = ("Act during his move", "The bar is his move in seconds. Each answer lands where its line ends: quick ones catch him in the open."),
+        ["core"] = ("Any of the marked exits will do", "Whoever carries the core has to get out. The others should leave too."),
+    };
+
+    private readonly BattleHud _hud;
+    private readonly Settings _settings;
+    private ulong _said;
+    private string? _up;
+
+    public Tips(BattleHud hud, Settings settings) => (_hud, _settings) = (hud, settings);
+
+    /// <summary>Set for a battle entered in the middle.</summary>
+    public bool Silent { get; init; }
+
+    public void Say(string id)
+    {
+        if (Silent) return;
+        // One at a time: what is up now is not taken away before it can be read, except by what cannot wait.
+        if (id is not ("reaction" or "noticed") && Godot.Time.GetTicksMsec() - _said < 14000 && _said > 0) return;
+        if (!_settings.Tips || !Words.TryGetValue(id, out var tip) || !_settings.TipsSeen.Add(id)) return;
+        _said = Godot.Time.GetTicksMsec();
+        _up = id;
+        _hud.ShowTip(tip.Title, tip.Text, id: id);
+        _settings.Save();
+    }
+
+    /// <summary>The player has just done what a tip was about: it has nothing more to say.</summary>
+    public void Done(string id)
+    {
+        _settings.TipsSeen.Add(id);
+        if (_up != id) return;
+        _up = null;
+        _said = 0;
+        _hud.HideTip(id);
+    }
+
+    /// <summary>What an event just shown calls for.</summary>
+    public void Heed(BattleEvent e, Stage stage)
+    {
+        switch (e)
+        {
+            case ContactChanged c when stage.IsOurs(c.Observer) && c.Contact.Mind.Noticed is >= Rung.Searching: Say("noticed"); break;
+            case ContactChanged c when stage.IsOurs(c.Observer) && Cast.Drawn(c.Contact): Say("guard"); break;
+            case CoreTaken c when stage.IsOurs(c.By): Say("core"); break;
+        }
+    }
+}

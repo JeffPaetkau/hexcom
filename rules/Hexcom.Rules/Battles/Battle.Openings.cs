@@ -107,6 +107,9 @@ public sealed partial class Battle
 
     private bool _powerCut;
 
+    /// <summary>Whether putting the lights out now would bring the relief, and sooner than it is coming already.</summary>
+    private bool PowerBringsRelief => _everyone.Any(s => s.Waiting) && !(_reliefRound <= Round + Rules.Mission.ReliefAfterPower);
+
     private void CutPower(Place place, Soldier by)
     {
         _powerCut = true;
@@ -115,8 +118,10 @@ public sealed partial class Battle
 
         // Nobody can miss the lights going.
         var seen = InViewOf(by.Side.Other(), by);
-        Note(new PowerCut(by.Id), by.Side.Flag());
-        Note(new PowerCut(seen ? by.Id : null), by.Side.Other().Flag());
+        int? relief = PowerBringsRelief ? Round + Rules.Mission.ReliefAfterPower : null;
+        _reliefRound = relief ?? _reliefRound;
+        Note(new PowerCut(by.Id, relief), by.Side.Flag());
+        Note(new PowerCut(seen ? by.Id : null, relief), by.Side.Other().Flag());
 
         var guards = Opponents(by).ToList();
         foreach (var guard in guards) Rouse(guard, Alertness.Wary);

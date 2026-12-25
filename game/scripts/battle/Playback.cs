@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using Hexcom.Game.Fx;
@@ -65,17 +66,37 @@ public sealed partial class Playback : Node
     public bool Paused { get; set; }
 
     /// <summary>Everything handed over has been played.</summary>
+    /// <summary>Nobody of theirs is in view and none of them knows of the squad: a walk through the dark, which should not take long to watch.</summary>
+    public bool Quiet => _stage.Mission is not { AlarmRaised: true } && !_stage.Fighting && _knewUs.Values.All(r => r == Rung.Unaware) && !_stage.Contacts.Any(Cast.Drawn);
+
+    /// <summary>All that is left to show is one of ours finishing his walk, so his next order can be asked for already.</summary>
+    public bool OnlyWalking(int soldier)
+    {
+        if (!Quiet || !_referee.Drained) return false;
+        foreach (var act in _acts) if (act.Holds) return false;
+        foreach (var item in _waiting)
+            if (item is not (Snapshot or MoveEnded) && !(item is Stepped s && s.Soldier == soldier) && !(item is Turned t && t.Soldier == soldier)
+                && !(item is StanceChanged c && c.Soldier == soldier)) return false;
+        return true;
+    }
+
     public bool Idle => _waiting.Count == 0 && _acts.Count == 0 && _begun.Count == 0 && _referee.Drained;
 
     /// <summary>The buildings something seen just happened in, with the seconds left to keep them open to view.</summary>
     public Dictionary<string, float> Shown { get; } = new();
+
+    /// <summary>The picture of somebody the squad can put a face to.</summary>
+    public Func<int, Texture2D?>? Face { get; set; }
 
     public string LastPlayed { get; private set; } = "";
 
     /// <summary>Called for each event as it is played, for whoever keeps count.</summary>
     public event Action<BattleEvent>? Played;
 
-    private float Rate => Speed * (Hurrying ? Hurry : 1f);
+    private float Rate => Speed * (Hurrying ? Hurry : Quiet ? Stroll : 1f);
+
+    /// <summary>How much brisker things go while nobody of theirs is about.</summary>
+    private const float Stroll = 1.7f;
 
     public override void _Process(double delta)
     {

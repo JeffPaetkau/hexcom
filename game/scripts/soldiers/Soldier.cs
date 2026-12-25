@@ -65,10 +65,17 @@ public partial class Soldier : Node3D
         var s = new Soldier { Name = $"{look.Faction}{look.Role}", _look = look, _weapon = WeaponSpec.Of(look.WeaponOrDefault) };
         s._luck.Seed = (ulong)(look.Seed * 7919 + (int)look.Role * 31 + 17);
         s._seed = s._luck.RandfRange(0, 100);
+        s.Scale = Vector3.One * Build(look.Role);
         s._body = new SoldierBody(s, look, s._weapon);
         s._feet.Landed += (_, at) => s.Cue?.Invoke(SoldierCue.Step, at);
         return s;
     }
+
+    /// <summary>A little of each man's outline is his size.</summary>
+    private static float Build(SoldierRole role) => role switch
+    {
+        SoldierRole.Heavy => 1.08f, SoldierRole.Gunner => 1.05f, SoldierRole.Officer => 1.02f, SoldierRole.Scout => 0.97f, _ => 1.0f,
+    };
 
     public SoldierLook Look => _look;
 
@@ -433,6 +440,9 @@ public partial class Soldier : Node3D
 
     private float GroundBetween(Vector3 at) => _motion is WalkMotion || _driven ? at.Y : GlobalPosition.Y;
 
+    /// <summary>Where an action wants his boots (left, right, and how far the right heel is up) instead of where he stands; gone when it ends.</summary>
+    internal (Vector3 Left, Vector3 Right, float Heel)? Brace { get; set; }
+
     private Vector3 FootSpot(Vector3 foot)
     {
         Vector3 at = ToGlobal(new Vector3(foot.X, 0, foot.Z));
@@ -472,7 +482,7 @@ public partial class Soldier : Node3D
         Vector3 aim = Vector3.Forward;
         if (_target is { } target)
         {
-            Vector3 pocket = _solver.ChestFrame.Origin == Vector3.Zero ? new Vector3(0, Stance == SoldierStance.Crouched ? 1.0f : 1.45f, 0) : _solver.ChestFrame * PoseSolver.Pocket;
+            Vector3 pocket = _solver.ChestFrame.Origin == Vector3.Zero ? new Vector3(0, Stance == SoldierStance.Crouched ? 1.0f : 1.45f, 0) : _solver.ChestFrame * PoseSolver.Cheek;
             aim = (ToLocal(target) - pocket).Normalized();
             _aimUp = Mathf.Clamp(Mathf.RadToDeg(Mathf.Asin(aim.Y)), -60, 65);
         }
@@ -491,7 +501,9 @@ public partial class Soldier : Node3D
         if (!_gait.Active && _fallen == null)
         {
             float hurry = 1 + Mathf.Min(Mathf.Abs(_turnSpeed) * 0.25f, 1.2f);
-            _feet.Stand(dt, FootSpot(_pose.FootL), Yaw + Mathf.DegToRad(_pose.FootL.Y), _pose.HeelL, FootSpot(_pose.FootR), Yaw + Mathf.DegToRad(_pose.FootR.Y), _pose.HeelR, hurry);
+            if (_motion == null) Brace = null;
+            (Vector3 l, Vector3 r, float heel) = Brace ?? (_pose.FootL, _pose.FootR, _pose.HeelR);
+            _feet.Stand(dt, FootSpot(l), Yaw + Mathf.DegToRad(l.Y), _pose.HeelL, FootSpot(r), Yaw + Mathf.DegToRad(r.Y), heel, hurry);
         }
 
         _solver.Solve(p, Boot(0), Boot(1), _weapon, aim, _kick);
@@ -587,9 +599,12 @@ public partial class Soldier : Node3D
         if (along.LengthSquared() < 1e-3f) along = Vector3.Forward;
         Vector3 z = -along.Normalized(), x = Vector3.Up * (_gunAt.Basis.X.Y >= 0 ? 1 : -1);
         var flat = new Basis(x, z.Cross(x), z);
-        _gunAt.Basis = _gunAt.Basis.Orthonormalized().Slerp(flat, 1 - Mathf.Exp(-dt * 26 * near));
+        _gunAt.Basis = _gunAt.Basis.Orthonormalized().Slerp(flat, 1 - Mathf.Exp(-dt * 26 * near)) * Basis.FromScale(Scale);
         if (_gunAt.Origin.Y < floor) { _gunAt.Origin.Y = floor; _gunSpeed = Vector3.Zero; }
     }
 
-    private void Draw() => _body?.Write(_solver, GunNow);
+    private void Draw() => _body?.Write(_solver, GunNow, (FloorHeight - GlobalPosition.Y) / Scale.Y);
+
+    /// <summary>The floor under him in the world: where he stands, or the ground below a ladder or a leap.</summary>
+    private float FloorHeight => Ground?.Invoke(GlobalPosition) ?? GlobalPosition.Y;
 }

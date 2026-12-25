@@ -23,10 +23,10 @@ namespace Hexcom.Rules.Sites;
 /// 170 metres, eight turns or so with its pauses: the gap and the rear are looked at only as it passes. Nobody has the north.
 /// </para>
 /// <para>
-/// <b>Ways in, shortest first.</b>
-/// <i>The front gate</i>: shortest and paved, blocks and a dead hauler to creep up behind, and three pairs of eyes. A fight here wakes the barracks,
+/// <b>Ways in.</b> From start to core, in movement points at a walk: the rear wall about 265, the gap 290, the pad 325, the gate 365.
+/// <i>The front gate</i>: the longest, and paved; rocks, blocks and a dead hauler to creep up behind, and three pairs of eyes. A fight here wakes the barracks,
 /// but the containers and the gatehouse keep it from the pad.
-/// <i>The landing pad</i>: no fence at all, only waist-high blast walls with gaps, and twenty metres of bare concrete under one watcher; then the
+/// <i>The landing pad</i>: down a gully that hides a crouching man as far as the end of the energy fence, and then no fence at all, only waist-high blast walls with gaps, and twenty metres of bare concrete under one watcher; then the
 /// shuttle and the containers hide you as far as the porch door.
 /// <i>The gap in the fence</i>: up out of the wash and in nobody's view, but it opens between the generator, whose noise covers
 /// you, and the barracks windows, with three men behind them. The west door is twenty-five metres on, from crate to pipes to tank.
@@ -261,7 +261,7 @@ public static class Outpost
         b.Prop("shuttle", "shuttle", new(36.4, -6.2), 11.4, 3.4, 3.4, 31);
         b.Prop("pad-crate-a", "crate", new(29.2, 1.8), 1.5, 1.5, 1.1, 40, Matter.Light);
         b.Prop("pad-crate-b", "crate-tall", new(30.6, 3.4), 1.3, 2.0, 2.0, 28, Matter.Light);
-        b.Prop("pad-crate-c", "crate", new(41.6, -13.2), 1.4, 1.4, 1.1, 12, Matter.Light);
+        b.Prop("pad-crate-c", "crate-tall", new(43.0, -13.2), 2.4, 1.3, 2.1, 12, Matter.Light);
         b.Prop("pad-loader", "loader", new(32.6, -14.2), 2.6, 1.4, 1.9, -18);
         b.Prop("pad-barrier", "barrier", new(27.6, -9.6), 2.6, 0.6, 1.0, 84);
 
@@ -294,9 +294,15 @@ public static class Outpost
         Rock("rock-rear-c", 11.0, -36.8, 2.8, 2.0, 1.1, 35);
         Rock("rock-rear-d", 24.0, -36.4, 4.8, 3.2, 2.6, -12);
         // East and south-east.
-        Rock("rock-east-a", 41.8, -25.4, 3.8, 3.0, 2.2, 44);
-        Rock("rock-east-e", 46.5, -26.0, 4.2, 2.6, 2.3, 45);
-        Rock("rock-east-f", 39.0, -29.0, 4.2, 2.6, 2.3, 45);
+        Rock("rock-east-a", 48.2, -25.6, 3.8, 3.0, 2.2, 44);
+        // Along the gully, where somebody could otherwise look down the length of it: the patrol from the rear strip and the pad, the pad watch, the tower.
+        Rock("rock-gully-a", 32.5, -30.5, 4.2, 2.8, 2.3, 60);
+        // Freight, not a rock: it stands on the painted edge of the pad.
+        b.Prop("pad-crate-gully", "crate-tall", new(37.0, -17.0), 4.2, 2.8, 2.3, 60, Matter.Solid);
+        Rock("rock-gully-c", 44.7, -21.3, 4.8, 3.0, 2.6, 120);
+        Rock("rock-gully-d", 38.5, -26.0, 4.2, 2.8, 2.3, 120);
+        Rock("rock-gully-e", 35.5, -21.5, 3.4, 2.2, 2.2, 60);
+        Rock("rock-gully-f", 41.5, -30.5, 3.4, 2.2, 2.2, 60);
         Rock("rock-east-b", 54.6, -13.0, 2.8, 2.0, 1.2, 70);
         Rock("rock-east-c", 53.0, 12.4, 4.2, 2.8, 2.3, -38);
         Rock("rock-east-d", 40.6, 18.8, 2.6, 2.0, 1.1, 22);
@@ -315,15 +321,15 @@ public static class Outpost
             => b.Places.Add(new Place(id, kind, new Point(x, z), radius, Wrap(facing), group, name));
 
         // Four places to a way in, for the way the player picks at the briefing. Each lot is in ground no post can see into, whichever way he
-        // turns, nor the patrol on its first legs on any night, and a turn and a half's walk from the way in: 21 to 27 metres.
+        // turns, nor the patrol on its first legs on any night, and a turn and a half's walk from the way in: 20 to 26 metres.
         // The gap comes first: whoever is not told a way takes the first.
         Start("gap", 60, "Down in the wash", (-42.4, -29.5), (-38.1, -30.0), (-39.0, -31.5), (-37.2, -32.0));
         Start("gate", 60, "Behind the rocks by the road", (-19.0, 34.0), (-20.8, 32.4), (-17.3, 38.0), (-15.6, 38.1));
         Start("rear", 80, "In the rocks behind the rear wall", (-29.4, -37.0), (-28.6, -35.5), (-27.7, -37.0), (-30.3, -35.5));
-        Start("pad", 150, "Under the boulders north-east of the pad", (43.3, -28.0), (44.2, -29.5), (45.9, -29.5), (47.6, -29.5));
+        Start("pad", 215, "At the head of the gully, north-east of the pad", (51.7, -35.4), (53.3, -36.6), (50.2, -34.2), (54.5, -37.6));
         At("exit-south-west", PlaceKind.Exit, -50.5, 38, 230, "Back the way we came", 4);
         At("exit-north-west", PlaceKind.Exit, -49, -37, 310, "Up the wash", 4);
-        At("exit-north-east", PlaceKind.Exit, 53, -38.5, 45, "Down the east slope", 4);
+        At("exit-north-east", PlaceKind.Exit, 54, -25.5, 80, "Down the east slope", 4);
         At("relief", PlaceKind.Relief, 24.2, 42.4, 307, "The road", 3);
 
         Local(MainFrame, "core-stand", PlaceKind.Objective, 0, -3.4, 0, "The data core", 1.5);

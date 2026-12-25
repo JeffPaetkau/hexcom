@@ -67,6 +67,7 @@ public partial class SiteView : Node3D
             Parts.Draw(home is null ? yard : _buildings.Rooms[home.Id], prop, on);
         }
         AlarmPanels(yard);
+        Homely();
 
         var works = new SiteWorks(site, _paints, yard, this);
         works.Build();
@@ -287,6 +288,21 @@ public partial class SiteView : Node3D
     }
 
     // Building -----------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>Things of no use as cover that say people live here: a mat under each table. Papers on the walls are in the walls (SiteBuildings.Pins).</summary>
+    private void Homely()
+    {
+        foreach (var prop in Site.Props.Where(p => p.Look == "table"))
+        {
+            if (Site.Buildings.FirstOrDefault(b => Plan.Inside(b.Outline, prop.Centre)) is not { } home) continue;
+            var kit = _buildings.Rooms[home.Id];
+            kit.Push(new Vector3((float)prop.Centre.X, 0.03f, (float)prop.Centre.Z), (float)prop.TurnDegrees);
+            float w = (float)prop.Width + 0.9f, d = (float)prop.Depth + 0.9f;
+            kit.Block(Vector3.Zero, new Vector3(w, 0.014f, d), Paints.Teal.Darker(0.62f) with { Stuff = Stuff.Cloth }, 0.004f);
+            kit.Block(new Vector3(0, 0.012f, 0), new Vector3(w - 0.24f, 0.004f, d - 0.24f), Paints.Blanket.Darker(0.72f), 0);
+            kit.Pop();
+        }
+    }
 
     private void AlarmPanels(Kit yard)
     {

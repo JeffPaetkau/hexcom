@@ -69,6 +69,9 @@ public sealed partial class Intent : Node
     /// <summary>Orders are being taken: it is our soldier's turn and nothing is still being played.</summary>
     public bool Open { get; private set; }
 
+    /// <summary>Where a hex is on the ground.</summary>
+    public Vector3 PlaceOf(Hex hex) => _footing.At(hex);
+
     /// <summary>A window is waiting for the player's answer.</summary>
     public ReactionOffer? Offer { get; private set; }
 
@@ -157,6 +160,10 @@ public sealed partial class Intent : Node
 
     // ---- orders ----
 
+    public event Action<Order>? Given;
+
+    public event Action? Answered;
+
     public bool Give(Order order)
     {
         if (!Open || _referee.Busy) return false;
@@ -169,6 +176,7 @@ public sealed partial class Intent : Node
         Sound.Instance?.Play(Cue.Confirm);
         Shut();
         _referee.Submit(order);
+        Given?.Invoke(order);
         return true;
     }
 
@@ -195,6 +203,7 @@ public sealed partial class Intent : Node
         if (Offer is not { } offer) return;
         Shut();
         _referee.Answer(offer.Reactor, answer);
+        Answered?.Invoke();
     }
 
     // ---- the bar ----

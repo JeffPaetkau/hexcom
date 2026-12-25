@@ -26,9 +26,9 @@ T0 = time.time(); say = lambda *a: print("[bake]", f"{time.time() - T0:5.0f}", *
 SIZE = int(sys.argv[sys.argv.index("--size") + 1]) if "--size" in sys.argv else 2048
 # What each of Morgan's cloths becomes: the colour it averages, and how much of its own contrast it keeps.
 DYE = {
-    "squad": {"trousers": ((.50, .455, .37), .9), "shirt": ((.36, .365, .37), .8), "carrier": ((.415, .38, .295), .9), "belt": ((.35, .32, .255), .9), "armour": ((.60, .585, .54), .9),
+    "squad": {"trousers": ((.55, .535, .49), .45), "shirt": ((.44, .45, .46), .5), "carrier": ((.52, .505, .455), .7), "belt": ((.42, .405, .36), .75), "armour": ((.80, .81, .81), .5),
               "boots": ((.25, .21, .17), .9), "gloves": ((.21, .21, .22), .8), "head": (None, 1)},
-    "enemy": {"trousers": ((.155, .155, .17), .9), "shirt": ((.165, .165, .18), .8), "boots": ((.085, .085, .09), .8), "gloves": ((.10, .10, .105), .8), "head": ((.05, .05, .05), .5)},
+    "enemy": {"trousers": ((.085, .083, .088), .6), "shirt": ((.085, .083, .088), .6), "boots": ((.085, .085, .09), .8), "gloves": ((.10, .10, .105), .8), "head": ((.05, .05, .05), .5)},
 }
 
 
@@ -40,6 +40,14 @@ def look(tex, uv):
 
 
 def surface(faction):
+    path = f"{R.CACHE}/surface_{faction}.npz"; mark = repr(DYE[faction])
+    if os.path.exists(path):
+        s = np.load(path)
+        if str(s["mark"]) == mark: return [s[k] for k in "pnco"]
+    s = spread(faction); np.savez(path, mark=mark, **dict(zip("pnco", s))); return s
+
+
+def spread(faction):
     """Points a millimetre apart over everything Morgan wears for this faction: place, normal with its relief, colour, occlusion, roughness, metal."""
     out = []
     for part, (dye, keep) in DYE[faction].items():

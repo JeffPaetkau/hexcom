@@ -175,7 +175,7 @@ internal sealed class VaultMotion : Motion
     public override void Shape(Soldier s, ref Pose p)
     {
         float t = Mathf.Clamp(Time / Run, 0, 1), e = Mathf.Lerp(t, Mathf.SmoothStep(0, 1, t), 0.7f);
-        float over = Mathf.Pow(Mathf.Sin(Mathf.Pi * Mathf.Clamp(t * 1.05f, 0, 1)), 1.3f), x = _far * e;
+        float over = Mathf.Pow(Arch(Mathf.Pi * Mathf.Clamp(t * 1.05f, 0, 1)), 1.3f), x = _far * e;
         float full = Mathf.SmoothStep(0, 0.16f, t) * (1 - Mathf.SmoothStep(0.86f, 1f, t));
         Pose q = p;
         q.Pelvis = new(0.10f * over, Mathf.Lerp(0.86f, _height + 0.42f, over), 0.05f);
@@ -199,11 +199,13 @@ internal sealed class VaultMotion : Motion
         p = Pose.Lerp(p, q, full);
     }
 
+    private static float Arch(float a) => Mathf.Max(0, Mathf.Sin(a));
+
     private Vector3 Swing(float x, float t, float side)
     {
         float s = Mathf.SmoothStep(0.06f, 0.72f, t);
         float at = Mathf.Lerp(0.10f, _far - 0.05f, s);
-        return new Vector3(side + (side > 0 ? 0.12f : 0.18f) * Mathf.Sin(s * Mathf.Pi), 0.11f + (_height + 0.16f) * Mathf.Pow(Mathf.Sin(s * Mathf.Pi), 0.8f), x - at);
+        return new Vector3(side + (side > 0 ? 0.12f : 0.18f) * Mathf.Sin(s * Mathf.Pi), 0.11f + (_height + 0.16f) * Mathf.Pow(Arch(s * Mathf.Pi), 0.8f), x - at);
     }
 }
 
