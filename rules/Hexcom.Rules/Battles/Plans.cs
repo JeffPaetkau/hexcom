@@ -24,7 +24,8 @@ public sealed record OrderPlan(
     ShotPlan? Shot = null,
     BlastPlan? Blast = null,
     string? Warning = null,
-    HeldArc? Keeps = null)
+    HeldArc? Keeps = null,
+    SmokePlan? Smoke = null)
 {
     public bool Allowed => Refusal is null;
 }
@@ -46,6 +47,21 @@ public sealed record MovePlan(Gait Gait, IReadOnlyList<PathStep> Steps, int Stan
 /// <param name="ExpectedDamage">Over the whole burst.</param>
 /// <param name="DownChance">That it puts him down. Known only as far as his state is: a fresh man is assumed.</param>
 public sealed record ShotPlan(int Shooter, int Target, FireMode Mode, double Range, double Exposure, double Chance, double ExpectedDamage, double DownChance, bool BreaksGlass, IReadOnlyList<double> Rounds);
+
+/// <summary>Where a cloud would stand, thrown straight, and what it would hide.</summary>
+/// <param name="Cloud">Its shape on the ground as the thrower's side knows it.</param>
+/// <param name="ThinsRound">The round at whose start it would thin.</param>
+/// <param name="GoneRound">The round at whose start it would be gone.</param>
+/// <param name="Cuts">Every line between a known opponent and one of ours that it would dim or cut. It works both ways.</param>
+/// <param name="Landings">Every hex it may burst in, the likeliest first.</param>
+public sealed record SmokePlan(Cloud Cloud, int ThinsRound, int GoneRound, IReadOnlyList<CutView> Cuts, IReadOnlyList<BlastLanding> Landings);
+
+/// <summary>How much of one of ours an opponent could see now and through the smoke, whichever way he is looking.</summary>
+public sealed record CutView(int Enemy, int Own, double Before, double After)
+{
+    /// <summary>He would see nothing of him.</summary>
+    public bool Hidden => After < 0.05;
+}
 
 /// <summary>Where a grenade would go and whom it could catch, of those the thrower's side knows about.</summary>
 /// <param name="At">Where it is aimed.</param>

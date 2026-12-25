@@ -31,6 +31,9 @@ public sealed record RosterEntry
 
     public int Grenades { get; init; }
 
+    /// <summary>Smoke grenades.</summary>
+    public int Smokes { get; init; }
+
     /// <summary>He waits off the map until the alarm brings him.</summary>
     public bool Relief { get; init; }
 }

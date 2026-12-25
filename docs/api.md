@@ -154,6 +154,14 @@ side by side.
   `Soldier.Watches` during his turn. Any other order ends it. An ambush has to be laid again.
 - Somebody already in combat, surprised by a man within 4 m of him or about to be, has his whole bank and loses no beat.
 - A move runs to its end whoever comes into view: the owner's ruling.
+- Smoke is `ThrowOrder(at, GrenadeKind.Smoke)`, from `RosterEntry.Smokes` and `Soldier.Smokes`, at the price and reach of the other kind. The cloud (3 m,
+  2.6 m high) stands at once and takes half of what is seen for each metre of it on the line from eye to chest: two metres hide a man. That share comes off
+  `Field.LookAt`, so off everything worked out from it, aiming included. Rounds, beams and blasts go through. It stands thick for three rounds, the
+  one it was thrown in counted, and thinly (each metre worth 0.4) for one more; it changes at the start of a round.
+- `Field.Clouds` is the smoke there is, and on a side's field the smoke it knows of: a side that has not seen it plans without it. `Cloud.Over(point)`
+  gives its true shape, bounded by walls, shut doors and panes. `OrderPlan.Smoke` has the cloud as it would stand and every line it would cut.
+- `SmokeGrew`, `SmokeThinned` and `SmokeGone` go to each side that knows of the cloud. An opponent who hears the pop (15 m) or sees the cloud is wary,
+  and if he was not yet alert he turns to look, out of his bank. He gets no contact by it.
 - What a witness is thought to know rests on the last reading of his mind: somebody last seen in a fight counts as searching at least, not unaware.
 - Whether a door between two rooms stands open is noticed within 15 m, any other door or window within 60.
 - Told and heard certainty stop at 70 and 60: nobody is startled by, or can shoot at, what he was only told.

@@ -46,7 +46,15 @@ public sealed record ArmAmbushOrder(double Bearing, double Degrees = 120) : Orde
 /// <summary>Give the signal: everybody of the side who is armed and can see the target may fire, at once.</summary>
 public sealed record SpringAmbushOrder(int Target) : Order;
 
-public sealed record ThrowOrder(Hex At) : Order;
+public sealed record ThrowOrder(Hex At, GrenadeKind Kind = GrenadeKind.Frag) : Order;
+
+public enum GrenadeKind
+{
+    Frag,
+
+    /// <summary>It hurts nobody and hides what is behind it for some rounds.</summary>
+    Smoke,
+}
 
 /// <summary>Open or shut a door within reach. A locked one is kicked in, loudly, by anybody without the keys.</summary>
 public sealed record DoorOrder(string DoorId) : Order;
