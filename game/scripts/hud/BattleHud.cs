@@ -123,6 +123,7 @@ public partial class BattleHud : CanvasLayer
     private readonly ReactionPanel _reaction = new();
     private readonly HexTip _tip = new();
     private readonly BannerPart _banner = new();
+    private readonly ExchangePart _exchange = new();
     private readonly TipPart _tips = new();
     private readonly BriefingScreen _briefing = new();
     private readonly DebriefScreen _debrief = new();
@@ -136,7 +137,7 @@ public partial class BattleHud : CanvasLayer
     {
         Layer = 10;
         // From the back to the front.
-        _parts.AddRange(new HudPart[] { _tags, _mission, _strip, _log, _soldier, _bar, _end, _target, _reaction, _tips, _banner, _tip, _briefing, _debrief, _pause });
+        _parts.AddRange(new HudPart[] { _tags, _mission, _strip, _log, _soldier, _bar, _end, _target, _reaction, _tips, _exchange, _banner, _tip, _briefing, _debrief, _pause });
         foreach (var part in _parts)
         {
             part.Hud = this;
@@ -162,6 +163,18 @@ public partial class BattleHud : CanvasLayer
     }
 
     public void Announce(Banner banner) => _banner.Say(banner);
+
+    /// <summary>
+    /// Who shoots at whom, under the turn strip; banners make room below it. Another one takes its place at once. It goes two and a half
+    /// seconds after its result, or after eight without one.
+    /// </summary>
+    public void ShowExchange(Exchange exchange) => _exchange.Say(exchange);
+
+    /// <summary>The same exchange, its result now known.</summary>
+    public void UpdateExchange(Exchange exchange) => _exchange.Tell(exchange);
+
+    /// <summary>How far down the banners have to stand.</summary>
+    internal float ExchangeDepth => _exchange.Wanted ? _exchange.Home.Size.Y + 20f : 0;
 
     /// <summary>
     /// A quiet word to a first-time player, under the mission lines at the top left. It goes by itself, a new one replaces it, and it never
@@ -207,8 +220,8 @@ public partial class BattleHud : CanvasLayer
 
     public void ClosePause() { _pause.Close(); Paused?.Invoke(false); }
 
-    /// <summary>Drop every banner, rising number and tip still waiting or showing, for a restart.</summary>
-    public void ClearFeedback() { _banner.Clear(); _tags.Clear(); HideTip(); }
+    /// <summary>Drop every banner, exchange, rising number and tip still waiting or showing, for a restart.</summary>
+    public void ClearFeedback() { _banner.Clear(); _tags.Clear(); _exchange.Clear(); HideTip(); }
 
     public void ToggleLog() => _log.Toggle();
 
@@ -252,7 +265,7 @@ public partial class BattleHud : CanvasLayer
     internal IEnumerable<Rect2> Furniture()
     {
         foreach (var part in _parts)
-            if (part is SoldierPanel or ActionBar or EndTurnButton or TargetPanel or ReactionPanel or TurnStrip or MissionLine or TipPart && part.Wanted && part.Home.Size.X > 0)
+            if (part is SoldierPanel or ActionBar or EndTurnButton or TargetPanel or ReactionPanel or TurnStrip or MissionLine or TipPart or ExchangePart && part.Wanted && part.Home.Size.X > 0)
                 // The soldier's panel carries his marks above it.
                 yield return part is SoldierPanel ? part.Home.GrowIndividual(4, 34, 4, 4) : part.Home.Grow(4);
     }
