@@ -35,13 +35,13 @@ public static class Papers
         WaysIn = new[]
         {
             In(site, "A", "gate", "Front gate", "The gate and the tower watch it", "Up the road from block to block, three pairs of eyes, most of the garrison close by.",
-                (-18.2f, 35.6f), (-14, 39), (-13.5f, 39), (-5.5f, 32.5f), (4.8f, 25.7f), (6.5f, 5), (6.5f, -8.5f), (4, -9.5f), (2.5f, -12.7f), (4, -15), (3.4f, -17.3f)),
+                (-19.1f, 36.2f), (-16.9f, 37.3f), (-13.5f, 39), (-5.5f, 32.5f), (4.8f, 25.7f), (6.5f, 5), (6.5f, -8.5f), (4, -9.5f), (2.5f, -12.7f), (4, -15), (3.4f, -17.3f)),
             In(site, "B", "gap", "Gap in the fence", "Between the generator and the barracks", "Nobody watches it, but it opens beside the barracks; the generator is on the way.",
-                (-39.2f, -30.8f), (-38.5f, -26), (-31.4f, -12), (-30.4f, -10.7f), (-20, -11), (-7, -12), (3.5f, -14.5f), (3.4f, -17.3f)),
+                (-38.5f, -26), (-31.4f, -12), (-30.4f, -10.7f), (-20, -11), (-7, -12), (3.5f, -14.5f), (3.4f, -17.3f)),
             In(site, "C", "rear", "Rear wall", "Only the patrol goes there", "Close to the core and out of sight, but the patrol comes past and there is no cover to run back to.",
-                (-29, -36.3f), (-14, -33), (-6, -31), (-4, -18), (-3.5f, -13.5f), (-2.5f, -13), (3.5f, -14.5f), (3.4f, -17.3f)),
-            In(site, "D", "pad", "Landing pad", "No fence, one watcher, bare concrete", "No fence and one watcher; twenty metres of bare concrete.",
-                (45.2f, -29.1f), (43.5f, -26.5f), (44.5f, -25.2f), (42.5f, -22.5f), (33.1f, -15), (16, -11), (9.5f, -14.5f), (4, -15), (3.4f, -17.3f)),
+                (-14, -33), (-6, -31), (-4, -18), (-3.5f, -13.5f), (-2.5f, -13), (3.5f, -14.5f), (3.4f, -17.3f)),
+            In(site, "D", "pad", "Landing pad", "A gully, one watcher, bare concrete", "A gully hides you as far as the pad. Then one watcher, and twenty metres of bare concrete.",
+                (48.4f, -32.6f), (44.6f, -27.6f), (41.6f, -22.8f), (38.9f, -19.2f), (36, -19.6f), (33.8f, -16.2f), (34.4f, -14.2f), (32.9f, -12.9f), (24.2f, -10.9f), (16, -11), (9.5f, -14.5f), (4, -15), (3.4f, -17.3f)),
         },
         Way = way,
         Squad = roster.Where(r => r.Side == Side.Player).Select(r => new SquadMember(r.Name, Words.Of(r.Role), r.Weapon.Name, portrait(Side.Player, r.Role))).ToList(),
@@ -52,9 +52,9 @@ public static class Papers
     /// <summary>The ways in the site has a place to start for.</summary>
     public static IReadOnlyList<string> Starts(Site site) => site.Places.Where(p => p is { Kind: PlaceKind.Start, Group: not null }).Select(p => p.Group!).Distinct().ToList();
 
-    /// <summary>A way in with the walk from where it starts to the core. The corners are laid by hand between the walls and through the doors.</summary>
+    /// <summary>A way in with the walk from where it starts to the core. It begins at the place the site gives; the corners after that are laid by hand between the walls and through the doors.</summary>
     private static WayIn In(Site site, string mark, string id, string name, string note, string bargain, params (float X, float Z)[] route)
-        => Starts(site).Contains(id) ? new WayIn(mark, name, note, id, bargain, route.Select(p => new Vector2(p.X, p.Z)).ToList()) : new WayIn(mark, name, note);
+        => Starts(site).Contains(id) ? new WayIn(mark, name, note, id, bargain, route.Select(p => new Vector2(p.X, p.Z)).Prepend(site.Places.First(p => p.Kind == PlaceKind.Start && p.Group == id).At.ToVector()).ToList()) : new WayIn(mark, name, note);
 
     private static PlanMap PlanOf(Site site)
     {
