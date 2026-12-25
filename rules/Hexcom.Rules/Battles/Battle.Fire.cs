@@ -171,20 +171,23 @@ public sealed partial class Battle
                 // Each side is told who was struck only if it can see him: a stray may find somebody nobody knew was there.
                 Side own = shooter.Side, blind = own.Other();
                 var seers = Audience(shooter);
-                var shot = new ShotFired(shooter.Id, target.Id, weapon.Family, weapon.Name, mode.Name, round, mode.Rounds, muzzle, end, struck, Seen(own), id);
+                var shot = new ShotFired(shooter.Id, target.Id, weapon.Family, weapon.Name, mode.Name, round, mode.Rounds, muzzle, end, As(own), Seen(own), id);
                 if (Seen(own) == Seen(blind)) Note(shot, seers, at);
                 else
                 {
                     Note(shot, own.Flag(), at);
-                    if (seers.Includes(blind)) Note(shot with { StruckSoldier = Seen(blind) }, blind.Flag(), at);
+                    if (seers.Includes(blind)) Note(shot with { Struck = As(blind), StruckSoldier = Seen(blind) }, blind.Flag(), at);
                 }
 
                 int? Seen(Side side) => hit is not null && Audience(hit).Includes(side) ? hit.Id : null;
 
+                // To those who do not know there was anybody there, the round just goes off into the dark.
+                Struck As(Side side) => hit is not null && Seen(side) is null ? Struck.Nothing : struck;
+
                 if (!seers.Includes(blind) && (hit is not null || Opponents(shooter).Any(o => Metres(o.Hex, Hex.At(end.X, end.Z)) < 12)))
                 {
                     var rough = muzzle.Towards(end, weapon.Family == WeaponFamily.Energy ? 0.3 : 0.6);
-                    Note(new ShotGlimpsed(weapon.Family, rough, end, struck, Seen(blind)), blind.Flag(), at);
+                    Note(new ShotGlimpsed(weapon.Family, rough, end, As(blind), Seen(blind)), blind.Flag(), at);
                 }
 
                 if (struck == Struck.Glass && id is not null) Alter(shooter, id, true, forced: false, at);

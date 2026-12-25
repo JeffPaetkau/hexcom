@@ -82,7 +82,7 @@ public enum Struck
 /// <summary>One round. Known to whoever sees the shooter; an opponent who does not gets a <see cref="ShotGlimpsed"/> instead.</summary>
 /// <param name="Aimed">Whom it was meant for.</param>
 /// <param name="End">Where it stopped: on a body, a wall, the ground, or away in the air.</param>
-/// <param name="StruckSoldier">Who was hit, who may not be who was meant. Null when the round struck somebody this side cannot see.</param>
+/// <param name="StruckSoldier">Who was hit, who may not be who was meant. Null when the round struck somebody this side cannot see, and then <c>Struck</c> is Nothing.</param>
 /// <param name="StruckId">The wall, door or prop it stopped on.</param>
 public sealed record ShotFired(int Shooter, int Aimed, WeaponFamily Family, string Weapon, string Mode, int Round, int Rounds, Spot Muzzle, Spot End, Struck Struck, int? StruckSoldier, string? StruckId) : BattleEvent;
 
@@ -141,6 +141,9 @@ public sealed record AlertnessChanged(int Soldier, Alertness Before, Alertness A
 
 /// <summary>What one soldier knows about another reached his friends.</summary>
 public sealed record WordPassed(int Caller, Channel Channel, int About, Hex Place, IReadOnlyList<int> Reached) : BattleEvent;
+
+/// <summary>An opponent in plain view is on his radio, or shouting. To whom and about whom is not known. The caller's own side gets <see cref="WordPassed"/>.</summary>
+public sealed record SeenCalling(int Caller, Channel Channel) : BattleEvent;
 
 public sealed record ActivityDeclared(int Soldier, Activity Activity, string Reason) : BattleEvent;
 
