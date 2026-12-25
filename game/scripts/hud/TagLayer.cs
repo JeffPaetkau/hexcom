@@ -421,6 +421,7 @@ public partial class TagLayer : HudPart
                 var spot = on + new Vector2(0, -14);
                 this.Icon("down", spot, 20, Red);
                 this.WordsOver(spot + new Vector2(14, -8), s.Name, Strong, 15, Soft);
+                _taken.Add(new Rect2(spot + new Vector2(-11, -11), new Vector2(29 + HudStyle.Width(s.Name, Strong, 15), 22)));
                 continue;
             }
             var many = s.By.Count;
