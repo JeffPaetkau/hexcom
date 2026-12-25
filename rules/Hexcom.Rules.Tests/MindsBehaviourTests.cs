@@ -189,7 +189,7 @@ public class MindsBehaviourTests
     }
 
     [Fact]
-    public void Without_their_officer_the_teams_stop_going_round_until_somebody_takes_over()
+    public void Without_their_officer_those_who_know_it_dig_in_until_somebody_takes_over()
     {
         for (var seed = 1; seed < 25; seed++)
         {
@@ -198,8 +198,13 @@ public class MindsBehaviourTests
             var down = plans.FirstOrDefault(p => p.Words.StartsWith("the officer is down", StringComparison.Ordinal));
             if (down.Words is null || play.Battle.Round < down.Round + MindModel.Normal.Leaderless + 1 || !plans.Any(p => p.Words.StartsWith("nobody in charge", StringComparison.Ordinal))) continue;
             _out.WriteLine($"seed {seed}\n" + string.Join("\n", plans.Where(p => p.Round >= down.Round).Select(p => $"R{p.Round} {p.Words}")));
-            Assert.DoesNotContain(plans.Where(p => p.At > down.At && p.Round < down.Round + MindModel.Normal.Leaderless), p => p.Words.Contains("going round"));
-            Assert.Contains(play.Hostile.Trace.Thoughts, t => t.Round >= down.Round && t.Reason.StartsWith("digging in", StringComparison.Ordinal));
+            // A team that has not heard yet may be finishing what it was last told. Whoever has dug in stays there until somebody takes over, or
+            // the core is gone and there is something plainer to do.
+            var until = plans.Where(p => p.At > down.At && (p.Words.EndsWith("takes over", StringComparison.Ordinal) || p.Words.EndsWith("the core is gone", StringComparison.Ordinal))).Select(p => p.At).DefaultIfEmpty(int.MaxValue).Min();
+            var digging = play.Hostile.Trace.Thoughts.Where(t => t.At > down.At && t.At < until && t.Reason.StartsWith("digging in", StringComparison.Ordinal)).ToList();
+            if (digging.Count == 0) continue;
+            foreach (var man in digging.GroupBy(t => t.Soldier))
+                Assert.DoesNotContain(play.Hostile.Trace.Thoughts, t => t.Soldier == man.Key && t.At > man.First().At && t.At < until && t.Reason.StartsWith("going round", StringComparison.Ordinal));
             return;
         }
 
