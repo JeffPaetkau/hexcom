@@ -117,10 +117,12 @@ public partial class HudDemo : Node3D
 
     private IEnumerator<(string What, Action Do)>? _probe;
     private int _wait;
+    private readonly List<double> _cost = new();
 
     private void Probe()
     {
         // A third of a second apart, because the interface refuses faster ones on purpose.
+        if (_state == "ten") { _cost.Add(HudPart.Spent); HudPart.Spent = 0; }
         if (_wait-- > 0) return;
         _wait = 30;
         if (!_probe!.MoveNext()) { GetTree().Quit(); return; }
@@ -142,6 +144,9 @@ public partial class HudDemo : Node3D
             Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = button, Pressed = false, Position = spot + drag, GlobalPosition = spot + drag });
         });
         var screen = _hud.Screen;
+        yield return ("ten enemies", () => Enter(_state = "ten"));
+        yield return ("wait", () => { });
+        yield return ("what a frame costs", () => { _cost.Sort(); GD.Print($"{_cost[_cost.Count / 2]:0.00} ms of our own drawing code a frame with ten enemies, the median"); Enter(_state = "orders"); });
         yield return Key_(Key.Space);
         yield return Key_(Key.Key4);
         yield return Key_(Key.Tab);
@@ -283,7 +288,7 @@ public partial class HudDemo : Node3D
             new ChanceReason("Range 17 m", 58), new ChanceReason("Low wall hides half of him", -21), new ChanceReason("Standing still", 10),
             new ChanceReason("Aimed", 25),
         },
-        DamageMin = 26, DamageMax = 34, Hp = 60, HpMax = 60, HitsToDrop = 2,
+        DamageMin = 26, DamageMax = 34, Hp = 60, HpMax = 60, HitsToDrop = 2, HitsToDropAtWorst = 3,
         GivesAway = new[] { new GivesAway(GiveawayKind.Light, "The beam points straight at you", true), new GivesAway(GiveawayKind.Quiet, "Hardly heard beyond 12 m", false) },
         Index = 1, Count = 3,
     };
@@ -328,17 +333,21 @@ public partial class HudDemo : Node3D
         var capture = _file is not null || _folder is not null;
         if (capture) _hud.PointAt(new Vector2(-50, -50));
         _away = Vector3.Zero;
+        foreach (var piece in _path) piece.QueueFree();
+        _path.Clear();
         var state = Base();
-        var hover = new HexView { At = new Vector3(1, 0, 1), Cost = 35, Strides = 7, Banked = 28, KnownEnemies = 3, CoveredFrom = 2, Cover = CoverGrade.Low, SeenBy = 1 };
+        var hover = new HexView { At = new Vector3(1, 0, 1), Cost = 35, Strides = 7, Banked = 28, KnownEnemies = 3, CoveredFrom = 2, Cover = CoverGrade.Low, SeenBy = 1, Watchers = new[] { "tower" } };
         switch (moment)
         {
             case "hover":
                 state = state with { Hover = hover, Preview = new ApPreview(35, 28) };
                 Point(new Vector3(1, 0, 1));
+                Path(new Vector3(-3.2f, 0, 5.4f), new Vector3(-0.8f, 0, 2.6f), new Vector3(1, 0, 1));
                 break;
             case "hover-far":
-                state = state with { Hover = hover with { Cost = 90, Strides = 18, Banked = 0, CoveredFrom = 0, SeenBy = 3, Note = "Too far this turn" }, Preview = new ApPreview(90, 0) };
+                state = state with { Hover = hover with { Cost = 90, Strides = 18, Banked = 0, CoveredFrom = 0, SeenBy = 3, Watchers = new[] { "tower", "gate1", "gate2" }, Note = "Too far this turn" }, Preview = new ApPreview(90, 0) };
                 Point(new Vector3(8, 0, -3));
+                Path(new Vector3(-3.2f, 0, 5.4f), new Vector3(3, 0, 2.6f), new Vector3(8, 0, -3));
                 break;
             case "aiming": state = state with { Selected = "aimed", Target = Aim("aimed"), Preview = new ApPreview(60, 10) }; break;
             case "aiming-refused": state = state with { Selected = "standard", Target = Aim("standard") with { Refusal = "The gate house is in the way" } }; break;
@@ -393,6 +402,21 @@ public partial class HudDemo : Node3D
         _hud.Show(_shown = state);
     }
 
+    private readonly List<Node3D> _path = new();
+
+    /// <summary>A stand-in for the walk and the ring the battle draws on the ground.</summary>
+    private void Path(params Vector3[] turns)
+    {
+        var look = new StandardMaterial3D { AlbedoColor = new Color(0.5f, 0.93f, 1f), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
+        for (var i = 1; i < turns.Length; i++)
+        {
+            var way = turns[i] - turns[i - 1];
+            _path.Add(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.07f, 0.01f, way.Length()), Material = look }, Position = (turns[i] + turns[i - 1]) / 2 + Vector3.Up * 0.04f, Rotation = new Vector3(0, Mathf.Atan2(way.X, way.Z), 0) });
+        }
+        _path.Add(new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = 0.4f, OuterRadius = 0.47f, Material = look }, Position = turns[^1] + Vector3.Up * 0.04f, Scale = new Vector3(1, 0.1f, 1) });
+        foreach (var piece in _path) AddChild(piece);
+    }
+
     private bool _logOpen;
     private Vector3 _away;
 
@@ -430,7 +454,7 @@ public partial class HudDemo : Node3D
                     {
                         new() { Id = "snap", Kind = ActionKind.SnapShot, Name = "Snap shot", Cost = 15, Starts = 0, Lands = 15, Chance = 0.64f, Outcome = "Hits him in the open", Verdict = Verdict.Good, Suggested = true, LandsAt = path[0] },
                         new() { Id = "standard", Kind = ActionKind.StandardShot, Name = "Standard shot", Cost = 28, Starts = 0, Lands = 28, Chance = 0.41f, Outcome = "Half hidden by the low wall", Verdict = Verdict.Doubtful, LandsAt = path[1] },
-                        new() { Id = "aimed", Kind = ActionKind.AimedShot, Name = "Aimed shot", Cost = 45, Starts = 0, Lands = 45, Chance = 0f, Outcome = "Behind the wall by then", Verdict = Verdict.Bad, LandsAt = path[2] },
+                        new() { Id = "aimed", Kind = ActionKind.AimedShot, Name = "Aimed shot", Cost = 45, Starts = 0, Lands = 45, Outcome = "", Refusal = "Behind the wall by then", Verdict = Verdict.Bad, LandsAt = path[2] },
                     },
             },
         };

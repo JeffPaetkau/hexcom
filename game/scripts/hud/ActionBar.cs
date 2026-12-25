@@ -84,7 +84,8 @@ public partial class ActionBar : HudPart
         if (action.Cost is { } cost)
             this.WordsRight(cell.Position + new Vector2(Cell - 7, 5), $"{cost}", Strong, 14, refused ? Faint.Fade(0.6f) : selected ? Cyan : Ink);
         if (action.Badge is { } badge) this.WordsRight(cell.Position + new Vector2(Cell - 7, 30), "×" + badge, Strong, 13, colour);
-        if (action.Chance is { } chance && !refused)
+        // A chance is always at somebody: without a target marked on the map it would say nothing.
+        if (action.Chance is { } chance && !refused && State.Target is not null)
         {
             var words = Percent(chance);
             var tint = OfChance(chance);

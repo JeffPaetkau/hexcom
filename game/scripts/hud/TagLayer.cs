@@ -18,7 +18,7 @@ namespace Hexcom.Game.Interface;
 /// </remarks>
 public partial class TagLayer : HudPart
 {
-    private const float R = 14f;
+    private const float R = 15f;
 
     private sealed class Memory
     {
@@ -93,6 +93,7 @@ public partial class TagLayer : HudPart
     }
 
     private Camera3D? _camera;
+    private bool _crowd;
 
     private Vector3 Head(string id, Vector3 fallback) => Hud.Locate?.Invoke(id) ?? fallback;
 
@@ -118,6 +119,7 @@ public partial class TagLayer : HudPart
 
         PaintRings();
         PaintBeliefLines();
+        PaintWatchers();
         PaintSquadLines();
         PaintAim();
         PaintLandings();
@@ -145,12 +147,14 @@ public partial class TagLayer : HudPart
         {
             var at = Rect(seat);
             var clash = 0f;
+            // Words cut off by the edge of the screen are as bad as words under other words.
+            var over = Mathf.Max(0, -at.Position.X) + Mathf.Max(0, at.End.X - Home.Size.X) + Mathf.Max(0, -at.Position.Y);
             foreach (var other in _taken)
             {
                 var both = at.Intersection(other);
                 clash += both.Size.X * both.Size.Y;
             }
-            var cost = Mathf.Sqrt(clash) * 9f + SeatOffset(seat).Length() * 0.6f + (seat % 2) * 6f - (seat == memory.Seat && memory.Placed ? 26f : 0f);
+            var cost = Mathf.Sqrt(clash) * 9f + over * 6f + SeatOffset(seat).Length() * 0.6f + (seat % 2) * 6f - (seat == memory.Seat && memory.Placed ? 26f : 0f);
             if (cost < least) { least = cost; best = seat; }
         }
         memory.Seat = best;
@@ -216,6 +220,7 @@ public partial class TagLayer : HudPart
 
         // The ones that matter most choose their seat first.
         var few = shown.Count <= 5;
+        _crowd = shown.Count > 7;
         foreach (var (enemy, at, _) in shown.OrderByDescending(e => Weight(e.Tag)).ThenBy(e => e.Away))
             PaintEnemy(enemy, at, few);
     }
@@ -236,7 +241,12 @@ public partial class TagLayer : HudPart
         var target = State.Target?.Id == e.Id;
         var focus = target || Hot == e.Id || Hud.More || State.Reaction?.MoverId == e.Id;
         var fresh = memory.Changed < 4f;
-        var level = focus || few ? 2 : fresh || e.Mind is >= Mind.Suspicious ? 1 : 0;
+        // In a crowd only what is new, what is certain and what is about the soldier in hand keeps its words; the rest is its badge.
+        var ours = State.Soldier?.Id;
+        var onHim = ours is not null && e.Mind is >= Mind.Suspicious && (e.Noticed == ours || State.Squad.Any(s => s.Id == ours && s.By.Contains(e.Id)));
+        var loud = _crowd ? onHim || e.Mind == Mind.KnowsWhere : e.Mind is >= Mind.Suspicious;
+        var level = focus || few ? 2 : fresh || loud ? 1 : 0;
+        var watching = State.Phase == HudPhase.Orders && State.Target is null && State.Hover is { } hex && hex.Watchers.Contains(e.Id);
         var strength = e.SeenByActive || focus ? 1f : 0.72f;
 
         var (first, second) = Describe(e, level == 1);
@@ -262,7 +272,9 @@ public partial class TagLayer : HudPart
         {
             var plate = new Rect2(at.X, at.Y - tall / 2f, R + 5 + wide, tall);
             if (mirrored) plate.Position = new Vector2(at.X - plate.Size.X, plate.Position.Y);
-            this.Fill(mirrored ? Cut(plate, 6, 0, 0, 6) : Cut(plate, 0, 6, 6, 0), new Color(Dark, 0.72f * strength));
+            var sheet = mirrored ? Cut(plate, 6, 0, 0, 6) : Cut(plate, 0, 6, 6, 0);
+            this.Fill(sheet, new Color(Dark, 0.76f * strength));
+            if (onHim && _crowd) this.Outline(sheet, colour.Fade(0.8f));
             var x = mirrored ? at.X - R - 8 - words : at.X + R + 7;
             var y = at.Y - tall / 2f;
             if (level == 2 && first != "")
@@ -281,6 +293,7 @@ public partial class TagLayer : HudPart
         }
 
         Badge(at, e, memory, colour, strength, target || Hot == e.Id);
+        if (watching) this.Outline(Hexagon(at, R + 5), Amber, 2f);
         var id = e.Id;
         var zone = mirrored ? new Rect2(at + new Vector2(-shape.End.X, shape.Position.Y), shape.Size) : new Rect2(at + shape.Position, shape.Size);
         Zone(zone, id, () => Hud.RaiseClick(id));
@@ -331,7 +344,7 @@ public partial class TagLayer : HudPart
 
         var full = e.Mind == Mind.KnowsWhere;
         var icon = e.Mind is { } mind ? HudIcons.Of(mind) : e.Knowledge == Knowledge.Shape ? "question" : "hostile";
-        var size = e.Mind is null ? (e.Knowledge == Knowledge.Shape ? 13f : 14f) : 18f;
+        var size = e.Mind is null ? (e.Knowledge == Knowledge.Shape ? 13f : 14f) : 20f;
         this.Icon(icon, at, size, full ? new Color(0.13f, 0.01f, 0.01f) : (fill > 0.4f ? Ink : colour).Fade(strength));
 
         if (e.Overwatch)
@@ -367,7 +380,8 @@ public partial class TagLayer : HudPart
             var tail = s.Overwatch || s.AmbushSet || s.CarryingCore ? 18f : 0;
             var wide = Mathf.Max(name + tail, 44);
             var shape = new Rect2(-wide / 2f - 25, -14, wide + 32, 28);
-            var seat = SeatPlain(s.Id, on + new Vector2(0, -26), shape);
+            var middle = new Vector2(Mathf.Clamp(on.X, 6 - shape.Position.X, Home.Size.X - 6 - shape.End.X), on.Y - 26);
+            var seat = SeatPlain(s.Id, middle, shape);
             var left = seat.X - wide / 2f;
             var colour = Of(s.Notice);
             var hot = Hot == s.Id;
@@ -376,7 +390,7 @@ public partial class TagLayer : HudPart
             this.Fill(Cut(plate, 6, 0, 6, 0), new Color(Dark, s.Active ? 0.78f : 0.6f));
             if (s.Active || hot) this.Outline(Cut(plate, 6, 0, 6, 0), Cyan.Fade(s.Active ? 0.75f : 0.4f));
 
-            this.Icon(HudIcons.Of(s.Notice), new Vector2(left - 11, seat.Y - (many > 1 ? 4 : 0)), 17, colour.Fade(s.Notice == Notice.Hidden ? 0.8f : 1f));
+            this.Icon(HudIcons.Of(s.Notice), new Vector2(left - 11, seat.Y - (many > 1 ? 4 : 0)), 18, colour.Fade(s.Notice == Notice.Hidden ? 0.8f : 1f));
             if (many > 1) this.WordsMid(new Vector2(left - 11, seat.Y + 2), $"{many}", Strong, 12, colour);
             this.Words(new Vector2(left, seat.Y - 12), s.Name, Strong, 16, s.Active ? Ink : new Color(0.8f, 0.92f, 0.95f));
             if (tail > 0) this.Icon(s.CarryingCore ? "core" : s.AmbushSet ? "ambush" : "overwatch", new Vector2(left + name + 11, seat.Y - 4), 14, s.CarryingCore ? Good : Cyan);
@@ -412,6 +426,18 @@ public partial class TagLayer : HudPart
                 if (enemy is null || !See(Head(id, enemy.At) + Vector3.Down * 0.3f, out var to)) continue;
                 DrawLine(to, from, Of(s.Notice).Fade(0.55f), 1.4f, true);
             }
+        }
+    }
+
+    /// <summary>From the hex pointed at to each man who could see him there: "in sight of one" is no use without which one.</summary>
+    private void PaintWatchers()
+    {
+        if (State.Phase != HudPhase.Orders || State.Target is not null || State.Hover is not { } hex) return;
+        if (!See(hex.At + Vector3.Up * 1.1f, out var from)) return;
+        foreach (var id in hex.Watchers)
+        {
+            var enemy = State.Enemies.FirstOrDefault(e => e.Id == id);
+            if (enemy is not null && See(Head(id, enemy.At) + Vector3.Down * 0.15f, out var to)) this.Dashes(to, from, Amber.Fade(0.8f), 1.4f, 3, 5, -_clock * 16f);
         }
     }
 
@@ -555,7 +581,7 @@ public partial class TagLayer : HudPart
             if (o.LandsAt is not { } place || !See(place, out var ground)) continue;
             if (before is { } b) this.Dashes(b, ground, Amber.Fade(0.7f), 1.5f, 6, 5, -_clock * 20f);
             before = ground;
-            var colour = Of(o.Verdict);
+            var colour = o.Refusal is null ? Of(o.Verdict) : Faint;
             var lit = Hud.ReactionHot == o.Id || (Hud.ReactionHot is null && o.Suggested);
             var at = ground + new Vector2(0, -34);
             DrawLine(ground, at + new Vector2(0, 11), colour.Fade(0.8f), 1.5f, true);

@@ -221,8 +221,11 @@ public sealed record TargetView
     public int? Hp { get; init; }
     public int? HpMax { get; init; }
 
-    /// <summary>"2 hits" to put him down at average damage; null hides the line.</summary>
+    /// <summary>The fewest hits that put him down, every one doing the most it can; null hides the line.</summary>
     public int? HitsToDrop { get; init; }
+
+    /// <summary>The most it can take, every one doing the least. Null or the same number says a single figure.</summary>
+    public int? HitsToDropAtWorst { get; init; }
 
     /// <summary>What firing gives away, worst first: "Heard by everyone".</summary>
     public IReadOnlyList<GivesAway> GivesAway { get; init; } = Array.Empty<GivesAway>();
@@ -264,6 +267,9 @@ public sealed record HexView
 
     /// <summary>How many of the known enemies could see him there.</summary>
     public int SeenBy { get; init; }
+
+    /// <summary>Which ones, by <see cref="EnemyTag.Id"/>: a line goes from the hex to each and their badges light. Empty draws none.</summary>
+    public IReadOnlyList<string> Watchers { get; init; } = Array.Empty<string>();
 
     /// <summary>Why he cannot go ("too far this turn"), or a warning worth a line ("in his overwatch arc"). Null for neither.</summary>
     public string? Note { get; init; }
@@ -467,6 +473,9 @@ public sealed record ReactionOption
 
     /// <summary>Exactly one may be suggested; Space takes it. None suggested means Space holds fire.</summary>
     public bool Suggested { get; init; }
+
+    /// <summary>Why it is no use or not to be had ("behind the wall by then"). Not null greys the row and takes its key away.</summary>
+    public string? Refusal { get; init; }
 
     /// <summary>Where the mover will be when it lands, on the ground, so the map can show it too.</summary>
     public Vector3? LandsAt { get; init; }

@@ -62,8 +62,8 @@ public partial class ReactionPanel : HudPart
         // Who moves and what he is up to, over his own band.
         var wide = this.Words(new Vector2(X0, 9), r.MoverName, Strong, 20, new Color(1f, 0.55f, 0.47f));
         this.Words(new Vector2(X0 + wide + 7, 9), r.MoverDoing, Body, 20, Ink);
-        this.Words(new Vector2(Side + 18, 36), "His move is set.", Body, 16, Soft);
-        this.Words(new Vector2(Side + 18, 54), "Act while he makes it?", Strong, 16, Ink);
+        this.Words(new Vector2(Side + 18, 36), "Time is held.", Body, 16, Soft);
+        this.Words(new Vector2(Side + 18, 54), "Act during this move?", Strong, 16, Ink);
 
         var last = r.MoveTicks;
         foreach (var o in r.Options) last = Math.Max(last, o.Lands);
@@ -139,12 +139,14 @@ public partial class ReactionPanel : HudPart
     {
         var hot = Hot == o.Id;
         var mid = y + Row / 2f;
-        var colour = Of(o.Verdict);
+        var off = o.Refusal is not null;
+        var colour = off ? Faint.Fade(0.8f) : Of(o.Verdict);
+        hot &= !off;
         Ground(new Rect2(Side + 9, y + 1, W - Side - 18, Row - 2), suggested, hot);
 
-        KeyFor(index, y, suggested);
-        this.Icon(HudIcons.Of(o.Kind), new Vector2(Side + 102, mid), 20, suggested || hot ? Ink : Soft);
-        this.Words(new Vector2(Side + 120, mid - 9), Fit(o.Name, Strong, 18, 122), Strong, 18, Ink);
+        if (!off) KeyFor(index, y, suggested);
+        this.Icon(HudIcons.Of(o.Kind), new Vector2(Side + 102, mid), 20, off ? Faint.Fade(0.7f) : suggested || hot ? Ink : Soft);
+        this.Words(new Vector2(Side + 120, mid - 9), Fit(o.Name, Strong, 18, 122), Strong, 18, off ? Faint : Ink);
         this.WordsRight(new Vector2(X0 - 14, mid - 7), $"{o.Cost} AP", Body, 15, Soft);
 
         // Waiting, then doing, then the moment it lands, and from there straight up to his band.
@@ -160,11 +162,13 @@ public partial class ReactionPanel : HudPart
             this.Fill(Diamond(new Vector2(land, mid), 6f), colour);
         }
 
-        if (o.Chance is { } chance) this.WordsRight(new Vector2(X1 + 66, mid - 10), Percent(chance), Heavy, 20, colour);
+        if (o.Chance is { } chance && !off) this.WordsRight(new Vector2(X1 + 66, mid - 10), Percent(chance), Heavy, 20, colour);
         // What it is called is on the left already: say here only what comes of it.
-        var said = string.Equals(o.Outcome.Trim().TrimEnd('.'), o.Name, StringComparison.OrdinalIgnoreCase);
-        var words = said ? "" : Fit(o.Outcome, Body, 17, W - 20 - X1 - 84);
-        this.Words(new Vector2(X1 + 80, mid - 9), words, suggested ? Strong : Body, 17, o.Verdict == Verdict.Bad ? Soft : Ink);
+        var outcome = o.Refusal ?? o.Outcome;
+        var said = string.Equals(outcome.Trim().TrimEnd('.'), o.Name, StringComparison.OrdinalIgnoreCase);
+        var words = said ? "" : Fit(outcome, Body, 17, W - 20 - X1 - 84);
+        this.Words(new Vector2(X1 + 80, mid - 9), words, suggested ? Strong : Body, 17, off ? Faint : o.Verdict == Verdict.Bad ? Soft : Ink);
+        if (off) return;
         var id = o.Id;
         Zone(new Rect2(Side + 9, y, W - Side - 18, Row), id, () => Hud.RaiseReaction(id));
     }

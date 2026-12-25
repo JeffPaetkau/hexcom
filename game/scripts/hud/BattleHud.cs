@@ -346,7 +346,7 @@ public partial class BattleHud : CanvasLayer
         {
             if (Digit(key) is { } n)
             {
-                if (n <= reaction.Options.Count) RaiseReaction(reaction.Options[n - 1].Id);
+                if (n <= reaction.Options.Count) { if (reaction.Options[n - 1].Refusal is null) RaiseReaction(reaction.Options[n - 1].Id); }
                 else if (n == reaction.Options.Count + 1) RaiseReaction(null);
                 Used();
             }

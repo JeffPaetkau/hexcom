@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using Godot;
 using static Hexcom.Game.Interface.HudStyle;
 
@@ -139,7 +141,7 @@ public partial class SoldierPanel : HudPart
             this.Icon("arrow", new Vector2(x + 20, y + 13), 17, Soft);
             var wide = this.Words(new Vector2(x + 36, y - 2), $"{s.Ap - preview.Spend}", Heavy, 30, Ink);
             this.Words(new Vector2(x + 40 + wide, y + 8), "left", Body, 15, Soft);
-            var words = preview.Banked > 0 ? $"banks {preview.Banked}" : "nothing to bank";
+            var words = preview.Banked > 0 ? $"{preview.Banked} banked if you end then" : "nothing left to bank";
             var tint = preview.Banked > 0 ? Ink : Faint;
             this.WordsRight(right, words, Body, 15, tint);
             this.Icon("bank", new Vector2(right.X - HudStyle.Width(words, Body, 15) - 12, right.Y + 8), 15, tint);
@@ -179,12 +181,15 @@ public partial class SoldierPanel : HudPart
         if (s.CarryingCore) Add("core", "Carrying the core", Good);
         if (s.Overwatch) Add("overwatch", s.OverwatchArc is { } arc ? $"Overwatch {arc}°" : "Overwatch", Cyan);
         if (s.AmbushSet) Add("ambush", "Ambush set", Cyan);
+        // The same words as over the enemy, and his name where there is one: what matters is who.
+        var by = State.Squad.FirstOrDefault(t => t.Id == s.Id)?.By ?? Array.Empty<string>();
+        var who = by.Count == 1 ? State.Enemies.FirstOrDefault(e => e.Id == by[0])?.Name : null;
         switch (s.Notice)
         {
             case Notice.Hidden: Add("eye-closed", "Unseen", Of(Notice.Hidden)); break;
             case Notice.Exposed: Add("eye", "In view, not noticed", Of(Notice.Exposed)); break;
-            case Notice.Suspected: Add("eye", "Suspected", Of(Notice.Suspected)); break;
-            default: Add("eye-lock", "Noticed", Of(Notice.Noticed)); break;
+            case Notice.Suspected: Add("eye", who is not null ? $"{who} is suspicious" : by.Count > 1 ? $"{by.Count} are suspicious" : "They suspect", Of(Notice.Suspected)); break;
+            default: Add("eye-lock", who is not null ? $"{who} is on to {s.Name}" : by.Count > 1 ? $"{by.Count} are on to {s.Name}" : $"They are on to {s.Name}", Of(Notice.Noticed)); break;
         }
     }
 }
