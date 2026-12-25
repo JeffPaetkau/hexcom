@@ -37,7 +37,7 @@ public sealed class Trace
         FireOrder f => $"fires {f.Mode.ToLowerInvariant()} at #{f.Target}",
         ReadyWeaponOrder => "readies his weapon",
         OverwatchOrder o => $"holds {o.Degrees:0} degrees {Grounds.Bearing.Name(o.Bearing)}",
-        CallOrder c => $"calls by {c.Channel.ToString().ToLowerInvariant()}",
+        CallOrder c => $"calls by {c.Channel.ToString().ToLowerInvariant()}{(c.Topic == Topic.Contacts ? "" : ": " + c.Topic)}",
         UseOrder u => $"uses {u.PlaceId}",
         ThrowOrder t => $"throws at {t.At}",
         DoorOrder d => $"door {d.DoorId}",

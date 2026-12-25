@@ -297,6 +297,9 @@ internal sealed partial class Net
         }
 
         bool Spent(int id) => !KnowsCoreGone(id) && view.Own.Where(o => DutyOf(o.Id) is Role.Trooper or Role.Patrolman).All(o => KnowsDown(id, o.Id));
+        // Whether, as far as he knows, somebody is still on one of the other far posts if he leaves his.
+        bool OthersPosted(int id) => Core is not { } kept || view.Own.Any(o => o.Id != id && DutyOf(o.Id) == Role.Sentry && _lay.Metres(HomeOf(o.Id), kept) > 16 && !KnowsDown(id, o.Id));
+
         // The exits stay watched and the officer stays where he can be found.
         foreach (var s in left.Values.Where(s => DutyOf(s.Id) is Role.Sentry or Role.Watchman or Role.Officer).ToList())
         {
@@ -325,7 +328,7 @@ internal sealed partial class Net
             // Trouble that goes on somewhere else, or the core walking away, is worth more than an empty gate: he goes to get between them and
             // the way out. While they still have to come and fetch it one of the posts is left manned.
             if (own.Count > 0 && DutyOf(s.Id) == Role.Sentry && (gone || Core is not { } kept || _lay.Metres(home, kept) > 16) && _lay.Metres(home, near!.Value) > 30 && _troubleSince >= 0
-                && (gone || (round - Math.Max(_troubleSince, KnownSince(s.Id)) >= _model.CutOffAfter && (_cutters.Count == 0 || _cutters.Contains(s.Id)))))
+                && (gone || (OthersPosted(s.Id) && round - Math.Max(_troubleSince, KnownSince(s.Id)) >= _model.CutOffAfter && (_cutters.Count == 0 || _cutters.Contains(s.Id)))))
             {
                 _cutters.Add(s.Id);
                 var block = CutOff(s, near.Value, own);
@@ -593,6 +596,7 @@ internal sealed partial class Net
 
     private int _officerDown = -1;
     private int _officer = -1;
+    private readonly Dictionary<int, int> _lostSince = new();
     private (Hex Spot, Hex Trouble)? _direct;
 
     /// <summary>Who gives the orders: the officer, and some rounds after he is gone the next man who feels like one.</summary>
@@ -620,8 +624,11 @@ internal sealed partial class Net
             _trace.Settle(view, "the officer is down: no more orders");
         }
 
-        if (view.Round - _officerDown < _model.Leaderless || people.Any(p => p.Id == InCharge)) return;
-        var next = people.Where(p => DutyOf(p.Id) is not Role.Watchman && OnHisOwn(p.Id, view.Round)).OrderByDescending(p => p.Name.StartsWith("Sgt", StringComparison.Ordinal) ? 100 : p.Stats.Initiative).ThenBy(p => p.Id).FirstOrDefault();
+        foreach (var p in people.Where(p => OnHisOwn(p.Id, view.Round))) _lostSince.TryAdd(p.Id, view.Round);
+        if (people.Any(p => p.Id == InCharge)) return;
+        // Whoever saw him fall takes a while to see that it is up to him now. Whoever only wondered at the silence has had some of that already.
+        bool Ready(Soldier p) => _lostSince.TryGetValue(p.Id, out var since) && view.Round - since >= (KnowsDown(p.Id, _officer) ? _model.Leaderless : (_model.Leaderless + 1) / 2);
+        var next = people.Where(p => DutyOf(p.Id) is not Role.Watchman && Ready(p)).OrderByDescending(p => p.Name.StartsWith("Sgt", StringComparison.Ordinal) ? 100 : p.Stats.Initiative).ThenBy(p => p.Id).FirstOrDefault();
         if (next is null) return;
         InCharge = next.Id;
         _trace.Settle(view, $"{next.Name} takes over");
