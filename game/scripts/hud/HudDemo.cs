@@ -61,6 +61,13 @@ public partial class HudDemo : Node3D
             _state = _left.Dequeue();
         }
 
+        if (Array.IndexOf(args, "--probe") >= 0)
+        {
+            _probe = Presses();
+            var window = GetWindow();
+            window.Unfocusable = true;
+        }
+
         BuildPlace();
         BuildPeople();
 
@@ -84,6 +91,7 @@ public partial class HudDemo : Node3D
 
     public override void _Process(double delta)
     {
+        if (_probe is not null) { Probe(); return; }
         if (_file is null && _folder is null) return;
         _frames++;
         if (_frames == 5) _hud.Settle();
@@ -103,6 +111,76 @@ public partial class HudDemo : Node3D
         var at = Array.IndexOf(Moments, _state);
         if (key.Keycode == Key.Pagedown) Enter(_state = Moments[(at + 1) % Moments.Length]);
         if (key.Keycode == Key.Pageup) Enter(_state = Moments[(at + Moments.Length - 1) % Moments.Length]);
+    }
+
+    // ---- The keys and clicks, pressed by themselves: what is asked for is printed against what was done
+
+    private IEnumerator<(string What, Action Do)>? _probe;
+    private int _wait;
+
+    private void Probe()
+    {
+        // A third of a second apart, because the interface refuses faster ones on purpose.
+        if (_wait-- > 0) return;
+        _wait = 30;
+        if (!_probe!.MoveNext()) { GetTree().Quit(); return; }
+        GD.Print($"--- {_probe.Current.What}");
+        _probe.Current.Do();
+    }
+
+    private IEnumerator<(string, Action)> Presses()
+    {
+        (string, Action) Key_(Key key, bool shift = false) => ($"key {(shift ? "shift " : "")}{key}", () =>
+        {
+            foreach (var down in new[] { true, false }) Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down, ShiftPressed = shift });
+        });
+        (string, Action) Click(string what, Func<Vector2> at, MouseButton button = MouseButton.Left, Vector2 drag = default) => ($"{button} {what}", () =>
+        {
+            var spot = GetViewport().GetFinalTransform() * at();
+            Input.ParseInputEvent(new InputEventMouseMotion { Position = spot, GlobalPosition = spot });
+            Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = button, Pressed = true, Position = spot, GlobalPosition = spot });
+            Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = button, Pressed = false, Position = spot + drag, GlobalPosition = spot + drag });
+        });
+        var screen = _hud.Screen;
+        yield return Key_(Key.Space);
+        yield return Key_(Key.Key4);
+        yield return Key_(Key.Tab);
+        yield return Key_(Key.Tab, true);
+        yield return Key_(Key.Space);
+        yield return Key_(Key.Escape);
+        yield return Key_(Key.V);
+        yield return Click("the ground, short", () => screen / 2, MouseButton.Right);
+        yield return Key_(Key.Key2);
+        yield return Click("the ground, dragged", () => screen / 2, MouseButton.Right, new Vector2(60, 0));
+        yield return Click("fire on the target panel", () => _hud.PlaceOf("fire"));
+        yield return Click("next on the target panel", () => _hud.PlaceOf("right"));
+        yield return Key_(Key.Escape);
+        yield return Click("third action", () => _hud.PlaceOf("standard"));
+        yield return Key_(Key.Escape);
+        yield return Click("the sentry", () => _camera.UnprojectPosition(_heads["gate1"]) + new Vector2(0, 12));
+        yield return Click("bare ground", () => new Vector2(screen.X * 0.6f, screen.Y * 0.62f));
+        yield return Key_(Key.Escape);
+        yield return Key_(Key.Down);
+        yield return Key_(Key.Down);
+        yield return Key_(Key.Enter);
+        yield return Key_(Key.Escape);
+        yield return Key_(Key.Escape);
+        yield return Key_(Key.Backspace);
+        yield return ("reaction comes", () => Enter("reaction"));
+        yield return Key_(Key.Space);
+        yield return ("reaction comes", () => Enter("reaction"));
+        yield return Key_(Key.Key3);
+        yield return ("reaction comes", () => Enter("reaction"));
+        yield return Key_(Key.Key4);
+        yield return ("reaction comes", () => Enter("reaction"));
+        yield return Click("second option", () => _hud.PlaceOf("standard"));
+        yield return ("briefing", () => Enter("briefing"));
+        yield return Key_(Key.O);
+        yield return Key_(Key.Escape);
+        yield return Key_(Key.Space);
+        yield return Click("end turn", () => _hud.PlaceOf("end"));
+        yield return ("debrief", () => Enter("debrief"));
+        yield return Key_(Key.R);
     }
 
     private void Listen()

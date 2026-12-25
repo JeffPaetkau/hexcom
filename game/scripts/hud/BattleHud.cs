@@ -181,6 +181,14 @@ public partial class BattleHud : CanvasLayer
     /// <summary>For demonstrations and pictures: put the cursor somewhere without a hand on the mouse.</summary>
     public void PointAt(Vector2 at) { _pinned = true; Cursor = at; Hover(); }
 
+    /// <summary>The middle of a clickable place by its name, such as an action's id, for demonstrations and tests.</summary>
+    public Vector2 PlaceOf(string id)
+    {
+        for (var i = _parts.Count - 1; i >= 0; i--)
+            if (_parts[i].Wanted) foreach (var zone in _parts[i].Zones) if (zone.Id == id) return _parts[i].Position + zone.At.GetCenter();
+        return new Vector2(-1, -1);
+    }
+
     public void HoldMore(bool on) => More = on;
 
     private bool _pinned;
