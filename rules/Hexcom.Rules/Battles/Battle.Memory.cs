@@ -19,7 +19,7 @@ public sealed partial class Battle
     {
         Track? last = null;
         foreach (var o in _everyone)
-            if (o.Side == side && _tracks[o.Id, subject.Id] is { Identified: true } t && (last is null || (t.Confirmed, t.Certainty).CompareTo((last.Confirmed, last.Certainty)) > 0)) last = t;
+            if (o.Side == side && _tracks[o.Id, subject.Id] is { Identified: true } t && (last is null || (t.At, t.Certainty).CompareTo((last.At, last.Certainty)) > 0)) last = t;
         return last;
     }
 

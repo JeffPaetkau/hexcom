@@ -144,7 +144,7 @@ public sealed partial class Battle
             if (o.Side != soldier.Side)
             {
                 // What he had before his eyes to the last, the others remember from now.
-                if (_tracks[soldier.Id, o.Id].InView) _tracks[soldier.Id, o.Id].Confirmed = Round;
+                if (_tracks[soldier.Id, o.Id].InView) (_tracks[soldier.Id, o.Id].Confirmed, _tracks[soldier.Id, o.Id].At) = (Round, Clock);
                 _tracks[o.Id, soldier.Id].InView = _tracks[soldier.Id, o.Id].InView = false;
             }
     }

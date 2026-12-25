@@ -13,12 +13,12 @@ namespace Hexcom.Game.Play;
 
 /// <summary>One of ours as the picture may show them at a moment: copied, so the battle can go on ahead of what is being played.</summary>
 public sealed record OwnState(int Id, string Name, Role Role, Firearm Weapon, Hex Hex, float Facing, Stance Stance, int Hp, int HpMax, int Ap, int Bank,
-    int Loaded, int Heat, int Grenades, HeldArc? Held, bool CarriesCore, bool Down, bool Left, SoldierRecord Record)
+    int Loaded, int Heat, int Grenades, int Smokes, HeldArc? Held, bool CarriesCore, bool Down, bool Left, SoldierRecord Record)
 {
     public bool InPlay => !Down && !Left;
 
     public static OwnState Of(Soldier s) => new(s.Id, s.Name, s.Role, s.Weapon, s.Hex, (float)s.Facing, s.Stance, s.HitPoints, s.Stats.HitPoints, s.Ap, s.Bank,
-        s.Loaded, s.Heat, s.Grenades, s.Held, s.CarriesCore, s.Down, s.Left, s.Record);
+        s.Loaded, s.Heat, s.Grenades, s.Smokes, s.Held, s.CarriesCore, s.Down, s.Left, s.Record);
 }
 
 /// <summary>Everything the squad knew when an order had been worked out. It follows that order's events in the queue.</summary>

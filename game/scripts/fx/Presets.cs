@@ -17,6 +17,8 @@ internal static class Presets
     public static readonly Spray Wisp = new(Stuff.Puff, 14) { Spread = 0.03f, Speed = new(0.10f, 0.3f), Life = new(0.9f, 1.9f), Drag = 0.8f, Gravity = -0.25f, Births = 0.9f, Scatter = 0.008f, Size = new(0.012f, 0.16f), Thick = 0.26f, Growth = 0.9f, SwellIn = 0.15f, Tint = new(0.66f, 0.67f, 0.70f) };
     public static readonly Spray StepDust = new(Stuff.Puff, 6) { Ring = true, Speed = new(0.2f, 0.7f), Life = new(0.4f, 0.9f), Drag = 3f, Gravity = -0.05f, Size = new(0.05f, 0.24f), Thick = 0.22f, Tint = Earth };
 
+    public static readonly Spray SmokeJet = new(Stuff.Puff, 22) { Spread = 0.55f, Speed = new(1.5f, 6f), Life = new(0.5f, 1.2f), Drag = 4f, Gravity = -0.3f, Births = 0.35f, Scatter = 0.05f, Size = new(0.10f, 0.8f), Thick = 0.6f, Tint = new(0.78f, 0.79f, 0.80f) };
+
     public static readonly Spray Molten = new(Stuff.Spark, 14) { Spread = 0.7f, Speed = new(1f, 5f), Life = new(0.25f, 0.8f), Drag = 1.2f, Size = new(0.006f, 0.014f), Streak = 0.03f, Power = 4f };
     public static readonly Spray Scorched = new(Stuff.Puff, 8) { Spread = 0.05f, Speed = new(0.2f, 0.5f), Life = new(0.7f, 1.6f), Drag = 1f, Gravity = -0.35f, Births = 0.6f, Scatter = 0.03f, Size = new(0.03f, 0.22f), Thick = 0.26f, Tint = new(0.40f, 0.40f, 0.42f) };
 

@@ -389,4 +389,43 @@ public class NoticingTests
         Sure(true, true, out var after);
         Assert.False(after is { FromLitRoom: true });
     }
+
+    [Fact]
+    public void The_side_has_a_man_where_the_last_to_see_him_had_him()
+    {
+        // Both of ours are as sure of him as can be. The first turns away; he walks on, and the second sees where he goes and then turns away too.
+        var battle = new Battle(Plans.Empty(60), new[]
+        {
+            Rosters.Ours(new(0, 0), 90, initiative: 30), Rosters.Ours(new(0, 4), 90, initiative: 40, name: "Second"), Rosters.Theirs(new(16, -6), 180, initiative: 1),
+        }, 1);
+        foreach (var look in new[] { 145, 35, 145, 35, 145, 90 }) battle.Commit(new TurnOrder(look));
+        battle.Commit(new EndTurnOrder());
+        foreach (var look in new[] { 145, 35, 145, 35, 145, 35, 270 }) battle.Commit(new TurnOrder(look));
+        battle.Commit(new EndTurnOrder());
+        battle.Commit(new MoveOrder(battle.Field.Nearest(new(16, 4))!.Value));
+        battle.AnswerSuggested();
+        while (battle.Active!.Id != 1) battle.Commit(new EndTurnOrder());
+        battle.Commit(new TurnOrder(270));
+
+        var view = battle.View(Side.Player);
+        Assert.False(view.ContactOn(2)!.InView);
+        Contact first = view.ContactsOf(0).Single(), second = view.ContactsOf(1).Single();
+        Assert.NotEqual(first.Place, second.Place);
+        Assert.Equal(first.Certainty, second.Certainty);
+        Assert.Equal((second.Place, second.Heading), (view.ContactOn(2)!.Place, view.ContactOn(2)!.Heading));
+    }
+
+    [Fact]
+    public void A_guard_last_seen_looking_the_other_way_is_named_all_the_same_if_that_was_a_while_ago()
+    {
+        var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, -3), 90), Rosters.Theirs(new(12, 0), 90) }, 1);
+        foreach (var look in new[] { 145, 35, 145, 35 }) battle.Commit(new TurnOrder(look));
+        var move = new MoveOrder(battle.Field.Nearest(new(0, 3))!.Value);
+        Assert.DoesNotContain(battle.Plan(move).Witnesses, w => w.Sees);
+
+        battle.Commit(new TurnOrder(270));
+        while (battle.Round < 3 || battle.Active!.Id != 0) battle.Commit(new EndTurnOrder());
+        var witness = Assert.Single(battle.Plan(move).Witnesses);
+        Assert.True(witness is { Sees: true, IfLooking: true });
+    }
 }

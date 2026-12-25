@@ -43,8 +43,8 @@ public sealed partial class Battle
         Rules = rules ?? RuleBook.Default;
         Site = site;
         Seed = seed;
-        Field = new Field(site, Rules.Moving);
-        _asKnown = new[] { new Field(site, Rules.Moving), new Field(site, Rules.Moving) };
+        Field = new Field(site, Rules.Moving) { SmokeHides = Rules.Smoke.Hides };
+        _asKnown = new[] { new Field(site, Rules.Moving) { SmokeHides = Rules.Smoke.Hides }, new Field(site, Rules.Moving) { SmokeHides = Rules.Smoke.Hides } };
         _dice = new Random(seed);
         _views = new[] { new SideView(this, Side.Player), new SideView(this, Side.Hostile) };
 
@@ -160,6 +160,7 @@ public sealed partial class Battle
     {
         Round++;
         Note(new RoundBegan(Round), Sides.Both);
+        ThinTheSmoke();
         BringRelief();
 
         foreach (var s in _everyone) s.Acted = false;

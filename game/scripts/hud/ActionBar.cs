@@ -14,7 +14,7 @@ public partial class ActionBar : HudPart
     private static int Group(ActionKind kind) => kind switch
     {
         ActionKind.Move => 0,
-        ActionKind.SnapShot or ActionKind.StandardShot or ActionKind.AimedShot or ActionKind.Burst or ActionKind.Grenade or ActionKind.Melee => 1,
+        ActionKind.SnapShot or ActionKind.StandardShot or ActionKind.AimedShot or ActionKind.Burst or ActionKind.Grenade or ActionKind.Smoke or ActionKind.Melee => 1,
         ActionKind.Overwatch or ActionKind.Ambush => 2,
         _ => 3,
     };
@@ -77,7 +77,7 @@ public partial class ActionBar : HudPart
         }
         else if (hot) this.Fill(Cut(cell.Grow(-1), 0, last ? 12 : 0, 0, key == 1 ? 12 : 0), new Color(1, 1, 1, 0.07f));
 
-        this.Words(cell.Position + new Vector2(7, 5), $"{key}", Strong, 13, refused ? Faint.Fade(0.5f) : selected ? Cyan : Faint);
+        this.Words(cell.Position + new Vector2(7, 5), key < 10 ? $"{key}" : key == 10 ? "0" : "", Strong, 13, refused ? Faint.Fade(0.5f) : selected ? Cyan : Faint);
         this.Icon(HudIcons.Of(action.Kind), cell.Position + new Vector2(Cell / 2f, 29), 29, colour);
         // The name is always there: an icon is only quick for somebody who already knows it.
         this.WordsMid(cell.Position + new Vector2(Cell / 2f, 47), HudIcons.Short(action.Kind), Strong, 13, refused ? Faint.Fade(0.6f) : selected ? Cyan : Soft);

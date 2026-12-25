@@ -82,21 +82,55 @@ public sealed class Stage
 
     /// <summary>For each opponent known at all, what the best informed of ours holds; in view if any of them has him in view.</summary>
     public IEnumerable<Contact> Contacts
-        => _contacts.Values.Where(c => !_fallen.Contains(c.Subject)).GroupBy(c => c.Subject)
-            .Select(g =>
-            {
-                var best = g.OrderByDescending(c => c.InView).ThenByDescending(c => c.Certainty).First();
-                return best;
-            });
+        => _contacts.Values.Where(c => !_fallen.Contains(c.Subject) && Counts(c)).GroupBy(c => c.Subject)
+            .Select(Joined);
+
+    /// <summary>What a man who is down or gone last saw is worth nothing any more.</summary>
+    private bool Counts(Contact c) => _own.TryGetValue(c.Observer, out var o) && o.InPlay;
+
+    /// <summary>As the rules join them: as certain as the surest of ours, but out of view he is where he was last known to be by anybody.</summary>
+    private static Contact Joined(IEnumerable<Contact> held)
+    {
+        var all = held.ToList();
+        var best = all.OrderByDescending(c => c.InView).ThenByDescending(c => c.Certainty).First();
+        if (best.InView || all.Where(c => c.Certainty >= 50).MaxBy(c => c.At) is not { } last) return best;
+        return best with { Place = last.Place, Blur = last.Blur, Stance = last.Stance, Heading = last.Heading, How = last.How, RoundsOld = last.RoundsOld, At = last.At };
+    }
 
     /// <summary>Men on fixed posts who have faded from every mind, where they last stood, until one of ours sees the place empty.</summary>
     public IReadOnlyList<Contact> Remembered { get; private set; } = Array.Empty<Contact>();
 
-    /// <summary>What to call somebody known of, or once known of.</summary>
+    // ---- names ----
+
+    private readonly Dictionary<int, int> _numbers = new();
+    private readonly Dictionary<Role, int> _met = new();
+
+    /// <summary>
+    /// The one place a name comes from. Opponents of a kind are numbered in the order the squad learned what they are, for the whole raid,
+    /// and only from when it knows of a second: the number says nothing the squad has not found out.
+    /// </summary>
+    public string NameOf(int id)
+        => _own.TryGetValue(id, out var own) ? own.Name : RoleOf(id) is not { } role ? "Hostile" : Numbered(id, role) ? $"{Words.Of(role)} {_numbers[id]}" : Words.Of(role);
+
+    /// <summary>The same within a sentence: "Morgan", "the sentry", "sentry 2", "a hostile".</summary>
+    public string Called(int id)
+        => _own.TryGetValue(id, out var own) ? own.Name : RoleOf(id) is not { } role ? "a hostile" : Numbered(id, role) ? NameOf(id).ToLowerInvariant() : $"the {Words.Of(role).ToLowerInvariant()}";
+
+    /// <summary>His kind and number in two or three characters, "S2", for where only a picture has room.</summary>
+    public string? MarkOf(int id) => RoleOf(id) is { } role ? Words.Letter(role) + (Numbered(id, role) ? $"{_numbers[id]}" : "") : null;
+
+    private bool Numbered(int id, Role role) => _met.GetValueOrDefault(role) > 1 && _numbers.ContainsKey(id);
+
+    private void Meet(Contact c)
+    {
+        if (c.Mind.Role is { } role && !_numbers.ContainsKey(c.Subject)) _numbers[c.Subject] = _met[role] = _met.GetValueOrDefault(role) + 1;
+    }
+
+    /// <summary>What he is, if he is known of, or once was.</summary>
     public Role? RoleOf(int subject) => Best(subject)?.Mind.Role ?? Remembered.FirstOrDefault(c => c.Subject == subject)?.Mind.Role;
 
     public Contact? Best(int subject)
-        => _contacts.Values.Where(c => c.Subject == subject).OrderByDescending(c => c.InView).ThenByDescending(c => c.Certainty).FirstOrDefault();
+        => _contacts.Values.Where(c => c.Subject == subject && Counts(c)).ToList() is { Count: > 0 } held ? Joined(held) : null;
 
     public void Set(Snapshot snapshot)
     {
@@ -112,6 +146,8 @@ public sealed class Stage
         _contacts.Clear();
         foreach (var (observer, list) in snapshot.ByObserver)
             foreach (var c in list) _contacts[(observer, c.Subject)] = c;
+        // Learned at one stroke, they are told apart by where they are, and never by the order the roster has them in.
+        foreach (var c in _contacts.Values.Concat(Remembered).OrderBy(c => c.At).ThenBy(c => c.Place.Q).ThenBy(c => c.Place.R).ToList()) Meet(c);
         Viewer ??= _own.Keys.Cast<int?>().FirstOrDefault();
         Version++;
     }
@@ -180,6 +216,7 @@ public sealed class Stage
                 break;
             case ContactChanged c when IsOurs(c.Observer):
                 _contacts[(c.Observer, c.Subject)] = c.Contact;
+                Meet(c.Contact);
                 break;
             case NoiseHeard n when !Explained(n):
                 // One marker for one source: footsteps that go on move it rather than laying a trail.

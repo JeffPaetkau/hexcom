@@ -21,6 +21,9 @@ public partial class Effects : Node3D
     private readonly Dictionary<string, Alarm> _alarms = new();
     private readonly Dictionary<string, Core> _cores = new();
 
+    private readonly Dictionary<string, SmokeCloud> _smokes = new();
+    private readonly List<SmokeCloud> _smokesGoing = new();
+
     private Pool<Burst> _bursts = null!;
     private Pool<Flash> _flashes = null!;
     private Pool<Glow> _glows = null!;
@@ -86,6 +89,8 @@ public partial class Effects : Node3D
         _streaks.Take().Begin(2, away, away + Vector3.Right, 100f, 1f, 0.02f, 1f, 0.1f, Flame);
         _flares.Take().Begin(away, Vector3.Back, 1f, Flame);
         _stains.Prepare();
+        SmokeCloud.Billows();
+        Projector.Load("fx_smoke");
     }
 
     public override void _Process(double delta)
@@ -108,6 +113,14 @@ public partial class Effects : Node3D
         foreach (var alarm in _alarms.Values) alarm.Tick(step);
         foreach (var core in _cores.Values) core.Tick(step);
 
+        foreach (var smoke in _smokes.Values) smoke.Tick(step);
+        for (var i = _smokesGoing.Count - 1; i >= 0; i--)
+        {
+            if (_smokesGoing[i].Tick(step)) continue;
+            _smokesGoing[i].QueueFree();
+            _smokesGoing.RemoveAt(i);
+        }
+
         _trauma = Math.Max(0f, _trauma - real * 2.2f);
         var size = _trauma * _trauma * ShakeStrength;
         var t = Time.GetTicksMsec() / 1000f;
@@ -121,7 +134,7 @@ public partial class Effects : Node3D
         _due.Clear();
     }
 
-    /// <summary>Stop everything at once and let every waiting task finish. Alarms and cores stay.</summary>
+    /// <summary>Stop everything at once and let every waiting task finish. Alarms, cores and standing smoke stay.</summary>
     public void Clear()
     {
         _due.Clear();
@@ -290,10 +303,19 @@ public partial class Effects : Node3D
     /// <summary>A thrown grenade from the hand to the ground and its explosion. Done at the bang.</summary>
     public async Task Grenade(Vector3 from, Vector3 to, float blast)
     {
+        await Toss(from, to, new Color(0.12f, 0.14f, 0.13f), new Color(1f, 0.25f, 0.1f));
+        await Explode(to, blast);
+    }
+
+    /// <summary>A thrown smoke grenade from the hand to the ground. Done when it lies there; <see cref="SetSmoke"/> lets it off.</summary>
+    public Task SmokeGrenade(Vector3 from, Vector3 to) => Toss(from, to, new Color(0.42f, 0.44f, 0.44f), new Color(0.75f, 0.85f, 0.9f));
+
+    private async Task Toss(Vector3 from, Vector3 to, Color shell, Color light)
+    {
         var ball = new MeshInstance3D
         {
             Mesh = new SphereMesh { Radius = 0.045f, Height = 0.11f, RadialSegments = 12, Rings = 6 },
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.12f, 0.14f, 0.13f), Metallic = 0.6f, Roughness = 0.4f, EmissionEnabled = true, Emission = new Color(1f, 0.25f, 0.1f), EmissionEnergyMultiplier = 0.4f },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = shell, Metallic = 0.6f, Roughness = 0.4f, EmissionEnabled = true, Emission = light, EmissionEnergyMultiplier = 0.4f },
         };
         AddChild(ball);
         Sound?.PlayAt(Cue.GrenadeThrow, from);
@@ -311,7 +333,6 @@ public partial class Effects : Node3D
         }
         await Until(air + 0.12f);
         if (IsInstanceValid(ball)) ball.QueueFree();
-        await Explode(to, blast);
     }
 
     /// <summary>A bang on the ground. The blast is the radius that hurts. Done at the flash.</summary>
@@ -332,6 +353,45 @@ public partial class Effects : Node3D
         Jolt(0.55f * size);
         Punch(0.045f);
         return Until(0.05f);
+    }
+
+    // ---- smoke ---------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// A cloud of smoke stands here until <see cref="ClearSmoke"/>. It swells up from the middle in about a second, with its pop and hiss; one
+    /// that was <paramref name="grown"/> already is simply there, without a sound.
+    /// </summary>
+    /// <param name="centre">Its middle, on the ground.</param>
+    /// <param name="over">Whether there is smoke over a point (x, z). It fills exactly that, so walls bound it.</param>
+    public void SetSmoke(string id, Vector3 centre, float radius, float height, Func<float, float, bool> over, bool thin = false, bool grown = false)
+    {
+        if (!_smokes.TryGetValue(id, out var smoke)) { _smokes[id] = smoke = new SmokeCloud(); AddChild(smoke); }
+        smoke.Place(centre, radius, height, over, GroundAt, thin, grown);
+        if (grown) return;
+        Sound?.PlayAt(Cue.SmokePop, centre);
+        Spray(Presets.SmokeJet, centre + Vector3.Up * 0.12f, Vector3.Up);
+        _flashes.Take().Begin(1, centre + Vector3.Up * 0.15f, Vector3.Up, 0.5f, 3f, 0.07f, new Color(0.9f, 0.95f, 1f), _dice.Randf());
+    }
+
+    /// <summary>The smoke wears thin over a couple of seconds, and stays thin.</summary>
+    public void ThinSmoke(string id) { if (_smokes.TryGetValue(id, out var smoke)) smoke.Thin(); }
+
+    /// <summary>The smoke comes apart and is gone in a few seconds, or at once.</summary>
+    public void ClearSmoke(string id, bool atOnce = false)
+    {
+        if (!_smokes.Remove(id, out var smoke)) return;
+        if (atOnce) { smoke.QueueFree(); return; }
+        smoke.Leave();
+        _smokesGoing.Add(smoke);
+    }
+
+    /// <summary>Take all smoke away at once, as when another moment of the battle is loaded.</summary>
+    public void ClearAllSmoke()
+    {
+        foreach (var smoke in _smokes.Values) smoke.QueueFree();
+        foreach (var smoke in _smokesGoing) smoke.QueueFree();
+        _smokes.Clear();
+        _smokesGoing.Clear();
     }
 
     // ---- small and lasting things --------------------------------------------------------------------------------------------

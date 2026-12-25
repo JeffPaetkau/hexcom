@@ -114,8 +114,10 @@ internal sealed partial class Net
         r.OnAir |= onAir;
         r.KnownBy.Add(caller);
         Learn(caller, round);
+        FirstSign(caller, place);
         foreach (var id in reached)
         {
+            FirstSign(id, place);
             r.KnownBy.Add(id);
             Learn(id, round);
         }
@@ -343,6 +345,10 @@ internal sealed partial class Net
         }
 
         if (left.Count == 0) return;
+
+        // Once the siren has gone somebody thinks of the back door. With only a man or two left there is nobody to spare for it.
+        if (view.Mission.AlarmRaised && left.Values.Count(s => DutyOf(s.Id) is Role.Trooper or Role.Patrolman) > 2)
+            WatchTheWayOut(view, left.Values.Where(s => DutyOf(s.Id) is Role.Trooper or Role.Patrolman).ToList(), Give);
 
         // Nobody is telling these anything, and they know why or can guess it: each sees to himself.
         var lost = left.Values.Where(s => _known[s.Id].Count > 0 && !KnowsCoreGone(s.Id) && OnHisOwn(s.Id, round)).ToList();

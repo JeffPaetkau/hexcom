@@ -26,6 +26,8 @@ public sealed record RuleBook
 
     public GrenadeRules Grenades { get; init; } = new();
 
+    public SmokeRules Smoke { get; init; } = new();
+
     public MissionRules Mission { get; init; } = new();
 }
 
@@ -360,6 +362,29 @@ public sealed record GrenadeRules
     public double Scatter { get; init; } = 0.06;
 
     public double Peak { get; init; } = 3;
+}
+
+/// <summary>A smoke grenade is thrown like the other kind and at the same price.</summary>
+public sealed record SmokeRules
+{
+    public double Radius { get; init; } = 3;
+
+    /// <summary>High enough to hide a man standing; somebody on a tower looks over the edge of it.</summary>
+    public double Height { get; init; } = 2.6;
+
+    /// <summary>Metres of thick smoke that hide a man altogether; less hides so much less of him.</summary>
+    public double Hides { get; init; } = 2;
+
+    /// <summary>Rounds it stands thick, the one it was thrown in included.</summary>
+    public int ThickRounds { get; init; } = 3;
+
+    /// <summary>And rounds it hangs about thinly after that.</summary>
+    public int ThinRounds { get; init; } = 1;
+
+    public double Thin { get; init; } = 0.4;
+
+    /// <summary>How far the pop is heard.</summary>
+    public double PopMetres { get; init; } = 15;
 }
 
 public sealed record MissionRules

@@ -113,6 +113,7 @@ public class StressTests
                 9 => dice.Next(4) == 0 ? new ArmAmbushOrder(dice.Next(360)) : new StanceOrder((Stance)dice.Next(2)),
                 10 => new ReadyWeaponOrder(),
                 11 => new CallOrder((Channel)dice.Next(4)),
+                13 when dice.Next(4) == 0 => new ThrowOrder(view.Field.Nearest(new Point(me.Hex.Point().X + dice.Next(-12, 13), me.Hex.Point().Z + dice.Next(-12, 13))) ?? me.Hex, GrenadeKind.Smoke),
                 12 => dice.Next(6) == 0 ? new LeaveOrder() : new DeclareOrder((Activity)dice.Next(10), "for the test"),
                 _ => Somewhere(view, me, dice),
             };

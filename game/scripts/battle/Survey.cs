@@ -46,9 +46,24 @@ public sealed class Survey
         _ = Reach;
         Report(me.Hex, me.Stance);
         Plan(new EndTurnOrder());
+        foreach (var order in OnTheBar(me)) Plan(order);
         foreach (var contact in _view.ContactsOf(me.Id))
             if (contact.InView && contact.Rung >= Rung.Alerted)
                 foreach (var mode in me.Weapon.Modes) Plan(new FireOrder(contact.Subject, mode.Name));
+    }
+
+    /// <summary>What the row of buttons asks about whatever the cursor is on.</summary>
+    private static IEnumerable<Order> OnTheBar(Soldier me)
+    {
+        yield return new OverwatchOrder(me.Facing, Intent.FirstArc);
+        yield return new ArmAmbushOrder(me.Facing, Intent.FirstArc);
+        if (me.Grenades > 0) yield return new ThrowOrder(me.Hex);
+        if (me.Smokes > 0) yield return new ThrowOrder(me.Hex, GrenadeKind.Smoke);
+        yield return new ReadyWeaponOrder();
+        yield return new StanceOrder(me.Stance == Stance.Standing ? Stance.Crouching : Stance.Standing);
+        yield return new CallOrder();
+        yield return new LeaveOrder();
+        yield return new UseOrder();
     }
 
     private int _for = -1;

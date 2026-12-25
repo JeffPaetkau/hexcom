@@ -109,7 +109,7 @@ public sealed class AutoPlayer
                 return true;
             case ThrowOrder lob:
                 _intent.CursorAt = _footing.At(lob.At);
-                _intent.Choose("grenade");
+                _intent.Choose(lob.Kind == GrenadeKind.Smoke ? "smoke" : "grenade");
                 return true;
             default:
                 return false;

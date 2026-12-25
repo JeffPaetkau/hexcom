@@ -4,7 +4,7 @@ namespace Hexcom.Game.Fx;
 public enum Cue
 {
     // Weapons: one trigger pull each. The rifle and the SMG are given per round, so a burst follows the picture.
-    Smg, Rifle, Marksman, EnergyCarbine, EnergyRifle, Reload, Cooling, DryFire, GrenadeThrow, Grenade, Ricochet, RoundPassing,
+    Smg, Rifle, Marksman, EnergyCarbine, EnergyRifle, Reload, Cooling, DryFire, GrenadeThrow, Grenade, SmokePop, Ricochet, RoundPassing,
 
     // What is hit.
     HitConcrete, HitMetal, HitDirt, HitGlass, HitBody, HitArmour, HitField, HitWood, GlassBreak,

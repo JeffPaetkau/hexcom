@@ -114,6 +114,7 @@ public sealed class Soldier
         HitPoints = entry.Stats.HitPoints;
         Loaded = entry.Weapon.Magazine;
         Grenades = entry.Grenades;
+        Smokes = entry.Smokes;
         EverAlerted = entry.Alertness >= Alertness.Alert;
     }
 
@@ -154,6 +155,9 @@ public sealed class Soldier
     public int Heat { get; internal set; }
 
     public int Grenades { get; internal set; }
+
+    /// <summary>Smoke grenades left.</summary>
+    public int Smokes { get; internal set; }
 
     public Alertness Alertness { get; internal set; }
 

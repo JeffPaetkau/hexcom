@@ -71,6 +71,9 @@ public sealed record HudState
     /// <summary>While a grenade is in hand and the cursor is on a place: what it would do there.</summary>
     public BlastView? Blast { get; init; }
 
+    /// <summary>The same for smoke.</summary>
+    public SmokeView? Smoke { get; init; }
+
     /// <summary>The hex under the cursor, or null when the cursor is on nothing that can be walked to.</summary>
     public HexView? Hover { get; init; }
 
@@ -113,6 +116,9 @@ public sealed record SoldierView
 
     /// <summary>Grenades left. Null when he carries none at all.</summary>
     public int? Grenades { get; init; }
+
+    /// <summary>Smoke grenades left. Null when he carries none at all.</summary>
+    public int? Smokes { get; init; }
 
     public bool Overwatch { get; init; }
 
@@ -167,6 +173,15 @@ public sealed record TurnSlot
     /// <summary>Somebody known to be there but not made out: drawn as a question mark. Do not use it for those the squad has never noticed.</summary>
     public bool ShapeOnly { get; init; }
 
+    /// <summary>
+    /// Two or three characters small on the picture, "S3" for Sentry 3: several kinds share a picture, so a number alone would not tell
+    /// them apart. Null draws nothing.
+    /// </summary>
+    public string? Mark { get; init; }
+
+    /// <summary>The number alone, used where there is no <see cref="Mark"/>.</summary>
+    public int? Number { get; init; }
+
     /// <summary>His state of mind when we know it, for a dot under the portrait. Null otherwise.</summary>
     public Mind? Mind { get; init; }
 
@@ -187,7 +202,7 @@ public sealed record TurnSlot
 public enum ActionKind
 {
     Move, SnapShot, StandardShot, AimedShot, Burst, Overwatch, Ambush, Crouch, Stand, Reload, Cool, Grenade,
-    Use, Door, TakeCore, Turn, Hide, CallIn, Shout, HoldFire, Melee, Leave,
+    Use, Door, TakeCore, Turn, Hide, CallIn, Shout, HoldFire, Melee, Leave, Smoke,
 }
 
 public sealed record ActionView
@@ -291,7 +306,14 @@ public sealed record HexView
 
     /// <summary>What else the move would risk, a line each: seen on the way, too little left to react.</summary>
     public IReadOnlyList<string> Risks { get; init; } = Array.Empty<string>();
+
+    /// <summary>Who might see him, on the way or there, but only if something holds that the squad cannot know. Quieter than what is known, and not counted in <see cref="SeenBy"/>.</summary>
+    public IReadOnlyList<PerhapsSeen> Perhaps { get; init; } = Array.Empty<PerhapsSeen>();
 }
+
+/// <param name="Words">Who and on what condition: "Sentry, if he is looking this way", "Tower watch, if still there".</param>
+/// <param name="Id">His <see cref="EnemyTag.Id"/>, for a faint line to him. Null when he has no tag.</param>
+public sealed record PerhapsSeen(string Words, string? Id = null);
 
 public enum CoverGrade { None, Low, High }
 
@@ -582,7 +604,14 @@ public sealed record BriefingView
 /// <param name="Id">"gate". Without it the row only informs and cannot be chosen.</param>
 /// <param name="Bargain">One line shown while it is chosen: what it gives and what it costs.</param>
 /// <param name="Route">World X and Z from where the squad starts, through the way in, to the objective. Drawn while it is chosen; its first point is marked as the start.</param>
-public sealed record WayIn(string Mark, string Name, string Note, string? Id = null, string Bargain = "", IReadOnlyList<Vector2>? Route = null);
+public sealed record WayIn(string Mark, string Name, string Note, string? Id = null, string Bargain = "", IReadOnlyList<Vector2>? Route = null)
+{
+    /// <summary>How hard it is, 1 to 3, as so many bars at the end of its row. Null draws nothing.</summary>
+    public int? Grade { get; init; }
+
+    /// <summary>The same in a word or three, before the bars: "Hardest".</summary>
+    public string? GradeWord { get; init; }
+}
 
 public sealed record SquadMember(string Name, string Role, string Weapon, Texture2D? Portrait = null);
 

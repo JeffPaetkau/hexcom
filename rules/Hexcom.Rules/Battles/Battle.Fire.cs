@@ -311,7 +311,7 @@ public sealed partial class Battle
     {
         if (!field.CanStand(at)) at = aimed;
         Spot from = Body.Eye(field.Stand(thrower.Hex), Stance.Standing), to = field.Stand(at);
-        if (field.LobStops(from, to, Rules.Grenades.Peak) is not { } wall || field.LookAt(thrower.Hex, Stance.Standing, at, Stance.Standing) is { Beams: > 0.3f, Glass: false }) return (at, false);
+        if (field.LobStops(from, to, Rules.Grenades.Peak) is not { } wall || field.InClearAir(thrower.Hex, Stance.Standing, at, Stance.Standing) is { Beams: > 0.3f, Glass: false }) return (at, false);
         return (field.Nearest(wall.Towards(from, Math.Min(1, 0.5 / Math.Max(0.5, wall.DistanceTo(from)))).Plan) ?? aimed, true);
     }
 

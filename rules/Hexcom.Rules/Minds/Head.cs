@@ -68,6 +68,9 @@ internal sealed class Head
     public (Activity, string)? Said;
     public bool HadHisFright;
 
+    /// <summary>He has only just been set down here and has not got behind anything yet.</summary>
+    public bool Dismounts;
+
     /// <summary>What news he last passed on, when, and of what place.</summary>
     public readonly Dictionary<Topic, (int Round, Hex Place)> Spoke = new();
 
@@ -90,6 +93,15 @@ internal sealed class Head
 
     /// <summary>Shooting so near that it can only be them, on the other side of a wall or round the corner.</summary>
     public (Hex Place, int Round)? CloseBy;
+
+    /// <summary>The last round in which he saw one of them or went anywhere: after that he has been sitting there with nothing to look at.</summary>
+    public int Busy = -1;
+
+    /// <summary>Where his last turn began.</summary>
+    public Hex WasAt;
+
+    /// <summary>Where he is going so as to see them, and where they were thought to be when he picked it.</summary>
+    public (Hex Spot, Hex Trouble)? Line;
 
     /// <summary>What he did about it last round, so that he does something else this time.</summary>
     public Trick Did = Trick.None;

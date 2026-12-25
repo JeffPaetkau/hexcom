@@ -9,15 +9,17 @@ namespace Hexcom.Rules.Minds;
 
 /// <summary>One way of going about the raid: points to pass on the way to the core.</summary>
 /// <param name="Forced">There is no creeping past whoever watches this way: they have to be dealt with first.</param>
-public sealed record Approach(string Name, IReadOnlyList<Point> Via, bool Forced = false)
+/// <param name="Low">It is only a way in for somebody who keeps down.</param>
+public sealed record Approach(string Name, IReadOnlyList<Point> Via, bool Forced = false, bool Low = false)
 {
     /// <summary>The four ways into the relay station.</summary>
     public static readonly IReadOnlyList<Approach> Outpost = new[]
     {
-        new Approach("gate", new Point[] { new(-21, 34), new(-9, 35.5), new(4.5, 28), new(3, 15) }, Forced: true),
-        new Approach("gap", new Point[] { new(-37, 12), new(-34.5, -6), new(-28.5, -10.8), new(-17, -8) }),
-        new Approach("rear", new Point[] { new(-37, 12), new(-37, -14), new(-24, -33), new(-6, -33) }),
-        new Approach("pad", new Point[] { new(-14, 42), new(22, 42.5), new(46, 31), new(53, 8), new(41, -1) }, Forced: true),
+        new Approach("gate", new Point[] { new(-9, 35.5), new(4.5, 28), new(3, 15) }, Forced: true),
+        new Approach("gap", new Point[] { new(-34.5, -14), new(-28.5, -10.8), new(-17, -8) }),
+        new Approach("rear", new Point[] { new(-24, -33), new(-6, -33) }),
+        // Down the gully, bending with it, to where it comes out by the pad.
+        new Approach("pad", new Point[] { new(47.5, -31), new(43.5, -25.5), new(39, -21.5) }, Low: true),
     };
 }
 
@@ -132,12 +134,15 @@ public sealed class SquadBot : IMind
             }
 
             // Whoever is in front waits for one other: nobody goes into a room full of them by himself.
-            if (_loud && !_rash && !me.CarriesCore && mates.Count > 0 && mission.Core == CoreState.InPlace && !threats.Any(t => t.Shootable)
+            if (_loud && !_rash && !Hurry(view) && !me.CarriesCore && mates.Count > 0 && mission.Core == CoreState.InPlace && !threats.Any(t => t.Shootable)
                 && (mates.Min(m => flood[m.Hex]) - flood[me.Hex]) / 5 > 9) return Finish(view, me, threats, goal);
 
             var close = threats.Where(t => t.Fresh || _lay.Metres(t.At, me.Hex) < 40).ToList();
             if (close.Count > 0 && (_loud || quiet == 0 || turn.Moves == 0))
             {
+                // One smoke each: for getting out of it hurt, for whoever has the core, or for a run at it with several of them looking.
+                if (_loud && !_rash && turn.Moves == 0 && (me.CarriesCore || me.HitPoints * 2 < me.Stats.HitPoints || close.Count(t => t.Fresh && _lay.Exposure(t.At, t.Stance, me.Hex, Stance.Standing) > 0.3) > 1)
+                    && Screen.Between(view, _lay, me, close) is { } smoke) return (smoke, "smoke");
                 if (_loud && Grenade(view, me, mates, close) is { } bomb) return (bomb, "grenade");
                 var want = new Want(flood, room, _loud ? pull : 0.5, Nerve: _rash ? 0.3 : me.CarriesCore ? 1.0 : 0.35, Quiet: quiet);
                 var intent = _fighter.Choose(view, me, close.Where(t => !futile.Contains(t.Id) || !t.Shootable).ToList(), want, mates, unchecked(_seed * 97 + me.Id * 13 + view.Round / 2 * 7), me.Ap, Skill.Mistake);
@@ -168,6 +173,7 @@ public sealed class SquadBot : IMind
             // In dead ground, with nobody near enough to hear him, he walks. Creeping everywhere takes all night.
             var low = !_rash && !me.CarriesCore && InSightOfThem(view, me.Hex.Point())
                       && threats.Any(t => _lay.Metres(t.At, me.Hex) < 16 || (_lay.Metres(t.At, me.Hex) < 50 && _lay.Exposure(t.At, Stance.Standing, me.Hex, Stance.Standing) > 0.1));
+            low |= !_loud && !_rash && _approach?.Low == true && _leg < _way.Count;
             var gait = low ? Gait.Crouched : Gait.Walk;
             var spend = _rash ? me.Ap : me.CarriesCore ? me.Ap - 10 : me.Ap - 30;
             var leg = _mover.Covered(view, me, goal, spend, threats, mates, 1.5, gait);
@@ -181,6 +187,10 @@ public sealed class SquadBot : IMind
     private static bool InSightOfThem(SideView view, Point p) => view.Field.BuildingAt(p.Hex()) is null && p.X > -42 && p.X < 56;
 
     private static Hex? Reach(MissionState m) => m.CoreAt;
+
+    /// <summary>The relief is three rounds off or less and they have not got what they came for.</summary>
+    private bool Hurry(SideView view)
+        => !_rash && view.Mission is { Core: CoreState.InPlace, ReliefRound: { } due } && due - view.Round is >= 0 and <= 3 && _loudSince >= 0 && view.Round - _loudSince >= 1;
 
     private Hex Goal(SideView view, Soldier me, List<Soldier> squad, List<Threat> threats, out double room, out double pull)
     {
@@ -197,8 +207,12 @@ public sealed class SquadBot : IMind
             return exit;
         }
 
+        // The clock on the wall says when more of them come, and by which road. He would rather be indoors by then than have them behind him.
+        var hurry = Hurry(view);
+        if (hurry) pull = 1.1;
+
         // They come to him first: having picked the ground he stays on it for a couple of rounds and lets them walk into it.
-        if (_loud && !_rash && _base is not null && view.Round - _loudSince < 3) pull *= 0.3;
+        if (!hurry && _loud && !_rash && _base is not null && view.Round - _loudSince < 3) pull *= 0.3;
 
         var core = mission.CoreAt is { } c ? _lay!.Near(c.Point(), 3) ?? c : squad[0].Hex;
         while (_leg < _way.Count && squad.Count(s => _lay!.Metres(s.Hex, _way[_leg]) < 8 || _lay.Flood(core)[s.Hex] < _lay.Flood(core)[_way[_leg]]) * (_loud ? 3 : 2) >= squad.Count) _leg++;
@@ -211,7 +225,7 @@ public sealed class SquadBot : IMind
         // One or two go in for it; the others stand where they can see the doors.
         var taker = squad.OrderBy(s => _lay!.Flood(core)[s.Hex] + (s.Role == Role.Marksman ? 100 : 0)).First();
         room = taker == me ? 0.5 : 7;
-        pull = taker == me ? 0.9 : 0.5;
+        pull = Math.Max(taker == me ? 0.9 : 0.5, hurry ? 0.8 : 0);
         return core;
     }
 
@@ -245,6 +259,11 @@ public sealed class SquadBot : IMind
         var bearing = Bearing.Of(me.Hex, prey.At) ?? me.Facing;
         var armed = mates.Count(m => m.Held is { Ambush: true } && Shot(m, prey) > 0.35);
         if (armed > 0 && _armedSince < 0) _armedSince = view.Round;
+        // Somebody with company is left alone for a while: patience costs nothing, and three of them shooting back costs a good deal.
+        var company = threats.Count(t => t.Id != prey.Id && t.Fresh && (_lay!.Metres(t.At, prey.At) < 14 || squad.Count(s => _lay.Exposure(t.At, Stance.Standing, s.Hex, s.Stance) > 0.2) > 1));
+        var noticed = view.ContactOn(prey.Id)?.Mind.Noticed >= Rung.Searching;
+        if (company > 0 && !noticed && _baseSince >= 0 && view.Round - _baseSince < 7) return null;
+
         // Two others besides him, unless it has been a while or the man is on the point of seeing them.
         if (armed >= (view.Round - _armedSince >= 3 || view.ContactOn(prey.Id)?.Mind.Noticed >= Rung.Searching ? 1 : Math.Min(2, mates.Count)) && Can(view, new SpringAmbushOrder(prey.Id)))
         {

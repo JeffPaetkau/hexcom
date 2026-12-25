@@ -159,6 +159,31 @@ public sealed partial class HandTest : Node
                 if (_hud.PageOpen) await Press(Key.Escape);
             }
 
+            // Smoke: by its key, a place, and thrown with the mouse.
+            await Ours();
+            for (var i = 0; i < 4 && _referee.View.Active is { } one && (one.Smokes == 0 || one.Ap < 40) && _referee.View.Own.Any(o => o.InPlay && o.Smokes > 0); i++)
+            {
+                await Press(Key.Backspace);
+                await Frames(10);
+                await Ours();
+            }
+            if (_referee.View.Active is { Smokes: > 0, Ap: >= 40 } thrower)
+            {
+                var had = thrower.Smokes;
+                await Press(Key.T);
+                Check("T takes the smoke in hand", _intent is { Mode: Mode.Grenade, Selected: "smoke" }, $"{_intent.Mode} {_intent.Selected}");
+                var place = _referee.View.Reach(thrower, Gait.Crouched).All.Where(r => _referee.View.Plan(new ThrowOrder(r.Hex, GrenadeKind.Smoke)).Allowed).MaxBy(r => r.Cost).Hex;
+                await Move(OnScreen(place));
+                await Frames(10);
+                Check("and what it would do there is said", _hud.State.Smoke is { Refusal: null });
+                await Picture();
+                await Click(OnScreen(place));
+                await Frames(20);
+                await Ours();
+                Check("a click throws it and the cloud stands", thrower.Smokes == had - 1 && _referee.View.Field.Clouds.Count > 0, $"{thrower.Smokes} left, {_referee.View.Field.Clouds.Count} clouds");
+                await Picture();
+            }
+
             // Overwatch: by the bar, out of it, in again and set.
             await Ours();
             for (var i = 0; i < 4 && _intent.Actions.First(a => a.Id == "overwatch").Refusal is { } no; i++)

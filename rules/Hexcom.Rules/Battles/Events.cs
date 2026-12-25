@@ -100,9 +100,20 @@ public sealed record Suppressed(int Soldier, int BankLost) : BattleEvent;
 
 public sealed record WeaponReadied(int Soldier, WeaponFamily Family, int Ticks) : BattleEvent;
 
-public sealed record GrenadeThrown(int Soldier, Spot From, Spot To, double Peak, int Ticks) : BattleEvent;
+public sealed record GrenadeThrown(int Soldier, Spot From, Spot To, double Peak, int Ticks, GrenadeKind Kind = GrenadeKind.Frag) : BattleEvent;
 
 public sealed record GrenadeBurst(Spot Centre, double Radius) : BattleEvent;
+
+/// <summary>A cloud stands there: it grew in a moment, and hides what is behind it from now. Told to a side when one of its own sees or hears it.</summary>
+/// <param name="Cloud">Its shape, bounded by walls. Its id is the one the later events name.</param>
+/// <param name="ThinsRound">The round at whose start it thins.</param>
+/// <param name="GoneRound">The round at whose start it is gone.</param>
+/// <param name="FoundSo">It had been standing there before this side came to see it.</param>
+public sealed record SmokeGrew(Cloud Cloud, int ThinsRound, int GoneRound, bool FoundSo = false) : BattleEvent;
+
+public sealed record SmokeThinned(int Cloud) : BattleEvent;
+
+public sealed record SmokeGone(int Cloud) : BattleEvent;
 
 /// <summary>A pane is gone, as one side has come to know it: see <see cref="DoorMoved"/>.</summary>
 public sealed record GlassBroken(string WallId, bool FoundSo = false) : BattleEvent;
@@ -120,6 +131,9 @@ public enum NoiseKind
     Siren,
     Glass,
     Reload,
+
+    /// <summary>A smoke grenade going off: a soft pop and a hiss.</summary>
+    Pop,
 }
 
 /// <summary>A side heard something it could not see being done.</summary>

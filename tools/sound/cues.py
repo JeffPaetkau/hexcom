@@ -206,6 +206,25 @@ def grenade(rng):
     return fade(y[:int(3.4 * SR)], 0.5)
 
 
+@cue('smoke_pop', 3, -24)
+def smoke_pop(rng):
+    n = 3.4
+    y = silence(n)
+    cap = osc(glide(0.16, 420, 120, 30)) * decay(0.16 * SR, 0.10, 0.001)                     # a cork, not a bang
+    put(y, cap, 0, 0.8)
+    puff = sweep(white(rng, 0.3), glide(0.3, 3200, 350, 14), 0.8) * decay(0.3 * SR, 0.16, 0.002)
+    put(y, puff / np.max(np.abs(puff)), 0.002, 0.7)
+    m = int((n - 0.1) * SR)
+    hiss = bp(white(rng, n - 0.1), 1300, 6500, 1)[:m]
+    flutter = lp(white(rng, n - 0.1), 22)[:m]
+    flutter = 0.8 + 0.25 * flutter / np.max(np.abs(flutter))
+    hiss = hiss / np.max(np.abs(hiss)) * flutter * swell(m, [(0, 0.0), (0.04, 1.0), (0.25, 0.7), (0.6, 0.3), (1, 0.0)])
+    put(y, hiss, 0.05, 0.55)
+    breath_ = bp(tilt(rng, n - 0.1, 3), 160, 900)[:m] * swell(m, [(0, 0.0), (0.08, 1.0), (0.5, 0.35), (1, 0.0)])
+    put(y, breath_ / np.max(np.abs(breath_)), 0.05, 0.4)
+    return fade(outside(rng, y, 0.2)[:int(n * SR)], 0.4)
+
+
 # ---- what is hit -----------------------------------------------------------------------------------------------------------------
 
 @cue('hit_concrete', 6, -19)

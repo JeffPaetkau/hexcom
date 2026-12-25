@@ -201,6 +201,25 @@ public partial class FxDemo : Node3D
             case "glass": _effects.BreakGlass(new Vector3(0f, 1.6f, 3f), Vector3.Back, 1.4f, 1.0f, new Vector3(0.5f, 0f, 1f)); break;
             case "field": _effects.FlareField(new Vector3(0f, 1.3f, 3f), Vector3.Back); break;
             case "smoke": var barrel = new Node3D { Position = new Vector3(0f, 1.4f, 3f) }; AddChild(barrel); _effects.BarrelSmoke(barrel); break;
+            case "cloud": case "cloudOld": case "cloudThin": case "cloudGone": case "cloudIn": case "cloudAim": case "cloudBy":
+                // Half-metre squares within three metres that a straight line from the middle reaches, as the rules would tell it.
+                var burst = Stand(name == "cloudIn" ? new Vector2(5.5f, -5.4f) : name == "cloudBy" ? new Vector2(-5f, 3.2f) : new Vector2(1.5f, 2.5f));
+                bool Over(float px, float pz)
+                {
+                    var square = new Vector2(Mathf.Floor((px - burst.X) * 2f) / 2f + 0.25f, Mathf.Floor((pz - burst.Z) * 2f) / 2f + 0.25f);
+                    if (square.Length() > 3f) return false;
+                    foreach (var wall in _barriers)
+                        if (wall.Thickness > 0.2f && Geometry2D.SegmentIntersectsSegment(new Vector2(burst.X, burst.Z), new Vector2(burst.X, burst.Z) + square, wall.A, wall.B).VariantType != Variant.Type.Nil) return false;
+                    return true;
+                }
+                if (name == "cloudAim") { _marks.ShowSmoke("aim", burst, 3f, Over); _marks.ShowThrow(gun, burst, 0f); break; }
+                foreach (var (mx, mz) in new[] { (0.6f, 1.2f), (-1.8f, -0.4f), (4.2f, 0.5f) })
+                    AddChild(new MeshInstance3D { Mesh = new CapsuleMesh { Radius = 0.28f, Height = 1.8f }, Position = burst + new Vector3(mx, 0.9f, mz), MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.16f, 0.18f, 0.15f) } });
+                _effects.SetSmoke("s", burst, 3f, 2.6f, Over, thin: false, grown: name is not ("cloud" or "cloudIn" or "cloudBy"));
+                if (name == "cloudThin") _effects.ThinSmoke("s");
+                if (name == "cloudGone") _effects.ClearSmoke("s");
+                break;
+            case "smokeGrenade": _ = _effects.SmokeGrenade(gun, Stand(new Vector2(-6f, 4f))); break;
             case "alarm": _effects.SetAlarm("a", new Vector3(7.6f, 3.2f, -1.4f), true); break;
             case "core": _effects.SetCore("c", new Vector3(5.5f, 1.1f, -5f), true); break;
             case "dropship": _ = _effects.DropShipDust(Stand(new Vector2(0f, 6f)), 5f); break;

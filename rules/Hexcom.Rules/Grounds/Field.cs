@@ -80,7 +80,7 @@ public sealed partial class Field
 
     public MovePrices Prices { get; }
 
-    /// <summary>Counts every door moved and pane broken: anything worked out from the walls is stale when it changes.</summary>
+    /// <summary>Counts every door moved, pane broken and change in the air: anything worked out from sight is stale when it changes.</summary>
     public int Version { get; private set; }
 
     // ---- standing ----

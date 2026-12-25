@@ -41,6 +41,13 @@ public sealed partial class Battle
         return offer.Options.Any(o => o.Action == ReactionAction.Call) && OnlyHeKnows(reactor, run.Subject);
     }
 
+    /// <summary>Whether the raid is still a secret, as far as a side can tell: no shot, no alarm, and nobody it can read is sure of any of them.</summary>
+    private bool Quiet(Side side)
+        => _firstShot is null && !_alarm && Contacts(side).All(c => c.Mind.Noticed is null or < Rung.Alerted);
+
+    /// <summary>As far as he can read the man, the man has noticed nobody.</summary>
+    private bool Unnoticed(Track of) => Contact(of).Mind.Noticed is null or < Rung.Searching;
+
     /// <summary>What he does unasked: turns to watch if he can, and otherwise nothing. He never fires unasked; that would give him away.</summary>
     private ReactionOption Unasked(Running run, ReactionOffer offer)
         => offer.Options.FirstOrDefault(o => o.Action == ReactionAction.Turn && FreeToTurn(_everyone[offer.Reactor], run.Subject, o.Facing!.Value))

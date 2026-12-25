@@ -39,7 +39,7 @@ public sealed class Trace
         OverwatchOrder o => $"holds {o.Degrees:0} degrees {Grounds.Bearing.Name(o.Bearing)}",
         CallOrder c => $"calls by {c.Channel.ToString().ToLowerInvariant()}{(c.Topic == Topic.Contacts ? "" : ": " + c.Topic)}",
         UseOrder u => $"uses {u.PlaceId}",
-        ThrowOrder t => $"throws at {t.At}",
+        ThrowOrder t => $"throws {(t.Kind == GrenadeKind.Smoke ? "smoke " : "")}at {t.At}",
         DoorOrder d => $"door {d.DoorId}",
         LeaveOrder => "leaves",
         EndTurnOrder => "ends his turn",

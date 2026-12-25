@@ -116,4 +116,30 @@ public class AskingTests
         Assert.True(new Battle(site, roster, 1).Everyone[0].Hex.Point().DistanceTo(new(-20, 0)) < 1);
         Assert.Throws<ArgumentException>(() => new Battle(site, roster, 1, start: "roof"));
     }
+
+    [Fact]
+    public void In_a_quiet_raid_the_advice_is_never_to_shoot_at_somebody_who_has_noticed_nothing()
+    {
+        // The long rifle is so good a shot that by the damage alone it would always be the advice.
+        Battle Watching(bool loud, bool overwatch)
+        {
+            var ours = Rosters.Ours(new(-15, 0), overwatch ? 90 : 140, Armoury.LongRifle);
+            var battle = new Battle(Plans.Empty(60, Corner), new[] { ours, Rosters.Theirs(new(15, 8), 0), Rosters.Theirs(new(-22, 0), 270, name: "Other") with { Stats = new SoldierStats { Initiative = 0 } } }, 5);
+            if (loud) battle.Commit(new ThrowOrder(battle.Field.Nearest(new(-15, 20))!.Value));
+            battle.Commit(overwatch ? new OverwatchOrder(90, 60) : new EndTurnOrder());
+            while (battle.Active!.Id != 1) battle.Commit(new EndTurnOrder());
+            WalkOut(battle, -5);
+            return battle;
+        }
+
+        foreach (var overwatch in new[] { false, true })
+        {
+            var offer = Assert.Single(Watching(false, overwatch).Window!.Offers);
+            Assert.Equal(overwatch ? ReactionKind.Overwatch : ReactionKind.Surprise, offer.Kind);
+            Assert.Contains(offer.Options, o => o.Shot?.Chance >= 0.15);
+            Assert.NotEqual(ReactionAction.Fire, offer.Suggested.Action);
+        }
+
+        Assert.Equal(ReactionAction.Fire, Assert.Single(Watching(true, true).Window!.Offers).Suggested.Action);
+    }
 }

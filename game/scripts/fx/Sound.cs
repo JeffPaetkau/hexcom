@@ -23,7 +23,8 @@ public partial class Sound : Node
         [Cue.Smg] = new("smg", 6, -3f, 0.04f, 8), [Cue.Rifle] = new("rifle", 6, -1f, 0.035f, 8), [Cue.Marksman] = new("marksman", 4, 1f, 0.02f, 3),
         [Cue.EnergyCarbine] = new("energy_carbine", 6, -5f, 0.05f, 8), [Cue.EnergyRifle] = new("energy_rifle", 4, -2f, 0.03f, 4),
         [Cue.Reload] = new("reload", 3, -7f), [Cue.Cooling] = new("cooling", 3, -7f), [Cue.DryFire] = new("dry_fire", 2, -6f),
-        [Cue.GrenadeThrow] = new("grenade_throw", 3, -6f), [Cue.Grenade] = new("grenade", 4, 3f, 0.04f, 3, Duck: 5f), [Cue.Ricochet] = new("ricochet", 5, -9f, 0.10f, 2),
+        [Cue.GrenadeThrow] = new("grenade_throw", 3, -6f), [Cue.Grenade] = new("grenade", 4, 3f, 0.04f, 3, Duck: 5f), [Cue.SmokePop] = new("smoke_pop", 3, -4f, 0.04f, 2),
+        [Cue.Ricochet] = new("ricochet", 5, -9f, 0.10f, 2),
         [Cue.RoundPassing] = new("round_passing", 4, -4f, 0.06f, 3),
 
         [Cue.HitConcrete] = new("hit_concrete", 6, -6f, 0.08f), [Cue.HitMetal] = new("hit_metal", 6, -7f, 0.08f), [Cue.HitDirt] = new("hit_dirt", 6, -6f, 0.08f),
@@ -292,7 +293,7 @@ public partial class Sound : Node
         if (_muted) return null;
         var row = Table[cue];
         var now = Time.GetTicksMsec();
-        if (already >= row.Most || (_lastTime.TryGetValue(cue, out var last) && now - last < 18)) return null;
+        if (already >= row.Most || (_lastTime.TryGetValue(cue, out var last) && now - last < Again(cue))) return null;
         _lastTime[cue] = now;
 
         var take = 1;
@@ -304,6 +305,9 @@ public partial class Sound : Node
         }
         return Load(FileOf(row, take), false);
     }
+
+    /// <summary>Milliseconds before the same thing may be heard again. One pop of smoke may be told of twice, as a noise and as a cloud.</summary>
+    private static ulong Again(Cue cue) => cue == Cue.SmokePop ? 1200ul : 18ul;
 
     private float Pitch(Play_ row) => Mathf.Clamp(Pace, 0.5f, 2f) * (1f + (float)GD.RandRange(-row.Wander, row.Wander));
 
