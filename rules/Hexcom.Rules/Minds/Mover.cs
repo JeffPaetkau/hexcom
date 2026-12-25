@@ -52,14 +52,14 @@ internal sealed class Mover
             var near = new Hex(h.Q & ~1, h.R & ~1);
             if (!view.Field.CanStand(near)) near = h;
             if (!seen.TryGetValue(near, out var danger)) seen[near] = danger = fear * _fighter.Danger(near, Stance.Standing, worst);
-            toll += danger;
+            toll += danger + Dread(h);
             foreach (var m in mates)
                 if (_lay.Metres(h, m.Hex) < 2.5) toll += 3;
             return toll;
         }
 
         var way = _lay.Route(me.Hex, goal, Toll);
-        if (way.Count < 2) return Straight(view, me, goal, budget, gait);
+        if (way.Count < 2) return Straight(view, me, goal, budget, gait) is { } straight && !_fighter.Deadly(Way(view, straight, gait)) ? straight : null;
 
         var reach = view.Reach(me, gait, Math.Min(budget, me.Ap));
         var legs = new List<(Hex Hex, double Score)>();
@@ -77,14 +77,27 @@ internal sealed class Mover
         // The order takes its own way there: of the likely ends, the one whose way shows him least.
         Hex? best = null;
         var most = double.MinValue;
+        var refused = false;
         foreach (var (hex, score) in legs.OrderByDescending(l => l.Score).Take(7))
         {
-            var net = score - openly * Open(Way(view, hex, gait), worst);
+            var walked = Way(view, hex, gait);
+            if (_fighter.Deadly(walked))
+            {
+                refused = true;
+                continue;
+            }
+
+            var net = score - openly * Open(walked, worst);
             if (net > most) (most, best) = (net, hex);
         }
 
-        return best ?? Straight(view, me, goal, budget, gait);
+        // Better to stay put than to go where the last one was shot.
+        if (best is not null || refused) return best;
+        return Straight(view, me, goal, budget, gait) is { } on && !_fighter.Deadly(Way(view, on, gait)) ? on : null;
     }
+
+    /// <summary>What it costs to cross a hex for what has happened there lately, in points.</summary>
+    public Func<Hex, double> Dread { get; set; } = _ => 0;
 
     /// <summary>The hexes an order to go there would really cross.</summary>
     public static IReadOnlyList<Hex> Way(SideView view, Hex to, Gait gait)
@@ -108,7 +121,7 @@ internal sealed class Mover
             var near = new Hex(h.Q & ~1, h.R & ~1);
             if (!_lay.Field.CanStand(near)) near = h;
             if (!seen.TryGetValue(near, out var danger)) seen[near] = danger = fear * _fighter.Danger(near, Stance.Standing, eyes);
-            return danger;
+            return danger + Dread(h);
         }
 
         var way = _lay.Route(from, to, Toll);

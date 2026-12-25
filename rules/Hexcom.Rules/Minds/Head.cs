@@ -139,6 +139,12 @@ internal enum Job
     /// <summary>Watch over the one who is looking.</summary>
     Cover,
 
+    /// <summary>Nobody is giving orders: get into the best hole within reach, fight from it, and keep calling.</summary>
+    DigIn,
+
+    /// <summary>Get between them and the way out.</summary>
+    CutOff,
+
     /// <summary>Stand somewhere useful and watch.</summary>
     Guard,
 }

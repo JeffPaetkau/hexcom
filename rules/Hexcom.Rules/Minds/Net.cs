@@ -189,10 +189,45 @@ internal sealed class Net
     /// <summary>Somebody was hit here, or rounds went by, and one of us who is still up saw it.</summary>
     public void ShotOver(Hex hex, int round, double worth) => _shotOver.Add((hex, round, worth));
 
+    private readonly List<(Hex Hex, int Round)> _fell = new();
+
+    /// <summary>One of ours dropped here. Somebody can see this ground, and is waiting for the next.</summary>
+    public void Fell(Hex hex, int round)
+    {
+        if (_fell.Any(f => _lay.Metres(f.Hex, hex) < 4 && round - f.Round < 12)) return;
+        _fell.Add((hex, round));
+        _dirty = true;
+        _shooting = round;
+        // Whoever did it is not far from there, even if nobody could say where.
+        if (!_reports.Values.Any(r => round - r.Round <= 1)) HeardFight(round, hex, 12, _knowSince.Keys.ToList());
+    }
+
+    private int _shooting = -9;
+
+    public bool Trap(Hex hex, int round) => _fell.Any(f => round - f.Round < _model.TrapRounds && _lay.Metres(f.Hex, hex) < 3.6);
+
+    /// <summary>The place close by where one of ours has just been dropped, if there is one.</summary>
+    public Hex? TrapBy(Hex hex, int round)
+        => _fell.Where(f => round - f.Round < _model.TrapRounds && _lay.Metres(f.Hex, hex) is > 1 and < 14).OrderBy(f => _lay.Metres(f.Hex, hex)).Select(f => (Hex?)f.Hex).FirstOrDefault();
+
+    /// <summary>Whether a way leads into one of those places, rather than out of it.</summary>
+    public bool Deadly(IReadOnlyList<Hex> way, int round)
+    {
+        if (way.Count < 2) return false;
+        foreach (var f in _fell.Where(f => round - f.Round < _model.TrapRounds))
+        {
+            var start = _lay.Metres(way[0], f.Hex);
+            for (var i = 1; i < way.Count; i++)
+                if (_lay.Metres(way[i], f.Hex) is < 3.6 and var near && near < start - 0.5) return true;
+        }
+
+        return false;
+    }
+
     /// <summary>What crossing a hex should cost for what has happened there lately, in points of walking.</summary>
     public double Bloodied(Hex hex, int round)
     {
-        var toll = 0.0;
+        var toll = Trap(hex, round) ? 160.0 : 0.0;
         foreach (var (at, when, worth) in _shotOver)
             if (round - when <= 4 && _lay.Metres(at, hex) is < 5 and var m) toll = Math.Max(toll, worth * (1 - m / 6) * Math.Pow(0.75, round - when));
         return toll;
@@ -250,7 +285,7 @@ internal sealed class Net
         foreach (var h in Lay.Around(last, (int)Math.Ceiling(reach)))
         {
             var away = _lay.Metres(last, h);
-            if (away > reach || !_lay.Field.CanStand(h) || !_lay.HasCover(h) || IsClear(h, round) || !walk.Reaches(h)) continue;
+            if (away > reach || !_lay.Field.CanStand(h) || !_lay.HasCover(h) || IsClear(h, round) || !walk.Reaches(h) || Trap(h, round)) continue;
             var ap = walk[h];
             if (allowed is not null && !allowed(h)) continue;
             var price = away * 0.8 + ap / 5 * 0.35 + Fighter.Luck(me.Id * 31 + round / 2, h) * 3;
@@ -288,7 +323,7 @@ internal sealed class Net
         var live = _reports.Values.Where(r => round - r.Round <= _model.SearchRounds).ToList();
         var fronts = Fronts(live, round);
         // As long as somebody has one of them in his sights it is a fight; the moment nobody has, it is a chase.
-        var hot = fronts.Any(f => f.Age == 0) || people.Any(p => view.ContactsOf(p.Id).Any(c => c.InView));
+        var hot = fronts.Any(f => f.Age == 0) || (fronts.Count > 0 && round - _shooting <= 1) || people.Any(p => view.ContactsOf(p.Id).Any(c => c.InView));
         if (hot) _pursuit = round;
 
         _sure |= view.Mission.AlarmRaised || live.Any(r => r.Subject == -1 || r.Certainty >= 75) || people.Any(p => p.Alertness == Alertness.Combat);
@@ -302,6 +337,10 @@ internal sealed class Net
             if (near.Count > 0) Hunt(view, near, fronts.Take(1).ToList());
             return;
         }
+
+        if (fronts.Count == 0) (_troubleSince, _block) = (-1, null);
+        else if (_troubleSince < 0) _troubleSince = round;
+        _cutters.RemoveWhere(id => fronts.Count == 0 || !_up.Contains(id));
 
         var left = people.ToDictionary(p => p.Id);
         void Give(Soldier s, Errand e)
@@ -361,6 +400,17 @@ internal sealed class Net
                 continue;
             }
 
+            // Trouble that goes on somewhere else, or the core walking away, is worth more than an empty gate: he goes to get between them and
+            // the way out. While they still have to come and fetch it one of the posts is left manned.
+            if (fronts.Count > 0 && DutyOf(s.Id) == Role.Sentry && _lay.Metres(home, near!.Value) > 30 && _troubleSince >= 0
+                && (CoreGone || (round - _troubleSince >= _model.CutOffAfter && (_cutters.Count == 0 || _cutters.Contains(s.Id)))))
+            {
+                _cutters.Add(s.Id);
+                var block = CutOff(s, near.Value, fronts);
+                Give(s, new Errand(Job.CutOff, block, near, null, $"cutting them off {_marks.Of(block)}"));
+                continue;
+            }
+
             Give(s, new Errand(Job.Hold, home, near, null, $"holding his post {_marks.Of(home)}"));
         }
 
@@ -368,6 +418,13 @@ internal sealed class Net
 
         var teams = left.Values.GroupBy(TeamOf).Select(g => (Name: g.Key, Men: g.OrderBy(s => s.Id).ToList())).ToList();
         if (teams.Count == 0) return;
+        if (fronts.Count > 0 && _officerDown >= 0 && !Directed(round) && !CoreGone)
+        {
+            DigIn(view, left.Values.ToList(), fronts);
+            return;
+        }
+
+        _holes.Clear();
         teams = Joined(teams);
 
         if (fronts.Count > 0 && hot) Fight(view, people, teams, fronts);
@@ -553,6 +610,38 @@ internal sealed class Net
         return (best, bare);
     }
 
+    private int _troubleSince = -1;
+    private readonly HashSet<int> _cutters = new();
+    private (Hex Spot, Hex Trouble)? _block;
+
+    /// <summary>
+    /// Ground on the far side of them from the core, the way they were last seen going if anybody knows: whichever way they came in, they
+    /// have to get out past it.
+    /// </summary>
+    private Hex CutOff(Soldier man, Hex trouble, List<Front> fronts)
+    {
+        if (_block is { } was && _lay.Metres(was.Trouble, trouble) < 15 && _cutters.Count < 2) return was.Spot;
+        var front = fronts.FirstOrDefault(f => f.At == trouble);
+        var away = front.Heading ?? (Core is { } core ? Bearing.Of(core, trouble) : null) ?? 180;
+        var there = trouble.Point();
+        var walk = _lay.Flood(man.Hex);
+        var eyes = Eyes(_settled, Array.Empty<Threat>());
+        var best = man.Hex;
+        var least = double.MaxValue;
+        foreach (var turn in new[] { 0, -30, 30, -60, 60, -90, 90 })
+            foreach (var metres in new[] { 18.0, 25 })
+            {
+                var (x, z) = Bearing.Vector(Bearing.Wrap(away + turn));
+                if (_lay.Near(new Point(there.X + x * metres, there.Z + z * metres), 3, _lay.HasCover) is not { } h || !walk.Reaches(h)) continue;
+                var price = walk[h] / 5 * 0.5 + Math.Abs(turn) * 0.12 + (eyes.Count == 0 ? 0 : eyes.Max(e => _lay.Exposure(e.At, Stance.Standing, h, Stance.Crouching))) * 8
+                            + (_block is { } other && _lay.Metres(other.Spot, h) < 8 ? 12 : 0);
+                if (price < least) (least, best) = (price, h);
+            }
+
+        _block = (best, trouble);
+        return best;
+    }
+
     // ---- whoever is in charge ----
 
     private int _officerDown = -1;
@@ -592,6 +681,43 @@ internal sealed class Net
         if (next is null) return;
         InCharge = next.Id;
         _trace.Settle(view, $"{next.Name} takes over");
+    }
+
+    private readonly Dictionary<int, Hex> _holes = new();
+
+    /// <summary>
+    /// With nobody to say otherwise each finds the best cover he can get to, near somebody he knows, with a line to where they are thought to
+    /// be; and there he stays and shouts down the radio until somebody answers.
+    /// </summary>
+    private void DigIn(SideView view, List<Soldier> men, List<Front> fronts)
+    {
+        var eyes = Eyes(view.Round, Array.Empty<Threat>());
+        foreach (var m in men)
+        {
+            var trouble = Nearest(fronts, m.Hex)!.Value;
+            if (!_holes.TryGetValue(m.Id, out var hole))
+            {
+                var walk = _lay.Flood(m.Hex);
+                hole = m.Hex;
+                var least = double.MaxValue;
+                foreach (var h in Lay.Around(m.Hex, 11))
+                {
+                    if (!_lay.Field.CanStand(h) || !_lay.HasCover(h) || walk[h] > 65 || _holes.Values.Any(o => _lay.Metres(o, h) < 2.6)) continue;
+                    var price = walk[h] / 5 * 0.4 + (eyes.Count == 0 ? 0 : eyes.Max(e => _lay.Exposure(e.At, Stance.Standing, h, Stance.Crouching))) * 14
+                                - _lay.Exposure(h, Stance.Standing, trouble, Stance.Standing) * 4 - (_lay.Field.BuildingAt(h) is null ? 0 : 1.5)
+                                - (men.Any(o => o.Id != m.Id && _lay.Metres(o.Hex, h) < 10) ? 2 : 0);
+                    if (price < least) (least, hole) = (price, h);
+                }
+
+                _holes[m.Id] = hole;
+            }
+
+            var spot = _marks.Of(hole) is var name && name.StartsWith("out in", StringComparison.Ordinal) ? "where he is" : name;
+            var words = (view.Round + m.Id) % 2 == 0 ? $"digging in {spot}, calling for orders" : $"digging in {spot}, nobody telling him anything";
+            _errands[m.Id] = new Errand(Job.DigIn, hole, trouble, null, words, Heavy(m));
+        }
+
+        _trace.Settle(view, $"nobody in charge: {string.Join(", ", men.Select(m => m.Name))} digging in");
     }
 
     /// <summary>

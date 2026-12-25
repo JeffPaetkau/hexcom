@@ -186,9 +186,10 @@ public class MindsBehaviourTests
             var play = MindsPlay.Raid(seed, seed % 2 == 0 ? "gap" : "rear");
             var plans = play.Hostile.Trace.Plans;
             var down = plans.FirstOrDefault(p => p.Words.StartsWith("the officer is down", StringComparison.Ordinal));
-            if (down.Words is null || play.Battle.Round < down.Round + MindModel.Normal.Leaderless + 1) continue;
+            if (down.Words is null || play.Battle.Round < down.Round + MindModel.Normal.Leaderless + 1 || !plans.Any(p => p.Words.StartsWith("nobody in charge", StringComparison.Ordinal))) continue;
             _out.WriteLine($"seed {seed}\n" + string.Join("\n", plans.Where(p => p.Round >= down.Round).Select(p => $"R{p.Round} {p.Words}")));
             Assert.DoesNotContain(plans.Where(p => p.At > down.At && p.Round < down.Round + MindModel.Normal.Leaderless), p => p.Words.Contains("going round"));
+            Assert.Contains(play.Hostile.Trace.Thoughts, t => t.Round >= down.Round && t.Reason.StartsWith("digging in", StringComparison.Ordinal));
             return;
         }
 
