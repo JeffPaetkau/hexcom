@@ -33,8 +33,9 @@ public sealed partial class Battle
     private List<Soldier> _order = new();
 
     /// <param name="start">
-    /// The way in: the group of one of the site's start places, "gate", "gap", "rear" or "pad". The squad is moved there from whichever start
-    /// the roster has it at. Left out, everybody starts where the roster says.
+    /// The way in: the group of some of the site's start places, "gate", "gap", "rear" or "pad". Each of the squad takes one of them, in the
+    /// roster's order; if there are too few, all move together to the first and keep their places round it. Left out, everybody starts where
+    /// the roster says.
     /// </param>
     public Battle(Site site, IReadOnlyList<RosterEntry> roster, int seed, RuleBook? rules = null, string? start = null)
     {
@@ -109,10 +110,18 @@ public sealed partial class Battle
     private static IReadOnlyList<RosterEntry> Moved(Site site, IReadOnlyList<RosterEntry> roster, string start)
     {
         var starts = site.Places.Where(p => p.Kind == PlaceKind.Start).ToList();
-        var to = starts.FirstOrDefault(p => p.Group == start)
-            ?? throw new ArgumentException($"{site.Name} has no way in called {start}: {string.Join(", ", starts.Select(p => p.Group ?? p.Id))}.", nameof(start));
+        var places = starts.Where(p => p.Group == start).ToList();
+        if (places.Count == 0) throw new ArgumentException($"{site.Name} has no way in called {start}: {string.Join(", ", starts.Select(p => p.Group ?? p.Id).Distinct())}.", nameof(start));
         if (roster.FirstOrDefault(r => r.Side == Side.Player) is not { } first) return roster;
 
+        // Where the site has picked a spot for each of them, those are the spots: somebody has made sure they are out of sight.
+        if (places.Count >= roster.Count(r => r.Side == Side.Player))
+        {
+            var next = 0;
+            return roster.Select(r => r.Side != Side.Player ? r : r with { At = places[next].At, Facing = places[next++].FacingDegrees }).ToList();
+        }
+
+        var to = places[0];
         var from = starts.MinBy(p => p.At.DistanceTo(first.At))!;
         return roster.Select(r => r.Side != Side.Player ? r : r with
         {

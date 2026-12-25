@@ -10,11 +10,12 @@ namespace Hexcom.Rules.Tests;
 public class OpeningTests
 {
     /// <summary>A long wall with a door in it, ours beside the door on the west and a guard on the east a long way off.</summary>
-    private static Battle Behind(double guardFaces, double guardAt = 25, params RosterEntry[] more)
+    private static Battle Behind(double guardFaces, double guardAt = 25, bool indoors = false, params RosterEntry[] more)
     {
         var site = Plans.Empty(40, new Wall("l", new(5, -39), new(5, -0.7), 3), new Wall("r", new(5, 0.7), new(5, 39), 3)) with
         {
             Doors = new[] { new Door("d", new(5, -0.7), new(5, 0.7)) },
+            Buildings = indoors ? new[] { new Building("b", "Hall", new Point[] { new(-5, -9), new(12, -9), new(12, 9), new(-5, 9) }, 3) } : Array.Empty<Building>(),
         };
         return new Battle(site, new[] { Rosters.Ours(new(4, 0)), Rosters.Theirs(new(guardAt, 0), guardFaces) }.Concat(more).ToList(), 1);
     }
@@ -69,7 +70,7 @@ public class OpeningTests
     [Fact]
     public void His_own_sides_doors_do_not_trouble_him()
     {
-        var battle = Behind(90, 25, Rosters.Theirs(new(6, 0), 270, name: "Friend"));
+        var battle = Behind(90, 25, false, Rosters.Theirs(new(6, 0), 270, name: "Friend"));
         Next(battle);
         while (battle.Active!.Id != 2) Next(battle);
         battle.Commit(new DoorOrder("d"));
@@ -160,5 +161,19 @@ public class OpeningTests
         Assert.DoesNotContain(battle.Log, e => e is ShotFired);
         Assert.InRange(battle.Active!.Ap, 80, 95);
         Assert.False(battle.Plan(new FireOrder(1)).Allowed);
+    }
+
+    [Theory]
+    [InlineData(25, false)]
+    [InlineData(17, true)]
+    public void A_door_between_two_rooms_means_nothing_to_a_guard_a_long_way_off(double guardAt, bool notices)
+    {
+        var battle = Behind(90, guardAt, indoors: true);
+        battle.Commit(new DoorOrder("d"));
+        battle.Commit(new MoveOrder(battle.Field.Nearest(new(2, 8))!.Value));
+        Next(battle);
+        battle.Commit(new TurnOrder(270));
+        Assert.Equal(notices, battle.View(Side.Hostile).Field.IsOpen("d"));
+        Assert.Equal(notices ? Alertness.Wary : Alertness.Relaxed, battle.Everyone[1].Alertness);
     }
 }

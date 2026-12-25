@@ -107,6 +107,12 @@ public class AskingTests
         Assert.Equal(180, rear[0].Facing);
         Assert.True(rear[2].Hex.Point().DistanceTo(new(20, 0)) < 1);
 
+        // A spot for each, where the site has picked them.
+        var spots = new[] { new Place("pad-1", PlaceKind.Start, new Point(9, 9), 1, 10, "pad"), new Place("pad-2", PlaceKind.Start, new Point(14, 5), 1, 20, "pad") };
+        var pad = new Battle(site with { Places = site.Places.Concat(spots).ToArray() }, roster, 1, start: "pad").Everyone;
+        Assert.True(pad[0].Hex.Point().DistanceTo(new(9, 9)) < 1 && pad[1].Hex.Point().DistanceTo(new(14, 5)) < 1);
+        Assert.Equal(20, pad[1].Facing);
+
         Assert.True(new Battle(site, roster, 1).Everyone[0].Hex.Point().DistanceTo(new(-20, 0)) < 1);
         Assert.Throws<ArgumentException>(() => new Battle(site, roster, 1, start: "roof"));
     }

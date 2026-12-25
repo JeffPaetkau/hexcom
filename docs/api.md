@@ -49,7 +49,21 @@ while (battle.Phase != Phase.Over)
 `Commit` works everything out at once and logs it; the picture then plays the log at its own pace. A window can open in the middle of a
 move: `Commit` returns with the mover part of the way, the log up to that moment, and `Phase == Reaction`. If `Window.Asked` is the
 player, ask; if hostile, let its mind answer. After the last `Answer` the move goes on, perhaps to another window.
-The player is only asked when there is something to choose; every offer has a `Suggested` option and a `Hold` option.
+The player is only asked when it matters (below); every offer has a `Suggested` option and a `Hold` option.
+
+**When the player is asked.** The squad's soldiers settle most moments themselves, without a window. One opens only for
+- a shot of at least 15% (`ReactionRules.AskChance`);
+- getting down, when the mover is a danger to him: he knows of him (and getting down would hide some of him), or on the way he is going he will at
+  least suspect him;
+- a call, when this is the first opponent he has met and none of the others has an inkling of him;
+- an ambush, which closes only on a shot of 15% or more, or on the signal.
+
+Otherwise he turns to face a new contact by himself if his bank allows (not off an arc he holds, nor with his back to somebody else in view; it shows
+in the log as `Reacted` and `Turned`) and otherwise does nothing. He never fires unasked. A shot let go is not offered again in the same enemy turn
+unless it gets 15 points better. Hostile minds are asked everything.
+
+**The way in.** `new Battle(site, roster, seed, start: "rear")` puts the squad at the start places of that `Place.Group` ("gate", "gap", "rear", "pad"):
+one each, in the roster's order, or all together round the first if there are fewer places than soldiers. Left out, the roster decides. A way the site does not have throws. `MatchRunner.Play` takes it too.
 `Commit` of a refused order does nothing and returns the refusal.
 
 ## A move is points and ticks
@@ -95,7 +109,7 @@ A mind should decide from `ContactsOf(me)`, and declare what it is doing with `D
 
 ## Quickness
 
-About 5 µs for a new sight line, remembered until a door moves or a pane breaks; about 2 ms for a turn's reach; a hover (`Plan` of a move and
+About 5 Âµs for a new sight line, remembered until a door moves or a pane breaks; about 2 ms for a turn's reach; a hover (`Plan` of a move and
 `Report`) well under a millisecond. One caller at a time: reading a view fills caches. There is no static state, so battles may run side by side.
 
 ## The audit
@@ -118,6 +132,10 @@ side by side.
   marker, even with a line. A soldier may also turn and fire at somebody behind him whom he was sure of within the last round (the plan warns); if the man has gone he pays only for the turn.
 - A shot or a blast within 35 m tells who hears it roughly where (60, blur 0.12 a metre) and makes him alert. Further off it is only shooting, that
   way: 35, blur 0.3 a metre, and wary. Friends of the shooter are roused the same way.
+- Told news is as old as it was with the teller (`Contact.RoundsOld`). A soldier reports by himself only what he saw this round or last, and not when
+  he has just gone on overwatch or into ambush: then it waits for his next turn. `OrderPlan.BankAfter` counts the report.
+- What a witness is thought to know rests on the last reading of his mind: somebody last seen in a fight counts as searching at least, not unaware.
+- Whether a door between two rooms stands open is noticed within 15 m, any other door or window within 60.
 - Told and heard certainty stop at 70 and 60: nobody is startled by, or can shoot at, what he was only told.
 - A surprise happens once, when a contact first passes 75, and again only after it has faded below 50.
 - Overwatch answers a move, a shot or anything else done in the arc by somebody in view; the option waits for the best moment on the way left.
