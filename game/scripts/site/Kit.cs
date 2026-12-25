@@ -423,6 +423,9 @@ internal static class Marks
     public static readonly Rect2 Entry = Cell(0, 5, 1, 0.5f), Ears = Cell(0, 5.5f, 1, 0.5f), NoStep = Cell(1, 5, 1, 0.5f), Volts = Cell(1, 5.5f, 1, 0.5f);
     public static readonly Rect2 Runs = Cell(0, 6, 2, 2), Oil = Cell(2, 6, 2, 2), Scorch = Cell(4, 6, 2, 2), Cracks = Cell(6, 6, 2, 2);
 
+    /// <summary>Plain yellow road paint, from the middle of one hazard stripe.</summary>
+    public static readonly Rect2 Line = new(0.0268f, 0.5156f, 0.004f, 0.004f);
+
     public static Rect2 Number(int n) => Cell(((n - 1) % 6 + 6) % 6, 3);
     public static Rect2 Screen(int n) => Cell(2 + (n % 4 + 4) % 4, 5);
 
