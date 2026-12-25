@@ -101,7 +101,7 @@ About 5 µs for a new sight line, remembered until a door moves or a pane breaks;
 ## The audit
 
 `StressTests` plays random battles and checks after every order that nothing impossible happened and nobody knows what he could not (`Audit.cs`).
-Three run with the suite; `HEXCOM_STRESS=1-50 dotnet test rules/Hexcom.Rules.Tests --filter StressTests` runs those seeds, and several such ranges can go
+Two run with the suite; `HEXCOM_STRESS=1-50 dotnet test rules/Hexcom.Rules.Tests --filter StressTests` runs those seeds (and, without the filter, the long versions of the other slow tests), and several such ranges can go
 side by side.
 
 ## Choices
