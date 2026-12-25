@@ -64,17 +64,18 @@ public static class OutpostRoster
             };
         }
 
-        yield return At("post-gate", "Vasik", Role.Sentry, Armoury.GuardRifle, Guard with { Aim = 0 });
-        yield return At("post-tower", "Drum", Role.Watchman, Armoury.GuardBeam, Guard with { Perception = 12, Aim = 1 });
-        yield return At("post-pad", "Sorel", Role.Sentry, Armoury.GuardBeam, Guard with { Aim = 0 });
-        // The back door, which is the one that a squad coming quietly makes for.
-        yield return At("post-door", "Jansa", Role.Sentry, Armoury.GuardRifle, Guard with { Perception = 13, Aim = 5, HitPoints = 25 }) with
-            { At = new Point(-7, -22.5), Facing = 330, Assignment = new Assignment() };
-        yield return At("post-core", "Hale", Role.Sentry, Armoury.GuardRifle, Guard with { Perception = 14, Aim = 4, HitPoints = 26 });
-        yield return At("post-officer", "Lt. Brandt", Role.Officer, Armoury.Sidearm, Guard with { Initiative = 12, Perception = 13, Aim = 5, HitPoints = 24 });
+        yield return At("post-gate", "Vasik", Role.Sentry, Armoury.GuardRifle, Guard with { Aim = 0, HitPoints = 20 });
+        yield return At("post-tower", "Drum", Role.Watchman, Armoury.GuardBeam, Guard with { Perception = 12, Aim = 1, HitPoints = 20 });
+        yield return At("post-pad", "Sorel", Role.Sentry, Armoury.GuardBeam, Guard with { Aim = 5 });
+        // The back door, which is the one that a squad coming quietly makes for. Round the corner from the rocks behind the wall, so that whoever
+        // starts there is not looked at before he has done anything.
+        yield return At("post-door", "Jansa", Role.Sentry, Armoury.GuardRifle, Guard with { Perception = 13, Aim = 9, HitPoints = 26 }) with
+            { At = new Point(1.5, -21.5), Facing = 20, Assignment = new Assignment() };
+        yield return At("post-core", "Hale", Role.Sentry, Armoury.GuardRifle, Guard with { Perception = 14, Aim = 9, HitPoints = 28 });
+        yield return At("post-officer", "Lt. Brandt", Role.Officer, Armoury.Sidearm, Guard with { Initiative = 12, Perception = 13, Aim = 8, HitPoints = 26 });
         yield return At(beat, "Ilic", Role.Patrolman, Armoury.GuardRifle, Guard with { Perception = 13 }, route: "round", team: "patrol");
         yield return At(beat, "Marek", Role.Patrolman, Armoury.GuardBeam, Guard with { Perception = 13 }, route: "round", team: "patrol", dx: 1.6);
-        yield return At("rest-table-a", "Tomas", Role.Trooper, Armoury.GuardRifle, Guard with { Aim = 2, HitPoints = 25 }, "off-duty", grenades: 1);
+        yield return At("rest-table-a", "Tomas", Role.Trooper, Armoury.GuardRifle, Guard with { Perception = 13, Aim = 9, HitPoints = 27 }, "off-duty", grenades: 1);
         yield return At("rest-table-b", "Brok", Role.Trooper, Heavy, Guard with { Initiative = 8, HitPoints = 29, Costs = new CostProfile { Movement = 1.2 } }, "off-duty");
     }
 
@@ -84,7 +85,7 @@ public static class OutpostRoster
         RosterEntry One(string name, Firearm weapon, double dx, double dz, int hp, int grenades = 0) => new()
         {
             Name = name, Side = Side.Hostile, Role = Role.Trooper, Weapon = weapon, At = new Point(p.At.X + dx, p.At.Z + dz), Facing = p.FacingDegrees,
-            Stats = Guard with { Aim = 4, HitPoints = hp }, Alertness = Alertness.Alert, Grenades = grenades, Relief = true, Assignment = new Assignment(Team: "relief"),
+            Stats = Guard with { Aim = 1, HitPoints = hp }, Alertness = Alertness.Alert, Grenades = grenades, Relief = true, Assignment = new Assignment(Team: "relief"),
         };
         yield return One("Sgt. Kovar", Armoury.GuardRifle, 0, 0, 26, 1);
         yield return One("Pell", Armoury.GuardBeam, 1.6, 1, 24);

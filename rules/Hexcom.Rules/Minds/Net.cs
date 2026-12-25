@@ -66,6 +66,9 @@ internal sealed partial class Net
 
     public Hex? Core { get; set; }
 
+    /// <summary>Whether a post is with the core: near it and under the same roof, not on the other side of the wall.</summary>
+    public bool AtCore(Hex post) => Core is { } core && _lay.Metres(post, core) < 6 && _lay.Field.BuildingAt(post) == _lay.Field.BuildingAt(core);
+
     public IReadOnlyList<(string Id, Hex Hex)> Panels { get; set; } = Array.Empty<(string, Hex)>();
 
     public Func<int, Hex> HomeOf { get; set; } = _ => default;
@@ -270,7 +273,7 @@ internal sealed partial class Net
         // Somebody always stays with the core; if the one who should be there is gone, the nearest who knows it takes his place.
         if (Core is { } core)
         {
-            bool Keeper(Soldier s) => _lay.Metres(HomeOf(s.Id), core) < 6 && DutyOf(s.Id) is not Role.Officer;
+            bool Keeper(Soldier s) => AtCore(HomeOf(s.Id)) && DutyOf(s.Id) is not Role.Officer;
             var keepers = view.Own.Where(Keeper).ToList();
             var keeper = keepers.FirstOrDefault(s => s.InPlay);
             keeper ??= people.Where(s => DutyOf(s.Id) is not Role.Watchman && keepers.All(k => KnowsDown(s.Id, k.Id))).OrderBy(s => _lay.Walk(s.Hex, core) ?? 999).FirstOrDefault(s => (_lay.Walk(s.Hex, core) ?? 999) < 45);
@@ -307,7 +310,7 @@ internal sealed partial class Net
             var gone = KnowsCoreGone(s.Id);
             var own = _known[s.Id];
             // An empty stand needs no guarding: he goes after them with the rest.
-            if (gone && Core is { } stand && DutyOf(s.Id) == Role.Sentry && _lay.Metres(home, stand) < 6) continue;
+            if (gone && DutyOf(s.Id) == Role.Sentry && AtCore(home)) continue;
             var near = Nearest(own, home);
             if (DutyOf(s.Id) == Role.Officer)
             {
