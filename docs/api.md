@@ -98,6 +98,12 @@ A mind should decide from `ContactsOf(me)`, and declare what it is doing with `D
 About 5 µs for a new sight line, remembered until a door moves or a pane breaks; about 2 ms for a turn's reach; a hover (`Plan` of a move and
 `Report`) well under a millisecond. One caller at a time: reading a view fills caches. There is no static state, so battles may run side by side.
 
+## The audit
+
+`StressTests` plays random battles and checks after every order that nothing impossible happened and nobody knows what he could not (`Audit.cs`).
+Three run with the suite; `HEXCOM_STRESS=1-50 dotnet test rules/Hexcom.Rules.Tests --filter StressTests` runs those seeds, and several such ranges can go
+side by side.
+
 ## Choices
 
 - Facing is any compass bearing. Turning costs by the angle, 4 a sixth of a turn. A shot includes turning to it.
