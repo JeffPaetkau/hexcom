@@ -113,10 +113,12 @@ public sealed partial class Battle
         if (steps.Count == 0)
             return No(move, Standing(move.To) is { } there && (there.Side == s.Side || InViewOf(s.Side, there)) ? "Somebody is there" : "Cannot get there this turn");
 
-        var stance = StanceCost(s, move.Gait);
-        return Priced(s, move, steps[^1].Tick, WitnessesOf(s, steps, move.Gait)) with
+        var (stance, stanceAfter) = (StanceCost(s, move.Gait), StanceOf(move.Gait));
+        var spotted = new List<Spotted>();
+        return Priced(s, move, steps[^1].Tick, WitnessesOf(s, steps, move.Gait, spotted)) with
         {
-            Move = new MovePlan(move.Gait, steps, stance, ShotsAfter(s, steps, StanceOf(move.Gait))),
+            CouldFire = FiredAtBy(s, steps, stanceAfter, spotted),
+            Move = new MovePlan(move.Gait, steps, stance, ShotsAfter(s, steps, stanceAfter)),
         };
     }
 
@@ -232,9 +234,9 @@ public sealed partial class Battle
 
     /// <summary>
     /// Known opponents who would see or hear somebody going along a way, judged from what is known of them: where they are thought to be,
-    /// which way they were facing, and how awake they looked.
+    /// which way they were facing, and how awake they looked. Those who would be sure of him are also put down in <paramref name="spotted"/>.
     /// </summary>
-    private IReadOnlyList<Witness> WitnessesOf(Soldier s, IReadOnlyList<PathStep> steps, Gait gait)
+    private IReadOnlyList<Witness> WitnessesOf(Soldier s, IReadOnlyList<PathStep> steps, Gait gait, List<Spotted> spotted)
     {
         var witnesses = new List<Witness>();
         var stance = StanceOf(gait);
@@ -244,6 +246,7 @@ public sealed partial class Battle
             var (before, awake) = Guess(contact, s);
             double sure = before, asFacing = before, heard = before;
             var dazzled = false;
+            int? sureAt = null;
             var reach = (gait == Gait.Walk ? Rules.Noise.Walk : Rules.Noise.CrouchedWalk) * s.Stats.Loudness * Rules.Noise.WaryEars;
             for (var i = 1; i < steps.Count; i++)
             {
@@ -263,11 +266,13 @@ public sealed partial class Battle
                 var (facing, may) = AttentionOf(contact, hex);
                 sure = Adds(sure, may);
                 asFacing = Adds(asFacing, facing);
+                if (sure >= n.Alerted) sureAt ??= i;
 
                 double Adds(double so, double attention)
                     => awake == Alertness.Relaxed && before < n.Suspicious ? Believed(so, full * attention, metres, attention) : so + full * attention;
             }
 
+            if (sureAt is { } at) spotted.Add(new Spotted(contact, awake, at, IfLooking: asFacing < n.Alerted));
             Rung was = n.RungOf(before), sees = n.RungOf(Math.Min(sure, n.Ceiling)), hears = n.RungOf(heard);
             if (sees > was || hears > was)
                 witnesses.Add(new Witness(contact.Subject, sees > was, hears > was, was, sees > hears ? sees : hears, contact.Rung == Rung.Unaware, dazzled, sees > was && n.RungOf(asFacing) <= was));
@@ -298,6 +303,9 @@ public sealed partial class Battle
         // A fight nobody has kept up will have cooled by now.
         var awake = mind.Alertness ?? Alertness.Wary;
         if (awake == Alertness.Combat && since > Rules.Noticing.CombatCools) awake = Alertness.Alert;
+
+        // The squad hears the siren as well as they do: nobody sleeps through that.
+        if (of.Side == Side.Player && awake < Alertness.Alert && _alarmRound is { } siren && Round - siren <= Rules.Noticing.AlertCools) awake = Alertness.Alert;
 
         // A man in a fight, or just out of one, knows there are more of them than the one he is after.
         var certainty = awake switch { Alertness.Combat => Rules.Noticing.Searching, Alertness.Alert => Rules.Noticing.Suspicious, _ => 0 };

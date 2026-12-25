@@ -34,6 +34,12 @@ public sealed record OrderPlan(
     /// likeliest first. Those who would only now notice him are the <see cref="Witnesses"/>.
     /// </summary>
     public IReadOnlyList<Threat> Threats { get; init; } = System.Array.Empty<Threat>();
+
+    /// <summary>
+    /// For a move: those known to be alert or fighting, and not known to be after him already, who would make him out on the way and could then fire.
+    /// Their <see cref="Threat.OnTheWay"/> counts from the step at which they would. Could: whether they are waiting to is not known.
+    /// </summary>
+    public IReadOnlyList<Threat> CouldFire { get; init; } = System.Array.Empty<Threat>();
 }
 
 /// <summary>A known opponent who would notice something, by the planner's lights.</summary>
@@ -66,7 +72,11 @@ public sealed record ShotAfter(int Enemy, FireMode Mode, double Chance, double D
 /// <param name="OnTheWay">The most it would have before that: at any step of a move, or as he stands before he ducks or gets up.</param>
 /// <param name="StoppedBy">Why the chance is nothing, or less than it looks, where the order leaves him.</param>
 /// <param name="InView">Seen at this moment. If not, this is from where he was last known to be.</param>
-public sealed record Threat(int Enemy, double Chance, double OnTheWay, Stopper StoppedBy, bool InView, int RoundsOld);
+public sealed record Threat(int Enemy, double Chance, double OnTheWay, Stopper StoppedBy, bool InView, int RoundsOld)
+{
+    /// <summary>He was last seen looking another way, a round ago or more: it is so only if he has turned since.</summary>
+    public bool IfLooking { get; init; }
+}
 
 /// <summary>How a shot stands before it is fired.</summary>
 /// <param name="Chance">That the first round hits, or the first that is not spent on the glass.</param>

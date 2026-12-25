@@ -248,6 +248,32 @@ public sealed class ForecastTests
     }
 
     [Fact]
+    public void A_dash_across_the_open_past_an_alert_man_warns_of_the_shot_and_not_only_of_being_noticed()
+    {
+        // He is behind the first wall, seen by a mate; the way to the second is in the open before him.
+        var walls = new[] { new Wall("a", new(8, -3), new(8, 3), 3), new Wall("b", new(8, 14), new(8, 20), 3) };
+        var battle = new Battle(Plans.Empty(60, walls), new[]
+        {
+            Rosters.Ours(new(5, 0), 90, initiative: 20), Rosters.Ours(new(5, -25), 90, alertness: Alertness.Combat, name: "Mate", initiative: 30),
+            Rosters.Theirs(new(35, 5), 270, alertness: Alertness.Alert, initiative: 1),
+        }, 1);
+        CombatTests.Until(battle, 0);
+        Assert.True(battle.View(Side.Player).ContactOn(2) is { InView: true, Mind.Alertness: >= Alertness.Alert });
+
+        var across = battle.Plan(new MoveOrder(At(battle, 5, 16), Gait.Walk));
+        Assert.True(across.Allowed, across.Refusal);
+        var shot = Assert.Single(across.CouldFire);
+        Assert.Equal((2, false, 0.0), (shot.Enemy, shot.IfLooking, shot.Chance));
+        Assert.True(shot.OnTheWay > 0.2, $"{shot}");
+        Assert.DoesNotContain(across.Threats, t => t.Enemy == 2);
+
+        // A step behind the wall is safe, and so is the same way past somebody who is half asleep.
+        Assert.Empty(battle.Plan(new MoveOrder(At(battle, 5, 1), Gait.Walk)).CouldFire);
+        var dull = Seen(25, Alertness.Relaxed);
+        Assert.Empty(dull.Plan(new MoveOrder(At(dull, 0, 6), Gait.Walk)).CouldFire);
+    }
+
+    [Fact]
     public void The_forecast_of_a_move_is_quick_enough_to_follow_the_pointer()
     {
         var battle = new Battle(Rosters.Station, Rosters.Outpost(Rosters.Station), 3);

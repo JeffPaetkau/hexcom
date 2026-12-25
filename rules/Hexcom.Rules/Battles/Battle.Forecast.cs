@@ -127,6 +127,29 @@ public sealed partial class Battle
         return threats is null ? Array.Empty<Threat>() : threats.OrderByDescending(t => Math.Max(t.Chance, t.OnTheWay)).ThenBy(t => t.Enemy).ToList();
     }
 
+    /// <summary>A known opponent who would be sure of somebody by a step of his way, and how awake he is taken to be.</summary>
+    private readonly record struct Spotted(Contact By, Alertness Awake, int AtStep, bool IfLooking);
+
+    /// <summary>
+    /// Of those who would make him out on his way, the ones who are up and looking and would then have a shot at him before he is through. Whether any
+    /// of them has settled down to wait for just that, nobody on this side can know, and so it is not said.
+    /// </summary>
+    private IReadOnlyList<Threat> FiredAtBy(Soldier s, IReadOnlyList<PathStep> steps, Stance stance, List<Spotted> spotted)
+    {
+        var threats = new List<Threat>();
+        foreach (var (by, awake, first, ifLooking) in spotted)
+        {
+            if (awake < Alertness.Alert || CertainOf(by, s)) continue;
+
+            var onTheWay = 0.0;
+            for (var i = first; i < steps.Count; i++) onTheWay = Math.Max(onTheWay, HisShot(by, steps[i].Hex, stance, moving: true).Chance);
+            var (there, stopper, _) = HisShot(by, steps[^1].Hex, stance, moving: false);
+            if (onTheWay > 0) threats.Add(new Threat(by.Subject, there, onTheWay, stopper, by.InView, by.RoundsOld) { IfLooking = ifLooking });
+        }
+
+        return threats.OrderByDescending(t => t.OnTheWay).ThenBy(t => t.Enemy).ToList();
+    }
+
     /// <summary>How likely an opponent is to be about where he was last known to be, as far as a grenade is concerned.</summary>
     private double StillThere(Contact contact)
     {
