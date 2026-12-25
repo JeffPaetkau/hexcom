@@ -49,6 +49,12 @@ public sealed record MindModel
     /// <summary>Rounds he looks at a thing before he either goes over or forgets it.</summary>
     public int LookRounds { get; init; } = 2;
 
+    /// <summary>Somebody this near is shot at if there is any shot at all.</summary>
+    public double ArmsLength { get; init; } = 6;
+
+    /// <summary>How many of them go to watch the way the others came in, once the siren has gone and it is known.</summary>
+    public int BackDoor { get; init; } = 1;
+
     /// <summary>Shooting nearer than this, wall or no wall, is happening to him.</summary>
     public double NextDoor { get; init; } = 11;
 

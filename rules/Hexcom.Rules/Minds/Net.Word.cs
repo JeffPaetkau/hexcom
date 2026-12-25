@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Hexcom.Rules.Battles;
 using Hexcom.Rules.Grounds;
+using Hexcom.Rules.Sites;
 
 namespace Hexcom.Rules.Minds;
 
@@ -36,6 +37,91 @@ internal sealed partial class Net
     {
         _coreOnAir |= onAir;
         foreach (var id in knowers) _dirty |= _coreGone.Add(id);
+    }
+
+    // ---- where they came from ----
+
+    private readonly Dictionary<int, Hex> _cameBy = new();
+    private readonly Dictionary<int, (Hex Spot, Place Out)> _watchers = new();
+
+    /// <summary>
+    /// The first he ever saw or was told of them, or a door that he did not leave open: that side is the side they came from, as far as he
+    /// can tell, and most likely the way they mean to go home.
+    /// </summary>
+    public void FirstSign(int soldier, Hex place) => _dirty |= _cameBy.TryAdd(soldier, place);
+
+    /// <summary>
+    /// Whoever thinks of the back door: the nearest of those with nobody in their sights who has an idea where they came from. He goes to a
+    /// place on their way home, well short of the way out itself, with something to get behind. He may be wrong about which way that is.
+    /// </summary>
+    private void WatchTheWayOut(SideView view, IEnumerable<Soldier> men, Action<Soldier, Errand> give)
+    {
+        var free = men.Where(m => _cameBy.ContainsKey(m.Id) && !_hot.Contains(m.Id)).ToList();
+        foreach (var gone in _watchers.Keys.Where(id => free.All(m => m.Id != id)).ToList()) _watchers.Remove(gone);
+        foreach (var m in free.Where(m => _watchers.ContainsKey(m.Id)).ToList())
+        {
+            Send(m, _watchers[m.Id]);
+            free.Remove(m);
+        }
+
+        while (_watchers.Count < _model.BackDoor && free.Count > 0)
+        {
+            var (man, post) = free.Select(m => (Man: m, Post: WayHome(m))).Where(x => x.Post is not null).OrderBy(x => _lay.Flood(x.Man.Hex)[x.Post!.Value.Spot]).FirstOrDefault();
+            if (post is not { } where) return;
+            _watchers[man.Id] = where;
+            Send(man, where);
+            free.Remove(man);
+        }
+
+        void Send(Soldier m, (Hex Spot, Place Out) post)
+            => give(m, new Errand(Job.CutOff, post.Spot, Nearest(_known[m.Id], post.Spot) ?? Core, null, $"watching the way they came, {_marks.Of(post.Spot)}"));
+    }
+
+    private (Hex Spot, Place Out)? WayHome(Soldier man)
+    {
+        if (WaysOut.Count == 0) return null;
+        var from = _cameBy[man.Id];
+        var way = WaysOut.OrderBy(w => w.ToOut[from]).First();
+        if (way.Spots.Count == 0) return null;
+        // One look at the ground from where he is does for all of them; the other way about would be one for each.
+        var walk = _lay.Flood(man.Hex);
+        var spot = way.Spots.OrderBy(h => walk[h] / 5 * 0.3 + Math.Abs(_lay.Metres(h, way.Narrow) - 9)).First();
+        return (spot, way.Out);
+    }
+
+    private sealed record Leaving(Place Out, Lay.Distances ToOut, Hex Narrow, IReadOnlyList<Hex> Spots);
+
+    private List<Leaving>? _waysOut;
+
+    /// <summary>
+    /// What everybody who works here knows about each way out: where on the way to it from the core the fence leaves least room, and what there
+    /// is to lie behind with a view of that. Worked out once, because it means looking at the whole place.
+    /// </summary>
+    private List<Leaving> WaysOut => _waysOut ??= FindWaysOut();
+
+    public void LearnWaysOut() => _ = WaysOut;
+
+    private List<Leaving> FindWaysOut()
+    {
+        var ways = new List<Leaving>();
+        if (Core is not { } core) return ways;
+        var fences = _lay.Field.Site.Walls.Where(w => w.Building is null && (w.Id.StartsWith("fence", StringComparison.Ordinal) || w.Id.StartsWith("wall", StringComparison.Ordinal))).ToList();
+        var toCore = _lay.Flood(core);
+        foreach (var place in _lay.Field.Site.Places.Where(p => p.Kind == PlaceKind.Exit))
+        {
+            if (_lay.Near(place.At) is not { } at || !toCore.Reaches(at)) continue;
+            var toOut = _lay.Flood(at);
+            var length = toOut[core];
+            var line = Lay.Around(core, (int)_lay.Metres(core, at) + 8).Where(h => toCore.Reaches(h) && toCore[h] + toOut[h] <= length + 12 && _lay.Field.CanStand(h)).ToList();
+            if (line.Count == 0) continue;
+            // Not at the very door of the core and not out at the end, where he would be by himself.
+            var middle = line.Where(h => toCore[h] > length * 0.25 && toCore[h] < length * 0.8).DefaultIfEmpty(line[0]).ToList();
+            var narrow = middle.OrderBy(h => fences.Count == 0 ? 0 : Math.Min(6, Math.Round(fences.Min(w => Lay.Away(w.A, w.B, h.Point()))))).ThenBy(h => Math.Abs(toCore[h] - length * 0.5)).First();
+            var spots = Lay.Around(narrow, 13).Where(h => _lay.Field.CanStand(h) && _lay.HasCover(h) && toCore.Reaches(h) && _lay.Metres(h, narrow) > 5 && _lay.Exposure(h, Stance.Standing, narrow, Stance.Standing) > 0.4).ToList();
+            ways.Add(new Leaving(place, toOut, narrow, spots));
+        }
+
+        return ways;
     }
 
     // ---- shooting ----
