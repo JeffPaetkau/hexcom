@@ -15,7 +15,7 @@ public class CombatTests
     public CombatTests(ITestOutputHelper output) => _out = output;
 
     /// <summary>Let everybody end his turn, holding every reaction, until it is somebody's turn again.</summary>
-    private static void Until(Battle battle, int soldier)
+    internal static void Until(Battle battle, int soldier)
     {
         do
         {

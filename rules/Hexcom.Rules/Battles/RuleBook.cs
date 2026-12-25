@@ -285,6 +285,9 @@ public sealed record ShootingRules
     /// <summary>Added up close, falling to nothing at the weapon's best distance.</summary>
     public double CloseBonus { get; init; } = 0.2;
 
+    /// <summary>How many shots from its end a move's forecast names.</summary>
+    public int ShotsForecast { get; init; } = 3;
+
     public double CrouchedShooter { get; init; } = 1.05;
 
     /// <summary>Off the chance of each round of a burst after the first, and again for each after that: the muzzle climbs.</summary>

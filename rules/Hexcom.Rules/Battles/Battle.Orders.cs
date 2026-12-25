@@ -16,8 +16,7 @@ public sealed partial class Battle
 
     // ---- planning ----
 
-    /// <summary>What an order to the active soldier would come to. Changes nothing.</summary>
-    public OrderPlan Plan(Order order)
+    private OrderPlan Planned(Order order)
     {
         if (Phase == Phase.Over) return No(order, "The mission is over");
         if (Phase == Phase.Reaction) return No(order, "Waiting for a reaction");
@@ -115,7 +114,10 @@ public sealed partial class Battle
             return No(move, Standing(move.To) is { } there && (there.Side == s.Side || InViewOf(s.Side, there)) ? "Somebody is there" : "Cannot get there this turn");
 
         var stance = StanceCost(s, move.Gait);
-        return Priced(s, move, steps[^1].Tick, WitnessesOf(s, steps, move.Gait)) with { Move = new MovePlan(move.Gait, steps, stance) };
+        return Priced(s, move, steps[^1].Tick, WitnessesOf(s, steps, move.Gait)) with
+        {
+            Move = new MovePlan(move.Gait, steps, stance, ShotsFrom(s, move.To, StanceOf(move.Gait), steps[^1].Facing, s.Ap - steps[^1].Tick)),
+        };
     }
 
     private int StanceCost(Soldier s, Gait gait) => StanceOf(gait) == s.Stance ? 0 : s.Stats.Costs.Turn(Rules.Prices.Stance);
@@ -158,7 +160,7 @@ public sealed partial class Battle
                      && Attention(s, track.Place) <= Rules.Noticing.RearShare;
         if (!track.InView && !behind) return plan with { Refusal = "He cannot see him" };
         if (shot.Range > s.Weapon.Range) return plan with { Refusal = "Out of range" };
-        if (shot.Exposure <= 0) return plan with { Refusal = "Something is in the way" };
+        if (shot.Exposure <= 0) return plan with { Refusal = shot.StoppedBy == Stopper.EnergyFence ? "The energy fence stops it" : "Something is in the way" };
         if (WeaponRefusal(s, mode) is { } why) return plan with { Refusal = why };
 
         return plan with

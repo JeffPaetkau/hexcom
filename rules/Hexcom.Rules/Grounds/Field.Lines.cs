@@ -43,6 +43,21 @@ public readonly record struct Look(float Eyes, float Rounds, float Beams, bool G
     public static readonly Look All = new(1, 1, 1, false);
 
     public double For(WeaponFamily family) => family == WeaponFamily.Kinetic ? Rounds : Beams;
+
+    /// <summary>Why somebody who can be seen cannot be hit, or not at once.</summary>
+    public Stopper StoppedBy(WeaponFamily family) => Eyes > 0.02 && For(family) < 0.02 ? Stopper.EnergyFence : Glass ? Stopper.Glass : Stopper.None;
+}
+
+/// <summary>What one can see through and not shoot through.</summary>
+public enum Stopper
+{
+    None,
+
+    /// <summary>It stops everything, until the power is cut.</summary>
+    EnergyFence,
+
+    /// <summary>It stops the first round, which breaks it.</summary>
+    Glass,
 }
 
 /// <summary>What a straight line through the field runs into first.</summary>

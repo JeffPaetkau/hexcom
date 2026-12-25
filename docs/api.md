@@ -108,7 +108,12 @@ Draw a figure when `Rung >= Alerted && InView` (solid if the active soldier's ow
 view, and a "movement" or "sound" marker below that, `Blur` metres wide. `Contact.Mind` is null where he cannot be read.
 
 `Report(hex, stance)` gives a line to every known opponent (for hover sight lines) and the danger of standing there.
-`Plan(...).Witnesses` says which known opponents would see or hear the order.
+`Plan(...).Witnesses` says which known opponents would see or hear the order. `Plan(...).Threats`, on every order, says who already knows of him, as
+far as can be told, and could shoot him while he does it or where it leaves him, with about the chance of a standard shot. A door the order itself
+opens, or smoke it throws, is not reckoned with there.
+`Plan(a move).Move.Shots` has the best three shots he would have from its end, with the points left. `StoppedBy` on a shot, a threat and an exposure
+says why somebody can be seen and not hit: the energy fence stops everything, a pane only the first round. Shots and threats at somebody out of view
+suppose him still where he was last known to be: show `RoundsOld`.
 A mind should decide from `ContactsOf(me)`, and declare what it is doing with `DeclareOrder` (free).
 
 ## Quickness

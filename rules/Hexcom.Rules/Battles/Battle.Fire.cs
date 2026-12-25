@@ -28,7 +28,7 @@ public sealed partial class Battle
         var left = Math.Max(1, target.Stats.HitPoints - _damageSeen[target.Id]);
         var chances = Enumerable.Range(look.Glass ? 1 : 0, Math.Max(0, rounds)).Select(round => Settled(chance, shooter, round)).ToArray();
         return new ShotPlan(shooter.Id, target.Id, mode, metres, exposure, chances.Length > 0 ? chances[0] : Settled(chance, shooter, 0), chances.Sum() * weapon.Damage,
-            Downs(weapon, left, chances), look.Glass, chances);
+            Downs(weapon, left, chances), look.Glass, chances, look.StoppedBy(weapon.Family));
     }
 
     /// <summary>How many times each has fired, or thrown something that hurts, since the turn began, his own or anybody's.</summary>
@@ -216,6 +216,7 @@ public sealed partial class Battle
         }
 
         _fired[shooter.Id] = _fired.GetValueOrDefault(shooter.Id) + 1;
+        _firedAt[(shooter.Id, target.Id)] = Round;
         GiveAway(shooter, target, weapon);
     }
 
