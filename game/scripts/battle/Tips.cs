@@ -11,7 +11,7 @@ public sealed class Tips
 {
     private static readonly Dictionary<string, (string Title, string Text)> Words = new()
     {
-        ["move"] = ("Click the ground to walk", "He goes at once. Inside the inner line he still banks points for reactions afterwards. Hold the right button to turn him."),
+        ["move"] = ("Click the ground to walk", "He goes at once. Inside the inner line he still banks points for reactions afterwards. A right click turns him."),
         ["end"] = ("Points you keep are not lost", "Most of what is left at the end of a turn is banked, and pays for reactions while others move."),
         ["guard"] = ("He does not know yet", "The mark over his head shows what he makes of you. Out of his sight, behind him and crouched, you can get close."),
         ["noticed"] = ("Somebody is on to you", "He tells the others by shout or radio. Stop him first, or be somewhere else when they come looking."),

@@ -56,5 +56,5 @@ bash run.sh 75 --scenario firefight --auto --size 4k --measure       # frame tim
 bash run.sh 60 --scenario shot --seed 3 --hand-test                  # made-up mouse and keys through a turn
 ```
 
-Moments for `--scenario`: `start contact shot aiming overwatch grenade reaction firefight indoors core debrief`. More flags: `--at-round N`,
-`--skip-briefing`, `--speed N`, `--rounds N`, `--size 1080|4k`, `--hover x,z`, `--focus x,z`, `--yaw`, `--pitch`, `--zoom`.
+Moments for `--scenario`: `start contact shot aiming overwatch grenade reaction firefight inside indoors core debrief`. More flags: `--at-round N`,
+`--skip-briefing`, `--difficulty easy|normal|hard`, `--reach a|b|c` (how the walking range is drawn), `--speed N`, `--rounds N`, `--size 1080|4k`, `--hover x,z`, `--focus x,z`, `--yaw`, `--pitch`, `--zoom`.

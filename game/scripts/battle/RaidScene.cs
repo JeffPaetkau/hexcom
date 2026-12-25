@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Godot;
 using Hexcom.Game.Fx;
 using Hexcom.Game.Interface;
@@ -55,7 +56,7 @@ public partial class RaidScene : Node3D
     private ulong _askedAt;
     private int _reframe;
 
-    public override void _Ready()
+    public override async void _Ready()
     {
         _asked = new CommandLine();
         _settings = _asked.Unattended ? new Settings { Kept = false } : Settings.Load();
@@ -72,6 +73,37 @@ public partial class RaidScene : Node3D
         MakeBattle();
         GD.Print($"seed {_seed}");
 
+        _hud = new BattleHud();
+        AddChild(_hud);
+        _hud.BriefingAccepted += Start;
+        _hud.QuitPressed += Quit;
+        _hud.Paused += open => _menu = open;
+        _hud.Options = _settings.Pages();
+        _hud.OptionChanged += (id, value) =>
+        {
+            if (!_settings.Change(id, value)) return;
+            if (id == "windowed") Resize();
+            if (id == "difficulty" && !_started) _referee.Ready(Opponent());
+            if (_built) ApplySettings();
+            _settings.Save();
+        };
+        var briefed = _asked.Scenario is null && !_asked.SkipBriefing && !_asked.Auto;
+        if (briefed) _hud.OpenBriefing(Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty));
+
+        // The outpost takes seconds to put together, so that is done out of the tree on another thread while the briefing is read.
+        var began = Time.GetTicksMsec();
+        if (!_asked.Headless) for (var i = 0; i < 2; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        var plan = _plan;
+        var site = await Task.Run(() => new SiteView(plan));
+        if (!IsInstanceValid(this) || !IsInsideTree())
+        {
+            site.Free();
+            return;
+        }
+        _site = site;
+        GD.Print($"outpost built in {Time.GetTicksMsec() - began} ms");
+        while (_referee.Busy) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
         Build();
         _stage.Set(_referee.Look());
         _cast.Settle(true);
@@ -83,8 +115,8 @@ public partial class RaidScene : Node3D
             Warm();
         }
 
-        if (_asked.Scenario is null && !_asked.SkipBriefing && !_asked.Auto) _hud.OpenBriefing(Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty));
-        else Start();
+        _built = true;
+        if (!briefed || _wanted) Start();
         if (_asked is { Shot: not null, Scenario: null, Auto: false }) _pictures.Ready();
         if (_asked.Trials) AddChild(new Trials(_site, new Trials.Marks_(on => _marks.Visible = on), _cast, _hud, GetViewport()));
         if (_asked.HandTest) AddChild(new HandTest(_referee, _stage, _intent, _cast, _camera, _hud, _pictures, _asked.Shots));
@@ -142,9 +174,7 @@ public partial class RaidScene : Node3D
     private void Build()
     {
         var field = _referee.View.Field;
-        _site = new SiteView(_plan);
         AddChild(_site);
-        if (_site.GetChildCount() == 0 && !_asked.Headless) AddChild(new BareSite(_site));
 
         _footing = new Footing(field, _site);
         _stage = new Stage();
@@ -175,9 +205,6 @@ public partial class RaidScene : Node3D
         AddChild(_camera);
         _eye = new CameraWork(_camera);
 
-        _hud = new BattleHud();
-        AddChild(_hud);
-
         _playback = new Playback(_referee, _stage, _cast, _eye, _site, _effects, _marks, _hud, _footing) { Instant = _asked.Headless };
         AddChild(_playback);
         _tips = new Tips(_hud, _settings);
@@ -197,19 +224,7 @@ public partial class RaidScene : Node3D
 
         if (_asked.Auto) _bot = new AutoPlayer(new SquadBot(_seed), _referee, _intent, _footing) { Patience = _asked.Headless ? 0 : 0.6 / _settings.Speed * 2 };
 
-        _hud.BriefingAccepted += Start;
         _hud.RetryPressed += Again;
-        _hud.QuitPressed += Quit;
-        _hud.Paused += open => _menu = open;
-        _hud.Options = _settings.Pages();
-        _hud.OptionChanged += (id, value) =>
-        {
-            if (!_settings.Change(id, value)) return;
-            if (id == "windowed") Resize();
-            if (id == "difficulty" && !_started) _referee.Ready(Opponent());
-            ApplySettings();
-            _settings.Save();
-        };
 
         foreach (var door in _plan.Doors)
             if (field.IsOpen(door.Id) != door.Open) _site.SetDoor(door.Id, field.IsOpen(door.Id), false);
@@ -242,6 +257,8 @@ public partial class RaidScene : Node3D
             if (!IsInstanceValid(this) || picture is null) return;
             _feed.Portraits[(side, role)] = picture;
         }
+        while (_referee.Busy) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (!IsInstanceValid(this)) return;
         _feed.Refresh(PhaseNow(), true);
         if (!_started) _hud.OpenBriefing(Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty));
     }
@@ -265,7 +282,7 @@ public partial class RaidScene : Node3D
         _sound.Muted = muted;
     }
 
-    private Texture2D? Portrait(Side side, Role role) => _feed.Portraits.GetValueOrDefault((side, role));
+    private Texture2D? Portrait(Side side, Role role) => _feed?.Portraits.GetValueOrDefault((side, role));
 
     private void ApplySettings()
     {
@@ -356,9 +373,13 @@ public partial class RaidScene : Node3D
 
     // ---- running ----
 
+    private bool _built, _wanted;
+
     private void Start()
     {
         if (_started) return;
+        _wanted = true;
+        if (!_built) return;
         _started = true;
         if (_battle.Phase == Phase.Order && _battle.Active!.Side == Side.Player && _asked.Scenario is not null) return;
         if (_battle.Phase == Phase.Reaction && _battle.Window!.Asked == Side.Player) return;
@@ -392,6 +413,7 @@ public partial class RaidScene : Node3D
 
     public override void _Process(double delta)
     {
+        if (!_built) return;
         var began = Time.GetTicksUsec();
         _laps = "";
         _lap = began;
