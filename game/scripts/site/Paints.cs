@@ -5,7 +5,7 @@ namespace Hexcom.Game.SiteParts;
 /// <summary>The site's materials, one of each, and the palette everything is painted from.</summary>
 /// <remarks>
 /// The scheme: bone-white and grey-green plate over dark steel, orange for the station's own marks, amber and black for hazards. The ground is a
-/// warm middling brown and stays out of both extremes, so a soldier in anything reads against it.
+/// quiet grey-buff in the middle of the scale: a light squad and a near-black enemy both stand off it, and strong orange means a lamp, a door or a sign.
 /// </remarks>
 internal sealed class Paints
 {
@@ -43,6 +43,8 @@ internal sealed class Paints
         WallInside = Of("site_wall");
         WallInside.SetShaderParameter("weather", 0.12f);
         Ground = Of("site_ground");
+        Ground.SetShaderParameter("albedo_soft", albedo);
+        Ground.SetShaderParameter("surface_soft", surface);
         Decals = Of("site_decal");
         Decals.SetShaderParameter("sheet", GD.Load<Texture2D>("res://assets/site/site_decals.png"));
         Decals.RenderPriority = 1;
@@ -69,7 +71,7 @@ internal sealed class Paints
     // The palette, in sRGB.
     private static Color C(float r, float g, float b) => new(r, g, b);
 
-    public static readonly Finish Bone = new(Stuff.Paint, C(0.74f, 0.71f, 0.65f), 0.55f);
+    public static readonly Finish Bone = new(Stuff.Paint, C(0.72f, 0.72f, 0.69f), 0.55f);
     public static readonly Finish Sage = new(Stuff.Paint, C(0.45f, 0.49f, 0.45f), 0.55f);
     public static readonly Finish Slate = new(Stuff.Paint, C(0.33f, 0.36f, 0.39f), 0.5f);
     public static readonly Finish Orange = new(Stuff.Paint, C(0.80f, 0.37f, 0.13f), 0.5f);
@@ -77,7 +79,7 @@ internal sealed class Paints
     public static readonly Finish Rust = new(Stuff.Paint, C(0.50f, 0.25f, 0.17f), 0.65f);
     public static readonly Finish Teal = new(Stuff.Paint, C(0.22f, 0.40f, 0.43f), 0.55f);
     public static readonly Finish Olive = new(Stuff.Paint, C(0.40f, 0.41f, 0.30f), 0.6f);
-    public static readonly Finish Sand = new(Stuff.Paint, C(0.66f, 0.57f, 0.43f), 0.6f);
+    public static readonly Finish Sand = new(Stuff.Paint, C(0.58f, 0.55f, 0.48f), 0.6f);
     public static readonly Finish Red = new(Stuff.Paint, C(0.62f, 0.17f, 0.12f), 0.5f);
 
     public static readonly Finish Steel = new(Stuff.Steel, C(0.52f, 0.53f, 0.54f), 0.42f, 0.85f);
@@ -86,8 +88,8 @@ internal sealed class Paints
     public static readonly Finish Rubber = new(Stuff.Dark, C(0.10f, 0.10f, 0.10f), 0.85f);
     public static readonly Finish Tread = new(Stuff.Tread, C(0.42f, 0.43f, 0.44f), 0.5f, 0.6f);
     public static readonly Finish Grille = new(Stuff.Grille, C(0.36f, 0.38f, 0.40f), 0.5f, 0.5f);
-    public static readonly Finish Concrete = new(Stuff.Concrete, C(0.62f, 0.60f, 0.57f), 0.85f);
-    public static readonly Finish DarkConcrete = new(Stuff.Concrete, C(0.44f, 0.43f, 0.42f), 0.85f);
+    public static readonly Finish Concrete = new(Stuff.Concrete, C(0.58f, 0.59f, 0.60f), 0.85f);
+    public static readonly Finish DarkConcrete = new(Stuff.Concrete, C(0.41f, 0.425f, 0.44f), 0.85f);
     public static readonly Finish Canvas = new(Stuff.Cloth, C(0.47f, 0.44f, 0.34f), 0.9f);
     public static readonly Finish Blanket = new(Stuff.Cloth, C(0.33f, 0.38f, 0.42f), 0.9f);
 

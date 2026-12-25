@@ -1,16 +1,22 @@
-// Walls, doors and roofs: site_kit, and a level to cut them off at so that a room can be looked into. What is cut shows a solid section,
-// drawn on the far side of the hollow shell. `fade` dissolves the whole thing, for a roof.
+// Walls, doors and roofs: site_kit, and a level to cut them off at so that a room can be looked into. What is above the level is
+// pressed down to it, so the tops of the boxes make a clean flat section that the multisampling can smooth. `fade` dissolves the whole thing, for a roof.
 shader_type spatial;
-render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
 #include "site_kit.gdshaderinc"
 
 instance uniform float cut_at = 100.0;
 instance uniform float fade = 0.0;
 instance uniform float hover = 0.0;
-uniform vec3 section_colour : source_color = vec3(0.055, 0.060, 0.066);
+uniform vec3 section_colour : source_color = vec3(0.44, 0.46, 0.485);
+
+varying float pressed;
 
 void vertex() {
+	float over = max(0.0, UV2.x - cut_at);
+	pressed = over > 0.0 ? 1.0 : 0.0;
+	VERTEX.y -= over;
+	UV.y += over * (1.0 - abs(NORMAL.y));
 	kit = CUSTOM0;
 	world_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_up = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -23,22 +29,24 @@ float bayer(vec2 p) {
 }
 
 void fragment() {
-	if (UV2.x > cut_at || bayer(FRAGCOORD.xy) < fade) discard;
+	if (fade > 0.0 && bayer(FRAGCOORD.xy) < fade) discard;
 	vec3 albedo, bump, light;
 	float rough, metal, shade;
-	if (FRONT_FACING) {
-		kit_surface(UV, UV2, COLOR, albedo, bump, rough, metal, shade, light);
-		NORMAL = normalize(TANGENT * bump.x + BINORMAL * bump.y + NORMAL * bump.z);
-		ALBEDO = albedo;
-		ROUGHNESS = rough;
-		METALLIC = metal;
-		SPECULAR = 0.4;
-		AO = shade;
-		EMISSION = light + vec3(0.10, 0.75, 0.85) * hover * (0.35 + 0.15 * sin(TIME * 6.0));
-	} else {
-		ALBEDO = section_colour;
+	kit_surface(UV, UV2, COLOR, albedo, bump, rough, metal, shade, light);
+	NORMAL = normalize(TANGENT * bump.x + BINORMAL * bump.y + NORMAL * bump.z);
+	EMISSION = light + vec3(0.10, 0.75, 0.85) * hover * (0.35 + 0.15 * sin(TIME * 6.0));
+	SPECULAR = 0.4;
+	AO = shade;
+	if (pressed > 0.999) {
+		// The section: one flat quiet tone, whatever was pressed into it.
+		albedo = section_colour;
 		NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-		ROUGHNESS = 0.9;
-		SPECULAR = 0.1;
+		rough = 0.8;
+		metal = 0.0;
+		EMISSION = vec3(0.0);
+		AO = 1.0;
 	}
+	ALBEDO = albedo;
+	ROUGHNESS = rough;
+	METALLIC = metal;
 }
