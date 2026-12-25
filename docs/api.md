@@ -162,6 +162,8 @@ side by side.
   gives its true shape, bounded by walls, shut doors and panes. `OrderPlan.Smoke` has the cloud as it would stand and every line it would cut.
 - `SmokeGrew`, `SmokeThinned` and `SmokeGone` go to each side that knows of the cloud. An opponent who hears the pop (15 m) or sees the cloud is wary,
   and if he was not yet alert he turns to look, out of his bank. He gets no contact by it.
+- A side's contact is as sure as its surest soldier, and stands where the last of them to know of him had him.
+- Somebody not seen for a round may have turned: a forecast gives him at least half an ordinary look, and says `Witness.IfLooking` when only that names him.
 - What a witness is thought to know rests on the last reading of his mind: somebody last seen in a fight counts as searching at least, not unaware.
 - Whether a door between two rooms stands open is noticed within 15 m, any other door or window within 60.
 - Told and heard certainty stop at 70 and 60: nobody is startled by, or can shoot at, what he was only told.
