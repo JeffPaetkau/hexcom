@@ -4,6 +4,7 @@ using System.Linq;
 using Godot;
 using Hexcom.Game.Interface;
 using Hexcom.Rules.Battles;
+using Hexcom.Rules.Minds;
 using Hexcom.Rules.Sites;
 using Side = Hexcom.Rules.Side;
 using Verdict = Hexcom.Rules.Battles.Verdict;
@@ -13,7 +14,7 @@ namespace Hexcom.Game.Play;
 /// <summary>What is said before the raid and after it.</summary>
 public static class Papers
 {
-    public static BriefingView Briefing(Site site, IReadOnlyList<RosterEntry> roster, Func<Side, Role, Texture2D?> portrait, int difficulty) => new()
+    public static BriefingView Briefing(Site site, IReadOnlyList<RosterEntry> roster, Func<Side, Role, Texture2D?> portrait, int difficulty, string? way) => new()
     {
         Choices = new[]
         {
@@ -28,20 +29,38 @@ public static class Papers
         Kind = "Raid",
         Title = "Kestrel",
         Place = "A relay station in the dry uplands, an hour before the shift changes",
-        Situation = "The station's data core holds the convoy routes. Four of you go in on foot from the south-west, take it from the command block and "
+        Situation = "The station's data core holds the convoy routes. Four of you go in on foot, take it from the command block and "
             + "walk out again. They do not know you are coming. If the alarm goes, a relief team is on the road within a few rounds; the raid goes on.",
-        Objectives = new[] { "Take the data core from the command block", "Get it out by either exit", "Bring everybody home" },
+        Objectives = new[] { "Take the data core from the command block", site.Places.Count(p => p.Kind == PlaceKind.Exit) > 2 ? "Get it out by any exit" : "Get it out by either exit", "Bring everybody home" },
         WaysIn = new[]
         {
-            new WayIn("A", "Front gate", "Shortest. The gate and the tower watch it"),
-            new WayIn("B", "Gap in the fence", "Nobody watches it. Beside the barracks"),
-            new WayIn("C", "Rear wall", "A long walk. Only the patrol goes there"),
-            new WayIn("D", "Landing pad", "No fence, one watcher, bare concrete"),
+            In(site, "A", "gate", "Front gate", "The gate and the tower watch it", "The quickest way to a fight: two posts have to be dealt with, and one has an alarm panel."),
+            In(site, "B", "gap", "Gap in the fence", "Nobody watches it. Beside the barracks", "Quiet all the way in. Those off duty sleep next door, and wake at the first shot."),
+            In(site, "C", "rear", "Rear wall", "Only the patrol goes there", "Over a low wall straight on to the command block, if the patrol is somewhere else."),
+            In(site, "D", "pad", "Landing pad", "No fence, one watcher, bare concrete", "One man to deal with, then forty metres with little to get behind."),
         },
+        Way = way,
         Squad = roster.Where(r => r.Side == Side.Player).Select(r => new SquadMember(r.Name, Words.Of(r.Role), r.Weapon.Name, portrait(Side.Player, r.Role))).ToList(),
         Opposition = new[] { "One on the gate, one in the tower", "One on the landing pad", "A pair walking the fence", "An officer and a guard by the core", "Three or so off duty in the barracks" },
         Plan = PlanOf(site),
     };
+
+    /// <summary>The ways in the site has a place to start for.</summary>
+    public static IReadOnlyList<string> Starts(Site site) => site.Places.Where(p => p is { Kind: PlaceKind.Start, Group: not null }).Select(p => p.Group!).Distinct().ToList();
+
+    private static WayIn In(Site site, string mark, string id, string name, string note, string bargain)
+    {
+        var starts = site.Places.Where(p => p.Kind == PlaceKind.Start && p.Group == id).Select(p => p.At.ToVector()).ToList();
+        if (starts.Count == 0) return new WayIn(mark, name, note);
+
+        // The way as the stand-in player walks it, from the first of its corners that is not behind the squad.
+        var route = new List<Vector2> { starts.Aggregate((a, b) => a + b) / starts.Count };
+        var via = Approach.Outpost.First(a => a.Name == id).Via.Select(p => p.ToVector()).ToList();
+        while (via.Count > 1 && via[1].DistanceTo(route[0]) < via[0].DistanceTo(route[0])) via.RemoveAt(0);
+        route.AddRange(via);
+        route.Add(site.Places.First(p => p.Kind == PlaceKind.Objective).At.ToVector());
+        return new WayIn(mark, name, note, id, bargain, route);
+    }
 
     private static PlanMap PlanOf(Site site)
     {
@@ -61,7 +80,7 @@ public static class Papers
         };
         foreach (var place in site.Places)
         {
-            if (place.Kind == PlaceKind.Start) marks.Add(new PlanMark(PlanMarkKind.Start, V(place.At), "Start"));
+            if (place is { Kind: PlaceKind.Start, Group: null }) marks.Add(new PlanMark(PlanMarkKind.Start, V(place.At), "Start"));
             if (place.Kind == PlaceKind.Exit) marks.Add(new PlanMark(PlanMarkKind.Exit, V(place.At), "Exit"));
             if (place.Kind == PlaceKind.Objective) marks.Add(new PlanMark(PlanMarkKind.Objective, V(place.At), "Core"));
         }

@@ -67,9 +67,6 @@ public sealed partial class Intent : Node
     }
 
     /// <summary>Orders are being taken: it is our soldier's turn and nothing is still being played.</summary>
-    /// <summary>From farther off than this the bright edge round a man would hide him; the marks round his feet do then.</summary>
-    private const float EdgeWithin = 22f;
-
     public bool Open { get; private set; }
 
     /// <summary>A window is waiting for the player's answer.</summary>
@@ -472,7 +469,7 @@ public sealed partial class Intent : Node
     public override void _Process(double delta)
     {
         Point();
-        _cast.Light(_camera.Distance < EdgeWithin ? HoverUnit : null);
+        _cast.Light(HoverUnit);
         _site.HoverDoor(Open && Mode == Mode.Move ? HoverDoor : null);
         _site.HoverPlace(Open && Mode == Mode.Move ? HoverPlace?.Id : null);
     }

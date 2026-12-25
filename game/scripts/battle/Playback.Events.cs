@@ -369,6 +369,7 @@ public sealed partial class Playback
         var ours = _stage.IsOurs(first.Shooter);
         HoldFor(flight, 4, () =>
         {
+            foreach (var r in rounds) AddChild(new ShotLine(muzzle, r.End.ToVector(), ours, r.StruckSoldier is not null));
             if (!hit && Drawn(first.Aimed) is { } missed) _hud.Pop(missed.Figure.HeadTop, "Miss", PopKind.Miss);
             if (!hit) _hud.AddLog(new LogLine($"{Capital(NameOf(first.Shooter))} fires at {NameOf(first.Aimed)} and misses.", ours ? LogKind.Ours : LogKind.Theirs));
             Hold(hit ? 0.1 : 0.35);
@@ -389,7 +390,11 @@ public sealed partial class Playback
         var landing = new Landing(to, SurfaceOf(s.Struck, null, s.StruckSoldier)) { Lost = s.Struck == Struck.Nothing };
         var viewer = _stage.OwnOf(_stage.Viewer) is { } own ? At(own.Hex) : to;
         _hud.AddLog(new LogLine($"A shot from the {Bearings.Words(Bearings.From(viewer, from))}.", LogKind.Warning));
-        HoldFor(_effects.Fire(s.Family == Family.Energy ? Gun.EnergyRifle : Gun.Rifle, from, new[] { landing }, MarkSide.Theirs), 4, () => Hold(0.25));
+        HoldFor(_effects.Fire(s.Family == Family.Energy ? Gun.EnergyRifle : Gun.Rifle, from, new[] { landing }, MarkSide.Theirs), 4, () =>
+        {
+            AddChild(new ShotLine(from, to, false, s.StruckSoldier is not null));
+            Hold(0.25);
+        });
     }
 
     private void Wound(Hurt h)

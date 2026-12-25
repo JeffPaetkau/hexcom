@@ -69,6 +69,7 @@ public partial class RaidScene : Node3D
         _plan = Outpost.Build();
         // Two of the six nights walk the patrol into the squad in the first rounds, before a player has had a choice to make.
         _roster = OutpostRoster.Build(_plan, new[] { 0, 2, 4, 5 }[(_seed % 4 + 4) % 4]);
+        if (_asked.Way is { } way) _settings.Way = way;
         if (_asked.Difficulty is { } level) _settings.Difficulty = level;
         MakeBattle();
         GD.Print($"seed {_seed}");
@@ -77,6 +78,7 @@ public partial class RaidScene : Node3D
         AddChild(_hud);
         _hud.BriefingAccepted += Start;
         _hud.QuitPressed += Quit;
+        _hud.WayChosen += Move;
         _hud.Paused += open => _menu = open;
         _hud.Options = _settings.Pages();
         _hud.OptionChanged += (id, value) =>
@@ -88,7 +90,7 @@ public partial class RaidScene : Node3D
             _settings.Save();
         };
         var briefed = _asked.Scenario is null && !_asked.SkipBriefing && !_asked.Auto;
-        if (briefed) _hud.OpenBriefing(Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty));
+        if (briefed) _hud.OpenBriefing(Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty, Way));
 
         // The outpost takes seconds to put together, so that is done out of the tree on another thread while the briefing is read.
         var began = Time.GetTicksMsec();
@@ -104,11 +106,13 @@ public partial class RaidScene : Node3D
         GD.Print($"outpost built in {Time.GetTicksMsec() - began} ms");
         while (_referee.Busy) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
-        Build();
-        _stage.Set(_referee.Look());
-        _cast.Settle(true);
-        Frame();
-        ApplySettings();
+        if (_madeFor != Way)
+        {
+            MakeBattle();
+            while (_referee.Busy) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+        Furnish();
+        Assemble();
         if (!_asked.Headless)
         {
             Portraits();
@@ -130,16 +134,17 @@ public partial class RaidScene : Node3D
         var reached = _asked.Scenario is { } name ? Scenarios.Reached(name) : null;
         if (_asked.Scenario is not null && reached is null) GD.Print($"no scenario {_asked.Scenario}; there are: {Scenarios.Names}");
 
+        _madeFor = Way;
         for (var attempt = 0; ; attempt++)
         {
-            _battle = new Battle(_plan, _roster, _seed);
+            _battle = new Battle(_plan, _roster, _seed, start: Way);
             _referee = new Referee(_battle, Opponent());
             if (reached is null)
             {
                 _referee.Ready(Opponent());
                 return;
             }
-            _referee.Wind(new SquadBot(_seed), reached, _asked.RoundLimit);
+            _referee.Wind(Bot(), reached, _asked.RoundLimit);
             if (reached(_battle)) return;
             if (attempt > 25)
             {
@@ -171,18 +176,10 @@ public partial class RaidScene : Node3D
         public Rules.Surface SurfaceAt(double x, double z) => _site.Site.Ground.SurfaceAt(x, z);
     }
 
-    private void Build()
+    /// <summary>The place and everything that does not care who is where in it.</summary>
+    private void Furnish()
     {
-        var field = _referee.View.Field;
         AddChild(_site);
-
-        _footing = new Footing(field, _site);
-        _stage = new Stage();
-        _survey = new Survey(_referee.View);
-        _referee.Prepare = _survey.Prepare;
-        _cast = new Cast(_stage, _footing, (side, role) => _asked.Headless ? new PegFigure(side, role) : new SoldierFigure(side, role));
-        AddChild(_cast);
-
         _marks = new Marks { Immediate = _asked.Shot is not null };
         AddChild(_marks);
         _sound = new Sound();
@@ -196,7 +193,7 @@ public partial class RaidScene : Node3D
 
         _camera = new TacticalCamera
         {
-            Terrain = new Heights(_site, field),
+            Terrain = new Heights(_site, _referee.View.Field),
             HomePoint = Home,
             Bounds = new Rect2(-58, -49, 120, 98),
             ControlsEnabled = !_asked.Unattended || _asked.HandTest,
@@ -204,10 +201,30 @@ public partial class RaidScene : Node3D
         };
         AddChild(_camera);
         _eye = new CameraWork(_camera);
+        _tips = new Tips(_hud, _settings) { Silent = _asked.Scenario is not null };
+        _hud.RetryPressed += Again;
+    }
+
+    /// <summary>The battle's own part of the picture: done again when the player picks another way in.</summary>
+    private void Assemble()
+    {
+        foreach (var old in new Node?[] { _cast, _playback, _intent })
+        {
+            if (old is null) continue;
+            RemoveChild(old);
+            old.QueueFree();
+        }
+        var portraits = _feed?.Portraits;
+        var field = _referee.View.Field;
+        _footing = new Footing(field, _site);
+        _stage = new Stage();
+        _survey = new Survey(_referee.View);
+        _referee.Prepare = _survey.Prepare;
+        _cast = new Cast(_stage, _footing, (side, role) => _asked.Headless ? new PegFigure(side, role) : new SoldierFigure(side, role));
+        AddChild(_cast);
 
         _playback = new Playback(_referee, _stage, _cast, _eye, _site, _effects, _marks, _hud, _footing) { Instant = _asked.Headless };
         AddChild(_playback);
-        _tips = new Tips(_hud, _settings) { Silent = _asked.Scenario is not null };
         _playback.Played += e =>
         {
             _still = 0;
@@ -228,20 +245,55 @@ public partial class RaidScene : Node3D
         _intent.Answered += () => _tips.Done("reaction");
         _feed = new HudFeed(_stage, _intent, _survey, _cast, field, _marks, _hud, _footing) { Lap = Lap };
 
-        if (_asked.Auto) _bot = new AutoPlayer(new SquadBot(_seed), _referee, _intent, _footing) { Patience = _asked.Headless ? 0 : 0.6 / _settings.Speed * 2 };
+        if (_asked.Auto) _bot = new AutoPlayer(Bot(), _referee, _intent, _footing) { Patience = _asked.Headless ? 0 : 0.6 / _settings.Speed * 2 };
 
-        _hud.RetryPressed += Again;
+        foreach (var (who, picture) in portraits ?? new()) _feed.Portraits[who] = picture;
 
         foreach (var door in _plan.Doors)
             if (field.IsOpen(door.Id) != door.Open) _site.SetDoor(door.Id, field.IsOpen(door.Id), false);
         if (_battle.Mission.AlarmRaised) _site.SetAlarm(true);
         if (_battle.Mission.Core != CoreState.InPlace) _site.SetCoreTaken(true);
         if (_battle.Mission.PowerCut) _site.SetPower(false);
+
+        _stage.Set(_referee.Look());
+        _cast.Settle(true);
+        Frame();
+        ApplySettings();
+    }
+
+    private SquadBot Bot() => new(_seed, Approach.Outpost.FirstOrDefault(a => a.Name == Way));
+
+    /// <summary>The way in chosen, or null while the site has only the one place to start from.</summary>
+    private string? Way => Papers.Starts(_plan).Contains(_settings.Way) ? _settings.Way : Papers.Starts(_plan).FirstOrDefault();
+
+    private bool _moving;
+    private string? _madeFor;
+
+    /// <summary>Another way in was picked: the squad has to be somewhere else, so it is another battle.</summary>
+    private async void Move(string way)
+    {
+        if (way == _settings.Way) return;
+        _settings.Way = way;
+        _settings.Save();
+        if (!_built || _started || _moving) return;
+
+        _moving = true;
+        while (_madeFor != Way)
+        {
+            while (_referee.Busy) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (!IsInstanceValid(this)) return;
+            MakeBattle();
+            while (_referee.Busy) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (!IsInstanceValid(this)) return;
+            Assemble();
+        }
+        _moving = false;
+        if (_wanted) Start();
     }
 
     private Vector2 Home()
     {
-        if (_stage.OwnOf(_stage.Active ?? _stage.Viewer) is not { } own) return Vector2.Zero;
+        if (_stage?.OwnOf(_stage.Active ?? _stage.Viewer) is not { } own) return Vector2.Zero;
         return _footing.At(own.Hex) is var at ? new Vector2(at.X, at.Z) : Vector2.Zero;
     }
 
@@ -249,8 +301,11 @@ public partial class RaidScene : Node3D
     private void Frame()
     {
         var opening = _asked.Scenario is null;
-        var ahead = opening ? new Vector2(11f, -10f) : Vector2.Zero;
-        _camera.Set(_asked.Focus ?? Home() + ahead, _asked.Yaw ?? (opening ? 38f : 20f), _asked.Pitch ?? (opening ? 43f : 48f), _asked.Zoom ?? 38f);
+        var home = Home();
+        var core = _plan.Places.First(p => p.Kind == PlaceKind.Objective).At.ToVector();
+        var toward = Bearings.From(new Vector3(home.X, 0, home.Y), new Vector3(core.X, 0, core.Y), 38f);
+        var ahead = opening ? (core - home).LimitLength(14f) : Vector2.Zero;
+        _camera.Set(_asked.Focus ?? home + ahead, _asked.Yaw ?? (opening ? toward : 20f), _asked.Pitch ?? (opening ? 43f : 48f), _asked.Zoom ?? 38f);
         _camera.Settle();
     }
 
@@ -266,7 +321,7 @@ public partial class RaidScene : Node3D
         while (_referee.Busy) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (!IsInstanceValid(this)) return;
         _feed.Refresh(PhaseNow(), true);
-        if (!_started) _hud.OpenBriefing(Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty));
+        if (!_started) _hud.OpenBriefing(Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty, Way));
     }
 
     /// <summary>
@@ -385,7 +440,7 @@ public partial class RaidScene : Node3D
     {
         if (_started) return;
         _wanted = true;
-        if (!_built) return;
+        if (!_built || _moving) return;
         _started = true;
         if (_battle.Phase == Phase.Order && _battle.Active!.Side == Side.Player && _asked.Scenario is not null) return;
         if (_battle.Phase == Phase.Reaction && _battle.Window!.Asked == Side.Player) return;

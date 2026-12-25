@@ -29,6 +29,7 @@ public sealed class CommandLine
         Size = Text("--size") == "1080" ? new Vector2I(1920, 1080) : Text("--size") == "4k" ? new Vector2I(3840, 2160) : new Vector2I(1600, 900);
         Measure = Has("--measure");
         Difficulty = Text("--difficulty") switch { "easy" => 0, "hard" => 2, "normal" => 1, _ => null };
+        Way = Text("--way");
         Again = Int("--again") ?? 0;
         SkipBriefing = Has("--skip-briefing");
         Trials = Has("--trials");
@@ -75,6 +76,9 @@ public sealed class CommandLine
     public bool Measure { get; }
 
     public bool SkipBriefing { get; }
+
+    /// <summary>The way in: gate, gap, rear or pad.</summary>
+    public string? Way { get; }
 
     /// <summary>How many times to press "try again" at the debrief before stopping.</summary>
     public int Again { get; }
