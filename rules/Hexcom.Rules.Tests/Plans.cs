@@ -35,5 +35,5 @@ public static class Plans
     public static readonly Walker Plain = new(1, 8, false);
 
     internal static Ways Walk(this Field field, Hex from, double budget = 100000)
-        => field.Explore(from, budget, Plain, _ => false, _ => false);
+        => field.Explore(from, budget, Plain, Array.Empty<Hex>(), Array.Empty<Hex>());
 }

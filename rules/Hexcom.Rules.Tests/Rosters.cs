@@ -10,6 +10,9 @@ namespace Hexcom.Rules.Tests;
 /// <summary>People for the tests: a pair of fighters anywhere, and a rough cast for the outpost.</summary>
 public static class Rosters
 {
+    /// <summary>The real outpost, laid out once for all the tests: it does not change.</summary>
+    public static readonly Site Station = Sites.Outpost.Build();
+
     public static RosterEntry Ours(Point at, double facing = 90, Firearm? weapon = null, Alertness alertness = Alertness.Alert, int initiative = 20, string name = "Ours")
         => new()
         {

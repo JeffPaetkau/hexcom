@@ -1,0 +1,188 @@
+using System;
+using System.Linq;
+using Hexcom.Rules.Battles;
+using Hexcom.Rules.Grounds;
+using Hexcom.Rules.Sites;
+using Xunit.Abstractions;
+
+namespace Hexcom.Rules.Tests;
+
+/// <summary>The feel to aim for: how long somebody has before he is noticed.</summary>
+public class NoticingTests
+{
+    private readonly ITestOutputHelper _out;
+
+    public NoticingTests(ITestOutputHelper output) => _out = output;
+
+    /// <summary>Metres walked before the watcher's idea of the walker reaches a rung, or null if it never does.</summary>
+    private double? WalksBefore(Rung rung, Point from, Point to, Point watcher, double facing, Alertness alertness, Gait gait = Gait.Walk)
+    {
+        var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(from), Rosters.Theirs(watcher, facing, alertness: alertness) }, 1);
+        battle.Commit(new MoveOrder(battle.Field.Nearest(to)!.Value, gait));
+        while (battle.Phase == Phase.Reaction)
+            foreach (var o in battle.Window!.Open.ToList()) battle.Answer(o.Reactor, o.Options.First(x => x.Action == ReactionAction.Hold));
+
+        var walked = 0.0;
+        foreach (var e in battle.Log)
+        {
+            if (e is Stepped { Soldier: 0 } s) walked += s.FromSpot.DistanceTo(s.ToSpot);
+            if (e is ContactChanged c && c.Observer == 1 && c.Contact.Rung >= rung)
+            {
+                _out.WriteLine($"{rung} after {walked:F1} m, by {c.Contact.How}");
+                return walked;
+            }
+        }
+
+        _out.WriteLine($"never {rung} in {walked:F1} m");
+        return null;
+    }
+
+    [Fact]
+    public void A_relaxed_guard_lets_a_man_cross_ten_to_fifteen_metres_in_front_of_him_at_thirty_metres()
+        => Assert.InRange(WalksBefore(Rung.Suspicious, new(0, -9), new(0, 9), new(30, 0), 270, Alertness.Relaxed)!.Value, 10, 15);
+
+    [Fact]
+    public void Crouching_he_may_cross_the_whole_of_it()
+        => Assert.Null(WalksBefore(Rung.Suspicious, new(0, -5), new(0, 5), new(30, 0), 270, Alertness.Relaxed, Gait.Crouched));
+
+    [Fact]
+    public void At_eight_metres_and_facing_him_the_guard_has_him_within_a_few_strides()
+        => Assert.InRange(WalksBefore(Rung.Alerted, new(0, -5), new(0, 5), new(8, 0), 270, Alertness.Relaxed)!.Value, 2, 5);
+
+    [Fact]
+    public void From_behind_he_notices_nothing_until_the_other_is_nearly_on_him()
+    {
+        var walked = WalksBefore(Rung.Suspicious, new(0, 0), new(14, 0), new(15, 0), 90, Alertness.Relaxed)!.Value;
+        Assert.InRange(15 - walked, 1, 4);
+    }
+
+    [Fact]
+    public void Crouching_a_man_can_come_within_arms_reach_and_a_half_behind_him()
+        => Assert.Null(WalksBefore(Rung.Suspicious, new(5, 0), new(12.5, 0), new(15, 0), 90, Alertness.Relaxed, Gait.Crouched));
+
+    [Fact]
+    public void A_soldier_in_combat_sees_a_man_in_the_open_at_forty_metres_at_once()
+        => Assert.InRange(WalksBefore(Rung.Alerted, new(0, -9), new(0, 9), new(40, 0), 270, Alertness.Combat)!.Value, 0, 3);
+
+    [Fact]
+    public void An_alert_man_takes_a_little_longer()
+        => Assert.InRange(WalksBefore(Rung.Alerted, new(0, -9), new(0, 9), new(40, 0), 270, Alertness.Alert)!.Value, 4, 12);
+
+    [Fact]
+    public void Seeing_is_not_being_seen()
+    {
+        // The point of the whole thing: an alert squad has the bored guard long before he has them.
+        var battle = Rosters.Duel(30);
+        battle.Commit(new EndTurnOrder());
+        Assert.True(battle.View(Side.Player).ContactOn(1) is { InView: true });
+        Assert.Null(battle.View(Side.Hostile).ContactOn(0));
+
+        var mind = battle.View(Side.Player).ContactOn(1)!.Mind;
+        Assert.Equal(Rung.Unaware, mind.Noticed);
+        Assert.Equal(Role.Sentry, mind.Role);
+    }
+
+    [Fact]
+    public void Certainty_fades_when_nothing_confirms_it_and_he_never_relaxes_again()
+    {
+        var wall = new Wall("w", new Point(12, 2), new Point(12, 30), 3);
+        var battle = new Battle(Plans.Empty(60, wall), new[] { Rosters.Ours(new(0, -4)), Rosters.Theirs(new(20, 0), 270, alertness: Alertness.Combat) }, 1);
+        battle.Commit(new MoveOrder(battle.Field.Nearest(new(5, 8))!.Value));
+        battle.AnswerSuggested();
+        battle.Commit(new EndTurnOrder());
+        double last = 1000;
+        for (var i = 0; i < 24 && battle.Phase != Phase.Over; i++)
+        {
+            if (battle.Active!.Side == Side.Hostile && battle.View(Side.Hostile).ContactOn(0) is { InView: false } c)
+            {
+                Assert.True(c.Certainty <= last);
+                last = c.Certainty;
+            }
+
+            battle.Commit(new EndTurnOrder());
+        }
+
+        Assert.True(last < 60, $"still {last}");
+        Assert.Equal(Alertness.Wary, battle.Everyone[1].Alertness);
+    }
+
+    [Fact]
+    public void A_kinetic_shot_wakes_everybody_and_tells_them_roughly_where_and_an_energy_shot_does_not()
+    {
+        foreach (var (weapon, wakes) in new[] { (Armoury.AutoRifle, true), (Armoury.Carbine, false) })
+        {
+            var wall = new Wall("w", new Point(-20, -10), new Point(50, -10), 4);
+            var battle = new Battle(Plans.Empty(60, wall), new[]
+            {
+                Rosters.Ours(new(0, 0), weapon: weapon), Rosters.Theirs(new(12, 0), 90), Rosters.Theirs(new(20, -40), 0, name: "Far"),
+            }, 3);
+            battle.Commit(new TurnOrder(91));
+            battle.Commit(new EndTurnOrder());
+            while (battle.Active!.Side == Side.Hostile) battle.Commit(new EndTurnOrder());
+            var shot = battle.Commit(new FireOrder(1, "Standard"));
+            Assert.True(shot.Allowed, shot.Refusal);
+            battle.AnswerSuggested();
+
+            var far = battle.View(Side.Hostile).ContactsOf(2);
+            if (!wakes) Assert.Empty(far);
+            else
+            {
+                Assert.Equal(LearnedBy.Sound, Assert.Single(far).How);
+                Assert.True(far[0].Blur > 3);
+                Assert.Equal(Rung.Searching, far[0].Rung);
+            }
+        }
+    }
+
+    [Fact]
+    public void Word_reaches_the_whole_side_by_radio_as_a_rough_place_nobody_can_shoot_at()
+    {
+        var wall = new Wall("w", new Point(-20, -10), new Point(50, -10), 4);
+        var battle = new Battle(Plans.Empty(60, wall), new[]
+        {
+            Rosters.Ours(new(0, 0), alertness: Alertness.Relaxed), Rosters.Theirs(new(20, 0), 270, alertness: Alertness.Combat), Rosters.Theirs(new(20, -40), 180, name: "Far"),
+        }, 1);
+        battle.Commit(new EndTurnOrder());
+        while (battle.Active!.Id != 1) battle.Commit(new EndTurnOrder());
+        battle.Commit(new EndTurnOrder());
+
+        var told = Assert.Single(battle.View(Side.Hostile).ContactsOf(2));
+        Assert.Equal(LearnedBy.Told, told.How);
+        Assert.InRange(told.Certainty, 25, 74);
+        Assert.Contains(battle.Log, e => e is WordPassed { Channel: Channel.Radio, Caller: 1 });
+        while (battle.Active!.Id != 2) battle.Commit(new EndTurnOrder());
+        Assert.Equal("He cannot see him", battle.Plan(new FireOrder(0)).Refusal);
+    }
+
+    [Fact]
+    public void Finding_one_of_his_own_dead_wakes_a_man_up()
+    {
+        var battle = new Battle(Plans.Empty(60), new[]
+        {
+            Rosters.Ours(new(0, 0), weapon: Armoury.Carbine), Rosters.Theirs(new(1.7, 0), 90) with { Stats = new SoldierStats { Initiative = 5, HitPoints = 5 } },
+            Rosters.Theirs(new(30, 0), 270, name: "Other") with { Stats = new SoldierStats { Initiative = 1 } },
+        }, 1);
+        battle.Commit(new TurnOrder(92));
+        Assert.True(battle.Commit(new FireOrder(1, "Snap")).Allowed);
+        battle.AnswerSuggested();
+        Assert.True(battle.Everyone[1].Down);
+        while (battle.Active!.Id != 2) battle.Commit(new EndTurnOrder());
+        battle.Commit(new EndTurnOrder());
+        Assert.True(battle.Everyone[2].Alertness >= Alertness.Alert);
+    }
+
+    [Fact]
+    public void Planning_a_walk_names_the_guards_who_would_see_it()
+    {
+        var battle = Rosters.Duel(12, theyFace: 270);
+        battle.Commit(new TurnOrder(91));
+        battle.Commit(new EndTurnOrder());
+        while (battle.Active!.Side == Side.Hostile) battle.Commit(new EndTurnOrder());
+
+        var before = battle.Log.Count;
+        var walk = battle.Plan(new MoveOrder(battle.Field.Nearest(new(0, 7))!.Value));
+        var witness = Assert.Single(walk.Witnesses);
+        Assert.True(witness.Sees && witness.After > witness.Before);
+        Assert.Equal(before, battle.Log.Count);
+    }
+}

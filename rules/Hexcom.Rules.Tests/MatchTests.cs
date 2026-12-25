@@ -14,8 +14,7 @@ public class MatchTests
 
     private static Battle Outpost(int seed)
     {
-        var site = Sites.Outpost.Build();
-        return new Battle(site, Rosters.Outpost(site), seed);
+        return new Battle(Rosters.Station, Rosters.Outpost(Rosters.Station), seed);
     }
 
     [Fact]
@@ -32,7 +31,7 @@ public class MatchTests
             // The log is in order of time and everybody is somewhere he can stand, alone.
             for (var i = 1; i < battle.Log.Count; i++) Assert.True(battle.Log[i].At >= battle.Log[i - 1].At, $"{battle.Log[i - 1]} then {battle.Log[i]}");
             Assert.All(battle.Everyone.Where(s => s.InPlay), s => Assert.True(battle.Field.CanStand(s.Hex)));
-            Assert.Empty(battle.Everyone.Where(s => s.InPlay).GroupBy(s => s.Hex).Where(g => g.Count() > 1));
+            Assert.DoesNotContain(battle.Everyone.Where(s => s.InPlay).GroupBy(s => s.Hex), g => g.Count() > 1);
         }
     }
 

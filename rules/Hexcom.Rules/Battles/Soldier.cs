@@ -114,6 +114,7 @@ public sealed class Soldier
         HitPoints = entry.Stats.HitPoints;
         Loaded = entry.Weapon.Magazine;
         Grenades = entry.Grenades;
+        EverAlerted = entry.Alertness >= Alertness.Alert;
     }
 
     /// <summary>His number for the whole battle, from 0.</summary>
@@ -180,7 +181,8 @@ public sealed class Soldier
 
     public SoldierRecord Record { get; } = new();
 
-    internal int LastTrouble { get; set; } = -100;
+    /// <summary>The round something last kept him on his toes.</summary>
+    internal int LastTrouble { get; set; } = 1;
 
     internal bool EverAlerted { get; set; }
 
@@ -195,7 +197,7 @@ public sealed class SoldierRecord
     public int DamageDone { get; internal set; }
     public int DamageTaken { get; internal set; }
     public int Downed { get; internal set; }
-    public int MetresMoved { get; internal set; }
+    public double MetresMoved { get; internal set; }
     public int Reactions { get; internal set; }
 
     /// <summary>How many opponents came to be sure of him.</summary>

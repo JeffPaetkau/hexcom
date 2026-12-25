@@ -197,6 +197,7 @@ public sealed partial class Battle
         var quiet = Round - soldier.LastTrouble;
         var before = soldier.Alertness;
         if (before == Alertness.Combat && quiet > Rules.Noticing.CombatCools) Become(soldier, Alertness.Alert);
+        else if (soldier.Side == Side.Player) return; // on a raid nobody goes off the boil
         else if (before == Alertness.Alert && quiet > Rules.Noticing.AlertCools) Become(soldier, Alertness.Wary);
         else if (before == Alertness.Wary && !soldier.EverAlerted && quiet > Rules.Noticing.AlertCools) Become(soldier, Alertness.Relaxed);
     }
