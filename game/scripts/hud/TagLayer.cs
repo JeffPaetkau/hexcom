@@ -371,7 +371,8 @@ public partial class TagLayer : HudPart
 
     private void PaintSquad()
     {
-        foreach (var s in State.Squad)
+        // The man whose turn it is first: where they stand close together it is the others' tags that make way, for his and for him.
+        foreach (var s in State.Squad.OrderByDescending(s => s.Active))
         {
             var head = Head(s.Id, s.At);
             if (!See(head, out var on) || !OnScreen(on)) continue;
@@ -388,6 +389,14 @@ public partial class TagLayer : HudPart
             var wide = Mathf.Max(name + tail, 44);
             var shape = new Rect2(-wide / 2f - 25, -14, wide + 32, 28);
             var middle = new Vector2(Mathf.Clamp(on.X, 6 - shape.Position.X, Home.Size.X - 6 - shape.End.X), on.Y - 26);
+            Rect2 body = default;
+            if (s.Active)
+            {
+                var feet = See(head + Vector3.Down * 1.7f, out var foot) ? foot : on;
+                var half = Mathf.Max(12f, Mathf.Abs(feet.Y - on.Y) * 0.35f);
+                body = new Rect2(on.X - half, on.Y - 4, 2 * half, Mathf.Max(feet.Y - on.Y, 0) + 10);
+                _taken.Add(body);
+            }
             var seat = SeatPlain(s.Id, middle, shape);
             var left = seat.X - wide / 2f;
             var colour = Of(s.Notice);
@@ -395,12 +404,7 @@ public partial class TagLayer : HudPart
 
             var plate = new Rect2(seat + shape.Position, shape.Size);
             this.Fill(Cut(plate, 6, 0, 6, 0), new Color(Dark, s.Active ? 0.78f : 0.6f));
-            if (s.Active)
-            {
-                var feet = See(head + Vector3.Down * 1.7f, out var foot) ? foot : on;
-                var half = Mathf.Max(12f, Mathf.Abs(feet.Y - on.Y) * 0.35f);
-                Mover = plate.Merge(new Rect2(on.X - half, on.Y - 4, 2 * half, Mathf.Max(feet.Y - on.Y, 0) + 10)).Grow(5);
-            }
+            if (s.Active) Mover = plate.Merge(body).Grow(5);
             if (s.Active || hot) this.Outline(Cut(plate, 6, 0, 6, 0), Cyan.Fade(s.Active ? 0.75f : 0.4f));
 
             this.Icon(HudIcons.Of(s.Notice), new Vector2(left - 11, seat.Y - (many > 1 ? 4 : 0)), 18, colour.Fade(s.Notice == Notice.Hidden ? 0.8f : 1f));

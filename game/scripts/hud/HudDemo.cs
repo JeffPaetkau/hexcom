@@ -34,7 +34,7 @@ public partial class HudDemo : Node3D
     private static readonly string[] Moments =
     {
         "orders", "hover", "hover-far", "aiming", "aiming-refused", "refused", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
-        "contact", "alarm", "round", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
+        "contact", "alarm", "round", "bunched", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
     };
 
     public override void _Ready()
@@ -71,7 +71,7 @@ public partial class HudDemo : Node3D
         BuildPlace();
         BuildPeople();
 
-        _hud = new BattleHud { Locate = id => _heads.TryGetValue(id, out var at) ? at + _away : null, StandIns = true };
+        _hud = new BattleHud { Locate = id => _heads.TryGetValue(_bunched.ContainsKey(id) ? "reyes" : id, out var at) ? at + _away + _bunched.GetValueOrDefault(id) : null, StandIns = true };
         AddChild(_hud);
         _hud.Options = new[]
         {
@@ -107,6 +107,9 @@ public partial class HudDemo : Node3D
     }
 
     private string _seen = "";
+
+    /// <summary>The others of the squad this far from the man whose turn it is, for the tags to sort out.</summary>
+    private readonly Dictionary<string, Vector3> _bunched = new();
 
     public override void _UnhandledInput(InputEvent @event)
     {
@@ -416,6 +419,7 @@ public partial class HudDemo : Node3D
     private void Enter(string moment)
     {
         _hud.StandIns = true;
+        _bunched.Clear();
         _hud.ClosePause(); _hud.CloseBriefing(); _hud.CloseDebrief(); _hud.HoldMore(false); _hud.ClearFeedback();
         var capture = _file is not null || _folder is not null;
         if (capture) _hud.PointAt(new Vector2(-50, -50));
@@ -480,6 +484,9 @@ public partial class HudDemo : Node3D
             case "shot-unseen":
                 _hud.StandIns = false;
                 _hud.ShowExchange(new Exchange("Somebody unseen", null, false, "Reyes", null, "From the north-east", "Reyes is down", ExchangeResult.Down));
+                break;
+            case "bunched":
+                (_bunched["kade"], _bunched["ito"], _bunched["voss"]) = (new Vector3(-0.8f, 0, 0.9f), new Vector3(0.7f, 0, 1.2f), new Vector3(0.2f, 0, -0.9f));
                 break;
             case "round": _hud.Announce(new Banner("ROUND 4")); break;
             case "hits":
