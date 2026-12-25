@@ -67,7 +67,7 @@ public partial class TacticalCamera : Node3D
     public bool ControlsEnabled { get; set; } = true;
 
     /// <summary>The ground, for standing the focus on it and for finding what the cursor is over. Flat if null.</summary>
-    public Rules.Terrain? Terrain { get; set; }
+    public Rules.IGround? Terrain { get; set; }
 
     /// <summary>
     /// Set to look at someone rather than at the ground: the height, in metres, of what the focus is on. The camera then orbits him instead of
