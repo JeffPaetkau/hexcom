@@ -115,8 +115,9 @@ public class MindsBehaviourTests
         for (var seed = 1; seed < 100; seed++)
         {
             var walk = new Puppet().Do("Reyes", 2, new StanceOrder(Stance.Standing), new MoveOrder(new Point(-15, 45).Hex())).Do("Reyes", 3, new MoveOrder(new Point(-26, 44).Hex()))
-                .Do("Reyes", 4, new MoveOrder(new Point(-38, 46).Hex())).Do("Reyes", 5, new MoveOrder(new Point(-49, 44).Hex()));
-            var play = With(seed, 14, walk, ("Reyes", -24, 44));
+                .Do("Reyes", 4, new MoveOrder(new Point(-38, 46).Hex())).Do("Reyes", 5, new MoveOrder(new Point(-49, 40).Hex())).Do("Reyes", 6, new MoveOrder(new Point(-50, 38).Hex()), new LeaveOrder());
+            // The others are nowhere on his trail: whoever goes to look is to find nobody.
+            var play = With(seed, 12, walk, ("Reyes", -24, 44), ("Morgan", -50, -37), ("Okafor", -49, -38.5), ("Lindqvist", -51.5, -36));
             var seen = play.Battle.Log.OfType<ContactChanged>().Where(c => play.Battle.Everyone[c.Observer].Side == Side.Hostile).Select(c => c.Contact.Certainty).DefaultIfEmpty().Max();
             if (seen is < 50 or >= 75 || !play.Hostile.Trace.Thoughts.Any(t => t.Mood == "Searching" && t.Round <= 10)) continue; // Early enough for somebody to get there.
 
@@ -395,5 +396,43 @@ public class MindsBehaviourTests
                 }
 
         Assert.True(faults.Count == 0, $"{faults.Count}: {string.Join("; ", faults.Take(12))}");
+    }
+
+    /// <summary>They open up on the gate from behind the rocks, and then stay down and let off a shot now and then.</summary>
+    private sealed class Siege : IMind
+    {
+        public Order Decide(SideView view, Soldier me)
+        {
+            if (me.Name == "Lindqvist")
+            {
+                if (view.Round == 1 && view.Field.Nearest(new Point(-15, 40)) is { } rock && me.Hex != rock && view.Plan(new MoveOrder(rock)).Allowed) return new MoveOrder(rock);
+                if (view.Round % 2 == 0 && !me.Acted)
+                    foreach (var c in view.ContactsOf(me.Id).Where(c => c.InView))
+                        if (view.Plan(new FireOrder(c.Subject, "Snap")).Allowed) return new FireOrder(c.Subject, "Snap");
+            }
+
+            var down = new StanceOrder(Stance.Crouching);
+            return me.Stance != Stance.Crouching && view.Plan(down).Allowed ? down : new EndTurnOrder();
+        }
+
+        public ReactionOption React(SideView view, ReactionOffer offer) => offer.Options.First(o => o.Action == ReactionAction.Hold);
+    }
+
+    [Fact]
+    public void In_a_stand_off_somebody_comes_to_look()
+    {
+        int holding = 0, looking = 0;
+        for (var seed = 1; seed <= 8; seed++)
+        {
+            var play = new Rehearsal(Station, OutpostRoster.Build(Station, seed, "gate"), new Siege(), new HostileMind(seed), seed, "gate", MindModel.Normal.Rules(RuleBook.Default, "gate"), 9);
+            var free = play.Hostile.Trace.Thoughts.Where(t => t.Round is >= 3 and <= 8 && t.Name is "Ilic" or "Marek" or "Tomas" or "Brok").ToList();
+            var went = free.Where(t => t.Reason.StartsWith("looking for", StringComparison.Ordinal) || t.Reason.StartsWith("going to look", StringComparison.Ordinal) || t.Reason.StartsWith("searching", StringComparison.Ordinal)).ToList();
+            Assert.True(went.Count > 0, $"seed {seed}: nobody came");
+            looking += went.Count;
+            holding += free.Count(t => t.Reason.StartsWith("holding them", StringComparison.Ordinal) || t.Reason.StartsWith("keeping their heads down", StringComparison.Ordinal));
+        }
+
+        _out.WriteLine($"holding {holding}, looking {looking}");
+        Assert.True(holding * 3 < looking, $"{holding} turns spent holding nobody against {looking} looking for them");
     }
 }

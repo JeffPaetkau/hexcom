@@ -14,14 +14,14 @@ public sealed record MindModel
     /// <summary>Slower to act, quicker to lose the thread, worse shots, and each team fights its own fight.</summary>
     public static readonly MindModel Easy = new()
     {
-        Mistake = 4.5, HesitateChance = 0.5, KitRounds = 3, FlankShare = 0, SearchRounds = 4, PoorShot = 0.24, Marksmanship = -7, CutOffAfter = 6, Leaderless = 6, TrapRounds = 1,
+        Mistake = 4.5, HesitateChance = 0.5, KitRounds = 3, FlankShare = 0, SearchRounds = 4, PoorShot = 0.24, Marksmanship = -3, CutOffAfter = 6, Leaderless = 6, TrapRounds = 1,
         ReliefAfter = 7,
     };
 
     /// <summary>Few mistakes, better shots, and a team that uses yours against you. No more cautious than the others: a careful enemy is a kind one.</summary>
     public static readonly MindModel Hard = new()
     {
-        Mistake = 1.0, HesitateChance = 0.1, KitRounds = 1, PoorShot = 0.15, Marksmanship = 11, CutOffAfter = 2, Leaderless = 2,
+        Mistake = 1.0, HesitateChance = 0.1, KitRounds = 1, PoorShot = 0.15, Marksmanship = 15, CutOffAfter = 2, Leaderless = 2,
     };
 
     /// <summary>Points of Aim these people have over what the roster gives them. The roster applies it: see <see cref="OutpostRoster.Build"/>.</summary>

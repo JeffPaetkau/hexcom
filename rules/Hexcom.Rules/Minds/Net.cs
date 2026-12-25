@@ -372,6 +372,8 @@ internal sealed partial class Net
         if (fighting.Count > 0) Fight(view, people, fighting, fronts);
         else _flanks.Clear();
         if (chasing.Count > 0) Hunt(view, chasing, fronts);
+        else if (_line is { } line) _trace.Settle(view, line);
+        _line = null;
         Watch(view, teams.Where(t => !fighting.Contains(t) && !chasing.Contains(t)).ToList());
     }
 
@@ -521,7 +523,7 @@ internal sealed partial class Net
         var sent = round2 is null ? $"telling them to hold {_marks.Of(fronts[0].At)}"
             : $"sending {string.Join(" and ", people.Where(p => round2.Men.Contains(p.Id)).Take(2).Select(p => p.Name))} round {_marks.Via(round2.Form)}";
         if (teams.Any(Told) && sent != _lastOrders) _orders = _lastOrders = sent;
-        _trace.Settle(view, $"trouble {string.Join(" and ", fronts.Select(f => _marks.Of(f.At)))}; {string.Join("; ", words)}");
+        _line = $"trouble {string.Join(" and ", fronts.Select(f => _marks.Of(f.At)))}; {string.Join("; ", words)}";
     }
 
     private static bool Heavy(Soldier s) => s.Weapon.Modes.Any(m => m.Rounds > 1);
@@ -797,10 +799,15 @@ internal sealed partial class Net
             words.Add($"{looker.Name} looking{(pair.Length > 1 ? ", covered by " + pair.First(m => m != looker).Name : "")}");
         }
 
-        _trace.Settle(view, $"{(teams.Any(t => t.Men.Any(m => _sure.Contains(m.Id))) ? "lost them" : "somebody may be")} {_marks.Of(fronts[0].At)}; {string.Join("; ", words)}");
+        // Some holding them while others look is one plan, and is said as one.
+        _trace.Settle(view, $"{_line ?? $"{(teams.Any(t => t.Men.Any(m => _sure.Contains(m.Id))) ? "lost them" : "somebody may be")} {_marks.Of(fronts[0].At)}"}; {string.Join("; ", words)}");
+        _line = null;
     }
 
     private readonly HashSet<int> _lookers = new();
+
+    /// <summary>What has been settled so far this time about those who are in the thick of it, not yet written down.</summary>
+    private string? _line;
 
     /// <summary>By twos, and an odd man goes along with the last pair rather than off by himself.</summary>
     private static IEnumerable<Soldier[]> Pairs(List<Soldier> men)
