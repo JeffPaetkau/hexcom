@@ -157,7 +157,7 @@ internal sealed class Net
         var all = view.Own.Where(s => s.InPlay).Select(s => s.Id).ToList();
         HeardFight(view.Round, _lay.Near(r.Place.Point(), 6) ?? r.Place, r.Blur, all);
         var silent = view.Own.Where(s => s.Down).Select(s => s.Name).ToList();
-        _trace.Settle(view, $"asking round on the radio: shooting {_marks.Of(r.Place)}{(silent.Count > 0 ? $", and {string.Join(" and ", silent.Take(2))} does not answer" : ", and nobody knows whose")}");
+        _trace.Settle(view, $"asking round on the radio: shooting {_marks.Of(r.Place)}{(silent.Count > 0 ? $", and no answer from {string.Join(" or ", silent.Take(2))}" : ", and nobody knows whose")}");
     }
 
     /// <summary>The siren, or a relief team told on the way in.</summary>

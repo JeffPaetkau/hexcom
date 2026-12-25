@@ -245,6 +245,10 @@ public sealed partial class HostileMind
             return Settle(view, me, head, Array.Empty<Threat>(), me.Facing, Activity.Resting, "grabbing his boots and his rifle", hold: false);
         }
 
+        // Somebody who has crawled out of it with half his blood gone is not sent back in. He watches from where he is.
+        if (errand.Job is Job.Fix or Job.Flank or Job.Assault or Job.Search && (double)me.HitPoints / me.Stats.HitPoints < Model.FallBackAt)
+            return Stand(view, me, head, believed, new Errand(Job.Guard, me.Hex, errand.Trouble, null, "hurt, staying back and watching"));
+
         switch (errand.Job)
         {
             case Job.Alarm:
