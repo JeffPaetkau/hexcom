@@ -40,6 +40,9 @@ public sealed partial class Field
         return _steps[index] ??= LinksFrom(hex).Select(l => new NextStep(l.To, l.Price, l.Kind)).ToArray();
     }
 
+    /// <summary>The doors that a step out of a hex goes through.</summary>
+    internal IEnumerable<string> Doors(Hex hex) => LinksFrom(hex).Where(l => l.Door is not null).Select(l => l.Door!.Id);
+
     private readonly NextStep[]?[] _steps;
 
     /// <summary>
