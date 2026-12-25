@@ -8,7 +8,7 @@ namespace Hexcom.Game.Play;
 /// <summary>Moments worth a picture. The match is played by bots without one until the moment comes, then the picture takes over from there.</summary>
 public static class Scenarios
 {
-    public const string Names = "start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account";
+    public const string Names = "start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago ambush";
 
     /// <summary>Whether a battle has got to a scenario's moment. Null for a name that is not one.</summary>
     public static Func<Battle, bool>? Reached(string name) => name switch
@@ -21,6 +21,10 @@ public static class Scenarios
         "reaction" => b => b.Phase == Phase.Reaction && b.Window!.Asked == Side.Player,
         "watching" => b => Ours(b) && b.Plan(new EndTurnOrder()).Keeps is not null,
         "remembered" => b => Ours(b) && b.View(Side.Player).Remembered.Count > 0,
+        // Somebody gone from sight whom a grenade would still find, if he has not moved.
+        "ago" => b => Ours(b) && b.Active!.Grenades > 0 && b.View(Side.Player).ContactsOf(b.Active.Id).Concat(b.View(Side.Player).Remembered)
+            .Any(c => c is { InView: false, RoundsOld: > 0 } && b.Plan(new ThrowOrder(c.Place)) is { Allowed: true, Blast.Victims.Count: > 0 }),
+        "ambush" => b => Ours(b) && b.Plan(new EndTurnOrder()).Keeps is { Ambush: true },
         "firefight" => b => Ours(b) && Sees(b) && b.Mission.Statistics.Shots >= 8,
         "inside" => b => Ours(b) && b.Field.BuildingAt(b.Active!.Hex)?.Id == "main" && b.Mission.Statistics.Shots > 0
             && b.View(Side.Player).ContactsOf(b.Active.Id).Any(c => c.InView && b.Field.BuildingAt(c.Place)?.Id == "main"),

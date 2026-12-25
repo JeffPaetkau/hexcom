@@ -173,7 +173,7 @@ public partial class RaidScene : Node3D
                 _referee.Ready(Opponent());
                 return;
             }
-            _referee.Wind(Bot(), reached, _asked.RoundLimit);
+            _referee.Wind(_asked.Scenario == "ambush" ? new Lurker(Bot()) : Bot(), reached, _asked.RoundLimit);
             if (reached(_battle)) return;
             if (attempt > 25)
             {
@@ -720,7 +720,7 @@ public partial class RaidScene : Node3D
         if (_asked is { When: "perhaps", Scenario: not null } && _survey.Reach is { } around
             && around.All.FirstOrDefault(r => _survey.Plan(new MoveOrder(r.Hex, _survey.Gait)) is { Allowed: true } p && p.Witnesses.Any(w => w.Sees && (w.IfLooking || w.FromMemory))) is { Cost: > 0 } there)
             _intent.CursorAt = _footing.At(there.Hex);
-        if (_asked is { When: "ago", Scenario: not null }
+        if (_asked.Scenario == "ago"
             && _stage.Contacts.FirstOrDefault(c => c is { InView: false, RoundsOld: > 0 } && _survey.Plan(new ThrowOrder(c.Place)) is { Allowed: true, Blast.Victims.Count: > 0 }) is { } old)
         {
             _intent.Choose("grenade");
