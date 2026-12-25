@@ -24,6 +24,9 @@ public sealed class Settings
 
     public int ReachStyle { get; set; }
 
+    /// <summary>0 easy, 1 normal, 2 hard. Chosen on the briefing.</summary>
+    public int Difficulty { get; set; } = 1;
+
     /// <summary>Whether a new player is told things, and which they have been told.</summary>
     public bool Tips { get; set; } = true;
 
@@ -48,6 +51,7 @@ public sealed class Settings
         settings.EdgePan = file.GetValue(Section, "edge_pan", settings.EdgePan).AsBool();
         settings.Follow = file.GetValue(Section, "follow", settings.Follow).AsBool();
         settings.ReachStyle = file.GetValue(Section, "reach_style", settings.ReachStyle).AsInt32();
+        settings.Difficulty = Mathf.Clamp(file.GetValue(Section, "difficulty", settings.Difficulty).AsInt32(), 0, 2);
         settings.Tips = file.GetValue(Section, "tips", settings.Tips).AsBool();
         settings.TipsSeen.UnionWith(file.GetValue(Section, "tips_seen", System.Array.Empty<string>()).AsStringArray());
         settings.Windowed = file.GetValue(Section, "windowed", settings.Windowed).AsBool();
@@ -88,6 +92,7 @@ public sealed class Settings
             case "follow": Follow = value > 0.5f; break;
             case "edge": EdgePan = value > 0.5f; break;
             case "reach": ReachStyle = (int)value; break;
+            case "difficulty": Difficulty = Mathf.Clamp((int)value, 0, 2); break;
             case "tips":
                 Tips = value > 0.5f;
                 if (!Tips) TipsSeen.Clear();
@@ -117,6 +122,7 @@ public sealed class Settings
         file.SetValue(Section, "reach_style", ReachStyle);
         file.SetValue(Section, "windowed", Windowed);
         file.SetValue(Section, "tips", Tips);
+        file.SetValue(Section, "difficulty", Difficulty);
         file.SetValue(Section, "tips_seen", TipsSeen.ToArray());
         if (file.Save(Path) is var error and not Error.Ok) GD.PushWarning($"settings not saved: {error}");
     }

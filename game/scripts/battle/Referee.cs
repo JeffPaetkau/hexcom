@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Godot;
 using Hexcom.Rules;
 using Hexcom.Rules.Battles;
+using Hexcom.Rules.Minds;
 using Side = Hexcom.Rules.Side;
 
 namespace Hexcom.Game.Play;
@@ -34,12 +35,12 @@ public sealed class Referee
 {
     private const int MostOrdersInATurn = 40;
 
-    private readonly IMind _hostile;
+    private HostileMind _hostile;
     private readonly ConcurrentQueue<object> _out = new();
-    private Task? _work;
+    private Task? _work, _ready;
     private int _seen, _orders, _turnOf = -1;
 
-    public Referee(Battle battle, IMind hostile)
+    public Referee(Battle battle, HostileMind hostile)
     {
         Battle = battle;
         View = battle.View(Side.Player);
@@ -50,7 +51,23 @@ public sealed class Referee
 
     public SideView View { get; }
 
-    public bool Busy => _work is { IsCompleted: false };
+    public bool Busy => _work is { IsCompleted: false } || _ready is { IsCompleted: false };
+
+    /// <summary>What the other side thought, for reading when it is over.</summary>
+    public Trace Thoughts => _hostile.Trace;
+
+    /// <summary>Let the other side learn the ground, while the briefing is being read. Before the first order it may be another mind than the last.</summary>
+    public void Ready(HostileMind hostile)
+    {
+        if (_work is not null) return;
+        _hostile = hostile;
+        var before = _ready;
+        _ready = Task.Run(() =>
+        {
+            before?.Wait();
+            hostile.Prepare(Battle.View(Side.Hostile));
+        });
+    }
 
     /// <summary>Whether everything worked out so far has been handed over.</summary>
     public bool Drained => !Busy && _out.IsEmpty;
@@ -83,12 +100,13 @@ public sealed class Referee
 
     private void Run(Action first)
     {
-        if (Busy) throw new InvalidOperationException("The battle is already being worked on.");
+        if (_work is { IsCompleted: false }) throw new InvalidOperationException("The battle is already being worked on.");
 
         _work = Task.Run(() =>
         {
             try
             {
+                _ready?.Wait();
                 first();
                 Hand();
                 while (Battle.Phase != Phase.Over)

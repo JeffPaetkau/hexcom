@@ -66,7 +66,8 @@ public partial class RaidScene : Node3D
         _seed = _again ?? _asked.Seed ?? (int)(Time.GetUnixTimeFromSystem() % 100000);
         _again = null;
         _plan = Outpost.Build();
-        _roster = OutpostRoster.Build(_plan);
+        _roster = OutpostRoster.Build(_plan, _seed);
+        if (_asked.Difficulty is { } level) _settings.Difficulty = level;
         MakeBattle();
         GD.Print($"seed {_seed}");
 
@@ -81,12 +82,14 @@ public partial class RaidScene : Node3D
             Warm();
         }
 
-        if (_asked.Scenario is null && !_asked.SkipBriefing && !_asked.Auto) _hud.OpenBriefing(Papers.Briefing(_plan, _roster, Portrait));
+        if (_asked.Scenario is null && !_asked.SkipBriefing && !_asked.Auto) _hud.OpenBriefing(Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty));
         else Start();
         if (_asked is { Shot: not null, Scenario: null, Auto: false }) _pictures.Ready();
         if (_asked.Trials) AddChild(new Trials(_site, new Trials.Marks_(on => _marks.Visible = on), _cast, _hud, GetViewport()));
         if (_asked.HandTest) AddChild(new HandTest(_referee, _stage, _intent, _cast, _camera, _hud, _pictures, _asked.Shots));
     }
+
+    private HostileMind Opponent() => new(_seed, _settings.Difficulty switch { 0 => MindModel.Easy, 2 => MindModel.Hard, _ => MindModel.Normal });
 
     /// <summary>The battle itself, wound on to a scenario's moment if one was asked for: a seed that never gets there is passed over for the next.</summary>
     private void MakeBattle()
@@ -97,8 +100,12 @@ public partial class RaidScene : Node3D
         for (var attempt = 0; ; attempt++)
         {
             _battle = new Battle(_plan, _roster, _seed);
-            _referee = new Referee(_battle, new HostileMind(_seed));
-            if (reached is null) return;
+            _referee = new Referee(_battle, Opponent());
+            if (reached is null)
+            {
+                _referee.Ready(Opponent());
+                return;
+            }
             _referee.Wind(new SquadBot(_seed), reached, _asked.RoundLimit);
             if (reached(_battle)) return;
             if (attempt > 25)
@@ -198,6 +205,7 @@ public partial class RaidScene : Node3D
         {
             if (!_settings.Change(id, value)) return;
             if (id == "windowed") Resize();
+            if (id == "difficulty" && !_started) _referee.Ready(Opponent());
             ApplySettings();
             _settings.Save();
         };
@@ -234,7 +242,7 @@ public partial class RaidScene : Node3D
             _feed.Portraits[(side, role)] = picture;
         }
         _feed.Refresh(PhaseNow(), true);
-        if (!_started) _hud.OpenBriefing(Papers.Briefing(_plan, _roster, Portrait));
+        if (!_started) _hud.OpenBriefing(Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty));
     }
 
     /// <summary>
@@ -454,7 +462,7 @@ public partial class RaidScene : Node3D
         _sound.Stop("siren", 3f);
         var won = end.Mission.Verdict == Rules.Battles.Verdict.Won;
         _sound.Play(won ? Cue.Victory : Cue.Defeat);
-        _hud.OpenDebrief(Papers.Debrief(end, Portrait));
+        _hud.OpenDebrief(Papers.Debrief(end, Portrait) with { Account = Account.Of(_battle, _referee.Thoughts) });
         GD.Print($"over: seed {_seed} {end.Mission.Verdict} in round {end.Round}, {end.Mission.Statistics}; faults {_referee.Faults}; orders {_bot?.Orders}");
         if (_asked.Unattended) _pictures.Ready();
     }

@@ -21,12 +21,16 @@ public sealed class Tips
 
     private readonly BattleHud _hud;
     private readonly Settings _settings;
+    private ulong _said;
 
     public Tips(BattleHud hud, Settings settings) => (_hud, _settings) = (hud, settings);
 
     public void Say(string id)
     {
+        // One at a time: what is up now is not taken away before it can be read, except by what cannot wait.
+        if (id is not ("reaction" or "noticed") && Godot.Time.GetTicksMsec() - _said < 14000 && _said > 0) return;
         if (!_settings.Tips || !Words.TryGetValue(id, out var tip) || !_settings.TipsSeen.Add(id)) return;
+        _said = Godot.Time.GetTicksMsec();
         _hud.ShowTip(tip.Title, tip.Text);
         _settings.Save();
     }

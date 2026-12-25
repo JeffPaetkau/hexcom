@@ -564,7 +564,7 @@ public sealed class HudFeed
             var id = $"held-{own.Id}";
             wanted.Add(id);
             if (_fans.Contains(id)) continue;
-            _marks.ShowOverwatch(id, At(own.Hex), _survey.Fan(At(own.Hex), (float)own.Held!.Bearing, (float)own.Held.Degrees));
+            _marks.ShowOverwatch(id, At(own.Hex), _survey.Fan(At(own.Hex), (float)own.Held!.Bearing, (float)own.Held.Degrees), weight: 0.35f);
         }
         if (me is not null && _intent.Mode is Mode.Overwatch or Mode.Ambush)
         {
