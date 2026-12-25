@@ -66,7 +66,8 @@ public partial class RaidScene : Node3D
         _seed = _again ?? _asked.Seed ?? (int)(Time.GetUnixTimeFromSystem() % 100000);
         _again = null;
         _plan = Outpost.Build();
-        _roster = OutpostRoster.Build(_plan, _seed);
+        // Two of the six nights walk the patrol into the squad in the first rounds, before a player has had a choice to make.
+        _roster = OutpostRoster.Build(_plan, new[] { 0, 2, 4, 5 }[(_seed % 4 + 4) % 4]);
         if (_asked.Difficulty is { } level) _settings.Difficulty = level;
         MakeBattle();
         GD.Print($"seed {_seed}");
@@ -464,6 +465,8 @@ public partial class RaidScene : Node3D
         _sound.Play(won ? Cue.Victory : Cue.Defeat);
         _hud.OpenDebrief(Papers.Debrief(end, Portrait) with { Account = Account.Of(_battle, _referee.Thoughts) });
         GD.Print($"over: seed {_seed} {end.Mission.Verdict} in round {end.Round}, {end.Mission.Statistics}; faults {_referee.Faults}; orders {_bot?.Orders}");
+        if (_asked.Headless && _asked.Auto)
+            foreach (var r in Account.Of(_battle, _referee.Thoughts)) GD.Print($"  {r.Round}. {r.Headline}: {string.Join("; ", r.Lines.Select(l => $"{l.Who}, {l.Words} ({l.Mood})"))}");
         if (_asked.Unattended) _pictures.Ready();
     }
 
