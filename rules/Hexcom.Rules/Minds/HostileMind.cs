@@ -51,6 +51,7 @@ public sealed partial class HostileMind : IMind
         foreach (var head in _heads.Values) _lay.Flood(head.Home);
         foreach (var (_, panel) in _net.Panels) _lay.Flood(panel);
         if (_net.Core is { } core) _lay.Flood(core);
+        _net.LearnWaysOut();
     }
 
     public Order Decide(SideView view, Soldier me)
@@ -164,11 +165,16 @@ public sealed partial class HostileMind : IMind
 
                     _net.HeardFight(view.Round, n.Place, n.Blur, near);
                     break;
+                case NoiseHeard { Noise: NoiseKind.Pop, Friendly: false } pop:
+                    // Smoke does not come out of nowhere. Whoever hears it knows that there is somebody behind it.
+                    _net.HeardFight(view.Round, pop.Place, 5, pop.Listeners.Where(_heads.ContainsKey));
+                    break;
                 case AlarmRaised:
                     _net.Everyone(view.Round, view.Own.Where(s => s.InPlay).Select(s => s.Id));
                     break;
                 case ReliefArrived r:
                     _net.Everyone(view.Round, r.Soldiers, withPlaces: true);
+                    foreach (var id in r.Soldiers.Where(_heads.ContainsKey)) _heads[id].Dismounts = true;
                     break;
                 case Hurt h when _heads.ContainsKey(h.Soldier):
                     var hit = view.Own.First(s => s.Id == h.Soldier).Hex;
@@ -245,6 +251,7 @@ public sealed partial class HostileMind : IMind
         head.Futile.Clear();
         Look(view, me, head);
         MissTheCore(view, me);
+        if (view.ContactsOf(me.Id).FirstOrDefault(c => c.How == LearnedBy.Sign || (c.How == LearnedBy.Sight && c.Rung >= Rung.Searching)) is { } sign) _net.FirstSign(me.Id, sign.Place);
         // He has come upon one of theirs lying there, and tells himself what that means.
         if (view.ContactsOf(me.Id).FirstOrDefault(c => c.How == LearnedBy.Body && c.RoundsOld <= 1) is { } body
             && view.Own.Where(s => s.Down).OrderBy(s => _lay.Metres(s.Hex, body.Place)).FirstOrDefault() is { } man) _net.Fell(man.Id, body.Place, view.Round, new[] { me.Id });
@@ -262,6 +269,7 @@ public sealed partial class HostileMind : IMind
         var threats = contacts.Select(Threat.From).ToList();
         var errand = _net.For(view, me);
 
+        if (head.Dismounts && Dismount(view, me, head, threats) is { } down) return down;
         if (!contacts.Any(c => c.InView && c.Rung >= Rung.Alerted) || me.Ap >= 65)
             if (News(view, me, head) is { } news) return news;
         if (head.Mood == Mood.Fighting) return Fight(view, me, head, contacts, threats, errand);
@@ -377,6 +385,13 @@ public sealed partial class HostileMind : IMind
             : threats.Count > 0 && _lay.HasCover(me.Hex) && !hold ? Stance.Crouching : me.Stance);
         if (want != me.Stance && Can(view, new StanceOrder(want))) return new Act(new StanceOrder(want), activity, reason);
 
+        // There is nothing to see in the middle of a cloud. Somebody will come out at one side of it.
+        if (hold && !threats.Any(t => t.Shootable) && Screen.Edge(view.Field, me, bearing) is { } edge)
+        {
+            (bearing, width) = (edge, Math.Min(width, 90));
+            if (!reason.Contains("smoke", StringComparison.Ordinal)) reason += ", watching the edge of the smoke";
+        }
+
         if (hold && Fighter.RoundsReady(me) > 0)
         {
             var arc = new OverwatchOrder(bearing, width);
@@ -433,5 +448,25 @@ public sealed partial class HostileMind : IMind
         if (head.Heard is { } h && head.HeardSince < round && round - h.Round <= 2 && head.KitLeft == 0 && _net.About(me.Id) is null)
             return Say(Topic.Shooting, h.Place, $"asking on the radio what the shooting is {_marks.Of(h.Place)}");
         return null;
+    }
+
+    /// <summary>
+    /// The first thing anybody does who has just been set down on a road in the middle of a fight: get behind something that is between him
+    /// and them. Only then does he look for somebody to shoot at.
+    /// </summary>
+    private Act? Dismount(SideView view, Soldier me, Head head, List<Threat> threats)
+    {
+        head.Dismounts = false;
+        var eyes = _net.Eyes(view.Round, threats, me.Id);
+        double Bare(Hex h) => eyes.Count > 0 ? eyes.Sum(e => _fighter.Danger(h, Stance.Crouching, e)) : 0;
+        var here = Bare(me.Hex);
+        if (_lay.HasCover(me.Hex) && here < 1) return null;
+        var taken = Mates(view, me).Select(m => m.Hex).ToHashSet();
+        var best = view.Reach(me, Gait.Walk, me.Ap - 8).All.Where(r => r.Hex != me.Hex && _lay.HasCover(r.Hex) && taken.All(m => _lay.Metres(m, r.Hex) > 1.9))
+            .Select(r => (r.Hex, Price: Bare(r.Hex) * 2 + r.Cost * 0.03)).OrderBy(x => x.Price).FirstOrDefault();
+        if (best.Hex == default || best.Price > here * 2 + 4) return Screen.Between(view, _lay, me, eyes) is { } smoke ? Again(head, smoke, Activity.TakingCover, "nothing to get behind, throwing smoke") : null;
+        head.Moves++;
+        var run = new MoveOrder(best.Hex);
+        return Can(view, run) ? Again(head, run, Activity.TakingCover, "off the truck and behind something") : null;
     }
 }

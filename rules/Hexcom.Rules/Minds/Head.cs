@@ -68,6 +68,9 @@ internal sealed class Head
     public (Activity, string)? Said;
     public bool HadHisFright;
 
+    /// <summary>He has only just been set down here and has not got behind anything yet.</summary>
+    public bool Dismounts;
+
     /// <summary>What news he last passed on, when, and of what place.</summary>
     public readonly Dictionary<Topic, (int Round, Hex Place)> Spoke = new();
 
