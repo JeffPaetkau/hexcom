@@ -369,6 +369,7 @@ public sealed class HudFeed
         var notes = new List<string>();
         if (best.StoppedBy == Stopper.Glass) notes.Add("glass first");
         if (best.RoundsOld > 0) notes.Add(best.RoundsOld == 1 ? "seen a round ago" : $"seen {best.RoundsOld} rounds ago");
+        else if (!best.InView) notes.Add("if still there");
         notes.Add(best.Mode.Name.ToLowerInvariant());
         return new ShotFrom((float)best.Chance, who, string.Join(", ", notes));
     }
@@ -564,9 +565,13 @@ public sealed class HudFeed
         if (_stage.OwnOf(_stage.Active) is { InPlay: true } active && _cast.Of(active.Id) is { } actor) _marks.ShowActive(actor.Feet);
         else _marks.HideActive();
 
+        Lap?.Invoke("ground:man");
         Fans(me);
+        Lap?.Invoke("ground:fans");
         Contacts();
+        Lap?.Invoke("ground:contacts");
         Beacons();
+        Lap?.Invoke("ground:beacons");
 
         if (me is null)
         {
@@ -629,7 +634,9 @@ public sealed class HudFeed
         _marks.ShowGhost(At(far.Hex), 0f, true);
         _marks.ShowCursor(At(far.Hex), CursorKind.Move);
         _marks.ShowSightLines(new[] { new SightLine(Eye(me), At(far.Hex) + Vector3.Up, SightKind.Clear) });
-        _ = _survey.Fan(At(me.Hex), 0f, 90f);
+        // Among the arcs that are up, so the first look at the ground clears it away even if the battle begins before this is over.
+        _marks.ShowOverwatch("rehearsed", At(me.Hex), _survey.Fan(At(me.Hex), 0f, 90f));
+        _fans.Add("rehearsed");
         _marks.ShowThrow(Eye(me), At(far.Hex), 4f, true);
         _marks.ShowLandings(new[] { (At(far.Hex), 1f, false) });
         _marks.ShowSmoke("aim", At(far.Hex), 3f, (_, _) => true);
@@ -638,6 +645,8 @@ public sealed class HudFeed
     public void Rehearsed()
     {
         PutAway();
+        _marks.HideOverwatch("rehearsed");
+        _fans.Remove("rehearsed");
         _shown = default;
         _hud.Show(State);
         _marks.HideReach();

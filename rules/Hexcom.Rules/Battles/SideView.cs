@@ -154,7 +154,8 @@ public sealed partial class SideView
 
     /// <summary>
     /// How a shot by one of ours would stand from a hex he might be in, at a contact where it was last known to be. Null when he knows of no
-    /// such opponent. It does not ask whether he may: a chance of 0 is no line or out of range.
+    /// such opponent. It does not ask whether he may, nor whether he will have
+    /// made the man out by then (the shots in a move's plan do): a chance of 0 is no line or out of range.
     /// </summary>
     public ShotPlan? ShotFrom(Soldier soldier, Hex hex, Stance stance, int target, FireMode mode)
         => ContactsOf(soldier.Id).FirstOrDefault(c => c.Subject == target) is { } c

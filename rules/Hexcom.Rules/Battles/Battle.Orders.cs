@@ -116,7 +116,7 @@ public sealed partial class Battle
         var stance = StanceCost(s, move.Gait);
         return Priced(s, move, steps[^1].Tick, WitnessesOf(s, steps, move.Gait)) with
         {
-            Move = new MovePlan(move.Gait, steps, stance, ShotsFrom(s, move.To, StanceOf(move.Gait), steps[^1].Facing, s.Ap - steps[^1].Tick)),
+            Move = new MovePlan(move.Gait, steps, stance, ShotsAfter(s, steps, StanceOf(move.Gait))),
         };
     }
 
@@ -159,9 +159,7 @@ public sealed partial class Battle
         var behind = !track.InView && track.Certainty >= Rules.Noticing.Alerted && track.Confirmed >= Round - 1
                      && Attention(s, track.Place) <= Rules.Noticing.RearShare;
         if (!track.InView && !behind) return plan with { Refusal = "He cannot see him" };
-        if (shot.Range > s.Weapon.Range) return plan with { Refusal = "Out of range" };
-        if (shot.Exposure <= 0) return plan with { Refusal = shot.StoppedBy == Stopper.EnergyFence ? "The energy fence stops it" : "Something is in the way" };
-        if (WeaponRefusal(s, mode) is { } why) return plan with { Refusal = why };
+        if ((ShotRefusal(s, shot) ?? WeaponRefusal(s, mode)) is { } why) return plan with { Refusal = why };
 
         return plan with
         {
@@ -462,7 +460,12 @@ public sealed partial class Battle
 
         // Whatever it was, he was at it for a while, and anybody could look at him and he at them.
         Clock = done;
-        if (s.InPlay) Watch(s, plan.Cost, moving: false);
+        if (s.InPlay)
+        {
+            Watch(s, plan.Cost, moving: false);
+            PickOut(s);
+        }
+
         Run(new Running(s, done - plan.Cost, Array.Empty<PathStep>()) { Tick = plan.Cost });
     }
 

@@ -353,6 +353,10 @@ public sealed partial class Battle
         }
 
         Sound(thrower, landed, NoiseKind.Blast, Rules.Noise.Blast, 0, shot: true);
+
+        // Guards who had no idea of anybody go and look where it burst, as at a door found open.
+        if (thrower.Side == Side.Player && ContactOf(Side.Hostile, thrower) is null)
+            foreach (var guard in Opponents(thrower).Where(o => Earshot(o, landed) <= Rules.Noise.ShotNear).ToList()) Think(guard, thrower, Rules.Noticing.SignWorth, landed, 3, LearnedBy.Sign);
         SettleAll(thrower);
     }
 }

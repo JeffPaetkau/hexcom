@@ -57,12 +57,14 @@ public sealed class CameraWork
     }
 
     /// <summary>Look at two places within the part of the screen the interface leaves free, in its own units.</summary>
-    public void LookWithin(Rect2 free, Vector3 first, Vector3 second)
+    /// <param name="slack">Leave the camera be as long as both are anywhere in it, and not only when they are well inside.</param>
+    public void LookWithin(Rect2 free, Vector3 first, Vector3 second, bool slack = false)
     {
         var size = _camera.Lens.GetViewport().GetVisibleRect().Size;
         var part = new Rect2(free.Position / size, free.Size / size);
         var inner = part.GrowIndividual(-part.Size.X * 0.08f, -part.Size.Y * 0.16f, -part.Size.X * 0.08f, -part.Size.Y * 0.08f);
-        if (!Inside(inner, first) || !Inside(inner, second)) Go(inner, true, first, second);
+        var enough = slack ? part.GrowIndividual(-0.03f, -0.07f, -0.03f, -0.02f) : inner;
+        if (!Inside(enough, first) || !Inside(enough, second)) Go(inner, true, first, second);
     }
 
     private void Show(Rect2 enough, Vector3 at)

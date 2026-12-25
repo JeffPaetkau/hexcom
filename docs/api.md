@@ -112,7 +112,9 @@ view, and a "movement" or "sound" marker below that, `Blur` metres wide. `Contac
 far as can be told, and could shoot him while he does it or where it leaves him, with about the chance of a standard shot. A door the order itself
 opens, or smoke it throws, is not reckoned with there.
 `Plan(a move).Move.Shots` has the best three shots he would have from its end, with the points left. `StoppedBy` on a shot, a threat and an exposure
-says why somebody can be seen and not hit: the energy fence stops everything, a pane only the first round. Shots and threats at somebody out of view
+says why somebody can be seen and not hit: the energy fence stops everything, a pane only the first round. A shot is promised only when `Refusal` is
+null and `Affordable` true: it counts what this soldier will have made out with his own eyes on arriving, by the sum the noticing uses, whoever else
+sees the man. If he will not have ("He will not have picked him out yet"), `FindCost` is what he would have to spend facing him first. Shots and threats at somebody out of view
 suppose him still where he was last known to be: show `RoundsOld`.
 A mind should decide from `ContactsOf(me)`, and declare what it is doing with `DeclareOrder` (free).
 
@@ -149,6 +151,9 @@ side by side.
 - The relief takes 5 rounds from the alarm.
 - Bursts climb: `ShotPlan.Rounds` has each round's chance, 12 points less than the one before. Every shot (one `FireOrder` or one shot from the bank)
   after a man's first in the same turn, whoever's turn it is, is 20 points worse, and a frag grenade counts as one. `ShotPlan.Chance` is the first round's.
+- What somebody leaves behind is not where he is. A blast, a pop of smoke, a door or a pane found otherwise, a body: none moves a contact that the side has
+  of him. Guards who had none at all grow suspicious of the place (35, `LearnedBy.Sign`); the squad gets no contact from any of them, only the event.
+  A shot, a step, a voice, a kicked door and the generator's switch do tell where the man is, for he is there.
 - A grenade does 22 at the centre. `BlastPlan.Landings` lists every hex it may burst in, falling short included, and each `BlastVictim` has the least
   and the most it may do him, the chance that it hurts him and the chance that it puts him down. The warning says if one of ours could be caught.
   An opponent out of view may have gone: `StillThere` (0.8 this round, 0.6 of that for each round since; 0.95 and 0.9 for a post not known to be
@@ -166,6 +171,10 @@ side by side.
   `Soldier.Watches` during his turn. Any other order ends it. The same goes for an ambush (`HeldArc.Ambush`), which
   also ends for everybody it was sprung for, whether or not he fired.
 - Somebody already in combat, surprised by a man within 4 m of him or about to be, has his whole bank and loses no beat.
+- **Picking out.** On his own turn, at its start and after each thing he does, a soldier makes out at once (75) whoever a mate has in view at that
+  moment, if he is alert or better, looks straight at the place (the 120 degrees in front), is within 40 m and sees at least 0.4 of the man, and not out
+  of a lit room. It is for both sides. A guard who has had no word is not awake enough, one who has had a call still has to go and look, and a sighting
+  nobody has any more, or a guess, is worth nothing. One of the squad who is keeping silent beside an unaware guard tells nobody. `NoticeRules.PointedOutMetres` 0 turns it off.
 - A move runs to its end whoever comes into view: the owner's ruling.
 - Smoke is `ThrowOrder(at, GrenadeKind.Smoke)`, from `RosterEntry.Smokes` and `Soldier.Smokes`, at the price and reach of the other kind. The cloud (3 m,
   2.6 m high) stands at once and takes half of what is seen for each metre of it on the line from eye to chest: two metres hide a man. That share comes off

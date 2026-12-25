@@ -60,7 +60,12 @@ public sealed partial class Intent : Node
         hud.Cancelled += Cancel;
         hud.EndTurnPressed += EndTurn;
         hud.NextTarget += StepTarget;
-        hud.UnitClicked += id => { if (int.TryParse(id, out var unit)) ClickUnit(unit); };
+        hud.UnitClicked += id =>
+        {
+            // With an arc or a throw in hand a tag on the map is only in the way: what is drawn on the ground behind it is meant.
+            if (Open && Mode is Mode.Overwatch or Mode.Ambush or Mode.Grenade && Cursor is not null) Confirm();
+            else if (int.TryParse(id, out var unit)) ClickUnit(unit);
+        };
         hud.UnitHovered += id => PointedUnit = int.TryParse(id, out var unit) ? unit : null;
         hud.ReactionAnswered += Answer;
         hud.ReactionPointedAt += id => { PointedReaction = id; Version++; };
@@ -535,7 +540,12 @@ public sealed partial class Intent : Node
         }
         else Cursor = null;
 
+        // One of ours is pointed at by his feet or his tag. Past his shoulder it is the ground behind him that is meant, and then the way
+        // there is shown: nothing may be ordered by a click that was not on the screen before it.
+        if (HoverUnit is { } mate && _stage.OwnOf(mate) is { } own && (Cursor is not { } ground || Hex.At(ground.X, ground.Z) != own.Hex))
+            HoverUnit = Cursor is { } foot ? _stage.Own.FirstOrDefault(o => o.InPlay && o.Hex == Hex.At(foot.X, foot.Z))?.Id : null;
         if (PointedUnit is { } pointed) HoverUnit = pointed;
+        if (Mode == Mode.Move && HoverUnit is { } ours && _stage.IsOurs(ours)) (Hover, HoverDoor, HoverPlace) = (null, null, null);
         if (before != (Hover, HoverUnit, HoverDoor, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor)) Version++;
     }
 

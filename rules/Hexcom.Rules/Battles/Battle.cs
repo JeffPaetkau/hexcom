@@ -208,6 +208,7 @@ public sealed partial class Battle
         Note(new TurnBegan(soldier.Id), Audience(soldier));
         CoolDown(soldier);
         Report(soldier);
+        PickOut(soldier);
     }
 
     /// <summary>His last look round, the bank, and on to the next man.</summary>

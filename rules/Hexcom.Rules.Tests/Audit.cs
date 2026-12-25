@@ -238,7 +238,7 @@ public sealed class Audit
             {
                 // Two who bump into each other round a corner need not have had a line before they touched.
                 LearnedBy.Sight => near < 0.1 && (Glimpsed(s, c.Subject) || _been[s.Id].Any(h => Away(h, c.Place) < 2.2)),
-                LearnedBy.Sound => near <= c.Blur + 1.5 || fresh.Any(e => e is GrenadeBurst g && g.Centre.Plan.DistanceTo(_battle.Field.Stand(c.Place).Plan) <= c.Blur + 2),
+                LearnedBy.Sound => near <= c.Blur + 1.5,
                 LearnedBy.Flash => fresh.Any(e => e is ShotFired f && f.Shooter == c.Subject) && near <= c.Blur + 1.5,
                 LearnedBy.BeingShot => fresh.Any(e => e is ShotFired f && f.Shooter == c.Subject && f.Aimed == s.Id) && near <= c.Blur + 1.5,
                 LearnedBy.Told => _battle.Everyone.Any(f => f.Side == s.Side && f != s && (_held[f.Id].Any(h => h.Subject == c.Subject && h.Place == c.Place)
@@ -250,6 +250,10 @@ public sealed class Audit
                                   || _battle.Site.Walls.Any(w => w.Matter == Matter.Glass && Middle(w.Id).DistanceTo(_battle.Field.Stand(c.Place).Plan) < 2),
                 _ => false,
             };
+            // What he only left behind him moves nobody's idea of where he is.
+            var known = _battle.Everyone.Any(f => f.Side == s.Side && f.InPlay && _held[f.Id].Any(h => h.Subject == c.Subject && h.Rung >= Rung.Searching));
+            if (c.How is LearnedBy.Sign or LearnedBy.Body && known) That(fresh.Any(e => e is PowerCut), what, $"{s} takes {subject} to be at {c.Place} by {c.How}, though his side knew better");
+
             That(came, what, $"{s} holds {subject} at {c.Place} by {c.How}, blur {c.Blur:F1}, and could not");
         }
     }

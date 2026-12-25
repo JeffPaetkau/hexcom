@@ -137,6 +137,117 @@ public sealed class ForecastTests
     }
 
     [Fact]
+    public void A_shot_promised_from_the_end_of_a_move_is_there_when_he_arrives()
+    {
+        int kept = 0, broken = 0, rightlyNot = 0, tooModest = 0;
+        var seeds = (Environment.GetEnvironmentVariable("HEXCOM_STRESS") ?? "6-7").Split('-').Select(int.Parse).ToArray();
+        for (var seed = seeds[0]; seed <= seeds[1]; seed++)
+        {
+            var battle = new Battle(Rosters.Station, Rosters.Outpost(Rosters.Station), seed);
+            var dice = new Random(seed);
+            var mind = new Wanderer(seed);
+            for (var i = 0; i < 260 && battle.Phase != Phase.Over; i++)
+            {
+                if (battle.Phase == Phase.Reaction) { battle.AnswerSuggested(); continue; }
+                var me = battle.Active!;
+                var view = battle.View(me.Side);
+                var ways = view.Reach(me).All.Select(r => r.Hex).Where(h => h != me.Hex).ToList();
+                if (ways.Count == 0 || !view.Contacts.Any(c => c.Rung >= Rung.Searching))
+                {
+                    if (!battle.Commit(mind.Decide(view, me)).Allowed) battle.Commit(new EndTurnOrder());
+                    continue;
+                }
+
+                var plan = battle.Plan(new MoveOrder(ways[dice.Next(ways.Count)], (Gait)dice.Next(2)));
+                if (!plan.Allowed) { battle.Commit(new EndTurnOrder()); continue; }
+                var stood = battle.Everyone.Select(s => (s.Hex, s.Stance)).ToList();
+                var mark = battle.Log.Count;
+                battle.Commit(plan.Order);
+
+                // Only where nothing else happened on the way.
+                var quiet = battle.Phase == Phase.Order && battle.Active == me && me.Hex == plan.Move!.Steps[^1].Hex && battle.Everyone.All(s => s == me || (s.Hex, s.Stance) == stood[s.Id])
+                            && !battle.Log.Skip(mark).Any(e => e is Reacted or DoorMoved or GlassBroken or SmokeThinned);
+                if (quiet)
+                    foreach (var shot in plan.Move!.Shots.Where(s => s.InView && s.Affordable))
+                    {
+                        var there = battle.Plan(new FireOrder(shot.Enemy, shot.Mode.Name));
+                        if (shot.Refusal is null && there.Allowed) kept++;
+                        else if (shot.Refusal is null) { broken++; _out.WriteLine($"{seed}: {me.Name} {shot}: {there.Refusal}"); }
+
+                        // He may turn and fire at where he himself last had the man, but the others can see that he has gone from there.
+                        else if (!there.Allowed || view.ContactsOf(me.Id).Single(c => c.Subject == shot.Enemy).Place != battle.Everyone[shot.Enemy].Hex) rightlyNot++;
+                        else { tooModest++; _out.WriteLine($"{seed}: {me.Name} {shot}: could after all"); }
+                        if (there.Allowed && shot.Refusal is null) Assert.Equal(shot.Chance, there.Shot!.Chance, 6);
+                    }
+
+                if (battle.Phase == Phase.Order) battle.Commit(new EndTurnOrder());
+            }
+        }
+
+        _out.WriteLine($"{kept} kept, {broken} broken, {rightlyNot} rightly not promised, {tooModest} that he had after all");
+        Assert.Equal(0, broken);
+        Assert.True(kept > 20 && rightlyNot > 2);
+        Assert.InRange(tooModest, 0, (kept + rightlyNot) / 50);
+    }
+
+    /// <summary>Two of one side and one of the other in the open, and a long wall that keeps the second from seeing what the first has in plain view.
+    /// The first watches an arc, so he has not been on the radio; the second has his back to him.</summary>
+    private static Battle Pair(double metres, Alertness second = Alertness.Alert, bool guards = false)
+    {
+        var walls = Plans.Empty(80, new Wall("w", new(6, 3), new(6, 30), 3));
+        var battle = new Battle(walls, guards
+            ? new[]
+            {
+                Rosters.Theirs(new(0, 0), 90, alertness: Alertness.Combat, initiative: 30), Rosters.Theirs(new(0, 7), 180, alertness: second, name: "Second", initiative: 20),
+                Rosters.Ours(new(metres, 0), 90, initiative: 1),
+            }
+            : new[]
+            {
+                Rosters.Ours(new(0, 0), 90, initiative: 30), Rosters.Ours(new(0, 7), 180, alertness: second, name: "Second", initiative: 20), Rosters.Theirs(new(metres, 0), 90, initiative: 1),
+            }, 1);
+        battle.Commit(new OverwatchOrder(90, 60));
+        Assert.True(battle.Active is { Id: 1 });
+        var side = battle.Everyone[0].Side;
+        Assert.True(battle.View(side).ContactOn(2) is { InView: true });
+        Assert.DoesNotContain(battle.View(side).ContactsOf(1), c => c.InView);
+        return battle;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Whoever_walks_round_a_corner_and_faces_a_man_a_mate_has_in_view_makes_him_out_as_he_arrives(bool guards)
+    {
+        var battle = Pair(30, guards: guards);
+        var plan = battle.Plan(new MoveOrder(At(battle, 3, 1.5), Gait.Walk));
+        var shot = Assert.Single(plan.Move!.Shots);
+        Assert.Equal((null, 0, true), (shot.Refusal, shot.FindCost, shot.Affordable));
+        battle.Commit(plan.Order);
+        Assert.True(battle.Plan(new FireOrder(2, shot.Mode.Name)).Allowed);
+
+        // Walking away from the man he comes into the open with his back to him: he still has to turn and look.
+        battle = Pair(30, guards: guards);
+        plan = battle.Plan(new MoveOrder(At(battle, -4, 1), Gait.Walk));
+        shot = Assert.Single(plan.Move!.Shots);
+        Assert.Equal(("He will not have picked him out yet", shot.TurnCost), (shot.Refusal, shot.FindCost));
+        battle.Commit(plan.Order);
+        Assert.Equal("He cannot see him", battle.Plan(new FireOrder(2, "Snap")).Refusal);
+        battle.Commit(new TurnOrder(90));
+        Assert.True(battle.Plan(new FireOrder(2, "Snap")).Allowed);
+    }
+
+    [Theory]
+    [InlineData(60, Alertness.Alert)]
+    [InlineData(30, Alertness.Relaxed)]
+    public void Far_off_or_half_asleep_he_has_to_find_the_man_for_himself(double metres, Alertness second)
+    {
+        var battle = Pair(metres, second, guards: true);
+        battle.Commit(new MoveOrder(At(battle, 3, 1.5), Gait.Walk));
+        battle.Commit(new TurnOrder(90));
+        Assert.Equal("He cannot see him", battle.Plan(new FireOrder(2, "Snap")).Refusal);
+    }
+
+    [Fact]
     public void The_forecast_of_a_move_is_quick_enough_to_follow_the_pointer()
     {
         var battle = new Battle(Rosters.Station, Rosters.Outpost(Rosters.Station), 3);

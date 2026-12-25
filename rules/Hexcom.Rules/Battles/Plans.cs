@@ -51,12 +51,15 @@ public sealed record MovePlan(Gait Gait, IReadOnlyList<PathStep> Steps, int Stan
 /// <summary>A shot he would have after a move, at somebody where he was last known to be.</summary>
 /// <param name="Mode">The best he could pay for; the cheapest if he could pay for none.</param>
 /// <param name="Chance">That its first round hits.</param>
-/// <param name="Affordable">Whether he would have the points left.</param>
+/// <param name="Affordable">Whether he would have the points left, after finding him if he must.</param>
 /// <param name="TurnCost">What it would cost only to turn to face him. A shot has the turn in its price.</param>
 /// <param name="StoppedBy">Glass spends the first round. The energy fence stops all of them.</param>
 /// <param name="RoundsOld">How old the sighting is.</param>
-/// <param name="Refusal">Why the weapon would not fire, if it would not.</param>
-public sealed record ShotAfter(int Enemy, FireMode Mode, double Chance, double DownChance, bool Affordable, int TurnCost, Stopper StoppedBy, int RoundsOld, string? Refusal);
+/// <param name="Refusal">Why he could not take it on arriving, if he could not: he has not made him out himself, whoever else sees him, or the weapon would not fire.
+/// The chance is then what it would be once that is mended. Promise a shot only when this is null and it is affordable.</param>
+/// <param name="FindCost">Points he would have to spend facing him, the turn included, before he had made him out. 0 if he will have on arriving.</param>
+/// <param name="InView">Somebody of his side sees him now. If not, all this supposes him still there.</param>
+public sealed record ShotAfter(int Enemy, FireMode Mode, double Chance, double DownChance, bool Affordable, int TurnCost, Stopper StoppedBy, int RoundsOld, string? Refusal, int FindCost, bool InView);
 
 /// <summary>An opponent who already knows of him, as far as can be told, and has or would have a line to him.</summary>
 /// <param name="Chance">About what a standard shot of his would have where the order leaves him.</param>

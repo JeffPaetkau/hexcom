@@ -76,6 +76,19 @@ public sealed class Careful : IMind
     private static Vector2 At(Hex hex) => hex.Point().ToVector();
 }
 
+/// <summary>For a picture: lies in wait whenever it can.</summary>
+public sealed class Lurker : IMind
+{
+    private readonly IMind _then;
+
+    public Lurker(IMind then) => _then = then;
+
+    public ReactionOption React(SideView view, ReactionOffer offer) => _then.React(view, offer);
+
+    public Order Decide(SideView view, Soldier me)
+        => view.Plan(new ArmAmbushOrder(me.Facing)) is { Allowed: true } plan ? plan.Order : new EndTurnOrder();
+}
+
 /// <summary>For the tests: whoever has smoke and somebody in view puts it between them, and then the other mind goes on.</summary>
 public sealed class Smoker : IMind
 {

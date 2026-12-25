@@ -53,6 +53,12 @@ public sealed partial class HandTest : Node
                 await Frames(90);
                 await Picture();
                 for (var i = 0; i < 3; i++) await Press(Key.Down);
+                // Easy, Hard and back, with the mouse.
+                async Task<string> Garrison(float x) { await Click(new Vector2(x, 814f)); await Frames(40); await Picture(); return _situation(); }
+                var normal = _situation();
+                var (easy, hard) = (await Garrison(654f), await Garrison(799f));
+                Check("a click on Easy gives them longer, and one on Hard takes it back", easy != normal && easy.Contains("seven rounds") && hard.Contains("five rounds"), $"{easy} / {hard}");
+                await Garrison(726f);
                 Check("the page says another time for the relief by another way in", gate == "gate" && _hud.Way != gate && _situation() != text, $"{gate} {_hud.Way}");
                 // Begun before the battle for that choice is ready: it has to wait for it, and be the right one.
                 await Press(Key.Space);
@@ -107,24 +113,44 @@ public sealed partial class HandTest : Node
             var aimed = _intent.Targets().Count > 0;
             if (aimed) await Aim();
 
+            // One of his own men: nothing is shown, and a click sends him nowhere. Past the man's head the ground is meant, and says so.
+            if (_stage.Own.FirstOrDefault(o => o.InPlay && o.Id != me.Id && new Rect2(250f, 180f, 1000f, 480f).HasPoint(_camera.Lens.UnprojectPosition(_cast.Of(o.Id)!.Feet))) is { } mate)
+            {
+                var stood = me.Hex;
+                await Click(_camera.Lens.UnprojectPosition(_cast.Of(mate.Id)!.Feet + Vector3.Up * 0.02f));
+                await Frames(60);
+                Check("a click on one of ours sends nobody anywhere", _referee.View.Active == me && _intent.Open && me.Hex == stood);
+                await Frames(60);
+                await Move(_camera.Lens.UnprojectPosition(_cast.Of(mate.Id)!.Chest));
+                await Frames(10);
+                Check("the ground past a man is only ordered with its card up", _intent.HoverUnit is not null || _intent.Hover is null || _intent.Hover == me.Hex || _hud.State.Hover is not null, $"{_intent.Hover} unit {_intent.HoverUnit} ground {_intent.Cursor}");
+                await Picture();
+            }
+
+            // Think for a while: he must still be seen to walk afterwards.
+            await Frames(400);
+
             // Point, then walk.
-            var goal = _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost is > 15 and < 40).OrderBy(r => r.Hex.Q).First().Hex;
+            var goal = _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost is > 15 and < 40 && Clear(r.Hex)).OrderBy(r => r.Hex.Q).First().Hex;
             await Move(OnScreen(goal));
             Check($"pointing at {goal} finds it", _intent.Hover == goal, $"found {_intent.Hover}");
             await Picture();
+            var left = _cast.Of(me.Id)!.Feet;
             await Click(OnScreen(goal));
+            Check("after a long think he sets out, and is not there at once", _cast.Of(me.Id)!.Feet.DistanceTo(left) < 1f, $"{_cast.Of(me.Id)!.Feet.DistanceTo(left):0.0} m in a few frames");
             await Ours();
+            await Frames(200);
             Check("a click walks there", me.Hex == goal, $"he is at {me.Hex}");
             Check("and leaves him the rest of his turn", _referee.View.Active == me && me.Ap < 100, $"{me.Ap} left");
 
             // With nobody about, the next order can be given before he has got there, and he goes on to it.
             if (!_stage.Contacts.Any(Cast.Drawn) && me.Ap > 55 && !OS.GetCmdlineUserArgs().Contains("--scenario"))
             {
-                Hex Near(Hex not, int least, int most) => _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost > least && r.Cost < most && r.Hex != not).OrderBy(r => -r.Hex.Q).First().Hex;
+                Hex Near(Hex not, int least, int most) => _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost > least && r.Cost < most && r.Hex != not && Clear(r.Hex)).OrderBy(r => -r.Hex.Q).First().Hex;
                 await Click(OnScreen(Near(me.Hex, 28, 38)));
                 await Ours();
                 var short_ = _cast.Of(me.Id)!.Feet.DistanceTo(_intent.PlaceOf(me.Hex));
-                Check("the next order is taken while he is still walking", short_ > 0.5f, $"he was {short_:0.0} m short");
+                Check("the next order is taken while he is still walking", short_ > 0.5f, $"he was {short_:0.0} m short, unit {_intent.HoverUnit} hover {_intent.Hover} at {me.Hex} {me.Ap}");
                 var further = Near(me.Hex, 6, me.Ap - 14);
                 await Click(OnScreen(further));
                 await Ours();
@@ -279,6 +305,9 @@ public sealed partial class HandTest : Node
         if (!_intent.Open) throw new TimeoutException("no order was ever asked for");
         await Frames(3);
     }
+
+    /// <summary>Not where one of ours or his tag is in the way.</summary>
+    private bool Clear(Hex hex) => _stage.Own.All(o => _camera.Lens.UnprojectPosition(_cast.Of(o.Id)!.Feet) is var at && Math.Abs(at.X - OnScreen(hex).X) > 70f | OnScreen(hex).Y > at.Y + 25f | OnScreen(hex).Y < at.Y - 130f);
 
     private Vector2 OnScreen(Hex hex) => _camera.Lens.UnprojectPosition(_referee.View.Field.Stand(hex).ToVector());
 
