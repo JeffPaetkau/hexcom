@@ -460,7 +460,12 @@ public sealed partial class Battle
 
         // Whatever it was, he was at it for a while, and anybody could look at him and he at them.
         Clock = done;
-        if (s.InPlay) Watch(s, plan.Cost, moving: false);
+        if (s.InPlay)
+        {
+            Watch(s, plan.Cost, moving: false);
+            PickOut(s);
+        }
+
         Run(new Running(s, done - plan.Cost, Array.Empty<PathStep>()) { Tick = plan.Cost });
     }
 

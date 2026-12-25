@@ -84,7 +84,12 @@ public sealed partial class Battle
             else break;
         }
 
-        if (run.Steps.Count > 0 && run.Subject.InPlay) Note(new MoveEnded(run.Subject.Id, run.Subject.Hex), Audience(run.Subject));
+        if (run.Steps.Count > 0 && run.Subject.InPlay)
+        {
+            PickOut(run.Subject);
+            Note(new MoveEnded(run.Subject.Id, run.Subject.Hex), Audience(run.Subject));
+        }
+
         _running = null;
         _startled.Clear();
         CheckVerdict();

@@ -60,7 +60,7 @@ public sealed partial class Battle
 
     /// <summary>
     /// How many points he would still have to spend on facing each of these at the end of a way before he could shoot at him: none if he will have
-    /// made him out by then. It is the sum <see cref="Look"/> does at every step, if they stay where they are.
+    /// made him out by then. It is the sum <see cref="Look"/> does at every step, and then <see cref="PickOut"/>, if they stay where they are.
     /// </summary>
     private List<(Contact Contact, int Find)> MadeOut(Soldier s, IReadOnlyList<PathStep> steps, Stance stance, IReadOnlyList<Contact> contacts)
     {
@@ -91,6 +91,7 @@ public sealed partial class Battle
             // Behind him he may turn and fire at somebody he was sure of a moment ago.
             if (sure[k] >= n.Alerted && (noticed[k] || Attention(hex, facing, c.Place) > n.RearShare)) return (c, 0);
             var turn = s.Stats.Costs.Turn(Rules.Prices.TurnPerSixth * Bearing.Apart(facing, Bearing.Of(hex, c.Place) ?? facing) / 60);
+            if (c.InView && PointedOut(s, _everyone[c.Subject], FieldOf(s.Side), hex, stance, c.Place, c.Stance, awake[k])) return (c, Attention(hex, facing, c.Place) >= 1 ? 0 : Math.Max(1, turn));
             var each = Gain(k, hex, 1, 1);
             return (c, Math.Max(Math.Max(1, turn), each <= 0 ? int.MaxValue / 2 : (int)Math.Ceiling(Math.Min(10000, (n.Alerted - sure[k]) / each))));
         }).ToList();

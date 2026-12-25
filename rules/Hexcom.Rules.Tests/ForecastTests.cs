@@ -190,25 +190,61 @@ public sealed class ForecastTests
         Assert.InRange(tooModest, 0, (kept + rightlyNot) / 50);
     }
 
-    [Fact]
-    public void What_only_the_others_see_is_no_shot_until_he_has_made_him_out_himself()
+    /// <summary>Two of one side and one of the other in the open, and a long wall that keeps the second from seeing what the first has in plain view.
+    /// The first watches an arc, so he has not been on the radio; the second has his back to him.</summary>
+    private static Battle Pair(double metres, Alertness second = Alertness.Alert, bool guards = false)
     {
-        // The long wall keeps the second of ours from seeing what the first has in plain view, until he walks to its end.
-        var battle = new Battle(Plans.Empty(60, new Wall("w", new(6, 3), new(6, 30), 3)), new[]
-        {
-            Rosters.Ours(new(0, 0), 90, initiative: 30), Rosters.Ours(new(0, 12), 90, name: "Second", initiative: 20), Rosters.Theirs(new(45, 0), 90, initiative: 1),
-        }, 1);
-        CombatTests.Until(battle, 1);
-        Assert.True(battle.View(Side.Player).ContactOn(2) is { InView: true });
-        Assert.False(battle.View(Side.Player).ContactsOf(1).Any(c => c.InView));
+        var walls = Plans.Empty(80, new Wall("w", new(6, 3), new(6, 30), 3));
+        var battle = new Battle(walls, guards
+            ? new[]
+            {
+                Rosters.Theirs(new(0, 0), 90, alertness: Alertness.Combat, initiative: 30), Rosters.Theirs(new(0, 7), 180, alertness: second, name: "Second", initiative: 20),
+                Rosters.Ours(new(metres, 0), 90, initiative: 1),
+            }
+            : new[]
+            {
+                Rosters.Ours(new(0, 0), 90, initiative: 30), Rosters.Ours(new(0, 7), 180, alertness: second, name: "Second", initiative: 20), Rosters.Theirs(new(metres, 0), 90, initiative: 1),
+            }, 1);
+        battle.Commit(new OverwatchOrder(90, 60));
+        Assert.True(battle.Active is { Id: 1 });
+        var side = battle.Everyone[0].Side;
+        Assert.True(battle.View(side).ContactOn(2) is { InView: true });
+        Assert.DoesNotContain(battle.View(side).ContactsOf(1), c => c.InView);
+        return battle;
+    }
 
-        var plan = battle.Plan(new MoveOrder(At(battle, 1, 3), Gait.Walk));
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Whoever_walks_round_a_corner_and_faces_a_man_a_mate_has_in_view_makes_him_out_as_he_arrives(bool guards)
+    {
+        var battle = Pair(30, guards: guards);
+        var plan = battle.Plan(new MoveOrder(At(battle, 3, 1.5), Gait.Walk));
         var shot = Assert.Single(plan.Move!.Shots);
-        _out.WriteLine($"{shot}");
-        Assert.Equal("He will not have picked him out yet", shot.Refusal);
-        Assert.True(shot is { InView: true, FindCost: > 0, Chance: > 0 });
+        Assert.Equal((null, 0, true), (shot.Refusal, shot.FindCost, shot.Affordable));
         battle.Commit(plan.Order);
-        Assert.Equal("He cannot see him", battle.Plan(new FireOrder(2)).Refusal);
+        Assert.True(battle.Plan(new FireOrder(2, shot.Mode.Name)).Allowed);
+
+        // Walking away from the man he comes into the open with his back to him: he still has to turn and look.
+        battle = Pair(30, guards: guards);
+        plan = battle.Plan(new MoveOrder(At(battle, -4, 1), Gait.Walk));
+        shot = Assert.Single(plan.Move!.Shots);
+        Assert.Equal(("He will not have picked him out yet", shot.TurnCost), (shot.Refusal, shot.FindCost));
+        battle.Commit(plan.Order);
+        Assert.Equal("He cannot see him", battle.Plan(new FireOrder(2, "Snap")).Refusal);
+        battle.Commit(new TurnOrder(90));
+        Assert.True(battle.Plan(new FireOrder(2, "Snap")).Allowed);
+    }
+
+    [Theory]
+    [InlineData(60, Alertness.Alert)]
+    [InlineData(30, Alertness.Relaxed)]
+    public void Far_off_or_half_asleep_he_has_to_find_the_man_for_himself(double metres, Alertness second)
+    {
+        var battle = Pair(metres, second, guards: true);
+        battle.Commit(new MoveOrder(At(battle, 3, 1.5), Gait.Walk));
+        battle.Commit(new TurnOrder(90));
+        Assert.Equal("He cannot see him", battle.Plan(new FireOrder(2, "Snap")).Refusal);
     }
 
     [Fact]
