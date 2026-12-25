@@ -1,0 +1,70 @@
+using System;
+using Hexcom.Rules.Sites;
+
+namespace Hexcom.Rules.Grounds;
+
+internal enum BoxKind
+{
+    Wall,
+    Door,
+    Prop,
+}
+
+/// <summary>A wall, a door or a prop as the rules see it: an upright box at any angle, standing on the ground or on a deck.</summary>
+internal sealed class Box
+{
+    public required BoxKind Kind { get; init; }
+    public required string Id { get; init; }
+    public required int Order { get; init; }
+    public required Point Centre { get; init; }
+
+    /// <summary>The unit vector along its length.</summary>
+    public required double Ux { get; init; }
+
+    public required double Uz { get; init; }
+    public required double HalfLength { get; init; }
+    public required double HalfThickness { get; init; }
+    public required double Foot { get; init; }
+    public required double Height { get; init; }
+    public required Matter Matter { get; init; }
+
+    /// <summary>The level it stands on if that is a deck or a prop's own spot; null to follow the ground along its length.</summary>
+    public double? Base { get; init; }
+
+    public bool Locked { get; init; }
+
+    /// <summary>An open door or a broken pane is not there.</summary>
+    public bool Gone { get; set; }
+
+    /// <summary>Which query last looked at it, so that a box in several cells is looked at once.</summary>
+    public int Stamp;
+
+    public double Distance(Point p)
+    {
+        double dx = p.X - Centre.X, dz = p.Z - Centre.Z;
+        var a = Math.Max(0, Math.Abs(dx * Ux + dz * Uz) - HalfLength);
+        var b = Math.Max(0, Math.Abs(dz * Ux - dx * Uz) - HalfThickness);
+        return Math.Sqrt(a * a + b * b);
+    }
+
+    /// <summary>The shares of the way from one point to another between which the line is inside the box, grown all round by a margin.</summary>
+    public bool Crosses(double x0, double z0, double x1, double z1, double margin, out double enter, out double leave)
+    {
+        enter = 0;
+        leave = 1;
+        double ox = x0 - Centre.X, oz = z0 - Centre.Z, dx = x1 - x0, dz = z1 - z0;
+        return Slab(ox * Ux + oz * Uz, dx * Ux + dz * Uz, HalfLength + margin, ref enter, ref leave)
+            && Slab(oz * Ux - ox * Uz, dz * Ux - dx * Uz, HalfThickness + margin, ref enter, ref leave);
+    }
+
+    private static bool Slab(double from, double by, double half, ref double enter, ref double leave)
+    {
+        if (Math.Abs(by) < 1e-12) return Math.Abs(from) < half;
+
+        double a = (-half - from) / by, b = (half - from) / by;
+        if (a > b) (a, b) = (b, a);
+        if (a > enter) enter = a;
+        if (b < leave) leave = b;
+        return enter < leave;
+    }
+}
