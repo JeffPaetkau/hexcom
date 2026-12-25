@@ -88,12 +88,20 @@ public sealed partial class Field
     /// <summary>The parts of him a round could be on its way to, each with its share and what is left of a round that gets there.</summary>
     internal List<(Spot At, double Share, double Force)> OpenParts(Spot eye, Spot feet, Stance stance, WeaponFamily family)
     {
-        var parts = new List<(Spot, double, double, double)>();
+        var parts = new List<(Spot, double, double, double, bool)>();
         Trace(eye, feet, stance, parts);
         return parts.Select(p => (p.Item1, p.Item2, family == WeaponFamily.Kinetic ? p.Item3 : p.Item4)).Where(p => p.Item3 > 0).ToList();
     }
 
-    private Look Trace(Spot eye, Spot feet, Stance stance, List<(Spot At, double Share, double Round, double Beam)>? parts)
+    /// <summary>The parts of him an eye can see.</summary>
+    internal IEnumerable<Spot> SeenParts(Spot eye, Spot feet, Stance stance)
+    {
+        var parts = new List<(Spot At, double, double, double, bool Seen)>();
+        Trace(eye, feet, stance, parts);
+        return parts.Where(p => p.Seen).Select(p => p.At);
+    }
+
+    private Look Trace(Spot eye, Spot feet, Stance stance, List<(Spot At, double Share, double Round, double Beam, bool Seen)>? parts)
     {
         Traced++;
         double dx = feet.X - eye.X, dz = feet.Z - eye.Z;
@@ -154,7 +162,7 @@ public sealed partial class Field
             if (beam) beams += share;
             rounds += share * round;
             glass |= pane && (beam || round > 0);
-            parts?.Add((new Spot(x, y, z), share, round, beam ? 1 : 0));
+            parts?.Add((new Spot(x, y, z), share, round, beam ? 1 : 0, seen));
         }
 
         return new Look((float)eyes, (float)rounds, (float)beams, glass);
