@@ -62,6 +62,9 @@ Otherwise he turns to face a new contact by himself if his bank allows (not off 
 in the log as `Reacted` and `Turned`) and otherwise does nothing. He never fires unasked. A shot let go is not offered again in the same enemy turn
 unless it gets 15 points better. Hostile minds are asked everything.
 
+`Suggested` never is a shot while the raid is a secret (no shot, no alarm, nobody readable alerted) and the man has noticed nobody; on overwatch, unless he is
+about to see the watcher. An ambush always suggests its shot: the player gave the word.
+
 **The way in.** `new Battle(site, roster, seed, start: "rear")` puts the squad at the start places of that `Place.Group` ("gate", "gap", "rear", "pad"):
 one each, in the roster's order, or all together round the first if there are fewer places than soldiers. Left out, the roster decides. A way the site does not have throws. `MatchRunner.Play` takes it too.
 `Commit` of a refused order does nothing and returns the refusal.
