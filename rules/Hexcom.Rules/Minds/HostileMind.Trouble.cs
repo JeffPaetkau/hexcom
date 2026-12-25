@@ -183,7 +183,7 @@ public sealed partial class HostileMind
             case Job.Hold:
                 return (new Want(_lay.Flood(errand.Where), 4, 0.5, errand.Where, Model.FightingLeash), Activity.Fighting, me.Role == Role.Officer ? $"directing, with one {where}" : $"holding his post against the one {where}");
             case Job.Fix:
-                return (new Want(_lay.Flood(enemy), 20, 0.4, Suppress: errand.Heavy), Activity.Fighting, errand.Why);
+                return (new Want(_lay.Flood(enemy), 16, 0.45, Suppress: errand.Heavy), Activity.Fighting, errand.Why);
             case Job.Flank:
                 return (new Want(_lay.Flood(errand.Where), 3, 0.35), Activity.Flanking, errand.Why);
             case Job.Assault:
@@ -244,7 +244,7 @@ public sealed partial class HostileMind
                 var report = _net.About(me.Id);
                 var place = head.Trail?.Place ?? report?.Place ?? errand.Where;
                 var since = Math.Max(head.Trail?.Round ?? -99, report?.Round ?? -99);
-                if (report is not null && report.Round >= (head.Trail?.Round ?? -99)) place = report.Place;
+                if (report is not null && report.Round >= (head.Trail?.Round ?? -99)) place = errand.Where;
                 return Search(view, me, head, believed, place, report?.Blur ?? 5, Math.Max(0, view.Round - since), 999);
             }
 
@@ -291,7 +291,8 @@ public sealed partial class HostileMind
 
         var front = errand.Job == Job.Guard && _net.Core is { } core ? Bearing.Wrap(Towards(me, core) + 180) : head.HomeFacing;
         var bearing = front;
-        if (errand.Trouble is { } t)
+        if (errand.Job == Job.GuardCore && _net.Core is { } stand) bearing = Towards(me, stand);
+        else if (errand.Trouble is { } t)
         {
             var there = Towards(me, t);
             // Trouble far off to one side is somebody else's: he keeps an eye on his own front, which is how the exits stay watched.
@@ -338,7 +339,7 @@ public sealed partial class HostileMind
             {
                 var want = assault
                     ? new Want(_lay.Flood(goal), 6, 0.75, Nerve: 0.8)
-                    : new Want(_lay.Flood(goal), 20, 0.45, Suppress: errand.Heavy);
+                    : new Want(_lay.Flood(goal), 15, 0.5, Suppress: errand.Heavy);
                 var to = _fighter.Choose(view, me, believed, want, Mates(view, me), Salt(me, view), me.Ap - 28, Model.Mistake);
                 if (to.End != me.Hex) return Again(head, new MoveOrder(to.End), activity, errand.Why, to.Detail);
             }

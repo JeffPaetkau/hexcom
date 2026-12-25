@@ -115,7 +115,9 @@ public sealed partial class HostileMind : IMind
             {
                 case WordPassed w when w.Channel != Channel.Siren:
                     var known = view.ContactsOf(w.Caller).FirstOrDefault(c => c.Subject == w.About);
-                    _net.Told(view.Round, w.Caller, w.About, w.Place, known?.Blur ?? 3, known?.Certainty ?? 55, known is { How: LearnedBy.Sight or LearnedBy.BeingShot }, w.Reached);
+                    // What he passes on may be a round or two old already, and saying it again does not make it new.
+                    _net.Told(view.Round, view.Round - (known?.RoundsOld ?? 0), w.Caller, w.About, w.Place, known?.Blur ?? 3, known?.Certainty ?? 55,
+                        known is { How: LearnedBy.Sight or LearnedBy.BeingShot }, known?.Heading, w.Reached);
                     break;
                 case NoiseHeard n when n.Noise is NoiseKind.Shot or NoiseKind.Blast:
                     foreach (var id in n.Listeners)
@@ -147,6 +149,7 @@ public sealed partial class HostileMind : IMind
         head.Pending = null;
         head.Futile.Clear();
         Look(view, me, head);
+        MissTheCore(view, me);
     }
 
     // ---- the ladder of what comes first ----
@@ -214,6 +217,20 @@ public sealed partial class HostileMind : IMind
     private bool Forgotten(Head head, Contact c, int round)
         => head.Dismissed.TryGetValue(c.Subject, out var d) && !c.InView
            && c.Certainty <= d.Certainty + 6 && (_lay.Metres(c.Place, d.Place) < 5 || c.RoundsOld >= round - d.Round);
+
+    /// <summary>
+    /// Whether the core is gone is only known to somebody who can see the stand it was on; he says so on the radio, and from then on they
+    /// are after whoever has it rather than guarding an empty room.
+    /// </summary>
+    private void MissTheCore(SideView view, Soldier me)
+    {
+        if (_net.CoreGone || _net.Core is not { } core || view.Mission.Core == CoreState.InPlace) return;
+        if (_lay.Metres(me.Hex, core) > 14 || _lay.Exposure(me.Hex, me.Stance, core, Stance.Standing) < 0.2) return;
+        if (Bearing.Of(me.Hex, core) is { } b && Bearing.Apart(b, me.Facing) > 90) return;
+        _net.CoreGone = true;
+        _net.Stir();
+        Trace.Settle(view, $"{me.Name} sees that the core is gone");
+    }
 
     /// <summary>Marks the ground he can see properly from here as looked at.</summary>
     private void Look(SideView view, Soldier me, Head head)
