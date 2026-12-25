@@ -32,8 +32,35 @@ internal sealed partial class Screen
         if (move is not { Allowed: true }) return;
         foreach (var w in move.Witnesses.Where(w => w.Sees && !watchers.Contains(w.Enemy)))
             Console.WriteLine($"   {Enemy(w.Enemy)}{(Known(w) is { Length: > 0 } perhaps ? perhaps : " would notice on the way")}");
+        if (From(move.Move?.Shots) is { } from) Console.WriteLine($"   {from}");
+        if (InSights(move, true) is { } danger) Console.WriteLine($"   {danger}");
         if (move.BankAfter < me.Weapon.Modes.Min(m => me.Stats.Costs.Shot(m.Ap))) Console.WriteLine("   Too little left to react");
         if (move.Warning is { } warning) Console.WriteLine($"   {warning}");
+    }
+
+    /// <summary>The best shot he would have from the end of the move, or why there is none though he would see somebody.</summary>
+    private string? From(IReadOnlyList<ShotAfter>? shots)
+    {
+        if (shots is not { Count: > 0 }) return null;
+        var best = shots[0];
+        var who = Enemy(best.Enemy);
+        if (best.StoppedBy == Stopper.EnergyFence) return $"No shot at {who}: the energy fence stops it";
+        if (best.Refusal is { } no) return $"No shot at {who}: {no}";
+        if (!best.Affordable) return $"A line to {who}, but no points left to shoot";
+        if (best.Chance < 0.005) return null;
+        return $"From there {best.Chance:P0} at {who} ({(best.StoppedBy == Stopper.Glass ? "glass first, " : "")}{(best.RoundsOld > 0 ? $"seen {best.RoundsOld} rounds ago, " : "")}{best.Mode.Name.ToLowerInvariant()})";
+    }
+
+    /// <summary>Who has him in his sights while he does it or once it is done, the likeliest first; only those who could hit him.</summary>
+    private string? InSights(OrderPlan plan, bool move = false)
+    {
+        var those = plan.Threats.Where(t => Math.Max(t.Chance, t.OnTheWay) >= 0.05).ToList();
+        if (those.Count == 0) return null;
+        var odds = $"{those.Max(t => Math.Max(t.Chance, t.OnTheWay)):P0}";
+        var who = Enemy(those[0].Enemy) + (those.Count > 1 ? $" and {those.Count - 1} more" : "");
+        var seen = those.Any(t => t.InView);
+        if (move) return $"{who} {(seen ? "can" : "might")} hit him {(those[0].Chance >= 0.05 ? "there" : "on the way")}, {odds}";
+        return $"{who} {(seen ? "has" : "may have")} him in his sights, {odds}";
     }
 
     /// <summary>For each of ours, whether he is noticed as far as the squad can tell; nothing when he is not. The badge on his own tag.</summary>
