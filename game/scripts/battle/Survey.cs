@@ -58,6 +58,7 @@ public sealed class Survey
         yield return new OverwatchOrder(me.Facing, Intent.FirstArc);
         yield return new ArmAmbushOrder(me.Facing, Intent.FirstArc);
         if (me.Grenades > 0) yield return new ThrowOrder(me.Hex);
+        if (me.Smokes > 0) yield return new ThrowOrder(me.Hex, GrenadeKind.Smoke);
         yield return new ReadyWeaponOrder();
         yield return new StanceOrder(me.Stance == Stance.Standing ? Stance.Crouching : Stance.Standing);
         yield return new CallOrder();

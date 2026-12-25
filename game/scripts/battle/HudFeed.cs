@@ -97,7 +97,8 @@ public sealed class HudFeed
             Actions = open ? _intent.Actions : Array.Empty<ActionView>(),
             Selected = _intent.Selected,
             EndTurnBanks = me is null ? null : _survey.Plan(new EndTurnOrder()).BankAfter, EndTurnKeeps = me is not null && _survey.Plan(new EndTurnOrder()).Keeps is not null,
-            Blast = open && _intent.Mode == Mode.Grenade ? Throwing() : null,
+            Blast = open && _intent is { Mode: Mode.Grenade, Selected: not "smoke" } ? Throwing() : null,
+            Smoke = open && _intent is { Mode: Mode.Grenade, Selected: "smoke" } ? Smoking() : null,
             Target = open ? Aiming() : null,
             Hover = open && _intent.Mode == Mode.Move ? HoverOf(move) : null,
             Enemies = _stage.Contacts.Where(c => _cast.Of(c.Subject) is { Showing: not Showing.Hidden }).Select(TagOf).ToList(),
@@ -120,7 +121,7 @@ public sealed class HudFeed
         return _intent.Mode switch
         {
             Mode.Aim when _intent is { Target: { } t, FireMode: { } m } => _survey.Plan(new FireOrder(t, m.Name)),
-            Mode.Grenade when _intent.Cursor is { } at => _survey.Plan(new ThrowOrder(Hex.At(at.X, at.Z))),
+            Mode.Grenade when _intent.Cursor is { } at => _survey.Plan(_intent.ThrowAt(at)),
             Mode.Move => MovePlanned(),
             _ => null,
         };
@@ -151,7 +152,7 @@ public sealed class HudFeed
                 Rounds = o.Loaded, Magazine = w.Magazine, Heat = w.HeatLimit > 0 ? (float)o.Heat / w.HeatLimit : 0f,
                 ShotsUntilHot = w.HeatPerRound > 0 ? Math.Max(0, (w.HeatLimit - o.Heat) / w.HeatPerRound) : null,
             },
-            Grenades = o.Grenades > 0 ? o.Grenades : null,
+            Grenades = o.Grenades > 0 ? o.Grenades : null, Smokes = o.Smokes > 0 ? o.Smokes : null,
             Overwatch = o.Held is { Ambush: false }, OverwatchArc = o.Held is { Ambush: false } arc ? (int)arc.Degrees : null, AmbushSet = o.Held is { Ambush: true },
             CarryingCore = o.CarriesCore, Notice = sights.TryGetValue(o.Id, out var s) ? s.Notice : Notice.Hidden, NoticeWords = s.Words,
         };
@@ -297,13 +298,28 @@ public sealed class HudFeed
     private BlastView? Throwing()
     {
         if (_intent.Cursor is not { } at) return null;
-        var plan = _survey.Plan(new ThrowOrder(Hex.At(at.X, at.Z)));
+        var plan = _survey.Plan(_intent.ThrowAt(at));
         if (plan.Blast is not { } blast) return new BlastView { Cost = plan.Cost, Refusal = plan.Refusal ?? "He cannot throw there" };
         return new BlastView
         {
             Cost = plan.Cost, Refusal = plan.Refusal, Warning = plan.Warning, FallsShort = (float)blast.Landings.Where(l => l.FallsShort).Sum(l => l.Chance),
             Caught = blast.Victims.Select(v => new BlastCatch(_stage.OwnOf(v.Soldier)?.Name ?? (_stage.RoleOf(v.Soldier) is { } role ? Words.Of(role) : "Hostile"),
                 _stage.IsOurs(v.Soldier), v.Least, v.Most, (float)v.Chance, (float)v.DownChance, !_stage.IsOurs(v.Soldier) && _stage.Best(v.Soldier) is null or { InView: false })).ToList(),
+            GivesAway = Warned(plan) is { } warned ? new[] { warned } : Array.Empty<GivesAway>(),
+        };
+    }
+
+    /// <summary>Whom smoke at the cursor would hide from whom, as far as the squad knows where they are.</summary>
+    private SmokeView? Smoking()
+    {
+        if (_intent.Cursor is not { } at) return null;
+        var plan = _survey.Plan(_intent.ThrowAt(at));
+        if (plan.Smoke is not { } smoke) return new SmokeView { Cost = plan.Cost, Refusal = plan.Refusal ?? "He cannot throw there" };
+        return new SmokeView
+        {
+            Cost = plan.Cost, Refusal = plan.Refusal, ThinsRound = smoke.ThinsRound, GoneRound = smoke.GoneRound, FallsShort = (float)smoke.Landings.Where(l => l.FallsShort).Sum(l => l.Chance),
+            Cuts = smoke.Cuts.Select(c => new SmokeCut(_stage.OwnOf(c.Own)?.Name ?? "One of ours", _stage.RoleOf(c.Enemy) is { } role ? Words.Of(role) : "Hostile",
+                (float)c.Before, (float)c.After, c.Hidden, _stage.Best(c.Enemy) is null or { InView: false })).ToList(),
             GivesAway = Warned(plan) is { } warned ? new[] { warned } : Array.Empty<GivesAway>(),
         };
     }
@@ -640,7 +656,7 @@ public sealed class HudFeed
             _marks.HideCursor();
             return;
         }
-        var plan = _survey.Plan(new ThrowOrder(Hex.At(at.X, at.Z)));
+        var plan = _survey.Plan(_intent.ThrowAt(at));
         _marks.ShowLandings(plan is { Allowed: true, Blast.Landings: { } landings } ? landings.Select(l => (At(l.At), (float)l.Chance, l.FallsShort)).ToList() : null);
         _marks.ShowThrow(Eye(me), plan.Blast is { } b ? At(b.At) : at, (float)(plan.Blast?.Radius ?? 4), plan.Allowed);
         _marks.ShowCursor(At(Hex.At(at.X, at.Z)), plan.Allowed ? CursorKind.Attack : CursorKind.Refused);
