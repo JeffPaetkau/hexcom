@@ -32,6 +32,8 @@ public sealed class CommandLine
         Difficulty = Text("--difficulty") switch { "easy" => 0, "hard" => 2, "normal" => 1, _ => null };
         Way = Text("--way");
         SoundCheck = Has("--sound-check");
+        Careful = Has("--careful") || Has("--switch");
+        Switch = Has("--switch");
         Again = Int("--again") ?? 0;
         SkipBriefing = Has("--skip-briefing");
         Trials = Has("--trials");
@@ -81,6 +83,11 @@ public sealed class CommandLine
     public bool Measure { get; }
 
     public bool SkipBriefing { get; }
+
+    /// <summary>The bot creeps along the way the briefing draws before it fights; with <c>--switch</c> it puts the lights out first.</summary>
+    public bool Careful { get; }
+
+    public bool Switch { get; }
 
     /// <summary>Keep the sound on in an unattended run and print what plays. <c>run.sh</c> gives the game a dummy driver, so nothing is heard.</summary>
     public bool SoundCheck { get; }

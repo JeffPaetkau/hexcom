@@ -247,7 +247,7 @@ public partial class RaidScene : Node3D
 
         _playback.Face = id => _stage.OwnOf(id) is { } own ? Portrait(Side.Player, own.Role) : _stage.Best(id)?.Mind.Role is { } role ? Portrait(Side.Hostile, role) : null;
 
-        if (_asked.Auto) _bot = new AutoPlayer(Bot(), _referee, _intent, _footing) { Patience = _asked.Headless ? 0 : 0.6 / _settings.Speed * 2 };
+        if (_asked.Auto) _bot = new AutoPlayer(_asked.Careful ? new Careful(Bot(), Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty, Way).WaysIn.First(w => w.Id == Way).Route!, _plan, _asked.Switch) : Bot(), _referee, _intent, _footing) { Patience = _asked.Headless ? 0 : 0.6 / _settings.Speed * 2 };
 
         foreach (var (who, picture) in portraits ?? new()) _feed.Portraits[who] = picture;
 
