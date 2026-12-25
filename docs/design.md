@@ -70,7 +70,7 @@ alert, and bored guards do not.
   has you within a few strides; from behind, he does not notice until you are nearly on him or he hears you. A soldier in combat
   sees a man in the open at 40 m at once.
 - **Sound** is immediate and gives a place, not a view, blurred by distance. Footsteps carry a few metres, a crouched walk
-  less; a kinetic shot is heard over the whole map; an energy shot carries a short way but its beam shows the shooter to anyone
+  less; a kinetic shot is heard over the whole map, but past about 35 m only as "shooting, that way"; an energy shot carries a short way but its beam shows the shooter to anyone
   looking.
 - Certainty decays when nothing confirms it. An alerted unit never goes back to relaxed.
 
@@ -103,7 +103,8 @@ land after he reaches cover.
 - **Ambush**: several soldiers hold for one signal and all fire before anyone answers.
 - Once per crossing, only units who can act are asked, and holding fire is always allowed for the deliberate ones.
 
-The game pauses for the player only when one of theirs has points and a real choice, with a suggested answer taken by one key.
+The game pauses for the player only when one of theirs has points and a real choice (a shot worth taking, getting out of sight
+in time, a first call), with a suggested answer taken by one key. The rest happens by itself.
 
 ## Weapons [ours, "not stuck on a solution"]
 
@@ -126,7 +127,9 @@ alarm makes it harder and does not end it.
 - Your 4: leader (energy carbine), scout (quick, quiet, kinetic SMG), gunner (kinetic automatic rifle), marksman (long kinetic rifle).
 - Their 10 or so: gate sentries, a tower watch, a walking patrol, an off-duty team in the barracks, an officer, a guard on the core.
   Each has a post or a routine and a job when trouble starts. After the alarm a relief team arrives a few rounds later.
-- Several ways in: the front gate, a gap in the fence, over the rear wall, round by the landing pad.
+- Four ways in: the front gate, a gap in the fence, over the rear wall, round by the landing pad. The player picks one on the briefing and
+  starts about 25 m from it, so the walking is short [ours].
+- A generator switch in the shed cuts the energy fence, the alarm and the lamps, and everybody notices [ours].
 - Ends: out with the core (won, better with everyone alive), everyone down (lost), out without it (abandoned). Then a summary.
 
 ## Enemy minds
