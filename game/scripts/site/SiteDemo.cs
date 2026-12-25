@@ -53,7 +53,6 @@ public partial class SiteDemo : Node3D
 
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var site = Outpost.Build();
-        GD.Print($"site {clock.ElapsedMilliseconds}");
         _view = new SiteView(site);
         GD.Print($"built in {clock.ElapsedMilliseconds} ms");
 
@@ -153,7 +152,6 @@ public partial class SiteDemo : Node3D
         _trials = new()
         {
             ("everything", _ => { }, new()),
-            ("no ssao", on => _view.Air.SsaoEnabled = on, new()),
             ("no glow", on => _view.Air.GlowEnabled = on, new()),
             ("no sun shadow", on => _view.Sun.ShadowEnabled = on, new()),
             ("no lamp shadows", on => { foreach (var s in shadowed) s.ShadowEnabled = on; }, new()),

@@ -18,11 +18,8 @@ internal static class SiteGround
     public static void Build(Node3D into, Site site, Paints paints)
     {
         var material = paints.Ground;
-        var clock = System.Diagnostics.Stopwatch.StartNew();
         material.SetShaderParameter("distances", Distances(site));
-        GD.Print($"    distances {clock.ElapsedMilliseconds}"); clock.Restart();
         material.SetShaderParameter("contact", Contact(site));
-        GD.Print($"    contact {clock.ElapsedMilliseconds}"); clock.Restart();
         material.SetShaderParameter("reach", (float)OutpostGround.Baked);
         material.SetShaderParameter("pad_at", new Vector2((float)OutpostGround.Pad.X, (float)OutpostGround.Pad.Z));
         material.SetShaderParameter("pad_turn", Mathf.DegToRad((float)OutpostGround.PadTurn));
@@ -31,17 +28,15 @@ internal static class SiteGround
         const float cell = (float)OutpostGround.Cell;
         for (var x = -reach; x < reach - 1; x += Quads * cell)
         for (var z = -reach; z < reach - 1; z += Quads * cell)
-            into.AddChild(Patch(site, x, z, cell, Quads, 0.5f, material));
+            into.AddChild(Patch(site, x, z, cell, Quads, material));
 
         // The country beyond, coarser with distance. A patch is exactly as wide as the hole inside its ring, or a second sheet of land would lie
         // over the first, to be paid for in every pixel and to show through floors.
         Ring(into, site, material, reach, 576, 6, (int)(2 * reach / 6));
         Ring(into, site, material, 576, 2880, 48, 24);
 
-        GD.Print($"    land {clock.ElapsedMilliseconds}"); clock.Restart();
         into.AddChild(Boulders(site, material));
         Scatter(into, site, paints);
-        GD.Print($"    stones {clock.ElapsedMilliseconds}"); clock.Restart();
     }
 
     private static void Ring(Node3D into, Site site, Material material, float inner, float outer, float cell, int quads)
@@ -51,28 +46,31 @@ internal static class SiteGround
         for (var z = -outer; z < outer - 1; z += size)
         {
             if (x >= -inner - 1 && x + size <= inner + 1 && z >= -inner - 1 && z + size <= inner + 1) continue;
-            into.AddChild(Patch(site, x, z, cell, quads, cell, material));
+            into.AddChild(Patch(site, x, z, cell, quads, material));
         }
     }
 
-    private static MeshInstance3D Patch(Site site, float x0, float z0, float cell, int quads, float slope, Material material)
+    private static MeshInstance3D Patch(Site site, float x0, float z0, float cell, int quads, Material material)
     {
         var n = quads + 1;
         var v = new Vector3[n * n + 8 * quads];
         var nor = new Vector3[v.Length];
         var col = new Color[v.Length];
         Array.Fill(col, Colors.Black);
-        Parallel.For(0, n, j =>
+        // Heights with a border of one, so that slopes are had from the same numbers.
+        var w = n + 2;
+        var h = new float[w * w];
+        Parallel.For(0, w, j =>
         {
-            for (var i = 0; i < n; i++)
-            {
-                double x = x0 + i * cell, z = z0 + j * cell;
-                v[j * n + i] = new Vector3((float)x, (float)site.Ground.Height(x, z), (float)z);
-                var dx = (float)(site.Ground.Height(x + slope, z) - site.Ground.Height(x - slope, z)) / (2 * slope);
-                var dz = (float)(site.Ground.Height(x, z + slope) - site.Ground.Height(x, z - slope)) / (2 * slope);
-                nor[j * n + i] = new Vector3(-dx, 1, -dz).Normalized();
-            }
+            for (var i = 0; i < w; i++) h[j * w + i] = (float)site.Ground.Height(x0 + (i - 1) * cell, z0 + (j - 1) * cell);
         });
+        for (var j = 0; j < n; j++)
+        for (var i = 0; i < n; i++)
+        {
+            var k = (j + 1) * w + i + 1;
+            v[j * n + i] = new Vector3(x0 + i * cell, h[k], z0 + j * cell);
+            nor[j * n + i] = new Vector3(h[k - 1] - h[k + 1], 2 * cell, h[k - w] - h[k + w]).Normalized();
+        }
 
         var idx = new List<int>(quads * quads * 6 + quads * 24);
         for (var j = 0; j < quads; j++)
@@ -121,7 +119,7 @@ internal static class SiteGround
 
     private static ImageTexture Distances(Site site)
     {
-        const int size = 768;
+        const int size = 384;                // half a metre a texel: distances run straight, so what lies between is right too
         var bytes = new byte[size * size * 8];
         var step = 2 * OutpostGround.Baked / size;
         Parallel.For(0, size, j =>

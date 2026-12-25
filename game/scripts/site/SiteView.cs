@@ -54,14 +54,10 @@ public partial class SiteView : Node3D
         Site = site;
         Name = "Site";
 
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        void Lap(string what) { GD.Print($"  {what} {clock.ElapsedMilliseconds}"); clock.Restart(); }
         SiteGround.Build(this, site, _paints);
-        Lap("ground");
         _buildings = new SiteBuildings(site, _paints, this);
         _buildings.Build();
         _doors = _buildings.Doors;
-        Lap("buildings");
 
         var yard = new Kit();
         foreach (var prop in site.Props.Where(p => p.Look != "rock"))
@@ -71,7 +67,6 @@ public partial class SiteView : Node3D
             Parts.Draw(home is null ? yard : _buildings.Rooms[home.Id], prop, on);
         }
         AlarmPanels(yard);
-        Lap("props");
 
         var works = new SiteWorks(site, _paints, yard, this);
         works.Build();
@@ -82,7 +77,6 @@ public partial class SiteView : Node3D
         Add(yard.Node("yard", _paints.Outside, _paints.Decals, OutdoorLayer));
         foreach (var (id, room) in _buildings.Rooms) Add(room.Node($"room_{id}", _paints.Inside, _paints.Decals, IndoorLayer));
 
-        Lap("meshes");
         _core = BuildCore();
         AddChild(_core);
         _ring = BuildRing();
@@ -249,6 +243,8 @@ public partial class SiteView : Node3D
             foreach (var (light, energy) in _powered) light.LightEnergy = energy * Mathf.Lerp(light.Name.ToString().StartsWith("in-") ? 0.35f : 0f, 1f, shown);
             foreach (var node in _live) node.Visible = shown > 0.3f;
             foreach (var red in _batteries) red.Visible = _power < 0.5f;
+            // The eye misses the lamps: the whole evening goes a stop darker and a shade bluer.
+            (Sun.LightEnergy, Air.AmbientLightEnergy) = (Mathf.Lerp(0.85f, 1.7f, shown), Mathf.Lerp(1.15f, 1.55f, shown));
             foreach (var (light, _) in _powered) light.LightColor = light.Name.ToString().StartsWith("in-") && _power < 0.5f ? new Color(1f, 0.34f, 0.24f) : light.GetMeta("hue").AsColor();
         }
         foreach (var beacon in _beacons)
@@ -437,7 +433,7 @@ public partial class SiteView : Node3D
 
         Sun = new DirectionalLight3D
         {
-            Name = "sun", LightColor = new Color(1f, 0.90f, 0.79f), LightEnergy = 1.75f, ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits,
+            Name = "sun", LightColor = new Color(1f, 0.87f, 0.72f), LightEnergy = 1.7f, ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits,
             DirectionalShadowMaxDistance = 130f, DirectionalShadowSplit1 = 0.35f, ShadowBias = 0.04f, ShadowNormalBias = 1.2f, ShadowBlur = 1.2f, LightAngularDistance = 0f,
             DirectionalShadowBlendSplits = false, LightSpecular = 0.8f, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
         };
@@ -460,12 +456,11 @@ public partial class SiteView : Node3D
             TonemapMode = Godot.Environment.ToneMapper.Agx,
             TonemapExposure = 1.15f,
             GlowEnabled = true, GlowIntensity = 0.55f, GlowStrength = 1.0f, GlowBloom = 0.02f, GlowHdrThreshold = 1.1f, GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Softlight,
-            SsaoEnabled = true, SsaoRadius = 0.9f, SsaoIntensity = 2.2f, SsaoPower = 1.4f, SsaoDetail = 0.3f, SsaoLightAffect = 0.15f,
+            // No ambient occlusion pass: what stands on the ground is seated by a baked map (SiteGround.Contact), and the pass cost 1.5 ms to add nothing seen.
+            SsaoEnabled = false,
             FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Exponential, FogDensity = 0.0011f, FogLightColor = new Color(0.46f, 0.47f, 0.51f), FogAerialPerspective = 0.5f, FogSkyAffect = 0f, FogSunScatter = 0.12f,
             AdjustmentEnabled = true, AdjustmentContrast = 1.08f, AdjustmentSaturation = 1.0f,
         };
-        // The ground and the walls carry their own shade; this only has to seat soldiers and small things.
-        RenderingServer.EnvironmentSetSsaoQuality(RenderingServer.EnvironmentSsaoQuality.VeryLow, true, 0.5f, 1, 50, 140);
         // Dusk shadows are long and soft-edged anyway; the cheap filter over a smaller map looks the same from where a commander sits.
         RenderingServer.DirectionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftLow);
         RenderingServer.PositionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftVeryLow);

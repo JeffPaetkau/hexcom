@@ -63,6 +63,11 @@ void fragment() {
 
 	// Where the concrete is: cast slabs, each a little longer or shorter than its neighbour, so the edge is broken in steps and not ruled.
 	vec2 local = turned(pad_turn) * to_pad;
+	if (on_pad) {
+		// Its eight sides are known exactly, so they are not taken from the map.
+		vec2 a8 = abs(local);
+		far.r = max(max(a8.x, a8.y), (a8.x + a8.y) * 0.70710678) - 10.5;
+	}
 	vec2 s = on_pad ? local + 1.75 : turned(slab_turn) * p;
 	float size = on_pad ? 3.5 : 3.0;
 	vec2 cell = floor(s / size);
@@ -78,7 +83,7 @@ void fragment() {
 
 	if (paved < 1.0) {
 		// Dirt at two scales and two angles, so that no tile shows.
-		float swap = smoothstep(0.44, 0.56, mid.r);
+		float swap = smoothstep(0.485, 0.515, mid.r);
 		vec3 dirt = vec3(0.0);
 		vec4 dirt_s = vec4(0.0);
 		if (swap < 0.99) {
@@ -140,8 +145,8 @@ void fragment() {
 	if (paved > 0.0) {
 		vec2 in_cell = (fract(s / size) - 0.5) * size;
 		float joint = size * 0.5 - max(abs(in_cell.x), abs(in_cell.y));
-		vec3 c = texture(albedo_map, vec3(s / 3.0 + tone * 0.37, CONCRETE)).rgb;
-		vec4 cs = texture(surface_map, vec3(s / 3.0 + tone * 0.37, CONCRETE));
+		vec3 c = texture(albedo_soft, vec3(s / 3.0 + tone * 0.37, CONCRETE)).rgb;
+		vec4 cs = texture(surface_soft, vec3(s / 3.0 + tone * 0.37, CONCRETE));
 		vec3 made = concrete_colour * c * 2.0 * mix(0.80, 1.10, tone);
 		made *= mix(0.70, 1.10, smoothstep(0.15, 0.85, mid.r * 0.55 + broad.b * 0.3 + fine.r * 0.25));
 		if (on_pad) {
