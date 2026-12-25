@@ -202,11 +202,11 @@ public partial class BattleHud : CanvasLayer
     public void AddLog(LogLine line) => _log.Add(line);
 
     /// <summary>Open it, or give it new contents while it is open; then what has been chosen on it stays chosen.</summary>
-    public void OpenBriefing(BriefingView view) { _briefing.Give(view); _briefing.Open(); }
+    public void OpenBriefing(BriefingView view) { _briefing.Give(view); _briefing.Arrive(0.3f); }
 
     public void CloseBriefing() => _briefing.Close();
 
-    public void OpenDebrief(DebriefView view) { _debrief.View = view; _debrief.Open(); }
+    public void OpenDebrief(DebriefView view) { _debrief.View = view; _debrief.Arrive(1f); }
 
     /// <summary>The debrief already at the other side's account.</summary>
     public void OpenAccount(DebriefView view, bool atEnd = false) { OpenDebrief(view); _debrief.Read(true); if (atEnd) _debrief.ScrollToEnd(); }
@@ -352,7 +352,7 @@ public partial class BattleHud : CanvasLayer
             case InputEventMouseButton wheel when PageOpen:
                 if (wheel is { Pressed: true, ButtonIndex: MouseButton.WheelDown }) Page?.Wheel(1);
                 if (wheel is { Pressed: true, ButtonIndex: MouseButton.WheelUp }) Page?.Wheel(-1);
-                Used();
+                if (wheel.Pressed) Used();
                 break;
             case InputEventKey key:
                 OnKey(key);
@@ -360,21 +360,29 @@ public partial class BattleHud : CanvasLayer
         }
     }
 
+    // Only what goes down is ever kept from the others. A page can open while a button is held, and whoever took the press, above all
+    // the camera with the mouse captured, has to see it come up again.
     private void Used() => GetViewport().SetInputAsHandled();
 
     private void OnLeft(InputEventMouseButton button)
     {
         if (!_pinned) Cursor = button.Position;
+        if (!button.Pressed) return;
         if (Under(Cursor) is not { } under) return;
         // A bare marker on the map says something and wants nothing: the click is for the ground behind it.
         if (!under.Part.Solid && under.Zone?.Click is null) return;
-        if (button.Pressed) under.Zone?.Click?.Invoke();
+        if (under.Part is not HudScreen { DeafToClicks: true }) under.Zone?.Click?.Invoke();
         Used();
     }
 
     private void OnRight(InputEventMouseButton button)
     {
-        if (PageOpen) { Used(); return; }
+        if (PageOpen)
+        {
+            _rightAt = null;
+            if (button.Pressed) Used();
+            return;
+        }
         if (button.Pressed) { _rightAt = button.Position; return; }
         var click = _rightAt is { } from && from.DistanceTo(button.Position) < 6f;
         _rightAt = null;
@@ -404,6 +412,7 @@ public partial class BattleHud : CanvasLayer
         {
             // Sliders and lists repeat while a key is held; buttons do not.
             if (e.Echo && key is not (Key.Left or Key.Right or Key.Up or Key.Down or Key.Pageup or Key.Pagedown)) { Used(); return; }
+            if (page.Deaf && key != Key.Escape && key != Key.F11) { Used(); return; }
             if (page.Key(key) || key != Key.F11) Used();
             return;
         }

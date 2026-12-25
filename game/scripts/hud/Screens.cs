@@ -21,6 +21,22 @@ public abstract partial class HudScreen : HudPart
 
     protected override bool Wants(HudState s) => Wanted;
 
+    private ulong _deafUntil, _arrived;
+
+    /// <summary>
+    /// A page that comes by itself takes no keys for a moment: the one that lands on it was meant for the battle, and would send it
+    /// away unread. Clicks count again sooner, since they have to be aimed.
+    /// </summary>
+    internal bool Deaf => Time.GetTicksMsec() < _deafUntil;
+    internal bool DeafToClicks => Deaf && Time.GetTicksMsec() < _arrived + 350;
+
+    /// <summary>Open without having been asked for by the player; deaf for so many seconds, unless it was up already.</summary>
+    internal void Arrive(float deaf)
+    {
+        if (!Wanted) { _arrived = Time.GetTicksMsec(); _deafUntil = _arrived + (ulong)(deaf * 1000); }
+        Open();
+    }
+
     public virtual void Open() { Wanted = true; Focus = null; Dirty(); }
     public void Close() { Wanted = false; Dirty(); }
 
@@ -552,7 +568,8 @@ public partial class DebriefScreen : HudScreen
     {
         if (_reading) return ReadKey(key);
         if (key == Godot.Key.K && _view is { Account.Count: > 0 }) { Read(true); return true; }
-        if (key == Godot.Key.R || (key is Godot.Key.Space or Godot.Key.Enter && Focus is null)) { Hud.RaiseRetry(); return true; }
+        // Not Space, which hurries the battle along and is tapped without looking.
+        if (key == Godot.Key.R || (key is Godot.Key.Enter or Godot.Key.KpEnter && Focus is null)) { Hud.RaiseRetry(); return true; }
         return base.Key(key);
     }
 
