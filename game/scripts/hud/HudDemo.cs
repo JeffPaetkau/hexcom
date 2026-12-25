@@ -342,13 +342,13 @@ public partial class HudDemo : Node3D
     private static readonly TurnSlot[] Order =
     {
         new() { Id = "reyes", Name = "Reyes", Role = "Leader", Acting = true },
-        new() { Id = "gate1", Name = "Sentry 1", Number = 1, Side = HudSide.Theirs, Mind = Mind.Suspicious },
+        new() { Id = "gate1", Name = "Sentry 1", Mark = "S1", Side = HudSide.Theirs, Mind = Mind.Suspicious },
         new() { Id = "kade", Name = "Kade", Role = "Scout" },
         new() { Id = "tower", Name = "Tower watch", Side = HudSide.Theirs, Mind = Mind.Unaware },
         new() { Id = "ito", Name = "Ito", Role = "Gunner", Holding = true },
         new() { Id = "shape", Name = "", Side = HudSide.Theirs, ShapeOnly = true, StartsRound = true },
         new() { Id = "voss", Name = "Voss", Role = "Marksman" },
-        new() { Id = "gate2", Name = "Sentry 2", Number = 2, Side = HudSide.Theirs },
+        new() { Id = "gate2", Name = "Sentry 2", Mark = "S2", Side = HudSide.Theirs },
     };
 
     private HudState Base() => new()
@@ -407,7 +407,7 @@ public partial class HudDemo : Node3D
         return Base() with
         {
             Round = 6, Enemies = enemies, Soldier = Reyes with { Notice = Notice.Noticed }, Mission = Raid with { AlarmRaised = true, ReliefIn = 3 },
-            Order = Order.Select(o => enemies.FirstOrDefault(e => e.Id == o.Id) is { } e ? o with { Mind = e.Mind } : o).Concat(new TurnSlot[] { new() { Id = "officer", Name = "Officer", Side = HudSide.Theirs, Mind = Mind.Alerted }, new() { Id = "r1", Name = "Rifleman 12", Number = 12, Side = HudSide.Theirs, Mind = Mind.Searching } }).ToArray(),
+            Order = Order.Select(o => enemies.FirstOrDefault(e => e.Id == o.Id) is { } e ? o with { Mind = e.Mind } : o).Concat(new TurnSlot[] { new() { Id = "officer", Name = "Officer", Number = 2, Side = HudSide.Theirs, Mind = Mind.Alerted }, new() { Id = "r1", Name = "Rifleman 12", Mark = "R12", Side = HudSide.Theirs, Mind = Mind.Searching } }).ToArray(),
             Squad = new SquadTag[]
             {
                 new() { Id = "reyes", At = default, Name = "Reyes", Hp = 58, HpMax = 70, Active = true, Notice = Notice.Noticed, By = new[] { "gate1" } },

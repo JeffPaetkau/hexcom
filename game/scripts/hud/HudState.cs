@@ -173,7 +173,13 @@ public sealed record TurnSlot
     /// <summary>Somebody known to be there but not made out: drawn as a question mark. Do not use it for those the squad has never noticed.</summary>
     public bool ShapeOnly { get; init; }
 
-    /// <summary>Which of several of a kind he is, small on the picture: four sentries look alike. Null draws nothing.</summary>
+    /// <summary>
+    /// Two or three characters small on the picture, "S3" for Sentry 3: several kinds share a picture, so a number alone would not tell
+    /// them apart. Null draws nothing.
+    /// </summary>
+    public string? Mark { get; init; }
+
+    /// <summary>The number alone, used where there is no <see cref="Mark"/>.</summary>
     public int? Number { get; init; }
 
     /// <summary>His state of mind when we know it, for a dot under the portrait. Null otherwise.</summary>
