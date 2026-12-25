@@ -245,6 +245,8 @@ public partial class RaidScene : Node3D
         _intent.Answered += () => _tips.Done("reaction");
         _feed = new HudFeed(_stage, _intent, _survey, _cast, field, _marks, _hud, _footing) { Lap = Lap };
 
+        _playback.Face = id => _stage.OwnOf(id) is { } own ? Portrait(Side.Player, own.Role) : _stage.Best(id)?.Mind.Role is { } role ? Portrait(Side.Hostile, role) : null;
+
         if (_asked.Auto) _bot = new AutoPlayer(Bot(), _referee, _intent, _footing) { Patience = _asked.Headless ? 0 : 0.6 / _settings.Speed * 2 };
 
         foreach (var (who, picture) in portraits ?? new()) _feed.Portraits[who] = picture;
@@ -257,6 +259,7 @@ public partial class RaidScene : Node3D
 
         _stage.Set(_referee.Look());
         _cast.Settle(true);
+        _playback.KnowThem();
         Frame();
         ApplySettings();
     }

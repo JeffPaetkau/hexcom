@@ -27,6 +27,8 @@ public sealed class CameraWork
 
     private const float Furthest = 62f;
 
+    public float Away => _camera.Distance;
+
     /// <summary>Go and look at a place unless it is comfortably on the screen already.</summary>
     public void Look(Vector3 at) => Show(Roomy, at);
 

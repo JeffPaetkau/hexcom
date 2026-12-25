@@ -191,7 +191,12 @@ public sealed partial class Playback
                 }
                 break;
 
+            case Reacted { Kind: not ReactionKind.Surprise } r when Drawn(r.Soldier) is null:
+                _reaction = (r.Soldier, r.Kind);
+                break;
+
             case Reacted r when Drawn(r.Soldier) is { } reactor:
+                _reaction = (r.Soldier, r.Kind);
                 if (r.Action != ReactionAction.Hold)
                     _hud.Pop(reactor.Figure.HeadTop, r.Kind == ReactionKind.Surprise ? "Reacts" : r.Kind.ToString(), PopKind.Note);
                 break;
@@ -361,15 +366,52 @@ public sealed partial class Playback
         Hold(ready, () => Loose(first, rounds, shooter.Figure.Fire(aimAt), shooter));
     }
 
+    private (int Soldier, ReactionKind Kind)? _reaction;
+
+    /// <summary>Whoever is in view already when the picture opens is no news.</summary>
+    public void KnowThem() => _announced.UnionWith(_stage.Contacts.Where(Cast.Drawn).Select(c => c.Subject));
+
+    /// <summary>What one pull of the trigger comes to in words, once the rounds have landed. What they did is next in the line of events.</summary>
+    private Exchange Tell(ShotFired first, List<ShotFired> rounds, bool landed)
+    {
+        var hits = rounds.Where(r => r.StruckSoldier is not null).ToList();
+        // A stray round is told as what it was: somebody else was hit.
+        var target = landed && hits.Count > 0 && hits.All(r => r.StruckSoldier != first.Aimed) ? hits[0].StruckSoldier!.Value : first.Aimed;
+        var how = first.Rounds > 1 ? $"{first.Weapon}, burst of {first.Rounds}" : first.Weapon;
+        if (_reaction is { } reaction && reaction.Soldier == first.Shooter) how = $"{reaction.Kind}: {char.ToLowerInvariant(how[0])}{how[1..]}";
+
+        var (outcome, result) = (ExchangeResult.Pending, "");
+        if (landed && hits.Count == 0) (outcome, result) = (ExchangeResult.Miss, "Missed");
+        else if (landed)
+        {
+            var damage = 0;
+            var down = false;
+            foreach (var item in _waiting)
+            {
+                if (item is Snapshot or ShotFired or ShotGlimpsed) break;
+                if (item is Hurt h && h.Soldier == target) damage += h.Damage;
+                if (item is WentDown d && d.Soldier == target) down = true;
+            }
+            var count = first.Rounds > 1 ? $"{hits.Count} of {first.Rounds} hit" : "Hit";
+            outcome = down ? ExchangeResult.Down : ExchangeResult.Hit;
+            result = down ? _stage.IsOurs(target) ? $"{NameOf(target)} is down" : "Down" : damage > 0 ? $"{count}, {damage} damage" : count;
+        }
+        var ours = _stage.IsOurs(first.Shooter);
+        return new Exchange(Capital(NameOf(first.Shooter)), Face?.Invoke(first.Shooter), ours, Capital(NameOf(target)), Face?.Invoke(target), how, result, outcome, _stage.IsOurs(target));
+    }
+
     private void Loose(ShotFired first, List<ShotFired> rounds, Vector3 muzzle, Actor? shooter)
     {
+        _hud.ShowExchange(Tell(first, rounds, false));
         var landings = rounds.Select(r => new Landing(r.End.ToVector(), SurfaceOf(r.Struck, r.StruckId, r.StruckSoldier)) { Lost = r.Struck == Struck.Nothing }).ToList();
         var flight = _effects.Fire(GunOf(first.Weapon, first.Family), muzzle, landings, _stage.IsOurs(first.Shooter) ? MarkSide.Ours : MarkSide.Theirs);
         var hit = rounds.Any(r => r.StruckSoldier is not null);
         var ours = _stage.IsOurs(first.Shooter);
         HoldFor(flight, 4, () =>
         {
-            foreach (var r in rounds) AddChild(new ShotLine(muzzle, r.End.ToVector(), ours, r.StruckSoldier is not null));
+            _hud.UpdateExchange(Tell(first, rounds, true));
+            _reaction = null;
+            foreach (var r in rounds) AddChild(new ShotLine(muzzle, r.End.ToVector(), ours, r.StruckSoldier is not null, _eye.Away));
             if (!hit && Drawn(first.Aimed) is { } missed) _hud.Pop(missed.Figure.HeadTop, "Miss", PopKind.Miss);
             if (!hit) _hud.AddLog(new LogLine($"{Capital(NameOf(first.Shooter))} fires at {NameOf(first.Aimed)} and misses.", ours ? LogKind.Ours : LogKind.Theirs));
             Hold(hit ? 0.1 : 0.35);
@@ -392,7 +434,13 @@ public sealed partial class Playback
         _hud.AddLog(new LogLine($"A shot from the {Bearings.Words(Bearings.From(viewer, from))}.", LogKind.Warning));
         HoldFor(_effects.Fire(s.Family == Family.Energy ? Gun.EnergyRifle : Gun.Rifle, from, new[] { landing }, MarkSide.Theirs), 4, () =>
         {
-            AddChild(new ShotLine(from, to, false, s.StruckSoldier is not null));
+            var hurt = s.StruckSoldier is { } struck && _stage.IsOurs(struck) ? struck : (int?)null;
+            var damage = _waiting.TakeWhile(i => i is not (Snapshot or ShotFired or ShotGlimpsed)).OfType<Hurt>().Where(h => h.Soldier == hurt).Sum(h => h.Damage);
+            var lost = _waiting.TakeWhile(i => i is not (Snapshot or ShotFired or ShotGlimpsed)).OfType<WentDown>().Any(d => d.Soldier == hurt);
+            _hud.ShowExchange(new Exchange("Somebody unseen", null, false, hurt is { } h2 ? NameOf(h2) : "The squad", hurt is { } h3 ? Face?.Invoke(h3) : null,
+                s.Family == Family.Energy ? "Energy weapon" : "Gunfire", lost ? $"{NameOf(hurt!.Value)} is down" : hurt is null ? "Missed" : $"Hit, {damage} damage",
+                lost ? ExchangeResult.Down : hurt is null ? ExchangeResult.Miss : ExchangeResult.Hit, true));
+            AddChild(new ShotLine(from, to, false, s.StruckSoldier is not null, _eye.Away));
             Hold(0.25);
         });
     }

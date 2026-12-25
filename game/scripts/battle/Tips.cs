@@ -37,7 +37,7 @@ public sealed class Tips
         if (!_settings.Tips || !Words.TryGetValue(id, out var tip) || !_settings.TipsSeen.Add(id)) return;
         _said = Godot.Time.GetTicksMsec();
         _up = id;
-        _hud.ShowTip(tip.Title, tip.Text);
+        _hud.ShowTip(tip.Title, tip.Text, id: id);
         _settings.Save();
     }
 
@@ -48,7 +48,7 @@ public sealed class Tips
         if (_up != id) return;
         _up = null;
         _said = 0;
-        _hud.HideTip();
+        _hud.HideTip(id);
     }
 
     /// <summary>What an event just shown calls for.</summary>

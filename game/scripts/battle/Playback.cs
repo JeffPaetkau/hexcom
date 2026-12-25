@@ -85,6 +85,9 @@ public sealed partial class Playback : Node
     /// <summary>The buildings something seen just happened in, with the seconds left to keep them open to view.</summary>
     public Dictionary<string, float> Shown { get; } = new();
 
+    /// <summary>The picture of somebody the squad can put a face to.</summary>
+    public Func<int, Texture2D?>? Face { get; set; }
+
     public string LastPlayed { get; private set; } = "";
 
     /// <summary>Called for each event as it is played, for whoever keeps count.</summary>
