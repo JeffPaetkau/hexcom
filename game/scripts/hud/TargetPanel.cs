@@ -44,8 +44,10 @@ public partial class TargetPanel : HudPart
     protected override bool Animate(float delta)
     {
         if (_shown is null) return false;
-        _chance.Goal = _shown.Chance;
-        return _chance.Step(delta);
+        // Right at once: a chance caught sliding from the last one is a wrong chance, and says something else than the tag and the bar.
+        if (_chance.Value == _shown.Chance) return false;
+        _chance.Snap(_shown.Chance);
+        return true;
     }
 
     public override void Settle()
