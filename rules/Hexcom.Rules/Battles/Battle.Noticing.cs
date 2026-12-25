@@ -311,6 +311,9 @@ public sealed partial class Battle
     /// <summary>Pass on what he holds. What arrives is a rough place at a share of his certainty.</summary>
     private void Tell(Soldier caller, Channel channel, IReadOnlyList<Track> about)
     {
+        // Anybody watching him sees that he calls, and no more than that.
+        if (channel is Channel.Radio or Channel.Shout && InViewOf(caller.Side.Other(), caller)) Note(new SeenCalling(caller.Id, channel), caller.Side.Other().Flag());
+
         foreach (var track in about)
         {
             var worth = Math.Min(track.Certainty * Rules.Talk.Share, Rules.Talk.Ceiling);
