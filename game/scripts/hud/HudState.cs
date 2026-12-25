@@ -299,6 +299,9 @@ public sealed record HexView
     public int? Cost { get; init; }
     public int Strides { get; init; }
 
+    /// <summary>What a click does here if it is not to walk: "Open door". It stands where the strides do.</summary>
+    public string? Does { get; init; }
+
     /// <summary>AP that would be banked if the turn ended there.</summary>
     public int? Banked { get; init; }
 

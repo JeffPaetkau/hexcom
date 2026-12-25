@@ -95,6 +95,27 @@ public sealed partial class Field
         return clear >= 1 ? look : new Look(look.Eyes * clear, look.Rounds * clear, look.Beams * clear, look.Glass && clear > 0);
     }
 
+    /// <summary>What it would be if a door between them stood open. Nothing is changed or remembered by asking.</summary>
+    internal Look LookThrough(string doorId, Hex eye, Stance eyeStance, Hex body, Stance bodyStance)
+    {
+        int i = IndexOf(eye), j = IndexOf(body);
+        var door = _openings[doorId];
+        if (door.Gone || i < 0 || j < 0 || eye == body) return LookAt(eye, eyeStance, body, bodyStance);
+
+        door.Gone = true;
+        try
+        {
+            var look = Trace(Body.Eye(At(i, eye).Spot, eyeStance), At(j, body).Spot, bodyStance);
+            if (_clouds.Count == 0) return look;
+            var clear = (float)Clear(Body.Eye(Stand(eye), eyeStance), Body.Chest(Stand(body), bodyStance));
+            return new Look(look.Eyes * clear, look.Rounds * clear, look.Beams * clear, look.Glass && clear > 0);
+        }
+        finally
+        {
+            door.Gone = false;
+        }
+    }
+
     private static long KeyOf(int eye, Stance eyeStance, int body, Stance bodyStance)
         => ((long)eye << 33) | ((long)body << 2) | (long)(eyeStance == Stance.Crouching ? 2 : 0) | (bodyStance == Stance.Crouching ? 1L : 0);
 

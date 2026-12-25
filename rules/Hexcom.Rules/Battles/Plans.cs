@@ -34,6 +34,15 @@ public sealed record OrderPlan(
     /// likeliest first. Those who would only now notice him are the <see cref="Witnesses"/>.
     /// </summary>
     public IReadOnlyList<Threat> Threats { get; init; } = System.Array.Empty<Threat>();
+
+    /// <summary>
+    /// For a move: those known to be alert or fighting, and not known to be after him already, who would make him out on the way and could then fire.
+    /// Their <see cref="Threat.OnTheWay"/> counts from the step at which they would. Could: whether they are waiting to is not known.
+    /// </summary>
+    public IReadOnlyList<Threat> CouldFire { get; init; } = System.Array.Empty<Threat>();
+
+    /// <summary>For an order that opens a door, and for a move through one (the first on the way): what that lays open. Null for all others.</summary>
+    public DoorPlan? Door { get; init; }
 }
 
 /// <summary>A known opponent who would notice something, by the planner's lights.</summary>
@@ -43,6 +52,11 @@ public sealed record OrderPlan(
 /// <param name="FromLitRoom">He would be looking out of a lit room, and so sees half as well: the reason it is no worse.</param>
 /// <param name="IfLooking">He was last seen looking another way, a round ago or more, and would see it if he has turned since.</param>
 public sealed record Witness(int Enemy, bool Sees, bool Hears, Rung Before, Rung After, bool FromMemory = false, bool FromLitRoom = false, bool IfLooking = false);
+
+/// <summary>What opening a door would lay him open to, as far as his side knows.</summary>
+/// <param name="Lines">Known opponents who have no line to him now and would have one through the open door, with the chance of a shot. The likeliest first.</param>
+/// <param name="Unseen">It leads indoors, and nobody of his side has looked in there this round. It says nothing about whether anybody is there.</param>
+public sealed record DoorPlan(string DoorId, IReadOnlyList<Threat> Lines, bool Unseen);
 
 /// <summary>The way a move would go: the hexes in order, the first being where he stands, with the tick he reaches each.</summary>
 /// <param name="Shots">The best few shots he would have from its end, with the points he would have left.</param>
@@ -66,7 +80,11 @@ public sealed record ShotAfter(int Enemy, FireMode Mode, double Chance, double D
 /// <param name="OnTheWay">The most it would have before that: at any step of a move, or as he stands before he ducks or gets up.</param>
 /// <param name="StoppedBy">Why the chance is nothing, or less than it looks, where the order leaves him.</param>
 /// <param name="InView">Seen at this moment. If not, this is from where he was last known to be.</param>
-public sealed record Threat(int Enemy, double Chance, double OnTheWay, Stopper StoppedBy, bool InView, int RoundsOld);
+public sealed record Threat(int Enemy, double Chance, double OnTheWay, Stopper StoppedBy, bool InView, int RoundsOld)
+{
+    /// <summary>He was last seen looking another way, a round ago or more: it is so only if he has turned since.</summary>
+    public bool IfLooking { get; init; }
+}
 
 /// <summary>How a shot stands before it is fired.</summary>
 /// <param name="Chance">That the first round hits, or the first that is not spent on the glass.</param>

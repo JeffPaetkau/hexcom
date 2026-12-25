@@ -179,6 +179,7 @@ public sealed partial class Battle
     private void FindBodies(Soldier observer)
     {
         SeeOpenings(observer);
+        LookIntoRooms(observer);
         MissTheCore(observer);
         SeeSmoke(observer);
         foreach (var (body, by) in _downedBy)

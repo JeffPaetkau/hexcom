@@ -159,6 +159,9 @@ public sealed record NoticeRules
     /// <summary>Certainty that somebody has been by, from a door that should be shut or a pane that should be whole.</summary>
     public double SignWorth { get; init; } = 35;
 
+    /// <summary>How far behind a door somebody must have seen for its room to have been looked into.</summary>
+    public double BeyondDoor { get; init; } = 2;
+
     /// <summary>How far a dead friend is recognised.</summary>
     public double BodyMetres { get; init; } = 35;
 

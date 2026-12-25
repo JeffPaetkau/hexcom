@@ -307,7 +307,7 @@ public partial class HexTip : HudPart
     private Vector2 Tall()
     {
         var lines = Lines();
-        var width = 130f;
+        var width = _shown?.Does is null ? 130f : 190f;
         foreach (var line in lines) width = Mathf.Max(width, line.Width);
         var height = 38f + lines.Count * 20 + (lines.Count > 0 ? 6 : 0);
         return new Vector2(width, height);
@@ -328,7 +328,8 @@ public partial class HexTip : HudPart
         {
             var wide = this.Words(new Vector2(12, 8), $"{cost}", Heavy, 24, Cyan);
             this.Words(new Vector2(14 + wide, 13), "AP", Strong, 15, Cyan);
-            if (h.Strides > 0) this.WordsRight(new Vector2(Home.Size.X - 12, 13), h.Strides == 1 ? "1 stride" : $"{h.Strides} strides", Body, 15, Soft);
+            if (h.Does is { } does) this.WordsRight(new Vector2(Home.Size.X - 12, 12), does, Strong, 16, Ink);
+            else if (h.Strides > 0) this.WordsRight(new Vector2(Home.Size.X - 12, 13), h.Strides == 1 ? "1 stride" : $"{h.Strides} strides", Body, 15, Soft);
         }
         else this.Words(new Vector2(12, 11), "Cannot go there", Strong, 17, Amber);
         var y = 38f;

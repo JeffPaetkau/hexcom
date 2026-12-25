@@ -111,7 +111,7 @@ public sealed class HudFeed
     }
 
     private OrderPlan? MovePlanned()
-        => _intent.Hover is { } hex && _survey.Active is { } me && hex != me.Hex && _survey.Reach is { } reach && reach.Contains(hex)
+        => _intent.Direct is null && _intent.Hover is { } hex && _survey.Active is { } me && hex != me.Hex && _survey.Reach is { } reach && reach.Contains(hex)
             ? _survey.Plan(new MoveOrder(hex, _survey.Gait))
             : null;
 
@@ -123,7 +123,7 @@ public sealed class HudFeed
         {
             Mode.Aim when _intent is { Target: { } t, FireMode: { } m } => _survey.Plan(new FireOrder(t, m.Name)),
             Mode.Grenade when _intent.Cursor is { } at => _survey.Plan(_intent.ThrowAt(at)),
-            Mode.Move => MovePlanned(),
+            Mode.Move => _intent.Direct is { } direct ? _survey.Plan(direct.Order) : MovePlanned(),
             _ => null,
         };
     }
@@ -336,6 +336,11 @@ public sealed class HudFeed
     private HexView? HoverOf(OrderPlan? move)
     {
         if (_intent.Hover is not { } hex || _survey.Active is not { } me || _intent.HoverUnit is not null) return null;
+        if (_intent.Direct is { } direct)
+        {
+            var does = _survey.Plan(direct.Order);
+            return new HexView { At = At(hex), Cost = does.Cost, Does = direct.Name, Note = does.Warning, Risks = (InSights(does) is { } danger ? new[] { danger } : Array.Empty<string>()).Concat(AtTheDoor(does)).ToList() };
+        }
         var report = _survey.Report(hex, me.Stance);
         var lines = report.Lines;
         // Out of reach or where he stands already, a card is worth its room only if there is somebody to have cover from.
@@ -388,8 +393,31 @@ public sealed class HudFeed
         return $"{who} {(those.Count > 1 ? seen ? "have" : "may have" : seen ? "has" : "may have")} him in {(those.Count > 1 ? "their" : "his")} sights, {odds}";
     }
 
+    /// <summary>Who does not know of him yet, but would notice him on the way and is awake enough to fire. Never that he is on overwatch: nobody can know that.</summary>
+    private string? CouldFire(OrderPlan move)
+    {
+        var those = move.CouldFire.Where(t => Math.Max(t.Chance, t.OnTheWay) >= 0.05).ToList();
+        if (those.Count == 0) return null;
+        var first = those[0];
+        var who = Playback.Capital(_stage.Called(first.Enemy)) + (those.Count > 1 ? $" and {those.Count - 1} more" : "");
+        var only = !those.All(t => t.IfLooking) ? "" : those.Count > 1 ? " if they look" : " if he looks";
+        return $"{who} {(those.Any(t => t.InView) ? "could" : "might")} fire on the way{only}, {those.Max(t => Math.Max(t.Chance, t.OnTheWay)) * 100:0}%";
+    }
+
+    /// <summary>What opening a door lets in: a line for somebody known, or a room nobody has looked into.</summary>
+    private List<string> AtTheDoor(OrderPlan plan)
+    {
+        var words = new List<string>();
+        if (plan.Door is not { } door) return words;
+        var those = door.Lines.Where(t => t.Chance >= 0.05).ToList();
+        if (those.Count > 0)
+            words.Add($"An open door {(those.Any(t => t.InView) ? "gives" : "may give")} {_stage.Called(those[0].Enemy)}{(those.Count > 1 ? $" and {those.Count - 1} more" : "")} a shot at him, {those.Max(t => t.Chance) * 100:0}%");
+        if (door.Unseen) words.Add(plan.Move is null ? "Nobody has looked in there" : "Nobody has looked behind the door");
+        return words;
+    }
+
     private ActionView Warned(ActionView action)
-        => action.Refusal is null && _intent.OrderOf(action.Id) is { } order && _survey.Plan(order) is { Allowed: true } plan && InSights(plan) is { } danger ? action with { Danger = danger } : action;
+        => action.Refusal is null && _intent.OrderOf(action.Id) is { } order && _survey.Plan(order) is { Allowed: true } plan && (InSights(plan) ?? AtTheDoor(plan).FirstOrDefault()) is { } danger ? action with { Danger = danger } : action;
 
     private static bool Certain(Witness w) => !w.IfLooking && !w.FromMemory;
 
@@ -405,7 +433,10 @@ public sealed class HudFeed
         var risks = new List<string>();
         var all = move.Witnesses.Where(w => w.Sees && Certain(w) && !atTheEnd.Contains(w.Enemy)).Select(w => w.Enemy).ToList();
         if (InSights(move, true) is { } danger) risks.Add(danger);
-        if (all.Count > 0) risks.Add(all.Count == 1 ? $"{Playback.Capital(_stage.Called(all[0]))} would notice on the way" : $"{all.Count} would notice on the way");
+        if (CouldFire(move) is { } fire) risks.Add(fire);
+        risks.AddRange(AtTheDoor(move));
+        all.RemoveAll(id => move.CouldFire.Any(t => t.Enemy == id));
+        if (all.Count > 0 && risks.Count < 3) risks.Add(all.Count == 1 ? $"{Playback.Capital(_stage.Called(all[0]))} would notice on the way" : $"{all.Count} would notice on the way");
         if (Survey.Band(me, move.BankAfter) == ReachBand.Spent && risks.Count < 2) risks.Add("Too little left to react");
         return risks;
     }

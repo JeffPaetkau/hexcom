@@ -113,6 +113,23 @@ public sealed partial class HandTest : Node
             var aimed = _intent.Targets().Count > 0;
             if (aimed) await Aim();
 
+            // A door within reach: the card says that the click opens it, and it does.
+            if (_hud.State.Actions.FirstOrDefault(a => a.Id.StartsWith("door:")) is { } handy)
+            {
+                var door = _referee.Battle.Site.Doors.First(d => $"door:{d.Id}" == handy.Id);
+                var foot = _referee.View.Field.Stand(me.Hex).ToVector().Y;
+                await Frames(60);
+                await Move(_camera.Lens.UnprojectPosition(new Vector3((float)(door.A.X + door.B.X) / 2f, foot + 1f, (float)(door.A.Z + door.B.Z) / 2f)));
+                await Frames(10);
+                Check("the card at a door says what a click does", _hud.State.Hover?.Does == handy.Name && _hud.State.Hover.Cost == handy.Cost, $"{_hud.State.Hover?.Does} {_hud.State.Hover?.Cost}, door {_intent.HoverDoor}, unit {_intent.HoverUnit}");
+                await Picture();
+                var open = _referee.View.Field.IsOpen(door.Id);
+                await Click(_at);
+                await Ours();
+                Check("and the click does it", _referee.View.Field.IsOpen(door.Id) != open);
+                await Frames(60);
+            }
+
             // One of his own men: nothing is shown, and a click sends him nowhere. Past the man's head the ground is meant, and says so.
             if (_stage.Own.FirstOrDefault(o => o.InPlay && o.Id != me.Id && new Rect2(250f, 180f, 1000f, 480f).HasPoint(_camera.Lens.UnprojectPosition(_cast.Of(o.Id)!.Feet))) is { } mate)
             {
