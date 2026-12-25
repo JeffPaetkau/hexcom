@@ -52,6 +52,9 @@ public abstract partial class HudScreen : HudPart
         return false;
     }
 
+    /// <summary>The wheel, a notch down (+1) or up (-1).</summary>
+    public virtual void Wheel(int way) { }
+
     protected bool Lit(string id) => Hot == id || (Hot is null && Focus == id);
 
     protected void Button(Rect2 at, string id, string words, string? key, bool main, Action click)
@@ -81,12 +84,64 @@ public abstract partial class HudScreen : HudPart
 /// <summary>Before the mission: what for, who goes, who is there, and a plan with the ways in.</summary>
 public partial class BriefingScreen : HudScreen
 {
-    public BriefingView? View;
+    private BriefingView? _view;
+    private readonly List<OptionView> _choices = new();
+
+    public BriefingView? View
+    {
+        get => _view;
+        set { _view = value; _choices.Clear(); if (value is not null) _choices.AddRange(value.Choices); }
+    }
+
+    private void Turn(int which, int way)
+    {
+        var c = _choices[which];
+        var count = c.Kind == OptionKind.Toggle ? 2 : Math.Max(1, c.Choices?.Count ?? 1);
+        // It stops at the ends: from Hard one more press must not land on Easy.
+        var value = Mathf.Clamp(Mathf.RoundToInt(c.Value) + way, 0, count - 1);
+        if (value == Mathf.RoundToInt(c.Value)) return;
+        _choices[which] = c with { Value = value };
+        Hud.RaiseOption(c.Id, value);
+        Dirty();
+    }
+
+    private void PaintChoice(int which, Rect2 at)
+    {
+        var c = _choices[which];
+        var id = "c:" + c.Id;
+        var names = c.Kind == OptionKind.Toggle ? new[] { "Off", "On" } : c.Choices ?? Array.Empty<string>();
+        var now = Mathf.RoundToInt(c.Value);
+        this.Label(at.Position + new Vector2(1, 0), c.Name, Lit(id) ? Ink : Cyan, 12);
+        Stops.Add(id);
+        var x = at.Position.X;
+        var y = at.Position.Y + 17;
+        for (var i = 0; i < names.Count; i++)
+        {
+            var wide = Mathf.Max(HudStyle.Width(names[i], Strong, 17) + 26, 68);
+            var cell = new Rect2(x, y, wide, 27);
+            var spot = id + i;
+            var lit = Hot == spot;
+            var shape = Cut(cell, i == 0 ? 7 : 0, 0, i == names.Count - 1 ? 7 : 0, 0);
+            this.Fill(shape, i == now ? Cyan.Fade(0.26f) : new Color(1, 1, 1, lit ? 0.1f : 0.04f));
+            this.Outline(shape, i == now ? Cyan.Fade(0.9f) : lit ? Cyan.Fade(0.6f) : Hair);
+            this.WordsMid(new Vector2(cell.GetCenter().X, y + 5), names[i], Strong, 17, i == now ? Ink : Soft);
+            var step = i - now;
+            Zone(cell, spot, () => Turn(which, step));
+            x += wide + 4;
+        }
+        if (c.Said is { } said) this.Paragraph(new Vector2(at.Position.X + 1, y + 33), said, Body, 15, at.Size.X, Soft, 1.2f);
+    }
 
     public override bool Key(Key key)
     {
         if (key is Godot.Key.Space or Godot.Key.Enter or Godot.Key.KpEnter && (Focus is null or "go")) { Hud.RaiseBriefingAccepted(); return true; }
         if (key is Godot.Key.O or Godot.Key.Escape) { Hud.OpenPause(); return true; }
+        if (key is Godot.Key.Left or Godot.Key.Right && _choices.Count > 0)
+        {
+            var at = Focus is { } id && id.StartsWith("c:") ? _choices.FindIndex(c => c.Id == id[2..]) : 0;
+            Turn(Mathf.Max(at, 0), key == Godot.Key.Right ? 1 : -1);
+            return true;
+        }
         return base.Key(key);
     }
 
@@ -151,6 +206,11 @@ public partial class BriefingScreen : HudScreen
             this.Words(at + new Vector2(80, 52), Fit(s.Weapon, Body, 15, each - 88), Body, 15, Soft);
         }
 
+        for (var i = 0; i < _choices.Count; i++)
+        {
+            var share = (mapW - 280 - 212 - 24) / _choices.Count;
+            PaintChoice(i, new Rect2(o + new Vector2(mapX + i * share, 784), new Vector2(share - 12, 80)));
+        }
         Button(new Rect2(o + new Vector2(mapX + mapW - 280, 790), new Vector2(280, 54)), "go", "BEGIN", "SPACE", true, () => Hud.RaiseBriefingAccepted());
         Button(new Rect2(o + new Vector2(mapX + mapW - 280 - 212, 790), new Vector2(200, 54)), "menu", "OPTIONS", "O", false, () => Hud.OpenPause());
     }
@@ -283,10 +343,75 @@ public partial class BriefingScreen : HudScreen
 /// <summary>After it: how it went, in one word, then in numbers, then by man.</summary>
 public partial class DebriefScreen : HudScreen
 {
-    public DebriefView? View;
+    private readonly AccountView _account = new();
+    private DebriefView? _view;
+    private bool _reading;
+
+    public DebriefScreen() => AddChild(_account);
+
+    public DebriefView? View
+    {
+        get => _view;
+        set
+        {
+            _view = value;
+            _reading = false;
+            _account.Fill(value?.Account ?? Array.Empty<AccountRound>(), new Vector2(Wide - 240, 566));
+        }
+    }
+
+    /// <summary>To the other side's account of it, or back.</summary>
+    public void Read(bool on) { _reading = on && _view is { Account.Count: > 0 }; Focus = null; Dirty(); }
+
+    public override void Wheel(int way) { if (_reading) _account.Move(way * 90); }
+
+    protected override bool Animate(float delta)
+    {
+        _account.Visible = _reading;
+        _account.Position = Origin + new Vector2(120, 206);
+        if (_reading) _account.Tick(delta, Hud.Cursor);
+        return false;
+    }
+
+    public override void Settle() { _account.Settle(); base.Settle(); }
+
+    public void ScrollToEnd() => _account.ToEnd(true);
+
+    private bool ReadKey(Key key)
+    {
+        switch (key)
+        {
+            case Godot.Key.Escape or Godot.Key.K or Godot.Key.Enter or Godot.Key.KpEnter: Read(false); return true;
+            case Godot.Key.Up or Godot.Key.W: _account.Move(-70); return true;
+            case Godot.Key.Down or Godot.Key.S: _account.Move(70); return true;
+            case Godot.Key.Pageup: _account.Leaf(-1); return true;
+            case Godot.Key.Pagedown or Godot.Key.Space: _account.Leaf(1); return true;
+            case Godot.Key.Home: _account.ToEnd(false); return true;
+            case Godot.Key.End: _account.ToEnd(true); return true;
+        }
+        return false;
+    }
+
+    private void PaintAccount()
+    {
+        var o = Origin + new Vector2(120, 0);
+        this.Label(o + new Vector2(1, 92), "The other side of it", Amber, 15);
+        this.Words(o + new Vector2(-2, 110), "What they knew", Heavy, 54, Ink);
+        this.WordsRight(o + new Vector2(Wide - 240, 142), "round by round", Body, 18, Soft);
+        Zone(_account.BarPlace, "bar", () => _account.Hold());
+        Button(new Rect2(o + new Vector2(0, 796), new Vector2(200, 50)), "back", "BACK", "ESC", true, () => Read(false));
+        var x = o.X + 224;
+        foreach (var (key, does) in new[] { ("UP DOWN", "scroll"), ("PAGE UP DOWN", "a page") })
+        {
+            x += this.Key(new Vector2(x, o.Y + 813), key, Faint, 18) + 7;
+            x += this.Words(new Vector2(x, o.Y + 814), does, Body, 16, Soft) + 18;
+        }
+    }
 
     public override bool Key(Key key)
     {
+        if (_reading) return ReadKey(key);
+        if (key == Godot.Key.K && _view is { Account.Count: > 0 }) { Read(true); return true; }
         if (key == Godot.Key.R || (key is Godot.Key.Space or Godot.Key.Enter && Focus is null)) { Hud.RaiseRetry(); return true; }
         return base.Key(key);
     }
@@ -294,6 +419,7 @@ public partial class DebriefScreen : HudScreen
     protected override void Page()
     {
         if (View is not { } v) return;
+        if (_reading) { PaintAccount(); return; }
         var o = Origin + new Vector2(120, 0);
         const float width = Wide - 240;
         var (colour, word) = v.Outcome switch
@@ -349,7 +475,13 @@ public partial class DebriefScreen : HudScreen
 
         y += 14;
         Button(new Rect2(o + new Vector2(0, y), new Vector2(280, 54)), "retry", "TRY AGAIN", "R", true, () => Hud.RaiseRetry());
-        Button(new Rect2(o + new Vector2(294, y), new Vector2(200, 54)), "quit", "QUIT", null, false, () => Hud.RaiseQuit());
+        var x = 294f;
+        if (v.Account.Count > 0)
+        {
+            Button(new Rect2(o + new Vector2(x, y), new Vector2(290, 54)), "account", "WHAT THEY KNEW", "K", false, () => Read(true));
+            x += 304;
+        }
+        Button(new Rect2(o + new Vector2(x, y), new Vector2(200, 54)), "quit", "QUIT", null, false, () => Hud.RaiseQuit());
     }
 }
 
@@ -410,8 +542,8 @@ public partial class PauseScreen : HudScreen
             var id = "o:" + option.Id;
             var row = new Rect2(at.X, y, width, 48);
             if (Lit(id)) this.Fill(Cut(row, 0, 8, 0, 8), new Color(1, 1, 1, 0.06f));
-            this.Words(new Vector2(at.X + 14, y + (option.Detail is null ? 14 : 6)), option.Name, Strong, 19, Ink);
-            if (option.Detail is { } detail) this.Words(new Vector2(at.X + 14, y + 27), Fit(detail, Body, 14, 420), Body, 14, Faint);
+            this.Words(new Vector2(at.X + 14, y + (option.Said is null ? 14 : 6)), option.Name, Strong, 19, Ink);
+            if (option.Said is { } detail) this.Words(new Vector2(at.X + 14, y + 27), Fit(detail, Body, 14, 420), Body, 14, Faint);
             Zone(row, id, () => Nudge(option.Id, 1));
             if (!Stops.Contains(id)) Stops.Add(id);
             var right = at.X + width - 14;
