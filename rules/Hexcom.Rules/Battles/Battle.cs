@@ -32,8 +32,13 @@ public sealed partial class Battle
     /// <summary>This round's order, those who have acted included.</summary>
     private List<Soldier> _order = new();
 
-    public Battle(Site site, IReadOnlyList<RosterEntry> roster, int seed, RuleBook? rules = null)
+    /// <param name="start">
+    /// The way in: the group of one of the site's start places, "gate", "gap", "rear" or "pad". The squad is moved there from whichever start
+    /// the roster has it at. Left out, everybody starts where the roster says.
+    /// </param>
+    public Battle(Site site, IReadOnlyList<RosterEntry> roster, int seed, RuleBook? rules = null, string? start = null)
     {
+        if (start is not null) roster = Moved(site, roster, start);
         Rules = rules ?? RuleBook.Default;
         Site = site;
         Seed = seed;
@@ -101,6 +106,21 @@ public sealed partial class Battle
 
     private Soldier? Standing(Hex hex) => _everyone.FirstOrDefault(s => s.InPlay && s.Hex == hex);
 
+    private static IReadOnlyList<RosterEntry> Moved(Site site, IReadOnlyList<RosterEntry> roster, string start)
+    {
+        var starts = site.Places.Where(p => p.Kind == PlaceKind.Start).ToList();
+        var to = starts.FirstOrDefault(p => p.Group == start)
+            ?? throw new ArgumentException($"{site.Name} has no way in called {start}: {string.Join(", ", starts.Select(p => p.Group ?? p.Id))}.", nameof(start));
+        if (roster.FirstOrDefault(r => r.Side == Side.Player) is not { } first) return roster;
+
+        var from = starts.MinBy(p => p.At.DistanceTo(first.At))!;
+        return roster.Select(r => r.Side != Side.Player ? r : r with
+        {
+            At = new Point(r.At.X + to.At.X - from.At.X, r.At.Z + to.At.Z - from.At.Z),
+            Facing = Bearing.Wrap(r.Facing + to.FacingDegrees - from.FacingDegrees),
+        }).ToList();
+    }
+
     private void Settle(Soldier soldier, Point at)
     {
         soldier.Hex = Field.Nearest(at, h => Standing(h) is { } s && s != soldier, within: 8)
@@ -163,6 +183,7 @@ public sealed partial class Battle
 
     private void BeginTurn(Soldier soldier)
     {
+        _passedUp.Clear();
         soldier.Ap = Soldier.FullTurn;
         soldier.Bank = 0;
         soldier.Heat = Math.Max(0, soldier.Heat - soldier.Weapon.CoolsPerTurn);
