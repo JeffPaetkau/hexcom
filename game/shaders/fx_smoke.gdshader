@@ -13,7 +13,7 @@ uniform float density = 1.0;        // 1 thick, 0.4 thin
 uniform float grown = 1.0;          // 0 only just let off, 1 full size
 uniform float going = 0.0;          // 0 whole, 1 all gone
 uniform float age = 0.0;
-uniform vec3 tint : source_color = vec3(0.80, 0.81, 0.82);
+uniform vec3 tint : source_color = vec3(0.72, 0.73, 0.745);
 
 float churn(vec3 p) {
 	vec3 slow = vec3(0.012, -0.030, 0.009) * age;
@@ -59,7 +59,7 @@ void fragment() {
 		float d = thickness(p, n, h);
 		if (d > 0.004) {
 			float stop = 1.0 - exp(-d * density * 1.7 * stride);
-			shade += left * stop * mix(0.52, 1.04, clamp(h * 0.70 + (n - 0.34) * 1.1, 0.0, 1.0));
+			shade += left * stop * mix(0.42, 1.10, clamp(h * 0.62 + (n - 0.36) * 1.5, 0.0, 1.0));
 			left *= 1.0 - stop;
 			if (first < 0.0 && left < 0.72) first = t;
 		}

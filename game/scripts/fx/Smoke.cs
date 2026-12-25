@@ -44,7 +44,7 @@ internal sealed partial class SmokeCloud : MeshInstance3D
     private static readonly BoxMesh Unit = new() { Size = Vector3.One };
     private static ImageTexture3D? _billows;
 
-    private readonly ShaderMaterial _look = new() { Shader = Projector.Load("fx_smoke") };
+    private readonly ShaderMaterial _look = new() { Shader = Projector.Load("fx_smoke"), RenderPriority = -1 };      // under every mark on the ground
     private float _age, _grown, _density = 1f, _wanted = 1f, _going;
     private bool _leaving;
 
