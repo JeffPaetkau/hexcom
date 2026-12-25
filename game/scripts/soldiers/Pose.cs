@@ -61,15 +61,15 @@ public struct Pose
             Chest = a.Chest.Lerp(b.Chest, t),
             Head = a.Head.Lerp(b.Head, t),
             Gun = a.Gun.Lerp(b.Gun, t),
-            GunTurn = a.GunTurn.Normalized().Slerp(b.GunTurn.Normalized(), t),
+            GunTurn = Mix(a.GunTurn, b.GunTurn, t),
             Aiming = Mathf.Lerp(a.Aiming, b.Aiming, t),
             Slung = Mathf.Lerp(a.Slung, b.Slung, t),
             RightOn = Mathf.Lerp(a.RightOn, b.RightOn, t),
             LeftOn = Mathf.Lerp(a.LeftOn, b.LeftOn, t),
             RightHand = a.RightHand.Lerp(b.RightHand, t),
             LeftHand = a.LeftHand.Lerp(b.LeftHand, t),
-            RightTurn = a.RightTurn.Slerp(b.RightTurn, t),
-            LeftTurn = a.LeftTurn.Slerp(b.LeftTurn, t),
+            RightTurn = Mix(a.RightTurn, b.RightTurn, t),
+            LeftTurn = Mix(a.LeftTurn, b.LeftTurn, t),
             LeftSlide = a.LeftSlide.Lerp(b.LeftSlide, t),
             RightElbow = a.RightElbow.Lerp(b.RightElbow, t),
             LeftElbow = a.LeftElbow.Lerp(b.LeftElbow, t),
@@ -88,6 +88,8 @@ public struct Pose
             PointR = Mathf.Lerp(a.PointR, b.PointR, t),
         };
     }
+
+    private static Quaternion Mix(Quaternion a, Quaternion b, float t) => a.Normalized().Slerp(b.Normalized(), t).Normalized();
 
     /// <summary>Puts the grip at <paramref name="at"/> (from the shoulders, upright axes) with the barrel <paramref name="left"/> and <paramref name="up"/> degrees off straight ahead.</summary>
     public void Hold(Vector3 at, float left, float up, float roll = 0)

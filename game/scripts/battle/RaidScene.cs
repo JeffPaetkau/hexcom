@@ -272,10 +272,40 @@ public partial class RaidScene : Node3D
     /// <summary>At more pixels than the card can fill in time the world is drawn smaller and scaled up; the interface stays sharp.</summary>
     private void Sharpen()
     {
-        var viewport = GetViewport();
         var tall = GetWindow().Size.Y;
-        viewport.Scaling3DMode = tall > 1300 ? Viewport.Scaling3DModeEnum.Fsr : Viewport.Scaling3DModeEnum.Bilinear;
-        viewport.Scaling3DScale = tall > 1700 ? 0.59f : tall > 1300 ? 0.77f : 1f;
+        _finest = tall > 1700 ? 0.67f : tall > 1300 ? 0.85f : 1f;
+        SetSharpness(tall > 1700 ? 0.55f : _finest);
+        RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
+    }
+
+    private const float Coarsest = 0.5f;
+    private float _finest = 1f, _sharpness = 1f;
+    private double _slow, _quick, _smoothed;
+
+    private void SetSharpness(float share)
+    {
+        _sharpness = share;
+        var viewport = GetViewport();
+        viewport.Scaling3DMode = share < 0.99f ? Viewport.Scaling3DModeEnum.Fsr : Viewport.Scaling3DModeEnum.Bilinear;
+        viewport.Scaling3DScale = share;
+    }
+
+    /// <summary>Hold sixty frames a second by drawing the world a little coarser when the card falls behind, and finer again when it has time to spare.</summary>
+    private void KeepPace(double delta)
+    {
+        if (_asked.Unattended && !_asked.Measure) return;
+        var gpu = RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid());
+        _smoothed = Mathf.Lerp(_smoothed, gpu, Math.Min(1, delta * 2));
+        _slow = _smoothed > 15.5 ? _slow + delta : 0;
+        _quick = _smoothed < 10.5 ? _quick + delta : 0;
+        if (_slow > 2 && _sharpness > Coarsest + 0.01f) (_, _slow) = (Step(-0.05f), 0);
+        else if (_quick > 15 && _sharpness < _finest - 0.01f) (_, _quick) = (Step(0.05f), 0);
+
+        bool Step(float by)
+        {
+            SetSharpness(Mathf.Clamp(_sharpness + by, Coarsest, _finest));
+            return true;
+        }
     }
 
     // ---- running ----
@@ -316,6 +346,7 @@ public partial class RaidScene : Node3D
 
         Uncover();
         Listen();
+        KeepPace(delta);
         Measure(delta);
         _pictures.Tick(this, delta, Note(), () => GetTree().Quit());
     }
@@ -430,8 +461,7 @@ public partial class RaidScene : Node3D
         _worst = Math.Max(_worst, delta);
         if ((_measured += delta) < 2) return;
         var viewport = GetViewport().GetViewportRid();
-        RenderingServer.ViewportSetMeasureRenderTime(viewport, true);
-        GD.Print($"fps {_frames / _measured:0.0} worst {_worst * 1000:0.0} ms; gpu {RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport):0.0} ms cpu {RenderingServer.ViewportGetMeasuredRenderTimeCpu(viewport):0.0} ms; "
+        GD.Print($"fps {_frames / _measured:0.0} at {_sharpness:0.00} worst {_worst * 1000:0.0} ms; gpu {RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport):0.0} ms cpu {RenderingServer.ViewportGetMeasuredRenderTimeCpu(viewport):0.0} ms; "
             + $"draws {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)}; slowest answer {_survey.SlowestWas} {_survey.Slowest:0.0} ms; {Note()}");
         _measured = _worst = 0;
         _frames = 0;
