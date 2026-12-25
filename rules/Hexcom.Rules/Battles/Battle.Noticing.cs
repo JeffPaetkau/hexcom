@@ -201,12 +201,7 @@ public sealed partial class Battle
             _bodiesFound.Add((observer.Id, body));
             LearnNews(observer, Topic.ManDown);
             Rouse(observer, Alertness.Alert);
-            if (by is not { } killer || !_everyone[killer].InPlay || _everyone[killer].Side == observer.Side) continue;
-
-            var track = Of(observer, _everyone[killer]);
-            if (track.Certainty >= Rules.Noticing.Searching) continue;
-            Raise(track, Rules.Noticing.Searching, LearnedBy.Body, friend.Hex, 15);
-            Settle(track);
+            if (by is { } killer && _everyone[killer].InPlay && _everyone[killer].Side != observer.Side) Suspect(observer, _everyone[killer], Rules.Noticing.Searching, friend.Hex, 15, LearnedBy.Body);
         }
     }
 
@@ -305,8 +300,8 @@ public sealed partial class Battle
         var friendly = new List<(Soldier Who, double Far)>();
         if (shot) LearnNews(source, Topic.Shooting);
 
-        // A grenade bursts where it was thrown to. Whoever has any idea where the thrower is learns nothing about him from that.
-        var nameless = kind == NoiseKind.Blast && ContactOf(source.Side.Other(), source) is not null;
+        // A grenade bursts where it was thrown to, and that says nothing about where the thrower is.
+        var elsewhere = kind == NoiseKind.Blast;
         foreach (var listener in InPlay)
         {
             if (listener == source) continue;
@@ -328,7 +323,7 @@ public sealed partial class Battle
             var track = Of(listener, source);
             if (shot) Rouse(listener, bang.Rouses);
             if (track.InView) continue;
-            if (nameless)
+            if (elsewhere)
             {
                 heard.Add((listener, far));
                 continue;
@@ -356,7 +351,7 @@ public sealed partial class Battle
             if (who.Count == 0) return;
             var best = who.OrderBy(h => h.Far).ThenBy(h => h.Who.Id).First();
             var blur = shot ? Rules.Noise.OfShot(best.Far).Blur : Rules.Noise.BlurPerMetre * best.Far;
-            Note(new NoiseHeard(kind, ours ? place : nameless ? Smear(place, blur) : Of(best.Who, source).Place, blur, best.Who.Id, who.Select(h => h.Who.Id).ToArray(), ours), side.Flag());
+            Note(new NoiseHeard(kind, ours ? place : elsewhere ? Smear(place, blur) : Of(best.Who, source).Place, blur, best.Who.Id, who.Select(h => h.Who.Id).ToArray(), ours), side.Flag());
         }
     }
 
