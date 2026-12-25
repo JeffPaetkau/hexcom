@@ -1,0 +1,310 @@
+using System;
+using System.Collections.Generic;
+using Hexcom.Rules.Battles;
+using Hexcom.Rules.Sites;
+
+namespace Hexcom.Rules.Grounds;
+
+/// <summary>How tall somebody is and where the parts of him are, in each stance.</summary>
+public static class Body
+{
+    public static double EyeHeight(Stance stance) => stance == Stance.Standing ? 1.65 : 1.10;
+
+    public static double Height(Stance stance) => stance == Stance.Standing ? 1.80 : 1.25;
+
+    public static double ChestHeight(Stance stance) => stance == Stance.Standing ? 1.35 : 0.88;
+
+    /// <summary>How high a weapon is held.</summary>
+    public static double MuzzleHeight(Stance stance) => stance == Stance.Standing ? 1.45 : 0.98;
+
+    public static Spot Eye(Spot feet, Stance stance) => feet with { Y = feet.Y + EyeHeight(stance) };
+
+    public static Spot Chest(Spot feet, Stance stance) => feet with { Y = feet.Y + ChestHeight(stance) };
+
+    internal const double Shoulder = 0.22;
+
+    /// <summary>The points looked for: height standing, height crouching, side, and the share of him each stands for.</summary>
+    internal static readonly (double Standing, double Crouching, int Side, double Share)[] Parts =
+    {
+        (1.68, 1.13, 0, 0.14), (1.35, 0.88, 0, 0.26), (0.95, 0.55, 0, 0.20), (0.45, 0.25, 0, 0.20),
+        (1.42, 0.92, -1, 0.10), (1.42, 0.92, 1, 0.10),
+    };
+}
+
+/// <summary>How much of somebody can be got at from an eye.</summary>
+/// <param name="Eyes">The share that can be seen.</param>
+/// <param name="Rounds">The share a kinetic round can reach, what lies behind something light counting half.</param>
+/// <param name="Beams">The share a beam can reach.</param>
+/// <param name="Glass">A pane is in the way and would have to be broken first.</param>
+public readonly record struct Look(float Eyes, float Rounds, float Beams, bool Glass)
+{
+    public static readonly Look None = default;
+    public static readonly Look All = new(1, 1, 1, false);
+
+    public double For(WeaponFamily family) => family == WeaponFamily.Kinetic ? Rounds : Beams;
+}
+
+/// <summary>What a straight line through the field runs into first.</summary>
+public readonly record struct Impact(Struck Struck, Spot At, string? Id, bool Weakened);
+
+public sealed partial class Field
+{
+    /// <summary>A hair off the top of everything, so that somebody crouched behind a breast-high wall can just look over it.</summary>
+    private const double Lip = 0.05;
+
+    private readonly Dictionary<long, Look> _looks = new();
+    private readonly List<Box> _path = new();
+
+    /// <summary>How many looks have been worked out rather than remembered.</summary>
+    public int Traced { get; private set; }
+
+    /// <summary>The share of somebody that an eye elsewhere could see, 0 to 1, whichever way it is turned.</summary>
+    public double Exposure(Hex eye, Stance eyeStance, Hex body, Stance bodyStance) => LookAt(eye, eyeStance, body, bodyStance).Eyes;
+
+    /// <summary>What an eye in one hex can get at of a body in another. Remembered until a door moves or a pane breaks.</summary>
+    public Look LookAt(Hex eye, Stance eyeStance, Hex body, Stance bodyStance)
+    {
+        if (eye == body) return Look.All;
+
+        int i = IndexOf(eye), j = IndexOf(body);
+        if (i < 0 || j < 0) return Look.None;
+
+        var key = ((long)i << 33) | ((long)j << 2) | (long)(eyeStance == Stance.Crouching ? 2 : 0) | (bodyStance == Stance.Crouching ? 1L : 0);
+        if (_looks.TryGetValue(key, out var known)) return known;
+
+        var look = Trace(Body.Eye(At(i, eye).Spot, eyeStance), At(j, body).Spot, bodyStance);
+        _looks[key] = look;
+        return look;
+    }
+
+    /// <summary>The same between any two points.</summary>
+    public Look Trace(Spot eye, Spot feet, Stance stance)
+    {
+        Traced++;
+        double dx = feet.X - eye.X, dz = feet.Z - eye.Z;
+        var flat = Math.Sqrt(dx * dx + dz * dz);
+        if (flat < 1e-6) return Look.All;
+
+        // One march over the ground does for every part of him: the highest line of ground seen from the eye.
+        var horizon = Horizon(eye, dx, dz, flat);
+        double sx = -dz / flat * Body.Shoulder, sz = dx / flat * Body.Shoulder;
+        Gather(eye.X, eye.Z, feet.X, feet.Z);
+
+        double eyes = 0, rounds = 0, beams = 0;
+        var glass = false;
+
+        foreach (var (standing, crouching, side, share) in Body.Parts)
+        {
+            var y = feet.Y + (stance == Stance.Standing ? standing : crouching);
+            var drop = y - eye.Y;
+            if (drop / flat < horizon) continue;
+
+            double x = feet.X + side * sx, z = feet.Z + side * sz;
+            if (Under(eye, x, y, z)) continue;
+
+            bool seen = true, beam = true, pane = false;
+            var round = 1.0;
+            foreach (var box in _path)
+            {
+                if (!box.Crosses(eye.X, eye.Z, x, z, 0, out var t0, out var t1)) continue;
+
+                var tm = (t0 + t1) / 2;
+                var bottom = BaseOf(box, eye.X + (x - eye.X) * tm, eye.Z + (z - eye.Z) * tm);
+                double y0 = eye.Y + drop * t0, y1 = eye.Y + drop * t1;
+                if (Math.Min(y0, y1) > bottom + box.Height - Lip || Math.Max(y0, y1) < bottom) continue;
+
+                switch (box.Matter)
+                {
+                    case Matter.Solid:
+                        seen = beam = false;
+                        round = 0;
+                        break;
+                    case Matter.Light:
+                        seen = beam = false;
+                        round = round < 1 ? 0 : 0.5;
+                        break;
+                    case Matter.Glass:
+                        pane = true;
+                        break;
+                    case Matter.Field:
+                        beam = false;
+                        round = 0;
+                        break;
+                }
+
+                if (!seen && round <= 0) break;
+            }
+
+            if (seen) eyes += share;
+            if (beam) beams += share;
+            rounds += share * round;
+            glass |= pane && (beam || round > 0);
+        }
+
+        return new Look((float)eyes, (float)rounds, (float)beams, glass);
+    }
+
+    /// <summary>What a round fired along a line stops on: the first thing that stops its family, or the ground, or nothing.</summary>
+    internal Impact Fly(Spot from, Spot to, WeaponFamily family, bool stopsOnGlass)
+    {
+        Gather(from.X, from.Z, to.X, to.Z);
+        var first = 1.0;
+        var struck = Struck.Nothing;
+        string? id = null;
+        var weakened = false;
+        var light = new List<double>();
+
+        foreach (var box in _path)
+        {
+            if (box.Matter == Matter.Mesh || (box.Matter == Matter.Glass && !stopsOnGlass)) continue;
+            if (!box.Crosses(from.X, from.Z, to.X, to.Z, 0, out var t0, out var t1)) continue;
+
+            var tm = (t0 + t1) / 2;
+            var bottom = BaseOf(box, from.X + (to.X - from.X) * tm, from.Z + (to.Z - from.Z) * tm);
+            double y0 = from.Y + (to.Y - from.Y) * t0, y1 = from.Y + (to.Y - from.Y) * t1;
+            if (Math.Min(y0, y1) > bottom + box.Height - Lip || Math.Max(y0, y1) < bottom) continue;
+
+            if (box.Matter == Matter.Light && family == WeaponFamily.Kinetic)
+            {
+                light.Add(t0);
+                light.Sort();
+                if (light.Count < 2) continue;
+                t0 = Math.Max(t0, light[1]);
+            }
+
+            if (t0 >= first) continue;
+            first = t0;
+            struck = box.Matter == Matter.Glass ? Struck.Glass : box.Kind == BoxKind.Prop ? Struck.Prop : Struck.Wall;
+            id = box.Id;
+        }
+
+        foreach (var t in light) weakened |= t < first;
+
+        for (var b = 0; b < _buildings.Length; b++)
+            if (Plane(_buildings[b].Roof, from, to) is { } t && t < first)
+            {
+                var at = from.Towards(to, t);
+                if (Inside(_buildings[b].Building.Outline, at.X, at.Z)) (first, struck, id) = (t, Struck.Wall, _buildings[b].Building.Id);
+            }
+
+        foreach (var (deck, _, _, level) in _decks)
+            if (Plane(level, from, to) is { } t && t < first)
+            {
+                var at = from.Towards(to, t);
+                if (DeckAt(at.Plan) >= 0) (first, struck, id) = (t, Struck.Wall, deck.Id);
+            }
+
+        // The ground last: walk along until the line is under it.
+        var length = from.Plan.DistanceTo(to.Plan);
+        for (var s = 0.5; s < length * first; s += 0.5)
+        {
+            var at = from.Towards(to, s / length);
+            if (at.Y > _heights.At(at.X, at.Z)) continue;
+            (first, struck, id) = (s / length, Struck.Ground, null);
+            break;
+        }
+
+        return new Impact(struck, from.Towards(to, first), id, weakened);
+    }
+
+    /// <summary>Whether something can be lobbed from one spot to another over what stands between, rising to a peak above the higher end.</summary>
+    internal bool Lob(Spot from, Spot to, double peak)
+    {
+        var last = from;
+        const int pieces = 10;
+        for (var i = 1; i <= pieces; i++)
+        {
+            var t = (double)i / pieces;
+            var on = from.Towards(to, t);
+            var next = on with { Y = on.Y + 4 * peak * t * (1 - t) + (i == pieces ? 0.2 : 0) };
+            if (Fly(last, next, WeaponFamily.Energy, stopsOnGlass: true).Struck is not (Struck.Nothing or Struck.Ground)) return false;
+            last = next;
+        }
+
+        return true;
+    }
+
+    private static double? Plane(double level, Spot from, Spot to)
+    {
+        if (from.Y > level == to.Y > level) return null;
+        return (level - from.Y) / (to.Y - from.Y);
+    }
+
+    /// <summary>Whether a roof or a raised floor lies between an eye and a point.</summary>
+    private bool Under(Spot eye, double x, double y, double z)
+    {
+        foreach (var (building, roof) in _buildings)
+        {
+            if (eye.Y > roof == y > roof) continue;
+            var t = (roof - eye.Y) / (y - eye.Y);
+            if (Inside(building.Outline, eye.X + (x - eye.X) * t, eye.Z + (z - eye.Z) * t)) return true;
+        }
+
+        foreach (var (deck, ux, uz, level) in _decks)
+        {
+            if (eye.Y > level == y > level) continue;
+            var t = (level - eye.Y) / (y - eye.Y);
+            double px = eye.X + (x - eye.X) * t - deck.Centre.X, pz = eye.Z + (z - eye.Z) * t - deck.Centre.Z;
+            if (Math.Abs(px * ux + pz * uz) <= deck.Width / 2 && Math.Abs(pz * ux - px * uz) <= deck.Depth / 2) return true;
+        }
+
+        return false;
+    }
+
+    private double Horizon(Spot eye, double dx, double dz, double flat)
+    {
+        if (_heights.High - _heights.Low < 0.3) return double.NegativeInfinity;
+
+        var highest = double.NegativeInfinity;
+        for (var s = 1.0; s < flat - 0.6; s += 1.0)
+        {
+            var t = s / flat;
+            var slope = (_heights.At(eye.X + dx * t, eye.Z + dz * t) - eye.Y) / s;
+            if (slope > highest) highest = slope;
+        }
+
+        return highest;
+    }
+
+    /// <summary>Every box in the cells a line passes through, shoulders and all, that is actually near it.</summary>
+    private void Gather(double x0, double z0, double x1, double z1)
+    {
+        _path.Clear();
+        _stamp++;
+        double dx = x1 - x0, dz = z1 - z0;
+
+        // From cell to cell along the line: boxes are filed with a margin wider than a shoulder, so the cells it touches are enough.
+        int i = CellX(x0), j = CellZ(z0);
+        int iEnd = CellX(x1), jEnd = CellZ(z1);
+        int si = dx > 0 ? 1 : -1, sj = dz > 0 ? 1 : -1;
+        var tx = Math.Abs(dx) < 1e-12 ? double.MaxValue : (_minX + (i + (si > 0 ? 1 : 0)) * Cell - x0) / dx;
+        var tz = Math.Abs(dz) < 1e-12 ? double.MaxValue : (_minZ + (j + (sj > 0 ? 1 : 0)) * Cell - z0) / dz;
+        var gx = Math.Abs(dx) < 1e-12 ? double.MaxValue : Cell / Math.Abs(dx);
+        var gz = Math.Abs(dz) < 1e-12 ? double.MaxValue : Cell / Math.Abs(dz);
+
+        for (var guard = _cellsX + _cellsZ + 2; guard > 0; guard--)
+        {
+            if (_cells[i + j * _cellsX] is { } boxes)
+                foreach (var box in boxes)
+                {
+                    if (box.Stamp == _stamp || box.Gone) continue;
+                    box.Stamp = _stamp;
+                    if (box.Crosses(x0, z0, x1, z1, Body.Shoulder + 0.03, out _, out _)) _path.Add(box);
+                }
+
+            if (i == iEnd && j == jEnd) break;
+            if (tx < tz)
+            {
+                if (i == iEnd) { tx = double.MaxValue; if (j == jEnd) break; continue; }
+                i += si;
+                tx += gx;
+            }
+            else
+            {
+                if (j == jEnd) { tz = double.MaxValue; if (i == iEnd) break; continue; }
+                j += sj;
+                tz += gz;
+            }
+        }
+    }
+}
