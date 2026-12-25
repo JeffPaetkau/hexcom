@@ -17,8 +17,9 @@ public sealed record StripEntry(int Soldier, Side Side, string? Name, Role? Role
 /// <param name="Watching">Whether that lies in front of him, as he was last seen. False when his heading is not known.</param>
 /// <param name="HitChance">About what a standard shot of his would have.</param>
 /// <param name="Eye">His eye, for drawing the line.</param>
+/// <param name="StoppedBy">Why he could see somebody there and not hit him, or not with his first round.</param>
 /// <param name="Body">The chest it goes to.</param>
-public sealed record Exposure(Contact Enemy, double Metres, double OfMe, double ToRounds, double OfHim, bool Watching, double HitChance, Spot Eye, Spot Body);
+public sealed record Exposure(Contact Enemy, double Metres, double OfMe, double ToRounds, double OfHim, bool Watching, double HitChance, Spot Eye, Spot Body, Stopper StoppedBy = Stopper.None);
 
 /// <summary>What a hex offers somebody standing or crouching in it.</summary>
 /// <param name="Worst">The most of him any known opponent could see.</param>
@@ -139,16 +140,13 @@ public sealed partial class SideView
         {
             var theirs = Field.LookAt(contact.Place, contact.Stance, hex, stance);
             var ours = Field.Exposure(hex, stance, contact.Place, contact.Stance);
-
-            // Until he has been recognised he is taken to carry what most of them carry.
             var weapon = contact.Identified ? _battle.Everyone[contact.Subject].Weapon : Armoury.GuardRifle;
-            var standard = weapon.Mode("Standard") ?? weapon.Modes[0];
             var metres = Field.Stand(contact.Place).DistanceTo(spot);
             var toRounds = theirs.For(weapon.Family);
             var watching = contact.Heading is { } h && (Bearing.Of(contact.Place, hex) is not { } b || Bearing.Apart(h, b) <= Rules.Noticing.FrontArc / 2 + 0.01);
             lines.Add(new Exposure(contact, metres, theirs.Eyes, toRounds, ours, watching,
-                _battle.HitChance(weapon, metres, toRounds, standard, 10, contact.Stance, 1, false),
-                Body.Eye(Field.Stand(contact.Place), contact.Stance), Body.Chest(spot, stance)));
+                _battle.HisShot(contact, hex, stance, moving: false).Chance,
+                Body.Eye(Field.Stand(contact.Place), contact.Stance), Body.Chest(spot, stance), theirs.StoppedBy(weapon.Family)));
         }
 
         return new HexReport(hex, spot, stance, Field.CanStand(hex), Field.BuildingAt(hex)?.Id, lines.Count == 0 ? 0 : lines.Max(l => l.OfMe), lines.Sum(l => l.HitChance), lines);
