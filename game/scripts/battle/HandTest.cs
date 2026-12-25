@@ -53,6 +53,12 @@ public sealed partial class HandTest : Node
                 await Frames(90);
                 await Picture();
                 for (var i = 0; i < 3; i++) await Press(Key.Down);
+                // Easy, Hard and back, with the mouse.
+                async Task<string> Garrison(float x) { await Click(new Vector2(x, 814f)); await Frames(40); await Picture(); return _situation(); }
+                var normal = _situation();
+                var (easy, hard) = (await Garrison(654f), await Garrison(799f));
+                Check("a click on Easy gives them longer, and one on Hard takes it back", easy != normal && easy.Contains("seven rounds") && hard.Contains("five rounds"), $"{easy} / {hard}");
+                await Garrison(726f);
                 Check("the page says another time for the relief by another way in", gate == "gate" && _hud.Way != gate && _situation() != text, $"{gate} {_hud.Way}");
                 // Begun before the battle for that choice is ready: it has to wait for it, and be the right one.
                 await Press(Key.Space);

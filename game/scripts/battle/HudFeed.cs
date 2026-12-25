@@ -564,9 +564,13 @@ public sealed class HudFeed
         if (_stage.OwnOf(_stage.Active) is { InPlay: true } active && _cast.Of(active.Id) is { } actor) _marks.ShowActive(actor.Feet);
         else _marks.HideActive();
 
+        Lap?.Invoke("ground:man");
         Fans(me);
+        Lap?.Invoke("ground:fans");
         Contacts();
+        Lap?.Invoke("ground:contacts");
         Beacons();
+        Lap?.Invoke("ground:beacons");
 
         if (me is null)
         {
@@ -629,7 +633,7 @@ public sealed class HudFeed
         _marks.ShowGhost(At(far.Hex), 0f, true);
         _marks.ShowCursor(At(far.Hex), CursorKind.Move);
         _marks.ShowSightLines(new[] { new SightLine(Eye(me), At(far.Hex) + Vector3.Up, SightKind.Clear) });
-        _ = _survey.Fan(At(me.Hex), 0f, 90f);
+        _marks.ShowOverwatch("aim", At(me.Hex), _survey.Fan(At(me.Hex), 0f, 90f));
         _marks.ShowThrow(Eye(me), At(far.Hex), 4f, true);
         _marks.ShowLandings(new[] { (At(far.Hex), 1f, false) });
         _marks.ShowSmoke("aim", At(far.Hex), 3f, (_, _) => true);
@@ -638,6 +642,7 @@ public sealed class HudFeed
     public void Rehearsed()
     {
         PutAway();
+        _marks.HideOverwatch("aim");
         _shown = default;
         _hud.Show(State);
         _marks.HideReach();

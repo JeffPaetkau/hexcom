@@ -420,8 +420,17 @@ public partial class RaidScene : Node3D
         // A scenario is already at an order, and has its own things on the ground.
         var rehearsing = !_started && !_wanted && _asked.Scenario is null && !_referee.Busy;
         if (rehearsing && _referee.View.Own.FirstOrDefault() is { } first) _feed.Rehearse(first, _referee.View.Reach(first, Gait.Crouched));
+        // One of each of them as well: making the first is dear, and he would come into view in the middle of somebody's turn.
+        var strangers = rehearsing ? Enum.GetValues<Role>().Where(r => r >= Role.Sentry).Select(r => new SoldierFigure(Side.Hostile, r)).ToList() : new List<SoldierFigure>();
+        foreach (var figure in strangers)
+        {
+            AddChild(figure.Node);
+            figure.Drive(at, 0f, 0f, false, 0);
+            figure.Show(figure == strangers[^1] ? Showing.Outline : Showing.Solid, 0f);
+        }
         for (var i = 0; i < 12; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (!IsInstanceValid(this)) return;
+        foreach (var figure in strangers) figure.Node.QueueFree();
         _effects.Clear();
         _effects.ClearSmoke("warm", true);
         if (rehearsing && !_started) _feed.Rehearsed();
