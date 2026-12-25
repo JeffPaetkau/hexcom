@@ -130,6 +130,7 @@ public sealed partial class Battle
     private void FindBodies(Soldier observer)
     {
         SeeOpenings(observer);
+        MissTheCore(observer);
         foreach (var (body, by) in _downedBy)
         {
             var friend = _everyone[body];
@@ -148,6 +149,7 @@ public sealed partial class Battle
             if (!SeesBody(observer, friend)) continue;
 
             _bodiesFound.Add((observer.Id, body));
+            LearnNews(observer, Topic.ManDown);
             Rouse(observer, Alertness.Alert);
             if (by is not { } killer || !_everyone[killer].InPlay || _everyone[killer].Side == observer.Side) continue;
 
@@ -249,6 +251,7 @@ public sealed partial class Battle
     {
         var heard = new List<(Soldier Who, double Far)>();
         var friendly = new List<(Soldier Who, double Far)>();
+        if (shot) LearnNews(source, Topic.Shooting);
         foreach (var listener in InPlay)
         {
             if (listener == source) continue;
@@ -256,6 +259,7 @@ public sealed partial class Battle
             var reach = shot ? radius : radius * ears * listener.Stats.Perception / 10.0;
             var far = Earshot(listener, place);
             if (far >= reach) continue;
+            if (shot) LearnNews(listener, Topic.Shooting);
             var bang = Rules.Noise.OfShot(far);
 
             if (listener.Side == source.Side)
@@ -311,9 +315,7 @@ public sealed partial class Battle
     /// <summary>Pass on what he holds. What arrives is a rough place at a share of his certainty.</summary>
     private void Tell(Soldier caller, Channel channel, IReadOnlyList<Track> about)
     {
-        // Anybody watching him sees that he calls, and no more than that.
-        if (channel is Channel.Radio or Channel.Shout && InViewOf(caller.Side.Other(), caller)) Note(new SeenCalling(caller.Id, channel), caller.Side.Other().Flag());
-
+        Seen(caller, channel);
         foreach (var track in about)
         {
             var worth = Math.Min(track.Certainty * Rules.Talk.Share, Rules.Talk.Ceiling);
@@ -344,6 +346,17 @@ public sealed partial class Battle
             if (reached.Count > 0) Note(new WordPassed(caller.Id, channel, track.Subject, track.Place, reached), caller.Side.Flag());
         }
 
+        Overheard(caller, channel);
+    }
+
+    /// <summary>Anybody watching him sees that he calls, and no more than that.</summary>
+    private void Seen(Soldier caller, Channel channel)
+    {
+        if (channel is Channel.Radio or Channel.Shout && InViewOf(caller.Side.Other(), caller)) Note(new SeenCalling(caller.Id, channel), caller.Side.Other().Flag());
+    }
+
+    private void Overheard(Soldier caller, Channel channel)
+    {
         if (channel == Channel.Shout) Sound(caller, caller.Hex, NoiseKind.Voice, Rules.Talk.ShoutMetres, Rules.Noise.SmallGain);
         if (channel == Channel.Radio) Sound(caller, caller.Hex, NoiseKind.Voice, Rules.Talk.RadioOverheard, Rules.Noise.SmallGain);
     }

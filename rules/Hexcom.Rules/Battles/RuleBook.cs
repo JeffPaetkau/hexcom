@@ -141,6 +141,9 @@ public sealed record NoticeRules
     /// <summary>How far a dead friend is recognised.</summary>
     public double BodyMetres { get; init; } = 35;
 
+    /// <summary>How near a friend must be to know that a man went down whom he could not see.</summary>
+    public double FallMetres { get; init; } = 13;
+
     public Rung RungOf(double certainty)
         => certainty >= Engaged ? Rung.Engaged
             : certainty >= Alerted ? Rung.Alerted
@@ -251,6 +254,9 @@ public sealed record TalkRules
     /// <summary>Nobody is surer than this of what he was only told.</summary>
     public double Ceiling { get; init; } = 70;
 
+    /// <summary>For how many rounds shooting he has heard is worth telling.</summary>
+    public int ShootingIsNews { get; init; } = 2;
+
     /// <summary>How rough a told place is.</summary>
     public double Blur { get; init; } = 2;
 }
@@ -339,7 +345,7 @@ public sealed record GrenadeRules
 public sealed record MissionRules
 {
     /// <summary>Rounds from the alarm to the relief team: long enough that they do not land in the middle of the first firefight.</summary>
-    public int ReliefAfter { get; init; } = 5;
+    public int ReliefAfter { get; init; } = 7;
 
     /// <summary>How near he must be to a thing to use it.</summary>
     public double Reach { get; init; } = 1.7;

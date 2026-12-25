@@ -74,7 +74,8 @@ public sealed partial class Battle
 
             case CallOrder call:
                 if (call.Channel is Channel.Hand or Channel.Siren) return No(order, "Not something he can choose");
-                if (Worthwhile(s, call).Count == 0) return No(order, "Nothing to tell them");
+                if (call.Topic == Topic.Contacts ? Worthwhile(s, call).Count == 0 : !CanTell(s, call.Topic)) return No(order, "Nothing to tell them");
+                if (call.Topic != Topic.Contacts && !Friends(s).Any(f => Reaches(s, f, call.Channel))) return No(order, "Nobody would hear");
                 var carries = call.Channel == Channel.Shout ? Rules.Talk.ShoutMetres : Rules.Talk.RadioOverheard;
                 return Yes(order, costs.Handle(call.Channel == Channel.Shout ? prices.Shout : prices.Radio), Hearers(s, s.Hex, carries));
 
@@ -392,7 +393,8 @@ public sealed partial class Battle
                 break;
 
             case CallOrder call:
-                Tell(s, call.Channel, Worthwhile(s, call));
+                if (call.Topic == Topic.Contacts) Tell(s, call.Channel, Worthwhile(s, call));
+                else Spread(s, call);
                 break;
 
             case LeaveOrder:
@@ -417,6 +419,7 @@ public sealed partial class Battle
         Note(new Turned(s.Id, s.Facing, Bearing.Wrap(bearing), ticks), Audience(s));
         s.Facing = Bearing.Wrap(bearing);
         SeeOpenings(s);
+        MissTheCore(s);
         SettleAll(s);
     }
 

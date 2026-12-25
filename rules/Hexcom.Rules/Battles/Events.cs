@@ -139,8 +139,10 @@ public sealed record ContactChanged(Contact Contact, Rung Before, bool WasInView
 
 public sealed record AlertnessChanged(int Soldier, Alertness Before, Alertness After) : BattleEvent;
 
-/// <summary>What one soldier knows about another reached his friends.</summary>
-public sealed record WordPassed(int Caller, Channel Channel, int About, Hex Place, IReadOnlyList<int> Reached) : BattleEvent;
+/// <summary>What one soldier knows about another reached his friends; or other news did.</summary>
+/// <param name="About">The opponent, or -1 when the topic is not a contact.</param>
+/// <param name="Reached">Those it told something: for a contact those who knew less, for other news everybody in reach.</param>
+public sealed record WordPassed(int Caller, Channel Channel, int About, Hex Place, IReadOnlyList<int> Reached, Topic Topic = Topic.Contacts) : BattleEvent;
 
 /// <summary>An opponent in plain view is on his radio, or shouting. To whom and about whom is not known. The caller's own side gets <see cref="WordPassed"/>.</summary>
 public sealed record SeenCalling(int Caller, Channel Channel) : BattleEvent;

@@ -54,8 +54,32 @@ public sealed record DoorOrder(string DoorId) : Order;
 /// <summary>Use the thing in reach: take the core, throw the generator switch, cut an alarm panel (the squad), or raise the alarm at one (hostile). Null picks the nearest.</summary>
 public sealed record UseOrder(string? PlaceId = null) : Order;
 
-/// <summary>Tell the others what he knows about somebody, or about everybody he knows of.</summary>
-public sealed record CallOrder(Channel Channel = Channel.Radio, int? About = null) : Order;
+/// <summary>What a call is about.</summary>
+public enum Topic
+{
+    /// <summary>Opponents he knows of.</summary>
+    Contacts,
+
+    /// <summary>The core is not on its stand. He must have seen that, or been told.</summary>
+    CoreGone,
+
+    /// <summary>One of his own is down: near him, in his sight, or found.</summary>
+    ManDown,
+
+    /// <summary>He has just heard shooting.</summary>
+    Shooting,
+
+    /// <summary>Whoever is in charge tells the others what to do. Who that is, and what he says, is the mind's affair.</summary>
+    Orders,
+}
+
+/// <summary>
+/// Tell the others what he knows about somebody, or about everybody he knows of; or, for the garrison, some other news. News puts no contact in
+/// anybody's head: it arrives as a <see cref="WordPassed"/> with its topic, and wakes those it reaches.
+/// </summary>
+/// <param name="About">For contacts: whom.</param>
+/// <param name="Place">For other news: where, as the caller would have it. His own hex if left out.</param>
+public sealed record CallOrder(Channel Channel = Channel.Radio, int? About = null, Topic Topic = Topic.Contacts, Hex? Place = null) : Order;
 
 /// <summary>Go out by the exit he is standing in.</summary>
 public sealed record LeaveOrder : Order;
