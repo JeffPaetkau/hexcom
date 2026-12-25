@@ -9,18 +9,21 @@ using Xunit.Abstractions;
 namespace Hexcom.Rules.Tests;
 
 /// <summary>
-/// Random battles under audit. A few run with every test; HEXCOM_STRESS=from-to runs those seeds instead, so that many can go side by side.
+/// Random battles under audit. Two run with every test, one with the squad already inside and one from the start; HEXCOM_STRESS=from-to runs those seeds instead, so that many can go side by side.
 /// </summary>
 public class StressTests
 {
     private readonly ITestOutputHelper _out;
+
+    /// <summary>Whether the long versions of the tests were asked for.</summary>
+    public static bool On => Environment.GetEnvironmentVariable("HEXCOM_STRESS") is not null;
 
     public StressTests(ITestOutputHelper output) => _out = output;
 
     [Fact]
     public void Nothing_impossible_happens_in_random_battles_and_nobody_knows_what_he_could_not()
     {
-        var range = (Environment.GetEnvironmentVariable("HEXCOM_STRESS") ?? "1-3").Split('-').Select(int.Parse).ToArray();
+        var range = (Environment.GetEnvironmentVariable("HEXCOM_STRESS") ?? "2-3").Split('-').Select(int.Parse).ToArray();
         var kinds = new SortedDictionary<string, int>();
         var failures = new List<string>();
         for (var seed = range[0]; seed <= range[1]; seed++)

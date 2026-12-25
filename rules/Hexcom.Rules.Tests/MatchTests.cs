@@ -20,7 +20,7 @@ public class MatchTests
     [Fact]
     public void Aimless_matches_run_to_an_end_without_breaking()
     {
-        for (var seed = 1; seed <= 6; seed++)
+        for (var seed = 1; seed <= (StressTests.On ? 6 : 1); seed++)
         {
             var battle = Outpost(seed);
             var result = MatchRunner.Play(battle, new Wanderer(seed), new Wanderer(seed + 100), 25);
