@@ -43,10 +43,16 @@ internal sealed class Mover
     public Hex? Covered(SideView view, Soldier me, Hex goal, int budget, IReadOnlyList<Threat> threats, IReadOnlyList<Soldier> mates,
         double fear = 1.2, Gait gait = Gait.Walk, Func<Hex, double>? also = null)
     {
+        // A route is a broad choice: the worst few of them, looked at from every other hex, settle it at a fraction of the work.
+        var worst = threats.OrderByDescending(t => t.Credence).Take(3).ToList();
+        var seen = new Dictionary<Hex, double>();
         double Toll(Hex h)
         {
             var toll = also?.Invoke(h) ?? 0;
-            foreach (var t in threats) toll += fear * _fighter.Danger(h, Stance.Standing, t);
+            var near = new Hex(h.Q & ~1, h.R & ~1);
+            if (!view.Field.CanStand(near)) near = h;
+            if (!seen.TryGetValue(near, out var danger)) seen[near] = danger = fear * _fighter.Danger(near, Stance.Standing, worst);
+            toll += danger;
             foreach (var m in mates)
                 if (_lay.Metres(h, m.Hex) < 2.5) toll += 3;
             return toll;

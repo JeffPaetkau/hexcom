@@ -36,6 +36,7 @@ public class MindsMatchTests
                 var play = MindsPlay.Raid(seed, rash ? "gate" : way, rash);
                 File.AppendAllText(file, (rash ? "RASH " : "") + play.Result + Environment.NewLine);
                 foreach (var no in play.Refused.Take(4)) File.AppendAllText(file, "    refused " + no + Environment.NewLine);
+                foreach (var slow in play.Slow) File.AppendAllText(file, "    slow " + slow + Environment.NewLine);
                 if (stories) File.WriteAllText(Path.Combine(folder, $"story-{way}-{seed}.txt"), play.Result + Environment.NewLine + play.Story());
             }
 
