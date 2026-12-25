@@ -1,0 +1,125 @@
+using Godot;
+
+namespace Hexcom.Game.Soldiers;
+
+/// <summary>
+/// A whole posture in a handful of numbers a person can write. Everything blends, so an action is a few of these with
+/// times between them. The joints are worked out from it by <see cref="PoseSolver"/>.
+/// </summary>
+/// <remarks>
+/// Metres and degrees in the soldier's own space: x to his right, y up, z behind him. Turns are (leaning forward,
+/// turning to his left, leaning to his right).
+/// </remarks>
+public struct Pose
+{
+    /// <summary>The hip joints' middle; y is its height off the floor.</summary>
+    public Vector3 Pelvis;
+    public Vector3 Hip;
+    /// <summary>The chest's turn from upright, not from the hips: the body between takes up the difference.</summary>
+    public Vector3 Chest;
+    /// <summary>Where he looks, also from upright.</summary>
+    public Vector3 Head;
+
+    /// <summary>The weapon's grip and turn in the chest's frame, whose origin is between the shoulders.</summary>
+    public Vector3 Gun;
+    public Quaternion GunTurn;
+    /// <summary>1: the butt is in the shoulder and the barrel points at the target exactly.</summary>
+    public float Aiming;
+    /// <summary>1: the weapon hangs on his back.</summary>
+    public float Slung;
+
+    public float RightOn, LeftOn;
+    /// <summary>Free hands: the palm's place and turn (fingers along x, palm facing z) in the chest's frame.</summary>
+    public Vector3 RightHand, LeftHand;
+    public Quaternion RightTurn, LeftTurn;
+    /// <summary>Moves the left hand from its place on the weapon, in the weapon's frame.</summary>
+    public Vector3 LeftSlide;
+    /// <summary>Which way the elbows point, in the chest's frame.</summary>
+    public Vector3 RightElbow, LeftElbow;
+    /// <summary>0 a fist round a grip, 1 a flat hand.</summary>
+    public float RightOpen, LeftOpen;
+
+    /// <summary>Where the balls of his feet stand when he is still: x, z and the turn of the foot in y.</summary>
+    public Vector3 FootL, FootR;
+    /// <summary>How far the heel is raised, degrees.</summary>
+    public float HeelL, HeelR;
+    public Vector3 KneeL, KneeR;
+
+    /// <summary>1: the feet leave the ground and go where <see cref="LooseL"/> says (ankles), as when climbing or falling.</summary>
+    public float Loose;
+    public Vector3 LooseL, LooseR;
+    public float PointL, PointR;
+
+    public static Pose Lerp(in Pose a, in Pose b, float t)
+    {
+        if (t <= 0) return a;
+        if (t >= 1) return b;
+        return new Pose
+        {
+            Pelvis = a.Pelvis.Lerp(b.Pelvis, t),
+            Hip = a.Hip.Lerp(b.Hip, t),
+            Chest = a.Chest.Lerp(b.Chest, t),
+            Head = a.Head.Lerp(b.Head, t),
+            Gun = a.Gun.Lerp(b.Gun, t),
+            GunTurn = a.GunTurn.Slerp(b.GunTurn, t),
+            Aiming = Mathf.Lerp(a.Aiming, b.Aiming, t),
+            Slung = Mathf.Lerp(a.Slung, b.Slung, t),
+            RightOn = Mathf.Lerp(a.RightOn, b.RightOn, t),
+            LeftOn = Mathf.Lerp(a.LeftOn, b.LeftOn, t),
+            RightHand = a.RightHand.Lerp(b.RightHand, t),
+            LeftHand = a.LeftHand.Lerp(b.LeftHand, t),
+            RightTurn = a.RightTurn.Slerp(b.RightTurn, t),
+            LeftTurn = a.LeftTurn.Slerp(b.LeftTurn, t),
+            LeftSlide = a.LeftSlide.Lerp(b.LeftSlide, t),
+            RightElbow = a.RightElbow.Lerp(b.RightElbow, t),
+            LeftElbow = a.LeftElbow.Lerp(b.LeftElbow, t),
+            RightOpen = Mathf.Lerp(a.RightOpen, b.RightOpen, t),
+            LeftOpen = Mathf.Lerp(a.LeftOpen, b.LeftOpen, t),
+            FootL = a.FootL.Lerp(b.FootL, t),
+            FootR = a.FootR.Lerp(b.FootR, t),
+            HeelL = Mathf.Lerp(a.HeelL, b.HeelL, t),
+            HeelR = Mathf.Lerp(a.HeelR, b.HeelR, t),
+            KneeL = a.KneeL.Lerp(b.KneeL, t),
+            KneeR = a.KneeR.Lerp(b.KneeR, t),
+            Loose = Mathf.Lerp(a.Loose, b.Loose, t),
+            LooseL = a.LooseL.Lerp(b.LooseL, t),
+            LooseR = a.LooseR.Lerp(b.LooseR, t),
+            PointL = Mathf.Lerp(a.PointL, b.PointL, t),
+            PointR = Mathf.Lerp(a.PointR, b.PointR, t),
+        };
+    }
+
+    /// <summary>Puts the grip at <paramref name="at"/> (from the shoulders, upright axes) with the barrel <paramref name="left"/> and <paramref name="up"/> degrees off straight ahead.</summary>
+    public void Hold(Vector3 at, float left, float up, float roll = 0)
+    {
+        Basis chest = Rig.Turn(Chest);
+        Gun = chest.Inverse() * at;
+        GunTurn = (chest.Inverse() * Rig.Turn(-up, left, roll)).GetRotationQuaternion();
+    }
+
+    /// <summary>Puts the butt in the shoulder with the barrel at these angles.</summary>
+    public void Shoulder(WeaponSpec weapon, float left, float up, float roll = 0)
+    {
+        Basis chest = Rig.Turn(Chest), barrel = Rig.Turn(-up, left, roll);
+        Gun = PoseSolver.Pocket - chest.Inverse() * (barrel * weapon.Butt);
+        GunTurn = (chest.Inverse() * barrel).GetRotationQuaternion();
+    }
+
+    /// <summary>A free right hand: palm centre, where the fingers point and where the palm faces, all in the chest's frame.</summary>
+    public void Right(Vector3 at, Vector3 fingers, Vector3 palm)
+    {
+        RightOn = 0; RightHand = at; RightTurn = Palm(fingers, palm);
+    }
+
+    public void Left(Vector3 at, Vector3 fingers, Vector3 palm)
+    {
+        LeftOn = 0; LeftHand = at; LeftTurn = Palm(fingers, palm);
+    }
+
+    public static Quaternion Palm(Vector3 fingers, Vector3 palm)
+    {
+        Vector3 x = fingers.Normalized();
+        Vector3 z = (palm - x * palm.Dot(x)).Normalized();
+        return new Basis(x, z.Cross(x), z).GetRotationQuaternion();
+    }
+}

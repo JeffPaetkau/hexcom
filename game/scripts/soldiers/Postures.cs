@@ -1,0 +1,116 @@
+using Godot;
+
+namespace Hexcom.Game.Soldiers;
+
+/// <summary>How he stands when nothing particular is happening: by stance, mood and whether he is walking or aiming.</summary>
+public static class Postures
+{
+    public static Pose Standing(SoldierMood mood, WeaponSpec weapon)
+    {
+        Pose p = Common();
+        switch (mood)
+        {
+            case SoldierMood.Relaxed:
+                p.Pelvis = new(0.015f, 1.012f, 0.0f);
+                p.Hip = new(0, -4, 1); p.Chest = new(1, -2, -1); p.Head = new(2, 0, 0);
+                p.Hold(new(0.13f, -0.385f, -0.215f), 50, -36, 8);
+                p.FootL = new(-0.145f, 11, -0.135f); p.FootR = new(0.155f, -16, -0.115f);
+                break;
+            case SoldierMood.Wary:
+                p.Pelvis = new(0, 0.995f, 0.0f);
+                p.Hip = new(2, -10, 0); p.Chest = new(5, -12, 0); p.Head = new(3, 0, 0);
+                p.Hold(new(0.135f, -0.285f, -0.215f), 26, -34, 4);
+                p.FootL = new(-0.145f, 6, -0.21f); p.FootR = new(0.170f, -22, -0.05f);
+                break;
+            default:
+                p.Pelvis = new(0, 0.965f, 0.01f);
+                p.Hip = new(4, -20, 0); p.Chest = new(9, -26, 0); p.Head = new(5, 0, 0);
+                p.Shoulder(weapon, mood == SoldierMood.Combat ? 2 : 6, mood == SoldierMood.Combat ? -14 : -27);
+                p.FootL = new(-0.145f, 3, -0.31f); p.FootR = new(0.185f, -32, 0.06f);
+                break;
+        }
+
+        return p;
+    }
+
+    public static Pose Crouched(SoldierMood mood, WeaponSpec weapon)
+    {
+        Pose p = Common();
+        // Down on one knee: the left boot flat ahead, the right on its ball behind.
+        p.Pelvis = new(0.01f, 0.475f, 0.10f);
+        p.FootL = new(-0.150f, 6, -0.42f); p.FootR = new(0.150f, -16, 0.20f);
+        p.HeelR = 58;
+        p.KneeL = new(-0.10f, 0.45f, -1); p.KneeR = new(0.30f, -0.75f, -0.9f);
+        switch (mood)
+        {
+            case SoldierMood.Relaxed:
+                p.Hip = new(4, -10, 0); p.Chest = new(12, -8, 0); p.Head = new(5, 0, 0);
+                p.Hold(new(0.14f, -0.31f, -0.27f), 44, -12, 6);
+                break;
+            case SoldierMood.Wary:
+                p.Hip = new(6, -14, 0); p.Chest = new(14, -14, 0); p.Head = new(4, 0, 0);
+                p.Hold(new(0.14f, -0.26f, -0.26f), 24, -14, 3);
+                break;
+            default:
+                p.Hip = new(8, -20, 0); p.Chest = new(16, -26, 0); p.Head = new(5, 0, 0);
+                p.Shoulder(weapon, 3, mood == SoldierMood.Combat ? -9 : -20);
+                break;
+        }
+
+        return p;
+    }
+
+    public static Pose Aiming(bool crouched, float up, WeaponSpec weapon)
+    {
+        Pose p = crouched ? Crouched(SoldierMood.Combat, weapon) : Standing(SoldierMood.Combat, weapon);
+        // The body takes a third of the barrel's rise and fall, and the cheek goes to the stock.
+        p.Hip = crouched ? new(6, -24, 0) : new(3, -26, 0);
+        p.Chest = new(crouched ? 13 : 9, -34, 2);
+        p.Chest.X -= up * 0.38f; p.Hip.X -= up * 0.15f;
+        p.Head = new(7 - up, 3, 13);
+        p.Shoulder(weapon, 0, up);
+        p.Aiming = 1;
+        if (!crouched) p.Pelvis = new(0.0f, 0.955f, -0.015f);
+        return p;
+    }
+
+    /// <summary>The upper body while walking; the legs and the sway come from <see cref="WalkMotion"/>.</summary>
+    public static Pose Walking(bool crouched, SoldierPace pace, SoldierMood mood, WeaponSpec weapon)
+    {
+        Pose p = crouched ? Crouched(mood, weapon) : Standing(mood, weapon);
+        p.KneeL = new(-0.10f, 0, -1); p.KneeR = new(0.10f, 0, -1);
+        p.HeelR = 0;
+        bool ready = mood >= SoldierMood.Alert;
+        if (crouched)
+        {
+            p.Pelvis = new(0, 0.70f, 0.06f);
+            p.Hip = new(20, -8, 0); p.Chest = new(33, -14, 0); p.Head = new(6, 0, 0);
+            if (ready) p.Shoulder(weapon, 4, -16); else p.Hold(new(0.14f, -0.27f, -0.24f), 34, -20, 4);
+        }
+        else if (pace == SoldierPace.Run)
+        {
+            p.Pelvis = new(0, 0.955f, 0);
+            p.Hip = new(10, 0, 0); p.Chest = new(20, -8, 0); p.Head = new(4, 0, 0);
+            p.Hold(new(0.13f, -0.26f, -0.24f), 50, 8, 6);
+        }
+        else
+        {
+            p.Pelvis = new(0, ready ? 0.955f : 0.985f, 0);
+            p.Hip = new(ready ? 6 : 3, ready ? -10 : -2, 0);
+            p.Chest = new(ready ? 12 : pace == SoldierPace.Patrol ? 4 : 7, ready ? -20 : -4, 0);
+            p.Head = new(4, 0, 0);
+        }
+
+        p.FootL = new(-0.145f, 3, -0.15f); p.FootR = new(0.145f, -5, -0.15f);
+        return p;
+    }
+
+    private static Pose Common() => new()
+    {
+        GunTurn = Quaternion.Identity, RightTurn = Quaternion.Identity, LeftTurn = Quaternion.Identity,
+        RightOn = 1, LeftOn = 1,
+        RightElbow = new(0.62f, -0.75f, 0.25f), LeftElbow = new(-0.55f, -0.85f, 0.05f),
+        KneeL = new(-0.14f, 0, -1), KneeR = new(0.16f, 0, -1),
+        LooseL = new(-0.14f, 0.11f, 0), LooseR = new(0.14f, 0.11f, 0),
+    };
+}
