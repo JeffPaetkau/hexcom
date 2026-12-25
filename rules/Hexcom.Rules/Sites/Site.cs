@@ -132,6 +132,9 @@ public enum PlaceKind
 
     /// <summary>Where a relief team arrives.</summary>
     Relief,
+
+    /// <summary>The generator switch: thrown, it takes down the energy fence, the alarm and the lamps.</summary>
+    Power,
 }
 
 /// <summary>A named place. Bearings are compass degrees, 0 north, clockwise.</summary>

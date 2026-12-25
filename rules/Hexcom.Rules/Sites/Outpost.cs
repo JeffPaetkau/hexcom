@@ -338,6 +338,8 @@ public static class Outpost
         Local(BarracksFrame, "alarm-barracks", PlaceKind.Alarm, 7.2, 1.9, 270, "Barracks alarm");
         Local(ShedFrame, "alarm-shed", PlaceKind.Alarm, 3.9, 1.6, 270, "Shed alarm");
 
+        Local(ShedFrame, "power-shed", PlaceKind.Power, -1.55, -0.2, 270, "Generator switch");
+
         void Local(Frame f, string id, PlaceKind kind, double u, double v, double facing, string name, double radius = 1)
         {
             var p = f.At(u, v);

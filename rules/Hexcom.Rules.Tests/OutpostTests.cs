@@ -93,6 +93,10 @@ public class OutpostTests
     }
 
     [Fact]
+    public void The_generator_switch_is_within_reach_of_the_switchgear()
+        => Assert.True(Gap(Box(Outpost.Props.Single(p => p.Id == "switchgear")), Outpost.Places.Single(p => p.Kind == PlaceKind.Power).At) < 1.0);
+
+    [Fact]
     public void Every_place_can_be_walked_to_from_the_start()
     {
         var reached = Walk(Outpost, Array.Empty<(Point, Point)>());
