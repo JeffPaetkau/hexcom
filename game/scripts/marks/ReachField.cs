@@ -33,7 +33,7 @@ internal sealed class ReachField
     /// <summary>Red, green, blue: metres inside the edge of each band, negative outside. Alpha: cost as a share of the dearest.</summary>
     public required Image Distances { get; init; }
 
-    /// <summary>Red and green: the lowest and highest ground people stand on near here. Blue: metres to the nearest barrier.</summary>
+    /// <summary>Red and green: the lowest and highest ground people stand on near here. Blue: metres to the nearest barrier. Alpha: metres inside the outermost edge alone, as if nothing stood in the way within it.</summary>
     public required Image Heights { get; init; }
 
     /// <summary>The corner of the picture on the plan and its size, metres.</summary>
@@ -147,6 +147,12 @@ internal sealed class ReachField
                     if (other.Known) best = Math.Min(best, other.Cost + rate * other.At.DistanceTo(grid[i].At));
                 }
                 prices[i] = best;
+
+                // One hex left out with the rest all round it is somebody standing there, and a hole in the light round his boots says nothing.
+                var around = 0;
+                foreach (var (dq, dr) in Beside6)
+                    if (q + dq >= 0 && q + dq < columns && r + dr >= 0 && r + dr < rows && grid[(q + dq) * rows + r + dr].Known) around++;
+                if (around >= 5) counts[i] = false;
             }
         for (var i = 0; i < grid.Length; i++)
             for (var o = 0; o < offsets.Count; o++)
@@ -251,6 +257,9 @@ internal sealed class ReachField
         });
 
         DropScraps(fields, width, height, grid, low, perMetre, new Vector2(from.X, from.Z));
+
+        var whole = Outline.Distances(Soften(WithoutHoles(fields[Bands - 1], width, height), width, height), width, height, texel);
+        for (var i = 0; i < whole.Length; i++) levels[i * 4 + 3] = whole[i];
 
         var packed = new float[width * height * 4];
         Parallel.For(0, Bands, Few, band =>
@@ -361,6 +370,36 @@ internal sealed class ReachField
         var nearest = 5f;
         foreach (var wall in close) nearest = Math.Min(nearest, Geometry.Distance(at, wall.A, wall.B) - wall.Half - WallGap);
         return nearest;
+    }
+
+    private static readonly (int, int)[] Beside6 = { (1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1) };
+
+    /// <summary>The same shape with everything it surrounds filled in, so its outermost edge can be told from the edges round obstacles.</summary>
+    private static float[] WithoutHoles(float[] field, int width, int height)
+    {
+        var outside = new bool[field.Length];
+        var stack = new Stack<int>();
+        for (var x = 0; x < width; x++) { Visit(x); Visit((height - 1) * width + x); }
+        for (var y = 0; y < height; y++) { Visit(y * width); Visit(y * width + width - 1); }
+        while (stack.TryPop(out var i))
+        {
+            int x = i % width, y = i / width;
+            if (x > 0) Visit(i - 1);
+            if (x < width - 1) Visit(i + 1);
+            if (y > 0) Visit(i - width);
+            if (y < height - 1) Visit(i + width);
+        }
+
+        var filled = new float[field.Length];
+        for (var i = 0; i < filled.Length; i++) filled[i] = field[i] > 0f || outside[i] ? field[i] : 0.3f;
+        return filled;
+
+        void Visit(int i)
+        {
+            if (outside[i] || field[i] > 0f) return;
+            outside[i] = true;
+            stack.Push(i);
+        }
     }
 
     /// <summary>

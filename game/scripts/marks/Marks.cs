@@ -18,8 +18,8 @@ namespace Hexcom.Game.Fx;
 public partial class Marks : Node3D
 {
     // The palette. Ours is cool and theirs is hot; amber is a price or a doubt.
-    public static readonly Color Aimed = new(0.45f, 0.95f, 1.0f);
-    public static readonly Color Snap = new(0.22f, 0.62f, 1.0f);
+    public static readonly Color Aimed = new(0.30f, 0.86f, 1.0f);
+    public static readonly Color Snap = new(0.70f, 0.89f, 0.96f);
     public static readonly Color Spent = new(1.0f, 0.63f, 0.25f);
     public static readonly Color Theirs = new(1.0f, 0.27f, 0.16f);
     public static readonly Color Neutral = new(0.86f, 0.93f, 1.0f);
