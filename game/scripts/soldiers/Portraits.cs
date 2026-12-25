@@ -19,6 +19,8 @@ internal static class Portraits
     private static async Task<Texture2D> Draw(Node near, SoldierLook look, int size)
     {
         var view = new SubViewport { Size = new Vector2I(size, size), OwnWorld3D = true, TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always, Msaa3D = Viewport.Msaa.Msaa4X };
+        // The caller may be in the middle of being added itself.
+        await near.ToSignal(near.GetTree(), SceneTree.SignalName.ProcessFrame);
         near.GetTree().Root.AddChild(view);
         Soldier s = Soldier.Create(look);
         s.ByHand = true;
@@ -31,18 +33,20 @@ internal static class Portraits
             Environment = new Environment
             {
                 BackgroundMode = Environment.BGMode.ClearColor, AmbientLightSource = Environment.AmbientSource.Color,
-                AmbientLightColor = ours ? new Color(0.55f, 0.66f, 0.78f) : new Color(0.62f, 0.52f, 0.50f), AmbientLightEnergy = 0.55f, TonemapMode = Environment.ToneMapper.Agx,
+                AmbientLightColor = ours ? new Color(0.55f, 0.66f, 0.78f) : new Color(0.62f, 0.52f, 0.50f), AmbientLightEnergy = 0.38f, TonemapMode = Environment.ToneMapper.Agx,
             },
         });
-        var key = new DirectionalLight3D { LightEnergy = 2.6f, LightColor = new Color(1, 0.94f, 0.86f) };
+        var key = new DirectionalLight3D { LightEnergy = 1.7f, LightColor = new Color(1, 0.94f, 0.86f) };
         view.AddChild(key);
         key.LookAtFromPosition(new Vector3(-1.6f, 3.0f, -2.4f), new Vector3(0, 1.6f, 0));
-        var rim = new DirectionalLight3D { LightEnergy = 3.0f, LightColor = look.AccentOrDefault.Lerp(Colors.White, 0.35f) };
+        var rim = new DirectionalLight3D { LightEnergy = 2.2f, LightColor = look.AccentOrDefault.Lerp(Colors.White, 0.35f) };
         view.AddChild(rim);
         rim.LookAtFromPosition(new Vector3(2.0f, 2.4f, 2.4f), new Vector3(0, 1.6f, 0));
         var camera = new Camera3D { Fov = 24 };
         view.AddChild(camera);
-        camera.LookAtFromPosition(new Vector3(-0.42f, 1.74f, -1.55f), new Vector3(0.0f, 1.66f, 0));
+        // Framed on his own eyes, however tall he is or however he holds his head.
+        Vector3 eyes = s.EyePosition;
+        camera.LookAtFromPosition(eyes + new Vector3(-0.50f, 0.04f, -1.55f), eyes + new Vector3(0.02f, -0.105f, 0.10f));
         camera.Current = true;
         for (int i = 0; i < 6; i++) await near.ToSignal(near.GetTree(), SceneTree.SignalName.ProcessFrame);
         await near.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);

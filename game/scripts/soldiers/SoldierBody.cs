@@ -94,9 +94,9 @@ internal sealed class SoldierBody
             if (mode == SoldierHighlight.None) continue;
             bool ghost = mode == SoldierHighlight.Ghost;
             Color body = ghost ? c.Lerp(new Color(0.75f, 0.78f, 0.82f), 0.65f) : c.Lerp(ours ? Colors.White : new Color(1, 0.12f, 0.05f), 0.25f);
-            m.SetInstanceShaderParameter("tint", body with { A = ghost ? 0.13f : 0.22f });
+            m.SetInstanceShaderParameter("tint", body with { A = ghost ? 0.10f : 0.13f });
             m.SetInstanceShaderParameter("edge", body.Lerp(Colors.White, ghost ? 0f : 0.15f) with { A = ghost ? 0.42f : 0.95f });
-            m.SetInstanceShaderParameter("edge_width", ghost ? 1.4f : 2.2f);
+            m.SetInstanceShaderParameter("edge_width", ghost ? 1.4f : 2.8f);
             m.SetInstanceShaderParameter("drift", ghost ? 0f : 1f);
         }
 
@@ -187,10 +187,10 @@ internal sealed class SoldierBody
 
     private static ShaderMaterial Hologram()
     {
-        ShaderMaterial fill = Shader("hologram"), edge = Shader("edge");
-        fill.RenderPriority = 20; edge.RenderPriority = 21;
-        fill.NextPass = edge;
-        return fill;
+        ShaderMaterial depth = Shader("holo_depth"), fill = Shader("hologram"), edge = Shader("edge");
+        depth.RenderPriority = 20; fill.RenderPriority = 21; edge.RenderPriority = 22;
+        depth.NextPass = fill; fill.NextPass = edge;
+        return depth;
     }
 }
 

@@ -65,9 +65,9 @@ public static class Postures
         Pose p = crouched ? Crouched(SoldierMood.Combat, weapon) : Standing(SoldierMood.Combat, weapon);
         // The body takes a third of the barrel's rise and fall, and the cheek goes to the stock.
         p.Hip = crouched ? new(6, -24, 0) : new(3, -26, 0);
-        p.Chest = new(crouched ? 13 : 9, -34, 2);
+        p.Chest = new(crouched ? 17 : 14, -34, 3);
         p.Chest.X -= up * 0.38f; p.Hip.X -= up * 0.15f;
-        p.Head = new(7 - up, 3, 13);
+        p.Head = new(13 - up, 2, 17);
         p.Shoulder(weapon, 0, up);
         p.Aiming = 1;
         if (!crouched) p.Pelvis = new(0.0f, 0.955f, -0.015f);

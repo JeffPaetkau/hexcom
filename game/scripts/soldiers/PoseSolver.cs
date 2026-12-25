@@ -19,6 +19,9 @@ public sealed class PoseSolver
     /// <summary>Where the butt sits, from the shoulders, in the chest's frame.</summary>
     public static readonly Vector3 Pocket = new(0.150f, -0.010f, -0.125f);
 
+    /// <summary>Taking aim he lifts it to his cheek.</summary>
+    public static readonly Vector3 Cheek = new(0.128f, 0.058f, -0.128f);
+
     private static readonly Vector3 SlungAt = new(-0.04f, -0.22f, 0.27f);
 
     public readonly Basis[] Turns = new Basis[Rig.Count];
@@ -75,7 +78,7 @@ public sealed class PoseSolver
         if (p.Aiming > 0)
         {
             Basis barrel = LookAlong(aim);
-            gun = gun.InterpolateWith(new Transform3D(barrel, shoulders + chest * Pocket - barrel * weapon.Butt), p.Aiming);
+            gun = gun.InterpolateWith(new Transform3D(barrel, shoulders + chest * Cheek - barrel * weapon.Butt), p.Aiming);
         }
 
         if (p.Slung > 0)

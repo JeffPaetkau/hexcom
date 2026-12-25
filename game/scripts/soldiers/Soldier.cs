@@ -479,7 +479,7 @@ public partial class Soldier : Node3D
         Vector3 aim = Vector3.Forward;
         if (_target is { } target)
         {
-            Vector3 pocket = _solver.ChestFrame.Origin == Vector3.Zero ? new Vector3(0, Stance == SoldierStance.Crouched ? 1.0f : 1.45f, 0) : _solver.ChestFrame * PoseSolver.Pocket;
+            Vector3 pocket = _solver.ChestFrame.Origin == Vector3.Zero ? new Vector3(0, Stance == SoldierStance.Crouched ? 1.0f : 1.45f, 0) : _solver.ChestFrame * PoseSolver.Cheek;
             aim = (ToLocal(target) - pocket).Normalized();
             _aimUp = Mathf.Clamp(Mathf.RadToDeg(Mathf.Asin(aim.Y)), -60, 65);
         }
