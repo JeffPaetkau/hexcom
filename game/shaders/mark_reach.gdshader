@@ -24,7 +24,10 @@ void fragment() {
 	vec4 f = texture(fields, uv);
 	vec4 level = texture(levels, uv);
 	float off = max(level.x - g.at.y, g.at.y - level.y);
-	float on_ground = (1.0 - smoothstep(0.28, 0.42, off)) * smoothstep(0.45, 0.7, g.up);
+	// Close to things, only what is at boot height is ground and not the top of a crate. In the open the drawn ground may stray from the
+	// ground people are reckoned to stand on, and there is nothing to mistake for it.
+	float stray = mix(0.0, 1.5, smoothstep(0.9, 2.2, level.b));
+	float on_ground = (1.0 - smoothstep(0.28 + stray, 0.42 + stray, off)) * smoothstep(0.45, 0.7, g.up);
 	float d = f.b;
 	if (on_ground <= 0.0 || d < -1.0) discard;
 
@@ -86,11 +89,11 @@ void fragment() {
 		float light = mix(0.34, mix(0.62, 1.0, s0), s1) * (0.55 + 0.45 * share);
 		float grain = 0.92 + 0.16 * noise12(g.at.xz * 1.3 + TIME * vec2(0.15, 0.1));
 		float rim = exp(-abs(d_out - 0.12) * 3.0) * smoothstep(-0.3, 0.1, d_out) * open;
-		glow = tint * (light * soft * grain * mix(0.045, 0.075, s0) + rim * 0.06);
-		cover = -0.95 * light * soft;
+		glow = tint * (light * soft * grain * mix(0.055, 0.085, s0) + rim * 0.13);
+		cover = -1.30 * light * soft;
 	}
 
-	glow += mix(hue, vec3(1.0), 0.3) * front * 0.35 * inside;
+	glow += mix(hue, vec3(1.0), 0.2) * front * 0.13 * inside;
 	float k = on_ground * strength * swept;
 	ALBEDO = glow * k * brightness;
 	ALPHA = clamp(cover * k, -2.0, 1.0);

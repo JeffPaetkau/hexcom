@@ -19,7 +19,7 @@ void fragment() {
 	if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) discard;
 	vec4 f = texture(field, uv);
 	float side = abs(f.r), along = f.g, px = g.pixel;
-	float on_ground = (1.0 - smoothstep(0.3, 0.45, abs(g.at.y - f.b))) * smoothstep(0.35, 0.6, g.up);
+	float on_ground = (1.0 - smoothstep(0.6, 0.8, abs(g.at.y - f.b))) * smoothstep(0.35, 0.6, g.up);
 	if (f.a > 0.65 || on_ground <= 0.0) discard;
 
 	const float start = 0.62;           // clear of the soldier's own ring
