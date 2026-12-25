@@ -31,10 +31,14 @@ public sealed partial class HostileMind
             && ((_lay.Walk(mate.Hex, place) ?? 99), mate.Id).CompareTo(((_lay.Walk(me.Hex, place) ?? 99), me.Id)) < 0)
             return CoverMate(view, me, head, threats, mate, place);
 
-        var leash = head.Route.Count > 0 || me.Role == Role.Trooper ? 999 : Model.GuardLeash;
+        var leash = head.Route.Count > 0 || me.Role == Role.Trooper || PostIsGone(head, me) ? 999 : Model.GuardLeash;
         if (IsLastAtCore(view, me)) leash = 4;
         return Search(view, me, head, threats, place, blur, age, leash);
     }
+
+    /// <summary>His post was the core and the core is gone: nothing there is worth going back to.</summary>
+    private bool PostIsGone(Head head, Soldier me)
+        => _net.CoreGone && _net.Core is { } core && _lay.Metres(head.Home, core) < 6 && me.Role != Role.Officer;
 
     private bool IsLastAtCore(SideView view, Soldier me)
         => !_net.CoreGone && _net.Core is { } core && _lay.Metres(_heads[me.Id].Home, core) < 6 && me.Role != Role.Officer;
@@ -191,7 +195,7 @@ public sealed partial class HostileMind
         }
 
         // On his own with it: a guard stays by his post, anybody else keeps his distance and his cover.
-        if (head.Route.Count == 0 && me.Role != Role.Trooper)
+        if (head.Route.Count == 0 && me.Role != Role.Trooper && !PostIsGone(head, me))
             return (new Want(_lay.Flood(head.Home), 4, 0.5, head.Home, Model.FightingLeash), Activity.Fighting, $"fighting from his post, one {where}");
         return (new Want(_lay.Flood(enemy), 22, 0.35), Activity.Fighting, $"in a fight with one {where}");
     }
