@@ -97,6 +97,9 @@ public sealed record SoldierView
     /// <summary>AP in one stride, which is what one division of the bar stands for.</summary>
     public int ApPerStride { get; init; } = 5;
 
+    /// <summary>What a stride costs him as he stands now, for the words: creeping costs more than walking.</summary>
+    public double StrideCost { get; init; } = 5;
+
     public int Hp { get; init; }
     public int HpMax { get; init; }
     public HudStance Stance { get; init; }
@@ -115,6 +118,9 @@ public sealed record SoldierView
 
     /// <summary>Whether they know about him, the same as on his <see cref="SquadTag"/>.</summary>
     public Notice Notice { get; init; }
+
+    /// <summary>What to say of it, where the usual words would claim more than the squad knows.</summary>
+    public string? NoticeWords { get; init; }
 }
 
 public enum WeaponFamily { Kinetic, Energy }
