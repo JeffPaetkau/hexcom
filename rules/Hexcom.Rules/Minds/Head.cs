@@ -88,6 +88,9 @@ internal sealed class Head
 
     public int HeardSince;
 
+    /// <summary>Shooting so near that it can only be them, on the other side of a wall or round the corner.</summary>
+    public (Hex Place, int Round)? CloseBy;
+
     /// <summary>What he did about it last round, so that he does something else this time.</summary>
     public Trick Did = Trick.None;
     public int DidRound = -1;
