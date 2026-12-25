@@ -242,7 +242,7 @@ public sealed partial class Battle
         foreach (var contact in Contacts(s.Side).Concat(Remembered(s.Side)))
         {
             var (before, awake) = Guess(contact, s);
-            double sure = before, heard = before;
+            double sure = before, asFacing = before, heard = before;
             var dazzled = false;
             var reach = (gait == Gait.Walk ? Rules.Noise.Walk : Rules.Noise.CrouchedWalk) * s.Stats.Loudness * Rules.Noise.WaryEars;
             for (var i = 1; i < steps.Count; i++)
@@ -252,22 +252,40 @@ public sealed partial class Battle
                 if (metres < reach) heard = Math.Max(heard, Math.Min(heard + Rules.Noise.FootfallGain * steps[i - 1].Hex.Point().DistanceTo(hex.Point()) * (1 - metres / reach), Rules.Noise.SmallCeiling));
                 if (metres > n.FarthestMetres) continue;
 
-                var attention = contact.Heading is { } h && Bearing.Of(contact.Place, hex) is { } b ? n.Attention(Bearing.Apart(h, b)) : 0.5;
-                var gain = n.Worth(steps[i].Tick - steps[i - 1].Tick, FieldOf(s.Side).Exposure(contact.Place, contact.Stance, hex, stance), metres, attention, n.Of(stance, true), awake, 10);
-                if (gain > 0 && LooksOutOfLight(contact.Place, hex, metres))
+                var full = n.Worth(steps[i].Tick - steps[i - 1].Tick, FieldOf(s.Side).Exposure(contact.Place, contact.Stance, hex, stance), metres, 1, n.Of(stance, true), awake, 10);
+                if (full <= 0) continue;
+                if (LooksOutOfLight(contact.Place, hex, metres))
                 {
-                    gain *= n.LitRoom;
+                    full *= n.LitRoom;
                     dazzled = true;
                 }
 
-                sure = awake == Alertness.Relaxed && before < n.Suspicious ? Believed(sure, gain, metres, attention) : sure + gain;
+                var (facing, may) = AttentionOf(contact, hex);
+                sure = Adds(sure, may);
+                asFacing = Adds(asFacing, facing);
+
+                double Adds(double so, double attention)
+                    => awake == Alertness.Relaxed && before < n.Suspicious ? Believed(so, full * attention, metres, attention) : so + full * attention;
             }
 
             Rung was = n.RungOf(before), sees = n.RungOf(Math.Min(sure, n.Ceiling)), hears = n.RungOf(heard);
-            if (sees > was || hears > was) witnesses.Add(new Witness(contact.Subject, sees > was, hears > was, was, sees > hears ? sees : hears, contact.Rung == Rung.Unaware, dazzled));
+            if (sees > was || hears > was)
+                witnesses.Add(new Witness(contact.Subject, sees > was, hears > was, was, sees > hears ? sees : hears, contact.Rung == Rung.Unaware, dazzled, sees > was && n.RungOf(asFacing) <= was));
         }
 
         return witnesses;
+    }
+
+    /// <summary>
+    /// How well a known opponent would be looking at a place: as he faced when last seen, and as he may be facing by now. A man nobody has had
+    /// in view for a round may have turned any way, so he is given an even chance at the least.
+    /// </summary>
+    private (double Facing, double May) AttentionOf(Contact contact, Hex place)
+    {
+        const double evens = 0.5;
+        if (contact.Heading is not { } heading || Bearing.Of(contact.Place, place) is not { } toward) return (evens, evens);
+        var facing = Rules.Noticing.Attention(Bearing.Apart(heading, toward));
+        return (facing, contact is { InView: false, RoundsOld: >= 1 } ? Math.Max(facing, evens) : facing);
     }
 
     /// <summary>How sure of somebody an opponent is and how awake, by what can be read of him now or could when he was last plain to see.</summary>
@@ -314,12 +332,12 @@ public sealed partial class Battle
             var metres = Metres(contact.Place, s.Hex);
             var hears = metres < s.Weapon.Loudness;
             var after = hears ? Math.Max(before, Rules.Noise.OfShot(metres).Certainty) : before;
-            var attention = contact.Heading is { } h && Bearing.Of(contact.Place, s.Hex) is { } b ? n.Attention(Bearing.Apart(h, b)) : 0.5;
+            var (facing, attention) = AttentionOf(contact, s.Hex);
             var sees = attention > n.RearShare && FieldOf(s.Side).Exposure(contact.Place, contact.Stance, s.Hex, s.Stance) >= n.LeastExposure;
             if (sees) after += 100 * s.Weapon.Flash * attention;
             if (contact.Subject == target.Id) after = Math.Max(after, n.Alerted);
             Rung was = n.RungOf(before), now = n.RungOf(Math.Min(after, n.Ceiling));
-            if (now > was) witnesses.Add(new Witness(contact.Subject, sees, hears, was, now, contact.Rung == Rung.Unaware));
+            if (now > was) witnesses.Add(new Witness(contact.Subject, sees, hears, was, now, contact.Rung == Rung.Unaware, IfLooking: sees && facing <= n.RearShare));
         }
 
         return witnesses;
