@@ -23,8 +23,8 @@ namespace Hexcom.Rules.Sites;
 /// 170 metres, eight turns or so with its pauses: the gap and the rear are looked at only as it passes. Nobody has the north.
 /// </para>
 /// <para>
-/// <b>Ways in, shortest first.</b>
-/// <i>The front gate</i>: shortest and paved, blocks and a dead hauler to creep up behind, and three pairs of eyes. A fight here wakes the barracks,
+/// <b>Ways in.</b> From start to core by the shortest walk: the rear wall about 51 metres, the pad 53, the gap 59, the gate 74.
+/// <i>The front gate</i>: the longest, and paved; rocks, blocks and a dead hauler to creep up behind, and three pairs of eyes. A fight here wakes the barracks,
 /// but the containers and the gatehouse keep it from the pad.
 /// <i>The landing pad</i>: no fence at all, only waist-high blast walls with gaps, and twenty metres of bare concrete under one watcher; then the
 /// shuttle and the containers hide you as far as the porch door.

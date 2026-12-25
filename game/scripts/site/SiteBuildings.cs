@@ -110,6 +110,34 @@ internal sealed class SiteBuildings
         return ((int)Math.Round(a * 100), (int)Math.Round((-Math.Sin(a) * w.A.X + Math.Cos(a) * w.A.Z) * 8));
     }
 
+    /// <summary>
+    /// A board with papers on it, at eye height on the wall nearest each table, desk and couch. Part of the wall, so that it goes down with it
+    /// when the wall is cut to look in.
+    /// </summary>
+    private void Pins(Kit kit, Building building, List<Wall> walls)
+    {
+        static bool Whole(Wall q) => q.Foot == 0 && q.Height > 2.5 && q.A.DistanceTo(q.B) > 1.9;
+        foreach (var prop in _site.Props.Where(p => p.Look is "table" or "desk" or "couch" && Plan.Inside(building.Outline, p.Centre)))
+        {
+            var wall = _site.Walls.Where(q => q.Building == building.Id && Whole(q)).OrderBy(q => Plan.DistanceTo(q.A, q.B, prop.Centre)).First();
+            if (!walls.Contains(wall) || Plan.DistanceTo(wall.A, wall.B, prop.Centre) > 3) continue;
+            double dx = wall.B.X - wall.A.X, dz = wall.B.Z - wall.A.Z, l = Math.Sqrt(dx * dx + dz * dz);
+            var t = Math.Clamp(((prop.Centre.X - wall.A.X) * dx + (prop.Centre.Z - wall.A.Z) * dz) / (l * l), 0.9 / l, 1 - 0.9 / l);
+            var n = new Vector3((float)(-dz / l), 0, (float)(dx / l));
+            var on = new Vector3((float)(wall.A.X + dx * t), 1.55f, (float)(wall.A.Z + dz * t));
+            if (n.Dot(V(prop.Centre) - on) < 0) n = -n;
+            var rng = new Random(prop.Id.Aggregate(7, (h, ch) => h * 31 + ch) & 0xffff);
+            kit.Push(new Transform3D(new Basis(Vector3.Up.Cross(n), Vector3.Up, n), on + n * ((float)wall.Thickness / 2 + 0.065f)));
+            kit.Box(Vector3.Zero, new Vector3(1.3f, 0.8f, 0.03f), Paints.Sand.Darker(0.62f), 0.008f);
+            for (var i = 0; i < 7; i++)
+            {
+                var f = i switch { 0 => Paints.Orange, 1 => Paints.Teal, _ => Paints.Bone };
+                kit.Box(new Vector3(-0.5f + 0.17f * i, (float)(rng.NextDouble() - 0.5) * 0.4f, 0.02f), new Vector3(0.14f + 0.05f * (float)rng.NextDouble(), 0.20f, 0.006f), f, 0);
+            }
+            kit.Pop();
+        }
+    }
+
     // Walls --------------------------------------------------------------------------------------------------------------------------
 
     private void Line(Building building, List<Wall> walls)
@@ -128,6 +156,7 @@ internal sealed class SiteBuildings
         var section = new Section { Building = building.Id, On = mid };
         if (outer) section.Outwards.Add(normal);
         Sections.Add(section);
+        Pins(section.Inside, building, walls);
 
         var origin = V(first.A);
         var frame = new Transform3D(new Basis(along, Vector3.Up, normal), origin);
