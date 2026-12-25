@@ -121,7 +121,7 @@ public partial class RaidScene : Node3D
         if (!briefed || _wanted) Start();
         if (_asked is { Shot: not null, Scenario: null, Auto: false }) _pictures.Ready();
         if (_asked.Trials) AddChild(new Trials(_site, new Trials.Marks_(on => _marks.Visible = on), _cast, _hud, GetViewport()));
-        if (_asked.HandTest) AddChild(new HandTest(_referee, _stage, _intent, _cast, _camera, _hud, _pictures, _asked.Shots));
+        if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots));
     }
 
     private MindModel Model => _settings.Difficulty switch { 0 => MindModel.Easy, 2 => MindModel.Hard, _ => MindModel.Normal };

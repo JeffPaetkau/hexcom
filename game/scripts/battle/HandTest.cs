@@ -6,6 +6,7 @@ using Godot;
 using Hexcom.Game.Interface;
 using Hexcom.Rules;
 using Hexcom.Rules.Battles;
+using Hexcom.Rules.Sites;
 
 namespace Hexcom.Game.Play;
 
@@ -15,10 +16,13 @@ namespace Hexcom.Game.Play;
 /// </summary>
 public sealed partial class HandTest : Node
 {
-    private readonly Referee _referee;
-    private readonly Stage _stage;
-    private readonly Intent _intent;
-    private readonly Cast _cast;
+    private Referee _referee => _live().Referee;
+    private Stage _stage => _live().Stage;
+    private Intent _intent => _live().Intent;
+    private Cast _cast => _live().Cast;
+
+    /// <summary>Asked for each time: another way in chosen on the briefing replaces them all.</summary>
+    private readonly Func<(Referee Referee, Stage Stage, Intent Intent, Cast Cast)> _live;
     private readonly TacticalCamera _camera;
     private readonly BattleHud _hud;
     private readonly Pictures _pictures;
@@ -26,8 +30,8 @@ public sealed partial class HandTest : Node
     private int _failed, _step;
     private Vector2 _at;
 
-    public HandTest(Referee referee, Stage stage, Intent intent, Cast cast, TacticalCamera camera, BattleHud hud, Pictures pictures, string folder)
-        => (_referee, _stage, _intent, _cast, _camera, _hud, _pictures, _folder) = (referee, stage, intent, cast, camera, hud, pictures, folder);
+    public HandTest(Func<(Referee, Stage, Intent, Cast)> live, TacticalCamera camera, BattleHud hud, Pictures pictures, string folder)
+        => (_live, _camera, _hud, _pictures, _folder) = (live, camera, hud, pictures, folder);
 
     public override void _Ready()
     {
@@ -43,8 +47,16 @@ public sealed partial class HandTest : Node
             if (_hud.PageOpen)
             {
                 Check("the briefing is up", true);
+                await Press(Key.Down);
+                await Frames(90);
+                await Press(Key.Down);
+                // Begun before the battle for that choice is ready: it has to wait for it, and be the right one.
                 await Press(Key.Space);
                 Check("space begins", !_hud.PageOpen);
+                await Ours();
+                var way = _hud.Way;
+                var starts = _referee.Battle.Site.Places.Where(p => p.Kind == PlaceKind.Start && p.Group == way).Select(p => p.At.ToVector()).ToList();
+                Check($"the squad starts where it was told, {way}", starts.Count > 0 && _stage.Own.All(o => _cast.Of(o.Id) is { } a && starts.Min(p => p.DistanceTo(new Vector2(a.Feet.X, a.Feet.Z))) < 2f));
             }
             await Ours();
 
