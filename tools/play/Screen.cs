@@ -264,7 +264,7 @@ internal sealed class Screen
             var report = _v.Report(hex, stance);
             foreach (var l in report.Lines.Where(l => l.Enemy.Rung > Rung.Unaware || _v.Remembered.Any(m => m.Subject == l.Enemy.Subject)))
             {
-                var modes = l.OfHim > 0 ? string.Join(" ", me.Weapon.Modes.Select(m => _v.ShotFrom(me, hex, stance, l.Enemy.Subject, m) is { Chance: > 0 } s ? $"{m.Name.ToLowerInvariant()} {s.Chance:P0}" : "")) : "";
+                var modes = l.OfHim > 0 ? string.Join(" ", me.Weapon.Modes.Select(m => _v.ShotFrom(me, hex, stance, l.Enemy.Subject, m) is { Chance: > 0 } s ? s.BreaksGlass && m.Rounds < 2 ? "glass first" : $"{m.Name.ToLowerInvariant()} {s.Chance:P0}" : "")) : "";
                 Console.WriteLine($"   {Enemy(l.Enemy.Subject)}: {l.Metres:0} m, sees {l.OfMe:P0} of me{(l.OfMe > 0 ? l.Watching ? " (looking that way)" : " (not looking that way)" : "")}, his shot {l.HitChance:P0}; I see {l.OfHim:P0} of him  {modes}");
             }
             if (report.Lines.Count(l => l.Enemy.Rung > Rung.Unaware || _v.Remembered.Any(m => m.Subject == l.Enemy.Subject)) == 0) Console.WriteLine("   nobody known to see it");
