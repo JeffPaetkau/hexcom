@@ -15,7 +15,7 @@ internal sealed class Lay
 {
     private const int FloodsKept = 96;
 
-    private readonly Dictionary<Hex, Dictionary<Hex, double>> _floods = new();
+    private readonly Dictionary<Hex, Distances> _floods = new();
     private readonly Queue<Hex> _floodOrder = new();
     private readonly Dictionary<Hex, bool> _cover = new();
     private readonly List<(Point A, Point B, double Reach)> _edges = new();
@@ -23,6 +23,12 @@ internal sealed class Lay
     public Lay(Field field)
     {
         Field = field;
+        var site = field.Site;
+        _q0 = Hex.At(Math.Min(site.SouthWest.X, site.NorthEast.X), 0).Q - 1;
+        _columns = Hex.At(Math.Max(site.SouthWest.X, site.NorthEast.X), 0).Q + 2 - _q0;
+        _row0 = (int)Math.Floor(Math.Min(site.SouthWest.Z, site.NorthEast.Z)) - 2;
+        _rows = (int)Math.Ceiling(Math.Max(site.SouthWest.Z, site.NorthEast.Z)) + 3 - _row0;
+        _links = new (int, double)[]?[_columns * _rows];
         foreach (var w in field.Site.Walls.Where(w => w.Foot < 0.5 && w.Height >= 0.85 && w.Matter is Matter.Solid or Matter.Light))
             _edges.Add((w.A, w.B, w.Thickness / 2 + 1.15));
         foreach (var p in field.Site.Props.Where(p => p.Height >= 0.85))
@@ -47,32 +53,74 @@ internal sealed class Lay
         return _cover[hex] = _edges.Any(e => Away(e.A, e.B, p) <= e.Reach);
     }
 
+    // The ground as numbers, so that a flood over ten thousand hexes is an array walk and not ten thousand look-ups.
+    private readonly int _q0, _row0, _columns, _rows;
+    private readonly (int To, double Price)[]?[] _links;
+    private readonly PriorityQueue<int, double> _open = new();
+
+    private int IndexOf(Hex hex)
+    {
+        int c = hex.Q - _q0, r = hex.R + (int)Math.Floor(hex.Q / 2.0) - _row0;
+        return c < 0 || r < 0 || c >= _columns || r >= _rows ? -1 : c * _rows + r;
+    }
+
+    private Hex HexAt(int index)
+    {
+        var q = index / _rows + _q0;
+        return new Hex(q, index % _rows + _row0 - (int)Math.Floor(q / 2.0));
+    }
+
+    private (int To, double Price)[] LinksFrom(int index)
+        => _links[index] ??= Field.StepsFrom(HexAt(index)).Select(s => (IndexOf(s.To), s.Price)).Where(s => s.Item1 >= 0).ToArray();
+
     /// <summary>Points of walking from every hex to a goal, over the whole map.</summary>
-    public IReadOnlyDictionary<Hex, double> Flood(Hex goal)
+    public Distances Flood(Hex goal)
     {
         if (_floods.TryGetValue(goal, out var known)) return known;
-        var cost = new Dictionary<Hex, double> { [goal] = 0 };
-        var open = new PriorityQueue<Hex, double>();
-        open.Enqueue(goal, 0);
-        while (open.TryDequeue(out var at, out var spent))
+        var cost = new double[_links.Length];
+        Array.Fill(cost, double.PositiveInfinity);
+        var start = IndexOf(goal);
+        if (start >= 0)
         {
-            if (spent > cost[at]) continue;
-            foreach (var step in Field.StepsFrom(at))
+            cost[start] = 0;
+            _open.Clear();
+            _open.Enqueue(start, 0);
+            while (_open.TryDequeue(out var at, out var spent))
             {
-                var next = spent + step.Price;
-                if (cost.TryGetValue(step.To, out var old) && old <= next) continue;
-                cost[step.To] = next;
-                open.Enqueue(step.To, next);
+                if (spent > cost[at]) continue;
+                foreach (var (to, price) in LinksFrom(at))
+                {
+                    var next = spent + price;
+                    if (cost[to] <= next) continue;
+                    cost[to] = next;
+                    _open.Enqueue(to, next);
+                }
             }
         }
 
         if (_floodOrder.Count >= FloodsKept) _floods.Remove(_floodOrder.Dequeue());
         _floodOrder.Enqueue(goal);
-        return _floods[goal] = cost;
+        return _floods[goal] = new Distances(this, cost);
+    }
+
+    /// <summary>What it is to walk to one place from anywhere, in points.</summary>
+    internal sealed class Distances
+    {
+        private readonly Lay _lay;
+        private readonly double[] _cost;
+
+        internal Distances(Lay lay, double[] cost) => (_lay, _cost) = (lay, cost);
+
+        /// <summary>Infinite where there is no way.</summary>
+        public double this[Hex from] => _lay.IndexOf(from) is >= 0 and var i ? _cost[i] : double.PositiveInfinity;
+
+        internal double At(int index) => _cost[index];
+
+        public bool Reaches(Hex from) => !double.IsInfinity(this[from]);
     }
 
     /// <summary>Metres of walking between two places at five points a metre, or null when there is no way.</summary>
-    public double? Walk(Hex from, Hex to) => Flood(to).TryGetValue(from, out var ap) ? ap / 5.0 : null;
+    public double? Walk(Hex from, Hex to) => Flood(to)[from] is var ap && double.IsInfinity(ap) ? null : ap / 5.0;
 
     /// <summary>
     /// A way there that would rather go round than cross ground with a toll on it. Every hex in order, the start first; empty if there
@@ -82,31 +130,35 @@ internal sealed class Lay
     {
         // The unladen distance to the goal is a floor on what is left, so the search leans the right way and stops early.
         var left = Flood(to);
-        if (!left.ContainsKey(from)) return Array.Empty<Hex>();
+        if (!left.Reaches(from)) return Array.Empty<Hex>();
 
-        var cost = new Dictionary<Hex, double> { [from] = 0 };
-        var back = new Dictionary<Hex, Hex>();
-        var open = new PriorityQueue<Hex, double>();
-        var closed = new HashSet<Hex>();
-        open.Enqueue(from, left[from]);
-        while (open.TryDequeue(out var at, out _))
+        int start = IndexOf(from), end = IndexOf(to);
+        var cost = new Dictionary<int, double> { [start] = 0 };
+        var back = new Dictionary<int, int>();
+        var tolls = new Dictionary<int, double>();
+        var closed = new HashSet<int>();
+        _open.Clear();
+        _open.Enqueue(start, left[from]);
+        while (_open.TryDequeue(out var at, out _))
         {
-            if (at == to) break;
+            if (at == end) break;
             if (!closed.Add(at)) continue;
-            foreach (var step in Field.StepsFrom(at))
+            var so = cost[at];
+            foreach (var (next, price) in LinksFrom(at))
             {
-                if (closed.Contains(step.To) || !left.TryGetValue(step.To, out var rest)) continue;
-                var next = cost[at] + step.Price + toll(step.To);
-                if (cost.TryGetValue(step.To, out var old) && old <= next) continue;
-                cost[step.To] = next;
-                back[step.To] = at;
-                open.Enqueue(step.To, next + rest);
+                if (closed.Contains(next) || double.IsInfinity(left.At(next))) continue;
+                if (!tolls.TryGetValue(next, out var fee)) tolls[next] = fee = toll(HexAt(next));
+                var total = so + price + fee;
+                if (cost.TryGetValue(next, out var old) && old <= total) continue;
+                cost[next] = total;
+                back[next] = at;
+                _open.Enqueue(next, total + left.At(next));
             }
         }
 
-        if (!cost.ContainsKey(to)) return Array.Empty<Hex>();
+        if (!cost.ContainsKey(end)) return Array.Empty<Hex>();
         var way = new List<Hex> { to };
-        while (way[^1] != from) way.Add(back[way[^1]]);
+        for (var i = end; i != start;) way.Add(HexAt(i = back[i]));
         way.Reverse();
         return way;
     }

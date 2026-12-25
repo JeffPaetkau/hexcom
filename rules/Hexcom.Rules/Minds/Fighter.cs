@@ -15,7 +15,7 @@ namespace Hexcom.Rules.Minds;
 /// <param name="Suppress">Fire at them is worth something even when it is unlikely to hit.</param>
 /// <param name="Quiet">What firing at all costs, for somebody who would rather not be heard yet.</param>
 internal sealed record Want(
-    IReadOnlyDictionary<Hex, double>? Goal = null, double Room = 2, double Pull = 0.5, Hex? Post = null, double Leash = 999,
+    Lay.Distances? Goal = null, double Room = 2, double Pull = 0.5, Hex? Post = null, double Leash = 999,
     double Nerve = 1, bool Suppress = false, double Quiet = 0);
 
 /// <summary>The best found: where to end up, how, and what to shoot from where on the way.</summary>
@@ -207,7 +207,7 @@ internal sealed class Fighter
     private double Task(Want want, Hex hex)
     {
         if (want.Goal is null) return 0;
-        var metres = want.Goal.TryGetValue(hex, out var ap) ? ap / 5.0 : 80;
+        var metres = Math.Min(200, want.Goal[hex] / 5.0);
         return want.Pull * Math.Max(0, metres - want.Room);
     }
 

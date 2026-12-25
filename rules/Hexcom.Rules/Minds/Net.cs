@@ -163,7 +163,8 @@ internal sealed class Net
         foreach (var h in Lay.Around(last, (int)Math.Ceiling(reach)))
         {
             var away = _lay.Metres(last, h);
-            if (away > reach || !_lay.Field.CanStand(h) || !_lay.HasCover(h) || IsClear(h, round) || !walk.TryGetValue(h, out var ap)) continue;
+            if (away > reach || !_lay.Field.CanStand(h) || !_lay.HasCover(h) || IsClear(h, round) || !walk.Reaches(h)) continue;
+            var ap = walk[h];
             if (allowed is not null && !allowed(h)) continue;
             var price = away * 0.8 + ap / 5 * 0.35 + Fighter.Luck(me.Id * 31 + round / 2, h) * 3;
             foreach (var o in others)
@@ -366,7 +367,8 @@ internal sealed class Net
             {
                 var (x, z) = Bearing.Vector(bearing);
                 var d = _model.FlankDistance + ring * 3.5;
-                if (_lay.Near(new Point(there.X + x * d, there.Z + z * d), 2, _lay.HasCover) is not { } h || !from.TryGetValue(h, out var ap)) continue;
+                if (_lay.Near(new Point(there.X + x * d, there.Z + z * d), 2, _lay.HasCover) is not { } h || !from.Reaches(h)) continue;
+                var ap = from[h];
                 var side = facing is { } f ? Bearing.Apart(f, bearing) : 90;
                 var price = ap / 5 * 0.55 + Math.Abs(side - 95) * 0.14 + _lay.Exposure(trouble, Stance.Standing, h, Stance.Crouching) * 14
                             + (_lay.Walk(h, trouble) is { } w ? Math.Max(0, w - d * 1.6) * 0.5 : 60) + _luck.NextDouble() * 6;

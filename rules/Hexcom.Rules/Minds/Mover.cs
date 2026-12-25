@@ -22,11 +22,13 @@ internal sealed class Mover
     public Hex? Straight(SideView view, Soldier me, Hex goal, int budget, Gait gait = Gait.Walk, Func<Hex, bool>? allowed = null)
     {
         var flood = _lay.Flood(goal);
-        if (!flood.TryGetValue(me.Hex, out var now)) return null;
+        if (!flood.Reaches(me.Hex)) return null;
+        var now = flood[me.Hex];
         var best = (Hex: (Hex?)null, Left: now - 1);
         foreach (var r in view.Reach(me, gait, Math.Min(budget, me.Ap)).All)
         {
-            if (r.Hex == me.Hex || !flood.TryGetValue(r.Hex, out var left) || left >= best.Left) continue;
+            var left = flood[r.Hex];
+            if (r.Hex == me.Hex || left >= best.Left) continue;
             if (allowed is not null && !allowed(r.Hex)) continue;
             best = (r.Hex, left);
         }

@@ -10,11 +10,6 @@ namespace Hexcom.Rules.Tests;
 /// <summary>Small grounds and matches for the tests of the minds.</summary>
 internal static class MindsPlay
 {
-    private sealed class Flat : IGround
-    {
-        public double HeightAt(double x, double z) => 0;
-    }
-
     /// <summary>A bare field sixty metres square with what a test puts on it.</summary>
     public static Site Meadow(IEnumerable<Wall>? walls = null, IEnumerable<Prop>? props = null, IEnumerable<Place>? places = null) => new(
         "Meadow", new Flat(), (walls ?? Array.Empty<Wall>()).ToList(), Array.Empty<Door>(), (props ?? Array.Empty<Prop>()).ToList(), Array.Empty<Deck>(), Array.Empty<Climb>(),
