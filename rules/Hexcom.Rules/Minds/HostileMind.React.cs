@@ -12,6 +12,7 @@ public sealed partial class HostileMind
     {
         Wake(view);
         Listen(view);
+        _net.Who = offer.Reactor;
         var me = view.Own.First(s => s.Id == offer.Reactor);
         var head = _heads[me.Id];
         var (choice, why) = Flinch(view, me, head, offer);

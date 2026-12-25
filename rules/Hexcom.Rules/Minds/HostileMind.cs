@@ -57,6 +57,7 @@ public sealed partial class HostileMind : IMind
     {
         Wake(view);
         Listen(view);
+        _net.Who = me.Id;
         var head = _heads[me.Id];
         if (head.Round != view.Round) NewTurn(view, me, head);
 
@@ -134,11 +135,14 @@ public sealed partial class HostileMind : IMind
         {
             switch (e)
             {
+                case WordPassed { Topic: not Topic.Contacts } n:
+                    Spread(view, n);
+                    break;
                 case WordPassed w when w.Channel != Channel.Siren:
                     var known = view.ContactsOf(w.Caller).FirstOrDefault(c => c.Subject == w.About);
                     // What he passes on may be a round or two old already, and saying it again does not make it new.
                     _net.Told(view.Round, view.Round - (known?.RoundsOld ?? 0) - (known?.How == LearnedBy.Body ? 3 : 0), w.Caller, w.About, w.Place, known?.Blur ?? 3, known?.Certainty ?? 55,
-                        known is { How: LearnedBy.Sight or LearnedBy.BeingShot }, known?.Heading, w.Reached);
+                        known is { How: LearnedBy.Sight or LearnedBy.BeingShot }, known?.Heading, w.Reached, w.Channel == Channel.Radio);
                     break;
                 case NoiseHeard n when n.Noise is NoiseKind.Shot or NoiseKind.Blast:
                     var near = new List<int>();
@@ -157,8 +161,7 @@ public sealed partial class HostileMind : IMind
                         }
                     }
 
-                    if (near.Count > 0) _net.HeardFight(view.Round, n.Place, n.Blur, near);
-                    else _net.Rumour(view.Round, n.Place, 0.3 * 45);
+                    _net.HeardFight(view.Round, n.Place, n.Blur, near);
                     break;
                 case AlarmRaised:
                     _net.Everyone(view.Round, view.Own.Where(s => s.InPlay).Select(s => s.Id));
@@ -168,22 +171,29 @@ public sealed partial class HostileMind : IMind
                     break;
                 case Hurt h when _heads.ContainsKey(h.Soldier):
                     var hit = view.Own.First(s => s.Id == h.Soldier).Hex;
-                    if (Witnessed(view, hit)) _net.ShotOver(hit, view.Round, 34);
+                    _net.ShotOver(hit, view.Round, 34, Witnesses(view, hit));
                     break;
                 case ShotGlimpsed g:
-                    if (Witnessed(view, new Point(g.End.X, g.End.Z).Hex())) _net.ShotOver(new Point(g.End.X, g.End.Z).Hex(), view.Round, 12);
+                    var struck = new Point(g.End.X, g.End.Z).Hex();
+                    _net.ShotOver(struck, view.Round, 12, Witnesses(view, struck));
                     break;
                 case WentDown d:
                     if (_heads.TryGetValue(d.Soldier, out var fallen))
                     {
                         _net.Stir();
                         var place = view.Own.First(o => o.Id == d.Soldier).Hex;
-                        if (Noticed(view, place)) _net.Fell(place, view.Round);
+                        _net.Fell(d.Soldier, place, view.Round, Witnesses(view, place, 13));
                         // The ones who see their officer drop are as shaken as by the first shot.
                         if (fallen.Duty == Role.Officer)
                             foreach (var m in view.Own.Where(s => s.InPlay && _lay.Metres(s.Hex, view.Own.First(o => o.Id == d.Soldier).Hex) < 25)) _heads[m.Id].HadHisFright = false;
                     }
-                    else _net.Gone(d.Soldier);
+                    else
+                    {
+                        var saw = _net.PlaceOf(d.Soldier) is { } there ? Witnesses(view, there) : new HashSet<int>();
+                        if (d.By is { } by) saw.Add(by);
+                        _net.Gone(d.Soldier, saw);
+                    }
+
                     break;
             }
         }
@@ -191,15 +201,35 @@ public sealed partial class HostileMind : IMind
         _heardTo = upTo;
     }
 
-    /// <summary>
-    /// Whether the others know that somebody fell there: they saw it, or were close enough to hear him go down. What nobody saw or heard
-    /// they find out from the body.
-    /// </summary>
-    private bool Noticed(SideView view, Hex hex) => Witnessed(view, hex) || view.Own.Any(s => s.InPlay && _lay.Metres(s.Hex, hex) < 13);
+    /// <summary>What was said that is not about where somebody is.</summary>
+    private void Spread(SideView view, WordPassed word)
+    {
+        var knowers = word.Reached.Append(word.Caller).ToList();
+        var radio = word.Channel == Channel.Radio;
+        switch (word.Topic)
+        {
+            case Topic.CoreGone:
+                _net.CoreMissed(knowers, radio);
+                break;
+            case Topic.ManDown when view.Own.Where(s => s.Down).OrderBy(s => _lay.Metres(s.Hex, word.Place)).FirstOrDefault() is { } man:
+                _net.Fell(man.Id, word.Place, view.Round, knowers, radio);
+                break;
+            case Topic.Shooting:
+                _net.HeardFight(view.Round, _lay.Near(word.Place.Point(), 6) ?? word.Place, _heads.TryGetValue(word.Caller, out var h) && h.Heard is { } heard ? heard.Blur : 13, knowers, radio);
+                break;
+            case Topic.Orders:
+                _net.Ordered(word.Caller, word.Place, view.Round, word.Reached);
+                break;
+        }
+    }
 
-    /// <summary>Whether anybody still on his feet was where he could see something happen there.</summary>
-    private bool Witnessed(SideView view, Hex hex)
-        => view.Own.Any(s => s.InPlay && (s.Hex == hex || (_lay.Metres(s.Hex, hex) < 40 && _lay.Field.CanStand(hex) && _lay.Exposure(s.Hex, Stance.Standing, hex, Stance.Standing) > 0.2)));
+    /// <summary>
+    /// Those still on their feet who were where they could see something happen there, or near enough to hear a man go down. What nobody saw or
+    /// heard they find out from the body.
+    /// </summary>
+    private HashSet<int> Witnesses(SideView view, Hex hex, double earshot = 0)
+        => view.Own.Where(s => s.InPlay && (s.Hex == hex || _lay.Metres(s.Hex, hex) is var m && (m < earshot
+            || (m < 40 && _lay.Field.CanStand(hex) && _lay.Exposure(s.Hex, Stance.Standing, hex, Stance.Standing) > 0.2)))).Select(s => s.Id).ToHashSet();
 
     private void NewTurn(SideView view, Soldier me, Head head)
     {
@@ -213,8 +243,8 @@ public sealed partial class HostileMind : IMind
         Look(view, me, head);
         MissTheCore(view, me);
         // He has come upon one of theirs lying there, and tells himself what that means.
-        if (view.ContactsOf(me.Id).FirstOrDefault(c => c.How == LearnedBy.Body && c.RoundsOld <= 1) is { } body) _net.Fell(body.Place, view.Round);
-        _net.RollCall(view);
+        if (view.ContactsOf(me.Id).FirstOrDefault(c => c.How == LearnedBy.Body && c.RoundsOld <= 1) is { } body
+            && view.Own.Where(s => s.Down).OrderBy(s => _lay.Metres(s.Hex, body.Place)).FirstOrDefault() is { } man) _net.Fell(man.Id, body.Place, view.Round, new[] { me.Id });
         Relieve(view, me, head);
     }
 
@@ -229,6 +259,8 @@ public sealed partial class HostileMind : IMind
         var threats = contacts.Select(Threat.From).ToList();
         var errand = _net.For(view, me);
 
+        if (!contacts.Any(c => c.InView && c.Rung >= Rung.Alerted) || me.Ap >= 65)
+            if (News(view, me, head) is { } news) return news;
         if (head.Mood == Mood.Fighting) return Fight(view, me, head, contacts, threats, errand);
         if (errand is not null) return Run(view, me, head, contacts, threats, errand);
         if (head.Heard is { } h && view.Round - h.Round <= 2 && head.Mood is Mood.Routine or Mood.Guarding or Mood.Suspicious && head.Duty != Role.Officer) return FarOff(view, me, head, h.Place);
@@ -291,16 +323,15 @@ public sealed partial class HostileMind : IMind
            && c.Certainty <= d.Certainty + 6 && (_lay.Metres(c.Place, d.Place) < 5 || c.RoundsOld >= round - d.Round);
 
     /// <summary>
-    /// Whether the core is gone is only known to somebody who can see the stand it was on; he says so on the radio, and from then on they
-    /// are after whoever has it rather than guarding an empty room.
+    /// Whether the core is gone is only known to somebody who can see the stand it was on. The others go on guarding an empty room until he
+    /// has told them, and if he is stopped before that, until one of them looks for himself.
     /// </summary>
     private void MissTheCore(SideView view, Soldier me)
     {
-        if (_net.CoreGone || _net.Core is not { } core || view.Mission.Core == CoreState.InPlace) return;
+        if (_net.KnowsCoreGone(me.Id) || _net.Core is not { } core || view.Mission.Core == CoreState.InPlace) return;
         if (_lay.Metres(me.Hex, core) > 14 || _lay.Exposure(me.Hex, me.Stance, core, Stance.Standing) < 0.2) return;
         if (Bearing.Of(me.Hex, core) is { } b && Bearing.Apart(b, me.Facing) > 90) return;
-        _net.CoreGone = true;
-        _net.Stir();
+        _net.CoreMissed(new[] { me.Id }, onAir: false);
         Trace.Settle(view, $"{me.Name} sees that the core is gone");
     }
 
@@ -311,7 +342,7 @@ public sealed partial class HostileMind : IMind
         var from = me.Hex.Point();
         _net.Clear(Lay.Around(me.Hex, 15).Where(h => _lay.Field.CanStand(h) && _lay.HasCover(h)
             && (Bearing.Of(from, h.Point()) is not { } b || Bearing.Apart(b, me.Facing) <= 70)
-            && _lay.Exposure(me.Hex, me.Stance, h, Stance.Crouching) > 0.35), view.Round);
+            && _lay.Exposure(me.Hex, me.Stance, h, Stance.Crouching) > 0.35), view.Round, Mates(view, me).Where(m => _lay.Metres(m.Hex, me.Hex) < 12).Select(m => m.Id).Append(me.Id).ToList());
     }
 
     // ---- small tools ----
@@ -363,10 +394,41 @@ public sealed partial class HostileMind : IMind
     /// <summary>Tells the side about the one he is surest of, if that is news.</summary>
     private Act? CallIn(SideView view, Soldier me, Head head, Contact c)
     {
-        if (head.Called || !_net.Stale(c.Subject, c.Place, view.Round)) return null;
+        if (head.Called || !_net.Stale(c.Subject, c.Place, view.Round, me.Id)) return null;
         head.Called = true;
         var order = new CallOrder(Channel.Radio);
         if (!Can(view, order)) return null;
         return new Act(order, Activity.CallingIn, c.How == LearnedBy.Body ? $"calling it in: a man down {_marks.Of(c.Place)}" : $"calling it in: somebody {_marks.Of(c.Place)}");
+    }
+
+    /// <summary>
+    /// What he knows and the others may not, one thing at a time and once: the core, a man down, orders if they are his to give, and what
+    /// that shooting is if nobody has said. It costs him the points and the noise of a call, and if he cannot make it nobody hears.
+    /// </summary>
+    private Act? News(SideView view, Soldier me, Head head)
+    {
+        var round = view.Round;
+        Act? Say(Topic topic, Hex place, string words)
+        {
+            if (head.Spoke.TryGetValue(topic, out var last) && last.Round == round) return null;
+            foreach (var channel in new[] { Channel.Radio, Channel.Shout })
+            {
+                // Said once at the top of his voice is enough for those who could hear it.
+                if (channel == Channel.Shout && head.Spoke.TryGetValue(topic, out var before) && before.Place == place && round - before.Round < 4) continue;
+                var order = new CallOrder(channel, null, topic, place);
+                if (!Can(view, order)) continue;
+                head.Spoke[topic] = (round, place);
+                return Again(head, order, Activity.CallingIn, words);
+            }
+
+            return null;
+        }
+
+        if (_net.CoreUntold(me.Id) && _net.Core is { } core && Say(Topic.CoreGone, core, "calling it in: the core is gone") is { } gone) return gone;
+        if (_net.Untold(me.Id, round) is { } loss && Say(Topic.ManDown, loss.Hex, $"calling it in: {view.Own.First(s => s.Id == loss.Soldier).Name} is down {_marks.Of(loss.Hex)}") is { } down) return down;
+        if (_net.OrdersDue(me, round) is { } trouble && Say(Topic.Orders, trouble, $"giving orders: they are {_marks.Of(trouble)}") is { } orders) return orders;
+        if (head.Heard is { } h && head.HeardSince < round && round - h.Round <= 2 && head.KitLeft == 0 && _net.About(me.Id) is null)
+            return Say(Topic.Shooting, h.Place, $"asking on the radio what the shooting is {_marks.Of(h.Place)}");
+        return null;
     }
 }
