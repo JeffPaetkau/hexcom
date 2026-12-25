@@ -87,6 +87,9 @@ public sealed class Survey
     /// <summary>He goes as he stands: a crouching soldier creeps.</summary>
     public Gait Gait => Active?.Stance == Stance.Crouching ? Gait.Crouched : Gait.Walk;
 
+    /// <summary>Within this distance nobody misses.</summary>
+    public double Adjacent => _view.Rules.Shooting.Adjacent;
+
     /// <summary>What a metre over open ground costs him, walking or creeping.</summary>
     public double StrideOf(Soldier soldier, bool crouched)
         => soldier.Stats.Costs.Movement * _view.Rules.Moving.Metre * (crouched ? _view.Rules.Moving.Crouched : 1);

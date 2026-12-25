@@ -228,7 +228,7 @@ public partial class Marks : Node3D
         patch.Set("weight", weight);
         patch.Set("hatched", 1f);
         patch.Set("apex", centre);
-        patch.Set(Param.Tint, new Color(0.86f, 0.90f, 0.94f));
+        patch.Set(Param.Tint, SmokePale);
         patch.Set("heights", new Vector2(centre.Y - 1.3f, centre.Y + 1.3f));
         Cover(patch, shape.Area, centre.Y - 1.3f, centre.Y + 1.3f);
         patch.Show();
@@ -236,6 +236,7 @@ public partial class Marks : Node3D
 
     public void HideSmoke(string id) { if (_patches.TryGetValue(id, out var patch)) patch.Fade(); }
 
+    private static readonly Color SmokePale = new(0.86f, 0.90f, 0.94f);
     private readonly Dictionary<string, Projector> _patches = new();
 
     public void HideOverwatch(string id) { if (_cones.TryGetValue(id, out var cone)) cone.Fade(); }
@@ -331,8 +332,9 @@ public partial class Marks : Node3D
 
     /// <summary>
     /// Everywhere a grenade may come down: a small hexagon at each, the larger the likelier, and in amber where it would fall short.
+    /// <paramref name="harmless"/> is for smoke: pale like <see cref="ShowSmoke"/> and not red, for red means that it hurts.
     /// </summary>
-    public void ShowLandings(IReadOnlyList<(Vector3 At, float Chance, bool Short)>? places)
+    public void ShowLandings(IReadOnlyList<(Vector3 At, float Chance, bool Short)>? places, bool harmless = false)
     {
         if (places is null || places.Count == 0)
         {
@@ -347,7 +349,7 @@ public partial class Marks : Node3D
             var size = 0.2f + 0.3f * share;
             var points = new Vector3[7];
             for (var i = 0; i < 7; i++) points[i] = at + new Vector3(Mathf.Cos(i * Mathf.Pi / 3), 0.05f, Mathf.Sin(i * Mathf.Pi / 3)) * new Vector3(size, 1, size);
-            ribbon.Line(points, (falls ? new Color(1f, 0.6f, 0.05f) : new Color(1f, 0.22f, 0.06f)) with { A = 0.6f + 0.4f * share }, 0f, 0.5f);
+            ribbon.Line(points, (falls ? new Color(1f, 0.6f, 0.05f) : harmless ? SmokePale : new Color(1f, 0.22f, 0.06f)) with { A = 0.6f + 0.4f * share }, 0f, 0.5f);
         }
         _landings ??= Add(new Projector("mark_line", 7, new ArrayMesh()));
         _landings.Set("half_width", 0.06f);

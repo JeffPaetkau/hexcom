@@ -15,7 +15,7 @@ public class CombatTests
     public CombatTests(ITestOutputHelper output) => _out = output;
 
     /// <summary>Let everybody end his turn, holding every reaction, until it is somebody's turn again.</summary>
-    private static void Until(Battle battle, int soldier)
+    internal static void Until(Battle battle, int soldier)
     {
         do
         {
@@ -234,6 +234,9 @@ public class CombatTests
         battle.AnswerSuggested();
         Assert.Equal(2, battle.Log.OfType<ShotFired>().Select(s => s.Shooter).Distinct().Count());
         Assert.DoesNotContain(battle.Log.OfType<Reacted>(), r => r.Soldier == 3);
+
+        // The trap is sprung: nobody lies in it any more.
+        Assert.All(battle.Everyone, s => Assert.Equal(((HeldArc?)null, (HeldArc?)null), (s.Held, s.Watches)));
     }
 
     [Fact]
@@ -386,7 +389,7 @@ public class CombatTests
         var first = battle.Plan(new FireOrder(1, "Snap")).Shot!.Chance;
         battle.Commit(new FireOrder(1, "Snap"));
         while (battle.Window is { } window) battle.Answer(window.Open.First().Reactor, window.Open.First().Options.First(o => o.Action == ReactionAction.Hold));
-        Assert.Equal(first - 0.10, battle.Plan(new FireOrder(1, "Snap")).Shot!.Chance, 6);
+        Assert.Equal(first - 0.20, battle.Plan(new FireOrder(1, "Snap")).Shot!.Chance, 6);
 
         Until(battle, 0);
         Assert.Equal(first, battle.Plan(new FireOrder(1, "Snap")).Shot!.Chance, 6);
@@ -451,5 +454,36 @@ public class CombatTests
         Assert.Null(battle.Everyone[0].Watches);
         Assert.Null(battle.Commit(new EndTurnOrder()).Keeps);
         Assert.Null(battle.Everyone[0].Held);
+    }
+
+    [Fact]
+    public void An_ambush_not_sprung_is_kept_up_at_the_same_price_until_he_does_something_else()
+    {
+        var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, 0), 90), Rosters.Theirs(new(40, 40), 180) }, 1);
+        var first = battle.Commit(new ArmAmbushOrder(60, 120));
+        for (var round = 0; round < 2; round++)
+        {
+            Until(battle, 0);
+            var plan = battle.Commit(new EndTurnOrder());
+            Assert.Equal(new HeldArc(60, 120, Ambush: true), plan.Keeps);
+            Assert.Equal((first.Cost, first.BankAfter), (plan.Cost, plan.BankAfter));
+            Assert.Equal(plan.Keeps, battle.Everyone[0].Held);
+        }
+
+        Until(battle, 0);
+        battle.Commit(new StanceOrder(Stance.Crouching));
+        Assert.Null(battle.Commit(new EndTurnOrder()).Keeps);
+    }
+
+    [Theory]
+    [InlineData(GrenadeKind.Frag, 0.20)]
+    [InlineData(GrenadeKind.Smoke, 0)]
+    public void A_grenade_counts_as_a_shot_and_smoke_does_not(GrenadeKind kind, double worse)
+    {
+        var battle = Seen(15);
+        var before = battle.Plan(new FireOrder(1, "Snap")).Shot!.Chance;
+        Assert.True(battle.Commit(new ThrowOrder(battle.Field.Nearest(new(-14, 0))!.Value, kind)).Allowed);
+        battle.AnswerSuggested();
+        Assert.Equal(before - worse, battle.Plan(new FireOrder(1, "Snap")).Shot!.Chance, 6);
     }
 }

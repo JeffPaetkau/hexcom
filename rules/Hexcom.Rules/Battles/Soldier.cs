@@ -168,7 +168,7 @@ public sealed class Soldier
 
     public HeldArc? Held { get; internal set; }
 
-    /// <summary>The arc he was last on overwatch over, if he has done nothing else of his own accord since. Ending his turn takes it up again.</summary>
+    /// <summary>The arc he last held, on overwatch or in ambush, if he has done nothing else of his own accord since and the trap was not sprung. Ending his turn takes it up again.</summary>
     public HeldArc? Watches { get; internal set; }
 
     public bool CarriesCore { get; internal set; }

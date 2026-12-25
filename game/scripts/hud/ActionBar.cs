@@ -84,6 +84,8 @@ public partial class ActionBar : HudPart
         if (action.Cost is { } cost)
             this.WordsRight(cell.Position + new Vector2(Cell - 7, 5), $"{cost}", Strong, 14, refused ? Faint.Fade(0.6f) : selected ? Cyan : Ink);
         if (action.Badge is { } badge) this.WordsRight(cell.Position + new Vector2(Cell - 7, 30), "×" + badge, Strong, 13, colour);
+        // Seen without pointing at it: what is dangerous must not wait to be asked.
+        if (action.Danger is not null && !refused) this.Icon("warning", cell.Position + new Vector2(13, 31), 14, Amber);
         // A chance is always at somebody: without a target marked on the map it would say nothing.
         if (action.Chance is { } chance && !refused && State.Target is not null)
         {
@@ -98,20 +100,32 @@ public partial class ActionBar : HudPart
     {
         var name = action.Cost is { } cost ? $"{action.Name} · {cost} AP" : action.Name;
         var rest = action.Refusal ?? action.Detail ?? "";
+        var danger = action.Refusal is null ? action.Danger : null;
         var w1 = HudStyle.Width(name, Strong, 18);
+        var wd = danger is null ? 0 : 34 + HudStyle.Width(danger, Strong, 16);
         var w2 = rest.Length > 0 ? 12 + HudStyle.Width(rest, Body, 16) : 0;
-        var at = new Vector2(Mathf.Round((width - w1 - w2) / 2f), 6);
+        // Beside a danger the detail is the lesser thing, and goes when there is no room for both.
+        if (danger is not null && w1 + wd + w2 > 760) w2 = 0;
+        var at = new Vector2(Mathf.Round((width - w1 - wd - w2) / 2f), 6);
         // A shade behind the words that fades out at both ends, so that they read over anything without a box.
-        this.Shade(new Rect2(at.X - 80, -8, w1 + w2 + 160, Head + 12), 0.8f);
+        this.Shade(new Rect2(at.X - 80, -8, w1 + wd + w2 + 160, Head + 12), 0.8f);
         this.Words(at, name, Strong, 18, action.Refusal is null ? Ink : Soft);
-        if (w2 > 0) this.Words(at + new Vector2(w1 + 12, 1), rest, Body, 16, action.Refusal is null ? Soft : Amber);
+        if (danger is not null)
+        {
+            this.Icon("warning", at + new Vector2(w1 + 21, 10), 16, Amber);
+            this.Words(at + new Vector2(w1 + 34, 1), danger, Strong, 16, Amber);
+        }
+        if (w2 > 0) this.Words(at + new Vector2(w1 + wd + 12, 1), rest, Body, 16, action.Refusal is null ? Soft : Amber);
     }
 }
 
 /// <summary>Bottom right: the end of the turn, on its own key and away from everything else.</summary>
 public partial class EndTurnButton : HudPart
 {
-    private const float W = 206f, H = 62f;
+    private const float Plain = 206f, H = 62f, Band = 24f;
+
+    /// <summary>It grows upwards for a danger, so that the words to press stay where they were; what stands above it asks how tall it is.</summary>
+    internal static float TallOf(HudState s) => H + (s.EndTurnDanger is null ? 0 : Band);
 
     public EndTurnButton() => Slide = new Vector2(20, 0);
 
@@ -119,8 +133,10 @@ public partial class EndTurnButton : HudPart
 
     public override void Arrange(Vector2 screen)
     {
-        Home = new Rect2(screen.X - 20 - W, screen.Y - 20 - H, W, H);
-        Glass.Place(new Rect2(0, 0, W, H));
+        var wide = State.EndTurnDanger is { } danger ? Mathf.Clamp(HudStyle.Width(danger, Strong, 15) + 50, Plain, 300) : Plain;
+        var tall = TallOf(State);
+        Home = new Rect2(screen.X - 20 - wide, screen.Y - 20 - tall, wide, tall);
+        Glass.Place(new Rect2(0, 0, wide, tall));
         Glass.Cut = new Vector4(12, 0, 12, 0);
         Glass.Edge = Hot is null ? new Color(0.6f, 0.85f, 0.95f, 0.3f) : Cyan.Fade(0.9f);
         Glass.Tint = Hot is null ? new Color(0.02f, 0.045f, 0.06f, 0.8f) : new Color(0.03f, 0.13f, 0.17f, 0.88f);
@@ -129,14 +145,23 @@ public partial class EndTurnButton : HudPart
     protected override void Paint()
     {
         Strength = State.Phase == HudPhase.Busy ? 0.45f : 1f;
+        var (w, top) = (Home.Size.X, 0f);
+        if (State.EndTurnDanger is { } danger)
+        {
+            this.Fill(Cut(new Rect2(0, 0, w, Band), 12, 0, 0, 0), Amber.Fade(0.2f));
+            DrawRect(new Rect2(0, Band - 1, w, 1), Amber.Fade(0.6f));
+            this.Icon("warning", new Vector2(24, Band / 2f), 15, Amber);
+            this.Words(new Vector2(36, 4), Fit(danger, Strong, 15, w - 46), Strong, 15, Amber);
+            top = Band;
+        }
         var spent = State.Soldier is { } s && s.Ap < s.ApPerStride;
-        this.Words(new Vector2(18, State.EndTurnBanks is null ? 22 : 12), "END TURN", Title, 19, spent || Hot is not null ? Cyan : Ink);
-        this.Key(new Vector2(W - 18 - KeyWidth("BKSP", 20), 12), "BKSP", Soft, 20);
+        this.Words(new Vector2(18, top + (State.EndTurnBanks is null ? 22 : 12)), "END TURN", Title, 19, spent || Hot is not null ? Cyan : Ink);
+        this.Key(new Vector2(w - 18 - KeyWidth("BKSP", 20), top + 12), "BKSP", Soft, 20);
         if (State.EndTurnBanks is { } bank)
         {
-            this.Icon("bank", new Vector2(25, 45), 14, bank > 0 ? Soft : Faint);
-            this.Words(new Vector2(37, 37), State.EndTurnKeeps ? $"overwatch goes on, banks {bank}" : bank > 0 ? $"banks {bank} AP for reactions" : "nothing left to bank", Body, 14, bank > 0 ? Soft : Faint);
+            this.Icon("bank", new Vector2(25, top + 45), 14, bank > 0 ? Soft : Faint);
+            this.Words(new Vector2(37, top + 37), (State.EndTurnKeepsWhat ?? (State.EndTurnKeeps ? "overwatch" : null)) is { } what ? $"{what} goes on, banks {bank}" : bank > 0 ? $"banks {bank} AP for reactions" : "nothing left to bank", Body, 14, bank > 0 ? Soft : Faint);
         }
-        Zone(new Rect2(0, 0, W, H), "end", () => Hud.RaiseEndTurn());
+        Zone(new Rect2(Vector2.Zero, Home.Size), "end", () => Hud.RaiseEndTurn());
     }
 }

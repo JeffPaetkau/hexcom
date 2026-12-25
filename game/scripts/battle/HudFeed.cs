@@ -94,9 +94,10 @@ public sealed class HudFeed
             Soldier = own is null ? null : SoldierOf(own, sights),
             Preview = plan is { Allowed: true, Cost: > 0 } ? new ApPreview(plan.Cost, plan.BankAfter) : null,
             Order = Slots(),
-            Actions = open ? _intent.Actions : Array.Empty<ActionView>(),
+            Actions = open ? _intent.Actions.Select(Warned).ToList() : Array.Empty<ActionView>(),
             Selected = _intent.Selected,
             EndTurnBanks = me is null ? null : _survey.Plan(new EndTurnOrder()).BankAfter, EndTurnKeeps = me is not null && _survey.Plan(new EndTurnOrder()).Keeps is not null,
+            EndTurnKeepsWhat = me is null ? null : _survey.Plan(new EndTurnOrder()).Keeps is { } kept ? kept.Ambush ? "ambush" : "overwatch" : null,
             Blast = open && _intent is { Mode: Mode.Grenade, Selected: not "smoke" } ? Throwing() : null,
             Smoke = open && _intent is { Mode: Mode.Grenade, Selected: "smoke" } ? Smoking() : null,
             Target = open ? Aiming() : null,
@@ -254,10 +255,12 @@ public sealed class HudFeed
         var reasons = new List<ChanceReason>();
         if (shot is not null)
         {
-            reasons.Add(new ChanceReason($"Range {shot.Range:0} m{(shot.Range > me.Weapon.Optimal ? ", far for this weapon" : "")}"));
+            if (shot.Range <= _survey.Adjacent) reasons.Add(new ChanceReason("Close enough to touch"));
+            else reasons.Add(new ChanceReason($"Range {shot.Range:0} m{(shot.Range > me.Weapon.Optimal ? ", far for this weapon" : "")}"));
             reasons.Add(new ChanceReason(shot.Exposure >= 0.95 ? "In the open" : $"{shot.Exposure * 100:0}% of him exposed"));
             if (contact.Stance == Stance.Crouching) reasons.Add(new ChanceReason("Crouching"));
             if (mode.Rounds == 1) reasons.Add(new ChanceReason(mode.Aim > 1.1 ? "Aimed, steadier" : mode.Aim < 0.9 ? "Snap, wilder" : "Unhurried"));
+            if (_stage.FiredThisTurn(me.Id)) reasons.Add(new ChanceReason("Not his first shot this turn"));
             if (shot.BreaksGlass) reasons.Add(new ChanceReason("Through glass"));
         }
         if (plan.Warning is { } warning) reasons.Add(new ChanceReason(char.ToUpperInvariant(warning[0]) + warning[1..]));
@@ -279,6 +282,7 @@ public sealed class HudFeed
             DamageMin = (int)Math.Round(w.Damage * (1 - w.Spread)), DamageMax = (int)Math.Round(w.Damage * (1 + w.Spread)),
             HitsToDrop = Hits(w.Damage * (1 + w.Spread), id), HitsToDropAtWorst = Hits(w.Damage * (1 - w.Spread), id),
             Hp = _stage.LeftOf(id), HpMax = _stage.LeftOf(id) is null ? null : Ordinary,
+            WhyNot = shot is { StoppedBy: Stopper.EnergyFence } ? "The energy fence stops it" : null,
             GivesAway = gives, Refusal = plan.Refusal, Index = targets.ToList().IndexOf(id) + 1, Count = targets.Count,
         };
     }
@@ -306,10 +310,13 @@ public sealed class HudFeed
         {
             Cost = plan.Cost, Refusal = plan.Refusal, Warning = plan.Warning, FallsShort = (float)blast.Landings.Where(l => l.FallsShort).Sum(l => l.Chance),
             Caught = blast.Victims.Select(v => new BlastCatch(_stage.NameOf(v.Soldier),
-                _stage.IsOurs(v.Soldier), v.Least, v.Most, (float)v.Chance, (float)v.DownChance, !_stage.IsOurs(v.Soldier) && _stage.Best(v.Soldier) is null or { InView: false })).ToList(),
+                _stage.IsOurs(v.Soldier), v.Least, v.Most, (float)v.Chance, (float)v.DownChance, !_stage.IsOurs(v.Soldier) && _stage.Best(v.Soldier) is null or { InView: false }) { SeenAgo = Ago(v.Soldier) }).ToList(),
             GivesAway = Warned(plan) is { } warned ? new[] { warned } : Array.Empty<GivesAway>(),
         };
     }
+
+    /// <summary>How long ago he was last known to be where he is drawn; null when he is there to be seen.</summary>
+    private int? Ago(int id) => _stage.Best(id) is { InView: false } c ? c.RoundsOld : null;
 
     /// <summary>Whom smoke at the cursor would hide from whom, as far as the squad knows where they are.</summary>
     private SmokeView? Smoking()
@@ -321,7 +328,7 @@ public sealed class HudFeed
         {
             Cost = plan.Cost, Refusal = plan.Refusal, ThinsRound = smoke.ThinsRound, GoneRound = smoke.GoneRound, FallsShort = (float)smoke.Landings.Where(l => l.FallsShort).Sum(l => l.Chance),
             Cuts = smoke.Cuts.Select(c => new SmokeCut(_stage.NameOf(c.Own), _stage.NameOf(c.Enemy),
-                (float)c.Before, (float)c.After, c.Hidden, _stage.Best(c.Enemy) is null or { InView: false })).ToList(),
+                (float)c.Before, (float)c.After, c.Hidden, _stage.Best(c.Enemy) is null or { InView: false }) { SeenAgo = Ago(c.Enemy) }).ToList(),
             GivesAway = Warned(plan) is { } warned ? new[] { warned } : Array.Empty<GivesAway>(),
         };
     }
@@ -344,9 +351,44 @@ public sealed class HudFeed
             KnownEnemies = lines.Count, CoveredFrom = covered,
             Cover = lines.Count == 0 || worst >= 0.85 ? CoverGrade.None : worst >= 0.35 ? CoverGrade.Low : CoverGrade.High,
             SeenBy = watchers.Count, Watchers = watchers.Select(Id).ToList(), Risks = here || move is not { Allowed: true } ? Array.Empty<string>() : Risks(me, move, watchers), Perhaps = here || move is not { Allowed: true } ? Array.Empty<PerhapsSeen>() : Perhaps(move, watchers),
+            Shot = here || move is not { Allowed: true, Move: { } } ? null : From(move.Move.Shots),
             Note = here ? null : move?.Refusal ?? move?.Warning ?? (move is null ? "Too far this turn" : null),
         };
     }
+
+    /// <summary>The best shot he would have from there, or why there is none though he would see somebody.</summary>
+    private ShotFrom? From(IReadOnlyList<ShotAfter> shots)
+    {
+        if (shots.Count == 0) return null;
+        var best = shots[0];
+        var who = _stage.Called(best.Enemy);
+        if (best.StoppedBy == Stopper.EnergyFence) return new ShotFrom(0, who, $"No shot at {who}: the energy fence stops it");
+        if (best.Refusal is { } no) return new ShotFrom(0, who, $"No shot at {who}: {char.ToLowerInvariant(no[0])}{no[1..]}");
+        if (!best.Affordable) return new ShotFrom(0, who, $"A line to {who}, but no points left to shoot");
+        if (best.Chance < 0.005) return null;
+        var notes = new List<string>();
+        if (best.StoppedBy == Stopper.Glass) notes.Add("glass first");
+        if (best.RoundsOld > 0) notes.Add(best.RoundsOld == 1 ? "seen a round ago" : $"seen {best.RoundsOld} rounds ago");
+        notes.Add(best.Mode.Name.ToLowerInvariant());
+        return new ShotFrom((float)best.Chance, who, string.Join(", ", notes));
+    }
+
+    /// <summary>Who has him in his sights while he does it or once it is done, the likeliest first. Said only of those who could hit him.</summary>
+    private string? InSights(OrderPlan plan, bool move = false)
+    {
+        var those = plan.Threats.Where(t => Math.Max(t.Chance, t.OnTheWay) >= 0.05).ToList();
+        if (those.Count == 0) return null;
+        var first = those[0];
+        var odds = $"{those.Max(t => Math.Max(t.Chance, t.OnTheWay)) * 100:0}%";
+        var who = Playback.Capital(_stage.Called(first.Enemy)) + (those.Count > 1 ? $" and {those.Count - 1} more" : "");
+        var seen = those.Any(t => t.InView);
+        // On a move this stands beside "in sight of": that is who looks that way, this is who knows of him already and could hit him.
+        if (move) return $"{who} {(seen ? "can" : "might")} hit him {(first.Chance >= 0.05 ? "there" : "on the way")}, {odds}";
+        return $"{who} {(those.Count > 1 ? seen ? "have" : "may have" : seen ? "has" : "may have")} him in {(those.Count > 1 ? "their" : "his")} sights, {odds}";
+    }
+
+    private ActionView Warned(ActionView action)
+        => action.Refusal is null && _intent.OrderOf(action.Id) is { } order && _survey.Plan(order) is { Allowed: true } plan && InSights(plan) is { } danger ? action with { Danger = danger } : action;
 
     private static bool Certain(Witness w) => !w.IfLooking && !w.FromMemory;
 
@@ -361,8 +403,9 @@ public sealed class HudFeed
     {
         var risks = new List<string>();
         var all = move.Witnesses.Where(w => w.Sees && Certain(w) && !atTheEnd.Contains(w.Enemy)).Select(w => w.Enemy).ToList();
+        if (InSights(move, true) is { } danger) risks.Add(danger);
         if (all.Count > 0) risks.Add(all.Count == 1 ? $"{Playback.Capital(_stage.Called(all[0]))} would notice on the way" : $"{all.Count} would notice on the way");
-        if (Survey.Band(me, move.BankAfter) == ReachBand.Spent) risks.Add("Too little left to react");
+        if (Survey.Band(me, move.BankAfter) == ReachBand.Spent && risks.Count < 2) risks.Add("Too little left to react");
         return risks;
     }
 
@@ -395,6 +438,9 @@ public sealed class HudFeed
                 Label = kind switch { MarkerKind.LastSeen => _stage.NameOf(c.Subject), MarkerKind.Sound => "Heard", _ => "Movement" },
             });
         }
+        if (_stage.Mission is { ReliefHere: false, ReliefRound: not null, ReliefBy.At: var by } && by.ToVector() is var road)
+            list.Add(new MarkerView { Id = "relief", Kind = MarkerKind.Relief, At = new Vector3(road.X, (float)_field.GroundAt(road.X, road.Y), road.Y), Label = "Relief" });
+
         // Nobody has him in mind any more, but he kept a post there and nobody has seen it empty.
         foreach (var c in _stage.Remembered.Where(c => _stage.Best(c.Subject) is null or { Rung: Rung.Unaware }))
             list.Add(new MarkerView { Id = $"post-{c.Subject}", Kind = MarkerKind.LastSeen, At = At(c.Place), Age = c.RoundsOld, Freshness = 0.15f, Label = c.Mind.Role is not null ? $"{_stage.NameOf(c.Subject)}?" : "Somebody?" });
@@ -450,6 +496,7 @@ public sealed class HudFeed
             },
             Next = Exit(m),
             AlarmRaised = m.AlarmRaised,
+            ReliefFrom = m.ReliefHere || m.ReliefRound is null || m.ReliefBy is null ? null : Playback.By(m.ReliefBy.Name)[2..],
             ReliefIn = m.ReliefHere ? 0 : m.ReliefRound is { } r ? Math.Max(0, r - _stage.Round) : null,
         };
     }
@@ -691,7 +738,7 @@ public sealed class HudFeed
         {
             if (plan is { Allowed: true, Smoke: { Cloud: { } cloud } smoke })
             {
-                _marks.ShowLandings(smoke.Landings.Select(l => (At(l.At), (float)l.Chance, l.FallsShort)).ToList());
+                _marks.ShowLandings(smoke.Landings.Select(l => (At(l.At), (float)l.Chance, l.FallsShort)).ToList(), harmless: true);
                 _marks.ShowSmoke("aim", cloud.Centre.ToVector(), (float)cloud.Radius, (x, z) => cloud.Over(new Rules.Sites.Point(x, z)));
             }
             else _marks.HideSmoke("aim");

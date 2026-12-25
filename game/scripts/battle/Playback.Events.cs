@@ -222,8 +222,8 @@ public sealed partial class Playback
                 Ear?.Start("siren", Loop.AlarmSiren);
                 if (_site.Site.Places.FirstOrDefault(p => p.Id == a.PanelId) is { } panel)
                     Ear?.PlayAt(Cue.AlarmPanel, new Vector3((float)panel.At.X, _site.GroundAt((float)panel.At.X, (float)panel.At.Z) + 1.2f, (float)panel.At.Z));
-                _hud.Announce(new Banner("ALARM RAISED", $"Relief team in round {a.ReliefRound}", BannerKind.Grave));
-                _hud.AddLog(new LogLine($"The alarm is up. Relief is due in round {a.ReliefRound}.", LogKind.Warning));
+                _hud.Announce(new Banner("ALARM RAISED", $"Relief team in round {a.ReliefRound}{By(a.From)}", BannerKind.Grave));
+                _hud.AddLog(new LogLine($"The alarm is up. Relief is due in round {a.ReliefRound}{By(a.From)}.", LogKind.Warning));
                 Hold(0.8);
                 break;
 
@@ -232,7 +232,7 @@ public sealed partial class Playback
                 foreach (var id in new[] { "generator-a", "generator-b", "fence", "siren" }) Ear?.Stop(id, 0.6f);
                 _hud.Announce(new Banner("POWER CUT", "The energy fence is down and the lamps are out"));
                 _hud.AddLog(new LogLine("The power is out.", LogKind.Ours));
-                if (cut.ReliefRound is { } comes) _hud.AddLog(new LogLine($"Somebody will come to see to it: relief in round {comes}.", LogKind.Warning));
+                if (cut.ReliefRound is { } comes) _hud.AddLog(new LogLine($"Somebody will come to see to it: relief in round {comes}{By(cut.From)}.", LogKind.Warning));
                 Hold(0.8);
                 break;
 
@@ -242,8 +242,8 @@ public sealed partial class Playback
                 _hud.Announce(new Banner("ALARM CUT"));
                 break;
 
-            case ReliefArrived:
-                _hud.Announce(new Banner("RELIEF TEAM", "More of them, from the road", BannerKind.Grave));
+            case ReliefArrived here:
+                _hud.Announce(new Banner("RELIEF TEAM", $"More of them{By(here.From)}", BannerKind.Grave));
                 _hud.AddLog(new LogLine("The relief team is here.", LogKind.Warning));
                 Hold(0.8);
                 break;
@@ -501,6 +501,9 @@ public sealed partial class Playback
         if (ours) _hud.Announce(new Banner("SOLDIER DOWN", NameOf(d.Soldier), BannerKind.Grave));
         Hold(0.8);
     }
+
+    /// <summary>"The south road" at the end of a sentence.</summary>
+    internal static string By(string? road) => string.IsNullOrEmpty(road) ? "" : $", by {char.ToLowerInvariant(road[0])}{road[1..]}";
 
     private void Smoke(Rules.Grounds.Cloud cloud, bool grown)
         => _effects.SetSmoke($"{cloud.Id}", cloud.Centre.ToVector(), (float)cloud.Radius, (float)cloud.Height, (x, z) => cloud.Over(new Rules.Sites.Point(x, z)), cloud.Density < 1, grown);

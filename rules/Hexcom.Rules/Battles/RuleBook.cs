@@ -285,13 +285,16 @@ public sealed record ShootingRules
     /// <summary>Added up close, falling to nothing at the weapon's best distance.</summary>
     public double CloseBonus { get; init; } = 0.2;
 
+    /// <summary>How many shots from its end a move's forecast names.</summary>
+    public int ShotsForecast { get; init; } = 3;
+
     public double CrouchedShooter { get; init; } = 1.05;
 
     /// <summary>Off the chance of each round of a burst after the first, and again for each after that: the muzzle climbs.</summary>
     public double PerFurtherRound { get; init; } = 0.12;
 
-    /// <summary>Off the chance of a man's every shot after his first in the same turn, whoever's turn it is.</summary>
-    public double PerFurtherShot { get; init; } = 0.10;
+    /// <summary>Off the chance of a man's every shot after his first in the same turn, whoever's turn it is. A grenade that hurts counts as a shot.</summary>
+    public double PerFurtherShot { get; init; } = 0.20;
 
     /// <summary>Against somebody on the move.</summary>
     public double Moving { get; init; } = 0.85;
@@ -362,6 +365,16 @@ public sealed record GrenadeRules
     public double Scatter { get; init; } = 0.06;
 
     public double Peak { get; init; } = 3;
+
+    /// <summary>
+    /// What a forecast makes of somebody nobody has in view: the likelihood that he is still about there, and its share left after each round. A
+    /// man at his post, not known to be roused, is likelier to be there than one who walks about or is in a fight.
+    /// </summary>
+    public double Unseen { get; init; } = 0.8;
+
+    public double EachRound { get; init; } = 0.6;
+    public double PostUnseen { get; init; } = 0.95;
+    public double PostEachRound { get; init; } = 0.9;
 }
 
 /// <summary>A smoke grenade is thrown like the other kind and at the same price.</summary>
