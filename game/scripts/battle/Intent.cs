@@ -218,14 +218,15 @@ public sealed partial class Intent : Node
     {
         if (!Open || Me is not { } me) return;
         if (Actions.FirstOrDefault(a => a.Id == id) is not { } action) return;
-        if (action.Refusal is { } refusal)
+        // A shot that cannot be taken still opens the panel, which says why, so long as there is somebody to aim at.
+        var kind = id.Split(':')[0];
+        if (action.Refusal is { } refusal && (kind != "fire" || Targets().Count == 0))
         {
             Refuse(refusal);
             return;
         }
 
         Sound.Instance?.Play(Cue.Select);
-        var kind = id.Split(':')[0];
         if (kind == "fire")
         {
             // Choosing the mode already chosen backs out of it.

@@ -151,6 +151,7 @@ public partial class RaidScene : Node3D
             HomePoint = Home,
             Bounds = new Rect2(-58, -49, 120, 98),
             ControlsEnabled = !_asked.Unattended || _asked.HandTest,
+            HoldsPointer = !_asked.Unattended,
         };
         AddChild(_camera);
         _eye = new CameraWork(_camera);

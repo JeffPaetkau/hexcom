@@ -111,6 +111,13 @@ public sealed partial class HandTest : Node
 
             // Overwatch: by the bar, out of it, in again and set.
             await Ours();
+            for (var i = 0; i < 4 && _intent.Actions.First(a => a.Id == "overwatch").Refusal is { } no; i++)
+            {
+                GD.Print($"hand: no overwatch: {no}");
+                await Frames(25);
+                await Press(Key.Backspace);
+                await Ours();
+            }
             me = _referee.View.Active!;
             var watch = _intent.Actions.ToList().FindIndex(a => a.Id == "overwatch");
             await Press(Key.Key1 + watch);
@@ -198,6 +205,7 @@ public sealed partial class HandTest : Node
     {
         GetViewport().PushInput(new InputEventMouseMotion { Position = to, GlobalPosition = to, Relative = to - _at });
         _at = to;
+        _hud.PointAt(to);
         await Frames(3);
     }
 

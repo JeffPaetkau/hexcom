@@ -94,6 +94,9 @@ public partial class TacticalCamera : Node3D
     private float Most => SubjectHeight is null ? Furthest : FurthestFromSubject;
     private float Lowest => SubjectHeight is null ? LowestPitchDegrees : LowestPitchOnSubject;
 
+    /// <summary>Whether an orbit takes the pointer and puts it back after. Off for a test with made-up events: the real pointer is somebody's.</summary>
+    public bool HoldsPointer { get; set; } = true;
+
     /// <summary>Whether resting the cursor against the screen's edge pans.</summary>
     public bool EdgePanning { get; set; } = true;
 
@@ -355,11 +358,12 @@ public partial class TacticalCamera : Node3D
                     _orbiting = true;
                     _orbitReturn = button.Position;
                     _pivot = GroundUnder(button.Position) ?? _focus;
-                    Input.MouseMode = Input.MouseModeEnum.Captured;
+                    if (HoldsPointer) Input.MouseMode = Input.MouseModeEnum.Captured;
                 }
                 else if (_orbiting)
                 {
                     _orbiting = false;
+                    if (!HoldsPointer) break;
                     Input.MouseMode = Input.MouseModeEnum.Visible;
                     Input.WarpMouse(_orbitReturn);
                 }
