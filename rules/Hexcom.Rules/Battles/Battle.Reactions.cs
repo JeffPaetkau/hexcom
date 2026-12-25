@@ -101,7 +101,7 @@ public sealed partial class Battle
             // Round a corner and into somebody. He stops short, gets back what he did not spend, and they both know it.
             run.Stopped = true;
             s.Ap += run.Steps[^1].Tick - from.Tick;
-            Clock = began;
+            Clock = Math.Max(Clock, began);
             StepAside(s);
             if (someone.Side != s.Side)
             {
@@ -121,8 +121,8 @@ public sealed partial class Battle
                 // He had thought it stood open. He finds it shut, and thinks again.
                 run.Stopped = true;
                 s.Ap += run.Steps[^1].Tick - from.Tick;
-                Clock = began;
-                if (_mistaken[(int)s.Side].Contains(shut)) Learn(s, shut, began, asItHappened: false, forced: false);
+                Clock = Math.Max(Clock, began);
+                if (_mistaken[(int)s.Side].Contains(shut)) Learn(s, shut, Clock, asItHappened: false, forced: false);
                 StepAside(s);
                 return false;
             }

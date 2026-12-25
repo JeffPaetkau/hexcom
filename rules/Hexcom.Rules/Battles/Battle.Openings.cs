@@ -71,9 +71,10 @@ public sealed partial class Battle
         if (_mistaken[(int)observer.Side].Count == 0) return;
         if (FieldOf(observer.Side).Exposure(observer.Hex, observer.Stance, subject.Hex, subject.Stance) >= Rules.Noticing.LeastExposure) return;
 
-        Spot eye = Body.Eye(Field.Stand(observer.Hex), observer.Stance), chest = Body.Chest(Field.Stand(subject.Hex), subject.Stance);
+        var eye = Body.Eye(Field.Stand(observer.Hex), observer.Stance);
+        var lines = Field.SeenParts(eye, Field.Stand(subject.Hex), subject.Stance).ToList();
         foreach (var id in _mistaken[(int)observer.Side].OrderBy(i => i, System.StringComparer.Ordinal).ToList())
-            if (Field.Through(id, eye, chest)) Learn(observer, id, Clock, asItHappened: false, forced: false);
+            if (lines.Any(part => Field.Through(id, eye, part))) Learn(observer, id, Clock, asItHappened: false, forced: false);
     }
 
     private void Learn(Soldier observer, string id, int at, bool asItHappened, bool forced)

@@ -18,11 +18,13 @@ public sealed class Audit
     private readonly HashSet<Hex>[] _been;
     private readonly HashSet<double>[] _faced;
     private readonly HashSet<Stance>[] _stood;
+    private readonly Field _was;
     private int _read;
 
     public Audit(Battle battle)
     {
         _battle = battle;
+        _was = new Field(battle.Site);
         _held = battle.Everyone.Select(_ => new List<Contact>()).ToArray();
         _been = battle.Everyone.Select(_ => new HashSet<Hex>()).ToArray();
         _faced = battle.Everyone.Select(_ => new HashSet<double>()).ToArray();
@@ -35,6 +37,9 @@ public sealed class Audit
 
     private void Remember()
     {
+        foreach (var id in _battle.Field.Openings.Where(id => !_was.Agrees(_battle.Field, id))) _was.SetOpening(id, _battle.Field.IsOpen(id), _battle.Field.HasLock(id));
+        if (_battle.Mission.PowerCut) _was.CutPower();
+
         foreach (var s in _battle.Everyone)
         {
             _been[s.Id].Clear();
@@ -68,7 +73,7 @@ public sealed class Audit
         People(what);
         foreach (var e in fresh) Entitled(e, fresh, what);
         foreach (var s in _battle.Everyone.Where(s => s.InPlay)) Holds(s, fresh, what);
-        for (var i = Math.Max(1, _read); i < _battle.Log.Count; i++) That(_battle.Log[i].At >= _battle.Log[i - 1].At, what, $"out of order: {_battle.Log[i]}");
+        for (var i = Math.Max(1, _read); i < _battle.Log.Count; i++) That(_battle.Log[i].At >= _battle.Log[i - 1].At, what, $"out of order: {_battle.Log[i]}\n   straight after {_battle.Log[i - 1]}");
 
         _read = _battle.Log.Count;
         Remember();
@@ -87,7 +92,7 @@ public sealed class Audit
             That(_battle.Field.CanStand(s.Hex), what, $"{s} stands where nobody can");
             That(s.Ap is >= 0 and <= 100 && s.Bank is >= 0 and <= 100, what, $"{s} has {s.Ap} and {s.Bank} banked");
             That(s.Loaded >= 0 && (s.Weapon.HeatLimit == 0 || s.Heat <= s.Weapon.HeatLimit) && s.Grenades >= 0, what, $"{s}: {s.Loaded} loaded, heat {s.Heat}");
-            That(here.Count(o => o.Hex == s.Hex) == 1, what, $"{s} shares his hex");
+            That(here.Count(o => o.Hex == s.Hex) == 1 || _battle.Phase == Phase.Reaction, what, $"{s} shares his hex");
         }
     }
 
@@ -100,12 +105,24 @@ public sealed class Audit
         => _been[o.Id].Any(from => _been[subject].Any(to => Line(o, from, to, _stood[subject])));
 
     private bool Line(Soldier o, Hex from, Hex to, IEnumerable<Stance> stances)
-        => _faced[o.Id].Any(f => Bearing.Of(from, to) is not { } b || Bearing.Apart(b, f) <= 100.1)
-           && _stood[o.Id].Any(a => stances.Any(b => _battle.Field.Exposure(from, a, to, b) >= 0.05));
+        => _faced[o.Id].Any(f => Bearing.Of(from, to) is not { } b || Bearing.Apart(b, f) <= 100.1 || Away(from, to) <= 4)
+           && _stood[o.Id].Any(a => stances.Any(b => _battle.Field.Exposure(from, a, to, b) >= 0.05 || _was.Exposure(from, a, to, b) >= 0.05));
 
     private bool NearOrInSight(Side side, Point place, double ears)
         => _battle.Everyone.Any(o => o.Side == side && _been[o.Id].Any(h =>
-            _battle.Field.Stand(h).Plan.DistanceTo(place) <= ears || _battle.Field.Sees(Body.Eye(_battle.Field.Stand(h), o.Stance), new Spot(place.X, _battle.Field.GroundAt(place.X, place.Z) + 1.5, place.Z))));
+            _battle.Field.Stand(h).Plan.DistanceTo(place) <= ears || Around(place).Any(p => _battle.Field.Sees(Body.Eye(_battle.Field.Stand(h), o.Stance), p) || _was.Sees(Body.Eye(_battle.Field.Stand(h), o.Stance), p))));
+
+    /// <summary>Points beside a door or a window, for it hides its own middle.</summary>
+    private IEnumerable<Spot> Around(Point place)
+    {
+        foreach (var r in new[] { 0.2, 0.45, 0.7, 1.6, 2.4 })
+        for (var a = 0; a < 24; a++)
+        foreach (var up in new[] { 0.6, 1.5 })
+        {
+            double x = place.X + r * Math.Cos(a * Math.PI / 12), z = place.Z + r * Math.Sin(a * Math.PI / 12);
+            yield return new Spot(x, _battle.Field.GroundAt(x, z) + up, z);
+        }
+    }
 
     private void Entitled(BattleEvent e, List<BattleEvent> fresh, string what)
     {

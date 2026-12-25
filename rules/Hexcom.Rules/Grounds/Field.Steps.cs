@@ -98,11 +98,14 @@ public sealed partial class Field
     }
 
     /// <summary>Whether a step would shoulder past one of some bodies: in a passage one man wide nobody slips by.</summary>
-    internal static bool Brushes(Spot a, Spot b, params Spot[] bodies)
+    internal bool Brushes(Spot a, Spot b, params Spot[] bodies)
     {
         foreach (var body in bodies)
-            if (Math.Abs(body.Y - b.Y) < 1.5 && Plan.DistanceTo(a.Plan, b.Plan, body.Plan) < 0.6) return true;
+            if (Math.Abs(body.Y - b.Y) < 1.5 && Plan.DistanceTo(a.Plan, b.Plan, body.Plan) < 0.6 && (Sees(Up(a), Up(body)) || Sees(Up(b), Up(body)))) return true;
         return false;
+
+        // Through a partition they do not touch.
+        static Spot Up(Spot feet) => feet with { Y = feet.Y + 1.2 };
     }
 
     private static double? PriceOf(Link link, Walker walker)

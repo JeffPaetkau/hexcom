@@ -60,7 +60,9 @@ public sealed partial class Battle
     private double Attention(Soldier observer, Hex place)
     {
         var bearing = Bearing.Of(observer.Hex, place);
-        return bearing is null ? 1 : Rules.Noticing.Attention(Bearing.Apart(observer.Facing, bearing.Value));
+        if (bearing is null) return 1;
+        var attention = Rules.Noticing.Attention(Bearing.Apart(observer.Facing, bearing.Value));
+        return attention > Rules.Noticing.RearShare || Metres(observer.Hex, place) <= Rules.Noticing.RearMetres ? attention : 0;
     }
 
     // ---- looking ----
