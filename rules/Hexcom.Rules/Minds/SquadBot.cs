@@ -207,7 +207,12 @@ public sealed class SquadBot : IMind
         var worst = threats.OrderByDescending(t => _fighter.Danger(me.Hex, Stance.Standing, t)).FirstOrDefault();
         var bearing = threats.Count > 0 ? Bearing.Of(me.Hex, worst.At) : Bearing.Of(me.Hex, goal);
         if (_loud && view.Plan(new OverwatchOrder(bearing ?? me.Facing, 90)) is { Allowed: true, BankAfter: >= 25 }) return (new OverwatchOrder(bearing ?? me.Facing, 90), "watches");
-        if (bearing is { } b && Bearing.Apart(b, me.Facing) > 25 && Can(view, new TurnOrder(b))) return (new TurnOrder(b), "looks that way");
+        if (_turned != (me.Id, view.Round) && bearing is { } b && Bearing.Apart(b, me.Facing) > 25 && Can(view, new TurnOrder(b))) 
+        {
+            _turned = (me.Id, view.Round);
+            return (new TurnOrder(b), "looks that way");
+        }
+
         return (new EndTurnOrder(), "waits");
     }
 
@@ -232,6 +237,7 @@ public sealed class SquadBot : IMind
     }
 
     private int _waited;
+    private (int, int) _turned;
 
     private static bool Can(SideView view, Order order) => view.Plan(order).Allowed;
 }

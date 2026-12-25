@@ -37,7 +37,7 @@ public sealed partial class HostileMind
     }
 
     private bool IsLastAtCore(SideView view, Soldier me)
-        => _net.Core is { } core && _lay.Metres(_heads[me.Id].Home, core) < 6 && me.Role != Role.Officer;
+        => !_net.CoreGone && _net.Core is { } core && _lay.Metres(_heads[me.Id].Home, core) < 6 && me.Role != Role.Officer;
 
 
     private Act GiveUp(SideView view, Soldier me, Head head, int subject, Hex place)

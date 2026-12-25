@@ -263,6 +263,8 @@ internal sealed class Net
         foreach (var s in left.Values.Where(s => s.Role is Role.Sentry or Role.Watchman or Role.Officer).ToList())
         {
             var home = HomeOf(s.Id);
+            // An empty stand needs no guarding: he goes after them with the rest.
+            if (CoreGone && Core is { } stand && s.Role == Role.Sentry && _lay.Metres(home, stand) < 6) continue;
             var near = Nearest(fronts, home);
             Give(s, new Errand(Job.Hold, home, near, null, s.Role == Role.Officer ? "directing from his office" : $"holding his post {_marks.Of(home)}"));
         }
@@ -271,6 +273,7 @@ internal sealed class Net
 
         var teams = left.Values.GroupBy(TeamOf).Select(g => (Name: g.Key, Men: g.OrderBy(s => s.Id).ToList())).ToList();
         if (teams.Count == 0) return;
+        teams = Joined(teams);
 
         if (fronts.Count > 0 && hot) Fight(view, people, teams, fronts);
         else if (fronts.Count > 0 && round - _pursuit <= _model.SearchRounds) Hunt(view, teams, fronts);
@@ -279,6 +282,22 @@ internal sealed class Net
     }
 
     public static string TeamOf(Soldier s) => s.Assignment.Team ?? s.Assignment.Route ?? s.Role.ToString();
+
+    /// <summary>Somebody whose mates are down falls in with the nearest others: nobody goes to war by himself if there is anybody to go with.</summary>
+    private List<(string Name, List<Soldier> Men)> Joined(List<(string Name, List<Soldier> Men)> teams)
+    {
+        teams = teams.OrderByDescending(t => t.Men.Count).ThenBy(t => t.Name, StringComparer.Ordinal).ToList();
+        for (var i = teams.Count - 1; i > 0; i--)
+        {
+            if (teams[i].Men.Count > 1) continue;
+            var alone = teams[i].Men[0];
+            var to = Enumerable.Range(0, i).OrderBy(k => teams[k].Men.Min(m => _lay.Metres(m.Hex, alone.Hex))).First();
+            teams[to].Men.Add(alone);
+            teams.RemoveAt(i);
+        }
+
+        return teams;
+    }
 
     private readonly record struct Front(Hex At, double Weight, int Age, double Blur, double? Heading);
 
@@ -316,11 +335,11 @@ internal sealed class Net
         {
             var mine = teams.Where(t => Nearest(fronts, t.Men[0].Hex) == front.At).OrderBy(t => t.Men.Min(m => _lay.Walk(m.Hex, front.At) ?? 999)).ToList();
             // Whoever was sent round goes on going round: the two teams do not swap jobs because one has got nearer.
-            mine = mine.OrderBy(t => _flanks.TryGetValue(t.Name, out var on) && _lay.Metres(on.Trouble, front.At) < 14 ? 1 : 0).ToList();
+            mine = mine.OrderBy(t => _flanks.ContainsKey(t.Name) ? 1 : 0).ToList();
             for (var i = 0; i < mine.Count; i++)
             {
                 var (name, men) = mine[i];
-                if (i >= 2)
+                if (i >= (CoreGone ? 3 : 2))
                 {
                     // Two teams are enough for one place. The rest see to it that this is not a trick to draw everybody off.
                     Watch(view, new List<(string, List<Soldier>)> { mine[i] }, fronts, evenPatrol: true);
@@ -426,6 +445,14 @@ internal sealed class Net
             if (i >= 2 * fronts.Count)
             {
                 Watch(view, new List<(string, List<Soldier>)> { ("rest", pair.ToList()) }, fronts);
+                continue;
+            }
+
+            if (pair.Length == 1 && _sure && !CoreGone)
+            {
+                // The last of them does not go beating the bushes alone. He finds cover with a view of the place and waits for help.
+                _errands[pair[0].Id] = new Errand(Job.Cover, front.At, front.At, null, $"on his own, watching {_marks.Of(front.At)}");
+                words.Add($"{pair[0].Name} watching, on his own");
                 continue;
             }
 
