@@ -154,6 +154,7 @@ public sealed partial class Battle
     {
         SeeOpenings(observer);
         MissTheCore(observer);
+        SeeSmoke(observer);
         foreach (var (body, by) in _downedBy)
         {
             var friend = _everyone[body];

@@ -183,14 +183,17 @@ public sealed partial class Battle
 
     private OrderPlan PlanThrow(Soldier s, ThrowOrder toss)
     {
-        if (s.Grenades <= 0) return No(toss, "No grenades");
+        var smoke = toss.Kind == GrenadeKind.Smoke;
+        if ((smoke ? s.Smokes : s.Grenades) <= 0) return No(toss, smoke ? "No smoke left" : "No grenades");
         var metres = Metres(s.Hex, toss.At);
         if (metres > Rules.Grenades.Reach) return No(toss, "Too far to throw");
         if (!Field.CanStand(toss.At)) return No(toss, "Nowhere for it to land");
         if (!FieldOf(s.Side).Lob(Body.Eye(Field.Stand(s.Hex), Stance.Standing), Field.Stand(toss.At), Rules.Grenades.Peak)
-            && FieldOf(s.Side).LookAt(s.Hex, Stance.Standing, toss.At, Stance.Standing) is not { Beams: > 0.3f, Glass: false }) return No(toss, "Something is in the way");
+            && FieldOf(s.Side).InClearAir(s.Hex, Stance.Standing, toss.At, Stance.Standing) is not { Beams: > 0.3f, Glass: false }) return No(toss, "Something is in the way");
 
         var landings = Landings(FieldOf(s.Side), s, toss.At);
+        if (smoke) return PlanSmoke(s, toss, landings);
+
         var victims = new List<BlastVictim>();
         foreach (var v in InPlay)
         {
@@ -399,8 +402,15 @@ public sealed partial class Battle
                 return;
 
             case ThrowOrder toss:
-                s.Grenades--;
                 Clock = done;
+                if (toss.Kind == GrenadeKind.Smoke)
+                {
+                    s.Smokes--;
+                    Smoke(s, toss.At, done);
+                    break;
+                }
+
+                s.Grenades--;
                 Burst(s, toss.At, done);
                 break;
 
@@ -442,6 +452,7 @@ public sealed partial class Battle
         s.Facing = Bearing.Wrap(bearing);
         SeeOpenings(s);
         MissTheCore(s);
+        SeeSmoke(s);
         SettleAll(s);
     }
 

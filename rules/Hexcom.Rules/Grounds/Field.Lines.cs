@@ -65,15 +65,33 @@ public sealed partial class Field
     /// <summary>The share of somebody that an eye elsewhere could see, 0 to 1, whichever way it is turned.</summary>
     public double Exposure(Hex eye, Stance eyeStance, Hex body, Stance bodyStance) => LookAt(eye, eyeStance, body, bodyStance).Eyes;
 
-    /// <summary>What an eye in one hex can get at of a body in another. Remembered until a door moves or a pane breaks.</summary>
+    /// <summary>
+    /// What an eye in one hex can get at of a body in another. Remembered until a door moves, a pane breaks or the air changes. Smoke takes the
+    /// same share of what can be shot at as of what can be seen: rounds go through it, but nobody aims at what he cannot see.
+    /// </summary>
     public Look LookAt(Hex eye, Stance eyeStance, Hex body, Stance bodyStance)
+    {
+        var look = InClearAir(eye, eyeStance, body, bodyStance);
+        if (_clouds.Count == 0 || eye == body || look is { Eyes: 0, Rounds: 0, Beams: 0 }) return look;
+
+        var key = KeyOf(IndexOf(eye), eyeStance, IndexOf(body), bodyStance);
+        if (!_airs.TryGetValue(key, out var clear))
+            _airs[key] = clear = (float)Clear(Body.Eye(Stand(eye), eyeStance), Body.Chest(Stand(body), bodyStance));
+        return clear >= 1 ? look : new Look(look.Eyes * clear, look.Rounds * clear, look.Beams * clear, look.Glass && clear > 0);
+    }
+
+    private static long KeyOf(int eye, Stance eyeStance, int body, Stance bodyStance)
+        => ((long)eye << 33) | ((long)body << 2) | (long)(eyeStance == Stance.Crouching ? 2 : 0) | (bodyStance == Stance.Crouching ? 1L : 0);
+
+    /// <summary>The same as if there were no smoke: what walls and ground alone leave open.</summary>
+    internal Look InClearAir(Hex eye, Stance eyeStance, Hex body, Stance bodyStance)
     {
         if (eye == body) return Look.All;
 
         int i = IndexOf(eye), j = IndexOf(body);
         if (i < 0 || j < 0) return Look.None;
 
-        var key = ((long)i << 33) | ((long)j << 2) | (long)(eyeStance == Stance.Crouching ? 2 : 0) | (bodyStance == Stance.Crouching ? 1L : 0);
+        var key = KeyOf(i, eyeStance, j, bodyStance);
         if (_looks.TryGetValue(key, out var known)) return known;
 
         var look = Trace(Body.Eye(At(i, eye).Spot, eyeStance), At(j, body).Spot, bodyStance);
@@ -82,7 +100,7 @@ public sealed partial class Field
         return look;
     }
 
-    /// <summary>The same between any two points.</summary>
+    /// <summary>The same between any two points, smoke aside.</summary>
     public Look Trace(Spot eye, Spot feet, Stance stance) => Trace(eye, feet, stance, null);
 
     /// <summary>The parts of him a round could be on its way to, each with its share and what is left of a round that gets there.</summary>
@@ -169,7 +187,9 @@ public sealed partial class Field
     }
 
     /// <summary>Whether an eye could follow a line from one spot to another.</summary>
-    internal bool Sees(Spot from, Spot to) => Fly(from, to, null, stopsOnGlass: false).Struck == Struck.Nothing;
+    internal bool Sees(Spot from, Spot to) => (_clouds.Count == 0 || Clear(from, to) > 0.05) && SeesInClearAir(from, to);
+
+    internal bool SeesInClearAir(Spot from, Spot to) => Fly(from, to, null, stopsOnGlass: false).Struck == Struck.Nothing;
 
     /// <summary>
     /// What a round fired along a line stops on: the first thing that stops its family, or the ground, or nothing. With no family it is a
