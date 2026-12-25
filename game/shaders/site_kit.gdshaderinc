@@ -9,7 +9,7 @@ uniform sampler2D noise_map : filter_linear_mipmap, repeat_enable;
 // Nought indoors, one out in the weather.
 uniform float weather = 1.0;
 uniform float alarm = 0.0;
-uniform vec3 dust_colour : source_color = vec3(0.52, 0.45, 0.38);
+uniform vec3 dust_colour : source_color = vec3(0.50, 0.475, 0.435);
 uniform float glow_scale = 1.0;
 
 const float TILE[10] = float[](3.0, 2.2, 1.6, 1.6, 1.0, 1.0, 0.45, 3.0, 4.0, 2.5);
@@ -67,7 +67,7 @@ void kit_surface(vec2 uv, vec2 uv2, vec4 paint, out vec3 albedo, out vec3 bump, 
 	albedo *= mix(1.0, 0.72 + 0.42 * runs, wall * (0.3 + 0.5 * weather));
 	float lying = up * up * smoothstep(0.30, 0.75, broad.r * 0.7 + fine.g * 0.4);
 	float splash = (1.0 - smoothstep(0.0, 0.35 + 0.8 * broad.g, uv2.x)) * wall;
-	float dusty = clamp((lying * 0.42 + splash * 0.55) * weather, 0.0, 0.8);
+	float dusty = clamp((lying * 0.42 + splash * 0.72) * weather, 0.0, 0.8);
 	dusty *= glow > 0.02 ? 0.0 : 1.0;
 	albedo = mix(albedo, dust_colour * (0.75 + 0.5 * fine.g), dusty);
 	rough = mix(rough, 0.95, dusty);
