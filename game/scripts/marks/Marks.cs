@@ -42,7 +42,7 @@ public partial class Marks : Node3D
     // Those overtaken by a newer one as well: they are still at work.
     private readonly List<Task> _running = new();
 
-    /// <summary>A reach is being worked out on another thread. It makes pictures there, so the game must not close down meanwhile.</summary>
+    /// <summary>A reach or a range is being worked out on another thread. It makes pictures there, so the game must not close down meanwhile.</summary>
     public bool Working => _running.Exists(t => !t.IsCompleted);
 
     // For pictures: --reach a, b or c after the -- wins over whatever the settings say.
@@ -400,14 +400,48 @@ public partial class Marks : Node3D
     /// </summary>
     public void ShowContact(string id, ContactMark kind, Vector3 at, float blur = 0f, float freshness = 1f, MarkSide? side = null)
     {
+        if (kind == ContactMark.LastSeen) ShowAbsent(id, at, freshness);
+        else if (_absent.TryGetValue(id, out var gone)) gone.Fade();
         if (!_contacts.TryGetValue(id, out var sign)) _contacts[id] = sign = Add(new Projector("mark_ground", 4));
-        var tint = side is { } s ? Of(s) : kind is ContactMark.Movement or ContactMark.Sound ? Spent : Theirs;
+        var tint = side is { } s ? Of(s) : kind is ContactMark.Movement or ContactMark.Sound ? Spent : kind == ContactMark.LastSeen ? Gone : Theirs;
         sign.Set("freshness", Mathf.Clamp(freshness, 0f, 1f));
         sign.Set("blur", blur);
         Round(sign, Kind.LastSeen + (int)kind, at, 0.5f, tint, Math.Max(1.6f, blur + 0.5f), blur > 0.6f ? 1.5f : 0.45f);
     }
 
-    public void HideContact(string id) { if (_contacts.TryGetValue(id, out var sign)) sign.Fade(); }
+    public void HideContact(string id)
+    {
+        if (_contacts.TryGetValue(id, out var sign)) sign.Fade();
+        if (_absent.TryGetValue(id, out var figure)) figure.Fade();
+    }
+
+    /// <summary>
+    /// Somebody known who is not in sight: a flat figure of a standing man, turned to the viewer whichever way that is, since nobody knows which way he
+    /// faces now. It comes up about as fast as his own figure goes, and glides when news puts him elsewhere, so that he is seen to be the same man.
+    /// </summary>
+    private void ShowAbsent(string id, Vector3 at, float freshness)
+    {
+        if (!_absent.TryGetValue(id, out var figure))
+        {
+            _absent[id] = figure = Add(new Projector("mark_absent", 3, Upright));
+            figure.Rate = 3.5f;
+            figure.Set(Param.Tint, Gone);
+        }
+        if (figure.Out) figure.GlobalPosition = at;
+        _bound[id] = at;
+        figure.Set("freshness", Mathf.Clamp(freshness, 0f, 1f));
+        figure.Show();
+    }
+
+    private readonly Dictionary<string, Projector> _absent = new();
+
+    /// <summary>Where each figure is on its way to.</summary>
+    private readonly Dictionary<string, Vector3> _bound = new();
+
+    private static readonly Color Gone = new(1f, 0.6f, 0.52f);
+
+    /// <summary>The shader turns it to the viewer, so it may take up as much room one way as the other.</summary>
+    private static readonly QuadMesh Upright = new() { Size = new Vector2(1.2f, 2f), CenterOffset = Vector3.Up, CustomAabb = new Aabb(new Vector3(-0.8f, -0.1f, -0.8f), new Vector3(1.6f, 2.3f, 1.6f)) };
 
     // ---- places to go --------------------------------------------------------------------------------------------------------
 
@@ -435,20 +469,25 @@ public partial class Marks : Node3D
     // ---- all of them ---------------------------------------------------------------------------------------------------------
 
     /// <summary>Everything to do with planning a move, at once. Contacts, beacons and overwatch stay.</summary>
-    public void HidePlanning() { HideReach(); HideCursor(); HidePath(); HideGhost(); HideSightLines(); HideThrow(); HideNoise(); }
+    public void HidePlanning() { HideReach(); HideRange(); HideCursor(); HidePath(); HideGhost(); HideSightLines(); HideThrow(); HideNoise(); }
 
-    public void HideAll() { foreach (var mark in _all) mark.Fade(); }
+    public void HideAll() { HideRange(); foreach (var mark in _all) mark.Fade(); }
 
     public override void _Ready()
     {
         // Read every shader now, so the first hover does not wait for one.
-        foreach (var name in new[] { "mark_reach", "mark_ground", "mark_path", "mark_cone", "mark_line", "mark_shaft", "mark_ghost" }) Projector.Load(name);
+        foreach (var name in new[] { "mark_reach", "mark_ground", "mark_path", "mark_cone", "mark_line", "mark_shaft", "mark_ghost", "mark_absent", "mark_range" }) Projector.Load(name);
     }
 
     public override void _Process(double delta)
     {
         PutUpReach();
+        TakeRange();
+        SlideRange((float)delta);
         foreach (var mark in _all) mark.Tick((float)delta, Brightness);
+        foreach (var (id, to) in _bound)
+            if (_absent[id] is { Visible: true } figure && figure.GlobalPosition != to)
+                figure.GlobalPosition = figure.GlobalPosition.DistanceTo(to) < 0.02f ? to : figure.GlobalPosition.Lerp(to, 1f - Mathf.Exp(-9f * (float)delta));
         if (_reveal < 1f && _reach is not null)
         {
             _reveal = Mathf.MoveToward(_reveal, 1f, (float)delta * 3.5f);

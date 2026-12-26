@@ -131,6 +131,8 @@ public sealed partial class Cast : Node3D
             if (how == actor.Showing) continue;
             actor.Figure.Show(how, how == Showing.Hidden && actor.Side == Side.Player ? 0.8f : FadeSeconds / Speed);
             actor.Showing = how;
+            // The sign of a man out of sight comes up as his figure goes, not with whatever happens next.
+            _stage.Touch();
         }
     }
 

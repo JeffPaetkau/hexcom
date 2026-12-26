@@ -127,6 +127,39 @@ public sealed class Survey
         return Marks.Arc(apex, bearing, degrees, reach, _tall);
     }
 
+    private Lazy<RangeGround>? _ranges;
+    private string _rangesOf = "";
+
+    /// <summary>
+    /// How far he can shoot and see from a place, on the ground. The questions are put here, while the referee is idle, and worked out on another thread.
+    /// </summary>
+    /// <param name="nextTurn">For shots out of turn, when those of this turn no longer spoil his aim.</param>
+    public void ShowRange(Marks marks, Hex from, Stance stance, FireMode? mode, bool nextTurn)
+    {
+        if (Active is { } me) ShowRange(marks, me, from, stance, mode, nextTurn);
+    }
+
+    /// <summary>Once behind the briefing: laying the ground out is the slow part.</summary>
+    public void WarmRange(Marks marks, Soldier one) => ShowRange(marks, one, one.Hex, one.Stance, null, false);
+
+    private void ShowRange(Marks marks, Soldier me, Hex from, Stance stance, FireMode? mode, bool nextTurn)
+    {
+        var question = _view.AskRange(me, from, stance, mode, nextTurn);
+
+        // Smoke comes and goes without moving a wall, so the ground is made anew only when a door or a fence has changed.
+        var field = _view.Field;
+        var open = $"{_view.Mission.PowerCut} {string.Join(' ', field.Site.Doors.Where(d => field.IsOpen(d.Id)).Select(d => d.Id))}";
+        if (_ranges is null || open != _rangesOf)
+        {
+            var blinds = Tall(field.Site).ToList();
+            if (!_view.Mission.PowerCut) blinds.AddRange(field.Site.Walls.Where(w => w.Matter == Matter.Field).Select(w => new Barrier(w.A.ToVector(), w.B.ToVector(), (float)w.Thickness)));
+            _ranges = new Lazy<RangeGround>(() => new RangeGround(_view.Ranges.Places.Select(p => p.Spot.ToVector()).ToList(), blinds));
+            _rangesOf = open;
+        }
+        var ground = _ranges;
+        marks.ShowRange(question, () => ground.Value, () => _view.Ranges.Answer(question) is var a ? new RangeValues(a.Chance, a.Seen) : default);
+    }
+
     private IEnumerable<Barrier> Tall(Site site)
     {
         foreach (var wall in site.Walls)

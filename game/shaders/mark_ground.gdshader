@@ -27,12 +27,6 @@ float segment(vec2 p, vec2 a, vec2 b) {
 }
 
 // Signs drawn inside a circle of radius 1, up is away from the viewer.
-float sign_last_seen(vec2 p, float w, float px) {
-	float head = length(p - vec2(0.0, 0.26)) - 0.17;
-	vec2 q = p - vec2(0.0, -0.36);
-	float body = max(length(q) - 0.36, -q.y);
-	return 1.0 - smoothstep(-px, px, min(head, body));
-}
 float sign_movement(vec2 p, float w, float px) {
 	float m = 0.0;
 	for (int i = 0; i < 2; i++) {
@@ -106,13 +100,25 @@ void fragment() {
 		lit = rim * 1.2;
 		haze = inner * 0.055 + 0.10 * exp(-abs(r - radius) * 5.0) * step(r, radius);
 		dark = rim * 0.4 + haze * 0.8;
-	} else if (kind >= 4 && kind <= 7) {
+	} else if (kind == 4) {
+		// Under the figure of a man who is not in sight: something for him to stand on, and how far off he may be.
+		float age = mix(0.4, 1.0, freshness);
+		float foot = 1.0 - smoothstep(0.18, 0.42, r);
+		dark = 0.45 * foot * age;
+		haze = 0.10 * foot * age;
+		if (blur > radius) {
+			float wash = 1.0 - smoothstep(blur * 0.55, blur, r);
+			haze += 0.06 * wash * age;
+			dark = max(dark, 0.10 * (1.0 - smoothstep(blur * 0.9, blur, r)));
+			lit = line(r - blur, 0.02, px) * dashes(a, floor(PI2 * blur / 0.6), 0.55, 0.10) * 0.9 * age;
+		}
+	} else if (kind >= 5 && kind <= 7) {
 		// Signs for what is not in sight. They face the viewer and never shrink below a readable size.
 		float size = clamp(px * 22.0, radius, radius * 2.6);
 		vec2 right = normalize(INV_VIEW_MATRIX[0].xz);
 		vec2 s = vec2(dot(p, right), dot(p, vec2(right.y, -right.x))) / size;
 		float spx = px / size;
-		float sign_ = kind == 4 ? sign_last_seen(s, 0.05, spx) : kind == 5 ? sign_movement(s, 0.05, spx)
+		float sign_ = kind == 5 ? sign_movement(s, 0.05, spx)
 				: kind == 6 ? sign_sound(s, 0.05, spx) : sign_eye(s, 0.05, spx);
 		float sr = length(s), sa = atan(s.x, s.y);
 		float ring;

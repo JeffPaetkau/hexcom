@@ -73,7 +73,7 @@ public readonly record struct SightLine(Vector3 From, Vector3 To, SightKind Kind
 /// <summary>What is known of somebody who is not in sight.</summary>
 public enum ContactMark
 {
-    /// <summary>Where an enemy was last seen.</summary>
+    /// <summary>An enemy who has been recognised and is not in sight, at the best place known: a flat faded figure.</summary>
     LastSeen,
 
     /// <summary>Something moved there.</summary>

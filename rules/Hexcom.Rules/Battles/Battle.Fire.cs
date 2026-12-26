@@ -34,9 +34,17 @@ public sealed partial class Battle
     /// <summary>How many times each has fired, or thrown something that hurts, since the turn began, his own or anybody's.</summary>
     private readonly Dictionary<int, int> _fired = new();
 
+    internal int FiredBy(Soldier soldier) => _fired.GetValueOrDefault(soldier.Id);
+
     /// <summary>A chance after the climb of the burst and the shots he has already loosed off this turn.</summary>
-    private double Settled(double chance, Soldier shooter, int round)
-        => chance <= 0 ? 0 : Math.Max(Rules.Shooting.Least, chance - round * Rules.Shooting.PerFurtherRound - _fired.GetValueOrDefault(shooter.Id) * Rules.Shooting.PerFurtherShot);
+    private double Settled(double chance, Soldier shooter, int round) => Settled(chance, FiredBy(shooter), round);
+
+    private double Settled(double chance, int fired, int round)
+        => chance <= 0 ? 0 : Math.Max(Rules.Shooting.Least, chance - round * Rules.Shooting.PerFurtherRound - fired * Rules.Shooting.PerFurtherShot);
+
+    /// <summary>The chance of the first round that could hit, as <see cref="ShotPlan.Chance"/> has it: a pane in the way takes the one before. Asks nothing that a battle under way changes.</summary>
+    internal double FirstRound(Firearm weapon, double metres, Look look, FireMode mode, int skill, Stance stance, int fired)
+        => Settled(HitChance(weapon, metres, look.For(weapon.Family), mode, skill, stance, 1, false), fired, look.Glass && mode.Rounds > 1 ? 1 : 0);
 
     internal double HitChance(Firearm weapon, double metres, double exposure, FireMode mode, int skill, Stance stance, double aim, bool moving)
     {

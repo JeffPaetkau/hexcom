@@ -565,7 +565,7 @@ public partial class HudDemo : Node3D
             case "door":
                 state = state with
                 {
-                    Hover = new HexView { At = new Vector3(4, 0, -12.2f), Cost = 12, Does = "Open door", Risks = new[] { "Nobody has looked behind the door" }, Thing = _door },
+                    Hover = new HexView { At = new Vector3(4, 0, -12.2f), Cost = 12, Does = "Open door", Gain = "The way to the core", Risks = new[] { "Nobody has looked behind the door" }, Thing = _door },
                     Preview = new ApPreview(12, 40), Actions = state.Actions.Append(new ActionView { Id = "door:1", Kind = ActionKind.Door, Name = "Open door", Cost = 4, Detail = "It opens inwards" }).ToArray(),
                 };
                 Point(new Vector3(4, 1.2f, -12.4f));

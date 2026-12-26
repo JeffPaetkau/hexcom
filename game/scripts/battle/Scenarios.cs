@@ -9,7 +9,7 @@ namespace Hexcom.Game.Play;
 /// <summary>Moments worth a picture. The match is played by bots without one until the moment comes, then the picture takes over from there.</summary>
 public static class Scenarios
 {
-    public const string Names = "start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago ambush within power short";
+    public const string Names = "start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago ambush within power short lost heard stranger signs";
 
     /// <summary>Whether a battle has got to a scenario's moment. Null for a name that is not one.</summary>
     public static Func<Battle, bool>? Reached(string name) => name switch
@@ -30,6 +30,14 @@ public static class Scenarios
         "power" => b => Ours(b) && b.Site.Places.Any(p => p.Kind == PlaceKind.Power && b.Plan(new UseOrder(p.Id)).Allowed),
         // A grenade and smoke on him, and not the points to throw either.
         "short" => b => b.Phase == Phase.Order && b.Active is { Side: Side.Player, Grenades: > 0, Smokes: > 0, Ap: > 0 and < 25 },
+        // Those out of sight: known and last seen; known and heard since; never seen. "signs" is as many of them at once as ever come together, beside
+        // one the active soldier sees and one only a mate does.
+        "lost" => b => Ours(b) && Out(b, c => c is { Identified: true, How: LearnedBy.Sight }),
+        "heard" => b => Ours(b) && Out(b, c => c is { Identified: true, How: LearnedBy.Sound, Blur: > 0.6 }),
+        "stranger" => b => Ours(b) && Out(b, c => c.How == LearnedBy.Sound && Stranger(b, c)),
+        "signs" => b => Ours(b) && Sees(b) && b.View(Side.Player).Contacts.Any(c => c.InView && b.View(Side.Player).ContactsOf(b.Active!.Id).All(o => o.Subject != c.Subject || !o.InView))
+            && Out(b, c => c is { Identified: true, How: LearnedBy.Sight }) && Out(b, c => c is { Identified: true, How: LearnedBy.Sound, Blur: > 0.6 }) && Out(b, c => Stranger(b, c))
+            && b.View(Side.Player).Remembered.Count > 0,
         "ambush" => b => Ours(b) && b.Plan(new EndTurnOrder()).Keeps is { Ambush: true },
         "firefight" => b => Ours(b) && Sees(b) && b.Mission.Statistics.Shots >= 8,
         "inside" => b => Ours(b) && b.Field.BuildingAt(b.Active!.Hex)?.Id == "main" && b.Mission.Statistics.Shots > 0
@@ -44,6 +52,10 @@ public static class Scenarios
     public static string? Then(string name) => name switch { "aiming" => "fire:Standard", "burst" => "fire:Burst", "overwatch" => "overwatch", "grenade" => "grenade", "smoke" => "smoke", _ => null };
 
     private static bool Ours(Battle b) => b.Phase == Phase.Order && b.Active is { Side: Side.Player } a && a.Ap >= 60;
+
+    private static bool Stranger(Battle b, Contact c) => !b.View(Side.Player).Own.Any(o => b.View(Side.Player).ContactsOf(o.Id).Any(k => k.Subject == c.Subject && k.Identified));
+
+    private static bool Out(Battle b, Func<Contact, bool> so) => b.View(Side.Player).Contacts.Any(c => !c.InView && c.Rung >= Rung.Suspicious && so(c));
 
     private static bool Sees(Battle b) => b.View(Side.Player).ContactsOf(b.Active!.Id).Any(c => c.InView && c.Rung >= Rung.Alerted);
 }

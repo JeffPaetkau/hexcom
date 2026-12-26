@@ -29,7 +29,7 @@ public sealed class HudFeed
     private readonly Marks _marks;
     private readonly BattleHud _hud;
     private readonly HashSet<string> _marked = new(), _fans = new(), _beacons = new();
-    private (int, int, bool, HudPhase) _shown = (-1, -1, false, HudPhase.Others);
+    private (int, int, bool, HudPhase, bool) _shown = (-1, -1, false, HudPhase.Others, false);
     private object? _reachShown;
     private IReadOnlyList<Barrier>? _barriers;
     private int _barriersOf = -1;
@@ -68,7 +68,7 @@ public sealed class HudFeed
 
     public void Refresh(HudPhase phase, bool force = false)
     {
-        var now = (_stage.Version, _intent.Version, _intent.Open, phase);
+        var now = (_stage.Version, _intent.Version, _intent.Open, phase, _hud.Ranging);
         if (now == _shown && !force) return;
         _shown = now;
         State = Build(phase);
@@ -110,6 +110,7 @@ public sealed class HudFeed
             Markers = Markers(),
             Reaction = _intent.Offer is { } offer ? Asking(offer) : null,
             Mission = Mission(),
+            Range = open ? RangeOf() : null,
         };
     }
 
@@ -481,19 +482,24 @@ public sealed class HudFeed
 
             if (Cast.Drawn(c) || c.Rung == Rung.Unaware || _cast.Of(c.Subject) is { Showing: not Showing.Hidden }) continue;
             var kind = KindOf(c);
+            if (kind == MarkerKind.LastSeen)
+            {
+                list.Add(Absent(c));
+                continue;
+            }
             list.Add(new MarkerView
             {
                 Id = $"contact-{c.Subject}", Kind = kind, At = At(c.Place), Radius = (float)c.Blur, Age = c.RoundsOld, Freshness = Fresh(c),
-                Label = kind switch { MarkerKind.LastSeen => _stage.NameOf(c.Subject), MarkerKind.Sound => "Heard", _ => "Movement" },
+                Label = kind == MarkerKind.Sound ? "Heard" : "Movement",
             });
         }
         if (_stage.Mission is { ReliefHere: false, ReliefRound: not null, ReliefBy.At: var by } && by.ToVector() is var road)
             list.Add(new MarkerView { Id = "relief", Kind = MarkerKind.Relief, At = new Vector3(road.X, (float)_field.GroundAt(road.X, road.Y), road.Y), Label = "Relief" });
 
         // Nobody has him in mind any more, but he kept a post there and nobody has seen it empty.
-        foreach (var c in _stage.Remembered.Where(c => _stage.Best(c.Subject) is null or { Rung: Rung.Unaware }))
-            list.Add(new MarkerView { Id = $"post-{c.Subject}", Kind = MarkerKind.LastSeen, At = At(c.Place), Age = c.RoundsOld, Freshness = 0.15f, Label = c.Mind.Role is not null ? $"{_stage.NameOf(c.Subject)}?" : "Somebody?" });
-        foreach (var n in _stage.Noises.Where(n => !list.Any(m => At(n.Place).DistanceTo(m.At) < 4f)))
+        list.AddRange(_stage.Faded.Where(c => _cast.Of(c.Subject) is not { Showing: not Showing.Hidden }).Select(Absent));
+        // A stranger may be heard right beside where a known man was last seen, so that figure does not answer for the noise. A cry is most likely his.
+        foreach (var n in _stage.Noises.Where(n => !list.Any(m => (m.Kind != MarkerKind.LastSeen || n.Noise == NoiseKind.Cry) && At(n.Place).DistanceTo(m.At) < 4f)))
             list.Add(new MarkerView
             {
                 Id = $"noise-{n.Key}", Kind = MarkerKind.Sound, At = At(n.Place), Radius = (float)n.Blur, Label = Words.Label(n.Noise), Age = _stage.Round - n.Round,
@@ -511,8 +517,19 @@ public sealed class HudFeed
         return list;
     }
 
-    private static MarkerKind KindOf(Contact c)
-        => c.Rung >= Rung.Alerted && c.How is not LearnedBy.Sound and not LearnedBy.Flash ? MarkerKind.LastSeen
+    /// <summary>
+    /// The one sign for a man the squad has recognised and does not see, wherever the news of him came from: the same id for as long as the raid lasts,
+    /// so that he moves and pales and is never two men. His stance and the way he faced are left out, since both are only as good as the news.
+    /// </summary>
+    private MarkerView Absent(Contact c) => new()
+    {
+        Id = $"known-{c.Subject}", Kind = MarkerKind.LastSeen, At = At(c.Place), Radius = (float)c.Blur, Age = c.RoundsOld, Label = _stage.NameOf(c.Subject),
+        Freshness = Mathf.Max(0.1f, Mathf.Pow(0.82f, c.RoundsOld)),
+        News = c.How switch { LearnedBy.Sound => "heard", LearnedBy.Flash or LearnedBy.BeingShot => "fired", LearnedBy.Sight => "seen", _ => "reported" },
+    };
+
+    private MarkerKind KindOf(Contact c)
+        => _stage.RoleOf(c.Subject) is not null ? MarkerKind.LastSeen
             : c.How is LearnedBy.Sound or LearnedBy.Flash or LearnedBy.BeingShot ? MarkerKind.Sound : MarkerKind.Movement;
 
     private static float Fresh(Contact c) => Mathf.Clamp(1f - c.RoundsOld * 0.22f, 0.15f, 1f);
@@ -602,10 +619,14 @@ public sealed class HudFeed
     private void Ground()
     {
         var me = _intent.Open ? _survey.Active : null;
-        if (me is null || _intent.Mode != Mode.Move)
+        // Both at once would be read as one: while the range is up the way to go is left to the path and the figure at its end.
+        if (me is null || _intent.Mode != Mode.Move || _hud.Ranging)
         {
             if (_reachShown is not null) _marks.HideReach();
             _reachShown = null;
+        }
+        if (me is null || _intent.Mode != Mode.Move)
+        {
             _marks.HidePath();
             _marks.HideGhost();
         }
@@ -614,6 +635,8 @@ public sealed class HudFeed
         else _marks.HideActive();
 
         Lap?.Invoke("ground:man");
+        Range(me);
+        Lap?.Invoke("ground:range");
         Fans(me);
         Lap?.Invoke("ground:fans");
         Contacts();
@@ -649,6 +672,39 @@ public sealed class HudFeed
                 _marks.HideSightLines();
                 break;
         }
+    }
+
+    // ---- how far he can shoot and see ----
+
+    /// <summary>By itself when he is about to shoot or to wait for somebody, otherwise when it is asked for.</summary>
+    private bool RangeWanted => _hud.Ranging || _intent.Mode is Mode.Aim or Mode.Overwatch or Mode.Ambush;
+
+    /// <summary>The end of the move being pointed at, which is what has to be decided, or where he is.</summary>
+    private Hex RangeFrom(Soldier me) => _intent.Mode == Mode.Move && MovePlanned() is { Allowed: true } && _intent.HoverUnit is null ? _intent.Hover!.Value : me.Hex;
+
+    private void Range(Soldier? me)
+    {
+        if (me is null || !RangeWanted)
+        {
+            _marks.HideRange();
+            return;
+        }
+        var waiting = _intent.Mode is Mode.Overwatch or Mode.Ambush;
+        _marks.TurnRange(At(me.Hex), waiting ? (float)_intent.ArcBearing(me) : 0f, waiting ? (float)_intent.Arc : 360f);
+        _survey.ShowRange(_marks, RangeFrom(me), me.Stance, _intent.Mode == Mode.Aim ? _intent.FireMode : null, waiting);
+    }
+
+    private static readonly (Color, string)[] RangeBands =
+    {
+        (Marks.ShotGood, $"{Marks.GoodChance * 100:0}% and up"), (Marks.ShotPoor, $"{Marks.PoorChance * 100:0}% and up"), (Marks.ShotHardly, "Hardly any"), (Marks.InSight, "Only sees"),
+    };
+
+    private RangeView? RangeOf()
+    {
+        if (_survey.Active is not { } me || !RangeWanted) return null;
+        var mode = (_intent.Mode == Mode.Aim ? _intent.FireMode : null) ?? Intent.Usual(me);
+        var shot = mode.Rounds > 1 ? mode.Name : $"{mode.Name} shot";
+        return new RangeView($"{shot} {(RangeFrom(me) == me.Hex ? "from here" : "from the end of the move")}", RangeBands);
     }
 
     private void PutAway()
@@ -688,6 +744,7 @@ public sealed class HudFeed
         _marks.ShowThrow(Eye(me), At(far.Hex), 4f, true);
         _marks.ShowLandings(new[] { (At(far.Hex), 1f, false) });
         _marks.ShowSmoke("aim", At(far.Hex), 3f, (_, _) => true);
+        _survey.WarmRange(_marks, me);
     }
 
     public void Rehearsed()
@@ -697,6 +754,7 @@ public sealed class HudFeed
         _fans.Remove("rehearsed");
         _shown = default;
         _hud.Show(State);
+        _marks.HideRange();
         _marks.HideReach();
         _marks.HidePath();
         _marks.HideGhost();
@@ -706,7 +764,7 @@ public sealed class HudFeed
 
     private void Moving(Soldier me)
     {
-        if (_survey.Reach is { } reach && !ReferenceEquals(reach, _reachShown))
+        if (!_hud.Ranging && _survey.Reach is { } reach && !ReferenceEquals(reach, _reachShown))
         {
             _reachShown = reach;
             if (_barriersOf != _field.Version) (_barriers, _barriersOf) = (_survey.Barriers(), _field.Version);
