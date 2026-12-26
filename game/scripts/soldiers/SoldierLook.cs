@@ -5,7 +5,8 @@ namespace Hexcom.Game.Soldiers;
 public enum Faction { Squad, Enemy }
 
 /// <summary>Who he is, as far as his outline goes. The first four are the squad's, the rest theirs.</summary>
-public enum SoldierRole { Leader, Scout, Gunner, Marksman, Sentry, Watchman, Patrolman, Trooper, Officer, Heavy }
+/// <summary>Who he is. Of theirs: a trooper is off duty and out of his armour, the relief and its sergeant come fully armoured.</summary>
+public enum SoldierRole { Leader, Scout, Gunner, Marksman, Sentry, Watchman, Patrolman, Trooper, Officer, Relief, Sergeant }
 
 public enum WeaponKind { EnergyCarbine, Smg, AutoRifle, MarksmanRifle, KineticRifle, EnergyRifle }
 
@@ -36,7 +37,7 @@ public sealed record SoldierLook(Faction Faction, SoldierRole Role)
 {
     public WeaponKind? Weapon { get; init; }
 
-    /// <summary>The marking and lamp colour: cyan for the squad, amber for the enemy, unless given.</summary>
+    /// <summary>The marking and lamp colour: cyan for the squad, a red of his own for each kind of enemy, unless given.</summary>
     public Color? Accent { get; init; }
 
     /// <summary>Varies height a little and how his idle movements fall. Any number.</summary>
@@ -49,11 +50,17 @@ public sealed record SoldierLook(Faction Faction, SoldierRole Role)
         SoldierRole.Gunner => WeaponKind.AutoRifle,
         SoldierRole.Marksman => WeaponKind.MarksmanRifle,
         SoldierRole.Sentry or SoldierRole.Patrolman or SoldierRole.Watchman => WeaponKind.KineticRifle,
-        SoldierRole.Heavy => WeaponKind.AutoRifle,
         _ => WeaponKind.EnergyRifle,
     };
 
-    public Color AccentOrDefault => Accent ?? (Faction == Faction.Squad ? new Color(0.10f, 0.85f, 1.0f) : new Color(1.0f, 0.17f, 0.02f));
+    public Color AccentOrDefault => Accent ?? (Faction == Faction.Squad ? new Color(0.10f, 0.85f, 1.0f) : Role switch
+    {
+        // All in the red family, so that red goes on meaning enemy; what they do to it is their own.
+        SoldierRole.Patrolman => new Color(1.0f, 0.25f, 0.03f),
+        SoldierRole.Watchman => new Color(1.0f, 0.36f, 0.05f),
+        SoldierRole.Officer => new Color(1.0f, 0.07f, 0.04f),
+        _ => new Color(1.0f, 0.17f, 0.02f),
+    });
 
     public static SoldierLook Squad(SoldierRole role) => new(Faction.Squad, role);
     public static SoldierLook Enemy(SoldierRole role) => new(Faction.Enemy, role);
