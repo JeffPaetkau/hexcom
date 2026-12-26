@@ -236,6 +236,7 @@ public sealed partial class Battle
         var audience = Audience(victim);
         if (audience == Sides.Both) _damageSeen[victim.Id] += dealt;
         Note(new Hurt(victim.Id, dealt, victim.HitPoints, by?.Id), audience, at);
+        CryOut(victim, at);
         if (by is not null && by.Side != victim.Side) by.Record.DamageDone += dealt;
         if (!victim.Down) return;
 

@@ -356,15 +356,43 @@ public sealed partial class Battle
         }
     }
 
+    /// <summary>
+    /// Somebody hurt cries out, for an ear on the other side that has no eye on him: otherwise a grenade that did its work looks like a miss. It is only
+    /// told. Nobody is surer of anybody for it, or more awake, since the shot or the burst has done that already.
+    /// </summary>
+    private void CryOut(Soldier victim, int at)
+    {
+        var side = victim.Side.Other();
+        if (InViewOf(side, victim) || _cried.Contains(victim.Id)) return;
+
+        var radius = victim.Down ? Rules.Noise.CryDown : Rules.Noise.Cry;
+        var heard = Opponents(victim).Select(o => (Who: o, Far: Earshot(o, victim.Hex)))
+            .Where(h => h.Far < radius * (h.Who.Alertness == Alertness.Relaxed ? Rules.Noise.RelaxedEars : Rules.Noise.WaryEars) * h.Who.Stats.Perception / 10.0)
+            .OrderBy(h => h.Far).ThenBy(h => h.Who.Id).ToList();
+        if (heard.Count == 0) return;
+
+        _cried.Add(victim.Id);
+        var blur = Rules.Noise.BlurPerMetre * heard[0].Far;
+        Note(new NoiseHeard(NoiseKind.Cry, Smear(victim.Hex, blur, _echoes), blur, heard[0].Who.Id, heard.Select(h => h.Who.Id).ToArray(), false), side.Flag(), at);
+    }
+
+    /// <summary>Those who have cried out since the log was last written up: one burst, one cry.</summary>
+    private readonly HashSet<int> _cried = new();
+
+    /// <summary>Dice of their own, so that what is only told changes nothing that happens.</summary>
+    private readonly Random _echoes;
+
     /// <summary>Less than this is within the hex.</summary>
     private const double LeastBlur = 0.6;
 
     /// <summary>A place misjudged by up to a blur.</summary>
-    private Hex Smear(Hex place, double blur)
+    private Hex Smear(Hex place, double blur) => Smear(place, blur, _dice);
+
+    private static Hex Smear(Hex place, double blur, Random dice)
     {
         if (blur < LeastBlur) return place;
-        var a = _dice.NextDouble() * 2 * Math.PI;
-        var r = blur * Math.Sqrt(_dice.NextDouble());
+        var a = dice.NextDouble() * 2 * Math.PI;
+        var r = blur * Math.Sqrt(dice.NextDouble());
         var (x, z) = place.Centre;
         return Hex.At(x + r * Math.Cos(a), z + r * Math.Sin(a));
     }

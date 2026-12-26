@@ -476,6 +476,39 @@ public class CombatTests
     }
 
     [Theory]
+    [InlineData(12, true)]
+    [InlineData(12, false)]
+    [InlineData(-14, false)]
+    [InlineData(23, true)]
+    public void Somebody_hurt_out_of_sight_is_heard_to_cry_out_near_by_and_no_more_is_known_of_him(double at, bool wall)
+    {
+        // One of ours throws over a wall, or in the open, at where nobody is known to be. At 23 metres he is out of earshot.
+        var walls = wall || at < 0 ? new[] { new Wall("w", new(6, -20), new(6, 20), 2.5), new Wall("v", new(-6, -20), new(-6, 20), 2.5) } : Array.Empty<Wall>();
+        var battle = new Battle(Plans.Empty(60, walls), new[]
+        {
+            Rosters.Ours(new(0, 0), 90, initiative: 20), Rosters.Theirs(new(at, 0), at > 0 ? 90 : 270, initiative: 1) with { Stats = new SoldierStats { Initiative = 1, HitPoints = 60 } },
+        }, 1);
+        Until(battle, 0);
+        var seen = battle.View(Side.Player).ContactOn(1);
+        Assert.Equal(wall || at < 0, seen is null);
+        Assert.True(battle.Commit(new ThrowOrder(battle.Everyone[1].Hex)).Allowed);
+        Assert.True(battle.Everyone[1].HitPoints < 60);
+
+        var cries = battle.View(Side.Player).EventsFrom(0).OfType<NoiseHeard>().Where(n => n.Noise == NoiseKind.Cry).ToList();
+        if (seen is not null || at > 20)
+        {
+            Assert.Empty(cries);
+            return;
+        }
+
+        var cry = Assert.Single(cries);
+        Assert.InRange(battle.Field.Stand(cry.Place).Plan.DistanceTo(battle.Field.Stand(battle.Everyone[1].Hex).Plan), 0, cry.Blur + 1);
+        Assert.Null(battle.View(Side.Player).ContactOn(1));
+        Assert.DoesNotContain(battle.View(Side.Player).EventsFrom(0), e => e is Hurt or WentDown);
+        Assert.DoesNotContain(battle.View(Side.Hostile).EventsFrom(0), e => e is NoiseHeard { Noise: NoiseKind.Cry });
+    }
+
+    [Theory]
     [InlineData(GrenadeKind.Frag, 0.20)]
     [InlineData(GrenadeKind.Smoke, 0)]
     public void A_grenade_counts_as_a_shot_and_smoke_does_not(GrenadeKind kind, double worse)
