@@ -135,6 +135,7 @@ public partial class Soldier : Node3D
     public void PlaceAt(Vector3 at, float bearingDegrees)
     {
         _target = null; _driven = false;
+        ForgetLean();
         GlobalPosition = at;
         Yaw = WantsYaw = -Mathf.DegToRad(bearingDegrees);
         _gait.Stop(); _walking = 0; _started = false;
@@ -161,7 +162,7 @@ public partial class Soldier : Node3D
         _drivenMoving = metresPerSecond > 0.01f;
         _pace = metresPerSecond > 2.9f ? SoldierPace.Run : metresPerSecond < 1.5f ? SoldierPace.Patrol : SoldierPace.Walk;
         Stance = crouched ? SoldierStance.Crouched : SoldierStance.Standing;
-        if (_drivenMoving) _target = null;
+        if (_drivenMoving && _target != null) _target = null;
     }
 
     /// <summary>
@@ -181,6 +182,7 @@ public partial class Soldier : Node3D
         {
             Cancel();
             _target = null;
+            ForgetLean();
             _gait.Stop();
             _motion = motion = make();
             motion.Begin(this);
@@ -206,7 +208,7 @@ public partial class Soldier : Node3D
     public void SetMood(SoldierMood mood) => Mood = mood;
 
     /// <summary>Weapon up and on the target until <see cref="LowerWeapon"/>, a walk or a turn. Ends when it is there.</summary>
-    public Task AimAt(Vector3 target) => Do(new FaceMotion(s => s.YawTo(target)), begin: s => s._target = target);
+    public Task AimAt(Vector3 target) => Do(new FaceMotion(s => s.YawTo(target)), begin: s => { s._target = target; s._leaning = false; });
 
     public Task LowerWeapon() => Do(new WaitMotion(0.3f, s => s._target = null));
 
@@ -258,14 +260,16 @@ public partial class Soldier : Node3D
         if (_fallen != null) return _fallen.Done.Task;
         Cancel();
         _target = null; _driven = false; _gait.Stop();
+        StayOut();
         Vector3 local = GlobalBasis.Inverse() * from; local.Y = 0;
-        _fallen = Actions.Fall(local.LengthSquared() < 1e-4f ? Vector3.Forward : local.Normalized(), variant);
+        _fallen = FallClear(local.LengthSquared() < 1e-4f ? Vector3.Forward : local.Normalized(), variant);
         return Start(_fallen);
     }
 
     /// <summary>Gets a fallen man back on his feet at once: for a battle started again.</summary>
     public void Revive()
     {
+        ForgetLean();
         _fallen = null; _motion = null; _gunLoose = false; _started = false; _walking = 0;
         Settle();
     }
@@ -299,7 +303,7 @@ public partial class Soldier : Node3D
     internal float Yaw { get => Rotation.Y; set => Rotation = new Vector3(0, value, 0); }
     internal float WantsYaw { get; set; }
     internal bool FeetSettled => _feet.Settled;
-    internal Vector3 Ground0 => GlobalPosition;
+    internal Vector3 Ground0 => GlobalPosition - _shifted;
     internal SoldierHighlight Shown => _body?.Mode ?? SoldierHighlight.None;
 
     internal float YawTo(Vector3 target)
@@ -308,7 +312,7 @@ public partial class Soldier : Node3D
         return d.LengthSquared() < 0.01f ? Yaw : Route.Heading(d);
     }
 
-    internal void Place(Vector3 at) => GlobalPosition = at;
+    internal void Place(Vector3 at) => GlobalPosition = at + _shifted;
 
     internal void Say(SoldierCue cue) => Cue?.Invoke(cue, cue == SoldierCue.Fell ? GlobalPosition : HandPosition);
 
@@ -379,9 +383,10 @@ public partial class Soldier : Node3D
         if (Shown == SoldierHighlight.Ghost && _started) return;
         float dt = Mathf.Min(seconds * Speed, 2f);
         int steps = Mathf.Max(1, Mathf.CeilToInt(dt / 0.034f));
-        Vector3 from = GlobalPosition, to = _drivenAt;
+        Vector3 from = Ground0, to = _drivenAt;
         for (int i = 1; i <= steps; i++)
         {
+            StepBack();
             if (_driven) Drive(from.Lerp(to, i / (float)steps), dt / steps);
             Tick(dt / steps);
         }
@@ -496,6 +501,10 @@ public partial class Soldier : Node3D
         Motion? finished = null;
         if (_motion is { } m && m.Step(this, m.Share is { } share ? Mathf.Max(0, share * m.Whole - m.Time) : dt)) finished = m;
 
+        LeanOn(dt);
+        SlideAsHeFalls(dt);
+        MindTheWall(dt);
+
         // Turning: quick to start and gentle to stop; the boots follow by stepping.
         float off = Mathf.AngleDifference(Yaw, WantsYaw), quick = _gait.Active ? 9f : 6.5f;
         _turnSpeed = Mathf.MoveToward(_turnSpeed, Mathf.Clamp(off * quick, -6.5f, 6.5f), 45 * dt);
@@ -521,14 +530,18 @@ public partial class Soldier : Node3D
         if (_fallen == null) Live(ref p, dt);
         if (_motion is { } now) now.Shape(this, ref p);
         else if (_fallen is { } f) f.Shape(this, ref p);
+        LeanPose(ref p);
         Springs(ref p, dt);
 
         if (!_gait.Active && _fallen == null)
         {
             float hurry = 1 + Mathf.Min(Mathf.Abs(_turnSpeed) * 0.25f, 1.2f);
             if (_motion == null) Brace = null;
-            (Vector3 l, Vector3 r, float heel) = Brace ?? (_pose.FootL, _pose.FootR, _pose.HeelR);
-            _feet.Stand(dt, FootSpot(l), Yaw + Mathf.DegToRad(l.Y), _pose.HeelL, FootSpot(r), Yaw + Mathf.DegToRad(r.Y), heel, hurry);
+            Pose legs = _pose;
+            if (_lean is { } lean) LeanLegs(ref legs, lean, Ease(_out));
+            (Vector3 l, Vector3 r, float heel) = Brace ?? (legs.FootL, legs.FootR, legs.HeelR);
+            hurry *= LeanHurry;
+            _feet.Stand(dt, FootSpot(l) + LeanLag(0), Yaw + Mathf.DegToRad(l.Y), legs.HeelL, FootSpot(r) + LeanLag(1), Yaw + Mathf.DegToRad(r.Y), heel, hurry);
         }
 
         _solver.Solve(p, Boot(0), Boot(1), _weapon, aim, _kick);
@@ -582,6 +595,14 @@ public partial class Soldier : Node3D
     {
         ref Feet.Boot b = ref _feet[side];
         return new FootState { Ball = ToLocal(b.At), Yaw = Mathf.RadToDeg(Mathf.AngleDifference(Yaw, b.Yaw)), Pitch = b.Pitch };
+    }
+
+    /// <summary>For checks: the joints of his body and points along the weapon, in the world.</summary>
+    public IEnumerable<(string Part, Vector3 At)> Outline()
+    {
+        for (int i = 0; i < Rig.Count; i++) yield return (Rig.Names[i], ToGlobal(_solver.Joints[i]));
+        yield return ("Eye", EyePosition);
+        for (int i = 0; i <= 6; i++) yield return ("Weapon", ToGlobal(GunNow * (_weapon.Butt with { Y = _weapon.Muzzle.Y }).Lerp(_weapon.Muzzle, i / 6f)));
     }
 
     /// <summary>For the demo's checks: how far boots on the ground and hands on the weapon are from where they belong, and the sharpest bend of an ankle.</summary>

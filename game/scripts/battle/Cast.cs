@@ -35,6 +35,9 @@ public sealed class Actor
 
     public bool Aiming { get; set; }
 
+    /// <summary>How often he has taken aim: only the last shot of several lets him lower his weapon.</summary>
+    public int Aims { get; set; }
+
     public Showing Showing { get; set; } = Showing.Hidden;
 
     /// <summary>A step has him in the picture whatever the contacts say, until it ends.</summary>
@@ -168,6 +171,37 @@ public sealed partial class Cast : Node3D
         actor.Figure.Fall(from, atOnce);
     }
 
+    /// <summary>The two whom the shot in the player's hand has leaning: whoever would fire it, and the one whose head is all there is to hit.</summary>
+    private readonly Dictionary<Actor, double> _posing = new();
+
+    /// <summary>He is out there for as long as this is asked for, frame by frame, and a moment longer: the shot itself may be on its way.</summary>
+    public void Pose(Actor actor, Vector3 at, Vector3 eye)
+    {
+        if (actor.Down || actor.Aiming || Engine.GetProcessFrames() - actor.MovedOn <= 1) return;
+        _posing[actor] = 0.3;
+        actor.Figure.Aim(at, eye);
+    }
+
+    /// <summary>The order is given and its shot not yet played: they stay as they are.</summary>
+    public void KeepPoses()
+    {
+        foreach (var actor in _posing.Keys.ToList()) _posing[actor] = 0.3;
+    }
+
+    private void EndPoses(double delta)
+    {
+        foreach (var (actor, left) in _posing.ToList())
+        {
+            if (left > delta && !actor.Aiming) _posing[actor] = left - delta;
+            else
+            {
+                // Once the playback has him it says when he comes back.
+                _posing.Remove(actor);
+                if (!actor.Aiming && !actor.Down) actor.Figure.Aim(null);
+            }
+        }
+    }
+
     /// <summary>Light one figure under the cursor and put the last one out.</summary>
     public void Light(int? id)
     {
@@ -181,6 +215,7 @@ public sealed partial class Cast : Node3D
     public override void _Process(double delta)
     {
         var frame = Engine.GetProcessFrames();
+        EndPoses(delta);
         foreach (var actor in _actors.Values)
         {
             actor.Figure.Speed = Speed;

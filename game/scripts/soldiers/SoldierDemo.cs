@@ -18,6 +18,7 @@ namespace Hexcom.Game.Soldiers;
 /// <item><c>--shot out.png</c> one picture; <c>--strip N</c> makes it a sheet of N moments, from <c>--at</c> to <c>--until</c>.</item>
 /// <item><c>--roles leader,officer</c> who stands there (default all); <c>--action aim|fire|walk|...</c>; <c>--crouch</c>; <c>--mood alert</c>.</item>
 /// <item><c>--view front|three|side|back|left|top|tactical</c>, <c>--away metres</c>, <c>--height m</c>, <c>--fov deg</c>, <c>--size 1920x1080</c>, <c>--tile 400x640</c>, <c>--cols n</c>.</item>
+/// <item><c>--action lean</c> past the end of a wall, or over it: <c>--edge m --face m --high m --thick m</c>, and with <c>--then back|die|fire --when s</c> what follows.</item>
 /// <item><c>--draw outline|ghost</c>, <c>--hover</c>, <c>--portraits</c> all the portraits on one sheet, <c>--bench N</c> frame times with N of them walking, <c>--slide</c> how far a planted boot moves.</item>
 /// </list>
 /// </remarks>
@@ -152,7 +153,40 @@ public partial class SoldierDemo : Node3D
 
     private static readonly string[] Names = { "aim", "fire", "reload", "throw", "walk", "radio", "signal", "look", "die", "use", "vault", "climb", "flinch", "turn", "crouch", "run", "die2", "die3", "forward", "down", "crouchwalk", "patrol", "stand" };
 
-    private static void Play(Soldier s, string what)
+    // The wall he leans past: how far its end is to his right (minus: to his left), its face ahead of him and its height; under 1.36 he looks over it.
+    private float Edge => Number("edge", 0.5f);
+    private float WallFace => Number("face", 0.5f);
+    private float WallHigh => Number("high", 2.4f);
+    private float WallThick => Number("thick", 0.3f);
+    private bool Over => WallHigh < 1.36f;
+
+    private Aabb Block(Vector3 at)
+    {
+        float wide = 3, side = Mathf.Sign(Edge);
+        return new Aabb(at + new Vector3(Over ? -wide / 2 : side > 0 ? Edge - wide : Edge, 0, -WallFace - WallThick), new Vector3(wide, WallHigh, WallThick));
+    }
+
+    private void Lean(Soldier s)
+    {
+        Vector3 at = s.GlobalPosition;
+        s.SetMood(SoldierMood.Combat);
+        Vector3 eye = at + (Over ? Vector3.Up * (WallHigh + 0.05f) : new Vector3(Edge + 0.2f * Mathf.Sign(Edge), s.Stance == SoldierStance.Crouched ? 1.10f : 1.65f, -WallFace + 0.1f));
+        Vector3 target = at + new Vector3(Number("aimat", 1.5f), 1.2f, -12);
+        s.LeanAt(target, eye);
+        Aabb wall = Block(at);
+        _stage.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = wall.Size }, Position = wall.GetCenter(), MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.35f, 0.36f, 0.38f), Roughness = 0.9f } });
+        _check = (float now) =>
+        {
+            Vector3 way = (target - eye).Normalized(), off = s.MuzzlePosition - eye;
+            float side = (off - way * off.Dot(way)).Length();
+            string inside = string.Join(" ", s.Outline().Where(o => wall.HasPoint(o.At)).GroupBy(o => o.Part).Select(g => $"{g.Key}:{g.Max(o => Mathf.Min(Mathf.Min(o.At.Z - wall.Position.Z, wall.End.Z - o.At.Z), Mathf.Min(Over ? 9 : Edge > 0 ? wall.End.X - o.At.X : o.At.X - wall.Position.X, wall.End.Y - o.At.Y))) * 100:0}cm"));
+            return $"{now:0.00} s out {s.LeanedOut} eye off {(s.EyePosition - eye) * 100:0} cm, muzzle {side * 100:0} cm off the line and {off.Dot(way):0.00} m along; inside: {inside}";
+        };
+    }
+
+    private Func<float, string>? _check;
+
+    private void Play(Soldier s, string what)
     {
         Vector3 fore = -s.GlobalBasis.Z, right = s.GlobalBasis.X, at = s.GlobalPosition;
         List<Vector3> away(float m) => new() { at, at + fore * m };
@@ -180,12 +214,17 @@ public partial class SoldierDemo : Node3D
             case "vault": s.Vault(at + fore * 1.9f); break;
             case "climb": s.Climb(at + fore * 0.9f + Vector3.Up * 3); break;
             case "climbdown": s.Climb(at + fore * 0.9f + Vector3.Down * 3); break;
+            case "lean": Lean(s); break;
+            case "leanhit": Lean(s); break;
+            case "other": s.LeanAt(s.Ground0 + new Vector3(0, 1.2f, -12), s.Ground0 + new Vector3(-0.65f, s.Stance == SoldierStance.Crouched ? 1.10f : 1.65f, -WallFace + 0.1f)); break;
             case "flinch": s.Flinch(fore + right * 0.6f); break;
             case "die": s.Die(fore); break;
             case "die2": s.Die(-fore); break;
             case "die3": s.Die(right); break;
         }
     }
+
+    private bool _changed;
 
     // ---- pictures ----------------------------------------------------------------------------------------------------
 
@@ -205,6 +244,13 @@ public partial class SoldierDemo : Node3D
                 float step = Math.Min(1 / 60f, t - now);
                 foreach (Soldier s in _men) s.Advance(step);
                 now += step;
+                if (!_changed && Has("then") && now >= Number("when", 1f))
+                {
+                    _changed = true;
+                    foreach (Soldier s in _men)
+                        if (_args["then"] == "back") s.LowerWeapon();
+                        else Play(s, _args["then"]);
+                }
             }
         }
 
@@ -214,6 +260,7 @@ public partial class SoldierDemo : Node3D
         for (int i = 0; i < n; i++)
         {
             To(n == 1 ? at : Mathf.Lerp(at, until, i / (float)(n - 1)));
+            if (_check is { } check) GD.Print("lean ", check(now));
             Vector3 middle = Vector3.Zero;
             foreach (Soldier s in _men) middle += s.GlobalPosition / _men.Count;
             Aim(Has("still") ? start : middle);
