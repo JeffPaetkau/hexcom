@@ -17,7 +17,12 @@ public enum Showing
 }
 
 /// <summary>Something done once with the whole body or the hands.</summary>
-public enum Deed { Vault, Climb, Throw, Reload, Cool, Use, Call }
+public enum Deed { Throw, Reload, Cool, Use, Call }
+
+/// <summary>Something in the way that is climbed and not walked.</summary>
+/// <param name="Height">Of its top above his feet; null for a ladder.</param>
+/// <param name="Middle">How far along the way the middle of it is, 0 to 1.</param>
+public sealed record Crossing(Vector3 From, Vector3 To, float? Height, float Middle = 0.5f);
 
 /// <summary>What the playback asks of a soldier's body. One implementation wraps the soldiers' own figures; the other is a peg for the time before them.</summary>
 public interface IFigure
@@ -29,6 +34,9 @@ public interface IFigure
 
     /// <summary>Every frame: where the feet are, which way he faces and how fast he goes over the ground on screen, 0 for standing.</summary>
     void Drive(Vector3 feet, float bearing, float metresPerSecond, bool crouched, double delta);
+
+    /// <summary>Every frame of getting over something low or along a ladder, on top of <see cref="Drive"/>: how far he has got, 0 to 1.</summary>
+    void Cross(Crossing crossing, float share);
 
     void Aim(Vector3? at);
 
@@ -99,6 +107,9 @@ public sealed partial class PegFigure : Node3D, IFigure
     }
 
     public void Do(Deed deed, float seconds) { }
+
+    public void Cross(Crossing crossing, float share)
+        => _body.Position = Vector3.Up * ((crossing.Height ?? 0f) * Mathf.Sin(share * Mathf.Pi));
 
     public void Show(Showing how, float seconds)
     {

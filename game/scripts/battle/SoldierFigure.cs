@@ -33,6 +33,12 @@ public sealed class SoldierFigure : IFigure
         _soldier.Move(feet, bearing, metresPerSecond / Mathf.Max(0.01f, _soldier.Speed), crouched);
     }
 
+    public void Cross(Crossing crossing, float share)
+    {
+        if (crossing.Height is { } height) _soldier.MoveOver(crossing.To, height, crossing.Middle, share);
+        else _soldier.MoveUp(crossing.To, share);
+    }
+
     public void Aim(Vector3? at)
     {
         if (at is { } target) _soldier.AimAt(target);

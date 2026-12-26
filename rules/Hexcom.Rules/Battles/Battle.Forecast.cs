@@ -75,7 +75,7 @@ public sealed partial class Battle
             for (var k = 0; k < contacts.Count; k++)
             {
                 var at = contacts[k].Place;
-                var attention = Attention(steps[i].Hex, steps[i].Facing, at);
+                var attention = Attention(steps[i].Hex, steps[i].Facing, at, awake[k]);
                 var gain = Gain(k, steps[i].Hex, steps[i].Tick - steps[i - 1].Tick, attention);
                 if (gain <= 0.01) continue;
                 sure[k] = s.Dozing && _tracks[s.Id, contacts[k].Subject].New ? Believed(sure[k], gain, Metres(steps[i].Hex, at), attention) : sure[k] + gain;
@@ -90,9 +90,9 @@ public sealed partial class Battle
             var (hex, facing) = (steps[^1].Hex, steps[^1].Facing);
 
             // Behind him he may turn and fire at somebody he was sure of a moment ago.
-            if (sure[k] >= n.Alerted && (noticed[k] || Attention(hex, facing, c.Place) > n.RearShare)) return (c, 0);
+            if (sure[k] >= n.Alerted && (noticed[k] || Attention(hex, facing, c.Place, awake[k]) > n.RearShare)) return (c, 0);
             var turn = s.Stats.Costs.Turn(Rules.Prices.TurnPerSixth * Bearing.Apart(facing, Bearing.Of(hex, c.Place) ?? facing) / 60);
-            if (c.InView && PointedOut(s, _everyone[c.Subject], FieldOf(s.Side), hex, stance, c.Place, c.Stance, awake[k])) return (c, Attention(hex, facing, c.Place) >= 1 ? 0 : Math.Max(1, turn));
+            if (c.InView && PointedOut(s, _everyone[c.Subject], FieldOf(s.Side), hex, stance, c.Place, c.Stance, awake[k])) return (c, Attention(hex, facing, c.Place, awake[k]) >= 1 ? 0 : Math.Max(1, turn));
             var each = Gain(k, hex, 1, 1);
             return (c, Math.Max(Math.Max(1, turn), each <= 0 ? int.MaxValue / 2 : (int)Math.Ceiling(Math.Min(10000, (n.Alerted - sure[k]) / each))));
         }).ToList();

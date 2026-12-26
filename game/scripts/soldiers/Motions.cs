@@ -11,6 +11,12 @@ internal abstract class Motion
     public readonly TaskCompletionSource Done = new();
     public float Time;
 
+    /// <summary>How far through it he is, 0 to 1, when somebody else keeps the clock; null when it runs by itself.</summary>
+    public float? Share;
+
+    /// <summary>Seconds it takes from end to end, for a motion that can be driven by <see cref="Share"/>.</summary>
+    public virtual float Whole => 0;
+
     public virtual void Begin(Soldier s) { }
 
     /// <summary>Moves on by <paramref name="dt"/>; true when finished.</summary>
@@ -148,15 +154,19 @@ internal sealed class VaultMotion : Motion
     private readonly float _height;
     private Vector3 _from;
     private Vector3 _along;
-    private float _far;
+    private float _far, _wall;
+    private readonly float _middle;
 
-    public VaultMotion(Vector3 to, float height) { _to = to; _height = height; }
+    /// <param name="middle">How far along the way the middle of the wall is, 0 to 1.</param>
+    public VaultMotion(Vector3 to, float height, float middle = 0.5f) { _to = to; _height = height; _middle = middle; }
+
+    public override float Whole => Run;
 
     public override void Begin(Soldier s)
     {
         _from = s.Ground0;
         Vector3 d = _to - _from; d.Y = 0;
-        _far = d.Length(); _along = d.Normalized();
+        _far = d.Length(); _along = d.Normalized(); _wall = _far * _middle;
         s.Yaw = s.WantsYaw = Route.Heading(_along);
     }
 
@@ -184,7 +194,7 @@ internal sealed class VaultMotion : Motion
         q.Head = new(12, 0, 0);
         q.Hold(new(0.22f, -0.30f, -0.18f), 20, 12, 0);
         // The left palm stays on the top of the wall while the body passes it.
-        var wall = new Vector3(-0.26f, _height, -(_far * 0.5f - x) - 0.02f);
+        var wall = new Vector3(-0.26f, _height, -(_wall - x) - 0.02f);
         Basis chest = Rig.Turn(q.Chest);
         Vector3 shoulders = q.Pelvis + chest * (Rig.Shoulders - Rig.Rest[0]);
         float on = Mathf.SmoothStep(0.08f, 0.25f, t) * (1 - Mathf.SmoothStep(0.62f, 0.80f, t));
@@ -193,7 +203,7 @@ internal sealed class VaultMotion : Motion
         q.LeftOn = 1 - on;
         q.Loose = 1;
         // Right leg first, then the left, each lifted clear of the wall.
-        q.LooseR = Swing(x, t - 0.02f, 0.16f); q.LooseL = Swing(x, t - 0.20f, -0.10f);
+        q.LooseR = Swing(x, t - 0.02f, 0.16f); q.LooseL = Swing(x, t - Mathf.Lerp(0.09f, 0.20f, Mathf.Clamp((_far - 1f) / 0.9f, 0, 1)), -0.10f);
         q.PointR = q.PointL = 25 * over;
         q.KneeR = new(0.35f, 0.4f, -1); q.KneeL = new(-0.1f, 0.5f, -1);
         p = Pose.Lerp(p, q, full);
@@ -205,7 +215,9 @@ internal sealed class VaultMotion : Motion
     {
         float s = Mathf.SmoothStep(0.06f, 0.72f, t);
         float at = Mathf.Lerp(0.10f, _far - 0.05f, s);
-        return new Vector3(side + (side > 0 ? 0.12f : 0.18f) * Mathf.Sin(s * Mathf.Pi), 0.11f + (_height + 0.16f) * Mathf.Pow(Arch(s * Mathf.Pi), 0.8f), x - at);
+        // With no run at it the boots have to go straight up and straight down again to clear the edges.
+        float steep = Mathf.Lerp(0.35f, 0.8f, Mathf.Clamp((_far - 1f) / 0.9f, 0, 1));
+        return new Vector3(side + (side > 0 ? 0.12f : 0.18f) * Mathf.Sin(s * Mathf.Pi), 0.11f + (_height + 0.16f) * Mathf.Pow(Arch(s * Mathf.Pi), steep), x - at);
     }
 }
 
@@ -230,6 +242,8 @@ internal sealed class ClimbMotion : Motion
         if (_yawGiven) s.WantsYaw = _yaw;
         else if (d.Length() > 0.05f) s.WantsYaw = Route.Heading(_rise >= 0 ? d : -d);
     }
+
+    public override float Whole => Sling + _run + Sling + 0.25f;
 
     private float Up => _rise * Mathf.Clamp((Time - Sling) / _run, 0, 1);
 
