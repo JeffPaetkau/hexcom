@@ -160,6 +160,8 @@ side by side.
 - What somebody leaves behind is not where he is. A blast, a pop of smoke, a door or a pane found otherwise, a body: none moves a contact that the side has
   of him. Guards who had none at all grow suspicious of the place (35, `LearnedBy.Sign`); the squad gets no contact from any of them, only the event.
   A shot, a step, a voice, a kicked door and the generator's switch do tell where the man is, for he is there.
+- Somebody hurt out of the other side's sight cries out: `NoiseHeard` with `NoiseKind.Cry`, 15 m, or 25 m if he goes down, by the usual rules of hearing.
+  One burst or salvo, one cry. It makes no contact, wakes nobody and says neither who nor how badly. A side that saw him hurt has `Hurt` instead.
 - A grenade does 22 at the centre. `BlastPlan.Landings` lists every hex it may burst in, falling short included, and each `BlastVictim` has the least
   and the most it may do him, the chance that it hurts him and the chance that it puts him down. The warning says if one of ours could be caught.
   An opponent out of view may have gone: `StillThere` (0.8 this round, 0.6 of that for each round since; 0.95 and 0.9 for a post not known to be

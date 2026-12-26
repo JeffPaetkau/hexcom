@@ -134,6 +134,9 @@ public enum NoiseKind
 
     /// <summary>A smoke grenade going off: a soft pop and a hiss.</summary>
     Pop,
+
+    /// <summary>Somebody hurt cries out. Told only to a side that did not see him hurt; it makes no contact and says neither who nor how badly.</summary>
+    Cry,
 }
 
 /// <summary>A side heard something it could not see being done.</summary>
