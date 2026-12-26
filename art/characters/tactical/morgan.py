@@ -6,6 +6,9 @@ import json, os, struct, sys
 
 import numpy as np
 from PIL import Image, ImageDraw
+from scipy.ndimage import distance_transform_edt
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 
 HOME, OUT, GAME = (a.rstrip('/') + '/' for a in sys.argv[1:4])
 WHAT = sys.argv[4:] or ['mesh', 'textures']
@@ -65,8 +68,19 @@ def marks(k, p):
     """What is marked for far off, by where it sits on him: 1 cyan, .5 pale."""
     x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
     if k == 'Armour': return np.where((y > 1.33) & (x > .2), 1., .5)
-    if k == 'Carrier': return np.where((z > .150) & (np.abs(y - 1.415) < .035), 1., np.where((y > 1.545) & (x > .085), 1., 0.))
+    if k == 'Carrier': return np.where((z > .135) & (y > 1.37), 1., np.where((y > 1.50) & (x > .075), 1., 0.))
     return np.zeros(len(p))
+
+
+def knees(k, s, names):
+    """In his file a knee's plate goes with the thigh and its straps with the shin, and they part when he kneels: here all of it is on one bone."""
+    if k not in ('Armour', 'Trousers'): return
+    _, at = np.unique(np.round(s['p'], 5), axis=0, return_inverse=True); at = at.ravel(); t = at[s['i']]; e = np.concatenate([t[:, :2], t[:, 1:]]); n = at.max() + 1
+    piece = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)), directed=False)[1][at]
+    for q in range(piece.max() + 1):
+        v = piece == q; low, high = s['p'][v].min(0), s['p'][v].max(0)
+        if low[1] > .40 and high[1] < .66 and (k == 'Armour' or high[2] < -.03):
+            s['j'][v] = 0; s['j'][v, 0] = names.index('knee.L' if low[0] < 0 else 'knee.R'); s['w'][v] = [1, 0, 0, 0]
 
 
 def skeleton(g, raw):
@@ -79,6 +93,7 @@ def skeleton(g, raw):
         for chain, root in ((['clavicle', 'shoulder01', 'upperarm01', 'upperarm02', 'lowerarm01', 'lowerarm02', 'wrist'], 'spine01'), (['upperleg01', 'upperleg02', 'lowerleg01', 'lowerleg02', 'foot', 'toes'], 'pelvis')):
             for b in chain:
                 bones.append(b + '.' + s); parent.append(bones.index(root)); root = b + '.' + s
+        bones.append('knee.' + s); parent.append(bones.index('upperleg02.' + s)); joint['knee.' + s] = at['lowerleg01.' + s]
         joint['toes.' + s] = np.array([-.1720 if s == 'L' else .1720, .0620, -.1514])
         for f in range(1, 6):
             root = 'wrist.' + s
@@ -95,21 +110,23 @@ def skeleton(g, raw):
     eyes = json.load(open(HOME + 'head/eyes.json'))        # where each ball sits: its middle in mm and its axes
     json.dump(dict(names=bones, parents=parent, joints=where, sole=SOLE, eyes={k: dict(at=v[0], axes=v[1]) for k, v in eyes.items() if k in 'LR'}), open(GAME + 'rig.json', 'w'), separators=(',', ':'))
     print('[morgan]', len(bones), 'bones')
-    return np.array(to)
+    return np.array(to), bones
 
 
 if 'mesh' in WHAT:
-    g, raw = read(HOME + 'morgan.glb'); to = skeleton(g, raw); mask = Image.new('L', (4096, 4096)); pen = ImageDraw.Draw(mask)
+    g, raw = read(HOME + 'morgan.glb'); (to, names) = skeleton(g, raw); mask = Image.new('L', (4096, 4096), 77); pen = ImageDraw.Draw(mask)
     for m in g['meshes']:
         for pr in m['primitives']:
             k = g['materials'][pr['material']]['name'].split('.')[-1]
             if k in SHEET:
-                s = surface(g, raw, pr, to); c, r, size = SHEET[k]; s['uv'] = (np.array([c, r]) + s['uv'] * size).astype('f4') / 4
+                s = surface(g, raw, pr, to); knees(k, s, names); c, r, size = SHEET[k]; s['uv'] = (np.array([c, r]) + s['uv'] * size).astype('f4') / 4
                 level = marks(k, s['p'][s['i']].mean(1))
-                for t in np.nonzero(level)[0]: pen.polygon([tuple(q) for q in s['uv'][s['i'][t]] * 4096], fill=int(255 * level[t]), outline=int(255 * level[t]))
+                for t in np.argsort(level, kind='stable'): pen.polygon([tuple(q) for q in s['uv'][s['i'][t]] * 4096], fill=int(255 * level[t]), outline=int(255 * level[t]))
                 write('body_' + k, s, keep=KEEP[k], far=FAR[k])
             elif k in ('Face', 'Neck'): write('head_' + k, surface(g, raw, pr, to), keep={'Face': 9000, 'Neck': 2400}[k], far={'Face': 4500, 'Neck': 1200}[k])
-    mask.save(OUT + 'marks.png')
+    # the gaps between his pieces take the mark of the nearest, or from afar, where the sheet is averaged, every mark would fade into them
+    a = np.asarray(mask); a = a[tuple(distance_transform_edt(a == 77, return_distances=False, return_indices=True))]
+    Image.fromarray(a).save(OUT + 'marks.png')
     r, raw = read(HOME + 'rifle.glb'); q = [n for n in r['nodes'] if n['name'] == 'muzzle'][0]; x, y, z, w = q['rotation']
     col0 = np.array([1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w)]); col1 = np.array([2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w)]); col2 = np.cross(col0, col1)
     B = np.stack([-col1, col2, -col0], 1)                   # right, up and back of the carbine, in the frame of the palm that holds it

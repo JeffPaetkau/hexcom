@@ -34,7 +34,7 @@ and `SoldierBody` with the plain figure when it is not. **That folder is ignored
 
     source art/characters/sgt_morgan/cache/env.sh; GODOT=<godot console> bash art/characters/tactical/morgan.sh <game/characters/morgan> <cache folder>
 
-- `morgan.py` moves his 169 bones' weights onto 65 of them, packs seven parts' textures into one 4096 sheet and reads nothing it did not find in
+- `morgan.py` moves his 169 bones' weights onto 65 of them and puts each knee pad on a bone of its own, packs seven parts' textures into one 4096 sheet and reads nothing it did not find in
   his files; `morgan_mesh.gd` thins and joins the parts, and makes the levels of detail. The pixel sizes at which they change over are written by
   hand (`SIZES`): the engine's own measure is so strict that it never changes over. Any coarser than the last and he loses his vest.
 - He is moved by the same `PoseSolver` as the others, for `Rig.cs`'s joints were measured from him. `Morgan.Write` gives the bones between two

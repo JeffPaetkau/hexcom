@@ -29,7 +29,8 @@ void fragment() {
 	// the shoulders and the pack, pale on forearms and knees (base.a). Close by there is only himself.
 	vec3 lit = colour * lighter;
 	vec3 seen = mix(lit, pale * (0.45 + 1.3 * sqrt(colour.g)), marked * smoothstep(0.2, 0.4, worn.a));
-	seen = mix(seen, mark * (0.55 + 1.2 * sqrt(colour.g)), marked * smoothstep(0.6, 0.85, worn.a));
+	float ours = marked * smoothstep(0.55, 0.80, worn.a);
+	seen = mix(seen, mark * (0.55 + 1.2 * sqrt(colour.g)), ours);
 	colour = mix(colour, min(seen, vec3(0.9)), away);
 	ALBEDO = colour;
 	AO = o.r;
@@ -41,5 +42,5 @@ void fragment() {
 	NORMAL_MAP_DEPTH = 1.0 - 0.4 * away;
 	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), mix(3.5, 1.7, away));
 	float above = 0.55 + 0.45 * dot(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-	EMISSION = rim * edge * above * rim_power * mix(0.0, 1.0, away) + colour * lift * away;
+	EMISSION = rim * edge * above * rim_power * mix(0.0, 1.0, away) + (colour * lift + mark * 0.22 * ours) * away;
 }

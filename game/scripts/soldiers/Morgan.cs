@@ -8,7 +8,7 @@ namespace Hexcom.Game.Soldiers;
 
 /// <summary>
 /// The photoreal Sgt. Morgan, made light enough for the game by <c>art/characters/tactical/morgan.py</c>: his own surfaces, face and hair on
-/// 65 of his bones. The joints of <see cref="Rig"/> were measured from him, so a <see cref="PoseSolver"/> made for the others moves him too;
+/// 65 of his bones and one more for each knee pad. The joints of <see cref="Rig"/> were measured from him, so a <see cref="PoseSolver"/> made for the others moves him too;
 /// the bones between two of its joints take a share of the turn, and his fingers hold the carbine as they do in his hero pose.
 /// </summary>
 internal sealed class Morgan
@@ -156,6 +156,7 @@ internal sealed class Morgan
             Set("upperleg02" + end, thigh);
             Set("lowerleg01" + end, s.Turns[leg + 1], leg + 1);
             Set("lowerleg02" + end, s.Turns[leg + 1]);
+            Set("knee" + end, new Basis(Q(leg).Slerp(Q(leg + 1), 0.5f)), leg + 1);          // the knee pad, plate and straps, halfway round the bend
             Set("foot" + end, s.Turns[leg + 2], leg + 2);
             Set("toes" + end, s.Turns[leg + 3], leg + 3);
         }
