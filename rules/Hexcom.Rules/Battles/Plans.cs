@@ -60,7 +60,11 @@ public sealed record DoorPlan(string DoorId, IReadOnlyList<Threat> Lines, bool U
 
 /// <summary>The way a move would go: the hexes in order, the first being where he stands, with the tick he reaches each.</summary>
 /// <param name="Shots">The best few shots he would have from its end, with the points he would have left.</param>
-public sealed record MovePlan(Gait Gait, IReadOnlyList<PathStep> Steps, int StanceCost, IReadOnlyList<ShotAfter> Shots);
+public sealed record MovePlan(Gait Gait, IReadOnlyList<PathStep> Steps, int StanceCost, IReadOnlyList<ShotAfter> Shots)
+{
+    /// <summary>Which way he would be facing at the end, as far as his side can tell: as he walked, or toward somebody he comes upon.</summary>
+    public double EndFacing { get; init; }
+}
 
 /// <summary>A shot he would have after a move, at somebody where he was last known to be.</summary>
 /// <param name="Mode">The best he could pay for; the cheapest if he could pay for none.</param>
@@ -73,7 +77,11 @@ public sealed record MovePlan(Gait Gait, IReadOnlyList<PathStep> Steps, int Stan
 /// The chance is then what it would be once that is mended. Promise a shot only when this is null and it is affordable.</param>
 /// <param name="FindCost">Points he would have to spend facing him, the turn included, before he had made him out. 0 if he will have on arriving.</param>
 /// <param name="InView">Somebody of his side sees him now. If not, all this supposes him still there.</param>
-public sealed record ShotAfter(int Enemy, FireMode Mode, double Chance, double DownChance, bool Affordable, int TurnCost, Stopper StoppedBy, int RoundsOld, string? Refusal, int FindCost, bool InView);
+public sealed record ShotAfter(int Enemy, FireMode Mode, double Chance, double DownChance, bool Affordable, int TurnCost, Stopper StoppedBy, int RoundsOld, string? Refusal, int FindCost, bool InView)
+{
+    /// <summary>He would take it leaning past a corner or over something, with only his head and shoulder showing.</summary>
+    public bool Leaning { get; init; }
+}
 
 /// <summary>An opponent who already knows of him, as far as can be told, and has or would have a line to him.</summary>
 /// <param name="Chance">About what a standard shot of his would have where the order leaves him.</param>
@@ -93,7 +101,14 @@ public sealed record Threat(int Enemy, double Chance, double OnTheWay, Stopper S
 /// <param name="Exposure">How much of the target the rounds can get at, 0 to 1.</param>
 /// <param name="ExpectedDamage">Over the whole burst.</param>
 /// <param name="DownChance">That it puts him down. Known only as far as his state is: a fresh man is assumed.</param>
-public sealed record ShotPlan(int Shooter, int Target, FireMode Mode, double Range, double Exposure, double Chance, double ExpectedDamage, double DownChance, bool BreaksGlass, IReadOnlyList<double> Rounds, Stopper StoppedBy = Stopper.None);
+public sealed record ShotPlan(int Shooter, int Target, FireMode Mode, double Range, double Exposure, double Chance, double ExpectedDamage, double DownChance, bool BreaksGlass, IReadOnlyList<double> Rounds, Stopper StoppedBy = Stopper.None)
+{
+    /// <summary>He takes it leaning past a corner or over the top of something: where his head would be. Null if he shoots from where he stands.</summary>
+    public Spot? LeansTo { get; init; }
+
+    /// <summary>The other is leaning, and his head and shoulder are all there is to hit.</summary>
+    public bool AtLeaning { get; init; }
+}
 
 /// <summary>Where a cloud would stand, thrown straight, and what it would hide.</summary>
 /// <param name="Cloud">Its shape on the ground as the thrower's side knows it.</param>

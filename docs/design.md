@@ -51,6 +51,16 @@ through is the **exposure** (0 to 1). Cover is what is not exposed. Glass and en
 kinetic rounds as their material says. Facing matters: 120° watched properly, out to 200° in the corner of the eye, almost
 nothing behind.
 
+**Leaning.** A soldier right beside a corner, or crouched close behind a low wall, looks and shoots past it with only about a fifth of the body
+showing; somebody standing farther back gets no such help, and guards do it too [Jeff]. How it is done [trial]:
+- "Right beside" is a corner within 0.95 m of where he stands: the end of a wall or prop, a door frame, the corner of a building. Over the top it is
+  something no higher than 1.35 m, and only crouching. The head has to have room there and a free way to it.
+- He takes whichever is the clearly better look at that one opponent, from where he stands or leaning. Then his head and shoulder show there, a share of
+  0.2, seen and as a target, unless more of him shows anyway. The line to the head must itself be open.
+- Only somebody Alert or in Combat leans, and only within the 120° he faces. Relaxed and wary guards do not, so they can still be crept up on, and
+  somebody hiding at a corner who faces away from it is not given away. Somebody who takes aim turns to it, and so may always lean for it.
+- He leans at every step of a move as well as at its end. Grenades are thrown from where he stands.
+
 **There is no fog of war on the ground** [Jeff: "abandon all of that"]. The ground is always clear [trial]:
 - an enemy the active soldier sees is drawn solid;
 - one only a squadmate sees is an outline;

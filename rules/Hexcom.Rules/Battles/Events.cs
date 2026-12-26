@@ -84,7 +84,11 @@ public enum Struck
 /// <param name="End">Where it stopped: on a body, a wall, the ground, or away in the air.</param>
 /// <param name="StruckSoldier">Who was hit, who may not be who was meant. Null when the round struck somebody this side cannot see, and then <c>Struck</c> is Nothing.</param>
 /// <param name="StruckId">The wall, door or prop it stopped on.</param>
-public sealed record ShotFired(int Shooter, int Aimed, WeaponFamily Family, string Weapon, string Mode, int Round, int Rounds, Spot Muzzle, Spot End, Struck Struck, int? StruckSoldier, string? StruckId) : BattleEvent;
+public sealed record ShotFired(int Shooter, int Aimed, WeaponFamily Family, string Weapon, string Mode, int Round, int Rounds, Spot Muzzle, Spot End, Struck Struck, int? StruckSoldier, string? StruckId) : BattleEvent
+{
+    /// <summary>He fired leaning out past something. The muzzle is out there with him.</summary>
+    public bool Leaning { get; init; }
+}
 
 /// <summary>A round seen from the wrong end: a crack and a hole in a wall, from over there somewhere.</summary>
 /// <param name="From">A rough point it came from; for a beam, the point the line was first seen.</param>

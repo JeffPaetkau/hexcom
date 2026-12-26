@@ -34,7 +34,9 @@ public sealed class RangeTests
         foreach (var soldier in view.Own.ToList())
             foreach (var stance in new[] { Stance.Standing, Stance.Crouching })
             {
-                var from = view.Ranges.Places[dice.Next(view.Ranges.Places.Count)].Hex;
+                // Crouched he is put where he has something to lean past or look over.
+                var places = view.Ranges.Places.Where(p => stance == Stance.Standing || view.Field.LeansFrom(p.Hex, stance).Count > 0).ToList();
+                var from = places[dice.Next(places.Count)].Hex;
                 var question = view.AskRange(soldier, from, stance);
                 var answer = view.Ranges.Answer(question);
                 for (var k = 0; k < 400; k++)
@@ -43,7 +45,7 @@ public sealed class RangeTests
                     var hex = view.Ranges.Places[i].Hex;
                     var shot = battle.Shot(view.Field, soldier, from, stance, enemy, hex, Stance.Standing, question.Mode);
                     Assert.Equal(shot.Chance, answer.Chance[i], 5);
-                    if (view.Field.Stand(from).DistanceTo(view.Ranges.Places[i].Spot) < battle.Rules.Noticing.FarthestMetres) Assert.Equal(shot.Chance > 0 || view.Field.Exposure(from, stance, hex, Stance.Standing) >= battle.Rules.Noticing.LeastExposure, answer.Seen[i]);
+                    if (view.Field.Stand(from).DistanceTo(view.Ranges.Places[i].Spot) < battle.Rules.Noticing.FarthestMetres) Assert.Equal(shot.Chance > 0 || view.Field.Exposure(from, stance, hex, Stance.Standing, eyeLeans: true) >= battle.Rules.Noticing.LeastExposure, answer.Seen[i]);
                     if (shot.Chance >= 0.55) good++; else if (shot.Chance >= 0.25) poor++; else if (shot.Chance > 0) hardly++; else nothing++;
                 }
             }

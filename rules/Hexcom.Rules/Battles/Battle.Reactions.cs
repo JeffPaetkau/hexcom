@@ -47,6 +47,14 @@ public sealed partial class Battle
             while (at + 1 < Steps.Count && Steps[at + 1].Tick <= tick) at++;
             return Steps[at].Hex;
         }
+
+        /// <summary>Which way he will be facing then.</summary>
+        public double FacingAt(int tick)
+        {
+            var at = At;
+            while (at + 1 < Steps.Count && Steps[at + 1].Tick <= tick) at++;
+            return Steps.Count == 0 || at == At ? Subject.Facing : Steps[at].Facing;
+        }
     }
 
     /// <summary>A reaction on its way: first its start, then its landing.</summary>
@@ -168,7 +176,7 @@ public sealed partial class Battle
     {
         if (run.Seen is null || run.Had is null) return;
         var s = run.Subject;
-        var inSight = Opponents(s).Where(o => run.Seen.Contains(o.Id) && Field.Exposure(s.Hex, s.Stance, o.Hex, o.Stance) >= Rules.Noticing.LeastExposure
+        var inSight = Opponents(s).Where(o => run.Seen.Contains(o.Id) && Field.Exposure(s.Hex, s.Stance, o.Hex, o.Stance, s.Alertness >= Alertness.Alert, Leans(o, s.Hex)) >= Rules.Noticing.LeastExposure
                                               && Metres(s.Hex, o.Hex) <= Rules.Noticing.FarthestMetres).Take(2).ToList();
         if (inSight.Count == 1 && !run.Had.Contains(inSight[0].Id) && Bearing.Of(s.Hex, inSight[0].Hex) is { } toward && Bearing.Apart(s.Facing, toward) >= 1) Face(s, toward, 0);
     }
@@ -332,7 +340,8 @@ public sealed partial class Battle
         var lands = start + cost;
         var hex = run.HexAt(lands);
         var moving = run.Steps.Count > 0 && lands <= run.Steps[^1].Tick;
-        var shot = Shot(FieldOf(reactor.Side), reactor, reactor.Hex, reactor.Stance, run.Subject, hex, run.Subject.Stance, mode, aim, moving);
+        var shot = Shot(FieldOf(reactor.Side), reactor, reactor.Hex, reactor.Stance, run.Subject, hex, run.Subject.Stance, mode, aim, moving,
+            Leans(run.Subject.Alertness, run.FacingAt(lands), hex, reactor.Hex));
         if (shot.Chance < 0.03) return null;
 
         var worth = shot.ExpectedDamage + 12 * shot.DownChance - 0.05 * cost;
@@ -357,7 +366,8 @@ public sealed partial class Battle
         for (var i = run.At; i < run.Steps.Count; i++)
         {
             var until = i + 1 < run.Steps.Count ? run.Steps[i + 1].Tick : run.Steps[i].Tick;
-            var shows = FieldOf(reactor.Side).Exposure(reactor.Hex, reactor.Stance, run.Steps[i].Hex, run.Subject.Stance);
+            var shows = FieldOf(reactor.Side).Exposure(reactor.Hex, reactor.Stance, run.Steps[i].Hex, run.Subject.Stance, true,
+                Leans(run.Subject.Alertness, i == run.At ? run.Subject.Facing : run.Steps[i].Facing, run.Steps[i].Hex, reactor.Hex));
             if (stretches.Count > 0 && Math.Abs(stretches[^1].Exposure - shows) < 0.05) stretches[^1] = stretches[^1] with { To = until };
             else stretches.Add(new Stretch(run.Steps[i].Tick, until, shows));
         }

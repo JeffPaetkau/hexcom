@@ -120,7 +120,7 @@ internal sealed partial class Net
             // Not at the very door of the core and not out at the end, where he would be by himself.
             var middle = line.Where(h => toCore[h] > length * 0.25 && toCore[h] < length * 0.8).DefaultIfEmpty(line[0]).ToList();
             var narrow = middle.OrderBy(h => fences.Count == 0 ? 0 : Math.Min(6, Math.Round(fences.Min(w => Lay.Away(w.A, w.B, h.Point()))))).ThenBy(h => Math.Abs(toCore[h] - length * 0.5)).First();
-            var spots = Lay.Around(narrow, 13).Where(h => _lay.Field.CanStand(h) && _lay.HasCover(h) && toCore.Reaches(h) && _lay.Metres(h, narrow) > 5 && _lay.Exposure(h, Stance.Standing, narrow, Stance.Standing) > 0.4).ToList();
+            var spots = Lay.Around(narrow, 13).Where(h => _lay.Field.CanStand(h) && _lay.HasCover(h) && toCore.Reaches(h) && _lay.Metres(h, narrow) > 5 && _lay.Peek(h, narrow) > 0.4).ToList();
             ways.Add(new Leaving(place, toOut, narrow, spots));
         }
 

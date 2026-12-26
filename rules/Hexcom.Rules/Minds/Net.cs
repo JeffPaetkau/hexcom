@@ -702,7 +702,7 @@ internal sealed partial class Net
                 {
                     if (!_lay.Field.CanStand(h) || !_lay.HasCover(h) || walk[h] > 65 || _holes.Values.Any(o => _lay.Metres(o, h) < 2.6)) continue;
                     var price = walk[h] / 5 * 0.4 + (eyes.Count == 0 ? 0 : eyes.Max(e => _lay.Exposure(e.At, Stance.Standing, h, Stance.Crouching))) * 14
-                                - _lay.Exposure(h, Stance.Standing, trouble, Stance.Standing) * 4 - (_lay.Field.BuildingAt(h) is null ? 0 : 1.5)
+                                - _lay.Peek(h, trouble) * 4 - (_lay.Field.BuildingAt(h) is null ? 0 : 1.5)
                                 - (men.Any(o => o.Id != m.Id && _lay.Metres(o.Hex, h) < 10) ? 2 : 0);
                     if (price < least) (least, hole) = (price, h);
                 }

@@ -21,7 +21,11 @@ public sealed record RangeQuestion(Hex From, Stance Stance, Firearm Weapon, Fire
 /// <summary>The answer, in the order of <see cref="RangeFinder.Places"/>.</summary>
 /// <param name="Chance">The chance of hitting a man who stands there, 0 where no round reaches him.</param>
 /// <param name="Seen">Whether enough of him would show to be noticed at all.</param>
-public sealed record RangeAnswer(RangeQuestion Question, float[] Chance, bool[] Seen);
+public sealed record RangeAnswer(RangeQuestion Question, float[] Chance, bool[] Seen)
+{
+    /// <summary>Where he would have to lean for it, past a corner or over something. He leans wherever that is the better look.</summary>
+    public bool[] Leaning { get; init; } = Array.Empty<bool>();
+}
 
 /// <summary>
 /// Works out how far a soldier can shoot and see from anywhere, over the ground as his side knows it. The whole site takes many frames, so
@@ -53,7 +57,7 @@ public sealed class RangeFinder
             if (!ReferenceEquals(ground, _stands)) _field.Take(_stands = ground);
 
             var (weapon, mode) = (question.Weapon, question.Mode);
-            var (chances, seen) = (new float[Places.Count], new bool[Places.Count]);
+            var (chances, seen, leaning) = (new float[Places.Count], new bool[Places.Count], new bool[Places.Count]);
             var from = _field.Stand(question.From);
             var farthest = Math.Max(weapon.Range, _battle.Rules.Noticing.FarthestMetres);
             for (var i = 0; i < chances.Length; i++)
@@ -61,12 +65,13 @@ public sealed class RangeFinder
                 var (hex, spot) = Places[i];
                 var metres = from.DistanceTo(spot);
                 if (metres > farthest) continue;
-                var look = _field.LookAt(question.From, question.Stance, hex, Stance.Standing);
+                var look = _field.LookAt(question.From, question.Stance, hex, Stance.Standing, eyeLeans: true);
                 chances[i] = (float)_battle.FirstRound(weapon, metres, look, mode, question.Skill, question.Stance, question.Fired);
                 seen[i] = chances[i] > 0 || metres <= _battle.Rules.Noticing.FarthestMetres && look.Eyes >= _battle.Rules.Noticing.LeastExposure;
+                leaning[i] = seen[i] && look.Leaning;
             }
             _field.ForgetLooks();
-            return new RangeAnswer(question, chances, seen);
+            return new RangeAnswer(question, chances, seen) { Leaning = leaning };
         }
     }
 }

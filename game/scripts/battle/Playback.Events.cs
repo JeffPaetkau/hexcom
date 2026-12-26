@@ -414,7 +414,12 @@ public sealed partial class Playback
         shooter.Figure.Aim(aimAt);
         var ready = shooter.Aiming ? 0.12 : 0.45;
         shooter.Aiming = true;
-        Hold(ready, () => Loose(first, rounds, shooter.Figure.Fire(aimAt), shooter));
+        Hold(ready, () =>
+        {
+            // Leaning out he fires from past the corner, wherever the figure has its weapon.
+            var muzzle = shooter.Figure.Fire(aimAt);
+            Loose(first, rounds, first.Leaning ? first.Muzzle.ToVector() : muzzle, shooter);
+        });
     }
 
     private (int Soldier, ReactionKind Kind)? _reaction;

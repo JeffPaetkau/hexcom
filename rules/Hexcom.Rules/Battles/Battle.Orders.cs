@@ -118,11 +118,15 @@ public sealed partial class Battle
 
         var (stance, stanceAfter) = (StanceCost(s, move.Gait), StanceOf(move.Gait));
         var spotted = new List<Spotted>();
-        return Priced(s, move, steps[^1].Tick, WitnessesOf(s, steps, move.Gait, spotted)) with
+        var shots = ShotsAfter(s, steps, stanceAfter, out var facing);
+
+        // How he ends up facing matters to who sees him there: he may be putting his head out.
+        var ends = steps.Take(steps.Count - 1).Append(steps[^1] with { Facing = facing }).ToList();
+        return Priced(s, move, steps[^1].Tick, WitnessesOf(s, ends, move.Gait, spotted)) with
         {
-            CouldFire = FiredAtBy(s, steps, stanceAfter, spotted),
+            CouldFire = FiredAtBy(s, ends, stanceAfter, spotted),
             Door = Enumerable.Range(1, steps.Count - 1).Where(i => steps[i].Door is not null).Select(i => DoorFrom(s, steps[i].Door!, steps[i - 1].Hex, stanceAfter)).FirstOrDefault(),
-            Move = new MovePlan(move.Gait, steps, stance, ShotsAfter(s, steps, stanceAfter)),
+            Move = new MovePlan(move.Gait, steps, stance, shots) { EndFacing = facing },
         };
     }
 
@@ -158,12 +162,15 @@ public sealed partial class Battle
         if (s.Weapon.Mode(fire.Mode) is not { } mode) return No(fire, "The weapon has no such mode");
 
         var track = Of(s, target);
-        var shot = Shot(FieldOf(s.Side), s, s.Hex, s.Stance, target, track.Place, track.Stance, mode);
+
+        // How the man holds himself is as plain to him as to whoever of his side has him in view, if it is where he takes him to be himself.
+        var known = ContactOf(s.Side, target) is { InView: true } seen && seen.Place == track.Place ? seen : Contact(track);
+        var shot = Shot(FieldOf(s.Side), s, s.Hex, s.Stance, target, track.Place, known.Stance, mode, targetLeans: Leans(known, s.Hex));
         var plan = Priced(s, fire, s.Stats.Costs.Shot(mode.Ap), Nobody) with { Shot = shot };
 
         // Somebody behind him that he was sure of a moment ago he may turn and fire at, and take the chance that the man has gone.
         var behind = !track.InView && track.Certainty >= Rules.Noticing.Alerted && track.Confirmed >= Round - 1
-                     && Attention(s, track.Place) <= Rules.Noticing.RearShare;
+                     && (Attention(s, track.Place) <= Rules.Noticing.RearShare || shot.Exposure > 0 && NeedsToFace(s, known));
         if (!track.InView && !behind) return plan with { Refusal = "He cannot see him" };
         if ((ShotRefusal(s, shot) ?? WeaponRefusal(s, mode)) is { } why) return plan with { Refusal = why };
 
@@ -173,6 +180,10 @@ public sealed partial class Battle
             Warning = shot.BreaksGlass ? "The first round only breaks the glass" : FriendInLine(s, s.Hex, track.Place) ? "A friend is close to the line" : behind ? "He has to turn, and may find him gone" : null,
         };
     }
+
+    /// <summary>He would see somebody there only by leaning, and does not lean that way as he faces now.</summary>
+    private bool NeedsToFace(Soldier s, Contact contact)
+        => Attention(s, contact.Place) < 1 && FieldOf(s.Side).Exposure(s.Hex, s.Stance, contact.Place, contact.Stance, false, Leans(contact, s.Hex)) < Rules.Noticing.LeastExposure;
 
     private OrderPlan PlanHold(Soldier s, Order order, int cost, double degrees)
     {
@@ -259,20 +270,25 @@ public sealed partial class Battle
                 if (metres < reach) heard = Math.Max(heard, Math.Min(heard + Rules.Noise.FootfallGain * steps[i - 1].Hex.Point().DistanceTo(hex.Point()) * (1 - metres / reach), Rules.Noise.SmallCeiling));
                 if (metres > n.FarthestMetres) continue;
 
-                var full = n.Worth(steps[i].Tick - steps[i - 1].Tick, FieldOf(s.Side).Exposure(contact.Place, contact.Stance, hex, stance), metres, 1, n.Of(stance, true), awake, 10);
-                if (full <= 0) continue;
-                if (LooksOutOfLight(contact.Place, hex, metres))
-                {
-                    full *= n.LitRoom;
-                    dazzled = true;
-                }
-
                 var (facing, may) = AttentionOf(contact, hex, awake);
-                sure = Adds(sure, may);
-                asFacing = Adds(asFacing, facing);
+                var ours = Leans(s.Alertness, steps[i].Facing, hex, contact.Place);
+                double asHeFaced = Full(facing >= 1), ifHeTurned = may > facing ? Full(true) : asHeFaced;
+                if (Math.Max(asHeFaced, ifHeTurned) <= 0) continue;
+
+                sure = Adds(sure, ifHeTurned, may);
+                asFacing = Adds(asFacing, asHeFaced, facing);
                 if (sure >= n.Alerted) sureAt ??= i;
 
-                double Adds(double so, double attention)
+                double Full(bool leans)
+                {
+                    var shows = FieldOf(s.Side).Exposure(contact.Place, contact.Stance, hex, stance, leans && awake >= Alertness.Alert, ours);
+                    var full = n.Worth(steps[i].Tick - steps[i - 1].Tick, shows, metres, 1, n.Of(stance, true), awake, 10);
+                    if (full <= 0 || !LooksOutOfLight(contact.Place, hex, metres)) return full;
+                    dazzled = true;
+                    return full * n.LitRoom;
+                }
+
+                double Adds(double so, double full, double attention)
                     => awake == Alertness.Relaxed && before < n.Suspicious ? Believed(so, full * attention, metres, attention) : so + full * attention;
             }
 
@@ -345,7 +361,8 @@ public sealed partial class Battle
             var hears = metres < s.Weapon.Loudness;
             var after = hears ? Math.Max(before, Rules.Noise.OfShot(metres).Certainty) : before;
             var (facing, attention) = AttentionOf(contact, s.Hex, awake);
-            var sees = attention > n.RearShare && FieldOf(s.Side).Exposure(contact.Place, contact.Stance, s.Hex, s.Stance) >= n.LeastExposure;
+            var ours = Leans(Alertness.Combat, Bearing.Of(s.Hex, Of(s, target).Place) ?? s.Facing, s.Hex, contact.Place);
+            var sees = attention > n.RearShare && FieldOf(s.Side).Exposure(contact.Place, contact.Stance, s.Hex, s.Stance, awake >= Alertness.Alert && (facing >= 1 || attention > facing), ours) >= n.LeastExposure;
             if (sees) after += 100 * s.Weapon.Flash * attention;
             if (contact.Subject == target.Id) after = Math.Max(after, n.Alerted);
             Rung was = n.RungOf(before), now = n.RungOf(Math.Min(after, n.Ceiling));

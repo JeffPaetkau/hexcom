@@ -54,7 +54,7 @@ public sealed partial class Battle
 
         // Beside a door he knows how it stands whichever way he is looking.
         if (metres > 2 && Bearing.Of(feet.Plan, middle) is { } b && Rules.Noticing.Attention(Bearing.Apart(b, observer.Facing)) <= Rules.Noticing.RearShare) return false;
-        return Field.SeesOpening(Body.Eye(feet, observer.Stance), id);
+        return EyesToward(observer, middle.Hex()).Any(eye => Field.SeesOpening(eye, id));
     }
 
     /// <summary>He looks about him, and may see that something is not as his side left it.</summary>
@@ -69,10 +69,11 @@ public sealed partial class Battle
     private void SeeThrough(Soldier observer, Soldier subject)
     {
         if (_mistaken[(int)observer.Side].Count == 0) return;
-        if (FieldOf(observer.Side).Exposure(observer.Hex, observer.Stance, subject.Hex, subject.Stance) >= Rules.Noticing.LeastExposure) return;
+        if (FieldOf(observer.Side).Exposure(observer.Hex, observer.Stance, subject.Hex, subject.Stance, Leans(observer, subject.Hex), Leans(subject, observer.Hex)) >= Rules.Noticing.LeastExposure) return;
 
-        var eye = Body.Eye(Field.Stand(observer.Hex), observer.Stance);
-        var lines = Field.SeenParts(eye, Field.Stand(subject.Hex), subject.Stance).ToList();
+        var look = LookBetween(observer, subject);
+        var eye = Field.EyeOf(observer.Hex, observer.Stance, look);
+        var lines = Field.SeenParts(eye, Field.Stand(subject.Hex), subject.Stance, Field.HeadOf(subject.Hex, subject.Stance, look)).ToList();
         foreach (var id in _mistaken[(int)observer.Side].OrderBy(i => i, System.StringComparer.Ordinal).ToList())
             if (lines.Any(part => Field.Through(id, eye, part))) Learn(observer, id, Clock, asItHappened: false, forced: false);
     }

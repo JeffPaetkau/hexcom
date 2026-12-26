@@ -64,7 +64,8 @@ internal sealed class Fighter
     {
         var metres = _lay.Metres(hex, t.At);
         if (metres > 90) return 0;
-        var seen = Math.Max(_lay.Exposure(t.At, Stance.Standing, hex, stance), t.Fresh ? 0 : 0.05);
+        // At a corner he would be leaning out at the man, and so might the man be at him.
+        var seen = Math.Max(_lay.Field.Exposure(t.At, Stance.Standing, hex, stance, eyeLeans: t.Awake, bodyLeans: true), t.Fresh ? 0 : 0.05);
         if (metres < 2) seen = Math.Max(seen, 0.6);
         return t.Credence * Math.Pow(seen, 0.85) * 0.74 * Falloff(Armoury.GuardRifle, metres) * 14 * 1.9;
     }
@@ -83,7 +84,7 @@ internal sealed class Fighter
         var reach = Falloff(me.Weapon, metres);
         if (reach <= 0) return 0;
         if (metres < 1.8) return 0.97;
-        var look = _lay.Field.LookAt(from, stance, t.At, t.Stance);
+        var look = _lay.Field.LookAt(from, stance, t.At, t.Stance, eyeLeans: true, bodyLeans: t.LooksAt(from));
         if (look.Eyes < 0.02) return 0;
         return Math.Min(0.95, me.Weapon.Accuracy * mode.Aim * reach * Math.Pow(look.For(me.Weapon.Family), 0.85) * (1 + (me.Stats.Aim - 10) * 0.03));
     }

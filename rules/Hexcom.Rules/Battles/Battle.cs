@@ -147,6 +147,7 @@ public sealed partial class Battle
 
     private void Flush()
     {
+        SettleTheWoken();
         foreach (var e in _unsorted.OrderBy(e => e.At)) _log.Add(e with { Index = _log.Count });
         _unsorted.Clear();
         _cried.Clear();
@@ -244,7 +245,9 @@ public sealed partial class Battle
     {
         if (soldier.Alertness == alertness) return;
         Note(new AlertnessChanged(soldier.Id, soldier.Alertness, alertness), soldier.Side.Flag());
+        var awake = soldier.Alertness >= Alertness.Alert;
         soldier.Alertness = alertness;
+        if (alertness >= Alertness.Alert != awake && soldier.InPlay && Field.LeansFrom(soldier.Hex, soldier.Stance).Count > 0) _unsettled.Add(soldier.Id);
         if (alertness >= Alertness.Alert) soldier.EverAlerted = true;
     }
 

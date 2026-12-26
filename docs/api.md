@@ -185,6 +185,18 @@ side by side.
   moment, if he is alert or better, looks straight at the place (the 120 degrees in front), is within 40 m and sees at least 0.4 of the man, and not out
   of a lit room. It is for both sides. A guard who has had no word is not awake enough, one who has had a call still has to go and look, and a sighting
   nobody has any more, or a guess, is worth nothing. One of the squad who is keeping silent beside an unaware guard tells nobody. `NoticeRules.PointedOutMetres` 0 turns it off.
+- **Leaning.** `Field.LookAt` and `Field.Exposure` take `eyeLeans` and `bodyLeans`; without them the answer is plain geometry. Do not ask them for who
+  sees whom: that a man leans depends on how awake he is and where he faces, and `Battle.Leaning.cs` is the one place that says so. What is
+  told of it: `ShotPlan.LeansTo` (where his head would be) and `AtLeaning` (the target's head is all there is to hit), `ShotAfter.Leaning`,
+  `ShotFired.Leaning` (its `Muzzle` is out there), `RangeAnswer.Leaning` for each place, and on a line of a `Report` `Leaning` (he leans, `Eye` is his head),
+  `ShowsLeaning` (yours is what he would see, `Body` is that head) and `SeenLeaning` (you would lean to see him). `Report` takes it that you look at each
+  opponent in turn; pass `facing` to have it as it is with your front one way. `Field.LeansFrom(hex, stance)` gives the places a head can go.
+- A corner counts if it is within 0.95 m of where he stands, and his eye then goes 0.2 m past it. That is 0.75 m from its own place at the middle, more than
+  the half metre first thought of: with half a metre many corners would have had no hex to look round them from.
+- Whether an opponent leans is known as he was last seen, awake or not and facing where. Somebody only heard is taken to lean when he would shoot and not to when he
+  is the target.
+- `MovePlan.EndFacing` is which way he ends up facing, with the free turn in it as far as his side can tell. If somebody who may have gone could be the one
+  he turns to, a shot at anybody else is promised only if he has it either way.
 - **The free turn.** Whoever has one new opponent in sight at the end of a move ends it facing him: a `Turned` of 0 ticks after the last `Stepped`. "In sight"
   counts everybody he has had in his own view since the move began and has a line to now, looking or not; with two of them he keeps his front. It comes
   before the last look and is tried again after it, so that somebody first made out on the last step counts too. `ShotAfter.TurnCost` is 0 for a known

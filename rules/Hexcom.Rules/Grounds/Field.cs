@@ -72,6 +72,7 @@ public sealed partial class Field
         _rows = (int)Math.Ceiling(_maxZ) + 3 - _row0;
         _stands = new Standing[_columns * _rows];
         _links = new Link[]?[_columns * _rows];
+        _leans = new Spot[]?[2 * _columns * _rows];
         _steps = new NextStep[]?[_columns * _rows];
         _climbs = Climbs();
     }
@@ -225,6 +226,7 @@ public sealed partial class Field
     {
         Version++;
         _looks.Clear();
+        Array.Clear(_leans);
     }
 
     /// <summary>Whether an eye has a line to some part of a door or a pane, from its own side of it.</summary>

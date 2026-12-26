@@ -22,7 +22,7 @@ public sealed partial class Battle
 
     private bool SeesTheStand(Soldier observer)
         => _stand is { } stand && Metres(observer.Hex, stand) <= Rules.Noticing.BodyMetres && Attention(observer, stand) > Rules.Noticing.RearShare
-           && Field.Exposure(observer.Hex, observer.Stance, stand, Stance.Standing) >= Rules.Noticing.LeastExposure;
+           && Sees(Field, observer, stand, Stance.Standing) >= Rules.Noticing.LeastExposure;
 
     /// <summary>Those near enough to see a friend fall, or to hear him go down.</summary>
     private void MissAFriend(Soldier fallen)
