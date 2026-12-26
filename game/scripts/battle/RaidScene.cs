@@ -831,7 +831,9 @@ public partial class RaidScene : Node3D
     }
 
     private string Note()
-        => $"round {_stage.Round} active {_stage.OwnOf(_stage.Active)?.Name ?? "-"} phase {PhaseNow()} mode {_intent.Mode} drawn {_cast.All.Count(a => a.Side == Side.Hostile && a.Showing != Showing.Hidden)} hostile";
+        => $"round {_stage.Round} active {_stage.OwnOf(_stage.Active)?.Name ?? "-"} phase {PhaseNow()} mode {_intent.Mode} drawn {_cast.All.Count(a => a.Side == Side.Hostile && a.Showing != Showing.Hidden)} hostile"
+            + string.Concat(_feed.State.Markers.Where(m => m.Kind is MarkerKind.LastSeen or MarkerKind.Sound or MarkerKind.Movement).Select(m => $"; {m.Label} {(m.Kind == MarkerKind.LastSeen ? m.News : m.Kind)} {m.Age} at {m.At.X:0},{m.At.Z:0}"))
+            + string.Concat(_cast.All.Where(a => a.Side == Side.Hostile && a.Showing != Showing.Hidden).Select(a => $"; {_stage.NameOf(a.Id)} {a.Showing} at {a.Feet.X:0},{a.Feet.Z:0}"));
 
     // ---- seeing in ----
 

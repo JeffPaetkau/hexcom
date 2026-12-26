@@ -481,19 +481,24 @@ public sealed class HudFeed
 
             if (Cast.Drawn(c) || c.Rung == Rung.Unaware || _cast.Of(c.Subject) is { Showing: not Showing.Hidden }) continue;
             var kind = KindOf(c);
+            if (kind == MarkerKind.LastSeen)
+            {
+                list.Add(Absent(c));
+                continue;
+            }
             list.Add(new MarkerView
             {
                 Id = $"contact-{c.Subject}", Kind = kind, At = At(c.Place), Radius = (float)c.Blur, Age = c.RoundsOld, Freshness = Fresh(c),
-                Label = kind switch { MarkerKind.LastSeen => _stage.NameOf(c.Subject), MarkerKind.Sound => "Heard", _ => "Movement" },
+                Label = kind == MarkerKind.Sound ? "Heard" : "Movement",
             });
         }
         if (_stage.Mission is { ReliefHere: false, ReliefRound: not null, ReliefBy.At: var by } && by.ToVector() is var road)
             list.Add(new MarkerView { Id = "relief", Kind = MarkerKind.Relief, At = new Vector3(road.X, (float)_field.GroundAt(road.X, road.Y), road.Y), Label = "Relief" });
 
         // Nobody has him in mind any more, but he kept a post there and nobody has seen it empty.
-        foreach (var c in _stage.Remembered.Where(c => _stage.Best(c.Subject) is null or { Rung: Rung.Unaware }))
-            list.Add(new MarkerView { Id = $"post-{c.Subject}", Kind = MarkerKind.LastSeen, At = At(c.Place), Age = c.RoundsOld, Freshness = 0.15f, Label = c.Mind.Role is not null ? $"{_stage.NameOf(c.Subject)}?" : "Somebody?" });
-        foreach (var n in _stage.Noises.Where(n => !list.Any(m => At(n.Place).DistanceTo(m.At) < 4f)))
+        list.AddRange(_stage.Faded.Where(c => _cast.Of(c.Subject) is not { Showing: not Showing.Hidden }).Select(Absent));
+        // A stranger may be heard right beside where a known man was last seen, so that figure does not answer for the noise. A cry is most likely his.
+        foreach (var n in _stage.Noises.Where(n => !list.Any(m => (m.Kind != MarkerKind.LastSeen || n.Noise == NoiseKind.Cry) && At(n.Place).DistanceTo(m.At) < 4f)))
             list.Add(new MarkerView
             {
                 Id = $"noise-{n.Key}", Kind = MarkerKind.Sound, At = At(n.Place), Radius = (float)n.Blur, Label = Words.Label(n.Noise), Age = _stage.Round - n.Round,
@@ -511,8 +516,19 @@ public sealed class HudFeed
         return list;
     }
 
-    private static MarkerKind KindOf(Contact c)
-        => c.Rung >= Rung.Alerted && c.How is not LearnedBy.Sound and not LearnedBy.Flash ? MarkerKind.LastSeen
+    /// <summary>
+    /// The one sign for a man the squad has recognised and does not see, wherever the news of him came from: the same id for as long as the raid lasts,
+    /// so that he moves and pales and is never two men. His stance and the way he faced are left out, since both are only as good as the news.
+    /// </summary>
+    private MarkerView Absent(Contact c) => new()
+    {
+        Id = $"known-{c.Subject}", Kind = MarkerKind.LastSeen, At = At(c.Place), Radius = (float)c.Blur, Age = c.RoundsOld, Label = _stage.NameOf(c.Subject),
+        Freshness = Mathf.Max(0.1f, Mathf.Pow(0.82f, c.RoundsOld)),
+        News = c.How switch { LearnedBy.Sound => "heard", LearnedBy.Flash or LearnedBy.BeingShot => "fired", LearnedBy.Sight => "seen", _ => "reported" },
+    };
+
+    private MarkerKind KindOf(Contact c)
+        => _stage.RoleOf(c.Subject) is not null ? MarkerKind.LastSeen
             : c.How is LearnedBy.Sound or LearnedBy.Flash or LearnedBy.BeingShot ? MarkerKind.Sound : MarkerKind.Movement;
 
     private static float Fresh(Contact c) => Mathf.Clamp(1f - c.RoundsOld * 0.22f, 0.15f, 1f);

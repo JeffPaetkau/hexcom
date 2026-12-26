@@ -63,6 +63,6 @@ bash run.sh 60 --auto --scenario firefight --sound-check             # what is p
 bash run.sh 40 --quit-test briefing                                  # leaves at a bad moment, for a clean end: briefing, menu or close
 ```
 
-Moments for `--scenario`: `start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago ambush within power`. More flags: `--at-round N`,
+Moments for `--scenario`: `start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago ambush within power lost heard stranger signs`. More flags: `--at-round N`,
 `--shot-when "Being watched?"` (the picture waits for a label), `--read N` (with `--auto`: through the briefing, begun N seconds after it is ready), `--careful`, `--switch`,
 `--smoke-first` (bots that creep, cut the power, throw smoke), `--smoke x,z` (a cloud for a picture), `--skip-briefing`, `--way gap|gate|rear|pad`, `--again N` (try again N times), `--difficulty easy|normal|hard`, `--reach a|b|c` (how the walking range is drawn), `--speed N`, `--rounds N`, `--size 1080|4k`, `--hover x,z`, `--focus x,z`, `--yaw`, `--pitch`, `--zoom`.

@@ -442,7 +442,10 @@ public enum MarkerKind
     /// <summary>Something moved, not made out.</summary>
     Movement,
 
-    /// <summary>Where an enemy was last seen.</summary>
+    /// <summary>
+    /// An enemy known by name and not in sight, at the best place known. The interface writes over him who he is and how old the news is; the
+    /// figure on the ground, and the ring round it, belong to the marks.
+    /// </summary>
     LastSeen,
 
     /// <summary>Where an enemy believes one of ours is.</summary>
@@ -474,6 +477,9 @@ public sealed record MarkerView
 
     /// <summary>Rounds old. 0 is this round.</summary>
     public int Age { get; init; }
+
+    /// <summary>For <see cref="MarkerKind.LastSeen"/>: how the last news of him came, as it stands before "2 rounds ago": "seen", "heard", "fired".</summary>
+    public string News { get; init; } = "seen";
 
     /// <summary>1 fresh, towards 0 as it goes stale; the marker fades with it.</summary>
     public float Freshness { get; init; } = 1f;

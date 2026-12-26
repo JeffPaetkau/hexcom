@@ -50,8 +50,10 @@ nothing behind.
 **There is no fog of war on the ground** [Jeff: "abandon all of that"]. The ground is always clear [trial]:
 - an enemy the active soldier sees is drawn solid;
 - one only a squadmate sees is an outline;
-- one lost is a faint marker where last seen, fading as it goes stale;
-- one half noticed is a "movement" or "sound" marker, not a figure;
+- one the squad has recognised and does not see now always has one sign: a flat faded figure of a standing man at the best place known, with his
+  name and how old the news is ("seen 2 rounds ago"). It pales with age. If he is heard elsewhere the same figure goes there, with a ring as wide
+  as the doubt. It has no weapon and no front, because which way he faces now is not known, and it cannot be aimed at [trial];
+- somebody never recognised is a "movement" or "sound" marker, not a figure: somebody, we do not know who [trial];
 - pointing at a hex draws lines from there to every known enemy who could see you there.
 
 On the enemy's turn you see whatever any of your soldiers sees [Jeff].

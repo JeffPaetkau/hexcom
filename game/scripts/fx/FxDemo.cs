@@ -159,6 +159,10 @@ public partial class FxDemo : Node3D
                 _marks.ShowContact("4", ContactMark.Believed, Stand(new Vector2(0.5f, 6.5f)));
                 _marks.ShowContact("5", ContactMark.LastSeen, Stand(new Vector2(-10f, 4f)), 2f, 0.2f);
                 break;
+            case "absent":
+                // Eight known men out of sight, from just lost to long ago, every other one only heard: also what they cost, with --time.
+                for (var i = 0; i < 8; i++) _marks.ShowContact($"{i}", ContactMark.LastSeen, Stand(new Vector2(-10.5f + 3f * i, 4.5f + (i % 2) * 2f)), i % 2 * 2f, Mathf.Pow(0.82f, i));
+                break;
             case "beacons":
                 _marks.ShowBeacon("exit", BeaconKind.Exit, Stand(new Vector2(-10f, 7f)), 2.6f);
                 _marks.ShowBeacon("core", BeaconKind.Objective, Stand(new Vector2(6f, -5.5f)), 1.3f);

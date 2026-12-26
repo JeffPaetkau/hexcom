@@ -533,7 +533,7 @@ public partial class TagLayer : HudPart
     {
         foreach (var m in State.Markers)
         {
-            if (m.Radius <= 0.05f) continue;
+            if (m.Radius <= 0.05f || m.Kind == MarkerKind.LastSeen) continue;
             var colour = Tint(m).Fade(0.55f * Mathf.Lerp(0.35f, 1f, m.Freshness));
             Ring(m.At, m.Radius, colour, m.Kind == MarkerKind.Sound);
         }
@@ -570,6 +570,11 @@ public partial class TagLayer : HudPart
     {
         foreach (var m in State.Markers)
         {
+            if (m.Kind == MarkerKind.LastSeen)
+            {
+                PaintAbsent(m);
+                continue;
+            }
             var colour = Tint(m);
             var alpha = Mathf.Lerp(0.45f, 1f, Mathf.Clamp(m.Freshness, 0, 1));
             var place = m.Kind is MarkerKind.Objective or MarkerKind.Exit or MarkerKind.Relief;
@@ -595,7 +600,7 @@ public partial class TagLayer : HudPart
             // Ground marks are plain signs without a frame, so that a framed hexagon always is a living enemy.
             if (See(m.At, out var foot)) DrawLine(at + new Vector2(0, 10), foot, colour.Fade(0.45f * alpha), 1, true);
             this.Fill(Diamond(at, 13.5f), new Color(Dark, 0.72f * alpha));
-            this.Icon(IconOf(m), at, m.Kind == MarkerKind.LastSeen ? 26 : 16, colour.Fade(alpha));
+            this.Icon(IconOf(m), at, 16, colour.Fade(alpha));
             if (worded)
             {
                 var x = mirrored ? at.X - 15 - words : at.X + 16;
@@ -606,11 +611,31 @@ public partial class TagLayer : HudPart
         }
     }
 
+    /// <summary>
+    /// Over the figure of a man who is not in sight: his name and how old the news is, and nothing with a frame, so that it is never taken for a living
+    /// one. Where there is no room the age goes first; the name stays.
+    /// </summary>
+    private void PaintAbsent(MarkerView m)
+    {
+        if (!See(m.At + Vector3.Up * 2.05f, out var on) || !OnScreen(on)) return;
+        var (first, second) = Tell(m);
+        var hot = Hot == m.Id || Hud.More;
+        var colour = Tint(m).Lerp(Ink, 0.4f).Fade(Mathf.Lerp(0.72f, 1f, Mathf.Clamp(m.Freshness, 0, 1)));
+        float name = HudStyle.Width(first, Strong, 14), wide = Mathf.Max(name, HudStyle.Width(second, Body, 13));
+        var full = new Rect2(-wide / 2f - 2, -30, wide + 4, 30);
+        var both = hot || Room("m:" + m.Id, on, full);
+        var shape = both ? full : new Rect2(-name / 2f - 2, -16, name + 4, 16);
+        var at = Seat("m:" + m.Id, on, shape, out _, true).Round();
+        if (at.DistanceTo(on) > 14) DrawLine(new Vector2(Mathf.Clamp(on.X, at.X - 8, at.X + 8), at.Y + 1), on, colour.Fade(0.4f), 1, true);
+        this.WordsOver(new Vector2(at.X - name / 2f, at.Y + shape.Position.Y), first, Strong, 14, colour);
+        if (both) this.WordsOver(new Vector2(at.X - HudStyle.Width(second, Body, 13) / 2f, at.Y - 15), second, Body, 13, Soft.Fade(colour.A));
+        if (See(m.At, out var foot)) Zone(new Rect2(on.X - 10, on.Y, 20, Mathf.Max(12, foot.Y - on.Y)), m.Id, null);
+    }
+
     private static string IconOf(MarkerView m) => m.Kind switch
     {
         MarkerKind.Sound => m.Label.Contains("oot", StringComparison.OrdinalIgnoreCase) && m.Label.Contains("step", StringComparison.OrdinalIgnoreCase) ? "steps" : "noise",
         MarkerKind.Movement => "moving",
-        MarkerKind.LastSeen => "ghost",
         MarkerKind.ThinksHere => "thinks",
         MarkerKind.Objective => "core",
         MarkerKind.Exit => "exit",
@@ -622,7 +647,7 @@ public partial class TagLayer : HudPart
         var age = m.Age switch { <= 0 => "", 1 => "a round ago", _ => $"{m.Age} rounds ago" };
         return m.Kind switch
         {
-            MarkerKind.LastSeen => (m.Label == "" ? "Last seen" : m.Label, age == "" ? "last seen here" : $"seen {age}"),
+            MarkerKind.LastSeen => (m.Label, age != "" ? $"{m.News} {age}" : m.News == "seen" ? "last seen here" : m.News == "fired" ? "fired from here" : $"{m.News} here"),
             MarkerKind.ThinksHere => ($"{(m.Label == "" ? "He" : m.Label)} thinks", m.Right ? "you’re here, and is right" : "you’re here"),
             MarkerKind.Sound => (m.Label == "" ? "Heard" : m.Label, age),
             MarkerKind.Movement => (m.Label == "" ? "Movement" : m.Label, age),
