@@ -54,6 +54,11 @@ nothing behind.
 - one half noticed is a "movement" or "sound" marker, not a figure;
 - pointing at a hex draws lines from there to every known enemy who could see you there.
 
+**How far he can shoot and see** is drawn as the way he can go is, on Z, and by itself while a shot, overwatch or an ambush is chosen [trial, for
+Jeff: "movement range is shown really clear but sight and shooting range not so much"]. Violet, in bands by the chance of his shot at a man standing
+there: 55% and up, 25% and up, hardly any; past them pale strokes where he only sees. It is the rules' own chance with walls and cover in it, and is
+reckoned from the end of the move being pointed at. The walking range is put away meanwhile. Light only: nothing out of sight is darkened.
+
 On the enemy's turn you see whatever any of your soldiers sees [Jeff].
 
 ## Noticing

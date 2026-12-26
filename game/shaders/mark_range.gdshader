@@ -1,0 +1,72 @@
+shader_type spatial;
+// How well a soldier could shoot at a man standing anywhere, in three bands, and beyond them what he could only see. From the pictures RangeGround
+// makes. Nothing is ever taken from the ground here, only light added: what is out of his sight stays just as it is.
+render_mode unshaded, cull_front, depth_test_disabled, depth_draw_never, shadows_disabled, fog_disabled, blend_premul_alpha;
+
+#include "mark_project.gdshaderinc"
+
+uniform sampler2D fields : filter_linear, repeat_disable;   // metres inside the edge of good, poor, hardly any, in sight; half is the edge
+uniform sampler2D was : filter_linear, repeat_disable;      // the picture before this one
+uniform float blend = 1.0;
+uniform sampler2D levels : filter_linear, repeat_disable;   // rg: lowest and highest standing ground nearby; b: metres to what stops a line
+uniform vec4 area;          // corner x, z, size x, z
+uniform float deepest = 4.0;
+uniform vec4 arc = vec4(0.0, 0.0, 0.0, -1.0);   // where he waits from, x z, which way, and the cosine of how far to either side; -1 is all round
+uniform vec3 good : source_color;
+uniform vec3 poor : source_color;
+uniform vec3 hardly : source_color;
+uniform vec3 sight : source_color;
+
+void fragment() {
+	Ground g = ground_under(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, VIEWPORT_SIZE.y);
+	vec2 uv = (g.at.xz - area.xy) / area.zw;
+	if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) discard;
+
+	vec4 d = (mix(texture(was, uv), texture(fields, uv), blend) * 2.0 - 1.0) * deepest;
+	if (d.a < -0.6) discard;
+	vec4 level = texture(levels, uv);
+	float off = max(level.x - g.at.y, g.at.y - level.y);
+	// As the reach has it: close to things only what is at boot height is ground, in the open the drawn ground may stray.
+	float stray = mix(0.0, 1.5, smoothstep(0.9, 2.2, level.b));
+	float on_ground = (1.0 - smoothstep(0.28 + stray, 0.42 + stray, off)) * smoothstep(0.45, 0.7, g.up);
+	if (on_ground <= 0.0) discard;
+
+	float px = g.pixel;
+	vec4 in_band = smoothstep(vec4(-px), vec4(px), d);
+
+	// At the foot of a wall the wall is the edge, and says so itself.
+	float open = mix(0.25, 1.0, smoothstep(0.05, 0.6, level.b));
+	// Where several bands end at once, at the edge of a shadow, only the innermost is drawn: that is what is lost by a step.
+	vec4 edge = vec4(line(d.r - 0.05, 0.055, px), line(d.g - 0.04, 0.040, px), line(d.b - 0.03, 0.030, px), line(d.a - 0.02, 0.022, px)) * open;
+	edge.g *= smoothstep(0.25, 0.6, d.g - d.r);
+	edge.b *= smoothstep(0.25, 0.6, d.b - d.g);
+	edge.a *= smoothstep(0.25, 0.6, d.a - d.b);
+	vec4 fall = in_band * exp(-max(d, vec4(0.0)) * vec4(1.5, 1.8, 2.2, 2.6)) * open;
+
+	// Paint rather than a lamp: a lamp on pale concrete is only white. As much light goes on as is covered, so nothing gets darker.
+	float light = 0.022 * in_band.b + 0.050 * in_band.g + 0.085 * in_band.r;
+	vec3 hue = mix(hardly, mix(poor, good, in_band.r), in_band.g);
+	vec3 glow = hue * light;
+	glow += good * (edge.r * 1.25 + fall.r * 0.10) + poor * (edge.g * 0.95 + fall.g * 0.07) + hardly * (edge.b * 0.75 + fall.b * 0.04) + sight * edge.a * 0.50;
+
+	// Where he can only see there is nothing to fill in, and a bare line does not say which side of it is his: short strokes run in from it.
+	float only = in_band.a * (1.0 - in_band.b);
+	float stroke = abs(fract((g.at.x + g.at.z) * 0.62) - 0.5) / 0.88;
+	float strokes = line(stroke, 0.030, px) * exp(-max(d.a, 0.0) * 0.45);
+	glow += sight * only * (strokes * 0.20 + exp(-max(d.a, 0.0) * 0.9) * 0.10 + 0.012);
+
+	// Below nothing the cover lifts what is there, as a lamp would. Under a line it is a little cover, so that the line holds on pale ground.
+	float lines = max(max(edge.r * 0.85, edge.g * 0.7), max(edge.b * 0.55, edge.a * 0.4));
+	float cover = mix(light * 0.8, 1.0, lines);
+
+	// The site ends in the middle of open ground, which is no edge of his.
+	vec2 rim = min(g.at.xz - area.xy, area.xy + area.zw - g.at.xz);
+	float k = on_ground * strength * smoothstep(0.4, 4.0, min(rim.x, rim.y));
+	if (arc.w > -1.0) {
+		vec2 way = g.at.xz - arc.xy;
+		float apart = dot(normalize(way + vec2(1e-4)), vec2(sin(arc.z), -cos(arc.z))) - arc.w;
+		k *= mix(0.22, 1.0, smoothstep(-0.01, 0.01, apart));
+	}
+	ALBEDO = glow * k * brightness;
+	ALPHA = clamp(cover * k, -2.0, 1.0);
+}

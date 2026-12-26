@@ -77,6 +77,7 @@ public partial class RaidScene : Node3D
         _hud = new BattleHud();
         AddChild(_hud);
         _hud.BriefingAccepted += Start;
+        _hud.Ranging = _asked.Range;
         _hud.QuitPressed += Quit;
         _hud.WayChosen += Move;
         _hud.Paused += open => _menu = open;

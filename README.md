@@ -31,6 +31,7 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 | Space | confirm, or take the suggested answer; held while things happen, hurries them |
 | Backspace | end the turn |
 | Ctrl | show everything that is known |
+| Z | how far he can shoot and see, from here or from the end of the move pointed at: a tap switches it, or hold it |
 | L | the log |
 | W A S D, arrows, screen edges, middle drag | pan |
 | Q and E, right drag | turn the camera |
@@ -65,4 +66,4 @@ bash run.sh 40 --quit-test briefing                                  # leaves at
 
 Moments for `--scenario`: `start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago ambush within power`. More flags: `--at-round N`,
 `--shot-when "Being watched?"` (the picture waits for a label), `--read N` (with `--auto`: through the briefing, begun N seconds after it is ready), `--careful`, `--switch`,
-`--smoke-first` (bots that creep, cut the power, throw smoke), `--smoke x,z` (a cloud for a picture), `--skip-briefing`, `--way gap|gate|rear|pad`, `--again N` (try again N times), `--difficulty easy|normal|hard`, `--reach a|b|c` (how the walking range is drawn), `--speed N`, `--rounds N`, `--size 1080|4k`, `--hover x,z`, `--focus x,z`, `--yaw`, `--pitch`, `--zoom`.
+`--smoke-first` (bots that creep, cut the power, throw smoke), `--smoke x,z` (a cloud for a picture), `--skip-briefing`, `--way gap|gate|rear|pad`, `--again N` (try again N times), `--difficulty easy|normal|hard`, `--reach a|b|c` (how the walking range is drawn), `--range` (as if Z had been pressed), `--speed N`, `--rounds N`, `--size 1080|4k`, `--hover x,z`, `--focus x,z`, `--yaw`, `--pitch`, `--zoom`.

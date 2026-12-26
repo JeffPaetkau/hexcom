@@ -29,7 +29,7 @@ public sealed class HudFeed
     private readonly Marks _marks;
     private readonly BattleHud _hud;
     private readonly HashSet<string> _marked = new(), _fans = new(), _beacons = new();
-    private (int, int, bool, HudPhase) _shown = (-1, -1, false, HudPhase.Others);
+    private (int, int, bool, HudPhase, bool) _shown = (-1, -1, false, HudPhase.Others, false);
     private object? _reachShown;
     private IReadOnlyList<Barrier>? _barriers;
     private int _barriersOf = -1;
@@ -68,7 +68,7 @@ public sealed class HudFeed
 
     public void Refresh(HudPhase phase, bool force = false)
     {
-        var now = (_stage.Version, _intent.Version, _intent.Open, phase);
+        var now = (_stage.Version, _intent.Version, _intent.Open, phase, _hud.Ranging);
         if (now == _shown && !force) return;
         _shown = now;
         State = Build(phase);
@@ -110,6 +110,7 @@ public sealed class HudFeed
             Markers = Markers(),
             Reaction = _intent.Offer is { } offer ? Asking(offer) : null,
             Mission = Mission(),
+            Range = open ? RangeOf() : null,
         };
     }
 
@@ -602,10 +603,14 @@ public sealed class HudFeed
     private void Ground()
     {
         var me = _intent.Open ? _survey.Active : null;
-        if (me is null || _intent.Mode != Mode.Move)
+        // Both at once would be read as one: while the range is up the way to go is left to the path and the figure at its end.
+        if (me is null || _intent.Mode != Mode.Move || _hud.Ranging)
         {
             if (_reachShown is not null) _marks.HideReach();
             _reachShown = null;
+        }
+        if (me is null || _intent.Mode != Mode.Move)
+        {
             _marks.HidePath();
             _marks.HideGhost();
         }
@@ -614,6 +619,8 @@ public sealed class HudFeed
         else _marks.HideActive();
 
         Lap?.Invoke("ground:man");
+        Range(me);
+        Lap?.Invoke("ground:range");
         Fans(me);
         Lap?.Invoke("ground:fans");
         Contacts();
@@ -649,6 +656,39 @@ public sealed class HudFeed
                 _marks.HideSightLines();
                 break;
         }
+    }
+
+    // ---- how far he can shoot and see ----
+
+    /// <summary>By itself when he is about to shoot or to wait for somebody, otherwise when it is asked for.</summary>
+    private bool RangeWanted => _hud.Ranging || _intent.Mode is Mode.Aim or Mode.Overwatch or Mode.Ambush;
+
+    /// <summary>The end of the move being pointed at, which is what has to be decided, or where he is.</summary>
+    private Hex RangeFrom(Soldier me) => _intent.Mode == Mode.Move && MovePlanned() is { Allowed: true } && _intent.HoverUnit is null ? _intent.Hover!.Value : me.Hex;
+
+    private void Range(Soldier? me)
+    {
+        if (me is null || !RangeWanted)
+        {
+            _marks.HideRange();
+            return;
+        }
+        var waiting = _intent.Mode is Mode.Overwatch or Mode.Ambush;
+        _marks.TurnRange(At(me.Hex), waiting ? (float)_intent.ArcBearing(me) : 0f, waiting ? (float)_intent.Arc : 360f);
+        _survey.ShowRange(_marks, RangeFrom(me), me.Stance, _intent.Mode == Mode.Aim ? _intent.FireMode : null, waiting);
+    }
+
+    private static readonly (Color, string)[] RangeBands =
+    {
+        (Marks.ShotGood, $"{Marks.GoodChance * 100:0}% and up"), (Marks.ShotPoor, $"{Marks.PoorChance * 100:0}% and up"), (Marks.ShotHardly, "Hardly any"), (Marks.InSight, "Only sees"),
+    };
+
+    private RangeView? RangeOf()
+    {
+        if (_survey.Active is not { } me || !RangeWanted) return null;
+        var mode = (_intent.Mode == Mode.Aim ? _intent.FireMode : null) ?? Intent.Usual(me);
+        var shot = mode.Rounds > 1 ? mode.Name : $"{mode.Name} shot";
+        return new RangeView($"{shot} {(RangeFrom(me) == me.Hex ? "from here" : "from the end of the move")}", RangeBands);
     }
 
     private void PutAway()
@@ -688,6 +728,7 @@ public sealed class HudFeed
         _marks.ShowThrow(Eye(me), At(far.Hex), 4f, true);
         _marks.ShowLandings(new[] { (At(far.Hex), 1f, false) });
         _marks.ShowSmoke("aim", At(far.Hex), 3f, (_, _) => true);
+        _survey.WarmRange(_marks, me);
     }
 
     public void Rehearsed()
@@ -697,6 +738,7 @@ public sealed class HudFeed
         _fans.Remove("rehearsed");
         _shown = default;
         _hud.Show(State);
+        _marks.HideRange();
         _marks.HideReach();
         _marks.HidePath();
         _marks.HideGhost();
@@ -706,7 +748,7 @@ public sealed class HudFeed
 
     private void Moving(Soldier me)
     {
-        if (_survey.Reach is { } reach && !ReferenceEquals(reach, _reachShown))
+        if (!_hud.Ranging && _survey.Reach is { } reach && !ReferenceEquals(reach, _reachShown))
         {
             _reachShown = reach;
             if (_barriersOf != _field.Version) (_barriers, _barriersOf) = (_survey.Barriers(), _field.Version);

@@ -801,6 +801,7 @@ public partial class PauseScreen : HudScreen
             ("Right drag", "Swing round"),
             ("F", "Back to the soldier"),
             ("CTRL", "Hold to show everything known"),
+            ("Z", "How far he can shoot and see: tap or hold"),
             ("L", "What happened"),
         }),
         ("The same by letter", new[]

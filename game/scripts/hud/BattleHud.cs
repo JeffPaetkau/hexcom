@@ -127,6 +127,7 @@ public partial class BattleHud : CanvasLayer
     private readonly BannerPart _banner = new();
     private readonly ExchangePart _exchange = new();
     private readonly TipPart _tips = new();
+    private readonly RangeLegend _range = new();
     private readonly BriefingScreen _briefing = new();
     private readonly DebriefScreen _debrief = new();
     private readonly PauseScreen _pause = new();
@@ -139,7 +140,7 @@ public partial class BattleHud : CanvasLayer
     {
         Layer = 10;
         // From the back to the front.
-        _parts.AddRange(new HudPart[] { _tags, _mission, _strip, _log, _soldier, _bar, _end, _target, _blast, _smoke, _reaction, _tips, _exchange, _banner, _tip, _briefing, _debrief, _pause });
+        _parts.AddRange(new HudPart[] { _tags, _mission, _strip, _log, _soldier, _bar, _end, _target, _blast, _smoke, _reaction, _range, _tips, _exchange, _banner, _tip, _briefing, _debrief, _pause });
         foreach (var part in _parts)
         {
             part.Hud = this;
@@ -259,6 +260,18 @@ public partial class BattleHud : CanvasLayer
 
     public void HoldMore(bool on) => More = on;
 
+    /// <summary>The range of the soldier in hand is wanted on the ground. A tap of Z switches it, and holding Z shows it for as long.</summary>
+    public bool Ranging { get; set; }
+
+    private ulong _rangingSince;
+
+    private void RangeKey(bool down)
+    {
+        const ulong tap = 350;
+        if (down) (_rangingSince, Ranging) = (Ranging ? 0 : Time.GetTicksMsec(), !Ranging);
+        else if (_rangingSince > 0 && Time.GetTicksMsec() - _rangingSince > tap) Ranging = false;
+    }
+
     private bool _pinned;
 
     // ---- For the parts.
@@ -267,7 +280,7 @@ public partial class BattleHud : CanvasLayer
     internal IEnumerable<Rect2> Furniture()
     {
         foreach (var part in _parts)
-            if (part is SoldierPanel or ActionBar or EndTurnButton or TargetPanel or ThrowPanel or ReactionPanel or TurnStrip or MissionLine or TipPart or ExchangePart && part.Wanted && part.Home.Size.X > 0)
+            if (part is SoldierPanel or ActionBar or EndTurnButton or TargetPanel or ThrowPanel or ReactionPanel or TurnStrip or MissionLine or TipPart or RangeLegend or ExchangePart && part.Wanted && part.Home.Size.X > 0)
                 // The soldier's panel carries his marks above it.
                 yield return part is SoldierPanel ? part.Home.GrowIndividual(4, 34, 4, 4) : part.Home.Grow(4);
     }
@@ -412,6 +425,7 @@ public partial class BattleHud : CanvasLayer
     {
         var key = e.Keycode != Key.None ? e.Keycode : e.PhysicalKeycode;
         if (key == Key.Ctrl) { More = e.Pressed; return; }
+        if (key == Key.Z && !e.Pressed) { RangeKey(false); return; }
         if (!e.Pressed || e.CtrlPressed || e.AltPressed || e.MetaPressed) return;
 
         if (Page is { } page)
@@ -425,6 +439,7 @@ public partial class BattleHud : CanvasLayer
         if (e.Echo) return;
 
         if (key == Key.L) { ToggleLog(); Used(); return; }
+        if (key == Key.Z) { RangeKey(true); Used(); return; }
 
         if (State.Phase == HudPhase.Reaction && State.Reaction is { } reaction)
         {

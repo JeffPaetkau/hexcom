@@ -44,7 +44,7 @@ internal sealed class ReachField
 
     private struct Cell { public Vector2 At; public float Y, Cost; public sbyte Band; public bool Known; }
 
-    private readonly record struct Wall(Vector2 A, Vector2 B, float Half, bool FreeA, bool FreeB, float Length);
+    internal readonly record struct Wall(Vector2 A, Vector2 B, float Half, bool FreeA, bool FreeB, float Length);
 
     public static ReachField? Build(IReadOnlyList<ReachCell> cells, IReadOnlyList<Barrier> barriers, Vector3 from)
     {
@@ -295,7 +295,7 @@ internal sealed class ReachField
     }
 
     // Other builders share this machine: a few threads are plenty.
-    private static readonly ParallelOptions Few = new() { MaxDegreeOfParallelism = 4 };
+    internal static readonly ParallelOptions Few = new() { MaxDegreeOfParallelism = 4 };
 
     private static (int Q, int R) Index(Vector2 offset)
     {
@@ -314,7 +314,7 @@ internal sealed class ReachField
         return t <= 0f ? 0f : t * t * t;
     }
 
-    private static Wall[] Walls(IReadOnlyList<Barrier> barriers, Vector2 low, Vector2 high)
+    internal static Wall[] Walls(IReadOnlyList<Barrier> barriers, Vector2 low, Vector2 high)
     {
         var area = new Rect2(low, high - low).Grow(1f);
         var kept = new List<Barrier>();
@@ -342,7 +342,7 @@ internal sealed class ReachField
     }
 
     /// <summary>How much of a hex's pull gets from it to here: nothing through a wall, some past its loose end.</summary>
-    private static float Seen(Vector2 from, Vector2 to, Wall[] close)
+    internal static float Seen(Vector2 from, Vector2 to, Wall[] close)
     {
         var seen = 1f;
         var d = to - from;
@@ -365,7 +365,7 @@ internal sealed class ReachField
         return seen;
     }
 
-    private static float OffWall(Vector2 at, Wall[] close)
+    internal static float OffWall(Vector2 at, Wall[] close)
     {
         var nearest = 5f;
         foreach (var wall in close) nearest = Math.Min(nearest, Geometry.Distance(at, wall.A, wall.B) - wall.Half - WallGap);
@@ -470,7 +470,7 @@ internal sealed class ReachField
     }
 
     /// <summary>Walls sorted into two-metre squares of the plan, each holding those near enough to matter there.</summary>
-    private sealed class Buckets
+    internal sealed class Buckets
     {
         private const float Side = 2f;
         private readonly Wall[][] _cells;

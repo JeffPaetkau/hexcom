@@ -107,6 +107,8 @@ glass from `view.Field` and the view's own events.
 Draw a figure when `Rung >= Alerted && InView` (solid if the active soldier's own contact is in view, else outline), a faded marker when not in
 view, and a "movement" or "sound" marker below that, `Blur` metres wide. `Contact.Mind` is null where he cannot be read.
 
+`AskRange(soldier, hex, stance)` and then `Ranges.Answer(question)`, on any thread, give the chance of a shot from there at a man standing in every hex of the site,
+and whether he would be seen: some 20 ms for all of it.
 `Report(hex, stance)` gives a line to every known opponent (for hover sight lines) and the danger of standing there.
 `Plan(...).Witnesses` says which known opponents would see or hear the order. `Plan(...).Threats`, on every order, says who already knows of him, as
 far as can be told, and could shoot him while he does it or where it leaves him, with about the chance of a standard shot. A door the order itself
