@@ -1,0 +1,139 @@
+seed 202 night 202 way rear level normal
+move -21,-32 c
+end
+move -25.11,-35.50 crouch
+end
+move -26.85,-33.50 crouch
+end
+move -25.98,-35.00 crouch
+end
+move -16,-32 c
+end
+move -21,-31 c
+end
+move -20,-34 c
+end
+move -22,-33 c
+end
+move -8,-32 c
+end
+move -14,-32 c
+end
+move -17,-32 c
+end
+move -15,-33 c
+end
+stand
+fire E2 aimed
+throw 2,-21
+end
+stand
+fire E2 burst
+crouch
+end
+stand
+fire E4 aimed
+crouch
+end
+move -13,-33 w
+fire E4 standard
+fire E4 standard
+end
+stand
+fire E4 standard
+crouch
+end
+stand
+fire E4 aimed
+crouch
+end
+move -7,-22 w
+move -5,-21 w
+crouch
+end
+move -8,-26 w
+crouch
+end
+move 0,-22 w
+crouch
+end
+move 3,-22 w
+crouch
+watch 95 120
+move -3,-21 w
+crouch
+watch 280 130
+move -14,-32 w
+watch 105 110
+move 9,-18 w
+throw 4,-19
+move 9,-17 w
+end
+move 8,-20 w
+fire E6 standard
+end
+answer Lin suggested
+watch 250 130
+stand
+fire E5 standard
+fire E5 standard
+end
+move 9,-20 w
+fire E6 burst
+move 7,-22 w
+end
+reload
+crouch
+watch 125 120
+end
+move 3,-18 w
+use
+move 9,-22 w
+end
+move -11,-28 w
+end
+smoke 5,-23
+move -8,-27 w
+crouch
+end
+move -9,-26 w
+crouch
+turn 100
+end
+end
+move -22.52,-35.00 walk
+end
+end
+move -14.72,-29.50 walk
+watch 100 120
+move -27.71,-29.00 walk
+end
+answer Oka hold
+move -43.30,-35.00 walk
+end
+stand
+fire E1 standard
+fire E1 standard
+end
+move -41.57,-34.00 walk
+end
+move -25.98,-33.00 walk
+end
+move -46.77,-38.00 walk
+end
+move -31.18,-33.00 walk
+end
+move -48.50,-37.00 walk
+end
+move -38.97,-33.50 walk
+end
+leave
+move -51.10,-36.50 walk
+end
+move -45.03,-39.00 walk
+end
+leave
+move -50.23,-40.00 walk
+end
+leave
+leave

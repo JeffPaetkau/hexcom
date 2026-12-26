@@ -28,7 +28,7 @@ internal sealed partial class Screen
     {
         var m = _v.Mission;
         Console.WriteLine($"== Round {_v.Round}  clock {_v.Clock / 10.0:0} s  core {m.Core}{(m.CoreAt is { } c ? $" at {P(c)}" : "")}{(m.Carrier is { } who ? $" with {Name(who)}" : "")}"
-            + $"{(m.AlarmRaised ? $"  ALARM RAISED, relief {(m.ReliefHere ? "is here" : $"in round {m.ReliefRound}{(m.ReliefBy is { } road ? $" by {road.Name}" : "")}")}" : "")}{(m.PowerCut ? "  power cut" : "")}{(m.Over ? $"  OVER: {m.Verdict}" : "")}");
+            + $"{(m.AlarmRaised ? "  ALARM RAISED" : "")}{(m.PowerCut ? "  power cut" : "")}{(m.ReliefHere ? "  relief is here" : m.ReliefRound is { } due ? $"  relief in round {due}{(m.ReliefBy is { } road ? $" by {road.Name}" : "")}" : "")}{(m.Over ? $"  OVER: {m.Verdict}" : "")}");
         Console.WriteLine("Turn: " + string.Join(" > ", _v.Strip.Select(s => (s.Active ? "*" : s.Acted ? "(" : "") + (s.Side == Side.Player ? s.Name : _t.LabelOf(s.Soldier)) + (s.Acted && !s.Active ? ")" : ""))));
         foreach (var s in _v.Own)
         {
@@ -46,7 +46,7 @@ internal sealed partial class Screen
     public void Short()
     {
         var m = _v.Mission;
-        Console.WriteLine($"== R{_v.Round}{(m.Core == CoreState.InPlace ? "" : $" core {m.Core}")}{(m.AlarmRaised ? $" ALARM, relief {(m.ReliefHere ? "here" : $"R{m.ReliefRound}")}" : "")}{(m.PowerCut ? " power cut" : "")}{(m.Over ? $" OVER: {m.Verdict}" : "")}  "
+        Console.WriteLine($"== R{_v.Round}{(m.Core == CoreState.InPlace ? "" : $" core {m.Core}")}{(m.AlarmRaised ? " ALARM" : "")}{(m.PowerCut ? " power cut" : "")}{(m.ReliefHere ? " relief here" : m.ReliefRound is { } due ? $" relief R{due}" : "")}{(m.Over ? $" OVER: {m.Verdict}" : "")}  "
             + string.Join(" > ", _v.Strip.Select(s => (s.Active ? "*" : s.Acted ? "(" : "") + (s.Side == Side.Player ? s.Name : _t.LabelOf(s.Soldier)) + (s.Acted && !s.Active ? ")" : ""))));
         foreach (var s in _v.Own)
         {
@@ -128,7 +128,7 @@ internal sealed partial class Screen
         Turned t when !Ours(t.Soldier) => $"{Name(t.Soldier)} turns to {t.To:0}",
         StanceChanged c when !Ours(c.Soldier) => $"{Name(c.Soldier)} {(c.Stance == Stance.Crouching ? "gets down" : "stands up")}",
         ShotFired f => $"{Name(f.Shooter)} fires ({f.Weapon} {f.Mode} {f.Round}/{f.Rounds}) at {Name(f.Aimed)}: {(f.StruckSoldier is { } hit ? $"HITS {Name(hit)}" : $"misses, {f.Struck.ToString().ToLowerInvariant()} {f.StruckId}")}",
-        ShotGlimpsed g => $"A {(g.Family == WeaponFamily.Energy ? "beam" : "shot")} from about {g.From.X:0},{g.From.Z:0} strikes {(g.StruckSoldier is { } hit ? Name(hit) : g.Struck.ToString().ToLowerInvariant())} at {g.End.X:0},{g.End.Z:0}",
+        ShotGlimpsed g => $"A {(g.Family == WeaponFamily.Energy ? "beam" : "shot")} out of the dark, by way of {g.From.X:0},{g.From.Z:0}, strikes {(g.StruckSoldier is { } hit ? Name(hit) : g.Struck.ToString().ToLowerInvariant())} at {g.End.X:0},{g.End.Z:0}",
         Hurt h => $"{Name(h.Soldier)} loses {h.Damage}{(Ours(h.Soldier) ? $", {h.HitPointsLeft} left" : "")}",
         WentDown d => $"** {Name(d.Soldier)} IS DOWN{(d.FoundSo ? " (found so)" : "")}",
         Suppressed s => $"{Name(s.Soldier)} is pinned, -{s.BankLost} bank",
