@@ -1,0 +1,49 @@
+using System;
+using System.Linq;
+using Hexcom.Rules.Battles;
+using Hexcom.Rules.Sites;
+using Side = Hexcom.Rules.Side;
+
+namespace Hexcom.Game.Play;
+
+/// <summary>Moments worth a picture. The match is played by bots without one until the moment comes, then the picture takes over from there.</summary>
+public static class Scenarios
+{
+    public const string Names = "start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago ambush within power short";
+
+    /// <summary>Whether a battle has got to a scenario's moment. Null for a name that is not one.</summary>
+    public static Func<Battle, bool>? Reached(string name) => name switch
+    {
+        "start" => b => Ours(b),
+        "contact" or "overwatch" => b => Ours(b) && Sees(b),
+        "aiming" or "shot" or "burst" => b => Ours(b) && Sees(b) && b.View(Side.Player).ContactsOf(b.Active!.Id).Any(c => c.InView && b.Plan(new FireOrder(c.Subject)) is { Allowed: true, Shot.Chance: > 0.3 }) && (name != "burst" || b.Active!.Weapon.Mode("Burst") is not null),
+        "grenade" => b => Ours(b) && Sees(b) && b.Active!.Grenades > 0 && b.View(Side.Player).ContactsOf(b.Active.Id).Any(c => c.InView && c.Rung >= Rung.Alerted && b.Plan(new ThrowOrder(c.Place)).Allowed),
+        "smoke" => b => Ours(b) && Sees(b) && b.Active!.Smokes > 0,
+        "reaction" => b => b.Phase == Phase.Reaction && b.Window!.Asked == Side.Player,
+        "watching" => b => Ours(b) && b.Plan(new EndTurnOrder()).Keeps is not null,
+        "remembered" => b => Ours(b) && b.View(Side.Player).Remembered.Count > 0,
+        // Somebody gone from sight whom a grenade would still find, if he has not moved.
+        "ago" => b => Ours(b) && b.Active!.Grenades > 0 && b.View(Side.Player).ContactsOf(b.Active.Id).Concat(b.View(Side.Player).Remembered)
+            .Any(c => c is { InView: false, RoundsOld: > 0 } && b.Plan(new ThrowOrder(c.Place)) is { Allowed: true, Blast.Victims.Count: > 0 }),
+        // The core, or the power, a click away.
+        "within" => b => Ours(b) && b.Mission.Core == CoreState.InPlace && b.Plan(new UseOrder(b.Site.Places.First(p => p.Kind == PlaceKind.Objective).Id)).Allowed,
+        "power" => b => Ours(b) && b.Site.Places.Any(p => p.Kind == PlaceKind.Power && b.Plan(new UseOrder(p.Id)).Allowed),
+        // A grenade and smoke on him, and not the points to throw either.
+        "short" => b => b.Phase == Phase.Order && b.Active is { Side: Side.Player, Grenades: > 0, Smokes: > 0, Ap: > 0 and < 25 },
+        "ambush" => b => Ours(b) && b.Plan(new EndTurnOrder()).Keeps is { Ambush: true },
+        "firefight" => b => Ours(b) && Sees(b) && b.Mission.Statistics.Shots >= 8,
+        "inside" => b => Ours(b) && b.Field.BuildingAt(b.Active!.Hex)?.Id == "main" && b.Mission.Statistics.Shots > 0
+            && b.View(Side.Player).ContactsOf(b.Active.Id).Any(c => c.InView && b.Field.BuildingAt(c.Place)?.Id == "main"),
+        "indoors" => b => Ours(b) && b.Field.BuildingAt(b.Active!.Hex)?.Id == "main",
+        "core" => b => Ours(b) && b.Mission.Core == CoreState.Carried,
+        "debrief" or "account" => b => b.Phase == Phase.Over,
+        _ => null,
+    };
+
+    /// <summary>The action to have chosen once there, or null.</summary>
+    public static string? Then(string name) => name switch { "aiming" => "fire:Standard", "burst" => "fire:Burst", "overwatch" => "overwatch", "grenade" => "grenade", "smoke" => "smoke", _ => null };
+
+    private static bool Ours(Battle b) => b.Phase == Phase.Order && b.Active is { Side: Side.Player } a && a.Ap >= 60;
+
+    private static bool Sees(Battle b) => b.View(Side.Player).ContactsOf(b.Active!.Id).Any(c => c.InView && c.Rung >= Rung.Alerted);
+}

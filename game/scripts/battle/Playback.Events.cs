@@ -1,0 +1,660 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Hexcom.Game.Fx;
+using Hexcom.Game.Interface;
+using Hexcom.Rules;
+using Hexcom.Rules.Battles;
+using Hexcom.Rules.Grounds;
+using Hexcom.Rules.Sites;
+using Family = Hexcom.Rules.Battles.WeaponFamily;
+using Surface = Hexcom.Game.Fx.Surface;
+
+namespace Hexcom.Game.Play;
+
+/// <summary>What each kind of event looks and sounds like.</summary>
+public sealed partial class Playback
+{
+    private readonly Dictionary<int, Rung> _knewUs = new();
+    private readonly HashSet<int> _announced = new();
+    private bool _grenadeShown;
+    private double _bannered = -1000;
+
+    private Sound? Ear => Sound.Instance;
+
+    // ---- who and where ----
+
+    /// <summary>A name the squad may use for somebody.</summary>
+    public string NameOf(int id) => _stage.Called(id);
+
+    internal static string Capital(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
+
+    private Vector3 At(Hex hex) => _footing.At(hex);
+
+    private bool Seen(int id) => _cast.Of(id) is { } a && (a.Showing != Showing.Hidden || a.Held);
+
+    private Actor? Drawn(int id) => Seen(id) ? _cast.Of(id) : null;
+
+    /// <summary>Open the building something was seen to happen in for a moment.</summary>
+    private void Reveal(Vector3 at)
+    {
+        foreach (var building in _site.Site.Buildings)
+            if (Plan.Inside(building.Outline, new Rules.Sites.Point(at.X, at.Z))) Shown[building.Id] = 3f;
+    }
+
+    /// <summary>Send the camera where an event is about to happen, if it needs to go. True when the event should wait for it.</summary>
+    private bool Attend(BattleEvent e)
+    {
+        switch (e)
+        {
+            case TurnBegan t when _stage.OwnOf(t.Soldier) is { } own:
+                _eye.Greet(At(own.Hex), Goal(At(own.Hex)));
+                return false;
+            case Stepped s when _stage.IsOurs(s.Soldier):
+                _eye.Keep(s.ToSpot.ToVector());
+                return false;
+            case Stepped s:
+                _eye.Look(s.FromSpot.ToVector());
+                break;
+            case ShotFired { Round: <= 1 } s:
+                // Where a miss ends up is no place to look.
+                var from = Drawn(s.Shooter)?.Feet ?? s.Muzzle.ToVector();
+                _eye.LookAtBoth(from, Drawn(s.Aimed)?.Feet ?? (s.Struck == Struck.Nothing ? from : s.End.ToVector()));
+                break;
+            case ShotGlimpsed s:
+                _eye.Look(s.Struck == Struck.Nothing ? s.From.ToVector() : s.End.ToVector());
+                break;
+            case GrenadeThrown g:
+                _eye.LookAtBoth(g.To.ToVector(), g.From.ToVector());
+                break;
+            case WentDown d when _cast.Of(d.Soldier) is { } lost:
+                _eye.Look(lost.Feet);
+                break;
+            case ContactChanged c when Cast.Drawn(c.Contact) && !_announced.Contains(c.Subject) && Worth(c):
+                _eye.Look(At(c.Contact.Place));
+                break;
+            default:
+                return false;
+        }
+        if (!_eye.OnItsWay) return false;
+        HoldUntil(() => !_eye.OnItsWay, 1.6 * Rate);
+        return true;
+    }
+
+    /// <summary>Whether a man just seen is worth going to look at: always while it is quiet, and in a fight only when he is close.</summary>
+    private bool Worth(ContactChanged c)
+        => _stage.Mission is not { AlarmRaised: true } && !_stage.Fighting
+            || _stage.OwnOf(c.Observer) is { } observer && At(observer.Hex).DistanceTo(At(c.Contact.Place)) < 22f;
+
+    /// <summary>Where the squad is headed: the core, and once they have it the nearest way out.</summary>
+    private Vector3 Goal(Vector3 from)
+    {
+        if (_stage.Mission is not { } mission) return from;
+        if (mission.Core is CoreState.InPlace or CoreState.Dropped && mission.CoreAt is { } core) return At(core);
+        return mission.Exits.Select(x => new Vector3((float)x.At.X, from.Y, (float)x.At.Z)).OrderBy(from.DistanceTo).FirstOrDefault(from);
+    }
+
+    /// <summary>How long the siren is heard at full strength, and how long it takes to die away: real seconds, whatever the speed of play.</summary>
+    private const float SirenSeconds = 3.5f, SirenFades = 3.5f;
+
+    // ---- one by one ----
+
+    private void Play(BattleEvent e)
+    {
+        var knew = e is ContactChanged change ? _stage.Best(change.Subject) : null;
+        _stage.Apply(e);
+
+        switch (e)
+        {
+            case RoundBegan r:
+                if (r.Round > 1) _hud.Announce(new Banner($"ROUND {r.Round}"));
+                _hud.AddLog(new LogLine($"Round {r.Round}"));
+                break;
+
+            case TurnBegan t:
+                Turn(t);
+                break;
+
+            case Stepped s:
+                Step(s);
+                break;
+
+            case Turned t:
+                if (_cast.Of(t.Soldier) is { } turner) turner.Wanted = (float)t.To;
+                Along(t.At, t.Ticks, _ => { });
+                break;
+
+            case StanceChanged c:
+                if (_cast.Of(c.Soldier) is { } bender) bender.Crouched = c.Stance == Stance.Crouching;
+                Along(c.At, c.Ticks, _ => { });
+                break;
+
+            case ShotFired s:
+                Shoot(s);
+                break;
+
+            case ShotGlimpsed s:
+                Glimpse(s);
+                break;
+
+            case Hurt h:
+                Wound(h);
+                break;
+
+            case WentDown d:
+                GoDown(d);
+                break;
+
+            case Suppressed s when Drawn(s.Soldier) is { } pinned:
+                _hud.Pop(pinned.Figure.HeadTop, "Suppressed", PopKind.Note);
+                break;
+
+            case WeaponReadied w when Drawn(w.Soldier) is { } loader:
+                loader.Figure.Do(w.Family == Family.Kinetic ? Deed.Reload : Deed.Cool, w.Ticks / 10f);
+                Ear?.PlayAt(w.Family == Family.Kinetic ? Cue.Reload : Cue.Cooling, loader.Chest);
+                Hold(0.9);
+                break;
+
+            case GrenadeThrown g:
+                Throw(g);
+                break;
+
+            case GrenadeBurst b:
+                Reveal(b.Centre.ToVector());
+                if (!_grenadeShown) HoldFor(_effects.Explode(b.Centre.ToVector(), (float)b.Radius), 3);
+                _grenadeShown = false;
+                break;
+
+            case SmokeGrew s:
+                if (!s.FoundSo) Reveal(s.Cloud.Centre.ToVector());
+                Smoke(s.Cloud, s.FoundSo);
+                if (!s.FoundSo)
+                {
+                    _hud.AddLog(new LogLine($"Smoke: thick until round {s.ThinsRound}, gone in round {s.GoneRound}.", LogKind.Plain));
+                    Hold(0.9);
+                }
+                break;
+
+            case SmokeThinned s:
+                _effects.ThinSmoke($"{s.Cloud}");
+                break;
+
+            case SmokeGone s:
+                _effects.ClearSmoke($"{s.Cloud}");
+                break;
+
+            case GlassBroken g:
+                if (g.FoundSo) _site.BreakGlass(g.WallId);
+                else Shatter(g.WallId);
+                break;
+
+            case NoiseHeard n:
+                Hear(n);
+                break;
+
+            case ContactChanged c:
+                Notice(c, knew);
+                break;
+
+            case WordPassed { Channel: Channel.Radio or Channel.Shout } w when Drawn(w.Caller) is { } caller:
+                Call(caller, w.Channel, true);
+                break;
+
+            case SeenCalling c when Drawn(c.Caller) is { } caller:
+                Call(caller, c.Channel, false);
+                _hud.AddLog(new LogLine($"{Capital(NameOf(c.Caller))} {(c.Channel == Channel.Shout ? "shouts a warning" : "reports in")}.", LogKind.Theirs));
+                break;
+
+            case Reacted { Kind: not ReactionKind.Surprise } r when Drawn(r.Soldier) is null:
+                _reaction = (r.Soldier, r.Kind);
+                break;
+
+            case Reacted r when Drawn(r.Soldier) is { } reactor:
+                _reaction = (r.Soldier, r.Kind);
+                if (r.Action != ReactionAction.Hold)
+                    _hud.Pop(reactor.Figure.HeadTop, r.Kind == ReactionKind.Surprise ? "Reacts" : r.Kind.ToString(), PopKind.Note);
+                break;
+
+            case DoorMoved d:
+                Door(d);
+                break;
+
+            case AlarmRaised a:
+                _site.SetAlarm(true);
+                Ear?.Start("siren", Loop.AlarmSiren);
+                // It has said what it has to say. The red lamps and the line at the top go on saying it, without the noise.
+                GetTree().CreateTimer(SirenSeconds).Timeout += () => Ear?.Stop("siren", SirenFades);
+                if (_site.Site.Places.FirstOrDefault(p => p.Id == a.PanelId) is { } panel)
+                    Ear?.PlayAt(Cue.AlarmPanel, new Vector3((float)panel.At.X, _site.GroundAt((float)panel.At.X, (float)panel.At.Z) + 1.2f, (float)panel.At.Z));
+                _hud.Announce(new Banner("ALARM RAISED", $"Relief team in round {a.ReliefRound}{By(a.From)}", BannerKind.Grave));
+                _hud.AddLog(new LogLine($"The alarm is up. Relief is due in round {a.ReliefRound}{By(a.From)}.", LogKind.Warning));
+                Hold(0.8);
+                break;
+
+            case PowerCut cut:
+                _site.SetPower(false);
+                foreach (var id in new[] { "generator-a", "generator-b", "fence", "siren" }) Ear?.Stop(id, 0.6f);
+                _hud.Announce(new Banner("POWER CUT", "The energy fence is down and the lamps are out"));
+                _hud.AddLog(new LogLine("The power is out.", LogKind.Ours));
+                if (cut.ReliefRound is { } comes) _hud.AddLog(new LogLine($"Somebody will come to see to it: relief in round {comes}{By(cut.From)}.", LogKind.Warning));
+                Hold(0.8);
+                break;
+
+            case AlarmCut:
+                _site.SetAlarm(false);
+                Ear?.Stop("siren");
+                _hud.Announce(new Banner("ALARM CUT"));
+                break;
+
+            case ReliefArrived here:
+                _hud.Announce(new Banner("RELIEF TEAM", $"More of them{By(here.From)}", BannerKind.Grave));
+                _hud.AddLog(new LogLine("The relief team is here.", LogKind.Warning));
+                Hold(0.8);
+                break;
+
+            case CoreTaken c:
+                _site.SetCoreTaken(true);
+                Ear?.Play(Cue.DataCore);
+                _cast.Of(c.By)?.Figure.CarryCore(true);
+                _hud.Announce(new Banner("CORE TAKEN", "Now get it out"));
+                _hud.AddLog(new LogLine($"{NameOf(c.By)} has the core.", LogKind.Ours));
+                Hold(0.6);
+                break;
+
+            case CoreDropped c:
+                foreach (var a in _cast.All) a.Figure.CarryCore(false);
+                _hud.Announce(new Banner("CORE DROPPED", "Pick it up", BannerKind.Alert));
+                break;
+
+            case SoldierLeft l:
+                _hud.AddLog(new LogLine($"{NameOf(l.Soldier)} is out{(l.WithCore ? " with the core" : "")}.", LogKind.Ours));
+                Hold(0.3);
+                break;
+        }
+        _cast.Look();
+    }
+
+    /// <summary>The last thing worth a picture that happened, for <c>--shot-when</c>.</summary>
+    public string Sign { get; private set; } = "";
+
+    private void Call(Actor caller, Channel channel, bool ours)
+    {
+        caller.Figure.Do(Deed.Call, 1f);
+        if (!ours) Sign = "enemy calls";
+        Ear?.PlayAt(channel == Channel.Shout ? Cue.Shout : ours ? Cue.RadioOurs : Cue.RadioTheirs, caller.Chest);
+        _hud.Pop(caller.Figure.HeadTop, channel == Channel.Shout ? "Shouts" : "On the radio", PopKind.Note);
+    }
+
+    private void Turn(TurnBegan t)
+    {
+        if (_stage.OwnOf(t.Soldier) is not { } own) return;
+        Ear?.Play(Cue.YourTurn);
+        _marks.ShowActive(At(own.Hex));
+        if (!Quiet) Hold(0.15);
+    }
+
+    private void Step(Stepped s)
+    {
+        var from = s.FromSpot.ToVector();
+        var to = s.ToSpot.ToVector();
+        var ours = _stage.IsOurs(s.Soldier);
+        var actor = _cast.Need(s.Soldier, from, (float)s.Facing);
+        if (actor.Down) return;
+
+        var metres = from.DistanceTo(to);
+        actor.Crouched = s.Stance == Stance.Crouching;
+        actor.Wanted = Bearings.From(from, to, (float)s.Facing);
+        actor.Aiming = false;
+        actor.Held = !ours;
+        if (!ours) Reveal(to);
+        var crossing = s.Kind switch { StepKind.Vault => Over(from, to), StepKind.Ladder => new Crossing(from, to, null), _ => null };
+        var pace = metres / Math.Max(1, s.Ticks) * (float)TicksPerSecond;
+        Along(s.At, s.Ticks, share =>
+        {
+            actor.Feet = from.Lerp(to, share);
+            if (crossing is not null) actor.Figure.Cross(crossing, share);
+            actor.Pace = pace * Rate;
+            actor.MovedOn = Engine.GetProcessFrames();
+            if (ours && _stage.Active == s.Soldier) _marks.ShowActive(actor.Feet);
+        }, () =>
+        {
+            if (ours) return;
+            // Still held if his next step is on its way; otherwise the contacts decide whether he stays in the picture.
+            if (s.ToView && _waiting.Count > 0 && _waiting[0] is Stepped next && next.Soldier == s.Soldier) return;
+            actor.Held = false;
+            _cast.Look();
+        });
+
+        var cue = s.Stance == Stance.Crouching ? Cue.CrouchStep : Under(to) switch
+        {
+            Surface.Concrete => Cue.StepConcrete, Surface.Metal => Cue.StepMetal, _ => Cue.StepDirt,
+        };
+        Ear?.PlayAt(cue, to, ours ? -8f : -5f);
+    }
+
+    /// <summary>What he vaults between two places: the tallest thing in the way, how high it stands above his feet and where the middle of it is.</summary>
+    private Crossing Over(Vector3 from, Vector3 to)
+    {
+        const int Parts = 24;
+        float top = 0f, first = 1f, last = 0f;
+        for (var i = 0; i <= Parts; i++)
+        {
+            var share = i / (float)Parts;
+            var at = from.Lerp(to, share);
+            var p = new Rules.Sites.Point(at.X, at.Z);
+            var here = 0f;
+            foreach (var w in _site.Site.Walls)
+                if (w.Foot < 0.5 && Plan.DistanceTo(w.A, w.B, p) <= w.Thickness / 2) here = Mathf.Max(here, _site.GroundAt(at.X, at.Z) + (float)w.Top - at.Y);
+            foreach (var o in _site.Site.Props)
+                if (Plan.ToLocal(o.Centre, o.TurnDegrees, p) is var (along, across) && Math.Abs(along) <= o.Width / 2 && Math.Abs(across) <= o.Depth / 2)
+                    here = Mathf.Max(here, _site.GroundAt((float)o.Centre.X, (float)o.Centre.Z) + (float)o.Height - at.Y);
+            if (here <= 0f) continue;
+            top = Mathf.Max(top, here);
+            (first, last) = (Mathf.Min(first, share), Mathf.Max(last, share));
+        }
+        // Onto or off a kerb there is nothing between the two: he only climbs it.
+        return top <= 0f ? new Crossing(from, to, 0.5f) : new Crossing(from, to, Mathf.Clamp(top, 0.4f, 1.5f), (first + last) / 2f);
+    }
+
+    private Surface Under(Vector3 at)
+    {
+        if (_site.HeightAt(at.X, at.Z) > _site.GroundAt(at.X, at.Z) + 1f) return Surface.Metal;
+        return _site.Site.Buildings.Any(b => Plan.Inside(b.Outline, new Rules.Sites.Point(at.X, at.Z)))
+            || _site.Site.Ground.SurfaceAt(at.X, at.Z) == Rules.Surface.Paved ? Surface.Concrete : Surface.Dirt;
+    }
+
+    // ---- shooting ----
+
+    private static Gun GunOf(string weapon, Family family) => weapon switch
+    {
+        "Energy carbine" => Gun.EnergyCarbine, "Beam rifle" => Gun.EnergyRifle, "Submachine gun" or "Pistol" => Gun.Smg,
+        "Long rifle" => Gun.Marksman, _ => family == Family.Energy ? Gun.EnergyRifle : Gun.Rifle,
+    };
+
+    private Surface SurfaceOf(Struck struck, string? id, int? soldier) => struck switch
+    {
+        // A round that hit somebody the squad cannot see must not sound or look as if it did.
+        Struck.Soldier => soldier is null ? Surface.Dirt : Surface.Body,
+        Struck.Glass => Surface.Glass,
+        Struck.Ground => Surface.Dirt,
+        Struck.Prop => _site.Site.Props.FirstOrDefault(p => p.Id == id)?.Look is "rock" or "barrier" or "block" ? Surface.Concrete : Surface.Metal,
+        Struck.Wall => _site.Site.Walls.FirstOrDefault(w => w.Id == id)?.Matter switch
+        {
+            Matter.Mesh or Matter.Light => Surface.Metal, Matter.Field => Surface.Field, Matter.Glass => Surface.Glass, _ => Surface.Concrete,
+        },
+        _ => Surface.Dirt,
+    };
+
+    private void Shoot(ShotFired first)
+    {
+        // A burst is one pull of the trigger: its later rounds are taken out of the line now, and what they did stays in it.
+        var rounds = new List<ShotFired> { first };
+        for (var i = 0; i < _waiting.Count && rounds.Count < first.Rounds; i++)
+        {
+            if (_waiting[i] is Snapshot) break;
+            if (_waiting[i] is not ShotFired more || more.Shooter != first.Shooter || more.Round != rounds[^1].Round + 1) continue;
+            rounds.Add(more);
+            _waiting.RemoveAt(i--);
+        }
+
+        var target = first.End.ToVector();
+        var shooter = Drawn(first.Shooter);
+        Reveal(first.Muzzle.ToVector());
+        Reveal(target);
+
+        if (shooter is null)
+        {
+            Loose(first, rounds, first.Muzzle.ToVector(), null);
+            return;
+        }
+
+        var aimAt = Drawn(first.Aimed)?.Chest ?? target;
+        shooter.Wanted = Bearings.From(shooter.Feet, aimAt, shooter.Bearing);
+        shooter.Figure.Aim(aimAt);
+        var ready = shooter.Aiming ? 0.12 : 0.45;
+        shooter.Aiming = true;
+        Hold(ready, () => Loose(first, rounds, shooter.Figure.Fire(aimAt), shooter));
+    }
+
+    private (int Soldier, ReactionKind Kind)? _reaction;
+
+    /// <summary>Whoever is in view already when the picture opens is no news.</summary>
+    public void KnowThem() => _announced.UnionWith(_stage.Contacts.Where(Cast.Drawn).Select(c => c.Subject));
+
+    /// <summary>What one pull of the trigger comes to in words, once the rounds have landed. What they did is next in the line of events.</summary>
+    private Exchange Tell(ShotFired first, List<ShotFired> rounds, bool landed)
+    {
+        var hits = rounds.Where(r => r.StruckSoldier is not null).ToList();
+        // A stray round is told as what it was: somebody else was hit.
+        var target = landed && hits.Count > 0 && hits.All(r => r.StruckSoldier != first.Aimed) ? hits[0].StruckSoldier!.Value : first.Aimed;
+        var how = first.Rounds > 1 ? $"{first.Weapon}, burst of {first.Rounds}" : first.Weapon;
+        if (_reaction is { } reaction && reaction.Soldier == first.Shooter) how = $"{reaction.Kind}: {char.ToLowerInvariant(how[0])}{how[1..]}";
+
+        var (outcome, result) = (ExchangeResult.Pending, "");
+        if (landed && hits.Count == 0) (outcome, result) = (ExchangeResult.Miss, "Missed");
+        else if (landed)
+        {
+            var damage = 0;
+            var down = false;
+            foreach (var item in _waiting)
+            {
+                if (item is Snapshot or ShotFired or ShotGlimpsed) break;
+                if (item is Hurt h && h.Soldier == target) damage += h.Damage;
+                if (item is WentDown d && d.Soldier == target) down = true;
+            }
+            var count = first.Rounds > 1 ? $"{hits.Count} of {first.Rounds} hit" : "Hit";
+            outcome = down ? ExchangeResult.Down : ExchangeResult.Hit;
+            result = down ? _stage.IsOurs(target) ? $"{NameOf(target)} is down" : "Down" : damage > 0 ? $"{count}, {damage} damage" : count;
+        }
+        var ours = _stage.IsOurs(first.Shooter);
+        return new Exchange(Capital(NameOf(first.Shooter)), Face?.Invoke(first.Shooter), ours, Capital(NameOf(target)), Face?.Invoke(target), how, result, outcome, _stage.IsOurs(target));
+    }
+
+    private void Loose(ShotFired first, List<ShotFired> rounds, Vector3 muzzle, Actor? shooter)
+    {
+        _hud.ShowExchange(Tell(first, rounds, false));
+        var landings = rounds.Select(r => new Landing(r.End.ToVector(), SurfaceOf(r.Struck, r.StruckId, r.StruckSoldier)) { Lost = r.Struck == Struck.Nothing }).ToList();
+        var flight = _effects.Fire(GunOf(first.Weapon, first.Family), muzzle, landings, _stage.IsOurs(first.Shooter) ? MarkSide.Ours : MarkSide.Theirs);
+        var hit = rounds.Any(r => r.StruckSoldier is not null);
+        var ours = _stage.IsOurs(first.Shooter);
+        HoldFor(flight, 4, () =>
+        {
+            _hud.UpdateExchange(Tell(first, rounds, true));
+            _reaction = null;
+            foreach (var r in rounds) AddChild(new ShotLine(muzzle, r.End.ToVector(), ours, r.StruckSoldier is not null, _eye.Away));
+            if (!hit && Drawn(first.Aimed) is { } missed) _hud.Pop(missed.Figure.HeadTop, "Miss", PopKind.Miss);
+            if (!hit) _hud.AddLog(new LogLine($"{Capital(NameOf(first.Shooter))} fires at {NameOf(first.Aimed)} and misses.", ours ? LogKind.Ours : LogKind.Theirs));
+            Hold(hit ? 0.1 : 0.35);
+            if (shooter is not null) Later(1.6, () =>
+            {
+                shooter.Aiming = false;
+                shooter.Figure.Aim(null);
+            });
+        });
+    }
+
+    private void Glimpse(ShotGlimpsed s)
+    {
+        var from = s.From.ToVector();
+        var to = s.End.ToVector();
+        Reveal(to);
+        _marks.Ripple(from, 4f, MarkSide.Theirs);
+        var landing = new Landing(to, SurfaceOf(s.Struck, null, s.StruckSoldier)) { Lost = s.Struck == Struck.Nothing };
+        var viewer = _stage.OwnOf(_stage.Viewer) is { } own ? At(own.Hex) : to;
+        _hud.AddLog(new LogLine($"A shot from the {Bearings.Words(Bearings.From(viewer, from))}.", LogKind.Warning));
+        HoldFor(_effects.Fire(s.Family == Family.Energy ? Gun.EnergyRifle : Gun.Rifle, from, new[] { landing }, MarkSide.Theirs), 4, () =>
+        {
+            var hurt = s.StruckSoldier is { } struck && _stage.IsOurs(struck) ? struck : (int?)null;
+            var damage = _waiting.TakeWhile(i => i is not (Snapshot or ShotFired or ShotGlimpsed)).OfType<Hurt>().Where(h => h.Soldier == hurt).Sum(h => h.Damage);
+            var lost = _waiting.TakeWhile(i => i is not (Snapshot or ShotFired or ShotGlimpsed)).OfType<WentDown>().Any(d => d.Soldier == hurt);
+            _hud.ShowExchange(new Exchange("Somebody unseen", null, false, hurt is { } h2 ? NameOf(h2) : "The squad", hurt is { } h3 ? Face?.Invoke(h3) : null,
+                s.Family == Family.Energy ? "Energy weapon" : "Gunfire", lost ? $"{NameOf(hurt!.Value)} is down" : hurt is null ? "Missed" : $"Hit, {damage} damage",
+                lost ? ExchangeResult.Down : hurt is null ? ExchangeResult.Miss : ExchangeResult.Hit, true));
+            AddChild(new ShotLine(from, to, false, s.StruckSoldier is not null, _eye.Away));
+            Hold(0.25);
+        });
+    }
+
+    private void Wound(Hurt h)
+    {
+        if (Drawn(h.Soldier) is not { } hurt) return;
+        var from = h.By is { } by && _cast.Of(by) is { } a ? a.Feet : hurt.Feet + Bearings.Ahead(hurt.Bearing);
+        if (h.HitPointsLeft > 0) hurt.Figure.Hit(from);
+        _hud.Pop(hurt.Figure.HeadTop, $"-{h.Damage}", PopKind.Damage);
+        var ours = _stage.IsOurs(h.Soldier);
+        var who = h.By is { } shooter ? $"{Capital(NameOf(shooter))} hits {NameOf(h.Soldier)} for {h.Damage}." : $"{Capital(NameOf(h.Soldier))} is hit for {h.Damage}.";
+        _hud.AddLog(new LogLine(who, ours ? LogKind.Theirs : LogKind.Ours));
+        Hold(0.35);
+    }
+
+    private void GoDown(WentDown d)
+    {
+        if (d.FoundSo && _stage.Best(d.Soldier) is { } found)
+        {
+            var body = _cast.Need(d.Soldier, At(found.Place), (float)(found.Heading ?? 0));
+            body.Feet = At(found.Place);
+            _cast.Drop(body, body.Feet + Vector3.Forward, true);
+            return;
+        }
+        if (_cast.Of(d.Soldier) is not { } lost) return;
+        var ours = _stage.IsOurs(d.Soldier);
+        var from = d.By is { } by && _cast.Of(by) is { } a ? a.Feet : lost.Feet + Bearings.Ahead(lost.Bearing);
+        _cast.Drop(lost, from, false);
+        Ear?.PlayAt(Cue.BodyFall, lost.Feet);
+        _hud.Pop(lost.Figure.HeadTop, "Down", PopKind.Killed);
+        _hud.AddLog(new LogLine($"{Capital(NameOf(d.Soldier))} is down.", ours ? LogKind.Warning : LogKind.Ours));
+        if (ours) _hud.Announce(new Banner("SOLDIER DOWN", NameOf(d.Soldier), BannerKind.Grave));
+        Hold(0.8);
+    }
+
+    /// <summary>"The south road" at the end of a sentence.</summary>
+    internal static string By(string? road) => string.IsNullOrEmpty(road) ? "" : $", by {char.ToLowerInvariant(road[0])}{road[1..]}";
+
+    private void Smoke(Rules.Grounds.Cloud cloud, bool grown)
+        => _effects.SetSmoke($"{cloud.Id}", cloud.Centre.ToVector(), (float)cloud.Radius, (float)cloud.Height, (x, z) => cloud.Over(new Rules.Sites.Point(x, z)), cloud.Density < 1, grown);
+
+    /// <summary>The smoke that stands already, as the squad knows it.</summary>
+    public void SetSmoke(IEnumerable<Rules.Grounds.Cloud> clouds)
+    {
+        _effects.ClearAllSmoke();
+        foreach (var cloud in clouds) Smoke(cloud, true);
+    }
+
+    private void Throw(GrenadeThrown g)
+    {
+        var smoke = g.Kind == GrenadeKind.Smoke;
+        _grenadeShown = !smoke;
+        var from = g.From.ToVector();
+        var to = g.To.ToVector();
+        Reveal(to);
+        if (Drawn(g.Soldier) is not { } thrower)
+        {
+            HoldFor(smoke ? _effects.SmokeGrenade(from, to) : _effects.Grenade(from, to, 4f), 6);
+            return;
+        }
+        thrower.Wanted = Bearings.From(thrower.Feet, to, thrower.Bearing);
+        thrower.Figure.Do(Deed.Throw, 0.8f);
+        Ear?.PlayAt(Cue.GrenadeThrow, from);
+        Hold(0.5, () => HoldFor(smoke ? _effects.SmokeGrenade(from, to) : _effects.Grenade(from, to, 4f), 6, () => Hold(smoke ? 0 : 0.3)));
+    }
+
+    private void Shatter(string wallId)
+    {
+        _site.BreakGlass(wallId);
+        if (_site.Site.Walls.FirstOrDefault(w => w.Id == wallId) is not { } pane) return;
+        var a = pane.A.ToVector();
+        var b = pane.B.ToVector();
+        var middle = (a + b) / 2f;
+        var normal = new Vector3(-(b - a).Y, 0f, (b - a).X).Normalized();
+        var height = (float)(pane.Height - pane.Foot);
+        var centre = new Vector3(middle.X, _site.GroundAt(middle.X, middle.Y) + (float)pane.Foot + height / 2f, middle.Y);
+        _effects.BreakGlass(centre, normal, a.DistanceTo(b), height, normal);
+    }
+
+    // ---- knowing ----
+
+    private (string, int) _told;
+
+    private void Hear(NoiseHeard n)
+    {
+        if (_stage.Explained(n)) return;
+        var at = At(n.Place);
+        _marks.Ripple(at, Mathf.Max(3f, (float)n.Blur), MarkSide.Theirs);
+        var cue = n.Noise switch
+        {
+            NoiseKind.Voice => Cue.RadioTheirs, NoiseKind.Door => Cue.DoorOpen, NoiseKind.Glass => Cue.GlassBreak, NoiseKind.Reload => Cue.Reload, NoiseKind.Pop => Cue.SmokePop,
+            NoiseKind.Footsteps => Cue.StepDirt, _ => (Cue?)null,
+        };
+        if (cue is { } heard) Ear?.PlayAt(heard, at, n.Noise == NoiseKind.Footsteps ? 0f : -4f);
+        if (_stage.OwnOf(n.Listener) is { } listener)
+        {
+            // Somebody walking on is one thing heard, not one for each of his strides.
+            var line = $"{listener.Name} hears {Words.Of(n.Noise)} to the {Bearings.Words(Bearings.From(At(listener.Hex), at))}.";
+            if (_told != (line, _stage.Round)) _hud.AddLog(new LogLine(line, LogKind.Warning));
+            _told = (line, _stage.Round);
+        }
+        if (n.Noise is not NoiseKind.Siren && !Quiet) Hold(0.2);
+    }
+
+    private void Notice(ContactChanged c, Contact? knew)
+    {
+        var contact = c.Contact;
+        if (!_stage.IsOurs(c.Observer)) return;
+
+        // A figure that has just come into view has to be put where he is before he is shown.
+        if (Cast.Drawn(contact) && _cast.Of(c.Subject) is not { Held: true })
+        {
+            var actor = _cast.Need(c.Subject, At(contact.Place), (float)(contact.Heading ?? 0));
+            if (!actor.Down && actor.Showing == Showing.Hidden)
+            {
+                actor.Feet = At(contact.Place);
+                if (contact.Heading is { } heading) actor.Wanted = actor.Bearing = (float)heading;
+                actor.Crouched = contact.Stance == Stance.Crouching;
+            }
+        }
+
+        if (Cast.Drawn(contact) && _announced.Add(c.Subject))
+        {
+            var observer = _stage.OwnOf(c.Observer);
+            var at = At(contact.Place);
+            var line = observer is null ? null : $"{Capital(NameOf(c.Subject))}, {At(observer.Hex).DistanceTo(at):0} m {Bearings.Words(Bearings.From(At(observer.Hex), at))}";
+            Reveal(at);
+            Ear?.Play(Cue.Noticed);
+            // One banner for a group: the rest of them are in the log.
+            var worth = Worth(c);
+            if (worth && _clock - _bannered > 60) _hud.Announce(new Banner("CONTACT", line, BannerKind.Alert));
+            _bannered = _clock;
+            _hud.AddLog(new LogLine($"{observer?.Name ?? "Somebody"} sees {NameOf(c.Subject)}.", LogKind.Ours));
+
+            // Long enough to find him, whatever the speed of play: the camera goes back to the walk straight after.
+            Hold(worth ? 1.1 * Rate : 0.1);
+        }
+
+        // What he makes of us has gone up: the one change in him the player must not miss.
+        if (contact.Mind.Noticed is not { } noticed) return;
+        var before = _knewUs.GetValueOrDefault(c.Subject, Rung.Unaware);
+        _knewUs[c.Subject] = noticed;
+        if (noticed <= before || Drawn(c.Subject) is not { } him) return;
+        _hud.Pop(him.Figure.HeadTop, noticed switch { Rung.Suspicious => "Heard something?", Rung.Searching => "Searching", _ => "Knows we are here" }, PopKind.Note);
+        _hud.AddLog(new LogLine($"{Capital(NameOf(c.Subject))} {(noticed switch { Rung.Suspicious => "is suspicious", Rung.Searching => "is looking for us", _ => "knows we are here" })}.", LogKind.Theirs));
+        Hold(0.3);
+    }
+
+    private void Door(DoorMoved d)
+    {
+        if (d.FoundSo)
+        {
+            _site.SetDoor(d.DoorId, d.Open, false);
+            return;
+        }
+        _site.SetDoor(d.DoorId, d.Open, true, Rate);
+        if (_site.Site.Doors.FirstOrDefault(x => x.Id == d.DoorId) is not { } door) return;
+        var middle = (door.A.ToVector() + door.B.ToVector()) / 2f;
+        var at = new Vector3(middle.X, _site.GroundAt(middle.X, middle.Y) + 1f, middle.Y);
+        Ear?.PlayAt(d.Open ? Cue.DoorOpen : Cue.DoorShut, at, d.Forced ? 6f : 0f);
+        if (d.By is { } by && Drawn(by) is { } opener) opener.Figure.Do(Deed.Use, 0.5f);
+        if (d.Forced) _hud.AddLog(new LogLine("A door is kicked in.", LogKind.Plain));
+        Hold(0.25);
+    }
+}

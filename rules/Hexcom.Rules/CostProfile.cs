@@ -11,8 +11,8 @@ namespace Hexcom.Rules;
 /// It is what lets a scout and a heavy trooper spend the same fifty points on different things.
 /// </para>
 /// <para>
-/// Movement and posture are priced; firing will get its own dial when it needs one, so a
-/// scout can be quick on their feet and slow to bring a weapon to bear.
+/// Movement, posture, firing and handling things each have a dial, so a scout can be quick on
+/// their feet and slow to bring a weapon to bear.
 /// </para>
 /// </remarks>
 public sealed record CostProfile
@@ -35,6 +35,21 @@ public sealed record CostProfile
     /// their head. Nobody's differs yet.
     /// </remarks>
     public double Posture { get; init; } = 1.0;
+
+    /// <summary>Multiplier on what bringing a weapon to bear and firing it costs this soldier.</summary>
+    public double Fire { get; init; } = 1.0;
+
+    /// <summary>Multiplier on reloading, throwing, doors, panels and the radio.</summary>
+    public double Handling { get; init; } = 1.0;
+
+    /// <summary>What a shot at a listed price costs this soldier.</summary>
+    public int Shot(double listed) => Priced(listed, Fire);
+
+    /// <summary>What a piece of work with the hands costs this soldier.</summary>
+    public int Handle(double listed) => Priced(listed, Handling);
+
+    private static int Priced(double listed, double by)
+        => Math.Max(1, (int)Math.Round(listed * by, MidpointRounding.AwayFromZero));
 
     /// <summary>What turning through a listed price costs this soldier: nothing free, nothing fractional.</summary>
     public int Turn(double listed)

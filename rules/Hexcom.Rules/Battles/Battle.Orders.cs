@@ -1,0 +1,538 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Hexcom.Rules.Grounds;
+using Hexcom.Rules.Sites;
+
+namespace Hexcom.Rules.Battles;
+
+// What the active soldier can be told to do: what each order would come to, and doing it.
+public sealed partial class Battle
+{
+    private static readonly IReadOnlyList<Witness> Nobody = Array.Empty<Witness>();
+
+    private readonly Dictionary<(int, Hex, Gait, int), Ways> _ways = new();
+    private int _waysAsOf = -1;
+
+    // ---- planning ----
+
+    private OrderPlan Planned(Order order)
+    {
+        if (Phase == Phase.Over) return No(order, "The mission is over");
+        if (Phase == Phase.Reaction) return No(order, "Waiting for a reaction");
+
+        var s = Active!;
+        var costs = s.Stats.Costs;
+        var prices = Rules.Prices;
+
+        switch (order)
+        {
+            case EndTurnOrder:
+                // Somebody who was watching an arc, or lying in ambush, and has done nothing else since, goes on with it.
+                return s.Watches is { } arc && PlanHold(s, order, costs.Handle(arc.Ambush ? prices.ArmAmbush : prices.Overwatch), arc.Degrees) is { Allowed: true } again ? again with { Keeps = arc } : Yes(order, 0);
+
+            case DeclareOrder:
+                return Yes(order, 0);
+
+            case MoveOrder move:
+                return PlanMove(s, move);
+
+            case TurnOrder turn:
+                var angle = Bearing.Apart(s.Facing, turn.Bearing);
+                return angle < 1 ? No(order, "Already facing that way") : Yes(order, costs.Turn(prices.TurnPerSixth * angle / 60));
+
+            case StanceOrder stance:
+                return stance.Stance == s.Stance ? No(order, $"Already {(s.Stance == Stance.Standing ? "standing" : "crouching")}") : Yes(order, costs.Turn(prices.Stance));
+
+            case FireOrder fire:
+                return PlanFire(s, fire);
+
+            case ReadyWeaponOrder:
+                if (s.Weapon.Magazine > 0 ? s.Loaded == s.Weapon.Magazine : s.Heat == 0) return No(order, s.Weapon.Magazine > 0 ? "Magazine full" : "Already cool");
+                return Yes(order, costs.Handle(s.Weapon.ReadyAp), Hearers(s, s.Hex, Rules.Noise.Reload));
+
+            case OverwatchOrder watch:
+                return PlanHold(s, order, costs.Handle(prices.Overwatch), watch.Degrees);
+
+            case ArmAmbushOrder arm:
+                return PlanHold(s, order, costs.Handle(prices.ArmAmbush), arm.Degrees);
+
+            case SpringAmbushOrder spring:
+                if (Someone(spring.Target) is not { } prey || prey.Side == s.Side || !Known(s.Side, prey)) return No(order, "No such enemy");
+                return Armed(s, prey).Any() ? Yes(order, costs.Handle(prices.Signal)) : No(order, "Nobody armed can see him");
+
+            case ThrowOrder toss:
+                return PlanThrow(s, toss);
+
+            case DoorOrder door:
+                if (Site.Doors.All(d => d.Id != door.DoorId)) return No(order, "No such door");
+                if (Field.ToDoor(door.DoorId, Field.Stand(s.Hex).Plan) > Rules.Mission.Reach) return No(order, "Too far away");
+                var kick = FieldOf(s.Side).IsLocked(door.DoorId) && s.Side == Side.Player;
+                return Yes(order, costs.Handle(kick ? prices.KickDoor : prices.Door), Hearers(s, s.Hex, kick ? Rules.Noise.Kick : Rules.Noise.Door), kick ? "Locked: he will kick it in" : null) with
+                {
+                    Door = FieldOf(s.Side).IsOpen(door.DoorId) ? null : DoorFrom(s, door.DoorId, s.Hex, s.Stance),
+                };
+
+            case UseOrder use:
+                var (refusal, price, act) = Usable(s, use.PlaceId);
+                if (act is null) return No(order, refusal!);
+                return Yes(order, costs.Handle(price), warning: PowerBringsRelief && s.Side == Side.Player && SwitchBy(s, use.PlaceId) is not null ? $"The station stops answering: the relief comes in {Rules.Mission.ReliefAfterPower} rounds{(ReliefBy?.Name is { } road ? $", by {char.ToLowerInvariant(road[0])}{road[1..]}" : "")}" : null);
+
+            case CallOrder call:
+                if (call.Channel is Channel.Hand or Channel.Siren) return No(order, "Not something he can choose");
+                if (call.Topic == Topic.Contacts ? Worthwhile(s, call).Count == 0 : !CanTell(s, call.Topic)) return No(order, "Nothing to tell them");
+                if (call.Topic != Topic.Contacts && !Friends(s).Any(f => Reaches(s, f, call.Channel))) return No(order, "Nobody would hear");
+                var carries = call.Channel == Channel.Shout ? Rules.Talk.ShoutMetres : Rules.Talk.RadioOverheard;
+                return Yes(order, costs.Handle(call.Channel == Channel.Shout ? prices.Shout : prices.Radio), Hearers(s, s.Hex, carries));
+
+            case LeaveOrder:
+                if (s.Side != Side.Player) return No(order, "Not his way out");
+                return ExitAt(s.Hex) is null ? No(order, "Not at an exit") : Yes(order, costs.Handle(prices.Leave));
+
+            case WithdrawOrder:
+                return s.Side == Side.Player ? Yes(order, 0) : No(order, "Not his to call");
+
+            default:
+                return No(order, "Not possible");
+        }
+
+        OrderPlan Yes(Order o, int cost, IReadOnlyList<Witness>? witnesses = null, string? warning = null)
+            => Priced(s, o, cost, witnesses ?? Nobody) with { Warning = warning };
+    }
+
+    private OrderPlan No(Order order, string why) => new(order, why, 0, Active?.Ap ?? 0, Active is null ? 0 : Rules.Turns.Banked(Active.Ap), Nobody);
+
+    private OrderPlan Priced(Soldier s, Order order, int cost, IReadOnlyList<Witness> witnesses)
+        => new(order, cost > s.Ap ? "Not enough points" : null, cost, s.Ap - cost, Rules.Turns.Banked(Math.Max(0, s.Ap - cost - (NewsFor(s, s.Ap - cost).Count > 0 ? RadioCost(s) : 0))), witnesses);
+
+    private Soldier? Someone(int id) => id >= 0 && id < _everyone.Count ? _everyone[id] : null;
+
+    private OrderPlan PlanMove(Soldier s, MoveOrder move)
+    {
+        if (move.To == s.Hex) return No(move, "Already there");
+        if (!Field.CanStand(move.To)) return No(move, "Nobody can stand there");
+
+        var steps = StepsTo(s, move.To, move.Gait, s.Ap);
+        if (steps.Count == 0)
+            return No(move, Standing(move.To) is { } there && (there.Side == s.Side || InViewOf(s.Side, there)) ? "Somebody is there" : "Cannot get there this turn");
+
+        var (stance, stanceAfter) = (StanceCost(s, move.Gait), StanceOf(move.Gait));
+        var spotted = new List<Spotted>();
+        return Priced(s, move, steps[^1].Tick, WitnessesOf(s, steps, move.Gait, spotted)) with
+        {
+            CouldFire = FiredAtBy(s, steps, stanceAfter, spotted),
+            Door = Enumerable.Range(1, steps.Count - 1).Where(i => steps[i].Door is not null).Select(i => DoorFrom(s, steps[i].Door!, steps[i - 1].Hex, stanceAfter)).FirstOrDefault(),
+            Move = new MovePlan(move.Gait, steps, stance, ShotsAfter(s, steps, stanceAfter)),
+        };
+    }
+
+    private int StanceCost(Soldier s, Gait gait) => StanceOf(gait) == s.Stance ? 0 : s.Stats.Costs.Turn(Rules.Prices.Stance);
+
+    private static Stance StanceOf(Gait gait) => gait == Gait.Walk ? Stance.Standing : Stance.Crouching;
+
+    private IReadOnlyList<PathStep> StepsTo(Soldier s, Hex to, Gait gait, int budget)
+    {
+        var ways = WaysOf(s, gait, budget);
+        return ways.Hexes.Contains(to) ? ways.PathTo(to, s.Facing, StanceCost(s, gait)) : Array.Empty<PathStep>();
+    }
+
+    /// <summary>Where he can get to, round the opponents his side can see. Those it cannot see he may walk into.</summary>
+    internal Ways WaysOf(Soldier s, Gait gait, int budget)
+    {
+        if (_waysAsOf != _log.Count) _ways.Clear();
+        _waysAsOf = _log.Count;
+
+        var key = (s.Id, s.Hex, gait, budget);
+        if (_ways.TryGetValue(key, out var known)) return known;
+
+        var closed = _everyone.Where(o => o.InPlay && o.Side != s.Side && InViewOf(s.Side, o)).Select(o => o.Hex).ToHashSet();
+        var taken = Friends(s).Select(f => f.Hex).ToHashSet();
+        var rate = s.Stats.Costs.Movement * (gait == Gait.Crouched ? Rules.Moving.Crouched : 1);
+        var walker = new Walker(rate, s.Stats.Costs.Handle(Rules.Prices.Door), Keys: s.Side == Side.Hostile);
+        return _ways[key] = FieldOf(s.Side).Explore(s.Hex, budget - StanceCost(s, gait), walker, closed, taken);
+    }
+
+    private OrderPlan PlanFire(Soldier s, FireOrder fire)
+    {
+        if (Someone(fire.Target) is not { } target || target.Side == s.Side || !Known(s.Side, target)) return No(fire, "No such enemy");
+        if (s.Weapon.Mode(fire.Mode) is not { } mode) return No(fire, "The weapon has no such mode");
+
+        var track = Of(s, target);
+        var shot = Shot(FieldOf(s.Side), s, s.Hex, s.Stance, target, track.Place, track.Stance, mode);
+        var plan = Priced(s, fire, s.Stats.Costs.Shot(mode.Ap), Nobody) with { Shot = shot };
+
+        // Somebody behind him that he was sure of a moment ago he may turn and fire at, and take the chance that the man has gone.
+        var behind = !track.InView && track.Certainty >= Rules.Noticing.Alerted && track.Confirmed >= Round - 1
+                     && Attention(s, track.Place) <= Rules.Noticing.RearShare;
+        if (!track.InView && !behind) return plan with { Refusal = "He cannot see him" };
+        if ((ShotRefusal(s, shot) ?? WeaponRefusal(s, mode)) is { } why) return plan with { Refusal = why };
+
+        return plan with
+        {
+            Witnesses = ShotWitnesses(s, target),
+            Warning = shot.BreaksGlass ? "The first round only breaks the glass" : FriendInLine(s, s.Hex, track.Place) ? "A friend is close to the line" : behind ? "He has to turn, and may find him gone" : null,
+        };
+    }
+
+    private OrderPlan PlanHold(Soldier s, Order order, int cost, double degrees)
+    {
+        if (degrees is < 10 or > 180) return No(order, "An arc is 60, 120 or 180 degrees");
+        var plan = Priced(s, order, cost, Nobody);
+        if (!plan.Allowed) return plan;
+
+        // Watching comes before talking: his report waits for his next turn, and the bank is as promised.
+        plan = plan with { BankAfter = Rules.Turns.Banked(plan.ApAfter) };
+        var cheapest = s.Weapon.Modes.Min(m => s.Stats.Costs.Shot(m.Ap));
+        if (plan.BankAfter < cheapest) return plan with { Refusal = "Too few points left to shoot with" };
+        return WeaponRefusal(s, s.Weapon.Modes.OrderBy(m => m.Rounds).First()) is { } why ? plan with { Refusal = why } : plan;
+    }
+
+    private OrderPlan PlanThrow(Soldier s, ThrowOrder toss)
+    {
+        var smoke = toss.Kind == GrenadeKind.Smoke;
+        if ((smoke ? s.Smokes : s.Grenades) <= 0) return No(toss, smoke ? "No smoke left" : "No grenades");
+        var metres = Metres(s.Hex, toss.At);
+        if (metres > Rules.Grenades.Reach) return No(toss, "Too far to throw");
+        if (!Field.CanStand(toss.At)) return No(toss, "Nowhere for it to land");
+        if (!FieldOf(s.Side).Lob(Body.Eye(Field.Stand(s.Hex), Stance.Standing), Field.Stand(toss.At), Rules.Grenades.Peak)
+            && FieldOf(s.Side).InClearAir(s.Hex, Stance.Standing, toss.At, Stance.Standing) is not { Beams: > 0.3f, Glass: false }) return No(toss, "Something is in the way");
+
+        var landings = Landings(FieldOf(s.Side), s, toss.At);
+        if (smoke) return PlanSmoke(s, toss, landings);
+
+        var victims = new List<BlastVictim>();
+        foreach (var v in InPlay)
+        {
+            if (v.Side == s.Side) Add(v, v.Hex, v.Stance, v.HitPoints, 1, 0);
+            else if (ContactOf(s.Side, v) is { Rung: >= Rung.Searching } c) Add(v, c.Place, c.Stance, Math.Max(1, v.Stats.HitPoints - _damageSeen[v.Id]), StillThere(c), c.RoundsOld);
+        }
+
+        var plan = Priced(s, toss, s.Stats.Costs.Handle(Rules.Grenades.Ap), Hearers(s, toss.At, Rules.Noise.Blast, loud: true));
+        return plan with
+        {
+            Blast = new BlastPlan(toss.At, Rules.Grenades.Radius, metres * Rules.Grenades.Scatter, victims, landings),
+            Warning = victims.Where(v => _everyone[v.Soldier].Side == s.Side).Select(v => (double?)v.Chance).Max() switch
+            {
+                >= 0.5 => "One of ours is too close",
+                > 0 => "One of ours could be caught",
+                _ => landings.Where(l => l.FallsShort).Sum(l => l.Chance) >= 0.1 ? "It may catch on something and fall short" : null,
+            },
+        };
+
+        void Add(Soldier v, Hex at, Stance stance, int left, double there, int old)
+        {
+            var hurts = landings.Select(l => (l.Chance, Damage: (int)Math.Round(BlastDamage(FieldOf(s.Side), l.At, v, at, stance)))).ToList();
+            if (hurts.All(h => h.Damage < 1)) return;
+            victims.Add(new BlastVictim(v.Id, there * hurts.Sum(h => h.Chance * h.Damage), there < 1 ? 0 : hurts.Min(h => h.Damage), hurts.Max(h => h.Damage),
+                there * hurts.Where(h => h.Damage >= 1).Sum(h => h.Chance), there * hurts.Where(h => h.Damage >= left).Sum(h => h.Chance), there, old));
+        }
+    }
+
+    private List<Track> Worthwhile(Soldier s, CallOrder call)
+        => _everyone.Where(o => o.Side != s.Side && Known(s.Side, o) && (call.About is null || call.About == o.Id)).Select(o => Of(s, o))
+            .Where(t => t.Certainty >= Rules.Noticing.Suspicious)
+            .Where(t => Friends(s).Any(f => Reaches(s, f, call.Channel) && _tracks[f.Id, t.Subject].Certainty < Math.Min(t.Certainty * Rules.Talk.Share, Rules.Talk.Ceiling)))
+            .ToList();
+
+    // ---- who would notice ----
+
+    /// <summary>
+    /// Known opponents who would see or hear somebody going along a way, judged from what is known of them: where they are thought to be,
+    /// which way they were facing, and how awake they looked. Those who would be sure of him are also put down in <paramref name="spotted"/>.
+    /// </summary>
+    private IReadOnlyList<Witness> WitnessesOf(Soldier s, IReadOnlyList<PathStep> steps, Gait gait, List<Spotted> spotted)
+    {
+        var witnesses = new List<Witness>();
+        var stance = StanceOf(gait);
+        var n = Rules.Noticing;
+        foreach (var contact in Contacts(s.Side).Concat(Remembered(s.Side)))
+        {
+            var (before, awake) = Guess(contact, s);
+            double sure = before, asFacing = before, heard = before;
+            var dazzled = false;
+            int? sureAt = null;
+            var reach = (gait == Gait.Walk ? Rules.Noise.Walk : Rules.Noise.CrouchedWalk) * s.Stats.Loudness * Rules.Noise.WaryEars;
+            for (var i = 1; i < steps.Count; i++)
+            {
+                var hex = steps[i].Hex;
+                var metres = Metres(contact.Place, hex);
+                if (metres < reach) heard = Math.Max(heard, Math.Min(heard + Rules.Noise.FootfallGain * steps[i - 1].Hex.Point().DistanceTo(hex.Point()) * (1 - metres / reach), Rules.Noise.SmallCeiling));
+                if (metres > n.FarthestMetres) continue;
+
+                var full = n.Worth(steps[i].Tick - steps[i - 1].Tick, FieldOf(s.Side).Exposure(contact.Place, contact.Stance, hex, stance), metres, 1, n.Of(stance, true), awake, 10);
+                if (full <= 0) continue;
+                if (LooksOutOfLight(contact.Place, hex, metres))
+                {
+                    full *= n.LitRoom;
+                    dazzled = true;
+                }
+
+                var (facing, may) = AttentionOf(contact, hex, awake);
+                sure = Adds(sure, may);
+                asFacing = Adds(asFacing, facing);
+                if (sure >= n.Alerted) sureAt ??= i;
+
+                double Adds(double so, double attention)
+                    => awake == Alertness.Relaxed && before < n.Suspicious ? Believed(so, full * attention, metres, attention) : so + full * attention;
+            }
+
+            if (sureAt is { } at) spotted.Add(new Spotted(contact, awake, at, IfLooking: asFacing < n.Alerted));
+            Rung was = n.RungOf(before), sees = n.RungOf(Math.Min(sure, n.Ceiling)), hears = n.RungOf(heard);
+            if (sees > was || hears > was)
+                witnesses.Add(new Witness(contact.Subject, sees > was, hears > was, was, sees > hears ? sees : hears, contact.Rung == Rung.Unaware, dazzled, sees > was && n.RungOf(asFacing) <= was));
+        }
+
+        return witnesses;
+    }
+
+    /// <summary>
+    /// How well a known opponent would be looking at a place: as he faced when last seen, and as he may be facing by now. A man nobody has had
+    /// in view for a round may have turned any way, so he is given an even chance at the least.
+    /// </summary>
+    private (double Facing, double May) AttentionOf(Contact contact, Hex place, Alertness awake)
+    {
+        const double evens = 0.5;
+        if (contact.Heading is not { } heading || Bearing.Of(contact.Place, place) is not { } toward) return (evens, evens);
+        var facing = Rules.Noticing.Attention(Bearing.Apart(heading, toward), Metres(contact.Place, place), awake);
+        return (facing, contact is { InView: false, RoundsOld: >= 1 } ? Math.Max(facing, evens) : facing);
+    }
+
+    /// <summary>How sure of somebody an opponent is and how awake, by what can be read of him now or could when he was last plain to see.</summary>
+    private (double Certainty, Alertness Awake) Guess(Contact contact, Soldier of)
+    {
+        var mind = contact.Mind;
+        var since = 0;
+        if (mind.Alertness is null && _lastRead.TryGetValue((of.Side, contact.Subject), out var last)) (mind, since) = (last.Mind, Round - last.Round);
+
+        // A fight nobody has kept up will have cooled by now.
+        var awake = mind.Alertness ?? Alertness.Wary;
+        if (awake == Alertness.Combat && since > Rules.Noticing.CombatCools) awake = Alertness.Alert;
+
+        // The squad hears the siren as well as they do: nobody sleeps through that.
+        if (of.Side == Side.Player && awake < Alertness.Alert && _alarmRound is { } siren && Round - siren <= Rules.Noticing.AlertCools) awake = Alertness.Alert;
+
+        // A man in a fight, or just out of one, knows there are more of them than the one he is after.
+        var certainty = awake switch { Alertness.Combat => Rules.Noticing.Searching, Alertness.Alert => Rules.Noticing.Suspicious, _ => 0 };
+        if (mind.ThinksOf == of.Id && since <= Rules.Noticing.CombatCools) certainty = Math.Max(certainty, Rules.Noticing.Threshold(mind.Noticed ?? Rung.Unaware));
+        return (certainty, awake);
+    }
+
+    private IReadOnlyList<Witness> Hearers(Soldier s, Hex place, double radius, bool loud = false)
+    {
+        var witnesses = new List<Witness>();
+        foreach (var contact in Contacts(s.Side).Concat(Remembered(s.Side)))
+        {
+            var metres = Metres(contact.Place, place);
+            if (metres >= radius) continue;
+
+            var (before, _) = Guess(contact, s);
+            var after = loud ? Math.Max(before, Rules.Noise.OfShot(metres).Certainty) : Math.Max(before, Math.Min(before + Rules.Noise.SmallGain * (1 - metres / radius), Rules.Noise.SmallCeiling));
+            Rung was = Rules.Noticing.RungOf(before), now = Rules.Noticing.RungOf(after);
+            if (now > was) witnesses.Add(new Witness(contact.Subject, false, true, was, now, contact.Rung == Rung.Unaware));
+        }
+
+        return witnesses;
+    }
+
+    private IReadOnlyList<Witness> ShotWitnesses(Soldier s, Soldier target)
+    {
+        var n = Rules.Noticing;
+        var witnesses = new List<Witness>();
+        foreach (var contact in Contacts(s.Side).Concat(Remembered(s.Side)))
+        {
+            var (before, awake) = Guess(contact, s);
+            var metres = Metres(contact.Place, s.Hex);
+            var hears = metres < s.Weapon.Loudness;
+            var after = hears ? Math.Max(before, Rules.Noise.OfShot(metres).Certainty) : before;
+            var (facing, attention) = AttentionOf(contact, s.Hex, awake);
+            var sees = attention > n.RearShare && FieldOf(s.Side).Exposure(contact.Place, contact.Stance, s.Hex, s.Stance) >= n.LeastExposure;
+            if (sees) after += 100 * s.Weapon.Flash * attention;
+            if (contact.Subject == target.Id) after = Math.Max(after, n.Alerted);
+            Rung was = n.RungOf(before), now = n.RungOf(Math.Min(after, n.Ceiling));
+            if (now > was) witnesses.Add(new Witness(contact.Subject, sees, hears, was, now, contact.Rung == Rung.Unaware, IfLooking: sees && facing <= n.RearShare));
+        }
+
+        return witnesses;
+    }
+
+    internal IReadOnlyList<Contact> Contacts(Side side)
+        => _everyone.Where(o => o.Side != side).Select(o => ContactOf(side, o)).OfType<Contact>().ToList();
+
+    // ---- doing ----
+
+    /// <summary>Do it, if its plan allows. Check <see cref="Phase"/> afterwards: it may be waiting for reactions.</summary>
+    public OrderPlan Commit(Order order)
+    {
+        var plan = Plan(order);
+        if (!plan.Allowed) return plan;
+
+        var s = Active!;
+        s.Ap -= plan.Cost;
+        if (order is not (EndTurnOrder or DeclareOrder)) s.Watches = null;
+        _startled.Clear();
+        Carry(s, order, plan);
+        Flush();
+        return plan;
+    }
+
+    private void Carry(Soldier s, Order order, OrderPlan plan)
+    {
+        var done = Clock + plan.Cost;
+        switch (order)
+        {
+            case EndTurnOrder:
+                if (plan.Keeps is { } same) Hold(s, same, done);
+                else EndTurn();
+                return;
+
+            case DeclareOrder declare:
+                if (s.Activity != declare.Activity || s.Reason != declare.Reason)
+                    Note(new ActivityDeclared(s.Id, declare.Activity, declare.Reason), s.Side.Flag());
+                (s.Activity, s.Reason) = (declare.Activity, declare.Reason);
+                return;
+
+            case MoveOrder:
+                if (plan.Move!.StanceCost > 0) TakeStance(s, StanceOf(plan.Move.Gait), plan.Move.StanceCost);
+                Run(new Running(s, Clock, plan.Move.Steps));
+                return;
+
+            case TurnOrder turn:
+                Face(s, turn.Bearing, plan.Cost);
+                break;
+
+            case StanceOrder stance:
+                TakeStance(s, stance.Stance, plan.Cost);
+                break;
+
+            case FireOrder when !Of(s, _everyone[plan.Shot!.Target]).InView && !TurnsAndSees(s, plan):
+                return;
+
+            case FireOrder:
+                Clock = done;
+                Shoot(s, _everyone[plan.Shot!.Target], plan.Shot.Mode, done);
+                break;
+
+            case ReadyWeaponOrder:
+                (s.Loaded, s.Heat) = (s.Weapon.Magazine, 0);
+                Note(new WeaponReadied(s.Id, s.Weapon.Family, plan.Cost), Audience(s));
+                Sound(s, s.Hex, NoiseKind.Reload, Rules.Noise.Reload, Rules.Noise.SmallGain);
+                break;
+
+            case OverwatchOrder watch:
+                Hold(s, new HeldArc(Bearing.Wrap(watch.Bearing), watch.Degrees), done);
+                return;
+
+            case ArmAmbushOrder arm:
+                Hold(s, new HeldArc(Bearing.Wrap(arm.Bearing), arm.Degrees, Ambush: true), done);
+                return;
+
+            case SpringAmbushOrder spring:
+                Clock = done;
+                Run(new Running(_everyone[spring.Target], Clock, Array.Empty<PathStep>()) { Springer = s });
+                return;
+
+            case ThrowOrder toss:
+                Clock = done;
+                if (toss.Kind == GrenadeKind.Smoke)
+                {
+                    s.Smokes--;
+                    Smoke(s, toss.At, done);
+                    break;
+                }
+
+                s.Grenades--;
+                Burst(s, toss.At, done);
+                break;
+
+            case DoorOrder door:
+                Clock = done;
+                MoveDoor(s, door.DoorId, !FieldOf(s.Side).IsOpen(door.DoorId), done);
+                break;
+
+            case UseOrder use:
+                Clock = done;
+                Usable(s, use.PlaceId).Do!(s);
+                break;
+
+            case CallOrder call:
+                if (call.Topic == Topic.Contacts) Tell(s, call.Channel, Worthwhile(s, call));
+                else Spread(s, call);
+                break;
+
+            case LeaveOrder:
+                Clock = done;
+                Leave(s, ExitAt(s.Hex)!);
+                EndTurn();
+                return;
+
+            case WithdrawOrder:
+                Withdraw();
+                return;
+        }
+
+        // Whatever it was, he was at it for a while, and anybody could look at him and he at them.
+        Clock = done;
+        if (s.InPlay)
+        {
+            Watch(s, plan.Cost, moving: false);
+            PickOut(s);
+        }
+
+        Run(new Running(s, done - plan.Cost, Array.Empty<PathStep>()) { Tick = plan.Cost });
+    }
+
+    private void Face(Soldier s, double bearing, int ticks)
+    {
+        Note(new Turned(s.Id, s.Facing, Bearing.Wrap(bearing), ticks), Audience(s));
+        s.Facing = Bearing.Wrap(bearing);
+        SeeOpenings(s);
+        MissTheCore(s);
+        SeeSmoke(s);
+        SettleAll(s);
+    }
+
+    /// <summary>He swings round to fire at somebody behind him. If the man is not there he has turned, and pays for no more than that.</summary>
+    private bool TurnsAndSees(Soldier s, OrderPlan plan)
+    {
+        var target = _everyone[plan.Shot!.Target];
+        var toward = Bearing.Of(s.Hex, Of(s, target).Place) ?? s.Facing;
+        var turning = Math.Min(plan.Cost, s.Stats.Costs.Turn(Rules.Prices.TurnPerSixth * Bearing.Apart(toward, s.Facing) / 60));
+        Face(s, toward, turning);
+        if (Of(s, target).InView) return true;
+
+        s.Ap += plan.Cost - turning;
+        Clock += turning;
+        return false;
+    }
+
+    private void TakeStance(Soldier s, Stance stance, int ticks)
+    {
+        s.Stance = stance;
+        Note(new StanceChanged(s.Id, stance, ticks), Audience(s));
+        SettleAll(s);
+    }
+
+    private void Hold(Soldier s, HeldArc arc, int done)
+    {
+        if (Bearing.Apart(s.Facing, arc.Bearing) > 1) Face(s, arc.Bearing, 4);
+        s.Held = arc;
+        s.Watches = arc;
+        Note(new ArcHeld(s.Id, arc), s.Side.Flag());
+        Clock = done;
+        EndTurn();
+    }
+
+    private void MoveDoor(Soldier s, string id, bool open, int at)
+    {
+        if (Field.IsOpen(id) == open)
+        {
+            // Somebody has been before him.
+            if (_mistaken[(int)s.Side].Contains(id)) Learn(s, id, at, asItHappened: false, forced: false);
+            return;
+        }
+
+        var forced = Field.IsLocked(id) && s.Side == Side.Player;
+        Alter(s, id, open, forced, at);
+        Sound(s, s.Hex, NoiseKind.Door, forced ? Rules.Noise.Kick : Rules.Noise.Door, Rules.Noise.SmallGain);
+    }
+}

@@ -28,7 +28,7 @@ public class HexTests
             var (x0, z0) = hex.Centre;
             var (x1, z1) = n.Centre;
             var run = System.Math.Sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0));
-            Assert.Equal(Movement.Stride, run, 6);
+            Assert.Equal(Units.Stride, run, 6);
         }
     }
 

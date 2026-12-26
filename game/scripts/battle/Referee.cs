@@ -1,0 +1,215 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using Hexcom.Rules;
+using Hexcom.Rules.Battles;
+using Hexcom.Rules.Minds;
+using Side = Hexcom.Rules.Side;
+
+namespace Hexcom.Game.Play;
+
+/// <summary>One of ours as the picture may show them at a moment: copied, so the battle can go on ahead of what is being played.</summary>
+public sealed record OwnState(int Id, string Name, Role Role, Firearm Weapon, Hex Hex, float Facing, Stance Stance, int Hp, int HpMax, int Ap, int Bank,
+    int Loaded, int Heat, int Grenades, int Smokes, HeldArc? Held, bool CarriesCore, bool Down, bool Left, SoldierRecord Record)
+{
+    public bool InPlay => !Down && !Left;
+
+    public static OwnState Of(Soldier s) => new(s.Id, s.Name, s.Role, s.Weapon, s.Hex, (float)s.Facing, s.Stance, s.HitPoints, s.Stats.HitPoints, s.Ap, s.Bank,
+        s.Loaded, s.Heat, s.Grenades, s.Smokes, s.Held, s.CarriesCore, s.Down, s.Left, s.Record);
+}
+
+/// <summary>Everything the squad knew when an order had been worked out. It follows that order's events in the queue.</summary>
+/// <param name="Active">Ours whose turn it is, or null on anybody else's.</param>
+public sealed record Snapshot(int Round, int Clock, int? Active, IReadOnlyList<OwnState> Own, IReadOnlyList<Contact> Contacts,
+    IReadOnlyDictionary<int, IReadOnlyList<Contact>> ByObserver, IReadOnlyList<StripEntry> Strip, MissionState Mission,
+    IReadOnlyList<Contact> Remembered);
+
+/// <summary>
+/// Runs the battle on a thread of its own, so an enemy can think while the last one is still being watched. Everything it lets out is
+/// what the player's side may know: events, and a <see cref="Snapshot"/> after each order. Touch <see cref="Battle"/> and
+/// <see cref="View"/> only while <see cref="Busy"/> is false.
+/// </summary>
+public sealed class Referee
+{
+    private const int MostOrdersInATurn = 40;
+
+    private HostileMind _hostile;
+    private readonly ConcurrentQueue<object> _out = new();
+    private Task? _work, _ready;
+    private int _seen, _orders, _turnOf = -1;
+
+    public Referee(Battle battle, HostileMind hostile)
+    {
+        Battle = battle;
+        View = battle.View(Side.Player);
+        _hostile = hostile;
+    }
+
+    public Battle Battle { get; }
+
+    public SideView View { get; }
+
+    public bool Busy => _work is { IsCompleted: false } || _ready is { IsCompleted: false };
+
+    /// <summary>What the other side thought, for reading when it is over.</summary>
+    public Trace Thoughts => _hostile.Trace;
+
+    /// <summary>Let the other side learn the ground, while the briefing is being read. Before the first order it may be another mind than the last.</summary>
+    public void Ready(HostileMind hostile)
+    {
+        if (_work is not null) return;
+        _hostile = hostile;
+        var before = _ready;
+        _ready = Task.Run(() =>
+        {
+            before?.Wait();
+            hostile.Prepare(Battle.View(Side.Hostile));
+        });
+    }
+
+    /// <summary>Whether everything worked out so far has been handed over.</summary>
+    public bool Drained => !Busy && _out.IsEmpty;
+
+    /// <summary>How many times somebody's mind failed and was passed over; a match with any is a bug worth reporting.</summary>
+    public int Faults { get; private set; }
+
+    private readonly ConcurrentQueue<string> _faults = new();
+
+    private void Note(string what)
+    {
+        GD.Print($"FAULT {what}");
+        _faults.Enqueue($"round {Battle.Round}, event {Battle.Log.Count}: {what}");
+    }
+
+    /// <summary>Everything that went wrong and what had happened up to then, for whoever has to find out why.</summary>
+    public string Report() => string.Join("\n\n", _faults) + "\n\n" + string.Join("\n", Battle.Log.TakeLast(400));
+
+    /// <summary>Done on the referee's thread just before the player is asked for an order.</summary>
+    public Action? Prepare { get; set; }
+
+    public bool Take(out object item) => _out.TryDequeue(out item!);
+
+    public void Begin() => Run(() => { });
+
+    public void Submit(Order order) => Run(() => Battle.Commit(order));
+
+    public void Answer(int reactor, ReactionOption option) => Run(() => Battle.Answer(reactor, option));
+
+    /// <summary>Play on without a picture, both sides by minds, until a condition holds: how a scenario is reached.</summary>
+    public void Wind(IMind squad, Func<Battle, bool> enough, int roundLimit)
+    {
+        var guard = 0;
+        while (Battle.Phase != Phase.Over && !enough(Battle) && Battle.Round <= roundLimit && guard++ < 20000)
+        {
+            if (Battle.Phase == Phase.Reaction) AnswerFor(Battle.Window!.Asked == Side.Player ? squad : _hostile);
+            else OrderFor(Battle.Active!.Side == Side.Player ? squad : _hostile);
+        }
+        _seen = Battle.Log.Count;
+    }
+
+    private void Run(Action first)
+    {
+        if (_work is { IsCompleted: false }) throw new InvalidOperationException("The battle is already being worked on.");
+
+        _work = Task.Run(() =>
+        {
+            try
+            {
+                _ready?.Wait();
+                first();
+                Hand();
+                while (Battle.Phase != Phase.Over)
+                {
+                    if (Battle.Phase == Phase.Reaction)
+                    {
+                        if (Battle.Window!.Asked == Side.Player) return;
+                        AnswerFor(_hostile);
+                    }
+                    else
+                    {
+                        if (Battle.Active!.Side == Side.Player)
+                        {
+                            Prepare?.Invoke();
+                            return;
+                        }
+                        OrderFor(_hostile);
+                    }
+                    Hand();
+                }
+            }
+            catch (Exception e)
+            {
+                Faults++;
+                GD.PushError($"The battle failed: {e}");
+                Note($"{e}");
+            }
+        });
+    }
+
+    /// <summary>One order from a mind. A mind that fails, is refused or dithers loses the rest of its turn rather than stopping the game.</summary>
+    private void OrderFor(IMind mind)
+    {
+        var active = Battle.Active!;
+        if (_turnOf != active.Id || active.Ap == Soldier.FullTurn) _orders = 0;
+        _turnOf = active.Id;
+
+        Order order;
+        try
+        {
+            order = ++_orders > MostOrdersInATurn ? new EndTurnOrder() : mind.Decide(Battle.View(active.Side), active);
+        }
+        catch (Exception e)
+        {
+            Faults++;
+            Note($"{active.Name}'s mind: {e}");
+            order = new EndTurnOrder();
+        }
+
+        var plan = Battle.Commit(order);
+        if (plan.Allowed) return;
+
+        GD.Print($"{active.Name} refused {order}: {plan.Refusal}");
+        Battle.Commit(new EndTurnOrder());
+    }
+
+    private void AnswerFor(IMind mind)
+    {
+        var window = Battle.Window!;
+        foreach (var offer in window.Open.ToList())
+        {
+            if (Battle.Window != window) return;
+            ReactionOption answer;
+            try
+            {
+                answer = mind.React(Battle.View(window.Asked), offer);
+            }
+            catch (Exception e)
+            {
+                Faults++;
+                Note($"a mind's reaction: {e}");
+                answer = offer.Suggested;
+            }
+            Battle.Answer(offer.Reactor, answer);
+        }
+    }
+
+    /// <summary>Hand over what has happened since last time, and how things stand now.</summary>
+    private void Hand()
+    {
+        // In one piece, so the picture never sees half of a burst.
+        var batch = new List<object>(View.EventsFrom(_seen));
+        _seen = View.LogLength;
+        if (Battle.Phase != Phase.Reaction) batch.Add(Look());
+        if (batch.Count > 0) _out.Enqueue(batch);
+    }
+
+    public Snapshot Look()
+    {
+        var own = View.Own.ToList();
+        return new Snapshot(View.Round, View.Clock, View.Active?.Id, own.Select(OwnState.Of).ToList(), View.Contacts.ToList(),
+            own.ToDictionary(s => s.Id, s => (IReadOnlyList<Contact>)View.ContactsOf(s.Id).ToList()), View.Strip.ToList(), View.Mission, View.Remembered.ToList());
+    }
+}

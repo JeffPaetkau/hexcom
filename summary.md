@@ -9,6 +9,7 @@ setting. No campaign yet.
 | Read | For |
 |---|---|
 | [docs/design.md](docs/design.md) | **what the game is now**: every rule, decided or proposed. It wins over anything older |
+| [docs/state.md](docs/state.md) | where it stands today, what is open, what Jeff has to judge |
 | [docs/build.md](docs/build.md) | how the code is split, who owns which files, how to build, test and take pictures |
 | [README.md](README.md) | running it, controls, capture flags |
 | [docs/history.md](docs/history.md) | the old summary: take 2's first months and version 1. Reference only; do not read it all |

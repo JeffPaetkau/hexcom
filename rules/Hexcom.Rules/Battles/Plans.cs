@@ -1,0 +1,130 @@
+using System.Collections.Generic;
+using Hexcom.Rules.Grounds;
+
+namespace Hexcom.Rules.Battles;
+
+/// <summary>
+/// What an order would come to, worked out from what the side giving it knows. Making one changes nothing. <see cref="Refusal"/> is in
+/// the player's words, or null when it can be done.
+/// </summary>
+/// <param name="Cost">Points it takes, which is also how many ticks it lasts.</param>
+/// <param name="ApAfter">Points left after it.</param>
+/// <param name="BankAfter">What would be banked if the turn ended straight after it.</param>
+/// <param name="Witnesses">Known opponents who would, as far as this side knows, see or hear it.</param>
+/// <param name="Keeps">For ending the turn: the arc he goes on holding because he did nothing else, which <paramref name="Cost"/> pays for.</param>
+/// <param name="Warning">Something that is allowed and worth knowing: "friend in the line", "breaks the glass first".</param>
+public sealed record OrderPlan(
+    Order Order,
+    string? Refusal,
+    int Cost,
+    int ApAfter,
+    int BankAfter,
+    IReadOnlyList<Witness> Witnesses,
+    MovePlan? Move = null,
+    ShotPlan? Shot = null,
+    BlastPlan? Blast = null,
+    string? Warning = null,
+    HeldArc? Keeps = null,
+    SmokePlan? Smoke = null)
+{
+    public bool Allowed => Refusal is null;
+
+    /// <summary>
+    /// Those who have him in their sights: already certain of him, and able to shoot him while he does it or where he stands afterwards. The
+    /// likeliest first. Those who would only now notice him are the <see cref="Witnesses"/>.
+    /// </summary>
+    public IReadOnlyList<Threat> Threats { get; init; } = System.Array.Empty<Threat>();
+
+    /// <summary>
+    /// For a move: those known to be alert or fighting, and not known to be after him already, who would make him out on the way and could then fire.
+    /// Their <see cref="Threat.OnTheWay"/> counts from the step at which they would. Could: whether they are waiting to is not known.
+    /// </summary>
+    public IReadOnlyList<Threat> CouldFire { get; init; } = System.Array.Empty<Threat>();
+
+    /// <summary>For an order that opens a door, and for a move through one (the first on the way): what that lays open. Null for all others.</summary>
+    public DoorPlan? Door { get; init; }
+}
+
+/// <summary>A known opponent who would notice something, by the planner's lights.</summary>
+/// <param name="Before">How sure of the doer the planner thinks he is now.</param>
+/// <param name="After">How sure he would be.</param>
+/// <param name="FromMemory">He is not a contact any more: this is if he is still where he was last known to be.</param>
+/// <param name="FromLitRoom">He would be looking out of a lit room, and so sees half as well: the reason it is no worse.</param>
+/// <param name="IfLooking">He was last seen looking another way, a round ago or more, and would see it if he has turned since.</param>
+public sealed record Witness(int Enemy, bool Sees, bool Hears, Rung Before, Rung After, bool FromMemory = false, bool FromLitRoom = false, bool IfLooking = false);
+
+/// <summary>What opening a door would lay him open to, as far as his side knows.</summary>
+/// <param name="Lines">Known opponents who have no line to him now and would have one through the open door, with the chance of a shot. The likeliest first.</param>
+/// <param name="Unseen">It leads indoors, and nobody of his side has looked in there this round. It says nothing about whether anybody is there.</param>
+public sealed record DoorPlan(string DoorId, IReadOnlyList<Threat> Lines, bool Unseen);
+
+/// <summary>The way a move would go: the hexes in order, the first being where he stands, with the tick he reaches each.</summary>
+/// <param name="Shots">The best few shots he would have from its end, with the points he would have left.</param>
+public sealed record MovePlan(Gait Gait, IReadOnlyList<PathStep> Steps, int StanceCost, IReadOnlyList<ShotAfter> Shots);
+
+/// <summary>A shot he would have after a move, at somebody where he was last known to be.</summary>
+/// <param name="Mode">The best he could pay for; the cheapest if he could pay for none.</param>
+/// <param name="Chance">That its first round hits.</param>
+/// <param name="Affordable">Whether he would have the points left, after finding him if he must.</param>
+/// <param name="TurnCost">What it would cost only to turn to face him. A shot has the turn in its price.</param>
+/// <param name="StoppedBy">Glass spends the first round. The energy fence stops all of them.</param>
+/// <param name="RoundsOld">How old the sighting is.</param>
+/// <param name="Refusal">Why he could not take it on arriving, if he could not: he has not made him out himself, whoever else sees him, or the weapon would not fire.
+/// The chance is then what it would be once that is mended. Promise a shot only when this is null and it is affordable.</param>
+/// <param name="FindCost">Points he would have to spend facing him, the turn included, before he had made him out. 0 if he will have on arriving.</param>
+/// <param name="InView">Somebody of his side sees him now. If not, all this supposes him still there.</param>
+public sealed record ShotAfter(int Enemy, FireMode Mode, double Chance, double DownChance, bool Affordable, int TurnCost, Stopper StoppedBy, int RoundsOld, string? Refusal, int FindCost, bool InView);
+
+/// <summary>An opponent who already knows of him, as far as can be told, and has or would have a line to him.</summary>
+/// <param name="Chance">About what a standard shot of his would have where the order leaves him.</param>
+/// <param name="OnTheWay">The most it would have before that: at any step of a move, or as he stands before he ducks or gets up.</param>
+/// <param name="StoppedBy">Why the chance is nothing, or less than it looks, where the order leaves him.</param>
+/// <param name="InView">Seen at this moment. If not, this is from where he was last known to be.</param>
+public sealed record Threat(int Enemy, double Chance, double OnTheWay, Stopper StoppedBy, bool InView, int RoundsOld)
+{
+    /// <summary>He was last seen looking another way, a round ago or more: it is so only if he has turned since.</summary>
+    public bool IfLooking { get; init; }
+}
+
+/// <summary>How a shot stands before it is fired.</summary>
+/// <param name="Chance">That the first round hits, or the first that is not spent on the glass.</param>
+/// <param name="StoppedBy">What can be seen through and not shot through, if that is why the chance is nothing or the first round is wasted.</param>
+/// <param name="Rounds">The chance of each round that can hit, in order: every one is worse than the last.</param>
+/// <param name="Exposure">How much of the target the rounds can get at, 0 to 1.</param>
+/// <param name="ExpectedDamage">Over the whole burst.</param>
+/// <param name="DownChance">That it puts him down. Known only as far as his state is: a fresh man is assumed.</param>
+public sealed record ShotPlan(int Shooter, int Target, FireMode Mode, double Range, double Exposure, double Chance, double ExpectedDamage, double DownChance, bool BreaksGlass, IReadOnlyList<double> Rounds, Stopper StoppedBy = Stopper.None);
+
+/// <summary>Where a cloud would stand, thrown straight, and what it would hide.</summary>
+/// <param name="Cloud">Its shape on the ground as the thrower's side knows it.</param>
+/// <param name="ThinsRound">The round at whose start it would thin.</param>
+/// <param name="GoneRound">The round at whose start it would be gone.</param>
+/// <param name="Cuts">Every line between a known opponent and one of ours that it would dim or cut. It works both ways.</param>
+/// <param name="Landings">Every hex it may burst in, the likeliest first.</param>
+public sealed record SmokePlan(Cloud Cloud, int ThinsRound, int GoneRound, IReadOnlyList<CutView> Cuts, IReadOnlyList<BlastLanding> Landings);
+
+/// <summary>How much of one of ours an opponent could see now and through the smoke, whichever way he is looking.</summary>
+public sealed record CutView(int Enemy, int Own, double Before, double After)
+{
+    /// <summary>He would see nothing of him.</summary>
+    public bool Hidden => After < 0.05;
+}
+
+/// <summary>Where a grenade would go and whom it could catch, of those the thrower's side knows about.</summary>
+/// <param name="At">Where it is aimed.</param>
+/// <param name="Scatter">How far from there it may come down.</param>
+/// <param name="Victims">Everybody known of whom it could hurt, wherever it lands.</param>
+/// <param name="Landings">Every hex it may burst in, the likeliest first.</param>
+public sealed record BlastPlan(Hex At, double Radius, double Scatter, IReadOnlyList<BlastVictim> Victims, IReadOnlyList<BlastLanding> Landings);
+
+/// <param name="FallsShort">It hits something on the way and drops there.</param>
+public sealed record BlastLanding(Hex At, double Chance, bool FallsShort);
+
+/// <param name="ExpectedDamage">Over all the places it may land, those that miss him included, and that he may have gone.</param>
+/// <param name="Least">The damage of the worst throw, 0 if one may miss him altogether or he may have gone.</param>
+/// <param name="Most">The damage of the best.</param>
+/// <param name="Chance">That it hurts him at all.</param>
+/// <param name="DownChance">That it puts him down. For an opponent, as far as his state is known.</param>
+/// <param name="StillThere">How likely he is to be near enough where he was last known to be. It is in the chances already. 1 when he is in view.</param>
+/// <param name="RoundsOld">How old that is.</param>
+public sealed record BlastVictim(int Soldier, double ExpectedDamage, int Least, int Most, double Chance, double DownChance, double StillThere = 1, int RoundsOld = 0);

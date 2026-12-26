@@ -1,0 +1,152 @@
+using System;
+using System.Globalization;
+using Godot;
+
+namespace Hexcom.Game.Play;
+
+/// <summary>What this run was asked for after <c>--</c>. README.md lists the flags for people.</summary>
+public sealed class CommandLine
+{
+    private readonly string[] _args = OS.GetCmdlineUserArgs();
+
+    public CommandLine()
+    {
+        Seed = Int("--seed");
+        Auto = Has("--auto");
+        Shot = Text("--shot");
+        AtRound = Int("--at-round");
+        When = Text("--shot-when");
+        ShotEvery = Number("--shot-every");
+        Read = Number("--read");
+        Smoke = Pair("--smoke");
+        Shots = Text("--shots") ?? "shots";
+        Scenario = Text("--scenario");
+        Settle = Number("--settle") ?? 1.5f;
+        Speed = Number("--speed");
+        RoundLimit = Int("--rounds") ?? 60;
+        Focus = Pair("--focus");
+        Yaw = Number("--yaw");
+        Pitch = Number("--pitch");
+        Zoom = Number("--zoom");
+        Hover = Pair("--hover");
+        Size = Text("--size") == "1080" ? new Vector2I(1920, 1080) : Text("--size") == "4k" ? new Vector2I(3840, 2160) : new Vector2I(1600, 900);
+        Measure = Has("--measure");
+        Difficulty = Text("--difficulty") switch { "easy" => 0, "hard" => 2, "normal" => 1, _ => null };
+        Way = Text("--way");
+        SoundCheck = Has("--sound-check");
+        Careful = Has("--careful") || Has("--switch");
+        Switch = Has("--switch");
+        SmokeFirst = Has("--smoke-first");
+        Again = Int("--again") ?? 0;
+        SkipBriefing = Has("--skip-briefing");
+        Trials = Has("--trials");
+        HandTest = Has("--hand-test");
+        QuitTest = Text("--quit-test");
+        Headless = DisplayServer.GetName() == "headless";
+    }
+
+    public int? Seed { get; }
+
+    /// <summary>Leave at a bad moment: see <see cref="Play.QuitTest"/>.</summary>
+    public string? QuitTest { get; }
+
+    /// <summary>The squad is played by a bot, through the same path as the mouse.</summary>
+    public bool Auto { get; }
+
+    /// <summary>Take one picture here and quit.</summary>
+    public string? Shot { get; }
+
+    public int? AtRound { get; }
+
+    /// <summary>Take the picture when the soldier's panel or a sign over somebody first says this.</summary>
+    public string? When { get; }
+
+    /// <summary>Seconds between the pictures of a whole match.</summary>
+    public float? ShotEvery { get; }
+
+    /// <summary>With <c>--auto</c>: open the briefing and begin this many seconds after the outpost is ready, as a player would.</summary>
+    public float? Read { get; }
+
+    /// <summary>For a picture: smoke let off here, in the shape the rules give it, though nobody in the battle knows of it.</summary>
+    public Vector2? Smoke { get; }
+
+    public string Shots { get; }
+
+    /// <summary>A moment to jump to: see <see cref="Scenarios"/>.</summary>
+    public string? Scenario { get; }
+
+    /// <summary>Seconds to let the picture settle before it is taken.</summary>
+    public float Settle { get; }
+
+    public float? Speed { get; }
+
+    public int RoundLimit { get; }
+
+    public Vector2? Focus { get; }
+    public float? Yaw { get; }
+    public float? Pitch { get; }
+    public float? Zoom { get; }
+
+    /// <summary>A place on the plan to treat as the cursor.</summary>
+    public Vector2? Hover { get; }
+
+    public Vector2I Size { get; }
+
+    /// <summary>Print frame times once a second.</summary>
+    public bool Measure { get; }
+
+    public bool SkipBriefing { get; }
+
+    /// <summary>The bot creeps along the way the briefing draws before it fights; with <c>--switch</c> it puts the lights out first.</summary>
+    public bool Careful { get; }
+
+    public bool Switch { get; }
+
+    /// <summary>The bot puts smoke between itself and the first it sees.</summary>
+    public bool SmokeFirst { get; }
+
+    /// <summary>Keep the sound on in an unattended run and print what plays. <c>run.sh</c> gives the game a dummy driver, so nothing is heard.</summary>
+    public bool SoundCheck { get; }
+
+    /// <summary>The way in: gate, gap, rear or pad.</summary>
+    public string? Way { get; }
+
+    /// <summary>How many times to press "try again" at the debrief before stopping.</summary>
+    public int Again { get; }
+
+    /// <summary>0 easy, 1 normal, 2 hard; null leaves it to the player's choice.</summary>
+    public int? Difficulty { get; }
+
+    /// <summary>Find where the frame time goes, one thing at a time.</summary>
+    public bool Trials { get; }
+
+    /// <summary>Play part of a turn with made-up mouse and key events and say what came of each.</summary>
+    public bool HandTest { get; }
+
+    public bool Headless { get; }
+
+    /// <summary>A run nobody is sitting at: windowed, out of the way, silent, and it quits by itself.</summary>
+    public bool Unattended => Auto || Shot is not null || ShotEvery is not null || Scenario is not null || Measure || Headless || HandTest || Trials || QuitTest is not null;
+
+    private bool Has(string flag) => Array.IndexOf(_args, flag) >= 0;
+
+    private string? Text(string flag)
+    {
+        var at = Array.IndexOf(_args, flag);
+        return at >= 0 && at + 1 < _args.Length ? _args[at + 1] : null;
+    }
+
+    private int? Int(string flag) => int.TryParse(Text(flag), out var value) ? value : null;
+
+    private float? Number(string flag) => float.TryParse(Text(flag), NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : null;
+
+    private Vector2? Pair(string flag)
+    {
+        var parts = Text(flag)?.Split(',');
+        return parts is { Length: 2 }
+            && float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var x)
+            && float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var z)
+            ? new Vector2(x, z)
+            : null;
+    }
+}

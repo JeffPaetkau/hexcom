@@ -1,0 +1,441 @@
+using System;
+using Hexcom.Rules.Grounds;
+
+namespace Hexcom.Rules.Battles;
+
+/// <summary>Every number that is balance and not geometry, in one place.</summary>
+public sealed record RuleBook
+{
+    public static readonly RuleBook Default = new();
+
+    public MovePrices Moving { get; init; } = MovePrices.Default;
+
+    public TurnRules Turns { get; init; } = new();
+
+    public PriceList Prices { get; init; } = new();
+
+    public NoticeRules Noticing { get; init; } = new();
+
+    public NoiseRules Noise { get; init; } = new();
+
+    public TalkRules Talk { get; init; } = new();
+
+    public ShootingRules Shooting { get; init; } = new();
+
+    public ReactionRules Reactions { get; init; } = new();
+
+    public GrenadeRules Grenades { get; init; } = new();
+
+    public SmokeRules Smoke { get; init; } = new();
+
+    public MissionRules Mission { get; init; } = new();
+}
+
+public sealed record TurnRules
+{
+    /// <summary>The luck in a round's order: up to this much on top of a soldier's initiative.</summary>
+    public int Luck { get; init; } = 6;
+
+    /// <summary>The share of unspent points kept for acting out of turn.</summary>
+    public double BankShare { get; init; } = 0.7;
+
+    /// <summary>A bank smaller than this is not kept at all.</summary>
+    public int BankFloor { get; init; } = 10;
+
+    /// <summary>What everybody has banked before the first round.</summary>
+    public int OpeningBank { get; init; } = 35;
+
+    public int Banked(int left)
+    {
+        var kept = (int)(left * BankShare);
+        return kept >= BankFloor ? kept : 0;
+    }
+}
+
+/// <summary>What things cost, before a soldier's own multipliers.</summary>
+public sealed record PriceList
+{
+    public double TurnPerSixth { get; init; } = 4;
+    public double Stance { get; init; } = 8;
+    public double Door { get; init; } = 8;
+    public double KickDoor { get; init; } = 35;
+    public double Overwatch { get; init; } = 5;
+    public double ArmAmbush { get; init; } = 10;
+    public double Signal { get; init; } = 2;
+    public double TakeCore { get; init; } = 20;
+    public double PickUpCore { get; init; } = 8;
+    public double RaiseAlarm { get; init; } = 20;
+    public double CutAlarm { get; init; } = 25;
+    public double CutPower { get; init; } = 25;
+    public double Shout { get; init; } = 5;
+    public double Radio { get; init; } = 8;
+    public double Leave { get; init; } = 5;
+}
+
+/// <summary>What a look is worth, and what is made of it.</summary>
+public sealed record NoticeRules
+{
+    public double Suspicious { get; init; } = 25;
+    public double Searching { get; init; } = 50;
+    public double Alerted { get; init; } = 75;
+    public double Engaged { get; init; } = 100;
+    public double Ceiling { get; init; } = 130;
+
+    /// <summary>
+    /// Certainty a relaxed man gains each tick about somebody walking upright in the open, straight ahead at <see cref="ReferenceMetres"/>.
+    /// Everything else is a multiplier on it. At 0.4 he is suspicious after twelve or thirteen metres' walk.
+    /// </summary>
+    public double Rate { get; init; } = 0.4;
+
+    public double ReferenceMetres { get; init; } = 30;
+
+    /// <summary>How steeply a look loses its worth with distance.</summary>
+    public double DistancePower { get; init; } = 1.7;
+
+    /// <summary>Beyond this nobody is made out at all.</summary>
+    public double FarthestMetres { get; init; } = 120;
+
+    /// <summary>Less of a man than this showing is nothing to see.</summary>
+    public double LeastExposure { get; init; } = 0.05;
+
+    public double FrontArc { get; init; } = 120;
+    public double SideArc { get; init; } = 200;
+    public double SideShare { get; init; } = 0.45;
+    public double RearShare { get; init; } = 0.02;
+
+    /// <summary>
+    /// Behind him, further off than this he notices nothing at all. Nearer, somebody alert knows of a man all round him as well as from the corner of
+    /// his eye: he hears him move and looks over his shoulder. Somebody at his ease does not, so that he can still be crept up on.
+    /// </summary>
+    public double RearMetres { get; init; } = 4;
+
+    public double Relaxed { get; init; } = 1;
+    public double Wary { get; init; } = 2.5;
+    public double Alert { get; init; } = 8;
+    public double Combat { get; init; } = 40;
+
+    /// <summary>
+    /// Straight in front and nearer than this, even a man half asleep takes in at once what he is looking at. Otherwise somebody relaxed who had
+    /// no idea of an opponent gets no further than searching for him before the turn is over: it takes a moment to believe one's eyes.
+    /// </summary>
+    public double UnmissableMetres { get; init; } = 6;
+
+    /// <summary>What a look out of a lit room into the night is worth, beyond <see cref="LitRoomMetres"/>.</summary>
+    public double LitRoom { get; init; } = 0.5;
+
+    public double LitRoomMetres { get; init; } = 8;
+
+    /// <summary>
+    /// How near somebody must be, and how much of him must show, to be made out at once by a man who is looking straight at him while a mate who has
+    /// him in view says where. An ordinary fighting distance and a fair part of the man: far off, or behind a sill, he has to be found.
+    /// </summary>
+    public double PointedOutMetres { get; init; } = 40;
+
+    public double PointedOutExposure { get; init; } = 0.4;
+
+    public double WalkingUpright { get; init; } = 1;
+    public double WalkingCrouched { get; init; } = 0.35;
+    public double StillUpright { get; init; } = 0.5;
+    public double StillCrouched { get; init; } = 0.2;
+
+    /// <summary>Extra worth of a look down an arc somebody is holding.</summary>
+    public double HeldArc { get; init; } = 1.5;
+
+    /// <summary>The least time a look round at the end of a turn is worth; unspent points are worth more.</summary>
+    public int LeastLook { get; init; } = 25;
+
+    /// <summary>Certainty lost each of his turns in which nothing confirmed it.</summary>
+    public double Fades { get; init; } = 12;
+
+    /// <summary>Rounds of quiet before combat cools to alert.</summary>
+    public int CombatCools { get; init; } = 2;
+
+    /// <summary>Rounds of quiet before alert cools to wary, and wary to relaxed for those who were never sure.</summary>
+    public int AlertCools { get; init; } = 5;
+
+    /// <summary>How far off it can be told whether a door is open or a window whole.</summary>
+    public double OpeningMetres { get; init; } = 60;
+
+    /// <summary>The same for a door between two rooms: from further off, through a window, it is nobody's business.</summary>
+    public double InnerOpeningMetres { get; init; } = 15;
+
+    /// <summary>Certainty that somebody has been by, from a door that should be shut or a pane that should be whole.</summary>
+    public double SignWorth { get; init; } = 35;
+
+    /// <summary>How far behind a door somebody must have seen for its room to have been looked into.</summary>
+    public double BeyondDoor { get; init; } = 2;
+
+    /// <summary>How far a dead friend is recognised.</summary>
+    public double BodyMetres { get; init; } = 35;
+
+    /// <summary>How near a friend must be to know that a man went down whom he could not see.</summary>
+    public double FallMetres { get; init; } = 13;
+
+    public Rung RungOf(double certainty)
+        => certainty >= Engaged ? Rung.Engaged
+            : certainty >= Alerted ? Rung.Alerted
+            : certainty >= Searching ? Rung.Searching
+            : certainty >= Suspicious ? Rung.Suspicious
+            : Rung.Unaware;
+
+    public double Threshold(Rung rung) => rung switch
+    {
+        Rung.Suspicious => Suspicious,
+        Rung.Searching => Searching,
+        Rung.Alerted => Alerted,
+        Rung.Engaged => Engaged,
+        _ => 0,
+    };
+
+    public double Of(Alertness alertness) => alertness switch
+    {
+        Alertness.Relaxed => Relaxed,
+        Alertness.Wary => Wary,
+        Alertness.Alert => Alert,
+        _ => Combat,
+    };
+
+    public double Of(Stance stance, bool moving) => (stance, moving) switch
+    {
+        (Stance.Standing, true) => WalkingUpright,
+        (Stance.Crouching, true) => WalkingCrouched,
+        (Stance.Standing, false) => StillUpright,
+        _ => StillCrouched,
+    };
+
+    /// <summary>How well he attends to a place so far off, that far round from where he faces.</summary>
+    public double Attention(double offFacing, double metres, Alertness awake)
+    {
+        var share = Attention(offFacing);
+        if (share > RearShare) return share;
+        if (metres > RearMetres) return 0;
+        return awake >= Alertness.Alert ? SideShare : share;
+    }
+
+    public double Attention(double offFacing)
+        => offFacing <= FrontArc / 2 + 0.01 ? 1 : offFacing <= SideArc / 2 + 0.01 ? SideShare : RearShare;
+
+    /// <summary>The certainty a look brings.</summary>
+    public double Worth(double ticks, double exposure, double metres, double attention, double conspicuous, Alertness alertness, int perception)
+    {
+        if (exposure < LeastExposure || metres > FarthestMetres) return 0;
+        return Rate * ticks * exposure * Math.Pow(ReferenceMetres / Math.Max(metres, 1.5), DistancePower)
+             * attention * conspicuous * Of(alertness) * perception / 10.0;
+    }
+}
+
+/// <summary>How far things are heard, metres, and what hearing them is worth.</summary>
+public sealed record NoiseRules
+{
+    public double Walk { get; init; } = 7;
+    public double CrouchedWalk { get; init; } = 2.5;
+    public double Door { get; init; } = 8;
+    public double Kick { get; init; } = 45;
+
+    /// <summary>How near a sound must be for the ear to know which door or window it was.</summary>
+    public double TellsWhich { get; init; } = 10;
+
+    public double Reload { get; init; } = 6;
+
+    /// <summary>Somebody who is hit, and somebody who goes down.</summary>
+    public double Cry { get; init; } = 15;
+
+    public double CryDown { get; init; } = 25;
+    public double Glass { get; init; } = 30;
+    public double Blast { get; init; } = 400;
+
+    /// <summary>What each metre walked beside him is worth; it falls to nothing at the edge of hearing.</summary>
+    public double FootfallGain { get; init; } = 20;
+
+    /// <summary>What a door, a voice or a magazine is worth beside him.</summary>
+    public double SmallGain { get; init; } = 40;
+
+    /// <summary>The surest small sounds alone can make anybody.</summary>
+    public double SmallCeiling { get; init; } = 60;
+
+    /// <summary>A shot or a blast this near is somebody over there. From further off it is only shooting, that way, far.</summary>
+    public double ShotNear { get; init; } = 35;
+
+    /// <summary>How sure a near one makes everybody who hears it, at the least.</summary>
+    public double ShotCertainty { get; init; } = 60;
+
+    /// <summary>How sure a far one does.</summary>
+    public double FarShotCertainty { get; init; } = 35;
+
+    /// <summary>How far out a far one is placed, per metre away.</summary>
+    public double FarBlurPerMetre { get; init; } = 0.3;
+
+    /// <summary>How far out a sound is placed, per metre away.</summary>
+    public double BlurPerMetre { get; init; } = 0.12;
+
+    /// <summary>Sound going into or out of a building counts as coming from this much further.</summary>
+    public double ThroughWalls { get; init; } = 1.5;
+
+    /// <summary>What a shot or a blast at a distance tells whoever hears it.</summary>
+    public (double Certainty, double Blur, Alertness Rouses) OfShot(double metres)
+        => metres <= ShotNear ? (ShotCertainty, BlurPerMetre * metres, Alertness.Alert) : (FarShotCertainty, FarBlurPerMetre * metres, Alertness.Wary);
+
+    public double RelaxedEars { get; init; } = 0.8;
+    public double WaryEars { get; init; } = 1.1;
+}
+
+public sealed record TalkRules
+{
+    public double ShoutMetres { get; init; } = 25;
+
+    /// <summary>How near somebody must be to overhear a man on his radio.</summary>
+    public double RadioOverheard { get; init; } = 4;
+
+    /// <summary>How near a known enemy must be for a soldier to keep off his radio unless told.</summary>
+    public double RadioSilence { get; init; } = 7;
+
+    /// <summary>The share of the caller's certainty that arrives.</summary>
+    public double Share { get; init; } = 0.7;
+
+    /// <summary>Nobody is surer than this of what he was only told.</summary>
+    public double Ceiling { get; init; } = 70;
+
+    /// <summary>For how many rounds shooting he has heard is worth telling.</summary>
+    public int ShootingIsNews { get; init; } = 2;
+
+    /// <summary>How rough a told place is.</summary>
+    public double Blur { get; init; } = 2;
+}
+
+public sealed record ShootingRules
+{
+    /// <summary>Each point of aim over ten.</summary>
+    public double PerAim { get; init; } = 0.03;
+
+    /// <summary>On how much of the target shows: less than one makes a sliver easier than its size.</summary>
+    public double ExposurePower { get; init; } = 0.85;
+
+    /// <summary>Added up close, falling to nothing at the weapon's best distance.</summary>
+    public double CloseBonus { get; init; } = 0.2;
+
+    /// <summary>How many shots from its end a move's forecast names.</summary>
+    public int ShotsForecast { get; init; } = 3;
+
+    public double CrouchedShooter { get; init; } = 1.05;
+
+    /// <summary>Off the chance of each round of a burst after the first, and again for each after that: the muzzle climbs.</summary>
+    public double PerFurtherRound { get; init; } = 0.12;
+
+    /// <summary>Off the chance of a man's every shot after his first in the same turn, whoever's turn it is. A grenade that hurts counts as a shot.</summary>
+    public double PerFurtherShot { get; init; } = 0.20;
+
+    /// <summary>Against somebody on the move.</summary>
+    public double Moving { get; init; } = 0.85;
+
+    public double Least { get; init; } = 0.02;
+    public double Most { get; init; } = 0.95;
+
+    /// <summary>Within this distance, in the open, nobody misses.</summary>
+    public double Adjacent { get; init; } = 1.8;
+
+    /// <summary>The share of its damage a round keeps through something light.</summary>
+    public double ThroughLight { get; init; } = 0.5;
+
+    /// <summary>The chance that a stray round hits somebody it passes within a hand's breadth of.</summary>
+    public double Stray { get; init; } = 0.4;
+
+    /// <summary>Points a near miss takes out of a man's bank.</summary>
+    public int Suppression { get; init; } = 5;
+}
+
+public sealed record ReactionRules
+{
+    /// <summary>The share of his bank a surprised man can lay hands on.</summary>
+    public double SurpriseShare { get; init; } = 0.5;
+
+    /// <summary>Somebody already fighting has his whole bank and loses no beat against a man this near, or about to be.</summary>
+    public double AtHandMetres { get; init; } = 4;
+
+    /// <summary>The beat he loses first.</summary>
+    public int SurpriseDelay { get; init; } = 5;
+
+    /// <summary>A held shot worse than this is not worth asking about; he waits for a better.</summary>
+    public double LeastChance { get; init; } = 0.1;
+
+    /// <summary>The player is stopped for a shot at least this good; for less his soldiers use their heads. A trap closes on no less either.</summary>
+    public double AskChance { get; init; } = 0.15;
+
+    /// <summary>Having let one go, he is asked about the same man again in the same turn only for a shot this much better.</summary>
+    public double AskAgain { get; init; } = 0.15;
+
+    /// <summary>Getting down must hide this much of a man to be worth asking about.</summary>
+    public double WorthDucking { get; init; } = 0.1;
+
+    /// <summary>The aim bonus of a held arc: 60 degrees, 120, 180.</summary>
+    public double Narrow { get; init; } = 1.25;
+
+    public double Middling { get; init; } = 1.12;
+    public double Wide { get; init; } = 1.0;
+
+    /// <summary>What springing from ambush is worth to the aim.</summary>
+    public double Ambush { get; init; } = 1.2;
+
+    public double Aim(HeldArc arc) => arc.Ambush ? Ambush : arc.Degrees <= 60 ? Narrow : arc.Degrees <= 120 ? Middling : Wide;
+}
+
+public sealed record GrenadeRules
+{
+    public double Ap { get; init; } = 30;
+    public double Reach { get; init; } = 25;
+    public double Radius { get; init; } = 4.5;
+
+    /// <summary>Damage at the middle, falling evenly to <see cref="EdgeDamage"/> at the edge.</summary>
+    public int Damage { get; init; } = 22;
+
+    public int EdgeDamage { get; init; } = 6;
+
+    /// <summary>How far off it may land, per metre thrown.</summary>
+    public double Scatter { get; init; } = 0.06;
+
+    public double Peak { get; init; } = 3;
+
+    /// <summary>
+    /// What a forecast makes of somebody nobody has in view: the likelihood that he is still about there, and its share left after each round. A
+    /// man at his post, not known to be roused, is likelier to be there than one who walks about or is in a fight.
+    /// </summary>
+    public double Unseen { get; init; } = 0.8;
+
+    public double EachRound { get; init; } = 0.6;
+    public double PostUnseen { get; init; } = 0.95;
+    public double PostEachRound { get; init; } = 0.9;
+}
+
+/// <summary>A smoke grenade is thrown like the other kind and at the same price.</summary>
+public sealed record SmokeRules
+{
+    public double Radius { get; init; } = 3;
+
+    /// <summary>High enough to hide a man standing; somebody on a tower looks over the edge of it.</summary>
+    public double Height { get; init; } = 2.6;
+
+    /// <summary>Metres of thick smoke that hide a man altogether; less hides so much less of him.</summary>
+    public double Hides { get; init; } = 2;
+
+    /// <summary>Rounds it stands thick, the one it was thrown in included.</summary>
+    public int ThickRounds { get; init; } = 3;
+
+    /// <summary>And rounds it hangs about thinly after that.</summary>
+    public int ThinRounds { get; init; } = 1;
+
+    public double Thin { get; init; } = 0.4;
+
+    /// <summary>How far the pop is heard.</summary>
+    public double PopMetres { get; init; } = 15;
+}
+
+public sealed record MissionRules
+{
+    /// <summary>Rounds from the alarm to the relief team: long enough that they do not land in the middle of the first firefight.</summary>
+    public int ReliefAfter { get; init; } = 5;
+
+    /// <summary>Rounds from the lights going out to the relief team, if no alarm has brought it sooner: the station has stopped answering.</summary>
+    public int ReliefAfterPower { get; init; } = 10;
+
+    /// <summary>How near he must be to a thing to use it.</summary>
+    public double Reach { get; init; } = 1.7;
+}

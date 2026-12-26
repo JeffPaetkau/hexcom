@@ -36,3 +36,8 @@ time per builder; never leave a window open. The machine has 8 threads and a 6 G
 
 New assets go in git under `game/assets/`, small (1K or 2K textures, compressed), about 150 MB in all, with their source and licence noted in
 `game/assets/SOURCES.md`. Use what is already on this disk; do not download anything.
+
+## Cleaning up
+
+Delete only files whose full names you wrote yourself, one by one or in a folder you made for them. Never delete by pattern in a shared place such as
+the Windows Temp folder: on 2026-12-25 `rm -f s[0-9]*` there may have taken files of Jeff's. Temporary files go in your worktree's ignored `shots/` or `tmp/`.
