@@ -42,7 +42,7 @@ public partial class Marks : Node3D
     // Those overtaken by a newer one as well: they are still at work.
     private readonly List<Task> _running = new();
 
-    /// <summary>A reach is being worked out on another thread. It makes pictures there, so the game must not close down meanwhile.</summary>
+    /// <summary>A reach or a range is being worked out on another thread. It makes pictures there, so the game must not close down meanwhile.</summary>
     public bool Working => _running.Exists(t => !t.IsCompleted);
 
     // For pictures: --reach a, b or c after the -- wins over whatever the settings say.
@@ -469,19 +469,21 @@ public partial class Marks : Node3D
     // ---- all of them ---------------------------------------------------------------------------------------------------------
 
     /// <summary>Everything to do with planning a move, at once. Contacts, beacons and overwatch stay.</summary>
-    public void HidePlanning() { HideReach(); HideCursor(); HidePath(); HideGhost(); HideSightLines(); HideThrow(); HideNoise(); }
+    public void HidePlanning() { HideReach(); HideRange(); HideCursor(); HidePath(); HideGhost(); HideSightLines(); HideThrow(); HideNoise(); }
 
-    public void HideAll() { foreach (var mark in _all) mark.Fade(); }
+    public void HideAll() { HideRange(); foreach (var mark in _all) mark.Fade(); }
 
     public override void _Ready()
     {
         // Read every shader now, so the first hover does not wait for one.
-        foreach (var name in new[] { "mark_reach", "mark_ground", "mark_path", "mark_cone", "mark_line", "mark_shaft", "mark_ghost", "mark_absent" }) Projector.Load(name);
+        foreach (var name in new[] { "mark_reach", "mark_ground", "mark_path", "mark_cone", "mark_line", "mark_shaft", "mark_ghost", "mark_absent", "mark_range" }) Projector.Load(name);
     }
 
     public override void _Process(double delta)
     {
         PutUpReach();
+        TakeRange();
+        SlideRange((float)delta);
         foreach (var mark in _all) mark.Tick((float)delta, Brightness);
         foreach (var (id, to) in _bound)
             if (_absent[id] is { Visible: true } figure && figure.GlobalPosition != to)

@@ -29,6 +29,7 @@ public sealed class CommandLine
         Pitch = Number("--pitch");
         Zoom = Number("--zoom");
         Hover = Pair("--hover");
+        Range = Has("--range");
         Size = Text("--size") == "1080" ? new Vector2I(1920, 1080) : Text("--size") == "4k" ? new Vector2I(3840, 2160) : new Vector2I(1600, 900);
         Measure = Has("--measure");
         Difficulty = Text("--difficulty") switch { "easy" => 0, "hard" => 2, "normal" => 1, _ => null };
@@ -89,6 +90,9 @@ public sealed class CommandLine
 
     /// <summary>A place on the plan to treat as the cursor.</summary>
     public Vector2? Hover { get; }
+
+    /// <summary>For a picture: with the range on the ground, as if Z had been pressed.</summary>
+    public bool Range { get; }
 
     public Vector2I Size { get; }
 

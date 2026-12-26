@@ -233,7 +233,7 @@ public sealed partial class Intent : Node
             .ToList();
     }
 
-    private static FireMode Usual(Soldier me) => me.Weapon.Mode("Standard") ?? me.Weapon.Modes[0];
+    internal static FireMode Usual(Soldier me) => me.Weapon.Mode("Standard") ?? me.Weapon.Modes[0];
 
     public void Choose(string id)
     {

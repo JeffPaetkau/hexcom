@@ -89,6 +89,7 @@ public sealed partial class HandTest : Node
             {
                 var faced = me.Facing;
                 await Press(Key.Tab);
+                Check("and how far he can shoot is shown with it", _hud.State.Range is not null);
                 Check("Tab lines up on somebody", _intent.Mode == Mode.Aim && _intent.Target is not null, _intent.Mode.ToString());
                 await Frames(40);
                 await Picture();
@@ -116,6 +117,21 @@ public sealed partial class HandTest : Node
             if (aimed) await Aim();
 
             await Keys(false);
+
+            // How far he can shoot: a tap leaves it up, another takes it away, and held it is there for as long.
+            await Press(Key.Z);
+            Check("a tap of Z shows how far he can shoot", _hud.State.Range is not null);
+            await Frames(60);
+            await Picture();
+            await Press(Key.Z);
+            await Frames(2);
+            Check("another takes it away", _hud.State.Range is null);
+            Button(Key.Z, true);
+            await Frames(60);
+            var up = _hud.State.Range is not null;
+            Button(Key.Z, false);
+            await Frames(3);
+            Check("held, it goes when the key is let go", up && _hud.State.Range is null);
 
             // A door within reach: the card says that the click opens it, and it does.
             if (_hud.State.Actions.FirstOrDefault(a => a.Id.StartsWith("door:")) is { } handy)
@@ -403,6 +419,8 @@ public sealed partial class HandTest : Node
     private bool Clear(Hex hex) => _stage.Own.All(o => _camera.Lens.UnprojectPosition(_cast.Of(o.Id)!.Feet) is var at && Math.Abs(at.X - OnScreen(hex).X) > 70f | OnScreen(hex).Y > at.Y + 25f | OnScreen(hex).Y < at.Y - 130f);
 
     private Vector2 OnScreen(Hex hex) => _camera.Lens.UnprojectPosition(_referee.View.Field.Stand(hex).ToVector());
+
+    private void Button(Key key, bool down) => GetViewport().PushInput(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down });
 
     private async Task Press(Key key)
     {

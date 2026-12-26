@@ -80,6 +80,9 @@ public sealed record HudState
     /// <summary>The same for smoke.</summary>
     public SmokeView? Smoke { get; init; }
 
+    /// <summary>Set while his range is on the ground.</summary>
+    public RangeView? Range { get; init; }
+
     /// <summary>The hex under the cursor, or null when the cursor is on nothing that can be walked to.</summary>
     public HexView? Hover { get; init; }
 
@@ -713,3 +716,8 @@ public sealed record OptionView(string Id, string Name, OptionKind Kind, float V
     /// <summary>The line to show for the value it has.</summary>
     public string? Said => Details is { } all && Mathf.RoundToInt(Value) is var at && at >= 0 && at < all.Count ? all[at] : Detail;
 }
+
+/// <summary>What the range on the ground is of.</summary>
+/// <param name="What">The shot and from where: "Standard shot from the end of the move".</param>
+/// <param name="Bands">Each colour and what it says, the best first.</param>
+public sealed record RangeView(string What, IReadOnlyList<(Color Colour, string Words)> Bands);
