@@ -1,0 +1,21 @@
+# Where it stands (2026-12-25, evening, before Jeff's first review)
+
+One raid is playable from briefing to debrief: `play.cmd`. 224 rules tests pass. At 4K on Jeff's PC it runs at 59 fps on average, 46 to 52 in
+the first seconds; graphics time is nearly used up (15 to 16 of 16.7 ms), so anything added must be saved elsewhere.
+
+**For Jeff to judge** (all marked [ours] in design.md): overwatch suggests holding while the raid is a secret; the gate as the hard way in;
+Normal's difficulty; about 16 rounds a raid, longer than the 8 to 14 aimed at; smoke; which of the three reach styles in the options.
+
+**How hard it is.** A bot wins 83 / 71 / 31 % on Easy / Normal / Hard (112 raids each); by the gate on Hard about one in nine. A play-tester who
+thinks won 4 of 6 on the first builds and 3 of 8 since. The bot compares versions; it does not say how hard the game is for a person.
+
+**Known and left**
+- Nobody has listened to the sound: only levels were measured.
+- A real mouse has not been tried; everything was clicked with made-up events. Most worth trying: right button held, Escape, let go, resume.
+- One frame of 30 to 65 ms as the first turn opens, and single ones of 50 to 86 ms in a big fight.
+- On overwatch, the player is not told why no shot was offered at somebody who crossed the arc.
+- Crossing the yard from the gate under overwatch is what loses that raid: look at the cover there, not at the guards' aim or the relief.
+- The third trooper's head never appears: only two are off duty.
+
+**The play-test tool** is on branch `play` (`tools/play`): it plays a raid in text with only what the screen tells. Worth more than any number
+of bot matches. Merge the build into it before each round.
