@@ -27,6 +27,7 @@ public partial class RaidScene : Node3D
     private Settings _settings = null!;
     private Site _plan = null!;
     private IReadOnlyList<RosterEntry> _roster = null!;
+    private Wardrobe _wardrobe = null!;
     private Battle _battle = null!;
     private Referee _referee = null!;
     private Stage _stage = null!;
@@ -255,7 +256,8 @@ public partial class RaidScene : Node3D
         _stage = new Stage();
         _survey = new Survey(_referee.View);
         _referee.Prepare = _survey.Prepare;
-        _cast = new Cast(_stage, _footing, (side, role) => _asked.Headless ? new PegFigure(side, role) : new SoldierFigure(side, role));
+        var wardrobe = _wardrobe = new Wardrobe(_roster);
+        _cast = new Cast(_stage, _footing, (id, side, role) => _asked.Headless ? new PegFigure(side, role ?? Role.Sentry) : new SoldierFigure(wardrobe.Of(id, side, role)));
         AddChild(_cast);
 
         _playback = new Playback(_referee, _stage, _cast, _eye, _site, _effects, _marks, _hud, _footing) { Instant = _asked.Headless };
@@ -279,9 +281,9 @@ public partial class RaidScene : Node3D
             if (order is EndTurnOrder) _tips.Done("end");
         };
         _intent.Answered += () => _tips.Done("reaction");
-        _feed = new HudFeed(_stage, _intent, _survey, _cast, field, _marks, _hud, _footing) { Lap = Lap };
+        _feed = new HudFeed(_stage, _intent, _survey, _cast, field, _marks, _hud, _footing) { Lap = Lap, Wardrobe = wardrobe };
 
-        _playback.Face = id => _stage.OwnOf(id) is { } own ? Portrait(Side.Player, own.Role) : _stage.Best(id)?.Mind.Role is { } role ? Portrait(Side.Hostile, role) : null;
+        _playback.Face = id => _stage.OwnOf(id) is { } own ? _feed.Portrait(id, Side.Player, own.Role) : _feed.Portrait(id, Side.Hostile, _stage.Best(id)?.Mind.Role);
 
         if (_asked.Auto) _bot = new AutoPlayer(_asked.SmokeFirst ? new Smoker(Bot()) : _asked.Careful ? new Careful(Bot(), Brief().WaysIn.First(w => w.Id == Way).Route!, _plan, _asked.Switch) : Bot(), _referee, _intent, _footing) { Patience = _asked.Headless ? 0 : 0.6 / _settings.Speed * 2 };
 
@@ -370,12 +372,12 @@ public partial class RaidScene : Node3D
     private async Task Portraits()
     {
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        foreach (var (side, role) in _roster.Select(r => (r.Side, r.Role)).Distinct().ToList())
+        foreach (var look in _wardrobe.All.ToList())
         {
-            var picture = await Soldiers.Soldier.Portrait(this, SoldierFigure.LookOf(side, role));
+            var picture = await Soldiers.Soldier.Portrait(this, look);
             if (!IsInstanceValid(this)) return;
             if (picture is null) continue;
-            _feed.Portraits[(side, role)] = picture;
+            _feed.Portraits[look] = picture;
         }
         while (_referee.Busy) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (!IsInstanceValid(this)) return;
@@ -429,7 +431,7 @@ public partial class RaidScene : Node3D
         var rehearsing = !_started && !_wanted && _asked.Scenario is null && !_referee.Busy;
         if (rehearsing && _referee.View.Own.FirstOrDefault() is { } first) _feed.Rehearse(first, _referee.View.Reach(first, Gait.Crouched));
         // One of each of them as well: making the first is dear, and he would come into view in the middle of somebody's turn.
-        var strangers = rehearsing ? Enum.GetValues<Role>().Where(r => r >= Role.Sentry).Select(r => new SoldierFigure(Side.Hostile, r)).ToList() : new List<SoldierFigure>();
+        var strangers = rehearsing ? _wardrobe.Theirs.Select(l => new SoldierFigure(l)).ToList() : new List<SoldierFigure>();
         foreach (var figure in strangers)
         {
             AddChild(figure.Node);
@@ -498,7 +500,7 @@ public partial class RaidScene : Node3D
 
     private Task? _practice;
 
-    private Texture2D? Portrait(Side side, Role role) => _feed?.Portraits.GetValueOrDefault((side, role));
+    private Texture2D? Portrait(Side side, Role role) => _feed?.Portraits.GetValueOrDefault(Wardrobe.Plain(side, role));
 
     private void ApplySettings()
     {
