@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Hexcom.Rules.Battles;
+using Hexcom.Rules.Sites;
 using Side = Hexcom.Rules.Side;
 
 namespace Hexcom.Game.Play;
@@ -8,7 +9,7 @@ namespace Hexcom.Game.Play;
 /// <summary>Moments worth a picture. The match is played by bots without one until the moment comes, then the picture takes over from there.</summary>
 public static class Scenarios
 {
-    public const string Names = "start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago ambush";
+    public const string Names = "start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago ambush within power";
 
     /// <summary>Whether a battle has got to a scenario's moment. Null for a name that is not one.</summary>
     public static Func<Battle, bool>? Reached(string name) => name switch
@@ -24,6 +25,9 @@ public static class Scenarios
         // Somebody gone from sight whom a grenade would still find, if he has not moved.
         "ago" => b => Ours(b) && b.Active!.Grenades > 0 && b.View(Side.Player).ContactsOf(b.Active.Id).Concat(b.View(Side.Player).Remembered)
             .Any(c => c is { InView: false, RoundsOld: > 0 } && b.Plan(new ThrowOrder(c.Place)) is { Allowed: true, Blast.Victims.Count: > 0 }),
+        // The core, or the power, a click away.
+        "within" => b => Ours(b) && b.Mission.Core == CoreState.InPlace && b.Plan(new UseOrder(b.Site.Places.First(p => p.Kind == PlaceKind.Objective).Id)).Allowed,
+        "power" => b => Ours(b) && b.Site.Places.Any(p => p.Kind == PlaceKind.Power && b.Plan(new UseOrder(p.Id)).Allowed),
         "ambush" => b => Ours(b) && b.Plan(new EndTurnOrder()).Keeps is { Ambush: true },
         "firefight" => b => Ours(b) && Sees(b) && b.Mission.Statistics.Shots >= 8,
         "inside" => b => Ours(b) && b.Field.BuildingAt(b.Active!.Hex)?.Id == "main" && b.Mission.Statistics.Shots > 0

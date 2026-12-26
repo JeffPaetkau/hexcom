@@ -63,7 +63,9 @@ public sealed partial class HandTest : Node
                 // Begun before the battle for that choice is ready: it has to wait for it, and be the right one.
                 await Press(Key.Space);
                 Check("space begins", !_hud.PageOpen);
+                var asked = Time.GetTicksMsec();
                 await Ours();
+                GD.Print($"hand: the first order can be given {(Time.GetTicksMsec() - asked) / 1000.0:0.0} s after that");
                 Check("and it is the time the battle keeps to", _situation().Contains($" {Papers.Rounds(_referee.Battle.Rules.Mission.ReliefAfter)} later"), _situation());
                 var way = _hud.Way;
                 var starts = _referee.Battle.Site.Places.Where(p => p.Kind == PlaceKind.Start && p.Group == way).Select(p => p.At.ToVector()).ToList();
@@ -128,6 +130,25 @@ public sealed partial class HandTest : Node
                 await Ours();
                 Check("and the click does it", _referee.View.Field.IsOpen(door.Id) != open);
                 await Frames(60);
+            }
+
+            // The core or a panel within reach, the same way.
+            if (_hud.State.Actions.FirstOrDefault(a => a.Id == "use") is { } use)
+            {
+                var place = _referee.Battle.Site.Places.First(p => p.Kind is PlaceKind.Objective or PlaceKind.Power && _referee.View.Plan(new UseOrder(p.Id)).Allowed);
+                await Frames(60);
+                await Move(_camera.Lens.UnprojectPosition(_intent.PlaceOf(Hex.At(place.At.X, place.At.Z))));
+                await Frames(10);
+                Check($"the card at {place.Id} says what a click does", _hud.State.Hover?.Does == use.Name, $"{_hud.State.Hover?.Does}, wanted {use.Name}, unit {_intent.HoverUnit}, place {_intent.HoverPlace?.Id}");
+                await Picture();
+                await Click(_at);
+                await Ours();
+                Check($"and the click does it: {use.Name}", place.Kind == PlaceKind.Objective ? _referee.Battle.Mission.Core == CoreState.Carried : _referee.Battle.Mission.PowerCut);
+                await Frames(60);
+                await Picture();
+                if (_referee.View.Active is not { } next || next.Id != me.Id || me.Ap < 60) await Press(Key.Backspace);
+                await Ours();
+                me = _referee.View.Active!;
             }
 
             // One of his own men: nothing is shown, and a click sends him nowhere. Past the man's head the ground is meant, and says so.
@@ -245,15 +266,14 @@ public sealed partial class HandTest : Node
                 await Ours();
             }
             me = _referee.View.Active!;
-            var watch = _intent.Actions.ToList().FindIndex(a => a.Id == "overwatch");
-            await Press(Key.Key1 + watch);
+                        await Press(Key.Key4);
             Check("its number picks overwatch", _intent.Mode == Mode.Overwatch, _intent.Mode.ToString());
             await Move(new Vector2(900f, 330f));
             await Frames(10);
             await Picture();
             await Right(new Vector2(900f, 330f));
             Check("a right click backs out of it", _intent.Mode == Mode.Move);
-            await Press(Key.Key1 + watch);
+            await Press(Key.Key4);
             await Click(new Vector2(900f, 330f));
             await Frames(5);
             Check("a click on the ground sets it and ends his turn", _referee.Busy || _referee.View.Active != me || me.Held is not null);

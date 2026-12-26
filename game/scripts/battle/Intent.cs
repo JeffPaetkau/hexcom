@@ -363,7 +363,7 @@ public sealed partial class Intent : Node
 
     private void Relist()
     {
-        Actions = Me is { } me && Open ? List(me).Take(10).ToList() : Array.Empty<ActionView>();
+        Actions = Me is { } me && Open ? List(me).ToList() : Array.Empty<ActionView>();
         Version++;
     }
 
