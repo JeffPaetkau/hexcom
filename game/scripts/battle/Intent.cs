@@ -416,17 +416,18 @@ public sealed partial class Intent : Node
 
         if (Handy(me) is { } handy) yield return handy;
 
+        var (frag, smoke) = (_survey.Plan(new ThrowOrder(me.Hex)).Cost, _survey.Plan(new ThrowOrder(me.Hex, GrenadeKind.Smoke)).Cost);
         if (me.Grenades > 0)
             yield return new ActionView
             {
-                Id = "grenade", Kind = ActionKind.Grenade, Name = "Grenade", Badge = me.Grenades.ToString(), Cost = _survey.Plan(new ThrowOrder(me.Hex)).Cost,
+                Id = "grenade", Kind = ActionKind.Grenade, Name = "Grenade", Badge = me.Grenades.ToString(), Cost = frag, Refusal = Short(me, frag),
                 Detail = "Throw a grenade: everybody near where it lands is hurt, behind cover or not.",
             };
 
         if (me.Smokes > 0)
             yield return new ActionView
             {
-                Id = "smoke", Kind = ActionKind.Smoke, Name = "Smoke", Badge = me.Smokes.ToString(), Cost = _survey.Plan(new ThrowOrder(me.Hex, GrenadeKind.Smoke)).Cost,
+                Id = "smoke", Kind = ActionKind.Smoke, Name = "Smoke", Badge = me.Smokes.ToString(), Cost = smoke, Refusal = Short(me, smoke),
                 Detail = "Throw smoke: nobody sees through it, they or we, for three rounds. Rounds still go through.",
             };
 
@@ -466,6 +467,9 @@ public sealed partial class Intent : Node
             _ => null,
         };
     }
+
+    /// <summary>A throw depends on where to, and nothing is pointed at yet: before that only the points can stand in its way.</summary>
+    private static string? Short(Soldier me, int cost) => cost > me.Ap ? "Not enough points" : null;
 
     private static string? Unloaded(Soldier me)
         => me.Weapon.Magazine > 0 && me.Loaded == 0 ? "The magazine is empty" : null;

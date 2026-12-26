@@ -9,7 +9,7 @@ namespace Hexcom.Game.Play;
 /// <summary>Moments worth a picture. The match is played by bots without one until the moment comes, then the picture takes over from there.</summary>
 public static class Scenarios
 {
-    public const string Names = "start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago ambush within power";
+    public const string Names = "start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago ambush within power short";
 
     /// <summary>Whether a battle has got to a scenario's moment. Null for a name that is not one.</summary>
     public static Func<Battle, bool>? Reached(string name) => name switch
@@ -28,6 +28,8 @@ public static class Scenarios
         // The core, or the power, a click away.
         "within" => b => Ours(b) && b.Mission.Core == CoreState.InPlace && b.Plan(new UseOrder(b.Site.Places.First(p => p.Kind == PlaceKind.Objective).Id)).Allowed,
         "power" => b => Ours(b) && b.Site.Places.Any(p => p.Kind == PlaceKind.Power && b.Plan(new UseOrder(p.Id)).Allowed),
+        // A grenade and smoke on him, and not the points to throw either.
+        "short" => b => b.Phase == Phase.Order && b.Active is { Side: Side.Player, Grenades: > 0, Smokes: > 0, Ap: > 0 and < 25 },
         "ambush" => b => Ours(b) && b.Plan(new EndTurnOrder()).Keeps is { Ambush: true },
         "firefight" => b => Ours(b) && Sees(b) && b.Mission.Statistics.Shots >= 8,
         "inside" => b => Ours(b) && b.Field.BuildingAt(b.Active!.Hex)?.Id == "main" && b.Mission.Statistics.Shots > 0

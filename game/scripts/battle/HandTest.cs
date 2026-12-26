@@ -334,6 +334,7 @@ public sealed partial class HandTest : Node
             var key = KeyFor(action.Kind);
             if (key == Key.None || _referee.View.Active != me) continue;
             var (stance, log, ap) = (me.Stance, _referee.View.LogLength, me.Ap);
+            if (action.Cost > ap && action.Refusal is null) Check($"{action.Name} is grey without the points for it", false, $"{me.Name}: costs {action.Cost}, has {ap}");
             var now = action.Kind is ActionKind.Reload or ActionKind.Cool or ActionKind.CallIn or ActionKind.Crouch or ActionKind.Stand;
             // An order given for the test must leave him enough for the rest of it.
             if (now && action.Refusal is null && (!orders || ap < 40)) continue;
