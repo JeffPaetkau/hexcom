@@ -1,6 +1,6 @@
-# Where it stands (2026-12-25, evening, before Jeff's first review)
+# Where it stands (2026-12-26, midday)
 
-One raid is playable from briefing to debrief: `play.cmd`. 224 rules tests pass. At 4K on Jeff's PC it runs at 59 fps on average, 46 to 52 in
+One raid is playable from briefing to debrief: `play.cmd`. 239 rules tests pass. At 4K on Jeff's PC it runs at 59 fps on average, 46 to 52 in
 the first seconds; graphics time is nearly used up (15 to 16 of 16.7 ms), so anything added must be saved elsewhere.
 
 **For Jeff to judge** (all marked [ours] in design.md): overwatch suggests holding while the raid is a secret; the gate as the hard way in;
@@ -20,7 +20,16 @@ thinks won 4 of 6 on the first builds and 3 of 8 since. The bot compares version
 **After Jeff's first evening with it (2026-12-26).** Low walls are vaulted and not walked through; somebody alert knows of a man within 4 m all
 round him; the siren dies away; Morgan is the real model. His files are in `game/assets/soldiers/morgan` on Jeff's PC only (git ignores them: the
 repository is public and Jeff has not said they may be published); without them he is the plain figure. `art/characters/tactical/morgan.sh` makes
-them again. Waiting for Jeff's word: a real health bar on every guard in sight, and what is left on the ground of a guard who goes out of sight.
+them again.
+
+Waiting for Jeff's word: a real health bar on every guard in sight; Morgan's files on GitHub.
+
+**The morning of 2026-12-26, after more of Jeff's play.** Grenade and smoke are grey without the points. Z shows how far a soldier can shoot and
+see. A guard once recognised and now out of sight is always one faded figure. Jeff: "Movement seems about right. Seeing seems too short", so the
+yard, pad and gate were opened up (git tag `before-open-ground` is the old layout). Outdoors a line within 50 m went from 21 to 26 % for
+men who did not choose their spots against each other. The bot now wins 59 % on Normal instead of 69 (160 raids each). Offered to Jeff and not
+answered: **peeking** (somebody right beside a corner or a low wall looks and shoots past it with little of himself showing; today nobody leans,
+and whoever crouches at the 1.2 m rear wall cannot see over it), and a free turn at the end of a move towards a newly seen guard.
 
 **The play-test tool** is on branch `play` (`tools/play`): it plays a raid in text with only what the screen tells. Worth more than any number
 of bot matches. Merge the build into it before each round.
