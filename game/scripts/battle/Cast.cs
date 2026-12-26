@@ -182,6 +182,12 @@ public sealed partial class Cast : Node3D
         actor.Figure.Aim(at, eye);
     }
 
+    /// <summary>The order is given and its shot not yet played: they stay as they are.</summary>
+    public void KeepPoses()
+    {
+        foreach (var actor in _posing.Keys.ToList()) _posing[actor] = 0.3;
+    }
+
     private void EndPoses(double delta)
     {
         foreach (var (actor, left) in _posing.ToList())

@@ -21,7 +21,10 @@ public partial class Soldier
     /// <param name="Rise">How much higher his hips are, metres in his own space.</param>
     /// <param name="Tilt">Degrees of his trunk to his right.</param>
     /// <param name="Inner">The boot that stays behind: 0 left, 1 right, or -1 for neither.</param>
-    private sealed record Lean(Vector3 Eye, Vector3 Shift, float Yaw, float Rise, float Tilt, int Inner, float Slack);
+    /// <param name="Slack">How far it stays behind.</param>
+    /// <param name="Mirror">The right leg is the one in front, and kneeling the left knee is down.</param>
+    /// <param name="Back">How far both boots are drawn back from the wall.</param>
+    private sealed record Lean(Vector3 Eye, Vector3 Shift, float Yaw, float Rise, float Tilt, int Inner, float Slack, bool Mirror, float Back);
 
     private readonly PoseSolver _trial = new();
     private Lean? _lean;
@@ -62,34 +65,143 @@ public partial class Soldier
         return true;
     }
 
-    /// <summary>Where the ground under him has to go for the weapon to lie on the line from the eye's place to the target.</summary>
+    /// <summary>
+    /// How deep a place in the world is inside something solid, metres; below zero, about how far off it is. With it he keeps his legs out of the
+    /// walls he leans past, his weapon out of one he stands close to, and does not fall into one.
+    /// </summary>
+    public System.Func<Vector3, float>? Solid { get; set; }
+
+    /// <summary>Where the ground under him has to go for the weapon to lie on the line from the eye's place to the target, and how he sets his feet.</summary>
     private Lean PlanLean(Vector3 target, Vector3 eye)
     {
         bool down = Stance == SoldierStance.Crouched;
         Vector3 feet = Ground0, along = target - eye, by = (eye - feet) with { Y = 0 };
         float yaw = (along with { Y = 0 }).LengthSquared() < 0.01f ? Yaw : Route.Heading(along), size = Scale.X;
         var facing = new Basis(Vector3.Up, yaw);
-        Vector3 own = facing.Inverse() * by;
-        float usual = down ? 1.10f : 1.65f, over = eye.Y - feet.Y - usual;
-        bool above = over > 0.03f;
+        Vector3 own = facing.Inverse() * by, aim = (facing.Inverse() * along).Normalized();
+        float usual = down ? 1.10f : 1.65f;
+        bool above = eye.Y - feet.Y - usual > 0.03f;
         float tilt = above ? 0 : Mathf.Clamp(own.X / 0.45f, -1, 1) * (down ? 13f : 15f);
         int inner = above || Mathf.Abs(own.X) < 0.05f ? -1 : own.X > 0 ? 0 : 1;
-        var plan = new Lean(eye, Vector3.Zero, yaw, 0, tilt, inner, down ? StraddleKneeling : Straddle);
+        // Round a corner the barrel lies a little under the eye; over the top it has to clear that, hand and all, not only the eye.
+        float barrel = (eye.Y - feet.Y + (above ? 0.05f : down ? -0.04f : -0.13f)) / size;
+        float up = Mathf.Clamp(Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(aim.Y, -1, 1))), -60, 65);
 
-        Vector3 aim = (facing.Inverse() * along).Normalized();
-        float up = Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(aim.Y, -1, 1)));
-        Pose p = Postures.Aiming(down, Mathf.Clamp(up, -60, 65), _weapon);
-        Tilted(ref p, plan, 1);
-        _trial.Solve(p, On(p.FootL, p.HeelL), On(p.FootR, p.HeelR), _weapon, aim, Vector3.Zero);
-        Vector3 head = _trial.Joints[Rig.Head] + _trial.Turns[Rig.Head] * EyeInHead, muzzle = _trial.Gun * _weapon.Muzzle;
-        // Aside the weapon counts, so that the round leaves on the line the rules drew; along the line the eye does.
-        // Out to the right his head and his left arm are on the wall's side of the weapon, and need a hand's breadth more.
-        Vector3 from = facing * (new Vector3(muzzle.X - (inner == 0 ? ArmRoom : 0), 0, head.Z) * size);
-        // Over the top the barrel has to clear it, hand and all, not only the eye.
-        float rise = above ? Mathf.Max(0, (eye.Y + 0.05f - feet.Y) / size - (_trial.Gun * (_weapon.Muzzle with { Z = 0 })).Y) : 0;
-        return plan with { Shift = by - from, Rise = rise };
+        Lean? best = null;
+        float least = float.MaxValue;
+        // The way he would like to stand first, and others only as they keep his legs clear of what is there.
+        for (int way = 0; way < (Solid == null ? 1 : 36); way++)
+        {
+            // Drawn back a little along the line of fire he is still on it.
+            float draw = way / 12 * (above ? 0.13f : 0.08f), short_ = 0;
+            var plan = new Lean(eye, Vector3.Zero, yaw, 0, tilt, inner, way % 4 >= 2 ? 0 : down ? StraddleKneeling : Straddle, inner == 0 ^ way % 2 == 1, way / 4 % 3 * 0.13f + (above ? 0.08f : 0));
+            for (int turn = 0; turn < 3; turn++)
+            {
+                Pose p = Postures.Aiming(down, up, _weapon);
+                Tilted(ref p, plan, 1);
+                LeanLegs(ref p, plan, 1);
+                Vector3 back = facing.Inverse() * plan.Shift / size;
+                _trial.Solve(p, On(p.FootL, p.HeelL, 0), On(p.FootR, p.HeelR, 1), _weapon, aim, Vector3.Zero);
+                Vector3 head = _trial.Joints[Rig.Head] + _trial.Turns[Rig.Head] * EyeInHead, muzzle = _trial.Gun * _weapon.Muzzle;
+                // Aside the weapon counts, so that the round leaves on the line the rules drew; along the line the eye does. Out to the right his
+                // head and his left arm are on the wall's side of the weapon, and need a hand's breadth more.
+                Vector3 from = facing * (new Vector3(muzzle.X - (inner == 0 ? ArmRoom : 0), 0, head.Z) * size);
+                short_ = Mathf.Abs(barrel - (_trial.Gun * (_weapon.Muzzle with { Z = 0 })).Y);
+                float rise = plan.Rise + barrel - (_trial.Gun * (_weapon.Muzzle with { Z = 0 })).Y;
+                plan = plan with { Shift = by - from + facing * new Vector3(0, 0, draw), Rise = above ? Mathf.Max(0, rise) : Mathf.Clamp(rise, -0.12f, 0.15f) };
 
-        static FootState On(Vector3 foot, float heel) => new() { Ball = new Vector3(foot.X, 0, foot.Z), Yaw = foot.Y, Pitch = heel };
+                FootState On(Vector3 foot, float heel, int side)
+                {
+                    Vector3 lag = plan.Inner >= 0 && side != plan.Inner || back == Vector3.Zero ? Vector3.Zero : -back * Mathf.Min(1, plan.Slack / back.Length());
+                    return new() { Ball = new Vector3(foot.X, 0, foot.Z) + lag, Yaw = foot.Y, Pitch = heel };
+                }
+            }
+
+            float bad = way % 12 * 0.004f + draw * 0.1f + short_ * 0.8f + Within(new Transform3D(facing.Scaled(Scale), feet + plan.Shift));
+            if (bad >= least) continue;
+            (best, least) = (plan, bad);
+        }
+
+        return best!;
+    }
+
+    /// <summary>How badly the body last tried would stand in something solid: the joints that are in it, or closer than they are thick, summed.</summary>
+    private float Within(Transform3D at)
+    {
+        if (Solid is not { } solid) return 0;
+        float sum = 0;
+        for (int i = 0; i < Rig.Count; i++)
+        {
+            float thick = i <= Rig.Head ? 0.09f : 0.05f, deep = solid(at * _trial.Joints[i]) + thick;
+            if (deep > 0) sum += deep * (i <= Rig.Head ? 2 : 1);
+        }
+
+        return sum;
+    }
+
+    // ---- falling clear -----------------------------------------------------------------------------------------------
+
+    private Vector3 _slide;
+    private float _slid;
+
+    /// <summary>The fall for a shot from a side, turned and moved just so far that he does not come to lie in a wall.</summary>
+    private Clip FallClear(Vector3 from, int variant)
+    {
+        _slide = Vector3.Zero; _slid = 0;
+        Clip best = Actions.Fall(from, variant);
+        if (Solid == null || !IsInsideTree()) return best;
+        float least = float.MaxValue;
+        for (int way = 0; way < 16; way++)
+        {
+            float turn = (way / 2 + 1) / 2 * 45f * (way / 2 % 2 == 0 ? 1 : -1);
+            Try(turn, way % 2, Vector3.Zero, way * 0.006f);
+        }
+
+        for (int way = 0; least > 0.15f && way < 16; way++)
+        {
+            Vector3 aside = new Vector3(0, 0, way < 8 ? 0.30f : 0.60f).Rotated(Vector3.Up, way * Mathf.Pi / 4);
+            for (int turn = 0; turn < 4; turn++) Try(turn * 90, 0, aside, 0.06f + way * 0.003f);
+        }
+
+        return best;
+
+        void Try(float turn, int other, Vector3 aside, float price)
+        {
+            Clip clip = Actions.Fall(from.Rotated(Vector3.Up, Mathf.DegToRad(turn)), variant + other), end = Actions.Fall(from.Rotated(Vector3.Up, Mathf.DegToRad(turn)), variant + other);
+            Pose p = _pose;
+            end.Time = 10;
+            end.Shape(this, ref p);
+            _trial.Solve(p, Boot(0), Boot(1), _weapon, Vector3.Forward, Vector3.Zero);
+            float bad = price + Within(GlobalTransform.Translated(aside));
+            if (bad >= least) return;
+            (best, least, _slide) = (clip, bad, aside);
+        }
+    }
+
+    private void SlideAsHeFalls(float dt)
+    {
+        if (_fallen == null || _slide == Vector3.Zero || _slid >= 1) return;
+        float was = Ease(_slid);
+        _slid = Mathf.Min(1, _slid + dt / 0.7f);
+        GlobalPosition += _slide * (Ease(_slid) - was);
+    }
+
+    // ---- too close to a wall for the weapon ---------------------------------------------------------------------------
+
+    private bool _tight;
+    private float _tucked, _looked;
+
+    /// <summary>Standing with a wall where the barrel would be, he holds it upright.</summary>
+    private void MindTheWall(float dt)
+    {
+        _tucked = Mathf.MoveToward(_tucked, _tight ? 1 : 0, dt / 0.3f);
+        if ((_looked -= dt) > 0) return;
+        _looked = 0.25f;
+        _tight = false;
+        if (Solid is not { } solid || _target != null || _motion != null || _gait.Active || _fallen != null || Mood < SoldierMood.Alert) return;
+        Pose p = Wanted();
+        _trial.Solve(p, Boot(0), Boot(1), _weapon, Vector3.Forward, Vector3.Zero);
+        for (int i = 2; i <= 6 && !_tight; i++) _tight = solid(ToGlobal(_trial.Gun * _weapon.Muzzle with { Z = _weapon.Muzzle.Z * i / 6f })) > -0.02f;
     }
 
     private static readonly Vector3 EyeInHead = new(0, 0.09f, -0.10f);
@@ -98,6 +210,7 @@ public partial class Soldier
 
     private void ForgetLean()
     {
+        _tight = false; _tucked = 0;
         _lean = null; _leaning = false; _out = 0; _shifted = Vector3.Zero;
     }
 
@@ -127,19 +240,26 @@ public partial class Soldier
         }
 
         GlobalPosition -= _shifted;
-        _shifted = lean.Shift * Ease(_out);
+        // Aside first and up to the edge after, so that he goes round the corner and not through it.
+        var facing = new Basis(Vector3.Up, lean.Yaw);
+        Vector3 own = facing.Inverse() * lean.Shift;
+        _shifted = facing * new Vector3(own.X * Ease(Mathf.Min(1, _out / 0.85f)), 0, own.Z * Ease(own.Z < 0 ? Mathf.Max(0, _out - 0.3f) / 0.7f : Mathf.Min(1, _out / 0.7f)));
         GlobalPosition += _shifted;
         if (Leaning) WantsYaw = lean.Yaw;
     }
 
     private void LeanPose(ref Pose p)
     {
-        if (_lean is not { } lean) return;
-        float k = Ease(_out);
-        Tilted(ref p, lean, k);
-        LeanLegs(ref p, k);
+        float raised = Ease(_tucked);
+        if (_lean is { } lean)
+        {
+            float k = Ease(_out);
+            Tilted(ref p, lean, k);
+            LeanLegs(ref p, lean, k);
+            raised = Mathf.Max(raised * (1 - k), Mathf.SmoothStep(0, 0.2f, _out) * (1 - Mathf.SmoothStep(0.55f, 0.95f, _out)));
+        }
+
         // The weapon stays upright against him until he is past the edge, and comes down on the target then.
-        float raised = Mathf.SmoothStep(0, 0.2f, _out) * (1 - Mathf.SmoothStep(0.55f, 0.95f, _out));
         if (raised <= 0 || Dead) return;
         Pose q = p;
         q.Aiming = 0; q.RightOn = q.LeftOn = 1;
@@ -158,11 +278,11 @@ public partial class Soldier
     }
 
     /// <summary>Out to the right the right leg is the one in front, and kneeling the left knee is down: the leg that stays is then clear of the wall.</summary>
-    private void LeanLegs(ref Pose p, float k)
+    private static void LeanLegs(ref Pose p, Lean lean, float k)
     {
-        if (_lean is not { } lean || k <= 0) return;
-        if (lean.Inner == -1) p.FootL.Z += 0.08f * k;
-        if (lean.Inner != 0) return;
+        if (k <= 0) return;
+        p.FootL.Z += lean.Back * k; p.FootR.Z += lean.Back * 0.5f * k;
+        if (!lean.Mirror) return;
         Pose q = p;
         q.FootL = new(-p.FootR.X, -p.FootR.Y, p.FootR.Z); q.FootR = new(-p.FootL.X, -p.FootL.Y, p.FootL.Z);
         (q.HeelL, q.HeelR) = (p.HeelR, p.HeelL);

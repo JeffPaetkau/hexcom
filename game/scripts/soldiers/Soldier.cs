@@ -262,7 +262,7 @@ public partial class Soldier : Node3D
         _target = null; _driven = false; _gait.Stop();
         StayOut();
         Vector3 local = GlobalBasis.Inverse() * from; local.Y = 0;
-        _fallen = Actions.Fall(local.LengthSquared() < 1e-4f ? Vector3.Forward : local.Normalized(), variant);
+        _fallen = FallClear(local.LengthSquared() < 1e-4f ? Vector3.Forward : local.Normalized(), variant);
         return Start(_fallen);
     }
 
@@ -502,6 +502,8 @@ public partial class Soldier : Node3D
         if (_motion is { } m && m.Step(this, m.Share is { } share ? Mathf.Max(0, share * m.Whole - m.Time) : dt)) finished = m;
 
         LeanOn(dt);
+        SlideAsHeFalls(dt);
+        MindTheWall(dt);
 
         // Turning: quick to start and gentle to stop; the boots follow by stepping.
         float off = Mathf.AngleDifference(Yaw, WantsYaw), quick = _gait.Active ? 9f : 6.5f;
@@ -536,7 +538,7 @@ public partial class Soldier : Node3D
             float hurry = 1 + Mathf.Min(Mathf.Abs(_turnSpeed) * 0.25f, 1.2f);
             if (_motion == null) Brace = null;
             Pose legs = _pose;
-            LeanLegs(ref legs, Ease(_out));
+            if (_lean is { } lean) LeanLegs(ref legs, lean, Ease(_out));
             (Vector3 l, Vector3 r, float heel) = Brace ?? (legs.FootL, legs.FootR, legs.HeelR);
             hurry *= LeanHurry;
             _feet.Stand(dt, FootSpot(l) + LeanLag(0), Yaw + Mathf.DegToRad(l.Y), legs.HeelL, FootSpot(r) + LeanLag(1), Yaw + Mathf.DegToRad(r.Y), heel, hurry);

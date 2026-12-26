@@ -14,9 +14,10 @@ public sealed class SoldierFigure : IFigure
     private Showing _showing = Showing.Solid;
     private bool _placed;
 
-    public SoldierFigure(SoldierLook look)
+    public SoldierFigure(SoldierLook look, Func<Vector3, float>? solid = null)
     {
         _soldier = Soldier.Create(look);
+        _soldier.Solid = solid;
     }
 
     public Node3D Node => _soldier;
@@ -40,14 +41,20 @@ public sealed class SoldierFigure : IFigure
     }
 
     private Vector3? _eye, _at;
+    private bool _refused;
 
     public void Aim(Vector3? at, Vector3? eye = null)
     {
         // Asked for every frame while the player has the shot in hand.
-        if (eye is { } same && _soldier.Leaning && _eye is { } was && was.DistanceTo(same) < 0.02f && _at is { } on && on.DistanceTo(at!.Value) < 0.05f) return;
-        (_at, _eye) = (at, eye);
+        if (eye is { } same && (_soldier.Leaning || _refused) && _eye is { } was && was.DistanceTo(same) < 0.02f && _at is { } on && on.DistanceTo(at!.Value) < 0.05f) return;
+        (_at, _eye, _refused) = (at, eye, false);
         if (at is not { } target) _soldier.LowerWeapon();
-        else if (eye is not { } place || !_soldier.LeanAt(target, place)) _soldier.AimAt(target);
+        else if (eye is not { } place) _soldier.AimAt(target);
+        else if (!_soldier.LeanAt(target, place))
+        {
+            _refused = true;
+            _soldier.AimAt(target);
+        }
     }
 
     public bool LeanedOut => _soldier.LeanedOut;

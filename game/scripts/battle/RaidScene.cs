@@ -263,7 +263,8 @@ public partial class RaidScene : Node3D
         _survey = new Survey(_referee.View);
         _referee.Prepare = _survey.Prepare;
         var wardrobe = _wardrobe = new Wardrobe(_roster);
-        _cast = new Cast(_stage, _footing, (id, side, role) => _asked.Headless ? new PegFigure(side, role ?? Role.Sentry) : new SoldierFigure(wardrobe.Of(id, side, role)));
+        var solids = _solids = new Solids(_site);
+        _cast = new Cast(_stage, _footing, (id, side, role) => _asked.Headless ? new PegFigure(side, role ?? Role.Sentry) : new SoldierFigure(wardrobe.Of(id, side, role), solids.Depth));
         AddChild(_cast);
 
         _playback = new Playback(_referee, _stage, _cast, _eye, _site, _effects, _marks, _hud, _footing) { Instant = _asked.Headless };
