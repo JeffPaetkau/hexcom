@@ -321,6 +321,7 @@ public partial class HexTip : HudPart
         var lines = new List<Line>();
         if (_shown is not { } h) return lines;
         if (h.KnownEnemies > 0 && h.SeenBy > 0) lines.Add(new("eye", h.KnownEnemies == 1 ? "In his sight" : $"In sight of {h.SeenBy} of {h.KnownEnemies}", Amber));
+        if (h.Gain is { } gain) lines.Add(new("use", gain, Good));
         if (h.Note is { } note) lines.Add(new("warning", note, Amber));
         foreach (var risk in h.Risks) lines.Add(new("warning", risk, Amber));
 
@@ -328,7 +329,7 @@ public partial class HexTip : HudPart
         if (h.KnownEnemies > 0)
         {
             var from = h.KnownEnemies == 1 ? "" : h.CoveredFrom == h.KnownEnemies ? " from all" : $" from {h.CoveredFrom} of {h.KnownEnemies}";
-            lines.Add(!covered ? new("shield-none", "No cover", Amber) : h.Cover == CoverGrade.Low ? new("shield-low", "Low cover" + from, Ink) : new("shield-high", "Full cover" + from, Good));
+            lines.Add(!covered ? new("shield-none", "No cover", Amber) : h.Cover == CoverGrade.Low ? new("shield-low", "Some cover" + from, Ink) : new("shield-high", "Full cover" + from, Good));
         }
         Line? shot = h.Shot switch
         {

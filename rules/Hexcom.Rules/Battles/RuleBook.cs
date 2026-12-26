@@ -224,6 +224,11 @@ public sealed record NoiseRules
     public double TellsWhich { get; init; } = 10;
 
     public double Reload { get; init; } = 6;
+
+    /// <summary>Somebody who is hit, and somebody who goes down.</summary>
+    public double Cry { get; init; } = 15;
+
+    public double CryDown { get; init; } = 25;
     public double Glass { get; init; } = 30;
     public double Blast { get; init; } = 400;
 

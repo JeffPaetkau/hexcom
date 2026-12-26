@@ -146,6 +146,11 @@ public sealed partial class HandTest : Node
                 await Frames(10);
                 Check($"the card at {place.Id} says what a click does", _hud.State.Hover?.Does == use.Name, $"{_hud.State.Hover?.Does}, wanted {use.Name}, unit {_intent.HoverUnit}, place {_intent.HoverPlace?.Id}");
                 await Picture();
+                var body = Crate.OfPlace(_referee.Battle.Site, place.Id, _intent.PlaceOf)!;
+                await Move(_camera.Lens.UnprojectPosition(body.Foot + Vector3.Up * (body.High - 0.1f)));
+                await Frames(10);
+                Check("and so it does with the pointer on the top of the thing", _hud.State.Hover?.Does == use.Name, $"{_hud.State.Hover?.Does}, unit {_intent.HoverUnit}");
+                await Picture();
                 await Click(_at);
                 await Ours();
                 Check($"and the click does it: {use.Name}", place.Kind == PlaceKind.Objective ? _referee.Battle.Mission.Core == CoreState.Carried : _referee.Battle.Mission.PowerCut);
@@ -323,8 +328,9 @@ public sealed partial class HandTest : Node
     {
         var me = _referee.View.Active!;
         var many = _intent.Actions.Count;
-        foreach (var action in _intent.Actions.ToList())
+        foreach (var id in _intent.Actions.Select(a => a.Id).ToList())
         {
+            if (_intent.Actions.FirstOrDefault(a => a.Id == id) is not { } action) continue;
             var key = KeyFor(action.Kind);
             if (key == Key.None || _referee.View.Active != me) continue;
             var (stance, log, ap) = (me.Stance, _referee.View.LogLength, me.Ap);
