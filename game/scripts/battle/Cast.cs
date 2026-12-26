@@ -15,8 +15,8 @@ public sealed class Actor
     public required Side Side { get; init; }
     public required IFigure Figure { get; set; }
 
-    /// <summary>The role he is drawn as. An enemy not yet made out is drawn as an ordinary trooper.</summary>
-    public Role Role { get; set; }
+    /// <summary>The role he is drawn as, or null for an enemy not yet made out.</summary>
+    public Role? Role { get; set; }
 
     public Vector3 Feet { get; set; }
 
@@ -51,10 +51,10 @@ public sealed partial class Cast : Node3D
     private readonly Dictionary<int, Actor> _actors = new();
     private readonly Stage _stage;
     private readonly Footing _footing;
-    private readonly Func<Side, Role, IFigure> _make;
+    private readonly Func<int, Side, Role?, IFigure> _make;
     private int _lit = -1;
 
-    public Cast(Stage stage, Footing footing, Func<Side, Role, IFigure> make)
+    public Cast(Stage stage, Footing footing, Func<int, Side, Role?, IFigure> make)
     {
         Name = "Cast";
         _stage = stage;
@@ -75,8 +75,8 @@ public sealed partial class Cast : Node3D
 
         var own = _stage.OwnOf(id);
         var side = own is null ? Side.Hostile : Side.Player;
-        var role = own?.Role ?? _stage.Best(id)?.Mind.Role ?? Role.Trooper;
-        actor = new Actor { Id = id, Side = side, Role = role, Figure = _make(side, role), Feet = feet, Bearing = bearing, Wanted = bearing };
+        var role = own?.Role ?? _stage.Best(id)?.Mind.Role;
+        actor = new Actor { Id = id, Side = side, Role = role, Figure = _make(id, side, role), Feet = feet, Bearing = bearing, Wanted = bearing };
         _actors[id] = actor;
         AddChild(actor.Figure.Node);
         actor.Figure.Show(Showing.Hidden, 0f);
@@ -152,7 +152,7 @@ public sealed partial class Cast : Node3D
 
         actor.Figure.Node.QueueFree();
         actor.Role = role;
-        actor.Figure = _make(actor.Side, role);
+        actor.Figure = _make(actor.Id, actor.Side, role);
         AddChild(actor.Figure.Node);
         actor.Figure.Drive(actor.Feet, actor.Bearing, 0f, actor.Crouched, 0);
         actor.Figure.Show(actor.Showing, 0f);

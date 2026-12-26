@@ -14,13 +14,10 @@ public sealed class SoldierFigure : IFigure
     private Showing _showing = Showing.Solid;
     private bool _placed;
 
-    public SoldierFigure(Side side, Role role)
+    public SoldierFigure(SoldierLook look)
     {
-        _soldier = Soldier.Create(LookOf(side, role));
+        _soldier = Soldier.Create(look);
     }
-
-    public static SoldierLook LookOf(Side side, Role role)
-        => new(side == Side.Player ? Faction.Squad : Faction.Enemy, Enum.TryParse<SoldierRole>(role.ToString(), out var r) ? r : SoldierRole.Trooper);
 
     public Node3D Node => _soldier;
 

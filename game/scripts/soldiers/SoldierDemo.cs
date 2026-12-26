@@ -249,7 +249,7 @@ public partial class SoldierDemo : Node3D
     private async Task PortraitSheet()
     {
         int size = (int)Number("portrait", 256);
-        Image sheet = Image.CreateEmpty(size * 5, size * 2, false, Image.Format.Rgb8);
+        Image sheet = Image.CreateEmpty(size * 7, size * 2, false, Image.Format.Rgb8);
         sheet.Fill(new Color(0.10f, 0.13f, 0.16f));
         for (int i = 0; i < Everyone.Length; i++)
         {
@@ -261,7 +261,7 @@ public partial class SoldierDemo : Node3D
             p.Convert(Image.Format.Rgba8);
             under.BlendRect(p, new Rect2I(0, 0, size, size), Vector2I.Zero);
             under.Convert(Image.Format.Rgb8);
-            sheet.BlitRect(under, new Rect2I(0, 0, size, size), new Vector2I(i % 5 * size, i / 5 * size));
+            sheet.BlitRect(under, new Rect2I(0, 0, size, size), new Vector2I((i < 4 ? i : i - 4) * size, (i < 4 ? 0 : 1) * size));
         }
 
         sheet.SavePng(_args["shot"]);
