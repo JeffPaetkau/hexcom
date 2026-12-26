@@ -21,7 +21,7 @@ public sealed class Wardrobe
         _looks = roster.Select(r => r switch
         {
             { Side: Side.Hostile, Relief: true } => SoldierLook.Enemy(r.Name.StartsWith("Sgt.", StringComparison.Ordinal) ? SoldierRole.Sergeant : SoldierRole.Relief),
-            { Side: Side.Hostile, Role: Role.Trooper } => SoldierLook.Enemy(SoldierRole.Trooper), // VARIANT
+            { Side: Side.Hostile, Role: Role.Trooper } => SoldierLook.Enemy(SoldierRole.Trooper) with { Variant = troopers++ },
             _ => Plain(r.Side, r.Role),
         }).ToArray();
     }
