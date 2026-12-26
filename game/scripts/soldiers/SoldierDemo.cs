@@ -216,6 +216,7 @@ public partial class SoldierDemo : Node3D
             case "climbdown": s.Climb(at + fore * 0.9f + Vector3.Down * 3); break;
             case "lean": Lean(s); break;
             case "leanhit": Lean(s); break;
+            case "other": s.LeanAt(s.Ground0 + new Vector3(0, 1.2f, -12), s.Ground0 + new Vector3(-0.65f, s.Stance == SoldierStance.Crouched ? 1.10f : 1.65f, -WallFace + 0.1f)); break;
             case "flinch": s.Flinch(fore + right * 0.6f); break;
             case "die": s.Die(fore); break;
             case "die2": s.Die(-fore); break;

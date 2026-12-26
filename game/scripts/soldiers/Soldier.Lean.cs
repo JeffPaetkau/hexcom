@@ -30,13 +30,14 @@ public partial class Soldier
     private Lean? _lean;
     private bool _leaning;
     private float _out;
-    private Vector3 _shifted;
+    private Vector3 _shifted, _carry;
+    private Lean? _next;
 
     /// <summary>He is leaning out, or on his way there.</summary>
-    public bool Leaning => _leaning && _target != null;
+    public bool Leaning => (_leaning || _next != null) && _target != null;
 
-    /// <summary>He is as far out as he was sent, turned to the target and the weapon is down on it.</summary>
-    public bool LeanedOut => Leaning && _out >= 1 && Mathf.Abs(Mathf.AngleDifference(Yaw, WantsYaw)) < 0.05f && _pose.Aiming > 0.97f;
+    /// <summary>He is as far out as he was sent, turned to the target, his hands are free of anything else and the weapon is down on it.</summary>
+    public bool LeanedOut => Leaning && _motion == null && _queue.Count == 0 && _next == null && _out >= 1 && _carry.Length() < 0.02f && Mathf.Abs(Mathf.AngleDifference(Yaw, WantsYaw)) < 0.05f && _pose.Aiming > 0.97f;
 
     /// <summary>
     /// Leans out until his eye is at a place, and takes aim from there. He stays until <see cref="LowerWeapon"/>, a walk or an aim taken from where
@@ -52,15 +53,23 @@ public partial class Soldier
         foreach (Motion waiting in _queue) waiting.Done.TrySetResult();
         _queue.Clear();
         if (_motion is FaceMotion or WaitMotion) Cancel();
-        // Sent from one place to another he goes back first only if he is hardly out; otherwise he slides over.
-        if (_lean is { } was && _out > 0 && was.Eye.DistanceTo(lean.Eye) > 0.05f)
+        _target = target;
+        _next = null;
+        if (_lean is { } was && _out > 0)
         {
-            float gone = Ease(_out), far = lean.Shift.Length();
-            _out = far < 0.01f ? _out : Mathf.Clamp(_shifted.Length() / far, 0, 1) * Mathf.Min(1, gone + 0.2f);
+            Vector3 between = was.Shift - lean.Shift;
+            if (between.Length() > 0.15f || was.Inner != lean.Inner)
+            {
+                // Out on one side already: he comes back in before he goes out on the other.
+                _next = lean;
+                _leaning = false;
+                return true;
+            }
+
+            _carry = between * Ease(_out);
         }
 
         _lean = lean;
-        _target = target;
         _leaning = true;
         return true;
     }
@@ -211,7 +220,7 @@ public partial class Soldier
     private void ForgetLean()
     {
         _tight = false; _tucked = 0;
-        _lean = null; _leaning = false; _out = 0; _shifted = Vector3.Zero;
+        _lean = _next = null; _leaning = false; _out = 0; _shifted = _carry = Vector3.Zero;
     }
 
     /// <summary>Where he is becomes his own ground: a man hit out there falls out there.</summary>
@@ -219,7 +228,7 @@ public partial class Soldier
     {
         _shifted = Vector3.Zero;
         if (_lean is { } l) _lean = l with { Shift = Vector3.Zero, Inner = -1 };
-        _leaning = false;
+        _leaning = false; _next = null; _carry = Vector3.Zero;
     }
 
     /// <summary>Takes the lean off the place he is at, for whatever moves him over the ground.</summary>
@@ -232,11 +241,16 @@ public partial class Soldier
     private void LeanOn(float dt)
     {
         if (_lean is not { } lean) return;
-        _out = Mathf.MoveToward(_out, Leaning ? 1 : 0, dt / (Dead ? 0.25f : LeanSeconds));
-        if (_out <= 0 && !Leaning)
+        if (_target == null) _next = null;
+        bool out_ = _leaning && _target != null;
+        _out = Mathf.MoveToward(_out, out_ ? 1 : 0, dt / (Dead ? 0.25f : LeanSeconds));
+        if (_out <= 0 && !out_)
         {
-            _lean = null; _leaning = false;
-            return;
+            (_lean, _next) = (_next, null);
+            _leaning = _lean != null;
+            _carry = Vector3.Zero;
+            if (_lean == null) return;
+            lean = _lean;
         }
 
         GlobalPosition -= _shifted;
@@ -244,6 +258,8 @@ public partial class Soldier
         var facing = new Basis(Vector3.Up, lean.Yaw);
         Vector3 own = facing.Inverse() * lean.Shift;
         _shifted = facing * new Vector3(own.X * Ease(Mathf.Min(1, _out / 0.85f)), 0, own.Z * Ease(own.Z < 0 ? Mathf.Max(0, _out - 0.3f) / 0.7f : Mathf.Min(1, _out / 0.7f)));
+        _carry *= Mathf.Exp(-dt / 0.07f);
+        _shifted += _carry;
         GlobalPosition += _shifted;
         if (Leaning) WantsYaw = lean.Yaw;
     }

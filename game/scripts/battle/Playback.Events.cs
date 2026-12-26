@@ -416,7 +416,7 @@ public sealed partial class Playback
         {
             shooter.Figure.Aim(aimAt, LeanEye(first, shooter));
             (shooter.Aiming, shooter.Aims) = (true, shooter.Aims + 1);
-            HoldUntil(() => shooter.Figure.LeanedOut, 1.6, () => Pull(first.Muzzle.ToVector()));
+            HoldUntil(() => shooter.Figure.LeanedOut, 2.6, () => Pull(first.Muzzle.ToVector()));
             return;
         }
 
