@@ -56,7 +56,7 @@ public partial class ReactionPanel : HudPart
         Portrait(new Rect2(18, 31, 54, 60), r.ReactorPortrait, r.ReactorRole, false, false, Cyan.Fade(0.5f), 9);
         this.Words(new Vector2(82, 33), Fit(r.ReactorName, Strong, 20, Side - 84), Strong, 20, Ink);
         this.Words(new Vector2(82, 57), $"{r.Bank} AP", Strong, 17, Cyan);
-        this.Label(new Vector2(82, 76), "banked", Soft, 11);
+        this.Label(new Vector2(82, 76), "saved", Soft, 11);
         DrawRect(new Rect2(Side, 14, 1, Home.Size.Y - 28), Hair);
 
         // Who moves and what he is up to, over his own band.
@@ -180,7 +180,7 @@ public partial class ReactionPanel : HudPart
         KeyFor(index, y, suggested);
         this.Icon("hold", new Vector2(Side + 102, mid), 18, Soft);
         this.Words(new Vector2(Side + 120, mid - 9), "Hold fire", Strong, 18, Ink);
-        this.Words(new Vector2(X0, mid - 8), $"Keeps all {r.Bank} AP for the next chance", Body, 16, Soft);
+        this.Words(new Vector2(X0, mid - 8), $"All {r.Bank} AP stay saved for the next chance", Body, 16, Soft);
         Zone(new Rect2(Side + 9, y, W - Side - 18, Row), "hold", () => Hud.RaiseReaction(null));
     }
 

@@ -47,6 +47,12 @@ public partial class SoldierPanel : HudPart
 
         Portrait(new Rect2(12, 12, 90, 104), s.Portrait, s.Role, false, false, Cyan.Fade(0.45f), 12);
 
+        if (s.CarryingCore)
+        {
+            this.Outline(Cut(new Rect2(12, 12, 90, 104), 0, 12, 0, 12), Gold, 2.2f);
+            this.CorePlate(new Rect2(26, 95, 76, 21));
+        }
+
         const float x = 118f;
         this.Words(new Vector2(x, 11), s.Name, Strong, 25, Ink);
         this.Label(new Vector2(x + 1, 38), s.Role, Cyan, 13);
@@ -148,7 +154,7 @@ public partial class SoldierPanel : HudPart
             this.Icon("arrow", new Vector2(x + 20, y + 13), 17, Soft);
             var wide = this.Words(new Vector2(x + 36, y - 2), $"{s.Ap - preview.Spend}", Heavy, 30, Ink);
             this.Words(new Vector2(x + 40 + wide, y + 8), "left", Body, 15, Soft);
-            var words = preview.Banked > 0 ? $"{preview.Banked} banked if you end then" : "nothing left to bank";
+            var words = preview.Banked > 0 ? $"{preview.Banked} saved for reactions" : "nothing saved for reactions";
             var tint = preview.Banked > 0 ? Ink : Faint;
             this.WordsRight(right, words, Body, 15, tint);
             this.Icon("bank", new Vector2(right.X - HudStyle.Width(words, Body, 15) - 12, right.Y + 8), 15, tint);
@@ -191,7 +197,6 @@ public partial class SoldierPanel : HudPart
     {
         var at = new Vector2(0, -29);
         void Add(string icon, string words, Color colour) => at.X += Chip(at, icon, words, colour) + 6;
-        if (s.CarryingCore) Add("core", "Carrying the core", Good);
         if (s.Overwatch) Add("overwatch", s.OverwatchArc is { } arc ? $"Overwatch {arc}°" : "Overwatch", Cyan);
         if (s.AmbushSet) Add("ambush", "Ambush set", Cyan);
         // The same words as over the enemy, and his name where there is one: what matters is who.

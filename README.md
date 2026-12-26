@@ -22,7 +22,12 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 | Left click on an enemy, or Tab | aim at him; Space or a second click fires |
 | Left click on a door, the core, a panel or the generator switch beside him | use it |
 | Right click | back out of what is being aimed, otherwise turn to face the cursor |
-| 1 to 9, or the bar | choose a weapon mode, overwatch, a grenade and so on |
+| 1 2 3, or the bar | the weapon's modes: snap, standard, aimed or burst |
+| 4, 5 | overwatch, ambush (also V, B) |
+| 6, 7 | grenade, smoke (also G, T) |
+| 8, 9 | reload or cool, stand or crouch (also R, C) |
+| 0 | call it in |
+| X | the thing in reach: door, core, panel, switch, way out |
 | Space | confirm, or take the suggested answer; held while things happen, hurries them |
 | Backspace | end the turn |
 | Ctrl | show everything that is known |

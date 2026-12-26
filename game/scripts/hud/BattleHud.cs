@@ -469,7 +469,13 @@ public partial class BattleHud : CanvasLayer
             case Key.B: Pick(ActionKind.Ambush); break;
             case Key.X: Pick(ActionKind.TakeCore, ActionKind.Use, ActionKind.Door, ActionKind.Leave); break;
             default:
-                if (Digit(key) is { } slot && slot <= State.Actions.Count) { Choose(State.Actions[slot - 1]); Used(); }
+                if (Digit(key) is { } n)
+                {
+                    // By what the action is and not by where it stands; a key whose action he does not have does nothing.
+                    var label = $"{n % 10}";
+                    foreach (var action in State.Actions) if (ActionBar.KeyOf(action.Kind) == label) { Choose(action); break; }
+                    Used();
+                }
                 break;
         }
     }
@@ -478,7 +484,6 @@ public partial class BattleHud : CanvasLayer
     {
         >= Key.Key1 and <= Key.Key9 => (int)(key - Key.Key1) + 1,
         >= Key.Kp1 and <= Key.Kp9 => (int)(key - Key.Kp1) + 1,
-        // The key after 9 on the row, for a tenth.
         Key.Key0 or Key.Kp0 => 10,
         _ => null,
     };

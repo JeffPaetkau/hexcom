@@ -11,11 +11,11 @@ public sealed class Tips
 {
     private static readonly Dictionary<string, (string Title, string Text)> Words = new()
     {
-        ["move"] = ("Click the ground to walk", "He goes at once. Inside the inner line he still banks points for reactions afterwards. A right click turns him."),
-        ["end"] = ("Points you keep are not lost", "Most of what is left at the end of a turn is banked, and pays for reactions while others move."),
+        ["move"] = ("Click the ground to walk", "He goes at once. Inside the inner line he still has points saved for reactions afterwards. A right click turns him."),
+        ["end"] = ("Points you keep are not lost", "Most of what is left at the end of a turn is saved for reactions while others move."),
         ["guard"] = ("He does not know yet", "The mark over his head shows what he makes of you. Out of his sight, behind him and crouched, you can get close."),
         ["noticed"] = ("Somebody is on to you", "He tells the others by shout or radio. Stop him first, or be somewhere else when they come looking."),
-        ["smoke"] = ("Smoke breaks their view of you", "T, then a click between him and you. For three rounds nobody sees through it, you neither, but bullets still pass. Then move."),
+        ["smoke"] = ("Smoke breaks their view of you", "7 or T, then a click between him and you. For three rounds nobody sees through it, you neither, but bullets still pass. Then move."),
         ["reaction"] = ("Act during his move", "The bar is his move in seconds. Each answer lands where its line ends: quick ones catch him in the open."),
         ["core"] = ("Any of the marked exits will do", "Whoever carries the core has to get out. The others should leave too."),
     };

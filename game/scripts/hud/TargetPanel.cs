@@ -215,8 +215,55 @@ public partial class HexTip : HudPart
         return s.Hover is not null && s.Target is null && s.Phase == HudPhase.Orders;
     }
 
+    private Vector2[] _hull = Array.Empty<Vector2>();
+    private Rect2? _around;
+
+    /// <summary>The outline of the thing pointed at as the camera has it now, on the screen.</summary>
+    private void Look()
+    {
+        _hull = Array.Empty<Vector2>();
+        _around = null;
+        if (_shown is not { Thing: { Count: > 2 } corners } || GetViewport().GetCamera3D() is not { } camera) return;
+        var points = new Vector2[corners.Count];
+        for (var i = 0; i < points.Length; i++)
+        {
+            if (camera.IsPositionBehind(corners[i])) return;
+            points[i] = camera.UnprojectPosition(corners[i]);
+        }
+        _hull = Geometry2D.ConvexHull(points);
+        var box = new Rect2(_hull[0], Vector2.Zero);
+        foreach (var p in _hull) box = box.Expand(p);
+        _around = box;
+    }
+
+    /// <summary>Drawn with the card, over everything on the ground: this and nothing else is what the click is for.</summary>
+    private void PaintThing()
+    {
+        if (_hull.Length < 3 || _around is not { } box) return;
+        var shape = new Vector2[_hull.Length];
+        for (var i = 0; i < shape.Length; i++) shape[i] = _hull[i] - Position;
+        DrawPolyline(shape, new Color(Dark, 0.7f), 6f, true);
+        if (shape.Length > 3) this.Fill(shape[..^1], Cyan.Fade(0.13f));
+        DrawPolyline(shape, new Color(0.8f, 0.98f, 1f), 2.6f, true);
+        // From the side of the card that faces it to the nearest of its outline.
+        var card = new Rect2(Vector2.Zero, Home.Size);
+        var middle = box.GetCenter() - Position;
+        var from = new Vector2(Mathf.Clamp(middle.X, card.Position.X, card.End.X), Mathf.Clamp(middle.Y, card.Position.Y, card.End.Y));
+        var to = middle;
+        var least = float.MaxValue;
+        for (var i = 1; i < shape.Length; i++)
+        {
+            var near = Geometry2D.GetClosestPointToSegment(from, shape[i - 1], shape[i]);
+            if (near.DistanceTo(from) < least) (least, to) = (near.DistanceTo(from), near);
+        }
+        if (card.HasPoint(to) || least < 3) return;
+        DrawLine(from, to, new Color(Dark, 0.6f), 4f, true);
+        DrawLine(from, to, new Color(0.8f, 0.98f, 1f), 1.6f, true);
+    }
+
     protected override bool Animate(float delta)
     {
+        Look();
         var goal = Corner(Tall());
         _off = _snap ? goal : _off.Lerp(goal, 1f - Mathf.Exp(-22f * delta));
         _snap = Reveal < 0.3f;
@@ -240,6 +287,9 @@ public partial class HexTip : HudPart
         for (var i = 0; i < 4; i++)
         {
             var off = new Vector2(i % 3 == 0 ? 22 : -22 - size.X, i < 2 ? 20 : -20 - size.Y);
+            // Beside a thing and clear of it, wherever on it the cursor is, so that the line between them is seen.
+            if (_around is { } clear)
+                off = new Vector2(i % 3 == 0 ? clear.End.X + 34 : clear.Position.X - 34 - size.X, i < 2 ? clear.GetCenter().Y + 8 : clear.GetCenter().Y - 8 - size.Y) - cursor;
             var at = new Rect2(cursor + off, size);
             var cost = i * 250f - (i == _corner ? 700f : 0);
             var kept = at.Intersection(new Rect2(12, 12, screen - new Vector2(24, 24)));
@@ -253,7 +303,8 @@ public partial class HexTip : HudPart
             if (cost < least) (least, best, chosen) = (cost, off, i);
         }
         _corner = chosen;
-        return best;
+        // A door seen from close by may leave no room beside it: then over it, but never off the screen.
+        return _around is null ? best : (cursor + best).Clamp(new Vector2(12, 12), screen - size - new Vector2(12, 12)) - cursor;
     }
 
     private readonly record struct Line(string Icon, string Words, Color Colour, string? Tail = null)
@@ -286,7 +337,7 @@ public partial class HexTip : HudPart
             var s => new("standard", $"{Percent(s.Chance)} at {s.At} from there", Ink, s.Note),
         };
         Line? hidden = h.KnownEnemies > 0 && h.SeenBy == 0 ? new("eye-closed", "Out of their sight", Good) : null;
-        Line? banked = h.Banked is { } bank && h.Cost is not null ? new("bank", bank > 0 ? $"{bank} banked if you end there" : "Nothing left to bank", bank > 0 ? Soft : Faint) : null;
+        Line? banked = h.Banked is { } bank && h.Cost is not null ? new("bank", bank > 0 ? $"{bank} saved for reactions" : "Nothing saved for reactions", bank > 0 ? Soft : Faint) : null;
         var maybe = Math.Min(h.Perhaps.Count, 3);
 
         // Dropped in this order: the bank, which his own panel says as well; all but one who only might see him; and that he is
@@ -324,6 +375,7 @@ public partial class HexTip : HudPart
     protected override void Paint()
     {
         if (_shown is not { } h) return;
+        PaintThing();
         if (h.Cost is { } cost)
         {
             var wide = this.Words(new Vector2(12, 8), $"{cost}", Heavy, 24, Cyan);
