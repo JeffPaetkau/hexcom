@@ -62,7 +62,7 @@ public partial class Soldier : Node3D
     /// <summary>A soldier ready to be added to the scene.</summary>
     public static Soldier Create(SoldierLook look)
     {
-        var s = new Soldier { Name = $"{look.Faction}{look.Role}", _look = look, _weapon = WeaponSpec.Of(look.WeaponOrDefault) };
+        var s = new Soldier { Name = $"{look.Faction}{look.Role}", _look = look, _weapon = Morgan.Plays(look) ? Morgan.Carbine : WeaponSpec.Of(look.WeaponOrDefault) };
         s._luck.Seed = (ulong)(look.Seed * 7919 + (int)look.Role * 31 + 17);
         s._seed = s._luck.RandfRange(0, 100);
         s.Scale = Vector3.One * Build(look.Role);

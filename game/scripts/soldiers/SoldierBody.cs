@@ -10,7 +10,8 @@ internal sealed class SoldierBody
     private static readonly Dictionary<string, Material> Materials = new();
     private static readonly Dictionary<string, Mesh> Meshes = new();
 
-    private readonly Skeleton3D _skeleton = Rig.Build();
+    private readonly Skeleton3D _skeleton;
+    private readonly Morgan? _morgan;
     private readonly MeshInstance3D _figure, _gun;
     private readonly SoldierLook _look;
     private readonly MeshInstance3D _under;
@@ -21,12 +22,25 @@ internal sealed class SoldierBody
     public SoldierBody(Node3D owner, SoldierLook look, WeaponSpec weapon)
     {
         _look = look;
+        _morgan = Morgan.Plays(look) ? new Morgan() : null;
+        _skeleton = _morgan?.Skeleton ?? Rig.Build();
         owner.AddChild(_skeleton);
-        Mesh? man = Load("man_" + Asset(look)), gun = Load("gun_" + weapon.Asset);
-        _figure = new MeshInstance3D { Name = "Figure", Mesh = man ?? Placeholder.Body(look), Skin = Rig.BuildSkin() };
-        _skeleton.AddChild(_figure);
-        _figure.Skeleton = new NodePath("..");
-        _gun = new MeshInstance3D { Name = "Weapon", Mesh = gun ?? Placeholder.Gun(weapon) };
+        Mesh? man = _morgan != null ? null : Load("man_" + Asset(look)), gun = _morgan != null ? null : Load("gun_" + weapon.Asset);
+        if (_morgan != null)
+        {
+            _figure = _morgan.Worn;
+            _gun = _morgan.Rifle;
+            Parts = _morgan.Solid;
+        }
+        else
+        {
+            _figure = new MeshInstance3D { Name = "Figure", Mesh = man ?? Placeholder.Body(look), Skin = Rig.BuildSkin() };
+            _skeleton.AddChild(_figure);
+            _figure.Skeleton = new NodePath("..");
+            _gun = new MeshInstance3D { Name = "Weapon", Mesh = gun ?? Placeholder.Gun(weapon) };
+            Parts = new[] { _figure, _gun };
+        }
+
         owner.AddChild(_gun);
         _under = new MeshInstance3D
         {
@@ -53,7 +67,8 @@ internal sealed class SoldierBody
 
     private float Glow => _look.Faction == Faction.Squad ? 1.9f : 2.0f;
 
-    private MeshInstance3D[] Parts => new[] { _figure, _gun };
+    /// <summary>What takes every way of showing him. Hair and eyes only come and go with the solid man.</summary>
+    private MeshInstance3D[] Parts { get; }
 
     public SoldierHighlight Mode { get; private set; }
 
@@ -69,7 +84,8 @@ internal sealed class SoldierBody
     /// <param name="ground">Height of the floor under him in his own space: not 0 when he is on a ladder or over a wall.</param>
     public void Write(PoseSolver solver, Transform3D gun, float ground)
     {
-        solver.Write(_skeleton);
+        if (_morgan != null) _morgan.Write(solver);
+        else solver.Write(_skeleton);
         _gun.Transform = gun;
         _under.Position = new Vector3(0, ground + 0.012f, 0);
         Vector3 hips = solver.Joints[Rig.Pelvis], chest = solver.Joints[Rig.Chest] + solver.Turns[Rig.Chest] * new Vector3(0, 0.15f, 0);
@@ -105,6 +121,7 @@ internal sealed class SoldierBody
             m.SetInstanceShaderParameter("drift", ghost ? 0f : 1f);
         }
 
+        _morgan?.ShowFine(mode == SoldierHighlight.None, 1 - _fade * _shown);
         _under.Visible = mode == SoldierHighlight.None;
         if (_core != null) _core.Visible = mode == SoldierHighlight.None;
         if (seconds <= 0) return;
@@ -132,13 +149,15 @@ internal sealed class SoldierBody
     {
         if (!core) { _core?.QueueFree(); _core = null; return; }
         if (_core != null) return;
-        var hang = new BoneAttachment3D { BoneName = "Spine" };
+        var hang = new BoneAttachment3D { BoneName = _morgan != null ? "spine04" : "Spine" };
         _skeleton.AddChild(hang);
         _core = hang;
         var frame = new StandardMaterial3D { AlbedoColor = new Color(0.16f, 0.17f, 0.19f), Metallic = 0.6f, Roughness = 0.4f };
         var lit = new StandardMaterial3D { AlbedoColor = Colors.Black, EmissionEnabled = true, Emission = new Color(0.55f, 0.85f, 1f), EmissionEnergyMultiplier = 5 };
-        Vector3 at = new(0, -0.02f, 0.20f);
+        Vector3 at = _morgan != null ? new(0, 0.045f, 0.180f) : new(0, 0.005f, 0.165f);
         void Add(Mesh mesh, Vector3 off, Material m) => hang.AddChild(new MeshInstance3D { Mesh = mesh, Position = at + off, RotationDegrees = new Vector3(0, 0, 90), MaterialOverride = m });
+        // What it is strapped to: without it there is air between him and the core.
+        hang.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.19f, 0.085f, 0.09f) }, Position = at + new Vector3(0, 0, -0.055f), MaterialOverride = frame });
         Add(new CylinderMesh { TopRadius = 0.050f, BottomRadius = 0.050f, Height = 0.20f, RadialSegments = 20 }, Vector3.Zero, lit);
         foreach (float x in new[] { -0.115f, 0f, 0.115f }) Add(new CylinderMesh { TopRadius = 0.066f, BottomRadius = 0.066f, Height = x == 0 ? 0.025f : 0.05f, RadialSegments = 20 }, new Vector3(x, 0, 0), frame);
     }
@@ -160,6 +179,7 @@ internal sealed class SoldierBody
         float t = 1 - _fade * _shown;
         foreach (MeshInstance3D m in Parts) { m.Transparency = t; m.Visible = t < 0.999f; }
         _under.Transparency = t;
+        _morgan?.ShowFine(Mode == SoldierHighlight.None, t);
     }
 
     private static Mesh? Load(string name)

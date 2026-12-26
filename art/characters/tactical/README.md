@@ -26,3 +26,18 @@ The game's side (posing, walking, actions, drawing) is `game/scripts/soldiers/`;
 - **A new look for one of theirs**: his pieces in `WEARS["enemy"]`, his colour in `SoldierLook.AccentOrDefault`, his picture in `Portraits.Sitting`.
   The off-duty troopers are bareheaded: their skin and undershirt are painted on the shared body by `roused()` in `bake.py`, where the
   others wear plates over it, and `wash` in the shader makes their black cloth paler. `SoldierLook.Variant` picks one of three heads.
+
+## The leader is the photoreal Morgan
+
+`game/scripts/soldiers/Morgan.cs` draws the squad's leader with a light copy of the showcase's model when `game/assets/soldiers/morgan/` is there,
+and `SoldierBody` with the plain figure when it is not. **That folder is ignored by git** (as `game/characters/morgan` is) and made by:
+
+    source art/characters/sgt_morgan/cache/env.sh; GODOT=<godot console> bash art/characters/tactical/morgan.sh <game/characters/morgan> <cache folder>
+
+- `morgan.py` moves his 169 bones' weights onto 65 of them and puts each knee pad on a bone of its own, packs seven parts' textures into one 4096 sheet and reads nothing it did not find in
+  his files; `morgan_mesh.gd` thins and joins the parts, and makes the levels of detail. The pixel sizes at which they change over are written by
+  hand (`SIZES`): the engine's own measure is so strict that it never changes over. Any coarser than the last and he loses his vest.
+- He is moved by the same `PoseSolver` as the others, for `Rig.cs`'s joints were measured from him. `Morgan.Write` gives the bones between two
+  joints their share. His fingers' grip comes from his hero pose (`morgan_hands.py` prints it).
+- `morgan.gdshader`: near by his own colours; from a dozen metres on they are lifted and he shows cyan and pale marks (`marks()` in `morgan.py`,
+  kept in the alpha of `worn_base`), or he would be taken for one of theirs. `SoldierLook.StandIn` asks for the plain figure.

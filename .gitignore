@@ -39,3 +39,6 @@ game/characters/hangar/
 # Pictures and scratch files of the builders
 shots/
 tmp/
+
+# The photoreal Morgan made light for the raid: written by art/characters/tactical/morgan.sh; whether he is published is not decided
+game/assets/soldiers/morgan/

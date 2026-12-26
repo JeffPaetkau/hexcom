@@ -24,8 +24,12 @@ public sealed record WeaponSpec(WeaponKind Kind, string Asset)
     public Vector3 Kick { get; init; } = new(0.035f, 3.0f, 0.6f);
     public bool Energy { get; init; }
 
-    public Transform3D GripRight => new(new Basis(Pose.Palm(new Vector3(0, 0.12f, -1), new Vector3(-1, 0, 0))), new Vector3(0.022f, 0, 0.008f));
-    public Transform3D GripLeft => new(new Basis(Pose.Palm(new Vector3(0.10f, -0.05f, -1), new Vector3(0.75f, 0.66f, 0))), ForeEnd);
+    /// <summary>The palms on a weapon that was measured in a man's hands, in place of the usual ones.</summary>
+    public Transform3D? Right { get; init; }
+    public Transform3D? Left { get; init; }
+
+    public Transform3D GripRight => Right ?? new(new Basis(Pose.Palm(new Vector3(0, 0.12f, -1), new Vector3(-1, 0, 0))), new Vector3(0.022f, 0, 0.008f));
+    public Transform3D GripLeft => Left ?? new(new Basis(Pose.Palm(new Vector3(0.10f, -0.05f, -1), new Vector3(0.75f, 0.66f, 0))), ForeEnd);
 
     private static readonly Dictionary<WeaponKind, WeaponSpec> All = new()
     {
