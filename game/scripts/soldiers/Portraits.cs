@@ -7,11 +7,11 @@ namespace Hexcom.Game.Soldiers;
 /// <summary>Head-and-shoulders pictures, each drawn once in a little world of its own.</summary>
 internal static class Portraits
 {
-    private static readonly Dictionary<(Faction, SoldierRole, int), Task<Texture2D>> Made = new();
+    private static readonly Dictionary<(Faction, SoldierRole, int, int), Task<Texture2D>> Made = new();
 
     public static Task<Texture2D> Of(Node near, SoldierLook look, int size)
     {
-        var key = (look.Faction, look.Role, size);
+        var key = (look.Faction, look.Role, look.Role == SoldierRole.Trooper ? Mathf.PosMod(look.Variant, 3) : 0, size);
         if (!Made.TryGetValue(key, out Task<Texture2D>? task)) Made[key] = task = Draw(near.GetTree(), look, size);
         return task;
     }

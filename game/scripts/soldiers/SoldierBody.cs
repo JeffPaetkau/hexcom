@@ -22,7 +22,7 @@ internal sealed class SoldierBody
     {
         _look = look;
         owner.AddChild(_skeleton);
-        Mesh? man = Load("man_" + Asset(look.Role)), gun = Load("gun_" + weapon.Asset);
+        Mesh? man = Load("man_" + Asset(look)), gun = Load("gun_" + weapon.Asset);
         _figure = new MeshInstance3D { Name = "Figure", Mesh = man ?? Placeholder.Body(look), Skin = Rig.BuildSkin() };
         _skeleton.AddChild(_figure);
         _figure.Skeleton = new NodePath("..");
@@ -43,8 +43,10 @@ internal sealed class SoldierBody
             m.SetInstanceShaderParameter("paint", ours ? light.Lerp(new Color(0.02f, 0.62f, 0.80f), 0.6f) : light.Lerp(new Color(0.74f, 0.15f, 0.04f), 0.75f));
             m.SetInstanceShaderParameter("glow", Glow);
             m.SetInstanceShaderParameter("rim", ours ? new Color(0.62f, 0.86f, 1.0f) : new Color(1.0f, 0.44f, 0.22f));
-            m.SetInstanceShaderParameter("rim_power", ours ? 0.12f : 0.24f);
+            m.SetInstanceShaderParameter("rim_power", ours ? 0.12f : look.Role == SoldierRole.Trooper ? 0.12f : 0.15f);
             m.SetInstanceShaderParameter("lift", ours ? 0.14f : 0.0f);
+            // Without his armour he is a paler man all over: washed fatigues instead of black.
+            if (look.Role == SoldierRole.Trooper && m == _figure) m.SetInstanceShaderParameter("wash", new Vector3(8.5f, 6.6f, 5.6f));
         }
         _gun.SetInstanceShaderParameter("stout", 0.011f);
     }
@@ -56,11 +58,12 @@ internal sealed class SoldierBody
     public SoldierHighlight Mode { get; private set; }
 
     /// <summary>The mesh for a role; named after him but for two.</summary>
-    public static string Asset(SoldierRole role) => role switch
+    public static string Asset(SoldierLook look) => look.Role switch
     {
+        SoldierRole.Trooper => "trooper" + Mathf.PosMod(look.Variant, 3) switch { 1 => "_b", 2 => "_c", _ => "" },
         SoldierRole.Sentry => "guard",
         SoldierRole.Sergeant => "heavy",
-        _ => role.ToString().ToLowerInvariant(),
+        _ => look.Role.ToString().ToLowerInvariant(),
     };
 
     /// <param name="ground">Height of the floor under him in his own space: not 0 when he is on a ladder or over a wall.</param>

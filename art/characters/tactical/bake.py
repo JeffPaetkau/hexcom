@@ -40,7 +40,7 @@ def look(tex, uv):
 
 
 def surface(faction):
-    path = f"{R.CACHE}/surface_{faction}.npz"; mark = repr(DYE[faction]) + ("roused 2" if faction == "enemy" else "")
+    path = f"{R.CACHE}/surface_{faction}.npz"; mark = repr(DYE[faction]) + ("roused 4" if faction == "enemy" else "")
     if os.path.exists(path):
         s = np.load(path)
         if str(s["mark"]) == mark: return [s[k] for k in "pnco"]
@@ -49,9 +49,9 @@ def surface(faction):
 
 def roused(part, p, c):
     """What only the man without armour shows, for the others wear plates over it: his own skin above the collar and a red undershirt."""
-    if part == "head": return np.where(p[:, 1:2] > 1.683, np.clip(c * np.array([1.12, 1.06, 1.04], np.float32), 0, 1), np.array([.05, .05, .053], np.float32))
+    if part == "head": return np.where(p[:, 1:2] > np.where(p[:, 2:3] < -.09, 1.632, 1.683), np.clip(c * np.array([1.12, 1.06, 1.04], np.float32), 0, 1), np.array([.05, .05, .053], np.float32))
     if part != "shirt": return c
-    m = np.clip((.190 - np.abs(p[:, 0])) / .004, 0, 1) * np.clip((p[:, 1] - 1.09) / .004, 0, 1) * np.clip((1.600 - p[:, 1]) / .004, 0, 1); return c * (1 + m[:, None] * (np.array([6.2, 1.15, .62], np.float32) - 1))
+    m = np.clip((.190 - np.abs(p[:, 0])) / .004, 0, 1) * np.clip((p[:, 1] - 1.09) / .004, 0, 1) * np.clip((1.538 - p[:, 1]) / .004, 0, 1); return c * (1 + m[:, None] * (np.array([6.2, 1.15, .62], np.float32) - 1))
 
 
 def spread(faction):
@@ -175,6 +175,8 @@ def men(faction, low, pieces, fr):
         for w in wears:
             g = pieces[w]
             if not g.cloth: near = used[((v[used] > g.lo) & (v[used] < g.hi)).all(1)]; hid[near] |= g.f(v[near].astype(float)) < -.0035
+        if "skirt" in wears:                                                       # his hips and the backs of his thighs never leave the coat, but would come through it when he crouches
+            q = v[used]; hid[used] |= (q[:, 1] > .64) & (q[:, 1] < 1.05) & ((np.abs(np.arctan2(q[:, 0], -q[:, 2])) > .42) | (np.abs(q[:, 0]) > .15)) & (np.abs(q[:, 0]) < .30)
         keep &= ~hid[t].all(1); body_n = int(keep.sum())
         for w in wears: keep |= low["piece"] == names.index(w)
         T = np.flatnonzero(keep); n = write(f"{R.CACHE}/man_{role}.bin", dict(role=role, faction=faction), low, T, fr, W)

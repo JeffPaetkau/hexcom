@@ -136,7 +136,7 @@ public partial class SoldierDemo : Node3D
         float gap = Number("gap", 1.3f);
         for (int i = 0; i < who.Length; i++)
         {
-            Soldier s = Soldier.Create(new SoldierLook(who[i] <= SoldierRole.Marksman ? Faction.Squad : Faction.Enemy, who[i]) { Seed = i });
+            Soldier s = Soldier.Create(new SoldierLook(who[i] <= SoldierRole.Marksman ? Faction.Squad : Faction.Enemy, who[i]) { Seed = i, Variant = (int)Number("variant", 0) + who[..i].Count(r => r == who[i]) });
             s.ByHand = Has("shot");
             _stage.AddChild(s);
             if (Has("mood")) s.SetMood(Enum.Parse<SoldierMood>(_args["mood"], true));
@@ -249,12 +249,13 @@ public partial class SoldierDemo : Node3D
     private async Task PortraitSheet()
     {
         int size = (int)Number("portrait", 256);
-        Image sheet = Image.CreateEmpty(size * 7, size * 2, false, Image.Format.Rgb8);
+        Image sheet = Image.CreateEmpty(size * 9, size * 2, false, Image.Format.Rgb8);
         sheet.Fill(new Color(0.10f, 0.13f, 0.16f));
-        for (int i = 0; i < Everyone.Length; i++)
+        SoldierRole[] all = Everyone.Append(SoldierRole.Trooper).Append(SoldierRole.Trooper).ToArray();
+        for (int i = 0; i < all.Length; i++)
         {
-            SoldierRole r = Everyone[i];
-            Texture2D t = await Soldier.Portrait(this, new SoldierLook(r <= SoldierRole.Marksman ? Faction.Squad : Faction.Enemy, r), size);
+            SoldierRole r = all[i];
+            Texture2D t = await Soldier.Portrait(this, new SoldierLook(r <= SoldierRole.Marksman ? Faction.Squad : Faction.Enemy, r) { Variant = i < Everyone.Length ? 0 : i - Everyone.Length + 1 }, size);
             Image p = t.GetImage();
             var under = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
             under.Fill(new Color(0.10f, 0.13f, 0.16f));

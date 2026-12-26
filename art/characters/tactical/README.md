@@ -23,3 +23,6 @@ The game's side (posing, walking, actions, drawing) is `game/scripts/soldiers/`;
 - **Decimating flat faces**: Blender's decimator puts vertices anywhere on a perfectly flat face, because every collapse
   there costs nothing; boxes came out torn. `lowpoly.py` shakes the vertices by 0.02 mm first, which cures it.
 - Intermediates are in `art/characters/sgt_morgan/cache/tactical/` (not committed).
+- **A new look for one of theirs**: his pieces in `WEARS["enemy"]`, his colour in `SoldierLook.AccentOrDefault`, his picture in `Portraits.Sitting`.
+  The off-duty troopers are bareheaded: their skin and undershirt are painted on the shared body by `roused()` in `bake.py`, where the
+  others wear plates over it, and `wash` in the shader makes their black cloth paler. `SoldierLook.Variant` picks one of three heads.
