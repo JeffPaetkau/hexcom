@@ -38,6 +38,8 @@ public static class Scenarios
         "signs" => b => Ours(b) && Sees(b) && b.View(Side.Player).Contacts.Any(c => c.InView && b.View(Side.Player).ContactsOf(b.Active!.Id).All(o => o.Subject != c.Subject || !o.InView))
             && Out(b, c => c is { Identified: true, How: LearnedBy.Sight }) && Out(b, c => c is { Identified: true, How: LearnedBy.Sound, Blur: > 0.6 }) && Out(b, c => Stranger(b, c))
             && b.View(Side.Player).Remembered.Count > 0,
+        // A shot worth taking that he has to lean out for.
+        "lean" => b => Ours(b) && Sees(b) && b.View(Side.Player).ContactsOf(b.Active!.Id).Any(c => c.InView && b.Plan(new FireOrder(c.Subject)) is { Allowed: true, Shot: { Chance: > 0.3, LeansTo: not null } }),
         "ambush" => b => Ours(b) && b.Plan(new EndTurnOrder()).Keeps is { Ambush: true },
         "firefight" => b => Ours(b) && Sees(b) && b.Mission.Statistics.Shots >= 8,
         "inside" => b => Ours(b) && b.Field.BuildingAt(b.Active!.Hex)?.Id == "main" && b.Mission.Statistics.Shots > 0
@@ -49,7 +51,7 @@ public static class Scenarios
     };
 
     /// <summary>The action to have chosen once there, or null.</summary>
-    public static string? Then(string name) => name switch { "aiming" => "fire:Standard", "burst" => "fire:Burst", "overwatch" => "overwatch", "grenade" => "grenade", "smoke" => "smoke", _ => null };
+    public static string? Then(string name) => name switch { "aiming" or "lean" => "fire:Standard", "burst" => "fire:Burst", "overwatch" => "overwatch", "grenade" => "grenade", "smoke" => "smoke", _ => null };
 
     private static bool Ours(Battle b) => b.Phase == Phase.Order && b.Active is { Side: Side.Player } a && a.Ap >= 60;
 

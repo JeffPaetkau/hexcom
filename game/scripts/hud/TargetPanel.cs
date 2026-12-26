@@ -331,6 +331,7 @@ public partial class HexTip : HudPart
             var from = h.KnownEnemies == 1 ? "" : h.CoveredFrom == h.KnownEnemies ? " from all" : $" from {h.CoveredFrom} of {h.KnownEnemies}";
             lines.Add(!covered ? new("shield-none", "No cover", Amber) : h.Cover == CoverGrade.Low ? new("shield-low", "Some cover" + from, Ink) : new("shield-high", "Full cover" + from, Good));
         }
+        if (h.Leans is { } leans) lines.Add(new("eye", leans, Good));
         Line? shot = h.Shot switch
         {
             null => null,

@@ -261,7 +261,8 @@ public sealed class HudFeed
         {
             if (shot.Range <= _survey.Adjacent) reasons.Add(new ChanceReason("Close enough to touch"));
             else reasons.Add(new ChanceReason($"Range {shot.Range:0} m{(shot.Range > me.Weapon.Optimal ? ", far for this weapon" : "")}"));
-            reasons.Add(new ChanceReason(shot.Exposure >= 0.95 ? "In the open" : $"{shot.Exposure * 100:0}% of him exposed"));
+            reasons.Add(new ChanceReason(shot.AtLeaning ? "Only his head and shoulder show" : shot.Exposure >= 0.95 ? "In the open" : $"{shot.Exposure * 100:0}% of him exposed"));
+            if (shot.LeansTo is not null) reasons.Add(new ChanceReason("Leaning out"));
             if (contact.Stance == Stance.Crouching) reasons.Add(new ChanceReason("Crouching"));
             if (mode.Rounds == 1) reasons.Add(new ChanceReason(mode.Aim > 1.1 ? "Aimed, steadier" : mode.Aim < 0.9 ? "Snap, wilder" : "Unhurried"));
             if (_stage.FiredThisTurn(me.Id)) reasons.Add(new ChanceReason("Not his first shot this turn"));
@@ -365,9 +366,18 @@ public sealed class HudFeed
             Cover = lines.Count == 0 || worst >= 0.85 ? CoverGrade.None : worst >= 0.15 || hit >= 0.05 ? CoverGrade.Low : CoverGrade.High,
             SeenBy = watchers.Count, Watchers = watchers.Select(Id).ToList(), Risks = here || move is not { Allowed: true } ? Array.Empty<string>() : Risks(me, move, watchers), Perhaps = here || move is not { Allowed: true } ? Array.Empty<PerhapsSeen>() : Perhaps(move, watchers),
             Thing = here || move is not { Allowed: true, Door: { } through } ? Array.Empty<Vector3>() : CornersOf(new DoorOrder(through.DoorId)),
+            Leans = here || move is { Allowed: true, Move: { } } ? Leans(hex, me.Stance) : null,
             Shot = here || move is not { Allowed: true, Move: { } } ? null : From(move.Move.Shots),
             Note = here ? null : move?.Refusal ?? move?.Warning ?? (move is null ? "Too far this turn" : null),
         };
+    }
+
+    /// <summary>Whether he could look past something there with little of himself showing: worth knowing before he goes, and nothing in the picture tells it.</summary>
+    private string? Leans(Hex hex, Stance stance)
+    {
+        var (own, heads) = (_field.Stand(hex), _field.LeansFrom(hex, stance));
+        if (heads.Count == 0) return null;
+        return heads.Any(h => Math.Sqrt((h.X - own.X) * (h.X - own.X) + (h.Z - own.Z) * (h.Z - own.Z)) > 0.3) ? "Can lean out round the corner" : "Can look over the top";
     }
 
     /// <summary>The best shot he would have from there, or why there is none though he would see somebody.</summary>
@@ -384,6 +394,7 @@ public sealed class HudFeed
         if (best.StoppedBy == Stopper.Glass) notes.Add("glass first");
         if (best.RoundsOld > 0) notes.Add(best.RoundsOld == 1 ? "seen a round ago" : $"seen {best.RoundsOld} rounds ago");
         else if (!best.InView) notes.Add("if still there");
+        if (best.Leaning) notes.Add("leaning out");
         notes.Add(best.Mode.Name.ToLowerInvariant());
         return new ShotFrom((float)best.Chance, who, string.Join(", ", notes));
     }
@@ -809,7 +820,7 @@ public sealed class HudFeed
         {
             var reach2 = _survey.Reach!;
             _marks.ShowPath(way.Steps.Select(s => new PathStop(s.Spot.ToVector(), Survey.Band(me, reach2.At(s.Hex)?.BankAfter ?? 0))).ToList());
-            _marks.ShowGhost(way.Steps[^1].Spot.ToVector(), (float)way.Steps[^1].Facing, me.Stance == Stance.Crouching);
+            _marks.ShowGhost(way.Steps[^1].Spot.ToVector(), (float)way.EndFacing, me.Stance == Stance.Crouching);
         }
         else
         {
@@ -836,7 +847,7 @@ public sealed class HudFeed
         }
         var shot = _survey.Plan(new FireOrder(id, _intent.FireMode!.Name)).Shot;
         _marks.ShowCursor(target.Feet, CursorKind.Attack);
-        _marks.ShowSightLines(new[] { new SightLine(Eye(me), target.Chest, shot is null || shot.Exposure < 0.02 ? SightKind.Blocked : shot.Exposure < 0.8 ? SightKind.Partly : SightKind.Clear) });
+        _marks.ShowSightLines(new[] { new SightLine(shot?.LeansTo?.ToVector() ?? Eye(me), target.Chest, shot is null || shot.Exposure < 0.02 ? SightKind.Blocked : shot.Exposure < 0.8 ? SightKind.Partly : SightKind.Clear) });
     }
 
     private void Lob(Soldier me)

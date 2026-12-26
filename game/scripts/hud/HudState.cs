@@ -337,6 +337,9 @@ public sealed record HexView
     /// <summary>Who might see him, on the way or there, but only if something holds that the squad cannot know. Quieter than what is known, and not counted in <see cref="SeenBy"/>.</summary>
     public IReadOnlyList<PerhapsSeen> Perhaps { get; init; } = Array.Empty<PerhapsSeen>();
 
+    /// <summary>What he could look past from there without stepping out: "Can lean out round the corner". Null where there is nothing.</summary>
+    public string? Leans { get; init; }
+
     /// <summary>The best shot he would have from there. Null says nothing of shots.</summary>
     public ShotFrom? Shot { get; init; }
 }
