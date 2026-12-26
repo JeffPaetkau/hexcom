@@ -67,6 +67,6 @@ public abstract partial class ThrowPanel : HudPart
 
     protected static string Ago(int rounds) => rounds == 1 ? "a round ago" : $"{rounds} rounds ago";
 
-    /// <summary>Small chances are said to be small, not to be nothing.</summary>
-    protected static string Percent(float chance) => chance < 0.005f ? "–" : chance < 0.05f ? "<5%" : $"{Mathf.RoundToInt(chance * 100)}%";
+    /// <summary>Small chances are said to be small, not to be nothing; and nothing is said, not left out.</summary>
+    protected static string Percent(float chance) => chance < 0.005f ? "0%" : chance < 0.05f ? "<5%" : $"{Mathf.RoundToInt(chance * 100)}%";
 }

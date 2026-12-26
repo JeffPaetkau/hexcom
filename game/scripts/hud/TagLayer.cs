@@ -428,7 +428,9 @@ public partial class TagLayer : HudPart
             var hot = Hot == s.Id;
             var called = s.Name;
             var name = HudStyle.Width(called, Strong, 16);
-            var tail = s.Overwatch || s.AmbushSet || s.CarryingCore ? 18f : 0;
+            var held = s.Overwatch || s.AmbushSet ? 18f : 0;
+            // The one who has the core is found before anybody's name is read.
+            var tail = held + (s.CarryingCore ? CorePlateWide + 6 : 0);
             var wide = Mathf.Max(name + tail, 44);
             var shape = new Rect2(-wide / 2f - 25, -14, wide + 32, 28);
             var middle = Middle();
@@ -466,12 +468,13 @@ public partial class TagLayer : HudPart
             plates.Add(() =>
             {
                 this.Fill(Cut(plate, 6, 0, 6, 0), new Color(Dark, s.Active ? 0.85f : 0.66f));
-                if (s.Active || hot) this.Outline(Cut(plate, 6, 0, 6, 0), Cyan.Fade(s.Active ? 0.75f : 0.4f));
+                if (s.Active || hot || s.CarryingCore) this.Outline(Cut(plate, 6, 0, 6, 0), s.CarryingCore ? Gold.Fade(0.9f) : Cyan.Fade(s.Active ? 0.75f : 0.4f));
 
                 this.Icon(HudIcons.Of(s.Notice), new Vector2(left - 11, seat.Y - (many > 1 ? 4 : 0)), 18, colour.Fade(s.Notice == Notice.Hidden ? 0.8f : 1f));
                 if (many > 1) this.WordsMid(new Vector2(left - 11, seat.Y + 2), $"{many}", Strong, 12, colour);
                 this.Words(new Vector2(left, seat.Y - 12), called, Strong, 16, s.Active ? Ink : new Color(0.8f, 0.92f, 0.95f));
-                if (tail > 0) this.Icon(s.CarryingCore ? "core" : s.AmbushSet ? "ambush" : "overwatch", new Vector2(left + name + 11, seat.Y - 4), 14, s.CarryingCore ? Good : Cyan);
+                if (held > 0) this.Icon(s.AmbushSet ? "ambush" : "overwatch", new Vector2(left + name + 11, seat.Y - 4), 14, Cyan);
+                if (s.CarryingCore) this.CorePlate(new Rect2(left + wide - CorePlateWide, seat.Y - 12, CorePlateWide, 16));
 
                 var share = s.HpMax > 0 ? (float)s.Hp / s.HpMax : 0;
                 DrawRect(new Rect2(left, seat.Y + 7, wide, 3), new Color(1, 1, 1, 0.16f));
@@ -559,6 +562,7 @@ public partial class TagLayer : HudPart
         MarkerKind.LastSeen => new Color(1f, 0.6f, 0.52f),
         MarkerKind.ThinksHere => m.Right ? Red : Amber,
         MarkerKind.Relief => Red,
+        MarkerKind.Objective => Gold,
         _ => Cyan,
     };
 

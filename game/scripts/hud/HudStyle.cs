@@ -19,6 +19,9 @@ public static class HudStyle
     public static readonly Color Faint = new(0.5f, 0.6f, 0.645f);
     public static readonly Color Cyan = new(0.38f, 0.86f, 0.96f);
     public static readonly Color Amber = new(1f, 0.71f, 0.27f);
+
+    /// <summary>The core's and nothing else's: on the briefing, over its place, and on whoever carries it.</summary>
+    public static readonly Color Gold = new(1f, 0.8f, 0.3f);
     public static readonly Color Orange = new(1f, 0.52f, 0.2f);
     public static readonly Color Red = new(1f, 0.33f, 0.27f);
     public static readonly Color Good = new(0.56f, 0.93f, 0.76f);
@@ -209,6 +212,19 @@ public static class HudStyle
             var b = Mathf.Min(at + dash, length);
             if (b > a) on.DrawLine(from + along * a, from + along * b, colour, width, true);
         }
+    }
+
+    public const float CorePlateWide = 46f;
+
+    /// <summary>A solid gold plate that says CORE. The only filled plate there is, so that it is found at a glance.</summary>
+    public static void CorePlate(this CanvasItem on, Rect2 at)
+    {
+        on.Fill(Cut(at, 4, 0, 4, 0), Gold);
+        const int size = 13;
+        var wide = Width("CORE", Caps, size);
+        var x = at.Position.X + (at.Size.X - wide - 13) / 2f;
+        on.Icon("core", new Vector2(x + 5, at.GetCenter().Y), 12, Dark);
+        on.Words(new Vector2(x + 14, at.GetCenter().Y - size / 2f + 0.5f), "CORE", Caps, size, Dark);
     }
 
     public static Vector2[] Hexagon(Vector2 centre, float radius)

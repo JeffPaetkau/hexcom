@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using static Hexcom.Game.Interface.HudStyle;
 
@@ -11,19 +13,41 @@ public partial class ActionBar : HudPart
 
     protected override bool Wants(HudState s) => s.Actions.Count > 0 && s.Phase is HudPhase.Orders or HudPhase.Busy;
 
-    private static int Group(ActionKind kind) => kind switch
+    /// <summary>
+    /// The key of an action, the same for good whatever else he can do: a hand learns a key and not a place in a row. The thing in
+    /// reach comes and goes, so it has a letter and stands last, where it moves nothing.
+    /// </summary>
+    internal static string KeyOf(ActionKind kind) => kind switch
     {
-        ActionKind.Move => 0,
-        ActionKind.SnapShot or ActionKind.StandardShot or ActionKind.AimedShot or ActionKind.Burst or ActionKind.Grenade or ActionKind.Smoke or ActionKind.Melee => 1,
-        ActionKind.Overwatch or ActionKind.Ambush => 2,
-        _ => 3,
+        ActionKind.SnapShot => "1",
+        ActionKind.StandardShot => "2",
+        ActionKind.AimedShot or ActionKind.Burst => "3",
+        ActionKind.Overwatch => "4",
+        ActionKind.Ambush => "5",
+        ActionKind.Grenade => "6",
+        ActionKind.Smoke => "7",
+        ActionKind.Reload or ActionKind.Cool => "8",
+        ActionKind.Stand or ActionKind.Crouch => "9",
+        ActionKind.CallIn => "0",
+        ActionKind.TakeCore or ActionKind.Use or ActionKind.Door or ActionKind.Leave => "X",
+        _ => "",
     };
+
+    private static int Group(ActionKind kind) => KeyOf(kind) switch { "" => 0, "1" or "2" or "3" => 1, "4" or "5" => 2, "6" or "7" => 3, "X" => 5, _ => 4 };
+
+    /// <summary>In the order of the keys, whatever order they were given in.</summary>
+    private List<ActionView> Ordered()
+    {
+        static int Rank(ActionKind kind) => KeyOf(kind) switch { "" => -1, "0" => 10, "X" => 11, var k => k[0] - '0' };
+        return State.Actions.OrderBy(a => Rank(a.Kind)).ToList();
+    }
 
     private float WidthOf()
     {
         var width = 0f;
-        for (var i = 0; i < State.Actions.Count; i++)
-            width += Cell + (i > 0 && Group(State.Actions[i].Kind) != Group(State.Actions[i - 1].Kind) ? 10 : 0);
+        var actions = Ordered();
+        for (var i = 0; i < actions.Count; i++)
+            width += Cell + (i > 0 && Group(actions[i].Kind) != Group(actions[i - 1].Kind) ? 10 : 0);
         return width;
     }
 
@@ -45,10 +69,11 @@ public partial class ActionBar : HudPart
         var x = 0f;
         ActionView? told = null;
         var chosen = State.Selected;
-        for (var i = 0; i < State.Actions.Count; i++)
+        var actions = Ordered();
+        for (var i = 0; i < actions.Count; i++)
         {
-            var action = State.Actions[i];
-            if (i > 0 && Group(action.Kind) != Group(State.Actions[i - 1].Kind))
+            var action = actions[i];
+            if (i > 0 && Group(action.Kind) != Group(actions[i - 1].Kind))
             {
                 DrawLine(new Vector2(x + 5, Head + 12), new Vector2(x + 5, Head + Tall - 12), Hair, 1);
                 x += 10;
@@ -58,7 +83,7 @@ public partial class ActionBar : HudPart
             var hot = Hot == action.Id;
             var refused = action.Refusal is not null;
             if (hot || (selected && told is null)) told = action;
-            PaintCell(cell, action, i + 1, i == State.Actions.Count - 1, selected, hot, refused);
+            PaintCell(cell, action, i == 0, i == actions.Count - 1, selected, hot, refused);
             var id = action.Id;
             Zone(cell, id, refused ? () => Hud.Refuse(id) : () => Hud.RaiseAction(id));
             x += Cell;
@@ -67,17 +92,17 @@ public partial class ActionBar : HudPart
         if (told is not null) PaintLine(told, x);
     }
 
-    private void PaintCell(Rect2 cell, ActionView action, int key, bool last, bool selected, bool hot, bool refused)
+    private void PaintCell(Rect2 cell, ActionView action, bool first, bool last, bool selected, bool hot, bool refused)
     {
         var colour = refused ? Faint.Fade(0.6f) : selected ? Cyan : hot ? Ink : Soft;
         if (selected)
         {
-            this.Fill(Cut(cell.Grow(-1), 0, last ? 12 : 0, 0, key == 1 ? 12 : 0), Cyan.Fade(0.15f));
+            this.Fill(Cut(cell.Grow(-1), 0, last ? 12 : 0, 0, first ? 12 : 0), Cyan.Fade(0.15f));
             DrawRect(new Rect2(cell.Position.X + 2, cell.Position.Y, cell.Size.X - 4, 2), Cyan);
         }
-        else if (hot) this.Fill(Cut(cell.Grow(-1), 0, last ? 12 : 0, 0, key == 1 ? 12 : 0), new Color(1, 1, 1, 0.07f));
+        else if (hot) this.Fill(Cut(cell.Grow(-1), 0, last ? 12 : 0, 0, first ? 12 : 0), new Color(1, 1, 1, 0.07f));
 
-        this.Words(cell.Position + new Vector2(7, 5), key < 10 ? $"{key}" : key == 10 ? "0" : "", Strong, 13, refused ? Faint.Fade(0.5f) : selected ? Cyan : Faint);
+        this.Words(cell.Position + new Vector2(7, 5), KeyOf(action.Kind), Strong, 13, refused ? Faint.Fade(0.5f) : selected ? Cyan : Faint);
         this.Icon(HudIcons.Of(action.Kind), cell.Position + new Vector2(Cell / 2f, 29), 29, colour);
         // The name is always there: an icon is only quick for somebody who already knows it.
         this.WordsMid(cell.Position + new Vector2(Cell / 2f, 47), HudIcons.Short(action.Kind), Strong, 13, refused ? Faint.Fade(0.6f) : selected ? Cyan : Soft);
@@ -160,7 +185,7 @@ public partial class EndTurnButton : HudPart
         if (State.EndTurnBanks is { } bank)
         {
             this.Icon("bank", new Vector2(25, top + 45), 14, bank > 0 ? Soft : Faint);
-            this.Words(new Vector2(37, top + 37), (State.EndTurnKeepsWhat ?? (State.EndTurnKeeps ? "overwatch" : null)) is { } what ? $"{what} goes on, banks {bank}" : bank > 0 ? $"banks {bank} AP for reactions" : "nothing left to bank", Body, 14, bank > 0 ? Soft : Faint);
+            this.Words(new Vector2(37, top + 37), (State.EndTurnKeepsWhat ?? (State.EndTurnKeeps ? "overwatch" : null)) is { } what ? $"{what} goes on, {bank} saved" : bank > 0 ? $"{bank} saved for reactions" : "nothing saved for reactions", Body, 14, bank > 0 ? Soft : Faint);
         }
         Zone(new Rect2(Vector2.Zero, Home.Size), "end", () => Hud.RaiseEndTurn());
     }
