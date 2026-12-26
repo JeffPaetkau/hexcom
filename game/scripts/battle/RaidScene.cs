@@ -882,15 +882,30 @@ public partial class RaidScene : Node3D
 
     private readonly System.Collections.Generic.List<string> _opening = new();
 
+    /// <summary>Notes when it is its turn in a frame: one before every other script and one after say what all of them took together.</summary>
+    private sealed partial class Mark : Node
+    {
+        public ulong At { get; private set; }
+        public ulong Before { get; private set; }
+        public override void _Process(double delta) => (Before, At) = (At, Time.GetTicksUsec());
+    }
+
+    private Mark? _first, _last;
+
     private void Measure(double delta)
     {
         if (!_asked.Measure) return;
+        if (_first is null)
+        {
+            AddChild(_first = new Mark { ProcessPriority = int.MinValue + 1 });
+            AddChild(_last = new Mark { ProcessPriority = int.MaxValue });
+        }
         if (_started && _opening.Count < 300) _opening.Add($"{delta * 1000:0}{(delta > 0.022 && _bots < 5 ? $" ({_lapsBefore.Trim()})" : "")}");
         _frames++;
         if (_bots < 20) _worst = Math.Max(_worst, delta);
         var paused = GC.GetTotalPauseDuration().TotalMilliseconds;
         if (delta > 0.045)
-            _measures.Add($"hitch {delta * 1000:0} ms after {_playback.LastPlayed}; {Note()}; the frame before: raid {_spent - _bots:0} ms ({_lapsBefore.Trim()}), bot {_bots:0} ms; collector {paused - _paused:0} ms, collections {GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)}, heap {GC.GetTotalMemory(false) / 1048576} MB, pipelines {Performance.GetMonitor(Performance.Monitor.PipelineCompilationsDraw)}");
+            _measures.Add($"hitch {delta * 1000:0} ms {(_started ? $"after {_playback.LastPlayed}" : "behind the briefing")}; {Note()}; the frame before: all scripts {(_last is { } last ? (last.At - (double)_first!.Before) / 1000 : 0):0} ms, raid {_spent - _bots:0} ms ({_lapsBefore.Trim()}), bot {_bots:0} ms; collector {paused - _paused:0} ms, collections {GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)}, heap {GC.GetTotalMemory(false) / 1048576} MB, pipelines {Performance.GetMonitor(Performance.Monitor.PipelineCompilationsDraw)}");
         _paused = paused;
         if ((_measured += delta) < 2) return;
         var viewport = GetViewport().GetViewportRid();
