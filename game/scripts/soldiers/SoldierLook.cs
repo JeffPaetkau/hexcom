@@ -43,6 +43,9 @@ public sealed record SoldierLook(Faction Faction, SoldierRole Role)
     /// <summary>Which of the men of his kind he is, for those who show their faces: any number. The off-duty troopers have three heads between them.</summary>
     public int Variant { get; init; }
 
+    /// <summary>The leader as a plain figure like the others, even where the photoreal Morgan is there to be drawn.</summary>
+    public bool StandIn { get; init; }
+
     /// <summary>Varies height a little and how his idle movements fall. Any number.</summary>
     public int Seed { get; init; }
 

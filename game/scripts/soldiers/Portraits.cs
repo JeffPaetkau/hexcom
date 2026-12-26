@@ -7,11 +7,11 @@ namespace Hexcom.Game.Soldiers;
 /// <summary>Head-and-shoulders pictures, each drawn once in a little world of its own.</summary>
 internal static class Portraits
 {
-    private static readonly Dictionary<(Faction, SoldierRole, int, int), Task<Texture2D>> Made = new();
+    private static readonly Dictionary<(Faction, SoldierRole, int, bool, int), Task<Texture2D>> Made = new();
 
     public static Task<Texture2D> Of(Node near, SoldierLook look, int size)
     {
-        var key = (look.Faction, look.Role, look.Role == SoldierRole.Trooper ? Mathf.PosMod(look.Variant, 3) : 0, size);
+        var key = (look.Faction, look.Role, look.Role == SoldierRole.Trooper ? Mathf.PosMod(look.Variant, 3) : 0, Morgan.Plays(look), size);
         if (!Made.TryGetValue(key, out Task<Texture2D>? task)) Made[key] = task = Draw(near.GetTree(), look, size);
         return task;
     }
@@ -46,7 +46,7 @@ internal static class Portraits
         s.SetMood(SoldierMood.Alert);
         s.PlaceAt(Vector3.Zero, 0);
         bool ours = look.Faction == Faction.Squad;
-        var (round, high, lean, fov, light) = Sitting(look.Role);
+        var (round, high, lean, fov, light) = Morgan.Plays(look) ? (17.5f, 0.03f, 0, 18.5f, 33.7f) : Sitting(look.Role);
         // Everything is placed round the way he looks, which is straight at -Z.
         static Vector3 About(float degrees, float far, float up) => new(-Mathf.Sin(Mathf.DegToRad(degrees)) * far, up, -Mathf.Cos(Mathf.DegToRad(degrees)) * far);
         view.AddChild(new WorldEnvironment
@@ -67,7 +67,7 @@ internal static class Portraits
         view.AddChild(camera);
         // Framed on his own eyes, however tall he is or however he holds his head.
         Vector3 eyes = s.EyePosition;
-        camera.LookAtFromPosition(eyes + About(round, 1.63f, high), eyes + new Vector3(0.02f, ours ? -0.105f : -0.030f, 0.10f));
+        camera.LookAtFromPosition(eyes + About(round, 1.63f, high), eyes + new Vector3(0.02f, Morgan.Plays(look) ? -0.075f : ours ? -0.105f : -0.030f, 0.10f));
         camera.RotateObjectLocal(Vector3.Back, Mathf.DegToRad(lean));
         camera.Current = true;
         for (int i = 0; i < 6; i++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);

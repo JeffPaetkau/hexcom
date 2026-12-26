@@ -30,6 +30,10 @@ public sealed class PoseSolver
     /// <summary>The weapon, in the soldier's space.</summary>
     public Transform3D Gun { get; private set; } = Transform3D.Identity;
 
+    /// <summary>How open each hand is: 0 round a grip, 1 flat.</summary>
+    public float OpenL { get; private set; }
+    public float OpenR { get; private set; }
+
     /// <summary>The chest's frame, origin between the shoulders.</summary>
     public Transform3D ChestFrame { get; private set; } = Transform3D.Identity;
 
@@ -101,6 +105,7 @@ public sealed class PoseSolver
         Transform3D gripL = Gun * weapon.GripLeft.Translated(p.LeftSlide);
         var freeR = new Transform3D(chest * new Basis(p.RightTurn), shoulders + chest * p.RightHand);
         var freeL = new Transform3D(chest * new Basis(p.LeftTurn), shoulders + chest * p.LeftHand);
+        (OpenL, OpenR) = (p.LeftOpen, p.RightOpen);
         Arm(true, freeR.InterpolateWith(gripR, Ease(p.RightOn)), chest * p.RightElbow, p.RightOpen);
         Arm(false, freeL.InterpolateWith(gripL, Ease(p.LeftOn)), chest * p.LeftElbow, p.LeftOpen);
 

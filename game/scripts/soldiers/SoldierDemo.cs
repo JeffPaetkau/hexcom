@@ -136,9 +136,10 @@ public partial class SoldierDemo : Node3D
         float gap = Number("gap", 1.3f);
         for (int i = 0; i < who.Length; i++)
         {
-            Soldier s = Soldier.Create(new SoldierLook(who[i] <= SoldierRole.Marksman ? Faction.Squad : Faction.Enemy, who[i]) { Seed = i, Variant = (int)Number("variant", 0) + who[..i].Count(r => r == who[i]) });
+            Soldier s = Soldier.Create(new SoldierLook(who[i] <= SoldierRole.Marksman ? Faction.Squad : Faction.Enemy, who[i]) { Seed = i, StandIn = Has("standin"), Variant = (int)Number("variant", 0) + who[..i].Count(r => r == who[i]) });
             s.ByHand = Has("shot");
             _stage.AddChild(s);
+            if (Has("core")) s.SetCarrying(true);
             if (Has("mood")) s.SetMood(Enum.Parse<SoldierMood>(_args["mood"], true));
             if (Has("crouch")) { s.Instant = true; _ = s.SetStance(SoldierStance.Crouched); s.Instant = false; }
             s.PlaceAt(new Vector3((i - (who.Length - 1) / 2f) * gap, 0, 0), 0);
@@ -255,7 +256,7 @@ public partial class SoldierDemo : Node3D
         for (int i = 0; i < all.Length; i++)
         {
             SoldierRole r = all[i];
-            Texture2D t = await Soldier.Portrait(this, new SoldierLook(r <= SoldierRole.Marksman ? Faction.Squad : Faction.Enemy, r) { Variant = i < Everyone.Length ? 0 : i - Everyone.Length + 1 }, size);
+            Texture2D t = await Soldier.Portrait(this, new SoldierLook(r <= SoldierRole.Marksman ? Faction.Squad : Faction.Enemy, r) { StandIn = Has("standin"), Variant = i < Everyone.Length ? 0 : i - Everyone.Length + 1 }, size);
             Image p = t.GetImage();
             var under = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
             under.Fill(new Color(0.10f, 0.13f, 0.16f));
