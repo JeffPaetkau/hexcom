@@ -677,6 +677,7 @@ public partial class RaidScene : Node3D
         Lap("carry");
         if (_started) _feed.Refresh(PhaseNow());
         Lap("feed");
+        PoseForTheShot();
 
         if (_aimed > 0 && --_aimed == 0 && _intent is { Mode: Mode.Aim, Target: { } aim } && _cast.Of(aim) is { } enemy && _survey.Active is { } shooter)
             _eye.LookWithin(_hud.FreeArea, _footing.At(shooter.Hex), enemy.Feet, true);

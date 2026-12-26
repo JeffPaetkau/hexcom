@@ -411,14 +411,72 @@ public sealed partial class Playback
 
         var aimAt = Drawn(first.Aimed)?.Chest ?? target;
         shooter.Wanted = Bearings.From(shooter.Feet, aimAt, shooter.Bearing);
-        shooter.Figure.Aim(aimAt);
-        var ready = shooter.Aiming ? 0.12 : 0.45;
-        shooter.Aiming = true;
-        Hold(ready, () =>
+        var victim = Expose(rounds, shooter);
+        if (first.Leaning)
         {
-            // Leaning out he fires from past the corner, wherever the figure has its weapon.
+            shooter.Figure.Aim(aimAt, LeanEye(first, shooter));
+            (shooter.Aiming, shooter.Aims) = (true, shooter.Aims + 1);
+            HoldUntil(() => shooter.Figure.LeanedOut, 1.6, () => Pull(first.Muzzle.ToVector()));
+            return;
+        }
+
+        shooter.Figure.Aim(aimAt);
+        var ready = victim ? 0.6 : shooter.Aiming ? 0.12 : 0.45;
+        (shooter.Aiming, shooter.Aims) = (true, shooter.Aims + 1);
+        Hold(ready, () => Pull(null));
+
+        void Pull(Vector3? leaned)
+        {
             var muzzle = shooter.Figure.Fire(aimAt);
-            Loose(first, rounds, first.Leaning ? first.Muzzle.ToVector() : muzzle, shooter);
+            // Leaning out it leaves from where he has his weapon, if that is where the rules had it: past the corner, on the line to what it hits.
+            if (leaned is { } from && Aside(muzzle, from, target) > 0.25f) muzzle = from;
+            Loose(first, rounds, muzzle, shooter);
+        }
+    }
+
+    /// <summary>How far a place is off the line between two others.</summary>
+    private static float Aside(Vector3 place, Vector3 from, Vector3 to)
+    {
+        var way = (to - from).Normalized();
+        var off = place - from;
+        return (off - way * off.Dot(way)).Length();
+    }
+
+    /// <summary>Where his eye is for a leaned shot. The event has only the muzzle, half a metre ahead of it.</summary>
+    private Vector3 LeanEye(ShotFired shot, Actor shooter)
+    {
+        var muzzle = shot.Muzzle.ToVector();
+        var to = _cast.Of(shot.Aimed) is { } aimed && Seen(shot.Aimed) ? aimed.Feet : shot.End.ToVector();
+        var stance = shooter.Crouched ? Stance.Crouching : Stance.Standing;
+        var ahead = ((to - muzzle) with { Y = 0f }).Normalized() * 0.5f;
+        return muzzle - ahead + Vector3.Up * (float)(Body.EyeHeight(stance) - Body.MuzzleHeight(stance));
+    }
+
+    /// <summary>Somebody about to be hit well away from where he stands is hit in the head he has put out: it has to be out by then.</summary>
+    private bool Expose(List<ShotFired> rounds, Actor shooter)
+    {
+        foreach (var round in rounds)
+        {
+            if (round.StruckSoldier is not { } id || Drawn(id) is not { Down: false } struck) continue;
+            var end = round.End.ToVector();
+            var usual = Body.EyeHeight(struck.Crouched ? Stance.Crouching : Stance.Standing);
+            if (((end - struck.Feet) with { Y = 0f }).Length() < 0.3f && end.Y - struck.Feet.Y < usual + 0.06) continue;
+            struck.Figure.Aim(shooter.Chest, end);
+            (struck.Aiming, struck.Aims) = (true, struck.Aims + 1);
+            LowerLater(1.4, struck);
+            return true;
+        }
+        return false;
+    }
+
+    private void LowerLater(double seconds, Actor actor)
+    {
+        var aim = actor.Aims;
+        Later(seconds, () =>
+        {
+            if (actor.Aims != aim) return;
+            actor.Aiming = false;
+            if (!actor.Down) actor.Figure.Aim(null);
         });
     }
 
@@ -471,11 +529,7 @@ public sealed partial class Playback
             if (!hit && Drawn(first.Aimed) is { } missed) _hud.Pop(missed.Figure.HeadTop, "Miss", PopKind.Miss);
             if (!hit) _hud.AddLog(new LogLine($"{Capital(NameOf(first.Shooter))} fires at {NameOf(first.Aimed)} and misses.", ours ? LogKind.Ours : LogKind.Theirs));
             Hold(hit ? 0.1 : 0.35);
-            if (shooter is not null) Later(1.6, () =>
-            {
-                shooter.Aiming = false;
-                shooter.Figure.Aim(null);
-            });
+            if (shooter is not null) LowerLater(first.Leaning ? 0.7 : 1.6, shooter);
         });
     }
 

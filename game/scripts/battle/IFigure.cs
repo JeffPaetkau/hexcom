@@ -38,7 +38,12 @@ public interface IFigure
     /// <summary>Every frame of getting over something low or along a ladder, on top of <see cref="Drive"/>: how far he has got, 0 to 1.</summary>
     void Cross(Crossing crossing, float share);
 
-    void Aim(Vector3? at);
+    /// <summary>Weapon up and on a place, or down again.</summary>
+    /// <param name="eye">Where his eye goes for it, if he has to lean out past something or over it; null from where he stands.</param>
+    void Aim(Vector3? at, Vector3? eye = null);
+
+    /// <summary>He is out where he was sent to lean, with the weapon on its target.</summary>
+    bool LeanedOut { get; }
 
     /// <summary>Pull the trigger, and where the muzzle was as he did.</summary>
     Vector3 Fire(Vector3 at);
@@ -93,7 +98,9 @@ public sealed partial class PegFigure : Node3D, IFigure
         if (!_fallen) _body.Scale = _body.Scale.Lerp(new Vector3(1f, crouched ? 0.69f : 1f, 1f), 0.2f);
     }
 
-    public void Aim(Vector3? at) { }
+    public void Aim(Vector3? at, Vector3? eye = null) => LeanedOut = eye is not null;
+
+    public bool LeanedOut { get; private set; }
 
     public Vector3 Fire(Vector3 at) => ToGlobal(new Vector3(0.18f, _crouched ? 0.95f : 1.35f, -0.85f));
 

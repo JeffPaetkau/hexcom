@@ -39,11 +39,18 @@ public sealed class SoldierFigure : IFigure
         else _soldier.MoveUp(crossing.To, share);
     }
 
-    public void Aim(Vector3? at)
+    private Vector3? _eye, _at;
+
+    public void Aim(Vector3? at, Vector3? eye = null)
     {
-        if (at is { } target) _soldier.AimAt(target);
-        else _soldier.LowerWeapon();
+        // Asked for every frame while the player has the shot in hand.
+        if (eye is { } same && _soldier.Leaning && _eye is { } was && was.DistanceTo(same) < 0.02f && _at is { } on && on.DistanceTo(at!.Value) < 0.05f) return;
+        (_at, _eye) = (at, eye);
+        if (at is not { } target) _soldier.LowerWeapon();
+        else if (eye is not { } place || !_soldier.LeanAt(target, place)) _soldier.AimAt(target);
     }
+
+    public bool LeanedOut => _soldier.LeanedOut;
 
     public Vector3 Fire(Vector3 at)
     {
