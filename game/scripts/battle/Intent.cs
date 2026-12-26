@@ -64,7 +64,9 @@ public sealed partial class Intent : Node
         {
             // With an arc or a throw in hand a tag on the map is only in the way: what is drawn on the ground behind it is meant.
             if (Open && Mode is Mode.Overwatch or Mode.Ambush or Mode.Grenade && Cursor is not null) Confirm();
-            else if (int.TryParse(id, out var unit)) ClickUnit(unit);
+            else if (!int.TryParse(id, out var unit)) return;
+            else if (Open && Mode == Mode.Move && Cursor is not null && _stage.IsOurs(unit) && HoverUnit is null) Click();
+            else ClickUnit(unit);
         };
         hud.UnitHovered += id => PointedUnit = int.TryParse(id, out var unit) ? unit : null;
         hud.ReactionAnswered += Answer;
@@ -468,6 +470,10 @@ public sealed partial class Intent : Node
     private static string? Unloaded(Soldier me)
         => me.Weapon.Magazine > 0 && me.Loaded == 0 ? "The magazine is empty" : null;
 
+    /// <summary>What cutting the power is good for, and what it brings.</summary>
+    public const string Dark = "Kills the siren, the lamps and the energy fence";
+    public static string ComeToLook(int rounds) => $"They come to look in {rounds} rounds";
+
     /// <summary>The thing within reach, if there is one: the way out, the core, a panel, a door.</summary>
     private ActionView? Handy(Soldier me)
     {
@@ -484,7 +490,7 @@ public sealed partial class Intent : Node
             return new ActionView
             {
                 Id = "use", Kind = core ? ActionKind.TakeCore : ActionKind.Use, Name = core ? "Take the core" : power ? "Cut the power" : "Cut the alarm", Cost = use.Cost,
-                Detail = core ? "What we came for." : power ? "Lamps, energy fence and alarm all go out, for good." : "Silence the siren. The relief may already be on its way.",
+                Detail = core ? "What we came for." : power ? $"{Dark}{(use.Warning is null ? "" : $". {ComeToLook(_survey.ReliefAfterPower)}")}." : "Silence the siren. The relief may already be on its way.",
             };
         }
 
@@ -535,6 +541,8 @@ public sealed partial class Intent : Node
             {
                 HoverDoor = DoorUnder(origin, direction, origin.DistanceTo(at) + 0.5f);
                 Settle(at);
+                // The thing itself, and not only the ground at its foot: only what he can use from where he stands, for the rest is in the way of the ground.
+                HoverPlace ??= PlaceUnder(origin, direction);
             }
         }
         else Cursor = null;
@@ -544,6 +552,8 @@ public sealed partial class Intent : Node
         if (HoverUnit is { } mate && _stage.OwnOf(mate) is { } own && (Cursor is not { } ground || Hex.At(ground.X, ground.Z) != own.Hex))
             HoverUnit = Cursor is { } foot ? _stage.Own.FirstOrDefault(o => o.InPlay && o.Hex == Hex.At(foot.X, foot.Z))?.Id : null;
         if (PointedUnit is { } pointed) HoverUnit = pointed;
+        // A thing he can use comes before any of ours who stands or whose tag hangs before it; and his own tag never hides the ground from him.
+        if (HoverUnit is { } self && _stage.IsOurs(self) && (Direct is not null || self == Me?.Id && Hover is { } past && past != Me.Hex)) HoverUnit = null;
         if (Mode == Mode.Move && HoverUnit is { } ours && _stage.IsOurs(ours)) (Hover, HoverDoor, HoverPlace) = (null, null, null);
         if (before != (Hover, HoverUnit, HoverDoor, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor)) Version++;
     }
@@ -582,6 +592,11 @@ public sealed partial class Intent : Node
         }
         return null;
     }
+
+    private Rules.Sites.Place? PlaceUnder(Vector3 origin, Vector3 direction)
+        => !Open || _referee.Busy || Mode != Mode.Move ? null : _site.Site.Places
+            .Where(p => p.Kind is PlaceKind.Objective or PlaceKind.Alarm or PlaceKind.Power && Crate.OfPlace(_site.Site, p.Id, _footing.At)?.Met(origin, direction) is not null)
+            .FirstOrDefault(p => _survey.Plan(new UseOrder(p.Id)).Allowed);
 
     private string? DoorUnder(Vector3 origin, Vector3 direction, float limit)
     {

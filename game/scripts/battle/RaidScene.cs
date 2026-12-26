@@ -174,7 +174,13 @@ public partial class RaidScene : Node3D
                 _referee.Ready(Opponent());
                 return;
             }
-            _referee.Wind(_asked.Scenario == "ambush" ? new Lurker(Bot()) : Bot(), reached, _asked.RoundLimit);
+            _referee.Wind(_asked.Scenario switch
+            {
+                "ambush" => new Lurker(Bot()),
+                // Only a man who goes out of his way for it ever stands beside the switch.
+                "power" => new Careful(Bot(), Brief().WaysIn.First(w => w.Id == Way).Route!, _plan, true),
+                _ => Bot(),
+            }, reached, _asked.RoundLimit);
             if (reached(_battle)) return;
             if (attempt > 25)
             {

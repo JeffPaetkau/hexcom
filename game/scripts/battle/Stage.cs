@@ -159,8 +159,8 @@ public sealed class Stage
 
     /// <summary>Whether a noise comes from somebody already in view, so that it says nothing new.</summary>
     public bool Explained(NoiseHeard n)
-        => n.Friendly || _contacts.Values.Any(c => c.InView && c.Rung >= Rung.Alerted && c.Place.DistanceTo(n.Place) <= n.Blur + 2)
-            || _own.Values.Any(o => o.InPlay && o.Hex.DistanceTo(n.Place) <= n.Blur + 1);
+        => n.Friendly || n.Noise != NoiseKind.Cry && (_contacts.Values.Any(c => c.InView && c.Rung >= Rung.Alerted && c.Place.DistanceTo(n.Place) <= n.Blur + 2)
+            || _own.Values.Any(o => o.InPlay && o.Hex.DistanceTo(n.Place) <= n.Blur + 1));
 
     /// <summary>Take in what an event changes. The picture of it is the playback's business.</summary>
     public void Apply(BattleEvent e)

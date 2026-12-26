@@ -139,6 +139,8 @@ public sealed class Survey
     }
 
     /// <summary>What nobody walks through, for the marks on the ground to stop at.</summary>
+    public int ReliefAfterPower => _view.Rules.Mission.ReliefAfterPower;
+
     public IReadOnlyList<Barrier> Barriers()
     {
         var site = _view.Field.Site;

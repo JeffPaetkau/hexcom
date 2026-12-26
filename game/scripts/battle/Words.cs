@@ -25,13 +25,13 @@ public static class Words
     {
         NoiseKind.Footsteps => "footsteps", NoiseKind.Shot => "a shot", NoiseKind.Beam => "a beam weapon", NoiseKind.Blast => "an explosion",
         NoiseKind.Voice => "a voice", NoiseKind.Door => "a door", NoiseKind.Siren => "the siren", NoiseKind.Glass => "glass breaking",
-        NoiseKind.Reload => "somebody reloading", NoiseKind.Pop => "a smoke grenade", _ => "something",
+        NoiseKind.Reload => "somebody reloading", NoiseKind.Pop => "a smoke grenade", NoiseKind.Cry => "a cry of pain", _ => "something",
     };
 
     /// <summary>For a label on the map.</summary>
     public static string Label(NoiseKind noise) => noise switch
     {
         NoiseKind.Shot => "Shot", NoiseKind.Beam => "Beam", NoiseKind.Blast => "Explosion", NoiseKind.Voice => "Voice", NoiseKind.Door => "Door",
-        NoiseKind.Siren => "Siren", NoiseKind.Glass => "Glass", NoiseKind.Reload => "Reloading", NoiseKind.Pop => "Smoke", _ => noise.ToString(),
+        NoiseKind.Siren => "Siren", NoiseKind.Glass => "Glass", NoiseKind.Reload => "Reloading", NoiseKind.Pop => "Smoke", NoiseKind.Cry => "A cry", _ => noise.ToString(),
     };
 }

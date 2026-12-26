@@ -302,6 +302,9 @@ public sealed record HexView
     /// <summary>What a click does here if it is not to walk: "Open door". It stands where the strides do.</summary>
     public string? Does { get; init; }
 
+    /// <summary>What it is good for, over what it costs: "Kills the siren and the lamps".</summary>
+    public string? Gain { get; init; }
+
     /// <summary>
     /// The corners in the world of the thing <see cref="Does"/> is about: a door, the core, a switch. It is outlined as they lie on the
     /// screen, whatever stands before it, and a thin line joins it to the card. Any number of points; the eight of a box will do.
