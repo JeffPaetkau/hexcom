@@ -55,10 +55,11 @@ internal sealed class SoldierBody
 
     public SoldierHighlight Mode { get; private set; }
 
-    /// <summary>The mesh for a role; several of theirs share one.</summary>
+    /// <summary>The mesh for a role; named after him but for two.</summary>
     public static string Asset(SoldierRole role) => role switch
     {
-        SoldierRole.Sentry or SoldierRole.Patrolman => "guard",
+        SoldierRole.Sentry => "guard",
+        SoldierRole.Sergeant => "heavy",
         _ => role.ToString().ToLowerInvariant(),
     };
 

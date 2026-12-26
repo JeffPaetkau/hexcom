@@ -74,7 +74,7 @@ public partial class Soldier : Node3D
     /// <summary>A little of each man's outline is his size.</summary>
     private static float Build(SoldierRole role) => role switch
     {
-        SoldierRole.Heavy => 1.08f, SoldierRole.Gunner => 1.05f, SoldierRole.Officer => 1.02f, SoldierRole.Scout => 0.97f, _ => 1.0f,
+        SoldierRole.Gunner => 1.05f, SoldierRole.Sergeant => 1.03f, SoldierRole.Officer => 1.02f, SoldierRole.Scout => 0.97f, _ => 1.0f,
     };
 
     public SoldierLook Look => _look;
