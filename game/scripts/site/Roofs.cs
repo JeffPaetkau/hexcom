@@ -92,9 +92,9 @@ internal sealed class Roofs
     private void Command()
     {
         var y = _y + 0.06f;
-        // The name, big enough to read from the far side of the yard, and the badge.
-        _k.Decal(Marks.Kestrel, new Vector3(-5.2f, y, 4.1f), Vector3.Up, Vector3.Forward, 8.4f, 2.1f, new Color(1, 1, 1, 0.9f));
-        _k.Decal(Marks.Badge, new Vector3(1.6f, y, 3.7f), Vector3.Up, Vector3.Forward, 2.7f, 2.7f, new Color(1f, 0.72f, 0.5f, 0.9f));
+        // One line of lettering and the badge: enough to know it by, small enough to be paint.
+        _k.Decal(Marks.Command, new Vector3(-6.0f, y, 4.3f), Vector3.Up, Vector3.Forward, 6.6f, 1.65f, new Color(1, 1, 1, 0.9f));
+        _k.Decal(Marks.Badge, new Vector3(2.2f, y, 4.2f), Vector3.Up, Vector3.Forward, 1.9f, 1.9f, new Color(1f, 0.72f, 0.5f, 0.9f));
 
         // A lit skylight over the core room, the thing worth finding.
         _k.Block(new Vector3(0, y, -3.5f), new Vector3(3.6f, 0.26f, 2.2f), Paints.DarkSteel, 0.06f);
@@ -110,61 +110,83 @@ internal sealed class Roofs
         _k.Pipe(new[] { new Vector3(7.0f, y + 0.14f, -3.2f), new Vector3(5.2f, y + 0.14f, -3.2f), new Vector3(5.2f, y + 0.14f, -0.2f), new Vector3(3.0f, y + 0.14f, -0.2f) }, 0.07f, Paints.Steel);
         _k.Pipe(new[] { new Vector3(7.0f, y + 0.14f, -2.95f), new Vector3(5.45f, y + 0.14f, -2.95f), new Vector3(5.45f, y + 0.14f, 0.1f), new Vector3(3.0f, y + 0.14f, 0.1f) }, 0.07f, Paints.Orange);
         Hatch(new Vector3(9.0f, y, -0.6f));
-        // The mast cluster at the corner over the porch, a beacon on the tallest.
-        foreach (var (x, z, h) in new[] { (3.1f, 5.2f, 3.6f), (3.45f, 4.6f, 2.3f), (2.6f, 5.35f, 1.7f) })
-        {
-            _k.Drum(new Vector3(x, y, z), 0.12f, 0.24f, Paints.DarkSteel, 10);
-            _k.Bar(new Vector3(x, y, z), new Vector3(x, y + h, z), 0.032f, Paints.Steel, 6);
-            for (var i = 0; i < 3; i++) _k.Bar(new Vector3(x - 0.28f + i * 0.06f, y + h * (0.55f + 0.14f * i), z), new Vector3(x + 0.28f - i * 0.06f, y + h * (0.55f + 0.14f * i), z), 0.014f, Paints.Steel, 5);
-        }
-        _k.Drum(new Vector3(3.1f, y + 3.6f, 5.2f), 0.07f, 0.16f, Paints.RedBlink, 10);
+        // A blade of an aerial at the corner over the porch, a beacon on its tip.
+        _k.Push(new Vector3(3.1f, y, 5.2f), -20);
+        _k.Block(Vector3.Zero, new Vector3(0.9f, 0.22f, 0.42f), Paints.DarkSteel, 0.06f);
+        _k.Prism(new Vector2[] { new(-0.36f, 0.2f), new(0.34f, 0.2f), new(0.06f, 1.5f), new(-0.10f, 3.4f), new(-0.20f, 3.4f), new(-0.22f, 1.5f) }, 0.12f, Paints.Bone, 0.03f);
+        _k.Box(new Vector3(-0.17f, 2.1f, 0), new Vector3(0.05f, 2.0f, 0.135f), Paints.CyanStrip with { Glow = 1.8f }, 0);
+        _k.Drum(new Vector3(-0.15f, 3.38f, 0), 0.07f, 0.16f, Paints.RedBlink, 10);
+        _k.Pop();
         // Lamps under the edge of the porch.
         for (var i = 0; i < 3; i++) _k.Box(new Vector3(5.2f + i * 2.0f, _y - 0.14f, 1.05f), new Vector3(0.9f, 0.05f, 0.12f), Paints.CyanLight with { Glow = 2.2f }, 0);
         _k.Decal(Marks.Oil, new Vector3(-9f, y + 0.002f, 1.6f), Vector3.Up, Vector3.Right, 2.2f, 2.0f, new Color(1, 1, 1, 0.5f));
     }
 
-    /// <summary>The barracks have a ribbed, half-round roof, so nobody takes one building for another.</summary>
+    /// <summary>
+    /// The barracks are a pressure hull: five swelling segments bolted end to end, light leaking from the seams, domed windows along the crown.
+    /// Nobody takes one building for another, and nobody takes it for a shed.
+    /// </summary>
     private void Vault((float U0, float V0, float U1, float V1) c)
     {
         float w = c.V1 - c.V0 + 0.5f, l = c.U1 - c.U0 + 0.3f, y = _y - 0.06f;
-        Vector2[] Arc(float grow, float lift)
+        const float rise = 1.05f;
+        Vector2[] Arc(float grow)
         {
-            var points = new List<Vector2> { new(w / 2 + grow, y - 0.05f + lift) };
-            for (var i = 0; i <= 8; i++)
+            // Six flats, not a curve: shell plate is rolled in facets, and facets catch the low sun.
+            var points = new List<Vector2> { new(w / 2 + grow, y - 0.05f) };
+            for (var i = 0; i <= 6; i++)
             {
-                var a = Mathf.Pi * i / 8;
-                points.Add(new Vector2(Mathf.Cos(a) * (w / 2 + grow) * 0.985f, y + 0.18f + lift + Mathf.Sin(a) * (0.95f + grow)));
+                var a = Mathf.Pi * (0.06f + 0.88f * i / 6);
+                points.Add(new Vector2(Mathf.Cos(a) * (w / 2 + grow) * 1.0f, y + 0.20f + Mathf.Sin(a) * (rise + grow)));
             }
-            points.Add(new Vector2(-w / 2 - grow, y - 0.05f + lift));
+            points.Add(new Vector2(-w / 2 - grow, y - 0.05f));
             return points.ToArray();
         }
         _k.Push(new Transform3D(new Basis(Vector3.Forward, Vector3.Up, Vector3.Right), Vector3.Zero));
-        _k.Prism(Arc(0, 0), l, Paints.Sage, 0.05f);
-        for (var i = 0; i < 7; i++)
+        _k.Prism(Arc(-0.10f), l, Paints.Slate.Darker(0.62f), 0.02f);
+        const int segments = 5;
+        // The middle one is longer, to carry the name.
+        float Share(int i) => l * (i == segments / 2 ? 1.6f : 1f) / (segments + 0.6f);
+        float Start(int i) => -l / 2 + Enumerable.Range(0, i).Sum(Share);
+        for (var i = 0; i < segments; i++)
         {
-            _k.Push(new Transform3D(Basis.Identity, new Vector3(0, 0, -l / 2 + 0.12f + (l - 0.24f) * i / 6)));
-            _k.Prism(Arc(0.07f, 0.0f), i is 0 or 6 ? 0.26f : 0.16f, i is 0 or 6 ? Paints.Bone : Paints.Slate, 0.03f);
+            var each = Share(i);
+            var end = i is 0 or segments - 1;
+            _k.Push(new Transform3D(Basis.Identity, new Vector3(0, 0, Start(i) + each / 2)));
+            _k.Prism(Arc(-0.02f), each - 0.26f, end ? Paints.Slate : Paints.Sage.Darker(0.80f), 0.05f);
+            _k.Prism(Arc(0.12f), each - 0.62f, end ? Paints.Bone.Darker(0.95f) : Paints.Sage.Darker(1.10f), 0.13f);
+            _k.Pop();
+            if (i == 0) continue;
+            _k.Push(new Transform3D(Basis.Identity, new Vector3(0, 0, Start(i))));
+            _k.Prism(Arc(-0.055f), 0.07f, Paints.WarmStrip with { Glow = 1.9f }, 0);
             _k.Pop();
         }
         _k.Pop();
 
-        var top = y + 0.18f + 0.95f;
-        // A ridge box with louvres, two turning vents and the lettering on the slope that faces the yard.
-        _k.Block(new Vector3(0, top - 0.10f, 0), new Vector3(8.2f, 0.30f, 0.9f), Paints.Slate, 0.05f);
-        for (var i = 0; i < 4; i++) _k.Block(new Vector3(-3 + i * 2f, top + 0.19f, 0), new Vector3(1.3f, 0.06f, 0.6f), Paints.Grille, 0);
-        foreach (var x in new[] { -5.2f, 5.2f })
+        var top = y + 0.20f + rise + 0.12f;
+        for (var i = 0; i < segments; i++)
         {
-            _k.Drum(new Vector3(x, top - 0.12f, 0), 0.30f, 0.34f, Paints.DarkSteel, 14);
-            _k.Lathe(new Vector2[] { new(0.38f, 0.24f), new(0.42f, 0.30f), new(0.34f, 0.46f), new(0, 0.52f) }, Paints.Steel, 14, new Vector3(x, top - 0.12f, 0));
+            var x = -(Start(i) + Share(i) / 2);
+            if (i is 1 or 3)
+            {
+                // Air plant, saddled over the crown.
+                _k.Block(new Vector3(x, top - 0.16f, 0), new Vector3(1.5f, 0.42f, 2.1f), Paints.Slate, 0.10f);
+                foreach (var z in new[] { -0.52f, 0.52f }) _k.Lathe(new Vector2[] { new(0.40f, 0), new(0.40f, 0.06f), new(0.30f, 0.06f), new(0.27f, 0.01f), new(0, 0.01f) }, Paints.DarkSteel, 14, new Vector3(x, top + 0.26f, z));
+                continue;
+            }
+            _k.Lathe(new Vector2[] { new(0.62f, -0.10f), new(0.62f, 0.06f), new(0.50f, 0.11f), new(0.46f, 0.07f) }, Paints.DarkSteel, 16, new Vector3(x, top, 0));
+            _k.Lathe(new Vector2[] { new(0.47f, 0.06f), new(0.32f, 0.16f), new(0, 0.20f) }, Paints.WarmLight with { Glow = 0.9f }, 16, new Vector3(x, top, 0));
         }
-        foreach (var side in new[] { -1f, 1f })
+        // The number and name once, on the slope towards the gate, across the middle segment.
+        var facet = Arc(0.12f);
+        var (p, q) = (facet[2], facet[3]);
+        var n = new Vector3(0, Mathf.Abs(p.X - q.X), (q.Y - p.Y) * Mathf.Sign(p.X)).Normalized();
+        var middle = (p + q) / 2;
+        foreach (var side in new[] { 1f })
         {
-            var a = Mathf.Pi * 0.31f;
-            var n = new Vector3(0, Mathf.Sin(a) * 1.9f, side * Mathf.Cos(a)).Normalized();
-            // A flat plate for the letters, since the roof is round.
-            var at = new Vector3(0, y + 0.18f + Mathf.Sin(a) * 0.95f + 0.05f, side * Mathf.Cos(a) * w / 2);
-            var up = new Vector3(0, n.Z * side, -n.Y * side).Normalized();
-            _k.Decal(Marks.Barracks, at, n, up, 6.0f, 1.5f, new Color(1, 1, 1, 0.92f), 0, 0.05f);
+            var at = new Vector3(0, middle.Y, Mathf.Abs(middle.X) * side);
+            var outward = new Vector3(0, n.Y, Mathf.Abs(n.Z) * side);
+            _k.Decal(Marks.Barracks, at, outward, new Vector3(0, outward.Z * side, -outward.Y * side), 2.9f, 1.45f, new Color(1, 1, 1, 0.92f), 0, 0.012f);
         }
     }
 
@@ -172,47 +194,29 @@ internal sealed class Roofs
     {
         var y = _y + 0.06f;
         Plant(new Vector3(1.6f, y, -0.8f), 2.2f, 1.7f, 0.8f, Paints.Sand, 2);
-        // Three exhausts with rain caps, hot at the lip.
+        // Three stores of charge for the relay next door, each with its rings of light.
         for (var i = 0; i < 3; i++)
         {
-            var at = new Vector3(-2.4f + i * 0.75f, y, -1.2f);
-            _k.Drum(at, 0.24f, 0.22f, Paints.DarkSteel, 12);
-            _k.Drum(at, 0.16f, 1.25f, Paints.Rust, 12);
-            _k.Drum(at + Vector3.Up * 1.18f, 0.20f, 0.12f, Paints.Black, 12);
-        }
-        _k.Decal(Marks.K07, new Vector3(-0.9f, y, 1.15f), Vector3.Up, Vector3.Forward, 2.8f, 1.4f, new Color(1, 1, 1, 0.9f));
-        _k.Pipe(new[] { new Vector3(-2.4f, y + 0.12f, -0.8f), new Vector3(-2.4f, y + 0.12f, 0.5f), new Vector3(-3.0f, y + 0.12f, 0.5f), new Vector3(-3.0f, y + 0.12f, 2.0f) }, 0.08f, Paints.Steel);
-        // The mast: a lattice with drums on it, the tallest thing on the site.
-        const float h = 7.5f;
-        var foot = new Vector3(2.6f, y, 1.5f);
-        for (var i = 0; i < 4; i++)
-        {
-            float x = i is 0 or 3 ? -1 : 1, z = i < 2 ? -1 : 1;
-            _k.Bar(foot + new Vector3(x * 0.42f, 0, z * 0.42f), foot + new Vector3(x * 0.16f, h, z * 0.16f), 0.035f, Paints.Steel, 6);
-        }
-        for (var s = 0; s < 8; s++)
-        {
-            float r0 = Mathf.Lerp(0.42f, 0.16f, s / 8f), r1 = Mathf.Lerp(0.42f, 0.16f, (s + 1) / 8f), y0 = h * s / 8, y1 = h * (s + 1) / 8;
-            for (var i = 0; i < 4; i++)
+            var at = new Vector3(-2.45f + i * 0.85f, y, -1.25f);
+            _k.Drum(at, 0.36f, 0.16f, Paints.DarkSteel, 12);
+            for (var t = 0; t < 3; t++)
             {
-                (float X, float Z)[] c = { (-1, -1), (1, -1), (1, 1), (-1, 1) };
-                var (ax, az) = c[i];
-                var (bx, bz) = c[(i + 1) % 4];
-                _k.Bar(foot + new Vector3(ax * r0, y0, az * r0), foot + new Vector3(bx * r1, y1, bz * r1), 0.016f, Paints.Steel, 4, false);
+                _k.Lathe(new Vector2[] { new(0.24f, 0), new(0.31f, 0.04f), new(0.31f, 0.20f), new(0.24f, 0.24f) }, t == 2 ? Paints.Amber : Paints.Bone, 12, at + Vector3.Up * (0.16f + 0.30f * t));
+                if (t < 2) _k.Lathe(new Vector2[] { new(0.245f, 0), new(0.245f, 0.06f) }, Paints.CyanStrip with { Glow = 2.4f }, 12, at + Vector3.Up * (0.40f + 0.30f * t));
             }
+            _k.Lathe(new Vector2[] { new(0.24f, 0), new(0.10f, 0.10f), new(0, 0.10f) }, Paints.DarkSteel, 12, at + Vector3.Up * 1.0f);
         }
-        foreach (var (up, a, r) in new[] { (4.6f, 0.4f, 0.34f), (5.7f, 2.9f, 0.28f), (6.4f, 4.6f, 0.24f) })
-        {
-            var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-            _k.Bar(foot + Vector3.Up * up + d * 0.2f, foot + Vector3.Up * up + d * 0.62f, r, Paints.Bone, 14);
-        }
-        _k.Drum(foot + Vector3.Up * h, 0.09f, 0.2f, Paints.RedBlink, 10);
+        _k.Decal(Marks.Generator, new Vector3(-0.65f, y, 1.05f), Vector3.Up, Vector3.Forward, 4.8f, 1.2f, new Color(1, 1, 1, 0.9f));
+        _k.Pipe(new[] { new Vector3(-2.4f, y + 0.12f, -0.8f), new Vector3(-2.4f, y + 0.12f, 0.5f), new Vector3(-3.0f, y + 0.12f, 0.5f), new Vector3(-3.0f, y + 0.12f, 2.0f) }, 0.08f, Paints.Steel);
+        // Where the conductors cross to the relay.
+        _k.Block(new Vector3(2.55f, y, 1.0f), new Vector3(0.9f, 0.55f, 1.3f), Paints.Slate, 0.12f);
+        _k.Box(new Vector3(2.55f, y + 0.56f, 1.0f), new Vector3(0.12f, 0.03f, 0.9f), Paints.CyanStrip, 0);
     }
 
     private void Gatehouse()
     {
         var y = _y + 0.06f;
-        _k.Decal(Marks.Gate, new Vector3(0.2f, y, 0.75f), Vector3.Up, Vector3.Forward, 2.6f, 1.3f, new Color(1, 1, 1, 0.92f));
+        _k.Decal(Marks.Gate, new Vector3(0, y, 0.75f), Vector3.Up, Vector3.Forward, 3.7f, 0.925f, new Color(1, 1, 1, 0.92f));
         Plant(new Vector3(-0.9f, y, -0.9f), 1.3f, 0.9f, 0.5f, Paints.Bone, 1);
         _k.Drum(new Vector3(1.5f, y, -1.0f), 0.13f, 0.16f, Paints.Black, 12);
         _k.Drum(new Vector3(1.5f, y + 0.16f, -1.0f), 0.10f, 0.20f, Paints.RedBlink, 12);

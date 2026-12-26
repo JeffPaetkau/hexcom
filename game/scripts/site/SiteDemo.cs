@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Godot;
+using Hexcom.Game.Soldiers;
 using Hexcom.Rules.Sites;
 
 namespace Hexcom.Game;
@@ -13,7 +14,7 @@ namespace Hexcom.Game;
 /// <remarks>
 /// For pictures, after <c>--</c>: <c>--shot out.png</c>, <c>--focus x,z</c>, <c>--yaw</c>, <c>--pitch</c>, <c>--zoom</c>; or a free camera with
 /// <c>--eye x,y,z --at x,y,z --fov 40</c>. <c>--open main,barracks</c> takes roofs off, <c>--doors</c> opens doors, <c>--alarm</c>, <c>--break</c>, <c>--taken</c>,
-/// <c>--people</c> stands dummies at the places, <c>--size 1920x1080</c>. <c>--bench</c> draws at 3840 by 2160 with FSR at 0.67 off the screen and prints frame times. <c>--batch file</c> takes a picture for each line of arguments in a file.
+/// <c>--people</c> stands dummies at the places, <c>--foes</c> their soldiers beside every pod, <c>--size 1920x1080</c>. <c>--bench</c> draws at 3840 by 2160 with FSR at 0.67 off the screen and prints frame times. <c>--batch file</c> takes a picture for each line of arguments in a file.
 /// </remarks>
 public partial class SiteDemo : Node3D
 {
@@ -86,6 +87,7 @@ public partial class SiteDemo : Node3D
         Set();
         if (Has("--trials")) StartTrials();
         if (OS.GetCmdlineUserArgs().Contains("--people")) People(host, site);
+        if (OS.GetCmdlineUserArgs().Contains("--foes")) Foes(host, site);
     }
 
     /// <summary>Put the camera and the site as the arguments ask.</summary>
@@ -119,6 +121,20 @@ public partial class SiteDemo : Node3D
     }
 
     /// <summary>Plain figures of the right size at the places, to judge scale and contrast by.</summary>
+    /// <summary>Real soldiers of theirs on every side of each pod and machine: whatever is painted, they must stand off it.</summary>
+    private void Foes(Node host, Site site)
+    {
+        var n = 0;
+        foreach (var prop in site.Props.Where(p => p.Look is "container" or "container-stack" or "carrier" or "rover" or "crate-tall" or "wreck" or "generator"))
+            foreach (var (u, v) in new[] { (0.22, 1.0), (-0.22, -1.0), (1.0, 0.0) })
+            {
+                var at = Plan.ToWorld(prop.Centre, prop.TurnDegrees, u == 1 ? prop.Width / 2 + 0.7 : u * prop.Width, v * (prop.Depth / 2 + 0.65));
+                var man = Soldier.Create(SoldierLook.Enemy(new[] { SoldierRole.Sentry, SoldierRole.Trooper, SoldierRole.Heavy }[n % 3]) with { Seed = n });
+                host.AddChild(man);
+                man.PlaceAt(new Vector3((float)at.X, _view.HeightAt((float)at.X, (float)at.Z), (float)at.Z), n++ * 77 % 360);
+            }
+    }
+
     private void People(Node host, Site site)
     {
         // The squad in pale kit, the garrison nearly black: both have to stand off the ground.

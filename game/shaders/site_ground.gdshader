@@ -24,7 +24,9 @@ uniform vec3 dirt_colour : source_color = vec3(0.425, 0.410, 0.390);
 uniform vec3 trodden_colour : source_color = vec3(0.505, 0.490, 0.465);
 uniform vec3 stone_colour : source_color = vec3(0.50, 0.50, 0.495);
 uniform vec3 rock_colour : source_color = vec3(0.455, 0.435, 0.420);
-uniform vec3 moss_colour : source_color = vec3(0.415, 0.445, 0.405);
+uniform vec3 moss_colour : source_color = vec3(0.392, 0.438, 0.432);
+// A glassy mineral in the boulders' beds, the first thing that says this is not Earth.
+uniform vec3 seam_colour : source_color = vec3(0.20, 0.47, 0.50);
 uniform vec3 concrete_colour : source_color = vec3(0.535, 0.560, 0.590);
 uniform vec3 paint_yellow : source_color = vec3(0.86, 0.58, 0.17);
 uniform vec3 paint_white : source_color = vec3(0.80, 0.79, 0.75);
@@ -106,7 +108,7 @@ void fragment() {
 		colour *= mix(0.86, 1.24, smoothstep(0.2, 0.8, mix(broad.r, mid.r, 0.45)));
 		float open = smoothstep(-1.0, 6.0, far.b) * smoothstep(-0.5, 2.5, far.g);
 		float crust = open * smoothstep(0.44, 0.62, broad.g * 0.55 + mid.g * 0.5) * smoothstep(0.86, 0.96, up.y);
-		colour = mix(colour, moss_colour * dirt * 2.0 * (0.65 + 0.7 * fine.g), crust * 0.6);
+		colour = mix(colour, moss_colour * dirt * 2.0 * (0.65 + 0.7 * fine.g), crust * 0.45);
 		// Outside the fence nobody has churned it up: drier and paler, so that it does not read as mud.
 		colour *= mix(1.0, 1.26, open);
 
@@ -196,6 +198,7 @@ void fragment() {
 	vec3 world_n = normalize(vec3(n.x, 0.0, -n.y) * 1.0 + up * n.z);
 
 	// Rock, from three sides, wherever it is steep or this is a boulder.
+	float glassy = 0.0;
 	float steep = max(COLOR.r, smoothstep(0.80, 0.66, up.y));
 	if (steep > 0.01) {
 		vec3 w = pow(abs(up), vec3(5.0));
@@ -215,6 +218,11 @@ void fragment() {
 			float stain = texture(noise_map, (at.xz + at.y) * 0.0042).b;
 			stone *= mix(0.62, 1.10, smoothstep(0.30, 0.56, joint)) * mix(0.78, 1.18, stain);
 		}
+		if (COLOR.r > 0.5) {
+			float vein = smoothstep(0.012, 0.004, abs(beds - 0.545 + (fine.r - 0.5) * 0.02)) * smoothstep(0.42, 0.56, mid.b + fine.g * 0.2);
+			stone = mix(stone, seam_colour * (0.7 + 0.8 * fine.b), vein * 0.9);
+			glassy = vein * steep;
+		}
 		// Paler where the light and the wind get at it, dust on its shoulders.
 		stone = mix(stone, trodden_colour * (0.8 + 0.4 * fine.g), smoothstep(0.70, 0.95, up.y + (fine.r - 0.5) * 0.5) * 0.6 * COLOR.r);
 		stone *= mix(1.0, 0.75 + 0.6 * COLOR.g, COLOR.r);
@@ -230,7 +238,8 @@ void fragment() {
 
 	ALBEDO = colour;
 	NORMAL = normalize((VIEW_MATRIX * vec4(world_n, 0.0)).xyz);
-	ROUGHNESS = clamp(rough, 0.3, 1.0);
+	EMISSION = seam_colour * glassy * 0.22;
+	ROUGHNESS = clamp(rough - glassy * 0.6, 0.25, 1.0);
 	SPECULAR = specular;
 	AO = 1.0 - 0.55 * shut;
 }
