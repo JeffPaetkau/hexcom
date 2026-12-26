@@ -373,7 +373,8 @@ internal static class SiteGround
             var s = 0.65f + 0.85f * (float)rng.NextDouble();
             tufts.Add(new Transform3D(new Basis(Vector3.Up, (float)rng.NextDouble() * Mathf.Tau).Scaled(new Vector3(s, s * (0.7f + 0.5f * (float)rng.NextDouble()), s)), Ground(site, p, -0.02f)));
             var t = (float)rng.NextDouble();
-            shades.Add(new Color(0.62f, 0.54f, 0.36f).Lerp(new Color(0.40f, 0.44f, 0.34f), t * t).Lerp(new Color(0.56f, 0.32f, 0.26f), rng.NextDouble() < 0.12 ? 0.7f : 0f));
+            // Blue-green where Earth would be straw, a few gone to violet; dull, since bright means a lamp or a sign here.
+            shades.Add(new Color(0.33f, 0.47f, 0.48f).Lerp(new Color(0.46f, 0.52f, 0.46f), t * t).Lerp(new Color(0.52f, 0.36f, 0.52f), rng.NextDouble() < 0.16 ? 0.85f : 0f));
         }
         into.AddChild(Many("scrub", Tuft(paints.Scrub), tufts, shades, 75));
     }
@@ -391,7 +392,7 @@ internal static class SiteGround
         return new MultiMeshInstance3D { Name = name, Multimesh = many, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     }
 
-    /// <summary>A tussock: a couple of dozen narrow blades leaning out of one root.</summary>
+    /// <summary>What grows here: nine fleshy leaves curling up out of one root, pale at the tips. Nothing like grass.</summary>
     private static ArrayMesh Tuft(Material material)
     {
         var rng = new Random(3);
@@ -399,18 +400,22 @@ internal static class SiteGround
         var n = new List<Vector3>();
         var c = new List<Color>();
         var idx = new List<int>();
-        for (var i = 0; i < 22; i++)
+        for (var i = 0; i < 9; i++)
         {
-            var a = Mathf.Tau * i / 22 + (float)rng.NextDouble() * 0.5f;
-            float lean = 0.10f + 0.32f * (float)rng.NextDouble(), tall = 0.16f + 0.26f * (float)rng.NextDouble();
-            Vector3 d = new(Mathf.Cos(a), 0, Mathf.Sin(a)), side = new Vector3(-d.Z, 0, d.X) * 0.017f, root = d * 0.05f;
-            var knee = root + d * lean * 0.4f + Vector3.Up * tall * 0.7f;
-            var tip = root + d * lean + Vector3.Up * tall;
+            var a = Mathf.Tau * i / 9 + (float)rng.NextDouble() * 0.4f;
+            float reach = 0.20f + 0.14f * (float)rng.NextDouble(), tall = 0.17f + 0.20f * (float)rng.NextDouble();
+            Vector3 d = new(Mathf.Cos(a), 0, Mathf.Sin(a)), side = new(-d.Z, 0, d.X), root = d * 0.03f;
+            // Out low, up, and in again at the tip.
+            (Vector3 At, float Wide, float Shade)[] leaf = { (root, 0.022f, 0.42f), (root + d * reach * 0.85f + Vector3.Up * tall * 0.38f, 0.050f, 0.75f), (root + d * reach + Vector3.Up * tall * 0.82f, 0.034f, 1.05f), (root + d * reach * 0.72f + Vector3.Up * tall * 1.08f, 0.006f, 1.5f) };
             var k = v.Count;
-            v.AddRange(new[] { root - side, root + side, knee - side * 0.8f, knee + side * 0.8f, tip });
-            for (var q = 0; q < 5; q++) n.Add((Vector3.Up + d * 0.35f).Normalized());
-            c.AddRange(new[] { new Color(0.45f, 0.45f, 0.45f), new Color(0.45f, 0.45f, 0.45f), new Color(0.85f, 0.85f, 0.85f), new Color(0.85f, 0.85f, 0.85f), new Color(1.15f, 1.15f, 1.15f) });
-            idx.AddRange(new[] { k, k + 1, k + 2, k + 1, k + 3, k + 2, k + 2, k + 3, k + 4 });
+            foreach (var (at, wide, shade) in leaf)
+                foreach (var s in new[] { -1f, 1f })
+                {
+                    v.Add(at + side * wide * s);
+                    n.Add((Vector3.Up + d * 0.35f).Normalized());
+                    c.Add(new Color(shade, shade, shade));
+                }
+            for (var q = 0; q < 6; q += 2) idx.AddRange(new[] { k + q, k + q + 1, k + q + 2, k + q + 1, k + q + 3, k + q + 2 });
         }
         return Mesh(v.ToArray(), n.ToArray(), c.ToArray(), idx.ToArray(), material);
     }

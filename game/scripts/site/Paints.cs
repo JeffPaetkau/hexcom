@@ -16,7 +16,6 @@ internal sealed class Paints
     public ShaderMaterial Decals { get; }
     public ShaderMaterial Ground { get; }
     public ShaderMaterial Scrub { get; }
-    public ShaderMaterial Mesh { get; }
     public ShaderMaterial Field { get; }
     public ShaderMaterial Glass { get; }
     public ShaderMaterial Beam { get; }
@@ -49,7 +48,6 @@ internal sealed class Paints
         Decals.SetShaderParameter("sheet", GD.Load<Texture2D>("res://assets/site/site_decals.png"));
         Decals.RenderPriority = 1;
         Scrub = Of("site_scrub");
-        Mesh = Of("site_mesh");
         Field = Of("site_field");
         Field.RenderPriority = 2;
         Glass = Of("site_glass");

@@ -212,6 +212,8 @@ internal sealed class Kit
         Vector2 Normal(Vector2 a, Vector2 b) => new Vector2(b.Y - a.Y, a.X - b.X).Normalized() * turn;
         static Vector3 At(Vector2 p, float z) => new(p.X, p.Y, z);
 
+        // A narrow bevel is an edge and wears; a wide one is a facet of the shape and keeps its paint.
+        var worn = bevel > 0.055f ? 0.22f : 1f;
         float half = depth / 2, body = half - bevel;
         var ends = Geometry2D.TriangulatePolygon(inner);
         for (var side = -1; side <= 1; side += 2)
@@ -223,7 +225,7 @@ internal sealed class Kit
             {
                 var j = (i + 1) % count;
                 var m = Normal(outline[i], outline[j]);
-                Quad(At(outline[i], body * side), At(outline[j], body * side), At(inner[j], half * side), At(inner[i], half * side), (new Vector3(m.X, m.Y, 0) + n).Normalized(), f, 1f);
+                Quad(At(outline[i], body * side), At(outline[j], body * side), At(inner[j], half * side), At(inner[i], half * side), (new Vector3(m.X, m.Y, 0) + n).Normalized(), f, worn);
             }
         }
         for (var i = 0; i < count; i++)
@@ -417,10 +419,10 @@ internal static class Marks
 {
     private static Rect2 Cell(float x, float y, float w = 1, float h = 1) => new(x / 8f + 0.001f, y / 8f + 0.001f, w / 8f - 0.002f, h / 8f - 0.002f);
 
-    public static readonly Rect2 Kestrel = Cell(0, 0, 4), Command = Cell(4, 0, 4), Barracks = Cell(0, 1, 4), Generator = Cell(4, 1, 4);
-    public static readonly Rect2 K07 = Cell(0, 2, 2), Gate = Cell(2, 2, 2), Fuel = Cell(4, 2, 2), Pad2 = Cell(6, 2, 2);
+    public static readonly Rect2 Kestrel = Cell(0, 0, 4), Command = Cell(4, 0, 4), Barracks = Cell(0, 1, 2), Generator = Cell(4, 1, 4);
+    public static readonly Rect2 Freight = Cell(0, 2), Flame = Cell(1, 2), Gate = Cell(2, 2, 2, 0.5f), Tail = Cell(2, 2.5f, 2, 0.5f), Drop = Cell(4, 2), Stop = Cell(5, 2), Pad2 = Cell(6, 2, 2);
     public static readonly Rect2 Core = Cell(6, 3, 2), Hazard = Cell(0, 4, 4), Danger = Cell(4, 4), Arrow = Cell(5, 4), Badge = Cell(6, 4, 2, 2);
-    public static readonly Rect2 Entry = Cell(0, 5, 1, 0.5f), Ears = Cell(0, 5.5f, 1, 0.5f), NoStep = Cell(1, 5, 1, 0.5f), Volts = Cell(1, 5.5f, 1, 0.5f);
+    public static readonly Rect2 Ears = Cell(0, 5.5f, 1, 0.5f), NoStep = Cell(1, 5, 1, 0.5f), Volts = Cell(1, 5.5f, 1, 0.5f);
     public static readonly Rect2 Runs = Cell(0, 6, 2, 2), Oil = Cell(2, 6, 2, 2), Scorch = Cell(4, 6, 2, 2), Cracks = Cell(6, 6, 2, 2);
 
     /// <summary>Plain yellow road paint, from the middle of one hazard stripe.</summary>

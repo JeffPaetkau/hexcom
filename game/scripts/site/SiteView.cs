@@ -47,6 +47,7 @@ public partial class SiteView : Node3D
     /// <summary>Everything that goes dark when the generators stop, and how bright each lamp is while they run.</summary>
     private readonly List<(Light3D Light, float Energy)> _powered = new();
     private readonly List<Node3D> _live = new();
+    private readonly Relay? _relay;
     private float _power = 1, _powerTo = 1;
 
     public SiteView(Site site)
@@ -74,6 +75,11 @@ public partial class SiteView : Node3D
         if (GetNodeOrNull<Node3D>("fence_field") is { } field) _live.Add(field);
         if (works.Gate is { } gate) _doors[site.Doors.First(d => d.Building is null).Id] = gate;
         AddLamps(yard);
+        if (site.Props.FirstOrDefault(p => p.Look == "dish") is { } stand)
+        {
+            AddChild(_relay = new Relay(_paints, (float)stand.Height));
+            _relay.Position = new Vector3((float)stand.Centre.X, HeightAt((float)stand.Centre.X, (float)stand.Centre.Z), (float)stand.Centre.Z);
+        }
 
         Add(yard.Node("yard", _paints.Outside, _paints.Decals, OutdoorLayer));
         foreach (var (id, room) in _buildings.Rooms) Add(room.Node($"room_{id}", _paints.Inside, _paints.Decals, IndoorLayer));
@@ -241,6 +247,7 @@ public partial class SiteView : Node3D
             _power = Mathf.MoveToward(_power, _powerTo, delta * 1.4f);
             var shown = _power is 0 or 1 ? _power : _power * (0.4f + 0.6f * (int)(_power * 23) % 2);
             _paints.Power(shown);
+            _relay?.Power(_power);
             foreach (var (light, energy) in _powered) light.LightEnergy = energy * Mathf.Lerp(light.Name.ToString().StartsWith("in-") ? 0.35f : 0f, 1f, shown);
             foreach (var node in _live) node.Visible = shown > 0.3f;
             foreach (var red in _batteries) red.Visible = _power < 0.5f;

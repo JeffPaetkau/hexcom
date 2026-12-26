@@ -12,11 +12,12 @@ internal sealed class SiteWorks
     private readonly Site _site;
     private readonly Paints _paints;
     private readonly Kit _k;
+    /// <summary>The fence's cables, apart from the rest so that they cast no shadow: a hatching of hairlines over the yard helps nobody.</summary>
+    private readonly Kit _cables = new();
     private readonly Node3D _into;
 
-    private readonly List<Vector3> _mv = new(), _fv = new();
-    private readonly List<Vector3> _mn = new(), _fn = new();
-    private readonly List<Vector2> _mu = new(), _fu = new();
+    private readonly List<Vector3> _fv = new(), _fn = new();
+    private readonly List<Vector2> _fu = new();
 
     public DoorView? Gate { get; private set; }
 
@@ -31,7 +32,7 @@ internal sealed class SiteWorks
             Vector3 a = On(wall.A), b = On(wall.B);
             switch (wall.Matter)
             {
-                case Matter.Mesh: MeshFence(a, b, (float)wall.Height); break;
+                case Matter.Mesh: CableFence(a, b, (float)wall.Height); break;
                 case Matter.Field: FieldFence(a, b, (float)wall.Height); break;
                 default:
                     if (wall.Id.StartsWith("blast")) Blast(a, b, (float)wall.Height, (float)wall.Thickness);
@@ -45,7 +46,7 @@ internal sealed class SiteWorks
         PadLights();
         Signs();
 
-        Sheet("fence_mesh", _mv, _mn, _mu, _paints.Mesh, GeometryInstance3D.ShadowCastingSetting.Off);
+        if (_cables.Node("fence_cables", _paints.Outside, _paints.Decals, SiteView.OutdoorLayer, false) is { } cables) _into.AddChild(cables);
         Sheet("fence_field", _fv, _fn, _fu, _paints.Field, GeometryInstance3D.ShadowCastingSetting.Off);
     }
 
@@ -80,30 +81,41 @@ internal sealed class SiteWorks
         uv.AddRange(new[] { tp, tq, tr, tp, tr, ts });
     }
 
-    private void MeshFence(Vector3 a, Vector3 b, float h)
+    /// <summary>
+    /// The fence that has no power in it: canted blades with cables strained between them. Drawn as cables, and with no light at all, because it
+    /// still stands when the generators stop and the other kind does not.
+    /// </summary>
+    private void CableFence(Vector3 a, Vector3 b, float h)
     {
         var length = a.DistanceTo(b);
         var n = Mathf.Max(1, Mathf.RoundToInt(length / 2.8f));
+        const int cables = 8;
+        // How far out of upright the blade is at a height: straight to the shoulder, then leaning outward.
+        static float Lean(float t) => t < 0.72f ? 0 : -(t - 0.72f) * 1.25f;
         _k.Push(Line(a, b));
         for (var i = 0; i <= n; i++)
         {
-            var x = length * i / n;
-            _k.Block(new Vector3(x, -0.3f, 0), new Vector3(0.30f, 0.42f, 0.30f), Paints.DarkConcrete, 0.04f);
-            _k.Bar(new Vector3(x, 0, 0), new Vector3(x, h, 0), 0.045f, Paints.Steel, 8);
-            _k.Bar(new Vector3(x, h, 0), new Vector3(x, h + 0.34f, -0.30f), 0.03f, Paints.Steel, 6);
-            if (i % 3 == 1) _k.Bar(new Vector3(x, h * 0.7f, 0), new Vector3(x, 0, 0.95f), 0.03f, Paints.Steel, 6);
+            _k.Push(new Transform3D(new Basis(Vector3.Back, Vector3.Up, Vector3.Left), new Vector3(length * i / n, 0, 0)));
+            _k.Prism(new Vector2[] { new(0.30f, -0.2f), new(0.30f, 0.10f), new(0.11f, 0.62f), new(0.07f, h * 0.72f), new(-0.05f - 0.35f * h / 2.4f, h + 0.22f), new(-0.13f - 0.35f * h / 2.4f, h + 0.18f), new(-0.08f, h * 0.70f), new(-0.10f, 0.62f), new(-0.20f, 0.10f), new(-0.20f, -0.2f) }, 0.13f, Paints.Bone.Darker(0.9f), 0.025f);
+            _k.Prism(new Vector2[] { new(0.34f, -0.2f), new(0.34f, 0.12f), new(0.15f, 0.55f), new(-0.13f, 0.55f), new(-0.24f, 0.12f), new(-0.24f, -0.2f) }, 0.24f, Paints.Slate.Darker(0.75f), 0.03f);
+            _k.Pop();
         }
-        foreach (var y in new[] { 0.12f, h * 0.5f, h - 0.03f }) _k.Bar(new Vector3(0, y, 0), new Vector3(length, y, 0), 0.02f, Paints.Steel, 6, false);
-        for (var i = 0; i < 3; i++) _k.Bar(new Vector3(0, h + 0.11f + 0.11f * i, -0.1f - 0.1f * i), new Vector3(length, h + 0.11f + 0.11f * i, -0.1f - 0.1f * i), 0.008f, Paints.DarkSteel, 4, false);
-        // A sign on every third bay.
-        for (var i = 1; i < n; i += 3)
+        _k.Box(new Vector3(length / 2, 0.03f, 0), new Vector3(length, 0.16f, 0.16f), Paints.Slate.Darker(0.75f), 0.03f);
+        _cables.Push(Line(a, b));
+        for (var i = 0; i < cables; i++)
+        {
+            float t = (i + 0.7f) / cables, y = 0.12f + t * (h - 0.02f);
+            _cables.Bar(new Vector3(0, y, Lean(t) * h * 0.42f), new Vector3(length, y, Lean(t) * h * 0.42f), 0.016f, Paints.Steel with { Metal = 0.3f, Tint = new Color(0.60f, 0.62f, 0.64f) }, 4, false);
+        }
+        _cables.Pop();
+        // A plate on every fourth bay.
+        for (var i = 1; i < n; i += 4)
         {
             var x = length * (i + 0.5f) / n;
-            _k.Box(new Vector3(x, 1.55f, -0.03f), new Vector3(0.62f, 0.36f, 0.02f), Paints.Bone, 0.006f);
-            foreach (var s in new[] { -1f, 1f }) _k.Decal(Marks.Entry, new Vector3(x, 1.55f, -0.03f + s * 0.011f), Vector3.Back * s, Vector3.Up, 0.60f, 0.32f, null, 0, 0.004f);
+            _k.Box(new Vector3(x, 1.45f, 0), new Vector3(0.46f, 0.46f, 0.03f), Paints.Slate, 0.01f);
+            foreach (var s in new[] { -1f, 1f }) _k.Decal(Marks.Stop, new Vector3(x, 1.45f, s * 0.016f), Vector3.Back * s, Vector3.Up, 0.42f, 0.42f, null, 0, 0.004f);
         }
         _k.Pop();
-        Panel(_mv, _mn, _mu, a, b, 0.05f, h, new Vector2(0, 0), new Vector2(length, h));
     }
 
     private void FieldFence(Vector3 a, Vector3 b, float h)
@@ -183,22 +195,14 @@ internal sealed class SiteWorks
                 _k.Decal(Marks.Stripe(0.7f, 0.5f), new Vector3(x, 0.42f, s * 0.60f), new Vector3(0, 0.13f, s), Vector3.Up, 0.82f, 0.46f);
             }
         }
-        // The gantry: a box truss with the name on its outer face and lamps under it.
-        foreach (var y in new[] { 4.15f, 4.75f })
-            foreach (var z in new[] { -0.28f, 0.28f }) _k.Box(new Vector3(w / 2, y, z), new Vector3(w + 1.5f, 0.12f, 0.12f), Paints.DarkSteel, 0.025f);
-        for (var i = 0; i <= 8; i++)
-        {
-            var x = -0.6f + (w + 1.2f) * i / 8;
-            foreach (var z in new[] { -0.28f, 0.28f })
-            {
-                _k.Bar(new Vector3(x, 4.15f, z), new Vector3(x, 4.75f, z), 0.03f, Paints.DarkSteel, 5, false);
-                if (i < 8) _k.Bar(new Vector3(x, 4.15f, z), new Vector3(x + (w + 1.2f) / 8, 4.75f, z), 0.022f, Paints.DarkSteel, 5, false);
-            }
-            _k.Bar(new Vector3(x, 4.75f, -0.28f), new Vector3(x, 4.75f, 0.28f), 0.025f, Paints.DarkSteel, 5, false);
-        }
-        _k.Box(new Vector3(w / 2, 4.46f, 0.38f), new Vector3(4.6f, 0.86f, 0.07f), Paints.Slate, 0.03f);
-        _k.Box(new Vector3(w / 2, 4.46f, -0.38f), new Vector3(4.6f, 0.86f, 0.07f), Paints.Slate, 0.03f);
-        foreach (var s in new[] { -1f, 1f }) _k.Decal(Marks.Kestrel, new Vector3(w / 2, 4.46f, s * 0.416f), Vector3.Back * s, Vector3.Up, 3.3f, 0.82f, null, 0.25f);
+        // The gantry: one hollow beam with its corners cut, the station's name on the side people arrive from.
+        _k.Push(new Transform3D(new Basis(Vector3.Back, Vector3.Up, Vector3.Left), new Vector3(w / 2, 0, 0)));
+        _k.Prism(new Vector2[] { new(0.36f, 4.30f), new(0.36f, 4.66f), new(0.20f, 4.86f), new(-0.20f, 4.86f), new(-0.36f, 4.66f), new(-0.36f, 4.30f), new(-0.22f, 4.12f), new(0.22f, 4.12f) }, w + 1.9f, Paints.Slate, 0.05f);
+        _k.Prism(new Vector2[] { new(0.40f, 4.18f), new(0.40f, 4.74f), new(0.24f, 4.90f), new(-0.24f, 4.90f), new(-0.40f, 4.74f), new(-0.40f, 4.18f) }, w * 0.62f, Paints.Bone, 0.05f);
+        _k.Pop();
+        var outer = line.Basis.Z.Z > 0 ? 1f : -1f;
+        _k.Decal(Marks.Kestrel, new Vector3(w / 2, 4.46f, outer * 0.402f), Vector3.Back * outer, Vector3.Up, 2.2f, 0.55f, new Color(0.15f, 0.16f, 0.18f));
+        _k.Box(new Vector3(w / 2, 4.88f, 0), new Vector3(w * 0.5f, 0.05f, 0.05f), Paints.CyanStrip with { Glow = 2f }, 0);
         foreach (var x in new[] { w * 0.2f, w * 0.8f }) _k.Box(new Vector3(x, 4.06f, 0), new Vector3(0.7f, 0.07f, 0.24f), Paints.WarmLight, 0.01f);
         // The rail it runs on.
         _k.Box(new Vector3(0, 0.03f, 0.62f), new Vector3(w * 2 + 1.2f, 0.06f, 0.10f), Paints.Steel, 0.01f);
@@ -238,21 +242,24 @@ internal sealed class SiteWorks
             float x = i is 0 or 3 ? -1 : 1, z = i < 2 ? -1 : 1, s = Mathf.Lerp(spread, 0, y / h);
             return new Vector3(x * (w / 2 - 0.22f + s), y, z * (d / 2 - 0.22f + s));
         }
+        // Four blades and a ring between them, no lattice: what stands under the tower is easier to see for it.
         for (var i = 0; i < 4; i++)
         {
-            _k.Taper(Leg(i, 0) - Vector3.Up * 0.05f, new Vector2(0.85f, 0.85f), new Vector2(0.6f, 0.6f), 0.5f, Paints.DarkConcrete, 0.06f);
-            Vector3 a = Leg(i, 0.35f), b = Leg(i, h - 0.1f);
-            _k.Bar(a, b, 0.17f, Paints.Slate, 10);
-            _k.Box(Leg(i, 0.50f), new Vector3(0.52f, 0.09f, 0.52f), Paints.DarkSteel, 0.02f);
-            _k.Box(Leg(i, h - 0.42f), new Vector3(0.50f, 0.34f, 0.50f), Paints.DarkSteel, 0.05f);
-            _k.Box(Leg(i, 3.0f), new Vector3(0.44f, 0.50f, 0.44f), Paints.DarkSteel, 0.05f);
-            for (var s = 0; s < 2; s++)
+            Vector3 foot = Leg(i, 0), knee = Leg(i, h * 0.56f), head = Leg(i, h - 0.1f);
+            knee += (knee with { Y = 0 }).Normalized() * -0.16f;
+            foreach (var (a, b, near, far) in new[] { (foot, knee, 0.46f, 0.26f), (knee, head, 0.26f, 0.42f) })
             {
-                float y0 = 0.7f + s * 2.4f, y1 = y0 + 2.2f;
-                _k.Bar(Leg(i, y0), Leg((i + 1) % 4, y1), 0.055f, Paints.Steel, 6, false);
-                _k.Bar(Leg((i + 1) % 4, y0), Leg(i, y1), 0.055f, Paints.Steel, 6, false);
-                _k.Bar(Leg(i, y1 + 0.1f), Leg((i + 1) % 4, y1 + 0.1f), 0.075f, Paints.Slate, 6, false);
+                var up = (b - a).Normalized();
+                var x = Vector3.Back.Cross(up).Normalized();
+                _k.Push(new Transform3D(new Basis(x, up, x.Cross(up)), a));
+                _k.Taper(Vector3.Zero, new Vector2(near, near), new Vector2(far, far), a.DistanceTo(b), Paints.Bone.Darker(0.9f), 0.03f);
+                _k.Pop();
             }
+            _k.Taper(foot - Vector3.Up * 0.05f, new Vector2(0.80f, 0.80f), new Vector2(0.52f, 0.52f), 0.40f, Paints.Slate, 0.09f);
+            _k.Box(knee, new Vector3(0.40f, 0.34f, 0.40f), Paints.Slate, 0.10f);
+            Vector3 next = Leg((i + 1) % 4, h * 0.56f);
+            next += (next with { Y = 0 }).Normalized() * -0.16f;
+            _k.Bar(knee, next, 0.07f, Paints.Slate, 6, false);
         }
         // The deck: a deep edge beam, plate, stripes, plates of armour leaning out a little above it.
         _k.Box(new Vector3(0, h - 0.20f, 0), new Vector3(w + 0.34f, 0.30f, d + 0.34f), Paints.DarkSteel, 0.06f);
@@ -276,7 +283,7 @@ internal sealed class SiteWorks
                 }
             }
             _k.Decal(Marks.Hazard, new Vector3(0, h - 0.20f, off + 0.173f), Vector3.Back, Vector3.Up, run * 0.98f, 0.17f);
-            if (side != 2) _k.Decal(side == 0 ? Marks.K07 : Marks.Number(7 - side), new Vector3(0, h + 0.52f, off + 0.135f), new Vector3(0, -0.1f, 1), Vector3.Up, side == 0 ? 1.4f : 0.7f, 0.7f, new Color(0.17f, 0.17f, 0.19f), 0, 0.008f);
+            if (side == 0) _k.Decal(Marks.Number(5), new Vector3(0, h + 0.52f, off + 0.135f), new Vector3(0, -0.1f, 1), Vector3.Up, 0.7f, 0.7f, new Color(0.17f, 0.17f, 0.19f), 0, 0.008f);
             _k.Pop();
         }
         // Lamps on two corner posts and the beacon on a third; no roof, so the man up there is seen.
@@ -308,13 +315,18 @@ internal sealed class SiteWorks
         _k.Floor = at.Y;
         _k.Push(at, lamp.Id.Length * 37);
         _k.Taper(new Vector3(0, -0.05f, 0), new Vector2(0.62f, 0.62f), new Vector2(0.44f, 0.44f), 0.42f, Paints.DarkConcrete, 0.05f);
-        _k.Bar(new Vector3(0, 0.3f, 0), new Vector3(0, h, 0), 0.07f, Paints.Slate, 10);
-        _k.Box(new Vector3(0, 1.2f, 0.10f), new Vector3(0.24f, 0.42f, 0.16f), Paints.Slate, 0.03f);
-        _k.Box(new Vector3(0, h + 0.02f, 0), new Vector3(1.5f, 0.10f, 0.12f), Paints.DarkSteel, 0.02f);
-        foreach (var x in new[] { -0.52f, 0.52f })
+        // A blade of a post and a ring of light on it.
+        _k.Prism(new Vector2[] { new(-0.15f, 0.3f), new(0.15f, 0.3f), new(0.06f, h), new(-0.06f, h) }, 0.12f, Paints.Slate, 0.03f);
+        _k.Box(new Vector3(0, 1.45f, 0.07f), new Vector3(0.05f, 1.1f, 0.03f), head with { Glow = 1.4f }, 0);
+        _k.Lathe(new Vector2[] { new(0.50f, -0.10f), new(0.50f, 0.02f), new(0.56f, 0.06f), new(0.70f, 0.06f), new(0.76f, 0.0f), new(0.76f, -0.08f) }, Paints.Slate.Darker(0.7f), 12, new Vector3(0, h, 0));
+        // The light faces down, and the head is dark above: a pale ring seen from overhead would be taken for the mark round whoever is acting.
+        _k.Lathe(new Vector2[] { new(0.50f, -0.10f), new(0.52f, -0.115f), new(0.74f, -0.115f), new(0.765f, -0.08f) }, head, 20, new Vector3(0, h, 0));
+        for (var i = 0; i < 3; i++)
         {
-            _k.Box(new Vector3(x, h - 0.05f, 0), new Vector3(0.56f, 0.18f, 0.40f), Paints.DarkSteel, 0.05f);
-            _k.Box(new Vector3(x, h - 0.15f, 0), new Vector3(0.46f, 0.03f, 0.31f), head, 0);
+            _k.Push(new Vector3(0, h - 0.02f, 0), i * 120);
+            _k.Box(new Vector3(0, 0, 0.27f), new Vector3(0.05f, 0.06f, 0.52f), Paints.DarkSteel, 0.01f);
+            _k.Box(new Vector3(0, 0.07f, 0.63f), new Vector3(0.16f, 0.05f, 0.24f), head with { Glow = 0.9f }, 0.01f);
+            _k.Pop();
         }
         _k.Pop();
         _k.Floor = 0;
@@ -348,7 +360,6 @@ internal sealed class SiteWorks
         Mark(Marks.Pad2, p.X, p.Z, (float)OutpostGround.PadTurn, 3.4f, 1.7f);
         Mark(Marks.Arrow, 4.7, 27.4, -4, 1.7f, 1.7f, 0.75f);
         Mark(Marks.Stripe(6.0f, 0.5f), 4.9, 24.4, 86.5f + 90, 6.0f, 0.42f, 0.7f);
-        Mark(Marks.K07, 8.9, -5.6, -11, 3.4f, 1.7f, 0.55f);
         Mark(Marks.Oil, 13.0, 9.6, 30, 2.6f, 2.2f, 0.7f);
         Mark(Marks.Oil, -7.0, 11.0, 80, 2.0f, 1.8f, 0.6f);
         Mark(Marks.Cracks, 2.0, -4.6, 40, 3.2f, 3.2f, 0.7f);
