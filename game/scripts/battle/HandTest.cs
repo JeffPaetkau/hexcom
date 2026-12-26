@@ -269,11 +269,12 @@ public sealed partial class HandTest : Node
             {
                 var had = thrower.Smokes;
                 await Press(Key.T);
+                await Frames(90); // the camera is still on its way to him, and a place on the screen would not stay one
                 Check("T takes the smoke in hand", _intent is { Mode: Mode.Grenade, Selected: "smoke" }, $"{_intent.Mode} {_intent.Selected}");
-                var place = _referee.View.Reach(thrower, Gait.Crouched).All.Where(r => _referee.View.Plan(new ThrowOrder(r.Hex, GrenadeKind.Smoke)).Allowed).MaxBy(r => r.Cost).Hex;
+                var place = _referee.View.Reach(thrower, Gait.Crouched).All.Where(r => Clear(r.Hex) && _referee.View.Plan(new ThrowOrder(r.Hex, GrenadeKind.Smoke)).Allowed).MaxBy(r => r.Cost).Hex;
                 await Move(OnScreen(place));
                 await Frames(10);
-                Check("and what it would do there is said", _hud.State.Smoke is { Refusal: null });
+                Check("and what it would do there is said", _hud.State.Smoke is { Refusal: null }, $"aimed at {place}, cursor on {(_intent.Cursor is { } c ? Hex.At(c.X, c.Z) : null)}, panel {(_hud.State.Smoke is { } v ? v.Refusal ?? "fine" : "none")}, screen {OnScreen(place)}");
                 await Picture();
                 await Click(OnScreen(place));
                 await Frames(20);
