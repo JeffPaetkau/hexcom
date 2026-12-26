@@ -60,6 +60,7 @@ bash run.sh 110 headless --auto --seed 11                            # a whole m
 bash run.sh 75 --scenario firefight --auto --size 4k --measure       # frame times and hitches; --trials finds what costs them
 bash run.sh 60 --scenario shot --seed 3 --hand-test                  # made-up mouse and keys through a turn
 bash run.sh 60 --auto --scenario firefight --sound-check             # what is playing, printed; nothing is heard
+bash run.sh 40 --quit-test briefing                                  # leaves at a bad moment, for a clean end: briefing, menu or close
 ```
 
 Moments for `--scenario`: `start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago ambush within power`. More flags: `--at-round N`,

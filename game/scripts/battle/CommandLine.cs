@@ -41,10 +41,14 @@ public sealed class CommandLine
         SkipBriefing = Has("--skip-briefing");
         Trials = Has("--trials");
         HandTest = Has("--hand-test");
+        QuitTest = Text("--quit-test");
         Headless = DisplayServer.GetName() == "headless";
     }
 
     public int? Seed { get; }
+
+    /// <summary>Leave at a bad moment: see <see cref="Play.QuitTest"/>.</summary>
+    public string? QuitTest { get; }
 
     /// <summary>The squad is played by a bot, through the same path as the mouse.</summary>
     public bool Auto { get; }
@@ -122,7 +126,7 @@ public sealed class CommandLine
     public bool Headless { get; }
 
     /// <summary>A run nobody is sitting at: windowed, out of the way, silent, and it quits by itself.</summary>
-    public bool Unattended => Auto || Shot is not null || ShotEvery is not null || Scenario is not null || Measure || Headless || HandTest || Trials;
+    public bool Unattended => Auto || Shot is not null || ShotEvery is not null || Scenario is not null || Measure || Headless || HandTest || Trials || QuitTest is not null;
 
     private bool Has(string flag) => Array.IndexOf(_args, flag) >= 0;
 
