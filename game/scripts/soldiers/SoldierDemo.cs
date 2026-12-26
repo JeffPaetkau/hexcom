@@ -140,6 +140,7 @@ public partial class SoldierDemo : Node3D
             s.ByHand = Has("shot");
             _stage.AddChild(s);
             if (Has("core")) s.SetCarrying(true);
+            if (Has("fade")) s.Fade(Number("fade", 0.5f), 0.01f);
             if (Has("mood")) s.SetMood(Enum.Parse<SoldierMood>(_args["mood"], true));
             if (Has("crouch")) { s.Instant = true; _ = s.SetStance(SoldierStance.Crouched); s.Instant = false; }
             s.PlaceAt(new Vector3((i - (who.Length - 1) / 2f) * gap, 0, 0), 0);
