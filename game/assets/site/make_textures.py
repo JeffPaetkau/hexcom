@@ -264,13 +264,88 @@ def decals():
     worn = np.tile(noise(1.3, seed=101), (2, 2))
     white, amber, black, red = (236, 232, 220), (232, 150, 38), (22, 22, 24), (206, 54, 36)
 
-    # Rows 0 and 1: big lettering, 1024 by 256 each.
-    put(stencil("KESTREL 07", 1024, 256, 220), 0, 0)
-    put(stencil("COMMAND", 1024, 256, 230), 4, 0)
-    put(stencil("BARRACKS", 1024, 256, 230), 0, 1)
-    put(stencil("GENERATOR", 1024, 256, 210), 4, 1)
-    # Row 2: 512 by 256.
-    for i, t in enumerate(("K-07", "GATE", "FUEL", "PAD 2")): put(stencil(t, 512, 256, 235), i * 2, 2)
+    def label(number, name, w=1024, h=256):
+        """How the station marks a building: its number, a bar, its name spaced wide over a rule with a run of ticks. One to a building."""
+        k = 2
+        im = Image.new("L", (w * k, h * k), 0)
+        d = ImageDraw.Draw(im)
+        u = h * k / 256
+        f = font(int(236 * u), b"Bold")
+        x0, y0, x1, y1 = d.textbbox((0, 0), number, font=f)
+        d.text((14 * u - x0, 128 * u - (y0 + y1) / 2), number, font=f, fill=255)
+        x = 14 * u + (x1 - x0) + 30 * u
+        d.rectangle([x, 40 * u, x + 13 * u, 216 * u], fill=255)
+        x += 44 * u
+        # As large as fits: it has to be read from the height the game is played at.
+        for size in range(150, 60, -4):
+            f, gap = font(int(size * u), b"Bold SemiCondensed"), 7 * u
+            if x + sum(d.textlength(ch, font=f) + gap for ch in name) < w * k - 10 * u: break
+        left = x
+        for ch in name:
+            d.text((x, 164 * u), ch, font=f, fill=255, anchor="ls")
+            x += d.textlength(ch, font=f) + gap
+        x -= gap
+        d.rectangle([left, 180 * u, x, 187 * u], fill=255)
+        r = np.random.default_rng(sum(map(ord, name)))
+        t = left
+        while t < x - 14 * u:
+            wide = float(r.choice([5, 5, 11, 20])) * u
+            d.rectangle([t, 197 * u, min(t + wide, x), 216 * u], fill=235)
+            t += wide + float(r.choice([6, 9, 15])) * u
+        a = np.asarray(im.resize((w, h), Image.LANCZOS)).astype(float) / 255
+        return tint(a * (.62 + .38 * smooth(.16, .34, worn[:h, :w])), white)
+
+    def glyph(draw):
+        im = Image.new("L", (1024, 1024), 0)
+        draw(ImageDraw.Draw(im))
+        return tint(np.asarray(im.resize((256, 256), Image.LANCZOS)) / 255 * (.62 + .38 * smooth(.15, .35, worn[:256, :256])), white)
+
+    def ring(d, n, r, fill, turn=0.0):
+        d.polygon([(512 + r * np.cos(turn + 2 * np.pi * i / n), 512 + r * np.sin(turn + 2 * np.pi * i / n)) for i in range(n)], fill=fill)
+
+    def freight(d):
+        ring(d, 8, 480, 255, np.pi / 8); ring(d, 8, 420, 0, np.pi / 8)
+        for y in (330, 480, 630): d.polygon([(300, y + 90), (512, y - 50), (724, y + 90), (724, y + 160), (512, y + 20), (300, y + 160)], fill=255 if y == 330 else 150)
+
+    def flame(d):
+        ring(d, 4, 500, 255); ring(d, 4, 430, 0)
+        d.polygon([(512, 230), (640, 420), (680, 580), (610, 720), (512, 770), (414, 720), (344, 580), (430, 520), (440, 400)], fill=255)
+        d.polygon([(520, 520), (580, 640), (512, 710), (446, 640)], fill=0)
+
+    def drop(d):
+        ring(d, 48, 480, 255); ring(d, 48, 415, 0)
+        d.polygon([(512, 220), (660, 500), (664, 600), (610, 700), (512, 740), (414, 700), (360, 600), (364, 500)], fill=255)
+
+    # Rows 0 and 1: a line to a building, 1024 by 256 each.
+    put(label("07", "KESTREL"), 0, 0)
+    put(label("01", "COMMAND"), 4, 0)
+    # The barracks' plates are narrow, so theirs is stacked.
+    im = Image.new("L", (1024, 512), 0)
+    d = ImageDraw.Draw(im)
+    f = font(400, b"Bold")
+    x0, y0, x1, y1 = d.textbbox((0, 0), "02", font=f)
+    d.text((40 - x0, 20 - y0), "02", font=f, fill=255)
+    d.rectangle([40 + x1 - x0 + 50, 20, 40 + x1 - x0 + 76, 20 + y1 - y0], fill=255)
+    for t in range(6): d.rectangle([40 + x1 - x0 + 120, 20 + t * 52, 40 + x1 - x0 + 120 + (260, 90, 180, 260, 60, 140)[t], 20 + t * 52 + 24], fill=235)
+    f = font(172, b"Bold")
+    x = 40
+    for ch in "BARRACKS": d.text((x, 330), ch, font=f, fill=255); x += d.textlength(ch, font=f) + 14
+    a = np.asarray(im.resize((512, 256), Image.LANCZOS)) / 255
+    put(tint(a * (.62 + .38 * smooth(.16, .34, worn[:256, :512])), white), 0, 1)
+    put(label("03", "GENERATOR"), 4, 1)
+    # Row 2: signs without words, and three shorter markings.
+    put(glyph(freight), 0, 2)
+    put(glyph(flame), 1, 2)
+    put(label("04", "GATEHOUSE", 512, 128), 2, 2)
+    put(stencil("K7-219", 512, 128, 118, weight=b"SemiBold"), 2, 2.5)
+    put(glyph(drop), 4, 2)
+    stop = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
+    d = ImageDraw.Draw(stop)
+    d.rounded_rectangle([20, 20, 1004, 1004], 90, fill=red + (255,))
+    ring(d, 8, 400, white + (255,), np.pi / 8); ring(d, 8, 320, red + (255,), np.pi / 8)
+    d.rectangle([330, 462, 694, 562], fill=white + (255,))
+    put(stop.resize((256, 256), Image.LANCZOS), 5, 2)
+    put(stencil("PAD 2", 512, 256, 178, weight=b"SemiBold"), 6, 2)
     # Row 3: figures.
     for i, t in enumerate(("01", "02", "03", "04", "05", "06")): put(stencil(t, 256, 256, 230), i, 3)
     put(stencil("CORE", 512, 256, 235, amber), 6, 3)
@@ -287,9 +362,8 @@ def decals():
     plate = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
     d = ImageDraw.Draw(plate)
     d.rounded_rectangle([14, 14, 242, 242], 18, fill=amber + (255,), outline=black + (255,), width=10)
-    d.polygon([(128, 44), (212, 190), (44, 190)], fill=black + (255,))
-    d.polygon([(134, 82), (104, 142), (126, 142), (116, 180), (152, 124), (130, 124), (144, 82)], fill=amber + (255,))
-    d.text((128, 214), "DANGER", font=font(38), fill=black + (255,), anchor="mm")
+    d.polygon([(128, 38), (226, 208), (30, 208)], fill=black + (255,))
+    d.polygon([(136, 82), (102, 150), (127, 150), (115, 196), (156, 132), (131, 132), (147, 82)], fill=amber + (255,))
     put(plate, 4, 4)
 
     arrow = np.zeros((256, 256))
@@ -314,7 +388,6 @@ def decals():
         dd.rounded_rectangle([6, 6, 250, 122], 10, fill=back + (255,))
         dd.multiline_text((128, 64), text, font=font(44), fill=colour + (255,), anchor="mm", align="center", spacing=2)
         return p
-    put(small("AUTHORISED\nENTRY ONLY", white, red), 0, 5)
     put(small("EAR\nPROTECTION", white, (30, 80, 130)), 0, 5.5)
     put(small("NO STEP", black, amber), 1, 5)
     put(small("HIGH\nVOLTAGE", amber, black), 1, 5.5)
@@ -355,5 +428,6 @@ def decals():
     sheet.save("site_decals.png", optimize=True)
 
 
-surfaces()
+# "decals" alone redraws the lettering, which takes a second; the surfaces take a minute and need the photographs.
+if "decals" not in sys.argv: surfaces()
 decals()

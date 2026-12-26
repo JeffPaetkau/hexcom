@@ -63,6 +63,7 @@ public partial class RaidScene : Node3D
         _pictures = new Pictures(_asked);
         if (_asked.Speed is { } speed) _settings.Speed = speed;
         OpenWindow();
+        GetTree().AutoAcceptQuit = false;
 
         _seed = _again ?? _asked.Seed ?? (int)(Time.GetUnixTimeFromSystem() % 100000);
         _again = null;
@@ -93,17 +94,21 @@ public partial class RaidScene : Node3D
         };
         var briefed = _asked.Scenario is null && !_asked.SkipBriefing && (!_asked.Auto || _asked.Read is not null);
         if (briefed) _hud.OpenBriefing(Brief());
+        if (_asked.QuitTest is { } leave) AddChild(new QuitTest(leave, _hud, () => _intent is { Open: true }, () => _marks is { Working: true }));
 
         // The outpost takes seconds to put together, so that is done out of the tree on another thread while the briefing is read.
         var began = Time.GetTicksMsec();
         if (!_asked.Headless) for (var i = 0; i < 2; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         var plan = _plan;
+        _making++;
         var site = await Task.Run(() => new SiteView(plan));
-        if (!IsInstanceValid(this) || !IsInsideTree())
+        if (_leaving || !IsInstanceValid(this) || !IsInsideTree())
         {
             site.Free();
+            _making--;
             return;
         }
+        _making--;
         _site = site;
         GD.Print($"outpost built in {Time.GetTicksMsec() - began} ms");
         while (_referee.Busy) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -491,7 +496,7 @@ public partial class RaidScene : Node3D
                     survey.Barriers();
                     referee.Look();
                 }
-                return _started || b.Round > 2;
+                return _started || _leaving || b.Round > 2;
             }, 3);
         });
     }
@@ -613,7 +618,29 @@ public partial class RaidScene : Node3D
         GetTree().ReloadCurrentScene();
     }
 
-    private void Quit() => GetTree().Quit();
+    // Counted for the whole game: after "start again" the outpost of the battle before may still be in the making.
+    private static int _making;
+    private bool _leaving;
+
+    /// <summary>
+    /// Leave, once nothing on another thread is making anything of Godot's any more: the outpost behind the briefing, or a reach. The engine
+    /// takes itself apart under them otherwise, and the game ends in a crash.
+    /// </summary>
+    private void Quit() => Leave(0);
+
+    private async void Leave(int code)
+    {
+        if (_leaving) return;
+        _leaving = true;
+        var asked = Time.GetTicksMsec();
+        while ((_making > 0 || _marks is { Working: true }) && Time.GetTicksMsec() - asked < 5000) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        GetTree().Quit(code);
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationWMCloseRequest) Quit();
+    }
 
     private HudPhase PhaseNow()
         => _intent.Offer is not null ? HudPhase.Reaction : _intent.Open ? HudPhase.Orders : _stage.Active is not null ? HudPhase.Busy : HudPhase.Others;
@@ -672,7 +699,7 @@ public partial class RaidScene : Node3D
         _bots = _bot?.Thought ?? 0;
         _lapsBefore = _laps;
         Lap("rest");
-        _pictures.Tick(this, delta, Note(), () => GetTree().Quit());
+        _pictures.Tick(this, delta, Note(), Quit);
     }
 
     /// <summary>When everything that happened has been seen: open the next order, ask the next question, or end it.</summary>
@@ -798,7 +825,7 @@ public partial class RaidScene : Node3D
     private void Fail(string why)
     {
         GD.Print($"FAIL seed {_seed}: {why}");
-        GetTree().Quit(3);
+        Leave(3);
     }
 
     private string Note()
@@ -882,15 +909,30 @@ public partial class RaidScene : Node3D
 
     private readonly System.Collections.Generic.List<string> _opening = new();
 
+    /// <summary>Notes when it is its turn in a frame: one before every other script and one after say what all of them took together.</summary>
+    private sealed partial class Mark : Node
+    {
+        public ulong At { get; private set; }
+        public ulong Before { get; private set; }
+        public override void _Process(double delta) => (Before, At) = (At, Time.GetTicksUsec());
+    }
+
+    private Mark? _first, _last;
+
     private void Measure(double delta)
     {
         if (!_asked.Measure) return;
+        if (_first is null)
+        {
+            AddChild(_first = new Mark { ProcessPriority = int.MinValue + 1 });
+            AddChild(_last = new Mark { ProcessPriority = int.MaxValue });
+        }
         if (_started && _opening.Count < 300) _opening.Add($"{delta * 1000:0}{(delta > 0.022 && _bots < 5 ? $" ({_lapsBefore.Trim()})" : "")}");
         _frames++;
         if (_bots < 20) _worst = Math.Max(_worst, delta);
         var paused = GC.GetTotalPauseDuration().TotalMilliseconds;
         if (delta > 0.045)
-            _measures.Add($"hitch {delta * 1000:0} ms after {_playback.LastPlayed}; {Note()}; the frame before: raid {_spent - _bots:0} ms ({_lapsBefore.Trim()}), bot {_bots:0} ms; collector {paused - _paused:0} ms, collections {GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)}, heap {GC.GetTotalMemory(false) / 1048576} MB, pipelines {Performance.GetMonitor(Performance.Monitor.PipelineCompilationsDraw)}");
+            _measures.Add($"hitch {delta * 1000:0} ms {(_started ? $"after {_playback.LastPlayed}" : "behind the briefing")}; {Note()}; the frame before: all scripts {(_last is { } last ? (last.At - (double)_first!.Before) / 1000 : 0):0} ms, raid {_spent - _bots:0} ms ({_lapsBefore.Trim()}), bot {_bots:0} ms; collector {paused - _paused:0} ms, collections {GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)}, heap {GC.GetTotalMemory(false) / 1048576} MB, pipelines {Performance.GetMonitor(Performance.Monitor.PipelineCompilationsDraw)}");
         _paused = paused;
         if ((_measured += delta) < 2) return;
         var viewport = GetViewport().GetViewportRid();

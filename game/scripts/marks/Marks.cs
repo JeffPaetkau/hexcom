@@ -39,6 +39,12 @@ public partial class Marks : Node3D
     private float _reveal = 1f;
     private Task<ReachField?>? _building;
 
+    // Those overtaken by a newer one as well: they are still at work.
+    private readonly List<Task> _running = new();
+
+    /// <summary>A reach is being worked out on another thread. It makes pictures there, so the game must not close down meanwhile.</summary>
+    public bool Working => _running.Exists(t => !t.IsCompleted);
+
     // For pictures: --reach a, b or c after the -- wins over whatever the settings say.
     private static readonly ReachStyle? Asked = Array.IndexOf(OS.GetCmdlineUserArgs(), "--reach") is var at and >= 0 && at + 1 < OS.GetCmdlineUserArgs().Length
         ? OS.GetCmdlineUserArgs()[at + 1].ToLowerInvariant() switch { "a" => ReachStyle.Edge, "b" => ReachStyle.Contours, "c" => ReachStyle.Pool, _ => null }
@@ -73,6 +79,8 @@ public partial class Marks : Node3D
     {
         // Some tens of milliseconds of arithmetic, so it is done aside and put up a frame or two later.
         _building = Task.Run(() => ReachField.Build(cells, barriers, from));
+        _running.RemoveAll(t => t.IsCompleted);
+        _running.Add(_building);
         if (Immediate) { _building.Wait(); PutUpReach(); }
     }
 
