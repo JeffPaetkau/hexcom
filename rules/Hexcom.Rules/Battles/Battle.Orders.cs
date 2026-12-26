@@ -267,7 +267,7 @@ public sealed partial class Battle
                     dazzled = true;
                 }
 
-                var (facing, may) = AttentionOf(contact, hex);
+                var (facing, may) = AttentionOf(contact, hex, awake);
                 sure = Adds(sure, may);
                 asFacing = Adds(asFacing, facing);
                 if (sure >= n.Alerted) sureAt ??= i;
@@ -289,11 +289,11 @@ public sealed partial class Battle
     /// How well a known opponent would be looking at a place: as he faced when last seen, and as he may be facing by now. A man nobody has had
     /// in view for a round may have turned any way, so he is given an even chance at the least.
     /// </summary>
-    private (double Facing, double May) AttentionOf(Contact contact, Hex place)
+    private (double Facing, double May) AttentionOf(Contact contact, Hex place, Alertness awake)
     {
         const double evens = 0.5;
         if (contact.Heading is not { } heading || Bearing.Of(contact.Place, place) is not { } toward) return (evens, evens);
-        var facing = Rules.Noticing.Attention(Bearing.Apart(heading, toward));
+        var facing = Rules.Noticing.Attention(Bearing.Apart(heading, toward), Metres(contact.Place, place), awake);
         return (facing, contact is { InView: false, RoundsOld: >= 1 } ? Math.Max(facing, evens) : facing);
     }
 
@@ -340,11 +340,11 @@ public sealed partial class Battle
         var witnesses = new List<Witness>();
         foreach (var contact in Contacts(s.Side).Concat(Remembered(s.Side)))
         {
-            var (before, _) = Guess(contact, s);
+            var (before, awake) = Guess(contact, s);
             var metres = Metres(contact.Place, s.Hex);
             var hears = metres < s.Weapon.Loudness;
             var after = hears ? Math.Max(before, Rules.Noise.OfShot(metres).Certainty) : before;
-            var (facing, attention) = AttentionOf(contact, s.Hex);
+            var (facing, attention) = AttentionOf(contact, s.Hex, awake);
             var sees = attention > n.RearShare && FieldOf(s.Side).Exposure(contact.Place, contact.Stance, s.Hex, s.Stance) >= n.LeastExposure;
             if (sees) after += 100 * s.Weapon.Flash * attention;
             if (contact.Subject == target.Id) after = Math.Max(after, n.Alerted);

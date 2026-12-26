@@ -164,6 +164,30 @@ public partial class Soldier : Node3D
         if (_drivenMoving) _target = null;
     }
 
+    /// <summary>
+    /// The same for getting over something low: how far across he is this frame, 0 to 1. He is where the vault has him until it is done, whatever
+    /// <see cref="Move"/> says meanwhile.
+    /// </summary>
+    /// <param name="middle">How far along the way the middle of the thing is, 0 to 1.</param>
+    public void MoveOver(Vector3 to, float height, float middle, float share) => Carry(share, () => new VaultMotion(to, height, middle));
+
+    /// <summary>The same for a ladder.</summary>
+    public void MoveUp(Vector3 to, float share) => Carry(share, () => new ClimbMotion(to, null));
+
+    private void Carry(float share, Func<Motion> make)
+    {
+        if (Dead) return;
+        if (_motion is not { Share: not null } motion)
+        {
+            Cancel();
+            _target = null;
+            _gait.Stop();
+            _motion = motion = make();
+            motion.Begin(this);
+        }
+        motion.Share = share;
+    }
+
     /// <summary>Gives the walking back to <see cref="Walk"/> after <see cref="Move"/>.</summary>
     public void Release() => _driven = false;
 
@@ -416,6 +440,7 @@ public partial class Soldier : Node3D
 
     private void Drive(Vector3 at, float dt)
     {
+        if (_motion is { Share: not null }) return;
         Vector3 step = at - GlobalPosition;
         float covered = new Vector2(step.X, step.Z).Length();
         if (_drivenMoving && covered > 1e-4f)
@@ -469,7 +494,7 @@ public partial class Soldier : Node3D
         }
 
         Motion? finished = null;
-        if (_motion is { } m && m.Step(this, dt)) finished = m;
+        if (_motion is { } m && m.Step(this, m.Share is { } share ? Mathf.Max(0, share * m.Whole - m.Time) : dt)) finished = m;
 
         // Turning: quick to start and gentle to stop; the boots follow by stepping.
         float off = Mathf.AngleDifference(Yaw, WantsYaw), quick = _gait.Active ? 9f : 6.5f;

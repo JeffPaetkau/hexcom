@@ -76,6 +76,8 @@ alert, and bored guards do not.
 - A relaxed man gets no further than "searching" about somebody new within one turn, unless he is shot at, told, or bumped into. From
   a lit room into the dark, beyond 8 m, he notices half as well [ours].
 - A soldier who is alert, faces the place and has a clear line within 40 m makes out at once whoever a mate has in view [ours].
+- Within 4 m, somebody alert knows of a man all round him, without turning. Somebody relaxed does not, and can be crept up on [ours, after
+  Jeff found a man right beside him unseen].
 - A known man on a fixed post stays as a faint mark, and in the forecasts, until somebody has seen the place empty [ours].
 - A burst, a body or a broken pane tells where *it* is, never where the one who caused it stands.
 

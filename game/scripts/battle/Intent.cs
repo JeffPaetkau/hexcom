@@ -471,7 +471,7 @@ public sealed partial class Intent : Node
         => me.Weapon.Magazine > 0 && me.Loaded == 0 ? "The magazine is empty" : null;
 
     /// <summary>What cutting the power is good for, and what it brings.</summary>
-    public const string Dark = "Kills the siren, the lamps and the energy fence";
+    public const string Dark = "Kills the alarm, the lamps and the energy fence";
     public static string ComeToLook(int rounds) => $"They come to look in {rounds} rounds";
 
     /// <summary>The thing within reach, if there is one: the way out, the core, a panel, a door.</summary>
@@ -490,7 +490,7 @@ public sealed partial class Intent : Node
             return new ActionView
             {
                 Id = "use", Kind = core ? ActionKind.TakeCore : ActionKind.Use, Name = core ? "Take the core" : power ? "Cut the power" : "Cut the alarm", Cost = use.Cost,
-                Detail = core ? "What we came for." : power ? $"{Dark}{(use.Warning is null ? "" : $". {ComeToLook(_survey.ReliefAfterPower)}")}." : "Silence the siren. The relief may already be on its way.",
+                Detail = core ? "What we came for." : power ? $"{Dark}{(use.Warning is null ? "" : $". {ComeToLook(_survey.ReliefAfterPower)}")}." : "Shut the alarm off. The relief may already be on its way.",
             };
         }
 

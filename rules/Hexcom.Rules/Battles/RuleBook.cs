@@ -103,7 +103,10 @@ public sealed record NoticeRules
     public double SideShare { get; init; } = 0.45;
     public double RearShare { get; init; } = 0.02;
 
-    /// <summary>Behind him, further off than this he notices nothing at all.</summary>
+    /// <summary>
+    /// Behind him, further off than this he notices nothing at all. Nearer, somebody alert knows of a man all round him as well as from the corner of
+    /// his eye: he hears him move and looks over his shoulder. Somebody at his ease does not, so that he can still be crept up on.
+    /// </summary>
     public double RearMetres { get; init; } = 4;
 
     public double Relaxed { get; init; } = 1;
@@ -199,6 +202,15 @@ public sealed record NoticeRules
         (Stance.Standing, false) => StillUpright,
         _ => StillCrouched,
     };
+
+    /// <summary>How well he attends to a place so far off, that far round from where he faces.</summary>
+    public double Attention(double offFacing, double metres, Alertness awake)
+    {
+        var share = Attention(offFacing);
+        if (share > RearShare) return share;
+        if (metres > RearMetres) return 0;
+        return awake >= Alertness.Alert ? SideShare : share;
+    }
 
     public double Attention(double offFacing)
         => offFacing <= FrontArc / 2 + 0.01 ? 1 : offFacing <= SideArc / 2 + 0.01 ? SideShare : RearShare;

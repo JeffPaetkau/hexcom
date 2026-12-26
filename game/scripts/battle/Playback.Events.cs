@@ -95,6 +95,9 @@ public sealed partial class Playback
         return mission.Exits.Select(x => new Vector3((float)x.At.X, from.Y, (float)x.At.Z)).OrderBy(from.DistanceTo).FirstOrDefault(from);
     }
 
+    /// <summary>How long the siren is heard at full strength, and how long it takes to die away: real seconds, whatever the speed of play.</summary>
+    private const float SirenSeconds = 3.5f, SirenFades = 3.5f;
+
     // ---- one by one ----
 
     private void Play(BattleEvent e)
@@ -220,6 +223,8 @@ public sealed partial class Playback
             case AlarmRaised a:
                 _site.SetAlarm(true);
                 Ear?.Start("siren", Loop.AlarmSiren);
+                // It has said what it has to say. The red lamps and the line at the top go on saying it, without the noise.
+                GetTree().CreateTimer(SirenSeconds).Timeout += () => Ear?.Stop("siren", SirenFades);
                 if (_site.Site.Places.FirstOrDefault(p => p.Id == a.PanelId) is { } panel)
                     Ear?.PlayAt(Cue.AlarmPanel, new Vector3((float)panel.At.X, _site.GroundAt((float)panel.At.X, (float)panel.At.Z) + 1.2f, (float)panel.At.Z));
                 _hud.Announce(new Banner("ALARM RAISED", $"Relief team in round {a.ReliefRound}{By(a.From)}", BannerKind.Grave));
@@ -303,15 +308,12 @@ public sealed partial class Playback
         actor.Aiming = false;
         actor.Held = !ours;
         if (!ours) Reveal(to);
-        if (s.Kind is StepKind.Vault or StepKind.Ladder)
-            actor.Figure.Do(s.Kind == StepKind.Vault ? Deed.Vault : Deed.Climb, s.Ticks / 10f);
-
-        // On a vault the feet go over the thing, not through it.
-        var lift = s.Kind == StepKind.Vault ? 0.75f : 0f;
+        var crossing = s.Kind switch { StepKind.Vault => Over(from, to), StepKind.Ladder => new Crossing(from, to, null), _ => null };
         var pace = metres / Math.Max(1, s.Ticks) * (float)TicksPerSecond;
         Along(s.At, s.Ticks, share =>
         {
-            actor.Feet = from.Lerp(to, share) + Vector3.Up * (lift * Mathf.Sin(share * Mathf.Pi));
+            actor.Feet = from.Lerp(to, share);
+            if (crossing is not null) actor.Figure.Cross(crossing, share);
             actor.Pace = pace * Rate;
             actor.MovedOn = Engine.GetProcessFrames();
             if (ours && _stage.Active == s.Soldier) _marks.ShowActive(actor.Feet);
@@ -329,6 +331,30 @@ public sealed partial class Playback
             Surface.Concrete => Cue.StepConcrete, Surface.Metal => Cue.StepMetal, _ => Cue.StepDirt,
         };
         Ear?.PlayAt(cue, to, ours ? -8f : -5f);
+    }
+
+    /// <summary>What he vaults between two places: the tallest thing in the way, how high it stands above his feet and where the middle of it is.</summary>
+    private Crossing Over(Vector3 from, Vector3 to)
+    {
+        const int Parts = 24;
+        float top = 0f, first = 1f, last = 0f;
+        for (var i = 0; i <= Parts; i++)
+        {
+            var share = i / (float)Parts;
+            var at = from.Lerp(to, share);
+            var p = new Rules.Sites.Point(at.X, at.Z);
+            var here = 0f;
+            foreach (var w in _site.Site.Walls)
+                if (w.Foot < 0.5 && Plan.DistanceTo(w.A, w.B, p) <= w.Thickness / 2) here = Mathf.Max(here, _site.GroundAt(at.X, at.Z) + (float)w.Top - at.Y);
+            foreach (var o in _site.Site.Props)
+                if (Plan.ToLocal(o.Centre, o.TurnDegrees, p) is var (along, across) && Math.Abs(along) <= o.Width / 2 && Math.Abs(across) <= o.Depth / 2)
+                    here = Mathf.Max(here, _site.GroundAt((float)o.Centre.X, (float)o.Centre.Z) + (float)o.Height - at.Y);
+            if (here <= 0f) continue;
+            top = Mathf.Max(top, here);
+            (first, last) = (Mathf.Min(first, share), Mathf.Max(last, share));
+        }
+        // Onto or off a kerb there is nothing between the two: he only climbs it.
+        return top <= 0f ? new Crossing(from, to, 0.5f) : new Crossing(from, to, Mathf.Clamp(top, 0.4f, 1.5f), (first + last) / 2f);
     }
 
     private Surface Under(Vector3 at)

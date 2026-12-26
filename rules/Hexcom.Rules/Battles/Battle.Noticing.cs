@@ -66,15 +66,10 @@ public sealed partial class Battle
 
     private double Metres(Hex a, Hex b) => Field.Stand(a).DistanceTo(Field.Stand(b));
 
-    private double Attention(Soldier observer, Hex place) => Attention(observer.Hex, observer.Facing, place);
+    private double Attention(Soldier observer, Hex place) => Attention(observer.Hex, observer.Facing, place, observer.Alertness);
 
-    private double Attention(Hex from, double facing, Hex place)
-    {
-        var bearing = Bearing.Of(from, place);
-        if (bearing is null) return 1;
-        var attention = Rules.Noticing.Attention(Bearing.Apart(facing, bearing.Value));
-        return attention > Rules.Noticing.RearShare || Metres(from, place) <= Rules.Noticing.RearMetres ? attention : 0;
-    }
+    private double Attention(Hex from, double facing, Hex place, Alertness awake)
+        => Bearing.Of(from, place) is { } bearing ? Rules.Noticing.Attention(Bearing.Apart(facing, bearing), Metres(from, place), awake) : 1;
 
     // ---- looking ----
 
