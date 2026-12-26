@@ -469,6 +469,6 @@ public sealed partial class HostileMind : IMind
         if (best.Hex == default || best.Price > here * 2 + 4) return Screen.Between(view, _lay, me, eyes) is { } smoke ? Again(head, smoke, Activity.TakingCover, "nothing to get behind, throwing smoke") : null;
         head.Moves++;
         var run = new MoveOrder(best.Hex);
-        return Can(view, run) ? Again(head, run, Activity.TakingCover, "off the truck and behind something") : null;
+        return Can(view, run) ? Again(head, run, Activity.TakingCover, "off the transport and behind something") : null;
     }
 }
