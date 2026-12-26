@@ -292,7 +292,7 @@ def their_helmet(kind):
         if kind == "watch":
             d = join(d, box(q - V(0, .004, -.158), (.096, .044, .040), .014), .010)
             for a, b, c in LENS: d = join(d, cyl(q - V(a, b, -.205), c, .036 if c > .03 else .020, .005), .004)
-            d = join(d, cyl(np.stack([z - .015, y - .012, q[:, 0] - .140], 1), .066, .010), .003); d = join(d, cap(p, HEAD + V(-.128, -.01, .03), HEAD + V(-.132, .27, .06), .0045), .002)
+            d = join(d, cyl(np.stack([z - .015, y - .012, q[:, 0] - .140], 1), .066, .010), .003); d = join(d, cap(p, HEAD + V(-.128, -.01, .03), HEAD + V(-.132, .27, .06), .0070), .002)
         else:
             cutter = np.maximum(slot(x, y), z + .035); d = cut(d, np.maximum(cutter, -(d + .010)), .003)
         if kind == "patrol":
@@ -310,7 +310,8 @@ def their_helmet(kind):
         if kind == "watch":
             m = 0
             for a, b, c in LENS: r = np.hypot(q[:, 0] - a, y - b); m = np.maximum(m, (within(r, c * .48, c * .74) + (r < c * .20)) * (z < (-.236 if c > .03 else -.220)))
-            return m * 1.
+            lid = (np.abs(q[:, 0]) < .074) * within(z, -.196, -.140) * (y > .030) * (n[:, 1] > .5) * (np.hypot(q[:, 0], (z + .19) * .4) > .030)
+            return np.maximum(np.maximum(m, lid), (q[:, 0] < -.120) * (y > .150)) * 1.
         inside = (z < -.037) * (x < .115 * k) * (sup(q, rad, 2.35) < -.0045)
         return (slot(x, y) < (-.0105 if kind != "patrol" else -.0060)) * inside * 1.
 
@@ -322,7 +323,7 @@ def their_helmet(kind):
     def accent(p, n):
         q = p - HEAD; x = np.abs(q[:, 0]); y, z = q[:, 1], q[:, 2]
         if kind == "patrol": return within(x, .036, .078) * step(y - .042)
-        if kind == "watch": return np.maximum(within(z, -.030, .050) * step(y - .042), (q[:, 0] > .146) * (np.hypot(z - .015, y - .012) > .040))
+        if kind == "watch": return np.maximum(within(z, -.236, -.122) * step(y - .006), np.maximum(within(z, -.010, .050) * step(y - .042), q[:, 0] > .1405)) * 1.
         if heavy: return within(z, -.022, .046) * step(y - .042)
         return within(x, -.01, .040) * step(y - .042)
     return Piece(f, HEAD - V(.17, .20, .26 if kind == "watch" else .22), HEAD + V(.17, .28 if kind == "watch" else .20, .22), coat(IRON, rough=.52, metal=.18, light=light, dark=dark, accent=accent, wear=(.29, .285, .28)), {"Head": 1}, 1700, .0035)
@@ -350,22 +351,42 @@ def officer_head():
     return Piece(f, HEAD - V(.23, .20, .26), HEAD + V(.23, .19, .25), coat(IRON, rough=.34, metal=.12, light=light, accent=accent, wear=(.27, .265, .26), wearing=.5, dirt=.4), {"Head": 1}, 1700, .0035)
 
 
-GINGER = V(.30, .125, .045)
-
-
-def crop():
-    """The man roused from his bunk: cropped ginger hair and a full beard."""
+def crop(rgb, hair=True, beard=True, tris=1100):
+    """A man roused from his bunk: cropped hair, a full beard, or one of the two."""
     def f(p):
         q = p - V(0, 1.803, -.052); x, y, z = q.T; d = ell(q, (.0935, .1045, .1270)) + .0018 * noise(p, .010)
         line = np.where(z < -.03, .060 - .12 * (np.abs(x) / .08) ** 2, np.where(z < .03, .050 - (z + .03) * 1.6, -.044 - (z - .03) * .4)); top = meet(d, line - y, .004)
+        if not beard: return top
         q = p - HEAD; x, y, z = q.T; ax = np.abs(x)
         b = ell(q - V(0, -.100, -.056), (.080, .068, .1180)); b = join(b, ell(q - V(0, -.148, -.098), (.040, .036, .056)), .03) + .0025 * noise(p * V(1, .4, 1), .010)
         b = cut(b, ell(q - V(0, -.026, -.180), (.064, .062, .085)), .006); b = cut(b, ell(q - V(0, -.098, -.195), (.026, .009, .040)), .004); b = meet(b, y + .034 - .9 * np.maximum(ax - .055, 0), .005); b = meet(b, z - .005, .005)
-        return np.minimum(top, b)
+        return np.minimum(top, b) if hair else b
 
     def paint(p, n, f):
-        g = noise(p * V(1, .3, 1), .005); c = np.tile(GINGER, (len(p), 1)) * (1 + .38 * g[:, None]); o = np.zeros(len(p)); return dict(rgb=np.clip(c, 0, 1), rough=np.full(len(p), .7), metal=o, accent=o, light=o)
-    return Piece(f, (-.13, 1.58, -.24), (.13, 1.93, .11), paint, {"Head": 1}, 1100, .0035)
+        g = noise(p * V(1, .3, 1), .005); c = np.tile(V(*rgb), (len(p), 1)) * (1 + .38 * g[:, None]); o = np.zeros(len(p)); return dict(rgb=np.clip(c, 0, 1), rough=np.full(len(p), .7), metal=o, accent=o, light=o)
+    return Piece(f, (-.13, 1.58, -.24), (.13, 1.93, .11), paint, {"Head": 1}, tris, .0035)
+
+
+def wrap():
+    """A slim visor round both eyes, lit from end to end."""
+    def f(p):
+        q = p - HEAD; x, y, z = q.T; v = meet(skin(sup(q - V(0, -.016, -.014), (.106, .150, .156), 2.4), .012), np.abs(y + .014 + .06 * z) - .021, .005); v = meet(v, z - .010, .004)
+        d = join(v, cyl(np.stack([z - .012, y + .022, np.abs(x) - .100], 1), .032, .015), .005); return join(d, meet(skin(ell(q - V(0, .004, .010), (.099, .118, .136)), .010), np.maximum(np.abs(y + .010) - .010, -z), .003), .003)
+
+    def light(p, n):
+        q = p - HEAD; return (np.abs(q[:, 1] + .014 + .06 * q[:, 2]) < .0065) * (q[:, 2] < -.030) * 1.
+    return Piece(f, HEAD - V(.16, .12, .21), HEAD + V(.16, .15, .16), coat(DARK, light=light, rough=.3, wear=(.25, .25, .26)), {"Head": 1}, 650, .0035)
+
+
+def cap_soft():
+    """A moulded work cap, grey with a red stripe, for all red from above is the officer; with a line of light under the bill's edge."""
+    def f(p):
+        q = p - HEAD; x, y, z = q.T; d = sup(q - V(0, .020, .002), (.105, .098, .138), 2.5); d = meet(d, .030 - y - .10 * np.maximum(z, 0), .004); d = d + .003 * groove(y - .052, .004) + .003 * groove(np.abs(x) - .050, .003) * (y > .055)
+        bill = np.abs(y - .030 - .34 * (z + .120) + 1.2 * x ** 2) - .0055; bill = meet(bill, (np.hypot(x / .088, (z + .115) / .100) - 1) * .09, .004); return join(d, np.maximum(bill, z + .090), .005)
+
+    def light(p, n):
+        q = p - HEAD; return (np.hypot(q[:, 0] / .088, (q[:, 2] + .115) / .100) > .955) * (q[:, 2] < -.150) * (q[:, 1] < .040) * 1.
+    return Piece(f, HEAD - V(.15, .06, .25), HEAD + V(.15, .15, .17), coat((.30, .29, .28), rough=.7, light=light, accent=lambda p, n: (np.abs(p[:, 0]) < .026) * step(p[:, 1] - HEAD[1] - .034) * 1., wear=(.40, .39, .38), wearing=.5), {"Head": 1}, 750, .0035)
 
 
 def monocle():
@@ -539,7 +560,8 @@ def enemy():
         out["knee" + k] = knee(s, False)
         out["board" + k] = board(s)
     for k in ("guard", "patrol", "watch", "heavy"): out["helmet_" + k] = their_helmet(k)
-    out["helmet_officer"] = officer_head(); out["crop"] = crop(); out["monocle"] = monocle(); out["harness"] = harness(); out["skirt"] = coat_skirt(); out["collar"] = collar()
+    out["helmet_officer"] = officer_head(); out["crop"] = crop((.30, .125, .045)); out["crop_grey"] = crop((.36, .35, .34), beard=False, tris=650); out["beard_dark"] = crop((.022, .017, .014), hair=False, tris=600)
+    out["wrap"] = wrap(); out["cap_soft"] = cap_soft(); out["patrolcap"] = pauldron(-1, (.196, .190, .126), .028, .000, lines((-.4, .4)), dark_paint, 950, tiers=2, lamp=True); out["monocle"] = monocle(); out["harness"] = harness(); out["skirt"] = coat_skirt(); out["collar"] = collar()
     out["cuirass"] = their_cuirass(False); out["bigcuirass"] = their_cuirass(True)
     out["gorget"] = gorget(False); out["biggorget"] = gorget(True); out["belly"] = belly(); out["tassets"] = tassets()
     for k in ("guard", "trooper", "heavy"): out["pack_" + k] = their_pack(k)
@@ -557,8 +579,10 @@ WEARS = {
     "enemy": {
         "guard": LIMBS + ["helmet_guard", "cuirass", "gorget", "capR", "capL", "pack_guard"],
         "watchman": LIMBS + ["helmet_watch", "cuirass", "gorget", "capR", "capL", "pack_guard"],
-        "patrolman": LIMBS + ["helmet_patrol", "cuirass", "gorget", "capR", "bigcapL", "pack_trooper"],
-        "trooper": ["crop", "monocle", "harness"],                                # roused from his bunk
+        "patrolman": LIMBS + ["helmet_patrol", "cuirass", "gorget", "capR", "patrolcap", "pack_trooper"],
+        "trooper": ["crop", "monocle", "harness"],                                # roused from his bunk, and two more who share it
+        "trooper_b": ["crop_grey", "wrap", "harness"],
+        "trooper_c": ["cap_soft", "beard_dark", "harness"],
         "officer": ["helmet_officer", "cuirass", "collar", "boardR", "boardL", "forearmR", "forearmL", "shinR", "shinL", "belly", "skirt"],
         "relief": LIMBS + ["helmet_guard", "cuirass", "gorget", "bigcapR", "bigcapL", "pack_trooper"],
         "heavy": LIMBS + ["helmet_heavy", "bigcuirass", "biggorget", "bigcapR", "bigcapL", "pack_heavy"],
