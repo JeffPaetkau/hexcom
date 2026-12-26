@@ -339,7 +339,7 @@ public sealed class HudFeed
         if (_intent.Direct is { } direct)
         {
             var does = _survey.Plan(direct.Order);
-            return new HexView { At = At(hex), Cost = does.Cost, Does = direct.Name, Note = does.Warning, Risks = (InSights(does) is { } danger ? new[] { danger } : Array.Empty<string>()).Concat(AtTheDoor(does)).ToList() };
+            return new HexView { At = At(hex), Cost = does.Cost, Does = direct.Name, Thing = CornersOf(direct.Order), Note = does.Warning, Risks = (InSights(does) is { } danger ? new[] { danger } : Array.Empty<string>()).Concat(AtTheDoor(does)).ToList() };
         }
         var report = _survey.Report(hex, me.Stance);
         var lines = report.Lines;
@@ -356,6 +356,7 @@ public sealed class HudFeed
             KnownEnemies = lines.Count, CoveredFrom = covered,
             Cover = lines.Count == 0 || worst >= 0.85 ? CoverGrade.None : worst >= 0.35 ? CoverGrade.Low : CoverGrade.High,
             SeenBy = watchers.Count, Watchers = watchers.Select(Id).ToList(), Risks = here || move is not { Allowed: true } ? Array.Empty<string>() : Risks(me, move, watchers), Perhaps = here || move is not { Allowed: true } ? Array.Empty<PerhapsSeen>() : Perhaps(move, watchers),
+            Thing = here || move is not { Allowed: true, Door: { } through } ? Array.Empty<Vector3>() : CornersOf(new DoorOrder(through.DoorId)),
             Shot = here || move is not { Allowed: true, Move: { } } ? null : From(move.Move.Shots),
             Note = here ? null : move?.Refusal ?? move?.Warning ?? (move is null ? "Too far this turn" : null),
         };
@@ -391,6 +392,31 @@ public sealed class HudFeed
         // On a move this stands beside "in sight of": that is who looks that way, this is who knows of him already and could hit him.
         if (move) return $"{who} {(seen ? "can" : "might")} hit him {(first.Chance >= 0.05 ? "there" : "on the way")}, {odds}";
         return $"{who} {(those.Count > 1 ? seen ? "have" : "may have" : seen ? "has" : "may have")} him in {(those.Count > 1 ? "their" : "his")} sights, {odds}";
+    }
+
+    /// <summary>The box round the thing an order is about, for its outline.</summary>
+    private Vector3[] CornersOf(Order order)
+    {
+        var site = _field.Site;
+        if (order is DoorOrder { DoorId: var id } && site.Doors.FirstOrDefault(d => d.Id == id) is { } door)
+        {
+            Vector2 a = door.A.ToVector(), b = door.B.ToVector();
+            return Box((a + b) / 2f, (b - a).Normalized(), a.DistanceTo(b) / 2f + 0.05f, 0.1f, 0f, (float)door.Height + 0.05f);
+        }
+        if (order is not UseOrder { PlaceId: { } spot } || site.Places.FirstOrDefault(p => p.Id == spot) is not { } place) return Array.Empty<Vector3>();
+        var at = place.At.ToVector();
+        var look = place.Kind switch { Rules.Sites.PlaceKind.Objective => "core", Rules.Sites.PlaceKind.Power => "switchgear", _ => null };
+        if (look is not null && site.Props.Where(p => p.Look == look).MinBy(p => p.Centre.ToVector().DistanceTo(at)) is { } prop)
+            return Box(prop.Centre.ToVector(), Vector2.Right.Rotated(Mathf.DegToRad((float)prop.TurnDegrees)), (float)prop.Width / 2f + 0.05f, (float)prop.Depth / 2f + 0.05f, 0f, (float)prop.Height + 0.05f);
+        return Box(at + Vector2.Up.Rotated(Mathf.DegToRad((float)place.FacingDegrees)) * 0.6f, Vector2.Right, 0.3f, 0.3f, 0.95f, 1.8f);
+    }
+
+    private Vector3[] Box(Vector2 middle, Vector2 along, float half, float deep, float low, float high)
+    {
+        var ground = At(Hex.At(middle.X, middle.Y)).Y;
+        var across = new Vector2(-along.Y, along.X);
+        return (from l in new[] { -half, half } from d in new[] { -deep, deep } from h in new[] { low, high }
+            let p = middle + along * l + across * d select new Vector3(p.X, ground + h, p.Y)).ToArray();
     }
 
     /// <summary>Who does not know of him yet, but would notice him on the way and is awake enough to fire. Never that he is on overwatch: nobody can know that.</summary>

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using static Hexcom.Game.Interface.HudStyle;
 
@@ -112,6 +113,12 @@ public partial class TurnStrip : HudPart
             var plate = new Rect2(at.Position + new Vector2(0, acting ? 3 : 2), new Vector2(HudStyle.Width(words, Heavy, size) + 8, size + 2));
             this.Fill(Cut(plate, 0, 0, 5, 0), new Color(Dark, 0.82f));
             this.Words(plate.Position + new Vector2(4, 0), words, Heavy, size, Ink);
+        }
+
+        if (State.Squad.Any(t => t.Id == slot.Id && t.CarryingCore))
+        {
+            this.Outline(Cut(at, 0, acting ? 10 : 8, 0, acting ? 10 : 8), Gold, 2f);
+            this.CorePlate(new Rect2(at.GetCenter().X - CorePlateWide / 2f - 1, at.Position.Y - 7, CorePlateWide, 15));
         }
 
         if (slot.Mind is { } mind) Spot(at, HudIcons.Of(mind), Of(mind));

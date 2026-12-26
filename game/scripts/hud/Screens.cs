@@ -470,9 +470,9 @@ public partial class BriefingScreen : HudScreen
                 case PlanMarkKind.Start when start is not null: break;
                 case PlanMarkKind.Objective:
                     this.Fill(Hexagon(at, 14), new Color(Dark, 0.9f));
-                    this.Outline(Hexagon(at, 14), Amber, 1.6f);
-                    this.Icon("core", at, 17, Amber);
-                    if (mark.Label != "") Name(new Rect2(at - new Vector2(14, 14), new Vector2(28, 28)), mark.Label, Strong, 17, Amber, true);
+                    this.Outline(Hexagon(at, 14), Gold, 1.6f);
+                    this.Icon("core", at, 17, Gold);
+                    if (mark.Label != "") Name(new Rect2(at - new Vector2(14, 14), new Vector2(28, 28)), mark.Label, Strong, 17, Gold, true);
                     break;
                 case PlanMarkKind.Enemy:
                     this.Icon("hostile", at, 13, Red);
@@ -775,7 +775,13 @@ public partial class PauseScreen : HudScreen
         ("Orders", new[]
         {
             ("Click", "Go there, or take the shot"),
-            ("1 – 9", "Pick an action"),
+            ("1  2  3", "The weapon’s ways to fire"),
+            ("4  5", "Overwatch, ambush"),
+            ("6  7", "Grenade, smoke"),
+            ("8", "Reload or cool"),
+            ("9", "Stand or crouch"),
+            ("0", "Call it in"),
+            ("X", "Door, core, switch, way out"),
             ("SPACE", "Do it"),
             ("ESC / Right-click", "Back out"),
             ("TAB", "Next target"),
@@ -797,9 +803,9 @@ public partial class PauseScreen : HudScreen
             ("CTRL", "Hold to show everything known"),
             ("L", "What happened"),
         }),
-        ("Straight to an action", new[]
+        ("The same by letter", new[]
         {
-            ("G", "Grenade"), ("T", "Smoke"), ("R", "Reload or cool"), ("C", "Crouch or stand"), ("V", "Overwatch"), ("B", "Ambush"), ("X", "Use, open, take"),
+            ("V", "Overwatch"), ("B", "Ambush"), ("G", "Grenade"), ("T", "Smoke"), ("R", "Reload or cool"), ("C", "Stand or crouch"),
         }),
     };
 

@@ -363,7 +363,7 @@ public sealed partial class Intent : Node
 
     private void Relist()
     {
-        Actions = Me is { } me && Open ? List(me).Take(10).ToList() : Array.Empty<ActionView>();
+        Actions = Me is { } me && Open ? List(me).ToList() : Array.Empty<ActionView>();
         Version++;
     }
 
@@ -445,8 +445,7 @@ public sealed partial class Intent : Node
         };
 
         var call = _survey.Plan(new CallOrder());
-        if (call.Allowed)
-            yield return new ActionView { Id = "call", Kind = ActionKind.CallIn, Name = "Radio", Cost = call.Cost, Detail = "Tell the others where everybody he knows of is." };
+        yield return new ActionView { Id = "call", Kind = ActionKind.CallIn, Name = "Radio", Cost = call.Cost, Refusal = call.Refusal, Detail = "Tell the others where everybody he knows of is." };
     }
 
     /// <summary>What an action on the bar would do as things stand, or null where that depends on what is pointed at next.</summary>

@@ -63,7 +63,9 @@ public sealed partial class HandTest : Node
                 // Begun before the battle for that choice is ready: it has to wait for it, and be the right one.
                 await Press(Key.Space);
                 Check("space begins", !_hud.PageOpen);
+                var asked = Time.GetTicksMsec();
                 await Ours();
+                GD.Print($"hand: the first order can be given {(Time.GetTicksMsec() - asked) / 1000.0:0.0} s after that");
                 Check("and it is the time the battle keeps to", _situation().Contains($" {Papers.Rounds(_referee.Battle.Rules.Mission.ReliefAfter)} later"), _situation());
                 var way = _hud.Way;
                 var starts = _referee.Battle.Site.Places.Where(p => p.Kind == PlaceKind.Start && p.Group == way).Select(p => p.At.ToVector()).ToList();
@@ -113,6 +115,8 @@ public sealed partial class HandTest : Node
             var aimed = _intent.Targets().Count > 0;
             if (aimed) await Aim();
 
+            await Keys(false);
+
             // A door within reach: the card says that the click opens it, and it does.
             if (_hud.State.Actions.FirstOrDefault(a => a.Id.StartsWith("door:")) is { } handy)
             {
@@ -127,7 +131,29 @@ public sealed partial class HandTest : Node
                 await Click(_at);
                 await Ours();
                 Check("and the click does it", _referee.View.Field.IsOpen(door.Id) != open);
+                await Press(Key.X);
+                await Ours();
+                Check("X is the thing in reach: the same door again", _referee.View.Field.IsOpen(door.Id) == open);
                 await Frames(60);
+            }
+
+            // The core or a panel within reach, the same way.
+            if (_hud.State.Actions.FirstOrDefault(a => a.Id == "use") is { } use)
+            {
+                var place = _referee.Battle.Site.Places.First(p => p.Kind is PlaceKind.Objective or PlaceKind.Power && _referee.View.Plan(new UseOrder(p.Id)).Allowed);
+                await Frames(60);
+                await Move(_camera.Lens.UnprojectPosition(_intent.PlaceOf(Hex.At(place.At.X, place.At.Z))));
+                await Frames(10);
+                Check($"the card at {place.Id} says what a click does", _hud.State.Hover?.Does == use.Name, $"{_hud.State.Hover?.Does}, wanted {use.Name}, unit {_intent.HoverUnit}, place {_intent.HoverPlace?.Id}");
+                await Picture();
+                await Click(_at);
+                await Ours();
+                Check($"and the click does it: {use.Name}", place.Kind == PlaceKind.Objective ? _referee.Battle.Mission.Core == CoreState.Carried : _referee.Battle.Mission.PowerCut);
+                await Frames(60);
+                await Picture();
+                if (_referee.View.Active is not { } next || next.Id != me.Id || me.Ap < 60) await Press(Key.Backspace);
+                await Ours();
+                me = _referee.View.Active!;
             }
 
             // One of his own men: nothing is shown, and a click sends him nowhere. Past the man's head the ground is meant, and says so.
@@ -245,15 +271,14 @@ public sealed partial class HandTest : Node
                 await Ours();
             }
             me = _referee.View.Active!;
-            var watch = _intent.Actions.ToList().FindIndex(a => a.Id == "overwatch");
-            await Press(Key.Key1 + watch);
+            await Press(Key.Key4);
             Check("its number picks overwatch", _intent.Mode == Mode.Overwatch, _intent.Mode.ToString());
             await Move(new Vector2(900f, 330f));
             await Frames(10);
             await Picture();
             await Right(new Vector2(900f, 330f));
             Check("a right click backs out of it", _intent.Mode == Mode.Move);
-            await Press(Key.Key1 + watch);
+            await Press(Key.Key4);
             await Click(new Vector2(900f, 330f));
             await Frames(5);
             Check("a click on the ground sets it and ends his turn", _referee.Busy || _referee.View.Active != me || me.Held is not null);
@@ -263,6 +288,8 @@ public sealed partial class HandTest : Node
             {
                 await Ours();
                 if (_referee.Battle.Phase == Phase.Over) break;
+                await Keys();
+                await Ours();
                 var who = _referee.View.Active;
                 await Frames(25);
                 await Press(Key.Backspace);
@@ -275,11 +302,53 @@ public sealed partial class HandTest : Node
             GD.Print($"hand: FAILED with {e}");
         }
         foreach (var line in _said) GD.Print(line);
+        foreach (var (key, where) in _pressed.OrderBy(p => p.Key)) GD.Print($"hand: key {(int)(key - Key.Key0)} did its own thing in {where.Count} situations: {string.Join("; ", where)}");
         GD.Print($"hand: {_step} steps, {_failed} failed");
         GetTree().Quit(_failed > 0 ? 4 : 0);
     }
 
     private readonly System.Collections.Generic.List<string> _said = new();
+    private readonly System.Collections.Generic.Dictionary<Key, System.Collections.Generic.HashSet<string>> _pressed = new();
+
+    /// <summary>Written out here and not asked of the bar: what the README promises.</summary>
+    private static Key KeyFor(ActionKind kind) => kind switch
+    {
+        ActionKind.SnapShot => Key.Key1, ActionKind.StandardShot => Key.Key2, ActionKind.AimedShot or ActionKind.Burst => Key.Key3, ActionKind.Overwatch => Key.Key4,
+        ActionKind.Ambush => Key.Key5, ActionKind.Grenade => Key.Key6, ActionKind.Smoke => Key.Key7, ActionKind.Reload or ActionKind.Cool => Key.Key8,
+        ActionKind.Crouch or ActionKind.Stand => Key.Key9, ActionKind.CallIn => Key.Key0, _ => Key.None,
+    };
+
+    /// <summary>Every number for what he has now: it takes that in hand, or does it if it needs no aiming, and nothing else.</summary>
+    private async Task Keys(bool orders = true)
+    {
+        var me = _referee.View.Active!;
+        var many = _intent.Actions.Count;
+        foreach (var action in _intent.Actions.ToList())
+        {
+            var key = KeyFor(action.Kind);
+            if (key == Key.None || _referee.View.Active != me) continue;
+            var (stance, log, ap) = (me.Stance, _referee.View.LogLength, me.Ap);
+            var now = action.Kind is ActionKind.Reload or ActionKind.Cool or ActionKind.CallIn or ActionKind.Crouch or ActionKind.Stand;
+            // An order given for the test must leave him enough for the rest of it.
+            if (now && action.Refusal is null && (!orders || ap < 40)) continue;
+            await Press(key);
+            await Ours();
+            bool right;
+            if (action.Refusal is not null) right = _intent.Mode == Mode.Move && _referee.View.LogLength == log;
+            else if (action.Kind is ActionKind.Crouch or ActionKind.Stand) right = me.Stance != stance;
+            else if (now) right = me.Ap < ap && me.Stance == stance;
+            else right = _intent.Selected == action.Id && _intent.Mode != Mode.Move;
+            if (!right) Check($"key {(int)(key - Key.Key0)} is {action.Name}", false, $"{me.Name}: {_intent.Selected} {_intent.Mode}, refused {action.Refusal}, {ap} to {me.Ap}");
+            else if (action.Refusal is null)
+            {
+                if (!_pressed.TryGetValue(key, out var where)) _pressed[key] = where = new();
+                where.Add($"{me.Name}, {action.Name} of {many}");
+            }
+            if (_intent.Mode != Mode.Move) await Press(Key.Escape);
+            if (right && me.Stance != stance && _referee.View.Active == me) { await Press(key); await Ours(); }
+        }
+        Check($"every number does its own thing for {me.Name}, with {many} on the bar", true);
+    }
 
     private void Check(string what, bool held, string detail = "")
     {
