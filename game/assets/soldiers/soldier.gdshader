@@ -19,11 +19,15 @@ instance uniform float glow : instance_index(5) = 3.0;
 // A weapon is a hair's breadth from up there: far away it swells by this many metres so that its outline can still be read.
 instance uniform float stout : instance_index(10) = 0.0;
 
+// How much paler than it was painted his dark cloth is.
+instance uniform vec3 wash : instance_index(11) = vec3(1.0);
+
 void vertex() { VERTEX += NORMAL * stout * smoothstep(near_by, far_off, length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)); }
 
 void fragment() {
 	vec4 c = texture(base, UV), o = texture(orm, UV);
 	float away = smoothstep(near_by, far_off, length(VERTEX));
+	c.rgb *= mix(wash, vec3(1.0), smoothstep(0.018, 0.045, max(c.r, max(c.g, c.b))));
 	vec3 colour = mix(c.rgb, paint * (0.75 + 0.5 * c.g), o.a) * (1.0 - 0.9 * c.a);
 	ALBEDO = colour;
 	AO = o.r;

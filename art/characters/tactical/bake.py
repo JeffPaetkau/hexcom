@@ -28,7 +28,7 @@ SIZE = int(sys.argv[sys.argv.index("--size") + 1]) if "--size" in sys.argv else 
 DYE = {
     "squad": {"trousers": ((.55, .535, .49), .45), "shirt": ((.44, .45, .46), .5), "carrier": ((.52, .505, .455), .7), "belt": ((.42, .405, .36), .75), "armour": ((.80, .81, .81), .5),
               "boots": ((.25, .21, .17), .9), "gloves": ((.21, .21, .22), .8), "head": (None, 1)},
-    "enemy": {"trousers": ((.085, .083, .088), .6), "shirt": ((.085, .083, .088), .6), "boots": ((.085, .085, .09), .8), "gloves": ((.10, .10, .105), .8), "head": ((.05, .05, .05), .5)},
+    "enemy": {"trousers": ((.085, .083, .088), .6), "shirt": ((.085, .083, .088), .6), "boots": ((.085, .085, .09), .8), "gloves": ((.10, .10, .105), .8), "head": (None, 1)},
 }
 
 
@@ -40,11 +40,18 @@ def look(tex, uv):
 
 
 def surface(faction):
-    path = f"{R.CACHE}/surface_{faction}.npz"; mark = repr(DYE[faction])
+    path = f"{R.CACHE}/surface_{faction}.npz"; mark = repr(DYE[faction]) + ("roused 4" if faction == "enemy" else "")
     if os.path.exists(path):
         s = np.load(path)
         if str(s["mark"]) == mark: return [s[k] for k in "pnco"]
     s = spread(faction); np.savez(path, mark=mark, **dict(zip("pnco", s))); return s
+
+
+def roused(part, p, c):
+    """What only the man without armour shows, for the others wear plates over it: his own skin above the collar and a red undershirt."""
+    if part == "head": return np.where(p[:, 1:2] > np.where(p[:, 2:3] < -.09, 1.632, 1.683), np.clip(c * np.array([1.12, 1.06, 1.04], np.float32), 0, 1), np.array([.05, .05, .053], np.float32))
+    if part != "shirt": return c
+    m = np.clip((.190 - np.abs(p[:, 0])) / .004, 0, 1) * np.clip((p[:, 1] - 1.09) / .004, 0, 1) * np.clip((1.538 - p[:, 1]) / .004, 0, 1); return c * (1 + m[:, None] * (np.array([6.2, 1.15, .62], np.float32) - 1))
 
 
 def spread(faction):
@@ -66,6 +73,7 @@ def spread(faction):
             if dye is not None:
                 l = c.mean(1, keepdims=True); m = np.median(l); own = c / np.maximum(l, .02); own = own / np.median(own, 0)
                 c = np.array(dye, np.float32) * np.clip(l / m, .12, 2.6) ** (.75 * keep) * own ** .45
+            if faction == "enemy": c = roused(part, p, c)
             out.append((p, nw.astype(np.float32), np.clip(c, 0, 1).astype(np.float32), o)); say(faction, part, name, len(p))
     return [np.concatenate([o[i] for o in out]) for i in range(4)]
 
@@ -167,6 +175,8 @@ def men(faction, low, pieces, fr):
         for w in wears:
             g = pieces[w]
             if not g.cloth: near = used[((v[used] > g.lo) & (v[used] < g.hi)).all(1)]; hid[near] |= g.f(v[near].astype(float)) < -.0035
+        if "skirt" in wears:                                                       # his hips and the backs of his thighs never leave the coat, but would come through it when he crouches
+            q = v[used]; hid[used] |= (q[:, 1] > .64) & (q[:, 1] < 1.05) & ((np.abs(np.arctan2(q[:, 0], -q[:, 2])) > .42) | (np.abs(q[:, 0]) > .15)) & (np.abs(q[:, 0]) < .30)
         keep &= ~hid[t].all(1); body_n = int(keep.sum())
         for w in wears: keep |= low["piece"] == names.index(w)
         T = np.flatnonzero(keep); n = write(f"{R.CACHE}/man_{role}.bin", dict(role=role, faction=faction), low, T, fr, W)

@@ -47,10 +47,13 @@ public sealed class HudFeed
         hud.Locate = id => int.TryParse(id, out var i) && cast.Of(i) is { } a ? a.Figure.HeadTop : null;
     }
 
-    /// <summary>Portraits by role and side, filled in as they are drawn.</summary>
-    public Dictionary<(Side, Role), Texture2D> Portraits { get; } = new();
+    /// <summary>Portraits by what a man has on, filled in as they are drawn.</summary>
+    public Dictionary<Soldiers.SoldierLook, Texture2D> Portraits { get; } = new();
 
-    private Texture2D? Portrait(Side side, Role? role) => role is { } r && Portraits.TryGetValue((side, r), out var p) ? p : null;
+    public required Wardrobe Wardrobe { get; init; }
+
+    /// <summary>His face, once we know what he is.</summary>
+    public Texture2D? Portrait(int id, Side side, Role? role) => role is null ? null : Portraits.GetValueOrDefault(Wardrobe.Of(id, side, role));
 
     private static string Id(int id) => id.ToString();
 
@@ -143,7 +146,7 @@ public sealed class HudFeed
         var w = o.Weapon;
         return new SoldierView
         {
-            Id = Id(o.Id), Name = o.Name, Role = Words.Of(o.Role), Portrait = Portrait(Side.Player, o.Role),
+            Id = Id(o.Id), Name = o.Name, Role = Words.Of(o.Role), Portrait = Portrait(o.Id, Side.Player, o.Role),
             // While orders open during a walk the picture is behind the battle: what he has to spend is what the battle says.
             Ap = _intent.Open && _survey.Active is { } me && me.Id == o.Id ? me.Ap : o.Ap, ApMax = Soldier.FullTurn, Hp = o.Hp, HpMax = o.HpMax,
             Stance = o.Stance == Stance.Crouching ? HudStance.Crouching : HudStance.Standing, StrideCost = StrideOf(o),
@@ -172,7 +175,7 @@ public sealed class HudFeed
             slots.Add(new TurnSlot
             {
                 Id = Id(entry.Soldier), Name = own?.Name ?? (entry.Role is null ? "Unknown" : _stage.NameOf(entry.Soldier)), Role = entry.Role is { } role ? Words.Of(role) : "",
-                Side = entry.Side == Side.Player ? HudSide.Ours : HudSide.Theirs, Portrait = Portrait(entry.Side, entry.Role),
+                Side = entry.Side == Side.Player ? HudSide.Ours : HudSide.Theirs, Portrait = Portrait(entry.Soldier, entry.Side, entry.Role),
                 ShapeOnly = entry.Side == Side.Hostile && entry.Role is null, Mark = own is null && entry.Role is not null ? _stage.MarkOf(entry.Soldier) : null, Mind = mind, StartsRound = starts, Acting = entry.Active, Holding = own?.Held is not null,
             });
         }
@@ -559,7 +562,7 @@ public sealed class HudFeed
         var last = Math.Max(1, offer.Options.Max(o => o.Lands) - now);
         return new ReactionView
         {
-            ReactorId = Id(offer.Reactor), ReactorName = reactor.Name, ReactorRole = Words.Of(reactor.Role), ReactorPortrait = Portrait(Side.Player, reactor.Role),
+            ReactorId = Id(offer.Reactor), ReactorName = reactor.Name, ReactorRole = Words.Of(reactor.Role), ReactorPortrait = Portrait(offer.Reactor, Side.Player, reactor.Role),
             Bank = Math.Max(reactor.Bank, offer.Purse), Why = offer.Purse < reactor.Bank ? $"{offer.Kind}: {offer.Purse} AP at most" : offer.Kind.ToString(), MoverId = Id(offer.Subject),
             MoverName = _stage.NameOf(offer.Subject), MoverDoing = offer.Stretches.Count > 0 ? "is on the move" : "is about to act",
             MoveTicks = Math.Max(last, offer.Stretches.Count > 0 ? offer.Stretches.Max(t => t.To) - now : 0),

@@ -129,7 +129,7 @@ public partial class SiteDemo : Node3D
             foreach (var (u, v) in new[] { (0.22, 1.0), (-0.22, -1.0), (1.0, 0.0) })
             {
                 var at = Plan.ToWorld(prop.Centre, prop.TurnDegrees, u == 1 ? prop.Width / 2 + 0.7 : u * prop.Width, v * (prop.Depth / 2 + 0.65));
-                var man = Soldier.Create(SoldierLook.Enemy(new[] { SoldierRole.Sentry, SoldierRole.Trooper, SoldierRole.Heavy }[n % 3]) with { Seed = n });
+                var man = Soldier.Create(SoldierLook.Enemy(new[] { SoldierRole.Sentry, SoldierRole.Trooper, SoldierRole.Sergeant }[n % 3]) with { Seed = n });
                 host.AddChild(man);
                 man.PlaceAt(new Vector3((float)at.X, _view.HeightAt((float)at.X, (float)at.Z), (float)at.Z), n++ * 77 % 360);
             }

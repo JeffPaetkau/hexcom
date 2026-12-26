@@ -135,7 +135,9 @@ def our_helmet(kind):
         vis = meet(meet(skin(sup(q - V(0, -.012, -.004), (.108, .124, .150), 2.5), .006), box(q - V(0, -.026, -.115), (.110, .036 if kind != "scout" else .044, .085), .016), .004), z + .050); d = join(d, vis)
         cup = cyl(loc(p, HEAD + V(0, -.030, .008), np.eye(3)[[2, 1, 0]]) * V(1, 1, 0) + np.stack([0 * x, 0 * x, x - .106], 1), .040 if big else .034, .018); d = join(d, cup, .005)
         if kind == "scout": d = join(d, box(np.stack([x - .092, y - .040, z + .062], 1), (.012, .015, .034), .005), .004)
-        if big: d = join(d, box(np.stack([x - .062, y + .070, z + .118], 1), (.030, .024, .030), .012), .010)
+        if big:                                                                    # a moulded jaw with a slot to breathe through
+            jaw = box(loc(p, HEAD + V(0, -.104, -.080), axes((0, .18, 1))), (.082, .052, .090), .036); d = join(d, jaw, .030)
+            d = d + .006 * groove(y + .112, .006) * (x < .040) * (z < -.12) + .005 * groove(x - .054, .003) * (y < -.07)
         if kind == "marksman": d = join(d, cyl(loc(p, HEAD + V(.052, .000, -.170)), .021, .036), .004)
         return d
 
@@ -185,14 +187,27 @@ def hood():
     """The marksman's: cloth over the helmet and a short shawl on the shoulders."""
     def f(p):
         q = p - HEAD; x, y, z = q.T
-        d = ell(q - V(0, .000, .014), (.127, .136, .162)); d = join(d, ell(q - V(0, .045, .085), (.055, .070, .075)), .05); d = join(d, ell(q - V(0, -.185, .045), (.165, .075, .135)), .05)
-        d = d + .005 * noise(p * V(1, .5, 1), .05)
-        face = ell(q - V(0, -.040, -.165), (.112, .125, .150)); d = cut(skin(d, .011), face, .008); return meet(d, -(y + .235 - .25 * np.abs(x) * 0), .004)
+        d = ell(q - V(0, .000, .014), (.127, .136, .162)); d = join(d, ell(q - V(0, .045, .085), (.055, .070, .075)), .05); d = join(d, ell(q - V(0, -.185, .045), (.205, .085, .160)), .05)
+        d = join(d, ell(q - V(0, -.120, -.070), (.086, .062, .112)), .035)            # wound over his mouth
+        d = d + .005 * noise(p * V(1, .5, 1), .05) + .006 * groove(y + .115 + .25 * x, .010) * (z < 0) + .006 * groove(y + .155 - .2 * x, .010) * (z < 0)
+        face = ell(q - V(0, .005, -.165), (.112, .088, .150)); d = cut(skin(d, .011), face, .008); return meet(d, -(y + .262), .004)
     base = weave((.47, .455, .41))
 
     def w(p):
         o = np.zeros((len(p), 23), np.float32); t = np.clip((p[:, 1] - 1.60) / .08, 0, 1); o[:, B["Head"]] = t; o[:, B["Chest"]] = 1 - t; return o
     return Piece(f, HEAD - V(.25, .30, .30), HEAD + V(.25, .20, .30), base, w, 1000, .005, cloth=True)
+
+
+def gaiter():
+    """The scout's: a tube of dark cloth pulled up over nose and mouth."""
+    def f(p):
+        q = p - HEAD; x, y, z = q.T; d = ell(q - V(0, -.105, -.060), (.084, .078, .124)); d = join(d, ell(q - V(0, -.170, -.020), (.088, .050, .098)), .03)
+        d = d + .004 * np.sin(y * 210 + 9 * x + 30 * np.abs(z)) * (y < -.085); return meet(meet(d, y + .052 + .10 * (z + .17), .006), -(y + .205), .006)
+    cloth_ = weave((.16, .175, .19))
+
+    def paint(p, n, f):
+        c = cloth_(p, n, f); q = p - HEAD; c["accent"] = within(q[:, 1] + .10 * (q[:, 2] + .17), -.074, -.062) * 1.; return c
+    return Piece(f, HEAD + V(-.12, -.23, -.21), HEAD + V(.12, .0, .10), paint, {"Head": 1}, 360, .004, cloth=True)
 
 
 OURS = dict(rough=.60, wear=(.50, .49, .47), wearing=.7, dirt=.7)
@@ -250,7 +265,7 @@ def squad():
         out["bigcap" + side(s)] = pauldron(s, (.134, .128, .094), .020, .012, lines((.012, .070)), our_plate_paint, 800, tiers=2)
         out["smallcap" + side(s)] = pauldron(s, (.090, .074, .054), .012, .012, lines((.006, .048)), our_plate_paint, 380)
     for k in ("scout", "gunner", "marksman"): out["helmet_" + k] = our_helmet(k)
-    out["helmet_leader"] = headset(); out["hair"] = hair(); out["hood"] = hood(); out["cape_marksman"] = cape(True)
+    out["helmet_leader"] = headset(); out["hair"] = hair(); out["hood"] = hood(); out["gaiter"] = gaiter()
     for k in ("leader", "scout", "gunner", "marksman"): out["pack_" + k] = pack(k)
     return out
 
@@ -263,39 +278,178 @@ def FLAT(rad): return [(norm(V(*n)), np.sqrt((norm(V(*n)) ** 2 * rad ** 2).sum()
 
 
 def their_helmet(kind):
+    """guard: the closed helmet with a crest and a line of light across black glass. patrol: twin ridges, slanted eyes and breathing canisters.
+    watch: no eyes at all but a bank of optics, and a dish at the ear. heavy: the guard's, larger."""
     heavy = kind == "heavy"; k = 1.10 if heavy else 1.; rad = V(.119, .134, .150) * k
+    def slot(x, y): return np.abs(y + .012 + .16 * x) - .0205 if kind != "patrol" else np.abs(y + .030 - .42 * x) - .0165
+    LENS = [(.050, -.006, .037), (-.050, -.006, .037), (0, .058, .021)]
 
     def f(p):
-        q = (p - HEAD) ; x = np.abs(q[:, 0]); y, z = q[:, 1], q[:, 2]
+        q = p - HEAD; x = np.abs(q[:, 0]); y, z = q[:, 1], q[:, 2]
         d = sup(q, rad, 2.35); d = meet(d, hull(q, FLAT(rad), .006), .004); jaw = box(loc(p, HEAD + V(0, -.100, -.068), axes((0, .20, 1))), V(.082, .066, .092) * k, .034); d = join(d, jaw, .035)
         # cheeks run to an edge
         d = join(d, box(np.stack([x - .080 * k, y + .070, z + .070], 1) @ np.array([[.94, 0, .34], [0, 1, 0], [-.34, 0, .94]]).T, (.020, .050, .062), .010), .012)
-        slot = np.abs(y + .012 + .16 * x) - (.0205 if kind != "watch" else .031); slot = np.maximum(slot, z + .035); d = cut(d, np.maximum(slot, -(d + .010)), .003)
-        ridge = box(q - V(0, rad[1] * .62, .02), (.013, rad[1] * .50, rad[2] * .88), .005); d = join(d, ridge, .004)
-        d = d + .0035 * groove(x - .058, .003) * (y > .035) + .003 * groove(y - .040 - .25 * z * 0, .003)
-        for i in range(3): d = d + .006 * groove(y + .100 + i * .017, .0045) * (x < .036) * (z < -.10)
-        d = join(d, cyl(np.stack([z - .015, y + .030, x - .118 * k], 1), .036, .014), .004)
-        if kind == "officer":
-            d = join(d, box(q - V(0, .128, .035), (.007, .062, .125), .004), .004)
-            d = join(d, cap(p, HEAD + V(.128, -.01, .03), HEAD + V(.135, .235, .07), .0045), .002)
         if kind == "watch":
-            d = join(d, cap(p, HEAD + V(-.128, -.01, .03), HEAD + V(-.132, .27, .06), .0045), .002); d = join(d, box(q - V(.066, .052, -.140), (.026, .022, .040), .007), .004)
-        return d
+            d = join(d, box(q - V(0, .004, -.158), (.096, .044, .040), .014), .010)
+            for a, b, c in LENS: d = join(d, cyl(q - V(a, b, -.205), c, .036 if c > .03 else .020, .005), .004)
+            d = join(d, cyl(np.stack([z - .015, y - .012, q[:, 0] - .140], 1), .066, .010), .003); d = join(d, cap(p, HEAD + V(-.128, -.01, .03), HEAD + V(-.132, .27, .06), .0070), .002)
+        else:
+            cutter = np.maximum(slot(x, y), z + .035); d = cut(d, np.maximum(cutter, -(d + .010)), .003)
+        if kind == "patrol":
+            d = join(d, box(np.stack([x - .056, y - rad[1] * .58, z - .02], 1), (.011, rad[1] * .36, rad[2] * .80), .005), .004)
+            can = loc(np.stack([x, p[:, 1], p[:, 2]], 1), HEAD + V(.062, -.118, -.142), axes((.55, -.25, -1))); d = join(d, cyl(can, .034, .032), .004); d = d + .004 * bands(can[:, 2], .014, .004) * (np.hypot(can[:, 0], can[:, 1]) < .040) * (np.abs(can[:, 2]) < .034)
+        elif heavy: d = join(d, box(q - V(0, rad[1] * .66, .012), (rad[0] * .97, rad[1] * .56, .011), .005), .004)       # the sergeant's crest stands crosswise
+        else: d = join(d, box(q - V(0, rad[1] * .62, .02), (.013, rad[1] * .50, rad[2] * .88), .005), .004)
+        d = d + .0035 * groove(x - .058, .003) * (y > .035) * (kind != "patrol") + .003 * groove(y - .040, .003)
+        if kind != "patrol":
+            for i in range(3): d = d + .006 * groove(y + .100 + i * .017, .0045) * (x < .036) * (z < -.10)
+        return join(d, cyl(np.stack([z - .015, y + .030, x - .118 * k], 1), .036, .014), .004)
 
     def light(p, n):
-        q = p - HEAD; x = np.abs(q[:, 0]); y, z = q[:, 1], q[:, 2]; s = sup(q, rad, 2.35)
-        m = (np.abs(y + .012 + .16 * x) < (.0195 if kind != "watch" else .030)) * (z < -.037) * (x < .115 * k) * (s < -.0045)
-        if kind == "watch": m = np.maximum(m, (np.hypot(q[:, 0] - .066, y - .052) < .014) * (z < -.176))
-        return m * 1.
+        q = p - HEAD; x = np.abs(q[:, 0]); y, z = q[:, 1], q[:, 2]
+        if kind == "watch":
+            m = 0
+            for a, b, c in LENS: r = np.hypot(q[:, 0] - a, y - b); m = np.maximum(m, (within(r, c * .48, c * .74) + (r < c * .20)) * (z < (-.236 if c > .03 else -.220)))
+            lid = (np.abs(q[:, 0]) < .074) * within(z, -.196, -.140) * (y > .030) * (n[:, 1] > .5) * (np.hypot(q[:, 0], (z + .19) * .4) > .030)
+            return np.maximum(np.maximum(m, lid), (q[:, 0] < -.120) * (y > .150)) * 1.
+        inside = (z < -.037) * (x < .115 * k) * (sup(q, rad, 2.35) < -.0045)
+        return (slot(x, y) < (-.0105 if kind != "patrol" else -.0060)) * inside * 1.
+
+    def dark(p, n):
+        q = p - HEAD; x = np.abs(q[:, 0]); y, z = q[:, 1], q[:, 2]
+        if kind == "watch": return np.max([(np.hypot(q[:, 0] - a, y - b) < c * .85) * (z < (-.234 if c > .03 else -.218)) for a, b, c in LENS], 0) * 1.
+        return (slot(x, y) < .001) * (z < -.037) * (sup(q, rad, 2.35) < -.0045) * 1.
 
     def accent(p, n):
         q = p - HEAD; x = np.abs(q[:, 0]); y, z = q[:, 1], q[:, 2]
-        m = within(x, -.01, .040) * step(y - .042)
-        if kind == "officer": m = step(y - .042) * 1.
-        if kind == "watch": m = np.maximum(m, within(z, -.022, .040) * step(y - .042))
-        return m
-    top = .24 if kind == "officer" else .28 if kind == "watch" else .19
-    return Piece(f, HEAD - V(.17, .20, .22), HEAD + V(.17, top, .22), coat(IRON, rough=.52, metal=.18, light=light, accent=accent, wear=(.29, .285, .28)), {"Head": 1}, 1700, .0035)
+        if kind == "patrol": return within(x, .036, .078) * step(y - .042)
+        if kind == "watch": return np.maximum(within(z, -.236, -.122) * step(y - .006), np.maximum(within(z, -.010, .050) * step(y - .042), q[:, 0] > .1405)) * 1.
+        if heavy: return within(z, -.022, .046) * step(y - .042)
+        return within(x, -.01, .040) * step(y - .042)
+    return Piece(f, HEAD - V(.17, .20, .26 if kind == "watch" else .22), HEAD + V(.17, .28 if kind == "watch" else .20, .22), coat(IRON, rough=.52, metal=.18, light=light, dark=dark, accent=accent, wear=(.29, .285, .28)), {"Head": 1}, 1700, .0035)
+
+
+def officer_head():
+    """A smooth face without features but for one thread of light, under a broad moulded helm that flares over neck and ears: from above all red."""
+    def f(p):
+        q = p - HEAD; x, y, z = q.T; ax = np.abs(x)
+        face = sup(q - V(0, -.034, -.014), (.104, .132, .158), 2.3); face = join(face, box(loc(p, HEAD + V(0, -.112, -.082), axes((0, .30, 1))), (.050, .050, .080), .026), .030)
+        face = face + .004 * groove(ax - .046 - .24 * np.maximum(-y - .02, 0), .003) * (y < -.03) * (z < -.05) + .004 * groove(y + .012, .0045) * (z < .03)
+        a = np.abs(np.arctan2(x / .118, -(z - .004) / .146)); r = np.hypot(x / .118, (z - .004) / .146)
+        dome = sup(q - V(0, .012, .004), (.120, .118, .150), 2.25); dome = meet(dome, .022 - y + .055 * np.clip((a - .9) / .5, 0, 1) * 0, .005)
+        out = 1.03 + 6.2 * np.maximum(.030 - y, 0) ** 1.12; skirt_ = np.abs(r - out) * .118 - .0055; skirt_ = np.maximum(skirt_, np.maximum(y - .034, -.062 - .020 * np.cos(a) - y)); skirt_ = np.maximum(skirt_, (.98 - a) * .12)
+        d = join(dome, skirt_, .008); lip = meet(np.abs(r - 1.05) * .118 - .009, np.abs(y - .026) - .008, .004); d = join(d, np.maximum(lip, a - 1.15), .004)      # a rim over the brow
+        d = d - .0035 * within(ax, .022, .050) * (y > .04) + .0035 * groove(a - 1.75, .02) * (y < .03)
+        d = join(d, meet(box(q - V(0, .070, .012), (.007, .078, .165), .004), y - .142 + .20 * z, .003), .004)
+        return np.minimum(d, face)
+
+    def light(p, n):
+        q = p - HEAD; x, y, z = q.T; return (np.abs(y + .012) < .0060) * (np.abs(np.arctan2(x / .118, -(z - .004) / .146)) < .93) * (np.hypot(x / .118, (z - .004) / .146) < 1.18) * 1.
+
+    def accent(p, n):
+        q = p - HEAD; x, y, z = q.T; r = np.hypot(x / .118, (z - .004) / .146); helm = np.maximum(step(y - .036), step(r - 1.0 - 4.5 * np.maximum(.030 - y, 0)) * step(.030 - y) * (n[:, 1] > -.2) * (np.abs(np.arctan2(x / .118, -(z - .004) / .146)) > .96)); return helm * (1 - within(np.abs(x), .022, .036) * (y > .04)) * 1.
+    return Piece(f, HEAD - V(.23, .20, .26), HEAD + V(.23, .19, .25), coat(IRON, rough=.34, metal=.12, light=light, accent=accent, wear=(.27, .265, .26), wearing=.5, dirt=.4), {"Head": 1}, 1700, .0035)
+
+
+def crop(rgb, hair=True, beard=True, tris=1100):
+    """A man roused from his bunk: cropped hair, a full beard, or one of the two."""
+    def f(p):
+        q = p - V(0, 1.803, -.052); x, y, z = q.T; d = ell(q, (.0935, .1045, .1270)) + .0018 * noise(p, .010)
+        line = np.where(z < -.03, .060 - .12 * (np.abs(x) / .08) ** 2, np.where(z < .03, .050 - (z + .03) * 1.6, -.044 - (z - .03) * .4)); top = meet(d, line - y, .004)
+        if not beard: return top
+        q = p - HEAD; x, y, z = q.T; ax = np.abs(x)
+        b = ell(q - V(0, -.100, -.056), (.080, .068, .1180)); b = join(b, ell(q - V(0, -.148, -.098), (.040, .036, .056)), .03) + .0025 * noise(p * V(1, .4, 1), .010)
+        b = cut(b, ell(q - V(0, -.026, -.180), (.064, .062, .085)), .006); b = cut(b, ell(q - V(0, -.098, -.195), (.026, .009, .040)), .004); b = meet(b, y + .034 - .9 * np.maximum(ax - .055, 0), .005); b = meet(b, z - .005, .005)
+        return np.minimum(top, b) if hair else b
+
+    def paint(p, n, f):
+        g = noise(p * V(1, .3, 1), .005); c = np.tile(V(*rgb), (len(p), 1)) * (1 + .38 * g[:, None]); o = np.zeros(len(p)); return dict(rgb=np.clip(c, 0, 1), rough=np.full(len(p), .7), metal=o, accent=o, light=o)
+    return Piece(f, (-.13, 1.58, -.24), (.13, 1.93, .11), paint, {"Head": 1}, tris, .0035)
+
+
+def wrap():
+    """A slim visor round both eyes, lit from end to end."""
+    def f(p):
+        q = p - HEAD; x, y, z = q.T; v = meet(skin(sup(q - V(0, -.016, -.014), (.106, .150, .156), 2.4), .012), np.abs(y + .014 + .06 * z) - .021, .005); v = meet(v, z - .010, .004)
+        d = join(v, cyl(np.stack([z - .012, y + .022, np.abs(x) - .100], 1), .032, .015), .005); return join(d, meet(skin(ell(q - V(0, .004, .010), (.099, .118, .136)), .010), np.maximum(np.abs(y + .010) - .010, -z), .003), .003)
+
+    def light(p, n):
+        q = p - HEAD; return (np.abs(q[:, 1] + .014 + .06 * q[:, 2]) < .0065) * (q[:, 2] < -.030) * 1.
+    return Piece(f, HEAD - V(.16, .12, .21), HEAD + V(.16, .15, .16), coat(DARK, light=light, rough=.3, wear=(.25, .25, .26)), {"Head": 1}, 650, .0035)
+
+
+def cap_soft():
+    """A moulded work cap, grey with a red stripe, for all red from above is the officer; with a line of light under the bill's edge."""
+    def f(p):
+        q = p - HEAD; x, y, z = q.T; d = sup(q - V(0, .020, .002), (.105, .098, .138), 2.5); d = meet(d, .030 - y - .10 * np.maximum(z, 0), .004); d = d + .003 * groove(y - .052, .004) + .003 * groove(np.abs(x) - .050, .003) * (y > .055)
+        bill = np.abs(y - .030 - .34 * (z + .120) + 1.2 * x ** 2) - .0055; bill = meet(bill, (np.hypot(x / .088, (z + .115) / .100) - 1) * .09, .004); return join(d, np.maximum(bill, z + .090), .005)
+
+    def light(p, n):
+        q = p - HEAD; return (np.hypot(q[:, 0] / .088, (q[:, 2] + .115) / .100) > .955) * (q[:, 2] < -.150) * (q[:, 1] < .040) * 1.
+    return Piece(f, HEAD - V(.15, .06, .25), HEAD + V(.15, .15, .17), coat((.30, .29, .28), rough=.7, light=light, accent=lambda p, n: (np.abs(p[:, 0]) < .026) * step(p[:, 1] - HEAD[1] - .034) * 1., wear=(.40, .39, .38), wearing=.5), {"Head": 1}, 750, .0035)
+
+
+def monocle():
+    """A headband with a sight over one eye: all he had time to put on."""
+    def f(p):
+        q = p - HEAD; x, y, z = q.T; band = meet(skin(ell(q - V(0, .004, .004), (.097, .118, .136)), .010), np.abs(y - .034 - .10 * z) - .011, .003)
+        d = join(band, cyl(np.stack([z - .012, y + .022, x - .096], 1), .036, .018), .004); d = join(d, cap(p, HEAD + V(.097, .010, -.010), HEAD + V(.074, .004, -.130), .010), .004)
+        d = join(d, box(loc(p, HEAD + V(.036, -.012, -.166), axes((.22, 0, -1))), (.034, .026, .013), .009), .006); return d
+
+    def light(p, n):
+        u = loc(p, HEAD + V(.036, -.012, -.166), axes((.22, 0, -1))); return np.maximum((np.abs(u[:, 0]) < .025) * (np.abs(u[:, 1]) < .0075) * (u[:, 2] > .009), (np.hypot(p[:, 1] - HEAD[1] + .022, p[:, 2] - HEAD[2] - .012) < .014) * (p[:, 0] > .110)) * 1.
+    return Piece(f, HEAD - V(.16, .12, .21), HEAD + V(.16, .15, .16), coat(DARK, light=light, accent=lambda p, n: (np.abs(p[:, 1] - HEAD[1] - .034 - .10 * (p[:, 2] - HEAD[2])) < .005) * 1., wear=(.25, .25, .26)), {"Head": 1}, 800, .0035)
+
+
+def harness():
+    """Straps over the undershirt and a little moulded unit on the breast."""
+    def extra(p, q, d):
+        x = np.abs(p[:, 0]); y = p[:, 1]; fr = p[:, 2] < 0
+        straps = np.minimum(np.abs(x - .088 - .10 * np.maximum(1.42 - y, 0) * 0) - .021, np.abs(y - 1.195) - .024); unit = np.where(fr, np.maximum(x - .058, np.abs(y - 1.385) - .040), np.maximum(x - .072, np.abs(y - 1.400) - .062))
+        d = np.where(unit < .004, np.maximum(d - .012, unit), d); return meet(d, np.minimum(straps, unit), .004)
+
+    def light(p, n):
+        x = np.abs(p[:, 0]); return np.where(p[:, 2] < 0, (x < .040) * (np.abs(p[:, 1] - 1.398) < .0055), (x < .011) * (np.abs(p[:, 1] - 1.400) < .040)) * 1.
+    return plate((0, 1.345, 0), (.19, .195, .22), .007, .014, {"Chest": 1}, coat(COAL, rough=.6, metal=.1, light=light, wear=(.27, .265, .26)), 1100, r=.03, extra=extra)
+
+
+def coat_skirt():
+    """The officer's coat below the belt, open in front; each half goes with its thigh."""
+    def f(p):
+        x, y, z = p.T; t = np.clip((1.10 - y) / .58, 0, 1); a = np.arctan2(x, -z); rx, rz = .200 + .100 * t ** .6, .164 + .078 * t ** .6
+        d = (np.hypot(x / rx, (z + .004) / rz) - 1) * np.minimum(rx, rz) + .007 * np.sin(a * 9 + 1.5 * np.sin(a * 3)) * t; d = skin(d, .012)
+        d = np.maximum(d, (.16 + .22 * t - np.abs(a)) * .22)
+        return np.maximum(np.maximum(d, y - 1.10), .525 + .02 * np.cos(a * 2) - y) * .85
+
+    def w(p):
+        x, y, z = p.T; o = np.zeros((len(p), 23), np.float32); t = np.clip((1.04 - y) / .30, 0, 1); front = np.clip((.06 - z) / .16, 0, 1); s = t * (.42 + .43 * front); r = .5 + .5 * np.tanh(x / .07)
+        o[:, B["Pelvis"]] = 1 - s; o[:, B["ThighR"]] = s * r; o[:, B["ThighL"]] = s * (1 - r); return o
+    cloth_ = weave((.235, .038, .020), .8)
+
+    def paint(p, n, f):
+        c = cloth_(p, n, f); t = np.clip((1.10 - p[:, 1]) / .58, 0, 1); a = np.abs(np.arctan2(p[:, 0], -p[:, 2])); m = np.maximum(within(p[:, 1], .50, .556), within(a - .16 - .22 * t, -.05, .060)) * 1.
+        c["accent"] = m; belt = step(p[:, 1] - 1.055)[:, None]; c["rgb"] = c["rgb"] * (1 - belt) + V(.05, .05, .055) * belt; return c
+    return Piece(f, (-.37, .49, -.31), (.37, 1.12, .31), paint, w, 1100, .005, cloth=True)
+
+
+def collar():
+    """Stands up round the back of his neck, open at the throat, red inside."""
+    def f(p):
+        q = p - V(0, 1.625, -.004); a = np.abs(np.arctan2(q[:, 0], -q[:, 2])); r = np.hypot(q[:, 0] / 1.08, q[:, 2]); h = .030 + .034 * np.clip(a / 1.6, 0, 1)
+        d = np.abs(r - .112 - .30 * (q[:, 1] + .03)) - .007; d = meet(d, np.maximum(q[:, 1] - h, -q[:, 1] - .062), .005); return np.maximum(d, (.42 + 2.2 * np.maximum(q[:, 1], 0) - a) * .1)
+    return Piece(f, (-.20, 1.54, -.20), (.20, 1.72, .20), coat(COAL, rough=.6, metal=.1, accent=lambda p, n: ((n[:, 0] * p[:, 0] + n[:, 2] * (p[:, 2] + .004)) < 0) * 1., wear=(.27, .265, .26)), {"Chest": 1}, 520)
+
+
+def board(s):
+    """A stiff shoulder board, broad and flat."""
+    A = np.stack([norm(V(s, -.30, 0)), norm(V(.30 * s, 1, 0)) * V(1, 1, 1), V(0, 0, 1)]); c = V(s * .222, 1.596, -.010)
+
+    def f(p):
+        q = loc(p, c, A); d = box(q, (.098, .011, .066), .008); d = join(d, box(q - V(.088, -.020, 0), (.014, .030, .070), .008), .006); return d - .004 * within(np.abs(q[:, 2]), .020, .044) * (q[:, 1] > 0) * (np.abs(q[:, 0]) < .070)
+
+    def light(p, n):
+        q = loc(p, c, A); return within(q[:, 0], .050, .064) * (np.abs(q[:, 2]) < .046) * (q[:, 1] > .004) * 1.
+    return Piece(f, c - .15, c + .15, coat(COAL, rough=.55, metal=.1, accent=lambda p, n: (loc(p, c, A)[:, 1] > -.004) * 1., light=light, wear=(.27, .265, .26)), {"UpperArm" + side(s): .40, "Clavicle" + side(s): .60}, 330)
 
 
 def dark_paint(mask, light=None): return coat(COAL, rough=.62, metal=.10, accent=mask, light=light, wear=(.27, .265, .26), wearing=.8)
@@ -394,25 +548,6 @@ def their_pack(kind):
     return Piece(f, c - h - V(.09, .06, .05), c + h + V(.09, .16 if kind == "heavy" else .05, .12), coat(COAL, rough=.62, metal=.1, light=light, accent=lambda p, n: within(p[:, 1] - c[1], h[1] * .58, h[1] * .98), wear=(.27, .265, .26), wearing=.8), {"Chest": 1}, 1300 if kind == "heavy" else 600)
 
 
-def cape(ours=False):
-    """From the shoulders down the back: the officer's half cape in rust, the marksman's in the cloth of his hood with a pale hem."""
-    def f(p):
-        x, y, z = p.T; t = np.clip((1.56 - y) / .52, 0, 1); back = (.222 if ours else .125) + (.045 if ours else .085) * t + .016 * np.sin(x * 46 + 1.2) * t + .05 * np.clip(1 - y / 1.5, 0, 1)
-        side_ = np.clip((-x - .20) / .06, 0, 1); d = z - back + .30 * side_ * .3; d = np.abs(d) - .006
-        
-        if ours: d = np.abs(z - np.where(y > 1.47, back - (y - 1.47) * 1.5, back) + 2.2 * np.maximum(np.abs(x) - .07, 0) ** 1.6) - .006; d = np.maximum(d, np.abs(x) - (.165 + .075 * t)); d = np.maximum(d, y - 1.590); return np.maximum(d, .93 + .12 * np.abs(x) + .02 * np.sin(x * 60) - y) * .5
-        d = np.maximum(d, np.abs(x + .055 + .03 * t) - (.170 + .060 * t)); d = np.maximum(d, y - 1.575 - .1 * np.minimum(x + .1, 0)); return np.maximum(d, .96 + .10 * (x + .1) - y) * .8
-
-    def w(p):
-        o = np.zeros((len(p), 23), np.float32); t = np.clip((1.30 - p[:, 1]) / .30, 0, 1) * .75; o[:, B["Chest"]] = 1 - t; o[:, B["Pelvis"]] = t; return o
-    rust = weave((.50, .10, .03)); cloth = weave((.47, .455, .41))
-
-    def base(p, n, f):
-        if not ours: return rust(p, n, f)
-        c = cloth(p, n, f); m = within(p[:, 1] - .12 * np.abs(p[:, 0]), .955, 1.005); c["accent"] = m; return c
-    return Piece(f, (-.36, .90, .0 if ours else .05), (.32, 1.64, .42), base, w, 700 if ours else 500, .005, cloth=True)
-
-
 def enemy():
     out = {}
     for s in (1, -1):
@@ -423,11 +558,13 @@ def enemy():
         out["thigh" + k] = guard("ThighR", "ShinR", s, .24, .72, .008, 1.70, {"Thigh" + k: 1}, 420, mark=(.52, .64))
         out["shin" + k] = guard("ShinR", "FootR", s, .20, .78, .007, 1.75, {"Shin" + k: 1}, 420)
         out["knee" + k] = knee(s, False)
-    for k in ("guard", "watch", "officer", "heavy"): out["helmet_" + k] = their_helmet(k)
+        out["board" + k] = board(s)
+    for k in ("guard", "patrol", "watch", "heavy"): out["helmet_" + k] = their_helmet(k)
+    out["helmet_officer"] = officer_head(); out["crop"] = crop((.30, .125, .045)); out["crop_grey"] = crop((.36, .35, .34), beard=False, tris=650); out["beard_dark"] = crop((.022, .017, .014), hair=False, tris=600)
+    out["wrap"] = wrap(); out["cap_soft"] = cap_soft(); out["patrolcap"] = pauldron(-1, (.196, .190, .126), .028, .000, lines((-.4, .4)), dark_paint, 950, tiers=2, lamp=True); out["monocle"] = monocle(); out["harness"] = harness(); out["skirt"] = coat_skirt(); out["collar"] = collar()
     out["cuirass"] = their_cuirass(False); out["bigcuirass"] = their_cuirass(True)
     out["gorget"] = gorget(False); out["biggorget"] = gorget(True); out["belly"] = belly(); out["tassets"] = tassets()
     for k in ("guard", "trooper", "heavy"): out["pack_" + k] = their_pack(k)
-    out["cape"] = cape()
     return out
 
 
@@ -435,15 +572,19 @@ LIMBS = ["forearmR", "forearmL", "thighR", "thighL", "shinR", "shinL", "kneeR", 
 WEARS = {
     "squad": {
         "leader": ["helmet_leader", "hair", "pack_leader", "capR", "bigcapL"],
-        "scout": ["helmet_scout", "pack_scout", "smallcapR", "smallcapL"],
+        "scout": ["helmet_scout", "gaiter", "pack_scout", "smallcapR", "smallcapL"],
         "gunner": ["helmet_gunner", "pack_gunner", "bigcapR", "bigcapL"],
-        "marksman": ["helmet_marksman", "hood", "cape_marksman", "capR", "smallcapL"],
+        "marksman": ["helmet_marksman", "hood", "pack_marksman", "capR", "smallcapL"],
     },
     "enemy": {
         "guard": LIMBS + ["helmet_guard", "cuirass", "gorget", "capR", "capL", "pack_guard"],
         "watchman": LIMBS + ["helmet_watch", "cuirass", "gorget", "capR", "capL", "pack_guard"],
-        "trooper": LIMBS + ["helmet_guard", "cuirass", "gorget", "capR", "bigcapL", "pack_trooper"],
-        "officer": LIMBS + ["helmet_officer", "cuirass", "biggorget", "capR", "capL", "cape"],
+        "patrolman": LIMBS + ["helmet_patrol", "cuirass", "gorget", "capR", "patrolcap", "pack_trooper"],
+        "trooper": ["crop", "monocle", "harness"],                                # roused from his bunk, and two more who share it
+        "trooper_b": ["crop_grey", "wrap", "harness"],
+        "trooper_c": ["cap_soft", "beard_dark", "harness"],
+        "officer": ["helmet_officer", "cuirass", "collar", "boardR", "boardL", "forearmR", "forearmL", "shinR", "shinL", "belly", "skirt"],
+        "relief": LIMBS + ["helmet_guard", "cuirass", "gorget", "bigcapR", "bigcapL", "pack_trooper"],
         "heavy": LIMBS + ["helmet_heavy", "bigcuirass", "biggorget", "bigcapR", "bigcapL", "pack_heavy"],
     },
 }
