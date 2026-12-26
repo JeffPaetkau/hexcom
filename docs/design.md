@@ -40,6 +40,10 @@ A quick soldier pays less for some actions, as a skill [Jeff].
 
 A move, once ordered, **runs to its end** even if the soldier spots somebody on the way [Jeff].
 
+If he comes upon somebody new on his way and can still see him from where he stops, he ends the move facing him, at no cost, but only if that is
+the one opponent in sight [Jeff]. New means not in his own view as the move began. He can still be turned afterwards. The same for both sides, but not
+for somebody relaxed.
+
 ## Sight
 
 Sight is geometry: lines from the eye to several points on the body, through ground, walls and props. The share that gets

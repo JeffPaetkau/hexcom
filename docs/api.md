@@ -185,6 +185,10 @@ side by side.
   moment, if he is alert or better, looks straight at the place (the 120 degrees in front), is within 40 m and sees at least 0.4 of the man, and not out
   of a lit room. It is for both sides. A guard who has had no word is not awake enough, one who has had a call still has to go and look, and a sighting
   nobody has any more, or a guess, is worth nothing. One of the squad who is keeping silent beside an unaware guard tells nobody. `NoticeRules.PointedOutMetres` 0 turns it off.
+- **The free turn.** Whoever has one new opponent in sight at the end of a move ends it facing him: a `Turned` of 0 ticks after the last `Stepped`. "In sight"
+  counts everybody he has had in his own view since the move began and has a line to now, looking or not; with two of them he keeps his front. It comes
+  before the last look and is tried again after it, so that somebody first made out on the last step counts too. `ShotAfter.TurnCost` is 0 for a known
+  man he will turn to.
 - A move runs to its end whoever comes into view: the owner's ruling.
 - Smoke is `ThrowOrder(at, GrenadeKind.Smoke)`, from `RosterEntry.Smokes` and `Soldier.Smokes`, at the price and reach of the other kind. The cloud (3 m,
   2.6 m high) stands at once and takes half of what is seen for each metre of it on the line from eye to chest: two metres hide a man. That share comes off

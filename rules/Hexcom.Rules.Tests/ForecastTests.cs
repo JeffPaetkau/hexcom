@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using Hexcom.Rules.Battles;
@@ -309,6 +310,48 @@ public sealed class ForecastTests
         battle.Commit(new DoorOrder("d"));
         battle.AnswerSuggested();
         Assert.Null(battle.Plan(new DoorOrder("d")).Door);
+    }
+
+    /// <summary>One of ours walks north past the end of a wall in the west. To the east of him, unseen until he is past it, stand one or two of theirs.</summary>
+    private static Battle PastAWall(Alertness ours = Alertness.Combat, bool second = false, Wall? another = null)
+    {
+        var walls = new[] { new Wall("w", new(4, 0.5), new(4, 30), 3) }.Concat(another is null ? Array.Empty<Wall>() : new[] { another }).ToArray();
+        var people = new List<RosterEntry> { Rosters.Ours(new(0, 8), 0, alertness: ours, initiative: 40), Rosters.Theirs(new(18, -3), 90, initiative: 2) };
+        if (second) people.Add(Rosters.Theirs(new(16, -9), 90, initiative: 1, name: "Other"));
+        return new Battle(Plans.Empty(40, walls), people, 1);
+    }
+
+    [Fact]
+    public void Somebody_who_comes_upon_one_man_on_his_way_ends_the_move_facing_him_for_nothing()
+    {
+        var battle = PastAWall();
+        var plan = battle.Commit(new MoveOrder(At(battle, 0, -5), Gait.Walk));
+        battle.AnswerSuggested();
+        var (me, him) = (battle.Everyone[0], battle.Everyone[1]);
+        Assert.True(Bearing.Apart(me.Facing, Bearing.Of(me.Hex, him.Hex)!.Value) < 1);
+        Assert.True(battle.View(Side.Player).ContactsOf(0).Single() is { InView: true });
+        Assert.Equal(plan.ApAfter, me.Ap);
+        Assert.Equal(0, Assert.Single(battle.Log.OfType<Turned>()).Ticks);
+
+        // He may still be turned, as at any other time, and walking on he does not turn back to a man he has had in view all along.
+        Assert.True(battle.Plan(new TurnOrder(0)).Allowed);
+        battle.Commit(new MoveOrder(At(battle, 0, -7), Gait.Walk));
+        Assert.Single(battle.Log.OfType<Turned>());
+    }
+
+    [Theory]
+    [InlineData("two of them")]
+    [InlineData("no longer to be seen")]
+    [InlineData("relaxed")]
+    public void He_keeps_his_front_if_there_are_two_or_the_one_is_out_of_sight_again_or_he_is_off_his_guard(string why)
+    {
+        var battle = PastAWall(why == "relaxed" ? Alertness.Relaxed : Alertness.Combat, second: why == "two of them", why == "no longer to be seen" ? new Wall("x", new(4, -30), new(4, -3.5), 3) : null);
+        battle.Commit(new MoveOrder(At(battle, 0, -6), Gait.Walk));
+        battle.AnswerSuggested();
+        if (why == "no longer to be seen") Assert.Contains(battle.View(Side.Player).EventsFrom(0), e => e is ContactChanged { Contact: { InView: true, Subject: 1 } });
+        if (why == "two of them") Assert.Equal(2, battle.View(Side.Player).ContactsOf(0).Count(c => c.InView));
+        Assert.Empty(battle.Log.OfType<Turned>());
+        Assert.True(Bearing.Apart(battle.Everyone[0].Facing, 0) < 31);
     }
 
     [Fact]

@@ -392,8 +392,9 @@ public sealed partial class Battle
                 return;
 
             case MoveOrder:
+                var had = s.Alertness == Alertness.Relaxed ? null : InHisView(s).ToHashSet();
                 if (plan.Move!.StanceCost > 0) TakeStance(s, StanceOf(plan.Move.Gait), plan.Move.StanceCost);
-                Run(new Running(s, Clock, plan.Move.Steps));
+                Run(new Running(s, Clock, plan.Move.Steps) { Had = had, Seen = had is null ? null : new HashSet<int>(had) });
                 return;
 
             case TurnOrder turn:

@@ -28,6 +28,9 @@ public sealed partial class Battle
         /// <summary>He was stopped by somebody he had not seen.</summary>
         public bool Stopped;
 
+        /// <summary>For a move: whom he had in his own view as it began, and whom at any time since. Null for somebody relaxed, who goes his way.</summary>
+        public HashSet<int>? Had, Seen;
+
         /// <summary>For an ambush: who gave the signal. The answers are then his own side's.</summary>
         public Soldier? Springer;
 
@@ -86,6 +89,7 @@ public sealed partial class Battle
 
         if (run.Steps.Count > 0 && run.Subject.InPlay)
         {
+            TurnToNewcomer(run);
             PickOut(run.Subject);
             Note(new MoveEnded(run.Subject.Id, run.Subject.Hex), Audience(run.Subject));
         }
@@ -141,7 +145,10 @@ public sealed partial class Battle
         s.Record.MetresMoved += metres;
         run.At++;
 
+        // Before the last look, so that whoever came up on the way is not lost by it.
+        if (!run.Walking) TurnToNewcomer(run);
         Watch(s, to.Tick - from.Tick, moving: true);
+        run.Seen?.UnionWith(InHisView(s));
         var after = InViewOf(s.Side.Other(), s);
         Note(new Stepped(s.Id, from.Hex, to.Hex, from.Spot, to.Spot, to.Kind, s.Stance, to.Facing, to.Tick - from.Tick, after),
             s.Side.Flag() | (before || after ? s.Side.Other().Flag() : Sides.None), began);
@@ -149,6 +156,21 @@ public sealed partial class Battle
         var carries = (s.Stance == Stance.Standing ? Rules.Noise.Walk : Rules.Noise.CrouchedWalk) * s.Stats.Loudness;
         Sound(s, s.Hex, NoiseKind.Footsteps, carries, Rules.Noise.FootfallGain * metres);
         return true;
+    }
+
+    private IEnumerable<int> InHisView(Soldier s) => Opponents(s).Where(o => Of(s, o).InView).Select(o => o.Id);
+
+    /// <summary>
+    /// He came upon somebody on his way, and can still see him from where he stops if he looks: then he ends the move facing him, for nothing. Only if
+    /// that is the one opponent in sight, for with two of them it is his to choose.
+    /// </summary>
+    private void TurnToNewcomer(Running run)
+    {
+        if (run.Seen is null || run.Had is null) return;
+        var s = run.Subject;
+        var inSight = Opponents(s).Where(o => run.Seen.Contains(o.Id) && Field.Exposure(s.Hex, s.Stance, o.Hex, o.Stance) >= Rules.Noticing.LeastExposure
+                                              && Metres(s.Hex, o.Hex) <= Rules.Noticing.FarthestMetres).Take(2).ToList();
+        if (inSight.Count == 1 && !run.Had.Contains(inSight[0].Id) && Bearing.Of(s.Hex, inSight[0].Hex) is { } toward && Bearing.Apart(s.Facing, toward) >= 1) Face(s, toward, 0);
     }
 
     /// <summary>Stopped while passing a friend, he does not end up standing on him.</summary>
