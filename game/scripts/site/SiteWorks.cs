@@ -411,9 +411,9 @@ internal sealed class SiteWorks
             var c = Plan.Corners(new Point(x, z), width, depth, turn);
             for (var i = 0; i < 3; i++) Line(c[i].X, c[i].Z, c[i + 1].X, c[i + 1].Z);
         }
-        Bay(-9.6, 13.2, 5.6, 3.4, -32);
-        Bay(13.6, 13.6, 7.6, 4.2, 34);
-        Bay(20.4, -3.2, 7.4, 3.8, 81);
+        Bay(-6.9, 21.3, 5.4, 3.0, 85);
+        Bay(18.4, 13.4, 7.2, 3.8, 78);
+        Bay(20.5, -2.9, 7.4, 3.8, 81);          // where freight is set down: two crates in it now
         Bay(20.6, 6.8, 7.4, 3.8, 78);
         foreach (var side in new[] { -0.9, 0.9 }) Line(-13.4, 1.0 + side, -3.6, -2.4 + side);
 

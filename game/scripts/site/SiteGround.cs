@@ -214,8 +214,8 @@ internal static class SiteGround
 
     private static readonly Point[][] Drives =
     {
-        new Point[] { new(5, 31), new(4.6, 24), new(6.5, 16), new(9.5, 11.5), new(13.4, 9.6), new(17.5, 11.5) },
-        new Point[] { new(5, 30), new(4.4, 22), new(1, 17), new(-4.5, 16.6), new(-9.6, 13.2) },
+        new Point[] { new(5, 31), new(4.6, 24), new(6.5, 16), new(10.5, 15.4), new(14.4, 17.4), new(17.8, 15.6) },
+        new Point[] { new(5, 30), new(4.4, 22), new(1, 17), new(-4.5, 16.6), new(-7.0, 19.2) },
         new Point[] { new(4.8, 26), new(5.4, 17), new(9, 8.5), new(14.5, 2.5), new(20.4, 1.6), new(26, -1), new(31, -3) },
         new Point[] { new(4.4, 20), new(-1.4, 10.4), new(-8, 8.6), new(-12.4, 3), new(-15.4, -6), new(-15.4, -11.8) },
         new Point[] { new(20, 1.6), new(26.6, -4), new(29.4, -11.4), new(30.4, -18), new(26, -20), new(20, -19.6) },

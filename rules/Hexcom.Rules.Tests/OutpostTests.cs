@@ -272,6 +272,19 @@ public class OutpostTests
             Assert.False(Sees((quarters[i].X, 1.65, quarters[i].Z), quarters[k], 1.5), $"{quarters[i]} looks straight at {quarters[k]}");
     }
 
+    [Theory]
+    [InlineData("the gate to the porch", 9.5, 22, 16.5, -6)]
+    [InlineData("the length of the yard", 12.5, 1, 12.5, 21)]
+    [InlineData("the porch right across the pad", 12, -12, 44, -12)]
+    [InlineData("the mouth of the gully to the yard", 40, -17.5, 24, -1)]
+    [InlineData("the rear strip to the pad", 19, -26, 30, -8)]
+    public void Long_lanes_of_sight_run_across_the_yard_and_the_pad(string lane, double x, double z, double toX, double toZ)
+    {
+        // Play showed that one saw too little: whatever is taller than a man stands beside these lines, and only what comes to the waist in them.
+        var eye = (x, Outpost.Ground.Height(x, z) + 1.65, z);
+        Assert.True(Spots(eye, new Point(toX, toZ), 1.5), lane);
+    }
+
     [Fact]
     public void The_core_is_not_seen_from_outside()
     {

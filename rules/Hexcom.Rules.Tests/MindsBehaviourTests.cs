@@ -88,7 +88,8 @@ public class MindsBehaviourTests
 
         var core = Station.Places.First(p => p.Kind == PlaceKind.Objective).At;
         Assert.True(Man(play, "Hale").Hex.Point().DistanceTo(core) < 8, "nobody stayed with the core");
-        Assert.True(Man(play, "Sorel").Hex.Point().DistanceTo(Station.Places.First(p => p.Id == "post-pad").At) < 11, "the pad was left open");
+        // Anywhere at the pad will do, not only at his post: its edge is ten metres and a half from the middle.
+        Assert.True(Man(play, "Sorel").Hex.Point().DistanceTo(OutpostGround.Pad) < 15, "the pad was left open");
         var reasons = play.Hostile.Trace.Thoughts.Where(t => t.Round == 4).Select(t => t.Reason).Distinct().Count();
         Assert.True(reasons >= 5, "they are all doing the same thing");
     }
@@ -191,9 +192,9 @@ public class MindsBehaviourTests
         _out.WriteLine(string.Join("\n", sorel));
         // Told where it is or not, it is something going on elsewhere.
         Assert.Contains(sorel, t => t.Reason.StartsWith("shooting, far off to the", StringComparison.Ordinal) || t.Reason.StartsWith("holding his post", StringComparison.Ordinal));
-        // He does more than one thing about it, and none of it is leaving the pad.
+        // He does more than one thing about it, and none of it is leaving the pad, until it has gone on so long that he goes to cut them off.
         Assert.True(sorel.Where(t => t.Round >= 3).Select(t => t.Reason).Distinct().Count() >= 3, "he stares");
-        Assert.All(sorel, t => Assert.True(t.Hex.Point().DistanceTo(Station.Places.First(p => p.Id == "post-pad").At) < 11));
+        Assert.All(sorel.Where(t => t.Round < 6 || !t.Reason.StartsWith("cutting them off", StringComparison.Ordinal)), t => Assert.True(t.Hex.Point().DistanceTo(Station.Places.First(p => p.Id == "post-pad").At) < 11));
         Assert.DoesNotContain(sorel, t => t.Mood == "Fighting");
     }
 
@@ -426,6 +427,24 @@ public class MindsBehaviourTests
         public ReactionOption React(SideView view, ReactionOffer offer) => offer.Options.First(o => o.Action == ReactionAction.Hold);
     }
 
+    /// <summary>Whether any of theirs had one of ours in view at this moment, or since the round before began.</summary>
+    private static bool SawSomebody(Battle battle, int at, int round)
+    {
+        var inView = new HashSet<(int, int)>();
+        var began = 0;
+        var last = -1;
+        foreach (var e in battle.Log.TakeWhile(e => e.At <= at))
+        {
+            if (e is RoundBegan r && r.Round == round - 1) began = e.At;
+            if (e is not ContactChanged c || battle.Everyone[c.Observer].Side != Side.Hostile) continue;
+            if (inView.Contains((c.Observer, c.Subject)) || c.Contact.InView) last = e.At;
+            if (c.Contact.InView) inView.Add((c.Observer, c.Subject));
+            else inView.Remove((c.Observer, c.Subject));
+        }
+
+        return inView.Count > 0 || last >= began;
+    }
+
     [Fact]
     public void In_a_stand_off_somebody_comes_to_look()
     {
@@ -437,7 +456,8 @@ public class MindsBehaviourTests
             var went = free.Where(t => t.Reason.StartsWith("looking for", StringComparison.Ordinal) || t.Reason.StartsWith("going to look", StringComparison.Ordinal) || t.Reason.StartsWith("searching", StringComparison.Ordinal)).ToList();
             Assert.True(went.Count > 0, $"seed {seed}: nobody came");
             looking += went.Count;
-            holding += free.Count(t => t.Reason.StartsWith("holding them", StringComparison.Ordinal) || t.Reason.StartsWith("keeping their heads down", StringComparison.Ordinal));
+            // Holding somebody they have in sight, or had until a moment ago, is what they are there for. The other kind is the stand-off.
+            holding += free.Count(t => (t.Reason.StartsWith("holding them", StringComparison.Ordinal) || t.Reason.StartsWith("keeping their heads down", StringComparison.Ordinal)) && !SawSomebody(play.Battle, t.At, t.Round));
         }
 
         _out.WriteLine($"holding {holding}, looking {looking}");

@@ -156,6 +156,9 @@ alarm makes it harder and does not end it.
 - Four ways in: the front gate, a gap in the fence, over the rear wall, round by the landing pad. The player picks one on the briefing and
   starts about 25 m from it, so the walking is short; no patrolman comes within 30 m of the start in the first two rounds [ours].
   The gate is the bold and hardest way, the gap in between, the rear and the pad (down a gully) reward patience. The briefing says so.
+- One sees far across the open ground, over cover that comes to the waist [trial, 2026-12-26: Jeff found that seeing was too short]. What is taller
+  than a man stands along the fence, along the buildings or end on to the long views: gate to command block, the length of the yard, command block
+  across the pad, gully to yard. The starts stay hidden from posts and patrol, and so does the way down the gully.
 - A generator switch in the shed cuts the energy fence, the alarm and the lamps, and everybody notices. The relief then comes after 10
   rounds, because the station no longer answers [ours].
 - Easy, Normal and Hard change how fast the guards settle on something, how well they shoot and when the relief comes, never what they

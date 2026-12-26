@@ -140,7 +140,7 @@ public sealed class ForecastTests
     public void A_shot_promised_from_the_end_of_a_move_is_there_when_he_arrives()
     {
         int kept = 0, broken = 0, rightlyNot = 0, tooModest = 0;
-        var seeds = (Environment.GetEnvironmentVariable("HEXCOM_STRESS") ?? "6-7").Split('-').Select(int.Parse).ToArray();
+        var seeds = (Environment.GetEnvironmentVariable("HEXCOM_STRESS") ?? "6-8").Split('-').Select(int.Parse).ToArray();
         for (var seed = seeds[0]; seed <= seeds[1]; seed++)
         {
             var battle = new Battle(Rosters.Station, Rosters.Outpost(Rosters.Station), seed);

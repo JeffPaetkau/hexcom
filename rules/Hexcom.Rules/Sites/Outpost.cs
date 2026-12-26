@@ -217,14 +217,16 @@ public static class Outpost
         // The front yard, in lines from the gate up to the door. First line: the chicane.
         b.Prop("chicane-a", "barrier", new(2.9, 20.2), 2.6, 0.6, 1.0, 12);
         b.Prop("chicane-b", "barrier", new(7.7, 16.6), 2.6, 0.6, 1.0, 5);
-        // Second line: the carrier, barriers, the rover.
-        b.Prop("carrier", "carrier", new(13.6, 13.6), 6.2, 2.8, 2.3, 34);
+        // Second line: barriers, across the middle. What is taller than a man stands round the edge of the yard, not in it, so that from the gate one
+        // looks right across to the command block, over cover that comes to the waist: the carrier end to end with the freight, the rover by the gatehouse.
+        b.Prop("carrier", "carrier", new(18.4, 13.4), 6.2, 2.8, 2.3, 78);
+        b.Prop("yard-barrier-e", "barrier", new(12.4, 12.2), 2.6, 0.6, 1.0, 40);
         b.Prop("yard-barrier-a", "barrier", new(-2.0, 14.0), 2.6, 0.6, 1.0, -14);
         b.Prop("yard-barrier-b", "barrier", new(1.6, 13.1), 2.6, 0.6, 1.0, -14);
-        b.Prop("rover", "rover", new(-9.6, 13.2), 4.4, 2.1, 1.8, -32);
+        b.Prop("rover", "rover", new(-6.9, 21.3), 4.4, 2.1, 1.8, 85);
         // Third line: stores set down in the middle of the yard.
         b.Prop("yard-crate-a", "crate", new(3.2, 6.6), 1.5, 1.5, 1.1, 12, Matter.Light);
-        b.Prop("yard-crate-b", "crate-tall", new(5.1, 5.9), 1.3, 2.2, 2.1, 20, Matter.Light);
+        b.Prop("yard-crate-b", "crate", new(5.1, 5.9), 1.3, 2.2, 1.1, 20, Matter.Light);
         b.Prop("yard-crate-c", "crate", new(3.8, 8.3), 1.2, 1.2, 1.0, -9, Matter.Light);
         b.Prop("yard-barrier-c", "barrier", new(-5.6, 5.6), 2.6, 0.6, 1.0, 38);
         b.Prop("yard-barrier-d", "barrier", new(11.4, 4.6), 2.6, 0.6, 1.0, -20);
@@ -234,8 +236,8 @@ public static class Outpost
 
         // West: past the barracks from the gap to the side door.
         b.Prop("gap-crate", "crate", new(-26.4, -6.6), 1.5, 1.5, 1.1, 24, Matter.Light);
-        b.Prop("fuel-silo", "tank-round", new(-18.4, -5.2), 2.6, 2.6, 3.2);
-        b.Prop("lane-drum", "drum", new(-19.6, -9.8), 1.5, 1.0, 1.4, 48, Matter.Light);
+        b.Prop("fuel-silo", "tank-round", new(-19.5, -5.0), 2.6, 2.6, 3.2);
+        b.Prop("lane-drum", "drum", new(-19.6, -9.8), 1.5, 1.0, 1.1, 48, Matter.Light);
         b.Prop("lane-pipes", "pipes", new(-12.6, -9.2), 4.2, 1.2, 1.0, 28);
         b.Prop("water-tank", "tank-round", new(-12.5, -17.5), 2.6, 2.6, 2.8);
         b.Prop("lane-barrier", "barrier", new(-11.4, -3.6), 2.6, 0.6, 1.0, 72);
@@ -248,34 +250,41 @@ public static class Outpost
         b.Prop("rear-crate-a", "crate", new(9.6, -27.2), 1.7, 1.2, 1.1, 16, Matter.Light);
         b.Prop("rear-crate-b", "crate", new(-4.6, -26.6), 1.4, 1.4, 1.0, -8, Matter.Light);
         b.Prop("rear-drums", "drums", new(19.0, -23.6), 1.7, 0.9, 1.0, 40);
-        b.Prop("rear-tank", "tank-long", new(24.4, -24.6), 4.8, 1.9, 2.2, 78);
+        // Along the wall, not across the strip.
+        b.Prop("rear-tank", "tank-long", new(23.6, -27.8), 4.8, 1.9, 2.2, -6);
     }
 
     private static void PadSide(Builder b)
     {
-        // The container row that parts the yard from the pad, with one way through it.
-        b.Prop("container-north", "container", new(20.4, -3.2), 6.1, 2.44, 2.6, 81);
+        // Between the yard and the pad: one stack, and freight set down in the open beside it that is seen and shot over. The other containers stand along
+        // the fence and along the command block, end on to whoever looks from the yard to the pad.
+        b.Prop("freight-a", "crate", new(20.8, -4.6), 1.7, 1.3, 1.1, 81, Matter.Light);
+        b.Prop("freight-b", "crate", new(20.2, -1.2), 1.5, 1.5, 1.1, 70, Matter.Light);
+        b.Prop("container-north", "container", new(30.4, 13.6), 6.1, 2.44, 2.6, 99);
         b.Prop("container-stack", "container-stack", new(20.6, 6.8), 6.1, 2.44, 5.2, 78);
-        b.Prop("container-far", "container", new(23.6, -14.8), 6.1, 2.44, 2.6, 38);
+        b.Prop("container-far", "container", new(17.4, -19.0), 6.1, 2.44, 2.6, 79);
 
-        b.Prop("shuttle", "shuttle", new(36.4, -6.2), 11.4, 3.4, 3.4, 31);
+        // End on to the gully and to the yard: broadside it shut off the whole pad.
+        b.Prop("shuttle", "shuttle", new(35.6, -5.8), 11.4, 3.4, 3.4, 121);
         b.Prop("pad-crate-a", "crate", new(29.2, 1.8), 1.5, 1.5, 1.1, 40, Matter.Light);
-        b.Prop("pad-crate-b", "crate-tall", new(30.6, 3.4), 1.3, 2.0, 2.0, 28, Matter.Light);
-        b.Prop("pad-crate-c", "crate-tall", new(43.0, -13.2), 2.4, 1.3, 2.1, 12, Matter.Light);
+        b.Prop("pad-crate-b", "crate", new(30.6, 3.4), 1.3, 2.0, 1.1, 28, Matter.Light);
+        b.Prop("pad-crate-c", "crate", new(43.0, -13.2), 2.4, 1.3, 1.1, 12, Matter.Light);
         b.Prop("pad-loader", "loader", new(32.6, -14.2), 2.6, 1.4, 1.9, -18);
         b.Prop("pad-barrier", "barrier", new(27.6, -9.6), 2.6, 0.6, 1.0, 84);
 
-        b.Prop("tower-barrier", "barrier", new(19.4, 18.4), 2.6, 0.6, 1.0, 66);
-        b.Prop("tower-crate", "crate", new(28.6, 12.6), 1.5, 1.5, 1.1, 15, Matter.Light);
+        b.Prop("tower-barrier", "barrier", new(18.6, 19.6), 2.6, 0.6, 1.0, 12);
+        b.Prop("tower-crate", "crate", new(27.6, 10.6), 1.5, 1.5, 1.1, 15, Matter.Light);
     }
 
     /// <summary>The approaches: rock and wreckage, in lines a careful man can join up.</summary>
     private static void Country(Builder b)
     {
         // To the gate.
-        b.Prop("dead-hauler", "wreck", new(-9.4, 32.6), 5.6, 2.4, 2.2, -21);
+        b.Prop("dead-hauler", "wreck", new(-9.2, 30.2), 5.6, 2.4, 2.2, 95);
         b.Prop("road-block-a", "block", new(0.6, 31.2), 1.7, 0.8, 1.0, 14);
         b.Prop("road-block-b", "block", new(12.6, 31.0), 1.7, 0.8, 1.0, -28);
+        b.Prop("road-block-c", "block", new(-3.4, 34.6), 1.7, 0.8, 1.0, 24);
+        b.Prop("road-block-d", "block", new(18.4, 34.0), 1.7, 0.8, 1.0, -40);
         Rock("rock-front-a", -20.2, 30.6, 4.2, 2.8, 2.2, 28);
         // Two more with a way out between them: without these there is no dead ground near the gate to start in.
         Rock("rock-front-c", -15.5, 36.0, 5.6, 3.0, 2.7, 30);
@@ -295,18 +304,19 @@ public static class Outpost
         Rock("rock-rear-d", 24.0, -36.4, 4.8, 3.2, 2.6, -12);
         // East and south-east.
         Rock("rock-east-a", 48.2, -25.6, 3.8, 3.0, 2.2, 44);
-        // Along the gully, where somebody could otherwise look down the length of it: the patrol from the rear strip and the pad, the pad watch, the tower.
+        // Along the gully, where somebody could otherwise look down the length of it. The biggest, at the bend, comes only to the waist: it stands
+        // before the whole pad, and a man in the gully is hidden without it. The others stay tall, for they are also what a squad gets behind that leaves this way.
         Rock("rock-gully-a", 32.5, -30.5, 4.2, 2.8, 2.3, 60);
         // Freight, not a rock: it stands on the painted edge of the pad.
-        b.Prop("pad-crate-gully", "crate-tall", new(37.0, -17.0), 4.2, 2.8, 2.3, 60, Matter.Solid);
-        Rock("rock-gully-c", 44.7, -21.3, 4.8, 3.0, 2.6, 120);
+        b.Prop("pad-crate-gully", "crate-tall", new(37.0, -17.0), 2.8, 2.4, 2.3, 60, Matter.Solid);
+        Rock("rock-gully-c", 44.7, -21.3, 4.8, 3.0, 1.2, 120);
         Rock("rock-gully-d", 38.5, -26.0, 4.2, 2.8, 2.3, 120);
         Rock("rock-gully-e", 35.5, -21.5, 3.4, 2.2, 2.2, 60);
-        Rock("rock-gully-f", 41.5, -30.5, 3.4, 2.2, 2.2, 60);
+        Rock("rock-gully-f", 45.6, -34.0, 3.4, 2.2, 2.2, 60);
         Rock("rock-east-b", 54.6, -13.0, 2.8, 2.0, 1.2, 70);
         Rock("rock-east-c", 53.0, 12.4, 4.2, 2.8, 2.3, -38);
         Rock("rock-east-d", 40.6, 18.8, 2.6, 2.0, 1.1, 22);
-        Rock("rock-road-a", 34.6, 32.0, 4.2, 3.0, 2.4, 6);
+        Rock("rock-road-a", 34.6, 32.0, 4.2, 3.0, 1.2, 6);
         Rock("rock-road-b", 22.6, 31.6, 2.3, 1.7, 1.1, -34);
 
         void Rock(string id, double x, double z, double width, double depth, double height, double turn)
