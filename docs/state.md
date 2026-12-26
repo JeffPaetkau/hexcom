@@ -17,5 +17,10 @@ thinks won 4 of 6 on the first builds and 3 of 8 since. The bot compares version
 - Crossing the yard from the gate under overwatch is what loses that raid: look at the cover there, not at the guards' aim or the relief.
 - The third trooper's head never appears: only two are off duty.
 
+**After Jeff's first evening with it (2026-12-26).** Low walls are vaulted and not walked through; somebody alert knows of a man within 4 m all
+round him; the siren dies away; Morgan is the real model. His files are in `game/assets/soldiers/morgan` on Jeff's PC only (git ignores them: the
+repository is public and Jeff has not said they may be published); without them he is the plain figure. `art/characters/tactical/morgan.sh` makes
+them again. Waiting for Jeff's word: a real health bar on every guard in sight, and what is left on the ground of a guard who goes out of sight.
+
 **The play-test tool** is on branch `play` (`tools/play`): it plays a raid in text with only what the screen tells. Worth more than any number
 of bot matches. Merge the build into it before each round.
