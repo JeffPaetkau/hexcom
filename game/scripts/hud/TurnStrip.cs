@@ -98,8 +98,24 @@ public partial class TurnStrip : HudPart
 
     private string NameOf(TurnSlot s, bool brief) => s.ShapeOnly ? "Someone" : brief && s.Side == HudSide.Theirs && (s.Mark ?? s.Number?.ToString()) is { } mark ? mark : s.Name;
 
+    /// <summary>The room for the face of one of ours or the sign of one of theirs, before the name.</summary>
+    private static float SignOf(bool brief) => brief ? 17 : 27;
+
+    private void PaintSign(TurnSlot s, float x, bool brief, Color colour)
+    {
+        var at = new Vector2(x + (brief ? 6 : 11), brief ? 11 : 17);
+        if (s.Side == HudSide.Ours)
+        {
+            if (brief) this.Icon("stand", at, 15, colour);
+            else { var frame = new Rect2(x, 4, 22, 27); Portrait(frame, s.Portrait, s.Role, colour: true); this.Outline(frame, colour.Fade(0.7f)); }
+        }
+        else if (s.ShapeOnly) { var shape = Diamond(at, brief ? 6 : 10); for (var i = 0; i < 4; i++) this.Dashes(shape[i], shape[(i + 1) % 4], colour, 1.3f, 2.6f, 2f); }
+        else if (s.Mind is { } mind && !brief) this.Hostile(at, 10.5f, HudIcons.Of(mind), Of(mind));
+        else this.Fill(Diamond(at, brief ? 6 : 8), s.Mind is { } m ? Of(m) : colour);
+    }
+
     private float WideOf(TurnSlot s, bool brief)
-        => Mathf.Max(HudStyle.Width(NameOf(s, brief), Strong, 16), brief ? 0 : HudStyle.Width(NoteOf(s, HasCore(s)), Body, 13));
+        => SignOf(brief) + Mathf.Max(HudStyle.Width(NameOf(s, brief), Strong, 16), brief ? 0 : HudStyle.Width(NoteOf(s, HasCore(s)), Body, 13));
 
     private float WidthOf(bool brief)
     {
@@ -172,9 +188,11 @@ public partial class TurnStrip : HudPart
             var wide = WideOf(slot, _brief);
             var hot = Hot == slot.Id;
             var colour = slot.ShapeOnly ? Soft : slot.Side == HudSide.Theirs ? Theirs : Ours;
-            this.WordsOver(new Vector2(x, 1), name, Strong, 16, acting || hot ? Ink : colour);
+            PaintSign(slot, x, _brief, colour);
+            var words = x + SignOf(_brief);
+            this.WordsOver(new Vector2(words, 1), name, Strong, 16, acting || hot ? Ink : colour);
             var tint = HasCore(slot) ? Gold : slot.Mind is { } mind ? Of(mind) : Soft;
-            if (!_brief) this.WordsOver(new Vector2(x, 19), note, Body, 13, slot.Mind == Mind.Unaware ? Faint : tint);
+            if (!_brief) this.WordsOver(new Vector2(words, 19), note, Body, 13, slot.Mind == Mind.Unaware ? Faint : tint);
             else if (note != "") DrawRect(new Rect2(x, 21, wide, 2), tint);
             if (acting) DrawRect(new Rect2(x, Rule - 1, wide, 2), Ink);
             var id = slot.Id;

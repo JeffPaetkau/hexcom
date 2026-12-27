@@ -29,6 +29,8 @@ public sealed class CommandLine
         Pitch = Number("--pitch");
         Zoom = Number("--zoom");
         Hover = Pair("--hover");
+        Pin = Pair("--throw");
+        ThrowsSmoke = Has("--smokes");
         Range = Has("--range");
         Size = Text("--size") == "1080" ? new Vector2I(1920, 1080) : Text("--size") == "4k" ? new Vector2I(3840, 2160) : new Vector2I(1600, 900);
         Measure = Has("--measure");
@@ -100,6 +102,10 @@ public sealed class CommandLine
 
     /// <summary>A place on the plan to treat as the cursor.</summary>
     public Vector2? Hover { get; }
+
+    /// <summary>Where a grenade in his hand is to land while <see cref="Hover"/> is the place he would go to for it.</summary>
+    public Vector2? Pin { get; }
+    public bool ThrowsSmoke { get; }
 
     /// <summary>For a picture: with the range on the ground, as if Z had been pressed.</summary>
     public bool Range { get; }

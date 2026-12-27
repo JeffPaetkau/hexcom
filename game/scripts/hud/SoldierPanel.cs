@@ -49,7 +49,9 @@ public partial class SoldierPanel : HudPart
         // Where they are all the same there is nothing to tell by it.
         if (Hud.RolesDiffer) x += this.Words(new Vector2(x, 15), s.Role.ToLowerInvariant(), Body, 15, Soft) + 8;
         if (s.CarryingCore) this.Words(new Vector2(x, 15), "has the core", Body, 15, Gold);
-        this.WordsRight(new Vector2(W - Pad, 15), s.Stance == HudStance.Crouching ? "crouching" : "standing", Body, 15, Soft);
+        var stance = s.Stance == HudStance.Crouching ? "crouching" : "standing";
+        this.WordsRight(new Vector2(W - Pad, 15), stance, Body, 15, Soft);
+        this.Icon(s.Stance == HudStance.Crouching ? "crouch" : "stand", new Vector2(W - Pad - HudStyle.Width(stance, Body, 15) - 15, 22), 19, Ink);
 
         PaintPoints(s, 38);
         DrawRect(new Rect2(Pad, 81, W - 2 * Pad, 1), Hair);
@@ -62,7 +64,8 @@ public partial class SoldierPanel : HudPart
     {
         const float count = 154f;
         var share = s.HpMax > 0 ? (float)s.Hp / s.HpMax : 0;
-        this.Words(new Vector2(Pad, y), "Health", Body, 15, Soft);
+        this.Icon("health", new Vector2(Pad + 7, y + 9), 13, OfHealth(share));
+        this.Words(new Vector2(Pad + 21, y), "Health", Body, 15, Soft);
         var x = count + this.Words(new Vector2(count, y), $"{s.Hp}", Strong, 15, OfHealth(share));
         this.Words(new Vector2(x + 3, y), $"/ {s.HpMax}", Body, 15, Faint);
 
@@ -75,13 +78,15 @@ public partial class SoldierPanel : HudPart
             if (left is not { } n) return;
             this.WordsRight(new Vector2(right, y + down), $"{n}", Strong, 15, n > 0 ? Ink : Faint);
             this.WordsRight(new Vector2(right - 14, y + down), what, Body, 15, n > 0 ? Soft : Faint);
+            this.Icon(what, new Vector2(right - 76, y + down + 9), 17, n > 0 ? Ink : Faint.Fade(0.5f));
         }
 
         if (s.Weapon is not { } w) return;
         y += 20;
         var kinetic = w.Family == WeaponFamily.Kinetic;
         var spent = kinetic ? w.Rounds == 0 : w.Heat >= 1f;
-        this.Words(new Vector2(Pad, y), Fit(w.Name, Body, 15, count - Pad - 8), Body, 15, spent ? Red : Soft);
+        this.Icon(kinetic ? "kinetic" : "energy", new Vector2(Pad + 7, y + 9), 16, spent ? Red : Ink);
+        this.Words(new Vector2(Pad + 21, y), Fit(w.Name, Body, 15, count - Pad - 29), Body, 15, spent ? Red : Soft);
         if (kinetic)
         {
             var low = w.Magazine > 0 && w.Rounds <= w.Magazine / 4f;

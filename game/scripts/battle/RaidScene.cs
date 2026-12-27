@@ -176,6 +176,7 @@ public partial class RaidScene : Node3D
 
         Stalls.Note("may begin");
         _built = true;
+        _hud.SceneIsUp();
         if (!briefed || _wanted) Start();
         if (_asked.Read is { } reading) GetTree().CreateTimer(reading).Timeout += () => _hud.RaiseBriefingAccepted();
         if (_asked is { Shot: not null, Scenario: null, Auto: false }) _pictures.Ready();
@@ -332,7 +333,7 @@ public partial class RaidScene : Node3D
             _still = 0;
             _tips.Heed(e, _stage);
             // What was shown, in the log: when somebody says that a thing looked wrong it can be found again.
-            if (!_asked.Unattended && e is not (NoiseHeard or ContactChanged)) GD.Print($"  {e}");
+            if (!_asked.Unattended && e is not (NoiseHeard or ContactChanged or HealthSeen)) GD.Print($"  {e}");
         };
 
         _intent = new Intent(_referee, _stage, _survey, _cast, _camera, _site, _hud, _footing) { Hands = !_asked.Unattended || _asked.HandTest };
@@ -366,6 +367,11 @@ public partial class RaidScene : Node3D
         if (_battle.Mission.PowerCut) _site.SetPower(false);
 
         _stage.Set(_referee.Look());
+        if (_asked.Scenario is not null)
+        {
+            foreach (var e in _referee.SoFar()) _stage.Apply(e);
+            _stage.Set(_referee.Look());
+        }
         _cast.Settle(true);
         _playback.KnowThem();
         _playback.SetSmoke(_asked.Smoke is { } puff ? new[] { Puff(field, puff) } : _referee.View.Field.Clouds);
@@ -1114,10 +1120,15 @@ public partial class RaidScene : Node3D
             return;
         }
         if (_asked.Hover is { } at) _intent.CursorAt = new Vector3(at.X, _site.HeightAt(at.X, at.Y), at.Y);
+        if (_asked.Pin is { } pin)
+        {
+            _intent.Choose(_asked.ThrowsSmoke ? "smoke" : "grenade");
+            _intent.PinAt = new Vector3(pin.X, _site.HeightAt(pin.X, pin.Y), pin.Y);
+        }
         if (_asked.Shot is null || _asked.When is not null || _pictures.Waiting) return;
         if (_asked.Scenario is { } scenario)
         {
-            if (Scenarios.Then(scenario) is { } action) _intent.Choose(action);
+            if (_asked.Pin is null && Scenarios.Then(scenario) is { } action) _intent.Choose(action);
             if (_asked.Hover is null && _intent.Targets().FirstOrDefault(-1) is var t and >= 0 && _cast.Of(t) is { } target)
                 _intent.CursorAt = scenario == "smoke" ? _footing.At(Smoker.Before(_battle.Active!.Hex, _stage.Best(t)!.Place)) : target.Feet;
             if (_asked.Hover is null && scenario == "round" && Scenarios.Round(_battle) is { } hidden) _intent.CursorAt = _footing.At(hidden.Place);

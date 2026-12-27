@@ -161,7 +161,8 @@ What kills careful play is not being told enough before an order, so every forec
 who would see him there, who could hit him there or on the way, his cover, the best shot he would have from there and what stops it,
 what is known behind a door. **A forecast says only what the squad knows**: "might" for a man who may have turned or gone, never that
 somebody is on overwatch, never a hint about a room nobody has seen. A shot it promises can be fired. Every number on the screen comes
-from one sum.
+from one sum. **A guard in sight shows his true health** [Jeff]; one out of sight shows what he had when last seen, in grey, and nothing on the
+screen or in the sound says what became of him since.
 
 **When something cannot be done it says why** [ours]: too far by so many points and which way round, what a grenade would hit from the place he means to
 throw it from, and how much worse a second shot in the same turn is.

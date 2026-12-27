@@ -160,12 +160,12 @@ public abstract partial class HudPart : Control
     }
 
     /// <summary>A small photograph. Without one the place is empty, or holds a drawn bust when that is asked for.</summary>
-    protected void Portrait(Rect2 at, Texture2D? picture, string role, float dim = 1f)
+    protected void Portrait(Rect2 at, Texture2D? picture, string role, float dim = 1f, bool colour = false)
     {
         DrawRect(at, new Color(0.13f, 0.135f, 0.135f, dim));
         if (picture is not null)
         {
-            var file = OnFile(picture);
+            var file = colour ? picture : OnFile(picture);
             var size = file.GetSize();
             // Fill the frame and cut what is over, keeping the top, where the face is.
             var shown = at.Size / Mathf.Max(at.Size.X / size.X, at.Size.Y / size.Y);

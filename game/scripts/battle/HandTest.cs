@@ -218,6 +218,23 @@ public sealed partial class HandTest : Node
             // Think for a while: he must still be seen to walk afterwards.
             await Frames(400);
 
+            // Out of reach: how far short he is, and no order from a click.
+            var beyond = _referee.View.Reach(me, Gait.Crouched);
+            if (Enumerable.Range(-60, 121).SelectMany(q => Enumerable.Range(-60, 121).Select(r => new Hex(me.Hex.Q + q, me.Hex.R + r)))
+                    .Where(h => !beyond.Contains(h) && _referee.View.Field.CanStand(h) && Clear(h) && _referee.View.Plan(new MoveOrder(h, Gait.Crouched)).Far is not null)
+                    .OrderBy(h => h.DistanceTo(me.Hex)).Skip(20).Cast<Hex?>().FirstOrDefault() is { } off)
+            {
+                await Move(OnScreen(off));
+                await Frames(10);
+                var far = _intent.Hover is { } on && on != me.Hex ? _referee.View.Plan(new MoveOrder(on, Gait.Crouched)).Far : null;
+                Check("out of reach the card says by how much", far is not null && _hud.State.Hover?.WhyNot?.Contains($" {far.Short} point") == true, $"{_intent.Hover}, wanted {off}: {_hud.State.Hover?.WhyNot} {far?.Short}");
+                await Picture();
+                log = _referee.View.LogLength;
+                await Click(OnScreen(off));
+                await Frames(10);
+                Check("and a click there sends nobody", _referee.View.LogLength == log && _intent.Open);
+            }
+
             // Point, then walk.
             Hex[] Goals() => _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost is > 15 and < 40 && Clear(r.Hex)).OrderBy(r => r.Hex.Q).Select(r => r.Hex).ToArray();
             for (var i = 0; i < 4 && Goals().Length == 0; i++)
@@ -317,6 +334,32 @@ public sealed partial class HandTest : Node
                 await Frames(10);
                 Check("and what it would do there is said", _hud.State.Smoke is { Refusal: null }, $"aimed at {place}, cursor on {(_intent.Cursor is { } c ? Hex.At(c.X, c.Z) : null)}, panel {(_hud.State.Smoke is { } v ? v.Refusal ?? "fine" : "none")}, screen {OnScreen(place)}");
                 await Picture();
+
+                // From another place: Shift keeps where it lands, and the cursor chooses where he goes.
+                var landing = _intent.Cursor;
+                Button(Key.Shift, true);
+                await Frames(3);
+                var from = _referee.View.Reach(thrower, Gait.Crouched).All.Where(r => r.Cost > 0 && r.Hex != thrower.Hex && Clear(r.Hex) && _referee.View.ThrowFrom(thrower, r.Hex, thrower.Stance, place, GrenadeKind.Smoke).Allowed).OrderBy(r => r.Cost).Select(r => (Hex?)r.Hex).FirstOrDefault();
+                if (from is null) GD.Print($"hand: nowhere to go to for that throw, with {thrower.Ap} points");
+                if (from is { } spot)
+                {
+                    await Move(OnScreen(spot));
+                    await Frames(10);
+                    Check("with Shift held it still lands there and is thrown from where he points", _intent.Pinned == landing && _intent.ThrowsFrom == spot && _hud.State.Smoke is { Elsewhere: true, Refusal: null, Walk: > 0 } && _hud.State.Hover?.Throw is not null,
+                        $"{_intent.Pinned} {landing}, from {_intent.ThrowsFrom} not {spot}, {_hud.State.Smoke?.Refusal}, {_hud.State.Hover?.Throw}");
+                    await Picture();
+                    await Click(OnScreen(spot));
+                    Button(Key.Shift, false);
+                    await Frames(20);
+                    await Ours();
+                    Check("a click goes there with the smoke still in hand", thrower.Hex == spot && thrower.Smokes == had && _intent is { Mode: Mode.Grenade, Selected: "smoke" }, $"{thrower.Hex} {spot}, {thrower.Smokes} of {had}, {_intent.Mode} {_intent.Selected}");
+                    await Frames(90);
+                    await Move(OnScreen(place));
+                    await Frames(10);
+                }
+                Button(Key.Shift, false);
+                await Frames(3);
+                Check("let go, the cursor says again where it lands", _intent.Pinned is null);
                 await Click(OnScreen(place));
                 await Frames(20);
                 await Ours();
@@ -342,9 +385,11 @@ public sealed partial class HandTest : Node
             await Right(new Vector2(900f, 330f));
             Check("a right click backs out of it", _intent.Mode == Mode.Move);
             await Press(Key.Key4);
+            // By what happened and not by whose turn it is: a quick man may have the next one too, and without a picture it comes at once.
+            log = _referee.View.LogLength;
             await Click(new Vector2(900f, 330f));
             await Frames(5);
-            Check("a click on the ground sets it and ends his turn", _referee.Busy || _referee.View.Active != me || me.Held is not null);
+            Check("a click on the ground sets it and ends his turn", _referee.Busy || _referee.View.LogLength > log);
 
             // Now let turns go by with the end-turn key, answering whatever is asked.
             for (var turns = 0; turns < 6 && _referee.Battle.Phase != Phase.Over; turns++)
@@ -353,12 +398,12 @@ public sealed partial class HandTest : Node
                 if (_referee.Battle.Phase == Phase.Over) break;
                 await Keys();
                 await Ours();
-                var who = _referee.View.Active;
+                log = _referee.View.LogLength;
                 await Frames(25);
                 // As a player does it: the camera pushed far off somebody's shoulder a moment before the turn is ended.
                 if (_camera.Holder is not { Holding: true }) { _camera.Set(new Vector2(_camera.Focus.X + 45f, _camera.Focus.Z + 30f)); Button(MouseButton.WheelDown, true); Button(MouseButton.WheelUp, true); await Frames(5); }
                 await Press(Key.Backspace);
-                Check("Backspace ends the turn", _referee.Busy || _referee.View.Active != who || !_intent.Open);
+                Check("Backspace ends the turn", _referee.Busy || _referee.View.LogLength > log || !_intent.Open);
                 await Ours();
                 if (_referee.Battle.Phase == Phase.Over || _camera.Holder is { Holding: true } || _referee.View.Active is not { } next || _cast.Of(next.Id) is not { } called) continue;
                 // The rules are a turn ahead of the picture; the camera sets off when the picture gets there.
@@ -376,6 +421,8 @@ public sealed partial class HandTest : Node
         Done:
         foreach (var line in _said) GD.Print(line);
         foreach (var (key, where) in _pressed.OrderBy(p => p.Key)) GD.Print($"hand: key {(int)(key - Key.Key0)} did its own thing in {where.Count} situations: {string.Join("; ", where)}");
+        GD.Print($"hand: {_bars} bars in sight and {_greys} grey ones were right, {_used} times a reaction was told as used");
+        GD.Print($"hand: {_watchers} said to see him there, {_earlier} times one seen earlier, {_somebodies} times somebody not made out");
         GD.Print($"hand: {_step} steps, {_failed} failed");
         _leave(_failed > 0 ? 4 : 0);
     }
@@ -497,6 +544,59 @@ public sealed partial class HandTest : Node
         }
         if (!_intent.Open) throw new TimeoutException("no order was ever asked for");
         await Frames(3);
+        Healths();
+        Shots();
+        Strangers();
+    }
+
+    private int _bars, _greys, _used;
+
+    /// <summary>
+    /// Everybody in sight shows what he has left, and nobody else anything but what he had when last seen: never less than that, since what he lost
+    /// unseen is nobody's to know. Said only when it is wrong.
+    /// </summary>
+    private void Healths()
+    {
+        double Share(int id) => _referee.Battle.Everyone[id] is var him ? Math.Clamp((double)him.HitPoints / him.Stats.HitPoints, 0.05, 1) : 0;
+        foreach (var c in _stage.Contacts.Where(c => c.InView))
+        {
+            var shown = _hud.State.Enemies.FirstOrDefault(e => e.Id == $"{c.Subject}")?.Health;
+            if (shown is not { } bar || Math.Abs(bar - Share(c.Subject)) > 0.001) Check($"the bar of {_stage.NameOf(c.Subject)} in sight is what he has left", false, $"{shown} {Share(c.Subject)}");
+            else _bars++;
+        }
+        foreach (var m in _hud.State.Markers.Where(m => m.Health is not null))
+        {
+            var id = int.Parse(m.Id.Split('-')[1]);
+            if (m.News != "seen" || m.Health < Share(id) - 0.001) Check($"the bar of {m.Label} out of sight is what was seen", false, $"{m.News} {m.Health} {Share(id)}");
+            else _greys++;
+        }
+    }
+
+    /// <summary>Nothing on the screen says which way somebody looks who is not made out, or who was seen earlier and not now.</summary>
+    private void Strangers()
+    {
+        if (_hud.State.Hover is not { } hex) return;
+        foreach (var id in hex.Watchers)
+            if (!_stage.Contacts.Any(c => $"{c.Subject}" == id && c.Identified && (c.InView || c is { How: LearnedBy.Sight, RoundsOld: 0 }))) Check($"who is said to see him there is made out and in sight", false, id);
+            else _watchers++;
+        if (hex.Perhaps.Any(p => p.Words.StartsWith("Somebody"))) _somebodies++;
+        if (hex.Perhaps.Any(p => p.Words.Contains("still looks"))) _earlier++;
+    }
+
+    private int _watchers, _somebodies, _earlier;
+
+    /// <summary>Whoever of ours has had his shot out of turn is told so, and nobody else. By the log, and not by what the picture kept.</summary>
+    private void Shots()
+    {
+        var most = _referee.Battle.Rules.Reactions.ShotsBetweenTurns;
+        foreach (var own in _stage.Own.Where(o => o.InPlay))
+        {
+            var had = _referee.Battle.Log.Reverse().TakeWhile(e => e is not TurnBegan t || t.Soldier != own.Id).Count(e => e is Reacted { Action: ReactionAction.Fire } r && r.Soldier == own.Id);
+            var used = most > 0 && had >= most && _stage.Active != own.Id;
+            var told = _hud.State.Squad.First(s => s.Id == $"{own.Id}").ShotOut;
+            if (used != told) Check($"{own.Name}'s shot out of turn is told as it is", false, $"{had} of {most}, told {told}");
+            else if (told) _used++;
+        }
     }
 
     /// <summary>Not where one of ours or his tag is in the way.</summary>

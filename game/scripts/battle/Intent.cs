@@ -104,6 +104,21 @@ public sealed partial class Intent : Node
     /// <summary>Where the cursor meets the ground.</summary>
     public Vector3? Cursor { get; private set; }
 
+    /// <summary>
+    /// With something to throw in hand and Shift held: where it is to land, kept there while the cursor looks for a place to throw it from. A click then
+    /// sends him to that place.
+    /// </summary>
+    public Vector3? Pinned { get; private set; }
+
+    /// <summary>The same for captures, which have no keys.</summary>
+    public Vector3? PinAt { get; set; }
+
+    /// <summary>Where the thing in his hand is to land.</summary>
+    public Vector3? Landing => Pinned ?? Cursor;
+
+    /// <summary>The place he might throw from instead of where he stands.</summary>
+    public Hex? ThrowsFrom => Pinned is not null && Hover is { } hex && hex != Me?.Hex ? hex : null;
+
     public string? HoverDoor { get; private set; }
 
     public Place? HoverPlace { get; private set; }
@@ -138,7 +153,13 @@ public sealed partial class Intent : Node
         Open = Me is not null;
         SetMode(Mode.Move, null);
         Relist();
+        // He went there to throw it.
+        var (whose, what) = _inHand;
+        _inHand = default;
+        if (what is not null && whose == Me?.Id && Actions.Any(a => a.Id == what && a.Refusal is null)) Choose(what);
     }
+
+    private (int Whose, string? What) _inHand;
 
     /// <summary>Where on the mover's own clock the question was put.</summary>
     public int OfferedAt { get; private set; }
@@ -341,7 +362,11 @@ public sealed partial class Intent : Node
             case Mode.Ambush:
                 Give(new ArmAmbushOrder(ArcBearing(me), Arc));
                 break;
-            case Mode.Grenade when Cursor is { } at:
+            case Mode.Grenade when ThrowsFrom is { } hex:
+                var hand = (me.Id, Selected);
+                if (Give(new MoveOrder(hex, _survey.Gait))) _inHand = hand;
+                break;
+            case Mode.Grenade when Landing is { } at:
                 Give(ThrowAt(at));
                 break;
         }
@@ -467,7 +492,7 @@ public sealed partial class Intent : Node
     }
 
     /// <summary>A throw depends on where to, and nothing is pointed at yet: before that only the points can stand in its way.</summary>
-    private static string? Short(Soldier me, int cost) => cost > me.Ap ? "Not enough points" : null;
+    private static string? Short(Soldier me, int cost) => cost > me.Ap ? Survey.Short(cost - me.Ap) : null;
 
     private static string? Unloaded(Soldier me)
         => me.Weapon.Magazine > 0 && me.Loaded == 0 ? "The magazine is empty" : null;
@@ -521,7 +546,7 @@ public sealed partial class Intent : Node
 
     private void Point()
     {
-        var before = (Hover, HoverUnit, HoverDoor, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor);
+        var before = (Hover, HoverUnit, HoverDoor, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor, Pinned);
         Hover = null;
         HoverUnit = null;
         HoverDoor = null;
@@ -550,6 +575,11 @@ public sealed partial class Intent : Node
         }
         else Cursor = null;
 
+        if (!Open || Mode != Mode.Grenade) Pinned = null;
+        else if (PinAt is { } pin) Pinned = pin;
+        else if (!Hands || !_hud.Elsewhere) Pinned = null;
+        else Pinned ??= Cursor;
+
         // One of ours is pointed at by his feet or his tag. Past his shoulder it is the ground behind him that is meant, and then the way
         // there is shown: nothing may be ordered by a click that was not on the screen before it.
         if (HoverUnit is { } mate && _stage.OwnOf(mate) is { } own && (Cursor is not { } ground || Hex.At(ground.X, ground.Z) != own.Hex))
@@ -558,7 +588,7 @@ public sealed partial class Intent : Node
         // A thing he can use comes before any of ours who stands or whose tag hangs before it; and his own tag never hides the ground from him.
         if (HoverUnit is { } self && _stage.IsOurs(self) && (Direct is not null || self == Me?.Id && Hover is { } past && past != Me.Hex)) HoverUnit = null;
         if (Mode == Mode.Move && HoverUnit is { } ours && _stage.IsOurs(ours)) (Hover, HoverDoor, HoverPlace) = (null, null, null);
-        if (before != (Hover, HoverUnit, HoverDoor, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor)) Version++;
+        if (before != (Hover, HoverUnit, HoverDoor, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor, Pinned)) Version++;
     }
 
     /// <summary>The hex meant: the one under the cursor, or the nearest he can reach when that one is a crate or a wall.</summary>
