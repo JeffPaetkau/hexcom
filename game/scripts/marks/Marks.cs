@@ -306,9 +306,10 @@ public partial class Marks : Node3D
     /// Show the ground smoke covers, or would cover if thrown there: a pale hatched patch that stops where the smoke does. The question is
     /// whether there is smoke over a point (x, z). For a throw being planned, give <see cref="ShowThrow"/> no blast.
     /// </summary>
-    public void ShowSmoke(string id, Vector3 centre, float radius, Func<float, float, bool> over, float weight = 1f)
+    public void ShowSmoke(string id, Vector3 centre, float radius, Func<float, float, bool> over, float weight = 1f) => ShowPatch(id, centre, SmokeShape.Of(centre, radius, over), weight);
+
+    private void ShowPatch(string id, Vector3 centre, SmokeShape shape, float weight)
     {
-        var shape = SmokeShape.Of(centre, radius, over);
         if (!_patches.TryGetValue(id, out var patch)) _patches[id] = patch = Add(new Projector("mark_cone", 2));
         patch.Set("field", ImageTexture.CreateFromImage(Image.CreateFromData(shape.Side, shape.Side, false, Image.Format.Rf, MemoryMarshal.AsBytes(shape.Inside.AsSpan()))));
         patch.Set("area", Corner(shape.Area));
@@ -329,12 +330,13 @@ public partial class Marks : Node3D
     public void ShowWayOut(string id, Vector3 centre, float radius, Func<float, float, bool> over)
     {
         if (_patches.TryGetValue(id, out var patch)) { patch.Show(); return; }
-        ShowSmoke(id, centre, radius, over, 1f);
+        var shape = SmokeShape.Of(centre, radius, over, 0.35f);
+        ShowPatch(id, centre, shape, 1f);
         patch = _patches[id];
         patch.Set("hatched", 0f);
         patch.Set(Param.Tint, Way);
         patch.Set("heights", new Vector2(centre.Y - 5f, centre.Y + 5f));
-        Cover(patch, SmokeShape.Of(centre, radius, over).Area, centre.Y - 5f, centre.Y + 5f);
+        Cover(patch, shape.Area, centre.Y - 5f, centre.Y + 5f);
     }
 
     public void HideSmoke(string id) { if (_patches.TryGetValue(id, out var patch)) patch.Fade(); }

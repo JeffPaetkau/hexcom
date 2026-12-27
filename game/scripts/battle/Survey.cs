@@ -130,10 +130,27 @@ public sealed class Survey
     private static OrderPlan Told(OrderPlan plan) => plan is { Allowed: false, Far: null, Short: > 0 } ? plan with { Refusal = Short(plan.Short) } : plan;
 
     /// <summary>Which way out one can leave by from there, or null. The one place that is asked, for the area on the ground as for the words, so that they never differ.</summary>
-    public Rules.Sites.Place? WayOut(Rules.Sites.Point at, MissionState mission) => mission.Exits.FirstOrDefault(e => e.At.DistanceTo(at) <= e.Radius);
+    public Rules.Sites.Place? WayOut(Hex hex, MissionState mission) => mission.Exits.FirstOrDefault(e => e.At.DistanceTo(_view.Field.Stand(hex).Plan) <= e.Radius);
 
-    /// <summary>How far that is outside a way out, in metres; 0 inside.</summary>
-    public static double Outside(Rules.Sites.Place exit, Rules.Sites.Point at) => Math.Max(0, exit.At.DistanceTo(at) - exit.Radius);
+    private Dictionary<string, List<Rules.Sites.Point>>? _outs;
+
+    /// <summary>All the ground a way out covers, by the middles of its hexes. It is the same for the whole raid.</summary>
+    public IReadOnlyList<Rules.Sites.Point> GroundOf(Rules.Sites.Place exit, MissionState mission)
+    {
+        _outs ??= _view.Field.Standable().Select(h => (Exit: WayOut(h, mission)?.Id, At: _view.Field.Stand(h).Plan)).Where(h => h.Exit is not null)
+            .GroupBy(h => h.Exit!).ToDictionary(h => h.Key, h => h.Select(o => o.At).ToList());
+        return _outs.TryGetValue(exit.Id, out var ground) ? ground : Array.Empty<Rules.Sites.Point>();
+    }
+
+    /// <summary>How far that is outside a way out, in metres; about 0 inside.</summary>
+    public double Outside(Rules.Sites.Place exit, Rules.Sites.Point at, MissionState mission) => GroundOf(exit, mission) is { Count: > 0 } ground ? ground.Min(o => o.DistanceTo(at)) : double.MaxValue;
+
+    /// <summary>
+    /// Whether the way out is anybody's business yet: once we have what we came for, or when one of ours comes near it. Not in the first round, since they
+    /// begin beside one.
+    /// </summary>
+    public bool WayOutMatters(Rules.Sites.Place exit, MissionState mission, int round, IEnumerable<Hex> own)
+        => mission.Core is CoreState.Carried or CoreState.Out || round > 1 && own.Any(o => Outside(exit, _view.Field.Stand(o).Plan, mission) <= 20);
 
     public static string Short(int points) => points == 1 ? "1 point short" : $"{points} points short";
 

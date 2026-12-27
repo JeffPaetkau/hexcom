@@ -406,7 +406,7 @@ public sealed class HudFeed
         var somebody = report.Lines.Any(l => l.OfMe > 0.02 && How(l.Enemy) == Known.Stranger) ? new[] { new PerhapsSeen(Somebody) } : Array.Empty<PerhapsSeen>();
         var far = FarPlanned();
         // Where he stands already, a card is worth its room only if there is somebody to have cover from.
-        if (move is null && far is null && (!report.Standable || lines.Count + somebody.Length == 0 && (_stage.Mission is not { } raid || _survey.WayOut(_field.Stand(hex).Plan, raid) is null))) return null;
+        if (move is null && far is null && (!report.Standable || lines.Count + somebody.Length == 0 && (_stage.Mission is not { } raid || _survey.WayOut(hex, raid) is null))) return null;
 
         var covered = lines.Count(l => l.OfMe < 0.6);
         var worst = lines.Count == 0 ? 0 : lines.Max(l => l.OfMe);
@@ -431,7 +431,7 @@ public sealed class HudFeed
             WhyNot = far is null ? null : far.Far is { } way2 ? $"Too far by {(way2.Short == 1 ? "1 point" : $"{way2.Short} points")}" : far.Refusal,
             Way = far?.Far?.By is { } by ? $"The way goes {by}" : null,
             Note = here ? null : move?.Refusal ?? move?.Warning,
-            Gain = (here || move is { Allowed: true }) && _stage.Mission is { } m && _survey.WayOut(_field.Stand(hex).Plan, m) is not null ? "Can leave from here" : null,
+            Gain = (here || move is { Allowed: true }) && _stage.Mission is { } m && _survey.WayOut(hex, m) is not null ? "Can leave from here" : null,
         };
     }
 
@@ -587,7 +587,7 @@ public sealed class HudFeed
             if (m.CoreAt is { } core && m.Core is CoreState.InPlace or CoreState.Dropped)
                 list.Add(new MarkerView { Id = "core", Kind = MarkerKind.Objective, At = At(m.CoreAt!.Value) + Vector3.Up * 1.2f, Label = "Data core" });
             foreach (var exit in m.Exits.Where(e => Shown(e, m)))
-                list.Add(new MarkerView { Id = exit.Id, Kind = MarkerKind.Exit, At = At(exit.At.Hex()), OnGround = Near(exit), Label = exit.Name ?? "Way out" });
+                list.Add(new MarkerView { Id = exit.Id, Kind = MarkerKind.Exit, At = At(exit.At.Hex()), OnGround = Near(exit, m), Label = exit.Name ?? "Way out" });
         }
         return list;
     }
@@ -615,9 +615,9 @@ public sealed class HudFeed
     private static float Fresh(Contact c) => Mathf.Clamp(1f - c.RoundsOld * 0.22f, 0.15f, 1f);
 
     /// <summary>Whether anybody of ours is about to need to know where it begins.</summary>
-    private bool Near(Rules.Sites.Place exit) => _stage.Own.Any(o => o.InPlay && Survey.Outside(exit, _field.Stand(o.Hex).Plan) <= 20);
+    private bool Near(Rules.Sites.Place exit, MissionState m) => _stage.Own.Any(o => o.InPlay && _survey.Outside(exit, _field.Stand(o.Hex).Plan, m) <= 20);
 
-    private bool Shown(Rules.Sites.Place exit, MissionState m) => m.Core is CoreState.Carried or CoreState.Out || Near(exit);
+    private bool Shown(Rules.Sites.Place exit, MissionState m) => _survey.WayOutMatters(exit, m, _stage.Round, _stage.Own.Where(o => o.InPlay).Select(o => o.Hex));
 
     /// <summary>The nearest way out for whoever has the core, or for the squad while nobody has.</summary>
     private string? Exit(MissionState m)
@@ -629,7 +629,7 @@ public sealed class HudFeed
         Vector3 Of(Rules.Sites.Place x) => new((float)x.At.X, from.Y, (float)x.At.Z);
         var exit = m.Exits.MinBy(x => from.DistanceTo(Of(x)))!;
         return m.Core is CoreState.Carried or CoreState.Out
-            ? _survey.WayOut(_field.Stand(who.Hex).Plan, m) is not null ? $"{who.Name} is at the way out: he can leave" : $"Nearest way out: {Bearings.Words(Bearings.From(from, Of(exit)))}, {from.DistanceTo(Of(exit)):0} m"
+            ? _survey.WayOut(who.Hex, m) is not null ? $"{who.Name} is at the way out: he can leave" : $"Nearest way out: {Bearings.Words(Bearings.From(from, Of(exit)))}, {from.DistanceTo(Of(exit)):0} m"
             : $"Then out by any of the {(m.Exits.Count == 3 ? "three" : m.Exits.Count)} exits";
     }
 
@@ -1062,7 +1062,10 @@ public sealed class HudFeed
         foreach (var exit in m.Exits.Where(e => Shown(e, m)))
         {
             wanted.Add(exit.Id);
-            _marks.ShowWayOut(exit.Id, At(exit.At.Hex()), (float)exit.Radius + 1, (x, z) => _survey.WayOut(new Rules.Sites.Point(x, z), m)?.Id == exit.Id);
+            var ground = _survey.GroundOf(exit, m);
+            // As far as anybody has to see it: beyond that there is nothing but the edge of the map. Rounded, since the hexes are nobody's business.
+            var reach = Math.Min(ground.Select(o => o.DistanceTo(exit.At)).DefaultIfEmpty(0).Max() + 1, 20);
+            _marks.ShowWayOut(exit.Id, At(exit.At.Hex()), (float)reach, (x, z) => ground.Any(o => o.DistanceTo(new Rules.Sites.Point(x, z)) < 0.95));
         }
         foreach (var gone in _beacons.Except(wanted).ToList()) { _marks.HideBeacon(gone); _marks.HideSmoke(gone); }
         _beacons.Clear();
