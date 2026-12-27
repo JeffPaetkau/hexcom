@@ -202,6 +202,7 @@ public sealed class Rehearsal
                 ReliefArrived => "      ** the relief arrives",
                 SmokeGrew e => $"      ** smoke {marks.Of(new Hexcom.Rules.Sites.Point(e.Cloud.Centre.X, e.Cloud.Centre.Z).Hex())}, gone in round {e.GoneRound}",
                 GrenadeBurst e => "      ** a grenade goes off",
+                CoreLoosened e => $"      ** {N(e.By)} works at the core, {e.Left} left",
                 CoreTaken e => $"      ** {N(e.By)} has the core",
                 SoldierLeft e => $"      {N(e.Soldier)} gets out{(e.WithCore ? " with the core" : "")}",
                 Suppressed e => $"      {N(e.Soldier)} is pinned",

@@ -158,6 +158,9 @@ public enum NoiseKind
 
     /// <summary>Somebody hurt cries out. Told only to a side that did not see him hurt. It says neither who nor how badly: a contact of his moves there, and no new one is made.</summary>
     Cry,
+
+    /// <summary>Metal on metal: somebody working at the core.</summary>
+    Work,
 }
 
 /// <summary>A side heard something it could not see being done.</summary>
@@ -215,6 +218,10 @@ public sealed record AlarmCut(string PanelId, int By) : BattleEvent;
 public sealed record ReliefArrived(IReadOnlyList<int> Soldiers, string? From = null) : BattleEvent;
 
 // ---- the mission ----
+
+/// <summary>Somebody has worked at the core in its stand. Once nothing is left <see cref="CoreTaken"/> comes with it.</summary>
+/// <param name="Left">Points of work still to do.</param>
+public sealed record CoreLoosened(int By, int Left) : BattleEvent;
 
 public sealed record CoreTaken(int By) : BattleEvent;
 

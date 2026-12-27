@@ -45,6 +45,11 @@ public sealed record MissionState(
     Place? ReliefBy = null)
 {
     public bool Over => Verdict != Verdict.Undecided;
+
+    /// <summary>Points of work it still takes to free the core from its stand, and what it took to begin with.</summary>
+    public int WorkLeft { get; init; }
+
+    public int WorkInAll { get; init; }
 }
 
 public sealed record MissionStatistics(

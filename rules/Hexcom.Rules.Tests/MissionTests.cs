@@ -30,6 +30,19 @@ public class MissionTests
         Assert.Equal(2, Leaving(20, 0, cost - 2).Short);
     }
 
+    [Fact]
+    public void The_core_slows_whoever_carries_it_and_nobody_else()
+    {
+        foreach (var heavy in new[] { 1.0, 1.5 })
+        {
+            var battle = new Battle(Small(), new[] { Rosters.Ours(new(3, 0), initiative: 40), Rosters.Theirs(new(25, 25), 90) }, 1, RuleBook.Default with { Moving = new MovePrices { Carrying = heavy } });
+            var to = battle.Field.Nearest(new(3, 9))!.Value;
+            var before = battle.Plan(new MoveOrder(to)).Cost;
+            Assert.True(battle.Commit(new UseOrder("core")).Allowed);
+            Assert.InRange(battle.Plan(new MoveOrder(to)).Cost - before * heavy, -0.51, 0.51);
+        }
+    }
+
     private static Site Small() => Plans.Empty(30) with
     {
         Places = new[]
@@ -55,6 +68,9 @@ public class MissionTests
         Assert.Equal("Too far away", battle.Plan(new UseOrder("core")).Refusal);
         Go(battle, 3, 0);
         Assert.True(battle.Commit(new UseOrder()).Allowed);
+        Assert.Equal(CoreState.InPlace, battle.Mission.Core);
+        battle.Commit(new EndTurnOrder());
+        Assert.True(battle.Commit(new UseOrder()).Allowed);
         Assert.Equal(CoreState.Carried, battle.Mission.Core);
         Assert.EndsWith("m short of the way out", battle.Plan(new LeaveOrder()).Refusal);
         Go(battle, -6, 0);
@@ -62,6 +78,35 @@ public class MissionTests
         Assert.Equal(Verdict.Won, battle.Mission.Verdict);
         Assert.Equal(Phase.Over, battle.Phase);
         Assert.IsType<MissionEnded>(battle.Log[^1]);
+    }
+
+    [Fact]
+    public void Freeing_the_core_is_work_that_can_be_shared_and_left_and_is_heard_a_little()
+    {
+        var battle = new Battle(Small(), new[]
+        {
+            Rosters.Ours(new(3, 0), 90, initiative: 40), Rosters.Ours(new(5, 0), 270, initiative: 30, name: "Mate"),
+            Rosters.Theirs(new(8, 3), 90, initiative: 2), Rosters.Theirs(new(20, 3), 90, initiative: 1, name: "Far"),
+        }, 1, RuleBook.Default with { Prices = new PriceList { TakeCore = 150 } });
+        battle.Commit(new TurnOrder(100));
+        var had = battle.Active!.Ap;
+        var plan = battle.Commit(new UseOrder("core"));
+        Assert.True(plan.Allowed, plan.Refusal);
+        Assert.Equal((had, 150 - had, 0), (plan.Cost, plan.WorkLeft, battle.Active!.Ap));
+        Assert.StartsWith($"{150 - had} points of work left", plan.Warning);
+        Assert.Equal((CoreState.InPlace, 150 - had, 150), (battle.Mission.Core, battle.Mission.WorkLeft, battle.Mission.WorkInAll));
+        Assert.Equal("Not enough points", battle.Plan(new UseOrder("core")).Refusal);
+        Assert.Contains(battle.View(Side.Hostile).EventsFrom(0), e => e is NoiseHeard { Noise: NoiseKind.Work, Listener: 2 });
+        Assert.Empty(battle.View(Side.Hostile).ContactsOf(3));
+
+        // His mate goes on where he left off, and has points over.
+        battle.Commit(new EndTurnOrder());
+        battle.AnswerSuggested();
+        Assert.Equal(1, battle.Active!.Id);
+        plan = battle.Commit(new UseOrder("core"));
+        Assert.Equal((150 - had, 0), (plan.Cost, plan.WorkLeft));
+        Assert.Equal((CoreState.Carried, 1), (battle.Mission.Core, battle.Mission.Carrier));
+        Assert.Equal(had - 50, battle.Active!.Ap);
     }
 
     [Fact]

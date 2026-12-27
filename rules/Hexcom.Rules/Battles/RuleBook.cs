@@ -63,7 +63,12 @@ public sealed record PriceList
     public double Overwatch { get; init; } = 5;
     public double ArmAmbush { get; init; } = 10;
     public double Signal { get; init; } = 2;
-    public double TakeCore { get; init; } = 20;
+    /// <summary>
+    /// The work of freeing the core from its stand, all told: over as many turns and by as many hands as it takes, and what is done stays done. On trial:
+    /// it was 20, and who ran in and out without a shot got away with it. A squad that has cleared the room has the time.
+    /// </summary>
+    public double TakeCore { get; init; } = 95;
+
     public double PickUpCore { get; init; } = 8;
     public double RaiseAlarm { get; init; } = 20;
     public double CutAlarm { get; init; } = 25;
@@ -276,6 +281,10 @@ public sealed record NoiseRules
     public double Walk { get; init; } = 7;
     public double CrouchedWalk { get; init; } = 2.5;
     public double Door { get; init; } = 8;
+
+    /// <summary>Working the core loose, each time somebody goes at it.</summary>
+    public double Work { get; init; } = 8;
+
     public double Kick { get; init; } = 45;
 
     /// <summary>How near a sound must be for the ear to know which door or window it was.</summary>
