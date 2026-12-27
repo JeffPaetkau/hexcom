@@ -551,13 +551,74 @@ internal sealed class Collapse
         return deep;
     }
 
+    private V3 _over;
+    private float _toppling;
+
+    /// <summary>
+    /// Folded up on his own heels a slack man could stay where he is, and looks as if he squatted there. Nobody is as even as that: he goes over to the side he is heavier on,
+    /// and his legs, bent as far as they go, come out from under him.
+    /// </summary>
+    private void TopplesOver(float t, float h)
+    {
+        float hips = _b[Pelvis].X.Y - _floor[0];
+        V3 longest = _b[Head].X - _b[FootL].X, other = _b[Head].X - _b[FootR].X;
+        longest.Y = other.Y = 0;
+        // Doubled over his own legs he is as short as a man asleep in a chair.
+        bool up = hips > 0.25f * _size || M.Max(longest.Length(), other.Length()) < 1.05f * _size && t > 0.55f;
+        _toppling = M.Clamp(_toppling + (up ? h : -h) / 0.2f, 0, 1);
+        if (_toppling <= 0) return;
+        if (_over.IsNothing || _toppling < 0.02f)
+        {
+            V3 across = (_b[Pelvis].Q * V3.Right with { Y = 0 }).Normalized(), under = (_b[FootL].X + _b[FootR].X + _b[ShinL].X + _b[ShinR].X) * 0.25f;
+            float heavy = (_b[Chest].X * 0.6f + _b[Pelvis].X * 0.4f - under).Dot(across);
+            float side = M.Abs(heavy) > 0.05f ? M.Sign(heavy) : M.Sign(_tips);
+            if (Walled(_b[Pelvis].X + across * (side * 0.5f)) && !Walled(_b[Pelvis].X - across * (side * 0.5f))) side = -side;
+            _over = across * side;
+        }
+
+        float much = _toppling * M.SmoothStep(0.4f, 0.7f, t) * h;
+        V3 on = _over * (6.5f * much);
+        for (int i = Pelvis; i <= Head; i++) _b[i].V += on;
+        _b[ArmL].V += on; _b[ArmR].V += on; _b[ThighL].V += on * 0.6f; _b[ThighR].V += on * 0.6f;
+        for (int k = 0; k < 2; k++)
+        {
+            int foot = k == 0 ? FootL : FootR;
+            V3 away = _b[foot].X - _b[Chest].X * 0.5f - _b[Pelvis].X * 0.5f; away.Y = 0;
+            float far = away.Length();
+            if (far is < 0.05f or > 0.80f) continue;
+            away *= 1 / far;
+            _b[foot].V += away * (20 * much); _b[foot - 1].V += away * (12 * much);
+            // And the head the other way, so that he opens at the hips.
+            _b[Head].V -= away * (3 * much); _b[Chest].V -= away * (2.2f * much);
+        }
+    }
+
+    private bool Walled(V3 at)
+    {
+        foreach (Block k in _near)
+        {
+            Vector2 off = new Vector2(at.X, at.Z) - k.Middle;
+            if (k.High > _level + 0.3f && k.Low < _level + 0.5f && M.Abs(off.Dot(k.Way)) < k.Along && M.Abs(off.Dot(new Vector2(k.Way.Y, -k.Way.X))) < k.Across + 0.1f) return true;
+        }
+        return false;
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void Step(float h)
     {
         Time += h;
         float t = Time;
+        bool held = _gripL != null || _gripR != null;
         if (_gripL != null && t > _dropsL) { _joints.Remove(_gripL); _gripL = null; }
         if (_gripR != null && t > _dropsR) { _joints.Remove(_gripR); _gripR = null; }
+        // It drops out of his hands: nobody throws it.
+        if (held && _gripL == null && _gripR == null) { _b[Gun].V = _b[Chest].V + (_b[Gun].V - _b[Chest].V).LimitLength(0.7f); _b[Gun].W = _b[Gun].W.LimitLength(3); }
+        if (_gripL == null && _gripR == null)
+        {
+            V3 slides = _b[Gun].V with { Y = 0 };
+            _b[Gun].V -= slides - slides.LimitLength(M.Lerp(1.3f, 0.5f, M.SmoothStep(0.2f, 0.8f, t)));
+        }
+        if (t is > 0.4f and < 2.1f) TopplesOver(t, h);
 
         if (_lain <= 0 && t is > 0.05f and < 0.95f)
         {
@@ -674,7 +735,7 @@ internal sealed class Collapse
         }
 
         // What is slack brakes itself, and more and more as he comes to lie.
-        if (_b[Chest].X.Y - _floor[0] < 0.32f * _size && _b[Head].X.Y - _floor[0] < 0.34f * _size && _b[Pelvis].X.Y - _floor[0] < 0.30f * _size || t > 1.8f) _lain += h;
+        if (_b[Chest].X.Y - _floor[0] < 0.32f * _size && _b[Head].X.Y - _floor[0] < 0.34f * _size && _b[Pelvis].X.Y - _floor[0] < 0.25f * _size || t > 2.0f) _lain += h;
         foreach (Joint j in _joints)
         {
             ref Body a = ref _b[j.A]; ref Body b = ref _b[j.B];

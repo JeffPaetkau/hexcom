@@ -43,6 +43,9 @@ public partial class Soldier
     public Func<Vector3, float>? Others { get; set; }
     public Func<Vector3, Vector3>? BesideThem { get; set; }
 
+    internal Vector3 OffPlace => _asideWanted == Vector3.Zero ? Vector3.Zero : _asideWanted - Berth;
+    internal (Vector3 Butt, Vector3 Muzzle) Barrel => (GlobalTransform * (_solver.Gun * _weapon.Butt), GlobalTransform * (_solver.Gun * _weapon.Muzzle));
+
     /// <summary>He makes himself narrow for another: his chest away from him, his weapon up against himself.</summary>
     private void TurnAShoulder(ref Pose p)
     {
@@ -225,7 +228,7 @@ public partial class Soldier
         else
         {
             // Standing quietly nothing about it changes from one frame to the next.
-            bool quiet = !_gait.Active && Edge == 0 && _motion == null && _stood > 0.7f && Mathf.Abs(_turnSpeed) < 0.01f;
+            bool quiet = !_gait.Active && Edge == 0 && (Others == null || Others(GlobalPosition + Vector3.Up) <= -0.59f && Others(GlobalPosition + Vector3.Up - GlobalBasis.Z * 0.5f) <= -0.59f) && _motion == null && _stood > 0.7f && Mathf.Abs(_turnSpeed) < 0.01f;
             if (!quiet || (_guardAgain -= dt) <= 0)
             {
                 _guardAgain = 0.15f;

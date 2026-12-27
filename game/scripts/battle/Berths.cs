@@ -12,7 +12,7 @@ namespace Hexcom.Game.Play;
 internal sealed class Berths
 {
     /// <summary>Between the middles of two men who pass: with their shoulders square, and turned as far as they turn.</summary>
-    private const float Wide = 0.70f, Narrow = 0.46f;
+    private const float Shoulders = 0.70f, Narrow = 0.46f;
 
     private const float Ahead = 0.6f;
 
@@ -20,7 +20,9 @@ internal sealed class Berths
     {
         public Vector3 Was, Speed, Wants;
         public float Edge, WantsEdge;
-        public bool Seen;
+        /// <summary>Where he is drawn but for what he gives way: beside a wall that is off his place already.</summary>
+        public Vector3 Stands;
+        public Vector3 Butt, Muzzle;
         public Rods Shape = null!;
     }
 
@@ -45,11 +47,15 @@ internal sealed class Berths
             var gone = man.Feet - own.Was;
             own.Speed = frame - man.MovedOn > 1 || gone.Length() > 1 ? Vector3.Zero : own.Speed.Lerp((gone with { Y = 0 }) / real, 1 - Mathf.Exp(-real / 0.05f));
             (own.Was, own.Wants, own.WantsEdge) = (man.Feet, Vector3.Zero, 0);
+            own.Stands = man.Feet + ((SoldierFigure)man.Figure).OffPlace;
+            // On his knees he is longer than wide.
+            if (man.Crouched) own.Stands += Bearings.Ahead(man.Bearing) * 0.08f;
+            (own.Butt, own.Muzzle) = ((SoldierFigure)man.Figure).Barrel;
             (own.Shape.At, own.Shape.High) = (man.Figure.Node.GlobalPosition, man.Crouched ? 1.25f : 1.75f);
         }
 
         for (var i = 0; i < men.Count; i++)
-            for (var j = 0; j < i; j++) Meet(men[i], men[j]);
+            for (var j = 0; j < i; j++) { Meet(men[i], men[j]); Before(men[i], men[j]); Before(men[j], men[i]); }
 
         foreach (var man in men)
         {
@@ -140,7 +146,8 @@ internal sealed class Berths
     private void Meet(Actor a, Actor b)
     {
         Own x = _own[a], y = _own[b];
-        var apart = (b.Feet - a.Feet) with { Y = 0 };
+        var apart = (y.Stands - x.Stands) with { Y = 0 };
+        var Wide = Shoulders + (a.Crouched || b.Crouched ? 0.08f : 0);
         if (Mathf.Abs(b.Feet.Y - a.Feet.Y) > 1 || apart.LengthSquared() > 12) return;
         var speed = y.Speed - x.Speed;
         var pace = speed.Length();
@@ -185,6 +192,23 @@ internal sealed class Berths
         var edge = Mathf.Clamp((Wide * round - has) / (Wide - Narrow), 0, 1);
         Add(x, -across * (side * mine), Turned(a, x, across * side) * edge);
         Add(y, across * (side * his), Turned(b, y, -across * side) * edge);
+    }
+
+    /// <summary>Out of the way of a barrel that is levelled past him: whoever takes aim does not lift it for a friend.</summary>
+    private void Before(Actor aims, Actor man)
+    {
+        Own his = _own[aims], own = _own[man];
+        if (!aims.Aiming || Mathf.Abs(man.Feet.Y - aims.Feet.Y) > 1 || own.Stands.DistanceSquaredTo(his.Stands) > 5) return;
+        Vector3 butt = his.Butt with { Y = 0 }, muzzle = his.Muzzle with { Y = 0 }, along = (muzzle - butt).Normalized();
+        if (his.Muzzle.Y > man.Feet.Y + (man.Crouched ? 1.3f : 1.85f)) return;
+        var on = Geometry3D.GetClosestPointToSegment(own.Stands with { Y = 0 }, butt, muzzle + along * 0.25f);
+        var off = (own.Stands - on) with { Y = 0 };
+        const float Room = 0.36f;
+        if (off.Length() >= Room) return;
+        var across = along.Cross(Vector3.Up);
+        var side = Mathf.Abs(off.Dot(across)) > 0.03f ? Mathf.Sign(off.Dot(across)) : 1;
+        // Before the muzzle's end it may be shorter to stay back than to step aside.
+        Add(own, across * (side * (Room - Mathf.Abs(off.Dot(across)))), 0);
     }
 
     private static void Add(Own own, Vector3 off, float edge)

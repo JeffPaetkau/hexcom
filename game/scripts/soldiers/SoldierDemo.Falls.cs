@@ -134,6 +134,7 @@ public partial class SoldierDemo
         int many = (int)Number("falls", 200), bad = 0;
         var all = new List<(string What, string Story, float Knee, float Down, float Asleep, float Deep, float Late, float Bent, float Apart, float Reach, float High)>();
         var ends = new List<Vector3[]>();
+        var guns = new List<float>();
         var file = new StringBuilder("[");
         double cost = 0; int frames = 0; float worstFrame = 0;
         for (int n = 0; n < many; n++)
@@ -160,7 +161,7 @@ public partial class SoldierDemo
                     if (slept < 0 && body.Asleep) slept = f / 60f;
                     var faults = body.Faults();
                     if (f < 239) deep = Math.Max(deep, faults.Deep);
-                    if (slept >= 0 && late == 0) { late = Math.Max(1e-4f, faults.Deep); bent = faults.Bent; apart = faults.Apart; all.Add((what, body.Story, knee, down, slept, deep, late, bent, apart, faults.Reach, j[Rig.Chest].Y - yard.Ground(j[Rig.Chest]))); ends.Add(j.Take(Rig.Count).Select(at => at - j[0]).ToArray()); }
+                    if (slept >= 0 && late == 0) { late = Math.Max(1e-4f, faults.Deep); bent = faults.Bent; apart = faults.Apart; all.Add((what, body.Story, knee, down, slept, deep, late, bent, apart, faults.Reach, j[Rig.Chest].Y - yard.Ground(j[Rig.Chest]))); guns.Add(((s.Fell.Weapon.Origin - start) with { Y = 0 }).Length()); ends.Add(j.Take(Rig.Count).Select(at => at - j[0]).ToArray()); }
                     if (slept >= 0 && f > slept * 60 + 6 && !Has("write")) break;
                 }
 
@@ -179,6 +180,17 @@ public partial class SoldierDemo
             GD.Print($"FALL {a.i} {a.a.What} ({a.a.Story}): deep {a.a.Late * 100:0.0} cm, bent {a.a.Bent:0} deg over, apart {a.a.Apart * 100:0.0} cm, asleep {a.a.Asleep:0.0} s, {a.a.Reach:0.00} m off, chest {a.a.High:0.00} m up, down {a.a.Down:0.00}");
         }
 
+        // Folded up on his own heels he looks alive: how high his hips and his chest stay, how long he lies from head to boots, how far his rifle went.
+        var heaps = new List<(int N, float Hips, float Chest, float Long, float Gun)>();
+        for (int i = 0; i < ends.Count; i++)
+        {
+            float feet = Mathf.Min(ends[i][Rig.FootL].Y, ends[i][Rig.FootR].Y) - 0.06f;
+            Vector3 head = ends[i][Rig.Head] with { Y = 0 };
+            heaps.Add((i, -feet, ends[i][Rig.Chest].Y - feet, Mathf.Max(head.DistanceTo(ends[i][Rig.FootL] with { Y = 0 }), head.DistanceTo(ends[i][Rig.FootR] with { Y = 0 })), guns[i]));
+        }
+        foreach (var h in heaps.Where(h => h.Hips > 0.30f || h.Long < 0.75f)) GD.Print($"FALL HEAP {h.N} {all[h.N].What} ({all[h.N].Story}): hips {h.Hips:0.00}, chest {h.Chest:0.00} up, {h.Long:0.00} m long");
+        string Tenths(Func<(int N, float Hips, float Chest, float Long, float Gun), float> of) { var v = heaps.Select(of).OrderBy(x => x).ToArray(); return string.Join(" ", new[] { 0, 0.1, 0.25, 0.5, 0.75, 0.9, 1 }.Select(q => $"{v[(int)(q * (v.Length - 1))]:0.00}")); }
+        GD.Print($"FALLS hips up {Tenths(h => h.Hips)}; chest up {Tenths(h => h.Chest)}; long {Tenths(h => h.Long)}; rifle off {Tenths(h => h.Gun)}; {heaps.Count(h => h.Hips > 0.30f || h.Long < 0.75f)} folded up");
         for (int i = 0; i < ends.Count; i++)
             foreach (int hand in new[] { Rig.HandL, Rig.HandR })
                 if (ends[i][hand].Y - ends[i][hand - 2].Y > 0.12f && ends[i][hand].Y > 0.2f) { bad++; GD.Print($"FALL {i} {all[i].What}: a hand {(ends[i][hand].Y - ends[i][hand - 2].Y) * 100:0} cm above its shoulder"); }

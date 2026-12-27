@@ -22,6 +22,11 @@ internal sealed class PairWatch
     private readonly Dictionary<Actor, List<Rod>> _rods = new();
     private int _pairs, _over;
 
+    private sealed class Case { public ulong From, Last; public int Frames; public float Deepest; public string Where = ""; }
+
+    private readonly List<Case> _cases = new();
+    private readonly Dictionary<(int, int), Case> _open = new();
+
     /// <summary>The two who are deepest in each other in this frame, if any are more than a hand's breadth; for whoever films it.</summary>
     public (Actor A, Actor B, float Deep)? Now { get; private set; }
 
@@ -43,12 +48,20 @@ internal sealed class PairWatch
                 if (!_met.TryGetValue(key, out var m)) _met[key] = m = new Meeting();
                 m.Frames++;
                 if (deep > 0.05f) { m.Bad++; _over++; if (Now is not { } now || deep > now.Deep) Now = (a, b, deep); }
+                if (deep > 0.05f)
+                {
+                    if (!_open.TryGetValue((a.Id, b.Id), out var one) || frame - one.Last > 20) _cases.Add(_open[(a.Id, b.Id)] = one = new Case { From = frame });
+                    one.Last = frame; one.Frames++;
+                    if (deep > one.Deepest) (one.Deepest, one.Where) = (deep, $"{what}, #{a.Id}{Place(a, walksA)} and #{b.Id}{Place(b, walksB)}, frame {frame}");
+                }
                 if (deep <= m.Deepest) continue;
                 (m.Deepest, m.Where) = (deep, $"{what}, #{a.Id}{Place(a, walksA)} and #{b.Id}{Place(b, walksB)}, frame {frame}");
             }
     }
 
-    private static string Place(Actor a, bool walks) => $" {(walks ? "walking" : "still")}{(a.Crouched ? " low" : "")} at {a.Feet.X:0.00},{a.Feet.Y:0.0},{a.Feet.Z:0.00}";
+    private static string Off(Actor a) => a.Figure is SoldierFigure f ? f.Given() : "";
+
+    private static string Place(Actor a, bool walks) => $" {(walks ? "walking" : "still")}{(a.Crouched ? " low" : "")}{(a.Aiming ? " aims" : "")}{(a.Passes is { } p ? $" past #{p}" : "")} {Off(a)} at {a.Feet.X:0.00},{a.Feet.Y:0.0},{a.Feet.Z:0.00}";
 
     private List<Rod> Rods(Actor a)
     {
@@ -79,5 +92,6 @@ internal sealed class PairWatch
     {
         GD.Print($"pair watch: {_pairs} pair-frames near each other, {_over} more than 5 cm in each other");
         foreach (var (what, m) in _met.OrderByDescending(m => m.Value.Deepest)) GD.Print($"  {what,-13} {m.Frames,5} touch, {m.Bad,4} over 5 cm, deepest {m.Deepest * 100:0} cm: {m.Where}");
+        foreach (var c in _cases.OrderByDescending(c => c.Deepest).Take(12)) GD.Print($"  case {c.Deepest * 100:0} cm, {c.Frames} frames from {c.From}: {c.Where}");
     }
 }
