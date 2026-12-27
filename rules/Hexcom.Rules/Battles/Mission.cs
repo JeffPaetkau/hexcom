@@ -53,6 +53,12 @@ public sealed record MissionState(
 
     /// <summary>How much of what is left can still be done this round, by whoever.</summary>
     public int WorkNow { get; init; }
+
+    /// <summary>The alarm has locked the stand: the core comes free only at the next turn of whoever works on it.</summary>
+    public bool StandLocked { get; init; }
+
+    /// <summary>Who is at the locked stand and will have the core as his next turn begins.</summary>
+    public int? Unlocking { get; init; }
 }
 
 public sealed record MissionStatistics(

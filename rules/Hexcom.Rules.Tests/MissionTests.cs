@@ -68,9 +68,6 @@ public class MissionTests
         Assert.Equal("Too far away", battle.Plan(new UseOrder("core")).Refusal);
         Go(battle, 3, 0);
         Assert.True(battle.Commit(new UseOrder()).Allowed);
-        Assert.Equal(CoreState.InPlace, battle.Mission.Core);
-        battle.Commit(new EndTurnOrder());
-        Assert.True(battle.Commit(new UseOrder()).Allowed);
         Assert.Equal(CoreState.Carried, battle.Mission.Core);
         Assert.EndsWith("m short of the way out", battle.Plan(new LeaveOrder()).Refusal);
         Go(battle, -6, 0);
@@ -125,6 +122,57 @@ public class MissionTests
         while (battle.Active!.Side != Side.Player) battle.Commit(new EndTurnOrder());
         Assert.Equal((45, 0), (battle.Commit(new UseOrder("core")).Cost, battle.Mission.WorkLeft));
         Assert.Equal(CoreState.Carried, battle.Mission.Core);
+    }
+
+    /// <summary>One of ours at the core, a mate near it, and a guard at the panel who goes first and raises the alarm.</summary>
+    private static Battle Alarmed(RuleBook? rules = null)
+    {
+        var battle = new Battle(Small(), new[] { Rosters.Ours(new(3, 0), initiative: 40), Rosters.Ours(new(5, 0), initiative: 30, name: "Mate"), Rosters.Theirs(new(20, 0), 90, initiative: 90) }, 1, rules ?? RuleBook.Default);
+        while (battle.Active!.Id != 2) Next(battle);
+        Assert.True(battle.Commit(new UseOrder()).Allowed);
+        Assert.True(battle.Mission.AlarmRaised);
+        while (battle.Active!.Id != 0) Next(battle);
+        return battle;
+    }
+
+    [Fact]
+    public void After_the_alarm_the_stand_is_locked_and_the_core_is_his_as_his_next_turn_begins()
+    {
+        var battle = Alarmed();
+        Assert.True(battle.Mission.StandLocked);
+        var plan = battle.Commit(new UseOrder("core"));
+        Assert.Equal((true, 100, 0, "Alarm: the stand is locked. Free at his next turn"), (plan.FreeNextTurn, plan.Cost, battle.Active!.Ap, plan.Warning));
+        Assert.Equal((CoreState.InPlace, 0), (battle.Mission.Core, battle.Mission.Unlocking));
+        while (battle.Active!.Id != 1) Next(battle);
+        Assert.Equal("Ours is at it", battle.Plan(new UseOrder("core")).Refusal);
+        while (battle.Active!.Id != 0) Next(battle);
+        Assert.Equal((CoreState.Carried, 0, 100), (battle.Mission.Core, battle.Mission.Carrier, battle.Active!.Ap));
+        Assert.False(battle.Mission.StandLocked);
+    }
+
+    [Fact]
+    public void Whoever_goes_down_at_the_locked_stand_leaves_it_for_the_next()
+    {
+        var battle = Alarmed();
+        battle.Commit(new UseOrder("core"));
+        battle.Everyone[0].HitPoints = 0;
+        while (battle.Active!.Id != 1) Next(battle);
+        Assert.Null(battle.Mission.Unlocking);
+        Assert.True(battle.Plan(new UseOrder("core")).Allowed);
+    }
+
+    [Fact]
+    public void With_the_rule_off_or_no_alarm_the_core_is_taken_at_once()
+    {
+        var off = Alarmed(RuleBook.Default with { Mission = new MissionRules { StandLocks = false } });
+        Assert.Equal((false, 20), (off.Plan(new UseOrder("core")).FreeNextTurn, off.Commit(new UseOrder("core")).Cost));
+        Assert.Equal(CoreState.Carried, off.Mission.Core);
+    }
+
+    private static void Next(Battle battle)
+    {
+        battle.Commit(new EndTurnOrder());
+        battle.AnswerSuggested();
     }
 
     [Fact]

@@ -116,7 +116,7 @@ public sealed class SquadBot : IMind
         if (mission.Core is CoreState.InPlace or CoreState.Dropped && mission.CoreAt is { } lies && _lay!.Metres(lies, me.Hex) < 2.5 && view.Plan(take) is { Allowed: true } hands)
         {
             // It is work, and takes all he has: not with somebody before him whom he could shoot, unless it is done with that. And on his knees.
-            var done = hands.WorkLeft is null or 0;
+            var done = !hands.FreeNextTurn && hands.WorkLeft is null or 0;
             if (done || _rash) return (take, "takes the core");
             if (!threats.Any(t => t.Shootable && !futile.Contains(t.Id)))
                 return me.Stance == Stance.Standing && Can(view, new StanceOrder(Stance.Crouching)) ? (new StanceOrder(Stance.Crouching), "kneels at the core") : (take, "works at the core");

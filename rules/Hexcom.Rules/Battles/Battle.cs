@@ -232,6 +232,7 @@ public sealed partial class Battle
         }
 
         Note(new TurnBegan(soldier.Id), Audience(soldier));
+        LetGo(soldier);
         CoolDown(soldier);
         Report(soldier);
         PickOut(soldier);

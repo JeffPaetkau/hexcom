@@ -25,6 +25,7 @@ public sealed partial class Battle
             Squad.Sum(s => s.Record.Shots), Squad.Sum(s => s.Record.Hits), _firstShot, _firstSpotted, _alarmRound), _powerCut, ReliefBy)
     {
         WorkLeft = _core == CoreState.InPlace ? CoreWorkLeft : 0, WorkNow = _core == CoreState.InPlace ? CoreWorkNow : 0, WorkInAll = (int)Math.Round(Rules.Prices.TakeCore),
+        StandLocked = StandLocked, Unlocking = AtTheStand?.Id,
     };
 
     /// <summary>The way the relief will come, if there is a relief: the squad was told at the briefing.</summary>
@@ -131,6 +132,14 @@ public sealed partial class Battle
     /// <summary>He puts in what points he has, up to what there is left to do. Whoever has none cannot.</summary>
     private OrderPlan Working(Soldier s, Order order)
     {
+        if (StandLocked)
+        {
+            // It takes the price to start, and then whatever is left of his turn.
+            if (AtTheStand is { } there) return No(order, there == s ? "He is at it: free at his next turn" : $"{there.Name} is at it");
+            var start = s.Stats.Costs.Handle(Rules.Prices.TakeCore);
+            return Priced(s, order, Math.Max(start, s.Ap), Hearers(s, s.Hex, Rules.Noise.Work)) with { FreeNextTurn = true, Warning = "Alarm: the stand is locked. Free at his next turn" };
+        }
+
         var all = (int)Math.Round(Rules.Prices.TakeCore);
         if (CoreWorkNow == 0) return No(order, $"The next lock lets go next round: {CoreWorkLeft} of {all} left");
         var puts = Math.Max(1, Math.Min(s.Ap, CoreWorkNow));
@@ -139,6 +148,27 @@ public sealed partial class Battle
         {
             WorkLeft = left, Warning = left > 0 ? $"{left} of {all} points of work left after this{(Rules.Prices.CoreARound > 0 ? $", no more than {Rules.Prices.CoreARound:0} in a round" : "")}. What is done stays done" : null,
         };
+    }
+
+    private bool StandLocked => _alarm && Rules.Mission.StandLocks && _core == CoreState.InPlace;
+
+    private int? _unlocking;
+
+    /// <summary>Whoever is working at the locked stand. Hit but on his feet he goes on; down, or away from it, he has left it for the next.</summary>
+    private Soldier? AtTheStand => StandLocked && _unlocking is { } id && _everyone[id] is { InPlay: true } s && Field.Stand(s.Hex).Plan.DistanceTo(_objective!.At) <= Math.Max(Rules.Mission.Reach, _objective.Radius) ? s : null;
+
+    private void Unlock(Soldier s)
+    {
+        _unlocking = s.Id;
+        Note(new CoreUnlocking(s.Id), Audience(s));
+        Sound(s, s.Hex, NoiseKind.Work, Rules.Noise.Work, Rules.Noise.SmallGain);
+    }
+
+    /// <summary>His turn begins: the lock he has been working at lets go.</summary>
+    private void LetGo(Soldier s)
+    {
+        if (AtTheStand == s) TakeCore(s);
+        if (_unlocking == s.Id) _unlocking = null;
     }
 
     private void Work(Soldier s, int left)

@@ -223,6 +223,9 @@ public sealed record ReliefArrived(IReadOnlyList<int> Soldiers, string? From = n
 /// <param name="Left">Points of work still to do.</param>
 public sealed record CoreLoosened(int By, int Left) : BattleEvent;
 
+/// <summary>Somebody has started on the locked stand. He has the core as his next turn begins (<see cref="CoreTaken"/>), if he is still up and at it.</summary>
+public sealed record CoreUnlocking(int By) : BattleEvent;
+
 public sealed record CoreTaken(int By) : BattleEvent;
 
 public sealed record CoreDropped(Hex Place) : BattleEvent;

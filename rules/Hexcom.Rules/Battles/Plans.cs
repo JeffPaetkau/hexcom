@@ -56,6 +56,9 @@ public sealed record OrderPlan(
     /// <summary>For working at the core in its stand: how much would be left to do. At 0 he has it. He puts in what he has, up to that. Null for all others.</summary>
     public int? WorkLeft { get; init; }
 
+    /// <summary>For the core in a locked stand: he has it as his next turn begins, not now.</summary>
+    public bool FreeNextTurn { get; init; }
+
     /// <summary>For something thrown, when it can be: how it goes.</summary>
     public ThrowPlan? Throw { get; init; }
 

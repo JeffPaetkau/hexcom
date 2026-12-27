@@ -494,7 +494,8 @@ public sealed partial class Battle
 
             case UseOrder use:
                 Clock = done;
-                if (plan.WorkLeft is { } left) Work(s, left);
+                if (plan.FreeNextTurn) Unlock(s);
+                else if (plan.WorkLeft is { } left) Work(s, left);
                 else Usable(s, use.PlaceId).Do!(s);
                 break;
 

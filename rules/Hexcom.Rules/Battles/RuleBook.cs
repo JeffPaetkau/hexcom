@@ -510,6 +510,12 @@ public sealed record MissionRules
     /// <summary>Rounds from the lights going out to the relief team, if no alarm has brought it sooner: the station has stopped answering.</summary>
     public int ReliefAfterPower { get; init; } = 10;
 
+    /// <summary>
+    /// Once the alarm is up the core's stand locks itself: whoever frees it works to the end of his turn and has it at the start of his next. Before
+    /// that it is taken at once. So who comes quietly is spared it, and who runs in and out has to stand there. On trial.
+    /// </summary>
+    public bool StandLocks { get; init; } = true;
+
     /// <summary>How near he must be to a thing to use it.</summary>
     public double Reach { get; init; } = 1.7;
 }
