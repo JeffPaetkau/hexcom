@@ -29,7 +29,7 @@ With Jeff's yes to about 25 clips of this kind from this place, into `E:/hexcom-
 | 127_33 | run over | 159863 | looked at, not used |
 | 131_01 | start walk stop | 755317 | looked at, not used |
 | 136_09 | walk crouched | 858754 | crouched walk |
-| 139_02 | shifting weight | 705155 | looked at, not used |
+| 139_02 | shifting weight | 705155 | waiting |
 | 139_07 | poking around on the ground | 388409 | going down and getting up |
 | 139_29 | sneaking | 1598157 | crouched walk |
 | 143_02 | run to stop | 161812 | jog |
@@ -51,6 +51,8 @@ With Jeff's yes to about 25 clips of this kind from this place, into `E:/hexcom-
 | 90_18 | rug pull fall | 301072 | falling backwards |
 
 ## Already on this PC
+
+People waiting (`idle` in motion.json): CMU 137_28, 137_41, 111_28, 113_21, 18_08, 40_10, 40_11, 82_08, and 139_02 from above.
 
 In `E:/hexcom/art/characters/sgt_morgan/assets/mocap`: CMU 35_01 and 82_08 (walk), 111_28, 137_41, 140_06, 18_08 (standing); 100STYLE `*_ID` takes (single
 strides, most starts and stops, one stretch of standing). `motion.json` names the take each piece came from.

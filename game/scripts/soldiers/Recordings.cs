@@ -104,6 +104,25 @@ public static class Recordings
         public float Seconds => (Pelvis.Length - 1) * Every;
     }
 
+    /// <summary>How the weapon is carried by somebody waiting: in both hands, in the right one, or it hangs on its sling.</summary>
+    public enum Carry { Both, One, None }
+
+    /// <summary>A free arm in the chest's frame: the palm, the way to the elbow from the shoulder, and the way the forearm points.</summary>
+    public readonly record struct Arm(Vector3 Palm, Vector3 Elbow, Vector3 Fore);
+
+    /// <summary>A stretch of somebody waiting: where he has his body (outright, about his place), where his feet stand (as in <see cref="Pose.FootL"/>) and what his hands do.</summary>
+    public sealed class Idle
+    {
+        public required string From { get; init; }
+        public float Every;
+        public Carry Arms;
+        public BodyShift[] Body = null!;
+        public Vector3[][] Feet = null!;
+        public float[][] Heels = null!;
+        public Arm[][] Hands = null!;
+        public float Seconds => (Body.Length - 1) * Every;
+    }
+
     public static float Sample(float[] v, float share)
     {
         float x = Mathf.Clamp(share, 0, 1) * (v.Length - 1);
@@ -117,6 +136,8 @@ public static class Recordings
     public static Piece[] Starts => Loaded.Value.Starts;
     public static Piece[] Stops => Loaded.Value.Stops;
     public static Piece[] Stands => Loaded.Value.Stands;
+    /// <summary>People waiting, whole.</summary>
+    public static Idle[] Idles => Loaded.Value.Idles;
     /// <summary>Something flies past his head.</summary>
     public static Piece Duck => Loaded.Value.Duck;
     public static Piece[] Downs => Loaded.Value.Downs;
@@ -124,7 +145,24 @@ public static class Recordings
     /// <summary>Collapsing backwards, and coming down on his front.</summary>
     public static Fall[] Falls => Loaded.Value.Falls;
 
-    private sealed record All(Stride[][] Strides, Piece[] Starts, Piece[] Stops, Piece[] Stands, Piece Duck, Piece[] Downs, Piece Up, Fall[] Falls);
+    private sealed record All(Stride[][] Strides, Piece[] Starts, Piece[] Stops, Piece[] Stands, Idle[] Idles, Piece Duck, Piece[] Downs, Piece Up, Fall[] Falls);
+
+    private static Idle ReadIdle(JsonElement e)
+    {
+        float[] numbers(JsonElement v) => v.EnumerateArray().Select(x => x.GetSingle()).ToArray();
+        float[] body = numbers(e.GetProperty("body"));
+        float[][] feet = e.GetProperty("feet").EnumerateArray().Select(numbers).ToArray(), hands = e.GetProperty("hands").EnumerateArray().Select(numbers).ToArray();
+        static Vector3 at(float[] v, int i) => new(v[i], v[i + 1], v[i + 2]);
+        return new Idle
+        {
+            From = e.GetProperty("from").GetString()!, Every = e.GetProperty("every").GetSingle(),
+            Arms = e.GetProperty("arms").GetString() switch { "both" => Carry.Both, "one" => Carry.One, _ => Carry.None },
+            Body = Enumerable.Range(0, body.Length / 12).Select(i => new BodyShift { Place = at(body, i * 12), Hip = at(body, i * 12 + 3), Chest = at(body, i * 12 + 6), Head = at(body, i * 12 + 9) }).ToArray(),
+            Feet = feet.Select(f => Enumerable.Range(0, f.Length / 4).Select(i => at(f, i * 4)).ToArray()).ToArray(),
+            Heels = feet.Select(f => Enumerable.Range(0, f.Length / 4).Select(i => f[i * 4 + 3]).ToArray()).ToArray(),
+            Hands = hands.Select(h => Enumerable.Range(0, h.Length / 9).Select(i => new Arm(at(h, i * 9), at(h, i * 9 + 3), at(h, i * 9 + 6))).ToArray()).ToArray(),
+        };
+    }
 
     private static readonly Lazy<All> Loaded = new(Load);
 
@@ -134,7 +172,7 @@ public static class Recordings
         JsonElement root = file.RootElement;
         Stride[] strides(string kind) => root.GetProperty(kind).EnumerateArray().Select(ReadStride).SelectMany(s => new[] { s, s.Mirrored() }).ToArray();
         Piece[] pieces(string kind) => root.GetProperty(kind).EnumerateArray().Select(ReadPiece).ToArray();
-        return new All(new[] { strides("walk"), strides("jog"), strides("run"), strides("crouch") }, pieces("start"), pieces("stop"), pieces("stand"),
+        return new All(new[] { strides("walk"), strides("jog"), strides("run"), strides("crouch") }, pieces("start"), pieces("stop"), pieces("stand"), root.GetProperty("idle").EnumerateArray().Select(ReadIdle).ToArray(),
             pieces("duck")[0], pieces("down"), pieces("up")[0], root.GetProperty("fall").EnumerateArray().Select(ReadFall).ToArray());
     }
 

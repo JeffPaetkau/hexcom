@@ -129,6 +129,42 @@ public sealed class Solids : IRoom
         return (deepest, name);
     }
 
+    /// <summary>For a man with time on his hands: the nearest edge under a roof that he can sit down on, lean against or lean on, from where he stands.</summary>
+    /// <param name="yaw">The way he has to face: he does not turn his back on it.</param>
+    public Hexcom.Game.Soldiers.Seat? Seat(Vector3 at, float yaw)
+    {
+        if (((IRoom)this).Inside(at) is null || !_cells.TryGetValue((Mathf.FloorToInt(at.X / Cell), Mathf.FloorToInt(at.Z / Cell)), out var here)) return null;
+        Hexcom.Game.Soldiers.Seat? best = null;
+        var least = 0.85f;
+        Vector2 flat = new(at.X, at.Z), fore = new(-Mathf.Sin(yaw), -Mathf.Cos(yaw));
+        foreach (var box in here)
+        {
+            var bunk = box.Name.StartsWith("bunk", StringComparison.Ordinal);
+            var high = bunk ? 0.54f : box.High - at.Y;
+            if (box.Door is not null || box.Pane || high is < 0.40f or > 0.98f || Math.Min(box.Along, box.Across) < 0.18f) continue;
+            Vector2 across = new(box.Way.Y, -box.Way.X), off = flat - box.Middle, own = new(off.Dot(box.Way), off.Dot(across));
+            for (var side = 0; side < 4; side++)
+            {
+                var ends = side < 2;
+                float sign = side % 2 == 0 ? 1 : -1, half = ends ? box.Along : box.Across, wide = ends ? box.Across : box.Along;
+                if (wide < 0.32f || bunk && wide < 0.8f) continue;
+                Vector2 outward = (ends ? box.Way : across) * sign, along = ends ? across : box.Way;
+                var from = (ends ? own.X : own.Y) * sign - half;
+                if (from < 0.05f) continue;
+                var place = Mathf.Clamp(ends ? own.Y : own.X, -wide + 0.32f, wide - 0.32f);
+                var edge = box.Middle + outward * half + along * place;
+                var facing = outward.Dot(fore);
+                // Not across it: with his back to it he sits, facing it he leans on it, if it is high enough.
+                if (facing is > -0.26f and < 0.2f || facing <= -0.26f && high < 0.64f) continue;
+                var far = edge.DistanceTo(flat) + (high < 0.64f ? 0 : 0.1f) + (facing > 0 ? (1 - facing) * 0.2f : 0);
+                if (far >= least) continue;
+                least = far;
+                best = new(new Vector3(edge.X, at.Y + high, edge.Y), new Vector3(outward.X, 0, outward.Y));
+            }
+        }
+        return best;
+    }
+
     string? IRoom.Inside(Vector3 at)
     {
         var flat = new Vector2(at.X, at.Z);

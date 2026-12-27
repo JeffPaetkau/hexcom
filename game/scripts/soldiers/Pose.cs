@@ -104,6 +104,21 @@ public struct Pose
         GunTurn = (chest.Inverse() * Rig.Turn(-up, left, roll)).GetRotationQuaternion();
     }
 
+    /// <summary>The weapon hangs on its sling down the front of him, both hands off it.</summary>
+    public void Hang()
+    {
+        Gun = new(0.10f, -0.30f, -0.205f);
+        GunTurn = Rig.Turn(56, 34, 14).GetRotationQuaternion();
+        RightOn = LeftOn = 0;
+    }
+
+    /// <summary>His hands rest on it, low across him.</summary>
+    public void Rest()
+    {
+        Gun = new(0.13f, -0.375f, -0.205f);
+        GunTurn = Rig.Turn(36, 52, 8).GetRotationQuaternion();
+    }
+
     /// <summary>Puts the butt in the shoulder with the barrel at these angles.</summary>
     public void Shoulder(WeaponSpec weapon, float left, float up, float roll = 0)
     {

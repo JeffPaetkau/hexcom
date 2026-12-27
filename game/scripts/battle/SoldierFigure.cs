@@ -22,6 +22,7 @@ public sealed class SoldierFigure : IFigure
         if (barrier is null) return;
         _soldier.Barrier = barrier.Depth;
         _soldier.Away = barrier.Away;
+        _soldier.SeatNear = barrier.Seat;
     }
 
     public Node3D Node => _soldier;
@@ -65,6 +66,9 @@ public sealed class SoldierFigure : IFigure
     public bool LeanedOut => _soldier.LeanedOut;
 
     public bool Threw { get; private set; }
+
+    /// <summary>For checks: whether he sits, idles or stands ready.</summary>
+    public string Doing => _soldier.Doing;
 
     /// <summary>For checks: the frame he was last on his way over something, and where his joints and his weapon are.</summary>
     public ulong CrossedOn { get; private set; }

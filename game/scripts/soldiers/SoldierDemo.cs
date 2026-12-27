@@ -192,6 +192,14 @@ public partial class SoldierDemo : Node3D
             _stage.AddChild(s);
             if (Has("core")) s.SetCarrying(true);
             if (Has("fade")) s.Fade(Number("fade", 0.5f), 0.01f);
+            if (Has("seat"))
+            {
+                // Its height, and which way it lies from him, degrees to the right.
+                float[] seat = _args["seat"].Split(',').Select(float.Parse).ToArray();
+                Vector3 to = Vector3.Forward.Rotated(Vector3.Up, -Mathf.DegToRad(seat[1]));
+                s.SeatNear = (at, _) => new Seat(at + to * 0.45f + Vector3.Up * seat[0], -to);
+                _stage.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new(1.0f, seat[0], 0.6f) }, Transform = new Transform3D(new Basis(Vector3.Up, -Mathf.DegToRad(seat[1])), new Vector3((i - (who.Length - 1) / 2f) * gap, seat[0] / 2, 0) + to * 0.75f), MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.35f, 0.36f, 0.38f), Roughness = 0.9f } });
+            }
             if (Has("mood")) s.SetMood(Enum.Parse<SoldierMood>(_args["mood"], true));
             if (Has("crouch")) { s.Instant = true; _ = s.SetStance(SoldierStance.Crouched); s.Instant = false; }
             s.PlaceAt(new Vector3((i - (who.Length - 1) / 2f) * gap, 0, 0), 0);
@@ -260,6 +268,9 @@ public partial class SoldierDemo : Node3D
             case "forward": s.Signal(SoldierSign.Forward); break;
             case "down": s.Signal(SoldierSign.GetDown); break;
             case "look": s.LookAround(); break;
+            case "wary": s.SetMood(SoldierMood.Wary); break;
+            case "alert": s.SetMood(SoldierMood.Alert); break;
+            case "combat": s.SetMood(SoldierMood.Combat); break;
             case "use": s.Use(); break;
             case "vault": s.Vault(at + fore * 1.9f); break;
             case "climb": s.Climb(at + fore * 0.9f + Vector3.Up * 3); break;
@@ -285,6 +296,7 @@ public partial class SoldierDemo : Node3D
         float at = Number("at", 0), until = Number("until", at + 1.5f);
         int n = Has("strip") ? (int)Number("strip", 8) : 1;
         foreach (Soldier s in _men) s.Advance(1f);
+        for (int i = 0; i < Number("warm", 0) * 30; i++) foreach (Soldier s in _men) s.Advance(1 / 30f);
         Vector3 start = _men[_men.Count / 2].GlobalPosition;
         _starts = _men.Select(s => s.GlobalPosition).ToArray();
         if (Has("action")) foreach (Soldier s in _men) Play(s, _args["action"]);

@@ -17,16 +17,17 @@ public static class Postures
                 p.FootL = new(-0.145f, 11, -0.135f); p.FootR = new(0.155f, -16, -0.115f);
                 break;
             case SoldierMood.Wary:
-                p.Pelvis = new(0, 0.995f, 0.0f);
-                p.Hip = new(2, -10, 0); p.Chest = new(5, -12, 0); p.Head = new(3, 0, 0);
-                p.Hold(new(0.135f, -0.285f, -0.215f), 26, -34, 4);
-                p.FootL = new(-0.145f, 6, -0.21f); p.FootR = new(0.170f, -22, -0.05f);
+                // Something is not right: he has stopped, both hands have it, and he is up on his feet.
+                p.Pelvis = new(0, 0.978f, -0.02f);
+                p.Hip = new(5, -12, 0); p.Chest = new(11, -16, 0); p.Head = new(1, 0, 0);
+                p.Shoulder(weapon, 14, -40);
+                p.FootL = new(-0.165f, 6, -0.27f); p.FootR = new(0.185f, -26, 0.02f);
                 break;
             default:
-                p.Pelvis = new(0, 0.965f, 0.01f);
-                p.Hip = new(4, -20, 0); p.Chest = new(9, -26, 0); p.Head = new(5, 0, 0);
+                p.Pelvis = new(0, mood == SoldierMood.Combat ? 0.925f : 0.955f, 0.0f);
+                p.Hip = new(mood == SoldierMood.Combat ? 9 : 6, -20, 0); p.Chest = new(mood == SoldierMood.Combat ? 19 : 14, -26, 0); p.Head = new(4, 0, 0);
                 p.Shoulder(weapon, mood == SoldierMood.Combat ? 2 : 6, mood == SoldierMood.Combat ? -14 : -27);
-                p.FootL = new(-0.145f, 3, -0.31f); p.FootR = new(0.185f, -32, 0.06f);
+                p.FootL = new(-0.165f, 3, -0.33f); p.FootR = new(0.195f, -32, 0.09f);
                 break;
         }
 

@@ -24,7 +24,10 @@ public sealed class PoseSolver
     /// <summary>Taking aim he lifts it to his cheek.</summary>
     public static readonly Vector3 Cheek = new(0.128f, 0.058f, -0.128f);
 
-    private static readonly Vector3 SlungAt = new(-0.04f, -0.22f, 0.27f);
+    private static readonly Vector3 SlungAt = new(-0.04f, -0.22f, 0);
+
+    /// <summary>How far behind his shoulders the weapon hangs on his back: past whatever pack he has on.</summary>
+    public float Behind { get; set; } = 0.27f;
 
     public readonly Basis[] Turns = new Basis[Rig.Count];
     public readonly Vector3[] Joints = new Vector3[Rig.Count];
@@ -105,7 +108,7 @@ public sealed class PoseSolver
 
         if (p.Slung > 0)
         {
-            var back = new Transform3D(chest * new Basis(new Vector3(0.12f, 0.35f, 0.93f).Normalized(), Mathf.DegToRad(118)) , shoulders + chest * SlungAt);
+            var back = new Transform3D(chest * new Basis(new Vector3(0.12f, 0.35f, 0.93f).Normalized(), Mathf.DegToRad(118)) , shoulders + chest * (SlungAt + new Vector3(0, 0, Behind)));
             back.Basis = chest * Rig.Turn(0, 90, 0) * Rig.Turn(62, 0, 0);
             gun = gun.InterpolateWith(back, p.Slung);
         }
