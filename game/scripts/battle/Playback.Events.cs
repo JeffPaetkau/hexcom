@@ -542,6 +542,8 @@ public sealed partial class Playback
         return new Exchange(Capital(NameOf(first.Shooter)), Face?.Invoke(first.Shooter), ours, Capital(NameOf(target)), Face?.Invoke(target), how, result, outcome, _stage.IsOurs(target));
     }
 
+    private readonly StandardMaterial3D _kept = ShotLine.Paint();
+
     private void Loose(ShotFired first, List<ShotFired> rounds, Vector3 muzzle, Actor? shooter)
     {
         _hud.ShowExchange(Tell(first, rounds, false));

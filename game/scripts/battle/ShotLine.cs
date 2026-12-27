@@ -18,11 +18,8 @@ public sealed partial class ShotLine : MeshInstance3D
     {
         var wide = Mathf.Clamp(away * 0.0006f, 0.006f, 0.045f);
         _strength = hit ? 0.55f : 0.3f;
-        _paint = new StandardMaterial3D
-        {
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled, AlbedoColor = (ours ? OursTint : TheirsTint) with { A = _strength }, DisableFog = true,
-        };
+        _paint = Paint();
+        _paint.AlbedoColor = (ours ? OursTint : TheirsTint) with { A = _strength };
         CastShadow = ShadowCastingSetting.Off;
 
         // Two ribbons crossed, so it has the same width from wherever the camera is.
@@ -37,6 +34,16 @@ public sealed partial class ShotLine : MeshInstance3D
         Mesh = tool.Commit();
         MaterialOverride = _paint;
     }
+
+    /// <summary>
+    /// Its paint. Somebody has to keep one for as long as shots may fall: with the last of its kind the engine drops the shader too, and makes it again,
+    /// for a twentieth of a second, at the next shot.
+    /// </summary>
+    public static StandardMaterial3D Paint() => new()
+    {
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        CullMode = BaseMaterial3D.CullModeEnum.Disabled, DisableFog = true,
+    };
 
     public override void _Process(double delta)
     {

@@ -312,12 +312,20 @@ public partial class Effects : Node3D
     /// <summary>A thrown smoke grenade from the hand to the ground. Done when it lies there; <see cref="SetSmoke"/> lets it off.</summary>
     public Task SmokeGrenade(Vector3 from, Vector3 to, float peak = Lob.Usual) => Toss(from, to, peak, new Color(0.42f, 0.44f, 0.44f), new Color(0.75f, 0.85f, 0.9f));
 
+    /// <summary>One is kept: the engine drops a shader with the last thing that wears it, and making this one again takes a fifth of a second.</summary>
+    private readonly StandardMaterial3D _shell = Shell(Colors.Black, Colors.Black);
+
+    private static StandardMaterial3D Shell(Color shell, Color light) => new()
+    {
+        AlbedoColor = shell, Metallic = 0.6f, Roughness = 0.4f, EmissionEnabled = true, Emission = light, EmissionEnergyMultiplier = 0.05f,
+    };
+
     private async Task Toss(Vector3 from, Vector3 to, float peak, Color shell, Color light)
     {
         var ball = new MeshInstance3D
         {
             Mesh = new SphereMesh { Radius = 0.045f, Height = 0.11f, RadialSegments = 12, Rings = 6 },
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = shell, Metallic = 0.6f, Roughness = 0.4f, EmissionEnabled = true, Emission = light, EmissionEnergyMultiplier = 0.05f },
+            MaterialOverride = Shell(shell, light),
         };
         AddChild(ball);
         Sound?.PlayAt(Cue.GrenadeThrow, from);
