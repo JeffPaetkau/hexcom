@@ -100,6 +100,12 @@ public sealed class SoldierFigure : IFigure
     public Vector3 OffPlace => _soldier.OffPlace;
     public (Vector3 Butt, Vector3 Muzzle) Barrel => _soldier.Barrel;
 
+    /// <summary>He holds his weapon on something.</summary>
+    public bool Levels => _soldier.Levels;
+
+    /// <summary>Where his hips, his neck and his eyes are, in the world.</summary>
+    public (Vector3 Hips, Vector3 Neck, Vector3 Eye) Trunk => _soldier.Trunk;
+
     /// <summary>For checks: what he gives way and which shoulder he turns.</summary>
     public string Given() => $"(off {_soldier.Aside.Length() * 100:0} of {_soldier.Berth.Length() * 100:0} cm, edge {_soldier.Edge:0.0})";
 

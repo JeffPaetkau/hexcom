@@ -43,6 +43,8 @@ public partial class Soldier
     public Func<Vector3, float>? Others { get; set; }
     public Func<Vector3, Vector3>? BesideThem { get; set; }
 
+    internal bool Levels => _target != null;
+    internal (Vector3 Hips, Vector3 Neck, Vector3 Eye) Trunk => (GlobalTransform * _solver.Joints[Rig.Pelvis], GlobalTransform * _solver.Joints[Rig.Neck], EyePosition);
     internal Vector3 OffPlace => _asideWanted == Vector3.Zero ? Vector3.Zero : _asideWanted - Berth;
     internal (Vector3 Butt, Vector3 Muzzle) Barrel => (GlobalTransform * (_solver.Gun * _weapon.Butt), GlobalTransform * (_solver.Gun * _weapon.Muzzle));
 
@@ -63,7 +65,7 @@ public partial class Soldier
         if (Away == null) { _asideWanted = Berth; }
         else if (_motion is VaultMotion over) { _aside += (over.Off(Away) - _aside).LimitLength(2.5f * dt); return; }
         else if (_motion is ClimbMotion) _asideWanted = Vector3.Zero;
-        else if (_gait.Active || covered > 0) _asideWanted = Away(ground + Berth, WalkRoom) + Berth;
+        else if (_gait.Active || covered > 0) _asideWanted = Away(ground + Berth, Mathf.Lerp(WalkRoom, 0.30f, Mathf.Min(1, Mathf.Abs(Edge)))) + Berth;
         else if (_lean == null) _asideWanted = _seat != null ? Vector3.Zero : _rest.Aside + Berth;
         float k = covered > 0 ? 1 - Mathf.Exp(-covered / 0.14f) : 1 - Mathf.Exp(-dt / 0.13f);
         Vector3 step = (_asideWanted - _aside) * k;
@@ -254,7 +256,7 @@ public partial class Soldier
     /// <summary>He does not bring his barrel down through somebody: for a moment he holds it up until the other is out of the way. Then he shoots all the same.</summary>
     private bool WaitsForAFriend(in Pose p, float dt)
     {
-        if (Others is not { } others || _waits > 0.6f) return false;
+        if (Others is not { } others || _waits > 0.9f) return false;
         Vector3 chest = GlobalPosition + Vector3.Up * 1.1f;
         if (others(chest) <= -0.59f && others(chest - GlobalBasis.Z * 0.6f) <= -0.59f && others(chest - GlobalBasis.Z * 1.1f) <= -0.59f) return false;
         _trial.Solve(p, Boot(0), Boot(1), _weapon, Vector3.Forward, Vector3.Zero);

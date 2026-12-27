@@ -27,7 +27,7 @@ internal sealed class Berths
     }
 
     /// <summary>About where a man is, for another's weapon.</summary>
-    internal sealed class Rods { public Vector3 At; public float High; }
+    internal sealed class Rods { public Vector3 At, Hips, Neck, Eye; }
 
     private readonly Dictionary<Actor, Own> _own = new();
     private readonly Dictionary<(int, int), float> _sides = new();
@@ -49,9 +49,10 @@ internal sealed class Berths
             (own.Was, own.Wants, own.WantsEdge) = (man.Feet, Vector3.Zero, 0);
             own.Stands = man.Feet + ((SoldierFigure)man.Figure).OffPlace;
             // On his knees he is longer than wide.
-            if (man.Crouched) own.Stands += Bearings.Ahead(man.Bearing) * 0.08f;
+            if (man.Crouched) own.Stands += Bearings.Ahead(man.Bearing) * 0.12f;
             (own.Butt, own.Muzzle) = ((SoldierFigure)man.Figure).Barrel;
-            (own.Shape.At, own.Shape.High) = (man.Figure.Node.GlobalPosition, man.Crouched ? 1.25f : 1.75f);
+            own.Shape.At = man.Figure.Node.GlobalPosition;
+            (own.Shape.Hips, own.Shape.Neck, own.Shape.Eye) = ((SoldierFigure)man.Figure).Trunk;
         }
 
         for (var i = 0; i < men.Count; i++)
@@ -61,7 +62,7 @@ internal sealed class Berths
         {
             var own = _own[man];
             // Never into a wall for it.
-            for (var k = 0; k < 5 && own.Wants != Vector3.Zero && !Free(man, own.Wants); k++) own.Wants = k == 4 ? Vector3.Zero : own.Wants * 0.7f;
+            for (var k = 0; k < 5 && own.Wants != Vector3.Zero && !Free(man, own.Wants, Mathf.Abs(own.WantsEdge) > 0.5f ? 0.23f : 0.30f); k++) own.Wants = k == 4 ? Vector3.Zero : own.Wants * 0.7f;
             own.Edge = Mathf.MoveToward(own.Edge, own.WantsEdge, real / (Mathf.Abs(own.WantsEdge) > Mathf.Abs(own.Edge) ? 0.22f : 0.4f));
             ((SoldierFigure)man.Figure).Berth(own.Wants, own.Edge, own.Speed.Length() > 0.3f ? High(man.Feet, own.Speed) : 0);
         }
@@ -74,9 +75,8 @@ internal sealed class Berths
         foreach (var (man, own) in _own)
         {
             if (man == me || own.Shape.At.DistanceSquaredTo(at) > 6) continue;
-            var off = at - own.Shape.At;
-            var d = Mathf.Min(0.20f - new Vector2(off.X, off.Z).Length(), own.Shape.High - off.Y);
-            deepest = Mathf.Max(deepest, d);
+            float trunk = 0.22f - Geometry3D.GetClosestPointToSegment(at, own.Shape.Hips, own.Shape.Neck).DistanceTo(at), head = 0.17f - Geometry3D.GetClosestPointToSegment(at, own.Shape.Neck, own.Shape.Eye).DistanceTo(at);
+            deepest = Mathf.Max(deepest, Mathf.Max(trunk, head));
         }
         return deepest;
     }
@@ -132,13 +132,13 @@ internal sealed class Berths
         return boot;
     }
 
-    private bool Free(Actor man, Vector3 off)
+    private bool Free(Actor man, Vector3 off, float room)
     {
         if (_solids is null) return true;
         foreach (var high in new[] { 0.4f, 1.1f })
         {
             float there = _solids.Depth(man.Feet + off + Vector3.Up * high), here = _solids.Depth(man.Feet + Vector3.Up * high);
-            if (there > -0.30f && there > here + 0.01f) return false;
+            if (there > -room && there > here + 0.01f) return false;
         }
         return Mathf.Abs(_solids.Ground(man.Feet + off) - _solids.Ground(man.Feet)) < 0.15f;
     }
@@ -147,7 +147,7 @@ internal sealed class Berths
     {
         Own x = _own[a], y = _own[b];
         var apart = (y.Stands - x.Stands) with { Y = 0 };
-        var Wide = Shoulders + (a.Crouched || b.Crouched ? 0.08f : 0);
+        var Wide = Shoulders + (a.Crouched || b.Crouched ? 0.14f : 0);
         if (Mathf.Abs(b.Feet.Y - a.Feet.Y) > 1 || apart.LengthSquared() > 12) return;
         var speed = y.Speed - x.Speed;
         var pace = speed.Length();
@@ -159,7 +159,9 @@ internal sealed class Berths
             var close = apart.Length();
             if (close >= Wide || close < 0.02f) return;
             var push = apart / close * ((Wide - close) / 2);
-            Add(x, -push, 0); Add(y, push, 0);
+            // Closer than their shoulders are wide they stand side on to each other as well.
+            var turned = Mathf.Clamp((Shoulders - close) / (Shoulders - Narrow), 0, 1);
+            Add(x, -push, Turned(a, x, apart / close) * turned); Add(y, push, Turned(b, y, -apart / close) * turned);
             return;
         }
 
@@ -201,7 +203,7 @@ internal sealed class Berths
     private void Before(Actor aims, Actor man)
     {
         Own his = _own[aims], own = _own[man];
-        if (!aims.Aiming || Mathf.Abs(man.Feet.Y - aims.Feet.Y) > 1 || own.Stands.DistanceSquaredTo(his.Stands) > 5) return;
+        if (!((SoldierFigure)aims.Figure).Levels || Mathf.Abs(man.Feet.Y - aims.Feet.Y) > 1 || own.Stands.DistanceSquaredTo(his.Stands) > 5) return;
         // Where it will be: he holds it up until his friend is out of the way.
         Vector3 along = Bearings.Ahead(aims.Wanted), butt = his.Stands with { Y = 0 }, muzzle = butt + along * 0.85f;
         if (!aims.Crouched && man.Crouched && his.Muzzle.Y > man.Feet.Y + 1.35f && his.Muzzle.Y < his.Butt.Y + 0.2f) return;

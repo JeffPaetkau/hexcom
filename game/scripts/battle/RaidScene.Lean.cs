@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Hexcom.Rules.Battles;
@@ -71,6 +72,56 @@ public partial class RaidScene
     private int _deathly, _kills;
 
     /// <summary>By turns from near by and from where one plays.</summary>
+    private int _four;
+    private readonly List<(double Frame, double Card, double Draws, double Scripts)> _costs = new();
+
+    private void FourFall(double delta)
+    {
+        if (!_started || ++_four < 240) return;
+        var screen = GetViewport().GetViewportRid();
+        if (_four == 240) RenderingServer.ViewportSetMeasureRenderTime(screen, true);
+        var four = _cast.All.Where(a => a.Side == Hexcom.Rules.Side.Player && a.Figure is SoldierFigure).Take(4).ToList();
+        if (_four > 250) _costs.Add((delta * 1000, RenderingServer.ViewportGetMeasuredRenderTimeGpu(screen), RenderingServer.ViewportGetMeasuredRenderTimeCpu(screen), Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000));
+        if (_four == 370) Tell("standing");
+        if (_four == 371) foreach (var man in four) man.Figure.Fall(man.Feet + Vector3.Forward * 9 + Vector3.Up, false, man.Chest, 0);
+        if (_four == 440) GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(_asked.Shots, "four.png"));
+        if (_four == 430) Tell("falling");
+        if (_four != 700) return;
+        Tell("lying");
+        GetTree().Quit();
+
+        void Tell(string when)
+        {
+            string Of(Func<(double Frame, double Card, double Draws, double Scripts), double> what) { var v = _costs.Select(what).Order().ToList(); return $"{v[v.Count / 2]:0.00} (19 of 20 under {v[v.Count * 19 / 20]:0.00}, most {v[^1]:0.0})"; }
+            GD.Print($"four {when}: frame {Of(c => c.Frame)} ms, card {Of(c => c.Card)}, draws {Of(c => c.Draws)}, scripts {Of(c => c.Scripts)}");
+            _costs.Clear();
+        }
+    }
+
+    private (Actor A, Actor B)? _passing;
+    private int _passes, _passed;
+
+    /// <summary><c>--film-passing</c>: two men who come closer to each other than their shoulders are wide, one of them walking, from near by.</summary>
+    private void FilmPassing()
+    {
+        if (_passing is null && _pairWatch?.Passing is { } two) (_passing, _passes, _passed) = (two, _passes + 1, 0);
+        if (_passing is not { } men) return;
+        var mid = (men.A.Feet + men.B.Feet) / 2;
+        if (_passed == 0)
+            for (var i = 0; i < 12; i++)
+            {
+                _filmYaw = 40f + i * 30f;
+                _camera.Set(new Vector2(mid.X, mid.Z), _filmYaw, 38f, 5f);
+                _camera.Settle();
+                if (!Blocked(_camera.Lens.GlobalPosition, mid + Vector3.Up * 0.8f)) break;
+            }
+        _camera.Set(new Vector2(mid.X, mid.Z), _filmYaw, 38f, 5f);
+        var folder = System.IO.Path.Combine(_asked.Shots, $"p{_passes:00}");
+        System.IO.Directory.CreateDirectory(folder);
+        if (++_passed > 2) GetViewport().GetTexture().GetImage().SaveJpg(System.IO.Path.Combine(folder, $"{_passed:000}-{Engine.GetProcessFrames()}{(_pairWatch?.Now is { } bad ? $"-{bad.Deep * 100:0}cm" : "")}.jpg"), 0.93f);
+        if (_passed > 42) _passing = null;
+    }
+
     private void FilmKills()
     {
         if (_dies is not { } man) return;
@@ -92,9 +143,11 @@ public partial class RaidScene
         var folder = System.IO.Path.Combine(_asked.Shots, $"k{_kills:00}");
         System.IO.Directory.CreateDirectory(folder);
         _deathly++;
-        if (_deathly > 2) GetViewport().GetTexture().GetImage().SaveJpg(System.IO.Path.Combine(folder, $"{_deathly:000}.jpg"), 0.93f);
+        // Every fourth is watched until the ground under him has taken what it takes, a picture now and then.
+        var late = _kills % 4 == 0;
+        if (_deathly > 2 && (_deathly < 140 || _deathly % 15 == 0)) GetViewport().GetTexture().GetImage().SaveJpg(System.IO.Path.Combine(folder, $"{_deathly:000}.jpg"), 0.93f);
         // From before the shot until he has lain a while; whoever is shot meanwhile is not filmed.
-        if (_deathly > 40 && man.Figure is SoldierFigure { Lies: true } && ++_lay > 45 || _deathly > 260) (_dies, _lay, _deathly) = (null, 0, 0);
+        if (_deathly > 40 && man.Figure is SoldierFigure { Lies: true } && ++_lay > (late ? 700 : 45) || _deathly > (late ? 900 : 260)) (_dies, _lay, _deathly) = (null, 0, 0);
     }
 
     private int _lay;

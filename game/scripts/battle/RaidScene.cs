@@ -1010,11 +1010,13 @@ public partial class RaidScene : Node3D
         if (_asked.FilmVaults) FilmVaults();
         if (_asked.FilmDucks) FilmDucks();
         if (_asked.FilmKills) FilmKills();
+        if (_asked.FourFall) FourFall(delta);
         if (_asked.WallWatch) (_wallWatch ??= new WallWatch(new Solids(_site, fences: true))).Look(_cast, Engine.GetProcessFrames());
         if (_asked.WallWatch)
         {
             (_pairWatch ??= new PairWatch()).Look(_cast, Engine.GetProcessFrames());
             if (Engine.GetProcessFrames() % 2000 == 0) _pairWatch.Tell();
+            if (_asked.FilmPassing) FilmPassing();
         }
 
         if (_aimed > 0 && --_aimed == 0 && _intent is { Mode: Mode.Aim, Target: { } aim } && _cast.Of(aim) is { } enemy && _survey.Active is { } shooter)
@@ -1283,6 +1285,7 @@ public partial class RaidScene : Node3D
         // The window outlives the battle, and would keep the whole of it in memory after "try again".
         if (!_asked.Headless) GetWindow().SizeChanged -= Sharpen;
         _cameraWatch?.Tell();
+        _pairWatch?.Tell();
         if (_opening.Count > 0) GD.Print("the first frames: " + string.Join(' ', _opening));
         foreach (var line in _measures) GD.Print(line);
     }

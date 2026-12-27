@@ -30,9 +30,12 @@ internal sealed class PairWatch
     /// <summary>The two who are deepest in each other in this frame, if any are more than a hand's breadth; for whoever films it.</summary>
     public (Actor A, Actor B, float Deep)? Now { get; private set; }
 
+    /// <summary>Two who are passing close by each other.</summary>
+    public (Actor A, Actor B)? Passing { get; private set; }
+
     public void Look(Cast cast, ulong frame)
     {
-        Now = null;
+        Now = null; Passing = null;
         var men = cast.All.Where(a => !a.Down && a.Showing != Showing.Hidden && a.Figure is SoldierFigure).ToList();
         _rods.Clear();
         for (var i = 0; i < men.Count; i++)
@@ -41,6 +44,7 @@ internal sealed class PairWatch
                 Actor a = men[i], b = men[j];
                 if (a.Figure.Node.GlobalPosition.DistanceSquaredTo(b.Figure.Node.GlobalPosition) > 4.5f) continue;
                 _pairs++;
+                if (a.Feet.DistanceSquaredTo(b.Feet) < 1.05f && (frame - a.MovedOn <= 1 || frame - b.MovedOn <= 1)) Passing = (a, b);
                 var (deep, what) = Deepest(Rods(a), Rods(b));
                 if (deep <= 0.01f) continue;
                 bool walksA = frame - a.MovedOn <= 1, walksB = frame - b.MovedOn <= 1;
