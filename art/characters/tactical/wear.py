@@ -24,7 +24,7 @@ PX = 1024
 # column, row and size on a sheet of four by four; how it is coloured (its own leather and rubber; or what dyes it, how light, how much of its own contrast it keeps); triangles near and at ten metres
 PARTS = {
     "carrier": ((0, 0, 2), (.5, 1.0, .9), 21000, 7500), "sewn_jacket": ((2, 0, 2), None, 14000, 6500), "trousers": ((0, 2, 1), (1, 1.0, .75), 9000, 4200), "belt": ((1, 2, 1), (.5, .92, .9), 11000, 4000),
-    "boots": ((2, 2, 1), "own", 8500, 3000), "gloves": ((3, 2, 1), "own", 7500, 2600), "neckcloth": ((0, 3, 1), (.5, 1.0, .75), 3000, 1300), "sewn_shirt": ((1, 3, 1), None, 8500, 3800),
+    "boots": ((2, 2, 1), "own", 8500, 3000), "gloves": ((3, 2, 1), "own", 7500, 2600), "neckcloth": ((0, 3, 1), (.5, 1.0, .75), 3000, 1300), "sewn_shirt": ((1, 3, 1), None, 11000, 4600),
     "sewn_tee": ((2, 3, 1), None, 13000, 5000), "knees": ((3, 3, 1), "own", 4200, 1300),
 }
 FROM = dict(knees="armour", neckcloth="shirt")
@@ -109,8 +109,8 @@ def men():
         sight = sights.setdefault(tuple(parts), None) or seen(parts, have); sights[tuple(parts)] = sight; out = []; r = np.random.default_rng(100 + man)
         for n in parts:
             l, f, W, width = have[n]; T = np.arange(len(l["tri"])); m = l["v"][l["tri"]].mean(1)
-            if n == "sewn_shirt": T = T[~((m[:, 1] > 1.235) & (m[:, 1] < 1.47) & (np.abs(m[:, 0]) < .185))]          # all that is under the vest
-            T = T[sight[n][T]]
+            side = (np.abs(m[:, 0]) > .115) & (m[:, 1] > 1.0) & (n == "sewn_shirt")     # his flank and armpit show between the vest's halves when he lifts an arm
+            T = T[(sight[n] | side)[T]]
             his = K.built(l["v"], l["tri"], W, np.full(len(l["v"]), .0 if n in ("belt", "carrier", "knees", "gloves", "boots") else .6), 100 + man, n != "sewn_tee")
             out.append(block(l, f, W, T, his, PARTS[n][0], 0, PARTS[n][2], PARTS[n][3], width, r.random(2)))
         keep = np.zeros(len(low["tri"]), bool); covers = [(pieces[w].layer, pieces[w].covers) for w in wears if pieces[w].covers]
