@@ -271,6 +271,19 @@ def stretch(m, a, b, every=1 / 30):
     return {"from": m.name, "every": every, "body": out - out[0]}
 
 
+def crossing(m, a, b, every=1 / 30):
+    """Up on to something, over it and down in one go: what the body does, about the way he goes. Afterwards he turns round, which is left out."""
+    at = np.arange(a, b, every) / m.dt; n = len(at)
+    go = m.hips[int((b - 0.1) / m.dt)] - m.hips[int((a + 0.3) / m.dt)]; heading = np.arctan2(-go[0], -go[2])
+    line = m.hips[int(a / m.dt)] * [1, 0, 1] + np.linspace(0, 1, n)[:, None] * go * [1, 0, 1]
+    out = m.body(at, np.full(n, heading), line)
+    turned = np.clip((np.arange(n) * every + a - 50.6) / 0.6, 0, 1)
+    for k in (4, 7, 10): out[:, k] *= 1 - turned ** 2 * (3 - 2 * turned)
+    out[:, :3] -= np.median(out[:, :3], 0); out[:, 9] -= np.median(out[:, 9])
+    out[:, 3] -= out[0, 3]; out[:, 6] -= out[0, 6]
+    return {"from": m.name, "every": every, "body": smooth(out, 5)}
+
+
 def fall(path, a, b, every=1 / 30, low_legs={}, ahead=0):
     """All of him, for a man who has no say in it any more. Turns as quaternions (x, y, z, w), places from the ground under where he stood."""
     m, t = Man(path), Take(path, 0.0564)
@@ -309,6 +322,37 @@ def fall(path, a, b, every=1 / 30, low_legs={}, ahead=0):
     for k, low in (("ankles", 0.075), ("toes", 0.03), ("hands", 0.045), ("elbows", 0.055), ("knees", 0.065)):
         for v in out[k]: v[:, 1] = np.maximum(v[:, 1], low)
     return out
+
+
+def sideways(f, roll=62):
+    """The same fall on to a shoulder: he is rolled about the line he comes to lie along while he drops, and what is then uppermost sinks on to the rest.
+    Nobody on these takes ended on his side, so this last quarter of it is ours."""
+    both = ("ankles", "toes", "knees", "hands", "elbows")
+    f["from"] += ", rolled"
+    for v in [f["pelvis"]] + [v for k in both for v in f[k]]: v[:, 0] *= -1
+    for k in ("hip", "chest", "head"): f[k] = f[k] * [1, -1, -1, 1]
+    for k in both: f[k] = f[k][::-1]
+    high = f["pelvis"][:, 1]; n = len(high); top, bottom = high[0], high.min()
+    # He begins to roll as his knees go and is over by the time he is down.
+    done = np.maximum.accumulate(np.clip((top - high) / (top - bottom), 0, 1)); done = done ** 2 * (3 - 2 * done)
+    middle = f["pelvis"].copy()
+    for i in range(n):
+        a = -np.radians(roll) * done[i]; c, s = np.cos(a), np.sin(a)
+        r = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+        for k in both:
+            for v in f[k]: v[i] = r @ (v[i] - middle[i]) + middle[i]
+        q = np.array([0, 0, np.sin(a / 2), np.cos(a / 2)])
+        for k in ("hip", "chest", "head"):
+            x, y, z, w = f[k][i]
+            f[k][i] = [q[3] * x + q[2] * -y, q[3] * y + q[2] * x, q[3] * z + q[2] * w, q[3] * w - q[2] * z]
+    f["pelvis"][:, 1] = np.maximum(f["pelvis"][:, 1], 0.135 + 0.045 * done)
+    for k, low in (("ankles", 0.075), ("toes", 0.045), ("hands", 0.045), ("elbows", 0.055), ("knees", 0.065)):
+        for v in f[k]: v[:, 1] = low + np.maximum(0, v[:, 1] - low) * (1 - 0.72 * done)
+    # On his side nobody lies stretched out: his knees come forward, the upper one further.
+    for v, out, up in zip(f["knees"], (0.14, 0.27), (0.03, 0.08)): v[:, 0] += out * done; v[:, 1] += up * done
+    for v, out, up in zip(f["ankles"], (0.02, 0.10), (0.03, 0.12)): v[:, 0] += out * done; v[:, 2] += up * done
+    for v, out, up in zip(f["toes"], (0.02, 0.10), (0.03, 0.12)): v[:, 0] += out * done; v[:, 2] += up * done
+    return f
 
 
 ARMS = 0.632                              # our rig's upper arm and forearm
@@ -454,6 +498,12 @@ IDLE = [("137_28", 0.2, 15.6, "none"), ("137_28", 15.6, 30.8, "none"), ("137_41"
         ("40_11", 32.4, 49.8, "one"), ("82_08", 0.3, 9.0, "both")]
 
 
+def limps():
+    """Strides of a man with a bad leg, the left one."""
+    all_ = cycles(Man(path("LimpLeft_ID")), 0.5, 20, 0.45) + cycles(flipped(Man(path("LimpRight_ID"))), 0.5, 20, 0.45) + cycles(Man(path("DragLeftLeg_ID")), 0.5, 20, 0.45) + cycles(flipped(Man(path("DragRightLeg_ID"))), 0.5, 20, 0.45)
+    return [c for c in all_ if all(0.3 < f["land"] + f["lift"] < 1.8 for f in c["feet"])]
+
+
 def main():
     found = {"walk": [], "jog": [], "run": [], "crouch": []}; stands, starts, stops = [], [], []
     names = {os.path.basename(p)[:-4] for r in ROOTS for p in glob.glob(r + "/cmu*/*.bvh")} | {os.path.basename(p)[:-4] for p in glob.glob(ROOTS[1] + "/100style_idle/*_ID.bvh")}
@@ -482,8 +532,10 @@ def main():
     data = {"walk": spread(own, 12) + spread([w for w in found["walk"] if "_ID" in w["from"]], 8), "jog": spread(found["jog"], 8), "run": spread(found["run"], 8), "crouch": spread(found["crouch"], 14),
             "start": spread(starts, 8), "stop": spread(stops, 8), "stand": stands[:18],
             "idle": [idling(*x) for x in IDLE],
+            "limp": limps(), "over": [crossing(Man(path("40_07")), 48.5, 51.3)],
             "duck": [stretch(Man(path("77_09")), 3.58, 4.24)], "down": [stretch(Man(path("139_07")), 0.80, 1.70), stretch(Man(path("77_01")), 0.90, 1.90)], "up": [stretch(Man(path("139_07")), 2.75, 3.50)],
-            "fall": [fall(path("90_18"), 0.55, 1.75, low_legs={"ankles": 0.10, "toes": 0.035, "knees": 0.075}), fall(path("90_16"), 3.68, 4.6, ahead=0.45, low_legs={"ankles": 0.09, "toes": 0.04, "knees": 0.075})]}
+            "fall": [fall(path("90_18"), 0.55, 1.75, low_legs={"ankles": 0.10, "toes": 0.035, "knees": 0.075}), fall(path("90_16"), 3.68, 4.6, ahead=0.45, low_legs={"ankles": 0.09, "toes": 0.04, "knees": 0.075}),
+                     sideways(fall(path("90_18"), 0.55, 1.75, low_legs={"ankles": 0.10, "toes": 0.035, "knees": 0.075}))]}
     late = turning(Man(path("69_16"))); print("turning on the spot: chest and hips behind the head by", np.median(late, 0).round(2), "s, from", len(late), "quarter turns")
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", newline="\n") as f: json.dump(tidy(data), f, separators=(",", ":"))

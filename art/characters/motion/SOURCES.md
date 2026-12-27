@@ -54,6 +54,10 @@ With Jeff's yes to about 25 clips of this kind from this place, into `E:/hexcom-
 
 People waiting (`idle` in motion.json): CMU 137_28, 137_41, 111_28, 113_21, 18_08, 40_10, 40_11, 82_08, and 139_02 from above.
 
+Getting over something (`over`): CMU 40_07, one step up, over and down, 48.5 to 51.3 s; its push and pause also time the ladder. Reaching down (order of chest and hips): 139_07.
+Falling on a shoulder: 90_18 again, rolled 62 degrees by calculation; nobody on these takes ends on his side.
+Limping (`limp`): LimpLeft_ID, LimpRight_ID, DragLeftLeg_ID and DragRightLeg_ID of 100STYLE, in `100style_idle` below.
+
 In `E:/hexcom/art/characters/sgt_morgan/assets/mocap`: CMU 35_01 and 82_08 (walk), 111_28, 137_41, 140_06, 18_08 (standing); 100STYLE `*_ID` takes (single
 strides, most starts and stops, one stretch of standing). `motion.json` names the take each piece came from.
 

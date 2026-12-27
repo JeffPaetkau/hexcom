@@ -185,6 +185,8 @@ public partial class Soldier
 
         // Beside something he has no room to sway about in.
         float room = 1 - 0.75f * _close;
+        // Busy with his hands he shifts about under them, whatever is going on.
+        if (_motion is Clip) easy = Mathf.Max(easy, 0.75f);
         easy *= room * (1 - _idles);
         if (still > 0.001f) Waiting(life).Times(easy * still * (1 - 0.45f * _crouch)).AddTo(ref p);
 
@@ -240,6 +242,13 @@ public partial class Soldier
         {
             p.Hip.X += _tilt * 0.55f; p.Chest.X += _tilt; p.Head.X += _tilt * 0.25f;
             p.Pelvis += new Vector3(0, -0.0035f * Mathf.Abs(_tilt), -0.0035f * _tilt);
+        }
+
+        // Hurt he bends over it and keeps off that leg, standing or going.
+        if (_gait.Hurt > 0)
+        {
+            float bad = _gait.BadLeg == 0 ? 1 : -1, hurt = _gait.Hurt * (1 - 0.8f * _pose.Aiming);
+            p.Chest += new Vector3(7, 0, 3.5f * bad) * hurt; p.Hip.X += 3 * hurt; p.Pelvis += new Vector3(0.022f * bad, -0.014f, 0) * hurt * (1 - _crouch);
         }
 
         if (walks <= 0) return;
@@ -307,7 +316,27 @@ public partial class Soldier
         d = d.LengthSquared() < 1e-4f ? Vector3.Forward : d.Normalized();
         _joltSpeed += new Vector3(-d.X, -0.35f, -d.Z) * 9f * strength;
         _duck = 0; _duckBy = Mathf.Clamp(0.55f * strength, 0, 1) * (1 - 0.6f * _crouch);
+        // No round hits the middle of a man: it takes one shoulder with it and turns him, and he has to catch himself with a step.
+        if (strength < 0.6f) return;
+        float side = Mathf.Abs(d.X) > 0.5f ? Mathf.Sign(d.X) * -Mathf.Sign(d.Z + 0.01f) : _luck.Randf() < 0.5f ? -1 : 1;
+        _spinSpeed += side * _luck.RandfRange(560, 850) * strength * (1 - 0.35f * _crouch);
+        float room = 1 - _close;
+        _reel = new Vector3(-d.X, 0, -d.Z) * (0.24f * strength * room * (1 - 0.7f * _crouch)) + new Vector3(0.05f * side * room, 0, 0);
+        _reeling = 0;
     }
+
+    /// <summary>He has been hit, and goes on hurt: on foot he favours a leg.</summary>
+    public void Wounded(float hurt)
+    {
+        if (hurt <= _gait.Hurt) return;
+        _gait.Limps(Mathf.Clamp(hurt, 0, 1), _gait.Hurt > 0 ? _gait.BadLeg : (int)(_luck.Randi() % 2));
+    }
+
+    private float _spin, _spinSpeed, _spinLate, _reeling = 9;
+    private Vector3 _reel;
+
+    /// <summary>How far he has staggered from where he stands: out in a step, and back when he has himself in hand again.</summary>
+    private Vector3 Reel => _reeling > 1.6f ? Vector3.Zero : _reel * (Mathf.SmoothStep(0.02f, 0.22f, _reeling) * (1 - Mathf.SmoothStep(0.75f, 1.35f, _reeling)));
 
     private void Springs(ref Pose p, float act, float life)
     {
@@ -331,6 +360,15 @@ public partial class Soldier
             p.Pelvis += new Vector3(l.X * 0.30f, Mathf.Min(0, j.Y) * 0.18f - l.Length() * 0.16f, l.Z * 0.30f);
         }
 
+        _spinSpeed += (-_spin * 70 - _spinSpeed * 11) * life; _spin += _spinSpeed * life;
+        _spinLate = Mathf.Lerp(_spinLate, _spin, 1 - Mathf.Exp(-life / 0.09f));
+        _reeling += life;
+        if (Mathf.Abs(_spin) + Mathf.Abs(_spinLate) > 0.05f)
+        {
+            p.Chest += new Vector3(Mathf.Abs(_spin) * 0.25f, _spin, _spin * 0.22f); p.Hip.Y += _spinLate * 0.5f; p.Head += new Vector3(0, _spinLate * 0.75f, _spin * 0.2f);
+        }
+
+        p.Pelvis += Reel;
         if (_duck > 2) return;
         _duck += life;
         Recordings.Piece duck = Recordings.Duck;

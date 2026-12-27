@@ -192,6 +192,7 @@ public partial class SoldierDemo : Node3D
             _stage.AddChild(s);
             if (Has("core")) s.SetCarrying(true);
             if (Has("fade")) s.Fade(Number("fade", 0.5f), 0.01f);
+            if (Has("hurt")) s.Wounded(Number("hurt", 1));
             if (Has("seat"))
             {
                 // Its height, and which way it lies from him, degrees to the right.

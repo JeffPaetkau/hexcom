@@ -19,7 +19,7 @@ public sealed class Gait
     /// <summary>Where he will be a given distance further on, and his heading there (radians).</summary>
     public delegate (Vector3 At, float Heading) Ahead(float distance);
 
-    private const int Walk = 0, Jog = 1, Run = 2, Low = 3, Kinds = 4;
+    private const int Walk = 0, Jog = 1, Run = 2, Low = 3, Limp = 4, Kinds = 5;
 
     private struct Side
     {
@@ -35,7 +35,7 @@ public sealed class Gait
     private readonly int[] _now = new int[Kinds], _was = new int[Kinds];
     private Manner _manner = new(1, 1, 1, 0);
     private int _first, _stride;
-    private float _brief = 1;
+    private float _brief = 1, _early;
     private uint _luck = 1;
     private Recordings.Piece? _start;
 
@@ -62,8 +62,21 @@ public sealed class Gait
     public void Be(Manner manner)
     {
         _manner = manner; _luck = (uint)(manner.Seed * 2654435761L + 12345) | 1;
-        for (int k = 0; k < Kinds; k++) _now[k] = _was[k] = Any(Recordings.Strides[k].Length);
+        for (int k = 0; k < Kinds; k++) _now[k] = _was[k] = Pick(k);
     }
+
+    /// <summary>How badly he is hurt in a leg, 0 to 1, and which: 0 left, 1 right.</summary>
+    public float Hurt { get; private set; }
+    public int BadLeg { get; private set; }
+
+    public void Limps(float hurt, int leg)
+    {
+        Hurt = hurt; BadLeg = leg;
+        _now[Limp] = _was[Limp] = Pick(Limp);
+    }
+
+    /// <summary>Another stride of a kind; of a limp only one with his own bad leg.</summary>
+    private int Pick(int kind) => kind == Limp ? Any(Recordings.Strides[kind].Length / 2) * 2 + BadLeg : Any(Recordings.Strides[kind].Length);
 
     private int Any(int of)
     {
@@ -99,10 +112,13 @@ public sealed class Gait
 
     private static readonly float[] Shares = new float[Kinds];
 
-    private static void SharesAt(float speed, float crouch)
+    private static void SharesAt(float speed, float crouch, float hurt)
     {
         float jog = Mathf.SmoothStep(2.05f, 2.6f, speed), run = Mathf.SmoothStep(3.7f, 4.8f, speed);
         Shares[Walk] = (1 - jog) * (1 - crouch); Shares[Jog] = jog * (1 - run) * (1 - crouch); Shares[Run] = jog * run * (1 - crouch); Shares[Low] = crouch;
+        // Hurried on he still favours the leg, though not as much as when he can take his time.
+        float walks = Shares[Walk] * hurt, jogs = Shares[Jog] * 0.75f * hurt, runs = Shares[Run] * 0.5f * hurt;
+        Shares[Walk] -= walks; Shares[Jog] -= jogs; Shares[Run] -= runs; Shares[Limp] = walks + jogs + runs;
     }
 
     /// <summary>A boot of his is on its way through the air.</summary>
@@ -140,11 +156,12 @@ public sealed class Gait
     /// <param name="speed">Metres a second as they are seen.</param>
     public void Advance(float covered, float seconds, float speed, float crouch, Ahead ahead, Func<Vector3, float> ground, Func<Vector3, Vector3>? spare = null)
     {
-        SharesAt(speed, crouch);
-        bool fresh = _share[0] + _share[1] + _share[2] + _share[3] < 0.5f;
+        SharesAt(speed, crouch, Hurt);
+        _early = 0.17f * Hurt * (1 - Mathf.SmoothStep(3.4f, 4.6f, speed));
+        bool fresh = _share[0] + _share[1] + _share[2] + _share[3] + _share[4] < 0.5f;
         float quick = fresh ? 1 : 1 - Mathf.Exp(-seconds / 0.12f);
         for (int k = 0; k < Kinds; k++) _share[k] = Mathf.Lerp(_share[k], Shares[k], quick);
-        Step = Mathf.Lerp(Step, StepAt(speed, crouch) * _manner.Reach, quick);
+        Step = Mathf.Lerp(Step, StepAt(speed, crouch) * _manner.Reach * (1 - 0.10f * Hurt), quick);
         // Nobody was recorded hurrying bent double: then his boots are down for less of each step, as they are in any gait that goes faster.
         _brief = Mathf.Lerp(1, 0.74f, _share[Low] * Mathf.SmoothStep(1.1f, 2.8f, speed));
         Phase += covered / Step;
@@ -153,7 +170,7 @@ public sealed class Gait
         if (stride != _stride)
         {
             _stride = stride;
-            for (int k = 0; k < Kinds; k++) { _was[k] = _now[k]; _now[k] = Any(Recordings.Strides[k].Length); }
+            for (int k = 0; k < Kinds; k++) { _was[k] = _now[k]; _now[k] = Pick(k); }
         }
 
         for (int side = 0; side < 2; side++) Boot(side, covered, ahead, ground, spare);
@@ -164,7 +181,7 @@ public sealed class Gait
         ref Side s = ref _sides[side];
         ref Feet.Boot boot = ref _feet[side];
         // Never further from under him than his legs reach.
-        float land = Mathf.Clamp(Mixed(side, Of.Land) * _brief, 0.15f, 0.54f / Step), lift = Mathf.Clamp(Mixed(side, Of.Lift) * _brief, 0.15f, 0.60f / Step);
+        float land = Mathf.Clamp(Mixed(side, Of.Land) * _brief, 0.15f, 0.54f / Step), lift = Mathf.Clamp(Mixed(side, Of.Lift) * _brief, 0.15f, (0.60f - (side != BadLeg ? _early : 0)) / Step);
         float size = Mathf.Clamp(Step / Mathf.Max(0.3f, Reference), 0.7f, 1.35f);
         for (int guard = 0; guard < 4; guard++)
         {
@@ -176,7 +193,9 @@ public sealed class Gait
             }
 
             float t = Mathf.Clamp((Phase - s.LiftedAt) / Mathf.Max(landAt - s.LiftedAt, 0.08f), 0, 1);
-            (Vector3 at, float heading) = ahead(Mathf.Max(s.Next - Phase, 0) * Step);
+            // The good leg hurries to take over: it comes down hardly past the bad one, which then goes out in front by a whole step.
+            float early = side != BadLeg ? _early : 0;
+            (Vector3 at, float heading) = ahead(Mathf.Max(s.Next - Phase, 0) * Step - early);
             float off = Mathf.Clamp(Mixed(side, Of.Out), 0.045f, 0.15f) + 0.012f;
             var right = new Vector3(Mathf.Cos(heading), 0, -Mathf.Sin(heading));
             Vector3 to = at + right * (side == 0 ? -off : off);
@@ -227,6 +246,8 @@ public sealed class Gait
         {
             if (_share[k] < 0.001f) continue;
             BodyShift now = Recordings.Strides[k][_now[k]].At(phase);
+            // Whoever was recorded only acted it: more of the drop and of the lurch over the leg.
+            if (k == Limp) { now = now.Times(1.35f); now.Place.Y *= 1.5f; now.Chest.Z *= 1.5f; }
             if (turn < 1) now = BodyShift.Lerp(Recordings.Strides[k][_was[k]].At(phase), now, turn);
             sum = sum.Plus(now.Times(_share[k]));
         }
