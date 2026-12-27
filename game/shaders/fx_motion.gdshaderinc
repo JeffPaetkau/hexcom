@@ -7,6 +7,7 @@ uniform vec3 origin;
 uniform vec3 ahead = vec3(0.0, 1.0, 0.0);   // the middle of the spray
 uniform float spread = 0.5;         // 0 straight ahead, 1 half a sphere
 uniform float ring = 0.0;           // 1 sprays outwards along the ground instead
+uniform float level = 0.0;          // 1 keeps them from going up or down: thrown flat
 uniform vec2 speed = vec2(1.0, 4.0);
 uniform vec2 life = vec2(0.3, 0.8);
 uniform float drag = 1.0;
@@ -49,6 +50,7 @@ Flight fly(int id) {
 	vec3 out_ = side * cos(turn) + other * sin(turn);
 	vec3 way = mix(ahead * cos(lean) + out_ * sin(lean), normalize(out_ + ahead * (0.05 + 0.25 * f.dice.y)), ring);
 
+	way.y *= 1.0 - level;
 	vec3 v = way * mix(speed.x, speed.y, f.dice2.x * f.dice2.x * 0.6 + f.dice2.x * 0.4);
 	float k = max(drag, 0.01);
 	float e = exp(-k * t);

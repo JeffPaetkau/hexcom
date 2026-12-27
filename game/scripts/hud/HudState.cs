@@ -328,7 +328,16 @@ public sealed record HexView
     /// <summary>Which ones, by <see cref="EnemyTag.Id"/>: a line goes from the hex to each and their badges light. Empty draws none.</summary>
     public IReadOnlyList<string> Watchers { get; init; } = Array.Empty<string>();
 
-    /// <summary>Why he cannot go ("too far this turn"), or a warning worth a line ("in his overwatch arc"). Null for neither.</summary>
+    /// <summary>Why he cannot go there at all this turn, in the place of the price: "Too far by 23 points". Null leaves "Cannot go there".</summary>
+    public string? WhyNot { get; init; }
+
+    /// <summary>And which way it would be: "The way goes round by the fence".</summary>
+    public string? Way { get; init; }
+
+    /// <summary>With something to throw in hand: whether the throw would clear from there, and what is said of it.</summary>
+    public (string Words, bool Clears)? Throw { get; init; }
+
+    /// <summary>Why he cannot go, or a warning worth a line ("in his overwatch arc"). Null for neither.</summary>
     public string? Note { get; init; }
 
     /// <summary>What else the move would risk, a line each: seen on the way, too little left to react.</summary>
@@ -379,6 +388,9 @@ public sealed record EnemyTag
 
     /// <summary>The top of his head. If <see cref="BattleHud.Locate"/> is set it is asked first, so tags follow a walking figure.</summary>
     public required Vector3 At { get; init; }
+
+    /// <summary>Where he stands, for what is measured along the ground.</summary>
+    public Vector3? Feet { get; init; }
     public Knowledge Knowledge { get; init; }
 
     /// <summary>"Sentry", "Officer". Shown from <see cref="Knowledge.Hostile"/> up.</summary>
@@ -426,6 +438,7 @@ public sealed record SquadTag
 {
     public required string Id { get; init; }
     public required Vector3 At { get; init; }
+    public Vector3? Feet { get; init; }
     public required string Name { get; init; }
     public int Hp { get; init; }
     public int HpMax { get; init; }
@@ -438,6 +451,9 @@ public sealed record SquadTag
     public bool Overwatch { get; init; }
     public bool AmbushSet { get; init; }
     public bool CarryingCore { get; init; }
+
+    /// <summary>He has had his shot out of turn and gets no other before his own next turn.</summary>
+    public bool ShotOut { get; init; }
 }
 
 public enum MarkerKind
@@ -469,6 +485,9 @@ public enum MarkerKind
 
 public sealed record MarkerView
 {
+    /// <summary>What it marks lies there to be seen, and the sign belongs on it; not in the air above, from where nobody can tell where it is.</summary>
+    public bool OnGround { get; init; }
+
     public required string Id { get; init; }
     public required MarkerKind Kind { get; init; }
 
@@ -489,6 +508,9 @@ public sealed record MarkerView
 
     /// <summary>For <see cref="MarkerKind.LastSeen"/>: how the last news of him came, as it stands before "2 rounds ago": "seen", "heard", "fired".</summary>
     public string News { get; init; } = "seen";
+
+    /// <summary>For <see cref="MarkerKind.LastSeen"/>: his health as it was when he was last seen, 0 to 1. Null says nothing about it.</summary>
+    public float? Health { get; init; }
 
     /// <summary>1 fresh, towards 0 as it goes stale; the marker fades with it.</summary>
     public float Freshness { get; init; } = 1f;
@@ -511,6 +533,9 @@ public sealed record ReactionView
 
     /// <summary>AP he has for it.</summary>
     public int Bank { get; init; }
+
+    /// <summary>If he fires now he fires no more before his own next turn.</summary>
+    public bool OneShot { get; init; }
 
     /// <summary>How he comes to have the chance: "Overwatch", "Surprise", "Ambush".</summary>
     public required string Why { get; init; }
@@ -644,6 +669,9 @@ public sealed record BriefingView
     public IReadOnlyList<string> Opposition { get; init; } = Array.Empty<string>();
     public PlanMap? Plan { get; init; }
 
+    /// <summary>A picture to stand behind the page until the place itself is there, by its file.</summary>
+    public string? Behind { get; init; }
+
     /// <summary>Asked beside the Begin button, such as how hard it is to be. One or two; a change raises <see cref="BattleHud.OptionChanged"/>.</summary>
     public IReadOnlyList<OptionView> Choices { get; init; } = Array.Empty<OptionView>();
 }
@@ -685,7 +713,11 @@ public enum PlanMarkKind { WayIn, Objective, Start, Exit, Enemy }
 public sealed record PlanMark(PlanMarkKind Kind, Vector2 At, string Label);
 
 /// <param name="Bounds">The part of the world to fit in the frame.</param>
-public sealed record PlanMap(Rect2 Bounds, IReadOnlyList<PlanShape> Shapes, IReadOnlyList<PlanMark> Marks);
+public sealed record PlanMap(Rect2 Bounds, IReadOnlyList<PlanShape> Shapes, IReadOnlyList<PlanMark> Marks)
+{
+    /// <summary>A picture of the place from straight above, by its file, and what of the ground is on it.</summary>
+    public (string File, Rect2 Of)? Photo { get; init; }
+}
 
 public enum Outcome { Won, Lost, Abandoned }
 

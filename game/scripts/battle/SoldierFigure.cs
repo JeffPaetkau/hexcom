@@ -96,6 +96,8 @@ public sealed class SoldierFigure : IFigure
 
     public Func<Vector3?>? Beside { set => _soldier.Beside = value; }
 
+    public float? Looks { set => _soldier.Looks = value; }
+
     /// <summary>Another man is close by: so far to the side, his shoulders turned so much (1: to his left), his boots lifted so high.</summary>
     public void Berth(Vector3 off, float edge, float crowded, float high) => (_soldier.Berth, _soldier.Edge, _soldier.Crowded, _soldier.StepsHigh) = (off, edge, crowded, high);
 
@@ -166,7 +168,7 @@ public sealed class SoldierFigure : IFigure
         if (how != Showing.Hidden)
         {
             _soldier.Visible = true;
-            _soldier.SetHighlight(how switch { Showing.Outline => SoldierHighlight.Outline, Showing.Faint => SoldierHighlight.Faint, _ => SoldierHighlight.None }, seconds);
+            _soldier.SetHighlight(how switch { Showing.Outline => SoldierHighlight.Outline, _ => SoldierHighlight.None }, seconds);
         }
         if (how == Showing.Hidden || _showing == Showing.Hidden) _soldier.Fade(how == Showing.Hidden ? 0f : 1f, seconds);
         _showing = how;

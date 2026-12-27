@@ -43,6 +43,8 @@ public sealed partial class Playback : Node
     private double _clock, _frame;
     private int _attended = -1;
 
+    private readonly Solids _solids;
+
     public Playback(Referee referee, Stage stage, Cast cast, CameraWork eye, SiteView site, Effects effects, Marks marks, BattleHud hud, Footing footing)
     {
         Name = "Playback";
@@ -52,6 +54,7 @@ public sealed partial class Playback : Node
         _eye = eye;
         _footing = footing;
         _site = site;
+        _solids = new Solids(site);
         _effects = effects;
         _marks = marks;
         _hud = hud;
@@ -104,6 +107,9 @@ public sealed partial class Playback : Node
 
     /// <summary>The picture of somebody the squad can put a face to.</summary>
     public Func<int, Texture2D?>? Face { get; set; }
+
+    /// <summary>What bursts and thunders outlives the battle.</summary>
+    public override void _ExitTree() => _effects.Burst -= Shake;
 
     public string LastPlayed { get; private set; } = "";
 

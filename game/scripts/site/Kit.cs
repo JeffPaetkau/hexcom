@@ -60,6 +60,12 @@ internal sealed class Kit
     /// </summary>
     public float? Hung { get; set; }
 
+    /// <summary>
+    /// As <see cref="Hung"/>, for what is left standing at its full height when the wall round it is cut down: the frames of doors and windows, by which an
+    /// opening is known for what it is.
+    /// </summary>
+    public const float Stays = 20f;
+
     private float High => _v[^1].Y - Floor + (Hung is { } foot ? 1000 * (1 + Mathf.Floor(foot * 10)) : 0);
 
     public bool Empty => _i.Count == 0 && _di.Count == 0;

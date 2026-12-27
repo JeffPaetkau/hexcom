@@ -15,9 +15,6 @@ public enum Showing
 
     /// <summary>Only a squadmate does.</summary>
     Outline,
-
-    /// <summary>The same with the camera behind one of ours: only just there, so that what is solid is what he sees.</summary>
-    Faint,
 }
 
 /// <summary>Something done once with the whole body or the hands.</summary>
@@ -65,6 +62,9 @@ public interface IFigure
 
     /// <summary>Where the one beside him is, for whoever has time to look round.</summary>
     Func<Vector3?>? Beside { set; }
+
+    /// <summary>How far to his right he holds his head while somebody sees with him, degrees; his eyes do not wander then. Null: he looks where he likes.</summary>
+    float? Looks { set; }
 
     /// <param name="at">Where on him it hit, if that is known.</param>
     /// <param name="blast">How near it burst, 0 to 1; 0 for a round.</param>
@@ -138,6 +138,8 @@ public sealed partial class PegFigure : Node3D, IFigure
 
     public Func<Vector3?>? Beside { set { } }
 
+    public float? Looks { set { } }
+
     public void Fall(Vector3 from, bool atOnce, Vector3? at = null, float blast = 0)
     {
         _fallen = true;
@@ -153,7 +155,7 @@ public sealed partial class PegFigure : Node3D, IFigure
     public void Show(Showing how, float seconds)
     {
         Visible = how != Showing.Hidden;
-        _skin.AlbedoColor = new Color(_skin.AlbedoColor, how is Showing.Outline or Showing.Faint ? 0.35f : 1f);
+        _skin.AlbedoColor = new Color(_skin.AlbedoColor, how is Showing.Outline ? 0.35f : 1f);
     }
 
     public void Highlight(bool on)

@@ -116,10 +116,15 @@ public abstract partial class HudPart : Control
     {
         using var part = Stalls.Of("hud.part");
         var step = Mathf.Min((float)delta, 0.05f);
-        var moving = _reveal.Step(step, 18f);
+        var moving = _reveal.Step(step, Slate ? 30f : 18f);
         // Nothing of the battle shows through a page, and nothing on it grows old behind one.
-        Visible = _reveal.Value > 0.01f && (this is HudScreen || !Hud.Covered);
-        if (!Visible) return;
+        Visible = _reveal.Value > 0.01f && (this is HudScreen || !Hud.Covered) && (Look != "visor" || this is HudScreen or Study2060);
+        if (!Visible)
+        {
+            // The camera still asks where they stand.
+            if (Look == "visor" && _dirty && _reveal.Value > 0.01f) { _dirty = false; Arrange(Hud.Screen); }
+            return;
+        }
 
         moving |= Animate(step);
         if (moving || _dirty)
@@ -160,12 +165,12 @@ public abstract partial class HudPart : Control
     }
 
     /// <summary>A small photograph. Without one the place is empty, or holds a drawn bust when that is asked for.</summary>
-    protected void Portrait(Rect2 at, Texture2D? picture, string role, float dim = 1f)
+    protected void Portrait(Rect2 at, Texture2D? picture, string role, float dim = 1f, bool colour = false)
     {
         DrawRect(at, new Color(0.13f, 0.135f, 0.135f, dim));
         if (picture is not null)
         {
-            var file = OnFile(picture);
+            var file = colour ? picture : OnFile(picture);
             var size = file.GetSize();
             // Fill the frame and cut what is over, keeping the top, where the face is.
             var shown = at.Size / Mathf.Max(at.Size.X / size.X, at.Size.Y / size.Y);

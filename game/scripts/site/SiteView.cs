@@ -31,6 +31,12 @@ public partial class SiteView : Node3D
     public float CutOuter { get; set; } = 0.5f;
     public float CutInner { get; set; } = 1.0f;
 
+    /// <summary>
+    /// How much of a door's leaves is left when its wall is cut: more than of any wall, so that a shut door stands up between its posts and one slid open shows
+    /// beside them, and less than a man, who has to be seen behind it.
+    /// </summary>
+    public float CutLeaf { get; set; } = 1.35f;
+
     private readonly Paints _paints = new();
     private readonly SiteBuildings _buildings;
     private readonly Dictionary<string, DoorView> _doors;
@@ -116,6 +122,16 @@ public partial class SiteView : Node3D
         return GroundAt(x, z);
     }
 
+    /// <summary>The paint of a wall where something hits it, on the side it comes from, and whether it is a steel skin there; null for a wall of no building. A door is a steel leaf.</summary>
+    public (Color Paint, bool Sheet)? Skin(string id, Vector3 at, Vector3 from)
+    {
+        var door = Site.Doors.FirstOrDefault(d => d.Id == id);
+        if ((door?.Building ?? Site.Walls.FirstOrDefault(w => w.Id == id)?.Building) is not { } name || Site.Buildings.FirstOrDefault(b => b.Id == name) is not { } building) return null;
+        var near = at + ((from - at) with { Y = 0f }).Normalized() * 0.4f;
+        var skin = SiteBuildings.Skin(name, Plan.Inside(building.Outline, new Point(near.X, near.Z)), at.Y - GroundAt(at.X, at.Z));
+        return door is null ? skin : (SiteBuildings.Leaf(name), true);
+    }
+
     /// <summary>The ground alone, decks ignored.</summary>
     public float GroundAt(float x, float z) => (float)Site.Ground.Height(x, z);
 
@@ -175,6 +191,14 @@ public partial class SiteView : Node3D
         if (animated) return;
         door.Open = door.OpenTo;
         door.Settle();
+    }
+
+    /// <summary>
+    /// Whether a door is barred, as far as the squad knows. It begins as the plan has it, and a door that is seen to open is barred no longer: that is minded here.
+    /// </summary>
+    public void SetLock(string id, bool locked)
+    {
+        if (_doors.TryGetValue(id, out var door) && door.Bar is { } bar) bar.Visible = locked && door.OpenTo == 0;
     }
 
     /// <summary>Whether it is drawn standing open, or on its way there.</summary>
@@ -287,6 +311,7 @@ public partial class SiteView : Node3D
             var fade = Mathf.MoveToward(section.Fade, section.FadeTo, delta * 5f);
             if (shown == section.Cut && fade == section.Fade) continue;
             (section.Cut, section.Fade) = (shown, fade);
+            foreach (var leaf in section.Leaves) leaf.SetInstanceShaderParameter("cut_at", Mathf.Max(shown, CutLeaf));
             foreach (var part in section.Parts)
             {
                 part.SetInstanceShaderParameter("cut_at", shown);

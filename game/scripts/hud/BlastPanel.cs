@@ -21,6 +21,10 @@ public sealed record BlastView
     /// <summary>The chance that it hits something on the way and bursts early, 0 to 1. Said when it is worth saying.</summary>
     public float FallsShort { get; init; }
 
+    /// <summary>It is about a throw from another place than where he stands, and the walk there costs so much; no walk if he cannot get there.</summary>
+    public bool Elsewhere { get; init; }
+    public int? Walk { get; init; }
+
     /// <summary>He has to lean out for it.</summary>
     public bool Leaning { get; init; }
 
@@ -75,9 +79,9 @@ public partial class BlastPanel : ThrowPanel
     protected override void Paint()
     {
         if (_shown is not { } b) return;
-        this.Words(new Vector2(Pad, 9), Fit(b.Name, Strong, 18, W - 2 * Pad), Strong, 18, Ink);
+        this.Words(new Vector2(Pad, 9), Titled(b.Name, b.Elsewhere), Strong, 18, Ink);
         var y = 38f;
-        if (b.Refusal is { } no) { PaintRefusal(no); return; }
+        if (b.Refusal is { } no) { PaintRefusal(no, b.Elsewhere); return; }
 
         var ours = b.Caught.Any(c => c.Ours);
         if (Warned(b) is { } warning)
@@ -120,6 +124,6 @@ public partial class BlastPanel : ThrowPanel
         if (b.Leaning) PaintLeaning(ref y);
         if (Short(b)) PaintLine(ref y, $"{Percent(b.FallsShort)} to catch on something first", Amber);
         foreach (var away in b.GivesAway) PaintAway(ref y, away);
-        PaintThrow(b.Cost, ours ? Red : Ink);
+        PaintThrow(b.Cost, ours ? Red : Ink, b.Elsewhere, b.Walk);
     }
 }

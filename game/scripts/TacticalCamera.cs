@@ -2,29 +2,16 @@ using Godot;
 
 namespace Hexcom.Game;
 
-/// <summary>Where a lens is and how it looks: a compass bearing and how far down in radians, and its angle of view in degrees.</summary>
-public readonly record struct LensPose(Vector3 At, float Yaw, float Pitch, float Lens);
+/// <summary>Where a lens is and how it looks: a compass bearing and how far down in radians, its angle of view in degrees, and from how near it shows things.</summary>
+public readonly record struct LensPose(Vector3 At, float Yaw, float Pitch, float Lens, float Near = TacticalCamera.NearPlane);
 
-/// <summary>Whatever may carry the lens instead of the free camera. While it holds it, the player's hand on the camera goes to it.</summary>
+/// <summary>Whatever may carry the lens instead of the free camera. While it holds it, the player's hand does nothing to the camera.</summary>
 public interface ILensHolder
 {
     bool Holding { get; }
 
     /// <summary>Asked every frame, with where the free camera would have the lens. Null to leave it there.</summary>
     LensPose? Carry(float delta, LensPose free);
-
-    void Zoom(int notches);
-
-    /// <summary>The free camera was brought this near by the wheel. True when that gives the lens back to this.</summary>
-    bool Calls(float distance);
-
-    /// <summary>Radians round him and up.</summary>
-    void Turn(float yaw, float pitch);
-
-    /// <summary>The player wants to look somewhere else: over to the free camera.</summary>
-    void Rise();
-
-    void Home();
 }
 
 /// <summary>
@@ -56,6 +43,7 @@ public partial class TacticalCamera : Node3D
     public const float DefaultPitchDegrees = 55f;
 
     public const float FieldOfView = 50f;
+    public const float NearPlane = 0.3f;
 
     /// <summary>How much one wheel notch multiplies or divides the distance.</summary>
     private const float ZoomStep = 1.2f;
@@ -160,14 +148,17 @@ public partial class TacticalCamera : Node3D
 
     /// <summary>Go and look at a place of the battle's choosing: slower than the hand, and given up at once when the hand takes over.</summary>
     /// <param name="distance">How far back to be there; null for as far as the player last chose.</param>
-    public void GlideTo(Vector2 focus, float? distance = null)
+    /// <param name="firm">A cursor left at the edge of the screen, as after a click on End turn, neither stops it nor pans away from there until the mouse is moved; a hand on the camera still does.</param>
+    public void GlideTo(Vector2 focus, float? distance = null, bool firm = false)
     {
-        if (Held) Holder!.Rise();
+        if (Held) return;
+        _rested = firm ? GetViewport().GetMousePosition() : null;
         _focusTarget = new Vector3(focus.X, 0f, focus.Y);
         _distanceTarget = Mathf.Clamp(distance ?? _chosenDistance, Nearest, Most);
         Gliding = true;
     }
 
+    private Vector2? _rested;
     private float _chosenDistance = DefaultDistance;
 
     /// <summary>The distance the player last chose, by the wheel or by <see cref="Set"/>.</summary>
@@ -242,7 +233,7 @@ public partial class TacticalCamera : Node3D
     {
         Bindings.Ensure();
 
-        _camera = new Camera3D { Fov = FieldOfView, Near = 0.3f, Far = 20000f, Current = true };
+        _camera = new Camera3D { Fov = FieldOfView, Near = NearPlane, Far = 20000f, Current = true };
         AddChild(_camera);
 
         Home();
@@ -254,7 +245,7 @@ public partial class TacticalCamera : Node3D
         SinceTouched += (float)delta;
         if (_dragging || _orbiting) SinceTouched = 0f;
 
-        if (ControlsEnabled && !_dragging && !_orbiting)
+        if (ControlsEnabled && !Held && !_dragging && !_orbiting)
         {
             if (Listening)
             {
@@ -317,14 +308,10 @@ public partial class TacticalCamera : Node3D
     /// <summary>One wheel notch in (positive) or out.</summary>
     public void Zoom(int notches)
     {
+        if (Held) return;
         SinceTouched = 0f;
-        if (Held)
-        {
-            Holder!.Zoom(notches);
-            return;
-        }
         _distanceTarget = _chosenDistance = Mathf.Clamp(_distanceTarget / Mathf.Pow(ZoomStep, notches), Nearest, Most);
-        if (notches > 0) Holder?.Calls(_distanceTarget);
+
     }
 
     private void ReadKeys(float delta)
@@ -334,7 +321,6 @@ public partial class TacticalCamera : Node3D
         var move = Input.GetVector(Bindings.Left, Bindings.Right, Bindings.Back, Bindings.Forward);
         if (move != Vector2.Zero)
         {
-            if (Held) Holder!.Rise();
             Touched();
             var speed = _distanceTarget * PanRate * fast;
             _focusTarget += (Right() * move.X + Forward() * move.Y) * speed * delta;
@@ -344,11 +330,9 @@ public partial class TacticalCamera : Node3D
         // start and stop.
         var turn = Input.GetAxis(Bindings.TurnLeft, Bindings.TurnRight);
         if (turn != 0f) SinceTouched = 0f;
-        if (turn != 0f && Held) Holder!.Turn(turn * Mathf.DegToRad(TurnDegreesPerSecond) * fast * delta, 0f);
-        else if (turn != 0f) _yawTarget += turn * Mathf.DegToRad(TurnDegreesPerSecond) * fast * delta;
+        if (turn != 0f) _yawTarget += turn * Mathf.DegToRad(TurnDegreesPerSecond) * fast * delta;
 
         if (!Input.IsActionJustPressed(Bindings.Home)) return;
-        Holder?.Home();
         Home();
     }
 
@@ -367,13 +351,9 @@ public partial class TacticalCamera : Node3D
         if (mouse.X > size.X - EdgeMarginPixels) push.X += 1;
         if (mouse.Y < EdgeMarginPixels) push.Y += 1;
         if (mouse.Y > size.Y - EdgeMarginPixels) push.Y -= 1;
+        if (_rested is { } rested && mouse.DistanceTo(rested) < 4f) return;
+        _rested = null;
         if (push == Vector2.Zero) return;
-        if (Held)
-        {
-            // Behind a soldier there is nothing to pan to: the sides turn it round him.
-            Holder!.Turn(push.X * Mathf.DegToRad(TurnDegreesPerSecond) * delta, 0f);
-            return;
-        }
 
         Touched();
         _focusTarget += (Right() * push.X + Forward() * push.Y) * _distanceTarget * PanRate * delta;
@@ -383,6 +363,8 @@ public partial class TacticalCamera : Node3D
     {
         if (TraceInput) GD.Print($"mouse {button.ButtonIndex} {(button.Pressed ? "down" : "up")} at {button.Position}");
 
+        // A button let go is heard all the same: it may have been pressed before he was looked through.
+        if (Held && button.Pressed) return;
         switch (button.ButtonIndex)
         {
             case MouseButton.WheelUp when button.Pressed:
@@ -393,7 +375,7 @@ public partial class TacticalCamera : Node3D
                 break;
 
             case MouseButton.Middle:
-                if (button.Pressed && !Held && GroundUnder(button.Position) is { } point)
+                if (button.Pressed && GroundUnder(button.Position) is { } point)
                 {
                     Touched();
                     _dragging = true;
@@ -431,8 +413,8 @@ public partial class TacticalCamera : Node3D
 
     private void OnMotion(InputEventMouseMotion motion)
     {
-        if (_orbiting && Held) Holder!.Turn(motion.Relative.X * OrbitRadiansPerPixel, -motion.Relative.Y * OrbitRadiansPerPixel);
-        else if (_orbiting)
+        if (Held) return;
+        if (_orbiting)
         {
             // Dragging right swings the camera to the right around the pivot; dragging up tilts
             // it towards top-down. Direct rather than eased: a drag is already continuous under
@@ -583,7 +565,7 @@ public partial class TacticalCamera : Node3D
         Own = new LensPose(position, Mathf.Atan2(look.X, -look.Z), Mathf.Atan2(-look.Y, new Vector2(look.X, look.Z).Length()), FieldOfView);
         _camera.Position = position;
         _camera.LookAt(ground, Vector3.Up);
-        _camera.Fov = FieldOfView;
+        (_camera.Fov, _camera.Near) = (FieldOfView, NearPlane);
         Shake();
     }
 
@@ -591,7 +573,7 @@ public partial class TacticalCamera : Node3D
     {
         _camera.Position = pose.At;
         _camera.Basis = new Basis(Vector3.Up, -pose.Yaw) * new Basis(Vector3.Right, -pose.Pitch);
-        _camera.Fov = pose.Lens;
+        (_camera.Fov, _camera.Near) = (pose.Lens, pose.Near);
         Shake();
     }
 

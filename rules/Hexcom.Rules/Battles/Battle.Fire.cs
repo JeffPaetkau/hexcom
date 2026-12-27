@@ -231,10 +231,12 @@ public sealed partial class Battle
                 // The pane it would have come to is whole, so of that nothing is said.
                 Struck As(Side side) => !Unseen(side) ? struck : on.Struck == Struck.Glass ? Struck.Nothing : on.Struck;
 
-                if (!seers.Includes(blind) && (hit is not null || Opponents(shooter).Any(o => Metres(o.Hex, Hex.At(end.X, end.Z)) < 12)))
+                // Only by what this side knows itself: told whenever somebody was hit, a far one would say that somebody was.
+                var stopped = EndFor(blind);
+                if (!seers.Includes(blind) && (Seen(blind) is not null || Opponents(shooter).Any(o => Metres(o.Hex, Hex.At(stopped.X, stopped.Z)) < 12)))
                 {
-                    var rough = muzzle.Towards(end, weapon.Family == WeaponFamily.Energy ? 0.3 : 0.6);
-                    Note(new ShotGlimpsed(weapon.Family, rough, EndFor(blind), As(blind), Seen(blind)), blind.Flag(), at);
+                    Note(new ShotGlimpsed(weapon.Family, ShotGlimpsed.Somewhere(muzzle, stopped), stopped, As(blind), Seen(blind))
+                        { Face = As(blind) == Struck.Wall ? Faces(Unseen(blind) ? on.Id : id, muzzle.Plan) : null }, blind.Flag(), at);
                 }
 
                 if (struck == Struck.Glass && id is not null) Alter(shooter, id, true, forced: false, at);
@@ -258,6 +260,16 @@ public sealed partial class Battle
         GiveAway(shooter, target, weapon);
     }
 
+    /// <summary>The way a wall or a shut door faces, on the side of a point.</summary>
+    private double? Faces(string? id, Sites.Point side)
+    {
+        if (id is null) return null;
+        var (a, b) = Field.Site.Walls.FirstOrDefault(w => w.Id == id) is { } wall ? (wall.A, wall.B) : Field.Site.Doors.FirstOrDefault(d => d.Id == id) is { } door ? (door.A, door.B) : default;
+        if (Bearing.Of(a, b) is not { } along) return null;
+        var (x, z) = Bearing.Vector(along + 90);
+        return Bearing.Wrap(along + ((side.X - a.X) * x + (side.Z - a.Z) * z >= 0 ? 90 : -90));
+    }
+
     private (Spot At, double Share, double Force) Pick(List<(Spot At, double Share, double Force)> parts)
     {
         var roll = _dice.NextDouble() * parts.Sum(p => p.Share);
@@ -268,12 +280,14 @@ public sealed partial class Battle
 
     private void Injure(Soldier victim, int damage, Soldier? by, int at)
     {
+        // Asked before it does him any harm: he may be the only one who sees who it is.
+        var knows = by is null ? Sides.Both : Audience(by);
         var dealt = Math.Min(damage, victim.HitPoints);
         victim.HitPoints -= dealt;
         victim.Record.DamageTaken += dealt;
         var audience = Audience(victim);
         if (audience == Sides.Both) SeeHowHurt(victim);
-        Note(new Hurt(victim.Id, dealt, victim.HitPoints, by?.Id), audience, at);
+        Tell(who => new Hurt(victim.Id, dealt, victim.HitPoints, who));
         CryOut(victim, at);
         if (by is not null && by.Side != victim.Side) by.Record.DamageDone += dealt;
         if (!victim.Down) return;
@@ -281,7 +295,7 @@ public sealed partial class Battle
         if (by is not null && by.Side != victim.Side) by.Record.Downed++;
         victim.Bank = victim.Ap = 0;
         victim.Held = null;
-        Note(new WentDown(victim.Id, by?.Id), audience, at);
+        Tell(who => new WentDown(victim.Id, who));
         _downedBy[victim.Id] = by?.Id;
         MissAFriend(victim);
         foreach (var side in new[] { Side.Player, Side.Hostile })
@@ -290,6 +304,13 @@ public sealed partial class Battle
         foreach (var other in _everyone)
             if (other.Side != victim.Side) _tracks[victim.Id, other.Id].InView = _tracks[other.Id, victim.Id].InView = false;
         DropCore(victim, at);
+
+        // Whoever does not see who did it is not told: then it is two events, one for each side.
+        void Tell(Func<int?, BattleEvent> said)
+        {
+            if ((audience & knows) != Sides.None) Note(said(by?.Id), audience & knows, at);
+            if ((audience & ~knows) != Sides.None) Note(said(null), audience & ~knows, at);
+        }
     }
 
     /// <summary>What a shot tells everybody: the bang, the flash or the beam, and being on the wrong end of it.</summary>

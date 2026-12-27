@@ -60,17 +60,41 @@ public sealed partial class Intent : Node
         hud.Cancelled += Cancel;
         hud.EndTurnPressed += EndTurn;
         hud.NextTarget += StepTarget;
-        hud.UnitClicked += id =>
-        {
-            // With an arc or a throw in hand a tag on the map is only in the way: what is drawn on the ground behind it is meant.
-            if (Open && Mode is Mode.Overwatch or Mode.Ambush or Mode.Grenade && Cursor is not null) Confirm();
-            else if (!int.TryParse(id, out var unit)) return;
-            else if (Open && Mode == Mode.Move && Cursor is not null && _stage.IsOurs(unit) && HoverUnit is null) Click();
-            else ClickUnit(unit);
-        };
-        hud.UnitHovered += id => PointedUnit = int.TryParse(id, out var unit) ? unit : null;
+        hud.UnitClicked += OnUnit;
+        hud.UnitHovered += OnHover;
         hud.ReactionAnswered += Answer;
-        hud.ReactionPointedAt += id => { PointedReaction = id; Version++; };
+        hud.ReactionPointedAt += OnReaction;
+    }
+
+    /// <summary>The interface outlives the battle: whoever is done with it must not go on hearing it.</summary>
+    public override void _ExitTree()
+    {
+        _hud.ActionChosen -= Choose;
+        _hud.Confirmed -= Confirm;
+        _hud.Cancelled -= Cancel;
+        _hud.EndTurnPressed -= EndTurn;
+        _hud.NextTarget -= StepTarget;
+        _hud.UnitClicked -= OnUnit;
+        _hud.UnitHovered -= OnHover;
+        _hud.ReactionAnswered -= Answer;
+        _hud.ReactionPointedAt -= OnReaction;
+    }
+
+    private void OnUnit(string id)
+    {
+        // With an arc or a throw in hand a tag on the map is only in the way: what is drawn on the ground behind it is meant.
+        if (Open && Mode is Mode.Overwatch or Mode.Ambush or Mode.Grenade && Cursor is not null) Confirm();
+        else if (!int.TryParse(id, out var unit)) return;
+        else if (Open && Mode == Mode.Move && Cursor is not null && _stage.IsOurs(unit) && HoverUnit is null) Click();
+        else ClickUnit(unit);
+    }
+
+    private void OnHover(string? id) => PointedUnit = int.TryParse(id, out var unit) ? unit : null;
+
+    private void OnReaction(string? id)
+    {
+        PointedReaction = id;
+        Version++;
     }
 
     /// <summary>Orders are being taken: it is our soldier's turn and nothing is still being played.</summary>
@@ -104,6 +128,21 @@ public sealed partial class Intent : Node
     /// <summary>Where the cursor meets the ground.</summary>
     public Vector3? Cursor { get; private set; }
 
+    /// <summary>
+    /// With something to throw in hand and Shift held: where it is to land, kept there while the cursor looks for a place to throw it from. A click then
+    /// sends him to that place.
+    /// </summary>
+    public Vector3? Pinned { get; private set; }
+
+    /// <summary>The same for captures, which have no keys.</summary>
+    public Vector3? PinAt { get; set; }
+
+    /// <summary>Where the thing in his hand is to land.</summary>
+    public Vector3? Landing => Pinned ?? Cursor;
+
+    /// <summary>The place he might throw from instead of where he stands.</summary>
+    public Hex? ThrowsFrom => Pinned is not null && Hover is { } hex && hex != Me?.Hex ? hex : null;
+
     public string? HoverDoor { get; private set; }
 
     public Place? HoverPlace { get; private set; }
@@ -112,6 +151,20 @@ public sealed partial class Intent : Node
     public int? HoverUnit { get; private set; }
 
     private int? PointedUnit { get; set; }
+
+    /// <summary>How far along a way something solid is, while one sees with one of ours: nothing behind a wall can be pointed at. Null from above, where walls are cut away.</summary>
+    public Func<Vector3, Vector3, float?>? Stops { get; init; }
+
+    /// <summary>The way the pointer points, over the ground, also where that is the sky or a wall: to turn to.</summary>
+    private Vector3? Toward()
+    {
+        if (_camera.Holder is not { Holding: true } || _hud.CursorOnInterface) return Cursor;
+        // Close by, seen past his shoulder, the place would lie another way from him than it looks.
+        var from = _camera.Lens.GlobalPosition;
+        if (Cursor is { } at && new Vector2(at.X - from.X, at.Z - from.Z).Length() > 4f) return Cursor;
+        var way = _camera.Lens.ProjectRayNormal(_mouse) with { Y = 0 };
+        return from + way.Normalized() * 50f;
+    }
 
     public string? PointedReaction { get; private set; }
 
@@ -138,7 +191,13 @@ public sealed partial class Intent : Node
         Open = Me is not null;
         SetMode(Mode.Move, null);
         Relist();
+        // He went there to throw it.
+        var (whose, what) = _inHand;
+        _inHand = default;
+        if (what is not null && whose == Me?.Id && Actions.Any(a => a.Id == what && a.Refusal is null)) Choose(what);
     }
+
+    private (int Whose, string? What) _inHand;
 
     /// <summary>Where on the mover's own clock the question was put.</summary>
     public int OfferedAt { get; private set; }
@@ -341,7 +400,11 @@ public sealed partial class Intent : Node
             case Mode.Ambush:
                 Give(new ArmAmbushOrder(ArcBearing(me), Arc));
                 break;
-            case Mode.Grenade when Cursor is { } at:
+            case Mode.Grenade when ThrowsFrom is { } hex:
+                var hand = (me.Id, Selected);
+                if (Give(new MoveOrder(hex, _survey.Gait))) _inHand = hand;
+                break;
+            case Mode.Grenade when Landing is { } at:
                 Give(ThrowAt(at));
                 break;
         }
@@ -467,7 +530,7 @@ public sealed partial class Intent : Node
     }
 
     /// <summary>A throw depends on where to, and nothing is pointed at yet: before that only the points can stand in its way.</summary>
-    private static string? Short(Soldier me, int cost) => cost > me.Ap ? "Not enough points" : null;
+    private static string? Short(Soldier me, int cost) => cost > me.Ap ? Survey.Short(cost - me.Ap) : null;
 
     private static string? Unloaded(Soldier me)
         => me.Weapon.Magazine > 0 && me.Loaded == 0 ? "The magazine is empty" : null;
@@ -478,6 +541,12 @@ public sealed partial class Intent : Node
 
     /// <summary>The thing within reach, if there is one: the way out, the core, a panel, a door.</summary>
     private ActionView? Handy(Soldier me)
+        => InReach(me) ?? (_stage.Mission is { } m && m.Exits.Any(e => _survey.WayOutMatters(e, m, _stage.Round, new[] { me.Hex }) && _survey.Outside(e, _field.Stand(me.Hex).Plan) <= 15) && _survey.Plan(new LeaveOrder()) is { Allowed: false } no
+            // Shown before it can be done, or nobody would know that it is done with a key, nor what is wanting.
+            ? new ActionView { Id = "leave", Kind = ActionKind.Leave, Name = "Leave", Cost = no.Cost > 0 ? no.Cost : null, Refusal = no.Refusal, Detail = me.CarriesCore ? "Get out with the core." : "Get out. He does not come back." }
+            : null);
+
+    private ActionView? InReach(Soldier me)
     {
         var leave = _survey.Plan(new LeaveOrder());
         if (leave.Allowed) return new ActionView { Id = "leave", Kind = ActionKind.Leave, Name = "Leave", Cost = leave.Cost, Detail = me.CarriesCore ? "Get out with the core." : "Get out. He does not come back." };
@@ -521,7 +590,7 @@ public sealed partial class Intent : Node
 
     private void Point()
     {
-        var before = (Hover, HoverUnit, HoverDoor, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor);
+        var before = (Hover, HoverUnit, HoverDoor, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor, Pinned);
         Hover = null;
         HoverUnit = null;
         HoverDoor = null;
@@ -539,16 +608,28 @@ public sealed partial class Intent : Node
             var origin = _camera.Lens.ProjectRayOrigin(mouse);
             var direction = _camera.Lens.ProjectRayNormal(mouse);
             Cursor = OnDeck(origin, direction) ?? _camera.GroundUnder(mouse);
-            HoverUnit = _cast.Under(origin, direction)?.Id;
+            var stop = Stops?.Invoke(origin, direction);
+            // Up against a wall, a crate or a door it is the ground at its foot that is meant.
+            if (stop is { } far && (Cursor is not { } behind || origin.DistanceTo(behind) > far))
+            {
+                var foot = origin + direction * (far - Mathf.Min(0.35f, far * 0.3f));
+                Cursor = foot with { Y = _site.HeightAt(foot.X, foot.Z) };
+            }
+            HoverUnit = _cast.Under(origin, direction, limit: stop + 0.3f ?? float.MaxValue)?.Id;
             if (Cursor is { } at)
             {
-                HoverDoor = DoorUnder(origin, direction, origin.DistanceTo(at) + 0.5f);
+                HoverDoor = DoorUnder(origin, direction, stop is { } wall ? wall + 0.3f : origin.DistanceTo(at) + 0.5f);
                 Settle(at);
                 // The thing itself, and not only the ground at its foot: only what he can use from where he stands, for the rest is in the way of the ground.
                 HoverPlace ??= PlaceUnder(origin, direction);
             }
         }
         else Cursor = null;
+
+        if (!Open || Mode != Mode.Grenade) Pinned = null;
+        else if (PinAt is { } pin) Pinned = pin;
+        else if (!Hands || !_hud.Elsewhere) Pinned = null;
+        else Pinned ??= Cursor;
 
         // One of ours is pointed at by his feet or his tag. Past his shoulder it is the ground behind him that is meant, and then the way
         // there is shown: nothing may be ordered by a click that was not on the screen before it.
@@ -558,7 +639,7 @@ public sealed partial class Intent : Node
         // A thing he can use comes before any of ours who stands or whose tag hangs before it; and his own tag never hides the ground from him.
         if (HoverUnit is { } self && _stage.IsOurs(self) && (Direct is not null || self == Me?.Id && Hover is { } past && past != Me.Hex)) HoverUnit = null;
         if (Mode == Mode.Move && HoverUnit is { } ours && _stage.IsOurs(ours)) (Hover, HoverDoor, HoverPlace) = (null, null, null);
-        if (before != (Hover, HoverUnit, HoverDoor, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor)) Version++;
+        if (before != (Hover, HoverUnit, HoverDoor, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor, Pinned)) Version++;
     }
 
     /// <summary>The hex meant: the one under the cursor, or the nearest he can reach when that one is a crate or a wall.</summary>
@@ -645,7 +726,7 @@ public sealed partial class Intent : Node
                 _rightDown = true;
                 _rightMoved = 0f;
                 _rightAt = Time.GetTicksMsec();
-                _rightOn = Cursor;
+                _rightOn = Toward();
                 break;
             case InputEventMouseMotion motion when _rightDown:
                 _rightMoved += motion.Relative.Length();

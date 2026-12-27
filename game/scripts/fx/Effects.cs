@@ -43,6 +43,9 @@ public partial class Effects : Node3D
     /// <summary>The height of the ground at a place, for where cases, chips and dust come to rest. Level with the impact if not set.</summary>
     public Func<float, float, float>? GroundAt { get; set; }
 
+    /// <summary>Whether a place is under a roof, where smoke stays about. Nowhere is, if not set.</summary>
+    public Func<Vector3, bool>? Indoors { get; set; }
+
     /// <summary>Which way and how hard the air moves, metres a second.</summary>
     public Vector3 Wind { get; set; } = new(0.35f, 0f, 0.15f);
 
@@ -62,6 +65,7 @@ public partial class Effects : Node3D
     private static readonly Color Ours = new(0.70f, 0.84f, 0.95f);
     private static readonly Color Theirs = new(1.0f, 0.78f, 0.66f);
     private static readonly Color Flame = new(1.0f, 0.66f, 0.30f);
+    private static readonly Color Lit = new(1.0f, 0.80f, 0.58f);        // what the flame throws on things is paler than the flame
 
     private static readonly Lazy<Texture2D> Grain = new(() =>
     {
@@ -85,7 +89,7 @@ public partial class Effects : Node3D
         _bursts = new Pool<Burst>(this, 90, () => new Burst(_noise));
         _flashes = new Pool<Flash>(this, 24, () => new Flash());
         _glows = new Pool<Glow>(this, 8, () => new Glow());
-        _streaks = new Pool<Streak>(this, 40, () => new Streak(_noise));
+        _streaks = new Pool<Streak>(this, 40, () => new Streak());
         _flares = new Pool<Flare>(this, 10, () => new Flare(_noise));
         _cases = new Pool<Case>(this, 40, () => new Case());
         AddChild(_stains = new Stains());
@@ -94,7 +98,7 @@ public partial class Effects : Node3D
         var away = new Vector3(0f, -400f, 0f);
         foreach (var stuff in Enum.GetValues<Stuff>()) _first.Enqueue(() => _bursts.Take().Begin(new Spray(stuff, 8), away, Vector3.Up, -1000f, 1f, null, Vector3.Zero));
         _first.Enqueue(() => _flashes.Take().Begin(1, away, Vector3.Up, 1f, 1f, 0.1f, Flame, 1f));
-        _first.Enqueue(() => _streaks.Take().Begin(2, away, away + Vector3.Right, 100f, 1f, 0.02f, 1f, 0.1f, Flame));
+        _first.Enqueue(() => _streaks.Take().Begin(1, away, away + Vector3.Right, 0.1f, 1f, 0.02f, 1f, Flame));
         _first.Enqueue(() => _flares.Take().Begin(away, Vector3.Back, 1f, Flame));
         _first.Enqueue(Draw);
         _first.Enqueue(() => _shell.GetRid());      // which makes its shader
@@ -111,6 +115,7 @@ public partial class Effects : Node3D
         _pause = Math.Max(0f, _pause - real);
         var step = real * Speed * (_pause > 0f ? 0.25f : 1f);
         _now += step;
+        _hot *= Mathf.Exp(-step / 2.5f);
 
         // What is due may make more that is due.
         for (var i = 0; i < _due.Count; i++)
@@ -121,7 +126,7 @@ public partial class Effects : Node3D
             what();
         }
 
-        _bursts.Tick(step); _flashes.Tick(step); _glows.Tick(step); _streaks.Tick(step); _flares.Tick(step); _cases.Tick(step);
+        _bursts.Tick(step); _flashes.Tick(step); _glows.Tick(step); _streaks.Tick(Math.Max(step, real)); _flares.Tick(step); _cases.Tick(step);
         _stains.Tick(real);
         foreach (var alarm in _alarms.Values) alarm.Tick(step);
 
@@ -167,20 +172,24 @@ public partial class Effects : Node3D
 
     // ---- shots ---------------------------------------------------------------------------------------------------------------
 
-    private sealed record Kick(float Every, float Speed, int Streak, float Tail, float Half, float Power, float Linger, float Flash, float Light, float Smoke, float Jolt);
+    /// <param name="Streaks">The share of its rounds that are seen in the air at all.</param>
+    private sealed record Kick(float Every, float Speed, float Streaks, float Half, float Power, float Flash, float Light, float Smoke, float Jolt);
 
     private static Kick Of(Gun gun) => gun switch
     {
-        Gun.Smg => new(0.072f, 300f, 0, 2.0f, 0.010f, 2.6f, 0f, 0.26f, 1.2f, 0.35f, 0.05f),
-        Gun.Rifle or Gun.GuardRifle => new(0.098f, 420f, 0, 3.0f, 0.012f, 3.0f, 0f, 0.46f, 2.2f, 0.55f, 0.09f),
-        // The can keeps the flash in, and most of the light.
-        Gun.QuietPistol => new(0.2f, 280f, 0, 1.6f, 0.008f, 1.6f, 0f, 0.05f, 0.1f, 0.4f, 0.02f),
-        Gun.Marksman => new(0.5f, 600f, 0, 4f, 0.014f, 3.4f, 0f, 0.52f, 2.8f, 1.0f, 0.2f),
-        Gun.EnergyCarbine => new(0.115f, 260f, 1, 2.4f, 0.012f, 2.2f, 0.25f, 0.26f, 1.2f, 0.15f, 0.05f),
-        _ => new(0.35f, 900f, 2, 60f, 0.014f, 2.6f, 0.45f, 0.36f, 2.0f, 0.3f, 0.12f),
+        Gun.Smg => new(0.072f, 450f, 0.15f, 0.010f, 2.6f, 0.26f, 2.4f, 0.6f, 0.05f),
+        Gun.Rifle or Gun.GuardRifle => new(0.098f, 850f, 0.2f, 0.012f, 3.0f, 0.46f, 4f, 1f, 0.09f),
+        // The can keeps the flash in, and most of the light; and nobody loads tracers to be quiet.
+        Gun.QuietPistol => new(0.2f, 300f, 0f, 0.008f, 1.6f, 0.05f, 0.2f, 0.7f, 0.02f),
+        Gun.Marksman => new(0.5f, 900f, 0.2f, 0.014f, 3.4f, 0.52f, 5f, 1.4f, 0.2f),
+        Gun.EnergyCarbine => new(0.115f, 900f, 1f, 0.012f, 2.6f, 0.26f, 2.4f, 0.3f, 0.05f),
+        _ => new(0.35f, 1500f, 1f, 0.014f, 3.2f, 0.36f, 3.5f, 0.4f, 0.12f),
     };
 
-    private const float Tracers = 1f / 6f;
+    /// <summary>However far it goes, nobody watches a round for longer than this.</summary>
+    private const float Longest = 0.05f;
+
+    private static float Takes(Kick kick, float metres) => Math.Min(metres / kick.Speed, Longest);
 
     private static bool Kinetic(Gun gun) => gun is not (Gun.EnergyCarbine or Gun.EnergyRifle);
 
@@ -194,7 +203,7 @@ public partial class Effects : Node3D
     public event Action<Vector3>? Burst;
 
     /// <summary>Seconds from the trigger until this round of a burst is so far from the muzzle.</summary>
-    public static float Flight(Gun gun, int round, float metres) => round * Of(gun).Every + metres / Of(gun).Speed;
+    public static float Flight(Gun gun, int round, float metres) => round * Of(gun).Every + Takes(Of(gun), metres);
 
     public Task Fire(Gun gun, Vector3 muzzle, IReadOnlyList<Landing> rounds, MarkSide side = MarkSide.Ours)
     {
@@ -208,20 +217,56 @@ public partial class Effects : Node3D
         {
             var round = rounds[i];
             var leaves = i * kick.Every;
-            var lands = leaves + muzzle.DistanceTo(round.At) / kick.Speed;
+            var lands = leaves + Takes(kick, muzzle.DistanceTo(round.At));
             last = Math.Max(last, lands);
 
             After(leaves, () => Muzzle(gun, kick, muzzle, round.At, tint));
             if (round.Through is not null)
                 foreach (var passed in round.Through)
-                    After(leaves + muzzle.DistanceTo(passed.At) / kick.Speed, () => Pass(passed, round.At - muzzle, tint));
+                    After(leaves + Takes(kick, muzzle.DistanceTo(round.At)) * muzzle.DistanceTo(passed.At) / Math.Max(muzzle.DistanceTo(round.At), 0.01f), () => Pass(passed, round.At - muzzle, tint));
             if (!round.Lost)
-                After(lands, () => Impact(round.Surface, round.At, round.Normal == Vector3.Zero ? (muzzle - round.At).Normalized() : round.Normal, gun, side));
+                After(lands, () => Impact(round.Surface, round.At, round.Normal == Vector3.Zero ? (muzzle - round.At).Normalized() : round.Normal, gun, side, round.Paint));
         }
 
-        if (kick.Smoke > 0.3f) After((rounds.Count - 1) * kick.Every + 0.06f, () => Wisp(muzzle, kick.Smoke * (0.6f + 0.12f * rounds.Count)));
+        After((rounds.Count - 1) * kick.Every + 0.05f, () => Hang(muzzle, (rounds[^1].At - muzzle).Normalized(), kick));
         After(last, () => Done(done));
         return done.Task;
+    }
+
+    /// <summary>
+    /// One round from somebody nobody sees: the end of its way and what it does there, and nothing of him. Done when it has landed.
+    /// </summary>
+    /// <param name="from">Where the streak begins, a few metres before the end; the same place as the end for none.</param>
+    /// <param name="heard">Where the ear puts the shot.</param>
+    /// <param name="flash">Somebody saw it flash there.</param>
+    public Task Arrive(Gun gun, Vector3 from, Landing landing, Vector3 heard, bool flash = false, MarkSide side = MarkSide.Theirs)
+    {
+        var kick = Of(gun);
+        var tint = Kinetic(gun) ? Flame : side == MarkSide.Theirs ? Theirs : Ours;
+        var far = from.DistanceTo(landing.At);
+        var takes = Takes(kick, far);
+        var done = Wait();
+        Sound?.Shot(gun, heard, landing.At);
+        if (flash)
+        {
+            _flashes.Take().Begin(1, heard, (landing.At - heard).Normalized(), kick.Flash * 0.6f * Mathf.Sqrt(Legible(heard)), 4f, 0.012f, tint, _dice.Randf());
+            _glows.Take().Begin(heard, Kinetic(gun) ? Lit : tint, kick.Light, 4.5f + kick.Light * 0.4f, 0.012f);
+        }
+        if (far > 0.5f && !landing.Lost && _dice.Randf() < kick.Streaks) _streaks.Take().Begin(Kinetic(gun) ? 0 : 1, from, landing.At, takes, Mathf.Clamp(far * 0.5f, 0.8f, 3f), kick.Half, kick.Power, tint);
+        if (!landing.Lost) After(takes, () => Impact(landing.Surface, landing.At, landing.Normal == Vector3.Zero ? (from - landing.At).Normalized() : landing.Normal, gun, side, landing.Paint));
+        After(takes, () => Done(done));
+        return done.Task;
+    }
+
+    // Where the last shots were fired from, and how many of them there have been of late.
+    private Vector3 _hotAt;
+    private float _hot;
+
+    /// <summary>What hangs about a muzzle after it: next to nothing after one round, a thread off a hot barrel after several, and a haze where there is a roof to keep it.</summary>
+    private void Hang(Vector3 muzzle, Vector3 ahead, Kick kick)
+    {
+        if (_hot * kick.Smoke > 2.5f) Spray(Presets.Wisp, muzzle, Vector3.Up);
+        if (_hot * kick.Smoke > 1.5f && Indoors?.Invoke(muzzle) == true) Spray(Presets.Haze with { Thick = Presets.Haze.Thick * Math.Min(1f, _hot / 6f) }, muzzle + ahead * 0.35f, ahead);
     }
 
     private void Muzzle(Gun gun, Kick kick, Vector3 at, Vector3 to, Color tint)
@@ -229,9 +274,12 @@ public partial class Effects : Node3D
         using var part = Stalls.Of("fx.muzzle");
         var ahead = (to - at).Normalized();
         Sound?.Shot(gun, at, to);
-        // One round in six burns so that the shooter sees where he shoots. The rest nobody sees.
-        if (!Kinetic(gun) || _dice.Randf() < Tracers) _streaks.Take().Begin(kick.Streak, at, to, kick.Speed, kick.Tail, kick.Half, kick.Power, kick.Linger, tint);
-        _glows.Take().Begin(at + ahead * 0.35f + Vector3.Up * 0.05f, tint, kick.Light, 4f + kick.Light, 0.05f, 1.2f);
+        // One round in a few burns, so that the shooter sees where he shoots. The rest nobody sees.
+        var far = at.DistanceTo(to);
+        if (_dice.Randf() < kick.Streaks) _streaks.Take().Begin(Kinetic(gun) ? 0 : 1, at, to, Takes(kick, far), Mathf.Clamp(far * 0.3f, 0.8f, 5f), kick.Half, kick.Power, tint);
+        _glows.Take().Begin(at + ahead * 0.35f + Vector3.Up * 0.05f, Kinetic(gun) ? Lit : tint, kick.Light, 4.5f + kick.Light * 0.4f, 0.012f);
+        if (at.DistanceSquaredTo(_hotAt) > 2f) _hot = 0f;
+        (_hotAt, _hot) = (at, _hot + 1f);
         Jolt(kick.Jolt);
 
         var size = kick.Flash * _dice.RandfRange(0.85f, 1.2f) * Mathf.Sqrt(Legible(at));
@@ -242,7 +290,9 @@ public partial class Effects : Node3D
             _flashes.Take().Begin(0, at, ahead, size * (0.6f + 0.6f * burns), 5f * burns, 0.012f, tint, _dice.Randf());
             _flashes.Take().Begin(1, at + ahead * 0.06f, ahead, size * 0.45f * burns, 4f * burns, 0.012f, tint, _dice.Randf());
             if (_dice.Randf() < 0.3f) Spray(Presets.MuzzleSparks, at, ahead);
-            Spray(Presets.MuzzleGas with { Size = Presets.MuzzleGas.Size * (0.6f + kick.Smoke) }, at + ahead * 0.1f, ahead);
+            // Ahead out of the bore and to both sides out of the brake, thrown flat and stopped by the air within half a metre.
+            var much = kick.Smoke * (1f + 0.08f * Math.Min(_hot - 1f, 6f)) * (Indoors?.Invoke(at) == true ? 1.25f : 1f);
+            foreach (var gas in Presets.MuzzleGas) Spray(gas with { Size = gas.Size * Mathf.Sqrt(much), Thick = Math.Min(gas.Thick * much, 0.5f) }, at + ahead * 0.05f, ahead);
 
             var right = ahead.Cross(Vector3.Up).Normalized();
             var breech = at - ahead * 0.45f;
@@ -252,7 +302,7 @@ public partial class Effects : Node3D
         }
         else
         {
-            _flashes.Take().Begin(1, at + ahead * 0.05f, ahead, size * 0.5f, 3f, 0.03f, tint, _dice.Randf());
+            _flashes.Take().Begin(1, at + ahead * 0.05f, ahead, size * 0.5f, 4f, 0.012f, tint, _dice.Randf());
         }
     }
 
@@ -264,7 +314,7 @@ public partial class Effects : Node3D
     }
 
     /// <summary>Something hits something. The gun decides how hard, and whether it burns.</summary>
-    public void Impact(Surface surface, Vector3 at, Vector3 normal, Gun gun = Gun.Rifle, MarkSide side = MarkSide.Ours)
+    public void Impact(Surface surface, Vector3 at, Vector3 normal, Gun gun = Gun.Rifle, MarkSide side = MarkSide.Ours, Color? paint = null)
     {
         using var part = Stalls.Of("fx.impact");
         if (normal == Vector3.Zero) normal = Vector3.Up;
@@ -274,7 +324,7 @@ public partial class Effects : Node3D
         var legible = Legible(at);
 
         foreach (var (spray, straight) in Presets.Of(surface))
-            Spray(spray with { Speed = spray.Speed * (0.7f + 0.3f * force) * Mathf.Sqrt(legible), Size = spray.Size * (0.75f + 0.25f * force) * legible }, off, straight ? normal : (normal + Vector3.Up * 0.35f).Normalized());
+            Spray(spray with { Tint = paint is { } p ? spray.Tint.Lerp(p, spray.Painted) : spray.Tint, Speed = spray.Speed * (0.7f + 0.3f * force) * Mathf.Sqrt(legible), Size = spray.Size * (0.75f + 0.25f * force) * legible }, off, straight ? normal : (normal + Vector3.Up * 0.35f).Normalized());
 
         switch (surface)
         {
@@ -289,8 +339,8 @@ public partial class Effects : Node3D
         if (!Kinetic(gun) && surface != Surface.Field)
         {
             var tint = side == MarkSide.Theirs ? Theirs : Ours;
-            _flashes.Take().Begin(1, off, normal, 0.28f * force, 3f, 0.04f, tint, _dice.Randf());
-            _glows.Take().Begin(off + normal * 0.2f, tint, 1.1f * force, 3.5f, 0.10f);
+            _flashes.Take().Begin(1, off, normal, 0.30f * force, 4f, 0.012f, tint, _dice.Randf());
+            _glows.Take().Begin(off + normal * 0.2f, tint, 2.5f * force, 4f, 0.012f);
             Spray(Presets.Molten, off, normal);
             Spray(Presets.Scorched, off, Vector3.Up);
         }
@@ -453,8 +503,6 @@ public partial class Effects : Node3D
         burst.Begin(Presets.Wisp with { Thick = Presets.Wisp.Thick * Mathf.Clamp(heat, 0.2f, 1f), Births = 1.6f }, barrel.GlobalPosition, Vector3.Up, -1000f, _dice.Randf() * 100f, null, Wind);
         burst.Follow = barrel;
     }
-
-    private void Wisp(Vector3 at, float amount) => Spray(Presets.Wisp with { Thick = Presets.Wisp.Thick * Mathf.Clamp(amount, 0.3f, 1.2f) }, at, Vector3.Up);
 
     /// <summary>A little dust from the ground: a boot, a fall, somebody landing.</summary>
     public void Dust(Vector3 at, float amount = 1f)
