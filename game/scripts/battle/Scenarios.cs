@@ -11,7 +11,7 @@ namespace Hexcom.Game.Play;
 /// <summary>Moments worth a picture. The match is played by bots without one until the moment comes, then the picture takes over from there.</summary>
 public static class Scenarios
 {
-    public const string Names = "start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago round ambush within power short lost heard stranger signs lean vault";
+    public const string Names = "start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago round ambush within power short lost heard stranger signs lean vault barrier window";
 
     /// <summary>Whether a battle has got to a scenario's moment. Null for a name that is not one.</summary>
     public static Func<Battle, bool>? Reached(string name) => name switch
@@ -45,7 +45,7 @@ public static class Scenarios
         // A shot worth taking that he has to lean out for.
         "lean" => b => Ours(b) && Sees(b) && b.View(Side.Player).ContactsOf(b.Active!.Id).Any(c => c.InView && b.Plan(new FireOrder(c.Subject)) is { Allowed: true, Shot: { Chance: > 0.3, LeansTo: not null } }),
         // A low wall in his way: he is sent over it.
-        "vault" => b => Ours(b) && OverAWall(b) is not null,
+        "vault" or "barrier" or "window" => b => Ours(b) && Over(b, name) is not null,
         "ambush" => b => Ours(b) && b.Plan(new EndTurnOrder()).Keeps is { Ambush: true },
         "firefight" => b => Ours(b) && Sees(b) && b.Mission.Statistics.Shots >= 8,
         "inside" => b => Ours(b) && b.Field.BuildingAt(b.Active!.Hex)?.Id == "main" && b.Mission.Statistics.Shots > 0
@@ -63,16 +63,22 @@ public static class Scenarios
     public static Contact? Round(Battle b) => b.View(Side.Player).Contacts.OrderByDescending(c => c.InView)
         .FirstOrDefault(c => c.Rung >= Rung.Alerted && b.Plan(new ThrowOrder(c.Place)) is { Allowed: true, Throw.Leans: true, Blast.Victims.Count: > 0 });
 
-    /// <summary>A walk that takes him over a low wall and on, or null.</summary>
-    public static MoveOrder? OverAWall(Battle b)
+    /// <summary>A walk that takes him over a low wall, a road barrier or out through a window and on, or null.</summary>
+    public static MoveOrder? Over(Battle b, string what)
     {
+        bool Crosses(Point at, Hex from, Hex to) => what switch
+        {
+            "barrier" => b.Site.Props.Any(p => p.Look == "barrier" && Math.Abs(Plan.ToLocal(p.Centre, p.TurnDegrees, at).Item1) < p.Width / 2 && Math.Abs(Plan.ToLocal(p.Centre, p.TurnDegrees, at).Item2) < 0.8),
+            "window" => b.Field.BuildingAt(from) is not null && b.Field.BuildingAt(to) is null,
+            _ => b.Site.Walls.Any(w => w.Matter == Matter.Solid && w.Building is null && Plan.DistanceTo(w.A, w.B, at) < 0.5),
+        };
         var here = b.Active!.Hex;
         foreach (var hex in Enumerable.Range(-7, 15).SelectMany(q => Enumerable.Range(-7, 15).Select(r => new Hex(here.Q + q, here.R + r))))
         {
             var order = new MoveOrder(hex);
-            if (b.Plan(order) is not { Allowed: true, Move.Steps: { Count: > 3 } steps }) continue;
-            for (var i = 1; i < steps.Count - 1; i++)
-                if (steps[i].Kind == StepKind.Vault && b.Site.Walls.Any(w => w.Matter == Matter.Solid && w.Building is null && Plan.DistanceTo(w.A, w.B, new Point((steps[i].Spot.X + steps[i - 1].Spot.X) / 2, (steps[i].Spot.Z + steps[i - 1].Spot.Z) / 2)) < 0.5)) return order;
+            if (b.Plan(order) is not { Allowed: true, Move.Steps: { Count: > 2 } steps }) continue;
+            for (var i = 1; i < steps.Count - (what == "barrier" ? 0 : 1); i++)
+                if (steps[i].Kind == StepKind.Vault && Crosses(new Point((steps[i].Spot.X + steps[i - 1].Spot.X) / 2, (steps[i].Spot.Z + steps[i - 1].Spot.Z) / 2), steps[i - 1].Hex, steps[i].Hex)) return order;
         }
         return null;
     }

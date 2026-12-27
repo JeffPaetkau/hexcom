@@ -181,8 +181,10 @@ def face(name, p, n, i, C, W, O):
     smear = np.clip(fbm(q * [1, .55, 1], .022) * 1.5 + .6 * np.exp(-((np.abs(x) - .045) / .02) ** 2) - .35, 0, 1) * GRIME[name]; a = (.42 * smear * (z < .03))[:, None]; col = col * (1 - a) + np.array([.20, .160, .118], np.float32) * (.5 if name in BLACK else 1) * a; pore = np.clip(noise(q, .010) + .35, 0, 1); wet = np.clip(np.exp(-((y - 1.812) / .022) ** 2) * (np.abs(x) < .05) + np.exp(-(x / .009) ** 2 - ((y - 1.745) / .025) ** 2) + .8 * np.exp(-((np.abs(x) - .030) / .014) ** 2 - ((y - 1.742) / .008) ** 2) + .5 * lip, 0, 1) * (z < 0) * pore; ro = ro - .20 * wet + .16 * smear
     # what makes a face from ten metres: the sockets, the brow under its rim, below the nose and lip, the throat under the jaw
     eye_y = np.mean([e[1] for e in h["eyes"]]); mouth = eye_y - .062; hollow = .30 * np.clip((y - eye_y - .018) / .030, 0, 1) * (z < .02) + .42 * np.clip((mouth - .046 - y + .35 * np.clip(-z - .07, 0, .1)) / .018, 0, 1) + .26 * np.exp(-((y - mouth - .024) / .006) ** 2 - (x / .015) ** 2) * (z < -.08) + .20 * np.exp(-((y - mouth + .017) / .005) ** 2 - (x / .018) ** 2) * (z < -.07)
-    for e in h["eyes"]: hollow = hollow + .30 * np.exp(-(((q - e - [0, .004, 0]) / [.021, .013, .03]) ** 2).sum(1))
-    col = col * (1 - np.clip(hollow, 0, .6))[:, None]
+    for e in h["eyes"]: hollow = hollow + .42 * np.exp(-(((q - e - [0, .004, 0]) / [.021, .013, .03]) ** 2).sum(1))
+    cheek = np.exp(-((np.abs(x) - .047) / .013) ** 2 - ((y - mouth - .012 - .5 * (np.abs(x) - .047)) / .016) ** 2) * (z < .01); nape = np.clip((z - .01) / .02, 0, 1) * np.clip((mouth + .01 - y) / .03, 0, 1); side = np.exp(-((np.abs(x) - .014) / .005) ** 2 - ((y - mouth - .032) / .018) ** 2) * (z < -.07)
+    if name in BLACK: hollow, cheek, side, nape = [.55 * a for a in (hollow, cheek, side, nape)]
+    col = col * ((.97 if name in BLACK else .80) * (1 - np.clip(hollow + .26 * cheek + .20 * side + .30 * nape, 0, .65)))[:, None]                # and weather: skin is darker outdoors than in a studio's picture
     for e in h["eyes"]:
         deep = np.exp(-(((q - e) / [.017, .011, .02]) ** 2).sum(1)); col = col * (1 - .12 * deep)[:, None]
         u = q - e; far = np.linalg.norm(u, axis=1); lid = np.exp(-np.abs(far - r) / .0011) * (np.abs(u[:, 1]) < .012) * (np.abs(u[:, 0]) < .017); col = col * (1 - .62 * lid * np.where(u[:, 1] > 0, 1, .6))[:, None]; m = (far < r * 1.006) & (np.linalg.norm(on - q, axis=1) > .0004) | (far < r * .999)

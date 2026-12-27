@@ -60,13 +60,13 @@ Every change to what is seen is checked with a picture. `run.sh` opens a small m
 bash run.sh 60 --scenario firefight --shot E:/somewhere/out.png      # one moment, one picture
 bash run.sh 280 --auto --seed 11 --shot-every 1 --shots E:/somewhere # a bot plays, a picture each second
 bash run.sh 110 headless --auto --seed 11                            # a whole match in seconds, no window
-bash run.sh 75 --scenario firefight --auto --size 4k --measure       # frame times and hitches; --trials finds what costs them, --stalls (with --auto --read 6: a raid from the briefing) says what was in every frame over 25 ms
-bash run.sh 60 --scenario shot --seed 3 --hand-test                  # made-up mouse and keys through a turn; with --scenario round: a grenade past a corner; with --behind-test: the camera behind the soldier
+bash run.sh 75 --scenario firefight --auto --size 4k --measure       # frame times and hitches; --trials finds what costs them, --stalls (with --auto --read 6: a raid from the briefing) says what was in every frame over 25 ms, and how long the loading took
+bash run.sh 60 --scenario shot --seed 3 --hand-test                  # made-up mouse and keys through a turn (or headless, in about four minutes); with --scenario round: a grenade past a corner; with --behind-test: the camera behind the soldier
 bash run.sh 60 --auto --scenario firefight --sound-check             # what is playing, printed; nothing is heard
 bash tools/sound/test.sh shots/raid.wav                                 # a minute of a raid to listen to
 bash run.sh 40 --quit-test briefing                                  # leaves at a bad moment, for a clean end: briefing, or with --skip-briefing: menu or close
 ```
 
-Moments for `--scenario`: `start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago round ambush within power lost heard stranger signs`. More flags: `--at-round N`,
+Moments for `--scenario`: `start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago round ambush within power short lost heard stranger signs lean vault barrier window` (the last three with `--film-vaults`: pictures of him going over it). More flags: `--at-round N`,
 `--shot-when "Being watched?"` (the picture waits for a label), `--read N` (with `--auto`: through the briefing, begun N seconds after it is ready), `--careful`, `--switch`, `--behind` (the camera behind the soldier), `--camera-watch` (with it: how it moved, frame by frame; best `headless --fixed-fps 60`),
 `--smoke-first` (bots that creep, cut the power, throw smoke), `--smoke x,z` (a cloud for a picture), `--skip-briefing`, `--way gap|gate|rear|pad`, `--again N` (try again N times), `--difficulty easy|normal|hard`, `--force trainees|specialists`, `--no-hud` (nothing but the place and the people), `--msaa` (edges as they were before, to compare), `--reach a|b|c` (how the walking range is drawn), `--range` (as if Z had been pressed), `--speed N`, `--rounds N`, `--size 1080|4k`, `--hover x,z`, `--focus x,z`, `--yaw`, `--pitch`, `--zoom`.

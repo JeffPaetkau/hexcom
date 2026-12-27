@@ -373,6 +373,9 @@ public partial class BattleHud : CanvasLayer
         return null;
     }
 
+    /// <summary>A panel lies there, and not the map.</summary>
+    public bool Covers(Vector2 at) => Under(at) is { } under && under.Part != _tags;
+
     private void Hover()
     {
         var under = Under(Cursor);

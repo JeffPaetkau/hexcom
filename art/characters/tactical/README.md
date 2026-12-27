@@ -29,11 +29,14 @@ like: `docs/look.md`.
 - **Colour**: clothes are baked in grey. `base.a` says what gives them their colour in `soldier.gdshader`: the army's print (1), its webbing colour (.5,
   `SoldierBody.Webbing`), a man's skin (.12), or nothing (0: the colour is baked). `orm.a` is where dust settles. So another print, webbing or
   amount of dirt needs no new bake.
-- **Nothing glows**, and no colour says whose side a man is on: the HUD does. He is told from the ground by the light on him.
+- **Nothing glows**, and no colour says whose side a man is on: the HUD does. He is told from the ground by light and dark: vest, helmet (`tone`) and boots
+  are darker than his cloth.
 - **Hats**: the side turned to his head is left out of the mesh. A crown lower than his skull is taken for that side, and leaves a hole in it.
 - **Decimating flat faces**: Blender's decimator puts vertices anywhere on a perfectly flat face, because every collapse
   there costs nothing; boxes came out torn. `lowpoly.py` shakes the vertices by 0.02 mm first, which cures it.
 - **Levels of detail** change over by pixel size, written by hand in `make_soldiers.gd`: the engine's own measure is so strict that it hardly ever would.
+  Each piece is thinned by itself and may not shrink: thinned as one man he loses what hangs on nothing, his head first. Look at everybody from play height
+  in a small window after every change (`--view tactical --away 35 --size 1600x900`).
 - Intermediates are in `art/characters/sgt_morgan/cache/tactical/field/` (not committed). A whole build takes about 45 minutes and 6 GB of memory.
 - **Morgan's face goes nowhere near these files.** Only his clothes are read.
 

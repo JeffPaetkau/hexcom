@@ -21,7 +21,8 @@ Easy and Hard with trainees: 116 and 32 of 160. The bot compares versions; it do
 
 **Known and left**
 - The climb over a high wall kicks a leg out sideways; the throw and the sideways fall are calculated, not recorded.
-- Loading: a freeze of about 3.6 s as the station enters the scene; faces ready some 18 s after the start on a busy PC.
+- Loading: the briefing answers after about 3 s and the raid can begin after about 11 on a busy PC (14 the first time after a new build: how the clothes hang is
+  then kept in `user://worn`). The longest standstill meanwhile is about half a second.
 - At 4K a few frames of 33 ms and more with the game idle: between the card and the screen, cause not found.
 - Voices and radio, wind, generator, explosion, doors, bullet hits, glass and cloth are still made by formula. Real ones need new downloads.
 - No person has listened to the sound or tried the camera behind the soldier for a whole raid.
