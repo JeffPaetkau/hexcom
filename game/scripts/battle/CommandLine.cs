@@ -47,6 +47,7 @@ public sealed class CommandLine
         HandTest = Has("--hand-test");
         WallWatch = Has("--wall-watch");
         FilmVaults = Has("--film-vaults");
+        FilmDucks = Has("--film-ducks");
         Behind = Has("--behind");
         CameraWatch = Has("--camera-watch");
         NoHud = Has("--no-hud");
@@ -150,6 +151,9 @@ public sealed class CommandLine
 
     /// <summary>A picture of every third frame of our own getting over things, as the player has them, into <c>--shots</c>.</summary>
     public bool FilmVaults { get; }
+
+    /// <summary>Pictures of whoever ducks from something, for a second and a half.</summary>
+    public bool FilmDucks { get; }
 
     /// <summary>With the camera behind the soldier, whatever the settings say.</summary>
     public bool Behind { get; }

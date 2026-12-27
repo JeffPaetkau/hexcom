@@ -81,7 +81,14 @@ public sealed class SoldierFigure : IFigure
         return _soldier.MuzzlePosition;
     }
 
-    public void Shy(Vector3 from, float strength) => _soldier.Shy(from, strength);
+    public void Shy(Vector3 from, float strength)
+    {
+        _soldier.Shy(from, strength);
+        ShiedOn = Engine.GetProcessFrames();
+    }
+
+    /// <summary>The frame in which something last made him duck.</summary>
+    public ulong ShiedOn { get; private set; }
 
     public Func<Vector3?>? Beside { set => _soldier.Beside = value; }
 
