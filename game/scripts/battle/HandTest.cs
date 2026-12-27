@@ -425,6 +425,7 @@ public sealed partial class HandTest : Node
             Check("a click on the ground sets it and ends his turn", _referee.Busy || _referee.View.LogLength > log);
 
             // Now let turns go by with the end-turn key, answering whatever is asked.
+            var strolled = false;
             for (var turns = 0; turns < 6 && _referee.Battle.Phase != Phase.Over; turns++)
             {
                 await Ours();
@@ -432,16 +433,20 @@ public sealed partial class HandTest : Node
                 await Keys();
                 await Ours();
                 // Asked for while he is still on his way it counts when he has got there.
-                if (turns == 2 && Stroll(_referee.View.Active!) is { } near)
+                if (!strolled && turns > 0 && Stroll(_referee.View.Active!) is { } near)
                 {
                     var (walker, ended) = (_referee.View.Active!.Id, _referee.Battle.Log.OfType<TurnEnded>().Count());
                     _intent.Give(new MoveOrder(near, Gait.Crouched));
-                    await Frames(4);
-                    if (_hud.State.Phase == HudPhase.Busy)
+                    await Frames(2);
+                    var phase = _hud.State.Phase;
+                    // Without a screen he is there at once.
+                    if (DisplayServer.GetName() != "headless")
                     {
+                        strolled = true;
+                        var knew = _stage.Contacts.Count(c => c.InView);
                         await Press(Key.Backspace);
                         for (var began = Time.GetTicksMsec(); Time.GetTicksMsec() - began < 9000 && _referee.Battle.Log.OfType<TurnEnded>().Count() == ended;) await Frames(1);
-                        Check("End turn while he walks counts when he is there", _referee.Battle.Log.OfType<TurnEnded>().Skip(ended).FirstOrDefault()?.Soldier == walker, $"{_hud.State.Phase}");
+                        Check($"End turn while he walks counts when he is there; pressed in {phase}, {knew} in view then", _referee.Battle.Log.OfType<TurnEnded>().Skip(ended).FirstOrDefault()?.Soldier == walker, $"{_hud.State.Phase}, {_stage.Contacts.Count(c => c.InView)} in view now");
                         continue;
                     }
                     await Ours();
@@ -479,7 +484,7 @@ public sealed partial class HandTest : Node
 
     /// <summary>A place some steps away that leaves him points over, out of anybody's way.</summary>
     private Hex? Stroll(Rules.Battles.Soldier me)
-        => _referee.View.Contacts.Any(c => c.InView) ? null : _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost is > 12 && r.Cost < me.Ap - 10).OrderBy(r => r.Cost).Select(r => (Hex?)r.Hex).FirstOrDefault();
+        => _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost is > 12 && r.Cost < me.Ap - 10).OrderBy(r => r.Cost).Select(r => (Hex?)r.Hex).FirstOrDefault();
 
     private readonly System.Collections.Generic.List<string> _said = new();
     private readonly System.Collections.Generic.Dictionary<Key, System.Collections.Generic.HashSet<string>> _pressed = new();
