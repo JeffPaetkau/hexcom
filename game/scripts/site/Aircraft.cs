@@ -19,7 +19,7 @@ internal static partial class Parts
     {
         float a = w / 2;
         // Painted composite: it chalks, and streaks below every joint, and never rusts.
-        var skin = new Finish(Stuff.Dark, new Color(0.385f, 0.392f, 0.362f), 0.62f, 0.06f);
+        var skin = new Finish(Stuff.Dark, new Color(0.462f, 0.482f, 0.480f), 0.62f, 0.06f);
         var dull = skin.Darker(0.84f);
         var seam = skin.Darker(0.42f);
         const float mid = 1.52f, half = 1.46f, top = 1.12f;

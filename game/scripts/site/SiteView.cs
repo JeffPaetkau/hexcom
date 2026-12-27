@@ -53,6 +53,7 @@ public partial class SiteView : Node3D
     private readonly List<(Light3D Light, float Energy)> _powered = new();
     private readonly List<Node3D> _live = new();
     private float _power = 1, _powerTo = 1;
+    private bool _dark;
 
     /// <param name="strewn">What lies about on the ground, if somebody has begun to work it out already.</param>
     internal SiteView(Site site, System.Threading.Tasks.Task<Action<Node3D, Paints>>? strewn = null)
@@ -271,12 +272,12 @@ public partial class SiteView : Node3D
             _power = Mathf.MoveToward(_power, _powerTo, delta * 1.4f);
             var shown = _power is 0 or 1 ? _power : _power * (0.4f + 0.6f * (int)(_power * 23) % 2);
             _paints.Power(shown);
+            _dark = shown < 0.3f;
             foreach (var (light, energy) in _powered)
             {
                 // A dead lamp in a room goes on lighting people, coldly and them alone: the room may be dark, but who is in it has to be made out.
                 var dead = shown < 0.3f && light.Name.ToString().StartsWith("in-");
                 light.LightEnergy = dead ? energy * 0.75f : energy * shown;
-                light.LightCullMask = dead ? MovingLayer : light.Name.ToString().StartsWith("in-") ? MovingLayer | IndoorLayer : MovingLayer | OutdoorLayer;
                 light.LightColor = dead ? new Color(0.80f, 0.90f, 1f) : light.GetMeta("hue").AsColor();
             }
             foreach (var node in _live) node.Visible = shown > 0.3f;
@@ -309,7 +310,21 @@ public partial class SiteView : Node3D
                 if (section.Roof) part.Visible = fade < 0.99f;
             }
         }
-        foreach (var (id, lamps) in _indoors) foreach (var lamp in lamps) lamp.Visible = _open.Contains(id);
+        // A room is lit when it is looked into from above, and when the eye is in it. From close by outside it is seen lit through its doors, but then its lamps,
+        // which throw no shadows, must not light whoever stands beyond its walls.
+        foreach (var (id, lamps) in _indoors)
+        {
+            var home = Site.Buildings.First(b => b.Id == id);
+            var low = eye.Y < home.RoofHeight + GroundAt(eye.X, eye.Z);
+            var within = _open.Contains(id) || low && Plan.Inside(home.Outline, new Point(eye.X, eye.Z));
+            var seen = within || low && home.Outline.Average(p => p.X) is var mx && home.Outline.Average(p => p.Z) is var mz && new Point(mx, mz).DistanceTo(new Point(eye.X, eye.Z)) < 30;
+            foreach (var lamp in lamps)
+            {
+                lamp.Visible = seen;
+                var mask = _dark && lamp.Name.ToString().StartsWith("in-") ? MovingLayer : within ? MovingLayer | IndoorLayer : IndoorLayer;
+                if (seen && lamp.LightCullMask != mask) lamp.LightCullMask = mask;
+            }
+        }
     }
 
     private float Cut(Section section, Vector3 eye)
@@ -367,8 +382,8 @@ public partial class SiteView : Node3D
                     if (pick < 2)
                     {
                         // Coats on hooks.
-                        hook.Box(new Vector3(0, 1.72f, 0.01f), new Vector3(0.7f, 0.07f, 0.02f), Paints.Sand.Darker(0.7f), 0.004f);
-                        for (var i = 0; i < 3; i++) if (rng.NextDouble() < 0.7) hook.Taper(new Vector3(-0.24f + 0.24f * i, 0.92f, 0.08f), new Vector2(0.22f, 0.12f), new Vector2(0.13f, 0.07f), 0.78f, (i % 2 == 0 ? Paints.Canvas : Paints.Blanket).Darker(0.7f + 0.3f * (float)rng.NextDouble()), 0.03f);
+                        hook.Box(new Vector3(0, 1.72f, 0.01f), new Vector3(0.7f, 0.06f, 0.02f), new Finish(Stuff.Dark, new Color(0.36f, 0.36f, 0.35f), 0.7f), 0.006f);
+                        for (var i = 0; i < 3; i++) if (rng.NextDouble() < 0.7) Parts.Coat(hook, new Vector3(-0.24f + 0.24f * i, 1.70f, 0.015f), (i % 2 == 0 ? Paints.Canvas : Paints.Blanket).Darker(0.7f + 0.3f * (float)rng.NextDouble()), rng);
                     }
                     else if (pick == 2)
                     {
@@ -378,9 +393,9 @@ public partial class SiteView : Node3D
                     else if (pick == 3) for (var i = 0; i < 4; i++) hook.Decal(Marks.Paper(i), new Vector3(-0.3f + 0.2f * i, 1.45f + 0.12f * (i % 2), 0), Vector3.Back, new Vector3(0.1f * (i - 1.5f), 1, 0), 0.19f, 0.27f);
                     else if (clear && pick < 7)
                     {
-                        // Cartons, one on another.
-                        var card = new Finish(Stuff.Cast, new Color(0.46f, 0.38f, 0.285f), 0.95f);
-                        for (var i = 0; i < 1 + rng.Next(3); i++) { kit.Push(new Vector3(i == 2 ? 0.02f : -0.2f + 0.42f * i, i == 2 ? 0.27f : 0, 0.22f), tilt * (1 - i * 0.6f)); kit.Block(Vector3.Zero, new Vector3(0.36f, i == 2 ? 0.16f : 0.26f, 0.30f), card.Darker(0.85f + 0.25f * (float)rng.NextDouble()), 0.006f); kit.Pop(); }
+                        // Tubs with lids, one on another.
+                        var card = new Finish(Stuff.Dark, new Color(0.43f, 0.425f, 0.395f), 0.85f);
+                        for (var i = 0; i < 1 + rng.Next(3); i++) { kit.Push(new Vector3(i == 2 ? 0.02f : -0.2f + 0.42f * i, i == 2 ? 0.27f : 0, 0.22f), tilt * (1 - i * 0.6f)); var tone = card.Darker(0.85f + 0.25f * (float)rng.NextDouble()); var tall = i == 2 ? 0.16f : 0.26f; kit.Taper(Vector3.Zero, new Vector2(0.31f, 0.25f), new Vector2(0.35f, 0.29f), tall - 0.03f, tone, 0.02f); kit.Block(new Vector3(0, tall - 0.035f, 0), new Vector3(0.38f, 0.035f, 0.32f), tone.Darker(0.8f), 0.012f); kit.Pop(); }
                     }
                     else if (clear && pick == 7) { kit.Scan("crate-tote", new Vector3(0, 0, 0.23f), null, tilt); kit.Scan("ammo", new Vector3(0.42f, 0, 0.18f), null, 90 + tilt); }
                     else if (clear && pick == 8) { kit.Scan("jerrycan", new Vector3(0, 0, 0.16f), null, tilt); kit.Drum(new Vector3(0.36f, 0, 0.2f), 0.14f, 0.30f, Paints.Galvanised, 14, 0.01f); }

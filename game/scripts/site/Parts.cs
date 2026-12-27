@@ -91,7 +91,6 @@ internal static partial class Parts
     private static readonly Finish Locker = new(Stuff.Paint, new Color(0.43f, 0.45f, 0.42f), 0.55f, 0.05f);
     private static readonly Finish Plastic = new(Stuff.Dark, new Color(0.19f, 0.19f, 0.19f), 0.5f);
     private static readonly Finish Sheet = new(Stuff.Cloth, new Color(0.80f, 0.79f, 0.74f), 0.95f);
-    private static readonly Finish Laminate = new(Stuff.Dark, new Color(0.56f, 0.52f, 0.45f), 0.5f);
 
     private static void PipeStack(Kit k, float w, float d, float h)
     {
@@ -213,9 +212,10 @@ internal static partial class Parts
 
     private static void Table(Kit k, float w, float d, float h, Random rng)
     {
-        k.Block(P(0, h - 0.03f, 0), P(w, 0.03f, d), Laminate, 0.006f, true);
-        foreach (var x in new[] { -w * 0.42f, w * 0.42f }) foreach (var z in new[] { -d * 0.4f, d * 0.4f }) k.Bar(P(x, 0, z), P(x, h - 0.03f, z), 0.018f, Plastic, 8);
-        foreach (var z in new[] { -d * 0.4f, d * 0.4f }) k.Bar(P(-w * 0.42f, h - 0.06f, z), P(w * 0.42f, h - 0.06f, z), 0.014f, Plastic, 6);
+        // A slab with round edges on two broad feet, drawn from one mould.
+        k.Box(P(0, h - 0.035f, 0), P(w, 0.07f, d), Moulded.Darker(1.06f), 0.03f);
+        k.Box(P(0, h - 0.001f, 0), P(w - 0.10f, 0.006f, d - 0.10f), Moulded.Darker(0.86f), 0);
+        foreach (var x in new[] { -w * 0.32f, w * 0.32f }) k.Taper(P(x, 0, 0), new Vector2(0.30f, d * 0.62f), new Vector2(0.16f, d * 0.46f), h - 0.06f, Moulded.Darker(0.80f), 0.03f);
         for (var i = 0; i < 7; i++)
         {
             var at = P((float)(rng.NextDouble() - 0.5) * w * 0.8f, h, (float)(rng.NextDouble() - 0.5) * d * 0.7f);
@@ -223,15 +223,52 @@ internal static partial class Parts
             else if (i % 3 == 1) { k.Push(at, (float)rng.NextDouble() * 40); k.Block(Vector3.Zero, P(0.34f, 0.018f, 0.26f), Paints.Galvanised.Darker(0.9f), 0.004f); k.Drum(P(0.05f, 0.018f, 0), 0.08f, 0.03f, Paints.Bone, 12, 0.005f); k.Pop(); }
             else k.Decal(Marks.Paper(i), at, Vector3.Up, P((float)rng.NextDouble() - 0.5f, 0, -1), 0.21f, 0.29f);
         }
-        // Chairs, pushed in: whoever walks round the table must not walk through them.
-        foreach (var (x, z, turn) in new[] { (-w * 0.26f, d / 2 + 0.0f, 176f), (w * 0.24f, d / 2 + 0.05f, 192f), (-w * 0.20f, -d / 2 - 0.03f, 8f), (w * 0.28f, -d / 2 + 0.02f, -6f) })
+        // Two benches moulded in one piece, pushed in: whoever walks round the table must not walk through them.
+        foreach (var s in new[] { -1f, 1f })
         {
-            k.Push(P(x, 0, z), turn);
-            k.Block(P(0, 0.43f, 0), P(0.40f, 0.025f, 0.40f), Locker.Darker(0.8f), 0.008f, true);
-            k.Box(P(0, 0.70f, -0.20f), P(0.38f, 0.22f, 0.02f), Locker.Darker(0.8f), 0.008f);
-            foreach (var a in new[] { -0.18f, 0.18f }) foreach (var b in new[] { -0.18f, 0.18f }) k.Bar(P(a, 0, b), P(a, b < 0 ? 0.80f : 0.43f, b), 0.010f, Plastic, 5);
+            k.Push(P(0.05f * s, 0, s * (d / 2 + 0.02f)), 2f * s);
+            k.Box(P(0, 0.425f, 0), P(w * 0.86f, 0.055f, 0.34f), Moulded, 0.025f);
+            foreach (var x in new[] { -w * 0.30f, w * 0.30f }) k.Taper(P(x, 0, 0), new Vector2(0.20f, 0.30f), new Vector2(0.12f, 0.22f), 0.41f, Moulded.Darker(0.80f), 0.02f);
             k.Pop();
         }
+    }
+
+    /// <summary>A coat on a hook, seen from close by: it hangs from its collar, the shoulders fall, the skirt of it is all folds, and a sleeve hangs down either side.</summary>
+    /// <param name="hook">Where the hook is, on the wall, with z out of it.</param>
+    public static void Coat(Kit k, Vector3 hook, Finish cloth, Random rng)
+    {
+        const int down = 12, round = 30;
+        float phase = (float)rng.NextDouble() * Mathf.Tau, longer = 0.90f + 0.18f * (float)rng.NextDouble();
+        k.Bar(hook, hook + P(0, 0.02f, 0.07f), 0.008f, Paints.Steel, 6);
+        var p = new Vector3[down + 1, round + 1];
+        for (var i = 0; i <= down; i++)
+        {
+            var t = i / (float)down;
+            // Narrow at the collar, broad where the shoulders were, drawn in, and wider again to the hem.
+            float half = Mathf.Lerp(0.045f, 0.125f, Mathf.SmoothStep(0f, 0.16f, t)) - 0.020f * Mathf.SmoothStep(0.2f, 0.5f, t) + 0.035f * t, deep = Mathf.Lerp(0.030f, 0.052f, Mathf.SmoothStep(0f, 0.3f, t)) + 0.012f * t;
+            for (var j = 0; j <= round; j++)
+            {
+                var a = Mathf.Tau * j / round;
+                var fold = 1 + (0.05f + 0.20f * t) * (0.6f * Mathf.Sin(5 * a + phase + 1.2f * t) + 0.4f * Mathf.Sin(9 * a - 2 * phase - 0.8f * t));
+                p[i, j] = hook + P(Mathf.Cos(a) * half * fold + 0.012f * Mathf.Sin(3 * t + phase), -0.80f * longer * t + 0.012f * Mathf.Sin(2 * a + phase) * t, 0.066f + Mathf.Max(-0.055f, Mathf.Sin(a) * deep * fold));
+            }
+        }
+        k.Net(p, cloth, hook + P(0, -0.4f, 0.066f), true);
+        foreach (var s in new[] { -1f, 1f })
+        {
+            const int n = 9, m = 10;
+            var q = new Vector3[n + 1, m + 1];
+            var swing = 0.02f * ((float)rng.NextDouble() - 0.5f);
+            for (var i = 0; i <= n; i++)
+            for (var j = 0; j <= m; j++)
+            {
+                float t = i / (float)n, a = Mathf.Tau * j / m, r = Mathf.Lerp(0.046f, 0.036f, t) * (1 + 0.10f * Mathf.Sin(7 * t * Mathf.Pi + a * 2 + phase)) * (i == 0 ? 0.4f : 1);
+                q[i, j] = hook + P(s * (0.095f + 0.045f * Mathf.SmoothStep(0f, 0.35f, t)) + swing * t + Mathf.Cos(a) * r, -0.075f - 0.56f * longer * t, 0.078f + 0.014f * t + Mathf.Sin(a) * r * 0.8f);
+            }
+            k.Net(q, cloth.Darker(0.94f), hook + P(s * 0.13f, -0.35f, 0.085f), true);
+        }
+        // The collar, and its shadow inside.
+        k.Lathe(new Vector2[] { new(0.050f, -0.05f), new(0.058f, 0.005f), new(0.050f, 0.012f), new(0.040f, -0.03f), new(0, -0.035f) }, cloth.Darker(0.85f), 14, hook + P(0, 0, 0.066f));
     }
 
     private static void Counter(Kit k, float w, float d, float h, Random rng)
