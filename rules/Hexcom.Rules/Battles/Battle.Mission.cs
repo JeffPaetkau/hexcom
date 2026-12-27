@@ -38,7 +38,33 @@ public sealed partial class Battle
         _stand = _coreAt = _objective is null ? null : Field.Nearest(_objective.At);
     }
 
-    private Place? ExitAt(Hex hex) => _exits.FirstOrDefault(e => e.At.DistanceTo(Field.Stand(hex).Plan) <= e.Radius);
+    /// <summary>
+    /// The way out somebody could leave by from a hex: near its middle, or anywhere beyond that toward the edge of the map, in a fan that widens the way
+    /// the exit faces. Nobody has to come back to a spot to leave.
+    /// </summary>
+    internal Place? ExitAt(Hex hex)
+    {
+        var feet = Field.Stand(hex).Plan;
+        return _exits.Where(e => Leads(e, feet)).MinBy(e => e.At.DistanceTo(feet));
+    }
+
+    private static bool Leads(Place exit, Point feet)
+    {
+        if (exit.At.DistanceTo(feet) <= exit.Radius) return true;
+        var (dx, dz) = Bearing.Vector(exit.FacingDegrees);
+        double x = feet.X - exit.At.X, z = feet.Z - exit.At.Z, beyond = x * dx + z * dz;
+        return beyond >= 0 && Math.Abs(x * dz - z * dx) <= exit.Radius + beyond;
+    }
+
+    /// <summary>How far it is from a hex to the nearest that one can leave from, in whole metres.</summary>
+    private int ShortOfExit(Hex hex)
+    {
+        _leavable ??= Field.Standable().Where(h => ExitAt(h) is not null).Select(h => Field.Stand(h).Plan).ToList();
+        var feet = Field.Stand(hex).Plan;
+        return Math.Max(1, (int)Math.Ceiling(_leavable.Select(p => p.DistanceTo(feet)).DefaultIfEmpty(_exits.Min(e => e.At.DistanceTo(feet))).Min()));
+    }
+
+    private List<Point>? _leavable;
 
     private void DropCore(Soldier carrier, int at)
     {
