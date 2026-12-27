@@ -22,13 +22,15 @@ public sealed partial class Trials : Node
         void Nothing() { }
         void Draw(Viewport.Scaling3DModeEnum how, float share, bool smooth)
         {
+            view.UseTaa = false;
             view.Scaling3DMode = how;
             view.Scaling3DScale = share;
             view.Msaa3D = smooth ? Viewport.Msaa.Msaa2X : Viewport.Msaa.Disabled;
         }
         void Back()
         {
-            Draw(mode, scale, true);
+            Draw(mode, scale, false);
+            view.UseTaa = true;
             view.ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Disabled;
         }
         _trials = new (string, Action, Action)[]
@@ -39,12 +41,13 @@ public sealed partial class Trials : Node
             ("no sun shadow", () => sun.ShadowEnabled = false, () => sun.ShadowEnabled = true),
             ("sun shadow 4096", () => RenderingServer.DirectionalShadowAtlasSetSize(4096, true), () => RenderingServer.DirectionalShadowAtlasSetSize(8192, true)),
             ("soft filter 1", () => RenderingServer.DirectionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftVeryLow), () => RenderingServer.DirectionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftMedium)),
-            ("no msaa", () => view.Msaa3D = Viewport.Msaa.Disabled, () => view.Msaa3D = Viewport.Msaa.Msaa2X),
+            ("msaa, no taa", () => Draw(mode, scale, true), Back),
+            ("neither", () => Draw(mode, scale, false), Back),
             ("scale 0.5", () => view.Scaling3DScale = 0.5f, () => view.Scaling3DScale = scale),
             ("bilinear", () => view.Scaling3DMode = Viewport.Scaling3DModeEnum.Bilinear, () => view.Scaling3DMode = mode),
             ("fsr1 .5, msaa", () => Draw(Viewport.Scaling3DModeEnum.Fsr, 0.5f, true), Back),
             ("fsr1 .59, fxaa", () => { Draw(Viewport.Scaling3DModeEnum.Fsr, 0.59f, false); view.ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Fxaa; }, Back),
-            ("fsr1, taa", () => { Draw(mode, scale, false); view.UseTaa = true; }, () => { Back(); view.UseTaa = false; }),
+
             ("fsr2 .5", () => Draw(Viewport.Scaling3DModeEnum.Fsr2, 0.5f, false), Back),
             ("fsr2 .59", () => Draw(Viewport.Scaling3DModeEnum.Fsr2, 0.59f, false), Back),
             ("no marks", () => marks.Set(false), () => marks.Set(true)),
