@@ -39,7 +39,7 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 | Wheel | zoom |
 | Home, F | back to the soldier |
 | M | see with the soldier, or free again: a tap changes it and is remembered (also in the options), held it shows the other view for as long |
-| | *With him:* the camera sits behind his head and no hand moves it: it turns when he turns (right click, also on the sky), aims or walks. Only what he sees himself is in the picture |
+| | *With him:* the camera sits behind his head and no hand moves it: it turns when he turns (right click, also on the sky), aims or walks. With the pointer at the side of the picture he looks that way, without turning. Only what he sees himself is in the picture |
 | F11 | window or fullscreen |
 | Escape | back out, or the menu: options, controls, restart, quit, credits |
 

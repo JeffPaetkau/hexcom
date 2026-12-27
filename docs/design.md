@@ -90,7 +90,8 @@ reckoned from the end of the move being pointed at. The walking range is put awa
 On the enemy's turn you see whatever any of your soldiers sees [Jeff].
 
 **Seeing with the soldier** [Jeff, 27 December; beside the free camera, which is still the default]: tight behind his head, helmet and shoulder at the edge
-of the picture, and locked. "The player sees what the unit sees": it turns only when he does, aims or walks; no hand moves it. An enemy only a mate sees
+of the picture, and locked. "The player sees what the unit sees": it turns only when he does, aims or walks; no hand moves it. At the side of the
+picture the pointer has him turn his head, up to 60 degrees and for nothing, until it leaves there [ours]. An enemy only a mate sees
 is not in the picture, only his mark by radio; roofs and walls stay whole. With a wall close behind him it comes nearer, at the last to his own eyes.
 From man to man it cuts. On the enemy's turn it stays with whoever of ours sees best, never goes to the enemy, and does not stir for what nobody saw.
 
