@@ -668,6 +668,7 @@ public partial class Soldier : Node3D
 
         if (_fallen == null) Live(ref p, life);
         if (_motion is { } now) now.Shape(this, ref p);
+        TurnAShoulder(ref p);
         Curb(ref p, dt);
         GuardWeapon(ref p, dt);
         LeanPose(ref p);

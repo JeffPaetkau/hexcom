@@ -150,6 +150,7 @@ public partial class Soldier
         float means = _driven && _drivenMoving ? Mathf.Max(_seen, _drivenPace * 0.8f) : _seen;
         _pace = _seen > 2.35f ? SoldierPace.Run : _seen < 1.5f ? SoldierPace.Patrol : SoldierPace.Walk;
         GlobalPosition = at;
+        _gait.High = StepsHigh; _gait.Beside = BesideThem;
         _gait.Advance(covered, life, means, _crouch, ahead, GroundAt, _close > 0 ? Spared : null);
         _effort = Mathf.MoveToward(_effort, Mathf.Clamp((_seen - 1.6f) / 2.5f, 0, 1), life / 12);
     }

@@ -93,17 +93,6 @@ public static class Recordings
         }
     }
 
-    /// <summary>A whole man falling, in the frame he stood in: on the ground under him, looking along -Z.</summary>
-    public sealed class Fall
-    {
-        public required string From { get; init; }
-        public float Every;
-        public Vector3[] Pelvis = null!;
-        public Quaternion[] Hip = null!, Chest = null!, Head = null!;
-        public Vector3[][] Ankles = null!, Toes = null!, Knees = null!, Hands = null!, Elbows = null!;
-        public float Seconds => (Pelvis.Length - 1) * Every;
-    }
-
     /// <summary>How the weapon is carried by somebody waiting: in both hands, in the right one, or it hangs on its sling.</summary>
     public enum Carry { Both, One, None }
 
@@ -145,9 +134,8 @@ public static class Recordings
     public static Piece[] Downs => Loaded.Value.Downs;
     public static Piece Up => Loaded.Value.Up;
     /// <summary>Collapsing backwards, and coming down on his front.</summary>
-    public static Fall[] Falls => Loaded.Value.Falls;
 
-    private sealed record All(Stride[][] Strides, Piece[] Starts, Piece[] Stops, Piece[] Stands, Idle[] Idles, Piece Duck, Piece Over, Piece[] Downs, Piece Up, Fall[] Falls);
+    private sealed record All(Stride[][] Strides, Piece[] Starts, Piece[] Stops, Piece[] Stands, Idle[] Idles, Piece Duck, Piece Over, Piece[] Downs, Piece Up);
 
     private static Idle ReadIdle(JsonElement e)
     {
@@ -175,7 +163,7 @@ public static class Recordings
         Stride[] strides(string kind) => root.GetProperty(kind).EnumerateArray().Select(ReadStride).SelectMany(s => new[] { s, s.Mirrored() }).ToArray();
         Piece[] pieces(string kind) => root.GetProperty(kind).EnumerateArray().Select(ReadPiece).ToArray();
         return new All(new[] { strides("walk"), strides("jog"), strides("run"), strides("crouch"), strides("limp") }, pieces("start"), pieces("stop"), pieces("stand"), root.GetProperty("idle").EnumerateArray().Select(ReadIdle).ToArray(),
-            pieces("duck")[0], pieces("over")[0], pieces("down"), pieces("up")[0], root.GetProperty("fall").EnumerateArray().Select(ReadFall).ToArray());
+            pieces("duck")[0], pieces("over")[0], pieces("down"), pieces("up")[0]);
     }
 
     private static Stride ReadStride(JsonElement e) => new()
@@ -195,16 +183,6 @@ public static class Recordings
         {
             From = Name(e), Body = body, Lift = e.TryGetProperty("lift", out JsonElement lift) ? lift.GetSingle() : 0,
             Every = e.TryGetProperty("every", out JsonElement every) ? every.GetSingle() : Number(e, "seconds") / (body.Length - 1),
-        };
-    }
-
-    private static Fall ReadFall(JsonElement e)
-    {
-        Vector3[][] pair(string name) => e.GetProperty(name).EnumerateArray().Select(Places).ToArray();
-        return new Fall
-        {
-            From = Name(e), Every = Number(e, "every"), Pelvis = Places(e.GetProperty("pelvis")), Hip = Turns(e.GetProperty("hip")), Chest = Turns(e.GetProperty("chest")), Head = Turns(e.GetProperty("head")),
-            Ankles = pair("ankles"), Toes = pair("toes"), Knees = pair("knees"), Hands = pair("hands"), Elbows = pair("elbows"),
         };
     }
 

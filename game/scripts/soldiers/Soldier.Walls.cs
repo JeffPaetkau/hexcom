@@ -34,17 +34,34 @@ public partial class Soldier
     /// <summary>Where to, from a place on the ground, for this much room all round; never further than he may stand off it.</summary>
     public Func<Vector3, float, Vector3>? Away { get; set; }
 
+    /// <summary>What he gives way to another man, in the world; which shoulder he turns, 1 to his left; and how high whoever lies on his way makes him step.</summary>
+    public Vector3 Berth { get; set; }
+    public float Edge { get; set; }
+    public float StepsHigh { get; set; }
+
+    /// <summary>How deep a place is in another man, and a place for a boot beside whoever lies there.</summary>
+    public Func<Vector3, float>? Others { get; set; }
+    public Func<Vector3, Vector3>? BesideThem { get; set; }
+
+    /// <summary>He makes himself narrow for another: his chest away from him, his weapon up against himself.</summary>
+    private void TurnAShoulder(ref Pose p)
+    {
+        if (Mathf.Abs(Edge) < 0.01f || _fallen != null || _motion?.Share != null || Seated) return;
+        float much = _target != null || Leaning ? 0.3f : 1, turn = Edge * much * (_gait.Active ? 42 : 34);
+        p.Chest.Y += turn; p.Hip.Y += turn * 0.4f;
+    }
+
     /// <summary>What he is drawn off the place he belongs to, leaning not counted.</summary>
     internal Vector3 Aside => _asideIn;
 
     /// <summary>Moves towards where he should stand off his place: with the ground covered when he walks, in a third of a second when he stands.</summary>
     private void StandOff(Vector3 ground, float covered, float dt)
     {
-        if (Away == null) return;
-        if (_motion is VaultMotion over) { _aside += (over.Off(Away) - _aside).LimitLength(2.5f * dt); return; }
-        if (_motion is ClimbMotion) _asideWanted = Vector3.Zero;
-        else if (_gait.Active || covered > 0) _asideWanted = Away(ground, WalkRoom);
-        else if (_lean == null) _asideWanted = _seat != null ? Vector3.Zero : _rest.Aside;
+        if (Away == null) { _asideWanted = Berth; }
+        else if (_motion is VaultMotion over) { _aside += (over.Off(Away) - _aside).LimitLength(2.5f * dt); return; }
+        else if (_motion is ClimbMotion) _asideWanted = Vector3.Zero;
+        else if (_gait.Active || covered > 0) _asideWanted = Away(ground + Berth, WalkRoom) + Berth;
+        else if (_lean == null) _asideWanted = _seat != null ? Vector3.Zero : _rest.Aside + Berth;
         float k = covered > 0 ? 1 - Mathf.Exp(-covered / 0.14f) : 1 - Mathf.Exp(-dt / 0.13f);
         Vector3 step = (_asideWanted - _aside) * k;
         float most = Mathf.Max(covered * 0.7f, 0.9f * dt);
@@ -208,11 +225,11 @@ public partial class Soldier
         else
         {
             // Standing quietly nothing about it changes from one frame to the next.
-            bool quiet = !_gait.Active && _motion == null && _stood > 0.7f && Mathf.Abs(_turnSpeed) < 0.01f;
+            bool quiet = !_gait.Active && Edge == 0 && _motion == null && _stood > 0.7f && Mathf.Abs(_turnSpeed) < 0.01f;
             if (!quiet || (_guardAgain -= dt) <= 0)
             {
                 _guardAgain = 0.15f;
-                _guarded = InTheWay(p);
+                _guarded = Mathf.Abs(Edge) > 0.35f && _target == null || InTheWay(p);
             }
 
             _guard = Mathf.MoveToward(_guard, _guarded ? 1 : 0, dt / (_guarded ? 0.16f : 0.35f));
@@ -228,6 +245,7 @@ public partial class Soldier
         p = Pose.Lerp(p, q, Ease(_guard));
     }
 
+    private Func<Vector3, float>? _stops;
     private float _room = 1;
 
     /// <summary>A man who is hit bends no further than what is in front of him lets his weapon go.</summary>
@@ -278,7 +296,7 @@ public partial class Soldier
     /// <summary>Whether the weapon, or a hand on it, is in something or will be in a moment, carried like this.</summary>
     private bool InTheWay(in Pose p)
     {
-        Func<Vector3, float> barrier = Barrier!;
+        Func<Vector3, float> barrier = Others == null ? Barrier! : _stops ??= at => Mathf.Max(Barrier!(at), Others!(at));
         Vector3 chest = GlobalPosition + Vector3.Up * 1.1f, fore = -GlobalBasis.Z * 0.5f;
         if (barrier(chest) <= -0.59f && barrier(chest + fore) <= -0.59f && barrier(chest - fore) <= -0.59f) return false;
         _trial.Solve(p, Boot(0), Boot(1), _weapon, Vector3.Forward, Vector3.Zero);

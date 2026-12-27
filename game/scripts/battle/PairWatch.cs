@@ -1,0 +1,83 @@
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+
+namespace Hexcom.Game.Play;
+
+/// <summary>For <c>--wall-watch</c>: every frame, how far the bodies, limbs and weapons of any two living men in the picture are in each other.</summary>
+internal sealed class PairWatch
+{
+    private readonly record struct Rod(string Name, Vector3 A, Vector3 B, float Round);
+
+    // What a body is made of, from joint to joint, and how thick it is in its clothes.
+    private static readonly (string From, string To, float Round)[] Made =
+    {
+        ("Pelvis", "Chest", 0.14f), ("Chest", "Neck", 0.15f), ("Neck", "Eye", 0.09f), ("Thigh.L", "Shin.L", 0.075f), ("Thigh.R", "Shin.R", 0.075f), ("Shin.L", "Foot.L", 0.055f), ("Shin.R", "Foot.R", 0.055f), ("Foot.L", "Toes.L", 0.045f), ("Foot.R", "Toes.R", 0.045f),
+        ("UpperArm.L", "LowerArm.L", 0.055f), ("UpperArm.R", "LowerArm.R", 0.055f), ("LowerArm.L", "Hand.L", 0.045f), ("LowerArm.R", "Hand.R", 0.045f),
+    };
+
+    private sealed class Meeting { public int Frames, Bad; public float Deepest; public string Where = ""; }
+
+    private readonly Dictionary<string, Meeting> _met = new();
+    private readonly Dictionary<Actor, List<Rod>> _rods = new();
+    private int _pairs, _over;
+
+    /// <summary>The two who are deepest in each other in this frame, if any are more than a hand's breadth; for whoever films it.</summary>
+    public (Actor A, Actor B, float Deep)? Now { get; private set; }
+
+    public void Look(Cast cast, ulong frame)
+    {
+        Now = null;
+        var men = cast.All.Where(a => !a.Down && a.Showing != Showing.Hidden && a.Figure is SoldierFigure).ToList();
+        _rods.Clear();
+        for (var i = 0; i < men.Count; i++)
+            for (var j = 0; j < i; j++)
+            {
+                Actor a = men[i], b = men[j];
+                if (a.Figure.Node.GlobalPosition.DistanceSquaredTo(b.Figure.Node.GlobalPosition) > 4.5f) continue;
+                _pairs++;
+                var (deep, what) = Deepest(Rods(a), Rods(b));
+                if (deep <= 0.01f) continue;
+                bool walksA = frame - a.MovedOn <= 1, walksB = frame - b.MovedOn <= 1;
+                var key = walksA && walksB ? "both walking" : walksA || walksB ? "one walks" : "both still";
+                if (!_met.TryGetValue(key, out var m)) _met[key] = m = new Meeting();
+                m.Frames++;
+                if (deep > 0.05f) { m.Bad++; _over++; if (Now is not { } now || deep > now.Deep) Now = (a, b, deep); }
+                if (deep <= m.Deepest) continue;
+                (m.Deepest, m.Where) = (deep, $"{what}, #{a.Id}{Place(a, walksA)} and #{b.Id}{Place(b, walksB)}, frame {frame}");
+            }
+    }
+
+    private static string Place(Actor a, bool walks) => $" {(walks ? "walking" : "still")}{(a.Crouched ? " low" : "")} at {a.Feet.X:0.00},{a.Feet.Y:0.0},{a.Feet.Z:0.00}";
+
+    private List<Rod> Rods(Actor a)
+    {
+        if (_rods.TryGetValue(a, out var made)) return made;
+        var at = new Dictionary<string, Vector3>();
+        var weapon = new List<Vector3>();
+        foreach (var (part, place) in a.Figure is SoldierFigure f ? f.Outline() : Enumerable.Empty<(string, Vector3)>())
+            if (part == "Weapon") weapon.Add(place); else at[part] = place;
+        made = Made.Select(m => new Rod(m.To, at[m.From], at[m.To], m.Round)).ToList();
+        made.Add(new Rod("Weapon", weapon[0], weapon[^1], 0.025f));
+        return _rods[a] = made;
+    }
+
+    private static (float Deep, string What) Deepest(List<Rod> a, List<Rod> b)
+    {
+        var (deep, what) = (0f, "");
+        foreach (var p in a)
+            foreach (var q in b)
+            {
+                var near = Geometry3D.GetClosestPointsBetweenSegments(p.A, p.B, q.A, q.B);
+                var d = p.Round + q.Round - near[0].DistanceTo(near[1]);
+                if (d > deep) (deep, what) = (d, $"{p.Name} in {q.Name}");
+            }
+        return (deep, what);
+    }
+
+    public void Tell()
+    {
+        GD.Print($"pair watch: {_pairs} pair-frames near each other, {_over} more than 5 cm in each other");
+        foreach (var (what, m) in _met.OrderByDescending(m => m.Value.Deepest)) GD.Print($"  {what,-13} {m.Frames,5} touch, {m.Bad,4} over 5 cm, deepest {m.Deepest * 100:0} cm: {m.Where}");
+    }
+}

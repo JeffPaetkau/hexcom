@@ -93,6 +93,12 @@ public sealed class SoldierFigure : IFigure
 
     public Func<Vector3?>? Beside { set => _soldier.Beside = value; }
 
+    /// <summary>Another man is close by: so far to the side, his shoulders turned so much (1: to his left), his boots lifted so high.</summary>
+    public void Berth(Vector3 off, float edge, float high) => (_soldier.Berth, _soldier.Edge, _soldier.StepsHigh) = (off, edge, high);
+
+    /// <summary>What other men there are for his weapon, and for his boots.</summary>
+    public void Among(Func<Vector3, float> others, Func<Vector3, Vector3> fallen) => (_soldier.Others, _soldier.BesideThem) = (others, fallen);
+
     private int _hits;
 
     public void Hit(Vector3 from, Vector3? at, int damage)

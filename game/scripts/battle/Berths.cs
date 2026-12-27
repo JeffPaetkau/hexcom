@@ -1,0 +1,206 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+
+namespace Hexcom.Game.Play;
+
+/// <summary>
+/// Two men close by each other: the one who walks keeps to his side and turns a shoulder, the one who stands gives him half a step. The places they belong
+/// to stay as they are; what is added is only ever in the picture, and gone again when they are past.
+/// </summary>
+internal sealed class Berths
+{
+    /// <summary>Between the middles of two men who pass: with their shoulders square, and turned as far as they turn.</summary>
+    private const float Wide = 0.70f, Narrow = 0.46f;
+
+    private const float Ahead = 0.6f;
+
+    private sealed class Own
+    {
+        public Vector3 Was, Speed, Wants;
+        public float Edge, WantsEdge;
+        public bool Seen;
+        public Rods Shape = null!;
+    }
+
+    /// <summary>About where a man is, for another's weapon.</summary>
+    internal sealed class Rods { public Vector3 At; public float High; }
+
+    private readonly Dictionary<Actor, Own> _own = new();
+    private readonly Dictionary<(int, int), float> _sides = new();
+    private readonly Solids? _solids;
+
+    public Berths(Solids? solids) => _solids = solids;
+
+    public void Look(IReadOnlyCollection<Actor> all, ulong frame, float real)
+    {
+        if (real <= 0) return;
+        foreach (var a in all) if (a.Down && a.Showing != Showing.Hidden && a.Figure is SoldierFigure { Lies: true } f && !_lies.ContainsKey(a)) _lies[a] = Lying(f);
+        var men = all.Where(a => !a.Down && a.Showing != Showing.Hidden && a.Figure is SoldierFigure).ToList();
+        foreach (var gone in _own.Keys.Where(a => !men.Contains(a)).ToList()) _own.Remove(gone);
+        foreach (var man in men)
+        {
+            if (!_own.TryGetValue(man, out var own)) _own[man] = own = new Own { Was = man.Feet, Shape = new Rods() };
+            var gone = man.Feet - own.Was;
+            own.Speed = frame - man.MovedOn > 1 || gone.Length() > 1 ? Vector3.Zero : own.Speed.Lerp((gone with { Y = 0 }) / real, 1 - Mathf.Exp(-real / 0.05f));
+            (own.Was, own.Wants, own.WantsEdge) = (man.Feet, Vector3.Zero, 0);
+            (own.Shape.At, own.Shape.High) = (man.Figure.Node.GlobalPosition, man.Crouched ? 1.25f : 1.75f);
+        }
+
+        for (var i = 0; i < men.Count; i++)
+            for (var j = 0; j < i; j++) Meet(men[i], men[j]);
+
+        foreach (var man in men)
+        {
+            var own = _own[man];
+            // Never into a wall for it.
+            for (var k = 0; k < 5 && own.Wants != Vector3.Zero && !Free(man, own.Wants); k++) own.Wants = k == 4 ? Vector3.Zero : own.Wants * 0.7f;
+            own.Edge = Mathf.MoveToward(own.Edge, own.WantsEdge, real / (Mathf.Abs(own.WantsEdge) > Mathf.Abs(own.Edge) ? 0.22f : 0.4f));
+            ((SoldierFigure)man.Figure).Berth(own.Wants, own.Edge, own.Speed.Length() > 0.3f ? High(man.Feet, own.Speed) : 0);
+        }
+    }
+
+    /// <summary>For his weapon and hands: how deep a place is in another man, below nothing when it is out of all of them.</summary>
+    public float Depth(Actor me, Vector3 at)
+    {
+        var deepest = -0.6f;
+        foreach (var (man, own) in _own)
+        {
+            if (man == me || own.Shape.At.DistanceSquaredTo(at) > 6) continue;
+            var off = at - own.Shape.At;
+            var d = Mathf.Min(0.20f - new Vector2(off.X, off.Z).Length(), own.Shape.High - off.Y);
+            deepest = Mathf.Max(deepest, d);
+        }
+        return deepest;
+    }
+
+    // The fallen, once they lie still: from joint to joint, and how thick.
+    private readonly Dictionary<Actor, List<(Vector3 A, Vector3 B, float Round)>> _lies = new();
+
+    private static List<(Vector3, Vector3, float)> Lying(SoldierFigure man)
+    {
+        var at = new Dictionary<string, Vector3>();
+        foreach (var (part, place) in man.Outline()) at.TryAdd(part, place);
+        return new()
+        {
+            (at["Pelvis"], at["Neck"], 0.19f), (at["Neck"], at["Eye"], 0.13f), (at["Thigh.L"], at["Shin.L"], 0.10f), (at["Thigh.R"], at["Shin.R"], 0.10f), (at["Shin.L"], at["Toes.L"], 0.07f), (at["Shin.R"], at["Toes.R"], 0.07f),
+            (at["UpperArm.L"], at["LowerArm.L"], 0.07f), (at["UpperArm.R"], at["LowerArm.R"], 0.07f), (at["LowerArm.L"], at["Fingers.L"], 0.05f), (at["LowerArm.R"], at["Fingers.R"], 0.05f), (at["Weapon"], man.Outline().Last().At, 0.04f),
+        };
+    }
+
+    /// <summary>How high he has to lift his boots for whoever lies on his way.</summary>
+    private float High(Vector3 at, Vector3 speed)
+    {
+        var high = 0f;
+        foreach (var rods in _lies.Values)
+            foreach (var (a, b, round) in rods)
+            {
+                if (Mathf.Abs(a.Y - at.Y) > 1) continue;
+                Vector3 from = at with { Y = 0 }, to = from + speed.LimitLength(1) * 0.55f;
+                var near = Geometry3D.GetClosestPointsBetweenSegments(from, to, a with { Y = 0 }, b with { Y = 0 });
+                if (near[0].DistanceTo(near[1]) < round + 0.26f) high = Mathf.Max(high, Mathf.Max(a.Y, b.Y) + round - at.Y);
+            }
+        return Mathf.Min(high, 0.55f);
+    }
+
+    /// <summary>A place for a boot beside whoever lies there, not on him.</summary>
+    public Vector3 Beside(Vector3 boot)
+    {
+        foreach (var rods in _lies.Values)
+        {
+            if (rods[0].A.DistanceSquaredTo(boot) > 4) continue;
+            for (var turn = 0; turn < 3; turn++)
+            {
+                (float deep, var out_) = (0f, Vector3.Zero);
+                foreach (var (a, b, round) in rods)
+                {
+                    Vector3 on = Geometry3D.GetClosestPointToSegment(boot with { Y = 0 }, a with { Y = 0 }, b with { Y = 0 }), off = (boot - on) with { Y = 0 };
+                    var d = round + 0.09f - off.Length();
+                    if (d > deep) (deep, out_) = (d, off.Length() > 0.01f ? off.Normalized() : (b - a).Cross(Vector3.Up).Normalized());
+                }
+                if (deep <= 0) break;
+                boot += out_ * Mathf.Min(deep, 0.16f);
+            }
+        }
+        return boot;
+    }
+
+    private bool Free(Actor man, Vector3 off)
+    {
+        if (_solids is null) return true;
+        foreach (var high in new[] { 0.4f, 1.1f })
+        {
+            float there = _solids.Depth(man.Feet + off + Vector3.Up * high), here = _solids.Depth(man.Feet + Vector3.Up * high);
+            if (there > -0.30f && there > here + 0.01f) return false;
+        }
+        return Mathf.Abs(_solids.Ground(man.Feet + off) - _solids.Ground(man.Feet)) < 0.15f;
+    }
+
+    private void Meet(Actor a, Actor b)
+    {
+        Own x = _own[a], y = _own[b];
+        var apart = (b.Feet - a.Feet) with { Y = 0 };
+        if (Mathf.Abs(b.Feet.Y - a.Feet.Y) > 1 || apart.LengthSquared() > 12) return;
+        var speed = y.Speed - x.Speed;
+        var pace = speed.Length();
+        var key = (Math.Min(a.Id, b.Id), Math.Max(a.Id, b.Id));
+        if (pace < 0.3f)
+        {
+            // Both where they are, or going along together: only if they stand in each other.
+            _sides.Remove(key);
+            var close = apart.Length();
+            if (close >= Wide || close < 0.02f) return;
+            var push = apart / close * ((Wide - close) / 2);
+            Add(x, -push, 0); Add(y, push, 0);
+            return;
+        }
+
+        var when = Mathf.Clamp(-apart.Dot(speed) / (pace * pace), 0, Ahead);
+        var nearest = apart + speed * when;
+        // The way they go past each other, and how wide of it.
+        Vector3 along = speed / pace, across = new(-along.Z, 0, along.X);
+        float lateral = apart.Dot(across), length = nearest.Dot(along);
+        if (Mathf.Abs(lateral) >= Wide || Mathf.Abs(length) >= Wide) { if (apart.Length() > 1.6f) _sides.Remove(key); return; }
+        if (!_sides.TryGetValue(key, out var side))
+        {
+            // Told by the rules on which side there is room; else the side he is on already, else to his right, as anybody would.
+            var walker = x.Speed.Length() >= y.Speed.Length() ? a : b;
+            var other = walker == a ? b : a;
+            var way = _own[walker].Speed.Normalized();
+            if (walker.Passes == other.Id) side = Mathf.Sign((walker == a ? 1 : -1) * across.Dot(way.Cross(Vector3.Up)) * (walker.PassesRight ? -1 : 1));
+            else side = Mathf.Abs(lateral) > 0.12f ? Mathf.Sign(lateral) : Mathf.Sign((walker == a ? 1 : -1) * -across.Dot(way.Cross(Vector3.Up)));
+            if (side == 0) side = 1;
+            _sides[key] = side;
+        }
+
+        // Round, not square: ahead of him and behind him less will do.
+        var round = Mathf.Sqrt(Mathf.Max(0, 1 - length * length / (Wide * Wide)));
+        float has = lateral * side, needs = Wide * round - has;
+        if (needs <= 0) return;
+        float ax = x.Speed.Length(), by = y.Speed.Length(), share = Mathf.Clamp(ax / Mathf.Max(ax + by, 0.01f), 0.38f, 0.62f);
+        // Who takes aim or is up on something stays where he is.
+        if (a.Aiming && !b.Aiming) share = 0.1f; else if (b.Aiming && !a.Aiming) share = 0.9f;
+        float mine = Mathf.Min(needs * share, 0.36f), his = Mathf.Min(needs * (1 - share), 0.36f);
+        var edge = Mathf.Clamp((Wide * round - has) / (Wide - Narrow), 0, 1);
+        Add(x, -across * (side * mine), Turned(a, x, across * side) * edge);
+        Add(y, across * (side * his), Turned(b, y, -across * side) * edge);
+    }
+
+    private static void Add(Own own, Vector3 off, float edge)
+    {
+        own.Wants = (own.Wants + off).LimitLength(0.42f);
+        if (Mathf.Abs(edge) > Mathf.Abs(own.WantsEdge)) own.WantsEdge = edge;
+    }
+
+    /// <summary>Which way he turns his shoulders to be narrow towards the other: his chest and his rifle away from him. 1 is to his left.</summary>
+    private static float Turned(Actor man, Own own, Vector3 other)
+    {
+        var ahead = Bearings.Ahead(man.Bearing);
+        var right = ahead.Cross(Vector3.Up);
+        float beside = other.Dot(right), before = other.Dot(ahead);
+        // Whoever has him right before him or behind him is narrow enough only when he turns a side to him, whichever.
+        if (Mathf.Abs(beside) < 0.35f) return before > 0 ? 0.8f : 0;
+        return beside > 0 ? 1 : -1;
+    }
+}

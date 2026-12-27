@@ -13,6 +13,7 @@ public partial class RaidScene
     private double _waited;
     private Solids _solids = null!;
     private WallWatch? _wallWatch;
+    private PairWatch? _pairWatch;
     private ShotPlan? _posedFor;
     private Vector3? _hisHead;
 
