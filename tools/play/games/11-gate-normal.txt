@@ -1,0 +1,127 @@
+seed 201 night 201 way gate level normal
+move -13,33 c
+end
+move -16,35 c
+end
+move -10,37 c
+watch E1 60
+move -15,39 c
+end
+answer Lin hold
+move -4,33 w
+fire E1 burst
+end
+move -12,36 w
+smoke 0,31
+watch E2 40
+end
+move -12,38 c
+watch 55 60
+crouch
+watch 0 100
+move -12,37 w
+turn E6
+turn 350
+watch E6 40
+crouch
+watch 45 90
+fire E6 burst
+turn 40
+end
+move -4,31 c
+watch 5 110
+move -5,35 w
+crouch
+watch 25 100
+crouch
+watch E2 70
+move -7,37 w
+crouch
+watch 35 100
+smoke 5,25
+watch 5 110
+move -2,30 w
+crouch
+watch 15 110
+move -5,31 w
+watch 0 120
+move -8,37 w
+watch E2 70
+answer Oka hold
+answer Mor 1
+answer Rey 2
+answer Lin hold
+move 3,23 w
+throw 0,15
+fire E5 snap
+end
+move -5,29 w
+watch E2 80
+move 4,25 w
+crouch
+end
+move 0,26 w
+crouch
+watch 355 100
+move 11,17 w
+crouch
+end
+move 11,15 w
+crouch
+watch 325 130
+turn E8
+move 4,24 w
+crouch
+end
+throw 23,17
+watch 340 140
+move 14,16 w
+move 14,17 w
+watch 23,17 70
+move 12,17 w
+crouch
+watch 23,17 70
+move 5,14 w
+crouch
+end
+move 3,14 w
+crouch
+end
+move 5,12 w
+crouch
+watch 355 120
+move 10,15 w
+fire E7 standard
+throw 6,-8
+crouch
+end
+move 3,9 w
+fire E8 burst
+end
+move 6,12 w
+watch 320 140
+move 8,-7 w
+crouch
+end
+move 5,10 w
+turn 300
+move 5,12 w
+watch 320 140
+move 3,12 c
+watch 170 140
+move 6,11 w
+turn E2
+fire E2 standard
+move 6,12 c
+turn 320
+end
+move 6,-8 w
+end
+move 6,4 w
+turn 287
+turn 282
+watch 285 80
+watch 170 140
+move 3,-14 w
+door
+withdraw
