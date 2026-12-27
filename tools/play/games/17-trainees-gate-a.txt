@@ -1,0 +1,156 @@
+seed 303 night 303 way gate level normal force trainees
+move -14,35 c
+end
+move -11,32 w
+crouch
+end
+move -12,33 w
+crouch
+end
+move -13,34 w
+crouch
+end
+move -9,34 c
+ambush E2 60
+move -10,35 c
+ambush E2 60
+answer Mor hold
+answer Lin hold
+move -10,36 c
+ambush E2 60
+move -10,34 c
+ambush E2 60
+ambush E2 60
+ambush E2 60
+ambush E2 60
+spring E2
+answer Rey 2
+answer Oka 3
+answer Lin 3
+smoke 3,26
+move -2,27 w
+end
+move 3,25 w
+move 5,26 w
+turn 24,17
+watch 24,17 60
+smoke -3,30
+move -3,26 w
+end
+move -2,27 w
+end
+move -3,28 w
+end
+move 2,24 w
+smoke 3,16
+end
+move 2,25 w
+end
+smoke 3,21
+move 3,25 w
+end
+move 3,24 w
+move 3,16 w
+end
+throw -2,15
+move 2,22 w
+watch -3,16 90
+throw 8,11
+move 3,19 w
+watch -3,16 120
+throw -3,16
+move 3,22 w
+watch 9,10 120
+throw 9,10
+move 2,23 w
+watch 8,12 120
+move 6,22 w
+turn 24,17
+watch 24,17 60
+move 6,23 w
+watch 24,17 60
+move -1,15 w
+crouch
+end
+move -3,13 w
+watch 1,-10 90
+watch 24,17 60
+move -7,-7 w
+end
+move -2,13 w
+end
+move -3,14 w
+watch 5,-8 120
+move -3,-13 w
+watch 95 180
+move -3,5 w
+watch 6,-10 90
+watch 24,17 60
+move -5,-4 w
+end
+move -7,-7 w
+watch -8,-20 120
+move 1,-14 w
+move 3,-16 w
+use
+move 0,-17 w
+turn 3,-16
+end
+move -10,20 w
+end
+move 1,-14 w
+end
+move -2.60,26.50 w
+end
+move 3,-15 w
+fire E6 standard
+fire E6 standard
+end
+move -3,-13 w
+watch 45 180
+move 1,-16 w
+fire E6 snap
+fire E6 snap
+fire E6 snap
+end
+move -7,-12 w
+watch 0 120
+move -14,29 w
+end
+move -10,-16 w
+watch 90 120
+move -9,-14 w
+end
+move -15,-19 w
+watch -5,-19 90
+move -27,32 w
+end
+move -23,-18 w
+end
+move -23,-16 w
+end
+move -43.30,38.00 w
+end
+move -34,-26 w
+end
+move -33,-26 w
+end
+move -26,-29 w
+end
+move -38.97,-33.50 w
+end
+move -44.17,-34.50 w
+end
+move -50,38 w
+leave
+move -47.63,-31.50 walk
+end
+move -46.77,-38.00 walk
+end
+move -50.23,-40.00 walk
+end
+move -51.10,-36.50 walk
+end
+leave
+leave
+leave

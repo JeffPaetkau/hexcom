@@ -55,7 +55,7 @@ internal sealed class Table
     public static Table New(string file, int seed, int night, string? way, string level)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        File.WriteAllLines(file, new[] { $"seed {seed} night {night}" + (way is null ? "" : $" way {way}") + $" level {level}" });
+        File.WriteAllLines(file, new[] { $"seed {seed} night {night}" + (way is null ? "" : $" way {way}") + $" level {level} force trainees" });
         return new Table(file, seed, night, way, level);
     }
 

@@ -24,17 +24,23 @@ internal sealed partial class Screen
 
     // ---- how things stand ----
 
+    /// <summary>The mission clock as the screen has it: the raid begins at 04:46:20.</summary>
+    private static string Clock(double ticks) => TimeSpan.FromSeconds(4 * 3600 + 46 * 60 + 20 + (int)(ticks / 10)).ToString(@"hh\:mm\:ss");
+
+    /// <summary>What an opponent has left, if we saw him hit; the screen shows it as a bar and as hits to drop him.</summary>
+    private int? LeftOf(int id) => _v.EventsFrom(0).OfType<Hurt>().Where(h => h.Soldier == id).Select(h => (int?)h.HitPointsLeft).LastOrDefault();
+
     public void Standing()
     {
         var m = _v.Mission;
-        Console.WriteLine($"== Round {_v.Round}  clock {_v.Clock / 10.0:0} s  core {m.Core}{(m.CoreAt is { } c ? $" at {P(c)}" : "")}{(m.Carrier is { } who ? $" with {Name(who)}" : "")}"
+        Console.WriteLine($"== Round {_v.Round}  clock {Clock(_v.Clock)}  core {m.Core}{(m.CoreAt is { } c ? $" at {P(c)}" : "")}{(m.Carrier is { } who ? $" with {Name(who)}" : "")}"
             + $"{(m.AlarmRaised ? "  ALARM RAISED" : "")}{(m.PowerCut ? "  power cut" : "")}{(m.ReliefHere ? "  relief is here" : m.ReliefRound is { } due ? $"  relief in round {due}{(m.ReliefBy is { } road ? $" by {road.Name}" : "")}" : "")}{(m.Over ? $"  OVER: {m.Verdict}" : "")}");
         Console.WriteLine("Turn: " + string.Join(" > ", _v.Strip.Select(s => (s.Active ? "*" : s.Acted ? "(" : "") + (s.Side == Side.Player ? s.Name : _t.LabelOf(s.Soldier)) + (s.Acted && !s.Active ? ")" : ""))));
         foreach (var s in _v.Own)
         {
             if (!s.InPlay) { Console.WriteLine($"  {s.Name}: {(s.Left ? "out" : "DOWN")}"); continue; }
             var ammo = s.Weapon.Magazine > 0 ? $"{s.Loaded}/{s.Weapon.Magazine} rounds" : $"heat {s.Heat}/{s.Weapon.HeatLimit}";
-            Console.WriteLine($" {(s == _v.Active ? "*" : " ")}{s.Name,-9} {s.Role,-8} {P(s.Hex),7}{(_v.Field.BuildingAt(s.Hex) is { } b ? $" in {b.Name}" : "")} {s.Stance.ToString().ToLowerInvariant()}, faces {s.Facing:0}  HP {s.HitPoints}/{s.Stats.HitPoints}  AP {s.Ap} bank {s.Bank}  {s.Weapon.Name} {ammo}  gren {s.Grenades} smoke {s.Smokes}{Badge(s)}"
+            Console.WriteLine($" {(s == _v.Active ? "*" : " ")}{s.Name,-9} {s.Title ?? s.Role.ToString(),-16} {P(s.Hex),7}{(_v.Field.BuildingAt(s.Hex) is { } b ? $" in {b.Name}" : "")} {s.Stance.ToString().ToLowerInvariant()}, faces {s.Facing:0}  HP {s.HitPoints}/{s.Stats.HitPoints}  AP {s.Ap} bank {s.Bank}  {s.Weapon.Name} {ammo}  gren {s.Grenades} smoke {s.Smokes}{Badge(s)}"
                 + (s.Held is { } h ? $"  holding {h.Degrees:0} deg at {h.Bearing:0}{(h.Ambush ? " (ambush)" : "")}" : "") + (s.CarriesCore ? "  CORE" : ""));
         }
 
@@ -72,7 +78,7 @@ internal sealed partial class Screen
             if (mind.Activity is { } a) know.Add(a.ToString());
             if (mind.Alertness is { } al) know.Add(al.ToString().ToLowerInvariant());
             if (mind.Noticed is { } n) know.Add(n == Rung.Unaware ? "HAS NO IDEA" : $"noticed {(mind.ThinksOf is { } of ? Name(of) : "somebody")} ({n}){(mind.ThinksAt is { } at ? $" thinks at {P(at)}" : "")}");
-            Console.WriteLine($"  {Enemy(c.Subject),-22} {(c.InView ? $"SEEN by {string.Join("/", seers)}" : $"not in view, {c.RoundsOld} rounds old, by {c.How}")} {c.Rung} at {P(c.Place)}{(_v.Field.BuildingAt(c.Place) is { } inside ? $" (in {inside.Name})" : "")}{(c.Blur > 0 ? $" +-{c.Blur:0}m" : "")} {(c.Stance == Stance.Crouching ? "crouched" : "standing")}"
+            Console.WriteLine($"  {Enemy(c.Subject),-22} {(c.InView ? $"SEEN by {string.Join("/", seers)}" : $"not in view, {c.RoundsOld} rounds old, by {c.How}")} {c.Rung} at {P(c.Place)}{(_v.Field.BuildingAt(c.Place) is { } inside ? $" (in {inside.Name})" : "")}{(c.Blur > 0 ? $" +-{c.Blur:0}m" : "")} {(c.Stance == Stance.Crouching ? "crouched" : "standing")}{(LeftOf(c.Subject) is { } left ? $" hp{left}" : "")}"
                 + $"{(c.Heading is { } h ? $" faces {h:0}" : "")}{(me is not null ? $"  {me.Hex.Point().DistanceTo(c.Place.Point()):0} m from {me.Name}" : "")}{(know.Count > 0 ? "  [" + string.Join(", ", know) + "]" : "")}");
         }
     }
@@ -127,13 +133,13 @@ internal sealed partial class Screen
         TurnBegan t => Ours(t.Soldier) ? $"- {Name(t.Soldier)}'s turn" : $"- {Name(t.Soldier)} acts",
         Turned t when !Ours(t.Soldier) => $"{Name(t.Soldier)} turns to {t.To:0}",
         StanceChanged c when !Ours(c.Soldier) => $"{Name(c.Soldier)} {(c.Stance == Stance.Crouching ? "gets down" : "stands up")}",
-        ShotFired f => $"{Name(f.Shooter)} fires ({f.Weapon} {f.Mode} {f.Round}/{f.Rounds}) at {Name(f.Aimed)}: {(f.StruckSoldier is { } hit ? $"HITS {Name(hit)}" : $"misses, {f.Struck.ToString().ToLowerInvariant()} {f.StruckId}")}",
+        ShotFired f => $"{Name(f.Shooter)} fires ({f.Mode}{(f.Rounds > 1 ? $" {f.Round}/{f.Rounds}" : "")}{(f.Leaning ? ", leaning out" : "")}) at {Name(f.Aimed)}: {(f.StruckSoldier is { } hit ? $"HITS {Name(hit)}" : $"misses, {f.Struck.ToString().ToLowerInvariant()} {f.StruckId}")}",
         ShotGlimpsed g => $"A {(g.Family == WeaponFamily.Energy ? "beam" : "shot")} out of the dark, by way of {g.From.X:0},{g.From.Z:0}, strikes {(g.StruckSoldier is { } hit ? Name(hit) : g.Struck.ToString().ToLowerInvariant())} at {g.End.X:0},{g.End.Z:0}",
         Hurt h => $"{Name(h.Soldier)} loses {h.Damage}{(Ours(h.Soldier) ? $", {h.HitPointsLeft} left" : "")}",
         WentDown d => $"** {Name(d.Soldier)} IS DOWN{(d.FoundSo ? " (found so)" : "")}",
         Suppressed s => $"{Name(s.Soldier)} is pinned, -{s.BankLost} bank",
         WeaponReadied r when !Ours(r.Soldier) => $"{Name(r.Soldier)} reloads",
-        GrenadeThrown g => $"{Name(g.Soldier)} throws {(g.Kind == GrenadeKind.Smoke ? "smoke" : "a grenade")} to {g.To.X:0},{g.To.Z:0}",
+        GrenadeThrown g => $"{Name(g.Soldier)} throws {(g.Kind == GrenadeKind.Smoke ? "smoke" : "a grenade")} to {g.To.X:0},{g.To.Z:0}{(g.Leaning ? ", leaning out" : "")}",
         SmokeGrew g => $"** smoke stands at {g.Cloud.Centre.X:0},{g.Cloud.Centre.Z:0}, thins in round {g.ThinsRound}, gone in {g.GoneRound}{(g.FoundSo ? " (found so)" : "")}",
         SmokeThinned => "the smoke thins",
         SmokeGone => "the smoke is gone",
@@ -284,6 +290,8 @@ internal sealed partial class Screen
     {
         if (From(plan.Move?.Shots) is { } from) Console.WriteLine($"   {from}");
         if (InSights(plan, plan.Move is not null) is { } danger) Console.WriteLine($"   !! {danger}");
+        if (plan.Move is not null && CouldFire(plan) is { } fire) Console.WriteLine($"   !! {fire}");
+        if (plan.Move is not null) foreach (var words in AtTheDoor(plan)) Console.WriteLine($"   !! {words}");
         foreach (var w in plan.Witnesses)
             Console.WriteLine($"   ! {Enemy(w.Enemy)} would {(w.Sees ? "see" : "")}{(w.Sees && w.Hears ? " and " : "")}{(w.Hears ? "hear" : "")} it: {w.Before} -> {w.After}{Known(w)}{(w.FromLitRoom ? " (looking out of a lit room)" : "")}");
         if (plan.Keeps is { } kept) Console.WriteLine($"   he keeps up his {(kept.Ambush ? "ambush" : "overwatch")}");
@@ -299,7 +307,9 @@ internal sealed partial class Screen
         if (plan.Shot is { } s) Console.WriteLine($"   {string.Join("/", s.Rounds.Select(r => $"{r * 100:0}"))} %, {s.Range:0} m, {s.Exposure:P0} of him shows, expected {s.ExpectedDamage:0.0}, down {s.DownChance:P0}{(s.BreaksGlass ? ", breaks glass first" : "")}{(s.StoppedBy == Stopper.EnergyFence ? ", the energy fence stops it" : "")}");
         if (plan.Blast is { } b) Console.WriteLine($"   burst {b.Radius:0.0} m, scatter {b.Scatter:0.0} m: {string.Join(", ", b.Victims.Select(v => $"{Name(v.Soldier)} {v.Least}-{v.Most}, hurt {v.Chance:P0}, down {v.DownChance:P0}{(v.RoundsOld > 0 ? $", seen {v.RoundsOld} rounds ago" : "")}"))}{(b.Landings.Where(l => l.FallsShort).Sum(l => l.Chance) is > 0 and var fall ? $"; falls short {fall:P0}" : "")}");
         if (plan.Smoke is { } smoke) Smoke(smoke);
+        if (plan.Throw is { Leans: true }) Console.WriteLine("   he leans out for it");
         Witnesses(plan);
+        foreach (var words in AtTheDoor(plan)) Console.WriteLine($"   !! {words}");
     }
 
     public void Shots()
@@ -314,7 +324,7 @@ internal sealed partial class Screen
             {
                 var plan = _v.Plan(new FireOrder(c.Subject, mode.Name));
                 Console.WriteLine(plan is { Allowed: true, Shot: { } s }
-                    ? $"   {mode.Name}: {plan.Cost} AP ({plan.ApAfter} left), {string.Join("/", s.Rounds.Select(r => $"{r * 100:0}"))} %, expected {s.ExpectedDamage:0.0}, down {s.DownChance:P0}, shows {s.Exposure:P0}{(plan.Warning is { } w ? $" ({w})" : "")}  tells {string.Join(", ", plan.Witnesses.Select(x => $"{_t.LabelOf(x.Enemy)} {x.Before}->{x.After}"))}"
+                    ? $"   {mode.Name}: {plan.Cost} AP ({plan.ApAfter} left), {string.Join("/", s.Rounds.Select(r => $"{r * 100:0}"))} %, expected {s.ExpectedDamage:0.0}, down {s.DownChance:P0}, shows {s.Exposure:P0}{(s.LeansTo is not null ? ", leaning out" : "")}{(s.AtLeaning ? ", only his head and shoulder show" : "")}{(plan.Warning is { } w ? $" ({w})" : "")}  tells {string.Join(", ", plan.Witnesses.Select(x => $"{_t.LabelOf(x.Enemy)} {x.Before}->{x.After}"))}"
                     : $"   {mode.Name}: {plan.Refusal}");
             }
         }
