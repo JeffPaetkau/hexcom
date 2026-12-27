@@ -193,7 +193,7 @@ public partial class SlateTape : HudPart
         float At(float bearing) => x + Mathf.Wrap(bearing - ahead, -180, 180) / Across * W;
         float Dim(float at) => Mathf.Clamp((W / 2 - Mathf.Abs(at - x)) / 50, 0, 1);
 
-        this.Shade(new Rect2(-30, -6, W + 60, H + 10), 0.55f);
+        this.Shade(new Rect2(-40, -10, W + 80, H + 22), 0.72f);
         for (var d = 0; d < 360; d += 5)
         {
             var at = At(d);

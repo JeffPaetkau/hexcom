@@ -135,7 +135,8 @@ public partial class TurnStrip : HudPart
         var room = screen.X - 20 - from;
         // By name while there is room for the names; with more of them about, theirs by their marks.
         _brief = WidthOf(false) > room;
-        Home = new Rect2(from, 8, Mathf.Min(room, Mathf.Max(WidthOf(_brief) + 6, 240)), 60);
+        // On the slate the rule runs to the edge whoever is on it: the words under its end would lie on the compass otherwise.
+        Home = new Rect2(from, 8, Slate ? room : Mathf.Min(room, Mathf.Max(WidthOf(_brief) + 6, 240)), 60);
         Glass.Visible = false;
     }
 
@@ -269,6 +270,9 @@ public partial class LogPanel : HudPart
     private double _clock;
     private const float Stamp = 56f;
 
+    /// <summary>Where its lines lie while there are any, for the tags to keep off; nothing once they have gone.</summary>
+    internal Rect2 Reach { get; private set; }
+
     public bool Open { get; private set; }
 
     public LogPanel() => Slide = new Vector2(20, 0);
@@ -311,6 +315,7 @@ public partial class LogPanel : HudPart
     {
         var y = Home.Size.Y - (Open ? 14 : 2);
         var floor = Open ? 40f : 0f;
+        Reach = default;
         for (var i = _lines.Count - 1; i >= 0; i--)
         {
             var (line, at, clock) = _lines[i];
@@ -326,7 +331,15 @@ public partial class LogPanel : HudPart
                 y -= 20;
                 if (y < floor) goto done;
                 if (Open) this.Words(new Vector2(16 + Stamp, y), broken[k], Body, 15, colour);
-                else this.WordsOver(new Vector2(Home.Size.X - HudStyle.Width(broken[k], Body, 15), y), broken[k], Body, 15, colour.Fade(alpha));
+                else
+                {
+                    var line_ = new Rect2(Home.Size.X - HudStyle.Width(broken[k], Body, 15), y, HudStyle.Width(broken[k], Body, 15), 18);
+                    // Over pale concrete an edge round the letters is not enough.
+                    if (Slate) DrawRect(line_.GrowIndividual(5, 1, 5, 1), new Color(Dark, 0.6f * alpha));
+                    var on = new Rect2(Home.Position + line_.Position, line_.Size);
+                    Reach = Reach.HasArea() ? Reach.Merge(on) : on;
+                    this.WordsOver(line_.Position, broken[k], Body, 15, colour.Fade(alpha));
+                }
             }
         }
         done:

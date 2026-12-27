@@ -263,7 +263,7 @@ public partial class TagLayer : HudPart
         DrawRect(new Rect2(right ? side : side - 1.4f, plate.Position.Y, 1.4f, plate.Size.Y), colour.Fade(0.85f));
     }
 
-    private float Metres(Vector3 at) => (State.Squad.FirstOrDefault(s => s.Active) ?? State.Squad.FirstOrDefault()) is { } me ? SlateHand.Far(at, me.At) : 0;
+    private float Metres(Vector3 at) => (State.Squad.FirstOrDefault(s => s.Active) ?? State.Squad.FirstOrDefault()) is { } me ? SlateHand.Far(at, Head(me.Id, me.At)) : 0;
 
     /// <summary>On the slate: the way to the one aimed at, measured along the ground between them.</summary>
     private void PaintMeasure()
@@ -411,7 +411,7 @@ public partial class TagLayer : HudPart
     private (string First, string Second) Describe(EnemyTag e, bool brief)
     {
         // How far off he is, for a set that measures it.
-        var name = Slate && e.Knowledge != Knowledge.Shape ? $"{e.Name}  {Metres(e.At):0} m" : e.Name;
+        var name = Slate && e.Knowledge != Knowledge.Shape ? $"{e.Name}  {Metres(Head(e.Id, e.At)):0} m" : e.Name;
         switch (e.Knowledge)
         {
             case Knowledge.Shape: return ("", "Someone");
@@ -832,7 +832,7 @@ public partial class TagLayer : HudPart
     // ---- The edge, and what rises
 
     /// <summary>A little dark behind words on the ground: they read on concrete as on sand, and weigh less than a man's tag.</summary>
-    private void Under(Rect2 words, float alpha) => DrawRect(words.GrowIndividual(3, 1, 3, 1), new Color(Dark, 0.5f * alpha));
+    private void Under(Rect2 words, float alpha) => DrawRect(words.GrowIndividual(3, 1, 3, 1), new Color(Dark, (Slate ? 0.68f : 0.5f) * alpha));
 
     private void Pointer(Vector3 at, string words, Color colour, string id)
     {

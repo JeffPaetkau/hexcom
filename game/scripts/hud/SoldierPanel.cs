@@ -213,7 +213,7 @@ public partial class SoldierPanel : HudPart
         this.Words(new Vector2(x + 2, kit), $"/{s.HpMax}", Body, 16, Faint);
         if (s.Weapon is { } w) PaintLoad(w, 232, kit, right);
 
-        PaintNotice(s, 79, left, right, preview is { Banked: > 0 } && !over ? $"{preview.Banked} for reactions" : "");
+        PaintNotice(s, 79, left, right, preview is { Banked: > 0 } && !over ? $"then {preview.Banked} for reactions" : "");
     }
 
     private void PaintLoad(WeaponView w, float x, float y, float right)

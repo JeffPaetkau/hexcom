@@ -333,6 +333,7 @@ public partial class BattleHud : CanvasLayer
         foreach (var part in _parts)
             if (part is SoldierPanel or ActionBar or EndTurnButton or TargetPanel or ThrowPanel or ReactionPanel or SlateFoot or SlatePlot or SlateTape or TurnStrip or ClockPart or MissionLine or TipPart or RangeLegend or ExchangePart && part.Wanted && part.Home.Size.X > 0)
                 yield return part.Home.Grow(4);
+        if (HudStyle.Slate && _log.Wanted && _log.Reach.HasArea()) yield return _log.Reach.Grow(4);
     }
 
     internal void RaiseAction(string id) { if (State.Phase == HudPhase.Orders) ActionChosen?.Invoke(id); }
