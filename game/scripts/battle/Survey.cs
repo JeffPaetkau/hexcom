@@ -129,6 +129,12 @@ public sealed class Survey
     /// <summary>Where only points are lacking it is said how many. A way too far says so itself.</summary>
     private static OrderPlan Told(OrderPlan plan) => plan is { Allowed: false, Far: null, Short: > 0 } ? plan with { Refusal = Short(plan.Short) } : plan;
 
+    /// <summary>Which way out one can leave by from there, or null. The one place that is asked, for the area on the ground as for the words, so that they never differ.</summary>
+    public Rules.Sites.Place? WayOut(Rules.Sites.Point at, MissionState mission) => mission.Exits.FirstOrDefault(e => e.At.DistanceTo(at) <= e.Radius);
+
+    /// <summary>How far that is outside a way out, in metres; 0 inside.</summary>
+    public static double Outside(Rules.Sites.Place exit, Rules.Sites.Point at) => Math.Max(0, exit.At.DistanceTo(at) - exit.Radius);
+
     public static string Short(int points) => points == 1 ? "1 point short" : $"{points} points short";
 
     public HexReport Report(Hex hex, Stance stance)

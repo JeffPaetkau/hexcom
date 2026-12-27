@@ -322,6 +322,21 @@ public partial class Marks : Node3D
         patch.Show();
     }
 
+    /// <summary>
+    /// A way out, as the ground one can leave from: a wash with a firm edge wherever <paramref name="over"/> says so, on whatever slope it lies. The same
+    /// for as long as the raid lasts, so it is made once.
+    /// </summary>
+    public void ShowWayOut(string id, Vector3 centre, float radius, Func<float, float, bool> over)
+    {
+        if (_patches.TryGetValue(id, out var patch)) { patch.Show(); return; }
+        ShowSmoke(id, centre, radius, over, 1f);
+        patch = _patches[id];
+        patch.Set("hatched", 0f);
+        patch.Set(Param.Tint, Way);
+        patch.Set("heights", new Vector2(centre.Y - 5f, centre.Y + 5f));
+        Cover(patch, SmokeShape.Of(centre, radius, over).Area, centre.Y - 5f, centre.Y + 5f);
+    }
+
     public void HideSmoke(string id) { if (_patches.TryGetValue(id, out var patch)) patch.Fade(); }
 
     private static readonly Color SmokePale = new(0.86f, 0.90f, 0.94f);
