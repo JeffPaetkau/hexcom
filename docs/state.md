@@ -43,7 +43,11 @@ Easy and Hard with trainees: 115 and 22 of 160. The bot compares versions; it do
 - Yes: a real health bar on every guard in sight; one reaction shot between a man's turns, both sides; Morgan's light model on GitHub.
 - Left to us: a grenade at 45 AP instead of 30, on trial. Not decided: which camera is the default (free until then).
 - The sober screen took too much away: the briefing "all grey", "No icons in HUD?". Both come back, in a photographic manner.
-- Test windows disturb Jeff on every screen: draw with `tools/unseen.py`, on a desktop nobody sees.
+- Test windows disturb Jeff on every screen: draw with `tools/unseen.py`, on a desktop nobody sees, one run at a time, in the order they came.
+- "We also lost the sci-fi feel": the setting is about 2060 now, see [look.md](look.md) and its picture. Soldiers, station and HUD are being remade so.
+- The camera behind the soldier: "tight behind his head and locked so player can't directly control the camera. The player sees what the unit sees."
+- Wanted: quiet kills (knife, suppressed shot, gas through a door); nobody walks through anybody; enemies in the open not lost so easily; running must not be
+  easier than fighting; kills less theatrical. Easy is right for a training mission, too easy for the main story.
 
 **Open**
 - Overwatch suggesting to hold while the raid is a secret; the gate as the hard way in; about 19 rounds a raid.
