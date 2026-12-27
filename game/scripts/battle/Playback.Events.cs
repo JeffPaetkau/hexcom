@@ -320,11 +320,12 @@ public sealed partial class Playback
         var crossing = s.Kind switch { StepKind.Vault => Over(from, to), StepKind.Ladder => new Crossing(from, to, null), _ => null };
         var pace = metres / Math.Max(1, s.Ticks) * (float)TicksPerSecond;
         if (crossing is not null) _crossings++;
+        _afoot[s.Soldier] = (pace, Fastest(s.Soldier, actor.Crouched), s.At);
         Along(s.At, s.Ticks, share =>
         {
             actor.Feet = from.Lerp(to, share);
             if (crossing is not null) actor.Figure.Cross(crossing, share);
-            actor.Pace = pace * Rate;
+            actor.Pace = pace * ClockRate;
             actor.MovedOn = Engine.GetProcessFrames();
             // His ring is on the ground, and he is not.
             if (ours && _stage.Active == s.Soldier)
@@ -335,6 +336,8 @@ public sealed partial class Playback
         }, () =>
         {
             if (crossing is not null) _crossings--;
+            // His next step may have begun before this one is put away.
+            if (_afoot.TryGetValue(s.Soldier, out var last) && last.Since == s.At) _afoot.Remove(s.Soldier);
             if (ours) return;
             // Still held if his next step is on its way; otherwise the contacts decide whether he stays in the picture.
             if (s.ToView && _waiting.Count > 0 && _waiting[0] is Stepped next && next.Soldier == s.Soldier) return;

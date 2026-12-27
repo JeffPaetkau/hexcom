@@ -17,6 +17,11 @@ internal sealed class CameraWatch(Shoulder shoulder)
     private int _skipped, _late, _all;
     private float _lag;
     private string _lagAt = "";
+    private readonly List<(float Metres, float Seconds, bool Low)> _walks = new();
+    private Actor? _walker;
+    private Vector3 _feet;
+    private float _metres, _seconds;
+    private bool _low;
 
     public void Look(Camera3D lens, Actor him, double delta, Func<string> note)
     {
@@ -27,6 +32,14 @@ internal sealed class CameraWatch(Shoulder shoulder)
         if (behind > _lag) (_lag, _lagAt) = (behind, $"{him.Feet.X:0.0},{him.Feet.Z:0.0}, he is drawn at {him.Figure.Node.GlobalPosition.X:0.0},{him.Figure.Node.GlobalPosition.Z:0.0}; {note()}");
         if (behind > 0.6f) _late++;
         _all++;
+        var walks = Engine.GetProcessFrames() - him.MovedOn <= 1;
+        if (_walker is not null && (!walks || him != _walker)) { _walks.Add((_metres, _seconds, _low)); _walker = null; }
+        if (walks)
+        {
+            if (_walker is null) (_walker, _metres, _seconds, _low) = (him, 0, 0, him.Crouched);
+            else (_metres, _seconds) = (_metres + (him.Feet - _feet).Length(), _seconds + (float)delta);
+            _feet = him.Feet;
+        }
         var at = lens.GlobalPosition;
         var ahead = -lens.GlobalBasis.Z;
         var look = new Vector2(Mathf.Atan2(ahead.X, -ahead.Z), Mathf.Asin(-ahead.Y));
@@ -55,6 +68,13 @@ internal sealed class CameraWatch(Shoulder shoulder)
     public void Tell()
     {
         GD.Print($"camera watch: he is drawn more than 0.6 m from his place in {_late} of {_all} frames, {_lag:0.0} m at the most, at {_lagAt}");
+        foreach (var group in _walks.Where(w => w.Metres > 1).GroupBy(w => w.Low))
+        {
+            var far = group.MaxBy(w => w.Metres);
+            var slow = group.MaxBy(w => w.Seconds);
+            GD.Print($"camera watch, walks {(group.Key ? "crouched" : "standing")}: {group.Count()}, {group.Sum(w => w.Seconds):0} s together, {group.Sum(w => w.Metres) / group.Sum(w => w.Seconds):0.0} m/s; "
+                + $"the farthest {far.Metres:0.0} m in {far.Seconds:0.0} s, the longest {slow.Seconds:0.0} s for {slow.Metres:0.0} m, over 6 s: {group.Count(w => w.Seconds > 6)}");
+        }
         foreach (var group in _frames.GroupBy(f => f.Travels))
         {
             var all = group.ToList();

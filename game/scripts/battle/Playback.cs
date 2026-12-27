@@ -98,13 +98,34 @@ public sealed partial class Playback : Node
     public event Action<BattleEvent>? Played;
 
     /// <summary>Times real time that things go at now.</summary>
-    public float Rate => Mathf.Min(Speed * (Hurrying ? Hurry : Quiet ? Stroll : 1f), _crossings > 0 ? Hurrying ? 3.5f : 1.4f : float.MaxValue);
+    public float Rate => Mathf.Min(Speed * (Hurrying ? Hurry : 1f), _crossings > 0 ? Hurrying ? 3.5f : 1.4f : float.MaxValue);
 
     /// <summary>How many are on their way over something: it has to be seen that they go over it, however fast the rest is played.</summary>
     private int _crossings;
 
-    /// <summary>How much brisker things go while nobody of theirs is about.</summary>
-    private const float Stroll = 1.7f;
+    /// <summary>
+    /// Times real time that the clock goes at. Nobody is ever drawn going faster over the ground than people go, whatever the speed of play: while
+    /// somebody walks, the ticks simply take longer on the screen, for everything that happens meanwhile too.
+    /// </summary>
+    private float ClockRate
+    {
+        get
+        {
+            var rate = Rate;
+            foreach (var (pace, most, _) in _afoot.Values) rate = Mathf.Min(rate, most * (Hurrying ? InHaste : 1f) / Mathf.Max(pace, 0.1f));
+            return rate;
+        }
+    }
+
+    /// <summary>Who is on his way: metres a second as the rules have it, and the most he may be drawn at.</summary>
+    private readonly Dictionary<int, (float Pace, float Most, double Since)> _afoot = new();
+
+    /// <summary>With Space held a walk becomes a run of 6 m/s, and no more.</summary>
+    private const float InHaste = 6f / 3.2f;
+
+    /// <summary>The most metres a second somebody is drawn at: a brisk jog for ours, a stroll for a guard who suspects nothing.</summary>
+    private float Fastest(int soldier, bool crouched)
+        => crouched ? 1.8f : _stage.IsOurs(soldier) ? 3.2f : _knewUs.GetValueOrDefault(soldier, Rung.Unaware) == Rung.Unaware ? 1.6f : 3.5f;
 
     public override void _Process(double delta)
     {
@@ -135,7 +156,7 @@ public sealed partial class Playback : Node
         var holding = false;
         foreach (var act in _acts) holding |= act.Holds;
         // It stands still while the player thinks. Let it run on, and his next order is long overdue by the time it is given: the man is there at once.
-        if (!holding && _acts.Count > 0) _clock += left * TicksPerSecond;
+        if (!holding && _acts.Count > 0) _clock += left * TicksPerSecond * ClockRate / Rate;
 
         Begin();
         for (var i = _acts.Count - 1; i >= 0; i--)
