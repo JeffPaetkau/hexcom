@@ -1,7 +1,7 @@
 # Recordings wanted
 
-What is still made by formula, and the free recordings that could take its place. **Nothing here has been downloaded or listened to**: everything comes from reading pages
-(27 December 2026), so each choice still has to pass the ear. Which sounds are made and which are cut from recordings now: `game/assets/sound/SOURCES.md`.
+The free recordings found on 27 December 2026 for what was then made by formula. Set A was fetched the same day and set B after it (all but the radio static); what was used of them, and
+what is still made: `game/assets/sound/SOURCES.md`. Set C was not taken.
 
 ## The answer in short
 
@@ -11,7 +11,6 @@ What is still made by formula, and the free recordings that could take its place
 | **B. Freesound** | 26 | about 112 MB | **yes, free** | cleaner and newer: rifle handling, cloth, door, field wind, generator, walkie-talkie |
 | C. Thorsten-Voice, emotional | 1 | 399.3 MB | none | one man, angry and whispering, as raw material for the guards |
 
-Take A first. B needs somebody to open an account and fetch the files by hand. C only if the guards' voices from A do not work. A and B together: **about 334 MB**; with C about 734 MB.
 As with the rifles, the raw files stay outside the repository; only the short cuts go in.
 
 ### Where the files come from
