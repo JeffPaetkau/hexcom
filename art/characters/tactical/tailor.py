@@ -45,7 +45,7 @@ g = ob.vertex_groups.new(name="pin")
 for x in np.unique(np.round(d["pin"], 2)):
     if x > 0: g.add(np.flatnonzero(np.round(d["pin"], 2) == x).tolist(), float(x), "REPLACE")
 m = ob.modifiers.new("cloth", "CLOTH"); s = m.settings; s.quality = 8; s.mass = .25; s.air_damping = 1.5; s.bending_model = "ANGULAR"
-s.tension_stiffness = s.compression_stiffness = 60; s.shear_stiffness = 25; s.bending_stiffness = 1.6 if name != "tee" else .35; s.tension_damping = s.compression_damping = 12; s.shear_damping = 8; s.bending_damping = .6
+s.tension_stiffness = s.compression_stiffness = 60; s.shear_stiffness = 25; s.bending_stiffness = .8 if name != "tee" else .30; s.tension_damping = s.compression_damping = 12; s.shear_damping = 8; s.bending_damping = .6
 s.vertex_group_mass = "pin"; s.pin_stiffness = 6; s.rest_shape_key = k
 z = m.collision_settings; z.use_collision = True; z.distance_min = .003; z.collision_quality = 3; z.use_self_collision = True; z.self_distance_min = .003; z.self_friction = 6
 m.point_cache.frame_start, m.point_cache.frame_end = sc.frame_start, sc.frame_end; t0 = time.time()

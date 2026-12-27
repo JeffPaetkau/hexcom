@@ -7,8 +7,8 @@ namespace Hexcom.Game.Soldiers;
 internal sealed class SoldierBody
 {
     private const string Folder = "res://assets/soldiers/";
-    private static readonly Dictionary<string, Material> Materials = new();
-    private static readonly Dictionary<string, Mesh> Meshes = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Material> Materials = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Mesh> Meshes = new();
 
     private readonly Hands? _hands;
     private readonly Skeleton3D _skeleton;
@@ -26,7 +26,7 @@ internal sealed class SoldierBody
         _morgan = Morgan.Plays(look) ? new Morgan() : null;
         _skeleton = _morgan?.Skeleton ?? Rig.Build();
         owner.AddChild(_skeleton);
-        Mesh? man = _morgan != null ? null : Load("man_" + look.Outfit), gun = _morgan != null ? null : Load("gun_" + weapon.Asset);
+        Mesh? man = _morgan != null ? null : Fitting.Man(look.Outfit, Folder + "man_" + look.Outfit + ".res"), gun = _morgan != null ? null : Load("gun_" + weapon.Asset);
         if (_morgan != null)
         {
             _figure = _morgan.Worn;
@@ -35,7 +35,7 @@ internal sealed class SoldierBody
         }
         else
         {
-            _figure = new MeshInstance3D { Name = "Figure", Mesh = man == null ? Placeholder.Body(look) : Hands.Hang(man), Skin = Rig.BuildSkin() };
+            _figure = new MeshInstance3D { Name = "Figure", Mesh = man ?? Placeholder.Body(look), Skin = Rig.BuildSkin() };
             _hands = new Hands(weapon);
             Hands.Grow(_skeleton, _figure.Skin);
             _skeleton.AddChild(_figure);
@@ -55,8 +55,8 @@ internal sealed class SoldierBody
         // No two suits come off the bolt alike, or have been washed and crawled in as often.
         _figure.SetInstanceShaderParameter("cut", new Vector2(look.Chance(2), look.Chance(3)));
         _figure.SetInstanceShaderParameter("dusty", 0.25f + 0.75f * look.Chance(4));
-        _figure.SetInstanceShaderParameter("washed", Vector3.One.Lerp(new Vector3(1.22f, 1.19f, 1.16f), look.Chance(5)) * (0.94f + 0.08f * look.Chance(6)));
-        if (look.Role == SoldierRole.Trooper) _figure.SetInstanceShaderParameter("skin", look.Outfit switch { "off2" => new Vector3(0.17f, 0.125f, 0.11f), "off3" => new Vector3(0.74f, 0.57f, 0.48f), _ => new Vector3(0.82f, 0.77f, 0.68f) });
+        _figure.SetInstanceShaderParameter("washed", Vector3.One.Lerp(new Vector3(1.12f, 1.10f, 1.08f), look.Chance(5)) * (0.94f + 0.08f * look.Chance(6)));
+        if (look.Role == SoldierRole.Trooper) _figure.SetInstanceShaderParameter("skin", look.Outfit switch { "off2" => new Vector3(0.28f, 0.19f, 0.18f), "off3" => new Vector3(0.54f, 0.40f, 0.35f), _ => new Vector3(0.62f, 0.51f, 0.46f) });
         _gun.SetInstanceShaderParameter("dusty", 0.15f + 0.5f * look.Chance(4));
         _gun.SetInstanceShaderParameter("stout", 0.004f);
     }
@@ -223,7 +223,7 @@ internal sealed class SoldierBody
 /// <summary>Boxes on the skeleton, for when a mesh is missing.</summary>
 internal static class Placeholder
 {
-    private static readonly Dictionary<string, Mesh> Made = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Mesh> Made = new();
 
     public static Mesh Body(SoldierLook look)
     {

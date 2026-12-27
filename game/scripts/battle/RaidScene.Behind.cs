@@ -29,6 +29,7 @@ public partial class RaidScene
             if (offer is not null) _shoulder.Watch = _cast.Of(offer.Subject) is { Showing: not Showing.Hidden } subject ? subject.Feet : null;
             else if (_intent.Open) _shoulder.Watch = _intent is { Mode: Mode.Aim, Target: { } target } ? _cast.Of(target)?.Feet : null;
         }
+        _shoulder.Stage = _hud.Stage;
         _cast.Eyes = _shoulder.On && _started ? _shoulder.Whom : null;
         if (_asked.CameraWatch && _started && _shoulder.Whom is { } him && _cast.Of(him) is { } actor)
             (_cameraWatch ??= new CameraWatch(_shoulder)).Look(_camera.Lens, actor, delta, Note);

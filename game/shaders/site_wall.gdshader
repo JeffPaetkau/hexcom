@@ -13,9 +13,13 @@ uniform vec3 section_colour : source_color = vec3(0.30, 0.29, 0.28);
 varying float pressed;
 
 void vertex() {
+	// What hangs higher than the cut goes with the wall it hung on (Kit.Hung).
+	float hung = UV2.x > 900.0 ? floor(UV2.x / 1000.0) : 0.0;
+	UV2.x -= hung * 1000.0;
+	bool gone = hung > 0.0 && (hung - 1.0) * 0.1 >= cut_at - 0.01;
 	float over = max(0.0, UV2.x - cut_at);
 	pressed = over > 0.0 ? 1.0 : 0.0;
-	VERTEX.y -= over;
+	VERTEX = gone ? vec3(0.0) : VERTEX - vec3(0.0, over, 0.0);
 	UV.y += over * (1.0 - abs(NORMAL.y));
 	kit = CUSTOM0;
 	world_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;

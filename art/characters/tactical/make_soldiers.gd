@@ -49,7 +49,8 @@ func make(path: String, to: String) -> void:
 	print("[make] ", to, " ", head.triangles, " triangles, levels ", levels, " ", error_string(err))
 
 
-# A man is put together of parts (wear.py), each thinned to its own share near by and again for ten metres off; from there on he is thinned as one.
+# A man is put together of parts (wear.py), each thinned by itself to its own share near by, at ten metres and beyond. Thinned as one he loses whole pieces:
+# the engine throws out what hangs on nothing, and his head and helmet do.
 func dress(path: String, to: String) -> void:
 	var file := FileAccess.open(path, FileAccess.READ)
 	var head: Dictionary = JSON.parse_string(file.get_buffer(file.get_32()).get_string_from_utf8())
@@ -57,18 +58,16 @@ func dress(path: String, to: String) -> void:
 	var sides := [[], []]
 	for b in head.blocks: sides[int(b.surface)].append(block(file, b))
 	for s in sides.size():
-		var all := []; var near := PackedInt32Array(); var far := PackedInt32Array(); var n := 0
+		var all := []; var near := PackedInt32Array(); var far := PackedInt32Array(); var least := PackedInt32Array(); var n := 0
 		for p in sides[s]:
 			for i in p.near: near.append(i + n)
 			for i in p.far: far.append(i + n)
+			for i in p.least: least.append(i + n)
 			n += p.a[Mesh.ARRAY_VERTEX].size()
 			if all.is_empty(): all = p.a.duplicate()
 			else:
 				for c in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]: all[c] = all[c] + p.a[c]
-		var whole := picked(all, [near, far])
-		var small := picked(whole[0], [whole[1][1]])
-		var least := nearest(levels(small[0], small[1][0]), small[1][0].size() / 3 * 0.36); var back := PackedInt32Array()
-		for i in least: back.append(small[2][i])
+		var whole := picked(all, [near, far, least]); var back: PackedInt32Array = whole[1][2]
 		var arrays: Array = whole[0]; arrays[Mesh.ARRAY_INDEX] = whole[1][0]
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {SIZES[0]: whole[1][1], SIZES[1]: back})
 		mesh.surface_set_name(s, ["worn", "kit"][s]); told.append([whole[1][0].size() / 3, whole[1][1].size() / 3, back.size() / 3])
@@ -87,7 +86,11 @@ func block(file: FileAccess, b: Dictionary) -> Dictionary:
 	a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = no; a[Mesh.ARRAY_TANGENT] = ta; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_TEX_UV2] = bolt
 	a[Mesh.ARRAY_BONES] = file.get_buffer(n * 16).to_int32_array(); a[Mesh.ARRAY_WEIGHTS] = file.get_buffer(n * 16).to_float32_array()
 	var all := file.get_buffer(int(b.triangles) * 12).to_int32_array(); var steps := levels(a, all); steps.push_front(all)
-	return {"a": a, "near": nearest(steps, b.near), "far": nearest(steps, b.far)}
+	var slack := 0.012 if b.surface == 1 else 0.15                              # clothes may lose a strap's end, a head nothing
+	var near := nearest(steps, b.near, a, slack); var far := nearest(steps, b.far, a, slack)
+	var small := picked(a, [far]); var fewer := levels(small[0], small[1][0]); fewer.push_front(small[1][0]); var least := PackedInt32Array()
+	for i in nearest(fewer, far.size() / 3 * 0.36, small[0], slack): least.append(small[2][i])
+	return {"a": a, "near": near, "far": far, "least": least}
 
 func levels(a: Array, index: PackedInt32Array) -> Array:
 	var whole := a.duplicate(); whole[Mesh.ARRAY_INDEX] = index
@@ -95,11 +98,19 @@ func levels(a: Array, index: PackedInt32Array) -> Array:
 	for i in im.get_surface_lod_count(0): out.append(im.get_surface_lod_indices(0, i))
 	return out if out.size() > 0 else [index]
 
-func nearest(steps: Array, want: float) -> PackedInt32Array:
-	var best: PackedInt32Array = steps[0]
+# The level nearest to so many triangles, of those that are still as large as the whole: steps[0] is the whole.
+func nearest(steps: Array, want: float, a: Array, slack: float) -> PackedInt32Array:
+	var best: PackedInt32Array = steps[0]; var full := box(a, best)
 	for l in steps:
+		var b := box(a, l)
+		if (b.position - full.position).abs()[(b.position - full.position).abs().max_axis_index()] > slack or (b.end - full.end).abs()[(b.end - full.end).abs().max_axis_index()] > slack: continue
 		if absf(log(l.size() / 3.0 / want)) < absf(log(best.size() / 3.0 / want)): best = l
 	return best
+
+func box(a: Array, l: PackedInt32Array) -> AABB:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var b := AABB(v[l[0]], Vector3.ZERO)
+	for i in l: b = b.expand(v[i])
+	return b
 
 # Only the points that some list of triangles uses, those lists renumbered, and which each point was.
 func picked(a: Array, lists: Array) -> Array:

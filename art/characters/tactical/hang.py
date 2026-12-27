@@ -54,9 +54,16 @@ for name in sys.argv[1:] or ("jacket", "shirt", "tee"):
     for _ in range(90): flat = flat + .6 * (A @ flat - flat)
     dip = ((flat - v) * N).sum(1)
     # the edges: a hem turned in, so that nobody looks through the cloth as through paper
-    key = np.sort(e, 1); _, inv, cnt = np.unique(key, axis=0, return_inverse=True, return_counts=True); rim = e[cnt[inv.reshape(-1)] == 1]; b = np.unique(rim); on = np.zeros(n, bool); on[b] = True; inn = np.zeros((n, 3)); num = np.zeros(n)
-    for i, j in ((0, 1), (1, 0)): k = on[e[:, i]] & ~on[e[:, j]]; np.add.at(inn, e[k, i], v[e[k, j]] - v[e[k, i]]); np.add.at(num, e[k, i], 1)
-    inn = inn[b] / np.maximum(np.linalg.norm(inn[b], axis=1, keepdims=True), 1e-9); to = np.full(n, -1); to[b] = np.arange(len(b)); r1, r2 = v[b] - N[b] * .0030 + inn * .002, v[b] - N[b] * .0050 + inn * .016; f = []
+    key = np.sort(e, 1); _, inv, cnt = np.unique(key, axis=0, return_inverse=True, return_counts=True); rim = e[cnt[inv.reshape(-1)] == 1]; b = np.unique(rim); on = np.zeros(n, bool); on[b] = True; inn = np.zeros((n, 3))
+    E = coo_matrix((np.ones(len(rim) * 2), (np.r_[rim[:, 0], rim[:, 1]], np.r_[rim[:, 1], rim[:, 0]])), (n, n)).tocsr(); L = diags(1 / np.maximum(np.asarray(E.sum(1)).ravel(), 1)) @ E; was = v.copy()
+    for _ in range(40): v[b] += .5 * (L @ v - v)[b]                             # the scissors' steps out of the edge, and the cloth behind it follows
+    move = v - was
+    for _ in range(12): m = A @ move; m[b] = move[b]; move = m
+    v = was + move; N = normals(v, t); inn = np.zeros((n, 3))
+    for i, j in ((0, 1), (1, 0)): k = on[e[:, i]] & ~on[e[:, j]]; np.add.at(inn, e[k, i], v[e[k, j]] - v[e[k, i]])
+    M = np.zeros((n, 3)); M[b] = N[b]
+    for _ in range(25): inn, M = .5 * inn + .5 * (L @ inn), .5 * M + .5 * (L @ M)  # turned in evenly, not each point its own way
+    M = M[b] / np.maximum(np.linalg.norm(M[b], axis=1, keepdims=True), 1e-9); inn = inn[b] - M * (inn[b] * M).sum(1, keepdims=True); inn = inn / np.maximum(np.linalg.norm(inn, axis=1, keepdims=True), 1e-9); to = np.full(n, -1); to[b] = np.arange(len(b)); r1, r2 = v[b] - M * .0030 + inn * .002, v[b] - M * .0055 + inn * .014; f = []
     for i, j in rim: x, y = to[i], to[j]; p, q = n + x, n + y; p2, q2 = p + len(b), q + len(b); f += [[j, i, p], [j, p, q], [q, p, p2], [q, p2, q2]]
     if name == "jacket": v, t, w, d_at, dip, V_, T_, W_, at_, dip_ = v, t, w, d["v"], dip, *collar(v, N, w, d["v"], rim, to, b)
     V = np.concatenate([v, r1, r2]); T = np.concatenate([t, f]); W = np.concatenate([w, w[b], w[b]]); at = np.concatenate([d["v"], d["v"][b], d["v"][b]]); inner = np.r_[np.zeros(n), np.full(2 * len(b), 1.)]; dip = np.r_[dip, np.full(2 * len(b), .004)]

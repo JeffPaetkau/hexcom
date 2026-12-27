@@ -63,13 +63,25 @@ public partial class Effects : Node3D
     private static readonly Color Theirs = new(1.0f, 0.78f, 0.66f);
     private static readonly Color Flame = new(1.0f, 0.66f, 0.30f);
 
-    public override void _Ready()
+    private static readonly Lazy<Texture2D> Grain = new(() =>
     {
         var grain = new FastNoiseLite { NoiseType = FastNoiseLite.NoiseTypeEnum.Simplex, Frequency = 0.022f, FractalOctaves = 4, Seed = 11 };
         var picture = grain.GetSeamlessImage(256, 256);
         picture.GenerateMipmaps();
-        _noise = ImageTexture.CreateFromImage(picture);
+        return ImageTexture.CreateFromImage(picture);
+    });
 
+    /// <summary>What has to be worked out before the first of anything can be drawn, on whatever thread has the time: half a second of noise.</summary>
+    public static void Draw()
+    {
+        _ = Grain.Value;
+        SmokeCloud.Billows();
+        Stains.Prepare();
+    }
+
+    public override void _Ready()
+    {
+        _noise = Grain.Value;
         _bursts = new Pool<Burst>(this, 90, () => new Burst(_noise));
         _flashes = new Pool<Flash>(this, 24, () => new Flash());
         _glows = new Pool<Glow>(this, 8, () => new Glow());
@@ -77,27 +89,24 @@ public partial class Effects : Node3D
         _flares = new Pool<Flare>(this, 10, () => new Flare(_noise));
         _cases = new Pool<Case>(this, 40, () => new Case());
         AddChild(_stains = new Stains());
-        WarmUp();
-        _shell.GetRid();      // which makes its shader
+
+        // One of everything far below the ground, one a frame, so the first shot of a battle does not wait for a shader or a picture.
+        var away = new Vector3(0f, -400f, 0f);
+        foreach (var stuff in Enum.GetValues<Stuff>()) _first.Enqueue(() => _bursts.Take().Begin(new Spray(stuff, 8), away, Vector3.Up, -1000f, 1f, null, Vector3.Zero));
+        _first.Enqueue(() => _flashes.Take().Begin(1, away, Vector3.Up, 1f, 1f, 0.1f, Flame, 1f));
+        _first.Enqueue(() => _streaks.Take().Begin(2, away, away + Vector3.Right, 100f, 1f, 0.02f, 1f, 0.1f, Flame));
+        _first.Enqueue(() => _flares.Take().Begin(away, Vector3.Back, 1f, Flame));
+        _first.Enqueue(Draw);
+        _first.Enqueue(() => _shell.GetRid());      // which makes its shader
     }
 
-    /// <summary>Draw one of everything far below the ground, so the first shot of a battle does not wait for a shader or a picture.</summary>
-    private void WarmUp()
-    {
-        var away = new Vector3(0f, -400f, 0f);
-        foreach (var stuff in Enum.GetValues<Stuff>()) _bursts.Take().Begin(new Spray(stuff, 8), away, Vector3.Up, -1000f, 1f, null, Vector3.Zero);
-        _flashes.Take().Begin(1, away, Vector3.Up, 1f, 1f, 0.1f, Flame, 1f);
-        _streaks.Take().Begin(2, away, away + Vector3.Right, 100f, 1f, 0.02f, 1f, 0.1f, Flame);
-        _flares.Take().Begin(away, Vector3.Back, 1f, Flame);
-        _stains.Prepare();
-        SmokeCloud.Billows();
-        Projector.Load("fx_smoke");
-    }
+    private readonly Queue<Action> _first = new();
 
 
     public override void _Process(double delta)
     {
         using var part = Stalls.Of("fx");
+        if (_first.TryDequeue(out var first)) first();
         var real = (float)delta;
         _pause = Math.Max(0f, _pause - real);
         var step = real * Speed * (_pause > 0f ? 0.25f : 1f);

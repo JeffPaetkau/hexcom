@@ -15,12 +15,24 @@ internal static class SiteGround
 {
     private const int Quads = 64;
 
-    public static void Build(Node3D into, Site site, Paints paints)
+    /// <summary>
+    /// Where every stone, tuft and bush lies: two seconds of sums and nothing of the engine's, so any thread may do it, early. What it gives back is
+    /// for the one thread that puts the outpost together; the engine does not bear two of them handling the same material for the first time.
+    /// </summary>
+    public static Action<Node3D, Paints> Strew(Site site)
+    {
+        var litter = Task.Run(() => Litter.Scatter(site));
+        var stones = Scatter(site);
+        return stones + litter.Result;
+    }
+
+    public static void Build(Node3D into, Site site, Paints paints, Action<Node3D, Paints> strewn)
     {
         var material = paints.Ground;
         material.SetShaderParameter("colour_map", GD.Load<Texture2D>("res://assets/site/ground_colour.jpg"));
         material.SetShaderParameter("mask_map", GD.Load<Texture2D>("res://assets/site/ground_masks.png"));
         material.SetShaderParameter("reach", (float)OutpostGround.Baked);
+
 
         var reach = (float)OutpostGround.Baked;
         const float cell = (float)OutpostGround.Cell;
@@ -33,8 +45,7 @@ internal static class SiteGround
         Ring(into, site, material, reach, 576, 6, (int)(reach / 6));
         Ring(into, site, material, 576, 2880, 48, 24);
 
-        Scatter(into, site, paints);
-        Litter.Scatter(into, site, paints);
+        strewn(into, paints);
     }
 
     private static void Ring(Node3D into, Site site, Material material, float inner, float outer, float cell, int quads)
@@ -124,7 +135,7 @@ internal static class SiteGround
     }
 
     /// <summary>Loose stones, dry grass and a few low bushes. The grass stands where the painted ground says it does.</summary>
-    private static void Scatter(Node3D into, Site site, Paints paints)
+    private static Action<Node3D, Paints> Scatter(Site site)
     {
         var rng = new Random(5);
         var noise = new Hexcom.Rules.Noise(77);
@@ -153,12 +164,6 @@ internal static class SiteGround
                 var s = 0.05f + 0.27f * (float)Math.Pow(rng.NextDouble(), 3.2);
                 stones[i % 4].Add(new Transform3D(new Basis(Vector3.Up, (float)rng.NextDouble() * Mathf.Tau).Scaled(new Vector3(s * 1.3f, s * (0.6f + 0.4f * (float)rng.NextDouble()), s)), Ground(site, p, -0.22f * s)));
             }
-        for (var k = 0; k < stones.Length; k++) 
-        {
-            var kit = new Kit { Floor = -1 };
-            kit.Scan("rock-" + "abcd"[k], new Vector3(0, -0.55f, 0), new Vector3(2, 1.5f, 2), 0, new Color(0.57f, 0.565f, 0.55f));
-            into.AddChild(Many($"stones_{k}", kit.Build(paints.Outside, paints.Decals), stones[k], null, 90));
-        }
 
         // In squares, so that what the camera does not see is not drawn.
         const int square = 32;
@@ -179,8 +184,6 @@ internal static class SiteGround
             var hay = new Color(0.50f, 0.455f, 0.365f).Lerp(new Color(0.39f, 0.345f, 0.275f), t);
             bed.Shade.Add(hay.Lerp(new Color(0.40f, 0.41f, 0.28f), (float)Math.Clamp(noise.Fbm(p.X / 17, p.Z / 17, 2) * 1.4 + 0.15 + (within ? 0.2 : 0), 0, 0.75)));
         }
-        var tuft = Tuft(paints.Scrub);
-        foreach (var ((x, z), bed) in beds) into.AddChild(Many($"scrub_{x}_{z}", tuft, bed.At, bed.Shade, 70));
 
         // Bushes, knee high: a man behind one is not hidden, and must not look as if he were.
         var bushes = new List<Transform3D>();
@@ -195,20 +198,25 @@ internal static class SiteGround
             bushes.Add(new Transform3D(new Basis(Vector3.Up, (float)rng.NextDouble() * Mathf.Tau).Scaled(new Vector3(s, s * (0.55f + 0.3f * (float)rng.NextDouble()), s)), Ground(site, p, -0.03f)));
             leaves.Add(new Color(0.37f, 0.38f, 0.28f).Lerp(new Color(0.49f, 0.45f, 0.35f), (float)rng.NextDouble()));
         }
-        into.AddChild(Many("scrub_bushes", Bush(paints.Scrub), bushes, leaves, 110));
+        return (into, paints) =>
+        {
+            for (var k = 0; k < stones.Length; k++)
+            {
+                var kit = new Kit { Floor = -1 };
+                kit.Scan("rock-" + "abcd"[k], new Vector3(0, -0.55f, 0), new Vector3(2, 1.5f, 2), 0, new Color(0.57f, 0.565f, 0.55f));
+                into.AddChild(Many($"stones_{k}", kit.Build(paints.Outside, paints.Decals), stones[k], null, 90));
+            }
+            var tuft = Tuft(paints.Scrub);
+            foreach (var ((x, z), bed) in beds) into.AddChild(Many($"scrub_{x}_{z}", tuft, bed.At, bed.Shade, 70));
+            into.AddChild(Many("scrub_bushes", Bush(paints.Scrub), bushes, leaves, 110));
+        };
     }
 
     private static Vector3 Ground(Site site, Point p, float lift) => new((float)p.X, (float)site.Ground.Height(p.X, p.Z) + lift, (float)p.Z);
 
     private static MultiMeshInstance3D Many(string name, Mesh mesh, List<Transform3D> at, List<Color>? colours, float seen)
     {
-        var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = colours is not null, Mesh = mesh, InstanceCount = at.Count };
-        for (var i = 0; i < at.Count; i++)
-        {
-            many.SetInstanceTransform(i, at[i]);
-            if (colours is not null) many.SetInstanceColor(i, colours[i]);
-        }
-        return new MultiMeshInstance3D { Name = name, Multimesh = many, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        return new MultiMeshInstance3D { Name = name, Multimesh = Litter.Copies(mesh, at, colours), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     }
 
     /// <summary>A tuft of dead grass: a dozen blades flopping out of one root, dark at the bottom where they shade each other.</summary>
