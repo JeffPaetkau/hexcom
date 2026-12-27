@@ -144,6 +144,15 @@ internal static class SiteGround
             var basis = new Basis(Vector3.Up, (float)rng.NextDouble() * Mathf.Tau).Scaled(new Vector3(s * 1.3f, s * (0.6f + 0.4f * (float)rng.NextDouble()), s));
             stones[i % 4].Add(new Transform3D(basis, Ground(site, p, -0.12f * s)));
         }
+        // What has come off a boulder in a thousand winters lies at the foot of it, thickest close in.
+        foreach (var rock in site.Props.Where(p => p.Look == "rock"))
+            for (var i = 0; i < 46; i++)
+            {
+                double a = rng.NextDouble() * Math.Tau, off = 1.0 + 0.55 * rng.NextDouble() * rng.NextDouble();
+                var p = Plan.ToWorld(rock.Centre, rock.TurnDegrees, Math.Cos(a) * rock.Width / 2 * off, Math.Sin(a) * rock.Depth / 2 * off);
+                var s = 0.05f + 0.27f * (float)Math.Pow(rng.NextDouble(), 3.2);
+                stones[i % 4].Add(new Transform3D(new Basis(Vector3.Up, (float)rng.NextDouble() * Mathf.Tau).Scaled(new Vector3(s * 1.3f, s * (0.6f + 0.4f * (float)rng.NextDouble()), s)), Ground(site, p, -0.22f * s)));
+            }
         for (var k = 0; k < stones.Length; k++) 
         {
             var kit = new Kit { Floor = -1 };

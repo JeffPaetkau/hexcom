@@ -276,14 +276,14 @@ internal sealed class GroundPaint
             var path = Smooth(way);
             // Where so much has gone the same way the stones are pressed under and what is left on top is flour.
             Stroke(_lane, path, 1.5 + 0.17 * times, (u, _) => (0.62 + 0.05 * times) * S(1, 0.35, Math.Abs(u)));
-            for (var t = 0; t < (times + 1) / 2; t++)
+            for (var t = 0; t < (times + 2) / 3; t++)
             {
                 double off = t == 0 ? 0 : (_rng.NextDouble() - 0.5) * 2.6, seed = _rng.NextDouble() * 60, strength = 0.35 + 0.65 * Math.Pow(_rng.NextDouble(), 1.3), gauge = _rng.NextDouble() < 0.4 ? 1.02 : 0.80, wide = gauge > 1 ? 0.21 : 0.14;
                 foreach (var side in new[] { -gauge, gauge })
                 {
                     var rut = Beside(path, off + side, 1.1, seed);
-                    // Lugs a hand apart, seen only here and there, and a slack in the line where he was off the ground.
-                    Stroke(_press, rut, wide, (u, m) => strength * S(1, 0.72, Math.Abs(u)) * (0.72 + 0.28 * Math.Sign(Math.Sin((m + Math.Abs(u) * wide * 0.8) * 31))) * (0.55 + 0.45 * S(-0.35, 0.25, A.Fbm(m / 3.3 + seed, side, 2))));
+                    // A slack in the line where the wheel was off the ground, or the ground was hard. The lugs are finer than a point of this picture, and would come out as beads.
+                    Stroke(_press, rut, wide, (u, m) => strength * S(1, 0.72, Math.Abs(u)) * S(-0.34, 0.30, A.Fbm(m / 5.5 + seed, side, 2)));
                     Stroke(_lip, rut, wide * 2.1, (u, m) => strength * S(0.42, 0.56, Math.Abs(u)) * S(1, 0.62, Math.Abs(u)) * (0.5 + 0.5 * A.Sample(m / 1.4 + seed, side)));
                 }
             }
@@ -495,23 +495,29 @@ internal sealed class GroundPaint
         return grown * (1 - S(0.15, 0.7, worn));
     }
 
-    /// <summary>Standing water in low places, one at the middle and nought at the edge, below that how damp it is round about.</summary>
-    private static readonly (double X, double Z, double R, double Long, double Turn)[] Puddles =
+    /// <summary>
+    /// Low places that hold water after rain, no two at the same stage: how full it still is (well below nought it has dried to a crust), how far the ground round
+    /// it has been churned to mud, and how thick the water is with silt.
+    /// </summary>
+    private static readonly (double X, double Z, double R, double Long, double Turn, double Full, double Churned, double Thick)[] Puddles =
     {
-        (3.5, 22.2, 0.9, 1.9, 1.5), (6.1, 19.6, 0.55, 1.6, 1.9), (6.0, 32.4, 0.8, 2.2, 1.1), (10.4, 34.6, 0.6, 2.6, 0.6), (21.6, 38.2, 0.7, 2.4, 0.15), (-12.8, 6.2, 0.9, 1.5, 0.7), (-15.8, -7.6, 0.6, 1.9, 1.5),
-        (25.4, -9.0, 0.7, 2.2, 1.5), (13.6, 5.4, 0.6, 1.5, 2.4), (-1.0, 10.6, 0.5, 1.2, 0.4), (17.2, -24.4, 0.8, 1.5, 0.3), (-26.8, -9.8, 0.6, 1.8, 1.5), (23.6, 12.8, 0.7, 1.3, 1.4), (-19.4, 16.0, 0.8, 1.7, 0.4), (31.0, 41.2, 0.7, 2.2, 0.0),
+        (3.5, 22.2, 0.9, 1.9, 1.5, 0.05, 0.2, 0.2), (6.1, 19.6, 0.55, 1.6, 1.9, -0.05, 0.3, 0.1), (6.0, 32.4, 0.8, 2.2, 1.1, 0.0, 1.0, 0.8), (10.4, 34.6, 0.6, 2.6, 0.6, -0.55, 0.9, 1), (21.6, 38.2, 0.7, 2.4, 0.15, 0.10, 0.5, 0.5),
+        (-12.8, 6.2, 0.9, 1.5, 0.7, 0.0, 0.45, 0.1), (-15.8, -7.6, 0.6, 1.9, 1.5, -0.12, 0.8, 0.9), (25.4, -9.0, 0.7, 2.2, 1.5, 0.05, 1.0, 1.0), (13.6, 5.4, 0.6, 1.5, 2.4, -0.60, 0.7, 1), (-1.0, 10.6, 0.5, 1.2, 0.4, -0.10, 0.15, 0.3),
+        (17.2, -24.4, 0.8, 1.5, 0.3, -0.05, 0.4, 0.6), (-26.8, -9.8, 0.6, 1.8, 1.5, -0.5, 0.35, 1), (23.6, 12.8, 0.7, 1.3, 1.4, 0.0, 0.1, 0.0), (-19.4, 16.0, 1.0, 2.0, 0.4, 0.08, 0.7, 0.5), (31.0, 41.2, 0.7, 2.2, 0.0, -0.1, 0.6, 0.8),
     };
 
-    private static double Water(double x, double z)
+    /// <summary>One in the middle of such a place, about three tenths at the water's edge, below nought where it is dry.</summary>
+    private static double Water(double x, double z, out double full, out double churned, out double thick)
     {
-        // Far from any puddle it is dry, and that is less than nought: at nought the ground is wet already.
         double best = -1;
+        (full, churned, thick) = (0, 0, 0);
         foreach (var q in Puddles)
         {
             double dx = x - q.X, dz = z - q.Z;
             if (dx * dx + dz * dz > 64) continue;
             double c = Math.Cos(q.Turn), s = Math.Sin(q.Turn), u = (dx * c + dz * s) / q.Long, v = (dz * c - dx * s) / q.R;
-            best = Math.Max(best, 1 - Math.Sqrt(u * u + v * v) * 0.62 + 0.5 * C.Fbm(x / 1.1, z / 1.1, 3));
+            var here = 1 - Math.Sqrt(u * u + v * v) * 0.62 + 0.5 * C.Fbm(x / 1.1, z / 1.1, 3) + 0.25 * A.Fbm(x / 2.7 + q.X, z / 2.7, 2);
+            if (here > best) (best, full, churned, thick) = (here, q.Full, q.Churned, q.Thick);
         }
         return best;
     }
@@ -593,7 +599,7 @@ internal sealed class GroundPaint
                 var stand = Math.Clamp((chips.R + chips.G + chips.B) / 3 - 1, -0.6, 0.6);
                 float There(float[] map) => map[Math.Clamp((int)((bz + Reach) / Step), 0, N - 1) * N + Math.Clamp((int)((bx + Reach) / Step), 0, N - 1)];
                 double Over(double by, double soft = 0.05) => S(-soft, soft, by);
-                double water = Water(x, z), mire = 0;
+                double water = Water(x, z, out var full, out var churned, out var thick), mire = 0;
                 var reach = Math.Max(-shelf - 0.3 + 1.5 * A.Fbm(bx / 4.6, bz / 4.6, 4), 0.5 - road + 1.0 * A.Fbm(bx / 3.1 + 7, bz / 3.1, 4));
                 // Beyond where it was tipped the load thins out to single stones.
                 var spread = Math.Max(Over(reach + 0.8 * stand, 0.18), 0.55 * Over(reach + 1.3 + 2.2 * stand, 0.3));
@@ -608,13 +614,13 @@ internal sealed class GroundPaint
                     loose = loose.To(new Rgb(0.450, 0.420, 0.375).By(chips, 0.7) * (1 + 0.05 * grain), Over(load - 0.05 - 0.25 * stand, 0.05));
                     // Hard: nearly nothing to see but the way it was last wetted and dried, and a stone here and there that would not go down.
                     var flour = new Rgb(0.505, 0.468, 0.408).By(_packed.At(x, z), 1.5) * (1 + 0.10 * sweep + 0.07 * A.Fbm(bx / 3.4 + 50, bz / 3.4, 2) + 0.02 * grain);
-                    flour = flour.To(Chippings.By(chips, 0.8), 0.55 * Over(stand - 0.36, 0.06));
+                    flour = flour.To(Chippings.By(chips, 0.9), 0.75 * Over(stand - Math.Min(0.42, 0.02 + 0.62 * (way - 0.34)), 0.06));
                     var g = loose.To(flour, hardpan);
                     c = c.To(g, spread);
                     stony += ((1 - hardpan) * (0.80 + 0.2 * ridge) + 0.03 * hardpan - stony) * spread;
                     // Mire: round the water, and where a door, a gate or a shaded wall keeps it wet.
-                    mire = Over(S(-0.75, 0.25, water) + 0.55 * mud + 0.40 * sweep + 0.15 * mid - 0.62 - 0.30 * stand, 0.08) * spread;
-                    var sodden = S(0.05, 0.45, water + 0.2 * small);
+                    mire = Over(S(-0.75, 0.25, water - 0.9 * (1 - churned)) + 0.55 * mud + 0.40 * sweep + 0.15 * mid - 0.62 - 0.30 * stand, 0.08) * spread;
+                    var sodden = S(0.05, 0.45, water + full + 0.2 * small);
                     c = c.To(Mud.To(Soil, 0.55 * (1 - sodden)).By(_mire.At(x, z).Grey(0.7), 1.7) * (1.12 + 0.08 * small), mire * 0.9);
                     stony *= 1 - mire;
                 }
@@ -663,11 +669,14 @@ internal sealed class GroundPaint
                 c *= 1 + 0.10 * lip - 0.12 * press;
                 c = c.To(Fines * (0.97 + 0.08 * small), foot * 0.42 * S(-0.4, 0.3, small + 0.3 * mid));
                 c = c.To(Mud * (1 + 0.1 * small), mud * 0.35);
-                stony *= 1 - 0.8 * Math.Max(press, foot);
+                // A rut has two sides and what was in it lies along it: the one towards the sun is in shade, the other lit.
+                double Up(double ox, double oz) { var k = Math.Clamp((int)((z + oz + Reach) / Step), 0, N - 1) * N + Math.Clamp((int)((x + ox + Reach) / Step), 0, N - 1); return 0.8 * _lip[k] - _press[k]; }
+                c *= 1 + 0.20 * Math.Clamp(Up(0.055, -0.025) - Up(-0.055, 0.025), -1, 1);
+                stony = Math.Max(stony * (1 - 0.8 * Math.Max(press, foot)), 0.5 * lip * spread * (1 - mire));
                 // Eaves: a line washed clean half a metre out, dirt thrown up inside it.
                 if (wall > 0) c *= 1 - 0.20 * S(0.55, 0.95, wall + 0.12 * small) + 0.05 * S(0.12, 0.02, Math.Abs(wall - 0.62));
 
-                double firm = 0, damp = 0.8 * S(-0.75, 0.42, water + 0.25 * small + 0.12 * mid), pool = S(0.30, 0.62, water + 0.05 * grit);
+                double firm = 0, damp = 0.8 * S(-0.75 + 0.5 * (1 - churned), 0.42, water + full + 0.25 * small + 0.12 * mid), pool = S(0.30, 0.62, water + full + 0.05 * grit);
                 if (paved < 1.2)
                 {
                     double px = x - OutpostGround.Pad.X, pz = z - OutpostGround.Pad.Z, u = px * cp + pz * sp, v = pz * cp - px * sp, au = Math.Abs(u), av = Math.Abs(v);
@@ -760,8 +769,10 @@ internal sealed class GroundPaint
                 c = c.To(Mud * (1 + 0.12 * small + 0.06 * grit), damp * (firm > 0.5 ? 0.30 : 0.62));
                 c *= 1 - 0.30 * damp;
                 // Silt has settled in the shallows; the middle is the colour of what it lies on, only darker.
-                c = c.To(Mud * (0.62 + 0.28 * mid + 0.20 * small), pool * 0.60);
-                c = c.To(Silt * 0.80, 0.55 * S(0.05, 0.28, water) * S(0.52, 0.34, water) * S(-0.3, 0.3, mid + small));
+                c = c.To((Mud * (0.62 + 0.28 * mid + 0.20 * small)).To(Silt * 0.62, thick), pool * (0.45 + 0.5 * thick));
+                c = c.To(Silt * 0.80, 0.55 * S(0.05, 0.28, water + full * 0.5) * S(0.52, 0.34, water + full) * S(-0.3, 0.3, mid + small));
+                // Where one has dried up its silt lies as a pale crust, cracked.
+                if (full < -0.3) c = c.To(Silt * (0.95 - 0.35 * S(0.09, 0.01, Math.Abs(C.Fbm(x / 0.42, z / 0.42, 2)))), 0.75 * S(0.35, 0.6, water));
 
                 // All of it a stop short of pale: soldiers and the lines drawn for the player have to be the lightest things on it.
                 c = c.Grey(0.14) * (firm > 0.5 ? 0.86 : 0.80);
@@ -770,7 +781,7 @@ internal sealed class GroundPaint
                 rgb[o * 3 + 2] = Byte(c.B);
                 stone[o] = (float)Math.Clamp(stony * (1 - pool), 0, 1);
                 hard[o] = (float)firm;
-                wet[o] = (float)Math.Clamp(Math.Max(0.45 * damp, 0.30 * mire * (1 - firm)) + 0.55 * pool + 0.30 * oil * firm, 0, 1);
+                wet[o] = (float)Math.Clamp(Math.Max(0.45 * damp, 0.30 * mire * (1 - firm)) + (0.55 - 0.16 * thick) * pool + 0.30 * oil * firm, 0, 1);
             }
         });
         static byte Byte(double v) => (byte)Math.Clamp(v * 255 + 0.5, 0, 255);
