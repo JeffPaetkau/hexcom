@@ -91,28 +91,42 @@ def seen(parts, have):
     return keep
 
 
-def block(low, fr, W, T, his, cell, surface, near, far, wide, shift):
-    """Some triangles of one part as a mesh of its own: a row a vertex (place, normal, tangent, sheet, print), bones, weights, triangles."""
+def life(low, W, name):
+    """How a point moves by itself: how loosely it hangs, and how much cloth folds there when the left elbow, the right one or a knee is bent. The game's shader does the rest."""
+    v = low["v"].astype(float); skin = np.load(f"{R.CACHE}/nude.npz")["v"]; off = cKDTree(skin).query(v)[0]; still = W[:, [R.B[n] for n in ("Neck", "Head", "HandL", "HandR", "FingersL", "FingersR", "ShinL", "ShinR", "FootL", "FootR", "ToesL", "ToesR")]].sum(1)
+    y, trunk = v[:, 1], W[:, [R.B[n] for n in ("Pelvis", "Spine", "ThighL", "ThighR")]].sum(1); loose = np.clip((off - .055) / .08, 0, 1) if name in ("carrier", "belt", "kit") else 0 * y
+    if name == "sewn_jacket": loose = .6 * np.clip((.985 - y) / .10, 0, 1) * trunk
+    if name == "sewn_tee": loose = .4 * np.clip((1.02 - y) / .08, 0, 1) * trunk
+    fold = np.zeros((len(v), 3))
+    if name[:5] == "sewn_":
+        for i, j in enumerate(("LowerArmL", "LowerArmR")): fold[:, i] = np.exp(-(np.linalg.norm(v - R.REST[R.B[j]], axis=1) / .11) ** 2)
+    if name == "trousers":
+        for j, r, k in (("ShinL", .14, 1), ("ShinR", .14, 1), ("ThighL", .16, .8), ("ThighR", .16, .8)): fold[:, 2] = np.maximum(fold[:, 2], k * np.exp(-(np.linalg.norm(v - R.REST[R.B[j]], axis=1) / r) ** 2))
+    return np.c_[loose * np.clip(1 - still, 0, 1), fold].astype(np.float32)
+
+
+def block(low, fr, W, alive, T, his, cell, surface, near, far, wide, shift):
+    """Some triangles of one part as a mesh of its own: a row a vertex (place, normal, tangent, sheet, print, life), bones, weights, triangles."""
     n, x, sg = fr; was = outward(low["v"], low["tri"]); way = np.sign((was[low["tri"].reshape(-1)] * n.reshape(-1, 3)).sum()); vi = low["tri"][T].reshape(-1); uv = low["uv"][T].reshape(-1, 2); turn = n[T].reshape(-1, 3) + way * (outward(his, low["tri"]) - was)[vi] * .9; turn /= np.maximum(np.linalg.norm(turn, axis=1, keepdims=True), 1e-9)
-    X, Y, S = cell; at = np.stack([(X + uv[:, 0] * S) / 4, (Y + S * (1 - uv[:, 1])) / 4], 1); row = np.concatenate([his[vi], turn, x[T].reshape(-1, 3), sg[T].reshape(-1, 1), at, uv * wide / PRINT + shift], 1).astype(np.float32)
+    X, Y, S = cell; at = np.stack([(X + uv[:, 0] * S) / 4, (Y + S * (1 - uv[:, 1])) / 4], 1); row = np.concatenate([his[vi], turn, x[T].reshape(-1, 3), sg[T].reshape(-1, 1), at, uv * wide / PRINT + shift, alive[vi]], 1).astype(np.float32)
     _, first, inv = np.unique(np.round(row, 5), axis=0, return_index=True, return_inverse=True); row, vi = row[first], vi[first]; w = W[vi]; b = np.argsort(-w, axis=1)[:, :4]; w = np.take_along_axis(w, b, 1); w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
     return dict(surface=surface, near=int(min(near, len(T))), far=int(far), vertices=len(row), triangles=len(T)), row.astype("<f4").tobytes() + b.astype("<i4").tobytes() + w.astype("<f4").tobytes() + inv.reshape(-1, 3)[:, ::-1 if way > 0 else 1].astype("<i4").tobytes()
 
 
 def men():
-    have = {n: (part(n) if PARTS[n][1] else sewn(n)) for n in PARTS}; have = {n: (*x, cloth_width(x[0])) for n, x in have.items()}; low = dict(np.load(f"{R.CACHE}/low_kit.npz")); pieces = G.kit(); fr = K.frames(low, False); names = [str(x) for x in low["names"]]; KW = np.zeros((len(low["v"]), 23), np.float32)
+    have = {n: (part(n) if PARTS[n][1] else sewn(n)) for n in PARTS}; have = {n: (*x, cloth_width(x[0]), life(x[0], x[2], n)) for n, x in have.items()}; low = dict(np.load(f"{R.CACHE}/low_kit.npz")); pieces = G.kit(); fr = K.frames(low, False); names = [str(x) for x in low["names"]]; KW = np.zeros((len(low["v"]), 23), np.float32)
     for j, n in enumerate(names):
         if j: u = np.unique(low["tri"][low["piece"] == j]); KW[u] = pieces[n].weights(low["v"][u].astype(float))
-    wide = cloth_width(low)
+    wide = cloth_width(low); alive = life(low, KW, "kit")
     sights = {}
     for man, (role, (parts, wears)) in enumerate(G.WEARS.items()):
         sight = sights.setdefault(tuple(parts), None) or seen(parts, have); sights[tuple(parts)] = sight; out = []; r = np.random.default_rng(100 + man)
         for n in parts:
-            l, f, W, width = have[n]; T = np.arange(len(l["tri"])); m = l["v"][l["tri"]].mean(1)
+            l, f, W, width, mine = have[n]; T = np.arange(len(l["tri"])); m = l["v"][l["tri"]].mean(1)
             side = (np.abs(m[:, 0]) > .115) & (m[:, 1] > 1.0) & (n == "sewn_shirt")     # his flank and armpit show between the vest's halves when he lifts an arm
             T = T[(sight[n] | side)[T]]
             his = K.built(l["v"], l["tri"], W, np.full(len(l["v"]), .0 if n in ("belt", "carrier", "knees", "gloves", "boots") else .6), 100 + man, n != "sewn_tee")
-            out.append(block(l, f, W, T, his, PARTS[n][0], 0, PARTS[n][2], PARTS[n][3], width, r.random(2)))
+            out.append(block(l, f, W, mine, T, his, PARTS[n][0], 0, PARTS[n][2], PARTS[n][3], width, r.random(2)))
         keep = np.zeros(len(low["tri"]), bool); covers = [(pieces[w].layer, pieces[w].covers) for w in wears if pieces[w].covers]
         for w in wears:
             mine = low["piece"] == names.index(w); under = np.zeros(len(low["v"]), bool); u = np.unique(low["tri"][mine])
@@ -120,7 +134,7 @@ def men():
                 if layer > pieces[w].layer: under[u] |= f(low["v"][u].astype(float))
             keep |= mine & ~under[low["tri"]].all(1)
         his = K.built(low["v"], low["tri"], KW, np.zeros(len(low["v"])), 100 + man, "sewn_tee" not in parts); shift = r.random(2)
-        for j in np.unique(low["piece"][keep]): T = np.flatnonzero(keep & (low["piece"] == j)); out.append(block(low, fr, KW, T, his, (0, 0, 4), 1, len(T), len(T) * KIT_FAR, wide, shift))
+        for j in np.unique(low["piece"][keep]): T = np.flatnonzero(keep & (low["piece"] == j)); out.append(block(low, fr, KW, alive, T, his, (0, 0, 4), 1, len(T), len(T) * KIT_FAR, wide, shift))
         with open(f"{R.CACHE}/man_{role}.bin", "wb") as f:
             h = json.dumps(dict(role=role, blocks=[o[0] for o in out])).encode(); f.write(len(h).to_bytes(4, "little") + h); [f.write(o[1]) for o in out]
         K.say(role, "near", sum(o[0]["near"] for o in out), "far", int(sum(o[0]["far"] for o in out)))
