@@ -317,10 +317,12 @@ public partial class SiteView : Node3D
             var home = Site.Buildings.First(b => b.Id == id);
             var low = eye.Y < home.RoofHeight + GroundAt(eye.X, eye.Z);
             var within = _open.Contains(id) || low && Plan.Inside(home.Outline, new Point(eye.X, eye.Z));
-            var seen = within || low && home.Outline.Average(p => p.X) is var mx && home.Outline.Average(p => p.Z) is var mz && new Point(mx, mz).DistanceTo(new Point(eye.X, eye.Z)) < 30;
+            var seen = within || low && home.Outline.Average(p => p.X) is var mx && home.Outline.Average(p => p.Z) is var mz && new Point(mx, mz).DistanceTo(new Point(eye.X, eye.Z)) < 22;
             foreach (var lamp in lamps)
             {
-                lamp.Visible = seen;
+                // Every lamp is paid for in every pixel it reaches. The daylight at a window reaches three strides: of one further off than a room is long nothing is seen.
+                var lit = seen && (_open.Contains(id) || lamp is OmniLight3D || within && lamp.GlobalPosition.DistanceSquaredTo(eye) < 81);
+                if (lamp.Visible != lit) lamp.Visible = lit;
                 var mask = _dark && lamp.Name.ToString().StartsWith("in-") ? MovingLayer : within ? MovingLayer | IndoorLayer : IndoorLayer;
                 if (seen && lamp.LightCullMask != mask) lamp.LightCullMask = mask;
             }
@@ -462,7 +464,7 @@ public partial class SiteView : Node3D
                 var home = Site.Buildings.First(b => Plan.Inside(b.Outline, lamp.At)).Id;
                 var light = new OmniLight3D
                 {
-                    Name = lamp.Id, Position = at - Vector3.Up * 0.3f, LightColor = hue.Lerp(new Color(1f, 0.90f, 0.77f), 0.55f), LightEnergy = 3.6f, OmniRange = reach * 1.15f, OmniAttenuation = 1.1f,
+                    Name = lamp.Id, Position = at - Vector3.Up * 0.3f, LightColor = hue.Lerp(new Color(1f, 0.90f, 0.77f), 0.55f), LightEnergy = 3.6f, OmniRange = reach * (lamp.Id.Contains("corridor") ? 0.85f : 1.10f), OmniAttenuation = 1.1f,
                     LightCullMask = MovingLayer | IndoorLayer, Visible = false, LightSpecular = 0.6f,
                 };
                 AddChild(light);

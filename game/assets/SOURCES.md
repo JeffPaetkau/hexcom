@@ -24,6 +24,9 @@ The originals are not in the repository: they are thirty times the size of what 
 
 Everything else is built in code (`scripts/site`).
 
+Since the place moved to 2060 the wooden crate, the barrels, the gas bottle, the compressor, the air conditioners, the utility box, the hand truck, the tool cart, the steel shelves,
+the tool chest and the office desk are still packed in `scans.res` and are drawn nowhere.
+
 ## Other folders
 
 - `sound/`: every sound and the music, synthesised by `tools/sound/make.py`; see `sound/SOURCES.md`.

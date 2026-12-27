@@ -113,7 +113,7 @@ internal sealed class SiteBuildings
         {
             var name = $"{section.Building}_{Sections.IndexOf(section)}";
             if (section.Outside.Node(name + "_out", _paints.WallOutside, _paints.Decals, SiteView.OutdoorLayer) is { } outside) Keep(section, outside);
-            if (section.Inside.Node(name + "_in", _paints.WallInside, _paints.DecalsInside, SiteView.IndoorLayer) is { } inside) Keep(section, inside);
+            if (section.Inside.Node(name + "_in", _paints.WallInside, _paints.DecalsInside, SiteView.IndoorLayer, !section.Roof) is { } inside) Keep(section, inside);
         }
     }
 
@@ -688,8 +688,8 @@ internal sealed class SiteBuildings
             kit.Box(new Vector3(0, top / 2, 0), new Vector3(wide, top - 0.02f, wide), style.Of == Clothing.Sheet ? style.Trim.Darker(0.92f) : style.Of == Clothing.Block ? Paints.Concrete : style.Wall.Darker(0.97f), 0.015f);
             if (inwards) kit.Box(new Vector3(0, top - 0.02f, 0), new Vector3(0.52f, 0.34f, 0.52f), Paints.Concrete.Darker(0.86f), 0.015f);
             kit.Pop();
-            // What of it stands in the room is lined as the room is.
-            var room = section.Inside;
+            // What of it stands in the room is lined as the room is, and is part of the wall beside it: a piece of its own for every corner is thirty more to draw.
+            var room = (section.Follows.Count > 0 ? section.Follows[0] : section).Inside;
             room.Push(new Transform3D(new Basis(d1, Vector3.Up, d1.Cross(Vector3.Up)), here - (n1 + n2) * 0.022f));
             room.Box(new Vector3(0, top / 2 - 0.01f, 0), new Vector3(wide + 0.012f, top - 0.06f, wide + 0.012f), style.Room.Darker(0.95f), 0.006f);
             room.Pop();
