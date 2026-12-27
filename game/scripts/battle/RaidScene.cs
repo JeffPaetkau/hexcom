@@ -399,6 +399,10 @@ public partial class RaidScene : Node3D
     private async Task Portraits()
     {
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        // The plainest of theirs, whoever it is: the veil says somebody is there and not who.
+        var (standing, crouching) = await Soldiers.Veil.Of(this, Wardrobe.Plain(Side.Hostile, Role.Sentry));
+        if (!IsInstanceValid(this)) return;
+        (_marks.Man, _marks.ManCrouching, _marks.ManShows) = (standing, crouching, new Vector3(Soldiers.Veil.Wide, Soldiers.Veil.Tall, Soldiers.Veil.Foot));
         foreach (var look in _wardrobe.All.ToList())
         {
             var picture = await Soldiers.Soldier.Portrait(this, look);

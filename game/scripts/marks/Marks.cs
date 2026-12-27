@@ -450,9 +450,9 @@ public partial class Marks : Node3D
     /// A sign for somebody not in sight. <paramref name="blur"/> is how far off it may be in metres; <paramref name="freshness"/> runs from 1,
     /// just now, to 0, stale, and empties the ring like a clock.
     /// </summary>
-    public void ShowContact(string id, ContactMark kind, Vector3 at, float blur = 0f, float freshness = 1f, MarkSide? side = null)
+    public void ShowContact(string id, ContactMark kind, Vector3 at, float blur = 0f, float freshness = 1f, MarkSide? side = null, bool crouched = false)
     {
-        if (kind == ContactMark.LastSeen) ShowAbsent(id, at, freshness);
+        if (kind == ContactMark.LastSeen) ShowAbsent(id, at, freshness, crouched);
         else if (_absent.TryGetValue(id, out var gone)) gone.Fade();
         if (!_contacts.TryGetValue(id, out var sign)) _contacts[id] = sign = Add(new Projector("mark_ground", 4));
         var tint = side is { } s ? Of(s) : kind is ContactMark.Movement or ContactMark.Sound ? Spent : kind == ContactMark.LastSeen ? Gone : Theirs;
@@ -468,16 +468,22 @@ public partial class Marks : Node3D
     }
 
     /// <summary>
-    /// Somebody known who is not in sight: a flat figure of a standing man, turned to the viewer whichever way that is, since nobody knows which way he
+    /// Somebody known who is not in sight: the veil of a soldier as he is thought to stand or crouch, turned to the viewer whichever way that is, since nobody knows which way he
     /// faces now. It comes up about as fast as his own figure goes, and glides when news puts him elsewhere, so that he is seen to be the same man.
     /// </summary>
-    private void ShowAbsent(string id, Vector3 at, float freshness)
+    private void ShowAbsent(string id, Vector3 at, float freshness, bool crouched)
     {
         if (!_absent.TryGetValue(id, out var figure))
         {
             _absent[id] = figure = Add(new Projector("mark_absent", 3, Upright));
             figure.Rate = 3.5f;
             figure.Set(Param.Tint, Gone);
+        }
+        if ((crouched ? ManCrouching : Man) is { } picture)
+        {
+            figure.Set("picture", picture);
+            figure.Set("shows", ManShows);
+            figure.Set(Param.Tint, Veiled);
         }
         if (figure.Out) figure.GlobalPosition = at;
         _bound[id] = at;
@@ -490,10 +496,15 @@ public partial class Marks : Node3D
     /// <summary>Where each figure is on its way to.</summary>
     private readonly Dictionary<string, Vector3> _bound = new();
 
-    private static readonly Color Gone = new(0.88f, 0.64f, 0.56f);
+    private static readonly Color Gone = new(0.88f, 0.64f, 0.56f), Veiled = new(0.60f, 0.47f, 0.44f);
+
+    /// <summary>Pictures of a soldier standing and crouching for whoever is not in sight, and how much they show: metres across and up, and from the lower edge to his boots.</summary>
+    public Texture2D? Man { get; set; }
+    public Texture2D? ManCrouching { get; set; }
+    public Vector3 ManShows { get; set; }
 
     /// <summary>The shader turns it to the viewer, so it may take up as much room one way as the other.</summary>
-    private static readonly QuadMesh Upright = new() { Size = new Vector2(1.2f, 2f), CenterOffset = Vector3.Up, CustomAabb = new Aabb(new Vector3(-0.8f, -0.1f, -0.8f), new Vector3(1.6f, 2.3f, 1.6f)) };
+    private static readonly QuadMesh Upright = new() { Size = new Vector2(1.3f, 2.15f), CenterOffset = Vector3.Up, CustomAabb = new Aabb(new Vector3(-0.8f, -0.1f, -0.8f), new Vector3(1.6f, 2.3f, 1.6f)) };
 
     // ---- places to go --------------------------------------------------------------------------------------------------------
 

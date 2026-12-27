@@ -537,7 +537,7 @@ public sealed class HudFeed
     /// </summary>
     private MarkerView Absent(Contact c) => new()
     {
-        Id = $"known-{c.Subject}", Kind = MarkerKind.LastSeen, At = At(c.Place), Radius = (float)c.Blur, Age = c.RoundsOld, Label = _stage.NameOf(c.Subject),
+        Id = $"known-{c.Subject}", Kind = MarkerKind.LastSeen, Crouched = c.Stance == Stance.Crouching, At = At(c.Place), Radius = (float)c.Blur, Age = c.RoundsOld, Label = _stage.NameOf(c.Subject),
         Freshness = Mathf.Max(0.1f, Mathf.Pow(0.82f, c.RoundsOld)),
         News = c.How switch { LearnedBy.Sound => "heard", LearnedBy.Flash or LearnedBy.BeingShot => "fired", LearnedBy.Sight => "seen", _ => "reported" },
     };
@@ -949,7 +949,7 @@ public sealed class HudFeed
             };
             if (kind is not { } k) continue;
             wanted.Add(marker.Id);
-            _marks.ShowContact(marker.Id, k, marker.At, marker.Radius, marker.Freshness);
+            _marks.ShowContact(marker.Id, k, marker.At, marker.Radius, marker.Freshness, crouched: marker.Crouched);
         }
         foreach (var gone in _marked.Except(wanted).ToList()) _marks.HideContact(gone);
         _marked.Clear();
