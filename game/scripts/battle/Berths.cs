@@ -20,6 +20,8 @@ internal sealed class Berths
     {
         public Vector3 Was, Speed, Wants;
         public float Edge, WantsEdge, Crowded, WantsCrowded;
+        /// <summary>Somebody is going by: for so long he presses himself closer to a wall than he would stand.</summary>
+        public bool Passing;
         /// <summary>Where he is drawn but for what he gives way: beside a wall that is off his place already.</summary>
         public Vector3 Stands;
         public Vector3 Butt, Muzzle;
@@ -28,6 +30,10 @@ internal sealed class Berths
 
     /// <summary>About where a man is, for another's weapon.</summary>
     internal sealed class Rods { public Vector3 At, Hips, Neck, Eye; }
+
+    /// <summary>For checks: the microseconds all of it has taken, and how often.</summary>
+    public static double Took { get; private set; }
+    public static int Looks { get; private set; }
 
     private readonly Dictionary<Actor, Own> _own = new();
     private readonly Dictionary<(int, int), float> _sides = new();
@@ -38,6 +44,7 @@ internal sealed class Berths
     public void Look(IReadOnlyCollection<Actor> all, ulong frame, float real)
     {
         if (real <= 0) return;
+        var began = System.Diagnostics.Stopwatch.GetTimestamp();
         foreach (var a in all) if (a.Down && a.Showing != Showing.Hidden && a.Figure is SoldierFigure { Lies: true } f && !_lies.ContainsKey(a)) _lies[a] = Lying(f);
         var men = all.Where(a => !a.Down && a.Showing != Showing.Hidden && a.Figure is SoldierFigure).ToList();
         foreach (var gone in _own.Keys.Where(a => !men.Contains(a)).ToList()) _own.Remove(gone);
@@ -46,7 +53,7 @@ internal sealed class Berths
             if (!_own.TryGetValue(man, out var own)) _own[man] = own = new Own { Was = man.Feet, Shape = new Rods() };
             var gone = man.Feet - own.Was;
             own.Speed = frame - man.MovedOn > 1 || gone.Length() > 1 ? Vector3.Zero : own.Speed.Lerp((gone with { Y = 0 }) / real, 1 - Mathf.Exp(-real / 0.05f));
-            (own.Was, own.Wants, own.WantsEdge, own.WantsCrowded) = (man.Feet, Vector3.Zero, 0, 0);
+            (own.Was, own.Wants, own.WantsEdge, own.WantsCrowded, own.Passing) = (man.Feet, Vector3.Zero, 0, 0, false);
             own.Stands = man.Feet + ((SoldierFigure)man.Figure).OffPlace;
             // On his knees he is longer than wide.
             if (man.Crouched) own.Stands += Bearings.Ahead(man.Bearing) * 0.12f;
@@ -55,6 +62,11 @@ internal sealed class Berths
             (own.Shape.Hips, own.Shape.Neck, own.Shape.Eye) = ((SoldierFigure)man.Figure).Trunk;
         }
 
+        // Nobody comes to stand on somebody who lies there.
+        if (_lies.Count > 0)
+            foreach (var man in men)
+                if (_own[man] is { } stands && stands.Speed.Length() < 0.3f && Beside(stands.Stands, 0) - stands.Stands is var clear && clear.LengthSquared() > 1e-4f) Add(stands, clear.LimitLength(0.3f), 0);
+
         for (var i = 0; i < men.Count; i++)
             for (var j = 0; j < i; j++) { Meet(men[i], men[j]); Before(men[i], men[j]); Before(men[j], men[i]); }
 
@@ -62,11 +74,13 @@ internal sealed class Berths
         {
             var own = _own[man];
             // Never into a wall for it.
-            for (var k = 0; k < 5 && own.Wants != Vector3.Zero && !Free(man, own.Stands, own.Wants, Mathf.Abs(own.WantsEdge) > 0.5f ? 0.23f : 0.30f); k++) own.Wants = k == 4 ? Vector3.Zero : own.Wants * 0.7f;
+            for (var k = 0; k < 5 && own.Wants != Vector3.Zero && !Free(man, own.Stands, own.Wants, Mathf.Lerp(0.30f, own.Passing ? 0.17f : 0.23f, Mathf.Min(1, Mathf.Abs(own.WantsEdge) * 1.2f))); k++) own.Wants = k == 4 ? Vector3.Zero : own.Wants * 0.7f;
             own.Edge = Mathf.MoveToward(own.Edge, own.WantsEdge, real / (Mathf.Abs(own.WantsEdge) > Mathf.Abs(own.Edge) ? 0.22f : 0.4f));
             own.Crowded = Mathf.MoveToward(own.Crowded, own.WantsCrowded, real / 0.3f);
             ((SoldierFigure)man.Figure).Berth(own.Wants, own.Edge, own.Crowded, own.Speed.Length() > 0.3f ? High(man.Feet, own.Speed) : 0);
         }
+
+        (Took, Looks) = (Took + System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMicroseconds, Looks + 1);
     }
 
     /// <summary>For his weapon and hands: how deep a place is in another man, below nothing when it is out of all of them.</summary>
@@ -111,26 +125,58 @@ internal sealed class Berths
         return Mathf.Min(high, 0.55f);
     }
 
-    /// <summary>A place for a boot beside whoever lies there, not on him.</summary>
-    public Vector3 Beside(Vector3 boot)
+    /// <summary>For checks: how deep a boot or a shin is in somebody who lies there.</summary>
+    public float Trodden(Vector3 from, Vector3 to, float round)
     {
+        var deep = -1f;
+        foreach (var rods in _lies.Values)
+            foreach (var (a, b, thick) in rods)
+            {
+                var near = Geometry3D.GetClosestPointsBetweenSegments(from, to, a, b);
+                deep = Mathf.Max(deep, round + thick - near[0].DistanceTo(near[1]));
+            }
+        return deep;
+    }
+
+    /// <summary>A place for a boot beside whoever lies there, not on him.</summary>
+    public Vector3 Beside(Vector3 boot, float yaw)
+    {
+        if (_lies.Count == 0 || On(boot, yaw) <= 0) return boot;
+        var key = (Mathf.RoundToInt(boot.X * 50), Mathf.RoundToInt(boot.Z * 50), Mathf.PosMod(Mathf.RoundToInt(yaw * 6), 38) * 100 + _lies.Count);
+        if (_spots.TryGetValue(key, out var known)) return boot + known;
+        if (_spots.Count > 400) _spots.Clear();
+        // The nearest that is free, all round.
+        for (var far = 0.06f; far < 0.70f; far += 0.06f)
+        {
+            var (least, best) = (0f, Vector3.Zero);
+            for (var i = 0; i < 16; i++)
+            {
+                var way = new Vector3(Mathf.Cos(i * Mathf.Tau / 16), 0, Mathf.Sin(i * Mathf.Tau / 16)) * far;
+                if (On(boot + way, yaw) is var on && on < least) (least, best) = (on, way);
+            }
+            if (least < 0) return boot + (_spots[key] = best);
+        }
+        return boot + (_spots[key] = Vector3.Zero);
+    }
+
+    private readonly Dictionary<(int, int, int), Vector3> _spots = new();
+
+    /// <summary>How far a boot put down there would be on somebody who lies there, seen from above.</summary>
+    private float On(Vector3 boot, float yaw)
+    {
+        var deepest = -1f;
+        var fore = new Vector3(-Mathf.Sin(yaw), 0, -Mathf.Cos(yaw));
+        Vector3 toe = boot with { Y = 0 } + fore * 0.09f, heel = toe - fore * 0.27f;
         foreach (var rods in _lies.Values)
         {
             if (rods[0].A.DistanceSquaredTo(boot) > 4) continue;
-            for (var turn = 0; turn < 3; turn++)
+            foreach (var (a, b, round) in rods)
             {
-                (float deep, var out_) = (0f, Vector3.Zero);
-                foreach (var (a, b, round) in rods)
-                {
-                    Vector3 on = Geometry3D.GetClosestPointToSegment(boot with { Y = 0 }, a with { Y = 0 }, b with { Y = 0 }), off = (boot - on) with { Y = 0 };
-                    var d = round + 0.09f - off.Length();
-                    if (d > deep) (deep, out_) = (d, off.Length() > 0.01f ? off.Normalized() : (b - a).Cross(Vector3.Up).Normalized());
-                }
-                if (deep <= 0) break;
-                boot += out_ * Mathf.Min(deep, 0.16f);
+                var near = Geometry3D.GetClosestPointsBetweenSegments(toe, heel, a with { Y = 0 }, b with { Y = 0 });
+                deepest = Mathf.Max(deepest, round + 0.06f - near[0].DistanceTo(near[1]));
             }
         }
-        return boot;
+        return deepest;
     }
 
     private bool Free(Actor man, Vector3 stands, Vector3 off, float room)
@@ -163,7 +209,10 @@ internal sealed class Berths
             var push = apart / close * ((Wide - close) / 2);
             // Closer than their shoulders are wide they stand side on to each other as well.
             var turned = Mathf.Clamp((Shoulders - close) / (Shoulders - Narrow), 0, 1);
-            Add(x, -push, Turned(a, x, apart / close) * turned); Add(y, push, Turned(b, y, -apart / close) * turned);
+            // Who has a wall behind him leaves it to the other.
+            bool roomA = Free(a, x.Stands, -push, 0.26f), roomB = Free(b, y.Stands, push, 0.26f);
+            float gives = roomA == roomB ? 1 : roomA ? 2 : 0;
+            Add(x, -push * gives, Turned(a, x, apart / close) * turned); Add(y, push * (2 - gives), Turned(b, y, -apart / close) * turned);
             return;
         }
 
@@ -188,6 +237,7 @@ internal sealed class Berths
         // Round a corner what was left of him may be right of him.
         if (lateral * side < -0.2f) _sides[key] = side = -side;
 
+        x.Passing = y.Passing = true;
         // Round, not square: ahead of him and behind him less will do.
         var round = Mathf.Sqrt(Mathf.Max(0, 1 - length * length / (Wide * Wide)));
         float has = lateral * side, needs = Wide * round - has;

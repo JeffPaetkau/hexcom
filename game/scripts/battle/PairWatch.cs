@@ -24,6 +24,7 @@ internal sealed class PairWatch
 
     private sealed class Case { public ulong From, Last; public int Frames; public float Deepest; public string Where = ""; }
 
+    private readonly Meeting _treads = new(), _stands = new();
     private readonly List<Case> _cases = new();
     private readonly Dictionary<(int, int), Case> _open = new();
 
@@ -38,6 +39,21 @@ internal sealed class PairWatch
         Now = null; Passing = null;
         var men = cast.All.Where(a => !a.Down && a.Showing != Showing.Hidden && a.Figure is SoldierFigure).ToList();
         _rods.Clear();
+        foreach (var a in men)
+        {
+            var walks = frame - a.MovedOn <= 1;
+            foreach (var rod in Rods(a))
+            {
+                if (rod.Name is not ("Foot.L" or "Foot.R" or "Toes.L" or "Toes.R")) continue;
+                var deep = cast.Berths.Trodden(rod.A, rod.B, rod.Name[0] == 'T' ? 0.035f : rod.Round);
+                if (deep <= 0) continue;
+                var m = walks ? _treads : _stands;
+                m.Frames++;
+                if (deep > 0.05f) m.Bad++;
+                if (deep > m.Deepest) (m.Deepest, m.Where) = (deep, $"{rod.Name} of #{a.Id}{Place(a, walks)}, frame {frame}");
+            }
+        }
+
         for (var i = 0; i < men.Count; i++)
             for (var j = 0; j < i; j++)
             {
@@ -94,8 +110,10 @@ internal sealed class PairWatch
 
     public void Tell()
     {
-        GD.Print($"pair watch: {_pairs} pair-frames near each other, {_over} more than 5 cm in each other");
+        GD.Print($"pair watch: {_pairs} pair-frames near each other, {_over} more than 5 cm in each other; giving way costs {Berths.Took / Mathf.Max(1, Berths.Looks):0} us a frame");
         foreach (var (what, m) in _met.OrderByDescending(m => m.Value.Deepest)) GD.Print($"  {what,-13} {m.Frames,5} touch, {m.Bad,4} over 5 cm, deepest {m.Deepest * 100:0} cm: {m.Where}");
+        GD.Print($"  on the fallen, walking {_treads.Frames} touch, {_treads.Bad} over 5 cm, deepest {_treads.Deepest * 100:0} cm: {_treads.Where}");
+        GD.Print($"  on the fallen, still   {_stands.Frames} touch, {_stands.Bad} over 5 cm, deepest {_stands.Deepest * 100:0} cm: {_stands.Where}");
         foreach (var c in _cases.OrderByDescending(c => c.Deepest).Take(12)) GD.Print($"  case {c.Deepest * 100:0} cm, {c.Frames} frames from {c.From}: {c.Where}");
     }
 }

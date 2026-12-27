@@ -113,7 +113,7 @@ public sealed class SoldierFigure : IFigure
     public string Given() => $"(off {_soldier.Aside.Length() * 100:0} of {_soldier.Berth.Length() * 100:0} cm, edge {_soldier.Edge:0.0}{_soldier.Room}, drawn {Node.GlobalPosition.X:0.00},{Node.GlobalPosition.Z:0.00} neck {Trunk.Neck.X:0.00},{Trunk.Neck.Y:0.00},{Trunk.Neck.Z:0.00})";
 
     /// <summary>What other men there are for his weapon, and for his boots.</summary>
-    public void Among(Func<Vector3, float> others, Func<Vector3, Vector3> fallen) => (_soldier.Others, _soldier.BesideThem) = (others, fallen);
+    public void Among(Func<Vector3, float> others, Func<Vector3, float, Vector3> fallen) => (_soldier.Others, _soldier.BesideThem) = (others, fallen);
 
     private int _hits;
 

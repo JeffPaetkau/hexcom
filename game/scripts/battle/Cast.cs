@@ -62,6 +62,9 @@ public sealed partial class Cast : Node3D
     private int _lit = -1;
     private readonly Berths _berths;
 
+    /// <summary>For checks.</summary>
+    internal Berths Berths => _berths;
+
     /// <summary>Somebody goes down, or lies there already.</summary>
     public event Action<Actor, bool>? Fell;
 

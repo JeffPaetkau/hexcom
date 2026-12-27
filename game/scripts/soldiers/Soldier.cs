@@ -478,8 +478,8 @@ public partial class Soldier : Node3D
     internal void PlantFeet(bool heard = true)
     {
         Pose p = Wanted();
-        _feet.Put(0, Spared(FootSpot(p.FootL)), Yaw + Mathf.DegToRad(p.FootL.Y));
-        _feet.Put(1, Spared(FootSpot(p.FootR)), Yaw + Mathf.DegToRad(p.FootR.Y));
+        _feet.Put(0, Footing(FootSpot(p.FootL), Yaw + Mathf.DegToRad(p.FootL.Y)), Yaw + Mathf.DegToRad(p.FootL.Y));
+        _feet.Put(1, Footing(FootSpot(p.FootR), Yaw + Mathf.DegToRad(p.FootR.Y)), Yaw + Mathf.DegToRad(p.FootR.Y));
         if (heard) Cue?.Invoke(SoldierCue.Step, GlobalPosition);
     }
 
@@ -697,7 +697,7 @@ public partial class Soldier : Node3D
             if (_watches > 0.5f && _close <= 0 && _watching is { } about) { legs.FootL += about.Feet.Left; legs.FootR += about.Feet.Right; }
             (Vector3 l, Vector3 r, float heel) = Brace ?? (legs.FootL, legs.FootR, legs.HeelR);
             hurry *= LeanHurry;
-            _feet.Stand(_target != null || Leaning ? dt : act, Spared(FootSpot(l) + LeanLag(0)), Yaw + Mathf.DegToRad(l.Y), legs.HeelL, Spared(FootSpot(r) + LeanLag(1)), Yaw + Mathf.DegToRad(r.Y), heel, hurry);
+            _feet.Stand(_target != null || Leaning ? dt : act, Footing(FootSpot(l) + LeanLag(0), Yaw + Mathf.DegToRad(l.Y)), Yaw + Mathf.DegToRad(l.Y), legs.HeelL, Footing(FootSpot(r) + LeanLag(1), Yaw + Mathf.DegToRad(r.Y)), Yaw + Mathf.DegToRad(r.Y), heel, hurry);
         }
 
         if (Instant) _solver.Forget();

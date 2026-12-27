@@ -128,20 +128,65 @@ public partial class SoldierDemo
         }
     }
 
+    /// <summary><c>--falls --low 1</c>: tries ways to hold the weapon down close to him, standing and walking, and says how near it comes to his own legs and how far it stands out before him.</summary>
+    private void TryLow(bool crouched)
+    {
+        var found = new List<(float Score, string Says)>();
+        float[] y = crouched ? new[] { -0.02f, -0.10f, -0.18f } : new[] { -0.14f, -0.22f, -0.30f }, up = crouched ? new[] { -15f, -35, -55 } : new[] { -50f, -62, -74, -84 };
+        foreach (float h in y) foreach (float z in new[] { -0.14f, -0.20f, -0.26f }) foreach (float x in new[] { 0.06f, 0.13f }) foreach (float left in new[] { 15f, 40, 65, 90 }) foreach (float u in up)
+        {
+            float[] to = { x, h, z, left, u, 0 };
+            if (crouched) Soldier.Low = to; else Soldier.High = to;
+            float gap = 1, reach = 0, hands = 0, chest = 1;
+            foreach (float edge in new[] { 0f, 1, -1 }) foreach (bool walks in new[] { false, true })
+            {
+                Soldier s = Soldier.Create(SoldierLook.Squad(SoldierRole.Leader)); s.ByHand = true; _stage.AddChild(s); s.PlaceAt(Vector3.Zero, 0); s.SetMood(SoldierMood.Alert);
+                s.Edge = edge; s.Barrier = _ => -0.6f; s.Others = at => at.Y > 0.7f ? 0.3f : -0.6f;
+                if (crouched) { s.Instant = true; _ = s.SetStance(SoldierStance.Crouched); s.Instant = false; }
+                float gone = 0;
+                for (int i = 0; i < 100; i++)
+                {
+                    if (walks) { gone += 1.6f / 30; s.Move(new Vector3(0, 0, -gone), 0, 1.6f, crouched); }
+                    s.Advance(1 / 30f);
+                    if (i < 30) continue;
+                    var at = s.Outline().GroupBy(o => o.Part).ToDictionary(g => g.Key, g => g.First().At);
+                    (Vector3 a, Vector3 b) = (s.Barrel.Butt, s.Barrel.Muzzle);
+                    foreach (string side in new[] { "L", "R" })
+                    {
+                        gap = Math.Min(gap, Gap(a, b, at["Thigh." + side], at["Shin." + side]) - 0.115f);
+                        gap = Math.Min(gap, Gap(a, b, at["Shin." + side], at["Foot." + side]) - 0.09f);
+                    }
+
+                    chest = Math.Min(chest, Gap(a.Lerp(b, 0.3f), b, at["Pelvis"], at["Neck"]) - 0.16f);
+                    reach = Math.Max(reach, -Math.Min(a.Z, b.Z) + at["Pelvis"].Z); hands = Math.Max(hands, s.Errors().Hand);
+                }
+
+                s.Free();
+            }
+
+            found.Add((Math.Min(0, gap - 0.01f) * 3 + Math.Min(0, chest) * 2 - reach - hands * 5, $"LOW {(crouched ? "crouched" : "standing")} x {x} y {h} z {z} left {left} up {u}: legs {gap * 100:0} cm off, trunk {chest * 100:0}, {reach * 100:0} cm before him, hands {hands * 100:0.0} off"));
+        }
+
+        foreach (var (score, says) in found.OrderByDescending(f => f.Score).Take(8)) GD.Print($"{says} ({score:0.00})");
+    }
+
+    private static float Gap(Vector3 a, Vector3 b, Vector3 c, Vector3 d) { var n = Geometry3D.GetClosestPointsBetweenSegments(a, b, c, d); return n[0].DistanceTo(n[1]); }
+
     /// <summary><c>--falls --room FILE</c>: how a man makes himself small for another: aiming, aiming with somebody before his face, ready, ready and crowded, a shoulder turned left and right, on his knee the same.</summary>
     private async System.Threading.Tasks.Task Room()
     {
         var men = new List<Soldier>();
-        for (int i = 0; i < 8; i++)
+        for (int i = 0; i < 9; i++)
         {
             Soldier s = Soldier.Create(new SoldierLook(Faction.Enemy, SoldierRole.Trooper) { Seed = i, Variant = i });
-            _stage.AddChild(s); s.PlaceAt(new Vector3(i * 1.25f - 4.4f, 0, 0), 35); s.SetMood(SoldierMood.Alert);
+            _stage.AddChild(s); s.PlaceAt(new Vector3(i * 1.2f - 4.8f, 0, 0), 35); s.SetMood(SoldierMood.Alert);
             if (i == 7) { s.Instant = true; _ = s.SetStance(SoldierStance.Crouched); s.Instant = false; }
-            if (i < 2) s.AimAt(s.GlobalPosition - s.GlobalBasis.Z * 15 + Vector3.Up * 1.4f);
-            (s.Crowded, s.Edge) = (i is 1 or 3 ? 1 : 0, i is 4 or 7 ? 1 : i == 5 ? -1 : 0);
+            if (i is < 2 or 8) s.AimAt(s.GlobalPosition - s.GlobalBasis.Z * 15 + Vector3.Up * 1.4f);
+            (s.Crowded, s.Edge) = (i is 1 or 3 or 8 ? 1 : 0, i is 4 or 7 ? 1 : i == 5 ? -1 : 0);
             if (i == 6) s.Others = at => 0.3f - at.DistanceTo(s.GlobalPosition - s.GlobalBasis.Z * 0.75f + Vector3.Up * 1.2f);
             else if (i is 4 or 5 or 7) s.Others = _ => -0.6f;
-            if (i is 4 or 5 or 6 or 7) s.Barrier = _ => -0.6f;
+            if (i == 8) { s.Others = at => 0.17f - at.DistanceTo(s.GlobalPosition - s.GlobalBasis.Z * 0.75f + Vector3.Up * at.Y); s.WillShoot(9); }
+            if (i >= 4) s.Barrier = _ => -0.6f;
             for (int f = 0; f < 150; f++) s.Advance(1 / 60f);
             men.Add(s);
             float right = s.Outline().First(o => o.Part == "Hand.R").At.DistanceTo(s.Barrel.Butt), left = s.Outline().First(o => o.Part == "Hand.L").At.DistanceTo(s.Barrel.Muzzle);
@@ -152,12 +197,22 @@ public partial class SoldierDemo
         _camera.Fov = 30; _camera.LookAtFromPosition(new Vector3(0, 2.4f, -9.5f), new Vector3(0, 0.95f, 0));
         for (int k = 0; k < 8; k++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         _view!.GetTexture().GetImage().SavePng(_args["room"]);
+        // And as whoever plays sees him: from close behind his head.
+        foreach (int i in new[] { 0, 2, 4, 6, 7, 8 })
+        {
+            foreach (Soldier m in men) m.Visible = m == men[i];
+            Vector3 eye = men[i].EyePosition, fore = -men[i].GlobalBasis.Z, right = men[i].GlobalBasis.X;
+            _camera.Fov = 60; _camera.LookAtFromPosition(eye - fore * 0.62f + right * 0.12f + Vector3.Up * 0.09f, eye + fore * 4 + right * 0.12f);
+            for (int k = 0; k < 5; k++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            _view!.GetTexture().GetImage().SavePng(_args["room"].Replace(".png", $"_b{i}.png"));
+        }
     }
 
     private System.Threading.Tasks.Task Falls()
     {
         if (Has("film")) return FilmFalls();
         if (Has("room")) return Room();
+        if (Has("low")) { TryLow(false); TryLow(true); return System.Threading.Tasks.Task.CompletedTask; }
         int many = (int)Number("falls", 200), bad = 0;
         var all = new List<(string What, string Story, float Knee, float Down, float Asleep, float Deep, float Late, float Bent, float Apart, float Reach, float High)>();
         var ends = new List<Vector3[]>();
