@@ -56,7 +56,7 @@ internal sealed class SoldierBody
         _figure.SetInstanceShaderParameter("cut", new Vector2(look.Chance(2), look.Chance(3)));
         _figure.SetInstanceShaderParameter("dusty", 0.25f + 0.75f * look.Chance(4));
         _figure.SetInstanceShaderParameter("washed", Vector3.One.Lerp(new Vector3(1.12f, 1.10f, 1.08f), look.Chance(5)) * (0.94f + 0.08f * look.Chance(6)));
-        if (look.Role == SoldierRole.Trooper) _figure.SetInstanceShaderParameter("skin", look.Outfit switch { "off2" => new Vector3(0.28f, 0.19f, 0.18f), "off3" => new Vector3(0.54f, 0.40f, 0.35f), _ => new Vector3(0.62f, 0.51f, 0.46f) });
+        if (look.Role == SoldierRole.Trooper) _figure.SetInstanceShaderParameter("skin", look.Outfit switch { "off2" => new Vector3(0.27f, 0.18f, 0.17f), "off3" => new Vector3(0.44f, 0.33f, 0.29f), _ => new Vector3(0.51f, 0.42f, 0.38f) });
         _gun.SetInstanceShaderParameter("dusty", 0.15f + 0.5f * look.Chance(4));
         _gun.SetInstanceShaderParameter("stout", 0.004f);
     }
