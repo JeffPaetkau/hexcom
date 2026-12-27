@@ -106,6 +106,9 @@ public sealed class Survey
     /// <summary>He goes as he stands: a crouching soldier creeps.</summary>
     public Gait Gait => Active?.Stance == Stance.Crouching ? Gait.Crouched : Gait.Walk;
 
+    /// <summary>How often a man may fire out of turn before his own next turn; 0 for as often as he can pay for.</summary>
+    public int ShotsBetweenTurns => _view.Rules.Reactions.ShotsBetweenTurns;
+
     /// <summary>Within this distance nobody misses.</summary>
     public double Adjacent => _view.Rules.Shooting.Adjacent;
 

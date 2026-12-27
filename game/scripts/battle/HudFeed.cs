@@ -220,11 +220,17 @@ public sealed class HudFeed
             Knowledge = mind is not null ? Knowledge.Mind : c.Mind.Activity is not null ? Knowledge.Doing : c.Mind.Role is not null ? Knowledge.Hostile : Knowledge.Shape,
             Name = _stage.NameOf(c.Subject), Doing = c.Mind.Activity is { } a ? Words.Of(a) : null, Mind = mind,
             Sureness = mind switch { Mind.Suspicious => 0.35f, Mind.Searching => 0.6f, Mind.Alerted => 0.85f, Mind.KnowsWhere => 1f, _ => 0f },
-            Health = _stage.LeftOf(c.Subject) is { } left ? Mathf.Clamp((float)left / Ordinary, 0.05f, 1f) : null,
+            Health = Share(c.Subject),
             Noticed = c.Mind.ThinksOf is { } who ? Id(who) : null,
             SeenByActive = _cast.Of(c.Subject)?.Showing is not (Showing.Outline or Showing.Faint),
         };
     }
+
+    /// <summary>How much of him was left when he was last in view.</summary>
+    private float? Share(int subject) => _stage.HealthOf(subject) is { } seen ? Mathf.Clamp((float)seen.Left / seen.Most, 0.05f, 1f) : null;
+
+    /// <summary>He has had the shots out of turn that the rules give him between two turns of his own.</summary>
+    private bool ShotOut(OwnState o) => _survey.ShotsBetweenTurns is > 0 and var most && _stage.Active != o.Id && _stage.ShotsOut(o.Id) >= most;
 
     private SquadTag TagOf(OwnState o, Dictionary<int, (Notice Notice, List<string> By, string? Words)> sights)
     {
@@ -233,7 +239,7 @@ public sealed class HudFeed
         {
             Id = Id(o.Id), At = _cast.Of(o.Id)?.Figure.HeadTop ?? At(o.Hex) + Vector3.Up * 1.9f, Name = o.Name, Hp = o.Hp, HpMax = o.HpMax,
             Active = _stage.Active == o.Id, Down = o.Down, Notice = notice, By = by,
-            Overwatch = o.Held is { Ambush: false }, AmbushSet = o.Held is { Ambush: true }, CarryingCore = o.CarriesCore,
+            Overwatch = o.Held is { Ambush: false }, AmbushSet = o.Held is { Ambush: true }, CarryingCore = o.CarriesCore, ShotOut = ShotOut(o),
         };
     }
 
@@ -309,7 +315,7 @@ public sealed class HudFeed
             Cost = plan.Cost, Chance = (float)(shot?.Chance ?? 0), Rounds = mode.Rounds > 1 && shot is not null ? shot.Rounds.Select(r => (float)r).ToList() : Array.Empty<float>(), Reasons = reasons.Take(6).ToList(),
             DamageMin = (int)Math.Round(w.Damage * (1 - w.Spread)), DamageMax = (int)Math.Round(w.Damage * (1 + w.Spread)),
             HitsToDrop = Hits(w.Damage * (1 + w.Spread), id), HitsToDropAtWorst = Hits(w.Damage * (1 - w.Spread), id),
-            Hp = _stage.LeftOf(id), HpMax = _stage.LeftOf(id) is null ? null : Ordinary,
+            Hp = _stage.HealthOf(id)?.Left, HpMax = _stage.HealthOf(id)?.Most,
             WhyNot = shot is { StoppedBy: Stopper.EnergyFence } ? "The energy fence stops it" : null,
             GivesAway = gives, Refusal = plan.Refusal, Index = targets.ToList().IndexOf(id) + 1, Count = targets.Count,
         };
@@ -318,7 +324,7 @@ public sealed class HudFeed
     /// <summary>The hit points of an ordinary man, which is what a stranger is taken for.</summary>
     private int Ordinary => _stage.Own.Any(o => o.Title is not null) ? OutpostRoster.Trainee.HitPoints : OutpostRoster.Guard.HitPoints;
 
-    private int Hits(double damage, int id) => Math.Max(1, (int)Math.Ceiling((_stage.LeftOf(id) ?? Ordinary) / damage));
+    private int Hits(double damage, int id) => Math.Max(1, (int)Math.Ceiling((_stage.HealthOf(id)?.Left ?? Ordinary) / damage));
 
     private static GivesAway? Warned(OrderPlan plan)
     {
@@ -566,6 +572,8 @@ public sealed class HudFeed
     {
         Id = $"known-{c.Subject}", Kind = MarkerKind.LastSeen, Crouched = c.Stance == Stance.Crouching, At = At(c.Place), Radius = (float)c.Blur, Age = c.RoundsOld, Label = _stage.NameOf(c.Subject),
         Freshness = Mathf.Max(0.1f, Mathf.Pow(0.82f, c.RoundsOld)),
+        // As he was when last seen: beside news of any other kind it would pass for how he is.
+        Health = c.How == LearnedBy.Sight ? Share(c.Subject) : null,
         News = c.How switch { LearnedBy.Sound => "heard", LearnedBy.Flash or LearnedBy.BeingShot => "fired", LearnedBy.Sight => "seen", _ => "reported" },
     };
 
@@ -621,6 +629,7 @@ public sealed class HudFeed
         return new ReactionView
         {
             ReactorId = Id(offer.Reactor), ReactorName = reactor.Name, ReactorRole = Words.Of(reactor.Role, reactor.Title), ReactorPortrait = Portrait(offer.Reactor, Side.Player, reactor.Role),
+            OneShot = _survey.ShotsBetweenTurns == 1 && offer.Options.Any(o => o.Action == ReactionAction.Fire),
             Bank = Math.Max(reactor.Bank, offer.Purse), Why = offer.Purse < reactor.Bank ? $"{offer.Kind}: {offer.Purse} AP at most" : offer.Kind.ToString(), MoverId = Id(offer.Subject),
             MoverName = _stage.NameOf(offer.Subject), MoverDoing = offer.Stretches.Count > 0 ? "is on the move" : "is about to act",
             MoveTicks = Math.Max(last, offer.Stretches.Count > 0 ? offer.Stretches.Max(t => t.To) - now : 0),

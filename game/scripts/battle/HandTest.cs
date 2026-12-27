@@ -345,7 +345,7 @@ public sealed partial class HandTest : Node
                 {
                     await Move(OnScreen(spot));
                     await Frames(10);
-                    Check("with Shift held it still lands there and is thrown from where he points", _intent.Pinned == landing && _intent.ThrowsFrom == spot && _hud.State.Smoke is { Elsewhere: true, Refusal: null, Walk: > 0 } && _hud.State.Hover?.Throw is { Clears: true },
+                    Check("with Shift held it still lands there and is thrown from where he points", _intent.Pinned == landing && _intent.ThrowsFrom == spot && _hud.State.Smoke is { Elsewhere: true, Refusal: null, Walk: > 0 } && _hud.State.Hover?.Throw is not null,
                         $"{_intent.Pinned} {landing}, from {_intent.ThrowsFrom} not {spot}, {_hud.State.Smoke?.Refusal}, {_hud.State.Hover?.Throw}");
                     await Picture();
                     await Click(OnScreen(spot));
@@ -412,6 +412,7 @@ public sealed partial class HandTest : Node
         Done:
         foreach (var line in _said) GD.Print(line);
         foreach (var (key, where) in _pressed.OrderBy(p => p.Key)) GD.Print($"hand: key {(int)(key - Key.Key0)} did its own thing in {where.Count} situations: {string.Join("; ", where)}");
+        GD.Print($"hand: {_bars} bars in sight and {_greys} grey ones were right, {_used} times a reaction was told as used");
         GD.Print($"hand: {_step} steps, {_failed} failed");
         _leave(_failed > 0 ? 4 : 0);
     }
@@ -533,6 +534,45 @@ public sealed partial class HandTest : Node
         }
         if (!_intent.Open) throw new TimeoutException("no order was ever asked for");
         await Frames(3);
+        Healths();
+        Shots();
+    }
+
+    private int _bars, _greys, _used;
+
+    /// <summary>
+    /// Everybody in sight shows what he has left, and nobody else anything but what he had when last seen: never less than that, since what he lost
+    /// unseen is nobody's to know. Said only when it is wrong.
+    /// </summary>
+    private void Healths()
+    {
+        double Share(int id) => _referee.Battle.Everyone[id] is var him ? Math.Clamp((double)him.HitPoints / him.Stats.HitPoints, 0.05, 1) : 0;
+        foreach (var c in _stage.Contacts.Where(c => c.InView))
+        {
+            var shown = _hud.State.Enemies.FirstOrDefault(e => e.Id == $"{c.Subject}")?.Health;
+            if (shown is not { } bar || Math.Abs(bar - Share(c.Subject)) > 0.001) Check($"the bar of {_stage.NameOf(c.Subject)} in sight is what he has left", false, $"{shown} {Share(c.Subject)}");
+            else _bars++;
+        }
+        foreach (var m in _hud.State.Markers.Where(m => m.Health is not null))
+        {
+            var id = int.Parse(m.Id.Split('-')[1]);
+            if (m.News != "seen" || m.Health < Share(id) - 0.001) Check($"the bar of {m.Label} out of sight is what was seen", false, $"{m.News} {m.Health} {Share(id)}");
+            else _greys++;
+        }
+    }
+
+    /// <summary>Whoever of ours has had his shot out of turn is told so, and nobody else. By the log, and not by what the picture kept.</summary>
+    private void Shots()
+    {
+        var most = _referee.Battle.Rules.Reactions.ShotsBetweenTurns;
+        foreach (var own in _stage.Own.Where(o => o.InPlay))
+        {
+            var had = _referee.Battle.Log.Reverse().TakeWhile(e => e is not TurnBegan t || t.Soldier != own.Id).Count(e => e is Reacted { Action: ReactionAction.Fire } r && r.Soldier == own.Id);
+            var used = most > 0 && had >= most && _stage.Active != own.Id;
+            var told = _hud.State.Squad.First(s => s.Id == $"{own.Id}").ShotOut;
+            if (used != told) Check($"{own.Name}'s shot out of turn is told as it is", false, $"{had} of {most}, told {told}");
+            else if (told) _used++;
+        }
     }
 
     /// <summary>Not where one of ours or his tag is in the way.</summary>

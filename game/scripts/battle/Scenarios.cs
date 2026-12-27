@@ -11,7 +11,7 @@ namespace Hexcom.Game.Play;
 /// <summary>Moments worth a picture. The match is played by bots without one until the moment comes, then the picture takes over from there.</summary>
 public static class Scenarios
 {
-    public const string Names = "start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago round ambush within power short lost heard stranger signs lean vault barrier window";
+    public const string Names = "start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago round ambush within power short lost heard stranger signs lean vault barrier window wounded bled spent second";
 
     /// <summary>Whether a battle has got to a scenario's moment. Null for a name that is not one.</summary>
     public static Func<Battle, bool>? Reached(string name) => name switch
@@ -40,6 +40,12 @@ public static class Scenarios
         // one the active soldier sees and one only a mate does.
         "lost" => b => Ours(b) && Out(b, c => c is { Identified: true, How: LearnedBy.Sight }),
         "heard" => b => Ours(b) && Out(b, c => c is { Identified: true, How: LearnedBy.Sound, Blur: > 0.6 }),
+        // A guard hurt already: in sight, and gone from it.
+        "wounded" => b => Ours(b) && b.View(Side.Player).Contacts.Any(c => c.InView && Hurt(b, c)),
+        "bled" => b => Ours(b) && Out(b, c => c is { Identified: true, How: LearnedBy.Sight } && b.View(Side.Player).EventsFrom(0).OfType<Hurt>().Any(h => h.Soldier == c.Subject)),
+        // One of ours who has had his shot out of turn.
+        "spent" => b => Ours(b) && b.View(Side.Player).Own.Any(o => o.InPlay && o != b.Active && b.Log.OfType<Reacted>().LastOrDefault(r => r.Soldier == o.Id && r.Action == ReactionAction.Fire) is { } r
+            && b.Log.OfType<TurnBegan>().LastOrDefault(t => t.Soldier == o.Id) is { } t && t.Index < r.Index),
         "stranger" => b => Ours(b) && Out(b, c => c.How == LearnedBy.Sound && Stranger(b, c)),
         "signs" => b => Ours(b) && Sees(b) && b.View(Side.Player).Contacts.Any(c => c.InView && b.View(Side.Player).ContactsOf(b.Active!.Id).All(o => o.Subject != c.Subject || !o.InView))
             && Out(b, c => c is { Identified: true, How: LearnedBy.Sight }) && Out(b, c => c is { Identified: true, How: LearnedBy.Sound, Blur: > 0.6 }) && Out(b, c => Stranger(b, c))
@@ -60,6 +66,8 @@ public static class Scenarios
 
     /// <summary>The action to have chosen once there, or null.</summary>
     public static string? Then(string name) => name switch { "aiming" or "lean" or "second" => "fire:Standard", "burst" => "fire:Burst", "overwatch" => "overwatch", "grenade" or "round" => "grenade", "smoke" => "smoke", _ => null };
+
+    private static bool Hurt(Battle b, Contact c) => b.Everyone[c.Subject] is var him && him.HitPoints < him.Stats.HitPoints;
 
     /// <summary>Whom the active soldier would lean out to throw a grenade at.</summary>
     public static Contact? Round(Battle b) => b.View(Side.Player).Contacts.OrderByDescending(c => c.InView)

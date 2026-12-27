@@ -328,21 +328,26 @@ public partial class TagLayer : HudPart
             else this.Words(new Vector2(x, at.Y - 7), second, Strong, Second, colour.Fade(strength));
             if (chance is not null)
                 this.Words(new Vector2(mirrored ? plate.Position.X + 8 : x + words + 10, at.Y - 11), chance, Strong, 21, OfChance(State.Target!.Chance));
-            if (e.Health is { } health and < 0.99f)
-            {
-                DrawRect(new Rect2(plate.Position.X, plate.End.Y, plate.Size.X, 2), new Color(Dark, 0.7f));
-                DrawRect(new Rect2(plate.Position.X, plate.End.Y, plate.Size.X * Mathf.Clamp(health, 0, 1), 2), Red.Fade(strength));
-            }
+            Left(new Vector2(plate.Position.X, plate.End.Y), plate.Size.X, e.Health, Theirs.Fade(strength));
         }
         else if (from.Y < foot.Y) DrawLine(from, foot, colour.Fade(0.5f * strength), 1f, true);
 
         Badge(at, e, memory, colour, strength, target || Hot == e.Id);
+        if (level == 0) Left(at + new Vector2(-R - 2, R + 4), 2 * R + 4, e.Health, Theirs.Fade(strength));
         if (watching) this.Outline(Diamond(at, R + 4), Amber, 1.4f);
         var id = e.Id;
         var zone = mirrored ? new Rect2(at + new Vector2(-shape.End.X, shape.Position.Y), shape.Size) : new Rect2(at + shape.Position, shape.Size);
         Zone(zone, id, () => Hud.RaiseClick(id));
         // His body answers as well as his tag.
         Zone(new Rect2(head.X - 12, head.Y - 6, 24, 40), id, () => Hud.RaiseClick(id));
+    }
+
+    /// <summary>What is left of him, a hair under his sign: drawn for everybody in sight, whole or not, so that a man without one is a man not seen.</summary>
+    private void Left(Vector2 at, float wide, float? health, Color colour)
+    {
+        if (health is not { } share) return;
+        DrawRect(new Rect2(at, new Vector2(wide, 2)), new Color(Dark, 0.7f * colour.A));
+        DrawRect(new Rect2(at, new Vector2(wide * Mathf.Clamp(share, 0, 1), 2)), colour);
     }
 
     /// <summary>The sizes of the two lines of a tag, and how tall it is with one and with both.</summary>
@@ -416,7 +421,7 @@ public partial class TagLayer : HudPart
             var hot = Hot == s.Id;
             var called = s.Name;
             // Held arcs and the core in words: one who has the core is found before anybody's name is read.
-            var also = s.CarryingCore ? "core" : s.AmbushSet ? "ambush" : s.Overwatch ? "overwatch" : "";
+            var also = s.CarryingCore ? "core" : s.AmbushSet ? "ambush" : s.Overwatch ? "overwatch" : s.ShotOut ? "reaction used" : "";
             // Nothing is drawn for a man nobody can see. That is as it should be, and what should be needs no sign.
             var sign = s.Notice == Notice.Hidden ? 0f : many > 1 ? 23f : 13f;
             var wide = sign + HudStyle.Width(called, Strong, 15) + (also == "" ? 0 : 6 + HudStyle.Width(also, Body, 13));
@@ -620,6 +625,8 @@ public partial class TagLayer : HudPart
         Under(shape with { Position = at + shape.Position }, 1);
         this.Words(new Vector2(at.X - name / 2f, at.Y + shape.Position.Y), first, Strong, 14, colour);
         if (both) this.Words(new Vector2(at.X - HudStyle.Width(second, Body, 13) / 2f, at.Y - 15), second, Body, 13, Soft.Fade(colour.A));
+        // Grey, and only where the line above says when that was.
+        if (both) Left(new Vector2(at.X + full.Position.X, at.Y), full.Size.X, m.Health, Faint.Fade(colour.A));
         if (See(m.At, out var foot)) Zone(new Rect2(on.X - 10, on.Y, 20, Mathf.Max(12, foot.Y - on.Y)), m.Id, null);
     }
 

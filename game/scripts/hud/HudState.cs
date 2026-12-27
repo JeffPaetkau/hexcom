@@ -447,6 +447,9 @@ public sealed record SquadTag
     public bool Overwatch { get; init; }
     public bool AmbushSet { get; init; }
     public bool CarryingCore { get; init; }
+
+    /// <summary>He has had his shot out of turn and gets no other before his own next turn.</summary>
+    public bool ShotOut { get; init; }
 }
 
 public enum MarkerKind
@@ -499,6 +502,9 @@ public sealed record MarkerView
     /// <summary>For <see cref="MarkerKind.LastSeen"/>: how the last news of him came, as it stands before "2 rounds ago": "seen", "heard", "fired".</summary>
     public string News { get; init; } = "seen";
 
+    /// <summary>For <see cref="MarkerKind.LastSeen"/>: his health as it was when he was last seen, 0 to 1. Null says nothing about it.</summary>
+    public float? Health { get; init; }
+
     /// <summary>1 fresh, towards 0 as it goes stale; the marker fades with it.</summary>
     public float Freshness { get; init; } = 1f;
 
@@ -520,6 +526,9 @@ public sealed record ReactionView
 
     /// <summary>AP he has for it.</summary>
     public int Bank { get; init; }
+
+    /// <summary>If he fires now he fires no more before his own next turn.</summary>
+    public bool OneShot { get; init; }
 
     /// <summary>How he comes to have the chance: "Overwatch", "Surprise", "Ambush".</summary>
     public required string Why { get; init; }

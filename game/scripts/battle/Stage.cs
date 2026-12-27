@@ -21,7 +21,8 @@ public sealed class Stage
     private readonly Dictionary<int, OwnState> _own = new();
     private readonly List<HeardNoise> _noises = new();
     private readonly HashSet<int> _fallen = new();
-    private readonly Dictionary<int, int> _left = new();
+    private readonly Dictionary<int, HealthSeen> _health = new();
+    private readonly Dictionary<int, int> _shotsOut = new();
     private int _nextNoise;
 
     public Snapshot? Last { get; private set; }
@@ -50,8 +51,11 @@ public sealed class Stage
 
     private int _lastShot = -10;
 
-    /// <summary>What an opponent has left, if we saw him hit.</summary>
-    public int? LeftOf(int subject) => _left.TryGetValue(subject, out var left) ? left : null;
+    /// <summary>What an opponent had left when one of ours last had him in view. What befell him since is known to nobody and stands nowhere.</summary>
+    public HealthSeen? HealthOf(int subject) => _health.GetValueOrDefault(subject);
+
+    /// <summary>How often he has fired out of turn since his own last turn.</summary>
+    public int ShotsOut(int own) => _shotsOut.GetValueOrDefault(own);
 
     /// <summary>Goes up whenever anything here changed, so the feed knows to look again.</summary>
     public int Version { get; private set; }
@@ -167,6 +171,7 @@ public sealed class Stage
         Mission = snapshot.Mission;
         Strip = snapshot.Strip;
         Remembered = snapshot.Remembered;
+        foreach (var seen in snapshot.Health) _health[seen.Soldier] = seen;
         _fading.Clear();
         _own.Clear();
         foreach (var s in snapshot.Own) _own[s.Id] = s;
@@ -205,6 +210,7 @@ public sealed class Stage
                 _noises.RemoveAll(n => r.Round - n.Round >= NoiseRounds);
                 break;
             case TurnBegan t:
+                _shotsOut.Remove(t.Soldier);
                 Active = IsOurs(t.Soldier) ? t.Soldier : null;
                 if (Active is not null) Viewer = Active;
                 break;
@@ -232,8 +238,14 @@ public sealed class Stage
             case Hurt h when _own.TryGetValue(h.Soldier, out var hurt):
                 Without(h.Soldier, hurt with { Hp = h.HitPointsLeft, Down = h.HitPointsLeft <= 0 });
                 break;
-            case Hurt h:
-                _left[h.Soldier] = h.HitPointsLeft;
+            case Hurt h when _health.TryGetValue(h.Soldier, out var was):
+                _health[h.Soldier] = was with { Left = h.HitPointsLeft };
+                break;
+            case HealthSeen seen:
+                _health[seen.Soldier] = seen;
+                break;
+            case Reacted { Action: ReactionAction.Fire } r2 when _own.ContainsKey(r2.Soldier):
+                _shotsOut[r2.Soldier] = ShotsOut(r2.Soldier) + 1;
                 break;
             case WentDown d:
                 if (_own.TryGetValue(d.Soldier, out var lost)) Without(d.Soldier, lost with { Hp = 0, Down = true });

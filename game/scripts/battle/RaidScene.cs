@@ -332,7 +332,7 @@ public partial class RaidScene : Node3D
             _still = 0;
             _tips.Heed(e, _stage);
             // What was shown, in the log: when somebody says that a thing looked wrong it can be found again.
-            if (!_asked.Unattended && e is not (NoiseHeard or ContactChanged)) GD.Print($"  {e}");
+            if (!_asked.Unattended && e is not (NoiseHeard or ContactChanged or HealthSeen)) GD.Print($"  {e}");
         };
 
         _intent = new Intent(_referee, _stage, _survey, _cast, _camera, _site, _hud, _footing) { Hands = !_asked.Unattended || _asked.HandTest };
@@ -366,6 +366,11 @@ public partial class RaidScene : Node3D
         if (_battle.Mission.PowerCut) _site.SetPower(false);
 
         _stage.Set(_referee.Look());
+        if (_asked.Scenario is not null)
+        {
+            foreach (var e in _referee.SoFar()) _stage.Apply(e);
+            _stage.Set(_referee.Look());
+        }
         _cast.Settle(true);
         _playback.KnowThem();
         _playback.SetSmoke(_asked.Smoke is { } puff ? new[] { Puff(field, puff) } : _referee.View.Field.Clouds);
