@@ -128,6 +128,43 @@ public partial class SoldierDemo
         }
     }
 
+    /// <summary><c>--falls --holds FOLDER</c>: one of ours and one of theirs, how each holds his rifle, from the left front and from behind his right shoulder.</summary>
+    private async System.Threading.Tasks.Task Holds()
+    {
+        System.IO.Directory.CreateDirectory(_args["holds"]);
+        string only = _args.GetValueOrDefault("only", "");
+        foreach (bool ours in new[] { true, false })
+        foreach (string what in new[] { "aim", "aimup", "aimdown", "lowaim", "ready", "lowready", "wary", "low", "short", "mag1", "mag2", "mag3", "mag4", "mag5" })
+        {
+            if (only != "" && !only.Split(',').Contains(what)) continue;
+            Soldier s = Soldier.Create(ours ? SoldierLook.Squad(SoldierRole.Scout) : new SoldierLook(Faction.Enemy, SoldierRole.Trooper) { Seed = 1, Variant = 1 });
+            _stage.AddChild(s); s.ByHand = true; s.PlaceAt(Vector3.Zero, 0); s.SetMood(what == "wary" ? SoldierMood.Wary : SoldierMood.Alert); s.Barrier = _ => -0.6f;
+            if (what.StartsWith("low") && what != "low") { s.Instant = true; _ = s.SetStance(SoldierStance.Crouched); s.Instant = false; }
+            if (what.Contains("aim")) s.AimAt(new Vector3(0, what == "aimup" ? 9 : what == "aimdown" ? -6 : 1.4f, -15));
+            if (what == "low") { s.Edge = 0.4f; s.Others = _ => -0.6f; }
+            if (what == "short") { s.Crowded = 1; s.AimAt(new Vector3(0, 1.3f, -15)); s.Others = at => 0.17f - at.DistanceTo(new Vector3(0, at.Y, -0.75f)); s.WillShoot(9); }
+            for (int f = 0; f < 120; f++) s.Advance(1 / 60f);
+            if (what.StartsWith("mag"))
+            {
+                s.Reload();
+                float till = new[] { 0.42f, 0.60f, 1.10f, 1.58f, 2.04f }[what[3] - '1'];
+                for (int f = 0; f < till * 60; f++) s.Advance(1 / 60f);
+            }
+
+            GD.Print($"HOLD {(ours ? "ours" : "theirs")} {what}: {s.HowHeAims()} hands {s.Errors().Hand * 100:0.0} cm off");
+            if (_view == null || DisplayServer.GetName() == "headless") { s.Free(); continue; }
+            float at0 = what.StartsWith("low") && what != "low" ? 0.95f : 1.35f;
+            foreach ((string name, Vector3 from, Vector3 to) in new[] { ("a", new Vector3(-1.5f, at0 + 0.15f, -1.25f), new Vector3(0, at0, -0.15f)), ("b", new Vector3(1.6f, at0 + 0.25f, 0.35f), new Vector3(0, at0, -0.2f)) })
+            {
+                _camera.Fov = 34; _camera.LookAtFromPosition(from, to);
+                for (int k = 0; k < 4; k++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                _view.GetTexture().GetImage().SaveJpg(System.IO.Path.Combine(_args["holds"], $"{(ours ? "o" : "t")}-{what}-{name}.jpg"), 0.93f);
+            }
+
+            s.Free();
+        }
+    }
+
     /// <summary><c>--falls --low 1</c>: tries ways to hold the weapon down close to him, standing and walking, and says how near it comes to his own legs and how far it stands out before him.</summary>
     private void TryLow(bool crouched)
     {
@@ -212,6 +249,7 @@ public partial class SoldierDemo
     {
         if (Has("film")) return FilmFalls();
         if (Has("room")) return Room();
+        if (Has("holds")) return Holds();
         if (Has("low")) { TryLow(false); TryLow(true); return System.Threading.Tasks.Task.CompletedTask; }
         int many = (int)Number("falls", 200), bad = 0;
         var all = new List<(string What, string Story, float Knee, float Down, float Asleep, float Deep, float Late, float Bent, float Apart, float Reach, float High)>();
