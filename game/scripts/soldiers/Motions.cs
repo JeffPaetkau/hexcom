@@ -293,7 +293,8 @@ internal sealed class VaultMotion : Motion
         if (beside > 0)
         {
             Pose along = q;
-            along.Gun = new(0.28f, -0.20f, -0.02f);
+            // Higher against the shoulder until his hand is past the edge.
+            along.Gun = new(0.29f, -0.20f + 0.13f * (1 - Mathf.SmoothStep(0.26f, 0.38f, t)), 0.02f);
             along.GunTurn = Rig.Turn(-84, 4, 0).GetRotationQuaternion();
             q = Pose.Lerp(q, along, beside);
         }
@@ -302,7 +303,7 @@ internal sealed class VaultMotion : Motion
         Vector3 shoulders = body.Pelvis + new Basis(body.Chest) * (Rig.Shoulders - Rig.Rest[Rig.Pelvis]);
         float reach = (body.Hand[0] - shoulders - new Basis(body.Chest) * new Vector3(-0.2114f, 0, 0)).Length();
         float on = _over.HandOn(t) * Mathf.Clamp((0.74f - reach) / 0.16f, 0, 1);
-        body.Hand[0].Y += 0.16f * (1 - on); body.Elbow[0].Y += 0.16f * (1 - on);
+        body.Hand[0].Y += 0.26f * (1 - on); body.Elbow[0].Y += 0.30f * (1 - on);
         // Before and after, his hands are where they are when he stands.
         body.Arm[0] = Mathf.SmoothStep(0.02f, 0.10f, t) * (1 - Mathf.SmoothStep(0.76f, 0.88f, t)); body.Arm[1] = 0.5f * body.Arm[0];
         q.LeftOpen = on; q.LeftPlaced = 0;

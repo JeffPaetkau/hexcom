@@ -50,8 +50,8 @@ internal sealed class Crossings
                 new[] { 0.33f, -W - 0.09f, H + 0.19f, 0.10f, 66, 72, 0, 74, 82, 0, 32, 6, 50, -14, 30, 44 },
                 new[] { 0.43f, 0.02f, H + 0.18f, 0.14f, 76, 84, 6, 80, 88, 6, 2, 12, 44, 14, 34, 54 },
                 new[] { 0.53f, W + 0.13f, H + 0.15f, 0.14f, 80, 80, 10, 80, 84, 10, -8, 2, 40, 54, 28, 50 },
-                new[] { 0.62f, W + 0.34f, H - 0.02f, 0.4f * E + 0.12f, 76, 64, 6, 70, 72, 6, 6, -2, 62, 58, 12, 36 },
-                new[] { 0.70f, W + 0.47f, 0.92f, 0.75f * E + 0.06f, 56, 42, 0, 50, 54, 0, 48, 0, 92, 50, 8, 38 },
+                new[] { 0.62f, W + 0.34f, H - 0.02f, 0.2f * E + 0.12f, 76, 64, 6, 70, 72, 6, 6, -2, 62, 58, 12, 36 },
+                new[] { 0.70f, W + 0.47f, 0.92f, 0.65f * E + 0.06f, 56, 42, 0, 50, 54, 0, 48, 0, 92, 50, 8, 38 },
                 new[] { 0.78f, W + 0.53f, 0.66f, E + 0.02f, 24, 34, 0, 22, 48, 0, 74, 4, 110, 60, 6, 90 },
                 new[] { 0.86f, late, 0.60f, E, 8, 28, 0, 6, 42, 0, 84, 6, 106, 56, 6, 104 },
                 new[] { 1.00f, A1, 0.84f, E, 0, 12, 0, 0, 24, 0, 44, 4, 52, 14, 4, 46 },
@@ -105,7 +105,7 @@ internal sealed class Crossings
     public float HandOn(float t) => _rolls ? Mathf.SmoothStep(0.06f, 0.19f, t) * (1 - Mathf.SmoothStep(0.60f, 0.74f, t)) : Mathf.SmoothStep(0.06f, 0.18f, t) * (1 - Mathf.SmoothStep(0.36f, 0.50f, t));
 
     /// <summary>How much of the rifle's way out to his right side, along his trunk, it has gone: rolling he must not lie on it.</summary>
-    public float Beside(float t) => _rolls ? Mathf.SmoothStep(0.10f, 0.22f, t) * (1 - Mathf.SmoothStep(0.70f, 0.84f, t)) : 0;
+    public float Beside(float t) => _rolls ? Mathf.SmoothStep(0.05f, 0.17f, t) * (1 - Mathf.SmoothStep(0.70f, 0.84f, t)) : 0;
 
     /// <summary>His chest as a posture says it: forward, left, right.</summary>
     public Vector3 Chest(float t) { float[] v = At(_body, _bodyGo, t); return new(v[7], v[6], 0); }
