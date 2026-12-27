@@ -6,12 +6,15 @@ namespace Hexcom.Game.SiteParts;
 /// <summary>What the rooms were fitted out with, last: seamless, dull, wiped down once a week. People have since put their mugs on it.</summary>
 internal static partial class Parts
 {
+    /// <summary>The dark half of it: plastic right through, so no edge of it wears to anything else.</summary>
+    private static readonly Finish Ebon = new(Stuff.Dark, new Color(0.190f, 0.192f, 0.192f), 0.62f);
+
     private static readonly Finish Moulded = new(Stuff.Dark, new Color(0.450f, 0.455f, 0.435f), 0.66f);
 
     /// <summary>What holds the core: a turned pedestal, three claws shut over it, and its leads run off over the floor. The core itself is separate, since it gets stolen.</summary>
     private static void Cradle(Kit k, float w, float d, float h)
     {
-        var dark = Paints.Slate.Darker(0.62f);
+        var dark = Ebon;
         k.Block(Vector3.Zero, P(w, 0.05f, d), Paints.Tread.Darker(0.8f), 0.02f);
         k.Lathe(new Vector2[] { new(0.50f, 0.05f), new(0.50f, 0.12f), new(0.43f, 0.18f), new(0.37f, 0.30f), new(0.37f, 0.42f), new(0.44f, 0.54f), new(0.45f, 0.62f), new(0.42f, 0.66f), new(0.25f, 0.66f), new(0.23f, 0.62f), new(0, 0.62f) }, Moulded, 30);
         k.Lathe(new Vector2[] { new(0.374f, 0.31f), new(0.380f, 0.32f), new(0.380f, 0.40f), new(0.374f, 0.41f) }, dark, 30);
@@ -33,7 +36,7 @@ internal static partial class Parts
         // The long side is the front, whichever way the box lies.
         if (d > w) { k.Push(Vector3.Zero, 90); (w, d) = (d, w); }
         else k.Push(Vector3.Zero, 0);
-        var dark = Paints.Slate.Darker(0.50f);
+        var dark = Ebon;
         k.Block(Vector3.Zero, P(w, 0.12f, d - 0.02f), dark, 0.02f);
         k.Block(P(0, 0.12f, 0), P(w - 0.05f, h - 0.26f, d * 0.42f), dark.Darker(0.9f), 0.01f);
         var bays = Mathf.Max(1, Mathf.RoundToInt(w / Mathf.Min(d, 0.72f)));
@@ -64,7 +67,7 @@ internal static partial class Parts
     private static void Console(Kit k, float w, float d, float h, Random rng)
     {
         const float top = 0.74f;
-        var dark = Paints.Slate.Darker(0.55f);
+        var dark = Ebon;
         k.Block(P(0, 0, -d * 0.12f), P(w - 0.10f, top - 0.05f, d * 0.62f), Moulded.Darker(0.80f), 0.04f);
         k.Block(P(0, 0, -d * 0.12f), P(w - 0.06f, 0.09f, d * 0.68f), dark, 0.01f);
         k.Box(P(0, top - 0.03f, 0), P(w, 0.06f, d), Moulded, 0.025f);
@@ -88,7 +91,7 @@ internal static partial class Parts
     /// <summary>The chart table: a thick slab on one foot, the chart under its glass, and all the same things lying on it as on any other table.</summary>
     private static void MapTable(Kit k, float w, float d, float h, Random rng)
     {
-        var dark = Paints.Slate.Darker(0.55f);
+        var dark = Ebon;
         k.Taper(Vector3.Zero, new Vector2(w * 0.62f, d * 0.62f), new Vector2(w * 0.42f, d * 0.40f), h - 0.12f, Moulded.Darker(0.80f), 0.03f);
         k.Box(P(0, h - 0.07f, 0), P(w, 0.14f, d), Moulded, 0.05f);
         k.Box(P(0, h - 0.004f, 0), P(w - 0.16f, 0.012f, d - 0.16f), dark, 0.004f);
@@ -140,8 +143,8 @@ internal static partial class Parts
     public static void Eye(Kit k, Vector3 at, float r = 0.085f)
     {
         k.Push(at);
-        k.Box(P(0, 0.06f, 0.06f), P(0.09f, 0.14f, 0.12f), Paints.Slate, 0.02f);
-        k.Bar(P(0, 0.05f, 0.10f), P(0, 0.05f, 0.24f), 0.032f, Paints.Slate, 10);
+        k.Box(P(0, 0.06f, 0.06f), P(0.09f, 0.14f, 0.12f), Ebon, 0.02f);
+        k.Bar(P(0, 0.05f, 0.10f), P(0, 0.05f, 0.24f), 0.032f, Ebon, 10);
         k.Lathe(new Vector2[] { new(0, -r * 1.25f), new(r * 0.55f, -r * 1.10f), new(r * 0.95f, -r * 0.55f), new(r, -r * 0.35f), new(r, r * 0.75f), new(r * 0.90f, r), new(0, r * 1.05f) }, Moulded, 20, P(0, 0.05f, 0.27f));
         k.Lathe(new Vector2[] { new(r + 0.003f, -r * 0.28f), new(r + 0.003f, r * 0.30f) }, DarkGlass, 20, P(0, 0.05f, 0.27f));
         k.Pop();

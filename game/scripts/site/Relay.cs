@@ -38,7 +38,7 @@ internal sealed partial class Relay : Node3D
         }
         var top = foot + bays * bay;
         var shell = Paints.Bone.Darker(0.94f);
-        var joint = Paints.Slate.Darker(0.62f);
+        var joint = new Finish(Stuff.Dark, new Color(0.215f, 0.217f, 0.217f), 0.7f);
 
         // The new part: a collar bolted over the old legs, and the pole.
         k.Lathe(new Vector2[] { new(0.36f, -0.06f), new(0.37f, 0.02f), new(0.34f, 0.10f), new(0.22f, 0.42f), new(0.19f, 0.60f) }, Paints.Slate, 22, new Vector3(0, top, 0));

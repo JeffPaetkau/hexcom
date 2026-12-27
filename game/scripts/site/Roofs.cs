@@ -157,7 +157,7 @@ internal sealed class Roofs
         // Things carried up and not carried down again.
         _k.Scan("tyre", new Transform3D(new Basis(Vector3.Right, -1.571f), new Vector3(-7.8f, y + 0.09f, 4.7f)));
         _k.Push(new Vector3(-10.1f, y, 4.6f), 12);
-        for (var i = 0; i < 4; i++) _k.Block(new Vector3(0.03f * (i % 2), 0.05f * i, 0), new Vector3(1.3f, 0.045f, 0.22f), new Finish(Stuff.Cast, new Color(0.47f, 0.41f, 0.33f), 0.95f), 0.004f);
+        for (var i = 0; i < 4; i++) _k.Block(new Vector3(0.03f * (i % 2), 0.05f * i, 0), new Vector3(1.3f, 0.045f, 0.22f), new Finish(Stuff.Cast, new Color(0.42f, 0.405f, 0.375f), 0.95f), 0.004f);
         _k.Pop();
         // Lamps under the edge of the porch.
         for (var i = 0; i < 3; i++) _k.Box(new Vector3(5.2f + i * 2.0f, _y - 0.13f, 1.05f), new Vector3(0.6f, 0.05f, 0.10f), Paints.WarmLight with { Glow = 1.2f }, 0.006f);

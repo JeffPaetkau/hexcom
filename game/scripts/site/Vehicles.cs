@@ -39,12 +39,12 @@ internal static partial class Parts
     {
         float a = w / 2, b = d / 2;
         const float r = 0.50f;
-        var paint = new Finish(Stuff.Dark, new Color(0.400f, 0.388f, 0.310f), 0.74f, 0.05f);
+        var paint = new Finish(Stuff.Dark, new Color(0.355f, 0.350f, 0.290f), 0.76f, 0.05f);
         var dull = paint.Darker(0.86f);
         var seam = paint.Darker(0.40f);
         float[] wheels = { a - 0.98f, 0.02f, -a + 0.98f };
         foreach (var x in wheels) foreach (var s in new[] { -1f, 1f }) Rim(k, P(x, r, s * (b - 0.23f)), r, 0.30f, dull.Darker(0.8f), s);
-        k.Loft(new[] { (a - 0.03f, 1.02f, 0.62f, 0.07f, 0.12f, 3.2f), (a - 0.22f, 1.03f, 0.90f, 0.20f, 0.30f, 4.2f), (a - 0.95f, 1.12f, 1.08f, 0.44f, 0.56f, 6f), (a - 1.65f, 1.18f, 1.12f, 0.58f, 0.66f, 7f), (-a + 0.55f, 1.18f, 1.12f, 0.58f, 0.66f, 7f), (-a + 0.10f, 1.16f, 1.02f, 0.48f, 0.50f, 6f), (-a + 0.04f, 1.16f, 0.90f, 0.38f, 0.40f, 5f) }, paint, 32);
+        k.Loft(new[] { (a - 0.02f, 1.02f, 0.02f, 0.01f, 0.01f, 3f), (a - 0.03f, 1.02f, 0.62f, 0.07f, 0.12f, 3.2f), (a - 0.22f, 1.03f, 0.90f, 0.20f, 0.30f, 4.2f), (a - 0.95f, 1.12f, 1.08f, 0.44f, 0.56f, 6f), (a - 1.65f, 1.18f, 1.12f, 0.58f, 0.66f, 7f), (-a + 0.55f, 1.18f, 1.12f, 0.58f, 0.66f, 7f), (-a + 0.10f, 1.16f, 1.02f, 0.48f, 0.50f, 6f), (-a + 0.04f, 1.16f, 0.90f, 0.38f, 0.40f, 5f), (-a + 0.035f, 1.16f, 0.02f, 0.01f, 0.01f, 4f) }, paint, 32);
         // Skirts, in three lengths a side, each unbolted and bolted on again; the cells lie behind them.
         k.Push(Vector3.Zero);
         foreach (var s in new[] { -1f, 1f })
@@ -126,12 +126,13 @@ internal static partial class Parts
         foreach (var s in new[] { -1f, 1f })
         {
             k.Push(P(0, 0, s * (b - 0.13f)));
-            k.Prism(Arched(-a + 0.03f, a - 0.05f, r - 0.02f, r, floor + 0.10f, 0.20f, r + 0.07f, front, rear), 0.24f, dull, 0.035f);
+            // Never thinner over a wheel than its own rounded edge, or there would be no face left to draw.
+            k.Prism(Arched(-a + 0.03f, a - 0.05f, r - 0.02f, r, floor + 0.17f, 0.20f, r + 0.05f, front, rear), 0.24f, dull, 0.018f);
             k.Pop();
         }
         // The cab, one moulding from bumper to roof. What looks out of it is a slot a hand high, round three sides.
         float back = a - w * 0.40f, mid = (floor + h) / 2 - 0.04f, up = h - 0.03f - mid, down = mid - floor + 0.06f;
-        var cab = new[] { (a - 0.03f, mid - 0.22f, b - 0.34f, up * 0.40f, down * 0.55f, 4f), (a - 0.14f, mid - 0.14f, b - 0.20f, up * 0.70f, down * 0.80f, 5f), (a - 0.55f, mid - 0.02f, b - 0.10f, up * 0.98f, down, 6f), (a - 0.85f, mid, b - 0.09f, up, down, 7f), (back + 0.14f, mid, b - 0.09f, up, down, 7f), (back, mid, b - 0.15f, up * 0.92f, down * 0.96f, 6f) };
+        var cab = new[] { (a - 0.02f, mid - 0.22f, 0.02f, 0.01f, 0.01f, 4f), (a - 0.03f, mid - 0.22f, b - 0.34f, up * 0.40f, down * 0.55f, 4f), (a - 0.14f, mid - 0.14f, b - 0.20f, up * 0.70f, down * 0.80f, 5f), (a - 0.55f, mid - 0.02f, b - 0.10f, up * 0.98f, down, 6f), (a - 0.85f, mid, b - 0.09f, up, down, 7f), (back + 0.14f, mid, b - 0.09f, up, down, 7f), (back, mid, b - 0.15f, up * 0.92f, down * 0.96f, 6f), (back - 0.005f, mid, 0.02f, 0.01f, 0.01f, 5f) };
         k.Loft(cab, paint, 34);
         k.Push(new Transform3D(new Basis(Vector3.Up, -Mathf.Pi / 2), P(back, mid, 0)));
         k.Box(Vector3.Zero, P(d - 0.42f, up + down - 0.20f, 0.05f), dull, 0.03f);

@@ -18,7 +18,7 @@ internal static partial class Parts
         if (plinth > 0.3f)
         {
             k.Lathe(new Vector2[] { new(r * 0.90f, 0), new(r * 0.90f, plinth - 0.10f), new(r * 0.96f, plinth - 0.08f), new(r * 0.96f, plinth), new(0, plinth) }, Paints.Concrete.Darker(0.98f), 28);
-            k.Box(new Vector3(0, plinth * 0.48f, r * 0.89f), new Vector3(0.52f, plinth * 0.78f, 0.05f), Paints.Slate, 0.01f);
+            k.Box(new Vector3(0, plinth * 0.48f, r * 0.89f), new Vector3(0.52f, plinth * 0.78f, 0.05f), Ebon, 0.01f);
             k.Decal(Marks.Runs, new Vector3(r * 0.63f, plinth * 0.5f, r * 0.645f), new Vector3(1, 0, 1), Vector3.Up, r * 0.7f, plinth * 0.8f, new Color(1, 1, 1, 0.6f), 0, 0.02f);
         }
         // Rather more than half a ball, cut off where it is bolted down.
@@ -35,7 +35,7 @@ internal static partial class Parts
             p[i, j] = new Vector3(Mathf.Cos(a) * Mathf.Cos(b) * r, middle + Mathf.Sin(a) * r, Mathf.Cos(a) * Mathf.Sin(b) * r);
         }
         k.Net(p, shell, new Vector3(0, middle, 0), true);
-        k.Lathe(new Vector2[] { new(r * 0.90f, plinth), new(r * 0.93f, plinth + 0.02f), new(r * 0.93f, plinth + 0.09f), new(r * 0.90f, plinth + 0.10f) }, Paints.Slate, 32);
+        k.Lathe(new Vector2[] { new(r * 0.90f, plinth), new(r * 0.93f, plinth + 0.02f), new(r * 0.93f, plinth + 0.09f), new(r * 0.90f, plinth + 0.10f) }, Ebon, 32);
         // The seams: gores that change width at each belt, so that no four corners meet.
         Vector3 On(float a, float b) => new(Mathf.Cos(a) * Mathf.Cos(b) * r, middle + Mathf.Sin(a) * r, Mathf.Cos(a) * Mathf.Sin(b) * r);
         float[] belts = { low + 0.10f, 0.12f, 0.62f, 1.12f };
@@ -64,7 +64,7 @@ internal static partial class Parts
     {
         k.Push(at, turn);
         var shell = new Finish(Stuff.Dark, new Color(0.495f, 0.500f, 0.478f), 0.70f);
-        var dark = Paints.Slate.Darker(0.55f);
+        var dark = Ebon;
         foreach (var x in new[] { -0.36f, 0.36f }) foreach (var z in new[] { -0.36f, 0.36f }) k.Box(new Vector3(x * w, 0.07f, z * w), new Vector3(0.12f, 0.14f, 0.12f), Paints.Concrete.Darker(0.85f), 0.01f);
         k.Box(new Vector3(0, 0.12f + (h - 0.34f) / 2, 0), new Vector3(w, h - 0.34f, w), shell, w * 0.10f);
         for (var i = 0; i < 4; i++)
@@ -101,9 +101,9 @@ internal static partial class Parts
             k.Bar(new Vector3(s * wide * 0.32f, 0.08f, -tall * 0.42f), new Vector3(s * wide * 0.32f, up + tall * 0.18f, -tall * 0.14f), 0.022f, Paints.Galvanised, 6);
         }
         k.Push(new Transform3D(new Basis(Vector3.Right, -lean), new Vector3(0, up, 0)));
-        k.Box(Vector3.Zero, new Vector3(wide, tall, 0.09f), Paints.Slate.Darker(0.62f), 0.02f);
+        k.Box(Vector3.Zero, new Vector3(wide, tall, 0.09f), Ebon, 0.02f);
         k.Box(new Vector3(0, 0, 0.05f), new Vector3(wide - 0.05f, tall - 0.05f, 0.05f), Paints.Bone.Darker(0.90f), 0.02f);
-        k.Box(new Vector3(0, 0, 0.076f), new Vector3(0.010f, tall - 0.05f, 0.003f), Paints.Slate.Darker(0.62f), 0);
+        k.Box(new Vector3(0, 0, 0.076f), new Vector3(0.010f, tall - 0.05f, 0.003f), Ebon, 0);
         k.Decal(Marks.Runs, new Vector3(0, 0, 0.075f), Vector3.Back, Vector3.Up, wide * 0.9f, tall * 0.9f, new Color(1, 1, 1, 0.55f), 0, 0.006f);
         k.Pop();
         k.Pop();

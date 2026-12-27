@@ -78,13 +78,13 @@ internal sealed class SiteBuildings
 
     private static Style Of(string building) => building switch
     {
-        "main" => new(Clothing.Cast, new(Stuff.SlabWall, new Color(0.545f, 0.535f, 0.510f), 0.92f), Paints.Galvanised, new(Stuff.Paint, new Color(0.405f, 0.440f, 0.455f), 0.6f),
+        "main" => new(Clothing.Cast, new(Stuff.SlabWall, new Color(0.545f, 0.535f, 0.510f), 0.92f), Paints.Galvanised, new(Stuff.Dark, new Color(0.405f, 0.440f, 0.455f), 0.66f),
             new(Stuff.Blockwork, new Color(0.575f, 0.560f, 0.515f), 0.85f), new(Stuff.Peeling, new Color(0.390f, 0.415f, 0.375f), 0.6f)),
         "barracks" => new(Clothing.Sheet, new(Stuff.Paint, new Color(0.440f, 0.450f, 0.405f), 0.7f, 0.05f), Paints.Galvanised, new(Stuff.Paint, new Color(0.400f, 0.330f, 0.255f), 0.65f),
             new(Stuff.Cast, new Color(0.620f, 0.590f, 0.520f), 0.85f), new(Stuff.Peeling, new Color(0.455f, 0.445f, 0.375f), 0.6f)),
         "shed" => new(Clothing.Block, new(Stuff.Blockwork, new Color(0.530f, 0.515f, 0.480f), 0.92f), Paints.Galvanised, new(Stuff.Paint, new Color(0.360f, 0.375f, 0.335f), 0.6f),
             new(Stuff.Blockwork, new Color(0.575f, 0.570f, 0.540f), 0.85f), new(Stuff.Blockwork, new Color(0.440f, 0.450f, 0.430f), 0.7f)),
-        _ => new(Clothing.Cabin, new(Stuff.Paint, new Color(0.590f, 0.580f, 0.540f), 0.65f, 0.05f), Paints.Slate, new(Stuff.Paint, new Color(0.345f, 0.385f, 0.375f), 0.6f),
+        _ => new(Clothing.Cabin, new(Stuff.Paint, new Color(0.590f, 0.580f, 0.540f), 0.65f, 0.05f), Paints.Slate, new(Stuff.Dark, new Color(0.345f, 0.385f, 0.375f), 0.66f),
             new(Stuff.Paint, new Color(0.640f, 0.630f, 0.590f), 0.7f), new(Stuff.Paint, new Color(0.600f, 0.590f, 0.550f), 0.7f)),
     };
 
@@ -427,6 +427,7 @@ internal sealed class SiteBuildings
             front.Push(new Transform3D(new Basis(Vector3.Right, 0.10f), new Vector3(middle, high + 0.50f, half + 0.42f)));
             front.Box(Vector3.Zero, new Vector3(wide + 0.5f, 0.075f, 0.84f), Moulding.Darker(0.92f), 0.03f);
             front.Pop();
+            foreach (var x in new[] { x0 - 0.15f, x1 + 0.15f }) front.Box(new Vector3(x, high + 0.33f, half + 0.24f), new Vector3(0.09f, 0.30f, 0.44f), Moulding.Darker(0.88f), 0.03f);
             front.Box(new Vector3(middle, high + 0.14f, half + 0.16f), new Vector3(0.46f, 0.055f, 0.02f), Paints.WarmLight with { Glow = 1.3f }, 0.006f);
             Parts.Eye(front, new Vector3(x1 + 0.52f, 2.62f, half + 0.06f));
         }
