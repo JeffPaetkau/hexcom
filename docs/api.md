@@ -82,8 +82,9 @@ not assume a hex every 5 ticks. Near a wall the spot is a little off the hex's c
 In order, with `At` in battle ticks (when it begins) and `KnownTo`. `View.EventsFrom` has already filtered them. Rules for the picture:
 
 - `Stepped` covers `At` to `At + Ticks`. For an opponent it comes only when he is in view at one end; `ToView` false means fade him out.
-- `ShotFired` is one round, one event each. If your side could not see the shooter you get `ShotGlimpsed` instead: an end, and a rough start.
-- `Hurt` and `WentDown` follow the round that did it, at the same tick.
+- `ShotFired` is one round, one event each. If your side could not see the shooter you get `ShotGlimpsed` instead: an end, and `From`, which is only the nearest of the eight winds it
+  came from (a point 20 m that way from the end, never on the line of the shot). For a wall `Face` says which way the side faces that was hit. A far one is told only if your side can know of it.
+- `Hurt` and `WentDown` follow the round that did it, at the same tick. `By` is null for a side that did not see who it was; then the log has one event for each side.
 - `ContactChanged` carries the whole new `Contact`: move the marker or figure from it. `NoiseHeard` is a sound marker.
 - `Reacted` names the reaction; its shot, turn or call follows as ordinary events.
 - Turn, stance, door, glass, alarm, grenade, core and exits each have their own.
