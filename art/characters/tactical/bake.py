@@ -30,8 +30,8 @@ SIZE = int(sys.argv[sys.argv.index("--size") + 1]) if "--size" in sys.argv else 
 # What each of Morgan's things becomes. dyed: (print or webbing, how light it is against that, how much of its own contrast it keeps); or a colour of its own.
 DYE = {
     "squad": {"trousers": (1, 1.0, .75), "shirt": (1, 1.0, .75), "carrier": (.5, 1.0, .9), "belt": (.5, .92, .9), "armour": (.5, .80, .8), "boots": ((.29, .245, .19), .9), "gloves": ((.27, .245, .20), .8), "neck": ((.30, .24, .20), 1)},
-    "enemy": {"trousers": (1, 1.0, .75), "shirt": (1, 1.0, .75), "boots": ((.135, .120, .105), .9), "gloves": ((.17, .165, .125), .8), "neck": ((.30, .24, .20), 1)},
-    "off": {"trousers": (1, 1.05, .75), "tee": (.5, 1.10, .85), "arms": ((.62, .50, .42), 1), "boots": ((.135, .120, .105), .9), "gloves": ((.17, .165, .125), .8), "neck": ((.62, .50, .42), 1)},
+    "enemy": {"trousers": (1, 1.0, .75), "shirt": (1, 1.0, .75), "loft": (1, 1.0, 0), "boots": ((.135, .120, .105), .9), "gloves": ((.17, .165, .125), .8), "neck": ((.30, .24, .20), 1)},
+    "off": {"trousers": (1, 1.05, .75), "tee": (.5, 1.10, .85), "loft_tee": (.5, 1.10, 0), "arms": ((.62, .50, .42), 1), "boots": ((.135, .120, .105), .9), "gloves": ((.17, .165, .125), .8), "neck": ((.62, .50, .42), 1)},
 }
 SKIN = .12                                                                  # base alpha for what is his own skin: the game makes it as dark as he is
 
@@ -44,11 +44,11 @@ def look(tex, uv):
 
 
 def surface(faction):
-    path = f"{R.CACHE}/surface_{faction}.npz"; mark = repr(DYE[faction]) + "3"
+    path = f"{R.CACHE}/surface_{faction}.npz"; mark = repr(DYE[faction]) + "7"
     if os.path.exists(path):
         s = np.load(path)
-        if str(s["mark"]) == mark: return [s[k] for k in "pnco"]
-    s = spread(faction); np.savez(path, mark=mark, **dict(zip("pnco", s))); return s
+        if str(s["mark"]) == mark: return [s[k] for k in "pndco"]
+    s = spread(faction); np.savez(path, mark=mark, **dict(zip("pndco", s))); return s
 
 
 def pictured(h, t, uv, nm):
@@ -58,11 +58,22 @@ def pictured(h, t, uv, nm):
     tan /= np.maximum(np.linalg.norm(tan, axis=1, keepdims=True), 1e-9); bit /= np.maximum(np.linalg.norm(bit, axis=1, keepdims=True), 1e-9); return tan[t] * nm[:, :1] + bit[t] * nm[:, 1:2]
 
 
+def tailoring(p, n):
+    """What is sewn on a field jacket's front: the flap over its buttons, two breast pockets with flaps, a drawcord at the waist. As a bend of the surface."""
+    s = lambda x: np.clip(.5 + x / .0036, 0, 1)  # noqa: E731
+    def high(q):
+        x, y = q[:, 0], q[:, 1]; a = np.abs(x); front = (n[:, 2] < -.15); pocket = s(.064 - np.abs(a - .098 + .02 * (y - 1.36))) * s(1.462 - y) * s(y - 1.315); flap = s(.066 - np.abs(a - .098 + .02 * (y - 1.36))) * s(1.466 - y) * s(y - 1.418 - .012 * np.abs(a - .098) / .066)
+        return front * (.0022 * s(.021 - np.abs(x - .004)) + .0016 * pocket + .0018 * flap) + .0013 * s(.0045 - np.abs(y - 1.125))
+    e = .0012; g = np.stack([(high(p + d) - high(p - d)) / (2 * e) for d in np.eye(3) * e], 1); g = g - (g * n).sum(1, keepdims=True) * n; return -np.clip(g, -1, 1) * 2.6
+
+
 def spread(faction):
-    """Points a millimetre apart over all of Morgan's that this army wears: place, normal with its relief, colour and dye, roughness and metal."""
+    """Points a millimetre apart over all of Morgan's that this army wears: place, normal, what the relief adds to it, colour and dye, roughness and metal."""
     out = []
     for part, (dye, *more) in DYE[faction].items():
         h = load(part); p, n, uv, w, t = samples(h, .00095)
+        if part.startswith("loft"):                                              # plain cloth: its folds are the shell's
+            g = fbm(p, .03)[:, None]; sewn = tailoring(p, n) if part == "loft" else 0; g = g - 3 * np.clip(np.linalg.norm(sewn, axis=1, keepdims=True) - .2, 0, 1) if part == "loft" else g; out.append((p, n, (np.stack([noise(p + j, .0016) for j in (.1, .2, .3)], 1) * .05 + sewn).astype(np.float32), np.concatenate([np.repeat(.5 * more[0] * (1 + .05 * g), 3, 1), np.full((len(p), 1), dye)], 1).astype(np.float32), np.tile(np.array([1, .92, 0], np.float32), (len(p), 1)))); say(faction, part, len(p)); continue
         if part == "arms":
             c = look(h["base"], uv); c = np.array(dye, np.float32) * (c / np.median(c, 0)) ** 1.2; g = fbm(p, .012)[:, None]; c = np.concatenate([np.clip(c * (1 + .03 * g), 0, 1), np.full((len(p), 1), SKIN)], 1); o, nw = np.tile(np.array([1, .55, 0], np.float32), (len(p), 1)), n
         elif part == "neck": c, o, nw = np.tile(np.array([*dye, SKIN], np.float32), (len(p), 1)), np.tile(np.array([1, .6, 0], np.float32), (len(p), 1)), n
@@ -74,8 +85,8 @@ def spread(faction):
                 # shading only: its folds, seams and wear in grey. The pale mud on it goes to the dust instead, which the game can lay on thick or thin.
                 shade, keep = more; k = np.clip(l / m, .35, 3) ** (.75 * keep); k = np.where(k > 1, 1 + (k - 1) * .45, k); lev = np.full_like(l, dye); c = np.concatenate([.5 * shade * np.repeat(k, 3, 1), lev], 1)
                 if part == "shirt": c[(p[:, 1] > 1.545) & (np.hypot(p[:, 0], p[:, 2] + .02) < .125), 3] = .5                       # the cloth round his neck
-        out.append((p, nw.astype(np.float32), np.clip(c, 0, 1).astype(np.float32), o.astype(np.float32))); say(faction, part, len(p))
-    return [np.concatenate([o[i] for o in out]) for i in range(4)]
+        out.append((p, n, (nw - n).astype(np.float32), np.clip(c, 0, 1).astype(np.float32), o.astype(np.float32))); say(faction, part, len(p))
+    return [np.concatenate([o[i] for o in out]) for i in range(5)]
 
 
 def dust(p, n):
@@ -126,10 +137,18 @@ def nearest(tree, NN, vals, q, un, k=8, soft=.0009):
 
 
 def cloth(faction, p, n, i, C, W, O):
-    P, NN, CC, OO = surface(faction); tree = cKDTree(P); say("tree", len(P)); un = n[i] / np.linalg.norm(n[i], axis=1, keepdims=True)
+    P, NN, DD, CC, OO = surface(faction); tree = cKDTree(P); say("tree", len(P)); un = n[i] / np.linalg.norm(n[i], axis=1, keepdims=True)
     # once from the light mesh, and again from the place that found, or a fold is smeared along the ray
     at = nearest(tree, NN, [P], p[i] + un * .003, un)[0]; q = p[i] + un * np.clip(((at - p[i]) * un).sum(1), -.026, .012)[:, None]
-    C[i], W[i], o = nearest(tree, NN, [CC, NN, OO], q, un); O[i, :3] = o; O[i, 0] = np.clip((.35 + .65 * O[i, 0] if faction == "squad" else 1) * (.55 + .45 * shade(body, p[i], un)), .3, 1); O[i, 3] = dust(p[i], un); O[i, 1] = np.where(C[i, 3] > .2, np.maximum(O[i, 1], .86), O[i, 1]); say("body done")
+    C[i], d, fine, o = nearest(tree, NN, [CC, DD, NN, OO], q, un)
+    if faction == "squad": W[i] = fine + d
+    else:                                                                       # the jacket's folds are the shell's; the shirt under it keeps only its weave and seams
+        s = np.load(f"{R.CACHE}/shell_{faction}.npz"); near = cKDTree(s["v"]); trunk = s["w"][:, [R.B[x] for x in ("Spine", "Chest", "ClavicleL", "ClavicleR", "Neck", "Head", "UpperArmL", "UpperArmR")]].sum(1); base, dip, t = nearest(near, s["n"], [s["n"], s["dip"][:, None], trunk[:, None]], p[i], un, 6, .002)
+        t = np.clip(t, 0, 1); W[i] = (base / np.maximum(np.linalg.norm(base, axis=1, keepdims=True), 1e-9) + d * .28) * t + (fine + d) * (1 - t); k = np.clip(dip / .0045, -1, 1.2); cloth_ = C[i, 3:4] > .3; C[i, :3] *= np.where(cloth_, 1 - .30 * np.maximum(k, 0) + .10 * np.maximum(-k, 0), 1); o[:, :1] *= 1 - .35 * np.clip(k, 0, 1)
+    O[i, :3] = o; O[i, 0] = np.clip((.35 + .65 * O[i, 0] if faction == "squad" else 1) * (.55 + .45 * shade(body, p[i], un)), .3, 1); O[i, 3] = dust(p[i], un); O[i, 1] = np.where(C[i, 3] > .2, np.maximum(O[i, 1], .86), O[i, 1]); say("body done")
+
+
+HAIR = dict(a=.45, b=.35, c=.80, d=.60, e=.85, f=.35)
 
 
 def face(name, p, n, i, C, W, O):
@@ -139,6 +158,8 @@ def face(name, p, n, i, C, W, O):
     else:                                                                       # pores and creases from the picture itself: what is darker than round about lies deeper
         l = h["base"].astype(np.float32).mean(2) / 255; l = ndimage.gaussian_filter(l, .8) - ndimage.gaussian_filter(l, 7); gy, gx = np.gradient(l); nm = np.stack([-gx, gy, 0 * gx], 2) * 9; s = len(l); x, y = np.clip(uv[:, 0] * s, 0, s - 1).astype(int), np.clip((1 - uv[:, 1]) * s, 0, s - 1).astype(int); nw = N + pictured(h, t, uv, nm[y, x])
     un = n[i] / np.linalg.norm(n[i], axis=1, keepdims=True); q = p[i]; tree = cKDTree(P); col, nor, on = nearest(tree, N, [c, nw, P], q, un, 6, .0005); b = h["brow"]; d, k = cKDTree(b[:, :3]).query(q, k=6, workers=6, distance_upper_bound=.004); a = (np.where(d < .0035, np.append(b[:, 3], 0)[k], 0) * np.exp(-d / .0012)).sum(1) / np.maximum(np.exp(-d / .0012).sum(1), 1e-9); hair = np.array([.10, .075, .055], np.float32) * (.6 if name in "bf" else 1)
+    # cropped hair, where the picture has next to none
+    u = q - [0, 1.803, -.052]; x, y, z = u.T; line = np.where(z < -.03, .050 - .09 * (np.abs(x) / .08) ** 2, np.where(z < .035, .048 - (z + .03) * 1.55, -.050 - (z - .035) * .5)); m = np.clip((y - line + .004 * noise(q, .008)) / .012, 0, 1) * HAIR[name]; m = m * np.clip(.86 + .22 * noise(q * [1, .5, 1], .0022), 0, 1); col = col * (1 - m[:, None]) + np.array([.115, .095, .080], np.float32) * (.65 if name in "bf" else 1) * m[:, None]; nor = nor + .22 * m[:, None] * np.stack([noise(q + j, .0018) for j in (.1, .2, .3)], 1)
     a = np.clip(a * 1.25, 0, .92)[:, None]; col = col * (1 - a) + hair * a; m = col.mean(1, keepdims=True); g = fbm(q, .035)[:, None]; col = (m + (col - m) * .74) * (.90 + .05 * g) * (1 - .10 * np.clip(g, 0, 1) * [.6, .9, 1.1]); ro = np.full(len(i), .56, np.float32) - .10 * np.exp(-((q[:, 1] - 1.735) / .03) ** 2) * (np.abs(q[:, 0]) < .02); ro = np.where(col.mean(1) < .2, .75, ro); r = float(h["ball"].mean())
     for e in h["eyes"]:
         u = q - e; far = np.linalg.norm(u, axis=1); lid = np.exp(-np.abs(far - r) / .0011) * (np.abs(u[:, 1]) < .012) * (np.abs(u[:, 0]) < .017); col = col * (1 - .62 * lid * np.where(u[:, 1] > 0, 1, .6))[:, None]; m = (far < r * 1.006) & (np.linalg.norm(on - q, axis=1) > .0004) | (far < r * .999)

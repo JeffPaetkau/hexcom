@@ -26,7 +26,7 @@ void fragment() {
 	float bare = smoothstep(0.06, 0.10, c.a) * (1.0 - smoothstep(0.14, 0.18, c.a));
 	vec3 colour = mix(c.rgb * mix(vec3(1.0), skin, bare), cloth * c.rgb * 4.67, dyed);
 	float d = clamp(o.a * dusty * 1.6 - 0.12, 0.0, 0.85);
-	ALBEDO = mix(colour, dust * (0.55 + 0.45 * o.r), d * 0.72);
+	ALBEDO = mix(colour, dust * (0.55 + 0.45 * o.r), d * 0.6);
 	AO = o.r;
 	AO_LIGHT_AFFECT = 0.25;
 	ROUGHNESS = mix(o.g, 0.95, d);
