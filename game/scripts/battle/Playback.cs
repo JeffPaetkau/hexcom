@@ -61,6 +61,8 @@ public sealed partial class Playback : Node
         effects.Burst += Shake;
         cast.Fell += (man, atOnce) =>
         {
+            // Played at once nothing waits for anything, and what waited would never be done.
+            if (Instant) return;
             var waited = 0;
             Under();
 
