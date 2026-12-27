@@ -123,7 +123,7 @@ public partial class BattleHud : CanvasLayer
             foreach (var part in _parts)
                 if (part is SoldierPanel or ActionBar or EndTurnButton or ReactionPanel && part.Wanted && part.Home.Size.Y > 0)
                     floor = Mathf.Min(floor, part.Home.Position.Y);
-            var right = _target.Wanted ? _target.Home.Position.X : _blast.Wanted ? _blast.Home.Position.X : _smoke.Wanted ? _smoke.Home.Position.X : screen.X;
+            var right = _target.Wanted ? _target.Home.Position.X : _blast.Wanted ? _blast.Home.Position.X : _smoke.Wanted ? _smoke.Home.Position.X : _knife.Wanted ? _knife.Home.Position.X : _gas.Wanted ? _gas.Home.Position.X : screen.X;
             return new Rect2(0, Ceiling, right, Mathf.Max(floor - Ceiling, 100));
         }
     }
@@ -168,6 +168,8 @@ public partial class BattleHud : CanvasLayer
     private readonly TargetPanel _target = new();
     private readonly BlastPanel _blast = new();
     private readonly SmokePanel _smoke = new();
+    private readonly KnifePanel _knife = new();
+    private readonly GasPanel _gas = new();
     private readonly ReactionPanel _reaction = new();
     private readonly HexTip _tip = new();
     private readonly BannerPart _banner = new();
@@ -187,7 +189,7 @@ public partial class BattleHud : CanvasLayer
         Layer = 10;
         HudPart.ForgetPortraits();
         // From the back to the front.
-        _parts.AddRange(new HudPart[] { _tags, _study, _foot, _mission, _tape, _time, _strip, _plot, _log, _soldier, _bar, _end, _target, _blast, _smoke, _reaction, _range, _tips, _exchange, _banner, _tip, _briefing, _debrief, _pause });
+        _parts.AddRange(new HudPart[] { _tags, _study, _foot, _mission, _tape, _time, _strip, _plot, _log, _soldier, _bar, _end, _target, _blast, _smoke, _knife, _gas, _reaction, _range, _tips, _exchange, _banner, _tip, _briefing, _debrief, _pause });
         foreach (var part in _parts)
         {
             part.Hud = this;
@@ -586,6 +588,9 @@ public partial class BattleHud : CanvasLayer
             case Key.G: Pick(ActionKind.Grenade); break;
             case Key.T: Pick(ActionKind.Smoke); break;
             case Key.C: Pick(ActionKind.Crouch, ActionKind.Stand); break;
+            case Key.P: Pick(ActionKind.Pistol); break;
+            case Key.K: Pick(ActionKind.Knife); break;
+            case Key.N: Pick(ActionKind.Gas); break;
             case Key.V: Pick(ActionKind.Overwatch); break;
             case Key.B: Pick(ActionKind.Ambush); break;
             case Key.X: Pick(ActionKind.TakeCore, ActionKind.Use, ActionKind.Door, ActionKind.Leave); break;

@@ -25,10 +25,13 @@ public partial class ActionBar : HudPart
         ActionKind.SnapShot => "1",
         ActionKind.StandardShot => "2",
         ActionKind.AimedShot or ActionKind.Burst => "3",
+        ActionKind.Pistol => "P",
+        ActionKind.Knife => "K",
         ActionKind.Overwatch => "4",
         ActionKind.Ambush => "5",
         ActionKind.Grenade => "6",
         ActionKind.Smoke => "7",
+        ActionKind.Gas => "N",
         ActionKind.Reload or ActionKind.Cool => "8",
         ActionKind.Stand or ActionKind.Crouch => "9",
         ActionKind.CallIn => "0",
@@ -36,12 +39,12 @@ public partial class ActionBar : HudPart
         _ => "",
     };
 
-    private static int Group(ActionKind kind) => KeyOf(kind) switch { "" => 0, "1" or "2" or "3" => 1, "4" or "5" => 2, "6" or "7" => 3, "X" => 5, _ => 4 };
+    private static int Group(ActionKind kind) => KeyOf(kind) switch { "" => 0, "1" or "2" or "3" => 1, "P" or "K" => 6, "4" or "5" => 2, "6" or "7" or "N" => 3, "X" => 5, _ => 4 };
 
     /// <summary>In the order of the keys, whatever order they were given in.</summary>
     private List<ActionView> Ordered()
     {
-        static int Rank(ActionKind kind) => KeyOf(kind) switch { "" => -1, "0" => 10, "X" => 11, var k => k[0] - '0' };
+        static float Rank(ActionKind kind) => KeyOf(kind) switch { "" => -1, "P" => 3.3f, "K" => 3.6f, "N" => 7.5f, "0" => 10, "X" => 11, var k => k[0] - '0' };
         return State.Actions.OrderBy(a => Rank(a.Kind)).ToList();
     }
 

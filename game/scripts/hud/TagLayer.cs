@@ -251,6 +251,8 @@ public partial class TagLayer : HudPart
 
         Mover = null;
         PaintRings();
+        PaintQuiet();
+        PaintMoments();
         PaintBeliefLines();
         PaintWatchers();
         PaintSquadLines();
@@ -758,7 +760,7 @@ public partial class TagLayer : HudPart
 
     private void Ring(Vector3 at, float radius, Color colour, bool waves)
     {
-        const int parts = 48;
+        var parts = radius > 8 ? 96 : 48;
         for (var ring = 0; ring < (waves ? 2 : 1); ring++)
         {
             Vector2? before = null;
