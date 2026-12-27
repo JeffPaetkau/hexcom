@@ -61,6 +61,7 @@ public partial class RaidScene : Node3D
     {
         _asked = new CommandLine();
         _settings = _asked.Unattended ? new Settings { Kept = false } : Settings.Load();
+        if (!Interface.HudStyle.LookGiven) Interface.HudStyle.Wear(_settings.Slate);
         _pictures = new Pictures(_asked);
         if (_asked.Stalls) Stalls.Begin(this);
         Stalls.Note("the scene begins");
@@ -89,6 +90,7 @@ public partial class RaidScene : Node3D
         _hud.WayChosen += Move;
         _hud.Paused += open => _menu = open;
         _hud.Options = _settings.Pages();
+        _hud.LookChanged += () => { if (_started) _feed.Refresh(PhaseNow(), true); };
         _hud.OptionChanged += (id, value) =>
         {
             if (!_settings.Change(id, value)) return;
@@ -183,6 +185,7 @@ public partial class RaidScene : Node3D
         Stalls.Note("may begin");
         _built = true;
         _hud.SceneIsUp();
+        _hud.Ground = Papers.PlanOf(_plan).Photo;
         if (!briefed || _wanted) Start();
         if (_asked.Read is { } reading) GetTree().CreateTimer(reading).Timeout += () => _hud.RaiseBriefingAccepted();
         if (_asked is { Shot: not null, Scenario: null, Auto: false }) _pictures.Ready();
