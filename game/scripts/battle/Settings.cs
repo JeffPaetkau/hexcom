@@ -15,7 +15,7 @@ public sealed class Settings
 
     public float Master { get; set; } = 0.8f;
     public float Effects { get; set; } = 0.9f;
-    public float Music { get; set; } = 0.5f;
+    public float Music { get; set; }
     public float Interface { get; set; } = 0.7f;
     public bool EdgePan { get; set; } = true;
 
@@ -49,7 +49,7 @@ public sealed class Settings
         settings.Speed = (float)file.GetValue(Section, "speed", settings.Speed).AsDouble();
         settings.Master = (float)file.GetValue(Section, "master", settings.Master).AsDouble();
         settings.Effects = (float)file.GetValue(Section, "effects", settings.Effects).AsDouble();
-        settings.Music = (float)file.GetValue(Section, "music", settings.Music).AsDouble();
+        settings.Music = (float)file.GetValue(Section, "bed", settings.Music).AsDouble();
         settings.Interface = (float)file.GetValue(Section, "interface", settings.Interface).AsDouble();
         settings.EdgePan = file.GetValue(Section, "edge_pan", settings.EdgePan).AsBool();
         settings.Follow = file.GetValue(Section, "follow", settings.Follow).AsBool();
@@ -75,7 +75,7 @@ public sealed class Settings
         new("windowed", "Play in a window", OptionKind.Toggle, Windowed ? 1f : 0f, null, "Also on F11."),
         new("master", "Volume", OptionKind.Slider, Master),
         new("effects", "Effects", OptionKind.Slider, Effects),
-        new("music", "Music", OptionKind.Slider, Music),
+        new("music", "Music", OptionKind.Slider, Music, null, "A low bed under a fight, and nothing the rest of the time. Off unless you turn it up."),
         new("interface", "Interface sounds", OptionKind.Slider, Interface),
     };
 
@@ -119,7 +119,7 @@ public sealed class Settings
         file.SetValue(Section, "speed", Speed);
         file.SetValue(Section, "master", Master);
         file.SetValue(Section, "effects", Effects);
-        file.SetValue(Section, "music", Music);
+        file.SetValue(Section, "bed", Music);
         file.SetValue(Section, "interface", Interface);
         file.SetValue(Section, "edge_pan", EdgePan);
         file.SetValue(Section, "follow", Follow);

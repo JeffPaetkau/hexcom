@@ -98,6 +98,15 @@ public sealed partial class Playback
     /// <summary>How long the siren is heard at full strength, and how long it takes to die away: real seconds, whatever the speed of play.</summary>
     private const float SirenSeconds = 3.5f, SirenFades = 3.5f;
 
+    /// <summary>The horns are on the command block's roof, or over the middle of the place if there is none.</summary>
+    private Vector3 SirenAt()
+    {
+        var main = _site.Site.Buildings.FirstOrDefault(b => b.Id == "main") ?? _site.Site.Buildings.FirstOrDefault();
+        if (main is null) return Vector3.Up * 4f;
+        var corner = main.Outline[0].ToVector();
+        return new Vector3(corner.X, _site.GroundAt(corner.X, corner.Y) + (float)main.RoofHeight + 1f, corner.Y);
+    }
+
     // ---- one by one ----
 
     private void Play(BattleEvent e)
@@ -222,7 +231,7 @@ public sealed partial class Playback
 
             case AlarmRaised a:
                 _site.SetAlarm(true);
-                Ear?.Start("siren", Loop.AlarmSiren);
+                Ear?.Start("siren", Loop.AlarmSiren, SirenAt());
                 // It has said what it has to say. The red lamps and the line at the top go on saying it, without the noise.
                 GetTree().CreateTimer(SirenSeconds).Timeout += () => Ear?.Stop("siren", SirenFades);
                 if (_site.Site.Places.FirstOrDefault(p => p.Id == a.PanelId) is { } panel)
@@ -255,7 +264,7 @@ public sealed partial class Playback
 
             case CoreTaken c:
                 _site.SetCoreTaken(true);
-                Ear?.Play(Cue.DataCore);
+                if (_cast.Of(c.By) is { } taker) Ear?.PlayAt(Cue.DataCore, taker.Chest);
                 _cast.Of(c.By)?.Figure.CarryCore(true);
                 _hud.Announce(new Banner("CORE TAKEN", "Now get it out"));
                 _hud.AddLog(new LogLine($"{NameOf(c.By)} has the core.", LogKind.Ours));
@@ -289,7 +298,6 @@ public sealed partial class Playback
     private void Turn(TurnBegan t)
     {
         if (_stage.OwnOf(t.Soldier) is not { } own) return;
-        Ear?.Play(Cue.YourTurn);
         _marks.ShowActive(At(own.Hex));
         if (!Quiet) Hold(0.15);
     }
@@ -326,11 +334,8 @@ public sealed partial class Playback
             _cast.Look();
         });
 
-        var cue = s.Stance == Stance.Crouching ? Cue.CrouchStep : Under(to) switch
-        {
-            Surface.Concrete => Cue.StepConcrete, Surface.Metal => Cue.StepMetal, _ => Cue.StepDirt,
-        };
-        Ear?.PlayAt(cue, to, ours ? -8f : -5f);
+        if (s.Kind == StepKind.Vault) Ear?.PlayAt(Cue.Vault, to);
+        else Ear?.Step(s.Kind == StepKind.Ladder ? Surface.Metal : Under(to), to + Vector3.Up * 0.1f, s.Stance == Stance.Crouching, ours ? 0f : 3f);
     }
 
     /// <summary>What he vaults between two places: the tallest thing in the way, how high it stands above his feet and where the middle of it is.</summary>
@@ -357,7 +362,8 @@ public sealed partial class Playback
         return top <= 0f ? new Crossing(from, to, 0.5f) : new Crossing(from, to, Mathf.Clamp(top, 0.4f, 1.5f), (first + last) / 2f);
     }
 
-    private Surface Under(Vector3 at)
+    /// <summary>What a boot lands on there.</summary>
+    public Surface Under(Vector3 at)
     {
         if (_site.HeightAt(at.X, at.Z) > _site.GroundAt(at.X, at.Z) + 1f) return Surface.Metal;
         return _site.Site.Buildings.Any(b => Plan.Inside(b.Outline, new Rules.Sites.Point(at.X, at.Z)))
@@ -643,9 +649,9 @@ public sealed partial class Playback
         var cue = n.Noise switch
         {
             NoiseKind.Voice => Cue.RadioTheirs, NoiseKind.Door => Cue.DoorOpen, NoiseKind.Glass => Cue.GlassBreak, NoiseKind.Reload => Cue.Reload, NoiseKind.Pop => Cue.SmokePop,
-            NoiseKind.Footsteps => Cue.StepDirt, _ => (Cue?)null,
+            NoiseKind.Footsteps => Cue.StepConcrete, _ => (Cue?)null,
         };
-        if (cue is { } heard) Ear?.PlayAt(heard, at, n.Noise == NoiseKind.Footsteps ? 0f : -4f);
+        if (cue is { } heard) Ear?.PlayAt(heard, at + Vector3.Up, n.Noise == NoiseKind.Footsteps ? 6f : 0f);
         if (_stage.OwnOf(n.Listener) is { } listener)
         {
             // Somebody walking on is one thing heard, not one for each of his strides.
@@ -679,7 +685,6 @@ public sealed partial class Playback
             var at = At(contact.Place);
             var line = observer is null ? null : $"{Capital(NameOf(c.Subject))}, {At(observer.Hex).DistanceTo(at):0} m {Bearings.Words(Bearings.From(At(observer.Hex), at))}";
             Reveal(at);
-            Ear?.Play(Cue.Noticed);
             // One banner for a group: the rest of them are in the log.
             var worth = Worth(c);
             if (worth && _clock - _bannered > 60) _hud.Announce(new Banner("CONTACT", line, BannerKind.Alert));

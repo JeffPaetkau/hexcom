@@ -10,7 +10,7 @@ Normal's difficulty; about 16 rounds a raid, longer than the 8 to 14 aimed at; s
 thinks won 4 of 6 on the first builds and 3 of 8 since. The bot compares versions; it does not say how hard the game is for a person.
 
 **Known and left**
-- Nobody has listened to the sound: only levels were measured.
+- Nobody has listened to the sound: only levels, timing and spectra were measured. `bash tools/sound/test.sh out.wav` writes a minute of it to listen to.
 - A real mouse has not been tried; everything was clicked with made-up events. Most worth trying: right button held, Escape, let go, resume.
 - One frame of 30 to 65 ms as the first turn opens, and single ones of 50 to 86 ms in a big fight.
 - On overwatch, the player is not told why no shot was offered at somebody who crossed the arc.

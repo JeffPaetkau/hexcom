@@ -18,14 +18,14 @@ namespace Hexcom.Game.Fx;
 /// </remarks>
 public partial class Marks : Node3D
 {
-    // The palette. Ours is cool and theirs is hot; amber is a price or a doubt.
-    public static readonly Color Aimed = new(0.30f, 0.86f, 1.0f);
-    public static readonly Color Snap = new(0.70f, 0.89f, 0.96f);
-    public static readonly Color Spent = new(1.0f, 0.63f, 0.25f);
-    public static readonly Color Theirs = new(1.0f, 0.27f, 0.16f);
-    public static readonly Color Neutral = new(0.86f, 0.93f, 1.0f);
-    public static readonly Color Gold = new(1.0f, 0.80f, 0.36f);
-    public static readonly Color Way = new(0.42f, 1.0f, 0.66f);
+    // The palette. Ours is cool and theirs is warm, amber is a price or a doubt; all of it as grey as chalk and rust, for these are notes on a photograph and not lamps in it.
+    public static readonly Color Aimed = new(0.68f, 0.86f, 0.92f);
+    public static readonly Color Snap = new(0.86f, 0.89f, 0.88f);
+    public static readonly Color Spent = new(0.90f, 0.70f, 0.44f);
+    public static readonly Color Theirs = new(0.88f, 0.42f, 0.32f);
+    public static readonly Color Neutral = new(0.88f, 0.90f, 0.91f);
+    public static readonly Color Gold = new(0.90f, 0.78f, 0.52f);
+    public static readonly Color Way = new(0.68f, 0.86f, 0.71f);
 
     private enum Kind { Cursor, Active, Ripple, Noise, LastSeen, Movement, Heard, Believed, Zone, Blast, Stand }
 
@@ -215,7 +215,7 @@ public partial class Marks : Node3D
         cone.Set("weight", weight);
         cone.Set("apex", apex);
         cone.Set("furthest", furthest);
-        cone.Set(Param.Tint, side == MarkSide.Theirs ? Theirs : side == MarkSide.Ours ? new Color(0.50f, 0.86f, 1.0f) : Neutral);
+        cone.Set(Param.Tint, side == MarkSide.Theirs ? Theirs : side == MarkSide.Ours ? Aimed : Neutral);
         cone.Set("hatched", side == MarkSide.Theirs ? 1f : 0f);
         cone.Set("heights", new Vector2(apex.Y - down, apex.Y + up));
         Cover(cone, area, apex.Y - down, apex.Y + up);
@@ -328,14 +328,14 @@ public partial class Marks : Node3D
         ribbon.Line(points, tint, allowed ? 1f : 2f, 0.5f);
 
         _throw ??= Add(new Projector("mark_line", 7, new ArrayMesh()));
-        _throw.Set("half_width", 0.05f);
+        _throw.Set("half_width", 0.03f);
         _throw.Mesh = ribbon.Build();
         _throw.GlobalTransform = Transform3D.Identity;
         _throw.Show();
 
         if (blast <= 0f) { _blast?.Fade(); return; }
         _blast ??= Add(new Projector("mark_ground", 3));
-        Round(_blast, Kind.Blast, to, blast, allowed ? new Color(1f, 0.45f, 0.16f) : tint, blast + 0.6f, 1.2f);
+        Round(_blast, Kind.Blast, to, blast, allowed ? new Color(0.90f, 0.50f, 0.32f) : tint, blast + 0.6f, 1.2f);
     }
 
     /// <summary>
@@ -357,10 +357,10 @@ public partial class Marks : Node3D
             var size = 0.2f + 0.3f * share;
             var points = new Vector3[7];
             for (var i = 0; i < 7; i++) points[i] = at + new Vector3(Mathf.Cos(i * Mathf.Pi / 3), 0.05f, Mathf.Sin(i * Mathf.Pi / 3)) * new Vector3(size, 1, size);
-            ribbon.Line(points, (falls ? new Color(1f, 0.6f, 0.05f) : harmless ? SmokePale : new Color(1f, 0.22f, 0.06f)) with { A = 0.6f + 0.4f * share }, 0f, 0.5f);
+            ribbon.Line(points, (falls ? new Color(0.90f, 0.66f, 0.32f) : harmless ? SmokePale : new Color(0.90f, 0.40f, 0.28f)) with { A = 0.6f + 0.4f * share }, 0f, 0.5f);
         }
         _landings ??= Add(new Projector("mark_line", 7, new ArrayMesh()));
-        _landings.Set("half_width", 0.06f);
+        _landings.Set("half_width", 0.035f);
         _landings.Set("slack", 0.35f);
         _landings.Mesh = ribbon.Build();
         _landings.GlobalTransform = Transform3D.Identity;
@@ -389,7 +389,7 @@ public partial class Marks : Node3D
     public void ShowNoise(Vector3 at, float radius)
     {
         _noise ??= Add(new Projector("mark_ground", 1));
-        Round(_noise, Kind.Noise, at, radius, new Color(1f, 0.82f, 0.45f), radius + 0.6f, 2.5f);
+        Round(_noise, Kind.Noise, at, radius, new Color(0.88f, 0.80f, 0.62f), radius + 0.6f, 2.5f);
     }
 
     public void HideNoise() => _noise?.Fade();
@@ -438,14 +438,14 @@ public partial class Marks : Node3D
     /// <summary>Where each figure is on its way to.</summary>
     private readonly Dictionary<string, Vector3> _bound = new();
 
-    private static readonly Color Gone = new(1f, 0.6f, 0.52f);
+    private static readonly Color Gone = new(0.88f, 0.64f, 0.56f);
 
     /// <summary>The shader turns it to the viewer, so it may take up as much room one way as the other.</summary>
     private static readonly QuadMesh Upright = new() { Size = new Vector2(1.2f, 2f), CenterOffset = Vector3.Up, CustomAabb = new Aabb(new Vector3(-0.8f, -0.1f, -0.8f), new Vector3(1.6f, 2.3f, 1.6f)) };
 
     // ---- places to go --------------------------------------------------------------------------------------------------------
 
-    /// <summary>A place that matters: a zone on the ground and a column of light over it.</summary>
+    /// <summary>A place that matters: a zone on the ground and the faintest column over it, to be found from across the map.</summary>
     public void ShowBeacon(string id, BeaconKind kind, Vector3 at, float radius)
     {
         if (!_beacons.TryGetValue(id, out var beacon))

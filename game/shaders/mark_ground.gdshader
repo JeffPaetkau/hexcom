@@ -62,21 +62,18 @@ void fragment() {
 	float lit = 0.0, haze = 0.0, dark = 0.0;
 
 	if (kind == 0) {
-		// Cursor: a thin ring with four gaps that breathe, and a point.
-		float beat = 0.5 + 0.5 * sin(TIME * 3.5);
-		float ring = line(r - radius, 0.022, px) * dashes(a + PI2 / 8.0, 4.0, 0.80, 0.03);
+		// Cursor: a thin ring with four gaps, and a point.
+		float ring = line(r - radius, 0.014, px) * dashes(a + PI2 / 8.0, 4.0, 0.80, 0.03);
 		float tick = 0.0;
 		vec2 s = abs(rotate2(p, PI2 / 8.0 - turn));
-		tick = line(min(s.x, s.y), 0.016, px) * step(radius * (1.05 + 0.05 * beat), max(s.x, s.y)) * step(max(s.x, s.y), radius * (1.30 + 0.05 * beat));
-		lit = max(ring * 1.5, tick * 1.2) + (1.0 - smoothstep(0.035, 0.035 + px, r)) * 1.2;
-		haze = 0.10 * exp(-abs(r - radius) * 9.0) + 0.07 * (1.0 - smoothstep(radius - px, radius + px, r));
+		tick = line(min(s.x, s.y), 0.011, px) * step(radius * 1.06, max(s.x, s.y)) * step(max(s.x, s.y), radius * 1.28);
+		lit = max(ring, tick * 0.8) + (1.0 - smoothstep(0.025, 0.025 + px, r)) * 0.9;
+		haze = 0.02 * (1.0 - smoothstep(radius - px, radius + px, r));
 		dark = 0.35 * exp(-abs(r - radius) * 12.0);
 	} else if (kind == 1) {
-		// The active soldier: a firm ring and a slower one round it with a gap that turns.
-		float ring = line(r - radius, 0.03, px);
-		float outer = line(r - radius * 1.28, 0.014, px) * dashes(a - TIME * 0.7, 3.0, 0.72, 0.02);
-		lit = ring * 1.7 + outer * 1.1;
-		haze = 0.28 * exp(-abs(r - radius) * 7.0);
+		// The active soldier: one firm ring.
+		lit = line(r - radius, 0.022, px) * 1.0;
+		haze = 0.03 * exp(-abs(r - radius) * 9.0);
 		dark = 0.4 * exp(-abs(r - radius) * 9.0);
 	} else if (kind == 2) {
 		// A ripple of sound running out once.
@@ -85,8 +82,8 @@ void fragment() {
 		for (int i = 0; i < 3; i++) {
 			float ring = front - float(i) * min(0.9, radius * 0.12);
 			if (ring > 0.05) {
-				lit += line(r - ring, 0.02, px) * (1.0 - float(i) * 0.3) * fade * 1.3;
-				haze += 0.10 * exp(-abs(r - ring) * 3.0) * fade * (1.0 - float(i) * 0.3);
+				lit += line(r - ring, 0.012, px) * (1.0 - float(i) * 0.3) * fade * 0.8;
+				haze += 0.03 * exp(-abs(r - ring) * 3.0) * fade * (1.0 - float(i) * 0.3);
 			}
 		}
 		lit *= step(r, radius * 1.01);
@@ -97,8 +94,8 @@ void fragment() {
 		float inner = 0.0;
 		float wave = fract(r / max(radius, 0.1) * 3.0 - TIME * 0.35);
 		inner = exp(-abs(wave - 0.5) * 14.0) * smoothstep(0.0, 0.3, r / radius) * step(r, radius);
-		lit = rim * 1.2;
-		haze = inner * 0.055 + 0.10 * exp(-abs(r - radius) * 5.0) * step(r, radius);
+		lit = rim * 0.8;
+		haze = inner * 0.02 + 0.03 * exp(-abs(r - radius) * 5.0) * step(r, radius);
 		dark = rim * 0.4 + haze * 0.8;
 	} else if (kind == 4) {
 		// Under the figure of a man who is not in sight: something for him to stand on, and how far off he may be.
@@ -133,7 +130,7 @@ void fragment() {
 			ring = line(sr - 0.92, 0.045, spx) * mix(0.25, 1.0, left);
 		}
 		float age = mix(0.35, 1.0, freshness);
-		lit = (sign_ * 1.3 + ring * 1.2) * age;
+		lit = (sign_ * 0.95 + ring * 0.75) * age;
 		float disc = 1.0 - smoothstep(0.85, 1.05, sr);
 		dark = 0.5 * disc;
 		haze = 0.06 * disc * age;
@@ -144,29 +141,27 @@ void fragment() {
 			lit += line(r - blur, 0.015, px) * dashes(a, floor(PI2 * blur / 0.5), 0.35, 0.12) * 0.55 * age;
 		}
 	} else if (kind == 8) {
-		// A zone to get to: a rim of light falling inwards, and chevrons that run in towards the middle.
-		float rim = line(r - radius, 0.035, px) * dashes(a + TIME * 0.12, floor(PI2 * radius / 1.6), 0.82, 0.04);
-		float rings = fract((radius - r) / 1.1 - TIME * 0.45);
-		float inward = line((rings - 0.5) * 1.1, 0.02, px) * smoothstep(radius * 0.35, radius, r) * step(r, radius - 0.12);
-		lit = rim * 1.6 + inward * 0.30;
-		haze = step(r, radius) * (0.04 + 0.22 * exp(-(radius - r) * 1.6)) + 0.06 * exp(-abs(r - radius) * 6.0);
+		// A zone to get to: a broken rim and next to nothing inside it.
+		float rim = line(r - radius, 0.020, px) * dashes(a, floor(PI2 * radius / 1.6), 0.82, 0.04);
+		lit = rim * 0.95;
+		haze = step(r, radius) * (0.012 + 0.05 * exp(-(radius - r) * 1.8));
 		dark = 0.3 * exp(-abs(r - radius) * 7.0) + haze * 0.7;
 	} else if (kind == 9) {
 		// Blast: a hatched disc with a hard rim and a hotter core where it kills.
 		float hatch = abs(fract((p.x + p.y) * 0.95) - 0.5) / 0.95 * 0.7071;
 		float in_ = 1.0 - smoothstep(radius - px, radius + px, r);
 		float core = radius * 0.5;
-		lit = line(r - radius, 0.035, px) * 1.7 + line(r - core, 0.018, px) * dashes(a + TIME * 0.4, 14.0, 0.6, 0.05) * 1.1;
+		lit = line(r - radius, 0.022, px) + line(r - core, 0.012, px) * dashes(a, 14.0, 0.6, 0.05) * 0.8;
 		lit += line(hatch - 0.18, 0.012, px) * in_ * 0.20;
-		haze = in_ * mix(0.05, 0.16, 1.0 - smoothstep(core * 0.4, core * 1.3, r)) + 0.18 * exp(-abs(r - radius) * 5.0);
-		dark = in_ * 0.16 + 0.35 * exp(-abs(r - radius) * 8.0);
+		haze = in_ * mix(0.02, 0.07, 1.0 - smoothstep(core * 0.4, core * 1.3, r));
+		dark = in_ * 0.10 + 0.35 * exp(-abs(r - radius) * 8.0);
 	} else if (kind == 10) {
 		// Where he will stand: a ring open in front, with a pointer the way he will face.
-		float ring = line(r - radius, 0.024, px) * smoothstep(0.42, 0.50, abs(a));
+		float ring = line(r - radius, 0.016, px) * smoothstep(0.42, 0.50, abs(a));
 		float tip = radius * 1.62, base = radius * 1.12;
 		float wedge = max((abs(q.x) - (tip + q.y) * 0.62) * 0.85, base + q.y);
-		lit = ring * 1.3 + (1.0 - smoothstep(-px, px, wedge)) * 1.2;
-		haze = 0.10 * exp(-abs(r - radius) * 8.0) + 0.05 * step(r, radius);
+		lit = ring * 0.9 + (1.0 - smoothstep(-px, px, wedge)) * 0.8;
+		haze = 0.02 * step(r, radius);
 		dark = 0.3 * exp(-abs(r - radius) * 10.0);
 	}
 

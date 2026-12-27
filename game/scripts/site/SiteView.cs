@@ -170,6 +170,9 @@ public partial class SiteView : Node3D
         door.Settle();
     }
 
+    /// <summary>Whether it is drawn standing open, or on its way there.</summary>
+    public bool DoorOpen(string id) => _doors.TryGetValue(id, out var door) && door.OpenTo > 0;
+
     /// <summary>Break a pane: its wall's id.</summary>
     public void BreakGlass(string id)
     {
