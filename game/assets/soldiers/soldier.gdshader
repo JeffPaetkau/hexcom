@@ -8,6 +8,7 @@ uniform sampler2D orm : filter_linear_mipmap_anisotropic;                   // o
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D print_ : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D creases : hint_normal, repeat_enable, filter_linear_mipmap;   // more folds: others on every man, and deeper where a joint is bent
+uniform bool lively = false;                                                // --lively: kit swings and cloth folds
 uniform vec3 webbing : source_color = vec3(0.36, 0.33, 0.25);
 uniform vec3 dust : source_color = vec3(0.50, 0.43, 0.34);
 
@@ -43,6 +44,7 @@ void fragment() {
 	ROUGHNESS = mix(o.g, 0.95, d);
 	METALLIC = o.b * (1.0 - d);
 	SPECULAR = mix(0.5, 0.22, dyed);
-	NORMAL_MAP = texture(relief, UV).rgb + vec3((texture(creases, UV2 * 1.3 + cut * 7.0).rg - 0.5) * printed * (0.35 + 1.0 * fold), 0.0);
+	NORMAL_MAP = texture(relief, UV).rgb;
+	if (lively) NORMAL_MAP.rg += (texture(creases, UV2 * 1.3 + cut * 7.0).rg - 0.5) * printed * (0.35 + fold);
 	NORMAL_MAP_DEPTH = mix(1.0, 1.5, printed);
 }
