@@ -39,6 +39,7 @@ internal sealed class SoldierBody
             _figure = new MeshInstance3D { Name = "Figure", Mesh = man ?? Placeholder.Body(look), Skin = Rig.BuildSkin() };
             _hands = new Hands(weapon);
             Hands.Grow(_skeleton, _figure.Skin);
+            Knees(_skeleton, _figure.Skin);
             _skeleton.AddChild(_figure);
             _figure.Skeleton = new NodePath("..");
             _gun = new MeshInstance3D { Name = "Weapon", Mesh = gun ?? Placeholder.Gun(weapon) };
@@ -61,6 +62,22 @@ internal sealed class SoldierBody
         _gun.SetInstanceShaderParameter("dusty", 0.15f + 0.5f * look.Chance(4));
         _gun.SetInstanceShaderParameter("stout", 0.004f);
     }
+
+    /// <summary>A bone for each knee pad, halfway round the bend: on the shin the pad would be left under a knee that is on the ground, on the thigh above it.</summary>
+    private static void Knees(Skeleton3D skeleton, Skin skin)
+    {
+        foreach ((string name, int thigh, int shin) in new[] { ("PadL", Rig.ThighL, Rig.ShinL), ("PadR", Rig.ThighR, Rig.ShinR) })
+        {
+            int bone = skeleton.AddBone(name);
+            skeleton.SetBoneParent(bone, thigh);
+            skeleton.SetBoneRest(bone, new Transform3D(Basis.Identity, Rig.Rest[shin] - Rig.Rest[thigh]));
+            skeleton.SetBonePosePosition(bone, Rig.Rest[shin] - Rig.Rest[thigh]);
+            skin.AddBind(bone, new Transform3D(Basis.Identity, -Rig.Rest[shin]));
+        }
+    }
+
+    private const int Knee = Rig.Count + 2 * Hands.PerHand;
+    private readonly Quaternion[] _knees = { Quaternion.Identity, Quaternion.Identity };
 
     /// <summary>The colour of an army's straps, pouches and packs.</summary>
     internal static Color Webbing(Faction side) => side == Faction.Squad ? new Color(0.225f, 0.210f, 0.162f) : new Color(0.205f, 0.210f, 0.160f);
@@ -86,6 +103,12 @@ internal sealed class SoldierBody
         {
             solver.Write(_skeleton);
             _hands!.Write(_skeleton, solver.OpenL, solver.OpenR, solver.Press);
+            for (int side = 0; side < 2; side++)
+            {
+                (int thigh, int shin) = side == 0 ? (Rig.ThighL, Rig.ShinL) : (Rig.ThighR, Rig.ShinR);
+                Quaternion half = Quaternion.Identity.Slerp((solver.Turns[thigh].Transposed() * solver.Turns[shin]).Orthonormalized().GetRotationQuaternion(), 0.5f);
+                if (!PoseSolver.Same(half, _knees[side])) _skeleton.SetBonePoseRotation(Knee + side, _knees[side] = half);
+            }
         }
 
         if (Lively && _morgan == null && _figure.IsInsideTree()) Live(solver);

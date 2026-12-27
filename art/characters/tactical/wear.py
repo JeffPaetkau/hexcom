@@ -40,7 +40,7 @@ def part(name):
     if name == "neckcloth": m = h["v"][t]; t = t[(m[..., 1].min(1) > 1.525) & (np.hypot(m[..., 0], m[..., 2] + .02).max(1) < .150)]
     used = np.unique(t); to = np.full(len(h["v"]), -1); to[used] = np.arange(len(used)); h = {k: h[k][used] for k in ("v", "n", "uv", "w")} | {"tri": to[t]}
     low = dict(v=h["v"], tri=h["tri"], uv=h["uv"][h["tri"]], piece=np.zeros(len(t), int)); _, x, s = K.frames(low, False); n = h["n"][h["tri"]]; x = x - n * (x * n).sum(2, keepdims=True); x /= np.maximum(np.linalg.norm(x, axis=2, keepdims=True), 1e-9)
-    if name == "knees":                                                         # strapped to the shin, cup and all; his own cups went with the thigh and left their straps when he knelt
+    if name == "knees":                                                         # all of a pad with its shin, cup and straps, while he is built; in the game with a bone of its own: padded()
         for a, b in (("ThighL", "ShinL"), ("ThighR", "ShinR")): h["w"][:, R.B[b]] += h["w"][:, R.B[a]]; h["w"][:, R.B[a]] = 0
     return low, (n, x, s), h["w"]
 
@@ -133,6 +133,11 @@ def block(low, fr, W, alive, T, his, cell, surface, near, wide, shift):
     return dict(surface=surface, near=int(min(near, len(T))), far=int(min(near, len(T)) * SHARES[0]), least=int(min(near, len(T)) * SHARES[1]), vertices=len(row), triangles=len(T)), row.astype("<f4").tobytes() + b.astype("<i4").tobytes() + w.astype("<f4").tobytes() + inv.reshape(-1, 3)[:, ::-1 if way > 0 else 1].astype("<i4").tobytes()
 
 
+def padded(W):
+    """Knee pads hang on two bones that turn by half of what the knee does, as Morgan's do (SoldierBody.Knees): behind the 23 and the fingers' 30."""
+    out = np.zeros((len(W), 55), np.float32); out[:, 53], out[:, 54] = W[:, R.B["ShinL"]], W[:, R.B["ShinR"]]; return out
+
+
 def men():
     have = {n: (skin(n) if n in SKINS else part(n) if PARTS[n][1] else sewn(n)) for n in PARTS}; have = {n: (*x, cloth_width(x[0]), life(x[0], x[2], n)) for n, x in have.items()}; low = dict(np.load(f"{R.CACHE}/low_kit.npz")); pieces = G.kit(); fr = K.frames(low, False); names = [str(x) for x in low["names"]]; KW = np.zeros((len(low["v"]), 23), np.float32)
     for j, n in enumerate(names):
@@ -146,7 +151,7 @@ def men():
             side = (np.abs(m[:, 0]) > .115) & (m[:, 1] > 1.0) & (n == "sewn_shirt")     # his flank and armpit show between the vest's halves when he lifts an arm
             T = T[(sight[n] | side)[T]]
             his = K.built(l["v"], l["tri"], W, np.full(len(l["v"]), .0 if n in ("belt", "carrier", "knees", "gloves", "boots") else .6), 100 + man, n != "sewn_tee")
-            out.append(block(l, f, W, mine, T, his, PARTS[n][0], 0, GLOVES if n == "gloves" else len(T), width, r.random(2)))
+            out.append(block(l, f, padded(W) if n == "knees" else W, mine, T, his, PARTS[n][0], 0, GLOVES if n == "gloves" else len(T), width, r.random(2)))
         keep = np.zeros(len(low["tri"]), bool); covers = [(pieces[w].layer, pieces[w].covers) for w in wears if pieces[w].covers]
         for w in wears:
             mine = low["piece"] == names.index(w); under = np.zeros(len(low["v"]), bool); u = np.unique(low["tri"][mine])
