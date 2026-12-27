@@ -61,7 +61,7 @@ internal sealed class FallMotion : Motion
         {
             Pose topple = p;
             topple.Aiming = 0; topple.LeftOn = topple.RightOn = 0; topple.LeftOpen = topple.RightOpen = 0.6f;
-            topple.Pelvis = new(0, 0.62f, -0.22f); topple.Hip = new(38, 0, 0); topple.Chest = new(58, _mirror ? 14 : -14, 0); topple.Head = new(40, 0, 0);
+            topple.Pelvis = new(0, 0.56f, -0.34f); topple.Hip = new(38, 0, 0); topple.Chest = new(58, _mirror ? 14 : -14, 0); topple.Head = new(40, 0, 0);
             topple.Loose = 1; topple.LooseL = new(-0.15f, 0.21f, 0.14f); topple.LooseR = new(0.16f, 0.19f, 0.20f); topple.PointL = topple.PointR = 38; topple.FootL.Y = topple.FootR.Y = 0;
             topple.KneeL = new(-0.25f, -0.4f, -1); topple.KneeR = new(0.25f, -0.4f, -1);
             topple.Right(new(0.34f, -0.30f, -0.26f), new(0.1f, -0.5f, -0.8f), Vector3.Down); topple.Left(new(-0.34f, -0.30f, -0.26f), new(-0.1f, -0.5f, -0.8f), Vector3.Down);

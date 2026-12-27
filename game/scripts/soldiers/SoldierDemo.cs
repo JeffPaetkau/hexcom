@@ -44,7 +44,7 @@ public partial class SoldierDemo : Node3D
             _args[args[i][2..]] = value ? args[i + 1] : "";
         }
 
-        bool picture = Has("shot") || Has("bench") || Has("slide");
+        bool picture = Has("shot") || Has("bench") || Has("slide") || Has("cost");
         if (picture)
         {
             DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
@@ -64,6 +64,7 @@ public partial class SoldierDemo : Node3D
         Set();
         if (Has("bench")) _ = Guard(Bench());
         else if (Has("slide")) _ = Guard(Slide());
+        else if (Has("cost")) _ = Guard(Cost());
         else if (Has("portraits")) _ = Guard(PortraitSheet());
         else
         {
@@ -434,6 +435,47 @@ public partial class SoldierDemo : Node3D
 
             GD.Print($"{what,-11} boot off its mark by at most {worst * 100:0.0} cm (at {when} s); a hand off the weapon by at most {hands * 100:0.0} cm; ankle bent at most {most:0} degrees; {slid.Count} contacts slide {slid.DefaultIfEmpty().Average():0.0} mm on the mean, {slid.DefaultIfEmpty().Max():0.0} at most");
             s.QueueFree();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Microseconds a man takes a frame, standing and driven at double speed, and the furthest a joint of his goes from one frame to the next beyond what he travels.</summary>
+    private Task Cost()
+    {
+        const int Men = 12, Frames = 900;
+        foreach (string what in new[] { "standing", "driven", "crouched" })
+        {
+            var men = Enumerable.Range(0, Men).Select(i => { Soldier s = Soldier.Create(new SoldierLook(Faction.Squad, SoldierRole.Leader) { Seed = i }); s.ByHand = true; _stage.AddChild(s); s.PlaceAt(new Vector3(i * 2, 0, 0), 0); s.Speed = 2; return s; }).ToArray();
+            var watch = new System.Diagnostics.Stopwatch();
+            var last = new Dictionary<string, Vector3>[Men];
+            float jump = 0; string where = "";
+            long rubbish = GC.GetAllocatedBytesForCurrentThread();
+            for (int f = 0; f < Frames; f++)
+            {
+                float pace = what == "driven" ? 2 : 1.25f, gone = Math.Min(pace * 2 * (f % 300) / 60f, pace * 2 * 220 / 60f) + pace * 2 * 220 / 60f * (f / 300);
+                watch.Start();
+                for (int i = 0; i < Men; i++)
+                {
+                    if (what != "standing") men[i].Move(new Vector3(i * 2, 0, -gone), 0, f % 300 < 220 ? pace : 0, what == "crouched");
+                    men[i].Advance(1 / 60f);
+                }
+
+                watch.Stop();
+                if (f == 60) { watch.Reset(); rubbish = GC.GetAllocatedBytesForCurrentThread(); }
+                if (!Has("jumps")) continue;
+                for (int i = 0; i < Men; i++)
+                {
+                    var now = men[i].Outline().GroupBy(o => o.Part).ToDictionary(o => o.Key, o => o.Last().At - men[i].GlobalPosition);
+                    if (last[i] is { } was && f > 60)
+                        foreach ((string part, Vector3 at) in now)
+                            if ((at - was[part]).Length() is var d && d > jump) { jump = d; where = $"{part} of {i} at {f}"; }
+                    last[i] = now;
+                }
+            }
+
+            GD.Print($"{what,-9} {watch.Elapsed.TotalMicroseconds / Men / (Frames - 61):0} us a man a frame, {(GC.GetAllocatedBytesForCurrentThread() - rubbish) / Men / (Frames - 61)} bytes; furthest jump {jump * 100:0.0} cm {where}");
+            foreach (Soldier s in men) s.QueueFree();
         }
 
         return Task.CompletedTask;

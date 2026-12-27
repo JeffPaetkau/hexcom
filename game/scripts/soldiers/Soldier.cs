@@ -299,6 +299,9 @@ public partial class Soldier : Node3D
     internal float Yaw { get => Rotation.Y; set => Rotation = new Vector3(0, value, 0); }
     internal float WantsYaw { get; set; }
     internal bool FeetSettled => _feet.Settled;
+    /// <summary>The place that is his, though he may still be a step short of it.</summary>
+    internal Vector3 Post => _driven ? _drivenAt : Ground0;
+
     internal Vector3 Ground0 => GlobalPosition - _shifted - _asideIn;
     internal SoldierHighlight Shown => _body?.Mode ?? SoldierHighlight.None;
 
@@ -324,12 +327,12 @@ public partial class Soldier : Node3D
     }
 
     /// <summary>Both boots down where the posture wants them, after a leap.</summary>
-    internal void PlantFeet()
+    internal void PlantFeet(bool heard = true)
     {
         Pose p = Wanted();
         _feet.Put(0, Spared(FootSpot(p.FootL)), Yaw + Mathf.DegToRad(p.FootL.Y));
         _feet.Put(1, Spared(FootSpot(p.FootR)), Yaw + Mathf.DegToRad(p.FootR.Y));
-        Cue?.Invoke(SoldierCue.Step, GlobalPosition);
+        if (heard) Cue?.Invoke(SoldierCue.Step, GlobalPosition);
     }
 
     internal void DropGun()
@@ -363,11 +366,14 @@ public partial class Soldier : Node3D
         // What only he times goes on at the speed of life, and what he does with his hands a little faster when the play is.
         float life = Mathf.Min(seconds, dt) / steps, act = Speed <= 1 ? dt / steps : Mathf.Min(dt, seconds * (1 + (Speed - 1) * 0.35f)) / steps;
         Vector3 from = _fedAt, to = _drivenAt;
+        _leapt = _driven && Flat(to - from) > (_drivenMoving ? Mathf.Max(1.2f, 3 * _drivenPace * seconds) : 1);
+        if (_leapt) from = to;
         for (int i = 1; i <= steps; i++)
         {
             StepBack();
             if (_driven) Drive(from.Lerp(to, i / (float)steps), dt / steps, life);
             Tick(dt / steps, act, life);
+            _leapt = false;
         }
 
         _fedAt = _driven ? _drivenAt : Ground0;
@@ -448,6 +454,8 @@ public partial class Soldier : Node3D
     private void Tick(float dt, float act, float life)
     {
         _clockOfLife += life;
+        FeelTheWall(life);
+        if (_close > 0 && act < dt) act = Mathf.Lerp(act, dt, _close);
         while (_motion == null && _queue.Count > 0)
         {
             _motion = _queue.Dequeue();

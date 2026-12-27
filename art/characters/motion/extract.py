@@ -271,15 +271,19 @@ def stretch(m, a, b, every=1 / 30):
     return {"from": m.name, "every": every, "body": out - out[0]}
 
 
-def fall(path, a, b, every=1 / 30, low_legs={}):
+def fall(path, a, b, every=1 / 30, low_legs={}, ahead=0):
     """All of him, for a man who has no say in it any more. Turns as quaternions (x, y, z, w), places from the ground under where he stood."""
     m, t = Man(path), Take(path, 0.0564)
     at = np.arange(a, b, every) / t.dt; i0 = int(at[0])
     hips = t.joint("Hips") * m.size; stood = np.concatenate([t.joint("LeftToeBase")[:int(0.4 / t.dt), 1], t.joint("RightToeBase")[:int(0.4 / t.dt), 1]])
     floor = np.median(stood) * m.size - 0.03
-    f = t.frame("Hips"); yaw = np.arctan2(f[i0, 0, 2], f[i0, 2, 2]); c, s = np.cos(-yaw), np.sin(-yaw)
+    f = t.frame("Hips"); yaw = np.arctan2(f[i0, 0, 2], f[i0, 2, 2])
+    if ahead:
+        # Already level when it begins, his hips say nothing about where he was facing: he fell the way his head lies.
+        lies = (t.joint("Head") - t.joint("Hips"))[int(at[-1])]; yaw = np.arctan2(-lies[0], -lies[2])
+    c, s = np.cos(-yaw), np.sin(-yaw)
     back = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
-    zero = hips[i0] * [1, 0, 1] + [0, floor, 0]
+    zero = hips[i0] * [1, 0, 1] + [0, floor, 0] + back.T @ [0, 0, ahead]
     place = lambda *n: (sample(t.joint(*n), at) * m.size - zero) @ back.T
     def turns(*n):
         r = back @ t.frame(*n)[np.round(at).astype(int)]
@@ -395,7 +399,7 @@ def main():
     data = {"walk": spread(own, 12) + spread([w for w in found["walk"] if "_ID" in w["from"]], 8), "jog": spread(found["jog"], 8), "run": spread(found["run"], 8), "crouch": spread(found["crouch"], 14),
             "start": spread(starts, 8), "stop": spread(stops, 8), "stand": stands[:18],
             "duck": [stretch(Man(path("77_09")), 3.58, 4.24)], "down": [stretch(Man(path("139_07")), 0.80, 1.70), stretch(Man(path("77_01")), 0.90, 1.90)], "up": [stretch(Man(path("139_07")), 2.75, 3.50)],
-            "fall": [fall(path("90_18"), 0.55, 1.75, low_legs={"ankles": 0.10, "toes": 0.035, "knees": 0.075}), fall(path("90_16"), 3.68, 4.6, low_legs={"ankles": 0.09, "toes": 0.04, "knees": 0.075})]}
+            "fall": [fall(path("90_18"), 0.55, 1.75, low_legs={"ankles": 0.10, "toes": 0.035, "knees": 0.075}), fall(path("90_16"), 3.68, 4.6, ahead=0.45, low_legs={"ankles": 0.09, "toes": 0.04, "knees": 0.075})]}
     late = turning(Man(path("69_16"))); print("turning on the spot: chest and hips behind the head by", np.median(late, 0).round(2), "s, from", len(late), "quarter turns")
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", newline="\n") as f: json.dump(tidy(data), f, separators=(",", ":"))

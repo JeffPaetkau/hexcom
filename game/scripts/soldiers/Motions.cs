@@ -235,6 +235,12 @@ internal sealed class VaultMotion : Motion
         q.Hip = new(16 + 14 * up + 24 * bent, 6 * up, 0);
         q.Chest = new(20 + 16 * up + 8 * dip + 42 * bent, 4, 0);
         q.Head = new(12 + 26 * bent, 0, 0);
+        // His weight: he throws his chest at the wall to get up, turns over the leg that carries him, opens out going down, and gives when he lands.
+        float open = 1 - bent, push = Bump(t, 0.06f, 0.20f, 0.36f) * open, first = Bump(t, 0.16f, 0.34f, 0.50f) * open, second = Bump(t, 0.52f, 0.66f, 0.84f) * open, give = Bump(t, 0.80f, 0.91f, 1f);
+        q.Chest += new Vector3(15 * push - 7 * second + 15 * give, 12 * first - 9 * second, 6 * first - 5 * second);
+        q.Hip += new Vector3(9 * push + 8 * give, 7 * first - 8 * second, -5 * first + 5 * second);
+        q.Head += new Vector3(9 * second - 6 * push, 0, 0);
+        q.Pelvis += new Vector3(0.035f * first - 0.035f * second, -0.04f * push + 0.025f * first - 0.06f * give, 0);
         q.RightOn = 1;
         Soldier.HoldUpright(ref q);
         // Level already when he comes up to it: upright it would be in the lintel.
@@ -267,6 +273,9 @@ internal sealed class VaultMotion : Motion
         p = Pose.Lerp(p, q, full);
     }
 
+    /// <summary>Up from <paramref name="a"/> to one at <paramref name="b"/> and down again by <paramref name="c"/>.</summary>
+    private static float Bump(float t, float a, float b, float c) => Mathf.SmoothStep(a, b, t) * (1 - Mathf.SmoothStep(b, c, t));
+
     /// <summary>An ankle: from the ground to the top of the wall, and from there to the ground beyond. Straight up first and straight down last, clear of the edges.</summary>
     private Vector3 Foot(float x, float start, float end, float on, float off, float side, float ahead)
     {
@@ -286,14 +295,15 @@ internal sealed class ClimbMotion : Motion
     private readonly Vector3 _to;
     private readonly float _yaw;
     private readonly bool _yawGiven;
-    private Vector3 _from;
+    private Vector3 _from, _short;
     private float _rise, _run;
 
     public ClimbMotion(Vector3 to, float? yaw) { _to = to; _yaw = yaw ?? 0; _yawGiven = yaw != null; }
 
     public override void Begin(Soldier s)
     {
-        _from = s.Ground0;
+        _from = s.Post;
+        _short = (s.Ground0 - _from).LimitLength(1.5f);
         _rise = _to.Y - _from.Y;
         _run = Mathf.Max(Mathf.Abs(_rise) / 1.1f, 0.5f);
         Vector3 d = _to - _from; d.Y = 0;
@@ -313,7 +323,7 @@ internal sealed class ClimbMotion : Motion
         float across = _rise >= 0 ? end : start;
         Vector3 at = _from.Lerp(_to, across);
         at.Y = _from.Y + Up;
-        s.Place(at);
+        s.Place(at + _short * (1 - Mathf.SmoothStep(0, Sling * 0.9f, Time)));
         if (Time < Sling + _run + Sling + 0.25f) return false;
         s.PlantFeet();
         return true;
