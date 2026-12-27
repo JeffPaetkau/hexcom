@@ -1,0 +1,8 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://assets/soldiers/morgan/tear.gdshader" id="s"]
+
+[resource]
+resource_name = "Morgan.Head.tear"
+render_priority = 0
+shader = ExtResource("s")

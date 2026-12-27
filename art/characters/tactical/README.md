@@ -67,7 +67,7 @@ and what to do about them:
 ## The leader is the photoreal Morgan
 
 `game/scripts/soldiers/Morgan.cs` draws the squad's leader with a light copy of the showcase's model when `game/assets/soldiers/morgan/` is there,
-and `SoldierBody` with the plain figure when it is not. **That folder is ignored by git** (as `game/characters/morgan` is) and made by:
+and `SoldierBody` with the plain figure when it is not. That folder is in git since 27 December 2026 (the full `game/characters/morgan` is not) and is made by:
 
     source art/characters/sgt_morgan/cache/env.sh; GODOT=<godot console> bash art/characters/tactical/morgan.sh <game/characters/morgan> <cache folder>
 

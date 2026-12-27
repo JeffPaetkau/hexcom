@@ -1,6 +1,6 @@
 #!/bin/bash
 # Makes the raid's Morgan out of the showcase's: bash morgan.sh <game/characters/morgan> <cache folder> [mesh] [textures]
-# He lands in game/assets/soldiers/morgan, which git ignores; without it the raid's leader is the plain figure.
+# He lands in game/assets/soldiers/morgan, in git since 27 December 2026; without it the raid's leader is the plain figure.
 # Needs $SGT_PYIMG (python with numpy and PIL) and $GODOT.
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd -W 2>/dev/null || pwd)"; GAME="$HERE/../../../game"; TO="$GAME/assets/soldiers/morgan"; FROM="$1"; CACHE="$2"; shift 2
