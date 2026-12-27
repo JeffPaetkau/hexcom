@@ -130,7 +130,7 @@ public static class Recordings
         return Mathf.Lerp(v[i], v[i + 1], x - i);
     }
 
-    /// <summary>By gait: walk, jog, run, crouched. Each with its mirror image after it.</summary>
+    /// <summary>By gait: walk, jog, run, crouched, and limping with a bad left leg. Each with its mirror image after it.</summary>
     public static Stride[][] Strides => Loaded.Value.Strides;
     /// <summary>Out of standing, two steps, the left boot first; and what is left to settle once the last boot, the left, is down.</summary>
     public static Piece[] Starts => Loaded.Value.Starts;
@@ -140,12 +140,14 @@ public static class Recordings
     public static Idle[] Idles => Loaded.Value.Idles;
     /// <summary>Something flies past his head.</summary>
     public static Piece Duck => Loaded.Value.Duck;
+    /// <summary>Up, over and down again, the left boot first.</summary>
+    public static Piece Over => Loaded.Value.Over;
     public static Piece[] Downs => Loaded.Value.Downs;
     public static Piece Up => Loaded.Value.Up;
     /// <summary>Collapsing backwards, and coming down on his front.</summary>
     public static Fall[] Falls => Loaded.Value.Falls;
 
-    private sealed record All(Stride[][] Strides, Piece[] Starts, Piece[] Stops, Piece[] Stands, Idle[] Idles, Piece Duck, Piece[] Downs, Piece Up, Fall[] Falls);
+    private sealed record All(Stride[][] Strides, Piece[] Starts, Piece[] Stops, Piece[] Stands, Idle[] Idles, Piece Duck, Piece Over, Piece[] Downs, Piece Up, Fall[] Falls);
 
     private static Idle ReadIdle(JsonElement e)
     {
@@ -172,8 +174,8 @@ public static class Recordings
         JsonElement root = file.RootElement;
         Stride[] strides(string kind) => root.GetProperty(kind).EnumerateArray().Select(ReadStride).SelectMany(s => new[] { s, s.Mirrored() }).ToArray();
         Piece[] pieces(string kind) => root.GetProperty(kind).EnumerateArray().Select(ReadPiece).ToArray();
-        return new All(new[] { strides("walk"), strides("jog"), strides("run"), strides("crouch") }, pieces("start"), pieces("stop"), pieces("stand"), root.GetProperty("idle").EnumerateArray().Select(ReadIdle).ToArray(),
-            pieces("duck")[0], pieces("down"), pieces("up")[0], root.GetProperty("fall").EnumerateArray().Select(ReadFall).ToArray());
+        return new All(new[] { strides("walk"), strides("jog"), strides("run"), strides("crouch"), strides("limp") }, pieces("start"), pieces("stop"), pieces("stand"), root.GetProperty("idle").EnumerateArray().Select(ReadIdle).ToArray(),
+            pieces("duck")[0], pieces("over")[0], pieces("down"), pieces("up")[0], root.GetProperty("fall").EnumerateArray().Select(ReadFall).ToArray());
     }
 
     private static Stride ReadStride(JsonElement e) => new()

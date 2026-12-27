@@ -7,7 +7,7 @@ namespace Hexcom.Game.Soldiers;
 public partial class Soldier
 {
     /// <summary>Seconds out or back, at a speed of one.</summary>
-    public const float LeanSeconds = 0.55f;
+    public const float LeanSeconds = 0.65f;
 
     /// <summary>How far the body goes before the inner boot has to follow, standing and kneeling.</summary>
     private const float Straddle = 0.34f, StraddleKneeling = 0.20f;
@@ -255,7 +255,7 @@ public partial class Soldier
             float k = Ease(_out);
             Tilted(ref p, lean, k);
             LeanLegs(ref p, lean, k);
-            raised = Mathf.SmoothStep(0, 0.2f, _out) * (1 - Mathf.SmoothStep(0.55f, 0.95f, _out));
+            raised = Mathf.SmoothStep(0, 0.38f, _out) * (1 - Mathf.SmoothStep(0.55f, 0.95f, _out));
         }
 
         // The weapon stays upright against him until he is past the edge, and comes down on the target then.
@@ -287,7 +287,7 @@ public partial class Soldier
         p = Pose.Lerp(p, q, k);
     }
 
-    private float LeanHurry => _lean == null ? 1 : 2.4f;
+    private float LeanHurry => _lean == null ? 1 : 1.9f;
 
     /// <summary>How far a boot stays behind the rest of him: the inner one as long as his legs allow it, both when he only rises.</summary>
     private Vector3 LeanLag(int side)

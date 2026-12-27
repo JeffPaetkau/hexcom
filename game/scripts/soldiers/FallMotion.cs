@@ -4,12 +4,12 @@ using Godot;
 namespace Hexcom.Game.Soldiers;
 
 /// <summary>
-/// Falls as somebody really fell (<see cref="Recordings.Falls"/>): his knees go and he goes down backwards, or he pitches onto his front. He is turned on
-/// the way, so that he comes to lie away from where it came from.
+/// Falls as somebody really fell (<see cref="Recordings.Falls"/>): his knees go and he goes down backwards, he pitches onto his front, or hit from the side he
+/// goes over on a shoulder. He is turned on the way, so that he comes to lie away from where it came from.
 /// </summary>
 internal sealed class FallMotion : Motion
 {
-    private const float MostTurn = 1.25f;
+    private const float MostTurn = 1.6f;
 
     private readonly Recordings.Fall _fall;
     private readonly WholeBody _now = new();
@@ -21,9 +21,12 @@ internal sealed class FallMotion : Motion
     /// <param name="from">The way to whoever shot him, in his own space.</param>
     public FallMotion(Vector3 from, int variant)
     {
-        _front = from.Z > 0.25f;
-        _mirror = variant % 2 != 0;
-        _fall = Recordings.Falls[_front ? 1 : 0];
+        var to = new Vector3(from.X, 0, from.Z);
+        bool side = Mathf.Abs(to.X) > 0.68f * to.Length();
+        _front = !side && from.Z > 0.25f;
+        // On to a shoulder it has to be the one away from the shot.
+        _mirror = side ? from.X > 0 : variant % 2 != 0;
+        _fall = Recordings.Falls[side ? 2 : _front ? 1 : 0];
         Vector3 away = _front ? from : -from;
         // Away from it lies behind him, or before him if it came from behind: the rest is turn.
         _turn = Mathf.Clamp(Mathf.Atan2(away.X, away.Z), -MostTurn, MostTurn) + (variant % 3 - 1) * 0.16f;

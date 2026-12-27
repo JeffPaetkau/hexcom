@@ -81,7 +81,14 @@ public sealed class SoldierFigure : IFigure
         return _soldier.MuzzlePosition;
     }
 
-    public void Hit(Vector3 from) => _soldier.Flinch(from - _soldier.GlobalPosition);
+    private int _hits;
+
+    public void Hit(Vector3 from)
+    {
+        _soldier.Flinch(from - _soldier.GlobalPosition);
+        // One hit he can walk off, nearly; after the second he limps badly.
+        _soldier.Wounded(++_hits == 1 ? 0.55f : 1);
+    }
 
     public void Fall(Vector3 from, bool atOnce)
     {

@@ -269,6 +269,7 @@ public partial class Soldier : Node3D
     public void Revive()
     {
         ForgetLean();
+        _gait.Limps(0, 0);
         _fallen = null; _motion = null; _gunLoose = false; _started = false; _walking = 0;
         Settle();
     }
@@ -328,6 +329,9 @@ public partial class Soldier : Node3D
         _body?.Flash();
         Cue?.Invoke(SoldierCue.Shot, MuzzlePosition);
     }
+
+    /// <summary>Nobody does the same thing twice in the same time.</summary>
+    internal float AboutOne(float by) => _luck.RandfRange(1 - by, 1 + by);
 
     /// <summary>Both boots down where the posture wants them, after a leap.</summary>
     internal void PlantFeet(bool heard = true)
@@ -516,13 +520,25 @@ public partial class Soldier : Node3D
             if (_motion == null) Brace = null;
             Pose legs = _pose;
             if (_lean is { } lean) LeanLegs(ref legs, lean, Ease(_out));
+            Vector3 reel = Reel;
+            if (reel != Vector3.Zero)
+            {
+                // Whichever boot is on that side goes first, and further.
+                bool left = reel.X < 0;
+                legs.FootL += reel * (left ? 1.25f : 0.7f); legs.FootR += reel * (left ? 0.7f : 1.25f);
+                hurry *= 1.5f;
+            }
+
             (Vector3 l, Vector3 r, float heel) = Brace ?? (legs.FootL, legs.FootR, legs.HeelR);
             hurry *= LeanHurry;
             _feet.Stand(_target != null || Leaning ? dt : act, Spared(FootSpot(l) + LeanLag(0)), Yaw + Mathf.DegToRad(l.Y), legs.HeelL, Spared(FootSpot(r) + LeanLag(1)), Yaw + Mathf.DegToRad(r.Y), heel, hurry);
         }
 
+        if (Instant) _solver.Forget();
+        _solver.Pace(life);
         _solver.Solve(p, Boot(0), Boot(1), _weapon, aim, _kick);
         if (Squeeze()) _solver.Solve(p, Boot(0), Boot(1), _weapon, aim, _kick);
+        _solver.Settle();
         _shown = p;
         if (_gunLoose) GunFalls(life);
 

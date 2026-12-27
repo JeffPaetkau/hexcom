@@ -20,7 +20,7 @@ public partial class Soldier
     private bool Seated => _seat != null && _idles > 0.01f;
 
     /// <summary>For checks.</summary>
-    public string Doing => Seated ? "seated" : _idles > 0.01f ? "idle" : "ready";
+    public string Doing => _motion is VaultMotion v ? $"over:{v.Time / v.Whole:0.00}" : _blow != Vector3.Zero || Mathf.Abs(_spin) > 4 || _reeling < 1.4f ? "hit" : Leaning ? "leaning" : _motion != null ? _motion.GetType().Name : Seated ? "seated" : _idles > 0.01f ? "idle" : "ready";
 
     private void Idle(float life)
     {
