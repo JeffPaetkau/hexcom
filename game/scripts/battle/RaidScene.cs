@@ -118,11 +118,17 @@ public partial class RaidScene : Node3D
         GD.Print($"outpost built in {Time.GetTicksMsec() - began} ms");
         while (_referee.Busy) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
-        while (_madeFor != Wanted)
+        do
         {
-            MakeBattle();
-            while (_referee.Busy) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            while (_madeFor != Wanted)
+            {
+                MakeBattle();
+                while (_referee.Busy) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
+            if (!_asked.Headless || _asked.WallWatch) await MeasureClothes(new Wardrobe(_roster).All.ToList());
+            if (_leaving || !IsInstanceValid(this) || !IsInsideTree()) return;
         }
+        while (_madeFor != Wanted);
         Furnish();
         Assemble();
         Practise();
@@ -500,6 +506,27 @@ public partial class RaidScene : Node3D
         _practice = null;
         System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
         if (!_started) GC.Collect();
+    }
+
+    /// <summary>
+    /// One of everybody, made and thrown away on another thread: what he has on is measured the first time he is made, two tenths of a second for each,
+    /// and the briefing would stand still for it.
+    /// </summary>
+    private async Task MeasureClothes(IReadOnlyList<Soldiers.SoldierLook> looks)
+    {
+        _making++;
+        var began = Time.GetTicksMsec();
+        try
+        {
+            await Task.Run(() =>
+            {
+                foreach (var look in looks)
+                    if (!_leaving) Soldiers.Soldier.Create(look).Free();
+            });
+        }
+        catch (Exception e) { GD.PushError($"The clothes were not measured beforehand: {e}"); }
+        _making--;
+        GD.Print($"clothes measured in {Time.GetTicksMsec() - began} ms");
     }
 
     private static bool _compiled;

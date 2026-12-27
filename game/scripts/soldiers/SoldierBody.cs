@@ -93,8 +93,8 @@ internal sealed class SoldierBody
         Vector3 hips = solver.Joints[Rig.Pelvis], chest = solver.Joints[Rig.Chest] + solver.Turns[Rig.Chest] * new Vector3(0, 0.15f, 0);
         Blot("left", solver.Joints[Rig.FootL] + solver.Turns[Rig.FootL] * new Vector3(0, 0, -0.06f), 0.32f, Rig.AnkleHeight, 0.16f, 0.95f);
         Blot("right", solver.Joints[Rig.FootR] + solver.Turns[Rig.FootR] * new Vector3(0, 0, -0.06f), 0.32f, Rig.AnkleHeight, 0.16f, 0.95f);
-        Blot("hips", hips, 0.95f, 0.15f, 1.6f, 0.92f);
-        Blot("chest", chest, 0.85f, 0.15f, 1.7f, 0.85f);
+        Blot("hips", hips, 0.80f, 0.15f, 1.5f, 0.70f);
+        Blot("chest", chest, 0.72f, 0.15f, 1.6f, 0.55f);
 
         // Darkest when the part touches the ground, gone when it is `reach` above it.
         void Blot(string name, Vector3 at, float size, float rest, float reach, float most)
