@@ -500,7 +500,7 @@ public partial class SiteView : Node3D
             AdjustmentEnabled = true, AdjustmentContrast = 1.06f, AdjustmentSaturation = 1.0f,
         };
         // Dusk shadows are long and soft-edged anyway; the cheap filter over a smaller map looks the same from where a commander sits.
-        RenderingServer.DirectionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftMedium);
+        RenderingServer.DirectionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftLow);
         RenderingServer.PositionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftVeryLow);
         RenderingServer.DirectionalShadowAtlasSetSize(4096, true);
         AddChild(new WorldEnvironment { Name = "air", Environment = Air });

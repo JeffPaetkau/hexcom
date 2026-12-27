@@ -320,7 +320,7 @@ internal static partial class Parts
     private static void Walker(Kit k, float w, float d, float h)
     {
         float a = w / 2, b = d / 2, roof = h - 0.42f;
-        var paint = new Finish(Stuff.Paint, new Color(0.385f, 0.375f, 0.295f), 0.75f);
+        var paint = new Finish(Stuff.Paint, new Color(0.355f, 0.345f, 0.285f), 0.78f);
         const float r = 0.52f;
         for (var i = 0; i < 4; i++) foreach (var s in new[] { -1f, 1f }) Wheel(k, P(-a + 0.95f + i * (w - 1.75f) / 3, r, s * (b - 0.20f)), r, 0.36f, paint.Darker(0.62f));
         // Boat-shaped hull: below the sponsons it is narrow, above them it leans in.
@@ -361,6 +361,22 @@ internal static partial class Parts
         k.Bar(P(0.05f, roof + 0.285f, 0.05f), P(0.5f, roof + 0.295f, 0.05f), 0.042f, Chassis, 8);
         foreach (var (x, z) in new[] { (-2.5f, -0.9f), (-2.4f, 0.95f) }) k.Bar(P(x, roof, z), P(x - 0.25f, roof + 1.3f, z), 0.007f, Chassis, 4);
         k.Pipe(new[] { P(a - 0.55f, 1.32f, -0.7f), P(a - 1.1f, roof + 0.03f, -0.2f), P(1.0f, roof + 0.03f, 0.02f), P(0.2f, roof + 0.03f, -0.1f) }, 0.018f, Paints.Galvanised, 0.2f, 5);
+        // Deck plates bolted on at one time and another, the dirt that lies between them, and what the crew has tied down on top.
+        var bolted = new Random(31);
+        foreach (var (x, z, l, wide) in new[] { (-2.15f, 0f, 0.9f, 0.8f), (-1.15f, -0.72f, 0.7f, 0.5f), (0.55f, 0.02f, 0.5f, 0.55f), (-0.1f, 0.62f, 0.8f, 0.36f), (-2.2f, -0.86f, 0.8f, 0.34f), (-1.05f, 0.80f, 0.6f, 0.40f) })
+            k.Box(P(x, roof + 0.006f, z), P(l, 0.022f, wide), paint.Darker(0.82f + 0.24f * (float)bolted.NextDouble()), 0.005f);
+        foreach (var (x, z, size) in new[] { (-1.9f, 0.1f, 1.7f), (-0.3f, -0.4f, 1.5f), (0.8f, 0.4f, 1.6f) })
+        {
+            k.Decal(Marks.Scorch, P(x, roof, z), Vector3.Up, P(z, 0, -1), size, size, new Color(1, 1, 1, 0.55f), 0, 0.022f);
+            k.Decal(Marks.Runs, P(x, roof, -z), Vector3.Up, Vector3.Right, size, size, new Color(1, 1, 1, 0.55f), 0, 0.025f);
+        }
+        k.Push(P(-2.45f, roof + 0.02f, 0.62f), 86);
+        k.Bar(P(-0.42f, 0.14f, 0), P(0.42f, 0.13f, 0.02f), 0.14f, Paints.Canvas.Darker(0.85f), 12);
+        k.Pop();
+        k.Scan("crate-old", P(-2.35f, roof + 0.01f, -0.25f), null, 84, new Color(0.42f, 0.42f, 0.42f));
+        k.Scan("ammo", P(-1.35f, roof + 0.01f, 0.72f), null, 8);
+        k.Scan("tyre", new Transform3D(new Basis(Vector3.Right, -1.57f), P(-1.45f, roof + 0.02f, 0.02f)), P(0.86f, 0.86f, 0.24f));
+        foreach (var s in new[] { -1f, 1f }) k.Decal(Marks.Oil, P(a - 0.95f, 1.52f, s * 0.5f), P(0.42f, 0.9f, 0), Vector3.Right, 1.1f, 0.9f, new Color(1, 1, 1, 0.35f), 0, 0.03f);
         k.Decal(Marks.Number(3), P(-a + 0.95f + 1.16f, 1.25f, b - 0.02f), Vector3.Back, Vector3.Up, 0.34f, 0.34f, new Color(1, 1, 1, 0.75f), 0, 0.004f);
         k.Decal(Marks.Runs, P(-0.6f, 1.24f, b - 0.02f), Vector3.Back, Vector3.Up, 3.2f, 0.6f, new Color(1, 1, 1, 0.8f), 0, 0.004f);
     }
