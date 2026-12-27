@@ -30,6 +30,7 @@ SIZE = int(sys.argv[sys.argv.index("--size") + 1]) if "--size" in sys.argv else 
 # What each of Morgan's things becomes. dyed: (print or webbing, how light it is against that, how much of its own contrast it keeps); or a colour of its own.
 DYE = {"jacket": {"sewn_jacket": (1, .84, 0)}, "shirt": {"sewn_shirt": (1, .78, 0)}, "tee": {"sewn_tee": (.5, .95, 0), "arms": ((.62, .50, .42), 1)}}
 EXT = ".webp"
+JOBS = int(os.environ.get("SGT_JOBS", 6))                                    # fewer while somebody measures on this machine
 SKIN = .12                                                                  # base alpha for what is his own skin: the game makes it as dark as he is
 
 
@@ -143,7 +144,7 @@ def nearest(tree, NN, vals, q, un, k=8, soft=.0009):
     """What the k nearest points that face the same way say, the nearest loudest."""
     out = [np.zeros((len(q), v.shape[1]), np.float32) for v in vals]
     for c in np.array_split(np.arange(len(q)), max(1, len(q) // 700000)):
-        d, i = tree.query(q[c], k=k, workers=6); w = np.exp(-(d - d[:, :1]) / soft) * np.clip((NN[i] * un[c][:, None]).sum(2) + .1, .001, 1); w /= w.sum(1, keepdims=True)
+        d, i = tree.query(q[c], k=k, workers=JOBS); w = np.exp(-(d - d[:, :1]) / soft) * np.clip((NN[i] * un[c][:, None]).sum(2) + .1, .001, 1); w /= w.sum(1, keepdims=True)
         for o, v in zip(out, vals): o[c] = (v[i] * w[..., None]).sum(1)
     return out
 
@@ -170,7 +171,7 @@ def face(name, p, n, i, C, W, O):
     if h["relief"].size: nm = look(h["relief"], uv) * 2 - 1; nw = N + pictured(h, t, uv, nm) * .8
     else:                                                                       # pores and creases from the picture itself: what is darker than round about lies deeper
         l = h["base"].astype(np.float32).mean(2) / 255; l = ndimage.gaussian_filter(l, .8) - ndimage.gaussian_filter(l, 7); gy, gx = np.gradient(l); nm = np.stack([-gx, gy, 0 * gx], 2) * 9; s = len(l); x, y = np.clip(uv[:, 0] * s, 0, s - 1).astype(int), np.clip((1 - uv[:, 1]) * s, 0, s - 1).astype(int); nw = N + pictured(h, t, uv, nm[y, x])
-    un = n[i] / np.linalg.norm(n[i], axis=1, keepdims=True); q = p[i]; tree = cKDTree(P); col, nor, on = nearest(tree, N, [c, nw, P], q, un, 6, .0005); b = h["brow"]; d, k = cKDTree(b[:, :3]).query(q, k=6, workers=6, distance_upper_bound=.004); a = (np.where(d < .0035, np.append(b[:, 3], 0)[k], 0) * np.exp(-d / .0012)).sum(1) / np.maximum(np.exp(-d / .0012).sum(1), 1e-9); hair = np.array([.10, .075, .055], np.float32) * (.6 if name in BLACK else 1)
+    un = n[i] / np.linalg.norm(n[i], axis=1, keepdims=True); q = p[i]; tree = cKDTree(P); col, nor, on = nearest(tree, N, [c, nw, P], q, un, 6, .0005); b = h["brow"]; d, k = cKDTree(b[:, :3]).query(q, k=6, workers=JOBS, distance_upper_bound=.004); a = (np.where(d < .0035, np.append(b[:, 3], 0)[k], 0) * np.exp(-d / .0012)).sum(1) / np.maximum(np.exp(-d / .0012).sum(1), 1e-9); hair = np.array([.10, .075, .055], np.float32) * (.6 if name in BLACK else 1)
     # cropped hair, where the picture has next to none
     u = q - [0, 1.803, -.052]; x, y, z = u.T; m = np.clip((np.minimum(z - np.interp(y + .3 * np.minimum(np.abs(x) - .05, 0), [-.045, -.005, .020, .036, .056], [.004, .000, -.022, -.037, -.20]), y - np.interp(z, [-.01, .012, .03], [-.032, -.012, -.050])) + .004 * noise(q, .008)) / .011, 0, 1) * HAIR[name]; m = m * np.clip(.90 + .25 * noise(q * [1, .6, 1], .0012), 0, 1); col = col * (1 - m[:, None]) + np.array([.115, .095, .080], np.float32) * (.65 if name in BLACK else 1) * m[:, None]; nor = nor + .22 * m[:, None] * np.stack([noise(q + j, .0018) for j in (.1, .2, .3)], 1)
     a = np.clip(a * 1.25, 0, .92)[:, None]; col = col * (1 - a) + hair * a; m = col.mean(1, keepdims=True); g = fbm(q, .035)[:, None]; col = (m + (col - m) * .74) * (.90 + .05 * g) * (1 - .10 * np.clip(g, 0, 1) * [.6, .9, 1.1]); flush = np.exp(-((np.abs(x) - .038) / .018) ** 2 - ((q[:, 1] - 1.722) / .020) ** 2) * (z < 0) + 1.2 * np.exp(-(x / .013) ** 2 - ((q[:, 1] - 1.728) / .014) ** 2) * (z < -.06) + .9 * np.exp(-((np.abs(x) - .078) / .010) ** 2 - ((q[:, 1] - 1.750) / .030) ** 2)
@@ -214,7 +215,7 @@ def bake(faction, low, pieces, fr):
         if not j or not len(i): continue
         if isinstance(pieces[str(name)], G.Head): face(pieces[str(name)].name, p, n, i, C, W, O); say(name)
         else: jobs += [(faction, str(name), p[k].astype(float), n[k], k) for k in np.array_split(i, 1 + len(i) // 250000)]
-    with ProcessPoolExecutor(3) as pool:
+    with ProcessPoolExecutor(min(3, JOBS)) as pool:
         for k, c, w, o in pool.map(gear, jobs): C[k], W[k], O[k] = c, w, o
     say("gear done"); W /= np.maximum(np.linalg.norm(W, axis=1, keepdims=True), 1e-9)
     tn = np.stack([(W * x).sum(1), (W * b).sum(1), (W * n).sum(1)], 1); tn[:, 2] = np.maximum(tn[:, 2], .08); tn /= np.linalg.norm(tn, axis=1, keepdims=True)

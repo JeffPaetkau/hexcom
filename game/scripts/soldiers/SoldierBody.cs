@@ -107,7 +107,10 @@ internal sealed class SoldierBody
             {
                 (int thigh, int shin) = side == 0 ? (Rig.ThighL, Rig.ShinL) : (Rig.ThighR, Rig.ShinR);
                 Quaternion half = Quaternion.Identity.Slerp((solver.Turns[thigh].Transposed() * solver.Turns[shin]).Orthonormalized().GetRotationQuaternion(), 0.5f);
-                if (!PoseSolver.Same(half, _knees[side])) _skeleton.SetBonePoseRotation(Knee + side, _knees[side] = half);
+                if (PoseSolver.Same(half, _knees[side])) continue;
+                _skeleton.SetBonePoseRotation(Knee + side, _knees[side] = half);
+                // Cloth flattens over a bent knee, and the pad lies on it: as much nearer to the joint as the bend is sharp.
+                _skeleton.SetBonePosePosition(Knee + side, Rig.Rest[shin] - Rig.Rest[thigh] + half * new Vector3(0, 0, 0.2f * (1 - Mathf.Abs(half.W))));
             }
         }
 
@@ -131,8 +134,8 @@ internal sealed class SoldierBody
         }
     }
 
-    /// <summary>Off until it is cheap enough: <c>--lively</c> turns it on.</summary>
-    private static readonly bool Lively = OS.GetCmdlineUserArgs().Contains("--lively");
+    /// <summary><c>--rigid</c> turns it off, to see what it costs.</summary>
+    private static readonly bool Lively = !OS.GetCmdlineUserArgs().Contains("--rigid");
 
     /// <summary>What hangs on him swings a little behind him, and his cloth folds where he bends. One spring for the whole man: his pouches need no bones.</summary>
     private void Live(PoseSolver solver)
