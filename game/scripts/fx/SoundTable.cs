@@ -77,7 +77,7 @@ internal static class SoundTable
         [Gun.Smg] = new(-4f, null, new Layer("smg_body", 0f, 0.03f, 1f), new Layer("smg_works", -12f)),
         [Gun.Rifle] = new(1.5f, new Layer("rifle_crack", -5f, 0.04f), new Layer("rifle_body", 0f, 0.03f, 1f), new Layer("rifle_works", -13f), -3f),
         [Gun.GuardRifle] = new(0f, new Layer("rifle_crack", -6f, 0.04f), new Layer("guard_body", 0f, 0.03f, 1f), new Layer("guard_works", -12f)),
-        [Gun.QuietPistol] = new(-17f, null, new Layer("quiet_pistol", 0f, 0.04f, 1f), null, null, 1.2f),
+        [Gun.QuietPistol] = new(-12f, null, new Layer("quiet_pistol", 0f, 0.04f, 1f), null, null, 1.2f),
         [Gun.Marksman] = new(2f, new Layer("marksman_crack", -3f, 0.04f), new Layer("marksman_body", 0f, 0.02f, 1f), new Layer("marksman_works", -14f)),
         [Gun.EnergyCarbine] = new(-1f, new Layer("rifle_crack", -6f, 0.04f), new Layer("rifle_body", 0f, 0.03f, 1f), new Layer("rifle_works", -13f), -3f),
         [Gun.EnergyRifle] = new(1f, new Layer("marksman_crack", -5f, 0.04f), new Layer("guard_body", 0f, 0.03f, 1f), new Layer("guard_works", -12f)),
