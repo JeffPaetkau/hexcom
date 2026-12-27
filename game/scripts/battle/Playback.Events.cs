@@ -178,6 +178,39 @@ public sealed partial class Playback
                 }
                 break;
 
+            case GasGrew s:
+                if (!s.FoundSo) Reveal(s.Cloud.Centre.ToVector());
+                Smoke(s.Cloud, s.FoundSo);
+                if (!s.FoundSo)
+                {
+                    _hud.AddLog(new LogLine(s.Thin ? "Gas in the open: gone next round." : "Gas fills the room.", LogKind.Plain));
+                    Hold(0.9);
+                }
+                break;
+
+            case GasGone s:
+                _effects.ClearSmoke($"{s.Cloud}");
+                break;
+
+            case Knifed k:
+                Knife(k);
+                break;
+
+            case Coughing c when Drawn(c.Soldier) is { } choking:
+                _hud.Pop(choking.Figure.HeadTop, "Coughs", PopKind.Note);
+                break;
+
+            case Stared s when Drawn(s.Soldier) is { } startled:
+                _hud.Pop(startled.Figure.HeadTop, "Stares", PopKind.Note);
+                _hud.AddLog(new LogLine($"{Capital(NameOf(s.Soldier))} has just seen {NameOf(s.Whom)} and stares.", LogKind.Theirs));
+                Hold(0.4);
+                break;
+
+            case CallCutShort c when Drawn(c.Caller) is { } cut:
+                _hud.Pop(cut.Figure.HeadTop, "Cut short", PopKind.Note);
+                _hud.AddLog(new LogLine($"{Capital(NameOf(c.Caller))} did not get it out: nobody has heard.", LogKind.Ours));
+                break;
+
             case SmokeThinned s:
                 _effects.ThinSmoke($"{s.Cloud}");
                 break;
@@ -205,7 +238,7 @@ public sealed partial class Playback
 
             case SeenCalling c when Drawn(c.Caller) is { } caller:
                 Call(caller, c.Channel, false);
-                _hud.AddLog(new LogLine($"{Capital(NameOf(c.Caller))} {(c.Channel == Channel.Shout ? "shouts a warning" : "reports in")}.", LogKind.Theirs));
+                _hud.AddLog(new LogLine($"{Capital(NameOf(c.Caller))} {(c.Channel == Channel.Shout ? "shouts a warning" : c.Takes > 0 ? "begins to call it in" : "reports in")}.", LogKind.Theirs));
                 break;
 
             case Reacted { Kind: not ReactionKind.Surprise } r when Drawn(r.Soldier) is null:
@@ -749,6 +782,18 @@ public sealed partial class Playback
         Hold(0.35);
     }
 
+    private void Knife(Knifed k)
+    {
+        if (Drawn(k.By) is { } hand && _cast.Of(k.Soldier) is { } other)
+        {
+            hand.Wanted = Bearings.From(hand.Feet, other.Feet, hand.Bearing);
+            hand.Figure.Do(Deed.Use, 0.6f);
+        }
+        var ours = _stage.IsOurs(k.By);
+        if (!k.Down) _hud.AddLog(new LogLine($"{Capital(NameOf(k.By))} goes for {NameOf(k.Soldier)} with a knife and fails.", ours ? LogKind.Warning : LogKind.Theirs));
+        Hold(0.6);
+    }
+
     private void GoDown(WentDown d)
     {
         if (d.FoundSo)
@@ -759,17 +804,17 @@ public sealed partial class Playback
             var body = known is null ? _cast.Of(d.Soldier)! : _cast.Need(d.Soldier, At(known.Place), (float)(known.Heading ?? 0));
             if (known is not null) body.Feet = At(known.Place);
             _cast.Drop(body, body.Feet + Vector3.Forward, true);
-            _hud.AddLog(new LogLine($"{Capital(NameOf(d.Soldier))} is found dead.", LogKind.Ours));
+            _hud.AddLog(new LogLine($"{Capital(NameOf(d.Soldier))} is found {(d.OutCold ? "out cold" : "dead")}.", LogKind.Ours));
             return;
         }
         if (_cast.Of(d.Soldier) is not { } lost) return;
         var ours = _stage.IsOurs(d.Soldier);
         var from = d.By is { } by && _cast.Of(by) is { } a ? a.Feet : lost.Feet + Bearings.Ahead(lost.Bearing);
         _cast.Drop(lost, from, false);
-        Ear?.PlayAt(Cue.HurtLast, lost.Chest);
+        if (!d.Quietly && !d.OutCold) Ear?.PlayAt(Cue.HurtLast, lost.Chest);
         Ear?.Fall(GD.Randf() switch { < 0.5f => Part.Knees, < 0.8f => Part.Trunk, _ => Part.Limb }, Under(lost.Feet), lost.Feet);
-        _hud.Pop(lost.Figure.HeadTop, "Down", PopKind.Killed);
-        _hud.AddLog(new LogLine($"{Capital(NameOf(d.Soldier))} is down.", ours ? LogKind.Warning : LogKind.Ours));
+        _hud.Pop(lost.Figure.HeadTop, d.OutCold ? "Out cold" : "Down", PopKind.Killed);
+        _hud.AddLog(new LogLine($"{Capital(NameOf(d.Soldier))} is {(d.OutCold ? "out cold" : "down")}.", ours ? LogKind.Warning : LogKind.Ours));
         if (ours) _hud.Announce(new Banner("SOLDIER DOWN", NameOf(d.Soldier), BannerKind.Grave));
         Hold(0.8);
     }
@@ -789,7 +834,7 @@ public sealed partial class Playback
 
     private void Throw(GrenadeThrown g)
     {
-        var smoke = g.Kind == GrenadeKind.Smoke;
+        var smoke = g.Kind is GrenadeKind.Smoke or GrenadeKind.Gas;
         _grenadeShown = !smoke;
         var from = g.From.ToVector();
         var to = g.To.ToVector();

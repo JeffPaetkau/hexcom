@@ -41,7 +41,8 @@ public partial class TagLayer
         _taken.Add(plate);
     }
 
-    private static readonly Vector3[] Corners6 = Enumerable.Range(0, 6).Select(i => new Vector3(Mathf.Sin(i * Mathf.Tau / 6), 0, Mathf.Cos(i * Mathf.Tau / 6)) / Mathf.Sqrt(3)).ToArray();
+    /// <summary>A hex as the rules lay them, a metre from side to side, with a corner to the east.</summary>
+    private static readonly Vector3[] Corners6 = Enumerable.Range(0, 6).Select(i => new Vector3(Mathf.Cos(i * Mathf.Tau / 6), 0, Mathf.Sin(i * Mathf.Tau / 6)) / Mathf.Sqrt(3)).ToArray();
 
     private Vector2[]? Cell(Vector3 middle, float share)
     {
@@ -122,10 +123,12 @@ public partial class TagLayer
             if (State.Enemies.FirstOrDefault(e => e.Id == m.Id) is not { } him) continue;
             var colour = m.Grave ? Red : Amber;
             var feet = him.Feet ?? Head(him.Id, him.At) + Vector3.Down * 1.8f;
-            var words = $"{m.Words}, {m.Seconds:0.0} s";
+            var seen = See(feet, out var on) && OnScreen(on) && !Hud.Covers(on);
+            // Out of the picture nothing else says whose it is.
+            var words = $"{(seen ? m.Words : $"{him.Name}: {char.ToLowerInvariant(m.Words[0])}{m.Words[1..]}")}, {m.Seconds:0.0} s";
             var wide = HudStyle.Width(words, Strong, 17) + 22;
             Vector2 at;
-            if (See(feet, out var on) && OnScreen(on) && !Hud.Covers(on))
+            if (seen)
             {
                 const int parts = 40;
                 Vector2? before = null;

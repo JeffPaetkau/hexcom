@@ -11,7 +11,7 @@ namespace Hexcom.Game.Play;
 /// <summary>Moments worth a picture. The match is played by bots without one until the moment comes, then the picture takes over from there.</summary>
 public static class Scenarios
 {
-    public const string Names = "start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago round ambush within power short lost heard stranger signs lean vault barrier window wounded bled spent second";
+    public const string Names = "start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago round ambush within power short lost heard stranger signs lean vault barrier window wounded bled spent second leaving knife silenced gas stopping";
 
     /// <summary>Whether a battle has got to a scenario's moment. Null for a name that is not one.</summary>
     public static Func<Battle, bool>? Reached(string name) => name switch
@@ -61,13 +61,23 @@ public static class Scenarios
         "indoors" => b => Ours(b) && b.Field.BuildingAt(b.Active!.Hex)?.Id == "main",
         // A few metres short of a way out, where Leave is on the bar and cannot be done yet.
         "leaving" => b => Ours(b) && b.Round > 1 && b.View(Side.Player) is var v && v.ExitAt(b.Active!.Hex) is null && b.Mission.Exits.Any(e => e.At.DistanceTo(b.Field.Stand(b.Active!.Hex).Plan) < 18),
+        // Somebody near who has no idea; somebody the silenced pistol is for; people in a room gas would fill; somebody who can still be stopped.
+        "knife" => b => Ours(b) && Off(b, c => c.Place.DistanceTo(b.Active!.Hex) <= 12 && c.Mind.Noticed == Rung.Unaware),
+        "silenced" => b => Ours(b) && Off(b, c => b.Plan(new FireOrder(c.Subject, "Aimed", true)) is { Allowed: true, Shot: { Unsuspecting: true, Chance: > 0.4 } }),
+        "gas" => b => Ours(b) && b.Active!.Gases > 0 && Roomful(b) is not null,
+        "stopping" => b => b.Phase == Phase.Order && b.Active is { Side: Side.Player } && b.View(Side.Player).Pressing.Any(p => b.Everyone[p.Soldier].Side == Side.Hostile),
         "core" => b => Ours(b) && b.Mission.Core == CoreState.Carried,
         "debrief" or "account" => b => b.Phase == Phase.Over,
         _ => null,
     };
 
     /// <summary>The action to have chosen once there, or null.</summary>
-    public static string? Then(string name) => name switch { "aiming" or "lean" or "second" => "fire:Standard", "burst" => "fire:Burst", "overwatch" => "overwatch", "grenade" or "round" => "grenade", "smoke" => "smoke", _ => null };
+    public static string? Then(string name) => name switch { "aiming" or "lean" or "second" => "fire:Standard", "burst" => "fire:Burst", "overwatch" => "overwatch", "grenade" or "round" => "grenade", "smoke" => "smoke", "knife" => "knife", "silenced" => "pistol", "gas" => "gas", _ => null };
+
+    private static bool Off(Battle b, Func<Contact, bool> so) => b.View(Side.Player).ContactsOf(b.Active!.Id).Any(c => c.InView && so(c));
+
+    /// <summary>Whom he could reach indoors with gas.</summary>
+    public static Contact? Roomful(Battle b) => b.View(Side.Player).Contacts.FirstOrDefault(c => b.Plan(new ThrowOrder(c.Place, GrenadeKind.Gas)) is { Allowed: true, Gas: { Thin: false, Inside.Count: > 0 } });
 
     private static bool Hurt(Battle b, Contact c) => b.Everyone[c.Subject] is var him && him.HitPoints < him.Stats.HitPoints;
 

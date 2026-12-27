@@ -67,7 +67,10 @@ public sealed class Survey
             }
         foreach (var contact in _view.ContactsOf(me.Id))
             if (contact.InView && contact.Rung >= Rung.Alerted)
-                foreach (var mode in me.Weapon.Modes) Plan(new FireOrder(contact.Subject, mode.Name));
+            {
+                foreach (var mode in me.Main.Modes) Plan(Intent.Rifle(me, contact.Subject, mode));
+                Beside(contact.Subject, contact.Place);
+            }
     }
 
     /// <summary>What the row of buttons asks about whatever the cursor is on.</summary>
@@ -77,6 +80,7 @@ public sealed class Survey
         yield return new ArmAmbushOrder(me.Facing, Intent.FirstArc);
         if (me.Grenades > 0) yield return new ThrowOrder(me.Hex);
         if (me.Smokes > 0) yield return new ThrowOrder(me.Hex, GrenadeKind.Smoke);
+        if (me.Gases > 0) yield return new ThrowOrder(me.Hex, GrenadeKind.Gas);
         yield return new ReadyWeaponOrder();
         yield return new StanceOrder(me.Stance == Stance.Standing ? Stance.Crouching : Stance.Standing);
         yield return new CallOrder();
@@ -122,6 +126,26 @@ public sealed class Survey
 
     public OrderPlan Plan(Order order)
         => _plans.TryGetValue(order, out var plan) ? plan : _plans[order] = Told(Timed(order.GetType().Name, () => _view.Plan(order)));
+
+    // ---- the quiet ways
+
+    public QuietRules Quiet => _view.Rules.Quiet;
+
+    /// <summary>Whoever in view could still be stopped at something.</summary>
+    public IReadOnlyList<Pressing> Pressing => _view.Pressing;
+
+    public int KnifeCost(Soldier me) => me.Stats.Costs.Handle(Quiet.KnifeAp);
+
+    /// <summary>
+    /// The places beside somebody that he can walk to now, the best first: those where the man would not notice him on the way or there, as far as the squad can
+    /// tell, and of them the nearest.
+    /// </summary>
+    public IReadOnlyList<(Hex At, OrderPlan Walk, bool Unseen)> Beside(int target, Hex at)
+    {
+        if (Active is not { } me || Reach is not { } reach) return Array.Empty<(Hex, OrderPlan, bool)>();
+        return Enumerable.Range(0, 6).Select(at.Neighbour).Where(h => h != me.Hex && reach.Contains(h)).Select(h => (At: h, Walk: Plan(new MoveOrder(h, Gait)))).Where(p => p.Walk.Allowed)
+            .Select(p => (p.At, p.Walk, Unseen: !p.Walk.Witnesses.Any(w => w.Enemy == target && w.After > w.Before))).OrderByDescending(p => p.Unseen).ThenBy(p => p.Walk.Cost).ToList();
+    }
 
     /// <summary>A throw from a hex he could walk to, standing there as he stands now.</summary>
     public OrderPlan ThrowFrom(Hex hex, ThrowOrder toss)

@@ -36,7 +36,9 @@ public sealed record KnifeView
     public required string Id { get; init; }
     public required string Name { get; init; }
     public int Cost { get; init; }
-    public float Chance { get; init; }
+
+    /// <summary>Null before a walk: it goes by how things are when he gets there.</summary>
+    public float? Chance { get; init; }
     public bool Sure => Chance >= 0.995f;
 
     /// <summary>Why it is what it is: "He has no idea of you", "From behind, but he is awake".</summary>
@@ -56,6 +58,7 @@ public sealed record KnifeView
 
     /// <summary>Whether it is done before the man is through with what he is about. Null when he is about nothing.</summary>
     public bool? InTime { get; init; }
+    /// <summary>Null before a walk: who would hear it there is not known until he is there.</summary>
     public StirView? Stir { get; init; }
 
     /// <summary>The places beside him, for the ground.</summary>
@@ -143,7 +146,7 @@ public partial class KnifePanel : ThrowPanel
         if (v.InTime is { } time) lines.Add((QuietPaint.OfTime(time), time ? Good : Red));
         if (v.StepsIn) lines.Add(("One step up to him, in the price", Soft));
         if (v.WalkRisk is { } risk) lines.Add((risk, Amber));
-        if (!v.Sure) lines.Add(("If it fails he cries out and fights", Amber));
+        if (v.Chance < 0.995f) lines.Add(("If it fails he cries out and fights", Amber));
         return lines;
     }
 
@@ -151,7 +154,7 @@ public partial class KnifePanel : ThrowPanel
     {
         if (_shown is not { } v) return 100;
         if (v.Refusal is not null) return RefusedTall + 18;
-        return 56 + 50 + Lines(v).Count * 19 + 14 + QuietPaint.Lines(v.Stir) * 19 + Foot;
+        return 56 + 50 + Lines(v).Count * 19 + (v.Stir is null ? 4 : 14) + QuietPaint.Lines(v.Stir) * 19 + Foot;
     }
 
     protected override void Paint()
@@ -168,21 +171,26 @@ public partial class KnifePanel : ThrowPanel
         }
 
         var y = 56f;
-        var tint = OfChance(v.Chance);
-        if (v.Sure) this.Words(new Vector2(Pad - 1, y + 4), "Sure", Strong, 34, tint);
+        var tint = v.Chance is { } c ? OfChance(c) : Ink;
+        var beside = v.Chance is null ? 14f : 112;
+        if (v.Chance is null) { }
+        else if (v.Sure) this.Words(new Vector2(Pad - 1, y + 4), "Sure", Strong, 34, tint);
         else
         {
-            var wide = this.Words(new Vector2(Pad - 1, y + 2), $"{Mathf.RoundToInt(v.Chance * 100)}", Strong, 40, tint);
+            var wide = this.Words(new Vector2(Pad - 1, y + 2), $"{Mathf.RoundToInt(v.Chance!.Value * 100)}", Strong, 40, tint);
             this.Words(new Vector2(Pad + wide + 2, y + 5), "%", Strong, 19, tint);
         }
         // Beside the figure, in at most two lines: the one thing it hangs on.
-        var told = Break(v.Why, Body, 15, W - Pad - 112);
-        for (var i = 0; i < told.Count && i < 2; i++) this.Words(new Vector2(112, y + (told.Count > 1 ? 5 : 14) + i * 18), told[i], Body, 15, Ink);
+        var told = Break(v.Why, Body, 15, W - Pad - beside);
+        for (var i = 0; i < told.Count && i < 2; i++) this.Words(new Vector2(beside, y + (told.Count > 1 ? 5 : 14) + i * 18), told[i], Body, 15, Ink);
         y += 50;
         foreach (var (words, colour) in Lines(v)) PaintLine(ref y, words, colour);
         y += 3;
-        PaintRule(ref y);
-        if (v.Stir is { } stir) this.Stirs(stir, ref y, Pad, W);
+        if (v.Stir is { } stir)
+        {
+            PaintRule(ref y);
+            this.Stirs(stir, ref y, Pad, W);
+        }
 
         var at = Home.Size.Y - 56;
         Order(new Rect2(8, at, W - 16, 27), "throw", v.Walk is null ? "Knife him" : "Go there first", $"{v.Walk ?? v.Cost} AP", v.InTime == false ? Amber : Ink, () => Hud.RaiseConfirm());

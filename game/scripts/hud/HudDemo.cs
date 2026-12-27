@@ -383,14 +383,14 @@ public partial class HudDemo : Node3D
     /// <summary>The six places round somebody: those behind him unseen.</summary>
     private static KnifeSpot[] Around(string id, Vector3 at, int best, int cost) => Enumerable.Range(0, 6).Where(i => i != 5).Select(i =>
     {
-        var a = Mathf.DegToRad(30 + i * 60);
+        var a = Mathf.DegToRad(i * 60);
         return new KnifeSpot(at + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)), cost + (i - best) * 3, i is 1 or 2 or 3 or 0, i == best);
     }).ToArray();
 
     private static Vector3[] Floor(Func<Vector3, bool> within)
     {
         var all = new List<Vector3>();
-        for (var r = -24; r < 24; r++) for (var q = -24; q < 24; q++) if (new Vector3(q + (r & 1) * 0.5f, 0, r * 0.8660254f) is var p && within(p)) all.Add(p);
+        for (var r = -24; r < 24; r++) for (var q = -24; q < 24; q++) if (new Vector3(r * 0.8660254f, 0, q + (r & 1) * 0.5f) is var p && within(p)) all.Add(p);
         return all.ToArray();
     }
 
@@ -556,7 +556,7 @@ public partial class HudDemo : Node3D
                 state = Quietly(state) with { Selected = "knife", Preview = new ApPreview(29, 46), Knife = Stab() with { StepsIn = true, Cost = 29, Spots = Around("gate1", new Vector3(-7.4f, 0, -5.2f), 2, 0) } };
                 break;
             case "knife-walk":
-                state = Quietly(state) with { Selected = "knife", Preview = new ApPreview(38, 37), Knife = Stab() with { Walk = 38, Spots = Around("gate1", new Vector3(-7.4f, 0, -5.2f), 2, 38) } };
+                state = Quietly(state) with { Selected = "knife", Preview = new ApPreview(38, 37), Knife = Stab() with { Walk = 38, Chance = null, Stir = null, Why = "Sure, if he still has no idea of you then", Spots = Around("gate1", new Vector3(-7.4f, 0, -5.2f), 2, 38) } };
                 break;
             case "knife-stares":
                 state = Quietly(state) with
