@@ -994,7 +994,7 @@ public partial class RaidScene : Node3D
             + $"draws {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)}; slowest answer {_survey.SlowestWas} {_survey.Slowest:0.0} ms; {Note()}");
         _measured = _worst = 0;
         _frames = 0;
-        if ((_length += 2) >= 40) GetTree().Quit();
+        if ((_length += 2) >= 40) Quit();
     }
 
     public override void _UnhandledInput(InputEvent @event)
