@@ -274,6 +274,8 @@ public partial class BattleHud : CanvasLayer
     /// <summary>What the hover card keeps off: the man whose turn it is with his tag, then every other tag.</summary>
     internal TagLayer Tags => _tags;
 
+    internal float LegendTakes => _range.Takes;
+
     internal float MissionDepth => MissionLine.Depth(State.Mission);
 
     /// <summary>Words that rise from a place and fade: "-34", "Miss".</summary>
@@ -347,6 +349,29 @@ public partial class BattleHud : CanvasLayer
 
     /// <summary>The range of the soldier in hand is wanted on the ground. A tap of Z switches it, and holding Z shows it for as long.</summary>
     public bool Ranging { get; set; }
+
+    /// <summary>
+    /// The picture is taken from behind his head. Helmet and shoulder then stand at the lower left and are part of what is seen, so nothing that can stand
+    /// elsewhere stands on them.
+    /// </summary>
+    public bool Shoulder
+    {
+        get => _shoulder;
+        set
+        {
+            if (_shoulder == value) return;
+            _shoulder = value;
+            foreach (var part in _parts) part.Dirty();
+        }
+    }
+
+    private bool _shoulder;
+
+    /// <summary>Where the helmet ends to the right, a little beyond how far it goes when he turns his head.</summary>
+    internal const float PastHelmet = 504f;
+
+    /// <summary>The same for the shoulder, which reaches further, and how high it comes at the left edge.</summary>
+    internal const float PastShoulder = 580f, ShoulderTop = 620f;
 
     private ulong _rangingSince;
 

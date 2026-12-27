@@ -38,6 +38,7 @@ public sealed class CommandLine
         Force = Text("--force") switch { "trainees" => 0, "specialists" => 1, _ => null };
         Difficulty = Text("--difficulty") switch { "easy" => 0, "hard" => 2, "normal" => 1, _ => null };
         Way = Text("--way");
+        Tip = Text("--tip");
         SoundTest = Text("--sound-test");
         SoundCheck = Has("--sound-check") || Has("--unseen-test") || SoundTest is not null;
         Careful = Has("--careful") || Has("--switch");
@@ -76,6 +77,9 @@ public sealed class CommandLine
 
     /// <summary>Take the picture when the soldier's panel or a sign over somebody first says this.</summary>
     public string? When { get; }
+
+    /// <summary>A tip to have in the picture, by its name in <see cref="Tips"/>; a scene entered in the middle has none otherwise.</summary>
+    public string? Tip { get; }
 
     /// <summary>Seconds between the pictures of a whole match.</summary>
     public float? ShotEvery { get; }

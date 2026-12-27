@@ -1005,6 +1005,8 @@ public partial class TagLayer : HudPart
     {
         var middle = Home.Size / 2f;
         var (spot, way) = Edge(at);
+        // What lies behind him would stand on his own shoulder: it goes beside that, and the arrow still says which way.
+        if (Hud.Shoulder && spot.X < BattleHud.PastShoulder && spot.Y > BattleHud.ShoulderTop) spot.X = BattleHud.PastShoulder;
 
         // An arrow at the edge and the name inside of it. They step out of the way of tags together: a name by itself says nothing of where.
         var wide = HudStyle.Width(words, Strong, 13);

@@ -1009,6 +1009,7 @@ public partial class RaidScene : Node3D
         _playback.Hurrying = !_asked.Unattended && (Input.IsKeyPressed(Key.Space) && !_intent.Open && _intent.Offer is null && Time.GetTicksMsec() - _askedAt > 500);
         _playback.Paused = _menu || !_started;
         _camera.Listening = !_hud.PageOpen;
+        _hud.Shoulder = _head.Holding;
         if (_retry) Again();
         _eye.Jolt(_effects.Shake);
         Hang(delta);
@@ -1117,7 +1118,8 @@ public partial class RaidScene : Node3D
         // Somebody who knows of him has him in view: that is what the smoke is for.
         var pressed = _battle.Active!.Smokes > 0 && _battle.Active.Ap >= 40 && _stage.Contacts.Any(c => c.InView && c.Mind.Noticed is >= Rung.Searching);
         _tips.Say(pressed ? "smoke" : _battle.Active.Ap < 60 ? "end" : "move");
-        if (_head.Holding) _tips.Say("aside");
+        if (_asked.Tip is { } wanted) _tips.Show(wanted);
+        else if (_head.Holding) _tips.Say("aside");
         else if (_battle.Round > 1) _tips.Say("see");
         if (_battle.Round > _asked.RoundLimit && _asked.Unattended) Fail($"no end by round {_battle.Round}");
         // For a picture of a text that hangs on where one points: the first place it holds.
