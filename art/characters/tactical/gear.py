@@ -538,7 +538,7 @@ def shells():
 
 def arms_():
     """Shoulder caps, and a plate on the outside of each upper arm under them."""
-    F = shirtf; cap_ = [(-.080, -.052), (.080, -.052), (.104, -.026), (.106, .046), (.076, .086), (0, .098), (-.076, .086), (-.106, .046), (-.104, -.026)]; low = [(-.052, .070), (.052, .070), (.056, .166), (.040, .184), (-.040, .184), (-.056, .166)]
+    F = shirtf; cap_ = [(-.066, -.034), (.066, -.034), (.100, -.014), (.106, .046), (.076, .086), (0, .098), (-.076, .086), (-.106, .046), (-.100, -.014)]; low = [(-.052, .070), (.052, .070), (.056, .166), (.040, .184), (-.040, .184), (-.056, .166)]
 
     def of(p):
         s = np.where(p[:, 0] > 0, 1, -1); q = np.abs(p[:, 0:1]) * [1, 0, 0] + p * [0, 1, 1]; a, b = S_[1]["UpperArm"], S_[1]["LowerArm"]; return q, a, b
@@ -566,11 +566,11 @@ def legs():
         q = mir(p); G = lambda x: F(back(x, p))  # noqa: E731
         t, _ = limb(q, T, K, thigh, 1.25, .0150, .0085, G, r=.085, chamfer=.005); d, w, r = along(q, T, K); i = outline(d, np.angle(np.exp(1j * (w - 1.25))) * .085, [(x * .78, .212 + (y - .212) * .84) for x, y in thigh]); t = t - .0024 * step(-i, .003) * (G(q) > .012)
         c = K + V(.002, -.006, KNEES); u = q - c; e = ell(u * [1, .92, 1], (.071, .086, .066)); k = meet(meet(np.maximum(e, -(e + .0085)), u[:, 2] + .012, .002), -G(q) + .003, .001); k = k - .0022 * step(.030 - np.hypot(u[:, 0], u[:, 1] * .8 - .004), .003) * (e > -.004) + .0014 * groove(u[:, 1] + .044 + .3 * np.abs(u[:, 0]), .0014)
-        s, _ = limb(q, K, A, shin, .10, .0150, .0085, G, r=.062, chamfer=.005); d, w, r = along(q, K, A); v = np.angle(np.exp(1j * (w - .10))) * .062; i = outline(d, v, [(x * .72, .212 + (y - .212) * .84) for x, y in shin]); s = s - .0024 * step(-i, .003) * (G(q) > .012); s = s + .0045 * np.clip(np.abs(v) / .055, 0, 1) - .004
+        s, _ = limb(q, K, A, shin, .10, .0150, .0085, G, r=.062, chamfer=.005); d, w, r = along(q, K, A); v = np.angle(np.exp(1j * (w - .10))) * .062; i = outline(d, v, [(x * .72, .212 + (y - .212) * .84) for x, y in shin]); s = s - .0024 * step(-i, .003) * (G(q) > .012); s = s + .0045 * np.clip(np.abs(v) / .055, 0, 1) - .004; s = meet(s, .0090 - e, .001)                              # clear of the cap, which goes its own way when he kneels
         b = meet(skin(G(q) - .0085, .0075), np.abs(d - .376 - .008 * np.cos(w)) - .025 - .006 * np.cos(w), .001); b = b + .0012 * bands(d - .376, .012, .002); return np.minimum.reduce([t, k, s, b])
 
     def bones(p):
-        q = mir(p); w = np.zeros((len(p), 55), np.float32); d, _, _ = along(q, T, K); e, _, _ = along(q, K, A); u = q - (K + V(.002, -.006, KNEES)); kn = ell(u * [1, .92, 1], (.071, .086, .066)); knee = (np.abs(kn) < .013) & (u[:, 2] < .020) & (np.abs(u[:, 1]) < .090)
+        q = mir(p); w = np.zeros((len(p), 55), np.float32); d, _, _ = along(q, T, K); e, _, _ = along(q, K, A); u = q - (K + V(.002, -.006, KNEES)); kn = ell(u * [1, .92, 1], (.071, .086, .066)); knee = (kn > -.013) & (kn < .0045) & (u[:, 2] < .020) & (np.abs(u[:, 1]) < .090)
         for s, (a, b, c, m) in ((1, ("ThighR", "ShinR", 54, p[:, 0] > 0)), (-1, ("ThighL", "ShinL", 53, p[:, 0] <= 0))): w[m & (d < .335), B[a]] = 1; o = m & (d >= .335); w[o & knee, c] = 1; w[o & ~knee, B[b]] = 1
         return w
     return Piece(f, (-.36, .12, -.24), (.36, .96, .18), composite(), bones, 3300, .0032, field=F, hide=lambda m, n: (n * grad(F, m, .006)).sum(1) < -.6)
@@ -607,7 +607,7 @@ def collar():
         d = meet(skin(e, .0085 + .003 * step(y - 1.583, .003)), np.abs(y - 1.5475 + .10 * (p[:, 2] + .03)) - .0520, .0025); return d + .0035 * groove(p[:, 0], .0042) * (p[:, 2] < 0) + .0010 * groove(y - 1.560, .0014)
 
     def bones(p): w = np.zeros((len(p), 23), np.float32); k = np.clip((p[:, 1] - 1.53) / .07, 0, 1) * .8; w[:, B["Chest"]] = 1 - k; w[:, B["Neck"]] = k; return w
-    return Piece(f, (-.13, 1.47, -.16), (.13, 1.63, .13), stuff(1., shade=1.07, dust=.25, seams=lambda p, n: groove(np.abs(p[:, 0]) - .006, .0016) * (p[:, 2] < 0)), bones, 520, .0032, field=lambda p: np.full(len(p), 9.))
+    return Piece(f, (-.13, 1.47, -.16), (.13, 1.63, .13), stuff(1., shade=.94, dust=.14, seams=lambda p, n: groove(np.abs(p[:, 0]) - .006, .0016) * (p[:, 2] < 0)), bones, 520, .0032, field=lambda p: np.full(len(p), 9.))
 
 
 def web_belt():
@@ -656,7 +656,7 @@ def drum():
 
 def skirt(p):
     """How far outside the hang of the coat below the belt: over the jacket's hem and both thighs, wider as it falls."""
-    k = np.clip((1.05 - p[:, 1]) / .35, 0, 1); e = np.hypot(p[:, 0] / 1.34, p[:, 2] - .010) - np.interp(k, [0, .25, 1], [.146, .164, .196]); return join(join(e, jacketf(p) - .009, .03), shirtf(p) - .013 - .010 * k, .04)
+    k = np.clip((1.05 - p[:, 1]) / .35, 0, 1); e = np.hypot(p[:, 0] / 1.34, p[:, 2] - .010) - np.interp(k, [0, .25, 1], [.146, .164, .196]); return join(join(e, jacketf(p) - .009, .03), shirtf(p) - .013 - .010 * k, .04) + .012 * np.clip(1 - k / .2, 0, 1)
 
 
 def greatcoat():
@@ -694,7 +694,7 @@ def tassets():
 def breast():
     """One broad shell before his chest, bent like a boiler's, straps over the shoulders, the box on his back, and his shoulder and shin plates."""
     F = jacketf; front_ = [(0, 1.500), (.060, 1.500), (.110, 1.530), (.140, 1.522), (.146, 1.440), (.172, 1.385), (.176, 1.262), (.150, 1.222), (.096, 1.222), (.080, 1.242), (0, 1.242)]; inner_ = [(x * .88, 1.366 + (y - 1.366) * .86) for x, y in front_]; bq = on(0, 1.38, (0, 1), .0, F)[0]; bc = V(0, 1.375, bq[2] + .038); U, L, K, A = [S_[1][n] for n in ("UpperArm", "LowerArm", "Shin", "Foot")]
-    cap_ = [(-.074, -.050), (.074, -.050), (.100, -.020), (.100, .070), (.040, .118), (-.040, .118), (-.100, .070), (-.100, -.020)]; shin = [(-.044, .052), (.018, .052), (.050, .084), (.062, .130), (.044, .345), (.030, .358), (-.030, .358), (-.044, .345), (-.062, .130), (-.058, .070)]
+    cap_ = [(-.070, -.036), (.070, -.036), (.100, -.012), (.100, .070), (.040, .118), (-.040, .118), (-.100, .070), (-.100, -.012)]; shin = [(-.044, .052), (.018, .052), (.050, .084), (.062, .130), (.044, .345), (.030, .358), (-.030, .358), (-.044, .345), (-.062, .130), (-.058, .070)]
     mir = lambda p: np.abs(p[:, 0:1]) * [1, 0, 0] + p * [0, 1, 1]  # noqa: E731
 
     def parts(p):
@@ -704,7 +704,9 @@ def breast():
         k = p - bc; ax = np.abs(k); b = meet(meet(np.maximum(ax[:, 0] - .112, ax[:, 1] - .108), ax[:, 2] - .036, .001), np.maximum((ax[:, 0] + ax[:, 1] - .194), (np.maximum(ax[:, 0] - .112, ax[:, 1] - .108) + ax[:, 2] - .036 + .010)) * .7071, .001) - .0026 * step(.092 - np.maximum(ax[:, 0], ax[:, 1]), .003) * (k[:, 2] > .02) + .0014 * groove(np.hypot(ax[:, 0] - .078, ax[:, 1] - .078) - .0050, .0013) * (k[:, 2] > .02) + .0020 * groove(k[:, 2] - .008, .0020) + .0036 * np.clip(bands(k[:, 1] - .030, .0110, .0034) * within(k[:, 1], -.004, .066) * (ax[:, 0] < .055), 0, 1) * (k[:, 2] > .02)
         for s in ((.114, .055), (.114, -.055)): b = join(b, box(np.stack([ax[:, 0] - s[0], k[:, 1] - s[1], k[:, 2] - .006], 1), (.006, .016, .016), .002), .0005)
         dd, w, _ = along(q, U, L); dome = .015 * np.exp(-((dd - .03) / .06) ** 2); c, _ = limb(q, U, L, cap_, np.pi / 2, 0, .0085, lambda t: g - .0165 - dome); j = outline(dd, np.angle(np.exp(1j * (w - np.pi / 2))) * .075, [(u * .78, .034 + (v - .034) * .80) for u, v in cap_]); c = c - .0022 * step(-j, .003) * (g > .018 + dome)
-        dd, w, _ = along(q, K, A); v = np.angle(np.exp(1j * (w - .08))) * .062; ridge = .010 * np.clip(1 - np.abs(v) / .045, 0, 1); h, _ = limb(q, K, A, shin, .08, .0145, .0085, lambda t: g - ridge, r=.062, chamfer=.004); return d, st, b, c, h
+        dd, w, _ = along(q, K, A); v = np.angle(np.exp(1j * (w - .08))) * .062; ridge = .010 * np.clip(1 - np.abs(v) / .045, 0, 1); h, _ = limb(q, K, A, shin, .08, .0145, .0085, lambda t: g - ridge, r=.062, chamfer=.004)
+        u = q - K - V(.002, -.002, KNEES); e = np.maximum(ell(u * [1, .90, 1], (.072, .080, .066)), (np.abs(u[:, 0]) + np.abs(u[:, 1]) * .8 - .090) * .75); m = meet(meet(np.maximum(e, -(e + .0085)), u[:, 2] + .012, .002), -g + .003, .001) + .0016 * groove(np.abs(u[:, 1]) - .030, .0014) * (e > -.004)
+        return d, st, b, c, meet(h, .0090 - e, .001), m
 
     def f(p): return np.minimum.reduce(parts(p))
 
@@ -715,9 +717,9 @@ def breast():
 
     def bones(p):
         k = np.argmin(parts(p), 0); w = np.zeros((len(p), 55), np.float32); w[k < 3, B["Chest"]] = 1
-        for m, s in ((p[:, 0] > 0, "R"), (p[:, 0] <= 0, "L")): w[(k == 3) & m, B["UpperArm" + s]] = .60; w[(k == 3) & m, B["Clavicle" + s]] = .40; w[(k == 4) & m, B["Shin" + s]] = 1
+        for m, s in ((p[:, 0] > 0, "R"), (p[:, 0] <= 0, "L")): w[(k == 3) & m, B["UpperArm" + s]] = .60; w[(k == 3) & m, B["Clavicle" + s]] = .40; w[(k == 4) & m, B["Shin" + s]] = 1; w[(k == 5) & m, 54 if s == "R" else 53] = 1
         return w
-    return Piece(f, (-.44, .14, -.28), (.44, 1.70, .30), paint, bones, 3600, .0034, field=F, hide=lambda m, n: ((n * grad(F, m, .006)).sum(1) < -.55))
+    return Piece(f, (-.44, .14, -.28), (.44, 1.70, .30), paint, bones, 4000, .0034, field=F, hide=lambda m, n: ((n * grad(F, m, .006)).sum(1) < -.55))
 
 
 def garrison():
