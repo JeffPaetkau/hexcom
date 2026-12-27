@@ -65,7 +65,7 @@ internal partial class Projector : MeshInstance3D
 
     public void Fade() => _wanted = 0f;
 
-    public void Tick(float delta, float brightness)
+    public void Tick(float delta, float brightness, float slim)
     {
         if (!Visible) return;
         _strength = Mathf.MoveToward(_strength, _wanted, delta * Rate);
@@ -77,6 +77,7 @@ internal partial class Projector : MeshInstance3D
         }
         Set(Param.Strength, _strength);
         Set(Param.Brightness, brightness);
+        Set(Param.Slim, slim);
         if (Out) Visible = false;
     }
 }

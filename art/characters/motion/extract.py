@@ -16,7 +16,6 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from aside import aside  # noqa: E402
 from bvh import Take  # noqa: E402
 
 ROOTS = [r"E:/hexcom-wt/material/mocap", r"E:/hexcom/art/characters/sgt_morgan/assets/mocap"]
@@ -285,49 +284,6 @@ def crossing(m, a, b, every=1 / 30):
     return {"from": m.name, "every": every, "body": smooth(out, 5)}
 
 
-def fall(path, a, b, every=1 / 30, low_legs={}, ahead=0):
-    """All of him, for a man who has no say in it any more. Turns as quaternions (x, y, z, w), places from the ground under where he stood."""
-    m, t = Man(path), Take(path, 0.0564)
-    at = np.arange(a, b, every) / t.dt; i0 = int(at[0])
-    hips = t.joint("Hips") * m.size; stood = np.concatenate([t.joint("LeftToeBase")[:int(0.4 / t.dt), 1], t.joint("RightToeBase")[:int(0.4 / t.dt), 1]])
-    floor = np.median(stood) * m.size - 0.03
-    f = t.frame("Hips"); yaw = np.arctan2(f[i0, 0, 2], f[i0, 2, 2])
-    if ahead:
-        # Already level when it begins, his hips say nothing about where he was facing: he fell the way his head lies.
-        lies = (t.joint("Head") - t.joint("Hips"))[int(at[-1])]; yaw = np.arctan2(-lies[0], -lies[2])
-    c, s = np.cos(-yaw), np.sin(-yaw)
-    back = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
-    zero = hips[i0] * [1, 0, 1] + [0, floor, 0] + back.T @ [0, 0, ahead]
-    place = lambda *n: (sample(t.joint(*n), at) * m.size - zero) @ back.T
-    def turns(*n):
-        r = back @ t.frame(*n)[np.round(at).astype(int)]
-        q = np.array([quaternion(x) for x in r])
-        for k in range(1, len(q)):
-            if q[k] @ q[k - 1] < 0: q[k] *= -1
-        return q
-    out = {"from": m.name, "every": every, "pelvis": place("Hips"), "hip": turns("Hips"), "chest": turns("Spine1"), "head": turns("Head"),
-           "ankles": [place("LeftFoot"), place("RightFoot")], "toes": [place("LeftToeBase"), place("RightToeBase")], "knees": [place("LeftLeg"), place("RightLeg")],
-           "hands": [place("LeftHand"), place("RightHand")], "elbows": [place("LeftForeArm"), place("RightForeArm")]}
-    # One was pulled off his feet and the other threw himself through the air for it: a man who is shot keeps his by the ground, and is no higher
-    # above them than his legs are long.
-    for k, low in low_legs.items():
-        for v in out[k]: v[:, 1] = low + np.maximum(0, v[:, 1] - low) * 0.3
-    if low_legs:
-        far = [np.linalg.norm((out["pelvis"] - a)[:, [0, 2]], axis=1) for a in out["ankles"]]
-        most = np.max([a[:, 1] + np.sqrt(np.maximum(0, 0.90 ** 2 - f ** 2)) for a, f in zip(out["ankles"], far)], 0)
-        sink = np.minimum(0, smooth(most - out["pelvis"][:, 1], 3))
-        for v in (out["pelvis"], *out["hands"], *out["elbows"], *out["knees"]): v[:, 1] += sink
-    # Joints lie in the middle of a body with kit on it: what comes too near the ground lifts all of him, and hands and feet by themselves.
-    need = np.max([0.135 - out["pelvis"][:, 1], 0.05 - np.min([k[:, 1] for k in out["knees"]], 0)], 0)
-    out["pelvis"][:, 1] += np.maximum(0, smooth(need, 5))
-    for k, low in (("ankles", 0.075), ("toes", 0.03), ("hands", 0.045), ("elbows", 0.055), ("knees", 0.065)):
-        for v in out[k]: v[:, 1] = np.maximum(v[:, 1], low)
-    return out
-
-
-ARMS = 0.632                              # our rig's upper arm and forearm
-
-
 def idling(name, a, b, arms, every=1 / 12, most=0.40, turn=40):
     """A stretch of somebody waiting: his body outright and not as a change, where his feet are planted one after the other, and what his hands do.
 
@@ -400,16 +356,6 @@ def idling(name, a, b, arms, every=1 / 12, most=0.40, turn=40):
     def short(v, metres): return [round(float(x), 3 if i % v.shape[1] in metres else 1) for i, x in enumerate(v.ravel())]
     return {"from": m.name, "every": every, "arms": arms, "body": short(body, (0, 1, 2)), "feet": [short(f, (0, 2)) for f in feet], "hands": [[round(float(x), 2) for x in h.ravel()] for h in hands],
             "says": [m.name, round(len(at) * every, 1), "steps", sum(len(p) - 1 for p in plants), "yaw", round(float(np.ptp(body[:, 4]))), "head", round(float(np.ptp(body[:, 10])))]}
-
-
-def quaternion(m):
-    t = np.trace(m)
-    if t > 0:
-        s = np.sqrt(t + 1) * 2; return np.array([(m[2, 1] - m[1, 2]) / s, (m[0, 2] - m[2, 0]) / s, (m[1, 0] - m[0, 1]) / s, s / 4])
-    i = int(np.argmax(np.diag(m))); j, k = (i + 1) % 3, (i + 2) % 3
-    s = np.sqrt(max(1e-12, 1 + m[i, i] - m[j, j] - m[k, k])) * 2; q = np.zeros(4)
-    q[i] = s / 4; q[3] = (m[k, j] - m[j, k]) / s; q[j] = (m[j, i] + m[i, j]) / s; q[k] = (m[k, i] + m[i, k]) / s
-    return q
 
 
 def turning(m):
@@ -503,9 +449,7 @@ def main():
             "start": spread(starts, 8), "stop": spread(stops, 8), "stand": stands[:18],
             "idle": [idling(*x) for x in IDLE],
             "limp": limps(), "over": [crossing(Man(path("40_07")), 48.5, 51.3)],
-            "duck": [stretch(Man(path("77_09")), 3.58, 4.24)], "down": [stretch(Man(path("139_07")), 0.80, 1.70), stretch(Man(path("77_01")), 0.90, 1.90)], "up": [stretch(Man(path("139_07")), 2.75, 3.50)],
-            "fall": [fall(path("90_18"), 0.55, 1.75, low_legs={"ankles": 0.10, "toes": 0.035, "knees": 0.075}), fall(path("90_16"), 3.68, 4.6, ahead=0.45, low_legs={"ankles": 0.09, "toes": 0.04, "knees": 0.075}),
-                     aside(quaternion)]}
+            "duck": [stretch(Man(path("77_09")), 3.58, 4.24)], "down": [stretch(Man(path("139_07")), 0.80, 1.70), stretch(Man(path("77_01")), 0.90, 1.90)], "up": [stretch(Man(path("139_07")), 2.75, 3.50)]}
     late = turning(Man(path("69_16"))); print("turning on the spot: chest and hips behind the head by", np.median(late, 0).round(2), "s, from", len(late), "quarter turns")
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", newline="\n") as f: json.dump(tidy(data), f, separators=(",", ":"))

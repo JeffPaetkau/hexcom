@@ -165,6 +165,8 @@ void fragment() {
 		dark = 0.3 * exp(-abs(r - radius) * 10.0);
 	}
 
+	// From behind his head, so near the ground, only the outline of these: what fills them would lie over half the floor.
+	if (slim > 0.0 && (kind == 0 || kind == 1 || kind == 10)) { haze = 0.0; dark = 0.0; }
 	vec3 hot = mix(tint, vec3(1.0), 0.22);
 	float k = on_ground * strength;
 	// Signs are surfaces and not lines: at the lines' brightness they glare and lose their colour.

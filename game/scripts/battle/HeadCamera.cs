@@ -1,0 +1,316 @@
+using System;
+using Godot;
+
+namespace Hexcom.Game.Play;
+
+/// <summary>
+/// The lens close behind the head of one of ours: the player sees what he sees. It looks where he looks and nowhere else, and no hand moves it; only
+/// where the pointer goes to the side of the picture he turns his head that way, as far as he sees without turning himself, and back again. His helmet
+/// and shoulder stand to the left. Where a wall is close behind him it comes nearer, and at the last it looks out of his eyes.
+/// </summary>
+public sealed class HeadCamera : ILensHolder
+{
+    /// <summary>From the middle of his head, metres: how far behind it, beside it and above it; and when he aims, over the weapon.</summary>
+    private const float Back = 0.74f, Beside = 0.31f, Above = 0.07f, BesideAim = 0.38f, AboveAim = 0.13f;
+
+    /// <summary>From top to bottom, degrees: 79 across on a wide screen.</summary>
+    private const float FieldOfView = 50f;
+
+    /// <summary>It keeps so far off whatever is solid, metres, and shows things from so near.</summary>
+    private const float Off = 0.15f, NearPlane = 0.05f;
+
+    /// <summary>How far down he looks with nobody to look at, degrees: enough ground to walk on, and the horizon.</summary>
+    private const float Down = 7f, DownIndoors = 12f;
+
+    /// <summary>How far he turns his head towards what he only watches, degrees.</summary>
+    private const float Neck = 60f;
+
+    private readonly Solids _solids;
+    private readonly SiteView _site;
+    private readonly TacticalCamera _camera;
+
+    private Actor? _him, _unseen;
+    private bool _placed;
+    private Glide _x, _y, _z, _yaw, _pitch, _aside, _back, _above, _glance, _neck;
+    private Vector3 _was, _way;
+    private bool _within;
+    private float _hurry;
+    private Vector2 _shown;
+    private float _pace;
+    private LensPose _pose;
+
+    public HeadCamera(TacticalCamera camera, SiteView site) => (_camera, _site, _solids) = (camera, site, new Solids(site, fences: true));
+
+    /// <summary>The player has the camera behind the soldier; otherwise it is the free one from above.</summary>
+    public bool On { get; private set; }
+
+    /// <summary>The view from above for a while, without giving this one up: a key held.</summary>
+    public bool Risen { get; private set; }
+
+    public bool Holding => On && !Risen && _him is not null;
+
+    /// <summary>Behind whom.</summary>
+    public int? Whom => On ? _him?.Id : null;
+
+    /// <summary>What he looks at instead of straight ahead.</summary>
+    public Vector3? Watch { get; private set; }
+
+    /// <summary>He has turned to it, or is about to: he takes aim. Otherwise he only turns his head.</summary>
+    public bool Aims { get; private set; }
+
+    /// <summary>To which side the pointer asks him to look, from -1 to 1. He looks at whoever he aims at and nowhere else.</summary>
+    public float Glance { get; set; }
+
+    /// <summary>Times real time that things are played at: it keeps up with them.</summary>
+    public float Speed { get; set; } = 1f;
+
+    /// <summary>He has what is to be watched before him.</summary>
+    public bool Ready => _him is not { } him || !_placed || Watch is null || Math.Abs(Mathf.AngleDifference(_yaw.Now, Wanted(him))) < 0.2f;
+
+    /// <summary>Seconds since it last went from one of ours to another.</summary>
+    public float Since { get; private set; } = 100;
+
+    // ---- being told ------------------------------------------------------------------------------------------------------------
+
+    /// <param name="over">On the way out the free camera is put over him, looking the way he looks; otherwise it is where it was.</param>
+    public void Switch(bool on, bool over = true)
+    {
+        if (On == on) return;
+        if (!on && over) Lift();
+        (On, Risen, _placed) = (on, false, false);
+        if (!on) Uncover();
+    }
+
+    /// <summary>Up to the view from above, over where he is, or back to his head.</summary>
+    public void Rise(bool up)
+    {
+        if (!On || Risen == up) return;
+        if (up) Lift();
+        (Risen, _placed) = (up, false);
+        if (up) Uncover();
+    }
+
+    private void Lift()
+    {
+        if (_him is not { } him || !Holding || !_placed) return;
+        var ahead = Ahead(_yaw.Now) * 8f;
+        _camera.Set(new Vector2(him.Feet.X + ahead.X, him.Feet.Z + ahead.Z), Mathf.RadToDeg(_yaw.Now), 52f, 34f);
+        _camera.Settle();
+    }
+
+    /// <summary>With this one from now on: a plain cut, for a swing through the scenery would tell nothing and take time.</summary>
+    public void Follow(Actor? him)
+    {
+        if (him is null || ReferenceEquals(him, _him)) return;
+        Uncover();
+        if (_him is { } last) last.Figure.Looks = null;
+        (_him, _placed, Watch, Aims, Since) = (him, false, null, false, 0);
+    }
+
+    /// <summary>He looks there, or straight ahead again.</summary>
+    public void Look(Vector3? at, bool aims = false) => (Watch, Aims) = (at, aims && at is not null);
+
+    /// <summary>At once where it belongs: for a picture.</summary>
+    public void Settle() => _placed = false;
+
+    // ---- every frame -----------------------------------------------------------------------------------------------------------
+
+    public LensPose? Carry(float delta, LensPose free)
+    {
+        Since += delta;
+        if (!Holding || _him is not { } him) return null;
+        // Whoever goes down is looked on from where he stood.
+        if (him.Down && _placed) return _pose;
+
+        var head = Head(him);
+        _hurry = delta;
+        if (!_placed || (head - _was).Length() > 3f)
+        {
+            Place(him, head);
+            _hurry = 0;
+        }
+        else if (delta > 0) Move(him, head, delta);
+        _was = head;
+        return _pose = Pose(him);
+    }
+
+    private static Vector3 Ahead(float yaw) => new(Mathf.Sin(yaw), 0, -Mathf.Cos(yaw));
+
+    private static Vector3 Right(float yaw) => new(Mathf.Cos(yaw), 0, Mathf.Sin(yaw));
+
+    private static Vector3 Head(Actor him) => him.Figure.HeadTop + Vector3.Down * 0.13f;
+
+    private void Place(Actor him, Vector3 head)
+    {
+        // Leaning he has his head somewhere else than over his feet: it goes with it. The feet themselves are followed as they are.
+        var off = head - him.Feet;
+        (_x, _y, _z) = (new(off.X), new(head.Y), new(off.Z));
+        _yaw = new(Wanted(him));
+        _pitch = new(Tilt(him));
+        _above = new(Height());
+        (_glance, _neck) = (new(0), new(0));
+        (_aside, _back) = (new(Side(true)), new(Back));
+        (_placed, _pace, _way, _within) = (true, 0, default, false);
+    }
+
+    private void Move(Actor him, Vector3 head, float delta)
+    {
+        // Everything is played faster than life, and so is this.
+        var quick = delta * Mathf.Clamp(Speed / 2f, 1f, 2.5f);
+        _way = _way.Lerp(((head - _was) with { Y = 0 }) / delta, 1 - Mathf.Exp(-delta / 0.15f));
+        _pace = Mathf.Lerp(_pace, ((head - _was) with { Y = 0 }).Length() / delta, 1 - Mathf.Exp(-delta / 0.15f));
+        var walks = _pace > 0.5f;
+        // The steps are in his head and not in the picture.
+        var off = head - him.Feet;
+        _x.To(off.X, 0.24f, quick);
+        _z.To(off.Z, 0.24f, quick);
+        _y.To(head.Y, walks && Mathf.Abs(head.Y - _y.Now) < 0.12f ? 0.34f : 0.15f, quick);
+        // From hex to hex he goes a little to and fro.
+        _yaw.To(_yaw.Now + Mathf.AngleDifference(_yaw.Now, Wanted(him)), walks ? 0.6f : 0.4f, quick, Mathf.DegToRad(200f));
+        _neck.To(Watch is null || Aims ? 0 : Mathf.AngleDifference(Mathf.DegToRad(him.Bearing), Wanted(him)), 0.4f, quick);
+        _glance.To(Aims ? 0 : Mathf.Clamp(Glance, -1f, 1f) * Mathf.DegToRad(Neck), 0.4f, delta, Mathf.DegToRad(150f));
+        _above.To(Height(), 0.4f, quick);
+        _pitch.To(Tilt(him), 0.5f, quick);
+        _aside.To(Side(false), 0.25f, quick);
+        // What will be behind him in half a second it draws in for now, and comes out again slowly.
+        var room = Back;
+        var turn = Mathf.AngleDifference(_yaw.Now, Wanted(him));
+        for (var ahead = 0f; ahead < 0.5f; ahead += 0.15f)
+        {
+            var yaw = _yaw.Now + _glance.Now + turn * Mathf.Min(1f, ahead / 0.5f);
+            room = Mathf.Min(room, Behind(Anchor() + _way * ahead, Right(yaw), yaw, _aside.Now, false));
+        }
+        _back.To(room, room < _back.Now ? 0.25f : 0.5f, quick);
+    }
+
+    /// <summary>The bearing he looks along, radians.</summary>
+    private float Wanted(Actor him)
+    {
+        var facing = Mathf.DegToRad(him.Bearing);
+        if (Watch is not { } at || new Vector2(at.X - him.Feet.X, at.Z - him.Feet.Z).Length() < 0.7f) return facing;
+        var there = Mathf.AngleDifference(facing, Mathf.DegToRad(Bearings.From(him.Feet, at)));
+        return facing + (Aims ? there : Mathf.Clamp(there, -Mathf.DegToRad(Neck), Mathf.DegToRad(Neck)));
+    }
+
+    /// <summary>However far up or down he looks, his head stays in the same place in the picture, above the panel at the foot of it.</summary>
+    private float Height() => Mathf.Clamp((Aims ? AboveAim : Above) + Back * (Mathf.Tan(_pitch.Now) - Mathf.Tan(Mathf.DegToRad(DownIndoors))), -0.08f, 0.2f);
+
+    /// <summary>How far down he looks, radians: at whoever is watched, or along the ground before him.</summary>
+    private float Tilt(Actor him)
+    {
+        var eye = him.Figure.HeadTop.Y;
+        if (Watch is { } at)
+        {
+            var far = Mathf.Max(1f, new Vector2(at.X - him.Feet.X, at.Z - him.Feet.Z).Length());
+            return Mathf.Clamp(Mathf.Atan2(eye - at.Y - 1.2f, far) + Mathf.DegToRad(3f), -0.6f, 1f);
+        }
+        if (((Fx.IRoom)_solids).Inside(him.Feet + Vector3.Up) is not null) return Mathf.DegToRad(DownIndoors);
+        var ahead = Ahead(Mathf.DegToRad(him.Bearing));
+        var rise = 0f;
+        foreach (var metres in new[] { 5f, 9f, 13f }) rise += (_site.GroundAt(him.Feet.X + ahead.X * metres, him.Feet.Z + ahead.Z * metres) - him.Feet.Y) / metres / 3;
+        return Mathf.DegToRad(Down) - Mathf.Clamp(Mathf.Atan(rise), -0.35f, 0.17f);
+    }
+
+    /// <summary>
+    /// Over his right shoulder, where the weapon is; nearer to the middle, or over the left, where there is more room behind him: also for where he will be
+    /// in a moment, so that it has given way before a door post is there and need not jump.
+    /// </summary>
+    private float Side(bool afresh)
+    {
+        var (most, yaw) = (Aims ? BesideAim : Beside, _yaw.Now + _glance.Now);
+        Vector3 here = Anchor(), right = Right(yaw), soon = here + _way * 0.3f;
+        var (best, worth) = (0f, float.MinValue);
+        for (var i = 2; i >= -2; i--)
+        {
+            var aside = most * i / 2f;
+            var room = Mathf.Min(Behind(here, right, yaw, aside), _way.Length() > 0.3f ? Behind(soon, right, yaw, aside) : Back);
+            // All that is wanted is room enough; then a side and not the middle, where he hides what is before him, the right one if both are free; and
+            // rather where it is already than to and fro.
+            var value = Mathf.Min(room, Back * 0.95f) * 10f + Mathf.Abs(aside) * 4f + aside - (afresh ? 0f : Mathf.Abs(aside - _aside.Now) * 1.5f);
+            if (value > worth) (best, worth) = (aside, value);
+        }
+        return best;
+    }
+
+    /// <summary>How far back it may go so far to his side; nothing if it cannot even get to his side.</summary>
+    private float Behind(Vector3 head, Vector3 right, float yaw, float aside, bool whole = true)
+    {
+        var open = Room(head, aside < 0 ? -right : right, Mathf.Abs(aside));
+        if (whole && open < Mathf.Abs(aside) - 0.02f) return 0f;
+        aside = Mathf.Sign(aside) * Mathf.Min(open, Mathf.Abs(aside));
+        var beside = head + right * aside + Vector3.Up * Above;
+        return Mathf.Min(Room(beside + right * 0.16f, -Ahead(yaw), Back), Room(beside - right * 0.16f, -Ahead(yaw), Back));
+    }
+
+    private Vector3 Anchor() => new(_him!.Feet.X + _x.Now, _y.Now, _him.Feet.Z + _z.Now);
+
+    /// <summary>How far it may go this way from his head, up to a limit.</summary>
+    private float Room(Vector3 at, Vector3 way, float most) => Mathf.Clamp((_solids.First(at, way, most + Off) ?? most + Off) - Off, 0f, most);
+
+    private LensPose Pose(Actor him)
+    {
+        var head = Anchor();
+        // Looking aside it goes round his head as he turns it.
+        var yaw = _yaw.Now + _glance.Now;
+        Vector3 ahead = Ahead(yaw), right = Right(yaw);
+        // What is solid is minded at once, however it glides otherwise.
+        var aside = _aside.Now >= 0 ? Room(head, right, _aside.Now) : -Room(head, -right, -_aside.Now);
+        var beside = head + right * aside + Vector3.Up * _above.Now;
+        var back = Mathf.Min(_back.Now, Mathf.Min(Room(beside, -ahead, Back), Mathf.Min(Room(beside + right * 0.1f, -ahead, Back), Room(beside - right * 0.1f, -ahead, Back))));
+        if (back < _back.Now) _back = new(back);
+        // Whatever comes between him and the lens, it glides, as fast as a man turns aside: a moment inside a door post is not seen, for it looks away
+        // from it, and a jump would be.
+        _shown = _hurry <= 0 ? new Vector2(aside, back) : _shown.MoveToward(new Vector2(aside, back), 2.5f * _hurry);
+        (aside, back) = (_shown.X, _shown.Y);
+        beside = head + right * aside + Vector3.Up * _above.Now;
+        var at = beside - ahead * back;
+        at.Y = Mathf.Max(at.Y, _site.GroundAt(at.X, at.Z) + 0.15f);
+        // So near it is as good as in his head, and he is not in the picture; not in and out on every post he passes.
+        var inside = _within = new Vector2(aside, back).Length() < (_within ? 0.38f : 0.27f);
+        Cover(him, inside);
+        // His own head goes with it.
+        him.Figure.Looks = Aims ? null : Mathf.RadToDeg(_glance.Now + _neck.Now);
+        return new LensPose(at, Mathf.Wrap(yaw, -Mathf.Pi, Mathf.Pi), _pitch.Now, FieldOfView, NearPlane);
+    }
+
+    /// <summary>Seen from his own eyes he is not in the picture.</summary>
+    private void Cover(Actor him, bool inside)
+    {
+        if (!inside) { Uncover(); return; }
+        if (_unseen == him) return;
+        _unseen = him;
+        him.Figure.Node.Visible = false;
+    }
+
+    private void Uncover()
+    {
+        if (!Holding && _him is { } other) other.Figure.Looks = null;
+        if (_unseen is { } him && GodotObject.IsInstanceValid(him.Figure.Node) && him.Showing != Showing.Hidden) him.Figure.Node.Visible = true;
+        _unseen = null;
+    }
+
+    /// <summary>For checks: how far the lens is from the middle of his head, and whether it is in something solid.</summary>
+    public (float FromHead, bool Within, bool Inside) Check(Vector3 lens)
+        => _him is { } him ? (lens.DistanceTo(Head(him)), _solids.Inside(lens).Depth > 0 || lens.Y < _site.GroundAt(lens.X, lens.Z) + 0.1f, _unseen is not null) : default;
+
+    /// <summary>A value that closes on another with a start and a stop, whatever the other does.</summary>
+    private struct Glide
+    {
+        public float Now;
+        private float _speed;
+
+        public Glide(float now) => (Now, _speed) = (now, 0);
+
+        public void To(float goal, float seconds, float delta, float most = float.MaxValue)
+        {
+            var w = 2 / seconds;
+            var x = w * delta;
+            var decay = 1 / (1 + x + 0.48f * x * x + 0.235f * x * x * x);
+            var off = Mathf.Clamp(Now - goal, -most * seconds, most * seconds);
+            var end = Now - off;
+            var t = (_speed + w * off) * delta;
+            _speed = (_speed - w * t) * decay;
+            Now = end + (off + t) * decay;
+        }
+    }
+}

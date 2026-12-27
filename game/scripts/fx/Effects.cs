@@ -127,6 +127,7 @@ public partial class Effects : Node3D
         }
 
         _bursts.Tick(step); _flashes.Tick(step); _glows.Tick(step); _streaks.Tick(Math.Max(step, real)); _flares.Tick(step); _cases.Tick(step);
+        _stains.Tick(real);
         foreach (var alarm in _alarms.Values) alarm.Tick(step);
 
         foreach (var smoke in _smokes.Values) smoke.Tick(step);
@@ -354,6 +355,17 @@ public partial class Effects : Node3D
         }, at + normal * 0.4f);
         if (Kinetic(gun) && surface is Surface.Metal or Surface.Concrete && _dice.Randf() < 0.12f) Sound?.PlayAt(Cue.Ricochet, at + normal * 0.4f);
         if (surface is Surface.Body or Surface.Armour && gun is Gun.Marksman or Gun.EnergyRifle) Punch(0.05f);
+    }
+
+    /// <summary>Whether the fallen bleed.</summary>
+    public bool Blood { set => _stains.Blood = value; }
+
+    /// <summary>The ground under a dead man darkens, slowly; <paramref name="old"/>: it has by now.</summary>
+    public void Seep(Vector3 at, bool old)
+    {
+        var y = at.Y = Ground(at, 0f);
+        var slope = new Vector3(y - Ground(at + new Vector3(0.2f, 0, 0), 0f), 0.2f, y - Ground(at + new Vector3(0, 0, 0.2f), 0f));
+        _stains.Seep(at, slope.Y < 2.5f * Math.Max(Math.Abs(slope.X), Math.Abs(slope.Z)) ? Vector3.Up : slope.Normalized(), old, _dice);
     }
 
     /// <summary>A pane goes. Centre and size are of the glass; push is the way it was hit.</summary>

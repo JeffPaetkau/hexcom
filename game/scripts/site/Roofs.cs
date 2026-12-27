@@ -142,25 +142,22 @@ internal sealed class Roofs
         _k.Block(new Vector3(-9.45f, y, -0.3f), new Vector3(0.9f, 0.78f, 0.9f), Paints.Galvanised, 0.012f);
         _k.Box(new Vector3(-9.45f, y + 0.785f, -0.3f), new Vector3(0.74f, 0.02f, 0.74f), Paints.Grille.Darker(0.7f), 0);
 
-        Plant(new Vector3(-8.2f, y, -3.8f), 2.6f, 1.4f, 1.02f);
+        foreach (var x in new[] { -9.1f, -7.8f }) Parts.Chimney(_k, new Vector3(x, y, -4.0f), 0.96f, 2.55f);
         Plant(new Vector3(8.1f, y, -3.7f), 1.7f, 0.7f, 0.95f);
         foreach (var z in new[] { -3.25f, -3.12f, -2.99f }) _k.Pipe(new[] { new Vector3(7.2f, y + 0.12f, z), new Vector3(5.2f - z * 0.4f - 1.2f, y + 0.12f, z), new Vector3(5.2f - z * 0.4f - 1.2f, y + 0.12f, 0.2f + z * 0.2f), new Vector3(1.7f, y + 0.12f, 0.2f + z * 0.2f) }, 0.028f, z == -3.12f ? Paints.Iron : Paints.Rubber, 0.12f, 6);
         Hatch(new Vector3(9.0f, y, -0.8f));
         foreach (var (x, z) in new[] { (-6.4f, 3.4f), (-3.1f, 4.5f), (1.4f, 3.9f), (3.4f, -4.4f), (-10.0f, 2.8f) }) Vent(new Vector3(x, y, z));
-        // Whips and a small drum at the corner over the porch.
+        // A small dome at the corner over the porch, and two flat faces turned to the south.
         _k.Push(new Vector3(3.1f, y, 4.9f), -20);
-        _k.Block(Vector3.Zero, new Vector3(0.7f, 0.18f, 0.7f), Paints.Concrete, 0.01f);
-        _k.Bar(new Vector3(0, 0.1f, 0), new Vector3(0, 3.0f, 0), 0.030f, Paints.Galvanised, 8);
-        _k.Bar(new Vector3(-0.45f, 2.2f, 0), new Vector3(0.45f, 2.2f, 0), 0.016f, Paints.Galvanised, 6);
-        foreach (var x in new[] { -0.42f, 0.42f }) _k.Bar(new Vector3(x, 2.2f, 0), new Vector3(x, 3.7f, 0), 0.008f, Paints.Bone, 5);
-        foreach (var a in new[] { 0.4f, 2.5f, 4.6f }) _k.Bar(new Vector3(0, 2.0f, 0), new Vector3(Mathf.Cos(a) * 1.1f, 0.02f, Mathf.Sin(a) * 1.1f), 0.004f, Paints.Galvanised, 3);
-        _k.Drum(new Vector3(0, 3.0f, 0), 0.05f, 0.11f, Paints.RedBlink with { Glow = 3f }, 8, 0.01f);
+        Parts.Dome(_k, Vector3.Zero, 0.52f, 0.16f);
         _k.Pop();
+        Parts.Panel(_k, new Vector3(0.6f, y, 4.7f), 1.5f, 1.15f, 0);
+        Parts.Panel(_k, new Vector3(-1.4f, y, 4.7f), 1.5f, 1.15f, 0);
         _k.Pipe(new[] { new Vector3(3.0f, y + 0.02f, 4.6f), new Vector3(2.4f, y + 0.02f, 2.2f), new Vector3(2.9f, y + 0.02f, 0.6f), new Vector3(1.8f, y + 0.02f, -0.1f) }, 0.018f, Paints.Rubber, 0.3f, 5);
         // Things carried up and not carried down again.
         _k.Scan("tyre", new Transform3D(new Basis(Vector3.Right, -1.571f), new Vector3(-7.8f, y + 0.09f, 4.7f)));
         _k.Push(new Vector3(-10.1f, y, 4.6f), 12);
-        for (var i = 0; i < 4; i++) _k.Block(new Vector3(0.03f * (i % 2), 0.05f * i, 0), new Vector3(1.3f, 0.045f, 0.22f), new Finish(Stuff.Cast, new Color(0.47f, 0.41f, 0.33f), 0.95f), 0.004f);
+        for (var i = 0; i < 4; i++) _k.Block(new Vector3(0.03f * (i % 2), 0.05f * i, 0), new Vector3(1.3f, 0.045f, 0.22f), new Finish(Stuff.Cast, new Color(0.42f, 0.405f, 0.375f), 0.95f), 0.004f);
         _k.Pop();
         // Lamps under the edge of the porch.
         for (var i = 0; i < 3; i++) _k.Box(new Vector3(5.2f + i * 2.0f, _y - 0.13f, 1.05f), new Vector3(0.6f, 0.05f, 0.10f), Paints.WarmLight with { Glow = 1.2f }, 0.006f);
@@ -238,7 +235,8 @@ internal sealed class Roofs
     private void Shed()
     {
         var y = _y + 0.05f;
-        Plant(new Vector3(1.7f, y, -0.9f), 1.8f, 1.3f, 0.98f);
+        // The radar that keeps the sky here, next to the mast that tells of it.
+        Parts.Dome(_k, new Vector3(1.35f, y, -0.35f), 1.42f, 0.75f);
         // Two exhausts through the roof with rain caps, and what they have done to the felt.
         foreach (var x in new[] { -2.3f, -1.4f })
         {
@@ -246,11 +244,11 @@ internal sealed class Roofs
             _k.Lathe(new Vector2[] { new(0.23f, 1.24f), new(0.06f, 1.36f), new(0, 1.37f) }, Paints.Iron, 14, new Vector3(x, y, -1.2f));
             _k.Decal(Marks.Scorch, new Vector3(x + 0.2f, y, -0.8f), Vector3.Up, Vector3.Right, 1.6f, 1.7f, new Color(1, 1, 1, 0.8f), 0, 0.028f);
         }
-        Vent(new Vector3(0.2f, y, 1.2f));
-        Hatch(new Vector3(-1.9f, y, 1.0f));
+        Parts.Chimney(_k, new Vector3(-0.55f, y, 1.35f), 0.74f, 1.9f);
+        Hatch(new Vector3(-2.2f, y, 1.0f));
         // Where the feeders cross to the mast.
-        _k.Block(new Vector3(2.55f, y, 1.0f), new Vector3(0.6f, 0.5f, 0.8f), Paints.Galvanised, 0.01f);
-        for (var i = 0; i < 4; i++) _k.Pipe(new[] { new Vector3(2.3f, y + 0.3f, 0.75f + 0.14f * i), new Vector3(1.2f, y + 0.03f, 0.7f + 0.10f * i), new Vector3(0.9f - 0.1f * i, y + 0.03f, -0.4f) }, 0.018f, Paints.Rubber, 0.15f, 5);
+        _k.Block(new Vector3(2.75f, y, 1.45f), new Vector3(0.6f, 0.5f, 0.8f), Paints.Galvanised, 0.01f);
+        for (var i = 0; i < 4; i++) _k.Pipe(new[] { new Vector3(2.5f, y + 0.3f, 1.25f + 0.12f * i), new Vector3(1.5f, y + 0.03f, 1.25f + 0.10f * i), new Vector3(1.2f - 0.1f * i, y + 0.03f, 0.75f) }, 0.018f, Paints.Rubber, 0.15f, 5);
     }
 
     private void Gatehouse()
@@ -259,7 +257,7 @@ internal sealed class Roofs
         Plant(new Vector3(-0.8f, y, -0.7f), 0.85f, 0.38f, 0.72f);
         _k.Drum(new Vector3(1.5f, y, -1.0f), 0.07f, 0.10f, Paints.Black, 12, 0.008f);
         _k.Drum(new Vector3(1.5f, y + 0.10f, -1.0f), 0.055f, 0.12f, Paints.RedBlink with { Glow = 3f }, 12, 0.02f);
-        _k.Bar(new Vector3(1.2f, y, 0.9f), new Vector3(1.2f, y + 1.9f, 0.9f), 0.010f, Paints.Bone, 5);
+        Parts.Dome(_k, new Vector3(1.15f, y, 0.75f), 0.38f, 0.14f);
         Vent(new Vector3(0.4f, y, 0.7f));
     }
 
