@@ -19,7 +19,7 @@ namespace Hexcom.Game.Interface;
 public partial class TagLayer : HudPart
 {
     /// <summary>Half the height of an enemy's sign.</summary>
-    private const float R = 6.5f;
+    private const float R = 11f;
 
     private sealed class Memory
     {
@@ -29,7 +29,6 @@ public partial class TagLayer : HudPart
         public Mind? Mind;
         public Knowledge Knowledge;
         public float Changed = 99;
-        public Eased Fill;
         public int Unseen;
         public float Bare;
     }
@@ -77,7 +76,6 @@ public partial class TagLayer : HudPart
         {
             memory.Changed += delta;
             memory.Bare -= delta;
-            memory.Fill.Step(delta, 6f);
         }
         for (var i = _pops.Count - 1; i >= 0; i--)
         {
@@ -89,7 +87,7 @@ public partial class TagLayer : HudPart
 
     public override void Settle()
     {
-        foreach (var memory in _memory.Values) { memory.Fill.Snap(memory.Fill.Goal); memory.Changed = 99; memory.Bare = 0; }
+        foreach (var memory in _memory.Values) { memory.Changed = 99; memory.Bare = 0; }
         _settled = true;
         base.Settle();
     }
@@ -272,7 +270,6 @@ public partial class TagLayer : HudPart
             (memory.Mind, memory.Knowledge) = (e.Mind, e.Knowledge);
             memory.Changed = 0;
         }
-        memory.Fill.Goal = e.Mind is null ? 0 : e.Mind == Mind.KnowsWhere ? 1 : Mathf.Clamp(e.Sureness, 0, 1);
 
         var target = State.Target?.Id == e.Id;
         var focus = target || Hot == e.Id || Hud.More || State.Reaction?.MoverId == e.Id;
@@ -328,21 +325,26 @@ public partial class TagLayer : HudPart
             else this.Words(new Vector2(x, at.Y - 7), second, Strong, Second, colour.Fade(strength));
             if (chance is not null)
                 this.Words(new Vector2(mirrored ? plate.Position.X + 8 : x + words + 10, at.Y - 11), chance, Strong, 21, OfChance(State.Target!.Chance));
-            if (e.Health is { } health and < 0.99f)
-            {
-                DrawRect(new Rect2(plate.Position.X, plate.End.Y, plate.Size.X, 2), new Color(Dark, 0.7f));
-                DrawRect(new Rect2(plate.Position.X, plate.End.Y, plate.Size.X * Mathf.Clamp(health, 0, 1), 2), Red.Fade(strength));
-            }
+            Left(new Vector2(plate.Position.X, plate.End.Y), plate.Size.X, e.Health, Theirs.Fade(strength));
         }
         else if (from.Y < foot.Y) DrawLine(from, foot, colour.Fade(0.5f * strength), 1f, true);
 
         Badge(at, e, memory, colour, strength, target || Hot == e.Id);
+        if (level == 0) Left(at + new Vector2(-R - 2, R + 4), 2 * R + 4, e.Health, Theirs.Fade(strength));
         if (watching) this.Outline(Diamond(at, R + 4), Amber, 1.4f);
         var id = e.Id;
         var zone = mirrored ? new Rect2(at + new Vector2(-shape.End.X, shape.Position.Y), shape.Size) : new Rect2(at + shape.Position, shape.Size);
         Zone(zone, id, () => Hud.RaiseClick(id));
         // His body answers as well as his tag.
         Zone(new Rect2(head.X - 12, head.Y - 6, 24, 40), id, () => Hud.RaiseClick(id));
+    }
+
+    /// <summary>What is left of him, a hair under his sign: drawn for everybody in sight, whole or not, so that a man without one is a man not seen.</summary>
+    private void Left(Vector2 at, float wide, float? health, Color colour)
+    {
+        if (health is not { } share) return;
+        DrawRect(new Rect2(at, new Vector2(wide, 2)), new Color(Dark, 0.7f * colour.A));
+        DrawRect(new Rect2(at, new Vector2(wide * Mathf.Clamp(share, 0, 1), 2)), colour);
     }
 
     /// <summary>The sizes of the two lines of a tag, and how tall it is with one and with both.</summary>
@@ -370,7 +372,7 @@ public partial class TagLayer : HudPart
         });
     }
 
-    /// <summary>The sign itself. Broken where nothing is known but that somebody is there, a point in it where he is known for one of theirs and his mind is not.</summary>
+    /// <summary>The sign itself. Broken where nothing is known but that somebody is there, empty where he is known for one of theirs and his mind is not, and otherwise full, with a sign for his mind.</summary>
     private void Badge(Vector2 at, EnemyTag e, Memory memory, Color colour, float strength, bool lit)
     {
         if (e.Knowledge == Knowledge.Shape)
@@ -381,8 +383,13 @@ public partial class TagLayer : HudPart
         }
         else
         {
-            this.Degree(at, R, memory.Fill.Value, colour.Fade(strength), lit ? 1.8f : 1.2f);
-            if (e.Mind is null) DrawCircle(at, 1.6f, colour.Fade(strength));
+            if (e.Mind is { } knows) this.Hostile(at, R, HudIcons.Of(knows), colour.Fade(strength), lit);
+            else
+            {
+                // Known for one of theirs, and nothing of what he has in mind.
+                this.Fill(Diamond(at, R + 1.5f), new Color(Dark, 0.6f * strength));
+                this.Outline(Diamond(at, R - 1), colour.Fade(strength), lit ? 2.2f : 1.6f);
+            }
         }
         if (e.Overwatch) this.WordsMid(at + new Vector2(0, -R - 15), "overwatch", Strong, 12, Red.Fade(strength));
         // A ring that leaves the sign when what he knows changes: the one bit of motion that asks to be looked at.
@@ -416,18 +423,19 @@ public partial class TagLayer : HudPart
             var hot = Hot == s.Id;
             var called = s.Name;
             // Held arcs and the core in words: one who has the core is found before anybody's name is read.
-            var also = s.CarryingCore ? "core" : s.AmbushSet ? "ambush" : s.Overwatch ? "overwatch" : "";
+            var also = s.CarryingCore ? "core" : s.AmbushSet ? "ambush" : s.Overwatch ? "overwatch" : s.ShotOut ? "reaction used" : "";
             // Nothing is drawn for a man nobody can see. That is as it should be, and what should be needs no sign.
             var sign = s.Notice == Notice.Hidden ? 0f : many > 1 ? 23f : 13f;
-            var wide = sign + HudStyle.Width(called, Strong, 15) + (also == "" ? 0 : 6 + HudStyle.Width(also, Body, 13));
+            var mark = s.CarryingCore ? "core" : s.AmbushSet ? "ambush" : s.Overwatch ? "overwatch" : s.ShotOut ? "hold" : "";
+            var wide = sign + HudStyle.Width(called, Strong, 15) + (also == "" ? 0 : 23 + HudStyle.Width(also, Body, 13));
             var shape = new Rect2(-wide / 2f - 6, -10, wide + 12, 20);
             var middle = Middle();
             if (!s.Active && !hot && !Hud.More && !Room(s.Id, middle, shape, true))
             {
                 // His initial and his sign, close above his own head.
                 called = s.Name[..1];
-                also = s.CarryingCore ? "core" : "";
-                wide = sign + HudStyle.Width(called, Strong, 15) + (also == "" ? 0 : 6 + HudStyle.Width(also, Body, 13));
+                also = "";
+                wide = sign + HudStyle.Width(called, Strong, 15) + (mark == "" ? 0 : 19);
                 shape = new Rect2(-wide / 2f - 5, -9, wide + 10, 18);
                 middle = Middle();
             }
@@ -459,6 +467,7 @@ public partial class TagLayer : HudPart
                 if (sign > 0) this.Seen(new Vector2(left + 4, seat.Y), 4, s.Notice);
                 if (many > 1) this.Words(new Vector2(left + 11, seat.Y - 7), $"{many}", Strong, 13, colour);
                 this.Words(new Vector2(left + sign, seat.Y - 9), called, Strong, 15, s.Active || hot ? Ink : Ours);
+                if (mark != "") this.Icon(mark, new Vector2(left + sign + HudStyle.Width(called, Strong, 15) + 12, seat.Y), 14, s.CarryingCore ? Gold : s.ShotOut ? Soft : Ink);
                 if (also != "") this.WordsRight(new Vector2(left + wide, seat.Y - 7), also, Body, 13, s.CarryingCore ? Gold : Soft);
 
                 // His health once it is less than it was: a full bar over everybody says nothing.
@@ -505,14 +514,18 @@ public partial class TagLayer : HudPart
     {
         if (State.Phase != HudPhase.Orders || State.Target is not null || State.Hover is not { } hex) return;
         if (!See(hex.At + Vector3.Up * 1.1f, out var from)) return;
-        foreach (var id in hex.Watchers) Line(id, 0.8f, 5);
+        foreach (var id in hex.Watchers) Line(id, 0.8f, 0);
         // One who only might see him: thinner on the ground, as he is on the card.
         foreach (var one in hex.Perhaps) if (one.Id is { } id && !hex.Watchers.Contains(id)) Line(id, 0.34f, 9);
 
         void Line(string id, float strength, float gap)
         {
             var enemy = State.Enemies.FirstOrDefault(e => e.Id == id);
-            if (enemy is not null && See(Head(id, enemy.At) + Vector3.Down * 0.15f, out var to)) this.Dashes(to, from, Amber.Fade(strength), 1.4f, 3, gap, -_clock * 16f);
+            if (enemy is not null && See(Head(id, enemy.At) + Vector3.Down * 0.15f, out var to))
+            {
+                if (gap == 0) DrawLine(to, from, Amber.Fade(strength), 1.4f, true);
+                else this.Dashes(to, from, Amber.Fade(strength), 1.4f, 3, gap, -_clock * 16f);
+            }
         }
     }
 
@@ -524,7 +537,20 @@ public partial class TagLayer : HudPart
         {
             if (m.Radius <= 0.05f || m.Kind == MarkerKind.LastSeen) continue;
             var colour = Tint(m).Fade(0.55f * Mathf.Lerp(0.35f, 1f, m.Freshness));
+            if (m.Kind == MarkerKind.Movement) Haze(m.At, m.Radius, colour.Fade(0.2f));
             Ring(m.At, m.Radius, colour, m.Kind == MarkerKind.Sound);
+        }
+    }
+
+    /// <summary>Something moved about here: a soft patch without a middle, since nobody knows more.</summary>
+    private void Haze(Vector3 at, float radius, Color colour)
+    {
+        for (var ring = 1; ring <= 3; ring++)
+        {
+            var shape = new Vector2[32];
+            for (var i = 0; i < shape.Length; i++)
+                if (!See(at + new Vector3(Mathf.Cos(i * Mathf.Tau / shape.Length), 0, Mathf.Sin(i * Mathf.Tau / shape.Length)) * (radius * (0.7f + 0.15f * ring)) + Vector3.Up * 0.03f, out shape[i])) return;
+            this.Fill(shape, colour.Fade(0.4f));
         }
     }
 
@@ -567,7 +593,7 @@ public partial class TagLayer : HudPart
             var colour = Tint(m);
             var alpha = Mathf.Lerp(0.45f, 1f, Mathf.Clamp(m.Freshness, 0, 1));
             var place = m.Kind is MarkerKind.Objective or MarkerKind.Exit or MarkerKind.Relief;
-            var up = place ? 2.4f : 0.9f;
+            var up = m.OnGround ? 0.1f : place ? 2.4f : 0.9f;
             if (!See(m.At + Vector3.Up * up, out var on) || !OnScreen(on))
             {
                 if (place) Pointer(m.At, m.Label, colour, m.Id);
@@ -580,19 +606,24 @@ public partial class TagLayer : HudPart
             if (worded && !hot && !place)
             {
                 var full = Mathf.Max(HudStyle.Width(first, Strong, 14), second == "" ? 0 : HudStyle.Width(second, Body, 13));
-                worded = Room("m:" + m.Id, on, new Rect2(-8, -8, 20 + full, second != "" ? 25 : 17));
+                worded = Room("m:" + m.Id, on, new Rect2(-11, -11, 27 + full, second != "" ? 28 : 22));
             }
             var words = worded ? Mathf.Max(HudStyle.Width(first, Strong, 14), second == "" ? 0 : HudStyle.Width(second, Body, 13)) : 0;
-            var shape = new Rect2(-8, -8, worded ? 20 + words : 16, second != "" && worded ? 25 : 17);
+            var shape = new Rect2(-11, -11, worded ? 27 + words : 22, second != "" && worded ? 28 : 22);
             var at = Seat("m:" + m.Id, on, shape, out var mirrored).Round();
 
             // Never a diamond, so that a diamond always is a living enemy. What was heard or moved has its sign on the ground already.
             var onGround = m.Kind is MarkerKind.Sound or MarkerKind.Movement;
             if (See(m.At, out var foot)) DrawLine(at + new Vector2(0, 6), foot, colour.Fade(0.45f * alpha), 1, true);
             if (!onGround) Sign(m.Kind, at, colour.Fade(alpha));
+            else
+            {
+                DrawCircle(at, 9.5f, new Color(Dark, 0.5f * alpha), true, -1, true);
+                this.Icon(m.Kind == MarkerKind.Sound ? "ear" : "steps", at, 14, colour.Lerp(Ink, 0.25f).Fade(alpha));
+            }
             if (worded)
             {
-                var x = mirrored ? at.X - 10 - words : at.X + 10;
+                var x = mirrored ? at.X - 14 - words : at.X + 14;
                 Under(new Rect2(x, at.Y - (second == "" ? 7 : 12), words, second == "" ? 15 : 29), alpha);
                 this.Words(new Vector2(x, at.Y - (second == "" ? 7 : 12)), first, Strong, 14, colour.Lerp(Ink, 0.25f).Fade(alpha));
                 if (second != "") this.Words(new Vector2(x, at.Y + 3), second, Body, 13, Soft.Fade(alpha));
@@ -611,7 +642,8 @@ public partial class TagLayer : HudPart
         var (first, second) = Tell(m);
         var hot = Hot == m.Id || Hud.More;
         var colour = Tint(m).Lerp(Ink, 0.4f).Fade(Mathf.Lerp(0.72f, 1f, Mathf.Clamp(m.Freshness, 0, 1)));
-        float name = HudStyle.Width(first, Strong, 14), wide = Mathf.Max(name, HudStyle.Width(second, Body, 13));
+        const float mark = 17;
+        float name = HudStyle.Width(first, Strong, 14), told = mark + HudStyle.Width(second, Body, 13), wide = Mathf.Max(name, told);
         var full = new Rect2(-wide / 2f - 2, -30, wide + 4, 30);
         var both = hot || Room("m:" + m.Id, on, full);
         var shape = both ? full : new Rect2(-name / 2f - 2, -16, name + 4, 16);
@@ -619,11 +651,19 @@ public partial class TagLayer : HudPart
         if (at.DistanceTo(on) > 14) DrawLine(new Vector2(Mathf.Clamp(on.X, at.X - 8, at.X + 8), at.Y + 1), on, colour.Fade(0.4f), 1, true);
         Under(shape with { Position = at + shape.Position }, 1);
         this.Words(new Vector2(at.X - name / 2f, at.Y + shape.Position.Y), first, Strong, 14, colour);
-        if (both) this.Words(new Vector2(at.X - HudStyle.Width(second, Body, 13) / 2f, at.Y - 15), second, Body, 13, Soft.Fade(colour.A));
+        if (both)
+        {
+            this.Icon(HudIcons.OfNews(m.News), new Vector2(at.X - told / 2f + 6.5f, at.Y - 8), 13, Soft.Fade(colour.A));
+            this.Words(new Vector2(at.X - told / 2f + mark, at.Y - 15), second, Body, 13, Soft.Fade(colour.A));
+        }
+        // Grey, and only where the line above says when that was.
+        if (both) Left(new Vector2(at.X + full.Position.X, at.Y), full.Size.X, m.Health, Faint.Fade(colour.A));
         if (See(m.At, out var foot)) Zone(new Rect2(on.X - 10, on.Y, 20, Mathf.Max(12, foot.Y - on.Y)), m.Id, null);
     }
 
-    /// <summary>A square for a place the mission knows, a cross for a place that is only believed.</summary>
+    private static string OfPlace(MarkerKind kind) => kind switch { MarkerKind.Exit => "leave", MarkerKind.Relief => "relief", _ => "core" };
+
+    /// <summary>A square with its sign for a place the mission knows, a cross for a place that is only believed.</summary>
     private void Sign(MarkerKind kind, Vector2 at, Color colour)
     {
         switch (kind)
@@ -632,9 +672,8 @@ public partial class TagLayer : HudPart
                 this.Cross(at, 4, colour);
                 break;
             default:
-                DrawRect(new Rect2(at - new Vector2(5.5f, 5.5f), new Vector2(11, 11)), new Color(Dark, 0.55f * colour.A));
-                this.Outline(new Rect2(at - new Vector2(4.5f, 4.5f), new Vector2(9, 9)), colour, 1.3f);
-                if (kind == MarkerKind.Objective) DrawRect(new Rect2(at - new Vector2(1.5f, 1.5f), new Vector2(3, 3)), colour);
+                DrawRect(new Rect2(at - new Vector2(11, 11), new Vector2(22, 22)), new Color(Dark, 0.66f * colour.A));
+                this.Icon(OfPlace(kind), at, 16, colour);
                 break;
         }
     }

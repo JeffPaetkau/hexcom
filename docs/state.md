@@ -16,9 +16,12 @@ Time must be felt to pass when others act unseen.
 - Gunfire and steps from recordings, with distance, walls and echo. No stings, music off.
 - A sober screen with a mission clock that runs on while others act unseen.
 - The camera behind the active soldier (M; the free one is the default). A guard not in sight now is a veil in the shape of a soldier.
+- Version nine: icons and health bars; the briefing with the station's picture; one reaction shot between turns; ways out on the map; a field of view of
+  240 degrees; recordings for wind, doors, glass and cloth. The free camera goes to whoever is up after End turn, whatever the hand did before.
+  End turn pressed while his last order is still shown counts when that is over, unless somebody new has come in sight.
 
-**How hard it is.** On Normal a bot wins 77 of 160 raids with trainees (83 in the version Jeff finished) and loses 2.95 of 4 soldiers a raid.
-Easy and Hard with trainees: 116 and 32 of 160. The bot compares versions; it does not say how hard the game is for a person.
+**How hard it is.** On Normal a bot wins 81 of 160 raids with trainees (83 in the version Jeff finished) and loses 2.8 of 4 soldiers a raid.
+Easy and Hard with trainees: 115 and 22 of 160. The bot compares versions; it does not say how hard the game is for a person.
 
 **Known and left**
 - The climb, the throw and the sideways fall are worked out by hand, not recorded (no clip shows them).

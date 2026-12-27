@@ -62,7 +62,7 @@ public sealed partial class Battle
                 return Armed(s, prey).Any() ? Yes(order, costs.Handle(prices.Signal)) : No(order, "Nobody armed can see him");
 
             case ThrowOrder toss:
-                return PlanThrow(s, toss);
+                return PlanThrow(s, toss, s.Hex, s.Stance, s.Ap);
 
             case DoorOrder door:
                 if (Site.Doors.All(d => d.Id != door.DoorId)) return No(order, "No such door");
@@ -71,12 +71,13 @@ public sealed partial class Battle
                 return Yes(order, costs.Handle(kick ? prices.KickDoor : prices.Door), Hearers(s, s.Hex, kick ? Rules.Noise.Kick : Rules.Noise.Door), kick ? "Locked: he will kick it in" : null) with
                 {
                     Door = FieldOf(s.Side).IsOpen(door.DoorId) ? null : DoorFrom(s, door.DoorId, s.Hex, s.Stance),
+                    TurnsTo = Field.IntoOpening(door.DoorId, Field.Stand(s.Hex).Plan),
                 };
 
             case UseOrder use:
-                var (refusal, price, act) = Usable(s, use.PlaceId);
+                var (refusal, price, act, at) = Usable(s, use.PlaceId);
                 if (act is null) return No(order, refusal!);
-                return Yes(order, costs.Handle(price), warning: PowerBringsRelief && s.Side == Side.Player && SwitchBy(s, use.PlaceId) is not null ? $"The station stops answering: the relief comes in {Rules.Mission.ReliefAfterPower} rounds{(ReliefBy?.Name is { } road ? $", by {char.ToLowerInvariant(road[0])}{road[1..]}" : "")}" : null);
+                return Yes(order, costs.Handle(price), warning: PowerBringsRelief && s.Side == Side.Player && SwitchBy(s, use.PlaceId) is not null ? $"The station stops answering: the relief comes in {Rules.Mission.ReliefAfterPower} rounds{(ReliefBy?.Name is { } road ? $", by {char.ToLowerInvariant(road[0])}{road[1..]}" : "")}" : null) with { TurnsTo = Bearing.Of(Field.Stand(s.Hex).Plan, at) };
 
             case CallOrder call:
                 if (call.Channel is Channel.Hand or Channel.Siren) return No(order, "Not something he can choose");
@@ -87,7 +88,12 @@ public sealed partial class Battle
 
             case LeaveOrder:
                 if (s.Side != Side.Player) return No(order, "Not his way out");
-                return ExitAt(s.Hex) is null ? No(order, "Not at an exit") : Yes(order, costs.Handle(prices.Leave));
+                if (_exits.Count == 0) return No(order, "There is no way out");
+
+                // It has its price even when it is refused, so that it can be said what would be left after going there.
+                var leaving = Yes(order, costs.Handle(prices.Leave));
+                return ExitAt(s.Hex) is null ? leaving with { Refusal = $"{ShortOfExit(s.Hex)} m short of the way out" }
+                    : leaving.Allowed ? leaving : leaving with { Refusal = $"{leaving.Cost} points needed, {s.Ap} left" };
 
             case WithdrawOrder:
                 return s.Side == Side.Player ? Yes(order, 0) : No(order, "Not his to call");
@@ -102,8 +108,10 @@ public sealed partial class Battle
 
     private OrderPlan No(Order order, string why) => new(order, why, 0, Active?.Ap ?? 0, Active is null ? 0 : Rules.Turns.Banked(Active.Ap), Nobody);
 
-    private OrderPlan Priced(Soldier s, Order order, int cost, IReadOnlyList<Witness> witnesses)
-        => new(order, cost > s.Ap ? "Not enough points" : null, cost, s.Ap - cost, Rules.Turns.Banked(Math.Max(0, s.Ap - cost - (NewsFor(s, s.Ap - cost).Count > 0 ? RadioCost(s) : 0))), witnesses);
+    private OrderPlan Priced(Soldier s, Order order, int cost, IReadOnlyList<Witness> witnesses) => Priced(s, order, cost, witnesses, s.Ap);
+
+    private OrderPlan Priced(Soldier s, Order order, int cost, IReadOnlyList<Witness> witnesses, int points)
+        => new(order, cost > points ? "Not enough points" : null, cost, points - cost, Rules.Turns.Banked(Math.Max(0, points - cost - (NewsFor(s, points - cost).Count > 0 ? RadioCost(s) : 0))), witnesses);
 
     private Soldier? Someone(int id) => id >= 0 && id < _everyone.Count ? _everyone[id] : null;
 
@@ -114,7 +122,7 @@ public sealed partial class Battle
 
         var steps = StepsTo(s, move.To, move.Gait, s.Ap);
         if (steps.Count == 0)
-            return No(move, Standing(move.To) is { } there && (there.Side == s.Side || InViewOf(s.Side, there)) ? "Somebody is there" : "Cannot get there this turn");
+            return Standing(move.To) is { } there && (there.Side == s.Side || InViewOf(s.Side, there)) ? No(move, "Somebody is there") : TooFar(s, move);
 
         var (stance, stanceAfter) = (StanceCost(s, move.Gait), StanceOf(move.Gait));
         var spotted = new List<Spotted>();
@@ -166,7 +174,7 @@ public sealed partial class Battle
         // How the man holds himself is as plain to him as to whoever of his side has him in view, if it is where he takes him to be himself.
         var known = ContactOf(s.Side, target) is { InView: true } seen && seen.Place == track.Place ? seen : Contact(track);
         var shot = Shot(FieldOf(s.Side), s, s.Hex, s.Stance, target, track.Place, known.Stance, mode, targetLeans: Leans(known, s.Hex));
-        var plan = Priced(s, fire, s.Stats.Costs.Shot(mode.Ap), Nobody) with { Shot = shot };
+        var plan = Priced(s, fire, s.Stats.Costs.Shot(mode.Ap) + TurnToShoot(s, s.Hex, s.Facing, track.Place, s.Alertness), Nobody) with { Shot = shot };
 
         // Somebody behind him that he was sure of a moment ago he may turn and fire at, and take the chance that the man has gone.
         var behind = !track.InView && track.Certainty >= Rules.Noticing.Alerted && track.Confirmed >= Round - 1
@@ -180,6 +188,12 @@ public sealed partial class Battle
             Warning = shot.BreaksGlass ? "The first round only breaks the glass" : FriendInLine(s, s.Hex, track.Place) ? "A friend is close to the line" : behind ? "He has to turn, and may find him gone" : null,
         };
     }
+
+    /// <summary>
+    /// A shot has a turn in its price as far round as he can look. At somebody further behind him he has to bring his whole body about first, and pays for that.
+    /// </summary>
+    private int TurnToShoot(Soldier s, Hex from, double facing, Hex at, Alertness awake)
+        => Bearing.Of(from, at) is { } toward && Bearing.Apart(facing, toward) is var apart && Rules.Noticing.Beyond(apart, awake) ? s.Stats.Costs.Turn(Rules.Prices.TurnPerSixth * apart / 60) : 0;
 
     /// <summary>He would see somebody there only by leaning, and does not lean that way as he faces now.</summary>
     private bool NeedsToFace(Soldier s, Contact contact)
@@ -198,26 +212,28 @@ public sealed partial class Battle
         return WeaponRefusal(s, s.Weapon.Modes.OrderBy(m => m.Rounds).First()) is { } why ? plan with { Refusal = why } : plan;
     }
 
-    private OrderPlan PlanThrow(Soldier s, ThrowOrder toss)
+    /// <param name="from">Where he throws from, as he stands there, with so many points: where he is, or where he may be going.</param>
+    private OrderPlan PlanThrow(Soldier s, ThrowOrder toss, Hex from, Stance stance, int points)
     {
         var smoke = toss.Kind == GrenadeKind.Smoke;
         if ((smoke ? s.Smokes : s.Grenades) <= 0) return No(toss, smoke ? "No smoke left" : "No grenades");
-        var metres = Metres(s.Hex, toss.At);
-        if (metres > Rules.Grenades.Reach) return No(toss, "Too far to throw");
+        var metres = Metres(from, toss.At);
+        if (metres > Rules.Grenades.Reach) return No(toss, $"Too far to throw by {Math.Ceiling(metres - Rules.Grenades.Reach):0} m");
         if (!Field.CanStand(toss.At)) return No(toss, "Nowhere for it to land");
-        if (ThrowAt(FieldOf(s.Side), s, toss.At) is not { } arc) return No(toss, ThrowRefusal(FieldOf(s.Side), s, toss.At));
+        if (ThrowAt(FieldOf(s.Side), from, stance, toss.At) is not { } arc) return No(toss, ThrowRefusal(FieldOf(s.Side), from, toss.At));
 
-        var landings = Landings(FieldOf(s.Side), s, arc, toss.At);
-        if (smoke) return PlanSmoke(s, toss, landings) with { Throw = arc };
+        var landings = Landings(FieldOf(s.Side), metres, arc, toss.At);
+        if (smoke) return PlanSmoke(s, toss, landings, from, stance, points) with { Throw = arc };
 
         var victims = new List<BlastVictim>();
-        foreach (var v in InPlay)
+        foreach (var v in _everyone)
         {
-            if (v.Side == s.Side) Add(v, v.Hex, v.Stance, v.HitPoints, 1, 0);
-            else if (ContactOf(s.Side, v) is { Rung: >= Rung.Searching } c) Add(v, c.Place, c.Stance, Math.Max(1, v.Stats.HitPoints - _damageSeen[v.Id]), StillThere(c), c.RoundsOld);
+            // Of the others whoever his side still counts, and not whoever is still alive: it may not know.
+            if (v.Side == s.Side) { if (v.InPlay) Add(v, v == s ? from : v.Hex, v == s ? stance : v.Stance, v.HitPoints, 1, 0); }
+            else if (ContactOf(s.Side, v) is { Rung: >= Rung.Searching } c) Add(v, c.Place, c.Stance, HealthSeen(v), StillThere(c), c.RoundsOld);
         }
 
-        var plan = Priced(s, toss, s.Stats.Costs.Handle(Rules.Grenades.Ap), Hearers(s, toss.At, Rules.Noise.Blast, loud: true));
+        var plan = Priced(s, toss, s.Stats.Costs.Handle(Rules.Grenades.Ap), Hearers(s, toss.At, Rules.Noise.Blast, loud: true), points);
         return plan with
         {
             Throw = arc,
@@ -272,24 +288,24 @@ public sealed partial class Battle
 
                 var (facing, may) = AttentionOf(contact, hex, awake);
                 var ours = Leans(s.Alertness, steps[i].Facing, hex, contact.Place);
-                double asHeFaced = Full(facing >= 1), ifHeTurned = may > facing ? Full(true) : asHeFaced;
+                double asHeFaced = Full(facing >= 1, facing), ifHeTurned = may > facing ? Full(true, may) : asHeFaced;
                 if (Math.Max(asHeFaced, ifHeTurned) <= 0) continue;
 
                 sure = Adds(sure, ifHeTurned, may);
                 asFacing = Adds(asFacing, asHeFaced, facing);
                 if (sure >= n.Alerted) sureAt ??= i;
 
-                double Full(bool leans)
+                double Full(bool leans, double attention)
                 {
                     var shows = FieldOf(s.Side).Exposure(contact.Place, contact.Stance, hex, stance, leans && awake >= Alertness.Alert, ours);
-                    var full = n.Worth(steps[i].Tick - steps[i - 1].Tick, shows, metres, 1, n.Of(stance, true), awake, 10);
+                    var full = n.Worth(steps[i].Tick - steps[i - 1].Tick, shows, metres, attention, n.Of(stance, true), awake, 10);
                     if (full <= 0 || !LooksOutOfLight(contact.Place, hex, metres)) return full;
                     dazzled = true;
                     return full * n.LitRoom;
                 }
 
                 double Adds(double so, double full, double attention)
-                    => awake == Alertness.Relaxed && before < n.Suspicious ? Believed(so, full * attention, metres, attention) : so + full * attention;
+                    => awake == Alertness.Relaxed && before < n.Suspicious ? Believed(so, full, metres, attention) : n.Sum(so, full, attention, awake);
             }
 
             if (sureAt is { } at) spotted.Add(new Spotted(contact, awake, at, IfLooking: asFacing < n.Alerted));
@@ -310,7 +326,7 @@ public sealed partial class Battle
         const double evens = 0.5;
         if (contact.Heading is not { } heading || Bearing.Of(contact.Place, place) is not { } toward) return (evens, evens);
         var facing = Rules.Noticing.Attention(Bearing.Apart(heading, toward), Metres(contact.Place, place), awake);
-        return (facing, contact is { InView: false, RoundsOld: >= 1 } ? Math.Max(facing, evens) : facing);
+        return (facing, contact.MayHaveTurned ? Math.Max(facing, evens) : facing);
     }
 
     /// <summary>How sure of somebody an opponent is and how awake, by what can be read of him now or could when he was last plain to see.</summary>
@@ -395,6 +411,12 @@ public sealed partial class Battle
     private void Carry(Soldier s, Order order, OrderPlan plan)
     {
         var done = Clock + plan.Cost;
+
+        // What he does to a door is settled before he turns to it, since then he may see that it is not as he thought.
+        var opens = order is DoorOrder at && !FieldOf(s.Side).IsOpen(at.DoorId);
+        if (plan.TurnsTo is { } toward && Bearing.Apart(toward, s.Facing) > 1)
+            Face(s, toward, Math.Min(plan.Cost, s.Stats.Costs.Turn(Rules.Prices.TurnPerSixth * Bearing.Apart(toward, s.Facing) / 60)));
+
         switch (order)
         {
             case EndTurnOrder:
@@ -464,7 +486,7 @@ public sealed partial class Battle
 
             case DoorOrder door:
                 Clock = done;
-                MoveDoor(s, door.DoorId, !FieldOf(s.Side).IsOpen(door.DoorId), done);
+                MoveDoor(s, door.DoorId, opens, done);
                 break;
 
             case UseOrder use:
@@ -517,6 +539,7 @@ public sealed partial class Battle
         var turning = Math.Min(plan.Cost, s.Stats.Costs.Turn(Rules.Prices.TurnPerSixth * Bearing.Apart(toward, s.Facing) / 60));
         Face(s, toward, turning);
         if (Of(s, target).InView) return true;
+        FindBodies(s);
 
         s.Ap += plan.Cost - turning;
         Clock += turning;

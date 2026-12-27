@@ -25,11 +25,12 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 | 1 2 3, or the bar | the weapon's modes: snap, standard, aimed or burst |
 | 4, 5 | overwatch, ambush (also V, B) |
 | 6, 7 | grenade, smoke (also G, T) |
+| Shift, held with one of them in hand | it still lands where the cursor was, and the cursor now chooses the place to throw it from: whether it clears from there, and a click goes there with it in hand |
 | 8, 9 | reload, stand or crouch (also R, C) |
 | 0 | call it in |
 | X | the thing in reach: door, core, panel, switch, way out |
 | Space | confirm, or take the suggested answer; held while things happen, hurries them (a walk becomes a run) |
-| Backspace | end the turn |
+| Backspace | end the turn; while he is still walking, as soon as he is there |
 | Ctrl | show everything that is known |
 | Z | how far he can shoot and see, from here or from the end of the move pointed at: a tap switches it, or hold it |
 | L | the log |
@@ -54,7 +55,7 @@ dotnet test rules/Hexcom.Rules.Tests --nologo
 
 ## Pictures and bots
 
-Every change to what is seen is checked with a picture. `run.sh` opens a small muted window off the main monitor and gives up after some seconds:
+Every change to what is seen is checked with a picture. `run.sh` draws muted on a desktop nobody sees (`tools/unseen.py`), not at all while somebody plays, and gives up after some seconds:
 
 ```bash
 bash run.sh 60 --scenario firefight --shot E:/somewhere/out.png      # one moment, one picture
@@ -67,6 +68,6 @@ bash tools/sound/test.sh shots/raid.wav                                 # a minu
 bash run.sh 40 --quit-test briefing                                  # leaves at a bad moment, for a clean end: briefing, or with --skip-briefing: menu or close
 ```
 
-Moments for `--scenario`: `start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago round ambush within power short lost heard stranger signs lean vault barrier window` (the last three with `--film-vaults`: pictures of him going over it; `--film-ducks`: of whoever ducks). `--film-shots` with `--scenario shot --fixed-fps 60`: shots and what they hit, frame by frame, into `--shots`. More flags: `--at-round N`,
+Moments for `--scenario`: `start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago round ambush within power short lost heard stranger signs lean vault barrier window wounded bled spent second` (the last three with `--film-vaults`: pictures of him going over it; `--film-ducks`: of whoever ducks). `--film-shots` with `--scenario shot --fixed-fps 60`: shots and what they hit, frame by frame, into `--shots`. More flags: `--at-round N`,
 `--shot-when "Being watched?"` (the picture waits for a label), `--read N` (with `--auto`: through the briefing, begun N seconds after it is ready), `--careful`, `--switch`, `--behind` (the camera behind the soldier), `--camera-watch` (with it: how it moved, frame by frame; best `headless --fixed-fps 60`),
 `--smoke-first` (bots that creep, cut the power, throw smoke), `--smoke x,z` (a cloud for a picture), `--skip-briefing`, `--way gap|gate|rear|pad`, `--again N` (try again N times), `--difficulty easy|normal|hard`, `--force trainees|specialists`, `--no-hud` (nothing but the place and the people), `--rigid` (kit that does not swing, cloth without new folds), `--msaa` (edges as they were before, to compare), `--reach a|b|c` (how the walking range is drawn), `--range` (as if Z had been pressed), `--speed N`, `--rounds N`, `--size 1080|4k`, `--hover x,z`, `--focus x,z`, `--yaw`, `--pitch`, `--zoom`.

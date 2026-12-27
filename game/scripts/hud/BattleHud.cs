@@ -98,6 +98,9 @@ public partial class BattleHud : CanvasLayer
     /// <summary>Ctrl is held: everything known is put into words.</summary>
     public bool More { get; private set; }
 
+    /// <summary>Shift is held: what is in his hand is to be thrown from another place, which the cursor now chooses.</summary>
+    public bool Elsewhere { get; private set; }
+
     /// <summary>The cursor in units of the layout.</summary>
     public Vector2 Cursor { get; private set; }
 
@@ -196,6 +199,23 @@ public partial class BattleHud : CanvasLayer
         State = state;
         foreach (var part in _parts) if (part is not HudScreen) part.Take(state);
         if (state.Phase != HudPhase.Reaction) ReactionHot = null;
+        if (_wished is not { } wish || state.Phase == HudPhase.Busy && !New(wish.Known)) return;
+        _wished = null;
+        if (state.Phase == HudPhase.Orders && state.Soldier?.Id == wish.Soldier && !New(wish.Known)) CallDeferred(nameof(EndNow));
+
+        bool New(HashSet<string> known) => state.Enemies.Any(e => !known.Contains(e.Id));
+    }
+
+    /// <summary>End turn was asked for while his last order was still being shown: it counts once that is over, unless somebody new has come into view meanwhile.</summary>
+    private (string? Soldier, HashSet<string> Known)? _wished;
+
+    internal bool EndWished => _wished is not null;
+
+    private void EndNow()
+    {
+        if (State.Phase != HudPhase.Orders) return;
+        _sinceTurn = 0;
+        EndTurnPressed?.Invoke();
     }
 
     public void Announce(Banner banner) => _banner.Say(banner);
@@ -239,6 +259,9 @@ public partial class BattleHud : CanvasLayer
 
     /// <summary>Open it, or give it new contents while it is open; then what has been chosen on it stays chosen.</summary>
     public void OpenBriefing(BriefingView view) { _briefing.Give(view); _briefing.Arrive(0.3f); }
+
+    /// <summary>The place itself is drawn behind the page now, and the picture that stood for it can go.</summary>
+    public void SceneIsUp() => _briefing.SceneUp = true;
 
     public void CloseBriefing() => _briefing.Close();
 
@@ -327,7 +350,11 @@ public partial class BattleHud : CanvasLayer
     }
 
     internal void RaiseConfirm() { if (State.Phase == HudPhase.Orders) Confirmed?.Invoke(); }
-    internal void RaiseEndTurn() { if (State.Phase == HudPhase.Orders && _sinceTurn > 0.3) { _sinceTurn = 0; EndTurnPressed?.Invoke(); } }
+    internal void RaiseEndTurn()
+    {
+        if (State.Phase == HudPhase.Busy && State.Soldier is { } him) { _wished ??= (him.Id, State.Enemies.Select(e => e.Id).ToHashSet()); _end.Dirty(); }
+        else if (State.Phase == HudPhase.Orders && _sinceTurn > 0.3) EndNow();
+    }
     internal void RaiseNext(int way) => NextTarget?.Invoke(way);
     internal void RaiseClick(string id) => UnitClicked?.Invoke(id);
 
@@ -351,6 +378,12 @@ public partial class BattleHud : CanvasLayer
     }
 
     // ---- Input. All in one place, so that nothing on the screen takes a click it has no use for.
+
+    public override void _Notification(int what)
+    {
+        // Let go of in another window, a key is never told to have come up.
+        if (what == NotificationApplicationFocusOut) More = Elsewhere = false;
+    }
 
     public override void _Process(double delta)
     {
@@ -461,6 +494,7 @@ public partial class BattleHud : CanvasLayer
     {
         var key = e.Keycode != Key.None ? e.Keycode : e.PhysicalKeycode;
         if (key == Key.Ctrl) { More = e.Pressed; return; }
+        if (key == Key.Shift) { Elsewhere = e.Pressed; return; }
         if (key == Key.Z && !e.Pressed) { RangeKey(false); return; }
         if (!e.Pressed || e.CtrlPressed || e.AltPressed || e.MetaPressed) return;
 
@@ -503,6 +537,7 @@ public partial class BattleHud : CanvasLayer
                 Used();
                 return;
         }
+        if (State.Phase == HudPhase.Busy && key == Key.Backspace) { RaiseEndTurn(); Used(); }
         if (State.Phase != HudPhase.Orders) return;
 
         switch (key)

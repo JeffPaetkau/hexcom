@@ -51,7 +51,7 @@ public sealed partial class Playback
         switch (e)
         {
             case TurnBegan t when _stage.OwnOf(t.Soldier) is { } own:
-                _eye.Greet(At(own.Hex), Goal(At(own.Hex)));
+                _eye.Greet(At(own.Hex));
                 return false;
             case Stepped s when _stage.IsOurs(s.Soldier):
                 _eye.Keep(s.ToSpot.ToVector());
@@ -88,14 +88,6 @@ public sealed partial class Playback
     private bool Worth(ContactChanged c)
         => _stage.Mission is not { AlarmRaised: true } && !_stage.Fighting
             || _stage.OwnOf(c.Observer) is { } observer && At(observer.Hex).DistanceTo(At(c.Contact.Place)) < 22f;
-
-    /// <summary>Where the squad is headed: the core, and once they have it the nearest way out.</summary>
-    private Vector3 Goal(Vector3 from)
-    {
-        if (_stage.Mission is not { } mission) return from;
-        if (mission.Core is CoreState.InPlace or CoreState.Dropped && mission.CoreAt is { } core) return At(core);
-        return mission.Exits.Select(x => new Vector3((float)x.At.X, from.Y, (float)x.At.Z)).OrderBy(from.DistanceTo).FirstOrDefault(from);
-    }
 
     /// <summary>How long the siren is heard at full strength, and how long it takes to die away: real seconds, whatever the speed of play.</summary>
     private const float SirenSeconds = 3.5f, SirenFades = 3.5f;
@@ -500,7 +492,8 @@ public sealed partial class Playback
         "Long rifle" => Gun.Marksman, "Guard rifle" or "Squad gun" => Gun.GuardRifle, "Silenced pistol" => Gun.QuietPistol, _ => family == Family.Energy ? Gun.EnergyRifle : Gun.Rifle,
     };
 
-    /// <summary>One round's end as the effects want it: what it is there on the side it came from, a steel skin over a wall or a painted room, and in what colour.</summary>
+    /// <summary>One round's end as the effects want it: what it is there on the side it came from, a steel skin over a wall or a painted room, and in what colour. One that found somebody
+    /// out of sight is told by the rules as gone on past him.</summary>
     private Landing LandingOf(Vector3 from, Vector3 end, Struck struck, string? id, int? soldier)
     {
         var landing = new Landing(end, SurfaceOf(struck, id, soldier)) { Lost = struck == Struck.Nothing };
@@ -632,7 +625,8 @@ public sealed partial class Playback
         if (_reaction is { } reaction && reaction.Soldier == first.Shooter) how = $"{reaction.Kind}: {char.ToLowerInvariant(how[0])}{how[1..]}";
 
         var (outcome, result) = (ExchangeResult.Pending, "");
-        if (landed && hits.Count == 0) (outcome, result) = (ExchangeResult.Miss, "Missed");
+        // Of somebody out of sight nobody knows whether he was hit, and the words are the same for both.
+        if (landed && hits.Count == 0) (outcome, result) = (ExchangeResult.Miss, Drawn(first.Aimed) is null ? "No hit seen" : "Missed");
         else if (landed)
         {
             var damage = 0;
@@ -657,7 +651,7 @@ public sealed partial class Playback
         _hud.ShowExchange(Tell(first, rounds, false));
         var landings = rounds.Select(r => LandingOf(muzzle, r.End.ToVector(), r.Struck, r.StruckId, r.StruckSoldier)).ToList();
         var flight = _effects.Fire(GunOf(first.Weapon, first.Family), muzzle, landings, _stage.IsOurs(first.Shooter) ? MarkSide.Ours : MarkSide.Theirs);
-        PastThem(GunOf(first.Weapon, first.Family), muzzle, rounds.Select(r => (r.End.ToVector(), r.StruckSoldier, r.Struck != Struck.Nothing)), shooter);
+        PastThem(GunOf(first.Weapon, first.Family), muzzle, rounds.Select((r, i) => (landings[i].At, r.StruckSoldier, !landings[i].Lost)), shooter);
         var hit = rounds.Any(r => r.StruckSoldier is not null);
         var ours = _stage.IsOurs(first.Shooter);
         HoldFor(flight, 4, () =>
@@ -665,7 +659,7 @@ public sealed partial class Playback
             _hud.UpdateExchange(Tell(first, rounds, true));
             _reaction = null;
             if (!hit && Drawn(first.Aimed) is { } missed) _hud.Pop(missed.Figure.HeadTop, "Miss", PopKind.Miss);
-            if (!hit) _hud.AddLog(new LogLine($"{Capital(NameOf(first.Shooter))} fires at {NameOf(first.Aimed)} and misses.", ours ? LogKind.Ours : LogKind.Theirs));
+            if (!hit) _hud.AddLog(new LogLine($"{Capital(NameOf(first.Shooter))} fires at {NameOf(first.Aimed)}{(Drawn(first.Aimed) is null ? "" : " and misses")}.", ours ? LogKind.Ours : LogKind.Theirs));
             Hold(hit ? 0.1 : 0.35);
             if (shooter is not null) LowerLater(first.Leaning ? 0.7 : 1.6, shooter);
         });
@@ -674,13 +668,13 @@ public sealed partial class Playback
     private void Glimpse(ShotGlimpsed s)
     {
         var from = s.From.ToVector();
-        var to = s.End.ToVector();
+        var landing = LandingOf(from, s.End.ToVector(), s.Struck, null, s.StruckSoldier);
+        var to = landing.At;
         Reveal(to);
         _marks.Ripple(from, 4f, MarkSide.Theirs);
-        var landing = LandingOf(from, to, s.Struck, null, s.StruckSoldier);
         var viewer = _stage.OwnOf(_stage.Viewer) is { } own ? At(own.Hex) : to;
         _hud.AddLog(new LogLine($"A shot from the {Bearings.Words(Bearings.From(viewer, from))}.", LogKind.Warning));
-        PastThem(s.Family == Family.Energy ? Gun.EnergyRifle : Gun.GuardRifle, from, new[] { (to, s.StruckSoldier, s.Struck != Struck.Nothing) }, null);
+        PastThem(s.Family == Family.Energy ? Gun.EnergyRifle : Gun.GuardRifle, from, new[] { (to, s.StruckSoldier, !landing.Lost) }, null);
         HoldFor(_effects.Fire(s.Family == Family.Energy ? Gun.EnergyRifle : Gun.GuardRifle, from, new[] { landing }, MarkSide.Theirs), 4, () =>
         {
             var hurt = s.StruckSoldier is { } struck && _stage.IsOurs(struck) ? struck : (int?)null;
@@ -751,11 +745,15 @@ public sealed partial class Playback
 
     private void GoDown(WentDown d)
     {
-        if (d.FoundSo && _stage.Best(d.Soldier) is { } found)
+        if (d.FoundSo)
         {
-            var body = _cast.Need(d.Soldier, At(found.Place), (float)(found.Heading ?? 0));
-            body.Feet = At(found.Place);
+            // He has lain there for who knows how long: no fall and no sound, and nothing that says when it was.
+            var known = _stage.Best(d.Soldier) ?? _stage.Remembered.FirstOrDefault(c => c.Subject == d.Soldier);
+            if (known is null && _cast.Of(d.Soldier) is null) return;
+            var body = known is null ? _cast.Of(d.Soldier)! : _cast.Need(d.Soldier, At(known.Place), (float)(known.Heading ?? 0));
+            if (known is not null) body.Feet = At(known.Place);
             _cast.Drop(body, body.Feet + Vector3.Forward, true);
+            _hud.AddLog(new LogLine($"{Capital(NameOf(d.Soldier))} is found dead.", LogKind.Ours));
             return;
         }
         if (_cast.Of(d.Soldier) is not { } lost) return;

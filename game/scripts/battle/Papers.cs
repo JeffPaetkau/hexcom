@@ -49,7 +49,7 @@ public static class Papers
             Kit = r.Title is null ? "" : SquadChoice.TraineeKit, Note = r is { Title: not null, Role: Role.Leader } ? "leading" : "",
         }).ToList(),
         Opposition = Opposition(rosters[difficulty].Where(r => r is { Side: Side.Hostile, Relief: false }).ToList()),
-        Plan = PlanOf(site),
+        Plan = PlanOf(site), Behind = Afar,
     };
 
     private static string[] Opposition(IReadOnlyList<RosterEntry> theirs)
@@ -110,8 +110,14 @@ public static class Papers
         }
         var low = new Vector2((float)Math.Min(site.SouthWest.X, site.NorthEast.X), (float)Math.Min(site.SouthWest.Z, site.NorthEast.Z));
         var high = new Vector2((float)Math.Max(site.SouthWest.X, site.NorthEast.X), (float)Math.Max(site.SouthWest.Z, site.NorthEast.Z));
-        return new PlanMap(new Rect2(low, high - low), shapes, marks);
+        return new PlanMap(new Rect2(low, high - low), shapes, marks) { Photo = (Above, BriefingScreen.OnPhoto(new Rect2(low, high - low))) };
     }
+
+    /// <summary>Our own station from straight above, and from where one would come upon it. Both are taken by SiteDemo, see there, and have to be taken again when anything moves.</summary>
+    public const string Above = "res://assets/hud/station_above.webp", Afar = "res://assets/hud/station_afar.webp";
+
+    /// <summary>What of the ground is on the picture from above.</summary>
+    public static Rect2 OnPhoto(Site site) => PlanOf(site).Photo!.Value.Of;
 
     public static DebriefView Debrief(Snapshot end, Func<Side, Role, Texture2D?> portrait)
     {

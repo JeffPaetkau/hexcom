@@ -38,6 +38,107 @@ public class OpeningTests
         Assert.Equal(Alertness.Relaxed, battle.Everyone[1].Alertness);
     }
 
+    /// <summary>Where the way he faces takes him through the wall the door is in, along the wall.</summary>
+    private static double Through(Soldier s)
+    {
+        var (dx, dz) = Bearing.Vector(s.Facing);
+        var (x, z) = s.Hex.Centre;
+        Assert.True((5 - x) * dx > 0, $"{s.Facing} is away from the door");
+        return z + dz * (5 - x) / dx;
+    }
+
+    [Theory]
+    [InlineData(4, 0)]
+    [InlineData(4, 1.6)]
+    [InlineData(4, -1.6)]
+    [InlineData(3.5, 1)]
+    public void Whoever_opens_or_shuts_a_door_first_turns_to_look_in_through_it_for_nothing(double x, double z)
+    {
+        foreach (var facing in new[] { 0.0, 90, 180, 270 })
+        foreach (var side in new[] { Side.Player, Side.Hostile })
+        {
+            var entry = side == Side.Player ? Rosters.Ours(new(x, z), facing, initiative: 40) : Rosters.Theirs(new(x, z), facing, initiative: 40);
+            var other = side == Side.Player ? Rosters.Theirs(new(30, 20), 90) : Rosters.Ours(new(30, 20), 90, initiative: 1);
+            var battle = new Battle(Behind(90).Site, new[] { entry, other }, 1);
+            for (var open = true; ; open = false)
+            {
+                var plan = battle.Commit(new DoorOrder("d"));
+                Assert.True(plan.Allowed, plan.Refusal);
+                Assert.Equal((open, 100 - battle.Active!.Ap), (battle.Field.IsOpen("d"), plan.Cost * (open ? 1 : 2)));
+                Assert.Equal(plan.TurnsTo!.Value, battle.Active.Facing, 6);
+                Assert.InRange(Through(battle.Active), -0.65, 0.65);
+                if (!open) break;
+
+                // The picture is told in the order it happens.
+                var told = battle.Log.Where(e => e is Turned or DoorMoved).ToList();
+                Assert.IsType<DoorMoved>(told[^1]);
+                if (told.Count > 1) Assert.True(told[0] is Turned t && t.At <= told[^1].At);
+                Assert.Equal(Bearing.Apart(facing, plan.TurnsTo.Value) > 1, told.Count > 1);
+                battle.Commit(new TurnOrder(facing));
+                battle.Active.Ap = 100 - plan.Cost;
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(4, 0)]
+    [InlineData(4, 1.6)]
+    public void He_sees_at_once_who_is_behind_the_door_he_opens(double x, double z)
+    {
+        // From beside it, slantwise, it is a man on the other side of the room.
+        var battle = new Battle(Behind(90).Site, new[] { Rosters.Ours(new(x, z), 270, initiative: 40), Rosters.Theirs(z == 0 ? new(12, 0) : new(9, -6.4), 90) }, 1);
+        battle.Commit(new DoorOrder("d"));
+        battle.AnswerSuggested();
+        Assert.True(battle.View(Side.Player).ContactOn(1) is { InView: true });
+    }
+
+    [Fact]
+    public void Opening_a_door_lets_go_of_the_arc_he_held()
+    {
+        var battle = Behind(90);
+        CombatTests.Until(battle, 0);
+        Assert.True(battle.Commit(new OverwatchOrder(180, 60)).Allowed);
+        CombatTests.Until(battle, 0);
+        Assert.NotNull(battle.Active!.Watches);
+        battle.Commit(new DoorOrder("d"));
+        Assert.Null(battle.Active!.Watches);
+        Assert.Null(battle.Plan(new EndTurnOrder()).Keeps);
+    }
+
+    [Fact]
+    public void Walking_through_a_door_he_keeps_to_his_way()
+    {
+        var battle = new Battle(Behind(90).Site, new[] { Rosters.Ours(new(3, 2), 90, initiative: 40), Rosters.Theirs(new(-30, 20), 270) }, 1);
+        var plan = battle.Commit(new MoveOrder(battle.Field.Nearest(new(8, 0))!.Value));
+        Assert.True(plan.Allowed, plan.Refusal);
+        Assert.True(battle.Field.IsOpen("d"));
+        Assert.Null(plan.TurnsTo);
+        Assert.Equal(plan.Move!.EndFacing, battle.Active!.Facing);
+        Assert.DoesNotContain(battle.Log, e => e is Turned);
+    }
+
+    [Theory]
+    [InlineData(PlaceKind.Objective, Side.Player)]
+    [InlineData(PlaceKind.Power, Side.Player)]
+    [InlineData(PlaceKind.Alarm, Side.Player)]
+    [InlineData(PlaceKind.Alarm, Side.Hostile)]
+    public void Whoever_puts_his_hand_to_something_turns_to_it(PlaceKind kind, Side side)
+    {
+        foreach (var facing in new[] { 0.0, 200 })
+        {
+            var site = Plans.Empty(40) with { Places = new[] { new Place("it", kind, new Point(0.8, 0.8)) } };
+            var battle = new Battle(site, new[]
+            {
+                side == Side.Player ? Rosters.Ours(new(0, 0), facing, initiative: 40) : Rosters.Theirs(new(0, 0), facing, initiative: 40),
+                side == Side.Player ? Rosters.Theirs(new(30, 20), 90) : Rosters.Ours(new(30, 20), 90, initiative: 1),
+            }, 1);
+            var plan = battle.Commit(new UseOrder("it"));
+            Assert.True(plan.Allowed, plan.Refusal);
+            Assert.Equal(135, battle.Everyone[0].Facing, 6);
+            Assert.Equal(135, plan.TurnsTo!.Value, 6);
+        }
+    }
+
     [Fact]
     public void A_guard_who_finds_a_door_open_that_was_shut_grows_suspicious_of_the_place()
     {
@@ -134,11 +235,17 @@ public class OpeningTests
     }
 
     [Fact]
-    public void A_man_facing_away_does_not_see_somebody_cross_far_behind_him()
+    public void A_man_facing_away_does_not_make_out_somebody_who_crosses_far_behind_him()
     {
-        var battle = new Battle(Plans.Empty(40), new[] { Rosters.Ours(new(0, -8)), Rosters.Theirs(new(20, 0), 90, alertness: Alertness.Combat) }, 1);
-        battle.Commit(new MoveOrder(battle.Field.Nearest(new(0, 8))!.Value));
-        Assert.Empty(battle.View(Side.Hostile).ContactsOf(1));
+        // Awake he may notice that something moves; a guard who suspects nothing does not even do that.
+        foreach (var awake in new[] { Alertness.Combat, Alertness.Wary })
+        {
+            var battle = new Battle(Plans.Empty(40), new[] { Rosters.Ours(new(0, -8)), Rosters.Theirs(new(20, 0), 90, alertness: awake) }, 1);
+            battle.Commit(new MoveOrder(battle.Field.Nearest(new(0, 8))!.Value));
+            var contacts = battle.View(Side.Hostile).ContactsOf(1);
+            if (awake == Alertness.Wary) Assert.Empty(contacts);
+            else Assert.True(Assert.Single(contacts) is { Identified: false, InView: false, Heading: null });
+        }
     }
 
     [Fact]

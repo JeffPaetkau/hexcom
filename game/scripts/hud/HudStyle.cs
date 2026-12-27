@@ -236,6 +236,15 @@ public static class HudStyle
         on.Outline(shape, colour, width);
     }
 
+    /// <summary>One of theirs: the enemy's diamond of every army's map, in the colour of how bad it is, with what he is about cut out of it.</summary>
+    public static void Hostile(this CanvasItem on, Vector2 at, float r, string sign, Color colour, bool lit = false)
+    {
+        on.Fill(Diamond(at, r + 1.8f), new Color(Dark, 0.7f * colour.A));
+        on.Fill(Diamond(at, r), colour);
+        if (lit) on.Outline(Diamond(at, r + 2.5f), Ink.Fade(colour.A), 1.4f);
+        on.Icon(sign, at, r * 1.18f, new Color(Dark, colour.A));
+    }
+
     /// <summary>Whether one of ours is seen, as a ring: empty in somebody's view, with a point when they suspect, full when they know.</summary>
     public static void Seen(this CanvasItem on, Vector2 at, float r, Notice notice)
     {

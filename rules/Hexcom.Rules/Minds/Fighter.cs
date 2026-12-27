@@ -102,13 +102,18 @@ internal sealed class Fighter
     {
         var best = (Worth: 0.0, Mode: "", Chance: 0.0);
         var ready = RoundsReady(me);
+
+        // Somebody behind him he has to turn to first; from another hex he would be facing the way he went there.
+        var way = from == me.Hex ? me.Facing : Bearing.Of(me.Hex, from) ?? me.Facing;
+        var apart = Bearing.Of(from, t.At) is { } toward ? Bearing.Apart(way, toward) : 0;
+        var about = RuleBook.Default.Noticing.Beyond(apart, me.Alertness) ? me.Stats.Costs.Turn(RuleBook.Default.Prices.TurnPerSixth * apart / 60) : 0;
         foreach (var mode in me.Weapon.Modes)
         {
             var cost = me.Stats.Costs.Shot(mode.Ap);
-            if (cost > ap || ready < mode.Rounds) continue;
+            if (cost + about > ap || ready < mode.Rounds) continue;
             var chance = Chance(me, from, stance, t, mode);
             if (chance <= 0) continue;
-            var shots = Math.Min(ap / cost, ready / mode.Rounds);
+            var shots = Math.Min((ap - about) / cost, ready / mode.Rounds);
             var damage = Hits(chance, shots, mode.Rounds) * me.Weapon.Damage;
             var down = Math.Min(1, damage / 28.0);
             var worth = Math.Min(damage, 32) + _model.DownBonus * 28 * down * down;
@@ -120,6 +125,16 @@ internal sealed class Fighter
         }
 
         return best;
+    }
+
+    /// <summary>
+    /// Whether a grenade does more good than the same points spent shooting at any of them from where he stands, by the measure of <see cref="Shooting"/>,
+    /// with one of his own caught in it counting double against it.
+    /// </summary>
+    public bool BetterThrown(SideView view, Soldier me, IReadOnlyList<Threat> threats, OrderPlan toss)
+    {
+        var good = toss.Blast!.Victims.Sum(v => view.Own.Any(o => o.Id == v.Soldier) ? -2 * v.ExpectedDamage : v.ExpectedDamage + _model.DownBonus * 28 * v.DownChance);
+        return threats.All(t => Shooting(me, me.Hex, me.Stance, t, toss.Cost, false).Worth < good);
     }
 
     /// <summary>

@@ -22,6 +22,9 @@ internal sealed class Section
     public Kit Inside { get; } = new();
     public List<GeometryInstance3D> Parts { get; } = new();
 
+    /// <summary>The leaves of its doors, which are never cut lower than <see cref="SiteView.CutLeaf"/>.</summary>
+    public List<GeometryInstance3D> Leaves { get; } = new();
+
     public float Cut = SiteBuildings.Whole, CutTo = SiteBuildings.Whole;
     public float Fade, FadeTo;
 }
@@ -35,9 +38,13 @@ internal sealed class DoorView
     public float Open, OpenTo, Speed = 2f;
     public List<GeometryInstance3D> Leaves { get; } = new();
 
+    /// <summary>The bar across it, if the squad takes it to be locked.</summary>
+    public GeometryInstance3D? Bar { get; init; }
+
     public void Settle()
     {
         var t = Open * Open * (3 - 2 * Open);
+        if (Open > 0 && Bar is not null) Bar.Visible = false;
         Left.Position = -Slide * t;
         Right.Position = Slide * t;
     }
@@ -71,7 +78,7 @@ internal sealed class SiteBuildings
 
     private static Style Of(string building) => building switch
     {
-        "main" => new(Clothing.Cast, new(Stuff.SlabWall, new Color(0.545f, 0.535f, 0.510f), 0.92f), Paints.Galvanised, new(Stuff.Paint, new Color(0.335f, 0.375f, 0.390f), 0.6f),
+        "main" => new(Clothing.Cast, new(Stuff.SlabWall, new Color(0.545f, 0.535f, 0.510f), 0.92f), Paints.Galvanised, new(Stuff.Paint, new Color(0.405f, 0.440f, 0.455f), 0.6f),
             new(Stuff.Blockwork, new Color(0.575f, 0.560f, 0.515f), 0.85f), new(Stuff.Peeling, new Color(0.390f, 0.415f, 0.375f), 0.6f)),
         "barracks" => new(Clothing.Sheet, new(Stuff.Paint, new Color(0.440f, 0.450f, 0.405f), 0.7f, 0.05f), Paints.Galvanised, new(Stuff.Paint, new Color(0.400f, 0.330f, 0.255f), 0.65f),
             new(Stuff.Cast, new Color(0.620f, 0.590f, 0.520f), 0.85f), new(Stuff.Peeling, new Color(0.455f, 0.445f, 0.375f), 0.6f)),
@@ -116,10 +123,11 @@ internal sealed class SiteBuildings
         }
     }
 
-    private void Keep(Section section, GeometryInstance3D part)
+    private void Keep(Section section, GeometryInstance3D part, bool leaf = false)
     {
         _into.AddChild(part);
-        section.Parts.Add(part);
+        (leaf ? section.Leaves : section.Parts).Add(part);
+        if (leaf) part.SetInstanceShaderParameter("leaf", 1f);
         if (part is not MeshInstance3D { CastShadow: GeometryInstance3D.ShadowCastingSetting.On } seen) return;
         // To look in, a roof is lifted and walls are cut down; the sun knows nothing of that. What throws the shadow is a twin that is never cut,
         // so by day a room is lit through its windows whether or not anybody is looking.
@@ -197,7 +205,8 @@ internal sealed class SiteBuildings
         foreach (var wall in walls)
         {
             Walls[wall.Id] = section;
-            section.Outside.Hung = section.Inside.Hung = wall.Foot > 0.3 ? (float)wall.Foot : null;
+            // Under a window the wall stands to the sill when the rest is cut lower: that is how high one has to climb, or may crouch behind.
+            section.Outside.Hung = section.Inside.Hung = wall.Id.EndsWith("-sill") ? Kit.Stays : wall.Foot > 0.3 ? (float)wall.Foot : null;
             float x0 = (V(wall.A) - origin).Dot(along), x1 = (V(wall.B) - origin).Dot(along);
             if (x0 > x1) (x0, x1) = (x1, x0);
             float foot = (float)wall.Foot, top = (float)wall.Top, half = (float)wall.Thickness / 2;
@@ -240,6 +249,7 @@ internal sealed class SiteBuildings
         {
             float x0 = (V(arch.A) - origin).Dot(along), x1 = (V(arch.B) - origin).Dot(along);
             Frame(section.Inside, section.Inside, Mathf.Min(x0, x1), Mathf.Max(x0, x1), (float)arch.Foot, (float)arch.Thickness / 2, false);
+            Standing(section.Inside, Mathf.Min(x0, x1), Mathf.Max(x0, x1), (float)arch.Foot, (float)arch.Thickness / 2, style.Room with { Stuff = Stuff.Paint }, false);
         }
         section.Outside.Pop();
         section.Inside.Pop();
@@ -382,11 +392,31 @@ internal sealed class SiteBuildings
         }
     }
 
+    /// <summary>
+    /// What is left of an opening when its wall is cut down to look in: two slim posts and a head at their full height, and on the floor, across the thickness
+    /// of the wall, a sill that feet have worn light. A door's is of steel, with the slot its leaves run in; a plain way through has a painted casing and bare
+    /// concrete. All of it is thinner than the wall and lies inside it while that is whole.
+    /// </summary>
+    private static void Standing(Kit kit, float x0, float x1, float high, float half, Finish f, bool door)
+    {
+        float middle = (x0 + x1) / 2, wide = x1 - x0, thick = door ? 0.085f : 0.11f;
+        var was = kit.Hung;
+        kit.Hung = Kit.Stays;
+        foreach (var x in new[] { x0 - 0.028f, x1 + 0.028f }) kit.Box(new Vector3(x, high / 2 + 0.02f, 0), new Vector3(0.062f, high + 0.04f, thick), f, 0.005f);
+        kit.Box(new Vector3(middle, high + 0.045f, 0), new Vector3(wide + 0.118f, door ? 0.085f : 0.062f, thick), f, 0.005f);
+        kit.Hung = was;
+        var deep = 2 * half + 0.05f;
+        kit.Box(new Vector3(middle, 0.036f, 0), new Vector3(wide - 0.02f, 0.024f, deep), door ? Paints.Galvanised with { Tint = new Color(0.62f, 0.615f, 0.60f), Metal = 0.25f } : Paints.Concrete.Darker(1.16f), 0.004f);
+        if (door) kit.Box(new Vector3(middle, 0.0475f, 0), new Vector3(wide - 0.02f, 0.002f, 0.035f), Paints.Black, 0);
+        kit.Decal(Marks.Runs, new Vector3(middle, 0.050f, 0), Vector3.Up, Vector3.Right, deep, wide * 0.9f, new Color(1, 1, 1, 0.35f), 0, 0.002f);
+    }
+
     private void Door(Section section, Style style, Door door, float x0, float x1, bool outer, Transform3D frame, float half)
     {
         Kit front = outer ? section.Outside : section.Inside, back = section.Inside;
         float high = (float)door.Height, middle = (x0 + x1) / 2, wide = x1 - x0;
         Frame(front, back, x0, x1, high, half, outer);
+        Standing(back, x0, x1, high, half, Paints.Galvanised with { Tint = new Color(0.60f, 0.60f, 0.59f) }, true);
         if (outer)
         {
             // A worn step, a thin steel hood on two brackets, a bulkhead lamp, a camera that may or may not work.
@@ -427,13 +457,36 @@ internal sealed class SiteBuildings
                 kit.Box(new Vector3(c - side * w * 0.40f, 1.08f, z + face * 0.025f), new Vector3(0.025f, 0.26f, 0.03f), Paints.Steel, 0.006f);
                 kit.Decal(Marks.Runs, new Vector3(c, high * 0.42f, z), n, Vector3.Down, w * 0.98f, high * 0.8f, new Color(1, 1, 1, 0.7f), 0, 0.010f);
             }
+            // The edge that meets the other leaf, bare where hands and the other edge have been at it: all that shows of a door slid home.
+            kit.Box(new Vector3(c - side * (w / 2 - 0.012f), high / 2, 0), new Vector3(0.022f, high - 0.02f, thick + 0.012f), Paints.Steel, 0.003f);
             kit.Pop();
             var node = kit.Node($"door_{door.Id}_{(side < 0 ? "a" : "b")}", _paints.WallOutside, _paints.Decals, SiteView.OutdoorLayer | SiteView.IndoorLayer)!;
-            Keep(section, node);
+            Keep(section, node, leaf: true);
             return node;
         }
 
-        var view = new DoorView { Left = Leaf(-1), Right = Leaf(1), Slide = frame.Basis.X * (wide / 2 - 0.02f), Open = door.Open ? 1 : 0, OpenTo = door.Open ? 1 : 0 };
+        // A drop bar in two brackets, on either face since nobody can tell from here which side it was put on, and a padlock through it.
+        GeometryInstance3D Bar()
+        {
+            var kit = new Kit();
+            kit.Push(frame);
+            var z = Mathf.Min(0.07f, half * 1.1f) / 2 + 0.030f;
+            var bar = Paints.Ochre.Darker(0.72f);
+            for (var face = -1; face <= 1; face += 2)
+            {
+                kit.Box(new Vector3(middle, 1.18f, face * z), new Vector3(wide - 0.10f, 0.085f, 0.035f), bar, 0.004f);
+                foreach (var x in new[] { -0.36f, 0.36f }) kit.Box(new Vector3(middle + x * wide, 1.18f, face * (z + 0.004f)), new Vector3(0.05f, 0.15f, 0.055f), Paints.DarkSteel, 0.004f);
+                kit.Box(new Vector3(middle, 1.10f, face * (z + 0.030f)), new Vector3(0.075f, 0.075f, 0.03f), Paints.Steel, 0.008f);
+            }
+            kit.Pop();
+            var node = kit.Node($"door_{door.Id}_bar", _paints.WallOutside, _paints.Decals, SiteView.OutdoorLayer | SiteView.IndoorLayer)!;
+            node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            node.Visible = door.Locked && !door.Open;
+            Keep(section, node, leaf: true);
+            return node;
+        }
+
+        var view = new DoorView { Left = Leaf(-1), Right = Leaf(1), Bar = Bar(), Slide = frame.Basis.X * (wide / 2 - 0.07f), Open = door.Open ? 1 : 0, OpenTo = door.Open ? 1 : 0 };
         view.Leaves.AddRange(new[] { (GeometryInstance3D)view.Left, (GeometryInstance3D)view.Right });
         view.Settle();
         Doors[door.Id] = view;
@@ -448,15 +501,19 @@ internal sealed class SiteBuildings
         {
             var kit = side > 0 ? section.Outside : section.Inside;
             const float reach = 0.10f;
+            kit.Hung = Kit.Stays;
             kit.Box(new Vector3(middle, foot + 0.025f, side * reach / 2), new Vector3(wide, 0.05f, reach), bar, 0.005f);
             kit.Box(new Vector3(middle, top - 0.025f, side * reach / 2), new Vector3(wide, 0.05f, reach), bar, 0.005f);
             foreach (var x in new[] { x0 + 0.025f, x1 - 0.025f }) kit.Box(new Vector3(x, (foot + top) / 2, side * reach / 2), new Vector3(0.05f, tall, reach), bar, 0.005f);
         }
+        section.Outside.Hung = Kit.Stays;
         // A cast sill that throws the rain clear, and the streaks where it does not.
         section.Outside.Box(new Vector3(middle, foot - 0.03f, 0.17f), new Vector3(wide + 0.12f, 0.06f, 0.18f), Paints.Concrete.Darker(1.03f), 0.008f);
         // Bars, about one a metre.
         var lights = Mathf.Max(1, Mathf.RoundToInt(wide / 1.0f));
         for (var i = 1; i < lights; i++) section.Outside.Box(new Vector3(x0 + wide * i / lights, (foot + top) / 2, 0), new Vector3(0.035f, tall, 0.06f), bar, 0.004f);
+
+        section.Outside.Hung = section.Inside.Hung = null;
 
         var warm = _site.Lamps.Where(l => l.Id.StartsWith("in-")).OrderBy(l => V(l.At).DistanceTo(frame * new Vector3(middle, 0, -1.5f))).First().Colour;
         var pane = new MeshInstance3D
@@ -485,7 +542,7 @@ internal sealed class SiteBuildings
         return mesh;
     }
 
-    /// <summary>What is left in a frame when the pane is gone: a few teeth round the edge.</summary>
+    /// <summary>What is left when the pane is gone: a few teeth round the edge of the frame, and the rest of it on the ground on either side.</summary>
     public static ArrayMesh Shards(Mesh pane, int seed)
     {
         var corners = (Vector3[])((ArrayMesh)pane).SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex];
@@ -503,11 +560,22 @@ internal sealed class SiteBuildings
                 v.AddRange(new[] { p, q, p.Lerp(q, (float)rng.NextDouble()) + inwards * (0.05f + 0.22f * (float)Math.Pow(rng.NextDouble(), 2)) });
             }
         }
+        var normals = Enumerable.Repeat(n, v.Count).ToList();
+        for (var i = 0; i < 110; i++)
+        {
+            var side = i % 3 == 0 ? -1 : 1;
+            var at = corners[3].Lerp(corners[2], 0.06f + 0.88f * (float)rng.NextDouble()) + n * side * (0.20f + 0.75f * (float)Math.Pow(rng.NextDouble(), 1.6));
+            at.Y = 0.058f + 0.003f * (i % 4);
+            float turn = (float)rng.NextDouble() * Mathf.Tau, size = 0.015f + 0.06f * (float)Math.Pow(rng.NextDouble(), 2.4);
+            for (var c = 0; c < 3; c++) v.Add(at + new Vector3(Mathf.Cos(turn + c * 2.1f), 0, Mathf.Sin(turn + c * 2.1f)) * size * (c == 0 ? 1.5f : 0.7f));
+            for (var c = 0; c < 3; c++) normals.Add(Vector3.Up);
+        }
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = v.ToArray();
-        arrays[(int)Mesh.ArrayType.Normal] = Enumerable.Repeat(n, v.Count).ToArray();
-        arrays[(int)Mesh.ArrayType.TexUV] = Enumerable.Repeat(Vector2.Zero, v.Count).ToArray();
+        arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
+        // Below nought: broken (site_glass).
+        arrays[(int)Mesh.ArrayType.TexUV] = Enumerable.Repeat(new Vector2(-1, -1), v.Count).ToArray();
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return mesh;
