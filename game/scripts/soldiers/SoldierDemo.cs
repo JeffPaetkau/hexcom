@@ -809,6 +809,7 @@ public partial class SoldierDemo : Node3D
             strip.SavePng($"{_args["dolly"]}-{nth++}-{frames[f].Away:0}m.png");
         }
 
+        foreach (var (crop, _, _, _) in frames) crop.Dispose();
         GD.Print($"dolly: {frames.Count} frames, {nth} changes, triangles {frames.Min(f => f.Triangles)} to {frames.Max(f => f.Triangles)}; the most any frame jumps {jumps.Max():0.00} at {frames[Array.IndexOf(jumps, jumps.Max())].Away:0.0} m");
     }
 
