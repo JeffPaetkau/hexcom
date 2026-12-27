@@ -111,6 +111,9 @@ alert, and bored guards do not.
 - Within 4 m, somebody alert knows of a man all round him, without turning. Somebody relaxed does not, and can be crept up on [ours, after
   Jeff found a man right beside him unseen].
 - A known man on a fixed post stays as a faint mark, and in the forecasts, until somebody has seen the place empty [ours].
+- A man killed where none of ours could see goes on being reckoned with: his mark, his place in the turn order and in the forecast of a grenade stay as they
+  would for one who lives, and fade as his would, until somebody finds him [ours, after a play-test]. A cry says neither who nor how badly, but if he is
+  known to be about, his mark moves to where it came from. So does a voice.
 - A burst, a body or a broken pane tells where *it* is, never where the one who caused it stands.
 
 **Knowing his mind** [Jeff]. As your certainty about an enemy grows, so does what you know of *his* awareness: first a shape,
@@ -142,6 +145,18 @@ land after he reaches cover.
 - **Ambush**: several soldiers hold for one signal and all fire before anyone answers.
 - Both carry on into the next turn at the same price if the soldier is given nothing else to do [ours].
 - **At hand**: a man already fighting who is surprised within 4 m has his whole bank at once. Both sides [ours].
+- **Waiting for Jeff's word** [trial, both off; the bot plays 160 raids on Normal with each]. (a) One shot out of turn for each man between his own turns, on
+  both sides (Jeff noticed: "The same enemy fired at both my units"). (b) A frag at 45 points rather than 30, smoke as it is.
+
+  | | Won | Rounds | Ours down | Frags, ours and theirs, a raid | A guard fires at two of ours in one round |
+  |---|---|---|---|---|---|
+  | As it is | 72 | 19.1 | 2.86 | 3.0 and 0.2 | 75 of 1797 guard-rounds with a shot |
+  | (a) | 72 | 19.1 | 2.79 | 3.0 and 0.2 | 58 of 1757 |
+  | (b) | 76 | 18.7 | 2.96 | 3.0 and 0.2 | 82 of 1692 |
+  | both | 81 | 18.9 | 2.83 | 3.0 and 0.2 | 61 of 1688 |
+
+  None of the wins differ by more than chance. With (a) most of what is left is one shot in his own turn and one out of it. The bot does not weigh what a
+  frag costs, so it throws as many at 45; a person would throw fewer.
 - Once per crossing, only units who can act are asked, and holding fire is always allowed for the deliberate ones.
 
 The game pauses for the player only when one of theirs has points and a real choice (a shot worth taking, getting out of sight
@@ -155,6 +170,9 @@ who would see him there, who could hit him there or on the way, his cover, the b
 what is known behind a door. **A forecast says only what the squad knows**: "might" for a man who may have turned or gone, never that
 somebody is on overwatch, never a hint about a room nobody has seen. A shot it promises can be fired. Every number on the screen comes
 from one sum.
+
+**When something cannot be done it says why** [ours]: too far by so many points and which way round, what a grenade would hit from the place he means to
+throw it from, and how much worse a second shot in the same turn is.
 
 ## Weapons [ours, "not stuck on a solution"]
 
@@ -208,8 +226,8 @@ alarm makes it harder and does not end it.
   | Trainees | In the station | Relief | With a frag and a smoke | The squad bot wins, of 160 |
   |---|---|---|---|---|
   | Easy | 7: nobody at the back door, one on patrol, one off duty | 1 | none | 116 |
-  | Normal | 8: one on patrol, one off duty | 2 | 1 | 77 |
-  | Hard | 10: two on patrol, two off duty | 3 | all, as ours | 32 |
+  | Normal | 8: one on patrol, one off duty | 2 | 1 | 72 |
+  | Hard | 10: two on patrol, two off duty | 3 | all, as ours | 25 |
 
   Jeff found the specialists on Normal about right; the bot won 73 of 160 there, 115 on Easy and 22 on Hard.
 - Ends: out with the core (won, better with everyone alive), everyone down (lost), out without it (abandoned). Then a summary.
