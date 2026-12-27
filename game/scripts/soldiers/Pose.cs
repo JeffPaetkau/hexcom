@@ -38,6 +38,9 @@ public struct Pose
     public Vector3 RightElbow, LeftElbow;
     /// <summary>0 a fist round a grip, 1 a flat hand.</summary>
     public float RightOpen, LeftOpen;
+    /// <summary>A left palm that is on something: where, from his own feet, and how much that counts. His body may be lower or further off than the pose has it.</summary>
+    public Vector3 LeftPlace;
+    public float LeftPlaced;
     /// <summary>1 with the butt in the shoulder, whatever he has on there.</summary>
     public float Butted;
 
@@ -71,6 +74,8 @@ public struct Pose
             Aiming = Mathf.Lerp(a.Aiming, b.Aiming, t),
             Slung = Mathf.Lerp(a.Slung, b.Slung, t),
             Butted = Mathf.Lerp(a.Butted, b.Butted, t),
+            LeftPlace = a.LeftPlaced <= 0 ? b.LeftPlace : b.LeftPlaced <= 0 ? a.LeftPlace : a.LeftPlace.Lerp(b.LeftPlace, t),
+            LeftPlaced = Mathf.Lerp(a.LeftPlaced, b.LeftPlaced, t),
             RightOn = Mathf.Lerp(a.RightOn, b.RightOn, t),
             LeftOn = Mathf.Lerp(a.LeftOn, b.LeftOn, t),
             RightHand = a.RightHand.Lerp(b.RightHand, t),

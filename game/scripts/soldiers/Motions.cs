@@ -278,6 +278,7 @@ internal sealed class VaultMotion : Motion
         wall.Y += Mathf.Clamp(0.25f + 0.6f * (_height - 0.9f), 0.25f, 0.6f) * (1 - on);
         q.Left(chest.Inverse() * (wall - shoulders), chest.Inverse() * new Vector3(-0.3f, 0.1f, -1), chest.Inverse() * Vector3.Down);
         q.LeftOpen = on;
+        (q.LeftPlace, q.LeftPlaced) = (wall, 1);
         q.LeftOn = 1 - Mathf.Clamp((on - 0.1f) / 0.9f, 0, 1);
         q.LeftElbow = q.LeftElbow.Lerp(chest.Inverse() * new Vector3(-0.8f, 0.4f, 0.3f), on);
         q.Loose = 1;
@@ -293,7 +294,7 @@ internal sealed class VaultMotion : Motion
         q.LooseR = Clear(q, q.LooseR, 1); q.LooseL = Clear(q, q.LooseL, -1);
         Pose free = Pose.Lerp(p, q, hands);
         p = Pose.Lerp(p, q, full);
-        (p.Gun, p.GunTurn, p.LeftOn, p.RightOn, p.LeftHand, p.LeftTurn, p.RightHand, p.RightTurn, p.Aiming, p.Slung, p.Butted) = (free.Gun, free.GunTurn, free.LeftOn, free.RightOn, free.LeftHand, free.LeftTurn, free.RightHand, free.RightTurn, free.Aiming, free.Slung, free.Butted);
+        (p.Gun, p.GunTurn, p.LeftOn, p.RightOn, p.LeftHand, p.LeftTurn, p.RightHand, p.RightTurn, p.Aiming, p.Slung, p.Butted, p.LeftPlace, p.LeftPlaced) = (free.Gun, free.GunTurn, free.LeftOn, free.RightOn, free.LeftHand, free.LeftTurn, free.RightHand, free.RightTurn, free.Aiming, free.Slung, free.Butted, free.LeftPlace, free.LeftPlaced);
     }
 
     /// <summary>Up from <paramref name="a"/> to one at <paramref name="b"/> and down again by <paramref name="c"/>.</summary>
