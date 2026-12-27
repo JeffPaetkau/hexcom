@@ -158,15 +158,9 @@ public partial class RaidScene : Node3D
         }
         while (_madeFor != Wanted);
         Stalls.Note("dressed");
-        // The soldiers have a frame to themselves.
-        _effects.Resting = true;
-        if (!_asked.Headless) await Breath();
-        if (Gone) return;
         Assemble();
         Stalls.Note("assembled");
         if (!_asked.Headless) await Breath();
-        if (Gone) return;
-        _effects.Resting = false;
         Practise();
         Compile();
         if (!_asked.Headless)
@@ -728,26 +722,8 @@ public partial class RaidScene : Node3D
     {
         if (_asked.Headless) { AddChild(site); return; }
         var parts = site.GetChildren().OfType<Node3D>().Where(n => n.Visible).ToList();
-        foreach (var part in parts)
-        {
-            part.Visible = false;
-            site.RemoveChild(part);
-        }
+        foreach (var part in parts) part.Visible = false;
         AddChild(site);
-        // Into the scene a few at a time as well: all together that is the longest standstill there is on the way in.
-        var since = Time.GetTicksMsec();
-        for (var i = 0; i < parts.Count; i++)
-        {
-            site.AddChild(parts[i]);
-            if (Time.GetTicksMsec() - since < 25) continue;
-            await Breath();
-            if (Gone)
-            {
-                foreach (var left in parts.Skip(i + 1)) left.Free();
-                return;
-            }
-            since = Time.GetTicksMsec();
-        }
         // A lens of its own meanwhile: without one nothing is drawn, and what is not drawn is not made ready.
         var lens = new Camera3D { Fov = 50, Far = 4000 };
         AddChild(lens);

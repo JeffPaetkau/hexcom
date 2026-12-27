@@ -102,14 +102,11 @@ public partial class Effects : Node3D
 
     private readonly Queue<Action> _first = new();
 
-    /// <summary>It makes nothing ready just now: something else that takes long is being done.</summary>
-    public bool Resting { get; set; }
-
 
     public override void _Process(double delta)
     {
         using var part = Stalls.Of("fx");
-        if (!Resting && _first.TryDequeue(out var first)) first();
+        if (_first.TryDequeue(out var first)) first();
         var real = (float)delta;
         _pause = Math.Max(0f, _pause - real);
         var step = real * Speed * (_pause > 0f ? 0.25f : 1f);
