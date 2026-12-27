@@ -20,7 +20,7 @@ Time must be felt to pass when others act unseen.
 Easy and Hard with trainees: 116 and 32 of 160. The bot compares versions; it does not say how hard the game is for a person.
 
 **Known and left**
-- The climb over a high wall kicks a leg out sideways; the throw and the sideways fall are calculated, not recorded.
+- The climb, the throw and the sideways fall are worked out by hand, not recorded (no clip shows them).
 - Loading: the briefing answers after about 3 s and the raid can begin after about 11 on a busy PC (14 the first time after a new build: how the clothes hang is
   then kept in `user://worn`). The longest standstill meanwhile is about half a second.
 - At 4K a few frames of 33 ms and more with the game idle: between the card and the screen, cause not found.
