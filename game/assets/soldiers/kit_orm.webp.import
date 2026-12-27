@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dygblsgw10dgf"
-path.s3tc="res://.godot/imported/enemy_normal.webp-1e151066e9cc2562eb7b3374d00a5e99.s3tc.ctex"
+uid="uid://3fq00onr1daq"
+path.bptc="res://.godot/imported/kit_orm.webp-722cc914d05751b86d80df118e7664ff.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,18 +11,18 @@ metadata={
 
 [deps]
 
-source_file="res://assets/soldiers/enemy_normal.webp"
-dest_files=["res://.godot/imported/enemy_normal.webp-1e151066e9cc2562eb7b3374d00a5e99.s3tc.ctex"]
+source_file="res://assets/soldiers/kit_orm.webp"
+dest_files=["res://.godot/imported/kit_orm.webp-722cc914d05751b86d80df118e7664ff.bptc.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=1
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

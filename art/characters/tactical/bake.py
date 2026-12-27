@@ -1,10 +1,10 @@
-"""Textures and the men themselves. Every texel looks up the point of Morgan's clothes it came from, or asks the gear's own field and paint.
+"""Colour, relief and roughness of what is sewn or built. Every texel looks up the point of the cloth it came from, or asks the gear's own field and paint.
 
-  $SGT_PYIMG -I bake.py [squad enemy off weapons] [--size 4096] [--meshes]   (--meshes: only the meshes)
-    -> game/assets/soldiers/<army>_{base,normal,orm}.webp
-         base alpha: how far the colour comes from the army's print: 0 it is its own, .5 it shades plain webbing, 1 it shades the camouflage (grey .5 = as printed)
+  $SGT_PYIMG -I bake.py [kit weapons] [--size 4096]   (wear.py calls it for the garments)
+    -> game/assets/soldiers/<sheet>_{base,normal,orm}.webp
+         base alpha: what gives it its colour: 0 its own, .12 his skin, .5 plain webbing, 1 the army's print (grey .5 = as printed)
          orm: how open to the sky, roughness, metal; alpha: how readily dust settles there
-       <cache>/man_<outfit>.bin, gun_<weapon>.bin   for make_soldiers.gd;   <army>.json: metres of cloth to the width of the sheet
+       <cache>/gun_<weapon>.bin   for make_soldiers.gd
 """
 import json
 import os
@@ -21,18 +21,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gear as G  # noqa: E402
 import rig as R  # noqa: E402
 import weapons as WP  # noqa: E402
-from sdf import body, fbm, grad, headf, noise  # noqa: E402
+from sdf import body, fbm, grad, headf, jacketf, noise, teef  # noqa: E402
 from shell import load, samples  # noqa: E402
 
 Image.MAX_IMAGE_PIXELS = None
 T0 = time.time(); say = lambda *a: print("[bake]", f"{time.time() - T0:5.0f}", *a, flush=True)  # noqa: E731
 SIZE = int(sys.argv[sys.argv.index("--size") + 1]) if "--size" in sys.argv else 4096
 # What each of Morgan's things becomes. dyed: (print or webbing, how light it is against that, how much of its own contrast it keeps); or a colour of its own.
-DYE = {
-    "squad": {"trousers": (1, 1.0, .75), "shirt": (1, 1.0, .75), "carrier": (.5, 1.0, .9), "belt": (.5, .92, .9), "armour": (.5, .80, .8), "boots": ((.29, .245, .19), .9), "gloves": ((.27, .245, .20), .8), "neck": ((.30, .24, .20), 1)},
-    "enemy": {"trousers": (1, 1.0, .75), "shirt": (1, 1.0, .75), "loft": (1, 1.0, 0), "boots": ((.135, .120, .105), .9), "gloves": ((.17, .165, .125), .8), "neck": ((.30, .24, .20), 1)},
-    "off": {"trousers": (1, 1.05, .75), "tee": (.5, 1.10, .85), "loft_tee": (.5, 1.10, 0), "arms": ((.62, .50, .42), 1), "boots": ((.135, .120, .105), .9), "gloves": ((.17, .165, .125), .8), "neck": ((.62, .50, .42), 1)},
-}
+DYE = {"jacket": {"sewn_jacket": (1, 1.0, 0)}, "shirt": {"sewn_shirt": (1, 1.0, 0)}, "tee": {"sewn_tee": (.5, 1.10, 0), "arms": ((.62, .50, .42), 1)}}
+EXT = ".webp"
 SKIN = .12                                                                  # base alpha for what is his own skin: the game makes it as dark as he is
 
 
@@ -44,7 +41,7 @@ def look(tex, uv):
 
 
 def surface(faction):
-    path = f"{R.CACHE}/surface_{faction}.npz"; mark = repr(DYE[faction]) + "8"
+    path = f"{R.CACHE}/surface_{faction}.npz"; mark = repr(DYE[faction]) + "11"
     if os.path.exists(path):
         s = np.load(path)
         if str(s["mark"]) == mark: return [s[k] for k in "pndco"]
@@ -58,34 +55,49 @@ def pictured(h, t, uv, nm):
     tan /= np.maximum(np.linalg.norm(tan, axis=1, keepdims=True), 1e-9); bit /= np.maximum(np.linalg.norm(bit, axis=1, keepdims=True), 1e-9); return tan[t] * nm[:, :1] + bit[t] * nm[:, 1:2]
 
 
-def tailoring(p, n):
-    """What is sewn on a field jacket's front: the flap over its buttons, two breast pockets with flaps, a drawcord at the waist. As a bend of the surface."""
-    s = lambda x: np.clip(.5 + x / .0036, 0, 1)  # noqa: E731
+def tailoring(p, n, kind):
+    """What is sewn on: seams, hems and cuffs, and on a field jacket the flap over its buttons, breast and sleeve pockets, elbow patches and a drawcord. How far it stands out, and
+    how that bends the surface. Everything is found where it was on the cut, before the cloth fell."""
+    from cut import arm
+    s = lambda x, w=.0030: np.clip(.5 + x / w, 0, 1)  # noqa: E731
+    line = lambda x, w: s(w - np.abs(x))  # noqa: E731
+    out = np.abs(p) * [1, 0, 0] + p * [0, 1, 1]; e1 = R.REST[R.B["UpperArmR"]]; e2 = R.REST[R.B["LowerArmR"]]; ax = (e2 - e1) / np.linalg.norm(e2 - e1); outer = np.cross(ax, [0, 0, -1.]); outer *= np.sign(outer[1]) / np.linalg.norm(outer); fore = R.REST[R.B["HandR"]] - e2; fore /= np.linalg.norm(fore); elbow = np.array([0, 0, 1.]) - .5 * ax; elbow /= np.linalg.norm(elbow)
+
     def high(q):
-        x, y = q[:, 0], q[:, 1]; a = np.abs(x); front = (n[:, 2] < -.15); pocket = s(.064 - np.abs(a - .098 + .02 * (y - 1.36))) * s(1.462 - y) * s(y - 1.315); flap = s(.066 - np.abs(a - .098 + .02 * (y - 1.36))) * s(1.466 - y) * s(y - 1.418 - .012 * np.abs(a - .098) / .066)
-        return front * (.0022 * s(.021 - np.abs(x - .004)) + .0016 * pocket + .0018 * flap) + .0013 * s(.0045 - np.abs(y - 1.125))
-    e = .0012; g = np.stack([(high(p + d) - high(p - d)) / (2 * e) for d in np.eye(3) * e], 1); g = g - (g * n).sum(1, keepdims=True) * n; return -np.clip(g, -1, 1) * 2.6
+        x, y = q[:, 0], q[:, 1]; a = np.abs(x); u, rad = arm(q); sleeve = (u > .12) & (rad < .13); o = np.abs(q) * [1, 0, 0] + q * [0, 1, 1]; h = np.zeros(len(q)); trunk = ~sleeve
+        h += -.0016 * line(u - .06, .0022) * (rad < .14) * (y > 1.36) - .0013 * line((q[:, 2] + .012) * 1. + .02 * (y - 1.3), .0018) * trunk * (a > .10) * (y < 1.42) * (kind != "shirt")      # armhole and side seams
+        h += -.0012 * line((o - e1) @ np.cross(ax, outer) + .012, .0016) * sleeve * ((o - e1) @ outer < 0) * (u < 1) * (kind != "tee")
+        if kind == "tee": return h + .0012 * s(u - .575) * sleeve - .0010 * line(u - .575, .004) * sleeve + .0014 * s(.972 - y) * trunk
+        h += .0016 * s(u - 1.80, .01) * sleeve - .0012 * line(u - 1.80, .006) * sleeve
+        if kind == "jacket":
+            front = (n[:, 2] < -.10) * trunk; pocket = s(.066 - np.abs(a - .096 + .02 * (y - 1.36))) * s(1.462 - y) * s(y - 1.312); flap = s(.069 - np.abs(a - .096 + .02 * (y - 1.36))) * s(1.468 - y) * s(y - 1.415 - .014 * np.abs(a - .096) / .066)
+            low = s(.080 - np.abs(a - .120)) * s(1.000 - y) * s(y - .885); lflap = s(.083 - np.abs(a - .120)) * s(1.004 - y) * s(y - .958)
+            h += front * (.0026 * s(.024 - np.abs(x - .004)) + .0022 * pocket + .0024 * flap + .0022 * low + .0024 * lflap - .0010 * line(np.abs(x - .004) - .019, .0010))
+            z = (o - e1) @ np.cross(ax, outer); along = (o - e1) @ ax; top = ((o - e1) @ outer) > .012; h += top * sleeve * (.0020 * s(.055 - np.abs(z)) * s(along - .085) * s(.225 - along) + .0022 * s(.058 - np.abs(z)) * s(along - .080) * s(.122 - along))
+            d = q - 0; back = ((o - e2) @ elbow) > .010; h += .0014 * sleeve * back * s(1 - np.hypot(((o - e2) @ fore) / .105, ((o - e2) @ np.cross(fore, elbow)) / .055), .05)
+            h += .0014 * line(y - 1.118, .0045) * trunk + .0012 * s(.885 - y) * trunk + .0012 * s(1.600 + .5 * np.minimum(q[:, 2] + .03, 0) - y, .006) * 0
+        return h
+    e = .0010; g = np.stack([(high(p + d) - high(p - d)) / (2 * e) for d in np.eye(3) * e], 1); return high(p), g
+
+
+def crumple(p):
+    """Small creases a cloth of eight-millimetre squares is too coarse for."""
+    q = p + .012 * np.stack([noise(p + j, .05) for j in (.1, .3, .5)], 1); return .0013 * (1 - 1.6 * np.abs(noise(q * [1, 1.35, 1], .030))) + .0006 * (1 - 1.6 * np.abs(noise(q + .7, .015)))
 
 
 def spread(faction):
-    """Points a millimetre apart over all of Morgan's that this army wears: place, normal, what the relief adds to it, colour and dye, roughness and metal."""
+    """Points a millimetre apart over a garment: place, normal, what the relief adds to it, colour and dye, roughness and metal."""
     out = []
     for part, (dye, *more) in DYE[faction].items():
         h = load(part); p, n, uv, w, t = samples(h, .00095)
-        if part.startswith("loft"):                                              # plain cloth: its folds are the shell's
-            g = fbm(p, .03)[:, None]; sewn = tailoring(p, n) if part == "loft" else 0; g = g - 3 * np.clip(np.linalg.norm(sewn, axis=1, keepdims=True) - .2, 0, 1) if part == "loft" else g; out.append((p, n, (np.stack([noise(p + j, .0016) for j in (.1, .2, .3)], 1) * .05 + sewn).astype(np.float32), np.concatenate([np.repeat(.5 * more[0] * (1 + .05 * g), 3, 1), np.full((len(p), 1), dye)], 1).astype(np.float32), np.tile(np.array([1, .92, 0], np.float32), (len(p), 1)))); say(faction, part, len(p)); continue
-        if part == "arms":
-            c = look(h["base"], uv); c = np.array(dye, np.float32) * (c / np.median(c, 0)) ** 1.2; g = fbm(p, .012)[:, None]; c = np.concatenate([np.clip(c * (1 + .03 * g), 0, 1), np.full((len(p), 1), SKIN)], 1); o, nw = np.tile(np.array([1, .55, 0], np.float32), (len(p), 1)), n
-        elif part == "neck": c, o, nw = np.tile(np.array([*dye, SKIN], np.float32), (len(p), 1)), np.tile(np.array([1, .6, 0], np.float32), (len(p), 1)), n
-        else:
-            stem = f"{R.MORGAN}/morgan_{dict(tee='shirt').get(part, part)}_"; nm = look(texture(stem + "normal.png"), uv) * 2 - 1; nw = pictured(h, t, uv, nm) + n * nm[:, 2:]; nw /= np.maximum(np.linalg.norm(nw, axis=1, keepdims=True), 1e-9)
-            c = look(texture(stem + "base.png"), uv); o = look(texture(stem + "orm.png"), uv); l = c.mean(1, keepdims=True); m = np.median(l)
-            if isinstance(dye, tuple): own = c / np.maximum(l, .02); own = own / np.median(own, 0); c = np.concatenate([np.array(dye, np.float32) * np.clip(l / m, .15, 2.2) ** (.75 * more[0]) * own ** .45, 0 * l], 1)
-            else:
-                # shading only: its folds, seams and wear in grey. The pale mud on it goes to the dust instead, which the game can lay on thick or thin.
-                shade, keep = more; k = np.clip(l / m, .52, 3) ** (.75 * keep); k = np.where(k > 1, 1 + (k - 1) * .45, k); lev = np.full_like(l, dye); c = np.concatenate([.5 * shade * np.repeat(k, 3, 1), lev], 1)
-                if part == "shirt": c[(p[:, 1] > 1.545) & (np.hypot(p[:, 0], p[:, 2] + .02) < .125), 3] = .5                       # the cloth round his neck
-        out.append((p, n, (nw - n).astype(np.float32), np.clip(c, 0, 1).astype(np.float32), o.astype(np.float32))); say(faction, part, len(p))
+        if part.startswith("sewn_"):
+            *_, at, dip = samples(h, .00095, more=("at", "dip")); high, g = tailoring(at, n, part[5:]); e = .0012; c = np.stack([(crumple(p + d) - crumple(p - d)) / (2 * e) for d in np.eye(3) * e], 1); b = g + c * (1.35 + .9 * np.clip(np.abs(dip) / .006, 0, 1))[:, None]; b = b - (b * n).sum(1, keepdims=True) * n
+            b = -b / np.maximum(1, np.linalg.norm(b, axis=1, keepdims=True) / .9) + .045 * np.stack([noise(p + j, .0014) for j in (.1, .2, .3)], 1); k = np.clip(dip / .007, -1, 1.3); edge_ = np.clip(np.linalg.norm(g, axis=1), 0, 1)
+            grey = .5 * more[0] * (1 + .035 * fbm(p, .05)) * (1 - .30 * np.maximum(k, 0) + .13 * np.maximum(-k, 0)) * (1 - .22 * edge_) * (1 + 30 * np.clip(high, -.002, .002))
+            ax = np.abs(p) * [1, 0, 0] + p * [0, 1, 1]; wet = np.exp(-(((ax - [.185, 1.395, .005]) / [.06, .085, .075]) ** 2).sum(1)) + np.exp(-(p[:, 0] / .055) ** 2 - ((p[:, 1] - 1.36) / .13) ** 2) * (n[:, 2] > 0) + .7 * np.clip((p[:, 1] - 1.50) / .06, 0, 1) * (ax[:, 0] < .11); wet = np.clip(1.5 * wet + .5 * fbm(p, .035) - .35, 0, 1) * dict(tee=.30, jacket=.16, shirt=.18)[part[5:]]; grey = grey * (1 - wet)       # sweat
+            out.append((p, n, b.astype(np.float32), np.concatenate([np.repeat(grey[:, None], 3, 1), np.full((len(p), 1), dye)], 1).astype(np.float32), np.stack([np.clip(1 - .38 * np.maximum(k, 0) - .25 * edge_, .3, 1), np.full(len(p), .90), 0 * k], 1).astype(np.float32))); say(faction, part, len(p)); continue
+        c = look(h["base"], uv); c = np.array(dye, np.float32) * (c / np.median(c, 0)) ** 1.2; g = fbm(p, .012)[:, None]; c = np.concatenate([np.clip(c * (1 + .03 * g), 0, 1), np.full((len(p), 1), SKIN)], 1)      # his bare arms
+        out.append((p, n, np.zeros_like(n), c.astype(np.float32), np.tile(np.array([1, .55, 0], np.float32), (len(p), 1)))); say(faction, part, len(p))
     return [np.concatenate([o[i] for o in out]) for i in range(5)]
 
 
@@ -141,14 +153,15 @@ def cloth(faction, p, n, i, C, W, O):
     # once from the light mesh, and again from the place that found, or a fold is smeared along the ray
     at = nearest(tree, NN, [P], p[i] + un * .003, un)[0]; q = p[i] + un * np.clip(((at - p[i]) * un).sum(1), -.026, .012)[:, None]
     C[i], d, fine, o = nearest(tree, NN, [CC, DD, NN, OO], q, un)
-    if faction == "squad": W[i] = fine + d
-    else:                                                                       # the jacket's folds are the shell's; the shirt under it keeps only its weave and seams
-        s = np.load(f"{R.CACHE}/shell_{faction}.npz"); near = cKDTree(s["v"]); trunk = s["w"][:, [R.B[x] for x in ("Spine", "Chest", "ClavicleL", "ClavicleR", "Neck", "Head", "UpperArmL", "UpperArmR")]].sum(1); base, dip, t = nearest(near, s["n"], [s["n"], s["dip"][:, None], trunk[:, None]], p[i], un, 6, .002)
-        t = np.clip(t, 0, 1); W[i] = (base / np.maximum(np.linalg.norm(base, axis=1, keepdims=True), 1e-9) + d * .28) * t + (fine + d) * (1 - t); k = np.clip(dip / .0045, -1, 1.2); cloth_ = C[i, 3:4] > .3; C[i, :3] *= np.where(cloth_, 1 - .30 * np.maximum(k, 0) + .10 * np.maximum(-k, 0), 1); o[:, :1] *= 1 - .35 * np.clip(k, 0, 1)
-    O[i, :3] = o; O[i, 0] = np.clip((.35 + .65 * O[i, 0] if faction == "squad" else 1) * (.55 + .45 * shade(body, p[i], un)), .3, 1); O[i, 3] = dust(p[i], un); O[i, 1] = np.where(C[i, 3] > .2, np.maximum(O[i, 1], .86), O[i, 1]); say("body done")
+    W[i] = fine + d
+    O[i, :3] = o; O[i, 0] = np.clip(O[i, 0] * (.6 + .4 * shade(dict(jacket=jacketf, tee=teef).get(faction, body), p[i], un)), .3, 1); O[i, 3] = dust(p[i], un); O[i, 1] = np.where(C[i, 3] > .2, np.maximum(O[i, 1], .86), O[i, 1]); say("body done")
 
 
-HAIR = dict(a=.45, b=.35, c=.80, d=.60, e=.85, f=.35)
+# cropped hair, stubble, dirt and sweat of each head, and whose hair is black
+HAIR = dict(a=.45, b=.40, c=.80, d=.60, e=.85, f=.40, g=.75, h=.65, i=.45, j=.85, k=.40)
+BEARD = dict(a=.25, b=.30, c=.45, d=.55, e=.30, f=.20, g=.55, h=.75, i=.35, j=.15, k=.60)
+GRIME = dict(a=.5, b=.3, c=.8, d=.4, e=.7, f=.5, g=.9, h=.6, i=.7, j=.6, k=.15)
+BLACK = "bfi"
 
 
 def face(name, p, n, i, C, W, O):
@@ -157,14 +170,19 @@ def face(name, p, n, i, C, W, O):
     if h["relief"].size: nm = look(h["relief"], uv) * 2 - 1; nw = N + pictured(h, t, uv, nm) * .8
     else:                                                                       # pores and creases from the picture itself: what is darker than round about lies deeper
         l = h["base"].astype(np.float32).mean(2) / 255; l = ndimage.gaussian_filter(l, .8) - ndimage.gaussian_filter(l, 7); gy, gx = np.gradient(l); nm = np.stack([-gx, gy, 0 * gx], 2) * 9; s = len(l); x, y = np.clip(uv[:, 0] * s, 0, s - 1).astype(int), np.clip((1 - uv[:, 1]) * s, 0, s - 1).astype(int); nw = N + pictured(h, t, uv, nm[y, x])
-    un = n[i] / np.linalg.norm(n[i], axis=1, keepdims=True); q = p[i]; tree = cKDTree(P); col, nor, on = nearest(tree, N, [c, nw, P], q, un, 6, .0005); b = h["brow"]; d, k = cKDTree(b[:, :3]).query(q, k=6, workers=6, distance_upper_bound=.004); a = (np.where(d < .0035, np.append(b[:, 3], 0)[k], 0) * np.exp(-d / .0012)).sum(1) / np.maximum(np.exp(-d / .0012).sum(1), 1e-9); hair = np.array([.10, .075, .055], np.float32) * (.6 if name in "bf" else 1)
+    un = n[i] / np.linalg.norm(n[i], axis=1, keepdims=True); q = p[i]; tree = cKDTree(P); col, nor, on = nearest(tree, N, [c, nw, P], q, un, 6, .0005); b = h["brow"]; d, k = cKDTree(b[:, :3]).query(q, k=6, workers=6, distance_upper_bound=.004); a = (np.where(d < .0035, np.append(b[:, 3], 0)[k], 0) * np.exp(-d / .0012)).sum(1) / np.maximum(np.exp(-d / .0012).sum(1), 1e-9); hair = np.array([.10, .075, .055], np.float32) * (.6 if name in BLACK else 1)
     # cropped hair, where the picture has next to none
-    u = q - [0, 1.803, -.052]; x, y, z = u.T; line = np.where(z < -.03, .050 - .09 * (np.abs(x) / .08) ** 2, np.where(z < .035, .048 - (z + .03) * 1.55, -.050 - (z - .035) * .5)); m = np.clip((y - line + .004 * noise(q, .008)) / .012, 0, 1) * HAIR[name]; m = m * np.clip(.86 + .22 * noise(q * [1, .5, 1], .0022), 0, 1); col = col * (1 - m[:, None]) + np.array([.115, .095, .080], np.float32) * (.65 if name in "bf" else 1) * m[:, None]; nor = nor + .22 * m[:, None] * np.stack([noise(q + j, .0018) for j in (.1, .2, .3)], 1)
+    u = q - [0, 1.803, -.052]; x, y, z = u.T; m = np.clip((np.minimum(z - np.interp(y + .3 * np.minimum(np.abs(x) - .05, 0), [-.045, -.005, .020, .036, .056], [.004, .000, -.022, -.037, -.20]), y - np.interp(z, [-.01, .012, .03], [-.032, -.012, -.050])) + .004 * noise(q, .008)) / .011, 0, 1) * HAIR[name]; m = m * np.clip(.90 + .25 * noise(q * [1, .6, 1], .0012), 0, 1); col = col * (1 - m[:, None]) + np.array([.115, .095, .080], np.float32) * (.65 if name in BLACK else 1) * m[:, None]; nor = nor + .22 * m[:, None] * np.stack([noise(q + j, .0018) for j in (.1, .2, .3)], 1)
     a = np.clip(a * 1.25, 0, .92)[:, None]; col = col * (1 - a) + hair * a; m = col.mean(1, keepdims=True); g = fbm(q, .035)[:, None]; col = (m + (col - m) * .74) * (.90 + .05 * g) * (1 - .10 * np.clip(g, 0, 1) * [.6, .9, 1.1]); flush = np.exp(-((np.abs(x) - .038) / .018) ** 2 - ((q[:, 1] - 1.722) / .020) ** 2) * (z < 0) + 1.2 * np.exp(-(x / .013) ** 2 - ((q[:, 1] - 1.728) / .014) ** 2) * (z < -.06) + .9 * np.exp(-((np.abs(x) - .078) / .010) ** 2 - ((q[:, 1] - 1.750) / .030) ** 2)
     col = col * (1 + (np.clip(flush, 0, 1.2) * (.7 + .2 * noise(q, .012)))[:, None] * [.05, -.045, -.04]) * (1 + .014 * noise(q, .0045) + .014 * noise(q, .0017))[:, None]; nor = nor + .020 * np.stack([noise(q + j, .0015) for j in (.1, .2, .3)], 1); ro = np.full(len(i), .60, np.float32) + .03 * noise(q, .006) - .10 * np.exp(-((q[:, 1] - 1.735) / .03) ** 2) * (np.abs(q[:, 0]) < .02); ro = np.where(col.mean(1) < .2, .75, ro); r = float(h["ball"].mean())
+    # stubble: a shadow under the skin with dots in it; dirt where he wiped his face; sweat on brow, nose and lip
+    y = q[:, 1]; jaw = np.clip((1.722 - .10 * np.clip((np.abs(x) - .03) / .04, 0, 1) * np.clip((-z - .03) / .04, 0, 1) - y + .02 * np.clip((np.abs(x) - .05) / .02, 0, 1)) / .012, 0, 1) * np.clip((y - 1.625) / .022, 0, 1) * np.clip((.012 - z) / .02, 0, 1); lip = np.exp(-(x / .024) ** 4 - ((y - 1.6955) / .0085) ** 2) * (z < -.05); beard = jaw * (1 - lip) * BEARD[name] * (.85 + .3 * fbm(q, .012)); dot = np.clip(noise(q, .0011) * 1.6 + .2, 0, 1)
+    ink = np.array([.075, .066, .062], np.float32) * (.6 if name in BLACK else 1); a = np.clip(beard * (.34 + .48 * dot), 0, .85)[:, None]; col = col * (1 - a) + ink * a; nor = nor + .13 * beard[:, None] * np.stack([noise(q + j, .0011) for j in (.4, .5, .6)], 1); ro = ro + .10 * beard
+    smear = np.clip(fbm(q * [1, .55, 1], .022) * 1.5 + .6 * np.exp(-((np.abs(x) - .045) / .02) ** 2) - .35, 0, 1) * GRIME[name]; a = (.42 * smear * (z < .03))[:, None]; col = col * (1 - a) + np.array([.20, .160, .118], np.float32) * (.5 if name in BLACK else 1) * a; pore = np.clip(noise(q, .010) + .35, 0, 1); wet = np.clip(np.exp(-((y - 1.812) / .022) ** 2) * (np.abs(x) < .05) + np.exp(-(x / .009) ** 2 - ((y - 1.745) / .025) ** 2) + .8 * np.exp(-((np.abs(x) - .030) / .014) ** 2 - ((y - 1.742) / .008) ** 2) + .5 * lip, 0, 1) * (z < 0) * pore; ro = ro - .20 * wet + .16 * smear
     for e in h["eyes"]:
+        deep = np.exp(-(((q - e) / [.017, .011, .02]) ** 2).sum(1)); col = col * (1 - .22 * deep)[:, None]
         u = q - e; far = np.linalg.norm(u, axis=1); lid = np.exp(-np.abs(far - r) / .0011) * (np.abs(u[:, 1]) < .012) * (np.abs(u[:, 0]) < .017); col = col * (1 - .62 * lid * np.where(u[:, 1] > 0, 1, .6))[:, None]; m = (far < r * 1.006) & (np.linalg.norm(on - q, axis=1) > .0004) | (far < r * .999)
-        s = np.hypot(u[:, 0], u[:, 1] + .0006) / r; white = np.array([.60, .555, .52]) * (1 - .35 * np.clip(np.abs(u[:, 0]) / r - .3, 0, 1))[:, None] * np.where(u[:, 1] > .002, .72, 1)[:, None]; ir = h["iris"] * (.75 + .5 * np.clip(noise(u / np.maximum(s, .1)[:, None] ** .5, .0016), -1, 1)[:, None] * .5) * np.where(s > .43, .45, 1)[:, None]
+        s = np.hypot(u[:, 0], u[:, 1] + .0006) / r; white = np.array([.43, .385, .355]) * (1 - .45 * np.clip(np.abs(u[:, 0]) / r - .3, 0, 1))[:, None] * np.where(u[:, 1] > .001, .55, 1)[:, None]; ir = h["iris"] * (.75 + .5 * np.clip(noise(u / np.maximum(s, .1)[:, None] ** .5, .0016), -1, 1)[:, None] * .5) * np.where(s > .43, .45, 1)[:, None]
         eye = np.where((s < .48)[:, None], ir, white); eye = np.where((s < .17)[:, None], .012, eye); col = np.where(m[:, None], eye, col); ro = np.where(m, .10, ro); nor = np.where(m[:, None], u / np.maximum(far, 1e-6)[:, None], nor)
     C[i, :3] = col; C[i, 3] = 0; W[i] = nor; O[i] = np.stack([.25 + .75 * shade(headf, q, un), ro, 0 * ro, .10 + 0 * ro], 1)
 
@@ -198,9 +216,9 @@ def bake(faction, low, pieces, fr):
     def sheet(vals, empty):
         im = np.zeros((SIZE, SIZE, vals.shape[1]), np.float32) + empty; im[at[:, 0], at[:, 1]] = vals; idx = ndimage.distance_transform_edt(owner < 0, return_distances=False, return_indices=True); return np.clip(im[idx[0], idx[1]] * 255 + .5, 0, 255).astype(np.uint8)
     os.makedirs(R.GAME, exist_ok=True)
-    for kind, vals in (("base", C), ("orm", O), ("normal", tn * .5 + .5)): Image.fromarray(sheet(vals.astype(np.float32), 0)).save(f"{R.GAME}/{faction}_{kind}.webp", quality=92 if kind != "normal" else 94, alpha_quality=90, exact=True, method=4)
+    for kind, vals in (("base", C), ("orm", O), ("normal", tn * .5 + .5)): Image.fromarray(sheet(vals.astype(np.float32), 0)).save(f"{R.GAME}/{faction}_{kind}{EXT}", **{} if EXT == ".png" else dict(quality=92 if kind != "normal" else 94, alpha_quality=90, exact=True, method=4))
     # how much cloth the whole width of the sheet would hold, for the print's size
-    u = low["uv"][low["piece"] == (0 if faction != "weapons" else 1)]; v = low["v"][low["tri"][low["piece"] == (0 if faction != "weapons" else 1)]]; a, b = u[:, 1] - u[:, 0], u[:, 2] - u[:, 0]; say("the sheet is", round(float(np.sqrt(np.linalg.norm(np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0]), axis=1).sum() / np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]).sum())), 3), "m wide")
+    u = low["uv"]; v = low["v"][low["tri"]]; a, b = u[:, 1] - u[:, 0], u[:, 2] - u[:, 0]; say("the sheet is", round(float(np.sqrt(np.linalg.norm(np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0]), axis=1).sum() / np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]).sum())), 3), "m wide")
     say("written", faction)
 
 
@@ -232,35 +250,14 @@ def built(v, t, W, own, seed, sleeves=True):
         if not sleeves and "Arm" in a: continue                                 # a bare arm in a short sleeve
         for side_ in "LR": p, q = R.REST[R.B[a + side_]], R.REST[R.B[b + side_]]; k = np.clip((v - p) @ (q - p) / ((q - p) @ (q - p)), 0, 1)[:, None]; away = v - p - k * (q - p); d += W[:, R.B[a + side_]][:, None] * s * away
     y = v[:, 1]; trunk = W[:, [R.B[n] for n in ("Pelvis", "Spine", "Chest")]].sum(1); belly = np.exp(-((y - 1.10) / .11) ** 2); d += (trunk * (np.clip(.03 * big + r.normal(0, .015), -.03, .05) + belly * np.clip(.05 * big + r.normal(.01, .025), -.03, .09)) * np.clip((1.52 - y) / .12, 0, 1))[:, None] * (v - [0, 0, -.02]) * [1, 0, 1]
-    n = np.zeros_like(d); f = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); [np.add.at(n, t[:, j], f) for j in range(3)]; n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+    n = np.zeros_like(d); f = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); one = np.unique(np.round(v, 5), axis=0, return_inverse=True)[1].reshape(-1); [np.add.at(n, one[t[:, j]], f) for j in range(3)]; n = n[one]; n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)      # where the picture has a seam, points lie double: they must move together
     limb = W[:, [R.B[a + e] for a in x for e in "LR" if sleeves or "Arm" not in a]].sum(1) * own * np.clip((y - .20) / .10, 0, 1); q = v + r.uniform(-9, 9, 3); hands = np.linalg.norm(np.abs(v) * [1, 1, 0] + v * [0, 0, 1] - R.REST[R.B["HandR"]], axis=1)
     return (v + d + n * (limb * np.clip(hands / .08 - .8, 0, 1) * (.0058 * fbm(q * [1, 1.5, 1], .115) + .0036 * fbm(q * [1, 1.9, 1], .055)))[:, None]).astype(np.float32)
 
 
-def men(faction, low, pieces, fr):
-    names = [str(x) for x in low["names"]]; v, t = low["v"], low["tri"]; s = np.load(f"{R.CACHE}/shell_{faction}.npz"); used = np.unique(t[low["piece"] == 0])
-    W = np.zeros((len(v), 23), np.float32); d, k = cKDTree(s["v"]).query(v[used], k=4); W[used] = s["w"][k].mean(1)
-    for j, n in enumerate(names):
-        if j: u = np.unique(t[low["piece"] == j]); W[u] = pieces[n].weights(v[u].astype(float))
-    own = np.zeros(len(v)); own[used] = 1
-    for man, (role, wears) in enumerate(G.WEARS[faction].items()):
-        keep = low["piece"] == 0; hid = np.zeros(len(v), bool); covers = [(pieces[w].layer, pieces[w].covers) for w in wears if pieces[w].covers]
-        for w in wears:
-            g = pieces[w]
-            if not g.cloth: near = used[((v[used] > g.lo) & (v[used] < g.hi)).all(1)]; hid[near] |= (g.f(v[near].astype(float)) < -.0065) & ((v[near, 1] > 1.61) | (not w.startswith("head_")))
-        keep &= ~hid[t].all(1); body_n = int(keep.sum())
-        for w in wears:
-            mine = low["piece"] == names.index(w); under = np.zeros(len(v), bool); u = np.unique(t[mine])
-            for layer, f in covers:
-                if layer > pieces[w].layer: under[u] |= f(v[u].astype(float))
-            keep |= mine & ~under[t].all(1)
-        T = np.flatnonzero(keep); his = dict(low, v=built(v, t, W, own, 17 * man + len(faction), faction != "off")); n = write(f"{R.CACHE}/man_{role}.bin", dict(role=role, faction=faction), his, T, frames(his, False), W)
-        say(role, "triangles", len(T), "of them body", body_n, "vertices", n)
-
-
-MAKE = dict(squad=G.squad, enemy=G.enemy, off=G.off, weapons=WP.weapons)
+MAKE = dict(kit=G.kit, weapons=WP.weapons)
 if __name__ == "__main__":
-    for faction in [a for a in sys.argv[1:] if a in (*DYE, 'weapons')] or [*DYE, 'weapons']:
+    for faction in [a for a in sys.argv[1:] if a in MAKE] or [*MAKE]:
         low = dict(np.load(f"{R.CACHE}/low_{faction}.npz")); pieces = MAKE[faction](); fr = frames(low, faction == "weapons")
-        guns(low, fr) if faction == "weapons" else men(faction, low, pieces, fr)
-        if "--meshes" not in sys.argv: bake(faction, low, pieces, fr)
+        if faction == "weapons": guns(low, fr)
+        bake(faction, low, pieces, fr)

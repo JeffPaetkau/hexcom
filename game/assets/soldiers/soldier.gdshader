@@ -1,12 +1,12 @@
 // A soldier or a weapon. His clothes are baked in grey; the army's print, or its plain webbing, gives them their colour here, and dust lies
 // on them as thick as it does on this man. Nothing shines by itself: he is seen by the light that falls on him.
 shader_type spatial;
+render_mode diffuse_lambert_wrap, cull_disabled;                           // light gets a little way round a fold, as it does in cloth; collars and boot tongues have no inner side of their own
 
 uniform sampler2D base : source_color, filter_linear_mipmap_anisotropic;    // a: 0 a colour of its own, .5 shades webbing, 1 shades the print
 uniform sampler2D orm : filter_linear_mipmap_anisotropic;                   // open to the sky, rough, metal, dust
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D print_ : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
-uniform float print_size = 5.0;                                             // how often the print repeats over the sheet
 uniform vec3 webbing : source_color = vec3(0.36, 0.33, 0.25);
 uniform vec3 dust : source_color = vec3(0.50, 0.43, 0.34);
 
@@ -22,13 +22,14 @@ void vertex() { VERTEX += NORMAL * stout * smoothstep(12.0, 40.0, length((MODELV
 void fragment() {
 	vec4 c = texture(base, UV), o = texture(orm, UV);
 	float dyed = smoothstep(0.2, 0.4, c.a), printed = smoothstep(0.65, 0.85, c.a);
-	vec3 cloth = mix(webbing, texture(print_, UV * print_size + cut).rgb, printed) * washed;
+	vec3 cloth = mix(webbing, texture(print_, UV2 + cut).rgb, printed) * washed;
 	float bare = smoothstep(0.06, 0.10, c.a) * (1.0 - smoothstep(0.14, 0.18, c.a));
 	vec3 colour = mix(c.rgb * mix(vec3(1.0), skin, bare), cloth * c.rgb * 4.67, dyed);
 	float d = clamp(o.a * dusty * 1.6 - 0.12, 0.0, 0.85);
-	ALBEDO = mix(colour, dust * (0.55 + 0.45 * o.r), d * 0.6);
+	float nap = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * dyed;     // the fuzz on cloth is seen where one looks along it
+	ALBEDO = mix(colour, dust * (0.55 + 0.45 * o.r), d * 0.6) * (1.0 + 0.45 * nap);
 	AO = o.r;
-	AO_LIGHT_AFFECT = 0.25;
+	AO_LIGHT_AFFECT = 0.2;
 	ROUGHNESS = mix(o.g, 0.95, d);
 	METALLIC = o.b * (1.0 - d);
 	SPECULAR = mix(0.5, 0.22, dyed);

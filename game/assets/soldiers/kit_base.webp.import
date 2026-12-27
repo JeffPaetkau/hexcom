@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d3u44e5n77rvv"
-path.bptc="res://.godot/imported/enemy_orm.webp-6636678fa16becd7c0810354df18d083.bptc.ctex"
+uid="uid://cc3m30o0rd8qk"
+path.bptc="res://.godot/imported/kit_base.webp-54a112c2dc2492fde093ef82487ccf6d.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/soldiers/enemy_orm.webp"
-dest_files=["res://.godot/imported/enemy_orm.webp-6636678fa16becd7c0810354df18d083.bptc.ctex"]
+source_file="res://assets/soldiers/kit_base.webp"
+dest_files=["res://.godot/imported/kit_base.webp-54a112c2dc2492fde093ef82487ccf6d.bptc.ctex"]
 
 [params]
 

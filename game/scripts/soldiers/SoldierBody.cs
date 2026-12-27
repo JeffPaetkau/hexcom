@@ -50,8 +50,7 @@ internal sealed class SoldierBody
             Name = "Contact", Mesh = new PlaneMesh { Size = new Vector2(3.2f, 3.2f) }, MaterialOverride = Shader("contact"), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
         owner.AddChild(_under);
-        bool ours = look.Faction == Faction.Squad;
-        if (man != null) _figure.SetSurfaceOverrideMaterial(0, Solid(ours ? "squad" : look.Role == SoldierRole.Trooper ? "off" : "enemy", look.Faction));
+        for (int i = 0; man != null && i < man.GetSurfaceCount(); i++) _figure.SetSurfaceOverrideMaterial(i, Solid(i == 0 ? "worn" : "kit", look.Faction));
         if (gun != null) _gun.SetSurfaceOverrideMaterial(0, Solid(weapon.Kind == WeaponKind.ServiceRifle ? "rifle" : "weapons", look.Faction));
         // No two suits come off the bolt alike, or have been washed and crawled in as often.
         _figure.SetInstanceShaderParameter("cut", new Vector2(look.Chance(2), look.Chance(3)));
@@ -94,8 +93,8 @@ internal sealed class SoldierBody
         Vector3 hips = solver.Joints[Rig.Pelvis], chest = solver.Joints[Rig.Chest] + solver.Turns[Rig.Chest] * new Vector3(0, 0.15f, 0);
         Blot("left", solver.Joints[Rig.FootL] + solver.Turns[Rig.FootL] * new Vector3(0, 0, -0.06f), 0.32f, Rig.AnkleHeight, 0.16f, 0.95f);
         Blot("right", solver.Joints[Rig.FootR] + solver.Turns[Rig.FootR] * new Vector3(0, 0, -0.06f), 0.32f, Rig.AnkleHeight, 0.16f, 0.95f);
-        Blot("hips", hips, 0.95f, 0.15f, 1.6f, 0.92f);
-        Blot("chest", chest, 0.85f, 0.15f, 1.7f, 0.85f);
+        Blot("hips", hips, 0.80f, 0.15f, 1.5f, 0.70f);
+        Blot("chest", chest, 0.72f, 0.15f, 1.6f, 0.55f);
 
         // Darkest when the part touches the ground, gone when it is `reach` above it.
         void Blot(string name, Vector3 at, float size, float rest, float reach, float most)
@@ -193,13 +192,9 @@ internal sealed class SoldierBody
         var m = new ShaderMaterial { Shader = GD.Load<Shader>(Folder + "soldier.gdshader") };
         foreach ((string slot, string file) in new[] { ("base", "base"), ("orm", "orm"), ("relief", "normal") }) m.SetShaderParameter(slot, GD.Load<Texture2D>($"{Folder}{sheet}_{file}.webp"));
         m.SetShaderParameter("print_", GD.Load<Texture2D>($"{Folder}{(side == Faction.Squad ? "squad" : "enemy")}_print.webp"));
-        // The cloth on the whole width of a sheet (bake.py prints it), and 64 cm to the print.
-        m.SetShaderParameter("print_size", (side == Faction.Squad ? SheetSquad : SheetEnemy) / 0.55f);
         m.SetShaderParameter("webbing", Webbing(side));
         return Materials[key] = m;
     }
-
-    private const float SheetSquad = 3.68f, SheetEnemy = 3.65f;
 
     private static ShaderMaterial Shader(string name)
     {
@@ -252,7 +247,7 @@ internal static class Placeholder
         Limb(Rig.Chest, R(2), new Vector3(0, 1.56f, 0), 0.40f, 0.30f, plate);
         Limb(Rig.Neck, R(3), R(4), 0.12f, 0.12f, cloth);
         Limb(Rig.Head, R(4), R(4) + Vector3.Up * 0.24f, 0.21f, 0.26f, plate);
-                foreach (int o in new[] { 5, 10 })
+        foreach (int o in new[] { 5, 10 })
         {
             Limb(o + 1, R(o + 1), R(o + 2), 0.13f, 0.13f, plate); Limb(o + 2, R(o + 2), R(o + 3), 0.10f, 0.10f, cloth);
             Limb(o + 3, R(o + 3), R(o + 4), 0.10f, 0.06f, cloth); Limb(o + 4, R(o + 4), R(o + 4) + Vector3.Down * 0.07f, 0.09f, 0.05f, cloth);

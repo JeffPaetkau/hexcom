@@ -114,7 +114,7 @@ internal sealed class SiteWorks
         }
         for (var i = 0; i < n; i++)
         {
-            _k.Bar(tops[i], tops[i + 1], 0.017f, Paints.Galvanised, 6, false);
+            _k.Bar(tops[i], tops[i + 1], 0.024f, Paints.Galvanised, 6, false);
             Panel(_wv, _wn, _wu, line * (tops[i] with { Y = 0 } * new Vector3(1, 0, 0)), line * (tops[i + 1] * new Vector3(1, 0, 0)), 0.04f, h, new Vector2(length * i / n, 0), new Vector2(length * (i + 1f) / n, h - 0.04f));
             // The strands sag between their arms.
             for (var s = 1; s <= 3; s++)

@@ -1,6 +1,6 @@
-"""Fewer triangles and one UV sheet a faction. Blender.
+"""Fewer triangles and one unfolding for a garment, or for all the kit. Blender.
 
-  blender -b --python lowpoly.py -- [squad enemy]     -> cache/tactical/low_<faction>.npz: v, tri, uv (per corner), piece (per triangle), island, names
+  blender -b --python lowpoly.py -- [jacket shirt tee kit weapons]     -> <cache>/low_<name>.npz: v, tri, uv (per corner), piece (per triangle), names
 """
 import os
 import sys
@@ -12,8 +12,8 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rig as R  # noqa: E402
 
-BODY = {"squad": 15500, "enemy": 14500, "off": 14500}   # the weapons have none
-SIZE = {"squad": .95, "enemy": .95, "off": .95, "weapons": 1.0}     # the gear's share of the sheet's resolution against the body's
+BODY = {"jacket": 14000, "shirt": 8500, "tee": 13000}   # the weapons have none
+SIZE = {"kit": 1.0, "weapons": 1.0}     # the gear's share of the sheet's resolution against the body's
 FACE = 1.35                                             # and the heads'
 
 
@@ -89,12 +89,18 @@ def charts(ob, W):
     me.attributes.new("again", "INT", "FACE").data.foreach_set("value", again); print("[low] charts", len(np.unique(lab)), "given up", left, flush=True)
 
 
-args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["squad", "enemy", "off", "weapons"]
+def sewn(name):
+    """A garment of the tailor's, and the bare arms that come out of a short sleeve."""
+    parts = [np.load(f"{R.CACHE}/sewn_{name}.npz")] + ([np.load(f"{R.CACHE}/arms.npz")] if name == "tee" else []); at = np.cumsum([0] + [len(p["v"]) for p in parts])
+    return dict(v=np.concatenate([p["v"] for p in parts]), tri=np.concatenate([p["tri"] + a for p, a in zip(parts, at)]), w=np.concatenate([p["w"] for p in parts]))
+
+
+args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["jacket", "shirt", "tee", "kit", "weapons"]
 for faction in args:
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    g = np.load(f"{R.CACHE}/gear_{faction}.npz"); names = ["body"] + sorted({n[:-2] for n in g.files if n.endswith(".v")}); obs = []; off = {}
+    g = dict(np.load(f"{R.CACHE}/gear_{faction}.npz")) if faction not in BODY else {}; names = ["body"] + sorted({n[:-2] for n in g if n.endswith(".v")}); obs = []; off = {}
     if faction in BODY:
-        s = np.load(f"{R.CACHE}/shell_{faction}.npz"); s = {k: s[k] for k in s.files}; ob = mesh("body", s["v"], s["tri"]); W = s["w"]
+        s = sewn(faction); ob = mesh("body", s["v"], s["tri"]); W = s["w"]
         # face and hands keep more than their share: the weight is how gladly a vertex goes
         fine = W[:, [R.B["Head"], R.B["HandL"], R.B["HandR"], R.B["FingersL"], R.B["FingersR"]]].sum(1) > .5
         reduce(ob, 60000); print("[low] first pass", len(ob.data.polygons), flush=True)
@@ -123,7 +129,7 @@ for faction in args:
     bpy.ops.uv.smart_project(angle_limit=np.radians(74), island_margin=0, area_weight=.3, correct_aspect=False, scale_to_bounds=False)
     bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.average_islands_scale()
     bpy.ops.object.mode_set(mode="OBJECT"); n = len(me.polygons); piece = np.empty(n, np.int32); me.attributes["piece"].data.foreach_get("value", piece)
-    uv = np.empty(n * 6, np.float32); me.uv_layers["uv"].data.foreach_get("uv", uv); uv = calm(me, uv.reshape(n, 3, 2)); uv[piece > 0] *= SIZE[faction]; uv[np.isin(piece, [i for i, x in enumerate(names) if x.startswith("head_")])] *= FACE; me.uv_layers["uv"].data.foreach_set("uv", uv.ravel())
+    uv = np.empty(n * 6, np.float32); me.uv_layers["uv"].data.foreach_get("uv", uv); uv = calm(me, uv.reshape(n, 3, 2)); uv[piece > 0] *= SIZE.get(faction, 1); uv[np.isin(piece, [i for i, x in enumerate(names) if x.startswith("head_")])] *= FACE; me.uv_layers["uv"].data.foreach_set("uv", uv.ravel())
     bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.uv.pack_islands(margin=.0016, margin_method="FRACTION", rotate=True, shape_method="CONVEX")
     bpy.ops.object.mode_set(mode="OBJECT"); me.uv_layers["uv"].data.foreach_get("uv", ravel := np.empty(n * 6, np.float32)); uv = ravel.reshape(n, 3, 2)
     v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", v); t = np.empty(n * 3, np.int32); me.loops.foreach_get("vertex_index", t)
