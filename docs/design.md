@@ -80,6 +80,11 @@ reckoned from the end of the move being pointed at. The walking range is put awa
 
 On the enemy's turn you see whatever any of your soldiers sees [Jeff].
 
+**The camera behind the soldier** [Jeff's idea; trial, beside the free camera, which is still the default]: it hangs behind and above the active
+soldier, looks the way he looks, follows him, and travels to the next man. "The player more or less sees what the unit sees": an enemy only a mate
+sees is just a thin red line there, on the enemy's turn as well. On the enemy's turn it stays with whoever of ours sees or hears best, never goes
+to the enemy, and does not stir for what nobody saw. Only the building he is in is cut open, and the one where whoever he aims at stands.
+
 ## Noticing
 
 Every unit keeps a **contact** on each opponent: a certainty from 0 up, where he last was, how it was learned, how old it is.

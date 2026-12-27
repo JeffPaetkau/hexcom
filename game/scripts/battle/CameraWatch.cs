@@ -14,10 +14,12 @@ internal sealed class CameraWatch(Shoulder shoulder)
     private Vector2 _look;
     private int _hidden, _within, _off, _spell, _longest;
     private bool _known;
+    private int _skipped;
 
     public void Look(Camera3D lens, Actor him, double delta, Func<string> note)
     {
-        if (!shoulder.Holding || delta <= 0) { _known = false; return; }
+        // The very first picture has the lens put where it belongs, and is no movement.
+        if (!shoulder.Holding || delta <= 0 || _skipped++ < 3) { _known = false; return; }
         var at = lens.GlobalPosition;
         var ahead = -lens.GlobalBasis.Z;
         var look = new Vector2(Mathf.Atan2(ahead.X, -ahead.Z), Mathf.Asin(-ahead.Y));

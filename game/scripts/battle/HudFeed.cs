@@ -199,7 +199,7 @@ public sealed class HudFeed
             Sureness = mind switch { Mind.Suspicious => 0.35f, Mind.Searching => 0.6f, Mind.Alerted => 0.85f, Mind.KnowsWhere => 1f, _ => 0f },
             Health = _stage.LeftOf(c.Subject) is { } left ? Mathf.Clamp((float)left / Ordinary, 0.05f, 1f) : null,
             Noticed = c.Mind.ThinksOf is { } who ? Id(who) : null,
-            SeenByActive = _cast.Of(c.Subject)?.Showing != Showing.Outline,
+            SeenByActive = _cast.Of(c.Subject)?.Showing is not (Showing.Outline or Showing.Faint),
         };
     }
 

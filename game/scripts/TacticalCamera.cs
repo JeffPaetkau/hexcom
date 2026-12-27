@@ -15,6 +15,9 @@ public interface ILensHolder
 
     void Zoom(int notches);
 
+    /// <summary>The free camera was brought this near by the wheel. True when that gives the lens back to this.</summary>
+    bool Calls(float distance);
+
     /// <summary>Radians round him and up.</summary>
     void Turn(float yaw, float pitch);
 
@@ -321,6 +324,7 @@ public partial class TacticalCamera : Node3D
             return;
         }
         _distanceTarget = _chosenDistance = Mathf.Clamp(_distanceTarget / Mathf.Pow(ZoomStep, notches), Nearest, Most);
+        if (notches > 0) Holder?.Calls(_distanceTarget);
     }
 
     private void ReadKeys(float delta)
@@ -352,7 +356,7 @@ public partial class TacticalCamera : Node3D
     private void EdgePan(float delta)
     {
         // Round one man a cursor left at the edge would only lose him.
-        if (!EdgePanning || Held || SubjectHeight is not null || !GetWindow().HasFocus()) return;
+        if (!EdgePanning || SubjectHeight is not null || !GetWindow().HasFocus()) return;
 
         var mouse = GetViewport().GetMousePosition();
         var size = GetViewport().GetVisibleRect().Size;
@@ -364,6 +368,12 @@ public partial class TacticalCamera : Node3D
         if (mouse.Y < EdgeMarginPixels) push.Y += 1;
         if (mouse.Y > size.Y - EdgeMarginPixels) push.Y -= 1;
         if (push == Vector2.Zero) return;
+        if (Held)
+        {
+            // Behind a soldier there is nothing to pan to: the sides turn it round him.
+            Holder!.Turn(push.X * Mathf.DegToRad(TurnDegreesPerSecond) * delta, 0f);
+            return;
+        }
 
         Touched();
         _focusTarget += (Right() * push.X + Forward() * push.Y) * _distanceTarget * PanRate * delta;

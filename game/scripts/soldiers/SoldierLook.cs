@@ -28,6 +28,9 @@ public enum SoldierHighlight
 
     /// <summary>The last known place: a faint standing-still picture.</summary>
     Ghost,
+
+    /// <summary>The outline again, only just there: for a picture that is to be what one man sees.</summary>
+    Faint,
 }
 
 public enum SoldierSign { Halt, Forward, GetDown }

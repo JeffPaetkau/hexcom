@@ -22,7 +22,7 @@ public sealed class Shoulder : ILensHolder
     private const float FieldOfView = 42f;
 
     /// <summary>How far below the middle of the picture he stands, degrees, and how far above it whatever is watched may be.</summary>
-    private const float Below = 8.4f, MostBelow = 10.2f, MostAbove = 11.5f;
+    private const float Below = 8.4f, MostBelow = 10.2f, MostAbove = 8.8f;
 
     /// <summary>Seconds it takes to catch up: with where he is, with the way he faces, and with a better place to hang.</summary>
     private const float AfterHim = 0.32f, AfterTurn = 0.55f, Moving = 0.5f;
@@ -102,6 +102,12 @@ public sealed class Shoulder : ILensHolder
 
     public void Rise() => Rise(true);
 
+    private bool Up()
+    {
+        Rise(true);
+        return Risen;
+    }
+
     private void Lift()
     {
         if (_him is not { } him || !Holding) return;
@@ -135,8 +141,16 @@ public sealed class Shoulder : ILensHolder
     public void Zoom(int notches)
     {
         var next = _zoom / Mathf.Pow(1.17f, notches);
-        if (next > Furthest * 1.1f && _zoom >= Furthest - 0.01f) Rise(true);
+        if (next > Furthest * 1.1f && _zoom >= Furthest - 0.01f) (_, _zoom) = (Up(), Usual);
         else _zoom = Mathf.Clamp(next, Nearest, Furthest);
+    }
+
+    /// <summary>From up there the wheel in brings it down behind him again.</summary>
+    public bool Calls(float distance)
+    {
+        if (!On || !Risen || distance > 22f) return false;
+        Home();
+        return true;
     }
 
     public void Turn(float yaw, float pitch)
@@ -227,16 +241,20 @@ public sealed class Shoulder : ILensHolder
             (best, _chosenAside, _chosenSlope, _chosenArm) = (cost, turn, rise, Mathf.Max(free, 2.2f));
         }
 
-        // On its way round to there it goes over whatever would come between.
+        // On its way round to there it goes over whatever would come between, and begins to in good time.
         _over = 0;
         var now = _yaw.Now + _handTurn + Mathf.DegToRad(_aside.Now);
-        if (Math.Abs(Mathf.AngleDifference(now, yaw + Mathf.DegToRad(_chosenAside))) < 0.15f) return;
+        var left = Mathf.AngleDifference(now, yaw + Mathf.DegToRad(_chosenAside));
+        if (Math.Abs(left) < 0.15f) return;
         var here = House;
         foreach (var rise in new[] { 0f, 8, 16, 26, 36, 46 })
         {
             if (slope + rise > Steepest) break;
             _over = rise;
-            if (Sees(him.Chest, Arm(now, slope + rise), here) > _zoom * 0.7f) return;
+            var clear = true;
+            for (var ahead = 0f; clear && ahead < 0.9f; ahead += 0.25f)
+                clear = Sees(him.Chest, Arm(now + Mathf.Sign(left) * Math.Min(ahead, Math.Abs(left)), slope + rise), here) > _zoom * 0.7f;
+            if (clear) return;
         }
         _over = 0;
     }
@@ -305,7 +323,7 @@ public sealed class Shoulder : ILensHolder
         _handTurn += Mathf.AngleDifference(_handTurn, _byHandTurn) * (1 - Mathf.Exp(-(_byHandTurn == 0 ? 3.2f : 16f) * delta));
         _handSlope = Mathf.Lerp(_handSlope, _byHandSlope, 1 - Mathf.Exp(-(_byHandSlope == 0 ? 3.2f : 16f) * delta));
         _aside.To(_chosenAside, Moving, quick);
-        _slope.To(Mathf.Clamp(Wished(him, Around(him.Feet)) + Mathf.Max(_chosenSlope, _over), Lowest, Steepest), Moving, quick);
+        _slope.To(Mathf.Clamp(Wished(him, Around(him.Feet)) + Mathf.Max(_chosenSlope, _over), Lowest, Steepest), _over > 0 ? 0.3f : Moving, quick);
         _arm.To(_chosenArm, _chosenArm < _arm.Now ? 0.22f : 0.6f, quick);
         _pitch.To(Looked(him), 0.4f, quick);
         var clear = Clear();
@@ -316,8 +334,12 @@ public sealed class Shoulder : ILensHolder
             Begin();
             return;
         }
-        _let = Mathf.Min(_let, _arm.Now + 0.3f);
-        _let = clear < _let ? Mathf.Max(clear, Mathf.Lerp(_let, clear, 1 - Mathf.Exp(-22 * quick))) : Mathf.MoveToward(_let, Furthest, 3 * quick);
+        // It begins to draw in before it gets there: with what will be in the way when he, and it, have gone on a little.
+        var gone = (_speed with { Y = 0 }).LimitLength(8f);
+        var turn = Mathf.Clamp(Mathf.AngleDifference(_yaw.Now, yaw), -0.6f, 0.6f);
+        for (var i = 1; i <= 3; i++) clear = Mathf.Min(clear, Clear(turn * i / 3f, gone * (0.12f * i)) + 0.35f * i);
+        _let = Mathf.Min(_let, Mathf.Min(_arm.Now, Clear()) + 0.3f);
+        _let = clear < _let ? Mathf.Lerp(_let, clear, 1 - Mathf.Exp(-9 * quick)) : Mathf.MoveToward(_let, Furthest, 3 * quick);
     }
 
     /// <summary>How far down it looks: him in the lower part of the picture, and whoever is watched under the top of it.</summary>
@@ -350,10 +372,10 @@ public sealed class Shoulder : ILensHolder
     public Building? House => _him is { } him ? Around(him.Feet) ?? _left : null;
 
     /// <summary>Whatever it is on its way round, it is never in it: how far out it can be there and be in the open.</summary>
-    private float Clear()
+    private float Clear(float turned = 0, Vector3 gone = default)
     {
-        var anchor = new Vector3(_x.Now, _y.Now, _z.Now);
-        var way = Arm(_yaw.Now + _handTurn + Mathf.DegToRad(_aside.Now), Mathf.Clamp(_slope.Now + _handSlope, Lowest, Steepest));
+        var anchor = new Vector3(_x.Now, _y.Now, _z.Now) + gone;
+        var way = Arm(_yaw.Now + turned + _handTurn + Mathf.DegToRad(_aside.Now), Mathf.Clamp(_slope.Now + _handSlope, Lowest, Steepest));
         var home = House;
         var arm = _arm.Now;
         if (!Shut(anchor + way * arm, home, 0.4f)) return Furthest;
@@ -373,7 +395,6 @@ public sealed class Shoulder : ILensHolder
         var anchor = new Vector3(_x.Now, _y.Now, _z.Now);
         float yaw = _yaw.Now + _handTurn + Mathf.DegToRad(_aside.Now), slope = Mathf.Clamp(_slope.Now + _handSlope, Lowest, Steepest);
         var way = Arm(yaw, slope);
-        var home = Around(_him!.Feet);
         return new LensPose(anchor + way * Mathf.Min(_arm.Now, _let), Mathf.Wrap(yaw, -Mathf.Pi, Mathf.Pi), Mathf.DegToRad(_pitch.Now + _handSlope), FieldOfView);
     }
 

@@ -158,7 +158,7 @@ public sealed partial class Cast : Node3D
         if (_stage.OwnOf(actor.Id) is { } own) return own.Left ? Showing.Hidden : Showing.Solid;
         if (actor.Down) return Showing.Solid;
         var known = _stage.Best(actor.Id) is { } best && Drawn(best);
-        if (Eyes is { } eyes && (known || actor.Held)) return _stage.ContactOf(eyes, actor.Id) is { InView: true } ? Showing.Solid : Showing.Outline;
+        if (Eyes is { } eyes && (known || actor.Held)) return _stage.ContactOf(eyes, actor.Id) is { InView: true } ? Showing.Solid : Showing.Faint;
         if (actor.Held) return Showing.Solid;
         if (!known) return Showing.Hidden;
 

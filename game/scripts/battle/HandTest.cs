@@ -79,6 +79,12 @@ public sealed partial class HandTest : Node
                 goto Done;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--behind-test"))
+            {
+                await FromBehindHim();
+                goto Done;
+            }
+
             var me = _referee.View.Active!;
             var log = _referee.View.LogLength;
 

@@ -113,11 +113,11 @@ internal sealed class SoldierBody
             m.MaterialOverride = mode == SoldierHighlight.None ? null : Hologram();
             m.CastShadow = mode == SoldierHighlight.None ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off;
             if (mode == SoldierHighlight.None) continue;
-            bool ghost = mode == SoldierHighlight.Ghost;
+            bool ghost = mode == SoldierHighlight.Ghost, faint = mode == SoldierHighlight.Faint;
             Color body = ghost ? c.Lerp(new Color(0.75f, 0.78f, 0.82f), 0.65f) : c.Lerp(ours ? Colors.White : new Color(1, 0.12f, 0.05f), 0.25f);
-            m.SetInstanceShaderParameter("tint", body with { A = ghost ? 0.17f : 0.24f });
-            m.SetInstanceShaderParameter("edge", body.Lerp(Colors.White, ghost ? 0f : 0.15f) with { A = ghost ? 0.42f : 0.95f });
-            m.SetInstanceShaderParameter("edge_width", ghost ? 1.4f : 2.8f);
+            m.SetInstanceShaderParameter("tint", body with { A = ghost ? 0.17f : faint ? 0.07f : 0.24f });
+            m.SetInstanceShaderParameter("edge", body.Lerp(Colors.White, ghost ? 0f : 0.15f) with { A = ghost ? 0.42f : faint ? 0.5f : 0.95f });
+            m.SetInstanceShaderParameter("edge_width", ghost || faint ? 1.4f : 2.8f);
             m.SetInstanceShaderParameter("drift", ghost ? 0f : 1f);
         }
 
