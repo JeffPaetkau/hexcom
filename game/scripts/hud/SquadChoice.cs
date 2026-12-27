@@ -14,7 +14,7 @@ public static class SquadChoice
 
     public static OptionView Ask(int value) => new(Id, "Who goes, on both sides", OptionKind.Choice, value, new[] { "Trainees", "Specialists" }, null, new[]
     {
-        "All alike, yours and theirs: one training, one rifle. What you do decides it.",
-        "Everybody has strengths and a weapon of their own.",
+        "All alike, yours and theirs: one training, one rifle.",
+        "Each has strengths and a weapon of their own.",
     });
 }

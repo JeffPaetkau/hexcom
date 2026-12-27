@@ -16,8 +16,8 @@ namespace Hexcom.Game.Interface;
 public static class HudStyle
 {
     public static readonly Color Ink = new(0.92f, 0.92f, 0.9f);
-    public static readonly Color Soft = new(0.73f, 0.74f, 0.735f);
-    public static readonly Color Faint = new(0.54f, 0.555f, 0.555f);
+    public static readonly Color Soft = new(0.77f, 0.78f, 0.775f);
+    public static readonly Color Faint = new(0.62f, 0.635f, 0.635f);
 
     /// <summary>Our own people, and what is chosen.</summary>
     public static readonly Color Ours = new(0.68f, 0.79f, 0.83f);
@@ -100,9 +100,9 @@ public static class HudStyle
         return made;
     }
 
-    public static Font Body => Face(440);
-    public static Font Strong => Face(560);
-    public static Font Heavy => Face(560);
+    public static Font Body => Face(480);
+    public static Font Strong => Face(600);
+    public static Font Heavy => Face(600);
     public static Font Caps => Face(520, 1);
     public static Font Title => Face(560, 1);
 
@@ -278,7 +278,7 @@ public static class HudStyle
 /// </summary>
 public partial class HudGlass : Control
 {
-    private Color _tint = new(HudStyle.Dark, 0.76f), _edge = HudStyle.Hair;
+    private Color _tint = new(HudStyle.Dark, 0.82f), _edge = HudStyle.Hair;
 
     public HudGlass()
     {

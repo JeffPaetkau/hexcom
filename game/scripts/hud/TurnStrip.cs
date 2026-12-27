@@ -9,7 +9,7 @@ namespace Hexcom.Game.Interface;
 /// <summary>Along the top, left of the order of play: the time of night. It runs with everything that is played, and through what is not seen.</summary>
 public partial class ClockPart : HudPart
 {
-    internal const float Left = 400f, W = 132f;
+    internal const float Left = 400f, W = 136f;
 
     /// <summary>What it says when the battle's clock is at nought, in seconds: the raid begins at a quarter to five in the morning.</summary>
     private const int Began = 4 * 3600 + 46 * 60 + 20;
@@ -58,8 +58,8 @@ public partial class ClockPart : HudPart
             this.WordsOver(new Vector2(x + (wide - HudStyle.Width(c.ToString(), Strong, 23)) / 2, 0), c.ToString(), Strong, 23, c == ':' ? Soft : Ink);
             x += wide;
         }
-        var end = this.WordsOver(new Vector2(0, 27), $"Round {State.Round}", Body, 14, Soft);
-        if (State.Phase == HudPhase.Others) this.WordsOver(new Vector2(end + 8, 27), "enemy moves", Body, 14, Amber);
+        var end = this.WordsOver(new Vector2(0, 27), $"Round {State.Round}", Body, 15, Soft);
+        if (State.Phase == HudPhase.Others) this.WordsOver(new Vector2(end + 8, 27), "enemy moves", Body, 15, Amber);
     }
 }
 
@@ -99,7 +99,7 @@ public partial class TurnStrip : HudPart
     private string NameOf(TurnSlot s, bool brief) => s.ShapeOnly ? "Someone" : brief && s.Side == HudSide.Theirs && (s.Mark ?? s.Number?.ToString()) is { } mark ? mark : s.Name;
 
     private float WideOf(TurnSlot s, bool brief)
-        => Mathf.Max(HudStyle.Width(NameOf(s, brief), Strong, 15), brief ? 0 : HudStyle.Width(NoteOf(s, HasCore(s)), Body, 12));
+        => Mathf.Max(HudStyle.Width(NameOf(s, brief), Strong, 16), brief ? 0 : HudStyle.Width(NoteOf(s, HasCore(s)), Body, 13));
 
     private float WidthOf(bool brief)
     {
@@ -172,9 +172,9 @@ public partial class TurnStrip : HudPart
             var wide = WideOf(slot, _brief);
             var hot = Hot == slot.Id;
             var colour = slot.ShapeOnly ? Soft : slot.Side == HudSide.Theirs ? Theirs : Ours;
-            this.WordsOver(new Vector2(x, 2), name, Strong, 15, acting || hot ? Ink : colour);
+            this.WordsOver(new Vector2(x, 1), name, Strong, 16, acting || hot ? Ink : colour);
             var tint = HasCore(slot) ? Gold : slot.Mind is { } mind ? Of(mind) : Soft;
-            if (!_brief) this.WordsOver(new Vector2(x, 19), note, Body, 12, slot.Mind == Mind.Unaware ? Faint : tint);
+            if (!_brief) this.WordsOver(new Vector2(x, 19), note, Body, 13, slot.Mind == Mind.Unaware ? Faint : tint);
             else if (note != "") DrawRect(new Rect2(x, 21, wide, 2), tint);
             if (acting) DrawRect(new Rect2(x, Rule - 1, wide, 2), Ink);
             var id = slot.Id;
@@ -182,7 +182,7 @@ public partial class TurnStrip : HudPart
             x += wide;
         }
         // Said once, for whoever wonders what the dots are.
-        if (State.UnknownsMayAct && State.Order.Count > 1) this.WordsOver(new Vector2(10, Rule + 8), "others unseen may act between", Body, 12, Soft.Fade(0.75f));
+        if (State.UnknownsMayAct && State.Order.Count > 1) this.WordsOver(new Vector2(10, Rule + 8), "others unseen may act between", Body, 13, Soft.Fade(0.85f));
         DrawRect(new Rect2(0, 0, 1.5f, Rule + 6), Ink.Fade(0.9f));
     }
 
@@ -227,11 +227,11 @@ public partial class MissionLine : HudPart
     {
         if (State.Mission is not { } m) return;
         // For everything along the top, not only for itself: it is the first of them to be drawn.
-        this.ShadeFromTop(new Rect2(-20 - Slide.X * (1 - Reveal), -10, Hud.Screen.X, Trouble(m) ? 124 : 104), 0.86f);
-        this.WordsOver(new Vector2(0, 1), m.Title, Body, 13, Soft);
+        this.ShadeFromTop(new Rect2(-20 - Slide.X * (1 - Reveal), -10, Hud.Screen.X, Trouble(m) ? 124 : 108), 0.95f);
+        this.WordsOver(new Vector2(0, 0), m.Title, Body, 14, Soft);
         this.WordsOver(new Vector2(0, 17), Fit(m.Objective, Strong, 17, 366), Strong, 17, Ink);
         var y = 38f;
-        if (m.Next is { } next) { this.WordsOver(new Vector2(0, y), Fit(next, Body, 14, 366), Body, 14, Soft); y += 20; }
+        if (m.Next is { } next) { this.WordsOver(new Vector2(0, y), Fit(next, Body, 15, 366), Body, 15, Soft); y += 20; }
         if (!Trouble(m)) return;
         var x = m.AlarmRaised ? this.WordsOver(new Vector2(0, y), "Alarm raised", Strong, 15, Red) + 10 : 0;
         var detail = m.ReliefIn switch { null => "", <= 0 => "Relief has arrived", 1 => "Relief next round", var n => $"Relief in {n} rounds" };

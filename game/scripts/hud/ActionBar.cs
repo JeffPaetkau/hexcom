@@ -104,10 +104,10 @@ public partial class ActionBar : HudPart
         var end = this.Words(left + new Vector2(0, 4), NameOf(action), Strong, 15, refused ? Faint.Fade(0.75f) : selected || hot ? Ink : Soft.Lerp(Ink, 0.4f));
         // Seen without pointing at it: what is dangerous must not wait to be asked.
         if (action.Danger is not null && !refused) DrawRect(new Rect2(left.X + end + 4, cell.Position.Y + 8, 4, 4), Amber);
-        this.Words(left + new Vector2(0, 21), KeyOf(action.Kind), Body, 13, Faint.Fade(refused ? 0.7f : 1f));
+        this.Words(left + new Vector2(0, 21), KeyOf(action.Kind), Body, 14, Faint.Fade(refused ? 0.7f : 1f));
         // A chance is always at somebody: without a target marked on the map it would say nothing.
         if (action.Chance is { } chance && !refused && State.Target is not null) this.WordsRight(new Vector2(cell.End.X - 10, cell.Position.Y + 20), Percent(chance), Strong, 15, OfChance(chance));
-        else if (action.Cost is { } cost) this.WordsRight(new Vector2(cell.End.X - 10, cell.Position.Y + 21), $"{cost}", Body, 13, refused ? Faint.Fade(0.7f) : Soft);
+        else if (action.Cost is { } cost) this.WordsRight(new Vector2(cell.End.X - 10, cell.Position.Y + 21), $"{cost}", Body, 14, refused ? Faint.Fade(0.7f) : Soft);
     }
 
     private void PaintLine(ActionView action, float width)
@@ -167,7 +167,7 @@ public partial class EndTurnButton : HudPart
             top = Band;
         }
         this.Words(new Vector2(14, top + (Kept() is null ? 15 : 7)), "End turn", Strong, 17, Ink);
-        this.WordsRight(new Vector2(w - 14, top + 10), "Bksp", Body, 13, Faint);
+        this.WordsRight(new Vector2(w - 14, top + 10), "Bksp", Body, 14, Faint);
         if (Kept() is { } kept) this.Words(new Vector2(14, top + 27), kept, Body, 14, State.EndTurnBanks > 0 ? Soft : Faint);
         Zone(new Rect2(Vector2.Zero, Home.Size), "end", () => Hud.RaiseEndTurn());
     }

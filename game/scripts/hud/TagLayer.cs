@@ -316,14 +316,14 @@ public partial class TagLayer : HudPart
         {
             var plate = new Rect2(at + shape.Position, shape.Size);
             if (mirrored) plate.Position = new Vector2(at.X - shape.End.X, plate.Position.Y);
-            DrawRect(plate, new Color(Dark, focus ? 0.74f : 0.58f));
+            DrawRect(plate, new Color(Dark, focus ? 0.8f : 0.66f));
             if (onHim && _crowd) DrawRect(new Rect2(plate.Position.X, plate.End.Y - 1, plate.Size.X, 1), colour.Fade(0.8f));
             if (from.Y < foot.Y && plate.End.Y < foot.Y) DrawLine(new Vector2(at.X, plate.End.Y), foot, colour.Fade(0.5f * strength), 1f, true);
             var x = mirrored ? at.X - R - 6 - words : at.X + R + 6;
             if (level == 2 && first != "")
             {
                 this.Words(new Vector2(x, plate.Position.Y + 2), first, Body, First, Soft.Fade(strength));
-                this.Words(new Vector2(x, plate.Position.Y + 16), second, Strong, Second, colour.Fade(strength));
+                this.Words(new Vector2(x, plate.Position.Y + 17), second, Strong, Second, colour.Fade(strength));
             }
             else this.Words(new Vector2(x, at.Y - 7), second, Strong, Second, colour.Fade(strength));
             if (chance is not null)
@@ -346,8 +346,8 @@ public partial class TagLayer : HudPart
     }
 
     /// <summary>The sizes of the two lines of a tag, and how tall it is with one and with both.</summary>
-    private const int First = 13, Second = 14;
-    private const float One = 19f, Two = 33f;
+    private const int First = 14, Second = 15;
+    private const float One = 20f, Two = 35f;
 
     private (string First, string Second) Describe(EnemyTag e, bool brief)
     {
@@ -418,7 +418,7 @@ public partial class TagLayer : HudPart
             var also = s.CarryingCore ? "core" : s.AmbushSet ? "ambush" : s.Overwatch ? "overwatch" : "";
             // Nothing is drawn for a man nobody can see. That is as it should be, and what should be needs no sign.
             var sign = s.Notice == Notice.Hidden ? 0f : many > 1 ? 23f : 13f;
-            var wide = sign + HudStyle.Width(called, Strong, 14) + (also == "" ? 0 : 6 + HudStyle.Width(also, Body, 13));
+            var wide = sign + HudStyle.Width(called, Strong, 15) + (also == "" ? 0 : 6 + HudStyle.Width(also, Body, 13));
             var shape = new Rect2(-wide / 2f - 6, -10, wide + 12, 20);
             var middle = Middle();
             if (!s.Active && !hot && !Hud.More && !Room(s.Id, middle, shape, true))
@@ -426,7 +426,7 @@ public partial class TagLayer : HudPart
                 // His initial and his sign, close above his own head.
                 called = s.Name[..1];
                 also = s.CarryingCore ? "core" : "";
-                wide = sign + HudStyle.Width(called, Strong, 14) + (also == "" ? 0 : 6 + HudStyle.Width(also, Body, 13));
+                wide = sign + HudStyle.Width(called, Strong, 15) + (also == "" ? 0 : 6 + HudStyle.Width(also, Body, 13));
                 shape = new Rect2(-wide / 2f - 5, -9, wide + 10, 18);
                 middle = Middle();
             }
@@ -454,10 +454,10 @@ public partial class TagLayer : HudPart
 
             plates.Add(() =>
             {
-                DrawRect(plate, new Color(Dark, s.Active || hot ? 0.74f : 0.58f));
+                DrawRect(plate, new Color(Dark, s.Active || hot ? 0.8f : 0.66f));
                 if (sign > 0) this.Seen(new Vector2(left + 4, seat.Y), 4, s.Notice);
                 if (many > 1) this.Words(new Vector2(left + 11, seat.Y - 7), $"{many}", Strong, 13, colour);
-                this.Words(new Vector2(left + sign, seat.Y - 8), called, Strong, 14, s.Active || hot ? Ink : Ours);
+                this.Words(new Vector2(left + sign, seat.Y - 9), called, Strong, 15, s.Active || hot ? Ink : Ours);
                 if (also != "") this.WordsRight(new Vector2(left + wide, seat.Y - 7), also, Body, 13, s.CarryingCore ? Gold : Soft);
 
                 // His health once it is less than it was: a full bar over everybody says nothing.
@@ -717,7 +717,7 @@ public partial class TagLayer : HudPart
     // ---- The edge, and what rises
 
     /// <summary>A little dark behind words on the ground: they read on concrete as on sand, and weigh less than a man's tag.</summary>
-    private void Under(Rect2 words, float alpha) => DrawRect(words.GrowIndividual(3, 1, 3, 1), new Color(Dark, 0.42f * alpha));
+    private void Under(Rect2 words, float alpha) => DrawRect(words.GrowIndividual(3, 1, 3, 1), new Color(Dark, 0.5f * alpha));
 
     private void Pointer(Vector3 at, string words, Color colour, string id)
     {
