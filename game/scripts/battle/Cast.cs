@@ -133,7 +133,7 @@ public sealed partial class Cast : Node3D
     public static bool Drawn(Contact contact) => contact.InView && contact.Rung >= Rung.Alerted;
 
     /// <summary>How each should be drawn now. Cheap: called whenever the stage changed.</summary>
-    public void Look()
+    public void Look(bool atOnce = false)
     {
         using var part = Stalls.Of("cast.look");
         foreach (var actor in _actors.Values.ToList())
@@ -144,14 +144,14 @@ public sealed partial class Cast : Node3D
                 : _stage.Best(actor.Id)?.Mind.Alertness ?? Alertness.Wary);
             var how = How(actor);
             if (how == actor.Showing) continue;
-            actor.Figure.Show(how, how == Showing.Hidden && actor.Side == Side.Player ? 0.8f : FadeSeconds / Speed);
+            actor.Figure.Show(how, atOnce ? 0f : how == Showing.Hidden && actor.Side == Side.Player ? 0.8f : FadeSeconds / Speed);
             actor.Showing = how;
             // The sign of a man out of sight comes up as his figure goes, not with whatever happens next.
             _stage.Touch();
         }
     }
 
-    /// <summary>With the camera behind one of ours: whose eyes what is solid in the picture is seen with. Null for whoever's turn it is.</summary>
+    /// <summary>With the camera behind one of ours: who sees what is in the picture. Whom he does not see himself is not in it. Null for the squad together.</summary>
     public int? Eyes
     {
         get => _eyes;
@@ -159,7 +159,7 @@ public sealed partial class Cast : Node3D
         {
             if (_eyes == value) return;
             _eyes = value;
-            Look();
+            Look(true);
         }
     }
 
@@ -170,7 +170,7 @@ public sealed partial class Cast : Node3D
         if (_stage.OwnOf(actor.Id) is { } own) return own.Left ? Showing.Hidden : Showing.Solid;
         if (actor.Down) return Showing.Solid;
         var known = _stage.Best(actor.Id) is { } best && Drawn(best);
-        if (Eyes is { } eyes && (known || actor.Held)) return _stage.ContactOf(eyes, actor.Id) is { InView: true } ? Showing.Solid : Showing.Faint;
+        if (Eyes is { } eyes) return (known || actor.Held) && _stage.ContactOf(eyes, actor.Id) is { InView: true } ? Showing.Solid : Showing.Hidden;
         if (actor.Held) return Showing.Solid;
         if (!known) return Showing.Hidden;
 
@@ -262,13 +262,14 @@ public sealed partial class Cast : Node3D
     public Actor? Near(Vector3 at) => _actors.Values.FirstOrDefault(a => !a.Down && a.Showing != Showing.Hidden && a.Feet.DistanceTo(at) < 0.4f);
 
     /// <summary>Whoever is drawn under a ray, nearest first: a man is taken as an upright cylinder a little wider than he is.</summary>
-    public Actor? Under(Vector3 origin, Vector3 direction, bool standingOnly = true)
+    /// <param name="limit">Something solid is in the way from there on.</param>
+    public Actor? Under(Vector3 origin, Vector3 direction, bool standingOnly = true, float limit = float.MaxValue)
     {
         Actor? best = null;
-        var nearest = float.MaxValue;
+        var nearest = limit;
         foreach (var actor in _actors.Values)
         {
-            if (actor.Showing == Showing.Hidden || (standingOnly && actor.Down)) continue;
+            if (actor.Showing == Showing.Hidden || (standingOnly && actor.Down) || actor.Id == Eyes) continue;
 
             var top = actor.Crouched ? 1.25f : 1.85f;
             // Where he is drawn, which beside a wall or leaning is not quite where he belongs.

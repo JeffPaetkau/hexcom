@@ -301,9 +301,9 @@ public partial class RaidScene : Node3D
             HoldsPointer = !_asked.Unattended,
         };
         AddChild(_camera);
-        _shoulder = new Shoulder(_camera, _site, () => _cast?.All ?? Enumerable.Empty<Actor>());
-        _camera.Holder = _shoulder;
-        _eye = new CameraWork(_camera) { Behind = _shoulder };
+        _head = new HeadCamera(_camera, _site);
+        _camera.Holder = _head;
+        _eye = new CameraWork(_camera) { Behind = _head };
         _tips = new Tips(_hud, _settings) { Silent = _asked.Scenario is not null };
         _hud.RetryPressed += Again;
     }
@@ -341,7 +341,7 @@ public partial class RaidScene : Node3D
             if (!_asked.Unattended && e is not (NoiseHeard or ContactChanged or HealthSeen)) GD.Print($"  {e}");
         };
 
-        _intent = new Intent(_referee, _stage, _survey, _cast, _camera, _site, _hud, _footing) { Hands = !_asked.Unattended || _asked.HandTest };
+        _intent = new Intent(_referee, _stage, _survey, _cast, _camera, _site, _hud, _footing) { Hands = !_asked.Unattended || _asked.HandTest, Stops = (from, way) => _head.Holding ? solids.First(from, way, 250f) : null };
         AddChild(_intent);
         _intent.Aimed += target =>
         {
@@ -353,8 +353,7 @@ public partial class RaidScene : Node3D
             if (order is MoveOrder) _tips.Done("move");
             if (order is EndTurnOrder) _tips.Done("end");
             // Held up there by the key it stays until that is let go.
-            if (!_tapped) _shoulder.Rise(false);
-            _shoulder.Ease();
+            if (!_tapped) _head.Rise(false);
         };
         _intent.Answered += () => _tips.Done("reaction");
         _feed = new HudFeed(_stage, _intent, _survey, _cast, field, _marks, _hud, _footing) { Lap = Lap, Wardrobe = wardrobe };
@@ -833,7 +832,7 @@ public partial class RaidScene : Node3D
         _eye.Follow = _settings.Follow && _asked.Focus is null;
         // Without a screen the mouse is always in the corner, and would pan the camera away.
         _camera.EdgePanning = _settings.EdgePan && !_asked.Headless;
-        _shoulder.Switch(_settings.Behind);
+        _head.Switch(_settings.Behind);
         _marks.Style = (ReachStyle)Mathf.Clamp(_settings.ReachStyle, 0, 2);
         _sound[Volume.Master] = _settings.Master;
         _sound[Volume.Effects] = _settings.Effects;
@@ -1216,7 +1215,8 @@ public partial class RaidScene : Node3D
             var open = _playback.Shown.ContainsKey(building.Id) || (_intent.Cursor is { } c && Plan.Inside(building.Outline, new Rules.Sites.Point(c.X, c.Z)));
             foreach (var actor in _cast.All)
                 open |= actor.Showing != Showing.Hidden && Plan.Inside(building.Outline, new Rules.Sites.Point(actor.Feet.X, actor.Feet.Z));
-            if (_shoulder.Holding ? OpenBehind(building) : open || Hides(building)) _openBuildings.Add(building.Id);
+            // Who sees with one of ours sees roofs and walls whole.
+            if (!_head.Holding && (open || Hides(building))) _openBuildings.Add(building.Id);
         }
         _site.Cutaway(_openBuildings, _camera.Lens.GlobalPosition);
     }
@@ -1276,8 +1276,8 @@ public partial class RaidScene : Node3D
         using var part = Stalls.Of("raid.listen");
         if (_warming) return;
         // From behind a soldier the ear is with him, wherever the free camera was left.
-        var at = _shoulder.Holding && _cast.Of(_shoulder.Whom ?? -1) is { } him ? him.Feet : _camera.Focus;
-        _sound.Listen(at, _camera.Lens.GlobalPosition, _listenIn ?? (((IRoom)_solids).Inside(at) is { } under && _openBuildings.Contains(under) ? under : null));
+        var at = _head.Holding && _cast.Of(_head.Whom ?? -1) is { } him ? him.Feet : _camera.Focus;
+        _sound.Listen(at, _camera.Lens.GlobalPosition, _listenIn ?? (((IRoom)_solids).Inside(at) is { } under && (_head.Holding || _openBuildings.Contains(under)) ? under : null));
         var mood = !_started ? Mood.Calm : _over ? Mood.Silent : _stage.Fighting || _stage.Mission is { AlarmRaised: true } ? Mood.Combat : Mood.Calm;
         if (mood == _mood) return;
         _mood = mood;

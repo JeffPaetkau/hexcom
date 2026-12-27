@@ -133,7 +133,7 @@ public sealed class SoldierFigure : IFigure
         if (how != Showing.Hidden)
         {
             _soldier.Visible = true;
-            _soldier.SetHighlight(how switch { Showing.Outline => SoldierHighlight.Outline, Showing.Faint => SoldierHighlight.Faint, _ => SoldierHighlight.None }, seconds);
+            _soldier.SetHighlight(how switch { Showing.Outline => SoldierHighlight.Outline, _ => SoldierHighlight.None }, seconds);
         }
         if (how == Showing.Hidden || _showing == Showing.Hidden) _soldier.Fade(how == Showing.Hidden ? 0f : 1f, seconds);
         _showing = how;

@@ -199,6 +199,19 @@ public sealed class Solids : IRoom
         return nearest * most;
     }
 
+    /// <summary>How far along a way the first solid thing is, metres; null if there is none so near. A door that stands open is none.</summary>
+    public float? First(Vector3 from, Vector3 way, float most)
+    {
+        var nearest = 1f;
+        Along(from, from + way * most, box =>
+        {
+            if (Enters(box, from, way * most) is { } share) nearest = Math.Min(nearest, share);
+            // They come cell by cell and not in order: as soon as one is met, all that begin before it have been.
+            return false;
+        });
+        return nearest < 1f ? nearest * most : null;
+    }
+
     /// <summary>Every box near a line, once each, from one end to the other until somebody has had enough.</summary>
     private void Along(Vector3 a, Vector3 b, Func<Box, bool> each)
     {
