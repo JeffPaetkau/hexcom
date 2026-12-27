@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace Hexcom.Game.Soldiers;
@@ -87,7 +88,7 @@ internal sealed class SoldierBody
             _hands!.Write(_skeleton, solver.OpenL, solver.OpenR, solver.Press);
         }
 
-        if (_morgan == null && _figure.IsInsideTree()) Live(solver);
+        if (Lively && _morgan == null && _figure.IsInsideTree()) Live(solver);
         _gun.Transform = gun;
         _under.Position = new Vector3(0, ground + 0.012f, 0);
         if (Slope != _slope) _under.SetInstanceShaderParameter(SlopeName, _slope = Slope);
@@ -106,6 +107,9 @@ internal sealed class SoldierBody
             _under.SetInstanceShaderParameter(BlotNames[which], _blots[which] = blot);
         }
     }
+
+    /// <summary>Off until it is cheap enough: <c>--lively</c> turns it on.</summary>
+    private static readonly bool Lively = OS.GetCmdlineUserArgs().Contains("--lively");
 
     /// <summary>What hangs on him swings a little behind him, and his cloth folds where he bends. One spring for the whole man: his pouches need no bones.</summary>
     private void Live(PoseSolver solver)
@@ -237,6 +241,7 @@ internal sealed class SoldierBody
         foreach ((string slot, string file) in new[] { ("base", "base"), ("orm", "orm"), ("relief", "normal") }) m.SetShaderParameter(slot, GD.Load<Texture2D>($"{Folder}{sheet}_{file}.webp"));
         m.SetShaderParameter("print_", GD.Load<Texture2D>($"{Folder}{(side == Faction.Squad ? "squad" : "enemy")}_print.webp"));
         m.SetShaderParameter("webbing", Webbing(side));
+        m.SetShaderParameter("lively", Lively);
         m.SetShaderParameter("creases", GD.Load<Texture2D>(Folder + "creases_normal.webp"));
         m.SetShaderParameter("tone", sheet == "kit" ? 0.72f : 1f);
         return Materials[key] = m;
