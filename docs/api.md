@@ -169,6 +169,16 @@ side by side.
   price besides.
 - `OrderPlan.TurnsTo` is the way he turns for a door, switch, panel or the core: at a door the middle of the opening as he sees it from there. `Turned` comes
   before `DoorMoved`. A walk through a door keeps its own facing.
+- **Work at the core.** `UseOrder` on the core in its stand puts in what points he has, up to what is left (`Prices.TakeCore`, 20; 95 was tried) and what can still be done this
+  round by everybody together (`Prices.CoreARound`, 0 for no limit, which is the default; 50 was tried). `OrderPlan.WorkLeft` is what would be left after it (0: he has it; null for every other
+  order), `Cost` what he puts in, and `Warning` says it in words, with both on: "45 of 95 points of work left after this, no more than 50 in a round. What is done stays done".
+  Refused: "The next lock lets go next round: 45 of 95 left". `MissionState.WorkLeft`, `WorkNow` and `WorkInAll` are for the card and the marker. The log has
+  `CoreLoosened(By, Left)` each time, and `CoreTaken` after it when nothing is left. Guards who hear it get `NoiseHeard` with `NoiseKind.Work`.
+  A dropped core is still picked up for 8.
+- **The locked stand** (`Mission.StandLocks`, off). With it on and the alarm up, `UseOrder` on the core takes `Prices.TakeCore` and all he has left: `OrderPlan.FreeNextTurn`,
+  `Warning` "Alarm: the stand is locked. Free at his next turn", `CoreUnlocking(By)` in the log, and `CoreTaken` right after his next `TurnBegan`. Hit but on his feet he goes on;
+  if he goes down the next has to start again. `MissionState.StandLocked` and `Unlocking` say so.
+- `Minds.Runner` is a yardstick, not an opponent: runs in and out and never shoots. If it wins half as often as the bot, running is too good.
 - `SideView.ExitAt(hex)` is the way out that can be taken from there. A refused `LeaveOrder` keeps its cost and says "6 m short of the way out" or "5 points
   needed, 3 left".
 - One shot out of turn until his own turn comes: `Rules.Reactions.ShotsBetweenTurns` is 1, and 0 is for as often as his bank pays for, as it was. It counts from
