@@ -123,7 +123,8 @@ public sealed partial class HandTest : Node
                 await Picture();
                 var odds = _referee.View.Plan(new FireOrder(_intent.Target!.Value, _intent.FireMode!.Name)).Shot?.Chance ?? 0;
                 Check("the panel, the bar and the rules give the same odds", _hud.State.Target is { } shown && Math.Abs(shown.Chance - odds) < 0.0001
-                    && Math.Abs((_hud.State.Actions.First(a => a.Id == _intent.Selected).Chance ?? 0) - odds) < 0.0001, $"{_hud.State.Target?.Chance} {odds}");
+                    && (_hud.State.Actions.First(a => a.Id == _intent.Selected).Chance is { } onBar ? Math.Abs(onBar - odds) < 0.0001 : me.Ap < _intent.FireMode!.Ap),
+                    $"{_hud.State.Target?.Chance} {odds}, on the bar {_hud.State.Actions.First(a => a.Id == _intent.Selected).Chance}, {me.Ap} points");
                 await Right(new Vector2(700f, 300f));
                 Check("a right click backs out and does not turn him", _intent.Mode == Mode.Move && me.Facing == faced);
                 var target = _intent.Targets()[0];
@@ -308,13 +309,14 @@ public sealed partial class HandTest : Node
 
             // A short right click turns him.
             var before = me.Facing;
-            var by = _at;
-            await Right(by + new Vector2(180f, 60f));
+            // Somewhere round him that is clear of the panels and not the way he faces already.
+            var by = Enumerable.Range(0, 12).Where(i => Bearings.Difference((float)me.Facing, i * 30f) is > 40f or < -40f)
+                .Select(i => _camera.Lens.UnprojectPosition(_cast.Of(me.Id)!.Feet + new Vector3(Mathf.Sin(i * Mathf.Pi / 6), 0, -Mathf.Cos(i * Mathf.Pi / 6)) * 5f))
+                .FirstOrDefault(p => new Rect2(60f, 110f, 1480f, 560f).HasPoint(p) && !_hud.Covers(p), new Vector2(800f, 300f));
+            await Right(by);
             await Ours();
-            // That may have been the way he faced already, or a panel, if he stands low on the screen: then the other way.
-            if (Math.Abs(me.Facing - before) <= 5) { await Right(by + new Vector2(-180f, -200f)); await Ours(); }
             if (Math.Abs(me.Facing - before) <= 5 && me.Ap < 10) GD.Print($"hand: {me.Name} has {me.Ap} points, too few to turn with");
-            else Check("a right click turns him", Math.Abs(me.Facing - before) > 5, $"{before:0} to {me.Facing:0} with {me.Ap} points");
+            else Check("a right click turns him", Math.Abs(me.Facing - before) > 5, $"{before:0} to {me.Facing:0} with {me.Ap} points, clicked {by}, cursor {_intent.Cursor}, he at {_cast.Of(me.Id)!.Feet}");
             before = me.Facing;
             log = _referee.View.LogLength;
             await Drag(new Vector2(700f, 400f), new Vector2(820f, 430f));
