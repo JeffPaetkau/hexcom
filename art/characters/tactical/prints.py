@@ -21,7 +21,8 @@ def share(f, part): return f > np.quantile(f, 1 - part)
 def arid():
     """Grey-green and dust: large soft shapes, brown twigs and pale flecks over them."""
     im = np.tile(lin((132, 125, 102)), (N, N, 1)); soft = np.clip(field(22) * .5 + .5, 0, 1)[..., None]; im = im * (1 - soft) + lin((118, 116, 93)) * soft
-    lay(im, share(lumps(17), .36), lin((93, 99, 78))); lay(im, share(lumps(11), .24), lin((146, 137, 112))); lay(im, share(lumps(8, 2.2), .15), lin((87, 75, 56))); lay(im, share(lumps(4.5, 2.6), .06), lin((62, 55, 43))); lay(im, share(lumps(3.2, 1.8), .045), lin((166, 157, 132))); return im
+    lay(im, share(lumps(17), .36), lin((93, 99, 78))); lay(im, share(lumps(11), .24), lin((146, 137, 112))); lay(im, share(lumps(8, 2.2), .15), lin((87, 75, 56))); lay(im, share(lumps(4.5, 2.6), .06), lin((62, 55, 43))); lay(im, share(lumps(3.2, 1.8), .045), lin((166, 157, 132)))
+    return im * .52 + lin((108, 101, 78)) * .44                 # dust and washing have drawn the colours together: strong camouflage looks new, and like a toy's
 
 
 def plain():

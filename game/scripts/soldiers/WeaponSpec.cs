@@ -56,14 +56,14 @@ public sealed record WeaponSpec(WeaponKind Kind, string Asset)
         {
             Fingers = "squad_rifle", Butt = new(0, 0.012f, 0.266f), Muzzle = new(0, 0.085f, -0.476f), Ring = new(-0.050f, 0.195f, -0.030f), Post = new(-0.050f, 0.195f, -0.176f), Relief = 0.16f, ForeEnd = new(-0.012f, 0.040f, -0.255f),
             Magazine = new(-0.012f, -0.050f, 0.135f), Burst = 3, Gap = 0.085f, Kick = new(0.026f, 1.9f, 0.6f),
-            Right = new Transform3D(new Basis(new Vector3(-0.2860f, -0.0953f, -0.9535f), new Vector3(-0.0388f, -0.9931f, 0.1110f), new Vector3(-0.9574f, 0.0688f, 0.2804f)).Orthonormalized(), new Vector3(0.0235f, -0.0057f, 0.0231f)),
-            Left = new Transform3D(new Basis(new Vector3(0.7106f, -0.4873f, -0.5076f), new Vector3(-0.4231f, 0.2804f, -0.8616f), new Vector3(0.5621f, 0.8270f, -0.0069f)).Orthonormalized(), new Vector3(-0.0239f, 0.0258f, -0.2548f)),
+            Right = new Transform3D(new Basis(new Vector3(-0.2860f, -0.0953f, -0.9535f), new Vector3(-0.0388f, -0.9931f, 0.1110f), new Vector3(-0.9574f, 0.0688f, 0.2804f)).Orthonormalized(), new Vector3(0.0227f, -0.0296f, 0.0234f)),
+            Left = new Transform3D(new Basis(new Vector3(0.7106f, -0.4873f, -0.5076f), new Vector3(-0.4231f, 0.2804f, -0.8616f), new Vector3(0.5621f, 0.8270f, -0.0069f)).Orthonormalized(), new Vector3(-0.0243f, 0.0251f, -0.2547f)),
         },
         [WeaponKind.GuardRifle] = new(WeaponKind.GuardRifle, "guard_rifle")
         {
             Fingers = "guard_rifle", Butt = new(0, 0.010f, 0.270f), Muzzle = new(0, 0.090f, -0.680f), Ring = new(0, 0.148f, 0.030f), Post = new(0, 0.146f, -0.120f), Relief = 0.09f, ForeEnd = new(-0.018f, 0.055f, -0.285f),
             Magazine = new(-0.012f, -0.095f, -0.142f), Burst = 3, Gap = 0.085f, Kick = new(0.026f, 1.9f, 0.6f),
-            Right = new Transform3D(new Basis(new Vector3(-0.2860f, -0.0953f, -0.9535f), new Vector3(-0.0388f, -0.9931f, 0.1110f), new Vector3(-0.9574f, 0.0688f, 0.2804f)).Orthonormalized(), new Vector3(0.0235f, -0.0057f, 0.0231f)),
+            Right = new Transform3D(new Basis(new Vector3(-0.2860f, -0.0953f, -0.9535f), new Vector3(-0.0388f, -0.9931f, 0.1110f), new Vector3(-0.9574f, 0.0688f, 0.2804f)).Orthonormalized(), new Vector3(0.0232f, -0.0297f, 0.0232f)),
             Left = new Transform3D(new Basis(new Vector3(0.7106f, -0.4873f, -0.5076f), new Vector3(-0.4231f, 0.2804f, -0.8616f), new Vector3(0.5621f, 0.8270f, -0.0069f)).Orthonormalized(), new Vector3(-0.0235f, 0.0464f, -0.2848f)),
         },
     };

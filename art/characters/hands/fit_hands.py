@@ -21,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
 OUT = os.path.join(ROOT, "game", "assets", "soldiers", "hand.json")
 MODEL = r"E:/hexcom/game/characters/morgan/morgan.glb"
-RIFLES = r"E:/hexcom/art/characters/sgt_morgan/cache/tactical/field/gear_rifles.npz"    # mesh_gear.py
+RIFLES = os.path.join(os.environ.get("SGT_TACTICAL", r"E:/hexcom/art/characters/sgt_morgan/cache/tactical/field"), "gear_rifles.npz")    # mesh_gear.py
 SOLE = 0.0362                                   # Morgan's origin above his soles
 WRIST = np.array([0.5746, 1.1397, -0.2029])     # Rig.cs: Hand.R
 # Rig.cs: PalmR, columns: along the fingers, across, out of the palm
@@ -209,13 +209,8 @@ def main():
     out["baked"] = kept["baked"]
     rifles = np.load(RIFLES)
     for name, left_at, thumb in (("squad_rifle", (-.004, .055, -.255), (-.036, .072)), ("guard_rifle", (-.004, .075, -.285), (-.034, .080))):
-        print(name); out[name] = hold(glove, points(rifles[name + ".v"].astype(float), rifles[name + ".t"]), [(0, -.004, .030)], left_at, (.001, .018, -.0590), thumb)
+        print(name); out[name] = hold(glove, points(rifles[name + ".v"].astype(float), rifles[name + ".t"]), [(0, -.028, .030)], left_at, (.001, .018, -.0590), thumb)
     out["service_rifle"] = kept["service_rifle"]                    # the specialists' weapons are still held as the first rifle was
-    if "--rifle-of-morgan" in sys.argv:
-        faces = np.fromfile(sys.argv[sys.argv.index("--rifle-of-morgan") + 1], "f4").reshape(-1, 3).astype(float)
-        out["carbine"] = hold(glove, points(faces, np.arange(len(faces)).reshape(-1, 3)), [(0, -.002, .026)], (-.004, .080, -.300), (.001, .016, -.0744))
-    else:
-        out["carbine"] = kept["carbine"]
     loose = {}
     for side in "LR":
         hand = Hand(glove, side, None); a = unit(np.cross(unit(hand.tip[0] - hand.joint[0, 0]), hand.palm[:, 2]))

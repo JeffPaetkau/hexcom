@@ -90,7 +90,7 @@ def outline(y, z, pts):
     """How far outside a closed line of points (z, y) in the side view."""
     P = np.asarray(pts, float)[:, ::-1]; Q = np.roll(P, -1, 0); q = np.stack([y, z], 1); d = np.full(len(q), 9.); inside = np.zeros(len(q), bool)
     for a, b in zip(P, Q):
-        e = b - a; w = q - a; k = np.clip(w @ e / (e @ e), 0, 1); d = np.minimum(d, np.linalg.norm(w - k[:, None] * e, axis=1)); c = (a[0] > q[:, 0]) != (b[0] > q[:, 0]); inside ^= c & (q[:, 1] < (b[1] - a[1]) * (q[:, 0] - a[0]) / (e[0] if e[0] else 1e-9) + a[1])
+        e = b - a; w = q - a; k = np.clip(w @ e / max(e @ e, 1e-12), 0, 1); d = np.minimum(d, np.linalg.norm(w - k[:, None] * e, axis=1)); c = (a[0] > q[:, 0]) != (b[0] > q[:, 0]); inside ^= c & (q[:, 1] < (b[1] - a[1]) * (q[:, 0] - a[0]) / (e[0] if e[0] else 1e-9) + a[1])
     return np.where(inside, -d, d)
 
 
@@ -123,7 +123,17 @@ def grad(f, p, e=.0012):
     return g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-9)
 
 
+_edges = []                                                                   # several coats of paint ask the same of the same points
+
+
 def edge(f, p, h=.006):
+    """Above 0 on outer edges, below 0 in corners."""
+    for g, q, k, e in _edges:
+        if g is f and q is p and k == h: return e
+    e = _edge(f, p, h); _edges.insert(0, (f, p, h, e)); del _edges[3:]; return e
+
+
+def _edge(f, p, h):
     """Above 0 on outer edges, below 0 in corners."""
     s = 0
     for d in ((1, 0, 0), (0, 1, 0), (0, 0, 1), (.6, .6, .5), (.6, -.6, .5), (-.6, .6, .5)):

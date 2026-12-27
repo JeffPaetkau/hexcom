@@ -3,7 +3,7 @@ The points hands and shots use are in game/scripts/soldiers/WeaponSpec.cs."""
 import numpy as np
 
 from gear import Piece, coat, step, within  # noqa: F401
-from sdf import V, axes, bands, box, cap, cut, cyl, groove, join, loc, meet, outline, slab, stroke
+from sdf import V, axes, bands, box, cap, cut, cyl, fbm, groove, join, loc, meet, noise, outline, slab, stroke
 
 BORE = .075
 STEEL, POLY, TAN, IRON = (.21, .213, .218), (.165, .163, .158), (.33, .30, .235), (.20, .20, .205)
@@ -100,23 +100,42 @@ def stroke_(p, pts, r): return stroke(p[:, 2], p[:, 1], pts) - r
 
 
 def compact(p):
-    """Ours: a closed-in bullpup, 75 cm. One shell from the butt to the muzzle, the sight a part of it, the magazine between grip and butt."""
-    x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; wide = np.interp(z, [-.43, -.17, -.02, .10, .12, .28], [.0185, .0275, .0275, .0265, .0235, .0225])
-    d = slab(p, [(-.432, .064), (-.432, .100), (-.424, .109), (-.180, .125), (.258, .119), (.276, .102), (.256, -.040), (.248, -.047), (.200, -.050), (.186, -.034), (.172, .006), (.156, .018), (.092, .030), (.030, .040), (-.062, .043), (-.092, .036), (-.128, .012), (-.150, .009), (-.420, .048)], wide, .009)
-    d = meet(d, (x * .80 + (y - .080) * .60) - np.interp(z, [-.43, -.17, .28], [.0285, .0405, .0370]), .001); d = meet(d, (x * .86 - (y - .058) * .51) - np.interp(z, [-.43, -.17, .28], [.0240, .0440, .0700]), .001)       # its shoulders and its belly slope
-    d = join(d, slab(p, [(-.186, .112), (-.180, .126), (-.156, .166), (-.150, .170), (-.064, .170), (-.058, .166), (-.030, .122), (-.028, .112)], .0190 - .10 * np.clip(y - .124, 0, .05), .004), .0008)                                   # the sight's housing
-    d = cut(d, bx(p, (0, .149, -.176), (.0095, .0095, .016), .002)); d = cut(d, bx(p, (0, .149, -.036), (.0085, .0085, .016), .002))
-    d = join(d, slab(p, [(-.476, .070), (-.476, .100), (-.420, .100), (-.420, .070)], .0150, .0042), .0006); d = cut(d, bx(p, (0, .085, -.480), (.0082, .0082, .026), .0015)); d = d + .0012 * groove(z + .444, .0012) * (x < .0172) * (z < -.434)
-    d = handle(p, d); d = join(d, slab(p, [(-.014, -.018), (-.058, -.019), (-.064, -.017), (-.126, .018), (-.118, .026), (-.060, -.010), (-.014, -.009)], .0085, .003), .002)
-    d = join(d, slab(p, [(.056, .036), (.092, -.058), (.098, -.063), (.180, -.053), (.184, -.046), (.168, .010), (.150, .036)], .0155, .004), .0005)                                                                   # the magazine
-    for a, b in ((.084, .121), (.140, .172)): d = d + .0014 * groove(stroke(z, y, [(a, .030), (b, -.052)]), .0014) * (x > .010) * (y < .022) * (z > .05)
-    plan = lambda pts, w=.0016, deep=.0016: deep * groove(stroke(z, y, pts), w) * (x > .008)  # noqa: E731
-    d = d + plan([(-.428, .066), (-.382, .058), (-.352, .080), (-.176, .082), (-.196, .046), (-.376, .056)]) + .0018 * np.clip(-outline(y, z, [(-.382, .060), (-.352, .079), (-.180, .081), (-.198, .048)]) / .002, 0, 1) * (x > .008)
-    d = d + plan([(-.424, .104), (-.176, .112), (-.012, .110), (.060, .108), (.052, .078), (-.010, .077), (-.026, .084), (-.10, .084)]) + plan([(.076, .122), (.066, .080), (.044, .062), (-.090, .060), (-.120, .020)]) + plan([(.10, .030), (.124, .044), (.190, .046), (.206, .040), (.228, -.046)])
-    d = d + .0024 * np.clip(-outline(y, z, [(-.004, .096), (.046, .096), (.040, .084), (-.010, .084)]) / .0015, 0, 1) * (x > .008) + .0030 * within(y, .088, .100) * bands(z + .30 + .6 * (y - .09), .020, .0050) * within(z, -.345, -.235) * (x > .010)
-    d = d + .0016 * groove(z - .254 - .14 * (y - .03), .0015) + .0014 * bands(y - .02, .0125, .0028) * (z > .256 + .14 * (y - .03)) * (x < .015)                                                                          # the rubber he shoulders it by
-    for a, b in ((-.402, .078), (.225, .098), (.226, .020), (-.078, .052)): d = d + .0012 * groove(np.hypot(y - b, z - a) - .0040, .0012) * (x > .010)
-    return cut(d, bx(p, (0, -.030, .232), (.05, .0045, .010), .002))
+    """Ours: a closed-in bullpup, 75 cm. A dark metal upper housing lies on a moulded lower one, with a gap all round; the barrel shows through the vents of its shroud, the sight has its own housing and glass, the magazine sits between grip and butt."""
+    x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; right = p[:, 0] > 0; wide = np.interp(z, [-.43, -.17, -.02, .10, .12, .28], [.0190, .0275, .0275, .0265, .0240, .0230])
+    d = slab(p, [(-.372, .054), (-.372, .076), (.256, .076), (.246, -.040), (.238, -.046), (.200, -.050), (.186, -.034), (.172, .006), (.156, .018), (.092, .030), (.030, .040), (-.062, .043), (-.092, .036), (-.128, .012), (-.150, .009), (-.350, .040)], wide, .006)
+    d = meet(d, (x * .86 - (y - .058) * .51) - np.interp(z, [-.43, -.17, .28], [.0240, .0440, .0700]), .001)
+    u = slab(p, [(-.400, .0785), (-.400, .098), (-.388, .108), (-.190, .1225), (.232, .119), (.250, .104), (.250, .0785)], wide - .0020, .004); u = meet(u, (x * .80 + (y - .080) * .60) - np.interp(z, [-.43, -.17, .28], [.0270, .0385, .0350]), .001)
+    core = slab(p, [(-.360, .060), (-.392, .098), (.262, .098), (.252, -.038), (.226, -.036), (.215, .060)], wide - .0050, .002)
+    # the shroud's vents, along its sides and on top, and the barrel in it
+    for k in range(5): c = -.366 + k * .034; h = slab(p, [(c - .011, .0865), (c - .006, .0985), (c + .013, .0985), (c + .008, .0865)], .05, 0); u = cut(u, np.maximum(h, .0125 - x), .0008); core = cut(core, np.maximum(h, .0125 - x))
+    for k in range(4): h = np.maximum(np.hypot(x, np.maximum(np.abs(z + .358 - k * .040) - .010, 0)) - .0050, .0985 - y); u = cut(u, h, .0008); core = cut(core, h)
+    d = join(join(d, u), core); barrel = np.hypot(x, y - .085); d = join(d, np.maximum(barrel - .0100, np.abs(z + .37) - .075)); d = join(d, np.maximum(barrel - .0135, np.abs(z + .404) - .006), .0004)
+    m = np.maximum(barrel - .0148, np.abs(z + .4525) - .0235); m = meet(m, (barrel - .0148 + np.abs(z + .4525) - .0235 + .003) * .7071, .0006); m = m + .0014 * groove(z + .432, .0014)
+    for c in (-.446, -.457): m = cut(m, np.maximum(np.maximum(np.abs(z - c) - .0032, np.abs(y - .085) - .0055), .0085 - x), .0005)
+    d = join(d, cut(m, np.maximum(barrel - .0062, z + .458), .0006), .0003)
+    # the sight: a clamp with two bolts, a housing, a hood round either glass, a knob on each side
+    d = join(d, slab(p, [(-.178, .116), (-.178, .1275), (-.034, .1275), (-.034, .116)], .0175, .0025), .0005); h = slab(p, [(-.182, .1300), (-.182, .1610), (-.174, .1690), (-.066, .1690), (-.036, .1560), (-.032, .1300)], .0195 - .12 * np.clip(y - .134, 0, .05), .0040); d = join(d, h, .0003); d = join(d, slab(p, [(-.177, .124), (-.177, .134), (-.037, .134), (-.037, .124)], .0150, .001))
+    d = cut(d, bx(p, (0, .1490, -.182), (.0118, .0118, .0080), .0025), .0004); d = cut(d, bx(p, (0, .1450, -.032), (.0098, .0088, .0075), .0025), .0004); d = d + .0014 * groove(z + .150, .0012) * (y > .131) * (y < .172) * (h < .004) + .0014 * groove(z + .078, .0012) * (y > .131) * (h < .004)
+    for r, a, e in ((.0085, .0245, .0015), (.0060, .0262, .001)): d = join(d, np.maximum(cyl(np.stack([y - .147, z + .114, x - a + .004], 1), r, .004, e), .012 - x), .0004)
+    for c in (-.156, -.056): d = join(d, np.maximum(np.hypot(y - .1215, z - c) - .0042, np.abs(x - .0165) - .0030), .0004)
+    d = handle(p, d); d = join(d, slab(p, [(-.014, -.018), (-.058, -.019), (-.064, -.017), (-.126, .018), (-.118, .026), (-.060, -.010), (-.014, -.009)], .0080, .0025), .0015)
+    # the magazine, ribbed, with a foot, and the lip of its well
+    g = slab(p, [(.057, .040), (.092, -.054), (.176, -.046), (.166, .010), (.148, .040)], .0150, .0030)
+    for a, b in ((.080, .115), (.104, .139), (.128, .163)): g = g + .0018 * groove(stroke(z, y, [(a, .024), (b, -.046)]), .0022) * (x > .010)
+    d = join(d, g, .0004); d = join(d, slab(p, [(.0885, -.0535), (.0935, -.0650), (.1800, -.0570), (.1795, -.0455)], .0172, .0030), .0004); d = join(d, slab(p, [(.052, .034), (.056, .022), (.160, .010), (.166, .024), (.120, .034)], .0190, .0025), .0008)
+    # behind: a rubber pad with ribs across it, and another for his cheek
+    d = join(d, slab(p, [(.2525, .108), (.2620, .112), (.2760, .100), (.2620, -.044), (.2500, -.050), (.2430, -.046)], .0215, .0040), .0002) + .0016 * bands(y - .02, .0115, .0026) * (z > .259 + .11 * (y - .05)) * (x < .0160); d = join(d, slab(p, [(.092, .117), (.100, .1235), (.216, .1225), (.226, .116)], .0170 , .0030), .0003) + .0010 * bands(z, .0080, .0020) * within(z, .104, .212) * (y > .1205) * (x < .013)
+    # where cases come out, on the right, the bolt in it and a lump that throws them clear; on the left the handle that charges it
+    d = cut(d, np.maximum(slab(p, [(.050, .0865), (.044, .1040), (.112, .1040), (.112, .0865)], .05, 0), np.where(right, .0175 - x, 1)), .0006); d = join(d, np.where(right, slab(p, [(.116, .084), (.116, .107), (.136, .100), (.140, .084)], .0295, .0040), 1), .001)
+    d = cut(d, np.maximum(np.maximum(np.abs(y - .1000) - .0030, np.abs(z + .050) - .055), np.where(right, 1, .0180 - x)), .0005); d = join(d, np.where(right, 1, box(np.stack([x - .0270, y - .1000, z + .082], 1), (.0090, .0045, .0085), .0020)), .0004)
+    # the lower housing: a panel for the hand that holds it, ribs in it, the lever over the grip, seams, bolts
+    e = outline(y, z, [(-.352, .0560), (-.330, .0690), (-.172, .0700), (-.186, .0400), (-.236, .0320)]); d = d + .0020 * step(-e, .0016) * (x > .008) * (y < .075) + .0022 * bands(z + .5 * y, .0125, .0036) * step(-e - .004, .002) * (x > .010) * -1. * (y < .075)
+    line = lambda pts, w=.0014, k=.0016: k * groove(stroke(z, y, pts), w) * (x > .008)  # noqa: E731
+    d = d + line([(-.146, .074), (-.146, .052), (-.090, .040)]) + line([(.030, .042), (.046, .060), (.180, .058), (.212, .030), (.230, -.046)]) + line([(-.196, .080), (-.196, .122)]) + line([(.022, .080), (.036, .096), (.036, .121)]); d = join(d, np.maximum(np.hypot(y - .0565, z - .012) - .0078, x - np.interp(z, [-.05, .05], [.0305, .0305])), .0003); d = join(d, np.maximum(stroke(z, y, [(.012, .0565), (-.012, .0600)]) - .0036, x - .0312), .0003)
+    d = d + .0020 * step(-outline(y, z, [(.186, .048), (.196, .016), (.236, .014), (.240, .048)]), .0014) * (x > .010)
+    for a, b in ((-.318, .0635), (-.120, .062), (.070, .066), (.226, .066), (.214, .100), (-.205, .098), (.010, .100)): d = d + .0014 * groove(np.hypot(y - b, z - a) - .0038, .0011) * (x > .010)
+    for a, b in ((-.342, .058), (.238, .054)): r = np.hypot(np.hypot(y - b + .006, z - a) - .0085, x - .0285) - .0021; d = join(d, np.where(right, 1, r), .0004); d = join(d, np.where(right, 1, np.maximum(np.hypot(y - b - .003, z - a) - .0050, np.abs(x - .025) - .0055)), .0004)
+    return d
 
 
 def angular(p):
@@ -139,25 +158,41 @@ def angular(p):
     return cut(d, bx(p, (0, -.022, .238), (.05, .012, .0045), .002))
 
 
-def shell(main, metal_, where, dark=lambda p: 0 * p[:, 0]):
-    """A painted or moulded shell and the metal that comes out of it: `where` says what is metal, `dark` what is rubber or glass."""
-    a = coat(main, rough=.66, metal=0, wear=(.33, .325, .31), wearing=1.1, dirt=.9, dust=.42); b = coat(metal_, rough=.46, metal=.35, wear=(.47, .46, .44), wearing=1.1, dirt=.7, dust=.25)
+def shell(*parts, scratches=.35):
+    """What a weapon is made of: (colour, roughness, metal, how much of it is worn, to what, dust, where it is); each lies over the one before."""
+    coats = [(coat(rgb, rough=ro, metal=me, wear=wear, wearing=worn, dirt=.8, dust=du), where) for rgb, ro, me, worn, wear, du, where in parts]
 
     def f(p, n, g):
-        from sdf import fbm, noise
-        x, y, m, k = a(p, n, g), b(p, n, g), np.clip(where(p), 0, 1), np.clip(dark(p), 0, 1); out = {q: x[q] * (1 - (m[:, None] if x[q].ndim > 1 else m)) + y[q] * (m[:, None] if x[q].ndim > 1 else m) for q in x}
-        scratch = np.clip((noise(p * [1, 7, 1.6], .011) - 1.45) * 2.5, 0, 1) * np.clip(fbm(p, .06) + .5, 0, 1) * (1 - k); out["rgb"] = out["rgb"] * (1 + .35 * scratch + .06 * fbm(p, .05))[:, None]; out["rgb"] = out["rgb"] * (1 - k[:, None]) + V(.040, .041, .043) * k[:, None]; return out
+        out = None
+        for a, where in coats:
+            x = a(p, n, g)
+            if out is None: out = x; continue
+            m = np.clip(where(p), 0, 1); out = {q: out[q] * (1 - (m[:, None] if x[q].ndim > 1 else m)) + x[q] * (m[:, None] if x[q].ndim > 1 else m) for q in x}
+        s = np.clip((noise(p * [1, 7, 1.6], .011) - 1.35) * 2.5, 0, 1) * np.clip(fbm(p, .06) + .6, 0, 1) * (out["rough"] > .3); out["rgb"] = np.clip(out["rgb"] + scratches * .22 * s[:, None] * (.6 + out["metal"][:, None]), 0, 1); out["rgb"] = out["rgb"] * (1 + .07 * fbm(p, .05) - .10 * np.clip(fbm(p + 1, .025), 0, 1))[:, None]; return out
     return f
+
+
+BARE, GREY = (.50, .49, .47), (.27, .265, .25)
 
 
 def rifles():
     """What everybody carries: ours and theirs."""
-    none = {"Pelvis": 1}
-    ours = shell((.215, .213, .205), STEEL, lambda p: np.maximum.reduce([step(-p[:, 2] - .434), within(p[:, 2], -.070, -.045) * within(p[:, 1], .001, .034) * (np.abs(p[:, 0]) < .0045)]),
-                 lambda p: np.maximum.reduce([step(p[:, 2] - .254 - .14 * (p[:, 1] - .03)), (np.abs(p[:, 0]) < .0100) * within(p[:, 1], .138, .160) * (np.abs(p[:, 2] + .106) > .040) * (np.abs(p[:, 2] + .106) < .075) * 1.]))
-    theirs = shell((.235, .245, .205), STEEL, lambda p: np.maximum.reduce([step(-p[:, 2] - .608), step(.0112 - np.hypot(p[:, 0], p[:, 1] - .09)) * (p[:, 2] < -.39), within(p[:, 2], -.067, -.003) * within(p[:, 1], .083, .102) * (p[:, 0] > .015), step(-.004 - p[:, 1] - .02) * within(p[:, 2], -.19, -.095), within(p[:, 2], -.062, -.042) * within(p[:, 1], -.012, .030) * (np.abs(p[:, 0]) < .0042)]),
-                   lambda p: np.maximum.reduce([step(p[:, 2] - .255), (np.abs(p[:, 0]) < .0122) * within(p[:, 1], .138, .160) * (np.abs(p[:, 2] + .040) > .062) * 1., step(.022 - np.hypot(p[:, 0], p[:, 2] - .02)) * (p[:, 1] < .022) * .6]))
-    return {"squad_rifle": Piece(compact, (-.036, -.085, -.490), (.036, .185, .292), ours, none, 2600, .0016), "guard_rifle": Piece(angular, (-.036, -.145, -.695), (.036, .185, .285), theirs, none, 2900, .0016)}
+    none = {"Pelvis": 1}; X = lambda p: np.abs(p[:, 0]); T = lambda p, a, b, c, d: within(p[:, 2], a, b) * within(p[:, 1], c, d)  # noqa: E731
+    ours = shell(((.150, .147, .136), .80, 0, .8, GREY, .20, None),
+                 ((.098, .100, .103), .52, .30, 1.5, BARE, .14, lambda p: step(p[:, 1] - .0775) * step(.2515 - p[:, 2])),
+                 ((.110, .110, .108), .60, .20, 1.3, BARE, .16, lambda p: step(p[:, 1] - .1290) * within(p[:, 2], -.19, -.02)),
+                 ((.175, .172, .165), .44, .60, 1.4, BARE, .08, lambda p: np.maximum.reduce([step(.0152 - np.hypot(X(p), p[:, 1] - .085)) * step(-p[:, 2] - .4005), step(.0112 - np.hypot(X(p), p[:, 1] - .085)) * step(-p[:, 2] - .2), T(p, -.070, -.046, .001, .036) * (X(p) < .0045), T(p, .042, .1135, .085, .105) * (p[:, 0] > .012) * (p[:, 0] < .0190),
+                                                                                                T(p, -.170, -.042, .1165, .1262) * (X(p) > .0172), T(p, .000, .022, .047, .066) * (X(p) > .0282), 1. * (p[:, 0] < -.0258) * (np.maximum(T(p, -.354, -.330, .040, .068), T(p, .226, .250, .036, .064))), T(p, -.092, -.072, .094, .106) * (p[:, 0] < -.0262)])),
+                 ((.125, .127, .128), .50, .35, 1.5, BARE, .12, lambda p: step(.036 - p[:, 1]) * within(p[:, 2] + .37 * p[:, 1], .062, .168) * (X(p) < .0176) * (p[:, 1] < .024)),
+                 ((.052, .052, .053), .86, 0, .3, (.11, .11, .10), .22, lambda p: np.maximum.reduce([step(p[:, 2] - .2445 - .11 * (p[:, 1] - .05)) * step(p[:, 2] - .2432), T(p, .090, .228, .1200, .14), T(p, -.132, -.096, .136, .158) * (X(p) > .0208), step(.012 - p[:, 1]) * within(p[:, 2], -.03, .05) * (X(p) > .0125) * (p[:, 1] > -.050)])),
+                 ((.018, .030, .036), .10, 0, 0, GREY, .05, lambda p: np.maximum(T(p, -.1752, -.172, .1365, .1615) * (X(p) < .0122), T(p, -.0412, -.038, .1355, .1545) * (X(p) < .0102))))
+    theirs = shell(((.165, .170, .140), .78, 0, .9, (.33, .325, .29), .22, None),
+                   ((.115, .115, .112), .55, .30, 1.4, BARE, .15, lambda p: np.maximum(step(p[:, 1] - .074) * step(.10 - .4 * (p[:, 1] - .07) - p[:, 2]), step(-p[:, 2] - .36))),
+                   ((.185, .182, .175), .45, .60, 1.4, BARE, .08, lambda p: np.maximum.reduce([step(-p[:, 2] - .608), step(.0112 - np.hypot(p[:, 0], p[:, 1] - .09)) * (p[:, 2] < -.39), T(p, -.067, -.003, .083, .102) * (p[:, 0] > .015), T(p, -.062, -.042, -.012, .030) * (X(p) < .0042)])),
+                   ((.130, .130, .126), .50, .35, 1.4, BARE, .14, lambda p: step(.026 - p[:, 1]) * within(p[:, 2], -.19, -.092)),
+                   ((.052, .052, .053), .86, 0, .3, (.11, .11, .10), .22, lambda p: np.maximum(step(p[:, 2] - .255), step(.022 - np.hypot(p[:, 0], p[:, 2] - .02)) * (p[:, 1] < .012) * (X(p) > .0125) * (p[:, 1] > -.050))),
+                   ((.018, .030, .036), .10, 0, 0, GREY, .05, lambda p: 1. * (X(p) < .0124) * within(p[:, 1], .137, .160) * (np.abs(p[:, 2] + .040) > .058) * (np.abs(p[:, 2] + .040) < .071)))
+    return {"squad_rifle": Piece(compact, (-.040, -.085, -.490), (.040, .185, .292), ours, none, 3800, .0014), "guard_rifle": Piece(angular, (-.036, -.145, -.695), (.036, .185, .285), theirs, none, 2900, .0016)}
 
 
 def weapons():

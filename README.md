@@ -54,7 +54,7 @@ dotnet test rules/Hexcom.Rules.Tests --nologo
 
 ## Pictures and bots
 
-Every change to what is seen is checked with a picture. `run.sh` opens a small muted window off the main monitor and gives up after some seconds:
+Every change to what is seen is checked with a picture. `run.sh` draws on a desktop nobody sees (`tools/unseen.py`: one run at a time, and it waits while somebody plays), muted, and gives up after some seconds:
 
 ```bash
 bash run.sh 60 --scenario firefight --shot E:/somewhere/out.png      # one moment, one picture

@@ -55,6 +55,7 @@ public sealed record SoldierLook(Faction Faction, SoldierRole Role)
     /// <summary>What he has on: the name of a mesh, and of an entry in <c>WEARS</c> in <c>art/characters/tactical/gear.py</c>.</summary>
     public string Outfit => (Faction, Role) switch
     {
+        (Faction.Squad, _) when Morgan.Plays(this) => "a0",
         (Faction.Squad, _) => "a" + (1 + Mathf.PosMod(Role switch { SoldierRole.Scout => 2, SoldierRole.Gunner => 1, SoldierRole.Marksman => 3, _ => 0 } + Variant, 5)),
         (_, SoldierRole.Trooper) => "off" + (1 + Mathf.PosMod(Variant, 3)),
         (_, SoldierRole.Officer) => "officer",

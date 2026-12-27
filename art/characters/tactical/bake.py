@@ -6,6 +6,7 @@
          orm: how open to the sky, roughness, metal; alpha: how readily dust settles there
        <cache>/gun_<weapon>.bin   for make_soldiers.gd
 """
+import hashlib
 import json
 import os
 import sys
@@ -206,18 +207,26 @@ def gear(job):
 def bake(faction, low, pieces, fr):
     owner, bary = raster(low["uv"].copy(), SIZE); at = np.argwhere(owner >= 0); tri = owner[at[:, 0], at[:, 1]]; bc = bary[at[:, 0], at[:, 1]][..., None]; say("texels", len(at), "used", round(len(at) / SIZE ** 2, 3))
     p = (low["v"][low["tri"][tri]] * bc).sum(1); n, x, s = fr; n = (n[tri] * bc).sum(1); x = (x[tri] * bc).sum(1); sg = s[tri, :1]; b = np.cross(n, x) * sg
+    kept = f"{R.CACHE}/pieces"; os.makedirs(kept, exist_ok=True); again = os.environ.get("SGT_AGAIN", "").split(","); held = {}
+    def known(name, i):
+        """What a piece said the last time of the very same places: heads and gear take a quarter of an hour. SGT_AGAIN=hood,legs asks those anew."""
+        path = f"{kept}/{faction}_{name}_{hashlib.md5(p[i].tobytes() + n[i].tobytes()).hexdigest()[:12]}.npy"; held[name] = path, i
+        if name in again or not os.path.exists(path): return False
+        C[i], W[i], O[i] = np.split(np.load(path), [4, 7], 1); held.pop(name); return True
+
     m = len(at); C, W, O = np.zeros((m, 4), np.float32), n.copy(), np.zeros((m, 4), np.float32); piece = low["piece"][tri]
     i = np.flatnonzero(piece == 0)
     if len(i): cloth(faction, p, n, i, C, W, O)
     jobs = []
     for j, name in enumerate(low["names"]):
         i = np.flatnonzero(piece == j)
-        if not j or not len(i): continue
+        if not j or not len(i) or known(str(name), i): continue
         if isinstance(pieces[str(name)], G.Head): face(pieces[str(name)].name, p, n, i, C, W, O); say(name)
         else: jobs += [(faction, str(name), p[k].astype(float), n[k], k) for k in np.array_split(i, 1 + len(i) // 250000)]
     with ProcessPoolExecutor(min(3, JOBS)) as pool:
         for k, c, w, o in pool.map(gear, jobs): C[k], W[k], O[k] = c, w, o
-    say("gear done"); W /= np.maximum(np.linalg.norm(W, axis=1, keepdims=True), 1e-9)
+    for path, i in held.values(): np.save(path, np.c_[C[i], W[i], O[i]])
+    say("gear done", len(held), "anew"); W /= np.maximum(np.linalg.norm(W, axis=1, keepdims=True), 1e-9)
     tn = np.stack([(W * x).sum(1), (W * b).sum(1), (W * n).sum(1)], 1); tn[:, 2] = np.maximum(tn[:, 2], .08); tn /= np.linalg.norm(tn, axis=1, keepdims=True)
 
     def sheet(vals, empty):

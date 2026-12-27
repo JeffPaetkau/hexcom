@@ -60,14 +60,14 @@ public partial class Soldier : Node3D
     /// <summary>A soldier ready to be added to the scene.</summary>
     public static Soldier Create(SoldierLook look)
     {
-        var s = new Soldier { Name = $"{look.Faction}{look.Role}", _look = look, _weapon = Morgan.Plays(look) ? Morgan.Carbine : WeaponSpec.Of(look.WeaponOrDefault) };
+        var s = new Soldier { Name = $"{look.Faction}{look.Role}", _look = look, _weapon = WeaponSpec.Of(look.WeaponOrDefault) };
         s._luck.Seed = (ulong)(look.Seed * 7919 + (int)look.Role * 31 + 17);
         s._seed = s._luck.RandfRange(0, 100);
         s.Scale = Vector3.One * look.Stature;
         s._body = new SoldierBody(s, look, s._weapon);
         s._gait.Be(new Manner((int)(s._luck.Randi() % 100000), s._luck.RandfRange(0.95f, 1.05f), s._luck.RandfRange(0.8f, 1.2f), s._luck.RandfRange(-1.5f, 2.5f)));
         if (look.Faction == Faction.Enemy) s._solver.Behind = 0.185f;
-        Vector3[] pockets = Fit.Pocket(Morgan.Plays(look) ? "morgan" : look.Outfit, s._body, s._weapon);
+        Vector3[] pockets = Fit.Pocket(look.Outfit, s._body, s._weapon);
         s._solver.Fits(pockets); s._trial.Fits(pockets);
         s._feet.Landed += (_, at) => s.Cue?.Invoke(SoldierCue.Step, at);
         return s;
@@ -80,8 +80,8 @@ public partial class Soldier : Node3D
     public static void Measure(SoldierLook look)
     {
         var stand = new Node3D();
-        var weapon = Morgan.Plays(look) ? Morgan.Carbine : WeaponSpec.Of(look.WeaponOrDefault);
-        Fit.Pocket(Morgan.Plays(look) ? "morgan" : look.Outfit, new SoldierBody(stand, look, weapon), weapon);
+        var weapon = WeaponSpec.Of(look.WeaponOrDefault);
+        Fit.Pocket(look.Outfit, new SoldierBody(stand, look, weapon), weapon);
         stand.Free();
     }
 
