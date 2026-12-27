@@ -524,6 +524,17 @@ def grenade_earth(rng, i):
     return fade(y[:int(2.8 * SR)], 0.5)
 
 
+@takes('grenade_far', 5, -20)
+def grenade_far(rng, i):
+    """From a hundred metres: the heaviest rifles as heard down the range, at less than half their speed, and what the land gave back with them."""
+    f, t = DOWN_HEAVY[i]
+    x = pitch(hp(mono(cut(GUNS + f, t, 1.5)), 60), 0.45)
+    k = int(0.12 * SR)
+    y = lp(x, 900) * 2.0
+    y[:k] = lp(x, 420, 3)[:k] * 0.7 + y[:k] * np.linspace(0, 1, k) ** 2
+    return fade(y, 1.6, 0.003)
+
+
 @takes('grenade_throw', 4, -26)
 def grenade_throw(rng, i):
     y = silence(0.6)

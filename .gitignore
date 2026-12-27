@@ -43,3 +43,6 @@ tmp/
 # The photoreal Morgan made light for the raid: written by art/characters/tactical/morgan.sh; whether he is published is not decided
 game/assets/soldiers/morgan/
 __pycache__/
+
+# Sounds cut from an old film library whose rights are not quite certain: written by tools/sound/film.py, played where they are, and missed by nobody where they are not
+game/assets/sound/local/

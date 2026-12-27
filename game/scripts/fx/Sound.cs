@@ -97,7 +97,8 @@ public partial class Sound : Node
     public override void _EnterTree()
     {
         Instance = this;
-        _muted = OS.GetCmdlineUserArgs().Contains("--shot") || DisplayServer.GetName() == "headless";
+        var asked = OS.GetCmdlineUserArgs();
+        _muted = asked.Contains("--shot") || DisplayServer.GetName() == "headless" && !asked.Contains("--sound-test");
         MakeBuses();
         Recall();
         foreach (var which in Enum.GetValues<Volume>()) Apply(which);
@@ -182,10 +183,14 @@ public partial class Sound : Node
         var way = WayFrom(at, row.Carry);
         if (row.Gain + gainDb + way.Gain < -52f) return;
         var bus = (row.Loud ? "Loud" : "Quiet") + (way.Roofed ? "Roofed" : "");
+        // Of a blast far off there is no edge left and no earth coming down, only the boom and the land under it.
+        var far = cue == Cue.Grenade ? Mathf.SmoothStep(50f, 110f, way.Metres) : 0f;
+        if (far > 0.02f) After(way.Seconds, () => There(SoundTable.FarBlast, at, row.Gain + gainDb + Mathf.LinearToDb(MathF.Sqrt(far)), way, bus, cue));
+        var near = far < 0.98f ? Mathf.LinearToDb(MathF.Sqrt(1f - far)) : Off;
         foreach (var layer in row.Layers)
         {
-            if (GD.Randf() > layer.Chance) continue;
-            After(way.Seconds + (float)GD.RandRange(layer.Late, Math.Max(layer.Late, layer.LateMost)), () => There(layer, at, row.Gain + gainDb, way, bus, cue));
+            if (near <= Off || GD.Randf() > layer.Chance) continue;
+            After(way.Seconds + (float)GD.RandRange(layer.Late, Math.Max(layer.Late, layer.LateMost)), () => There(layer, at, row.Gain + gainDb + near, way, bus, cue));
         }
         if (cue == Cue.Grenade) Answer(at, way, 2f, slaps: 3);
     }
@@ -337,8 +342,8 @@ public partial class Sound : Node
         return true;
     }
 
-    /// <summary>Seconds before the same thing may be heard again. One pop of smoke may be told of twice, as a noise and as a cloud.</summary>
-    private static double Again(Cue cue) => cue == Cue.SmokePop ? 1.2 : 0.018;
+    /// <summary>Seconds before the same thing may be heard again. One pop of smoke may be told of twice, as a noise and as a cloud; and a man hit three times by a burst cries out once.</summary>
+    private static double Again(Cue cue) => cue switch { Cue.SmokePop => 1.2, Cue.Hurt => 0.9, _ => 0.018 };
 
     /// <summary>One of the takes, and neither of the last two if there are enough.</summary>
     private AudioStream? Take(string file)
@@ -358,13 +363,13 @@ public partial class Sound : Node
         using var part = Stalls.Of("sound.load");
         if (_takes.TryGetValue(file, out var had)) return had;
         var takes = _takes[file] = new List<AudioStream>();
-        foreach (var folder in new[] { "rec/", "" })
+        foreach (var folder in new[] { "local/", "" })
         {
             if (Read($"{folder}{file}") is { } only) takes.Add(only);
             for (var i = 1; Read($"{folder}{file}_{i}") is { } take; i++) takes.Add(take);
             if (takes.Count > 0) break;
         }
-        if (takes.Count == 0) GD.PushWarning($"no sound {file}");
+        if (takes.Count == 0 && !SoundTable.Spare.Contains(file)) GD.PushWarning($"no sound {file}");
         return takes;
     }
 

@@ -732,7 +732,11 @@ public sealed partial class Playback
     {
         if (Drawn(h.Soldier) is not { } hurt) return;
         var from = h.By is { } by && _cast.Of(by) is { } a ? a.Feet : hurt.Feet + Bearings.Ahead(hurt.Bearing);
-        if (h.HitPointsLeft > 0) hurt.Figure.Hit(from);
+        if (h.HitPointsLeft > 0)
+        {
+            hurt.Figure.Hit(from);
+            Ear?.PlayAt(Cue.Hurt, hurt.Chest);
+        }
         _hud.Pop(hurt.Figure.HeadTop, $"-{h.Damage}", PopKind.Damage);
         var ours = _stage.IsOurs(h.Soldier);
         var who = h.By is { } shooter ? $"{Capital(NameOf(shooter))} hits {NameOf(h.Soldier)} for {h.Damage}." : $"{Capital(NameOf(h.Soldier))} is hit for {h.Damage}.";
@@ -753,6 +757,7 @@ public sealed partial class Playback
         var ours = _stage.IsOurs(d.Soldier);
         var from = d.By is { } by && _cast.Of(by) is { } a ? a.Feet : lost.Feet + Bearings.Ahead(lost.Bearing);
         _cast.Drop(lost, from, false);
+        Ear?.PlayAt(Cue.HurtLast, lost.Chest);
         Ear?.PlayAt(Cue.BodyFall, lost.Feet);
         _hud.Pop(lost.Figure.HeadTop, "Down", PopKind.Killed);
         _hud.AddLog(new LogLine($"{Capital(NameOf(d.Soldier))} is down.", ours ? LogKind.Warning : LogKind.Ours));

@@ -12,7 +12,7 @@ public enum Cue
     HitConcrete, HitMetal, HitDirt, HitGlass, HitBody, HitArmour, HitField, HitWood, GlassBreak,
 
     // Feet and bodies.
-    StepDirt, StepConcrete, StepMetal, CrouchStep, BodyFall, Vault, Webbing,
+    StepDirt, StepConcrete, StepMetal, CrouchStep, BodyFall, Vault, Webbing, Hurt, HurtLast,
 
     // The place.
     DoorOpen, DoorShut, AlarmPanel, RadioOurs, RadioTheirs, RadioKey, Shout, DropShip, DataCore, Sheet, ChainLink,
