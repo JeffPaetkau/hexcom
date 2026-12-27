@@ -662,6 +662,9 @@ public sealed record BriefingView
     public IReadOnlyList<string> Opposition { get; init; } = Array.Empty<string>();
     public PlanMap? Plan { get; init; }
 
+    /// <summary>A picture to stand behind the page until the place itself is there, by its file.</summary>
+    public string? Behind { get; init; }
+
     /// <summary>Asked beside the Begin button, such as how hard it is to be. One or two; a change raises <see cref="BattleHud.OptionChanged"/>.</summary>
     public IReadOnlyList<OptionView> Choices { get; init; } = Array.Empty<OptionView>();
 }
@@ -703,7 +706,11 @@ public enum PlanMarkKind { WayIn, Objective, Start, Exit, Enemy }
 public sealed record PlanMark(PlanMarkKind Kind, Vector2 At, string Label);
 
 /// <param name="Bounds">The part of the world to fit in the frame.</param>
-public sealed record PlanMap(Rect2 Bounds, IReadOnlyList<PlanShape> Shapes, IReadOnlyList<PlanMark> Marks);
+public sealed record PlanMap(Rect2 Bounds, IReadOnlyList<PlanShape> Shapes, IReadOnlyList<PlanMark> Marks)
+{
+    /// <summary>A picture of the place from straight above, by its file, and what of the ground is on it.</summary>
+    public (string File, Rect2 Of)? Photo { get; init; }
+}
 
 public enum Outcome { Won, Lost, Abandoned }
 

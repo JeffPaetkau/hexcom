@@ -243,6 +243,9 @@ public partial class BattleHud : CanvasLayer
     /// <summary>Open it, or give it new contents while it is open; then what has been chosen on it stays chosen.</summary>
     public void OpenBriefing(BriefingView view) { _briefing.Give(view); _briefing.Arrive(0.3f); }
 
+    /// <summary>The place itself is drawn behind the page now, and the picture that stood for it can go.</summary>
+    public void SceneIsUp() => _briefing.SceneUp = true;
+
     public void CloseBriefing() => _briefing.Close();
 
     public void OpenDebrief(DebriefView view) { _debrief.View = view; _debrief.Arrive(1f); }

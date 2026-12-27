@@ -6,10 +6,10 @@ using static Hexcom.Game.Interface.HudStyle;
 
 namespace Hexcom.Game.Interface;
 
-/// <summary>Bottom middle: what he can do, as a row of words with the key and the price of each, and a line above it saying what the lit one is.</summary>
+/// <summary>Bottom middle: what he can do, each with its sign, its name, its key and its price, and a line above it saying what the lit one is.</summary>
 public partial class ActionBar : HudPart
 {
-    private const float Least = 58f, Tall = 40f, Head = 28f, Foot = 0f, Between = 12f;
+    private const float Least = 64f, Sign = 28f, Tall = 40f + Sign, Head = 28f, Foot = 0f, Between = 12f;
 
     protected override bool Wants(HudState s) => s.Actions.Count > 0 && s.Phase is HudPhase.Orders or HudPhase.Busy;
 
@@ -42,7 +42,7 @@ public partial class ActionBar : HudPart
         return State.Actions.OrderBy(a => Rank(a.Kind)).ToList();
     }
 
-    private static float WideOf(ActionView a) => Mathf.Max(Least, HudStyle.Width(NameOf(a), Strong, 15) + 20 + (a.Danger is not null && a.Refusal is null ? 8 : 0));
+    private static float WideOf(ActionView a) => Mathf.Max(Least, HudStyle.Width(NameOf(a), Strong, 15) + 20);
 
     private static string NameOf(ActionView a) => HudIcons.Short(a.Kind) + (a.Badge is { } badge ? " ×" + badge.TrimStart('x', '×') : "");
 
@@ -78,7 +78,7 @@ public partial class ActionBar : HudPart
             var action = actions[i];
             if (i > 0 && Group(action.Kind) != Group(actions[i - 1].Kind))
             {
-                DrawRect(new Rect2(x + Between / 2, Head + 9, 1, Tall - 18), Hair);
+                DrawRect(new Rect2(x + Between / 2, Head + 10, 1, Tall - 20), Hair);
                 x += Between;
             }
             var cell = new Rect2(x, Head, WideOf(action), Tall);
@@ -98,16 +98,18 @@ public partial class ActionBar : HudPart
     private void PaintCell(Rect2 cell, ActionView action, bool selected, bool hot, bool refused)
     {
         if (selected || hot) DrawRect(cell.Grow(-1), new Color(1, 1, 1, selected ? 0.11f : 0.06f));
-        if (selected) DrawRect(new Rect2(cell.Position.X + 1, cell.End.Y - 3, cell.Size.X - 2, 2), Ink);
+        if (selected) DrawRect(new Rect2(cell.Position.X + 1, cell.End.Y - 3, cell.Size.X - 2, 2), Amber);
 
-        var left = cell.Position + new Vector2(10, 0);
-        var end = this.Words(left + new Vector2(0, 4), NameOf(action), Strong, 15, refused ? Faint.Fade(0.75f) : selected || hot ? Ink : Soft.Lerp(Ink, 0.4f));
+        // By the sign first: full when it can be done, warm when it is what he is about to do, and plainly out of it when it cannot.
+        this.Icon(HudIcons.Of(action.Kind), new Vector2(cell.GetCenter().X, cell.Position.Y + 18), 25, refused ? Faint.Fade(0.42f) : selected ? Amber : Ink);
+        var left = cell.Position + new Vector2(10, Sign);
+        this.Words(left + new Vector2(0, 4), NameOf(action), Strong, 15, refused ? Faint.Fade(0.75f) : selected || hot ? Ink : Soft.Lerp(Ink, 0.4f));
         // Seen without pointing at it: what is dangerous must not wait to be asked.
-        if (action.Danger is not null && !refused) DrawRect(new Rect2(left.X + end + 4, cell.Position.Y + 8, 4, 4), Amber);
+        if (action.Danger is not null && !refused) this.Icon("warning", new Vector2(cell.End.X - 11, cell.Position.Y + 11), 12, Amber);
         this.Words(left + new Vector2(0, 21), KeyOf(action.Kind), Body, 14, Faint.Fade(refused ? 0.7f : 1f));
         // A chance is always at somebody: without a target marked on the map it would say nothing.
-        if (action.Chance is { } chance && !refused && State.Target is not null) this.WordsRight(new Vector2(cell.End.X - 10, cell.Position.Y + 20), Percent(chance), Strong, 15, OfChance(chance));
-        else if (action.Cost is { } cost) this.WordsRight(new Vector2(cell.End.X - 10, cell.Position.Y + 21), $"{cost}", Body, 14, refused ? Faint.Fade(0.7f) : Soft);
+        if (action.Chance is { } chance && !refused && State.Target is not null) this.WordsRight(new Vector2(cell.End.X - 10, left.Y + 20), Percent(chance), Strong, 15, OfChance(chance));
+        else if (action.Cost is { } cost) this.WordsRight(new Vector2(cell.End.X - 10, left.Y + 21), $"{cost}", Body, 14, refused ? Faint.Fade(0.7f) : Soft);
     }
 
     private void PaintLine(ActionView action, float width)

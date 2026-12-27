@@ -14,7 +14,7 @@ namespace Hexcom.Game;
 /// </summary>
 /// <remarks>
 /// For pictures, after <c>--</c>: <c>--shot out.png</c>, <c>--focus x,z</c>, <c>--yaw</c>, <c>--pitch</c>, <c>--zoom</c>; or a free camera with
-/// <c>--eye x,y,z --at x,y,z --fov 40</c>. <c>--open main,barracks</c> takes roofs off, <c>--doors</c> opens doors, <c>--alarm</c>, <c>--break</c>, <c>--taken</c>,
+/// <c>--eye x,y,z --at x,y,z --fov 40</c>. <c>--above --off fog --size 2048x1288</c> is the briefing's picture from straight above, to be taken again when anything moves. <c>--open main,barracks</c> takes roofs off, <c>--doors</c> opens doors, <c>--alarm</c>, <c>--break</c>, <c>--taken</c>,
 /// <c>--people</c> stands dummies at the places, <c>--foes</c> their soldiers beside every pod, <c>--size 1920x1080</c>. <c>--bench</c> draws at 3840 by 2160 with FSR at 0.67 off the screen and prints frame times. <c>--bake folder</c> paints the ground again from the scanned textures, to be done whenever anything in the outpost has moved; <c>--pack folder</c> and <c>--sky file</c> boil down the scanned models and the sky. <c>--batch file</c> takes a picture for each line of arguments in a file.
 /// </remarks>
 public partial class SiteDemo : Node3D
@@ -127,6 +127,16 @@ public partial class SiteDemo : Node3D
             _free = new Camera3D { Fov = Value("--fov") is { } f ? Numbers(f)[0] : 45, Near = 0.1f, Far = 9000 };
             _host.AddChild(_free);
             _free.LookAtFromPosition(new Vector3(e[0], e[1], e[2]), new Vector3(a[0], a[1], a[2]), Vector3.Up);
+            _free.Current = true;
+        }
+
+        if (Has("--above"))
+        {
+            var ground = Play.Papers.OnPhoto(site);
+            _free = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = ground.Size.Y, Near = 1f, Far = 400 };
+            _host.AddChild(_free);
+            var middle = ground.GetCenter();
+            _free.LookAtFromPosition(new Vector3(middle.X, 150, middle.Y), new Vector3(middle.X, 0, middle.Y), Vector3.Forward);
             _free.Current = true;
         }
 

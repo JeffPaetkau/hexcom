@@ -39,6 +39,14 @@ public partial class HudDemo : Node3D
 
     public override void _Ready()
     {
+        var given = OS.GetCmdlineUserArgs();
+        if (Array.IndexOf(given, "--icons") is >= 0 and var n && n + 1 < given.Length)
+        {
+            HudIcons.Sheet().SavePng(given[n + 1]);
+            SetProcess(false);
+            GetTree().Quit();
+            return;
+        }
         var args = OS.GetCmdlineUserArgs();
         string? Value(string flag) { var at = Array.IndexOf(args, flag); return at >= 0 && at + 1 < args.Length ? args[at + 1] : null; }
 
