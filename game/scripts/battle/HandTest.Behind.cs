@@ -169,8 +169,8 @@ public sealed partial class HandTest
             // Not what stands behind a wall from there.
             Vector3 from = _camera.Lens.GlobalPosition, to = _referee.View.Field.Stand(hex).ToVector() + Vector3.Up * 0.05f;
             // Nor behind a rise in the ground.
-            for (var share = 0.05f; share < 0.97f; share += 0.02f)
-                if (from.Lerp(to, share) is var on && on.Y < (float)_camera.Terrain!.Height(on.X, on.Z)) return false;
+            for (var share = 0.05f; share < 0.95f; share += 0.01f)
+                if (from.Lerp(to - Vector3.Up * 0.05f, share) is var on && on.Y - 0.02f < (float)_camera.Terrain!.Height(on.X, on.Z)) return false;
             return _intent.Stops?.Invoke(from, (to - from).Normalized()) is not { } stop || stop > from.DistanceTo(to) - 0.1f;
         }
         var seen = all.Where(r => !_camera.Lens.IsPositionBehind(_referee.View.Field.Stand(r.Hex).ToVector()) && free.HasPoint(OnScreen(r.Hex)) && Clear(r.Hex) && Open(r.Hex))

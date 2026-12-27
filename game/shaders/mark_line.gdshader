@@ -47,7 +47,8 @@ void fragment() {
 	float depth = texture(depth_tex, SCREEN_UV).r;
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
 	float hidden = smoothstep(slack, slack + 0.10, v.z / v.w - far);
-	float k = on * COLOR.a * strength * mix(1.0, behind, hidden);
+	// Seen with one of ours, what starts at his own eyes or muzzle would lie across the back of his head: it begins a step before him.
+	float k = on * COLOR.a * strength * mix(1.0, behind, hidden) * smoothstep(0.9, 2.2, -far);
 	// The core covers what is under it and a dark seam runs along both its sides, so lamplit paving neither shines through nor washes it out.
 	float seam = (1.0 - smoothstep(wide * 1.6, wide * 3.2, d)) * (1.0 - core);
 	ALBEDO = (mix(hue, vec3(1.0), pulse * 0.5) * core * 0.9) * k * brightness;

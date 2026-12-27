@@ -15,7 +15,7 @@ Time must be felt to pass when others act unseen.
 - Movement from recordings (walk, run, limp, falls, idling); trained aim and ready positions. Drawn speed is capped at human pace.
 - Gunfire and steps from recordings, with distance, walls and echo. No stings, music off.
 - A sober screen with a mission clock that runs on while others act unseen.
-- The camera behind the active soldier (M; the free one is the default). A guard not in sight now is a veil in the shape of a soldier.
+- Seeing with the active soldier, tight behind his head and locked (M; the free camera is the default). A guard not in sight now is a veil in the shape of a soldier.
 
 **How hard it is.** On Normal a bot wins 81 of 160 raids with trainees (83 in the version Jeff finished) and loses 2.8 of 4 soldiers a raid.
 Easy and Hard with trainees: 115 and 22 of 160. The bot compares versions; it does not say how hard the game is for a person.
@@ -26,8 +26,7 @@ Easy and Hard with trainees: 115 and 22 of 160. The bot compares versions; it do
   then kept in `user://worn`). The longest standstill meanwhile is half a second, seldom one; 0.3 was the aim. It is the engine taking in what the other
   thread has just made, the ground last: putting the outpost in piece by piece did not shorten it.
 - Standing still, a man may be up to 14 cm inside what he crouches against (the water tank).
-- The camera behind him loses him for up to half a second behind a rock or a corner he stands right against, while it goes round; whoever is watched is
-  off the free picture in 3 % of frames.
+- Whoever is watched is off the free picture in 3 % of frames.
 - Morgan's thin aerial comes and goes at 14 m, where he changes his level of detail; lying on a wall the vest stands off a man's back and shows the
   ground through. The other changes of level (9 and 25 m) cannot be seen, standing or walking.
 - At 4K a few frames of 33 ms and more with the game idle: between the card and the screen, cause not found. In a whole raid the longest is 70 ms, when
@@ -35,7 +34,7 @@ Easy and Hard with trainees: 115 and 22 of 160. The bot compares versions; it do
 - Wind, generator, our own radio, brass, cloth and hits on concrete and earth are still made or put together from pieces; better recordings (freesound, `docs/sound_wanted.md` set B) are
   on their way. Explosions, glass, steel, doors, siren, shouts and the guards' radio are real only where `game/assets/sound/local` is: on Jeff's PC, not in git, for the studios' consent
   is not certain (`game/assets/sound/SOURCES.md`). Elsewhere the made ones play.
-- No person has listened to the sound or tried the camera behind the soldier for a whole raid.
+- No person has listened to the sound or played a whole raid seeing with the soldier.
 - On overwatch, the player is not told why no shot was offered at somebody who crossed the arc.
 
 **Jeff's word, 27 December**
