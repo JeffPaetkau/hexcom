@@ -65,6 +65,23 @@ def stuff(dye=.5, shade=1., rough=.93, dust=.3, seams=None, rgb=None, dark=None)
     return paint
 
 
+def webbing(dye=.5, shade=1., dust=.35, lines=None, across=None):
+    """Nylon tape and Cordura: every length of it has faded in its own way, is rubbed pale along its edges, dark where one lies on another, and sewn with a row of stitches.
+    lines(p, n): how far from the nearest edge of a tape, m, and how far along it; across: more dark, from (p, n)."""
+    base = stuff(dye, shade, dust=dust)
+
+    def paint(p, n, f):
+        c = base(p, n, f); e, along = lines(p, n) if lines else (np.full(len(p), 9.), np.zeros(len(p))); out = edge(f, p, .0045); sewn = np.clip(1 - np.abs(e - .0034) / .0011, 0, 1) * (np.sin(along * 2 * np.pi / .0056) > -.2)
+        k = (1 + .34 * np.clip(out, 0, .5)) * (1 - 1.05 * np.clip(-out - .02, 0, .5)) * (1 + .10 * np.sin(along * 2 * np.pi / .0021) * (e < .03)) * (1 + .16 * np.clip(1 - e / .0022, 0, 1)) * (1 - .34 * np.clip(1 - np.abs(e + .0014) / .0016, 0, 1)) * (1 + .11 * fbm(p, .16)) * (1 + .05 * noise(p, .0022))
+        k = k * (1 - .55 * np.clip(across(p, n), 0, 1)) if across else k; c["rgb"] = np.clip(c["rgb"] * (k * (1 + .42 * sewn))[:, None], 0, 1); c["rough"] = np.clip(c["rough"] - .10 * np.clip(1 - e / .03, 0, 1) + .05 * noise(p, .01), .3, 1); return c
+    return paint
+
+
+def stitched(e, along):
+    """How a tape's own thickness, its hem and its stitches stand out, m."""
+    return .0009 * step(e, .0016) + .0005 * np.clip(1 - np.abs(e - .0034) / .0010, 0, 1) * (np.sin(along * 2 * np.pi / .0056) > -.2) - .0007 * np.clip(1 - np.abs(e - .0034) / .0022, 0, 1)
+
+
 def side(s): return "R" if s > 0 else "L"
 def crease(p, deep=.003, size=.06): return deep * fbm(p * V(1, .55, 1), size)
 
@@ -228,8 +245,9 @@ def pouch(at, out, half, flap=True, r=.008, tilt=0.):
     if tilt: k = np.array([[np.cos(tilt), np.sin(tilt), 0], [-np.sin(tilt), np.cos(tilt), 0], [0, 0, 1]]); A = k @ A
 
     def f(p):
-        q = loc(p, c, A); d = box(q, h, r) - .0018 * fbm(p, .03)
-        if flap: d = join(d, meet(box(q - V(0, h[1] * .55, .0025), (h[0] + .0015, h[1] * .52, h[2] + .001), r), -(q[:, 2] + h[2] * .3)), .001); d = join(d, box(q - V(0, h[1] * .06, h[2] + .002), (.0095, h[1] * .28, .0028), .002), .001)
+        q = loc(p, c, A); full = 1 - np.clip(np.abs(q[:, 0]) / h[0], 0, 1) ** 2; d = box(q, h, r) - .0018 * fbm(p, .03) - .0032 * full * np.clip(-q[:, 1] / h[1] + .3, 0, 1) * (q[:, 2] > 0)            # heavy at the bottom
+        rib = np.abs(np.abs(q[:, 0]) - h[0] + .004); d = d + .0011 * groove(rib, .0018) * (q[:, 2] > 0) - .0008 * groove(rib - .003, .0015) * (q[:, 2] > 0)                                        # bound along its edges
+        if flap: d = join(d, meet(box(q - V(0, h[1] * .55, .0025), (h[0] + .0024, h[1] * .52, h[2] + .0028), r), -(q[:, 2] + h[2] * .3)), .001); d = join(d, box(q - V(0, h[1] * .06, h[2] + .002), (.0095, h[1] * .28, .0028), .002), .001)
         return d
     return f, c, np.linalg.norm(h) + .012
 
@@ -267,9 +285,13 @@ def rig_(army="enemy"):
 
     def f(p):
         x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; d = strap(p, np.abs(y - 1.225), .050 - .025 * step(z - .02, .04), .006, HANGS + .003, F); up = (y > 1.20); front = x - .144 + .19 * (1.45 - np.minimum(y, 1.45))
-        d = join(d, np.where(up & (z < .02), strap(p, np.abs(front), .021, .008, HANGS + .004, F), .05), .001); cross = x - .012 - .405 * np.maximum(y - 1.275, 0); d = join(d, np.where(up & (z >= -.01), strap(p, np.abs(cross), .021, .008, HANGS + .004, F), .05), .001); d = meet(d, y - 1.655)
+        slack = .0022 * noise(p * V(0, 1, 0) + .3 * np.sign(p[:, 0:1]), .055); d = d - stitched(.050 - .025 * step(z - .02, .04) - np.abs(y - 1.225), x) * (np.abs(y - 1.225) < .052)
+        d = join(d, np.where(up & (z < .02), strap(p, np.abs(front), .021, .008, HANGS + .004 + slack, F) - stitched(.021 - np.abs(front), y), .05), .0006); cross = x - .012 - .405 * np.maximum(y - 1.275, 0); d = join(d, np.where(up & (z >= -.01), strap(p, np.abs(cross), .021, .008, HANGS + .004 + slack, F) - stitched(.021 - np.abs(cross), y), .05), .0006); d = meet(d, y - 1.655)
         return join(d, bags(p), .002)
-    return Piece(f, (-.29, 1.14, -.27), (.29, 1.67, .22), stuff(.5, dust=.35, seams=lambda p, n: np.maximum(groove(np.abs(p[:, 0]) - .076, .003) * (p[:, 2] < -.05), 0)), as_cloth(army), 2500, .0040, field=F)
+
+    def lines(p, n):
+        x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; up = y > 1.29; e = np.where(z < .02, .021 - np.abs(x - .144 + .19 * (1.45 - np.minimum(y, 1.45))), .021 - np.abs(x - .012 - .405 * np.maximum(y - 1.275, 0))); return np.where(up & (e > -.004), e, 9.), y
+    return Piece(f, (-.29, 1.14, -.27), (.29, 1.67, .22), webbing(lines=lines, across=lambda p, n: groove(np.abs(p[:, 0]) - .076, .004) * (p[:, 2] < -.05) * (p[:, 1] < 1.30)), as_cloth(army), 2500, .0040, field=F)
 
 
 def belt(army="enemy"):
@@ -278,7 +300,7 @@ def belt(army="enemy"):
 
     def f(p):
         d = strap(p, np.abs(p[:, 1] - y0 - .03 * p[:, 2]), .026, .006, HANGS + .009, F); d = join(d, bags(p), .002); d = join(d, box(p - q0 - V(0, 0, .036), (.105, .050, .038), .030) - .003 * fbm(p, .05), .003); return join(d, box(p - on(0, y0, (0, -1), HANGS, F)[0] - V(0, -.004, -.008), (.024, .020, .006), .003), .001)
-    return Piece(f, (-.29, .88, -.26), (.29, 1.09, .25), stuff(.5, shade=.95, dust=.4), as_cloth(army), 1700, .0042, field=F)
+    return Piece(f, (-.29, .88, -.26), (.29, 1.09, .25), webbing(shade=.95, dust=.4, lines=lambda p, n: (np.where(np.abs(p[:, 1] - y0 - .03 * p[:, 2]) < .030, .026 - np.abs(p[:, 1] - y0 - .03 * p[:, 2]), 9.), np.arctan2(p[:, 0], p[:, 2]) * .16)), as_cloth(army), 1700, .0042, field=F)
 
 
 def ruck(y=1.345, half=(.135, .190, .070), back=body, gap=0.):
@@ -290,7 +312,25 @@ def ruck(y=1.345, half=(.135, .190, .070), back=body, gap=0.):
         d = join(d, box(q - V(0, -h[1] * .38, h[2]), (h[0] * .70, h[1] * .46, .026), .018) - .003 * fbm(p, .04), .006); d = join(d, box(q - V(0, h[1] * 1.0, -.035), (.022, .014, .006), .004), .003)
         for s in (1, -1): d = join(d, skin(box(q, h + .002, .034) - bulge - .001, .006) + 0 * z + np.maximum(np.abs(x - s * h[0] * .55) - .0105, 0), .001); d = join(d, box(q - V(s * (h[0] + .010), -h[1] * .45, 0), (.022, h[1] * .42, h[2] * .62), .016), .005)
         return d
-    return Piece(f, c - h - V(.05, .03, .035), c + h + V(.05, .05, .06), stuff(.5, shade=.97, dust=.45, seams=lambda p, n: np.maximum(groove(np.abs(p[:, 0] - c[0]) - h[0] * .69, .003), groove(p[:, 1] - c[1] - h[1] * .44, .003)) * (p[:, 2] > c[2])), {"Chest": 1}, 1300, .0050)
+    return Piece(f, c - h - V(.05, .03, .035), c + h + V(.05, .05, .06), webbing(shade=.97, dust=.45, lines=lambda p, n: (np.where(np.abs(np.abs(p[:, 0]) - h[0] * .55) < .0135, .0105 - np.abs(np.abs(p[:, 0]) - h[0] * .55), 9.), p[:, 1] + p[:, 2]), across=lambda p, n: np.maximum(groove(np.abs(p[:, 0] - c[0]) - h[0] * .69, .003), groove(p[:, 1] - c[1] - h[1] * .44, .003)) * (p[:, 2] > c[2])), {"Chest": 1}, 1300, .0050)
+
+
+def tails(army):
+    """Loose ends of tape: what is left over behind a buckle hangs down, and no two alike."""
+    F, HANGS = (body, .004) if army == "squad" else CLOTH[army]; r = np.random.default_rng(5 if army == "squad" else 6); S = []
+    for x, y, way, long, wide in {"squad": [(.165, 1.265, (.7, -1), .105, .0125), (-.150, 1.225, (-.6, -1), .070, .0125), (.075, 1.055, (.3, -1), .115, .0150), (-.215, .985, (-1, -.2), .080, .0125), (.10, 1.30, (.4, 1), .095, .0125)],
+                                  "enemy": [(.132, 1.285, (.45, -1), .110, .0125), (-.128, 1.290, (-.45, -1), .075, .0125), (.060, 1.030, (.2, -1), .100, .0150), (-.045, 1.170, (-.2, 1), .085, .0125)]}[army]:
+        q, n = on(x, y, way, HANGS + .003, F); s = norm(np.cross([0, 1, 0], n)); at = q + n * .004; lean = r.normal(0, .16); bend = r.uniform(.02, .16)
+        for k in range(4):
+            down = norm(V(0, -1, 0) + s * lean + n * (bend * (1.6 - k))); to = at + down * long / 4; z = norm(np.cross(np.cross(down, n), down)); S.append(((at + to) / 2, np.stack([np.cross(down, z), down, z]), (wide, long / 8 + .001, .0014))); at = to
+
+    def f(p):
+        d = np.full(len(p), .05)
+        for c, A, h in S: m = np.linalg.norm(p - c, axis=1) < .045; q = loc(p[m], c, A); d[m] = np.minimum(d[m], box(q, h, .0009) - .0004 * groove(np.abs(q[:, 0]) - h[0] + .003, .001))
+        return d
+
+    def bones(p): w = np.zeros((len(p), 23), np.float32); w[:, B["Chest"]] = p[:, 1] > 1.10; w[:, B["Pelvis"]] = p[:, 1] <= 1.10; return w
+    return Piece(f, (-.32, .84, -.30), (.32, 1.36, .30), webbing(shade=1.08, dust=.35), bones, 420, .0016, field=lambda p: np.full(len(p), 9.))
 
 
 def waistband(army):
@@ -311,18 +351,18 @@ def kit():
     """Everything that is not cloth cut and sewn or one of Morgan's own things: both armies' helmets and what hangs on them, webbing, packs and heads."""
     return {"acu": helmet(True, False, rails=True), "acu_covered": helmet(True, True, rails=True), "pot": helmet(False, True, mount=False), "pot_bare": helmet(False, False), "straps": straps(), "headset": headset(), "gaiter": balaclava(True),
             "goggles_up": goggles(True), "glasses": glasses(), "field_cap": field_cap(), "knit": knit(), "beret": beret(), "rig": rig_(), "belt": belt(), "ruck": ruck(back=jacketf), "radio": radio(-.13, 1.40),
-            "rig_tee": rig_("off"), "belt_tee": belt("off"), "waist": waistband("off"), "radio_vest": radio(-.150, 1.395, body), **{f"head_{k}": Head(k) for k in HEADS}}
+            "rig_tee": rig_("off"), "belt_tee": belt("off"), "waist": waistband("off"), "tails_a": tails("squad"), "tails_b": tails("enemy"), "radio_vest": radio(-.150, 1.395, body), **{f"head_{k}": Head(k) for k in HEADS}}
 
 
-KIT = ["rig", "belt"]
+KIT = ["rig", "belt", "tails_b"]
 OURS, THEIRS = ["trousers", "belt", "boots", "gloves", "carrier", "knees", "sewn_shirt", "neckcloth"], ["trousers", "boots", "gloves", "sewn_jacket"]
 # what he wears of Morgan's and of the tailor's, and then his kit
 WEARS = {
-    "a1": (OURS, ["head_a", "acu", "straps", "headset", "glasses"]),
-    "a2": (OURS, ["head_b", "acu_covered", "straps", "headset", "goggles_up"]),
-    "a3": (OURS, ["head_c", "acu_covered", "straps", "headset", "gaiter", "radio_vest"]),
-    "a4": (OURS, ["head_g", "acu", "straps", "headset", "glasses"]),
-    "a5": (OURS, ["head_h", "acu_covered", "straps", "headset", "goggles_up", "radio_vest"]),
+    "a1": (OURS, ["head_a", "acu", "straps", "headset", "glasses", "tails_a"]),
+    "a2": (OURS, ["head_b", "acu_covered", "straps", "headset", "goggles_up", "tails_a"]),
+    "a3": (OURS, ["head_c", "acu_covered", "straps", "headset", "gaiter", "radio_vest", "tails_a"]),
+    "a4": (OURS, ["head_g", "acu", "straps", "headset", "glasses", "tails_a"]),
+    "a5": (OURS, ["head_h", "acu_covered", "straps", "headset", "goggles_up", "radio_vest", "tails_a"]),
     "a6": (OURS, ["head_c", "field_cap", "headset"]),
     "b1": (THEIRS, ["head_d", "pot", "straps"] + KIT),
     "b2": (THEIRS + ["neckcloth"], ["head_e", "pot", "straps", "goggles_up"] + KIT + ["ruck"]),

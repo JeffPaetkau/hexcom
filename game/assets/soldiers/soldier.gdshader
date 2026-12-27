@@ -8,7 +8,7 @@ uniform sampler2D orm : filter_linear_mipmap_anisotropic;                   // o
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D print_ : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D creases : hint_normal, repeat_enable, filter_linear_mipmap;   // more folds: others on every man, and deeper where a joint is bent
-uniform bool lively = false;                                                // --lively: kit swings and cloth folds
+uniform bool lively = false;                                                // kit swings and cloth folds; --rigid: not
 uniform vec3 webbing : source_color = vec3(0.36, 0.33, 0.25);
 uniform vec3 dust : source_color = vec3(0.50, 0.43, 0.34);
 
@@ -45,6 +45,14 @@ void fragment() {
 	METALLIC = o.b * (1.0 - d);
 	SPECULAR = mix(0.5, 0.22, dyed);
 	NORMAL_MAP = texture(relief, UV).rgb;
-	if (lively) NORMAL_MAP.rg += (texture(creases, UV2 * 1.3 + cut * 7.0).rg - 0.5) * printed * (0.35 + fold);
+	if (lively && printed > 0.0) {                                             // the folds lie along his limbs and the relief along the sheet: turned from the one into the other
+		vec2 slope = texture(creases, UV2 * 1.3 + cut * 7.0).rg - 0.5;
+		mat2 sheet = mat2(dFdx(UV), dFdy(UV)), limb = mat2(dFdx(UV2), dFdy(UV2));
+		float d = determinant(sheet);
+		if (abs(d) > 1e-14) {
+			vec2 s = transpose(limb * inverse(sheet)) * vec2(slope.x, -slope.y);   // how fast it falls along the sheet's two sides
+			NORMAL_MAP.rg += vec2(s.x, -s.y) / max(length(s), 1e-6) * length(slope) * printed * (0.45 + 1.1 * fold);
+		}
+	}
 	NORMAL_MAP_DEPTH = mix(1.0, 1.5, printed);
 }

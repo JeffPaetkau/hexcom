@@ -47,7 +47,7 @@ PIECES = {"kit": G.kit, "weapons": WP.weapons}
 if __name__ == "__main__":
     only = [a for a in sys.argv[1:] if a not in PIECES]; which = [a for a in sys.argv[1:] if a in PIECES] or [*PIECES]; jobs = [(f, n) for f in which for n in PIECES[f]() if not only or any(n.startswith(o) for o in only)]
     out = {f: dict(np.load(f"{R.CACHE}/gear_{f}.npz")) if only and os.path.exists(f"{R.CACHE}/gear_{f}.npz") else {} for f in which}
-    with ProcessPoolExecutor(4) as pool:
+    with ProcessPoolExecutor(int(os.environ.get("SGT_JOBS", 4))) as pool:
         for faction, name, v, t, n, said in pool.map(one, jobs):
             print("[gear]", faction, f"{name:16}", 0 if t is None else len(t), said, flush=True)
             if t is not None: out[faction] |= {name + ".v": v, name + ".t": t, name + ".n": np.array(n)}
