@@ -19,6 +19,8 @@ namespace Hexcom.Game.Soldiers;
 /// <item><c>--roles leader,officer</c> who stands there (default all); <c>--action aim|fire|walk|...</c>; <c>--crouch</c>; <c>--mood alert</c>.</item>
 /// <item><c>--view front|three|side|back|left|top|tactical</c>, <c>--away metres</c>, <c>--height m</c>, <c>--fov deg</c>, <c>--size 1920x1080</c>, <c>--tile 400x640</c>, <c>--cols n</c>.</item>
 /// <item><c>--action lean</c> past the end of a wall, or over it: <c>--edge m --face m --high m --thick m</c>, and with <c>--then back|die|fire --when s</c> what follows.</item>
+/// <item><c>--driven m/s</c> along a line of <c>--far m</c> as the battle does it, at <c>--speed</c> (2), crouched with <c>--low</c>.</item>
+/// <item><c>--noon [dull]</c> plain daylight on gravel instead of the stage's dusk; <c>--variant n</c> which man of his kind the first is.</item>
 /// <item><c>--draw outline|ghost</c>, <c>--hover</c>, <c>--portraits</c> all the portraits on one sheet, <c>--bench N</c> frame times with N of them walking, <c>--slide</c> how far a planted boot moves.</item>
 /// </list>
 /// </remarks>
@@ -43,7 +45,7 @@ public partial class SoldierDemo : Node3D
             _args[args[i][2..]] = value ? args[i + 1] : "";
         }
 
-        bool picture = Has("shot") || Has("bench") || Has("slide");
+        bool picture = Has("shot") || Has("bench") || Has("slide") || Has("cost") || Has("pops");
         if (picture)
         {
             DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
@@ -63,6 +65,8 @@ public partial class SoldierDemo : Node3D
         Set();
         if (Has("bench")) _ = Guard(Bench());
         else if (Has("slide")) _ = Guard(Slide());
+        else if (Has("cost")) _ = Guard(Cost());
+        else if (Has("pops")) _ = Guard(Pops());
         else if (Has("portraits")) _ = Guard(PortraitSheet());
         else
         {
@@ -82,6 +86,7 @@ public partial class SoldierDemo : Node3D
 
     private void Set()
     {
+        if (Has("noon")) { Noon(); return; }
         bool day = Has("day");
         var sky = new ProceduralSkyMaterial
         {
@@ -131,6 +136,52 @@ public partial class SoldierDemo : Node3D
         _camera.Current = true;
     }
 
+    /// <summary><c>--noon</c>: plain daylight on gravel, for telling whether a man looks like a man. <c>--noon dull</c> without the sun.</summary>
+    private void Noon()
+    {
+        bool dull = _args["noon"] == "dull";
+        var sky = new ProceduralSkyMaterial
+        {
+            SkyTopColor = dull ? new Color(0.62f, 0.65f, 0.68f) : new Color(0.32f, 0.44f, 0.60f), SkyHorizonColor = new Color(0.72f, 0.74f, 0.75f), GroundHorizonColor = new Color(0.50f, 0.48f, 0.44f),
+            GroundBottomColor = new Color(0.30f, 0.28f, 0.25f), SkyEnergyMultiplier = 1.0f, SunAngleMax = 1,
+        };
+        _stage.AddChild(new WorldEnvironment
+        {
+            Environment = new Environment
+            {
+                BackgroundMode = Environment.BGMode.Sky, Sky = new Sky { SkyMaterial = sky }, AmbientLightSource = Environment.AmbientSource.Sky, AmbientLightEnergy = dull ? 1.1f : 0.75f,
+                TonemapMode = Environment.ToneMapper.Agx, TonemapExposure = dull ? 1.25f : 1.05f, SsaoEnabled = true, SsaoIntensity = 1.8f, SsaoRadius = 0.6f,
+            },
+        });
+        if (!dull)
+        {
+            var sun = new DirectionalLight3D { LightColor = new Color(1.0f, 0.94f, 0.85f), LightEnergy = 2.2f, LightAngularDistance = 0.5f, ShadowEnabled = true, DirectionalShadowMaxDistance = 60 };
+            _stage.AddChild(sun);
+            sun.LookAtFromPosition(new Vector3(-9, 12, -10), Vector3.Zero);
+        }
+
+        Image grit = Image.CreateEmpty(1024, 1024, true, Image.Format.Rgb8);
+        FastNoiseLite wide = new() { Frequency = 0.006f, FractalOctaves = 5 }, fine = new() { Frequency = 0.12f, FractalOctaves = 3, Seed = 4 };
+        for (int y = 0; y < 1024; y++)
+        {
+            for (int x = 0; x < 1024; x++)
+            {
+                float n = 0.44f + 0.10f * wide.GetNoise2D(x, y) + 0.22f * fine.GetNoise2D(x, y);
+                grit.SetPixel(x, y, new Color(n, n * 0.945f, n * 0.86f));
+            }
+        }
+
+        grit.GenerateMipmaps();
+        _stage.AddChild(new MeshInstance3D
+        {
+            Mesh = new PlaneMesh { Size = new Vector2(300, 300) },
+            MaterialOverride = new StandardMaterial3D { AlbedoTexture = ImageTexture.CreateFromImage(grit), Uv1Scale = new Vector3(75, 75, 1), Roughness = 0.97f, MetallicSpecular = 0.2f, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic },
+        });
+        _camera = new Camera3D { Fov = Number("fov", 40) };
+        _stage.AddChild(_camera);
+        _camera.Current = true;
+    }
+
     private void Line()
     {
         SoldierRole[] who = Has("roles") ? _args["roles"].Split(',').Select(r => Enum.Parse<SoldierRole>(r, true)).ToArray() : Everyone;
@@ -142,6 +193,15 @@ public partial class SoldierDemo : Node3D
             _stage.AddChild(s);
             if (Has("core")) s.SetCarrying(true);
             if (Has("fade")) s.Fade(Number("fade", 0.5f), 0.01f);
+            if (Has("hurt")) s.Wounded(Number("hurt", 1));
+            if (Has("seat"))
+            {
+                // Its height, and which way it lies from him, degrees to the right.
+                float[] seat = _args["seat"].Split(',').Select(float.Parse).ToArray();
+                Vector3 to = Vector3.Forward.Rotated(Vector3.Up, -Mathf.DegToRad(seat[1]));
+                s.SeatNear = (at, _) => new Seat(at + to * 0.45f + Vector3.Up * seat[0], -to);
+                _stage.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new(1.0f, seat[0], 0.6f) }, Transform = new Transform3D(new Basis(Vector3.Up, -Mathf.DegToRad(seat[1])), new Vector3((i - (who.Length - 1) / 2f) * gap, seat[0] / 2, 0) + to * 0.75f), MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.35f, 0.36f, 0.38f), Roughness = 0.9f } });
+            }
             if (Has("mood")) s.SetMood(Enum.Parse<SoldierMood>(_args["mood"], true));
             if (Has("crouch")) { s.Instant = true; _ = s.SetStance(SoldierStance.Crouched); s.Instant = false; }
             s.PlaceAt(new Vector3((i - (who.Length - 1) / 2f) * gap, 0, 0), 0);
@@ -210,6 +270,9 @@ public partial class SoldierDemo : Node3D
             case "forward": s.Signal(SoldierSign.Forward); break;
             case "down": s.Signal(SoldierSign.GetDown); break;
             case "look": s.LookAround(); break;
+            case "wary": s.SetMood(SoldierMood.Wary); break;
+            case "alert": s.SetMood(SoldierMood.Alert); break;
+            case "combat": s.SetMood(SoldierMood.Combat); break;
             case "use": s.Use(); break;
             case "vault": s.Vault(at + fore * 1.9f); break;
             case "climb": s.Climb(at + fore * 0.9f + Vector3.Up * 3); break;
@@ -225,6 +288,8 @@ public partial class SoldierDemo : Node3D
     }
 
     private bool _changed;
+    private float _driven;
+    private Vector3[] _starts = Array.Empty<Vector3>();
 
     // ---- pictures ----------------------------------------------------------------------------------------------------
 
@@ -233,7 +298,9 @@ public partial class SoldierDemo : Node3D
         float at = Number("at", 0), until = Number("until", at + 1.5f);
         int n = Has("strip") ? (int)Number("strip", 8) : 1;
         foreach (Soldier s in _men) s.Advance(1f);
+        for (int i = 0; i < Number("warm", 0) * 30; i++) foreach (Soldier s in _men) s.Advance(1 / 30f);
         Vector3 start = _men[_men.Count / 2].GlobalPosition;
+        _starts = _men.Select(s => s.GlobalPosition).ToArray();
         if (Has("action")) foreach (Soldier s in _men) Play(s, _args["action"]);
         if (Has("prop")) Prop(_args["prop"]);
         float now = 0;
@@ -242,6 +309,21 @@ public partial class SoldierDemo : Node3D
             while (now < t - 1e-4f)
             {
                 float step = Math.Min(1 / 60f, t - now);
+                if (Has("driven"))
+                {
+                    // As the battle drives him: at a steady pace from the first moment, and stopped dead at the end.
+                    float speed = Number("speed", 2), pace = Number("driven", 2), whole = Number("far", 6);
+                    foreach (Soldier s in _men)
+                    {
+                        s.Speed = speed;
+                        float next = Math.Min(_driven + pace * speed * step, whole);
+                        Vector3 at = _starts[_men.IndexOf(s)] + Vector3.Forward * next;
+                        s.Move(at, 0, next > _driven ? pace : 0, Has("low"));
+                    }
+
+                    _driven = Math.Min(_driven + pace * speed * step, whole);
+                }
+
                 foreach (Soldier s in _men) s.Advance(step);
                 now += step;
                 if (!_changed && Has("then") && now >= Number("when", 1f))
@@ -377,7 +459,7 @@ public partial class SoldierDemo : Node3D
     /// <summary>The furthest any boot moves while it is meant to be on the ground, as the skeleton really stands.</summary>
     private Task Slide()
     {
-        foreach (string what in new[] { "walk", "patrol", "run", "crouchwalk", "corner", "turn", "crouch", "aim", "fire", "throw", "reload", "driven2x", "driven8x" })
+        foreach (string what in new[] { "walk", "patrol", "run", "crouchwalk", "corner", "turn", "crouch", "aim", "fire", "throw", "reload", "flinch", "driven1x", "driven2x", "driven3x", "driven8x" })
         {
             Soldier s = Soldier.Create(SoldierLook.Squad(SoldierRole.Leader));
             s.ByHand = true;
@@ -388,6 +470,7 @@ public partial class SoldierDemo : Node3D
             if (!driven) Play(s, what);
             else s.Speed = fast;
             float worst = 0, hands = 0, most = 0, gone = 0;
+            var slid = new List<float>(); var from = new Vector3?[2]; var far = new float[2];
             string when = "";
             for (int i = 0; i < 260; i++)
             {
@@ -401,11 +484,109 @@ public partial class SoldierDemo : Node3D
                 s.Advance(1 / 60f);
                 (float foot, float hand, float bend) = s.Errors();
                 if (foot > worst) { worst = foot; when = $"{i / 60f:0.00}"; }
+                for (int side = 0; side < 2; side++)
+                {
+                    Vector3? sole = s.Sole(side);
+                    if (sole is { } at && from[side] is { } was) far[side] = Math.Max(far[side], new Vector2(at.X - was.X, at.Z - was.Z).Length());
+                    else if (sole is { } set) { from[side] = set; far[side] = 0; }
+                    if (sole == null || i == 259) { if (from[side] != null) slid.Add(far[side] * 1000); from[side] = null; }
+                }
+
                 hands = Math.Max(hands, hand); most = Math.Max(most, bend);
             }
 
-            GD.Print($"{what,-11} boot off its mark by at most {worst * 100:0.0} cm (at {when} s); a hand off the weapon by at most {hands * 100:0.0} cm; ankle bent at most {most:0} degrees");
+            GD.Print($"{what,-11} boot off its mark by at most {worst * 100:0.0} cm (at {when} s); a hand off the weapon by at most {hands * 100:0.0} cm; ankle bent at most {most:0} degrees; {slid.Count} contacts slide {slid.DefaultIfEmpty().Average():0.0} mm on the mean, {slid.DefaultIfEmpty().Max():0.0} at most");
             s.QueueFree();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Microseconds a man takes a frame, standing and driven at double speed, and the furthest a joint of his goes from one frame to the next beyond what he travels.</summary>
+    private Task Cost()
+    {
+        const int Men = 12, Frames = 900;
+        foreach (string what in new[] { "standing", "driven", "crouched" })
+        {
+            var men = Enumerable.Range(0, Men).Select(i => { Soldier s = Soldier.Create(new SoldierLook(Faction.Squad, SoldierRole.Leader) { Seed = i }); s.ByHand = true; _stage.AddChild(s); s.PlaceAt(new Vector3(i * 2, 0, 0), 0); s.Speed = 2; return s; }).ToArray();
+            var watch = new System.Diagnostics.Stopwatch();
+            var last = new Dictionary<string, Vector3>[Men];
+            float jump = 0; string where = "";
+            long rubbish = GC.GetAllocatedBytesForCurrentThread();
+            for (int f = 0; f < Frames; f++)
+            {
+                float pace = what == "driven" ? 2 : 1.25f, gone = Math.Min(pace * 2 * (f % 300) / 60f, pace * 2 * 220 / 60f) + pace * 2 * 220 / 60f * (f / 300);
+                watch.Start();
+                for (int i = 0; i < Men; i++)
+                {
+                    if (what != "standing") men[i].Move(new Vector3(i * 2, 0, -gone), 0, f % 300 < 220 ? pace : 0, what == "crouched");
+                    men[i].Advance(1 / 60f);
+                }
+
+                watch.Stop();
+                if (f == 60) { watch.Reset(); rubbish = GC.GetAllocatedBytesForCurrentThread(); }
+                if (!Has("jumps")) continue;
+                for (int i = 0; i < Men; i++)
+                {
+                    var now = men[i].Outline().GroupBy(o => o.Part).ToDictionary(o => o.Key, o => o.Last().At - men[i].GlobalPosition);
+                    if (last[i] is { } was && f > 60)
+                        foreach ((string part, Vector3 at) in now)
+                            if ((at - was[part]).Length() is var d && d > jump) { jump = d; where = $"{part} of {i} at {f}"; }
+                    last[i] = now;
+                }
+            }
+
+            GD.Print($"{what,-9} {watch.Elapsed.TotalMicroseconds / Men / (Frames - 61):0} us a man a frame, {(GC.GetAllocatedBytesForCurrentThread() - rubbish) / Men / (Frames - 61)} bytes; furthest jump {jump * 100:0.0} cm {where}");
+            foreach (Soldier s in men) s.QueueFree();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Where a joint of his changes its speed most from one frame to the next, sixty frames a second, for everything he does: that is what is seen as a jerk or a pop from close by.</summary>
+    private Task Pops()
+    {
+        const int Men = 5;
+        foreach (string all in new[] { "stand", "aim", "aim+lower", "aim+crouch", "crouch", "crouch+crouch", "crouch+aim", "lean", "other", "lean+lower", "crouch+lean", "reload", "throw", "radio", "use", "signal", "vault", "flinch", "die", "die2", "die3", "driven", "driven+aim", "wary+alert", "alert+aim" })
+        {
+            string[] what = all.Split('+');
+            var men = Enumerable.Range(0, Men).Select(i =>
+            {
+                Soldier s = Soldier.Create(new SoldierLook(i < 3 ? Faction.Squad : Faction.Enemy, i < 3 ? (SoldierRole)i : SoldierRole.Trooper) { Seed = i });
+                s.ByHand = true; _stage.AddChild(s); s.PlaceAt(new Vector3(i * 4, 0, 0), 0); s.SetMood(what[0] == "wary" ? SoldierMood.Relaxed : SoldierMood.Alert);
+                return s;
+            }).ToArray();
+            var worst = new List<(float Much, string Where)>();
+            var was = new Dictionary<string, Vector3>[Men]; var went = new Dictionary<string, Vector3>[Men];
+            float gone = 0;
+            for (int f = 0; f < 420; f++)
+            {
+                foreach (int k in Enumerable.Range(0, what.Length))
+                    if (f == 60 + k * 100)
+                        foreach (Soldier s in men)
+                            if (what[k] == "lower") s.LowerWeapon();
+                            else if (what[k] is not ("driven" or "stand")) Play(s, what[k]);
+                bool drives = what[0] == "driven" && f is >= 60 and < 160;
+                if (drives) gone += 3.2f / 60;
+                for (int i = 0; i < Men; i++)
+                {
+                    if (what[0] == "driven" && f is >= 60 and <= 160) men[i].Move(new Vector3(i * 4, 0, -gone), 0, drives ? 3.2f : 0, false);
+                    men[i].Advance(1 / 60f);
+                    var now = men[i].Outline().GroupBy(o => o.Part).ToDictionary(o => o.Key, o => o.Last().At);
+                    if (was[i] is { } before)
+                    {
+                        var goes = now.ToDictionary(o => o.Key, o => o.Value - before[o.Key]);
+                        if (went[i] is { } old && f > 40)
+                            foreach ((string part, Vector3 v) in goes) worst.Add(((v - old[part]).Length() * 100, $"{part} of {i} at {(f - 60) / 60f:0.00}s"));
+                        went[i] = goes;
+                    }
+
+                    was[i] = now;
+                }
+            }
+
+            GD.Print($"POP {all,-14} " + string.Join("; ", worst.OrderByDescending(w => w.Much).DistinctBy(w => w.Where[^6..]).Take(5).Select(w => $"{w.Much:0.0} cm {w.Where}")));
+            foreach (Soldier s in men) s.QueueFree();
         }
 
         return Task.CompletedTask;

@@ -69,8 +69,10 @@ public partial class RaidScene : Node3D
         _seed = _again ?? _asked.Seed ?? (int)(Time.GetUnixTimeFromSystem() % 100000);
         _again = null;
         _plan = Outpost.Build();
+        if (_asked.Behind) _settings.Behind = true;
         if (_asked.Way is { } way) _settings.Way = way;
         if (_asked.Difficulty is { } level) _settings.Difficulty = level;
+        if (_asked.Force is { } force) _settings.Force = force;
         MakeBattle();
         GD.Print($"seed {_seed}");
 
@@ -86,7 +88,7 @@ public partial class RaidScene : Node3D
         {
             if (!_settings.Change(id, value)) return;
             if (id == "windowed") Resize();
-            if (id == "difficulty")
+            if (id is "difficulty" or SquadChoice.Id)
             {
                 Rebrief();
                 MakeAgain();
@@ -137,11 +139,16 @@ public partial class RaidScene : Node3D
         if (!briefed || _wanted) Start();
         if (_asked.Read is { } reading) GetTree().CreateTimer(reading).Timeout += () => _hud.RaiseBriefingAccepted();
         if (_asked is { Shot: not null, Scenario: null, Auto: false }) _pictures.Ready();
+        if (_asked.NoHud) (_hud.Visible, _marks.Visible) = (false, false);
         if (_asked.Trials) AddChild(new Trials(_site, new Trials.Marks_(on => _marks.Visible = on), _cast, _hud, GetViewport()));
         if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation));
     }
 
-    private MindModel Model => _settings.Difficulty switch { 0 => MindModel.Easy, 2 => MindModel.Hard, _ => MindModel.Normal };
+    private static readonly MindModel[] Models = { MindModel.Easy, MindModel.Normal, MindModel.Hard };
+
+    private MindModel Model => Models[_settings.Difficulty];
+
+    private Force Force => _settings.Force == 0 ? Force.Trainees : Force.Specialists;
 
     /// <summary>How long the relief takes hangs on the garrison and on the way in, so it is asked for the pair chosen now.</summary>
     private RuleBook Book => Model.Rules(RuleBook.Default, Way);
@@ -151,7 +158,7 @@ public partial class RaidScene : Node3D
 
     private BriefingView Brief()
     {
-        var page = Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty, Way, Book.Mission.ReliefAfter);
+        var page = Papers.Briefing(_plan, Models.Select(m => OutpostRoster.Build(_plan, _seed, Way, m, Force)).ToList(), Portrait, _settings.Difficulty, Way, Book.Mission.ReliefAfter);
         _situation = page.Situation;
         return page;
     }
@@ -171,7 +178,7 @@ public partial class RaidScene : Node3D
         if (_asked.Scenario is not null && reached is null) GD.Print($"no scenario {_asked.Scenario}; there are: {Scenarios.Names}");
 
         _madeFor = Wanted;
-        _roster = OutpostRoster.Build(_plan, _seed, Way, Model);
+        _roster = OutpostRoster.Build(_plan, _seed, Way, Model, Force);
         for (var attempt = 0; ; attempt++)
         {
             _battle = new Battle(_plan, _roster, _seed, Book, start: Way);
@@ -223,7 +230,8 @@ public partial class RaidScene : Node3D
     private void Furnish()
     {
         AddChild(_site);
-        _marks = new Marks { Immediate = _asked.Shot is not null };
+        // The marks go through the same lens as the place: by this afternoon's exposure a line has to be as bright as this to be paler than concrete in the sun.
+        _marks = new Marks { Immediate = _asked.Shot is not null, Brightness = 1.7f };
         AddChild(_marks);
         _sound = new Sound();
         AddChild(_sound);
@@ -242,7 +250,9 @@ public partial class RaidScene : Node3D
             HoldsPointer = !_asked.Unattended,
         };
         AddChild(_camera);
-        _eye = new CameraWork(_camera);
+        _shoulder = new Shoulder(_camera, _site);
+        _camera.Holder = _shoulder;
+        _eye = new CameraWork(_camera) { Behind = _shoulder };
         _tips = new Tips(_hud, _settings) { Silent = _asked.Scenario is not null };
         _hud.RetryPressed += Again;
     }
@@ -264,11 +274,13 @@ public partial class RaidScene : Node3D
         _referee.Prepare = _survey.Prepare;
         var wardrobe = _wardrobe = new Wardrobe(_roster);
         var solids = _solids = new Solids(_site);
+        _sound.Room = solids;
+        _sound.Place = Around();
         var barriers = new Solids(_site, fences: true);
         _cast = new Cast(_stage, _footing, (id, side, role) => _asked.Headless && !_asked.WallWatch ? new PegFigure(side, role ?? Role.Sentry) : new SoldierFigure(wardrobe.Of(id, side, role), solids, barriers));
         AddChild(_cast);
 
-        _playback = new Playback(_referee, _stage, _cast, _eye, _site, _effects, _marks, _hud, _footing) { Instant = _asked.Headless && !_asked.WallWatch };
+        _playback = new Playback(_referee, _stage, _cast, _eye, _site, _effects, _marks, _hud, _footing) { Instant = _asked.Headless && !_asked.WallWatch && !_asked.CameraWatch };
         AddChild(_playback);
         _playback.Played += e =>
         {
@@ -289,6 +301,9 @@ public partial class RaidScene : Node3D
         {
             if (order is MoveOrder) _tips.Done("move");
             if (order is EndTurnOrder) _tips.Done("end");
+            // Held up there by the key it stays until that is let go.
+            if (!_tapped) _shoulder.Rise(false);
+            _shoulder.Ease();
         };
         _intent.Answered += () => _tips.Done("reaction");
         _feed = new HudFeed(_stage, _intent, _survey, _cast, field, _marks, _hud, _footing) { Lap = Lap, Wardrobe = wardrobe };
@@ -329,10 +344,10 @@ public partial class RaidScene : Node3D
     private string? Way => Papers.Starts(_plan).Contains(_settings.Way) ? _settings.Way : Papers.Starts(_plan).FirstOrDefault();
 
     private bool _moving;
-    private (string?, int) _madeFor;
+    private (string?, int, int) _madeFor;
 
     /// <summary>What was chosen on the briefing: another way in or another garrison is another battle.</summary>
-    private (string?, int) Wanted => (Way, _settings.Difficulty);
+    private (string?, int, int) Wanted => (Way, _settings.Difficulty, _settings.Force);
 
     private void Move(string way)
     {
@@ -414,7 +429,7 @@ public partial class RaidScene : Node3D
                 AudioStreamPlayer p => (p.Playing, p.Stream, p.GetPlaybackPosition()), AudioStreamPlayer3D p => (p.Playing, p.Stream, p.GetPlaybackPosition()), _ => (false, null, 0f),
             };
             if (!playing || stream is null) continue;
-            var name = stream is AudioStreamSynchronized ? $"music ({_mood})" : System.IO.Path.GetFileNameWithoutExtension(stream.ResourcePath);
+            var name = System.IO.Path.GetFileNameWithoutExtension(stream.ResourcePath);
             on.Add(name);
             if (at < delta * 1.5) _heard[name] = _heard.GetValueOrDefault(name) + 1;
         }
@@ -460,6 +475,7 @@ public partial class RaidScene : Node3D
         _mood = Mood.Silent;
         _warming = false;
         Hum();
+        if (_asked.SoundTest is { } file) TestSound(file);
 
         // What building the outpost and practising left behind is cleared away now, and not in the middle of the first turn.
         while (_practice is { IsCompleted: false } && !_started)
@@ -510,13 +526,15 @@ public partial class RaidScene : Node3D
 
     private Task? _practice;
 
-    private Texture2D? Portrait(Side side, Role role) => _feed?.Portraits.GetValueOrDefault(Wardrobe.Plain(side, role));
+    private Texture2D? Portrait(Side side, Role role)
+        => _feed?.Portraits.Where(p => p.Key.Faction == Wardrobe.Plain(side, role).Faction && p.Key.Role == Wardrobe.Plain(side, role).Role).Select(p => p.Value).FirstOrDefault();
 
     private void ApplySettings()
     {
         _playback.Speed = _settings.Speed;
         _eye.Follow = _settings.Follow && _asked.Focus is null;
         _camera.EdgePanning = _settings.EdgePan;
+        _shoulder.Switch(_settings.Behind);
         _marks.Style = (ReachStyle)Mathf.Clamp(_settings.ReachStyle, 0, 2);
         _sound[Volume.Master] = _settings.Master;
         _sound[Volume.Effects] = _settings.Effects;
@@ -566,6 +584,8 @@ public partial class RaidScene : Node3D
         var tall = GetWindow().Size.Y;
         _finest = tall > 1700 ? 0.67f : tall > 1300 ? 0.85f : 1f;
         SetSharpness(tall > 1700 ? 0.55f : _finest);
+        // Smoothed over several frames: the soft shadows lose their grain and wires hold, for about a millisecond.
+        (GetViewport().UseTaa, GetViewport().Msaa3D) = _asked.Msaa ? (false, Viewport.Msaa.Msaa2X) : (true, Viewport.Msaa.Disabled);
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
     }
 
@@ -676,6 +696,7 @@ public partial class RaidScene : Node3D
         _camera.Listening = !_hud.PageOpen;
         if (_retry) Again();
         _eye.Jolt(_effects.Shake);
+        Hang(delta);
 
         if (_started && !_menu && !_over) Carry(delta);
         Lap("carry");
@@ -744,7 +765,7 @@ public partial class RaidScene : Node3D
                     else if (!_told)
                     {
                         using var file = FileAccess.Open("user://fault.txt", FileAccess.ModeFlags.Write);
-                        file?.StoreString($"seed {_seed}, way {Way}, difficulty {_settings.Difficulty}\n\n{_referee.Report()}");
+                        file?.StoreString($"seed {_seed}, way {Way}, difficulty {_settings.Difficulty}, {Force}\n\n{_referee.Report()}");
                         _hud.Announce(new Banner("SOMETHING WENT WRONG", "The battle cannot go on: Escape, then Restart. A report was saved", BannerKind.Grave));
                     }
                     _told = true;
@@ -804,7 +825,6 @@ public partial class RaidScene : Node3D
     {
         _intent.Ask(offer, _battle.Window!.Tick);
         _askedAt = Time.GetTicksMsec();
-        _sound.Play(Cue.Reaction);
         _tips.Say("reaction");
         _reframe = 2;
         if (_asked is { Shot: not null, Scenario: "reaction" }) _pictures.Ready();
@@ -816,8 +836,6 @@ public partial class RaidScene : Node3D
         var end = _stage.Last ?? _referee.Look();
         _marks.HideAll();
         _sound.Stop("siren", 3f);
-        var won = end.Mission.Verdict == Rules.Battles.Verdict.Won;
-        _sound.Play(won ? Cue.Victory : Cue.Defeat);
         var debrief = Papers.Debrief(end, Portrait) with { Account = Account.Of(_battle, _referee.Thoughts) };
         if (_asked.Scenario == "account") _hud.OpenAccount(debrief);
         else _hud.OpenDebrief(debrief);
@@ -862,7 +880,7 @@ public partial class RaidScene : Node3D
             var open = _playback.Shown.ContainsKey(building.Id) || (_intent.Cursor is { } c && Plan.Inside(building.Outline, new Rules.Sites.Point(c.X, c.Z)));
             foreach (var actor in _cast.All)
                 open |= actor.Showing != Showing.Hidden && Plan.Inside(building.Outline, new Rules.Sites.Point(actor.Feet.X, actor.Feet.Z));
-            if (open || Hides(building)) _openBuildings.Add(building.Id);
+            if (_shoulder.Holding ? OpenBehind(building) : open || Hides(building)) _openBuildings.Add(building.Id);
         }
         _site.Cutaway(_openBuildings, _camera.Lens.GlobalPosition);
     }
@@ -903,9 +921,26 @@ public partial class RaidScene : Node3D
             _sound.Start("fence", Loop.FieldHum, new Vector3((float)(fence.A.X + fence.B.X) / 2f, 1f, (float)(fence.A.Z + fence.B.Z) / 2f));
     }
 
+    /// <summary>What the wind and nobody at all does here: loose roofing on the shed and the barracks, the mesh fence, a set left on in the gatehouse and by the shed.</summary>
+    private Ambience Around()
+    {
+        Vector3 On(double x, double z, double up) => new((float)x, _site.GroundAt((float)x, (float)z) + (float)up, (float)z);
+        IEnumerable<Vector3> Roofs(params string[] ids) => _plan.Buildings.Where(b => ids.Contains(b.Id)).Select(b => On(b.Outline[0].X, b.Outline[0].Z, b.RoofHeight));
+        IEnumerable<Vector3> Rooms(params string[] ids) => _plan.Props.Where(p => ids.Contains(p.Id)).Select(p => On(p.Centre.X, p.Centre.Z, p.Height));
+        return new Ambience
+        {
+            Sheets = Roofs("shed", "barracks").ToList(),
+            Fences = _plan.Walls.Where(w => w.Matter == Matter.Mesh).Select(w => On((w.A.X + w.B.X) / 2, (w.A.Z + w.B.Z) / 2, 1.5)).ToList(),
+            Radios = Rooms("gatehouse-desk", "comms-rack").ToList(),
+        };
+    }
+
     private void Listen()
     {
         if (_warming) return;
+        // From behind a soldier the ear is with him, wherever the free camera was left.
+        var at = _shoulder.Holding && _cast.Of(_shoulder.Whom ?? -1) is { } him ? him.Feet : _camera.Focus;
+        _sound.Listen(at, _camera.Lens.GlobalPosition, _listenIn ?? (((IRoom)_solids).Inside(at) is { } under && _openBuildings.Contains(under) ? under : null));
         var mood = !_started ? Mood.Calm : _over ? Mood.Silent : _stage.Fighting || _stage.Mission is { AlarmRaised: true } ? Mood.Combat : Mood.Calm;
         if (mood == _mood) return;
         _mood = mood;
@@ -921,6 +956,7 @@ public partial class RaidScene : Node3D
     {
         // The window outlives the battle, and would keep the whole of it in memory after "try again".
         if (!_asked.Headless) GetWindow().SizeChanged -= Sharpen;
+        _cameraWatch?.Tell();
         if (_opening.Count > 0) GD.Print("the first frames: " + string.Join(' ', _opening));
         foreach (var line in _measures) GD.Print(line);
     }
@@ -958,13 +994,14 @@ public partial class RaidScene : Node3D
             + $"draws {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)}; slowest answer {_survey.SlowestWas} {_survey.Slowest:0.0} ms; {Note()}");
         _measured = _worst = 0;
         _frames = 0;
-        if ((_length += 2) >= 40) GetTree().Quit();
+        if ((_length += 2) >= 40) Quit();
     }
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (@event is not InputEventKey { Pressed: true, Echo: false } key || (_asked.Unattended && !_asked.HandTest)) return;
-        switch (key.Keycode)
+        if (@event is not InputEventKey { Echo: false } key || (_asked.Unattended && !_asked.HandTest)) return;
+        if (key.Keycode == Key.M) CameraKey(key.Pressed);
+        if (key.Pressed) switch (key.Keycode)
         {
             case Key.F11:
                 _settings.Windowed = !_settings.Windowed;

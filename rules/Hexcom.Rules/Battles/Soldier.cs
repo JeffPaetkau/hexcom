@@ -9,7 +9,7 @@ public enum Stance
     Crouching,
 }
 
-/// <summary>What somebody is there to do: it picks his kit, his picture and how his mind works.</summary>
+/// <summary>What somebody is there to do: it picks his picture and how his mind works. What he carries and how good he is, the roster says.</summary>
 public enum Role
 {
     Leader,
@@ -104,6 +104,7 @@ public sealed class Soldier
         Name = entry.Name;
         Side = entry.Side;
         Role = entry.Role;
+        Title = entry.Title;
         Stats = entry.Stats;
         Weapon = entry.Weapon;
         Assignment = entry.Assignment;
@@ -126,6 +127,9 @@ public sealed class Soldier
     public Side Side { get; }
 
     public Role Role { get; }
+
+    /// <summary>What he is called on paper, or null for his role's own word. See <see cref="RosterEntry.Title"/>.</summary>
+    public string? Title { get; }
 
     public SoldierStats Stats { get; }
 

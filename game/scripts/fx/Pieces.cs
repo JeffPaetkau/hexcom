@@ -152,12 +152,13 @@ internal sealed partial class Burst : MultiMeshInstance3D, IPiece
     }
 }
 
-/// <summary>A flash of light in the air: one quad.</summary>
+/// <summary>A flash of light in the air: one quad, for a frame or two.</summary>
 internal sealed partial class Flash : MeshInstance3D, IPiece
 {
     private static readonly QuadMesh Quad = new() { Size = Vector2.One };
     private readonly ShaderMaterial _look = new() { Shader = Projector.Load("fx_flash") };
     private float _age, _lasts;
+    private bool _seen;
 
     public Flash()
     {
@@ -179,12 +180,14 @@ internal sealed partial class Flash : MeshInstance3D, IPiece
         _look.SetShaderParameter(Param.Tint, tint);
         _look.SetShaderParameter("seed", seed);
         _look.SetShaderParameter(Param.Age, 0f);
-        _age = 0f; _lasts = lasts;
+        _age = 0f; _lasts = lasts; _seen = false;
         Visible = true;
     }
 
     public bool Tick(float delta)
     {
+        // Shorter than a frame it may be, but one frame it is there, however fast the battle runs.
+        if (!_seen) return _seen = true;
         _age += delta;
         _look.SetShaderParameter(Param.Age, Mathf.Clamp(_age / _lasts, 0f, 1f));
         return _age < _lasts;
@@ -268,12 +271,12 @@ internal sealed partial class Streak : MeshInstance3D, IPiece
     public void PutAway() => Visible = false;
 }
 
-/// <summary>A ripple on a fence of light.</summary>
+/// <summary>A charged fence lit up where something struck it.</summary>
 internal sealed partial class Flare : MeshInstance3D, IPiece
 {
     private readonly ShaderMaterial _look = new() { Shader = Projector.Load("fx_pane") };
     private float _age;
-    private const float Lasts = 0.75f;
+    private const float Lasts = 0.35f;
 
     public Flare(Texture2D noise)
     {

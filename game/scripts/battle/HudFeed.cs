@@ -147,7 +147,7 @@ public sealed class HudFeed
         var w = o.Weapon;
         return new SoldierView
         {
-            Id = Id(o.Id), Name = o.Name, Role = Words.Of(o.Role), Portrait = Portrait(o.Id, Side.Player, o.Role),
+            Id = Id(o.Id), Name = o.Name, Role = Words.Of(o.Role, o.Title), Portrait = Portrait(o.Id, Side.Player, o.Role),
             // While orders open during a walk the picture is behind the battle: what he has to spend is what the battle says.
             Ap = _intent.Open && _survey.Active is { } me && me.Id == o.Id ? me.Ap : o.Ap, ApMax = Soldier.FullTurn, Hp = o.Hp, HpMax = o.HpMax,
             Stance = o.Stance == Stance.Crouching ? HudStance.Crouching : HudStance.Standing, StrideCost = StrideOf(o),
@@ -175,7 +175,7 @@ public sealed class HudFeed
             var mind = own is null ? MindOf(_stage.Best(entry.Soldier)) : null;
             slots.Add(new TurnSlot
             {
-                Id = Id(entry.Soldier), Name = own?.Name ?? (entry.Role is null ? "Unknown" : _stage.NameOf(entry.Soldier)), Role = entry.Role is { } role ? Words.Of(role) : "",
+                Id = Id(entry.Soldier), Name = own?.Name ?? (entry.Role is null ? "Unknown" : _stage.NameOf(entry.Soldier)), Role = entry.Role is { } role ? Words.Of(role, own?.Title) : "",
                 Side = entry.Side == Side.Player ? HudSide.Ours : HudSide.Theirs, Portrait = Portrait(entry.Soldier, entry.Side, entry.Role),
                 ShapeOnly = entry.Side == Side.Hostile && entry.Role is null, Mark = own is null && entry.Role is not null ? _stage.MarkOf(entry.Soldier) : null, Mind = mind, StartsRound = starts, Acting = entry.Active, Holding = own?.Held is not null,
             });
@@ -199,7 +199,7 @@ public sealed class HudFeed
             Sureness = mind switch { Mind.Suspicious => 0.35f, Mind.Searching => 0.6f, Mind.Alerted => 0.85f, Mind.KnowsWhere => 1f, _ => 0f },
             Health = _stage.LeftOf(c.Subject) is { } left ? Mathf.Clamp((float)left / Ordinary, 0.05f, 1f) : null,
             Noticed = c.Mind.ThinksOf is { } who ? Id(who) : null,
-            SeenByActive = _cast.Of(c.Subject)?.Showing != Showing.Outline,
+            SeenByActive = _cast.Of(c.Subject)?.Showing is not (Showing.Outline or Showing.Faint),
         };
     }
 
@@ -293,7 +293,7 @@ public sealed class HudFeed
     }
 
     /// <summary>The hit points of an ordinary man, which is what a stranger is taken for.</summary>
-    private static readonly int Ordinary = OutpostRoster.Guard.HitPoints;
+    private int Ordinary => _stage.Own.Any(o => o.Title is not null) ? OutpostRoster.Trainee.HitPoints : OutpostRoster.Guard.HitPoints;
 
     private int Hits(double damage, int id) => Math.Max(1, (int)Math.Ceiling((_stage.LeftOf(id) ?? Ordinary) / damage));
 
@@ -592,7 +592,7 @@ public sealed class HudFeed
         var last = Math.Max(1, offer.Options.Max(o => o.Lands) - now);
         return new ReactionView
         {
-            ReactorId = Id(offer.Reactor), ReactorName = reactor.Name, ReactorRole = Words.Of(reactor.Role), ReactorPortrait = Portrait(offer.Reactor, Side.Player, reactor.Role),
+            ReactorId = Id(offer.Reactor), ReactorName = reactor.Name, ReactorRole = Words.Of(reactor.Role, reactor.Title), ReactorPortrait = Portrait(offer.Reactor, Side.Player, reactor.Role),
             Bank = Math.Max(reactor.Bank, offer.Purse), Why = offer.Purse < reactor.Bank ? $"{offer.Kind}: {offer.Purse} AP at most" : offer.Kind.ToString(), MoverId = Id(offer.Subject),
             MoverName = _stage.NameOf(offer.Subject), MoverDoing = offer.Stretches.Count > 0 ? "is on the move" : "is about to act",
             MoveTicks = Math.Max(last, offer.Stretches.Count > 0 ? offer.Stretches.Max(t => t.To) - now : 0),

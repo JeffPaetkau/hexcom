@@ -22,6 +22,7 @@ public sealed class SoldierFigure : IFigure
         if (barrier is null) return;
         _soldier.Barrier = barrier.Depth;
         _soldier.Away = barrier.Away;
+        _soldier.SeatNear = barrier.Seat;
     }
 
     public Node3D Node => _soldier;
@@ -41,7 +42,7 @@ public sealed class SoldierFigure : IFigure
     public void Cross(Crossing crossing, float share)
     {
         CrossedOn = Engine.GetProcessFrames();
-        if (crossing.Height is { } height) _soldier.MoveOver(crossing.To, height, crossing.Middle, crossing.Thick, crossing.Clear, share);
+        if (crossing.Height is { } height) _soldier.MoveOver(crossing.From, crossing.To, height, crossing.Middle, crossing.Thick, crossing.Clear, share);
         else _soldier.MoveUp(crossing.To, share);
     }
 
@@ -66,6 +67,9 @@ public sealed class SoldierFigure : IFigure
 
     public bool Threw { get; private set; }
 
+    /// <summary>For checks: whether he sits, idles or stands ready.</summary>
+    public string Doing => _soldier.Doing;
+
     /// <summary>For checks: the frame he was last on his way over something, and where his joints and his weapon are.</summary>
     public ulong CrossedOn { get; private set; }
 
@@ -77,7 +81,14 @@ public sealed class SoldierFigure : IFigure
         return _soldier.MuzzlePosition;
     }
 
-    public void Hit(Vector3 from) => _soldier.Flinch(from - _soldier.GlobalPosition);
+    private int _hits;
+
+    public void Hit(Vector3 from)
+    {
+        _soldier.Flinch(from - _soldier.GlobalPosition);
+        // One hit he can walk off, nearly; after the second he limps badly.
+        _soldier.Wounded(++_hits == 1 ? 0.55f : 1);
+    }
 
     public void Fall(Vector3 from, bool atOnce)
     {
@@ -111,7 +122,7 @@ public sealed class SoldierFigure : IFigure
         if (how != Showing.Hidden)
         {
             _soldier.Visible = true;
-            _soldier.SetHighlight(how == Showing.Outline ? SoldierHighlight.Outline : SoldierHighlight.None, seconds);
+            _soldier.SetHighlight(how switch { Showing.Outline => SoldierHighlight.Outline, Showing.Faint => SoldierHighlight.Faint, _ => SoldierHighlight.None }, seconds);
         }
         if (how == Showing.Hidden || _showing == Showing.Hidden) _soldier.Fade(how == Showing.Hidden ? 0f : 1f, seconds);
         _showing = how;

@@ -659,7 +659,16 @@ public sealed record WayIn(string Mark, string Name, string Note, string? Id = n
     public string? GradeWord { get; init; }
 }
 
-public sealed record SquadMember(string Name, string Role, string Weapon, Texture2D? Portrait = null);
+/// <param name="Role">Said once for all of them where it is the same for all: "Trainee" makes "Four trainees".</param>
+/// <param name="Portrait">Head and shoulders. The page takes most of the colour out of it.</param>
+public sealed record SquadMember(string Name, string Role, string Weapon, Texture2D? Portrait = null)
+{
+    /// <summary>What he carries besides, to follow a comma: "a grenade and a smoke grenade each". Said only when it is the same for all.</summary>
+    public string Kit { get; init; } = "";
+
+    /// <summary>What sets him apart where the role does not: "leading". Empty for nothing.</summary>
+    public string Note { get; init; } = "";
+}
 
 public enum PlanKind { Building, Room, Wall, Fence, Road, Pad, Ground, Water, Prop }
 

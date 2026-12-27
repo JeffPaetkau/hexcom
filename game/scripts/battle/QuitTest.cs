@@ -10,7 +10,7 @@ namespace Hexcom.Game.Play;
 /// </summary>
 public sealed partial class QuitTest : Node
 {
-    private static readonly Vector2 Button = new(270f, 533f);
+    private static readonly Vector2 Button = new(240f, 490f);
     private readonly string _when;
     private readonly BattleHud _hud;
     private readonly Func<bool> _ordering, _working;

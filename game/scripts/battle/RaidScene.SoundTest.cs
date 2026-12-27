@@ -1,0 +1,101 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using Hexcom.Game.Fx;
+using Hexcom.Rules.Sites;
+
+namespace Hexcom.Game.Play;
+
+/// <summary>
+/// <c>--sound-test file.wav</c>: the sounds of a raid in about a minute, at this outpost and through the same calls as in a battle, written to a file. Nobody can listen
+/// to a run at night, and a file can be measured as well as heard. Run it with <c>--write-movie</c>, as tools/sound/test.sh does: only then do the engine's frames and its
+/// sound keep the same time.
+/// </summary>
+public partial class RaidScene
+{
+    /// <summary>For the test: the building listened to from within, though nobody is in it.</summary>
+    private string? _listenIn;
+
+    private async void TestSound(string path)
+    {
+        var record = new AudioEffectRecord { Format = AudioStreamWav.FormatEnum.Format16Bits };
+        AudioServer.AddBusEffect(0, record);
+
+        Vector3 On(double x, double z, float up = 0f) => new((float)x, _site.HeightAt((float)x, (float)z) + up, (float)z);
+        // The command block's own axes: east along its corridor, south to its front.
+        Vector3 Main(double along, double across, float up = 0f)
+        {
+            var (sin, cos) = Math.SinCos(-11 * Math.PI / 180);
+            return On(4 + along * cos - across * sin, -14 + along * sin + across * cos, up);
+        }
+        void Look(Vector3 at) => _camera.Set(new Vector2(at.X, at.Z));
+        void Burst(Gun gun, Vector3 from, Vector3 to, Fx.Surface what, int rounds, Vector3 normal)
+            => _ = _effects.Fire(gun, from, Enumerable.Range(0, rounds).Select(i => new Landing(to + new Vector3(i * 0.2f, i * 0.12f, 0f), what, normal)).ToList());
+        var now = 0.0;
+        void Say(string what) => GD.Print($"sound test {now:0.00} s: {what}");
+        async Task Until(double at)
+        {
+            while (now < at)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                now += GetProcessDeltaTime();
+            }
+        }
+
+        var due = new List<(double At, string What, Action Do)>();
+        void At(double at, string what, Action act) => due.Add((at, what, act));
+        void Walk(double at, string what, Vector3 from, Vector3 to, int steps, double every, bool low = false)
+        {
+            for (var i = 0; i < steps; i++)
+            {
+                var foot = from.Lerp(to, i / (steps - 1f));
+                At(at + i * every + GD.RandRange(-0.03, 0.03), i == 0 ? what : "", () => _sound.Step(_playback.Under(foot), foot + Vector3.Up * 0.1f, low));
+            }
+        }
+
+        var yard = On(2, 3);
+        var front = Main(-4, 6.2, 1.2f);
+        Look(yard);
+        At(4.5, "a sheet of roofing", () => _sound.PlayAt(Cue.Sheet, On(-19, -17, 3f)));
+        At(6.5, "a radio in the gatehouse", () => _sound.PlayAt(Cue.RadioTheirs, On(-2.6, 21.9, 1f)));
+        Walk(8, "one of ours crouching over the yard", On(-6, 8), On(-1, 5), 7, 0.62, true);
+        Walk(12.5, "and walking", On(-1, 5), On(5, 0), 8, 0.48);
+        At(16.6, "an order given", () => _sound.Play(Cue.Tick));
+        At(17.2, "the front door", () => _sound.PlayAt(Cue.DoorOpen, Main(-8.5, 6, 1f)));
+        At(19.5, "one shot from the hill, ninety metres off", () => Burst(Gun.Rifle, On(-50, 60, 1.4f), On(3, 3), Fx.Surface.Dirt, 1, Vector3.Up));
+        At(22, "our rifle, three rounds into the front wall", () => Burst(Gun.Rifle, On(-1, 6, 1.4f), front, Fx.Surface.Concrete, 3, Vector3.Back));
+        At(24.5, "an answer from inside, two rounds", () => Burst(Gun.Rifle, Main(-3.5, 4, 1.4f), On(-1, 7), Fx.Surface.Dirt, 2, Vector3.Up));
+        At(26.5, "a single round past the head and on to steel", () => { _sound.PlayAt(Cue.RoundPassing, yard + Vector3.Up * 1.6f); Burst(Gun.Rifle, Main(4, 8, 1.4f), On(-12, 12, 1f), Fx.Surface.Metal, 1, Vector3.Up); });
+        At(28.5, "one of them is hit", () => Burst(Gun.Rifle, On(-1, 6, 1.4f), Main(2, 8, 1.1f), Fx.Surface.Body, 2, Vector3.Back));
+        At(29, "and falls", () => _sound.PlayAt(Cue.BodyFall, Main(2, 8)));
+        At(30.6, "a magazine changed", () => _sound.PlayAt(Cue.Reload, On(-1, 6, 1.2f)));
+        At(33.2, "a grenade", () => _ = _effects.Grenade(On(-1, 6, 1.6f), On(9, -1), 4f));
+        At(39, "the alarm", () => { _sound.PlayAt(Cue.AlarmPanel, Main(1, 4, 1.2f)); _sound.Start("siren", Loop.AlarmSiren, Main(-11, -6, 4.2f)); });
+        At(42.5, "", () => _sound.Stop("siren", 3.5f));
+        At(45.5, "indoors: steps in the corridor", () => { Look(Main(0, 0)); _listenIn = "main"; });
+        Walk(45.7, "", Main(-6, 0), Main(0, 0), 7, 0.4);
+        At(49, "two rounds in the corridor, into plaster", () => Burst(Gun.Rifle, Main(0, 0, 1.4f), Main(10, 0, 1.3f), Fx.Surface.Concrete, 2, Vector3.Left));
+        At(51.5, "three rounds outside, heard from in here", () => Burst(Gun.Rifle, On(-1, 8, 1.4f), On(-12, 12, 1f), Fx.Surface.Dirt, 3, Vector3.Up));
+        At(54, "an energy carbine in the yard, heard in the yard", () => { Look(yard); _listenIn = null; Burst(Gun.EnergyCarbine, On(6, 4, 1.4f), front, Fx.Surface.Concrete, 2, Vector3.Back); });
+        At(56, "a window", () => _effects.BreakGlass(Main(-3.8, 6, 1.6f), Vector3.Back, 2f, 1.2f, Vector3.Forward));
+        At(57.5, "a body of smoke let off", () => _sound.PlayAt(Cue.SmokePop, On(3, 3)));
+        At(62, "somebody shifts his feet", () => _sound.PlayAt(Cue.Webbing, On(1, 4, 1f)));
+
+        await Until(1.0);
+        record.SetRecordingActive(true);
+        now = 0;
+        foreach (var (at, what, act) in due.OrderBy(d => d.At).ToList())
+        {
+            await Until(at);
+            if (what.Length > 0) Say(what);
+            act();
+        }
+        await Until(68);
+        record.SetRecordingActive(false);
+        var error = record.GetRecording().SaveToWav(path);
+        Say($"written to {path}: {error}");
+        GetTree().Quit(error == Error.Ok ? 0 : 1);
+    }
+}

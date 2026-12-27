@@ -9,7 +9,7 @@ namespace Hexcom.Game.Interface;
 /// </summary>
 public partial class RangeLegend : HudPart
 {
-    private const float W = 416f, H = 66f;
+    private const float W = SoldierPanel.W, H = 54f;
 
     public RangeLegend() => Slide = new Vector2(-24, 0);
 
@@ -19,23 +19,21 @@ public partial class RangeLegend : HudPart
 
     public override void Arrange(Vector2 screen)
     {
-        // The soldier's panel carries his marks above it.
-        Home = new Rect2(20, screen.Y - 20 - 186 - 36 - H, W, H);
+        Home = new Rect2(20, screen.Y - 20 - SoldierPanel.H - 8 - H, W, H);
         Glass.Place(new Rect2(0, 0, W, H));
-        Glass.Cut = new Vector4(0, 12, 0, 12);
     }
 
     protected override void Paint()
     {
         if (State.Range is not { } r) return;
-        this.Words(new Vector2(14, 9), Fit(r.What, Strong, 16, W - 90), Strong, 16, Ink);
-        this.Key(new Vector2(W - 34, 10), "Z", Soft);
+        this.Words(new Vector2(14, 7), Fit(r.What, Strong, 15, W - 90), Strong, 15, Ink);
+        this.Key(new Vector2(W - 32, 7), "Z", Soft);
         var x = 14f;
         foreach (var (colour, words) in r.Bands)
         {
-            this.Fill(Cut(new Rect2(x, 41, 14, 10), 0, 3, 0, 3), colour);
-            this.Words(new Vector2(x + 19, 36), words, Body, 15, Soft);
-            x += 19 + HudStyle.Width(words, Body, 15) + 14;
+            this.Fill(new Rect2(x, 34, 9, 9), colour);
+            this.Words(new Vector2(x + 13, 30), words, Body, 14, Soft);
+            x += 13 + HudStyle.Width(words, Body, 14) + 12;
         }
     }
 }

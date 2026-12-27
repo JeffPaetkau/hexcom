@@ -10,7 +10,7 @@ Normal's difficulty; about 16 rounds a raid, longer than the 8 to 14 aimed at; s
 thinks won 4 of 6 on the first builds and 3 of 8 since. The bot compares versions; it does not say how hard the game is for a person.
 
 **Known and left**
-- Nobody has listened to the sound: only levels were measured.
+- Nobody has listened to the sound: only levels, timing and spectra were measured. `bash tools/sound/test.sh out.wav` writes a minute of it to listen to.
 - A real mouse has not been tried; everything was clicked with made-up events. Most worth trying: right button held, Escape, let go, resume.
 - One frame of 30 to 65 ms as the first turn opens, and single ones of 50 to 86 ms in a big fight.
 - On overwatch, the player is not told why no shot was offered at somebody who crossed the arc.
@@ -34,8 +34,8 @@ seen (45 % of guards who come up on a move are gone at its end). Shins and feet 
 
 **Jeff finished the raid (2026-12-26, evening, Normal).** Difficulty about right: keep it there. The confusion over who is where and who knows what
 feels like a real operation: do not explain it away. Too cartoonish in look, sound and movement: **photorealism is the focus**, see [look.md](look.md).
-Different speeds and abilities come later: the raid is to be fought by equal trainees first. Time must be felt to pass when others act unseen. To
-try: the camera kept over the active soldier, so that the player sees about what he sees.
+Different speeds and abilities come later: the raid is to be fought by equal trainees first. Time must be felt to pass when others act unseen. On
+trial: the camera behind the active soldier (key M, or the options; the free one is still the default), so that the player sees about what he sees.
 
 **The play-test tool** is on branch `play` (`tools/play`): it plays a raid in text with only what the screen tells. Worth more than any number
 of bot matches. Merge the build into it before each round.

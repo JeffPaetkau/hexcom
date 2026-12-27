@@ -47,6 +47,7 @@ public sealed partial class Playback
     /// <summary>Send the camera where an event is about to happen, if it needs to go. True when the event should wait for it.</summary>
     private bool Attend(BattleEvent e)
     {
+        if (_eye.Behind is { Holding: true } behind) return _eye.Follow && AttendBehind(e, behind);
         switch (e)
         {
             case TurnBegan t when _stage.OwnOf(t.Soldier) is { } own:
@@ -99,6 +100,15 @@ public sealed partial class Playback
     /// <summary>How long the siren is heard at full strength, and how long it takes to die away: real seconds, whatever the speed of play.</summary>
     private const float SirenSeconds = 3.5f, SirenFades = 3.5f;
 
+    /// <summary>The horns are on the command block's roof, or over the middle of the place if there is none.</summary>
+    private Vector3 SirenAt()
+    {
+        var main = _site.Site.Buildings.FirstOrDefault(b => b.Id == "main") ?? _site.Site.Buildings.FirstOrDefault();
+        if (main is null) return Vector3.Up * 4f;
+        var corner = main.Outline[0].ToVector();
+        return new Vector3(corner.X, _site.GroundAt(corner.X, corner.Y) + (float)main.RoofHeight + 1f, corner.Y);
+    }
+
     // ---- one by one ----
 
     private void Play(BattleEvent e)
@@ -109,7 +119,6 @@ public sealed partial class Playback
         switch (e)
         {
             case RoundBegan r:
-                if (r.Round > 1) _hud.Announce(new Banner($"ROUND {r.Round}"));
                 _hud.AddLog(new LogLine($"Round {r.Round}"));
                 break;
 
@@ -223,7 +232,7 @@ public sealed partial class Playback
 
             case AlarmRaised a:
                 _site.SetAlarm(true);
-                Ear?.Start("siren", Loop.AlarmSiren);
+                Ear?.Start("siren", Loop.AlarmSiren, SirenAt());
                 // It has said what it has to say. The red lamps and the line at the top go on saying it, without the noise.
                 GetTree().CreateTimer(SirenSeconds).Timeout += () => Ear?.Stop("siren", SirenFades);
                 if (_site.Site.Places.FirstOrDefault(p => p.Id == a.PanelId) is { } panel)
@@ -256,7 +265,7 @@ public sealed partial class Playback
 
             case CoreTaken c:
                 _site.SetCoreTaken(true);
-                Ear?.Play(Cue.DataCore);
+                if (_cast.Of(c.By) is { } taker) Ear?.PlayAt(Cue.DataCore, taker.Chest);
                 _cast.Of(c.By)?.Figure.CarryCore(true);
                 _hud.Announce(new Banner("CORE TAKEN", "Now get it out"));
                 _hud.AddLog(new LogLine($"{NameOf(c.By)} has the core.", LogKind.Ours));
@@ -290,7 +299,6 @@ public sealed partial class Playback
     private void Turn(TurnBegan t)
     {
         if (_stage.OwnOf(t.Soldier) is not { } own) return;
-        Ear?.Play(Cue.YourTurn);
         _marks.ShowActive(At(own.Hex));
         if (!Quiet) Hold(0.15);
     }
@@ -312,21 +320,24 @@ public sealed partial class Playback
         var crossing = s.Kind switch { StepKind.Vault => Over(from, to), StepKind.Ladder => new Crossing(from, to, null), _ => null };
         var pace = metres / Math.Max(1, s.Ticks) * (float)TicksPerSecond;
         if (crossing is not null) _crossings++;
+        _afoot[s.Soldier] = (pace, Fastest(s.Soldier, actor.Crouched), s.At);
         Along(s.At, s.Ticks, share =>
         {
             actor.Feet = from.Lerp(to, share);
             if (crossing is not null) actor.Figure.Cross(crossing, share);
-            actor.Pace = pace * Rate;
+            actor.Pace = pace * ClockRate;
             actor.MovedOn = Engine.GetProcessFrames();
             // His ring is on the ground, and he is not.
             if (ours && _stage.Active == s.Soldier)
             {
                 if (crossing is not null && share is > 0.12f and < 0.92f) _marks.HideActive();
-                else _marks.ShowActive(actor.Feet);
+                else _marks.ShowActive(actor.Figure.Node.GlobalPosition with { Y = actor.Feet.Y });
             }
         }, () =>
         {
             if (crossing is not null) _crossings--;
+            // His next step may have begun before this one is put away.
+            if (_afoot.TryGetValue(s.Soldier, out var last) && last.Since == s.At) _afoot.Remove(s.Soldier);
             if (ours) return;
             // Still held if his next step is on its way; otherwise the contacts decide whether he stays in the picture.
             if (s.ToView && _waiting.Count > 0 && _waiting[0] is Stepped next && next.Soldier == s.Soldier) return;
@@ -334,11 +345,8 @@ public sealed partial class Playback
             _cast.Look();
         });
 
-        var cue = s.Stance == Stance.Crouching ? Cue.CrouchStep : Under(to) switch
-        {
-            Surface.Concrete => Cue.StepConcrete, Surface.Metal => Cue.StepMetal, _ => Cue.StepDirt,
-        };
-        Ear?.PlayAt(cue, to, ours ? -8f : -5f);
+        if (s.Kind == StepKind.Vault) Ear?.PlayAt(Cue.Vault, to);
+        else Ear?.Step(s.Kind == StepKind.Ladder ? Surface.Metal : Under(to), to + Vector3.Up * 0.1f, s.Stance == Stance.Crouching, ours ? 0f : 3f);
     }
 
     /// <summary>What he vaults between two places: the tallest thing in the way, how high it stands above his feet, where it is and what is open above it.</summary>
@@ -376,7 +384,8 @@ public sealed partial class Playback
         return new Crossing(from, to, 0.5f);
     }
 
-    private Surface Under(Vector3 at)
+    /// <summary>What a boot lands on there.</summary>
+    public Surface Under(Vector3 at)
     {
         if (_site.HeightAt(at.X, at.Z) > _site.GroundAt(at.X, at.Z) + 1f) return Surface.Metal;
         return _site.Site.Buildings.Any(b => Plan.Inside(b.Outline, new Rules.Sites.Point(at.X, at.Z)))
@@ -533,6 +542,8 @@ public sealed partial class Playback
         return new Exchange(Capital(NameOf(first.Shooter)), Face?.Invoke(first.Shooter), ours, Capital(NameOf(target)), Face?.Invoke(target), how, result, outcome, _stage.IsOurs(target));
     }
 
+    private readonly StandardMaterial3D _kept = ShotLine.Paint();
+
     private void Loose(ShotFired first, List<ShotFired> rounds, Vector3 muzzle, Actor? shooter)
     {
         _hud.ShowExchange(Tell(first, rounds, false));
@@ -684,9 +695,9 @@ public sealed partial class Playback
         var cue = n.Noise switch
         {
             NoiseKind.Voice => Cue.RadioTheirs, NoiseKind.Door => Cue.DoorOpen, NoiseKind.Glass => Cue.GlassBreak, NoiseKind.Reload => Cue.Reload, NoiseKind.Pop => Cue.SmokePop,
-            NoiseKind.Footsteps => Cue.StepDirt, _ => (Cue?)null,
+            NoiseKind.Footsteps => Cue.StepConcrete, _ => (Cue?)null,
         };
-        if (cue is { } heard) Ear?.PlayAt(heard, at, n.Noise == NoiseKind.Footsteps ? 0f : -4f);
+        if (cue is { } heard) Ear?.PlayAt(heard, at + Vector3.Up, n.Noise == NoiseKind.Footsteps ? 6f : 0f);
         if (_stage.OwnOf(n.Listener) is { } listener)
         {
             // Somebody walking on is one thing heard, not one for each of his strides.
@@ -720,7 +731,6 @@ public sealed partial class Playback
             var at = At(contact.Place);
             var line = observer is null ? null : $"{Capital(NameOf(c.Subject))}, {At(observer.Hex).DistanceTo(at):0} m {Bearings.Words(Bearings.From(At(observer.Hex), at))}";
             Reveal(at);
-            Ear?.Play(Cue.Noticed);
             // One banner for a group: the rest of them are in the log.
             var worth = Worth(c);
             if (worth && _clock - _bannered > 60) _hud.Announce(new Banner("CONTACT", line, BannerKind.Alert));

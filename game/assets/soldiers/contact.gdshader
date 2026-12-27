@@ -24,6 +24,6 @@ float blot(vec4 b) {
 }
 
 void fragment() {
-	ALBEDO = vec3(0.012, 0.014, 0.022);
+	ALBEDO = vec3(0.018, 0.017, 0.016);
 	ALPHA = 1.0 - (1.0 - blot(left)) * (1.0 - blot(right)) * (1.0 - blot(hips)) * (1.0 - blot(chest));
 }

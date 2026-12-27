@@ -139,11 +139,28 @@ public sealed partial class Cast : Node3D
         }
     }
 
+    /// <summary>With the camera behind one of ours: whose eyes what is solid in the picture is seen with. Null for whoever's turn it is.</summary>
+    public int? Eyes
+    {
+        get => _eyes;
+        set
+        {
+            if (_eyes == value) return;
+            _eyes = value;
+            Look();
+        }
+    }
+
+    private int? _eyes;
+
     private Showing How(Actor actor)
     {
         if (_stage.OwnOf(actor.Id) is { } own) return own.Left ? Showing.Hidden : Showing.Solid;
-        if (actor.Down || actor.Held) return Showing.Solid;
-        if (_stage.Best(actor.Id) is not { } best || !Drawn(best)) return Showing.Hidden;
+        if (actor.Down) return Showing.Solid;
+        var known = _stage.Best(actor.Id) is { } best && Drawn(best);
+        if (Eyes is { } eyes && (known || actor.Held)) return _stage.ContactOf(eyes, actor.Id) is { InView: true } ? Showing.Solid : Showing.Faint;
+        if (actor.Held) return Showing.Solid;
+        if (!known) return Showing.Hidden;
 
         // On the enemy's turn the player sees whatever any of ours sees; on ours it matters who.
         if (_stage.Active is not { } active) return Showing.Solid;

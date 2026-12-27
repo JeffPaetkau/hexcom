@@ -10,74 +10,65 @@ namespace Hexcom.Game.Fx;
 /// every call is still safe to make.
 /// </summary>
 /// <remarks>
-/// The files are made by <c>tools/sound/make.py</c>, all near one loudness; how loud a thing is in the game is settled in the table here.
-/// Sounds in the world are heard from the camera, which hangs some thirty metres up, so they fall off slowly.
+/// <para>What is heard, and how loud, is in <see cref="SoundTable"/>. Here it is put in its place: by how far off it is (weaker, duller, later), by what stands between, by
+/// whether it is under a roof, and by what the walls round about throw back.</para>
+/// <para>
+/// The ear is not at the camera, forty metres up, where a real one would hear only wind. It hangs over the middle of the picture, a third of the way up to the
+/// camera and never above <see cref="Highest"/>, so what one looks at is close and what is off the picture is far. What stands between is asked
+/// at head height, from the place looked at: with the roof off a room one is in that room.
+/// </para>
 /// </remarks>
 public partial class Sound : Node
 {
-    /// <summary>How one cue is played: its file, how many takes, how loud, how much the pitch wanders, and how many at once.</summary>
-    private sealed record Play_(string File, int Takes, float Gain, float Wander = 0.04f, int Most = 4, bool Interface = false, float Duck = 0f);
-
-    private static readonly Dictionary<Cue, Play_> Table = new()
-    {
-        [Cue.Smg] = new("smg", 6, -3f, 0.04f, 8), [Cue.Rifle] = new("rifle", 6, -1f, 0.035f, 8), [Cue.Marksman] = new("marksman", 4, 1f, 0.02f, 3),
-        [Cue.EnergyCarbine] = new("energy_carbine", 6, -5f, 0.05f, 8), [Cue.EnergyRifle] = new("energy_rifle", 4, -2f, 0.03f, 4),
-        [Cue.Reload] = new("reload", 3, -7f), [Cue.Cooling] = new("cooling", 3, -7f), [Cue.DryFire] = new("dry_fire", 2, -6f),
-        [Cue.GrenadeThrow] = new("grenade_throw", 3, -6f), [Cue.Grenade] = new("grenade", 4, 3f, 0.04f, 3, Duck: 5f), [Cue.SmokePop] = new("smoke_pop", 3, -4f, 0.04f, 2),
-        [Cue.Ricochet] = new("ricochet", 5, -9f, 0.10f, 2),
-        [Cue.RoundPassing] = new("round_passing", 4, -4f, 0.06f, 3),
-
-        [Cue.HitConcrete] = new("hit_concrete", 6, -6f, 0.08f), [Cue.HitMetal] = new("hit_metal", 6, -7f, 0.08f), [Cue.HitDirt] = new("hit_dirt", 6, -6f, 0.08f),
-        [Cue.HitGlass] = new("hit_glass", 5, -7f, 0.08f), [Cue.HitBody] = new("hit_body", 5, -3f, 0.06f), [Cue.HitArmour] = new("hit_armour", 5, -4f, 0.06f),
-        [Cue.HitField] = new("hit_field", 4, -5f, 0.05f), [Cue.HitWood] = new("hit_wood", 4, -7f, 0.08f), [Cue.GlassBreak] = new("glass_break", 4, -3f, 0.05f, 2),
-
-        [Cue.StepDirt] = new("step_dirt", 8, -5f, 0.07f, 6), [Cue.StepConcrete] = new("step_concrete", 8, -6f, 0.07f, 6), [Cue.StepMetal] = new("step_metal", 8, -5f, 0.06f, 6),
-        [Cue.CrouchStep] = new("crouch_step", 6, -8f, 0.07f, 4), [Cue.BodyFall] = new("body_fall", 3, -4f), [Cue.Vault] = new("vault", 3, -7f), [Cue.Cloth] = new("cloth", 4, -10f, 0.08f),
-
-        [Cue.DoorOpen] = new("door_open", 2, -5f, 0.02f), [Cue.DoorShut] = new("door_shut", 2, -5f, 0.02f), [Cue.AlarmPanel] = new("alarm_panel", 2, -3f, 0f),
-        [Cue.RadioOurs] = new("radio_ours", 5, -9f, 0.03f, 2), [Cue.RadioTheirs] = new("radio_theirs", 5, -7f, 0.03f, 2), [Cue.Shout] = new("shout", 4, -5f, 0.06f, 2),
-        [Cue.DropShip] = new("drop_ship", 1, -1f, 0f, 1), [Cue.DataCore] = new("data_core", 1, -3f, 0f, 1),
-
-        [Cue.Hover] = new("hover", 3, -12f, 0.02f, 2, true), [Cue.Select] = new("select", 2, -8f, 0.01f, 2, true), [Cue.Confirm] = new("confirm", 2, -7f, 0f, 2, true),
-        [Cue.Refuse] = new("refuse", 2, -7f, 0f, 1, true), [Cue.EndTurn] = new("end_turn", 1, -6f, 0f, 1, true), [Cue.YourTurn] = new("your_turn", 1, -6f, 0f, 1, true),
-        [Cue.TheirTurn] = new("their_turn", 1, -6f, 0f, 1, true), [Cue.Noticed] = new("noticed", 2, -3f, 0f, 1, true, 8f), [Cue.Reaction] = new("reaction", 2, -4f, 0f, 1, true, 8f),
-        [Cue.Objective] = new("objective", 1, -4f, 0f, 1, true, 6f), [Cue.Victory] = new("victory", 1, -2f, 0f, 1, true, 40f), [Cue.Defeat] = new("defeat", 1, -2f, 0f, 1, true, 40f),
-    };
-
-    private static readonly Dictionary<Loop, (string File, float Gain)> Loops = new()
-    {
-        [Loop.Wind] = ("wind", -19f), [Loop.Generator] = ("generator", -15f), [Loop.AlarmSiren] = ("alarm_siren", -8f),
-        [Loop.FieldHum] = ("field_hum", -14f), [Loop.DropShipIdle] = ("drop_ship_idle", -5f),
-    };
-
-    private const string Folder = "res://assets/sound/";
     private const string Settings = "user://sound.cfg";
-    private const float Off = -60f;
+    private const float Off = -60f, Highest = 11f, SpeedOfSound = 343f;
+    private const int Voices = 56, WideVoices = 14;
 
-    private readonly Dictionary<string, AudioStream?> _files = new();
-    private readonly Dictionary<Cue, int> _lastTake = new();
-    private readonly Dictionary<Cue, ulong> _lastTime = new();
-    private readonly List<(AudioStreamPlayer3D Player, Cue Cue)> _placed = new();
-    private readonly List<(AudioStreamPlayer Player, Cue Cue)> _flat = new();
+    private readonly Dictionary<string, List<AudioStream>> _takes = new();
+    private readonly Dictionary<string, int> _last = new(), _before = new();
+    private readonly Dictionary<Cue, double> _lastTime = new();
+    private readonly List<Voice> _voices = new();
     private readonly Dictionary<string, Running> _loops = new();
-    private readonly float[] _volumes = { 0.9f, 1f, 0.7f, 0.8f };
+    private readonly List<(double At, Action What)> _due = new();
+    private readonly float[] _volumes = { 0.9f, 1f, 0f, 0.8f };
     private readonly Queue<string> _toLoad = new();
 
+    private AudioListener3D? _listener;
+    private Vector3 _ear, _looked;
+    private double _now, _reckoned;
+    private float _bed = Off, _bedWanted = Off, _bedRate = 20f;
     private AudioStreamPlayer? _music;
-    private AudioStreamSynchronized? _layers;
-    private float _calm = Off, _combat = Off, _calmWanted = Off, _combatWanted = Off, _moodRate = 20f, _duck, _duckHold;
-    private Mood _mood = Mood.Silent;
-    private bool _muted;
+    private bool _muted, _placed;
+    private string? _into;
+
+    private sealed class Voice
+    {
+        public required Node Player;
+        public string File = "";
+        public object? Of;
+        public float Level;
+        public bool Busy => Player is AudioStreamPlayer3D there ? there.Playing : ((AudioStreamPlayer)Player).Playing;
+    }
 
     private sealed class Running
     {
         public required Node Player;
-        public required float Gain;
-        public float Now = Off, Rate = 60f;
+        public required float Gain, Carry;
+        public Vector3? At;
+        public float Now = Off, Rate = 60f, Reach, Dull;
         public bool Ending;
     }
 
+    /// <summary>What becomes of a sound on its way to the ear.</summary>
+    private readonly record struct Way(float Metres, float Gain, float Dull, float From, float Seconds, bool Roofed);
+
     public static Sound? Instance { get; private set; }
+
+    /// <summary>Where the walls and roofs are. Without one it is all open ground.</summary>
+    public IRoom? Room { get; set; }
+
+    /// <summary>What there is about the place to be heard now and then: see <see cref="Ambience"/>.</summary>
+    public Ambience? Place { get; set; }
 
     /// <summary>Nothing is played or loaded while muted.</summary>
     public bool Muted
@@ -87,6 +78,7 @@ public partial class Sound : Node
         {
             _muted = value;
             if (value) Silence();
+            else if (_takes.Count == 0 && _toLoad.Count == 0) foreach (var file in SoundTable.Files) _toLoad.Enqueue(file);
         }
     }
 
@@ -102,9 +94,6 @@ public partial class Sound : Node
         }
     }
 
-    /// <summary>Slower or faster effects keep their pitch honest with this: 1 is normal.</summary>
-    public float Pace { get; set; } = 1f;
-
     public override void _EnterTree()
     {
         Instance = this;
@@ -112,9 +101,7 @@ public partial class Sound : Node
         MakeBuses();
         Recall();
         foreach (var which in Enum.GetValues<Volume>()) Apply(which);
-        if (_muted) return;
-        foreach (var cue in Table.Values)
-            for (var take = 1; take <= cue.Takes; take++) _toLoad.Enqueue(FileOf(cue, take));
+        if (!_muted) Muted = false;
     }
 
     public override void _ExitTree()
@@ -123,76 +110,301 @@ public partial class Sound : Node
         if (Instance == this) Instance = null;
     }
 
-    /// <summary>Play a sound that has no place in the world: the interface, stings.</summary>
+    /// <summary>
+    /// Say every frame what is looked at, on the ground, and from where; and which building one looks into, if its roof is off. Never called, it is worked out from
+    /// the camera, and one is outside.
+    /// </summary>
+    public void Listen(Vector3 looked, Vector3 camera, string? into = null)
+    {
+        _placed = true;
+        _into = into;
+        Hear(looked, camera);
+    }
+
+    private void Hear(Vector3 looked, Vector3 camera)
+    {
+        if (_muted) return;
+        // Over a roof that is on, one is over it.
+        _looked = looked + Vector3.Up * (_into is null && Room?.Inside(looked) is not null ? 7f : 1.6f);
+        var up = camera - looked;
+        _ear = looked + up.Normalized() * Math.Min(up.Length() * 0.33f, Highest) + Vector3.Up * 1.7f;
+        if (_listener is null)
+        {
+            AddChild(_listener = new AudioListener3D());
+            _listener.MakeCurrent();
+        }
+        // Level, whichever way the camera tips: what is at the top of the picture is ahead.
+        var ahead = (-up) with { Y = 0f };
+        _listener.GlobalTransform = new Transform3D(ahead.LengthSquared() < 0.01f ? Basis.Identity : Basis.LookingAt(ahead.Normalized()), _ear);
+    }
+
+    // ---- what the world does to a sound -----------------------------------------------------------------------------------------
+
+    private Way WayFrom(Vector3 at, float carry)
+    {
+        var metres = Math.Max(at.DistanceTo(_ear), 2.5f);
+        var gain = -20f * carry * MathF.Log10(metres / 10f);
+
+        // Air takes the top off long before it takes the rest.
+        var dull = Math.Min(metres * 0.11f, 22f);
+        var from = Mathf.Lerp(5000f, 2200f, Math.Clamp(metres / 120f, 0f, 1f));
+
+        var roofed = false;
+        if (Room is { } room)
+        {
+            var (his, mine) = (room.Inside(at), _into);
+            roofed = his is not null;
+            var between = room.Between(at + Vector3.Up * 0.3f, _looked);
+            if (his != mine)
+            {
+                // Out of a building, or into one: through the wall, or by the door if that stands open on the way.
+                (gain, dull, from) = between > 0 ? (gain - 9f - 3f * Math.Min(between - 1, 2), dull + 22f, 700f) : (gain - 3f, dull + 7f, 2200f);
+            }
+            else if (between > 0) (gain, dull, from) = (gain - 2.5f * Math.Min(between, 2), dull + 6f * Math.Min(between, 2), Math.Min(from, 1500f));
+        }
+        return new Way(metres, gain, dull, from, metres / SpeedOfSound, roofed);
+    }
+
+    /// <summary>Play a sound that has no place in the world: the interface.</summary>
     public void Play(Cue cue, float gainDb = 0f)
     {
-        if (Choose(cue, _flat.Count(p => p.Cue == cue && p.Player.Playing)) is not { } stream) return;
-        var row = Table[cue];
-        var i = _flat.FindIndex(p => !p.Player.Playing);
-        if (i < 0)
-        {
-            if (_flat.Count >= 16) return;
-            var made = new AudioStreamPlayer();
-            AddChild(made);
-            _flat.Add((made, cue));
-            i = _flat.Count - 1;
-        }
-        var player = _flat[i].Player;
-        _flat[i] = (player, cue);
-        player.Bus = row.Interface ? "Interface" : "Effects";
-        player.Stream = stream;
-        player.VolumeDb = row.Gain + gainDb;
-        player.PitchScale = Pitch(row);
-        player.Play();
-        Duck(row);
+        if (!Welcome(cue)) return;
+        var row = SoundTable.Cues[cue];
+        foreach (var layer in row.Layers) Flat(layer, row.Gain + gainDb, "Interface", cue);
     }
 
     /// <summary>Play a sound somewhere in the world.</summary>
     public void PlayAt(Cue cue, Vector3 at, float gainDb = 0f)
     {
-        if (Choose(cue, _placed.Count(p => p.Cue == cue && p.Player.Playing)) is not { } stream) return;
-        var row = Table[cue];
-        var i = _placed.FindIndex(p => !p.Player.Playing);
-        if (i < 0)
+        if (!Welcome(cue)) return;
+        var row = SoundTable.Cues[cue];
+        var way = WayFrom(at, row.Carry);
+        if (row.Gain + gainDb + way.Gain < -52f) return;
+        var bus = (row.Loud ? "Loud" : "Quiet") + (way.Roofed ? "Roofed" : "");
+        foreach (var layer in row.Layers)
         {
-            if (_placed.Count >= 32) return;
-            var made = Placed();
-            _placed.Add((made, cue));
-            i = _placed.Count - 1;
+            if (GD.Randf() > layer.Chance) continue;
+            After(way.Seconds + (float)GD.RandRange(layer.Late, Math.Max(layer.Late, layer.LateMost)), () => There(layer, at, row.Gain + gainDb, way, bus, cue));
         }
-        var player = _placed[i].Player;
-        _placed[i] = (player, cue);
-        player.GlobalPosition = at;
-        player.Stream = stream;
-        player.VolumeDb = row.Gain + gainDb;
-        player.PitchScale = Pitch(row);
-        player.Play();
-        Duck(row);
+        if (cue == Cue.Grenade) Answer(at, way, 2f, slaps: 3);
     }
 
-    /// <summary>A footfall by what is underfoot. Crouched steps are soft whatever that is.</summary>
-    public void Step(Surface ground, Vector3 at, bool crouched = false)
-        => PlayAt(crouched ? Cue.CrouchStep : ground switch { Surface.Metal => Cue.StepMetal, Surface.Concrete => Cue.StepConcrete, _ => Cue.StepDirt }, at);
+    /// <summary>
+    /// One round leaving. The crack is the round's own and is heard from where it passes the ear, ahead of the blast at the muzzle when both are far
+    /// off; past sixty metres or so only a dull thump is left of the blast. The place answers last.
+    /// </summary>
+    public void Shot(Gun gun, Vector3 muzzle, Vector3 to)
+    {
+        if (_muted) return;
+        var row = SoundTable.Guns[gun];
+        var way = WayFrom(muzzle, 0.75f);
+        var bus = way.Roofed ? "LoudRoofed" : "Loud";
+        var far = Mathf.SmoothStep(45f, 105f, way.Metres);
+
+        if (row.Crack is { } crack)
+        {
+            var flight = to - muzzle;
+            var share = Math.Clamp((_ear - muzzle).Dot(flight) / Math.Max(flight.LengthSquared(), 0.01f), 0f, 1f);
+            var passes = muzzle + flight * share;
+            var there = WayFrom(passes, 0.9f);
+            After(muzzle.DistanceTo(passes) / 850f + there.Seconds, () => There(crack, passes, row.Gain, there, there.Roofed ? "LoudRoofed" : "Loud", gun));
+        }
+        After(way.Seconds, () =>
+        {
+            if (far < 0.98f) There(row.Body, muzzle, row.Gain + Mathf.LinearToDb(MathF.Sqrt(1f - far)), way, bus, gun);
+            if (far > 0.02f) There(SoundTable.Far, muzzle, row.Gain + Mathf.LinearToDb(MathF.Sqrt(far)), way, bus, gun);
+            if (row.Works is { } works && way.Metres < 30f) There(works, muzzle, row.Gain, way, bus, gun);
+        });
+        Answer(muzzle, way, row.Gain, slaps: 2);
+    }
+
+    /// <summary>A case on the ground, a boot, and what else is small goes through here so that it never sounds from nowhere.</summary>
+    public void Step(Surface ground, Vector3 at, bool crouched = false, float gainDb = 0f)
+        => PlayAt(crouched ? Cue.CrouchStep : ground switch { Surface.Metal => Cue.StepMetal, Surface.Concrete => Cue.StepConcrete, _ => Cue.StepDirt }, at, gainDb);
+
+    /// <summary>What comes back: the room, or the yard and the open ground behind it, and the nearest walls each on its own.</summary>
+    private void Answer(Vector3 at, Way way, float gain, int slaps)
+    {
+        if (way.Roofed)
+        {
+            After(way.Seconds, () => There(SoundTable.Room, at, gain, way, "Loud", "room"));
+            // Little of it gets out to wake the hills.
+            After(way.Seconds + 0.02f, () => Wide(SoundTable.Open, gain - 12f - way.Metres * 0.05f, true));
+            return;
+        }
+        var shut = _into is not null;
+        // The answer comes from all round, so it falls off much less than the shot.
+        var spread = -way.Metres * 0.05f;
+        After(way.Seconds, () =>
+        {
+            Wide(SoundTable.Yard, gain + spread, shut);
+            Wide(SoundTable.Open, gain + spread * 0.4f, shut);
+        });
+        if (Room is not { } room) return;
+
+        var found = new List<(float Metres, Vector3 At)>();
+        var turn = GD.Randf() * 0.5f;
+        for (var i = 0; i < 10; i++)
+        {
+            var ahead = Vector3.Forward.Rotated(Vector3.Up, (i + turn) * Mathf.Tau / 10f);
+            var metres = room.Wall(at, ahead, 60f);
+            if (metres is > 5f and < 60f) found.Add((metres, at + ahead * metres));
+        }
+        foreach (var wall in found.OrderBy(f => f.Metres).Where((_, i) => i % 3 == 0).Take(slaps))
+        {
+            var back = wall.Metres + wall.At.DistanceTo(_ear);
+            var heard = new Way(back, -14f * MathF.Log10(back / 10f), Math.Min(8f + back * 0.12f, 24f), 1800f, back / SpeedOfSound, false);
+            After(heard.Seconds, () => There(SoundTable.Slap, wall.At, gain, heard, "Loud", "slap"));
+        }
+    }
+
+    // ---- voices ----------------------------------------------------------------------------------------------------------------
+
+    private void There(Layer layer, Vector3 at, float gain, Way way, string bus, object of)
+    {
+        var level = gain + layer.Gain + way.Gain + (float)GD.RandRange(-layer.Vary, layer.Vary);
+        if (level < -56f || Take(layer.File) is not { } stream || Free(false, level) is not { } voice) return;
+        var player = (AudioStreamPlayer3D)voice.Player;
+        (voice.File, voice.Of, voice.Level) = (layer.File, of, level);
+        player.GlobalPosition = at;
+        player.Stream = stream;
+        player.Bus = bus;
+        player.PitchScale = 1f + (float)GD.RandRange(-layer.Wander, layer.Wander);
+        Sounding(player, level, way.Dull, way.From);
+        player.Play();
+    }
+
+    private void Wide(Layer layer, float gain, bool shut) => Flat(layer, gain, shut ? "LoudShut" : "Loud", "wide");
+
+    private void Flat(Layer layer, float gain, string bus, object of)
+    {
+        var level = gain + layer.Gain + (float)GD.RandRange(-layer.Vary, layer.Vary);
+        if (level < -56f || Take(layer.File) is not { } stream || Free(true, level) is not { } voice) return;
+        var player = (AudioStreamPlayer)voice.Player;
+        (voice.File, voice.Of, voice.Level) = (layer.File, of, level);
+        player.Stream = stream;
+        player.Bus = bus;
+        player.VolumeDb = level;
+        player.PitchScale = 1f + (float)GD.RandRange(-layer.Wander, layer.Wander);
+        player.Play();
+    }
+
+    /// <summary>A player at rest, a new one, or the weakest taken from what it is doing if it is weaker than this.</summary>
+    private Voice? Free(bool flat, float level)
+    {
+        Voice? weakest = null;
+        var count = 0;
+        foreach (var voice in _voices)
+        {
+            if (voice.Player is AudioStreamPlayer != flat) continue;
+            if (!voice.Busy) return voice;
+            count++;
+            if (weakest is null || voice.Level < weakest.Level) weakest = voice;
+        }
+        if (count >= (flat ? WideVoices : Voices)) return weakest!.Level < level - 3f ? weakest : null;
+        Node player = flat ? new AudioStreamPlayer() : Placed();
+        AddChild(player);
+        var made = new Voice { Player = player };
+        _voices.Add(made);
+        return made;
+    }
+
+    /// <summary>
+    /// Level and dullness. The engine's own fall with distance is off, and its filter, which it ties to the level (one less the gain, times the filter's depth), is
+    /// turned round to give the depth wanted.
+    /// </summary>
+    private static void Sounding(AudioStreamPlayer3D player, float level, float dull, float from)
+    {
+        level = Math.Min(level, -0.3f);
+        player.VolumeDb = level;
+        player.AttenuationFilterCutoffHz = from;
+        player.AttenuationFilterDb = Math.Max(-dull / (1f - Mathf.DbToLinear(level)), -400f);
+    }
+
+    private static AudioStreamPlayer3D Placed() => new()
+    {
+        MaxDb = 0f, MaxDistance = 0f, PanningStrength = 0.7f, AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.Disabled,
+    };
+
+    private bool Welcome(Cue cue)
+    {
+        if (_muted) return false;
+        if (_lastTime.TryGetValue(cue, out var last) && _now - last < Again(cue)) return false;
+        if (_voices.Count(v => v.Busy && Equals(v.Of, cue)) >= SoundTable.Cues[cue].Most * SoundTable.Cues[cue].Layers.Length) return false;
+        _lastTime[cue] = _now;
+        return true;
+    }
+
+    /// <summary>Seconds before the same thing may be heard again. One pop of smoke may be told of twice, as a noise and as a cloud.</summary>
+    private static double Again(Cue cue) => cue == Cue.SmokePop ? 1.2 : 0.018;
+
+    /// <summary>One of the takes, and neither of the last two if there are enough.</summary>
+    private AudioStream? Take(string file)
+    {
+        var takes = Load(file);
+        if (takes.Count == 0) return null;
+        var pick = (int)(GD.Randi() % (uint)takes.Count);
+        for (var i = 0; i < takes.Count && takes.Count > 1; i++, pick = (pick + 1) % takes.Count)
+            if (pick != _last.GetValueOrDefault(file, -1) && (takes.Count < 4 || pick != _before.GetValueOrDefault(file, -1))) break;
+        _before[file] = _last.GetValueOrDefault(file, -1);
+        _last[file] = pick;
+        return takes[pick];
+    }
+
+    private List<AudioStream> Load(string file)
+    {
+        if (_takes.TryGetValue(file, out var had)) return had;
+        var takes = _takes[file] = new List<AudioStream>();
+        foreach (var folder in new[] { "rec/", "" })
+        {
+            if (Read($"{folder}{file}") is { } only) takes.Add(only);
+            for (var i = 1; Read($"{folder}{file}_{i}") is { } take; i++) takes.Add(take);
+            if (takes.Count > 0) break;
+        }
+        if (takes.Count == 0) GD.PushWarning($"no sound {file}");
+        return takes;
+    }
+
+    private static AudioStream? Read(string name)
+    {
+        var path = $"{SoundTable.Folder}{name}.ogg";
+        if (ResourceLoader.Exists(path)) return GD.Load<AudioStream>(path);
+        // A file that has not been imported yet can still be read as it is.
+        return FileAccess.FileExists(path) ? AudioStreamOggVorbis.LoadFromFile(ProjectSettings.GlobalizePath(path)) : null;
+    }
+
+    private void After(double seconds, Action what)
+    {
+        if (seconds < 0.008) what();
+        else _due.Add((_now + seconds, what));
+    }
+
+    // ---- what goes on ----------------------------------------------------------------------------------------------------------
 
     /// <summary>Start a loop, in a place or (with none) everywhere. The same id again moves it and changes its loudness.</summary>
     public void Start(string id, Loop loop, Vector3? at = null, float gainDb = 0f)
     {
         if (_muted) return;
-        var (file, gain) = Loops[loop];
+        var (file, gain, carry) = SoundTable.Loops[loop];
         if (!_loops.TryGetValue(id, out var running) || !IsInstanceValid(running.Player))
         {
-            if (Load(file, true) is not { } stream) return;
+            if (Load(file) is not { Count: > 0 } takes) return;
+            var stream = takes[0];
+            if (stream is AudioStreamOggVorbis ogg) ogg.Loop = true;
             Node player;
-            if (at is not null) player = Placed(stream);
-            else { player = new AudioStreamPlayer { Stream = stream, Bus = "Effects", VolumeDb = Off }; AddChild(player); }
-            _loops[id] = running = new Running { Player = player, Gain = gain + gainDb };
-            Loudness(running);
-            if (player is AudioStreamPlayer3D there) { there.GlobalPosition = at!.Value; there.Play(GD.Randf() * 2f); }
-            else ((AudioStreamPlayer)player).Play();
+            if (at is not null) { var there = Placed(); (there.Stream, there.Bus, there.VolumeDb) = (stream, "Quiet", Off); player = there; }
+            else player = new AudioStreamPlayer { Stream = stream, Bus = "Quiet", VolumeDb = Off };
+            AddChild(player);
+            _loops[id] = running = new Running { Player = player, Gain = gain + gainDb, Carry = carry, At = at };
+            Reckon(running, true);
+            var from = GD.Randf() * (float)stream.GetLength();
+            if (player is AudioStreamPlayer3D placed) { placed.GlobalPosition = at!.Value; placed.Play(from); }
+            else ((AudioStreamPlayer)player).Play(from);
         }
         running.Ending = false;
-        running.Rate = 80f;
+        running.Rate = 40f;
         running.Gain = gain + gainDb;
+        running.At = at;
         if (at is { } place && running.Player is AudioStreamPlayer3D moved) moved.GlobalPosition = place;
     }
 
@@ -203,149 +415,116 @@ public partial class Sound : Node
         running.Rate = (running.Now - Off) / Math.Max(fadeSeconds, 0.01f);
     }
 
-    /// <summary>
-    /// Cross-fade the music. Both layers are always playing in step, so a change never misses a beat: calm is the bed alone, combat the
-    /// drums and bass with the bed under them.
-    /// </summary>
-    public void SetMood(Mood mood, float seconds = 3f)
+    /// <summary>The bed under a fight, for those who turn the music up. Quiet times have none.</summary>
+    public void SetMood(Mood mood, float seconds = 6f)
     {
-        if (_muted || mood == _mood) return;
-        _mood = mood;
-        if (_music is null)
-        {
-            if (mood == Mood.Silent || Load("music_calm", true) is not { } calm || Load("music_combat", true) is not { } combat) return;
-            _layers = new AudioStreamSynchronized { StreamCount = 2 };
-            _layers.SetSyncStream(0, calm);
-            _layers.SetSyncStream(1, combat);
-            _layers.SetSyncStreamVolume(0, Off);
-            _layers.SetSyncStreamVolume(1, Off);
-            _music = new AudioStreamPlayer { Stream = _layers, Bus = "Music" };
-            AddChild(_music);
-        }
-        if (!_music.Playing) _music.Play();
-        (_calmWanted, _combatWanted) = mood switch { Mood.Calm => (-9f, Off), Mood.Combat => (-13f, -10f), _ => (Off, Off) };
-        _moodRate = 1f / Math.Max(seconds, 0.05f);
+        if (_muted) return;
+        _bedWanted = mood == Mood.Combat ? SoundTable.BedGain : Off;
+        _bedRate = 50f / Math.Max(seconds, 0.05f);
+    }
+
+    /// <summary>Walls come and go between the ear and what goes on as the view moves; that is asked now and then and slid towards.</summary>
+    private void Reckon(Running running, bool atOnce)
+    {
+        if (running.At is not { } at) return;
+        var way = WayFrom(at, running.Carry);
+        running.Reach = atOnce ? way.Gain : Mathf.Lerp(running.Reach, way.Gain, 0.35f);
+        running.Dull = atOnce ? way.Dull : Mathf.Lerp(running.Dull, way.Dull, 0.35f);
     }
 
     public override void _Process(double delta)
     {
         if (_muted) return;
         var step = (float)delta;
+        _now += delta;
+
+        if (!_placed && GetViewport().GetCamera3D() is { } camera) Hear(camera.GlobalPosition - camera.GlobalBasis.Z * 25f, camera.GlobalPosition);
 
         // Files come in a few a frame, so nothing waits for the disk in the middle of a fight.
-        for (var i = 0; i < 2 && _toLoad.TryDequeue(out var file); i++) Load(file, false);
+        if (_toLoad.TryDequeue(out var file)) Load(file);
 
+        for (var i = 0; i < _due.Count; i++)
+        {
+            if (_due[i].At > _now + step * 0.5) continue;
+            var what = _due[i].What;
+            _due.RemoveAt(i--);
+            what();
+        }
+
+        Place?.Tick(this, step);
+        var again = (_reckoned += delta) > 0.1;
+        if (again) _reckoned = 0;
         foreach (var (id, running) in _loops.ToArray())
         {
+            if (again) Reckon(running, false);
+            var gust = running.Player is AudioStreamPlayer && Place is { } place ? Mathf.Lerp(-7f, 3f, place.Gust) : 0f;
             running.Now = Mathf.MoveToward(running.Now, running.Ending ? Off : running.Gain, running.Rate * step);
-            Loudness(running);
+            if (running.Player is AudioStreamPlayer3D there) Sounding(there, running.Now + running.Reach, running.Dull, 1800f);
+            else ((AudioStreamPlayer)running.Player).VolumeDb = running.Now + gust;
             if (!running.Ending || running.Now > Off + 0.5f) continue;
             running.Player.QueueFree();
             _loops.Remove(id);
         }
-
-        if (_layers is null || _music is null) return;
-        _duckHold = Math.Max(0f, _duckHold - step);
-        if (_duckHold == 0f) _duck = Mathf.MoveToward(_duck, 0f, step * 6f);
-        _calm = Towards(_calm, _calmWanted, step * _moodRate);
-        _combat = Towards(_combat, _combatWanted, step * _moodRate);
-        _layers.SetSyncStreamVolume(0, _calm - _duck);
-        _layers.SetSyncStreamVolume(1, _combat - _duck);
-        if (_mood == Mood.Silent && _calm <= Off + 1f && _combat <= Off + 1f) _music.Stop();
+        PlayBed(step);
     }
 
-    // Moves in loudness as an even fade would, not in decibels, which would drop out in the middle of a cross-fade.
-    private static float Towards(float now, float wanted, float share)
+    private void PlayBed(float step)
     {
-        float a = Mathf.DbToLinear(now), b = Mathf.DbToLinear(wanted);
-        return Math.Max(Off, Mathf.LinearToDb(Math.Max(1e-4f, Mathf.MoveToward(a, b, share * 0.45f))));
-    }
-
-    private void Duck(Play_ row)
-    {
-        if (row.Duck <= 0f) return;
-        _duck = Math.Max(_duck, row.Duck);
-        _duckHold = 1.6f;
-    }
-
-    private static void Loudness(Running running)
-    {
-        if (running.Player is AudioStreamPlayer3D there) there.VolumeDb = running.Now;
-        else ((AudioStreamPlayer)running.Player).VolumeDb = running.Now;
-    }
-
-    private AudioStreamPlayer3D Placed(AudioStream? stream = null)
-    {
-        var player = new AudioStreamPlayer3D
+        _bed = Mathf.MoveToward(_bed, _bedWanted, _bedRate * step);
+        var wanted = _bed > Off + 1f && _volumes[(int)Volume.Music] > 0.01f;
+        if (wanted && _music is null && Load(SoundTable.Bed) is { Count: > 0 } takes)
         {
-            Bus = "Effects", Stream = stream, UnitSize = 28f, MaxDb = 3f, MaxDistance = 0f, PanningStrength = 0.8f,
-            AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.InverseDistance,
-            AttenuationFilterCutoffHz = 9000f, AttenuationFilterDb = -12f,
-        };
-        if (stream is not null) player.VolumeDb = Off;
-        AddChild(player);
-        return player;
-    }
-
-    /// <summary>The next take of a cue, never the last one again; nothing if there are enough of it already or it has only just begun.</summary>
-    private AudioStream? Choose(Cue cue, int already)
-    {
-        if (_muted) return null;
-        var row = Table[cue];
-        var now = Time.GetTicksMsec();
-        if (already >= row.Most || (_lastTime.TryGetValue(cue, out var last) && now - last < Again(cue))) return null;
-        _lastTime[cue] = now;
-
-        var take = 1;
-        if (row.Takes > 1)
-        {
-            take = 1 + (int)(GD.Randi() % (uint)row.Takes);
-            if (_lastTake.TryGetValue(cue, out var before) && take == before) take = take % row.Takes + 1;
-            _lastTake[cue] = take;
+            if (takes[0] is AudioStreamOggVorbis ogg) ogg.Loop = true;
+            AddChild(_music = new AudioStreamPlayer { Stream = takes[0], Bus = "Music" });
         }
-        return Load(FileOf(row, take), false);
-    }
-
-    /// <summary>Milliseconds before the same thing may be heard again. One pop of smoke may be told of twice, as a noise and as a cloud.</summary>
-    private static ulong Again(Cue cue) => cue == Cue.SmokePop ? 1200ul : 18ul;
-
-    private float Pitch(Play_ row) => Mathf.Clamp(Pace, 0.5f, 2f) * (1f + (float)GD.RandRange(-row.Wander, row.Wander));
-
-    private static string FileOf(Play_ row, int take) => row.Takes > 1 ? $"{row.File}_{take}" : row.File;
-
-    private AudioStream? Load(string file, bool loops)
-    {
-        if (_files.TryGetValue(file, out var had)) return had;
-        var path = $"{Folder}{file}.ogg";
-        // A file that has not been imported yet can still be read as it is.
-        var stream = ResourceLoader.Exists(path) ? GD.Load<AudioStream>(path) : AudioStreamOggVorbis.LoadFromFile(ProjectSettings.GlobalizePath(path));
-        if (stream is null) GD.PushWarning($"no sound {path}");
-        if (stream is AudioStreamOggVorbis ogg) ogg.Loop = loops;
-        return _files[file] = stream;
+        if (_music is null) return;
+        _music.VolumeDb = _bed;
+        if (wanted != _music.Playing) { if (wanted) _music.Play(); else _music.Stop(); }
     }
 
     private void Silence()
     {
-        foreach (var (player, _) in _placed) if (IsInstanceValid(player)) player.Stop();
-        foreach (var (player, _) in _flat) if (IsInstanceValid(player)) player.Stop();
+        foreach (var voice in _voices)
+            if (!IsInstanceValid(voice.Player)) continue;
+            else if (voice.Player is AudioStreamPlayer3D there) there.Stop();
+            else ((AudioStreamPlayer)voice.Player).Stop();
         foreach (var running in _loops.Values) if (IsInstanceValid(running.Player)) running.Player.QueueFree();
         _loops.Clear();
+        _due.Clear();
         if (_music is not null && IsInstanceValid(_music)) _music.Stop();
-        _mood = Mood.Silent;
-        _calm = _combat = _calmWanted = _combatWanted = Off;
+        _bed = _bedWanted = Off;
     }
 
+    // ---- buses -------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Master holds the peaks. Effects is the player's slider, and under it are the loud and the quiet: what is quiet goes under for as long as something loud
+    /// really covers it, by the level of the loud bus and not by a list. Each has a twin under a roof, and the answer of the hills one heard from indoors.
+    /// The loud is louder than the quiet by some thirty-five decibels: less than in the world, or one would have to choose between hearing steps and keeping one's ears.
+    /// A bus is worked out before those above it on the list, so the loud ones come last.
+    /// </summary>
     private static void MakeBuses()
     {
-        foreach (var name in new[] { "Effects", "Music", "Interface" })
+        if (AudioServer.GetBusIndex("Loud") >= 0) return;
+        void Bus(string name, string to, float gain = 0f, params AudioEffect[] effects)
         {
-            if (AudioServer.GetBusIndex(name) >= 0) continue;
             var at = AudioServer.BusCount;
             AudioServer.AddBus(at);
             AudioServer.SetBusName(at, name);
-            AudioServer.SetBusSend(at, "Master");
+            AudioServer.SetBusSend(at, to);
+            AudioServer.SetBusVolumeDb(at, gain);
+            foreach (var effect in effects) AudioServer.AddBusEffect(at, effect);
         }
-        // A burst, a bang and the music together would clip without it.
+        static AudioEffectReverb Roof(float wet) => new() { RoomSize = 0.28f, Damping = 0.55f, Spread = 0.8f, Hipass = 0.12f, PredelayMsec = 8f, PredelayFeedback = 0f, Dry = 1f, Wet = wet };
+
+        Bus("Effects", "Master");
+        Bus("Music", "Master");
+        Bus("Interface", "Master");
+        Bus("Quiet", "Effects", 6f, new AudioEffectCompressor { Sidechain = "Loud", Threshold = -18f, Ratio = 3f, AttackUs = 1500f, ReleaseMs = 450f });
+        Bus("QuietRoofed", "Quiet", 0f, Roof(0.16f));
+        Bus("Loud", "Effects", 5f);
+        Bus("LoudRoofed", "Loud", 0f, Roof(0.14f));
+        Bus("LoudShut", "Loud", -6f, new AudioEffectLowPassFilter { CutoffHz = 650f });
         if (AudioServer.GetBusEffectCount(0) == 0) AudioServer.AddBusEffect(0, new AudioEffectHardLimiter { CeilingDb = -1f, Release = 0.12f });
     }
 
@@ -362,7 +541,7 @@ public partial class Sound : Node
     private void Remember()
     {
         var file = new ConfigFile();
-        foreach (var which in Enum.GetValues<Volume>()) file.SetValue("volume", which.ToString(), _volumes[(int)which]);
+        foreach (var which in Enum.GetValues<Volume>()) file.SetValue("volume", NameOf(which), _volumes[(int)which]);
         file.Save(Settings);
     }
 
@@ -370,6 +549,9 @@ public partial class Sound : Node
     {
         var file = new ConfigFile();
         if (file.Load(Settings) != Error.Ok) return;
-        foreach (var which in Enum.GetValues<Volume>()) _volumes[(int)which] = Mathf.Clamp((float)file.GetValue("volume", which.ToString(), _volumes[(int)which]).AsDouble(), 0f, 1f);
+        foreach (var which in Enum.GetValues<Volume>()) _volumes[(int)which] = Mathf.Clamp((float)file.GetValue("volume", NameOf(which), _volumes[(int)which]).AsDouble(), 0f, 1f);
     }
+
+    // The old music went, and a slider set for it says nothing about the bed.
+    private static string NameOf(Volume which) => which == Volume.Music ? "Bed" : which.ToString();
 }

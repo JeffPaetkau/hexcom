@@ -31,6 +31,14 @@ float line(float d, float half_width, float pixel) {
 	return 1.0 - smoothstep(w - pixel * 0.6, w + pixel * 0.6, abs(d));
 }
 
+// The same with a dark seam down both its sides, which is what makes a pale line hold on pale ground. x: the line, y: the seam.
+vec2 seamed(float d, float half_width, float pixel) {
+	float w = max(half_width, pixel * 0.85);
+	float core = 1.0 - smoothstep(w - pixel * 0.6, w + pixel * 0.6, abs(d));
+	float seam = 1.0 - smoothstep(w + pixel * 0.4, w + max(pixel * 2.2, half_width * 1.6), abs(d));
+	return vec2(core, seam * (1.0 - core));
+}
+
 float hash12(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
 	q += dot(q, q.yzx + 33.33);

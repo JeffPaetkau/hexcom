@@ -10,7 +10,8 @@ import numpy as np
 
 SOLE = 0.0362
 HERE = os.path.dirname(os.path.abspath(__file__))
-CACHE = os.environ.get("SGT_TACTICAL", r"E:/hexcom/art/characters/sgt_morgan/cache/tactical")
+HI = r"E:/hexcom/art/characters/sgt_morgan/cache/tactical"                  # export_hi.py's parts
+CACHE = os.environ.get("SGT_TACTICAL", HI + "/field"); os.makedirs(CACHE, exist_ok=True)
 MORGAN = r"E:/hexcom/game/characters/morgan"
 GAME = os.path.normpath(os.path.join(HERE, "..", "..", "..", "game", "assets", "soldiers"))
 

@@ -1,11 +1,18 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace Hexcom.Game.SiteParts;
 
 /// <summary>What a surface is made of: a square of the texture arrays. The order is make_textures.py's.</summary>
-internal enum Stuff { Concrete, Paint, Steel, Dark, Tread, Grille, Cloth, Rock, Dirt, Gravel }
+internal enum Stuff
+{
+    Concrete, Paint, Steel, Dark, Tread, Grille, Cloth, Rock, Dirt, Gravel,
+    /// <summary>Pressed container side, box-profile sheet and old corrugated iron, all with their ribs upright.</summary>
+    Container, Sheet, Iron,
+    Cast, Blockwork, Asphalt, SlabWall, Rust, Straw, Peeling,
+}
 
 /// <summary>How a lit surface behaves: steady, red in an alarm, a slow blink, a flicker, or only lit in an alarm.</summary>
 internal enum Lit { Steady, Strip, Blink, Flicker, AlarmOnly }
@@ -336,6 +343,102 @@ internal sealed class Kit
         }
     }
 
+    /// <summary>A sheet through a net of points, shaded smooth: a hull, a cover thrown over something. It faces away from the point it is said to be round, or, if it is long, from the line through that point along x.</summary>
+    public void Net(Vector3[,] p, Finish f, Vector3 round, bool closed = false, float wear = 0f, bool longwise = false)
+    {
+        Vector3 Off(Vector3 q) => longwise ? (q - round) with { X = 0 } : q - round;
+        int nu = p.GetLength(0), nv = p.GetLength(1);
+        var first = _v.Count;
+        float along = 0;
+        // Which way round its squares go is the same all over a long sheet, so it is put to the vote: the side of a deep knock faces along it, and asked by itself
+        // would as soon turn inwards and leave a hole.
+        var votes = 0f;
+        if (longwise) for (var i = 0; i + 1 < nu; i++) for (var j = 0; j + 1 < nv; j++) votes += (p[i + 1, j] - p[i, j]).Cross(p[i, j + 1] - p[i, j]).Dot(Off(p[i, j]));
+        var way = votes < 0 ? -1 : 1;
+        for (var i = 0; i < nu; i++)
+        {
+            float across = 0;
+            if (i > 0) along += p[i, nv / 2].DistanceTo(p[i - 1, nv / 2]);
+            for (var j = 0; j < nv; j++)
+            {
+                if (j > 0) across += p[i, j].DistanceTo(p[i, j - 1]);
+                Vector3 du = p[Math.Min(i + 1, nu - 1), j] - p[Math.Max(i - 1, 0), j];
+                var dv = closed && (j == 0 || j == nv - 1) ? p[i, 1] - p[i, nv - 2] : p[i, Math.Min(j + 1, nv - 1)] - p[i, Math.Max(j - 1, 0)];
+                var n = du.Cross(dv);
+                n = n.LengthSquared() < 1e-12f ? Off(p[i, j]).Normalized() : n.Normalized();
+                if (longwise ? way < 0 : n.Dot(Off(p[i, j])) < 0) n = -n;
+                var t = (du - n * du.Dot(n)).LengthSquared() < 1e-10f ? Along(n) : (du - n * du.Dot(n)).Normalized();
+                Vertex(p[i, j], n, t, f, wear);
+                _uv[^1] = _slide + new Vector2(along, across);
+            }
+        }
+        for (var i = 0; i + 1 < nu; i++)
+        for (var j = 0; j + 1 < nv; j++)
+        {
+            int a = first + i * nv + j, b = a + 1, c = a + nv, d = c + 1;
+            var m = Off((p[i, j] + p[i + 1, j + 1]) / 2);
+            Triangle(a, b, d, longwise ? (p[i + 1, j + 1] - p[i, j]).Cross(p[i, j + 1] - p[i, j]) * way : m);
+            Triangle(a, d, c, longwise ? (p[i + 1, j] - p[i, j]).Cross(p[i + 1, j + 1] - p[i, j]) * way : m);
+        }
+    }
+
+    /// <summary>A body lofted along x through sections: where, how high its middle, half its width, how far up and down from there, and how square (2 is an ellipse).</summary>
+    public void Loft(IReadOnlyList<(float X, float Y, float Half, float Up, float Down, float Square)> sections, Finish f, int sides = 28)
+    {
+        var p = new Vector3[sections.Count, sides + 1];
+        for (var i = 0; i < sections.Count; i++)
+        for (var j = 0; j <= sides; j++)
+        {
+            var s = sections[i];
+            float a = Mathf.Tau * j / sides, c = Mathf.Cos(a), q = Mathf.Sin(a);
+            p[i, j] = new Vector3(s.X, s.Y + Mathf.Sign(q) * Mathf.Pow(Mathf.Abs(q), 2 / s.Square) * (q > 0 ? s.Up : s.Down), Mathf.Sign(c) * Mathf.Pow(Mathf.Abs(c), 2 / s.Square) * s.Half);
+        }
+        var middle = sections.Aggregate(Vector3.Zero, (m, s) => m + new Vector3(s.X, s.Y, 0)) / sections.Count;
+        Net(p, f, middle, true);
+    }
+
+    /// <summary>Pressed sheet with its ribs standing: from a corner, so far along, so far up, facing out; a rib to each pitch, so deep.</summary>
+    public void Ribbed(Vector3 corner, Vector3 along, Vector3 up, Vector3 outward, Finish f, float pitch = 0.28f, float deep = 0.036f)
+    {
+        var n = Mathf.Max(1, Mathf.RoundToInt(along.Length() / pitch));
+        var step = along / n;
+        (float At, float Out)[] edge = { (0f, 0f), (0.26f, 0f), (0.38f, 1f), (0.88f, 1f), (1f, 0f) };
+        for (var i = 0; i < n; i++)
+        for (var k = 0; k + 1 < edge.Length; k++)
+        {
+            Vector3 a = corner + step * (i + edge[k].At) - outward * deep * edge[k].Out, b = corner + step * (i + edge[k + 1].At) - outward * deep * edge[k + 1].Out;
+            var m = up.Cross(b - a).Normalized();
+            Quad(a, b, b + up, a + up, m.Dot(outward) < 0 ? -m : m, f, k == 1 || k == 3 ? 0.25f : 0f);
+        }
+    }
+
+    /// <summary>
+    /// A scanned thing (<see cref="Scans"/>), stretched to a size, on its own foot at a point and turned. The tint multiplies its colours: half grey leaves them alone.
+    /// </summary>
+    public void Scan(string id, Vector3 foot, Vector3? size, float turnDegrees = 0f, Color? tint = null)
+        => Scan(id, new Transform3D(new Basis(Vector3.Up, -Mathf.DegToRad(turnDegrees)), foot), size, tint);
+
+    public void Scan(string id, Transform3D at, Vector3? size = null, Color? tint = null)
+    {
+        var scan = Scans.Of(id);
+        var by = (size ?? scan.Size) / scan.Size;
+        var (whole, c, first) = (Frame * at, tint ?? new Color(0.5f, 0.5f, 0.5f), _v.Count);
+        // A boulder is stretched to its box, and its picture must not be: the shader lays the grain on it from outside, at one size for all.
+        var stone = (byte)(id.StartsWith("boulder") ? 255 : 0);
+        for (var i = 0; i < scan.V.Length; i++)
+        {
+            _v.Add(whole * (scan.V[i] * by));
+            _n.Add((whole.Basis * (scan.N[i] / by)).Normalized());
+            var t = (whole.Basis * (new Vector3(scan.T[i * 4], scan.T[i * 4 + 1], scan.T[i * 4 + 2]) * by)).Normalized();
+            _t.Add(t.X); _t.Add(t.Y); _t.Add(t.Z); _t.Add(scan.T[i * 4 + 3]);
+            _c.Add(new Color(c.R, c.G, c.B, 0));
+            _uv.Add(scan.Uv[i]);
+            _uv2.Add(new Vector2(_v[^1].Y - Floor, 0));
+            _x.Add((byte)(Scans.First + scan.Layer[i])); _x.Add(stone); _x.Add(0); _x.Add(0);
+        }
+        foreach (var i in scan.I) _i.Add(first + i);
+    }
+
     // Decals -----------------------------------------------------------------------------------------------------------------------
 
     /// <summary>
@@ -419,22 +522,15 @@ internal static class Marks
 {
     private static Rect2 Cell(float x, float y, float w = 1, float h = 1) => new(x / 8f + 0.001f, y / 8f + 0.001f, w / 8f - 0.002f, h / 8f - 0.002f);
 
-    public static readonly Rect2 Kestrel = Cell(0, 0, 4), Command = Cell(4, 0, 4), Barracks = Cell(0, 1, 2), Generator = Cell(4, 1, 4);
-    public static readonly Rect2 Freight = Cell(0, 2), Flame = Cell(1, 2), Gate = Cell(2, 2, 2, 0.5f), Tail = Cell(2, 2.5f, 2, 0.5f), Drop = Cell(4, 2), Stop = Cell(5, 2), Pad2 = Cell(6, 2, 2);
-    public static readonly Rect2 Core = Cell(6, 3, 2), Hazard = Cell(0, 4, 4), Danger = Cell(4, 4), Arrow = Cell(5, 4), Badge = Cell(6, 4, 2, 2);
-    public static readonly Rect2 Ears = Cell(0, 5.5f, 1, 0.5f), NoStep = Cell(1, 5, 1, 0.5f), Volts = Cell(1, 5.5f, 1, 0.5f);
-    public static readonly Rect2 Runs = Cell(0, 6, 2, 2), Oil = Cell(2, 6, 2, 2), Scorch = Cell(4, 6, 2, 2), Cracks = Cell(6, 6, 2, 2);
+    public static readonly Rect2 Notice = Cell(0, 1), Volts = Cell(1, 1), Flame = Cell(2, 1), Map = Cell(4, 4, 2, 2);
+    public static readonly Rect2 Yellow = Cell(0, 2, 4, 0.5f), White = Cell(4, 2, 4, 0.5f), Diesel = Cell(0, 2.5f, 2, 0.5f), Tail = Cell(2, 2.5f, 2, 0.5f), NoStep = Cell(4, 2.5f, 2, 0.5f), KeepClear = Cell(6, 2.5f, 2, 0.5f);
+    public static readonly Rect2 RustRuns = Cell(0, 5, 2, 1), Runs = Cell(0, 6, 2, 2), Oil = Cell(2, 6, 2, 2), Scorch = Cell(4, 6, 2, 2), Cracks = Cell(6, 6, 2, 2);
 
-    /// <summary>Plain yellow road paint, from the middle of one hazard stripe.</summary>
-    public static readonly Rect2 Line = new(0.0268f, 0.5156f, 0.004f, 0.004f);
-
+    /// <summary>A freight container's number, and its table of weights.</summary>
+    public static Rect2 Code(int n) => Cell(n % 2 * 2, n / 2 % 2 * 0.5f, 2, 0.5f);
+    public static Rect2 Weights(int n) => Cell(4 + n % 2 * 2, n / 2 % 2 * 0.5f, 2, 0.5f);
+    public static Rect2 Paper(int n) => Cell(5 + n % 3, 1);
     public static Rect2 Number(int n) => Cell(((n - 1) % 6 + 6) % 6, 3);
-    public static Rect2 Screen(int n) => Cell(2 + (n % 4 + 4) % 4, 5);
+    public static Rect2 Screen(int n) => Cell((n % 4 + 4) % 4, 4);
 
-    /// <summary>A length of hazard stripe that keeps its slant: as much of the strip as suits the shape.</summary>
-    public static Rect2 Stripe(float width, float height)
-    {
-        var share = Mathf.Min(1f, width / height / 4f);
-        return new Rect2(Hazard.Position, new Vector2(Hazard.Size.X * share, Hazard.Size.Y));
-    }
 }

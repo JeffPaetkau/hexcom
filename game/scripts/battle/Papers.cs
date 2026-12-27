@@ -14,16 +14,15 @@ namespace Hexcom.Game.Play;
 /// <summary>What is said before the raid and after it.</summary>
 public static class Papers
 {
-    public static BriefingView Briefing(Site site, IReadOnlyList<RosterEntry> roster, Func<Side, Role, Texture2D?> portrait, int difficulty, string? way, int relief) => new()
+    /// <param name="rosters">Who would be there on Easy, on Normal and on Hard.</param>
+    public static BriefingView Briefing(Site site, IReadOnlyList<IReadOnlyList<RosterEntry>> rosters, Func<Side, Role, Texture2D?> portrait, int difficulty, string? way, int relief) => new()
     {
         Choices = new[]
         {
+            SquadChoice.Ask(rosters[difficulty].Any(r => r.Title is not null) ? 0 : 1),
             new OptionView("difficulty", "Garrison", OptionKind.Choice, difficulty, new[] { "Easy", "Normal", "Hard" })
             {
-                Details = new[]
-                {
-                    "Slow to settle on anything, and they give up looking soon.", "They make mistakes, but not many twice.", "They search for longer, waste no time and seldom choose badly.",
-                },
+                Details = rosters.Zip(new[] { "Slow to settle on anything.", "They make mistakes, but not many twice.", "They waste no time and seldom choose badly." }, (r, how) => $"{Strength(r)} {how}").ToArray(),
             },
         },
         Kind = "Raid",
@@ -31,7 +30,7 @@ public static class Papers
         Place = "A relay station in the dry uplands, an hour before the shift changes",
         Situation = "The station's data core holds the convoy routes. Four of you go in on foot, take it from the command block and "
             + "walk out again. They do not know you are coming. "
-            + $"If the alarm goes, a relief team is here {Rounds(relief)} later; the raid goes on.",
+            + $"If the alarm goes, {(rosters[difficulty].Count(r => r.Relief) == 1 ? "one more of them" : "a relief team")} is here {Rounds(relief)} later; the raid goes on.",
         Objectives = new[] { "Take the data core from the command block", "Get it out by any of the three exits", "Bring everybody home" },
         WaysIn = new[]
         {
@@ -41,14 +40,38 @@ public static class Papers
                 (-38.5f, -26), (-31.4f, -12), (-30.4f, -10.7f), (-20, -11), (-7, -12), (3.5f, -14.5f), (3.4f, -17.3f)),
             In(site, 1, "C", "rear", "Rear wall", "Only the patrol goes there", "Close to the core and out of sight. Let the patrol go past first: there is no cover to run back to.",
                 (-14, -33), (-6, -31), (-4, -18), (-3.5f, -13.5f), (-2.5f, -13), (3.5f, -14.5f), (3.4f, -17.3f)),
-            In(site, 1, "D", "pad", "Landing pad", "A gully, one watcher, bare concrete", "Rewards patience: a gully as far as the pad, then one watcher and twenty metres of bare concrete.",
+            In(site, 1, "D", "pad", "Landing pad", "A gully, one watcher, bare concrete", "A gully as far as the pad, then one watcher and twenty metres of bare concrete.",
                 (48.4f, -32.6f), (44.6f, -27.6f), (41.6f, -22.8f), (38.9f, -19.2f), (36, -19.6f), (33.8f, -16.2f), (34.4f, -14.2f), (32.9f, -12.9f), (24.2f, -10.9f), (16, -11), (9.5f, -14.5f), (4, -15), (3.4f, -17.3f)),
         },
         Way = way,
-        Squad = roster.Where(r => r.Side == Side.Player).Select(r => new SquadMember(r.Name, Words.Of(r.Role), r.Weapon.Name, portrait(Side.Player, r.Role))).ToList(),
-        Opposition = new[] { "One on the gate, one in the tower", "One on the landing pad", "A pair walking the fence", "An officer and a guard by the core", "Three or so off duty in the barracks" },
+        Squad = rosters[difficulty].Where(r => r.Side == Side.Player).Select(r => new SquadMember(r.Name, Words.Of(r.Role, r.Title), r.Weapon.Name, portrait(Side.Player, r.Role))
+        {
+            Kit = r.Title is null ? "" : SquadChoice.TraineeKit, Note = r is { Title: not null, Role: Role.Leader } ? "leading" : "",
+        }).ToList(),
+        Opposition = Opposition(rosters[difficulty].Where(r => r is { Side: Side.Hostile, Relief: false }).ToList()),
         Plan = PlanOf(site),
     };
+
+    private static string[] Opposition(IReadOnlyList<RosterEntry> theirs)
+    {
+        // The one at the back door is the only one with no post to his name.
+        var door = theirs.Any(r => r.Role == Role.Sentry && r.Assignment == new Assignment());
+        var (walking, resting) = (theirs.Count(r => r.Role == Role.Patrolman), theirs.Count(r => r.Role == Role.Trooper));
+        return new[]
+        {
+            "One on the gate, one in the tower", door ? "One on the landing pad, one at the back door" : "One on the landing pad",
+            walking == 1 ? "One man walking the fence" : "A pair walking the fence", "An officer and a guard by the core", $"{Number(resting)} off duty in the barracks",
+        };
+    }
+
+    /// <summary>How many there are and what they have to throw: what makes a raid among equals harder.</summary>
+    private static string Strength(IReadOnlyList<RosterEntry> roster)
+    {
+        var theirs = roster.Where(r => r.Side == Side.Hostile).ToList();
+        var (relief, armed) = (theirs.Count(r => r.Relief), theirs.Count(r => r.Grenades > 0));
+        var grenades = armed == 0 ? "no grenades" : armed == theirs.Count ? "all with grenades" : $"{Number(armed).ToLowerInvariant()} with grenades";
+        return $"{Number(theirs.Count - relief)}, and {Number(relief).ToLowerInvariant()} more later; {grenades}.";
+    }
 
     /// <summary>The ways in the site has a place to start for.</summary>
     public static IReadOnlyList<string> Starts(Site site) => site.Places.Where(p => p is { Kind: PlaceKind.Start, Group: not null }).Select(p => p.Group!).Distinct().ToList();
@@ -108,7 +131,7 @@ public static class Papers
                 Verdict.Lost => m.Core == CoreState.InPlace ? "The core is still in its cradle and the station knows how you came." : "The core got as far as the man who carried it.",
                 _ => $"{Number(home)} got away, {(m.Core == CoreState.InPlace ? "and the core stays where it was" : "and the core was left behind")}.",
             },
-            Squad = end.Own.Select(o => new DebriefSoldier(o.Name, Words.Of(o.Role), !o.Down, o.Hp, o.HpMax, o.Record.Shots, o.Record.Hits, o.Record.Downed, portrait(Side.Player, o.Role))).ToList(),
+            Squad = end.Own.Select(o => new DebriefSoldier(o.Name, Words.Of(o.Role, o.Title), !o.Down, o.Hp, o.HpMax, o.Record.Shots, o.Record.Hits, o.Record.Downed, portrait(Side.Player, o.Role))).ToList(),
             Statistics = new[]
             {
                 new Statistic("Rounds", s.Rounds.ToString()), new Statistic("Home", $"{home} of {end.Own.Count}"), new Statistic("Hostiles down", s.HostilesDown.ToString()),
@@ -120,5 +143,5 @@ public static class Papers
         };
     }
 
-    private static string Number(int n) => n switch { 0 => "Nobody", 1 => "One", 2 => "Two", 3 => "Three", 4 => "Four", _ => n.ToString() };
+    private static string Number(int n) => n switch { 0 => "Nobody", 1 => "One", 2 => "Two", 3 => "Three", 4 => "Four", 5 => "Five", 6 => "Six", 7 => "Seven", 8 => "Eight", 9 => "Nine", 10 => "Ten", _ => n.ToString() };
 }

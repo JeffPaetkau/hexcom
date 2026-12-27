@@ -45,6 +45,6 @@ void fragment() {
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, texture(depth_tex, SCREEN_UV).r, 1.0);
 	float open = smoothstep(-0.45, -0.15, VERTEX.z - behind.z / behind.w);
 	float k = mix(0.2, 0.7, freshness) * mix(0.6, 1.0, open) * strength;
-	ALBEDO = tint * body * k * brightness;
+	ALBEDO = tint * body * k * min(brightness, 0.75);       // a surface and not a line: at the lines' brightness it glares
 	ALPHA = clamp(max(body, 0.4 * round_) * k, 0.0, 1.0);
 }

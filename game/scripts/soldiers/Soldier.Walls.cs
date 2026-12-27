@@ -21,7 +21,7 @@ public partial class Soldier
 
     private Rest _rest;
     private (Vector3 At, float Yaw, SoldierStance Stance, SoldierMood Mood, bool Aims) _restedFor = (Vector3.Inf, 0, 0, 0, false);
-    private Vector3 _aside, _asideWanted, _asideIn;
+    private Vector3 _aside, _asideWanted, _asideIn, _squeeze;
     private float _stood, _probed, _guard, _guardAgain, _curbed;
     private bool _guarded, _fresh;
 
@@ -44,7 +44,7 @@ public partial class Soldier
         if (_motion is VaultMotion over) { _aside += (over.Off(Away) - _aside).LimitLength(2.5f * dt); return; }
         if (_motion is ClimbMotion) _asideWanted = Vector3.Zero;
         else if (_gait.Active || covered > 0) _asideWanted = Away(ground, WalkRoom);
-        else if (_lean == null) _asideWanted = _rest.Aside;
+        else if (_lean == null) _asideWanted = _seat != null ? Vector3.Zero : _rest.Aside;
         float k = covered > 0 ? 1 - Mathf.Exp(-covered / 0.14f) : 1 - Mathf.Exp(-dt / 0.13f);
         Vector3 step = (_asideWanted - _aside) * k;
         float most = Mathf.Max(covered * 0.7f, 0.9f * dt);
@@ -55,7 +55,7 @@ public partial class Soldier
     private void PutAside()
     {
         float left = _lean == null ? 1 : 1 - Ease(Mathf.Clamp((_out - 0.42f) / 0.58f, 0, 1));
-        Vector3 now = _aside * left;
+        Vector3 now = (_aside + _squeeze) * left;
         GlobalPosition += now - _asideIn;
         _asideIn = now;
     }
@@ -156,7 +156,8 @@ public partial class Soldier
     private Pose Still(Rest rest)
     {
         bool down = Stance == SoldierStance.Crouched;
-        Pose p = _target != null ? Postures.Aiming(down, _aimUp, _weapon) : down ? Postures.Crouched(Mood, _weapon) : Postures.Standing(Mood, _weapon);
+        Pose p = _target != null ? Postures.Aiming(down, _aimUp, _weapon) : down ? Postures.Crouched(Carriage, _weapon) : Postures.Standing(Carriage, _weapon);
+        if (_target == null) Own(ref p, down);
         if (rest.Back > 0) { p.FootL.Z += rest.Back; p.FootR.Z -= down ? 0 : rest.Back * 0.3f; }
         p.Pelvis.Y += rest.Rise;
         if (rest.Mirror) SwapLegs(ref p);
@@ -184,7 +185,7 @@ public partial class Soldier
     /// </summary>
     private void GuardWeapon(ref Pose p, float dt)
     {
-        if (Barrier == null || _fallen != null || _motion?.Share != null || Leaning || p.Slung > 0.05f
+        if (Barrier == null || _fallen != null || _motion?.Share != null || Leaning || Seated || p.Slung > 0.05f || p.RightOn < 0.5f && p.LeftOn < 0.5f
             || p.Aiming > 0.05f && _target != null && Mathf.Abs(Mathf.AngleDifference(Yaw, WantsYaw)) < 0.15f)
         {
             _guard = Mathf.MoveToward(_guard, 0, dt / 0.15f);
@@ -206,7 +207,10 @@ public partial class Soldier
         if (_guard <= 0) return;
         Pose q = p;
         q.Aiming = 0;
+        (float right, float left) = (q.RightOn, q.LeftOn);
         HoldUpright(ref q);
+        // The hand that has something else to do goes on with it.
+        (q.RightOn, q.LeftOn) = (right, left);
         p = Pose.Lerp(p, q, Ease(_guard));
     }
 
@@ -254,6 +258,29 @@ public partial class Soldier
         return false;
     }
 
+    private static readonly int[] Squeezed = { Rig.Head, Rig.UpperArmL, Rig.UpperArmR, Rig.LowerArmL, Rig.LowerArmR, Rig.HandL, Rig.HandR, Rig.FingersL, Rig.FingersR, Rig.ShinL, Rig.ShinR, Rig.FootL, Rig.FootR };
+
+    /// <summary>What of him came to be in something after all, a knee or an elbow going past, moves him aside by so much. His boots stay where they are.</summary>
+    private bool Squeeze()
+    {
+        if (_close <= 0 || Barrier is not { } barrier || Away is not { } away || _lean != null || Seated || _target != null || _fallen != null || _motion?.Share != null) return false;
+        Vector3 push = Vector3.Zero;
+        foreach (int i in Squeezed) Out(_solver.Joints[i]);
+        for (int i = 0; i <= 3; i++) Out(_solver.Gun * _weapon.Butt.Lerp(_weapon.Muzzle, i / 3f));
+        if (push == Vector3.Zero) return false;
+        push = (_squeeze + push.LimitLength(0.06f)).LimitLength(0.18f) - _squeeze;
+        _squeeze += push; _asideIn += push; GlobalPosition += push;
+        return true;
+
+        void Out(Vector3 part)
+        {
+            Vector3 at = GlobalTransform * part;
+            if (barrier(at) <= 0.01f) return;
+            Vector3 way = away(at with { Y = GlobalPosition.Y }, 0.01f);
+            if (way.LengthSquared() > push.LengthSquared()) push = way;
+        }
+    }
+
     private static void SwapLegs(ref Pose p)
     {
         (p.FootL, p.FootR) = (new(-p.FootR.X, -p.FootR.Y, p.FootR.Z), new(-p.FootL.X, -p.FootL.Y, p.FootL.Z));
@@ -263,6 +290,6 @@ public partial class Soldier
 
     private void ForgetWalls()
     {
-        _rest = default; _restedFor.At = Vector3.Inf; _aside = _asideWanted = _asideIn = Vector3.Zero; _guard = 0; _fresh = true;
+        _rest = default; _restedFor.At = Vector3.Inf; _aside = _asideWanted = _asideIn = _squeeze = Vector3.Zero; _guard = 0; _fresh = true;
     }
 }

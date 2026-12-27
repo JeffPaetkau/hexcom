@@ -76,7 +76,7 @@ public static class Account
         }
         return account;
 
-        string Who(int id) => people.TryGetValue(id, out var s) ? s.Name.Contains('.') ? s.Name : $"{Words.Of(s.Role)} {s.Name}" : "Somebody";
+        string Who(int id) => people.TryGetValue(id, out var s) ? s.Name.Contains('.') ? s.Name : $"{Words.Of(s.Role, s.Side == Side.Player ? s.Title : null)} {s.Name}" : "Somebody";
     }
 
     /// <summary>A reason as it stands in the diary, without its numbers and its shorthand.</summary>

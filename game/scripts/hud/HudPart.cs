@@ -116,7 +116,8 @@ public abstract partial class HudPart : Control
     {
         var step = Mathf.Min((float)delta, 0.05f);
         var moving = _reveal.Step(step, 18f);
-        Visible = _reveal.Value > 0.01f;
+        // Nothing of the battle shows through a page, and nothing on it grows old behind one.
+        Visible = _reveal.Value > 0.01f && (this is HudScreen || !Hud.Covered);
         if (!Visible) return;
 
         moving |= Animate(step);
@@ -144,41 +145,46 @@ public abstract partial class HudPart : Control
 
     protected void Zone(Rect2 at, string id, Action? click) => Zones.Add(new HudZone(at, id, click));
 
-    /// <summary>A portrait in a cut frame. Without one the frame is empty, or holds a drawn bust when that is asked for; a mere shape always has its own.</summary>
-    protected void Portrait(Rect2 at, Texture2D? picture, string role, bool theirs, bool shape, Color edge, float cut, float dim = 1f)
+    private static readonly Dictionary<ulong, Texture2D> Plain = new();
+
+    /// <summary>The same picture with most of its colour gone, as in a file on somebody.</summary>
+    private static Texture2D OnFile(Texture2D picture)
     {
-        var frame = Cut(at, 0, cut, 0, cut);
-        this.Fill(frame, new Color(theirs ? new Color(0.17f, 0.075f, 0.06f) : new Color(0.055f, 0.13f, 0.16f), 0.92f * dim));
-        if (picture is not null)
-        {
-            var uv = new Vector2[frame.Length];
-            var size = picture.GetSize();
-            // Fill the frame and cut what is over, keeping the top, where the face is.
-            var scale = Mathf.Max(at.Size.X / size.X, at.Size.Y / size.Y);
-            var shown = at.Size / scale;
-            var from = new Vector2((size.X - shown.X) / 2f, (size.Y - shown.Y) * 0.2f);
-            for (var i = 0; i < frame.Length; i++) uv[i] = (from + (frame[i] - at.Position) / scale) / size;
-            DrawPolygon(frame, new[] { new Color(1, 1, 1, dim) }, uv, picture);
-        }
-        else if (shape || Hud.StandIns)
-        {
-            var side = Mathf.Min(at.Size.X * 1.06f, at.Size.Y * 0.98f);
-            var tone = shape ? Soft : theirs ? new Color(1f, 0.66f, 0.56f) : new Color(0.62f, 0.87f, 0.94f);
-            this.Icon(shape ? "bust-shape" : HudIcons.Bust(role, theirs), new Vector2(at.GetCenter().X, at.End.Y - side / 2f), side, tone.Fade(0.9f * dim));
-        }
-        this.Outline(frame, edge);
+        if (Plain.TryGetValue(picture.GetInstanceId(), out var made)) return made;
+        if (picture.GetImage() is not { } image) return picture;
+        if (image.IsCompressed()) image.Decompress();
+        image.AdjustBcs(0.92f, 1.06f, 0.22f);
+        return Plain[picture.GetInstanceId()] = ImageTexture.CreateFromImage(image);
     }
 
-    /// <summary>A small tablet: icon and word on a dark ground. Returns its width.</summary>
-    protected float Chip(Vector2 at, string icon, string words, Color colour, float height = 22f)
+    /// <summary>A small photograph. Without one the place is empty, or holds a drawn bust when that is asked for.</summary>
+    protected void Portrait(Rect2 at, Texture2D? picture, string role, float dim = 1f)
     {
-        var width = 26f + HudStyle.Width(words.ToUpperInvariant(), Caps, 12) + 8f;
-        var box = Cut(new Rect2(at, width, height), 0, 6, 0, 6);
-        this.Fill(box, new Color(Dark, 0.86f));
-        this.Fill(box, new Color(colour, 0.13f));
-        this.Outline(box, colour.Fade(0.5f));
-        this.Icon(icon, at + new Vector2(14f, height / 2f), 14f, colour);
-        this.Label(at + new Vector2(26f, (height - 12f) / 2f), words, colour);
-        return width;
+        DrawRect(at, new Color(0.13f, 0.135f, 0.135f, dim));
+        if (picture is not null)
+        {
+            var file = OnFile(picture);
+            var size = file.GetSize();
+            // Fill the frame and cut what is over, keeping the top, where the face is.
+            var shown = at.Size / Mathf.Max(at.Size.X / size.X, at.Size.Y / size.Y);
+            DrawTextureRectRegion(file, at, new Rect2((size.X - shown.X) / 2f, (size.Y - shown.Y) * 0.2f, shown), new Color(1, 1, 1, dim));
+        }
+        else if (Hud.StandIns)
+        {
+            var side = Mathf.Min(at.Size.X * 1.06f, at.Size.Y * 0.98f);
+            this.Icon(HudIcons.Bust(role, false), new Vector2(at.GetCenter().X, at.End.Y - side / 2f), side, Soft.Fade(0.8f * dim));
+        }
+    }
+
+    /// <summary>The line at the foot of a panel that does what it is about, with the key that does the same.</summary>
+    protected void Order(Rect2 at, string id, string words, string price, Color colour, Action click)
+    {
+        DrawRect(at, new Color(1, 1, 1, Hot == id ? 0.16f : 0.08f));
+        this.Outline(at, colour.Fade(Hot == id ? 0.9f : 0.4f));
+        var mid = at.GetCenter().Y;
+        this.Words(new Vector2(at.Position.X + 8, mid - 8), words, Strong, 16, colour);
+        this.WordsRight(new Vector2(at.End.X - 8, mid - 8), price, Strong, 15, colour);
+        this.WordsMid(new Vector2(at.GetCenter().X, mid - 7), "Space", Body, 13, Faint);
+        Zone(at, id, click);
     }
 }

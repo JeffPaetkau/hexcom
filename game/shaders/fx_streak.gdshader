@@ -1,6 +1,6 @@
 shader_type spatial;
 // A round in flight or a beam: one ribbon from the muzzle to where it lands, lit where it is hot now.
-// kind 0: tracer, 1: bolt, 2: beam. The afterimage of the energy kinds burns longest at the muzzle, so it points back at the shooter.
+// kind 0: a tracer, which most rounds are not; 1: bolt, 2: beam. The energy kinds leave burnt air for a moment, longest at the muzzle.
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled, skip_vertex_transform;
 
 uniform int kind = 0;
@@ -46,15 +46,13 @@ void fragment() {
 
 	if (kind == 0) {
 		float burn = passed * exp(-behind / tail * 2.2) * smoothstep(0.0, 0.25, behind);
-		lit = (mix(tint, vec3(1.0, 0.93, 0.8), 0.6) * core + tint * glow * 0.30) * burn * power;
-		// The faintest vapour behind it.
-		lit += vec3(0.55, 0.62, 0.7) * glow * passed * 0.035 * exp(-age * 7.0) * linger;
+		lit = (mix(tint, vec3(1.0, 0.93, 0.8), 0.6) * core + tint * glow * 0.06) * burn * power;
 	} else {
 		float now;
 		if (kind == 1) now = passed * exp(-behind / tail * 1.8) * smoothstep(0.0, 0.18, behind);
 		else now = passed * exp(-pow(age * 11.0, 2.0));
 		float flicker = 0.85 + 0.3 * texture(noise, vec2(along * 0.31 - age * 5.0, 0.37)).r;
-		lit = (mix(tint, vec3(1.0), 0.78) * core * 1.25 + tint * glow * 0.42) * now * power * flicker;
+		lit = (mix(tint, vec3(1.0), 0.78) * core * 1.25 + tint * glow * 0.10) * now * power * flicker;
 
 		// Afterimage: burnt air that thins from the far end first and frays as it goes.
 		float share = along / max(whole, 0.01);
@@ -63,7 +61,7 @@ void fragment() {
 		float wisp = texture(noise, vec2(along * 0.09, across * 0.10 + age * 0.12)).r;
 		float fray = mix(1.0, smoothstep(0.30, 0.75, wisp), clamp(gone * 2.2, 0.0, 1.0));
 		float spreadout = exp(-d * mix(0.9, 0.42, gone)) * (1.0 - smoothstep(0.7, 1.0, abs(across)));
-		lit += tint * (spreadout * 0.34 + core * 0.55 * (1.0 - gone)) * left * fray * mix(1.35, 0.55, share);
+		lit += tint * (spreadout * 0.10 + core * 0.16 * (1.0 - gone)) * left * fray * mix(1.35, 0.55, share);
 	}
 	ALBEDO = lit * mix(0.55, 1.0, narrow);
 }

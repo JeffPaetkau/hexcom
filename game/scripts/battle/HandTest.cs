@@ -54,11 +54,20 @@ public sealed partial class HandTest : Node
                 await Picture();
                 for (var i = 0; i < 3; i++) await Press(Key.Down);
                 // Easy, Hard and back, with the mouse.
-                async Task<string> Garrison(float x) { await Click(new Vector2(x, 814f)); await Frames(40); await Picture(); return _situation(); }
+                async Task<string> Garrison(float x) { await Click(new Vector2(x, 813f)); await Frames(40); await Picture(); return _situation(); }
                 var normal = _situation();
-                var (easy, hard) = (await Garrison(654f), await Garrison(799f));
+                var (easy, hard) = (await Garrison(916f), await Garrison(1036f));
                 Check("a click on Easy gives them longer, and one on Hard takes it back", easy != normal && easy.Contains("seven rounds") && hard.Contains("five rounds"), $"{easy} / {hard}");
-                await Garrison(726f);
+                await Garrison(976f);
+                // Specialists and back.
+                var alike = _situation();
+                await Click(new Vector2(742f, 813f));
+                await Frames(40);
+                await Picture();
+                Check("a click on Specialists asks for them", _hud.Asked(SquadChoice.Id) == 1, $"{_hud.Asked(SquadChoice.Id)}");
+                await Click(new Vector2(654f, 813f));
+                await Frames(40);
+                Check("and one on Trainees takes them back", _hud.Asked(SquadChoice.Id) == 0 && _situation() == alike);
                 Check("the page says another time for the relief by another way in", gate == "gate" && _hud.Way != gate && _situation() != text, $"{gate} {_hud.Way}");
                 // Begun before the battle for that choice is ready: it has to wait for it, and be the right one.
                 await Press(Key.Space);
@@ -76,6 +85,12 @@ public sealed partial class HandTest : Node
             {
                 // That is the whole test: what he has left after it is not enough for the rest.
                 await RoundTheCorner();
+                goto Done;
+            }
+
+            if (OS.GetCmdlineUserArgs().Contains("--behind-test"))
+            {
+                await FromBehindHim();
                 goto Done;
             }
 

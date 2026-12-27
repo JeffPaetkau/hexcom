@@ -11,10 +11,10 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 albedo, bump, light;
+	vec3 albedo, bump, light, lean;
 	float rough, metal, shade;
-	kit_surface(UV, UV2, COLOR, albedo, bump, rough, metal, shade, light);
-	NORMAL = normalize(TANGENT * bump.x + BINORMAL * bump.y + NORMAL * bump.z);
+	kit_surface(UV, UV2, COLOR, albedo, bump, rough, metal, shade, light, lean);
+	NORMAL = normalize(TANGENT * bump.x + BINORMAL * bump.y + NORMAL * bump.z + (VIEW_MATRIX * vec4(lean, 0.0)).xyz * 1.3);
 	ALBEDO = albedo;
 	ROUGHNESS = rough;
 	METALLIC = metal;

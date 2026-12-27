@@ -7,7 +7,7 @@ namespace Hexcom.Game.Soldiers;
 public partial class Soldier
 {
     /// <summary>Seconds out or back, at a speed of one.</summary>
-    public const float LeanSeconds = 0.55f;
+    public const float LeanSeconds = 0.65f;
 
     /// <summary>How far the body goes before the inner boot has to follow, standing and kneeling.</summary>
     private const float Straddle = 0.34f, StraddleKneeling = 0.20f;
@@ -37,7 +37,7 @@ public partial class Soldier
     public bool Leaning => (_leaning || _next != null) && _target != null;
 
     /// <summary>He is as far out as he was sent, turned to the target, his hands are free of anything else and the weapon is down on it.</summary>
-    public bool LeanedOut => Leaning && _motion == null && _queue.Count == 0 && _next == null && _out >= 1 && _carry.Length() < 0.02f && Mathf.Abs(Mathf.AngleDifference(Yaw, WantsYaw)) < 0.05f && _pose.Aiming > 0.97f;
+    public bool LeanedOut => Leaning && !_gait.Active && _motion == null && _queue.Count == 0 && _next == null && _out >= 1 && _carry.Length() < 0.02f && Mathf.Abs(Mathf.AngleDifference(Yaw, WantsYaw)) < 0.05f && _pose.Aiming > 0.97f;
 
     /// <summary>
     /// Leans out until his eye is at a place, and takes aim from there. He stays until <see cref="LowerWeapon"/>, a walk or an aim taken from where
@@ -84,7 +84,7 @@ public partial class Soldier
     private Lean PlanLean(Vector3 target, Vector3 eye)
     {
         bool down = Stance == SoldierStance.Crouched;
-        Vector3 feet = Ground0, along = target - eye, by = (eye - feet) with { Y = 0 };
+        Vector3 feet = Post, along = target - eye, by = (eye - feet) with { Y = 0 };
         float yaw = (along with { Y = 0 }).LengthSquared() < 0.01f ? Yaw : Route.Heading(along), size = Scale.X;
         var facing = new Basis(Vector3.Up, yaw);
         Vector3 own = facing.Inverse() * by, aim = (facing.Inverse() * along).Normalized();
@@ -154,10 +154,10 @@ public partial class Soldier
     private float _slid;
 
     /// <summary>The fall for a shot from a side, turned and moved just so far that he does not come to lie in a wall.</summary>
-    private Clip FallClear(Vector3 from, int variant)
+    private Motion FallClear(Vector3 from, int variant)
     {
         _slide = Vector3.Zero; _slid = 0;
-        Clip best = Actions.Fall(from, variant);
+        Motion best = new FallMotion(from, variant);
         if (Solid == null || !IsInsideTree()) return best;
         float least = float.MaxValue;
         for (int way = 0; way < 16; way++)
@@ -176,10 +176,11 @@ public partial class Soldier
 
         void Try(float turn, int other, Vector3 aside, float price)
         {
-            Clip clip = Actions.Fall(from.Rotated(Vector3.Up, Mathf.DegToRad(turn)), variant + other), end = Actions.Fall(from.Rotated(Vector3.Up, Mathf.DegToRad(turn)), variant + other);
+            Motion clip = new FallMotion(from.Rotated(Vector3.Up, Mathf.DegToRad(turn)), variant + other), end = clip;
             Pose p = _pose;
             end.Time = 10;
             end.Shape(this, ref p);
+            end.Time = 0;
             _trial.Solve(p, Boot(0), Boot(1), _weapon, Vector3.Forward, Vector3.Zero);
             float bad = price + Within(GlobalTransform.Translated(aside));
             if (bad >= least) return;
@@ -254,7 +255,7 @@ public partial class Soldier
             float k = Ease(_out);
             Tilted(ref p, lean, k);
             LeanLegs(ref p, lean, k);
-            raised = Mathf.SmoothStep(0, 0.2f, _out) * (1 - Mathf.SmoothStep(0.55f, 0.95f, _out));
+            raised = Mathf.SmoothStep(0, 0.38f, _out) * (1 - Mathf.SmoothStep(0.55f, 0.95f, _out));
         }
 
         // The weapon stays upright against him until he is past the edge, and comes down on the target then.
@@ -286,7 +287,7 @@ public partial class Soldier
         p = Pose.Lerp(p, q, k);
     }
 
-    private float LeanHurry => _lean == null ? 1 : 2.4f;
+    private float LeanHurry => _lean == null ? 1 : 1.9f;
 
     /// <summary>How far a boot stays behind the rest of him: the inner one as long as his legs allow it, both when he only rises.</summary>
     private Vector3 LeanLag(int side)

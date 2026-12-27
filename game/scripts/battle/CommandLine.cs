@@ -32,18 +32,24 @@ public sealed class CommandLine
         Range = Has("--range");
         Size = Text("--size") == "1080" ? new Vector2I(1920, 1080) : Text("--size") == "4k" ? new Vector2I(3840, 2160) : new Vector2I(1600, 900);
         Measure = Has("--measure");
+        Force = Text("--force") switch { "trainees" => 0, "specialists" => 1, _ => null };
         Difficulty = Text("--difficulty") switch { "easy" => 0, "hard" => 2, "normal" => 1, _ => null };
         Way = Text("--way");
-        SoundCheck = Has("--sound-check");
+        SoundTest = Text("--sound-test");
+        SoundCheck = Has("--sound-check") || SoundTest is not null;
         Careful = Has("--careful") || Has("--switch");
         Switch = Has("--switch");
         SmokeFirst = Has("--smoke-first");
         Again = Int("--again") ?? 0;
-        SkipBriefing = Has("--skip-briefing");
+        SkipBriefing = Has("--skip-briefing") || Has("--sound-test");
         Trials = Has("--trials");
         HandTest = Has("--hand-test");
         WallWatch = Has("--wall-watch");
         FilmVaults = Has("--film-vaults");
+        Behind = Has("--behind");
+        CameraWatch = Has("--camera-watch");
+        NoHud = Has("--no-hud");
+        Msaa = Has("--msaa");
         QuitTest = Text("--quit-test");
         Headless = DisplayServer.GetName() == "headless";
     }
@@ -114,6 +120,9 @@ public sealed class CommandLine
     /// <summary>Keep the sound on in an unattended run and print what plays. <c>run.sh</c> gives the game a dummy driver, so nothing is heard.</summary>
     public bool SoundCheck { get; }
 
+    /// <summary>Write the sounds of a raid to this file, in about a minute, and quit.</summary>
+    public string? SoundTest { get; }
+
     /// <summary>The way in: gate, gap, rear or pad.</summary>
     public string? Way { get; }
 
@@ -122,6 +131,9 @@ public sealed class CommandLine
 
     /// <summary>0 easy, 1 normal, 2 hard; null leaves it to the player's choice.</summary>
     public int? Difficulty { get; }
+
+    /// <summary>Who fights: see <see cref="Settings.Force"/>.</summary>
+    public int? Force { get; }
 
     /// <summary>Find where the frame time goes, one thing at a time.</summary>
     public bool Trials { get; }
@@ -135,10 +147,22 @@ public sealed class CommandLine
     /// <summary>A picture of every third frame of our own getting over things, as the player has them, into <c>--shots</c>.</summary>
     public bool FilmVaults { get; }
 
+    /// <summary>With the camera behind the soldier, whatever the settings say.</summary>
+    public bool Behind { get; }
+
+    /// <summary>The place and the people alone, without the interface and without a mark: for judging the picture.</summary>
+    public bool NoHud { get; }
+
+    /// <summary>Edges smoothed within each frame, as it was before, to compare.</summary>
+    public bool Msaa { get; }
+
+    /// <summary>Says at the end how fast the camera moved, and how often he was hidden from it or it was in something.</summary>
+    public bool CameraWatch { get; }
+
     public bool Headless { get; }
 
     /// <summary>A run nobody is sitting at: windowed, out of the way, silent, and it quits by itself.</summary>
-    public bool Unattended => Auto || Shot is not null || ShotEvery is not null || Scenario is not null || Measure || Headless || HandTest || Trials || QuitTest is not null;
+    public bool Unattended => Auto || SoundTest is not null || Shot is not null || ShotEvery is not null || Scenario is not null || Measure || Headless || HandTest || Trials || QuitTest is not null;
 
     private bool Has(string flag) => Array.IndexOf(_args, flag) >= 0;
 

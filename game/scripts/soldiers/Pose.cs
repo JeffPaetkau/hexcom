@@ -50,6 +50,10 @@ public struct Pose
     public Vector3 LooseL, LooseR;
     public float PointL, PointR;
 
+    /// <summary>All of him as somebody recorded it, laid over everything above by <see cref="Real"/>, 0 to 1.</summary>
+    public WholeBody? Body;
+    public float Real;
+
     public static Pose Lerp(in Pose a, in Pose b, float t)
     {
         if (t <= 0) return a;
@@ -86,6 +90,7 @@ public struct Pose
             LooseR = a.LooseR.Lerp(b.LooseR, t),
             PointL = Mathf.Lerp(a.PointL, b.PointL, t),
             PointR = Mathf.Lerp(a.PointR, b.PointR, t),
+            Body = b.Body ?? a.Body, Real = Mathf.Lerp(a.Real, b.Real, t),
         };
     }
 
@@ -97,6 +102,21 @@ public struct Pose
         Basis chest = Rig.Turn(Chest);
         Gun = chest.Inverse() * at;
         GunTurn = (chest.Inverse() * Rig.Turn(-up, left, roll)).GetRotationQuaternion();
+    }
+
+    /// <summary>The weapon hangs on its sling down the front of him, both hands off it.</summary>
+    public void Hang()
+    {
+        Gun = new(0.10f, -0.30f, -0.205f);
+        GunTurn = Rig.Turn(56, 34, 14).GetRotationQuaternion();
+        RightOn = LeftOn = 0;
+    }
+
+    /// <summary>His hands rest on it, low across him.</summary>
+    public void Rest()
+    {
+        Gun = new(0.13f, -0.375f, -0.205f);
+        GunTurn = Rig.Turn(36, 52, 8).GetRotationQuaternion();
     }
 
     /// <summary>Puts the butt in the shoulder with the barrel at these angles.</summary>
@@ -124,4 +144,13 @@ public struct Pose
         Vector3 z = (palm - x * palm.Dot(x)).Normalized();
         return new Basis(x, z.Cross(x), z).GetRotationQuaternion();
     }
+}
+
+/// <summary>Joints and turns of a whole man in the soldier's space, for what no posture can say: a body falling.</summary>
+public sealed class WholeBody
+{
+    public Vector3 Pelvis;
+    public Quaternion Hip = Quaternion.Identity, Chest = Quaternion.Identity, Head = Quaternion.Identity;
+    /// <summary>Left, right.</summary>
+    public readonly Vector3[] Ankle = new Vector3[2], Toe = new Vector3[2], Knee = new Vector3[2], Hand = new Vector3[2], Elbow = new Vector3[2];
 }
