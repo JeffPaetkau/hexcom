@@ -236,7 +236,7 @@ public sealed class Shoulder : ILensHolder
             // A step nearer is a small thing, most of the way to his neck is not.
             var short_ = 1 - free / _zoom;
             var kept = Math.Abs(turn - _chosenAside) < 1 && Math.Abs(rise - _chosenSlope) < 1 ? 0.35f : 0;
-            var cost = price + short_ * short_ * 6 + (free < 3 ? 5 : 0) - kept;
+            var cost = price + short_ * short_ * 6 + (free < 2.3f ? 30 : free < 3 ? 5 : 0) + Lost(him, slope + rise) - kept;
             if (cost >= best) continue;
             (best, _chosenAside, _chosenSlope, _chosenArm) = (cost, turn, rise, Mathf.Max(free, 2.2f));
         }
@@ -281,6 +281,10 @@ public sealed class Shoulder : ILensHolder
         var far = new Vector2(at.X - him.Feet.X, at.Z - him.Feet.Z).Length() + _zoom * Mathf.Cos(Mathf.DegToRad(slope));
         return Mathf.RadToDeg(Mathf.Atan2(up, far));
     }
+
+    /// <summary>What it costs to look from so steep that whoever is watched goes out over the top of the picture: rather aside, or nearer.</summary>
+    private float Lost(Actor him, float slope)
+        => Watch is not { } at || slope <= Flattest + 1 ? 0 : Mathf.Clamp((slope - Down(him, at, slope) - MostBelow - MostAbove - 3) / 5, 0, 6);
 
     private static Vector3 Arm(float yaw, float slope) => -Ahead(yaw) * Mathf.Cos(Mathf.DegToRad(slope)) + Vector3.Up * Mathf.Sin(Mathf.DegToRad(slope));
 
