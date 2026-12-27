@@ -18,14 +18,14 @@ import bake as K  # noqa: E402
 import gear as G  # noqa: E402
 import rig as R  # noqa: E402
 from sdf import fbm  # noqa: E402
-from shell import load, outward  # noqa: E402
+from shell import LO, STEP, grid, load, outward, samples  # noqa: E402
 
 PX = 1024
-# column, row and size on a sheet of four by four; how it is coloured (what dyes it, how light, how much of its own contrast it keeps); triangles near and at ten metres
+# column, row and size on a sheet of four by four; how it is coloured (its own leather and rubber; or what dyes it, how light, how much of its own contrast it keeps); triangles near and at ten metres
 PARTS = {
     "carrier": ((0, 0, 2), (.5, 1.0, .9), 21000, 7500), "sewn_jacket": ((2, 0, 2), None, 14000, 6500), "trousers": ((0, 2, 1), (1, 1.0, .75), 9000, 4200), "belt": ((1, 2, 1), (.5, .92, .9), 11000, 4000),
-    "boots": ((2, 2, 1), (.5, .62, .9), 6000, 2600), "gloves": ((3, 2, 1), (.5, .60, .8), 7500, 2600), "neckcloth": ((0, 3, 1), (.5, 1.0, .75), 3000, 1300), "sewn_shirt": ((1, 3, 1), None, 8500, 3800),
-    "sewn_tee": ((2, 3, 1), None, 13000, 5000), "knees": ((3, 3, 1), (.5, .80, .8), 2600, 1000),
+    "boots": ((2, 2, 1), "own", 8500, 3000), "gloves": ((3, 2, 1), "own", 7500, 2600), "neckcloth": ((0, 3, 1), (.5, 1.0, .75), 3000, 1300), "sewn_shirt": ((1, 3, 1), None, 8500, 3800),
+    "sewn_tee": ((2, 3, 1), None, 13000, 5000), "knees": ((3, 3, 1), "own", 4200, 1300),
 }
 FROM = dict(knees="armour", neckcloth="shirt")
 KIT_FAR = .45
@@ -51,9 +51,12 @@ def own_picture(name, px, dye):
     """His own picture of it, greyed or dyed as bake.spread does with a surface, and where dust lies."""
     low, fr, _ = part(name); stem = f"{R.MORGAN}/morgan_{FROM.get(name, name)}_"; pic = [np.asarray(Image.open(stem + k + ".png").convert("RGB").resize((px, px), Image.LANCZOS), np.float32) / 255 for k in ("base", "normal", "orm")]
     owner, bary = K.raster(low["uv"].copy(), px); at = np.argwhere(owner >= 0); t = owner[at[:, 0], at[:, 1]]; bc = bary[at[:, 0], at[:, 1]][..., None]; p = (low["v"][low["tri"][t]] * bc).sum(1); f = low["v"][low["tri"][t]]; n = np.cross(f[:, 1] - f[:, 0], f[:, 2] - f[:, 0]) * np.sign((outward(low["v"], low["tri"])[low["tri"].reshape(-1)] * fr[0].reshape(-1, 3)).sum()); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
-    lev, shade, keep = dye; c, nm, o = pic; l = c.mean(2); m = np.median(l[at[:, 0], at[:, 1]]); k = np.clip(l / m, .30 if lev < 1 else .40, 3) ** (.8 * keep); k = np.where(k > 1, 1 + (k - 1) * .5, k)
-    C = np.zeros((px, px, 4), np.float32); C[..., :3] = (.5 * shade * k)[..., None]; C[..., 3] = lev; d = np.zeros((px, px), np.float32); d[at[:, 0], at[:, 1]] = K.dust(p, n); i = ndimage.distance_transform_edt(owner < 0, return_distances=False, return_indices=True); d = d[i[0], i[1]]
-    O = np.concatenate([o, d[..., None]], 2); O[..., 0] = .25 + .75 * O[..., 0]; O[..., 1] = np.maximum(O[..., 1], .80 if lev == 1 else .62); return C, nm, O
+    lev, shade, keep = (0, 1, 1) if dye == "own" else dye; c, nm, o = pic; l = c.mean(2); m = np.median(l[at[:, 0], at[:, 1]])
+    if lev == 1:                                                                # what lay in the shade of his own holsters is let out of it
+        on = (owner >= 0).astype(np.float32); wide = ndimage.gaussian_filter(l * on, px * .02) / np.maximum(ndimage.gaussian_filter(on, px * .02), 1e-3); l = l * (m / np.maximum(wide, m * .2)) ** .75; o[..., 0] = .45 + .55 * o[..., 0]
+    k = np.clip(l / m, .30 if lev < 1 else .40, 3) ** (.8 * keep); k = np.where(k > 1, 1 + (k - 1) * .5, k)
+    C = np.zeros((px, px, 4), np.float32); C[..., :3] = (.5 * shade * k)[..., None]; C[..., 3] = lev; C[..., :3] = c * 1.05 if dye == "own" else C[..., :3]; d = np.zeros((px, px), np.float32); d[at[:, 0], at[:, 1]] = K.dust(p, n); i = ndimage.distance_transform_edt(owner < 0, return_distances=False, return_indices=True); d = d[i[0], i[1]]
+    O = np.concatenate([o, d[..., None]], 2); O[..., 0] = .25 + .75 * O[..., 0]; O[..., 3] *= .5 if dye == "own" else 1; O[..., 1] = np.maximum(O[..., 1], .80 if lev == 1 else .62); return C, nm, O
 
 
 def sheet():
@@ -77,6 +80,14 @@ def cloth_width(low, sel=None):
 PRINT = .60                                                                 # metres of cloth to the print
 
 
+def seen(parts, have):
+    """Which triangles of each part any light can reach when all are worn together: the inside of a boot, or his waistband under a jacket, need none of the budget."""
+    _, out = grid([samples(dict(v=have[n][0]["v"], n=have[n][0]["v"], uv=have[n][0]["v"][:, :2], w=have[n][2], tri=have[n][0]["tri"]), .0025)[0] for n in parts], .010); far = ndimage.distance_transform_edt(~out) * STEP; keep = {}
+    for n in parts:
+        m = have[n][0]["v"][have[n][0]["tri"]].mean(1); d = far[tuple(np.round((m - LO) / STEP).astype(int).T)]; keep[n] = (d < .0105) | (m[:, 1] < .92) & (d < .024)                           # below the belt he bends, and shows more
+    return keep
+
+
 def block(low, fr, W, T, his, cell, surface, near, far, wide, shift):
     """Some triangles of one part as a mesh of its own: a row a vertex (place, normal, tangent, sheet, print), bones, weights, triangles."""
     n, x, sg = fr; was = outward(low["v"], low["tri"]); way = np.sign((was[low["tri"].reshape(-1)] * n.reshape(-1, 3)).sum()); vi = low["tri"][T].reshape(-1); uv = low["uv"][T].reshape(-1, 2); turn = n[T].reshape(-1, 3) + way * (outward(his, low["tri"]) - was)[vi] * .9; turn /= np.maximum(np.linalg.norm(turn, axis=1, keepdims=True), 1e-9)
@@ -90,12 +101,13 @@ def men():
     for j, n in enumerate(names):
         if j: u = np.unique(low["tri"][low["piece"] == j]); KW[u] = pieces[n].weights(low["v"][u].astype(float))
     wide = cloth_width(low)
+    sights = {}
     for man, (role, (parts, wears)) in enumerate(G.WEARS.items()):
-        out = []; r = np.random.default_rng(100 + man)
+        sight = sights.setdefault(tuple(parts), None) or seen(parts, have); sights[tuple(parts)] = sight; out = []; r = np.random.default_rng(100 + man)
         for n in parts:
             l, f, W, width = have[n]; T = np.arange(len(l["tri"])); m = l["v"][l["tri"]].mean(1)
             if n == "sewn_shirt": T = T[~((m[:, 1] > 1.235) & (m[:, 1] < 1.47) & (np.abs(m[:, 0]) < .185))]          # all that is under the vest
-            if n == "belt" and "carrier" not in parts: T = T[m[:, 1] > .90]
+            T = T[sight[n][T]]
             his = K.built(l["v"], l["tri"], W, np.full(len(l["v"]), .0 if n in ("belt", "carrier", "knees", "gloves", "boots") else .6), 100 + man, n != "sewn_tee")
             out.append(block(l, f, W, T, his, PARTS[n][0], 0, PARTS[n][2], PARTS[n][3], width, r.random(2)))
         keep = np.zeros(len(low["tri"]), bool); covers = [(pieces[w].layer, pieces[w].covers) for w in wears if pieces[w].covers]

@@ -52,7 +52,7 @@ internal sealed class SoldierBody
         // No two suits come off the bolt alike, or have been washed and crawled in as often.
         _figure.SetInstanceShaderParameter("cut", new Vector2(look.Chance(2), look.Chance(3)));
         _figure.SetInstanceShaderParameter("dusty", 0.25f + 0.75f * look.Chance(4));
-        _figure.SetInstanceShaderParameter("washed", Vector3.One.Lerp(new Vector3(1.22f, 1.19f, 1.16f), look.Chance(5)) * (0.94f + 0.08f * look.Chance(6)));
+        _figure.SetInstanceShaderParameter("washed", Vector3.One.Lerp(new Vector3(1.12f, 1.10f, 1.08f), look.Chance(5)) * (0.94f + 0.08f * look.Chance(6)));
         if (look.Role == SoldierRole.Trooper) _figure.SetInstanceShaderParameter("skin", look.Outfit switch { "off2" => new Vector3(0.17f, 0.125f, 0.11f), "off3" => new Vector3(0.74f, 0.57f, 0.48f), _ => new Vector3(0.82f, 0.77f, 0.68f) });
         _gun.SetInstanceShaderParameter("dusty", 0.15f + 0.5f * look.Chance(4));
         _gun.SetInstanceShaderParameter("stout", 0.004f);

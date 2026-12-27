@@ -28,7 +28,7 @@ Image.MAX_IMAGE_PIXELS = None
 T0 = time.time(); say = lambda *a: print("[bake]", f"{time.time() - T0:5.0f}", *a, flush=True)  # noqa: E731
 SIZE = int(sys.argv[sys.argv.index("--size") + 1]) if "--size" in sys.argv else 4096
 # What each of Morgan's things becomes. dyed: (print or webbing, how light it is against that, how much of its own contrast it keeps); or a colour of its own.
-DYE = {"jacket": {"sewn_jacket": (1, 1.0, 0)}, "shirt": {"sewn_shirt": (1, 1.0, 0)}, "tee": {"sewn_tee": (.5, 1.10, 0), "arms": ((.62, .50, .42), 1)}}
+DYE = {"jacket": {"sewn_jacket": (1, .84, 0)}, "shirt": {"sewn_shirt": (1, .78, 0)}, "tee": {"sewn_tee": (.5, .95, 0), "arms": ((.62, .50, .42), 1)}}
 EXT = ".webp"
 SKIN = .12                                                                  # base alpha for what is his own skin: the game makes it as dark as he is
 
@@ -96,7 +96,7 @@ def spread(faction):
             grey = .5 * more[0] * (1 + .035 * fbm(p, .05)) * (1 - .30 * np.maximum(k, 0) + .13 * np.maximum(-k, 0)) * (1 - .22 * edge_) * (1 + 30 * np.clip(high, -.002, .002))
             ax = np.abs(p) * [1, 0, 0] + p * [0, 1, 1]; wet = np.exp(-(((ax - [.185, 1.395, .005]) / [.06, .085, .075]) ** 2).sum(1)) + np.exp(-(p[:, 0] / .055) ** 2 - ((p[:, 1] - 1.36) / .13) ** 2) * (n[:, 2] > 0) + .7 * np.clip((p[:, 1] - 1.50) / .06, 0, 1) * (ax[:, 0] < .11); wet = np.clip(1.5 * wet + .5 * fbm(p, .035) - .35, 0, 1) * dict(tee=.30, jacket=.16, shirt=.18)[part[5:]]; grey = grey * (1 - wet)       # sweat
             out.append((p, n, b.astype(np.float32), np.concatenate([np.repeat(grey[:, None], 3, 1), np.full((len(p), 1), dye)], 1).astype(np.float32), np.stack([np.clip(1 - .38 * np.maximum(k, 0) - .25 * edge_, .3, 1), np.full(len(p), .90), 0 * k], 1).astype(np.float32))); say(faction, part, len(p)); continue
-        c = look(h["base"], uv); c = np.array(dye, np.float32) * (c / np.median(c, 0)) ** 1.2; g = fbm(p, .012)[:, None]; c = np.concatenate([np.clip(c * (1 + .03 * g), 0, 1), np.full((len(p), 1), SKIN)], 1)      # his bare arms
+        c = look(h["base"], uv); c = np.array(dye, np.float32) * np.clip(c / np.median(c, 0), .75, 1.2); g = fbm(p, .012)[:, None]; c = np.concatenate([np.clip(c * (1 + .03 * g), 0, 1), np.full((len(p), 1), SKIN)], 1)      # his bare arms
         out.append((p, n, np.zeros_like(n), c.astype(np.float32), np.tile(np.array([1, .55, 0], np.float32), (len(p), 1)))); say(faction, part, len(p))
     return [np.concatenate([o[i] for o in out]) for i in range(5)]
 

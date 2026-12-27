@@ -34,4 +34,5 @@ void fragment() {
 	METALLIC = o.b * (1.0 - d);
 	SPECULAR = mix(0.5, 0.22, dyed);
 	NORMAL_MAP = texture(relief, UV).rgb;
+	NORMAL_MAP_DEPTH = mix(1.0, 1.5, printed);
 }
