@@ -62,8 +62,11 @@ public partial class Soldier
     {
         float a = Mathf.Sin(_seed * 7.1f), b = Mathf.Sin(_seed * 13.7f + 1), c = Mathf.Sin(_seed * 23.3f + 2);
         p.Hip.Y += 7 * a; p.Chest.Y += 6 * a; p.Chest.X += 3 * b; p.Hip.Z += 1.5f * c;
+        // In his shoulder it stays there and turns about the butt; else he has it a little higher or lower.
+        Vector3 butt = p.Gun + p.GunTurn * _weapon.Butt;
         p.Gun += new Vector3(0.012f * c, 0.02f * b, 0);
         p.GunTurn = (Rig.Turn(-6 * c, 6 * b, 0).GetRotationQuaternion() * p.GunTurn).Normalized();
+        p.Gun = p.Gun.Lerp(butt - p.GunTurn * _weapon.Butt, p.Butted);
         if (down) return;
         p.Pelvis += new Vector3(0.014f * a, -0.012f + 0.012f * c, 0);
         p.FootL += new Vector3(-0.015f - 0.015f * b, 5 * c, 0.05f * a); p.FootR += new Vector3(0.015f + 0.02f * c, -6 * b, -0.04f * a);

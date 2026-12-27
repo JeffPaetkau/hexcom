@@ -601,13 +601,14 @@ public partial class SoldierDemo : Node3D
         for (int i = 0; i < 6; i++) looks.Add(new SoldierLook(Faction.Enemy, SoldierRole.Sentry) { Variant = i });
         for (int i = 0; i < 3; i++) looks.Add(new SoldierLook(Faction.Enemy, SoldierRole.Trooper) { Variant = i });
         foreach (SoldierLook look in Has("few") ? new[] { looks[0], looks[2], looks[7], looks[^1] } : looks.ToArray())
-            foreach (string how in new[] { "level", "up", "down", "crouched", "crouched up", "lean", "crouched lean" })
+            foreach (string how in new[] { "level", "up", "down", "crouched", "crouched up", "lean", "crouched lean", "low ready", "wary ready", "crouched ready" })
             {
                 Soldier s = Soldier.Create(look);
                 s.ByHand = true; _stage.AddChild(s); s.PlaceAt(Vector3.Zero, 0);
                 if (how.StartsWith("crouched")) _ = s.SetStance(SoldierStance.Crouched);
                 for (int i = 0; i < 60; i++) s.Advance(1 / 60f);
-                if (how.EndsWith("lean")) Lean(s);
+                if (how.EndsWith("ready")) s.SetMood(how == "wary ready" ? SoldierMood.Wary : SoldierMood.Combat);
+                else if (how.EndsWith("lean")) Lean(s);
                 else Play(s, how.EndsWith("up") ? "aimup" : how == "down" ? "aimdown" : "aim");
                 for (int i = 0; i < 240; i++) s.Advance(1 / 60f);
                 GD.Print($"AIM {(Morgan.Plays(look) ? "morgan" : look.Outfit),-8} {how,-13} {s.HowHeAims()}");

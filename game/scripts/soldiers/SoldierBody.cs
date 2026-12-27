@@ -10,6 +10,7 @@ internal sealed class SoldierBody
     private static readonly Dictionary<string, Material> Materials = new();
     private static readonly Dictionary<string, Mesh> Meshes = new();
 
+    private readonly Hands? _hands;
     private readonly Skeleton3D _skeleton;
     private readonly Morgan? _morgan;
     private readonly MeshInstance3D _figure, _gun;
@@ -34,7 +35,9 @@ internal sealed class SoldierBody
         }
         else
         {
-            _figure = new MeshInstance3D { Name = "Figure", Mesh = man ?? Placeholder.Body(look), Skin = Rig.BuildSkin() };
+            _figure = new MeshInstance3D { Name = "Figure", Mesh = man == null ? Placeholder.Body(look) : Hands.Hang(man), Skin = Rig.BuildSkin() };
+            _hands = new Hands(weapon);
+            Hands.Grow(_skeleton, _figure.Skin);
             _skeleton.AddChild(_figure);
             _figure.Skeleton = new NodePath("..");
             _gun = new MeshInstance3D { Name = "Weapon", Mesh = gun ?? Placeholder.Gun(weapon) };
@@ -79,7 +82,12 @@ internal sealed class SoldierBody
     public void Write(PoseSolver solver, Transform3D gun, float ground)
     {
         if (_morgan != null) _morgan.Write(solver);
-        else solver.Write(_skeleton);
+        else
+        {
+            solver.Write(_skeleton);
+            _hands!.Write(_skeleton, solver.OpenL, solver.OpenR, solver.Press);
+        }
+
         _gun.Transform = gun;
         _under.Position = new Vector3(0, ground + 0.012f, 0);
         _under.SetInstanceShaderParameter("slope", Slope);

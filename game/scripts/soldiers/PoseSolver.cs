@@ -18,25 +18,25 @@ public struct FootState
 /// <summary>Turns a <see cref="Pose"/> and two boots into bone turns: hands reach the weapon and soles stay where they were put.</summary>
 public sealed class PoseSolver
 {
-    /// <summary>Where the butt sits, from the shoulders, in the chest's frame.</summary>
-    public static readonly Vector3 Pocket = new(0.150f, -0.010f, -0.125f);
-
     /// <summary>Taking aim he has it higher, in the hollow inside the shoulder: about there, and exactly there for what he has on by <see cref="Fit"/>.</summary>
     public Vector3 ButtAt { get; private set; } = Hollow;
-    private static readonly Vector3 Hollow = new(0.104f, 0.060f, -0.110f);
+    public static readonly Vector3 Hollow = new(0.104f, 0.060f, -0.110f), Lower = new(0.100f, -0.030f, -0.130f), Lowest = new(0.090f, -0.080f, -0.130f);
     private Vector3[]? _pockets;
 
     public void Fits(Vector3[] pockets) => _pockets = pockets;
 
+    private Vector3 Ready(Vector3 barrel) => _pockets == null ? ButtAt :
+        _pockets[5].Lerp(_pockets[6], Mathf.Clamp((Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(barrel.Y, -1, 1))) - Fit.ReadyUp) / (Fit.WaryUp - Fit.ReadyUp), 0, 1));
+
     internal void Shift(Vector3 by) => ButtAt += by;
 
-    private void Pocketed(Vector3 aim, float tilt)
+    private Vector3 Pocketed(Vector3 aim, float tilt)
     {
-        if (_pockets == null) return;
+        if (_pockets == null) return ButtAt;
         float up = Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(aim.Y, -1, 1)));
         float[] at = Fit.Pitches;
-        ButtAt = up < at[1] ? _pockets[0].Lerp(_pockets[1], Mathf.Clamp((up - at[0]) / (at[1] - at[0]), 0, 1)) : _pockets[1].Lerp(_pockets[2], Mathf.Clamp((up - at[1]) / (at[2] - at[1]), 0, 1));
-        ButtAt += (_pockets[tilt > 0 ? 3 : 4] - _pockets[1]) * Mathf.Clamp((Mathf.Abs(tilt) - 1) / Fit.Tilt, 0, 1);
+        Vector3 there = up < at[1] ? _pockets[0].Lerp(_pockets[1], Mathf.Clamp((up - at[0]) / (at[1] - at[0]), 0, 1)) : _pockets[1].Lerp(_pockets[2], Mathf.Clamp((up - at[1]) / (at[2] - at[1]), 0, 1));
+        return there + (_pockets[tilt > 0 ? 3 : 4] - _pockets[1]) * Mathf.Clamp((Mathf.Abs(tilt) - 1) / Fit.Tilt, 0, 1);
     }
 
     /// <summary>His right eye, from the joint of the head.</summary>
@@ -60,6 +60,8 @@ public sealed class PoseSolver
     public Transform3D Gun { get; private set; } = Transform3D.Identity;
 
     /// <summary>How open each hand is: 0 round a grip, 1 flat.</summary>
+    /// <summary>How far the forefinger is on the trigger.</summary>
+    public float Press { get; set; }
     public float OpenL { get; private set; }
     public float OpenR { get; private set; }
 
@@ -124,17 +126,18 @@ public sealed class PoseSolver
         if (p.Aiming > 0)
         {
             Quaternion down, onto;
-            Pocketed(aim, p.Chest.Z);
+            ButtAt = Pocketed(aim, p.Chest.Z);
             (aimed, onto, down) = Aimed(chest, shoulders, weapon, aim);
             headQ = headQ.Slerp(down, p.Aiming); neckQ = neckQ.Slerp(onto, p.Aiming);
         }
 
-        _shrug = p.Aiming * Shrug;
+        _shrug = Mathf.Max(p.Aiming, 0.4f * p.Butted) * Shrug;
         Turns[Rig.Neck] = new Basis(neckQ);
         Turns[Rig.Head] = new Basis(headQ);
         Place(Rig.Head);
 
         var gun = new Transform3D(chest * new Basis(p.GunTurn), shoulders + chest * p.Gun);
+        if (p.Butted > 0) gun.Origin += chest * (Ready(-gun.Basis.Z) - Hollow) * p.Butted;
         if (p.Aiming > 0)
             gun = gun.InterpolateWith(aimed, p.Aiming);
 
@@ -167,8 +170,8 @@ public sealed class PoseSolver
             kneeL = kneeL.Lerp((body.Knee[0] - body.Pelvis.Lerp(body.Ankle[0], 0.5f)) * 3, real); kneeR = kneeR.Lerp((body.Knee[1] - body.Pelvis.Lerp(body.Ankle[1], 0.5f)) * 3, real);
         }
 
-        Arm(true, freeR.InterpolateWith(gripR, Ease(p.RightOn)), poleR, p.RightOpen);
-        Arm(false, freeL.InterpolateWith(gripL, Ease(p.LeftOn)), poleL, p.LeftOpen);
+        Arm(true, Between(1, freeR, gripR, Ease(p.RightOn)), poleR, p.RightOpen);
+        Arm(false, Between(0, freeL, gripL, Ease(p.LeftOn)), poleL, p.LeftOpen);
 
         float loose = Mathf.Max(p.Loose, body != null ? real : 0);
         Leg(false, ankleL, kneeL, l, loose);
@@ -189,11 +192,25 @@ public sealed class PoseSolver
     public void Settle()
     {
         for (int i = 0; i < 4; i++) _bent[i] = _bend[i];
-        for (int i = 0; i < 2; i++) _twisted[i] = _twist[i];
+        for (int i = 0; i < 2; i++) { _twisted[i] = _twist[i]; _turned[i] = _turning[i]; }
     }
 
     /// <summary>He is somewhere else or somebody else: nothing to go on from.</summary>
-    public void Forget() => System.Array.Clear(_bent);
+    public void Forget() { System.Array.Clear(_bent); System.Array.Clear(_turned); }
+
+    private readonly (Quaternion Free, Quaternion Grip, bool On)[] _turning = new (Quaternion, Quaternion, bool)[2], _turned = new (Quaternion, Quaternion, bool)[2];
+
+    /// <summary>A hand on its way to the weapon or from it. When the two lie half a turn apart either way round is as short: it keeps to the one it has begun.</summary>
+    private Transform3D Between(int side, Transform3D free, Transform3D grip, float on)
+    {
+        if (on <= 0 || on >= 1) { _turning[side] = default; return on <= 0 ? free : grip; }
+        Quaternion a = free.Basis.Orthonormalized().GetRotationQuaternion(), b = grip.Basis.Orthonormalized().GetRotationQuaternion();
+        (Quaternion lastA, Quaternion lastB, bool going) = _turned[side];
+        if (going ? a.Dot(lastA) < 0 : a.Dot(b) < 0) a = -a;
+        if (going && b.Dot(lastB) < 0) b = -b;
+        _turning[side] = (a, b, true);
+        return new Transform3D(new Basis(a.Slerpni(b, on).Normalized()), free.Origin.Lerp(grip.Origin, on));
+    }
 
     private float _shrug;
 

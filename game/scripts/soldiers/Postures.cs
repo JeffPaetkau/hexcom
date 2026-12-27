@@ -21,12 +21,14 @@ public static class Postures
                 p.Pelvis = new(0, 0.978f, -0.02f);
                 p.Hip = new(5, -12, 0); p.Chest = new(11, -16, 0); p.Head = new(1, 0, 0);
                 p.Shoulder(weapon, 14, -40);
+                Tucked(ref p);
                 p.FootL = new(-0.165f, 6, -0.27f); p.FootR = new(0.185f, -26, 0.02f);
                 break;
             default:
                 p.Pelvis = new(0, mood == SoldierMood.Combat ? 0.925f : 0.955f, 0.0f);
-                p.Hip = new(mood == SoldierMood.Combat ? 9 : 6, -20, 0); p.Chest = new(mood == SoldierMood.Combat ? 19 : 14, -26, 0); p.Head = new(4, 0, 0);
+                p.Hip = new(mood == SoldierMood.Combat ? 9 : 6, -15, 0); p.Chest = new(mood == SoldierMood.Combat ? 19 : 14, -18, 0); p.Head = new(4, 0, 0);
                 p.Shoulder(weapon, mood == SoldierMood.Combat ? 2 : 6, mood == SoldierMood.Combat ? -14 : -27);
+                Tucked(ref p);
                 p.FootL = new(-0.165f, 3, -0.33f); p.FootR = new(0.195f, -32, 0.09f);
                 break;
         }
@@ -53,8 +55,9 @@ public static class Postures
                 p.Hold(new(0.14f, -0.26f, -0.26f), 24, -14, 3);
                 break;
             default:
-                p.Hip = new(8, -20, 0); p.Chest = new(16, -26, 0); p.Head = new(5, 0, 0);
+                p.Hip = new(8, -16, 0); p.Chest = new(17, -18, 0); p.Head = new(5, 0, 0);
                 p.Shoulder(weapon, 3, mood == SoldierMood.Combat ? -9 : -20);
+                Tucked(ref p);
                 break;
         }
 
@@ -90,7 +93,7 @@ public static class Postures
         {
             p.Pelvis = new(0, 0.75f, 0.06f);
             p.Hip = new(19, -8, 0); p.Chest = new(38, -14, 0); p.Head = new(6, 0, 0);
-            if (ready) p.Shoulder(weapon, 4, -16); else p.Hold(new(0.14f, -0.27f, -0.24f), 34, -20, 4);
+            if (ready) { p.Shoulder(weapon, 4, -16); Tucked(ref p); } else p.Hold(new(0.14f, -0.27f, -0.24f), 34, -20, 4);
         }
         else if (pace == SoldierPace.Run)
         {
@@ -109,6 +112,9 @@ public static class Postures
         p.FootL = new(-0.145f, 3, -0.15f); p.FootR = new(0.145f, -5, -0.15f);
         return p;
     }
+
+    /// <summary>Elbows down along his ribs and not out like wings: less of him to hit, and nothing to catch on a door.</summary>
+    private static void Tucked(ref Pose p) { p.RightElbow = new(0.34f, -1, 0.16f); p.LeftElbow = new(-0.16f, -1, 0.03f); }
 
     private static Pose Common() => new()
     {

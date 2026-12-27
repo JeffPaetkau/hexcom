@@ -227,9 +227,15 @@ public partial class Soldier : Node3D
     {
         int n = rounds ?? _weapon.Burst;
         var clip = new Clip { Timed = true };
-        for (int i = 0; i < n; i++) clip.On(0.04f + i * _weapon.Gap, s => s.Shoot());
-        return Do(clip.Key(0.04f + (n - 1) * _weapon.Gap + 0.36f, null));
+        // His finger lies along the rifle until now.
+        clip.On(0, s => s._firing = First + (n - 1) * _weapon.Gap + 0.18f);
+        for (int i = 0; i < n; i++) clip.On(First + i * _weapon.Gap, s => s.Shoot());
+        return Do(clip.Key(First + (n - 1) * _weapon.Gap + 0.36f, null));
     }
+
+    /// <summary>From the order to the first round: as long as a finger needs to the trigger.</summary>
+    private const float First = 0.12f;
+    private float _firing;
 
     public Task Reload() => Do(Actions.Reload(_weapon));
 
@@ -543,6 +549,8 @@ public partial class Soldier : Node3D
 
         if (Instant) _solver.Forget();
         _solver.Pace(life);
+        _firing = Mathf.Max(0, _firing - life);
+        _solver.Press = Mathf.MoveToward(_solver.Press, _firing > 0 ? 1 : 0, life / (_firing > 0 ? 0.09f : 0.2f));
         _solver.Solve(p, Boot(0), Boot(1), _weapon, aim, _kick);
         if (Squeeze()) _solver.Solve(p, Boot(0), Boot(1), _weapon, aim, _kick);
         _solver.Settle();

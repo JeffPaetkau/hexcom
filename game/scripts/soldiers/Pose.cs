@@ -38,6 +38,8 @@ public struct Pose
     public Vector3 RightElbow, LeftElbow;
     /// <summary>0 a fist round a grip, 1 a flat hand.</summary>
     public float RightOpen, LeftOpen;
+    /// <summary>1 with the butt in the shoulder, whatever he has on there.</summary>
+    public float Butted;
 
     /// <summary>Where the balls of his feet stand when he is still: x, z and the turn of the foot in y.</summary>
     public Vector3 FootL, FootR;
@@ -68,6 +70,7 @@ public struct Pose
             GunTurn = Mix(a.GunTurn, b.GunTurn, t),
             Aiming = Mathf.Lerp(a.Aiming, b.Aiming, t),
             Slung = Mathf.Lerp(a.Slung, b.Slung, t),
+            Butted = Mathf.Lerp(a.Butted, b.Butted, t),
             RightOn = Mathf.Lerp(a.RightOn, b.RightOn, t),
             LeftOn = Mathf.Lerp(a.LeftOn, b.LeftOn, t),
             RightHand = a.RightHand.Lerp(b.RightHand, t),
@@ -100,13 +103,14 @@ public struct Pose
     public void Hold(Vector3 at, float left, float up, float roll = 0)
     {
         Basis chest = Rig.Turn(Chest);
-        Gun = chest.Inverse() * at;
+        Gun = chest.Inverse() * at; Butted = 0;
         GunTurn = (chest.Inverse() * Rig.Turn(-up, left, roll)).GetRotationQuaternion();
     }
 
     /// <summary>The weapon hangs on its sling down the front of him, both hands off it.</summary>
     public void Hang()
     {
+        Butted = 0;
         Gun = new(0.10f, -0.30f, -0.205f);
         GunTurn = Rig.Turn(56, 34, 14).GetRotationQuaternion();
         RightOn = LeftOn = 0;
@@ -115,6 +119,7 @@ public struct Pose
     /// <summary>His hands rest on it, low across him.</summary>
     public void Rest()
     {
+        Butted = 0;
         Gun = new(0.13f, -0.375f, -0.205f);
         GunTurn = Rig.Turn(36, 52, 8).GetRotationQuaternion();
     }
@@ -123,7 +128,8 @@ public struct Pose
     public void Shoulder(WeaponSpec weapon, float left, float up, float roll = 0)
     {
         Basis chest = Rig.Turn(Chest), barrel = Rig.Turn(-up, left, roll);
-        Gun = PoseSolver.Pocket - chest.Inverse() * (barrel * weapon.Butt);
+        Butted = 1;
+        Gun = PoseSolver.Hollow - chest.Inverse() * (barrel * weapon.Butt);
         GunTurn = (chest.Inverse() * barrel).GetRotationQuaternion();
     }
 
