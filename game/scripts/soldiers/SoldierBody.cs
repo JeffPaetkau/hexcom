@@ -195,7 +195,7 @@ internal sealed class SoldierBody
         }
 
         _morgan?.ShowFine(mode == SoldierHighlight.None, 1 - _fade * _shown);
-        _under.Visible = mode == SoldierHighlight.None;
+        _under.Visible = mode == SoldierHighlight.None && _fade * _shown > 0.5f;
         if (_core != null) _core.Visible = mode == SoldierHighlight.None;
         if (seconds <= 0) return;
         _shown = 0; _shownRate = 1 / seconds;
@@ -247,7 +247,8 @@ internal sealed class SoldierBody
         _shown = Mathf.Min(1, _shown + _shownRate * dt);
         float t = 1 - _fade * _shown;
         foreach (MeshInstance3D m in Parts) { m.Transparency = t; m.Visible = t < 0.999f; }
-        _under.Transparency = t;
+        // The dark under him does not take part in the fading, and may not stay behind to tell where he is.
+        _under.Visible = Mode == SoldierHighlight.None && t < 0.5f;
         _morgan?.ShowFine(Mode == SoldierHighlight.None, t);
     }
 
