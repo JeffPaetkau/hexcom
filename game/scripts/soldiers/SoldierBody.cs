@@ -62,7 +62,7 @@ internal sealed class SoldierBody
     }
 
     /// <summary>The colour of an army's straps, pouches and packs.</summary>
-    internal static Color Webbing(Faction side) => side == Faction.Squad ? new Color(0.300f, 0.275f, 0.195f) : new Color(0.265f, 0.270f, 0.205f);
+    internal static Color Webbing(Faction side) => side == Faction.Squad ? new Color(0.225f, 0.210f, 0.162f) : new Color(0.205f, 0.210f, 0.160f);
 
     /// <summary>What takes every way of showing him. Hair and eyes only come and go with the solid man.</summary>
     private MeshInstance3D[] Parts { get; }
@@ -200,6 +200,7 @@ internal sealed class SoldierBody
         foreach ((string slot, string file) in new[] { ("base", "base"), ("orm", "orm"), ("relief", "normal") }) m.SetShaderParameter(slot, GD.Load<Texture2D>($"{Folder}{sheet}_{file}.webp"));
         m.SetShaderParameter("print_", GD.Load<Texture2D>($"{Folder}{(side == Faction.Squad ? "squad" : "enemy")}_print.webp"));
         m.SetShaderParameter("webbing", Webbing(side));
+        m.SetShaderParameter("tone", sheet == "kit" ? 0.72f : 1f);
         return Materials[key] = m;
     }
 

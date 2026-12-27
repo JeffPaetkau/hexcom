@@ -23,7 +23,7 @@ void fragment() {
 	float gear = dressed * max(step(at.y, 2.0) * step(at.x, 2.0), step(3.0, at.y) * step(at.x, 1.0));
 	float grey = dot(colour, vec3(0.333));
 	// Folds and seams, less deep than on his own dark cloth; his gaiter and what is much paler than cloth stays as it is.
-	vec3 printed = texture(print_, UV * 9.0).rgb * clamp(pow(grey / 0.018, 0.62), 0.25, 1.7);
+	vec3 printed = texture(print_, UV * 9.0).rgb * clamp(pow(grey / 0.018, 0.62) * 0.88, 0.25, 1.35);
 	colour = mix(colour, printed, cloth * (1.0 - smoothstep(0.12, 0.2, grey)));
 	colour = mix(colour, mix(colour * 1.6, webbing * clamp(pow(grey / 0.028, 0.75), 0.15, 2.0), 0.6), gear);
 	ALBEDO = min(colour, vec3(0.75));
@@ -31,6 +31,6 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.2;
 	ROUGHNESS = max(o.g, 0.8 * cloth);
 	METALLIC = o.b;
-	SPECULAR = o.a;
+	SPECULAR = mix(o.a, 0.22, max(cloth, gear));
 	NORMAL_MAP = texture(relief, UV).rgb;
 }
