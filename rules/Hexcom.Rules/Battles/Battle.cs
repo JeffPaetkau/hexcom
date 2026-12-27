@@ -50,8 +50,9 @@ public sealed partial class Battle
         _glimpses = new Random(seed ^ 0x61b7);
         _views = new[] { new SideView(this, Side.Player), new SideView(this, Side.Hostile) };
 
-        foreach (var entry in roster)
+        foreach (var listed in roster)
         {
+            var entry = listed with { Sidearm = Rules.Quiet.Pistol ? listed.Sidearm : null, Gases = Rules.Quiet.Gas ? listed.Gases : 0 };
             var soldier = new Soldier(_everyone.Count, entry) { Waiting = entry.Relief, Bank = Rules.Turns.OpeningBank };
             _everyone.Add(soldier);
             if (!entry.Relief) Settle(soldier, entry.At);
@@ -171,6 +172,7 @@ public sealed partial class Battle
         Round++;
         Note(new RoundBegan(Round), Sides.Both);
         ThinTheSmoke();
+        AirTheGas();
         BringRelief();
 
         foreach (var s in _everyone) s.Acted = false;
@@ -206,7 +208,8 @@ public sealed partial class Battle
 
             Active = next;
             BeginTurn(next);
-            return;
+            if (_running is not null || next.InPlay || Active != next) return;
+            next.Acted = true;
         }
     }
 
@@ -226,20 +229,33 @@ public sealed partial class Battle
         }
 
         Note(new TurnBegan(soldier.Id), Audience(soldier));
+        if (Overcome(soldier)) return;
         CoolDown(soldier);
+        FinishWhatHeWasAt(soldier);
+        if (!soldier.InPlay) return;
         Report(soldier);
         PickOut(soldier);
+
+        // Somebody has begun to call, he or the man before him: the others may stop him before this one does anything.
+        if (_due.All(d => d.Asked)) return;
+        var begins = new Running(soldier, Clock, Array.Empty<PathStep>());
+        begins.Asked.UnionWith(_everyone.Select(s => s.Id));
+        Run(begins);
     }
 
     /// <summary>His last look round, the bank, and on to the next man.</summary>
     private void EndTurn()
     {
         var soldier = Active!;
+
+        // The points he has not used are time as well: whatever would be done by then is done.
+        if (soldier.InPlay) Overtake(Clock + soldier.Ap);
         if (soldier.InPlay)
         {
             LookRound(soldier);
             Report(soldier);
-            soldier.Bank = Rules.Turns.Banked(soldier.Ap);
+            soldier.Bank = soldier.Coughs ? 0 : Rules.Turns.Banked(soldier.Ap);
+            CatchHisBreath(soldier);
             soldier.Ap = 0;
             Note(new TurnEnded(soldier.Id, soldier.Bank), soldier.Side.Flag());
         }
@@ -272,6 +288,7 @@ public sealed partial class Battle
     private void Rouse(Soldier soldier, Alertness least)
     {
         soldier.Dozing = false;
+        if (least >= Alertness.Alert) soldier.Unready = false;
         Stir(soldier, least);
     }
 

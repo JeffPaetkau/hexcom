@@ -24,24 +24,28 @@ public sealed partial class Battle
     /// takes aim is awake and turns to his man, so he leans if that is any use to him.
     /// </summary>
     /// <param name="targetLeans">The other would put his head out to look back.</param>
-    internal ShotPlan Shot(Field field, Soldier shooter, Hex from, Stance stance, Soldier target, Hex at, Stance targetStance, FireMode mode, double aim = 1, bool moving = false, bool targetLeans = false)
+    /// <param name="with">The weapon, if not the one in his hands.</param>
+    /// <param name="suspectsNothing">The other has no idea of him, as far as whoever asks can tell.</param>
+    internal ShotPlan Shot(Field field, Soldier shooter, Hex from, Stance stance, Soldier target, Hex at, Stance targetStance, FireMode mode, double aim = 1, bool moving = false, bool targetLeans = false, Firearm? with = null, bool suspectsNothing = false)
     {
         var look = field.LookAt(from, stance, at, targetStance, eyeLeans: true, targetLeans);
-        var weapon = shooter.Weapon;
+        var weapon = with ?? shooter.Weapon;
         var metres = Metres(from, at);
         var exposure = look.For(weapon.Family);
         var chance = HitChance(weapon, metres, exposure, mode, shooter.Stats.Aim, stance, aim, moving);
 
         // A round through something light does half: the exposure already counts it half, so the damage of a hit is left whole here.
-        var rounds = weapon.Magazine > 0 ? Math.Min(mode.Rounds, shooter.Loaded) : mode.Rounds;
+        var rounds = weapon.Magazine > 0 ? Math.Min(mode.Rounds, shooter.LoadedIn(weapon)) : mode.Rounds;
         if (look.Glass) rounds--;
         var left = HealthSeen(target);
+        var hits = AsItHits(weapon, mode, metres, suspectsNothing);
         var chances = Enumerable.Range(look.Glass ? 1 : 0, Math.Max(0, rounds)).Select(round => Settled(chance, shooter, round)).ToArray();
         var worse = Settled(chance, 0, look.Glass ? 1 : 0) - Settled(chance, shooter, look.Glass ? 1 : 0);
-        return new ShotPlan(shooter.Id, target.Id, mode, metres, exposure, chances.Length > 0 ? chances[0] : Settled(chance, shooter, 0), chances.Sum() * weapon.Damage,
-            Downs(weapon, left, chances), look.Glass, chances, look.StoppedBy(weapon.Family)) 
+        return new ShotPlan(shooter.Id, target.Id, mode, metres, exposure, chances.Length > 0 ? chances[0] : Settled(chance, shooter, 0), chances.Sum() * hits.Damage,
+            Downs(hits, left, chances), look.Glass, chances, look.StoppedBy(weapon.Family)) 
         {
             LeansTo = look.Leaning ? field.EyeOf(from, stance, look) : null, AtLeaning = look.AtLeaning,
+            Weapon = weapon, Unsuspecting = Deadly(weapon, mode, metres, suspectsNothing),
             Earlier = FiredBy(shooter), WorseBy = worse, Worse = WorseFor(FiredBy(shooter), worse),
         };
     }
@@ -108,10 +112,10 @@ public sealed partial class Battle
     }
 
     /// <summary>Why the weapon itself will not fire, in the player's words.</summary>
-    private static string? WeaponRefusal(Soldier shooter, FireMode mode)
+    private static string? WeaponRefusal(Soldier shooter, FireMode mode, Firearm? with = null)
     {
-        var weapon = shooter.Weapon;
-        if (weapon.Magazine > 0 && shooter.Loaded <= 0) return "Magazine empty";
+        var weapon = with ?? shooter.Weapon;
+        if (weapon.Magazine > 0 && shooter.LoadedIn(weapon) <= 0) return "Magazine empty";
         if (weapon.HeatLimit > 0 && shooter.Heat + weapon.HeatPerRound * mode.Rounds > weapon.HeatLimit) return "Too hot, let it cool";
         return null;
     }
@@ -153,7 +157,8 @@ public sealed partial class Battle
         var head = Field.HeadOf(target.Hex, target.Stance, aimed);
         var muzzle = new Spot(eye.X + 0.5 * fx, eye.Y - Body.EyeHeight(shooter.Stance) + Body.MuzzleHeight(shooter.Stance), eye.Z + 0.5 * fz);
 
-        _firstShot ??= Round;
+        if (!weapon.Silenced) _firstShot ??= Round;
+        var unawares = NoIdeaOf(target, shooter);
         var suppressed = 0;
         for (var round = 1; round <= mode.Rounds; round++)
         {
@@ -178,7 +183,7 @@ public sealed partial class Battle
             if (parts.Count > 0 && _dice.NextDouble() < Settled(sure, shooter, round - 1))
             {
                 var part = Pick(parts);
-                var damage = weapon.Damage * (1 + weapon.Spread * (2 * _dice.NextDouble() - 1)) * (part.Force < 1 ? Rules.Shooting.ThroughLight : 1);
+                var damage = AsItHits(weapon, mode, plan.Range, unawares).Damage * (1 + weapon.Spread * (2 * _dice.NextDouble() - 1)) * (part.Force < 1 ? Rules.Shooting.ThroughLight : 1);
                 Land(part.At, Struck.Soldier, target, null, Math.Max(1, (int)Math.Round(damage)));
                 continue;
             }
@@ -231,7 +236,7 @@ public sealed partial class Battle
                 // The pane it would have come to is whole, so of that nothing is said.
                 Struck As(Side side) => !Unseen(side) ? struck : on.Struck == Struck.Glass ? Struck.Nothing : on.Struck;
 
-                if (!seers.Includes(blind) && (hit is not null || Opponents(shooter).Any(o => Metres(o.Hex, Hex.At(end.X, end.Z)) < 12)))
+                if (!seers.Includes(blind) && (hit is not null || Opponents(shooter).Any(o => Metres(o.Hex, Hex.At(end.X, end.Z)) < (weapon.Silenced ? 4 : 12))))
                 {
                     var rough = muzzle.Towards(end, weapon.Family == WeaponFamily.Energy ? 0.3 : 0.6);
                     Note(new ShotGlimpsed(weapon.Family, rough, EndFor(blind), As(blind), Seen(blind)), blind.Flag(), at);
@@ -241,7 +246,9 @@ public sealed partial class Battle
                 if (hit is not null)
                 {
                     shooter.Record.Hits += hit.Side == shooter.Side ? 0 : 1;
-                    Injure(hit, damage, shooter, at);
+                    var quietly = weapon.Silenced && hit == target && unawares && damage >= hit.HitPoints;
+                    Injure(hit, damage, shooter, at, quietly);
+                    if (quietly) Thud(hit, shooter, hit.Hex, NoiseKind.Fall, Rules.Quiet.Fall);
                 }
             }
         }
@@ -266,22 +273,29 @@ public sealed partial class Battle
         return parts[^1];
     }
 
-    private void Injure(Soldier victim, int damage, Soldier? by, int at)
+    /// <param name="quietly">He makes no sound: only for somebody whom it puts down.</param>
+    private void Injure(Soldier victim, int damage, Soldier? by, int at, bool quietly = false)
     {
         var dealt = Math.Min(damage, victim.HitPoints);
         victim.HitPoints -= dealt;
         victim.Record.DamageTaken += dealt;
         var audience = Audience(victim);
         if (audience == Sides.Both) SeeHowHurt(victim);
-        Note(new Hurt(victim.Id, dealt, victim.HitPoints, by?.Id), audience, at);
-        CryOut(victim, at);
+        Note(new Hurt(victim.Id, dealt, victim.HitPoints, by?.Id) { Quietly = quietly }, audience, at);
+        CutShort(victim, at);
+        if (!quietly) CryOut(victim, at);
         if (by is not null && by.Side != victim.Side) by.Record.DamageDone += dealt;
-        if (!victim.Down) return;
+        if (victim.Down) GoDown(victim, by, audience, at, quietly);
+    }
 
+    private void GoDown(Soldier victim, Soldier? by, Sides audience, int at, bool quietly = false)
+    {
+        CutShort(victim, at);
+        if (quietly) _fellQuietly.Add(victim.Id);
         if (by is not null && by.Side != victim.Side) by.Record.Downed++;
         victim.Bank = victim.Ap = 0;
         victim.Held = null;
-        Note(new WentDown(victim.Id, by?.Id), audience, at);
+        Note(new WentDown(victim.Id, by?.Id) { OutCold = victim.OutCold, Quietly = quietly }, audience, at);
         _downedBy[victim.Id] = by?.Id;
         MissAFriend(victim);
         foreach (var side in new[] { Side.Player, Side.Hostile })
@@ -295,7 +309,7 @@ public sealed partial class Battle
     /// <summary>What a shot tells everybody: the bang, the flash or the beam, and being on the wrong end of it.</summary>
     private void GiveAway(Soldier shooter, Soldier target, Firearm weapon)
     {
-        Sound(shooter, shooter.Hex, weapon.Family == WeaponFamily.Kinetic ? NoiseKind.Shot : NoiseKind.Beam, weapon.Loudness, 0, shot: true);
+        Sound(shooter, shooter.Hex, weapon.Silenced ? NoiseKind.Muffled : weapon.Family == WeaponFamily.Kinetic ? NoiseKind.Shot : NoiseKind.Beam, weapon.Loudness, 0, shot: true);
 
         Spot from = Field.EyeOf(shooter.Hex, shooter.Stance, LookBetween(shooter, target)), to = Body.Chest(Field.Stand(target.Hex), target.Stance);
         foreach (var watcher in Opponents(shooter))
@@ -303,7 +317,7 @@ public sealed partial class Battle
             var track = Of(watcher, shooter);
             var attention = Attention(watcher, shooter.Hex);
             var seen = LookBetween(watcher, shooter).Eyes >= Rules.Noticing.LeastExposure;
-            if (seen && attention > Rules.Noticing.RearShare)
+            if (seen && weapon.Flash > 0 && attention > Rules.Noticing.RearShare)
                 Raise(track, track.Certainty + 100 * weapon.Flash * attention, LearnedBy.Flash, shooter.Hex, 0);
             else if (weapon.Family == WeaponFamily.Energy && track.Certainty < Rules.Noticing.Alerted && SeesBeam(watcher, from, to))
                 Raise(track, Math.Max(track.Certainty, Rules.Noise.ShotCertainty), LearnedBy.Flash, Smear(shooter.Hex, 2), 2);

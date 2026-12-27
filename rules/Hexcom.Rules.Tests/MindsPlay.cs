@@ -16,9 +16,15 @@ internal static class MindsPlay
         "Meadow", new Flat(), (walls ?? Array.Empty<Wall>()).ToList(), Array.Empty<Door>(), (props ?? Array.Empty<Prop>()).ToList(), Array.Empty<Deck>(), Array.Empty<Climb>(),
         Array.Empty<Building>(), (places ?? Array.Empty<Place>()).ToList(), Array.Empty<Lamp>(), new Point(-30, 30), new Point(30, -30));
 
-    /// <summary>The rules the game is played by. HEXCOM_RELIEF tries another number of rounds for the relief to come in.</summary>
-    public static readonly RuleBook Rules = Environment.GetEnvironmentVariable("HEXCOM_RELIEF") is { Length: > 0 } after
-        ? RuleBook.Default with { Mission = RuleBook.Default.Mission with { ReliefAfter = int.Parse(after) } } : RuleBook.Default;
+    /// <summary>
+    /// The rules the game is played by. HEXCOM_RELIEF tries another number of rounds for the relief to come in, and HEXCOM_QUIET only some of the quiet ways: "knife,gas", or "none".
+    /// </summary>
+    public static readonly RuleBook Rules = Quietly(Environment.GetEnvironmentVariable("HEXCOM_RELIEF") is { Length: > 0 } after
+        ? RuleBook.Default with { Mission = RuleBook.Default.Mission with { ReliefAfter = int.Parse(after) } } : RuleBook.Default);
+
+    private static RuleBook Quietly(RuleBook rules)
+        => Environment.GetEnvironmentVariable("HEXCOM_QUIET") is { Length: > 0 } only
+            ? rules with { Quiet = rules.Quiet with { Knife = only.Contains("knife"), Pistol = only.Contains("pistol"), Gas = only.Contains("gas"), Moment = only.Contains("moment") } } : rules;
 
     public static Rehearsal Raid(int seed, string way = "gate", bool rash = false, MindModel? model = null, Func<Battle, Action<string>>? watcher = null, Force force = Force.Specialists)
     {

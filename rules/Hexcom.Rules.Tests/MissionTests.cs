@@ -77,6 +77,10 @@ public class MissionTests
         Assert.False(battle.Everyone[2].InPlay);
         battle.Commit(new EndTurnOrder());
         Assert.True(battle.Commit(new UseOrder()).Allowed);
+
+        // The squad has him in view and might have stopped him: it goes when he is through with it.
+        Assert.False(battle.Mission.AlarmRaised);
+        battle.Commit(new EndTurnOrder());
         Assert.True(battle.Mission.AlarmRaised);
         while (battle.Round < 1 + battle.Rules.Mission.ReliefAfter)
         {
@@ -183,6 +187,8 @@ public class MissionTests
         var call = battle.Commit(News(Topic.CoreGone));
         Assert.True(call.Allowed, call.Refusal);
         Assert.Equal(before - 8, battle.Everyone[1].Ap);
+        battle.AnswerSuggested();
+        battle.Commit(new EndTurnOrder());
 
         var word = Assert.Single(battle.View(Side.Hostile).EventsFrom(0).OfType<WordPassed>(), w => w.Topic == Topic.CoreGone);
         Assert.Equal((-1, battle.Everyone[1].Hex), (word.About, word.Place));
@@ -191,7 +197,6 @@ public class MissionTests
         Assert.DoesNotContain(battle.View(Side.Player).EventsFrom(0), e => e is WordPassed);
 
         // He has not seen it, but he has been told.
-        battle.Commit(new EndTurnOrder());
         while (battle.Active!.Id != 2)
         {
             battle.AnswerSuggested();

@@ -142,6 +142,12 @@ public sealed partial class SideView
         }
     }
 
+    /// <summary>The gas this side knows of. Nobody goes through it on his way somewhere else.</summary>
+    public IReadOnlyList<GasCloud> Gas => _battle.GasKnownTo(Side);
+
+    /// <summary>What opponents in view are in the middle of and could be stopped at, and what those on this side are, the first to be through first.</summary>
+    public IReadOnlyList<Pressing> Pressing => _battle.PressingFor(Side);
+
     // ---- the ground ----
 
     /// <summary>Where one of ours can get to with a budget (default: his points left), and what it would leave him.</summary>
@@ -171,7 +177,7 @@ public sealed partial class SideView
             var leans = facing is not { } way || Bearing.Of(hex, contact.Place) is not { } to || Rules.Noticing.Attention(Bearing.Apart(way, to)) >= 1;
             var theirs = Field.LookAt(contact.Place, contact.Stance, hex, stance, Battle.WouldLean(contact), leans);
             var ours = Field.LookAt(hex, stance, contact.Place, contact.Stance, leans, _battle.Leans(contact, hex));
-            var weapon = contact.Identified ? _battle.Everyone[contact.Subject].Weapon : UsualWeapon;
+            var weapon = contact.Identified ? _battle.Everyone[contact.Subject].Main : UsualWeapon;
             var metres = Field.Stand(contact.Place).DistanceTo(spot);
             var toRounds = theirs.For(weapon.Family);
             var watching = !contact.MayHaveTurned && contact.Heading is { } h && (Bearing.Of(contact.Place, hex) is not { } b || Bearing.Apart(h, b) <= Rules.Noticing.FrontArc / 2 + 0.01);
@@ -189,9 +195,10 @@ public sealed partial class SideView
     /// such opponent. It does not ask whether he may, nor whether he will have
     /// made the man out by then (the shots in a move's plan do): a chance of 0 is no line or out of range.
     /// </summary>
-    public ShotPlan? ShotFrom(Soldier soldier, Hex hex, Stance stance, int target, FireMode mode)
+    /// <param name="sidearm">With the second weapon, or not with it; null for the one in his hands. A mode belongs to one of them.</param>
+    public ShotPlan? ShotFrom(Soldier soldier, Hex hex, Stance stance, int target, FireMode mode, bool? sidearm = null)
         => ContactsOf(soldier.Id).FirstOrDefault(c => c.Subject == target) is { } c
-            ? _battle.Shot(Field, soldier, hex, stance, _battle.Everyone[target], c.Place, c.Stance, mode, targetLeans: _battle.Leans(c, hex))
+            ? _battle.Shot(Field, soldier, hex, stance, _battle.Everyone[target], c.Place, c.Stance, mode, targetLeans: _battle.Leans(c, hex), with: Battle.Chosen(soldier, sidearm), suspectsNothing: _battle.SeemsToHaveNoIdeaOf(c, soldier))
             : null;
 
     /// <summary>

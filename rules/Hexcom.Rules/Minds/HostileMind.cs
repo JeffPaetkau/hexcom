@@ -178,7 +178,7 @@ public sealed partial class HostileMind : IMind
                     break;
                 case Hurt h when _heads.ContainsKey(h.Soldier):
                     var hit = view.Own.First(s => s.Id == h.Soldier).Hex;
-                    _net.ShotOver(hit, view.Round, 34, Witnesses(view, hit));
+                    _net.ShotOver(hit, view.Round, 34, Witnesses(view, hit, looking: h.Quietly));
                     break;
                 case ShotGlimpsed g:
                     var struck = new Point(g.End.X, g.End.Z).Hex();
@@ -187,14 +187,14 @@ public sealed partial class HostileMind : IMind
                 case WentDown d:
                     if (_heads.TryGetValue(d.Soldier, out var fallen))
                     {
-                        _net.Stir();
                         var place = view.Own.First(o => o.Id == d.Soldier).Hex;
-                        var saw = Witnesses(view, place, 13);
+                        var saw = Witnesses(view, place, d.Quietly ? 0 : 13, looking: d.Quietly);
+                        if (!d.Quietly || saw.Count > 0) _net.Stir();
                         _net.Fell(d.Soldier, place, view.Round, saw);
                         foreach (var id in saw.Where(id => _lay.Metres(view.Own.First(s => s.Id == id).Hex, place) < Model.NextDoor)) _heads[id].CloseBy = (place, view.Round);
                         // The ones who see their officer drop are as shaken as by the first shot.
                         if (fallen.Duty == Role.Officer)
-                            foreach (var m in view.Own.Where(s => s.InPlay && _lay.Metres(s.Hex, view.Own.First(o => o.Id == d.Soldier).Hex) < 25)) _heads[m.Id].HadHisFright = false;
+                            foreach (var m in view.Own.Where(s => s.InPlay && (!d.Quietly || saw.Contains(s.Id)) && _lay.Metres(s.Hex, view.Own.First(o => o.Id == d.Soldier).Hex) < 25)) _heads[m.Id].HadHisFright = false;
                     }
                     else
                     {
@@ -236,8 +236,9 @@ public sealed partial class HostileMind : IMind
     /// Those still on their feet who were where they could see something happen there, or near enough to hear a man go down. What nobody saw or
     /// heard they find out from the body.
     /// </summary>
-    private HashSet<int> Witnesses(SideView view, Hex hex, double earshot = 0)
-        => view.Own.Where(s => s.InPlay && (s.Hex == hex || _lay.Metres(s.Hex, hex) is var m && (m < earshot
+    /// <param name="looking">It made no noise, so that only those who had their eyes that way know of it.</param>
+    private HashSet<int> Witnesses(SideView view, Hex hex, double earshot = 0, bool looking = false)
+        => view.Own.Where(s => s.InPlay && (!looking || Bearing.Of(s.Hex, hex) is not { } way || Bearing.Apart(way, s.Facing) <= 100) && (s.Hex == hex || _lay.Metres(s.Hex, hex) is var m && (m < earshot
             || (m < 40 && _lay.Field.CanStand(hex) && _lay.Exposure(s.Hex, Stance.Standing, hex, Stance.Standing) > 0.2)))).Select(s => s.Id).ToHashSet();
 
     private void NewTurn(SideView view, Soldier me, Head head)
@@ -271,6 +272,10 @@ public sealed partial class HostileMind : IMind
         var threats = contacts.Select(Threat.From).ToList();
         var errand = _net.For(view, me);
 
+        if (SquadBot.OutOfGas(view, me) is { } air) return new Act(air, Activity.FallingBack, "choking, getting out of the gas");
+        if (me.Coughs) return End(Activity.TakingCover, "cannot get his breath");
+        if (view.Pressing.Any(p => p.Soldier == me.Id && p.Kind == PressingKind.AtTheAlarm)) return End(Activity.CallingIn, "holding the alarm down");
+        if (Stab(view, me, contacts) is { } stab) return stab;
         if (head.Dismounts && Dismount(view, me, head, threats) is { } down) return down;
         if (!contacts.Any(c => c.InView && c.Rung >= Rung.Alerted) || me.Ap >= 65)
             if (News(view, me, head) is { } news) return news;
@@ -283,6 +288,14 @@ public sealed partial class HostileMind : IMind
             Mood.Searching => LookFor(view, me, head, contacts, threats),
             _ => Routine(view, me, head),
         };
+    }
+
+    /// <summary>One of them is right beside him and does not know it, or has his back to him: no shot is as good as that.</summary>
+    private static Act? Stab(SideView view, Soldier me, List<Contact> contacts)
+    {
+        foreach (var c in contacts.Where(c => c.InView && c.Place.DistanceTo(me.Hex) == 1))
+            if (view.Plan(new KnifeOrder(c.Subject)) is { Allowed: true, Knife.Chance: > 0.7 } stab) return new Act(stab.Order, Activity.Fighting, "right behind him, with the knife");
+        return null;
     }
 
     /// <summary>Settles what mood he is in, from what he holds on anybody.</summary>

@@ -95,7 +95,8 @@ public sealed class Audit
         {
             That(_battle.Field.CanStand(s.Hex), what, $"{s} stands where nobody can");
             That(s.Ap is >= 0 and <= 100 && s.Bank is >= 0 and <= 100, what, $"{s} has {s.Ap} and {s.Bank} banked");
-            That(s.Loaded >= 0 && (s.Weapon.HeatLimit == 0 || s.Heat <= s.Weapon.HeatLimit) && s.Grenades >= 0 && s.Smokes >= 0, what, $"{s}: {s.Loaded} loaded, heat {s.Heat}");
+            That(s.Loaded >= 0 && (s.Weapon.HeatLimit == 0 || s.Heat <= s.Weapon.HeatLimit) && s.Grenades >= 0 && s.Smokes >= 0 && s.Gases >= 0 && s.SidearmMagazines >= 0, what, $"{s}: {s.Loaded} loaded, heat {s.Heat}");
+            That(!s.Coughs || s.Bank == 0 && s.Held is null, what, $"{s} coughs with {s.Bank} banked, holding {s.Held}");
             That(here.Count(o => o.Hex == s.Hex) == 1 || _battle.Phase == Phase.Reaction, what, $"{s} shares his hex");
         }
     }
@@ -162,6 +163,11 @@ public sealed class Audit
             if (e is SmokeThinned or SmokeGone)
                 That(_battle.View(side).EventsFrom(0).OfType<SmokeGrew>().Any(s => s.Cloud.Id == (e is SmokeThinned th ? th.Cloud : ((SmokeGone)e).Cloud)), what, $"{side} is told of smoke it never knew: {e}");
 
+            // Gas: let off by one of his own, breathed, or in sight.
+            if (e is GasGrew seen && !fresh.Any(f => f is GrenadeThrown { Kind: GrenadeKind.Gas } t && _battle.Everyone[t.Soldier].Side == side))
+                That(CloudNoticed(side, seen.Cloud) || _battle.View(side).EventsFrom(0).OfType<GasGrew>().Any(g => g.Cloud.Id == seen.Cloud.Id && g != seen), what, $"{side} could not have known {e}");
+            if (e is GasGone past) That(_battle.View(side).EventsFrom(0).OfType<GasGrew>().Any(g => g.Cloud.Id == past.Cloud), what, $"{side} is told of gas it never knew: {e}");
+
             // Doors and panes: his own doing, or in sight or hearing.
             var opening = e switch { DoorMoved d => d.DoorId, GlassBroken g => g.WallId, _ => null };
             if (opening is not null && !Did(side, opening, fresh))
@@ -192,6 +198,12 @@ public sealed class Audit
             WentDown x => new int?[] { x.Soldier },
             Suppressed x => new int?[] { x.Soldier },
             WeaponReadied x => new int?[] { x.Soldier },
+            WeaponDrawn x => new int?[] { x.Soldier },
+            Knifed x => new int?[] { x.By },
+            Coughing x => new int?[] { x.Soldier },
+            Recovered x => new int?[] { x.Soldier },
+            Stared x => new int?[] { x.Soldier },
+            CallCutShort x => new int?[] { x.Caller },
             GrenadeThrown x => new int?[] { x.Soldier },
             Reacted x => new int?[] { x.Soldier },
             DoorMoved x => new[] { x.By },
@@ -236,8 +248,8 @@ public sealed class Audit
             var near = _been[c.Subject].Min(h => Away(h, c.Place));
             var came = c.How switch
             {
-                // Two who bump into each other round a corner need not have had a line before they touched.
-                LearnedBy.Sight => near < 0.1 && (Glimpsed(s, c.Subject) || _been[s.Id].Any(h => Away(h, c.Place) < 2.2)),
+                // Something that only moved is a hex or two out. Two who bump into each other round a corner need not have had a line before they touched.
+                LearnedBy.Sight => near <= c.Blur + 0.1 && (Glimpsed(s, c.Subject) || _been[s.Id].Any(h => Away(h, c.Place) < 2.2)),
                 LearnedBy.Sound => near <= c.Blur + 1.5,
                 LearnedBy.Flash => fresh.Any(e => e is ShotFired f && f.Shooter == c.Subject) && near <= c.Blur + 1.5,
                 LearnedBy.BeingShot => fresh.Any(e => e is ShotFired f && f.Shooter == c.Subject && f.Aimed == s.Id) && near <= c.Blur + 1.5,

@@ -88,6 +88,7 @@ public sealed partial class Battle
             var gain = Rules.Noticing.Worth(ticks, exposure, Metres(observer.Hex, subject.Hex), attention,
                 Rules.Noticing.Of(subject.Stance, moving), observer.Alertness, observer.Stats.Perception);
             if (observer.Held is { } arc && arc.Covers(Bearing.Of(observer.Hex, subject.Hex) ?? arc.Bearing)) gain *= Rules.Noticing.HeldArc;
+            if (observer.Coughs) gain *= Rules.Quiet.CoughingEyes;
             if (LooksOutOfLight(observer.Hex, subject.Hex, Metres(observer.Hex, subject.Hex))) gain *= Rules.Noticing.LitRoom;
             if (gain > 0.01)
             {
@@ -176,7 +177,7 @@ public sealed partial class Battle
     /// <summary>At the start of every turn: who is half asleep, and of whom nobody has any idea.</summary>
     private void MarkTheUnaware()
     {
-        foreach (var s in _everyone) s.Dozing = s.Alertness == Alertness.Relaxed;
+        foreach (var s in _everyone) (s.Dozing, s.Unready) = (s.Alertness == Alertness.Relaxed, s.Alertness < Alertness.Alert);
         foreach (var track in _tracks)
             if (track is not null) track.New = track.Certainty < Rules.Noticing.Suspicious;
     }
@@ -225,6 +226,7 @@ public sealed partial class Battle
         LookIntoRooms(observer);
         MissTheCore(observer);
         SeeSmoke(observer);
+        SeeGas(observer);
         foreach (var (body, by) in _downedBy)
         {
             var friend = _everyone[body];
@@ -233,7 +235,7 @@ public sealed partial class Battle
                 if (!_fallKnown.Contains((observer.Side, body)) && SeesBody(observer, friend))
                 {
                     _fallKnown.Add((observer.Side, body));
-                    Note(new WentDown(body, null, FoundSo: true), observer.Side.Flag());
+                    Note(new WentDown(body, null, FoundSo: true) { OutCold = friend.OutCold }, observer.Side.Flag());
                 }
 
                 continue;
@@ -268,7 +270,7 @@ public sealed partial class Battle
         if (how != LearnedBy.Sight) (track.Heading, track.StanceKnown) = (null, false);
 
         // What wakes him is more than his own eyes and ears if he is shot at, or told, or finds a friend dead: then he believes it at once.
-        if (how is LearnedBy.BeingShot or LearnedBy.Flash or LearnedBy.Told or LearnedBy.Body) observer.Dozing = false;
+        if (how is LearnedBy.BeingShot or LearnedBy.Flash or LearnedBy.Told or LearnedBy.Body) observer.Dozing = observer.Unready = false;
         if (track.Certainty >= n.Alerted) Stir(observer, Alertness.Combat);
         else if (track.Certainty >= n.Searching) Stir(observer, Alertness.Alert);
         else if (track.Certainty >= n.Suspicious) Stir(observer, Alertness.Wary);
@@ -342,7 +344,9 @@ public sealed partial class Battle
     {
         var heard = new List<(Soldier Who, double Far)>();
         var friendly = new List<(Soldier Who, double Far)>();
-        if (shot) LearnNews(source, Topic.Shooting);
+        // A clap is not news of a fight.
+        var fight = shot && kind != NoiseKind.Muffled;
+        if (fight) LearnNews(source, Topic.Shooting);
 
         // A grenade bursts where it was thrown to, and that says nothing about where the thrower is.
         var elsewhere = kind == NoiseKind.Blast;
@@ -353,7 +357,7 @@ public sealed partial class Battle
             var reach = shot ? radius : radius * ears * listener.Stats.Perception / 10.0;
             var far = Earshot(listener, place);
             if (far >= reach) continue;
-            if (shot) LearnNews(listener, Topic.Shooting);
+            if (fight) LearnNews(listener, Topic.Shooting);
             var bang = Rules.Noise.OfShot(far);
 
             if (listener.Side == source.Side)
@@ -501,7 +505,7 @@ public sealed partial class Battle
     /// <summary>Anybody watching him sees that he calls, and no more than that.</summary>
     private void Seen(Soldier caller, Channel channel)
     {
-        if (channel is Channel.Radio or Channel.Shout && InViewOf(caller.Side.Other(), caller)) Note(new SeenCalling(caller.Id, channel), caller.Side.Other().Flag());
+        if (!_announced && channel is Channel.Radio or Channel.Shout && InViewOf(caller.Side.Other(), caller)) Note(new SeenCalling(caller.Id, channel), caller.Side.Other().Flag());
     }
 
     private void Overheard(Soldier caller, Channel channel)
@@ -531,13 +535,14 @@ public sealed partial class Battle
     /// </summary>
     private void Report(Soldier soldier)
     {
-        if (soldier.Held is not null) return;
+        if (soldier.Held is not null || soldier.Coughs) return;
         var news = NewsFor(soldier, soldier.Ap);
         if (news.Count == 0) return;
 
         var cost = RadioCost(soldier);
         soldier.Ap -= cost;
-        Tell(soldier, Channel.Radio, news);
+        if (TakesTime(soldier)) BeginCall(soldier, Channel.Radio, Clock, news, () => Tell(soldier, Channel.Radio, news));
+        else Tell(soldier, Channel.Radio, news);
         Clock += cost;
     }
 
