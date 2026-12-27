@@ -22,7 +22,9 @@ public enum Deed { Throw, Reload, Cool, Use, Call }
 /// <summary>Something in the way that is climbed and not walked.</summary>
 /// <param name="Height">Of its top above his feet; null for a ladder.</param>
 /// <param name="Middle">How far along the way the middle of it is, 0 to 1.</param>
-public sealed record Crossing(Vector3 From, Vector3 To, float? Height, float Middle = 0.5f);
+/// <param name="Thick">How much of the way it takes up, metres.</param>
+/// <param name="Clear">The height that is open above its top: a window has a lintel.</param>
+public sealed record Crossing(Vector3 From, Vector3 To, float? Height, float Middle = 0.5f, float Thick = 0.3f, float Clear = 9f);
 
 /// <summary>What the playback asks of a soldier's body. One implementation wraps the soldiers' own figures; the other is a peg for the time before them.</summary>
 public interface IFigure
@@ -53,6 +55,9 @@ public interface IFigure
     void Fall(Vector3 from, bool atOnce);
 
     void Do(Deed deed, float seconds);
+
+    /// <summary>What he was last told to throw has left his hand.</summary>
+    bool Threw { get; }
 
     void Show(Showing how, float seconds);
 
@@ -101,6 +106,8 @@ public sealed partial class PegFigure : Node3D, IFigure
     public void Aim(Vector3? at, Vector3? eye = null) => LeanedOut = eye is not null;
 
     public bool LeanedOut { get; private set; }
+
+    public bool Threw => true;
 
     public Vector3 Fire(Vector3 at) => ToGlobal(new Vector3(0.18f, _crouched ? 0.95f : 1.35f, -0.85f));
 

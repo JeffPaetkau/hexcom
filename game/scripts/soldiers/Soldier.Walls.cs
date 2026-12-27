@@ -1,0 +1,268 @@
+using System;
+using Godot;
+
+namespace Hexcom.Game.Soldiers;
+
+// Close to something solid. The places he is sent to are nearer to walls than a man with a rifle is wide, so he is drawn a little to the side of
+// them: walking he bends round what is nearer than a shoulder, standing or kneeling he settles off it and carries himself so that nothing of him is
+// in it. The place he belongs to stays the one he was given; what is added to it is only ever in the picture.
+public partial class Soldier
+{
+    /// <summary>How he keeps himself out of the way of what he stands beside.</summary>
+    /// <param name="Aside">What he stands off his place, in the world.</param>
+    /// <param name="Mirror">The right leg in front instead of the left, and kneeling the left knee down.</param>
+    /// <param name="Upright">The weapon held upright against him, where he would else have it in the wall.</param>
+    /// <param name="Twist">Degrees his body is turned to his left of where he looks: a side to the wall.</param>
+    /// <param name="Back">How far the boots are drawn in under him.</param>
+    /// <param name="Rise">How much higher he kneels to take aim over what the barrel would else be in.</param>
+    private readonly record struct Rest(Vector3 Aside, bool Mirror, bool Upright, float Twist, float Back, float Rise);
+
+    private const float WalkRoom = 0.50f, BootRoom = 0.13f;
+
+    private Rest _rest;
+    private (Vector3 At, float Yaw, SoldierStance Stance, SoldierMood Mood, bool Aims) _restedFor = (Vector3.Inf, 0, 0, 0, false);
+    private Vector3 _aside, _asideWanted, _asideIn;
+    private float _stood, _probed, _guard, _guardAgain, _curbed;
+    private bool _guarded, _fresh;
+
+    /// <summary>
+    /// How deep a place is in anything he cannot be drawn in, fences and panes included, which <see cref="Solid"/> leaves out because he can lean and
+    /// shoot past those.
+    /// </summary>
+    public Func<Vector3, float>? Barrier { get; set; }
+
+    /// <summary>Where to, from a place on the ground, for this much room all round; never further than he may stand off it.</summary>
+    public Func<Vector3, float, Vector3>? Away { get; set; }
+
+    /// <summary>What he is drawn off the place he belongs to, leaning not counted.</summary>
+    internal Vector3 Aside => _asideIn;
+
+    /// <summary>Moves towards where he should stand off his place: with the ground covered when he walks, in a third of a second when he stands.</summary>
+    private void StandOff(Vector3 ground, float covered, float dt)
+    {
+        if (Away == null) return;
+        if (_motion is VaultMotion over) { _aside += (over.Off(Away) - _aside).LimitLength(2.5f * dt); return; }
+        if (_motion is ClimbMotion) _asideWanted = Vector3.Zero;
+        else if (_gait.Active || covered > 0) _asideWanted = Away(ground, WalkRoom);
+        else if (_lean == null) _asideWanted = _rest.Aside;
+        float k = covered > 0 ? 1 - Mathf.Exp(-covered / 0.14f) : 1 - Mathf.Exp(-dt / 0.13f);
+        Vector3 step = (_asideWanted - _aside) * k;
+        float most = Mathf.Max(covered * 0.7f, 0.9f * dt);
+        _aside += step.LimitLength(most);
+    }
+
+    /// <summary>Puts what he stands off into where he is drawn. Leaning out it goes as he gets there: the lean is reckoned from his place.</summary>
+    private void PutAside()
+    {
+        float left = _lean == null ? 1 : 1 - Ease(Mathf.Clamp((_out - 0.42f) / 0.58f, 0, 1));
+        Vector3 now = _aside * left;
+        GlobalPosition += now - _asideIn;
+        _asideIn = now;
+    }
+
+    /// <summary>Decides, when he has come to a stand or something about him has changed, how he is to stand there.</summary>
+    private void MindTheWall(float dt)
+    {
+        if (Barrier == null || _fallen != null || _motion?.Share != null) return;
+        if (_gait.Active)
+        {
+            _stood = 0; _fresh = false; _rest = default; _restedFor.At = Vector3.Inf;
+            return;
+        }
+
+        if (((_stood += dt) < 0.04f || Leaning) && !_fresh) return;
+        Vector3 at = Ground0;
+        bool aims = _target != null;
+        if (at.DistanceTo(_restedFor.At) < 0.03f && Mathf.Abs(Mathf.AngleDifference(WantsYaw, _restedFor.Yaw)) < 0.12f
+            && _restedFor.Stance == Stance && _restedFor.Mood == Mood && _restedFor.Aims == aims) return;
+        if ((_probed -= dt) > 0 && !_fresh) return;
+        _probed = 0.12f;
+        _restedFor = (at, WantsYaw, Stance, Mood, aims);
+        _rest = PlanRest(at, aims);
+        if (!_fresh) return;
+
+        // Just put there: he stands like that already.
+        _fresh = false;
+        _aside = _asideWanted = _rest.Aside;
+        PutAside();
+        _slow = _pose = Wanted();
+        _feet.Put(0, Spared(FootSpot(_pose.FootL)), Yaw + Mathf.DegToRad(_pose.FootL.Y));
+        _feet.Put(1, Spared(FootSpot(_pose.FootR)), Yaw + Mathf.DegToRad(_pose.FootR.Y));
+    }
+
+    /// <summary>The easiest way of standing at a place that keeps him clear: one thing after another is tried on him, and what helps is kept.</summary>
+    private Rest PlanRest(Vector3 at, bool aims)
+    {
+        Rest best = new() { Aside = Away?.Invoke(at, 0.46f) ?? Vector3.Zero };
+        float least = Tried(best, at, aims);
+        if (least < 0.004f) return best;
+        for (int round = 0; round < 2; round++)
+        {
+            float before = least;
+            for (int i = 0; i < 4; i++) Try(best with { Aside = Away?.Invoke(at, 0.32f + 0.11f * i) ?? Vector3.Zero });
+            if (!aims) Try(best with { Upright = !best.Upright });
+            Try(best with { Mirror = !best.Mirror });
+            Try(best with { Back = best.Back > 0 ? 0 : 0.14f });
+            if (aims)
+                for (int i = 1; i <= 4; i++) Try(best with { Rise = i * 0.07f });
+            else
+                for (int i = -2; i <= 2; i++) { Try(best with { Twist = i * 32 }); Try(best with { Twist = i * 32, Mirror = !best.Mirror }); }
+            if (least < 0.02f || before - least < 0.005f) break;
+        }
+
+        return best;
+
+        void Try(Rest rest)
+        {
+            float bad = Tried(rest, at, aims);
+            if (bad >= least - 1e-4f) return;
+            (best, least) = (rest, bad);
+        }
+    }
+
+    /// <summary>How badly he would stand there like that: what of him is in something or closer to it than it is thick, and what it costs in ease.</summary>
+    private float Tried(Rest rest, Vector3 at, bool aims)
+    {
+        Pose p = Still(rest);
+        var frame = new Transform3D(new Basis(Vector3.Up, WantsYaw).Scaled(Scale), at + rest.Aside);
+        _trial.Solve(p, On(p.FootL, p.HeelL), On(p.FootR, p.HeelR), _weapon, Vector3.Forward, Vector3.Zero);
+        float sum = (rest.Mirror ? 0.004f : 0) + (rest.Upright ? 0.012f : 0) + Mathf.Abs(rest.Twist) * 0.0004f + rest.Back * 0.03f + rest.Rise * 0.05f;
+        for (int i = 0; i < Rig.Count; i++)
+        {
+            float deep = Barrier!(frame * _trial.Joints[i]) + (i <= Rig.Head ? 0.12f : i is Rig.FingersL or Rig.FingersR ? 0.03f : 0.06f);
+            if (deep > 0) sum += deep * (i <= Rig.Head ? 2 : 1);
+        }
+
+        // Taking aim he may have the barrel through a fence or a broken pane.
+        Func<Vector3, float> stops = aims ? Solid ?? Barrier! : Barrier!;
+        for (int i = 0; i <= 6; i++)
+        {
+            float deep = stops(frame * (_trial.Gun * (_weapon.Butt with { Y = _weapon.Muzzle.Y }).Lerp(_weapon.Muzzle, i / 6f))) + 0.06f;
+            if (deep > 0) sum += deep;
+        }
+
+        return sum;
+
+        FootState On(Vector3 foot, float heel) => new()
+        {
+            Ball = frame.AffineInverse() * Spared(frame * new Vector3(foot.X, 0, foot.Z)), Yaw = foot.Y, Pitch = heel,
+        };
+    }
+
+    /// <summary>A place for a boot, moved off what it would be standing in.</summary>
+    private Vector3 Spared(Vector3 boot) => Away == null ? boot : boot + Away(boot, BootRoom);
+
+    /// <summary>His posture at rest or taking aim, as he keeps it where he is.</summary>
+    private Pose Still(Rest rest)
+    {
+        bool down = Stance == SoldierStance.Crouched;
+        Pose p = _target != null ? Postures.Aiming(down, _aimUp, _weapon) : down ? Postures.Crouched(Mood, _weapon) : Postures.Standing(Mood, _weapon);
+        if (rest.Back > 0) { p.FootL.Z += rest.Back; p.FootR.Z -= down ? 0 : rest.Back * 0.3f; }
+        p.Pelvis.Y += rest.Rise;
+        if (rest.Mirror) SwapLegs(ref p);
+        if (rest.Upright && _target == null) HoldUpright(ref p);
+        if (rest.Twist == 0) return p;
+
+        // Everything turns with him but where he looks.
+        float turn = Mathf.DegToRad(rest.Twist);
+        p.Hip.Y += rest.Twist; p.Chest.Y += rest.Twist;
+        p.Pelvis = p.Pelvis.Rotated(Vector3.Up, turn);
+        p.KneeL = p.KneeL.Rotated(Vector3.Up, turn); p.KneeR = p.KneeR.Rotated(Vector3.Up, turn);
+        p.FootL = Turned(p.FootL); p.FootR = Turned(p.FootR);
+        return p;
+
+        Vector3 Turned(Vector3 foot)
+        {
+            Vector3 at = new Vector3(foot.X, 0, foot.Z).Rotated(Vector3.Up, turn);
+            return new Vector3(at.X, foot.Y + rest.Twist, at.Z);
+        }
+    }
+
+    /// <summary>
+    /// Whatever he is at, a weapon that is about to come into something is lifted upright until it is past it. Looked for a moment ahead, so that it is
+    /// up in time.
+    /// </summary>
+    private void GuardWeapon(ref Pose p, float dt)
+    {
+        if (Barrier == null || _fallen != null || _motion?.Share != null || Leaning || p.Slung > 0.05f
+            || p.Aiming > 0.05f && _target != null && Mathf.Abs(Mathf.AngleDifference(Yaw, WantsYaw)) < 0.15f)
+        {
+            _guard = Mathf.MoveToward(_guard, 0, dt / 0.15f);
+            if (_guard <= 0 || _fallen != null) return;
+        }
+        else
+        {
+            // Standing quietly nothing about it changes from one frame to the next.
+            bool quiet = !_gait.Active && _motion == null && _stood > 0.7f && Mathf.Abs(_turnSpeed) < 0.01f;
+            if (!quiet || (_guardAgain -= dt) <= 0)
+            {
+                _guardAgain = 0.15f;
+                _guarded = InTheWay(p);
+            }
+
+            _guard = Mathf.MoveToward(_guard, _guarded ? 1 : 0, dt / (_guarded ? 0.16f : 0.35f));
+        }
+
+        if (_guard <= 0) return;
+        Pose q = p;
+        q.Aiming = 0;
+        HoldUpright(ref q);
+        p = Pose.Lerp(p, q, Ease(_guard));
+    }
+
+    /// <summary>What he does with his whole body, a throw above all, he does smaller where there is no room for it.</summary>
+    private void Curb(ref Pose p, float dt)
+    {
+        bool cramped = false;
+        if (Barrier is { } barrier && _motion is Clip && _fallen == null && barrier(GlobalPosition + Vector3.Up * 0.9f) > -0.59f)
+        {
+            _trial.Solve(p, Boot(0), Boot(1), _weapon, Vector3.Forward, Vector3.Zero);
+            foreach (int i in stackalloc[] { Rig.Head, Rig.Chest, Rig.HandL, Rig.HandR, Rig.FingersL, Rig.FingersR, Rig.ThighL, Rig.ThighR, Rig.ShinL, Rig.ShinR })
+                cramped |= barrier(GlobalTransform * _trial.Joints[i]) > (i == Rig.Head ? -0.14f : -0.05f);
+        }
+
+        _curbed = Mathf.MoveToward(_curbed, cramped ? 1 : 0, dt / (cramped ? 0.12f : 0.5f));
+        if (_curbed <= 0) return;
+        Pose own = _pose;
+        (own.RightOn, own.LeftOn, own.RightHand, own.LeftHand, own.RightTurn, own.LeftTurn) = (p.RightOn, p.LeftOn, p.RightHand, p.LeftHand, p.RightTurn, p.LeftTurn);
+        // Hands in front of him or behind him come in to his shoulders.
+        own.RightHand.Z *= 0.4f; own.LeftHand.Z *= 0.6f; own.RightHand.X *= 0.7f;
+        p = Pose.Lerp(p, own, 0.85f * Ease(_curbed));
+    }
+
+    internal static void HoldUpright(ref Pose p)
+    {
+        p.Hold(new(0.09f, -0.21f, -0.21f), 12, 79, 0);
+        p.RightElbow = new(0.22f, -1, 0.15f); p.LeftElbow = new(-0.18f, -1, 0.10f);
+    }
+
+    /// <summary>Whether the weapon, or a hand on it, is in something or will be in a moment, carried like this.</summary>
+    private bool InTheWay(in Pose p)
+    {
+        Func<Vector3, float> barrier = Barrier!;
+        Vector3 chest = GlobalPosition + Vector3.Up * 1.1f, fore = -GlobalBasis.Z * 0.5f;
+        if (barrier(chest) <= -0.59f && barrier(chest + fore) <= -0.59f && barrier(chest - fore) <= -0.59f) return false;
+        _trial.Solve(p, Boot(0), Boot(1), _weapon, Vector3.Forward, Vector3.Zero);
+        Transform3D now = GlobalTransform, soon = new(new Basis(Vector3.Up, WantsYaw).Scaled(Scale), GlobalPosition + (_gait.Active ? _drivenDir * 0.18f : Vector3.Zero));
+        for (int i = 0; i <= 8; i++)
+        {
+            if (i > 6 && (i == 7 ? p.LeftOn : p.RightOn) < 0.5f) continue;
+            Vector3 part = i <= 6 ? _trial.Gun * (_weapon.Butt with { Y = _weapon.Muzzle.Y }).Lerp(_weapon.Muzzle, i / 6f) : _trial.Joints[i == 7 ? Rig.FingersL : Rig.FingersR];
+            if (barrier(now * part) > -0.04f || barrier(soon * part) > -0.04f) return true;
+        }
+
+        return false;
+    }
+
+    private static void SwapLegs(ref Pose p)
+    {
+        (p.FootL, p.FootR) = (new(-p.FootR.X, -p.FootR.Y, p.FootR.Z), new(-p.FootL.X, -p.FootL.Y, p.FootL.Z));
+        (p.HeelL, p.HeelR) = (p.HeelR, p.HeelL);
+        (p.KneeL, p.KneeR) = (p.KneeR with { X = -p.KneeR.X }, p.KneeL with { X = -p.KneeL.X });
+    }
+
+    private void ForgetWalls()
+    {
+        _rest = default; _restedFor.At = Vector3.Inf; _aside = _asideWanted = _asideIn = Vector3.Zero; _guard = 0; _fresh = true;
+    }
+}

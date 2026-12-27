@@ -313,6 +313,7 @@ public sealed class HudFeed
         if (plan.Blast is not { } blast) return new BlastView { Cost = plan.Cost, Refusal = plan.Refusal ?? "He cannot throw there" };
         return new BlastView
         {
+            Leaning = plan.Throw is { Leans: true },
             Cost = plan.Cost, Refusal = plan.Refusal, Warning = plan.Warning, FallsShort = (float)blast.Landings.Where(l => l.FallsShort).Sum(l => l.Chance),
             Caught = blast.Victims.Select(v => new BlastCatch(_stage.NameOf(v.Soldier),
                 _stage.IsOurs(v.Soldier), v.Least, v.Most, (float)v.Chance, (float)v.DownChance, !_stage.IsOurs(v.Soldier) && _stage.Best(v.Soldier) is null or { InView: false }) { SeenAgo = Ago(v.Soldier) }).ToList(),
@@ -331,6 +332,7 @@ public sealed class HudFeed
         if (plan.Smoke is not { } smoke) return new SmokeView { Cost = plan.Cost, Refusal = plan.Refusal ?? "He cannot throw there" };
         return new SmokeView
         {
+            Leaning = plan.Throw is { Leans: true },
             Cost = plan.Cost, Refusal = plan.Refusal, ThinsRound = smoke.ThinsRound, GoneRound = smoke.GoneRound, FallsShort = (float)smoke.Landings.Where(l => l.FallsShort).Sum(l => l.Chance),
             Cuts = smoke.Cuts.Select(c => new SmokeCut(_stage.NameOf(c.Own), _stage.NameOf(c.Enemy),
                 (float)c.Before, (float)c.After, c.Hidden, _stage.Best(c.Enemy) is null or { InView: false }) { SeenAgo = Ago(c.Enemy) }).ToList(),
@@ -860,6 +862,9 @@ public sealed class HudFeed
             return;
         }
         var plan = _survey.Plan(_intent.ThrowAt(at));
+        // Refused, it is the usual throw from where he stands that is drawn: the one the reason is about.
+        var hand = plan.Throw?.From.ToVector() ?? At(me.Hex) + Vector3.Up * (float)Body.EyeHeight(Stance.Standing);
+        var peak = (float)(plan.Throw?.Peak ?? Fx.Lob.Usual);
         _marks.ShowLandings(plan is { Allowed: true, Blast.Landings: { } landings } ? landings.Select(l => (At(l.At), (float)l.Chance, l.FallsShort)).ToList() : null);
         if (_intent.Selected == "smoke")
         {
@@ -869,12 +874,12 @@ public sealed class HudFeed
                 _marks.ShowSmoke("aim", cloud.Centre.ToVector(), (float)cloud.Radius, (x, z) => cloud.Over(new Rules.Sites.Point(x, z)));
             }
             else _marks.HideSmoke("aim");
-            _marks.ShowThrow(Eye(me), plan.Smoke is { } s ? s.Cloud.Centre.ToVector() : at, 0f, plan.Allowed);
+            _marks.ShowThrow(hand, plan.Smoke is { } s ? s.Cloud.Centre.ToVector() : at, 0f, plan.Allowed, peak);
             _marks.ShowCursor(At(Hex.At(at.X, at.Z)), plan.Allowed ? CursorKind.Neutral : CursorKind.Refused);
             return;
         }
         _marks.HideSmoke("aim");
-        _marks.ShowThrow(Eye(me), plan.Blast is { } b ? At(b.At) : at, (float)(plan.Blast?.Radius ?? 4), plan.Allowed);
+        _marks.ShowThrow(hand, plan.Blast is { } b ? At(b.At) : at, (float)(plan.Blast?.Radius ?? 4), plan.Allowed, peak);
         _marks.ShowCursor(At(Hex.At(at.X, at.Z)), plan.Allowed ? CursorKind.Attack : CursorKind.Refused);
     }
 

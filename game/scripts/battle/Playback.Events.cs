@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Godot;
 using Hexcom.Game.Fx;
 using Hexcom.Game.Interface;
@@ -310,15 +311,22 @@ public sealed partial class Playback
         if (!ours) Reveal(to);
         var crossing = s.Kind switch { StepKind.Vault => Over(from, to), StepKind.Ladder => new Crossing(from, to, null), _ => null };
         var pace = metres / Math.Max(1, s.Ticks) * (float)TicksPerSecond;
+        if (crossing is not null) _crossings++;
         Along(s.At, s.Ticks, share =>
         {
             actor.Feet = from.Lerp(to, share);
             if (crossing is not null) actor.Figure.Cross(crossing, share);
             actor.Pace = pace * Rate;
             actor.MovedOn = Engine.GetProcessFrames();
-            if (ours && _stage.Active == s.Soldier) _marks.ShowActive(actor.Feet);
+            // His ring is on the ground, and he is not.
+            if (ours && _stage.Active == s.Soldier)
+            {
+                if (crossing is not null && share is > 0.12f and < 0.92f) _marks.HideActive();
+                else _marks.ShowActive(actor.Feet);
+            }
         }, () =>
         {
+            if (crossing is not null) _crossings--;
             if (ours) return;
             // Still held if his next step is on its way; otherwise the contacts decide whether he stays in the picture.
             if (s.ToView && _waiting.Count > 0 && _waiting[0] is Stepped next && next.Soldier == s.Soldier) return;
@@ -333,28 +341,39 @@ public sealed partial class Playback
         Ear?.PlayAt(cue, to, ours ? -8f : -5f);
     }
 
-    /// <summary>What he vaults between two places: the tallest thing in the way, how high it stands above his feet and where the middle of it is.</summary>
-    private Crossing Over(Vector3 from, Vector3 to)
+    /// <summary>What he vaults between two places: the tallest thing in the way, how high it stands above his feet, where it is and what is open above it.</summary>
+    internal Crossing Over(Vector3 from, Vector3 to)
     {
         const int Parts = 24;
-        float top = 0f, first = 1f, last = 0f;
-        for (var i = 0; i <= Parts; i++)
+        // His way may only graze the end of it, and his shoulder still has to go over.
+        foreach (var wide in new[] { 0f, 0.15f, 0.3f })
         {
-            var share = i / (float)Parts;
-            var at = from.Lerp(to, share);
-            var p = new Rules.Sites.Point(at.X, at.Z);
-            var here = 0f;
-            foreach (var w in _site.Site.Walls)
-                if (w.Foot < 0.5 && Plan.DistanceTo(w.A, w.B, p) <= w.Thickness / 2) here = Mathf.Max(here, _site.GroundAt(at.X, at.Z) + (float)w.Top - at.Y);
-            foreach (var o in _site.Site.Props)
-                if (Plan.ToLocal(o.Centre, o.TurnDegrees, p) is var (along, across) && Math.Abs(along) <= o.Width / 2 && Math.Abs(across) <= o.Depth / 2)
-                    here = Mathf.Max(here, _site.GroundAt((float)o.Centre.X, (float)o.Centre.Z) + (float)o.Height - at.Y);
-            if (here <= 0f) continue;
-            top = Mathf.Max(top, here);
-            (first, last) = (Mathf.Min(first, share), Mathf.Max(last, share));
+            float top = 0f, first = 1f, last = 0f, under = float.MaxValue;
+            for (var i = 0; i <= Parts; i++)
+            {
+                var share = i / (float)Parts;
+                var at = from.Lerp(to, share);
+                var p = new Rules.Sites.Point(at.X, at.Z);
+                var here = 0f;
+                foreach (var w in _site.Site.Walls)
+                {
+                    // A pane there would have to be broken before anybody could get through.
+                    if (w.Matter == Matter.Glass || Plan.DistanceTo(w.A, w.B, p) > w.Thickness / 2 + wide) continue;
+                    if (w.Foot < 0.5 && w.Top < 1.5) here = Mathf.Max(here, _site.GroundAt(at.X, at.Z) + (float)w.Top - at.Y);
+                    else if (w.Foot >= 0.5) under = Mathf.Min(under, _site.GroundAt(at.X, at.Z) + (float)w.Foot - at.Y);
+                }
+                foreach (var o in _site.Site.Props)
+                    if (o.Height < 1.5 && Plan.ToLocal(o.Centre, o.TurnDegrees, p) is var (along, across) && Math.Abs(along) <= o.Width / 2 + wide && Math.Abs(across) <= o.Depth / 2 + wide)
+                        here = Mathf.Max(here, _site.GroundAt((float)o.Centre.X, (float)o.Centre.Z) + (float)o.Height - at.Y);
+                if (here <= 0f) continue;
+                top = Mathf.Max(top, here);
+                (first, last) = (Mathf.Min(first, share), Mathf.Max(last, share));
+            }
+            if (top > 0f && last - first > 0.05f)
+                return new Crossing(from, to, Mathf.Clamp(top, 0.4f, 1.5f), (first + last) / 2f, (last - first) * from.DistanceTo(to), Mathf.Min(under - top, 9f));
         }
         // Onto or off a kerb there is nothing between the two: he only climbs it.
-        return top <= 0f ? new Crossing(from, to, 0.5f) : new Crossing(from, to, Mathf.Clamp(top, 0.4f, 1.5f), (first + last) / 2f);
+        return new Crossing(from, to, 0.5f);
     }
 
     private Surface Under(Vector3 at)
@@ -607,16 +626,38 @@ public sealed partial class Playback
         var from = g.From.ToVector();
         var to = g.To.ToVector();
         Reveal(to);
+        var peak = (float)g.Peak;
+        Task Fly() => smoke ? _effects.SmokeGrenade(from, to, peak) : _effects.Grenade(from, to, 4f, peak);
         if (Drawn(g.Soldier) is not { } thrower)
         {
-            HoldFor(smoke ? _effects.SmokeGrenade(from, to) : _effects.Grenade(from, to, 4f), 6);
+            HoldFor(Fly(), 6);
             return;
         }
         thrower.Wanted = Bearings.From(thrower.Feet, to, thrower.Bearing);
-        thrower.Figure.Do(Deed.Throw, 0.8f);
-        Ear?.PlayAt(Cue.GrenadeThrow, from);
-        Hold(0.5, () => HoldFor(smoke ? _effects.SmokeGrenade(from, to) : _effects.Grenade(from, to, 4f), 6, () => Hold(smoke ? 0 : 0.3)));
+        if (!g.Leaning)
+        {
+            Toss();
+            return;
+        }
+
+        // Out first, as for a shot, and back in once it has burst.
+        thrower.Figure.Aim(LookOut(to), from);
+        (thrower.Aiming, thrower.Aims) = (true, thrower.Aims + 1);
+        HoldUntil(() => thrower.Figure.LeanedOut, 2.6, Toss);
+
+        void Toss()
+        {
+            thrower.Figure.Do(Deed.Throw, 0.8f);
+            HoldUntil(() => thrower.Figure.Threw, 2, () => HoldFor(Fly(), 6, () =>
+            {
+                Hold(smoke ? 0 : 0.3);
+                if (g.Leaning) LowerLater(0.4, thrower);
+            }));
+        }
     }
+
+    /// <summary>What he looks at who leans out to throw something somewhere.</summary>
+    public static Vector3 LookOut(Vector3 to) => to + Vector3.Up * 1.2f;
 
     private void Shatter(string wallId)
     {

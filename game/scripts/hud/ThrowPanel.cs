@@ -49,6 +49,8 @@ public abstract partial class ThrowPanel : HudPart
         y += 22;
     }
 
+    protected void PaintLeaning(ref float y) => PaintLine(ref y, "eye", "Leaning out", Good, false);
+
     protected void PaintAway(ref float y, GivesAway away)
         => PaintLine(ref y, away.Kind switch { GiveawayKind.Noise => "noise", GiveawayKind.Light => "light", _ => "quiet" }, away.Text, away.Bad ? Amber : Good, away.Bad);
 

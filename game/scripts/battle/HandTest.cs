@@ -72,6 +72,12 @@ public sealed partial class HandTest : Node
                 Check($"the squad starts where it was told, {way}", starts.Count > 0 && _stage.Own.All(o => _cast.Of(o.Id) is { } a && starts.Min(p => p.DistanceTo(new Vector2(a.Feet.X, a.Feet.Z))) < 2f));
             }
             await Ours();
+            if (OS.GetCmdlineUserArgs().Contains("round"))
+            {
+                // That is the whole test: what he has left after it is not enough for the rest.
+                await RoundTheCorner();
+                goto Done;
+            }
 
             var me = _referee.View.Active!;
             var log = _referee.View.LogLength;
@@ -195,7 +201,16 @@ public sealed partial class HandTest : Node
             await Frames(400);
 
             // Point, then walk.
-            var goal = _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost is > 15 and < 40 && Clear(r.Hex)).OrderBy(r => r.Hex.Q).First().Hex;
+            Hex[] Goals() => _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost is > 15 and < 40 && Clear(r.Hex)).OrderBy(r => r.Hex.Q).Select(r => r.Hex).ToArray();
+            for (var i = 0; i < 4 && Goals().Length == 0; i++)
+            {
+                GD.Print($"hand: {_stage.NameOf(me.Id)} has nowhere to walk to with {me.Ap} left");
+                await Press(Key.Backspace);
+                await Ours();
+                me = _referee.View.Active!;
+                await Frames(120);
+            }
+            var goal = Goals()[0];
             await Move(OnScreen(goal));
             Check($"pointing at {goal} finds it", _intent.Hover == goal, $"found {_intent.Hover}");
             await Picture();
@@ -224,8 +239,11 @@ public sealed partial class HandTest : Node
 
             // A short right click turns him.
             var before = me.Facing;
-            await Right(_at + new Vector2(180f, 60f));
+            var by = _at;
+            await Right(by + new Vector2(180f, 60f));
             await Ours();
+            // That may have been the way he faced already, or a panel, if he stands low on the screen: then the other way.
+            if (Math.Abs(me.Facing - before) <= 5) { await Right(by + new Vector2(-180f, -200f)); await Ours(); }
             Check("a right click turns him", Math.Abs(me.Facing - before) > 5, $"{before:0} to {me.Facing:0} with {me.Ap} points");
             before = me.Facing;
             log = _referee.View.LogLength;
@@ -272,6 +290,7 @@ public sealed partial class HandTest : Node
                 await Frames(90); // the camera is still on its way to him, and a place on the screen would not stay one
                 Check("T takes the smoke in hand", _intent is { Mode: Mode.Grenade, Selected: "smoke" }, $"{_intent.Mode} {_intent.Selected}");
                 var place = _referee.View.Reach(thrower, Gait.Crouched).All.Where(r => Clear(r.Hex) && _referee.View.Plan(new ThrowOrder(r.Hex, GrenadeKind.Smoke)).Allowed).MaxBy(r => r.Cost).Hex;
+
                 await Move(OnScreen(place));
                 await Frames(10);
                 Check("and what it would do there is said", _hud.State.Smoke is { Refusal: null }, $"aimed at {place}, cursor on {(_intent.Cursor is { } c ? Hex.At(c.X, c.Z) : null)}, panel {(_hud.State.Smoke is { } v ? v.Refusal ?? "fine" : "none")}, screen {OnScreen(place)}");
@@ -323,6 +342,7 @@ public sealed partial class HandTest : Node
             _failed++;
             GD.Print($"hand: FAILED with {e}");
         }
+        Done:
         foreach (var line in _said) GD.Print(line);
         foreach (var (key, where) in _pressed.OrderBy(p => p.Key)) GD.Print($"hand: key {(int)(key - Key.Key0)} did its own thing in {where.Count} situations: {string.Join("; ", where)}");
         GD.Print($"hand: {_step} steps, {_failed} failed");
@@ -380,6 +400,38 @@ public sealed partial class HandTest : Node
         if (!held) _failed++;
         // Kept to the end: printing one line costs a tenth of a second, which a measurement would take for the game's.
         _said.Add($"hand: {(held ? "ok    " : "FAILED")} {what} {(held ? "" : detail)}");
+    }
+
+    /// <summary>For the scenario "round": a grenade past a corner, at somebody he can only reach leaning out.</summary>
+    private async Task RoundTheCorner()
+    {
+        if (_referee.View.Active is not { Grenades: > 0 } thrower || Scenarios.Round(_referee.Battle) is not { } hidden) return;
+        var feet = _cast.Of(thrower.Id)!.Feet;
+        var body = _cast.Of(thrower.Id)!.Figure;
+        var there = _referee.View.Field.Stand(hidden.Place).ToVector();
+        if (!OS.GetCmdlineUserArgs().Contains("--focus")) _camera.Set(new Vector2(Mathf.Lerp(feet.X, there.X, 0.4f), Mathf.Lerp(feet.Z, there.Z, 0.4f)), Bearings.From(feet, there) + 70f, 42f, 8f + feet.DistanceTo(there) * 0.8f);
+        await Press(Key.G);
+        await Frames(90);
+        var at = OnScreen(hidden.Place);
+        await Move(at);
+        await Frames(120);
+        var order = _intent.Cursor is { } c ? _intent.ThrowAt(c) : null;
+        var arc = order is null ? null : _referee.View.Plan(order).Throw;
+        Check("he leans out while the grenade is in his hand, and it is said", arc is { Leans: true } && body.LeanedOut && _hud.State.Blast is { Leaning: true, Refusal: null }, $"{hidden.Place} {order} {arc} {body.LeanedOut} {at}");
+        GD.Print($"hand: {_stage.NameOf(thrower.Id)} at {feet} throws from {arc?.From}, {arc?.Peak} m high, at {there}");
+        await Picture();
+        await Click(at);
+        for (var i = 1; i <= 12; i++)
+        {
+            await Frames(4);
+            _pictures.Save(this, Path.Combine(_folder, $"round-{i:00}.png"), "");
+        }
+        await Frames(20);
+        await Ours();
+        Check("it left his hand where that was shown", arc is not null && _referee.Battle.Log.OfType<GrenadeThrown>().LastOrDefault(g => g.Soldier == thrower.Id) is { } g && (g.From, g.Peak, g.Leaning) == (arc.From, arc.Peak, true));
+        await Frames(100);
+        Check("and he is back in after it", !body.LeanedOut && body.Node.GlobalPosition.DistanceTo(_cast.Of(thrower.Id)!.Feet) < 0.4f);
+        await Picture();
     }
 
     private async Task Picture()

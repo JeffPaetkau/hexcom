@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Hexcom.Rules.Grounds;
 
 namespace Hexcom.Rules.Battles;
@@ -392,7 +393,11 @@ public sealed record GrenadeRules
     /// <summary>How far off it may land, per metre thrown.</summary>
     public double Scatter { get; init; } = 0.06;
 
-    public double Peak { get; init; } = 3;
+    /// <summary>
+    /// How far the ways to throw rise above the straight line from hand to ground, in the order they are tried: the usual one, flatter ones for
+    /// under a roof, and higher ones for over something close by.
+    /// </summary>
+    public IReadOnlyList<double> Peaks { get; init; } = new[] { 3.0, 2, 1, 0.4, 5, 7 };
 
     /// <summary>
     /// What a forecast makes of somebody nobody has in view: the likelihood that he is still about there, and its share left after each round. A

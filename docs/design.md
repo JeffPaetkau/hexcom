@@ -59,7 +59,10 @@ showing; somebody standing farther back gets no such help, and guards do it too 
   0.2, seen and as a target, unless more of him shows anyway. The line to the head must itself be open.
 - Only somebody Alert or in Combat leans, and only within the 120° he faces. Relaxed and wary guards do not, so they can still be crept up on, and
   somebody hiding at a corner who faces away from it is not given away. Somebody who takes aim turns to it, and so may always lean for it.
-- He leans at every step of a move as well as at its end. Grenades are thrown from where he stands.
+- He leans at every step of a move as well as at its end.
+- Grenades and smoke are thrown round corners too [Jeff], ours and theirs. How it is done [trial]: from where he stands if any arc goes, the usual one
+  (3 m) first, flatter under a roof, higher (to 7 m) over something close by; only if none does, leaning out. The throw turns him, so his facing does
+  not matter. Nothing goes through a roof, a deck, a wall or glass, and nothing bounces.
 
 **There is no fog of war on the ground** [Jeff: "abandon all of that"]. The ground is always clear [trial]:
 - an enemy the active soldier sees is drawn solid;

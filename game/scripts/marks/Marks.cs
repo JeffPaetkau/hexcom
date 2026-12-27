@@ -319,12 +319,12 @@ public partial class Marks : Node3D
     public void HideSightLines() => _sights?.Fade();
 
     /// <summary>Show a throw from the hand to the ground, and what it would hurt there. No blast, no ring: smoke hurts nobody.</summary>
-    public void ShowThrow(Vector3 from, Vector3 to, float blast, bool allowed = true)
+    public void ShowThrow(Vector3 from, Vector3 to, float blast, bool allowed = true, float peak = Lob.Usual)
     {
         var tint = allowed ? Spent : new Color(0.62f, 0.62f, 0.66f);
         var ribbon = new Ribbon();
         var points = new List<Vector3>();
-        for (var i = 0; i <= 40; i++) points.Add(Lob.At(from, to, i / 40f));
+        for (var i = 0; i <= 40; i++) points.Add(Lob.At(from, to, i / 40f, peak));
         ribbon.Line(points, tint, allowed ? 1f : 2f, 0.5f);
 
         _throw ??= Add(new Projector("mark_line", 7, new ArrayMesh()));
