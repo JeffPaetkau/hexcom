@@ -10,10 +10,10 @@ the worktrees.
 
 | recording | by | used for |
 |---|---|---|
-| The Free Firearm Sound Library ("Prepared SFX Library") | as given on its OpenGameArt page | all shots, cracks, far shots, the open ground's answer, hands on steel, reloads, doors, the grenade (shotguns slowed down) |
-| Walking on snow-covered gravel, 42 steps | Corsica_S on freesound (28661, 28662), cut by Iwan Gabovitch | steps on dirt, crouched steps, grit, everything that falls or flies off |
-| 25 steps with steel-tipped soles on concrete | as given on its OpenGameArt page | steps on concrete (dulled to rubber) and on metal |
-| 8 steps: gravel, leaves, mud, stone, wood | as given on its OpenGameArt page | weight, knocks, cloth and webbing (leaves, slowed) |
+| [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) ("Prepared SFX Library") | Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney | all shots, cracks, far shots, the open ground's answer, hands on steel, reloads, doors, the grenade (shotguns slowed down) |
+| [Walking on snow-covered gravel, 42 steps](https://opengameart.org/content/42-snow-and-gravel-footsteps) | Corsica_S on freesound (28661, 28662), cut by Iwan Gabovitch | steps on dirt, crouched steps, grit, everything that falls or flies off |
+| [25 steps with steel-tipped soles on concrete](https://opengameart.org/content/metal-footsteps-on-concrete) | Thimras | steps on concrete (dulled to rubber) and on metal |
+| [8 steps: gravel, leaves, mud, stone, wood](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) | TinyWorlds | weight, knocks, cloth and webbing (leaves, slowed) |
 
 The rifle is an AK-47 and an SKS, coloured alike so that nine takes are one gun; the long rifle a Mosin-Nagant, a Tikka and an Arisaka; the submachine gun a PPSh and a Carl Gustav.
 
