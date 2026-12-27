@@ -87,6 +87,10 @@ public partial class Soldier : Node3D
     /// <summary>The height of the ground at a place, if it is not flat between the points of a route.</summary>
     public Func<Vector3, float>? Ground { get; set; }
 
+    /// <summary>How high the ground lies round him, for the dark beneath him to lie along it.</summary>
+    public Func<Vector3, float>? Lie { get; set; }
+    private Transform3D? _lay;
+
     /// <summary>A moment inside an action, with its place in the world.</summary>
     public event Action<SoldierCue, Vector3>? Cue;
 
@@ -633,6 +637,12 @@ public partial class Soldier : Node3D
     private void Draw()
     {
         using var part = Stalls.Of("soldier.draw");
+        if (_body is { } body && Lie is { } lie && (_lay is not { } was || was.Origin.DistanceSquaredTo(GlobalPosition) > 0.002f || was.Basis.Z.Dot(GlobalBasis.Z) < 0.995f))
+        {
+            _lay = GlobalTransform;
+            Vector3 at = GlobalPosition, x = GlobalBasis.X.Normalized() * 0.6f, z = GlobalBasis.Z.Normalized() * 0.6f;
+            body.Slope = new Vector2(lie(at + x) - lie(at - x), lie(at + z) - lie(at - z)).Clamp(-0.9f, 0.9f) / 1.2f;
+        }
         _body?.Write(_solver, GunNow, (FloorHeight - GlobalPosition.Y) / Scale.Y);
     }
 

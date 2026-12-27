@@ -363,6 +363,8 @@ public partial class Marks : Node3D
 
         _sights ??= Add(new Projector("mark_line", 7, new ArrayMesh()));
         _sights.Rate = 20f;
+        _sights.Set("half_width", 0.006f);
+        _sights.Set("least", 0.6f);
         _sights.Mesh = ribbon.Build();
         _sights.GlobalTransform = Transform3D.Identity;
         _sights.Show();
@@ -496,7 +498,7 @@ public partial class Marks : Node3D
     /// <summary>Where each figure is on its way to.</summary>
     private readonly Dictionary<string, Vector3> _bound = new();
 
-    private static readonly Color Gone = new(0.88f, 0.64f, 0.56f), Veiled = new(0.60f, 0.47f, 0.44f);
+    private static readonly Color Gone = new(0.88f, 0.64f, 0.56f), Veiled = new(0.66f, 0.55f, 0.52f);
 
     /// <summary>Pictures of a soldier standing and crouching for whoever is not in sight, and how much they show: metres across and up, and from the lower edge to his boots.</summary>
     public Texture2D? Man { get; set; }

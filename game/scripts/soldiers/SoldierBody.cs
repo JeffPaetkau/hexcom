@@ -72,6 +72,9 @@ internal sealed class SoldierBody
 
     public SoldierHighlight Mode { get; private set; }
 
+    /// <summary>How much the ground rises under him to his right and to his back, metres a metre.</summary>
+    public Vector2 Slope { get; set; }
+
     /// <param name="ground">Height of the floor under him in his own space: not 0 when he is on a ladder or over a wall.</param>
     public void Write(PoseSolver solver, Transform3D gun, float ground)
     {
@@ -79,11 +82,12 @@ internal sealed class SoldierBody
         else solver.Write(_skeleton);
         _gun.Transform = gun;
         _under.Position = new Vector3(0, ground + 0.012f, 0);
+        _under.SetInstanceShaderParameter("slope", Slope);
         Vector3 hips = solver.Joints[Rig.Pelvis], chest = solver.Joints[Rig.Chest] + solver.Turns[Rig.Chest] * new Vector3(0, 0.15f, 0);
-        Blot("left", solver.Joints[Rig.FootL] + solver.Turns[Rig.FootL] * new Vector3(0, 0, -0.06f), 0.24f, Rig.AnkleHeight, 0.16f, 0.92f);
-        Blot("right", solver.Joints[Rig.FootR] + solver.Turns[Rig.FootR] * new Vector3(0, 0, -0.06f), 0.24f, Rig.AnkleHeight, 0.16f, 0.92f);
-        Blot("hips", hips, 0.62f, 0.15f, 1.35f, 0.95f);
-        Blot("chest", chest, 0.58f, 0.15f, 1.55f, 0.85f);
+        Blot("left", solver.Joints[Rig.FootL] + solver.Turns[Rig.FootL] * new Vector3(0, 0, -0.06f), 0.32f, Rig.AnkleHeight, 0.16f, 0.95f);
+        Blot("right", solver.Joints[Rig.FootR] + solver.Turns[Rig.FootR] * new Vector3(0, 0, -0.06f), 0.32f, Rig.AnkleHeight, 0.16f, 0.95f);
+        Blot("hips", hips, 0.95f, 0.15f, 1.6f, 0.92f);
+        Blot("chest", chest, 0.85f, 0.15f, 1.7f, 0.85f);
 
         // Darkest when the part touches the ground, gone when it is `reach` above it.
         void Blot(string name, Vector3 at, float size, float rest, float reach, float most)
@@ -192,7 +196,7 @@ internal sealed class SoldierBody
     private static ShaderMaterial Shader(string name)
     {
         if (Materials.TryGetValue(name, out Material? made)) return (ShaderMaterial)made;
-        var m = new ShaderMaterial { Shader = GD.Load<Shader>(Folder + name + ".gdshader") };
+        var m = new ShaderMaterial { Shader = GD.Load<Shader>(Folder + name + ".gdshader"), RenderPriority = name == "contact" ? -2 : 0 };
         Materials[name] = m;
         return m;
     }

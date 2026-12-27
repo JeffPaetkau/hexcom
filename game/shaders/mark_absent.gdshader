@@ -45,7 +45,7 @@ void fragment() {
 		float blur = max(2.6, log2(px * float(textureSize(picture, 0).y) / shows.y) + 0.6);
 		vec4 seen = textureLod(picture, uv, blur);
 		body = smoothstep(0.08, 0.92, seen.a);
-		light = 0.55 + 1.5 * dot(textureLod(picture, uv, max(blur - 1.6, 0.0)).rgb, vec3(0.3, 0.6, 0.1));
+		light = 0.30 + 2.6 * dot(textureLod(picture, uv, max(blur - 2.2, 0.0)).rgb, vec3(0.3, 0.6, 0.1));
 		// Fuller at the edge than in the middle, as a breath on glass.
 		float deep = textureLod(picture, uv, blur + 1.8).a;
 		body *= mix(1.0, 0.72, smoothstep(0.5, 1.0, deep));

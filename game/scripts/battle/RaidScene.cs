@@ -252,7 +252,7 @@ public partial class RaidScene : Node3D
             HoldsPointer = !_asked.Unattended,
         };
         AddChild(_camera);
-        _shoulder = new Shoulder(_camera, _site);
+        _shoulder = new Shoulder(_camera, _site, () => _cast?.All ?? Enumerable.Empty<Actor>());
         _camera.Holder = _shoulder;
         _eye = new CameraWork(_camera) { Behind = _shoulder };
         _tips = new Tips(_hud, _settings) { Silent = _asked.Scenario is not null };
