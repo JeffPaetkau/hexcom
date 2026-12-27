@@ -624,7 +624,7 @@ public sealed partial class HandTest : Node
     private void Shots()
     {
         var most = _referee.Battle.Rules.Reactions.ShotsBetweenTurns;
-        foreach (var own in _stage.Own.Where(o => o.InPlay))
+        foreach (var own in _stage.Own.Where(o => o.InPlay && _hud.State.Squad.Any(s => s.Id == $"{o.Id}")))
         {
             var had = _referee.Battle.Log.Reverse().TakeWhile(e => e is not TurnBegan t || t.Soldier != own.Id).Count(e => e is Reacted { Action: ReactionAction.Fire } r && r.Soldier == own.Id);
             var used = most > 0 && had >= most && _stage.Active != own.Id;

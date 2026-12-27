@@ -107,7 +107,7 @@ public sealed class HudFeed
             Target = open ? Aiming() : null,
             Hover = !open ? null : _intent.Mode == Mode.Move ? HoverOf(move) : _intent.ThrowsFrom is null ? null : HoverOf(MovePlanned()) is { } there ? there with { Throw = ThrownFrom(), Shot = null } : null,
             Enemies = _stage.Contacts.Where(c => _cast.Of(c.Subject) is { Showing: not Showing.Hidden }).Select(TagOf).ToList(),
-            Squad = _stage.Own.Where(o => !o.Left).Select(o => TagOf(o, sights)).ToList(),
+            Squad = _stage.Own.Where(o => !o.Left && o.Id != _cast.Eyes).Select(o => TagOf(o, sights)).ToList(),
             Markers = Markers(),
             Reaction = _intent.Offer is { } offer ? Asking(offer) : null,
             Mission = Mission(),

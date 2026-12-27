@@ -77,7 +77,7 @@ public sealed class Settings
     {
         new("speed", "Battle speed", OptionKind.Choice, Nearest(Speed), new[] { "Real time", "1.5x", "2x", "3x", "4x" }, "How brisk pauses, turns and waits are. Nobody walks faster than people do. Hold Space while things happen to hurry them."),
         new("follow", "Camera follows the action", OptionKind.Toggle, Follow ? 1f : 0f, null, "Glide to what happens off the screen. Your own hand on the camera always comes first."),
-        new("behind", "Camera behind the soldier", OptionKind.Toggle, Behind ? 1f : 0f, null, "You see about what he sees. Also on M: a tap changes it, held it shows the other view."),
+        new("behind", "See with the soldier", OptionKind.Toggle, Behind ? 1f : 0f, null, "The camera stays close behind his head: you see what he sees. Also on M: a tap changes it, held it shows the other view."),
         new("edge", "Pan at the screen's edge", OptionKind.Toggle, EdgePan ? 1f : 0f),
         new("reach", "Movement range drawn as", OptionKind.Choice, ReachStyle, new[] { "Edges", "Contours", "Pool of light" }),
         new("tips", "Tips for a new player", OptionKind.Toggle, Tips ? 1f : 0f, null, "Each is shown once. Turn this off and on again to see them again."),

@@ -160,6 +160,7 @@ public sealed partial class Cast : Node3D
             if (_eyes == value) return;
             _eyes = value;
             Look(true);
+            _stage.Touch();
         }
     }
 
