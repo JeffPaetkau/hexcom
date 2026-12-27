@@ -32,7 +32,9 @@ public sealed class HeadCamera : ILensHolder
     private Actor? _him, _unseen;
     private bool _placed;
     private Glide _x, _y, _z, _yaw, _pitch, _aside, _back, _above, _glance;
-    private Vector3 _was;
+    private Vector3 _was, _way;
+    private bool _within;
+    private float _hurry;
     private float _pace;
     private LensPose _pose;
 
@@ -119,6 +121,7 @@ public sealed class HeadCamera : ILensHolder
         if (him.Down && _placed) return _pose;
 
         var head = Head(him);
+        _hurry = delta;
         if (!_placed || (head - _was).Length() > 3f) Place(him, head);
         else if (delta > 0) Move(him, head, delta);
         _was = head;
@@ -140,13 +143,14 @@ public sealed class HeadCamera : ILensHolder
         _pitch = new(Tilt(him));
         (_glance, _above) = (new(0), new(Aims ? AboveAim : Above));
         (_aside, _back) = (new(Side(true)), new(Back));
-        (_placed, _pace) = (true, 0);
+        (_placed, _pace, _way, _within) = (true, 0, default, false);
     }
 
     private void Move(Actor him, Vector3 head, float delta)
     {
         // Everything is played faster than life, and so is this.
         var quick = delta * Mathf.Clamp(Speed / 2f, 1f, 2.5f);
+        _way = _way.Lerp(((head - _was) with { Y = 0 }) / delta, 1 - Mathf.Exp(-delta / 0.15f));
         _pace = Mathf.Lerp(_pace, ((head - _was) with { Y = 0 }).Length() / delta, 1 - Mathf.Exp(-delta / 0.15f));
         var walks = _pace > 0.5f;
         // The steps are in his head and not in the picture.
@@ -160,7 +164,7 @@ public sealed class HeadCamera : ILensHolder
         _above.To(Aims ? AboveAim : Above, 0.4f, quick);
         _pitch.To(Tilt(him), 0.5f, quick);
         _aside.To(Side(false), 0.25f, quick);
-        _back.To(Back, 0.35f, quick);
+        _back.To(Back, 0.5f, quick);
     }
 
     /// <summary>The bearing he looks along, radians.</summary>
@@ -188,14 +192,33 @@ public sealed class HeadCamera : ILensHolder
         return Mathf.DegToRad(Down) - Mathf.Clamp(Mathf.Atan(rise), -0.35f, 0.17f);
     }
 
-    /// <summary>Over his right shoulder, where the weapon is; over the left when there is no room on the right.</summary>
+    /// <summary>
+    /// Over his right shoulder, where the weapon is; nearer to the middle, or over the left, where there is more room behind him: also for where he will be
+    /// in a moment, so that it has given way before a door post is there and need not jump.
+    /// </summary>
     private float Side(bool afresh)
     {
-        var at = Anchor();
-        var most = Aims ? BesideAim : Beside;
-        float right = Room(at, Right(_yaw.Now), most), left = Room(at, -Right(_yaw.Now), most);
-        var keeps = !afresh && _aside.Now < 0 && right < most * 0.95f;
-        return right < 0.2f && left > right + 0.05f || keeps && left >= right ? -left : right;
+        var (most, yaw) = (Aims ? BesideAim : Beside, _yaw.Now + _glance.Now);
+        Vector3 here = Anchor(), right = Right(yaw), soon = here + _way * 0.3f;
+        var (best, worth) = (0f, float.MinValue);
+        for (var i = 2; i >= -2; i--)
+        {
+            var aside = most * i / 2f;
+            var room = Mathf.Min(Behind(here, right, yaw, aside), _way.Length() > 0.3f ? Behind(soon, right, yaw, aside) : Back);
+            // All that is wanted is room enough; then a side and not the middle, where he hides what is before him, the right one if both are free; and
+            // rather where it is already than to and fro.
+            var value = Mathf.Min(room, Back * 0.95f) * 10f + Mathf.Abs(aside) * 4f + aside - (afresh ? 0f : Mathf.Abs(aside - _aside.Now) * 1.5f);
+            if (value > worth) (best, worth) = (aside, value);
+        }
+        return best;
+    }
+
+    /// <summary>How far back it may go so far to his side; nothing if it cannot even get to his side.</summary>
+    private float Behind(Vector3 head, Vector3 right, float yaw, float aside)
+    {
+        if (Room(head, aside < 0 ? -right : right, Mathf.Abs(aside)) < Mathf.Abs(aside) - 0.02f) return 0f;
+        var beside = head + right * aside + Vector3.Up * Above;
+        return Mathf.Min(Room(beside + right * 0.16f, -Ahead(yaw), Back), Room(beside - right * 0.16f, -Ahead(yaw), Back));
     }
 
     private Vector3 Anchor() => new(_him!.Feet.X + _x.Now, _y.Now, _him.Feet.Z + _z.Now);
@@ -213,10 +236,17 @@ public sealed class HeadCamera : ILensHolder
         var aside = _aside.Now >= 0 ? Room(head, right, _aside.Now) : -Room(head, -right, -_aside.Now);
         var beside = head + right * aside + Vector3.Up * _above.Now;
         var back = Mathf.Min(_back.Now, Mathf.Min(Room(beside, -ahead, Back), Mathf.Min(Room(beside + right * 0.1f, -ahead, Back), Room(beside - right * 0.1f, -ahead, Back))));
-        // Then it comes out again no faster than it would anyway.
-        if (back < _back.Now) _back = new(back);
         var at = beside - ahead * back;
-        var inside = new Vector2(aside, back).Length() < 0.27f;
+        if (back < _back.Now)
+        {
+            // A post that comes between him and the lens has it hurry in, and not jump; only out of what is solid it goes at once. It comes out again slowly.
+            var hurried = Mathf.Max(back, _back.Now - _hurry * 6f);
+            var on = beside - ahead * hurried;
+            if (hurried > back && _solids.Inside(on).Depth <= 0 && on.Y > _site.GroundAt(on.X, on.Z) + 0.12f) (at, back) = (on, hurried);
+            _back = new(back);
+        }
+        // In and out of his own eyes not on every post he passes.
+        var inside = _within = new Vector2(aside, back).Length() < (_within ? 0.42f : 0.27f);
         if (inside) at = head + ahead * Room(head, ahead, 0.14f);
         Cover(him, inside);
         return new LensPose(at, Mathf.Wrap(yaw, -Mathf.Pi, Mathf.Pi), _pitch.Now, FieldOfView, NearPlane);
