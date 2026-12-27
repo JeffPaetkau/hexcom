@@ -163,5 +163,17 @@ public sealed class WholeBody
     public Vector3 Pelvis;
     public Quaternion Hip = Quaternion.Identity, Chest = Quaternion.Identity, Head = Quaternion.Identity;
     /// <summary>Left, right.</summary>
+    /// <summary>How much of a free hand's place is said here, left and right; the rest is the posture's.</summary>
+    public readonly float[] Arm = { 1, 1 };
+
+    /// <summary>All of him turned about where he stands.</summary>
+    public void Turn(float radians)
+    {
+        if (Mathf.Abs(radians) < 1e-4f) return;
+        var by = new Quaternion(Vector3.Up, radians);
+        Pelvis = by * Pelvis; Hip = by * Hip; Chest = by * Chest; Head = by * Head;
+        foreach (Vector3[] joints in new[] { Ankle, Toe, Knee, Hand, Elbow }) for (int i = 0; i < 2; i++) joints[i] = by * joints[i];
+    }
+
     public readonly Vector3[] Ankle = new Vector3[2], Toe = new Vector3[2], Knee = new Vector3[2], Hand = new Vector3[2], Elbow = new Vector3[2];
 }

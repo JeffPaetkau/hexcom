@@ -173,24 +173,28 @@ internal sealed class WaitMotion : Motion
     public override bool Step(Soldier s, float dt) => (Time += dt) >= _seconds;
 }
 
-/// <summary>
-/// Over something low: a hand on it, up, both boots on the top of it for a moment, and down the other side. Seen from high above, a man who only
-/// swings his legs across looks as if he walked through it. Through a window he does the same bent double.
-/// </summary>
+/// <summary>Over something, low and with a hand on it: a step up, a roll along the top or folded up through a window, whichever <see cref="Crossings"/> has for its height.</summary>
 internal sealed class VaultMotion : Motion
 {
-    private const float Run = 1.6f, Sole = 0.11f;
+    private const float Run = 1.6f;
     private readonly Vector3 _to;
     private readonly float _height, _middle, _thick, _clear;
     private Vector3 _from, _along;
     private Vector3? _offFrom, _offTo;
-    private float _far, _wall;
-    private bool _planted;
+    private float _far, _wall, _yaw, _facing, _leaves, _side, _mid;
+    private bool _planted, _landed;
+    private Crossings? _over;
 
     /// <summary>Where the way over begins, if he was not quite there yet.</summary>
     public Vector3? Start { get; init; }
 
-    private Vector3 _short;
+    /// <summary>Straight across the wall, the way he goes: he turns to it when his way is slanting.</summary>
+    public Vector3? Square { get; init; }
+
+    /// <summary>How far to his right he goes over it, where there is not enough of it on his left.</summary>
+    public float Slide { get; init; }
+
+    private Vector3 _short, _right;
 
     /// <param name="middle">How far along the way the middle of the wall is, 0 to 1.</param>
     /// <param name="thick">How much of the way it takes up, metres.</param>
@@ -204,58 +208,78 @@ internal sealed class VaultMotion : Motion
         _from = Start ?? s.Ground0;
         _short = (s.Ground0 - _from).LimitLength(1.5f);
         Vector3 d = _to - _from; d.Y = 0;
-        _far = d.Length(); _wall = _far * _middle; _along = d.Normalized();
-        s.Yaw = s.WantsYaw = Route.Heading(d.Normalized());
+        _along = Square ?? d.Normalized(); _right = _along.Cross(Vector3.Up);
+        _far = d.Dot(_along); _wall = _far * _middle; _side = d.Dot(_right); _mid = _side * _middle + Slide;
+        _yaw = s.Yaw; _facing = Route.Heading(_along); _leaves = s.WantsYaw = Route.Heading(d.Normalized());
     }
 
     public override bool Step(Soldier s, float dt)
     {
         Time += dt;
         float t = Mathf.Clamp(Time / Run, 0, 1);
-        s.Place(_from.Lerp(_to, _far < 0.01f ? t : Along(t) / _far) + _short * (1 - Mathf.SmoothStep(0, 0.2f, t)));
-        if (t > 0.965f && !_planted)
+        float along = Along(t);
+        Vector3 at = _from + _along * along + _right * Aside(t);
+        at.Y = Mathf.Lerp(_from.Y, _to.Y, _far < 0.01f ? t : along / _far);
+        s.Place(at + _short * (1 - Mathf.SmoothStep(0, 0.2f, t)));
+        s.Yaw = Mathf.LerpAngle(Mathf.LerpAngle(_yaw, _facing, Mathf.SmoothStep(0, 0.12f, t)), _leaves, Mathf.SmoothStep(0.86f, 1, t));
+        if (t > 0.72f && !_landed) { _landed = true; s.Say(SoldierCue.Step); }
+        if (t > 0.86f && !_planted)
         {
-            // Down: what is left is to straighten up.
+            // Down, and where he will stand: he takes the last small step there while he straightens up.
             _planted = true;
-            s.PlantFeet();
+            float yaw = s.Yaw;
+            s.Yaw = _leaves; s.PlantFeet(false); s.Yaw = yaw;
         }
 
         return t >= 1;
     }
 
-    /// <summary>What he stands off his way: back from the wall until he is up, and well clear of it when he comes down.</summary>
+    /// <summary>What he stands off his way: back from the wall until he is up, and well clear of it when he comes down. It changes while no boot bears.</summary>
     public Vector3 Off(Func<Vector3, float, Vector3> away)
     {
         _offFrom ??= away(_from, 0.55f);
         _offTo ??= away(_to, 0.55f);
         float t = Mathf.Clamp(Time / Run, 0, 1);
-        return _offFrom.Value * (1 - Mathf.SmoothStep(0.18f, 0.52f, t)) + _offTo.Value * Mathf.SmoothStep(0.58f, 0.82f, t);
+        return _offFrom.Value * (1 - Mathf.SmoothStep(0.22f, 0.36f, t)) + _offTo.Value * Mathf.SmoothStep(0.56f, 0.72f, t);
     }
 
+    /// <summary>How far to the side: to where he goes over while he is on his way up, and to where he will stand on the way down.</summary>
+    private float Aside(float t) => _mid * Mathf.SmoothStep(0.22f, 0.36f, t) + (_side - _mid) * Mathf.SmoothStep(0.56f, 0.72f, t);
+
     /// <summary>How far across his place is: up against it, over the top of it, and down.</summary>
-    private float Along(float t) => _wall * Mathf.SmoothStep(0.17f, 0.56f, t) + (_far - _wall) * Mathf.SmoothStep(0.53f, 0.84f, t);
+    private float Along(float t) => _wall * Mathf.SmoothStep(0.10f, 0.46f, t) + (_far - _wall) * Mathf.SmoothStep(0.44f, 0.84f, t);
 
     public override void Shape(Soldier s, ref Pose p)
     {
-        float t = Mathf.Clamp(Time / Run, 0, 1), x = Along(t) + s.Aside.Dot(_along), size = s.Scale.X;
-        float start = _offFrom?.Dot(_along) ?? 0, end = _far + (_offTo?.Dot(_along) ?? 0);
-        float full = Mathf.SmoothStep(0, 0.08f, t) * (1 - Mathf.SmoothStep(0.965f, 1f, t));
+        float t = Mathf.Clamp(Time / Run, 0, 1), size = s.Scale.X, z = (Along(t) + s.Aside.Dot(_along) - _wall) / size;
+        // The wall lies as it lies, whichever way he is turned just now.
+        float turned = Mathf.AngleDifference(s.Yaw, _facing);
+        if (_over == null)
+        {
+            float end = (_far - _wall + (_offTo?.Dot(_along) ?? 0)) / size;
+            (Vector3 l, Vector3 r) = s.Ankles();
+            (Vector3 toL, Vector3 toR) = s.WillStand();
+            l = l.Rotated(Vector3.Up, -turned); r = r.Rotated(Vector3.Up, -turned);
+            float last = Mathf.AngleDifference(_leaves, _facing);
+            toL = toL.Rotated(Vector3.Up, -last); toR = toR.Rotated(Vector3.Up, -last);
+            _over = new Crossings(_height / size, _thick / 2 / size, _clear / size, z, end, new Vector2[] { new(z - l.Z, l.X), new(z - r.Z, r.X) }, new Vector2[] { new(end - toL.Z, toL.X), new(end - toR.Z, toR.X) });
+        }
+
+        float full = Mathf.SmoothStep(0, 0.08f, t) * (1 - Mathf.SmoothStep(0.88f, 1f, t));
         // His weapon comes down while he still gives at the knees, not when he has done with it.
         float hands = Mathf.SmoothStep(0, 0.10f, t) * (1 - Mathf.SmoothStep(0.86f, 1f, t));
-        // In one go, as somebody was recorded doing it: one boot up, the other straight past it and down on the far side, and the first comes after him.
-        float up = Mathf.SmoothStep(0.11f, 0.46f, t) * (1 - Mathf.SmoothStep(0.66f, 0.87f, t));
-        float give = Bump(t, 0.80f, 0.885f, 0.99f), dip = Bump(t, 0.01f, 0.08f, 0.20f);
-        // How much of a window it is: there he goes through folded up, the weapon ahead of him.
-        float low = Mathf.Clamp((1.75f - _clear) / 0.4f, 0, 1), bent = low * Mathf.SmoothStep(0.08f, 0.26f, t) * (1 - Mathf.SmoothStep(0.78f, 0.90f, t));
+        // How much of a window it is: there he goes through folded up, the weapon level ahead of him.
+        float low = _over.Rolls ? 0 : Mathf.Clamp((1.75f - _clear) / 0.4f, 0, 1);
+        BodyShift own = Recordings.Over.At(Warp(t)).Mirrored().Times(_over.Rolls ? 0.35f : 0.6f * (1 - 0.5f * low));
+        WholeBody body = _over.Shape(t, z, own);
+        // His hand stays where he put it while he goes to the side.
+        float gone = (_mid - Aside(t) - s.Aside.Dot(_right)) / size;
+        body.Hand[0].X += gone; body.Elbow[0].X += gone;
+        body.Turn(turned);
         Pose q = p;
         q.Aiming = 0; q.Slung = 0;
-        q.Pelvis = new(0, Mathf.Lerp(0.88f, _height + Mathf.Lerp(0.66f, 0.36f, bent), up) - 0.06f * dip - 0.10f * give, Mathf.Lerp(0.04f, 0.16f, bent));
-        q.Hip = new(12 + 10 * up + 24 * bent + 8 * give, 0, 0);
-        q.Chest = new(20 + 12 * up + 8 * dip + 42 * bent + 14 * give, 4, 0);
-        q.Head = new(12 + 26 * bent, 0, 0);
-        BodyShift own = Recordings.Over.At(Warp(t)).Mirrored();
-        own.Place = own.Place with { Y = 0, Z = 0 }; own.Head *= 0.5f;
-        own.Times(1.25f * (1 - bent)).AddTo(ref q);
+        q.Pelvis = body.Pelvis;
+        q.Hip = q.Chest = _over.Chest(t) + new Vector3(0, Mathf.RadToDeg(turned), 0); q.Head = new(12, 0, 0);
         q.RightOn = 1;
         Soldier.HoldUpright(ref q);
         // Level already when he comes up to it: upright it would be in the lintel.
@@ -267,69 +291,34 @@ internal sealed class VaultMotion : Motion
             q = Pose.Lerp(q, flat, level);
         }
 
-        // The left palm goes to the top of the wall first and leaves it when he is up.
-        var wall = new Vector3(-0.26f, _height + 0.04f, x - Mathf.Min(_wall, _wall - _thick / 2 + 0.12f));
-        Basis chest = Rig.Turn(q.Chest);
-        Vector3 shoulders = q.Pelvis + chest * (Rig.Shoulders - Rig.Rest[0]);
-        // Too far off for a hand he does without.
-        // A fifth of a second there and as long back: the solver eases it once more.
-        float on = Mathf.Clamp((0.96f - -wall.Z) / 0.42f, 0, 1) * Mathf.Clamp((t - 0.02f) / 0.15f, 0, 1) * (1 - Mathf.Clamp((t - 0.45f) / 0.23f, 0, 1));
-        // From above, not through the edge of it: the higher the wall, the higher he has to reach first.
-        wall.Y += Mathf.Clamp(0.25f + 0.6f * (_height - 0.9f), 0.25f, 0.6f) * (1 - on);
-        q.Left(chest.Inverse() * (wall - shoulders), chest.Inverse() * new Vector3(-0.3f, 0.1f, -1), chest.Inverse() * Vector3.Down);
-        q.LeftOpen = on;
-        (q.LeftPlace, q.LeftPlaced) = (wall, 1);
-        q.LeftOn = 1 - Mathf.Clamp((on - 0.1f) / 0.9f, 0, 1);
-        q.LeftElbow = q.LeftElbow.Lerp(chest.Inverse() * new Vector3(-0.8f, 0.4f, 0.3f), on);
-        q.Loose = 1;
-        q.LooseR = Foot(x, start, end, Mathf.Clamp((t - 0.09f) / 0.30f, 0, 1), Mathf.Clamp((t - 0.655f) / 0.30f, 0, 1), 0.12f, 0.12f);
-        float past = Mathf.Clamp((t - 0.25f) / 0.61f, 0, 1);
-        q.LooseL = Over(x, start, end, past, -0.12f, -0.08f);
-        q.PointR = 12 * (Bump(t, 0.09f, 0.20f, 0.36f) + Bump(t, 0.66f, 0.80f, 0.94f)) - 30 * bent;
-        q.PointL = 26 * Bump(past, 0.0f, 0.18f, 0.55f) - 8 * Bump(past, 0.55f, 0.8f, 1f) - 30 * bent;
-        // A knee goes out to the side while it passes the edge, and points ahead when he stands on that leg.
-        q.KneeR = new Vector3(1, 0.35f, -0.35f).Lerp(new(0.2f, 0.5f, -1), Mathf.SmoothStep(0.28f, 0.40f, t) * (1 - 0.5f * Bump(t, 0.64f, 0.74f, 0.86f)));
-        q.KneeL = new Vector3(-0.15f, 0.4f, -1).Lerp(new(-1, 0.45f, -0.35f), Bump(past, 0.15f, 0.38f, 0.72f));
-        // A boot that is drawn up goes round his hip and not through it.
-        q.LooseR = Clear(q, q.LooseR, 1); q.LooseL = Clear(q, q.LooseL, -1);
+        // Rolling he has it beside him, along his trunk on the far side: not between him and the wall.
+        float beside = _over.Beside(t);
+        if (beside > 0)
+        {
+            Pose along = q;
+            along.Gun = new(0.28f, -0.20f, -0.02f);
+            along.GunTurn = Rig.Turn(-84, 4, 0).GetRotationQuaternion();
+            q = Pose.Lerp(q, along, beside);
+        }
+
+        // The left palm goes to the top of it first, from above, and leaves it when his arm is at its end.
+        Vector3 shoulders = body.Pelvis + new Basis(body.Chest) * (Rig.Shoulders - Rig.Rest[Rig.Pelvis]);
+        float reach = (body.Hand[0] - shoulders - new Basis(body.Chest) * new Vector3(-0.2114f, 0, 0)).Length();
+        float on = _over.HandOn(t) * Mathf.Clamp((0.74f - reach) / 0.16f, 0, 1);
+        body.Hand[0].Y += 0.16f * (1 - on); body.Elbow[0].Y += 0.16f * (1 - on);
+        // Before and after, his hands are where they are when he stands.
+        body.Arm[0] = Mathf.SmoothStep(0.02f, 0.10f, t) * (1 - Mathf.SmoothStep(0.76f, 0.88f, t)); body.Arm[1] = 0.5f * body.Arm[0];
+        q.LeftOpen = on; q.LeftPlaced = 0;
+        q.LeftOn = 1 - on;
+        q.Body = body;
         Pose free = Pose.Lerp(p, q, hands);
         p = Pose.Lerp(p, q, full);
+        p.Body = body; p.Real = full;
         (p.Gun, p.GunTurn, p.LeftOn, p.RightOn, p.LeftHand, p.LeftTurn, p.RightHand, p.RightTurn, p.Aiming, p.Slung, p.Butted, p.LeftPlace, p.LeftPlaced) = (free.Gun, free.GunTurn, free.LeftOn, free.RightOn, free.LeftHand, free.LeftTurn, free.RightHand, free.RightTurn, free.Aiming, free.Slung, free.Butted, free.LeftPlace, free.LeftPlaced);
-    }
-
-    /// <summary>Up from <paramref name="a"/> to one at <paramref name="b"/> and down again by <paramref name="c"/>.</summary>
-    private static float Bump(float t, float a, float b, float c) => Mathf.SmoothStep(a, b, t) * (1 - Mathf.SmoothStep(b, c, t));
-
-    /// <summary>An ankle: from the ground to the top of the wall, and from there to the ground beyond. Straight up first and straight down last, clear of the edges.</summary>
-    private static Vector3 Clear(in Pose p, Vector3 ankle, int side)
-    {
-        const float Room = 0.44f;
-        Vector3 off = ankle - (p.Pelvis + new Vector3(0.09f * side, -0.05f, 0));
-        float near = Room * Room - off.LengthSquared();
-        if (near <= 0) return ankle;
-        return ankle + new Vector3(0.94f * side, 0, -0.34f) * (near / Room * Mathf.SmoothStep(0, Room * Room * 0.6f, near) * 1.1f);
-    }
-
-    private Vector3 Foot(float x, float start, float end, float on, float off, float side, float ahead)
-    {
-        float top = _wall + ahead * 0.6f, height = Sole + (_height + 0.03f) * (Ease(Mathf.Min(1, on / 0.55f)) - Ease(Mathf.Max(0, (off - 0.45f) / 0.55f)));
-        float at = Mathf.Lerp(start, top, Ease(Mathf.Max(0, (on - 0.45f) / 0.55f))) + (end + ahead * 0.5f - top) * Ease(Mathf.Min(1, off / 0.55f));
-        height += 0.10f * (Mathf.Sin(Mathf.Pi * on) + Mathf.Sin(Mathf.Pi * off));
-        return new Vector3(side, height, x - at);
-    }
-
-    /// <summary>The other ankle: off the ground, past the top without setting down on it, and down on the far side.</summary>
-    private Vector3 Over(float x, float start, float end, float t, float side, float ahead)
-    {
-        float at = Mathf.Lerp(start, end + ahead * 0.5f, Ease(Mathf.Clamp((t - 0.24f) / 0.54f, 0, 1)));
-        float height = Sole + (_height + 0.17f) * (Ease(Mathf.Min(1, t / 0.42f)) - Ease(Mathf.Max(0, (t - 0.62f) / 0.38f)));
-        return new Vector3(side, height, x - at);
     }
 
     /// <summary>The recorded one took his time over other parts of it: his boot on top, the other past it, down.</summary>
     private static float Warp(float t) => t < 0.38f ? t / 0.38f * 0.30f : t < 0.62f ? Mathf.Lerp(0.30f, 0.66f, (t - 0.38f) / 0.24f) : t < 0.86f ? Mathf.Lerp(0.66f, 0.84f, (t - 0.62f) / 0.24f) : Mathf.Lerp(0.84f, 1, (t - 0.86f) / 0.14f);
-
-    private static float Ease(float t) => t * t * (3 - 2 * t);
 }
 
 /// <summary>Up or down a ladder, hand over hand, the weapon on his back.</summary>

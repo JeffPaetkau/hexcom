@@ -42,7 +42,7 @@ public sealed class SoldierFigure : IFigure
     public void Cross(Crossing crossing, float share)
     {
         CrossedOn = Engine.GetProcessFrames();
-        if (crossing.Height is { } height) _soldier.MoveOver(crossing.From, crossing.To, height, crossing.Middle, crossing.Thick, crossing.Clear, share);
+        if (crossing.Height is { } height) _soldier.MoveOver(crossing.From, crossing.To, height, crossing.Middle, crossing.Thick, crossing.Clear, share, crossing.Square, crossing.Slide);
         else _soldier.MoveUp(crossing.To, share);
     }
 

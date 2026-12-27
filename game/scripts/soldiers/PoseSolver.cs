@@ -166,8 +166,8 @@ public sealed class PoseSolver
         Vector3 poleR = chest * p.RightElbow, poleL = chest * p.LeftElbow, kneeL = p.KneeL, kneeR = p.KneeR;
         if (body != null)
         {
-            freeL = freeL.InterpolateWith(Hand(body, 0, shoulders), real); freeR = freeR.InterpolateWith(Hand(body, 1, shoulders), real);
-            poleL = poleL.Lerp(body.Elbow[0] - shoulders, real); poleR = poleR.Lerp(body.Elbow[1] - shoulders, real);
+            freeL = freeL.InterpolateWith(Hand(body, 0, shoulders), real * body.Arm[0]); freeR = freeR.InterpolateWith(Hand(body, 1, shoulders), real * body.Arm[1]);
+            poleL = poleL.Lerp(body.Elbow[0] - shoulders, real * body.Arm[0]); poleR = poleR.Lerp(body.Elbow[1] - shoulders, real * body.Arm[1]);
             kneeL = kneeL.Lerp((body.Knee[0] - body.Pelvis.Lerp(body.Ankle[0], 0.5f)) * 3, real); kneeR = kneeR.Lerp((body.Knee[1] - body.Pelvis.Lerp(body.Ankle[1], 0.5f)) * 3, real);
         }
 
