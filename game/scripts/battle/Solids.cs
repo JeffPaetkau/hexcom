@@ -70,6 +70,26 @@ public sealed class Solids : IRoom
             }
     }
 
+    /// <summary>What stands about a place, for a body to fall against; an open door is not there.</summary>
+    public IReadOnlyList<Hexcom.Game.Soldiers.Block> Near(Vector3 at)
+    {
+        var near = new List<Hexcom.Game.Soldiers.Block>();
+        _asking++;
+        for (var i = -1; i <= 1; i++)
+            for (var j = -1; j <= 1; j++)
+            {
+                if (!_cells.TryGetValue((Mathf.FloorToInt((at.X + i * 2f) / Cell), Mathf.FloorToInt((at.Z + j * 2f) / Cell)), out var here)) continue;
+                foreach (var box in here)
+                {
+                    if (box.Asked == _asking) continue;
+                    box.Asked = _asking;
+                    if (box.Door is { } door && _site.DoorOpen(door)) continue;
+                    near.Add(new(box.Middle, box.Way, box.Along, box.Across, box.Low, box.High));
+                }
+            }
+        return near;
+    }
+
     /// <summary>The furthest anybody is drawn from the place he belongs to for the sake of a wall.</summary>
     private const float Most = 0.25f;
 
@@ -197,6 +217,19 @@ public sealed class Solids : IRoom
             return nearest < 1f;
         });
         return nearest * most;
+    }
+
+    /// <summary>How far along a way the first solid thing is, metres; null if there is none so near. A door that stands open is none.</summary>
+    public float? First(Vector3 from, Vector3 way, float most)
+    {
+        var nearest = 1f;
+        Along(from, from + way * most, box =>
+        {
+            if (Enters(box, from, way * most) is { } share) nearest = Math.Min(nearest, share);
+            // They come cell by cell and not in order: as soon as one is met, all that begin before it have been.
+            return false;
+        });
+        return nearest < 1f ? nearest * most : null;
     }
 
     /// <summary>Every box near a line, once each, from one end to the other until somebody has had enough.</summary>

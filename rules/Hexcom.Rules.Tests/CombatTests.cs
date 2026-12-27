@@ -328,6 +328,10 @@ public class CombatTests
             var truth = battle.Everyone[2].HitPoints < 30;
             foreach (var shot in battle.View(Side.Player).EventsFrom(0).OfType<ShotFired>()) Assert.Equal(shot.Struck == Struck.Soldier, shot.StruckSoldier is not null);
             if (truth && !battle.View(Side.Player).EventsFrom(0).Any(e => e is ShotFired { StruckSoldier: 2 })) strays++;
+
+            // Nor does a round that stops short in the air give him away: it goes on to where it would have gone without him.
+            foreach (var shot in battle.View(Side.Player).EventsFrom(0).OfType<ShotFired>().Where(s => s.StruckSoldier is null))
+                Assert.True(shot.Struck != Struck.Nothing || shot.Muzzle.DistanceTo(shot.End) > 65, shot.ToString());
         }
 
         _out.WriteLine($"{strays} strays");
@@ -479,10 +483,10 @@ public class CombatTests
     [InlineData(12, true)]
     [InlineData(12, false)]
     [InlineData(-14, false)]
-    [InlineData(23, true)]
+    [InlineData(24, true)]
     public void Somebody_hurt_out_of_sight_is_heard_to_cry_out_near_by_and_no_more_is_known_of_him(double at, bool wall)
     {
-        // One of ours throws over a wall, or in the open, at where nobody is known to be. At 23 metres he is out of earshot.
+        // One of ours throws over a wall, or in the open, at where nobody is known to be. At 24 metres he is out of earshot.
         var walls = wall || at < 0 ? new[] { new Wall("w", new(6, -20), new(6, 20), 2.5), new Wall("v", new(-6, -20), new(-6, 20), 2.5) } : Array.Empty<Wall>();
         var battle = new Battle(Plans.Empty(60, walls), new[]
         {
@@ -506,6 +510,49 @@ public class CombatTests
         Assert.Null(battle.View(Side.Player).ContactOn(1));
         Assert.DoesNotContain(battle.View(Side.Player).EventsFrom(0), e => e is Hurt or WentDown);
         Assert.DoesNotContain(battle.View(Side.Hostile).EventsFrom(0), e => e is NoiseHeard { Noise: NoiseKind.Cry });
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void A_man_fires_out_of_turn_once_until_his_own_turn_comes_unless_the_rules_let_him_as_often_as_he_can_pay(int most)
+    {
+        // Two of ours walk across the arc of one guard who has all the points he could wish for.
+        var book = RuleBook.Default with { Turns = new TurnRules { BankShare = 1.5 }, Reactions = new ReactionRules { ShotsBetweenTurns = most } };
+        var battle = new Battle(Plans.Empty(60), new[]
+        {
+            Rosters.Theirs(new(0, 0), 90, alertness: Alertness.Combat, initiative: 60), Rosters.Ours(new(18, -3), 270, initiative: 40), Rosters.Ours(new(18, 3), 270, initiative: 20, name: "Other"),
+        }, 1, book);
+        CombatTests.Until(battle, 0);
+        battle.Commit(new OverwatchOrder(90, 120));
+        foreach (var id in new[] { 1, 2 })
+        {
+            Assert.Equal(id, battle.Active!.Id);
+            battle.Commit(new MoveOrder(new Point(12, id == 1 ? -6 : 6).Hex()));
+            while (battle.Window is { } window) battle.Answer(0, window.Open.First().Options.FirstOrDefault(o => o.Action == ReactionAction.Fire) ?? window.Open.First().Suggested);
+            if (battle.Phase == Phase.Order && battle.Active.Id == id) battle.Commit(new EndTurnOrder());
+        }
+
+        var at = battle.Log.OfType<ShotFired>().Where(s => s.Shooter == 0).Select(s => s.Aimed).Distinct().Count();
+        Assert.Equal(most == 1 ? 1 : 2, at);
+        if (most == 1) Assert.Single(battle.Log.OfType<ShotFired>().Where(s => s.Shooter == 0));
+
+        // And with his own turn he may again.
+        while (battle.Active!.Id != 0) battle.Commit(new EndTurnOrder());
+        Assert.True(battle.Commit(new OverwatchOrder(90, 180)).Allowed);
+        Assert.NotNull(battle.Everyone[0].Held);
+    }
+
+    [Fact]
+    public void A_frag_costs_more_than_smoke_and_the_old_price_can_be_had_back()
+    {
+        foreach (var (rules, price) in new[] { (RuleBook.Default, 45), (RuleBook.Default with { Grenades = new GrenadeRules { Ap = 30 } }, 30) })
+        {
+            var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, 0)), Rosters.Theirs(new(30, 30)) }, 1, rules);
+            Until(battle, 0);
+            var at = new Point(-14, 0).Hex();
+            Assert.Equal((price, 30), (battle.Plan(new ThrowOrder(at)).Cost, battle.Plan(new ThrowOrder(at, GrenadeKind.Smoke)).Cost));
+        }
     }
 
     [Theory]

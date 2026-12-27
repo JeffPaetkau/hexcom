@@ -72,6 +72,7 @@ public sealed class Audit
             _faced[s.Id].Add(s.Facing);
         }
 
+        foreach (var step in fresh.OfType<Stepped>()) Clear(step, what);
         People(what);
         foreach (var side in new[] { Side.Player, Side.Hostile })
             That(_battle.View(side).Field.Clouds.All(c => _battle.Field.Clouds.Contains(c)), what, $"{side} reckons with smoke that is not there");
@@ -86,6 +87,18 @@ public sealed class Audit
     private static void That(bool so, string what, string complaint)
     {
         if (!so) throw new InvalidOperationException($"{complaint}\n   after {what}");
+    }
+
+    /// <summary>Nobody walks through anybody: nearer than half a metre to a living man he squeezes past, and says so.</summary>
+    private void Clear(Stepped step, string what)
+    {
+        if (!step.KnownTo.Includes(_battle.Everyone[step.Soldier].Side)) return;
+        foreach (var other in _battle.Everyone.Where(o => o.InPlay && o.Id != step.Soldier))
+        {
+            var there = _battle.Field.Stand(other.Hex);
+            if (Math.Abs(there.Y - step.ToSpot.Y) > 1.5 || Plan.DistanceTo(step.FromSpot.Plan, step.ToSpot.Plan, there.Plan) >= 0.5) continue;
+            That(step.Squeezes is not null, what, $"{step} goes through {other} at {there}");
+        }
     }
 
     private void People(string what)
@@ -105,11 +118,13 @@ public sealed class Audit
     /// <summary>Whether anybody of a side could, from anywhere he has been, have had a line to any place a soldier has been.</summary>
     private bool Glimpsed(Side side, int subject) => _battle.Everyone.Any(o => o.Side == side && Glimpsed(o, subject));
 
-    private bool Glimpsed(Soldier o, int subject)
-        => _been[o.Id].Any(from => _been[subject].Any(to => Line(o, from, to, _stood[subject])));
+    /// <param name="stirs">Only that something moves there: whoever is awake gets that behind his back too.</param>
+    private bool Glimpsed(Soldier o, int subject, bool stirs = false)
+        => _been[o.Id].Any(from => _been[subject].Any(to => Line(o, from, to, _stood[subject], o.Alertness >= Alertness.Alert && (stirs || _held[o.Id].Any(h => h.Subject == subject && h.InView)))));
 
-    private bool Line(Soldier o, Hex from, Hex to, IEnumerable<Stance> stances)
-        => _faced[o.Id].Any(f => Bearing.Of(from, to) is not { } b || Bearing.Apart(b, f) <= 100.1 || Away(from, to) <= 4)
+    /// <param name="watched">He is awake and had him in view already, or gets no more than a stir: then the way he faces does not matter.</param>
+    private bool Line(Soldier o, Hex from, Hex to, IEnumerable<Stance> stances, bool watched = false)
+        => _faced[o.Id].Any(f => watched || Bearing.Of(from, to) is not { } b || Bearing.Apart(b, f) <= (o.Alertness >= Alertness.Alert ? 120.1 : 100.1) || Away(from, to) <= 4)
            && _stood[o.Id].Any(a => stances.Any(b => _battle.Field.Exposure(from, a, to, b, true, true) >= 0.05 || _was.Exposure(from, a, to, b, true, true) >= 0.05));
 
     private bool NearOrInSight(Side side, Point place, double ears)
@@ -188,8 +203,8 @@ public sealed class Audit
             ShotFired x => new[] { x.Shooter, x.StruckSoldier },
             ShotGlimpsed x => new[] { x.StruckSoldier },
             SeenCalling x => new int?[] { x.Caller },
-            Hurt x => new int?[] { x.Soldier },
-            WentDown x => new int?[] { x.Soldier },
+            Hurt x => new[] { x.Soldier, x.By },
+            WentDown x => new[] { x.Soldier, x.By },
             Suppressed x => new int?[] { x.Soldier },
             WeaponReadied x => new int?[] { x.Soldier },
             GrenadeThrown x => new int?[] { x.Soldier },
@@ -230,6 +245,8 @@ public sealed class Audit
 
             That(c.Mind.Noticed is null && c.Mind.Activity is null, what, $"{s} reads the mind of {subject}, whom he cannot see");
 
+            That(c is not { How: LearnedBy.Sight, Blur: > 0 } || (c.Heading is null && !c.StanceKnown), what, $"{s} only had a glimpse of {subject} and knows how he stands");
+
             // A place he did not hold before must have come from somewhere.
             if (_held[s.Id].FirstOrDefault(h => h.Subject == c.Subject) is { } before && before.Place == c.Place) continue;
 
@@ -237,7 +254,8 @@ public sealed class Audit
             var came = c.How switch
             {
                 // Two who bump into each other round a corner need not have had a line before they touched.
-                LearnedBy.Sight => near < 0.1 && (Glimpsed(s, c.Subject) || _been[s.Id].Any(h => Away(h, c.Place) < 2.2)),
+                // Somebody only glimpsed is put down a hex or two out, and how far is said.
+                LearnedBy.Sight => near < c.Blur + 0.1 && (Glimpsed(s, c.Subject, c.Blur > 0) || _been[s.Id].Any(h => Away(h, c.Place) < 2.2)),
                 LearnedBy.Sound => near <= c.Blur + 1.5,
                 LearnedBy.Flash => fresh.Any(e => e is ShotFired f && f.Shooter == c.Subject) && near <= c.Blur + 1.5,
                 LearnedBy.BeingShot => fresh.Any(e => e is ShotFired f && f.Shooter == c.Subject && f.Aimed == s.Id) && near <= c.Blur + 1.5,

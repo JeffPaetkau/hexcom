@@ -22,10 +22,18 @@ instance uniform vec3 sway : instance_index(4) = vec3(0.0);                  // 
 instance uniform vec3 bend : instance_index(5) = vec3(0.0);                  // left elbow, right elbow, knees: 0 straight, 1 as far as they go
 instance uniform float stout : instance_index(10) = 0.0;                    // a weapon is thinner than a pixel from up there: a few millimetres keep it from breaking up
 
+instance uniform vec4 soaked : instance_index(11) = vec4(0.0);               // where he bleeds, in his own space, and how far it has got
+instance uniform vec4 soaked2 : instance_index(12) = vec4(0.0);
+
 varying float fold;
+varying vec3 spot;
+
+// Dark and dull, along the weave, with a ragged edge.
+float soak(vec4 from, float weave) { return from.w <= 0.0 ? 0.0 : 0.85 * smoothstep(1.15, 0.55, length(spot - from.xyz) / from.w + weave); }
 
 // COLOR: how loosely a point hangs, and how near it is to the left elbow, the right one, and a knee or hip (life() in wear.py).
 void vertex() {
+	spot = VERTEX;
 	VERTEX += NORMAL * stout * smoothstep(12.0, 40.0, length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)) + sway * COLOR.r;
 	fold = dot(COLOR.gba, bend);
 }
@@ -55,4 +63,10 @@ void fragment() {
 		}
 	}
 	NORMAL_MAP_DEPTH = mix(1.0, 1.5, printed);
+	if (soaked.w + soaked2.w > 0.0) {
+		float weave = (texture(creases, UV2 * 2.6 + cut).r - 0.5) * 2.2;
+		float s = max(soak(soaked, weave), soak(soaked2, weave));
+		ALBEDO = mix(ALBEDO, ALBEDO * vec3(0.26, 0.10, 0.09) + vec3(0.010, 0.001, 0.001), s);
+		ROUGHNESS = mix(ROUGHNESS, 0.6, s);
+	}
 }

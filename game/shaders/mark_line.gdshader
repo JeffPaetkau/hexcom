@@ -8,6 +8,7 @@ uniform float strength = 1.0;
 uniform float half_width = 0.014;
 uniform float least = 0.95;         // and never less than this many dots of the screen to each side
 uniform float behind = 0.22;        // how much is left of it behind things
+uniform float slim = 0.0;           // seen from behind somebody's head: never more than so many dots to each side, and it begins a good metre before him. 0: from above
 
 uniform float slack = 0.02;         // how deep in something it may lie and still count as in front: more for lines drawn on uneven ground
 
@@ -24,6 +25,7 @@ void vertex() {
 	vec3 out_ = normalize(cross(run, normalize(at)));
 	float px = -at.z * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	float w = max(half_width, px * least);
+	if (slim > 0.0) w = min(w, px * slim);
 	wide = w / (w * 4.0);
 	at += out_ * (UV.y * 4.0 + (UV2.y > 0.9 ? 2.4 : 0.0)) * w;
 	along = UV.x;
@@ -47,7 +49,8 @@ void fragment() {
 	float depth = texture(depth_tex, SCREEN_UV).r;
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
 	float hidden = smoothstep(slack, slack + 0.10, v.z / v.w - far);
-	float k = on * COLOR.a * strength * mix(1.0, behind, hidden);
+	float k = on * COLOR.a * strength * mix(1.0, slim > 0.0 ? 0.0 : behind, hidden);
+	if (slim > 0.0) k *= smoothstep(1.7, 2.7, -far);
 	// The core covers what is under it and a dark seam runs along both its sides, so lamplit paving neither shines through nor washes it out.
 	float seam = (1.0 - smoothstep(wide * 1.6, wide * 3.2, d)) * (1.0 - core);
 	ALBEDO = (mix(hue, vec3(1.0), pulse * 0.5) * core * 0.9) * k * brightness;

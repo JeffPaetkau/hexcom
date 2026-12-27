@@ -20,7 +20,7 @@ public sealed class CameraWork
     public bool Follow { get; set; } = true;
 
     /// <summary>The camera behind one of ours. While it holds the lens nothing here moves it.</summary>
-    public Shoulder? Behind { get; set; }
+    public HeadCamera? Behind { get; set; }
 
     private bool Free => Behind is not { Holding: true };
 
@@ -35,21 +35,28 @@ public sealed class CameraWork
 
     private const float Furthest = 62f;
 
-    public float Away => Free ? _camera.Distance : Behind!.Away;
+    public float Away => Free ? _camera.Distance : 4f;
 
     /// <summary>Go and look at a place unless it is comfortably on the screen already.</summary>
     public void Look(Vector3 at) => Show(Roomy, at);
 
-    /// <summary>One of ours is up: get him well on to the screen, with some of the ground he is headed for.</summary>
-    public void Greet(Vector3 at, Vector3 goal)
+    /// <summary>
+    /// One of ours is up: he comes into the middle of the screen, wherever it was looking and however lately the player moved it. The hand was on
+    /// the camera for the man before him. Only a button held down on it at this moment is let be.
+    /// </summary>
+    /// <param name="settled">His order is asked for now: back to him, if what was seen in between took the camera elsewhere and the player has not.</param>
+    public void Greet(Vector3 at, bool settled = false)
     {
-        var way = goal - at;
-        way.Y = 0f;
-        var ahead = at + way.LimitLength(14f);
-        if (!Free) return;
-        // Two men far apart may have sent it a long way back; it comes in again for the next turn.
-        if (_camera.Distance > _camera.ChosenDistance * 1.2f || !Inside(new Rect2(0.2f, 0.3f, 0.6f, 0.44f), at) || !Inside(Clear, ahead)) Go(Clear, false, at, ahead);
+        if (!Free || !Follow || _camera.Dragging) return;
+        var since = (Time.GetTicksMsec() - _greeted) / 1000f;
+        if (settled && _greeted > 0 && _camera.SinceTouched < since) return;
+        _greeted = settled ? 0 : Time.GetTicksMsec();
+        var (focus, distance) = _camera.Fit(new[] { at }, Clear, Furthest);
+        _camera.GlideTo(focus, distance, firm: true);
     }
+
+    /// <summary>When the last of ours was greeted as his turn began, and has not been asked for an order yet.</summary>
+    private ulong _greeted;
 
     /// <summary>The same, but only when he is all but off it: for one of ours on the move.</summary>
     public void Keep(Vector3 at) => Show(new Rect2(0.08f, 0.25f, 0.84f, 0.55f), at);
@@ -94,7 +101,8 @@ public sealed class CameraWork
 
     public void Jolt(Shake shake)
     {
-        _camera.Jolt = shake.Offset;
-        _camera.JoltRoll = shake.RollRadians;
+        // So near to a head a little is much.
+        _camera.Jolt = shake.Offset * (Free ? 1f : 0.3f);
+        _camera.JoltRoll = shake.RollRadians * (Free ? 1f : 0.5f);
     }
 }

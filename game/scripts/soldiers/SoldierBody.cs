@@ -153,6 +153,16 @@ internal sealed class SoldierBody
         float Bent(int from, int joint, int end) => Mathf.Clamp((solver.Joints[joint] - solver.Joints[from]).AngleTo(solver.Joints[end] - solver.Joints[joint]) / 1.9f, 0, 1);
     }
 
+    private readonly Vector4[] _soaked = new Vector4[2];
+    private static readonly StringName[] SoakNames = { "soaked", "soaked2" };
+
+    /// <summary>Where his cloth is wet, in his own space, and how far.</summary>
+    public void Soak(int which, Vector4 stain)
+    {
+        if ((stain - _soaked[which]).LengthSquared() < 1e-7f) return;
+        _figure.SetInstanceShaderParameter(SoakNames[which], _soaked[which] = stain);
+    }
+
     // Three swings a second, dying within two of them.
     private const float Stiff = 400, Damp = 12;
     private static readonly StringName SwayName = "sway", BendName = "bend";
@@ -182,7 +192,7 @@ internal sealed class SoldierBody
         }
 
         _morgan?.ShowFine(mode == SoldierHighlight.None, 1 - _fade * _shown);
-        _under.Visible = mode == SoldierHighlight.None;
+        _under.Visible = mode == SoldierHighlight.None && _fade * _shown > 0.5f;
         if (_core != null) _core.Visible = mode == SoldierHighlight.None;
         if (seconds <= 0) return;
         _shown = 0; _shownRate = 1 / seconds;
@@ -234,7 +244,8 @@ internal sealed class SoldierBody
         _shown = Mathf.Min(1, _shown + _shownRate * dt);
         float t = 1 - _fade * _shown;
         foreach (MeshInstance3D m in Parts) { m.Transparency = t; m.Visible = t < 0.999f; }
-        _under.Transparency = t;
+        // The dark under him does not take part in the fading, and may not stay behind to tell where he is.
+        _under.Visible = Mode == SoldierHighlight.None && t < 0.5f;
         _morgan?.ShowFine(Mode == SoldierHighlight.None, t);
     }
 

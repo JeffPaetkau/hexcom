@@ -83,7 +83,7 @@ internal static class Ways
         p.Gun = held.Lerp(butt - p.GunTurn * weapon.Butt, p.Butted);
     }
 
-    private static readonly List<Soldier> There = new();
+    internal static readonly List<Soldier> There = new();
 
     public static void Comes(Soldier s) => There.Add(s);
 

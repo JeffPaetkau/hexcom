@@ -5,6 +5,7 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable
 uniform sampler2D normal_tex : hint_normal_roughness_texture, filter_nearest, repeat_disable;
 uniform float brightness = 1.0;
 uniform float strength = 1.0;       // fades the whole mark in and out
+uniform float slim = 0.0;           // seen from behind somebody's head: no line is thicker than so many pixels to each side, and none begins at the lens. 0: from above
 
 struct Ground {
 	vec3 at;        // world position of what is under the pixel
@@ -21,6 +22,7 @@ Ground ground_under(vec2 uv, mat4 inv_projection, mat4 inv_view, float viewport_
 	vec3 n = normalize(texture(normal_tex, uv).rgb * 2.0 - 1.0);
 	g.up = (inv_view * vec4(n, 0.0)).y;
 	float facing = abs(dot(n, normalize(view.xyz)));
+	if (slim > 0.0) g.up *= smoothstep(1.6, 2.6, -view.z);
 	g.pixel = -view.z * 2.0 * abs(inv_projection[1][1]) / viewport_height * mix(1.0, 1.0 / max(facing, 0.2), 0.5);
 	return g;
 }
@@ -28,12 +30,14 @@ Ground ground_under(vec2 uv, mat4 inv_projection, mat4 inv_view, float viewport_
 // A line of a given half width round d = 0, never thinner than a pixel and a bit, so it does not break up from far off.
 float line(float d, float half_width, float pixel) {
 	float w = max(half_width, pixel * 0.65);
+	if (slim > 0.0) w = min(w, pixel * slim);
 	return 1.0 - smoothstep(w - pixel * 0.6, w + pixel * 0.6, abs(d));
 }
 
 // The same with a dark seam down both its sides, which is what makes a pale line hold on pale ground. x: the line, y: the seam.
 vec2 seamed(float d, float half_width, float pixel) {
 	float w = max(half_width, pixel * 0.85);
+	if (slim > 0.0) { w = min(w, pixel * slim); half_width = w; }
 	float core = 1.0 - smoothstep(w - pixel * 0.6, w + pixel * 0.6, abs(d));
 	float seam = 1.0 - smoothstep(w + pixel * 0.4, w + max(pixel * 2.2, half_width * 1.6), abs(d));
 	return vec2(core, seam * (1.0 - core));

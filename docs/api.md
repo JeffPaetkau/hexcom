@@ -82,8 +82,9 @@ not assume a hex every 5 ticks. Near a wall the spot is a little off the hex's c
 In order, with `At` in battle ticks (when it begins) and `KnownTo`. `View.EventsFrom` has already filtered them. Rules for the picture:
 
 - `Stepped` covers `At` to `At + Ticks`. For an opponent it comes only when he is in view at one end; `ToView` false means fade him out.
-- `ShotFired` is one round, one event each. If your side could not see the shooter you get `ShotGlimpsed` instead: an end, and a rough start.
-- `Hurt` and `WentDown` follow the round that did it, at the same tick.
+- `ShotFired` is one round, one event each. If your side could not see the shooter you get `ShotGlimpsed` instead: an end, and `From`, which is only the nearest of the eight winds it
+  came from (a point 20 m that way from the end, never on the line of the shot). For a wall `Face` says which way the side faces that was hit. A far one is told only if your side can know of it.
+- `Hurt` and `WentDown` follow the round that did it, at the same tick. `By` is null for a side that did not see who it was; then the log has one event for each side.
 - `ContactChanged` carries the whole new `Contact`: move the marker or figure from it. `NoiseHeard` is a sound marker.
 - `Reacted` names the reaction; its shot, turn or call follows as ordinary events.
 - Turn, stance, door, glass, alarm, grenade, core and exits each have their own.
@@ -96,7 +97,8 @@ glass from `view.Field` and the view's own events.
 
 - `DoorMoved` and `GlassBroken` come to each side separately. `FoundSo` true means it happened earlier, unnoticed: set it so, without sound or
   movement. `By` is null unless the doer was seen.
-- `WentDown.FoundSo`: a body come upon. `ShotFired.StruckSoldier` is null when the round struck somebody your side cannot see. `Struck` is then `Nothing`.
+- `WentDown.FoundSo`: a body come upon. `ShotFired.StruckSoldier` is null when the round struck somebody your side cannot see. It is then told as if it had gone
+  on past him: `End` and `Struck` are what it would have come to.
 - `SeenCalling`: an opponent in view is on the radio or shouting. Your own side's calls are `WordPassed`, which the other side never gets.
 - `UseOrder` at the generator (`PlaceKind.Power`) sets `Mission.PowerCut`, for good: every `Matter.Field` wall is gone, the alarm panels are dead,
   the lamps should dim. `PowerCut` goes to both sides. Every guard is at least wary, and the nearest not in a fight is given a contact at the
@@ -158,6 +160,23 @@ side by side.
   referee refuses what the caller cannot know: the core only if he has seen the stand empty or been told; a man down if he fell within 13 m or in his
   sight or was found; shooting if he heard some in the last two rounds; orders never. It makes no contact, but it wakes whom it reaches: alert, or wary for shooting.
 - The relief takes 5 rounds from the alarm.
+- **A glimpse.** A look that leaves a contact under 50 gives `Heading` null, `StanceKnown` false (`Stance` is then `Standing`, for want of better) and a `Blur` of
+  1.2 to 2.2 m by distance. The place is drawn once for the side, and stands until the man is further from it than that, whoever looks and how often. It is on the
+  same floor and in the same building as he is. Its certainty still says how plain he was to see, which is less for a crouching man.
+- `Exposure.Watching` is for a facing seen this round; `MayWatch` (`Contact.MayHaveTurned`) for one unknown or a round old. Never both.
+- **Turning his head.** `Rules.Noticing.TurnsHead` (true) is the whole of it, and false is the old way. Lost is only who gets out of the line, and `Contact.Lost`
+  says what came between ("behind the freight pod", "in the smoke") as it was when he went. A shot at somebody more than 120 degrees round has the turn in its
+  price besides.
+- `OrderPlan.TurnsTo` is the way he turns for a door, switch, panel or the core: at a door the middle of the opening as he sees it from there. `Turned` comes
+  before `DoorMoved`. A walk through a door keeps its own facing.
+- `SideView.ExitAt(hex)` is the way out that can be taken from there. A refused `LeaveOrder` keeps its cost and says "6 m short of the way out" or "5 points
+  needed, 3 left".
+- One shot out of turn until his own turn comes: `Rules.Reactions.ShotsBetweenTurns` is 1, and 0 is for as often as his bank pays for, as it was. It counts from
+  his turn and not from the round, or a man who had fired before his turn could not go on overwatch after it. Having fired he drops the arc he held.
+  `SideView.MayFireOutOfTurn` says whether one of ours still may: points in the bank are no promise of a shot any more.
+- A frag costs `Rules.Grenades.Ap`, 45, on trial (it was 30); smoke `Rules.Smoke.Ap`, 30. The minds throw one only if it does more than those points of shooting.
+- `SideView.HealthSeen(id)` is what an opponent had left when any of ours last had him in view, and what every forecast of putting him down goes by.
+- The officer, off on his round of the posts, goes to any sentry as likely as to any other, the gate and the pad included.
 - **Trainees.** Both sides have `OutpostRoster.Trainee` and `Armoury.ServiceRifle`, at every level; `MindModel.Men` and `Kits` make a raid harder, and
   `Marksmanship` is for specialists only. The rifle fires no bursts: a burst with nobody better at it than anybody else is only another number to compare.
 - `Role` says what somebody is there to do and is what the minds and the figures go by. It says nothing about his body or his weapon, so among trainees
@@ -168,11 +187,22 @@ side by side.
 - What somebody leaves behind is not where he is. A blast, a pop of smoke, a door or a pane found otherwise, a body: none moves a contact that the side has
   of him. Guards who had none at all grow suspicious of the place (35, `LearnedBy.Sign`); the squad gets no contact from any of them, only the event.
   A shot, a step, a voice, a kicked door and the generator's switch do tell where the man is, for he is there.
-- Somebody hurt out of the other side's sight cries out: `NoiseHeard` with `NoiseKind.Cry`, 15 m, or 25 m if he goes down, by the usual rules of hearing.
-  One burst or salvo, one cry. It makes no contact, wakes nobody and says neither who nor how badly. A side that saw him hurt has `Hurt` instead.
+- Somebody hurt out of the other side's sight cries out: `NoiseHeard` with `NoiseKind.Cry`, 20 m whether it kills him or not, by the usual rules of hearing.
+  One burst or salvo, one cry. If the side has him as a contact already, that contact moves to the place of the cry; if not, it gets none, since a cry says
+  neither who nor how badly. A side that saw him hurt has `Hurt` instead. A voice overheard moves the contact likewise, whichever of the side hears it.
 - `OrderPlan.Throw` says how a frag or smoke grenade goes: `From` (over his feet, or out where he leans), `Peak` (rise above the straight line, one of
   `GrenadeRules.Peaks`) and `Leans`. `GrenadeThrown` has the same `From` and `Peak`, and `Leaning`. All of it comes from one function, `Battle.ThrowAt`,
   asked over the ground as the thrower's side knows it. A refused throw says what the usual arc runs into.
+- **A man killed unseen is still reckoned with.** Until one of the other side sees the body, he keeps his contact, his place in the strip (with dice of his
+  own, so nothing else changes), his part in a grenade's forecast and his faint mark, and all of it fades as it would for somebody who had walked away.
+  `SideView.Mission` counts only the dead the side knows of until the raid is over. `Soldier.Record` counts everything: it is for the debrief.
+- **Reasons.** A move too far for this turn is refused with "Too far by 23 points: the way goes round by the fence", and `OrderPlan.Far` has the same in
+  parts: `Cost`, `Short`, `Metres`, `By`, `Turning` and the whole way in `Steps`. The way is named only when it is a quarter longer than the straight line and
+  2 m more. If no way goes there it says so, or that a locked door is in it. `OrderPlan.Short` is what is lacking for any order. The first such question after
+  each order takes about 7 ms, all others none: ask one while the referee is idle.
+- `SideView.ThrowFrom(soldier, hex, stance, at, kind)` is the plan of a throw from a hex he could walk to, with the points he would have left there and the
+  doors as they stand now. Refused, it gives the same reason that he would get on the spot, or that the hex is too far.
+- `ShotPlan.Earlier`, `WorseBy` and `Worse` ("Second attack this turn: 20 points worse") say what his earlier shots and frags this turn take off the chance.
 - A grenade does 22 at the centre. `BlastPlan.Landings` lists every hex it may burst in, falling short included, and each `BlastVictim` has the least
   and the most it may do him, the chance that it hurts him and the chance that it puts him down. The warning says if one of ours could be caught.
   An opponent out of view may have gone: `StillThere` (0.8 this round, 0.6 of that for each round since; 0.95 and 0.9 for a post not known to be
@@ -226,12 +256,15 @@ side by side.
 - Told and heard certainty stop at 70 and 60: nobody is startled by, or can shoot at, what he was only told.
 - A surprise happens once, when a contact first passes 75, and again only after it has faded below 50.
 - Overwatch answers a move, a shot or anything else done in the arc by somebody in view; the option waits for the best moment on the way left.
-- Reactions are not themselves reacted to. After a shot from the bank a watcher keeps his arc while he can afford another.
+- Reactions are not themselves reacted to. After a shot from the bank a watcher keeps his arc only if the rules allow him another and he can afford it.
 - Out of turn, calling it in is a choice made with the bank; on his own turn a soldier reports a new contact by himself (8 AP). So a guard
   dealt with before his next turn never makes the call. The squad keeps off the radio within 7 m of somebody who has not noticed them.
 - The first round through glass only breaks it. A round through something light does half damage.
 - A near miss takes 5 points from the target's bank: that is what suppression is.
-- Friends can be walked past but not stopped on; nobody slips past an enemy closer than 0.6 m, or diagonally between two soldiers.
+- A way goes round a friend if that costs no more than `Moving.RoundFriend` (10) besides; otherwise he squeezes past for `Moving.PastFriend` (4), which the plan
+  has in it. `PathStep.Squeezes` is then the friend's id and `Room` the side of him to go by, as the walker goes; `PathStep.Over` is somebody fallen whom he
+  steps over. `Stepped` has the same three, and tells the other side only of men it sees. A walk onto a body his side does not know of stops one step short.
+- Nobody slips past an enemy closer than 0.6 m, or diagonally between two soldiers.
 - Walking into somebody unseen stops the move, gives back what was not spent, and both know it.
 - The squad never cools below alert. Hostiles who were ever alert cool to wary and stay there.
 - The verdict comes when nobody of the squad is left in play. `WithdrawOrder` ends it at once: those standing in an exit are out.

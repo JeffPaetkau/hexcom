@@ -54,7 +54,17 @@ public sealed record WindowOpened(Side Asked, int Subject) : BattleEvent;
 
 /// <summary>One stride, vault, climb or doorway. It starts at <see cref="BattleEvent.At"/> and takes <paramref name="Ticks"/>.</summary>
 /// <param name="ToView">Whether the opponents have him in view when he gets there; if not, the picture fades him out on the way.</param>
-public sealed record Stepped(int Soldier, Hex From, Hex To, Spot FromSpot, Spot ToSpot, StepKind Kind, Stance Stance, double Facing, int Ticks, bool ToView) : BattleEvent;
+public sealed record Stepped(int Soldier, Hex From, Hex To, Spot FromSpot, Spot ToSpot, StepKind Kind, Stance Stance, double Facing, int Ticks, bool ToView) : BattleEvent
+{
+    /// <summary>The friend he squeezes past, as in <see cref="PathStep.Squeezes"/>. Null also when this side does not see that there is anybody.</summary>
+    public int? Squeezes { get; init; }
+
+    /// <summary>With <see cref="Squeezes"/>: on which side of him, as the walker goes.</summary>
+    public Hand Room { get; init; }
+
+    /// <summary>The one he steps over, if this side knows that somebody lies there.</summary>
+    public int? Over { get; init; }
+}
 
 public sealed record MoveEnded(int Soldier, Hex Place) : BattleEvent;
 
@@ -82,7 +92,8 @@ public enum Struck
 /// <summary>One round. Known to whoever sees the shooter; an opponent who does not gets a <see cref="ShotGlimpsed"/> instead.</summary>
 /// <param name="Aimed">Whom it was meant for.</param>
 /// <param name="End">Where it stopped: on a body, a wall, the ground, or away in the air.</param>
-/// <param name="StruckSoldier">Who was hit, who may not be who was meant. Null when the round struck somebody this side cannot see, and then <c>Struck</c> is Nothing.</param>
+/// <param name="StruckSoldier">Who was hit, who may not be who was meant. Null when the round struck somebody this side cannot see: it is then told as if it had gone on past him, and
+/// <c>End</c> and <c>Struck</c> are what it would have come to.</param>
 /// <param name="StruckId">The wall, door or prop it stopped on.</param>
 public sealed record ShotFired(int Shooter, int Aimed, WeaponFamily Family, string Weapon, string Mode, int Round, int Rounds, Spot Muzzle, Spot End, Struck Struck, int? StruckSoldier, string? StruckId) : BattleEvent
 {
@@ -91,11 +102,24 @@ public sealed record ShotFired(int Shooter, int Aimed, WeaponFamily Family, stri
 }
 
 /// <summary>A round seen from the wrong end: a crack and a hole in a wall, from over there somewhere.</summary>
-/// <param name="From">A rough point it came from; for a beam, the point the line was first seen.</param>
-public sealed record ShotGlimpsed(WeaponFamily Family, Spot From, Spot End, Struck Struck, int? StruckSoldier) : BattleEvent;
+/// <param name="From">Which of the eight winds it came from, as a point that way from where it ended. Never on the round's own line: that would lead straight back to him.</param>
+public sealed record ShotGlimpsed(WeaponFamily Family, Spot From, Spot End, Struck Struck, int? StruckSoldier) : BattleEvent
+{
+    /// <summary>For a wall: the bearing the side faces that was hit, which anybody can see by the hole.</summary>
+    public double? Face { get; init; }
 
+    /// <summary>All that is told of where a round came from that ended here.</summary>
+    public static Spot Somewhere(Spot muzzle, Spot end)
+    {
+        var (x, z) = Bearing.Vector(Math.Round((Bearing.Of(end.Plan, muzzle.Plan) ?? 0) / 45) * 45);
+        return new Spot(end.X + 20 * x, end.Y, end.Z + 20 * z);
+    }
+}
+
+/// <param name="By">Who did it, for a side that sees him; null for one that does not.</param>
 public sealed record Hurt(int Soldier, int Damage, int HitPointsLeft, int? By) : BattleEvent;
 
+/// <param name="By">As for <see cref="Hurt"/>.</param>
 /// <param name="FoundSo">He fell unseen by this side, which has just come upon him.</param>
 public sealed record WentDown(int Soldier, int? By, bool FoundSo = false) : BattleEvent;
 
@@ -145,7 +169,7 @@ public enum NoiseKind
     /// <summary>A smoke grenade going off: a soft pop and a hiss.</summary>
     Pop,
 
-    /// <summary>Somebody hurt cries out. Told only to a side that did not see him hurt; it makes no contact and says neither who nor how badly.</summary>
+    /// <summary>Somebody hurt cries out. Told only to a side that did not see him hurt. It says neither who nor how badly: a contact of his moves there, and no new one is made.</summary>
     Cry,
 }
 

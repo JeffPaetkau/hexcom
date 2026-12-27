@@ -32,8 +32,9 @@ public partial class ReactionPanel : HudPart
     {
         var rows = (_shown?.Options.Count ?? 0) + 1;
         var height = Top + rows * Row + 9;
-        Home = new Rect2(Mathf.Round((screen.X - W) / 2f), screen.Y - 20 - height, W, height);
-        Glass.Place(new Rect2(0, 0, W, height));
+        Home = new Rect2(Mathf.Round((screen.X - W) / 2f), screen.Y - (Slate ? 4 : 20) - height, W, height);
+        // On the slate it is what the instrument along the foot turns into.
+        Glass.Place(Slate ? new Rect2(-Home.Position.X, 0, screen.X, height + 4) : new Rect2(0, 0, W, height));
         Glass.Tint = new Color(Dark, 0.84f);
     }
 
@@ -51,7 +52,7 @@ public partial class ReactionPanel : HudPart
         // Who may act and how he comes to it; the question is what is under it.
         var x = Pad + this.Words(new Vector2(Pad, 8), r.ReactorName, Strong, 18, Ink) + 8;
         this.Words(new Vector2(x, 11), r.Why.ToLowerInvariant(), Body, 15, Amber);
-        this.Words(new Vector2(Pad, 31), $"{r.Bank} AP saved for this", Body, 15, Soft);
+        this.Words(new Vector2(Pad, 31), r.OneShot ? $"{r.Bank} AP, one shot" : $"{r.Bank} AP saved for this", Body, 15, Soft);
 
         // Who moves and what he is up to, over his own band.
         var wide = this.Words(new Vector2(X0, 8), r.MoverName, Strong, 18, Theirs);

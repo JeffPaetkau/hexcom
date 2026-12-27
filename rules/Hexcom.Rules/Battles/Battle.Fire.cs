@@ -8,8 +8,14 @@ namespace Hexcom.Rules.Battles;
 // Shots and grenades: how they stand, and what comes of them.
 public sealed partial class Battle
 {
-    /// <summary>Damage each hostile or squad member has been seen to take, for guessing what is left of him.</summary>
+    /// <summary>How hurt each was when the other side last had him in view, for reckoning what is left of him.</summary>
     private readonly int[] _damageSeen;
+
+    /// <summary>Somebody of the other side has him in view, and sees what state he is in, whoever did it and whenever.</summary>
+    private void SeeHowHurt(Soldier soldier) => _damageSeen[soldier.Id] = soldier.Stats.HitPoints - soldier.HitPoints;
+
+    /// <summary>What is left of him as far as the other side knows: a fresh man until he has been seen to be hurt.</summary>
+    internal int HealthSeen(Soldier soldier) => Math.Max(1, soldier.Stats.HitPoints - _damageSeen[soldier.Id]);
 
     // ---- how a shot stands ----
 
@@ -29,10 +35,15 @@ public sealed partial class Battle
         // A round through something light does half: the exposure already counts it half, so the damage of a hit is left whole here.
         var rounds = weapon.Magazine > 0 ? Math.Min(mode.Rounds, shooter.Loaded) : mode.Rounds;
         if (look.Glass) rounds--;
-        var left = Math.Max(1, target.Stats.HitPoints - _damageSeen[target.Id]);
+        var left = HealthSeen(target);
         var chances = Enumerable.Range(look.Glass ? 1 : 0, Math.Max(0, rounds)).Select(round => Settled(chance, shooter, round)).ToArray();
+        var worse = Settled(chance, 0, look.Glass ? 1 : 0) - Settled(chance, shooter, look.Glass ? 1 : 0);
         return new ShotPlan(shooter.Id, target.Id, mode, metres, exposure, chances.Length > 0 ? chances[0] : Settled(chance, shooter, 0), chances.Sum() * weapon.Damage,
-            Downs(weapon, left, chances), look.Glass, chances, look.StoppedBy(weapon.Family)) { LeansTo = look.Leaning ? field.EyeOf(from, stance, look) : null, AtLeaning = look.AtLeaning };
+            Downs(weapon, left, chances), look.Glass, chances, look.StoppedBy(weapon.Family)) 
+        {
+            LeansTo = look.Leaning ? field.EyeOf(from, stance, look) : null, AtLeaning = look.AtLeaning,
+            Earlier = FiredBy(shooter), WorseBy = worse, Worse = WorseFor(FiredBy(shooter), worse),
+        };
     }
 
     /// <summary>How many times each has fired, or thrown something that hurts, since the turn began, his own or anybody's.</summary>
@@ -197,23 +208,35 @@ public sealed partial class Battle
                 // Each side is told who was struck only if it can see him: a stray may find somebody nobody knew was there.
                 Side own = shooter.Side, blind = own.Other();
                 var seers = Audience(shooter);
-                var shot = new ShotFired(shooter.Id, target.Id, weapon.Family, weapon.Name, mode.Name, round, mode.Rounds, muzzle, end, As(own), Seen(own), id) { Leaning = aimed.Leaning };
+
+                // To those who do not know there was anybody there it goes on as if there had not been: a round that ended in the air would say so.
+                var on = hit is null ? default : Field.Fly(eye, eye.Towards(end, 1 + 60 / Math.Max(1, eye.DistanceTo(end))), weapon.Family, stopsOnGlass: true);
+                var shot = Told(own);
                 if (Seen(own) == Seen(blind)) Note(shot, seers, at);
                 else
                 {
                     Note(shot, own.Flag(), at);
-                    if (seers.Includes(blind)) Note(shot with { Struck = As(blind), StruckSoldier = Seen(blind) }, blind.Flag(), at);
+                    if (seers.Includes(blind)) Note(Told(blind), blind.Flag(), at);
                 }
+
+                ShotFired Told(Side side)
+                    => new(shooter.Id, target.Id, weapon.Family, weapon.Name, mode.Name, round, mode.Rounds, muzzle, EndFor(side), As(side), Seen(side), Unseen(side) ? null : id) { Leaning = aimed.Leaning };
+
+                bool Unseen(Side side) => hit is not null && Seen(side) is null;
+
+                Spot EndFor(Side side) => Unseen(side) ? on.At : end;
 
                 int? Seen(Side side) => hit is not null && Audience(hit).Includes(side) ? hit.Id : null;
 
-                // To those who do not know there was anybody there, the round just goes off into the dark.
-                Struck As(Side side) => hit is not null && Seen(side) is null ? Struck.Nothing : struck;
+                // The pane it would have come to is whole, so of that nothing is said.
+                Struck As(Side side) => !Unseen(side) ? struck : on.Struck == Struck.Glass ? Struck.Nothing : on.Struck;
 
-                if (!seers.Includes(blind) && (hit is not null || Opponents(shooter).Any(o => Metres(o.Hex, Hex.At(end.X, end.Z)) < 12)))
+                // Only by what this side knows itself: told whenever somebody was hit, a far one would say that somebody was.
+                var stopped = EndFor(blind);
+                if (!seers.Includes(blind) && (Seen(blind) is not null || Opponents(shooter).Any(o => Metres(o.Hex, Hex.At(stopped.X, stopped.Z)) < 12)))
                 {
-                    var rough = muzzle.Towards(end, weapon.Family == WeaponFamily.Energy ? 0.3 : 0.6);
-                    Note(new ShotGlimpsed(weapon.Family, rough, end, As(blind), Seen(blind)), blind.Flag(), at);
+                    Note(new ShotGlimpsed(weapon.Family, ShotGlimpsed.Somewhere(muzzle, stopped), stopped, As(blind), Seen(blind))
+                        { Face = As(blind) == Struck.Wall ? Faces(Unseen(blind) ? on.Id : id, muzzle.Plan) : null }, blind.Flag(), at);
                 }
 
                 if (struck == Struck.Glass && id is not null) Alter(shooter, id, true, forced: false, at);
@@ -237,6 +260,16 @@ public sealed partial class Battle
         GiveAway(shooter, target, weapon);
     }
 
+    /// <summary>The way a wall or a shut door faces, on the side of a point.</summary>
+    private double? Faces(string? id, Sites.Point side)
+    {
+        if (id is null) return null;
+        var (a, b) = Field.Site.Walls.FirstOrDefault(w => w.Id == id) is { } wall ? (wall.A, wall.B) : Field.Site.Doors.FirstOrDefault(d => d.Id == id) is { } door ? (door.A, door.B) : default;
+        if (Bearing.Of(a, b) is not { } along) return null;
+        var (x, z) = Bearing.Vector(along + 90);
+        return Bearing.Wrap(along + ((side.X - a.X) * x + (side.Z - a.Z) * z >= 0 ? 90 : -90));
+    }
+
     private (Spot At, double Share, double Force) Pick(List<(Spot At, double Share, double Force)> parts)
     {
         var roll = _dice.NextDouble() * parts.Sum(p => p.Share);
@@ -247,12 +280,14 @@ public sealed partial class Battle
 
     private void Injure(Soldier victim, int damage, Soldier? by, int at)
     {
+        // Asked before it does him any harm: he may be the only one who sees who it is.
+        var knows = by is null ? Sides.Both : Audience(by);
         var dealt = Math.Min(damage, victim.HitPoints);
         victim.HitPoints -= dealt;
         victim.Record.DamageTaken += dealt;
         var audience = Audience(victim);
-        if (audience == Sides.Both) _damageSeen[victim.Id] += dealt;
-        Note(new Hurt(victim.Id, dealt, victim.HitPoints, by?.Id), audience, at);
+        if (audience == Sides.Both) SeeHowHurt(victim);
+        Tell(who => new Hurt(victim.Id, dealt, victim.HitPoints, who));
         CryOut(victim, at);
         if (by is not null && by.Side != victim.Side) by.Record.DamageDone += dealt;
         if (!victim.Down) return;
@@ -260,7 +295,7 @@ public sealed partial class Battle
         if (by is not null && by.Side != victim.Side) by.Record.Downed++;
         victim.Bank = victim.Ap = 0;
         victim.Held = null;
-        Note(new WentDown(victim.Id, by?.Id), audience, at);
+        Tell(who => new WentDown(victim.Id, who));
         _downedBy[victim.Id] = by?.Id;
         MissAFriend(victim);
         foreach (var side in new[] { Side.Player, Side.Hostile })
@@ -269,6 +304,13 @@ public sealed partial class Battle
         foreach (var other in _everyone)
             if (other.Side != victim.Side) _tracks[victim.Id, other.Id].InView = _tracks[other.Id, victim.Id].InView = false;
         DropCore(victim, at);
+
+        // Whoever does not see who did it is not told: then it is two events, one for each side.
+        void Tell(Func<int?, BattleEvent> said)
+        {
+            if ((audience & knows) != Sides.None) Note(said(by?.Id), audience & knows, at);
+            if ((audience & ~knows) != Sides.None) Note(said(null), audience & ~knows, at);
+        }
     }
 
     /// <summary>What a shot tells everybody: the bang, the flash or the beam, and being on the wrong end of it.</summary>
@@ -335,11 +377,11 @@ public sealed partial class Battle
     }
 
     /// <summary>Everywhere a throw may burst, on the ground as a side knows it, and how likely each is.</summary>
-    private List<BlastLanding> Landings(Field field, Soldier thrower, ThrowPlan arc, Hex aimed)
+    private List<BlastLanding> Landings(Field field, double metres, ThrowPlan arc, Hex aimed)
     {
         // The scatter is even over a disc, so points spread evenly over the same disc stand for it.
         const int points = 60;
-        var scatter = Metres(thrower.Hex, aimed) * Rules.Grenades.Scatter;
+        var scatter = metres * Rules.Grenades.Scatter;
         var (x, z) = aimed.Centre;
         var hexes = scatter < LeastBlur ? new[] { aimed } : Enumerable.Range(0, points).Select(i =>
         {
@@ -354,7 +396,7 @@ public sealed partial class Battle
     /// <summary>What he has in his hand leaves it, by the throw he planned over the ground as he knows it, and comes down on the ground as it is.</summary>
     private Hex Fling(Soldier thrower, Hex aimed, GrenadeKind kind, int at)
     {
-        var arc = ThrowAt(FieldOf(thrower.Side), thrower, aimed) ?? new ThrowPlan(Body.Eye(Field.Stand(thrower.Hex), Stance.Standing), Rules.Grenades.Peaks[0], false);
+        var arc = ThrowAt(FieldOf(thrower.Side), thrower.Hex, thrower.Stance, aimed) ?? new ThrowPlan(Body.Eye(Field.Stand(thrower.Hex), Stance.Standing), Rules.Grenades.Peaks[0], false);
         var landed = Lands(Field, arc, aimed, Smear(aimed, Metres(thrower.Hex, aimed) * Rules.Grenades.Scatter)).At;
         thrower.Facing = Bearing.Of(thrower.Hex, landed) ?? thrower.Facing;
         Note(new GrenadeThrown(thrower.Id, arc.From, Field.Stand(landed), arc.Peak, 10, kind) { Leaning = arc.Leans }, Audience(thrower), at - 10);

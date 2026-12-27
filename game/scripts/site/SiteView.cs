@@ -31,6 +31,12 @@ public partial class SiteView : Node3D
     public float CutOuter { get; set; } = 0.5f;
     public float CutInner { get; set; } = 1.0f;
 
+    /// <summary>
+    /// How much of a door's leaves is left when its wall is cut: more than of any wall, so that a shut door stands up between its posts and one slid open shows
+    /// beside them, and less than a man, who has to be seen behind it.
+    /// </summary>
+    public float CutLeaf { get; set; } = 1.35f;
+
     private readonly Paints _paints = new();
     private readonly SiteBuildings _buildings;
     private readonly Dictionary<string, DoorView> _doors;
@@ -116,6 +122,16 @@ public partial class SiteView : Node3D
         return GroundAt(x, z);
     }
 
+    /// <summary>The paint of a wall where something hits it, on the side it comes from, and whether it is a steel skin there; null for a wall of no building. A door is a steel leaf.</summary>
+    public (Color Paint, bool Sheet)? Skin(string id, Vector3 at, Vector3 from)
+    {
+        var door = Site.Doors.FirstOrDefault(d => d.Id == id);
+        if ((door?.Building ?? Site.Walls.FirstOrDefault(w => w.Id == id)?.Building) is not { } name || Site.Buildings.FirstOrDefault(b => b.Id == name) is not { } building) return null;
+        var near = at + ((from - at) with { Y = 0f }).Normalized() * 0.4f;
+        var skin = SiteBuildings.Skin(name, Plan.Inside(building.Outline, new Point(near.X, near.Z)), at.Y - GroundAt(at.X, at.Z));
+        return door is null ? skin : (SiteBuildings.Leaf(name), true);
+    }
+
     /// <summary>The ground alone, decks ignored.</summary>
     public float GroundAt(float x, float z) => (float)Site.Ground.Height(x, z);
 
@@ -177,6 +193,14 @@ public partial class SiteView : Node3D
         door.Settle();
     }
 
+    /// <summary>
+    /// Whether a door is barred, as far as the squad knows. It begins as the plan has it, and a door that is seen to open is barred no longer: that is minded here.
+    /// </summary>
+    public void SetLock(string id, bool locked)
+    {
+        if (_doors.TryGetValue(id, out var door) && door.Bar is { } bar) bar.Visible = locked && door.OpenTo == 0;
+    }
+
     /// <summary>Whether it is drawn standing open, or on its way there.</summary>
     public bool DoorOpen(string id) => _doors.TryGetValue(id, out var door) && door.OpenTo > 0;
 
@@ -186,21 +210,6 @@ public partial class SiteView : Node3D
         if (!_buildings.Panes.Remove(id, out var pane)) return;
         var whole = pane.Mesh;
         pane.Mesh = SiteBuildings.Shards(whole, id.Length * 7919);
-        var box = whole.GetAabb();
-        var burst = new GpuParticles3D
-        {
-            Amount = 90, OneShot = true, Explosiveness = 0.96f, Lifetime = 1.1, Position = box.GetCenter(), Emitting = true, FixedFps = 60,
-            VisibilityAabb = new Aabb(new Vector3(-5, -4, -5), new Vector3(10, 8, 10)),
-            ProcessMaterial = new ParticleProcessMaterial
-            {
-                EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box, EmissionBoxExtents = box.Size / 2 + Vector3.One * 0.02f,
-                Spread = 180, InitialVelocityMin = 0.6f, InitialVelocityMax = 2.8f, Gravity = new Vector3(0, -9.8f, 0), AngularVelocityMin = -500, AngularVelocityMax = 500,
-                ParticleFlagRotateY = true, ScaleMin = 0.4f, ScaleMax = 1.4f,
-            },
-            DrawPass1 = new PrismMesh { Size = new Vector3(0.07f, 0.09f, 0.006f), Material = new StandardMaterial3D { AlbedoColor = new Color(0.65f, 0.8f, 0.85f, 0.7f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 0.05f, Metallic = 0.2f } },
-        };
-        AddChild(burst);
-        burst.Finished += burst.QueueFree;
     }
 
     /// <summary>The core is gone from its cradle, or back.</summary>
@@ -287,6 +296,7 @@ public partial class SiteView : Node3D
             var fade = Mathf.MoveToward(section.Fade, section.FadeTo, delta * 5f);
             if (shown == section.Cut && fade == section.Fade) continue;
             (section.Cut, section.Fade) = (shown, fade);
+            foreach (var leaf in section.Leaves) leaf.SetInstanceShaderParameter("cut_at", Mathf.Max(shown, CutLeaf));
             foreach (var part in section.Parts)
             {
                 part.SetInstanceShaderParameter("cut_at", shown);

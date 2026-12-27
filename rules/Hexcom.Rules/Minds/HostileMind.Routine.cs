@@ -171,8 +171,8 @@ public sealed partial class HostileMind
 
             if (head.Pause-- > 0) return Face(view, me, Bearing.Wrap(head.HomeFacing + head.Luck.Next(-50, 50)), Activity.Idle, "at his desk");
 
-            // Off to look in on one of the nearer posts.
-            var visit = Mates(view, me).Where(m => _heads[m.Id].Duty is Role.Sentry && (_lay.Walk(me.Hex, _heads[m.Id].Home) ?? 999) < 32).OrderBy(_ => head.Luck.Next()).FirstOrDefault();
+            // Off to look in on one of the posts, the far ones as likely as the near: nobody is to know by the third raid where to wait for him.
+            var visit = Mates(view, me).Where(m => _heads[m.Id].Duty is Role.Sentry && _lay.Walk(me.Hex, _heads[m.Id].Home) is not null).OrderBy(_ => head.Luck.Next()).FirstOrDefault();
             if (visit is null) return End(Activity.Idle, "at his desk");
             head.Partner = visit.Id;
         }

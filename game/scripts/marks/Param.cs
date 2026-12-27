@@ -14,6 +14,7 @@ internal static class Param
     public static readonly StringName Kind = "kind";
     public static readonly StringName Strength = "strength";
     public static readonly StringName Brightness = "brightness";
+    public static readonly StringName Slim = "slim";
     public static readonly StringName Phase = "phase";
     public static readonly StringName Reveal = "reveal";
     public static readonly StringName Centre = "centre";

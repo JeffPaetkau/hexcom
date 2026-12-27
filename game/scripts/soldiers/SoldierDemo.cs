@@ -46,7 +46,7 @@ public partial class SoldierDemo : Node3D
             _args[args[i][2..]] = value ? args[i + 1] : "";
         }
 
-        bool picture = Has("shot") || Has("bench") || Has("slide") || Has("lies") || Has("heights") || Has("waiting") || Has("cost") || Has("pops") || Has("aimcheck") || Has("dolly");
+        bool picture = Has("shot") || Has("bench") || Has("slide") || Has("lies") || Has("heights") || Has("falls") || Has("waiting") || Has("cost") || Has("pops") || Has("aimcheck") || Has("dolly");
         if (picture)
         {
             DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
@@ -66,6 +66,7 @@ public partial class SoldierDemo : Node3D
         Set();
         if (Has("bench")) _ = Guard(Bench());
         else if (Has("slide")) _ = Guard(Slide());
+        else if (Has("falls")) _ = Guard(Falls());
         else if (Has("heights")) _ = Guard(Heights());
         else if (Has("lies")) _ = Guard(Lies());
         else if (Has("waiting")) _ = Guard(Waits());
