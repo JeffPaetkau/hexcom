@@ -7,6 +7,7 @@ uniform sampler2D base : source_color, filter_linear_mipmap_anisotropic;    // a
 uniform sampler2D orm : filter_linear_mipmap_anisotropic;                   // open to the sky, rough, metal, dust
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D print_ : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D creases : hint_normal, repeat_enable, filter_linear_mipmap;   // more folds: others on every man, and deeper where a joint is bent
 uniform vec3 webbing : source_color = vec3(0.36, 0.33, 0.25);
 uniform vec3 dust : source_color = vec3(0.50, 0.43, 0.34);
 
@@ -16,9 +17,17 @@ instance uniform float dusty : instance_index(1) = 0.5;
 instance uniform vec3 washed : instance_index(2) = vec3(1.0);               // how his cloth has faded
 uniform float tone = 1.0;                                                  // a helmet cover is a darker, greasier cloth than a shirt: heads must be found from up there
 instance uniform vec3 skin : instance_index(3) = vec3(1.0);                  // his arms, when they are bare, against a fair man's
+instance uniform vec3 sway : instance_index(4) = vec3(0.0);                  // m: how far what hangs loose on him has stayed behind
+instance uniform vec3 bend : instance_index(5) = vec3(0.0);                  // left elbow, right elbow, knees: 0 straight, 1 as far as they go
 instance uniform float stout : instance_index(10) = 0.0;                    // a weapon is thinner than a pixel from up there: a few millimetres keep it from breaking up
 
-void vertex() { VERTEX += NORMAL * stout * smoothstep(12.0, 40.0, length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)); }
+varying float fold;
+
+// COLOR: how loosely a point hangs, and how near it is to the left elbow, the right one, and a knee or hip (life() in wear.py).
+void vertex() {
+	VERTEX += NORMAL * stout * smoothstep(12.0, 40.0, length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)) + sway * COLOR.r;
+	fold = dot(COLOR.gba, bend);
+}
 
 void fragment() {
 	vec4 c = texture(base, UV), o = texture(orm, UV);
@@ -34,6 +43,6 @@ void fragment() {
 	ROUGHNESS = mix(o.g, 0.95, d);
 	METALLIC = o.b * (1.0 - d);
 	SPECULAR = mix(0.5, 0.22, dyed);
-	NORMAL_MAP = texture(relief, UV).rgb;
+	NORMAL_MAP = texture(relief, UV).rgb + vec3((texture(creases, UV2 * 1.3 + cut * 7.0).rg - 0.5) * printed * (0.35 + 1.0 * fold), 0.0);
 	NORMAL_MAP_DEPTH = mix(1.0, 1.5, printed);
 }
