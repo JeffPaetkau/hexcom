@@ -1,7 +1,8 @@
 """Runs a program on a Windows desktop of its own that is never shown: no window, no taskbar button, no stolen focus, and the graphics card draws as usual.
 usage: python -I tools/unseen.py <seconds> <program> [arguments]      its output goes where this one's goes; the exit code is its own, 124 when time ran out
 Only one runs at a time, whoever starts it, so card times can be trusted; the others wait their turn: first come, first served,
-but every second asked for puts a run two seconds back, so ask for no more than needed. HEXCOM_FIRST=1 goes to the front: only for what Jeff waits for. None starts while Jeff has the game open.
+but every second asked for puts a run two seconds back, so ask for no more than needed. HEXCOM_FIRST=1 goes to the front and gets the processor before
+all other work: only for what Jeff waits for, and for measuring. None starts while Jeff has the game open.
 The seconds count from the start of the program, not from the start of the waiting."""
 import ctypes, os, subprocess, sys, time
 from ctypes import wintypes as w
@@ -59,7 +60,7 @@ def main():
     job = kern.CreateJobObjectW(None, None); lim = Limits(); lim.flags = 0x2000
     kern.SetInformationJobObject.argtypes = [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD]
     if not kern.SetInformationJobObject(w.HANDLE(job), 9, ctypes.byref(lim), ctypes.sizeof(lim)): raise ctypes.WinError(ctypes.get_last_error())
-    if not kern.CreateProcessW(None, ctypes.create_unicode_buffer(command), None, None, True, 0x4 | 0x08000000, None, None, ctypes.byref(s), ctypes.byref(p)):
+    if not kern.CreateProcessW(None, ctypes.create_unicode_buffer(command), None, None, True, 0x4 | 0x08000000 | (0x80 if os.environ.get('HEXCOM_FIRST') else 0), None, None, ctypes.byref(s), ctypes.byref(p)):
         raise ctypes.WinError(ctypes.get_last_error())
     kern.AssignProcessToJobObject(w.HANDLE(job), w.HANDLE(p.process)); kern.ResumeThread(w.HANDLE(p.thread))
     if kern.WaitForSingleObject(w.HANDLE(p.process), int(seconds * 1000)) == 0x102:
