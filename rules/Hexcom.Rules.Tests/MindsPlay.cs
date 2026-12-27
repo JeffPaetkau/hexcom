@@ -24,7 +24,7 @@ internal static class MindsPlay
 
     private static RuleBook Quietly(RuleBook rules)
         => Environment.GetEnvironmentVariable("HEXCOM_QUIET") is { Length: > 0 } only
-            ? rules with { Quiet = rules.Quiet with { Knife = only.Contains("knife"), Pistol = only.Contains("pistol"), Gas = only.Contains("gas"), Moment = only.Contains("moment") } } : rules;
+            ? rules with { Quiet = rules.Quiet with { Knife = only.Contains("knife"), Pistol = only.Contains("pistol"), Gas = only.Contains("gas"), Moment = only.Contains("moment"), RollCall = only.Contains("roll"), TellsOfFalls = only.Contains("falls"), WarnsAtDoors = only.Contains("doors") } } : rules;
 
     public static Rehearsal Raid(int seed, string way = "gate", bool rash = false, MindModel? model = null, Func<Battle, Action<string>>? watcher = null, Force force = Force.Specialists)
     {
