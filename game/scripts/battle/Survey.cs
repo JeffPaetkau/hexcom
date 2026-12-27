@@ -129,7 +129,7 @@ public sealed class Survey
             : _throws[(hex, toss)] = Told(Timed("throw from there", () => _view.ThrowFrom(Active!, hex, Active!.Stance, toss.At, toss.Kind)));
 
     /// <summary>Where only points are lacking it is said how many. A way too far says so itself.</summary>
-    private static OrderPlan Told(OrderPlan plan) => plan is { Allowed: false, Far: null, Short: > 0 } ? plan with { Refusal = Short(plan.Short) } : plan;
+    private static OrderPlan Told(OrderPlan plan) => plan is { Allowed: false, Far: null, Short: > 0, Order: not LeaveOrder } ? plan with { Refusal = Short(plan.Short) } : plan;
 
     /// <summary>Which way out one can leave by from there, or null. The one place that is asked, for the area on the ground as for the words, so that they never differ.</summary>
     public Rules.Sites.Place? WayOut(Hex hex) => _view.ExitAt(hex);

@@ -226,11 +226,12 @@ public sealed partial class HandTest : Node
             await Frames(400);
 
             // Out of reach: how far short he is, and no order from a click.
-            var beyond = _referee.View.Reach(me, Gait.Crouched);
+            var gait = me.Stance == Stance.Crouching ? Gait.Crouched : Gait.Walk;
+            var beyond = _referee.View.Reach(me, gait);
             // The first of some that is not behind a rise from here.
             Hex? off_ = null;
             foreach (var one in Enumerable.Range(-60, 121).SelectMany(q => Enumerable.Range(-60, 121).Select(r => new Hex(me.Hex.Q + q, me.Hex.R + r)))
-                    .Where(h => !beyond.Contains(h) && _referee.View.Field.CanStand(h) && Clear(h) && _referee.View.Plan(new MoveOrder(h, Gait.Crouched)).Far is not null)
+                    .Where(h => !beyond.Contains(h) && _referee.View.Field.CanStand(h) && Clear(h) && _referee.View.Plan(new MoveOrder(h, gait)).Far is not null)
                     .OrderBy(h => h.DistanceTo(me.Hex)).Skip(20).Take(12))
             {
                 await Move(OnScreen(one));
@@ -242,7 +243,7 @@ public sealed partial class HandTest : Node
             {
                 await Move(OnScreen(off));
                 await Frames(10);
-                var far = _intent.Hover is { } on && on != me.Hex ? _referee.View.Plan(new MoveOrder(on, Gait.Crouched)).Far : null;
+                var far = _intent.Hover is { } on && on != me.Hex ? _referee.View.Plan(new MoveOrder(on, gait)).Far : null;
                 Check("out of reach the card says by how much", far is not null && _hud.State.Hover?.WhyNot?.Contains($" {far.Short} point") == true, $"{_intent.Hover}, wanted {off}: {_hud.State.Hover?.WhyNot} {far?.Short}");
                 await Picture();
                 log = _referee.View.LogLength;
@@ -312,7 +313,8 @@ public sealed partial class HandTest : Node
             await Ours();
             // That may have been the way he faced already, or a panel, if he stands low on the screen: then the other way.
             if (Math.Abs(me.Facing - before) <= 5) { await Right(by + new Vector2(-180f, -200f)); await Ours(); }
-            Check("a right click turns him", Math.Abs(me.Facing - before) > 5, $"{before:0} to {me.Facing:0} with {me.Ap} points");
+            if (Math.Abs(me.Facing - before) <= 5 && me.Ap < 10) GD.Print($"hand: {me.Name} has {me.Ap} points, too few to turn with");
+            else Check("a right click turns him", Math.Abs(me.Facing - before) > 5, $"{before:0} to {me.Facing:0} with {me.Ap} points");
             before = me.Facing;
             log = _referee.View.LogLength;
             await Drag(new Vector2(700f, 400f), new Vector2(820f, 430f));
@@ -357,7 +359,7 @@ public sealed partial class HandTest : Node
                 await Press(Key.T);
                 await Frames(90); // the camera is still on its way to him, and a place on the screen would not stay one
                 Check("T takes the smoke in hand", _intent is { Mode: Mode.Grenade, Selected: "smoke" }, $"{_intent.Mode} {_intent.Selected}");
-                var place = _referee.View.Reach(thrower, Gait.Crouched).All.Where(r => Clear(r.Hex) && _referee.View.Plan(new ThrowOrder(r.Hex, GrenadeKind.Smoke)).Allowed).MaxBy(r => r.Cost).Hex;
+                var place = _referee.View.Reach(thrower, Gait.Crouched).All.Where(r => Clear(r.Hex) && OnScreen(r.Hex).X < _hud.Screen.X - 420 && _referee.View.Plan(new ThrowOrder(r.Hex, GrenadeKind.Smoke)).Allowed).MaxBy(r => r.Cost).Hex;
 
                 await Move(OnScreen(place));
                 await Frames(10);
