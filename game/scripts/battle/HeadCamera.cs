@@ -146,7 +146,8 @@ public sealed class HeadCamera : ILensHolder
         (_x, _y, _z) = (new(off.X), new(head.Y), new(off.Z));
         _yaw = new(Wanted(him));
         _pitch = new(Tilt(him));
-        (_glance, _above) = (new(0), new(Aims ? AboveAim : Above));
+        _above = new(Height());
+        _glance = new(0);
         (_aside, _back) = (new(Side(true)), new(Back));
         (_placed, _pace, _way, _within) = (true, 0, default, false);
     }
@@ -166,7 +167,7 @@ public sealed class HeadCamera : ILensHolder
         // From hex to hex he goes a little to and fro.
         _yaw.To(_yaw.Now + Mathf.AngleDifference(_yaw.Now, Wanted(him)), walks ? 0.6f : 0.4f, quick, Mathf.DegToRad(200f));
         _glance.To(Aims ? 0 : Mathf.Clamp(Glance, -1f, 1f) * Mathf.DegToRad(Neck), 0.4f, delta, Mathf.DegToRad(150f));
-        _above.To(Aims ? AboveAim : Above, 0.4f, quick);
+        _above.To(Height(), 0.4f, quick);
         _pitch.To(Tilt(him), 0.5f, quick);
         _aside.To(Side(false), 0.25f, quick);
         // What will be behind him in half a second it draws in for now, and comes out again slowly.
@@ -188,6 +189,9 @@ public sealed class HeadCamera : ILensHolder
         var there = Mathf.AngleDifference(facing, Mathf.DegToRad(Bearings.From(him.Feet, at)));
         return facing + (Aims ? there : Mathf.Clamp(there, -Mathf.DegToRad(Neck), Mathf.DegToRad(Neck)));
     }
+
+    /// <summary>However far up or down he looks, his head stays in the same place in the picture, above the panel at the foot of it.</summary>
+    private float Height() => Mathf.Clamp((Aims ? AboveAim : Above) + Back * (Mathf.Tan(_pitch.Now) - Mathf.Tan(Mathf.DegToRad(DownIndoors))), -0.08f, 0.2f);
 
     /// <summary>How far down he looks, radians: at whoever is watched, or along the ground before him.</summary>
     private float Tilt(Actor him)

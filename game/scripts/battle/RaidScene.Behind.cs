@@ -72,6 +72,8 @@ public partial class RaidScene
             _settings.Save();
             _hud.Options = _settings.Pages();
             _head.Switch(behind);
+            _tips.Done("see");
+            if (behind) _tips.Say("aside");
         }
     }
 }
