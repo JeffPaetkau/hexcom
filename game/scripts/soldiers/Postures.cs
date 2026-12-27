@@ -65,13 +65,17 @@ public static class Postures
     {
         Pose p = crouched ? Crouched(SoldierMood.Combat, weapon) : Standing(SoldierMood.Combat, weapon);
         // The body takes a third of the barrel's rise and fall, and the cheek goes to the stock.
-        p.Hip = crouched ? new(6, -24, 0) : new(3, -26, 0);
-        p.Chest = new(crouched ? 17 : 14, -34, 3);
-        p.Chest.X -= up * 0.38f; p.Hip.X -= up * 0.15f;
-        p.Head = new(13 - up, 2, 17);
+        p.Hip = crouched ? new(9, -16, 0) : new(8, -13, 0);
+        p.Chest = new(crouched ? 23 : 21, -17, 1);
+        p.Chest.X -= up * 0.75f; p.Hip.X -= up * 0.2f;
+        p.Head = new(10 - up, 0, 13);
+        p.RightElbow = new(0.42f, -1, 0.10f); p.LeftElbow = new(-0.10f, -1, 0.02f);
         p.Shoulder(weapon, 0, up);
         p.Aiming = 1;
-        if (!crouched) p.Pelvis = new(0.0f, 0.955f, -0.015f);
+        if (crouched) return p;
+        // Feet apart, one ahead, knees soft, and his weight on the front one: he leans into it.
+        p.Pelvis = new(-0.01f, 0.945f, -0.075f);
+        p.FootL = new(-0.170f, 4, -0.37f); p.FootR = new(0.180f, -30, 0.10f);
         return p;
     }
 

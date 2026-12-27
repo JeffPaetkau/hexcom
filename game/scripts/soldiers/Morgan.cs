@@ -86,7 +86,9 @@ internal sealed class Morgan
     /// <summary>His own carbine, measured in his hands in the hero pose; the left hand a little nearer, where every posture can reach it.</summary>
     public static readonly WeaponSpec Carbine = WeaponSpec.Of(WeaponKind.EnergyCarbine) with
     {
-        Butt = new(0, 0.006f, 0.205f),                       // low in the shoulder, so that the sight comes up to his eye
+        Butt = new(0, 0.002f, 0.194f),
+        // Through the tube of his red dot, which wants no particular distance.
+        Ring = new(0, 0.154f, -0.040f), Post = new(0, 0.154f, -0.110f), Relief = 0.11f,
         Muzzle = new(0, 0.0844f, -0.640f),
         ForeEnd = new(-0.0223f, 0.0715f, -0.310f),
         Magazine = new(-0.012f, -0.075f, -0.095f),

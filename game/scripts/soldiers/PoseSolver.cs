@@ -21,8 +21,32 @@ public sealed class PoseSolver
     /// <summary>Where the butt sits, from the shoulders, in the chest's frame.</summary>
     public static readonly Vector3 Pocket = new(0.150f, -0.010f, -0.125f);
 
-    /// <summary>Taking aim he lifts it to his cheek.</summary>
-    public static readonly Vector3 Cheek = new(0.128f, 0.058f, -0.128f);
+    /// <summary>Taking aim he has it higher, in the hollow inside the shoulder: about there, and exactly there for what he has on by <see cref="Fit"/>.</summary>
+    public Vector3 ButtAt { get; private set; } = Hollow;
+    private static readonly Vector3 Hollow = new(0.104f, 0.060f, -0.110f);
+    private Vector3[]? _pockets;
+
+    public void Fits(Vector3[] pockets) => _pockets = pockets;
+
+    internal void Shift(Vector3 by) => ButtAt += by;
+
+    private void Pocketed(Vector3 aim, float tilt)
+    {
+        if (_pockets == null) return;
+        float up = Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(aim.Y, -1, 1)));
+        float[] at = Fit.Pitches;
+        ButtAt = up < at[1] ? _pockets[0].Lerp(_pockets[1], Mathf.Clamp((up - at[0]) / (at[1] - at[0]), 0, 1)) : _pockets[1].Lerp(_pockets[2], Mathf.Clamp((up - at[1]) / (at[2] - at[1]), 0, 1));
+        ButtAt += (_pockets[tilt > 0 ? 3 : 4] - _pockets[1]) * Mathf.Clamp((Mathf.Abs(tilt) - 1) / Fit.Tilt, 0, 1);
+    }
+
+    /// <summary>His right eye, from the joint of the head.</summary>
+    public static readonly Vector3 Eye = new(0.033f, 0.0477f, -0.0978f);
+
+    /// <summary>How near the sight his eye may be, and how far from it.</summary>
+    private const float Nearest = 0.045f, Furthest = 0.150f;
+
+    /// <summary>Degrees: his head over on the stock, and the right shoulder up behind the butt.</summary>
+    private const float Over = 14, Shrug = 17, Bowed = 10;
 
     private static readonly Vector3 SlungAt = new(-0.04f, -0.22f, 0);
 
@@ -92,19 +116,27 @@ public sealed class PoseSolver
         look.X = p.Chest.X + Mathf.Clamp(look.X - p.Chest.X, -55, 45);
         Quaternion headQ = Rig.Turn(look).GetRotationQuaternion();
         if (body != null) headQ = headQ.Slerp(body.Head, real);
-        Turns[Rig.Neck] = new Basis(chestQ.Slerp(headQ, 0.45f));
-        Turns[Rig.Head] = new Basis(headQ);
-        Place(Rig.Head);
+        Quaternion neckQ = chestQ.Slerp(headQ, 0.45f);
 
         Vector3 shoulders = Joints[Rig.Chest] + chest * (Rig.Shoulders - Rig.Rest[Rig.Chest]);
         ChestFrame = new Transform3D(chest, shoulders);
+        Transform3D aimed = Transform3D.Identity;
+        if (p.Aiming > 0)
+        {
+            Quaternion down, onto;
+            Pocketed(aim, p.Chest.Z);
+            (aimed, onto, down) = Aimed(chest, shoulders, weapon, aim);
+            headQ = headQ.Slerp(down, p.Aiming); neckQ = neckQ.Slerp(onto, p.Aiming);
+        }
+
+        _shrug = p.Aiming * Shrug;
+        Turns[Rig.Neck] = new Basis(neckQ);
+        Turns[Rig.Head] = new Basis(headQ);
+        Place(Rig.Head);
 
         var gun = new Transform3D(chest * new Basis(p.GunTurn), shoulders + chest * p.Gun);
         if (p.Aiming > 0)
-        {
-            Basis barrel = LookAlong(aim);
-            gun = gun.InterpolateWith(new Transform3D(barrel, shoulders + chest * Cheek - barrel * weapon.Butt), p.Aiming);
-        }
+            gun = gun.InterpolateWith(aimed, p.Aiming);
 
         if (p.Slung > 0)
         {
@@ -162,6 +194,34 @@ public sealed class PoseSolver
 
     /// <summary>He is somewhere else or somebody else: nothing to go on from.</summary>
     public void Forget() => System.Array.Clear(_bent);
+
+    private float _shrug;
+
+    /// <summary>
+    /// Butt in the shoulder, cheek on the stock, eye behind the sights. The butt says where the weapon is; his head looks along it, a little over to it, and
+    /// his neck goes the one way that brings his eye on to the line through ring and post. If it is too short for that the weapon comes the rest of the way.
+    /// </summary>
+    private (Transform3D Gun, Quaternion Neck, Quaternion Head) Aimed(Basis chest, Vector3 shoulders, WeaponSpec weapon, Vector3 aim)
+    {
+        Basis barrel = LookAlong(aim), head = barrel * Rig.Turn(Bowed, 0, Over);
+        var gun = new Transform3D(barrel, shoulders + chest * ButtAt - barrel * weapon.Butt);
+        Vector3 ring = gun * weapon.RearSight, back = (ring - gun * weapon.FrontSight).Normalized();
+        Vector3 bone = Rig.Rest[Rig.Head] - Rig.Rest[Rig.Neck], from = Joints[Rig.Neck] + head * Eye;
+        // The eye is a neck's length from `from`: where along the line of sight is that?
+        float middle = (from - ring).Dot(back), length = bone.Length(), off = (ring + back * middle - from).Length();
+        float half = off < length ? Mathf.Sqrt(length * length - off * off) : 0;
+        float near = middle - half, far = middle + half;
+        float at = Mathf.Clamp(Mathf.Abs(near - weapon.Relief) < Mathf.Abs(far - weapon.Relief) ? near : far, Nearest, Furthest);
+        Vector3 way = (ring + back * at - from).Normalized();
+        Basis usual = new(chest.GetRotationQuaternion().Slerp(head.GetRotationQuaternion(), 0.45f)), neck = Between(usual * bone, way) * usual;
+        Vector3 eye = from + neck * bone, line = ring + back * (eye - ring).Dot(back);
+        gun.Origin += eye - line;
+        Short = (eye - line).Length();
+        return (gun, neck.GetRotationQuaternion(), head.GetRotationQuaternion());
+    }
+
+    /// <summary>For checks: how far the weapon had to leave the shoulder for the eye.</summary>
+    public float Short { get; private set; }
 
     private Vector3 Swung(int limb, Vector3 along, Vector3 bend)
     {
@@ -269,14 +329,15 @@ public sealed class PoseSolver
         Vector3 wrist = palm.Origin - handTurn * (rest.Origin - Rig.Rest[hand]);
 
         // The shoulder goes with a far reach, as a man's does.
-        Turns[clavicle] = Turns[Rig.Chest];
+        Basis bears = right && _shrug > 0 ? Turns[Rig.Chest] * Rig.Turn(0, 0, -_shrug) : Turns[Rig.Chest];
+        Turns[clavicle] = bears;
         Place(clavicle); Place(upper);
         Vector3 span = wrist - Joints[upper];
         float length = (Rig.Rest[lower] - Rig.Rest[upper]).Length() + (Rig.Rest[hand] - Rig.Rest[lower]).Length();
         float want = Mathf.Clamp((span.Length() - length * 0.80f) / length, 0, 0.35f) + 0.10f * Mathf.Clamp((Turns[Rig.Chest].Transposed() * span).Y / length + 0.2f, 0, 1.2f);
         Vector3 bone = Joints[upper] - Joints[clavicle];
         Vector3 to = bone + span.Normalized() * want * length;
-        Turns[clavicle] = Between(bone, bone.Slerp2(to, Mathf.DegToRad(26))) * Turns[Rig.Chest];
+        Turns[clavicle] = Between(bone, bone.Slerp2(to, Mathf.DegToRad(26))) * bears;
         Place(upper);
 
         Vector3 restPole = Rig.Rest[lower] - Rig.Rest[upper];

@@ -12,6 +12,14 @@ public sealed record WeaponSpec(WeaponKind Kind, string Asset)
     /// <summary>The middle of the butt pad.</summary>
     public Vector3 Butt { get; init; } = new(0, 0.055f, 0.235f);
     public Vector3 Muzzle { get; init; } = new(0, 0.075f, -0.52f);
+    /// <summary>What he looks through and over, back and front: the middle of the ring and the tip of the post.</summary>
+    public Vector3? Ring { get; init; }
+    public Vector3? Post { get; init; }
+    /// <summary>How far behind that he likes to have his eye.</summary>
+    public float Relief { get; init; } = 0.075f;
+    public Vector3 RearSight => Ring ?? new(0, Muzzle.Y + 0.055f, -0.015f);
+    public Vector3 FrontSight => Post ?? new(0, Muzzle.Y + 0.055f, Muzzle.Z * 0.7f);
+
     /// <summary>Where the left palm goes: under the fore-end, a little to the left.</summary>
     public Vector3 ForeEnd { get; init; } = new(-0.022f, 0.030f, -0.31f);
     /// <summary>Where the left hand goes to change the magazine or cell.</summary>
@@ -42,7 +50,7 @@ public sealed record WeaponSpec(WeaponKind Kind, string Asset)
         // The hands lie on it as they do on Morgan's carbine, which is the same rifle.
         [WeaponKind.ServiceRifle] = new(WeaponKind.ServiceRifle, "service_rifle")
         {
-            Butt = new(0, 0.025f, 0.232f), Muzzle = new(0, 0.090f, -0.619f), ForeEnd = new(-0.0223f, 0.068f, -0.290f), Magazine = new(-0.012f, -0.055f, -0.142f), Burst = 3, Gap = 0.085f, Kick = new(0.026f, 1.9f, 0.6f),
+            Butt = new(-0.0013f, 0.000f, 0.221f), Muzzle = new(0, 0.090f, -0.619f), Ring = new(-0.0013f, 0.1474f, -0.0143f), Post = new(-0.0013f, 0.1528f, -0.428f), ForeEnd = new(-0.0223f, 0.068f, -0.290f), Magazine = new(-0.012f, -0.055f, -0.142f), Burst = 3, Gap = 0.085f, Kick = new(0.026f, 1.9f, 0.6f),
             Right = new Transform3D(new Basis(new Vector3(-0.0633f, 0.0847f, -0.9944f), new Vector3(0.0375f, -0.9955f, -0.0872f), new Vector3(-0.9973f, -0.0428f, 0.0598f)).Orthonormalized(), new Vector3(0.0211f, 0, 0.008f)),
             Left = new Transform3D(new Basis(new Vector3(0.6474f, -0.5926f, -0.4792f), new Vector3(-0.6096f, -0.0252f, -0.7923f), new Vector3(0.4574f, 0.8051f, -0.3776f)).Orthonormalized(), new Vector3(-0.0223f, 0.068f, -0.290f)),
         },
