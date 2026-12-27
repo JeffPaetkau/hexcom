@@ -34,7 +34,7 @@ public partial class HudDemo : Node3D
     private static readonly string[] Moments =
     {
         "orders", "hover", "hover-far", "aiming", "aiming-refused", "refused", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
-        "contact", "alarm", "round", "bunched", "few", "controls", "core-other", "door", "hover-perhaps", "hover-full", "hover-safe", "danger", "danger-aiming", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-alike", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
+        "contact", "alarm", "round", "bunched", "few", "controls", "core-other", "door", "hover-perhaps", "hover-full", "hover-safe", "danger", "danger-aiming", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-alike", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "credits", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
     };
 
     public override void _Ready()
@@ -652,6 +652,7 @@ public partial class HudDemo : Node3D
             case "pause": _hud.OpenPause(); break;
             case "options": _hud.OpenPause("options"); break;
             case "controls": _hud.OpenPause("controls"); break;
+            case "credits": _hud.OpenPause("credits"); break;
             case "debrief": _hud.OpenDebrief(Won()); break;
             case "account": _hud.OpenAccount(Won()); break;
             case "account-end": _hud.OpenAccount(Won(), true); break;

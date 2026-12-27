@@ -28,9 +28,9 @@ internal static class SiteGround
         for (var z = -reach; z < reach - 1; z += Quads * cell)
             into.AddChild(Patch(site, x, z, cell, Quads, material));
 
-        // The country beyond, coarser with distance. A patch is exactly as wide as the hole inside its ring, or a second sheet of land would lie
+        // The country beyond, coarser with distance. A patch is half as wide as the hole inside its ring, so that they begin and end at its edge, or a second sheet of land would lie
         // over the first, to be paid for in every pixel and to show through floors.
-        Ring(into, site, material, reach, 576, 6, (int)(2 * reach / 6));
+        Ring(into, site, material, reach, 576, 6, (int)(reach / 6));
         Ring(into, site, material, 576, 2880, 48, 24);
 
         Scatter(into, site, paints);

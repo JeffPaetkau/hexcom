@@ -21,12 +21,14 @@ public static class Postures
                 p.Pelvis = new(0, 0.978f, -0.02f);
                 p.Hip = new(5, -12, 0); p.Chest = new(11, -16, 0); p.Head = new(1, 0, 0);
                 p.Shoulder(weapon, 14, -40);
+                Tucked(ref p);
                 p.FootL = new(-0.165f, 6, -0.27f); p.FootR = new(0.185f, -26, 0.02f);
                 break;
             default:
                 p.Pelvis = new(0, mood == SoldierMood.Combat ? 0.925f : 0.955f, 0.0f);
-                p.Hip = new(mood == SoldierMood.Combat ? 9 : 6, -20, 0); p.Chest = new(mood == SoldierMood.Combat ? 19 : 14, -26, 0); p.Head = new(4, 0, 0);
+                p.Hip = new(mood == SoldierMood.Combat ? 9 : 6, -15, 0); p.Chest = new(mood == SoldierMood.Combat ? 19 : 14, -18, 0); p.Head = new(4, 0, 0);
                 p.Shoulder(weapon, mood == SoldierMood.Combat ? 2 : 6, mood == SoldierMood.Combat ? -14 : -27);
+                Tucked(ref p);
                 p.FootL = new(-0.165f, 3, -0.33f); p.FootR = new(0.195f, -32, 0.09f);
                 break;
         }
@@ -53,8 +55,9 @@ public static class Postures
                 p.Hold(new(0.14f, -0.26f, -0.26f), 24, -14, 3);
                 break;
             default:
-                p.Hip = new(8, -20, 0); p.Chest = new(16, -26, 0); p.Head = new(5, 0, 0);
+                p.Hip = new(8, -16, 0); p.Chest = new(17, -18, 0); p.Head = new(5, 0, 0);
                 p.Shoulder(weapon, 3, mood == SoldierMood.Combat ? -9 : -20);
+                Tucked(ref p);
                 break;
         }
 
@@ -65,13 +68,17 @@ public static class Postures
     {
         Pose p = crouched ? Crouched(SoldierMood.Combat, weapon) : Standing(SoldierMood.Combat, weapon);
         // The body takes a third of the barrel's rise and fall, and the cheek goes to the stock.
-        p.Hip = crouched ? new(6, -24, 0) : new(3, -26, 0);
-        p.Chest = new(crouched ? 17 : 14, -34, 3);
-        p.Chest.X -= up * 0.38f; p.Hip.X -= up * 0.15f;
-        p.Head = new(13 - up, 2, 17);
+        p.Hip = crouched ? new(9, -16, 0) : new(8, -13, 0);
+        p.Chest = new(crouched ? 23 : 21, -17, 1);
+        p.Chest.X -= up * 0.75f; p.Hip.X -= up * 0.2f;
+        p.Head = new(10 - up, 0, 13);
+        p.RightElbow = new(0.42f, -1, 0.10f); p.LeftElbow = new(-0.10f, -1, 0.02f);
         p.Shoulder(weapon, 0, up);
         p.Aiming = 1;
-        if (!crouched) p.Pelvis = new(0.0f, 0.955f, -0.015f);
+        if (crouched) return p;
+        // Feet apart, one ahead, knees soft, and his weight on the front one: he leans into it.
+        p.Pelvis = new(-0.01f, 0.945f, -0.075f);
+        p.FootL = new(-0.170f, 4, -0.37f); p.FootR = new(0.180f, -30, 0.10f);
         return p;
     }
 
@@ -86,7 +93,7 @@ public static class Postures
         {
             p.Pelvis = new(0, 0.75f, 0.06f);
             p.Hip = new(19, -8, 0); p.Chest = new(38, -14, 0); p.Head = new(6, 0, 0);
-            if (ready) p.Shoulder(weapon, 4, -16); else p.Hold(new(0.14f, -0.27f, -0.24f), 34, -20, 4);
+            if (ready) { p.Shoulder(weapon, 4, -16); Tucked(ref p); } else p.Hold(new(0.14f, -0.27f, -0.24f), 34, -20, 4);
         }
         else if (pace == SoldierPace.Run)
         {
@@ -105,6 +112,9 @@ public static class Postures
         p.FootL = new(-0.145f, 3, -0.15f); p.FootR = new(0.145f, -5, -0.15f);
         return p;
     }
+
+    /// <summary>Elbows down along his ribs and not out like wings: less of him to hit, and nothing to catch on a door.</summary>
+    private static void Tucked(ref Pose p) { p.RightElbow = new(0.34f, -1, 0.16f); p.LeftElbow = new(-0.16f, -1, 0.03f); }
 
     private static Pose Common() => new()
     {

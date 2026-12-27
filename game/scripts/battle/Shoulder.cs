@@ -35,6 +35,7 @@ public sealed class Shoulder : ILensHolder
     private readonly Solids _solids, _fences;
     private readonly SiteView _site;
     private readonly TacticalCamera _camera;
+    private readonly Func<IEnumerable<Actor>> _everybody;
 
     private Actor? _him;
     private float _zoom = Usual, _byHandTurn, _byHandSlope, _handTurn, _handSlope;
@@ -44,9 +45,9 @@ public sealed class Shoulder : ILensHolder
     private float _chosenAside, _chosenSlope, _chosenArm = Usual, _again;
     private Vector3 _was, _speed;
 
-    public Shoulder(TacticalCamera camera, SiteView site)
+    public Shoulder(TacticalCamera camera, SiteView site, Func<IEnumerable<Actor>> everybody)
     {
-        (_camera, _site) = (camera, site);
+        (_camera, _site, _everybody) = (camera, site, everybody);
         (_solids, _fences) = (new Solids(site), new Solids(site, fences: true));
     }
 
@@ -210,6 +211,7 @@ public sealed class Shoulder : ILensHolder
         _again = 0.08f;
         var home = Around(him.Feet);
         float yaw = Facing(him) + _byHandTurn, slope = Mathf.Clamp(Wished(him, home) + _byHandSlope, Lowest, Steepest);
+        _company = Company(him, yaw, slope);
         var soon = _speed.LengthSquared() > 0.2f ? him.Chest + (_speed with { Y = 0 }).LimitLength(8f) * 0.35f : him.Chest;
 
         // He is on his way through a door: it hangs already where it will do on the other side.
@@ -221,8 +223,8 @@ public sealed class Shoulder : ILensHolder
         var lag = new Vector3(_x.Now, _y.Now, _z.Now) - him.Chest;
         float Sees(Vector3 chest, Vector3 way, Building? within)
         {
-            var whole = lag + way * _zoom;
-            return Mathf.Min(_zoom, Room(chest, whole.Normalized(), whole.Length(), within) * _zoom / whole.Length());
+            var whole = lag + way * Back;
+            return Mathf.Min(Back, Room(chest, whole.Normalized(), whole.Length(), within) * Back / whole.Length());
         }
 
         var best = float.MaxValue;
@@ -232,9 +234,9 @@ public sealed class Shoulder : ILensHolder
             if (price >= best) break;
             if (Math.Abs(turn) > most || slope + rise > Steepest) continue;
             var way = Arm(yaw + Mathf.DegToRad(turn), slope + rise);
-            var free = Mathf.Min(Sees(him.Chest, way, home), soon == him.Chest ? _zoom : Sees(soon, way, next));
+            var free = Mathf.Min(Sees(him.Chest, way, home), soon == him.Chest ? Back : Sees(soon, way, next));
             // A step nearer is a small thing, most of the way to his neck is not.
-            var short_ = 1 - free / _zoom;
+            var short_ = 1 - free / Back;
             var kept = Math.Abs(turn - _chosenAside) < 1 && Math.Abs(rise - _chosenSlope) < 1 ? 0.35f : 0;
             var cost = price + short_ * short_ * 6 + (free < 2.3f ? 30 : free < 3 ? 5 : 0) + Lost(him, slope + rise) - kept;
             if (cost >= best) continue;
@@ -253,7 +255,7 @@ public sealed class Shoulder : ILensHolder
             _over = rise;
             var clear = true;
             for (var ahead = 0f; clear && ahead < 0.9f; ahead += 0.25f)
-                clear = Sees(him.Chest, Arm(now + Mathf.Sign(left) * Math.Min(ahead, Math.Abs(left)), slope + rise), here) > _zoom * 0.7f;
+                clear = Sees(him.Chest, Arm(now + Mathf.Sign(left) * Math.Min(ahead, Math.Abs(left)), slope + rise), here) > Back * 0.7f;
             if (clear) return;
         }
         _over = 0;
@@ -264,6 +266,42 @@ public sealed class Shoulder : ILensHolder
     /// <summary>Turned aside and raised by how many degrees, and how much each is disliked: the least first.</summary>
     private static readonly (float Turn, float Rise, float Price)[] Tries =
         new[] { 0f, 12, -12, 25, -25, 40, -40, 60, -60 }.SelectMany(t => new[] { 0f, 8, 16, 26, 36, 46 }.Select(r => (t, r, Math.Abs(t) / 22 + r / 26))).OrderBy(t => t.Item3).ToArray();
+
+    /// <summary>How far it draws back and looks down for whoever stands close behind him, from none to all it may: none of ours is cut in half by the bar.</summary>
+    private float _company;
+
+    private float Back => Mathf.Max(_zoom, Mathf.Min(_zoom * (1 + 0.35f * _company), Furthest));
+
+    private float Company(Actor him, float yaw, float slope)
+    {
+        if (Watch is not null || _byHandTurn != 0 || _byHandSlope != 0 || _speed.LengthSquared() > 0.2f) return 0;
+        var most = 0f;
+        foreach (var mate in _everybody())
+        {
+            if (mate == him || mate.Side != him.Side || mate.Down || mate.Feet.DistanceTo(him.Feet) > 7) continue;
+            for (var share = 0f; share <= 1; share += 0.1f)
+            {
+                var (feet, head, aside) = Seen(mate, him, yaw, slope, share);
+                // All of him in the picture above the bar, or nothing of him in it.
+                if (feet < 17.3f || (share == 0 && (head > 21 || aside > 1.05f))) { most = Mathf.Max(most, share); break; }
+            }
+        }
+        return most;
+    }
+
+    /// <summary>How far under the middle of the picture his boots and his head are, degrees, and how far to the side, one being its edge.</summary>
+    private (float Feet, float Head, float Aside) Seen(Actor mate, Actor him, float yaw, float slope, float share)
+    {
+        var back = Mathf.Max(_zoom, Mathf.Min(_zoom * (1 + 0.35f * share), Furthest));
+        var lens = him.Chest + Arm(yaw, slope) * back;
+        var to = mate.Feet - lens;
+        Vector3 ahead = Ahead(yaw), right = new(-ahead.Z, 0, ahead.X);
+        float far = to.Dot(ahead), pitch = slope - Mathf.Lerp(Below, -1f, share);
+        if (far < 0.5f) return (90, 90, 2);
+        float Under(float up) => Mathf.RadToDeg(Mathf.Atan2(-to.Y - up, far)) - pitch;
+        var head = mate.Chest.Y - mate.Feet.Y + 0.5f;
+        return (Under(0), Under(head), Math.Abs(to.Dot(right)) / (far * Mathf.Tan(Mathf.DegToRad(FieldOfView / 2)) * 1.78f));
+    }
 
     /// <summary>The slope it would have with nothing in the way: flatter when somebody far off has to be in the picture as well.</summary>
     private float Wished(Actor him, Building? home)
@@ -277,8 +315,8 @@ public sealed class Shoulder : ILensHolder
     /// <summary>How far below the level a place is seen from behind him, degrees.</summary>
     private float Down(Actor him, Vector3 at, float slope)
     {
-        float up = him.Chest.Y + _zoom * Mathf.Sin(Mathf.DegToRad(slope)) - at.Y - 0.9f;
-        var far = new Vector2(at.X - him.Feet.X, at.Z - him.Feet.Z).Length() + _zoom * Mathf.Cos(Mathf.DegToRad(slope));
+        float up = him.Chest.Y + Back * Mathf.Sin(Mathf.DegToRad(slope)) - at.Y - 0.9f;
+        var far = new Vector2(at.X - him.Feet.X, at.Z - him.Feet.Z).Length() + Back * Mathf.Cos(Mathf.DegToRad(slope));
         return Mathf.RadToDeg(Mathf.Atan2(up, far));
     }
 
@@ -329,7 +367,7 @@ public sealed class Shoulder : ILensHolder
         _aside.To(_chosenAside, Moving, quick);
         _slope.To(Mathf.Clamp(Wished(him, Around(him.Feet)) + Mathf.Max(_chosenSlope, _over), Lowest, Steepest), _over > 0 ? 0.3f : Moving, quick);
         _arm.To(_chosenArm, _chosenArm < _arm.Now ? 0.22f : 0.6f, quick);
-        _pitch.To(Looked(him), 0.4f, quick);
+        _pitch.To(Looked(him), _company > 0 ? 0.6f : 0.4f, quick);
         var clear = Clear();
         if (clear < 3.5f && _chosenArm > 4.5f && _travel is null && Holding)
         {
@@ -350,7 +388,7 @@ public sealed class Shoulder : ILensHolder
     private float Looked(Actor him)
     {
         var slope = _slope.Now + _handSlope;
-        var pitch = slope - Below;
+        var pitch = slope - Mathf.Lerp(Below, -1f, _company);
         return Watch is not { } at ? pitch : Mathf.Clamp(Mathf.Min(pitch, Down(him, at, slope) + MostAbove), slope - MostBelow, slope);
     }
 

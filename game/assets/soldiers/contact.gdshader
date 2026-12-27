@@ -6,14 +6,16 @@ instance uniform vec4 left = vec4(0.0);
 instance uniform vec4 right = vec4(0.0);
 instance uniform vec4 hips = vec4(0.0);
 instance uniform vec4 chest = vec4(0.0);
+instance uniform vec2 slope = vec2(0.0);
 
 varying vec2 at;
 
 void vertex() {
 	at = VERTEX.xz;
+	VERTEX.y += dot(slope, at);
 	vec3 v = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	VERTEX = v;
-	POSITION = PROJECTION_MATRIX * vec4(v * (1.0 - 0.05 / max(length(v), 0.1)), 1.0);
+	POSITION = PROJECTION_MATRIX * vec4(v * (1.0 - 0.12 / max(length(v), 0.1)), 1.0);
 	NORMAL = MODELVIEW_NORMAL_MATRIX * NORMAL;
 }
 

@@ -55,7 +55,7 @@ internal sealed class Paints
         Ground.SetShaderParameter("surface_soft", surface);
         Decals = Of("site_decal");
         Decals.SetShaderParameter("sheet", GD.Load<Texture2D>("res://assets/site/site_decals.png"));
-        Decals.RenderPriority = 1;
+        Decals.RenderPriority = -3;      // then the dark under a man, then smoke, then everything else that is seen through
         DecalsInside = (ShaderMaterial)Decals.Duplicate();
         DecalsInside.SetShaderParameter("sky", 0.5f);
         Scrub = Of("site_scrub");

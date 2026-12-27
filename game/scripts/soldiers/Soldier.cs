@@ -67,6 +67,8 @@ public partial class Soldier : Node3D
         s._body = new SoldierBody(s, look, s._weapon);
         s._gait.Be(new Manner((int)(s._luck.Randi() % 100000), s._luck.RandfRange(0.95f, 1.05f), s._luck.RandfRange(0.8f, 1.2f), s._luck.RandfRange(-1.5f, 2.5f)));
         if (look.Faction == Faction.Enemy) s._solver.Behind = 0.185f;
+        Vector3[] pockets = Fit.Pocket(Morgan.Plays(look) ? "morgan" : look.Outfit, s._body, s._weapon);
+        s._solver.Fits(pockets); s._trial.Fits(pockets);
         s._feet.Landed += (_, at) => s.Cue?.Invoke(SoldierCue.Step, at);
         return s;
     }
@@ -84,6 +86,10 @@ public partial class Soldier : Node3D
 
     /// <summary>The height of the ground at a place, if it is not flat between the points of a route.</summary>
     public Func<Vector3, float>? Ground { get; set; }
+
+    /// <summary>How high the ground lies round him, for the dark beneath him to lie along it.</summary>
+    public Func<Vector3, float>? Lie { get; set; }
+    private Transform3D? _lay;
 
     /// <summary>A moment inside an action, with its place in the world.</summary>
     public event Action<SoldierCue, Vector3>? Cue;
@@ -221,9 +227,15 @@ public partial class Soldier : Node3D
     {
         int n = rounds ?? _weapon.Burst;
         var clip = new Clip { Timed = true };
-        for (int i = 0; i < n; i++) clip.On(0.04f + i * _weapon.Gap, s => s.Shoot());
-        return Do(clip.Key(0.04f + (n - 1) * _weapon.Gap + 0.36f, null));
+        // His finger lies along the rifle until now.
+        clip.On(0, s => s._firing = First + (n - 1) * _weapon.Gap + 0.18f);
+        for (int i = 0; i < n; i++) clip.On(First + i * _weapon.Gap, s => s.Shoot());
+        return Do(clip.Key(First + (n - 1) * _weapon.Gap + 0.36f, null));
     }
+
+    /// <summary>From the order to the first round: as long as a finger needs to the trigger.</summary>
+    private const float First = 0.12f;
+    private float _firing;
 
     public Task Reload() => Do(Actions.Reload(_weapon));
 
@@ -366,6 +378,7 @@ public partial class Soldier : Node3D
     /// <summary>Moves him on by this many seconds, times <see cref="Speed"/>.</summary>
     public void Advance(float seconds)
     {
+        using var part = Stalls.Of("soldier");
         _body?.Advance(seconds);
         if (Shown == SoldierHighlight.Ghost && _started) return;
         float dt = Mathf.Min(seconds * Speed, 2f);
@@ -495,7 +508,7 @@ public partial class Soldier : Node3D
         Vector3 aim = Vector3.Forward;
         if (_target is { } target)
         {
-            Vector3 pocket = _solver.ChestFrame.Origin == Vector3.Zero ? new Vector3(0, Stance == SoldierStance.Crouched ? 1.0f : 1.45f, 0) : _solver.ChestFrame * PoseSolver.Cheek;
+            Vector3 pocket = _solver.ChestFrame.Origin == Vector3.Zero ? new Vector3(0, Stance == SoldierStance.Crouched ? 1.0f : 1.45f, 0) : _solver.ChestFrame * _solver.ButtAt + Vector3.Up * (_weapon.Muzzle.Y - _weapon.Butt.Y);
             aim = (ToLocal(target) - pocket).Normalized();
             _aimUp = Mathf.Clamp(Mathf.RadToDeg(Mathf.Asin(aim.Y)), -60, 65);
         }
@@ -512,7 +525,9 @@ public partial class Soldier : Node3D
         Curb(ref p, dt);
         GuardWeapon(ref p, dt);
         LeanPose(ref p);
+        Pose calm = p;
         Springs(ref p, act, life);
+        Spare(calm, ref p, life);
 
         if (!_gait.Active && _fallen == null)
         {
@@ -536,6 +551,8 @@ public partial class Soldier : Node3D
 
         if (Instant) _solver.Forget();
         _solver.Pace(life);
+        _firing = Mathf.Max(0, _firing - life);
+        _solver.Press = Mathf.MoveToward(_solver.Press, _firing > 0 ? 1 : 0, life / (_firing > 0 ? 0.09f : 0.2f));
         _solver.Solve(p, Boot(0), Boot(1), _weapon, aim, _kick);
         if (Squeeze()) _solver.Solve(p, Boot(0), Boot(1), _weapon, aim, _kick);
         _solver.Settle();
@@ -568,6 +585,19 @@ public partial class Soldier : Node3D
         if (_gait.InAir(side) || !_gait.Active && _feet[side].Moving || _shown.Loose > 0 || _shown.Real > 0) return null;
         int bone = side == 0 ? Rig.FootL : Rig.FootR;
         return ToGlobal(_solver.Joints[bone] + _solver.Turns[bone] * new Vector3(0, -Rig.AnkleHeight, _feet[side].Pitch >= 0 ? -Rig.BallAhead : Rig.HeelBehind) + (_feet[side].Pitch >= 0 ? Vector3.Zero : Rig.Turn(0, Boot(side).Yaw, 0) * new Vector3(0, 0, -Rig.BallAhead - Rig.HeelBehind)));
+    }
+
+    /// <summary>For the demo's checks, in centimetres on the skin as it is drawn.</summary>
+    internal string HowHeAims()
+    {
+        _body!.Write(_solver, _solver.Gun, 0);
+        Transform3D gun = _solver.Gun;
+        Vector3 eye = _solver.Joints[Rig.Head] + _solver.Turns[Rig.Head] * PoseSolver.Eye, ring = gun * _weapon.RearSight, back = (ring - gun * _weapon.FrontSight).Normalized();
+        float relief = (eye - ring).Dot(back), off = (eye - ring - back * relief).Length();
+        float? gap = Fit.Of(_body.Figure)?.About(gun * _weapon.Butt, 0.30f).Gap(gun, _weapon);
+        float cheek = Fit.Of(_body.Face)?.Near(_body.Gun.Mesh, gun, at => at.Z > 0.02f && at.Y > 0.02f, bone => bone.Contains("head")) ?? 9;
+        Vector3 neck = _solver.Turns[Rig.Chest].Transposed() * _solver.Turns[Rig.Neck] * Vector3.Up;
+        return $"aiming {_pose.Aiming:0.00}  eye off the line {off * 100:0.00} cm, {relief * 100:0.0} behind the ring; butt off the shoulder {(gap ?? 9) * 100:0.0} cm (weapon gave way {_solver.Short * 100:0.0}); cheek to stock {cheek * 100:0.0} cm; neck bent {Mathf.RadToDeg(neck.AngleTo(Vector3.Up)):0}; pocket {_solver.ButtAt}";
     }
 
     /// <summary>For the demo's checks: how far boots on the ground and hands on the weapon are from where they belong, and the sharpest bend of an ankle.</summary>
@@ -614,7 +644,17 @@ public partial class Soldier : Node3D
         if (_gunAt.Origin.Y < floor) { _gunAt.Origin.Y = floor; _gunSpeed = Vector3.Zero; }
     }
 
-    private void Draw() => _body?.Write(_solver, GunNow, (FloorHeight - GlobalPosition.Y) / Scale.Y);
+    private void Draw()
+    {
+        using var part = Stalls.Of("soldier.draw");
+        if (_body is { } body && Lie is { } lie && (_lay is not { } was || was.Origin.DistanceSquaredTo(GlobalPosition) > 0.002f || was.Basis.Z.Dot(GlobalBasis.Z) < 0.995f))
+        {
+            _lay = GlobalTransform;
+            Vector3 at = GlobalPosition, x = GlobalBasis.X.Normalized() * 0.6f, z = GlobalBasis.Z.Normalized() * 0.6f;
+            body.Slope = new Vector2(lie(at + x) - lie(at - x), lie(at + z) - lie(at - z)).Clamp(-0.9f, 0.9f) / 1.2f;
+        }
+        _body?.Write(_solver, GunNow, (FloorHeight - GlobalPosition.Y) / Scale.Y);
+    }
 
     /// <summary>The floor under him in the world: where he stands, or the ground below a ladder or a leap.</summary>
     private float FloorHeight => Ground?.Invoke(GlobalPosition) ?? GlobalPosition.Y;

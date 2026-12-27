@@ -129,6 +129,7 @@ public sealed partial class Playback : Node
 
     public override void _Process(double delta)
     {
+        using var part = Stalls.Of("play");
         while (_referee.Take(out var item))
         {
             if (item is IEnumerable<object> many) _waiting.AddRange(many);
@@ -165,7 +166,7 @@ public sealed partial class Playback : Node
             if (!_acts[i].Done) continue;
             var done = _acts[i];
             _acts.RemoveAt(i);
-            done.Finish?.Invoke();
+            using (Stalls.Of("play.finish")) done.Finish?.Invoke();
         }
         _acts.AddRange(_begun);
         _begun.Clear();
@@ -195,7 +196,7 @@ public sealed partial class Playback : Node
                 if (_acts.Count > 0 || _begun.Count > 0 || !Reach(snapshot.Clock)) return;
                 _waiting.RemoveAt(0);
                 _clock = snapshot.Clock;
-                _stage.Set(snapshot);
+                using (Stalls.Of("stage")) _stage.Set(snapshot);
                 _cast.Settle();
                 continue;
             }
@@ -210,7 +211,8 @@ public sealed partial class Playback : Node
             }
 
             _waiting.RemoveAt(0);
-            Play(next);
+            Stalls.Doing = next.GetType().Name;
+            using (Stalls.Of("play:" + Stalls.Doing)) Play(next);
             LastPlayed = next.GetType().Name;
             Played?.Invoke(next);
         }

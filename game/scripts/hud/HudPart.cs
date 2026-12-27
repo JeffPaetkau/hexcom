@@ -114,6 +114,7 @@ public abstract partial class HudPart : Control
 
     public override void _Process(double delta)
     {
+        using var part = Stalls.Of("hud.part");
         var step = Mathf.Min((float)delta, 0.05f);
         var moving = _reveal.Step(step, 18f);
         // Nothing of the battle shows through a page, and nothing on it grows old behind one.
@@ -137,6 +138,7 @@ public abstract partial class HudPart : Control
 
     public override void _Draw()
     {
+        using var part = Stalls.Of("hud.draw");
         var began = Time.GetTicksUsec();
         Zones.Clear();
         Paint();

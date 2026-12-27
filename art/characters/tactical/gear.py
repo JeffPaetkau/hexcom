@@ -311,7 +311,7 @@ WEARS = {
         "a3": ["head_c", "helmet_covered", "straps", "headset", "gaiter", "goggles", "radio"],
         "a4": ["head_a", "helmet", "straps", "headset", "scarf", "gaiter", "glasses"],
         "a5": ["head_b", "helmet", "straps", "headset", "scarf", "goggles_up", "radio"],
-        "a6": ["head_c", "field_cap", "headset", "scarf"],
+        "a6": ["head_c", "helmet_covered", "straps", "headset", "scarf"],
     },
     "enemy": {
         "b1": ["head_d", "helmet", "straps", "scarf"] + KIT,
@@ -322,5 +322,5 @@ WEARS = {
         "b6": ["head_f", "helmet", "straps", "goggles_up", "scarf"] + KIT,
         "officer": ["head_d", "beret", "belt", "radio"],
     },
-    "off": {"off1": ["head_e", "field_cap", "waist"], "off2": ["head_f", "rig", "waist"], "off3": ["head_d", "belt"]},
+    "off": {"off1": ["head_e", "waist"], "off2": ["head_f", "rig", "waist"], "off3": ["head_d", "belt"]},
 }

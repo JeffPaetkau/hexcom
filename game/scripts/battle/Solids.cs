@@ -56,6 +56,8 @@ public sealed class Solids : IRoom
         }
     }
 
+    public float Ground(Vector3 at) => _site.HeightAt(at.X, at.Z);
+
     private void Add(Box box)
     {
         var x = Math.Abs(box.Way.X) * box.Along + Math.Abs(box.Way.Y) * box.Across + Around;

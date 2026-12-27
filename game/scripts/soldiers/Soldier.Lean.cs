@@ -111,7 +111,7 @@ public partial class Soldier
                 LeanLegs(ref p, plan, 1);
                 Vector3 back = facing.Inverse() * plan.Shift / size;
                 _trial.Solve(p, On(p.FootL, p.HeelL, 0), On(p.FootR, p.HeelR, 1), _weapon, aim, Vector3.Zero);
-                Vector3 head = _trial.Joints[Rig.Head] + _trial.Turns[Rig.Head] * EyeInHead, muzzle = _trial.Gun * _weapon.Muzzle;
+                Vector3 head = _trial.Joints[Rig.Head] + _trial.Turns[Rig.Head] * PoseSolver.Eye, muzzle = _trial.Gun * _weapon.Muzzle;
                 // Aside the weapon counts, so that the round leaves on the line the rules drew; along the line the eye does. Out to the right his
                 // head and his left arm are on the wall's side of the weapon, and need a hand's breadth more.
                 Vector3 from = facing * (new Vector3(muzzle.X - (inner == 0 ? ArmRoom : 0), 0, head.Z) * size);
@@ -196,7 +196,6 @@ public partial class Soldier
         GlobalPosition += _slide * (Ease(_slid) - was);
     }
 
-    private static readonly Vector3 EyeInHead = new(0, 0.09f, -0.10f);
 
     private static float Ease(float t) => t * t * (3 - 2 * t);
 

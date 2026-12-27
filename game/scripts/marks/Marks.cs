@@ -190,8 +190,52 @@ public partial class Marks : Node3D
     /// <see cref="Arc"/> makes a plain outline if there is none to hand.
     /// </summary>
     public void ShowOverwatch(string id, Vector3 apex, IReadOnlyList<Vector2> outline, MarkSide side = MarkSide.Ours, float up = 1.5f, float down = 1.5f, float weight = 1f)
+        => ShowOverwatch(id, apex, () => outline, side, up, down, weight);
+
+    /// <summary>The same with its outline worked out on another thread, as its picture is: it is up a frame or two later, and nothing waits for it.</summary>
+    public void ShowOverwatch(string id, Vector3 apex, Func<IReadOnlyList<Vector2>> outline, MarkSide side = MarkSide.Ours, float up = 1.5f, float down = 1.5f, float weight = 1f)
     {
-        if (outline.Count < 3) { HideOverwatch(id); return; }
+        Func<Cone?> make = () => Drawn(apex, outline());
+        Action<Cone> dress = cone => PutUpCone(id, cone, apex, side, up, down, weight);
+        // One at a time for each: while the cursor turns an arc only the latest matters.
+        if (_drawing.TryGetValue(id, out var busy) && !Immediate) _drawing[id] = busy with { Next = (make, dress) };
+        else Draw(id, make, dress);
+    }
+
+    /// <summary>What an arc looks like: how far each spot is inside its edge.</summary>
+    private sealed record Cone(float[] Data, int Width, int Height, Rect2 Area, float Furthest);
+
+    private readonly Dictionary<string, (Task<Cone?> Work, Action<Cone> Dress, (Func<Cone?>, Action<Cone>)? Next)> _drawing = new();
+
+    private void Draw(string id, Func<Cone?> make, Action<Cone> dress)
+    {
+        var work = Task.Run(make);
+        _running.RemoveAll(t => t.IsCompleted);
+        _running.Add(work);
+        _drawing[id] = (work, dress, null);
+        if (!Immediate) return;
+        work.Wait();
+        PutUpCones();
+    }
+
+    private void PutUpCones()
+    {
+        if (_drawing.Count == 0) return;
+        foreach (var id in new List<string>(_drawing.Keys))
+        {
+            var (work, dress, next) = _drawing[id];
+            if (!work.IsCompleted) continue;
+            _drawing.Remove(id);
+            if (work.IsFaulted) GD.PushError($"An arc could not be drawn: {work.Exception?.InnerException}");
+            else if (work.Result is { } cone) dress(cone);
+            else if (_cones.TryGetValue(id, out var old)) old.Fade();
+            if (next is var (make, then)) Draw(id, make, then);
+        }
+    }
+
+    private static Cone? Drawn(Vector3 apex, IReadOnlyList<Vector2> outline)
+    {
+        if (outline.Count < 3) return null;
 
         var low = outline[0];
         var high = outline[0];
@@ -207,14 +251,18 @@ public partial class Marks : Node3D
         int width = Mathf.CeilToInt(size.X * perMetre) + 1, height = Mathf.CeilToInt(size.Y * perMetre) + 1;
         var texel = 1f / perMetre;
         var data = Outline.FromPolygon(outline, low, width, height, texel);
-        var area = new Rect2(low - Vector2.One * texel / 2f, new Vector2(width, height) * texel);
+        return new Cone(data, width, height, new Rect2(low - Vector2.One * texel / 2f, new Vector2(width, height) * texel), furthest);
+    }
 
+    private void PutUpCone(string id, Cone drawn, Vector3 apex, MarkSide side, float up, float down, float weight)
+    {
+        var area = drawn.Area;
         if (!_cones.TryGetValue(id, out var cone)) _cones[id] = cone = Add(new Projector("mark_cone", 1));
-        cone.Set("field", ImageTexture.CreateFromImage(Image.CreateFromData(width, height, false, Image.Format.Rf, MemoryMarshal.AsBytes(data.AsSpan()))));
+        cone.Set("field", ImageTexture.CreateFromImage(Image.CreateFromData(drawn.Width, drawn.Height, false, Image.Format.Rf, MemoryMarshal.AsBytes(drawn.Data.AsSpan()))));
         cone.Set("area", Corner(area));
         cone.Set("weight", weight);
         cone.Set("apex", apex);
-        cone.Set("furthest", furthest);
+        cone.Set("furthest", drawn.Furthest);
         cone.Set(Param.Tint, side == MarkSide.Theirs ? Theirs : side == MarkSide.Ours ? Aimed : Neutral);
         cone.Set("hatched", side == MarkSide.Theirs ? 1f : 0f);
         cone.Set("heights", new Vector2(apex.Y - down, apex.Y + up));
@@ -247,7 +295,11 @@ public partial class Marks : Node3D
     private static readonly Color SmokePale = new(0.86f, 0.90f, 0.94f);
     private readonly Dictionary<string, Projector> _patches = new();
 
-    public void HideOverwatch(string id) { if (_cones.TryGetValue(id, out var cone)) cone.Fade(); }
+    public void HideOverwatch(string id)
+    {
+        _drawing.Remove(id);
+        if (_cones.TryGetValue(id, out var cone)) cone.Fade();
+    }
 
     /// <summary>
     /// An arc's outline with straight walls taken out of it: apex, how wide, how far, and what stops the eye. For demonstrations and for
@@ -311,6 +363,8 @@ public partial class Marks : Node3D
 
         _sights ??= Add(new Projector("mark_line", 7, new ArrayMesh()));
         _sights.Rate = 20f;
+        _sights.Set("half_width", 0.006f);
+        _sights.Set("least", 0.6f);
         _sights.Mesh = ribbon.Build();
         _sights.GlobalTransform = Transform3D.Identity;
         _sights.Show();
@@ -398,9 +452,9 @@ public partial class Marks : Node3D
     /// A sign for somebody not in sight. <paramref name="blur"/> is how far off it may be in metres; <paramref name="freshness"/> runs from 1,
     /// just now, to 0, stale, and empties the ring like a clock.
     /// </summary>
-    public void ShowContact(string id, ContactMark kind, Vector3 at, float blur = 0f, float freshness = 1f, MarkSide? side = null)
+    public void ShowContact(string id, ContactMark kind, Vector3 at, float blur = 0f, float freshness = 1f, MarkSide? side = null, bool crouched = false)
     {
-        if (kind == ContactMark.LastSeen) ShowAbsent(id, at, freshness);
+        if (kind == ContactMark.LastSeen) ShowAbsent(id, at, freshness, crouched);
         else if (_absent.TryGetValue(id, out var gone)) gone.Fade();
         if (!_contacts.TryGetValue(id, out var sign)) _contacts[id] = sign = Add(new Projector("mark_ground", 4));
         var tint = side is { } s ? Of(s) : kind is ContactMark.Movement or ContactMark.Sound ? Spent : kind == ContactMark.LastSeen ? Gone : Theirs;
@@ -416,16 +470,22 @@ public partial class Marks : Node3D
     }
 
     /// <summary>
-    /// Somebody known who is not in sight: a flat figure of a standing man, turned to the viewer whichever way that is, since nobody knows which way he
+    /// Somebody known who is not in sight: the veil of a soldier as he is thought to stand or crouch, turned to the viewer whichever way that is, since nobody knows which way he
     /// faces now. It comes up about as fast as his own figure goes, and glides when news puts him elsewhere, so that he is seen to be the same man.
     /// </summary>
-    private void ShowAbsent(string id, Vector3 at, float freshness)
+    private void ShowAbsent(string id, Vector3 at, float freshness, bool crouched)
     {
         if (!_absent.TryGetValue(id, out var figure))
         {
             _absent[id] = figure = Add(new Projector("mark_absent", 3, Upright));
             figure.Rate = 3.5f;
             figure.Set(Param.Tint, Gone);
+        }
+        if ((crouched ? ManCrouching : Man) is { } picture)
+        {
+            figure.Set("picture", picture);
+            figure.Set("shows", ManShows);
+            figure.Set(Param.Tint, Veiled);
         }
         if (figure.Out) figure.GlobalPosition = at;
         _bound[id] = at;
@@ -438,10 +498,15 @@ public partial class Marks : Node3D
     /// <summary>Where each figure is on its way to.</summary>
     private readonly Dictionary<string, Vector3> _bound = new();
 
-    private static readonly Color Gone = new(0.88f, 0.64f, 0.56f);
+    private static readonly Color Gone = new(0.88f, 0.64f, 0.56f), Veiled = new(0.66f, 0.55f, 0.52f);
+
+    /// <summary>Pictures of a soldier standing and crouching for whoever is not in sight, and how much they show: metres across and up, and from the lower edge to his boots.</summary>
+    public Texture2D? Man { get; set; }
+    public Texture2D? ManCrouching { get; set; }
+    public Vector3 ManShows { get; set; }
 
     /// <summary>The shader turns it to the viewer, so it may take up as much room one way as the other.</summary>
-    private static readonly QuadMesh Upright = new() { Size = new Vector2(1.2f, 2f), CenterOffset = Vector3.Up, CustomAabb = new Aabb(new Vector3(-0.8f, -0.1f, -0.8f), new Vector3(1.6f, 2.3f, 1.6f)) };
+    private static readonly QuadMesh Upright = new() { Size = new Vector2(1.3f, 2.15f), CenterOffset = Vector3.Up, CustomAabb = new Aabb(new Vector3(-0.8f, -0.1f, -0.8f), new Vector3(1.6f, 2.3f, 1.6f)) };
 
     // ---- places to go --------------------------------------------------------------------------------------------------------
 
@@ -471,7 +536,7 @@ public partial class Marks : Node3D
     /// <summary>Everything to do with planning a move, at once. Contacts, beacons and overwatch stay.</summary>
     public void HidePlanning() { HideReach(); HideRange(); HideCursor(); HidePath(); HideGhost(); HideSightLines(); HideThrow(); HideNoise(); }
 
-    public void HideAll() { HideRange(); foreach (var mark in _all) mark.Fade(); }
+    public void HideAll() { HideRange(); _drawing.Clear(); foreach (var mark in _all) mark.Fade(); }
 
     public override void _Ready()
     {
@@ -481,10 +546,13 @@ public partial class Marks : Node3D
 
     public override void _Process(double delta)
     {
-        PutUpReach();
-        TakeRange();
+        using var part = Stalls.Of("marks");
+        using (Stalls.Of("marks.reach")) PutUpReach();
+        using (Stalls.Of("marks.arcs")) PutUpCones();
+        using (Stalls.Of("marks.range")) TakeRange();
         SlideRange((float)delta);
-        foreach (var mark in _all) mark.Tick((float)delta, Brightness);
+        foreach (var mark in _all)
+            using (Stalls.Of("mark." + mark.Kind)) mark.Tick((float)delta, Brightness);
         foreach (var (id, to) in _bound)
             if (_absent[id] is { Visible: true } figure && figure.GlobalPosition != to)
                 figure.GlobalPosition = figure.GlobalPosition.DistanceTo(to) < 0.02f ? to : figure.GlobalPosition.Lerp(to, 1f - Mathf.Exp(-9f * (float)delta));

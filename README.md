@@ -40,7 +40,7 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 | M | the camera behind the soldier, or free again: a tap changes it and is remembered (also in the options), held it shows the other view for as long |
 | | *From behind him:* right drag, Q and E or the sides of the screen turn it round him; the wheel all the way out, or W A S D, goes up to the free view; the wheel in, F, M or the next order comes back |
 | F11 | window or fullscreen |
-| Escape | back out, or the menu: options, restart, quit |
+| Escape | back out, or the menu: options, controls, restart, quit, credits |
 
 ## Layout
 
@@ -60,7 +60,7 @@ Every change to what is seen is checked with a picture. `run.sh` opens a small m
 bash run.sh 60 --scenario firefight --shot E:/somewhere/out.png      # one moment, one picture
 bash run.sh 280 --auto --seed 11 --shot-every 1 --shots E:/somewhere # a bot plays, a picture each second
 bash run.sh 110 headless --auto --seed 11                            # a whole match in seconds, no window
-bash run.sh 75 --scenario firefight --auto --size 4k --measure       # frame times and hitches; --trials finds what costs them
+bash run.sh 75 --scenario firefight --auto --size 4k --measure       # frame times and hitches; --trials finds what costs them, --stalls (with --auto --read 6: a raid from the briefing) says what was in every frame over 25 ms
 bash run.sh 60 --scenario shot --seed 3 --hand-test                  # made-up mouse and keys through a turn; with --scenario round: a grenade past a corner; with --behind-test: the camera behind the soldier
 bash run.sh 60 --auto --scenario firefight --sound-check             # what is playing, printed; nothing is heard
 bash tools/sound/test.sh shots/raid.wav                                 # a minute of a raid to listen to

@@ -18,7 +18,7 @@ public sealed class SoldierFigure : IFigure
     {
         _soldier = Soldier.Create(look);
         _soldier.Cue += (cue, _) => Threw |= cue == SoldierCue.Released;
-        if (solid is not null) _soldier.Solid = solid.Depth;
+        if (solid is not null) (_soldier.Solid, _soldier.Lie) = (solid.Depth, solid.Ground);
         if (barrier is null) return;
         _soldier.Barrier = barrier.Depth;
         _soldier.Away = barrier.Away;

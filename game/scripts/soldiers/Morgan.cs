@@ -9,7 +9,7 @@ namespace Hexcom.Game.Soldiers;
 /// <summary>
 /// The photoreal Sgt. Morgan, made light enough for the game by <c>art/characters/tactical/morgan.py</c>: his own surfaces, face and hair on
 /// 65 of his bones and one more for each knee pad. The joints of <see cref="Rig"/> were measured from him, so a <see cref="PoseSolver"/> made for the others moves him too;
-/// the bones between two of its joints take a share of the turn, and his fingers hold the carbine as they do in his hero pose.
+/// the bones between two of its joints take a share of the turn, and his fingers close round the carbine as <see cref="Hands"/> has it.
 /// </summary>
 internal sealed class Morgan
 {
@@ -23,6 +23,7 @@ internal sealed class Morgan
     /// <summary>Everything about his bones that is the same for every copy of him.</summary>
     private sealed record Plan(string[] Names, int[] Parents, Vector3[] Joints, Dictionary<string, int> At, Transform3D EyeL, Transform3D EyeR, float Sole);
 
+    private readonly Hands _hands = new(Carbine);
     private readonly Basis[] _turns;
     private readonly Vector3[] _places;
     private readonly List<MeshInstance3D> _fine = new();
@@ -86,12 +87,15 @@ internal sealed class Morgan
     /// <summary>His own carbine, measured in his hands in the hero pose; the left hand a little nearer, where every posture can reach it.</summary>
     public static readonly WeaponSpec Carbine = WeaponSpec.Of(WeaponKind.EnergyCarbine) with
     {
-        Butt = new(0, 0.006f, 0.205f),                       // low in the shoulder, so that the sight comes up to his eye
+        Butt = new(0, 0.002f, 0.194f),
+        // Through the tube of his red dot, which wants no particular distance.
+        Ring = new(0, 0.154f, -0.040f), Post = new(0, 0.154f, -0.110f), Relief = 0.11f,
+        Fingers = "carbine",
         Muzzle = new(0, 0.0844f, -0.640f),
         ForeEnd = new(-0.0223f, 0.0715f, -0.310f),
         Magazine = new(-0.012f, -0.075f, -0.095f),
-        Right = new Transform3D(new Basis(new Vector3(-0.0633f, 0.0847f, -0.9944f), new Vector3(0.0375f, -0.9955f, -0.0872f), new Vector3(-0.9973f, -0.0428f, 0.0598f)).Orthonormalized(), new Vector3(0.0211f, 0, 0.008f)),
-        Left = new Transform3D(new Basis(new Vector3(0.6474f, -0.5926f, -0.4792f), new Vector3(-0.6096f, -0.0252f, -0.7923f), new Vector3(0.4574f, 0.8051f, -0.3776f)).Orthonormalized(), new Vector3(-0.0223f, 0.0715f, -0.310f)),
+        Right = new Transform3D(new Basis(new Vector3(-0.2860f, -0.0953f, -0.9535f), new Vector3(-0.0388f, -0.9931f, 0.1110f), new Vector3(-0.9574f, 0.0688f, 0.2804f)).Orthonormalized(), new Vector3(0.0246f, -0.0038f, 0.0188f)),
+        Left = new Transform3D(new Basis(new Vector3(0.7106f, -0.4873f, -0.5076f), new Vector3(-0.4231f, 0.2804f, -0.8616f), new Vector3(0.5621f, 0.8270f, -0.0069f)).Orthonormalized(), new Vector3(-0.0119f, 0.0683f, -0.2999f)),
     };
 
     /// <summary>Whether this look is drawn as him: the squad's leader, if his files are there.</summary>
@@ -142,11 +146,10 @@ internal sealed class Morgan
             Set("lowerarm02" + end, lower * new Basis(lowerAxis, wrist * 0.30f));
             Set("wrist" + end, hand, arm + 3);
             float open = side == 0 ? s.OpenL : s.OpenR;
-            Quaternion[] grip = side == 0 ? GripL : GripR;
             for (int f = 0; f < 5; f++)
             for (int k = 0; k < 3; k++)
             {
-                Set(Fingers[side][f * 3 + k], hand * new Basis(grip[f * 3 + k].Normalized().Slerp(Quaternion.Identity, Mathf.Clamp(open, 0, 1))));
+                Set(Fingers[side][f * 3 + k], hand * new Basis(_hands.Turn(side, f * 3 + k, open, side == 1 ? s.Press : 0)));
             }
 
             Basis thigh = s.Turns[leg];
@@ -178,25 +181,6 @@ internal sealed class Morgan
     }
 
     private static readonly string[][] Fingers = new[] { "L", "R" }.Select(s => Enumerable.Range(0, 15).Select(i => $"finger{i / 3 + 1}-{i % 3 + 1}.{s}").ToArray()).ToArray();
-
-    // Thumb to little finger, root to tip, each against the wrist: printed by art/characters/tactical/morgan_hands.py from his hero pose.
-    private static readonly Quaternion[] GripL =
-    {
-        new(-0.1090f, -0.0907f, -0.0944f, 0.9854f), new(-0.1486f, -0.1911f, -0.0543f, 0.9687f), new(-0.1713f, -0.2916f, 0.0563f, 0.9394f),
-        new(-0.1916f, -0.2255f, 0.1833f, 0.9374f), new(-0.1916f, -0.2255f, 0.1833f, 0.9374f), new(-0.2042f, -0.2395f, 0.1960f, 0.9287f),
-        new(-0.1531f, -0.2060f, 0.3095f, 0.9156f), new(-0.2062f, -0.2765f, 0.3925f, 0.8526f), new(-0.2940f, -0.3861f, 0.5313f, 0.6944f),
-        new(-0.1312f, -0.1636f, 0.3494f, 0.9132f), new(-0.2111f, -0.2734f, 0.5287f, 0.7754f), new(-0.2652f, -0.3317f, 0.6531f, 0.6270f),
-        new(-0.1241f, -0.1410f, 0.3913f, 0.9009f), new(-0.1755f, -0.2081f, 0.5533f, 0.7873f), new(-0.2052f, -0.2428f, 0.6489f, 0.6913f),
-    };
-
-    private static readonly Quaternion[] GripR =
-    {
-        new(-0.1503f, 0.0306f, 0.1645f, 0.9744f), new(-0.1900f, 0.1159f, 0.1236f, 0.9670f), new(-0.2144f, 0.2176f, 0.0020f, 0.9522f),
-        new(0.1432f, -0.0873f, 0.0925f, 0.9815f), new(0.1432f, -0.0873f, 0.0925f, 0.9815f), new(0.1432f, -0.0873f, 0.0925f, 0.9815f),
-        new(-0.1713f, -0.0015f, -0.0326f, 0.9847f), new(-0.3451f, 0.1857f, -0.3721f, 0.8414f), new(-0.4196f, 0.2777f, -0.5551f, 0.6623f),
-        new(-0.1863f, 0.0831f, -0.1920f, 0.9600f), new(-0.2606f, 0.1625f, -0.3749f, 0.8747f), new(-0.3371f, 0.2352f, -0.6086f, 0.6787f),
-        new(-0.1462f, 0.0820f, -0.2335f, 0.9578f), new(-0.1594f, 0.0957f, -0.2760f, 0.9430f), new(-0.1823f, 0.1182f, -0.3555f, 0.9091f),
-    };
 
     private static Plan ReadPlan()
     {

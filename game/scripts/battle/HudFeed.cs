@@ -73,7 +73,7 @@ public sealed class HudFeed
         _shown = now;
         State = Build(phase);
         Lap?.Invoke("feed:build");
-        _hud.Show(State);
+        using (Stalls.Of("hud.show")) _hud.Show(State);
         Lap?.Invoke("feed:show");
         Ground();
         Lap?.Invoke("feed:ground");
@@ -83,6 +83,7 @@ public sealed class HudFeed
 
     private HudState Build(HudPhase phase)
     {
+        using var part = Stalls.Of("feed.build");
         var open = _intent.Open;
         var me = open ? _survey.Active : null;
         var own = _stage.OwnOf(_stage.Active ?? _stage.Viewer);
@@ -536,7 +537,7 @@ public sealed class HudFeed
     /// </summary>
     private MarkerView Absent(Contact c) => new()
     {
-        Id = $"known-{c.Subject}", Kind = MarkerKind.LastSeen, At = At(c.Place), Radius = (float)c.Blur, Age = c.RoundsOld, Label = _stage.NameOf(c.Subject),
+        Id = $"known-{c.Subject}", Kind = MarkerKind.LastSeen, Crouched = c.Stance == Stance.Crouching, At = At(c.Place), Radius = (float)c.Blur, Age = c.RoundsOld, Label = _stage.NameOf(c.Subject),
         Freshness = Mathf.Max(0.1f, Mathf.Pow(0.82f, c.RoundsOld)),
         News = c.How switch { LearnedBy.Sound => "heard", LearnedBy.Flash or LearnedBy.BeingShot => "fired", LearnedBy.Sight => "seen", _ => "reported" },
     };
@@ -631,6 +632,7 @@ public sealed class HudFeed
 
     private void Ground()
     {
+        using var part = Stalls.Of("feed.ground");
         var me = _intent.Open ? _survey.Active : null;
         // Both at once would be read as one: while the range is up the way to go is left to the path and the figure at its end.
         if (me is null || _intent.Mode != Mode.Move || _hud.Ranging)
@@ -697,6 +699,7 @@ public sealed class HudFeed
 
     private void Range(Soldier? me)
     {
+        using var part = Stalls.Of("feed.range");
         if (me is null || !RangeWanted)
         {
             _marks.HideRange();
@@ -758,15 +761,30 @@ public sealed class HudFeed
         _marks.ShowLandings(new[] { (At(far.Hex), 1f, false) });
         _marks.ShowSmoke("aim", At(far.Hex), 3f, (_, _) => true);
         _survey.WarmRange(_marks, me);
+        foreach (var kind in Enum.GetValues<ContactMark>())
+        {
+            _marks.ShowContact($"rehearsed-{kind}", kind, At(far.Hex), 1f, 1f);
+            _marked.Add($"rehearsed-{kind}");
+        }
+        _marks.ShowNoise(At(far.Hex), 6f);
+        _marks.Ripple(At(far.Hex), 4f, MarkSide.Theirs);
+        _marks.ShowBeacon("rehearsed", BeaconKind.Exit, At(far.Hex), 1f);
     }
 
     public void Rehearsed()
     {
         PutAway();
+        _marks.HideNoise();
+        _marks.HideBeacon("rehearsed");
+        foreach (var kind in Enum.GetValues<ContactMark>())
+        {
+            _marks.HideContact($"rehearsed-{kind}");
+            _marked.Remove($"rehearsed-{kind}");
+        }
         _marks.HideOverwatch("rehearsed");
         _fans.Remove("rehearsed");
         _shown = default;
-        _hud.Show(State);
+        using (Stalls.Of("hud.show")) _hud.Show(State);
         _marks.HideRange();
         _marks.HideReach();
         _marks.HidePath();
@@ -777,6 +795,7 @@ public sealed class HudFeed
 
     private void Moving(Soldier me)
     {
+        using var part = Stalls.Of("feed.moving");
         if (!_hud.Ranging && _survey.Reach is { } reach && !ReferenceEquals(reach, _reachShown))
         {
             _reachShown = reach;
@@ -841,6 +860,7 @@ public sealed class HudFeed
 
     private void AimLine(Soldier me)
     {
+        using var part = Stalls.Of("feed.aim");
         if (_intent.Target is not { } id || _cast.Of(id) is not { } target)
         {
             _marks.HideCursor();
@@ -854,6 +874,7 @@ public sealed class HudFeed
 
     private void Lob(Soldier me)
     {
+        using var part = Stalls.Of("feed.lob");
         _marks.HideSightLines();
         if (_intent.Cursor is not { } at)
         {
@@ -896,6 +917,7 @@ public sealed class HudFeed
 
     private void Fans(Soldier? me)
     {
+        using var part = Stalls.Of("feed.fans");
         var wanted = new HashSet<string>();
         // Every arc at once hides the ground, so one is shown when he is pointed at or asked, and all while another is being chosen.
         var choosing = me is not null && _intent.Mode is Mode.Overwatch or Mode.Ambush;
@@ -918,6 +940,7 @@ public sealed class HudFeed
 
     private void Contacts()
     {
+        using var part = Stalls.Of("feed.contacts");
         var wanted = new HashSet<string>();
         foreach (var marker in State.Markers)
         {
@@ -928,7 +951,7 @@ public sealed class HudFeed
             };
             if (kind is not { } k) continue;
             wanted.Add(marker.Id);
-            _marks.ShowContact(marker.Id, k, marker.At, marker.Radius, marker.Freshness);
+            _marks.ShowContact(marker.Id, k, marker.At, marker.Radius, marker.Freshness, crouched: marker.Crouched);
         }
         foreach (var gone in _marked.Except(wanted).ToList()) _marks.HideContact(gone);
         _marked.Clear();

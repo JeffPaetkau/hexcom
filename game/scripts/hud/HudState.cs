@@ -472,6 +472,9 @@ public sealed record MarkerView
     public required string Id { get; init; }
     public required MarkerKind Kind { get; init; }
 
+    /// <summary>For somebody not in sight: he is thought to be crouching.</summary>
+    public bool Crouched { get; init; }
+
     /// <summary>The place on the ground.</summary>
     public required Vector3 At { get; init; }
 

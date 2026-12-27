@@ -607,7 +607,7 @@ public partial class TagLayer : HudPart
     /// </summary>
     private void PaintAbsent(MarkerView m)
     {
-        if (!See(m.At + Vector3.Up * 2.05f, out var on) || !OnScreen(on)) return;
+        if (!See(m.At + Vector3.Up * (m.Crouched ? 1.5f : 2.05f), out var on) || !OnScreen(on)) return;
         var (first, second) = Tell(m);
         var hot = Hot == m.Id || Hud.More;
         var colour = Tint(m).Lerp(Ink, 0.4f).Fade(Mathf.Lerp(0.72f, 1f, Mathf.Clamp(m.Freshness, 0, 1)));

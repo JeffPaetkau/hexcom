@@ -45,7 +45,7 @@ public partial class SoldierDemo : Node3D
             _args[args[i][2..]] = value ? args[i + 1] : "";
         }
 
-        bool picture = Has("shot") || Has("bench") || Has("slide") || Has("cost") || Has("pops");
+        bool picture = Has("shot") || Has("bench") || Has("slide") || Has("cost") || Has("pops") || Has("aimcheck");
         if (picture)
         {
             DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
@@ -67,6 +67,7 @@ public partial class SoldierDemo : Node3D
         else if (Has("slide")) _ = Guard(Slide());
         else if (Has("cost")) _ = Guard(Cost());
         else if (Has("pops")) _ = Guard(Pops());
+        else if (Has("aimcheck")) _ = Guard(AimCheck());
         else if (Has("portraits")) _ = Guard(PortraitSheet());
         else
         {
@@ -588,6 +589,31 @@ public partial class SoldierDemo : Node3D
             GD.Print($"POP {all,-14} " + string.Join("; ", worst.OrderByDescending(w => w.Much).DistinctBy(w => w.Where[^6..]).Take(5).Select(w => $"{w.Much:0.0} cm {w.Where}")));
             foreach (Soldier s in men) s.QueueFree();
         }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>On the skin as it is drawn: eye to the line of sight, butt to the shoulder, cheek to the stock, for every outfit and way of aiming.</summary>
+    private Task AimCheck()
+    {
+        var looks = new List<SoldierLook> { new(Faction.Squad, SoldierRole.Leader), new(Faction.Enemy, SoldierRole.Officer) };
+        for (int i = 0; i < 5; i++) looks.Add(new SoldierLook(Faction.Squad, SoldierRole.Leader) { StandIn = true, Variant = i });
+        for (int i = 0; i < 6; i++) looks.Add(new SoldierLook(Faction.Enemy, SoldierRole.Sentry) { Variant = i });
+        for (int i = 0; i < 3; i++) looks.Add(new SoldierLook(Faction.Enemy, SoldierRole.Trooper) { Variant = i });
+        foreach (SoldierLook look in Has("few") ? new[] { looks[0], looks[2], looks[7], looks[^1] } : looks.ToArray())
+            foreach (string how in new[] { "level", "up", "down", "crouched", "crouched up", "lean", "crouched lean", "low ready", "wary ready", "crouched ready" })
+            {
+                Soldier s = Soldier.Create(look);
+                s.ByHand = true; _stage.AddChild(s); s.PlaceAt(Vector3.Zero, 0);
+                if (how.StartsWith("crouched")) _ = s.SetStance(SoldierStance.Crouched);
+                for (int i = 0; i < 60; i++) s.Advance(1 / 60f);
+                if (how.EndsWith("ready")) s.SetMood(how == "wary ready" ? SoldierMood.Wary : SoldierMood.Combat);
+                else if (how.EndsWith("lean")) Lean(s);
+                else Play(s, how.EndsWith("up") ? "aimup" : how == "down" ? "aimdown" : "aim");
+                for (int i = 0; i < 240; i++) s.Advance(1 / 60f);
+                GD.Print($"AIM {(Morgan.Plays(look) ? "morgan" : look.Outfit),-8} {how,-13} {s.HowHeAims()}");
+                s.QueueFree();
+            }
 
         return Task.CompletedTask;
     }

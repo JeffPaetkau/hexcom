@@ -6,6 +6,7 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable
 uniform float brightness = 1.0;
 uniform float strength = 1.0;
 uniform float half_width = 0.014;
+uniform float least = 0.95;         // and never less than this many dots of the screen to each side
 uniform float behind = 0.22;        // how much is left of it behind things
 
 uniform float slack = 0.02;         // how deep in something it may lie and still count as in front: more for lines drawn on uneven ground
@@ -22,7 +23,7 @@ void vertex() {
 	vec3 run = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 out_ = normalize(cross(run, normalize(at)));
 	float px = -at.z * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
-	float w = max(half_width, px * 0.95);
+	float w = max(half_width, px * least);
 	wide = w / (w * 4.0);
 	at += out_ * (UV.y * 4.0 + (UV2.y > 0.9 ? 2.4 : 0.0)) * w;
 	along = UV.x;

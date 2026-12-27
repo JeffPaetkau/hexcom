@@ -111,6 +111,9 @@ public partial class Marks
         _rangeOrder.RemoveFirst();
     }
 
+    /// <summary>Making its shader takes fifty milliseconds. The picture that comes from another thread may be too late to have it made behind the briefing.</summary>
+    public void ReadyRange() => _range ??= Add(new Projector("mark_range", 0));
+
     private void PutUpRange(object key, RangeGround ground, Image picture)
     {
         var began = Time.GetTicksUsec();

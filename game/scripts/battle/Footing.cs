@@ -17,7 +17,13 @@ public sealed class Footing
     public Footing(Field field, SiteView site)
     {
         _site = site;
-        foreach (var hex in field.Standable()) _spots[hex] = field.Stand(hex).ToVector();
+        foreach (var hex in field.Standable())
+        {
+            var spot = field.Stand(hex).ToVector();
+            // The rules read heights off a metre grid and the land is drawn on one of half a metre: a few centimetres, and boots sink in it.
+            var drawn = site.HeightAt(spot.X, spot.Z);
+            _spots[hex] = Mathf.Abs(drawn - spot.Y) < 0.3f ? spot with { Y = drawn } : spot;
+        }
     }
 
     public Vector3 At(Hex hex)
