@@ -77,6 +77,13 @@ internal static partial class Parts
         k.Box(Vector3.Zero, P(w - 0.12f, tall, 0.05f), dark, 0.015f);
         k.Box(P(0, 0, 0.022f), P(w - 0.17f, tall - 0.05f, 0.012f), Paints.Black.Darker(0.45f), 0.004f);
         var n = Mathf.Max(1, Mathf.RoundToInt(w / 0.62f));
+        // Whoever comes in sees it from behind: a shell to each screen, with slots for its heat.
+        for (var i = 0; i < n; i++)
+        {
+            float x = -w / 2 + 0.06f + (w - 0.12f) * (i + 0.5f) / n, wide = (w - 0.12f) / n - 0.015f;
+            k.Box(P(x, 0, -0.032f), P(wide, tall - 0.02f, 0.035f), Moulded.Darker(0.90f), 0.012f);
+            for (var q = 0; q < 3; q++) k.Box(P(x, tall * 0.22f - 0.035f * q, -0.050f), P(wide * 0.55f, 0.012f, 0.004f), Paints.Black.Darker(0.7f), 0);
+        }
         for (var i = 0; i < n; i++) k.Decal(Marks.Screen(rng.Next(4)), P(-w / 2 + 0.085f + (w - 0.17f) * (i + 0.5f) / n, 0, 0.028f), Vector3.Back, Vector3.Up, (w - 0.17f) / n - 0.05f, tall - 0.08f, null, 0.42f, 0.003f);
         k.Pop();
         for (var i = 0; i < n; i++)

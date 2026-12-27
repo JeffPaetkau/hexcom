@@ -317,7 +317,7 @@ public partial class SiteView : Node3D
             var home = Site.Buildings.First(b => b.Id == id);
             var low = eye.Y < home.RoofHeight + GroundAt(eye.X, eye.Z);
             var within = _open.Contains(id) || low && Plan.Inside(home.Outline, new Point(eye.X, eye.Z));
-            var seen = within || low && home.Outline.Average(p => p.X) is var mx && home.Outline.Average(p => p.Z) is var mz && new Point(mx, mz).DistanceTo(new Point(eye.X, eye.Z)) < 22;
+            var seen = within || low && home.Outline.Average(p => p.X) is var mx && home.Outline.Average(p => p.Z) is var mz && new Point(mx, mz).DistanceTo(new Point(eye.X, eye.Z)) < 34;
             foreach (var lamp in lamps)
             {
                 // Every lamp is paid for in every pixel it reaches. The daylight at a window reaches three strides: of one further off than a room is long nothing is seen.
