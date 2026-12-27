@@ -44,10 +44,18 @@ def wait_for_the_card(seconds):
         if not told: print('[unseen] waiting for the card', file=sys.stderr, flush=True); told = True
 
 
+def hurry(job):        # high priority for everything in it: Godot's console starts a second program, which does not inherit it
+    ids = (ctypes.c_uint64 * 65)()        # two counts of 32 bits, then the ids
+    if not kern.QueryInformationJobObject(w.HANDLE(job), 3, ctypes.byref(ids), ctypes.sizeof(ids), None): return
+    for pid in ids[1:1 + (ids[0] >> 32)]:
+        h = kern.OpenProcess(0x200, False, w.DWORD(pid))
+        if h: kern.SetPriorityClass(w.HANDLE(h), 0x80); kern.CloseHandle(w.HANDLE(h))
+
+
 def main():
     seconds, command = float(sys.argv[1]), subprocess.list2cmdline(sys.argv[2:])
     wait_for_the_card(seconds)
-    for f, r in ((user.CreateDesktopW, w.HANDLE), (kern.GetStdHandle, w.HANDLE), (kern.CreateJobObjectW, w.HANDLE)): f.restype = r
+    for f, r in ((user.CreateDesktopW, w.HANDLE), (kern.GetStdHandle, w.HANDLE), (kern.CreateJobObjectW, w.HANDLE), (kern.OpenProcess, w.HANDLE)): f.restype = r
     user.CreateDesktopW.argtypes = [w.LPCWSTR, w.LPCWSTR, ctypes.c_void_p, w.DWORD, w.DWORD, ctypes.c_void_p]
     desk = user.CreateDesktopW(NAME, None, None, 0, 0x10000000, None)
     if not desk: raise ctypes.WinError(ctypes.get_last_error())
@@ -60,10 +68,13 @@ def main():
     job = kern.CreateJobObjectW(None, None); lim = Limits(); lim.flags = 0x2000
     kern.SetInformationJobObject.argtypes = [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD]
     if not kern.SetInformationJobObject(w.HANDLE(job), 9, ctypes.byref(lim), ctypes.sizeof(lim)): raise ctypes.WinError(ctypes.get_last_error())
-    if not kern.CreateProcessW(None, ctypes.create_unicode_buffer(command), None, None, True, 0x4 | 0x08000000 | (0x80 if os.environ.get('HEXCOM_FIRST') else 0), None, None, ctypes.byref(s), ctypes.byref(p)):
+    if not kern.CreateProcessW(None, ctypes.create_unicode_buffer(command), None, None, True, 0x4 | 0x08000000, None, None, ctypes.byref(s), ctypes.byref(p)):
         raise ctypes.WinError(ctypes.get_last_error())
     kern.AssignProcessToJobObject(w.HANDLE(job), w.HANDLE(p.process)); kern.ResumeThread(w.HANDLE(p.thread))
-    if kern.WaitForSingleObject(w.HANDLE(p.process), int(seconds * 1000)) == 0x102:
+    end = time.monotonic() + seconds
+    if os.environ.get('HEXCOM_FIRST'):
+        for _ in range(8): hurry(job); kern.WaitForSingleObject(w.HANDLE(p.process), 500)
+    if kern.WaitForSingleObject(w.HANDLE(p.process), max(0, int((end - time.monotonic()) * 1000))) == 0x102:
         kern.TerminateJobObject(w.HANDLE(job), 124); return 124
     code = w.DWORD(); kern.GetExitCodeProcess(w.HANDLE(p.process), ctypes.byref(code)); return code.value
 
