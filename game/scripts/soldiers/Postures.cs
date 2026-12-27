@@ -91,7 +91,7 @@ public static class Postures
         {
             p.Pelvis = new(0, 0.955f, 0);
             p.Hip = new(10, 0, 0); p.Chest = new(20, -8, 0); p.Head = new(4, 0, 0);
-            p.Hold(new(0.13f, -0.26f, -0.24f), 50, 8, 6);
+            p.Hold(new(0.13f, -0.24f, -0.22f), 54, -26, 6);
         }
         else
         {

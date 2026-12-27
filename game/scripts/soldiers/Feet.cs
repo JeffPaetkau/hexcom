@@ -23,6 +23,8 @@ public sealed class Feet
         internal Vector3 From;
         internal float FromYaw, FromPitch, Time;
         internal bool Moving;
+        /// <summary>It was in the air already when he stopped, and comes down from there.</summary>
+        internal bool Falling;
     }
 
     private const float Far = 0.055f;
@@ -53,7 +55,7 @@ public sealed class Feet
         float l = Error(0, left, leftYaw), r = Error(1, right, rightYaw);
         if (l < 1 && r < 1) return;
         ref Boot boot = ref _boots[l >= r ? 0 : 1];
-        boot.Moving = true; boot.Time = 0; boot.From = boot.At; boot.FromYaw = boot.Yaw; boot.FromPitch = boot.Pitch;
+        boot.Moving = true; boot.Falling = false; boot.Time = 0; boot.From = boot.At; boot.FromYaw = boot.Yaw; boot.FromPitch = boot.Pitch;
     }
 
     private float Error(int side, Vector3 to, float yaw)
@@ -74,6 +76,14 @@ public sealed class Feet
         float far = (to - b.From).Length();
         b.Time += dt * hurry / Mathf.Clamp(0.20f + far * 0.22f, 0.22f, 0.42f);
         float t = Mathf.Min(b.Time, 1), e = t * t * (3 - 2 * t);
+        if (b.Falling)
+        {
+            e = 1 - (1 - t) * (1 - t);
+            b.At = b.From.Lerp(to, e); b.Yaw = Mathf.LerpAngle(b.FromYaw, yaw, e); b.Pitch = Mathf.Lerp(b.FromPitch, heel, e); b.Flat = Mathf.Lerp(b.Flat, 1, e);
+            if (t >= 1) { b.Moving = b.Falling = false; Landed?.Invoke(side, b.At); }
+            return;
+        }
+
         b.At = b.From.Lerp(to, e) + Vector3.Up * (Mathf.Sin(t * Mathf.Pi) * Mathf.Clamp(0.035f + far * 0.12f, 0, 0.12f));
         b.Yaw = Mathf.LerpAngle(b.FromYaw, yaw, e);
         // Heel first off the ground and the ball first down, as anybody steps who only shifts his feet.
@@ -88,7 +98,7 @@ public sealed class Feet
     public void PutDown(int side)
     {
         ref Boot b = ref _boots[side];
-        b.Moving = true; b.Time = 0.35f; b.From = b.At; b.FromYaw = b.Yaw; b.FromPitch = b.Pitch;
+        b.Moving = b.Falling = true; b.Time = 0; b.From = b.At; b.FromYaw = b.Yaw; b.FromPitch = b.Pitch;
     }
 
     /// <summary>Which boot he is not standing on just now and how far through its step that is; -1 when he stands on both.</summary>
@@ -99,7 +109,7 @@ public sealed class Feet
     {
         for (int i = 0; i < 2; i++)
         {
-            _boots[i].Moving = false;
+            _boots[i].Moving = _boots[i].Falling = false;
             _boots[i].At.Y = i == 0 ? leftGround : rightGround;
         }
     }

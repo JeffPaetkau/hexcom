@@ -37,7 +37,7 @@ public partial class Soldier
     public bool Leaning => (_leaning || _next != null) && _target != null;
 
     /// <summary>He is as far out as he was sent, turned to the target, his hands are free of anything else and the weapon is down on it.</summary>
-    public bool LeanedOut => Leaning && _motion == null && _queue.Count == 0 && _next == null && _out >= 1 && _carry.Length() < 0.02f && Mathf.Abs(Mathf.AngleDifference(Yaw, WantsYaw)) < 0.05f && _pose.Aiming > 0.97f;
+    public bool LeanedOut => Leaning && !_gait.Active && _motion == null && _queue.Count == 0 && _next == null && _out >= 1 && _carry.Length() < 0.02f && Mathf.Abs(Mathf.AngleDifference(Yaw, WantsYaw)) < 0.05f && _pose.Aiming > 0.97f;
 
     /// <summary>
     /// Leans out until his eye is at a place, and takes aim from there. He stays until <see cref="LowerWeapon"/>, a walk or an aim taken from where
@@ -84,7 +84,7 @@ public partial class Soldier
     private Lean PlanLean(Vector3 target, Vector3 eye)
     {
         bool down = Stance == SoldierStance.Crouched;
-        Vector3 feet = Ground0, along = target - eye, by = (eye - feet) with { Y = 0 };
+        Vector3 feet = Post, along = target - eye, by = (eye - feet) with { Y = 0 };
         float yaw = (along with { Y = 0 }).LengthSquared() < 0.01f ? Yaw : Route.Heading(along), size = Scale.X;
         var facing = new Basis(Vector3.Up, yaw);
         Vector3 own = facing.Inverse() * by, aim = (facing.Inverse() * along).Normalized();

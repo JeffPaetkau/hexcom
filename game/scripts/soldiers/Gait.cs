@@ -35,6 +35,7 @@ public sealed class Gait
     private readonly int[] _now = new int[Kinds], _was = new int[Kinds];
     private Manner _manner = new(1, 1, 1, 0);
     private int _first, _stride;
+    private float _brief = 1;
     private uint _luck = 1;
     private Recordings.Piece? _start;
 
@@ -137,13 +138,15 @@ public sealed class Gait
 
     /// <param name="seconds">Real ones.</param>
     /// <param name="speed">Metres a second as they are seen.</param>
-    public void Advance(float covered, float seconds, float speed, float crouch, Ahead ahead, Func<Vector3, float> ground)
+    public void Advance(float covered, float seconds, float speed, float crouch, Ahead ahead, Func<Vector3, float> ground, Func<Vector3, Vector3>? spare = null)
     {
         SharesAt(speed, crouch);
         bool fresh = _share[0] + _share[1] + _share[2] + _share[3] < 0.5f;
         float quick = fresh ? 1 : 1 - Mathf.Exp(-seconds / 0.12f);
         for (int k = 0; k < Kinds; k++) _share[k] = Mathf.Lerp(_share[k], Shares[k], quick);
         Step = Mathf.Lerp(Step, StepAt(speed, crouch) * _manner.Reach, quick);
+        // Nobody was recorded hurrying bent double: then his boots are down for less of each step, as they are in any gait that goes faster.
+        _brief = Mathf.Lerp(1, 0.74f, _share[Low] * Mathf.SmoothStep(1.1f, 2.8f, speed));
         Phase += covered / Step;
 
         int stride = Mathf.FloorToInt(InStride / 2);
@@ -153,15 +156,15 @@ public sealed class Gait
             for (int k = 0; k < Kinds; k++) { _was[k] = _now[k]; _now[k] = Any(Recordings.Strides[k].Length); }
         }
 
-        for (int side = 0; side < 2; side++) Boot(side, ahead, ground);
+        for (int side = 0; side < 2; side++) Boot(side, covered, ahead, ground, spare);
     }
 
-    private void Boot(int side, Ahead ahead, Func<Vector3, float> ground)
+    private void Boot(int side, float covered, Ahead ahead, Func<Vector3, float> ground, Func<Vector3, Vector3>? spare)
     {
         ref Side s = ref _sides[side];
         ref Feet.Boot boot = ref _feet[side];
         // Never further from under him than his legs reach.
-        float land = Mathf.Clamp(Mixed(side, Of.Land), 0.15f, 0.54f / Step), lift = Mathf.Clamp(Mixed(side, Of.Lift), 0.15f, 0.60f / Step);
+        float land = Mathf.Clamp(Mixed(side, Of.Land) * _brief, 0.15f, 0.54f / Step), lift = Mathf.Clamp(Mixed(side, Of.Lift) * _brief, 0.15f, 0.60f / Step);
         float size = Mathf.Clamp(Step / Mathf.Max(0.3f, Reference), 0.7f, 1.35f);
         for (int guard = 0; guard < 4; guard++)
         {
@@ -183,7 +186,7 @@ public sealed class Gait
             Vector3 now = s.From.Lerp(to, e) + right * (Mixed(side, Of.Side, t) * size);
             // Up or down a slope or a kerb it goes high early and comes down late.
             now.Y = s.From.Y + rise * (rise > 0 ? Mathf.SmoothStep(0, 0.55f, t) : Mathf.SmoothStep(0.45f, 1, t)) + Mixed(side, Of.Rise, t) * size;
-            boot.At = now;
+            boot.At = spare != null ? spare(now) : now;
             boot.Yaw = Mathf.LerpAngle(s.FromYaw, yaw, Mathf.SmoothStep(0, 0.9f, t));
             boot.Pitch = Mixed(side, Of.Tilt, t) + (s.FromPitch - Mixed(side, Of.Tilt)) * (1 - Mathf.SmoothStep(0, 0.35f, t));
             boot.Flat = 1 - Mathf.SmoothStep(0, 0.12f, t);
@@ -199,7 +202,8 @@ public sealed class Gait
         float down = (Phase - (n - land)) / (land + lift);
         boot.Flat = 1;
         float roll = Mixed(side, Of.Roll, down);
-        if (n < 1) boot.Pitch = Mathf.Lerp(boot.Pitch, Mathf.Max(0, roll), Mathf.SmoothStep(0.55f, 0.75f, down));
+        // The one he stood on keeps the tilt it had, a knee on the ground say, until it rolls off.
+        if (n < 1) boot.Pitch = Mathf.Lerp(boot.Pitch, n == 0 && down > 0.5f ? Mathf.Max(roll, 0) : Mathf.Max(boot.Pitch, 0), 1 - Mathf.Exp(-covered / 0.10f));
         else boot.Pitch = roll + (s.LandedPitch - Mixed(side, Of.Roll)) * (1 - Mathf.SmoothStep(0, 0.22f, down));
     }
 
