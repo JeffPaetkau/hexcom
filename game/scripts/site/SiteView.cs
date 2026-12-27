@@ -48,16 +48,19 @@ public partial class SiteView : Node3D
     private readonly List<Node3D> _live = new();
     private float _power = 1, _powerTo = 1;
 
-    public SiteView(Site site)
+    /// <param name="strewn">What lies about on the ground, if somebody has begun to work it out already.</param>
+    internal SiteView(Site site, System.Threading.Tasks.Task<Action<Node3D, Paints>>? strewn = null)
     {
         Site = site;
         Name = "Site";
 
-        SiteGround.Build(this, site, _paints);
+        Stalls.Note("paints");
+
         _buildings = new SiteBuildings(site, _paints, this);
         _buildings.Build();
         _doors = _buildings.Doors;
 
+        Stalls.Note("buildings");
         var yard = new Kit();
         foreach (var prop in site.Props)
         {
@@ -65,6 +68,7 @@ public partial class SiteView : Node3D
             var on = home is null ? HeightAt((float)prop.Centre.X, (float)prop.Centre.Z) : 0.03f;
             Parts.Draw(home is null ? yard : _buildings.Rooms[home.Id], prop, on);
         }
+        Stalls.Note("props");
         AlarmPanels(yard);
         Homely();
 
@@ -80,14 +84,19 @@ public partial class SiteView : Node3D
             mast.Position = new Vector3((float)stand.Centre.X, HeightAt((float)stand.Centre.X, (float)stand.Centre.Z), (float)stand.Centre.Z);
         }
 
+        Stalls.Note("works and lamps");
         Add(yard.Node("yard", _paints.Outside, _paints.Decals, OutdoorLayer));
         foreach (var (id, room) in _buildings.Rooms) Add(room.Node($"room_{id}", _paints.Inside, _paints.DecalsInside, IndoorLayer));
 
+        Stalls.Note("yard and rooms");
         _core = BuildCore();
         AddChild(_core);
         _ring = BuildRing();
         AddChild(_ring);
         BuildSky();
+        Stalls.Note("sky");
+        SiteGround.Build(this, site, _paints, (strewn ?? System.Threading.Tasks.Task.FromResult(SiteGround.Strew(site))).Result);
+        Stalls.Note("ground");
     }
 
     private void Add(Node? node)

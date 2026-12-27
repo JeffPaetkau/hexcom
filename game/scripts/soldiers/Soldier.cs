@@ -73,6 +73,18 @@ public partial class Soldier : Node3D
         return s;
     }
 
+    /// <summary>
+    /// Everything the first man in these clothes would have to wait for. From any thread, several at once: it makes no soldier, because the engine falls over
+    /// when one thread lets go of the last of a class of ours while another makes the first.
+    /// </summary>
+    public static void Measure(SoldierLook look)
+    {
+        var stand = new Node3D();
+        var weapon = Morgan.Plays(look) ? Morgan.Carbine : WeaponSpec.Of(look.WeaponOrDefault);
+        Fit.Pocket(Morgan.Plays(look) ? "morgan" : look.Outfit, new SoldierBody(stand, look, weapon), weapon);
+        stand.Free();
+    }
+
     public SoldierLook Look => _look;
 
     /// <summary>Multiplies the pace of everything he does.</summary>

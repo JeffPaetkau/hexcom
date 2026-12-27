@@ -18,7 +18,7 @@ internal sealed class Morgan
 
     private static bool? _there;
     private static Plan? _plan;
-    private static readonly Dictionary<string, Resource> Kept = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Resource> Kept = new();
 
     /// <summary>Everything about his bones that is the same for every copy of him.</summary>
     private sealed record Plan(string[] Names, int[] Parents, Vector3[] Joints, Dictionary<string, int> At, Transform3D EyeL, Transform3D EyeR, float Sole);
