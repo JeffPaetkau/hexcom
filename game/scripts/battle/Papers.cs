@@ -86,7 +86,7 @@ public static class Papers
     public static string Rounds(int count)
         => (count is > 0 and < 13 ? new[] { "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve" }[count - 1] : $"{count}") + (count == 1 ? " round" : " rounds");
 
-    private static PlanMap PlanOf(Site site)
+    public static PlanMap PlanOf(Site site)
     {
         static Vector2 V(Rules.Sites.Point p) => p.ToVector();
         var shapes = new List<PlanShape>();

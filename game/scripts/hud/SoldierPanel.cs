@@ -10,6 +10,12 @@ public partial class SoldierPanel : HudPart
 {
     internal const float W = 344f, H = 156f;
     private const float Pad = 14f;
+
+    /// <summary>What it has of the slate's instrument, and how far up from twenty above the edge it reaches, on either.</summary>
+    internal const float Broad = 394f;
+    internal static float Tall => Slate ? SlateFoot.Tall - 20 : H;
+
+    public override bool Solid => !Slate;
     private Eased _ap, _spend, _bank;
     private string? _who;
 
@@ -19,6 +25,8 @@ public partial class SoldierPanel : HudPart
 
     public override void Arrange(Vector2 screen)
     {
+        Glass.Visible = !Slate;
+        if (Slate) { Home = new Rect2(0, screen.Y - SlateFoot.Tall, Broad, SlateFoot.Tall); return; }
         Home = new Rect2(20, screen.Y - 20 - H, W, H);
         Glass.Place(new Rect2(0, 0, W, H));
     }
@@ -44,6 +52,7 @@ public partial class SoldierPanel : HudPart
     protected override void Paint()
     {
         if (State.Soldier is not { } s) return;
+        if (Slate) { PaintSlate(s); return; }
 
         var x = Pad + this.Words(new Vector2(Pad, 10), s.Name, Strong, 20, Ink) + 8;
         // Where they are all the same there is nothing to tell by it.
@@ -143,7 +152,9 @@ public partial class SoldierPanel : HudPart
         return $"{n} {(n == 1 ? "stride" : "strides")} this turn";
     }
 
-    private void PaintNotice(SoldierView s, float y)
+    private void PaintNotice(SoldierView s, float y) => PaintNotice(s, y, Pad, W - Pad, "");
+
+    private void PaintNotice(SoldierView s, float y, float left, float right, string otherwise)
     {
         // The same words as over the enemy, and his name where there is one: what matters is who.
         var by = State.Squad.FirstOrDefault(t => t.Id == s.Id)?.By ?? Array.Empty<string>();
@@ -155,10 +166,79 @@ public partial class SoldierPanel : HudPart
             Notice.Suspected => s.NoticeWords ?? (who is not null ? $"{who} is suspicious" : by.Count > 1 ? $"{by.Count} are suspicious" : "They suspect"),
             _ => s.NoticeWords ?? (who is not null ? $"{who} is on to {s.Name}" : by.Count > 1 ? $"{by.Count} are on to {s.Name}" : $"They are on to {s.Name}"),
         };
-        this.Seen(new Vector2(Pad + 5, y + 8), 4.5f, s.Notice);
-        var held = s.AmbushSet ? "ambush set" : s.Overwatch ? s.OverwatchArc is { } arc ? $"overwatch {arc}°" : "overwatch" : "";
-        var room = W - 2 * Pad - 17 - (held == "" ? 0 : HudStyle.Width(held, Strong, 15) + 12);
-        this.Words(new Vector2(Pad + 17, y), Fit(words, Body, 15, room), Body, 15, Of(s.Notice));
-        if (held != "") this.WordsRight(new Vector2(W - Pad, y), held, Strong, 15, Ours);
+        this.Seen(new Vector2(left + 5, y + 8), 4.5f, s.Notice);
+        var held = s.AmbushSet ? "ambush set" : s.Overwatch ? s.OverwatchArc is { } arc ? $"overwatch {arc}°" : "overwatch" : otherwise;
+        var room = right - left - 17 - (held == "" ? 0 : HudStyle.Width(held, Strong, 15) + 12);
+        this.Words(new Vector2(left + 17, y), Fit(words, Body, 15, room), Body, 15, Of(s.Notice));
+        if (held != "") this.WordsRight(new Vector2(right, y), held, held == otherwise ? Body : Strong, 15, held == otherwise ? Soft : Ours);
+    }
+
+    // ---- The same on the slate's instrument
+
+    private void PaintSlate(SoldierView s)
+    {
+        const float left = 92, right = 376;
+        Portrait(new Rect2(18, 16, 62, 76), s.Portrait, s.Role, colour: true);
+        var x = left + this.Words(new Vector2(left, 9), s.Name, Strong, 21, Ink) + 14;
+        this.Icon(s.Stance == HudStance.Crouching ? "crouch" : "stand", new Vector2(x, 19), 20, Ours);
+        x += 14;
+        if (s.CarryingCore) this.Icon("core", new Vector2(x + 8, 19), 17, Gold);
+
+        // The figure is right at once; only the measure under it slides.
+        var preview = State.Preview;
+        var over = preview is not null && preview.Spend > s.Ap;
+        var big = preview is null || over ? $"{s.Ap}" : $"{s.Ap - preview.Spend}";
+        this.WordsRight(new Vector2(right, 6), big, Strong, 27, over ? Red : preview is null ? Ink : Amber);
+        this.WordsRight(new Vector2(right - HudStyle.Width(big, Strong, 27) - 7, 17), over ? $"needs {preview!.Spend} of" : preview is null ? $"{Strides(s).Replace(" this turn", "")}   AP" : $"AP {s.Ap} to", Body, 14, over ? Red : Soft);
+
+        const float y = 37, wide = right - left;
+        float At(float ap) => left + wide * ap / Mathf.Max(1, s.ApMax);
+        var after = Mathf.Max(0, _ap.Value - _spend.Value);
+        for (var a = 0; a <= s.ApMax; a += 5)
+        {
+            var great = a % 25 == 0;
+            DrawRect(new Rect2(At(a), y + (great ? 0 : 4), 1.4f, great ? 9 : 5), a <= after + 0.5f ? Ours : a <= _ap.Value + 0.5f ? over ? Red : Amber : Faint.Fade(0.45f));
+        }
+        DrawRect(new Rect2(left, y + 9, wide, 1), Faint.Fade(0.4f));
+        DrawRect(new Rect2(left, y + 8.5f, At(after) - left, 2.4f), Ours);
+        if (_ap.Value > after) DrawRect(new Rect2(At(after), y + 8.5f, At(_ap.Value) - At(after), 2.4f), over ? Red : Amber);
+
+        // What is left of him, plainly, and of what he fires.
+        var share = s.HpMax > 0 ? (float)s.Hp / s.HpMax : 0;
+        const float kit = 55;
+        this.Icon("health", new Vector2(left + 7, kit + 9), 13, share > 0.6f ? Ours : OfHealth(share));
+        DrawRect(new Rect2(left + 20, kit + 7, 62, 4), Ink.Fade(0.13f));
+        DrawRect(new Rect2(left + 20, kit + 7, 62 * share, 4), share > 0.6f ? Ours : OfHealth(share));
+        x = left + 89 + this.Words(new Vector2(left + 89, kit), $"{s.Hp}", Strong, 16, OfHealth(share));
+        this.Words(new Vector2(x + 2, kit), $"/{s.HpMax}", Body, 16, Faint);
+        if (s.Weapon is { } w) PaintLoad(w, 232, kit, right);
+
+        PaintNotice(s, 79, left, right, preview is { Banked: > 0 } && !over ? $"then {preview.Banked} for reactions" : "");
+    }
+
+    private void PaintLoad(WeaponView w, float x, float y, float right)
+    {
+        var kinetic = w.Family == WeaponFamily.Kinetic;
+        var spent = kinetic ? w.Rounds == 0 : w.Heat >= 1f;
+        this.Icon(kinetic ? "kinetic" : "energy", new Vector2(x + 7, y + 9), 16, spent ? Red : Ours);
+        if (kinetic)
+        {
+            var low = w.Magazine > 0 && w.Rounds <= w.Magazine / 4f;
+            var colour = spent ? Red : low ? Amber : Ink;
+            var told = w.Spare is { } spare ? $"+{spare}" : "";
+            var room = right - x - 24 - HudStyle.Width($"{w.Rounds}", Strong, 16) - (told == "" ? 0 : HudStyle.Width(told, Body, 15) + 6);
+            // A stroke for a round, while a stroke can be told from the next.
+            var each = Mathf.Min(5.4f, (room - 4) / Mathf.Max(1, w.Magazine));
+            for (var i = 0; i < w.Magazine; i++) DrawRect(new Rect2(x + 20 + i * each, y + (i < w.Rounds ? 2 : 11), each > 3 ? 1.7f : 1.1f, i < w.Rounds ? 15 : 6), i < w.Rounds ? colour : Faint.Fade(0.5f));
+            var end = x + 25 + w.Magazine * each;
+            end += this.Words(new Vector2(end, y), $"{w.Rounds}", Strong, 16, colour);
+            if (told != "") this.Words(new Vector2(end + 6, y + 1), told, Body, 15, Faint);
+        }
+        else
+        {
+            DrawRect(new Rect2(x + 20, y + 7, 50, 4), Ink.Fade(0.13f));
+            DrawRect(new Rect2(x + 20, y + 7, 50 * Mathf.Clamp(w.Heat, 0, 1), 4), w.Heat > 0.6f ? Amber : Ours);
+            this.Words(new Vector2(x + 77, y), spent ? "must cool" : w.ShotsUntilHot is { } n ? n == 1 ? "1 shot" : $"{n} shots" : Percent(w.Heat), Strong, 15, spent ? Red : w.Heat > 0.6f ? Amber : Ink);
+        }
     }
 }
