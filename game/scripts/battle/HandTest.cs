@@ -121,10 +121,12 @@ public sealed partial class HandTest : Node
                 Check("Tab lines up on somebody", _intent.Mode == Mode.Aim && _intent.Target is not null, _intent.Mode.ToString());
                 await Frames(40);
                 await Picture();
-                var odds = _referee.View.Plan(new FireOrder(_intent.Target!.Value, _intent.FireMode!.Name)).Shot?.Chance ?? 0;
+                var aimed = _referee.View.Plan(new FireOrder(_intent.Target!.Value, _intent.FireMode!.Name));
+                var odds = aimed.Shot?.Chance ?? 0;
+                // Of a shot that is refused, for whatever reason, the bar gives no odds.
                 Check("the panel, the bar and the rules give the same odds", _hud.State.Target is { } shown && Math.Abs(shown.Chance - odds) < 0.0001
-                    && (_hud.State.Actions.First(a => a.Id == _intent.Selected).Chance is { } onBar ? Math.Abs(onBar - odds) < 0.0001 : me.Ap < _intent.FireMode!.Ap),
-                    $"{_hud.State.Target?.Chance} {odds}, on the bar {_hud.State.Actions.First(a => a.Id == _intent.Selected).Chance}, {me.Ap} points");
+                    && (_hud.State.Actions.First(a => a.Id == _intent.Selected).Chance is { } onBar ? Math.Abs(onBar - odds) < 0.0001 : !aimed.Allowed),
+                    $"{_hud.State.Target?.Chance} {odds}, on the bar {_hud.State.Actions.First(a => a.Id == _intent.Selected).Chance}, {me.Ap} points, {aimed.Refusal}");
                 await Right(new Vector2(700f, 300f));
                 Check("a right click backs out and does not turn him", _intent.Mode == Mode.Move && me.Facing == faced);
                 var target = _intent.Targets()[0];
