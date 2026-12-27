@@ -104,6 +104,8 @@ public partial class BriefingScreen : HudScreen
 
     public BriefingView? View => _view;
 
+    public float? Asked(string id) => _choices.FirstOrDefault(c => c.Id == id)?.Value;
+
     /// <summary>The way in that is chosen, by id.</summary>
     public string? Way { get; private set; }
 

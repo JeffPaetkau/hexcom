@@ -230,7 +230,8 @@ public partial class RaidScene : Node3D
     private void Furnish()
     {
         AddChild(_site);
-        _marks = new Marks { Immediate = _asked.Shot is not null };
+        // The marks go through the same lens as the place: by this afternoon's exposure a line has to be as bright as this to be paler than concrete in the sun.
+        _marks = new Marks { Immediate = _asked.Shot is not null, Brightness = 2.4f };
         AddChild(_marks);
         _sound = new Sound();
         AddChild(_sound);

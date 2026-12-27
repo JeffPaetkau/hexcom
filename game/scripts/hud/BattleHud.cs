@@ -68,6 +68,9 @@ public partial class BattleHud : CanvasLayer
     /// <summary>The way in that is chosen on the briefing now, and after it.</summary>
     public string? Way => _briefing.Way;
 
+    /// <summary>What is chosen on the briefing for one of its questions.</summary>
+    public float? Asked(string id) => _briefing.Asked(id);
+
     /// <summary>
     /// Draw a bust for a man whose picture is not there. Off, his frame stays empty until it comes, which is right for a game whose
     /// pictures arrive a moment late.
