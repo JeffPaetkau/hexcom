@@ -34,6 +34,10 @@ Godot cannot draw headless, so a capture opens a window. **It must not open on t
 `--position 7700,760` (Jeff's small fourth screen), make capture runs windowed and non-focusing, and quit by themselves. One capture at a
 time per builder; never leave a window open. The machine has 8 threads and a 6 GB RTX 3050 shared by everyone: no long full-load runs.
 
+**Blender** scripts are started with `bash art/characters/tactical/blend.sh <script.py> [-- arguments]`, never with `blender` itself. It sets
+`BLENDER_USER_RESOURCES` to a folder of the worktree's own. Without it, `read_factory_settings` throws the packages of Jeff's add-ons out of their Blender
+folder, as happened on 2026-12-27; a new script imports `apart` first, which refuses to run that way.
+
 New assets go in git under `game/assets/`, small (1K or 2K textures, compressed), about 150 MB in all, with their source and licence noted in
 `game/assets/SOURCES.md`. Use what is already on this disk; do not download anything.
 

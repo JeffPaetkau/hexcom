@@ -1,6 +1,6 @@
 """Fewer triangles and one unfolding for a garment, or for all the kit. Blender.
 
-  blender -b --python lowpoly.py -- [jacket shirt tee kit weapons]     -> <cache>/low_<name>.npz: v, tri, uv (per corner), piece (per triangle), names
+  bash blend.sh lowpoly.py -- [jacket shirt tee kit weapons]     -> <cache>/low_<name>.npz: v, tri, uv (per corner), piece (per triangle), names
 """
 import os
 import sys
@@ -10,6 +10,7 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import apart  # noqa: E402,F401
 import rig as R  # noqa: E402
 
 BODY = {"jacket": 14000, "shirt": 8500, "tee": 13000}   # the weapons have none
