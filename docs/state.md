@@ -10,15 +10,22 @@ and who knows what feels like a real operation: do not explain it away. Too cart
 [look.md](look.md), and **the soldiers matter more than the setting**. Different speeds and abilities, or a loadout screen, come later.
 Time must be felt to pass when others act unseen.
 
-**Version nine (27 December, noon, tag `tonight-joined-9b`), not yet judged by Jeff**
+**Version ten (27 December, 1:20 PM, tag `tonight-joined-10`), not yet judged by Jeff**
+- The camera behind the soldier (M) is locked 60 cm behind his head: the player sees what he sees. The pointer at the picture's edge turns his head up to
+  60 degrees, free; the right click turns his body. The free camera is still the default.
+- The station of about 2060: transport with ducted fans, radar dome, closed vehicles, server cells.
+- Falls worked out from the man's own pose and speed; no line in the air after a shot, a flat short muzzle smoke, impacts in the colour of what is hit.
+- At 4K 53 to 60 fps in a firefight and 58 to 60 inside with the PC busy; the first broken window costs a third of a second (mended in the next).
+
+**Version nine (noon, `tonight-joined-9b`), not yet judged by Jeff**
 - Icons, a coloured briefing, health bars, the way out as a marked area with its reason in words; door and window frames stand when walls are down.
 - "Screen: Plain / Slate" in Options: the slate is the screen of 2060, a proposal; plain is the default until Jeff chooses.
 - Guards who know of him lose a man less easily; one reaction shot between a man's turns; he turns to the door he opens; End turn is remembered while he walks.
 - Recordings for wind, doors, glass, cloth, reloads, radio; a different rifle for each side.
 
-**Coming in ten**: the camera locked tight behind his head, the station of 2060, falls worked out from the man's own pose, shots without a line in the air.
-After that: soldiers in armour of 2060, quiet kills, men who go round each other. **Open**: running still beats fighting (a bot that only runs wins 33 of 80);
-what was tried is in [design.md](design.md) under Running once branch `rules` is merged.
+**Coming**: ten-b: who shot at whom, nothing that tells an unseen shooter's place. Eleven: quiet kills (knife, silenced pistol, gas), guards who know only what they
+can know, men who go round each other, rooms with ceilings and lamps. Then the armour and rifles of 2060. **Open**: running still beats fighting (a bot that only
+runs wins 57 of 160 on Normal, the careful one 90); what was tried is in design.md under Running once branch `rules` is merged.
 
 **New since then, not yet judged by Jeff**
 - The station from scans; both armies in cloth and real kit with one service rifle; eleven faces.
