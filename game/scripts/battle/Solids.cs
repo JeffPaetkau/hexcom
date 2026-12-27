@@ -1,0 +1,240 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Hexcom.Game.Fx;
+using Hexcom.Rules.Sites;
+
+namespace Hexcom.Game.Play;
+
+/// <summary>The walls and the things standing about, as boxes: for bodies that should not be drawn inside them, and for what a sound has to get past.</summary>
+public sealed class Solids : IRoom
+{
+    private const float Cell = 4f, Around = 0.6f;
+
+    /// <summary>Seen from above a rectangle, <c>Along</c> its half length on the way it runs; from <c>Low</c> to <c>High</c> in the world.</summary>
+    private sealed record Box(Vector2 Middle, Vector2 Way, float Along, float Across, float Low, float High, string Name = "", bool Pane = false, string? Door = null)
+    {
+        public int Asked;
+    }
+
+    private readonly Dictionary<(int, int), List<Box>> _cells = new();
+    private readonly List<(string Id, Vector2[] Outline, Rect2 Round, float Top)> _buildings = new();
+    private readonly SiteView _site;
+    private int _asking;
+
+    /// <param name="fences">Whether what can be seen through counts too: mesh, glass and the energy fence.</param>
+    public Solids(SiteView site, bool fences = false)
+    {
+        _site = site;
+        foreach (var w in site.Site.Walls)
+        {
+            if (!fences && w.Matter is not (Matter.Solid or Matter.Light)) continue;
+            Vector2 a = w.A.ToVector(), b = w.B.ToVector(), middle = (a + b) / 2f;
+            var ground = site.GroundAt(middle.X, middle.Y);
+            Add(new Box(middle, a.IsEqualApprox(b) ? Vector2.Right : (b - a).Normalized(), a.DistanceTo(b) / 2f, (float)w.Thickness / 2f, ground + (float)w.Foot, ground + (float)w.Top, w.Id, w.Matter == Matter.Glass));
+        }
+        foreach (var o in site.Site.Props)
+        {
+            var middle = o.Centre.ToVector();
+            var ground = site.HeightAt(middle.X, middle.Y);
+            var turn = Mathf.DegToRad((float)o.TurnDegrees);
+            Add(new Box(middle, new Vector2(Mathf.Cos(turn), Mathf.Sin(turn)), (float)o.Width / 2f, (float)o.Depth / 2f, ground, ground + (float)o.Height, o.Id));
+        }
+        foreach (var d in site.Site.Doors)
+        {
+            Vector2 a = d.A.ToVector(), b = d.B.ToVector(), middle = (a + b) / 2f;
+            var ground = site.GroundAt(middle.X, middle.Y);
+            Add(new Box(middle, (b - a).Normalized(), a.DistanceTo(b) / 2f, 0.05f, ground, ground + (float)d.Height, Door: d.Id));
+        }
+        foreach (var building in site.Site.Buildings)
+        {
+            var outline = building.Outline.Select(p => p.ToVector()).ToArray();
+            var round = new Rect2(outline[0], Vector2.Zero);
+            foreach (var corner in outline) round = round.Expand(corner);
+            _buildings.Add((building.Id, outline, round, site.GroundAt(round.GetCenter().X, round.GetCenter().Y) + (float)building.RoofHeight));
+        }
+    }
+
+    public float Ground(Vector3 at) => _site.HeightAt(at.X, at.Z);
+
+    private void Add(Box box)
+    {
+        var x = Math.Abs(box.Way.X) * box.Along + Math.Abs(box.Way.Y) * box.Across + Around;
+        var z = Math.Abs(box.Way.Y) * box.Along + Math.Abs(box.Way.X) * box.Across + Around;
+        for (var i = Mathf.FloorToInt((box.Middle.X - x) / Cell); i <= Mathf.FloorToInt((box.Middle.X + x) / Cell); i++)
+            for (var j = Mathf.FloorToInt((box.Middle.Y - z) / Cell); j <= Mathf.FloorToInt((box.Middle.Y + z) / Cell); j++)
+            {
+                if (!_cells.TryGetValue((i, j), out var here)) _cells[(i, j)] = here = new();
+                here.Add(box);
+            }
+    }
+
+    /// <summary>The furthest anybody is drawn from the place he belongs to for the sake of a wall.</summary>
+    private const float Most = 0.25f;
+
+    /// <summary>
+    /// What to add to a place on the ground to have this much room round it, no more than a quarter of a metre: off a wall straight away from it, out
+    /// of a corner along its middle, and between two walls to the middle of the way. Nothing where that would take him off the floor he is on.
+    /// </summary>
+    public Vector3 Away(Vector3 at, float room)
+    {
+        if (!_cells.TryGetValue((Mathf.FloorToInt(at.X / Cell), Mathf.FloorToInt(at.Z / Cell)), out var here)) return Vector3.Zero;
+        Vector2 start = new(at.X, at.Z), now = start;
+        for (var turn = 0; turn < 10; turn++)
+        {
+            var push = Vector2.Zero;
+            foreach (var box in here)
+            {
+                if (box.Door is not null || box.High < at.Y + 0.3f || box.Low > at.Y + 1.5f) continue;
+                var off = now - box.Middle;
+                Vector2 across = new(box.Way.Y, -box.Way.X), own = new(off.Dot(box.Way), off.Dot(across));
+                var near = new Vector2(Mathf.Clamp(own.X, -box.Along, box.Along), Mathf.Clamp(own.Y, -box.Across, box.Across));
+                var gap = own - near;
+                var far = gap.Length();
+                if (far >= room) continue;
+                if (far < 1e-4f)
+                {
+                    // Inside it: out by the nearer side.
+                    var sideways = box.Along - Math.Abs(own.X) < box.Across - Math.Abs(own.Y);
+                    gap = sideways ? new Vector2(own.X < 0 ? -1 : 1, 0) : new Vector2(0, own.Y < 0 ? -1 : 1);
+                    far = -Math.Min(box.Along - Math.Abs(own.X), box.Across - Math.Abs(own.Y));
+                }
+                else gap /= far;
+                push += (box.Way * gap.X + across * gap.Y) * (room - far);
+            }
+            if (push.LengthSquared() < 1e-6f) break;
+            now += push * 0.4f;
+        }
+        var by = (now - start).LimitLength(Most);
+        if (by.LengthSquared() < 1e-6f || Math.Abs(_site.HeightAt(at.X + by.X, at.Z + by.Y) - _site.HeightAt(at.X, at.Z)) > 0.12f) return Vector3.Zero;
+        return new Vector3(by.X, 0, by.Y);
+    }
+
+    /// <summary>How deep a place is inside something, metres; below zero, about how far the nearest thing is, no further than it matters.</summary>
+    public float Depth(Vector3 at) => Inside(at).Depth;
+
+    /// <summary>The same with the name of what it is that is nearest, or that he is deepest in.</summary>
+    public (float Depth, string Name) Inside(Vector3 at, bool panes = true)
+    {
+        var deepest = -Around;
+        var name = "";
+        if (!_cells.TryGetValue((Mathf.FloorToInt(at.X / Cell), Mathf.FloorToInt(at.Z / Cell)), out var here)) return (deepest, name);
+        foreach (var box in here)
+        {
+            if (box.Door is not null || (box.Pane && !panes)) continue;
+            var off = new Vector2(at.X, at.Z) - box.Middle;
+            var depth = Math.Min(box.Along - Math.Abs(off.Dot(box.Way)), box.Across - Math.Abs(off.Cross(box.Way)));
+            depth = Math.Min(depth, Math.Min(box.High - at.Y, at.Y - box.Low + 0.3f));
+            if (depth > deepest) (deepest, name) = (depth, box.Name);
+        }
+        return (deepest, name);
+    }
+
+    /// <summary>For a man with time on his hands: the nearest edge under a roof that he can sit down on, lean against or lean on, from where he stands.</summary>
+    /// <param name="yaw">The way he has to face: he does not turn his back on it.</param>
+    public Hexcom.Game.Soldiers.Seat? Seat(Vector3 at, float yaw)
+    {
+        if (((IRoom)this).Inside(at) is null || !_cells.TryGetValue((Mathf.FloorToInt(at.X / Cell), Mathf.FloorToInt(at.Z / Cell)), out var here)) return null;
+        Hexcom.Game.Soldiers.Seat? best = null;
+        var least = 0.85f;
+        Vector2 flat = new(at.X, at.Z), fore = new(-Mathf.Sin(yaw), -Mathf.Cos(yaw));
+        foreach (var box in here)
+        {
+            var bunk = box.Name.StartsWith("bunk", StringComparison.Ordinal);
+            var high = bunk ? 0.54f : box.High - at.Y;
+            if (box.Door is not null || box.Pane || high is < 0.40f or > 0.98f || Math.Min(box.Along, box.Across) < 0.18f) continue;
+            Vector2 across = new(box.Way.Y, -box.Way.X), off = flat - box.Middle, own = new(off.Dot(box.Way), off.Dot(across));
+            for (var side = 0; side < 4; side++)
+            {
+                var ends = side < 2;
+                float sign = side % 2 == 0 ? 1 : -1, half = ends ? box.Along : box.Across, wide = ends ? box.Across : box.Along;
+                if (wide < 0.32f || bunk && wide < 0.8f) continue;
+                Vector2 outward = (ends ? box.Way : across) * sign, along = ends ? across : box.Way;
+                var from = (ends ? own.X : own.Y) * sign - half;
+                if (from < 0.05f) continue;
+                var place = Mathf.Clamp(ends ? own.Y : own.X, -wide + 0.32f, wide - 0.32f);
+                var edge = box.Middle + outward * half + along * place;
+                var facing = outward.Dot(fore);
+                // Not across it: with his back to it he sits, facing it he leans on it, if it is high enough.
+                if (facing is > -0.26f and < 0.2f || facing <= -0.26f && high < 0.64f) continue;
+                var far = edge.DistanceTo(flat) + (high < 0.64f ? 0 : 0.1f) + (facing > 0 ? (1 - facing) * 0.2f : 0);
+                if (far >= least) continue;
+                least = far;
+                best = new(new Vector3(edge.X, at.Y + high, edge.Y), new Vector3(outward.X, 0, outward.Y));
+            }
+        }
+        return best;
+    }
+
+    string? IRoom.Inside(Vector3 at)
+    {
+        var flat = new Vector2(at.X, at.Z);
+        foreach (var (id, outline, round, top) in _buildings)
+            if (at.Y < top && round.HasPoint(flat) && Geometry2D.IsPointInPolygon(flat, outline)) return id;
+        return null;
+    }
+
+    public int Between(Vector3 a, Vector3 b)
+    {
+        // What it comes from often stands against a wall, and that wall is not in the way.
+        var way = b - a;
+        var length = way.Length();
+        if (length < 1f) return 0;
+        a += way / length * 0.4f;
+        b -= way / length * 0.4f;
+        var count = 0;
+        Along(a, b, box => { if (Enters(box, a, b - a) is not null) count++; return false; });
+        return count;
+    }
+
+    public float Wall(Vector3 from, Vector3 way, float most)
+    {
+        var nearest = 1f;
+        Along(from, from + way * most, box =>
+        {
+            if (box.High - box.Low > 1.7f && Enters(box, from, way * most) is { } share) nearest = Math.Min(nearest, share);
+            return nearest < 1f;
+        });
+        return nearest * most;
+    }
+
+    /// <summary>Every box near a line, once each, from one end to the other until somebody has had enough.</summary>
+    private void Along(Vector3 a, Vector3 b, Func<Box, bool> each)
+    {
+        _asking++;
+        var steps = Math.Max(1, Mathf.CeilToInt(a.DistanceTo(b) / (Cell * 0.45f)));
+        for (var i = 0; i <= steps; i++)
+        {
+            var p = a.Lerp(b, i / (float)steps);
+            if (!_cells.TryGetValue((Mathf.FloorToInt(p.X / Cell), Mathf.FloorToInt(p.Z / Cell)), out var here)) continue;
+            var enough = false;
+            foreach (var box in here)
+            {
+                if (box.Asked == _asking) continue;
+                box.Asked = _asking;
+                if (box.Door is { } door && _site.DoorOpen(door)) continue;
+                enough |= each(box);
+            }
+            if (enough) return;
+        }
+    }
+
+    /// <summary>How far along a line it goes into a box, 0 to 1; null if it never does.</summary>
+    private static float? Enters(Box box, Vector3 from, Vector3 way)
+    {
+        float first = 0f, last = 1f;
+        bool Slab(float at, float go, float low, float high)
+        {
+            if (Math.Abs(go) < 1e-5f) return at >= low && at <= high;
+            var (p, q) = ((low - at) / go, (high - at) / go);
+            first = Math.Max(first, Math.Min(p, q));
+            last = Math.Min(last, Math.Max(p, q));
+            return first <= last;
+        }
+        var off = new Vector2(from.X, from.Z) - box.Middle;
+        var flat = new Vector2(way.X, way.Z);
+        return Slab(off.Dot(box.Way), flat.Dot(box.Way), -box.Along, box.Along) && Slab(box.Way.Cross(off), box.Way.Cross(flat), -box.Across, box.Across)
+            && Slab(from.Y, way.Y, box.Low, box.High) ? first : null;
+    }
+}

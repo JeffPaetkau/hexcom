@@ -13,37 +13,50 @@ uniform float density = 1.0;        // 1 thick, 0.4 thin
 uniform float grown = 1.0;          // 0 only just let off, 1 full size
 uniform float going = 0.0;          // 0 whole, 1 all gone
 uniform float age = 0.0;
+uniform vec3 sun = vec3(-0.847, 0.375, 0.377);  // the way to it
 uniform vec2 floors = vec2(-1.5, 1.5);  // lowest and highest floor in it, over the base
 uniform vec3 tint : source_color = vec3(0.72, 0.73, 0.745);
 
+// It boils upwards and leans with the wind.
+const vec3 drift = vec3(-0.024, -0.042, -0.011);
+
 float churn(vec3 p) {
-	vec3 slow = vec3(0.012, -0.030, 0.009) * age;
+	vec3 slow = drift * age;
 	float a = textureLod(billows, p * 0.13 + slow, 0.0).r;
-	return a * 0.72 + textureLod(billows, p * 0.36 + slow * 2.3 + a * 0.15, 0.0).r * 0.28;
+	return a * 0.66 + textureLod(billows, p * 0.38 + slow * 2.1 + a * 0.22, 0.0).r * 0.34;
 }
 
-// How thick it is at a place, 0 to 1. The noise goes out in n and the height within it, 0 to 1, in h.
+// How thick it is where the noise is n: nothing at its edge, which the noise eats into, most in the middle and near the ground. Out in the open it may
+// swell a little past the circle it hides, but never through a wall. Grown thin it is eaten through and hangs in rags.
+float body_of(vec3 p, vec2 at, float up, float n) {
+	float off = length(p.xz - centre.xz);
+	float inside = at.r + 0.5 * smoothstep(radius - 1.1, radius - 0.2, off);
+	if (inside <= 0.0) return 0.0;
+	float heap = height * (0.50 + 0.62 * smoothstep(0.0, 1.9, inside));
+	float front = grown * (radius + 1.6) - off - max(up, 0.0) * 0.55;
+	float deep = min(min(inside / 1.15, (heap - up) / 0.85), front / 0.8);
+	float eaten = 0.10 + 0.42 * (1.0 - smoothstep(0.35, 1.0, density)) + going * 2.6;
+	return smoothstep(0.0, 0.95, deep - eaten + (n - 0.5) * 2.3) * smoothstep(0.0, 0.4, inside)
+			* mix(0.65, 1.45, smoothstep(0.2, 2.2, inside)) * mix(1.30, 0.80, clamp(up / height, 0.0, 1.0));
+}
+
+// How thick it is at a place. The noise goes out in n and the height within it, 0 to 1, in h.
 float thickness(vec3 p, out float n, out float h) {
 	vec2 at = textureLod(shape, (p.xz - area.xy) / area.zw, 0.0).rg;
 	n = 0.5; h = 0.0;
-	if (at.r <= 0.0) return 0.0;
+	if (at.r <= -0.5) return 0.0;
 	float up = p.y - centre.y - at.g;
 	h = up / height;
-	if (h > 1.12 || h < -0.2) return 0.0;
+	if (h > 1.15 || h < -0.2) return 0.0;
 	n = churn(p);
-	float front = grown * (radius + 1.6) - length(p.xz - centre.xz) - max(up, 0.0) * 0.55;
-	float deep = min(min(at.r / 0.50, (height * 1.10 - up) / 0.75), front / 0.8);
-	return smoothstep(0.0, 1.15, deep + (n - 0.5) * 1.7 - going * 2.6) * mix(0.75, 1.15, n);
+	return body_of(p, at, up, n);
 }
 
 // The same with only the broad billows: enough to tell which way its skin faces, at a third of the price.
 float bulk(vec3 p) {
 	vec2 at = textureLod(shape, (p.xz - area.xy) / area.zw, 0.0).rg;
-	float up = p.y - centre.y - at.g;
-	float n = 0.5 + (textureLod(billows, p * 0.13 + vec3(0.012, -0.030, 0.009) * age, 0.0).r - 0.5) * 0.85;
-	float front = grown * (radius + 1.6) - length(p.xz - centre.xz) - max(up, 0.0) * 0.55;
-	float deep = min(min(at.r / 0.50, (height * 1.10 - up) / 0.75), front / 0.8);
-	return smoothstep(0.0, 1.15, deep + (n - 0.5) * 1.7 - going * 2.6) * mix(0.75, 1.15, n);
+	float n = 0.5 + (textureLod(billows, p * 0.13 + drift * age, 0.0).r - 0.5) * 0.85;
+	return body_of(p, at, p.y - centre.y - at.g, n);
 }
 
 void fragment() {
@@ -56,7 +69,7 @@ void fragment() {
 
 	// And no further than the circle it cannot leave.
 	vec2 off = eye.xz - centre.xz;
-	float flat_ = max(dot(way.xz, way.xz), 1e-5), b_ = dot(off, way.xz) / flat_, c_ = (dot(off, off) - (radius + 0.45) * (radius + 0.45)) / flat_;
+	float flat_ = max(dot(way.xz, way.xz), 1e-5), b_ = dot(off, way.xz) / flat_, c_ = (dot(off, off) - (radius + 0.55) * (radius + 0.55)) / flat_;
 	float root = b_ * b_ - c_;
 	if (root <= 0.0) discard;
 	from = max(from, -b_ - sqrt(root));
@@ -73,15 +86,19 @@ void fragment() {
 	const int most = 16;
 	const float swell = 1.16;
 	float stride = 0.13;
-	float t = from + stride * fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+	// Begun somewhere else every frame, so that the smoothing over time takes the steps for one cloud and not for a pile of plates.
+	float t = from + stride * fract(52.9829189 * fract(dot(FRAGCOORD.xy + 5.588238 * mod(floor(TIME * 60.0), 64.0), vec2(0.06711056, 0.00583715))));
 	float left = 1.0, shade = 0.0, n, h;
 	float first = -1.0;
 	for (int i = 0; i < most && t < to && left > 0.02; i++) {
 		vec3 p = eye + way * t;
-		float d = thickness(p, n, h);
+		// Right before the lens it gives way, or it would be a pane of milk over everything.
+		float d = thickness(p, n, h) * smoothstep(0.5, 3.0, t);
 		if (d > 0.004) {
 			float stop = 1.0 - exp(-d * density * 1.7 * stride);
-			shade += left * stop * mix(0.42, 1.10, clamp(h * 0.62 + (n - 0.36) * 1.5, 0.0, 1.0));
+			// Its own shadow: how much of it lies towards the sun.
+			float lit = exp(-1.5 * bulk(p + sun * 0.75));
+			shade += left * stop * mix(0.40, 1.15, clamp(lit * 0.75 + h * 0.25 + (n - 0.42) * 1.3, 0.0, 1.0));
 			left *= 1.0 - stop;
 			if (first < 0.0 && left < 0.72) first = t;
 		}

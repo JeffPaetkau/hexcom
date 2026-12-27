@@ -80,7 +80,9 @@ public class MatchTests
         var met = new System.Collections.Generic.HashSet<int>();
         foreach (var e in battle.View(Side.Player).EventsFrom(0))
         {
+            // He who steps out before their eyes is met by that step: what they make of him is written down just after it.
             if (e is ContactChanged c) met.Add(c.Subject);
+            if (e is Stepped { ToView: true } seen) met.Add(seen.Soldier);
             var about = e switch
             {
                 Stepped s => s.Soldier,

@@ -45,6 +45,9 @@ internal sealed class Lay
     /// <summary>How much of somebody at one place an eye at another gets, 0 to 1.</summary>
     public double Exposure(Hex eye, Stance eyeStance, Hex body, Stance bodyStance) => Field.Exposure(eye, eyeStance, body, bodyStance);
 
+    /// <summary>How much of somebody standing in a place a man would get who is awake and looks there: round the corner, if he is beside one.</summary>
+    public double Peek(Hex eye, Hex place) => Field.Exposure(eye, Stance.Standing, place, Stance.Standing, eyeLeans: true);
+
     /// <summary>Whether there is something here to get behind, whichever side of it that is.</summary>
     public bool HasCover(Hex hex)
     {

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Hexcom.Rules.Grounds;
 
 namespace Hexcom.Rules.Battles;
@@ -103,7 +104,10 @@ public sealed record NoticeRules
     public double SideShare { get; init; } = 0.45;
     public double RearShare { get; init; } = 0.02;
 
-    /// <summary>Behind him, further off than this he notices nothing at all.</summary>
+    /// <summary>
+    /// Behind him, further off than this he notices nothing at all. Nearer, somebody alert knows of a man all round him as well as from the corner of
+    /// his eye: he hears him move and looks over his shoulder. Somebody at his ease does not, so that he can still be crept up on.
+    /// </summary>
     public double RearMetres { get; init; } = 4;
 
     public double Relaxed { get; init; } = 1;
@@ -121,6 +125,14 @@ public sealed record NoticeRules
     public double LitRoom { get; init; } = 0.5;
 
     public double LitRoomMetres { get; init; } = 8;
+
+    /// <summary>
+    /// How near somebody must be, and how much of him must show, to be made out at once by a man who is looking straight at him while a mate who has
+    /// him in view says where. An ordinary fighting distance and a fair part of the man: far off, or behind a sill, he has to be found.
+    /// </summary>
+    public double PointedOutMetres { get; init; } = 40;
+
+    public double PointedOutExposure { get; init; } = 0.4;
 
     public double WalkingUpright { get; init; } = 1;
     public double WalkingCrouched { get; init; } = 0.35;
@@ -150,6 +162,9 @@ public sealed record NoticeRules
 
     /// <summary>Certainty that somebody has been by, from a door that should be shut or a pane that should be whole.</summary>
     public double SignWorth { get; init; } = 35;
+
+    /// <summary>How far behind a door somebody must have seen for its room to have been looked into.</summary>
+    public double BeyondDoor { get; init; } = 2;
 
     /// <summary>How far a dead friend is recognised.</summary>
     public double BodyMetres { get; init; } = 35;
@@ -189,6 +204,15 @@ public sealed record NoticeRules
         _ => StillCrouched,
     };
 
+    /// <summary>How well he attends to a place so far off, that far round from where he faces.</summary>
+    public double Attention(double offFacing, double metres, Alertness awake)
+    {
+        var share = Attention(offFacing);
+        if (share > RearShare) return share;
+        if (metres > RearMetres) return 0;
+        return awake >= Alertness.Alert ? SideShare : share;
+    }
+
     public double Attention(double offFacing)
         => offFacing <= FrontArc / 2 + 0.01 ? 1 : offFacing <= SideArc / 2 + 0.01 ? SideShare : RearShare;
 
@@ -213,6 +237,11 @@ public sealed record NoiseRules
     public double TellsWhich { get; init; } = 10;
 
     public double Reload { get; init; } = 6;
+
+    /// <summary>Somebody who is hit, and somebody who goes down.</summary>
+    public double Cry { get; init; } = 15;
+
+    public double CryDown { get; init; } = 25;
     public double Glass { get; init; } = 30;
     public double Blast { get; init; } = 400;
 
@@ -364,7 +393,11 @@ public sealed record GrenadeRules
     /// <summary>How far off it may land, per metre thrown.</summary>
     public double Scatter { get; init; } = 0.06;
 
-    public double Peak { get; init; } = 3;
+    /// <summary>
+    /// How far the ways to throw rise above the straight line from hand to ground, in the order they are tried: the usual one, flatter ones for
+    /// under a roof, and higher ones for over something close by.
+    /// </summary>
+    public IReadOnlyList<double> Peaks { get; init; } = new[] { 3.0, 2, 1, 0.4, 5, 7 };
 
     /// <summary>
     /// What a forecast makes of somebody nobody has in view: the likelihood that he is still about there, and its share left after each round. A

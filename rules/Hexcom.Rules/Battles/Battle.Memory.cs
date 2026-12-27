@@ -40,7 +40,7 @@ public sealed partial class Battle
     {
         if (!KeepsAPost(subject) || !Known(observer.Side, subject) || ContactOf(observer.Side, subject) is not null || LastKnown(observer.Side, subject) is not { } last || LookedOver(observer.Side, last)) return;
 
-        var worth = Rules.Noticing.Worth(ticks, FieldOf(observer.Side).Exposure(observer.Hex, observer.Stance, last.Place, last.Stance), Metres(observer.Hex, last.Place),
+        var worth = Rules.Noticing.Worth(ticks, Sees(FieldOf(observer.Side), observer, last.Place, last.Stance), Metres(observer.Hex, last.Place),
             Attention(observer, last.Place), Rules.Noticing.Of(last.Stance, moving: false), observer.Alertness, observer.Stats.Perception);
         if (LooksOutOfLight(observer.Hex, last.Place, Metres(observer.Hex, last.Place))) worth *= Rules.Noticing.LitRoom;
         if (worth <= 0) return;

@@ -1,12 +1,12 @@
-"""The six weapons, as fields and paint like the gear. Origin at the middle of the pistol grip, barrel along -z, up +y, the bore at 0.075.
+"""The specialists' six weapons, which nobody carries for now (rifle.py makes the one everybody has), as fields and paint like the gear. Origin at the middle of the pistol grip, barrel along -z, up +y, the bore at 0.075.
 The points hands and shots use are in game/scripts/soldiers/WeaponSpec.cs."""
 import numpy as np
 
-from gear import Piece, coat, step, within
+from gear import Piece, coat, step, within  # noqa: F401
 from sdf import V, axes, bands, box, cap, cut, cyl, groove, join, loc, meet
 
 BORE = .075
-STEEL, POLY, TAN, IRON = (.13, .135, .145), (.095, .097, .102), (.40, .36, .285), (.115, .115, .122)
+STEEL, POLY, TAN, IRON = (.21, .213, .218), (.165, .163, .158), (.33, .30, .235), (.20, .20, .205)
 
 
 def bx(p, c, h, r=.005, tilt=0):
@@ -31,9 +31,6 @@ def carbine(p):
     d = join(d, bx(p, (0, .138, -.060), (.021, .024, .036), .007), .002); d = join(d, tube(p, .060, .10, .175, .013)); d = join(d, bx(p, (0, .054, .205), (.0165, .052, .030), .009), .004); return join(d, bx(p, (0, .020, .150), (.009, .010, .055), .005, -.35), .004)
 
 
-def carbine_light(p, n):
-    y, z = p[:, 1], p[:, 2]; ax = np.abs(p[:, 0]); cell = (np.hypot(p[:, 0], y - .018) > .0235) * within(z, -.205, -.095) * (bands(z + .150, .024, .0085) > .15) * (y < .036)
-    lens = within(z, -.099, -.0945) * (np.abs(y - .138) < .015) * (ax < .014); vents = (bands(z + .285, .034, .0055) > .1) * (ax > .0215) * (np.abs(z + .285) < .085) * (np.abs(y - .080) < .016); return np.maximum.reduce([cell, lens, vents]) * 1.
 
 
 def smg(p):
@@ -77,35 +74,28 @@ def lance(p):
     d = join(d, tube(p, .080, -.545, -.42, .0100)); d = join(d, tube(p, .015, -.235, -.075, .0300, .006), .003); d = join(d, bx(p, (0, .130, -.10), (.013, .012, .11), .004), .003); d = join(d, bx(p, (0, .056, .180), (.0215, .058, .062), .007), .005); return cut(d, bx(p, (0, .034, .150), (.04, .013, .026), .004), .003)
 
 
-def lance_light(p, n):
-    y, z = p[:, 1], p[:, 2]; ax = np.abs(p[:, 0]); slot = (np.abs(y - .078) < .008) * within(z, -.413, -.167) * (ax < .0235) * (ax > .018); cell = (np.hypot(p[:, 0], y - .015) > .027) * within(z, -.222, -.088) * (bands(z + .155, .032, .011) > .15) * (y < .03)
-    return np.maximum.reduce([slot, cell, (np.hypot(p[:, 0], y - .080) < .0115) * within(z, -.55, -.47)]) * 1.
 
 
-def paint(main, second, where, light=None, accent=None, metal=.35):
-    a = coat(main, rough=.45, metal=metal, light=light, accent=accent, wear=(.34, .34, .35), wearing=.7, dirt=.6); b = coat(second, rough=.62, metal=.05, light=light, accent=accent, wear=(.5, .47, .4), wearing=.7, dirt=.8)
+def paint(main, second, where, metal=.3):
+    a = coat(main, rough=.52, metal=metal, wear=(.40, .395, .38), wearing=.7, dirt=.6); b = coat(second, rough=.70, metal=0, wear=(.30, .29, .27), wearing=.5, dirt=.8)
 
     def f(p, n, g):
         x, y, m = a(p, n, g), b(p, n, g), np.clip(where(p), 0, 1); return {k: x[k] * (1 - (m[:, None] if x[k].ndim > 1 else m)) + y[k] * (m[:, None] if x[k].ndim > 1 else m) for k in x}
     return f
 
 
-def stripe(a, b, low=.02): return lambda p, n: within(p[:, 2], a, b) * step(p[:, 1] - low)
-
-
 def furniture(*boxes): return lambda p: np.max([within(p[:, 2], a, b) * within(p[:, 1], c, d) for a, b, c, d in boxes], 0)
 
 
-def lens(z, y, r): return lambda p, n: (np.hypot(p[:, 0], p[:, 1] - y) < r) * within(p[:, 2], z - .004, z + .004) * .6
 
 
 def weapons():
     none = {"Pelvis": 1}; P = lambda f, z0, z1, paint_, tris: Piece(f, (-.075, -.19, z0), (.075, .19, z1), paint_, none, tris, .0026)  # noqa: E731
     return {
-        "energy_carbine": P(carbine, -.49, .25, paint(STEEL, TAN, furniture((-.40, -.175, .0, .12), (.155, .25, -.1, .2)), carbine_light, stripe(-.395, -.383)), 1700),
-        "smg": P(smg, -.36, .22, paint(STEEL, TAN, furniture((-.28, -.15, .03, .10)), None, stripe(-.162, -.150)), 1400),
-        "auto_rifle": P(auto, -.70, .25, paint(STEEL, TAN, furniture((-.19, -.07, -.12, .018), (.15, .25, -.1, .2)), None, stripe(-.238, -.222, -.03)), 1900),
-        "marksman_rifle": P(marksman, -.92, .27, paint(STEEL, TAN, furniture((-.51, -.20, .03, .095), (.07, .27, -.1, .10)), lens(-.275, .146, .019), stripe(-.225, -.212, .1)), 1900),
-        "kinetic_rifle": P(kinetic, -.58, .26, paint(IRON, (.075, .075, .08), furniture((-.44, -.22, .0, .1)), None, stripe(-.222, -.200)), 1500),
-        "energy_rifle": P(lance, -.64, .26, paint(IRON, (.075, .075, .08), furniture((-.46, -.24, .0, .055)), lance_light, stripe(-.258, -.243)), 1700),
+        "energy_carbine": P(carbine, -.49, .25, paint(STEEL, TAN, furniture((-.40, -.175, .0, .12), (.155, .25, -.1, .2))), 1700),
+        "smg": P(smg, -.36, .22, paint(STEEL, TAN, furniture((-.28, -.15, .03, .10))), 1400),
+        "auto_rifle": P(auto, -.70, .25, paint(STEEL, TAN, furniture((-.19, -.07, -.12, .018), (.15, .25, -.1, .2))), 1900),
+        "marksman_rifle": P(marksman, -.92, .27, paint(STEEL, TAN, furniture((-.51, -.20, .03, .095), (.07, .27, -.1, .10))), 1900),
+        "kinetic_rifle": P(kinetic, -.58, .26, paint(IRON, POLY, furniture((-.44, -.22, .0, .1))), 1500),
+        "energy_rifle": P(lance, -.64, .26, paint(IRON, POLY, furniture((-.46, -.24, .0, .055))), 1700),
     }

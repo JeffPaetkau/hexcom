@@ -1,0 +1,40 @@
+"""The two armies' camouflage, as sheets that repeat: 1024 pixels to 64 cm of cloth, with its threads. $SGT_PYIMG -I prints.py"""
+import os, sys  # noqa: E401
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import rig as R  # noqa: E402
+N = 1024; rng = np.random.default_rng(11); lin = lambda c: (np.array(c, float) / 255) ** 2.2  # noqa: E731
+
+
+def field(cm, stretch=1.):
+    """Smooth lumps of this size, -2 to 2, the ends meeting the beginnings."""
+    s = cm * N / 64 / 2.4; a = ndimage.gaussian_filter(rng.random((N, N)), (s, s * stretch), mode="wrap"); return (a - a.mean()) / a.std()
+
+
+def lumps(cm, stretch=1.5, ragged=.55): return (field(cm, stretch) + ragged * field(cm / 3, stretch) + ragged * .55 * field(cm / 8, 1.2)) / np.hypot(1, ragged)
+def lay(im, where, colour): im[where] = colour
+def share(f, part): return f > np.quantile(f, 1 - part)
+
+
+def arid():
+    """Grey-green and dust: large soft shapes, brown twigs and pale flecks over them."""
+    im = np.tile(lin((132, 125, 102)), (N, N, 1)); soft = np.clip(field(22) * .5 + .5, 0, 1)[..., None]; im = im * (1 - soft) + lin((118, 116, 93)) * soft
+    lay(im, share(lumps(17), .36), lin((93, 99, 78))); lay(im, share(lumps(11), .24), lin((146, 137, 112))); lay(im, share(lumps(8, 2.2), .15), lin((87, 75, 56))); lay(im, share(lumps(4.5, 2.6), .06), lin((62, 55, 43))); lay(im, share(lumps(3.2, 1.8), .045), lin((166, 157, 132))); return im
+
+
+def wood():
+    """Dark olive and brown, in blots with small ones round them."""
+    im = np.tile(lin((78, 78, 53)), (N, N, 1)); lay(im, share(lumps(13, 1.1, .8), .42), lin((58, 63, 42))); lay(im, share(lumps(10, 1.1, .9), .27), lin((79, 62, 43))); lay(im, share(lumps(8, 1.0, 1.0), .17), lin((38, 37, 29))); lay(im, share(lumps(3.0, 1.0, .9), .06), lin((95, 93, 66))); lay(im, share(lumps(2.4, 1.0, .9), .05), lin((41, 41, 31))); return im
+
+
+def cloth(im):
+    """The print has sunk into threads and been washed: edges a little soft, colour a little uneven, a rib every five millimetres."""
+    im = ndimage.gaussian_filter(im, (1.1, 1.1, 0), mode="wrap"); y, x = np.mgrid[:N, :N]; t = .5 + .25 * np.sin(2 * np.pi * x / 4) * np.sign(np.sin(2 * np.pi * y / 8)) + .25 * np.sin(2 * np.pi * (y + x) / 4); g = rng.normal(0, 1, (N, N)); g = ndimage.gaussian_filter(g, .7, mode="wrap") * 1.6
+    rib = np.maximum(np.maximum(0, 1 - np.minimum(x % 8, 8 - x % 8) / 1.2) * .5, np.maximum(0, 1 - np.minimum(y % 8, 8 - y % 8) / 1.2) * .5); k = 1 + .09 * (t - .5) + .055 * g + .05 * rib + .045 * field(9) + .03 * field(1.5); return np.clip(im * k[..., None], 0, 1)
+
+
+if __name__ == "__main__":
+    for name, make in (("squad", arid), ("enemy", wood)):
+        im = cloth(make()); Image.fromarray((im ** (1 / 2.2) * 255 + .5).astype(np.uint8)).save(f"{R.GAME}/{name}_print.webp", quality=93, method=5); print("[prints]", name, "mean", (im.mean((0, 1)) ** (1 / 2.2) * 255).round(), "albedo", im.mean().round(3))

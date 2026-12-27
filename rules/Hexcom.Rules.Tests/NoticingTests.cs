@@ -64,6 +64,29 @@ public class NoticingTests
     public void Crouching_a_man_can_come_within_arms_reach_and_a_half_behind_him()
         => Assert.Null(WalksBefore(Rung.Suspicious, new(5, 0), new(12.5, 0), new(15, 0), 90, Alertness.Relaxed, Gait.Crouched));
 
+    /// <summary>Jeff: "Can't see a unit right beside me unless I turn toward him."</summary>
+    [Theory]
+    [InlineData(-2, 0, true)]
+    [InlineData(-3, 1.5, true)]
+    [InlineData(0, 1.8, true)]
+    [InlineData(-8, 0, false)]
+    public void Somebody_alert_knows_of_a_man_right_beside_or_behind_him_without_turning(double x, double z, bool sees)
+    {
+        var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, 0), 90), Rosters.Theirs(new(x, z), 270) }, 1);
+        battle.Commit(new EndTurnOrder());
+        Assert.Equal(sees, battle.View(Side.Player).ContactOn(1) is { InView: true });
+    }
+
+    [Fact]
+    public void And_does_not_lose_him_by_turning_his_back_at_arms_length()
+    {
+        var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, 0), 90), Rosters.Theirs(new(2, 0), 90) }, 1);
+        battle.Commit(new TurnOrder(91));
+        Assert.True(battle.View(Side.Player).ContactOn(1) is { InView: true });
+        battle.Commit(new TurnOrder(270));
+        Assert.True(battle.View(Side.Player).ContactOn(1) is { InView: true });
+    }
+
     [Fact]
     public void A_soldier_in_combat_sees_a_man_in_the_open_at_forty_metres_at_once()
         => Assert.InRange(WalksBefore(Rung.Alerted, new(0, -9), new(0, 9), new(40, 0), 270, Alertness.Combat)!.Value, 0, 3);

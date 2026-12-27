@@ -5,7 +5,8 @@ render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, shad
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform float brightness = 1.0;
 uniform float strength = 1.0;
-uniform float half_width = 0.022;
+uniform float half_width = 0.014;
+uniform float least = 0.95;         // and never less than this many dots of the screen to each side
 uniform float behind = 0.22;        // how much is left of it behind things
 
 uniform float slack = 0.02;         // how deep in something it may lie and still count as in front: more for lines drawn on uneven ground
@@ -22,7 +23,7 @@ void vertex() {
 	vec3 run = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 out_ = normalize(cross(run, normalize(at)));
 	float px = -at.z * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
-	float w = max(half_width, px * 0.95);
+	float w = max(half_width, px * least);
 	wide = w / (w * 4.0);
 	at += out_ * (UV.y * 4.0 + (UV2.y > 0.9 ? 2.4 : 0.0)) * w;
 	along = UV.x;
@@ -41,7 +42,7 @@ void fragment() {
 	float on = 1.0;
 	if (pattern.x > 1.5) on = smoothstep(0.30, 0.24, abs(fract(along * 2.6) - 0.5));
 	else if (pattern.x > 0.5) on = smoothstep(0.33, 0.30, abs(fract(run * 0.8) - 0.5));
-	float pulse = pattern.x < 1.5 ? pow(fract(run * 0.22), 8.0) : 0.0;
+	float pulse = pattern.x < 1.5 ? pow(fract(run * 0.22), 8.0) : 0.0;    // which way it is looked
 
 	float depth = texture(depth_tex, SCREEN_UV).r;
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
@@ -49,6 +50,6 @@ void fragment() {
 	float k = on * COLOR.a * strength * mix(1.0, behind, hidden);
 	// The core covers what is under it and a dark seam runs along both its sides, so lamplit paving neither shines through nor washes it out.
 	float seam = (1.0 - smoothstep(wide * 1.6, wide * 3.2, d)) * (1.0 - core);
-	ALBEDO = (hue * core * (1.05 + 1.2 * pulse) + hue * halo * (1.0 - core) * 0.22) * k * brightness;
-	ALPHA = clamp((core + seam * 0.55 + halo * 0.12) * k, 0.0, 1.0);
+	ALBEDO = (mix(hue, vec3(1.0), pulse * 0.5) * core * 0.9) * k * brightness;
+	ALPHA = clamp((core + seam * 0.40 + halo * 0.05) * k, 0.0, 1.0);
 }

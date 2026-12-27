@@ -77,9 +77,10 @@ public sealed partial class Battle
         double Glimpse(Hex from, double facing, int ticks)
         {
             var metres = Metres(from, reactor.Hex);
-            var attention = Rules.Noticing.Attention(Bearing.Apart(facing, Bearing.Of(from, reactor.Hex) ?? facing));
-            if (attention <= Rules.Noticing.RearShare && metres > Rules.Noticing.RearMetres) return 0;
-            return Rules.Noticing.Worth(ticks, FieldOf(reactor.Side).Exposure(from, subject.Stance, reactor.Hex, reactor.Stance), metres, attention,
+            var attention = Attention(from, facing, reactor.Hex, mind.Alertness ?? Alertness.Wary);
+            if (attention <= 0) return 0;
+            return Rules.Noticing.Worth(ticks, FieldOf(reactor.Side).Exposure(from, subject.Stance, reactor.Hex, reactor.Stance,
+                    Leans(mind.Alertness ?? Alertness.Wary, facing, from, reactor.Hex), Leans(reactor, from)), metres, attention,
                 Rules.Noticing.Of(reactor.Stance, moving: false), mind.Alertness ?? Alertness.Wary, SoldierStats.Default.Perception) * (LooksOutOfLight(from, reactor.Hex, metres) ? Rules.Noticing.LitRoom : 1);
         }
     }
@@ -92,7 +93,8 @@ public sealed partial class Battle
     private double SparedByDucking(Soldier reactor, Hex from, Stance theirs)
     {
         var known = FieldOf(reactor.Side);
-        return known.Exposure(from, theirs, reactor.Hex, Stance.Standing) - known.Exposure(from, theirs, reactor.Hex, Stance.Crouching);
+        var leans = Leans(reactor, from);
+        return known.Exposure(from, theirs, reactor.Hex, Stance.Standing, true, leans) - known.Exposure(from, theirs, reactor.Hex, Stance.Crouching, true, leans);
     }
 
     /// <summary>The first he has met, and news to all the others.</summary>

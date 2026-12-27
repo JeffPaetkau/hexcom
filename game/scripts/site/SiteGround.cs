@@ -9,20 +9,30 @@ namespace Hexcom.Game.SiteParts;
 
 /// <summary>
 /// The land: a half-metre mesh on the same grid the rules read their heights off, coarser country out to the horizon, boulders, stones and
-/// scrub. What lies where is painted by site_ground.gdshader from two maps worked out here.
+/// scrub. What lies where on it was painted beforehand by <see cref="GroundPaint"/>.
 /// </summary>
 internal static class SiteGround
 {
     private const int Quads = 64;
 
-    public static void Build(Node3D into, Site site, Paints paints)
+    /// <summary>
+    /// Where every stone, tuft and bush lies: two seconds of sums and nothing of the engine's, so any thread may do it, early. What it gives back is
+    /// for the one thread that puts the outpost together; the engine does not bear two of them handling the same material for the first time.
+    /// </summary>
+    public static Action<Node3D, Paints> Strew(Site site)
+    {
+        var litter = Task.Run(() => Litter.Scatter(site));
+        var stones = Scatter(site);
+        return stones + litter.Result;
+    }
+
+    public static void Build(Node3D into, Site site, Paints paints, Action<Node3D, Paints> strewn)
     {
         var material = paints.Ground;
-        material.SetShaderParameter("distances", Distances(site));
-        material.SetShaderParameter("contact", Contact(site));
+        material.SetShaderParameter("colour_map", GD.Load<Texture2D>("res://assets/site/ground_colour.jpg"));
+        material.SetShaderParameter("mask_map", GD.Load<Texture2D>("res://assets/site/ground_masks.png"));
         material.SetShaderParameter("reach", (float)OutpostGround.Baked);
-        material.SetShaderParameter("pad_at", new Vector2((float)OutpostGround.Pad.X, (float)OutpostGround.Pad.Z));
-        material.SetShaderParameter("pad_turn", Mathf.DegToRad((float)OutpostGround.PadTurn));
+
 
         var reach = (float)OutpostGround.Baked;
         const float cell = (float)OutpostGround.Cell;
@@ -30,13 +40,12 @@ internal static class SiteGround
         for (var z = -reach; z < reach - 1; z += Quads * cell)
             into.AddChild(Patch(site, x, z, cell, Quads, material));
 
-        // The country beyond, coarser with distance. A patch is exactly as wide as the hole inside its ring, or a second sheet of land would lie
+        // The country beyond, coarser with distance. A patch is half as wide as the hole inside its ring, so that they begin and end at its edge, or a second sheet of land would lie
         // over the first, to be paid for in every pixel and to show through floors.
-        Ring(into, site, material, reach, 576, 6, (int)(2 * reach / 6));
+        Ring(into, site, material, reach, 576, 6, (int)(reach / 6));
         Ring(into, site, material, 576, 2880, 48, 24);
 
-        into.AddChild(Boulders(site, material));
-        Scatter(into, site, paints);
+        strewn(into, paints);
     }
 
     private static void Ring(Node3D into, Site site, Material material, float inner, float outer, float cell, int quads)
@@ -115,303 +124,148 @@ internal static class SiteGround
         return mesh;
     }
 
-    // Maps -------------------------------------------------------------------------------------------------------------------------
-
-    private static ImageTexture Distances(Site site)
-    {
-        const int size = 384;                // half a metre a texel: distances run straight, so what lies between is right too
-        var bytes = new byte[size * size * 8];
-        var step = 2 * OutpostGround.Baked / size;
-        Parallel.For(0, size, j =>
-        {
-            for (var i = 0; i < size; i++)
-            {
-                var p = new Point(-OutpostGround.Baked + (i + 0.5) * step, -OutpostGround.Baked + (j + 0.5) * step);
-                var o = (j * size + i) * 8;
-                Half(bytes, o, OutpostGround.PavedDistance(p));
-                Half(bytes, o + 2, OutpostGround.RoadDistance(p));
-                Half(bytes, o + 4, OutpostGround.ShelfDistance(p));
-                Half(bytes, o + 6, OutpostGround.WashDistance(p));
-            }
-        });
-        return ImageTexture.CreateFromImage(Image.CreateFromData(size, size, false, Image.Format.Rgbah, bytes));
-    }
-
-    private static void Half(byte[] bytes, int at, double metres) => BitConverter.TryWriteBytes(bytes.AsSpan(at), (Half)metres);
-
-    /// <summary>
-    /// Red: how shut in each spot is by walls and props close by, which is ambient shade nobody has to work out again each frame. Green: where
-    /// boots and wheels go, round doors and along the round.
-    /// </summary>
-    private static ImageTexture Contact(Site site)
-    {
-        const int size = 1536;
-        var shut = new float[size * size];
-        var tread = new float[size * size];
-        var step = 2 * OutpostGround.Baked / size;
-
-        void Mark(float[] map, IReadOnlyList<Point> outline, double reach, Func<double, float> value, bool add)
-        {
-            int From(double v) => Math.Clamp((int)((v + OutpostGround.Baked - reach) / step), 0, size - 1);
-            int To(double v) => Math.Clamp((int)((v + OutpostGround.Baked + reach) / step), 0, size - 1);
-            for (var j = From(outline.Min(p => p.Z)); j <= To(outline.Max(p => p.Z)); j++)
-            for (var i = From(outline.Min(p => p.X)); i <= To(outline.Max(p => p.X)); i++)
-            {
-                var p = new Point(-OutpostGround.Baked + (i + 0.5) * step, -OutpostGround.Baked + (j + 0.5) * step);
-                var d = double.MaxValue;
-                for (var k = 0; k < outline.Count; k++) d = Math.Min(d, Plan.DistanceTo(outline[k], outline[(k + 1) % outline.Count], p));
-                if (outline.Count > 2 && Plan.Inside(outline, p)) d = 0;
-                if (d > reach) continue;
-                var v = value(d);
-                map[j * size + i] = add ? 1 - (1 - map[j * size + i]) * (1 - v) : Math.Max(map[j * size + i], v);
-            }
-        }
-
-        static double Fall(double d, double reach) => Math.Pow(1 - Math.Clamp(d / reach, 0, 1), 2.2);
-
-        foreach (var prop in site.Props)
-        {
-            var reach = 0.5 + 0.55 * Math.Min(prop.Height, 3);
-            Mark(shut, Plan.Corners(prop.Centre, prop.Width, prop.Depth, prop.TurnDegrees), reach, d => (float)(0.75 * Fall(d, reach)), true);
-        }
-        foreach (var wall in site.Walls.Where(w => w.Foot == 0 && w.Matter is Matter.Solid && w.Height > 0.9 && w.Building is null))
-            Mark(shut, new[] { wall.A, wall.B }, 1.2, d => (float)(0.6 * Fall(d, 1.2)), true);
-        foreach (var building in site.Buildings) Mark(shut, building.Outline, 2.2, d => (float)(0.8 * Fall(d, 2.2)), true);
-        foreach (var door in site.Doors) Mark(tread, new[] { door.A, door.B }, 3.2, d => (float)(0.9 * Fall(d, 3.2)), true);
-        foreach (var round in site.Places.Where(p => p.Kind == PlaceKind.Patrol).GroupBy(p => p.Group))
-        {
-            var stops = round.ToList();
-            for (var i = 0; i < stops.Count; i++) Mark(tread, new[] { stops[i].At, stops[(i + 1) % stops.Count].At }, 1.1, d => (float)(0.45 * Fall(d, 1.1)), false);
-        }
-
-        // Where vehicles have been driven: from the gate to where each of them stands, and round by the pad.
-        var wheels = new float[size * size];
-        foreach (var drive in Drives)
-        {
-            var path = Curve(drive);
-            for (var i = 0; i + 1 < path.Count; i++)
-            {
-                double dx = path[i + 1].X - path[i].X, dz = path[i + 1].Z - path[i].Z, l = Math.Sqrt(dx * dx + dz * dz);
-                foreach (var side in new[] { -0.82, 0.82 })
-                {
-                    Point a = new(path[i].X - dz / l * side, path[i].Z + dx / l * side), b = new(path[i + 1].X - dz / l * side, path[i + 1].Z + dx / l * side);
-                    Mark(wheels, new[] { a, b }, 0.34, d => (float)Math.Clamp(1.5 - d / 0.2, 0, 1), false);
-                }
-            }
-        }
-
-        var bytes = new byte[size * size * 3];
-        for (var i = 0; i < shut.Length; i++)
-        {
-            bytes[i * 3] = (byte)(shut[i] * 255);
-            bytes[i * 3 + 1] = (byte)(tread[i] * 255);
-            bytes[i * 3 + 2] = (byte)(wheels[i] * 255);
-        }
-        var image = Image.CreateFromData(size, size, false, Image.Format.Rgb8, bytes);
-        image.GenerateMipmaps();
-        return ImageTexture.CreateFromImage(image);
-    }
-
-    private static readonly Point[][] Drives =
-    {
-        new Point[] { new(5, 31), new(4.6, 24), new(6.5, 16), new(9.5, 11.5), new(13.4, 9.6), new(17.5, 11.5) },
-        new Point[] { new(5, 30), new(4.4, 22), new(1, 17), new(-4.5, 16.6), new(-9.6, 13.2) },
-        new Point[] { new(4.8, 26), new(5.4, 17), new(9, 8.5), new(14.5, 2.5), new(20.4, 1.6), new(26, -1), new(31, -3) },
-        new Point[] { new(4.4, 20), new(-1.4, 10.4), new(-8, 8.6), new(-12.4, 3), new(-15.4, -6), new(-15.4, -11.8) },
-        new Point[] { new(20, 1.6), new(26.6, -4), new(29.4, -11.4), new(30.4, -18), new(26, -20), new(20, -19.6) },
-    };
-
-    private static List<Point> Curve(Point[] c)
-    {
-        var points = new List<Point>();
-        for (var i = 0; i + 1 < c.Length; i++)
-        {
-            Point p0 = c[Math.Max(i - 1, 0)], p1 = c[i], p2 = c[i + 1], p3 = c[Math.Min(i + 2, c.Length - 1)];
-            var steps = Math.Max(2, (int)p1.DistanceTo(p2));
-            for (var s = 0; s < steps; s++) points.Add(new Point(At(p0.X, p1.X, p2.X, p3.X, (double)s / steps), At(p0.Z, p1.Z, p2.Z, p3.Z, (double)s / steps)));
-        }
-        points.Add(c[^1]);
-        return points;
-        static double At(double a, double b, double c, double d, double t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
-    }
-
     // Stone and scrub ----------------------------------------------------------------------------------------------------------------
 
-    /// <summary>The boulders that are cover, all in one mesh. Each fills the box the rules give it.</summary>
-    private static MeshInstance3D Boulders(Site site, Material material)
+    private sealed class Lump
     {
-        var v = new List<Vector3>();
-        var n = new List<Vector3>();
-        var c = new List<Color>();
-        var idx = new List<int>();
-        foreach (var rock in site.Props.Where(p => p.Look == "rock"))
-        {
-            var seed = rock.Id.Aggregate(17, (h, ch) => h * 31 + ch) & 0xffff;
-            var at = new Vector3((float)rock.Centre.X, (float)site.Ground.Height(rock.Centre.X, rock.Centre.Z), (float)rock.Centre.Z);
-            var frame = new Transform3D(new Basis(Vector3.Up, -Mathf.DegToRad((float)rock.TurnDegrees)), at);
-            Boulder(seed, new Vector3((float)rock.Width, (float)rock.Height, (float)rock.Depth), 16, 14, frame, v, n, c, idx);
-        }
-        return new MeshInstance3D { Name = "boulders", Mesh = Mesh(v.ToArray(), n.ToArray(), c.ToArray(), idx.ToArray(), material) };
+        public readonly List<Vector3> V = new(), N = new();
+        public readonly List<Color> C = new();
+        public readonly List<int> I = new();
+        public ArrayMesh Mesh(Material material) => SiteGround.Mesh(V.ToArray(), N.ToArray(), C.ToArray(), I.ToArray(), material);
     }
 
-    /// <summary>
-    /// A cube blown into a pillow and then sliced by planes at random, which is how stone breaks: flat faces, sharp arrises, no two alike.
-    /// </summary>
-    private static void Boulder(int seed, Vector3 size, int cuts, int grid, Transform3D frame, List<Vector3> v, List<Vector3> n, List<Color> c, List<int> idx)
-    {
-        var rng = new Random(seed);
-        var planes = new List<(Vector3 N, float D)>();
-        for (var i = 0; i < cuts; i++)
-        {
-            var a = (float)rng.NextDouble() * Mathf.Tau;
-            var y = (float)rng.NextDouble() * 1.5f - 0.35f;
-            planes.Add((new Vector3(Mathf.Cos(a), y, Mathf.Sin(a)).Normalized(), 0.62f + 0.34f * (float)rng.NextDouble()));
-        }
-        // Beds: a couple of ledges round it.
-        var ledges = Enumerable.Range(0, 3).Select(_ => (float)rng.NextDouble() * 1.4f - 0.5f).ToArray();
-
-        Vector3 Shape(Vector3 d)
-        {
-            var p = d;
-            foreach (var (pn, pd) in planes)
-            {
-                var over = p.Dot(pn) - pd;
-                if (over > 0) p -= pn * over * 0.94f;
-            }
-            foreach (var ledge in ledges) if (p.Y > ledge) p = new Vector3(p.X * 0.90f, p.Y, p.Z * 0.90f);
-            return p;
-        }
-
-        // Shaped first in a cube two metres across, then fitted to its box so that what is cover is what is seen.
-        var points = new Vector3[6 * (grid + 1) * (grid + 1)];
-        for (var f = 0; f < 6; f++)
-        for (var j = 0; j <= grid; j++)
-        for (var i = 0; i <= grid; i++)
-        {
-            float a = 2f * i / grid - 1, b = 2f * j / grid - 1;
-            var q = f switch { 0 => new Vector3(1, a, b), 1 => new Vector3(-1, a, b), 2 => new Vector3(a, 1, b), 3 => new Vector3(a, -1, b), 4 => new Vector3(a, b, 1), _ => new Vector3(a, b, -1) };
-            points[(f * (grid + 1) + j) * (grid + 1) + i] = Shape(q.Lerp(q.Normalized() * 1.32f, 0.62f));
-        }
-        Vector3 lo = Vector3.One * 9, hi = -lo;
-        foreach (var p in points) (lo, hi) = (lo.Min(p), hi.Max(p));
-        for (var i = 0; i < points.Length; i++)
-        {
-            var q = (points[i] - lo) / (hi - lo);
-            points[i] = new Vector3((q.X - 0.5f) * size.X * 1.06f, (q.Y - 0.14f) / 0.86f * size.Y, (q.Z - 0.5f) * size.Z * 1.06f);
-        }
-
-        // Shaded from each point's own surroundings, sharper than smooth: half the face, half the average.
-        for (var f = 0; f < 6; f++)
-        for (var j = 0; j < grid; j++)
-        for (var i = 0; i < grid; i++)
-        {
-            int k = (f * (grid + 1) + j) * (grid + 1) + i;
-            Vector3 a = points[k], b = points[k + 1], d = points[k + grid + 1], e = points[k + grid + 2];
-            Add(a, b, e);
-            Add(a, e, d);
-        }
-
-        void Add(Vector3 a, Vector3 b, Vector3 d)
-        {
-            var m = (b - a).Cross(d - a);
-            if (m.LengthSquared() < 1e-10f) return;
-            m = m.Normalized();
-            var middle = (a + b + d) / 3f - new Vector3(0, size.Y * 0.4f, 0);
-            if (m.Dot(middle) < 0) m = -m;
-            var first = v.Count;
-            foreach (var p in new[] { a, b, d })
-            {
-                var round = (new Vector3(p.X / size.X, (p.Y - size.Y * 0.4f) / size.Y, p.Z / size.Z)).Normalized();
-                v.Add(frame * p);
-                n.Add((frame.Basis * (m * 0.93f + round * 0.07f)).Normalized());
-                c.Add(new Color(1, Mathf.Clamp(p.Y / size.Y, 0f, 1f) * 0.7f + 0.1f, 0));
-            }
-            var turn = (v[first + 2] - v[first]).Cross(v[first + 1] - v[first]).Dot(frame.Basis * m);
-            idx.AddRange(turn >= 0 ? new[] { first, first + 1, first + 2 } : new[] { first, first + 2, first + 1 });
-        }
-    }
-
-    /// <summary>Loose stones and dry scrub, thick in the open and thin in the yard, where they would be mistaken for something.</summary>
-    private static void Scatter(Node3D into, Site site, Paints paints)
+    /// <summary>Loose stones, dry grass and a few low bushes. The grass stands where the painted ground says it does.</summary>
+    private static Action<Node3D, Paints> Scatter(Site site)
     {
         var rng = new Random(5);
         var noise = new Hexcom.Rules.Noise(77);
         var boxes = site.Props.Select(p => (p.Centre, Radius: Math.Sqrt(p.Width * p.Width + p.Depth * p.Depth) / 2)).ToArray();
+        double Near(Point p) => boxes.Min(b => b.Centre.DistanceTo(p) - b.Radius);
 
-        var stones = Enumerable.Range(0, 3).Select(_ => new List<Transform3D>()).ToArray();
-        for (var i = 0; i < 7000; i++)
+        var stones = Enumerable.Range(0, 4).Select(_ => new List<Transform3D>()).ToArray();
+        for (var i = 0; i < 9000; i++)
         {
             var p = new Point(rng.NextDouble() * 180 - 90, rng.NextDouble() * 170 - 85);
             double shelf = OutpostGround.ShelfDistance(p), wash = OutpostGround.WashDistance(p), road = OutpostGround.RoadDistance(p);
-            if (road < 0.3 || shelf < 0.2 || OutpostGround.PavedDistance(p) < 0.5) continue;
+            if (road < 0.3 || shelf < 0.2 && (road < 1.2 || shelf > -3.5 && rng.NextDouble() < 0.6 || rng.NextDouble() < 0.82) || OutpostGround.PavedDistance(p) < 0.5) continue;
             var near = boxes.Where(b => b.Radius > 1.2).Select(b => b.Centre.DistanceTo(p) - b.Radius).DefaultIfEmpty(9).Min();
-            var want = 0.10 + (wash < 3.4 ? 0.65 : 0) + (near < 1.6 ? 0.45 : 0) + Math.Max(0, noise.Fbm(p.X / 16, p.Z / 16, 2)) * 0.9;
+            var want = 0.10 + (wash < 3.4 ? 0.65 : 0) + (near < 1.3 ? 1.1 : 0) + Math.Max(0, noise.Fbm(p.X / 16, p.Z / 16, 2) + 0.6 * noise.Fbm(p.X / 3.5, p.Z / 3.5, 2)) * 1.2 - 0.06;
             if (rng.NextDouble() > want || near < 0) continue;
-            var s = 0.08f + (wash < 3.4 ? 0.42f : 0.30f) * (float)Math.Pow(rng.NextDouble(), 3.2);
+            var s = 0.07f + (shelf < 0.2 ? 0.10f : wash < 3.4 ? 0.42f : 0.30f) * (float)Math.Pow(rng.NextDouble(), 3.8);
             var basis = new Basis(Vector3.Up, (float)rng.NextDouble() * Mathf.Tau).Scaled(new Vector3(s * 1.3f, s * (0.6f + 0.4f * (float)rng.NextDouble()), s));
-            stones[i % 3].Add(new Transform3D(basis, Ground(site, p, -0.12f * s)));
+            stones[i % 4].Add(new Transform3D(basis, Ground(site, p, -0.12f * s)));
         }
-        for (var k = 0; k < 3; k++)
+        // What has come off a boulder in a thousand winters lies at the foot of it, thickest close in.
+        foreach (var rock in site.Props.Where(p => p.Look == "rock"))
+            for (var i = 0; i < 46; i++)
+            {
+                double a = rng.NextDouble() * Math.Tau, off = 1.0 + 0.55 * rng.NextDouble() * rng.NextDouble();
+                var p = Plan.ToWorld(rock.Centre, rock.TurnDegrees, Math.Cos(a) * rock.Width / 2 * off, Math.Sin(a) * rock.Depth / 2 * off);
+                var s = 0.05f + 0.27f * (float)Math.Pow(rng.NextDouble(), 3.2);
+                stones[i % 4].Add(new Transform3D(new Basis(Vector3.Up, (float)rng.NextDouble() * Mathf.Tau).Scaled(new Vector3(s * 1.3f, s * (0.6f + 0.4f * (float)rng.NextDouble()), s)), Ground(site, p, -0.22f * s)));
+            }
+
+        // In squares, so that what the camera does not see is not drawn.
+        const int square = 32;
+        var beds = new Dictionary<(int, int), (List<Transform3D> At, List<Color> Shade)>();
+        for (var i = 0; i < 125000; i++)
         {
-            var v = new List<Vector3>();
-            var n = new List<Vector3>();
-            var c = new List<Color>();
-            var idx = new List<int>();
-            Boulder(900 + k, new Vector3(2, 1.6f, 2), 9, 3, Transform3D.Identity, v, n, c, idx);
-            into.AddChild(Many($"stones_{k}", Mesh(v.ToArray(), n.ToArray(), c.ToArray(), idx.ToArray(), paints.Ground), stones[k], null, 90));
+            var p = new Point(rng.NextDouble() * 190 - 95, rng.NextDouble() * 190 - 95);
+            var near = Near(p);
+            var wall = site.Walls.Where(w => w.Foot == 0).Min(w => Plan.DistanceTo(w.A, w.B, p));
+            var thick = GroundPaint.Grass(p, Math.Max(1 - near / 0.55, 1 - wall / 0.9));
+            if (near < -0.1 || wall < 0.25 || rng.NextDouble() > thick * (0.35 + 2.2 * Math.Max(0, noise.Fbm(p.X / 2.3 + 90, p.Z / 2.3, 3) + 0.12)) - 0.12 || site.Buildings.Any(b => Plan.Inside(b.Outline, p))) continue;
+            var within = OutpostGround.ShelfDistance(p) < 0;
+            var s = (within ? 0.40f : 0.45f) + 1.15f * (float)(rng.NextDouble() * rng.NextDouble());
+            var key = ((int)Math.Floor(p.X / square), (int)Math.Floor(p.Z / square));
+            if (!beds.TryGetValue(key, out var bed)) beds[key] = bed = (new(), new());
+            bed.At.Add(new Transform3D(new Basis(Vector3.Up, (float)rng.NextDouble() * Mathf.Tau).Scaled(new Vector3(s, s * (0.65f + 0.5f * (float)rng.NextDouble()), s)), Ground(site, p, -0.02f)));
+            var t = (float)rng.NextDouble();
+            var hay = new Color(0.50f, 0.455f, 0.365f).Lerp(new Color(0.39f, 0.345f, 0.275f), t);
+            bed.Shade.Add(hay.Lerp(new Color(0.40f, 0.41f, 0.28f), (float)Math.Clamp(noise.Fbm(p.X / 17, p.Z / 17, 2) * 1.4 + 0.15 + (within ? 0.2 : 0), 0, 0.75)));
         }
 
-        var tufts = new List<Transform3D>();
-        var shades = new List<Color>();
-        for (var i = 0; i < 26000; i++)
+        // Bushes, knee high: a man behind one is not hidden, and must not look as if he were.
+        var bushes = new List<Transform3D>();
+        var leaves = new List<Color>();
+        for (var i = 0; i < 1500; i++)
         {
-            var p = new Point(rng.NextDouble() * 180 - 90, rng.NextDouble() * 170 - 85);
-            double shelf = OutpostGround.ShelfDistance(p), wash = OutpostGround.WashDistance(p);
-            if (OutpostGround.RoadDistance(p) < 0.4 || shelf < -1.2 || OutpostGround.PavedDistance(p) < 0.4 || wash < 1.4) continue;
-            var want = (noise.Fbm(p.X / 13 + 4, p.Z / 13, 3) - 0.02) * 2.6 * Math.Clamp((shelf + 1.2) / 5, 0.12, 1);
-            if (rng.NextDouble() > want || boxes.Any(b => b.Centre.DistanceTo(p) < b.Radius * 0.9)) continue;
-            var s = 0.65f + 0.85f * (float)rng.NextDouble();
-            tufts.Add(new Transform3D(new Basis(Vector3.Up, (float)rng.NextDouble() * Mathf.Tau).Scaled(new Vector3(s, s * (0.7f + 0.5f * (float)rng.NextDouble()), s)), Ground(site, p, -0.02f)));
-            var t = (float)rng.NextDouble();
-            shades.Add(new Color(0.62f, 0.54f, 0.36f).Lerp(new Color(0.40f, 0.44f, 0.34f), t * t).Lerp(new Color(0.56f, 0.32f, 0.26f), rng.NextDouble() < 0.12 ? 0.7f : 0f));
+            var p = new Point(rng.NextDouble() * 184 - 92, rng.NextDouble() * 180 - 90);
+            var wash = OutpostGround.WashDistance(p);
+            if (OutpostGround.ShelfDistance(p) < 1.2 || OutpostGround.RoadDistance(p) < 1.4 || wash < 1.6 || Near(p) < 0.1) continue;
+            if (rng.NextDouble() > noise.Fbm(p.X / 11 + 30, p.Z / 11, 2) * 1.5 + (wash < 5 ? 0.30 : 0.02)) continue;
+            var s = 0.45f + 0.55f * (float)rng.NextDouble();
+            bushes.Add(new Transform3D(new Basis(Vector3.Up, (float)rng.NextDouble() * Mathf.Tau).Scaled(new Vector3(s, s * (0.55f + 0.3f * (float)rng.NextDouble()), s)), Ground(site, p, -0.03f)));
+            leaves.Add(new Color(0.37f, 0.38f, 0.28f).Lerp(new Color(0.49f, 0.45f, 0.35f), (float)rng.NextDouble()));
         }
-        into.AddChild(Many("scrub", Tuft(paints.Scrub), tufts, shades, 75));
+        return (into, paints) =>
+        {
+            for (var k = 0; k < stones.Length; k++)
+            {
+                var kit = new Kit { Floor = -1 };
+                kit.Scan("rock-" + "abcd"[k], new Vector3(0, -0.55f, 0), new Vector3(2, 1.5f, 2), 0, new Color(0.57f, 0.565f, 0.55f));
+                into.AddChild(Many($"stones_{k}", kit.Build(paints.Outside, paints.Decals), stones[k], null, 90));
+            }
+            var tuft = Tuft(paints.Scrub);
+            foreach (var ((x, z), bed) in beds) into.AddChild(Many($"scrub_{x}_{z}", tuft, bed.At, bed.Shade, 70));
+            into.AddChild(Many("scrub_bushes", Bush(paints.Scrub), bushes, leaves, 110));
+        };
     }
 
     private static Vector3 Ground(Site site, Point p, float lift) => new((float)p.X, (float)site.Ground.Height(p.X, p.Z) + lift, (float)p.Z);
 
     private static MultiMeshInstance3D Many(string name, Mesh mesh, List<Transform3D> at, List<Color>? colours, float seen)
     {
-        var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = colours is not null, Mesh = mesh, InstanceCount = at.Count };
-        for (var i = 0; i < at.Count; i++)
-        {
-            many.SetInstanceTransform(i, at[i]);
-            if (colours is not null) many.SetInstanceColor(i, colours[i]);
-        }
-        return new MultiMeshInstance3D { Name = name, Multimesh = many, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        return new MultiMeshInstance3D { Name = name, Multimesh = Litter.Copies(mesh, at, colours), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     }
 
-    /// <summary>A tussock: a couple of dozen narrow blades leaning out of one root.</summary>
+    /// <summary>A tuft of dead grass: a dozen blades flopping out of one root, dark at the bottom where they shade each other.</summary>
     private static ArrayMesh Tuft(Material material)
     {
         var rng = new Random(3);
-        var v = new List<Vector3>();
-        var n = new List<Vector3>();
-        var c = new List<Color>();
-        var idx = new List<int>();
-        for (var i = 0; i < 22; i++)
+        var made = new Lump();
+        for (var i = 0; i < 24; i++)
         {
-            var a = Mathf.Tau * i / 22 + (float)rng.NextDouble() * 0.5f;
-            float lean = 0.10f + 0.32f * (float)rng.NextDouble(), tall = 0.16f + 0.26f * (float)rng.NextDouble();
-            Vector3 d = new(Mathf.Cos(a), 0, Mathf.Sin(a)), side = new Vector3(-d.Z, 0, d.X) * 0.017f, root = d * 0.05f;
-            var knee = root + d * lean * 0.4f + Vector3.Up * tall * 0.7f;
-            var tip = root + d * lean + Vector3.Up * tall;
-            var k = v.Count;
-            v.AddRange(new[] { root - side, root + side, knee - side * 0.8f, knee + side * 0.8f, tip });
-            for (var q = 0; q < 5; q++) n.Add((Vector3.Up + d * 0.35f).Normalized());
-            c.AddRange(new[] { new Color(0.45f, 0.45f, 0.45f), new Color(0.45f, 0.45f, 0.45f), new Color(0.85f, 0.85f, 0.85f), new Color(0.85f, 0.85f, 0.85f), new Color(1.15f, 1.15f, 1.15f) });
-            idx.AddRange(new[] { k, k + 1, k + 2, k + 1, k + 3, k + 2, k + 2, k + 3, k + 4 });
+            var a = Mathf.Tau * i / 24 + (float)rng.NextDouble() * 0.6f;
+            float reach = 0.06f + 0.30f * Mathf.Pow((float)rng.NextDouble(), 1.4f), tall = 0.09f + 0.24f * (float)(rng.NextDouble() * rng.NextDouble());
+            Vector3 d = new(Mathf.Cos(a), 0, Mathf.Sin(a)), side = new(-d.Z, 0, d.X), root = d * 0.05f + side * 0.05f * (float)(rng.NextDouble() - 0.5);
+            Vector3 bend = root + d * reach * 0.45f + Vector3.Up * tall, tip = root + d * reach + Vector3.Up * tall * (0.55f + 0.5f * (float)rng.NextDouble());
+            var k = made.V.Count;
+            foreach (var (at, wide, shade) in new[] { (root, 0.007f, 0.80f), (bend, 0.0065f, 0.84f), (tip, 0.001f, 0.98f) })
+                foreach (var s in new[] { -1f, 1f })
+                {
+                    made.V.Add(at + side * wide * s);
+                    made.N.Add((Vector3.Up + d * 0.4f).Normalized());
+                    made.C.Add(new Color(shade, shade, shade));
+                }
+            made.I.AddRange(new[] { k, k + 1, k + 2, k + 1, k + 3, k + 2, k + 2, k + 3, k + 4 });
         }
-        return Mesh(v.ToArray(), n.ToArray(), c.ToArray(), idx.ToArray(), material);
+        return made.Mesh(material);
+    }
+
+    /// <summary>A low wiry bush: twigs out of one root with small leaves all over the outside of it.</summary>
+    private static ArrayMesh Bush(Material material)
+    {
+        var rng = new Random(9);
+        var made = new Lump();
+        for (var i = 0; i < 230; i++)
+        {
+            var a = (float)rng.NextDouble() * Mathf.Tau;
+            float up = Mathf.Pow((float)rng.NextDouble(), 0.8f), r = 0.55f + 0.45f * (float)rng.NextDouble(), lump = 0.8f + 0.25f * Mathf.Sin(a * 3 + 1) + 0.12f * Mathf.Sin(a * 7);
+            var n = new Vector3(Mathf.Cos(a) * Mathf.Sqrt(1 - up * up), up, Mathf.Sin(a) * Mathf.Sqrt(1 - up * up));
+            var at = new Vector3(n.X * lump * 0.62f, n.Y * 0.62f, n.Z * lump * 0.62f) * r;
+            var side = new Vector3((float)rng.NextDouble() - 0.5f, (float)rng.NextDouble() - 0.5f, (float)rng.NextDouble() - 0.5f).Normalized();
+            var along = side.Cross(n).Normalized();
+            float shade = (0.42f + 0.62f * r * (0.45f + 0.55f * up)) * (0.85f + 0.3f * (float)rng.NextDouble()), big = 0.045f + 0.04f * (float)rng.NextDouble();
+            var k = made.V.Count;
+            foreach (var q in new[] { at - along * big, at + side * big * 0.45f, at + along * big, at - side * big * 0.45f })
+            {
+                made.V.Add(q);
+                made.N.Add((n + Vector3.Up * 0.5f).Normalized());
+                made.C.Add(new Color(shade, shade, shade));
+            }
+            made.I.AddRange(new[] { k, k + 1, k + 2, k, k + 2, k + 3 });
+        }
+        return made.Mesh(material);
     }
 }

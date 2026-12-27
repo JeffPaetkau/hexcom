@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Godot;
+using Hexcom.Game.SiteParts;
+using Hexcom.Game.Soldiers;
 using Hexcom.Rules.Sites;
 
 namespace Hexcom.Game;
@@ -13,7 +15,7 @@ namespace Hexcom.Game;
 /// <remarks>
 /// For pictures, after <c>--</c>: <c>--shot out.png</c>, <c>--focus x,z</c>, <c>--yaw</c>, <c>--pitch</c>, <c>--zoom</c>; or a free camera with
 /// <c>--eye x,y,z --at x,y,z --fov 40</c>. <c>--open main,barracks</c> takes roofs off, <c>--doors</c> opens doors, <c>--alarm</c>, <c>--break</c>, <c>--taken</c>,
-/// <c>--people</c> stands dummies at the places, <c>--size 1920x1080</c>. <c>--bench</c> draws at 3840 by 2160 with FSR at 0.67 off the screen and prints frame times. <c>--batch file</c> takes a picture for each line of arguments in a file.
+/// <c>--people</c> stands dummies at the places, <c>--foes</c> their soldiers beside every pod, <c>--size 1920x1080</c>. <c>--bench</c> draws at 3840 by 2160 with FSR at 0.67 off the screen and prints frame times. <c>--bake folder</c> paints the ground again from the scanned textures, to be done whenever anything in the outpost has moved; <c>--pack folder</c> and <c>--sky file</c> boil down the scanned models and the sky. <c>--batch file</c> takes a picture for each line of arguments in a file.
 /// </remarks>
 public partial class SiteDemo : Node3D
 {
@@ -49,8 +51,12 @@ public partial class SiteDemo : Node3D
             var size = (Value("--size") ?? "1920x1080").Split('x').Select(int.Parse).ToArray();
             window.Size = new Vector2I(size[0], size[1]);
             window.SetFlag(Window.Flags.NoFocus, true);
+            // As the raid is best drawn: smoothed over time, which steadies wires and the grain of shadows; several samples a pixel do neither.
+            GetViewport().UseTaa = true;
+            GetViewport().Msaa3D = Viewport.Msaa.Disabled;
         }
 
+        if (Tools()) return;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var site = Outpost.Build();
         _view = new SiteView(site);
@@ -59,7 +65,9 @@ public partial class SiteDemo : Node3D
         Node host = this;
         if (Has("--bench"))
         {
-            _bench = new SubViewport { Size = new Vector2I(3840, 2160), Scaling3DMode = Viewport.Scaling3DModeEnum.Fsr, Scaling3DScale = Value("--scale") is { } sc ? Numbers(sc)[0] : 0.67f, Msaa3D = Viewport.Msaa.Msaa2X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
+            var look = Value("--look") ?? "";
+            var second = look.Contains("fsr2");
+            _bench = new SubViewport { Size = new Vector2I(3840, 2160), Scaling3DMode = second ? Viewport.Scaling3DModeEnum.Fsr2 : Viewport.Scaling3DModeEnum.Fsr, Scaling3DScale = Value("--scale") is { } sc ? Numbers(sc)[0] : 0.67f, FsrSharpness = second ? 0.6f : 0.2f, Msaa3D = second || look.Contains("taa") ? Viewport.Msaa.Disabled : Viewport.Msaa.Msaa2X, UseTaa = look.Contains("taa"), RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
             AddChild(_bench);
             host = _bench;
             GetViewport().Disable3D = true;
@@ -74,6 +82,8 @@ public partial class SiteDemo : Node3D
         _host = host;
         // What costs what: --off ssao,glow,sun,spots,fog,msaa
         var off = (Value("--off") ?? "").Split(',');
+        if ((Value("--look") ?? "").Contains("ssao")) _view.Air.SsaoEnabled = true;
+        if ((Value("--look") ?? "").Contains("ssil")) _view.Air.SsilEnabled = true;
         if (off.Contains("ssao")) _view.Air.SsaoEnabled = false;
         if (off.Contains("glow")) _view.Air.GlowEnabled = false;
         if (off.Contains("fog")) _view.Air.FogEnabled = false;
@@ -86,6 +96,20 @@ public partial class SiteDemo : Node3D
         Set();
         if (Has("--trials")) StartTrials();
         if (OS.GetCmdlineUserArgs().Contains("--people")) People(host, site);
+        if (OS.GetCmdlineUserArgs().Contains("--foes")) Foes(host, site);
+    }
+
+    /// <summary>The workshop: making the files the site is drawn from. Runs without a window (<c>--headless</c>).</summary>
+    private bool Tools()
+    {
+        var into = ProjectSettings.GlobalizePath("res://assets/site");
+        if (Value("--pack") is { } models) Scans.Pack(models, into);
+        else if (Value("--sky") is { } sky) SkyLight.Pack(sky, into);
+        else if (Value("--bake") is { } scans) GroundPaint.Bake(Outpost.Build(), into, scans, Value("--side") is { } side ? int.Parse(side) : 4096);
+        else return false;
+        SetProcess(false);
+        GetTree().Quit();
+        return true;
     }
 
     /// <summary>Put the camera and the site as the arguments ask.</summary>
@@ -119,6 +143,20 @@ public partial class SiteDemo : Node3D
     }
 
     /// <summary>Plain figures of the right size at the places, to judge scale and contrast by.</summary>
+    /// <summary>Real soldiers of theirs on every side of each pod and machine: whatever is painted, they must stand off it.</summary>
+    private void Foes(Node host, Site site)
+    {
+        var n = 0;
+        foreach (var prop in site.Props.Where(p => p.Look is "container" or "container-stack" or "carrier" or "rover" or "crate-tall" or "wreck" or "generator"))
+            foreach (var (u, v) in new[] { (0.22, 1.0), (-0.22, -1.0), (1.0, 0.0) })
+            {
+                var at = Plan.ToWorld(prop.Centre, prop.TurnDegrees, u == 1 ? prop.Width / 2 + 0.7 : u * prop.Width, v * (prop.Depth / 2 + 0.65));
+                var man = Soldier.Create(SoldierLook.Enemy(new[] { SoldierRole.Sentry, SoldierRole.Trooper, SoldierRole.Sergeant }[n % 3]) with { Seed = n });
+                host.AddChild(man);
+                man.PlaceAt(new Vector3((float)at.X, _view.HeightAt((float)at.X, (float)at.Z), (float)at.Z), n++ * 77 % 360);
+            }
+    }
+
     private void People(Node host, Site site)
     {
         // The squad in pale kit, the garrison nearly black: both have to stand off the ground.
@@ -202,10 +240,10 @@ public partial class SiteDemo : Node3D
             if (_frame < 260) return;
             _gpu.Sort();
             _cpu.Sort();
-            GD.Print($"3840x2160, FSR 0.67: GPU median {_gpu[_gpu.Count / 2]:F2} ms, 90% {_gpu[_gpu.Count * 9 / 10]:F2} ms; CPU draw {_cpu[_cpu.Count / 2]:F2} ms; "
+            GD.Print($"3840x2160, {_bench!.Scaling3DMode} {_bench.Scaling3DScale:F2}: GPU median {_gpu[_gpu.Count / 2]:F2} ms, 90% {_gpu[_gpu.Count * 9 / 10]:F2} ms; CPU draw {_cpu[_cpu.Count / 2]:F2} ms; "
                 + $"{RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} draws, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1000}k triangles, "
                 + $"{RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed) / 1048576} MB video memory");
-            _bench.GetTexture().GetImage().SavePng(Value("--shot") ?? "bench.png");
+            if (Value("--shot") is { } kept) _bench.GetTexture().GetImage().SavePng(kept);
             GetTree().Quit();
             return;
         }

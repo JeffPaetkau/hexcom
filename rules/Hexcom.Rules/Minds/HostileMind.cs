@@ -90,7 +90,7 @@ public sealed partial class HostileMind : IMind
         if (_net is null)
         {
             _lay = new Lay(view.Field);
-            _fighter = new Fighter(_lay, Model);
+            _fighter = new Fighter(_lay, Model) { Theirs = view.UsualWeapon };
             _mover = new Mover(_lay, _fighter);
             _marks = new Landmarks(view.Field);
             _net = new Net(Model, _lay, _fighter, _marks, Trace, _seed)
@@ -469,6 +469,6 @@ public sealed partial class HostileMind : IMind
         if (best.Hex == default || best.Price > here * 2 + 4) return Screen.Between(view, _lay, me, eyes) is { } smoke ? Again(head, smoke, Activity.TakingCover, "nothing to get behind, throwing smoke") : null;
         head.Moves++;
         var run = new MoveOrder(best.Hex);
-        return Can(view, run) ? Again(head, run, Activity.TakingCover, "off the truck and behind something") : null;
+        return Can(view, run) ? Again(head, run, Activity.TakingCover, "off the transport and behind something") : null;
     }
 }

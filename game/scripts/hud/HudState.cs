@@ -80,6 +80,9 @@ public sealed record HudState
     /// <summary>The same for smoke.</summary>
     public SmokeView? Smoke { get; init; }
 
+    /// <summary>Set while his range is on the ground.</summary>
+    public RangeView? Range { get; init; }
+
     /// <summary>The hex under the cursor, or null when the cursor is on nothing that can be walked to.</summary>
     public HexView? Hover { get; init; }
 
@@ -299,6 +302,18 @@ public sealed record HexView
     public int? Cost { get; init; }
     public int Strides { get; init; }
 
+    /// <summary>What a click does here if it is not to walk: "Open door". It stands where the strides do.</summary>
+    public string? Does { get; init; }
+
+    /// <summary>What it is good for, over what it costs: "Kills the siren and the lamps".</summary>
+    public string? Gain { get; init; }
+
+    /// <summary>
+    /// The corners in the world of the thing <see cref="Does"/> is about: a door, the core, a switch. It is outlined as they lie on the
+    /// screen, whatever stands before it, and a thin line joins it to the card. Any number of points; the eight of a box will do.
+    /// </summary>
+    public IReadOnlyList<Vector3> Thing { get; init; } = Array.Empty<Vector3>();
+
     /// <summary>AP that would be banked if the turn ended there.</summary>
     public int? Banked { get; init; }
 
@@ -321,6 +336,9 @@ public sealed record HexView
 
     /// <summary>Who might see him, on the way or there, but only if something holds that the squad cannot know. Quieter than what is known, and not counted in <see cref="SeenBy"/>.</summary>
     public IReadOnlyList<PerhapsSeen> Perhaps { get; init; } = Array.Empty<PerhapsSeen>();
+
+    /// <summary>What he could look past from there without stepping out: "Can lean out round the corner". Null where there is nothing.</summary>
+    public string? Leans { get; init; }
 
     /// <summary>The best shot he would have from there. Null says nothing of shots.</summary>
     public ShotFrom? Shot { get; init; }
@@ -430,7 +448,10 @@ public enum MarkerKind
     /// <summary>Something moved, not made out.</summary>
     Movement,
 
-    /// <summary>Where an enemy was last seen.</summary>
+    /// <summary>
+    /// An enemy known by name and not in sight, at the best place known. The interface writes over him who he is and how old the news is; the
+    /// figure on the ground, and the ring round it, belong to the marks.
+    /// </summary>
     LastSeen,
 
     /// <summary>Where an enemy believes one of ours is.</summary>
@@ -451,6 +472,9 @@ public sealed record MarkerView
     public required string Id { get; init; }
     public required MarkerKind Kind { get; init; }
 
+    /// <summary>For somebody not in sight: he is thought to be crouching.</summary>
+    public bool Crouched { get; init; }
+
     /// <summary>The place on the ground.</summary>
     public required Vector3 At { get; init; }
 
@@ -462,6 +486,9 @@ public sealed record MarkerView
 
     /// <summary>Rounds old. 0 is this round.</summary>
     public int Age { get; init; }
+
+    /// <summary>For <see cref="MarkerKind.LastSeen"/>: how the last news of him came, as it stands before "2 rounds ago": "seen", "heard", "fired".</summary>
+    public string News { get; init; } = "seen";
 
     /// <summary>1 fresh, towards 0 as it goes stale; the marker fades with it.</summary>
     public float Freshness { get; init; } = 1f;
@@ -635,7 +662,16 @@ public sealed record WayIn(string Mark, string Name, string Note, string? Id = n
     public string? GradeWord { get; init; }
 }
 
-public sealed record SquadMember(string Name, string Role, string Weapon, Texture2D? Portrait = null);
+/// <param name="Role">Said once for all of them where it is the same for all: "Trainee" makes "Four trainees".</param>
+/// <param name="Portrait">Head and shoulders. The page takes most of the colour out of it.</param>
+public sealed record SquadMember(string Name, string Role, string Weapon, Texture2D? Portrait = null)
+{
+    /// <summary>What he carries besides, to follow a comma: "a grenade and a smoke grenade each". Said only when it is the same for all.</summary>
+    public string Kit { get; init; } = "";
+
+    /// <summary>What sets him apart where the role does not: "leading". Empty for nothing.</summary>
+    public string Note { get; init; } = "";
+}
 
 public enum PlanKind { Building, Room, Wall, Fence, Road, Pad, Ground, Water, Prop }
 
@@ -695,3 +731,8 @@ public sealed record OptionView(string Id, string Name, OptionKind Kind, float V
     /// <summary>The line to show for the value it has.</summary>
     public string? Said => Details is { } all && Mathf.RoundToInt(Value) is var at && at >= 0 && at < all.Count ? all[at] : Detail;
 }
+
+/// <summary>What the range on the ground is of.</summary>
+/// <param name="What">The shot and from where: "Standard shot from the end of the move".</param>
+/// <param name="Bands">Each colour and what it says, the best first.</param>
+public sealed record RangeView(string What, IReadOnlyList<(Color Colour, string Words)> Bands);

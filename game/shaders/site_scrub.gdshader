@@ -1,4 +1,4 @@
-// Dry scrub: coloured by the plant and the blade, lit from either side, stirred a little.
+// What grows here: coloured by the plant and the blade, lit from either side, stirred a little.
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_disabled;
 

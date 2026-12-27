@@ -1,38 +1,39 @@
-// A soldier or a weapon. The accent colour comes from the look: paint where orm.a says so, light where base.a does.
-// Far away he is lifted off the ground behind him: a rim of his side's colour, and his pale parts a little lit from within.
+// A soldier or a weapon. His clothes are baked in grey; the army's print, or its plain webbing, gives them their colour here, and dust lies
+// on them as thick as it does on this man. Nothing shines by itself: he is seen by the light that falls on him.
 shader_type spatial;
+render_mode diffuse_lambert_wrap, cull_disabled;                           // light gets a little way round a fold, as it does in cloth; collars and boot tongues have no inner side of their own
 
-uniform sampler2D base : source_color, filter_linear_mipmap_anisotropic;
-uniform sampler2D orm : filter_linear_mipmap_anisotropic;
+uniform sampler2D base : source_color, filter_linear_mipmap_anisotropic;    // a: 0 a colour of its own, .5 shades webbing, 1 shades the print
+uniform sampler2D orm : filter_linear_mipmap_anisotropic;                   // open to the sky, rough, metal, dust
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic;
-uniform float near_by = 7.0;
-uniform float far_off = 32.0;
+uniform sampler2D print_ : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform vec3 webbing : source_color = vec3(0.36, 0.33, 0.25);
+uniform vec3 dust : source_color = vec3(0.50, 0.43, 0.34);
 
 // Slots are numbered because a second material on the same mesh (the edges, a hologram) would otherwise write into the same ones.
-instance uniform vec3 accent : source_color, instance_index(0) = vec3(0.1, 0.85, 1.0);
-instance uniform vec3 paint : source_color, instance_index(1) = vec3(0.1, 0.5, 0.6);
-instance uniform vec3 rim : source_color, instance_index(2) = vec3(0.5, 0.7, 1.0);
-instance uniform float rim_power : instance_index(3) = 0.5;
-instance uniform float lift : instance_index(4) = 0.1;
-instance uniform float glow : instance_index(5) = 3.0;
+instance uniform vec2 cut : instance_index(0) = vec2(0.0);                  // where on the bolt his cloth was cut
+instance uniform float dusty : instance_index(1) = 0.5;
+instance uniform vec3 washed : instance_index(2) = vec3(1.0);               // how his cloth has faded
+uniform float tone = 1.0;                                                  // a helmet cover is a darker, greasier cloth than a shirt: heads must be found from up there
+instance uniform vec3 skin : instance_index(3) = vec3(1.0);                  // his arms, when they are bare, against a fair man's
+instance uniform float stout : instance_index(10) = 0.0;                    // a weapon is thinner than a pixel from up there: a few millimetres keep it from breaking up
 
-// A weapon is a hair's breadth from up there: far away it swells by this many metres so that its outline can still be read.
-instance uniform float stout : instance_index(10) = 0.0;
-
-void vertex() { VERTEX += NORMAL * stout * smoothstep(near_by, far_off, length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)); }
+void vertex() { VERTEX += NORMAL * stout * smoothstep(12.0, 40.0, length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)); }
 
 void fragment() {
 	vec4 c = texture(base, UV), o = texture(orm, UV);
-	float away = smoothstep(near_by, far_off, length(VERTEX));
-	vec3 colour = mix(c.rgb, paint * (0.75 + 0.5 * c.g), o.a) * (1.0 - 0.9 * c.a);
-	ALBEDO = colour;
+	float dyed = smoothstep(0.2, 0.4, c.a), printed = smoothstep(0.65, 0.85, c.a);
+	vec3 cloth = mix(webbing, texture(print_, UV2 + cut).rgb * tone, printed) * washed;
+	float bare = smoothstep(0.06, 0.10, c.a) * (1.0 - dyed);
+	vec3 colour = mix(c.rgb * mix(vec3(1.0), skin, bare), cloth * c.rgb * 4.67, dyed);
+	float d = clamp(o.a * dusty * 1.6 - 0.12, 0.0, 0.85);
+	float nap = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * dyed;     // the fuzz on cloth is seen where one looks along it
+	ALBEDO = mix(colour, dust * (0.55 + 0.45 * o.r), d * 0.6) * (1.0 + 0.45 * nap);
 	AO = o.r;
-	AO_LIGHT_AFFECT = 0.35;
-	ROUGHNESS = o.g;
-	METALLIC = o.b;
+	AO_LIGHT_AFFECT = 0.2;
+	ROUGHNESS = mix(o.g, 0.95, d);
+	METALLIC = o.b * (1.0 - d);
+	SPECULAR = mix(0.5, 0.22, dyed);
 	NORMAL_MAP = texture(relief, UV).rgb;
-	NORMAL_MAP_DEPTH = 1.0 - 0.4 * away;
-	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), mix(3.5, 1.7, away));
-	float above = 0.55 + 0.45 * dot(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-	EMISSION = accent * c.a * glow * (1.0 + 2.5 * away) + rim * edge * above * rim_power * mix(0.12, 1.0, away) + colour * lift * away;
+	NORMAL_MAP_DEPTH = mix(1.0, 1.5, printed);
 }

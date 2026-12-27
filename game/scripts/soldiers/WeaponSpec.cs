@@ -12,6 +12,14 @@ public sealed record WeaponSpec(WeaponKind Kind, string Asset)
     /// <summary>The middle of the butt pad.</summary>
     public Vector3 Butt { get; init; } = new(0, 0.055f, 0.235f);
     public Vector3 Muzzle { get; init; } = new(0, 0.075f, -0.52f);
+    /// <summary>What he looks through and over, back and front: the middle of the ring and the tip of the post.</summary>
+    public Vector3? Ring { get; init; }
+    public Vector3? Post { get; init; }
+    /// <summary>How far behind that he likes to have his eye.</summary>
+    public float Relief { get; init; } = 0.075f;
+    public Vector3 RearSight => Ring ?? new(0, Muzzle.Y + 0.055f, -0.015f);
+    public Vector3 FrontSight => Post ?? new(0, Muzzle.Y + 0.055f, Muzzle.Z * 0.7f);
+
     /// <summary>Where the left palm goes: under the fore-end, a little to the left.</summary>
     public Vector3 ForeEnd { get; init; } = new(-0.022f, 0.030f, -0.31f);
     /// <summary>Where the left hand goes to change the magazine or cell.</summary>
@@ -24,8 +32,15 @@ public sealed record WeaponSpec(WeaponKind Kind, string Asset)
     public Vector3 Kick { get; init; } = new(0.035f, 3.0f, 0.6f);
     public bool Energy { get; init; }
 
-    public Transform3D GripRight => new(new Basis(Pose.Palm(new Vector3(0, 0.12f, -1), new Vector3(-1, 0, 0))), new Vector3(0.022f, 0, 0.008f));
-    public Transform3D GripLeft => new(new Basis(Pose.Palm(new Vector3(0.10f, -0.05f, -1), new Vector3(0.75f, 0.66f, 0))), ForeEnd);
+    /// <summary>The palms on a weapon that was measured in a man's hands, in place of the usual ones.</summary>
+    public Transform3D? Right { get; init; }
+    public Transform3D? Left { get; init; }
+
+    /// <summary>Whose fingers in <c>hand.json</c> are fitted to it.</summary>
+    public string Fingers { get; init; } = "service_rifle";
+
+    public Transform3D GripRight => Right ?? new(new Basis(Pose.Palm(new Vector3(0, 0.12f, -1), new Vector3(-1, 0, 0))), new Vector3(0.022f, 0, 0.008f));
+    public Transform3D GripLeft => Left ?? new(new Basis(Pose.Palm(new Vector3(0.10f, -0.05f, -1), new Vector3(0.75f, 0.66f, 0))), ForeEnd);
 
     private static readonly Dictionary<WeaponKind, WeaponSpec> All = new()
     {
@@ -35,6 +50,13 @@ public sealed record WeaponSpec(WeaponKind Kind, string Asset)
         [WeaponKind.MarksmanRifle] = new(WeaponKind.MarksmanRifle, "marksman_rifle") { Butt = new(0, 0.055f, 0.255f), Muzzle = new(0, 0.075f, -0.90f), ForeEnd = new(-0.022f, 0.030f, -0.33f), Magazine = new(-0.01f, -0.07f, -0.12f), Kick = new(0.060f, 5.0f, 1.0f) },
         [WeaponKind.KineticRifle] = new(WeaponKind.KineticRifle, "kinetic_rifle") { Muzzle = new(0, 0.075f, -0.56f), Burst = 3, Gap = 0.09f, Kick = new(0.030f, 2.0f, 0.7f) },
         [WeaponKind.EnergyRifle] = new(WeaponKind.EnergyRifle, "energy_rifle") { Muzzle = new(0, 0.080f, -0.62f), ForeEnd = new(-0.028f, 0.020f, -0.32f), Kick = new(0.022f, 1.8f, 0.2f), Energy = true, Magazine = new(-0.02f, 0.02f, -0.14f) },
+        // Palms and fingers fitted to its surface (hand.json has the fingers).
+        [WeaponKind.ServiceRifle] = new(WeaponKind.ServiceRifle, "service_rifle")
+        {
+            Butt = new(-0.0013f, 0.000f, 0.221f), Muzzle = new(0, 0.090f, -0.619f), Ring = new(-0.0013f, 0.1474f, -0.0143f), Post = new(-0.0013f, 0.1528f, -0.428f), ForeEnd = new(-0.0223f, 0.068f, -0.290f), Magazine = new(-0.012f, -0.055f, -0.142f), Burst = 3, Gap = 0.085f, Kick = new(0.026f, 1.9f, 0.6f),
+            Right = new Transform3D(new Basis(new Vector3(-0.2860f, -0.0953f, -0.9535f), new Vector3(-0.0388f, -0.9931f, 0.1110f), new Vector3(-0.9574f, 0.0688f, 0.2804f)).Orthonormalized(), new Vector3(0.0171f, -0.0052f, 0.0230f)),
+            Left = new Transform3D(new Basis(new Vector3(0.7106f, -0.4873f, -0.5076f), new Vector3(-0.4231f, 0.2804f, -0.8616f), new Vector3(0.5621f, 0.8270f, -0.0069f)).Orthonormalized(), new Vector3(-0.0163f, 0.0669f, -0.2848f)),
+        },
     };
 
     public static WeaponSpec Of(WeaponKind kind) => All[kind];

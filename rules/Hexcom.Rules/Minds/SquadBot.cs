@@ -54,7 +54,7 @@ public sealed class SquadBot : IMind
     {
         if (_lay is not null) return;
         _lay = new Lay(view.Field);
-        _fighter = new Fighter(_lay, Skill);
+        _fighter = new Fighter(_lay, Skill) { Theirs = view.UsualWeapon };
         _mover = new Mover(_lay, _fighter);
         _way = (_approach?.Via ?? Array.Empty<Point>()).Select(p => _lay.Near(p)).Where(h => h is not null).Select(h => h!.Value).ToList();
     }

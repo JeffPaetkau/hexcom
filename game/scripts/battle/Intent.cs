@@ -60,7 +60,14 @@ public sealed partial class Intent : Node
         hud.Cancelled += Cancel;
         hud.EndTurnPressed += EndTurn;
         hud.NextTarget += StepTarget;
-        hud.UnitClicked += id => { if (int.TryParse(id, out var unit)) ClickUnit(unit); };
+        hud.UnitClicked += id =>
+        {
+            // With an arc or a throw in hand a tag on the map is only in the way: what is drawn on the ground behind it is meant.
+            if (Open && Mode is Mode.Overwatch or Mode.Ambush or Mode.Grenade && Cursor is not null) Confirm();
+            else if (!int.TryParse(id, out var unit)) return;
+            else if (Open && Mode == Mode.Move && Cursor is not null && _stage.IsOurs(unit) && HoverUnit is null) Click();
+            else ClickUnit(unit);
+        };
         hud.UnitHovered += id => PointedUnit = int.TryParse(id, out var unit) ? unit : null;
         hud.ReactionAnswered += Answer;
         hud.ReactionPointedAt += id => { PointedReaction = id; Version++; };
@@ -178,7 +185,7 @@ public sealed partial class Intent : Node
             Refuse(plan.Refusal!);
             return false;
         }
-        Sound.Instance?.Play(Cue.Confirm);
+        Sound.Instance?.Play(Cue.Tick);
         Shut();
         _referee.Submit(order);
         Given?.Invoke(order);
@@ -187,7 +194,6 @@ public sealed partial class Intent : Node
 
     private void Refuse(string why)
     {
-        Sound.Instance?.Play(Cue.Refuse);
         var at = Cursor ?? (Me is { } me ? _footing.At(me.Hex) : Vector3.Zero);
         _hud.Pop(at + Vector3.Up * 0.5f, why.Length > 0 ? char.ToUpperInvariant(why[0]) + why[1..] : why, PopKind.Note);
     }
@@ -226,7 +232,7 @@ public sealed partial class Intent : Node
             .ToList();
     }
 
-    private static FireMode Usual(Soldier me) => me.Weapon.Mode("Standard") ?? me.Weapon.Modes[0];
+    internal static FireMode Usual(Soldier me) => me.Weapon.Mode("Standard") ?? me.Weapon.Modes[0];
 
     public void Choose(string id)
     {
@@ -240,7 +246,6 @@ public sealed partial class Intent : Node
             return;
         }
 
-        Sound.Instance?.Play(Cue.Select);
         if (kind == "fire")
         {
             // Choosing the mode already chosen backs out of it.
@@ -358,7 +363,7 @@ public sealed partial class Intent : Node
 
     private void Relist()
     {
-        Actions = Me is { } me && Open ? List(me).Take(10).ToList() : Array.Empty<ActionView>();
+        Actions = Me is { } me && Open ? List(me).ToList() : Array.Empty<ActionView>();
         Version++;
     }
 
@@ -409,17 +414,18 @@ public sealed partial class Intent : Node
 
         if (Handy(me) is { } handy) yield return handy;
 
+        var (frag, smoke) = (_survey.Plan(new ThrowOrder(me.Hex)).Cost, _survey.Plan(new ThrowOrder(me.Hex, GrenadeKind.Smoke)).Cost);
         if (me.Grenades > 0)
             yield return new ActionView
             {
-                Id = "grenade", Kind = ActionKind.Grenade, Name = "Grenade", Badge = me.Grenades.ToString(), Cost = _survey.Plan(new ThrowOrder(me.Hex)).Cost,
+                Id = "grenade", Kind = ActionKind.Grenade, Name = "Grenade", Badge = me.Grenades.ToString(), Cost = frag, Refusal = Short(me, frag),
                 Detail = "Throw a grenade: everybody near where it lands is hurt, behind cover or not.",
             };
 
         if (me.Smokes > 0)
             yield return new ActionView
             {
-                Id = "smoke", Kind = ActionKind.Smoke, Name = "Smoke", Badge = me.Smokes.ToString(), Cost = _survey.Plan(new ThrowOrder(me.Hex, GrenadeKind.Smoke)).Cost,
+                Id = "smoke", Kind = ActionKind.Smoke, Name = "Smoke", Badge = me.Smokes.ToString(), Cost = smoke, Refusal = Short(me, smoke),
                 Detail = "Throw smoke: nobody sees through it, they or we, for three rounds. Rounds still go through.",
             };
 
@@ -440,8 +446,7 @@ public sealed partial class Intent : Node
         };
 
         var call = _survey.Plan(new CallOrder());
-        if (call.Allowed)
-            yield return new ActionView { Id = "call", Kind = ActionKind.CallIn, Name = "Radio", Cost = call.Cost, Detail = "Tell the others where everybody he knows of is." };
+        yield return new ActionView { Id = "call", Kind = ActionKind.CallIn, Name = "Radio", Cost = call.Cost, Refusal = call.Refusal, Detail = "Tell the others where everybody he knows of is." };
     }
 
     /// <summary>What an action on the bar would do as things stand, or null where that depends on what is pointed at next.</summary>
@@ -461,8 +466,15 @@ public sealed partial class Intent : Node
         };
     }
 
+    /// <summary>A throw depends on where to, and nothing is pointed at yet: before that only the points can stand in its way.</summary>
+    private static string? Short(Soldier me, int cost) => cost > me.Ap ? "Not enough points" : null;
+
     private static string? Unloaded(Soldier me)
         => me.Weapon.Magazine > 0 && me.Loaded == 0 ? "The magazine is empty" : null;
+
+    /// <summary>What cutting the power is good for, and what it brings.</summary>
+    public const string Dark = "Kills the alarm, the lamps and the energy fence";
+    public static string ComeToLook(int rounds) => $"They come to look in {rounds} rounds";
 
     /// <summary>The thing within reach, if there is one: the way out, the core, a panel, a door.</summary>
     private ActionView? Handy(Soldier me)
@@ -480,7 +492,7 @@ public sealed partial class Intent : Node
             return new ActionView
             {
                 Id = "use", Kind = core ? ActionKind.TakeCore : ActionKind.Use, Name = core ? "Take the core" : power ? "Cut the power" : "Cut the alarm", Cost = use.Cost,
-                Detail = core ? "What we came for." : power ? "Lamps, energy fence and alarm all go out, for good." : "Silence the siren. The relief may already be on its way.",
+                Detail = core ? "What we came for." : power ? $"{Dark}{(use.Warning is null ? "" : $". {ComeToLook(_survey.ReliefAfterPower)}")}." : "Shut the alarm off. The relief may already be on its way.",
             };
         }
 
@@ -500,6 +512,7 @@ public sealed partial class Intent : Node
 
     public override void _Process(double delta)
     {
+        using var part = Stalls.Of("intent");
         Point();
         _cast.Light(HoverUnit);
         _site.HoverDoor(Open && Mode == Mode.Move ? HoverDoor : null);
@@ -531,11 +544,20 @@ public sealed partial class Intent : Node
             {
                 HoverDoor = DoorUnder(origin, direction, origin.DistanceTo(at) + 0.5f);
                 Settle(at);
+                // The thing itself, and not only the ground at its foot: only what he can use from where he stands, for the rest is in the way of the ground.
+                HoverPlace ??= PlaceUnder(origin, direction);
             }
         }
         else Cursor = null;
 
+        // One of ours is pointed at by his feet or his tag. Past his shoulder it is the ground behind him that is meant, and then the way
+        // there is shown: nothing may be ordered by a click that was not on the screen before it.
+        if (HoverUnit is { } mate && _stage.OwnOf(mate) is { } own && (Cursor is not { } ground || Hex.At(ground.X, ground.Z) != own.Hex))
+            HoverUnit = Cursor is { } foot ? _stage.Own.FirstOrDefault(o => o.InPlay && o.Hex == Hex.At(foot.X, foot.Z))?.Id : null;
         if (PointedUnit is { } pointed) HoverUnit = pointed;
+        // A thing he can use comes before any of ours who stands or whose tag hangs before it; and his own tag never hides the ground from him.
+        if (HoverUnit is { } self && _stage.IsOurs(self) && (Direct is not null || self == Me?.Id && Hover is { } past && past != Me.Hex)) HoverUnit = null;
+        if (Mode == Mode.Move && HoverUnit is { } ours && _stage.IsOurs(ours)) (Hover, HoverDoor, HoverPlace) = (null, null, null);
         if (before != (Hover, HoverUnit, HoverDoor, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor)) Version++;
     }
 
@@ -573,6 +595,11 @@ public sealed partial class Intent : Node
         }
         return null;
     }
+
+    private Rules.Sites.Place? PlaceUnder(Vector3 origin, Vector3 direction)
+        => !Open || _referee.Busy || Mode != Mode.Move ? null : _site.Site.Places
+            .Where(p => p.Kind is PlaceKind.Objective or PlaceKind.Alarm or PlaceKind.Power && Crate.OfPlace(_site.Site, p.Id, _footing.At)?.Met(origin, direction) is not null)
+            .FirstOrDefault(p => _survey.Plan(new UseOrder(p.Id)).Allowed);
 
     private string? DoorUnder(Vector3 origin, Vector3 direction, float limit)
     {
@@ -673,8 +700,19 @@ public sealed partial class Intent : Node
             FireMode = Usual(Me!);
             Mode = Mode.Aim;
             Selected = $"fire:{FireMode.Name}";
-            Sound.Instance?.Play(Cue.Select);
             Aim(id);
+        }
+    }
+
+    /// <summary>What a click would do to the thing pointed at, if he can reach it from where he stands: open that door, take the core. The card says so.</summary>
+    public (Order Order, string Name)? Direct
+    {
+        get
+        {
+            if (!Open || Mode != Mode.Move) return null;
+            if (HoverPlace is { } place && _survey.Plan(new UseOrder(place.Id)).Allowed) return (new UseOrder(place.Id), Actions.FirstOrDefault(a => a.Id == "use")?.Name ?? "Use it");
+            if (HoverDoor is { } door && Actions.FirstOrDefault(a => a.Id == $"door:{door}") is { } handy && _survey.Plan(new DoorOrder(door)).Allowed) return (new DoorOrder(door), handy.Name);
+            return null;
         }
     }
 
@@ -697,15 +735,9 @@ public sealed partial class Intent : Node
         // A click on the ground while aiming is more likely a slip than an order to run out into it.
         if (Mode == Mode.Aim) return;
 
-        if (HoverPlace is { } place && _survey.Plan(new UseOrder(place.Id)).Allowed)
+        if (Direct is { } direct)
         {
-            Give(new UseOrder(place.Id));
-            return;
-        }
-
-        if (HoverDoor is { } door && _survey.Plan(new DoorOrder(door)).Allowed && Actions.Any(a => a.Id == $"door:{door}"))
-        {
-            Give(new DoorOrder(door));
+            Give(direct.Order);
             return;
         }
 

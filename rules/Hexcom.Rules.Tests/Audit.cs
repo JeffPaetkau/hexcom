@@ -110,11 +110,11 @@ public sealed class Audit
 
     private bool Line(Soldier o, Hex from, Hex to, IEnumerable<Stance> stances)
         => _faced[o.Id].Any(f => Bearing.Of(from, to) is not { } b || Bearing.Apart(b, f) <= 100.1 || Away(from, to) <= 4)
-           && _stood[o.Id].Any(a => stances.Any(b => _battle.Field.Exposure(from, a, to, b) >= 0.05 || _was.Exposure(from, a, to, b) >= 0.05));
+           && _stood[o.Id].Any(a => stances.Any(b => _battle.Field.Exposure(from, a, to, b, true, true) >= 0.05 || _was.Exposure(from, a, to, b, true, true) >= 0.05));
 
     private bool NearOrInSight(Side side, Point place, double ears)
         => _battle.Everyone.Any(o => o.Side == side && _been[o.Id].Any(h =>
-            _battle.Field.Stand(h).Plan.DistanceTo(place) <= ears || _stood[o.Id].Any(a => Around(place).Any(p => _battle.Field.Sees(Body.Eye(_battle.Field.Stand(h), a), p) || _was.Sees(Body.Eye(_battle.Field.Stand(h), a), p)))));
+            _battle.Field.Stand(h).Plan.DistanceTo(place) <= ears || _stood[o.Id].Any(a => Around(place).Any(p => _battle.Field.LeansFrom(h, a).Append(Body.Eye(_battle.Field.Stand(h), a)).Any(eye => _battle.Field.Sees(eye, p) || _was.Sees(eye, p))))));
 
     /// <summary>Points beside a door or a window, for it hides its own middle.</summary>
     private IEnumerable<Spot> Around(Point place)
@@ -172,8 +172,8 @@ public sealed class Audit
     private bool CloudNoticed(Side side, Cloud cloud)
         => _battle.Everyone.Any(o => o.Side == side && _been[o.Id].Any(h => _battle.Field.Stand(h).DistanceTo(cloud.Centre) <= 15.1 || _stood[o.Id].Any(a =>
         {
-            var eye = Body.Eye(_battle.Field.Stand(h), a);
-            return Around(cloud.Centre.Plan).Any(p => _battle.Field.SeesInClearAir(eye, p with { Y = cloud.Centre.Y + 1.3 }) || _battle.Field.SeesInClearAir(eye, p with { Y = cloud.Centre.Y + 2.4 }));
+            var eyes = _battle.Field.LeansFrom(h, a).Append(Body.Eye(_battle.Field.Stand(h), a)).ToList();
+            return Around(cloud.Centre.Plan).Any(p => eyes.Any(eye => _battle.Field.SeesInClearAir(eye, p with { Y = cloud.Centre.Y + 1.3 }) || _battle.Field.SeesInClearAir(eye, p with { Y = cloud.Centre.Y + 2.4 })));
         })));
 
     private static IEnumerable<int> Named(BattleEvent e)
@@ -238,7 +238,7 @@ public sealed class Audit
             {
                 // Two who bump into each other round a corner need not have had a line before they touched.
                 LearnedBy.Sight => near < 0.1 && (Glimpsed(s, c.Subject) || _been[s.Id].Any(h => Away(h, c.Place) < 2.2)),
-                LearnedBy.Sound => near <= c.Blur + 1.5 || fresh.Any(e => e is GrenadeBurst g && g.Centre.Plan.DistanceTo(_battle.Field.Stand(c.Place).Plan) <= c.Blur + 2),
+                LearnedBy.Sound => near <= c.Blur + 1.5,
                 LearnedBy.Flash => fresh.Any(e => e is ShotFired f && f.Shooter == c.Subject) && near <= c.Blur + 1.5,
                 LearnedBy.BeingShot => fresh.Any(e => e is ShotFired f && f.Shooter == c.Subject && f.Aimed == s.Id) && near <= c.Blur + 1.5,
                 LearnedBy.Told => _battle.Everyone.Any(f => f.Side == s.Side && f != s && (_held[f.Id].Any(h => h.Subject == c.Subject && h.Place == c.Place)
@@ -250,6 +250,10 @@ public sealed class Audit
                                   || _battle.Site.Walls.Any(w => w.Matter == Matter.Glass && Middle(w.Id).DistanceTo(_battle.Field.Stand(c.Place).Plan) < 2),
                 _ => false,
             };
+            // What he only left behind him moves nobody's idea of where he is.
+            var known = _battle.Everyone.Any(f => f.Side == s.Side && f.InPlay && _held[f.Id].Any(h => h.Subject == c.Subject && h.Rung >= Rung.Searching));
+            if (c.How is LearnedBy.Sign or LearnedBy.Body && known) That(fresh.Any(e => e is PowerCut), what, $"{s} takes {subject} to be at {c.Place} by {c.How}, though his side knew better");
+
             That(came, what, $"{s} holds {subject} at {c.Place} by {c.How}, blur {c.Blur:F1}, and could not");
         }
     }

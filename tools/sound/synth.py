@@ -163,6 +163,24 @@ def grains(rng, seconds, count, falls, lo, hi, when=1.5):
     return y
 
 
+def unit(x):
+    return x / (np.max(np.abs(x)) + 1e-9)
+
+
+def friedlander(ms, seconds=0.03):
+    """The pressure of a blast: up at once, down through nothing, and a long shallow pull after it."""
+    x = t(seconds) * 1000 / ms
+    return (1 - x) * np.exp(-x)
+
+
+def thud(rng, hz, seconds, octaves=0.7):
+    """Weight without a note: a knock of low noise."""
+    n = int(max(seconds * 2.2, 0.06) * SR)
+    f = np.maximum(np.fft.rfftfreq(n, 1 / SR), 1)
+    y = np.fft.irfft(np.fft.rfft(rng.standard_normal(n)) * np.exp(-0.5 * (np.log2(f / hz) / octaves) ** 2), n)
+    return unit(y * decay(n, seconds, 0.0015))
+
+
 def fold(x, drive):
     """Soft clipping: the thickness of something too loud."""
     return np.tanh(x * drive) / np.tanh(drive)

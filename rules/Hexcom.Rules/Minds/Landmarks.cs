@@ -23,6 +23,13 @@ internal sealed class Landmarks
     /// <summary>The same as the way to somewhere rather than the place itself.</summary>
     public string Via(Hex hex) => Of(hex) is var w && w.StartsWith("in the ", StringComparison.Ordinal) ? "through the " + w[7..] : w;
 
+    /// <summary>What a prop is called where its look says something else than the figure drawn for it.</summary>
+    private static string Called(string look) => look switch
+    {
+        "carrier" => "walker", "rover" => "skiff", "dish" => "relay", "container" => "freight pod", "drum" => "cable coil", "drums" => "flasks",
+        _ => look,
+    };
+
     private string Find(Hex hex)
     {
         if (_field.BuildingAt(hex) is { } b) return "in the " + b.Name.ToLowerInvariant();
@@ -43,7 +50,7 @@ internal sealed class Landmarks
         foreach (var d in _field.Site.Doors.Where(d => d.Building is null)) Try("at the gate", Lay.Away(d.A, d.B, p) - 1.5);
         foreach (var deck in _field.Site.Decks) if (_field.OnDeck(hex)) Try($"on the {deck.Id}", deck.Centre.DistanceTo(p) - 5);
         foreach (var prop in _field.Site.Props.Where(o => _field.BuildingAt(o.Centre.Hex()) is null))
-            Try("by the " + prop.Look.Split('-')[0], prop.Centre.DistanceTo(p) - Math.Min(prop.Width, prop.Depth) / 2);
+            Try("by the " + Called(prop.Look.Split('-')[0]), prop.Centre.DistanceTo(p) - Math.Min(prop.Width, prop.Depth) / 2);
         if (best.Words.Length > 0) return best.Words;
 
         foreach (var house in _field.Site.Buildings)

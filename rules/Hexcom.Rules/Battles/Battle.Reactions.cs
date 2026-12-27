@@ -28,6 +28,9 @@ public sealed partial class Battle
         /// <summary>He was stopped by somebody he had not seen.</summary>
         public bool Stopped;
 
+        /// <summary>For a move: whom he had in his own view as it began, and whom at any time since. Null for somebody relaxed, who goes his way.</summary>
+        public HashSet<int>? Had, Seen;
+
         /// <summary>For an ambush: who gave the signal. The answers are then his own side's.</summary>
         public Soldier? Springer;
 
@@ -43,6 +46,14 @@ public sealed partial class Battle
             var at = At;
             while (at + 1 < Steps.Count && Steps[at + 1].Tick <= tick) at++;
             return Steps[at].Hex;
+        }
+
+        /// <summary>Which way he will be facing then.</summary>
+        public double FacingAt(int tick)
+        {
+            var at = At;
+            while (at + 1 < Steps.Count && Steps[at + 1].Tick <= tick) at++;
+            return Steps.Count == 0 || at == At ? Subject.Facing : Steps[at].Facing;
         }
     }
 
@@ -84,7 +95,13 @@ public sealed partial class Battle
             else break;
         }
 
-        if (run.Steps.Count > 0 && run.Subject.InPlay) Note(new MoveEnded(run.Subject.Id, run.Subject.Hex), Audience(run.Subject));
+        if (run.Steps.Count > 0 && run.Subject.InPlay)
+        {
+            TurnToNewcomer(run);
+            PickOut(run.Subject);
+            Note(new MoveEnded(run.Subject.Id, run.Subject.Hex), Audience(run.Subject));
+        }
+
         _running = null;
         _startled.Clear();
         CheckVerdict();
@@ -136,7 +153,10 @@ public sealed partial class Battle
         s.Record.MetresMoved += metres;
         run.At++;
 
+        // Before the last look, so that whoever came up on the way is not lost by it.
+        if (!run.Walking) TurnToNewcomer(run);
         Watch(s, to.Tick - from.Tick, moving: true);
+        run.Seen?.UnionWith(InHisView(s));
         var after = InViewOf(s.Side.Other(), s);
         Note(new Stepped(s.Id, from.Hex, to.Hex, from.Spot, to.Spot, to.Kind, s.Stance, to.Facing, to.Tick - from.Tick, after),
             s.Side.Flag() | (before || after ? s.Side.Other().Flag() : Sides.None), began);
@@ -144,6 +164,21 @@ public sealed partial class Battle
         var carries = (s.Stance == Stance.Standing ? Rules.Noise.Walk : Rules.Noise.CrouchedWalk) * s.Stats.Loudness;
         Sound(s, s.Hex, NoiseKind.Footsteps, carries, Rules.Noise.FootfallGain * metres);
         return true;
+    }
+
+    private IEnumerable<int> InHisView(Soldier s) => Opponents(s).Where(o => Of(s, o).InView).Select(o => o.Id);
+
+    /// <summary>
+    /// He came upon somebody on his way, and can still see him from where he stops if he looks: then he ends the move facing him, for nothing. Only if
+    /// that is the one opponent in sight, for with two of them it is his to choose.
+    /// </summary>
+    private void TurnToNewcomer(Running run)
+    {
+        if (run.Seen is null || run.Had is null) return;
+        var s = run.Subject;
+        var inSight = Opponents(s).Where(o => run.Seen.Contains(o.Id) && Field.Exposure(s.Hex, s.Stance, o.Hex, o.Stance, s.Alertness >= Alertness.Alert, Leans(o, s.Hex)) >= Rules.Noticing.LeastExposure
+                                              && Metres(s.Hex, o.Hex) <= Rules.Noticing.FarthestMetres).Take(2).ToList();
+        if (inSight.Count == 1 && !run.Had.Contains(inSight[0].Id) && Bearing.Of(s.Hex, inSight[0].Hex) is { } toward && Bearing.Apart(s.Facing, toward) >= 1) Face(s, toward, 0);
     }
 
     /// <summary>Stopped while passing a friend, he does not end up standing on him.</summary>
@@ -305,7 +340,8 @@ public sealed partial class Battle
         var lands = start + cost;
         var hex = run.HexAt(lands);
         var moving = run.Steps.Count > 0 && lands <= run.Steps[^1].Tick;
-        var shot = Shot(FieldOf(reactor.Side), reactor, reactor.Hex, reactor.Stance, run.Subject, hex, run.Subject.Stance, mode, aim, moving);
+        var shot = Shot(FieldOf(reactor.Side), reactor, reactor.Hex, reactor.Stance, run.Subject, hex, run.Subject.Stance, mode, aim, moving,
+            Leans(run.Subject.Alertness, run.FacingAt(lands), hex, reactor.Hex));
         if (shot.Chance < 0.03) return null;
 
         var worth = shot.ExpectedDamage + 12 * shot.DownChance - 0.05 * cost;
@@ -330,7 +366,8 @@ public sealed partial class Battle
         for (var i = run.At; i < run.Steps.Count; i++)
         {
             var until = i + 1 < run.Steps.Count ? run.Steps[i + 1].Tick : run.Steps[i].Tick;
-            var shows = FieldOf(reactor.Side).Exposure(reactor.Hex, reactor.Stance, run.Steps[i].Hex, run.Subject.Stance);
+            var shows = FieldOf(reactor.Side).Exposure(reactor.Hex, reactor.Stance, run.Steps[i].Hex, run.Subject.Stance, true,
+                Leans(run.Subject.Alertness, i == run.At ? run.Subject.Facing : run.Steps[i].Facing, run.Steps[i].Hex, reactor.Hex));
             if (stretches.Count > 0 && Math.Abs(stretches[^1].Exposure - shows) < 0.05) stretches[^1] = stretches[^1] with { To = until };
             else stretches.Add(new Stretch(run.Steps[i].Tick, until, shows));
         }

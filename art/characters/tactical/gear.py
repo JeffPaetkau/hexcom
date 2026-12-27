@@ -1,20 +1,23 @@
-"""The helmets, plates and packs. Each is a Piece: a distance field, its paint, the bones that carry it and how many triangles it may have.
+"""What the men wear over their clothes: helmets, caps, goggles, scarves, webbing, pouches, packs. Each is a Piece: a distance field, its paint, the
+bones that carry it and how many triangles it may have; a Head is a mesh with a picture.
 
-`squad()` and `enemy()` give every piece of a faction by name; WEARS says which man wears which. Accent paint and light are kept as masks, so
-the game can choose their colour.
+`kit()` gives every piece by name; WEARS says which man wears which, and what of Morgan's and of the tailor's. Paint says of every point how much of it is dyed in
+the army's print (1) or its plain webbing colour (.5), and how much dust it takes: the game mixes those (soldier.gdshader).
 """
 import numpy as np
 
 import rig as R
 from sdf import *  # noqa: F401,F403
-from sdf import V, axes, bands, body, box, cap, cut, cyl, edge, ell, fbm, groove, join, loc, meet, noise, norm, skin, sup
+from sdf import V, axes, bands, body, jacketf, teef, box, cap, cut, cyl, edge, ell, fbm, grad, groove, headf, join, loc, meet, noise, norm, skin, sup
 
 B = R.B
 
 
 class Piece:
-    def __init__(self, f, lo, hi, paint, bones, tris, step=.004, cloth=False):
+    def __init__(self, f, lo, hi, paint, bones, tris, step=.004, cloth=False, field=None, layer=3, covers=None):
         self.f, self.lo, self.hi, self.paint, self.bones, self.tris, self.step, self.cloth = f, V(*lo), V(*hi), paint, bones, tris, step, cloth
+        self.under = field or body                                                  # what it is worn on: the side turned to that is never seen
+        self.layer, self.covers = layer, covers                                     # what lies in a lower layer is left out where this covers it
 
     def weights(self, p):
         if callable(self.bones): return self.bones(p)
@@ -23,427 +26,313 @@ class Piece:
         return w
 
 
-def coat(rgb, rough=.55, metal=0., wear=(.45, .44, .42), wearing=1., dirt=1., lines=None, accent=None, light=None, dark=None):
-    """Paint over a hard part: worn to a lighter base at the edges, dirt in the corners, `accent`, `light` and `dark` are masks from (p, n)."""
-    def paint(p, n, f):
-        e = edge(f, p); g = fbm(p, .03); fine = noise(p, .006)
-        c = np.tile(V(*rgb), (len(p), 1)) * (1 + .06 * fbm(p, .09)[:, None] + .025 * fine[:, None])
-        ro = np.full(len(p), rough) + .05 * g; me = np.full(len(p), metal)
-        ac = np.clip(accent(p, n), 0, 1) if accent else np.zeros(len(p)); li = np.clip(light(p, n), 0, 1) if light else np.zeros(len(p))
-        da = np.clip(dark(p, n), 0, 1) if dark else np.zeros(len(p))
-        c = c * (1 - da[:, None]) + V(.035, .037, .042) * da[:, None]; ro = ro * (1 - da) + .42 * da
-        w = np.clip((e - .10 + .055 * g + .03 * fine) * 9, 0, 1) * wearing * (1 - li) * .75
-        c = c * (1 - w[:, None]) + V(*wear) * w[:, None]; ro = ro * (1 - w) + .38 * w; me = me * (1 - w) + .55 * w; ac = ac * (1 - w * .9)
-        d = np.clip((-e - .03 + .03 * g) * 5, 0, 1) * dirt * .55 + np.clip(g * .5 - .45, 0, 1) * .22 * dirt
-        c = c * (1 - d[:, None]) + V(.06, .052, .042) * d[:, None]; ro = ro * (1 - d) + .85 * d; ac = ac * (1 - d)
-        return dict(rgb=np.clip(c, 0, 1), rough=np.clip(ro, .15, 1), metal=np.clip(me, 0, 1), accent=ac, light=li)
-    return paint
+class Head:
+    """One of heads.py's, with his eyes. Baked from its own picture."""
+    cloth, tris, layer, covers = True, 3400, 0, None
+    lo, hi = V(9, 9, 9), V(9, 9, 9)
 
-
-def weave(rgb, rough=.9):
-    def paint(p, n, f):
-        g = fbm(p, .05); e = edge(f, p, .012); w = np.sin(p[:, 1] * 2100) * np.sin((p[:, 0] + p[:, 2]) * 2100)
-        c = np.tile(V(*rgb), (len(p), 1)) * (1 + .13 * g + .5 * np.clip(e, -.45, .35) + .05 * w)[:, None]
-        return dict(rgb=np.clip(c, 0, 1), rough=np.full(len(p), rough), metal=np.zeros(len(p)), accent=np.zeros(len(p)), light=np.zeros(len(p)))
-    return paint
+    def __init__(self, name): self.name = name
+    def f(self, p): return np.full(len(p), 9.)
+    def weights(self, p):
+        from heads import weights
+        return weights(p)
 
 
 def step(x, w=.0015): return np.clip(.5 + x / w, 0, 1)          # 1 where x > 0
 def within(x, a, b): return step(x - a) * step(b - x)
 
 
-# ---- shared places ---------------------------------------------------------------------------------------------------
-def arm(s):
-    """Shoulder joint and the plate's axes at rest: outward, ahead, down the arm."""
-    J = R.REST[B["UpperArmR"]] * V(s, 1, 1); a = norm((R.REST[B["LowerArmR"]] - R.REST[B["UpperArmR"]]) * V(s, 1, 1)); f = V(0, 0, -1)
-    f = norm(f - a * (f @ a)); o = norm(np.cross(f, a)) * (1 if s > 0 else -1); o = o if o[1] > 0 else -o
-    return J, np.stack([o, f, a])
+def coat(rgb, rough=.55, metal=0., wear=(.36, .35, .33), wearing=1., dirt=1., dye=0., dark=None, dust=.35):
+    """Paint over a hard part: rubbed at the edges, dirt in the corners; `dark` is a mask from (p, n). With `dye` the colour only shades it."""
+    def paint(p, n, f):
+        e = edge(f, p); g = fbm(p, .03); fine = noise(p, .006)
+        c = np.tile(V(*rgb), (len(p), 1)) * (1 + .07 * fbm(p, .09)[:, None] + .03 * fine[:, None]); ro = np.full(len(p), rough) + .06 * g; me = np.full(len(p), metal); dy = np.full(len(p), float(dye))
+        da = np.clip(dark(p, n), 0, 1) if dark else np.zeros(len(p)); c = c * (1 - da[:, None]) + V(.055, .056, .058) * da[:, None]; ro = ro * (1 - da) + .45 * da; dy = dy * (1 - da)
+        w = np.clip((e - .13 + .06 * g + .04 * fine) * 8, 0, 1) * wearing * .6; c = c * (1 - w[:, None]) + (V(*wear) if not dye else c * 1.35) * w[:, None]; ro = ro * (1 - w) + .42 * w
+        d = np.clip((-e - .02 + .03 * g) * 5, 0, 1) * dirt * .5; c = c * (1 - d[:, None] * .55); ro = ro * (1 - d) + .9 * d
+        return dict(rgb=np.clip(c, 0, 1), rough=np.clip(ro, .12, 1), metal=np.clip(me, 0, 1), dye=dy, dust=np.clip(dust * (.6 + .5 * g) + d * .4 + .35 * np.clip(n[:, 1], 0, 1), 0, 1))
+    return paint
 
 
-def limb(top, bottom, s):
-    a, b = R.REST[B[top]] * V(s, 1, 1), R.REST[B[bottom]] * V(s, 1, 1); d = norm(b - a); f = V(0, 0, -1); f = norm(f - d * (f @ d)); o = np.cross(f, d); o = o * np.sign(o[0]) * s
-    return a, np.stack([o, f, d]), np.linalg.norm(b - a)
-
-
-_skin = np.load(f"{R.CACHE}/shell_enemy.npz")["v"].astype(float)[::3]
-
-
-def hull(p, planes, k=.010):
-    """Inside of a set of (normal, distance) planes, their edges rounded."""
-    d = np.stack([p @ n - h for n, h in planes]); m = d.max(0); return m + k * np.log(np.exp((d - m) / k).sum(0)) * .5
-
-
-def fit(pick, normals, clear, share=99.6):
-    """Planes with these normals pushed out until they clear the picked part of his clothes."""
-    q = _skin[pick(_skin)]; return [(norm(V(*n)), np.percentile(q @ norm(V(*n)), share) + clear) for n in normals]
+def stuff(dye=.5, shade=1., rough=.93, dust=.3, seams=None, rgb=None, dark=None):
+    """Cloth or webbing: paler where it stands out, darker in its folds and along its seams, a thread now and then."""
+    def paint(p, n, f):
+        g = fbm(p, .05); e = edge(f, p, .010); fine = noise(p, .004); s = np.clip(seams(p, n), 0, 1) if seams else np.zeros(len(p))
+        k = .5 * shade * (1 + .09 * g + .05 * fine + .55 * np.clip(e, -.5, .28)) * (1 - .35 * s); c = np.tile(V(1, 1, 1), (len(p), 1)) * k[:, None]; dy = np.full(len(p), float(dye)); ro = np.full(len(p), rough)
+        if rgb is not None: c = V(*rgb) * 2 * k[:, None]; dy[:] = 0
+        if dark: d = np.clip(dark(p, n), 0, 1); c = c * (1 - d[:, None]) + V(.06, .06, .062) * d[:, None]; dy = dy * (1 - d); ro = ro * (1 - d) + .5 * d
+        return dict(rgb=np.clip(c, 0, 1), rough=ro, metal=np.zeros(len(p)), dye=dy, dust=np.clip(dust * (.7 + .6 * g) + .3 * np.clip(n[:, 1], 0, 1), 0, 1))
+    return paint
 
 
 def side(s): return "R" if s > 0 else "L"
+def crease(p, deep=.003, size=.06): return deep * fbm(p * V(1, .55, 1), size)
 
 
-def pauldron(s, size, thick, down, stripes, paint, tris, tiers=1, weight=.55, lamp=False):
-    """A faceted cap: `size` is how far it stands out from the joint outward, ahead and behind, and down the arm."""
-    J, A = arm(s); O, F, D = size
-    P = [((1, 0, 0), O), ((.80, .60, 0), .93 * np.hypot(.80 * O, .60 * F)), ((.80, -.60, 0), .93 * np.hypot(.80 * O, .60 * F)), ((0, 1, 0), F), ((0, -1, 0), F), ((.74, 0, -.67), .86 * np.hypot(.74 * O, .67 * D)), ((.30, .40, -.86), .95 * D), ((.30, -.40, -.86), .95 * D), ((.93, 0, .37), .96 * np.hypot(.93 * O, .37 * D))]
-    P = [(norm(V(*n)), h) for n, h in P]
-
-    def f(p):
-        q = loc(p, J, A); u = q - V(0, 0, down); d = hull(u, P); a = u[:, 2]
-        d = d - .004 * step(F * .52 - np.abs(u[:, 1]), .004) * within(a, -D * .55, D * .62) - .003 * within(a, D * .74, D * 2)         # a raised middle and a rolled lower edge
-        def shell(d, t): return np.maximum(d, -(d + t))
-        keep = -(q[:, 0] + .006 + .20 * np.maximum(a, 0)); up = meet(meet(shell(d, thick), keep, .004), a - D, .004)
-        if tiers > 1:
-            d2 = hull(u, [(n, h - .012) for n, h in P]); low = meet(meet(shell(d2, thick), keep - .006, .004), a - D * 1.42, .004); up = join(up, meet(low, D * .7 - a, .003))
-        return up
-
-    def mask(p, n):
-        q = loc(p, J, A); return stripes(q) * step((n @ A[0]) + .1, .1)
-    def lit(p, n):
-        # a bar on the upper slope, seen from above
-        q = loc(p, J, A); u = q - V(0, 0, down); return within(u[:, 2], -D * .52, -D * .36) * (np.abs(u[:, 1]) < F * .36) * step(n @ A[0] - .2, .1)
-    c = J + A[2] * down; r = max(size) * 1.85
-    return Piece(f, c - r, c + r, paint(mask, lit) if lamp else paint(mask), {"UpperArm" + side(s): weight, "Clavicle" + side(s): 1 - weight}, tris)
+# ---- on the head ------------------------------------------------------------------------------------------------------
+HEAD = V(0, 1.793, -.049)                 # the middle of a helmet; his eyes are 25 mm lower
+HAT, CLOTHED, CORDURA = .5, 1., .5
 
 
-def plate(centre, half, off, thick, bones, paint, tris, A=None, r=.02, extra=None, step=.004, pad=.05):
-    """A plate that follows his body at `off` metres outside it, inside a rounded box."""
-    def f(p):
-        q = loc(p, centre, A); d = meet(skin(body(p) - off, thick), box(q, half, r), .007)
-        return extra(p, q, d) if extra else d
-    h = np.linalg.norm(half) if A is not None else np.asarray(half)
-    return Piece(f, V(*centre) - h - pad * 0 - .01, V(*centre) + h + .01, paint, bones, tris, step)
+def turn(q): return np.abs(np.arctan2(q[:, 0] / .122, -q[:, 2] / .147))          # 0 in front of him, pi behind
 
 
-HEAD = V(0, 1.795, -.052)
-GREY, SAND, DARK = (.84, .85, .855), (.58, .56, .51), (.075, .078, .085)      # ours: pale plates over grey-tan cloth, seen from 40 m
+def rim(a, high):
+    """The helmet's lower edge: level over the brow, down round the ears (or over them, where a headset sits), low on the nape."""
+    front = .004 - .010 * np.clip(a / .7, 0, 1) ** 2
+    if high: return front + np.clip((a - 1.9) / .45, 0, 1) * -.082
+    s = np.clip((a - .72) / .42, 0, 1); s = s * s * (3 - 2 * s); return front * (1 - s) - s * (.074 + .008 * np.clip((a - 1.7) / 1.2, 0, 1))
 
 
-# ---- ours ------------------------------------------------------------------------------------------------------------
-def our_helmet(kind):
-    big = kind == "gunner"; rad = V(.121, .130, .149) if big else V(.114, .124, .143)
+SHELL = V(.1140, .1215, .1385)            # half a helmet: 24 cm wide with its edge and 28 long, as they are
+
+
+def helmet(high, covered, mount=True, rails=False):
+    rad = SHELL + (.0025 if covered else 0)
+
+    def flat(p): q = p - HEAD; return sup(q, rad, 2.18) - .0060 * np.clip(1 - (q[:, 1] - rim(turn(q), high)) / .028, 0, 1) ** 2                 # it opens a little at the edge
+    def seam(q): return np.minimum(np.abs(np.abs(q[:, 0]) - .046 - .10 * q[:, 1]), np.where(q[:, 1] < .075, np.abs(q[:, 2] - .012 - .15 * q[:, 1]), 9))
 
     def f(p):
-        q = p - HEAD; x = np.abs(q[:, 0]); y, z = q[:, 1], q[:, 2]
-        d = sup(q, rad, 2.25)
-        # open at the face, down over the ears and the neck
-        low = np.where(z < -.03, -.012 - .0 * z, -.012 - np.clip((z + .03) / .05, 0, 1) * (.085 if big else .070))
-        d = meet(d, low - y, .008)
-        d = d + .0035 * groove(x - .046, .0028) * (y > .02) + .003 * groove(z + .015, .0028) * (y > .02)
-        ridge = box(q - V(0, rad[1] * .60, .012), (.019, rad[1] * .47, rad[2] * .80), .008); d = join(d, ridge, .006)
-        brow = box(q - V(0, .018, -rad[2] + .012), (.088, .013, .020), .008); d = join(d, meet(brow, sup(q, rad + .009, 2.25)), .006)
-        # visor
-        vis = meet(meet(skin(sup(q - V(0, -.012, -.004), (.108, .124, .150), 2.5), .006), box(q - V(0, -.026, -.115), (.110, .036 if kind != "scout" else .044, .085), .016), .004), z + .050); d = join(d, vis)
-        cup = cyl(loc(p, HEAD + V(0, -.030, .008), np.eye(3)[[2, 1, 0]]) * V(1, 1, 0) + np.stack([0 * x, 0 * x, x - .106], 1), .040 if big else .034, .018); d = join(d, cup, .005)
-        if kind == "scout": d = join(d, box(np.stack([x - .092, y - .040, z + .062], 1), (.012, .015, .034), .005), .004)
-        if big: d = join(d, box(np.stack([x - .062, y + .070, z + .118], 1), (.030, .024, .030), .012), .010)
-        if kind == "marksman": d = join(d, cyl(loc(p, HEAD + V(.052, .000, -.170)), .021, .036), .004)
+        q = p - HEAD; y = q[:, 1]; a = turn(q); d = flat(p); low = rim(a, high)
+        if covered:     # cotton drawn over it: slack between its seams, gathered under the band, with loops for leaves
+            slack = np.clip(seam(q) / .02, 0, 1); pull = noise(np.stack([a * .16, y * .35, 0 * a], 1), .020) * np.clip(1 - (y - low - .026) / .05, 0, 1); d = d - slack * (.0030 * fbm(p, .055) + .0022 * (1 - 2 * np.abs(noise(p * V(1, 1.4, 1), .034)))) - .0022 * pull + .0016 * groove(seam(q), .0026)
+            d = d - .0030 * within(y - low - .030, -.0085, .0085); d = d - .0022 * within(((a * .125) % .034) - .017, -.0045, .0045) * within(y - low - .030, -.011, .011)
+        else:           # paint over Kevlar: hook tape on top and at the sides, a bolt here and there, knocks
+            tape = np.maximum(within(np.abs(q[:, 0]), -1, .034) * within(q[:, 2], -.050, .072) * (y > .06), within(np.abs(q[:, 2] - .018), -1, .036) * within(y - .045, -.024, .024)); d = d - .0014 * tape - .0009 * fbm(p, .05) + .0010 * np.clip(noise(p, .014) - .45, 0, 1)
+            for b in ((.110, .000, -.060), (.108, .004, .062), (.040, .012, .130)): d = d - .0016 * step(.0058 - np.linalg.norm((q * V(0, 1, 1) + np.abs(q) * V(1, 0, 0) - V(*b)) * V(.4, 1, 1), axis=1))
+        d = meet(d, low - y, .003)                                   # filled: its lining is as good as solid from below
+        d = join(d, meet(np.abs(y - low - .003) - .0042, np.abs(flat(p)) - .0024, .001), .0008)                                            # the rubber round its edge
+        if mount: d = join(d, meet(box(q - V(0, .036, -rad[2] + .008), (.018, .019, .018), .005), sup(q, rad + .007, 2.18), .002), .001); d = d + .003 * within(np.abs(q[:, 0]), -1, .007) * within(y - .036, -.011, .011) * (q[:, 2] < -.1)
+        if rails:
+            x = np.abs(q[:, 0]); d = join(d, meet(box(np.stack([x - rad[0] + .002, y - .020 + .10 * q[:, 2], q[:, 2] - .004], 1), (.012, .0080, .060), .004), sup(q, rad + .0078, 2.18), .002), .001); d = d + .002 * bands(q[:, 2], .016, .004) * (x > rad[0] - .001) * (np.abs(y - .020) < .02)
         return d
 
-    def light(p, n):
-        q = p - HEAD; x = np.abs(q[:, 0]); m = within(q[:, 1], -.0640, -.0565) * step(-q[:, 2] - .075) * (kind != "scout")
-        m = np.maximum(m, within(x, .1215 if not big else .1215, .130) * (np.hypot(q[:, 1] + .030, q[:, 2] - .008) < .012))
-        if kind == "marksman": m = np.maximum(m, (np.hypot(q[:, 0] - .052, q[:, 1]) < .015) * (q[:, 2] < -.200))
-        if kind == "scout": m = np.maximum(m, (np.hypot(x - .092, q[:, 1] - .040) < .010) * (q[:, 2] < -.090))
-        return m * 1.
+    def hard(p, n): q = p - HEAD; x = np.abs(q[:, 0]); return np.maximum((x < .0185) * (np.abs(q[:, 1] - .036) < .0195) * (sup(q, rad, 2.18) > .0016) * mount, rails * (x > .1) * (np.abs(q[:, 1] - .020 + .10 * q[:, 2]) < .0085) * (np.abs(q[:, 2] - .004) < .061)) * 1. * (q[:, 2] < .1)
+    def lining(p, n): q = p - HEAD; return np.maximum.reduce([hard(p, n), step(-.45 - n[:, 1], .1) * (sup(q, rad, 2.18) < -.0035), .85 * (np.abs(q[:, 1] - rim(turn(q), high) - .003) < .0044)])
+    if covered:
+        base = stuff(1., dust=.30, seams=lambda p, n: groove(seam(p - HEAD), .002), dark=lining)
 
-    def dark(p, n):
-        q = p - HEAD; return step(-q[:, 2] - .052) * within(q[:, 1], -.080, .012) * step(.118 - np.abs(q[:, 0])) * 1.
+        def paint(p, n, g):
+            c = base(p, n, g); q = p - HEAD; k = (np.abs(q[:, 1] - rim(turn(q), high) - .030) < .0088) & (c["dye"] > .9); c["dye"] = np.where(k, .5, c["dye"]); c["rgb"] = c["rgb"] * (np.where(k, .85, 1) * (1 - .12 * np.clip(fbm(p, .04), 0, 1)))[:, None]; return c           # the band that holds the cover
+    else:
+        base = coat((.47, .47, .47), rough=.82, dye=.5, dark=lining, wearing=1.)
 
-    def accent(p, n):
-        q = p - HEAD
-        if kind == "scout": return step(q[:, 1] - .050) * 1.                      # his whole crown: seen from above it is what tells him from the others
-        return within(np.abs(q[:, 0]), -.01, .030) * step(q[:, 1] - .045) * within(q[:, 2], -.2, .2)
-    return Piece(f, HEAD - .22, HEAD + .20, coat(GREY, light=light, dark=dark, accent=accent, **OURS), {"Head": 1}, 1500, .0035)
+        def paint(p, n, g):     # scratched where it met door frames, chalky where hands and straps rub
+            c = base(p, n, g); q = p - HEAD; u = noise(q @ np.array([[.1, .9, .3], [.05, .1, .9], [1.6, .2, .1]]), .010); v = noise(q @ np.array([[.7, .1, .3], [.6, .05, .5], [.2, 1.7, .1]]), .009); cut_ = np.clip((np.maximum(u, v) - .62) * 6, 0, 1) * np.clip(noise(p, .05) * 2 + .4, 0, 1)
+            tape = np.maximum((np.abs(q[:, 0]) < .034) & (q[:, 2] > -.050) & (q[:, 2] < .072) & (q[:, 1] > .06), (np.abs(q[:, 2] - .018) < .036) & (np.abs(q[:, 1] - .045) < .024)) * (c["dye"] > .4); c["rgb"] = c["rgb"] * ((1 + .24 * cut_) * (1 + .13 * fbm(p, .035)) * np.where(tape, .74 + .10 * noise(p, .0025), 1))[:, None]; c["rough"] = np.where(tape, .97, c["rough"] - .1 * cut_); return c
+    return Piece(f, HEAD - V(.17, .13, .19), HEAD + V(.17, .17, .19), paint, {"Head": 1}, 2100, .0032, field=headf, covers=lambda p: (sup(p - HEAD, rad, 2.18) < 0) & (p[:, 1] - HEAD[1] > rim(turn(p - HEAD), high) + .018))
 
 
-def hair():
-    """The leader goes bareheaded: short hair and a headset."""
+def straps():
+    """Chin straps: down from the edge before and behind the ear, meeting under the jaw."""
+    def slab(q, a, b):
+        """A strip 16 mm wide from a to b, seen from the side; how far out it lies is the head's business."""
+        ab = (b - np.asarray(a)) * [.3, 1, 1]; t = np.clip(((q - a) * [.3, 1, 1] @ ab) / (ab @ ab), 0, 1); return np.linalg.norm((q - a - t[:, None] * (b - np.asarray(a))) * [.35, 1, 1], axis=1) - .008
+
     def f(p):
-        q = p - V(0, 1.803, -.052); x, y, z = q.T; d = ell(q, (.0865, .101, .124)) + .004 * noise(p * V(1, .6, 1), .012) + .003 * noise(p, .025, 1)
-        line = np.where(z < -.03, .052 - .10 * (np.abs(x) / .08) ** 2 * .35, np.where(z < .03, .052 - (z + .03) * 1.6, -.044 - (z - .03) * .4))
-        return meet(d, line - y, .004)
-
-    def paint(p, n, f):
-        g = noise(p * V(1, .35, 1), .006); c = np.tile(V(.085, .055, .036), (len(p), 1)) * (1 + .35 * g[:, None]); o = np.zeros(len(p))
-        return dict(rgb=np.clip(c, 0, 1), rough=np.full(len(p), .62), metal=o, accent=o, light=o)
-    return Piece(f, (-.13, 1.72, -.20), (.13, 1.93, .11), paint, {"Head": 1}, 700, .0035)
+        q = p.copy(); q[:, 0] = np.abs(q[:, 0]); at = [V(*a) for a in ((.086, 1.805, -.092), (.077, 1.705, -.085), (.045, 1.647, -.115), (-.01, 1.632, -.135))]
+        d = np.minimum.reduce([slab(q, at[0], at[1]), slab(q, at[1], at[2]), slab(q, at[2], at[3]), slab(q, (.090, 1.765, .030), at[1])]); return meet(d, skin(headf(p) - .0035, .0045), .001)
+    return Piece(f, (-.13, 1.60, -.22), (.13, 1.82, .06), stuff(.5, shade=.75, dust=.1), {"Head": 1}, 420, .0030, field=headf)
 
 
 def headset():
     def f(p):
-        q = p - HEAD; x = np.abs(q[:, 0]); d = 9.
-        for s in (1, -1): d = join(d, cyl(np.stack([q[:, 2] - .012, q[:, 1] + .022, q[:, 0] - s * .098], 1), .034, .017), 0)
-        band = meet(skin(ell(q - V(0, .004, 0), (.103, .116, .13)), .009), np.abs(q[:, 2] - .012) - .012); d = join(d, meet(band, -q[:, 1] - .02), .003)
-        return join(d, cap(p, HEAD + V(-.098, -.040, -.005), HEAD + V(-.045, -.088, -.110), .0055), .004)
-
-    def light(p, n):
-        q = p - HEAD; return (np.hypot(q[:, 1] + .022, q[:, 2] - .012) < .013) * (np.abs(q[:, 0]) > .112) * 1.
-    return Piece(f, HEAD - .16, HEAD + .16, coat(DARK, light=light, wear=(.25, .25, .26)), {"Head": 1}, 500, .0035)
+        q = p - HEAD - V(0, -.046, .046); x = np.abs(q[:, 0]) - .101; d = box(np.stack([x, q[:, 1], q[:, 2]], 1), (.018, .040, .031), .013); d = d + .0025 * groove(np.hypot(q[:, 1] / 1.25, q[:, 2]) - .018, .003) * (x > 0)
+        return join(d, meet(cap(p, HEAD + V(-.112, -.070, .015), HEAD + V(-.040, -.128, -.125), .0045), -headf(p) + .002), .002)
+    return Piece(f, HEAD + V(-.15, -.15, -.17), HEAD + V(.15, .02, .11), coat((.155, .150, .125), rough=.72, wearing=.4), {"Head": 1}, 620, .0032, field=headf)
 
 
-def hood():
-    """The marksman's: cloth over the helmet and a short shawl on the shoulders."""
+def balaclava(up=False):
+    """A knitted tube drawn over head and mouth, open at the eyes; or only pulled up over the nose."""
     def f(p):
-        q = p - HEAD; x, y, z = q.T
-        d = ell(q - V(0, .000, .014), (.127, .136, .162)); d = join(d, ell(q - V(0, .045, .085), (.055, .070, .075)), .05); d = join(d, ell(q - V(0, -.185, .045), (.165, .075, .135)), .05)
-        d = d + .005 * noise(p * V(1, .5, 1), .05)
-        face = ell(q - V(0, -.040, -.165), (.112, .125, .150)); d = cut(skin(d, .011), face, .008); return meet(d, -(y + .235 - .25 * np.abs(x) * 0), .004)
-    base = weave((.47, .455, .41))
-
-    def w(p):
-        o = np.zeros((len(p), 23), np.float32); t = np.clip((p[:, 1] - 1.60) / .08, 0, 1); o[:, B["Head"]] = t; o[:, B["Chest"]] = 1 - t; return o
-    return Piece(f, HEAD - V(.25, .30, .30), HEAD + V(.25, .20, .30), base, w, 1000, .005, cloth=True)
+        q = p - HEAD; d = skin(headf(p) - .0035, .006) - .0016 * fbm(p * V(.8, 1.7, .8), .022)
+        d = cut(d, ell(q - V(0, -.026, -.135), (.056, .0185, .075)), .003); d = meet(d, 1.585 - p[:, 1]); return meet(d, q[:, 1] + .050 + .16 * (q[:, 2] + .13), .003) if up else d
+    return Piece(f, (-.125, 1.575, -.205), (.125, 1.925, .10), stuff(.0, rgb=(.115, .112, .100), dust=.12), head_and_neck, 1300 if not up else 800, .0033, cloth=True, field=headf, layer=1,
+                 covers=(lambda p: p[:, 1] - HEAD[1] < -.062 - .16 * (p[:, 2] - HEAD[2] + .13)) if up else lambda p: ell(p - HEAD - V(0, -.026, -.135), (.062, .0245, .085)) > 0)
 
 
-OURS = dict(rough=.60, wear=(.50, .49, .47), wearing=.7, dirt=.7)
-def our_plate_paint(mask): return coat(GREY, accent=mask, **OURS)
+def head_and_neck(p):
+    from heads import weights
+    return weights(p)
 
 
-def pack(kind):
-    if kind == "leader": c, h = V(0, 1.375, .245), V(.125, .145, .062)
-    elif kind == "scout": c, h = V(0, 1.43, .200), V(.070, .080, .030)
-    elif kind == "gunner": c, h = V(0, 1.370, .290), V(.205, .225, .110)
-    else: c, h = V(0, 1.36, .240), V(.105, .185, .058)
+def goggles(up=False):
+    """Against dust: a soft frame round one curved glass, on a broad band. Over his eyes, or pushed up on the helmet."""
+    T = V(0, -.028, -.118) if not up else V(0, .072, -.108); A = axes((0, 0, -1)) if not up else axes((0, .62, -1))
+    on = (lambda p: headf(p)) if not up else (lambda p: sup(p - HEAD, SHELL + .0035, 2.18))
+
+    def local(p): q = loc(p, HEAD + T, A); return np.stack([q[:, 0], q[:, 1], q[:, 2] - .030 + 2.1 * q[:, 0] ** 2], 1)
+    def f(p):
+        q = local(p); d = box(q, (.083, .040, .032), .020); nose = np.hypot(q[:, 0] / .85, q[:, 1] + .050) - .022; d = cut(d, nose, .006); glass = box(q - V(0, .002, .030), (.069, .027, .012), .016); d = cut(d, meet(glass, -(q[:, 2] - .026)), .002)
+        d = meet(d, -on(p) + .0005, .002); q = p - HEAD; band = meet(skin(on(p) - .003, .005), np.abs(q[:, 1] - (T[1] if not up else .035) - (0 if not up else .10) * -q[:, 2] - (.42 * np.maximum(-q[:, 2] - .03, 0) if up else 0)) - .015, .001); return join(d, meet(band, -(q[:, 2] + (.075 if not up else .112))), .002)
+
+    def paint(p, n, g):
+        c = coat((.080, .080, .076), rough=.75, wearing=.3, dust=.3)(p, n, g); q = local(p); m = ((np.abs(q[:, 0]) < .0675) & (np.abs(q[:, 1] - .002) < .0255) & (q[:, 2] > .020)) * 1.; c["rgb"] = c["rgb"] * (1 - m[:, None]) + V(.045, .047, .046) * m[:, None]; c["rough"] = c["rough"] * (1 - m) + .16 * m; c["dust"] = c["dust"] * (1 - .55 * m); return c
+    return Piece(f, HEAD - V(.17, .10, .22), HEAD + V(.17, .17, .19), paint, {"Head": 1}, 900, .0032, field=on)
+
+
+def glasses():
+    def f(p):
+        q = p - HEAD - V(0, -.030, 0); x = np.abs(q[:, 0]); front = np.maximum(np.abs(np.hypot(q[:, 0] / 1.02, q[:, 2] - .030) - .148) - .0027, np.maximum(np.abs(q[:, 1] + .002) - .020 + .30 * np.maximum(x - .045, 0), np.maximum(x - .070, q[:, 2] + .05))); front = cut(front, np.hypot(q[:, 0], (q[:, 1] + .028)) - .014)
+        return join(front, meet(cap(np.stack([x, q[:, 1], q[:, 2]], 1), (.070, .010, -.095), (.090, .004, .030), .0026), -headf(p) + .0002), .001)
+    return Piece(f, HEAD + V(-.12, -.07, -.17), HEAD + V(.12, .01, .06), coat((.050, .048, .044), rough=.18, wearing=0, dirt=.2, dust=.15), {"Head": 1}, 560, .0018, field=lambda p: np.full(len(p), 9.))
+
+
+def field_cap():
+    """The soft peaked cap: a crown with a sag in it on an upright band, washed and sat on."""
+    def top(q): return .108 - .10 * q[:, 2] - 2.2 * q[:, 0] ** 2 - .008 * np.exp(-(q[:, 0] / .05) ** 2 - ((q[:, 2] - .01) / .06) ** 2)
 
     def f(p):
-        q = p - c; x, y, z = q.T; ax = np.abs(x); d = box(q, h, .022)
-        d = d + .004 * groove(ax - h[0] * .62, .003) * (z > 0) + .004 * groove(y - h[1] * .45, .003) * (z > 0)
-        d = join(d, box(q - V(0, -.01, -h[2]), (h[0] * .8, h[1] * .85, .035), .012), .008)
-        if kind == "leader":
-            d = join(d, box(q - V(0, .03, h[2]), (.052, .080, .014), .006), .003)
-            d = join(d, cyl(loc(p, c + V(.098, h[1] + .02, .01), axes((0, 1, 0), (0, 0, 1))), .013, .05), .003); d = join(d, cap(p, c + V(.098, h[1], .01), c + V(.112, h[1] + .42, .035), .0045), .003)
-        if kind == "scout": d = join(d, box(q - V(0, 0, h[2]), (.028, .070, .010), .005), .003)
-        if kind == "gunner":
-            for s in (1, -1): d = join(d, cyl(loc(p, c + V(s * .118, .02, h[2] + .012), axes((0, 1, 0), (0, 0, 1))), .062, .185, .014), .004)
-            d = join(d, cyl(loc(p, c + V(.235, -.135, -.09), axes((1, 0, 0))), .098, .050, .014), .006)
-            d = join(d, box(q - V(0, h[1] + .012, .0), (.10, .020, .055), .010), .005)
-        if kind == "marksman":
-            d = join(d, cyl(loc(p, c + V(0, -h[1] - .045, .005), axes((1, 0, 0))), .058, .185, .015) + .0025 * bands(x, .055, .006), .004)
-            d = join(d, box(q - V(0, .06, h[2]), (.060, .070, .016), .008), .003)
+        q = p - HEAD - V(0, .002, .0); x, y, z = q.T; soft = np.clip((y - .035) / .03, 0, 1); a = np.arctan2(x, z); buckle = .0050 * soft * noise(np.stack([a * .11, y * .8, 0 * y], 1), .036) + .0024 * soft * (1 - 2 * np.abs(noise(p, .028)))
+        r = np.hypot(x / .0925, (z + .004) / .1190); d = (r - 1 + .06 * np.clip(y - .03, 0, 1) / .05) * .100 - buckle; d = meet(np.maximum(d, -y + .003 + .10 * z), y - top(q), .009) - .0012 * fbm(p, .03) + .0014 * groove(np.abs(y - top(q) + .007), .0022) * (r > .8) + .0012 * groove(y - .036 - .06 * z, .002)
+        bill = np.abs(y - .008 - .34 * (z + .115) + 3.4 * x ** 2 + .0012 * noise(p, .03)) - .0022; bill = meet(bill, (np.hypot(x / .080, (z + .098) / .092) - 1) * .085, .002); return join(d, np.maximum(bill, z + .085), .003)
+
+    def seams(p, n): q = p - HEAD; return np.maximum(groove(q[:, 1] - .038 - .06 * q[:, 2], .0018), .8 * groove(((q[:, 2] + .100) % .009) - .0045, .0008) * (q[:, 1] < .012) * (q[:, 2] < -.12))
+    return Piece(f, HEAD - V(.14, .07, .23), HEAD + V(.14, .150, .16), stuff(1., dust=.25, seams=seams), {"Head": 1}, 1700, .0030, field=headf, covers=lambda p: p[:, 1] - HEAD[1] > .024 + .10 * (p[:, 2] - HEAD[2]))
+
+
+def knit():
+    """A knitted cap with its edge turned up."""
+    line = lambda q: -.004 + .16 * q[:, 2] + .10 * np.maximum(q[:, 2], 0)  # noqa: E731
+
+    def f(p):
+        q = p - HEAD; y = q[:, 1] - line(q); a = np.arctan2(q[:, 0], q[:, 2] - .004); rib = np.abs(np.sin(a * 62)); slack = np.clip((y - .055) / .05, 0, 1); d = headf(p) - .0050 - .0075 * slack - slack * .0040 * noise(p * V(1, .7, 1), .042) - .0012 * fbm(p, .03) - .0011 * rib * np.clip((.115 - q[:, 1]) / .03, 0, 1)
+        roll = headf(p) - .0100 - .0016 * noise(p, .035) - .0014 * rib + .9 * np.maximum(np.abs(y - .026) - .020, 0); return np.maximum(join(d, roll, .0015), -y)
+    return Piece(f, HEAD - V(.14, .07, .17), HEAD + V(.14, .140, .16), stuff(0, rgb=(.085, .088, .080), rough=.98, dust=.15), {"Head": 1}, 1500, .0030, field=headf, covers=lambda p: p[:, 1] - HEAD[1] > .016 + .16 * (p[:, 2] - HEAD[2]))
+
+
+def beret():
+    """Felt, pulled down over his right ear, a band of leather and a small dull badge over the left eye."""
+    def f(p):
+        q = p - HEAD; x, y, z = q.T; band = meet(skin(headf(p) - .0035, .006), np.abs(y - .010 - .10 * z) - .0085, .002)
+        crown = headf(p) - .0065 - .010 * np.clip((y - .03) / .05, 0, 1); a = np.array([[np.cos(.78), -np.sin(.78), 0], [np.sin(.78), np.cos(.78), 0], [0, 0, 1]]); u = (q - V(.056, .054, .010)) @ a.T; flop = ell(u, (.070, .017, .105))
+        way = np.arctan2(u[:, 0] + .075, u[:, 2] + .075); fold = noise(np.stack([way * .10, 0 * way, 0 * way], 1), .021) * np.clip(np.hypot(u[:, 0] + .075, u[:, 2] + .075) / .10 - .3, 0, 1)      # drawn towards the badge
+        d = join(crown, flop, .030) - .0034 * fold - .0014 * fbm(p, .035); d = meet(d, -y + .012 + .10 * z, .004); return join(d, band, .0025)
+
+    def paint(p, n, g):
+        c = stuff(0, rgb=(.120, .130, .105), rough=.97, dust=.1)(p, n, g); q = p - HEAD; k = (np.abs(q[:, 1] - .012 - .10 * q[:, 2]) < .0095) & (headf(p) < .0095); c["rgb"] = np.where(k[:, None], V(.05, .047, .043), c["rgb"]); c["rough"] = np.where(k, .5, c["rough"])
+        b = (np.hypot(q[:, 0] + .035, q[:, 1] - .038) < .013) & (q[:, 2] < -.08); c["rgb"] = np.where(b[:, None], V(.38, .36, .30), c["rgb"]); c["metal"] = np.where(b, .8, c["metal"]); c["rough"] = np.where(b, .45, c["rough"]); return c
+    return Piece(f, HEAD - V(.17, .06, .18), HEAD + V(.20, .15, .18), paint, {"Head": 1}, 1700, .0030, field=headf, covers=lambda p: p[:, 1] - HEAD[1] > .024 + .10 * (p[:, 2] - HEAD[2]))
+
+
+# ---- on the body: found on his clothes, not guessed --------------------------------------------------------------------
+def on(x, y, way, off=0., f=body):
+    """The point on his clothes met from outside along `way` (a level direction) at this height, and the way out there."""
+    d = norm(V(way[0], 0, way[1])); t = np.linspace(.40, 0, 1201); p = V(x, y, 0) + d * t[:, None]; i = np.argmax(f(p) < off); q = p[i]; n = grad(f, q[None], .012)[0]; n[1] = 0; return q, norm(n)
+
+
+def pouch(at, out, half, flap=True, r=.008, tilt=0.):
+    """A soft box standing on that place, its flap down over the front."""
+    A = axes(out); h = V(*half); c = at + out * (h[2] - .004)
+    if tilt: k = np.array([[np.cos(tilt), np.sin(tilt), 0], [-np.sin(tilt), np.cos(tilt), 0], [0, 0, 1]]); A = k @ A
+
+    def f(p):
+        q = loc(p, c, A); d = box(q, h, r) - .0018 * fbm(p, .03)
+        if flap: d = join(d, meet(box(q - V(0, h[1] * .55, .0025), (h[0] + .0015, h[1] * .52, h[2] + .001), r), -(q[:, 2] + h[2] * .3)), .001); d = join(d, box(q - V(0, h[1] * .06, h[2] + .002), (.0095, h[1] * .28, .0028), .002), .001)
         return d
-
-    def light(p, n):
-        q = p - c; x, y, z = q.T; b = z > h[2] - .002
-        if kind == "leader": return b * within(np.abs(x), -.01, .034) * within(y, -.045, .095) * (1 - .0 * x)
-        if kind == "scout": return b * within(np.abs(x), -.01, .016) * within(y, -.052, .052)
-        if kind == "gunner":
-            m = 0
-            for s in (1, -1): m = np.maximum(m, (np.hypot(x - s * .118, z - h[2] - .012) < .070) * (np.maximum(groove(y - .12, .016), groove(y + .07, .016)) > .2) * (z > h[2]))
-            return m * 1.
-        return b * within(np.abs(x), -.01, .040) * within(y, .035, .065)
-
-    def accent(p, n):
-        q = p - c; return within(q[:, 1], h[1] * .60, h[1] * .98) * (kind != "marksman") * ((n[:, 2] > .3) | (np.abs(n[:, 0]) > .5))
-    col = {"marksman": SAND}.get(kind, GREY)
-    m = .08 if kind == "gunner" else .03
-    return Piece(f, c - h - V(.10, .12, .08), c + h + V(.10, .46 if kind == "leader" else .05, .09 + m), coat(col, light=light, accent=accent, **OURS), {"Chest": 1}, {"gunner": 1500, "leader": 900}.get(kind, 750), .004)
+    return f, c, np.linalg.norm(h) + .012
 
 
-def lines(*spans):
-    return lambda q: np.clip(sum(within(q[:, 2], a, b) for a, b in spans), 0, 1)
-
-
-def squad():
-    out = {}
-    for s in (1, -1):
-        out["cap" + side(s)] = pauldron(s, (.104, .094, .078), .014, .018, lines((.018, .068)), our_plate_paint, 520)
-        out["bigcap" + side(s)] = pauldron(s, (.134, .128, .094), .020, .012, lines((.012, .070)), our_plate_paint, 800, tiers=2)
-        out["smallcap" + side(s)] = pauldron(s, (.090, .074, .054), .012, .012, lines((.006, .048)), our_plate_paint, 380)
-    for k in ("scout", "gunner", "marksman"): out["helmet_" + k] = our_helmet(k)
-    out["helmet_leader"] = headset(); out["hair"] = hair(); out["hood"] = hood(); out["cape_marksman"] = cape(True)
-    for k in ("leader", "scout", "gunner", "marksman"): out["pack_" + k] = pack(k)
-    return out
-
-
-# ---- theirs ----------------------------------------------------------------------------------------------------------
-COAL, IRON, RUST = (.092, .092, .098), (.125, .124, .13), (.50, .17, .05)
-
-
-def FLAT(rad): return [(norm(V(*n)), np.sqrt((norm(V(*n)) ** 2 * rad ** 2).sum()) - .004) for n in ((1, 0, 0), (-1, 0, 0), (.7, .75, 0), (-.7, .75, 0), (0, .8, -.6), (0, .7, .7), (.75, 0, -.66), (-.75, 0, -.66), (0, 0, 1))]
-
-
-def their_helmet(kind):
-    heavy = kind == "heavy"; k = 1.10 if heavy else 1.; rad = V(.119, .134, .150) * k
-
+def several(fs):
     def f(p):
-        q = (p - HEAD) ; x = np.abs(q[:, 0]); y, z = q[:, 1], q[:, 2]
-        d = sup(q, rad, 2.35); d = meet(d, hull(q, FLAT(rad), .006), .004); jaw = box(loc(p, HEAD + V(0, -.100, -.068), axes((0, .20, 1))), V(.082, .066, .092) * k, .034); d = join(d, jaw, .035)
-        # cheeks run to an edge
-        d = join(d, box(np.stack([x - .080 * k, y + .070, z + .070], 1) @ np.array([[.94, 0, .34], [0, 1, 0], [-.34, 0, .94]]).T, (.020, .050, .062), .010), .012)
-        slot = np.abs(y + .012 + .16 * x) - (.0205 if kind != "watch" else .031); slot = np.maximum(slot, z + .035); d = cut(d, np.maximum(slot, -(d + .010)), .003)
-        ridge = box(q - V(0, rad[1] * .62, .02), (.013, rad[1] * .50, rad[2] * .88), .005); d = join(d, ridge, .004)
-        d = d + .0035 * groove(x - .058, .003) * (y > .035) + .003 * groove(y - .040 - .25 * z * 0, .003)
-        for i in range(3): d = d + .006 * groove(y + .100 + i * .017, .0045) * (x < .036) * (z < -.10)
-        d = join(d, cyl(np.stack([z - .015, y + .030, x - .118 * k], 1), .036, .014), .004)
-        if kind == "officer":
-            d = join(d, box(q - V(0, .128, .035), (.007, .062, .125), .004), .004)
-            d = join(d, cap(p, HEAD + V(.128, -.01, .03), HEAD + V(.135, .235, .07), .0045), .002)
-        if kind == "watch":
-            d = join(d, cap(p, HEAD + V(-.128, -.01, .03), HEAD + V(-.132, .27, .06), .0045), .002); d = join(d, box(q - V(.066, .052, -.140), (.026, .022, .040), .007), .004)
+        d = np.full(len(p), .05)
+        for g, c, r in fs: m = np.linalg.norm(p - c, axis=1) < r * 1.35; d[m] = np.minimum(d[m], g(p[m]))
         return d
-
-    def light(p, n):
-        q = p - HEAD; x = np.abs(q[:, 0]); y, z = q[:, 1], q[:, 2]; s = sup(q, rad, 2.35)
-        m = (np.abs(y + .012 + .16 * x) < (.0195 if kind != "watch" else .030)) * (z < -.037) * (x < .115 * k) * (s < -.0045)
-        if kind == "watch": m = np.maximum(m, (np.hypot(q[:, 0] - .066, y - .052) < .014) * (z < -.176))
-        return m * 1.
-
-    def accent(p, n):
-        q = p - HEAD; x = np.abs(q[:, 0]); y, z = q[:, 1], q[:, 2]
-        m = within(x, -.01, .040) * step(y - .042)
-        if kind == "officer": m = step(y - .042) * 1.
-        if kind == "watch": m = np.maximum(m, within(z, -.022, .040) * step(y - .042))
-        return m
-    top = .24 if kind == "officer" else .28 if kind == "watch" else .19
-    return Piece(f, HEAD - V(.17, .20, .22), HEAD + V(.17, top, .22), coat(IRON, rough=.52, metal=.18, light=light, accent=accent, wear=(.29, .285, .28)), {"Head": 1}, 1700, .0035)
+    return f
 
 
-def dark_paint(mask, light=None): return coat(COAL, rough=.62, metal=.10, accent=mask, light=light, wear=(.27, .265, .26), wearing=.8)
+def strap(p, a, wide, thick=.005, off=.004, f=body): return meet(skin(f(p) - off, thick), a - wide, .0012)
 
 
-def their_cuirass(heavy):
-    clear = .020 if heavy else .010
-    P = fit(lambda q: (np.abs(q[:, 0]) < .19) & (q[:, 1] > 1.22) & (q[:, 1] < 1.52), [(0, .10, -1), (.42, .10, -.90), (-.42, .10, -.90), (0, .62, -.78), (.45, .55, -.70), (-.45, .55, -.70), (0, -.28, -.96), (0, 0, 1), (.5, 0, .86), (-.5, 0, .86), (0, .5, .86), (1, 0, 0), (-1, 0, 0), (.80, .60, 0), (-.80, .60, 0), (.9, -.43, 0), (-.9, -.43, 0)], clear, 99)
-
-    def f(p):
-        x = np.abs(p[:, 0]); y, z = p[:, 1], p[:, 2]; d = hull(p, P, .012); fr = z < 0
-        d = d - .010 * step(.105 - .28 * (1.50 - y) - x, .006) * within(y, 1.27, 1.485) * fr - .008 * step(.10 - x, .006) * within(y, 1.30, 1.50) * ~fr      # breastplate and spine stand proud
-        d = d + .006 * groove(y - 1.335 + .30 * x, .004) * (x > .10) + .006 * groove(x - .012 * 0, .003) * fr * (y < 1.44)
-        for i in range(3): d = d + .006 * groove(y - 1.290 - .018 * i, .005) * within(x, .030, .066) * fr
-        d = meet(d, y - 1.545, .008); d = meet(d, 1.215 + .10 * x * fr - y, .008); hole = np.hypot(y - 1.49, (z + .005) * .9) - .092; return cut(d, np.maximum(hole, .150 - x), .010)
-
-    def accent(p, n):
-        x, y, z = p.T; return np.maximum(within(np.abs(x), .045, .150) * within(y, 1.446, 1.482) * (z < 0), within(np.abs(x), .03, .20) * within(y, 1.450, 1.505) * (z > 0)) * 1.
-
-    def light(p, n):
-        x, y, z = p.T; return (np.maximum(within(np.abs(x), .050, .105) * within(y, 1.418, 1.434) * (z < -.05), within(np.abs(x), -.01, .016) * within(y, 1.33, 1.44) * (z > .05))) * 1.
-    return Piece(f, (-.27, 1.20, -.30), (.27, 1.57, .25), coat(COAL, rough=.62, metal=.10, accent=accent, light=light, wear=(.27, .265, .26), wearing=.8), {"Chest": 1}, 1500)
+_worn = {}
 
 
-def belly():
-    def extra(p, q, d): return d + .012 * np.clip(bands(p[:, 1] - 1.115, .052, .012), 0, 1)
-
-    def w(p):
-        o = np.zeros((len(p), 23), np.float32); t = np.clip((p[:, 1] - 1.05) / .10, 0, 1); u = np.clip((p[:, 1] - 1.15) / .08, 0, 1)
-        o[:, B["Pelvis"]] = 1 - t; o[:, B["Spine"]] = t * (1 - u); o[:, B["Chest"]] = t * u; return o
-    return plate((0, 1.135, 0), (.20, .095, .22), .013, .016, w, coat(DARK, rough=.6, metal=.1, wear=(.2, .2, .2)), 1000, r=.03, extra=extra)
-
-
-def tassets():
-    def extra(p, q, d):
-        a = np.arctan2(p[:, 0], -p[:, 2]); return d + .02 * np.clip(bands(a, .80, .055), 0, 1)
-
-    def w(p):
-        o = np.zeros((len(p), 23), np.float32); t = np.clip((1.00 - p[:, 1]) / .12, 0, 1) * .55; r = p[:, 0] > 0
-        o[:, B["Pelvis"]] = 1 - t; o[r, B["ThighR"]] = t[r]; o[~r, B["ThighL"]] = t[~r]; return o
-    return plate((0, .975, .01), (.25, .070, .24), .022, .014, w, coat(COAL, rough=.62, metal=.1, accent=lambda p, n: within(p[:, 1], .914, .934), wear=(.27, .265, .26)), 700, r=.03, extra=extra)
+def as_cloth(army):
+    """Straps move as the cloth under them does; a pouch as the cloth at its middle, near enough."""
+    def bones(p):
+        from scipy.spatial import cKDTree
+        if army not in _worn: s = np.load(f"{R.CACHE}/sewn_{dict(enemy='jacket', off='tee')[army]}.npz"); k = np.abs(s["v"][:, 0]) < .26; _worn[army] = cKDTree(s["v"][k][::3]), s["w"][k][::3]
+        tree, w = _worn[army]; k = tree.query(p, k=60)[1]; o = w[k].mean(1); arm = [B[n + s] for n in ("UpperArm", "LowerArm", "Hand", "Fingers") for s in "LR"]; o[:, B["Chest"]] += o[:, arm].sum(1); o[:, arm] = 0; return o / o.sum(1, keepdims=True)
+    return bones
 
 
-def gorget(big):
-    def f(p):
-        q = p - V(0, 1.612, -.008); r = np.hypot(q[:, 0] / 1.05, q[:, 2] / 1.0); h = .048 if big else .036
-        d = np.maximum(np.abs(r - (.112 if big else .098) - .10 * np.abs(q[:, 1] - .02) * 0 + .25 * q[:, 1]) - .009, np.abs(q[:, 1] + .30 * q[:, 2] * -1) - h) - .003; return d
-    return Piece(f, (-.18, 1.50, -.18), (.18, 1.72, .18), coat(IRON, rough=.6, metal=.1, wear=(.27, .265, .26)), {"Chest": 1}, 420)
+CLOTH = dict(enemy=(jacketf, 0.), off=(teef, 0.))              # what an army's webbing lies on, and how far that is from what is measured
 
 
-def guard(top, bottom, s, a, b, clear, front, bones, tris, mark=None):
-    """A faceted plate round a limb from a to b (shares of its length), covering `front` radians each side of its face."""
-    o, A, L = limb(top, bottom, s); T = A.T
-    def pick(q):
-        u = loc(q, o, A); return (u[:, 2] > L * a) & (u[:, 2] < L * b) & (np.hypot(u[:, 0], u[:, 1]) < .15) & (q[:, 0] * s > .02)
-    N = [(np.sin(t), np.cos(t), k) for t in (0, .75, -.75, 1.5, -1.5, 2.4, -2.4) for k in (.16, -.16)]; P = fit(pick, [T @ norm(V(*n)) for n in N], clear, 99)
+def rig_(army="enemy"):
+    """Chest webbing: four magazine pouches on a broad belt, straps over both shoulders crossing on his back."""
+    F, HANGS = CLOTH[army]
+    M = [pouch(*on(x, 1.235, w, HANGS, F), (.0365, .070, .0195)) for x, w in ((-.040, (0, -1)), (.040, (0, -1)), (-.112, (-.45, -1)), (.112, (.45, -1)))]; M += [pouch(*on(0, 1.225, (s, -.10), HANGS, F), (.040, .052, .026)) for s in (1, -1)]; bags = several(M)
 
     def f(p):
-        u = loc(p, o, A); t = u[:, 2] / L; ang = np.abs(np.arctan2(u[:, 0], u[:, 1] + .0)); d = hull(p, P, .008)
-        d = d - .006 * step(.62 - ang, .06) * within(t, a + .05, b - .04) + .005 * groove(u[:, 2] - L * (a + .30 * (b - a)), .003)
-        d = meet(d, (a + .035 * np.cos(2 * ang) - t) * L, .006); d = meet(d, (t - b - .03 * np.cos(2 * ang)) * L, .006); return meet(d, (ang - front) * .07, .006)
-    c = o + A[2] * L * (a + b) / 2; r = np.abs(A[2]) * L * (b - a) / 2 + .16
-
-    def m(p, n):
-        u = loc(p, o, A)[:, 2] / L; return within(u, *mark) if mark else np.zeros(len(p))
-    return Piece(f, c - r, c + r, dark_paint(m), bones, tris)
+        x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; d = strap(p, np.abs(y - 1.225), .050 - .025 * step(z - .02, .04), .006, HANGS + .003, F); up = (y > 1.20); front = x - .144 + .19 * (1.45 - np.minimum(y, 1.45))
+        d = join(d, np.where(up & (z < .02), strap(p, np.abs(front), .021, .008, HANGS + .004, F), .05), .001); cross = x - .012 - .405 * np.maximum(y - 1.275, 0); d = join(d, np.where(up & (z >= -.01), strap(p, np.abs(cross), .021, .008, HANGS + .004, F), .05), .001); d = meet(d, y - 1.655)
+        return join(d, bags(p), .002)
+    return Piece(f, (-.29, 1.14, -.27), (.29, 1.67, .22), stuff(.5, dust=.35, seams=lambda p, n: np.maximum(groove(np.abs(p[:, 0]) - .076, .003) * (p[:, 2] < -.05), 0)), as_cloth(army), 2500, .0040, field=F)
 
 
-def forearm(s): return guard("LowerArmR", "HandR", s, .18, .84, .006, 3.2, {"LowerArm" + side(s): 1}, 380, mark=(.62, .80))
-
-
-def knee(s, big):
-    K = R.REST[B["ShinR"]] * V(s, 1, 1); c = K + V(0, .005, -.050)
+def belt(army="enemy"):
+    """A web belt with a bottle, two pouches and a rolled jacket behind."""
+    F, HANGS = CLOTH[army]; y0 = 1.035; M = [pouch(*on(0, y0 - .045, (s * 1., k), HANGS - .004, F), h, r=rr) for s, k, h, rr in ((1, .30, (.048, .078, .038), .030), (-1, .15, (.046, .062, .030), .012), (-1, -.62, (.030, .050, .018), .008), (1, -.62, (.030, .050, .018), .008))]; bags = several(M); q0, n0 = on(0, y0 - .040, (0, 1), HANGS, F)
 
     def f(p):
-        q = p - c; d = sup(q, V(.072, .088, .050) * (1.12 if big else 1), 2.8); d = meet(d, -(-.050 - q[:, 2]) - .055, .004); r = box(q - V(0, .01, -.050), (.016, .055, .012), .006); return join(d, r, .006)
-    return Piece(f, c - .13, c + .13, coat(IRON, rough=.55, metal=.15, wear=(.29, .285, .28)), {"Shin" + side(s): .5, "Thigh" + side(s): .5}, 300)
+        d = strap(p, np.abs(p[:, 1] - y0 - .03 * p[:, 2]), .026, .006, HANGS + .009, F); d = join(d, bags(p), .002); d = join(d, box(p - q0 - V(0, 0, .036), (.105, .050, .038), .030) - .003 * fbm(p, .05), .003); return join(d, box(p - on(0, y0, (0, -1), HANGS, F)[0] - V(0, -.004, -.008), (.024, .020, .006), .003), .001)
+    return Piece(f, (-.29, .88, -.26), (.29, 1.09, .25), stuff(.5, shade=.95, dust=.4), as_cloth(army), 1700, .0042, field=F)
 
 
-def their_pack(kind):
-    if kind == "heavy": c, h = V(0, 1.375, .235), V(.185, .205, .085)
-    elif kind == "trooper": c, h = V(0, 1.37, .195), V(.135, .155, .060)
-    else: c, h = V(0, 1.41, .165), V(.095, .105, .038)
+def ruck(y=1.345, half=(.135, .190, .070), back=body, gap=0.):
+    """A small pack: a lid, one pocket, straps pulled tight round it."""
+    h = V(*half); c = V(0, y, on(0, y, (0, 1), 0., back)[0][2] + h[2] - .004 + gap)
 
     def f(p):
-        q = p - c; x, y, z = q.T; ax = np.abs(x); d = box(q, h, .018); d = meet(d, (ax + .55 * y - h[0] - h[1] * .30) * .87, .006); d = d + .005 * groove(y + h[1] * .35, .004) * (z > 0)
-        if kind == "heavy":
-            for s in (1, -1): d = join(d, cyl(loc(p, c + V(s * .092, .06, h[2] + .02), axes((0, 1, 0), (0, 0, 1))), .058, .20, .014), .005); d = join(d, cyl(loc(p, c + V(s * .150, .20, .01), axes((s * .35, 1, .35), (0, 0, 1))), .026, .085, .006), .004)
-        else: d = join(d, cyl(loc(p, c + V(0, .01, h[2] + .004), axes((0, 1, 0), (0, 0, 1))), .036 if kind == "trooper" else .024, h[1] * .72, .008), .004)
+        q = p - c; x, yy, z = q.T; bulge = .012 * (1 - (x / h[0]) ** 2) * (1 - (yy / h[1]) ** 2) * (z > 0); d = box(q, h, .034) - bulge - .0045 * fbm(p, .07); d = join(d, box(q - V(0, h[1] * .72, .006), (h[0] * 1.0, h[1] * .30, h[2] * 1.02), .028) - .003 * fbm(p, .05), .003)
+        d = join(d, box(q - V(0, -h[1] * .38, h[2]), (h[0] * .70, h[1] * .46, .026), .018) - .003 * fbm(p, .04), .006); d = join(d, box(q - V(0, h[1] * 1.0, -.035), (.022, .014, .006), .004), .003)
+        for s in (1, -1): d = join(d, skin(box(q, h + .002, .034) - bulge - .001, .006) + 0 * z + np.maximum(np.abs(x - s * h[0] * .55) - .0105, 0), .001); d = join(d, box(q - V(s * (h[0] + .010), -h[1] * .45, 0), (.022, h[1] * .42, h[2] * .62), .016), .005)
         return d
-
-    def light(p, n):
-        q = p - c; x, y, z = q.T
-        if kind == "heavy": return (np.abs(np.abs(x) - .092) < .052) * within(np.abs(y - .06), -.01, .070) * (z > h[2] + .045) * (bands(y, .022, .008) > .25) * 1.
-        return (np.abs(x) < .030) * within(np.abs(y), -.01, h[1] * .42) * (z > h[2] + .018) * (bands(y, .020, .007) > .25) * 1.
-    return Piece(f, c - h - V(.09, .06, .05), c + h + V(.09, .16 if kind == "heavy" else .05, .12), coat(COAL, rough=.62, metal=.1, light=light, accent=lambda p, n: within(p[:, 1] - c[1], h[1] * .58, h[1] * .98), wear=(.27, .265, .26), wearing=.8), {"Chest": 1}, 1300 if kind == "heavy" else 600)
+    return Piece(f, c - h - V(.05, .03, .035), c + h + V(.05, .05, .06), stuff(.5, shade=.97, dust=.45, seams=lambda p, n: np.maximum(groove(np.abs(p[:, 0] - c[0]) - h[0] * .69, .003), groove(p[:, 1] - c[1] - h[1] * .44, .003)) * (p[:, 2] > c[2])), {"Chest": 1}, 1300, .0050)
 
 
-def cape(ours=False):
-    """From the shoulders down the back: the officer's half cape in rust, the marksman's in the cloth of his hood with a pale hem."""
-    def f(p):
-        x, y, z = p.T; t = np.clip((1.56 - y) / .52, 0, 1); back = (.222 if ours else .125) + (.045 if ours else .085) * t + .016 * np.sin(x * 46 + 1.2) * t + .05 * np.clip(1 - y / 1.5, 0, 1)
-        side_ = np.clip((-x - .20) / .06, 0, 1); d = z - back + .30 * side_ * .3; d = np.abs(d) - .006
-        
-        if ours: d = np.abs(z - np.where(y > 1.47, back - (y - 1.47) * 1.5, back) + 2.2 * np.maximum(np.abs(x) - .07, 0) ** 1.6) - .006; d = np.maximum(d, np.abs(x) - (.165 + .075 * t)); d = np.maximum(d, y - 1.590); return np.maximum(d, .93 + .12 * np.abs(x) + .02 * np.sin(x * 60) - y) * .5
-        d = np.maximum(d, np.abs(x + .055 + .03 * t) - (.170 + .060 * t)); d = np.maximum(d, y - 1.575 - .1 * np.minimum(x + .1, 0)); return np.maximum(d, .96 + .10 * (x + .1) - y) * .8
-
-    def w(p):
-        o = np.zeros((len(p), 23), np.float32); t = np.clip((1.30 - p[:, 1]) / .30, 0, 1) * .75; o[:, B["Chest"]] = 1 - t; o[:, B["Pelvis"]] = t; return o
-    rust = weave((.50, .10, .03)); cloth = weave((.47, .455, .41))
-
-    def base(p, n, f):
-        if not ours: return rust(p, n, f)
-        c = cloth(p, n, f); m = within(p[:, 1] - .12 * np.abs(p[:, 0]), .955, 1.005); c["accent"] = m; return c
-    return Piece(f, (-.36, .90, .0 if ours else .05), (.32, 1.64, .42), base, w, 700 if ours else 500, .005, cloth=True)
+def waistband(army):
+    """A trouser belt over the hem of a T-shirt."""
+    F, HANGS = CLOTH[army]; y0 = 1.040
+    def f(p): return join(strap(p, np.abs(p[:, 1] - y0 - .03 * p[:, 2]), .021, .007, HANGS + .006, F), box(p - on(0, y0, (0, -1), HANGS, F)[0] - V(0, -.003, -.010), (.022, .017, .004), .003), .001)
+    return Piece(f, (-.22, .98, -.22), (.22, 1.12, .20), stuff(.5, shade=.62, dust=.2), as_cloth(army), 420, .0036, field=F)
 
 
-def enemy():
-    out = {}
-    for s in (1, -1):
-        k = side(s)
-        out["cap" + k] = pauldron(s, (.118, .114, .086), .018, .014, lines((.030, .082)), dark_paint, 700, tiers=2, lamp=True)
-        out["bigcap" + k] = pauldron(s, (.160, .156, .110), .026, .006, lines((-.3, .034), (.050, .100)), dark_paint, 950, tiers=2, lamp=True)
-        out["forearm" + k] = forearm(s)
-        out["thigh" + k] = guard("ThighR", "ShinR", s, .24, .72, .008, 1.70, {"Thigh" + k: 1}, 420, mark=(.52, .64))
-        out["shin" + k] = guard("ShinR", "FootR", s, .20, .78, .007, 1.75, {"Shin" + k: 1}, 420)
-        out["knee" + k] = knee(s, False)
-    for k in ("guard", "watch", "officer", "heavy"): out["helmet_" + k] = their_helmet(k)
-    out["cuirass"] = their_cuirass(False); out["bigcuirass"] = their_cuirass(True)
-    out["gorget"] = gorget(False); out["biggorget"] = gorget(True); out["belly"] = belly(); out["tassets"] = tassets()
-    for k in ("guard", "trooper", "heavy"): out["pack_" + k] = their_pack(k)
-    out["cape"] = cape()
-    return out
+def radio(x=-.135, y=1.36, f_=jacketf):
+    """A hand-set in its pouch with a short aerial."""
+    q, n = on(x, y, (x * 2.2, -1), 0., f_); g, c, r = pouch(q, n, (.027, .062, .019), flap=False)
+    def f(p): return join(join(g(p), box(loc(p, c + V(0, .072, 0), axes(n)), (.022, .020, .014), .004), .001), cap(p, c + V(.012, .085, 0), c + V(.020, .245, .015), .0042), .002)
+    return Piece(f, c - .11, c + V(.11, .27, .11), stuff(.5, dark=lambda p, n: step(p[:, 1] - c[1] - .055)), {"Chest": 1}, 420, .0034)
 
 
-LIMBS = ["forearmR", "forearmL", "thighR", "thighL", "shinR", "shinL", "kneeR", "kneeL", "belly", "tassets"]
+def kit():
+    """Everything that is not cloth cut and sewn or one of Morgan's own things: both armies' helmets and what hangs on them, webbing, packs and heads."""
+    return {"acu": helmet(True, False, rails=True), "acu_covered": helmet(True, True, rails=True), "pot": helmet(False, True, mount=False), "pot_bare": helmet(False, False), "straps": straps(), "headset": headset(), "gaiter": balaclava(True),
+            "goggles_up": goggles(True), "glasses": glasses(), "field_cap": field_cap(), "knit": knit(), "beret": beret(), "rig": rig_(), "belt": belt(), "ruck": ruck(back=jacketf), "radio": radio(-.13, 1.40),
+            "rig_tee": rig_("off"), "belt_tee": belt("off"), "waist": waistband("off"), "radio_vest": radio(-.150, 1.395, body), **{f"head_{k}": Head(k) for k in HEADS}}
+
+
+KIT = ["rig", "belt"]
+OURS, THEIRS = ["trousers", "belt", "boots", "gloves", "carrier", "knees", "sewn_shirt", "neckcloth"], ["trousers", "boots", "gloves", "sewn_jacket"]
+# what he wears of Morgan's and of the tailor's, and then his kit
 WEARS = {
-    "squad": {
-        "leader": ["helmet_leader", "hair", "pack_leader", "capR", "bigcapL"],
-        "scout": ["helmet_scout", "pack_scout", "smallcapR", "smallcapL"],
-        "gunner": ["helmet_gunner", "pack_gunner", "bigcapR", "bigcapL"],
-        "marksman": ["helmet_marksman", "hood", "cape_marksman", "capR", "smallcapL"],
-    },
-    "enemy": {
-        "guard": LIMBS + ["helmet_guard", "cuirass", "gorget", "capR", "capL", "pack_guard"],
-        "watchman": LIMBS + ["helmet_watch", "cuirass", "gorget", "capR", "capL", "pack_guard"],
-        "trooper": LIMBS + ["helmet_guard", "cuirass", "gorget", "capR", "bigcapL", "pack_trooper"],
-        "officer": LIMBS + ["helmet_officer", "cuirass", "biggorget", "capR", "capL", "cape"],
-        "heavy": LIMBS + ["helmet_heavy", "bigcuirass", "biggorget", "bigcapR", "bigcapL", "pack_heavy"],
-    },
+    "a1": (OURS, ["head_a", "acu", "straps", "headset", "glasses"]),
+    "a2": (OURS, ["head_b", "acu_covered", "straps", "headset", "goggles_up"]),
+    "a3": (OURS, ["head_c", "acu_covered", "straps", "headset", "gaiter", "radio_vest"]),
+    "a4": (OURS, ["head_g", "acu", "straps", "headset", "glasses"]),
+    "a5": (OURS, ["head_h", "acu_covered", "straps", "headset", "goggles_up", "radio_vest"]),
+    "a6": (OURS, ["head_c", "field_cap", "headset"]),
+    "b1": (THEIRS, ["head_d", "pot", "straps"] + KIT),
+    "b2": (THEIRS + ["neckcloth"], ["head_e", "pot", "straps", "goggles_up"] + KIT + ["ruck"]),
+    "b3": (THEIRS + ["neckcloth"], ["head_f", "pot_bare", "straps"] + KIT),
+    "b4": (THEIRS, ["head_i", "pot", "straps"] + KIT + ["ruck", "radio"]),
+    "b5": (THEIRS, ["head_j", "pot_bare", "straps", "glasses"] + KIT + ["radio"]),
+    "b6": (THEIRS, ["head_g", "pot", "straps", "gaiter"] + KIT),
+    "officer": (THEIRS, ["head_k", "beret", "belt", "radio"]),
+    "off1": (["trousers", "boots", "gloves", "sewn_tee"], ["head_e", "knit", "waist"]),
+    "off2": (["trousers", "boots", "gloves", "sewn_tee"], ["head_b", "rig_tee", "waist"]),
+    "off3": (["trousers", "boots", "gloves", "sewn_tee"], ["head_d", "belt_tee"]),
 }
+HEADS = "abcdefghijk"

@@ -1,0 +1,90 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Hexcom.Game.Fx;
+
+/// <summary>One of the recordings a sound is put together from.</summary>
+/// <param name="File">Its takes are <c>File_1</c>, <c>File_2</c> and so on, as many as there are. Those in <c>rec/</c> are used instead of the made ones as soon as there is one.</param>
+/// <param name="Gain">Against the rest of the sound, dB.</param>
+/// <param name="Wander">How far the pitch strays, as a share.</param>
+/// <param name="Vary">How far the level strays, dB either way.</param>
+/// <param name="Chance">How often it is there at all.</param>
+/// <param name="Late">Seconds after the rest, at least and at most.</param>
+internal sealed record Layer(string File, float Gain = 0f, float Wander = 0.05f, float Vary = 1.5f, float Chance = 1f, float Late = 0f, float LateMost = 0f);
+
+/// <summary>How a sound carries.</summary>
+/// <param name="Gain">How loud it is ten metres off, dB.</param>
+/// <param name="Carry">How quickly it falls with distance: 1 is what air does, less keeps far things audible, more keeps small things small.</param>
+/// <param name="Most">How many of it at once.</param>
+/// <param name="Loud">It is what hides other sounds, rather than what is hidden.</param>
+internal sealed record Row(float Gain, float Carry, int Most, bool Loud, params Layer[] Layers);
+
+/// <summary>What a gun is made of: see <see cref="Sound.Shot"/>.</summary>
+/// <param name="Crack">The round itself, or null for what goes no faster than sound, or is no round.</param>
+internal sealed record GunRow(float Gain, Layer? Crack, Layer Body, Layer? Works);
+
+/// <summary>All the levels, in one place. Files are made or cut to one loudness each, so what is loud and what is quiet is decided here and nowhere else.</summary>
+internal static class SoundTable
+{
+    public const string Folder = "res://assets/sound/";
+
+    public static readonly Dictionary<Cue, Row> Cues = new()
+    {
+        [Cue.Reload] = new(-12f, 1.1f, 3, false, new Layer("reload"), new Layer("webbing", -5f, 0.08f, 2f, 1f, 0.25f, 0.5f)),
+        [Cue.Cooling] = new(-17f, 1.1f, 3, false, new Layer("cooling")),
+        [Cue.DryFire] = new(-14f, 1.2f, 2, false, new Layer("dry_fire")),
+        [Cue.CaseDrop] = new(-22f, 1.4f, 5, false, new Layer("case_drop", 0f, 0.10f, 4f)),
+        [Cue.GrenadeThrow] = new(-14f, 1.2f, 3, false, new Layer("grenade_throw"), new Layer("webbing", 0f)),
+        [Cue.Grenade] = new(3f, 0.6f, 3, true, new Layer("grenade_body", 0f, 0.05f), new Layer("grenade_earth", -9f, 0.08f, 2f, 1f, 0.15f, 0.3f)),
+        [Cue.SmokePop] = new(-10f, 1f, 2, false, new Layer("smoke_pop")),
+        [Cue.Ricochet] = new(-14f, 0.9f, 2, false, new Layer("ricochet", 0f, 0.12f)),
+        [Cue.RoundPassing] = new(-8f, 1f, 3, true, new Layer("round_passing", 0f, 0.06f)),
+
+        [Cue.HitConcrete] = new(-9f, 0.9f, 6, true, new Layer("hit_concrete", 0f, 0.09f, 2.5f)), [Cue.HitMetal] = new(-9f, 0.9f, 6, true, new Layer("hit_metal", 0f, 0.09f, 2.5f)),
+        [Cue.HitDirt] = new(-10f, 1f, 6, true, new Layer("hit_dirt", 0f, 0.09f, 2.5f)), [Cue.HitGlass] = new(-11f, 1f, 4, true, new Layer("hit_glass", 0f, 0.08f)),
+        [Cue.HitBody] = new(-9f, 1f, 4, true, new Layer("hit_body", 0f, 0.07f), new Layer("webbing", -8f)), [Cue.HitArmour] = new(-9f, 1f, 4, true, new Layer("hit_armour", 0f, 0.07f), new Layer("webbing", -8f)),
+        [Cue.HitField] = new(-12f, 1f, 3, true, new Layer("hit_field")), [Cue.HitWood] = new(-10f, 1f, 5, true, new Layer("hit_wood", 0f, 0.09f, 2.5f)),
+        [Cue.GlassBreak] = new(0f, 0.9f, 2, true, new Layer("glass_break")),
+
+        [Cue.StepDirt] = new(-19f, 1.2f, 8, false, Step("step_dirt")), [Cue.StepConcrete] = new(-18f, 1.15f, 8, false, Step("step_concrete")), [Cue.StepMetal] = new(-18f, 1.1f, 8, false, Step("step_metal")),
+        [Cue.CrouchStep] = new(-23f, 1.3f, 6, false, Step("crouch_step")),
+        [Cue.BodyFall] = new(-7f, 1f, 3, false, new Layer("body_fall"), new Layer("webbing", -4f, 0.1f, 2f, 1f, 0f, 0.3f)),
+        [Cue.Vault] = new(-15f, 1.1f, 3, false, new Layer("vault"), new Layer("webbing", -3f)), [Cue.Webbing] = new(-24f, 1.3f, 4, false, new Layer("webbing", 0f, 0.1f, 3f)),
+
+        [Cue.DoorOpen] = new(-9f, 1f, 3, false, new Layer("door_open", 0f, 0.04f)), [Cue.DoorShut] = new(-7f, 1f, 3, false, new Layer("door_shut", 0f, 0.04f)),
+        [Cue.AlarmPanel] = new(-11f, 1f, 2, false, new Layer("alarm_panel", 0f, 0f, 0f)),
+        [Cue.RadioOurs] = new(-22f, 1f, 1, false, new Layer("radio_key"), new Layer("radio_ours", -9f, 0.05f, 1.5f, 1f, 0.05f, 0.1f)), [Cue.RadioTheirs] = new(-24f, 1f, 2, false, new Layer("radio_key"), new Layer("radio_theirs", -9f, 0.05f, 1.5f, 1f, 0.05f, 0.1f)), [Cue.RadioKey] = new(-20f, 1f, 2, false, new Layer("radio_key")),
+        [Cue.Shout] = new(-17f, 0.9f, 2, false, new Layer("shout")), [Cue.DropShip] = new(-1f, 0.6f, 1, true, new Layer("drop_ship", 0f, 0f)), [Cue.DataCore] = new(-11f, 1f, 1, false, new Layer("data_core")),
+        [Cue.Sheet] = new(-14f, 0.8f, 1, false, new Layer("sheet", 0f, 0.1f, 4f)), [Cue.ChainLink] = new(-26f, 1f, 2, false, new Layer("chain_link", 0f, 0.1f, 3f)),
+
+        [Cue.Tick] = new(-10f, 0f, 2, false, new Layer("tick", 0f, 0.04f, 1f)),
+    };
+
+    /// <summary>A boot, and the man over it: cloth and straps, a little late, and not at every step.</summary>
+    private static Layer[] Step(string boot) => new[] { new Layer(boot, 0f, 0.09f, 3f), new Layer("webbing", -7f, 0.12f, 4f, 0.75f, 0.02f, 0.16f) };
+
+    public static readonly Dictionary<Gun, GunRow> Guns = new()
+    {
+        [Gun.Smg] = new(-4f, null, new Layer("smg_body", 0f, 0.03f, 1f), new Layer("smg_works", -12f)),
+        [Gun.Rifle] = new(0f, new Layer("rifle_crack", -5f, 0.04f), new Layer("rifle_body", 0f, 0.03f, 1f), new Layer("rifle_works", -14f)),
+        [Gun.Marksman] = new(2f, new Layer("marksman_crack", -3f, 0.04f), new Layer("marksman_body", 0f, 0.02f, 1f), new Layer("marksman_works", -14f)),
+        [Gun.EnergyCarbine] = new(-3f, null, new Layer("energy_carbine", 0f, 0.04f, 1f), null),
+        [Gun.EnergyRifle] = new(-1f, null, new Layer("energy_rifle", 0f, 0.03f, 1f), null),
+    };
+
+    // What the place answers a shot with.
+    public static readonly Layer Yard = new("tail_yard", -5f, 0.06f), Open = new("tail_open", -4f, 0.06f), Room = new("tail_room", -3f, 0.05f), Slap = new("slap", -7f, 0.08f, 2f), Far = new("shot_far", 1f, 0.05f);
+
+    public static readonly Dictionary<Loop, (string File, float Gain, float Carry)> Loops = new()
+    {
+        [Loop.Wind] = ("wind", -28f, 0f), [Loop.Generator] = ("generator", -24f, 0.95f), [Loop.AlarmSiren] = ("alarm_siren", -10f, 0.5f),
+        [Loop.FieldHum] = ("field_hum", -26f, 1.4f), [Loop.DropShipIdle] = ("drop_ship_idle", -8f, 0.7f),
+    };
+
+    public const string Bed = "fight_bed";
+    public const float BedGain = -8f;
+
+    public static IEnumerable<string> Files => Cues.Values.SelectMany(r => r.Layers)
+        .Concat(Guns.Values.SelectMany(g => new[] { g.Crack, g.Body, g.Works }.OfType<Layer>())).Concat(new[] { Yard, Open, Room, Slap, Far }).Select(l => l.File).Distinct();
+}

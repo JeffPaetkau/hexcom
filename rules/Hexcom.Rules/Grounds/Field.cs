@@ -72,6 +72,7 @@ public sealed partial class Field
         _rows = (int)Math.Ceiling(_maxZ) + 3 - _row0;
         _stands = new Standing[_columns * _rows];
         _links = new Link[]?[_columns * _rows];
+        _leans = new Spot[]?[2 * _columns * _rows];
         _steps = new NextStep[]?[_columns * _rows];
         _climbs = Climbs();
     }
@@ -174,6 +175,15 @@ public sealed partial class Field
 
     internal Point MiddleOf(string openingId) => _openings[openingId].Centre;
 
+    /// <summary>A point so far beyond an opening, seen from somewhere on this side of it.</summary>
+    internal Point Beyond(string openingId, Point from, double metres)
+    {
+        var box = _openings[openingId];
+        var (nx, nz) = (-box.Uz, box.Ux);
+        var away = (from.X - box.Centre.X) * nx + (from.Z - box.Centre.Z) * nz > 0 ? -metres : metres;
+        return new Point(box.Centre.X + nx * away, box.Centre.Z + nz * away);
+    }
+
     /// <summary>Whether there is indoors on both sides of it.</summary>
     internal bool IsInner(string openingId)
     {
@@ -216,6 +226,7 @@ public sealed partial class Field
     {
         Version++;
         _looks.Clear();
+        Array.Clear(_leans);
     }
 
     /// <summary>Whether an eye has a line to some part of a door or a pane, from its own side of it.</summary>

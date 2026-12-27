@@ -1,0 +1,5 @@
+# Godot writes these with LF; keep them so on Windows, or every import looks like a change.
+*.import text eol=lf
+*.uid text eol=lf
+*.gdshader text eol=lf
+*.tscn text eol=lf

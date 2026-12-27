@@ -84,7 +84,11 @@ public enum Struck
 /// <param name="End">Where it stopped: on a body, a wall, the ground, or away in the air.</param>
 /// <param name="StruckSoldier">Who was hit, who may not be who was meant. Null when the round struck somebody this side cannot see, and then <c>Struck</c> is Nothing.</param>
 /// <param name="StruckId">The wall, door or prop it stopped on.</param>
-public sealed record ShotFired(int Shooter, int Aimed, WeaponFamily Family, string Weapon, string Mode, int Round, int Rounds, Spot Muzzle, Spot End, Struck Struck, int? StruckSoldier, string? StruckId) : BattleEvent;
+public sealed record ShotFired(int Shooter, int Aimed, WeaponFamily Family, string Weapon, string Mode, int Round, int Rounds, Spot Muzzle, Spot End, Struck Struck, int? StruckSoldier, string? StruckId) : BattleEvent
+{
+    /// <summary>He fired leaning out past something. The muzzle is out there with him.</summary>
+    public bool Leaning { get; init; }
+}
 
 /// <summary>A round seen from the wrong end: a crack and a hole in a wall, from over there somewhere.</summary>
 /// <param name="From">A rough point it came from; for a beam, the point the line was first seen.</param>
@@ -100,7 +104,13 @@ public sealed record Suppressed(int Soldier, int BankLost) : BattleEvent;
 
 public sealed record WeaponReadied(int Soldier, WeaponFamily Family, int Ticks) : BattleEvent;
 
-public sealed record GrenadeThrown(int Soldier, Spot From, Spot To, double Peak, int Ticks, GrenadeKind Kind = GrenadeKind.Frag) : BattleEvent;
+/// <param name="From">Where it left his hand.</param>
+/// <param name="Peak">How far it rose above the straight line between the two, in the middle.</param>
+public sealed record GrenadeThrown(int Soldier, Spot From, Spot To, double Peak, int Ticks, GrenadeKind Kind = GrenadeKind.Frag) : BattleEvent
+{
+    /// <summary>He threw it leaning out past something, and <see cref="From"/> is out there with him.</summary>
+    public bool Leaning { get; init; }
+}
 
 public sealed record GrenadeBurst(Spot Centre, double Radius) : BattleEvent;
 
@@ -134,6 +144,9 @@ public enum NoiseKind
 
     /// <summary>A smoke grenade going off: a soft pop and a hiss.</summary>
     Pop,
+
+    /// <summary>Somebody hurt cries out. Told only to a side that did not see him hurt; it makes no contact and says neither who nor how badly.</summary>
+    Cry,
 }
 
 /// <summary>A side heard something it could not see being done.</summary>

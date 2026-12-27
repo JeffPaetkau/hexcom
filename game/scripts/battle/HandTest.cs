@@ -27,11 +27,15 @@ public sealed partial class HandTest : Node
     private readonly BattleHud _hud;
     private readonly Pictures _pictures;
     private readonly string _folder;
+    private readonly Func<string> _situation;
     private int _failed, _step;
     private Vector2 _at;
 
-    public HandTest(Func<(Referee, Stage, Intent, Cast)> live, TacticalCamera camera, BattleHud hud, Pictures pictures, string folder)
-        => (_live, _camera, _hud, _pictures, _folder) = (live, camera, hud, pictures, folder);
+    public HandTest(Func<(Referee, Stage, Intent, Cast)> live, TacticalCamera camera, BattleHud hud, Pictures pictures, string folder, Func<string> situation, Action<int> leave)
+        => (_live, _camera, _hud, _pictures, _folder, _situation, _leave) = (live, camera, hud, pictures, folder, situation, leave);
+
+    // By the game's own way out, which waits for what is still being worked out on other threads.
+    private readonly Action<int> _leave;
 
     public override void _Ready()
     {
@@ -47,18 +51,51 @@ public sealed partial class HandTest : Node
             if (_hud.PageOpen)
             {
                 Check("the briefing is up", true);
-                await Press(Key.Down);
+                for (var i = 0; i < 3; i++) await Press(Key.Up);
+                var (gate, text) = (_hud.Way, _situation());
                 await Frames(90);
-                await Press(Key.Down);
+                await Picture();
+                for (var i = 0; i < 3; i++) await Press(Key.Down);
+                // Easy, Hard and back, with the mouse.
+                async Task<string> Garrison(float x) { await Click(new Vector2(x, 813f)); await Frames(40); await Picture(); return _situation(); }
+                var normal = _situation();
+                var (easy, hard) = (await Garrison(916f), await Garrison(1036f));
+                Check("a click on Easy gives them longer, and one on Hard takes it back", easy != normal && easy.Contains("seven rounds") && hard.Contains("five rounds"), $"{easy} / {hard}");
+                await Garrison(976f);
+                // Specialists and back.
+                var alike = _situation();
+                await Click(new Vector2(742f, 813f));
+                await Frames(40);
+                await Picture();
+                Check("a click on Specialists asks for them", _hud.Asked(SquadChoice.Id) == 1, $"{_hud.Asked(SquadChoice.Id)}");
+                await Click(new Vector2(654f, 813f));
+                await Frames(40);
+                Check("and one on Trainees takes them back", _hud.Asked(SquadChoice.Id) == 0 && _situation() == alike);
+                Check("the page says another time for the relief by another way in", gate == "gate" && _hud.Way != gate && _situation() != text, $"{gate} {_hud.Way}");
                 // Begun before the battle for that choice is ready: it has to wait for it, and be the right one.
                 await Press(Key.Space);
                 Check("space begins", !_hud.PageOpen);
+                var asked = Time.GetTicksMsec();
                 await Ours();
+                GD.Print($"hand: the first order can be given {(Time.GetTicksMsec() - asked) / 1000.0:0.0} s after that");
+                Check("and it is the time the battle keeps to", _situation().Contains($" {Papers.Rounds(_referee.Battle.Rules.Mission.ReliefAfter)} later"), _situation());
                 var way = _hud.Way;
                 var starts = _referee.Battle.Site.Places.Where(p => p.Kind == PlaceKind.Start && p.Group == way).Select(p => p.At.ToVector()).ToList();
                 Check($"the squad starts where it was told, {way}", starts.Count > 0 && _stage.Own.All(o => _cast.Of(o.Id) is { } a && starts.Min(p => p.DistanceTo(new Vector2(a.Feet.X, a.Feet.Z))) < 2f));
             }
             await Ours();
+            if (OS.GetCmdlineUserArgs().Contains("round"))
+            {
+                // That is the whole test: what he has left after it is not enough for the rest.
+                await RoundTheCorner();
+                goto Done;
+            }
+
+            if (OS.GetCmdlineUserArgs().Contains("--behind-test"))
+            {
+                await FromBehindHim();
+                goto Done;
+            }
 
             var me = _referee.View.Active!;
             var log = _referee.View.LogLength;
@@ -68,7 +105,7 @@ public sealed partial class HandTest : Node
             await Click(new Vector2(800f, 830f + 20f));
             Check("a click on a panel gives no order", _referee.View.LogLength == log && _intent.Open);
             await Right(new Vector2(200f, 800f));
-            Check("nor does a right click on one", _referee.View.LogLength == log);
+            Check("nor does a right click on one", _referee.View.LogLength == log, $"{_intent.Mode}, {string.Join(", ", _referee.Battle.Log.Skip(log).Select(e => e.ToString()))}, over the interface {_hud.CursorOnInterface}, cursor {_intent.Cursor}, screen {_hud.Screen}");
             if (_intent.Mode != Mode.Move) await Press(Key.Escape);
 
             // Where somebody is in view at once he is dealt with first: after a walk he may be out of it.
@@ -76,6 +113,7 @@ public sealed partial class HandTest : Node
             {
                 var faced = me.Facing;
                 await Press(Key.Tab);
+                Check("and how far he can shoot is shown with it", _hud.State.Range is not null);
                 Check("Tab lines up on somebody", _intent.Mode == Mode.Aim && _intent.Target is not null, _intent.Mode.ToString());
                 await Frames(40);
                 await Picture();
@@ -102,24 +140,118 @@ public sealed partial class HandTest : Node
             var aimed = _intent.Targets().Count > 0;
             if (aimed) await Aim();
 
-            // Point, then walk.
-            var goal = _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost is > 15 and < 40).OrderBy(r => r.Hex.Q).First().Hex;
-            await Move(OnScreen(goal));
-            Check($"pointing at {goal} finds it", _intent.Hover == goal, $"found {_intent.Hover}");
+            await Keys(false);
+
+            // How far he can shoot: a tap leaves it up, another takes it away, and held it is there for as long.
+            await Press(Key.Z);
+            Check("a tap of Z shows how far he can shoot", _hud.State.Range is not null);
+            await Frames(60);
             await Picture();
+            await Press(Key.Z);
+            await Frames(2);
+            Check("another takes it away", _hud.State.Range is null);
+            Button(Key.Z, true);
+            await Frames(60);
+            var up = _hud.State.Range is not null;
+            Button(Key.Z, false);
+            await Frames(3);
+            Check("held, it goes when the key is let go", up && _hud.State.Range is null);
+
+            // A door within reach: the card says that the click opens it, and it does.
+            if (_hud.State.Actions.FirstOrDefault(a => a.Id.StartsWith("door:")) is { } handy)
+            {
+                var door = _referee.Battle.Site.Doors.First(d => $"door:{d.Id}" == handy.Id);
+                var foot = _referee.View.Field.Stand(me.Hex).ToVector().Y;
+                await Frames(60);
+                await Move(_camera.Lens.UnprojectPosition(new Vector3((float)(door.A.X + door.B.X) / 2f, foot + 1f, (float)(door.A.Z + door.B.Z) / 2f)));
+                await Frames(10);
+                Check("the card at a door says what a click does", _hud.State.Hover?.Does == handy.Name && _hud.State.Hover.Cost == handy.Cost, $"{_hud.State.Hover?.Does} {_hud.State.Hover?.Cost}, door {_intent.HoverDoor}, unit {_intent.HoverUnit}");
+                await Picture();
+                var open = _referee.View.Field.IsOpen(door.Id);
+                await Click(_at);
+                await Ours();
+                Check("and the click does it", _referee.View.Field.IsOpen(door.Id) != open);
+                await Press(Key.X);
+                await Ours();
+                Check("X is the thing in reach: the same door again", _referee.View.Field.IsOpen(door.Id) == open);
+                await Frames(60);
+            }
+
+            // The core or a panel within reach, the same way.
+            if (_hud.State.Actions.FirstOrDefault(a => a.Id == "use") is { } use)
+            {
+                var place = _referee.Battle.Site.Places.First(p => p.Kind is PlaceKind.Objective or PlaceKind.Power && _referee.View.Plan(new UseOrder(p.Id)).Allowed);
+                await Frames(60);
+                await Move(_camera.Lens.UnprojectPosition(_intent.PlaceOf(Hex.At(place.At.X, place.At.Z))));
+                await Frames(10);
+                Check($"the card at {place.Id} says what a click does", _hud.State.Hover?.Does == use.Name, $"{_hud.State.Hover?.Does}, wanted {use.Name}, unit {_intent.HoverUnit}, place {_intent.HoverPlace?.Id}");
+                await Picture();
+                var body = Crate.OfPlace(_referee.Battle.Site, place.Id, _intent.PlaceOf)!;
+                await Move(_camera.Lens.UnprojectPosition(body.Foot + Vector3.Up * (body.High - 0.1f)));
+                await Frames(10);
+                Check("and so it does with the pointer on the top of the thing", _hud.State.Hover?.Does == use.Name, $"{_hud.State.Hover?.Does}, unit {_intent.HoverUnit}");
+                await Picture();
+                await Click(_at);
+                await Ours();
+                Check($"and the click does it: {use.Name}", place.Kind == PlaceKind.Objective ? _referee.Battle.Mission.Core == CoreState.Carried : _referee.Battle.Mission.PowerCut);
+                await Frames(60);
+                await Picture();
+                if (_referee.View.Active is not { } next || next.Id != me.Id || me.Ap < 60) await Press(Key.Backspace);
+                await Ours();
+                me = _referee.View.Active!;
+            }
+
+            // One of his own men: nothing is shown, and a click sends him nowhere. Past the man's head the ground is meant, and says so.
+            if (_stage.Own.FirstOrDefault(o => o.InPlay && o.Id != me.Id && new Rect2(250f, 180f, 1000f, 480f).HasPoint(_camera.Lens.UnprojectPosition(_cast.Of(o.Id)!.Feet))) is { } mate)
+            {
+                var stood = me.Hex;
+                await Click(_camera.Lens.UnprojectPosition(_cast.Of(mate.Id)!.Feet + Vector3.Up * 0.02f));
+                await Frames(60);
+                Check("a click on one of ours sends nobody anywhere", _referee.View.Active == me && _intent.Open && me.Hex == stood);
+                await Frames(60);
+                await Move(_camera.Lens.UnprojectPosition(_cast.Of(mate.Id)!.Chest));
+                await Frames(10);
+                Check("the ground past a man is only ordered with its card up", _intent.HoverUnit is not null || _intent.Hover is null || _intent.Hover == me.Hex || _hud.State.Hover is not null, $"{_intent.Hover} unit {_intent.HoverUnit} ground {_intent.Cursor}");
+                await Picture();
+            }
+
+            // Think for a while: he must still be seen to walk afterwards.
+            await Frames(400);
+
+            // Point, then walk.
+            Hex[] Goals() => _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost is > 15 and < 40 && Clear(r.Hex)).OrderBy(r => r.Hex.Q).Select(r => r.Hex).ToArray();
+            for (var i = 0; i < 4 && Goals().Length == 0; i++)
+            {
+                _camera.GlideTo(new Vector2(_cast.Of(me.Id)!.Feet.X, _cast.Of(me.Id)!.Feet.Z));
+                await Frames(90);
+                if (Goals().Length > 0) break;
+                GD.Print($"hand: {_stage.NameOf(me.Id)} has nowhere to walk to with {me.Ap} left");
+                await Press(Key.Backspace);
+                await Ours();
+                me = _referee.View.Active!;
+                await Frames(120);
+            }
+            var goal = Goals()[0];
+            await Move(OnScreen(goal));
+            Check($"pointing at {goal} finds it", _intent.Hover == goal, $"found {_intent.Hover}, unit {_intent.HoverUnit}, over the interface {_hud.CursorOnInterface}, at {OnScreen(goal)}");
+            await Picture();
+            var left = _cast.Of(me.Id)!.Feet;
             await Click(OnScreen(goal));
+            // Without a screen nobody walks: what happens is only put where it ends.
+            if (DisplayServer.GetName() != "headless") Check("after a long think he sets out, and is not there at once", _cast.Of(me.Id)!.Feet.DistanceTo(left) < 1f, $"{_cast.Of(me.Id)!.Feet.DistanceTo(left):0.0} m in a few frames");
             await Ours();
+            await Frames(200);
             Check("a click walks there", me.Hex == goal, $"he is at {me.Hex}");
             Check("and leaves him the rest of his turn", _referee.View.Active == me && me.Ap < 100, $"{me.Ap} left");
 
             // With nobody about, the next order can be given before he has got there, and he goes on to it.
             if (!_stage.Contacts.Any(Cast.Drawn) && me.Ap > 55 && !OS.GetCmdlineUserArgs().Contains("--scenario"))
             {
-                Hex Near(Hex not, int least, int most) => _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost > least && r.Cost < most && r.Hex != not).OrderBy(r => -r.Hex.Q).First().Hex;
+                Hex Near(Hex not, int least, int most) => _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost > least && r.Cost < most && r.Hex != not && Clear(r.Hex)).OrderBy(r => -r.Hex.Q).First().Hex;
                 await Click(OnScreen(Near(me.Hex, 28, 38)));
                 await Ours();
                 var short_ = _cast.Of(me.Id)!.Feet.DistanceTo(_intent.PlaceOf(me.Hex));
-                Check("the next order is taken while he is still walking", short_ > 0.5f, $"he was {short_:0.0} m short");
+                Check("the next order is taken while he is still walking", short_ > 0.5f, $"he was {short_:0.0} m short, unit {_intent.HoverUnit} hover {_intent.Hover} at {me.Hex} {me.Ap}");
                 var further = Near(me.Hex, 6, me.Ap - 14);
                 await Click(OnScreen(further));
                 await Ours();
@@ -129,8 +261,11 @@ public sealed partial class HandTest : Node
 
             // A short right click turns him.
             var before = me.Facing;
-            await Right(_at + new Vector2(180f, 60f));
+            var by = _at;
+            await Right(by + new Vector2(180f, 60f));
             await Ours();
+            // That may have been the way he faced already, or a panel, if he stands low on the screen: then the other way.
+            if (Math.Abs(me.Facing - before) <= 5) { await Right(by + new Vector2(-180f, -200f)); await Ours(); }
             Check("a right click turns him", Math.Abs(me.Facing - before) > 5, $"{before:0} to {me.Facing:0} with {me.Ap} points");
             before = me.Facing;
             log = _referee.View.LogLength;
@@ -174,11 +309,13 @@ public sealed partial class HandTest : Node
             {
                 var had = thrower.Smokes;
                 await Press(Key.T);
+                await Frames(90); // the camera is still on its way to him, and a place on the screen would not stay one
                 Check("T takes the smoke in hand", _intent is { Mode: Mode.Grenade, Selected: "smoke" }, $"{_intent.Mode} {_intent.Selected}");
-                var place = _referee.View.Reach(thrower, Gait.Crouched).All.Where(r => _referee.View.Plan(new ThrowOrder(r.Hex, GrenadeKind.Smoke)).Allowed).MaxBy(r => r.Cost).Hex;
+                var place = _referee.View.Reach(thrower, Gait.Crouched).All.Where(r => Clear(r.Hex) && _referee.View.Plan(new ThrowOrder(r.Hex, GrenadeKind.Smoke)).Allowed).MaxBy(r => r.Cost).Hex;
+
                 await Move(OnScreen(place));
                 await Frames(10);
-                Check("and what it would do there is said", _hud.State.Smoke is { Refusal: null });
+                Check("and what it would do there is said", _hud.State.Smoke is { Refusal: null }, $"aimed at {place}, cursor on {(_intent.Cursor is { } c ? Hex.At(c.X, c.Z) : null)}, panel {(_hud.State.Smoke is { } v ? v.Refusal ?? "fine" : "none")}, screen {OnScreen(place)}");
                 await Picture();
                 await Click(OnScreen(place));
                 await Frames(20);
@@ -197,15 +334,14 @@ public sealed partial class HandTest : Node
                 await Ours();
             }
             me = _referee.View.Active!;
-            var watch = _intent.Actions.ToList().FindIndex(a => a.Id == "overwatch");
-            await Press(Key.Key1 + watch);
+            await Press(Key.Key4);
             Check("its number picks overwatch", _intent.Mode == Mode.Overwatch, _intent.Mode.ToString());
             await Move(new Vector2(900f, 330f));
             await Frames(10);
             await Picture();
             await Right(new Vector2(900f, 330f));
             Check("a right click backs out of it", _intent.Mode == Mode.Move);
-            await Press(Key.Key1 + watch);
+            await Press(Key.Key4);
             await Click(new Vector2(900f, 330f));
             await Frames(5);
             Check("a click on the ground sets it and ends his turn", _referee.Busy || _referee.View.Active != me || me.Held is not null);
@@ -215,6 +351,8 @@ public sealed partial class HandTest : Node
             {
                 await Ours();
                 if (_referee.Battle.Phase == Phase.Over) break;
+                await Keys();
+                await Ours();
                 var who = _referee.View.Active;
                 await Frames(25);
                 await Press(Key.Backspace);
@@ -226,12 +364,57 @@ public sealed partial class HandTest : Node
             _failed++;
             GD.Print($"hand: FAILED with {e}");
         }
+        Done:
         foreach (var line in _said) GD.Print(line);
+        foreach (var (key, where) in _pressed.OrderBy(p => p.Key)) GD.Print($"hand: key {(int)(key - Key.Key0)} did its own thing in {where.Count} situations: {string.Join("; ", where)}");
         GD.Print($"hand: {_step} steps, {_failed} failed");
-        GetTree().Quit(_failed > 0 ? 4 : 0);
+        _leave(_failed > 0 ? 4 : 0);
     }
 
     private readonly System.Collections.Generic.List<string> _said = new();
+    private readonly System.Collections.Generic.Dictionary<Key, System.Collections.Generic.HashSet<string>> _pressed = new();
+
+    /// <summary>Written out here and not asked of the bar: what the README promises.</summary>
+    private static Key KeyFor(ActionKind kind) => kind switch
+    {
+        ActionKind.SnapShot => Key.Key1, ActionKind.StandardShot => Key.Key2, ActionKind.AimedShot or ActionKind.Burst => Key.Key3, ActionKind.Overwatch => Key.Key4,
+        ActionKind.Ambush => Key.Key5, ActionKind.Grenade => Key.Key6, ActionKind.Smoke => Key.Key7, ActionKind.Reload or ActionKind.Cool => Key.Key8,
+        ActionKind.Crouch or ActionKind.Stand => Key.Key9, ActionKind.CallIn => Key.Key0, _ => Key.None,
+    };
+
+    /// <summary>Every number for what he has now: it takes that in hand, or does it if it needs no aiming, and nothing else.</summary>
+    private async Task Keys(bool orders = true)
+    {
+        var me = _referee.View.Active!;
+        var many = _intent.Actions.Count;
+        foreach (var id in _intent.Actions.Select(a => a.Id).ToList())
+        {
+            if (_intent.Actions.FirstOrDefault(a => a.Id == id) is not { } action) continue;
+            var key = KeyFor(action.Kind);
+            if (key == Key.None || _referee.View.Active != me) continue;
+            var (stance, log, ap) = (me.Stance, _referee.View.LogLength, me.Ap);
+            if (action.Cost > ap && action.Refusal is null) Check($"{action.Name} is grey without the points for it", false, $"{me.Name}: costs {action.Cost}, has {ap}");
+            var now = action.Kind is ActionKind.Reload or ActionKind.Cool or ActionKind.CallIn or ActionKind.Crouch or ActionKind.Stand;
+            // An order given for the test must leave him enough for the rest of it.
+            if (now && action.Refusal is null && (!orders || ap < 40)) continue;
+            await Press(key);
+            await Ours();
+            bool right;
+            if (action.Refusal is not null) right = _intent.Mode == Mode.Move && _referee.View.LogLength == log;
+            else if (action.Kind is ActionKind.Crouch or ActionKind.Stand) right = me.Stance != stance;
+            else if (now) right = me.Ap < ap && me.Stance == stance;
+            else right = _intent.Selected == action.Id && _intent.Mode != Mode.Move;
+            if (!right) Check($"key {(int)(key - Key.Key0)} is {action.Name}", false, $"{me.Name}: {_intent.Selected} {_intent.Mode}, refused {action.Refusal}, {ap} to {me.Ap}");
+            else if (action.Refusal is null)
+            {
+                if (!_pressed.TryGetValue(key, out var where)) _pressed[key] = where = new();
+                where.Add($"{me.Name}, {action.Name} of {many}");
+            }
+            if (_intent.Mode != Mode.Move) await Press(Key.Escape);
+            if (right && me.Stance != stance && _referee.View.Active == me) { await Press(key); await Ours(); }
+        }
+        Check($"every number does its own thing for {me.Name}, with {many} on the bar", true);
+    }
 
     private void Check(string what, bool held, string detail = "")
     {
@@ -239,6 +422,38 @@ public sealed partial class HandTest : Node
         if (!held) _failed++;
         // Kept to the end: printing one line costs a tenth of a second, which a measurement would take for the game's.
         _said.Add($"hand: {(held ? "ok    " : "FAILED")} {what} {(held ? "" : detail)}");
+    }
+
+    /// <summary>For the scenario "round": a grenade past a corner, at somebody he can only reach leaning out.</summary>
+    private async Task RoundTheCorner()
+    {
+        if (_referee.View.Active is not { Grenades: > 0 } thrower || Scenarios.Round(_referee.Battle) is not { } hidden) return;
+        var feet = _cast.Of(thrower.Id)!.Feet;
+        var body = _cast.Of(thrower.Id)!.Figure;
+        var there = _referee.View.Field.Stand(hidden.Place).ToVector();
+        if (!OS.GetCmdlineUserArgs().Contains("--focus")) _camera.Set(new Vector2(Mathf.Lerp(feet.X, there.X, 0.4f), Mathf.Lerp(feet.Z, there.Z, 0.4f)), Bearings.From(feet, there) + 70f, 42f, 8f + feet.DistanceTo(there) * 0.8f);
+        await Press(Key.G);
+        await Frames(90);
+        var at = OnScreen(hidden.Place);
+        await Move(at);
+        await Frames(120);
+        var order = _intent.Cursor is { } c ? _intent.ThrowAt(c) : null;
+        var arc = order is null ? null : _referee.View.Plan(order).Throw;
+        Check("he leans out while the grenade is in his hand, and it is said", arc is { Leans: true } && body.LeanedOut && _hud.State.Blast is { Leaning: true, Refusal: null }, $"{hidden.Place} {order} {arc} {body.LeanedOut} {at}");
+        GD.Print($"hand: {_stage.NameOf(thrower.Id)} at {feet} throws from {arc?.From}, {arc?.Peak} m high, at {there}");
+        await Picture();
+        await Click(at);
+        for (var i = 1; i <= 12; i++)
+        {
+            await Frames(4);
+            _pictures.Save(this, Path.Combine(_folder, $"round-{i:00}.png"), "");
+        }
+        await Frames(20);
+        await Ours();
+        Check("it left his hand where that was shown", arc is not null && _referee.Battle.Log.OfType<GrenadeThrown>().LastOrDefault(g => g.Soldier == thrower.Id) is { } g && (g.From, g.Peak, g.Leaning) == (arc.From, arc.Peak, true));
+        await Frames(100);
+        Check("and he is back in after it", !body.LeanedOut && body.Node.GlobalPosition.DistanceTo(_cast.Of(thrower.Id)!.Feet) < 0.4f);
+        await Picture();
     }
 
     private async Task Picture()
@@ -275,7 +490,12 @@ public sealed partial class HandTest : Node
         await Frames(3);
     }
 
+    /// <summary>Not where one of ours or his tag is in the way.</summary>
+    private bool Clear(Hex hex) => new Rect2(Vector2.Zero, _hud.Screen).HasPoint(OnScreen(hex)) && !_hud.Covers(OnScreen(hex)) && _stage.Own.All(o => _camera.Lens.UnprojectPosition(_cast.Of(o.Id)!.Feet) is var at && Math.Abs(at.X - OnScreen(hex).X) > 70f | OnScreen(hex).Y > at.Y + 25f | OnScreen(hex).Y < at.Y - 130f);
+
     private Vector2 OnScreen(Hex hex) => _camera.Lens.UnprojectPosition(_referee.View.Field.Stand(hex).ToVector());
+
+    private void Button(Key key, bool down) => GetViewport().PushInput(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down });
 
     private async Task Press(Key key)
     {

@@ -343,7 +343,7 @@ public sealed partial class HostileMind
         // By what he has been through himself: that they are thought to be somewhere else every other minute is no reason to begin again.
         var idle = view.Round - head.Busy;
         var away = _lay.Metres(me.Hex, trouble);
-        var sees = _lay.Exposure(me.Hex, Stance.Standing, trouble, Stance.Standing) > 0.25;
+        var sees = _lay.Peek(me.Hex, trouble) > 0.25;
         if (head.Busy == view.Round || head.Moves > 0 || me.Ap <= 30 || (head.Line is null && idle <= (sees || cuts ? 2 : 1))) return null;
         if (head.Line is not { } line || _lay.Metres(line.Trouble, trouble) > 8 || _lay.Metres(line.Spot, me.Hex) < 1.5)
         {
@@ -364,7 +364,7 @@ public sealed partial class HostileMind
         var mates = Mates(view, me).Select(m => m.Hex).ToList();
         var spot = Lay.Around(trouble, 26).Where(h => _lay.Metres(h, trouble) <= within && walk[h] / 5 < 45 && _lay.Metres(h, trouble) > 7 && _lay.Metres(h, me.Hex) > 1.5 && _lay.HasCover(h) && _lay.Field.CanStand(h)
                                                       && mates.All(m => _lay.Metres(m, h) > 2))
-            .OrderBy(h => walk[h]).Take(90).Where(h => _lay.Exposure(h, Stance.Standing, trouble, Stance.Standing) > 0.3).Cast<Hex?>().FirstOrDefault();
+            .OrderBy(h => walk[h]).Take(90).Where(h => _lay.Peek(h, trouble) > 0.3).Cast<Hex?>().FirstOrDefault();
         if (spot is not null || _net.Trap(trouble, view.Round) || view.Field.BuildingAt(trouble) is not { } house) return spot;
         return view.Field.Site.Doors.Where(d => d.Building == house.Id).Select(d => _lay.Near(new Point((d.A.X + d.B.X) / 2, (d.A.Z + d.B.Z) / 2), 2))
             .Where(h => h is not null && walk.Reaches(h.Value) && _lay.Metres(h.Value, me.Hex) > 1.5).OrderBy(h => walk[h!.Value] + _lay.Flood(trouble)[h.Value]).FirstOrDefault();

@@ -45,11 +45,8 @@ public abstract partial class HudScreen : HudPart
         Home = new Rect2(Vector2.Zero, screen);
         Origin = new Vector2(Mathf.Round((screen.X - Wide) / 2f), Mathf.Round((screen.Y - 900f) / 2f));
         Glass.Place(new Rect2(Vector2.Zero, screen));
-        Glass.Cut = Vector4.Zero;
         Glass.Edge = new Color(0, 0, 0, 0);
-        Glass.Blur = 4.6f;
-        Glass.Sheen = 0;
-        Glass.Tint = new Color(0.022f, 0.05f, 0.066f, 0.8f);
+        Glass.Tint = new Color(0.045f, 0.049f, 0.05f, 0.93f);
     }
 
     /// <summary>A key while this page is up; true if it was used.</summary>
@@ -76,18 +73,18 @@ public abstract partial class HudScreen : HudPart
     protected void Button(Rect2 at, string id, string words, string? key, bool main, Action click)
     {
         var lit = Lit(id);
-        var shape = Cut(at, 10, 0, 10, 0);
-        this.Fill(shape, main ? Cyan.Fade(lit ? 0.38f : 0.2f) : new Color(1, 1, 1, lit ? 0.1f : 0.04f));
-        this.Outline(shape, main ? Cyan.Fade(lit ? 1 : 0.7f) : lit ? Cyan.Fade(0.9f) : Hair);
-        this.Words(at.Position + new Vector2(20, at.Size.Y / 2f - 9), words, Title, 18, lit || main ? Ink : Soft);
-        if (key is not null) this.Key(new Vector2(at.End.X - 16 - KeyWidth(key, 20), at.Position.Y + at.Size.Y / 2f - 10), key, main ? Cyan : Faint, 20);
+        var shape = at;
+        this.Fill(shape, new Color(1, 1, 1, main ? lit ? 0.2f : 0.12f : lit ? 0.1f : 0.03f));
+        this.Outline(shape, lit ? Ink : main ? Soft : Hair);
+        this.Words(at.Position + new Vector2(16, at.Size.Y / 2f - 9), words, Strong, 18, lit || main ? Ink : Soft);
+        if (key is not null) this.WordsRight(new Vector2(at.End.X - 16, at.Position.Y + at.Size.Y / 2f - 7), key, Body, 14, main ? Soft : Faint);
         Zone(at, id, click);
         if (!Stops.Contains(id)) Stops.Add(id);
     }
 
     protected float Heading(Vector2 at, string words, float width)
     {
-        this.Label(at, words, Cyan, 13);
+        this.Words(at, words, Body, 15, Soft);
         DrawRect(new Rect2(at.X, at.Y + 20, width, 1), Hair);
         return 32;
     }
@@ -106,6 +103,8 @@ public partial class BriefingScreen : HudScreen
     private float _clock;
 
     public BriefingView? View => _view;
+
+    public float? Asked(string id) => _choices.FirstOrDefault(c => c.Id == id)?.Value;
 
     /// <summary>The way in that is chosen, by id.</summary>
     public string? Way { get; private set; }
@@ -170,23 +169,23 @@ public partial class BriefingScreen : HudScreen
         var id = "c:" + c.Id;
         var names = c.Kind == OptionKind.Toggle ? new[] { "Off", "On" } : c.Choices ?? Array.Empty<string>();
         var now = Mathf.RoundToInt(c.Value);
-        this.Label(at.Position + new Vector2(1, 0), c.Name, Lit(id) ? Ink : Cyan, 12);
+        this.Words(at.Position + new Vector2(0, -2), c.Name, Body, 15, Lit(id) ? Ink : Soft);
         Stops.Add(id);
         var x = at.Position.X;
-        var y = at.Position.Y + 17;
+        var y = at.Position.Y + 18;
         for (var i = 0; i < names.Count; i++)
         {
-            var wide = Mathf.Max(HudStyle.Width(names[i], Strong, 17) + 26, 68);
+            var wide = Mathf.Max(HudStyle.Width(names[i], Strong, 16) + 22, 60);
             var cell = new Rect2(x, y, wide, 27);
             var spot = id + i;
             var lit = Hot == spot;
-            var shape = Cut(cell, i == 0 ? 7 : 0, 0, i == names.Count - 1 ? 7 : 0, 0);
-            this.Fill(shape, i == now ? Cyan.Fade(0.26f) : new Color(1, 1, 1, lit ? 0.1f : 0.04f));
-            this.Outline(shape, i == now ? Cyan.Fade(0.9f) : lit ? Cyan.Fade(0.6f) : Hair);
-            this.WordsMid(new Vector2(cell.GetCenter().X, y + 5), names[i], Strong, 17, i == now ? Ink : Soft);
+            var shape = cell;
+            this.Fill(shape, new Color(1, 1, 1, i == now ? 0.16f : lit ? 0.08f : 0.02f));
+            this.Outline(shape, i == now ? Soft : Hair);
+            this.WordsMid(new Vector2(cell.GetCenter().X, y + 5), names[i], Strong, 16, i == now ? Ink : Soft);
             var step = i - now;
             Zone(cell, spot, () => Turn(which, step));
-            x += wide + 4;
+            x += wide - 1;
         }
         if (c.Said is { } said) this.Paragraph(new Vector2(at.Position.X + 1, y + 33), said, Body, 15, at.Size.X, Soft, 1.2f);
     }
@@ -214,20 +213,17 @@ public partial class BriefingScreen : HudScreen
         var o = Origin;
         const float leftW = 480f;
 
-        this.Label(o + new Vector2(1, 52), v.Kind == "" ? "Mission" : v.Kind, Amber, 15);
-        this.Words(o + new Vector2(-2, 70), v.Title, Heavy, 58, Ink);
-        this.Words(o + new Vector2(0, 134), v.Place, Body, 19, Soft);
+        this.Words(o + new Vector2(0, 52), $"{(v.Kind == "" ? "Mission" : v.Kind)} {v.Title}", Strong, 34, Ink);
+        this.Paragraph(o + new Vector2(0, 94), v.Place, Body, 17, leftW, Soft);
 
-        var y = 182f;
-        y += this.Paragraph(o + new Vector2(0, y), v.Situation, Body, 19, leftW, Ink, 1.36f) + 26;
+        var y = 134f;
+        y += this.Paragraph(o + new Vector2(0, y), v.Situation, Body, 18, leftW, Ink, 1.34f) + 26;
 
         y += Heading(o + new Vector2(0, y), "To do", leftW);
         for (var i = 0; i < v.Objectives.Count; i++)
         {
-            this.Fill(Hexagon(o + new Vector2(9, y + 9), 9), Cyan.Fade(0.2f));
-            this.Outline(Hexagon(o + new Vector2(9, y + 9), 9), Cyan.Fade(0.7f));
-            this.WordsMid(o + new Vector2(9, y + 2), $"{i + 1}", Strong, 14, Ink);
-            y += this.Paragraph(o + new Vector2(30, y), v.Objectives[i], Strong, 18, leftW - 30, Ink) + 7;
+            this.Words(o + new Vector2(0, y), $"{i + 1}", Body, 17, Soft);
+            y += this.Paragraph(o + new Vector2(20, y), v.Objectives[i], Body, 17, leftW - 20, Ink) + 7;
         }
         y += 20;
         var choosing = v.WaysIn.Any(w => w.Id is not null);
@@ -241,15 +237,15 @@ public partial class BriefingScreen : HudScreen
             if (way.Id is { } chosen)
             {
                 var row = new Rect2(o + new Vector2(-10, y - 5), new Vector2(leftW + 10, tall + 7));
-                var shape = Cut(row, 0, 8, 0, 8);
-                if (on || lit) this.Fill(shape, on ? Cyan.Fade(0.17f) : new Color(1, 1, 1, 0.055f));
-                if (on || lit) this.Outline(shape, on ? Cyan.Fade(0.85f) : Cyan.Fade(0.4f));
+                var shape = row;
+                if (on || lit) this.Fill(shape, new Color(1, 1, 1, on ? 0.1f : 0.045f));
+                if (on || lit) this.Outline(shape, on ? Soft : Hair);
                 Zone(row, id, () => Choose(chosen));
             }
             Mark(o + new Vector2(10, y + 10), way.Mark, on, lit, !choosing);
-            this.Words(o + new Vector2(32, y), way.Name, Strong, 18, on || lit || !choosing ? Ink : new Color(0.8f, 0.9f, 0.93f));
+            this.Words(o + new Vector2(32, y), way.Name, Strong, 17, on || lit || !choosing ? Ink : Soft.Lerp(Ink, 0.4f));
             if (way.Grade is { } grade) PaintGrade(new Vector2(o.X + leftW - 14, o.Y + y + 3), grade, way.GradeWord, on || lit);
-            this.Paragraph(o + new Vector2(32, y + 21), way.Note, Body, 16, leftW - 40, on ? new Color(0.8f, 0.92f, 0.95f) : Soft, 1.22f);
+            this.Paragraph(o + new Vector2(32, y + 21), way.Note, Body, 16, leftW - 40, on ? Soft.Lerp(Ink, 0.5f) : Soft, 1.22f);
             y += tall + 10;
         }
         if (v.Opposition.Count > 0)
@@ -258,15 +254,14 @@ public partial class BriefingScreen : HudScreen
             y += Heading(o + new Vector2(0, y), "Who is there, as far as we know", leftW);
             foreach (var line in v.Opposition)
             {
-                this.Icon("hostile", o + new Vector2(9, y + 9), 11, Red);
-                this.Words(o + new Vector2(30, y), line, Body, 17, Soft);
-                y += 23;
+                this.Words(o + new Vector2(0, y), line, Body, 17, Soft);
+                y += 22;
             }
         }
 
         const float mapX = 540f, mapY = 56f, mapW = 900f, mapH = 610f;
         var frame = new Rect2(o + new Vector2(mapX, mapY), new Vector2(mapW, mapH));
-        this.Fill(Cut(frame, 0, 20, 0, 20), new Color(0.03f, 0.085f, 0.105f, 0.6f));
+        this.Fill(frame, new Color(0.02f, 0.022f, 0.023f, 0.6f));
         var going = v.WaysIn.FirstOrDefault(w => w.Id is not null && w.Id == Way);
         var foot = going is { Bargain: not "" } ? 44f : 0;
         if (v.Plan is { } plan) PaintPlan(plan, frame.Grow(-14).GrowIndividual(0, 0, 0, -foot), v.WaysIn, going);
@@ -274,51 +269,73 @@ public partial class BriefingScreen : HudScreen
         {
             // What the chosen way gives and costs, along the bottom of the map it is drawn on.
             var strip = new Rect2(frame.Position.X, frame.End.Y - foot, frame.Size.X, foot);
-            this.Fill(Cut(strip, 0, 0, 0, 20), Cyan.Fade(0.1f));
-            DrawRect(new Rect2(strip.Position, strip.Size.X, 1), Cyan.Fade(0.35f));
+            DrawRect(new Rect2(strip.Position, strip.Size.X, 1), Hair);
             Mark(strip.Position + new Vector2(36, foot / 2), going!.Mark, true, false, false);
             var x = strip.Position.X + 58;
-            x += this.Words(new Vector2(x, strip.Position.Y + 12), going.Name, Strong, 18, Ink) + 14;
+            x += this.Words(new Vector2(x, strip.Position.Y + 12), going.Name, Strong, 17, Ink) + 14;
             var far = "";
             if (going.Route is { Count: > 1 } route)
             {
                 var metres = 0f;
                 for (var i = 1; i < route.Count; i++) metres += route[i].DistanceTo(route[i - 1]);
                 far = $"{Mathf.RoundToInt(metres / 5) * 5} m on foot";
-                this.WordsRight(new Vector2(strip.End.X - 18, strip.Position.Y + 13), far, Strong, 16, Cyan);
+                this.WordsRight(new Vector2(strip.End.X - 18, strip.Position.Y + 13), far, Body, 16, Soft);
             }
-            this.Words(new Vector2(x, strip.Position.Y + 13), Fit(going.Bargain, Body, 17, strip.End.X - 36 - HudStyle.Width(far, Strong, 16) - x), Body, 17, new Color(0.8f, 0.92f, 0.95f));
+            this.Words(new Vector2(x, strip.Position.Y + 13), Fit(going.Bargain, Body, 16, strip.End.X - 36 - HudStyle.Width(far, Body, 16) - x), Body, 16, Soft.Lerp(Ink, 0.5f));
         }
-        this.Outline(Cut(frame, 0, 20, 0, 20), Cyan.Fade(0.35f));
+        this.Outline(frame, Hair);
 
-        // The squad under the plan, and the way on under them.
-        var count = Mathf.Max(v.Squad.Count, 1);
-        var each = (mapW - (count - 1) * 12) / count;
-        for (var i = 0; i < v.Squad.Count; i++)
-        {
-            var s = v.Squad[i];
-            var at = o + new Vector2(mapX + i * (each + 12), mapY + mapH + 16);
-            this.Fill(Cut(new Rect2(at, each, 84), 0, 10, 0, 10), new Color(1, 1, 1, 0.045f));
-            Portrait(new Rect2(at + new Vector2(8, 8), new Vector2(60, 68)), s.Portrait, s.Role, false, false, Cyan.Fade(0.4f), 8);
-            this.Words(at + new Vector2(80, 10), Fit(s.Name, Strong, 20, each - 88), Strong, 20, Ink);
-            this.Label(at + new Vector2(80, 33), s.Role, Cyan, 12);
-            this.Words(at + new Vector2(80, 52), Fit(s.Weapon, Body, 15, each - 88), Body, 15, Soft);
-        }
+        PaintSquad(v.Squad, new Rect2(o + new Vector2(mapX, mapY + mapH + 14), new Vector2(mapW, 84)));
 
         for (var i = 0; i < _choices.Count; i++)
         {
-            var share = (mapW - 280 - 212 - 24) / _choices.Count;
-            PaintChoice(i, new Rect2(o + new Vector2(mapX + i * share, 784), new Vector2(share - 12, 80)));
+            var share = (mapW - 210 - 142 - 16) / _choices.Count;
+            PaintChoice(i, new Rect2(o + new Vector2(mapX + i * share, 782), new Vector2(share - 20, 80)));
         }
-        Button(new Rect2(o + new Vector2(mapX + mapW - 280, 790), new Vector2(280, 54)), "go", "BEGIN", "SPACE", true, () => Hud.RaiseBriefingAccepted());
-        Button(new Rect2(o + new Vector2(mapX + mapW - 280 - 212, 790), new Vector2(200, 54)), "menu", "OPTIONS", "O", false, () => Hud.OpenPause());
+        Button(new Rect2(o + new Vector2(mapX + mapW - 210, 796), new Vector2(210, 48)), "go", "Begin", "Space", true, () => Hud.RaiseBriefingAccepted());
+        Button(new Rect2(o + new Vector2(mapX + mapW - 210 - 142, 796), new Vector2(132, 48)), "menu", "Options", "O", false, () => Hud.OpenPause());
     }
+
+    /// <summary>
+    /// Who goes, under the plan. What is the same for all of them is said once for all and not on every card: cards that all read alike look as if
+    /// there were something to find on them.
+    /// </summary>
+    private void PaintSquad(IReadOnlyList<SquadMember> squad, Rect2 at)
+    {
+        if (squad.Count == 0) return;
+        var role = squad.All(s => s.Role == squad[0].Role);
+        var weapon = squad.All(s => s.Weapon == squad[0].Weapon);
+        var kit = squad.All(s => s.Kit == squad[0].Kit) ? squad[0].Kit : "";
+        var each = (at.Size.X - (squad.Count - 1) * 12) / squad.Count;
+        var tall = at.Size.Y;
+        if (role || weapon)
+        {
+            var all = string.Join(", ", new[] { role ? $"{Number(squad.Count)} {squad[0].Role.ToLowerInvariant()}s" : "", weapon ? $"all with the {squad[0].Weapon.ToLowerInvariant()}" : "", kit }.Where(w => w != ""));
+            this.Words(at.Position, char.ToUpperInvariant(all[0]) + all[1..], Body, 16, Soft);
+            at.Position += new Vector2(0, 24);
+            tall -= 24;
+        }
+        for (var i = 0; i < squad.Count; i++)
+        {
+            var s = squad[i];
+            var spot = at.Position + new Vector2(i * (each + 12), 0);
+            Portrait(new Rect2(spot, new Vector2(tall * 0.86f, tall)), s.Portrait, s.Role);
+            var x = spot.X + tall * 0.86f + 12;
+            var room = each - tall * 0.86f - 12;
+            var lines = new[] { role ? s.Note : s.Role, weapon ? "" : s.Weapon }.Where(w => w != "").ToList();
+            var y = spot.Y + (tall - 20 - lines.Count * 19) / 2f;
+            this.Words(new Vector2(x, y), Fit(s.Name, Strong, 18, room), Strong, 18, Ink);
+            for (var k = 0; k < lines.Count; k++) this.Words(new Vector2(x, y + 22 + k * 19), Fit(lines[k], Body, 15, room), Body, 15, Soft);
+        }
+    }
+
+    private static string Number(int n) => n switch { 2 => "two", 3 => "three", 4 => "four", 5 => "five", 6 => "six", _ => $"{n}" };
 
     /// <summary>How hard a way is, set from its right end: three bars, as many of them full, and the word before them.</summary>
     private void PaintGrade(Vector2 end, int grade, string? word, bool bright)
     {
         var colour = grade switch { <= 1 => Good, 2 => Amber, _ => Orange };
-        const float wide = 6f, step = 9f, tall = 13f, lean = 3f;
+        const float wide = 6f, step = 8f, tall = 10f, lean = 0f;
         for (var i = 0; i < 3; i++)
         {
             var x = end.X - (3 - i) * step;
@@ -328,13 +345,13 @@ public partial class BriefingScreen : HudScreen
         if (word is not null) this.WordsRight(new Vector2(end.X - 3 * step - 8, end.Y - 2), word, Body, 15, bright ? Ink : Soft);
     }
 
-    /// <summary>The lettered hexagon of a way in: full when it is the chosen one, on the list and on the map alike.</summary>
-    private void Mark(Vector2 at, string letter, bool on, bool lit, bool plain, float size = 12f)
+    /// <summary>The letter of a way in, in a box: full when it is the chosen one, on the list and on the map alike.</summary>
+    private void Mark(Vector2 at, string letter, bool on, bool lit, bool plain, float size = 9f)
     {
-        this.Fill(Hexagon(at, size), new Color(Dark, 0.95f));
-        this.Fill(Hexagon(at, size), Cyan.Fade(on ? 1f : lit ? 0.5f : plain ? 0.28f : 0.14f));
-        this.Outline(Hexagon(at, size), Cyan.Fade(on || lit || plain ? 1f : 0.65f), 1.5f);
-        this.WordsMid(at - new Vector2(0, 8), letter, Heavy, 16, on ? Dark : Ink);
+        var box = new Rect2(at - new Vector2(size, size), new Vector2(2 * size, 2 * size));
+        this.Fill(box, on ? Ink : new Color(0.03f, 0.034f, 0.036f, 0.95f));
+        this.Outline(box, on || lit || plain ? Ink : Soft.Fade(0.8f));
+        this.WordsMid(at - new Vector2(0, 7.5f), letter, Strong, 15, on ? Dark : Ink);
     }
 
     /// <summary>Dashes along the whole of a line that turns, so that they do not start afresh at each corner.</summary>
@@ -364,9 +381,9 @@ public partial class BriefingScreen : HudScreen
 
         // A ten metre grid, so distances can be judged.
         for (var x = Mathf.Ceil(plan.Bounds.Position.X / 10) * 10; x <= plan.Bounds.End.X; x += 10)
-            DrawRect(new Rect2(On(new Vector2(x, 0)).X, room.Position.Y, 1, room.Size.Y), Cyan.Fade(0.055f));
+            DrawRect(new Rect2(On(new Vector2(x, 0)).X, room.Position.Y, 1, room.Size.Y), new Color(1, 1, 1, 0.03f));
         for (var z = Mathf.Ceil(plan.Bounds.Position.Y / 10) * 10; z <= plan.Bounds.End.Y; z += 10)
-            DrawRect(new Rect2(room.Position.X, On(new Vector2(0, z)).Y, room.Size.X, 1), Cyan.Fade(0.055f));
+            DrawRect(new Rect2(room.Position.X, On(new Vector2(0, z)).Y, room.Size.X, 1), new Color(1, 1, 1, 0.03f));
 
         foreach (var shape in plan.Shapes)
         {
@@ -374,14 +391,14 @@ public partial class BriefingScreen : HudScreen
             if (points.Length < 2) continue;
             var (fill, line, width) = shape.Kind switch
             {
-                PlanKind.Building => (new Color(0.45f, 0.72f, 0.8f, 0.24f), new Color(0.75f, 0.93f, 0.98f, 0.9f), 1.8f),
-                PlanKind.Room => (new Color(0, 0, 0, 0), new Color(0.75f, 0.93f, 0.98f, 0.35f), 1f),
-                PlanKind.Wall => (new Color(0.6f, 0.8f, 0.86f, 0.5f), new Color(0.75f, 0.93f, 0.98f, 0.75f), 2.2f),
-                PlanKind.Fence => (new Color(0, 0, 0, 0), new Color(0.6f, 0.82f, 0.88f, 0.6f), 1.2f),
+                PlanKind.Building => (new Color(0.65f, 0.65f, 0.64f, 0.24f), new Color(0.89f, 0.88f, 0.87f, 0.9f), 1.8f),
+                PlanKind.Room => (new Color(0, 0, 0, 0), new Color(0.89f, 0.88f, 0.87f, 0.35f), 1f),
+                PlanKind.Wall => (new Color(0.75f, 0.75f, 0.74f, 0.5f), new Color(0.89f, 0.88f, 0.87f, 0.75f), 2.2f),
+                PlanKind.Fence => (new Color(0, 0, 0, 0), new Color(0.76f, 0.76f, 0.75f, 0.6f), 1.2f),
                 PlanKind.Road => (new Color(1, 1, 1, 0.045f), new Color(1, 1, 1, 0.07f), 1f),
-                PlanKind.Pad => (new Color(1, 1, 1, 0.04f), new Color(0.6f, 0.82f, 0.88f, 0.5f), 1.2f),
-                PlanKind.Water => (new Color(0.1f, 0.3f, 0.4f, 0.4f), new Color(0.3f, 0.6f, 0.7f, 0.3f), 1f),
-                PlanKind.Prop => (new Color(0.6f, 0.8f, 0.86f, 0.16f), new Color(0.6f, 0.82f, 0.88f, 0.35f), 1f),
+                PlanKind.Pad => (new Color(1, 1, 1, 0.04f), new Color(0.76f, 0.76f, 0.75f, 0.5f), 1.2f),
+                PlanKind.Water => (new Color(0.26f, 0.25f, 0.24f, 0.4f), new Color(0.52f, 0.52f, 0.51f, 0.3f), 1f),
+                PlanKind.Prop => (new Color(0.75f, 0.75f, 0.74f, 0.16f), new Color(0.76f, 0.76f, 0.75f, 0.35f), 1f),
                 _ => (new Color(1, 1, 1, 0.02f), new Color(1, 1, 1, 0.06f), 1f),
             };
             if (shape.Closed && points.Length >= 3) { this.Fill(points, fill); this.Outline(points, line, width); }
@@ -411,13 +428,13 @@ public partial class BriefingScreen : HudScreen
             if (goal is not null && On(goal.At).DistanceTo(line[^1]) > 4) line.Add(On(goal.At));
             if (on)
             {
-                Trail(line, 20, new Color(Dark, 0.75f), 5.5f, _clock * 14f);
+                Trail(line, 20, new Color(Dark, 0.75f), 4.5f, _clock * 14f);
                 start = line[0];
                 for (var i = 1; i < line.Count; i++)
                     for (var d = 0f; d < line[i].DistanceTo(line[i - 1]); d += 10) taken.Add(new Rect2(line[i - 1].MoveToward(line[i], d) - new Vector2(5, 5), new Vector2(10, 10)));
             }
-            Trail(line, 20, Cyan.Fade(on ? 1f : 0.4f), on ? 2.6f : 1.6f, on ? _clock * 14f : 0);
-            if (!on) this.Fill(Hexagon(line[0], 5), Cyan.Fade(0.5f));
+            Trail(line, 20, Ink.Fade(on ? 1f : 0.4f), on ? 1.8f : 1.2f, on ? _clock * 14f : 0);
+            if (!on) DrawCircle(line[0], 3, Ink.Fade(0.5f));
         }
 
         // Names after everything else, each at the first side of its thing where it lies on nothing.
@@ -451,7 +468,7 @@ public partial class BriefingScreen : HudScreen
 
         foreach (var shape in plan.Shapes)
             if (shape.Label is { } label && shape.Points.Count > 1)
-                Name(Around(shape.Points.Select(On)), label.ToUpperInvariant(), Caps, 12, Soft, false);
+                Name(Around(shape.Points.Select(On)), label, Body, 14, Soft, false);
 
         foreach (var mark in plan.Marks)
         {
@@ -463,23 +480,22 @@ public partial class BriefingScreen : HudScreen
                     var way = ways.FirstOrDefault(w => w.Mark == mark.Label);
                     var id = "way:" + way?.Id;
                     var chosen = way is not null && way == going;
-                    if (chosen) this.Outline(Hexagon(at, 20), Cyan.Fade(0.5f), 1.4f);
-                    Mark(at, mark.Label, chosen, way?.Id is not null && Hot == id, going is null, chosen ? 14 : 12);
+                    Mark(at, mark.Label, chosen, way?.Id is not null && Hot == id, going is null, chosen ? 10 : 9);
                     if (way?.Id is { } pick) Zone(new Rect2(at - new Vector2(20, 20), new Vector2(40, 40)), id, () => Choose(pick));
                     break;
                 case PlanMarkKind.Start when start is not null: break;
                 case PlanMarkKind.Objective:
-                    this.Fill(Hexagon(at, 14), new Color(Dark, 0.9f));
-                    this.Outline(Hexagon(at, 14), Amber, 1.6f);
-                    this.Icon("core", at, 17, Amber);
-                    if (mark.Label != "") Name(new Rect2(at - new Vector2(14, 14), new Vector2(28, 28)), mark.Label, Strong, 17, Amber, true);
+                    this.Fill(new Rect2(at - new Vector2(8, 8), new Vector2(16, 16)), new Color(Dark, 0.9f));
+                    this.Outline(new Rect2(at - new Vector2(6.5f, 6.5f), new Vector2(13, 13)), Gold, 1.4f);
+                    this.Fill(new Rect2(at - new Vector2(2, 2), new Vector2(4, 4)), Gold);
+                    if (mark.Label != "") Name(new Rect2(at - new Vector2(14, 14), new Vector2(28, 28)), mark.Label, Strong, 16, Gold, true);
                     break;
                 case PlanMarkKind.Enemy:
-                    this.Icon("hostile", at, 13, Red);
-                    if (mark.Label != "") Name(new Rect2(at - new Vector2(6, 6), new Vector2(12, 12)), mark.Label, Body, 14, new Color(1f, 0.62f, 0.55f), true);
+                    this.Degree(at, 5, 0, Theirs);
+                    if (mark.Label != "") Name(new Rect2(at - new Vector2(6, 6), new Vector2(12, 12)), mark.Label, Body, 14, Theirs, true);
                     break;
                 default:
-                    this.Icon(mark.Kind == PlanMarkKind.Exit ? "exit" : "flag", at, 18, Ink);
+                    this.Outline(new Rect2(at - new Vector2(5, 5), new Vector2(10, 10)), Ink, 1.3f);
                     if (mark.Label != "") Name(new Rect2(at - new Vector2(9, 9), new Vector2(18, 18)), mark.Label, Strong, 15, Ink, true);
                     break;
             }
@@ -487,8 +503,8 @@ public partial class BriefingScreen : HudScreen
 
         if (start is { } flag)
         {
-            this.Fill(Hexagon(flag, 11), new Color(Dark, 0.9f));
-            this.Icon("flag", flag, 18, Ink);
+            DrawCircle(flag, 6, new Color(Dark, 0.9f));
+            DrawCircle(flag, 4, Ink, true, -1, true);
             Name(new Rect2(flag - new Vector2(11, 11), new Vector2(22, 22)), plan.Marks.FirstOrDefault(m => m.Kind == PlanMarkKind.Start)?.Label ?? "Start", Strong, 15, Ink, true);
         }
 
@@ -566,13 +582,12 @@ public partial class DebriefScreen : HudScreen
     private void PaintAccount()
     {
         var o = Origin + new Vector2(120, 0);
-        this.Label(o + new Vector2(1, 92), "The other side of it", Amber, 15);
-        this.Words(o + new Vector2(-2, 110), "What they knew", Heavy, 54, Ink);
+        this.Words(o + new Vector2(0, 116), "What they knew", Strong, 34, Ink);
         this.WordsRight(o + new Vector2(Wide - 240, 142), "round by round", Body, 18, Soft);
         Zone(_account.BarPlace, "bar", () => _account.Hold());
-        Button(new Rect2(o + new Vector2(0, 796), new Vector2(200, 50)), "back", "BACK", "ESC", true, () => Read(false));
+        Button(new Rect2(o + new Vector2(0, 796), new Vector2(200, 46)), "back", "Back", "Esc", true, () => Read(false));
         var x = o.X + 224;
-        foreach (var (key, does) in new[] { ("UP DOWN", "scroll"), ("PAGE UP DOWN", "a page") })
+        foreach (var (key, does) in new[] { ("Up, Down", "scroll"), ("PgUp, PgDn", "a page") })
         {
             x += this.Key(new Vector2(x, o.Y + 813), key, Faint, 18) + 7;
             x += this.Words(new Vector2(x, o.Y + 814), does, Body, 16, Soft) + 18;
@@ -596,14 +611,13 @@ public partial class DebriefScreen : HudScreen
         const float width = Wide - 240;
         var (colour, word) = v.Outcome switch
         {
-            Outcome.Won => (Cyan, "Mission done"),
+            Outcome.Won => (Ink, "Mission done"),
             Outcome.Lost => (Red, "Mission lost"),
             _ => (Amber, "Mission abandoned"),
         };
-        DrawRect(new Rect2(o + new Vector2(-24, 104), new Vector2(3, 118)), colour);
-        this.Label(o + new Vector2(1, 102), word, colour, 16);
-        this.Words(o + new Vector2(-3, 122), v.Verdict, Heavy, 70, Ink);
-        this.Paragraph(o + new Vector2(0, 200), v.Summary, Body, 20, 900, Soft);
+        this.Words(o + new Vector2(0, 112), word, Body, 17, colour);
+        this.Words(o + new Vector2(0, 134), v.Verdict, Strong, 38, Ink);
+        this.Paragraph(o + new Vector2(0, 186), v.Summary, Body, 18, 900, Soft);
 
         var y = 268f;
         var count = Mathf.Max(1, v.Statistics.Count);
@@ -612,52 +626,53 @@ public partial class DebriefScreen : HudScreen
         {
             var at = o + new Vector2(i * each, y);
             DrawRect(new Rect2(at, 1, 58), Hair);
-            this.Words(at + new Vector2(14, -2), v.Statistics[i].Value, Heavy, 38, Ink);
-            this.Label(at + new Vector2(15, 42), v.Statistics[i].Label, Soft, 13);
+            this.Words(at + new Vector2(14, 0), v.Statistics[i].Value, Strong, 28, Ink);
+            this.Words(at + new Vector2(14, 36), v.Statistics[i].Label, Body, 15, Soft);
         }
 
         y = 372;
-        this.Label(o + new Vector2(0, y), "The squad", Cyan, 13);
+        this.Words(o + new Vector2(0, y - 2), "The squad", Body, 15, Soft);
         string[] heads = { "Shots", "Hits", "Put down" };
-        for (var i = 0; i < 3; i++) this.WordsRight(o + new Vector2(width - 20 - (2 - i) * 120, y), heads[i].ToUpperInvariant(), Caps, 13, Faint);
+        for (var i = 0; i < 3; i++) this.WordsRight(o + new Vector2(width - 20 - (2 - i) * 120, y - 2), heads[i], Body, 15, Soft);
         y += 22;
+        // Four of the same kind are four names.
+        var alike = v.Squad.All(s => s.Role == v.Squad[0].Role);
         foreach (var s in v.Squad)
         {
             var at = o + new Vector2(0, y);
-            this.Fill(Cut(new Rect2(at, width, 78), 0, 10, 0, 10), new Color(1, 1, 1, 0.04f));
-            Portrait(new Rect2(at + new Vector2(8, 7), new Vector2(58, 64)), s.Portrait, s.Role, false, false, (s.Alive ? Cyan : Red).Fade(0.5f), 8, s.Alive ? 1 : 0.45f);
-            this.Words(at + new Vector2(84, 17), s.Name, Strong, 23, s.Alive ? Ink : Soft);
-            this.Label(at + new Vector2(85, 45), s.Role, Cyan.Fade(s.Alive ? 1 : 0.6f), 13);
+            DrawRect(new Rect2(at, width, 1), Hair);
+            Portrait(new Rect2(at + new Vector2(0, 7), new Vector2(56, 64)), s.Portrait, s.Role, s.Alive ? 1 : 0.45f);
+            this.Words(at + new Vector2(72, alike ? 28 : 18), s.Name, Strong, 20, s.Alive ? Ink : Soft);
+            if (!alike) this.Words(at + new Vector2(72, 42), s.Role, Body, 15, Soft);
             var share = s.HpMax > 0 ? (float)s.Hp / s.HpMax : 0;
             if (s.Alive)
             {
-                DrawRect(new Rect2(at + new Vector2(300, 40), new Vector2(240, 6)), new Color(1, 1, 1, 0.1f));
-                DrawRect(new Rect2(at + new Vector2(300, 40), new Vector2(240 * share, 6)), OfHealth(share));
+                DrawRect(new Rect2(at + new Vector2(300, 40), new Vector2(240, 3)), new Color(1, 1, 1, 0.1f));
+                DrawRect(new Rect2(at + new Vector2(300, 40), new Vector2(240 * share, 3)), OfHealth(share));
                 this.Words(at + new Vector2(300, 17), s.Hp == s.HpMax ? "Unhurt" : $"{s.Hp} of {s.HpMax} HP", Body, 17, OfHealth(share));
             }
             else
             {
-                this.Icon("down", at + new Vector2(310, 38), 22, Red);
-                this.Words(at + new Vector2(328, 28), "Lost", Strong, 20, Red);
+                this.Words(at + new Vector2(300, 28), "Lost", Strong, 18, Red);
             }
             int[] figures = { s.Shots, s.Hits, s.Downed };
-            for (var i = 0; i < 3; i++) this.WordsRight(at + new Vector2(width - 20 - (2 - i) * 120, 25), $"{figures[i]}", Strong, 26, figures[i] > 0 ? Ink : Faint);
+            for (var i = 0; i < 3; i++) this.WordsRight(at + new Vector2(width - 20 - (2 - i) * 120, 28), $"{figures[i]}", Strong, 20, figures[i] > 0 ? Ink : Faint);
             y += 86;
         }
 
         y += 14;
-        Button(new Rect2(o + new Vector2(0, y), new Vector2(280, 54)), "retry", "TRY AGAIN", "R", true, () => Hud.RaiseRetry());
-        var x = 294f;
+        Button(new Rect2(o + new Vector2(0, y), new Vector2(200, 46)), "retry", "Try again", "R", true, () => Hud.RaiseRetry());
+        var x = 212f;
         if (v.Account.Count > 0)
         {
-            Button(new Rect2(o + new Vector2(x, y), new Vector2(290, 54)), "account", "WHAT THEY KNEW", "K", false, () => Read(true));
-            x += 304;
+            Button(new Rect2(o + new Vector2(x, y), new Vector2(220, 46)), "account", "What they knew", "K", false, () => Read(true));
+            x += 232;
         }
-        Button(new Rect2(o + new Vector2(x, y), new Vector2(200, 54)), "quit", "QUIT", null, false, () => Hud.RaiseQuit());
+        Button(new Rect2(o + new Vector2(x, y), new Vector2(130, 46)), "quit", "Quit", null, false, () => Hud.RaiseQuit());
     }
 }
 
-/// <summary>Esc: go on, options, the keys, start again, leave.</summary>
+/// <summary>Esc: go on, options, the keys, start again, leave, and who made what we did not.</summary>
 public partial class PauseScreen : HudScreen
 {
     private string _page = "";
@@ -687,21 +702,63 @@ public partial class PauseScreen : HudScreen
     protected override void Page()
     {
         var o = Origin + new Vector2(120, 0);
-        this.Words(o + new Vector2(-2, 178), "Paused", Heavy, 54, Ink);
+        this.Words(o + new Vector2(0, 200), "Paused", Strong, 34, Ink);
         var y = 268f;
         void Item(string id, string words, string? key, Action click)
         {
-            Button(new Rect2(o + new Vector2(0, y), new Vector2(300, 50)), id, words, key, id == "resume" || _page == id || (id == "controls" && _page == ""), click);
-            y += 60;
+            Button(new Rect2(o + new Vector2(0, y), new Vector2(240, 44)), id, words, key, id == "resume" || _page == id || (id == "controls" && _page == ""), click);
+            y += 50;
         }
-        Item("resume", "RESUME", "ESC", () => Hud.ClosePause());
-        if (Hud.Options.Count > 0) Item("options", "OPTIONS", null, () => Goto(_page == "options" ? "" : "options"));
-        Item("controls", "CONTROLS", null, () => Goto(_page == "controls" ? "" : "controls"));
-        Item("restart", _sure ? "SURE? START OVER" : "RESTART", null, () => { if (_sure) Hud.RaiseRetry(); else { _sure = true; Dirty(); } });
-        Item("quit", "QUIT", null, () => Hud.RaiseQuit());
+        Item("resume", "Resume", "Esc", () => Hud.ClosePause());
+        if (Hud.Options.Count > 0) Item("options", "Options", null, () => Goto(_page == "options" ? "" : "options"));
+        Item("controls", "Controls", null, () => Goto(_page == "controls" ? "" : "controls"));
+        Item("restart", _sure ? "Sure? Start over" : "Restart", null, () => { if (_sure) Hud.RaiseRetry(); else { _sure = true; Dirty(); } });
+        Item("quit", "Quit", null, () => Hud.RaiseQuit());
+        Item("credits", "Credits", null, () => Goto(_page == "credits" ? "" : "credits"));
 
         if (_page == "options") PaintOptions(o + new Vector2(400, 196));
+        else if (_page == "credits") PaintCredits(o + new Vector2(400, 196));
         else PaintControls(o + new Vector2(400, 196));
+    }
+
+    /// <summary>What was made by others. The first three ask to be named; the rest is given freely and named all the same.</summary>
+    private static readonly (string What, string[] Lines)[] Credits =
+    {
+        ("Movement", new[]
+        {
+            "100STYLE. Ian Mason, Sebastian Starke, Taku Komura: Real-Time Style Modelling of Human Locomotion via",
+            "Feature-Wise Transformations and Local Motion Phases (2022). ianxmason.com/100style",
+            "Licence: CC BY 4.0, creativecommons.org/licenses/by/4.0. Changed: cut into single strides, starts and stops,",
+            "scaled to our skeleton, averages taken out.",
+            "",
+            "Carnegie Mellon University Motion Capture Database. The data used in this project was obtained from",
+            "mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. BVH files by Bruce Hahne.",
+        }),
+        ("Lettering", new[] { "Sofia Sans Condensed. © 2019 The Sofia Sans Project Authors. SIL Open Font License 1.1." }),
+        ("Engine", new[] { "Godot Engine. © 2014 to present Godot Engine contributors, © 2007 to 2014 Juan Linietsky, Ariel Manzur. MIT licence." }),
+        ("Pictures, models and sound", new[]
+        {
+            "Poly Haven, ambientCG, MakeHuman and its community, Nisu, and the recordists of opengameart.org and freesound.org.",
+            "All CC0, public domain.",
+        }),
+    };
+
+    private void PaintCredits(Vector2 at)
+    {
+        const float width = 800f;
+        Heading(at, "Credits", width);
+        var y = at.Y + 44;
+        foreach (var (what, lines) in Credits)
+        {
+            this.Words(new Vector2(at.X + 14, y), what, Strong, 17, Ink);
+            y += 26;
+            foreach (var line in lines)
+            {
+                if (line != "") this.Words(new Vector2(at.X + 14, y), line, Body, 16, Soft);
+                y += line == "" ? 10 : 22;
+            }
+            y += 16;
+        }
     }
 
     private void PaintOptions(Vector2 at)
@@ -713,8 +770,8 @@ public partial class PauseScreen : HudScreen
         {
             var id = "o:" + option.Id;
             var row = new Rect2(at.X, y, width, 48);
-            if (Lit(id)) this.Fill(Cut(row, 0, 8, 0, 8), new Color(1, 1, 1, 0.06f));
-            this.Words(new Vector2(at.X + 14, y + (option.Said is null ? 14 : 6)), option.Name, Strong, 19, Ink);
+            if (Lit(id)) this.Fill(row, new Color(1, 1, 1, 0.06f));
+            this.Words(new Vector2(at.X + 14, y + (option.Said is null ? 14 : 6)), option.Name, Strong, 17, Ink);
             if (option.Said is { } detail) this.Words(new Vector2(at.X + 14, y + 27), Fit(detail, Body, 14, 420), Body, 14, Faint);
             Zone(row, id, () => Nudge(option.Id, 1));
             if (!Stops.Contains(id)) Stops.Add(id);
@@ -725,16 +782,16 @@ public partial class PauseScreen : HudScreen
                 case OptionKind.Toggle:
                     var on = option.Value > 0.5f;
                     var box = new Rect2(right - 52, mid - 11, 52, 22);
-                    this.Fill(Cut(box, 6, 0, 6, 0), on ? Cyan.Fade(0.35f) : new Color(1, 1, 1, 0.07f));
-                    this.Outline(Cut(box, 6, 0, 6, 0), on ? Cyan : Faint);
-                    this.Fill(Cut(new Rect2(on ? box.End.X - 25 : box.Position.X + 3, mid - 8, 22, 16), 4, 0, 4, 0), on ? Ink : Faint);
+                    this.Fill(box, new Color(1, 1, 1, on ? 0.2f : 0.05f));
+                    this.Outline(box, on ? Soft : Faint);
+                    this.Fill(new Rect2(on ? box.End.X - 25 : box.Position.X + 3, mid - 8, 22, 16), on ? Ink : Faint);
                     this.WordsRight(new Vector2(right - 62, mid - 8), on ? "On" : "Off", Body, 17, on ? Ink : Faint);
                     break;
                 case OptionKind.Slider:
-                    var bar = new Rect2(right - 260, mid - 3, 200, 6);
+                    var bar = new Rect2(right - 260, mid - 1.5f, 200, 3);
                     DrawRect(bar, new Color(1, 1, 1, 0.12f));
-                    DrawRect(new Rect2(bar.Position, bar.Size.X * option.Value, 6), Cyan);
-                    this.Fill(Cut(new Rect2(bar.Position.X + bar.Size.X * option.Value - 5, mid - 10, 10, 20), 3, 0, 3, 0), Ink);
+                    DrawRect(new Rect2(bar.Position, bar.Size.X * option.Value, 3), Soft);
+                    this.Fill(new Rect2(bar.Position.X + bar.Size.X * option.Value - 3, mid - 8, 6, 16), Ink);
                     this.WordsRight(new Vector2(right, mid - 8), $"{Mathf.RoundToInt(option.Value * 100)}", Strong, 18, Ink);
                     var grab = new Rect2(bar.Position.X - 10, mid - 16, bar.Size.X + 20, 32);
                     Zone(grab, id, () => Set(option.Id, Mathf.Clamp((Hud.Cursor.X - bar.Position.X) / bar.Size.X, 0, 1)));
@@ -775,31 +832,40 @@ public partial class PauseScreen : HudScreen
         ("Orders", new[]
         {
             ("Click", "Go there, or take the shot"),
-            ("1 – 9", "Pick an action"),
-            ("SPACE", "Do it"),
-            ("ESC / Right-click", "Back out"),
-            ("TAB", "Next target"),
-            ("BKSP", "End turn"),
+            ("1  2  3", "The weapon’s ways to fire"),
+            ("4  5", "Overwatch, ambush"),
+            ("6  7", "Grenade, smoke"),
+            ("8", "Reload"),
+            ("9", "Stand or crouch"),
+            ("0", "Call it in"),
+            ("X", "Door, core, switch, way out"),
+            ("Space", "Do it"),
+            ("Esc / Right-click", "Back out"),
+            ("Tab", "Next target"),
+            ("Bksp", "End turn"),
         }),
         ("Reactions", new[]
         {
-            ("SPACE", "Take the suggested answer"),
+            ("Space", "Take the suggested answer"),
             ("1 – 9", "Take another"),
-            ("ESC", "Hold fire"),
+            ("Esc", "Hold fire"),
         }),
         ("Looking", new[]
         {
+            ("Space", "Hold to hurry what others do"),
             ("W A S D", "Move the view"),
             ("Q  E", "Turn it"),
             ("Wheel", "Nearer, further"),
             ("Right drag", "Swing round"),
             ("F", "Back to the soldier"),
-            ("CTRL", "Hold to show everything known"),
+            ("M", "From above or behind him: tap or hold"),
+            ("Ctrl", "Hold to show everything known"),
+            ("Z", "How far he can shoot and see: tap or hold"),
             ("L", "What happened"),
         }),
-        ("Straight to an action", new[]
+        ("The same by letter", new[]
         {
-            ("G", "Grenade"), ("T", "Smoke"), ("R", "Reload or cool"), ("C", "Crouch or stand"), ("V", "Overwatch"), ("B", "Ambush"), ("X", "Use, open, take"),
+            ("V", "Overwatch"), ("B", "Ambush"), ("G", "Grenade"), ("T", "Smoke"), ("R", "Reload"), ("C", "Stand or crouch"),
         }),
     };
 
@@ -815,8 +881,8 @@ public partial class PauseScreen : HudScreen
             y += 34;
             foreach (var (keys, does) in lines)
             {
-                this.Key(new Vector2(x, y), keys, Soft, 22);
-                var from = x + Mathf.Max(KeyWidth(keys, 22) + 12, 124);
+                this.Words(new Vector2(x, y + 3), keys, Strong, 17, Soft);
+                var from = x + 124;
                 this.Paragraph(new Vector2(from, y + 3), does, Body, 17, x + 380 - from, Ink, 1.2f);
                 y += Break(does, Body, 17, x + 380 - from).Count > 1 ? 50 : 32;
             }

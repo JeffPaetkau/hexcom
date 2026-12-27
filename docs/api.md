@@ -9,7 +9,8 @@ Everything is in `Hexcom.Rules.Battles` (the battle), `Hexcom.Rules.Grounds` (he
 |---|---|
 | `Battle(site, roster, seed)` | the referee. `Phase`, `Active`, `Window`, `Plan`, `Commit`, `Answer`, `Log`. Holds the truth |
 | `SideView` = `battle.View(side)` | **what a screen or a mind reads.** Own soldiers, contacts, strip, events, reach, hex reports, shots from elsewhere |
-| `RosterEntry`, `SoldierStats`, `Firearm`, `Armoury` | who is there and with what |
+| `RosterEntry`, `SoldierStats`, `Firearm`, `Armoury` | who is there and with what. `Title` is what to call somebody instead of the word for his `Role` |
+| `OutpostRoster.Build(…, model, force)`, `Force` | the roster of the raid: `Trainees` (the default) or `Specialists`. Give it the same `MindModel` as the mind |
 | `Soldier` | one of your own, read only: hex, facing (compass degrees, any angle), stance, HP, `Ap`, `Bank`, weapon, `Alertness`, `Activity`, `Record` |
 | `Contact`, `Rung`, `MindReading` | what is known of an opponent, and of his mind |
 | `Order` and its kinds | `MoveOrder TurnOrder StanceOrder FireOrder ReadyWeaponOrder OverwatchOrder ArmAmbushOrder SpringAmbushOrder ThrowOrder DoorOrder UseOrder CallOrder LeaveOrder DeclareOrder EndTurnOrder` |
@@ -107,12 +108,22 @@ glass from `view.Field` and the view's own events.
 Draw a figure when `Rung >= Alerted && InView` (solid if the active soldier's own contact is in view, else outline), a faded marker when not in
 view, and a "movement" or "sound" marker below that, `Blur` metres wide. `Contact.Mind` is null where he cannot be read.
 
+`AskRange(soldier, hex, stance)` and then `Ranges.Answer(question)`, on any thread, give the chance of a shot from there at a man standing in every hex of the site,
+and whether he would be seen: some 20 ms for all of it.
 `Report(hex, stance)` gives a line to every known opponent (for hover sight lines) and the danger of standing there.
 `Plan(...).Witnesses` says which known opponents would see or hear the order. `Plan(...).Threats`, on every order, says who already knows of him, as
 far as can be told, and could shoot him while he does it or where it leaves him, with about the chance of a standard shot. A door the order itself
 opens, or smoke it throws, is not reckoned with there.
+`CouldFire`, on a move, has those last known to be alert or fighting (after the siren, everybody) who would make him out on the way and then have a shot at
+him: `OnTheWay` is the best of it from that step on, and `IfLooking` says that it is so only if the man has turned since he was last seen. It never says
+that somebody is on overwatch, for the squad cannot know.
+`Door`, on an order that opens one and on a move through one (the first on the way), has in `Lines` the known opponents who get a line to him only through
+it, with their chance, and in `Unseen` whether it leads indoors where nobody of the squad has looked in this round (2 m behind the door, through a
+window or another door too). Neither says a word about anybody the squad does not know of.
 `Plan(a move).Move.Shots` has the best three shots he would have from its end, with the points left. `StoppedBy` on a shot, a threat and an exposure
-says why somebody can be seen and not hit: the energy fence stops everything, a pane only the first round. Shots and threats at somebody out of view
+says why somebody can be seen and not hit: the energy fence stops everything, a pane only the first round. A shot is promised only when `Refusal` is
+null and `Affordable` true: it counts what this soldier will have made out with his own eyes on arriving, by the sum the noticing uses, whoever else
+sees the man. If he will not have ("He will not have picked him out yet"), `FindCost` is what he would have to spend facing him first. Shots and threats at somebody out of view
 suppose him still where he was last known to be: show `RoundsOld`.
 A mind should decide from `ContactsOf(me)`, and declare what it is doing with `DeclareOrder` (free).
 
@@ -147,8 +158,21 @@ side by side.
   referee refuses what the caller cannot know: the core only if he has seen the stand empty or been told; a man down if he fell within 13 m or in his
   sight or was found; shooting if he heard some in the last two rounds; orders never. It makes no contact, but it wakes whom it reaches: alert, or wary for shooting.
 - The relief takes 5 rounds from the alarm.
+- **Trainees.** Both sides have `OutpostRoster.Trainee` and `Armoury.ServiceRifle`, at every level; `MindModel.Men` and `Kits` make a raid harder, and
+  `Marksmanship` is for specialists only. The rifle fires no bursts: a burst with nobody better at it than anybody else is only another number to compare.
+- `Role` says what somebody is there to do and is what the minds and the figures go by. It says nothing about his body or his weapon, so among trainees
+  our four keep theirs, but `Title` ("Trainee") is what a player should read.
+- An opponent whose weapon nobody has made out is taken to carry what most of his side carry: `SideView.UsualWeapon`.
 - Bursts climb: `ShotPlan.Rounds` has each round's chance, 12 points less than the one before. Every shot (one `FireOrder` or one shot from the bank)
   after a man's first in the same turn, whoever's turn it is, is 20 points worse, and a frag grenade counts as one. `ShotPlan.Chance` is the first round's.
+- What somebody leaves behind is not where he is. A blast, a pop of smoke, a door or a pane found otherwise, a body: none moves a contact that the side has
+  of him. Guards who had none at all grow suspicious of the place (35, `LearnedBy.Sign`); the squad gets no contact from any of them, only the event.
+  A shot, a step, a voice, a kicked door and the generator's switch do tell where the man is, for he is there.
+- Somebody hurt out of the other side's sight cries out: `NoiseHeard` with `NoiseKind.Cry`, 15 m, or 25 m if he goes down, by the usual rules of hearing.
+  One burst or salvo, one cry. It makes no contact, wakes nobody and says neither who nor how badly. A side that saw him hurt has `Hurt` instead.
+- `OrderPlan.Throw` says how a frag or smoke grenade goes: `From` (over his feet, or out where he leans), `Peak` (rise above the straight line, one of
+  `GrenadeRules.Peaks`) and `Leans`. `GrenadeThrown` has the same `From` and `Peak`, and `Leaning`. All of it comes from one function, `Battle.ThrowAt`,
+  asked over the ground as the thrower's side knows it. A refused throw says what the usual arc runs into.
 - A grenade does 22 at the centre. `BlastPlan.Landings` lists every hex it may burst in, falling short included, and each `BlastVictim` has the least
   and the most it may do him, the chance that it hurts him and the chance that it puts him down. The warning says if one of ours could be caught.
   An opponent out of view may have gone: `StillThere` (0.8 this round, 0.6 of that for each round since; 0.95 and 0.9 for a post not known to be
@@ -166,6 +190,26 @@ side by side.
   `Soldier.Watches` during his turn. Any other order ends it. The same goes for an ambush (`HeldArc.Ambush`), which
   also ends for everybody it was sprung for, whether or not he fired.
 - Somebody already in combat, surprised by a man within 4 m of him or about to be, has his whole bank and loses no beat.
+- **Picking out.** On his own turn, at its start and after each thing he does, a soldier makes out at once (75) whoever a mate has in view at that
+  moment, if he is alert or better, looks straight at the place (the 120 degrees in front), is within 40 m and sees at least 0.4 of the man, and not out
+  of a lit room. It is for both sides. A guard who has had no word is not awake enough, one who has had a call still has to go and look, and a sighting
+  nobody has any more, or a guess, is worth nothing. One of the squad who is keeping silent beside an unaware guard tells nobody. `NoticeRules.PointedOutMetres` 0 turns it off.
+- **Leaning.** `Field.LookAt` and `Field.Exposure` take `eyeLeans` and `bodyLeans`; without them the answer is plain geometry. Do not ask them for who
+  sees whom: that a man leans depends on how awake he is and where he faces, and `Battle.Leaning.cs` is the one place that says so. What is
+  told of it: `ShotPlan.LeansTo` (where his head would be) and `AtLeaning` (the target's head is all there is to hit), `ShotAfter.Leaning`,
+  `ShotFired.Leaning` (its `Muzzle` is out there), `RangeAnswer.Leaning` for each place, and on a line of a `Report` `Leaning` (he leans, `Eye` is his head),
+  `ShowsLeaning` (yours is what he would see, `Body` is that head) and `SeenLeaning` (you would lean to see him). `Report` takes it that you look at each
+  opponent in turn; pass `facing` to have it as it is with your front one way. `Field.LeansFrom(hex, stance)` gives the places a head can go.
+- A corner counts if it is within 0.95 m of where he stands, and his eye then goes 0.2 m past it. That is 0.75 m from its own place at the middle, more than
+  the half metre first thought of: with half a metre many corners would have had no hex to look round them from.
+- Whether an opponent leans is known as he was last seen, awake or not and facing where. Somebody only heard is taken to lean when he would shoot and not to when he
+  is the target.
+- `MovePlan.EndFacing` is which way he ends up facing, with the free turn in it as far as his side can tell. If somebody who may have gone could be the one
+  he turns to, a shot at anybody else is promised only if he has it either way.
+- **The free turn.** Whoever has one new opponent in sight at the end of a move ends it facing him: a `Turned` of 0 ticks after the last `Stepped`. "In sight"
+  counts everybody he has had in his own view since the move began and has a line to now, looking or not; with two of them he keeps his front. It comes
+  before the last look and is tried again after it, so that somebody first made out on the last step counts too. `ShotAfter.TurnCost` is 0 for a known
+  man he will turn to.
 - A move runs to its end whoever comes into view: the owner's ruling.
 - Smoke is `ThrowOrder(at, GrenadeKind.Smoke)`, from `RosterEntry.Smokes` and `Soldier.Smokes`, at the price and reach of the other kind. The cloud (3 m,
   2.6 m high) stands at once and takes half of what is seen for each metre of it on the line from eye to chest: two metres hide a man. That share comes off

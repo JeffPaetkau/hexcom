@@ -69,6 +69,9 @@ public sealed record Contact(
 
     /// <summary>When anything last confirmed it, by the battle's clock: of two soldiers' contacts, this tells whose place is the later.</summary>
     public int At { get; init; }
+
+    /// <summary>He looked awake when last seen, so he may put his head out past a corner he is right beside, the way he faces.</summary>
+    internal bool Leans { get; init; }
 }
 
 /// <summary>

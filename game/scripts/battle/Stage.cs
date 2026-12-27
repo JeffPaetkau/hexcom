@@ -98,12 +98,34 @@ public sealed class Stage
     {
         var all = held.ToList();
         var best = all.OrderByDescending(c => c.InView).ThenByDescending(c => c.Certainty).First();
-        if (best.InView || all.Where(c => c.Certainty >= 50).MaxBy(c => c.At) is not { } last) return best;
+        // Of the man who saw him and the one he told, the first has the plainer picture.
+        if (best.InView || all.Where(c => c.Certainty >= 50).MaxBy(c => (c.At, c.Certainty)) is not { } last) return best;
         return best with { Place = last.Place, Blur = last.Blur, Stance = last.Stance, Heading = last.Heading, How = last.How, RoundsOld = last.RoundsOld, At = last.At };
     }
 
     /// <summary>Men on fixed posts who have faded from every mind, where they last stood, until one of ours sees the place empty.</summary>
     public IReadOnlyList<Contact> Remembered { get; private set; } = Array.Empty<Contact>();
+
+    /// <summary>
+    /// Those the squad knows and nobody counts on any more, one each, where they were last known to be. Somebody who fades while events are
+    /// played stays until the next snapshot says whether he is remembered, or his sign would go and come back.
+    /// </summary>
+    public IEnumerable<Contact> Faded
+        => Remembered.Concat(_fading.Values.Where(f => Remembered.All(c => c.Subject != f.Subject)))
+            .Where(c => !_fallen.Contains(c.Subject) && Best(c.Subject) is null or { Rung: Rung.Unaware });
+
+    private readonly Dictionary<int, Contact> _fading = new();
+
+    /// <summary>One of ours as he is now. If he is out of it, whoever he alone knew of keeps his sign until the next snapshot says what the others know.</summary>
+    private void Without(int id, OwnState now)
+    {
+        var knew = now.InPlay ? new List<Contact>() : Contacts.Where(c => c.Rung != Rung.Unaware && RoleOf(c.Subject) is not null).ToList();
+        _own[id] = now;
+        foreach (var c in knew.Where(c => Best(c.Subject) is null or { Rung: Rung.Unaware })) _fading[c.Subject] = c with { InView = false };
+    }
+
+    /// <summary>Something on the picture changed that no event tells of: whoever writes beside it has to look again.</summary>
+    public void Touch() => Version++;
 
     // ---- names ----
 
@@ -126,13 +148,17 @@ public sealed class Stage
 
     private bool Numbered(int id, Role role) => _met.GetValueOrDefault(role) > 1 && _numbers.ContainsKey(id);
 
+    /// <summary>What each opponent was once recognised as. A man is not a stranger again because the one who knew him is down, or only heard him since.</summary>
+    private readonly Dictionary<int, Role> _known = new();
+
     private void Meet(Contact c)
     {
+        if (c.Mind.Role is { } known) _known[c.Subject] = known;
         if (c.Mind.Role is { } role && !_numbers.ContainsKey(c.Subject)) _numbers[c.Subject] = _met[role] = _met.GetValueOrDefault(role) + 1;
     }
 
     /// <summary>What he is, if he is known of, or once was.</summary>
-    public Role? RoleOf(int subject) => Best(subject)?.Mind.Role ?? Remembered.FirstOrDefault(c => c.Subject == subject)?.Mind.Role;
+    public Role? RoleOf(int subject) => _known.TryGetValue(subject, out var role) ? role : null;
 
     public Contact? Best(int subject)
         => _contacts.Values.Where(c => c.Subject == subject && Counts(c)).ToList() is { Count: > 0 } held ? Joined(held) : null;
@@ -146,6 +172,7 @@ public sealed class Stage
         Mission = snapshot.Mission;
         Strip = snapshot.Strip;
         Remembered = snapshot.Remembered;
+        _fading.Clear();
         _own.Clear();
         foreach (var s in snapshot.Own) _own[s.Id] = s;
         _contacts.Clear();
@@ -159,8 +186,15 @@ public sealed class Stage
 
     /// <summary>Whether a noise comes from somebody already in view, so that it says nothing new.</summary>
     public bool Explained(NoiseHeard n)
-        => n.Friendly || _contacts.Values.Any(c => c.InView && c.Rung >= Rung.Alerted && c.Place.DistanceTo(n.Place) <= n.Blur + 2)
-            || _own.Values.Any(o => o.InPlay && o.Hex.DistanceTo(n.Place) <= n.Blur + 1);
+        => n.Friendly || n.Noise != NoiseKind.Cry && (_contacts.Values.Any(c => c.InView && c.Rung >= Rung.Alerted && c.Place.DistanceTo(n.Place) <= n.Blur + 2)
+            || _own.Values.Any(o => o.InPlay && o.Hex.DistanceTo(n.Place) <= n.Blur + 1));
+
+    /// <summary>
+    /// Whether a noise only tells where somebody known is now. The rules have moved him there already, and his own sign says it: a second would be a
+    /// second man. A move of less than two hexes is not told, so near is near enough.
+    /// </summary>
+    private bool OfOneWeKnow(NoiseHeard n)
+        => n.Noise != NoiseKind.Cry && _contacts.Values.Any(c => c is { InView: false, How: LearnedBy.Sound } && c.Observer == n.Listener && c.Place.DistanceTo(n.Place) < 2 && RoleOf(c.Subject) is not null);
 
     /// <summary>Take in what an event changes. The picture of it is the playback's business.</summary>
     public void Apply(BattleEvent e)
@@ -204,17 +238,17 @@ public sealed class Stage
                 _own[a.Soldier] = dropper with { Held = null };
                 break;
             case Hurt h when _own.TryGetValue(h.Soldier, out var hurt):
-                _own[h.Soldier] = hurt with { Hp = h.HitPointsLeft, Down = h.HitPointsLeft <= 0 };
+                Without(h.Soldier, hurt with { Hp = h.HitPointsLeft, Down = h.HitPointsLeft <= 0 });
                 break;
             case Hurt h:
                 _left[h.Soldier] = h.HitPointsLeft;
                 break;
             case WentDown d:
-                if (_own.TryGetValue(d.Soldier, out var lost)) _own[d.Soldier] = lost with { Hp = 0, Down = true };
+                if (_own.TryGetValue(d.Soldier, out var lost)) Without(d.Soldier, lost with { Hp = 0, Down = true });
                 else _fallen.Add(d.Soldier);
                 break;
             case SoldierLeft l when _own.TryGetValue(l.Soldier, out var gone):
-                _own[l.Soldier] = gone with { Left = true };
+                Without(l.Soldier, gone with { Left = true });
                 break;
             case CoreTaken c:
                 foreach (var id in _own.Keys.ToList()) _own[id] = _own[id] with { CarriesCore = id == c.By };
@@ -223,10 +257,12 @@ public sealed class Stage
                 foreach (var id in _own.Keys.ToList()) _own[id] = _own[id] with { CarriesCore = false };
                 break;
             case ContactChanged c when IsOurs(c.Observer):
+                if (c.Contact is { Rung: Rung.Unaware, InView: false } && RoleOf(c.Subject) is not null) _fading[c.Subject] = Best(c.Subject) ?? c.Contact;
+                else _fading.Remove(c.Subject);
                 _contacts[(c.Observer, c.Subject)] = c.Contact;
                 Meet(c.Contact);
                 break;
-            case NoiseHeard n when !Explained(n):
+            case NoiseHeard n when !Explained(n) && !OfOneWeKnow(n):
                 // One marker for one source: footsteps that go on move it rather than laying a trail.
                 _noises.RemoveAll(o => o.Noise == n.Noise && o.Place.DistanceTo(n.Place) <= 6);
                 _noises.Add(new HeardNoise(_nextNoise++, n.Noise, n.Place, n.Blur, Round));

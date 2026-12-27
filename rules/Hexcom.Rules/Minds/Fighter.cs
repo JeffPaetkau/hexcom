@@ -38,6 +38,9 @@ internal sealed class Fighter
     private readonly Lay _lay;
     private readonly MindModel _model;
 
+    /// <summary>What the others are taken to be armed with.</summary>
+    public Firearm Theirs { get; init; } = Armoury.GuardRifle;
+
     public Fighter(Lay lay, MindModel model)
     {
         _lay = lay;
@@ -59,14 +62,15 @@ internal sealed class Fighter
         return far * close * near;
     }
 
-    /// <summary>The damage somebody he believes in might do him in a round, standing or crouching there. Their weapon is taken to be a rifle.</summary>
+    /// <summary>The damage somebody he believes in might do him in a round, standing or crouching there. </summary>
     public double Danger(Hex hex, Stance stance, Threat t)
     {
         var metres = _lay.Metres(hex, t.At);
         if (metres > 90) return 0;
-        var seen = Math.Max(_lay.Exposure(t.At, Stance.Standing, hex, stance), t.Fresh ? 0 : 0.05);
+        // At a corner he would be leaning out at the man, and so might the man be at him.
+        var seen = Math.Max(_lay.Field.Exposure(t.At, Stance.Standing, hex, stance, eyeLeans: t.Awake, bodyLeans: true), t.Fresh ? 0 : 0.05);
         if (metres < 2) seen = Math.Max(seen, 0.6);
-        return t.Credence * Math.Pow(seen, 0.85) * 0.74 * Falloff(Armoury.GuardRifle, metres) * 14 * 1.9;
+        return t.Credence * Math.Pow(seen, 0.85) * 0.74 * (Theirs.Accuracy / Armoury.GuardRifle.Accuracy) * Falloff(Theirs, metres) * Theirs.Damage * 1.9;
     }
 
     public double Danger(Hex hex, Stance stance, IReadOnlyList<Threat> threats)
@@ -83,7 +87,7 @@ internal sealed class Fighter
         var reach = Falloff(me.Weapon, metres);
         if (reach <= 0) return 0;
         if (metres < 1.8) return 0.97;
-        var look = _lay.Field.LookAt(from, stance, t.At, t.Stance);
+        var look = _lay.Field.LookAt(from, stance, t.At, t.Stance, eyeLeans: true, bodyLeans: t.LooksAt(from));
         if (look.Eyes < 0.02) return 0;
         return Math.Min(0.95, me.Weapon.Accuracy * mode.Aim * reach * Math.Pow(look.For(me.Weapon.Family), 0.85) * (1 + (me.Stats.Aim - 10) * 0.03));
     }
@@ -239,7 +243,7 @@ internal sealed class Fighter
             {
                 if (_lay.Exposure(t.At, Stance.Standing, way[i], Stance.Standing) is not (> 0.3 and var seen)) continue;
                 open += _lay.Metres(way[i - 1], way[i]);
-                worst = Math.Max(worst, seen * Falloff(Armoury.GuardRifle, _lay.Metres(t.At, way[i])));
+                worst = Math.Max(worst, seen * Falloff(Theirs, _lay.Metres(t.At, way[i])));
             }
 
             sum += t.Credence * worst * 8 * Math.Min(1, open / 6);

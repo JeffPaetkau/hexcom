@@ -46,6 +46,7 @@ public sealed partial class Battle
         Field = new Field(site, Rules.Moving) { SmokeHides = Rules.Smoke.Hides };
         _asKnown = new[] { new Field(site, Rules.Moving) { SmokeHides = Rules.Smoke.Hides }, new Field(site, Rules.Moving) { SmokeHides = Rules.Smoke.Hides } };
         _dice = new Random(seed);
+        _echoes = new Random(seed ^ 0x3c5a);
         _views = new[] { new SideView(this, Side.Player), new SideView(this, Side.Hostile) };
 
         foreach (var entry in roster)
@@ -146,8 +147,10 @@ public sealed partial class Battle
 
     private void Flush()
     {
+        SettleTheWoken();
         foreach (var e in _unsorted.OrderBy(e => e.At)) _log.Add(e with { Index = _log.Count });
         _unsorted.Clear();
+        _cried.Clear();
     }
 
     /// <summary>His own side, and the other if anybody there has him in view.</summary>
@@ -208,6 +211,7 @@ public sealed partial class Battle
         Note(new TurnBegan(soldier.Id), Audience(soldier));
         CoolDown(soldier);
         Report(soldier);
+        PickOut(soldier);
     }
 
     /// <summary>His last look round, the bank, and on to the next man.</summary>
@@ -241,7 +245,9 @@ public sealed partial class Battle
     {
         if (soldier.Alertness == alertness) return;
         Note(new AlertnessChanged(soldier.Id, soldier.Alertness, alertness), soldier.Side.Flag());
+        var awake = soldier.Alertness >= Alertness.Alert;
         soldier.Alertness = alertness;
+        if (alertness >= Alertness.Alert != awake && soldier.InPlay && Field.LeansFrom(soldier.Hex, soldier.Stance).Count > 0) _unsettled.Add(soldier.Id);
         if (alertness >= Alertness.Alert) soldier.EverAlerted = true;
     }
 

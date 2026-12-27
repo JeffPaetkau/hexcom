@@ -159,6 +159,10 @@ public partial class FxDemo : Node3D
                 _marks.ShowContact("4", ContactMark.Believed, Stand(new Vector2(0.5f, 6.5f)));
                 _marks.ShowContact("5", ContactMark.LastSeen, Stand(new Vector2(-10f, 4f)), 2f, 0.2f);
                 break;
+            case "absent":
+                // Eight known men out of sight, from just lost to long ago, every other one only heard: also what they cost, with --time.
+                for (var i = 0; i < 8; i++) _marks.ShowContact($"{i}", ContactMark.LastSeen, Stand(new Vector2(-10.5f + 3f * i, 4.5f + (i % 2) * 2f)), i % 2 * 2f, Mathf.Pow(0.82f, i));
+                break;
             case "beacons":
                 _marks.ShowBeacon("exit", BeaconKind.Exit, Stand(new Vector2(-10f, 7f)), 2.6f);
                 _marks.ShowBeacon("core", BeaconKind.Objective, Stand(new Vector2(6f, -5.5f)), 1.3f);
@@ -221,7 +225,6 @@ public partial class FxDemo : Node3D
                 break;
             case "smokeGrenade": _ = _effects.SmokeGrenade(gun, Stand(new Vector2(-6f, 4f))); break;
             case "alarm": _effects.SetAlarm("a", new Vector3(7.6f, 3.2f, -1.4f), true); break;
-            case "core": _effects.SetCore("c", new Vector3(5.5f, 1.1f, -5f), true); break;
             case "dropship": _ = _effects.DropShipDust(Stand(new Vector2(0f, 6f)), 5f); break;
             case "stains":
                 for (var i = 0; i < 5; i++) _effects.Impact(new[] { Surface.Concrete, Surface.Metal, Surface.Dirt, Surface.Glass, Surface.Concrete }[i], new Vector3(1f + i * 0.5f, 0.03f, 3f), Vector3.Up, i == 4 ? Gun.EnergyRifle : Gun.Rifle);
@@ -242,12 +245,13 @@ public partial class FxDemo : Node3D
         foreach (var cue in Enum.GetValues<Cue>())
         {
             GD.Print($"hear {cue}");
-            if (cue >= Cue.Hover) _sound.Play(cue); else _sound.PlayAt(cue, new Vector3(0f, 1f, 3f));
+            if (cue == Cue.Tick) _sound.Play(cue); else _sound.PlayAt(cue, new Vector3(0f, 1f, 3f));
             if (cue == Cue.HitConcrete) _sound.SetMood(Mood.Combat);
             if (cue == Cue.DoorOpen) _sound.Start("siren", Loop.AlarmSiren, new Vector3(7f, 3f, -2f));
-            if (cue == Cue.Hover) _sound.Stop("siren", 2f);
+            if (cue == Cue.Sheet) _sound.Stop("siren", 2f);
             await ToSignal(GetTree().CreateTimer(0.7), SceneTreeTimer.SignalName.Timeout);
         }
+        foreach (var gun in Enum.GetValues<Gun>()) _sound.Shot(gun, new Vector3(0f, 1.4f, 3f), new Vector3(0f, 1.2f, 30f));
         _sound.SetMood(Mood.Silent);
     }
 

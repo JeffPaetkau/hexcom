@@ -23,10 +23,11 @@ public sealed partial class Battle
         foreach (var contact in Contacts(s.Side).Concat(Remembered(s.Side)))
         foreach (var own in InPlay.Where(o => o.Side == s.Side))
         {
-            var before = field.LookAt(contact.Place, contact.Stance, own.Hex, own.Stance).Eyes;
+            var (his, ours) = (WouldLean(contact), Leans(own, contact.Place));
+            var before = field.LookAt(contact.Place, contact.Stance, own.Hex, own.Stance, his, ours).Eyes;
             if (before < Rules.Noticing.LeastExposure) continue;
 
-            var open = field.InClearAir(contact.Place, contact.Stance, own.Hex, own.Stance).Eyes;
+            var open = field.InClearAir(contact.Place, contact.Stance, own.Hex, own.Stance, his, ours).Eyes;
             var after = open * field.Clear(Body.Eye(field.Stand(contact.Place), contact.Stance), Body.Chest(field.Stand(own.Hex), own.Stance), cloud);
             if (after < before - 0.02) cuts.Add(new CutView(contact.Subject, own.Id, before, after));
         }
@@ -40,10 +41,7 @@ public sealed partial class Battle
 
     private void Smoke(Soldier thrower, Hex aimed, int at)
     {
-        var landed = Lands(Field, thrower, aimed, Smear(aimed, Metres(thrower.Hex, aimed) * Rules.Grenades.Scatter)).At;
-        thrower.Facing = Bearing.Of(thrower.Hex, landed) ?? thrower.Facing;
-        Note(new GrenadeThrown(thrower.Id, Body.Eye(Field.Stand(thrower.Hex), Stance.Standing), Field.Stand(landed), Rules.Grenades.Peak, 10, GrenadeKind.Smoke), Audience(thrower), at - 10);
-
+        var landed = Fling(thrower, aimed, GrenadeKind.Smoke, at);
         var cloud = Field.Fill(landed, Rules.Smoke.Radius, Rules.Smoke.Height).With(++_clouds, 1);
         _smokes[cloud.Id] = new Smoking(Round + Rules.Smoke.ThickRounds, Round + Rules.Smoke.ThickRounds + Rules.Smoke.ThinRounds, thrower.Side);
         Field.SetCloud(cloud);
@@ -102,7 +100,7 @@ public sealed partial class Battle
         foreach (var (side, up) in new[] { (0, 1.3), (0, 2.4), (-1, 1.3), (1, 1.3) })
         {
             var at = new Spot(cloud.Centre.X - dz / flat * side * aside, cloud.Centre.Y + up, cloud.Centre.Z + dx / flat * side * aside);
-            if (cloud.Over(at.Plan) && Field.SeesInClearAir(eye, at)) return true;
+            if (cloud.Over(at.Plan) && EyesToward(observer, at.Plan.Hex()).Any(from => Field.SeesInClearAir(from, at))) return true;
         }
 
         return false;

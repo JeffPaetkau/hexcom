@@ -5,11 +5,12 @@ using static Hexcom.Game.Interface.HudStyle;
 
 namespace Hexcom.Game.Interface;
 
-/// <summary>Bottom left: who is up, his points and what the order under the cursor would leave of them, his health and his weapon.</summary>
+/// <summary>Bottom left: who is up, his points and what the order under the cursor would leave of them, his health and his weapon, and whether he is seen.</summary>
 public partial class SoldierPanel : HudPart
 {
-    private const float W = 416f, H = 186f;
-    private Eased _ap, _hp, _spend, _bank;
+    internal const float W = 344f, H = 156f;
+    private const float Pad = 14f;
+    private Eased _ap, _spend, _bank;
     private string? _who;
 
     public SoldierPanel() => Slide = new Vector2(-24, 0);
@@ -20,24 +21,23 @@ public partial class SoldierPanel : HudPart
     {
         Home = new Rect2(20, screen.Y - 20 - H, W, H);
         Glass.Place(new Rect2(0, 0, W, H));
-        Glass.Cut = new Vector4(0, 16, 0, 16);
     }
 
     protected override bool Animate(float delta)
     {
         if (State.Soldier is not { } s) return false;
-        (_ap.Goal, _hp.Goal) = (s.Ap, s.Hp);
+        _ap.Goal = s.Ap;
         _spend.Goal = State.Preview?.Spend ?? 0;
         _bank.Goal = State.Preview?.Banked ?? 0;
-        if (_who != s.Id) { _who = s.Id; _ap.Snap(s.Ap); _hp.Snap(s.Hp); _spend.Snap(0); _bank.Snap(0); }
+        if (_who != s.Id) { _who = s.Id; _ap.Snap(s.Ap); _spend.Snap(0); _bank.Snap(0); }
         Strength = State.Phase == HudPhase.Others ? 0.62f : 1f;
-        return _ap.Step(delta) | _hp.Step(delta) | _spend.Step(delta, 22f) | _bank.Step(delta, 22f);
+        return _ap.Step(delta) | _spend.Step(delta, 22f) | _bank.Step(delta, 22f);
     }
 
     public override void Settle()
     {
         Animate(0);
-        _ap.Snap(_ap.Goal); _hp.Snap(_hp.Goal); _spend.Snap(_spend.Goal); _bank.Snap(_bank.Goal);
+        _ap.Snap(_ap.Goal); _spend.Snap(_spend.Goal); _bank.Snap(_bank.Goal);
         base.Settle();
     }
 
@@ -45,88 +45,54 @@ public partial class SoldierPanel : HudPart
     {
         if (State.Soldier is not { } s) return;
 
-        Portrait(new Rect2(12, 12, 90, 104), s.Portrait, s.Role, false, false, Cyan.Fade(0.45f), 12);
+        var x = Pad + this.Words(new Vector2(Pad, 10), s.Name, Strong, 20, Ink) + 8;
+        // Where they are all the same there is nothing to tell by it.
+        if (Hud.RolesDiffer) x += this.Words(new Vector2(x, 15), s.Role.ToLowerInvariant(), Body, 15, Soft) + 8;
+        if (s.CarryingCore) this.Words(new Vector2(x, 15), "has the core", Body, 15, Gold);
+        this.WordsRight(new Vector2(W - Pad, 15), s.Stance == HudStance.Crouching ? "crouching" : "standing", Body, 15, Soft);
 
-        const float x = 118f;
-        this.Words(new Vector2(x, 11), s.Name, Strong, 25, Ink);
-        this.Label(new Vector2(x + 1, 38), s.Role, Cyan, 13);
-
-        var crouched = s.Stance == HudStance.Crouching;
-        this.Icon(crouched ? "crouch" : "stand", new Vector2(W - 26, 25), 24, Soft);
-        this.WordsRight(new Vector2(W - 44, 19), crouched ? "CROUCHING" : "STANDING", Caps, 12, Soft);
-
-        PaintHealth(s, new Vector2(x, 62));
-        if (s.Weapon is { } weapon) PaintWeapon(s, weapon, new Vector2(x, 82));
-
-        DrawLine(new Vector2(12, 126), new Vector2(W - 12, 126), Hair, 1);
-        PaintPoints(s, 134);
-        PaintChips(s);
+        PaintPoints(s, 38);
+        DrawRect(new Rect2(Pad, 81, W - 2 * Pad, 1), Hair);
+        PaintKit(s, 89);
+        PaintNotice(s, 132);
     }
 
-    private void PaintHealth(SoldierView s, Vector2 at)
+    /// <summary>A row for the man and one for the weapon, in the same columns: what, how much.</summary>
+    private void PaintKit(SoldierView s, float y)
     {
-        var share = s.HpMax > 0 ? _hp.Value / s.HpMax : 0;
-        var colour = OfHealth(share);
-        this.Icon("health", at + new Vector2(6, 5), 12, colour);
-        var bar = new Rect2(at.X + 20, at.Y + 1, 200, 8);
-        DrawRect(bar, new Color(1, 1, 1, 0.09f));
-        DrawRect(new Rect2(bar.Position, bar.Size.X * share, bar.Size.Y), colour);
-        // A soldier with few points is counted, one with many is measured.
-        var parts = s.HpMax <= 12 ? s.HpMax : 4;
-        for (var i = 1; i < parts; i++)
-            DrawRect(new Rect2(bar.Position.X + bar.Size.X * i / parts - 1, bar.Position.Y, 2, bar.Size.Y), new Color(Dark, 0.9f));
-        var end = this.Words(new Vector2(bar.End.X + 10, at.Y - 4), $"{s.Hp}", Strong, 17, colour);
-        this.Words(new Vector2(bar.End.X + 12 + end, at.Y - 1), $"/ {s.HpMax}", Body, 14, Faint);
-    }
+        const float count = 154f;
+        var share = s.HpMax > 0 ? (float)s.Hp / s.HpMax : 0;
+        this.Words(new Vector2(Pad, y), "Health", Body, 15, Soft);
+        var x = count + this.Words(new Vector2(count, y), $"{s.Hp}", Strong, 15, OfHealth(share));
+        this.Words(new Vector2(x + 3, y), $"/ {s.HpMax}", Body, 15, Faint);
 
-    private void PaintWeapon(SoldierView s, WeaponView w, Vector2 at)
-    {
-        var kinetic = w.Family == WeaponFamily.Kinetic;
-        var hot = kinetic ? w.Rounds == 0 : w.Heat >= 1f;
-        this.Icon(kinetic ? "kinetic" : "energy", at + new Vector2(6, 9), 15, hot ? Red : Soft);
-        this.Words(at + new Vector2(20, 0), Fit(w.Name, Strong, 17, s.Smokes is null ? 200 : 166), Strong, 17, Ink);
-        var right = W - 14;
-        Count("smoke", s.Smokes);
-        Count("grenade", s.Grenades);
+        var right = W - Pad;
+        Left("grenade", s.Grenades, 0);
+        Left("smoke", s.Smokes, 20);
 
-        void Count(string icon, int? left)
+        void Left(string what, int? left, float down)
         {
             if (left is not { } n) return;
-            this.WordsRight(new Vector2(right, at.Y), $"{n}", Strong, 17, n > 0 ? Ink : Faint);
-            this.Icon(icon, new Vector2(right - 20, at.Y + 9), 19, n > 0 ? Soft : Faint);
-            right -= 44;
+            this.WordsRight(new Vector2(right, y + down), $"{n}", Strong, 15, n > 0 ? Ink : Faint);
+            this.WordsRight(new Vector2(right - 14, y + down), what, Body, 15, n > 0 ? Soft : Faint);
         }
 
-        var bar = new Rect2(at.X + 20, at.Y + 23, 200, 7);
+        if (s.Weapon is not { } w) return;
+        y += 20;
+        var kinetic = w.Family == WeaponFamily.Kinetic;
+        var spent = kinetic ? w.Rounds == 0 : w.Heat >= 1f;
+        this.Words(new Vector2(Pad, y), Fit(w.Name, Body, 15, count - Pad - 8), Body, 15, spent ? Red : Soft);
         if (kinetic)
         {
             var low = w.Magazine > 0 && w.Rounds <= w.Magazine / 4f;
-            var count = Mathf.Max(w.Magazine, 1);
-            var pitch = bar.Size.X / count;
-            for (var i = 0; i < count; i++)
-                DrawRect(new Rect2(bar.Position.X + i * pitch, bar.Position.Y, Mathf.Max(pitch - 1.6f, 1.2f), bar.Size.Y),
-                    i < w.Rounds ? (low ? Amber : Soft) : new Color(1, 1, 1, 0.1f));
-            var end = this.Words(new Vector2(bar.End.X + 10, bar.Position.Y - 5), $"{w.Rounds}", Strong, 16, low ? Amber : Ink);
-            this.Words(new Vector2(bar.End.X + 12 + end, bar.Position.Y - 3), w.Spare is { } spare ? $"/ {w.Magazine}  +{spare}" : $"/ {w.Magazine}", Body, 14, Faint);
+            x = count + this.Words(new Vector2(count, y), $"{w.Rounds}", Strong, 15, spent ? Red : low ? Amber : Ink);
+            this.Words(new Vector2(x + 3, y), w.Spare is { } spare ? $"/ {w.Magazine}  +{spare}" : $"/ {w.Magazine}", Body, 15, Faint);
         }
-        else
-        {
-            DrawRect(bar, new Color(1, 1, 1, 0.09f));
-            var cool = new Color(0.55f, 0.75f, 0.8f);
-            const int cells = 24;
-            for (var i = 0; i < cells; i++)
-            {
-                if ((i + 0.5f) / cells > w.Heat) break;
-                var t = (float)i / cells;
-                DrawRect(new Rect2(bar.Position.X + i * bar.Size.X / cells, bar.Position.Y, bar.Size.X / cells - 1.5f, bar.Size.Y), cool.Lerp(Orange, Mathf.SmoothStep(0.35f, 0.9f, t)));
-            }
-            var words = hot ? "Must cool" : w.ShotsUntilHot is { } left ? left == 1 ? "1 shot left" : $"{left} shots left" : "Heat";
-            this.Words(new Vector2(bar.End.X + 10, bar.Position.Y - 4), words, Body, 15, hot ? Red : Soft);
-        }
+        else this.Words(new Vector2(count, y), spent ? "must cool" : w.ShotsUntilHot is { } left ? left == 1 ? "1 shot left" : $"{left} shots left" : $"heat {Percent(w.Heat)}", Strong, 15, spent ? Red : w.Heat > 0.6f ? Amber : Ink);
     }
 
     /// <summary>
-    /// The points as strides. An order under the cursor says "100 → 38" and hatches what it would take, so that nothing looks
+    /// The points as strides. An order under the cursor says "100, 38 left" and leaves what it would take as an outline, so that nothing looks
     /// spent before it is; what would go into the bank is underlined.
     /// </summary>
     private void PaintPoints(SoldierView s, float y)
@@ -135,50 +101,36 @@ public partial class SoldierPanel : HudPart
         var after = _ap.Value - _spend.Value;
         var over = preview is not null && preview.Spend > s.Ap;
 
-        var x = 12f + this.Words(new Vector2(12, y - 2), $"{Mathf.RoundToInt(_ap.Value)}", Heavy, 30, Cyan);
-        x += 4 + this.Words(new Vector2(x + 4, y + 8), "AP", Strong, 15, Cyan);
-        var right = new Vector2(W - 14, y + 6);
+        // The figure is right at once, as the one beside it is; only the bar slides.
+        var x = Pad + this.Words(new Vector2(Pad, y), $"{s.Ap}", Strong, 24, preview is null ? Ink : Soft);
+        x += 4 + this.Words(new Vector2(x + 4, y + 7), "AP", Body, 15, Soft);
+        var right = new Vector2(W - Pad, y + 7);
         if (preview is null)
             this.WordsRight(right, Strides(s), Body, 15, Soft);
         else if (over)
-            this.WordsRight(right, $"needs {preview.Spend}", Strong, 16, Red);
+            this.WordsRight(right, $"needs {preview.Spend}", Strong, 15, Red);
         else
         {
-            this.Icon("arrow", new Vector2(x + 20, y + 13), 17, Soft);
-            var wide = this.Words(new Vector2(x + 36, y - 2), $"{s.Ap - preview.Spend}", Heavy, 30, Ink);
-            this.Words(new Vector2(x + 40 + wide, y + 8), "left", Body, 15, Soft);
-            var words = preview.Banked > 0 ? $"{preview.Banked} banked if you end then" : "nothing left to bank";
-            var tint = preview.Banked > 0 ? Ink : Faint;
-            this.WordsRight(right, words, Body, 15, tint);
-            this.Icon("bank", new Vector2(right.X - HudStyle.Width(words, Body, 15) - 12, right.Y + 8), 15, tint);
+            var wide = this.Words(new Vector2(x + 14, y), $"{s.Ap - preview.Spend}", Strong, 24, Ink);
+            this.Words(new Vector2(x + 18 + wide, y + 7), "left", Body, 15, Soft);
+            this.WordsRight(right, preview.Banked > 0 ? $"{preview.Banked} saved for reactions" : "nothing saved for reactions", Body, 15, preview.Banked > 0 ? Soft : Faint);
         }
 
-        var bar = new Rect2(12, y + 30, W - 12 - 17, 13);
+        var bar = new Rect2(Pad, y + 29, W - 2 * Pad, 5);
         var cells = Mathf.Max(1, s.ApMax / Mathf.Max(1, s.ApPerStride));
         var pitch = bar.Size.X / cells;
         for (var i = 0; i < cells; i++)
         {
-            // Each stride a slanted cell, so the bar reads as steps and not as a thing that drains smoothly.
+            // Each stride a cell, so the bar reads as steps and not as a thing that drains smoothly.
             var middle = (i + 0.5f) * s.ApPerStride;
-            var cell = Slant(new Rect2(bar.Position.X + i * pitch, bar.Position.Y, pitch - 2f, bar.Size.Y));
-            if (middle <= after) this.Fill(cell, Cyan);
-            else if (middle <= _ap.Value)
-            {
-                var tint = over ? Red : Amber;
-                this.Fill(cell, tint.Fade(0.22f));
-                this.Outline(cell, tint.Fade(0.85f));
-            }
-            else this.Fill(cell, new Color(1, 1, 1, 0.085f));
+            var cell = new Rect2(bar.Position.X + i * pitch, bar.Position.Y, pitch - 1.5f, bar.Size.Y);
+            if (middle <= after) DrawRect(cell, Ours);
+            else if (middle <= _ap.Value) this.Outline(cell, over ? Red : Amber.Fade(0.8f));
+            else DrawRect(cell, new Color(1, 1, 1, 0.1f));
         }
         if (_bank.Value > 1f)
-            DrawRect(new Rect2(bar.Position.X, bar.End.Y + 3, bar.Size.X * _bank.Value / s.ApMax, 2), Ink.Fade(0.75f));
+            DrawRect(new Rect2(bar.Position.X, bar.End.Y + 3, bar.Size.X * _bank.Value / s.ApMax, 1.5f), Soft);
     }
-
-    private static Vector2[] Slant(Rect2 r) => new[]
-    {
-        new Vector2(r.Position.X + 3, r.Position.Y), new Vector2(r.End.X + 3, r.Position.Y),
-        new Vector2(r.End.X, r.End.Y), new Vector2(r.Position.X, r.End.Y),
-    };
 
     private static string Strides(SoldierView s)
     {
@@ -186,22 +138,22 @@ public partial class SoldierPanel : HudPart
         return $"{n} {(n == 1 ? "stride" : "strides")} this turn";
     }
 
-    private void PaintChips(SoldierView s)
+    private void PaintNotice(SoldierView s, float y)
     {
-        var at = new Vector2(0, -29);
-        void Add(string icon, string words, Color colour) => at.X += Chip(at, icon, words, colour) + 6;
-        if (s.CarryingCore) Add("core", "Carrying the core", Good);
-        if (s.Overwatch) Add("overwatch", s.OverwatchArc is { } arc ? $"Overwatch {arc}°" : "Overwatch", Cyan);
-        if (s.AmbushSet) Add("ambush", "Ambush set", Cyan);
         // The same words as over the enemy, and his name where there is one: what matters is who.
         var by = State.Squad.FirstOrDefault(t => t.Id == s.Id)?.By ?? Array.Empty<string>();
         var who = by.Count == 1 ? State.Enemies.FirstOrDefault(e => e.Id == by[0])?.Name : null;
-        switch (s.Notice)
+        var words = s.Notice switch
         {
-            case Notice.Hidden: Add("eye-closed", s.NoticeWords ?? "No watcher in sight", Of(Notice.Hidden)); break;
-            case Notice.Exposed: Add("eye", s.NoticeWords ?? "In view, not noticed", Of(Notice.Exposed)); break;
-            case Notice.Suspected: Add("eye", s.NoticeWords ?? (who is not null ? $"{who} is suspicious" : by.Count > 1 ? $"{by.Count} are suspicious" : "They suspect"), Of(Notice.Suspected)); break;
-            default: Add("eye-lock", s.NoticeWords ?? (who is not null ? $"{who} is on to {s.Name}" : by.Count > 1 ? $"{by.Count} are on to {s.Name}" : $"They are on to {s.Name}"), Of(Notice.Noticed)); break;
-        }
+            Notice.Hidden => s.NoticeWords ?? "No watcher in sight",
+            Notice.Exposed => s.NoticeWords ?? "In view, not noticed",
+            Notice.Suspected => s.NoticeWords ?? (who is not null ? $"{who} is suspicious" : by.Count > 1 ? $"{by.Count} are suspicious" : "They suspect"),
+            _ => s.NoticeWords ?? (who is not null ? $"{who} is on to {s.Name}" : by.Count > 1 ? $"{by.Count} are on to {s.Name}" : $"They are on to {s.Name}"),
+        };
+        this.Seen(new Vector2(Pad + 5, y + 8), 4.5f, s.Notice);
+        var held = s.AmbushSet ? "ambush set" : s.Overwatch ? s.OverwatchArc is { } arc ? $"overwatch {arc}°" : "overwatch" : "";
+        var room = W - 2 * Pad - 17 - (held == "" ? 0 : HudStyle.Width(held, Strong, 15) + 12);
+        this.Words(new Vector2(Pad + 17, y), Fit(words, Body, 15, room), Body, 15, Of(s.Notice));
+        if (held != "") this.WordsRight(new Vector2(W - Pad, y), held, Strong, 15, Ours);
     }
 }
