@@ -1,6 +1,7 @@
 """Runs a program on a Windows desktop of its own that is never shown: no window, no taskbar button, no stolen focus, and the graphics card draws as usual.
 usage: python -I tools/unseen.py <seconds> <program> [arguments]      its output goes where this one's goes; the exit code is its own, 124 when time ran out
-Only one runs at a time, whoever starts it, so card times can be trusted; the others wait their turn, first come, first served. None starts while Jeff has the game open.
+Only one runs at a time, whoever starts it, so card times can be trusted; the others wait their turn: first come, first served,
+but every second asked for puts a run two seconds back, so ask for no more than needed. HEXCOM_FIRST=1 goes to the front: only for what Jeff waits for. None starts while Jeff has the game open.
 The seconds count from the start of the program, not from the start of the waiting."""
 import ctypes, os, subprocess, sys, time
 from ctypes import wintypes as w
@@ -27,11 +28,12 @@ def jeff_plays():
     return any('e:\\hexcom\\game' in l and ' -- ' not in l and '--headless' not in l for l in out.splitlines())
 
 
-def wait_for_the_card():
+def wait_for_the_card(seconds):
     kern.CreateMutexW.restype = w.HANDLE
     turn = kern.CreateMutexW(None, False, 'hexcom_card'); told = False
     line = os.path.join(os.environ['LOCALAPPDATA'], 'Temp', 'hexcom_card'); os.makedirs(line, exist_ok=True)
-    mine = '%020d_%d' % (time.time_ns(), os.getpid())
+    place = time.time_ns() + int(2e9 * seconds) - (3600 * 10**9 if os.environ.get('HEXCOM_FIRST') else 0)
+    mine = '%020d_%d' % (place, os.getpid())
     ticket = os.open(os.path.join(line, mine), os.O_CREAT | os.O_RDWR | os.O_TEMPORARY)      # gone when closed, also if this process is killed
     while True:
         if min(os.listdir(line), default=mine) < mine: time.sleep(0.5)
@@ -43,7 +45,7 @@ def wait_for_the_card():
 
 def main():
     seconds, command = float(sys.argv[1]), subprocess.list2cmdline(sys.argv[2:])
-    wait_for_the_card()
+    wait_for_the_card(seconds)
     for f, r in ((user.CreateDesktopW, w.HANDLE), (kern.GetStdHandle, w.HANDLE), (kern.CreateJobObjectW, w.HANDLE)): f.restype = r
     user.CreateDesktopW.argtypes = [w.LPCWSTR, w.LPCWSTR, ctypes.c_void_p, w.DWORD, w.DWORD, ctypes.c_void_p]
     desk = user.CreateDesktopW(NAME, None, None, 0, 0x10000000, None)
