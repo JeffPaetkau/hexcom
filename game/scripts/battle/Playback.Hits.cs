@@ -16,16 +16,16 @@ public sealed partial class Playback
     private readonly HashSet<int> _flinched = new(), _falling = new();
 
     /// <summary>What the events still to come say about a man, as far as they belong to what is just being played.</summary>
-    private (int Damage, bool Down) Fate(int id)
+    private (int Damage, bool Down, bool Quietly) Fate(int id)
     {
-        var (damage, down) = (0, false);
+        var (damage, down, quietly) = (0, false, false);
         foreach (var item in _waiting)
         {
             if (item is Snapshot or ShotFired or ShotGlimpsed or GrenadeBurst) break;
             if (item is Hurt h && h.Soldier == id) damage += h.Damage;
-            if (item is WentDown { FoundSo: false } d && d.Soldier == id) down = true;
+            if (item is WentDown { FoundSo: false } d && d.Soldier == id) (down, quietly) = (true, d.Quietly || d.OutCold);
         }
-        return (damage, down);
+        return (damage, down, quietly);
     }
 
     /// <summary>The rounds of a burst reach whom they reach: he starts at the first, and if it is the end of him goes down with the last.</summary>
@@ -34,7 +34,7 @@ public sealed partial class Playback
         foreach (var id in rounds.Select(r => r.Struck).OfType<int>().Distinct().ToList())
         {
             if (Drawn(id) is not { Down: false } man) continue;
-            var (damage, down) = Fate(id);
+            var (damage, down, quietly) = Fate(id);
             if (damage == 0 && !down) continue;
             var his = Enumerable.Range(0, rounds.Count).Where(i => rounds[i].Struck == id).ToList();
             _flinched.Add(id);
@@ -45,7 +45,7 @@ public sealed partial class Playback
                 Later(Effects.Flight(gun, i, muzzle.DistanceTo(at)), () =>
                 {
                     if (man.Down) return;
-                    if (last) Falls(man, muzzle, at, 0);
+                    if (last) Falls(man, muzzle, at, 0, quietly);
                     else Hurts(man, muzzle, at, damage);
                 });
             }
@@ -58,7 +58,7 @@ public sealed partial class Playback
         foreach (var man in _cast.All.ToList())
         {
             if (man.Down || Drawn(man.Id) is null) continue;
-            var (damage, down) = Fate(man.Id);
+            var (damage, down, _) = Fate(man.Id);
             if (damage == 0 && !down) continue;
             _flinched.Add(man.Id);
             if (down) _falling.Add(man.Id);
@@ -79,8 +79,15 @@ public sealed partial class Playback
     }
 
     /// <summary>He goes down before our eyes. What of him meets the ground is heard as it does; whoever is hit in the head says nothing any more.</summary>
-    private void Falls(Actor man, Vector3 from, Vector3? at, float blast)
+    /// <param name="quietly">He makes no sound, and whoever does it lets him down.</param>
+    private void Falls(Actor man, Vector3 from, Vector3? at, float blast, bool quietly = false)
     {
+        if (quietly)
+        {
+            Ear?.PlayAt(Cue.LaidDown, man.Chest);
+            _cast.Drop(man, from, false, at, blast);
+            return;
+        }
         if (at is not { } place || place.Y - man.Feet.Y < (man.Crouched ? 0.98f : 1.5f)) Ear?.PlayAt(Cue.HurtLast, man.Chest);
         _cast.Drop(man, from, false, at, blast);
         if (man.Figure is SoldierFigure figure) figure.Lands = (part, where, speed) => Ear?.Land(part, Under(where), where, speed);

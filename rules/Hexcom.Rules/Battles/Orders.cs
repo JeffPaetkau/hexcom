@@ -32,7 +32,14 @@ public sealed record TurnOrder(double Bearing) : Order;
 public sealed record StanceOrder(Stance Stance) : Order;
 
 /// <summary>Shoot at somebody, in one of the weapon's modes. He turns to fire; the turn is in the price.</summary>
-public sealed record FireOrder(int Target, string Mode = "Standard") : Order;
+/// <param name="Sidearm">With the second weapon, or not with it. If that is not the one in his hands he takes it first, which is in the price too. Null for whichever he has in them.</param>
+public sealed record FireOrder(int Target, string Mode = "Standard", bool? Sidearm = null) : Order;
+
+/// <summary>Take the second weapon in his hands, or the first again, without firing: to lie in wait with it.</summary>
+public sealed record DrawOrder(bool Sidearm) : Order;
+
+/// <summary>Go for somebody in the next hex with a knife: one who has no idea of him, or whom he does not reach from the front.</summary>
+public sealed record KnifeOrder(int Target) : Order;
 
 /// <summary>Change the magazine, or let the cell cool.</summary>
 public sealed record ReadyWeaponOrder : Order;
@@ -54,6 +61,9 @@ public enum GrenadeKind
 
     /// <summary>It hurts nobody and hides what is behind it for some rounds.</summary>
     Smoke,
+
+    /// <summary>Whoever breathes it coughs, and is out cold if he is still in it at his next turn. It fills a room, and is gone in a moment outdoors.</summary>
+    Gas,
 }
 
 /// <summary>Open or shut a door within reach. A locked one is kicked in, loudly, by anybody without the keys.</summary>

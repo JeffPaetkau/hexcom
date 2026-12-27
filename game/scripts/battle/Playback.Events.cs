@@ -181,6 +181,42 @@ public sealed partial class Playback
                 }
                 break;
 
+            case GasGrew s:
+                if (!s.FoundSo) Reveal(s.Cloud.Centre.ToVector());
+                // Told again when a door lets it spread: then it only reaches further.
+                var spreads = !_gases.Add(s.Cloud.Id);
+                Smoke(s.Cloud, s.FoundSo || spreads, true);
+                if (!s.FoundSo && !spreads)
+                {
+                    _hud.AddLog(new LogLine(s.Thin ? "Gas in the open: gone next round." : "Gas fills the room.", LogKind.Plain));
+                    Hold(0.9);
+                }
+                break;
+
+            case GasGone s:
+                _effects.ClearSmoke($"{s.Cloud}");
+                break;
+
+            case Knifed k:
+                Knife(k);
+                break;
+
+            case Coughing c when Drawn(c.Soldier) is { } choking:
+                Ear?.PlayAt(Cue.Cough, choking.Chest + Vector3.Up * 0.3f);
+                _hud.Pop(choking.Figure.HeadTop, "Coughs", PopKind.Note);
+                break;
+
+            case Stared s when Drawn(s.Soldier) is { } startled:
+                _hud.Pop(startled.Figure.HeadTop, "Stares", PopKind.Note);
+                _hud.AddLog(new LogLine($"{Capital(NameOf(s.Soldier))} has just seen {NameOf(s.Whom)} and stares.", LogKind.Theirs));
+                Hold(0.4);
+                break;
+
+            case CallCutShort c when Drawn(c.Caller) is { } cut:
+                _hud.Pop(cut.Figure.HeadTop, "Cut short", PopKind.Note);
+                _hud.AddLog(new LogLine($"{Capital(NameOf(c.Caller))} did not get it out: nobody has heard.", LogKind.Ours));
+                break;
+
             case SmokeThinned s:
                 _effects.ThinSmoke($"{s.Cloud}");
                 break;
@@ -208,7 +244,7 @@ public sealed partial class Playback
 
             case SeenCalling c when Drawn(c.Caller) is { } caller:
                 Call(caller, c.Channel, false);
-                _hud.AddLog(new LogLine($"{Capital(NameOf(c.Caller))} {(c.Channel == Channel.Shout ? "shouts a warning" : "reports in")}.", LogKind.Theirs));
+                _hud.AddLog(new LogLine($"{Capital(NameOf(c.Caller))} {(c.Channel == Channel.Shout ? "shouts a warning" : c.Takes > 0 ? "begins to call it in" : "reports in")}.", LogKind.Theirs));
                 break;
 
             case Reacted { Kind: not ReactionKind.Surprise } r when Drawn(r.Soldier) is null:
@@ -822,6 +858,23 @@ public sealed partial class Playback
         Hold(0.2);
     }
 
+    private void Knife(Knifed k)
+    {
+        if (Drawn(k.By) is { } hand && _cast.Of(k.Soldier) is { } other)
+        {
+            hand.Wanted = Bearings.From(hand.Feet, other.Feet, hand.Bearing);
+            hand.Figure.Do(Deed.Use, 0.6f);
+        }
+        if (Drawn(k.Soldier) is { } struck)
+        {
+            Ear?.PlayAt(Cue.Knife, struck.Chest);
+            if (k.Struggled) Ear?.PlayAt(Cue.Struggle, struck.Chest);
+        }
+        var ours = _stage.IsOurs(k.By);
+        if (!k.Down) _hud.AddLog(new LogLine($"{Capital(NameOf(k.By))} goes for {NameOf(k.Soldier)} with a knife and fails.", ours ? LogKind.Warning : LogKind.Theirs));
+        Hold(0.6);
+    }
+
     private void GoDown(WentDown d)
     {
         if (d.FoundSo)
@@ -832,7 +885,7 @@ public sealed partial class Playback
             var body = known is null ? _cast.Of(d.Soldier)! : _cast.Need(d.Soldier, At(known.Place), (float)(known.Heading ?? 0));
             if (known is not null) body.Feet = At(known.Place);
             _cast.Drop(body, body.Feet + Vector3.Forward, true);
-            _hud.AddLog(new LogLine($"{Capital(NameOf(d.Soldier))} is found dead.", LogKind.Ours));
+            _hud.AddLog(new LogLine($"{Capital(NameOf(d.Soldier))} is found {(d.OutCold ? "out cold" : "dead")}.", LogKind.Ours));
             return;
         }
         var told = _falling.Remove(d.Soldier);
@@ -845,8 +898,9 @@ public sealed partial class Playback
             return;
         }
         var from = Blow(d.By, lost);
-        if (!lost.Down) Falls(lost, from, null, 0);
-        _hud.AddLog(new LogLine(d.By is { } felled ? $"{Capital(NameOf(d.Soldier))} is down, hit by {NameOf(felled)}." : $"{Capital(NameOf(d.Soldier))} is down.", ours ? LogKind.Warning : LogKind.Ours));
+        if (!lost.Down) Falls(lost, from, null, 0, d.Quietly || d.OutCold);
+        var gone = d.OutCold ? "out cold" : "down";
+        _hud.AddLog(new LogLine(d.By is { } felled ? $"{Capital(NameOf(d.Soldier))} is {gone}, hit by {NameOf(felled)}." : $"{Capital(NameOf(d.Soldier))} is {gone}.", ours ? LogKind.Warning : LogKind.Ours));
         if (ours) _hud.Announce(new Banner("SOLDIER DOWN", NameOf(d.Soldier), BannerKind.Grave));
         // Long enough to see him go; he comes to rest while the turn goes on.
         Hold(ours ? 0.8 : 0.45);
@@ -855,19 +909,22 @@ public sealed partial class Playback
     /// <summary>"The south road" at the end of a sentence.</summary>
     internal static string By(string? road) => string.IsNullOrEmpty(road) ? "" : $", by {char.ToLowerInvariant(road[0])}{road[1..]}";
 
-    private void Smoke(Rules.Grounds.Cloud cloud, bool grown)
-        => _effects.SetSmoke($"{cloud.Id}", cloud.Centre.ToVector(), (float)cloud.Radius, (float)cloud.Height, (x, z) => cloud.Over(new Rules.Sites.Point(x, z)), cloud.Density < 1, grown);
+    private readonly HashSet<int> _gases = new();
+
+    private void Smoke(Rules.Grounds.Cloud cloud, bool grown, bool gas = false)
+        => _effects.SetSmoke($"{cloud.Id}", cloud.Centre.ToVector(), (float)cloud.Radius, (float)cloud.Height, (x, z) => cloud.Over(new Rules.Sites.Point(x, z)), cloud.Density < 1, grown, gas);
 
     /// <summary>The smoke that stands already, as the squad knows it.</summary>
     public void SetSmoke(IEnumerable<Rules.Grounds.Cloud> clouds)
     {
         _effects.ClearAllSmoke();
         foreach (var cloud in clouds) Smoke(cloud, true);
+        foreach (var gas in _referee.View.Gas) { _gases.Add(gas.Cloud.Id); Smoke(gas.Cloud, true, true); }
     }
 
     private void Throw(GrenadeThrown g)
     {
-        var smoke = g.Kind == GrenadeKind.Smoke;
+        var smoke = g.Kind is GrenadeKind.Smoke or GrenadeKind.Gas;
         _grenadeShown = !smoke;
         var from = g.From.ToVector();
         var to = g.To.ToVector();
@@ -930,7 +987,8 @@ public sealed partial class Playback
         var cue = n.Noise switch
         {
             NoiseKind.Voice => Cue.RadioTheirs, NoiseKind.Door => Cue.DoorOpen, NoiseKind.Glass => Cue.GlassBreak, NoiseKind.Reload => Cue.Reload, NoiseKind.Pop => Cue.SmokePop,
-            NoiseKind.Footsteps => Cue.StepConcrete, NoiseKind.Work => Cue.DataCore, _ => (Cue?)null,
+            NoiseKind.Footsteps => Cue.StepConcrete, NoiseKind.Work => Cue.DataCore, NoiseKind.Struggle => Cue.Struggle,
+            NoiseKind.Fall => Cue.LaidDown, NoiseKind.Canister => Cue.GasPop, NoiseKind.Cough => Cue.Cough, _ => (Cue?)null,
         };
         if (cue is { } heard) Ear?.PlayAt(heard, at + Vector3.Up, n.Noise == NoiseKind.Footsteps ? 6f : 0f);
         if (_stage.OwnOf(n.Listener) is { } listener)

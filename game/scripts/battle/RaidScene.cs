@@ -1154,6 +1154,7 @@ public partial class RaidScene : Node3D
             if (_asked.Pin is null && Scenarios.Then(scenario) is { } action) _intent.Choose(action);
             if (_asked.Hover is null && _intent.Targets().FirstOrDefault(-1) is var t and >= 0 && _cast.Of(t) is { } target)
                 _intent.CursorAt = scenario == "smoke" ? _footing.At(Smoker.Before(_battle.Active!.Hex, _stage.Best(t)!.Place)) : target.Feet;
+            if (_asked.Hover is null && scenario == "gas" && Scenarios.Roomful(_battle) is { } room) _intent.CursorAt = _footing.At(room.Place);
             if (_asked.Hover is null && scenario == "round" && Scenarios.Round(_battle) is { } hidden) _intent.CursorAt = _footing.At(hidden.Place);
             _pictures.Ready();
         }

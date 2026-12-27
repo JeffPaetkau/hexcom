@@ -70,4 +70,10 @@ public sealed record MissionStatistics(
     int Hits,
     int? FirstShotRound,
     int? FirstSpottedRound,
-    int? AlarmRound);
+    int? AlarmRound)
+{
+    /// <summary>How many of those who are down are out cold and will wake up.</summary>
+    public int SquadCold { get; init; }
+
+    public int HostilesCold { get; init; }
+}

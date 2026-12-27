@@ -14,7 +14,7 @@ using Soldier = Hexcom.Rules.Battles.Soldier;
 namespace Hexcom.Game.Play;
 
 /// <summary>What the cursor means at the moment.</summary>
-public enum Mode { Move, Aim, Overwatch, Ambush, Grenade }
+public enum Mode { Move, Aim, Overwatch, Ambush, Grenade, Knife }
 
 /// <summary>
 /// Turns the mouse, the keys and the action bar into orders. It never changes the battle itself: an order goes to the referee, and
@@ -116,7 +116,7 @@ public sealed partial class Intent : Node
     public FireMode? FireMode { get; private set; }
 
     /// <summary>The throw of whichever kind he has in hand.</summary>
-    public ThrowOrder ThrowAt(Vector3 at) => new(Hex.At(at.X, at.Z), Selected == "smoke" ? GrenadeKind.Smoke : GrenadeKind.Frag);
+    public ThrowOrder ThrowAt(Vector3 at) => new(Hex.At(at.X, at.Z), Selected switch { "smoke" => GrenadeKind.Smoke, "gas" => GrenadeKind.Gas, _ => GrenadeKind.Frag });
 
     public const double FirstArc = 90;
 
@@ -225,7 +225,7 @@ public sealed partial class Intent : Node
     {
         Mode = mode;
         Selected = selected;
-        if (mode != Mode.Aim) (Target, FireMode) = (null, null);
+        if (mode is not (Mode.Aim or Mode.Knife)) (Target, FireMode) = (null, null);
         Version++;
     }
 
@@ -285,13 +285,13 @@ public sealed partial class Intent : Node
         var mode = FireMode ?? Usual(me);
         return _stage.Contacts
             .Where(c => _stage.ContactOf(me.Id, c.Subject) is { InView: true, Rung: >= Rung.Alerted })
-            .Select(c => (c.Subject, Chance: _survey.Plan(new FireOrder(c.Subject, mode.Name)).Shot?.Chance ?? 0))
+            .Select(c => (c.Subject, Chance: _survey.Plan(ShotAt(me, c.Subject, mode)).Shot?.Chance ?? 0))
             .OrderByDescending(t => t.Chance)
             .Select(t => t.Subject)
             .ToList();
     }
 
-    internal static FireMode Usual(Soldier me) => me.Weapon.Mode("Standard") ?? me.Weapon.Modes[0];
+    internal static FireMode Usual(Soldier me) => me.Main.Mode("Standard") ?? me.Main.Modes[0];
 
     public void Choose(string id)
     {
@@ -299,7 +299,7 @@ public sealed partial class Intent : Node
         if (Actions.FirstOrDefault(a => a.Id == id) is not { } action) return;
         // A shot that cannot be taken still opens the panel, which says why, so long as there is somebody to aim at.
         var kind = id.Split(':')[0];
-        if (action.Refusal is { } refusal && (kind != "fire" || Targets().Count == 0))
+        if (action.Refusal is { } refusal && (kind is not ("fire" or "pistol") || Targets().Count == 0) && (kind != "knife" || KnifeTargets().Count == 0))
         {
             Refuse(refusal);
             return;
@@ -313,7 +313,7 @@ public sealed partial class Intent : Node
                 Cancel();
                 return;
             }
-            FireMode = me.Weapon.Mode(id[5..]);
+            FireMode = me.Main.Mode(id[5..]);
             var targets = Targets();
             var keep = Target is { } t && targets.Contains(t) ? Target : targets.Cast<int?>().FirstOrDefault();
             Mode = Mode.Aim;
@@ -324,12 +324,18 @@ public sealed partial class Intent : Node
 
         switch (kind)
         {
+            case "pistol":
+                TakePistol(me);
+                break;
+            case "knife":
+                TakeKnife();
+                break;
             case "overwatch" or "ambush":
                 var mode = kind == "overwatch" ? Mode.Overwatch : Mode.Ambush;
                 if (Mode == mode) Arc = Arcs[(Array.IndexOf(Arcs, Arc) + 1) % Arcs.Length];
                 SetMode(mode, id);
                 break;
-            case "grenade" or "smoke":
+            case "grenade" or "smoke" or "gas":
                 if (Mode == Mode.Grenade && Selected == id) Cancel();
                 else SetMode(Mode.Grenade, id);
                 break;
@@ -371,6 +377,11 @@ public sealed partial class Intent : Node
     private void StepTarget(int by)
     {
         if (!Open) return;
+        if (Mode == Mode.Knife)
+        {
+            NextToKnife(by);
+            return;
+        }
         var targets = Targets();
         if (targets.Count == 0)
         {
@@ -392,7 +403,10 @@ public sealed partial class Intent : Node
         switch (Mode)
         {
             case Mode.Aim when Target is { } target && FireMode is { } mode:
-                Give(new FireOrder(target, mode.Name));
+                Give(ShotAt(me, target, mode));
+                break;
+            case Mode.Knife when Target is { } prey:
+                Stab(me, prey);
                 break;
             case Mode.Overwatch:
                 Give(new OverwatchOrder(ArcBearing(me), Arc));
@@ -434,9 +448,9 @@ public sealed partial class Intent : Node
     {
         var targets = Targets();
         var best = Target ?? targets.Cast<int?>().FirstOrDefault();
-        foreach (var mode in me.Weapon.Modes)
+        foreach (var mode in me.Main.Modes)
         {
-            var plan = best is { } t ? _survey.Plan(new FireOrder(t, mode.Name)) : null;
+            var plan = best is { } t ? _survey.Plan(Rifle(me, t, mode)) : null;
             yield return new ActionView
             {
                 Id = $"fire:{mode.Name}",
@@ -452,6 +466,8 @@ public sealed partial class Intent : Node
                 Badge = mode.Rounds > 1 ? $"x{mode.Rounds}" : null,
             };
         }
+
+        foreach (var quiet in Quietly(me, best)) yield return quiet;
 
         yield return new ActionView
         {
@@ -491,6 +507,16 @@ public sealed partial class Intent : Node
                 Id = "smoke", Kind = ActionKind.Smoke, Name = "Smoke", Badge = me.Smokes.ToString(), Cost = smoke, Refusal = Short(me, smoke),
                 Detail = "Throw smoke: nobody sees through it, they or we, for three rounds. Rounds still go through.",
             };
+
+        if (me.Gases > 0)
+        {
+            var gas = _survey.Plan(new ThrowOrder(me.Hex, GrenadeKind.Gas)).Cost;
+            yield return new ActionView
+            {
+                Id = "gas", Kind = ActionKind.Gas, Name = "Gas", Badge = me.Gases.ToString(), Cost = gas, Refusal = Short(me, gas),
+                Detail = "Fills a room: nobody in it calls or aims, and whoever stays in it is out cold. Ours too.",
+            };
+        }
 
         var ready = _survey.Plan(new ReadyWeaponOrder());
         var kinetic = me.Weapon.Family == Rules.Battles.WeaponFamily.Kinetic;
@@ -533,7 +559,7 @@ public sealed partial class Intent : Node
     private static string? Short(Soldier me, int cost) => cost > me.Ap ? Survey.Short(cost - me.Ap) : null;
 
     private static string? Unloaded(Soldier me)
-        => me.Weapon.Magazine > 0 && me.Loaded == 0 ? "The magazine is empty" : null;
+        => me.Main.Magazine > 0 && me.LoadedIn(me.Main) == 0 ? "The magazine is empty" : null;
 
     /// <summary>What cutting the power is good for, and what it brings.</summary>
     public const string Dark = "Kills the alarm, the lamps and the energy fence";
@@ -764,7 +790,11 @@ public sealed partial class Intent : Node
         }
         if (!Open)
             return;
-        if (Targets().Contains(id)) ClickEnemy(id);
+        if (Mode == Mode.Knife && KnifeTargets().Contains(id))
+        {
+            if (Target == id) Confirm(); else Aim(id);
+        }
+        else if (Targets().Contains(id)) ClickEnemy(id);
         else if (_cast.Of(id) is { Showing: not Showing.Hidden } enemy)
         {
             _camera.GlideTo(new Vector2(enemy.Feet.X, enemy.Feet.Z));
@@ -814,7 +844,7 @@ public sealed partial class Intent : Node
         }
 
         // A click on the ground while aiming is more likely a slip than an order to run out into it.
-        if (Mode == Mode.Aim) return;
+        if (Mode is Mode.Aim or Mode.Knife) return;
 
         if (Direct is { } direct)
         {

@@ -1,0 +1,172 @@
+seed 11 night 11
+move -44.17,18.50 walk
+end
+move -35.51,11.50 walk
+end
+move -44.17,16.50 walk
+end
+move -45.03,21.00 walk
+end
+move -34.64,-13.00 walk
+end
+move -41.57,-2.00 walk
+end
+move -41.57,0.00 walk
+end
+move -41.57,6.00 walk
+end
+move -25.98,-34.00 walk
+end
+move -34.64,-16.00 walk
+end
+move -41.57,-19.00 walk
+end
+move -36.37,-5.00 walk
+end
+move -25.11,-35.50 walk
+end
+move -27.71,-33.00 walk
+end
+move -32.04,-20.50 walk
+end
+move -32.91,-34.00 walk
+end
+end
+move -27.71,-37.00 walk
+end
+move -26.85,-34.50 walk
+end
+move -29.44,-33.00 walk
+end
+end
+end
+end
+end
+end
+end
+end
+end
+end
+end
+end
+end
+move -10,-32.2 walk
+move -14,-31.5 walk
+turn s
+end
+move -16,-31.7 walk
+turn se
+crouch
+end
+move -18.5,-31.5 walk
+turn se
+end
+move -21,-31 walk
+turn se
+end
+move -6,-20 walk
+crouch
+turn e
+end
+move -11,-22.5 walk
+crouch
+turn sw
+end
+watch 190 120
+watch E4 60
+move -5,-15.5 crouch
+watch 135 120
+watch E4 60
+answer Lin hold
+move -5,-17 walk
+crouch
+door main-rear
+turn se
+end
+watch 190 120
+move -3,-15 crouch
+door main-store
+move 1.5,-13.2 crouch
+watch 100 180
+watch 125 120
+move 0,-13.2 crouch
+watch 100 120
+watch 190 120
+move 4,-14 crouch
+ambush 0 120
+move -17,-30 crouch
+turn 200
+end
+move 4.6,-14 c
+door main-core
+spring E6
+answer Rey 3
+throw 5.5,-19
+end
+watch 180 120
+answer Oka hold
+stand
+fire E4 standard
+fire E4 burst
+move 2,-13.5 walk
+end
+move 3.7,-15 c
+turn 40
+fire E4 standard
+move 3,-16.5 c
+use
+end
+answer Oka hold
+answer Oka 3
+fire E7 burst
+crouch
+end
+move -10,-32 w
+fire E1 standard
+crouch
+end
+move -5,-20 w
+watch 225 120
+move -6,-22 w
+end
+stand
+fire E8 standard
+fire E8 standard
+end
+stand
+watch 170 120
+move -12,-31 w
+watch 190 120
+move -16,-32 w
+crouch
+end
+answer Oka hold
+answer Rey 1
+move -27,-34 w
+end
+watch 160 120
+move -28,-37 w
+end
+answer Oka 3
+move -34,-36 w
+end
+move -31.18,-33.00 walk
+end
+move -35.51,-33.50 walk
+end
+move -45.90,-35.50 walk
+end
+move -46.77,-37.00 walk
+end
+move -48.50,-37.00 walk
+end
+end
+end
+leave
+leave
+move -47.63,-36.50 walk
+end
+move -48.50,-37.00 walk
+leave
+move -48.50,-37.00 walk
+leave

@@ -27,7 +27,7 @@ public sealed record Approach(string Name, IReadOnlyList<Point> Via, bool Forced
 /// A stand-in for a decent player: goes in low by one of the ways, keeps together, looks before it crosses, opens fire when several of them
 /// can, fights from cover, takes the core and gets out. It exists to measure the other side by, not to be beaten.
 /// </summary>
-public sealed class SquadBot : IMind
+public sealed partial class SquadBot : IMind
 {
     private static readonly MindModel Skill = new() { Mistake = 1.5, Caution = 1.0, PoorShot = 0.2, TaskPull = 0.4 };
 
@@ -80,6 +80,7 @@ public sealed class SquadBot : IMind
         var fire = offer.Options.Where(o => o.Action == ReactionAction.Fire && o.Shot is not null).OrderByDescending(o => o.Shot!.ExpectedDamage - o.Cost * 0.03).FirstOrDefault();
         var hold = offer.Options.FirstOrDefault(o => o.Action == ReactionAction.Hold) ?? offer.Suggested;
         var about = view.ContactOn(offer.Subject);
+        if (offer.Kind == ReactionKind.Interrupt) return (offer.Suggested.Shot?.Chance ?? offer.Suggested.Knife?.Chance ?? 1) >= 0.3 ? offer.Suggested : hold;
         if (offer.Kind == ReactionKind.Ambush && fire is not null) return _word == view.Round || _loud || about?.Mind.Noticed >= Rung.Alerted ? fire : hold;
         if (!_loud && about?.Mind.Noticed is null or < Rung.Searching && (fire?.Shot?.DownChance ?? 0) < 0.35) return hold;
         if (fire is not null && fire.Shot!.Chance >= 0.25) return fire;
@@ -91,7 +92,7 @@ public sealed class SquadBot : IMind
     {
         var upTo = view.LogLength;
         foreach (var e in view.EventsFrom(_heardTo))
-            if (e is ShotFired or ShotGlimpsed or AlarmRaised or Hurt) _loud = true;
+            if (e is ShotFired shot && shot.Weapon != Armoury.QuietPistol.Name || e is ShotGlimpsed or AlarmRaised || e is Hurt hurt && (!hurt.Quietly || view.Own.Any(o => o.Id == hurt.Soldier))) _loud = true;
         if (view.Contacts.Any(c => c.InView && c.Mind.Noticed >= Rung.Alerted)) _loud = true;
         _heardTo = upTo;
         if (_loud && _loudSince < 0) _loudSince = view.Round;
@@ -110,6 +111,9 @@ public sealed class SquadBot : IMind
         }).ToList();
         var futile = turn.Futile;
         var mission = view.Mission;
+        if (OutOfGas(view, me) is { } air) return (air, "out of the gas");
+        if (!_rash && Quietly(view, me, mates, ref turn) is { } quietly) return quietly;
+        if (_loud && me.Drawn && Can(view, new DrawOrder(false))) return (new DrawOrder(false), "the rifle again");
 
         // Hands on the thing we came for.
         var take = new UseOrder(mission.Core == CoreState.InPlace ? view.Field.Site.Places.FirstOrDefault(p => p.Kind == PlaceKind.Objective)?.Id : null);

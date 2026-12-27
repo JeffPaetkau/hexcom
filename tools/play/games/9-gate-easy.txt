@@ -1,0 +1,88 @@
+seed 103 night 103 way gate level easy
+move -15,28 w
+crouch
+end
+move -17.32,30.00 w
+crouch
+end
+move -12.12,34.00 w
+crouch
+end
+move -14.72,28.50 w
+crouch
+end
+ambush 80 120
+move -14,28 c
+fire E2 standard
+fire E2 standard
+end
+move -14,29 w
+fire E1 standard
+end
+answer Rey 3
+move -13,31 w
+fire E5 burst
+end
+crouch
+watch 60 120
+watch 50 120
+watch 50 120
+reload
+watch 60 120
+move -6,26 w
+crouch
+watch 60 120
+move -8,30 w
+fire E4 standard
+crouch
+end
+move -10,31 w
+turn E4
+crouch
+watch 50 120
+move -9,28 w
+crouch
+watch 60 120
+answer Lin 1
+watch 50 120
+end
+move -5,30 w
+turn 45
+crouch
+watch 50 120
+end
+move -4,26 w
+crouch
+watch 60 120
+move 2,26 w
+turn 30
+throw 11,12
+move 0,25 w
+crouch
+end
+move 0,27 w
+crouch
+watch 50 120
+move -3,28 w
+crouch
+watch 60 120
+move 9,18 w
+move 8,23 w
+crouch
+end
+watch 115 120
+answer Mor 3
+answer Oka 1
+answer Lin 1
+move 0,28 w
+turn 125
+fire E9 standard
+fire E9 snap
+crouch
+end
+move -3,29 w
+turn 118
+fire E9 standard
+fire E9 standard
+end
+withdraw

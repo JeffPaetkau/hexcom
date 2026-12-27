@@ -29,6 +29,8 @@ public sealed record RuleBook
 
     public SmokeRules Smoke { get; init; } = new();
 
+    public QuietRules Quiet { get; init; } = new();
+
     public MissionRules Mission { get; init; } = new();
 }
 

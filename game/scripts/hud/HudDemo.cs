@@ -34,7 +34,7 @@ public partial class HudDemo : Node3D
     private static readonly string[] Moments =
     {
         "orders", "hover", "hover-far", "aiming", "aiming-refused", "refused", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
-        "contact", "alarm", "round", "bunched", "few", "controls", "core-other", "door", "shot-past", "fired-far", "hover-perhaps", "hover-full", "hover-safe", "danger", "danger-aiming", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-alike", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "credits", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
+        "contact", "alarm", "round", "bunched", "few", "controls", "core-other", "door", "shot-past", "fired-far", "quiet-bar", "knife", "knife-walk", "knife-stares", "knife-refused", "pistol", "pistol-startled", "pistol-fight", "gas", "gas-ours", "gas-refused", "hover-perhaps", "hover-full", "hover-safe", "danger", "danger-aiming", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-alike", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "credits", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
     };
 
     public override void _Ready()
@@ -355,6 +355,45 @@ public partial class HudDemo : Node3D
         new() { Id = "call", Kind = ActionKind.CallIn, Name = "Radio", Cost = 8, Refusal = "Nothing new to tell", Detail = "Tell the others where everybody he knows of is" },
     };
 
+    // ---- The three quiet things, with figures as the rules have them
+
+    private static HudState Quietly(HudState s) => s with
+    {
+        Soldier = s.Soldier! with { Gases = 1, Pistol = new WeaponView { Name = "Silenced pistol", Rounds = 8, Magazine = 8, Spare = 1 } }, Hover = null,
+        Enemies = s.Enemies.Select(e => e.Id == "gate1" ? e with { Mind = Mind.Unaware, Sureness = 0, Noticed = null } : e).ToArray(),
+        Actions = s.Actions.Concat(new ActionView[]
+        {
+            new() { Id = "pistol", Kind = ActionKind.Pistol, Name = "Silenced pistol, aimed", Cost = 50, Badge = "8", Detail = "Puts down whoever suspects nothing. Heard 14 m. Again for a quicker shot" },
+            new() { Id = "knife", Kind = ActionKind.Knife, Name = "Knife", Cost = 25, Detail = "Sure and silent if he has no idea; from beside him" },
+            new() { Id = "gas", Kind = ActionKind.Gas, Name = "Gas", Cost = 30, Badge = "1", Detail = "Fills a room: nobody in it calls or aims, and whoever stays is out cold" },
+        }).ToArray(),
+    };
+
+    private static KnifeView Stab() => new()
+    {
+        Id = "gate1", Name = "Sentry", Cost = 25, Chance = 1, Why = "He has no idea of you", Heard = 6, Index = 1, Count = 2, Stir = new(Stir.None, "Nobody we know of would hear it", "his fall is heard 6 m"),
+    };
+
+    private static TargetView Silenced() => new()
+    {
+        Id = "gate1", Name = "Sentry", Mode = "Silenced pistol, aimed", Cost = 50, Chance = 0.79f, Reasons = new[] { new ChanceReason("Range 11 m"), new ChanceReason("5 of the 50 to draw it") }, DamageMin = 9, DamageMax = 11,
+        Drops = "One hit is enough: he suspects nothing", Heard = 14, Stir = new(Stir.None, "Nobody we know of would hear it", "heard 14 m, no flash"), Index = 1, Count = 2,
+    };
+
+    /// <summary>The six places round somebody: those behind him unseen.</summary>
+    private static KnifeSpot[] Around(string id, Vector3 at, int best, int cost) => Enumerable.Range(0, 6).Where(i => i != 5).Select(i =>
+    {
+        var a = Mathf.DegToRad(i * 60);
+        return new KnifeSpot(at + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)), cost + (i - best) * 3, i is 1 or 2 or 3 or 0, i == best);
+    }).ToArray();
+
+    private static Vector3[] Floor(Func<Vector3, bool> within)
+    {
+        var all = new List<Vector3>();
+        for (var r = -24; r < 24; r++) for (var q = -24; q < 24; q++) if (new Vector3(r * 0.8660254f, 0, q + (r & 1) * 0.5f) is var p && within(p)) all.Add(p);
+        return all.ToArray();
+    }
+
     private static readonly TurnSlot[] Order =
     {
         new() { Id = "reyes", Name = "Reyes", Role = "Leader", Acting = true },
@@ -510,6 +549,52 @@ public partial class HudDemo : Node3D
                 _hud.StandIns = false;
                 _hud.ShowExchange(new Exchange("Somebody unseen", null, false, "Reyes", null, "From the north-east", "Reyes is down", ExchangeResult.Down) { CameFrom = 45, TargetAt = _heads["reyes"] + Vector3.Down * 0.6f });
                 break;
+            case "quiet-bar":
+                state = Quietly(state) with { Hover = null };
+                break;
+            case "knife":
+                state = Quietly(state) with { Selected = "knife", Preview = new ApPreview(29, 46), Knife = Stab() with { StepsIn = true, Cost = 29, Spots = Around("gate1", new Vector3(-7.4f, 0, -5.2f), 2, 0) } };
+                break;
+            case "knife-walk":
+                state = Quietly(state) with { Selected = "knife", Preview = new ApPreview(38, 37), Knife = Stab() with { Walk = 38, Chance = null, Stir = null, Why = "Sure, if he still has no idea of you then", Spots = Around("gate1", new Vector3(-7.4f, 0, -5.2f), 2, 38) } };
+                break;
+            case "knife-stares":
+                state = Quietly(state) with
+                {
+                    Selected = "knife", Preview = new ApPreview(25, 50), Moments = new MomentView[] { new("gate1", "Calling it in", 1.6f, 0.64f, true) },
+                    Knife = Stab() with { Chance = 0.5f, Why = "He looks at you, and has his hands full", InTime = false, Stir = new(Stir.Look, "Patrolman would hear the struggle", "it is heard 3.5 m, his fall 6 m"), Spots = Around("gate1", new Vector3(-7.4f, 0, -5.2f), 0, 0) },
+                };
+                break;
+            case "knife-refused": state = Quietly(state) with { Selected = "knife", Knife = Stab() with { Refusal = "He is looking straight at him" } }; break;
+            case "pistol": state = Quietly(state) with { Selected = "pistol", Preview = new ApPreview(50, 25), Target = Silenced() }; break;
+            case "pistol-startled":
+                state = Quietly(state) with
+                {
+                    Selected = "pistol", Preview = new ApPreview(35, 40), Moments = new MomentView[] { new("gate1", "Staring", 1.4f, 0.7f, false) },
+                    Target = Silenced() with { Mode = "Silenced pistol, standard", Cost = 35, Chance = 0.68f, InTime = true, Drops = "One hit is enough: he is startled" },
+                };
+                break;
+            case "pistol-fight": state = Quietly(state) with { Selected = "pistol", Preview = new ApPreview(50, 25), Target = Silenced() with { Drops = null, Hp = 26, HpMax = 26, DamageMin = 9, DamageMax = 11, HitsToDrop = 3, Stir = new(Stir.Known, "He would know at once", "heard 14 m, no flash") } }; break;
+            case "gas":
+                state = Quietly(state) with
+                {
+                    Selected = "gas", Preview = new ApPreview(30, 45),
+                    Gas = new GasView
+                    {
+                        Cost = 30, Closed = false, GoneRound = 5, Cells = Floor(p => p.X > -3.5f && p.X < 7 && p.Z > -11.6f && p.Z < -6.2f || p.X > 2.2f && p.X < 5.8f && p.Z >= -6.4f && p.Z < -2.6f),
+                        Doors = new GasDoor[] { new(new Vector3(2.6f, 0, -6.3f), new Vector3(5.4f, 0, -6.3f), true), new(new Vector3(-3.6f, 0, -10), new Vector3(-3.6f, 0, -8), false) },
+                        Inside = new GasRow[] { new("Sentry", false, 0.92f, 0.84f), new("Officer", false, 0.61f, 0.52f, 1) }, Stir = new(Stir.Look, "Tower watch would hear the canister", "8 m, and the coughing as far"),
+                    },
+                };
+                break;
+            case "gas-ours":
+                state = Quietly(state) with
+                {
+                    Selected = "gas", Preview = new ApPreview(30, 45),
+                    Gas = new GasView { Cost = 30, Thin = true, GoneRound = 4, FallsShort = 0.18f, Cells = Floor(p => new Vector2(p.X - 4.6f, p.Z - 5.4f).Length() < 2.5f), Inside = new GasRow[] { new("Ito", true, 0.95f, 0), new("Sentry", false, 0.4f, 0) }, Stir = new(Stir.None, "Nobody we know of would hear it") },
+                };
+                break;
+            case "gas-refused": state = Quietly(state) with { Selected = "gas", Gas = new GasView { Refusal = "Too far to throw by 6 m" } }; break;
             case "fired-far":
                 state = state with { Markers = state.Markers.Where(m => m.Id != "steps").Append(new() { Id = "known-9", Kind = MarkerKind.LastSeen, At = new Vector3(9, 0, -9), Radius = 10, Label = "Rifleman", News = "fired" }).ToArray() };
                 break;

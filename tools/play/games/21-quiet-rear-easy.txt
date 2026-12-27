@@ -1,0 +1,139 @@
+seed 101 night 101 way rear level easy force trainees
+move -25.11,-34.50 crouch
+end
+move -24.25,-33.00 crouch
+end
+move -23.38,-34.50 crouch
+end
+move -25.11,-33.50 crouch
+end
+move -19.05,-31.00 crouch
+end
+move -19.92,-30.50 crouch
+end
+move -17.32,-31.00 crouch
+end
+move -19.05,-29.00 crouch
+end
+move -14.72,-26.50 crouch
+end
+move -14.72,-28.50 crouch
+end
+move -12.99,-28.50 crouch
+end
+move -15.59,-28.00 crouch
+end
+move -10.39,-27.00 crouch
+end
+move -9.53,-24.50 crouch
+end
+move -10.39,-24.00 crouch
+end
+move -11.26,-21.50 crouch
+end
+move -6.93,-23.00 crouch
+move -4.33,-21.50 crouch
+end
+move -8.66,-20.00 crouch
+move -6.06,-21.50 crouch
+end
+move -3.46,-20.00 crouch
+end
+move -6.06,-20.50 crouch
+end
+move -3.46,-16.00 crouch
+move -1.73,-15.00 crouch
+end
+move -5.20,-17.00 crouch
+end
+move -3.46,-16.00 crouch
+end
+move -3.46,-17.00 crouch
+end
+move -0.87,-13.50 crouch
+move 3.46,-14.00 crouch
+end
+move -0.87,-14.50 crouch
+end
+move 1.73,-14.00 crouch
+turn 30
+end
+move -3.46,-14.00 crouch
+end
+watch s
+end
+door main-core
+move 3,-15 crouch
+fire E3 standard pistol
+move 3.46,-16.00 crouch
+use
+end
+move 4.33,-16.50 crouch
+end
+pistol
+move 0.87,-13.50 crouch
+end
+move -11.26,-23.50 crouch
+end
+move -9.53,-22.50 crouch
+end
+move -4.33,-17.50 crouch
+end
+move -11.26,-24.50 walk
+end
+move -23.38,-31.50 walk
+end
+move -21.65,-30.50 walk
+end
+move -19.05,-28.00 walk
+end
+move -24.25,-34.00 walk
+end
+move -29.44,-37.00 walk
+move -28.58,-37.50 walk
+end
+move -31.18,-36.00 walk
+end
+move -30.31,-39.50 walk
+end
+move -29.44,-40.00 walk
+end
+move -29.44,-37.00 walk
+end
+move -26.85,-38.50 walk
+end
+move -30.31,-36.50 walk
+end
+move -31.18,-36.00 walk
+end
+move -26.85,-37.50 walk
+end
+answer all suggested
+answer all suggested
+answer all suggested
+answer all suggested
+move -30.31,-41.50 walk
+end
+move -29.44,-39.00 walk
+move -28.58,-39.50 walk
+end
+move -29.44,-39.00 walk
+end
+move -26.85,-40.50 walk
+move -26.85,-39.50 walk
+end
+move -28.58,-39.50 walk
+end
+move -26.85,-40.50 walk
+end
+move -26.85,-39.50 walk
+end
+move -29.44,-39.00 walk
+end
+answer all suggested
+answer all suggested
+move -28.58,-39.50 walk
+end
+move -40.70,-38.50 walk
+end
+move -43.30,-37.00 walk

@@ -1,0 +1,128 @@
+seed 302 night 302 way pad level normal force trainees
+move 41.57,-28.00 crouch
+end
+move 44.17,-28.50 crouch
+end
+move 45.90,-29.50 crouch
+end
+move 45.90,-31.50 crouch
+end
+move 42,-27 c
+end
+move 42,-23 c
+end
+move 38,-23 c
+end
+move 42,-26 c
+end
+move 40,-21 c
+end
+move 36,-20 c
+end
+move 34,-20 c
+end
+move 38,-22 c
+end
+throw 44,-3
+end
+move 38,-20 c
+fire E1 aimed
+move 36,-19 w
+end
+move 28,-21 w
+end
+move 23,-23 w
+move 23,-22 w
+crouch
+end
+move 22,-21 w
+throw 1,-21
+end
+move 23,-23 w
+throw 2,-22
+move 17,-23 w
+crouch
+end
+move 22,-23 w
+end
+move 27,-22 w
+end
+move 8,-22 w
+watch 265 60
+move 6,-22 w
+end
+move 10,-22 w
+end
+move 13,-23 w
+end
+move -3,-17 w
+move -2,-17 w
+end
+move -1,-21 w
+end
+move -2,-15 w
+end
+move -3,-19 w
+end
+move 2,-14 w
+door main-core
+throw 5,-16
+move 0,-14 w
+end
+move -1,-14 w
+smoke 3,-14
+crouch
+end
+move -2,-15 w
+watch 240 120
+move 3,-16 w
+use
+move 1,-14 w
+end
+move -7,-20 w
+watch 180 120
+move -8,-23 w
+end
+smoke -3,-13
+move -6,-22 w
+end
+move -8,-26 w
+end
+move -19,-31 w
+end
+move -7,-27 w
+watch 150 120
+crouch
+watch 150 120
+answer Mor 3
+answer Rey 2
+move -8,-19 w
+fire E8 aimed
+smoke -9,-14
+end
+move -20,-32 w
+end
+move -36.37,-34.00 w
+end
+move -18,-30 w
+end
+move -19,-31 w
+end
+move -37.24,-34.50 walk
+end
+move -35.51,-33.50 walk
+end
+move -51.10,-36.50 walk
+end
+move -36.37,-34.00 walk
+end
+move -48.50,-37.00 walk
+end
+move -48.50,-40.00 walk
+end
+move -46.77,-38.00 walk
+end
+leave
+leave
+leave
+leave

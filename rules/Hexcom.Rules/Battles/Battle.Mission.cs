@@ -22,7 +22,10 @@ public sealed partial class Battle
     public MissionState Mission => new(
         _core, _core == CoreState.Carried ? Carrier!.Hex : _coreAt, Carrier?.Id, _exits, _alarm, _reliefRound, _reliefHere, _verdict,
         new MissionStatistics(Round, Squad.Count(s => s.Left), Squad.Count(s => s.Down), _everyone.Count(s => s.Side == Side.Hostile && s.Down),
-            Squad.Sum(s => s.Record.Shots), Squad.Sum(s => s.Record.Hits), _firstShot, _firstSpotted, _alarmRound), _powerCut, ReliefBy)
+            Squad.Sum(s => s.Record.Shots), Squad.Sum(s => s.Record.Hits), _firstShot, _firstSpotted, _alarmRound)
+        {
+            SquadCold = Squad.Count(s => s.OutCold), HostilesCold = _everyone.Count(s => s.Side == Side.Hostile && s.OutCold),
+        }, _powerCut, ReliefBy)
     {
         WorkLeft = _core == CoreState.InPlace ? CoreWorkLeft : 0, WorkNow = _core == CoreState.InPlace ? CoreWorkNow : 0, WorkInAll = (int)Math.Round(Rules.Prices.TakeCore),
         StandLocked = StandLocked, Unlocking = AtTheStand?.Id,

@@ -1,0 +1,92 @@
+seed 304 night 304 way rear level normal force trainees
+move -19.92,-33.50 w
+end
+move -21.65,-33.50 w
+end
+move -18.19,-33.50 w
+end
+move -23.38,-33.50 w
+end
+move -12,-32 w
+crouch
+end
+move -9,-33 w
+crouch
+end
+move -13,-33 w
+crouch
+end
+move -10,-31 w
+crouch
+end
+throw 0,-22
+fire E2 aimed
+end
+throw 1,-22
+move -7,-27 w
+end
+move -9,-26 w
+end
+move -10,-27 w
+end
+move -3,-15 w
+end
+move -3,-17 w
+end
+move -5,-18 w
+end
+watch 110 120
+move 2,-14 w
+door main-core
+smoke 3,-15
+move -1,-14 w
+end
+move 3,-16 w
+use
+move 1,-14 w
+end
+move -3,-13 w
+watch 95 120
+watch 110 120
+smoke 1,-14
+move -5,-20 w
+end
+move -10,-27 w
+end
+watch 110 120
+move -10,-26 w
+end
+move -5,-28 w
+watch 180 120
+smoke -11,-25
+move -14,-32 w
+watch 170 120
+answer Lin hold
+move -20,-35 w
+end
+move -20,-37 w
+end
+move -13,-35 w
+end
+move -31.18,-33.00 walk
+end
+move -37.24,-35.50 walk
+end
+move -37.24,-36.50 walk
+end
+move -30.31,-35.50 walk
+end
+move -46.77,-38.00 walk
+end
+move -46.77,-36.00 walk
+end
+move -51.10,-36.50 walk
+end
+move -45.03,-39.00 walk
+end
+leave
+leave
+leave
+move -50.23,-40.00 walk
+end
+leave

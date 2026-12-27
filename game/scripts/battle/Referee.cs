@@ -15,10 +15,23 @@ namespace Hexcom.Game.Play;
 public sealed record OwnState(int Id, string Name, Role Role, Firearm Weapon, Hex Hex, float Facing, Stance Stance, int Hp, int HpMax, int Ap, int Bank,
     int Loaded, int Heat, int Grenades, int Smokes, HeldArc? Held, bool CarriesCore, bool Down, bool Left, SoldierRecord Record, string? Title = null)
 {
+    /// <summary>What he shoots with when nothing is said, which need not be what he has in his hands: that is <see cref="Weapon"/>.</summary>
+    public required Firearm Main { get; init; }
+    public int MainLoaded { get; init; }
+
+    /// <summary>His second weapon, what is in it and how many full magazines are left for it. Null when he has none.</summary>
+    public Firearm? Sidearm { get; init; }
+    public int SidearmLoaded { get; init; }
+    public int SidearmMagazines { get; init; }
+    public int Gases { get; init; }
+
     public bool InPlay => !Down && !Left;
 
     public static OwnState Of(Soldier s) => new(s.Id, s.Name, s.Role, s.Weapon, s.Hex, (float)s.Facing, s.Stance, s.HitPoints, s.Stats.HitPoints, s.Ap, s.Bank,
-        s.Loaded, s.Heat, s.Grenades, s.Smokes, s.Held, s.CarriesCore, s.Down, s.Left, s.Record, s.Title);
+        s.Loaded, s.Heat, s.Grenades, s.Smokes, s.Held, s.CarriesCore, s.Down, s.Left, s.Record, s.Title)
+    {
+        Main = s.Main, MainLoaded = s.LoadedIn(s.Main), Sidearm = s.Sidearm, SidearmLoaded = s.Sidearm is { } second ? s.LoadedIn(second) : 0, SidearmMagazines = s.SidearmMagazines, Gases = s.Gases,
+    };
 }
 
 /// <summary>How a man of theirs looked when one of ours had him in view: what he had left, out of how much. Told when he comes into view; how things stand afterwards is in the <see cref="Snapshot"/>.</summary>

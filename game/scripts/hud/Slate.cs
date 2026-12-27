@@ -279,7 +279,7 @@ public partial class SlatePlot : HudPart
         }
     }
 
-    protected override bool Wants(HudState s) => Slate && s.Soldier is not null && s.Phase != HudPhase.Reaction && s.Target is null && s.Blast is null && s.Smoke is null && !Hud.LogOpen;
+    protected override bool Wants(HudState s) => Slate && s.Soldier is not null && s.Phase != HudPhase.Reaction && s.Target is null && s.Blast is null && s.Smoke is null && s.Knife is null && s.Gas is null && !Hud.LogOpen;
 
     public override void Arrange(Vector2 screen)
     {
