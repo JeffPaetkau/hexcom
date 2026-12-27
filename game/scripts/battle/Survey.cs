@@ -21,6 +21,7 @@ public sealed class Survey
 
     private readonly SideView _view;
     private readonly Dictionary<Order, OrderPlan> _plans = new();
+    private readonly Dictionary<(Hex, ThrowOrder), OrderPlan> _throws = new();
     private readonly Dictionary<(Hex, Stance), HexReport> _reports = new();
     private Reach? _reach;
     private List<Barrier> _tall = new();
@@ -47,6 +48,13 @@ public sealed class Survey
         Report(me.Hex, me.Stance);
         Plan(new EndTurnOrder());
         foreach (var order in OnTheBar(me)) Plan(order);
+        // The first place out of reach costs several milliseconds after every order, and all others nothing.
+        foreach (var place in _view.Field.Site.Places)
+            if (place.At.Hex() is var far && !Reach!.Contains(far) && _view.Field.CanStand(far))
+            {
+                Plan(new MoveOrder(far, Gait));
+                break;
+            }
         foreach (var contact in _view.ContactsOf(me.Id))
             if (contact.InView && contact.Rung >= Rung.Alerted)
                 foreach (var mode in me.Weapon.Modes) Plan(new FireOrder(contact.Subject, mode.Name));
@@ -80,6 +88,7 @@ public sealed class Survey
     public void Forget()
     {
         _plans.Clear();
+        _throws.Clear();
         _reports.Clear();
         _reach = null;
     }
@@ -97,7 +106,17 @@ public sealed class Survey
     public Reach? Reach => Active is { } a ? _reach ??= Timed("reach", () => _view.Reach(a, Gait)) : null;
 
     public OrderPlan Plan(Order order)
-        => _plans.TryGetValue(order, out var plan) ? plan : _plans[order] = Timed(order.GetType().Name, () => _view.Plan(order));
+        => _plans.TryGetValue(order, out var plan) ? plan : _plans[order] = Told(Timed(order.GetType().Name, () => _view.Plan(order)));
+
+    /// <summary>A throw from a hex he could walk to, standing there as he stands now.</summary>
+    public OrderPlan ThrowFrom(Hex hex, ThrowOrder toss)
+        => _throws.TryGetValue((hex, toss), out var plan) ? plan
+            : _throws[(hex, toss)] = Told(Timed("throw from there", () => _view.ThrowFrom(Active!, hex, Active!.Stance, toss.At, toss.Kind)));
+
+    /// <summary>Where only points are lacking it is said how many. A way too far says so itself.</summary>
+    private static OrderPlan Told(OrderPlan plan) => plan is { Allowed: false, Far: null, Short: > 0 } ? plan with { Refusal = Short(plan.Short) } : plan;
+
+    public static string Short(int points) => points == 1 ? "1 point short" : $"{points} points short";
 
     public HexReport Report(Hex hex, Stance stance)
         => _reports.TryGetValue((hex, stance), out var report) ? report : _reports[(hex, stance)] = Timed("report", () => _view.Report(hex, stance));

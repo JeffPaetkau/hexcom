@@ -98,6 +98,9 @@ public partial class BattleHud : CanvasLayer
     /// <summary>Ctrl is held: everything known is put into words.</summary>
     public bool More { get; private set; }
 
+    /// <summary>Shift is held: what is in his hand is to be thrown from another place, which the cursor now chooses.</summary>
+    public bool Elsewhere { get; private set; }
+
     /// <summary>The cursor in units of the layout.</summary>
     public Vector2 Cursor { get; private set; }
 
@@ -352,6 +355,12 @@ public partial class BattleHud : CanvasLayer
 
     // ---- Input. All in one place, so that nothing on the screen takes a click it has no use for.
 
+    public override void _Notification(int what)
+    {
+        // Let go of in another window, a key is never told to have come up.
+        if (what == NotificationApplicationFocusOut) More = Elsewhere = false;
+    }
+
     public override void _Process(double delta)
     {
         using var part = Stalls.Of("hud");
@@ -461,6 +470,7 @@ public partial class BattleHud : CanvasLayer
     {
         var key = e.Keycode != Key.None ? e.Keycode : e.PhysicalKeycode;
         if (key == Key.Ctrl) { More = e.Pressed; return; }
+        if (key == Key.Shift) { Elsewhere = e.Pressed; return; }
         if (key == Key.Z && !e.Pressed) { RangeKey(false); return; }
         if (!e.Pressed || e.CtrlPressed || e.AltPressed || e.MetaPressed) return;
 

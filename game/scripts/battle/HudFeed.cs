@@ -96,7 +96,7 @@ public sealed class HudFeed
             Phase = phase,
             Round = _stage.Round,
             Soldier = own is null ? null : SoldierOf(own, sights),
-            Preview = plan is { Allowed: true, Cost: > 0 } ? new ApPreview(plan.Cost, plan.BankAfter) : null,
+            Preview = plan is { Allowed: true, Cost: > 0 } ? new ApPreview(plan.Cost + (Walk() is { Allowed: true } walk ? walk.Cost : 0), plan.BankAfter) : null,
             Order = Slots(),
             Actions = open ? _intent.Actions.Select(Warned).ToList() : Array.Empty<ActionView>(),
             Selected = _intent.Selected,
@@ -105,7 +105,7 @@ public sealed class HudFeed
             Blast = open && _intent is { Mode: Mode.Grenade, Selected: not "smoke" } ? Throwing() : null,
             Smoke = open && _intent is { Mode: Mode.Grenade, Selected: "smoke" } ? Smoking() : null,
             Target = open ? Aiming() : null,
-            Hover = open && _intent.Mode == Mode.Move ? HoverOf(move) : null,
+            Hover = !open ? null : _intent.Mode == Mode.Move ? HoverOf(move) : _intent.ThrowsFrom is null ? null : HoverOf(MovePlanned()) is { } there ? there with { Throw = ThrownFrom() } : null,
             Enemies = _stage.Contacts.Where(c => _cast.Of(c.Subject) is { Showing: not Showing.Hidden }).Select(TagOf).ToList(),
             Squad = _stage.Own.Where(o => !o.Left).Select(o => TagOf(o, sights)).ToList(),
             Markers = Markers(),
@@ -120,6 +120,27 @@ public sealed class HudFeed
             ? _survey.Plan(new MoveOrder(hex, _survey.Gait))
             : null;
 
+    /// <summary>The way to a place he cannot get to this turn, or why there is none. Null where nobody can stand.</summary>
+    private OrderPlan? FarPlanned()
+        => _intent.Direct is null && _intent.Hover is { } hex && _survey.Active is { } me && hex != me.Hex && _survey.Reach is { } reach && !reach.Contains(hex) && _survey.Report(hex, me.Stance).Standable
+            ? _survey.Plan(new MoveOrder(hex, _survey.Gait))
+            : null;
+
+    /// <summary>The throw in hand: from where he stands, or from the place he might go to for it.</summary>
+    private OrderPlan? Tossed()
+        => _intent.Landing is not { } at ? null : _intent.ThrowsFrom is { } hex ? _survey.ThrowFrom(hex, _intent.ThrowAt(at)) : _survey.Plan(_intent.ThrowAt(at));
+
+    /// <summary>The walk before that throw.</summary>
+    private OrderPlan? Walk() => _intent.Mode == Mode.Grenade && _intent.ThrowsFrom is not null ? MovePlanned() : null;
+
+    /// <summary>What becomes of the throw from there, in a line for the card. Of a place too far off the card says that already.</summary>
+    private (string, bool)? ThrownFrom()
+    {
+        if (Tossed() is not { Far: null } toss) return null;
+        if (toss.Allowed) return (toss.Throw is { Leans: true } ? "The throw clears from there, leaning out" : "The throw clears from there", true);
+        return (toss.Short > 0 ? $"{Survey.Short(toss.Short)} to throw from there" : $"No throw from there: {char.ToLowerInvariant(toss.Refusal![0])}{toss.Refusal[1..]}", false);
+    }
+
     /// <summary>The plan of whatever a click or a confirmation would do now.</summary>
     private OrderPlan? Pointed()
     {
@@ -127,7 +148,7 @@ public sealed class HudFeed
         return _intent.Mode switch
         {
             Mode.Aim when _intent is { Target: { } t, FireMode: { } m } => _survey.Plan(new FireOrder(t, m.Name)),
-            Mode.Grenade when _intent.Cursor is { } at => _survey.Plan(_intent.ThrowAt(at)),
+            Mode.Grenade => Tossed(),
             Mode.Move => _intent.Direct is { } direct ? _survey.Plan(direct.Order) : MovePlanned(),
             _ => null,
         };
@@ -266,7 +287,7 @@ public sealed class HudFeed
             if (shot.LeansTo is not null) reasons.Add(new ChanceReason("Leaning out"));
             if (contact.Stance == Stance.Crouching) reasons.Add(new ChanceReason("Crouching"));
             if (mode.Rounds == 1) reasons.Add(new ChanceReason(mode.Aim > 1.1 ? "Aimed, steadier" : mode.Aim < 0.9 ? "Snap, wilder" : "Unhurried"));
-            if (_stage.FiredThisTurn(me.Id)) reasons.Add(new ChanceReason("Not his first shot this turn"));
+            if (shot.Worse is { } worse) reasons.Add(new ChanceReason(worse));
             if (shot.BreaksGlass) reasons.Add(new ChanceReason("Through glass"));
         }
         if (plan.Warning is { } warning) reasons.Add(new ChanceReason(char.ToUpperInvariant(warning[0]) + warning[1..]));
@@ -309,11 +330,12 @@ public sealed class HudFeed
     /// <summary>What a grenade at the cursor may do, to ours as well.</summary>
     private BlastView? Throwing()
     {
-        if (_intent.Cursor is not { } at) return null;
-        var plan = _survey.Plan(_intent.ThrowAt(at));
-        if (plan.Blast is not { } blast) return new BlastView { Cost = plan.Cost, Refusal = plan.Refusal ?? "He cannot throw there" };
+        if (Tossed() is not { } plan) return null;
+        var walk = Walk() is { Allowed: true } way ? way.Cost : (int?)null;
+        if (plan.Blast is not { } blast) return new BlastView { Cost = plan.Cost, Elsewhere = _intent.ThrowsFrom is not null, Refusal = plan.Far is { } far ? $"Too far to go by {(far.Short == 1 ? "1 point" : $"{far.Short} points")}" : plan.Refusal ?? "He cannot throw there" };
         return new BlastView
         {
+            Elsewhere = _intent.ThrowsFrom is not null, Walk = walk,
             Leaning = plan.Throw is { Leans: true },
             Cost = plan.Cost, Refusal = plan.Refusal, Warning = plan.Warning, FallsShort = (float)blast.Landings.Where(l => l.FallsShort).Sum(l => l.Chance),
             Caught = blast.Victims.Select(v => new BlastCatch(_stage.NameOf(v.Soldier),
@@ -328,11 +350,12 @@ public sealed class HudFeed
     /// <summary>Whom smoke at the cursor would hide from whom, as far as the squad knows where they are.</summary>
     private SmokeView? Smoking()
     {
-        if (_intent.Cursor is not { } at) return null;
-        var plan = _survey.Plan(_intent.ThrowAt(at));
-        if (plan.Smoke is not { } smoke) return new SmokeView { Cost = plan.Cost, Refusal = plan.Refusal ?? "He cannot throw there" };
+        if (Tossed() is not { } plan) return null;
+        var walk = Walk() is { Allowed: true } way ? way.Cost : (int?)null;
+        if (plan.Smoke is not { } smoke) return new SmokeView { Cost = plan.Cost, Elsewhere = _intent.ThrowsFrom is not null, Refusal = plan.Far is { } far ? $"Too far to go by {(far.Short == 1 ? "1 point" : $"{far.Short} points")}" : plan.Refusal ?? "He cannot throw there" };
         return new SmokeView
         {
+            Elsewhere = _intent.ThrowsFrom is not null, Walk = walk,
             Leaning = plan.Throw is { Leans: true },
             Cost = plan.Cost, Refusal = plan.Refusal, ThinsRound = smoke.ThinsRound, GoneRound = smoke.GoneRound, FallsShort = (float)smoke.Landings.Where(l => l.FallsShort).Sum(l => l.Chance),
             Cuts = smoke.Cuts.Select(c => new SmokeCut(_stage.NameOf(c.Own), _stage.NameOf(c.Enemy),
@@ -353,8 +376,9 @@ public sealed class HudFeed
         }
         var report = _survey.Report(hex, me.Stance);
         var lines = report.Lines;
-        // Out of reach or where he stands already, a card is worth its room only if there is somebody to have cover from.
-        if (move is null && (!report.Standable || report.Lines.Count == 0)) return null;
+        var far = FarPlanned();
+        // Where he stands already, a card is worth its room only if there is somebody to have cover from.
+        if (move is null && far is null && (!report.Standable || report.Lines.Count == 0)) return null;
 
         var covered = lines.Count(l => l.OfMe < 0.6);
         var worst = lines.Count == 0 ? 0 : lines.Max(l => l.OfMe);
@@ -371,7 +395,9 @@ public sealed class HudFeed
             Thing = here || move is not { Allowed: true, Door: { } through } ? Array.Empty<Vector3>() : CornersOf(new DoorOrder(through.DoorId)),
             Leans = here || move is { Allowed: true, Move: { } } ? Leans(hex, me.Stance) : null,
             Shot = here || move is not { Allowed: true, Move: { } } ? null : From(move.Move.Shots),
-            Note = here ? null : move?.Refusal ?? move?.Warning ?? (move is null ? "Too far this turn" : null),
+            WhyNot = far is null ? null : far.Far is { } way2 ? $"Too far by {(way2.Short == 1 ? "1 point" : $"{way2.Short} points")}" : far.Refusal,
+            Way = far?.Far?.By is { } by ? $"The way goes {by}" : null,
+            Note = here ? null : move?.Refusal ?? move?.Warning,
         };
     }
 
@@ -512,8 +538,8 @@ public sealed class HudFeed
 
         // Nobody has him in mind any more, but he kept a post there and nobody has seen it empty.
         list.AddRange(_stage.Faded.Where(c => _cast.Of(c.Subject) is not { Showing: not Showing.Hidden }).Select(Absent));
-        // A stranger may be heard right beside where a known man was last seen, so that figure does not answer for the noise. A cry is most likely his.
-        foreach (var n in _stage.Noises.Where(n => !list.Any(m => (m.Kind != MarkerKind.LastSeen || n.Noise == NoiseKind.Cry) && At(n.Place).DistanceTo(m.At) < 4f)))
+        // A stranger may be heard right beside where a known man was last seen, so that figure does not answer for the noise.
+        foreach (var n in _stage.Noises.Where(n => !list.Any(m => m.Kind != MarkerKind.LastSeen && At(n.Place).DistanceTo(m.At) < 4f)))
             list.Add(new MarkerView
             {
                 Id = $"noise-{n.Key}", Kind = MarkerKind.Sound, At = At(n.Place), Radius = (float)n.Blur, Label = Words.Label(n.Noise), Age = _stage.Round - n.Round,
@@ -635,16 +661,18 @@ public sealed class HudFeed
         using var part = Stalls.Of("feed.ground");
         var me = _intent.Open ? _survey.Active : null;
         // Both at once would be read as one: while the range is up the way to go is left to the path and the figure at its end.
-        if (me is null || _intent.Mode != Mode.Move || _hud.Ranging)
+        var going = _intent.Mode == Mode.Move || _intent.Pinned is not null;
+        if (me is null || !going || _hud.Ranging)
         {
             if (_reachShown is not null) _marks.HideReach();
             _reachShown = null;
         }
-        if (me is null || _intent.Mode != Mode.Move)
+        if (me is null || !going)
         {
             _marks.HidePath();
             _marks.HideGhost();
         }
+        if (me is null || _intent.Mode != Mode.Move) _marks.HideFar();
 
         if (_stage.OwnOf(_stage.Active) is { InPlay: true } active && _cast.Of(active.Id) is { } actor) _marks.ShowActive(actor.Feet);
         else _marks.HideActive();
@@ -793,9 +821,8 @@ public sealed class HudFeed
         _marks.HideSightLines();
     }
 
-    private void Moving(Soldier me)
+    private void Reachable(Soldier me)
     {
-        using var part = Stalls.Of("feed.moving");
         if (!_hud.Ranging && _survey.Reach is { } reach && !ReferenceEquals(reach, _reachShown))
         {
             _reachShown = reach;
@@ -812,6 +839,29 @@ public sealed class HudFeed
             }
             _marks.ShowReach(cells, _barriers!, At(me.Hex));
         }
+    }
+
+    /// <summary>The way to go and how he would stand at its end.</summary>
+    private void WayTo(Soldier me, OrderPlan? plan)
+    {
+        if (plan is { Allowed: true, Move: { } way } && _survey.Reach is { } reach)
+        {
+            _marks.ShowPath(way.Steps.Select(s => new PathStop(s.Spot.ToVector(), Survey.Band(me, reach.At(s.Hex)?.BankAfter ?? 0))).ToList());
+            _marks.ShowGhost(way.Steps[^1].Spot.ToVector(), (float)way.EndFacing, me.Stance == Stance.Crouching);
+        }
+        else
+        {
+            _marks.HidePath();
+            _marks.HideGhost();
+        }
+    }
+
+    private void Moving(Soldier me)
+    {
+        using var part = Stalls.Of("feed.moving");
+        Reachable(me);
+        if (_intent.HoverUnit is null && FarPlanned() is { Far: { } far }) _marks.ShowFar(far.Steps.Select(s => s.Spot.ToVector()).ToList(), far.Turning is { } turn ? At(turn) : null);
+        else _marks.HideFar();
 
         if (_intent.HoverUnit is { } unit && _cast.Of(unit) is { } pointed)
         {
@@ -837,17 +887,7 @@ public sealed class HudFeed
         var plan = MovePlanned();
         var useful = _intent.HoverDoor is not null || _intent.HoverPlace is not null;
         _marks.ShowCursor(At(hex), plan is { Allowed: true } ? CursorKind.Move : useful || hex == me.Hex ? CursorKind.Neutral : CursorKind.Refused);
-        if (plan is { Allowed: true, Move: { } way })
-        {
-            var reach2 = _survey.Reach!;
-            _marks.ShowPath(way.Steps.Select(s => new PathStop(s.Spot.ToVector(), Survey.Band(me, reach2.At(s.Hex)?.BankAfter ?? 0))).ToList());
-            _marks.ShowGhost(way.Steps[^1].Spot.ToVector(), (float)way.EndFacing, me.Stance == Stance.Crouching);
-        }
-        else
-        {
-            _marks.HidePath();
-            _marks.HideGhost();
-        }
+        WayTo(me, plan);
 
         var lines = _survey.Report(hex, me.Stance).Lines;
         if (lines.Count == 0) _marks.HideSightLines();
@@ -876,15 +916,20 @@ public sealed class HudFeed
     {
         using var part = Stalls.Of("feed.lob");
         _marks.HideSightLines();
-        if (_intent.Cursor is not { } at)
+        if (_intent.Landing is not { } at || Tossed() is not { } plan)
         {
             PutAway();
             _marks.HideCursor();
             return;
         }
-        var plan = _survey.Plan(_intent.ThrowAt(at));
-        // Refused, it is the usual throw from where he stands that is drawn: the one the reason is about.
-        var hand = plan.Throw?.From.ToVector() ?? At(me.Hex) + Vector3.Up * (float)Body.EyeHeight(Stance.Standing);
+        var from = _intent.ThrowsFrom ?? me.Hex;
+        if (_intent.Pinned is not null)
+        {
+            Reachable(me);
+            WayTo(me, Walk());
+        }
+        // Refused, it is the usual throw from where he would stand that is drawn: the one the reason is about.
+        var hand = plan.Throw?.From.ToVector() ?? At(from) + Vector3.Up * (float)Body.EyeHeight(Stance.Standing);
         var peak = (float)(plan.Throw?.Peak ?? Fx.Lob.Usual);
         _marks.ShowLandings(plan is { Allowed: true, Blast.Landings: { } landings } ? landings.Select(l => (At(l.At), (float)l.Chance, l.FallsShort)).ToList() : null);
         if (_intent.Selected == "smoke")

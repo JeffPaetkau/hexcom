@@ -199,6 +199,21 @@ public sealed class Solids : IRoom
         return nearest * most;
     }
 
+    /// <summary>Where something that flies on in a straight line comes to a stop: the first thing in its way, or the ground, or as far as was asked.</summary>
+    public (Vector3 At, bool Stopped) Stop(Vector3 from, Vector3 way, float most)
+    {
+        way = way.Normalized() * most;
+        var nearest = 1f;
+        Along(from, from + way, box =>
+        {
+            if (Enters(box, from, way) is { } share) nearest = Math.Min(nearest, share);
+            return nearest < 1f;
+        });
+        for (var far = 0f; far < nearest * most; far += 0.5f)
+            if (from + way * (far / most) is var at && Ground(at) > at.Y) return (at with { Y = Ground(at) }, true);
+        return (from + way * nearest, nearest < 1f);
+    }
+
     /// <summary>Every box near a line, once each, from one end to the other until somebody has had enough.</summary>
     private void Along(Vector3 a, Vector3 b, Func<Box, bool> each)
     {

@@ -173,6 +173,30 @@ public partial class Marks : Node3D
 
     public void HidePath() => _path?.Fade();
 
+    /// <summary>
+    /// A way too long for this turn: thin, broken and grey, with a small cross where it turns away from the straight line. It is there to be understood,
+    /// not to be ordered, and must never be taken for <see cref="ShowPath"/>.
+    /// </summary>
+    public void ShowFar(IReadOnlyList<Vector3> places, Vector3? turning)
+    {
+        if (places.Count < 2) { HideFar(); return; }
+        var ribbon = new Ribbon();
+        ribbon.Line(Curve.Through(places.Select(p => new PathStop(p, ReachBand.Aimed)).ToList()).Points.Select(p => p + Vector3.Up * 0.06f).ToList(), FarGrey, 1f, 0f);
+        if (turning is { } at) ribbon.Cross(at + Vector3.Up * 0.3f, 0.22f, FarGrey);
+        _far ??= Add(new Projector("mark_line", 1, new ArrayMesh()));
+        _far.Set("half_width", 0.02f);
+        _far.Set("slack", 0.25f);
+        _far.Set("behind", 0.3f);
+        _far.Mesh = ribbon.Build();
+        _far.GlobalTransform = Transform3D.Identity;
+        _far.Show();
+    }
+
+    public void HideFar() => _far?.Fade();
+
+    private static readonly Color FarGrey = new(0.80f, 0.82f, 0.82f, 0.6f);
+    private Projector? _far;
+
     /// <summary>Show where the soldier would stand and face. Compass degrees, 0 north, clockwise.</summary>
     public void ShowGhost(Vector3 at, float facingDegrees, bool crouched = false)
     {
@@ -541,7 +565,7 @@ public partial class Marks : Node3D
     // ---- all of them ---------------------------------------------------------------------------------------------------------
 
     /// <summary>Everything to do with planning a move, at once. Contacts, beacons and overwatch stay.</summary>
-    public void HidePlanning() { HideReach(); HideRange(); HideCursor(); HidePath(); HideGhost(); HideSightLines(); HideThrow(); HideNoise(); }
+    public void HidePlanning() { HideReach(); HideFar(); HideRange(); HideCursor(); HidePath(); HideGhost(); HideSightLines(); HideThrow(); HideNoise(); }
 
     public void HideAll() { HideRange(); _drawing.Clear(); foreach (var mark in _all) mark.Fade(); }
 

@@ -111,7 +111,7 @@ public partial class TargetPanel : HudPart
         }
         foreach (var reason in t.Reasons)
         {
-            this.Words(new Vector2(pad, y), Fit(reason.Label, Body, 15, 200), Body, 15, Soft);
+            this.Words(new Vector2(pad, y), Fit(reason.Label, Body, 15, reason.Points is null ? W - 2 * pad : 200), Body, 15, Soft);
             if (reason.Points is { } points)
             {
                 var colour = points > 0 ? Good : points < 0 ? Amber : Faint;
@@ -303,6 +303,8 @@ public partial class HexTip : HudPart
         var lines = new List<Line>();
         if (_shown is not { } h) return lines;
         if (h.KnownEnemies > 0 && h.SeenBy > 0) lines.Add(new(h.KnownEnemies == 1 ? "In his sight" : $"In sight of {h.SeenBy} of {h.KnownEnemies}", Amber));
+        if (h.Way is { } way) lines.Add(new(way, Soft));
+        if (h.Throw is { } thrown) lines.Add(new(thrown.Words, thrown.Clears ? Good : Amber));
         if (h.Gain is { } gain) lines.Add(new(gain, Good));
         if (h.Note is { } note) lines.Add(new(note, Amber));
         foreach (var risk in h.Risks) lines.Add(new(risk, Amber));
@@ -339,10 +341,12 @@ public partial class HexTip : HudPart
         return lines;
     }
 
+    private const string Cannot = "Cannot go there";
+
     private Vector2 Tall()
     {
         var lines = Lines();
-        var width = _shown?.Does is { } does ? 80f + HudStyle.Width(does, Strong, 15) : 120f;
+        var width = _shown?.Does is { } does ? 80f + HudStyle.Width(does, Strong, 15) : _shown is { Cost: null } no ? 24f + HudStyle.Width(no.WhyNot ?? Cannot, Strong, 15) : 120f;
         foreach (var line in lines) width = Mathf.Max(width, line.Width);
         var height = 32f + lines.Count * 18 + (lines.Count > 0 ? 6 : 0);
         return new Vector2(width, height);
@@ -366,7 +370,7 @@ public partial class HexTip : HudPart
             if (h.Does is { } does) this.WordsRight(new Vector2(Home.Size.X - 12, 9), does, Strong, 15, Ink);
             else if (h.Strides > 0) this.WordsRight(new Vector2(Home.Size.X - 12, 10), h.Strides == 1 ? "1 stride" : $"{h.Strides} strides", Body, 14, Soft);
         }
-        else this.Words(new Vector2(12, 9), "Cannot go there", Strong, 15, Amber);
+        else this.Words(new Vector2(12, 9), h.WhyNot ?? Cannot, Strong, 15, h.WhyNot is null ? Amber : Soft);
         var y = 32f;
         foreach (var line in Lines())
         {

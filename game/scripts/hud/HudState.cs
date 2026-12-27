@@ -328,7 +328,16 @@ public sealed record HexView
     /// <summary>Which ones, by <see cref="EnemyTag.Id"/>: a line goes from the hex to each and their badges light. Empty draws none.</summary>
     public IReadOnlyList<string> Watchers { get; init; } = Array.Empty<string>();
 
-    /// <summary>Why he cannot go ("too far this turn"), or a warning worth a line ("in his overwatch arc"). Null for neither.</summary>
+    /// <summary>Why he cannot go there at all this turn, in the place of the price: "Too far by 23 points". Null leaves "Cannot go there".</summary>
+    public string? WhyNot { get; init; }
+
+    /// <summary>And which way it would be: "The way goes round by the fence".</summary>
+    public string? Way { get; init; }
+
+    /// <summary>With something to throw in hand: whether the throw would clear from there, and what is said of it.</summary>
+    public (string Words, bool Clears)? Throw { get; init; }
+
+    /// <summary>Why he cannot go, or a warning worth a line ("in his overwatch arc"). Null for neither.</summary>
     public string? Note { get; init; }
 
     /// <summary>What else the move would risk, a line each: seen on the way, too little left to react.</summary>

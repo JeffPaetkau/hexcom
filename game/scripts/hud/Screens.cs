@@ -835,6 +835,7 @@ public partial class PauseScreen : HudScreen
             ("1  2  3", "The weapon’s ways to fire"),
             ("4  5", "Overwatch, ambush"),
             ("6  7", "Grenade, smoke"),
+            ("Shift", "Hold: throw it from another place"),
             ("8", "Reload"),
             ("9", "Stand or crouch"),
             ("0", "Call it in"),

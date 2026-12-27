@@ -19,6 +19,8 @@ public static class Scenarios
         "start" => b => Ours(b),
         "contact" or "overwatch" => b => Ours(b) && Sees(b),
         "aiming" or "shot" or "burst" => b => Ours(b) && Sees(b) && b.View(Side.Player).ContactsOf(b.Active!.Id).Any(c => c.InView && b.Plan(new FireOrder(c.Subject)) is { Allowed: true, Shot.Chance: > 0.3 }) && (name != "burst" || b.Active!.Weapon.Mode("Burst") is not null),
+        // The same once more in one turn.
+        "second" => b => Ours(b) && Sees(b) && b.View(Side.Player).ContactsOf(b.Active!.Id).Any(c => c.InView && b.Plan(new FireOrder(c.Subject)) is { Allowed: true, Shot.Worse: not null }),
         "grenade" => b => Ours(b) && Sees(b) && b.Active!.Grenades > 0 && b.View(Side.Player).ContactsOf(b.Active.Id).Any(c => c.InView && c.Rung >= Rung.Alerted && b.Plan(new ThrowOrder(c.Place)).Allowed),
         "smoke" => b => Ours(b) && Sees(b) && b.Active!.Smokes > 0,
         "reaction" => b => b.Phase == Phase.Reaction && b.Window!.Asked == Side.Player,

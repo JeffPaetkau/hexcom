@@ -1107,6 +1107,11 @@ public partial class RaidScene : Node3D
             return;
         }
         if (_asked.Hover is { } at) _intent.CursorAt = new Vector3(at.X, _site.HeightAt(at.X, at.Y), at.Y);
+        if (_asked.Pin is { } pin)
+        {
+            _intent.Choose(_asked.ThrowsSmoke ? "smoke" : "grenade");
+            _intent.PinAt = new Vector3(pin.X, _site.HeightAt(pin.X, pin.Y), pin.Y);
+        }
         if (_asked.Shot is null || _asked.When is not null || _pictures.Waiting) return;
         if (_asked.Scenario is { } scenario)
         {

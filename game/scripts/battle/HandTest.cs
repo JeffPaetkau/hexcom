@@ -218,6 +218,23 @@ public sealed partial class HandTest : Node
             // Think for a while: he must still be seen to walk afterwards.
             await Frames(400);
 
+            // Out of reach: how far short he is, and no order from a click.
+            var beyond = _referee.View.Reach(me, Gait.Crouched);
+            if (Enumerable.Range(-60, 121).SelectMany(q => Enumerable.Range(-60, 121).Select(r => new Hex(me.Hex.Q + q, me.Hex.R + r)))
+                    .Where(h => !beyond.Contains(h) && _referee.View.Field.CanStand(h) && Clear(h) && _referee.View.Plan(new MoveOrder(h, Gait.Crouched)).Far is not null)
+                    .OrderBy(h => h.DistanceTo(me.Hex)).Skip(20).Cast<Hex?>().FirstOrDefault() is { } off)
+            {
+                await Move(OnScreen(off));
+                await Frames(10);
+                var far = _intent.Hover is { } on && on != me.Hex ? _referee.View.Plan(new MoveOrder(on, Gait.Crouched)).Far : null;
+                Check("out of reach the card says by how much", far is not null && _hud.State.Hover?.WhyNot?.Contains($" {far.Short} point") == true, $"{_intent.Hover}, wanted {off}: {_hud.State.Hover?.WhyNot} {far?.Short}");
+                await Picture();
+                log = _referee.View.LogLength;
+                await Click(OnScreen(off));
+                await Frames(10);
+                Check("and a click there sends nobody", _referee.View.LogLength == log && _intent.Open);
+            }
+
             // Point, then walk.
             Hex[] Goals() => _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost is > 15 and < 40 && Clear(r.Hex)).OrderBy(r => r.Hex.Q).Select(r => r.Hex).ToArray();
             for (var i = 0; i < 4 && Goals().Length == 0; i++)
@@ -317,6 +334,32 @@ public sealed partial class HandTest : Node
                 await Frames(10);
                 Check("and what it would do there is said", _hud.State.Smoke is { Refusal: null }, $"aimed at {place}, cursor on {(_intent.Cursor is { } c ? Hex.At(c.X, c.Z) : null)}, panel {(_hud.State.Smoke is { } v ? v.Refusal ?? "fine" : "none")}, screen {OnScreen(place)}");
                 await Picture();
+
+                // From another place: Shift keeps where it lands, and the cursor chooses where he goes.
+                var landing = _intent.Cursor;
+                Button(Key.Shift, true);
+                await Frames(3);
+                var from = _referee.View.Reach(thrower, Gait.Crouched).All.Where(r => r.Cost > 0 && r.Hex != thrower.Hex && Clear(r.Hex) && _referee.View.ThrowFrom(thrower, r.Hex, thrower.Stance, place, GrenadeKind.Smoke).Allowed).OrderBy(r => r.Cost).Select(r => (Hex?)r.Hex).FirstOrDefault();
+                if (from is null) GD.Print($"hand: nowhere to go to for that throw, with {thrower.Ap} points");
+                if (from is { } spot)
+                {
+                    await Move(OnScreen(spot));
+                    await Frames(10);
+                    Check("with Shift held it still lands there and is thrown from where he points", _intent.Pinned == landing && _intent.ThrowsFrom == spot && _hud.State.Smoke is { Elsewhere: true, Refusal: null, Walk: > 0 } && _hud.State.Hover?.Throw is { Clears: true },
+                        $"{_intent.Pinned} {landing}, from {_intent.ThrowsFrom} not {spot}, {_hud.State.Smoke?.Refusal}, {_hud.State.Hover?.Throw}");
+                    await Picture();
+                    await Click(OnScreen(spot));
+                    Button(Key.Shift, false);
+                    await Frames(20);
+                    await Ours();
+                    Check("a click goes there with the smoke still in hand", thrower.Hex == spot && thrower.Smokes == had && _intent is { Mode: Mode.Grenade, Selected: "smoke" }, $"{thrower.Hex} {spot}, {thrower.Smokes} of {had}, {_intent.Mode} {_intent.Selected}");
+                    await Frames(90);
+                    await Move(OnScreen(place));
+                    await Frames(10);
+                }
+                Button(Key.Shift, false);
+                await Frames(3);
+                Check("let go, the cursor says again where it lands", _intent.Pinned is null);
                 await Click(OnScreen(place));
                 await Frames(20);
                 await Ours();
@@ -342,9 +385,11 @@ public sealed partial class HandTest : Node
             await Right(new Vector2(900f, 330f));
             Check("a right click backs out of it", _intent.Mode == Mode.Move);
             await Press(Key.Key4);
+            // By what happened and not by whose turn it is: a quick man may have the next one too, and without a picture it comes at once.
+            log = _referee.View.LogLength;
             await Click(new Vector2(900f, 330f));
             await Frames(5);
-            Check("a click on the ground sets it and ends his turn", _referee.Busy || _referee.View.Active != me || me.Held is not null);
+            Check("a click on the ground sets it and ends his turn", _referee.Busy || _referee.View.LogLength > log);
 
             // Now let turns go by with the end-turn key, answering whatever is asked.
             for (var turns = 0; turns < 6 && _referee.Battle.Phase != Phase.Over; turns++)
@@ -353,10 +398,10 @@ public sealed partial class HandTest : Node
                 if (_referee.Battle.Phase == Phase.Over) break;
                 await Keys();
                 await Ours();
-                var who = _referee.View.Active;
+                log = _referee.View.LogLength;
                 await Frames(25);
                 await Press(Key.Backspace);
-                Check("Backspace ends the turn", _referee.Busy || _referee.View.Active != who || !_intent.Open);
+                Check("Backspace ends the turn", _referee.Busy || _referee.View.LogLength > log || !_intent.Open);
             }
         }
         catch (Exception e)

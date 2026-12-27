@@ -24,10 +24,12 @@ public abstract partial class ThrowPanel : HudPart
 
     protected const float RefusedTall = 98f;
 
-    protected void PaintRefusal(string no)
+    protected static string Titled(string name, bool elsewhere) => elsewhere ? $"{name}, from there" : name;
+
+    protected void PaintRefusal(string no, bool elsewhere)
     {
         this.Words(new Vector2(Pad, 42), Fit(no, Strong, 16, W - 2 * Pad), Strong, 16, Amber);
-        this.Words(new Vector2(Pad + this.Key(new Vector2(Pad, 71), "Esc", Faint, 17) + 6, 72), "back", Body, 14, Soft);
+        PaintKeys(71, elsewhere);
     }
 
     protected void PaintRule(ref float y)
@@ -46,11 +48,21 @@ public abstract partial class ThrowPanel : HudPart
 
     protected void PaintAway(ref float y, GivesAway away) => PaintLine(ref y, away.Text, away.Bad ? Amber : Soft);
 
-    protected void PaintThrow(int cost, Color edge)
+    /// <summary>From another place it is the walk there that is ordered; he has it in his hand still when he has got there.</summary>
+    protected void PaintThrow(int cost, Color edge, bool elsewhere, int? walk)
     {
         var y = Home.Size.Y - 56;
-        Order(new Rect2(8, y, W - 16, 27), "throw", "Throw", $"{cost} AP", edge, () => Hud.RaiseConfirm());
-        this.Words(new Vector2(Pad + 6 + this.Key(new Vector2(Pad, y + 32), "Esc", Faint, 17), y + 33), "back", Body, 14, Soft);
+        Order(new Rect2(8, y, W - 16, 27), "throw", elsewhere ? "Go there first" : "Throw", $"{(elsewhere ? walk ?? 0 : cost)} AP", edge, () => Hud.RaiseConfirm());
+        PaintKeys(y + 32, elsewhere);
+    }
+
+    private void PaintKeys(float y, bool elsewhere)
+    {
+        if (elsewhere) return;
+        var x = Pad + this.Key(new Vector2(Pad, y), "Esc", Faint, 17) + 6;
+        x += this.Words(new Vector2(x, y + 1), "back", Body, 14, Soft) + 16;
+        x += this.Key(new Vector2(x, y), "Shift", Faint, 17) + 6;
+        this.Words(new Vector2(x, y + 1), "from another place", Body, 14, Soft);
     }
 
     protected static string Ago(int rounds) => rounds == 1 ? "a round ago" : $"{rounds} rounds ago";
