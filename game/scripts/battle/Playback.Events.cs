@@ -497,7 +497,7 @@ public sealed partial class Playback
     private static Gun GunOf(string weapon, Family family) => weapon switch
     {
         "Energy carbine" => Gun.EnergyCarbine, "Beam rifle" => Gun.EnergyRifle, "Submachine gun" or "Pistol" => Gun.Smg,
-        "Long rifle" => Gun.Marksman, _ => family == Family.Energy ? Gun.EnergyRifle : Gun.Rifle,
+        "Long rifle" => Gun.Marksman, "Guard rifle" or "Squad gun" => Gun.GuardRifle, "Silenced pistol" => Gun.QuietPistol, _ => family == Family.Energy ? Gun.EnergyRifle : Gun.Rifle,
     };
 
     private Surface SurfaceOf(Struck struck, string? id, int? soldier) => struck switch
@@ -674,8 +674,8 @@ public sealed partial class Playback
         var landing = new Landing(to, SurfaceOf(s.Struck, null, s.StruckSoldier)) { Lost = s.Struck == Struck.Nothing };
         var viewer = _stage.OwnOf(_stage.Viewer) is { } own ? At(own.Hex) : to;
         _hud.AddLog(new LogLine($"A shot from the {Bearings.Words(Bearings.From(viewer, from))}.", LogKind.Warning));
-        PastThem(s.Family == Family.Energy ? Gun.EnergyRifle : Gun.Rifle, from, new[] { (to, s.StruckSoldier, s.Struck != Struck.Nothing) }, null);
-        HoldFor(_effects.Fire(s.Family == Family.Energy ? Gun.EnergyRifle : Gun.Rifle, from, new[] { landing }, MarkSide.Theirs), 4, () =>
+        PastThem(s.Family == Family.Energy ? Gun.EnergyRifle : Gun.GuardRifle, from, new[] { (to, s.StruckSoldier, s.Struck != Struck.Nothing) }, null);
+        HoldFor(_effects.Fire(s.Family == Family.Energy ? Gun.EnergyRifle : Gun.GuardRifle, from, new[] { landing }, MarkSide.Theirs), 4, () =>
         {
             var hurt = s.StruckSoldier is { } struck && _stage.IsOurs(struck) ? struck : (int?)null;
             var damage = _waiting.TakeWhile(i => i is not (Snapshot or ShotFired or ShotGlimpsed)).OfType<Hurt>().Where(h => h.Soldier == hurt).Sum(h => h.Damage);
@@ -758,7 +758,7 @@ public sealed partial class Playback
         var from = d.By is { } by && _cast.Of(by) is { } a ? a.Feet : lost.Feet + Bearings.Ahead(lost.Bearing);
         _cast.Drop(lost, from, false);
         Ear?.PlayAt(Cue.HurtLast, lost.Chest);
-        Ear?.PlayAt(Cue.BodyFall, lost.Feet);
+        Ear?.Fall(GD.Randf() switch { < 0.5f => Part.Knees, < 0.8f => Part.Trunk, _ => Part.Limb }, Under(lost.Feet), lost.Feet);
         _hud.Pop(lost.Figure.HeadTop, "Down", PopKind.Killed);
         _hud.AddLog(new LogLine($"{Capital(NameOf(d.Soldier))} is down.", ours ? LogKind.Warning : LogKind.Ours));
         if (ours) _hud.Announce(new Banner("SOLDIER DOWN", NameOf(d.Soldier), BannerKind.Grave));

@@ -14,12 +14,18 @@ public enum Cue
     // Feet and bodies.
     StepDirt, StepConcrete, StepMetal, CrouchStep, BodyFall, Vault, Webbing, Hurt, HurtLast,
 
+    // Done so that nobody hears it. A knife is over at once if he had no idea, and a struggle if he had.
+    Knife, Struggle, LaidDown, GasPop, Cough,
+
     // The place.
     DoorOpen, DoorShut, AlarmPanel, RadioOurs, RadioTheirs, RadioKey, Shout, DropShip, DataCore, Sheet, ChainLink,
 
     // The interface: one worn switch, and nothing else.
     Tick,
 }
+
+/// <summary>What of a falling man touches the ground.</summary>
+public enum Part { Knees, Trunk, Limb, Gun }
 
 /// <summary>Everything that goes on until it is told to stop.</summary>
 public enum Loop { Wind, Generator, AlarmSiren, FieldHum, DropShipIdle }

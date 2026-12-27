@@ -1,16 +1,18 @@
 """
-What is cut from recordings rather than made: shots, their answers, steps, hands on steel. Where there is no recording of a thing it is put together from pieces of
+What is cut from recordings rather than made: shots, their answers, steps, hands on steel, cloth, glass, doors, wind. Where there is no recording of a thing it is put together from pieces of
 others, and where not even that will do it stays made (cues.py, place.py). Read last, so that what is here stands in for what has the same name there.
 
-The recordings are not in the repository (330 MB). They are looked for in HEXCOM_SOUND_MATERIAL, or in material/sound beside the worktrees; game/assets/sound/SOURCES.md
+The recordings are not in the repository (640 MB, and the film library). They are looked for in HEXCOM_SOUND_MATERIAL, or in material/sound beside the worktrees; game/assets/sound/SOURCES.md
 says where they come from.
 """
 import functools
+import glob
 import os
 import subprocess
 
 from synth import *
 from cues import cue
+from loops import loop
 
 HOME = os.environ.get('HEXCOM_SOUND_MATERIAL') or os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'material', 'sound'))
 GUNS = 'firearms/out/Prepared SFX Library/'
@@ -23,6 +25,14 @@ def read(name):
         raise SystemExit(f'No recordings in {HOME}: this sound cannot be made. Name others to make only those.')
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', os.path.join(HOME, name), '-ar', str(SR), '-ac', '2', '-f', 'f32le', '-'], capture_output=True, check=True).stdout
     return np.frombuffer(raw, 'f4').reshape(-1, 2).astype(float)
+
+
+def free(number):
+    """One of the Freesound recordings, by its number there."""
+    found = glob.glob(os.path.join(HOME, 'freesound', f'{number}__*'))
+    if not found:
+        raise SystemExit(f'No Freesound recording {number} in {HOME}.')
+    return 'freesound/' + os.path.basename(found[0])
 
 
 def mono(x):
@@ -48,6 +58,51 @@ def pitch(x, rate):
 
 def pick(rng, things):
     return things[int(rng.integers(len(things)))]
+
+
+def span(name, a, b, low=60):
+    """A stretch of a recording, one channel."""
+    return hp(mono(read(name))[int(a * SR):int(b * SR)], low, 3)
+
+
+def hushed(x, noise, most=16, over=1.6):
+    """The hiss of the film taken down, by what it is where nothing else is heard."""
+    n = 1024
+    _, _, q = signal.stft(noise, SR, nperseg=n, noverlap=768)
+    _, _, s = signal.stft(x, SR, nperseg=n, noverlap=768)
+    floor = np.mean(np.abs(q) ** 2, 1)[:, None] * over
+    gain = np.maximum(1 - floor / (np.abs(s) ** 2 + 1e-12), 0)
+    gain = signal.convolve2d(gain, np.ones((3, 5)) / 15, 'same')                            # no twittering
+    _, y = signal.istft(s * np.maximum(gain, 10 ** (-most / 20)), SR, nperseg=n, noverlap=768)
+    return y[:len(x)]
+
+
+def falling(x, quick, slow, rest):
+    """The fall that the film held up: most of it at once, the rest slowly."""
+    at = np.arange(len(x)) / SR
+    return x * ((1 - rest) * np.exp(-at / quick) + rest * np.exp(-at / slow))
+
+
+def closed(x, over):
+    """A loop: its end laid over its beginning, both at equal power, for neither knows the other's waves."""
+    k = int(over * SR)
+    y = x[:-k].copy()
+    w = np.linspace(0, np.pi / 2, k)
+    shape = (np.sin(w), np.cos(w)) if x.ndim == 1 else (np.sin(w)[:, None], np.cos(w)[:, None])
+    y[:k] = x[:k] * shape[0] + x[-k:] * shape[1]
+    return y
+
+
+def meeting(x, over, most):
+    """A loop of something that turns: cut where the end is most like the beginning, so that no stroke is lost or doubled."""
+    k, reach = int(over * SR), int(most * SR)
+    tail = x[-k - reach:]
+    at = int(np.argmax(signal.correlate(tail, x[:k], 'valid', 'fft')))
+    x = x[:len(x) - len(tail) + at + k]
+    w = np.linspace(0, 1, k)
+    y = x[:-k].copy()
+    y[:k] = x[:k] * w + x[-k:] * (1 - w)
+    return y
 
 
 # ---- places and sparks: made -----------------------------------------------------------------------------------------------------------
@@ -79,17 +134,6 @@ def answer(rng, seconds, dark, bottom, walls, lumps):
     return out
 
 
-def discharge(rng, seconds, drive, low):
-    y = silence(seconds)
-    put(y, friedlander(0.22), 0, 1.0)
-    for at in np.cumsum(rng.exponential(0.0035, 14)):                                       # the arc breaks and strikes again
-        put(y, friedlander(rng.uniform(0.06, 0.2)), at, rng.choice([-1, 1]) * np.exp(-at * 45) * rng.uniform(0.3, 0.9))
-    air = hp(white(rng, seconds), 1200) * decay(seconds * SR, seconds * 0.35, 0.0002)
-    put(y, unit(air), 0, 0.5)
-    put(y, thud(rng, low, 0.07), 0.001, 0.75)
-    return fade(fold(unit(early(rng, y, 10, 0.004, 0.05, 6000)), drive), 0.06)
-
-
 # ---- shots -----------------------------------------------------------------------------------------------------------------------------
 
 # Close by the muzzle, one round at a time: where in the file each begins.
@@ -100,6 +144,8 @@ BOLT = [('Tikka/W_29P.wav', 0.58), ('Tikka/W_29P.wav', 5.66), ('Arisaka/E_25P.wa
 PPSH = [('PPSh/P_30P.wav', t) for t in (0.97, 4.39, 8.24, 11.42, 15.09)]
 SWEDE = [('Carl Gustav M45/G_31P.wav', t) for t in (0.31, 3.50, 6.73)]
 SHOTGUN = [('Nova/O_21P.wav', 0.43), ('Nova/O_21P.wav', 3.47), ('Model 12/K_22P.wav', 0.84), ('Model 12/K_22P.wav', 7.45), ('Mossberg/N_30P.wav', 1.70), ('Mossberg/N_30P.wav', 4.96)]
+LIGHT = [('AR-15/D_32P.wav', 0.70), ('AR-15/D_32P.wav', 5.64), ('Savage 10 .300 Blackout/T_27P.wav', 0.95), ('Savage 10 .300 Blackout/T_27P.wav', 4.96)]
+PISTOLS = [('Walther PPQ/X_39P.wav', t) for t in (1.40, 6.44, 10.66)] + [('Bersa/F_47P.wav', t) for t in (0.33, 4.40)]
 SMALL = [('Ruger Mark III/R_35P.wav', 0.48), ('Ruger Mark III/R_35P.wav', 4.48), ('Ruger Single Six/S_14P.wav', 0.67), ('Ruger Single Six/S_14P.wav', 5.45)]
 
 # Down the range: the round goes by first, then the blast arrives, then everything round about answers for three seconds.
@@ -121,7 +167,7 @@ def family(which):
     Several guns of a kind, coloured alike: one soldier's rifle, not another one with every round. Only the shot: from 0.14 s on it is the place where it was recorded
     that is heard, and the game answers with its own.
     """
-    takes = [hp(mono(cut(GUNS + f, t, 0.5)), 45, 2) for f, t in {'rifle': AK + SKS, 'marksman': MOSIN + BOLT, 'smg': PPSH + SWEDE}[which]]
+    takes = [hp(mono(cut(GUNS + f, t, 0.5)), 45, 2) for f, t in {'light': LIGHT, 'rifle': AK + SKS, 'pistol': PISTOLS, 'marksman': MOSIN + BOLT, 'smg': PPSH + SWEDE}[which]]
     takes = [x / np.sqrt(np.sum(x ** 2)) for x in takes]
     colours = [bands(x)[1] for x in takes]
     mid, wanted = bands(takes[0])[0], np.mean(colours, 0)
@@ -156,9 +202,20 @@ def takes(name, count, lufs, quality=4):
     return keep
 
 
-@takes('rifle_body', 9, -18, 5)
+@takes('rifle_body', 8, -18, 5)
 def rifle_body(rng, i):
-    return body('rifle', i, 0.14, 2.2)
+    """Ours: a light round out of a short closed gun. Hard, dry, and over before the other side's has properly begun."""
+    x = hp(pitch(family('light')[i % 4], (1.0, 1.07)[i // 4]), 85)[:int(0.10 * SR)]
+    low = lp(pitch(family('light')[i % 4], 0.6), 300, 3)[:len(x)]
+    y = fold(unit(unit(x) + 0.35 * unit(hp(x, 1900)) + 0.4 * unit(low)), 2.8)
+    return fade(y * np.exp(-np.maximum(np.arange(len(y)) / SR - 0.012, 0) / 0.026), 0.04)
+
+
+@takes('guard_body', 9, -18, 5)
+def guard_body(rng, i):
+    """Theirs: older, heavier, slower. It barks, and one feels it."""
+    y = body('rifle', i, 0.16, 2.4, 0.95)
+    return fade(pitch(np.concatenate([y, silence(0.02)]), 0.88), 0.10)
 
 
 @takes('marksman_body', 8, -17, 5)
@@ -283,36 +340,61 @@ def clank(rng, rate=1.0, which=None, seconds=0.09):
     return unit(fade(x, 0.6 * len(x) / SR, 0.0005))
 
 
+# The rifle handled for its own sake, a microphone's length away: what one hears, from when, for how long.
+RIFLE = 393732
+OUT, IN = [(8.21, 0.30), (6.80, 0.42)], [(5.42, 0.32), (17.99, 0.40), (6.86, 0.40)]
+HOME_BOLT, DRAWN = [(4.985, 0.32), (9.18, 0.40), (13.985, 0.30)], [(0.99, 0.62), (16.14, 0.62)]
+CLICKS = [(3.060, 0.14), (4.612, 0.16), (15.080, 0.15)]
+
+
+def handled(at, seconds, low=170, number=RIFLE):
+    x = hp(mono(read(free(number)))[int(at * SR):int((at + seconds) * SR)], low, 3)
+    return unit(fade(x, seconds * 0.4, 0.002))
+
+
 @takes('rifle_works', 8, -26)
 def rifle_works(rng, i):
-    """Bolt back and home."""
-    y = silence(0.2)
-    put(y, clank(rng, 1.5, i, 0.03), 0.006, 0.6)
-    put(y, clank(rng, 1.25, i + 3, 0.06), 0.058 * rng.uniform(0.94, 1.06), 1.0)
-    return fade(y, 0.04)
+    """The bolt inside a closed housing: short, and with little of the top left."""
+    at, seconds = [(4.985, 0.06), (9.18, 0.06), (13.985, 0.06), (15.08, 0.05)][i % 4]
+    y = silence(0.12)
+    put(y, pitch(handled(at, seconds), rng.uniform(1.5, 1.7)), 0.004, 0.5)
+    put(y, pitch(handled(at, seconds), rng.uniform(1.15, 1.3)), 0.034, 1.0)
+    return fade(lp(y, 5200), 0.03)
+
+
+@takes('guard_works', 8, -26)
+def guard_works(rng, i):
+    """An open bolt, back and home, with some play in it."""
+    y = silence(0.24)
+    put(y, clank(rng, 1.3, i, 0.04), 0.008, 0.6)
+    put(y, pitch(handled(1.375, 0.12), rng.uniform(0.85, 0.95)), 0.072 * rng.uniform(0.94, 1.06), 0.8)
+    put(y, clank(rng, 1.0, i + 3, 0.07), 0.080 * rng.uniform(0.94, 1.06), 0.7)
+    return fade(lp(y, 6000), 0.05)
 
 
 for _name, _rate in (('marksman', 1.0), ('smg', 1.5)):
     takes(f'{_name}_works', 6, -26)(lambda rng, i, rate=_rate: fade(np.concatenate([clank(rng, rate, i, 0.05), clank(rng, rate * 0.85, i + 2, 0.07)]), 0.03))
 
 
-@takes('reload', 5, -20)
+@takes('reload', 6, -20)
 def reload(rng, i):
-    y = silence(1.7)
-    put(y, clank(rng, 1.7, i + 5, 0.04), 0.02, 0.45)                              # the catch
-    put(y, steel(rng, 0.95, i), 0.10, 0.35)                                                 # out it comes
-    put(y, rustle(rng, 0.5), 0.28, 0.22)                                                    # the pouch
-    put(y, clank(rng, 1.3, i + 6, 0.05), 0.82, 0.35)                                              # on to the lip
-    put(y, clank(rng, 0.8, i + 1, 0.12), 0.94, 1.0)                                               # home
-    put(y, thud(rng, 190, 0.03), 0.95, 0.3)
-    put(y, steel(rng, 1.05, i + 3), 1.28, 0.75)                                             # bolt back
-    put(y, clank(rng, 1.0, i + 4), 1.46, 0.95)                                              # and forward
-    return fade(y, 0.08)
+    """The catch and the magazine out, a hand at the pouch, the other one in, and the bolt let go or drawn."""
+    y = silence(2.1)
+    put(y, handled(*OUT[i % 2]), 0.02, 0.55)
+    put(y, cloth(rng, 0.55), 0.38, 0.12)
+    put(y, hard(rng), rng.uniform(0.5, 0.7), 0.12)
+    put(y, handled(*pick(rng, CLICKS)), rng.uniform(0.83, 0.88), 0.14)                      # on to the lip
+    put(y, handled(*IN[i % 3]), 0.93, 0.85)
+    if i % 2:
+        put(y, handled(*DRAWN[i // 2 % 2]), 1.42, 0.8)
+    else:
+        put(y, handled(*HOME_BOLT[i // 2]), 1.55, 0.9)
+    return fade(y, 0.2)
 
 
 @takes('dry_fire', 3, -26)
 def dry_fire(rng, i):
-    return fade(np.concatenate([clank(rng, 1.9, i, 0.05), silence(0.02)]), 0.03)
+    return handled(*CLICKS[i])
 
 
 # ---- boots ----------------------------------------------------------------------------------------------------------------------------------
@@ -345,13 +427,45 @@ def grit(rng, seconds, rate=1.0):
     return fade(unit(hp(x, 900)[:int(seconds * SR)]), min(seconds, len(x) / SR) * 0.4)
 
 
-def rustle(rng, seconds):
-    """Cloth and webbing out of dry leaves: slower, and with the crackle taken off."""
-    y = silence(seconds)
-    for at in (0.0, seconds * rng.uniform(0.35, 0.55)):
-        x = pitch(piece(pick(rng, LEAVES), 200), rng.uniform(0.5, 0.72))
-        put(y, unit(lp(x, 3600)) * np.hanning(len(x)) ** 0.7, at, rng.uniform(0.5, 1))
-    return fade(unit(y), seconds * 0.3)
+JACKET, WALKING = 555307, 788342
+MOVES = [(0.22, 0.62), (1.80, 0.78), (3.42, 0.52), (4.64, 0.44), (12.85, 0.80)]             # an arm, a turn, a tug
+LONG = [(8.25, 3.8), (14.40, 2.4)]
+
+
+def cloth(rng, seconds):
+    """A jacket being moved in, or trousers walked in, for so long."""
+    kind = rng.uniform()
+    if kind < 0.4:
+        at, long_ = pick(rng, MOVES)
+        x = read(free(JACKET))[int(at * SR):int((at + long_) * SR)]
+    elif kind < 0.7:
+        at, long_ = pick(rng, LONG)
+        at += rng.uniform(0, max(0, long_ - seconds * 1.1))
+        x = read(free(JACKET))[int(at * SR):int((at + seconds * 1.1) * SR)]
+    else:
+        at = 8.30 + 0.5567 * int(rng.integers(66))                                          # one swing of a leg
+        x = read(free(WALKING))[int(at * SR):int((at + max(0.56, seconds * 1.1)) * SR)]
+    x = pitch(hp(mono(x), 170, 3), rng.uniform(0.86, 1.08))
+    x = np.concatenate([x, silence(max(0, seconds - len(x) / SR))])[:int(seconds * SR)]
+    return unit(x * np.hanning(len(x)) ** 0.4)
+
+
+TOUCHES = [(10.770, 0.09), (11.050, 0.13), (12.545, 0.08), (12.640, 0.09), (12.960, 0.10), (13.115, 0.09), (13.440, 0.12), (14.765, 0.09), (17.870, 0.08), (18.295, 0.10), (6.575, 0.07), (0.765, 0.12)]
+
+
+def hard(rng):
+    """Two hard plates of what armour is made of, touching: small things of the rifle, much larger."""
+    y = lp(pitch(handled(*pick(rng, TOUCHES)), rng.uniform(0.48, 0.66)), 2600)
+    return unit(y * decay(len(y), 0.12, 0.0008))
+
+
+def heavy(rng, rate):
+    """Weight on the ground: a stone dropped on earth, slowed until it is a man."""
+    x = hp(mono(cut(free(319222), 0.28, 0.16)), 45)
+    x = pitch(fade(x, 0.1), rate * rng.uniform(0.93, 1.08))
+    y = lp(unit(x), 1500)
+    put(y, knock(rng, rate), 0, 0.5)
+    return unit(y)
 
 
 @takes('step_dirt', 16, -24)
@@ -396,30 +510,41 @@ def crouch_step(rng, i):
 
 @takes('webbing', 12, -30)
 def webbing(rng, i):
-    y = rustle(rng, rng.uniform(0.24, 0.42))
+    return fade(cloth(rng, rng.uniform(0.26, 0.46)), 0.08)
+
+
+@takes('plates', 10, -28)
+def plates(rng, i):
+    """What he wears that is stiff, and the buckles that hold it."""
+    y = silence(0.30)
+    put(y, hard(rng), 0.0, 1.0)
     if i % 2:
-        put(y, clank(rng, 1.6, None, 0.04), rng.uniform(0.03, 0.15), rng.uniform(0.1, 0.35))
-    return fade(y, 0.05)
+        put(y, hard(rng), rng.uniform(0.05, 0.12), rng.uniform(0.3, 0.6))
+    if i % 3 == 0:
+        put(y, handled(*pick(rng, CLICKS)), rng.uniform(0.02, 0.10), 0.12)
+    put(y, cloth(rng, 0.25), 0, 0.16)
+    return fade(y, 0.08)
 
 
 @takes('body_fall', 6, -19)
 def body_fall(rng, i):
-    """Knees, then the rest of him, then what he carried."""
-    y = silence(1.1)
-    for at, rate, much in ((0.04, 0.62, 0.6), (0.27, 0.42, 1.0), (0.40, 0.55, 0.5)):
-        put(y, knock(rng, rate), at * rng.uniform(0.9, 1.12), much)
-    put(y, rustle(rng, 0.6), 0.02, 0.35)
+    """Knees, then the rest of him, then what he carried: for where nobody says how he fell."""
+    y = silence(1.2)
+    put(y, heavy(rng, 0.62), 0.04, 0.5)
+    put(y, heavy(rng, 0.42), 0.27 * rng.uniform(0.92, 1.1), 1.0)
+    put(y, cloth(rng, 0.6), 0.02, 0.12)
+    put(y, hard(rng), 0.28, 0.35)
     put(y, grit(rng, 0.4, 0.8), 0.28, 0.3)
-    put(y, clank(rng, 0.9), rng.uniform(0.3, 0.42), 0.35)
-    put(y, clank(rng, 1.3), rng.uniform(0.45, 0.6), 0.15)
-    return fade(y, 0.2)
+    put(y, pitch(handled(*pick(rng, HOME_BOLT)), 0.75), rng.uniform(0.36, 0.46), 0.3)
+    put(y, hard(rng), rng.uniform(0.48, 0.62), 0.2)
+    return fade(y, 0.25)
 
 
 @takes('vault', 5, -23)
 def vault(rng, i):
     y = silence(1.0)
     put(y, knock(rng, 0.9), 0.0, 0.4)
-    put(y, rustle(rng, 0.5), 0.05, 0.5)
+    put(y, cloth(rng, 0.5), 0.05, 0.22)
     put(y, clank(rng, 1.4), 0.2, 0.12)
     for at in (0.55, 0.61):
         put(y, step_concrete(rng, int(rng.integers(20))), at, 0.8)
@@ -447,23 +572,39 @@ def strike(rng, hard):
     return unit(hp(mono(cut(GUNS + f, t, 0.03)), hard) * decay(int(0.03 * SR), 0.018))
 
 
-@takes('hit_concrete', 8, -19)
+GRAVELLED = [(0.445, 0.85), (2.355, 0.70), (11.340, 1.20), (3.975, 0.50)]                   # a stone thrown on gravel, and what it stirs
+
+
+def thrown(i, seconds, low):
+    at, long_ = GRAVELLED[i % 4]
+    x = mono(cut(free(179341), at + 0.02, min(seconds, long_)))
+    return unit(fade(hp(x, low, 3), min(seconds, long_) * 0.4))
+
+
+@takes('hit_concrete', 9, -19)
 def hit_concrete(rng, i):
-    y = silence(0.75)
+    """The round, stone struck with steel, and chips coming down."""
+    y = silence(0.9)
     put(y, strike(rng, 900), 0, 0.8)
-    put(y, pitch(piece('steps/out/stone01.ogg', 60), rng.uniform(0.7, 1.1)), 0, 0.8)
-    put(y, rubble(rng, 0.7, 22, 1100), 0.02, 0.35)
-    return fade(fold(y, 1.3), 0.2)
+    stone = hp(mono(read(free(70877)))[:int(0.12 * SR)], 500)
+    put(y, unit(pitch(stone * decay(len(stone), 0.07), rng.uniform(0.75, 1.15))), 0, 0.30)
+    put(y, pitch(thrown(i, 0.8, 300), rng.uniform(0.85, 1.2)), 0, 0.8)
+    put(y, pitch(piece('steps/out/stone01.ogg', 60), rng.uniform(0.7, 1.1)), 0, 0.5)
+    put(y, rubble(rng, 0.7, 12, 1100), 0.03, 0.25)
+    return fade(fold(y, 1.3), 0.25)
 
 
-@takes('hit_dirt', 8, -20)
+@takes('hit_dirt', 9, -20)
 def hit_dirt(rng, i):
-    y = silence(0.7)
-    put(y, lp(strike(rng, 250), 2500), 0, 0.6)
-    put(y, knock(rng, 0.55), 0, 0.9)
-    put(y, pitch(piece('steps/out/mud02.ogg', 100), rng.uniform(0.7, 1.0)), 0.004, 0.5)
-    put(y, lp(rubble(rng, 0.65, 26, 400), 4200), 0.03, 0.35)
-    return fade(y, 0.2)
+    y = silence(0.8)
+    put(y, lp(strike(rng, 250), 2500), 0, 0.5)
+    put(y, unit(hp(pitch(mono(cut(free(319222), 0.28, 0.16)), rng.uniform(0.75, 1.25)), 60)), 0, 0.9)
+    if i % 2:
+        put(y, lp(unit(hp(pitch(mono(cut(free(319222), 0.84, 0.16)), rng.uniform(0.6, 0.9)), 100)), 4500), 0.004, 0.4)
+    put(y, knock(rng, 0.55), 0, 0.5)
+    put(y, lp(pitch(thrown(i, 0.7, 250), rng.uniform(0.6, 0.85)), 4500), 0.006, 0.4)
+    put(y, lp(rubble(rng, 0.65, 16, 400), 4200), 0.03, 0.25)
+    return fade(y, 0.25)
 
 
 @takes('hit_metal', 8, -18)
@@ -490,18 +631,49 @@ def hit_body(rng, i):
     put(y, knock(rng, 0.6), 0, 1.0)
     put(y, lp(strike(rng, 200), 1300), 0, 0.5)
     put(y, pitch(piece('steps/out/mud02.ogg', 100), rng.uniform(0.6, 0.8)), 0.002, 0.3)
-    put(y, rustle(rng, 0.3), 0.01, 0.12)
+    put(y, cloth(rng, 0.3), 0.01, 0.04)
     return fade(y, 0.12)
 
 
 @takes('hit_armour', 7, -18)
 def hit_armour(rng, i):
-    y = silence(0.45)
+    """A plate that holds: it cracks like a dish, and the man behind it gives."""
+    y = silence(0.5)
     put(y, strike(rng, 900), 0, 0.7)
-    put(y, clank(rng, 0.7, i), 0, 0.5)
-    put(y, knock(rng, 0.7), 0, 0.9)
-    put(y, rustle(rng, 0.3), 0.01, 0.06)
-    return fade(y, 0.12)
+    put(y, hard(rng), 0, 0.8)
+    put(y, clank(rng, 0.7, i), 0, 0.3)
+    put(y, heavy(rng, 0.8), 0, 0.8)
+    put(y, cloth(rng, 0.3), 0.01, 0.03)
+    return fade(y, 0.15)
+
+
+# Where a pane goes, and for how long it comes down.
+SMASHES = [(6.555, 1.10), (7.895, 0.75), (10.940, 1.45), (12.345, 1.20), (13.560, 1.45), (15.140, 1.60), (0.055, 1.30), (3.345, 1.25)]
+
+
+@takes('glass_break', 6, -16)
+def glass_break(rng, i):
+    """A window with everything in it: one pane goes, the next with it, and a third is still falling."""
+    y = silence(2.4)
+    for k, (late, much) in enumerate(((0, 1.0), (rng.uniform(0.03, 0.07), 0.5), (rng.uniform(0.35, 0.6), 0.28))):
+        at, seconds = SMASHES[(i + 3 * k) % len(SMASHES)]
+        x = hp(mono(cut(free(452668), at, seconds)), 110 if k == 0 else 600, 3)
+        put(y, unit(pitch(fade(x, seconds * 0.35), rng.uniform(0.88, 1.04))), late, much)
+    x = hp(mono(read(free(554565))), 400, 3)
+    put(y, unit(pitch(x, rng.uniform(0.8, 1.0))), 0.01, 0.55)
+    return fade(y, 0.7)
+
+
+@takes('hit_glass', 8, -21)
+def hit_glass(rng, i):
+    """A hole in it, and a little of it falling."""
+    y = silence(0.8)
+    put(y, strike(rng, 1500), 0, 0.4)
+    x = hp(mono(read(free(554565))), 500, 3)[int(0.012 * SR):]
+    put(y, falling(unit(pitch(x, rng.uniform(1.0, 1.4))), 0.06, 0.4, 0.4), 0, 0.8)
+    at, seconds = SMASHES[i]
+    put(y, falling(unit(hp(mono(cut(free(452668), at, 0.7)), 900, 3)), 0.05, 0.4, 0.4), 0.003, 0.5)
+    return fade(y, 0.35)
 
 
 @takes('grenade_body', 6, -10, 5)
@@ -515,76 +687,102 @@ def grenade_body(rng, i):
     return fade(fold(unit(y), 2.2), 0.4)
 
 
-@takes('grenade_earth', 5, -24)
+@takes('grenade_earth', 6, -24)
 def grenade_earth(rng, i):
-    y = silence(2.8)
-    put(y, rubble(rng, 2.6, 260, 500), 0.12, 0.7)
-    for _ in range(14):
-        put(y, knock(rng, rng.uniform(0.5, 1.0)), 0.4 + rng.exponential(0.45), rng.uniform(0.06, 0.35))
-    return fade(y[:int(2.8 * SR)], 0.5)
+    """Gravel by the shovelful, slowed so that there is earth in it, and the clods one by one."""
+    y = silence(3.0)
+    for k, late in enumerate((0.0, 0.35, 0.9)):
+        at, seconds = ((4.75, 1.6), (6.85, 1.7), (9.0, 1.9), (11.42, 1.3))[(i + k) % 4]
+        x = hushed(span(free(179341), at, at + seconds, 150), span(free(179341), 10.4, 10.75, 150), 10)
+        put(y, unit(pitch(x, rng.uniform(0.58, 0.85))) , late, (1.0, 0.7, 0.4)[k])
+    put(y, rubble(rng, 2.6, 90, 500), 0.1, 0.45)
+    for _ in range(16):
+        put(y, heavy(rng, rng.uniform(0.6, 1.2)), 0.3 + rng.exponential(0.5), rng.uniform(0.06, 0.35))
+    y = y[:int(3.0 * SR)]
+    return fade(y * swell(len(y), [(0, 0.5), (0.08, 1), (0.4, 0.8), (1, 0)]), 0.6, 0.02)
 
 
-@takes('grenade_far', 5, -20)
+@takes('grenade_far', 6, -20)
 def grenade_far(rng, i):
-    """From a hundred metres: the heaviest rifles as heard down the range, at less than half their speed, and what the land gave back with them."""
-    f, t = DOWN_HEAVY[i]
-    x = pitch(hp(mono(cut(GUNS + f, t, 1.5)), 60), 0.45)
-    k = int(0.12 * SR)
-    y = lp(x, 900) * 2.0
-    y[:k] = lp(x, 420, 3)[:k] * 0.7 + y[:k] * np.linspace(0, 1, k) ** 2
-    return fade(y, 1.6, 0.003)
+    """
+    An explosion somebody really heard from far off, at different speeds; and in every other take the heaviest rifles as heard down the range, at less than half
+    theirs, for the land to answer in another way each time.
+    """
+    rate = (0.84, 1.0, 0.76, 0.92, 1.08, 0.70)[i]
+    x = hushed(span(free(784660), 2.34, 7.4, 34), span(free(784660), 0.3, 2.2, 34), 14)
+    y = fade(pitch(x, rate), 2.2 / rate, 0.002)
+    if i % 2:
+        f, t = DOWN_HEAVY[i // 2]
+        z = lp(pitch(hp(mono(cut(GUNS + f, t, 1.5)), 60), 0.45), 700)
+        put(y, unit(z) * swell(len(z), [(0, 0), (0.05, 1), (1, 0.4)]), 0.02, 0.4 * np.max(np.abs(y)))
+    return fade(y, 1.5, 0.002)
 
 
 @takes('grenade_throw', 4, -26)
 def grenade_throw(rng, i):
     y = silence(0.6)
     put(y, clank(rng, 1.8, i, 0.04), 0, 0.35)
-    put(y, rustle(rng, 0.45), 0.05, 0.9)
+    put(y, cloth(rng, 0.45), 0.05, 0.9)
     return fade(y, 0.1)
 
 
 # ---- men -------------------------------------------------------------------------------------------------------------------------------------
 
-GROANS = 'freesound/256603__kodack__male-grunts.wav'
+KODACK, TRETT, MICAH = 256603, 128227, 413183
+CRIES = [(TRETT, 0.03, 0.38), (TRETT, 1.18, 0.50), (TRETT, 2.18, 0.44), (TRETT, 4.15, 0.42), (TRETT, 5.57, 0.44), (TRETT, 7.07, 0.46), (TRETT, 8.75, 0.52), (TRETT, 9.83, 0.42), (TRETT, 10.45, 0.44),
+         (KODACK, 0.28, 0.62), (KODACK, 3.63, 0.62), (KODACK, 6.98, 0.62), (MICAH, 0.03, 0.62)]
 
 
-def groan(at, seconds, rate):
-    x = hp(mono(read(GROANS))[int(at * SR):int((at + seconds) * SR)], 110, 3)
-    return fade(pitch(x, rate), 0.16, 0.01)
+def groan(number, at, seconds, rate):
+    x = hp(mono(read(free(number)))[int(at * SR):int((at + seconds) * SR)], 120, 3)
+    return fade(pitch(x, rate), 0.14, 0.006)
 
 
-@takes('hurt', 6, -20)
+@takes('hurt', 13, -20)
 def hurt(rng, i):
-    """Three of them from one man, and again as if from a heavier one."""
-    return groan((0.28, 3.63, 6.98)[i % 3], 0.62, (1.04, 0.92)[i // 3])
+    return groan(*CRIES[i], rng.uniform(0.92, 1.03))
 
 
-@takes('hurt_last', 3, -21)
+@takes('hurt_last', 7, -21)
 def hurt_last(rng, i):
-    return groan((0.28, 3.63, 6.98)[i], 0.70, 0.83)
+    """The same men, and the breath going out of them."""
+    y = groan(*CRIES[(9, 6, 10, 1, 11, 4, 8)[i]], rng.uniform(0.76, 0.84))
+    return falling(y, 0.25, 0.9, 0.5)
 
 
 # ---- doors ------------------------------------------------------------------------------------------------------------------------------------
 
+BIG_DOOR, SCHOOL_DOOR = 383830, 532787
+STILL = {BIG_DOOR: (8.6, 10.2), SCHOOL_DOOR: (5.0, 5.4)}
+
+
+def leaf(number, at, seconds, low, most=16):
+    x = hushed(span(free(number), at, at + seconds, low), span(free(number), *STILL[number], low), most)
+    return unit(fade(x, seconds * 0.35, 0.002))
+
+
 @takes('door_open', 4, -22)
 def door_open(rng, i):
-    y = silence(1.3)
-    put(y, steel(rng, 0.9, i), 0.0, 0.8)
-    put(y, clank(rng, 0.6, i + 2, 0.15), 0.13, 0.9)
-    k = int(0.6 * SR)
-    groan = sweep(tilt(rng, 0.6, 2), 260 + 90 * lp(white(rng, 0.6), 5)[:k] * 20, 9, 'band')[:k] * swell(k, [(0, 0), (0.2, 1), (0.7, 0.6), (1, 0)])
-    put(y, unit(groan), 0.25, 0.16)
-    return fade(y, 0.15)
+    """The latch, and then the leaf coming away from its frame and dragging a little."""
+    y = silence(1.7)
+    put(y, leaf(*((SCHOOL_DOOR, 1.83, 0.45), (BIG_DOOR, 2.34, 0.40), (SCHOOL_DOOR, 4.06, 0.40), (BIG_DOOR, 11.64, 0.45))[i], 90), 0, 1.0)
+    drags = leaf(BIG_DOOR, *((13.90, 0.55), (14.50, 0.60), (3.33, 0.75), (13.45, 0.95))[i], 200)
+    put(y, drags * np.hanning(len(drags)) ** 0.5, 0.32, 0.22)
+    put(y, pitch(thrown(i, 0.4, 700), 0.7), 0.5, 0.05)
+    return fade(y, 0.4, 0.002)
 
 
 @takes('door_shut', 4, -19)
 def door_shut(rng, i):
-    y = silence(1.0)
-    put(y, knock(rng, 0.35), 0.0, 1.0)
-    put(y, clank(rng, 0.45, i, 0.2), 0.004, 0.6)
-    put(y, step_plate(rng), 0.0, 0.25)
-    put(y, clank(rng, 0.8, i + 3), 0.09, 0.5)
-    return fade(y, 0.3)
+    """The tongue touches, and then all the weight of it is home."""
+    number, at, seconds = ((BIG_DOOR, 6.47, 1.2), (SCHOOL_DOOR, 9.10, 0.65), (BIG_DOOR, 20.28, 1.3), (SCHOOL_DOOR, 4.06, 0.5))[i]
+    x = leaf(number, at, seconds, 40, 12)
+    x -= 0.55 * lp(x, 95)                                                                  # a phone and a small speaker have to hear a door too
+    y = silence(1.4)
+    put(y, unit(x), 0, 1.0)
+    if number == SCHOOL_DOOR:                                                               # lighter than ours: the big one's boom goes under it
+        put(y, lp(leaf(BIG_DOOR, 20.46, 0.9, 40, 12), 500), 0.10 if i == 1 else 0.0, 0.7)
+    return fade(y, 0.45, 0.002)
 
 
 @takes('data_core', 2, -24)
@@ -594,18 +792,100 @@ def data_core(rng, i):
     for at, rate, much in ((0.02, 1.3, 0.7), (0.27, 1.25, 0.8), (0.58, 1.8, 0.5), (0.78, 0.8, 0.5)):
         put(y, clank(rng, rate), at, much)
     put(y, knock(rng, 0.8), 1.08, 0.5)
-    put(y, rustle(rng, 0.55), 1.12, 0.45)
+    put(y, cloth(rng, 0.55), 1.12, 0.2)
     return fade(y, 0.15)
 
 
-# ---- energy: still made, on the front of a real report -------------------------------------------------------------------------------------------
+# ---- the place ------------------------------------------------------------------------------------------------------------------------------------
 
-def loose(rng, seconds, drive, low, rate):
-    f, t = pick(rng, SMALL)
-    y = 0.7 * discharge(rng, seconds, drive, low)
-    put(y, unit(pitch(hp(mono(cut(GUNS + f, t, 0.12)), 60), rate)), 0, 1.0)
-    return fade(y, seconds * 0.4)
+@takes('case_drop', 6, -32)
+def case_drop(rng, i):
+    at = (0.065, 2.335, 4.105, 5.455, 7.615, 9.935)[i]
+    x = hp(mono(cut(free(210102), at, 0.85)), 1800, 4)
+    return fade(x, 0.4)
 
 
-cue('energy_carbine', 6, -16)(lambda rng: loose(rng, 0.26, 2.0, 170, 0.8))
-cue('energy_rifle', 5, -14)(lambda rng: loose(rng, 0.42, 2.6, 110, 0.55))
+SQUELCH = 760245
+
+
+@takes('radio_key', 3, -28)
+def radio_key(rng, i):
+    a, b = ((0.015, 0.075), (0.25, 0.32), (0.015, 0.33))[i]
+    return fade(span(free(SQUELCH), a, b, 260), 0.02, 0.002)
+
+
+def spoken(name, a, b, least, most, low=150):
+    """Stretches of talk from one dip of the voice to another, each beginning somewhere else."""
+    x = span(name, a, b, low)
+    step = int(0.01 * SR)
+    e = lp(np.abs(x), 8)[::step]
+    dips = [0] + [int(d) for d in signal.argrelmin(e, order=10)[0] if e[d] < 0.6 * np.median(e)] + [len(e) - 1]
+    out, last = [], -99
+    for k, start in enumerate(dips):
+        ends = [d for d in dips[k + 1:] if least <= (d - start) / 100 <= most]
+        if ends and start - last > 30:
+            out.append(x[start * step:ends[(k * 2) % len(ends)] * step])
+            last = start
+    return out
+
+
+def on_the_set(rng, talk, lo, hi, drive, even):
+    """A small speaker turned up too far: it evens him out, and lets the hiss up between his words. Pressed before he speaks, let go after."""
+    talk = np.concatenate([silence(0.08), fade(talk, 0.03, 0.01), silence(0.05)])
+    talk = talk / (np.sqrt(lp(talk ** 2, 9).clip(0)) + even * np.std(talk))
+    y = bp(fold(bp(talk, lo, hi, 4) + 0.05 * white(rng, len(talk) / SR + 0.01)[:len(talk)], drive), lo, hi, 3)
+    click = span(free(SQUELCH), 0.015, 0.075, 300)
+    top = np.max(np.abs(y))
+    put(y, fade(unit(click), 0.02), 0, 0.5 * top)
+    put(y, fade(unit(click), 0.01), len(y) / SR - 0.062, 0.7 * top)
+    return fade(y, 0.008, 0.002)
+
+
+@functools.lru_cache(None)
+def said(whose):
+    if whose == 'theirs':
+        air = span(free(192363), 0.95, 1.30, 150)
+        all_ = spoken(free(192363), 1.25, 4.10, 0.8, 2.4) + spoken(free(192363), 4.78, 5.95, 0.7, 2.4) + spoken(free(192363), 8.35, 18.80, 0.9, 2.4)
+        return [hushed(y, air, 14, 2.2) for y in all_]
+    return [y for a, b in ((0.98, 4.10), (5.30, 8.70), (9.10, 11.75), (12.50, 18.25), (19.20, 21.65), (22.30, 28.80)) for y in spoken(free(245660), a, b, 0.7, 1.9, 300)]
+
+
+@takes('radio_theirs', 14, -22, 3)
+def radio_theirs(rng, i):
+    """Somebody talking nonsense into a set, and he sounds like a man reporting. Three men, by how fast he is played."""
+    all_ = said('theirs')
+    return on_the_set(rng, pitch(all_[i % len(all_)], (0.92, 0.84, 1.0)[(i + i // len(all_)) % 3 if len(all_) % 3 == 0 else i % 3]), 380, 2900, 1.5, 1.6)
+
+
+@takes('radio_ours', 8, -22, 3)
+def radio_ours(rng, i):
+    """A better set, and so little of the voice left that nobody could say what was said. The one who recorded it asks that the voice be neither cloned nor used to train anything."""
+    all_ = said('ours')
+    return on_the_set(rng, pitch(all_[(i * 2) % len(all_)], rng.uniform(0.9, 1.0)), 420, 3600, 1.4, 0.35)
+
+
+# ---- what goes on -----------------------------------------------------------------------------------------------------------------------------------
+
+@loop('wind', -16)
+def wind(rng):
+    """High wind with nothing in its way but bare branches, and over it, lower, what it does to dry grass."""
+    n = int(32 * SR)
+    a, b = read(free(719095))[int(5 * SR):][:n], read(free(620099))[int(66 * SR):][:n]
+    out = [hp(a[:, c], 105, 3) + 2.4 * lp(hp(b[:, c], 260, 3), 8000) for c in range(2)]
+    return closed(np.stack(out, 1), 3.0)
+
+
+@loop('generator', -18)
+def generator(rng):
+    x = hp(mono(read(free(189896)))[int(6 * SR):int(17.5 * SR)], 45)
+    return meeting(x, 0.25, 0.6)
+
+
+@loop('drop_ship_idle', -16)
+def drop_ship_idle(rng):
+    """Fans in ducts, turning over: a helicopter's beat run so fast that it is a hum with a flutter in it, and wind run as fast for the air they move."""
+    beat = pitch(hp(mono(read(free(823082)))[int(5 * SR):int(27 * SR)], 50, 3), 2.8)
+    air = pitch(hp(mono(read(free(719095)))[int(2 * SR):int(34 * SR)], 110, 3), 4.0)
+    n = min(len(beat), len(air))
+    y = unit(beat[:n] / (np.sqrt(lp(beat[:n] ** 2, 0.4).clip(0)) + 1e-4)) + 0.7 * unit(air[:n])
+    return closed(y, 1.0)

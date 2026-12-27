@@ -21,8 +21,10 @@ internal sealed record Layer(string File, float Gain = 0f, float Wander = 0.05f,
 internal sealed record Row(float Gain, float Carry, int Most, bool Loud, params Layer[] Layers);
 
 /// <summary>What a gun is made of: see <see cref="Sound.Shot"/>.</summary>
-/// <param name="Crack">The round itself, or null for what goes no faster than sound, or is no round.</param>
-internal sealed record GunRow(float Gain, Layer? Crack, Layer Body, Layer? Works);
+/// <param name="Crack">The round itself, or null for what goes no faster than sound.</param>
+/// <param name="Answer">How loud the place answers it, against the rest, dB; null if it is too quiet for that.</param>
+/// <param name="Carry">How quickly it falls with distance, as in <see cref="Row"/>.</param>
+internal sealed record GunRow(float Gain, Layer? Crack, Layer Body, Layer? Works, float? Answer = 0f, float Carry = 0.75f);
 
 /// <summary>All the levels, in one place. Files are made or cut to one loudness each, so what is loud and what is quiet is decided here and nowhere else.</summary>
 internal static class SoundTable
@@ -32,7 +34,7 @@ internal static class SoundTable
     public static readonly Dictionary<Cue, Row> Cues = new()
     {
         [Cue.Reload] = new(-12f, 1.1f, 3, false, new Layer("reload"), new Layer("webbing", -5f, 0.08f, 2f, 1f, 0.25f, 0.5f)),
-        [Cue.Cooling] = new(-17f, 1.1f, 3, false, new Layer("cooling")),
+        [Cue.Cooling] = new(-12f, 1.1f, 3, false, new Layer("reload"), new Layer("webbing", -5f, 0.08f, 2f, 1f, 0.25f, 0.5f)),
         [Cue.DryFire] = new(-14f, 1.2f, 2, false, new Layer("dry_fire")),
         [Cue.CaseDrop] = new(-22f, 1.4f, 5, false, new Layer("case_drop", 0f, 0.10f, 4f)),
         [Cue.GrenadeThrow] = new(-14f, 1.2f, 3, false, new Layer("grenade_throw"), new Layer("webbing", 0f)),
@@ -54,26 +56,43 @@ internal static class SoundTable
         // A hit man does not always cry out, and never before he knows.
         [Cue.Hurt] = new(-12f, 1f, 2, false, new Layer("hurt", 0f, 0.06f, 2.5f, 0.75f, 0.04f, 0.18f)), [Cue.HurtLast] = new(-13f, 1f, 2, false, new Layer("hurt_last", 0f, 0.05f, 2f, 0.7f, 0f, 0.12f)),
 
+        [Cue.Knife] = new(-17f, 1.2f, 2, false, new Layer("knife", 0f, 0.05f)), [Cue.Struggle] = new(-13f, 1.1f, 2, false, new Layer("struggle", 0f, 0.05f)),
+        [Cue.LaidDown] = new(-19f, 1.2f, 2, false, new Layer("laid_down", 0f, 0.06f)),
+        [Cue.GasPop] = new(-11f, 1f, 2, false, new Layer("gas_pop", 0f, 0.04f)), [Cue.Cough] = new(-13f, 1f, 4, false, new Layer("cough", 0f, 0.05f, 2f)),
+
         [Cue.DoorOpen] = new(-9f, 1f, 3, false, new Layer("door_open", 0f, 0.04f)), [Cue.DoorShut] = new(-7f, 1f, 3, false, new Layer("door_shut", 0f, 0.04f)),
         [Cue.AlarmPanel] = new(-11f, 1f, 2, false, new Layer("alarm_panel", 0f, 0f, 0f)),
-        [Cue.RadioOurs] = new(-22f, 1f, 1, false, new Layer("radio_key"), new Layer("radio_ours", -9f, 0.05f, 1.5f, 1f, 0.05f, 0.1f)), [Cue.RadioTheirs] = new(-24f, 1f, 2, false, new Layer("radio_key"), new Layer("radio_theirs", -6f, 0.05f, 1.5f, 1f, 0.05f, 0.1f)), [Cue.RadioKey] = new(-20f, 1f, 2, false, new Layer("radio_key")),
+        [Cue.RadioOurs] = new(-22f, 1f, 1, false, new Layer("radio_key"), new Layer("radio_ours", -9f, 0.05f, 1.5f, 1f, 0.05f, 0.1f)), [Cue.RadioTheirs] = new(-24f, 1f, 2, false, new Layer("radio_key"), new Layer("radio_theirs", -2f, 0.05f, 1.5f, 1f, 0.05f, 0.1f)), [Cue.RadioKey] = new(-20f, 1f, 2, false, new Layer("radio_key")),
         [Cue.Shout] = new(-17f, 0.9f, 2, false, new Layer("shout")), [Cue.DropShip] = new(-1f, 0.6f, 1, true, new Layer("drop_ship", 0f, 0f)), [Cue.DataCore] = new(-11f, 1f, 1, false, new Layer("data_core")),
         [Cue.Sheet] = new(-14f, 0.8f, 1, false, new Layer("sheet", 0f, 0.1f, 4f)), [Cue.ChainLink] = new(-26f, 1f, 2, false, new Layer("chain_link", 0f, 0.1f, 3f)),
 
         [Cue.Tick] = new(-10f, 0f, 2, false, new Layer("tick", 0f, 0.04f, 1f)),
     };
 
-    /// <summary>A boot, and the man over it: cloth and straps, a little late, and not at every step.</summary>
-    private static Layer[] Step(string boot) => new[] { new Layer(boot, 0f, 0.09f, 3f), new Layer("webbing", -7f, 0.12f, 4f, 0.75f, 0.02f, 0.16f) };
+    /// <summary>A boot, and the man over it: cloth, and what he wears that is stiff, a little late, and not at every step.</summary>
+    private static Layer[] Step(string boot) => new[] { new Layer(boot, 0f, 0.09f, 3f), new Layer("webbing", -7f, 0.12f, 4f, 0.75f, 0.02f, 0.16f), new Layer("plates", -11f, 0.12f, 4f, 0.5f, 0.01f, 0.12f) };
 
     public static readonly Dictionary<Gun, GunRow> Guns = new()
     {
         [Gun.Smg] = new(-4f, null, new Layer("smg_body", 0f, 0.03f, 1f), new Layer("smg_works", -12f)),
-        [Gun.Rifle] = new(0f, new Layer("rifle_crack", -5f, 0.04f), new Layer("rifle_body", 0f, 0.03f, 1f), new Layer("rifle_works", -14f)),
+        [Gun.Rifle] = new(1.5f, new Layer("rifle_crack", -5f, 0.04f), new Layer("rifle_body", 0f, 0.03f, 1f), new Layer("rifle_works", -13f), -3f),
+        [Gun.GuardRifle] = new(0f, new Layer("rifle_crack", -6f, 0.04f), new Layer("guard_body", 0f, 0.03f, 1f), new Layer("guard_works", -12f)),
+        [Gun.QuietPistol] = new(-17f, null, new Layer("quiet_pistol", 0f, 0.04f, 1f), null, null, 1.2f),
         [Gun.Marksman] = new(2f, new Layer("marksman_crack", -3f, 0.04f), new Layer("marksman_body", 0f, 0.02f, 1f), new Layer("marksman_works", -14f)),
-        [Gun.EnergyCarbine] = new(-3f, null, new Layer("energy_carbine", 0f, 0.04f, 1f), null),
-        [Gun.EnergyRifle] = new(-1f, null, new Layer("energy_rifle", 0f, 0.03f, 1f), null),
+        [Gun.EnergyCarbine] = new(-1f, new Layer("rifle_crack", -6f, 0.04f), new Layer("rifle_body", 0f, 0.03f, 1f), new Layer("rifle_works", -13f), -3f),
+        [Gun.EnergyRifle] = new(1f, new Layer("marksman_crack", -5f, 0.04f), new Layer("guard_body", 0f, 0.03f, 1f), new Layer("guard_works", -12f)),
     };
+
+    /// <summary>
+    /// What it is that lands, how loud at three metres a second, and how much of that is the ground's; and what each ground says to it. Two files at once, so that a
+    /// body falling by itself is heard as it falls, however it does.
+    /// </summary>
+    public static readonly Dictionary<Part, (float Gain, float Ground, Layer Layer)> Lands = new()
+    {
+        [Part.Knees] = (-18f, -3f, new("land_knees", 0f, 0.07f, 2f)), [Part.Trunk] = (-13f, 0f, new("land_trunk", 0f, 0.06f, 1.5f)),
+        [Part.Limb] = (-21f, -5f, new("land_limb", 0f, 0.1f, 2.5f)), [Part.Gun] = (-18f, -4f, new("land_gun", 0f, 0.06f, 2f)),
+    };
+    public static readonly Layer UnderEarth = new("under_earth", -4f, 0.08f, 2f), UnderConcrete = new("under_concrete", -5f, 0.08f, 2f), UnderSteel = new("under_steel", -2f, 0.07f, 2f);
 
     // What the place answers a shot with.
     public static readonly Layer Yard = new("tail_yard", -5f, 0.06f), Open = new("tail_open", -4f, 0.06f), Room = new("tail_room", -3f, 0.05f), Slap = new("slap", -7f, 0.08f, 2f), Far = new("shot_far", 1f, 0.05f), FarBlast = new("grenade_far", 4f, 0.06f);
@@ -88,5 +107,5 @@ internal static class SoundTable
     public const float BedGain = -8f;
 
     public static IEnumerable<string> Files => Cues.Values.SelectMany(r => r.Layers)
-        .Concat(Guns.Values.SelectMany(g => new[] { g.Crack, g.Body, g.Works }.OfType<Layer>())).Concat(new[] { Yard, Open, Room, Slap, Far, FarBlast }).Select(l => l.File).Distinct();
+        .Concat(Guns.Values.SelectMany(g => new[] { g.Crack, g.Body, g.Works }.OfType<Layer>())).Concat(Lands.Values.Select(l => l.Layer)).Concat(new[] { UnderEarth, UnderConcrete, UnderSteel, Yard, Open, Room, Slap, Far, FarBlast }).Select(l => l.File).Distinct();
 }
