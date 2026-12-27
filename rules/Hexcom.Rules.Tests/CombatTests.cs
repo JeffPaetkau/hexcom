@@ -328,6 +328,10 @@ public class CombatTests
             var truth = battle.Everyone[2].HitPoints < 30;
             foreach (var shot in battle.View(Side.Player).EventsFrom(0).OfType<ShotFired>()) Assert.Equal(shot.Struck == Struck.Soldier, shot.StruckSoldier is not null);
             if (truth && !battle.View(Side.Player).EventsFrom(0).Any(e => e is ShotFired { StruckSoldier: 2 })) strays++;
+
+            // Nor does a round that stops short in the air give him away: it goes on to where it would have gone without him.
+            foreach (var shot in battle.View(Side.Player).EventsFrom(0).OfType<ShotFired>().Where(s => s.StruckSoldier is null))
+                Assert.True(shot.Struck != Struck.Nothing || shot.Muzzle.DistanceTo(shot.End) > 65, shot.ToString());
         }
 
         _out.WriteLine($"{strays} strays");
@@ -511,7 +515,7 @@ public class CombatTests
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
-    public void On_trial_a_man_fires_out_of_turn_once_until_his_own_turn_comes_and_as_it_is_as_often_as_he_can_pay(int most)
+    public void A_man_fires_out_of_turn_once_until_his_own_turn_comes_unless_the_rules_let_him_as_often_as_he_can_pay(int most)
     {
         // Two of ours walk across the arc of one guard who has all the points he could wish for.
         var book = RuleBook.Default with { Turns = new TurnRules { BankShare = 1.5 }, Reactions = new ReactionRules { ShotsBetweenTurns = most } };
@@ -540,13 +544,15 @@ public class CombatTests
     }
 
     [Fact]
-    public void A_frag_can_be_made_dearer_and_smoke_stays_as_it_is()
+    public void A_frag_costs_more_than_smoke_and_the_old_price_can_be_had_back()
     {
-        var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, 0)), Rosters.Theirs(new(30, 30)) }, 1, RuleBook.Default with { Grenades = new GrenadeRules { Ap = 45 } });
-        Until(battle, 0);
-        var at = new Point(-14, 0).Hex();
-        Assert.Equal((45, 30), (battle.Plan(new ThrowOrder(at)).Cost, battle.Plan(new ThrowOrder(at, GrenadeKind.Smoke)).Cost));
-        Assert.Equal((30.0, 0), (RuleBook.Default.Grenades.Ap, RuleBook.Default.Reactions.ShotsBetweenTurns));
+        foreach (var (rules, price) in new[] { (RuleBook.Default, 45), (RuleBook.Default with { Grenades = new GrenadeRules { Ap = 30 } }, 30) })
+        {
+            var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, 0)), Rosters.Theirs(new(30, 30)) }, 1, rules);
+            Until(battle, 0);
+            var at = new Point(-14, 0).Hex();
+            Assert.Equal((price, 30), (battle.Plan(new ThrowOrder(at)).Cost, battle.Plan(new ThrowOrder(at, GrenadeKind.Smoke)).Cost));
+        }
     }
 
     [Theory]

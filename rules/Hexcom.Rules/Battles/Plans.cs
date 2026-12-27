@@ -47,6 +47,12 @@ public sealed record OrderPlan(
     /// </summary>
     public IReadOnlyList<Threat> CouldFire { get; init; } = System.Array.Empty<Threat>();
 
+    /// <summary>
+    /// For a door, a switch, a panel or the core: the way he turns to put his hand to it, which is part of its price, and how he is left facing. Null for
+    /// all others, and if he is on the very spot.
+    /// </summary>
+    public double? TurnsTo { get; init; }
+
     /// <summary>For something thrown, when it can be: how it goes.</summary>
     public ThrowPlan? Throw { get; init; }
 

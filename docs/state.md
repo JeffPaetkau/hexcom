@@ -17,8 +17,8 @@ Time must be felt to pass when others act unseen.
 - A sober screen with a mission clock that runs on while others act unseen.
 - The camera behind the active soldier (M; the free one is the default). A guard not in sight now is a veil in the shape of a soldier.
 
-**How hard it is.** On Normal a bot wins 77 of 160 raids with trainees (83 in the version Jeff finished) and loses 2.95 of 4 soldiers a raid.
-Easy and Hard with trainees: 116 and 32 of 160. The bot compares versions; it does not say how hard the game is for a person.
+**How hard it is.** On Normal a bot wins 81 of 160 raids with trainees (83 in the version Jeff finished) and loses 2.8 of 4 soldiers a raid.
+Easy and Hard with trainees: 115 and 22 of 160. The bot compares versions; it does not say how hard the game is for a person.
 
 **Known and left**
 - The climb, the throw and the sideways fall are worked out by hand, not recorded (no clip shows them).
@@ -40,7 +40,7 @@ Easy and Hard with trainees: 116 and 32 of 160. The bot compares versions; it do
 - A real health bar on every guard in sight.
 - Morgan's files on GitHub. They are in `game/assets/soldiers/morgan` on Jeff's PC only (the repository is public; git ignores them). Without
   them he is a plain figure; `art/characters/tactical/morgan.sh` makes them again.
-- Whether one guard firing at two of ours in a round felt unfair (reactions allow it; about 3 % of guards' rounds with a shot).
+- Whether a frag at 45 points (it was 30) is right: on trial since 27 December. (One shot out of turn a man: settled, yes.)
 - Overwatch suggesting to hold while the raid is a secret; the gate as the hard way in; about 19 rounds a raid.
 
 **Ways back** (git tags): `before-photoreal` is the version Jeff finished; `before-peeking` and `before-open-ground` are older layouts and rules.

@@ -96,7 +96,8 @@ glass from `view.Field` and the view's own events.
 
 - `DoorMoved` and `GlassBroken` come to each side separately. `FoundSo` true means it happened earlier, unnoticed: set it so, without sound or
   movement. `By` is null unless the doer was seen.
-- `WentDown.FoundSo`: a body come upon. `ShotFired.StruckSoldier` is null when the round struck somebody your side cannot see. `Struck` is then `Nothing`.
+- `WentDown.FoundSo`: a body come upon. `ShotFired.StruckSoldier` is null when the round struck somebody your side cannot see. It is then told as if it had gone
+  on past him: `End` and `Struck` are what it would have come to.
 - `SeenCalling`: an opponent in view is on the radio or shouting. Your own side's calls are `WordPassed`, which the other side never gets.
 - `UseOrder` at the generator (`PlaceKind.Power`) sets `Mission.PowerCut`, for good: every `Matter.Field` wall is gone, the alarm panels are dead,
   the lamps should dim. `PowerCut` goes to both sides. Every guard is at least wary, and the nearest not in a fight is given a contact at the
@@ -158,9 +159,11 @@ side by side.
   referee refuses what the caller cannot know: the core only if he has seen the stand empty or been told; a man down if he fell within 13 m or in his
   sight or was found; shooting if he heard some in the last two rounds; orders never. It makes no contact, but it wakes whom it reaches: alert, or wary for shooting.
 - The relief takes 5 rounds from the alarm.
-- **Switches on trial, off.** `Rules.Reactions.ShotsBetweenTurns` (0: as often as his bank pays for; 1: once until his own turn comes, counted from his turn
-  and not from the round, or a man who had fired before his turn could not go on overwatch after it) and `Rules.Grenades.Ap` (30; 45). Smoke has a price
-  of its own, `Rules.Smoke.Ap`.
+- One shot out of turn until his own turn comes: `Rules.Reactions.ShotsBetweenTurns` is 1, and 0 is for as often as his bank pays for, as it was. It counts from
+  his turn and not from the round, or a man who had fired before his turn could not go on overwatch after it. Having fired he drops the arc he held.
+  `SideView.MayFireOutOfTurn` says whether one of ours still may: points in the bank are no promise of a shot any more.
+- A frag costs `Rules.Grenades.Ap`, 45, on trial (it was 30); smoke `Rules.Smoke.Ap`, 30. The minds throw one only if it does more than those points of shooting.
+- `SideView.HealthSeen(id)` is what an opponent had left when any of ours last had him in view, and what every forecast of putting him down goes by.
 - The officer, off on his round of the posts, goes to any sentry as likely as to any other, the gate and the pad included.
 - **Trainees.** Both sides have `OutpostRoster.Trainee` and `Armoury.ServiceRifle`, at every level; `MindModel.Men` and `Kits` make a raid harder, and
   `Marksmanship` is for specialists only. The rifle fires no bursts: a burst with nobody better at it than anybody else is only another number to compare.
@@ -241,7 +244,7 @@ side by side.
 - Told and heard certainty stop at 70 and 60: nobody is startled by, or can shoot at, what he was only told.
 - A surprise happens once, when a contact first passes 75, and again only after it has faded below 50.
 - Overwatch answers a move, a shot or anything else done in the arc by somebody in view; the option waits for the best moment on the way left.
-- Reactions are not themselves reacted to. After a shot from the bank a watcher keeps his arc while he can afford another.
+- Reactions are not themselves reacted to. After a shot from the bank a watcher keeps his arc only if the rules allow him another and he can afford it.
 - Out of turn, calling it in is a choice made with the bank; on his own turn a soldier reports a new contact by himself (8 AP). So a guard
   dealt with before his next turn never makes the call. The squad keeps off the radio within 7 m of somebody who has not noticed them.
 - The first round through glass only breaks it. A round through something light does half damage.

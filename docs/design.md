@@ -114,6 +114,7 @@ alert, and bored guards do not.
 - A man killed where none of ours could see goes on being reckoned with: his mark, his place in the turn order and in the forecast of a grenade stay as they
   would for one who lives, and fade as his would, until somebody finds him [ours, after a play-test]. A cry says neither who nor how badly, but if he is
   known to be about, his mark moves to where it came from. So does a voice.
+- What is left of an opponent is reckoned by the state he was in when last seen, whoever hurt him and whenever [ours].
 - A burst, a body or a broken pane tells where *it* is, never where the one who caused it stands.
 
 **Knowing his mind** [Jeff]. As your certainty about an enemy grows, so does what you know of *his* awareness: first a shape,
@@ -145,18 +146,9 @@ land after he reaches cover.
 - **Ambush**: several soldiers hold for one signal and all fire before anyone answers.
 - Both carry on into the next turn at the same price if the soldier is given nothing else to do [ours].
 - **At hand**: a man already fighting who is surprised within 4 m has his whole bank at once. Both sides [ours].
-- **Waiting for Jeff's word** [trial, both off; the bot plays 160 raids on Normal with each]. (a) One shot out of turn for each man between his own turns, on
-  both sides (Jeff noticed: "The same enemy fired at both my units"). (b) A frag at 45 points rather than 30, smoke as it is.
-
-  | | Won | Rounds | Ours down | Frags, ours and theirs, a raid | A guard fires at two of ours in one round |
-  |---|---|---|---|---|---|
-  | As it is | 72 | 19.1 | 2.86 | 3.0 and 0.2 | 75 of 1797 guard-rounds with a shot |
-  | (a) | 72 | 19.1 | 2.79 | 3.0 and 0.2 | 58 of 1757 |
-  | (b) | 76 | 18.7 | 2.96 | 3.0 and 0.2 | 82 of 1692 |
-  | both | 81 | 18.9 | 2.83 | 3.0 and 0.2 | 61 of 1688 |
-
-  None of the wins differ by more than chance. With (a) most of what is left is one shot in his own turn and one out of it. The bot does not weigh what a
-  frag costs, so it throws as many at 45; a person would throw fewer.
+- **Each man fires out of turn once** until his own turn comes, on both sides [Jeff, 27 December 2026, who had noticed "The same enemy fired at both my
+  units"]. He may still turn, get down or call it in. One guard can still fire at two of ours in a round, once in his own turn and once out of it: 61 of 1704
+  guard-rounds with a shot, 75 of 1797 before.
 - Once per crossing, only units who can act are asked, and holding fire is always allowed for the deliberate ones.
 
 The game pauses for the player only when one of theirs has points and a real choice (a shot worth taking, getting out of sight
@@ -194,7 +186,7 @@ aim (snap 25 AP, standard 40, aimed 60); adjacent in the open cannot miss [Jeff:
 should usually put a healthy one down in one action: each further round of a burst is 12 points worse, and each further shot in a turn
 20 worse, reactions included; a grenade counts as a shot [ours].
 
-- **Frag grenade**: 22 at the centre, behind cover too. The forecast covers everywhere it may burst and warns about our own.
+- **Frag grenade**: 45 points [trial, from 27 December 2026; it was 30, as smoke still is, and did more for that than any shot]. 22 at the centre, behind cover too. The forecast covers everywhere it may burst and warns about our own.
 - **Smoke** [ours]: 3 m in radius, thick for three rounds counting the first, thin for one more. Two metres of it hide a man altogether;
   rounds go through, but nobody can aim at somebody it hides. It works both ways. Whoever sees it grows wary and learns nothing about who
   threw it. Each of ours carries one frag and one smoke; how many of theirs do hangs on the difficulty.
@@ -226,9 +218,9 @@ alarm makes it harder and does not end it.
 
   | Trainees | In the station | Relief | With a frag and a smoke | The squad bot wins, of 160 |
   |---|---|---|---|---|
-  | Easy | 7: nobody at the back door, one on patrol, one off duty | 1 | none | 116 |
-  | Normal | 8: one on patrol, one off duty | 2 | 1 | 72 |
-  | Hard | 10: two on patrol, two off duty | 3 | all, as ours | 25 |
+  | Easy | 7: nobody at the back door, one on patrol, one off duty | 1 | none | 115 |
+  | Normal | 8: one on patrol, one off duty | 2 | 1 | 81 |
+  | Hard | 10: two on patrol, two off duty | 3 | all, as ours | 22 |
 
   Jeff found the specialists on Normal about right; the bot won 73 of 160 there, 115 on Easy and 22 on Hard.
 - Ends: out with the core (won, better with everyone alive), everyone down (lost), out without it (abandoned). Then a summary.

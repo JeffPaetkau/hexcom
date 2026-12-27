@@ -175,6 +175,22 @@ public sealed partial class Field
 
     internal Point MiddleOf(string openingId) => _openings[openingId].Centre;
 
+    /// <summary>
+    /// The way to look to see in through an opening: at the middle of it as it appears from there, half way between its two sides. From beside the frame
+    /// that is slantwise through it, and further in than its centre would be.
+    /// </summary>
+    internal double? IntoOpening(string openingId, Point from)
+    {
+        var box = _openings[openingId];
+        Point a = new(box.Centre.X - box.Ux * box.HalfLength, box.Centre.Z - box.Uz * box.HalfLength), b = new(box.Centre.X + box.Ux * box.HalfLength, box.Centre.Z + box.Uz * box.HalfLength);
+        if (Bearing.Of(from, a) is not { } left || Bearing.Of(from, b) is not { } right) return Bearing.Of(from, box.Centre);
+
+        // Right in the doorway its two sides are to his left and right, and he looks straight through.
+        if (Bearing.Apart(left, right) > 170) return Bearing.Of(from, Beyond(openingId, from, 2));
+        var turn = Bearing.Wrap(right - left);
+        return Bearing.Wrap(left + (turn > 180 ? turn - 360 : turn) / 2);
+    }
+
     /// <summary>A point so far beyond an opening, seen from somewhere on this side of it.</summary>
     internal Point Beyond(string openingId, Point from, double metres)
     {

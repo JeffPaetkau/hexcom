@@ -47,6 +47,7 @@ public sealed partial class Battle
         _asKnown = new[] { new Field(site, Rules.Moving) { SmokeHides = Rules.Smoke.Hides }, new Field(site, Rules.Moving) { SmokeHides = Rules.Smoke.Hides } };
         _dice = new Random(seed);
         _echoes = new Random(seed ^ 0x3c5a);
+        _glimpses = new Random(seed ^ 0x61b7);
         _views = new[] { new SideView(this, Side.Player), new SideView(this, Side.Hostile) };
 
         foreach (var entry in roster)
