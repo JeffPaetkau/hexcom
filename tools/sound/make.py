@@ -21,7 +21,7 @@ from scipy.io import wavfile
 
 from synth import SR, hp, level, loudness, true_peak
 from cues import CUES
-import place, recorded  # noqa: F401: they put themselves on the list, the recorded over the made
+import place, recorded, quiet  # noqa: F401: they put themselves on the list, the recorded over the made
 from film import LOCAL, LOCAL_LOOPS
 from loops import LOOPS
 

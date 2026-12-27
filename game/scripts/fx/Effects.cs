@@ -171,7 +171,9 @@ public partial class Effects : Node3D
     private static Kick Of(Gun gun) => gun switch
     {
         Gun.Smg => new(0.072f, 300f, 0, 2.0f, 0.010f, 2.6f, 0f, 0.26f, 1.2f, 0.35f, 0.05f),
-        Gun.Rifle => new(0.098f, 420f, 0, 3.0f, 0.012f, 3.0f, 0f, 0.46f, 2.2f, 0.55f, 0.09f),
+        Gun.Rifle or Gun.GuardRifle => new(0.098f, 420f, 0, 3.0f, 0.012f, 3.0f, 0f, 0.46f, 2.2f, 0.55f, 0.09f),
+        // The can keeps the flash in, and most of the light.
+        Gun.QuietPistol => new(0.2f, 280f, 0, 1.6f, 0.008f, 1.6f, 0f, 0.05f, 0.1f, 0.4f, 0.02f),
         Gun.Marksman => new(0.5f, 600f, 0, 4f, 0.014f, 3.4f, 0f, 0.52f, 2.8f, 1.0f, 0.2f),
         Gun.EnergyCarbine => new(0.115f, 260f, 1, 2.4f, 0.012f, 2.2f, 0.25f, 0.26f, 1.2f, 0.15f, 0.05f),
         _ => new(0.35f, 900f, 2, 60f, 0.014f, 2.6f, 0.45f, 0.36f, 2.0f, 0.3f, 0.12f),
@@ -179,7 +181,7 @@ public partial class Effects : Node3D
 
     private const float Tracers = 1f / 6f;
 
-    private static bool Kinetic(Gun gun) => gun is Gun.Smg or Gun.Rifle or Gun.Marksman;
+    private static bool Kinetic(Gun gun) => gun is not (Gun.EnergyCarbine or Gun.EnergyRifle);
 
     /// <summary>Seconds between the rounds of a burst, for whoever moves the shooter's arms.</summary>
     public static float Interval(Gun gun) => Of(gun).Every;
@@ -244,7 +246,7 @@ public partial class Effects : Node3D
             var right = ahead.Cross(Vector3.Up).Normalized();
             var breech = at - ahead * 0.45f;
             var toss = right * _dice.RandfRange(1.6f, 2.6f) + Vector3.Up * _dice.RandfRange(1.3f, 2.2f) - ahead * _dice.RandfRange(0f, 0.6f);
-            _cases.Take().Begin(breech, toss, Ground(breech, 1.4f), _dice, gun == Gun.Marksman ? 1.8f : gun == Gun.Smg ? 1.0f : 1.3f);
+            _cases.Take().Begin(breech, toss, Ground(breech, 1.4f), _dice, gun == Gun.Marksman ? 1.8f : gun is Gun.Smg or Gun.QuietPistol ? 1.0f : 1.3f);
             After(_dice.RandfRange(0.5f, 0.7f), () => Sound?.PlayAt(Cue.CaseDrop, (breech + toss * 0.55f) with { Y = Ground(breech, 1.4f) + 0.1f }));
         }
         else
@@ -266,7 +268,7 @@ public partial class Effects : Node3D
         using var part = Stalls.Of("fx.impact");
         if (normal == Vector3.Zero) normal = Vector3.Up;
         normal = normal.Normalized();
-        var force = gun switch { Gun.Smg => 0.75f, Gun.Rifle => 1f, Gun.Marksman => 1.5f, Gun.EnergyCarbine => 0.8f, _ => 1.3f };
+        var force = gun switch { Gun.QuietPistol => 0.6f, Gun.Smg => 0.75f, Gun.Rifle or Gun.GuardRifle => 1f, Gun.Marksman => 1.5f, Gun.EnergyCarbine => 0.8f, _ => 1.3f };
         var off = at + normal * 0.03f;
         var legible = Legible(at);
 

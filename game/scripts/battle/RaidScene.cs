@@ -187,7 +187,7 @@ public partial class RaidScene : Node3D
         if (_asked is { Shot: not null, Scenario: null, Auto: false }) _pictures.Ready();
         if (_asked.NoHud) (_hud.Visible, _marks.Visible) = (false, false);
         if (_asked.Trials) AddChild(new Trials(_site, new Trials.Marks_(on => _marks.Visible = on), _cast, _hud, GetViewport()));
-        if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation, Leave));
+        if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation, Leave) { Playing = () => _playback });
     }
 
     private static readonly MindModel[] Models = { MindModel.Easy, MindModel.Normal, MindModel.Hard };

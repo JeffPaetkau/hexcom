@@ -59,6 +59,8 @@ public static class Scenarios
         "inside" => b => Ours(b) && b.Field.BuildingAt(b.Active!.Hex)?.Id == "main" && b.Mission.Statistics.Shots > 0
             && b.View(Side.Player).ContactsOf(b.Active.Id).Any(c => c.InView && b.Field.BuildingAt(c.Place)?.Id == "main"),
         "indoors" => b => Ours(b) && b.Field.BuildingAt(b.Active!.Hex)?.Id == "main",
+        // A few metres short of a way out, where Leave is on the bar and cannot be done yet.
+        "leaving" => b => Ours(b) && b.Round > 1 && b.View(Side.Player) is var v && v.ExitAt(b.Active!.Hex) is null && b.Mission.Exits.Any(e => e.At.DistanceTo(b.Field.Stand(b.Active!.Hex).Plan) < 18),
         "core" => b => Ours(b) && b.Mission.Core == CoreState.Carried,
         "debrief" or "account" => b => b.Phase == Phase.Over,
         _ => null,

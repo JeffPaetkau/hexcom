@@ -9,7 +9,7 @@ using Hexcom.Rules.Sites;
 namespace Hexcom.Game.Play;
 
 /// <summary>
-/// <c>--sound-test file.wav</c>: the sounds of a raid in about a minute, at this outpost and through the same calls as in a battle, written to a file. Nobody can listen
+/// <c>--sound-test file.wav</c>: the sounds of a raid in a minute and a half, at this outpost and through the same calls as in a battle, written to a file. Nobody can listen
 /// to a run at night, and a file can be measured as well as heard. It runs without a window, or with one and <c>--write-movie</c> if the picture is wanted too:
 /// tools/sound/test.sh does either.
 /// </summary>
@@ -47,6 +47,7 @@ public partial class RaidScene
             while (now < at)
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                _still = 0;                                          // nobody plays, and that is no stall
                 if (film) { now += GetProcessDeltaTime(); continue; }
                 counted.ClearBuffer();
                 ran += GetProcessDeltaTime();
@@ -75,13 +76,13 @@ public partial class RaidScene
         Walk(12.5, "and walking", On(-1, 5), On(5, 0), 8, 0.48);
         At(16.6, "an order given", () => _sound.Play(Cue.Tick));
         At(17.2, "the front door", () => _sound.PlayAt(Cue.DoorOpen, Main(-8.5, 6, 1f)));
-        At(19.5, "one shot from the hill, ninety metres off", () => Burst(Gun.Rifle, On(-50, 60, 1.4f), On(3, 3), Fx.Surface.Dirt, 1, Vector3.Up));
+        At(19.5, "one shot from the hill, ninety metres off", () => Burst(Gun.GuardRifle, On(-50, 60, 1.4f), On(3, 3), Fx.Surface.Dirt, 1, Vector3.Up));
         At(22, "our rifle, three rounds into the front wall", () => Burst(Gun.Rifle, On(-1, 6, 1.4f), front, Fx.Surface.Concrete, 3, Vector3.Back));
-        At(24.5, "an answer from inside, two rounds", () => Burst(Gun.Rifle, Main(-3.5, 4, 1.4f), On(-1, 7), Fx.Surface.Dirt, 2, Vector3.Up));
-        At(26.5, "a single round past the head and on to steel", () => { _sound.PlayAt(Cue.RoundPassing, yard + Vector3.Up * 1.6f); Burst(Gun.Rifle, Main(4, 8, 1.4f), On(-12, 12, 1f), Fx.Surface.Metal, 1, Vector3.Up); });
+        At(24.5, "theirs answers from inside, two rounds", () => Burst(Gun.GuardRifle, Main(-3.5, 4, 1.4f), On(-1, 7), Fx.Surface.Dirt, 2, Vector3.Up));
+        At(26.5, "a single round past the head and on to steel", () => { _sound.PlayAt(Cue.RoundPassing, yard + Vector3.Up * 1.6f); Burst(Gun.GuardRifle, Main(4, 8, 1.4f), On(-12, 12, 1f), Fx.Surface.Metal, 1, Vector3.Up); });
         At(28.5, "one of them is hit", () => Burst(Gun.Rifle, On(-1, 6, 1.4f), Main(2, 8, 1.1f), Fx.Surface.Body, 2, Vector3.Back));
         At(28.75, "and cries out", () => _sound.PlayAt(Cue.Hurt, Main(2, 8, 1.2f)));
-        At(29.6, "and falls", () => { _sound.PlayAt(Cue.HurtLast, Main(2, 8, 1.2f)); _sound.PlayAt(Cue.BodyFall, Main(2, 8)); });
+        At(29.6, "and falls", () => { _sound.PlayAt(Cue.HurtLast, Main(2, 8, 1.2f)); _sound.Fall(Part.Knees, Fx.Surface.Concrete, Main(2, 8)); });
         At(30.6, "a magazine changed", () => _sound.PlayAt(Cue.Reload, On(-1, 6, 1.2f)));
         At(33.2, "a grenade", () => _ = _effects.Grenade(On(-1, 6, 1.6f), On(9, -1), 4f));
         At(37.2, "a shout across the yard", () => _sound.PlayAt(Cue.Shout, Main(6, 9, 1.4f)));
@@ -91,13 +92,26 @@ public partial class RaidScene
         Walk(45.7, "", Main(-6, 0), Main(0, 0), 7, 0.4);
         At(49, "two rounds in the corridor, into plaster", () => Burst(Gun.Rifle, Main(0, 0, 1.4f), Main(10, 0, 1.3f), Fx.Surface.Concrete, 2, Vector3.Left));
         At(51.5, "three rounds outside, heard from in here", () => Burst(Gun.Rifle, On(-1, 8, 1.4f), On(-12, 12, 1f), Fx.Surface.Dirt, 3, Vector3.Up));
-        At(54, "an energy carbine in the yard, heard in the yard", () => { Look(yard); _listenIn = null; Burst(Gun.EnergyCarbine, On(6, 4, 1.4f), front, Fx.Surface.Concrete, 2, Vector3.Back); });
+        At(54, "out in the yard again, the heaviest of theirs", () => { Look(yard); _listenIn = null; Burst(Gun.EnergyRifle, On(6, 4, 1.4f), front, Fx.Surface.Concrete, 2, Vector3.Back); });
         At(56, "a window", () => _effects.BreakGlass(Main(-3.8, 6, 1.6f), Vector3.Back, 2f, 1.2f, Vector3.Forward));
         At(58, "a body of smoke let off", () => _sound.PlayAt(Cue.SmokePop, On(3, 3)));
         At(61.5, "a round off the wall", () => _sound.PlayAt(Cue.Ricochet, front));
         At(62.3, "a grenade a hundred and twenty metres off", () => _sound.PlayAt(Cue.Grenade, On(-70, 100)));
         At(66.5, "the guards' net", () => _sound.PlayAt(Cue.RadioTheirs, On(5, 5, 1.2f)));
         At(70, "somebody shifts his feet", () => _sound.PlayAt(Cue.Webbing, On(1, 4, 1f)));
+
+        // What is done so that nobody hears it, with nothing else going on.
+        At(72.5, "a silenced pistol, twice", () => Burst(Gun.QuietPistol, On(1, 6, 1.4f), Main(2, 7, 1.2f), Fx.Surface.Body, 1, Vector3.Back));
+        At(73.5, "", () => Burst(Gun.QuietPistol, On(1, 6, 1.4f), Main(2, 7, 1.2f), Fx.Surface.Body, 1, Vector3.Back));
+        At(75.5, "a knife, and he had no idea", () => _sound.PlayAt(Cue.Knife, On(2, 5, 1.2f)));
+        At(76.9, "he is let down", () => _sound.PlayAt(Cue.LaidDown, On(2, 5, 0.3f)));
+        At(79.5, "a knife, and he had", () => _sound.PlayAt(Cue.Struggle, On(3, 4, 1.2f)));
+        At(82.5, "gas", () => _sound.PlayAt(Cue.GasPop, On(6, 1, 0.2f)));
+        At(84, "and somebody in it", () => _sound.PlayAt(Cue.Cough, On(6, 2, 1.5f)));
+        At(85.6, "and another", () => _sound.PlayAt(Cue.Cough, On(5, 0, 1.5f)));
+        At(88.5, "down on his back, on earth", () => _sound.Fall(Part.Trunk, Fx.Surface.Dirt, On(1, 4)));
+        At(90.5, "over an arm, on concrete", () => _sound.Fall(Part.Limb, Fx.Surface.Concrete, On(3, 4)));
+        At(92.5, "his rifle first and then his knees, on steel", () => _sound.Fall(Part.Gun, Fx.Surface.Metal, On(4, 2)));
 
         await Until(1.0);
         record.SetRecordingActive(true);
@@ -108,7 +122,7 @@ public partial class RaidScene
             if (what.Length > 0) Say(what);
             act();
         }
-        await Until(72);
+        await Until(95);
         record.SetRecordingActive(false);
         var error = record.GetRecording().SaveToWav(path);
         Say($"written to {path}: {error}");

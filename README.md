@@ -30,7 +30,7 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 | 0 | call it in |
 | X | the thing in reach: door, core, panel, switch, way out |
 | Space | confirm, or take the suggested answer; held while things happen, hurries them (a walk becomes a run) |
-| Backspace | end the turn |
+| Backspace | end the turn; while he is still walking, as soon as he is there |
 | Ctrl | show everything that is known |
 | Z | how far he can shoot and see, from here or from the end of the move pointed at: a tap switches it, or hold it |
 | L | the log |
