@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Hexcom.Rules.Battles;
 using Hexcom.Rules.Grounds;
+using Hexcom.Rules.Minds;
 using Hexcom.Rules.Sites;
 using Xunit;
 
@@ -395,6 +396,93 @@ public class QuietTests
         battle.Commit(new EndTurnOrder());
         Settle(battle);
         Assert.Contains(battle.Log, e => e is WordPassed { Caller: 1 } || e is ContactChanged { Observer: 2, Contact.Rung: >= Rung.Alerted });
+    }
+
+    [Fact]
+    public void When_the_door_of_the_core_room_is_opened_on_the_officer_there_is_a_quiet_answer_before_the_alarm()
+    {
+        var silenced = 0;
+        for (var seed = 1; seed <= 12; seed++)
+        {
+            var (battle, _, answers, officer, _) = CoreRoom(seed, sentry: false);
+            var view = battle.View(Side.Player);
+            battle.Commit(new DoorOrder("main-core"));
+            answers();
+            Assert.Equal(PressingKind.Staring, Assert.Single(view.Pressing).Kind);
+            Assert.False(battle.Mission.AlarmRaised);
+
+            var shot = battle.Plan(new FireOrder(officer, "Standard", true));
+            Assert.True(shot is { Allowed: true, InTime: true, Shot: { Unsuspecting: true, DownChance: > 0.6 } }, $"night {seed}: {shot.Refusal} {shot.InTime} {shot.Shot?.DownChance}");
+            battle.Commit(shot.Order);
+            answers();
+            if (!battle.Everyone[officer].Down) continue;
+            silenced++;
+            Assert.False(battle.Mission.AlarmRaised);
+            Assert.DoesNotContain(battle.Log, e => e is WordPassed { Channel: not Channel.Hand } w && w.Caller == officer || e is ShotFired f && f.Shooter == officer);
+        }
+
+        Assert.InRange(silenced, 6, 12);
+    }
+
+    [Fact]
+    public void With_the_sentry_in_there_as_well_it_takes_gas()
+    {
+        for (var seed = 1; seed <= 6; seed++)
+        {
+            var (battle, mind, answers, officer, sentry) = CoreRoom(seed, sentry: true);
+            battle.Commit(new DoorOrder("main-core"));
+            answers();
+            var plan = battle.Plan(new ThrowOrder(battle.Everyone[officer].Hex, GrenadeKind.Gas));
+            Assert.True(plan.Allowed, plan.Refusal);
+            Assert.All(new[] { officer, sentry }, id => Assert.True(plan.Gas!.Inside.Single(v => v.Soldier == id).OutCold > 0.6));
+            battle.Commit(plan.Order);
+            answers();
+            Assert.All(new[] { officer, sentry }, id => Assert.True(battle.Everyone[id].Coughs));
+            battle.Commit(new DoorOrder("main-core"));
+            answers();
+            var given = 0;
+            while (battle.Round == 1)
+            {
+                var order = battle.Active!.Side == Side.Player ? new EndTurnOrder() : mind.Decide(battle.View(Side.Hostile), battle.Active);
+                var done = battle.Commit(order);
+                Assert.True(done.Allowed, $"{battle.Active?.Name}: {order}: {done.Refusal}");
+                Assert.True(++given < 200, $"{battle.Active?.Name}: {order}");
+                answers();
+            }
+
+            Assert.All(new[] { officer, sentry }, id => Assert.True(battle.Everyone[id].OutCold));
+            Assert.False(battle.Mission.AlarmRaised);
+        }
+    }
+
+    /// <summary>
+    /// What the owner met in a raid of their own on Easy, with the garrison's real mind: "Alarm went when I opened a door in the core room and enemy saw me."
+    /// The officer stands three metres behind the door and looks at it.
+    /// </summary>
+    private static (Battle Battle, HostileMind Mind, Action Answers, int Officer, int Sentry) CoreRoom(int seed, bool sentry)
+    {
+        var site = Rosters.Station;
+        var field = new Field(site, MovePrices.Default);
+        var roster = OutpostRoster.Build(site, seed, "rear", MindModel.Easy).ToList();
+        if (!sentry) roster.RemoveAll(r => r.Name == "Hale");
+        var door = field.MiddleOf("main-core");
+        var outside = field.Nearest(new Point(door.X, door.Z + 1))!.Value.Point();
+        var inside = field.Nearest(new Point(door.X, door.Z - 3.5))!.Value.Point();
+        roster[0] = roster[0] with { At = outside, Facing = Bearing.Of(outside, inside)!.Value, Stance = Stance.Standing, Stats = roster[0].Stats with { Initiative = 40 } };
+        var officer = roster.FindIndex(r => r.Name == "Lt. Brandt");
+        roster[officer] = roster[officer] with { At = inside, Facing = Bearing.Of(inside, outside)!.Value };
+        var battle = new Battle(site, roster, seed, MindModel.Easy.Rules(RuleBook.Default, "rear"));
+        var mind = new HostileMind(seed, MindModel.Easy);
+        mind.Prepare(battle.View(Side.Hostile));
+        Assert.Equal(0, battle.Active!.Id);
+        return (battle, mind, Answers, officer, roster.FindIndex(r => r.Name == "Hale"));
+
+        void Answers()
+        {
+            while (battle.Window is { } window)
+                foreach (var o in window.Open.ToList())
+                    battle.Answer(o.Reactor, window.Asked == Side.Hostile ? mind.React(battle.View(Side.Hostile), o) : o.Options.First(x => x.Action == ReactionAction.Hold));
+        }
     }
 
     [Fact]

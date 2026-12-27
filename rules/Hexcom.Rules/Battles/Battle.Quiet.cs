@@ -19,17 +19,26 @@ public sealed partial class Battle
         => him.Alertness < Alertness.Alert && Of(him, attacker).Certainty < Rules.Noticing.Suspicious;
 
     /// <summary>The same as far as the attacker's side can read him, now or when he was last plain to see. False if they cannot tell.</summary>
-    internal bool SeemsToHaveNoIdeaOf(Contact him, Soldier attacker)
+    internal bool SeemsToHaveNoIdeaOf(Contact him, Soldier attacker) => SeemsNotToHaveNoticed(him, attacker, Rung.Suspicious);
+
+    private bool SeemsNotToHaveNoticed(Contact him, Soldier attacker, Rung rung)
     {
         var mind = him.Mind;
         if (mind.Alertness is null && _lastRead.TryGetValue((attacker.Side, him.Subject), out var last) && Round - last.Round <= 1) mind = last.Mind;
-        return mind.Alertness < Alertness.Alert && !(mind.Noticed >= Rung.Suspicious && mind.ThinksOf == attacker.Id);
+        return mind.Alertness < Alertness.Alert && !(mind.Noticed >= rung && mind.ThinksOf == attacker.Id);
     }
 
     // ---- the silenced pistol ----
 
     /// <summary>How little a man is ready for what is coming.</summary>
-    internal enum OffGuard { No, Startled, Unsuspecting }
+    internal enum OffGuard
+    {
+        No,
+
+        /// <summary>He has only just come face to face with one of them, or has heard a door and not yet made anybody out.</summary>
+        Unready,
+        Unsuspecting,
+    }
 
     /// <summary>What a shot costs beyond the shot itself, because the weapon is not in his hands.</summary>
     private int Drawing(Soldier s, bool? sidearm) => s.Sidearm is null || sidearm is null || sidearm == s.Drawn ? 0 : s.Stats.Costs.Handle(Rules.Quiet.Draw);
@@ -51,13 +60,18 @@ public sealed partial class Battle
         => weapon.Silenced && off switch
         {
             OffGuard.Unsuspecting => metres <= Rules.Quiet.DeadlyMetres && mode == weapon.Modes[^1],
-            OffGuard.Startled => metres <= Rules.Quiet.StartledMetres,
+            OffGuard.Unready => metres <= Rules.Quiet.UnreadyMetres,
             _ => false,
         };
 
     /// <summary>How far off his guard he is, as far as the attacker's side can tell, and still will be when so much time has gone by.</summary>
     internal OffGuard OffHisGuard(Contact him, Soldier attacker, int after)
-        => SeemsToHaveNoIdeaOf(him, attacker) ? OffGuard.Unsuspecting : him.InView && Startled(_everyone[him.Subject], after) ? OffGuard.Startled : OffGuard.No;
+        => SeemsToHaveNoIdeaOf(him, attacker) ? OffGuard.Unsuspecting : SeemsNotToHaveNoticed(him, attacker, Rung.Alerted) || him.InView && Startled(_everyone[him.Subject], after) ? OffGuard.Unready : OffGuard.No;
+
+    /// <summary>The same as it is.</summary>
+    private OffGuard OffHisGuard(Soldier him, Soldier attacker)
+        => NoIdeaOf(him, attacker) ? OffGuard.Unsuspecting
+            : him.Alertness < Alertness.Alert && Of(him, attacker).Certainty < Rules.Noticing.Alerted || Startled(him, 0) ? OffGuard.Unready : OffGuard.No;
 
     // ---- the knife ----
 

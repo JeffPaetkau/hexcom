@@ -22,9 +22,9 @@ public class QuietMeasure
         if (Environment.GetEnvironmentVariable("HEXCOM_DOOR") is not { Length: > 0 }) return;
         GivesWay.ToEverything();
         var site = Rosters.Station;
-        foreach (var (name, model) in new[] { ("easy", MindModel.Easy), ("normal", MindModel.Normal) })
+        foreach (var (name, model) in new[] { ("easy", MindModel.Easy), ("normal", MindModel.Normal) }.Where(m => Environment.GetEnvironmentVariable("HEXCOM_DOOR_LEVEL") is not { } only || only == m.Item1))
         foreach (var door in new[] { "main-core", "main-core-side" })
-        foreach (var then in new[] { "nothing", "acts", "hurried", "mate" })
+        foreach (var then in Environment.GetEnvironmentVariable("HEXCOM_DOOR_THEN")?.Split(',') ?? new[] { "nothing", "acts", "hurried", "mate" })
         {
             var firsts = new Dictionary<string, int>();
             var whens = new List<int>();
@@ -80,6 +80,12 @@ public class QuietMeasure
                     else if (battle.Active == me && opened && then is "acts" or "hurried" && !him.Down && battle.Round == 2 && SquadBot.Stop(view, him.Id) is { } stop)
                     {
                         shots++;
+                        if (Environment.GetEnvironmentVariable("HEXCOM_DOOR_TELL") is not null)
+                        {
+                            var p = battle.Plan(stop.Item1);
+                            _out.WriteLine($"  {name} {door} night {seed}: {stop.Item2}, {string.Join(" ", view.Pressing)}, {p.Shot?.Weapon.Name} {p.Shot?.Mode.Name} at {p.Shot?.Range:0.0} m, chance {p.Shot?.Chance:P0} down {p.Shot?.DownChance:P0} off guard {p.Shot?.Unsuspecting} in time {p.InTime}; {him.Alertness}, hp {him.HitPoints}");
+                        }
+
                         battle.Commit(stop.Item1);
                     }
                     else battle.Commit(battle.Active!.Side == Side.Hostile ? mind.Decide(battle.View(Side.Hostile), battle.Active) : new EndTurnOrder());

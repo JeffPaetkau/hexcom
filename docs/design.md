@@ -215,7 +215,7 @@ is still no stealth game: each of these is for one moment, runs out, and can go 
   (75%), from the side (55%) or while he still stares (50%). If it fails he cries out and is in the fight. The struggle is heard 3.5 m, the fall 6 m,
   and there is no cry. A man who looks at his attacker is not to be had that way. Guards may do it to ours.
 - **Silenced pistol**, beside the rifle, ours only, eight rounds and one magazine: aimed (45, and 5 to draw it) at somebody within 15 m who suspects
-  nothing it puts him down if it hits, about nine times in ten at 5 m, three in four at 10, even at 15. So does any hit with it within 8 m on a guard who has just been startled and is not through with what he does about it. In a fight it does 10 a hit against the
+  nothing it puts him down if it hits, about nine times in ten at 5 m, three in four at 10, even at 15. So does any hit with it within 8 m on a guard who has just been startled and is not through with what he does about it, or who has only heard a door. In a fight it does 10 a hit against the
   rifle's 14. Heard 14 m, without a flash; further off nobody knows of it. The raid stays a secret.
 - **Gas**, one canister each for two of ours, 30 points, thrown as a grenade is. It takes a room at once (60 square metres of floor, through open doors
   too) and stands three rounds, two with a door open on it. Whoever breathes it coughs: he cannot call, reach for the alarm, aim or act out of turn, and has

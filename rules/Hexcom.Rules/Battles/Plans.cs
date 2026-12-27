@@ -139,7 +139,7 @@ public sealed record ShotPlan(int Shooter, int Target, FireMode Mode, double Ran
     public Firearm Weapon { get; init; } = Armoury.ServiceRifle;
 
     /// <summary>
-    /// The man suspects nothing or is only just startled, and this is the weapon, the care and the distance for it: a hit puts an ordinary man down. As far as the shooter's side can tell; <see cref="DownChance"/> has it in it.
+    /// The man suspects nothing, is only just startled or has not made anybody out, and this is the weapon, the care and the distance for it: a hit puts an ordinary man down. As far as the shooter's side can tell; <see cref="DownChance"/> has it in it.
     /// </summary>
     public bool Unsuspecting { get; init; }
 

@@ -250,7 +250,7 @@ public sealed partial class Battle
             {
                 var cost = reactor.Stats.Costs.Shot(mode.Ap) + Drawing(reactor, weapon == reactor.Sidearm) + TurnToShoot(reactor, reactor.Hex, reactor.Facing, him.Hex, reactor.Alertness);
                 if (cost > Math.Min(reactor.Bank, within - late) || WeaponRefusal(reactor, mode, weapon) is not null) continue;
-                var shot = Shot(FieldOf(reactor.Side), reactor, reactor.Hex, reactor.Stance, him, him.Hex, him.Stance, mode, targetLeans: Leans(him, reactor.Hex), with: weapon, off: Startled(him, late + cost) ? OffGuard.Startled : OffGuard.No);
+                var shot = Shot(FieldOf(reactor.Side), reactor, reactor.Hex, reactor.Stance, him, him.Hex, him.Stance, mode, targetLeans: Leans(him, reactor.Hex), with: weapon, off: Startled(him, late + cost) ? OffGuard.Unready : OffGuard.No);
                 if (shot.Chance < Rules.Reactions.LeastChance) continue;
 
                 // Any hit stops him. A loud one tells the others that there is shooting, though not who or how many.

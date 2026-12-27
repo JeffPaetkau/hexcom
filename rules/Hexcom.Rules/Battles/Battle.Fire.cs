@@ -158,7 +158,7 @@ public sealed partial class Battle
         var muzzle = new Spot(eye.X + 0.5 * fx, eye.Y - Body.EyeHeight(shooter.Stance) + Body.MuzzleHeight(shooter.Stance), eye.Z + 0.5 * fz);
 
         if (!weapon.Silenced) _firstShot ??= Round;
-        var off = NoIdeaOf(target, shooter) ? OffGuard.Unsuspecting : Startled(target, 0) ? OffGuard.Startled : OffGuard.No;
+        var off = OffHisGuard(target, shooter);
         var suppressed = 0;
         for (var round = 1; round <= mode.Rounds; round++)
         {
