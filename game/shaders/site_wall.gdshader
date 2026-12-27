@@ -8,7 +8,10 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 instance uniform float cut_at = 100.0;
 instance uniform float fade = 0.0;
 instance uniform float hover = 0.0;
-uniform vec3 section_colour : source_color = vec3(0.30, 0.29, 0.28);
+// One on a door's leaf, whose cut edge is bare steel; that of a wall is dark.
+instance uniform float leaf = 0.0;
+uniform vec3 section_colour : source_color = vec3(0.185, 0.180, 0.175);
+uniform vec3 leaf_section : source_color = vec3(0.56, 0.56, 0.55);
 
 varying float pressed;
 
@@ -16,8 +19,9 @@ void vertex() {
 	// What hangs higher than the cut goes with the wall it hung on (Kit.Hung).
 	float hung = UV2.x > 900.0 ? floor(UV2.x / 1000.0) : 0.0;
 	UV2.x -= hung * 1000.0;
-	bool gone = hung > 0.0 && (hung - 1.0) * 0.1 >= cut_at - 0.01;
-	float over = max(0.0, UV2.x - cut_at);
+	bool stays = hung > 200.0;      // Kit.Stays: a frame, which the cut goes round
+	bool gone = hung > 0.0 && !stays && (hung - 1.0) * 0.1 >= cut_at - 0.01;
+	float over = stays ? 0.0 : max(0.0, UV2.x - cut_at);
 	pressed = over > 0.0 ? 1.0 : 0.0;
 	VERTEX = gone ? vec3(0.0) : VERTEX - vec3(0.0, over, 0.0);
 	UV.y += over * (1.0 - abs(NORMAL.y));
@@ -43,11 +47,11 @@ void fragment() {
 	AO = shade;
 	if (pressed > 0.999) {
 		// The section: one flat quiet tone, whatever was pressed into it.
-		albedo = section_colour;
+		albedo = leaf > 0.5 ? leaf_section : section_colour;
 		NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 		rough = 0.8;
 		metal = 0.0;
-		EMISSION = vec3(0.0);
+		EMISSION = vec3(0.55, 0.60, 0.62) * hover * 0.35;
 		AO = 1.0;
 	}
 	ALBEDO = albedo;
