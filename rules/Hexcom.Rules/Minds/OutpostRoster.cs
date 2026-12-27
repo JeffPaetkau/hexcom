@@ -7,16 +7,59 @@ using Hexcom.Rules.Sites;
 
 namespace Hexcom.Rules.Minds;
 
+/// <summary>Who fights the raid, on both sides at once.</summary>
+public enum Force
+{
+    /// <summary>Everybody alike: the same body, the same skill, the same service rifle. Only what each is there to do differs.</summary>
+    Trainees,
+
+    /// <summary>Everybody with his own strengths and his own weapon.</summary>
+    Specialists,
+}
+
 /// <summary>Who is at the relay station tonight, and who is coming for the core. Positions come from the site's named places.</summary>
 public static class OutpostRoster
 {
+    /// <summary>A trainee, on either side. Whoever changes this changes it for all of them, and that is the point of it.</summary>
+    public static readonly SoldierStats Trainee = new() { Initiative = 10, Perception = 10, Aim = 10, HitPoints = 26 };
+
     public static readonly SoldierStats Guard = new() { Initiative = 9, Perception = 10, Aim = 2, HitPoints = 24 };
 
-    /// <summary>The raid as it is played: your four, ten of theirs, and three more who come when the alarm goes.</summary>
+    /// <summary>The raid as it is played: your four, up to ten of theirs, and up to three more who come when the alarm goes.</summary>
     /// <param name="night">Which night it is: where on its round the patrol happens to be.</param>
     /// <param name="way">The way in the squad has chosen: the group of a start place, "gate", "gap", "rear" or "pad". Null for the gap.</param>
-    /// <param name="model">How hard they are to be: give it here as well as to the mind, for how well they shoot. Null for normal.</param>
-    public static IReadOnlyList<RosterEntry> Build(Site site, int night = 0, string? way = null, MindModel? model = null)
+    /// <param name="model">How hard they are to be: give it here as well as to the mind, for how well they shoot, or among trainees how many they are. Null for normal.</param>
+    public static IReadOnlyList<RosterEntry> Build(Site site, int night = 0, string? way = null, MindModel? model = null, Force force = Force.Trainees)
+        => force == Force.Trainees ? Trainees(site, night, way, model ?? MindModel.Normal) : Specialists(site, night, way, model);
+
+    /// <summary>
+    /// The same people in the same places with the same orders, and nothing to choose between them. A harder raid has more of them and more of them with
+    /// grenades, never better ones.
+    /// </summary>
+    private static IReadOnlyList<RosterEntry> Trainees(Site site, int night, string? way, MindModel model)
+        => Squad(site, way).Select(e => e with { Title = e.Role == Role.Leader ? "Trainee, leading" : "Trainee", Grenades = 1, Smokes = 1 })
+            .Concat(Garrison(site, night, way).Concat(Relief(site)).Where(e => !SecondMen.Take(Everybody - model.Men).Contains(e.Name))
+                .Select(e => WithKit(e, model)))
+            .Select(e => e with { Stats = Trainee, Weapon = Armoury.ServiceRifle }).ToList();
+
+    private const int Everybody = 13;
+
+    /// <summary>
+    /// Who is left out first when there are fewer of them: the second of each lot, so that every job is still done, and last
+    /// the one at the back door, who does more than anybody to keep a quiet squad out.
+    /// </summary>
+    private static readonly string[] SecondMen = { "Anders", "Brok", "Marek", "Pell", "Jansa" };
+
+    /// <summary>Who has the grenades when there are not enough for all: those who come for the squad rather than those who stand and wait.</summary>
+    private static readonly string[] Throwers = { "Sgt. Kovar", "Tomas" };
+
+    private static RosterEntry WithKit(RosterEntry e, MindModel model)
+    {
+        var kit = model.Kits >= model.Men || Throwers.Take(model.Kits).Contains(e.Name) ? 1 : 0;
+        return e with { Grenades = kit, Smokes = kit };
+    }
+
+    private static IReadOnlyList<RosterEntry> Specialists(Site site, int night, string? way, MindModel? model)
         => Squad(site, way).Concat(Garrison(site, night, way).Concat(Relief(site)).Select(e => e with { Stats = e.Stats with { Aim = e.Stats.Aim + (model?.Marksmanship ?? 0) } })).ToList();
 
     /// <summary>The places the squad starts from for a way in, one each where there are enough.</summary>

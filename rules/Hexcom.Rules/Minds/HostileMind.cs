@@ -90,7 +90,7 @@ public sealed partial class HostileMind : IMind
         if (_net is null)
         {
             _lay = new Lay(view.Field);
-            _fighter = new Fighter(_lay, Model);
+            _fighter = new Fighter(_lay, Model) { Theirs = view.UsualWeapon };
             _mover = new Mover(_lay, _fighter);
             _marks = new Landmarks(view.Field);
             _net = new Net(Model, _lay, _fighter, _marks, Trace, _seed)

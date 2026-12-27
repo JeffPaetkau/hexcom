@@ -21,7 +21,7 @@ public class MindsBehaviourTests
     /// <summary>The outpost with the squad put where a test wants it. Anybody not named waits at the start, well out of it.</summary>
     private static Rehearsal With(int seed, int rounds, IMind squad, params (string Name, double X, double Z)[] placed)
     {
-        var roster = OutpostRoster.Build(Station, seed).Select(e =>
+        var roster = OutpostRoster.Build(Station, seed, force: Force.Specialists).Select(e =>
         {
             foreach (var (name, x, z) in placed)
                 if (e.Name == name) return e with { At = new Point(x, z) };
@@ -389,7 +389,7 @@ public class MindsBehaviourTests
                     var near = 999.0;
                     var noticed = false;
                     // The bot goes in as a player would, so that the two rounds are not only those of a squad that lies still.
-                    _ = new Rehearsal(site, OutpostRoster.Build(site, seed, way, model), new SquadBot(seed, Approach.Outpost.First(a => a.Name == way)), new HostileMind(seed, model), seed, way, RuleBook.Default, 2, battle =>
+                    _ = new Rehearsal(site, OutpostRoster.Build(site, seed, way, model, Force.Specialists), new SquadBot(seed, Approach.Outpost.First(a => a.Name == way)), new HostileMind(seed, model), seed, way, RuleBook.Default, 2, battle =>
                     {
                         var patrol = battle.Everyone.Where(s => s.Side == Side.Hostile && s.Assignment.Route is not null).ToList();
                         return _ =>
@@ -451,7 +451,7 @@ public class MindsBehaviourTests
         int holding = 0, looking = 0;
         for (var seed = 1; seed <= 8; seed++)
         {
-            var play = new Rehearsal(Station, OutpostRoster.Build(Station, seed, "gate"), new Siege(), new HostileMind(seed), seed, "gate", MindModel.Normal.Rules(RuleBook.Default, "gate"), 9);
+            var play = new Rehearsal(Station, OutpostRoster.Build(Station, seed, "gate", force: Force.Specialists), new Siege(), new HostileMind(seed), seed, "gate", MindModel.Normal.Rules(RuleBook.Default, "gate"), 9);
             var free = play.Hostile.Trace.Thoughts.Where(t => t.Round is >= 3 and <= 8 && t.Name is "Ilic" or "Marek" or "Tomas" or "Brok").ToList();
             var went = free.Where(t => t.Reason.StartsWith("looking for", StringComparison.Ordinal) || t.Reason.StartsWith("going to look", StringComparison.Ordinal) || t.Reason.StartsWith("searching", StringComparison.Ordinal)).ToList();
             Assert.True(went.Count > 0, $"seed {seed}: nobody came");
