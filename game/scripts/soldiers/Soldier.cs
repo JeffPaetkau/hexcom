@@ -525,7 +525,9 @@ public partial class Soldier : Node3D
         Curb(ref p, dt);
         GuardWeapon(ref p, dt);
         LeanPose(ref p);
+        Pose calm = p;
         Springs(ref p, act, life);
+        Spare(calm, ref p, life);
 
         if (!_gait.Active && _fallen == null)
         {

@@ -161,6 +161,7 @@ public sealed class PoseSolver
         Transform3D gripL = Gun * weapon.GripLeft.Translated(p.LeftSlide);
         var freeR = new Transform3D(chest * new Basis(p.RightTurn), shoulders + chest * p.RightHand);
         var freeL = new Transform3D(chest * new Basis(p.LeftTurn), shoulders + chest * p.LeftHand);
+        if (p.LeftPlaced > 0) freeL.Origin = freeL.Origin.Lerp(p.LeftPlace, p.LeftPlaced);
         (OpenL, OpenR) = (p.LeftOpen, p.RightOpen);
         Vector3 poleR = chest * p.RightElbow, poleL = chest * p.LeftElbow, kneeL = p.KneeL, kneeR = p.KneeR;
         if (body != null)

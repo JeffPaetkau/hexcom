@@ -215,6 +215,17 @@ public partial class Soldier
         p = Pose.Lerp(p, q, Ease(_guard));
     }
 
+    private float _room = 1;
+
+    /// <summary>A man who is hit bends no further than what is in front of him lets his weapon go.</summary>
+    private void Spare(in Pose calm, ref Pose p, float life)
+    {
+        bool struck = _close > 0 && _fallen == null && _jolt.LengthSquared() + _spin * _spin * 1e-4f > 1e-4f;
+        bool blocked = struck && Barrier != null && p.Slung < 0.05f && InTheWay(p) && !InTheWay(calm);
+        _room = Mathf.MoveToward(_room, blocked ? 0 : 1, life / (blocked ? 0.05f : 0.3f));
+        if (_room < 1) p = Pose.Lerp(calm, p, Ease(_room));
+    }
+
     /// <summary>What he does with his whole body, a throw above all, he does smaller where there is no room for it.</summary>
     private void Curb(ref Pose p, float dt)
     {
