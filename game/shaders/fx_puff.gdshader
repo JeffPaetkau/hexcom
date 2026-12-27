@@ -9,6 +9,7 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable
 uniform vec2 size = vec2(0.1, 0.5);     // radius when born and when gone
 uniform float growth = 0.5;             // below 1 it swells early
 uniform vec3 tint : source_color = vec3(0.6, 0.58, 0.55);
+uniform float drawn = 0.0;              // how much longer than wide, along its way: 0 is a ball
 uniform float thick = 0.6;
 uniform float swell_in = 0.08;          // share of its life it takes to appear
 uniform float heat = 0.0;               // how bright it burns at first
@@ -27,7 +28,13 @@ void vertex() {
 	part = clamp(f.t, 0.0, 1.0);
 	radius = mix(size.x, size.y, pow(part, growth)) * (0.65 + 0.7 * f.dice2.z);
 	vec3 at = (VIEW_MATRIX * vec4(f.at, 1.0)).xyz;
-	VERTEX = at + vec3(VERTEX.xy * 2.0, 0.0) * radius * there;
+	// Drawn out along the way it flies as the picture shows it, and as much thinner across.
+	vec2 way = (VIEW_MATRIX * vec4(f.velocity, 0.0)).xy;
+	float fast = length(way);
+	way = fast > 0.01 ? way / fast : vec2(1.0, 0.0);
+	float longer = 1.0 + drawn * smoothstep(0.0, 0.6, fast);
+	vec2 corner = VERTEX.xy * 2.0 * vec2(longer, 1.0 / sqrt(longer));
+	VERTEX = at + vec3(way * corner.x + vec2(-way.y, way.x) * corner.y, 0.0) * radius * there;
 	turn = f.dice2.w * 6.28 + (f.dice.y - 0.5) * f.seconds * 1.6;
 	offset = f.dice.xy * 7.0 + vec2(0.0, -f.seconds * 0.10);
 	hotness = heat * exp(-cooling * f.seconds) * (0.5 + f.dice.z);

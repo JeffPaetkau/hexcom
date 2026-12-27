@@ -495,8 +495,15 @@ public sealed partial class Playback
         "Long rifle" => Gun.Marksman, "Guard rifle" or "Squad gun" => Gun.GuardRifle, "Silenced pistol" => Gun.QuietPistol, _ => family == Family.Energy ? Gun.EnergyRifle : Gun.Rifle,
     };
 
-    /// <summary>Where a round ended, for the picture. One that found somebody out of sight is told by the rules as gone on past him.</summary>
-    private Landing LandingOf(Vector3 end, Struck struck, string? id, int? soldier) => new(end, SurfaceOf(struck, id, soldier)) { Lost = struck == Struck.Nothing };
+    /// <summary>One round's end as the effects want it: what it is there on the side it came from, a steel skin over a wall or a painted room, and in what colour. One that found somebody
+    /// out of sight is told by the rules as gone on past him.</summary>
+    private Landing LandingOf(Vector3 from, Vector3 end, Struck struck, string? id, int? soldier)
+    {
+        var landing = new Landing(end, SurfaceOf(struck, id, soldier)) { Lost = struck == Struck.Nothing };
+        if (struck == Struck.Ground) return landing with { Surface = Under(end), Normal = Vector3.Up };
+        if (struck != Struck.Wall || landing.Surface is Surface.Glass or Surface.Field || id is null || _site.Skin(id, end, from) is not { } skin) return landing;
+        return landing with { Surface = skin.Sheet ? Surface.Metal : Surface.Concrete, Paint = skin.Paint };
+    }
 
     private Surface SurfaceOf(Struck struck, string? id, int? soldier) => struck switch
     {
@@ -642,13 +649,11 @@ public sealed partial class Playback
         return new Exchange(Capital(NameOf(first.Shooter)), Face?.Invoke(first.Shooter), ours, Capital(NameOf(target)), Face?.Invoke(target), how, result, outcome, _stage.IsOurs(target));
     }
 
-    private readonly StandardMaterial3D _kept = ShotLine.Kept();
-
     private void Loose(ShotFired first, List<ShotFired> rounds, Vector3 muzzle, Actor? shooter)
     {
         using var part = Stalls.Of("play.loose");
         _hud.ShowExchange(Tell(first, rounds, false));
-        var landings = rounds.Select(r => LandingOf(r.End.ToVector(), r.Struck, r.StruckId, r.StruckSoldier)).ToList();
+        var landings = rounds.Select(r => LandingOf(muzzle, r.End.ToVector(), r.Struck, r.StruckId, r.StruckSoldier)).ToList();
         var flight = _effects.Fire(GunOf(first.Weapon, first.Family), muzzle, landings, _stage.IsOurs(first.Shooter) ? MarkSide.Ours : MarkSide.Theirs);
         PastThem(GunOf(first.Weapon, first.Family), muzzle, rounds.Select((r, i) => (landings[i].At, r.StruckSoldier, !landings[i].Lost)), shooter);
         Reach(GunOf(first.Weapon, first.Family), muzzle, rounds.Select(r => (r.End.ToVector(), r.StruckSoldier)).ToList());
@@ -658,7 +663,6 @@ public sealed partial class Playback
         {
             _hud.UpdateExchange(Tell(first, rounds, true));
             _reaction = null;
-            for (var i = 0; i < rounds.Count; i++) AddChild(new ShotLine(muzzle, landings[i].At, ours, rounds[i].StruckSoldier is not null, _eye.Away));
             if (!hit && Drawn(first.Aimed) is { } missed) _hud.Pop(missed.Figure.HeadTop, "Miss", PopKind.Miss);
             if (!hit) _hud.AddLog(new LogLine($"{Capital(NameOf(first.Shooter))} fires at {NameOf(first.Aimed)}{(Drawn(first.Aimed) is null ? "" : " and misses")}.", ours ? LogKind.Ours : LogKind.Theirs));
             Hold(hit ? 0.1 : 0.35);
@@ -669,7 +673,7 @@ public sealed partial class Playback
     private void Glimpse(ShotGlimpsed s)
     {
         var from = s.From.ToVector();
-        var landing = LandingOf(s.End.ToVector(), s.Struck, null, s.StruckSoldier);
+        var landing = LandingOf(from, s.End.ToVector(), s.Struck, null, s.StruckSoldier);
         var to = landing.At;
         Reveal(to);
         _marks.Ripple(from, 4f, MarkSide.Theirs);
@@ -685,7 +689,6 @@ public sealed partial class Playback
             _hud.ShowExchange(new Exchange("Somebody unseen", null, false, hurt is { } h2 ? NameOf(h2) : "The squad", hurt is { } h3 ? Face?.Invoke(h3) : null,
                 s.Family == Family.Energy ? "Energy weapon" : "Gunfire", lost ? $"{NameOf(hurt!.Value)} is down" : hurt is null ? "Missed" : $"Hit, {damage} damage",
                 lost ? ExchangeResult.Down : hurt is null ? ExchangeResult.Miss : ExchangeResult.Hit, true));
-            AddChild(new ShotLine(from, to, false, s.StruckSoldier is not null, _eye.Away));
             Hold(0.25);
         });
     }

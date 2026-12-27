@@ -30,6 +30,8 @@ the game away first is the next thing to mend. The same for sound with the eyes 
   a compact closed rifle. All of it scratched, dusty and held on by something. The two sides are two armies of the same age: told apart by helmet,
   outline and shade at 30 m, and by the HUD, never by bright paint.
 - **Camera** behaves like one: a real lens, slight softness, exposure that holds still, no outlines or glow on things in the world.
+- **A shot** is one frame of light and a flat wisp, and nothing stays in the air: few rounds burn, and those are a short streak for one to three frames. What it
+  hits gives its own dust and chips that fall. Who shot at whom is for the HUD to say.
 - What the player must know (marks on the ground, lines, names) is thin, sparing and plainly laid over the picture, never pretending to be part of it.
 
 ## Sound

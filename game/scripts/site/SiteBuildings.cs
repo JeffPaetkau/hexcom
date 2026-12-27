@@ -88,6 +88,15 @@ internal sealed class SiteBuildings
             new(Stuff.Paint, new Color(0.640f, 0.630f, 0.590f), 0.7f), new(Stuff.Paint, new Color(0.600f, 0.590f, 0.550f), 0.7f)),
     };
 
+    /// <summary>What a building's wall shows to one side, and whether that is sheet metal: for what flies off it.</summary>
+    public static (Color Paint, bool Sheet) Skin(string building, bool inside, float up)
+    {
+        var style = Of(building);
+        return ((inside ? up < 1.12f ? style.Dado : style.Room : style.Wall).Tint, !inside && style.Of is (Clothing.Sheet or Clothing.Cabin));
+    }
+
+    public static Color Leaf(string building) => Of(building).Leaf.Tint;
+
     /// <summary>The section each wall is part of, for what else is hung on it.</summary>
     public Dictionary<string, Section> Walls { get; } = new();
 
