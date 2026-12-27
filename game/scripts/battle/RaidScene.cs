@@ -1202,7 +1202,8 @@ public partial class RaidScene : Node3D
             _restarts++;
             GetTree().CreateTimer(0.5).Timeout += Again;
         }
-        else if (_asked.Unattended) using (Stalls.Of("finish.picture")) _pictures.Ready();
+        // A hand test has its own end, and what it found still to tell.
+        else if (_asked.Unattended && !_asked.HandTest) using (Stalls.Of("finish.picture")) _pictures.Ready();
     }
 
     private static int _restarts;

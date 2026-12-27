@@ -637,7 +637,20 @@ public enum ExchangeResult { Pending, Miss, Hit, Down }
 /// <param name="How">"Overwatch, burst of 3".</param>
 /// <param name="Result">"1 of 3 hit, 13 damage", "Missed". Short: it is written large. Not shown while pending.</param>
 /// <param name="TargetOurs">Only for a shot at one's own side; otherwise he is on the other one.</param>
-public sealed record Exchange(string Shooter, Texture2D? ShooterPortrait, bool ShooterOurs, string Target, Texture2D? TargetPortrait, string How, string Result, ExchangeResult Outcome, bool? TargetOurs = null);
+public sealed record Exchange(string Shooter, Texture2D? ShooterPortrait, bool ShooterOurs, string Target, Texture2D? TargetPortrait, string How, string Result, ExchangeResult Outcome, bool? TargetOurs = null)
+{
+    /// <summary>Where he stands who fired, at his chest. Only for one the squad sees: of anybody else say <see cref="CameFrom"/> and nothing more.</summary>
+    public Vector3? ShooterAt { get; init; }
+
+    /// <summary>
+    /// Where the one is who was fired at, or what the round hit when he is out of sight. Null for a round from somebody unseen that hit nothing: it ends in the air
+    /// on its own line, and that place and the man it passed would lead to whoever fired.
+    /// </summary>
+    public Vector3? TargetAt { get; init; }
+
+    /// <summary>For somebody unseen: which of the eight winds the shot came from, as a bearing. Never finer: the round's own line would lead straight to him.</summary>
+    public float? CameFrom { get; init; }
+}
 
 public enum PopKind { Damage, Miss, Heal, Note, Killed }
 
