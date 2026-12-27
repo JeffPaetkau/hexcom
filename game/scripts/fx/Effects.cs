@@ -233,6 +233,31 @@ public partial class Effects : Node3D
         return done.Task;
     }
 
+    /// <summary>
+    /// One round from somebody nobody sees: the end of its way and what it does there, and nothing of him. Done when it has landed.
+    /// </summary>
+    /// <param name="from">Where the streak begins, a few metres before the end; the same place as the end for none.</param>
+    /// <param name="heard">Where the ear puts the shot.</param>
+    /// <param name="flash">Somebody saw it flash there.</param>
+    public Task Arrive(Gun gun, Vector3 from, Landing landing, Vector3 heard, bool flash = false, MarkSide side = MarkSide.Theirs)
+    {
+        var kick = Of(gun);
+        var tint = Kinetic(gun) ? Flame : side == MarkSide.Theirs ? Theirs : Ours;
+        var far = from.DistanceTo(landing.At);
+        var takes = Takes(kick, far);
+        var done = Wait();
+        Sound?.Shot(gun, heard, landing.At);
+        if (flash)
+        {
+            _flashes.Take().Begin(1, heard, (landing.At - heard).Normalized(), kick.Flash * 0.6f * Mathf.Sqrt(Legible(heard)), 4f, 0.012f, tint, _dice.Randf());
+            _glows.Take().Begin(heard, Kinetic(gun) ? Lit : tint, kick.Light, 4.5f + kick.Light * 0.4f, 0.012f);
+        }
+        if (far > 0.5f && !landing.Lost && _dice.Randf() < kick.Streaks) _streaks.Take().Begin(Kinetic(gun) ? 0 : 1, from, landing.At, takes, Mathf.Clamp(far * 0.5f, 0.8f, 3f), kick.Half, kick.Power, tint);
+        if (!landing.Lost) After(takes, () => Impact(landing.Surface, landing.At, landing.Normal == Vector3.Zero ? (from - landing.At).Normalized() : landing.Normal, gun, side, landing.Paint));
+        After(takes, () => Done(done));
+        return done.Task;
+    }
+
     // Where the last shots were fired from, and how many of them there have been of late.
     private Vector3 _hotAt;
     private float _hot;

@@ -191,6 +191,7 @@ public partial class RaidScene : Node3D
         if (_asked is { Shot: not null, Scenario: null, Auto: false }) _pictures.Ready();
         if (_asked.NoHud) (_hud.Visible, _marks.Visible) = (false, false);
         if (_asked.Trials) AddChild(new Trials(_site, new Trials.Marks_(on => _marks.Visible = on), _cast, _hud, GetViewport()));
+        if (_asked.UnseenTest) TestUnseen();
         if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation, Leave) { Playing = () => _playback });
     }
 
@@ -1068,7 +1069,7 @@ public partial class RaidScene : Node3D
         }
 
         // What a test does with an order that is asked of it is no business of this: it has its own patience.
-        if (_asked.HandTest && _intent.Open) _still = 0;
+        if (_asked.HandTest && _intent.Open || _asked.UnseenTest) _still = 0;
         if (_asked.Unattended && (_still += delta) > Stalled) Fail($"STALL: {Note()}");
 
         switch (_battle.Phase)
@@ -1201,7 +1202,8 @@ public partial class RaidScene : Node3D
             _restarts++;
             GetTree().CreateTimer(0.5).Timeout += Again;
         }
-        else if (_asked.Unattended) using (Stalls.Of("finish.picture")) _pictures.Ready();
+        // A hand test has its own end, and what it found still to tell.
+        else if (_asked.Unattended && !_asked.HandTest) using (Stalls.Of("finish.picture")) _pictures.Ready();
     }
 
     private static int _restarts;

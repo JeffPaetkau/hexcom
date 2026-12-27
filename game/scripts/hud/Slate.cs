@@ -55,6 +55,9 @@ internal static class SlateHand
     /// <summary>The least anything heard is out by: nobody places a sound better.</summary>
     public const float Vague = 1.8f;
 
+    /// <summary>Whether its place is too uncertain for a point: anything heard, and a man known by name as well when he only gave himself away from afar.</summary>
+    public static bool Blurred(MarkerView k) => k.Kind is MarkerKind.Sound or MarkerKind.Movement || (k.Kind == MarkerKind.LastSeen && k.Radius > Vague);
+
     // ---- The pages
 
     /// <summary>The measured edge that what is written on a page stands along.</summary>
@@ -159,6 +162,13 @@ public partial class SlateTape : HudPart
 {
     private const float W = 480f, H = 40f, Across = 100f;
     private float _shown = -1;
+    private float? _shot;
+    private float _since;
+
+    /// <summary>The wind a shot from somebody unseen came from, for as long as it is marked on the picture.</summary>
+    internal void Shot(Exchange e, bool known) { if (!known || _shot is not null) (_shot, _since) = (e.CameFrom, 0); }
+
+    internal void Clear() => _shot = null;
 
     public SlateTape() => Slide = new Vector2(0, -12);
 
@@ -174,11 +184,13 @@ public partial class SlateTape : HudPart
 
     protected override bool Animate(float delta)
     {
+        var shot = _shot is not null;
+        if (shot && (_since += delta) > TagLayer.ShotStays) _shot = null;
         // It is drawn again only when he has turned.
-        if (GetViewport().GetCamera3D() is not { } eye) return false;
+        if (GetViewport().GetCamera3D() is not { } eye) return shot;
         var way = -eye.GlobalTransform.Basis.Z;
         var now = SlateHand.Bearing(way) + way.Y * 1000;
-        if (Mathf.Abs(now - _shown) < 0.05f) return false;
+        if (Mathf.Abs(now - _shown) < 0.05f) return shot;
         _shown = now;
         return true;
     }
@@ -211,19 +223,28 @@ public partial class SlateTape : HudPart
         foreach (var k in State.Markers)
         {
             var at = At(SlateHand.Bearing(k.At - me));
-            if (Dim(at) <= 0) continue;
+            if (Dim(at) <= 0 && !SlateHand.Blurred(k)) continue;
             if (k.Kind is MarkerKind.Objective or MarkerKind.Exit) this.Icon(k.Kind == MarkerKind.Exit ? "leave" : "core", new Vector2(at, row), 13, (k.Kind == MarkerKind.Exit ? Ours : Gold).Fade(Dim(at)));
-            else if (k.Kind is MarkerKind.Sound or MarkerKind.Movement)
+            else if (SlateHand.Blurred(k))
             {
                 // A sound has no place, but it has a direction, and as much of the tape as that is uncertain.
                 var half = Mathf.RadToDeg(Mathf.Atan(Mathf.Max(k.Radius, SlateHand.Vague) / Mathf.Max(SlateHand.Far(k.At, me), 2))) / Across * W;
-                var ink = Ink.Fade(0.8f * Dim(at));
-                DrawRect(new Rect2(at - half, row, half * 2, 1.5f), ink); DrawRect(new Rect2(at - half, row - 3, 1, 7), ink); DrawRect(new Rect2(at + half, row - 3, 1, 7), ink);
+                // It ends with the tape, and has a stroke across its end only where that is its end.
+                float left = Mathf.Max(at - half, 12), right = Mathf.Min(at + half, W - 12);
+                if (right - left < 2) continue;
+                var ink = (k.Kind == MarkerKind.LastSeen ? Theirs : Ink).Fade(0.8f);
+                DrawRect(new Rect2(left, row, right - left, 1.5f), ink);
+                if (left > 12) DrawRect(new Rect2(left, row - 3, 1, 7), ink);
+                if (right < W - 12) DrawRect(new Rect2(right, row - 3, 1, 7), ink);
             }
             else if (k.Kind == MarkerKind.LastSeen) this.Outline(Diamond(new Vector2(at, row), 5), Theirs.Fade(0.7f * Dim(at)), 1.2f);
         }
         foreach (var e in State.Enemies)
             if (At(SlateHand.Bearing(e.At - me)) is var at && Dim(at) > 0) this.Fill(Diamond(new Vector2(at, row), 5.5f), (e.Mind is { } mind ? Of(mind) : e.Knowledge == Knowledge.Shape ? Soft : Theirs).Fade(Dim(at)));
+
+        if (_shot is { } wind)
+            for (var d = -22; d <= 22; d += 2)
+                if (At(wind + d) is var at && Dim(at) > 0) DrawRect(new Rect2(at, 19, 2.5f, 5), Red.Fade(Dim(at) * TagLayer.ShotFades(_since)));
 
         // Behind a man's shoulder, how far up or down he looks as well.
         if (way.Y < -0.45f) return;
@@ -302,6 +323,19 @@ public partial class SlatePlot : HudPart
                 this.Dashes(mid, mid + new Vector2(Mathf.Sin(a), -Mathf.Cos(a)) * Broad * 0.47f, Ink.Fade(0.5f), 1, 3, 3);
             }
 
+        // An open ring, as much of it as lies on the plot: a wide one must not be lost for coming over the edge.
+        void Within(Vector2 on, float wide, Color ink, float thick)
+        {
+            var room = all.Grow(-3);
+            var last = on + Vector2.FromAngle(0.4f) * wide;
+            for (var i = 1; i <= 36; i++)
+            {
+                var next = on + Vector2.FromAngle(0.4f + 4.6f * i / 36) * wide;
+                if (room.HasPoint(last) && room.HasPoint(next)) DrawLine(last, next, ink, thick, true);
+                last = next;
+            }
+        }
+
         foreach (var k in State.Markers)
         {
             var on = On(k.At);
@@ -314,12 +348,11 @@ public partial class SlatePlot : HudPart
                 this.Icon(k.Kind == MarkerKind.Exit ? "leave" : "core", on, 14, (k.Kind == MarkerKind.Exit ? Ours : Gold).Fade(far ? 0.65f : 1));
                 continue;
             }
-            if (k.Kind is MarkerKind.Sound or MarkerKind.Movement)
+            if (SlateHand.Blurred(k))
             {
                 var wide = Mathf.Max(k.Radius, SlateHand.Vague) * scale;
-                if (!all.Grow(-wide - 2).HasPoint(on)) continue;
-                var ink = Ink.Fade(Mathf.Lerp(0.5f, 1, Mathf.Clamp(k.Freshness, 0, 1)));
-                DrawArc(on, wide, 0.4f, 5, 28, ink, 1.3f, true); DrawArc(on, wide / 2, 0.4f, 5, 20, ink.Fade(0.6f), 1.1f, true);
+                var ink = (k.Kind == MarkerKind.LastSeen ? Theirs : Ink).Fade(Mathf.Lerp(0.5f, 1, Mathf.Clamp(k.Freshness, 0, 1)));
+                Within(on, wide, ink, 1.3f); Within(on, wide / 2, ink.Fade(0.6f), 1.1f);
             }
             else if (k.Kind == MarkerKind.LastSeen && all.Grow(-8).HasPoint(on)) this.Outline(Diamond(on, 5), Theirs.Fade(0.85f), 1.3f);
         }

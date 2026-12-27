@@ -210,21 +210,6 @@ public partial class SiteView : Node3D
         if (!_buildings.Panes.Remove(id, out var pane)) return;
         var whole = pane.Mesh;
         pane.Mesh = SiteBuildings.Shards(whole, id.Length * 7919);
-        var box = whole.GetAabb();
-        var burst = new GpuParticles3D
-        {
-            Amount = 90, OneShot = true, Explosiveness = 0.96f, Lifetime = 1.1, Position = box.GetCenter(), Emitting = true, FixedFps = 60,
-            VisibilityAabb = new Aabb(new Vector3(-5, -4, -5), new Vector3(10, 8, 10)),
-            ProcessMaterial = new ParticleProcessMaterial
-            {
-                EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box, EmissionBoxExtents = box.Size / 2 + Vector3.One * 0.02f,
-                Spread = 180, InitialVelocityMin = 0.6f, InitialVelocityMax = 2.8f, Gravity = new Vector3(0, -9.8f, 0), AngularVelocityMin = -500, AngularVelocityMax = 500,
-                ParticleFlagRotateY = true, ScaleMin = 0.4f, ScaleMax = 1.4f,
-            },
-            DrawPass1 = new PrismMesh { Size = new Vector3(0.07f, 0.09f, 0.006f), Material = new StandardMaterial3D { AlbedoColor = new Color(0.65f, 0.8f, 0.85f, 0.7f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 0.05f, Metallic = 0.2f } },
-        };
-        AddChild(burst);
-        burst.Finished += burst.QueueFree;
     }
 
     /// <summary>The core is gone from its cradle, or back.</summary>

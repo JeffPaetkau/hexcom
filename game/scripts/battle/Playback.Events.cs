@@ -65,7 +65,8 @@ public sealed partial class Playback
                 _eye.LookAtBoth(from, Drawn(s.Aimed)?.Feet ?? (s.Struck == Struck.Nothing ? from : s.End.ToVector()));
                 break;
             case ShotGlimpsed s:
-                _eye.Look(s.Struck == Struck.Nothing ? s.From.ToVector() : s.End.ToVector());
+                if (s.Struck == Struck.Nothing) return false;
+                _eye.Look(s.End.ToVector());
                 break;
             case GrenadeThrown g:
                 _eye.LookAtBoth(g.To.ToVector(), g.From.ToVector());
@@ -164,6 +165,7 @@ public sealed partial class Playback
 
             case GrenadeBurst b:
                 Reveal(b.Centre.ToVector());
+                _blast = (b.Centre.ToVector(), _clock);
                 if (!_grenadeShown) HoldFor(_effects.Explode(b.Centre.ToVector(), (float)b.Radius), 3);
                 _grenadeShown = false;
                 Blast(b.Centre.ToVector(), (float)b.Radius);
@@ -501,8 +503,18 @@ public sealed partial class Playback
     {
         var landing = new Landing(end, SurfaceOf(struck, id, soldier)) { Lost = struck == Struck.Nothing };
         if (struck == Struck.Ground) return landing with { Surface = Under(end), Normal = Vector3.Up };
+        if (struck == Struck.Wall && id is not null && Square(id, from) is { } square) landing = landing with { Normal = square };
         if (struck != Struck.Wall || landing.Surface is Surface.Glass or Surface.Field || id is null || _site.Skin(id, end, from) is not { } skin) return landing;
         return landing with { Surface = skin.Sheet ? Surface.Metal : Surface.Concrete, Paint = skin.Paint };
+    }
+
+    /// <summary>Straight out of a wall or a shut door, on the side of a place.</summary>
+    private Vector3? Square(string id, Vector3 side)
+    {
+        var (a, b) = _site.Site.Walls.FirstOrDefault(w => w.Id == id) is { } wall ? (wall.A, wall.B) : _site.Site.Doors.FirstOrDefault(d => d.Id == id) is { } door ? (door.A, door.B) : default;
+        var out_ = new Vector3((float)(b.Z - a.Z), 0f, (float)(a.X - b.X));
+        if (out_.LengthSquared() < 1e-6f) return null;
+        return out_.Normalized() * (out_.Dot(side - new Vector3((float)a.X, side.Y, (float)a.Z)) >= 0f ? 1f : -1f);
     }
 
     private Surface SurfaceOf(Struck struck, string? id, int? soldier) => struck switch
@@ -646,12 +658,17 @@ public sealed partial class Playback
             result = down ? _stage.IsOurs(target) ? $"{NameOf(target)} is down" : "Down" : damage > 0 ? $"{count}, {damage} damage" : count;
         }
         var ours = _stage.IsOurs(first.Shooter);
-        return new Exchange(Capital(NameOf(first.Shooter)), Face?.Invoke(first.Shooter), ours, Capital(NameOf(target)), Face?.Invoke(target), how, result, outcome, _stage.IsOurs(target));
+        return new Exchange(Capital(NameOf(first.Shooter)), Face?.Invoke(first.Shooter), ours, Capital(NameOf(target)), Face?.Invoke(target), how, result, outcome, _stage.IsOurs(target))
+        {
+            // Whoever is not drawn is not marked either; the round went where everybody saw it go.
+            ShooterAt = Drawn(first.Shooter)?.Chest, TargetAt = Drawn(target)?.Chest ?? first.End.ToVector(),
+        };
     }
 
     private void Loose(ShotFired first, List<ShotFired> rounds, Vector3 muzzle, Actor? shooter)
     {
         using var part = Stalls.Of("play.loose");
+        _blast = null;
         _hud.ShowExchange(Tell(first, rounds, false));
         var landings = rounds.Select(r => LandingOf(muzzle, r.End.ToVector(), r.Struck, r.StruckId, r.StruckSoldier)).ToList();
         var flight = _effects.Fire(GunOf(first.Weapon, first.Family), muzzle, landings, _stage.IsOurs(first.Shooter) ? MarkSide.Ours : MarkSide.Theirs);
@@ -673,25 +690,73 @@ public sealed partial class Playback
     private void Glimpse(ShotGlimpsed s)
     {
         var from = s.From.ToVector();
-        var landing = LandingOf(from, s.End.ToVector(), s.Struck, null, s.StruckSoldier);
-        var to = landing.At;
+        var to = s.End.ToVector();
         Reveal(to);
-        _marks.Ripple(from, 4f, MarkSide.Theirs);
-        var viewer = _stage.OwnOf(_stage.Viewer) is { } own ? At(own.Hex) : to;
-        _hud.AddLog(new LogLine($"A shot from the {Bearings.Words(Bearings.From(viewer, from))}.", LogKind.Warning));
-        PastThem(s.Family == Family.Energy ? Gun.EnergyRifle : Gun.GuardRifle, from, new[] { (to, s.StruckSoldier, !landing.Lost) }, null);
-        Reach(s.Family == Family.Energy ? Gun.EnergyRifle : Gun.GuardRifle, from, new[] { (to, s.StruckSoldier) });
-        HoldFor(_effects.Fire(s.Family == Family.Energy ? Gun.EnergyRifle : Gun.GuardRifle, from, new[] { landing }, MarkSide.Theirs), 4, () =>
+        // To the nearest of eight, in words and on the picture alike, and seen from where it went: no more is known of it than that.
+        var wind = Mathf.PosMod(Mathf.Round(Bearings.From(to, from) / 45f) * 45f, 360f);
+        _hud.AddLog(new LogLine($"A shot from the {Bearings.Words(wind)}.", LogKind.Warning));
+        HoldFor(Arrival(s, wind), 4, () =>
         {
             var hurt = s.StruckSoldier is { } struck && _stage.IsOurs(struck) ? struck : (int?)null;
             var damage = _waiting.TakeWhile(i => i is not (Snapshot or ShotFired or ShotGlimpsed)).OfType<Hurt>().Where(h => h.Soldier == hurt).Sum(h => h.Damage);
             var lost = _waiting.TakeWhile(i => i is not (Snapshot or ShotFired or ShotGlimpsed)).OfType<WentDown>().Any(d => d.Soldier == hurt);
             _hud.ShowExchange(new Exchange("Somebody unseen", null, false, hurt is { } h2 ? NameOf(h2) : "The squad", hurt is { } h3 ? Face?.Invoke(h3) : null,
                 s.Family == Family.Energy ? "Energy weapon" : "Gunfire", lost ? $"{NameOf(hurt!.Value)} is down" : hurt is null ? "Missed" : $"Hit, {damage} damage",
-                lost ? ExchangeResult.Down : hurt is null ? ExchangeResult.Miss : ExchangeResult.Hit, true));
+                lost ? ExchangeResult.Down : hurt is null ? ExchangeResult.Miss : ExchangeResult.Hit, true)
+                {
+                    // Only what everybody can see: the man hit, or the hole. A round that hit nothing ends in the air behind whoever it was meant for, on the true line.
+                    CameFrom = wind, TargetAt = s.StruckSoldier is { } h4 ? Drawn(h4)?.Chest : s.Struck == Struck.Nothing ? null : to,
+                });
             Hold(0.25);
         });
     }
+
+    /// <summary>The last shot from somebody unseen: its wind, the way it was drawn, and when.</summary>
+    private (float Wind, float Bearing, double At)? _blind;
+
+    /// <summary>The last thing that went off, if nobody has fired since.</summary>
+    private (Vector3 Centre, double At)? _blast;
+
+    /// <summary>
+    /// The end of a round nobody saw fired, with what it does there. The bang is where the squad's ears put it, or at the flash if somebody saw that; if neither
+    /// is told, somewhere the way it seems to have come.
+    /// </summary>
+    internal Task Arrival(ShotGlimpsed s, float wind, bool afresh = false)
+    {
+        var to = s.End.ToVector();
+        var gun = s.Family == Family.Energy ? Gun.EnergyRifle : Gun.GuardRifle;
+        var now = _waiting.TakeWhile(i => i is not Snapshot).ToList();
+        var flash = now.OfType<ContactChanged>().Select(c => c.Contact).FirstOrDefault(c => _stage.IsOurs(c.Observer) && c is { How: LearnedBy.Flash, Blur: 0 });
+        var bang = now.OfType<NoiseHeard>().FirstOrDefault(n => !n.Friendly && n.Noise is NoiseKind.Shot or NoiseKind.Beam);
+
+        var same = !afresh && _blind is { } b && b.Wind == wind && _clock - b.At < TicksPerSecond ? b.Bearing : (float?)null;
+        var seems = Unseen.Of(wind, to, (float?)s.Face, same, _dice, _solids.Wall);
+        _blind = (wind, seems.Bearing, _clock);
+        _blast = null;
+
+        var heard = (flash is not null ? At(flash.Place) : bang is not null ? At(bang.Place) : to + Bearings.Ahead(seems.Bearing) * 30f) + Vector3.Up * 1.4f;
+        var landing = ArrivalOf(s, seems);
+        PastThem(gun, seems.From, new[] { (to, s.StruckSoldier, !landing.Lost) }, null);
+        Reach(gun, seems.From, new[] { (to, s.StruckSoldier) });
+        return _effects.Arrive(gun, seems.From, landing, heard, flash is not null, MarkSide.Theirs);
+    }
+
+    /// <summary>Holes are true, and the dust comes square off a wall; off anything else, back along the way it seemed to come.</summary>
+    private Landing ArrivalOf(ShotGlimpsed s, Unseen seems)
+    {
+        var end = s.End.ToVector();
+        if (s.Face is not { } face) return LandingOf(seems.To + seems.Way, end, s.Struck, null, s.StruckSoldier) is var plain && plain.Normal == Vector3.Zero ? plain with { Normal = seems.Way } : plain;
+        var here = new Rules.Sites.Point(end.X, end.Z);
+        var wall = _site.Site.Walls.Where(w => w.Foot + _site.GroundAt(end.X, end.Z) <= end.Y + 0.1).Select(w => (w.Id, Off: Plan.DistanceTo(w.A, w.B, here)))
+            .Concat(_site.Site.Doors.Select(d => (d.Id, Off: Plan.DistanceTo(d.A, d.B, here)))).Where(w => w.Off < 0.35).OrderBy(w => w.Off).Select(w => w.Id).FirstOrDefault();
+        return LandingOf(end + Bearings.Ahead((float)face), end, s.Struck, wall, s.StruckSoldier) with { Normal = Bearings.Ahead((float)face) };
+    }
+
+    /// <summary>Where a blow seemed to come from. A grenade strikes from where it burst; and somebody unseen, whom the rules do not name, is not to be found by how the man he hit goes down.</summary>
+    private Vector3 Blow(int? by, Actor hurt)
+        => _blast is { } burst && _clock - burst.At < TicksPerSecond ? burst.Centre
+            : by is { } id && _cast.Of(id) is { } known ? known.Feet
+            : hurt.Feet + Bearings.Ahead(_blind is { } b && _clock - b.At < 4 * TicksPerSecond ? b.Bearing : hurt.Bearing) * 5f;
 
     /// <summary>Whoever is in the picture and has a round go close by him, or into the wall beside him, ducks from it. It changes nothing but how he looks.</summary>
     private void PastThem(Gun gun, Vector3 muzzle, IEnumerable<(Vector3 End, int? Struck, bool Lands)> rounds, Actor? shooter)
@@ -736,7 +801,7 @@ public sealed partial class Playback
     private void Wound(Hurt h)
     {
         if (Drawn(h.Soldier) is not { } hurt) return;
-        var from = h.By is { } by && _cast.Of(by) is { } a ? a.Feet : hurt.Feet + Bearings.Ahead(hurt.Bearing);
+        var from = Blow(h.By, hurt);
         // The round has mostly had its say already; this is for what nobody saw coming.
         if (!_flinched.Remove(h.Soldier) && h.HitPointsLeft > 0) Hurts(hurt, from, null, h.Damage);
         // Who goes down has one line, and it is that he is down.
@@ -769,7 +834,7 @@ public sealed partial class Playback
             _cast.Drop(lost, lost.Feet + Bearings.Ahead(lost.Bearing), true);
             return;
         }
-        var from = d.By is { } by && _cast.Of(by) is { } a ? a.Feet : lost.Feet + Bearings.Ahead(lost.Bearing);
+        var from = Blow(d.By, lost);
         if (!lost.Down) Falls(lost, from, null, 0);
         _hud.AddLog(new LogLine(d.By is { } felled ? $"{Capital(NameOf(d.Soldier))} is down, hit by {NameOf(felled)}." : $"{Capital(NameOf(d.Soldier))} is down.", ours ? LogKind.Warning : LogKind.Ours));
         if (ours) _hud.Announce(new Banner("SOLDIER DOWN", NameOf(d.Soldier), BannerKind.Grave));

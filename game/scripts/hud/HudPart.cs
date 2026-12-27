@@ -154,6 +154,9 @@ public abstract partial class HudPart : Control
 
     private static readonly Dictionary<ulong, Texture2D> Plain = new();
 
+    /// <summary>A raid makes its portraits anew, so what was made of the last one's is of no more use.</summary>
+    internal static void ForgetPortraits() => Plain.Clear();
+
     /// <summary>The same picture with most of its colour gone, as in a file on somebody.</summary>
     private static Texture2D OnFile(Texture2D picture)
     {

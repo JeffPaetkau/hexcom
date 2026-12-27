@@ -185,6 +185,7 @@ public partial class BattleHud : CanvasLayer
     public BattleHud()
     {
         Layer = 10;
+        HudPart.ForgetPortraits();
         // From the back to the front.
         _parts.AddRange(new HudPart[] { _tags, _study, _foot, _mission, _tape, _time, _strip, _plot, _log, _soldier, _bar, _end, _target, _blast, _smoke, _reaction, _range, _tips, _exchange, _banner, _tip, _briefing, _debrief, _pause });
         foreach (var part in _parts)
@@ -244,10 +245,13 @@ public partial class BattleHud : CanvasLayer
     /// Who shoots at whom, under the turn strip; banners make room below it. Another one takes its place at once. It goes two and a half
     /// seconds after its result, or after eight without one.
     /// </summary>
-    public void ShowExchange(Exchange exchange) => _exchange.Say(exchange);
+    public void ShowExchange(Exchange exchange) { _exchange.Say(exchange); _tags.Shot(exchange, false); _tape.Shot(exchange, false); }
 
     /// <summary>The same exchange, its result now known.</summary>
-    public void UpdateExchange(Exchange exchange) => _exchange.Tell(exchange);
+    public void UpdateExchange(Exchange exchange) { _exchange.Tell(exchange); _tags.Shot(exchange, true); _tape.Shot(exchange, true); }
+
+    /// <summary>For tests: the shot that is marked on the picture now.</summary>
+    internal Exchange? ShotShown => _tags.ShotShown;
 
     /// <summary>How far down the banners have to stand.</summary>
     internal float ExchangeDepth => _exchange.Wanted ? _exchange.Home.Size.Y + 20f : 0;
@@ -303,7 +307,7 @@ public partial class BattleHud : CanvasLayer
     public void ClosePause() { _pause.Close(); Paused?.Invoke(false); }
 
     /// <summary>Drop every banner, exchange, rising number and tip still waiting or showing, for a restart.</summary>
-    public void ClearFeedback() { _banner.Clear(); _tags.Clear(); _exchange.Clear(); HideTip(); }
+    public void ClearFeedback() { _banner.Clear(); _tags.Clear(); _tape.Clear(); _exchange.Clear(); HideTip(); }
 
     public void ToggleLog() { _log.Toggle(); _plot.Take(State); }
 
