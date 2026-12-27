@@ -95,7 +95,7 @@ internal sealed class SiteBuildings
         {
             var name = $"{section.Building}_{Sections.IndexOf(section)}";
             if (section.Outside.Node(name + "_out", _paints.WallOutside, _paints.Decals, SiteView.OutdoorLayer) is { } outside) Keep(section, outside);
-            if (section.Inside.Node(name + "_in", _paints.WallInside, _paints.Decals, SiteView.IndoorLayer) is { } inside) Keep(section, inside);
+            if (section.Inside.Node(name + "_in", _paints.WallInside, _paints.DecalsInside, SiteView.IndoorLayer) is { } inside) Keep(section, inside);
         }
     }
 
@@ -103,6 +103,11 @@ internal sealed class SiteBuildings
     {
         _into.AddChild(part);
         section.Parts.Add(part);
+        if (part is not MeshInstance3D { CastShadow: GeometryInstance3D.ShadowCastingSetting.On } seen) return;
+        // To look in, a roof is lifted and walls are cut down; the sun knows nothing of that. What throws the shadow is a twin that is never cut,
+        // so by day a room is lit through its windows whether or not anybody is looking.
+        seen.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        _into.AddChild(new MeshInstance3D { Name = seen.Name + "_shade", Mesh = seen.Mesh, Layers = seen.Layers, CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly });
     }
 
     private static Vector3 V(Point p, float y = 0) => new((float)p.X, y, (float)p.Z);

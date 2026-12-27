@@ -13,8 +13,11 @@ internal sealed class Paints
     public ShaderMaterial WallOutside { get; }
     public ShaderMaterial WallInside { get; }
     public ShaderMaterial Decals { get; }
+    /// <summary>The same marks within doors, where there is less light to see them by.</summary>
+    public ShaderMaterial DecalsInside { get; }
     public ShaderMaterial Ground { get; }
     public ShaderMaterial Scrub { get; }
+    public ShaderMaterial Litter { get; }
     public ShaderMaterial Field { get; }
     public ShaderMaterial Wire { get; }
     public ShaderMaterial Glass { get; }
@@ -53,7 +56,10 @@ internal sealed class Paints
         Decals = Of("site_decal");
         Decals.SetShaderParameter("sheet", GD.Load<Texture2D>("res://assets/site/site_decals.png"));
         Decals.RenderPriority = 1;
+        DecalsInside = (ShaderMaterial)Decals.Duplicate();
+        DecalsInside.SetShaderParameter("sky", 0.5f);
         Scrub = Of("site_scrub");
+        Litter = Of("site_litter");
         Field = Of("site_field");
         Field.RenderPriority = 2;
         Wire = Of("site_wire");
@@ -69,6 +75,8 @@ internal sealed class Paints
     public void Power(float amount)
     {
         foreach (var m in new[] { Outside, Inside, WallOutside, WallInside, Glass }) m.SetShaderParameter("glow_scale", Mathf.Lerp(0.03f, 1f, amount));
+        foreach (var m in new[] { Inside, WallInside }) m.SetShaderParameter("unlit", 1 - amount);
+        DecalsInside.SetShaderParameter("sky", Mathf.Lerp(0.11f, 0.5f, amount));
     }
 
     // The palette, in sRGB. Nothing here is a colour anybody would name: it is primer, galvanising, field drab and whatever twenty summers leave of white.

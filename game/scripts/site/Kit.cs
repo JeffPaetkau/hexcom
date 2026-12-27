@@ -417,6 +417,8 @@ internal sealed class Kit
         var scan = Scans.Of(id);
         var by = (size ?? scan.Size) / scan.Size;
         var (whole, c, first) = (Frame * at, tint ?? new Color(0.5f, 0.5f, 0.5f), _v.Count);
+        // A boulder is stretched to its box, and its picture must not be: the shader lays the grain on it from outside, at one size for all.
+        var stone = (byte)(id.StartsWith("boulder") ? 255 : 0);
         for (var i = 0; i < scan.V.Length; i++)
         {
             _v.Add(whole * (scan.V[i] * by));
@@ -426,7 +428,7 @@ internal sealed class Kit
             _c.Add(new Color(c.R, c.G, c.B, 0));
             _uv.Add(scan.Uv[i]);
             _uv2.Add(new Vector2(_v[^1].Y - Floor, 0));
-            _x.Add((byte)(Scans.First + scan.Layer[i])); _x.Add(0); _x.Add(0); _x.Add(0);
+            _x.Add((byte)(Scans.First + scan.Layer[i])); _x.Add(stone); _x.Add(0); _x.Add(0);
         }
         foreach (var i in scan.I) _i.Add(first + i);
     }

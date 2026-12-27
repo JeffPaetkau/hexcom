@@ -34,6 +34,7 @@ internal static class SiteGround
         Ring(into, site, material, 576, 2880, 48, 24);
 
         Scatter(into, site, paints);
+        Litter.Scatter(into, site, paints);
     }
 
     private static void Ring(Node3D into, Site site, Material material, float inner, float outer, float cell, int quads)
@@ -146,7 +147,7 @@ internal static class SiteGround
         for (var k = 0; k < stones.Length; k++) 
         {
             var kit = new Kit { Floor = -1 };
-            kit.Scan("rock-" + "abcd"[k], new Vector3(0, -0.55f, 0), new Vector3(2, 1.5f, 2), 0, new Color(0.50f, 0.50f, 0.50f));
+            kit.Scan("rock-" + "abcd"[k], new Vector3(0, -0.55f, 0), new Vector3(2, 1.5f, 2), 0, new Color(0.57f, 0.565f, 0.55f));
             into.AddChild(Many($"stones_{k}", kit.Build(paints.Outside, paints.Decals), stones[k], null, 90));
         }
 

@@ -19,7 +19,7 @@ uniform vec3 rock_pale : source_color = vec3(0.545, 0.525, 0.490);
 uniform vec3 rock_dark : source_color = vec3(0.330, 0.312, 0.290);
 uniform vec3 lichen : source_color = vec3(0.520, 0.520, 0.440);
 
-const float CONCRETE = 0.0, ROCK = 7.0, DIRT = 8.0, GRAVEL = 9.0, STRAW = 18.0;
+const float CONCRETE = 0.0, ROCK = 7.0, DIRT = 8.0, GRAVEL = 9.0, STRAW = 18.0, PACKED = 20.0, MIRE = 21.0, GRIT = 22.0;
 
 varying vec3 at;
 varying vec3 up;
@@ -58,37 +58,58 @@ void fragment() {
 
 	if (steep < 1.0) {
 		vec2 bump = vec2(0.0);
+		float near = smoothstep(42.0, 12.0, -VERTEX.z);
 		if (mask.g < 0.98) {
-			vec3 d = texture(albedo_soft, vec3(p / 4.0, DIRT)).rgb;
-			vec4 ds = texture(surface_soft, vec3(p / 4.0, DIRT));
-			bump = (ds.xy * 2.0 - 1.0) * 0.55;
-			float much = 0.42;
-			if (mask.r > 0.04) {
-				vec3 g = texture(albedo_soft, vec3(p / 2.5, GRAVEL)).rgb * 1.25;
-				vec4 gs = texture(surface_soft, vec3(p / 2.5, GRAVEL));
-				float w = smoothstep(0.25, 0.75, mask.r * 1.3 - 0.25 + (gs.w - 0.45) * 0.8);
-				d = mix(d, g, w);
-				bump = mix(bump, (gs.xy * 2.0 - 1.0) * 0.85, w);
-				much = mix(much, 0.44, w);
+			// Four kinds of ground, told apart by how stony and how wet the picture says it is; the stones themselves decide where one ends and the next begins.
+			vec2 turned = vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8);
+			vec4 gs = texture(surface_soft, vec3(p / 2.5, GRAVEL));
+			float lift = gs.w - 0.5;
+			float loose = smoothstep(0.40, 0.56, mask.r + lift * 0.45);
+			float mire = smoothstep(0.13, 0.20, mask.a + lift * 0.12) * (1.0 - loose);
+			float packed = smoothstep(0.15, 0.07, mask.r + lift * 0.10) * (1.0 - mire);
+			float soil_w = max(0.0, 1.0 - loose - mire - packed);
+			vec3 d = vec3(0.0);
+			float much = 0.0;
+			// Hard and calm: from above it has no grain at all.
+			if (packed > 0.02) {
+				vec4 q = texture(surface_soft, vec3(turned / 1.9, PACKED));
+				d += texture(albedo_soft, vec3(turned / 1.9, PACKED)).rgb * packed;
+				bump += (q.xy * 2.0 - 1.0) * packed * mix(0.25, 0.9, near);
+				much += mix(0.25, 1.25, near) * packed;
+			}
+			if (soil_w > 0.02) {
+				d += texture(albedo_soft, vec3(p / 3.6, DIRT)).rgb * soil_w;
+				bump += (texture(surface_soft, vec3(p / 3.6, DIRT)).xy * 2.0 - 1.0) * soil_w * mix(0.55, 1.1, near);
+				much += mix(0.42, 0.7, near) * soil_w;
+			}
+			if (loose > 0.02) {
+				d += texture(albedo_soft, vec3(p / 2.5, GRAVEL)).rgb * loose;
+				bump += (gs.xy * 2.0 - 1.0) * loose * mix(0.85, 1.4, near);
+				much += mix(0.35, 0.8, near) * loose;
+			}
+			if (mire > 0.02) {
+				vec4 q = texture(surface_soft, vec3(turned / 2.1, MIRE));
+				d += texture(albedo_soft, vec3(turned / 2.1, MIRE)).rgb * mire;
+				bump += (q.xy * 2.0 - 1.0) * mire * 1.6;
+				much += 0.6 * mire;
+				rough = mix(rough, 0.62 + 0.25 * q.w, mire);
 			}
 			// Where the picture is the colour of dead grass, there are blades in it.
-			float hay = smoothstep(0.36, 0.46, (colour.g - colour.b) / max(colour.g, 0.001)) * (1.0 - mask.r * 0.6);
+			float hay = smoothstep(0.36, 0.46, (colour.g - colour.b) / max(colour.g, 0.001)) * (1.0 - loose * 0.6);
 			if (hay > 0.02) {
 				vec3 s = texture(albedo_soft, vec3(p / 2.5, STRAW)).rgb * 0.62 + texture(albedo_soft, vec3(vec2(p.y, -p.x) / 3.7 + 0.31, STRAW)).rgb * 0.38;
 				d = mix(d, s, hay);
 				bump = mix(bump, (texture(surface_soft, vec3(p / 2.5, STRAW)).xy * 2.0 - 1.0) * 0.6, hay);
 				much = mix(much, 0.95, hay);
 			}
-			// Within a stone's throw: the stuff itself, at a scale the picture is too coarse for.
-			float near = smoothstep(42.0, 12.0, -VERTEX.z);
-			if (near > 0.01) {
-				vec2 q = vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) / 1.1;
-				float kind = mask.r > 0.35 ? GRAVEL : DIRT;
-				colour = grained(colour, texture(albedo_soft, vec3(q, kind)).rgb, near * 0.85 * (1.0 - hay));
-				bump = mix(bump, bump * 0.6 + (texture(surface_soft, vec3(q, kind)).xy * 2.0 - 1.0) * 1.1, near * (1.0 - hay * 0.6));
-				bump *= 1.0 + near * 0.4;
-			}
 			colour = mix(grained(colour, d, much), colour, mask.g);
+			// At a soldier's feet the picture is a blur; sand and small stones of a finger's breadth take over.
+			float feet = smoothstep(24.0, 7.0, -VERTEX.z) * (1.0 - mask.g) * (1.0 - 0.7 * hay);
+			if (feet > 0.01) {
+				vec2 q = turned.yx / 0.83;
+				colour = grained(colour, texture(albedo_soft, vec3(q, GRIT)).rgb, feet * 0.75);
+				bump += (texture(surface_soft, vec3(q, GRIT)).xy * 2.0 - 1.0) * feet * 0.8;
+			}
 		}
 		if (mask.g > 0.02) {
 			vec3 c = texture(albedo_soft, vec3(p / 3.0, CONCRETE)).rgb;
@@ -97,10 +118,15 @@ void fragment() {
 			bump = mix(bump, (cs.xy * 2.0 - 1.0) * 0.5, mask.g);
 			rough = mix(rough, 0.84 + 0.12 * (cs.z - 0.8), mask.g);
 			specular = mix(specular, 0.38, mask.g);
-			float close = smoothstep(42.0, 12.0, -VERTEX.z) * mask.g;
+			float close = near * mask.g;
 			if (close > 0.01) {
 				vec2 q = vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) / 1.3;
-				colour = grained(colour, texture(albedo_soft, vec3(q, CONCRETE)).rgb, close * 0.6);
+				colour = grained(colour, texture(albedo_soft, vec3(q, CONCRETE)).rgb, close * 0.8);
+				float feet = smoothstep(24.0, 7.0, -VERTEX.z) * mask.g;
+				if (feet > 0.01) {
+					colour = grained(colour, texture(albedo_soft, vec3(q.yx * 2.7, GRIT)).rgb, feet * 0.6);
+					bump += (texture(surface_soft, vec3(q.yx * 2.7, GRIT)).xy * 2.0 - 1.0) * 0.45 * feet;
+				}
 				bump += (texture(surface_soft, vec3(q, CONCRETE)).xy * 2.0 - 1.0) * 0.6 * close;
 			}
 		}

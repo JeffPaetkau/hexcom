@@ -35,7 +35,7 @@ public partial class SiteView : Node3D
     private readonly SiteBuildings _buildings;
     private readonly Dictionary<string, DoorView> _doors;
     private readonly HashSet<string> _open = new();
-    private readonly Dictionary<string, List<OmniLight3D>> _indoors = new();
+    private readonly Dictionary<string, List<Light3D>> _indoors = new();
     private readonly List<Node3D> _beacons = new();
     private Node3D _core = null!;
     private MeshInstance3D _ring = null!;
@@ -81,7 +81,7 @@ public partial class SiteView : Node3D
         }
 
         Add(yard.Node("yard", _paints.Outside, _paints.Decals, OutdoorLayer));
-        foreach (var (id, room) in _buildings.Rooms) Add(room.Node($"room_{id}", _paints.Inside, _paints.Decals, IndoorLayer));
+        foreach (var (id, room) in _buildings.Rooms) Add(room.Node($"room_{id}", _paints.Inside, _paints.DecalsInside, IndoorLayer));
 
         _core = BuildCore();
         AddChild(_core);
@@ -198,7 +198,7 @@ public partial class SiteView : Node3D
     /// <summary>The alarm: beacons turn red and sweep, strips go red.</summary>
     public void SetAlarm(bool on) => _alarmTo = on ? 1 : 0;
 
-    /// <summary>The generators: off, the energy fence is down, lamps and strips are dead, and rooms are left with a dim glow to see by.</summary>
+    /// <summary>The generators: off, the energy fence is down, lamps and strips are dead, and rooms have only what day comes in at the windows.</summary>
     public void SetPower(bool on) => _powerTo = on ? 1 : 0;
 
     /// <summary>Light up a door that can be clicked, or null for none.</summary>
@@ -246,10 +246,8 @@ public partial class SiteView : Node3D
             _power = Mathf.MoveToward(_power, _powerTo, delta * 1.4f);
             var shown = _power is 0 or 1 ? _power : _power * (0.4f + 0.6f * (int)(_power * 23) % 2);
             _paints.Power(shown);
-            foreach (var (light, energy) in _powered) light.LightEnergy = energy * Mathf.Lerp(light.Name.ToString().StartsWith("in-") ? 0.35f : 0f, 1f, shown);
+            foreach (var (light, energy) in _powered) light.LightEnergy = energy * shown;
             foreach (var node in _live) node.Visible = shown > 0.3f;
-            // It is day: the light outside does not care. Only the rooms and the lamps go.
-            foreach (var (light, _) in _powered) light.LightColor = light.Name.ToString().StartsWith("in-") && _power < 0.5f ? new Color(1f, 0.55f, 0.36f) : light.GetMeta("hue").AsColor();
         }
         foreach (var beacon in _beacons)
         {
@@ -395,13 +393,13 @@ public partial class SiteView : Node3D
                 var home = Site.Buildings.First(b => Plan.Inside(b.Outline, lamp.At)).Id;
                 var light = new OmniLight3D
                 {
-                    Name = lamp.Id, Position = at - Vector3.Up * 0.3f, LightColor = hue.Lerp(new Color(1f, 0.80f, 0.56f), 0.55f), LightEnergy = 2.3f, OmniRange = reach * 1.15f, OmniAttenuation = 1.1f,
+                    Name = lamp.Id, Position = at - Vector3.Up * 0.3f, LightColor = hue.Lerp(new Color(1f, 0.80f, 0.56f), 0.55f), LightEnergy = 3.6f, OmniRange = reach * 1.15f, OmniAttenuation = 1.1f,
                     LightCullMask = MovingLayer | IndoorLayer, Visible = false, LightSpecular = 0.6f,
                 };
                 AddChild(light);
                 light.SetMeta("hue", light.LightColor);
                 _powered.Add((light, light.LightEnergy));
-                if (!_indoors.TryGetValue(home, out var list)) _indoors[home] = list = new List<OmniLight3D>();
+                if (!_indoors.TryGetValue(home, out var list)) _indoors[home] = list = new List<Light3D>();
                 list.Add(light);
                 continue;
             }
@@ -417,6 +415,25 @@ public partial class SiteView : Node3D
                 Name = lamp.Id, Position = at, LightColor = hue, LightEnergy = 0.7f, OmniRange = Mathf.Min(reach, 5f), OmniAttenuation = 1.2f,
                 LightCullMask = MovingLayer | OutdoorLayer, LightSpecular = 0.5f,
             });
+        }
+
+        // Day at the windows: skylight falls in and is gone three strides from the glass. With the lamps on it is hardly noticed; with them off it is all there is.
+        foreach (var glass in Site.Walls.Where(w => w.Matter == Matter.Glass && w.Building is not null))
+        {
+            var home = Site.Buildings.First(b => b.Id == glass.Building);
+            var middle = new Vector3((float)(glass.A.X + glass.B.X) / 2, (float)(glass.Foot + glass.Top) / 2, (float)(glass.A.Z + glass.B.Z) / 2);
+            var n = new Vector3((float)(glass.B.Z - glass.A.Z), 0, (float)(glass.A.X - glass.B.X)).Normalized();
+            if (!Plan.Inside(home.Outline, new Point(middle.X + n.X * 0.5, middle.Z + n.Z * 0.5))) n = -n;
+            var wide = (float)glass.A.DistanceTo(glass.B);
+            var day = new SpotLight3D
+            {
+                Name = "day-" + glass.Id, LightColor = new Color(0.86f, 0.93f, 1f), LightEnergy = 1.5f + 0.7f * wide, SpotRange = 5.2f, SpotAngle = 62f, SpotAngleAttenuation = 0.7f, SpotAttenuation = 1.3f,
+                LightCullMask = MovingLayer | IndoorLayer, LightSpecular = 0.2f, Visible = false,
+            };
+            AddChild(day);
+            day.LookAtFromPosition(middle - n * 0.25f + Vector3.Up * 0.35f, middle + n * 2f - Vector3.Up * 1.1f, Vector3.Up);
+            if (!_indoors.TryGetValue(home.Id, out var list)) _indoors[home.Id] = list = new List<Light3D>();
+            list.Add(day);
         }
 
         foreach (var (at, reach) in new[] { (Lamp("tower"), 26f), (Lamp("main-front") + new Vector3(0, 1.6f, 0), 22f), (Lamp("gatehouse") + new Vector3(0, 1.0f, 0), 18f) })
@@ -449,7 +466,7 @@ public partial class SiteView : Node3D
         node.Position = new Vector3((float)cradle.Centre.X, 0.72f, (float)cradle.Centre.Z);
         var kit = new Kit();
         Parts.Core(kit);
-        node.AddChild(kit.Node("core_cell", _paints.Inside, _paints.Decals, IndoorLayer)!);
+        node.AddChild(kit.Node("core_cell", _paints.Inside, _paints.DecalsInside, IndoorLayer)!);
         node.AddChild(new OmniLight3D { Position = Vector3.Up * 0.35f, LightColor = new Color(0.80f, 0.93f, 1f), LightEnergy = 0.8f, OmniRange = 2.6f, LightCullMask = MovingLayer | IndoorLayer });
         return node;
     }
