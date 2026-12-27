@@ -14,12 +14,19 @@ internal sealed class CameraWatch(Shoulder shoulder)
     private Vector2 _look;
     private int _hidden, _within, _off, _spell, _longest;
     private bool _known;
-    private int _skipped;
+    private int _skipped, _late, _all;
+    private float _lag;
+    private string _lagAt = "";
 
     public void Look(Camera3D lens, Actor him, double delta, Func<string> note)
     {
         // The very first picture has the lens put where it belongs, and is no movement.
         if (!shoulder.Holding || delta <= 0 || _skipped++ < 3) { _known = false; return; }
+        var gap = him.Figure.Node.GlobalPosition - him.Feet;
+        var behind = (gap with { Y = 0 }).Length();
+        if (behind > _lag) (_lag, _lagAt) = (behind, $"{him.Feet.X:0.0},{him.Feet.Z:0.0}, he is drawn at {him.Figure.Node.GlobalPosition.X:0.0},{him.Figure.Node.GlobalPosition.Z:0.0}; {note()}");
+        if (behind > 0.6f) _late++;
+        _all++;
         var at = lens.GlobalPosition;
         var ahead = -lens.GlobalBasis.Z;
         var look = new Vector2(Mathf.Atan2(ahead.X, -ahead.Z), Mathf.Asin(-ahead.Y));
@@ -47,6 +54,7 @@ internal sealed class CameraWatch(Shoulder shoulder)
 
     public void Tell()
     {
+        GD.Print($"camera watch: he is drawn more than 0.6 m from his place in {_late} of {_all} frames, {_lag:0.0} m at the most, at {_lagAt}");
         foreach (var group in _frames.GroupBy(f => f.Travels))
         {
             var all = group.ToList();
