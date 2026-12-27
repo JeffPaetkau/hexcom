@@ -167,6 +167,7 @@ void fragment() {
 
 	vec3 hot = mix(tint, vec3(1.0), 0.22);
 	float k = on_ground * strength;
-	ALBEDO = (hot * lit + tint * haze) * k * brightness;
+	// Signs are surfaces and not lines: at the lines' brightness they glare and lose their colour.
+	ALBEDO = (hot * lit + tint * haze) * k * (kind >= 4 && kind <= 7 ? min(brightness, 1.1) : brightness);
 	ALPHA = clamp(max(dark, max(lit * 0.75, haze)) * k, 0.0, 1.0);
 }

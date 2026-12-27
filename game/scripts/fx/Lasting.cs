@@ -11,7 +11,7 @@ internal sealed partial class Stains : Node3D
 
     private const int Most = 64;
     private readonly List<Decal> _all = new();
-    private readonly Texture2D?[] _pictures = new Texture2D?[5];
+    private static readonly Texture2D?[] _pictures = new Texture2D?[5];
     private int _next;
 
     public void Add(Kind kind, Vector3 at, Vector3 normal, float size, RandomNumberGenerator dice)
@@ -31,7 +31,7 @@ internal sealed partial class Stains : Node3D
     }
 
     /// <summary>Draw every picture now, not at the first hit.</summary>
-    public void Prepare()
+    public static void Prepare()
     {
         foreach (var kind in Enum.GetValues<Kind>()) _pictures[(int)kind] ??= Draw(kind);
     }

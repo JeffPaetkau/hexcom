@@ -22,6 +22,9 @@ public sealed class Settings
     /// <summary>Whether the camera glides to what happens off screen.</summary>
     public bool Follow { get; set; } = true;
 
+    /// <summary>The camera hangs behind the active soldier instead of over the ground.</summary>
+    public bool Behind { get; set; }
+
     public int ReachStyle { get; set; }
 
     /// <summary>The way in chosen last.</summary>
@@ -29,6 +32,9 @@ public sealed class Settings
 
     /// <summary>0 easy, 1 normal, 2 hard. Chosen on the briefing.</summary>
     public int Difficulty { get; set; } = 1;
+
+    /// <summary>Who fights, on both sides: 0 trainees, 1 specialists. Chosen on the briefing.</summary>
+    public int Force { get; set; }
 
     /// <summary>Whether a new player is told things, and which they have been told.</summary>
     public bool Tips { get; set; } = true;
@@ -53,8 +59,10 @@ public sealed class Settings
         settings.Interface = (float)file.GetValue(Section, "interface", settings.Interface).AsDouble();
         settings.EdgePan = file.GetValue(Section, "edge_pan", settings.EdgePan).AsBool();
         settings.Follow = file.GetValue(Section, "follow", settings.Follow).AsBool();
+        settings.Behind = file.GetValue(Section, "behind", settings.Behind).AsBool();
         settings.ReachStyle = file.GetValue(Section, "reach_style", settings.ReachStyle).AsInt32();
         settings.Difficulty = Mathf.Clamp(file.GetValue(Section, "difficulty", settings.Difficulty).AsInt32(), 0, 2);
+        settings.Force = Mathf.Clamp(file.GetValue(Section, SquadChoice.Id, settings.Force).AsInt32(), 0, 1);
         settings.Way = file.GetValue(Section, "way", settings.Way).AsString();
         settings.Tips = file.GetValue(Section, "tips", settings.Tips).AsBool();
         settings.TipsSeen.UnionWith(file.GetValue(Section, "tips_seen", System.Array.Empty<string>()).AsStringArray());
@@ -67,8 +75,9 @@ public sealed class Settings
     /// <summary>The preferences as the interface lists them.</summary>
     public IReadOnlyList<OptionView> Pages() => new OptionView[]
     {
-        new("speed", "Battle speed", OptionKind.Choice, Nearest(Speed), new[] { "Real time", "1.5x", "2x", "3x", "4x" }, "Hold Space while things happen to hurry them."),
+        new("speed", "Battle speed", OptionKind.Choice, Nearest(Speed), new[] { "Real time", "1.5x", "2x", "3x", "4x" }, "How brisk pauses, turns and waits are. Nobody walks faster than people do. Hold Space while things happen to hurry them."),
         new("follow", "Camera follows the action", OptionKind.Toggle, Follow ? 1f : 0f, null, "Glide to what happens off the screen. Your own hand on the camera always comes first."),
+        new("behind", "Camera behind the soldier", OptionKind.Toggle, Behind ? 1f : 0f, null, "You see about what he sees. Also on M: a tap changes it, held it shows the other view."),
         new("edge", "Pan at the screen's edge", OptionKind.Toggle, EdgePan ? 1f : 0f),
         new("reach", "Movement range drawn as", OptionKind.Choice, ReachStyle, new[] { "Edges", "Contours", "Pool of light" }),
         new("tips", "Tips for a new player", OptionKind.Toggle, Tips ? 1f : 0f, null, "Each is shown once. Turn this off and on again to see them again."),
@@ -94,8 +103,10 @@ public sealed class Settings
         {
             case "speed": Speed = Speeds[Mathf.Clamp((int)value, 0, Speeds.Length - 1)]; break;
             case "follow": Follow = value > 0.5f; break;
+            case "behind": Behind = value > 0.5f; break;
             case "edge": EdgePan = value > 0.5f; break;
             case "reach": ReachStyle = (int)value; break;
+            case SquadChoice.Id: Force = Mathf.Clamp((int)value, 0, 1); break;
             case "difficulty": Difficulty = Mathf.Clamp((int)value, 0, 2); break;
             case "tips":
                 Tips = value > 0.5f;
@@ -123,11 +134,13 @@ public sealed class Settings
         file.SetValue(Section, "interface", Interface);
         file.SetValue(Section, "edge_pan", EdgePan);
         file.SetValue(Section, "follow", Follow);
+        file.SetValue(Section, "behind", Behind);
         file.SetValue(Section, "reach_style", ReachStyle);
         file.SetValue(Section, "windowed", Windowed);
         file.SetValue(Section, "tips", Tips);
         file.SetValue(Section, "way", Way);
         file.SetValue(Section, "difficulty", Difficulty);
+        file.SetValue(Section, SquadChoice.Id, Force);
         file.SetValue(Section, "tips_seen", TipsSeen.ToArray());
         if (file.Save(Path) is var error and not Error.Ok) GD.PushWarning($"settings not saved: {error}");
     }

@@ -37,14 +37,15 @@ void fragment() {
 	// At the foot of a wall the wall is the edge, and says so itself.
 	float open = mix(0.25, 1.0, smoothstep(0.05, 0.6, level.b));
 	// Where several bands end at once, at the edge of a shadow, only the innermost is drawn: that is what is lost by a step.
-	vec4 edge = vec4(line(d.r - 0.03, 0.030, px), line(d.g - 0.02, 0.022, px), line(d.b - 0.02, 0.016, px), line(d.a - 0.01, 0.012, px)) * open;
-	edge.g *= smoothstep(0.25, 0.6, d.g - d.r);
-	edge.b *= smoothstep(0.25, 0.6, d.b - d.g);
-	edge.a *= smoothstep(0.25, 0.6, d.a - d.b);
+	vec2 l0 = seamed(d.r - 0.03, 0.030, px), l1 = seamed(d.g - 0.02, 0.022, px), l2 = seamed(d.b - 0.02, 0.016, px), l3 = seamed(d.a - 0.01, 0.012, px);
+	vec4 apart = vec4(1.0, smoothstep(vec3(0.25), vec3(0.6), d.gba - d.rgb)) * open;
+	vec4 edge = vec4(l0.x, l1.x, l2.x, l3.x) * apart;
+	vec4 seams = vec4(l0.y, l1.y, l2.y, l3.y) * apart * vec4(0.40, 0.34, 0.28, 0.22);
 	vec4 fall = in_band * exp(-max(d, vec4(0.0)) * vec4(1.5, 1.8, 2.2, 2.6)) * open;
 
 	// Paint rather than a lamp: a lamp on pale concrete is only white. As much light goes on as is covered, so nothing gets darker.
-	float light = 0.010 * in_band.b + 0.022 * in_band.g + 0.040 * in_band.r;
+	// The lines are as bright as the light of day asks; what lies between them stays a breath.
+	float light = (0.010 * in_band.b + 0.022 * in_band.g + 0.040 * in_band.r) * 0.8 / max(brightness, 1.0);
 	vec3 hue = mix(hardly, mix(poor, good, in_band.r), in_band.g);
 	vec3 glow = hue * light;
 	glow += good * (edge.r * 0.85 + fall.r * 0.05) + poor * (edge.g * 0.65 + fall.g * 0.035) + hardly * (edge.b * 0.50 + fall.b * 0.02) + sight * edge.a * 0.35;
@@ -57,15 +58,15 @@ void fragment() {
 
 	// Below nothing the cover lifts what is there, as a lamp would. Under a line it is a little cover, so that the line holds on pale ground.
 	float lines = max(max(edge.r * 0.85, edge.g * 0.7), max(edge.b * 0.55, edge.a * 0.4));
-	float cover = mix(light * 0.8, 1.0, lines);
+	float cover = max(mix(light * 0.8, 1.0, lines), max(max(seams.r, seams.g), max(seams.b, seams.a)));
 
 	// The site ends in the middle of open ground, which is no edge of his.
 	vec2 rim = min(g.at.xz - area.xy, area.xy + area.zw - g.at.xz);
 	float k = on_ground * strength * smoothstep(0.4, 4.0, min(rim.x, rim.y));
 	if (arc.w > -1.0) {
 		vec2 way = g.at.xz - arc.xy;
-		float apart = dot(normalize(way + vec2(1e-4)), vec2(sin(arc.z), -cos(arc.z))) - arc.w;
-		k *= mix(0.22, 1.0, smoothstep(-0.01, 0.01, apart));
+		float beside = dot(normalize(way + vec2(1e-4)), vec2(sin(arc.z), -cos(arc.z))) - arc.w;
+		k *= mix(0.22, 1.0, smoothstep(-0.01, 0.01, beside));
 	}
 	ALBEDO = glow * k * brightness;
 	ALPHA = clamp(cover * k, -2.0, 1.0);

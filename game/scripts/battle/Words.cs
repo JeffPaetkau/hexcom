@@ -11,6 +11,9 @@ public static class Words
     };
 
     /// <summary>For a picture with room for no more. No two kinds share one.</summary>
+    /// <summary>What one of ours is called: by his title if he has one, without what follows the comma ("Trainee, leading").</summary>
+    public static string Of(Role role, string? title) => title?.Split(',')[0] ?? Of(role);
+
     public static string Letter(Role role) => role == Role.Scout ? "Sc" : Of(role)[..1];
 
     public static string Of(Activity activity) => activity switch

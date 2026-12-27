@@ -1,6 +1,6 @@
 """Morgan's exported parts as plain arrays: rest pose with his fingers closed round a grip. Blender, about 40 s.
 
-  blender -b --python export_hi.py          -> cache/tactical/hi_<part>.npz: v, n, uv, tri (corner indices into all three), w (23 bones)
+  bash blend.sh export_hi.py          -> cache/tactical/hi_<part>.npz: v, n, uv, tri (corner indices into all three), w (23 bones)
 """
 import os
 import sys
@@ -9,6 +9,7 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import apart  # noqa: E402,F401
 import rig as R  # noqa: E402
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -43,7 +44,7 @@ for ob in list(bpy.data.objects):
     W /= np.maximum(W.sum(1, keepdims=True), 1e-9)
     # one vertex per corner, welded
     key = np.concatenate([co[vi], uv * 1, no], 1).round(5); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
-    out = os.path.join(R.CACHE, "hi_" + ob.name.split(".")[1].lower() + ".npz")
+    out = os.path.join(R.HI, "hi_" + ob.name.split(".")[1].lower() + ".npz")
     np.savez(out, v=R.to_game(co[vi][first]), n=R.turn_to_game(no[first]), uv=uv[first], tri=inv.reshape(-1)[tri], mat=mat, w=W[vi][first],
              mats=np.array([m.name for m in ob.data.materials]))
     print("[hi]", ob.name, len(first), nt, "lo", R.to_game(co).min(0).round(3), "hi", R.to_game(co).max(0).round(3))

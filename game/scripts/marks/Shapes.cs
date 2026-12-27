@@ -7,15 +7,14 @@ namespace Hexcom.Game.Fx;
 /// <summary>How a thrown thing flies. The mark and the grenade share it, so the picture keeps its promise.</summary>
 public static class Lob
 {
-    public static Vector3 At(Vector3 from, Vector3 to, float t)
-    {
-        var apart = new Vector2(to.X - from.X, to.Z - from.Z).Length();
-        var rise = 0.8f + apart * 0.22f;
-        return from.Lerp(to, t) + Vector3.Up * (4f * rise * t * (1f - t));
-    }
+    /// <summary>The usual rise, for whoever does not know better.</summary>
+    public const float Usual = 3f;
+
+    /// <param name="peak">How far it rises above the straight line between the two, in the middle.</param>
+    public static Vector3 At(Vector3 from, Vector3 to, float t, float peak) => from.Lerp(to, t) + Vector3.Up * (4f * peak * t * (1f - t));
 
     /// <summary>Seconds in the air.</summary>
-    public static float Seconds(Vector3 from, Vector3 to) => 0.55f + from.DistanceTo(to) * 0.035f;
+    public static float Seconds(Vector3 from, Vector3 to, float peak) => 0.35f + from.DistanceTo(to) * 0.035f + peak * 0.07f;
 }
 
 /// <summary>A path as a person walks it, with the length along it at every point.</summary>

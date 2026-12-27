@@ -41,10 +41,7 @@ public sealed partial class Battle
 
     private void Smoke(Soldier thrower, Hex aimed, int at)
     {
-        var landed = Lands(Field, thrower, aimed, Smear(aimed, Metres(thrower.Hex, aimed) * Rules.Grenades.Scatter)).At;
-        thrower.Facing = Bearing.Of(thrower.Hex, landed) ?? thrower.Facing;
-        Note(new GrenadeThrown(thrower.Id, Body.Eye(Field.Stand(thrower.Hex), Stance.Standing), Field.Stand(landed), Rules.Grenades.Peak, 10, GrenadeKind.Smoke), Audience(thrower), at - 10);
-
+        var landed = Fling(thrower, aimed, GrenadeKind.Smoke, at);
         var cloud = Field.Fill(landed, Rules.Smoke.Radius, Rules.Smoke.Height).With(++_clouds, 1);
         _smokes[cloud.Id] = new Smoking(Round + Rules.Smoke.ThickRounds, Round + Rules.Smoke.ThickRounds + Rules.Smoke.ThinRounds, thrower.Side);
         Field.SetCloud(cloud);

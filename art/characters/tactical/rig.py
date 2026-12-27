@@ -10,7 +10,8 @@ import numpy as np
 
 SOLE = 0.0362
 HERE = os.path.dirname(os.path.abspath(__file__))
-CACHE = os.environ.get("SGT_TACTICAL", r"E:/hexcom/art/characters/sgt_morgan/cache/tactical")
+HI = r"E:/hexcom/art/characters/sgt_morgan/cache/tactical"                  # export_hi.py's parts
+CACHE = os.environ.get("SGT_TACTICAL", HI + "/field"); os.makedirs(CACHE, exist_ok=True)
 MORGAN = r"E:/hexcom/game/characters/morgan"
 GAME = os.path.normpath(os.path.join(HERE, "..", "..", "..", "game", "assets", "soldiers"))
 
@@ -55,3 +56,27 @@ def bone_of(name):
     if n.startswith("foot"): return B["Foot" + side]
     if re.match(r"toe\d", n): return B["Toes" + side]
     return B["Head"]
+
+
+OVER = {"Spine": "Pelvis", "Chest": "Spine", "Neck": "Chest", "Head": "Neck", **{a + s: b + (s if b not in ("Chest", "Pelvis") else "") for s in "LR" for a, b in (
+    ("Clavicle", "Chest"), ("UpperArm", "Clavicle"), ("LowerArm", "UpperArm"), ("Hand", "LowerArm"), ("Fingers", "Hand"), ("Thigh", "Pelvis"), ("Shin", "Thigh"), ("Foot", "Shin"), ("Toes", "Foot"))}}
+HALF = .55
+
+
+def pose(name, t, half=None):
+    """Axes and origins of the bones `t` of the way into the tailor's posture, which is HALF of the one written down in ready.txt: every joint turned that much."""
+    q = np.loadtxt(os.path.join(HERE, name)); M = np.stack([q[:, 0:3], q[:, 3:6], q[:, 6:9]], 2); O = q[:, 9:12]; t = t * (HALF if half is None else half); N, P = np.zeros_like(M), np.zeros_like(O)
+    order = ["Pelvis"] + list(OVER)
+    for n in order:
+        b = B[n]; up = B[OVER[n]] if n in OVER else None; L = M[b] if up is None else M[up].T @ M[b]; c = np.clip((np.trace(L) - 1) / 2, -1, 1); a = np.arccos(c); x = np.array([L[2, 1] - L[1, 2], L[0, 2] - L[2, 0], L[1, 0] - L[0, 1]])
+        if a > 2e-3: x = x / np.linalg.norm(x); K = np.array([[0, -x[2], x[1]], [x[2], 0, -x[0]], [-x[1], x[0], 0]]); L = np.eye(3) + np.sin(a * t) * K + (1 - np.cos(a * t)) * K @ K
+        N[b] = L if up is None else N[up] @ L; P[b] = REST[b] * (1 - t) + O[b] * t if up is None else P[up] + N[up] @ (REST[b] - REST[up])
+    return N, P
+
+
+def posed(v, w, M, O):
+    out = np.zeros_like(v, dtype=np.float64)
+    for b in range(23):
+        k = w[:, b] > 1e-4
+        if k.any(): out[k] += w[k, b][:, None] * ((v[k] - REST[b]) @ M[b].T + O[b])
+    return out

@@ -9,6 +9,6 @@ uniform float strength = 1.0;
 void fragment() {
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
 	float lit = 0.14 + 0.36 * rim;
-	ALBEDO = tint * lit * strength * brightness;
+	ALBEDO = tint * lit * strength * min(brightness, 1.3);
 	ALPHA = clamp((0.22 + rim * 0.38) * strength, 0.0, 1.0);
 }

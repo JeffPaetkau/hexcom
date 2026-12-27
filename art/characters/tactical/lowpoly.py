@@ -1,6 +1,6 @@
-"""Fewer triangles and one UV sheet a faction. Blender.
+"""Fewer triangles and one unfolding for a garment, or for all the kit. Blender.
 
-  blender -b --python lowpoly.py -- [squad enemy]     -> cache/tactical/low_<faction>.npz: v, tri, uv (per corner), piece (per triangle), island, names
+  bash blend.sh lowpoly.py -- [jacket shirt tee kit weapons carrier ... carrier:1 kit:2 ...]     -> <cache>/low_<name>[_<level>].npz: v, tri, uv (per corner), piece (per triangle), names
 """
 import os
 import sys
@@ -10,10 +10,13 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import apart  # noqa: E402,F401
 import rig as R  # noqa: E402
 
-BODY = {"squad": 9000, "enemy": 5600}   # the weapons have none
-SIZE = {"squad": .82, "enemy": 1.0, "weapons": 1.0}     # the gear's share of the sheet's resolution against the body's
+BODY = {"jacket": 5000, "shirt": 4200, "tee": 5500}   # the weapons have none
+SIZE = {"kit": 1.0, "weapons": 1.0}     # the gear's share of the sheet's resolution against the body's
+SHARE = {1: .38, 2: .10}                                # "carrier:1": what is left of low_carrier for eight metres and beyond, and for play height
+FACE = 1.35                                             # and the heads'
 
 
 def mesh(name, v, t):
@@ -30,6 +33,12 @@ def reduce(ob, tris, keep=None):
         for w in np.unique(keep): g.add(np.flatnonzero(keep == w).tolist(), float(w), "REPLACE")
         m.vertex_group = "k"; m.vertex_group_factor = 1.0; m.invert_vertex_group = False
     bpy.context.view_layer.objects.active = ob; bpy.ops.object.modifier_apply(modifier="d"); ob.vertex_groups.clear()
+
+
+def nearest(p, q):
+    """The row of p nearest to each of q."""
+    from mathutils.kdtree import KDTree
+    k = KDTree(len(p)); [k.insert(x, i) for i, x in enumerate(p)]; k.balance(); return np.array([k.find(x)[1] for x in q])
 
 
 def faithful(ob, v):
@@ -88,24 +97,38 @@ def charts(ob, W):
     me.attributes.new("again", "INT", "FACE").data.foreach_set("value", again); print("[low] charts", len(np.unique(lab)), "given up", left, flush=True)
 
 
-args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["squad", "enemy", "weapons"]
-for faction in args:
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    g = np.load(f"{R.CACHE}/gear_{faction}.npz"); names = ["body"] + sorted({n[:-2] for n in g.files if n.endswith(".v")}); obs = []; off = {}
+def sewn(name):
+    """A garment of the tailor's, and the bare arms that come out of a short sleeve."""
+    parts = [np.load(f"{R.CACHE}/sewn_{name}.npz")] + ([np.load(f"{R.CACHE}/arms.npz")] if name == "tee" else []); at = np.cumsum([0] + [len(p["v"]) for p in parts])
+    v = np.concatenate([p["v"] for p in parts]); t = np.concatenate([p["tri"] + a for p, a in zip(parts, at)]); w = np.concatenate([p["w"] for p in parts])
+    _, one, to = np.unique(np.round(v, 6), axis=0, return_index=True, return_inverse=True); return dict(v=v[one], tri=to.reshape(-1)[t], w=w[one])   # split along the seams of a picture it could not be thinned: the shirt would go instead
+
+
+args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["jacket", "shirt", "tee", "kit", "weapons"]
+for arg in args:
+    bpy.ops.wm.read_factory_settings(use_empty=True); faction, _, level = arg.partition(":"); level = int(level or 0); share = SHARE.get(level, 1)
+    if level:                                                                       # from the level before the first, which is already closed and clean
+        l = np.load(f"{R.CACHE}/low_{faction}.npz"); g = {}
+        for j, n in enumerate(l["names"]):
+            t = l["tri"][l["piece"] == j]
+            if len(t): u, at = np.unique(t, return_inverse=True); g |= {f"{n}.v": l["v"][u], f"{n}.t": at.reshape(-1, 3), f"{n}.n": np.array(max(48, len(t) * share * (1.7 if level == 2 and n in ("belt", "gaiter", "rig", "rig_tee", "ruck") else 1)))}
+        if faction in BODY: s = sewn(faction); near = nearest(s["v"], g["body.v"]); s = dict(v=g["body.v"], tri=g["body.t"], w=s["w"][near]); g = {}
+    else: g = dict(np.load(f"{R.CACHE}/gear_{faction}.npz")) if faction not in BODY else {}; s = sewn(faction) if faction in BODY else None
+    g = {k: v for k, v in g.items() if not k.startswith("body.")}; names = ["body"] + sorted({n[:-2] for n in g if n.endswith(".v")}); obs = []; off = {}
     if faction in BODY:
-        s = np.load(f"{R.CACHE}/shell_{faction}.npz"); s = {k: s[k] for k in s.files}; ob = mesh("body", s["v"], s["tri"]); W = s["w"]
+        ob = mesh("body", s["v"], s["tri"]); W = s["w"]
         # face and hands keep more than their share: the weight is how gladly a vertex goes
         fine = W[:, [R.B["Head"], R.B["HandL"], R.B["HandR"], R.B["FingersL"], R.B["FingersR"]]].sum(1) > .5
         reduce(ob, 60000); print("[low] first pass", len(ob.data.polygons), flush=True)
         from mathutils.kdtree import KDTree
-        k = KDTree(len(W) // 8 + 1); [k.insert(s["v"][i], i) for i in range(0, len(W), 8)]; k.balance()
-        keep = np.array([.35 if fine[k.find(v.co)[1]] else 1. for v in ob.data.vertices]); reduce(ob, BODY[faction], keep); obs.append(ob)
+        k = KDTree(len(W)); [k.insert(s["v"][i], i) for i in range(0, len(W), 1 if level else 8)]; k.balance()
+        arms = W[:, [R.B[n + s] for n in ("UpperArm", "LowerArm") for s in "LR"]].sum(1) > .5; hold = np.where(fine, .25, np.where(arms, .6, 1.)); keep = np.array([hold[k.find(v.co)[1]] for v in ob.data.vertices]); reduce(ob, BODY[faction] * share, keep); obs.append(ob)
         charts(ob, np.array([W[k.find(v.co)[1]] for v in ob.data.vertices]))
     for n in names[1:]:
         # On a perfectly flat face every collapse costs nothing and the decimator puts the vertices anywhere: a tremble of 0.02 mm keeps it honest.
         v = g[n + ".v"]; o = mesh(n, v + np.random.default_rng(1).normal(0, 2e-5, v.shape), g[n + ".t"]); want = int(g[n + ".n"]); reduce(o, want); obs.append(o); off[n] = faithful(o, v)
     print("[low]", faction, "mm off:", " ".join(f"{n} {d:.1f}" for n, d in off.items()), flush=True)
-    if bad := [n for n, d in off.items() if d > 10]: raise SystemExit(f"[low] lost their shape: {bad}")
+    if not level and (bad := [n for n, d in off.items() if d > 10]): raise SystemExit(f"[low] lost their shape: {bad}")
     for i, o in enumerate(obs, start=0 if faction in BODY else 1):
         a = o.data.attributes.new("piece", "INT", "FACE"); a.data.foreach_set("value", np.full(len(o.data.polygons), i, np.int32)); o.select_set(True)
         print("[low]", faction, names[i], len(o.data.polygons), flush=True)
@@ -122,9 +145,9 @@ for faction in args:
     bpy.ops.uv.smart_project(angle_limit=np.radians(74), island_margin=0, area_weight=.3, correct_aspect=False, scale_to_bounds=False)
     bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.average_islands_scale()
     bpy.ops.object.mode_set(mode="OBJECT"); n = len(me.polygons); piece = np.empty(n, np.int32); me.attributes["piece"].data.foreach_get("value", piece)
-    uv = np.empty(n * 6, np.float32); me.uv_layers["uv"].data.foreach_get("uv", uv); uv = calm(me, uv.reshape(n, 3, 2)); uv[piece > 0] *= SIZE[faction]; me.uv_layers["uv"].data.foreach_set("uv", uv.ravel())
-    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.uv.pack_islands(margin=.0016, margin_method="FRACTION", rotate=True, shape_method="CONVEX")
+    uv = np.empty(n * 6, np.float32); me.uv_layers["uv"].data.foreach_get("uv", uv); uv = calm(me, uv.reshape(n, 3, 2)); uv[piece > 0] *= SIZE.get(faction, 1); uv[np.isin(piece, [i for i, x in enumerate(names) if x.startswith("head_")])] *= FACE; me.uv_layers["uv"].data.foreach_set("uv", uv.ravel())
+    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.uv.pack_islands(margin=[.0016, .002 if faction == "kit" else .006, .003 if faction == "kit" else .010][level], margin_method="FRACTION", rotate=True, shape_method="CONVEX")
     bpy.ops.object.mode_set(mode="OBJECT"); me.uv_layers["uv"].data.foreach_get("uv", ravel := np.empty(n * 6, np.float32)); uv = ravel.reshape(n, 3, 2)
     v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", v); t = np.empty(n * 3, np.int32); me.loops.foreach_get("vertex_index", t)
     a = uv[:, 1] - uv[:, 0]; b = uv[:, 2] - uv[:, 0]; print("[low]", faction, "sheet used", round(float(np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]).sum() / 2), 3), "lo", uv.min(), "hi", uv.max(), flush=True)
-    np.savez(f"{R.CACHE}/low_{faction}.npz", v=v.reshape(-1, 3), tri=t.reshape(-1, 3), uv=uv, piece=piece, names=np.array(names))
+    np.savez(f"{R.CACHE}/low_{arg.replace(':', '_')}.npz", v=v.reshape(-1, 3), tri=t.reshape(-1, 3), uv=uv, piece=piece, names=np.array(names))

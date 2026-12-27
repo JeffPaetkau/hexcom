@@ -34,7 +34,7 @@ public partial class HudDemo : Node3D
     private static readonly string[] Moments =
     {
         "orders", "hover", "hover-far", "aiming", "aiming-refused", "refused", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
-        "contact", "alarm", "round", "bunched", "few", "controls", "core-other", "door", "hover-perhaps", "hover-full", "hover-safe", "danger", "danger-aiming", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
+        "contact", "alarm", "round", "bunched", "few", "controls", "core-other", "door", "hover-perhaps", "hover-full", "hover-safe", "danger", "danger-aiming", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-alike", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "credits", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
     };
 
     public override void _Ready()
@@ -544,11 +544,11 @@ public partial class HudDemo : Node3D
                 state = state with
                 {
                     Selected = "grenade",
-                    Blast = new BlastView { Cost = 35, Caught = new BlastCatch[] { new("Sentry 1", false, 9, 22, 1f, 0.38f), new("Patrolman 2", false, 0, 17, 0.72f, 0.03f, true) { SeenAgo = 2 }, new("Officer", false, 0, 12, 0.4f, 0, true) } },
+                    Blast = new BlastView { Cost = 35, Leaning = true, Caught = new BlastCatch[] { new("Sentry 1", false, 9, 22, 1f, 0.38f), new("Patrolman 2", false, 0, 17, 0.72f, 0.03f, true) { SeenAgo = 2 }, new("Officer", false, 0, 12, 0.4f, 0, true) } },
                 };
                 break;
             case "smoke-ago":
-                state = state with { Selected = "smoke", Smoke = new SmokeView { Cost = 35, ThinsRound = 6, GoneRound = 7, Cuts = new SmokeCut[] { new("Reyes", "Tower watch", 0.8f, 0, true), new("Lindqvist", "Patrolman 2", 0.5f, 0, true, true) { SeenAgo = 2 }, new("Ito", "Sentry 2", 0.6f, 0.25f, false) { SeenAgo = 1 } } } };
+                state = state with { Selected = "smoke", Smoke = new SmokeView { Cost = 35, Leaning = true, ThinsRound = 6, GoneRound = 7, Cuts = new SmokeCut[] { new("Reyes", "Tower watch", 0.8f, 0, true), new("Lindqvist", "Patrolman 2", 0.5f, 0, true, true) { SeenAgo = 2 }, new("Ito", "Sentry 2", 0.6f, 0.25f, false) { SeenAgo = 1 } } } };
                 break;
             case "few":
                 // No grenades and a bipod gun: the numbers keep their actions and the bar closes up.
@@ -634,6 +634,13 @@ public partial class HudDemo : Node3D
                 state = state with { Squad = state.Squad.Select(q => q.Id == "reyes" ? q with { CarryingCore = true } : q).ToArray(), Soldier = Reyes with { CarryingCore = true, Hp = 16, Notice = Notice.Noticed, Ap = 20 }, Mission = Raid with { Objective = "Get out with the core", Next = null, AlarmRaised = true, ReliefIn = 1 } };
                 break;
             case "briefing": _hud.OpenBriefing(Brief()); break;
+            case "briefing-alike":
+                _hud.OpenBriefing(Brief() with
+                {
+                    Choices = new[] { Brief().Choices[0], SquadChoice.Ask(0) },
+                    Squad = new[] { "Reyes", "Kade", "Ito", "Voss" }.Select((n, i) => new SquadMember(n, "Trainee", "Service rifle") { Kit = SquadChoice.TraineeKit, Note = i == 0 ? "leading" : "" }).ToList(),
+                });
+                break;
             case "briefing-pad": _hud.OpenBriefing(Brief() with { Way = "pad" }); break;
             case "briefing-late": _hud.StandIns = false; _hud.OpenBriefing(Brief()); break;
             case "hover-near":
@@ -645,6 +652,7 @@ public partial class HudDemo : Node3D
             case "pause": _hud.OpenPause(); break;
             case "options": _hud.OpenPause("options"); break;
             case "controls": _hud.OpenPause("controls"); break;
+            case "credits": _hud.OpenPause("credits"); break;
             case "debrief": _hud.OpenDebrief(Won()); break;
             case "account": _hud.OpenAccount(Won()); break;
             case "account-end": _hud.OpenAccount(Won(), true); break;
@@ -725,9 +733,9 @@ public partial class HudDemo : Node3D
         WaysIn = new WayIn[]
         {
             new("A", "Front gate", "Short, lit, two sentries", "gate", "Thirty metres of lit road. Fast if both sentries fall at once.", new Vector2[] { new(-6, 29), new(-1, 12), new(-1, -1), new(7, -3), new(8, -8), new(7, -15) }) { Grade = 3, GradeWord = "Hardest" },
-            new("B", "Fence gap", "Dark and in nobody’s view, but it is a long crawl and it opens right beside the barracks", "gap", "Nobody watches it, but a noise there wakes the barracks.", new Vector2[] { new(-44, 14), new(-41, -2), new(-34, -4.5f), new(-14, -6), new(-10, -12), new(7, -15) }) { Grade = 1, GradeWord = "Kindest to patience" },
+            new("B", "Fence gap", "Dark and in nobody’s view, but it is a long crawl and it opens right beside the barracks", "gap", "Nobody watches it, but a noise there wakes the barracks.", new Vector2[] { new(-44, 14), new(-41, -2), new(-34, -4.5f), new(-14, -6), new(-10, -12), new(7, -15) }) { Grade = 1, GradeWord = "Easier" },
             new("C", "Rear wall", "Over the top, by the generator", "rear", "The longest walk, and the shortest way to the core once over.", new Vector2[] { new(-42, -29), new(-20, -31), new(2, -30), new(2, -22), new(7, -15) }) { Grade = 2, GradeWord = "Between" },
-            new("D", "Landing pad", "Open ground, nobody looks", "pad", "No fence at all, and nothing to hide behind for forty metres.", new Vector2[] { new(44, 12), new(36, -2), new(20, -8), new(13, -12), new(7, -15) }) { Grade = 1, GradeWord = "Kindest to patience" },
+            new("D", "Landing pad", "Open ground, nobody looks", "pad", "No fence at all, and nothing to hide behind for forty metres.", new Vector2[] { new(44, 12), new(36, -2), new(20, -8), new(13, -12), new(7, -15) }) { Grade = 1, GradeWord = "Easier" },
         },
         Squad = new SquadMember[] { new("Reyes", "Leader", "Pulse carbine"), new("Kade", "Scout", "Compact SMG"), new("Ito", "Gunner", "Automatic rifle"), new("Voss", "Marksman", "Longrifle") },
         Opposition = new[] { "Two sentries on the gate, one man in the tower", "A patrol of two along the fence", "Others inside; how many is not known" },
@@ -737,6 +745,7 @@ public partial class HudDemo : Node3D
             {
                 "They are slow to notice and shoot badly.", "They notice and shoot as trained soldiers do.", "They are sharp, talk at once and shoot well. The relief is a round nearer.",
             }),
+            SquadChoice.Ask(1),
         },
         Plan = new PlanMap(new Rect2(-48, -34, 96, 66), new PlanShape[]
         {

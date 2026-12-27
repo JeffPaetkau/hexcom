@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Godot;
 using Hexcom.Game.Fx;
 using Hexcom.Game.Interface;
@@ -46,6 +47,7 @@ public sealed partial class Playback
     /// <summary>Send the camera where an event is about to happen, if it needs to go. True when the event should wait for it.</summary>
     private bool Attend(BattleEvent e)
     {
+        if (_eye.Behind is { Holding: true } behind) return _eye.Follow && AttendBehind(e, behind);
         switch (e)
         {
             case TurnBegan t when _stage.OwnOf(t.Soldier) is { } own:
@@ -117,7 +119,6 @@ public sealed partial class Playback
         switch (e)
         {
             case RoundBegan r:
-                if (r.Round > 1) _hud.Announce(new Banner($"ROUND {r.Round}"));
                 _hud.AddLog(new LogLine($"Round {r.Round}"));
                 break;
 
@@ -304,11 +305,14 @@ public sealed partial class Playback
 
     private void Step(Stepped s)
     {
+        using var part = Stalls.Of("play.step");
         var from = s.FromSpot.ToVector();
         var to = s.ToSpot.ToVector();
         var ours = _stage.IsOurs(s.Soldier);
         var actor = _cast.Need(s.Soldier, from, (float)s.Facing);
         if (actor.Down) return;
+        var crossing = s.Kind switch { StepKind.Vault => Over(from, to), StepKind.Ladder => new Crossing(from, to, null), _ => null };
+        (from, to, crossing) = Beside(s, from, to, crossing);
 
         var metres = from.DistanceTo(to);
         actor.Crouched = s.Stance == Stance.Crouching;
@@ -316,17 +320,27 @@ public sealed partial class Playback
         actor.Aiming = false;
         actor.Held = !ours;
         if (!ours) Reveal(to);
-        var crossing = s.Kind switch { StepKind.Vault => Over(from, to), StepKind.Ladder => new Crossing(from, to, null), _ => null };
         var pace = metres / Math.Max(1, s.Ticks) * (float)TicksPerSecond;
+        if (crossing is not null) _crossings++;
+        _afoot[s.Soldier] = (pace, Fastest(s.Soldier, actor.Crouched), s.At);
         Along(s.At, s.Ticks, share =>
         {
             actor.Feet = from.Lerp(to, share);
             if (crossing is not null) actor.Figure.Cross(crossing, share);
-            actor.Pace = pace * Rate;
+            actor.Pace = pace * ClockRate;
             actor.MovedOn = Engine.GetProcessFrames();
-            if (ours && _stage.Active == s.Soldier) _marks.ShowActive(actor.Feet);
+            // His ring is on the ground, and he is not.
+            if (ours && _stage.Active == s.Soldier)
+            {
+                if (crossing is not null && share is > 0.12f and < 0.92f) _marks.HideActive();
+                else _marks.ShowActive(actor.Figure.Node.GlobalPosition with { Y = actor.Feet.Y });
+            }
         }, () =>
         {
+            if (crossing is not null) _crossings--;
+            // His next step may have begun before this one is put away.
+            if (_afoot.TryGetValue(s.Soldier, out var last) && last.Since == s.At) _afoot.Remove(s.Soldier);
+            Home(s, actor);
             if (ours) return;
             // Still held if his next step is on its way; otherwise the contacts decide whether he stays in the picture.
             if (s.ToView && _waiting.Count > 0 && _waiting[0] is Stepped next && next.Soldier == s.Soldier) return;
@@ -338,28 +352,136 @@ public sealed partial class Playback
         else Ear?.Step(s.Kind == StepKind.Ladder ? Surface.Metal : Under(to), to + Vector3.Up * 0.1f, s.Stance == Stance.Crouching, ours ? 0f : 3f);
     }
 
-    /// <summary>What he vaults between two places: the tallest thing in the way, how high it stands above his feet and where the middle of it is.</summary>
-    private Crossing Over(Vector3 from, Vector3 to)
+    /// <summary>How far each of them is from the middle of his place, on his way to a wall or away from one.</summary>
+    private readonly Dictionary<int, Vector3> _beside = new();
+
+    /// <summary>
+    /// Whoever will go over a wall near the end of it makes for the place where there is enough of it already on the way there, a little with every step, and
+    /// comes back to the middle of his way after it. What he has not got room or time for he does without: he climbs over instead of lying down on it.
+    /// </summary>
+    private (Vector3 From, Vector3 To, Crossing? Crossing) Beside(Stepped s, Vector3 from, Vector3 to, Crossing? crossing)
+    {
+        // Sideways along a wall nobody goes faster than a walk, on the screen: 1.6 m/s at the most, in the fifth of the time there is for it.
+        var most = Mathf.Clamp(1.07f * 0.22f * s.Ticks / (float)TicksPerSecond / Mathf.Max(ClockRate, 0.1f), 0.05f, 0.45f);
+        var before = _beside.GetValueOrDefault(s.Soldier);
+        var ahead = _waiting.OfType<Stepped>().Where(n => n.Soldier == s.Soldier).Take(3).ToList();
+        var after = Vector3.Zero;
+        if (crossing is { Square: { } square })
+        {
+            var right = square.Cross(Vector3.Up);
+            float wanted = crossing.Slide, has = before.Dot(right), left = wanted - has;
+            // The rest in one go at a walk, no more.
+            float gets = has + Mathf.Clamp(left, -most, most);
+            crossing = crossing with { From = from + before, Slide = gets - has, Climbs = Mathf.Abs(wanted - gets) > 0.35f };
+            // Down on the other side he stands before the place he went over.
+            after = right * (gets - Mathf.Clamp(gets, -most, most));
+            for (var i = 0; i < 4 && !Free(to + after, to); i++) after *= Mathf.Max(0, 1 - most / 4 / Mathf.Max(after.Length(), 0.01f));
+            crossing = crossing with { To = to + after };
+        }
+        else if (crossing is null && ahead.FindIndex(n => n.Kind == StepKind.Vault) is >= 0 and var steps && Over(ahead[steps].FromSpot.ToVector(), ahead[steps].ToSpot.ToVector()) is { Square: { } face } next)
+            after = before + (face.Cross(Vector3.Up) * next.Slide - before) / (steps + 1);
+        else if (crossing is null && ahead.Count > 0) after = before / 2;
+
+        // Never into anything: the ground beside his place has to be as free as his place is.
+        // Or as much of it as there is room for.
+        if (crossing is null)
+            for (var i = 0; i < 6 && after.Length() > 0.05f && !(Free(to + after, to) && Free((from + before + to + after) / 2, (from + to) / 2)); i++) after = i < 5 ? after * 0.75f : Vector3.Zero;
+        var gone = after - before;
+        if (crossing is null && gone.Length() > 0.75f * from.DistanceTo(to)) after = before + gone.Normalized() * 0.75f * from.DistanceTo(to);
+        if (after == Vector3.Zero) _beside.Remove(s.Soldier); else _beside[s.Soldier] = after;
+        return (from + before, to + after, crossing);
+
+        bool Free(Vector3 at, Vector3 place)
+        {
+            Rules.Sites.Point p = new(at.X, at.Z), own = new(place.X, place.Z);
+            foreach (var w in _site.Site.Walls) if (w.Top > 0.3 && w.Foot < 1.6 && Plan.DistanceTo(w.A, w.B, p) is var far && far < w.Thickness / 2 + 0.38 && far < Plan.DistanceTo(w.A, w.B, own) - 0.02) return false;
+            foreach (var o in _site.Site.Props) if (o.Height > 0.25 && Plan.ToLocal(o.Centre, o.TurnDegrees, p) is var (along, across) && Math.Abs(along) < o.Width / 2 + 0.38 && Math.Abs(across) < o.Depth / 2 + 0.38) return false;
+            return true;
+        }
+    }
+
+    /// <summary>He has come to the end of his way out of place: a step or two to the side at his ease, unless he is off again before that.</summary>
+    private void Home(Stepped s, Actor man)
+    {
+        if (!_beside.TryGetValue(s.Soldier, out var off) || _waiting.OfType<Stepped>().Any(n => n.Soldier == s.Soldier)) return;
+        var there = s.ToSpot.ToVector();
+        Along(s.At + s.Ticks, off.Length() / 0.9 * TicksPerSecond, share =>
+        {
+            if (man.Down || _afoot.ContainsKey(s.Soldier) || !_beside.ContainsKey(s.Soldier)) return;
+            var left = _beside[s.Soldier] = off * (1 - share);
+            if (share >= 1) _beside.Remove(s.Soldier);
+            (man.Feet, man.Pace, man.MovedOn) = (there + left, 0.9f * ClockRate, Engine.GetProcessFrames());
+        });
+    }
+
+    /// <summary>What he vaults between two places: the tallest thing in the way, how high it stands above his feet, where it is and what is open above it.</summary>
+    internal Crossing Over(Vector3 from, Vector3 to)
     {
         const int Parts = 24;
-        float top = 0f, first = 1f, last = 0f;
-        for (var i = 0; i <= Parts; i++)
+        // His way may only graze the end of it, and his shoulder still has to go over.
+        foreach (var wide in new[] { 0f, 0.15f, 0.3f })
         {
-            var share = i / (float)Parts;
-            var at = from.Lerp(to, share);
-            var p = new Rules.Sites.Point(at.X, at.Z);
-            var here = 0f;
-            foreach (var w in _site.Site.Walls)
-                if (w.Foot < 0.5 && Plan.DistanceTo(w.A, w.B, p) <= w.Thickness / 2) here = Mathf.Max(here, _site.GroundAt(at.X, at.Z) + (float)w.Top - at.Y);
-            foreach (var o in _site.Site.Props)
-                if (Plan.ToLocal(o.Centre, o.TurnDegrees, p) is var (along, across) && Math.Abs(along) <= o.Width / 2 && Math.Abs(across) <= o.Depth / 2)
-                    here = Mathf.Max(here, _site.GroundAt((float)o.Centre.X, (float)o.Centre.Z) + (float)o.Height - at.Y);
-            if (here <= 0f) continue;
-            top = Mathf.Max(top, here);
-            (first, last) = (Mathf.Min(first, share), Mathf.Max(last, share));
+            float top = 0f, first = 1f, last = 0f, under = float.MaxValue;
+            var face = Vector3.Zero;
+            for (var i = 0; i <= Parts; i++)
+            {
+                var share = i / (float)Parts;
+                var at = from.Lerp(to, share);
+                var p = new Rules.Sites.Point(at.X, at.Z);
+                var here = 0f;
+                foreach (var w in _site.Site.Walls)
+                {
+                    // A pane there would have to be broken before anybody could get through.
+                    if (w.Matter == Matter.Glass || Plan.DistanceTo(w.A, w.B, p) > w.Thickness / 2 + wide) continue;
+                    if (w.Foot < 0.5 && w.Top < 1.5) (here, face) = (Mathf.Max(here, _site.GroundAt(at.X, at.Z) + (float)w.Top - at.Y), new Vector3((float)(w.B.Z - w.A.Z), 0, (float)(w.A.X - w.B.X)).Normalized());
+                    else if (w.Foot >= 0.5) under = Mathf.Min(under, _site.GroundAt(at.X, at.Z) + (float)w.Foot - at.Y);
+                }
+                foreach (var o in _site.Site.Props)
+                    if (o.Height < 1.5 && Plan.ToLocal(o.Centre, o.TurnDegrees, p) is var (along, across) && Math.Abs(along) <= o.Width / 2 + wide && Math.Abs(across) <= o.Depth / 2 + wide)
+                    {
+                        here = Mathf.Max(here, _site.GroundAt((float)o.Centre.X, (float)o.Centre.Z) + (float)o.Height - at.Y);
+                        // Across the shorter way of it.
+                        var (sin, cos) = Mathf.SinCos(Mathf.DegToRad((float)o.TurnDegrees));
+                        face = o.Depth <= o.Width ? new Vector3(-sin, 0, cos) : new Vector3(cos, 0, sin);
+                    }
+
+                if (here <= 0f) continue;
+                top = Mathf.Max(top, here);
+                (first, last) = (Mathf.Min(first, share), Mathf.Max(last, share));
+            }
+            if (top > 0f && last - first > 0.05f)
+            {
+                // He goes at it squarely, whichever way he came, and where there is enough of it on both sides of him to lie on.
+                var way = (to - from) with { Y = 0 };
+                way = way.Normalized();
+                if (face.Dot(way) < 0) face = -face;
+                float square = face.Dot(way), thick = (last - first) * from.DistanceTo(to), middle = (first + last) / 2f;
+                if (square < 0.6f) return new Crossing(from, to, Mathf.Clamp(top, 0.4f, 1.5f), middle, thick, Mathf.Min(under - top, 9f));
+                Vector3 at = from.Lerp(to, middle), right = face.Cross(Vector3.Up);
+                float left = Goes(at, -right, top + from.Y), more = Goes(at, right, top + from.Y), needs = top > 1.04f ? 0.95f : 0.45f, legs = top > 1.04f ? 1.25f : 0.45f;
+                float slide = left < needs ? Mathf.Clamp(more - legs, 0, needs - left) : more < legs ? -Mathf.Clamp(left - needs, 0, legs - more) : 0;
+                return new Crossing(from, to, Mathf.Clamp(top, 0.4f, 1.5f), middle, thick * square, Mathf.Min(under - top, 9f), face, Mathf.Clamp(slide, -1.1f, 1.1f));
+            }
         }
         // Onto or off a kerb there is nothing between the two: he only climbs it.
-        return top <= 0f ? new Crossing(from, to, 0.5f) : new Crossing(from, to, Mathf.Clamp(top, 0.4f, 1.5f), (first + last) / 2f);
+        return new Crossing(from, to, 0.5f);
+    }
+
+    /// <summary>How far the top of what he goes over runs on from there at about that height, 2.4 m at most.</summary>
+    private float Goes(Vector3 at, Vector3 along, float height)
+    {
+        for (var far = 0.1f; far < 2.4f; far += 0.1f)
+        {
+            var p = new Rules.Sites.Point(at.X + along.X * far, at.Z + along.Z * far);
+            var here = 0f;
+            foreach (var w in _site.Site.Walls)
+                if (Plan.DistanceTo(w.A, w.B, p) <= w.Thickness / 2 && (w.Foot < 0.5 || w.Foot < height + 0.9)) here = Mathf.Max(here, _site.GroundAt((float)p.X, (float)p.Z) + (float)w.Top);
+            foreach (var o in _site.Site.Props)
+                if (Plan.ToLocal(o.Centre, o.TurnDegrees, p) is var (u, v) && Math.Abs(u) <= o.Width / 2 && Math.Abs(v) <= o.Depth / 2) here = Mathf.Max(here, _site.GroundAt((float)o.Centre.X, (float)o.Centre.Z) + (float)o.Height);
+            if (Mathf.Abs(here - height) > 0.2f) return far - 0.1f;
+        }
+
+        return 2.4f;
     }
 
     /// <summary>What a boot lands on there.</summary>
@@ -520,11 +642,15 @@ public sealed partial class Playback
         return new Exchange(Capital(NameOf(first.Shooter)), Face?.Invoke(first.Shooter), ours, Capital(NameOf(target)), Face?.Invoke(target), how, result, outcome, _stage.IsOurs(target));
     }
 
+    private readonly StandardMaterial3D _kept = ShotLine.Kept();
+
     private void Loose(ShotFired first, List<ShotFired> rounds, Vector3 muzzle, Actor? shooter)
     {
+        using var part = Stalls.Of("play.loose");
         _hud.ShowExchange(Tell(first, rounds, false));
         var landings = rounds.Select(r => new Landing(r.End.ToVector(), SurfaceOf(r.Struck, r.StruckId, r.StruckSoldier)) { Lost = r.Struck == Struck.Nothing }).ToList();
         var flight = _effects.Fire(GunOf(first.Weapon, first.Family), muzzle, landings, _stage.IsOurs(first.Shooter) ? MarkSide.Ours : MarkSide.Theirs);
+        PastThem(GunOf(first.Weapon, first.Family), muzzle, rounds.Select(r => (r.End.ToVector(), r.StruckSoldier, r.Struck != Struck.Nothing)), shooter);
         var hit = rounds.Any(r => r.StruckSoldier is not null);
         var ours = _stage.IsOurs(first.Shooter);
         HoldFor(flight, 4, () =>
@@ -548,6 +674,7 @@ public sealed partial class Playback
         var landing = new Landing(to, SurfaceOf(s.Struck, null, s.StruckSoldier)) { Lost = s.Struck == Struck.Nothing };
         var viewer = _stage.OwnOf(_stage.Viewer) is { } own ? At(own.Hex) : to;
         _hud.AddLog(new LogLine($"A shot from the {Bearings.Words(Bearings.From(viewer, from))}.", LogKind.Warning));
+        PastThem(s.Family == Family.Energy ? Gun.EnergyRifle : Gun.Rifle, from, new[] { (to, s.StruckSoldier, s.Struck != Struck.Nothing) }, null);
         HoldFor(_effects.Fire(s.Family == Family.Energy ? Gun.EnergyRifle : Gun.Rifle, from, new[] { landing }, MarkSide.Theirs), 4, () =>
         {
             var hurt = s.StruckSoldier is { } struck && _stage.IsOurs(struck) ? struck : (int?)null;
@@ -560,6 +687,46 @@ public sealed partial class Playback
             Hold(0.25);
         });
     }
+
+    /// <summary>Whoever is in the picture and has a round go close by him, or into the wall beside him, ducks from it. It changes nothing but how he looks.</summary>
+    private void PastThem(Gun gun, Vector3 muzzle, IEnumerable<(Vector3 End, int? Struck, bool Lands)> rounds, Actor? shooter)
+    {
+        var all = rounds.ToList();
+        foreach (var man in _cast.All)
+        {
+            if (man == shooter || man.Down || Drawn(man.Id) is null || all.Any(r => r.Struck == man.Id)) continue;
+            var (strength, when, where) = (0f, 0f, muzzle);
+            for (var i = 0; i < all.Count; i++)
+            {
+                var way = all[i].End - muzzle;
+                float far = way.Length(), along = Mathf.Clamp((man.Chest - muzzle).Dot(way) / Mathf.Max(way.LengthSquared(), 0.01f), 0, 1);
+                var near = muzzle + way * along;
+                float wide = new Vector2(near.X - man.Feet.X, near.Z - man.Feet.Z).Length(), over = Mathf.Max(0, near.Y - man.Chest.Y - 0.6f);
+                // One of his own men firing past him from beside him is nothing new to him.
+                var passes = along * far < 1.5f ? 0 : Mathf.Clamp(1.15f - 0.55f * (wide + over), 0, 1);
+                var strikes = all[i].Lands ? Mathf.Clamp(1.1f - 0.45f * all[i].End.DistanceTo(man.Chest), 0, 1) : 0;
+                var much = Mathf.Max(passes, strikes) * (shooter is not null && shooter.Side == man.Side ? 0.6f : 1);
+                if (much <= strength) continue;
+                (strength, when, where) = (much, Effects.Flight(gun, i, strikes > passes ? far : along * far), strikes > passes ? all[i].End : muzzle);
+            }
+            if (strength > 0.15f) Later(when + 0.05 + 0.09 * _dice.NextDouble(), () => { if (!man.Down) man.Figure.Shy(where, strength); });
+        }
+    }
+
+    /// <summary>Something has gone off: whoever is near by and in the picture goes down before it, the nearer the lower.</summary>
+    private void Shake(Vector3 at)
+    {
+        foreach (var man in _cast.All)
+        {
+            if (man.Down || Drawn(man.Id) is null) continue;
+            var far = man.Chest.DistanceTo(at);
+            var strength = Mathf.Clamp(1.25f - far / 15f, 0, 1);
+            if (strength > 0.1f) Later(0.03 + far / 340 + 0.12 * _dice.NextDouble(), () => { if (!man.Down) man.Figure.Shy(at, strength); });
+        }
+    }
+
+    // For looks alone, and nothing to do with the battle's own.
+    private readonly Random _dice = new();
 
     private void Wound(Hurt h)
     {
@@ -613,16 +780,38 @@ public sealed partial class Playback
         var from = g.From.ToVector();
         var to = g.To.ToVector();
         Reveal(to);
+        var peak = (float)g.Peak;
+        Task Fly() => smoke ? _effects.SmokeGrenade(from, to, peak) : _effects.Grenade(from, to, 4f, peak);
         if (Drawn(g.Soldier) is not { } thrower)
         {
-            HoldFor(smoke ? _effects.SmokeGrenade(from, to) : _effects.Grenade(from, to, 4f), 6);
+            HoldFor(Fly(), 6);
             return;
         }
         thrower.Wanted = Bearings.From(thrower.Feet, to, thrower.Bearing);
-        thrower.Figure.Do(Deed.Throw, 0.8f);
-        Ear?.PlayAt(Cue.GrenadeThrow, from);
-        Hold(0.5, () => HoldFor(smoke ? _effects.SmokeGrenade(from, to) : _effects.Grenade(from, to, 4f), 6, () => Hold(smoke ? 0 : 0.3)));
+        if (!g.Leaning)
+        {
+            Toss();
+            return;
+        }
+
+        // Out first, as for a shot, and back in once it has burst.
+        thrower.Figure.Aim(LookOut(to), from);
+        (thrower.Aiming, thrower.Aims) = (true, thrower.Aims + 1);
+        HoldUntil(() => thrower.Figure.LeanedOut, 2.6, Toss);
+
+        void Toss()
+        {
+            thrower.Figure.Do(Deed.Throw, 0.8f);
+            HoldUntil(() => thrower.Figure.Threw, 2, () => HoldFor(Fly(), 6, () =>
+            {
+                Hold(smoke ? 0 : 0.3);
+                if (g.Leaning) LowerLater(0.4, thrower);
+            }));
+        }
     }
+
+    /// <summary>What he looks at who leans out to throw something somewhere.</summary>
+    public static Vector3 LookOut(Vector3 to) => to + Vector3.Up * 1.2f;
 
     private void Shatter(string wallId)
     {

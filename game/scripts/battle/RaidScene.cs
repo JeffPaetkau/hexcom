@@ -62,6 +62,9 @@ public partial class RaidScene : Node3D
         _asked = new CommandLine();
         _settings = _asked.Unattended ? new Settings { Kept = false } : Settings.Load();
         _pictures = new Pictures(_asked);
+        if (_asked.Stalls) Stalls.Begin(this);
+        Stalls.Note("the scene begins");
+        Soldiers.Fitting.Keeps = !_asked.Unattended || _asked.Stalls;
         if (_asked.Speed is { } speed) _settings.Speed = speed;
         OpenWindow();
         GetTree().AutoAcceptQuit = false;
@@ -69,9 +72,13 @@ public partial class RaidScene : Node3D
         _seed = _again ?? _asked.Seed ?? (int)(Time.GetUnixTimeFromSystem() % 100000);
         _again = null;
         _plan = Outpost.Build();
+        if (_asked.Behind) _settings.Behind = true;
         if (_asked.Way is { } way) _settings.Way = way;
         if (_asked.Difficulty is { } level) _settings.Difficulty = level;
+        if (_asked.Force is { } force) _settings.Force = force;
+        Stalls.Note("the plan is drawn");
         MakeBattle();
+        Stalls.Note("the battle is made");
         GD.Print($"seed {_seed}");
 
         _hud = new BattleHud();
@@ -86,7 +93,7 @@ public partial class RaidScene : Node3D
         {
             if (!_settings.Change(id, value)) return;
             if (id == "windowed") Resize();
-            if (id == "difficulty")
+            if (id is "difficulty" or SquadChoice.Id)
             {
                 Rebrief();
                 MakeAgain();
@@ -94,16 +101,30 @@ public partial class RaidScene : Node3D
             if (_built) ApplySettings();
             _settings.Save();
         };
+        Stalls.Note("the interface is made");
         var briefed = _asked.Scenario is null && !_asked.SkipBriefing && (!_asked.Auto || _asked.Read is not null);
         if (briefed) _hud.OpenBriefing(Brief());
+        Stalls.Note("the briefing is up");
         if (_asked.QuitTest is { } leave) AddChild(new QuitTest(leave, _hud, () => _intent is { Open: true }, () => _marks is { Working: true }));
 
-        // The outpost takes seconds to put together, so that is done out of the tree on another thread while the briefing is read.
+        // The outpost takes seconds to put together, so that is done out of the tree on another thread while the briefing is read, and the clothes on
+        // others. What only this thread can do is done a little at a time: the page has to answer all the while.
         var began = Time.GetTicksMsec();
         if (!_asked.Headless) for (var i = 0; i < 2; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         var plan = _plan;
         _making++;
-        var site = await Task.Run(() => new SiteView(plan));
+        var drawing = Task.Run(Effects.Draw);
+        var strewing = Task.Run(() => SiteParts.SiteGround.Strew(plan));
+        Task<SiteView>? building = null;
+        var dressing = Task.CompletedTask;
+        void Dress() => dressing = Dressed();
+        void Build() => building = Task.Run(() => new SiteView(plan, strewing));
+        if (_asked.Headless) { Dress(); Build(); }
+        else await Acquaint(Dress, Build);
+        if (building is null) { _making--; return; }
+        await Meanwhile(building);
+
+        var site = building.Result;
         if (_leaving || !IsInstanceValid(this) || !IsInsideTree())
         {
             site.Free();
@@ -115,14 +136,33 @@ public partial class RaidScene : Node3D
         GD.Print($"outpost built in {Time.GetTicksMsec() - began} ms");
         while (_referee.Busy) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
-        while (_madeFor != Wanted)
+        do
         {
-            MakeBattle();
-            while (_referee.Busy) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            while (_madeFor != Wanted)
+            {
+                MakeBattle();
+                while (_referee.Busy) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
+            if (_site.GetParent() is null)
+            {
+                await Enter(_site);
+                await drawing;
+                if (Gone) return;
+                await Furnish();
+                Stalls.Note("furnished");
+            }
+            await Meanwhile(dressing);
+            // Others may have been chosen meanwhile.
+            await (dressing = Dressed());
+            if (Gone) return;
         }
-        Furnish();
+        while (_madeFor != Wanted);
+        Stalls.Note("dressed");
         Assemble();
+        Stalls.Note("assembled");
+        if (!_asked.Headless) await Breath();
         Practise();
+        Compile();
         if (!_asked.Headless)
         {
             // The first thing looked at: nothing begins without the faces.
@@ -130,18 +170,25 @@ public partial class RaidScene : Node3D
             await Portraits();
             if (!IsInstanceValid(this) || !IsInsideTree()) return;
             GD.Print($"faces drawn in {Time.GetTicksMsec() - faces} ms, {faces - began} ms after the start");
+            Stalls.Note("faces drawn");
             Warm();
         }
 
+        Stalls.Note("may begin");
         _built = true;
         if (!briefed || _wanted) Start();
         if (_asked.Read is { } reading) GetTree().CreateTimer(reading).Timeout += () => _hud.RaiseBriefingAccepted();
         if (_asked is { Shot: not null, Scenario: null, Auto: false }) _pictures.Ready();
+        if (_asked.NoHud) (_hud.Visible, _marks.Visible) = (false, false);
         if (_asked.Trials) AddChild(new Trials(_site, new Trials.Marks_(on => _marks.Visible = on), _cast, _hud, GetViewport()));
-        if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation));
+        if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation, Leave));
     }
 
-    private MindModel Model => _settings.Difficulty switch { 0 => MindModel.Easy, 2 => MindModel.Hard, _ => MindModel.Normal };
+    private static readonly MindModel[] Models = { MindModel.Easy, MindModel.Normal, MindModel.Hard };
+
+    private MindModel Model => Models[_settings.Difficulty];
+
+    private Force Force => _settings.Force == 0 ? Force.Trainees : Force.Specialists;
 
     /// <summary>How long the relief takes hangs on the garrison and on the way in, so it is asked for the pair chosen now.</summary>
     private RuleBook Book => Model.Rules(RuleBook.Default, Way);
@@ -151,7 +198,7 @@ public partial class RaidScene : Node3D
 
     private BriefingView Brief()
     {
-        var page = Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty, Way, Book.Mission.ReliefAfter);
+        var page = Papers.Briefing(_plan, Models.Select(m => OutpostRoster.Build(_plan, _seed, Way, m, Force)).ToList(), Portrait, _settings.Difficulty, Way, Book.Mission.ReliefAfter);
         _situation = page.Situation;
         return page;
     }
@@ -171,7 +218,7 @@ public partial class RaidScene : Node3D
         if (_asked.Scenario is not null && reached is null) GD.Print($"no scenario {_asked.Scenario}; there are: {Scenarios.Names}");
 
         _madeFor = Wanted;
-        _roster = OutpostRoster.Build(_plan, _seed, Way, Model);
+        _roster = OutpostRoster.Build(_plan, _seed, Way, Model, Force);
         for (var attempt = 0; ; attempt++)
         {
             _battle = new Battle(_plan, _roster, _seed, Book, start: Way);
@@ -220,18 +267,24 @@ public partial class RaidScene : Node3D
     }
 
     /// <summary>The place and everything that does not care who is where in it.</summary>
-    private void Furnish()
+    private async Task Furnish()
     {
-        AddChild(_site);
-        _marks = new Marks { Immediate = _asked.Shot is not null };
+        Stalls.Note("furnishing");
+        // The marks go through the same lens as the place: by this afternoon's exposure a line has to be as bright as this to be paler than concrete in the sun.
+        _marks = new Marks { Immediate = _asked.Shot is not null, Brightness = 1.7f };
         AddChild(_marks);
         _sound = new Sound();
         AddChild(_sound);
 
         // It settles this for itself on the way in, and knows only some of the ways to run unattended.
         if (_asked.Unattended) _sound.Muted = !_asked.SoundCheck;
+        Stalls.Note("sound");
         _effects = new Effects { Sound = _sound, GroundAt = _site.HeightAt };
+        if (!_asked.Headless) await Breath();
         AddChild(_effects);
+        Stalls.Note("effects");
+        if (!_asked.Headless) await Breath();
+        if (Gone) return;
 
         _camera = new TacticalCamera
         {
@@ -242,7 +295,9 @@ public partial class RaidScene : Node3D
             HoldsPointer = !_asked.Unattended,
         };
         AddChild(_camera);
-        _eye = new CameraWork(_camera);
+        _shoulder = new Shoulder(_camera, _site, () => _cast?.All ?? Enumerable.Empty<Actor>());
+        _camera.Holder = _shoulder;
+        _eye = new CameraWork(_camera) { Behind = _shoulder };
         _tips = new Tips(_hud, _settings) { Silent = _asked.Scenario is not null };
         _hud.RetryPressed += Again;
     }
@@ -266,15 +321,18 @@ public partial class RaidScene : Node3D
         var solids = _solids = new Solids(_site);
         _sound.Room = solids;
         _sound.Place = Around();
-        _cast = new Cast(_stage, _footing, (id, side, role) => _asked.Headless ? new PegFigure(side, role ?? Role.Sentry) : new SoldierFigure(wardrobe.Of(id, side, role), solids.Depth));
+        var barriers = new Solids(_site, fences: true);
+        _cast = new Cast(_stage, _footing, (id, side, role) => _asked.Headless && !_asked.WallWatch ? new PegFigure(side, role ?? Role.Sentry) : new SoldierFigure(wardrobe.Of(id, side, role), solids, barriers));
         AddChild(_cast);
 
-        _playback = new Playback(_referee, _stage, _cast, _eye, _site, _effects, _marks, _hud, _footing) { Instant = _asked.Headless };
+        _playback = new Playback(_referee, _stage, _cast, _eye, _site, _effects, _marks, _hud, _footing) { Instant = _asked.Headless && !_asked.WallWatch && !_asked.CameraWatch };
         AddChild(_playback);
         _playback.Played += e =>
         {
             _still = 0;
             _tips.Heed(e, _stage);
+            // What was shown, in the log: when somebody says that a thing looked wrong it can be found again.
+            if (!_asked.Unattended && e is not (NoiseHeard or ContactChanged)) GD.Print($"  {e}");
         };
 
         _intent = new Intent(_referee, _stage, _survey, _cast, _camera, _site, _hud, _footing) { Hands = !_asked.Unattended || _asked.HandTest };
@@ -288,6 +346,9 @@ public partial class RaidScene : Node3D
         {
             if (order is MoveOrder) _tips.Done("move");
             if (order is EndTurnOrder) _tips.Done("end");
+            // Held up there by the key it stays until that is let go.
+            if (!_tapped) _shoulder.Rise(false);
+            _shoulder.Ease();
         };
         _intent.Answered += () => _tips.Done("reaction");
         _feed = new HudFeed(_stage, _intent, _survey, _cast, field, _marks, _hud, _footing) { Lap = Lap, Wardrobe = wardrobe };
@@ -328,10 +389,10 @@ public partial class RaidScene : Node3D
     private string? Way => Papers.Starts(_plan).Contains(_settings.Way) ? _settings.Way : Papers.Starts(_plan).FirstOrDefault();
 
     private bool _moving;
-    private (string?, int) _madeFor;
+    private (string?, int, int) _madeFor;
 
     /// <summary>What was chosen on the briefing: another way in or another garrison is another battle.</summary>
-    private (string?, int) Wanted => (Way, _settings.Difficulty);
+    private (string?, int, int) Wanted => (Way, _settings.Difficulty, _settings.Force);
 
     private void Move(string way)
     {
@@ -381,9 +442,24 @@ public partial class RaidScene : Node3D
     private async Task Portraits()
     {
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        // The plainest of theirs, whoever it is: the veil says somebody is there and not who.
+        var veiled = Soldiers.Veil.Of(this, Wardrobe.Plain(Side.Hostile, Role.Sentry));
+        // Two sit down a frame, and nobody waits for those before him to be done.
+        var sitting = new List<(Soldiers.SoldierLook Look, Task<Texture2D> Picture)>();
         foreach (var look in _wardrobe.All.ToList())
         {
-            var picture = await Soldiers.Soldier.Portrait(this, look);
+            sitting.Add((look, Soldiers.Soldier.Portrait(this, look)));
+            if (sitting.Count % 2 > 0) continue;
+            await Breath();
+            if (!IsInstanceValid(this)) return;
+        }
+        var (standing, crouching) = await veiled;
+        if (!IsInstanceValid(this)) return;
+        Stalls.Note("the veil is drawn");
+        (_marks.Man, _marks.ManCrouching, _marks.ManShows) = (standing, crouching, new Vector3(Soldiers.Veil.Wide, Soldiers.Veil.Tall, Soldiers.Veil.Foot));
+        foreach (var (look, task) in sitting)
+        {
+            var picture = await task;
             if (!IsInstanceValid(this)) return;
             if (picture is null) continue;
             _feed.Portraits[look] = picture;
@@ -431,24 +507,56 @@ public partial class RaidScene : Node3D
         _warming = true;
         _sound.Muted = true;
         var at = _camera.Focus + Vector3.Down * 2.5f;
+        // Each thing in a frame of its own while the briefing is up; what is asked for in the middle of a battle has all to go before it is seen.
+        async Task Turn() { if (!_started) await Breath(); }
+        while (_toAsk.Count > 0)
+        {
+            Ask(_toAsk[0]);
+            _toAsk.RemoveAt(0);
+            await Turn();
+            if (Gone) return;
+        }
+        Stalls.Note("the other shaders asked for");
         foreach (var gun in Enum.GetValues<Gun>())
+        {
+            await Turn();
+            if (Gone) return;
             _ = _effects.Fire(gun, at + Vector3.Left * 3f, Enum.GetValues<Fx.Surface>().Select(s => new Landing(at + Vector3.Right * (int)s * 0.4f, s, Vector3.Up)).ToList());
-        _ = _effects.Explode(at, 3f);
+        }
+        await Turn();
+        if (Gone) return;
+        _ = _effects.Grenade(at + Vector3.Left, at, 3f);
+        AddChild(new ShotLine(at, at + Vector3.Right, true, true, 10f));
+        await Turn();
+        if (Gone) return;
         _effects.SetSmoke("warm", at, 3f, 2f, (_, _) => true);
         _effects.BreakGlass(at, Vector3.Forward, 1f, 1f, Vector3.Forward);
+        await Turn();
+        if (Gone) return;
         // A scenario is already at an order, and has its own things on the ground.
         var rehearsing = !_started && !_wanted && _asked.Scenario is null && !_referee.Busy;
         if (rehearsing && _referee.View.Own.FirstOrDefault() is { } first) _feed.Rehearse(first, _referee.View.Reach(first, Gait.Crouched));
         // One of each of them as well: making the first is dear, and he would come into view in the middle of somebody's turn.
-        var strangers = rehearsing ? _wardrobe.Theirs.Select(l => new SoldierFigure(l)).ToList() : new List<SoldierFigure>();
-        foreach (var figure in strangers)
+        var strangers = new List<SoldierFigure>();
+        var theirs = rehearsing ? _wardrobe.Theirs.ToList() : new List<Soldiers.SoldierLook>();
+        foreach (var look in theirs)
         {
+            var figure = new SoldierFigure(look);
+            strangers.Add(figure);
             AddChild(figure.Node);
             figure.Drive(at, 0f, 0f, false, 0);
-            figure.Show(figure == strangers[^1] ? Showing.Outline : Showing.Solid, 0f);
+            figure.Show(strangers.Count == theirs.Count ? Showing.Outline : Showing.Solid, 0f);
+            if (strangers.Count == 1) figure.Highlight(true);
+            await Turn();
+            if (Gone) return;
         }
-        for (var i = 0; i < 12; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        if (!IsInstanceValid(this)) return;
+        // Twelve frames, and longer for what other threads have still to hand over: it has to be drawn once here, or it is made ready in the middle of the fight.
+        for (int i = 0, more = 180; i < 12 || (more > 0 && _marks is { Working: true }); i++, more--)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (!IsInstanceValid(this)) return;
+            if (i >= 11 && more > 0 && _marks.Working) i = 9;
+        }
         foreach (var figure in strangers) figure.Node.QueueFree();
         _effects.Clear();
         _effects.ClearSmoke("warm", true);
@@ -471,6 +579,201 @@ public partial class RaidScene : Node3D
         _practice = null;
         System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
         if (!_started) GC.Collect();
+        Stalls.Note("all warm");
+    }
+
+    /// <summary>The game is on its way out, or this scene is.</summary>
+    private bool Gone => _leaving || !IsInstanceValid(this) || !IsInsideTree();
+
+    /// <summary>Let a frame go by.</summary>
+    private async Task Breath() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+    /// <summary>
+    /// The engine makes ready what it draws a world with when it is first asked to: sky, shadows, smoothing, every shader. All at once that is several
+    /// seconds in one frame, so it is asked for a little at a time in a picture the size of a stamp. What the outpost and the soldiers are drawn with is
+    /// asked for by the time they are begun: other threads that ask first only leave it to this one, in a heap.
+    /// </summary>
+    private async Task Acquaint(Action dress, Action build)
+    {
+        var stamp = new SubViewport { Size = new Vector2I(256, 144), OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
+        AddChild(stamp);
+        var lens = new Camera3D { Far = 4000 };
+        stamp.AddChild(lens);
+        lens.Current = true;
+        var air = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = Colors.Gray };
+        stamp.AddChild(new WorldEnvironment { Environment = air });
+
+        // Smoothing first, before there is much to smooth: it asks for another making of every shader there is.
+        stamp.UseTaa = true;
+        for (var i = 0; i < 2; i++) await Breath();
+        if (Gone) return;
+        Stalls.Note("  smoothing");
+
+        var first = Shades.Count == 0;
+        // Before the outpost is begun, which hangs up the same sky.
+        air.Sky = new Sky { SkyMaterial = new PanoramaSkyMaterial { Panorama = GD.Load<Texture2D>(SiteParts.SkyLight.File) } };
+        if (first) await Ask(ShadersIn("res://shaders/").Where(s => s.Contains("site_")));
+        if (Gone) return;
+        Stalls.Note("  the outpost's shaders asked for");
+        build();
+        if (first) await Ask(ShadersIn("res://assets/soldiers/"));
+        if (Gone) return;
+        Stalls.Note("  the soldiers' shaders asked for");
+        dress();
+        foreach (var step in new Action[]
+        {
+            () => (stamp.Scaling3DMode, stamp.Scaling3DScale) = (Viewport.Scaling3DModeEnum.Fsr, 0.55f),
+            () => (air.TonemapMode, air.FogEnabled, air.AdjustmentEnabled) = (Godot.Environment.ToneMapper.Agx, true, true),
+
+            () => (air.BackgroundMode, air.AmbientLightSource) = (Godot.Environment.BGMode.Sky, Godot.Environment.AmbientSource.Sky),
+            () => stamp.AddChild(new MeshInstance3D { Mesh = new BoxMesh(), Position = new Vector3(0, 0, -5), MaterialOverride = new StandardMaterial3D() }),
+            () => stamp.AddChild(new DirectionalLight3D { ShadowEnabled = true, RotationDegrees = new Vector3(-40, 20, 0) }),
+        })
+        {
+            step();
+            await Breath();
+            if (Gone) return;
+        }
+        stamp.QueueFree();
+        if (first) _toAsk = ShadersIn("res://shaders/").Where(s => !s.Contains("site_") && !s.Contains("terrain") && !s.Contains("fog")).OrderByDescending(s => s.Contains("mark_")).ToList();
+        Stalls.Note("the engine knows its work");
+    }
+
+    /// <summary>The marks' and the shots' shaders: nobody needs them before the first order, so they fill the time spent waiting for something else.</summary>
+    private List<string> _toAsk = new();
+
+    /// <summary>Wait for other threads, and get on with what there is to do meanwhile.</summary>
+    private async Task Meanwhile(Task work)
+    {
+        while (!work.IsCompleted && !Gone)
+        {
+            if (_toAsk.Count > 0)
+            {
+                Ask(_toAsk[0]);
+                _toAsk.RemoveAt(0);
+            }
+            await Breath();
+        }
+        await work;
+    }
+
+    private static IEnumerable<string> ShadersIn(string folder) => ResourceLoader.ListDirectory(folder).Where(f => f.EndsWith(".gdshader")).Select(f => folder + f);
+
+    /// <summary>Asked for, the engine's own threads begin to make them. The picture waits for them only when something is drawn with one.</summary>
+    private async Task Ask(IEnumerable<string> shaders)
+    {
+        var began = Time.GetTicksMsec();
+        foreach (var file in shaders.ToList())
+        {
+            Ask(file);
+            if (Time.GetTicksMsec() - began < 60) continue;
+            await Breath();
+            if (Gone) return;
+            began = Time.GetTicksMsec();
+        }
+    }
+
+    private static void Ask(string shader)
+    {
+        var look = new ShaderMaterial { Shader = GD.Load<Shader>(shader) };
+        look.GetRid();
+        Shades.Add(look);
+    }
+
+    /// <summary>One thing wearing every shader the raid is drawn with. Kept, because the engine drops a shader with the last thing that wears it.</summary>
+    private static readonly List<ShaderMaterial> Shades = new();
+
+    private static readonly HashSet<(Soldiers.Faction, string, Soldiers.WeaponKind?)> Measured = new();
+
+    /// <summary>
+    /// What everybody has on, measured on other threads: it is done the first time somebody wears it, takes up to a second for each, and the
+    /// briefing would stand still for it.
+    /// </summary>
+    private async Task Dressed()
+    {
+        if (_asked.Headless && !_asked.WallWatch) return;
+        var looks = new Wardrobe(_roster).All.ToList();
+        _making++;
+        var began = Time.GetTicksMsec();
+        try
+        {
+            // One after another: two of them asking the engine for the same cloth at the same instant is more than it bears.
+            await Task.Run(() =>
+            {
+                foreach (var look in looks)
+                    if (!_leaving && Measured.Add((look.Faction, look.Outfit, look.Weapon)))
+                    {
+                        Soldiers.Soldier.Measure(look);
+                        Stalls.Note($"  {look.Outfit} measured");
+                    }
+                Soldiers.Fitting.Keep();
+            });
+        }
+        catch (Exception e) { GD.PushError($"The clothes were not measured beforehand: {e}"); }
+        _making--;
+        if (Time.GetTicksMsec() - began is > 100 and var took) GD.Print($"clothes measured in {took} ms");
+    }
+
+    /// <summary>
+    /// The outpost into the scene, a few things a frame: the card needs a pipeline for each kind of thing it has not drawn before, and all of them at once
+    /// stopped the picture for four seconds.
+    /// </summary>
+    private async Task Enter(SiteView site)
+    {
+        if (_asked.Headless) { AddChild(site); return; }
+        var parts = site.GetChildren().OfType<Node3D>().Where(n => n.Visible).ToList();
+        foreach (var part in parts) part.Visible = false;
+        AddChild(site);
+        // A lens of its own meanwhile: without one nothing is drawn, and what is not drawn is not made ready.
+        var lens = new Camera3D { Fov = 50, Far = 4000 };
+        AddChild(lens);
+        lens.LookAtFromPosition(new Vector3(-30, 45, 60), Vector3.Zero);
+        lens.Current = true;
+        Stalls.Note("the outpost is in, unseen");
+        var much = 1;
+        ulong began;
+        for (var i = 0; i < parts.Count;)
+        {
+            began = Time.GetTicksMsec();
+            var names = "";
+            for (var k = 0; k < much && i < parts.Count; k++, i++) { parts[i].Visible = true; names += $" {parts[i].Name}"; }
+            await Breath();
+            if (!IsInstanceValid(this)) return;
+            var took = Time.GetTicksMsec() - began;
+            if (took > 60) Stalls.Note($"shown{names}");
+            much = took < 60 ? Math.Min(much * 2, 64) : took < 120 ? much : 1;
+        }
+        lens.QueueFree();
+        Stalls.Note("the outpost is seen");
+    }
+
+    private static bool _compiled;
+
+    /// <summary>
+    /// Everything of ours is compiled while the briefing is read. It would be otherwise when it is first used, some fifty milliseconds at a time: the
+    /// first turn, the first shot, the first page.
+    /// </summary>
+    private void Compile()
+    {
+        if (_compiled || _asked.Headless) return;
+        _compiled = true;
+        _making++;
+        _ = Task.Run(() =>
+        {
+            const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.DeclaredOnly | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static
+                | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            var began = Time.GetTicksMsec();
+            var count = 0;
+            foreach (var type in typeof(Battle).Assembly.GetTypes().Concat(typeof(RaidScene).Assembly.GetTypes()).Where(t => !t.ContainsGenericParameters && !t.Name.EndsWith("Demo")))
+                foreach (var method in type.GetMethods(all).Cast<System.Reflection.MethodBase>().Concat(type.GetConstructors(all)))
+                {
+                    if (_leaving) break;
+                    if (method.IsAbstract || method.ContainsGenericParameters) continue;
+                    try { System.Runtime.CompilerServices.RuntimeHelpers.PrepareMethod(method.MethodHandle); count++; }
+                    catch (Exception) { /* It will be when it is used, then. */ }
+                }
+            return $"{count} methods compiled in {Time.GetTicksMsec() - began} ms";
+        }).ContinueWith(done => { _making--; if (done.IsCompletedSuccessfully) GD.Print(done.Result); }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     private static bool _practised;
@@ -510,13 +813,16 @@ public partial class RaidScene : Node3D
 
     private Task? _practice;
 
-    private Texture2D? Portrait(Side side, Role role) => _feed?.Portraits.GetValueOrDefault(Wardrobe.Plain(side, role));
+    private Texture2D? Portrait(Side side, Role role)
+        => _feed?.Portraits.Where(p => p.Key.Faction == Wardrobe.Plain(side, role).Faction && p.Key.Role == Wardrobe.Plain(side, role).Role).Select(p => p.Value).FirstOrDefault();
 
     private void ApplySettings()
     {
         _playback.Speed = _settings.Speed;
         _eye.Follow = _settings.Follow && _asked.Focus is null;
-        _camera.EdgePanning = _settings.EdgePan;
+        // Without a screen the mouse is always in the corner, and would pan the camera away.
+        _camera.EdgePanning = _settings.EdgePan && !_asked.Headless;
+        _shoulder.Switch(_settings.Behind);
         _marks.Style = (ReachStyle)Mathf.Clamp(_settings.ReachStyle, 0, 2);
         _sound[Volume.Master] = _settings.Master;
         _sound[Volume.Effects] = _settings.Effects;
@@ -528,8 +834,15 @@ public partial class RaidScene : Node3D
 
     private void OpenWindow()
     {
-        if (_asked.Headless) return;
         var window = GetWindow();
+        if (_asked.Headless)
+        {
+            // Without a screen the window comes out square, and nothing lies where it does on a real one.
+            window.Size = _asked.Size;
+            // And nothing holds the frames back, which a test with hands counts by.
+            if (_asked.HandTest) Engine.MaxFps = 60;
+            return;
+        }
         if (_asked.Unattended)
         {
             window.Unfocusable = true;
@@ -566,6 +879,8 @@ public partial class RaidScene : Node3D
         var tall = GetWindow().Size.Y;
         _finest = tall > 1700 ? 0.67f : tall > 1300 ? 0.85f : 1f;
         SetSharpness(tall > 1700 ? 0.55f : _finest);
+        // Smoothed over several frames: the soft shadows lose their grain and wires hold, for about a millisecond.
+        (GetViewport().UseTaa, GetViewport().Msaa3D) = _asked.Msaa ? (false, Viewport.Msaa.Msaa2X) : (true, Viewport.Msaa.Disabled);
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
     }
 
@@ -584,7 +899,7 @@ public partial class RaidScene : Node3D
     /// <summary>Hold sixty frames a second by drawing the world a little coarser when the card falls behind, and finer again when it has time to spare.</summary>
     private void KeepPace(double delta)
     {
-        if (_asked.Unattended && !_asked.Measure) return;
+        if (_asked.Unattended && !_asked.Measure && !_asked.Stalls) return;
         var gpu = RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid());
         _smoothed = Mathf.Lerp(_smoothed, gpu, Math.Min(1, delta * 2));
         _slow = _smoothed > 15.5 ? _slow + delta : 0;
@@ -667,6 +982,7 @@ public partial class RaidScene : Node3D
 
     public override void _Process(double delta)
     {
+        using var part = Stalls.Of("raid");
         if (!_built) return;
         var began = Time.GetTicksUsec();
         _laps = "";
@@ -676,12 +992,16 @@ public partial class RaidScene : Node3D
         _camera.Listening = !_hud.PageOpen;
         if (_retry) Again();
         _eye.Jolt(_effects.Shake);
+        Hang(delta);
 
         if (_started && !_menu && !_over) Carry(delta);
         Lap("carry");
         if (_started) _feed.Refresh(PhaseNow());
         Lap("feed");
         PoseForTheShot();
+        if (_asked.FilmVaults) FilmVaults();
+        if (_asked.FilmDucks) FilmDucks();
+        if (_asked.WallWatch) (_wallWatch ??= new WallWatch(new Solids(_site, fences: true))).Look(_cast, Engine.GetProcessFrames());
 
         if (_aimed > 0 && --_aimed == 0 && _intent is { Mode: Mode.Aim, Target: { } aim } && _cast.Of(aim) is { } enemy && _survey.Active is { } shooter)
             _eye.LookWithin(_hud.FreeArea, _footing.At(shooter.Hex), enemy.Feet, true);
@@ -713,6 +1033,7 @@ public partial class RaidScene : Node3D
     /// <summary>When everything that happened has been seen: open the next order, ask the next question, or end it.</summary>
     private void Carry(double delta)
     {
+        using var part = Stalls.Of("raid.carry");
         _bot?.Drive(delta);
         Lap("bot");
         if (!_playback.Idle)
@@ -742,7 +1063,7 @@ public partial class RaidScene : Node3D
                     else if (!_told)
                     {
                         using var file = FileAccess.Open("user://fault.txt", FileAccess.ModeFlags.Write);
-                        file?.StoreString($"seed {_seed}, way {Way}, difficulty {_settings.Difficulty}\n\n{_referee.Report()}");
+                        file?.StoreString($"seed {_seed}, way {Way}, difficulty {_settings.Difficulty}, {Force}\n\n{_referee.Report()}");
                         _hud.Announce(new Banner("SOMETHING WENT WRONG", "The battle cannot go on: Escape, then Restart. A report was saved", BannerKind.Grave));
                     }
                     _told = true;
@@ -755,6 +1076,7 @@ public partial class RaidScene : Node3D
 
     private void Open()
     {
+        using var part = Stalls.Of("raid.open");
         Lap("before opening");
         _intent.Reopen();
         Lap("reopen");
@@ -779,6 +1101,11 @@ public partial class RaidScene : Node3D
             _intent.Choose("grenade");
             _intent.CursorAt = _footing.At(old.Place);
         }
+        if (_asked is { Scenario: "vault" or "barrier" or "window", FilmVaults: true } && Scenarios.Over(_battle, _asked.Scenario) is { } over)
+        {
+            _intent.Give(over);
+            return;
+        }
         if (_asked.Hover is { } at) _intent.CursorAt = new Vector3(at.X, _site.HeightAt(at.X, at.Y), at.Y);
         if (_asked.Shot is null || _asked.When is not null || _pictures.Waiting) return;
         if (_asked.Scenario is { } scenario)
@@ -786,6 +1113,7 @@ public partial class RaidScene : Node3D
             if (Scenarios.Then(scenario) is { } action) _intent.Choose(action);
             if (_asked.Hover is null && _intent.Targets().FirstOrDefault(-1) is var t and >= 0 && _cast.Of(t) is { } target)
                 _intent.CursorAt = scenario == "smoke" ? _footing.At(Smoker.Before(_battle.Active!.Hex, _stage.Best(t)!.Place)) : target.Feet;
+            if (_asked.Hover is null && scenario == "round" && Scenarios.Round(_battle) is { } hidden) _intent.CursorAt = _footing.At(hidden.Place);
             _pictures.Ready();
         }
         else if (_asked.AtRound is { } round && _battle.Round >= round) _pictures.Ready();
@@ -794,6 +1122,7 @@ public partial class RaidScene : Node3D
 
     private void Ask(ReactionOffer offer)
     {
+        using var part = Stalls.Of("raid.ask");
         _intent.Ask(offer, _battle.Window!.Tick);
         _askedAt = Time.GetTicksMsec();
         _tips.Say("reaction");
@@ -803,18 +1132,28 @@ public partial class RaidScene : Node3D
 
     private void Finish()
     {
+        using var part = Stalls.Of("raid.finish");
         _over = true;
-        var end = _stage.Last ?? _referee.Look();
-        _marks.HideAll();
-        _sound.Stop("siren", 3f);
-        var debrief = Papers.Debrief(end, Portrait) with { Account = Account.Of(_battle, _referee.Thoughts) };
+        Snapshot end;
+        using (Stalls.Of("finish.look")) end = _stage.Last ?? _referee.Look();
+        using (Stalls.Of("finish.marks")) _marks.HideAll();
+        using (Stalls.Of("finish.siren")) _sound.Stop("siren", 3f);
+        DebriefView debrief;
+        using (Stalls.Of("finish.papers")) debrief = Papers.Debrief(end, Portrait);
+        using (Stalls.Of("finish.account")) debrief = debrief with { Account = Account.Of(_battle, _referee.Thoughts) };
         if (_asked.Scenario == "account") _hud.OpenAccount(debrief);
-        else _hud.OpenDebrief(debrief);
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
-        GD.Print($"memory: ours {GC.GetTotalMemory(true) / 1048576} MB, Godot {OS.GetStaticMemoryUsage() / 1048576} MB, video {Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576:0} MB, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, orphans {Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}, resources {Performance.GetMonitor(Performance.Monitor.ObjectResourceCount)}, objects {Performance.GetMonitor(Performance.Monitor.ObjectCount)}");
-        GD.Print($"over: seed {_seed} {end.Mission.Verdict} in round {end.Round}, {end.Mission.Statistics}; faults {_referee.Faults}; orders {_bot?.Orders}");
+        else using (Stalls.Of("finish.open")) _hud.OpenDebrief(debrief);
+        // Only when it is counted: it takes a third of a second.
+        if (_asked.Unattended && !_asked.Stalls)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+        }
+        if (_asked.Unattended && !_asked.Stalls) GD.Print($"memory: ours {GC.GetTotalMemory(false) / 1048576} MB, Godot {OS.GetStaticMemoryUsage() / 1048576} MB, video {Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576:0} MB, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, orphans {Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}, resources {Performance.GetMonitor(Performance.Monitor.ObjectResourceCount)}, objects {Performance.GetMonitor(Performance.Monitor.ObjectCount)}");
+        // Printing waits for the disk, up to a second here, so that is left to another thread.
+        var told = $"over: seed {_seed} {end.Mission.Verdict} in round {end.Round}, {end.Mission.Statistics}; faults {_referee.Faults}; orders {_bot?.Orders}";
+        _ = Task.Run(() => GD.Print(told));
         if (_asked.Headless && _asked.Auto)
             foreach (var r in Account.Of(_battle, _referee.Thoughts)) GD.Print($"  {r.Round}. {r.Headline}: {string.Join("; ", r.Lines.Select(l => $"{l.Who}, {l.Words} ({l.Mood})"))}");
         if (_restarts < _asked.Again)
@@ -822,7 +1161,7 @@ public partial class RaidScene : Node3D
             _restarts++;
             GetTree().CreateTimer(0.5).Timeout += Again;
         }
-        else if (_asked.Unattended) _pictures.Ready();
+        else if (_asked.Unattended) using (Stalls.Of("finish.picture")) _pictures.Ready();
     }
 
     private static int _restarts;
@@ -845,13 +1184,14 @@ public partial class RaidScene : Node3D
     /// <summary>Lift the roof off wherever one of ours is, the cursor is, or something was just seen to happen.</summary>
     private void Uncover()
     {
+        using var part = Stalls.Of("raid.uncover");
         _openBuildings.Clear();
         foreach (var building in _plan.Buildings)
         {
             var open = _playback.Shown.ContainsKey(building.Id) || (_intent.Cursor is { } c && Plan.Inside(building.Outline, new Rules.Sites.Point(c.X, c.Z)));
             foreach (var actor in _cast.All)
                 open |= actor.Showing != Showing.Hidden && Plan.Inside(building.Outline, new Rules.Sites.Point(actor.Feet.X, actor.Feet.Z));
-            if (open || Hides(building)) _openBuildings.Add(building.Id);
+            if (_shoulder.Holding ? OpenBehind(building) : open || Hides(building)) _openBuildings.Add(building.Id);
         }
         _site.Cutaway(_openBuildings, _camera.Lens.GlobalPosition);
     }
@@ -908,8 +1248,11 @@ public partial class RaidScene : Node3D
 
     private void Listen()
     {
+        using var part = Stalls.Of("raid.listen");
         if (_warming) return;
-        _sound.Listen(_camera.Focus, _camera.Lens.GlobalPosition, _listenIn ?? (_solids.Inside(_camera.Focus) is { } under && _openBuildings.Contains(under) ? under : null));
+        // From behind a soldier the ear is with him, wherever the free camera was left.
+        var at = _shoulder.Holding && _cast.Of(_shoulder.Whom ?? -1) is { } him ? him.Feet : _camera.Focus;
+        _sound.Listen(at, _camera.Lens.GlobalPosition, _listenIn ?? (((IRoom)_solids).Inside(at) is { } under && _openBuildings.Contains(under) ? under : null));
         var mood = !_started ? Mood.Calm : _over ? Mood.Silent : _stage.Fighting || _stage.Mission is { AlarmRaised: true } ? Mood.Combat : Mood.Calm;
         if (mood == _mood) return;
         _mood = mood;
@@ -925,6 +1268,7 @@ public partial class RaidScene : Node3D
     {
         // The window outlives the battle, and would keep the whole of it in memory after "try again".
         if (!_asked.Headless) GetWindow().SizeChanged -= Sharpen;
+        _cameraWatch?.Tell();
         if (_opening.Count > 0) GD.Print("the first frames: " + string.Join(' ', _opening));
         foreach (var line in _measures) GD.Print(line);
     }
@@ -962,13 +1306,14 @@ public partial class RaidScene : Node3D
             + $"draws {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)}; slowest answer {_survey.SlowestWas} {_survey.Slowest:0.0} ms; {Note()}");
         _measured = _worst = 0;
         _frames = 0;
-        if ((_length += 2) >= 40) GetTree().Quit();
+        if ((_length += 2) >= 40) Quit();
     }
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (@event is not InputEventKey { Pressed: true, Echo: false } key || (_asked.Unattended && !_asked.HandTest)) return;
-        switch (key.Keycode)
+        if (@event is not InputEventKey { Echo: false } key || (_asked.Unattended && !_asked.HandTest)) return;
+        if (key.Keycode == Key.M) CameraKey(key.Pressed);
+        if (key.Pressed) switch (key.Keycode)
         {
             case Key.F11:
                 _settings.Windowed = !_settings.Windowed;

@@ -15,6 +15,9 @@ internal sealed class Section
     /// <summary>The ways it faces outwards, and a point on it. None for a partition.</summary>
     public List<Vector3> Outwards { get; } = new();
     public Vector3 On { get; init; }
+
+    /// <summary>For a corner: the walls that meet in it, which it goes down with.</summary>
+    public List<Section> Follows { get; } = new();
     public Kit Outside { get; } = new();
     public Kit Inside { get; } = new();
     public List<GeometryInstance3D> Parts { get; } = new();
@@ -41,7 +44,7 @@ internal sealed class DoorView
 }
 
 /// <summary>
-/// Buildings from their walls: whatever line of walls the site gives is clad in bevelled plate with a plinth, a painted band and a cap, and
+/// Buildings from their walls: whatever line of walls the site gives is clad in what that building is made of (cast panels, profiled sheet, blockwork), and
 /// every hole in it gets a frame. Roofs are dressed by hand, since a tactics camera sees little else of a shut building.
 /// </summary>
 internal sealed class SiteBuildings
@@ -61,17 +64,28 @@ internal sealed class SiteBuildings
 
     public SiteBuildings(Site site, Paints paints, Node3D into) => (_site, _paints, _into) = (site, paints, into);
 
-    private readonly record struct Style(Finish Panel, Finish Upper, Finish Band, Finish Room, Finish Dado, Finish Strip);
+    private enum Clothing { Cast, Sheet, Block, Cabin }
+
+    /// <summary>What a building is put up from, and what somebody painted its rooms with, once.</summary>
+    private readonly record struct Style(Clothing Of, Finish Wall, Finish Trim, Finish Leaf, Finish Room, Finish Dado);
 
     private static Style Of(string building) => building switch
     {
-        "main" => new(Paints.Bone, Paints.Slate, Paints.Orange, Paints.Bone, Paints.Slate, Paints.CyanStrip),
-        "barracks" => new(Paints.Sage, Paints.Slate, Paints.Bone, Paints.Bone.Darker(0.95f), Paints.Teal, Paints.WarmStrip),
-        "shed" => new(Paints.Sand, Paints.Slate, Paints.Amber, Paints.Sage, Paints.Slate, Paints.CyanStrip),
-        _ => new(Paints.Bone, Paints.Slate, Paints.Orange, Paints.Bone, Paints.Slate, Paints.WarmStrip),
+        "main" => new(Clothing.Cast, new(Stuff.SlabWall, new Color(0.545f, 0.535f, 0.510f), 0.92f), Paints.Galvanised, new(Stuff.Paint, new Color(0.335f, 0.375f, 0.390f), 0.6f),
+            new(Stuff.Blockwork, new Color(0.575f, 0.560f, 0.515f), 0.85f), new(Stuff.Peeling, new Color(0.390f, 0.415f, 0.375f), 0.6f)),
+        "barracks" => new(Clothing.Sheet, new(Stuff.Paint, new Color(0.440f, 0.450f, 0.405f), 0.7f, 0.05f), Paints.Galvanised, new(Stuff.Paint, new Color(0.400f, 0.330f, 0.255f), 0.65f),
+            new(Stuff.Cast, new Color(0.620f, 0.590f, 0.520f), 0.85f), new(Stuff.Peeling, new Color(0.455f, 0.445f, 0.375f), 0.6f)),
+        "shed" => new(Clothing.Block, new(Stuff.Blockwork, new Color(0.530f, 0.515f, 0.480f), 0.92f), Paints.Galvanised, new(Stuff.Paint, new Color(0.360f, 0.375f, 0.335f), 0.6f),
+            new(Stuff.Blockwork, new Color(0.575f, 0.570f, 0.540f), 0.85f), new(Stuff.Blockwork, new Color(0.440f, 0.450f, 0.430f), 0.7f)),
+        _ => new(Clothing.Cabin, new(Stuff.Paint, new Color(0.590f, 0.580f, 0.540f), 0.65f, 0.05f), Paints.Slate, new(Stuff.Paint, new Color(0.345f, 0.385f, 0.375f), 0.6f),
+            new(Stuff.Paint, new Color(0.640f, 0.630f, 0.590f), 0.7f), new(Stuff.Paint, new Color(0.600f, 0.590f, 0.550f), 0.7f)),
     };
 
-    public void Build()
+    /// <summary>The section each wall is part of, for what else is hung on it.</summary>
+    public Dictionary<string, Section> Walls { get; } = new();
+
+    /// <param name="furnish">Hangs its own things on the walls before they are done.</param>
+    public void Build(Action furnish)
     {
         foreach (var building in _site.Buildings)
         {
@@ -84,11 +98,12 @@ internal sealed class SiteBuildings
             new Roofs(roof.Outside, building, _site).Build();
         }
 
+        furnish();
         foreach (var section in Sections)
         {
             var name = $"{section.Building}_{Sections.IndexOf(section)}";
             if (section.Outside.Node(name + "_out", _paints.WallOutside, _paints.Decals, SiteView.OutdoorLayer) is { } outside) Keep(section, outside);
-            if (section.Inside.Node(name + "_in", _paints.WallInside, _paints.Decals, SiteView.IndoorLayer) is { } inside) Keep(section, inside);
+            if (section.Inside.Node(name + "_in", _paints.WallInside, _paints.DecalsInside, SiteView.IndoorLayer) is { } inside) Keep(section, inside);
         }
     }
 
@@ -96,6 +111,11 @@ internal sealed class SiteBuildings
     {
         _into.AddChild(part);
         section.Parts.Add(part);
+        if (part is not MeshInstance3D { CastShadow: GeometryInstance3D.ShadowCastingSetting.On } seen) return;
+        // To look in, a roof is lifted and walls are cut down; the sun knows nothing of that. What throws the shadow is a twin that is never cut,
+        // so by day a room is lit through its windows whether or not anybody is looking.
+        seen.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        _into.AddChild(new MeshInstance3D { Name = seen.Name + "_shade", Mesh = seen.Mesh, Layers = seen.Layers, CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly });
     }
 
     private static Vector3 V(Point p, float y = 0) => new((float)p.X, y, (float)p.Z);
@@ -127,12 +147,13 @@ internal sealed class SiteBuildings
             var on = new Vector3((float)(wall.A.X + dx * t), 1.55f, (float)(wall.A.Z + dz * t));
             if (n.Dot(V(prop.Centre) - on) < 0) n = -n;
             var rng = new Random(prop.Id.Aggregate(7, (h, ch) => h * 31 + ch) & 0xffff);
-            kit.Push(new Transform3D(new Basis(Vector3.Up.Cross(n), Vector3.Up, n), on + n * ((float)wall.Thickness / 2 + 0.065f)));
+            kit.Push(new Transform3D(new Basis(Vector3.Up.Cross(n), Vector3.Up, n), on + n * ((float)wall.Thickness / 2 + 0.025f)));
+            kit.Hung = 1.1f;
             kit.Box(Vector3.Zero, new Vector3(1.3f, 0.8f, 0.03f), Paints.Sand.Darker(0.62f), 0.008f);
+            kit.Hung = null;
             for (var i = 0; i < 7; i++)
             {
-                var f = i switch { 0 => Paints.Orange, 1 => Paints.Teal, _ => Paints.Bone };
-                kit.Box(new Vector3(-0.5f + 0.17f * i, (float)(rng.NextDouble() - 0.5) * 0.4f, 0.02f), new Vector3(0.14f + 0.05f * (float)rng.NextDouble(), 0.20f, 0.006f), f, 0);
+                kit.Decal(Marks.Paper(rng.Next(3)), new Vector3(-0.5f + 0.17f * i, (float)(rng.NextDouble() - 0.5) * 0.4f, 0.015f), Vector3.Back, new Vector3((float)rng.NextDouble() * 0.2f - 0.1f, 1, 0), 0.16f, 0.22f, null, 0, 0.003f + 0.001f * i);
             }
             kit.Pop();
         }
@@ -166,6 +187,8 @@ internal sealed class SiteBuildings
         var rng = new Random((int)(mid.X * 31 + mid.Z * 17));
         foreach (var wall in walls)
         {
+            Walls[wall.Id] = section;
+            section.Outside.Hung = section.Inside.Hung = wall.Foot > 0.3 ? (float)wall.Foot : null;
             float x0 = (V(wall.A) - origin).Dot(along), x1 = (V(wall.B) - origin).Dot(along);
             if (x0 > x1) (x0, x1) = (x1, x0);
             float foot = (float)wall.Foot, top = (float)wall.Top, half = (float)wall.Thickness / 2;
@@ -176,17 +199,27 @@ internal sealed class SiteBuildings
             }
             if (outer)
             {
-                Shell(section.Outside, x0, x1, foot, top, half, 1, Paints.DarkSteel);
+                Shell(section.Outside, x0, x1, foot, top, half, 1, style.Of is Clothing.Sheet or Clothing.Cabin ? Paints.DarkSteel : style.Wall);
                 Clad(section.Outside, style, x0, x1, foot, top, half, rng);
             }
-            else
+            // A line of partitions may run on into the open, as at a porch: each length answers for its own two sides.
+            var centre = (V(wall.A) + V(wall.B)) / 2;
+            foreach (var side in outer ? new[] { -1 } : new[] { 1, -1 })
             {
-                Shell(section.Inside, x0, x1, foot, top, half, 1, style.Room);
-                Line(section.Inside, style, x0, x1, foot, top, half, 1);
+                if (outer || In(centre + normal * side * 0.4f))
+                {
+                    Shell(section.Inside, x0, x1, foot, top, half, side, style.Room);
+                    Line(section.Inside, style, x0, x1, foot, top, half, side);
+                    continue;
+                }
+                if (side < 0) section.Outside.Push(Vector3.Zero, 180);
+                var (from, to) = side > 0 ? (x0, x1) : (-x1, -x0);
+                Shell(section.Outside, from, to, foot, top, half, 1, style.Wall);
+                Clad(section.Outside, style, from, to, foot, top, half, rng);
+                if (side < 0) section.Outside.Pop();
             }
-            Shell(section.Inside, x0, x1, foot, top, half, -1, style.Room);
-            Line(section.Inside, style, x0, x1, foot, top, half, -1);
         }
+        section.Outside.Hung = section.Inside.Hung = null;
         foreach (var door in _site.Doors.Where(d => d.Building == building.Id))
         {
             Vector3 p = V(door.A) - origin, q = V(door.B) - origin;
@@ -215,56 +248,115 @@ internal sealed class SiteBuildings
         kit.Box(new Vector3((x0 + x1) / 2, (y0 + y1) / 2, z + thick / 2 * Mathf.Sign(z)), new Vector3(x1 - x0, y1 - y0, thick), f, bevel);
     }
 
-    /// <summary>The outside of a wall: plinth, plates with dark gaps between them, the painted band, a lit strip and a heavy upper course.</summary>
+    /// <summary>The outside of a wall, in whatever this building is made of, with what the weather and the electrician have put on it since.</summary>
     private static void Clad(Kit kit, Style style, float x0, float x1, float foot, float top, float half, Random rng)
     {
-        Slab(kit, x0, x1, 0.01f, 0.34f, foot, top, half, 0.10f, Paints.DarkConcrete, 0.03f);
-        var length = x1 - x0;
-        var count = Mathf.Max(1, Mathf.RoundToInt(length / 1.75f));
-        for (var i = 0; i < count; i++)
+        float length = x1 - x0, middle = (x0 + x1) / 2;
+        var clear = foot == 0 && top > 2.8f;
+        switch (style.Of)
         {
-            float a = x0 + length * i / count + 0.025f, b = x0 + length * (i + 1) / count - 0.025f;
-            var shade = 0.93f + 0.12f * (float)rng.NextDouble();
-            var panel = rng.NextDouble() < 0.12 ? style.Upper : style.Panel.Darker(shade);
-            Slab(kit, a, b, 0.38f, 1.28f, foot, top, half, 0.055f, panel);
-            Slab(kit, a, b, 1.32f, 2.36f, foot, top, half, 0.055f, panel.Darker(0.985f));
-            // Something bolted to one plate in four: a louvre, a junction box, a hatch.
-            if (foot == 0 && top > 3 && b - a > 0.9f && rng.NextDouble() < 0.34)
+            case Clothing.Cast:
             {
-                var x = (a + b) / 2;
-                if (rng.NextDouble() < 0.55)
-                {
-                    Slab(kit, x - 0.36f, x + 0.36f, 1.5f, 2.1f, foot, top, half + 0.05f, 0.05f, Paints.DarkSteel);
-                    Slab(kit, x - 0.29f, x + 0.29f, 1.57f, 2.03f, foot, top, half + 0.09f, 0.02f, Paints.Grille, 0);
-                }
-                else
-                {
-                    kit.Box(new Vector3(x, 1.15f, half + 0.13f), new Vector3(0.34f, 0.5f, 0.16f), Paints.Slate, 0.025f);
-                    kit.Pipe(new[] { new Vector3(x, 1.4f, half + 0.12f), new Vector3(x, 2.6f, half + 0.12f) }, 0.025f, Paints.DarkSteel);
-                    kit.Decal(rng.NextDouble() < 0.5 ? Marks.Volts : Marks.NoStep, new Vector3(x, 1.2f, half + 0.21f), Vector3.Back, Vector3.Up, 0.24f, 0.12f);
-                }
+                // Storey-high panels, each poured on another day, with a joint a thumb wide between.
+                var count = Mathf.Max(1, Mathf.RoundToInt(length / 2.9f));
+                for (var i = 0; i < count; i++)
+                    Slab(kit, x0 + length * i / count + 0.009f, x0 + length * (i + 1) / count - 0.009f, 0.02f, top, foot, top, half, 0.045f + 0.008f * (float)rng.NextDouble(), style.Wall.Darker(0.92f + 0.14f * (float)rng.NextDouble()), 0.010f);
+                break;
             }
-            // Rust and rain below the band.
-            if (foot == 0 && rng.NextDouble() < 0.5)
-                kit.Decal(Marks.Runs, new Vector3((a + b) / 2, 1.75f, half + 0.057f), Vector3.Back, Vector3.Up, (b - a) * 0.96f, 1.2f, new Color(1, 1, 1, 0.7f));
+            case Clothing.Sheet:
+            {
+                Slab(kit, x0, x1, 0.0f, 0.36f, foot, top, half, 0.06f, Paints.Concrete.Darker(0.85f), 0.01f);
+                var low = Mathf.Max(foot, 0.32f);
+                if (top - low < 0.05f) break;
+                // Sheets a metre wide, and here and there one that was put in later.
+                var count = Mathf.Max(1, Mathf.RoundToInt(length / 1.05f));
+                for (var i = 0; i < count; i++)
+                {
+                    var f = rng.NextDouble() < 0.10 ? Paints.Galvanised with { Tint = new Color(0.55f, 0.55f, 0.54f) } : style.Wall.Darker(0.94f + 0.10f * (float)rng.NextDouble());
+                    kit.Ribbed(new Vector3(x0 + length * i / count, low, half + 0.055f), new Vector3(length / count, 0, 0), new Vector3(0, top - low, 0), Vector3.Back, f, 0.21f, 0.030f);
+                }
+                if (clear) Slab(kit, x0, x1, top - 0.10f, top, foot, top, half, 0.07f, style.Trim, 0.006f);
+                break;
+            }
+            case Clothing.Block:
+                Slab(kit, x0, x1, 0f, 0.20f, foot, top, half, 0.035f, Paints.Concrete.Darker(0.82f), 0.01f);
+                Slab(kit, x0, x1, 0.20f, top, foot, top, half, 0.020f, style.Wall, 0.006f);
+                if (clear) Slab(kit, x0, x1, top - 0.26f, top, foot, top, half, 0.035f, Paints.Concrete, 0.012f);
+                break;
+            default:
+            {
+                Slab(kit, x0, x1, 0f, 0.16f, foot, top, half, 0.05f, Paints.DarkSteel, 0.01f);
+                var count = Mathf.Max(1, Mathf.RoundToInt(length / 1.2f));
+                for (var i = 0; i < count; i++) Slab(kit, x0 + length * i / count + 0.004f, x0 + length * (i + 1) / count - 0.004f, 0.16f, top, foot, top, half, 0.030f, style.Wall.Darker(0.95f + 0.08f * (float)rng.NextDouble()), 0.006f);
+                break;
+            }
         }
-        Slab(kit, x0, x1, 2.40f, 2.66f, foot, top, half, 0.085f, style.Band, 0.025f);
-        Slab(kit, x0, x1, 2.69f, 2.725f, foot, top, half, 0.05f, style.Strip, 0);
-        Slab(kit, x0, x1, 2.755f, top, foot, top, half, 0.075f, style.Upper, 0.02f);
-        // Ribs on the thirds, from the ground to the eaves where the wall is whole.
-        if (foot == 0 && top > 2.8f && length > 1.2f)
-            foreach (var x in new[] { x0 + 0.11f, x1 - 0.11f })
-                Slab(kit, x - 0.09f, x + 0.09f, 0.01f, top, foot, top, half, 0.13f, Paints.DarkSteel, 0.03f);
+        var z = half + (style.Of == Clothing.Block ? 0.030f : 0.066f);
+        // Rain, from the eaves down and from under every sill; and what the yard has splashed back up.
+        if (top - foot > 0.5f)
+        {
+            var runs = Mathf.Max(1, Mathf.RoundToInt(length / 2.2f));
+            for (var i = 0; i < runs; i++)
+            {
+                if (rng.NextDouble() < 0.18) continue;
+                var tall = Mathf.Min(top - foot, 1.2f + 1.6f * (float)rng.NextDouble());
+                var rust = rng.NextDouble() < 0.22;
+                kit.Decal(rust ? Marks.RustRuns : Marks.Runs, new Vector3(x0 + length * (i + 0.5f) / runs, top - tall / 2 - 0.02f, z), Vector3.Back, Vector3.Up, length / runs * 0.98f, tall, new Color(1, 1, 1, rust ? 0.45f : 0.55f + 0.35f * (float)rng.NextDouble()), 0, 0.004f);
+            }
+        }
+        if (!clear || length < 1.3f) return;
+        kit.Hung = 1;
+        // One stretch in three has something fixed to it, all of it either flat to the wall or above a head.
+        var pick = rng.NextDouble();
+        if (pick < 0.24)
+        {
+            var x = middle + 0.3f * ((float)rng.NextDouble() - 0.5f);
+            foreach (var s in new[] { -0.3f, 0.3f }) kit.Box(new Vector3(x + s, 2.18f, half + 0.22f), new Vector3(0.04f, 0.04f, 0.40f), Paints.Galvanised, 0.004f);
+            kit.Scan(rng.NextDouble() < 0.5 ? "aircon" : "aircon-old", new Vector3(x, 2.20f, half + 0.26f), new Vector3(0.80f, 0.60f, 0.32f), 0);
+            kit.Pipe(new[] { new Vector3(x + 0.36f, 2.36f, half + 0.12f), new Vector3(x + 0.50f, 2.30f, z + 0.02f), new Vector3(x + 0.50f, 0.25f, z + 0.02f) }, 0.018f, Paints.Bone.Darker(0.85f), 0.08f, 6);
+            kit.Decal(Marks.RustRuns, new Vector3(x, 1.65f, z), Vector3.Back, Vector3.Up, 0.7f, 1.1f, new Color(1, 1, 1, 0.75f), 0, 0.006f);
+        }
+        else if (pick < 0.50)
+        {
+            var x = middle;
+            kit.Scan("power-box", new Vector3(x, 1.15f, z + 0.06f), new Vector3(0.36f, 0.50f, 0.15f), 0);
+            kit.Pipe(new[] { new Vector3(x + 0.06f, 1.62f, z + 0.03f), new Vector3(x + 0.06f, 2.55f, z + 0.03f), new Vector3(x1 - 0.1f, 2.55f, z + 0.03f) }, 0.014f, Paints.Galvanised, 0.06f, 6);
+            kit.Decal(Marks.Volts, new Vector3(x + 0.36f, 1.55f, z), Vector3.Back, Vector3.Up, 0.17f, 0.17f, null, 0, 0.008f);
+        }
+        else if (pick < 0.66)
+        {
+            kit.Box(new Vector3(middle, 2.25f, z + 0.01f), new Vector3(0.62f, 0.46f, 0.03f), Paints.Galvanised, 0.006f);
+            kit.Box(new Vector3(middle, 2.25f, z + 0.028f), new Vector3(0.54f, 0.38f, 0.01f), Paints.Grille.Darker(0.8f), 0);
+        }
+        kit.Hung = null;
+        // A drain down from the gutter at one end.
+        if (rng.NextDouble() < 0.4)
+        {
+            var x = x0 + 0.22f;
+            kit.Pipe(new[] { new Vector3(x, top - 0.02f, z + 0.05f), new Vector3(x, 0.24f, z + 0.05f), new Vector3(x, 0.10f, z + 0.16f) }, 0.042f, Paints.Galvanised.Darker(0.9f), 0.07f, 8);
+            foreach (var y in new[] { 0.8f, 2.2f }) kit.Box(new Vector3(x, y, z + 0.03f), new Vector3(0.13f, 0.04f, 0.09f), Paints.Galvanised, 0.004f);
+        }
     }
 
-    /// <summary>The inside of a wall: a skirting, a painted dado with a rail, pale board above, and a trunking run under the ceiling.</summary>
+    /// <summary>The inside of a wall: whatever it is built of, painted, darker to the height of a chair back; a kicked skirting, a cable tray up high, scuffs.</summary>
     private static void Line(Kit kit, Style style, float x0, float x1, float foot, float top, float half, int side)
     {
         var z = half * side;
-        Slab(kit, x0, x1, 0.03f, 0.16f, foot, top, z, 0.035f, Paints.Black, 0.01f);
-        Slab(kit, x0, x1, 0.18f, 0.98f, foot, top, z, 0.02f, style.Dado, 0.008f);
-        Slab(kit, x0, x1, 0.985f, 1.045f, foot, top, z, 0.035f, Paints.Steel, 0.01f);
-        Slab(kit, x0, x1, 2.62f, 2.80f, foot, top, z, 0.07f, Paints.Slate, 0.02f);
+        Slab(kit, x0, x1, 0.02f, 0.13f, foot, top, z, 0.016f, Paints.Black.Darker(1.3f), 0.004f);
+        Slab(kit, x0, x1, 0.13f, 1.12f, foot, top, z, 0.004f, style.Dado, 0);
+        var was = kit.Hung;
+        kit.Hung = 2.6f;
+        Slab(kit, x0, x1, 2.66f, 2.70f, foot, top, z, 0.10f, Paints.Galvanised.Darker(0.85f), 0.004f);
+        kit.Hung = was;
+        if (x1 - x0 < 0.7f || foot > 0) return;
+        kit.Hung = 2.6f;
+        var rng = new Random((int)(x0 * 91 + half * 700 + side * 13 + x1 * 7));
+        var n = new Vector3(0, 0, side);
+        for (var i = 0; i < 3; i++) kit.Bar(new Vector3(x0, 2.715f + 0.01f * i, z + side * (0.02f + 0.025f * i)), new Vector3(x1, 2.715f + 0.01f * i, z + side * (0.02f + 0.025f * i)), 0.011f, i == 1 ? Paints.Blanket : Paints.Rubber, 5, false);
+        kit.Hung = null;
+        kit.Decal(Marks.Runs, new Vector3((x0 + x1) / 2, 0.62f, z + side * 0.005f), n, Vector3.Down, x1 - x0, 1.1f, new Color(1, 1, 1, 0.65f), 0, 0.003f);
+        if (rng.NextDouble() < 0.4) kit.Decal(Marks.Cracks, new Vector3(Mathf.Lerp(x0, x1, (float)rng.NextDouble()), 1.9f, z), n, Vector3.Up, 1.0f, 1.3f, new Color(1, 1, 1, 0.5f), 0, 0.004f);
+        if (rng.NextDouble() < 0.5) kit.Box(new Vector3(Mathf.Lerp(x0 + 0.2f, x1 - 0.2f, (float)rng.NextDouble()), 0.38f, z + side * 0.015f), new Vector3(0.15f, 0.09f, 0.03f), Paints.Bone, 0.005f);
     }
 
     private static void Frame(Kit front, Kit back, float x0, float x1, float high, float half, bool outer)
@@ -272,10 +364,12 @@ internal sealed class SiteBuildings
         for (var side = -1; side <= 1; side += 2)
         {
             var kit = side > 0 ? front : back;
-            var reach = half + (outer && side > 0 ? 0.17f : 0.07f);
-            foreach (var x in new[] { x0 - 0.05f, x1 + 0.05f })
-                kit.Box(new Vector3(x, high / 2 + 0.03f, side * reach / 2), new Vector3(0.18f, high + 0.05f, reach), Paints.DarkSteel, 0.025f);
-            kit.Box(new Vector3((x0 + x1) / 2, high + 0.10f, side * reach / 2), new Vector3(x1 - x0 + 0.28f, 0.22f, reach), Paints.DarkSteel, 0.03f);
+            var reach = half + (outer && side > 0 ? 0.09f : 0.025f);
+            foreach (var x in new[] { x0 - 0.03f, x1 + 0.03f })
+                kit.Box(new Vector3(x, high / 2 + 0.02f, side * reach / 2), new Vector3(0.09f, high + 0.04f, reach), Paints.Slate, 0.006f);
+            kit.Hung = high;
+            kit.Box(new Vector3((x0 + x1) / 2, high + 0.045f, side * reach / 2), new Vector3(x1 - x0 + 0.15f, 0.10f, reach), Paints.Slate, 0.006f);
+            kit.Hung = null;
         }
     }
 
@@ -284,45 +378,45 @@ internal sealed class SiteBuildings
         Kit front = outer ? section.Outside : section.Inside, back = section.Inside;
         float high = (float)door.Height, middle = (x0 + x1) / 2, wide = x1 - x0;
         Frame(front, back, x0, x1, high, half, outer);
-
-        // A light over it on each side, a sill plate, and stripes down the jambs outside.
-        for (var side = -1; side <= 1; side += 2)
+        if (outer)
         {
-            var kit = side > 0 ? front : back;
-            var z = side * (half + (outer && side > 0 ? 0.18f : 0.08f));
-            kit.Box(new Vector3(middle, high + 0.10f, z), new Vector3(wide * 0.62f, 0.05f, 0.02f), outer ? style.Strip : Paints.CyanStrip, 0);
-            if (outer && side > 0)
-            {
-                foreach (var x in new[] { x0 - 0.05f, x1 + 0.05f }) kit.Decal(new Rect2(Marks.Hazard.Position, new Vector2(Marks.Hazard.Size.X * 0.035f, Marks.Hazard.Size.Y)), new Vector3(x, 0.62f, z - 0.01f), Vector3.Back, Vector3.Up, 0.11f, 0.9f);
-                kit.Block(new Vector3(middle, 0.012f, half + 0.42f), new Vector3(wide + 0.3f, 0.05f, 0.85f), Paints.Tread, 0.02f);
-                // A hood, so that the lamp has something to hang from.
-                kit.Push(new Transform3D(new Basis(Vector3.Back, Vector3.Up, Vector3.Left), new Vector3(middle, 0, half)));
-                kit.Prism(new Vector2[] { new(0.05f, high + 0.52f), new(0.05f, high + 0.27f), new(0.62f, high + 0.27f), new(0.72f, high + 0.33f), new(0.66f, high + 0.40f) }, wide + 0.5f, style.Band, 0.02f);
-                kit.Pop();
-                kit.Box(new Vector3(middle, high + 0.255f, half + 0.40f), new Vector3(wide * 0.6f, 0.03f, 0.10f), Paints.WarmLight, 0);
-            }
+            // A worn step, a thin steel hood on two brackets, a bulkhead lamp, a camera that may or may not work.
+            front.Block(new Vector3(middle, 0, half + 0.45f), new Vector3(wide + 0.5f, 0.05f, 0.95f), Paints.Concrete.Darker(0.86f), 0.012f);
+            front.Decal(Marks.Oil, new Vector3(middle, 0.052f, half + 0.6f), Vector3.Up, Vector3.Forward, wide + 0.4f, 0.9f, new Color(1, 1, 1, 0.55f), 0, 0.004f);
+            front.Hung = high;
+            front.Push(new Transform3D(new Basis(Vector3.Right, 0.10f), new Vector3(middle, high + 0.50f, half + 0.42f)));
+            front.Box(Vector3.Zero, new Vector3(wide + 0.5f, 0.022f, 0.84f), Paints.Galvanised.Darker(0.9f), 0.004f);
+            front.Pop();
+            foreach (var x in new[] { x0 - 0.12f, x1 + 0.12f }) front.Bar(new Vector3(x, high + 0.16f, half + 0.05f), new Vector3(x, high + 0.46f, half + 0.62f), 0.012f, Paints.Galvanised, 5);
+            front.Box(new Vector3(middle, high + 0.24f, half + 0.11f), new Vector3(0.30f, 0.15f, 0.11f), Paints.Slate, 0.02f);
+            front.Box(new Vector3(middle, high + 0.235f, half + 0.17f), new Vector3(0.23f, 0.09f, 0.03f), Paints.WarmLight with { Glow = 1.5f }, 0.01f);
+            front.Scan("camera", new Vector3(x1 + 0.42f, 2.7f, half + 0.10f), null, 20);
         }
-        // A panel to press, beside it.
-        front.Box(new Vector3(x1 + 0.28f, 1.25f, half + (outer ? 0.09f : 0.03f)), new Vector3(0.16f, 0.26f, 0.08f), Paints.Black, 0.015f);
-        front.Box(new Vector3(x1 + 0.28f, 1.31f, half + (outer ? 0.135f : 0.075f)), new Vector3(0.10f, 0.08f, 0.01f), Paints.GreenLight, 0);
+        front.Hung = 1.1f;
+        // A keypad beside it.
+        front.Box(new Vector3(x1 + 0.24f, 1.25f, half + (outer ? 0.085f : 0.02f)), new Vector3(0.10f, 0.16f, 0.04f), Paints.Black, 0.006f);
+        front.Box(new Vector3(x1 + 0.24f, 1.30f, half + (outer ? 0.107f : 0.042f)), new Vector3(0.05f, 0.02f, 0.004f), Paints.GreenLight with { Glow = 1.0f }, 0);
+        front.Hung = null;
 
-        // Two leaves that slide into the wall.
+        // Two leaves that slide into the wall: folded plate with a pressed panel, a small wired pane and a pull worn bright.
         Node3D Leaf(int side)
         {
             var kit = new Kit();
             kit.Push(frame);
-            var thick = Mathf.Min(0.12f, half * 1.1f);
+            var thick = Mathf.Min(0.07f, half * 1.1f);
             float w = wide / 2, c = middle + side * w / 2;
-            var paint = outer ? style.Band : Paints.Slate;
-            kit.Box(new Vector3(c, high / 2, 0), new Vector3(w - 0.006f, high - 0.02f, thick), Paints.DarkSteel, 0.012f);
+            var paint = style.Leaf;
+            kit.Box(new Vector3(c, high / 2, 0), new Vector3(w - 0.006f, high - 0.02f, thick), paint, 0.006f);
             for (var face = -1; face <= 1; face += 2)
             {
-                var z = face * (thick / 2 + 0.012f);
-                kit.Box(new Vector3(c, 0.52f, z), new Vector3(w - 0.10f, 0.86f, 0.03f), paint, 0.014f);
-                kit.Box(new Vector3(c, 1.72f, z), new Vector3(w - 0.10f, 1.18f, 0.03f), paint, 0.014f);
-                kit.Box(new Vector3(c - side * w * 0.36f, 1.06f, z + face * 0.01f), new Vector3(0.06f, 0.18f, 0.03f), Paints.Steel, 0.01f);
-                kit.Box(new Vector3(c + side * 0.02f, 1.80f, z + face * 0.012f), new Vector3(w * 0.42f, 0.36f, 0.012f), Paints.CyanStrip with { Glow = 0.9f }, 0);
-                if (outer) kit.Decal(Marks.Stripe(w - 0.1f, 0.18f), new Vector3(c, 0.22f, z + face * 0.016f), Vector3.Back * face, Vector3.Up, w - 0.12f, 0.16f);
+                var z = face * (thick / 2 + 0.003f);
+                var n = Vector3.Back * face;
+                kit.Box(new Vector3(c, 0.72f, z), new Vector3(w - 0.22f, 0.86f, 0.012f), paint.Darker(0.94f), 0.005f);
+                kit.Box(new Vector3(c, 0.14f, z), new Vector3(w - 0.04f, 0.24f, 0.006f), Paints.Galvanised, 0.002f);
+                kit.Box(new Vector3(c, 1.66f, z), new Vector3(Mathf.Min(0.34f, w * 0.5f), 0.50f, 0.014f), Paints.Slate, 0.004f);
+                kit.Box(new Vector3(c, 1.66f, z + face * 0.006f), new Vector3(Mathf.Min(0.26f, w * 0.4f), 0.42f, 0.008f), new Finish(Stuff.Dark, new Color(0.13f, 0.145f, 0.145f), 0.12f, 0.2f), 0);
+                kit.Box(new Vector3(c - side * w * 0.40f, 1.08f, z + face * 0.025f), new Vector3(0.025f, 0.26f, 0.03f), Paints.Steel, 0.006f);
+                kit.Decal(Marks.Runs, new Vector3(c, high * 0.42f, z), n, Vector3.Down, w * 0.98f, high * 0.8f, new Color(1, 1, 1, 0.7f), 0, 0.010f);
             }
             kit.Pop();
             var node = kit.Node($"door_{door.Id}_{(side < 0 ? "a" : "b")}", _paints.WallOutside, _paints.Decals, SiteView.OutdoorLayer | SiteView.IndoorLayer)!;
@@ -340,17 +434,20 @@ internal sealed class SiteBuildings
     {
         var frame = section.Outside.Frame;
         float middle = (x0 + x1) / 2, wide = x1 - x0, tall = top - foot;
+        var bar = Paints.Slate.Darker(0.95f);
         for (var side = -1; side <= 1; side += 2)
         {
             var kit = side > 0 ? section.Outside : section.Inside;
-            var reach = side > 0 ? 0.26f : 0.20f;
-            kit.Box(new Vector3(middle, foot + 0.02f, side * reach / 2), new Vector3(wide + 0.22f, 0.10f, reach), Paints.DarkSteel, 0.02f);
-            kit.Box(new Vector3(middle, top - 0.02f, side * reach / 2), new Vector3(wide + 0.22f, 0.10f, reach), Paints.DarkSteel, 0.02f);
-            foreach (var x in new[] { x0, x1 }) kit.Box(new Vector3(x, (foot + top) / 2, side * reach / 2), new Vector3(0.11f, tall, reach), Paints.DarkSteel, 0.02f);
+            const float reach = 0.10f;
+            kit.Box(new Vector3(middle, foot + 0.025f, side * reach / 2), new Vector3(wide, 0.05f, reach), bar, 0.005f);
+            kit.Box(new Vector3(middle, top - 0.025f, side * reach / 2), new Vector3(wide, 0.05f, reach), bar, 0.005f);
+            foreach (var x in new[] { x0 + 0.025f, x1 - 0.025f }) kit.Box(new Vector3(x, (foot + top) / 2, side * reach / 2), new Vector3(0.05f, tall, reach), bar, 0.005f);
         }
-        // Mullions, about one a metre.
+        // A cast sill that throws the rain clear, and the streaks where it does not.
+        section.Outside.Box(new Vector3(middle, foot - 0.03f, 0.17f), new Vector3(wide + 0.12f, 0.06f, 0.18f), Paints.Concrete.Darker(1.03f), 0.008f);
+        // Bars, about one a metre.
         var lights = Mathf.Max(1, Mathf.RoundToInt(wide / 1.0f));
-        for (var i = 1; i < lights; i++) section.Outside.Box(new Vector3(x0 + wide * i / lights, (foot + top) / 2, 0), new Vector3(0.05f, tall, 0.10f), Paints.DarkSteel, 0.012f);
+        for (var i = 1; i < lights; i++) section.Outside.Box(new Vector3(x0 + wide * i / lights, (foot + top) / 2, 0), new Vector3(0.035f, tall, 0.06f), bar, 0.004f);
 
         var warm = _site.Lamps.Where(l => l.Id.StartsWith("in-")).OrderBy(l => V(l.At).DistanceTo(frame * new Vector3(middle, 0, -1.5f))).First().Colour;
         var pane = new MeshInstance3D
@@ -422,34 +519,41 @@ internal sealed class SiteBuildings
             var section = new Section { Building = building.Id, On = here };
             section.Outwards.Add(n1);
             section.Outwards.Add(n2);
+            foreach (var wall in _site.Walls)
+                if (wall.Building == building.Id && Walls.TryGetValue(wall.Id, out var side) && !section.Follows.Contains(side) && Math.Min(wall.A.DistanceTo(o[i]), wall.B.DistanceTo(o[i])) < 0.3) section.Follows.Add(side);
             Sections.Add(section);
 
-            var hollow = d1.Cross(d2).Y > 0;           // a corner that turns in, as at a porch, needs only a slim post
-            var wide = hollow ? 0.40f : 0.56f;
+            var wide = style.Of == Clothing.Cast ? 0.42f : 0.36f;
             var kit = section.Outside;
             kit.Push(new Transform3D(new Basis(d1, Vector3.Up, d1.Cross(Vector3.Up)), here));
-            kit.Box(new Vector3(0, 0.24f, 0), new Vector3(wide + 0.10f, 0.46f, wide + 0.10f), Paints.DarkConcrete, 0.05f);
-            kit.Box(new Vector3(0, top / 2 + 0.2f, 0), new Vector3(wide, top - 0.42f, wide), style.Upper, 0.09f);
-            kit.Box(new Vector3(0, 2.53f, 0), new Vector3(wide + 0.05f, 0.28f, wide + 0.05f), style.Band, 0.09f);
+            // Cast or folded, the corner is the wall going round, not a tower standing at the end of it.
+            kit.Box(new Vector3(0, top / 2, 0), new Vector3(wide, top - 0.02f, wide), style.Of == Clothing.Sheet ? style.Trim.Darker(0.92f) : style.Of == Clothing.Block ? Paints.Concrete : style.Wall.Darker(0.97f), 0.015f);
             kit.Pop();
         }
     }
 
+    /// <summary>One poured floor to a room, painted at some time and walked through since, with the traffic of years down the middle of it.</summary>
     private void Floor(Building building)
     {
         var kit = Rooms[building.Id];
         var (origin, turn, cells) = Roofs.Cells(building);
         kit.Push(V(origin), turn);
-        var tile = building.Id == "main" ? Paints.Slate.Darker(1.25f) : Paints.DarkConcrete.Darker(0.95f);
+        var rng = new Random(building.Id.Length * 77);
+        var tile = building.Id switch
+        {
+            "main" => new Finish(Stuff.Concrete, new Color(0.405f, 0.390f, 0.355f), 0.70f),
+            "barracks" => new Finish(Stuff.Concrete, new Color(0.440f, 0.415f, 0.370f), 0.65f),
+            _ => new Finish(Stuff.Concrete, new Color(0.420f, 0.410f, 0.390f), 0.75f),
+        };
         foreach (var (u0, v0, u1, v1) in cells)
         {
-            int nu = Mathf.Max(1, Mathf.RoundToInt((u1 - u0) / 1.5f)), nv = Mathf.Max(1, Mathf.RoundToInt((v1 - v0) / 1.5f));
-            for (var i = 0; i < nu; i++)
-            for (var j = 0; j < nv; j++)
+            kit.Quad(new Vector3(u0, 0.031f, v0), new Vector3(u1, 0.031f, v0), new Vector3(u1, 0.031f, v1), new Vector3(u0, 0.031f, v1), Vector3.Up, tile);
+            var marks = Mathf.Max(1, (int)((u1 - u0) * (v1 - v0) / 4));
+            for (var i = 0; i < marks; i++)
             {
-                float a = Mathf.Lerp(u0, u1, (float)i / nu), b = Mathf.Lerp(u0, u1, (i + 1f) / nu), c = Mathf.Lerp(v0, v1, (float)j / nv), d = Mathf.Lerp(v0, v1, (j + 1f) / nv);
-                kit.Quad(new Vector3(a, 0.022f, c), new Vector3(b, 0.022f, c), new Vector3(b, 0.022f, d), new Vector3(a, 0.022f, d), Vector3.Up, Paints.Black);
-                kit.Block(new Vector3((a + b) / 2, 0.01f, (c + d) / 2), new Vector3(b - a - 0.025f, 0.022f, d - c - 0.025f), tile.Darker(0.94f + 0.1f * ((i * 7 + j * 3) % 5) / 4f), 0.008f);
+                float size = 1.2f + 1.8f * (float)rng.NextDouble(), u = Mathf.Lerp(u0 + size * 0.5f, u1 - size * 0.5f, (float)rng.NextDouble()), v = Mathf.Lerp(v0 + size * 0.5f, v1 - size * 0.5f, (float)rng.NextDouble()), a = Mathf.Tau * (float)rng.NextDouble();
+                if (u1 - u0 < size || v1 - v0 < size) continue;
+                kit.Decal(i % 3 == 0 ? Marks.Cracks : i % 3 == 1 ? Marks.Oil : Marks.Scorch, new Vector3(u, 0.031f, v), Vector3.Up, new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)), size, size, new Color(1, 1, 1, i % 3 == 0 ? 0.6f : 0.55f), 0, 0.003f + 0.001f * (i % 3));
             }
         }
         kit.Pop();

@@ -323,11 +323,14 @@ public sealed partial class Field
         return new Impact(struck, from.Towards(to, first), id, weakened);
     }
 
-    /// <summary>Whether something can be lobbed from one spot to another over what stands between, rising to a peak above the higher end.</summary>
-    internal bool Lob(Spot from, Spot to, double peak) => LobStops(from, to, peak) is null;
-
     /// <summary>Where something lobbed would hit what stands in its way, or null if it gets there.</summary>
-    internal Spot? LobStops(Spot from, Spot to, double peak)
+    internal Spot? LobStops(Spot from, Spot to, double peak) => LobHits(from, to, peak)?.At;
+
+    /// <summary>
+    /// What something lobbed runs into on its way from one spot to another, or null if it gets there. It rises above the straight line between
+    /// the two by the peak in the middle.
+    /// </summary>
+    internal Impact? LobHits(Spot from, Spot to, double peak)
     {
         var last = from;
         const int pieces = 10;
@@ -336,7 +339,7 @@ public sealed partial class Field
             var t = (double)i / pieces;
             var on = from.Towards(to, t);
             var next = on with { Y = on.Y + 4 * peak * t * (1 - t) + (i == pieces ? 0.2 : 0) };
-            if (Fly(last, next, WeaponFamily.Energy, stopsOnGlass: true) is { Struck: not (Struck.Nothing or Struck.Ground) } hit) return hit.At;
+            if (Fly(last, next, WeaponFamily.Energy, stopsOnGlass: true) is { Struck: not (Struck.Nothing or Struck.Ground) } hit) return hit;
             last = next;
         }
 

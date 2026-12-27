@@ -73,7 +73,7 @@ public sealed class HudFeed
         _shown = now;
         State = Build(phase);
         Lap?.Invoke("feed:build");
-        _hud.Show(State);
+        using (Stalls.Of("hud.show")) _hud.Show(State);
         Lap?.Invoke("feed:show");
         Ground();
         Lap?.Invoke("feed:ground");
@@ -83,6 +83,7 @@ public sealed class HudFeed
 
     private HudState Build(HudPhase phase)
     {
+        using var part = Stalls.Of("feed.build");
         var open = _intent.Open;
         var me = open ? _survey.Active : null;
         var own = _stage.OwnOf(_stage.Active ?? _stage.Viewer);
@@ -147,7 +148,7 @@ public sealed class HudFeed
         var w = o.Weapon;
         return new SoldierView
         {
-            Id = Id(o.Id), Name = o.Name, Role = Words.Of(o.Role), Portrait = Portrait(o.Id, Side.Player, o.Role),
+            Id = Id(o.Id), Name = o.Name, Role = Words.Of(o.Role, o.Title), Portrait = Portrait(o.Id, Side.Player, o.Role),
             // While orders open during a walk the picture is behind the battle: what he has to spend is what the battle says.
             Ap = _intent.Open && _survey.Active is { } me && me.Id == o.Id ? me.Ap : o.Ap, ApMax = Soldier.FullTurn, Hp = o.Hp, HpMax = o.HpMax,
             Stance = o.Stance == Stance.Crouching ? HudStance.Crouching : HudStance.Standing, StrideCost = StrideOf(o),
@@ -175,7 +176,7 @@ public sealed class HudFeed
             var mind = own is null ? MindOf(_stage.Best(entry.Soldier)) : null;
             slots.Add(new TurnSlot
             {
-                Id = Id(entry.Soldier), Name = own?.Name ?? (entry.Role is null ? "Unknown" : _stage.NameOf(entry.Soldier)), Role = entry.Role is { } role ? Words.Of(role) : "",
+                Id = Id(entry.Soldier), Name = own?.Name ?? (entry.Role is null ? "Unknown" : _stage.NameOf(entry.Soldier)), Role = entry.Role is { } role ? Words.Of(role, own?.Title) : "",
                 Side = entry.Side == Side.Player ? HudSide.Ours : HudSide.Theirs, Portrait = Portrait(entry.Soldier, entry.Side, entry.Role),
                 ShapeOnly = entry.Side == Side.Hostile && entry.Role is null, Mark = own is null && entry.Role is not null ? _stage.MarkOf(entry.Soldier) : null, Mind = mind, StartsRound = starts, Acting = entry.Active, Holding = own?.Held is not null,
             });
@@ -199,7 +200,7 @@ public sealed class HudFeed
             Sureness = mind switch { Mind.Suspicious => 0.35f, Mind.Searching => 0.6f, Mind.Alerted => 0.85f, Mind.KnowsWhere => 1f, _ => 0f },
             Health = _stage.LeftOf(c.Subject) is { } left ? Mathf.Clamp((float)left / Ordinary, 0.05f, 1f) : null,
             Noticed = c.Mind.ThinksOf is { } who ? Id(who) : null,
-            SeenByActive = _cast.Of(c.Subject)?.Showing != Showing.Outline,
+            SeenByActive = _cast.Of(c.Subject)?.Showing is not (Showing.Outline or Showing.Faint),
         };
     }
 
@@ -293,7 +294,7 @@ public sealed class HudFeed
     }
 
     /// <summary>The hit points of an ordinary man, which is what a stranger is taken for.</summary>
-    private static readonly int Ordinary = OutpostRoster.Guard.HitPoints;
+    private int Ordinary => _stage.Own.Any(o => o.Title is not null) ? OutpostRoster.Trainee.HitPoints : OutpostRoster.Guard.HitPoints;
 
     private int Hits(double damage, int id) => Math.Max(1, (int)Math.Ceiling((_stage.LeftOf(id) ?? Ordinary) / damage));
 
@@ -313,6 +314,7 @@ public sealed class HudFeed
         if (plan.Blast is not { } blast) return new BlastView { Cost = plan.Cost, Refusal = plan.Refusal ?? "He cannot throw there" };
         return new BlastView
         {
+            Leaning = plan.Throw is { Leans: true },
             Cost = plan.Cost, Refusal = plan.Refusal, Warning = plan.Warning, FallsShort = (float)blast.Landings.Where(l => l.FallsShort).Sum(l => l.Chance),
             Caught = blast.Victims.Select(v => new BlastCatch(_stage.NameOf(v.Soldier),
                 _stage.IsOurs(v.Soldier), v.Least, v.Most, (float)v.Chance, (float)v.DownChance, !_stage.IsOurs(v.Soldier) && _stage.Best(v.Soldier) is null or { InView: false }) { SeenAgo = Ago(v.Soldier) }).ToList(),
@@ -331,6 +333,7 @@ public sealed class HudFeed
         if (plan.Smoke is not { } smoke) return new SmokeView { Cost = plan.Cost, Refusal = plan.Refusal ?? "He cannot throw there" };
         return new SmokeView
         {
+            Leaning = plan.Throw is { Leans: true },
             Cost = plan.Cost, Refusal = plan.Refusal, ThinsRound = smoke.ThinsRound, GoneRound = smoke.GoneRound, FallsShort = (float)smoke.Landings.Where(l => l.FallsShort).Sum(l => l.Chance),
             Cuts = smoke.Cuts.Select(c => new SmokeCut(_stage.NameOf(c.Own), _stage.NameOf(c.Enemy),
                 (float)c.Before, (float)c.After, c.Hidden, _stage.Best(c.Enemy) is null or { InView: false }) { SeenAgo = Ago(c.Enemy) }).ToList(),
@@ -534,7 +537,7 @@ public sealed class HudFeed
     /// </summary>
     private MarkerView Absent(Contact c) => new()
     {
-        Id = $"known-{c.Subject}", Kind = MarkerKind.LastSeen, At = At(c.Place), Radius = (float)c.Blur, Age = c.RoundsOld, Label = _stage.NameOf(c.Subject),
+        Id = $"known-{c.Subject}", Kind = MarkerKind.LastSeen, Crouched = c.Stance == Stance.Crouching, At = At(c.Place), Radius = (float)c.Blur, Age = c.RoundsOld, Label = _stage.NameOf(c.Subject),
         Freshness = Mathf.Max(0.1f, Mathf.Pow(0.82f, c.RoundsOld)),
         News = c.How switch { LearnedBy.Sound => "heard", LearnedBy.Flash or LearnedBy.BeingShot => "fired", LearnedBy.Sight => "seen", _ => "reported" },
     };
@@ -590,7 +593,7 @@ public sealed class HudFeed
         var last = Math.Max(1, offer.Options.Max(o => o.Lands) - now);
         return new ReactionView
         {
-            ReactorId = Id(offer.Reactor), ReactorName = reactor.Name, ReactorRole = Words.Of(reactor.Role), ReactorPortrait = Portrait(offer.Reactor, Side.Player, reactor.Role),
+            ReactorId = Id(offer.Reactor), ReactorName = reactor.Name, ReactorRole = Words.Of(reactor.Role, reactor.Title), ReactorPortrait = Portrait(offer.Reactor, Side.Player, reactor.Role),
             Bank = Math.Max(reactor.Bank, offer.Purse), Why = offer.Purse < reactor.Bank ? $"{offer.Kind}: {offer.Purse} AP at most" : offer.Kind.ToString(), MoverId = Id(offer.Subject),
             MoverName = _stage.NameOf(offer.Subject), MoverDoing = offer.Stretches.Count > 0 ? "is on the move" : "is about to act",
             MoveTicks = Math.Max(last, offer.Stretches.Count > 0 ? offer.Stretches.Max(t => t.To) - now : 0),
@@ -629,6 +632,7 @@ public sealed class HudFeed
 
     private void Ground()
     {
+        using var part = Stalls.Of("feed.ground");
         var me = _intent.Open ? _survey.Active : null;
         // Both at once would be read as one: while the range is up the way to go is left to the path and the figure at its end.
         if (me is null || _intent.Mode != Mode.Move || _hud.Ranging)
@@ -695,6 +699,7 @@ public sealed class HudFeed
 
     private void Range(Soldier? me)
     {
+        using var part = Stalls.Of("feed.range");
         if (me is null || !RangeWanted)
         {
             _marks.HideRange();
@@ -756,15 +761,30 @@ public sealed class HudFeed
         _marks.ShowLandings(new[] { (At(far.Hex), 1f, false) });
         _marks.ShowSmoke("aim", At(far.Hex), 3f, (_, _) => true);
         _survey.WarmRange(_marks, me);
+        foreach (var kind in Enum.GetValues<ContactMark>())
+        {
+            _marks.ShowContact($"rehearsed-{kind}", kind, At(far.Hex), 1f, 1f);
+            _marked.Add($"rehearsed-{kind}");
+        }
+        _marks.ShowNoise(At(far.Hex), 6f);
+        _marks.Ripple(At(far.Hex), 4f, MarkSide.Theirs);
+        _marks.ShowBeacon("rehearsed", BeaconKind.Exit, At(far.Hex), 1f);
     }
 
     public void Rehearsed()
     {
         PutAway();
+        _marks.HideNoise();
+        _marks.HideBeacon("rehearsed");
+        foreach (var kind in Enum.GetValues<ContactMark>())
+        {
+            _marks.HideContact($"rehearsed-{kind}");
+            _marked.Remove($"rehearsed-{kind}");
+        }
         _marks.HideOverwatch("rehearsed");
         _fans.Remove("rehearsed");
         _shown = default;
-        _hud.Show(State);
+        using (Stalls.Of("hud.show")) _hud.Show(State);
         _marks.HideRange();
         _marks.HideReach();
         _marks.HidePath();
@@ -775,6 +795,7 @@ public sealed class HudFeed
 
     private void Moving(Soldier me)
     {
+        using var part = Stalls.Of("feed.moving");
         if (!_hud.Ranging && _survey.Reach is { } reach && !ReferenceEquals(reach, _reachShown))
         {
             _reachShown = reach;
@@ -839,6 +860,7 @@ public sealed class HudFeed
 
     private void AimLine(Soldier me)
     {
+        using var part = Stalls.Of("feed.aim");
         if (_intent.Target is not { } id || _cast.Of(id) is not { } target)
         {
             _marks.HideCursor();
@@ -852,6 +874,7 @@ public sealed class HudFeed
 
     private void Lob(Soldier me)
     {
+        using var part = Stalls.Of("feed.lob");
         _marks.HideSightLines();
         if (_intent.Cursor is not { } at)
         {
@@ -860,6 +883,9 @@ public sealed class HudFeed
             return;
         }
         var plan = _survey.Plan(_intent.ThrowAt(at));
+        // Refused, it is the usual throw from where he stands that is drawn: the one the reason is about.
+        var hand = plan.Throw?.From.ToVector() ?? At(me.Hex) + Vector3.Up * (float)Body.EyeHeight(Stance.Standing);
+        var peak = (float)(plan.Throw?.Peak ?? Fx.Lob.Usual);
         _marks.ShowLandings(plan is { Allowed: true, Blast.Landings: { } landings } ? landings.Select(l => (At(l.At), (float)l.Chance, l.FallsShort)).ToList() : null);
         if (_intent.Selected == "smoke")
         {
@@ -869,12 +895,12 @@ public sealed class HudFeed
                 _marks.ShowSmoke("aim", cloud.Centre.ToVector(), (float)cloud.Radius, (x, z) => cloud.Over(new Rules.Sites.Point(x, z)));
             }
             else _marks.HideSmoke("aim");
-            _marks.ShowThrow(Eye(me), plan.Smoke is { } s ? s.Cloud.Centre.ToVector() : at, 0f, plan.Allowed);
+            _marks.ShowThrow(hand, plan.Smoke is { } s ? s.Cloud.Centre.ToVector() : at, 0f, plan.Allowed, peak);
             _marks.ShowCursor(At(Hex.At(at.X, at.Z)), plan.Allowed ? CursorKind.Neutral : CursorKind.Refused);
             return;
         }
         _marks.HideSmoke("aim");
-        _marks.ShowThrow(Eye(me), plan.Blast is { } b ? At(b.At) : at, (float)(plan.Blast?.Radius ?? 4), plan.Allowed);
+        _marks.ShowThrow(hand, plan.Blast is { } b ? At(b.At) : at, (float)(plan.Blast?.Radius ?? 4), plan.Allowed, peak);
         _marks.ShowCursor(At(Hex.At(at.X, at.Z)), plan.Allowed ? CursorKind.Attack : CursorKind.Refused);
     }
 
@@ -891,6 +917,7 @@ public sealed class HudFeed
 
     private void Fans(Soldier? me)
     {
+        using var part = Stalls.Of("feed.fans");
         var wanted = new HashSet<string>();
         // Every arc at once hides the ground, so one is shown when he is pointed at or asked, and all while another is being chosen.
         var choosing = me is not null && _intent.Mode is Mode.Overwatch or Mode.Ambush;
@@ -913,6 +940,7 @@ public sealed class HudFeed
 
     private void Contacts()
     {
+        using var part = Stalls.Of("feed.contacts");
         var wanted = new HashSet<string>();
         foreach (var marker in State.Markers)
         {
@@ -923,7 +951,7 @@ public sealed class HudFeed
             };
             if (kind is not { } k) continue;
             wanted.Add(marker.Id);
-            _marks.ShowContact(marker.Id, k, marker.At, marker.Radius, marker.Freshness);
+            _marks.ShowContact(marker.Id, k, marker.At, marker.Radius, marker.Freshness, crouched: marker.Crouched);
         }
         foreach (var gone in _marked.Except(wanted).ToList()) _marks.HideContact(gone);
         _marked.Clear();

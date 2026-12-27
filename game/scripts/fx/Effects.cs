@@ -63,13 +63,25 @@ public partial class Effects : Node3D
     private static readonly Color Theirs = new(1.0f, 0.78f, 0.66f);
     private static readonly Color Flame = new(1.0f, 0.66f, 0.30f);
 
-    public override void _Ready()
+    private static readonly Lazy<Texture2D> Grain = new(() =>
     {
         var grain = new FastNoiseLite { NoiseType = FastNoiseLite.NoiseTypeEnum.Simplex, Frequency = 0.022f, FractalOctaves = 4, Seed = 11 };
         var picture = grain.GetSeamlessImage(256, 256);
         picture.GenerateMipmaps();
-        _noise = ImageTexture.CreateFromImage(picture);
+        return ImageTexture.CreateFromImage(picture);
+    });
 
+    /// <summary>What has to be worked out before the first of anything can be drawn, on whatever thread has the time: half a second of noise.</summary>
+    public static void Draw()
+    {
+        _ = Grain.Value;
+        SmokeCloud.Billows();
+        Stains.Prepare();
+    }
+
+    public override void _Ready()
+    {
+        _noise = Grain.Value;
         _bursts = new Pool<Burst>(this, 90, () => new Burst(_noise));
         _flashes = new Pool<Flash>(this, 24, () => new Flash());
         _glows = new Pool<Glow>(this, 8, () => new Glow());
@@ -77,24 +89,24 @@ public partial class Effects : Node3D
         _flares = new Pool<Flare>(this, 10, () => new Flare(_noise));
         _cases = new Pool<Case>(this, 40, () => new Case());
         AddChild(_stains = new Stains());
-        WarmUp();
+
+        // One of everything far below the ground, one a frame, so the first shot of a battle does not wait for a shader or a picture.
+        var away = new Vector3(0f, -400f, 0f);
+        foreach (var stuff in Enum.GetValues<Stuff>()) _first.Enqueue(() => _bursts.Take().Begin(new Spray(stuff, 8), away, Vector3.Up, -1000f, 1f, null, Vector3.Zero));
+        _first.Enqueue(() => _flashes.Take().Begin(1, away, Vector3.Up, 1f, 1f, 0.1f, Flame, 1f));
+        _first.Enqueue(() => _streaks.Take().Begin(2, away, away + Vector3.Right, 100f, 1f, 0.02f, 1f, 0.1f, Flame));
+        _first.Enqueue(() => _flares.Take().Begin(away, Vector3.Back, 1f, Flame));
+        _first.Enqueue(Draw);
+        _first.Enqueue(() => _shell.GetRid());      // which makes its shader
     }
 
-    /// <summary>Draw one of everything far below the ground, so the first shot of a battle does not wait for a shader or a picture.</summary>
-    private void WarmUp()
-    {
-        var away = new Vector3(0f, -400f, 0f);
-        foreach (var stuff in Enum.GetValues<Stuff>()) _bursts.Take().Begin(new Spray(stuff, 8), away, Vector3.Up, -1000f, 1f, null, Vector3.Zero);
-        _flashes.Take().Begin(1, away, Vector3.Up, 1f, 1f, 0.1f, Flame, 1f);
-        _streaks.Take().Begin(2, away, away + Vector3.Right, 100f, 1f, 0.02f, 1f, 0.1f, Flame);
-        _flares.Take().Begin(away, Vector3.Back, 1f, Flame);
-        _stains.Prepare();
-        SmokeCloud.Billows();
-        Projector.Load("fx_smoke");
-    }
+    private readonly Queue<Action> _first = new();
+
 
     public override void _Process(double delta)
     {
+        using var part = Stalls.Of("fx");
+        if (_first.TryDequeue(out var first)) first();
         var real = (float)delta;
         _pause = Math.Max(0f, _pause - real);
         var step = real * Speed * (_pause > 0f ? 0.25f : 1f);
@@ -126,8 +138,11 @@ public partial class Effects : Node3D
         Shake = size < 1e-4f ? Shake.None : new Shake(new Vector3(Wobble(t, 0f), Wobble(t, 5.3f), Wobble(t, 9.1f) * 0.5f) * size * 0.45f, Wobble(t, 2.7f) * size * 0.02f);
     }
 
+    private bool _gone;
+
     public override void _ExitTree()
     {
+        _gone = true;
         foreach (var wait in _waiting.ToArray()) wait.TrySetResult();
         _waiting.Clear();
         _due.Clear();
@@ -172,6 +187,12 @@ public partial class Effects : Node3D
     /// <summary>
     /// One trigger pull: a round for each landing, spaced as the weapon fires. Done when the last has landed. The side only colours energy.
     /// </summary>
+    /// <summary>Something goes off, now.</summary>
+    public event Action<Vector3>? Burst;
+
+    /// <summary>Seconds from the trigger until this round of a burst is so far from the muzzle.</summary>
+    public static float Flight(Gun gun, int round, float metres) => round * Of(gun).Every + metres / Of(gun).Speed;
+
     public Task Fire(Gun gun, Vector3 muzzle, IReadOnlyList<Landing> rounds, MarkSide side = MarkSide.Ours)
     {
         if (rounds.Count == 0) return Task.CompletedTask;
@@ -202,6 +223,7 @@ public partial class Effects : Node3D
 
     private void Muzzle(Gun gun, Kick kick, Vector3 at, Vector3 to, Color tint)
     {
+        using var part = Stalls.Of("fx.muzzle");
         var ahead = (to - at).Normalized();
         Sound?.Shot(gun, at, to);
         // One round in six burns so that the shooter sees where he shoots. The rest nobody sees.
@@ -241,6 +263,7 @@ public partial class Effects : Node3D
     /// <summary>Something hits something. The gun decides how hard, and whether it burns.</summary>
     public void Impact(Surface surface, Vector3 at, Vector3 normal, Gun gun = Gun.Rifle, MarkSide side = MarkSide.Ours)
     {
+        using var part = Stalls.Of("fx.impact");
         if (normal == Vector3.Zero) normal = Vector3.Up;
         normal = normal.Normalized();
         var force = gun switch { Gun.Smg => 0.75f, Gun.Rifle => 1f, Gun.Marksman => 1.5f, Gun.EnergyCarbine => 0.8f, _ => 1.3f };
@@ -303,25 +326,33 @@ public partial class Effects : Node3D
     // ---- grenades ------------------------------------------------------------------------------------------------------------
 
     /// <summary>A thrown grenade from the hand to the ground and its explosion. Done at the bang.</summary>
-    public async Task Grenade(Vector3 from, Vector3 to, float blast)
+    public async Task Grenade(Vector3 from, Vector3 to, float blast, float peak = Lob.Usual)
     {
-        await Toss(from, to, new Color(0.12f, 0.14f, 0.13f), new Color(1f, 0.25f, 0.1f));
+        await Toss(from, to, peak, new Color(0.12f, 0.14f, 0.13f), new Color(1f, 0.25f, 0.1f));
         await Explode(to, blast);
     }
 
     /// <summary>A thrown smoke grenade from the hand to the ground. Done when it lies there; <see cref="SetSmoke"/> lets it off.</summary>
-    public Task SmokeGrenade(Vector3 from, Vector3 to) => Toss(from, to, new Color(0.42f, 0.44f, 0.44f), new Color(0.75f, 0.85f, 0.9f));
+    public Task SmokeGrenade(Vector3 from, Vector3 to, float peak = Lob.Usual) => Toss(from, to, peak, new Color(0.42f, 0.44f, 0.44f), new Color(0.75f, 0.85f, 0.9f));
 
-    private async Task Toss(Vector3 from, Vector3 to, Color shell, Color light)
+    /// <summary>One is kept: the engine drops a shader with the last thing that wears it, and making this one again takes a fifth of a second.</summary>
+    private readonly StandardMaterial3D _shell = Shell(Colors.Black, Colors.Black);
+
+    private static StandardMaterial3D Shell(Color shell, Color light) => new()
+    {
+        AlbedoColor = shell, Metallic = 0.6f, Roughness = 0.4f, EmissionEnabled = true, Emission = light, EmissionEnergyMultiplier = 0.05f,
+    };
+
+    private async Task Toss(Vector3 from, Vector3 to, float peak, Color shell, Color light)
     {
         var ball = new MeshInstance3D
         {
             Mesh = new SphereMesh { Radius = 0.045f, Height = 0.11f, RadialSegments = 12, Rings = 6 },
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = shell, Metallic = 0.6f, Roughness = 0.4f, EmissionEnabled = true, Emission = light, EmissionEnergyMultiplier = 0.05f },
+            MaterialOverride = Shell(shell, light),
         };
         AddChild(ball);
         Sound?.PlayAt(Cue.GrenadeThrow, from);
-        var air = Lob.Seconds(from, to);
+        var air = Lob.Seconds(from, to, peak);
         const int steps = 60;
         for (var i = 0; i <= steps; i++)
         {
@@ -329,7 +360,7 @@ public partial class Effects : Node3D
             After(air * t, () =>
             {
                 if (!IsInstanceValid(ball)) return;
-                ball.GlobalPosition = Lob.At(from, to, t) + Vector3.Up * 0.05f;
+                ball.GlobalPosition = Lob.At(from, to, t, peak) + Vector3.Up * 0.05f;
                 ball.Rotation = new Vector3(t * 14f, t * 9f, 0f);
             });
         }
@@ -340,6 +371,9 @@ public partial class Effects : Node3D
     /// <summary>A bang on the ground. The blast is the radius that hurts. Done at the flash.</summary>
     public Task Explode(Vector3 at, float blast)
     {
+        if (_gone) return Task.CompletedTask;                              // the game was closed with it in the air
+        Burst?.Invoke(at);
+        using var part = Stalls.Of("fx.explode");
         var size = Mathf.Clamp(blast / 3.5f, 0.4f, 2f);
         var up = Vector3.Up;
         var low = at + up * 0.25f;
@@ -367,6 +401,7 @@ public partial class Effects : Node3D
     /// <param name="over">Whether there is smoke over a point (x, z). It fills exactly that, so walls bound it.</param>
     public void SetSmoke(string id, Vector3 centre, float radius, float height, Func<float, float, bool> over, bool thin = false, bool grown = false)
     {
+        using var part = Stalls.Of("fx.smoke");
         if (!_smokes.TryGetValue(id, out var smoke)) { _smokes[id] = smoke = new SmokeCloud(); AddChild(smoke); }
         smoke.Place(centre, radius, height, over, GroundAt, thin, grown);
         if (grown) return;

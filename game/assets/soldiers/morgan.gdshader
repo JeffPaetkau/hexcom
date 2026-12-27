@@ -1,46 +1,36 @@
-// What Sgt. Morgan wears and carries: his own baked colours, relief and wear. Far away he is lifted off the ground behind him like the others.
+// What Sgt. Morgan wears and carries: his own baked colours, relief and wear, his shirt and trousers printed as his mates' are.
 shader_type spatial;
 render_mode cull_disabled;
 
-uniform sampler2D base : source_color, filter_linear_mipmap_anisotropic;     // a: marks for far off, 0.5 pale, 1 cyan
+uniform sampler2D base : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D orm : filter_linear_mipmap_anisotropic;                 // a: how much it shines
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic;
-uniform float near_by = 7.0;
-uniform float far_off = 32.0;
-uniform vec3 lighter = vec3(4.2, 3.9, 3.3);
-uniform float marked = 1.0;                                                  // 0: the picture has no marks (the carbine)
-uniform vec3 mark : source_color = vec3(0.16, 0.74, 0.88);
-uniform vec3 pale : source_color = vec3(0.80, 0.80, 0.77);
+uniform sampler2D print_ : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform vec3 webbing : source_color = vec3(0.36, 0.33, 0.25);
+uniform float dressed = 1.0;                                              // 0: no clothes on this sheet (the carbine)
 
 // The numbers are soldier.gdshader's, so that whoever sets them need not know which of the two he has.
-instance uniform vec3 rim : source_color, instance_index(2) = vec3(0.5, 0.7, 1.0);
-instance uniform float rim_power : instance_index(3) = 0.12;
-instance uniform float lift : instance_index(4) = 0.14;
 instance uniform float stout : instance_index(10) = 0.0;
 
-void vertex() { VERTEX += NORMAL * stout * smoothstep(near_by, far_off, length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)); }
+void vertex() { VERTEX += NORMAL * stout * smoothstep(12.0, 40.0, length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)); }
 
 void fragment() {
 	vec4 o = texture(orm, UV);
-	float away = smoothstep(near_by, far_off, length(VERTEX));
-	vec4 worn = texture(base, UV);
-	vec3 colour = worn.rgb;
-	// His own cloth is nearly as dark as theirs. From up there it is lighter in its own colours, and he shows marks as his squad does: cyan on
-	// the shoulders and the pack, pale on forearms and knees (base.a). Close by there is only himself.
-	vec3 lit = colour * lighter;
-	vec3 seen = mix(lit, pale * (0.45 + 1.3 * sqrt(colour.g)), marked * smoothstep(0.2, 0.4, worn.a));
-	float ours = marked * smoothstep(0.55, 0.80, worn.a);
-	seen = mix(seen, mark * (0.55 + 1.2 * sqrt(colour.g)), ours);
-	colour = mix(colour, min(seen, vec3(0.9)), away);
-	ALBEDO = colour;
+	vec3 colour = texture(base, UV).rgb;
+	// His sheet is four by four squares (SHEET in morgan.py): his trousers and shirt lie in two of them, carrier and belt in five more.
+	vec2 at = UV * 4.0;
+	float cloth = dressed * step(2.0, at.y) * step(at.y, 3.0) * step(at.x, 2.0);
+	float gear = dressed * max(step(at.y, 2.0) * step(at.x, 2.0), step(3.0, at.y) * step(at.x, 1.0));
+	float grey = dot(colour, vec3(0.333));
+	// Folds and seams, less deep than on his own dark cloth; his gaiter and what is much paler than cloth stays as it is.
+	vec3 printed = texture(print_, UV * 9.0).rgb * clamp(pow(grey / 0.018, 0.62) * 0.88, 0.25, 1.35);
+	colour = mix(colour, printed, cloth * (1.0 - smoothstep(0.12, 0.2, grey)));
+	colour = mix(colour, mix(colour * 1.6, webbing * clamp(pow(grey / 0.028, 0.75), 0.15, 2.0), 0.6), gear);
+	ALBEDO = min(colour, vec3(0.75));
 	AO = o.r;
-	AO_LIGHT_AFFECT = 0.1 + 0.25 * away;
-	ROUGHNESS = o.g;
+	AO_LIGHT_AFFECT = 0.2;
+	ROUGHNESS = max(o.g, 0.8 * cloth);
 	METALLIC = o.b;
-	SPECULAR = o.a;
+	SPECULAR = mix(o.a, 0.22, max(cloth, gear));
 	NORMAL_MAP = texture(relief, UV).rgb;
-	NORMAL_MAP_DEPTH = 1.0 - 0.4 * away;
-	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), mix(3.5, 1.7, away));
-	float above = 0.55 + 0.45 * dot(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-	EMISSION = rim * edge * above * rim_power * mix(0.0, 1.0, away) + (colour * lift + mark * 0.22 * ours) * away;
 }

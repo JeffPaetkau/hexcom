@@ -1,41 +1,50 @@
-# Where it stands (2026-12-26, midday)
+# Where it stands (2026-12-27, morning)
 
-One raid is playable from briefing to debrief: `play.cmd`. 256 rules tests pass. At 4K on Jeff's PC it runs at 59 fps on average, 46 to 52 in
-the first seconds; graphics time is nearly used up (15 to 16 of 16.7 ms), so anything added must be saved elsewhere.
+One raid is playable from briefing to debrief: `play.cmd`. Four equal trainees against equal guards; "Specialists" in the briefing keeps the old
+squads. 274 rules tests pass. At 4K on Jeff's PC it holds 60 fps in both cameras; the graphics card uses 10 to 16 of 16.7 ms, tightest indoors from
+behind the soldier, where the picture is drawn a little coarser (0.50 for 0.55) after some seconds at 55 to 58. When time is short, scenery gives way
+before soldiers.
 
-**For Jeff to judge** (all marked [ours] in design.md): overwatch suggests holding while the raid is a secret; the gate as the hard way in;
-Normal's difficulty; about 16 rounds a raid, longer than the 8 to 14 aimed at; smoke; which of the three reach styles in the options.
+**What Jeff said after finishing the raid (2026-12-26, evening, Normal).** Difficulty about right: keep it there. The confusion over who is where
+and who knows what feels like a real operation: do not explain it away. Too cartoonish in look, sound and movement: **photorealism is the focus**, see
+[look.md](look.md), and **the soldiers matter more than the setting**. Different speeds and abilities, or a loadout screen, come later.
+Time must be felt to pass when others act unseen.
 
-**How hard it is.** A bot wins 83 / 71 / 31 % on Easy / Normal / Hard (112 raids each); by the gate on Hard about one in nine. A play-tester who
-thinks won 4 of 6 on the first builds and 3 of 8 since. The bot compares versions; it does not say how hard the game is for a person.
+**New since then, not yet judged by Jeff**
+- The station from scans; both armies in cloth and real kit with one service rifle; eleven faces.
+- Movement from recordings (walk, run, limp, falls, idling); trained aim and ready positions. Drawn speed is capped at human pace.
+- Gunfire and steps from recordings, with distance, walls and echo. No stings, music off.
+- A sober screen with a mission clock that runs on while others act unseen.
+- The camera behind the active soldier (M; the free one is the default). A guard not in sight now is a veil in the shape of a soldier.
+
+**How hard it is.** On Normal a bot wins 77 of 160 raids with trainees (83 in the version Jeff finished) and loses 2.95 of 4 soldiers a raid.
+Easy and Hard with trainees: 116 and 32 of 160. The bot compares versions; it does not say how hard the game is for a person.
 
 **Known and left**
-- Nobody has listened to the sound: only levels, timing and spectra were measured. `bash tools/sound/test.sh out.wav` writes a minute of it to listen to.
-- A real mouse has not been tried; everything was clicked with made-up events. Most worth trying: right button held, Escape, let go, resume.
-- One frame of 30 to 65 ms as the first turn opens, and single ones of 50 to 86 ms in a big fight.
+- The climb, the throw and the sideways fall are worked out by hand, not recorded (no clip shows them).
+- Loading: the briefing answers after about 3 s and the raid can begin after 11 to 13 (14 the first time after a new build: how the clothes hang is
+  then kept in `user://worn`). The longest standstill meanwhile is half a second, seldom one; 0.3 was the aim. It is the engine taking in what the other
+  thread has just made, the ground last: putting the outpost in piece by piece did not shorten it.
+- Standing still, a man may be up to 14 cm inside what he crouches against (the water tank).
+- The camera behind him loses him for up to half a second behind a rock or a corner he stands right against, while it goes round; whoever is watched is
+  off the free picture in 3 % of frames.
+- Morgan's thin aerial comes and goes at 14 m, where he changes his level of detail; lying on a wall the vest stands off a man's back and shows the
+  ground through. The other changes of level (9 and 25 m) cannot be seen, standing or walking.
+- At 4K a few frames of 33 ms and more with the game idle: between the card and the screen, cause not found. In a whole raid the longest is 70 ms, when
+  the first round begins; the 135 ms in `--measure` runs are the measuring's own (a scenario taken up in the middle, a memory clean-up at the end).
+- Voices and radio, wind, generator, explosion, doors, bullet hits, glass and cloth are still made by formula. Real ones need new downloads.
+- No person has listened to the sound or tried the camera behind the soldier for a whole raid.
 - On overwatch, the player is not told why no shot was offered at somebody who crossed the arc.
-- Crossing the yard from the gate under overwatch is what loses that raid: look at the cover there, not at the guards' aim or the relief.
-- The third trooper's head never appears: only two are off duty.
 
-**After Jeff's first evening with it (2026-12-26).** Low walls are vaulted and not walked through; somebody alert knows of a man within 4 m all
-round him; the siren dies away; Morgan is the real model. His files are in `game/assets/soldiers/morgan` on Jeff's PC only (git ignores them: the
-repository is public and Jeff has not said they may be published); without them he is the plain figure. `art/characters/tactical/morgan.sh` makes
-them again.
+**Waiting for Jeff's word**
+- A real health bar on every guard in sight.
+- Morgan's files on GitHub. They are in `game/assets/soldiers/morgan` on Jeff's PC only (the repository is public; git ignores them). Without
+  them he is a plain figure; `art/characters/tactical/morgan.sh` makes them again.
+- Whether one guard firing at two of ours in a round felt unfair (reactions allow it; about 3 % of guards' rounds with a shot).
+- Overwatch suggesting to hold while the raid is a secret; the gate as the hard way in; about 19 rounds a raid.
 
-Waiting for Jeff's word: a real health bar on every guard in sight; Morgan's files on GitHub.
-
-**The morning of 2026-12-26, after more of Jeff's play.** Grenade and smoke are grey without the points. Z shows how far a soldier can shoot and
-see. A guard once recognised and now out of sight is always one faded figure. Jeff: "Movement seems about right. Seeing seems too short", so the
-yard, pad and gate were opened up (git tag `before-open-ground` is the old layout). Outdoors a line within 50 m went from 21 to 26 % for
-men who did not choose their spots against each other. The bot now wins 59 % on Normal instead of 69 (160 raids each). Then, at Jeff's word ("do both"): the **free turn** at the end of a move towards one newly
-seen guard (106 of 160 won), and **peeking** past corners and low walls (83 of 160; git tag `before-peeking`). Most of that drop is the guards
-choosing corners; if Jeff finds it too hard, make them do so less and leave the player's peeking alone. For the bot, peeking hardly changed how much is
-seen (45 % of guards who come up on a move are gone at its end). Shins and feet still clip into walls in tight places while leaning.
-
-**Jeff finished the raid (2026-12-26, evening, Normal).** Difficulty about right: keep it there. The confusion over who is where and who knows what
-feels like a real operation: do not explain it away. Too cartoonish in look, sound and movement: **photorealism is the focus**, see [look.md](look.md).
-Different speeds and abilities come later: the raid is to be fought by equal trainees first. Time must be felt to pass when others act unseen. To
-try: the camera kept over the active soldier, so that the player sees about what he sees.
+**Ways back** (git tags): `before-photoreal` is the version Jeff finished; `before-peeking` and `before-open-ground` are older layouts and rules.
+`tonight-joined-1`, `-2` and so on are the stages of the night of 26 December (on Jeff's PC).
 
 **The play-test tool** is on branch `play` (`tools/play`): it plays a raid in text with only what the screen tells. Worth more than any number
 of bot matches. Merge the build into it before each round.

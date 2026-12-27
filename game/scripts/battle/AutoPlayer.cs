@@ -55,7 +55,7 @@ public sealed class AutoPlayer
             if ((_wait -= delta) > 0) return;
             _order = null;
             ReactionOption answer;
-            try { answer = _mind.React(_referee.View, offer); }
+            try { using (Stalls.Of("bot")) answer = _mind.React(_referee.View, offer); }
             catch (Exception e)
             {
                 GD.Print($"FAULT the bot's reaction: {e}");
@@ -72,7 +72,7 @@ public sealed class AutoPlayer
             var turn = _referee.Battle.Round * 100 + me.Id;
             _orders = turn == _turnClock ? _orders + 1 : 0;
             _turnClock = turn;
-            try { _order = _orders > 30 ? new EndTurnOrder() : _mind.Decide(_referee.View, me); }
+            try { using (Stalls.Of("bot")) _order = _orders > 30 ? new EndTurnOrder() : _mind.Decide(_referee.View, me); }
             catch (Exception e)
             {
                 GD.Print($"FAULT the bot's mind: {e}");

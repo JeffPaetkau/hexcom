@@ -81,15 +81,26 @@ public sealed partial class Cast : Node3D
         var role = own?.Role ?? _stage.Best(id)?.Mind.Role;
         actor = new Actor { Id = id, Side = side, Role = role, Figure = _make(id, side, role), Feet = feet, Bearing = bearing, Wanted = bearing };
         _actors[id] = actor;
+        actor.Figure.Beside = () => Near(actor);
         AddChild(actor.Figure.Node);
         actor.Figure.Show(Showing.Hidden, 0f);
         actor.Figure.Drive(feet, bearing, 0f, false, 0);
         return actor;
     }
 
+    /// <summary>The nearest of his own side he would look round at: not down, in the picture, and no further than across a street.</summary>
+    private Vector3? Near(Actor me)
+    {
+        (Actor? best, var least) = ((Actor?)null, 9f);
+        foreach (var other in _actors.Values)
+            if (other != me && other.Side == me.Side && !other.Down && other.Showing != Showing.Hidden && other.Feet.DistanceTo(me.Feet) is var far && far < least) (best, least) = (other, far);
+        return best?.Feet;
+    }
+
     /// <summary>Put everybody where the stage has them and show them as it allows: after a snapshot, when nothing is being played.</summary>
     public void Settle(bool atOnce = false)
     {
+        using var part = Stalls.Of("cast.settle");
         foreach (var own in _stage.Own)
         {
             var at = _footing.At(own.Hex);
@@ -124,6 +135,7 @@ public sealed partial class Cast : Node3D
     /// <summary>How each should be drawn now. Cheap: called whenever the stage changed.</summary>
     public void Look()
     {
+        using var part = Stalls.Of("cast.look");
         foreach (var actor in _actors.Values.ToList())
         {
             if (actor.Side == Side.Hostile) Recast(actor);
@@ -139,11 +151,28 @@ public sealed partial class Cast : Node3D
         }
     }
 
+    /// <summary>With the camera behind one of ours: whose eyes what is solid in the picture is seen with. Null for whoever's turn it is.</summary>
+    public int? Eyes
+    {
+        get => _eyes;
+        set
+        {
+            if (_eyes == value) return;
+            _eyes = value;
+            Look();
+        }
+    }
+
+    private int? _eyes;
+
     private Showing How(Actor actor)
     {
         if (_stage.OwnOf(actor.Id) is { } own) return own.Left ? Showing.Hidden : Showing.Solid;
-        if (actor.Down || actor.Held) return Showing.Solid;
-        if (_stage.Best(actor.Id) is not { } best || !Drawn(best)) return Showing.Hidden;
+        if (actor.Down) return Showing.Solid;
+        var known = _stage.Best(actor.Id) is { } best && Drawn(best);
+        if (Eyes is { } eyes && (known || actor.Held)) return _stage.ContactOf(eyes, actor.Id) is { InView: true } ? Showing.Solid : Showing.Faint;
+        if (actor.Held) return Showing.Solid;
+        if (!known) return Showing.Hidden;
 
         // On the enemy's turn the player sees whatever any of ours sees; on ours it matters who.
         if (_stage.Active is not { } active) return Showing.Solid;
@@ -214,6 +243,7 @@ public sealed partial class Cast : Node3D
 
     public override void _Process(double delta)
     {
+        using var part = Stalls.Of("cast");
         var frame = Engine.GetProcessFrames();
         EndPoses(delta);
         foreach (var actor in _actors.Values)
@@ -241,8 +271,9 @@ public sealed partial class Cast : Node3D
             if (actor.Showing == Showing.Hidden || (standingOnly && actor.Down)) continue;
 
             var top = actor.Crouched ? 1.25f : 1.85f;
-            var low = actor.Feet + Vector3.Up * 0.35f;
-            var points = Geometry3D.GetClosestPointsBetweenSegments(origin, origin + direction * 600f, low, actor.Feet + Vector3.Up * (top - 0.25f));
+            // Where he is drawn, which beside a wall or leaning is not quite where he belongs.
+            var feet = actor.Down ? actor.Feet : actor.Figure.Node.GlobalPosition with { Y = actor.Feet.Y };
+            var points = Geometry3D.GetClosestPointsBetweenSegments(origin, origin + direction * 600f, feet + Vector3.Up * 0.35f, feet + Vector3.Up * (top - 0.25f));
             var gap = points[0].DistanceTo(points[1]);
             var along = origin.DistanceTo(points[0]);
             if (gap > 0.42f || along >= nearest) continue;

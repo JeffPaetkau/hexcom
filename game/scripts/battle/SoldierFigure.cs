@@ -14,10 +14,15 @@ public sealed class SoldierFigure : IFigure
     private Showing _showing = Showing.Solid;
     private bool _placed;
 
-    public SoldierFigure(SoldierLook look, Func<Vector3, float>? solid = null)
+    public SoldierFigure(SoldierLook look, Solids? solid = null, Solids? barrier = null)
     {
         _soldier = Soldier.Create(look);
-        _soldier.Solid = solid;
+        _soldier.Cue += (cue, _) => Threw |= cue == SoldierCue.Released;
+        if (solid is not null) (_soldier.Solid, _soldier.Lie) = (solid.Depth, solid.Ground);
+        if (barrier is null) return;
+        _soldier.Barrier = barrier.Depth;
+        _soldier.Away = barrier.Away;
+        _soldier.SeatNear = barrier.Seat;
     }
 
     public Node3D Node => _soldier;
@@ -36,7 +41,8 @@ public sealed class SoldierFigure : IFigure
 
     public void Cross(Crossing crossing, float share)
     {
-        if (crossing.Height is { } height) _soldier.MoveOver(crossing.To, height, crossing.Middle, share);
+        CrossedOn = Engine.GetProcessFrames();
+        if (crossing.Height is { } height) _soldier.MoveOver(crossing.From, crossing.To, height, crossing.Middle, crossing.Thick, crossing.Clear, share, crossing.Square, crossing.Slide, crossing.Climbs);
         else _soldier.MoveUp(crossing.To, share);
     }
 
@@ -59,13 +65,41 @@ public sealed class SoldierFigure : IFigure
 
     public bool LeanedOut => _soldier.LeanedOut;
 
+    public bool Threw { get; private set; }
+
+    /// <summary>For checks: whether he sits, idles or stands ready.</summary>
+    public string Doing => _soldier.Doing;
+
+    /// <summary>For checks: the frame he was last on his way over something, and where his joints and his weapon are.</summary>
+    public ulong CrossedOn { get; private set; }
+
+    public System.Collections.Generic.IEnumerable<(string Part, Vector3 At)> Outline() => _soldier.Outline();
+
     public Vector3 Fire(Vector3 at)
     {
         _soldier.Fire();
         return _soldier.MuzzlePosition;
     }
 
-    public void Hit(Vector3 from) => _soldier.Flinch(from - _soldier.GlobalPosition);
+    public void Shy(Vector3 from, float strength)
+    {
+        _soldier.Shy(from, strength);
+        ShiedOn = Engine.GetProcessFrames();
+    }
+
+    /// <summary>The frame in which something last made him duck.</summary>
+    public ulong ShiedOn { get; private set; }
+
+    public Func<Vector3?>? Beside { set => _soldier.Beside = value; }
+
+    private int _hits;
+
+    public void Hit(Vector3 from)
+    {
+        _soldier.Flinch(from - _soldier.GlobalPosition);
+        // One hit he can walk off, nearly; after the second he limps badly.
+        _soldier.Wounded(++_hits == 1 ? 0.55f : 1);
+    }
 
     public void Fall(Vector3 from, bool atOnce)
     {
@@ -88,6 +122,7 @@ public sealed class SoldierFigure : IFigure
                 _soldier.Radio();
                 break;
             case Deed.Throw:
+                Threw = false;
                 _soldier.Throw(_soldier.GlobalPosition - _soldier.GlobalBasis.Z * 10f);
                 break;
         }
@@ -98,7 +133,7 @@ public sealed class SoldierFigure : IFigure
         if (how != Showing.Hidden)
         {
             _soldier.Visible = true;
-            _soldier.SetHighlight(how == Showing.Outline ? SoldierHighlight.Outline : SoldierHighlight.None, seconds);
+            _soldier.SetHighlight(how switch { Showing.Outline => SoldierHighlight.Outline, Showing.Faint => SoldierHighlight.Faint, _ => SoldierHighlight.None }, seconds);
         }
         if (how == Showing.Hidden || _showing == Showing.Hidden) _soldier.Fade(how == Showing.Hidden ? 0f : 1f, seconds);
         _showing = how;

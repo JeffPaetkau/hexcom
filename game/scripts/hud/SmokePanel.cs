@@ -21,6 +21,9 @@ public sealed record SmokeView
 
     /// <summary>The chance that it hits something on the way and bursts early, 0 to 1. Said when it is worth saying.</summary>
     public float FallsShort { get; init; }
+
+    /// <summary>He has to lean out for it.</summary>
+    public bool Leaning { get; init; }
     public IReadOnlyList<GivesAway> GivesAway { get; init; } = Array.Empty<GivesAway>();
 
     /// <summary>Why it cannot be thrown there. The panel then shows this instead.</summary>
@@ -39,11 +42,9 @@ public sealed record SmokeCut(string Ours, string Theirs, float Before, float Af
 /// <summary>Right, while smoke is in hand: whom it hides from whom, and for how long.</summary>
 public partial class SmokePanel : ThrowPanel
 {
-    private const float Row = 23f;
+    private const float Row = 20f;
     private const int Rows = 7;
     private SmokeView? _shown;
-
-    protected override Color Accent => Cyan;
 
     protected override bool Wants(HudState s)
     {
@@ -53,41 +54,41 @@ public partial class SmokePanel : ThrowPanel
 
     private static List<SmokeCut> Order(SmokeView v) => v.Cuts.OrderByDescending(c => c.Hidden).ThenByDescending(c => c.Before - c.After).Take(Rows).ToList();
 
-    private static int Lines(SmokeView v) => (v.ThinsRound is null ? 0 : 1) + (v.Cuts.Count > 0 ? 1 : 0) + (v.FallsShort >= WorthSaying ? 1 : 0) + v.GivesAway.Count;
+    private static int Lines(SmokeView v) => (v.ThinsRound is null ? 0 : 1) + (v.Cuts.Count > 0 ? 1 : 0) + (v.FallsShort >= WorthSaying ? 1 : 0) + (v.Leaning ? 1 : 0) + v.GivesAway.Count;
 
     protected override float HeightOf()
     {
         if (_shown is not { } v) return 100;
         if (v.Refusal is not null) return RefusedTall;
         var shown = Order(v);
-        var height = 48f;
+        var height = 38f;
         if (shown.Count == 0) height += 30;
         else
         {
             var kinds = shown.Select(c => c.Hidden).Distinct().Count();
             height += kinds * 20 + shown.Count * Row + (v.Cuts.Count > Rows ? 20 : 0) + 6 * kinds;
         }
-        return height + (Lines(v) > 0 ? Lines(v) * 22 + 14 : 4) + Foot;
+        return height + (Lines(v) > 0 ? Lines(v) * 19 + 14 : 4) + Foot;
     }
 
     protected override void Paint()
     {
         if (_shown is not { } v) return;
-        this.Words(new Vector2(Pad, 13), Fit(v.Name, Strong, 21, W - 2 * Pad), Strong, 21, Ink);
+        this.Words(new Vector2(Pad, 9), Fit(v.Name, Strong, 18, W - 2 * Pad), Strong, 18, Ink);
         if (v.Refusal is { } no) { PaintRefusal(no); return; }
 
-        var y = 48f;
+        var y = 38f;
         var shown = Order(v);
         if (shown.Count == 0)
         {
-            this.Words(new Vector2(Pad, y + 3), "Hides nobody from those we know of", Body, 16, Soft);
+            this.Words(new Vector2(Pad, y + 3), "Hides nobody from those we know of", Body, 15, Soft);
             y += 30;
         }
         else
         {
             foreach (var group in shown.GroupBy(c => c.Hidden))
             {
-                this.Label(new Vector2(Pad, y), group.Key ? "Hides" : "Harder to see", group.Key ? Good : Amber, 12);
+                this.Words(new Vector2(Pad, y), group.Key ? "Hides" : "Harder to see", Body, 14, Faint);
                 y += 20;
                 foreach (var c in group) { PaintCut(c, y); y += Row; }
                 y += 6;
@@ -96,13 +97,14 @@ public partial class SmokePanel : ThrowPanel
         }
 
         if (Lines(v) > 0) PaintRule(ref y);
+        if (v.Leaning) PaintLeaning(ref y);
         if (v.ThinsRound is { } thins)
-            PaintLine(ref y, "clock", v.GoneRound is { } gone ? $"Thins in round {thins}, gone in round {gone}" : $"Thins in round {thins}", Cyan, false);
+            PaintLine(ref y, v.GoneRound is { } gone ? $"Thins in round {thins}, gone in round {gone}" : $"Thins in round {thins}", Soft);
         // Easily forgotten, and the whole price of it.
-        if (v.Cuts.Count > 0) PaintLine(ref y, "eye-closed", "Works both ways: you see less too", Soft, false);
-        if (v.FallsShort >= WorthSaying) PaintLine(ref y, "warning", $"{Percent(v.FallsShort)} to catch on something first", Amber, true);
+        if (v.Cuts.Count > 0) PaintLine(ref y, "Works both ways: you see less too", Soft);
+        if (v.FallsShort >= WorthSaying) PaintLine(ref y, $"{Percent(v.FallsShort)} to catch on something first", Amber);
         foreach (var away in v.GivesAway) PaintAway(ref y, away);
-        PaintThrow(v.Cost, Cyan);
+        PaintThrow(v.Cost, Ink);
     }
 
     /// <summary>"Reyes from Tower watch", which with the word over it is a sentence.</summary>
@@ -112,11 +114,11 @@ public partial class SmokePanel : ThrowPanel
         var unsure = old || c.Possible;
         var quiet = unsure ? 0.65f : 1f;
         var tail = old ? Ago(c.SeenAgo!.Value) : c.Possible ? "maybe" : c.Hidden ? "" : $"{Mathf.RoundToInt(c.Before * 100)} → {Mathf.RoundToInt(c.After * 100)}%";
-        var room = W - 2 * Pad - (tail == "" ? 0 : HudStyle.Width(tail, Strong, 16) + 10);
+        var room = W - 2 * Pad - (tail == "" ? 0 : HudStyle.Width(tail, Strong, 15) + 10);
         var x = Pad;
-        x += this.Words(new Vector2(x, y), Fit(c.Ours, Strong, 17, 100), Strong, 17, Cyan.Fade(quiet)) + 5;
-        x += this.Words(new Vector2(x, y + 1), c.Hidden ? "from" : "for", Body, 16, Soft.Fade(quiet)) + 5;
-        this.Words(new Vector2(x, y), Fit(c.Theirs, Strong, 17, Pad + room - x), Strong, 17, new Color(1f, 0.62f, 0.55f).Fade(quiet));
-        if (tail != "") this.WordsRight(new Vector2(W - Pad, y + 1), tail, unsure ? Body : Strong, unsure ? 14 : 16, unsure ? Faint.Lerp(Soft, 0.4f) : Ink);
+        x += this.Words(new Vector2(x, y), Fit(c.Ours, Strong, 15, 100), Strong, 15, Ours.Fade(quiet)) + 5;
+        x += this.Words(new Vector2(x, y), c.Hidden ? "from" : "for", Body, 15, Soft.Fade(quiet)) + 5;
+        this.Words(new Vector2(x, y), Fit(c.Theirs, Strong, 15, Pad + room - x), Strong, 15, Theirs.Fade(quiet));
+        if (tail != "") this.WordsRight(new Vector2(W - Pad, y), tail, unsure ? Body : Strong, unsure ? 14 : 15, unsure ? Faint.Lerp(Soft, 0.4f) : Ink);
     }
 }

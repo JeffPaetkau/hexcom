@@ -12,6 +12,9 @@ public sealed record RosterEntry
 
     public required Role Role { get; init; }
 
+    /// <summary>What he is called on paper, if his role alone would say too much of him: "Trainee". Null for the role's own word.</summary>
+    public string? Title { get; init; }
+
     public required Firearm Weapon { get; init; }
 
     /// <summary>Where he starts; the nearest free standable hex to it is his.</summary>

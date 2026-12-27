@@ -41,6 +41,9 @@ public sealed record OrderPlan(
     /// </summary>
     public IReadOnlyList<Threat> CouldFire { get; init; } = System.Array.Empty<Threat>();
 
+    /// <summary>For something thrown, when it can be: how it goes.</summary>
+    public ThrowPlan? Throw { get; init; }
+
     /// <summary>For an order that opens a door, and for a move through one (the first on the way): what that lays open. Null for all others.</summary>
     public DoorPlan? Door { get; init; }
 }
@@ -109,6 +112,12 @@ public sealed record ShotPlan(int Shooter, int Target, FireMode Mode, double Ran
     /// <summary>The other is leaning, and his head and shoulder are all there is to hit.</summary>
     public bool AtLeaning { get; init; }
 }
+
+/// <summary>How something is thrown, straight at where it is aimed.</summary>
+/// <param name="From">Where it leaves his hand.</param>
+/// <param name="Peak">How far it rises above the straight line between the two, in the middle.</param>
+/// <param name="Leans">He has to lean out past something for it, and <paramref name="From"/> is out there.</param>
+public sealed record ThrowPlan(Spot From, double Peak, bool Leans);
 
 /// <summary>Where a cloud would stand, thrown straight, and what it would hide.</summary>
 /// <param name="Cloud">Its shape on the ground as the thrower's side knows it.</param>

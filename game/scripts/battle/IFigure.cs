@@ -1,3 +1,4 @@
+using System;
 using Godot;
 using Hexcom.Rules.Battles;
 using Side = Hexcom.Rules.Side;
@@ -14,6 +15,9 @@ public enum Showing
 
     /// <summary>Only a squadmate does.</summary>
     Outline,
+
+    /// <summary>The same with the camera behind one of ours: only just there, so that what is solid is what he sees.</summary>
+    Faint,
 }
 
 /// <summary>Something done once with the whole body or the hands.</summary>
@@ -22,7 +26,12 @@ public enum Deed { Throw, Reload, Cool, Use, Call }
 /// <summary>Something in the way that is climbed and not walked.</summary>
 /// <param name="Height">Of its top above his feet; null for a ladder.</param>
 /// <param name="Middle">How far along the way the middle of it is, 0 to 1.</param>
-public sealed record Crossing(Vector3 From, Vector3 To, float? Height, float Middle = 0.5f);
+/// <param name="Thick">How much of the way it takes up, metres.</param>
+/// <param name="Clear">The height that is open above its top: a window has a lintel.</param>
+/// <param name="Square">Straight across it.</param>
+/// <param name="Slide">How far to his right he goes over it, to have enough of it on both sides.</param>
+/// <param name="Climbs">There is not enough of it to lie down on.</param>
+public sealed record Crossing(Vector3 From, Vector3 To, float? Height, float Middle = 0.5f, float Thick = 0.3f, float Clear = 9f, Vector3? Square = null, float Slide = 0f, bool Climbs = false);
 
 /// <summary>What the playback asks of a soldier's body. One implementation wraps the soldiers' own figures; the other is a peg for the time before them.</summary>
 public interface IFigure
@@ -50,9 +59,18 @@ public interface IFigure
 
     void Hit(Vector3 from);
 
+    /// <summary>Something went close past him or burst near by and did him no harm: he ducks. 0 to 1.</summary>
+    void Shy(Vector3 from, float strength);
+
+    /// <summary>Where the one beside him is, for whoever has time to look round.</summary>
+    Func<Vector3?>? Beside { set; }
+
     void Fall(Vector3 from, bool atOnce);
 
     void Do(Deed deed, float seconds);
+
+    /// <summary>What he was last told to throw has left his hand.</summary>
+    bool Threw { get; }
 
     void Show(Showing how, float seconds);
 
@@ -102,9 +120,15 @@ public sealed partial class PegFigure : Node3D, IFigure
 
     public bool LeanedOut { get; private set; }
 
+    public bool Threw => true;
+
     public Vector3 Fire(Vector3 at) => ToGlobal(new Vector3(0.18f, _crouched ? 0.95f : 1.35f, -0.85f));
 
     public void Hit(Vector3 from) { }
+
+    public void Shy(Vector3 from, float strength) { }
+
+    public Func<Vector3?>? Beside { set { } }
 
     public void Fall(Vector3 from, bool atOnce)
     {
@@ -121,7 +145,7 @@ public sealed partial class PegFigure : Node3D, IFigure
     public void Show(Showing how, float seconds)
     {
         Visible = how != Showing.Hidden;
-        _skin.AlbedoColor = new Color(_skin.AlbedoColor, how == Showing.Outline ? 0.35f : 1f);
+        _skin.AlbedoColor = new Color(_skin.AlbedoColor, how is Showing.Outline or Showing.Faint ? 0.35f : 1f);
     }
 
     public void Highlight(bool on)
