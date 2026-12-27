@@ -24,6 +24,7 @@ internal sealed class PairWatch
 
     private sealed class Case { public ulong From, Last; public int Frames; public float Deepest; public string Where = ""; }
 
+    private int _told;
     private readonly Meeting _treads = new(), _stands = new();
     private readonly List<Case> _cases = new();
     private readonly Dictionary<(int, int), Case> _open = new();
@@ -50,6 +51,7 @@ internal sealed class PairWatch
                 var m = walks ? _treads : _stands;
                 m.Frames++;
                 if (deep > 0.05f) m.Bad++;
+                if (deep > 0.08f && _told++ % 6 == 0 && _told < 200) GD.Print($"TREAD {frame} #{a.Id} {rod.Name} {deep * 100:0} {(walks ? "walks" : "still")}: {((SoldierFigure)a.Figure).Boots()}");
                 if (deep > m.Deepest) (m.Deepest, m.Where) = (deep, $"{rod.Name} of #{a.Id}{Place(a, walks)}, frame {frame}");
             }
         }

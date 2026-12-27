@@ -112,10 +112,12 @@ public sealed class SoldierFigure : IFigure
     public (Vector3 Hips, Vector3 Neck, Vector3 Eye) Trunk => _soldier.Trunk;
 
     /// <summary>For checks: what he gives way and which shoulder he turns.</summary>
+    public string Boots() => _soldier.Boots();
+
     public string Given() => $"(off {_soldier.Aside.Length() * 100:0} of {_soldier.Berth.Length() * 100:0} cm, edge {_soldier.Edge:0.0}{_soldier.Room}, drawn {Node.GlobalPosition.X:0.00},{Node.GlobalPosition.Z:0.00} neck {Trunk.Neck.X:0.00},{Trunk.Neck.Y:0.00},{Trunk.Neck.Z:0.00})";
 
     /// <summary>What other men there are for his weapon, and for his boots.</summary>
-    public void Among(Func<Vector3, float> others, Func<Vector3, float, Vector3> fallen) => (_soldier.Others, _soldier.BesideThem) = (others, fallen);
+    public void Among(Func<Vector3, float> others, IUnderfoot fallen) => (_soldier.Others, _soldier.Fallen) = (others, fallen);
 
     private int _hits;
 
@@ -141,7 +143,7 @@ public sealed class SoldierFigure : IFigure
     public Action<Fx.Part, Vector3, float>? Lands { set => _soldier.Lands = value is null ? null : (part, at, speed) => value((Fx.Part)part, at, speed); }
 
     /// <summary>For checks: he has come to rest.</summary>
-    public bool Lies => _soldier.Bleeds is not null;
+    public bool Lies => _soldier.LiesStill;
 
     public void Do(Deed deed, float seconds)
     {

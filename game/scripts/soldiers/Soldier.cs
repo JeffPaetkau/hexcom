@@ -332,6 +332,9 @@ public partial class Soldier : Node3D
         _bled = -1;
     }
 
+    /// <summary>He has fallen, and nothing of him moves any more.</summary>
+    public bool LiesStill => _fallen is { Body.Asleep: true };
+
     /// <summary>Once he lies still, the place on the ground under his worst wound.</summary>
     public Vector3? Bleeds => _fallen is not { Body.Asleep: true } || _bleeds == 0 ? null : ToGlobal(Where(_wounds[(_bleeds - 1) % 2])) is var at && Lie is { } lie ? at with { Y = lie(at) } : at;
 

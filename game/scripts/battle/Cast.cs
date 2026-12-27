@@ -87,7 +87,7 @@ public sealed partial class Cast : Node3D
     private void Acquaint(Actor actor)
     {
         actor.Figure.Beside = () => Near(actor);
-        if (actor.Figure is SoldierFigure man) man.Among(at => _berths.Depth(actor, at), _berths.Beside);
+        if (actor.Figure is SoldierFigure man) man.Among(at => _berths.Depth(actor, at), _berths);
     }
 
     /// <summary>The figure for somebody, made if he has none yet.</summary>

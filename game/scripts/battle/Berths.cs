@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Hexcom.Game.Soldiers;
 
 namespace Hexcom.Game.Play;
 
@@ -9,7 +10,7 @@ namespace Hexcom.Game.Play;
 /// Two men close by each other: the one who walks keeps to his side and turns a shoulder, the one who stands gives him half a step. The places they belong
 /// to stay as they are; what is added is only ever in the picture, and gone again when they are past.
 /// </summary>
-internal sealed class Berths
+internal sealed class Berths : IUnderfoot
 {
     /// <summary>Between the middles of two men who pass: with their shoulders square, and turned as far as they turn.</summary>
     private const float Shoulders = 0.70f, Narrow = 0.46f;
@@ -63,11 +64,6 @@ internal sealed class Berths
             (own.Shape.Hips, own.Shape.Neck, own.Shape.Eye) = ((SoldierFigure)man.Figure).Trunk;
         }
 
-        // Nobody comes to stand on somebody who lies there.
-        if (_lies.Count > 0)
-            foreach (var man in men)
-                if (_own[man] is { } stands && stands.Speed.Length() < 0.3f && Beside(stands.Stands, 0) - stands.Stands is var clear && clear.LengthSquared() > 1e-4f) Add(stands, clear.LimitLength(0.3f), 0);
-
         for (var i = 0; i < men.Count; i++)
             for (var j = 0; j < i; j++) { Meet(men[i], men[j]); Before(men[i], men[j]); Before(men[j], men[i]); }
 
@@ -112,18 +108,40 @@ internal sealed class Berths
     }
 
     /// <summary>How high he has to lift his boots for whoever lies on his way.</summary>
-    private float High(Vector3 at, Vector3 speed)
+    private float High(Vector3 at, Vector3 speed) => Over(at, at + (speed with { Y = 0 }).LimitLength(1) * 0.55f, 0.26f);
+
+    public float Over(Vector3 from, Vector3 to) => Over(from, to, 0.10f);
+
+    private float Over(Vector3 start, Vector3 end, float wide)
     {
         var high = 0f;
         foreach (var rods in _lies.Values)
+        {
+            if (rods[0].A.DistanceSquaredTo(start) > 6) continue;
             foreach (var (a, b, round) in rods)
             {
-                if (Mathf.Abs(a.Y - at.Y) > 1) continue;
-                Vector3 from = at with { Y = 0 }, to = from + speed.LimitLength(1) * 0.55f;
-                var near = Geometry3D.GetClosestPointsBetweenSegments(from, to, a with { Y = 0 }, b with { Y = 0 });
-                if (near[0].DistanceTo(near[1]) < round + 0.26f) high = Mathf.Max(high, Mathf.Max(a.Y, b.Y) + round - at.Y);
+                if (Mathf.Abs(a.Y - start.Y) > 1) continue;
+                var near = Geometry3D.GetClosestPointsBetweenSegments(start with { Y = 0 }, end with { Y = 0 }, a with { Y = 0 }, b with { Y = 0 });
+                if (near[0].DistanceTo(near[1]) < round + wide) high = Mathf.Max(high, Mathf.Max(a.Y, b.Y) + round - start.Y);
             }
+        }
+
         return Mathf.Min(high, 0.55f);
+    }
+
+    public int Count => _lies.Count;
+
+    public bool Near(Vector3 at)
+    {
+        foreach (var rods in _lies.Values) foreach (var (a, b, round) in rods) if (Mathf.Abs(a.Y - at.Y) < 1 && Geometry3D.GetClosestPointToSegment(at, a, b).DistanceTo(at) < round + 0.75f) return true;
+        return false;
+    }
+
+    public float In(Vector3 at)
+    {
+        var deep = -1f;
+        foreach (var rods in _lies.Values) foreach (var (a, b, round) in rods) deep = Mathf.Max(deep, round - Geometry3D.GetClosestPointToSegment(at, a, b).DistanceTo(at));
+        return deep;
     }
 
     /// <summary>For checks: how deep a boot or a shin is in somebody who lies there.</summary>
