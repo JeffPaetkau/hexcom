@@ -18,6 +18,7 @@ public sealed partial class Battle
         public Hex Place;
         public double Blur;
         public Stance Stance;
+        public bool StanceKnown;
         public double? Heading;
 
         /// <summary>He was awake when last seen: the kind who puts his head round a corner. It counts only with a heading.</summary>
@@ -91,16 +92,56 @@ public sealed partial class Battle
             if (gain > 0.01)
             {
                 var to = observer.Dozing && track.New ? Believed(track.Certainty, gain, Metres(observer.Hex, subject.Hex), attention) : track.Certainty + gain;
-                Raise(track, to, LearnedBy.Sight, subject.Hex, 0);
-                track.Stance = subject.Stance;
-                track.Heading = subject.Facing;
-                track.Leans = subject.Alertness >= Alertness.Alert;
-                if (track.Certainty >= Rules.Noticing.Searching) track.Identified = true;
+                if (Math.Max(to, track.Certainty) >= Rules.Noticing.Searching)
+                {
+                    Raise(track, to, LearnedBy.Sight, subject.Hex, 0);
+                    MakeOut(track, subject);
+                }
+                else
+                {
+                    var (place, blur) = Glimpse(observer, subject);
+                    Raise(track, to, LearnedBy.Sight, place, blur);
+                    (track.Stance, track.StanceKnown, track.Heading, track.Leans) = (Stance.Standing, false, null, false);
+                }
             }
         }
 
         Settle(track);
         LookOver(observer, subject, ticks);
+    }
+
+    /// <summary>He is seen well enough to tell who he is, how he holds himself and which way he looks.</summary>
+    private static void MakeOut(Track track, Soldier subject)
+    {
+        (track.Stance, track.StanceKnown, track.Heading) = (subject.Stance, true, subject.Facing);
+        track.Leans = subject.Alertness >= Alertness.Alert;
+        track.Identified = true;
+    }
+
+    /// <summary>Dice of their own for where a glimpse seemed to be.</summary>
+    private readonly Random _glimpses;
+
+    /// <summary>Where each side has the thing that moved, and how far out that may be.</summary>
+    private readonly Dictionary<(Side Side, int Subject), (Hex Place, double Blur)> _glimpsed = new();
+
+    /// <summary>
+    /// Something moved, about there. The place is drawn once for the whole side and stands for as long as it is still true, whoever looks again and
+    /// however often: many looks at a man who has not moved tell no more than one. Only when he is no longer as near it as was said is another drawn.
+    /// </summary>
+    private (Hex Place, double Blur) Glimpse(Soldier observer, Soldier subject)
+    {
+        var key = (observer.Side, subject.Id);
+        if (_glimpsed.TryGetValue(key, out var held) && MayBe(held.Place, held.Blur)) return held;
+
+        var blur = Rules.Noticing.GlimpseBlur(Metres(observer.Hex, subject.Hex));
+        var places = new List<Hex>();
+        for (var q = -3; q <= 3; q++)
+        for (var r = -3; r <= 3; r++)
+            if (new Hex(subject.Hex.Q + q, subject.Hex.R + r) is var hex && Field.CanStand(hex) && MayBe(hex, blur)) places.Add(hex);
+        return _glimpsed[key] = (places.Count > 0 ? places[_glimpses.Next(places.Count)] : subject.Hex, blur);
+
+        // Whether it was at a window or up on a tower is plain even so.
+        bool MayBe(Hex hex, double within) => Metres(hex, subject.Hex) <= within && Field.BuildingAt(hex) == Field.BuildingAt(subject.Hex) && Field.OnDeck(hex) == Field.OnDeck(subject.Hex);
     }
 
     /// <summary>How sure a look makes somebody relaxed of a man he had no idea of: not sure enough to act on this turn, unless it is right in front of him.</summary>
@@ -149,6 +190,9 @@ public sealed partial class Battle
             Look(doer, other, ticks, moving: false);
         }
 
+        // A place is looked over as well for somebody who has fallen there unseen as for somebody who has walked away.
+        foreach (var fallen in FallenUnseen)
+            if (fallen.Side != doer.Side) LookOver(doer, fallen, ticks);
         FindBodies(doer);
     }
 
@@ -221,7 +265,7 @@ public sealed partial class Battle
         track.Blur = blur;
         (track.Confirmed, track.At) = (Round, Clock);
         track.Fresh = true;
-        if (how != LearnedBy.Sight) track.Heading = null;
+        if (how != LearnedBy.Sight) (track.Heading, track.StanceKnown) = (null, false);
 
         // What wakes him is more than his own eyes and ears if he is shot at, or told, or finds a friend dead: then he believes it at once.
         if (how is LearnedBy.BeingShot or LearnedBy.Flash or LearnedBy.Told or LearnedBy.Body) observer.Dozing = false;
@@ -253,13 +297,12 @@ public sealed partial class Battle
         {
             track.Place = subject.Hex;
             track.Blur = 0;
-            track.Stance = subject.Stance;
-            track.Heading = subject.Facing;
-            track.Leans = subject.Alertness >= Alertness.Alert;
+            MakeOut(track, subject);
             track.How = LearnedBy.Sight;
             (track.Confirmed, track.At) = (Round, Clock);
-            track.Fresh = track.Identified = true;
+            track.Fresh = true;
             SeeThrough(observer, subject);
+            SeeHowHurt(subject);
             if (Read(track, Rules.Noticing.RungOf(track.Certainty)) is { Alertness: not null } mind) _lastRead[(observer.Side, subject.Id)] = (mind, Round);
         }
         else if (had) (track.Confirmed, track.At) = (Round, Clock); // up to this moment he was watching
@@ -337,6 +380,7 @@ public sealed partial class Battle
             var to = shot
                 ? Math.Max(track.Certainty, bang.Certainty)
                 : Math.Max(track.Certainty, Math.Min(track.Certainty + gain * (1 - far / reach), Rules.Noise.SmallCeiling));
+            if (kind == NoiseKind.Voice) to = Math.Max(to, TakenForHim(listener, source));
             if (to <= track.Certainty && track.Certainty < Rules.Noticing.Searching) continue;
 
             Raise(track, to, LearnedBy.Sound, Smear(place, blur), blur);
@@ -357,15 +401,16 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// Somebody hurt cries out, for an ear on the other side that has no eye on him: otherwise a grenade that did its work looks like a miss. It is only
-    /// told. Nobody is surer of anybody for it, or more awake, since the shot or the burst has done that already.
+    /// Somebody hurt cries out, for an ear on the other side that has no eye on him: otherwise a grenade that did its work looks like a miss. If they
+    /// know already that he is about, that is where they now think he is. It makes nobody known who was not, since a cry does not say whose it is.
     /// </summary>
     private void CryOut(Soldier victim, int at)
     {
         var side = victim.Side.Other();
         if (InViewOf(side, victim) || _cried.Contains(victim.Id)) return;
 
-        var radius = victim.Down ? Rules.Noise.CryDown : Rules.Noise.Cry;
+        // As far for a man killed as for one hurt: who hears it does not hear which.
+        var radius = Rules.Noise.Cry;
         var heard = Opponents(victim).Select(o => (Who: o, Far: Earshot(o, victim.Hex)))
             .Where(h => h.Far < radius * (h.Who.Alertness == Alertness.Relaxed ? Rules.Noise.RelaxedEars : Rules.Noise.WaryEars) * h.Who.Stats.Perception / 10.0)
             .OrderBy(h => h.Far).ThenBy(h => h.Who.Id).ToList();
@@ -373,8 +418,25 @@ public sealed partial class Battle
 
         _cried.Add(victim.Id);
         var blur = Rules.Noise.BlurPerMetre * heard[0].Far;
-        Note(new NoiseHeard(NoiseKind.Cry, Smear(victim.Hex, blur, _echoes), blur, heard[0].Who.Id, heard.Select(h => h.Who.Id).ToArray(), false), side.Flag(), at);
+        var place = Smear(victim.Hex, blur, _echoes);
+        foreach (var (who, _) in heard)
+        {
+            var track = Of(who, victim);
+            var sure = Math.Max(track.Certainty, TakenForHim(who, victim));
+            if (sure < Rules.Noticing.Suspicious) continue;
+            Raise(track, sure, LearnedBy.Sound, place, blur);
+            Settle(track);
+        }
+
+        Note(new NoiseHeard(NoiseKind.Cry, place, blur, heard[0].Who.Id, heard.Select(h => h.Who.Id).ToArray(), false), side.Flag(), at);
     }
+
+    /// <summary>
+    /// How sure somebody is at the least that a voice is a certain man's: if his side is searching for that man already he takes it to be him,
+    /// though he may have heard nothing of him himself.
+    /// </summary>
+    private double TakenForHim(Soldier listener, Soldier heard)
+        => ContactOf(listener.Side, heard) is { Rung: >= Rung.Searching } ? Rules.Noticing.Searching : 0;
 
     /// <summary>Those who have cried out since the log was last written up: one burst, one cry.</summary>
     private readonly HashSet<int> _cried = new();
@@ -498,7 +560,7 @@ public sealed partial class Battle
     {
         var rung = Rules.Noticing.RungOf(track.Certainty);
         return new Contact(track.Observer, track.Subject, track.Certainty, rung, track.Place, track.Blur, track.Stance, track.Heading, track.How,
-            track.InView ? 0 : Round - track.Confirmed, track.InView, Read(track, rung)) { At = track.At, Leans = track.Leans };
+            track.InView ? 0 : Round - track.Confirmed, track.InView, Read(track, rung)) { At = track.At, Leans = track.Leans, StanceKnown = track.StanceKnown };
     }
 
     /// <summary>What can be told of his mind: the surer the observer and the plainer the view, the more.</summary>
@@ -547,6 +609,7 @@ public sealed partial class Battle
         return best.InView || last is null || last.At <= best.At ? contact : contact with
         {
             Place = last.Place, Blur = last.Blur, Stance = last.Stance, Heading = last.Heading, How = last.How, RoundsOld = Round - last.Confirmed, At = last.At,
+            StanceKnown = last.StanceKnown, Leans = last.Leans,
         };
     }
 

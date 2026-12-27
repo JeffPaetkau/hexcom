@@ -153,7 +153,7 @@ public sealed partial class Battle
 
         // Somebody certain of him looks where he is. He himself puts his head out only the way he faces.
         double Facing(int i) => i < steps!.Count - 1 ? steps[i].Facing : plan.Move!.EndFacing;
-        var faces = steps is { Count: > 0 } ? Facing(steps.Count - 1) : plan.Order is TurnOrder turn ? turn.Bearing : plan.Order is FireOrder { Target: var at } ? Bearing.Of(s.Hex, Of(s, _everyone[at]).Place) ?? s.Facing : s.Facing;
+        var faces = steps is { Count: > 0 } ? Facing(steps.Count - 1) : plan.TurnsTo is { } to ? to : plan.Order is TurnOrder turn ? turn.Bearing : plan.Order is FireOrder { Target: var at } ? Bearing.Of(s.Hex, Of(s, _everyone[at]).Place) ?? s.Facing : s.Facing;
         List<Threat>? threats = null;
         foreach (var contact in Contacts(s.Side))
         {

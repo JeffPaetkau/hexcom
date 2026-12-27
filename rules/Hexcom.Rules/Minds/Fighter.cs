@@ -123,6 +123,16 @@ internal sealed class Fighter
     }
 
     /// <summary>
+    /// Whether a grenade does more good than the same points spent shooting at any of them from where he stands, by the measure of <see cref="Shooting"/>,
+    /// with one of his own caught in it counting double against it.
+    /// </summary>
+    public bool BetterThrown(SideView view, Soldier me, IReadOnlyList<Threat> threats, OrderPlan toss)
+    {
+        var good = toss.Blast!.Victims.Sum(v => view.Own.Any(o => o.Id == v.Soldier) ? -2 * v.ExpectedDamage : v.ExpectedDamage + _model.DownBonus * 28 * v.DownChance);
+        return threats.All(t => Shooting(me, me.Hex, me.Stance, t, toss.Cost, false).Worth < good);
+    }
+
+    /// <summary>
     /// How many rounds he can expect to land. Everybody knows how a burst climbs and how the second and third hurried shot go wide, so nobody
     /// counts on them.
     /// </summary>
