@@ -51,6 +51,9 @@ public partial class SiteDemo : Node3D
             var size = (Value("--size") ?? "1920x1080").Split('x').Select(int.Parse).ToArray();
             window.Size = new Vector2I(size[0], size[1]);
             window.SetFlag(Window.Flags.NoFocus, true);
+            // As the raid is best drawn: smoothed over time, which steadies wires and the grain of shadows; several samples a pixel do neither.
+            GetViewport().UseTaa = true;
+            GetViewport().Msaa3D = Viewport.Msaa.Disabled;
         }
 
         if (Tools()) return;
@@ -64,7 +67,7 @@ public partial class SiteDemo : Node3D
         {
             var look = Value("--look") ?? "";
             var second = look.Contains("fsr2");
-            _bench = new SubViewport { Size = new Vector2I(3840, 2160), Scaling3DMode = second ? Viewport.Scaling3DModeEnum.Fsr2 : Viewport.Scaling3DModeEnum.Fsr, Scaling3DScale = Value("--scale") is { } sc ? Numbers(sc)[0] : 0.67f, FsrSharpness = second ? 0.6f : 0.2f, Msaa3D = second ? Viewport.Msaa.Disabled : Viewport.Msaa.Msaa2X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
+            _bench = new SubViewport { Size = new Vector2I(3840, 2160), Scaling3DMode = second ? Viewport.Scaling3DModeEnum.Fsr2 : Viewport.Scaling3DModeEnum.Fsr, Scaling3DScale = Value("--scale") is { } sc ? Numbers(sc)[0] : 0.67f, FsrSharpness = second ? 0.6f : 0.2f, Msaa3D = second || look.Contains("taa") ? Viewport.Msaa.Disabled : Viewport.Msaa.Msaa2X, UseTaa = look.Contains("taa"), RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
             AddChild(_bench);
             host = _bench;
             GetViewport().Disable3D = true;
@@ -237,7 +240,7 @@ public partial class SiteDemo : Node3D
             if (_frame < 260) return;
             _gpu.Sort();
             _cpu.Sort();
-            GD.Print($"3840x2160, FSR 0.67: GPU median {_gpu[_gpu.Count / 2]:F2} ms, 90% {_gpu[_gpu.Count * 9 / 10]:F2} ms; CPU draw {_cpu[_cpu.Count / 2]:F2} ms; "
+            GD.Print($"3840x2160, {_bench!.Scaling3DMode} {_bench.Scaling3DScale:F2}: GPU median {_gpu[_gpu.Count / 2]:F2} ms, 90% {_gpu[_gpu.Count * 9 / 10]:F2} ms; CPU draw {_cpu[_cpu.Count / 2]:F2} ms; "
                 + $"{RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} draws, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1000}k triangles, "
                 + $"{RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed) / 1048576} MB video memory");
             _bench.GetTexture().GetImage().SavePng(Value("--shot") ?? "bench.png");

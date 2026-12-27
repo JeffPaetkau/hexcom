@@ -63,12 +63,12 @@ internal static partial class Parts
         k.Push(new Transform3D(new Basis(Vector3.Right, Vector3.Back, Vector3.Down), at - P(0, 0, wide / 2)));
         if (tyre)
         {
-            k.Lathe(new Vector2[] { new(r * 0.62f, 0.02f), new(r * 0.90f, 0), new(r, 0.05f), new(r, wide - 0.05f), new(r * 0.90f, wide), new(r * 0.62f, wide - 0.02f) }, Paints.Rubber, 18);
+            k.Lathe(new Vector2[] { new(r * 0.55f, 0.02f), new(r * 0.90f, 0), new(r, 0.05f), new(r, wide - 0.05f), new(r * 0.90f, wide), new(r * 0.55f, wide - 0.02f) }, Paints.Rubber, 18);
             // Lugs, a dozen and a half to the round.
             for (var i = 0; i < 18; i++) { k.Push(Vector3.Zero, i * 20); k.Box(P(r, wide / 2, 0), P(0.035f, wide - 0.05f, 0.05f), Paints.Rubber, 0); k.Pop(); }
         }
-        k.Lathe(new Vector2[] { new(r * 0.62f, 0.02f), new(r * 0.52f, 0.05f), new(r * 0.24f, 0.09f), new(r * 0.22f, 0.02f), new(0, 0.02f) }.Reverse().ToArray(), hub, 14);
-        k.Lathe(new Vector2[] { new(r * 0.62f, wide - 0.02f), new(r * 0.52f, wide - 0.05f), new(r * 0.24f, wide - 0.09f), new(r * 0.22f, wide - 0.02f), new(0, wide - 0.02f) }, hub, 14);
+        k.Lathe(new Vector2[] { new(r * 0.56f, 0.02f), new(r * 0.50f, 0.06f), new(r * 0.24f, 0.09f), new(r * 0.22f, 0.02f), new(0, 0.02f) }.Reverse().ToArray(), hub, 14);
+        k.Lathe(new Vector2[] { new(r * 0.56f, wide - 0.02f), new(r * 0.50f, wide - 0.06f), new(r * 0.24f, wide - 0.09f), new(r * 0.22f, wide - 0.02f), new(0, wide - 0.02f) }, hub, 14);
         k.Pop();
     }
 
@@ -173,12 +173,12 @@ internal static partial class Parts
         var plain = rng.NextDouble() < 0.55;
         foreach (var s in new[] { -1f, 1f })
         {
-            var g = 0.46f + 0.10f * (float)rng.NextDouble();
+            var g = 0.38f + 0.09f * (float)rng.NextDouble();
             k.Scan(plain ? "barrier-tall" : "barrier", P(s * w / 4, 0, 0.03f * ((float)rng.NextDouble() - 0.5f)), P(w / 2 - 0.012f, h, d), (s < 0 ? 0 : 180) + 2.4f * ((float)rng.NextDouble() - 0.5f), new Color(g, g, g * 0.985f));
         }
     }
 
-    private static void ConcreteBlock(Kit k, float w, float d, float h) => k.Scan("barrier-tall", Vector3.Zero, P(w, h, d), 0, new Color(0.5f, 0.495f, 0.48f));
+    private static void ConcreteBlock(Kit k, float w, float d, float h) => k.Scan("barrier-tall", Vector3.Zero, P(w, h, d), 0, new Color(0.42f, 0.42f, 0.41f));
 
     /// <summary>Oil drums standing close together on nothing, two of them older than the rest.</summary>
     private static void Flasks(Kit k, float w, float d, float h)
@@ -320,9 +320,9 @@ internal static partial class Parts
     private static void Walker(Kit k, float w, float d, float h)
     {
         float a = w / 2, b = d / 2, roof = h - 0.42f;
-        var paint = new Finish(Stuff.Paint, new Color(0.385f, 0.375f, 0.295f), 0.75f);
+        var paint = new Finish(Stuff.Paint, new Color(0.355f, 0.345f, 0.285f), 0.78f);
         const float r = 0.52f;
-        for (var i = 0; i < 4; i++) foreach (var s in new[] { -1f, 1f }) Wheel(k, P(-a + 0.95f + i * (w - 1.75f) / 3, r, s * (b - 0.20f)), r, 0.36f, paint.Darker(0.8f));
+        for (var i = 0; i < 4; i++) foreach (var s in new[] { -1f, 1f }) Wheel(k, P(-a + 0.95f + i * (w - 1.75f) / 3, r, s * (b - 0.20f)), r, 0.36f, paint.Darker(0.62f));
         // Boat-shaped hull: below the sponsons it is narrow, above them it leans in.
         k.Prism(new Vector2[] { new(-a + 0.10f, 0.95f), new(-a + 0.45f, 0.42f), new(a - 1.0f, 0.42f), new(a - 0.12f, 0.98f), new(a - 0.4f, 1.15f), new(-a + 0.1f, 1.15f) }, d - 0.86f, Chassis, 0.05f);
         k.Prism(new Vector2[] { new(-a, 1.08f), new(-a + 0.16f, roof), new(1.35f, roof), new(a - 0.55f, 1.34f), new(a, 1.10f), new(a - 0.22f, 0.98f), new(-a + 0.04f, 0.98f) }, d - 0.12f, paint, 0.30f);
@@ -361,6 +361,22 @@ internal static partial class Parts
         k.Bar(P(0.05f, roof + 0.285f, 0.05f), P(0.5f, roof + 0.295f, 0.05f), 0.042f, Chassis, 8);
         foreach (var (x, z) in new[] { (-2.5f, -0.9f), (-2.4f, 0.95f) }) k.Bar(P(x, roof, z), P(x - 0.25f, roof + 1.3f, z), 0.007f, Chassis, 4);
         k.Pipe(new[] { P(a - 0.55f, 1.32f, -0.7f), P(a - 1.1f, roof + 0.03f, -0.2f), P(1.0f, roof + 0.03f, 0.02f), P(0.2f, roof + 0.03f, -0.1f) }, 0.018f, Paints.Galvanised, 0.2f, 5);
+        // Deck plates bolted on at one time and another, the dirt that lies between them, and what the crew has tied down on top.
+        var bolted = new Random(31);
+        foreach (var (x, z, l, wide) in new[] { (-2.15f, 0f, 0.9f, 0.8f), (-1.15f, -0.72f, 0.7f, 0.5f), (0.55f, 0.02f, 0.5f, 0.55f), (-0.1f, 0.62f, 0.8f, 0.36f), (-2.2f, -0.86f, 0.8f, 0.34f), (-1.05f, 0.80f, 0.6f, 0.40f) })
+            k.Box(P(x, roof + 0.006f, z), P(l, 0.022f, wide), paint.Darker(0.82f + 0.24f * (float)bolted.NextDouble()), 0.005f);
+        foreach (var (x, z, size) in new[] { (-1.9f, 0.1f, 1.7f), (-0.3f, -0.4f, 1.5f), (0.8f, 0.4f, 1.6f) })
+        {
+            k.Decal(Marks.Scorch, P(x, roof, z), Vector3.Up, P(z, 0, -1), size, size, new Color(1, 1, 1, 0.55f), 0, 0.022f);
+            k.Decal(Marks.Runs, P(x, roof, -z), Vector3.Up, Vector3.Right, size, size, new Color(1, 1, 1, 0.55f), 0, 0.025f);
+        }
+        k.Push(P(-2.45f, roof + 0.02f, 0.62f), 86);
+        k.Bar(P(-0.42f, 0.14f, 0), P(0.42f, 0.13f, 0.02f), 0.14f, Paints.Canvas.Darker(0.85f), 12);
+        k.Pop();
+        k.Scan("crate-old", P(-2.35f, roof + 0.01f, -0.25f), null, 84, new Color(0.42f, 0.42f, 0.42f));
+        k.Scan("ammo", P(-1.35f, roof + 0.01f, 0.72f), null, 8);
+        k.Scan("tyre", new Transform3D(new Basis(Vector3.Right, -1.57f), P(-1.45f, roof + 0.02f, 0.02f)), P(0.86f, 0.86f, 0.24f));
+        foreach (var s in new[] { -1f, 1f }) k.Decal(Marks.Oil, P(a - 0.95f, 1.52f, s * 0.5f), P(0.42f, 0.9f, 0), Vector3.Right, 1.1f, 0.9f, new Color(1, 1, 1, 0.35f), 0, 0.03f);
         k.Decal(Marks.Number(3), P(-a + 0.95f + 1.16f, 1.25f, b - 0.02f), Vector3.Back, Vector3.Up, 0.34f, 0.34f, new Color(1, 1, 1, 0.75f), 0, 0.004f);
         k.Decal(Marks.Runs, P(-0.6f, 1.24f, b - 0.02f), Vector3.Back, Vector3.Up, 3.2f, 0.6f, new Color(1, 1, 1, 0.8f), 0, 0.004f);
     }
@@ -446,15 +462,33 @@ internal static partial class Parts
     private static void Shuttle(Kit k, float w, float d, float h)
     {
         float a = w / 2, b = d / 2;
-        var skin = new Finish(Stuff.Paint, new Color(0.405f, 0.412f, 0.405f), 0.68f);
+        // Light alloy: it chalks and streaks, and never rusts.
+        var skin = new Finish(Stuff.Dark, new Color(0.415f, 0.422f, 0.412f), 0.62f);
         var dull = skin.Darker(0.86f);
         const float half = 1.12f;
         float mid = 1.62f, top = h - 0.42f - mid;
-        k.Loft(new[]
+        var hull = new (float X, float Y, float Half, float Up, float Down, float Square)[]
         {
             (a, 1.30f, 0.05f, 0.05f, 0.05f, 2.2f), (a - 0.10f, 1.32f, 0.34f, 0.26f, 0.26f, 2.2f), (a - 0.45f, 1.38f, 0.66f, 0.52f, 0.46f, 2.3f), (a - 1.0f, 1.46f, 0.90f, 0.80f, 0.66f, 2.5f), (a - 1.7f, 1.56f, 1.04f, 1.16f, 0.84f, 2.8f),
             (a - 2.4f, mid, half, top, 0.94f, 3.2f), (a - 4.4f, mid, half, top + 0.02f, 0.96f, 3.4f), (-a + 4.2f, mid, half, top, 0.94f, 3.4f), (-a + 2.8f, mid + 0.10f, 1.06f, top - 0.10f, 0.78f, 3.0f), (-a + 1.3f, mid + 0.36f, 0.86f, top - 0.40f, 0.52f, 2.6f), (-a + 0.35f, mid + 0.58f, 0.52f, 0.46f, 0.36f, 2.4f), (-a + 0.1f, mid + 0.62f, 0.20f, 0.22f, 0.20f, 2.2f),
-        }, skin, 32);
+        };
+        k.Loft(hull, skin, 40);
+        // A point on its skin: how far along, how far round (nought at the +z side, a quarter turn on top), and how far off it.
+        Vector3 Skin(float x, float round, float off)
+        {
+            var i = 0;
+            while (i + 2 < hull.Length && hull[i + 1].X > x) i++;
+            var (p, q) = (hull[i], hull[i + 1]);
+            float t = Mathf.Clamp((x - p.X) / (q.X - p.X), 0, 1), c = Mathf.Cos(round), s = Mathf.Sin(round), n = 2 / Mathf.Lerp(p.Square, q.Square, t), up = s > 0 ? Mathf.Lerp(p.Up, q.Up, t) : Mathf.Lerp(p.Down, q.Down, t);
+            return P(x, Mathf.Lerp(p.Y, q.Y, t) + Mathf.Sign(s) * Mathf.Pow(Mathf.Abs(s), n) * (up + off), Mathf.Sign(c) * Mathf.Pow(Mathf.Abs(c), n) * (Mathf.Lerp(p.Half, q.Half, t) + off));
+        }
+        // A piece let into the skin or laid on it, between two stations and two angles in degrees.
+        void Piece(float x0, float x1, float r0, float r1, float off, Finish f, float slant = 0)
+        {
+            var p = new Vector3[9, 9];
+            for (var i = 0; i < 9; i++) for (var j = 0; j < 9; j++) p[i, j] = Skin(Mathf.Lerp(x0, x1, i / 8f) - slant * Mathf.Abs(Mathf.Lerp(r0, r1, j / 8f) - 90) / 90, Mathf.DegToRad(Mathf.Lerp(r0, r1, j / 8f)), off);
+            k.Net(p, f, P((x0 + x1) / 2, mid, 0));
+        }
         // The nose is another material, as it is on anything with a radar behind it, and has been painted by somebody else.
         k.Loft(new[] { (a + 0.006f, 1.30f, 0.055f, 0.055f, 0.055f, 2.2f), (a - 0.10f, 1.32f, 0.35f, 0.27f, 0.27f, 2.2f), (a - 0.46f, 1.38f, 0.672f, 0.532f, 0.472f, 2.3f) }, skin.Darker(0.62f), 32);
         // Panel lines: frames round it, a stringer along each flank.
@@ -464,25 +498,32 @@ internal static partial class Parts
             for (var j = -3; j <= 19; j++) { float q = Mathf.Pi * j / 16f, c = Mathf.Cos(q), s = Mathf.Sin(q); hoop.Add(P(x, mid + Mathf.Sign(s) * Mathf.Pow(Mathf.Abs(s), 2 / 3.35f) * (s > 0 ? top + 0.002f : 0.94f), Mathf.Sign(c) * Mathf.Pow(Mathf.Abs(c), 2 / 3.35f) * (half + 0.002f))); }
             k.Pipe(hoop, 0.009f, skin.Darker(0.55f), 0.02f, 4);
         }
-        // Glass: four panes over the nose, framed.
-        foreach (var (z, turn) in new[] { (-0.72f, -0.72f), (-0.27f, -0.18f), (0.27f, 0.18f), (0.72f, 0.72f) })
+        // The windscreen lies in the skin: a dark surround, five panes in it, and a pair low down to see the ground by.
+        Piece(a - 0.86f, a - 1.82f, 36, 144, 0.006f, skin.Darker(0.45f), 0.35f);
+        foreach (var (r0, r1) in new[] { (39f, 57f), (59.5f, 78f), (80.5f, 99.5f), (102f, 120.5f), (123f, 141f) }) Piece(a - 0.93f, a - 1.72f, r0, r1, 0.014f, DarkGlass, 0.35f);
+        foreach (var (r0, r1) in new[] { (-24f, 6f), (174f, 204f) }) { Piece(a - 0.72f, a - 1.32f, r0, r1, 0.006f, skin.Darker(0.45f)); Piece(a - 0.77f, a - 1.27f, r0 + 3, r1 - 3, 0.014f, DarkGlass); }
+        // Doublers, hatches and access doors, each in its own shade because each has been off and painted again; a dark walkway along the crown.
+        var fitter = new Random(12);
+        for (var i = 0; i < 34; i++)
         {
-            k.Push(new Transform3D(new Basis(Vector3.Up, -turn) * new Basis(Vector3.Back, -0.92f), P(a - 1.30f - Mathf.Abs(z) * 0.42f, 2.44f - Mathf.Abs(z) * 0.20f, z)));
-            k.Box(Vector3.Zero, P(1.10f, 0.05f, 0.52f), skin.Darker(0.6f), 0.01f);
-            k.Box(P(0, 0.022f, 0), P(1.02f, 0.03f, 0.45f), DarkGlass, 0.004f);
-            k.Pop();
+            float x = Mathf.Lerp(-a + 1.5f, a - 2.3f, (float)fitter.NextDouble()), round = 180 * (float)fitter.NextDouble(), l = 0.18f + 0.5f * (float)fitter.NextDouble(), wide = 5 + 13 * (float)fitter.NextDouble();
+            Piece(x, x - l, round, round + wide, 0.0035f + 0.0004f * i, skin.Darker(0.80f + 0.26f * (float)fitter.NextDouble()));
         }
+        foreach (var r in new[] { 58f, 118f }) Piece(a - 2.5f, -a + 2.6f, r, r + 4.5f, 0.019f, Chassis.Darker(1.5f));
+        foreach (var r in new[] { 14f, 41f, 139f, 166f }) Piece(a - 1.9f, -a + 1.4f, r, r + 0.7f, 0.020f, skin.Darker(0.55f));
         // Wing box across the back of it, and a fan at each corner: a duct, a hub, blades standing still.
         foreach (var x in new[] { 1.35f, -2.35f })
         {
-            k.Box(P(x, h - 0.44f, 0), P(1.35f, 0.24f, d - 0.9f), dull, 0.06f);
+            k.Box(P(x, h - 0.44f, 0), P(1.15f, 0.22f, d - 2.35f), dull, 0.07f);
+            // Two spars run out to each fan, faired, with the pipes in the open between them.
+            foreach (var s in new[] { -1f, 1f }) foreach (var o in new[] { -0.42f, 0.42f }) k.Bar(P(x + o, h - 0.45f, s * (b - 1.3f)), P(x + o * 0.75f, h - 0.52f, s * (b - 1.05f)), 0.075f, dull, 10);
             foreach (var s in new[] { -1f, 1f })
             {
                 k.Push(P(x, h - 0.78f, s * (b - 0.60f)));
                 const float r = 0.62f;
                 k.Lathe(new Vector2[] { new(r - 0.10f, 0.02f), new(r - 0.05f, 0), new(r, 0.05f), new(r + 0.01f, 0.34f), new(r - 0.03f, 0.56f), new(r - 0.08f, 0.60f), new(r - 0.12f, 0.54f), new(r - 0.12f, 0.06f) }, dull, 26);
-                k.Lathe(new Vector2[] { new(0, 0.12f), new(r - 0.12f, 0.12f) }, Chassis.Darker(0.5f), 20);
-                for (var i = 0; i < 7; i++) { k.Push(new Transform3D(new Basis(Vector3.Up, i * Mathf.Tau / 7) * new Basis(Vector3.Right, 0.5f), P(0, 0.34f, 0))); k.Box(P(0.28f, 0, 0), P(0.44f, 0.012f, 0.13f), Chassis, 0); k.Pop(); }
+                k.Lathe(new Vector2[] { new(r - 0.12f, 0.05f), new(0, 0.05f) }, Paints.Grille.Darker(0.35f), 20);
+                for (var i = 0; i < 7; i++) { k.Push(new Transform3D(new Basis(Vector3.Up, i * Mathf.Tau / 7) * new Basis(Vector3.Right, 0.5f), P(0, 0.34f, 0))); k.Box(P(0.28f, 0, 0), P(0.44f, 0.014f, 0.15f), new Finish(Stuff.Dark, new Color(0.30f, 0.30f, 0.29f), 0.45f), 0); k.Pop(); }
                 k.Lathe(new Vector2[] { new(0.12f, 0.12f), new(0.12f, 0.40f), new(0.08f, 0.47f), new(0, 0.49f) }, dull, 12);
                 for (var i = 0; i < 3; i++) { k.Push(P(0, 0.17f, 0), i * 60); k.Box(Vector3.Zero, P(1.0f, 0.05f, 0.03f), Chassis, 0); k.Pop(); }
                 k.Pop();

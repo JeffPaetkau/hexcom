@@ -185,13 +185,22 @@ internal sealed class SiteBuildings
                 Shell(section.Outside, x0, x1, foot, top, half, 1, style.Of is Clothing.Sheet or Clothing.Cabin ? Paints.DarkSteel : style.Wall);
                 Clad(section.Outside, style, x0, x1, foot, top, half, rng);
             }
-            else
+            // A line of partitions may run on into the open, as at a porch: each length answers for its own two sides.
+            var centre = (V(wall.A) + V(wall.B)) / 2;
+            foreach (var side in outer ? new[] { -1 } : new[] { 1, -1 })
             {
-                Shell(section.Inside, x0, x1, foot, top, half, 1, style.Room);
-                Line(section.Inside, style, x0, x1, foot, top, half, 1);
+                if (outer || In(centre + normal * side * 0.4f))
+                {
+                    Shell(section.Inside, x0, x1, foot, top, half, side, style.Room);
+                    Line(section.Inside, style, x0, x1, foot, top, half, side);
+                    continue;
+                }
+                if (side < 0) section.Outside.Push(Vector3.Zero, 180);
+                var (from, to) = side > 0 ? (x0, x1) : (-x1, -x0);
+                Shell(section.Outside, from, to, foot, top, half, 1, style.Wall);
+                Clad(section.Outside, style, from, to, foot, top, half, rng);
+                if (side < 0) section.Outside.Pop();
             }
-            Shell(section.Inside, x0, x1, foot, top, half, -1, style.Room);
-            Line(section.Inside, style, x0, x1, foot, top, half, -1);
         }
         foreach (var door in _site.Doors.Where(d => d.Building == building.Id))
         {
