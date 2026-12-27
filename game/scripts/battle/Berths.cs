@@ -19,7 +19,7 @@ internal sealed class Berths
     private sealed class Own
     {
         public Vector3 Was, Speed, Wants;
-        public float Edge, WantsEdge;
+        public float Edge, WantsEdge, Crowded, WantsCrowded;
         /// <summary>Where he is drawn but for what he gives way: beside a wall that is off his place already.</summary>
         public Vector3 Stands;
         public Vector3 Butt, Muzzle;
@@ -46,7 +46,7 @@ internal sealed class Berths
             if (!_own.TryGetValue(man, out var own)) _own[man] = own = new Own { Was = man.Feet, Shape = new Rods() };
             var gone = man.Feet - own.Was;
             own.Speed = frame - man.MovedOn > 1 || gone.Length() > 1 ? Vector3.Zero : own.Speed.Lerp((gone with { Y = 0 }) / real, 1 - Mathf.Exp(-real / 0.05f));
-            (own.Was, own.Wants, own.WantsEdge) = (man.Feet, Vector3.Zero, 0);
+            (own.Was, own.Wants, own.WantsEdge, own.WantsCrowded) = (man.Feet, Vector3.Zero, 0, 0);
             own.Stands = man.Feet + ((SoldierFigure)man.Figure).OffPlace;
             // On his knees he is longer than wide.
             if (man.Crouched) own.Stands += Bearings.Ahead(man.Bearing) * 0.12f;
@@ -64,7 +64,8 @@ internal sealed class Berths
             // Never into a wall for it.
             for (var k = 0; k < 5 && own.Wants != Vector3.Zero && !Free(man, own.Stands, own.Wants, Mathf.Abs(own.WantsEdge) > 0.5f ? 0.23f : 0.30f); k++) own.Wants = k == 4 ? Vector3.Zero : own.Wants * 0.7f;
             own.Edge = Mathf.MoveToward(own.Edge, own.WantsEdge, real / (Mathf.Abs(own.WantsEdge) > Mathf.Abs(own.Edge) ? 0.22f : 0.4f));
-            ((SoldierFigure)man.Figure).Berth(own.Wants, own.Edge, own.Speed.Length() > 0.3f ? High(man.Feet, own.Speed) : 0);
+            own.Crowded = Mathf.MoveToward(own.Crowded, own.WantsCrowded, real / 0.3f);
+            ((SoldierFigure)man.Figure).Berth(own.Wants, own.Edge, own.Crowded, own.Speed.Length() > 0.3f ? High(man.Feet, own.Speed) : 0);
         }
     }
 
@@ -149,6 +150,7 @@ internal sealed class Berths
         var apart = (y.Stands - x.Stands) with { Y = 0 };
         var Wide = Shoulders + (a.Crouched || b.Crouched ? 0.14f : 0);
         if (Mathf.Abs(b.Feet.Y - a.Feet.Y) > 1 || apart.LengthSquared() > 12) return;
+        Faces(a, x, apart); Faces(b, y, -apart);
         var speed = y.Speed - x.Speed;
         var pace = speed.Length();
         var key = (Math.Min(a.Id, b.Id), Math.Max(a.Id, b.Id));
@@ -215,6 +217,14 @@ internal sealed class Berths
         var side = Mathf.Abs(off.Dot(across)) > 0.03f ? Mathf.Sign(off.Dot(across)) : 1;
         // Before the muzzle's end it may be shorter to stay back than to step aside.
         Add(own, across * (side * (Room - Mathf.Abs(off.Dot(across)))), 0);
+    }
+
+    private static void Faces(Actor man, Own own, Vector3 other)
+    {
+        var far = other.Length();
+        if (far is > 1.15f or < 0.02f || own.Speed.Length() > 0.3f) return;
+        var before = Bearings.Ahead(man.Bearing).Dot(other / far);
+        own.WantsCrowded = Mathf.Max(own.WantsCrowded, Mathf.SmoothStep(0.5f, 0.85f, before) * Mathf.Clamp((1.15f - far) / 0.35f, 0, 1));
     }
 
     private static void Add(Own own, Vector3 off, float edge)

@@ -128,9 +128,36 @@ public partial class SoldierDemo
         }
     }
 
+    /// <summary><c>--falls --room FILE</c>: how a man makes himself small for another: aiming, aiming with somebody before his face, ready, ready and crowded, a shoulder turned left and right, on his knee the same.</summary>
+    private async System.Threading.Tasks.Task Room()
+    {
+        var men = new List<Soldier>();
+        for (int i = 0; i < 8; i++)
+        {
+            Soldier s = Soldier.Create(new SoldierLook(Faction.Enemy, SoldierRole.Trooper) { Seed = i, Variant = i });
+            _stage.AddChild(s); s.PlaceAt(new Vector3(i * 1.25f - 4.4f, 0, 0), 35); s.SetMood(SoldierMood.Alert);
+            if (i == 7) { s.Instant = true; _ = s.SetStance(SoldierStance.Crouched); s.Instant = false; }
+            if (i < 2) s.AimAt(s.GlobalPosition - s.GlobalBasis.Z * 15 + Vector3.Up * 1.4f);
+            (s.Crowded, s.Edge) = (i is 1 or 3 ? 1 : 0, i is 4 or 7 ? 1 : i == 5 ? -1 : 0);
+            if (i == 6) s.Others = at => 0.3f - at.DistanceTo(s.GlobalPosition - s.GlobalBasis.Z * 0.75f + Vector3.Up * 1.2f);
+            else if (i is 4 or 5 or 7) s.Others = _ => -0.6f;
+            if (i is 4 or 5 or 6 or 7) s.Barrier = _ => -0.6f;
+            for (int f = 0; f < 150; f++) s.Advance(1 / 60f);
+            men.Add(s);
+            float right = s.Outline().First(o => o.Part == "Hand.R").At.DistanceTo(s.Barrel.Butt), left = s.Outline().First(o => o.Part == "Hand.L").At.DistanceTo(s.Barrel.Muzzle);
+            Vector3 along = (s.Barrel.Muzzle - s.Barrel.Butt).Normalized(), neck = s.Trunk.Neck - s.GlobalPosition;
+            GD.Print($"ROOM {i}: neck {-(neck.Dot(s.GlobalBasis.Z)) * 100:0} cm before his feet, barrel {Mathf.RadToDeg(Mathf.Asin(along.Y)):0} deg up, right hand {right * 100:0} cm from the butt, left {left * 100:0} from the muzzle");
+        }
+        if (_args["room"] == "1") return;
+        _camera.Fov = 30; _camera.LookAtFromPosition(new Vector3(0, 2.4f, -9.5f), new Vector3(0, 0.95f, 0));
+        for (int k = 0; k < 8; k++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        _view!.GetTexture().GetImage().SavePng(_args["room"]);
+    }
+
     private System.Threading.Tasks.Task Falls()
     {
         if (Has("film")) return FilmFalls();
+        if (Has("room")) return Room();
         int many = (int)Number("falls", 200), bad = 0;
         var all = new List<(string What, string Story, float Knee, float Down, float Asleep, float Deep, float Late, float Bent, float Apart, float Reach, float High)>();
         var ends = new List<Vector3[]>();

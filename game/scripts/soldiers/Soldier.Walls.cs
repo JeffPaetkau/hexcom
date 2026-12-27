@@ -39,6 +39,9 @@ public partial class Soldier
     public float Edge { get; set; }
     public float StepsHigh { get; set; }
 
+    /// <summary>How near before his face somebody stands, 0 to 1.</summary>
+    public float Crowded { get; set; }
+
     /// <summary>How deep a place is in another man, and a place for a boot beside whoever lies there.</summary>
     public Func<Vector3, float>? Others { get; set; }
     public Func<Vector3, Vector3>? BesideThem { get; set; }
@@ -51,7 +54,16 @@ public partial class Soldier
     /// <summary>He makes himself narrow for another: his chest away from him, his weapon up against himself.</summary>
     private void TurnAShoulder(ref Pose p)
     {
-        if (Mathf.Abs(Edge) < 0.01f || _fallen != null || _motion?.Share != null || Seated) return;
+        if (_fallen != null || _motion?.Share != null || Seated) return;
+        if (Crowded > 0.01f && !Leaning)
+        {
+            // Somebody right in his face: he leans into nothing, but back from him.
+            float back = Ease(Crowded) * Mathf.Lerp(0.4f, 1, Mathf.Clamp(p.Aiming, 0, 1));
+            p.Chest.X -= 26 * back; p.Hip.X -= 9 * back; p.Pelvis.Z += 0.10f * back;
+            if (_target != null && p.Aiming > 0.5f) p.Shoulder(_weapon, 0, _aimUp);
+        }
+
+        if (Mathf.Abs(Edge) < 0.01f) return;
         float much = _target != null || Leaning ? 0.3f : 1, turn = Edge * much * (_gait.Active ? 42 : 34);
         p.Chest.Y += turn; p.Hip.Y += turn * 0.4f;
     }

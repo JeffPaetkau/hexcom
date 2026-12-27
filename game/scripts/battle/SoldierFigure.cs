@@ -97,7 +97,7 @@ public sealed class SoldierFigure : IFigure
     public Func<Vector3?>? Beside { set => _soldier.Beside = value; }
 
     /// <summary>Another man is close by: so far to the side, his shoulders turned so much (1: to his left), his boots lifted so high.</summary>
-    public void Berth(Vector3 off, float edge, float high) => (_soldier.Berth, _soldier.Edge, _soldier.StepsHigh) = (off, edge, high);
+    public void Berth(Vector3 off, float edge, float crowded, float high) => (_soldier.Berth, _soldier.Edge, _soldier.Crowded, _soldier.StepsHigh) = (off, edge, crowded, high);
 
     /// <summary>Where a wall has him off his place, what he gives way not counted; and his weapon from end to end, in the world.</summary>
     public Vector3 OffPlace => _soldier.OffPlace;
@@ -110,7 +110,7 @@ public sealed class SoldierFigure : IFigure
     public (Vector3 Hips, Vector3 Neck, Vector3 Eye) Trunk => _soldier.Trunk;
 
     /// <summary>For checks: what he gives way and which shoulder he turns.</summary>
-    public string Given() => $"(off {_soldier.Aside.Length() * 100:0} of {_soldier.Berth.Length() * 100:0} cm, edge {_soldier.Edge:0.0}{_soldier.Room})";
+    public string Given() => $"(off {_soldier.Aside.Length() * 100:0} of {_soldier.Berth.Length() * 100:0} cm, edge {_soldier.Edge:0.0}{_soldier.Room}, drawn {Node.GlobalPosition.X:0.00},{Node.GlobalPosition.Z:0.00} neck {Trunk.Neck.X:0.00},{Trunk.Neck.Y:0.00},{Trunk.Neck.Z:0.00})";
 
     /// <summary>What other men there are for his weapon, and for his boots.</summary>
     public void Among(Func<Vector3, float> others, Func<Vector3, Vector3> fallen) => (_soldier.Others, _soldier.BesideThem) = (others, fallen);
