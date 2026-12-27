@@ -54,6 +54,9 @@ public partial class BattleHud : CanvasLayer
     /// <summary>The pause menu opened (true) or closed; hold the battle's own clock while it is.</summary>
     public event Action<bool>? Paused;
 
+    /// <summary>The screen has changed to the slate or back: what was told in colours has to be told again.</summary>
+    public event Action? LookChanged;
+
     /// <summary>An option was changed on the options page. The interface has already taken the new value into <see cref="Options"/>.</summary>
     public event Action<string, float>? OptionChanged;
 
@@ -121,9 +124,12 @@ public partial class BattleHud : CanvasLayer
                 if (part is SoldierPanel or ActionBar or EndTurnButton or ReactionPanel && part.Wanted && part.Home.Size.Y > 0)
                     floor = Mathf.Min(floor, part.Home.Position.Y);
             var right = _target.Wanted ? _target.Home.Position.X : _blast.Wanted ? _blast.Home.Position.X : _smoke.Wanted ? _smoke.Home.Position.X : screen.X;
-            return new Rect2(0, 80, right, Mathf.Max(floor - 80, 100));
+            return new Rect2(0, Ceiling, right, Mathf.Max(floor - Ceiling, 100));
         }
     }
+
+    /// <summary>How far down the top of the screen is taken: the order of play, and on the slate the compass under it.</summary>
+    internal static float Ceiling => HudStyle.Slate ? 102f : 80f;
 
     /// <summary>
     /// The same for whoever stands in the middle, where the soldier's own card does not reach: from under the clock down to the row of orders, and to
@@ -137,7 +143,7 @@ public partial class BattleHud : CanvasLayer
             var floor = screen.Y - 20f;
             foreach (var part in _parts)
                 if (part is ActionBar or ReactionPanel && part.Wanted && part.Home.Size.Y > 0) floor = Mathf.Min(floor, part.Home.Position.Y);
-            return new Rect2(0, 80 / screen.Y, FreeArea.End.X / screen.X, Mathf.Max(floor - 80, 300) / screen.Y);
+            return new Rect2(0, Ceiling / screen.Y, FreeArea.End.X / screen.X, Mathf.Max(floor - Ceiling, 300) / screen.Y);
         }
     }
 
@@ -148,6 +154,10 @@ public partial class BattleHud : CanvasLayer
 
     private IReadOnlyList<OptionView> _options = Array.Empty<OptionView>();
     private readonly TagLayer _tags = new();
+    private readonly Study2060 _study = new();
+    private readonly SlateFoot _foot = new();
+    private readonly SlatePlot _plot = new();
+    private readonly SlateTape _tape = new();
     private readonly SoldierPanel _soldier = new();
     private readonly ActionBar _bar = new();
     private readonly EndTurnButton _end = new();
@@ -176,7 +186,7 @@ public partial class BattleHud : CanvasLayer
     {
         Layer = 10;
         // From the back to the front.
-        _parts.AddRange(new HudPart[] { _tags, _mission, _time, _strip, _log, _soldier, _bar, _end, _target, _blast, _smoke, _reaction, _range, _tips, _exchange, _banner, _tip, _briefing, _debrief, _pause });
+        _parts.AddRange(new HudPart[] { _tags, _study, _foot, _mission, _tape, _time, _strip, _plot, _log, _soldier, _bar, _end, _target, _blast, _smoke, _reaction, _range, _tips, _exchange, _banner, _tip, _briefing, _debrief, _pause });
         foreach (var part in _parts)
         {
             part.Hud = this;
@@ -263,6 +273,9 @@ public partial class BattleHud : CanvasLayer
     /// <summary>The place itself is drawn behind the page now, and the picture that stood for it can go.</summary>
     public void SceneIsUp() => _briefing.SceneUp = true;
 
+    /// <summary>The place from straight above, which the slate shows during the raid.</summary>
+    public (string File, Rect2 Of)? Ground { set => _plot.Ground = value; }
+
     public void CloseBriefing() => _briefing.Close();
 
     public void OpenDebrief(DebriefView view) { _debrief.View = view; _debrief.Arrive(1f); }
@@ -282,7 +295,9 @@ public partial class BattleHud : CanvasLayer
     /// <summary>Drop every banner, exchange, rising number and tip still waiting or showing, for a restart.</summary>
     public void ClearFeedback() { _banner.Clear(); _tags.Clear(); _exchange.Clear(); HideTip(); }
 
-    public void ToggleLog() => _log.Toggle();
+    public void ToggleLog() { _log.Toggle(); _plot.Take(State); }
+
+    internal bool LogOpen => _log.Open;
 
     /// <summary>End every slide at once, for a picture.</summary>
     public void Settle() { foreach (var part in _parts) part.Settle(); }
@@ -336,8 +351,9 @@ public partial class BattleHud : CanvasLayer
     internal IEnumerable<Rect2> Furniture()
     {
         foreach (var part in _parts)
-            if (part is SoldierPanel or ActionBar or EndTurnButton or TargetPanel or ThrowPanel or ReactionPanel or TurnStrip or ClockPart or MissionLine or TipPart or RangeLegend or ExchangePart && part.Wanted && part.Home.Size.X > 0)
+            if (part is SoldierPanel or ActionBar or EndTurnButton or TargetPanel or ThrowPanel or ReactionPanel or SlateFoot or SlatePlot or SlateTape or TurnStrip or ClockPart or MissionLine or TipPart or RangeLegend or ExchangePart && part.Wanted && part.Home.Size.X > 0)
                 yield return part.Home.Grow(4);
+        if (HudStyle.Slate && _log.Wanted && _log.Reach.HasArea()) yield return _log.Reach.Grow(4);
     }
 
     internal void RaiseAction(string id) { if (State.Phase == HudPhase.Orders) ActionChosen?.Invoke(id); }
@@ -389,8 +405,23 @@ public partial class BattleHud : CanvasLayer
     {
         using var part = Stalls.Of("hud");
         _sinceTurn += delta;
+        if (_worn != HudStyle.Slate) ChangeLook();
         if (!_pinned) Cursor = GetViewport().GetMousePosition();
         Hover();
+    }
+
+    private bool _worn = HudStyle.Slate;
+
+    /// <summary>The other look was chosen: every part takes its place and its colours again, whatever it says.</summary>
+    private void ChangeLook()
+    {
+        _worn = HudStyle.Slate;
+        foreach (var part in _parts)
+        {
+            if (part is HudScreen) part.Dirty(); else part.Take(State);
+            foreach (var child in part.GetChildren()) if (child is CanvasItem item) item.QueueRedraw();
+        }
+        LookChanged?.Invoke();
     }
 
     private (HudPart Part, HudZone? Zone)? Under(Vector2 at)

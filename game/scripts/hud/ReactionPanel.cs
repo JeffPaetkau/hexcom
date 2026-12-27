@@ -32,8 +32,9 @@ public partial class ReactionPanel : HudPart
     {
         var rows = (_shown?.Options.Count ?? 0) + 1;
         var height = Top + rows * Row + 9;
-        Home = new Rect2(Mathf.Round((screen.X - W) / 2f), screen.Y - 20 - height, W, height);
-        Glass.Place(new Rect2(0, 0, W, height));
+        Home = new Rect2(Mathf.Round((screen.X - W) / 2f), screen.Y - (Slate ? 4 : 20) - height, W, height);
+        // On the slate it is what the instrument along the foot turns into.
+        Glass.Place(Slate ? new Rect2(-Home.Position.X, 0, screen.X, height + 4) : new Rect2(0, 0, W, height));
         Glass.Tint = new Color(Dark, 0.84f);
     }
 

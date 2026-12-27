@@ -388,6 +388,9 @@ public sealed record EnemyTag
 
     /// <summary>The top of his head. If <see cref="BattleHud.Locate"/> is set it is asked first, so tags follow a walking figure.</summary>
     public required Vector3 At { get; init; }
+
+    /// <summary>Where he stands, for what is measured along the ground.</summary>
+    public Vector3? Feet { get; init; }
     public Knowledge Knowledge { get; init; }
 
     /// <summary>"Sentry", "Officer". Shown from <see cref="Knowledge.Hostile"/> up.</summary>
@@ -435,6 +438,7 @@ public sealed record SquadTag
 {
     public required string Id { get; init; }
     public required Vector3 At { get; init; }
+    public Vector3? Feet { get; init; }
     public required string Name { get; init; }
     public int Hp { get; init; }
     public int HpMax { get; init; }
