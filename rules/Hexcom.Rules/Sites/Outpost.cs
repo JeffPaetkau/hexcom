@@ -337,9 +337,9 @@ public static class Outpost
         Start("gate", 60, "Behind the rocks by the road", (-19.0, 34.0), (-20.8, 32.4), (-17.3, 38.0), (-15.6, 38.1));
         Start("rear", 80, "In the rocks behind the rear wall", (-29.4, -37.0), (-28.6, -35.5), (-27.7, -37.0), (-30.3, -35.5));
         Start("pad", 215, "At the head of the gully, north-east of the pad", (51.7, -35.4), (53.3, -36.6), (50.2, -34.2), (54.5, -37.6));
-        At("exit-south-west", PlaceKind.Exit, -50.5, 38, 230, "Back the way we came", 4);
-        At("exit-north-west", PlaceKind.Exit, -49, -37, 310, "Up the wash", 4);
-        At("exit-north-east", PlaceKind.Exit, 54, -25.5, 80, "Down the east slope", 4);
+        At("exit-south-west", PlaceKind.Exit, -50.5, 38, 230, "Back the way we came", 8);
+        At("exit-north-west", PlaceKind.Exit, -49, -37, 310, "Up the wash", 8);
+        At("exit-north-east", PlaceKind.Exit, 54, -25.5, 80, "Down the east slope", 8);
         At("relief", PlaceKind.Relief, 24.2, 42.4, 307, "The south road", 3);
 
         Local(MainFrame, "core-stand", PlaceKind.Objective, 0, -3.4, 0, "The data core", 1.5);

@@ -593,7 +593,7 @@ public partial class TagLayer : HudPart
             var colour = Tint(m);
             var alpha = Mathf.Lerp(0.45f, 1f, Mathf.Clamp(m.Freshness, 0, 1));
             var place = m.Kind is MarkerKind.Objective or MarkerKind.Exit or MarkerKind.Relief;
-            var up = place ? 2.4f : 0.9f;
+            var up = m.OnGround ? 0.1f : place ? 2.4f : 0.9f;
             if (!See(m.At + Vector3.Up * up, out var on) || !OnScreen(on))
             {
                 if (place) Pointer(m.At, m.Label, colour, m.Id);

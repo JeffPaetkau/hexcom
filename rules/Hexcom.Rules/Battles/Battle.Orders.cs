@@ -88,7 +88,12 @@ public sealed partial class Battle
 
             case LeaveOrder:
                 if (s.Side != Side.Player) return No(order, "Not his way out");
-                return ExitAt(s.Hex) is null ? No(order, "Not at an exit") : Yes(order, costs.Handle(prices.Leave));
+                if (_exits.Count == 0) return No(order, "There is no way out");
+
+                // It has its price even when it is refused, so that it can be said what would be left after going there.
+                var leaving = Yes(order, costs.Handle(prices.Leave));
+                return ExitAt(s.Hex) is null ? leaving with { Refusal = $"{ShortOfExit(s.Hex)} m short of the way out" }
+                    : leaving.Allowed ? leaving : leaving with { Refusal = $"{leaving.Cost} points needed, {s.Ap} left" };
 
             case WithdrawOrder:
                 return s.Side == Side.Player ? Yes(order, 0) : No(order, "Not his to call");
@@ -169,7 +174,7 @@ public sealed partial class Battle
         // How the man holds himself is as plain to him as to whoever of his side has him in view, if it is where he takes him to be himself.
         var known = ContactOf(s.Side, target) is { InView: true } seen && seen.Place == track.Place ? seen : Contact(track);
         var shot = Shot(FieldOf(s.Side), s, s.Hex, s.Stance, target, track.Place, known.Stance, mode, targetLeans: Leans(known, s.Hex));
-        var plan = Priced(s, fire, s.Stats.Costs.Shot(mode.Ap), Nobody) with { Shot = shot };
+        var plan = Priced(s, fire, s.Stats.Costs.Shot(mode.Ap) + TurnToShoot(s, s.Hex, s.Facing, track.Place, s.Alertness), Nobody) with { Shot = shot };
 
         // Somebody behind him that he was sure of a moment ago he may turn and fire at, and take the chance that the man has gone.
         var behind = !track.InView && track.Certainty >= Rules.Noticing.Alerted && track.Confirmed >= Round - 1
@@ -183,6 +188,12 @@ public sealed partial class Battle
             Warning = shot.BreaksGlass ? "The first round only breaks the glass" : FriendInLine(s, s.Hex, track.Place) ? "A friend is close to the line" : behind ? "He has to turn, and may find him gone" : null,
         };
     }
+
+    /// <summary>
+    /// A shot has a turn in its price as far round as he can look. At somebody further behind him he has to bring his whole body about first, and pays for that.
+    /// </summary>
+    private int TurnToShoot(Soldier s, Hex from, double facing, Hex at, Alertness awake)
+        => Bearing.Of(from, at) is { } toward && Bearing.Apart(facing, toward) is var apart && Rules.Noticing.Beyond(apart, awake) ? s.Stats.Costs.Turn(Rules.Prices.TurnPerSixth * apart / 60) : 0;
 
     /// <summary>He would see somebody there only by leaning, and does not lean that way as he faces now.</summary>
     private bool NeedsToFace(Soldier s, Contact contact)
@@ -277,24 +288,24 @@ public sealed partial class Battle
 
                 var (facing, may) = AttentionOf(contact, hex, awake);
                 var ours = Leans(s.Alertness, steps[i].Facing, hex, contact.Place);
-                double asHeFaced = Full(facing >= 1), ifHeTurned = may > facing ? Full(true) : asHeFaced;
+                double asHeFaced = Full(facing >= 1, facing), ifHeTurned = may > facing ? Full(true, may) : asHeFaced;
                 if (Math.Max(asHeFaced, ifHeTurned) <= 0) continue;
 
                 sure = Adds(sure, ifHeTurned, may);
                 asFacing = Adds(asFacing, asHeFaced, facing);
                 if (sure >= n.Alerted) sureAt ??= i;
 
-                double Full(bool leans)
+                double Full(bool leans, double attention)
                 {
                     var shows = FieldOf(s.Side).Exposure(contact.Place, contact.Stance, hex, stance, leans && awake >= Alertness.Alert, ours);
-                    var full = n.Worth(steps[i].Tick - steps[i - 1].Tick, shows, metres, 1, n.Of(stance, true), awake, 10);
+                    var full = n.Worth(steps[i].Tick - steps[i - 1].Tick, shows, metres, attention, n.Of(stance, true), awake, 10);
                     if (full <= 0 || !LooksOutOfLight(contact.Place, hex, metres)) return full;
                     dazzled = true;
                     return full * n.LitRoom;
                 }
 
                 double Adds(double so, double full, double attention)
-                    => awake == Alertness.Relaxed && before < n.Suspicious ? Believed(so, full * attention, metres, attention) : so + full * attention;
+                    => awake == Alertness.Relaxed && before < n.Suspicious ? Believed(so, full, metres, attention) : n.Sum(so, full, attention, awake);
             }
 
             if (sureAt is { } at) spotted.Add(new Spotted(contact, awake, at, IfLooking: asFacing < n.Alerted));

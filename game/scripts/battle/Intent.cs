@@ -503,6 +503,12 @@ public sealed partial class Intent : Node
 
     /// <summary>The thing within reach, if there is one: the way out, the core, a panel, a door.</summary>
     private ActionView? Handy(Soldier me)
+        => InReach(me) ?? (_stage.Mission is { } m && m.Exits.Any(e => _survey.WayOutMatters(e, m, _stage.Round, new[] { me.Hex }) && _survey.Outside(e, _field.Stand(me.Hex).Plan) <= 15) && _survey.Plan(new LeaveOrder()) is { Allowed: false } no
+            // Shown before it can be done, or nobody would know that it is done with a key, nor what is wanting.
+            ? new ActionView { Id = "leave", Kind = ActionKind.Leave, Name = "Leave", Cost = no.Cost > 0 ? no.Cost : null, Refusal = no.Refusal, Detail = me.CarriesCore ? "Get out with the core." : "Get out. He does not come back." }
+            : null);
+
+    private ActionView? InReach(Soldier me)
     {
         var leave = _survey.Plan(new LeaveOrder());
         if (leave.Allowed) return new ActionView { Id = "leave", Kind = ActionKind.Leave, Name = "Leave", Cost = leave.Cost, Detail = me.CarriesCore ? "Get out with the core." : "Get out. He does not come back." };

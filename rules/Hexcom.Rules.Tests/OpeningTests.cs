@@ -108,7 +108,7 @@ public class OpeningTests
     [Fact]
     public void Walking_through_a_door_he_keeps_to_his_way()
     {
-        var battle = new Battle(Behind(90).Site, new[] { Rosters.Ours(new(3, 2), 90, initiative: 40), Rosters.Theirs(new(30, 20), 90) }, 1);
+        var battle = new Battle(Behind(90).Site, new[] { Rosters.Ours(new(3, 2), 90, initiative: 40), Rosters.Theirs(new(-30, 20), 270) }, 1);
         var plan = battle.Commit(new MoveOrder(battle.Field.Nearest(new(8, 0))!.Value));
         Assert.True(plan.Allowed, plan.Refusal);
         Assert.True(battle.Field.IsOpen("d"));
@@ -235,11 +235,17 @@ public class OpeningTests
     }
 
     [Fact]
-    public void A_man_facing_away_does_not_see_somebody_cross_far_behind_him()
+    public void A_man_facing_away_does_not_make_out_somebody_who_crosses_far_behind_him()
     {
-        var battle = new Battle(Plans.Empty(40), new[] { Rosters.Ours(new(0, -8)), Rosters.Theirs(new(20, 0), 90, alertness: Alertness.Combat) }, 1);
-        battle.Commit(new MoveOrder(battle.Field.Nearest(new(0, 8))!.Value));
-        Assert.Empty(battle.View(Side.Hostile).ContactsOf(1));
+        // Awake he may notice that something moves; a guard who suspects nothing does not even do that.
+        foreach (var awake in new[] { Alertness.Combat, Alertness.Wary })
+        {
+            var battle = new Battle(Plans.Empty(40), new[] { Rosters.Ours(new(0, -8)), Rosters.Theirs(new(20, 0), 90, alertness: awake) }, 1);
+            battle.Commit(new MoveOrder(battle.Field.Nearest(new(0, 8))!.Value));
+            var contacts = battle.View(Side.Hostile).ContactsOf(1);
+            if (awake == Alertness.Wary) Assert.Empty(contacts);
+            else Assert.True(Assert.Single(contacts) is { Identified: false, InView: false, Heading: null });
+        }
     }
 
     [Fact]

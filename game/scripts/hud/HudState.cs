@@ -481,6 +481,9 @@ public enum MarkerKind
 
 public sealed record MarkerView
 {
+    /// <summary>What it marks lies there to be seen, and the sign belongs on it; not in the air above, from where nobody can tell where it is.</summary>
+    public bool OnGround { get; init; }
+
     public required string Id { get; init; }
     public required MarkerKind Kind { get; init; }
 

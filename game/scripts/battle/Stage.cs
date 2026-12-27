@@ -99,7 +99,7 @@ public sealed class Stage
         var best = all.OrderByDescending(c => c.InView).ThenByDescending(c => c.Certainty).First();
         // Of the man who saw him and the one he told, the first has the plainer picture.
         if (best.InView || all.Where(c => c.Certainty >= 50).MaxBy(c => (c.At, c.Certainty)) is not { } last) return best;
-        return best with { Place = last.Place, Blur = last.Blur, Stance = last.Stance, Heading = last.Heading, How = last.How, RoundsOld = last.RoundsOld, At = last.At };
+        return best with { Place = last.Place, Blur = last.Blur, Stance = last.Stance, StanceKnown = last.StanceKnown, Heading = last.Heading, How = last.How, RoundsOld = last.RoundsOld, At = last.At };
     }
 
     /// <summary>Men on fixed posts who have faded from every mind, where they last stood, until one of ours sees the place empty.</summary>

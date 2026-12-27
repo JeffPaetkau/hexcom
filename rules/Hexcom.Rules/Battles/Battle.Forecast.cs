@@ -33,12 +33,12 @@ public sealed partial class Battle
         if (contacts.All(c => LookThere(c).Eyes < Rules.Noticing.LeastExposure)) return Array.Empty<ShotAfter>();
 
         var shots = new List<(ShotAfter Shot, double Worth)>();
-        foreach (var (contact, find, turn) in MadeOut(s, steps, stance, contacts, out facing))
+        foreach (var (contact, find, turn, about) in MadeOut(s, steps, stance, contacts, out facing))
         {
             if (LookThere(contact).Eyes < Rules.Noticing.LeastExposure) continue;
 
             var target = _everyone[contact.Subject];
-            var modes = s.Weapon.Modes.Where(m => s.Stats.Costs.Shot(m.Ap) <= points - find).ToList();
+            var modes = s.Weapon.Modes.Where(m => s.Stats.Costs.Shot(m.Ap) <= points - Math.Max(find, about)).ToList();
             var affordable = modes.Count > 0;
             if (!affordable) modes.Add(s.Weapon.Modes.MinBy(m => m.Ap)!);
             var best = modes.Select(m => Shot(field, s, hex, stance, target, contact.Place, contact.Stance, m, targetLeans: Leans(contact, hex))).MaxBy(p => p.ExpectedDamage)!;
@@ -61,9 +61,9 @@ public sealed partial class Battle
 
     /// <summary>
     /// How many points he would still have to spend on facing each of these at the end of a way before he could shoot at him: none if he will have
-    /// made him out by then. With it, what turning to him would cost, which is nothing if he will end the move facing him anyway. It is the sum <see cref="Look"/> does at every step, and then <see cref="PickOut"/>, if they stay where they are.
+    /// made him out by then. About is what a shot at him costs besides, if he is behind him. With it, what turning to him would cost, which is nothing if he will end the move facing him anyway. It is the sum <see cref="Look"/> does at every step, and then <see cref="PickOut"/>, if they stay where they are.
     /// </summary>
-    private List<(Contact Contact, int Find, int Turn)> MadeOut(Soldier s, IReadOnlyList<PathStep> steps, Stance stance, IReadOnlyList<Contact> contacts, out double ends)
+    private List<(Contact Contact, int Find, int Turn, int About)> MadeOut(Soldier s, IReadOnlyList<PathStep> steps, Stance stance, IReadOnlyList<Contact> contacts, out double ends)
     {
         var n = Rules.Noticing;
         // Making one of them out wakes him for the rest, but only if it is certain that the man is there to be made out.
@@ -88,8 +88,8 @@ public sealed partial class Battle
                 else if (ways is not null) attention = Math.Min(attention, ways.Min(way => Attention(last.Hex, way, at, awake[k])));
                 var gain = Gain(k, steps[i].Hex, steps[i].Tick - steps[i - 1].Tick, attention);
                 if (gain <= 0.01) continue;
-                sure[k] = s.Dozing && _tracks[s.Id, contacts[k].Subject].New ? Believed(sure[k], gain, Metres(steps[i].Hex, at), attention) : sure[k] + gain;
-                noticed[k] = true;
+                sure[k] = s.Dozing && _tracks[s.Id, contacts[k].Subject].New ? Believed(sure[k], gain, Metres(steps[i].Hex, at), attention) : n.Sum(sure[k], gain, attention, awake[k]);
+                noticed[k] |= !n.OnlyStirs(attention, awake[k]);
                 var wakes = sure[k] >= n.Alerted ? Alertness.Combat : sure[k] >= n.Searching ? Alertness.Alert : sure[k] >= n.Suspicious ? Alertness.Wary : Alertness.Relaxed;
                 for (var j = 0; j < contacts.Count; j++)
                     if (wakes > awake[j] && (j == k || contacts[k].InView)) awake[j] = wakes;
@@ -104,14 +104,14 @@ public sealed partial class Battle
         {
             var turn = turnsTo == k ? 0 : s.Stats.Costs.Turn(Rules.Prices.TurnPerSixth * Bearing.Apart(facing, Toward(k)) / 60);
 
-            return (c, may.Max(way => ToFind(c, k, Attention(last.Hex, way, c.Place, awake[k]), turn)), turn);
+            return (c, may.Max(way => ToFind(c, k, Attention(last.Hex, way, c.Place, awake[k]), turn)), turn, may.Max(way => TurnToShoot(s, last.Hex, way, c.Place, awake[k])));
         }).ToList();
 
         int ToFind(Contact c, int k, double looks, int turn)
         {
             // Behind him he may turn and fire at somebody he was sure of a moment ago.
             if (sure[k] >= n.Alerted && (noticed[k] || looks > n.RearShare && Shown(k, last.Hex, looks) >= n.LeastExposure)) return 0;
-            if (c.InView && PointedOut(s, _everyone[c.Subject], FieldOf(s.Side), last.Hex, stance, c.Place, c.Stance, Leans(c, last.Hex), awake[k])) return looks >= 1 ? 0 : Math.Max(1, turn);
+            if (c.InView && PointedOut(s, _everyone[c.Subject], FieldOf(s.Side), last.Hex, stance, c.Place, c.Stance, Leans(c, last.Hex), awake[k])) return looks >= 1 || looks > n.RearShare && Shown(k, last.Hex, looks) >= n.PointedOutExposure ? 0 : Math.Max(1, turn);
             var each = Gain(k, last.Hex, 1, 1);
             return Math.Max(Math.Max(1, turn), each <= 0 ? int.MaxValue / 2 : (int)Math.Ceiling(Math.Min(10000, (n.Alerted - sure[k]) / each)));
         }
