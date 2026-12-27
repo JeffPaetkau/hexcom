@@ -18,22 +18,30 @@ public sealed class Wardrobe
 
     public Wardrobe(IReadOnlyList<RosterEntry> roster)
     {
-        var troopers = 0;
-        _looks = roster.Select(r => r switch
+        // The how-manieth of his kind he is: his kit and face go by it.
+        var alike = new Dictionary<SoldierLook, int>();
+        _looks = roster.Select(r =>
         {
-            { Side: Side.Hostile, Relief: true } => SoldierLook.Enemy(r.Name.StartsWith("Sgt.", StringComparison.Ordinal) ? SoldierRole.Sergeant : SoldierRole.Relief),
-            { Side: Side.Hostile, Role: Role.Trooper } => SoldierLook.Enemy(SoldierRole.Trooper) with { Variant = troopers++ },
-            _ => Plain(r.Side, r.Role),
-        }).Zip(roster, (look, r) => Kind(r.Weapon) is { } gun && gun != look.WeaponOrDefault ? look with { Weapon = gun } : look).ToArray();
+            var look = Dress(r);
+            var n = alike.GetValueOrDefault(look);
+            alike[look] = n + 1;
+            return look with { Variant = n, Weapon = Kind(r.Weapon) };
+        }).ToArray();
     }
 
-    /// <summary>What a weapon of the rules looks like, whoever holds it.</summary>
+    private static SoldierLook Dress(RosterEntry r) => r switch
+    {
+        { Side: Side.Hostile, Relief: true } => SoldierLook.Enemy(r.Name.StartsWith("Sgt.", StringComparison.Ordinal) ? SoldierRole.Sergeant : SoldierRole.Relief),
+        _ => Plain(r.Side, r.Role),
+    };
+
+    /// <summary>What a weapon of the rules looks like, whoever holds it. Null for the service rifle, which is what everybody has who has nothing better.</summary>
     private static WeaponKind? Kind(Firearm w)
-        => w == Armoury.ServiceRifle || w == Armoury.GuardRifle ? WeaponKind.KineticRifle
-            : w == Armoury.Carbine ? WeaponKind.EnergyCarbine
+        => w == Armoury.Carbine ? WeaponKind.EnergyCarbine
             : w == Armoury.Smg ? WeaponKind.Smg
             : w == Armoury.AutoRifle || w.Name == OutpostRoster.Heavy.Name ? WeaponKind.AutoRifle
             : w == Armoury.LongRifle ? WeaponKind.MarksmanRifle
+            : w == Armoury.GuardRifle ? WeaponKind.KineticRifle
             : w == Armoury.GuardBeam ? WeaponKind.EnergyRifle : null;
 
     /// <summary>Every look there is in this battle, once.</summary>

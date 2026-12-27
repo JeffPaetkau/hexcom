@@ -226,7 +226,9 @@ internal sealed class Morgan
         if (Kept.TryGetValue("cloth " + sheet, out Resource? made)) return (ShaderMaterial)made;
         var m = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/soldiers/morgan.gdshader") };
         foreach (string slot in new[] { "base", "orm", "normal" }) m.SetShaderParameter(slot == "normal" ? "relief" : slot, Get<Texture2D>($"{sheet}_{slot}.webp"));
-        if (sheet == "rifle") { m.SetShaderParameter("marked", 0f); m.SetShaderParameter("lighter", Vector3.One * 1.5f); }
+        m.SetShaderParameter("print_", GD.Load<Texture2D>("res://assets/soldiers/squad_print.webp"));
+        m.SetShaderParameter("webbing", SoldierBody.Webbing(Faction.Squad));
+        if (sheet == "rifle") m.SetShaderParameter("dressed", 0f);
         Kept["cloth " + sheet] = m;
         return m;
     }

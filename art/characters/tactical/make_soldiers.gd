@@ -1,6 +1,11 @@
 # The baked figures and weapons as Godot meshes with levels of detail.  godot --headless --path game --script <this> -- <cache folder>
 extends SceneTree
 
+# The size a pixel has on him (m) when each coarser level takes over, and how much of him is left. The engine's own measure of the error is so strict
+# that it would hardly ever change over: from the usual height a pixel is 10 to 20 mm.
+const SIZES := [0.0040, 0.0095]
+const SHARES := [0.42, 0.17]
+
 func _init() -> void:
 	var from: String = OS.get_cmdline_user_args()[0]
 	var dir := DirAccess.open(from)
@@ -32,9 +37,17 @@ func make(path: String, to: String) -> void:
 	var im := ImporterMesh.new()
 	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, null, "s")
 	im.generate_lods(60.0, 25.0, [])
-	var levels := []
-	for i in im.get_surface_lod_count(0): levels.append(im.get_surface_lod_indices(0, i).size() / 3)
-	var mesh := im.get_mesh()
+	var lods := {}; var levels := []
+	for k in SIZES.size():
+		var best := PackedInt32Array(); var want: float = head.triangles * SHARES[k]
+		for i in im.get_surface_lod_count(0):
+			var l := im.get_surface_lod_indices(0, i)
+			if best.is_empty() or absf(log(l.size() / 3.0 / want)) < absf(log(best.size() / 3.0 / want)): best = l
+		if best.size() > 0 and (levels.is_empty() or best.size() / 3 < levels[-1]):
+			lods[SIZES[k]] = best; levels.append(best.size() / 3)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods)
+	mesh.surface_set_name(0, "s")
 	if skinned:   # raised arms and a man lying down stay inside the box he is culled by
 		mesh.custom_aabb = AABB(Vector3(-1.3, -0.4, -1.5), Vector3(2.6, 2.9, 3.0))
 	var err := ResourceSaver.save(mesh, to, ResourceSaver.FLAG_COMPRESS)

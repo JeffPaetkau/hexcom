@@ -39,6 +39,13 @@ public sealed record WeaponSpec(WeaponKind Kind, string Asset)
         [WeaponKind.MarksmanRifle] = new(WeaponKind.MarksmanRifle, "marksman_rifle") { Butt = new(0, 0.055f, 0.255f), Muzzle = new(0, 0.075f, -0.90f), ForeEnd = new(-0.022f, 0.030f, -0.33f), Magazine = new(-0.01f, -0.07f, -0.12f), Kick = new(0.060f, 5.0f, 1.0f) },
         [WeaponKind.KineticRifle] = new(WeaponKind.KineticRifle, "kinetic_rifle") { Muzzle = new(0, 0.075f, -0.56f), Burst = 3, Gap = 0.09f, Kick = new(0.030f, 2.0f, 0.7f) },
         [WeaponKind.EnergyRifle] = new(WeaponKind.EnergyRifle, "energy_rifle") { Muzzle = new(0, 0.080f, -0.62f), ForeEnd = new(-0.028f, 0.020f, -0.32f), Kick = new(0.022f, 1.8f, 0.2f), Energy = true, Magazine = new(-0.02f, 0.02f, -0.14f) },
+        // The hands lie on it as they do on Morgan's carbine, which is the same rifle.
+        [WeaponKind.ServiceRifle] = new(WeaponKind.ServiceRifle, "service_rifle")
+        {
+            Butt = new(0, 0.025f, 0.232f), Muzzle = new(0, 0.090f, -0.619f), ForeEnd = new(-0.0223f, 0.068f, -0.290f), Magazine = new(-0.012f, -0.055f, -0.142f), Burst = 3, Gap = 0.085f, Kick = new(0.026f, 1.9f, 0.6f),
+            Right = new Transform3D(new Basis(new Vector3(-0.0633f, 0.0847f, -0.9944f), new Vector3(0.0375f, -0.9955f, -0.0872f), new Vector3(-0.9973f, -0.0428f, 0.0598f)).Orthonormalized(), new Vector3(0.0211f, 0, 0.008f)),
+            Left = new Transform3D(new Basis(new Vector3(0.6474f, -0.5926f, -0.4792f), new Vector3(-0.6096f, -0.0252f, -0.7923f), new Vector3(0.4574f, 0.8051f, -0.3776f)).Orthonormalized(), new Vector3(-0.0223f, 0.068f, -0.290f)),
+        },
     };
 
     public static WeaponSpec Of(WeaponKind kind) => All[kind];

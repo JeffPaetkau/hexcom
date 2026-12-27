@@ -1,31 +1,34 @@
 # The tactical soldiers
 
-Builds the light, game-ready soldiers of `game/assets/soldiers/` from Sgt. Morgan's export and from procedural gear.
-The game's side (posing, walking, actions, drawing) is `game/scripts/soldiers/`; look at everything in
-`game/scenes/SoldierDemo.tscn` (its options are at the top of `SoldierDemo.cs`).
+Builds the light, game-ready soldiers of `game/assets/soldiers/` from Sgt. Morgan's clothes, MakeHuman's heads and procedural kit.
+The game's side (posing, walking, actions, drawing) is `game/scripts/soldiers/`; look at everything in `game/scenes/SoldierDemo.tscn`
+(its options are at the top of `SoldierDemo.cs`; `--noon` is the light to judge a man in). What they should look like: `docs/look.md`.
 
-    bash build.sh [from] [size]      from: hi | shell | gear | low | bake (default) | meshes | game      size: 2048
+    bash build.sh [from] [size]      from: hi | heads | shell | gear | low | bake (default) | meshes | game      size: 4096
 
 | Step | Script | What it does |
 | --- | --- | --- |
 | hi | `export_hi.py` (Blender) | Morgan's parts out of his .glb, in the game's axes |
-| shell | `shell.py` | one closed skin round his clothes (voxels), with bone weights |
-| gear | `mesh_gear.py` with `gear.py`, `weapons.py`, `sdf.py` | each helmet, plate, pack, cape and weapon meshed from its distance function; name a faction or a piece to do only that |
-| low | `lowpoly.py` (Blender) | fewer triangles and one UV sheet a faction; stops if a piece loses its shape |
+| heads | `heads.py`, `arms.py`, `prints.py`, `rifle.py` | six heads and a pair of bare arms from MakeHuman (CC0); the two camouflage prints; the service rifle (CC0) painted anew |
+| shell | `shell.py` | one closed skin round his clothes (voxels), with bone weights: with plate carrier (squad), as a loose field jacket (enemy), in a T-shirt (off) |
+| gear | `mesh_gear.py` with `gear.py`, `weapons.py`, `sdf.py` | each helmet, scarf, pouch and pack meshed from its distance function; name an army or a piece to do only that |
+| low | `lowpoly.py` (Blender) | fewer triangles and one UV sheet an army; stops if a piece loses its shape |
 | bake | `bake.py` | colour, normal, roughness and masks from the nearest point of the dense surface |
-| game | `textures.py`, `make_soldiers.gd` | .png and .res files with levels of detail |
+| game | `textures.py`, `make_soldiers.gd` | .webp and .res files with levels of detail |
 
 - **Axes**: the game's. x to his right, y up, -z ahead, soles at 0. From Morgan's Blender: (x, y, z) -> (-x, z + 0.0362, y).
-- **Who wears what**: `WEARS` at the end of `gear.py`. A role's height is `Build(role)` in `Soldier.cs`.
+- **Who wears what**: `WEARS` at the end of `gear.py`: a1 to a6 ours, b1 to b6 and the officer theirs, off1 to off3 theirs off duty.
+  `SoldierLook.Outfit` picks one by role and `Variant`; size, print, fading and dust also go by `Variant`. A new outfit is a new line there and `build.sh meshes`.
 - **The skeleton** is written twice and must agree: `rig.py` here, `Rig.cs` in the game.
-- **Colours**: `DYE` in `bake.py` for cloth, the constants at the top of `gear.py` for plates. The accent and the lights
-  are masks (`orm.a`, `base.a`), coloured in the game by `SoldierLook.cs` and `SoldierBody.cs` with no new bake.
+- **Colour**: clothes are baked in grey. `base.a` says what gives them their colour in `soldier.gdshader`: the army's print (1), its webbing colour (.5,
+  `SoldierBody.Webbing`), a man's skin (.12), or nothing (0: the colour is baked). `orm.a` is where dust settles. So another print, webbing or
+  amount of dirt needs no new bake.
+- **Nothing glows**, and no colour says whose side a man is on: the HUD does. He is told from the ground by the light on him.
 - **Decimating flat faces**: Blender's decimator puts vertices anywhere on a perfectly flat face, because every collapse
   there costs nothing; boxes came out torn. `lowpoly.py` shakes the vertices by 0.02 mm first, which cures it.
-- Intermediates are in `art/characters/sgt_morgan/cache/tactical/` (not committed).
-- **A new look for one of theirs**: his pieces in `WEARS["enemy"]`, his colour in `SoldierLook.AccentOrDefault`, his picture in `Portraits.Sitting`.
-  The off-duty troopers are bareheaded: their skin and undershirt are painted on the shared body by `roused()` in `bake.py`, where the
-  others wear plates over it, and `wash` in the shader makes their black cloth paler. `SoldierLook.Variant` picks one of three heads.
+- **Levels of detail** change over by pixel size, written by hand in `make_soldiers.gd`: the engine's own measure is so strict that it hardly ever would.
+- Intermediates are in `art/characters/sgt_morgan/cache/tactical/field/` (not committed). A whole build takes about 25 minutes and 6 GB of memory.
+- **Morgan's face goes nowhere near these files.** Only his clothes are read.
 
 ## The leader is the photoreal Morgan
 
@@ -39,5 +42,5 @@ and `SoldierBody` with the plain figure when it is not. **That folder is ignored
   hand (`SIZES`): the engine's own measure is so strict that it never changes over. Any coarser than the last and he loses his vest.
 - He is moved by the same `PoseSolver` as the others, for `Rig.cs`'s joints were measured from him. `Morgan.Write` gives the bones between two
   joints their share. His fingers' grip comes from his hero pose (`morgan_hands.py` prints it).
-- `morgan.gdshader`: near by his own colours; from a dozen metres on they are lifted and he shows cyan and pale marks (`marks()` in `morgan.py`,
-  kept in the alpha of `worn_base`), or he would be taken for one of theirs. `SoldierLook.StandIn` asks for the plain figure.
+- `morgan.gdshader` prints his shirt and trousers with the squad's camouflage and lightens his webbing to theirs, by where they lie on his sheet
+  (the marks in the alpha of `worn_base` are no longer used). `SoldierLook.StandIn` asks for the plain figure.

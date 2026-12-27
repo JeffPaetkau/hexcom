@@ -63,18 +63,12 @@ public partial class Soldier : Node3D
         var s = new Soldier { Name = $"{look.Faction}{look.Role}", _look = look, _weapon = Morgan.Plays(look) ? Morgan.Carbine : WeaponSpec.Of(look.WeaponOrDefault) };
         s._luck.Seed = (ulong)(look.Seed * 7919 + (int)look.Role * 31 + 17);
         s._seed = s._luck.RandfRange(0, 100);
-        s.Scale = Vector3.One * Build(look.Role);
+        s.Scale = Vector3.One * look.Stature;
         s._body = new SoldierBody(s, look, s._weapon);
         s._gait.Be(new Manner((int)(s._luck.Randi() % 100000), s._luck.RandfRange(0.95f, 1.05f), s._luck.RandfRange(0.8f, 1.2f), s._luck.RandfRange(-1.5f, 2.5f)));
         s._feet.Landed += (_, at) => s.Cue?.Invoke(SoldierCue.Step, at);
         return s;
     }
-
-    /// <summary>A little of each man's outline is his size.</summary>
-    private static float Build(SoldierRole role) => role switch
-    {
-        SoldierRole.Gunner => 1.05f, SoldierRole.Sergeant => 1.03f, SoldierRole.Officer => 1.02f, SoldierRole.Scout => 0.97f, _ => 1.0f,
-    };
 
     public SoldierLook Look => _look;
 

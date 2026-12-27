@@ -12,8 +12,9 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rig as R  # noqa: E402
 
-BODY = {"squad": 9000, "enemy": 5600}   # the weapons have none
-SIZE = {"squad": .82, "enemy": 1.0, "weapons": 1.0}     # the gear's share of the sheet's resolution against the body's
+BODY = {"squad": 15000, "enemy": 11500, "off": 11500}   # the weapons have none
+SIZE = {"squad": .95, "enemy": .95, "off": .95, "weapons": 1.0}     # the gear's share of the sheet's resolution against the body's
+FACE = 1.35                                             # and the heads'
 
 
 def mesh(name, v, t):
@@ -88,7 +89,7 @@ def charts(ob, W):
     me.attributes.new("again", "INT", "FACE").data.foreach_set("value", again); print("[low] charts", len(np.unique(lab)), "given up", left, flush=True)
 
 
-args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["squad", "enemy", "weapons"]
+args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["squad", "enemy", "off", "weapons"]
 for faction in args:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     g = np.load(f"{R.CACHE}/gear_{faction}.npz"); names = ["body"] + sorted({n[:-2] for n in g.files if n.endswith(".v")}); obs = []; off = {}
@@ -122,7 +123,7 @@ for faction in args:
     bpy.ops.uv.smart_project(angle_limit=np.radians(74), island_margin=0, area_weight=.3, correct_aspect=False, scale_to_bounds=False)
     bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.average_islands_scale()
     bpy.ops.object.mode_set(mode="OBJECT"); n = len(me.polygons); piece = np.empty(n, np.int32); me.attributes["piece"].data.foreach_get("value", piece)
-    uv = np.empty(n * 6, np.float32); me.uv_layers["uv"].data.foreach_get("uv", uv); uv = calm(me, uv.reshape(n, 3, 2)); uv[piece > 0] *= SIZE[faction]; me.uv_layers["uv"].data.foreach_set("uv", uv.ravel())
+    uv = np.empty(n * 6, np.float32); me.uv_layers["uv"].data.foreach_get("uv", uv); uv = calm(me, uv.reshape(n, 3, 2)); uv[piece > 0] *= SIZE[faction]; uv[np.isin(piece, [i for i, x in enumerate(names) if x.startswith("head_")])] *= FACE; me.uv_layers["uv"].data.foreach_set("uv", uv.ravel())
     bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.uv.pack_islands(margin=.0016, margin_method="FRACTION", rotate=True, shape_method="CONVEX")
     bpy.ops.object.mode_set(mode="OBJECT"); me.uv_layers["uv"].data.foreach_get("uv", ravel := np.empty(n * 6, np.float32)); uv = ravel.reshape(n, 3, 2)
     v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", v); t = np.empty(n * 3, np.int32); me.loops.foreach_get("vertex_index", t)
