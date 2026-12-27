@@ -102,11 +102,24 @@ public sealed record ShotFired(int Shooter, int Aimed, WeaponFamily Family, stri
 }
 
 /// <summary>A round seen from the wrong end: a crack and a hole in a wall, from over there somewhere.</summary>
-/// <param name="From">A rough point it came from; for a beam, the point the line was first seen.</param>
-public sealed record ShotGlimpsed(WeaponFamily Family, Spot From, Spot End, Struck Struck, int? StruckSoldier) : BattleEvent;
+/// <param name="From">Which of the eight winds it came from, as a point that way from where it ended. Never on the round's own line: that would lead straight back to him.</param>
+public sealed record ShotGlimpsed(WeaponFamily Family, Spot From, Spot End, Struck Struck, int? StruckSoldier) : BattleEvent
+{
+    /// <summary>For a wall: the bearing the side faces that was hit, which anybody can see by the hole.</summary>
+    public double? Face { get; init; }
 
+    /// <summary>All that is told of where a round came from that ended here.</summary>
+    public static Spot Somewhere(Spot muzzle, Spot end)
+    {
+        var (x, z) = Bearing.Vector(Math.Round((Bearing.Of(end.Plan, muzzle.Plan) ?? 0) / 45) * 45);
+        return new Spot(end.X + 20 * x, end.Y, end.Z + 20 * z);
+    }
+}
+
+/// <param name="By">Who did it, for a side that sees him; null for one that does not.</param>
 public sealed record Hurt(int Soldier, int Damage, int HitPointsLeft, int? By) : BattleEvent;
 
+/// <param name="By">As for <see cref="Hurt"/>.</param>
 /// <param name="FoundSo">He fell unseen by this side, which has just come upon him.</param>
 public sealed record WentDown(int Soldier, int? By, bool FoundSo = false) : BattleEvent;
 

@@ -134,7 +134,7 @@ public sealed class Rehearsal
             {
                 switch (battle.Log[read])
                 {
-                    case WentDown d when battle.Everyone[d.Soldier] is { Side: Side.Hostile } dead:
+                    case WentDown d when (d.FoundSo || d.KnownTo.Includes(Side.Hostile)) && battle.Everyone[d.Soldier] is { Side: Side.Hostile } dead:
                         if (fell.Any(o => battle.Round - o.Round <= 2 && o.At.DistanceTo(dead.Hex.Point()) < 4 && o.Then[dead.Id].DistanceTo(o.At) > 5))
                         {
                             Followed++;
