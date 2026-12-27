@@ -8,15 +8,16 @@ import numpy as np
 
 import rig as R
 from sdf import *  # noqa: F401,F403
-from sdf import V, axes, bands, body, jacketf, teef, box, cap, cut, cyl, edge, ell, fbm, grad, groove, headf, join, loc, meet, noise, norm, skin, sup
+from sdf import V, axes, bands, body, jacketf, teef, box, cap, cut, cyl, edge, outline, ell, fbm, grad, groove, headf, join, loc, meet, noise, norm, skin, sup
 
 B = R.B
 
 
 class Piece:
-    def __init__(self, f, lo, hi, paint, bones, tris, step=.004, cloth=False, field=None, layer=3, covers=None):
+    def __init__(self, f, lo, hi, paint, bones, tris, step=.004, cloth=False, field=None, layer=3, covers=None, hide=None):
         self.f, self.lo, self.hi, self.paint, self.bones, self.tris, self.step, self.cloth = f, V(*lo), V(*hi), paint, bones, tris, step, cloth
         self.under = field or body                                                  # what it is worn on: the side turned to that is never seen
+        self.hide = hide                                                            # which triangles nobody sees, from their middles and normals: for hard plates, in place of that guess
         self.layer, self.covers = layer, covers                                     # what lies in a lower layer is left out where this covers it
 
     def weights(self, p):
@@ -233,6 +234,91 @@ def beret():
     return Piece(f, HEAD - V(.17, .06, .18), HEAD + V(.20, .15, .18), paint, {"Head": 1}, 1700, .0030, field=headf, covers=lambda p: p[:, 1] - HEAD[1] > .024 + .10 * (p[:, 2] - HEAD[2]))
 
 
+# ---- the squad's closed helmet, its visor, and what he has along his spine ----------------------------------------------
+HOOD, HINGE, EAR = V(0, 1.790, -.040), V(0, 1.806, -.076), V(0, 1.762, -.018)
+FACE = [(-.215, 1.790), (-.168, 1.791), (-.092, 1.786), (-.088, 1.716), (-.136, 1.652), (-.166, 1.659), (-.215, 1.664)]             # what the shell leaves open, from the side
+OLIVE, PALE = (.375, .345, .262), (.56, .52, .43)
+
+
+def composite(rgb=OLIVE, dark=None, bolts=None, dust=.42, rough=.70):
+    """Painted plates that have been worn for months: rubbed to the pale ground along every edge, scratched, brown in the seams, dusty on top. `dark` is rubber and glass from (p, n), `bolts` steel."""
+    def paint(p, n, f):
+        out, deep = edge(f, p, .0040), edge(f, p, .0090); g, big, fine = fbm(p, .030), fbm(p, .11), noise(p, .0040); c = np.tile(V(*rgb), (len(p), 1)) * (1 + .10 * big + .06 * g + .04 * fine)[:, None] * (1 + .05 * fbm(p + 3, .07)[:, None] * V(1, .1, -1.2))
+        rub = np.clip((out - .085 + .05 * g + .05 * fine) * 7, 0, 1) * np.clip(.55 + .6 * fbm(p, .055), .12, 1); r = lambda k: noise(p @ np.linalg.qr(np.random.default_rng(k).normal(size=(3, 3)))[0] * V(.16, 1, 1), .0052)  # noqa: E731
+        line = np.clip((np.maximum(r(1), r(2)) - 1.42) * 2.4, 0, 1) * np.clip(noise(p, .045) * 1.5 + .5, 0, 1); chip = np.clip((noise(p, .0065) - 1.35 + .8 * np.clip(out, 0, .4)) * 4, 0, 1) * np.clip(noise(p, .06) + .4, 0, 1); w = np.clip(.75 * rub + .55 * line + .8 * chip, 0, .92)
+        c = c * (1 - w[:, None]) + V(*PALE) * (.92 + .1 * fine)[:, None] * w[:, None]; dirt = np.clip((-deep - .012 + .03 * g) * 7, 0, 1); c = c * (1 - .62 * dirt[:, None]) + V(.15, .115, .080) * .5 * dirt[:, None]; ro = rough + .07 * g + .10 * dirt - .08 * w; me = np.zeros(len(p)); du = np.clip(dust * (.7 + .5 * g) + .35 * np.clip(n[:, 1], 0, 1) + .35 * dirt, 0, 1)
+        for m, col, rr, mm in ((bolts, V(.27, .265, .25), .48, .5), (dark, V(.050, .051, .053), .62, 0)):
+            if m is None: continue
+            a = np.clip(m(p, n), 0, 1); c = c * (1 - a[:, None]) + col * (1 + .9 * np.clip(out, 0, .3) + .10 * fine)[:, None] * a[:, None]; ro = ro * (1 - a) + rr * a; me = me * (1 - a) + mm * a
+        return dict(rgb=np.clip(c, 0, 1), rough=np.clip(ro, .15, 1), metal=me, dye=np.zeros(len(p)), dust=du)
+    return paint
+
+
+def bowl(q):
+    """The outside of the hood, from its middle: a ball over the skull that is drawn down and forward to the chin."""
+    y = q[:, 1]; low = np.clip(-y, 0, None); u = np.stack([q[:, 0], np.where(y > 0, y, y * .640), q[:, 2] + .34 * low - .9 * np.clip(low - .10, 0, None) ** 2], 1); return sup(u, V(.1215, .1260, .1490), 2.28)
+
+
+def hood():
+    """Shell over ears and the hinge of the jaw, with a bar before the chin."""
+    lower = [(-.215, 1.664), (-.176, 1.664), (-.186, 1.640), (-.166, 1.618), (-.128, 1.619), (-.058, 1.686), (-.040, 1.692), (.030, 1.693), (.092, 1.695), (.140, 1.700), (.140, 1.95), (-.26, 1.95), (-.26, 1.664)]
+
+    def seams(q):
+        x, y, z = np.abs(q[:, 0]), q[:, 1], q[:, 2]; ring = np.hypot(y + .028, z - .022) - .092
+        return np.where(z < .112, np.abs(x - .054 - .10 * np.clip(z, -.1, .1)) + 9 * (y < .035), 9), np.where((y > -.028) & (x > .05), np.abs(ring), 9)
+
+    def f(p):
+        q = p - HOOD; x, y, z = np.abs(q[:, 0]), q[:, 1], q[:, 2]; d = bowl(q); a, b = seams(q); e = np.stack([x - .122, p[:, 1] - EAR[1], p[:, 2] - EAR[2]], 1); round_ = np.hypot(e[:, 1], e[:, 2])
+        d = d - .0030 * step(.054 + .10 * np.clip(z, -.1, .1) - x, .003) * step(y - .035, .004) - .0026 * step(.0245 - np.abs(p[:, 1] - 1.7065 - .02 * z), .003) * step(z - .008, .004) - .0024 * step(.0215 - np.abs(outline(p[:, 1], p[:, 2], FACE)), .003) * (p[:, 1] < 1.80)      # crown, nape and the frame of the opening stand out
+        d = d + .0018 * groove(np.minimum(a, b), .0016); d = join(d, np.maximum(cyl(np.stack([e[:, 1], e[:, 2], e[:, 0]], 1), .0455, .0125, .004), -x), .003); d = d - .0022 * step(.0305 - round_, .002) * (x > .10) + .0016 * groove(round_ - .0225, .0014) * (x > .10) + .0014 * groove(round_ - .0325, .0014) * (x > .10)
+        d = join(d, np.maximum(cyl(np.stack([p[:, 1] - HINGE[1], p[:, 2] - HINGE[2], x - .124], 1), .0125, .0085, .002), -x), .001)
+        d = meet(d, outline(p[:, 1], p[:, 2], lower), .003); return cut(d, outline(p[:, 1], p[:, 2], FACE), .003)
+
+    def inside(p, n): q = p - HOOD; return np.maximum(step(-bowl(q) - .010, .004), 0)
+    def bolts(p, n): return step(.0065 - np.hypot(p[:, 1] - HINGE[1], p[:, 2] - HINGE[2])) * (np.abs(p[:, 0]) > .12)
+    return Piece(f, HOOD - V(.150, .190, .185), HOOD + V(.150, .150, .165), composite(dark=inside, bolts=bolts), {"Head": 1}, 3000, .0026, field=headf, covers=lambda p: (outline(p[:, 1], p[:, 2], FACE) > .012) & (outline(p[:, 1], p[:, 2], lower) < -.012))
+
+
+def visor(up):
+    """One dark glass in a frame that turns on two bolts by the temples: before his face, or pushed up."""
+    turn_ = 1.36; c, s = np.cos(turn_), np.sin(turn_); lift = .0140 if up else .0005
+
+    def back(p):
+        if not up: return p
+        y, z = p[:, 1] - HINGE[1], p[:, 2] - HINGE[2]; return np.stack([p[:, 0], y * c + z * s * 1 + HINGE[1], z * c - y * s + HINGE[2]], 1)
+
+    glass = [(-.26, 1.803), (-.10, 1.797), (-.0885, 1.790), (-.0850, 1.717), (-.1345, 1.647), (-.166, 1.652), (-.26, 1.657)]; brow = [(-.26, 1.797), (-.175, 1.797), (-.092, 1.792), (-.072, 1.791), (-.060, 1.806), (-.072, 1.821), (-.100, 1.822), (-.140, 1.838), (-.170, 1.858), (-.26, 1.875)]
+
+    def f(p):
+        p = back(p); q = p - HOOD; b = bowl(q) - lift; d = meet(skin(b + .0012, .0044), outline(p[:, 1], p[:, 2], glass), .001); return join(d, meet(skin(b - .0040, .0062), outline(p[:, 1], p[:, 2], brow), .0015), .0008)
+
+    def dark(p, n): p = back(p); return step(-outline(p[:, 1], p[:, 2], glass)) * step(1.7965 - p[:, 1])
+
+    def paint(p, n, g):
+        k = composite(bolts=lambda p, n: step(.0060 - np.hypot(back(p)[:, 1] - HINGE[1], back(p)[:, 2] - HINGE[2])))(p, n, g); a = dark(p, n); u = np.clip((noise(p @ np.linalg.qr(np.random.default_rng(4).normal(size=(3, 3)))[0] * V(.12, 1, 1), .0040) - 1.5) * 2, 0, 1)
+        k["rgb"] = k["rgb"] * (1 - a[:, None]) + (V(.047, .049, .052) + .10 * u[:, None]) * a[:, None]; k["rough"] = k["rough"] * (1 - a) + (.34 + .10 * fbm(p, .04) + .2 * u) * a; k["dust"] = k["dust"] * (1 - .55 * a); return k
+    return Piece(f, HOOD - V(.150, .160, .250), HOOD + V(.150, .240, .10), paint, {"Head": 1}, 900, .0026, field=lambda p: np.full(len(p), 9.), layer=4, covers=None if up else lambda p: outline(p[:, 1], p[:, 2], FACE) < .02)
+
+
+def spine(gap=0., back=body):
+    """Battery and sensors along his spine: three segments with chamfered edges, a handle, latches, and a short thick aerial over his right shoulder."""
+    top, low, w, h = 1.565, 1.180, .074, .034; c = V(0, (top + low) / 2, on(0, 1.40, (0, 1), 0., back)[0][2] + h + gap); H = (top - low) / 2
+
+    def f(p):
+        q = p - c; x, y, z = np.abs(q[:, 0]), q[:, 1], q[:, 2]; box_ = lambda a, b, ww, hh, ch: meet(meet(meet(np.maximum(x - ww, np.abs(z) - hh), np.abs(y - (a + b) / 2) - (b - a) / 2, .0006), (x + np.abs(z) - ww - hh + ch) * .7071, .0008), (np.maximum(x - ww, z - hh) + np.abs(y - (a + b) / 2) - (b - a) / 2 + ch) * .7071, .0008)  # noqa: E731
+        d = box_(-H + .072, H, w, h, .015); d = join(d, box_(-H, -H + .068, w - .003, h - .003, .017), .0005); d = join(d, box_(H - .062, H, w + .003, h + .003, .020), .0005); d = join(d, box_(-H + .085, H - .075, w - .030, h + .0045, .006), .0005)
+        for s in (1, -1): d = join(d, box(np.stack([x - w - .002, y + .055, z + .004], 1), (.0055, .021, .012), .0025), .0005)
+        d = d + .0035 * np.clip(bands(y - .092, .0115, .0032) * within(y, .058, .128) * step(.0095 - np.abs(x - w + .021)), 0, 1) * (z > .01) + .0035 * np.clip(bands(x, .0095, .0030) * within(y, -H + .020, -H + .046) * (x < .028), 0, 1) * (z > .01)
+        d = join(d, meet(x - w + .012, meet(np.abs(y) - H + .02, np.abs(z + .004) - h + .010)), 0); h0, h1, h2, h3 = [(a, H + b, .002) for a, b in ((-.034, -.004), (-.030, .017), (.016, .017), (.020, -.004))]; d = np.minimum.reduce([d, cap(q, h0, h1, .0036), cap(q, h1, h2, .0042), cap(q, h2, h3, .0036)])
+        d = join(d, cyl(np.stack([q[:, 0] - .046, z + .002, y - H - .010], 1), .0125, .014, .002), .001); d = join(d, cap(q, (.046, H + .015, -.002), (.046, H + .125, -.002), .0082), .001) - .0012 * bands(y - H, .006, .0022) * within(y, H + .004, H + .022) * (q[:, 0] > .02)
+        d = join(d, cap(q, (-.048, H - .004, -.004), (-.050, H + .030, -.016), .0042), .001); d = join(d, cap(q, (-.050, H + .030, -.016), (-.030, H + .070, -.060), .0042), .001)
+        for a, b in ((w - .013, H - .022), (w - .015, -H + .056), (w - .022, -H + .014)): d = d + .0012 * groove(np.hypot(x - a, y - b) - .0042, .0012) * (z > 0)
+        return d
+
+    def dark(p, n): q = p - c; return np.maximum(step(q[:, 1] - H - .003), step(np.abs(q[:, 0]) - w - .0022) * step(.022 - np.abs(q[:, 1] + .055)))
+    return Piece(f, c - V(w + .02, H + .012, h + .055), c + V(w + .02, H + .150, h + .018), composite(dark=dark), {"Chest": 1}, 1500, .0024, hide=lambda m, n: (n[:, 2] < -.9) & (np.abs(m[:, 2] - c[2] + h) < .004))
+
+
 # ---- on the body: found on his clothes, not guessed --------------------------------------------------------------------
 def on(x, y, way, off=0., f=body):
     """The point on his clothes met from outside along `way` (a level direction) at this height, and the way out there."""
@@ -349,21 +435,20 @@ def radio(x=-.135, y=1.36, f_=jacketf):
 
 def kit():
     """Everything that is not cloth cut and sewn or one of Morgan's own things: both armies' helmets and what hangs on them, webbing, packs and heads."""
-    return {"acu": helmet(True, False, rails=True), "acu_covered": helmet(True, True, rails=True), "pot": helmet(False, True, mount=False), "pot_bare": helmet(False, False), "straps": straps(), "headset": headset(), "gaiter": balaclava(True),
-            "goggles_up": goggles(True), "glasses": glasses(), "field_cap": field_cap(), "knit": knit(), "beret": beret(), "rig": rig_(), "belt": belt(), "ruck": ruck(back=jacketf), "radio": radio(-.13, 1.40),
-            "rig_tee": rig_("off"), "belt_tee": belt("off"), "waist": waistband("off"), "tails_a": tails("squad"), "tails_b": tails("enemy"), "radio_vest": radio(-.150, 1.395, body), **{f"head_{k}": Head(k) for k in HEADS}}
+    return {"pot": helmet(False, True, mount=False), "pot_bare": helmet(False, False), "straps": straps(), "gaiter": balaclava(True),
+            "goggles_up": goggles(True), "glasses": glasses(), "hood": hood(), "visor_down": visor(False), "visor_up": visor(True), "spine": spine(), "field_cap": field_cap(), "knit": knit(), "beret": beret(), "rig": rig_(), "belt": belt(), "ruck": ruck(back=jacketf), "radio": radio(-.13, 1.40),
+            "rig_tee": rig_("off"), "belt_tee": belt("off"), "waist": waistband("off"), "tails_b": tails("enemy"), **{f"head_{k}": Head(k) for k in HEADS}}
 
 
 KIT = ["rig", "belt", "tails_b"]
 OURS, THEIRS = ["trousers", "belt", "boots", "gloves", "carrier", "knees", "sewn_shirt", "neckcloth"], ["trousers", "boots", "gloves", "sewn_jacket"]
 # what he wears of Morgan's and of the tailor's, and then his kit
 WEARS = {
-    "a1": (OURS, ["head_a", "acu", "straps", "headset", "glasses", "tails_a"]),
-    "a2": (OURS, ["head_b", "acu_covered", "straps", "headset", "goggles_up", "tails_a"]),
-    "a3": (OURS, ["head_c", "acu_covered", "straps", "headset", "gaiter", "radio_vest", "tails_a"]),
-    "a4": (OURS, ["head_g", "acu", "straps", "headset", "glasses", "tails_a"]),
-    "a5": (OURS, ["head_h", "acu_covered", "straps", "headset", "goggles_up", "radio_vest", "tails_a"]),
-    "a6": (OURS, ["head_c", "field_cap", "headset"]),
+    "a1": (OURS, ["head_a", "hood", "visor_up", "spine"]),
+    "a2": (OURS, ["head_b", "hood", "visor_down", "spine"]),
+    "a3": (OURS, ["head_c", "hood", "visor_down", "spine"]),
+    "a4": (OURS, ["head_g", "hood", "visor_up", "spine"]),
+    "a5": (OURS, ["head_h", "hood", "visor_up", "spine"]),
     "b1": (THEIRS, ["head_d", "pot", "straps"] + KIT),
     "b2": (THEIRS + ["neckcloth"], ["head_e", "pot", "straps", "goggles_up"] + KIT + ["ruck"]),
     "b3": (THEIRS + ["neckcloth"], ["head_f", "pot_bare", "straps"] + KIT),

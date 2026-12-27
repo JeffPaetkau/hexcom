@@ -50,12 +50,21 @@ public sealed record WeaponSpec(WeaponKind Kind, string Asset)
         [WeaponKind.MarksmanRifle] = new(WeaponKind.MarksmanRifle, "marksman_rifle") { Butt = new(0, 0.055f, 0.255f), Muzzle = new(0, 0.075f, -0.90f), ForeEnd = new(-0.022f, 0.030f, -0.33f), Magazine = new(-0.01f, -0.07f, -0.12f), Kick = new(0.060f, 5.0f, 1.0f) },
         [WeaponKind.KineticRifle] = new(WeaponKind.KineticRifle, "kinetic_rifle") { Muzzle = new(0, 0.075f, -0.56f), Burst = 3, Gap = 0.09f, Kick = new(0.030f, 2.0f, 0.7f) },
         [WeaponKind.EnergyRifle] = new(WeaponKind.EnergyRifle, "energy_rifle") { Muzzle = new(0, 0.080f, -0.62f), ForeEnd = new(-0.028f, 0.020f, -0.32f), Kick = new(0.022f, 1.8f, 0.2f), Energy = true, Magazine = new(-0.02f, 0.02f, -0.14f) },
-        // Palms and fingers fitted to its surface (hand.json has the fingers).
-        [WeaponKind.ServiceRifle] = new(WeaponKind.ServiceRifle, "service_rifle")
+        // The two armies' rifles. Palms and fingers are fitted to their surfaces by art/characters/hands/fit_hands.py; hand.json has the fingers.
+        // Ours is a bullpup: the magazine is behind the grip. A closed helmet keeps his cheek off the stock, so he sights over it through his visor.
+        [WeaponKind.SquadRifle] = new(WeaponKind.SquadRifle, "squad_rifle")
         {
-            Butt = new(-0.0013f, 0.000f, 0.221f), Muzzle = new(0, 0.090f, -0.619f), Ring = new(-0.0013f, 0.1474f, -0.0143f), Post = new(-0.0013f, 0.1528f, -0.428f), ForeEnd = new(-0.0223f, 0.068f, -0.290f), Magazine = new(-0.012f, -0.055f, -0.142f), Burst = 3, Gap = 0.085f, Kick = new(0.026f, 1.9f, 0.6f),
-            Right = new Transform3D(new Basis(new Vector3(-0.2860f, -0.0953f, -0.9535f), new Vector3(-0.0388f, -0.9931f, 0.1110f), new Vector3(-0.9574f, 0.0688f, 0.2804f)).Orthonormalized(), new Vector3(0.0171f, -0.0052f, 0.0230f)),
-            Left = new Transform3D(new Basis(new Vector3(0.7106f, -0.4873f, -0.5076f), new Vector3(-0.4231f, 0.2804f, -0.8616f), new Vector3(0.5621f, 0.8270f, -0.0069f)).Orthonormalized(), new Vector3(-0.0163f, 0.0669f, -0.2848f)),
+            Fingers = "squad_rifle", Butt = new(0, 0.012f, 0.266f), Muzzle = new(0, 0.085f, -0.476f), Ring = new(-0.050f, 0.195f, -0.030f), Post = new(-0.050f, 0.195f, -0.176f), Relief = 0.16f, ForeEnd = new(-0.012f, 0.040f, -0.255f),
+            Magazine = new(-0.012f, -0.050f, 0.135f), Burst = 3, Gap = 0.085f, Kick = new(0.026f, 1.9f, 0.6f),
+            Right = new Transform3D(new Basis(new Vector3(-0.2860f, -0.0953f, -0.9535f), new Vector3(-0.0388f, -0.9931f, 0.1110f), new Vector3(-0.9574f, 0.0688f, 0.2804f)).Orthonormalized(), new Vector3(0.0235f, -0.0057f, 0.0231f)),
+            Left = new Transform3D(new Basis(new Vector3(0.7106f, -0.4873f, -0.5076f), new Vector3(-0.4231f, 0.2804f, -0.8616f), new Vector3(0.5621f, 0.8270f, -0.0069f)).Orthonormalized(), new Vector3(-0.0239f, 0.0258f, -0.2548f)),
+        },
+        [WeaponKind.GuardRifle] = new(WeaponKind.GuardRifle, "guard_rifle")
+        {
+            Fingers = "guard_rifle", Butt = new(0, 0.010f, 0.270f), Muzzle = new(0, 0.090f, -0.680f), Ring = new(0, 0.148f, 0.030f), Post = new(0, 0.146f, -0.120f), Relief = 0.09f, ForeEnd = new(-0.018f, 0.055f, -0.285f),
+            Magazine = new(-0.012f, -0.095f, -0.142f), Burst = 3, Gap = 0.085f, Kick = new(0.026f, 1.9f, 0.6f),
+            Right = new Transform3D(new Basis(new Vector3(-0.2860f, -0.0953f, -0.9535f), new Vector3(-0.0388f, -0.9931f, 0.1110f), new Vector3(-0.9574f, 0.0688f, 0.2804f)).Orthonormalized(), new Vector3(0.0235f, -0.0057f, 0.0231f)),
+            Left = new Transform3D(new Basis(new Vector3(0.7106f, -0.4873f, -0.5076f), new Vector3(-0.4231f, 0.2804f, -0.8616f), new Vector3(0.5621f, 0.8270f, -0.0069f)).Orthonormalized(), new Vector3(-0.0235f, 0.0464f, -0.2848f)),
         },
     };
 

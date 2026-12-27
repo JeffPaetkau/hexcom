@@ -8,7 +8,7 @@ public enum Faction { Squad, Enemy }
 /// alike, and only by what they carry are any two of them different; see <see cref="SoldierLook.Outfit"/>.</summary>
 public enum SoldierRole { Leader, Scout, Gunner, Marksman, Sentry, Watchman, Patrolman, Trooper, Officer, Relief, Sergeant }
 
-public enum WeaponKind { EnergyCarbine, Smg, AutoRifle, MarksmanRifle, KineticRifle, EnergyRifle, ServiceRifle }
+public enum WeaponKind { EnergyCarbine, Smg, AutoRifle, MarksmanRifle, KineticRifle, EnergyRifle, SquadRifle, GuardRifle }
 
 public enum SoldierStance { Standing, Crouched }
 
@@ -49,8 +49,8 @@ public sealed record SoldierLook(Faction Faction, SoldierRole Role)
     /// <summary>How his idle movements fall. Any number.</summary>
     public int Seed { get; init; }
 
-    /// <summary>Everybody carries the same rifle. The others wait for the specialists.</summary>
-    public WeaponKind WeaponOrDefault => Weapon ?? WeaponKind.ServiceRifle;
+    /// <summary>Each army has one rifle for everybody. The others wait for the specialists.</summary>
+    public WeaponKind WeaponOrDefault => Weapon ?? (Faction == Faction.Squad ? WeaponKind.SquadRifle : WeaponKind.GuardRifle);
 
     /// <summary>What he has on: the name of a mesh, and of an entry in <c>WEARS</c> in <c>art/characters/tactical/gear.py</c>.</summary>
     public string Outfit => (Faction, Role) switch

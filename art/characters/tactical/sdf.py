@@ -31,6 +31,14 @@ def teef(p):
     return ndimage.map_coordinates(_co3, ((p - _lo) / _st).T, order=3, prefilter=False, mode="nearest")
 
 
+_co4 = ndimage.spline_filter(_b["shirt" if "shirt" in _b.files else "tee"].astype(np.float64), order=3)
+
+
+def shirtf(p):
+    """And with a combat shirt and nothing over it: what the squad's plates are fitted to."""
+    return ndimage.map_coordinates(_co4, ((p - _lo) / _st).T, order=3, prefilter=False, mode="nearest")
+
+
 _hc, _hl, _hs = ndimage.spline_filter(_b["head"].astype(np.float64), order=3), _b["head_lo"], float(_b["head_step"])
 
 
@@ -78,6 +86,26 @@ def join(a, b, k=0.):
 
 def meet(a, b, k=0.): return -join(-a, -b, k)
 def cut(a, b, k=0.): return -join(-a, b, k)
+def outline(y, z, pts):
+    """How far outside a closed line of points (z, y) in the side view."""
+    P = np.asarray(pts, float)[:, ::-1]; Q = np.roll(P, -1, 0); q = np.stack([y, z], 1); d = np.full(len(q), 9.); inside = np.zeros(len(q), bool)
+    for a, b in zip(P, Q):
+        e = b - a; w = q - a; k = np.clip(w @ e / (e @ e), 0, 1); d = np.minimum(d, np.linalg.norm(w - k[:, None] * e, axis=1)); c = (a[0] > q[:, 0]) != (b[0] > q[:, 0]); inside ^= c & (q[:, 1] < (b[1] - a[1]) * (q[:, 0] - a[0]) / (e[0] if e[0] else 1e-9) + a[1])
+    return np.where(inside, -d, d)
+
+
+def stroke(u, v, pts):
+    """How far from an open line of points (u, v)."""
+    P = np.asarray(pts, float); q = np.stack([u, v], 1); d = np.full(len(q), 9.)
+    for a, b in zip(P[:-1], P[1:]): e = b - a; w = q - a; d = np.minimum(d, np.linalg.norm(w - np.clip(w @ e / (e @ e), 0, 1)[:, None] * e, axis=1))
+    return d
+
+
+def slab(p, pts, half, chamfer=.004, soft=.0008):
+    """A side view of so many points cut out of a plate so thick (half may differ from place to place), its edges chamfered."""
+    a, b = outline(p[:, 1], p[:, 2], pts), np.abs(p[:, 0]) - half; return meet(meet(a, b, soft), (a + b + chamfer) * .7071, soft)
+
+
 def skin(d, t): return np.abs(d) - t / 2
 
 

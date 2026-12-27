@@ -199,7 +199,7 @@ def gear(job):
     faction, name, p, n, k = job; g = MAKE[faction]()[name]; q = p
     for _ in range(2): f = g.f(q); gr = grad(g.f, q); q = q - gr * np.clip(f, -.006, .006)[:, None]
     q = np.where(np.linalg.norm(q - p, axis=1, keepdims=True) > .012, p, q); gn = grad(g.f, q, .0016); bad = (gn * n).sum(1) < .2; gn[bad] = n[bad]
-    r = g.paint(q, gn, g.f); ao = shade(g.f if faction == "weapons" else lambda z: np.minimum(g.f(z), g.under(z) + .004), q, gn)
+    r = g.paint(q, gn, g.f); ao = shade(g.f if faction != "kit" else lambda z: np.minimum(g.f(z), g.under(z) + .004), q, gn)
     return k, np.c_[r["rgb"] * (.72 + .28 * np.clip(ao * 1.25, 0, 1))[:, None], r["dye"]], gn, np.stack([.3 + .7 * ao, r["rough"], r["metal"], r["dust"]], 1)
 
 
@@ -262,9 +262,9 @@ def built(v, t, W, own, seed, sleeves=True):
     return (v + d + n * (limb * np.clip(hands / .08 - .8, 0, 1) * (.0058 * fbm(q * [1, 1.5, 1], .115) + .0036 * fbm(q * [1, 1.9, 1], .055)))[:, None]).astype(np.float32)
 
 
-MAKE = dict(kit=G.kit, weapons=WP.weapons)
+MAKE = dict(kit=G.kit, weapons=WP.weapons, rifles=WP.rifles)
 if __name__ == "__main__":
     for faction in [a for a in sys.argv[1:] if a in MAKE] or [*MAKE]:
-        low = dict(np.load(f"{R.CACHE}/low_{faction}.npz")); pieces = MAKE[faction](); fr = frames(low, faction == "weapons")
-        if faction == "weapons": guns(low, fr)
+        low = dict(np.load(f"{R.CACHE}/low_{faction}.npz")); pieces = MAKE[faction](); fr = frames(low, faction != "kit")
+        if faction != "kit": guns(low, fr)
         bake(faction, low, pieces, fr)

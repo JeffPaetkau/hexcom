@@ -53,7 +53,7 @@ internal sealed class SoldierBody
         };
         owner.AddChild(_under);
         for (int i = 0; man != null && i < man.GetSurfaceCount(); i++) _figure.SetSurfaceOverrideMaterial(i, Solid(i == 0 ? "worn" : "kit", look.Faction));
-        if (gun != null) _gun.SetSurfaceOverrideMaterial(0, Solid(weapon.Kind == WeaponKind.ServiceRifle ? "rifle" : "weapons", look.Faction));
+        if (gun != null) _gun.SetSurfaceOverrideMaterial(0, Solid(weapon.Kind is WeaponKind.SquadRifle or WeaponKind.GuardRifle ? "rifles" : "weapons", look.Faction));
         // No two suits come off the bolt alike, or have been washed and crawled in as often.
         _figure.SetInstanceShaderParameter("cut", new Vector2(look.Chance(2), look.Chance(3)));
         _figure.SetInstanceShaderParameter("dusty", 0.25f + 0.75f * look.Chance(4));

@@ -14,7 +14,7 @@ import apart  # noqa: E402,F401
 import rig as R  # noqa: E402
 
 BODY = {"jacket": 5000, "shirt": 4200, "tee": 5500}   # the weapons have none
-SIZE = {"kit": 1.0, "weapons": 1.0}     # the gear's share of the sheet's resolution against the body's
+SIZE = {"kit": 1.0, "weapons": 1.0, "rifles": 1.0}     # the gear's share of the sheet's resolution against the body's
 SHARE = {1: .38, 2: .10}                                # "carrier:1": what is left of low_carrier for eight metres and beyond, and for play height
 FACE = 1.35                                             # and the heads'
 
