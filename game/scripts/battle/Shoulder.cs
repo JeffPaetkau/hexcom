@@ -226,6 +226,7 @@ public sealed class Shoulder : ILensHolder
         _again = 0.08f;
         var home = Around(him.Feet);
         float yaw = Facing(him) + _byHandTurn, slope = Mathf.Clamp(Wished(him, home) + _byHandSlope, Lowest, Steepest);
+        _mind = Ahead(him, yaw);
         _company = Company(him, yaw, slope);
         var soon = _speed.LengthSquared() > 0.2f ? him.Chest + (_speed with { Y = 0 }).LimitLength(8f) * 0.35f : him.Chest;
 
@@ -287,9 +288,27 @@ public sealed class Shoulder : ILensHolder
 
     private float Back => Mathf.Max(_zoom, Mathf.Min(_zoom * (1 + 0.35f * _company), Furthest));
 
+    /// <summary>With nobody to watch in particular: the one of theirs it looks up to have in the picture as well, without turning to him.</summary>
+    private Vector3? _mind;
+
+    /// <summary>Whoever of theirs is seen before him and would stand highest in the picture.</summary>
+    private Vector3? Ahead(Actor him, float yaw)
+    {
+        if (Watch is not null || _byHandTurn != 0 || _byHandSlope != 0) return null;
+        var slope = Around(him.Feet) is null ? Slope : SlopeIndoors;
+        (Vector3 At, float Down)? highest = null;
+        foreach (var other in _everybody())
+        {
+            if (other.Side == him.Side || other.Showing != Showing.Solid || other.Down || other.Feet.DistanceTo(him.Feet) is < 1.5f or > 60) continue;
+            var (down, right) = From(him, other.Feet + Vector3.Up * Tall, yaw, slope, Usual);
+            if (Math.Abs(right) < 30 && (highest is not { } h || down < h.Down)) highest = (other.Feet, down);
+        }
+        return highest?.At;
+    }
+
     private float Company(Actor him, float yaw, float slope)
     {
-        if (Watch is not null || _byHandTurn != 0 || _byHandSlope != 0 || _speed.LengthSquared() > 0.2f) return 0;
+        if (Watch is not null || _mind is not null || _byHandTurn != 0 || _byHandSlope != 0 || _speed.LengthSquared() > 0.2f) return 0;
         var most = 0f;
         foreach (var mate in _everybody())
         {
@@ -322,9 +341,9 @@ public sealed class Shoulder : ILensHolder
     private float Wished(Actor him, Building? home)
     {
         var usual = home is null ? Slope : SlopeIndoors;
-        if (Watch is not { } at) return usual;
+        if ((Watch ?? _mind) is not { } at) return usual;
         for (var slope = usual; ; slope -= 1.5f)
-            if (slope <= Flattest || Both(him, at, Facing(him), slope, Back) <= 0) return slope;
+            if (slope <= Flattest || Both(him, at, Facing(him) + Mathf.DegToRad(_chosenAside), slope, Back) <= 0) return slope;
     }
 
     /// <summary>How far below the level a place is seen, degrees, and how far to the right, from an arm's length behind him.</summary>
@@ -338,12 +357,12 @@ public sealed class Shoulder : ILensHolder
 
     /// <summary>By how many degrees the two of them, his boots and the other's head, are too far apart for the free part of the picture.</summary>
     private float Both(Actor him, Vector3 at, float yaw, float slope, float arm)
-        => Mathf.Min(From(him, him.Feet, yaw, slope, arm).Down, slope + MostBelow - Below + 4) - From(him, at + Vector3.Up * Tall, yaw, slope, arm).Down - Over - Under;
+        => Mathf.Max(Mathf.Min(From(him, him.Feet, yaw, slope, arm).Down - Under, slope - Below), slope - MostBelow) - From(him, at + Vector3.Up * Tall, yaw, slope, arm).Down - Over;
 
     /// <summary>What it costs to look from where whoever is watched goes out of the free part of the picture: rather aside, or nearer.</summary>
     private float Lost(Actor him, float yaw, float slope, float arm)
     {
-        if (Watch is not { } at || at.DistanceTo(him.Feet) < 1.5f) return 0;
+        if ((Watch ?? _mind) is not { } at || at.DistanceTo(him.Feet) < 1.5f) return 0;
         var wide = Math.Abs(From(him, at, yaw, slope, arm).Right) - Beside - MostGlance;
         return Mathf.Clamp(Both(him, at, yaw, slope, arm) / 5, 0, 6) + Mathf.Clamp(wide / 6, 0, 6);
     }
@@ -426,7 +445,7 @@ public sealed class Shoulder : ILensHolder
     {
         var slope = _slope.Now + _handSlope;
         var pitch = slope - Mathf.Lerp(Below, -1f, _company);
-        if (Watch is not { } at) return pitch;
+        if ((Watch ?? _mind) is not { } at) return pitch;
         // The other's head under the bar before his own boots over the row of orders, if it cannot have both.
         float yaw = _yaw.Now + _handTurn + Mathf.DegToRad(_aside.Now), glance = Mathf.DegToRad(_glance.Now);
         pitch = Mathf.Max(pitch, From(him, him.Feet, yaw, slope, Hangs, glance).Down - Under);

@@ -86,7 +86,8 @@ void fragment() {
 	const int most = 16;
 	const float swell = 1.16;
 	float stride = 0.13;
-	float t = from + stride * fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+	// Begun somewhere else every frame, so that the smoothing over time takes the steps for one cloud and not for a pile of plates.
+	float t = from + stride * fract(52.9829189 * fract(dot(FRAGCOORD.xy + 5.588238 * mod(floor(TIME * 60.0), 64.0), vec2(0.06711056, 0.00583715))));
 	float left = 1.0, shade = 0.0, n, h;
 	float first = -1.0;
 	for (int i = 0; i < most && t < to && left > 0.02; i++) {
