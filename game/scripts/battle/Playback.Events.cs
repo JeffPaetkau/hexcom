@@ -394,19 +394,19 @@ public sealed partial class Playback
                 float square = face.Dot(way), thick = (last - first) * from.DistanceTo(to), middle = (first + last) / 2f;
                 if (square < 0.6f) return new Crossing(from, to, Mathf.Clamp(top, 0.4f, 1.5f), middle, thick, Mathf.Min(under - top, 9f));
                 Vector3 at = from.Lerp(to, middle), right = face.Cross(Vector3.Up);
-                float left = Goes(at, -right, top + from.Y), more = Goes(at, right, top + from.Y), needs = top > 1.04f ? 0.95f : 0.45f;
-                float slide = left < needs ? Mathf.Clamp(more - needs, 0, needs - left) : more < needs ? -Mathf.Clamp(left - needs, 0, needs - more) : 0;
-                return new Crossing(from, to, Mathf.Clamp(top, 0.4f, 1.5f), middle, thick * square, Mathf.Min(under - top, 9f), face, Mathf.Clamp(slide, -0.5f, 0.5f));
+                float left = Goes(at, -right, top + from.Y), more = Goes(at, right, top + from.Y), needs = top > 1.04f ? 0.95f : 0.45f, legs = top > 1.04f ? 1.25f : 0.45f;
+                float slide = left < needs ? Mathf.Clamp(more - legs, 0, needs - left) : more < legs ? -Mathf.Clamp(left - needs, 0, legs - more) : 0;
+                return new Crossing(from, to, Mathf.Clamp(top, 0.4f, 1.5f), middle, thick * square, Mathf.Min(under - top, 9f), face, Mathf.Clamp(slide, -1.1f, 1.1f));
             }
         }
         // Onto or off a kerb there is nothing between the two: he only climbs it.
         return new Crossing(from, to, 0.5f);
     }
 
-    /// <summary>How far the top of what he goes over runs on from there at about that height, a metre and a half at most.</summary>
+    /// <summary>How far the top of what he goes over runs on from there at about that height, 2.4 m at most.</summary>
     private float Goes(Vector3 at, Vector3 along, float height)
     {
-        for (var far = 0.1f; far < 1.5f; far += 0.1f)
+        for (var far = 0.1f; far < 2.4f; far += 0.1f)
         {
             var p = new Rules.Sites.Point(at.X + along.X * far, at.Z + along.Z * far);
             var here = 0f;
@@ -417,7 +417,7 @@ public sealed partial class Playback
             if (Mathf.Abs(here - height) > 0.2f) return far - 0.1f;
         }
 
-        return 1.5f;
+        return 2.4f;
     }
 
     /// <summary>What a boot lands on there.</summary>

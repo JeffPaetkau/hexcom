@@ -244,25 +244,25 @@ internal sealed class VaultMotion : Motion
     }
 
     /// <summary>How far to the side: to where he goes over while he is on his way up, and to where he will stand on the way down.</summary>
-    private float Aside(float t) => _mid * Mathf.SmoothStep(0.22f, 0.36f, t) + (_side - _mid) * Mathf.SmoothStep(0.56f, 0.72f, t);
+    private float Aside(float t) => _mid * Mathf.SmoothStep(0, 0.22f, t) + (_side - _mid) * Mathf.SmoothStep(0.56f, 0.78f, t);
 
     /// <summary>How far across his place is: up against it, over the top of it, and down.</summary>
     private float Along(float t) => _wall * Mathf.SmoothStep(0.10f, 0.46f, t) + (_far - _wall) * Mathf.SmoothStep(0.44f, 0.84f, t);
 
     public override void Shape(Soldier s, ref Pose p)
     {
-        float t = Mathf.Clamp(Time / Run, 0, 1), size = s.Scale.X, z = (Along(t) + s.Aside.Dot(_along) - _wall) / size;
+        float t = Mathf.Clamp(Time / Run, 0, 1), size = s.Scale.X, z = (Along(t) + s.Aside.Dot(_along) - _wall) / size, aside = (_mid - Aside(t) - s.Aside.Dot(_right)) / size;
         // The wall lies as it lies, whichever way he is turned just now.
         float turned = Mathf.AngleDifference(s.Yaw, _facing);
         if (_over == null)
         {
-            float end = (_far - _wall + (_offTo?.Dot(_along) ?? 0)) / size;
+            float end = (_far - _wall + (_offTo?.Dot(_along) ?? 0)) / size, stand = (_side - _mid + (_offTo?.Dot(_right) ?? 0)) / size;
             (Vector3 l, Vector3 r) = s.Ankles();
             (Vector3 toL, Vector3 toR) = s.WillStand();
             l = l.Rotated(Vector3.Up, -turned); r = r.Rotated(Vector3.Up, -turned);
             float last = Mathf.AngleDifference(_leaves, _facing);
             toL = toL.Rotated(Vector3.Up, -last); toR = toR.Rotated(Vector3.Up, -last);
-            _over = new Crossings(_height / size, _thick / 2 / size, _clear / size, z, end, new Vector2[] { new(z - l.Z, l.X), new(z - r.Z, r.X) }, new Vector2[] { new(end - toL.Z, toL.X), new(end - toR.Z, toR.X) });
+            _over = new Crossings(_height / size, _thick / 2 / size, _clear / size, new(z, -aside), new(end, stand), new Vector2[] { new(z - l.Z, l.X - aside), new(z - r.Z, r.X - aside) }, new Vector2[] { new(end - toL.Z, stand + toL.X), new(end - toR.Z, stand + toR.X) });
         }
 
         float full = Mathf.SmoothStep(0, 0.08f, t) * (1 - Mathf.SmoothStep(0.88f, 1f, t));
@@ -271,10 +271,7 @@ internal sealed class VaultMotion : Motion
         // How much of a window it is: there he goes through folded up, the weapon level ahead of him.
         float low = _over.Rolls ? 0 : Mathf.Clamp((1.75f - _clear) / 0.4f, 0, 1);
         BodyShift own = Recordings.Over.At(Warp(t)).Mirrored().Times(_over.Rolls ? 0.35f : 0.6f * (1 - 0.5f * low));
-        WholeBody body = _over.Shape(t, z, own);
-        // His hand stays where he put it while he goes to the side.
-        float gone = (_mid - Aside(t) - s.Aside.Dot(_right)) / size;
-        body.Hand[0].X += gone; body.Elbow[0].X += gone;
+        WholeBody body = _over.Shape(t, z, aside, own);
         body.Turn(turned);
         Pose q = p;
         q.Aiming = 0; q.Slung = 0;
