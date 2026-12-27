@@ -500,16 +500,8 @@ public sealed partial class Playback
         "Long rifle" => Gun.Marksman, _ => family == Family.Energy ? Gun.EnergyRifle : Gun.Rifle,
     };
 
-    /// <summary>
-    /// Where a round ended, for the picture. One that found somebody out of sight is told as having struck nothing, but where it stopped is still his body:
-    /// drawn so, it would end in the empty air and give him away. It goes on past him, like any other miss.
-    /// </summary>
-    private Landing LandingOf(Vector3 muzzle, Vector3 end, Struck struck, string? id, int? soldier)
-    {
-        if (struck != Struck.Nothing) return new Landing(end, SurfaceOf(struck, id, soldier));
-        var (at, stopped) = _solids.Stop(end, end - muzzle, 60f);
-        return new Landing(at, stopped && at.Y > _solids.Ground(at) + 0.05f ? Surface.Concrete : Surface.Dirt) { Lost = !stopped };
-    }
+    /// <summary>Where a round ended, for the picture. One that found somebody out of sight is told by the rules as gone on past him.</summary>
+    private Landing LandingOf(Vector3 end, Struck struck, string? id, int? soldier) => new(end, SurfaceOf(struck, id, soldier)) { Lost = struck == Struck.Nothing };
 
     private Surface SurfaceOf(Struck struck, string? id, int? soldier) => struck switch
     {
@@ -660,7 +652,7 @@ public sealed partial class Playback
     {
         using var part = Stalls.Of("play.loose");
         _hud.ShowExchange(Tell(first, rounds, false));
-        var landings = rounds.Select(r => LandingOf(muzzle, r.End.ToVector(), r.Struck, r.StruckId, r.StruckSoldier)).ToList();
+        var landings = rounds.Select(r => LandingOf(r.End.ToVector(), r.Struck, r.StruckId, r.StruckSoldier)).ToList();
         var flight = _effects.Fire(GunOf(first.Weapon, first.Family), muzzle, landings, _stage.IsOurs(first.Shooter) ? MarkSide.Ours : MarkSide.Theirs);
         PastThem(GunOf(first.Weapon, first.Family), muzzle, rounds.Select((r, i) => (landings[i].At, r.StruckSoldier, !landings[i].Lost)), shooter);
         var hit = rounds.Any(r => r.StruckSoldier is not null);
@@ -680,7 +672,7 @@ public sealed partial class Playback
     private void Glimpse(ShotGlimpsed s)
     {
         var from = s.From.ToVector();
-        var landing = LandingOf(from, s.End.ToVector(), s.Struck, null, s.StruckSoldier);
+        var landing = LandingOf(s.End.ToVector(), s.Struck, null, s.StruckSoldier);
         var to = landing.At;
         Reveal(to);
         _marks.Ripple(from, 4f, MarkSide.Theirs);
