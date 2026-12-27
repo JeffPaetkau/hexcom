@@ -107,6 +107,13 @@ public sealed partial class SideView
     /// </summary>
     public IReadOnlyList<Contact> Remembered => _battle.Remembered(Side);
 
+    /// <summary>The hit points an opponent had left when any of ours last had him in view. Null for somebody never recognised.</summary>
+    public int? HealthSeen(int subject)
+        => (ContactOn(subject) ?? Remembered.FirstOrDefault(c => c.Subject == subject)) is { Identified: true } ? _battle.HealthSeen(_battle.Everyone[subject]) : null;
+
+    /// <summary>Whether one of ours may still fire out of turn before his own turn comes, if he has the points: see <see cref="ReactionRules.ShotsBetweenTurns"/>.</summary>
+    public bool MayFireOutOfTurn(Soldier soldier) => !_battle.ShotOut(Ours(soldier.Id));
+
     /// <summary>What one of ours holds himself. A mind decides for a soldier from these, not from the side's.</summary>
     public IReadOnlyList<Contact> ContactsOf(int observer) => _battle.ContactsOf(Ours(observer));
 

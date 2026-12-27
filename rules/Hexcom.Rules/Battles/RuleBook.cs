@@ -352,10 +352,10 @@ public sealed record ReactionRules
     public double AtHandMetres { get; init; } = 4;
 
     /// <summary>
-    /// How often one man may fire out of turn between one turn of his own and the next, on either side; 0 for as often as his bank pays for. On trial:
-    /// 1 would keep one guard from shooting at two of ours who pass him.
+    /// How often one man may fire out of turn between one turn of his own and the next, on either side, so that one guard does not shoot at everybody
+    /// who passes him. 0 is for as often as his bank pays for, as it was until 27 December 2026.
     /// </summary>
-    public int ShotsBetweenTurns { get; init; }
+    public int ShotsBetweenTurns { get; init; } = 1;
 
     /// <summary>The beat he loses first.</summary>
     public int SurpriseDelay { get; init; } = 5;
@@ -386,8 +386,8 @@ public sealed record ReactionRules
 
 public sealed record GrenadeRules
 {
-    /// <summary>What it costs to throw one that hurts. On trial: 45, since for 30 it does more than any shot.</summary>
-    public double Ap { get; init; } = 30;
+    /// <summary>What it costs to throw one that hurts. On trial: it was 30, and did more for that than any shot.</summary>
+    public double Ap { get; init; } = 45;
 
     public double Reach { get; init; } = 25;
     public double Radius { get; init; } = 4.5;

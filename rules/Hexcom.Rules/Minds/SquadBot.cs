@@ -349,7 +349,7 @@ public sealed class SquadBot : IMind
             var plan = view.Plan(order);
             if (!plan.Allowed || plan.Blast is null || mates.Any(m => _lay!.Metres(m.Hex, t.At) < 6.5)) continue;
             var caught = threats.Count(o => o.Fresh && _lay!.Metres(o.At, t.At) < 4);
-            if (caught > 1 || _lay!.Exposure(me.Hex, me.Stance, t.At, t.Stance) < 0.45) return order;
+            if ((caught > 1 || _lay!.Exposure(me.Hex, me.Stance, t.At, t.Stance) < 0.45) && _fighter!.BetterThrown(view, me, threats, plan)) return order;
         }
 
         return null;

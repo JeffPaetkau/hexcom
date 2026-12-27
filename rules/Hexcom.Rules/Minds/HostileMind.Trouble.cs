@@ -245,7 +245,7 @@ public sealed partial class HostileMind
             foreach (var v in blast.Victims) worth += view.Own.Any(o => o.Id == v.Soldier) ? -2 * v.ExpectedDamage : v.ExpectedDamage;
             // Worth it for two of them, or for one that a rifle cannot get at.
             var open = _lay.Exposure(me.Hex, me.Stance, t.At, t.Stance);
-            if (worth > (open < 0.35 ? 7 : 14)) return new ThrowOrder(t.At);
+            if (worth > (open < 0.35 ? 7 : 14) && _fighter.BetterThrown(view, me, threats, plan)) return new ThrowOrder(t.At);
         }
 
         return null;

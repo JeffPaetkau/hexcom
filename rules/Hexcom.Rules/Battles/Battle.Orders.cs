@@ -218,7 +218,7 @@ public sealed partial class Battle
         {
             // Of the others whoever his side still counts, and not whoever is still alive: it may not know.
             if (v.Side == s.Side) { if (v.InPlay) Add(v, v == s ? from : v.Hex, v == s ? stance : v.Stance, v.HitPoints, 1, 0); }
-            else if (ContactOf(s.Side, v) is { Rung: >= Rung.Searching } c) Add(v, c.Place, c.Stance, Math.Max(1, v.Stats.HitPoints - _damageSeen[v.Id]), StillThere(c), c.RoundsOld);
+            else if (ContactOf(s.Side, v) is { Rung: >= Rung.Searching } c) Add(v, c.Place, c.Stance, HealthSeen(v), StillThere(c), c.RoundsOld);
         }
 
         var plan = Priced(s, toss, s.Stats.Costs.Handle(Rules.Grenades.Ap), Hearers(s, toss.At, Rules.Noise.Blast, loud: true), points);

@@ -337,7 +337,7 @@ public sealed partial class Battle
     /// <summary>The shots each has fired, or begun, out of turn since his own last turn.</summary>
     private readonly Dictionary<int, int> _shotsOut = new();
 
-    private bool ShotOut(Soldier reactor)
+    internal bool ShotOut(Soldier reactor)
         => Rules.Reactions.ShotsBetweenTurns is > 0 and var most && _shotsOut.GetValueOrDefault(reactor.Id) >= most;
 
     /// <summary>A shot started at a tick, against wherever he will be when it lands; null when there would be nothing to hit.</summary>

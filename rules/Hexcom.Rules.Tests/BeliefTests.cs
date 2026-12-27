@@ -107,6 +107,26 @@ public sealed class BeliefTests
     }
 
     [Fact]
+    public void How_hurt_he_is_is_known_as_he_was_last_seen_whoever_did_it_and_no_later()
+    {
+        var battle = ThrownAt(Role.Sentry, 60);
+        var view = battle.View(Side.Player);
+        var left = battle.Everyone[1].HitPoints;
+        Assert.InRange(left, 1, 59);
+        Assert.Equal(60, view.HealthSeen(1));
+        Assert.Equal(0, view.Plan(new ThrowOrder(new Point(12, 0).Hex())).Blast!.Victims.Single().DownChance);
+
+        // Nobody saw it happen, but whoever sees him now sees that.
+        CombatTests.Until(battle, 0);
+        Assert.True(battle.Commit(new MoveOrder(new Point(0, 14).Hex())).Allowed);
+        battle.AnswerSuggested();
+        CombatTests.Until(battle, 0);
+        battle.Commit(new TurnOrder(135));
+        Assert.True(view.ContactOn(1) is { InView: true });
+        Assert.Equal(left, view.HealthSeen(1));
+    }
+
+    [Fact]
     public void Once_he_is_found_lying_there_he_is_reckoned_with_no_more()
     {
         var battle = ThrownAt(Role.Sentry, 15);

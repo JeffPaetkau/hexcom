@@ -263,6 +263,7 @@ public sealed partial class Battle
             (track.Confirmed, track.At) = (Round, Clock);
             track.Fresh = track.Identified = true;
             SeeThrough(observer, subject);
+            SeeHowHurt(subject);
             if (Read(track, Rules.Noticing.RungOf(track.Certainty)) is { Alertness: not null } mind) _lastRead[(observer.Side, subject.Id)] = (mind, Round);
         }
         else if (had) (track.Confirmed, track.At) = (Round, Clock); // up to this moment he was watching
