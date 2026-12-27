@@ -222,6 +222,26 @@ alarm makes it harder and does not end it.
 - One sees far across the open ground, over cover that comes to the waist [trial, 2026-12-26: Jeff found that seeing was too short]. What is taller
   than a man stands along the fence, along the buildings or end on to the long views: gate to command block, the length of the yard, command block
   across the pad, gully to yard. The starts stay hidden from posts and patrol, and so does the way down the gully.
+- **Running** [open; Jeff, 27 December 2026: "I think movement was too cheap, was easier to run rather than fight"]. True: a bot that runs in and out and never
+  shoots wins 57 of 160 on Normal in 6 rounds, the careful bot 90 in 18. Wanted: 30 at most, against 75 to 85. Tried, one at a time, and not taken (won by
+  the runner; of 160 unless said):
+
+  | Tried | Runner | Careful bot |
+  |---|---|---|
+  | as it is | 57 (33 of the first 80) | 90 (45 of the first 80) |
+  | strides 20 % dearer | 47 | |
+  | easier to hit while moving | 61 | |
+  | heard running at 20 m | 60 of 157 | |
+  | relief three rounds sooner | 23 of 60 | |
+  | exits 4 m wide again | 55 | |
+  | the core slows its carrier by half | 7 of 80 | 2 of 35 |
+  | 95 points of work at the core, in one go | 31 of 135 (14 of the first 80) | |
+  | the same, shared and in pieces | 32 of 80 | 35 of 80 |
+  | the same, no more than 50 a round | 28 of 80 | 14 of 32 |
+  | the same, shared, strides 15 % dearer | | 59 |
+
+  Only what makes them stand at the core for a whole turn, or go home slowly, stops the runner. Freeing the core is work that can be shared, left and gone on
+  with, and is heard about 8 m off like a door; for now it is only 20 points of it.
 - A generator switch in the shed cuts the energy fence, the alarm and the lamps, and everybody notices. The relief then comes after 10
   rounds, because the station no longer answers [ours].
 - Easy, Normal and Hard change how fast the guards settle on something, when the relief comes and, among trainees, **how many there are and how many

@@ -24,7 +24,7 @@ public sealed partial class Battle
         new MissionStatistics(Round, Squad.Count(s => s.Left), Squad.Count(s => s.Down), _everyone.Count(s => s.Side == Side.Hostile && s.Down),
             Squad.Sum(s => s.Record.Shots), Squad.Sum(s => s.Record.Hits), _firstShot, _firstSpotted, _alarmRound), _powerCut, ReliefBy)
     {
-        WorkLeft = _core == CoreState.InPlace ? CoreWorkLeft : 0, WorkInAll = (int)Math.Round(Rules.Prices.TakeCore),
+        WorkLeft = _core == CoreState.InPlace ? CoreWorkLeft : 0, WorkNow = _core == CoreState.InPlace ? CoreWorkNow : 0, WorkInAll = (int)Math.Round(Rules.Prices.TakeCore),
     };
 
     /// <summary>The way the relief will come, if there is a relief: the squad was told at the briefing.</summary>
@@ -122,18 +122,22 @@ public sealed partial class Battle
     /// <summary>How much of it in which round.</summary>
     private (int Round, int Done) _worked;
 
+    /// <summary>How much of what is left can still be done this round.</summary>
+    private int CoreWorkNow => Rules.Prices.CoreARound > 0
+        ? Math.Min(CoreWorkLeft, Math.Max(0, (int)Math.Round(Rules.Prices.CoreARound) - (_worked.Round == Round ? _worked.Done : 0))) : CoreWorkLeft;
+
     private int CoreWorkLeft => Math.Max(0, (int)Math.Round(Rules.Prices.TakeCore) - _loosened);
 
     /// <summary>He puts in what points he has, up to what there is left to do. Whoever has none cannot.</summary>
     private OrderPlan Working(Soldier s, Order order)
     {
-        var most = Rules.Prices.CoreARound > 0 ? (int)Math.Round(Rules.Prices.CoreARound) - (_worked.Round == Round ? _worked.Done : 0) : int.MaxValue;
-        if (most <= 0) return No(order, "The next lock lets go in a round");
-        var puts = Math.Max(1, Math.Min(Math.Min(s.Ap, most), CoreWorkLeft));
+        var all = (int)Math.Round(Rules.Prices.TakeCore);
+        if (CoreWorkNow == 0) return No(order, $"The next lock lets go next round: {CoreWorkLeft} of {all} left");
+        var puts = Math.Max(1, Math.Min(s.Ap, CoreWorkNow));
         var left = CoreWorkLeft - puts;
         return Priced(s, order, puts, Hearers(s, s.Hex, Rules.Noise.Work)) with
         {
-            WorkLeft = left, Warning = left > 0 ? $"{left} points of work left after this. What is done stays done, and anybody can go on with it" : null,
+            WorkLeft = left, Warning = left > 0 ? $"{left} of {all} points of work left after this{(Rules.Prices.CoreARound > 0 ? $", no more than {Rules.Prices.CoreARound:0} in a round" : "")}. What is done stays done" : null,
         };
     }
 

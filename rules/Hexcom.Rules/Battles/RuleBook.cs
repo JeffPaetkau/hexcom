@@ -64,10 +64,10 @@ public sealed record PriceList
     public double ArmAmbush { get; init; } = 10;
     public double Signal { get; init; } = 2;
     /// <summary>
-    /// The work of freeing the core from its stand, all told: over as many turns and by as many hands as it takes, and what is done stays done. On trial:
-    /// it was 20, and who ran in and out without a shot got away with it. A squad that has cleared the room has the time.
+    /// The work of freeing the core from its stand, all told: over as many turns and by as many hands as it takes, and what is done stays done. 95 was tried
+    /// so that running in and out would not pay, and cost the careful as much as the runner (docs/design.md, Running), so it is what it was.
     /// </summary>
-    public double TakeCore { get; init; } = 95;
+    public double TakeCore { get; init; } = 20;
 
     /// <summary>
     /// The most of that work that can be done in one round, by all of them together: its locks let go one after the other. Without it four who run in

@@ -93,7 +93,7 @@ public class MissionTests
         var plan = battle.Commit(new UseOrder("core"));
         Assert.True(plan.Allowed, plan.Refusal);
         Assert.Equal((had, 150 - had, 0), (plan.Cost, plan.WorkLeft, battle.Active!.Ap));
-        Assert.StartsWith($"{150 - had} points of work left", plan.Warning);
+        Assert.StartsWith($"{150 - had} of 150 points of work left", plan.Warning);
         Assert.Equal((CoreState.InPlace, 150 - had, 150), (battle.Mission.Core, battle.Mission.WorkLeft, battle.Mission.WorkInAll));
         Assert.Equal("Not enough points", battle.Plan(new UseOrder("core")).Refusal);
         Assert.Contains(battle.View(Side.Hostile).EventsFrom(0), e => e is NoiseHeard { Noise: NoiseKind.Work, Listener: 2 });
@@ -116,9 +116,11 @@ public class MissionTests
             RuleBook.Default with { Prices = new PriceList { TakeCore = 95, CoreARound = 50 } });
         var first = battle.Commit(new UseOrder("core"));
         Assert.Equal((50, 45), (first.Cost, first.WorkLeft));
+        Assert.Equal("45 of 95 points of work left after this, no more than 50 in a round. What is done stays done", first.Warning);
+        Assert.Equal((45, 0), (battle.Mission.WorkLeft, battle.Mission.WorkNow));
         battle.Commit(new EndTurnOrder());
         Assert.Equal(1, battle.Active!.Id);
-        Assert.Equal("The next lock lets go in a round", battle.Plan(new UseOrder("core")).Refusal);
+        Assert.Equal("The next lock lets go next round: 45 of 95 left", battle.Plan(new UseOrder("core")).Refusal);
         while (battle.Round == 1) battle.Commit(new EndTurnOrder());
         while (battle.Active!.Side != Side.Player) battle.Commit(new EndTurnOrder());
         Assert.Equal((45, 0), (battle.Commit(new UseOrder("core")).Cost, battle.Mission.WorkLeft));

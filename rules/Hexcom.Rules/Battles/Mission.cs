@@ -50,6 +50,9 @@ public sealed record MissionState(
     public int WorkLeft { get; init; }
 
     public int WorkInAll { get; init; }
+
+    /// <summary>How much of what is left can still be done this round, by whoever.</summary>
+    public int WorkNow { get; init; }
 }
 
 public sealed record MissionStatistics(
