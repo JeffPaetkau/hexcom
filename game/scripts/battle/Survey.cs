@@ -41,6 +41,16 @@ public sealed class Survey
     /// </summary>
     public void Prepare()
     {
+        _ahead = true;
+        try { Foresee(); }
+        finally { _ahead = false; }
+    }
+
+    /// <summary>Nobody waits for what is asked ahead, so it does not count among the slow answers.</summary>
+    private bool _ahead;
+
+    private void Foresee()
+    {
         Forget();
         _for = _view.LogLength;
         if (Active is not { } me) return;
@@ -127,7 +137,7 @@ public sealed class Survey
         var start = System.Diagnostics.Stopwatch.GetTimestamp();
         var answer = ask();
         var took = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-        if (took > Slowest) (Slowest, SlowestWas) = (took, what);
+        if (!_ahead && took > Slowest) (Slowest, SlowestWas) = (took, what);
         return answer;
     }
 
