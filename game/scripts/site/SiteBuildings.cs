@@ -15,6 +15,9 @@ internal sealed class Section
     /// <summary>The ways it faces outwards, and a point on it. None for a partition.</summary>
     public List<Vector3> Outwards { get; } = new();
     public Vector3 On { get; init; }
+
+    /// <summary>For a corner: the walls that meet in it, which it goes down with.</summary>
+    public List<Section> Follows { get; } = new();
     public Kit Outside { get; } = new();
     public Kit Inside { get; } = new();
     public List<GeometryInstance3D> Parts { get; } = new();
@@ -516,6 +519,8 @@ internal sealed class SiteBuildings
             var section = new Section { Building = building.Id, On = here };
             section.Outwards.Add(n1);
             section.Outwards.Add(n2);
+            foreach (var wall in _site.Walls)
+                if (wall.Building == building.Id && Walls.TryGetValue(wall.Id, out var side) && !section.Follows.Contains(side) && Math.Min(wall.A.DistanceTo(o[i]), wall.B.DistanceTo(o[i])) < 0.3) section.Follows.Add(side);
             Sections.Add(section);
 
             var wide = style.Of == Clothing.Cast ? 0.42f : 0.36f;

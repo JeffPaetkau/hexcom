@@ -299,6 +299,8 @@ public partial class SiteView : Node3D
 
     private float Cut(Section section, Vector3 eye)
     {
+        // A corner never stands on alone when a wall that meets in it has gone.
+        if (section.Follows.Count > 0) return section.Follows.Min(side => Cut(side, eye));
         if (section.Outwards.Count == 0) return CutInner;
         var to = eye - section.On;
         to.Y = 0;
