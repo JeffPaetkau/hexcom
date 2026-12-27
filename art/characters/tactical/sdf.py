@@ -15,6 +15,14 @@ def body(p):
     return ndimage.map_coordinates(_co, ((p - _lo) / _st).T, order=3, prefilter=False, mode="nearest")
 
 
+_co2 = ndimage.spline_filter(_b["jacket"].astype(np.float64), order=3)
+
+
+def jacketf(p):
+    """The same with a field jacket on, which hangs some 8 mm further out than what was measured."""
+    return ndimage.map_coordinates(_co2, ((p - _lo) / _st).T, order=3, prefilter=False, mode="nearest") - .008
+
+
 _hc, _hl, _hs = ndimage.spline_filter(_b["head"].astype(np.float64), order=3), _b["head_lo"], float(_b["head_step"])
 
 

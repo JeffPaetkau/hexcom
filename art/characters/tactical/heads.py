@@ -77,7 +77,7 @@ if __name__ == "__main__":
         gi = {g: np.unique([c[0] for f in np.flatnonzero(group == g) for c in faces[f]]) for g in ("body", "helper-l-eye", "helper-r-eye", "joint-l-eye", "joint-r-eye")}
         balls = [v[gi[f"helper-{s}-eye"]] for s in "lr"]; mid = np.mean([b.mean(0) for b in balls], 0); size = .066 / abs(balls[0].mean(0)[0] - balls[1].mean(0)[0])
         put = lambda q: (q - mid) * size * [-1, 1, -1] + EYES  # noqa: E731    he looks along +z in his file, and his left is at +x
-        g = put(v); keep = [f for f, gr in zip(faces, group) if gr == "body" and min(g[c[0], 1] for c in f) > 1.515 and max(abs(g[c[0], 0]) for c in f) < .085 + .5 * abs(np.mean([g[c[0], 1] for c in f]) - 1.60)]
+        g = put(v); keep = [f for f, gr in zip(faces, group) if gr == "body" and min(g[c[0], 1] for c in f) > 1.525 and np.hypot(*np.mean([g[c[0]] for c in f], 0)[[0, 2]] - [0, -.03]) < .080 + 9 * (np.mean([g[c[0], 1] for c in f]) > 1.60)]
         t = triangles(keep); used = np.unique(t[..., 0]); to = np.full(len(g), -1); to[used] = np.arange(len(used)); t[..., 0] = to[t[..., 0]]; p, uv, t = finer(g[used], vt, t)
         n = smooth_normals(p, t[..., 0]); out = n[np.argmax(p[:, 1])][1] > 0; t = t if out else t[:, ::-1]; n = n if out else -n
         key, inv = np.unique(t.reshape(-1, 2), axis=0, return_inverse=True); corner = inv.reshape(-1, 3); P, N, U = p[key[:, 0]], n[key[:, 0]], uv[key[:, 1]]
