@@ -9,9 +9,9 @@ uniform vec4 area;
 uniform float whole = 1.0;
 uniform float snap_from = 1000.0;       // metres along at which only a snap shot is left
 uniform float spent_from = 1000.0;
-uniform vec3 aimed : source_color = vec3(0.30, 0.86, 1.0);
-uniform vec3 snap : source_color = vec3(0.70, 0.89, 0.96);
-uniform vec3 spent : source_color = vec3(1.0, 0.63, 0.25);
+uniform vec3 aimed : source_color = vec3(0.66, 0.80, 0.85);
+uniform vec3 snap : source_color = vec3(0.72, 0.75, 0.75);
+uniform vec3 spent : source_color = vec3(0.88, 0.70, 0.46);
 
 void fragment() {
 	Ground g = ground_under(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, VIEWPORT_SIZE.y);

@@ -18,20 +18,20 @@ namespace Hexcom.Game.Fx;
 /// </remarks>
 public partial class Marks : Node3D
 {
-    // The palette. Ours is cool and theirs is hot; amber is a price or a doubt.
-    public static readonly Color Aimed = new(0.30f, 0.86f, 1.0f);
-    public static readonly Color Snap = new(0.70f, 0.89f, 0.96f);
-    public static readonly Color Spent = new(1.0f, 0.63f, 0.25f);
-    public static readonly Color Theirs = new(1.0f, 0.27f, 0.16f);
-    public static readonly Color Neutral = new(0.86f, 0.93f, 1.0f);
-    public static readonly Color Gold = new(1.0f, 0.80f, 0.36f);
-    public static readonly Color Way = new(0.42f, 1.0f, 0.66f);
+    // The palette. Ours is cool and theirs is warm; amber is a price or a doubt. All of them near grey: a mark is laid over the picture and must not light it.
+    public static readonly Color Aimed = new(0.66f, 0.80f, 0.85f);
+    public static readonly Color Snap = new(0.72f, 0.75f, 0.75f);
+    public static readonly Color Spent = new(0.88f, 0.70f, 0.46f);
+    public static readonly Color Theirs = new(0.86f, 0.38f, 0.30f);
+    public static readonly Color Neutral = new(0.86f, 0.87f, 0.86f);
+    public static readonly Color Gold = new(0.88f, 0.80f, 0.56f);
+    public static readonly Color Way = new(0.70f, 0.80f, 0.74f);
 
     private enum Kind { Cursor, Active, Ripple, Noise, LastSeen, Movement, Heard, Believed, Zone, Blast, Stand }
 
     private readonly List<Projector> _all = new();
     private readonly Dictionary<string, Projector> _cones = new(), _contacts = new();
-    private readonly Dictionary<string, (Projector Ring, Projector Shaft)> _beacons = new();
+    private readonly Dictionary<string, Projector> _beacons = new();
     private readonly List<Projector> _ripples = new();
 
     private Projector? _reach, _cursor, _active, _path, _noise, _blast, _stand, _figure, _sights, _throw;
@@ -215,7 +215,7 @@ public partial class Marks : Node3D
         cone.Set("weight", weight);
         cone.Set("apex", apex);
         cone.Set("furthest", furthest);
-        cone.Set(Param.Tint, side == MarkSide.Theirs ? Theirs : side == MarkSide.Ours ? new Color(0.50f, 0.86f, 1.0f) : Neutral);
+        cone.Set(Param.Tint, side == MarkSide.Theirs ? Theirs : side == MarkSide.Ours ? Aimed : Neutral);
         cone.Set("hatched", side == MarkSide.Theirs ? 1f : 0f);
         cone.Set("heights", new Vector2(apex.Y - down, apex.Y + up));
         Cover(cone, area, apex.Y - down, apex.Y + up);
@@ -335,7 +335,7 @@ public partial class Marks : Node3D
 
         if (blast <= 0f) { _blast?.Fade(); return; }
         _blast ??= Add(new Projector("mark_ground", 3));
-        Round(_blast, Kind.Blast, to, blast, allowed ? new Color(1f, 0.45f, 0.16f) : tint, blast + 0.6f, 1.2f);
+        Round(_blast, Kind.Blast, to, blast, allowed ? new Color(0.88f, 0.52f, 0.34f) : tint, blast + 0.6f, 1.2f);
     }
 
     /// <summary>
@@ -445,25 +445,19 @@ public partial class Marks : Node3D
 
     // ---- places to go --------------------------------------------------------------------------------------------------------
 
-    /// <summary>A place that matters: a zone on the ground and a column of light over it.</summary>
+    /// <summary>A place that matters: a ring on the ground. What it is called is the interface's to say.</summary>
     public void ShowBeacon(string id, BeaconKind kind, Vector3 at, float radius)
     {
         if (!_beacons.TryGetValue(id, out var beacon))
-            _beacons[id] = beacon = (Add(new Projector("mark_ground", 1)), Add(new Projector("mark_shaft", 1, Shaft)));
+            _beacons[id] = beacon = Add(new Projector("mark_ground", 1));
 
         var tint = kind switch { BeaconKind.Exit => Way, BeaconKind.Objective => Gold, _ => Theirs };
-        Round(beacon.Ring, Kind.Zone, at, radius, tint, radius + 0.6f, 1.2f);
-        beacon.Shaft.Set(Param.Tint, tint);
-        var height = kind == BeaconKind.Exit ? 5f : 7f;
-        beacon.Shaft.GlobalTransform = new Transform3D(Basis.FromScale(new Vector3(radius, height, radius)), at + Vector3.Up * height / 2f);
-        beacon.Shaft.Show();
+        Round(beacon, Kind.Zone, at, radius, tint, radius + 0.6f, 1.2f);
     }
 
     public void HideBeacon(string id)
     {
-        if (!_beacons.TryGetValue(id, out var beacon)) return;
-        beacon.Ring.Fade();
-        beacon.Shaft.Fade();
+        if (_beacons.TryGetValue(id, out var beacon)) beacon.Fade();
     }
 
     // ---- all of them ---------------------------------------------------------------------------------------------------------
@@ -476,7 +470,7 @@ public partial class Marks : Node3D
     public override void _Ready()
     {
         // Read every shader now, so the first hover does not wait for one.
-        foreach (var name in new[] { "mark_reach", "mark_ground", "mark_path", "mark_cone", "mark_line", "mark_shaft", "mark_ghost", "mark_absent", "mark_range" }) Projector.Load(name);
+        foreach (var name in new[] { "mark_reach", "mark_ground", "mark_path", "mark_cone", "mark_line", "mark_ghost", "mark_absent", "mark_range" }) Projector.Load(name);
     }
 
     public override void _Process(double delta)
@@ -495,7 +489,6 @@ public partial class Marks : Node3D
         }
     }
 
-    private static readonly CylinderMesh Shaft = new() { TopRadius = 1f, BottomRadius = 1f, Height = 1f, CapTop = false, CapBottom = false, RadialSegments = 48, Rings = 1 };
 
     private Projector Add(Projector mark)
     {

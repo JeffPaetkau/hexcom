@@ -14,7 +14,7 @@ public partial class Marks
     public const float GoodChance = 0.55f, PoorChance = 0.25f;
 
     // Violet is nobody else's: the ways to move are cyan to amber, the enemy is red, the way out green and the smoke white.
-    public static readonly Color ShotGood = new(0.86f, 0.42f, 1.0f), ShotPoor = new(0.62f, 0.45f, 1.0f), ShotHardly = new(0.50f, 0.52f, 0.95f), InSight = new(0.90f, 0.88f, 1.0f);
+    public static readonly Color ShotGood = new(0.84f, 0.70f, 0.84f), ShotPoor = new(0.64f, 0.58f, 0.76f), ShotHardly = new(0.50f, 0.52f, 0.64f), InSight = new(0.84f, 0.84f, 0.86f);
 
     private const int PicturesKept = 48;
 
