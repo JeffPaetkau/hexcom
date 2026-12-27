@@ -13,7 +13,7 @@ like: `docs/look.md`.
 | heads | `heads.py`, `arms.py`, `prints.py`, `rifle.py` | eleven heads, bare arms and the tailor's dummy from MakeHuman (CC0); the two camouflage prints; the service rifle (CC0) painted anew |
 | cloth | `cut.py`, `tailor.py` (Blender), `hang.py`, `shell.py` | cuts jacket, combat shirt and T-shirt round the dummy, longer than he is; hangs them on him with his arms half way to the ready; carries the folds back to the rest pose, sews on hems and collar; measures the dressed man for the webbing |
 | gear | `mesh_gear.py` with `gear.py`, `weapons.py`, `sdf.py` | each helmet, cap, pouch and pack meshed from its distance function; name `kit`, `weapons` or a piece to do only that |
-| low | `lowpoly.py` (Blender) | fewer triangles and an unfolding; stops if a piece loses its shape |
+| low | `wrap.py`, `lowpoly.py` (Blender) | draws one closed skin over each of Morgan's own things (vest, belt, trousers, boots, knee pads, neckcloth), which are hundreds of loose pieces and opened holes when they were thinned; fewer triangles and an unfolding; stops if a piece loses its shape |
 | bake | `wear.py sheet`, `bake.py` | `worn_*`: Morgan's own pictures, greyed, beside the baked garments, for both armies; `kit_*`: all heads and kit |
 | men | `wear.py men` | every man of `gear.WEARS` put together: his build, how the print falls on him, how much of each part is kept |
 | game | `textures.py`, `make_soldiers.gd` | .webp and .res files with levels of detail |
@@ -38,16 +38,17 @@ like: `docs/look.md`.
 - **Decimating flat faces**: Blender's decimator puts vertices anywhere on a perfectly flat face, because every collapse
   there costs nothing; boxes came out torn. `lowpoly.py` shakes the vertices by 0.02 mm first, which cures it.
 - **Levels of detail** change over by pixel size, written by hand in `make_soldiers.gd`: the engine's own measure is so strict that it hardly ever would.
-  Each piece is thinned by itself and may not shrink: thinned as one man he loses what hangs on nothing, his head first. Look at everybody from play height
+  Each piece is thinned by itself and may not shrink: thinned as one man he loses what hangs on nothing, his head first. `SoldierDemo --level N` draws
+  only that level and puts it in the picture's name. Look at everybody from play height
   in a small window after every change (`--view tactical --away 35 --size 1600x900`).
 - Intermediates are in `art/characters/sgt_morgan/cache/tactical/field/` (not committed). A whole build takes about 45 minutes and 6 GB of memory.
 - **Morgan's face goes nowhere near these files.** Only his clothes are read.
 
 ## Graphics time
 
-At 4K on the RTX 3050, five men at 6 to 8 m and nine at 25 m (`--bench 14 --near 5`), nobody else on the card: **2.3 ms more than the men before 26 December** (15.4 against 13.1), and the
-limit is 1.5. Runs of the same build differ by up to 0.5 ms. Tried: sway and folds only within 15 m, a plainer mesh for the shadows (no gain either can show); level
-switches at 2.0 and 8.0 mm (+1.6, but the holes below are then seen from 6 m). What is left is the number of triangles in the nearest level: about 80 000 a squad man.
+At 4K on the RTX 3050, five men at 6 to 8 m and nine at 25 m (`--bench 14 --near 5`), nobody else on the card: **1.0 ms more than the men before 26 December** (14.0
+against 13.0; the limit is 1.5). Runs of the same build differ by up to 0.5 ms. A squad man has 33 000 triangles near by, an enemy 24 000. What counts is triangles: sway and folds
+only within 15 m, and a plainer mesh for the shadows, gained nothing that can be measured.
 
 ## Next: cloth and webbing that do not look moulded
 
@@ -60,9 +61,7 @@ and what to do about them:
 2. **Webbing**: the vest is one solid with grooves. -> Straps with an edge of 2 to 3 mm, stitching, gaps and overlaps in the relief; some loops that sag
    and curl; pouches that bulge by what is in them; less even dark in the hollows (`orm.r`), so that a gap is dark and a groove is not.
 3. **Faces**: waxy cheek, hair like a cap, an abrupt neck. They were first on the list before the shadows and weather in `bake.face`.
-4. **Holes at the second level** (from 8 m at 4K, 4 m at 1080p): camouflage through the holster fronts, cuts in the boot toes. `nearest` only compares boxes, so
-   it takes a level that has lost a face. More triangles for boots and belt were not enough. -> Keep the near level for those two, or close them by hand.
-5. Postures alike (the movement's side), every material shining alike (roughness: leather, polymer and cloth further apart), limbs too thick.
+4. Postures alike (the movement's side), every material shining alike (roughness: leather, polymer and cloth further apart), limbs too thick.
 
 ## The leader is the photoreal Morgan
 

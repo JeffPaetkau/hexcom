@@ -89,7 +89,7 @@ func block(file: FileAccess, b: Dictionary) -> Dictionary:
 	var slack := 0.012 if b.surface == 1 else 0.15                              # clothes may lose a strap's end, a head nothing
 	var near := nearest(steps, b.near, a, slack); var far := nearest(steps, b.far, a, slack)
 	var small := picked(a, [far]); var fewer := levels(small[0], small[1][0]); fewer.push_front(small[1][0]); var least := PackedInt32Array()
-	for i in nearest(fewer, far.size() / 3 * 0.36, small[0], slack): least.append(small[2][i])
+	for i in nearest(fewer, b.least, small[0], slack): least.append(small[2][i])
 	return {"a": a, "near": near, "far": far, "least": least}
 
 func levels(a: Array, index: PackedInt32Array) -> Array:

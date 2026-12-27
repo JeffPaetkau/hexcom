@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import apart  # noqa: E402,F401
 import rig as R  # noqa: E402
 
-BODY = {"jacket": 14000, "shirt": 8500, "tee": 13000}   # the weapons have none
+BODY = {"jacket": 5000, "shirt": 4200, "tee": 5500}   # the weapons have none
 SIZE = {"kit": 1.0, "weapons": 1.0}     # the gear's share of the sheet's resolution against the body's
 FACE = 1.35                                             # and the heads'
 
