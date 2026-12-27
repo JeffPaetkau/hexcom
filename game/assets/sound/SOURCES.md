@@ -5,7 +5,7 @@ files. How loud each is in the game, and what it is put together with, is in `ga
 
 ## Cut from recordings (`recorded.py`)
 
-All of it CC0 (public domain), fetched from opengameart.org in December 2026. Not in the repository: 330 MB, looked for in `HEXCOM_SOUND_MATERIAL` or in `material/sound` beside
+All of it CC0 (public domain), fetched in December 2026 from opengameart.org unless it says otherwise. Not in the repository: 330 MB, looked for in `HEXCOM_SOUND_MATERIAL` or in `material/sound` beside
 the worktrees.
 
 | recording | by | used for |
@@ -14,6 +14,7 @@ the worktrees.
 | [Walking on snow-covered gravel, 42 steps](https://opengameart.org/content/42-snow-and-gravel-footsteps) | Corsica_S on freesound (28661, 28662), cut by Iwan Gabovitch | steps on dirt, crouched steps, grit, everything that falls or flies off |
 | [25 steps with steel-tipped soles on concrete](https://opengameart.org/content/metal-footsteps-on-concrete) | Thimras | steps on concrete (dulled to rubber) and on metal |
 | [8 steps: gravel, leaves, mud, stone, wood](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) | TinyWorlds | weight, knocks, cloth and webbing (leaves, slowed) |
+| [Male Grunts](https://freesound.org/people/Kodack/sounds/256603/) | Kodack, freesound, CC0 | men who are hurt |
 
 The rifle is an AK-47 and an SKS, coloured alike so that nine takes are one gun; the long rifle a Mosin-Nagant, a Tikka and an Arisaka; the submachine gun a PPSh and a Carl Gustav.
 
@@ -21,7 +22,7 @@ The rifle is an AK-47 and an SKS, coloured alike so that nine takes are one gun;
 
 Cut from 57 files of the Internet Archive: the Sunset Editorial and Red film libraries kept at USC Cinema, transferred by Craig Smith, put up by Jason Scott as CC0; and one reading in
 Esperanto for LibriVox by Roberto Kingsley, public domain. No page shows that the studios gave the films' sounds away, so **nothing cut from them goes into git**: `local/` is ignored.
-The game plays what is in it instead of what has the same name here, and without it plays what is here. Only the voices of the hurt have nothing to fall back on: then men are hit in silence.
+The game plays what is in it instead of what has the same name here, and without it plays what is here.
 To get it: the raw files in `archive_org/` beside the other recordings (which ones: `docs/sound_wanted.md`, set A), then `make.py`; or copy the folder. A game built with the folder
 there carries the sounds in it, so take it out before giving a build away.
 

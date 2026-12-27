@@ -87,9 +87,6 @@ internal static class SoundTable
     public const string Bed = "fight_bed";
     public const float BedGain = -8f;
 
-    /// <summary>Voices there are only in <c>local/</c>: without it men are hit in silence.</summary>
-    public static readonly string[] Spare = { "hurt", "hurt_last" };
-
     public static IEnumerable<string> Files => Cues.Values.SelectMany(r => r.Layers)
         .Concat(Guns.Values.SelectMany(g => new[] { g.Crack, g.Body, g.Works }.OfType<Layer>())).Concat(new[] { Yard, Open, Room, Slap, Far, FarBlast }).Select(l => l.File).Distinct();
 }

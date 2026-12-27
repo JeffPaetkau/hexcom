@@ -543,6 +543,27 @@ def grenade_throw(rng, i):
     return fade(y, 0.1)
 
 
+# ---- men -------------------------------------------------------------------------------------------------------------------------------------
+
+GROANS = 'freesound/256603__kodack__male-grunts.wav'
+
+
+def groan(at, seconds, rate):
+    x = hp(mono(read(GROANS))[int(at * SR):int((at + seconds) * SR)], 110, 3)
+    return fade(pitch(x, rate), 0.16, 0.01)
+
+
+@takes('hurt', 6, -20)
+def hurt(rng, i):
+    """Three of them from one man, and again as if from a heavier one."""
+    return groan((0.28, 3.63, 6.98)[i % 3], 0.62, (1.04, 0.92)[i // 3])
+
+
+@takes('hurt_last', 3, -21)
+def hurt_last(rng, i):
+    return groan((0.28, 3.63, 6.98)[i], 0.70, 0.83)
+
+
 # ---- doors ------------------------------------------------------------------------------------------------------------------------------------
 
 @takes('door_open', 4, -22)

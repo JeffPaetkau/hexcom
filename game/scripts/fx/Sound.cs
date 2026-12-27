@@ -369,7 +369,7 @@ public partial class Sound : Node
             for (var i = 1; Read($"{folder}{file}_{i}") is { } take; i++) takes.Add(take);
             if (takes.Count > 0) break;
         }
-        if (takes.Count == 0 && !SoundTable.Spare.Contains(file)) GD.PushWarning($"no sound {file}");
+        if (takes.Count == 0) GD.PushWarning($"no sound {file}");
         return takes;
     }
 
