@@ -35,13 +35,6 @@ def cloth(im):
     rib = np.maximum(np.maximum(0, 1 - np.minimum(x % 8, 8 - x % 8) / 1.2) * .5, np.maximum(0, 1 - np.minimum(y % 8, 8 - y % 8) / 1.2) * .5); k = 1 + .09 * (t - .5) + .055 * g + .05 * rib + .045 * field(9) + .03 * field(1.5); return np.clip(im * k[..., None], 0, 1)
 
 
-def creases():
-    """Cloth that has been slept in: sharp ridges with soft valleys, as a relief that repeats every 46 cm. Every man wears another part of it."""
-    a, b = field(9, 2.0), field(5, 1.6); h = (1 - np.abs(a)).clip(-1, 1) * .0052 + (1 - np.abs(b + .5 * a)).clip(-1, 1) * .0022 + field(16) * .0016; h = ndimage.gaussian_filter(h, N * .003, mode="wrap"); step = .46 / N
-    gx, gy = [(np.roll(h, -1, i) - np.roll(h, 1, i)) / (2 * step) for i in (1, 0)]; n = np.stack([-gx, gy, np.ones_like(h)], 2); return n / np.linalg.norm(n, axis=2, keepdims=True)
-
-
 if __name__ == "__main__":
     for name, make in (("squad", arid), ("enemy", wood)):
         im = cloth(make()); Image.fromarray((im ** (1 / 2.2) * 255 + .5).astype(np.uint8)).save(f"{R.GAME}/{name}_print.webp", quality=93, method=5); print("[prints]", name, "mean", (im.mean((0, 1)) ** (1 / 2.2) * 255).round(), "albedo", im.mean().round(3))
-    n = creases(); Image.fromarray((n * 127.5 + 127.5).astype(np.uint8)).resize((512, 512), Image.LANCZOS).save(f"{R.GAME}/creases_normal.webp", quality=94, method=5); print("[prints] creases, slope", np.percentile(np.hypot(n[..., 0], n[..., 1]), [50, 95]).round(2))

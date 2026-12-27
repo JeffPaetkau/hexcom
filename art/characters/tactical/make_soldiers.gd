@@ -3,7 +3,7 @@ extends SceneTree
 
 # The size a pixel has on him (m) when each coarser level takes over, and how much of him is left. The engine's own measure of the error is so strict
 # that it would hardly ever change over: from the usual height a pixel is 10 to 20 mm.
-const SIZES := [0.0028, 0.0090]
+const SIZES := [0.0040, 0.0095]
 const SHARES := [0.42, 0.17]
 
 func _init() -> void:
@@ -66,7 +66,7 @@ func dress(path: String, to: String) -> void:
 			n += p.a[Mesh.ARRAY_VERTEX].size()
 			if all.is_empty(): all = p.a.duplicate()
 			else:
-				for c in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_COLOR, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]: all[c] = all[c] + p.a[c]
+				for c in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]: all[c] = all[c] + p.a[c]
 		var whole := picked(all, [near, far, least]); var back: PackedInt32Array = whole[1][2]
 		var arrays: Array = whole[0]; arrays[Mesh.ARRAY_INDEX] = whole[1][0]
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {SIZES[0]: whole[1][1], SIZES[1]: back})
@@ -75,15 +75,15 @@ func dress(path: String, to: String) -> void:
 	print("[make] ", to, " triangles ", told, " ", error_string(ResourceSaver.save(mesh, to, ResourceSaver.FLAG_COMPRESS)))
 
 func block(file: FileAccess, b: Dictionary) -> Dictionary:
-	var n := int(b.vertices); var row := file.get_buffer(n * 18 * 4).to_float32_array(); var a := []; a.resize(Mesh.ARRAY_MAX)
-	var v := PackedVector3Array(); var no := PackedVector3Array(); var ta := PackedFloat32Array(); var uv := PackedVector2Array(); var bolt := PackedVector2Array(); var life := PackedColorArray()
-	v.resize(n); no.resize(n); ta.resize(n * 4); uv.resize(n); bolt.resize(n); life.resize(n)
+	var n := int(b.vertices); var row := file.get_buffer(n * 14 * 4).to_float32_array(); var a := []; a.resize(Mesh.ARRAY_MAX)
+	var v := PackedVector3Array(); var no := PackedVector3Array(); var ta := PackedFloat32Array(); var uv := PackedVector2Array(); var bolt := PackedVector2Array()
+	v.resize(n); no.resize(n); ta.resize(n * 4); uv.resize(n); bolt.resize(n)
 	for i in n:
-		var k := i * 18
+		var k := i * 14
 		v[i] = Vector3(row[k], row[k + 1], row[k + 2]); no[i] = Vector3(row[k + 3], row[k + 4], row[k + 5])
 		for j in 4: ta[i * 4 + j] = row[k + 6 + j]
-		uv[i] = Vector2(row[k + 10], row[k + 11]); bolt[i] = Vector2(row[k + 12], row[k + 13]); life[i] = Color(row[k + 14], row[k + 15], row[k + 16], row[k + 17])
-	a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = no; a[Mesh.ARRAY_TANGENT] = ta; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_TEX_UV2] = bolt; a[Mesh.ARRAY_COLOR] = life
+		uv[i] = Vector2(row[k + 10], row[k + 11]); bolt[i] = Vector2(row[k + 12], row[k + 13])
+	a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = no; a[Mesh.ARRAY_TANGENT] = ta; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_TEX_UV2] = bolt
 	a[Mesh.ARRAY_BONES] = file.get_buffer(n * 16).to_int32_array(); a[Mesh.ARRAY_WEIGHTS] = file.get_buffer(n * 16).to_float32_array()
 	var all := file.get_buffer(int(b.triangles) * 12).to_int32_array(); var steps := levels(a, all); steps.push_front(all)
 	var slack := 0.012 if b.surface == 1 else 0.15                              # clothes may lose a strap's end, a head nothing
