@@ -7,11 +7,11 @@ GODOT="${GODOT:-$LOCALAPPDATA/Microsoft/WinGet/Packages/GodotEngine.GodotEngine.
 for s in $steps; do
   [ "$s" = "$from" ] && on=1; [ -n "$on" ] || continue; echo "== $s"
   case $s in
-    hi) "$SGT_BLENDER" -b --python-exit-code 1 --python export_hi.py | grep "^\[hi\]" ;;
-    heads) for p in heads arms prints; do "$SGT_PYIMG" -I $p.py; done; "$SGT_BLENDER" -b --python-exit-code 1 --python rifle.py | grep "^\[rifle\]"; "$SGT_PYIMG" -I rifle.py ;;
-    cloth) "$SGT_PYIMG" -I cut.py; for g in jacket shirt tee; do "$SGT_BLENDER" -b --python-exit-code 1 --python tailor.py -- $g | grep "^\[tailor\]" & done; wait; "$SGT_PYIMG" -I hang.py; "$SGT_PYIMG" -I shell.py ;;
+    hi) bash blend.sh export_hi.py | grep "^\[hi\]" ;;
+    heads) for p in heads arms prints; do "$SGT_PYIMG" -I $p.py; done; bash blend.sh rifle.py | grep "^\[rifle\]"; "$SGT_PYIMG" -I rifle.py ;;
+    cloth) "$SGT_PYIMG" -I cut.py; for g in jacket shirt tee; do bash blend.sh tailor.py -- $g | grep "^\[tailor\]" & done; wait; "$SGT_PYIMG" -I hang.py; "$SGT_PYIMG" -I shell.py ;;
     gear) "$SGT_PYIMG" -I mesh_gear.py ;;
-    low) "$SGT_BLENDER" -b --python-exit-code 1 --python lowpoly.py 2>&1 | grep -E "^\[low\]|Error" ;;
+    low) bash blend.sh lowpoly.py 2>&1 | grep -E "^\[low\]|Error" ;;
     bake) "$SGT_PYIMG" -I wear.py sheet & "$SGT_PYIMG" -I bake.py kit; wait $!; "$SGT_PYIMG" -I bake.py weapons --size 1024 ;;
     men) "$SGT_PYIMG" -I wear.py men ;;
   esac

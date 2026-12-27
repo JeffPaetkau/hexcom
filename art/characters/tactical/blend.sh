@@ -4,4 +4,4 @@
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; home="$here/../../../tmp/blender_home"; mkdir -p "$home"
 export BLENDER_USER_RESOURCES="$(cd "$home" && { pwd -W 2>/dev/null || pwd; })"
 script="$1"; shift
-exec "${BLENDER:-/c/Program Files/Blender Foundation/Blender 4.5/blender.exe}" -b --python "$here/$script" "$@"
+exec "${BLENDER:-/c/Program Files/Blender Foundation/Blender 4.5/blender.exe}" -b --python-exit-code 1 --python "$here/$script" "$@"
