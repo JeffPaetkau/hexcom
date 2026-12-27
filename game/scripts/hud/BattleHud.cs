@@ -210,7 +210,7 @@ public partial class BattleHud : CanvasLayer
         foreach (var part in _parts) if (part is not HudScreen) part.Take(state);
         if (state.Phase != HudPhase.Reaction) ReactionHot = null;
         // He is asked again, so that was refused, or it is another turn or another raid.
-        if (state.Phase == HudPhase.Orders) _ended = null;
+        if (state.Phase == HudPhase.Orders) (_ended, _asked) = (null, (state.Soldier?.Id, state.Round));
         if (_wished is not { } wish || state.Phase == HudPhase.Busy && !New(wish.Known)) return;
         _wished = null;
         // For that turn of his and no other: he may be the last of one round and the first of the next, with nothing shown between.
@@ -224,6 +224,9 @@ public partial class BattleHud : CanvasLayer
 
     /// <summary>Whose turn has been ended, in which round: what is still shown of it is its end, and that is not to be asked for twice.</summary>
     private (string? Soldier, int Round)? _ended;
+
+    /// <summary>Who was last asked for orders, and in which round. Nobody's turn can be ended before he has been asked at all: the key was meant for the man before him.</summary>
+    private (string? Soldier, int Round)? _asked;
 
     internal bool EndWished => _wished is not null;
 
@@ -377,7 +380,7 @@ public partial class BattleHud : CanvasLayer
     {
         if (State.Phase == HudPhase.Busy && State.Soldier is { } him)
         {
-            if (_ended == (him.Id, State.Round)) return;
+            if (_ended == (him.Id, State.Round) || _asked != (him.Id, State.Round)) return;
             _wished ??= (him.Id, State.Round, State.Enemies.Select(e => e.Id).ToHashSet());
             _end.Dirty();
         }

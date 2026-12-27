@@ -902,7 +902,7 @@ public partial class RaidScene : Node3D
 
     private const float Coarsest = 0.5f;
     private float _finest = 1f, _sharpness = 1f;
-    private double _slow, _quick, _smoothed;
+    private double _slow, _quick, _smoothed, _paced;
 
     private void SetSharpness(float share)
     {
@@ -916,10 +916,12 @@ public partial class RaidScene : Node3D
     private void KeepPace(double delta)
     {
         if (_asked.Unattended && !_asked.Measure && !_asked.Stalls) return;
+        // In the first seconds much is drawn for the first time, and that says nothing about the rest of the raid.
+        if (!_started || (_paced += delta) < 5) return;
         var gpu = RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid());
         _smoothed = Mathf.Lerp(_smoothed, gpu, Math.Min(1, delta * 2));
         _slow = _smoothed > 15.5 ? _slow + delta : 0;
-        _quick = _smoothed < 10.5 ? _quick + delta : 0;
+        _quick = _smoothed < 12.5 ? _quick + delta : 0;
         if (_slow > 2 && _sharpness > Coarsest + 0.01f) (_, _slow) = (Step(-0.05f), 0);
         else if (_quick > 15 && _sharpness < _finest - 0.01f) (_, _quick) = (Step(0.05f), 0);
 

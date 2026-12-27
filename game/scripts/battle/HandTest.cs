@@ -466,7 +466,7 @@ public sealed partial class HandTest : Node
                 Check("Backspace ends the turn", _referee.Busy || _referee.View.LogLength > log || !_intent.Open);
                 // Pressed again while that is still shown it asks for nothing more: least of all for his next turn, which may come at once.
                 await Press(Key.Backspace);
-                Check("pressed twice it ends one turn", !_hud.EndWished && _referee.Battle.Log.OfType<TurnEnded>().Skip(enders).Count(t => t.Soldier == own) <= 1);
+                Check("pressed twice it ends one turn", !_hud.EndWished && _referee.Battle.Log.OfType<TurnEnded>().Skip(enders).Count(t => t.Soldier == own) <= 1, $"wished {_hud.EndWished}, {_hud.State.Phase} {_hud.State.Soldier?.Name}, {_stage.NameOf(own)} ended {_referee.Battle.Log.OfType<TurnEnded>().Skip(enders).Count(t => t.Soldier == own)}");
                 await Ours();
                 if (_referee.Battle.Phase == Phase.Over || _camera.Holder is { Holding: true } || _referee.View.Active is not { } next || _cast.Of(next.Id) is not { } called) continue;
                 // The rules are a turn ahead of the picture; the camera sets off when the picture gets there.
