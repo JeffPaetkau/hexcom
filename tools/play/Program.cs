@@ -44,7 +44,7 @@ if (verb == "help")
         play map [all | X,Z [RADIUS]] [reach]
         play events [N]                                 everything known to have happened, or the last N lines' worth of log
         play reveal [FROM [TO]] / play summary          only once it is over
-        ORDERS: move X,Z [walk|crouch]; toward X,Z [walk|crouch] [KEEP] as far that way as the points go, keeping some; turn B; crouch; stand; fire E1 [snap|standard|aimed|burst]; reload; watch B [DEG]; ambush B [DEG];
+        ORDERS: move X,Z [walk|crouch]; toward X,Z [walk|crouch] [KEEP] as far that way as the points go, keeping some; turn B; crouch; stand; fire E1 [snap|standard|aimed|burst] [pistol|rifle]; knife E1; gas X,Z; pistol; rifle; reload; watch B [DEG]; ambush B [DEG];
                 spring E1; throw X,Z; smoke X,Z; door [ID]; use [ID]; call [radio|shout]; leave; end; withdraw. A bearing B is degrees, n/ne/.., X,Z or E1.
         """);
     return;

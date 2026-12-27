@@ -38,7 +38,7 @@ public sealed partial class SquadBot
         return null;
     }
 
-    private static (Order, string)? Stop(SideView view, int him)
+    internal static (Order, string)? Stop(SideView view, int him)
     {
         var ways = new List<(OrderPlan Plan, double Chance)>();
         if (view.Plan(new KnifeOrder(him)) is { Allowed: true, InTime: not false } stab) ways.Add((stab, stab.Knife!.Chance));

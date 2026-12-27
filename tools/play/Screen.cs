@@ -58,7 +58,7 @@ internal sealed partial class Screen
         {
             var arm = s.Weapon.Magazine > 0 ? $"{s.Loaded}/{s.Weapon.Magazine}" : $"heat {s.Heat}";
             Console.WriteLine(!s.InPlay ? $"  {s.Name}: {(s.Left ? "out" : "DOWN")}"
-                : $" {(s == _v.Active ? "*" : " ")}{s.Name} {P(s.Hex)}{(_v.Field.BuildingAt(s.Hex) is { } b ? $" in {b.Id}" : "")}{(s.Stance == Stance.Crouching ? " low" : "")} >{s.Facing:0} hp{s.HitPoints} {(s == _v.Active ? $"AP {s.Ap}" : $"bank {s.Bank}")} {arm}{(s.Held is { } h ? $" {(h.Ambush ? "ambush" : "holds")} {h.Degrees:0}@{h.Bearing:0}" : "")}{(s.CarriesCore ? " CORE" : "")}{(s.Smokes > 0 ? " smoke" : "")}{(s.Grenades > 0 ? " gren" : "")}{(s.InPlay ? Badge(s) : "")}");
+                : $" {(s == _v.Active ? "*" : " ")}{s.Name} {P(s.Hex)}{(_v.Field.BuildingAt(s.Hex) is { } b ? $" in {b.Id}" : "")}{(s.Stance == Stance.Crouching ? " low" : "")} >{s.Facing:0} hp{s.HitPoints} {(s == _v.Active ? $"AP {s.Ap}" : $"bank {s.Bank}")} {arm}{(s.Sidearm is { } side ? $" pistol {s.LoadedIn(side)}{(s.Drawn ? " in hand" : "")}" : "")}{(s.Gases > 0 ? $" gas {s.Gases}" : "")}{(s.Coughs ? " COUGHS" : "")}{(s.Held is { } h ? $" {(h.Ambush ? "ambush" : "holds")} {h.Degrees:0}@{h.Bearing:0}" : "")}{(s.CarriesCore ? " CORE" : "")}{(s.Smokes > 0 ? " smoke" : "")}{(s.Grenades > 0 ? " gren" : "")}{(s.InPlay ? Badge(s) : "")}");
         }
         Contacts();
         if (_v.Window is { } window) Window(window);
@@ -68,6 +68,8 @@ internal sealed partial class Screen
     {
         var list = _v.Contacts.Where(c => c.Rung > Rung.Unaware).ToList();
         foreach (var r in _v.Remembered) Console.WriteLine($"  {_t.LabelOf(r.Subject)} was last known at {P(r.Place)}, and nobody has looked since");
+        foreach (var p in _v.Pressing) Console.WriteLine($"  !! {Enemy(p.Soldier)} {p.Kind}: {p.Ticks} ticks left");
+        foreach (var g in _v.Gas) Console.WriteLine($"  gas at {g.Cloud.Centre.X:0},{g.Cloud.Centre.Z:0}, gone in {g.GoneRound}");
         if (list.Count == 0) { Console.WriteLine("No contacts."); return; }
         var me = _v.Active;
         foreach (var c in list)
@@ -136,11 +138,20 @@ internal sealed partial class Screen
         ShotFired f => $"{Name(f.Shooter)} fires ({f.Mode}{(f.Rounds > 1 ? $" {f.Round}/{f.Rounds}" : "")}{(f.Leaning ? ", leaning out" : "")}) at {Name(f.Aimed)}: {(f.StruckSoldier is { } hit ? $"HITS {Name(hit)}" : $"misses, {f.Struck.ToString().ToLowerInvariant()} {f.StruckId}")}",
         ShotGlimpsed g => $"A {(g.Family == WeaponFamily.Energy ? "beam" : "shot")} out of the dark, by way of {g.From.X:0},{g.From.Z:0}, strikes {(g.StruckSoldier is { } hit ? Name(hit) : g.Struck.ToString().ToLowerInvariant())} at {g.End.X:0},{g.End.Z:0}",
         Hurt h => $"{Name(h.Soldier)} loses {h.Damage}{(Ours(h.Soldier) ? $", {h.HitPointsLeft} left" : "")}",
-        WentDown d => $"** {Name(d.Soldier)} IS DOWN{(d.FoundSo ? " (found so)" : "")}",
+        WentDown d => $"** {Name(d.Soldier)} IS {(d.OutCold ? "OUT COLD" : "DOWN")}{(d.Quietly ? ", quietly" : "")}{(d.FoundSo ? " (found so)" : "")}",
         Suppressed s => $"{Name(s.Soldier)} is pinned, -{s.BankLost} bank",
         WeaponReadied r when !Ours(r.Soldier) => $"{Name(r.Soldier)} reloads",
-        GrenadeThrown g => $"{Name(g.Soldier)} throws {(g.Kind == GrenadeKind.Smoke ? "smoke" : "a grenade")} to {g.To.X:0},{g.To.Z:0}{(g.Leaning ? ", leaning out" : "")}",
+        GrenadeThrown g => $"{Name(g.Soldier)} throws {(g.Kind == GrenadeKind.Smoke ? "smoke" : g.Kind == GrenadeKind.Gas ? "gas" : "a grenade")} to {g.To.X:0},{g.To.Z:0}{(g.Leaning ? ", leaning out" : "")}",
         SmokeGrew g => $"** smoke stands at {g.Cloud.Centre.X:0},{g.Cloud.Centre.Z:0}, thins in round {g.ThinsRound}, gone in {g.GoneRound}{(g.FoundSo ? " (found so)" : "")}",
+        Knifed k => $"{Name(k.By)} goes for {Name(k.Soldier)} with the knife{(k.Struggled ? ": a struggle" : "")}{(k.Down ? "" : ", and fails")}",
+        WeaponDrawn w => $"{Name(w.Soldier)} takes the {w.Weapon} in hand",
+        GasGrew g => $"** gas stands at {g.Cloud.Centre.X:0},{g.Cloud.Centre.Z:0}{(g.Thin ? ", thin" : "")}",
+        GasGone => "the gas is gone",
+        Coughing c => $"{Name(c.Soldier)} coughs",
+        Recovered r => $"{Name(r.Soldier)} has his breath back",
+        Stared s => $"** {Name(s.Soldier)} STARES at {Name(s.Whom)}, for {s.Ticks} ticks",
+        SeenCalling s => $"** {Name(s.Caller)} {(s.Channel == Channel.Siren ? "reaches for the alarm" : s.Channel == Channel.Shout ? "is shouting" : "is on his radio")}{(s.Takes > 0 ? $", {s.Takes} ticks" : ": said")}",
+        CallCutShort c => $"** {Name(c.Caller)} is cut short",
         SmokeThinned => "the smoke thins",
         SmokeGone => "the smoke is gone",
         GrenadeBurst g => $"** grenade bursts at {g.Centre.X:0},{g.Centre.Z:0}",
@@ -307,6 +318,10 @@ internal sealed partial class Screen
         if (plan.Shot is { } s) Console.WriteLine($"   {string.Join("/", s.Rounds.Select(r => $"{r * 100:0}"))} %, {s.Range:0} m, {s.Exposure:P0} of him shows, expected {s.ExpectedDamage:0.0}, down {s.DownChance:P0}{(s.BreaksGlass ? ", breaks glass first" : "")}{(s.StoppedBy == Stopper.EnergyFence ? ", the energy fence stops it" : "")}");
         if (plan.Blast is { } b) Console.WriteLine($"   burst {b.Radius:0.0} m, scatter {b.Scatter:0.0} m: {string.Join(", ", b.Victims.Select(v => $"{Name(v.Soldier)} {v.Least}-{v.Most}, hurt {v.Chance:P0}, down {v.DownChance:P0}{(v.RoundsOld > 0 ? $", seen {v.RoundsOld} rounds ago" : "")}"))}{(b.Landings.Where(l => l.FallsShort).Sum(l => l.Chance) is > 0 and var fall ? $"; falls short {fall:P0}" : "")}");
         if (plan.Smoke is { } smoke) Smoke(smoke);
+        if (plan.Knife is { } k) Console.WriteLine($"   the knife: {(k.Sure ? "sure" : $"{k.Chance:P0}")}, {k.From}");
+        if (plan.Shot is { } with) Console.WriteLine($"   with the {with.Weapon.Name}{(with.Unsuspecting ? ", and he suspects nothing: a hit puts him down" : "")}");
+        if (plan.InTime is { } before) Console.WriteLine(before ? "   it lands before he is through" : "   TOO LATE for what he is doing");
+        if (plan.Gas is { } gas) Console.WriteLine($"   gas {(gas.Thin ? "in the open" : gas.Closed ? "shut in" : "with something open")}, gone in {gas.GoneRound}{(gas.Core ? ", the core in it" : "")}: {(gas.Inside.Count == 0 ? "nobody known there" : string.Join(", ", gas.Inside.Select(v => $"{Name(v.Soldier)} coughs {v.Chance:P0}, out cold {v.OutCold:P0}")))}");
         if (plan.Throw is { Leans: true }) Console.WriteLine("   he leans out for it");
         Witnesses(plan);
         foreach (var words in AtTheDoor(plan)) Console.WriteLine($"   !! {words}");
@@ -320,9 +335,10 @@ internal sealed partial class Screen
         {
             any = true;
             Console.WriteLine($" at {Enemy(c.Subject)}, {me.Hex.Point().DistanceTo(c.Place.Point()):0} m");
-            foreach (var mode in me.Weapon.Modes)
+            foreach (var (mode, pistol) in me.Main.Modes.Select(m => (m, false)).Concat((me.Sidearm?.Modes ?? me.Main.Modes.Take(0)).Select(m => (m, true))))
             {
-                var plan = _v.Plan(new FireOrder(c.Subject, mode.Name));
+                if (pistol && mode == me.Sidearm!.Modes[0]) Console.WriteLine($"   -- {me.Sidearm.Name}, {me.LoadedIn(me.Sidearm)} left");
+                var plan = _v.Plan(new FireOrder(c.Subject, mode.Name, pistol));
                 Console.WriteLine(plan is { Allowed: true, Shot: { } s }
                     ? $"   {mode.Name}: {plan.Cost} AP ({plan.ApAfter} left), {string.Join("/", s.Rounds.Select(r => $"{r * 100:0}"))} %, expected {s.ExpectedDamage:0.0}, down {s.DownChance:P0}, shows {s.Exposure:P0}{(s.LeansTo is not null ? ", leaning out" : "")}{(s.AtLeaning ? ", only his head and shoulder show" : "")}{(plan.Warning is { } w ? $" ({w})" : "")}  tells {string.Join(", ", plan.Witnesses.Select(x => $"{_t.LabelOf(x.Enemy)} {x.Before}->{x.After}"))}"
                     : $"   {mode.Name}: {plan.Refusal}");
