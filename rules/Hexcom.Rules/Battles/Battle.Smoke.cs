@@ -15,7 +15,7 @@ public sealed partial class Battle
     private readonly HashSet<(int Soldier, int Cloud)> _sawSmoke = new();
     private int _clouds;
 
-    private OrderPlan PlanSmoke(Soldier s, ThrowOrder toss, IReadOnlyList<BlastLanding> landings)
+    private OrderPlan PlanSmoke(Soldier s, ThrowOrder toss, IReadOnlyList<BlastLanding> landings, Hex from, Stance stance, int points)
     {
         var field = FieldOf(s.Side);
         var cloud = field.Fill(landings[0].At, Rules.Smoke.Radius, Rules.Smoke.Height);
@@ -23,16 +23,17 @@ public sealed partial class Battle
         foreach (var contact in Contacts(s.Side).Concat(Remembered(s.Side)))
         foreach (var own in InPlay.Where(o => o.Side == s.Side))
         {
+            var (hex, held) = own == s ? (from, stance) : (own.Hex, own.Stance);
             var (his, ours) = (WouldLean(contact), Leans(own, contact.Place));
-            var before = field.LookAt(contact.Place, contact.Stance, own.Hex, own.Stance, his, ours).Eyes;
+            var before = field.LookAt(contact.Place, contact.Stance, hex, held, his, ours).Eyes;
             if (before < Rules.Noticing.LeastExposure) continue;
 
-            var open = field.InClearAir(contact.Place, contact.Stance, own.Hex, own.Stance, his, ours).Eyes;
-            var after = open * field.Clear(Body.Eye(field.Stand(contact.Place), contact.Stance), Body.Chest(field.Stand(own.Hex), own.Stance), cloud);
+            var open = field.InClearAir(contact.Place, contact.Stance, hex, held, his, ours).Eyes;
+            var after = open * field.Clear(Body.Eye(field.Stand(contact.Place), contact.Stance), Body.Chest(field.Stand(hex), held), cloud);
             if (after < before - 0.02) cuts.Add(new CutView(contact.Subject, own.Id, before, after));
         }
 
-        return Priced(s, toss, s.Stats.Costs.Handle(Rules.Grenades.Ap), Nobody) with
+        return Priced(s, toss, s.Stats.Costs.Handle(Rules.Grenades.Ap), Nobody, points) with
         {
             Smoke = new SmokePlan(cloud, Round + Rules.Smoke.ThickRounds, Round + Rules.Smoke.ThickRounds + Rules.Smoke.ThinRounds, cuts, landings),
             Warning = landings.Where(l => l.FallsShort).Sum(l => l.Chance) >= 0.1 ? "It may catch on something and fall short" : null,

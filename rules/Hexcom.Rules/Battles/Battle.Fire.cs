@@ -31,8 +31,13 @@ public sealed partial class Battle
         if (look.Glass) rounds--;
         var left = Math.Max(1, target.Stats.HitPoints - _damageSeen[target.Id]);
         var chances = Enumerable.Range(look.Glass ? 1 : 0, Math.Max(0, rounds)).Select(round => Settled(chance, shooter, round)).ToArray();
+        var worse = Settled(chance, 0, look.Glass ? 1 : 0) - Settled(chance, shooter, look.Glass ? 1 : 0);
         return new ShotPlan(shooter.Id, target.Id, mode, metres, exposure, chances.Length > 0 ? chances[0] : Settled(chance, shooter, 0), chances.Sum() * weapon.Damage,
-            Downs(weapon, left, chances), look.Glass, chances, look.StoppedBy(weapon.Family)) { LeansTo = look.Leaning ? field.EyeOf(from, stance, look) : null, AtLeaning = look.AtLeaning };
+            Downs(weapon, left, chances), look.Glass, chances, look.StoppedBy(weapon.Family)) 
+        {
+            LeansTo = look.Leaning ? field.EyeOf(from, stance, look) : null, AtLeaning = look.AtLeaning,
+            Earlier = FiredBy(shooter), WorseBy = worse, Worse = WorseFor(FiredBy(shooter), worse),
+        };
     }
 
     /// <summary>How many times each has fired, or thrown something that hurts, since the turn began, his own or anybody's.</summary>
@@ -335,11 +340,11 @@ public sealed partial class Battle
     }
 
     /// <summary>Everywhere a throw may burst, on the ground as a side knows it, and how likely each is.</summary>
-    private List<BlastLanding> Landings(Field field, Soldier thrower, ThrowPlan arc, Hex aimed)
+    private List<BlastLanding> Landings(Field field, double metres, ThrowPlan arc, Hex aimed)
     {
         // The scatter is even over a disc, so points spread evenly over the same disc stand for it.
         const int points = 60;
-        var scatter = Metres(thrower.Hex, aimed) * Rules.Grenades.Scatter;
+        var scatter = metres * Rules.Grenades.Scatter;
         var (x, z) = aimed.Centre;
         var hexes = scatter < LeastBlur ? new[] { aimed } : Enumerable.Range(0, points).Select(i =>
         {
@@ -354,7 +359,7 @@ public sealed partial class Battle
     /// <summary>What he has in his hand leaves it, by the throw he planned over the ground as he knows it, and comes down on the ground as it is.</summary>
     private Hex Fling(Soldier thrower, Hex aimed, GrenadeKind kind, int at)
     {
-        var arc = ThrowAt(FieldOf(thrower.Side), thrower, aimed) ?? new ThrowPlan(Body.Eye(Field.Stand(thrower.Hex), Stance.Standing), Rules.Grenades.Peaks[0], false);
+        var arc = ThrowAt(FieldOf(thrower.Side), thrower.Hex, thrower.Stance, aimed) ?? new ThrowPlan(Body.Eye(Field.Stand(thrower.Hex), Stance.Standing), Rules.Grenades.Peaks[0], false);
         var landed = Lands(Field, arc, aimed, Smear(aimed, Metres(thrower.Hex, aimed) * Rules.Grenades.Scatter)).At;
         thrower.Facing = Bearing.Of(thrower.Hex, landed) ?? thrower.Facing;
         Note(new GrenadeThrown(thrower.Id, arc.From, Field.Stand(landed), arc.Peak, 10, kind) { Leaning = arc.Leans }, Audience(thrower), at - 10);

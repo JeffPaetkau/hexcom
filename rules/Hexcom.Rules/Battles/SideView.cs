@@ -181,6 +181,13 @@ public sealed partial class SideView
             ? _battle.Shot(Field, soldier, hex, stance, _battle.Everyone[target], c.Place, c.Stance, mode, targetLeans: _battle.Leans(c, hex))
             : null;
 
+    /// <summary>
+    /// What a throw by one of ours would come to from a hex he could walk to this turn, standing or crouching there: refused with the reason, "A wall is
+    /// in the way", as it would be on the spot. Its cost is that of the throw alone, and what is left is what he would have after the walk and the throw.
+    /// </summary>
+    public OrderPlan ThrowFrom(Soldier soldier, Hex hex, Stance stance, Hex at, GrenadeKind kind = GrenadeKind.Frag)
+        => _battle.PlanThrowFrom(Ours(soldier.Id), hex, stance, new ThrowOrder(at, kind));
+
     private Soldier Ours(int id)
     {
         var soldier = _battle.Everyone[id];

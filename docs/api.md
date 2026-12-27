@@ -178,6 +178,13 @@ side by side.
 - **A man killed unseen is still reckoned with.** Until one of the other side sees the body, he keeps his contact, his place in the strip (with dice of his
   own, so nothing else changes), his part in a grenade's forecast and his faint mark, and all of it fades as it would for somebody who had walked away.
   `SideView.Mission` counts only the dead the side knows of until the raid is over. `Soldier.Record` counts everything: it is for the debrief.
+- **Reasons.** A move too far for this turn is refused with "Too far by 23 points: the way goes round by the fence", and `OrderPlan.Far` has the same in
+  parts: `Cost`, `Short`, `Metres`, `By`, `Turning` and the whole way in `Steps`. The way is named only when it is a quarter longer than the straight line and
+  2 m more. If no way goes there it says so, or that a locked door is in it. `OrderPlan.Short` is what is lacking for any order. The first such question after
+  each order takes about 7 ms, all others none: ask one while the referee is idle.
+- `SideView.ThrowFrom(soldier, hex, stance, at, kind)` is the plan of a throw from a hex he could walk to, with the points he would have left there and the
+  doors as they stand now. Refused, it gives the same reason that he would get on the spot, or that the hex is too far.
+- `ShotPlan.Earlier`, `WorseBy` and `Worse` ("Second attack this turn: 20 points worse") say what his earlier shots and frags this turn take off the chance.
 - A grenade does 22 at the centre. `BlastPlan.Landings` lists every hex it may burst in, falling short included, and each `BlastVictim` has the least
   and the most it may do him, the chance that it hurts him and the chance that it puts him down. The warning says if one of ours could be caught.
   An opponent out of view may have gone: `StillThere` (0.8 this round, 0.6 of that for each round since; 0.95 and 0.9 for a post not known to be

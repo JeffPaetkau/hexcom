@@ -1,10 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Hexcom.Rules.Grounds;
 using Hexcom.Rules.Sites;
 
-namespace Hexcom.Rules.Minds;
+namespace Hexcom.Rules.Grounds;
 
 /// <summary>What people who work here call the bits of it, so that a reason reads like something said.</summary>
 internal sealed class Landmarks
@@ -44,10 +43,10 @@ internal sealed class Landmarks
                 : w.Id.StartsWith("fence", StringComparison.Ordinal) ? "by the fence"
                 : w.Id.StartsWith("wall-rear", StringComparison.Ordinal) ? "by the rear wall"
                 : w.Id.StartsWith("blast", StringComparison.Ordinal) ? "by the blast wall" : null;
-            if (words is not null) Try(words, Lay.Away(w.A, w.B, p) + 1);
+            if (words is not null) Try(words, Plan.DistanceTo(w.A, w.B, p) + 1);
         }
 
-        foreach (var d in _field.Site.Doors.Where(d => d.Building is null)) Try("at the gate", Lay.Away(d.A, d.B, p) - 1.5);
+        foreach (var d in _field.Site.Doors.Where(d => d.Building is null)) Try("at the gate", Plan.DistanceTo(d.A, d.B, p) - 1.5);
         foreach (var deck in _field.Site.Decks) if (_field.OnDeck(hex)) Try($"on the {deck.Id}", deck.Centre.DistanceTo(p) - 5);
         foreach (var prop in _field.Site.Props.Where(o => _field.BuildingAt(o.Centre.Hex()) is null))
             Try("by the " + Called(prop.Look.Split('-')[0]), prop.Centre.DistanceTo(p) - Math.Min(prop.Width, prop.Depth) / 2);

@@ -62,7 +62,7 @@ public sealed partial class Battle
                 return Armed(s, prey).Any() ? Yes(order, costs.Handle(prices.Signal)) : No(order, "Nobody armed can see him");
 
             case ThrowOrder toss:
-                return PlanThrow(s, toss);
+                return PlanThrow(s, toss, s.Hex, s.Stance, s.Ap);
 
             case DoorOrder door:
                 if (Site.Doors.All(d => d.Id != door.DoorId)) return No(order, "No such door");
@@ -102,8 +102,10 @@ public sealed partial class Battle
 
     private OrderPlan No(Order order, string why) => new(order, why, 0, Active?.Ap ?? 0, Active is null ? 0 : Rules.Turns.Banked(Active.Ap), Nobody);
 
-    private OrderPlan Priced(Soldier s, Order order, int cost, IReadOnlyList<Witness> witnesses)
-        => new(order, cost > s.Ap ? "Not enough points" : null, cost, s.Ap - cost, Rules.Turns.Banked(Math.Max(0, s.Ap - cost - (NewsFor(s, s.Ap - cost).Count > 0 ? RadioCost(s) : 0))), witnesses);
+    private OrderPlan Priced(Soldier s, Order order, int cost, IReadOnlyList<Witness> witnesses) => Priced(s, order, cost, witnesses, s.Ap);
+
+    private OrderPlan Priced(Soldier s, Order order, int cost, IReadOnlyList<Witness> witnesses, int points)
+        => new(order, cost > points ? "Not enough points" : null, cost, points - cost, Rules.Turns.Banked(Math.Max(0, points - cost - (NewsFor(s, points - cost).Count > 0 ? RadioCost(s) : 0))), witnesses);
 
     private Soldier? Someone(int id) => id >= 0 && id < _everyone.Count ? _everyone[id] : null;
 
@@ -114,7 +116,7 @@ public sealed partial class Battle
 
         var steps = StepsTo(s, move.To, move.Gait, s.Ap);
         if (steps.Count == 0)
-            return No(move, Standing(move.To) is { } there && (there.Side == s.Side || InViewOf(s.Side, there)) ? "Somebody is there" : "Cannot get there this turn");
+            return Standing(move.To) is { } there && (there.Side == s.Side || InViewOf(s.Side, there)) ? No(move, "Somebody is there") : TooFar(s, move);
 
         var (stance, stanceAfter) = (StanceCost(s, move.Gait), StanceOf(move.Gait));
         var spotted = new List<Spotted>();
@@ -198,27 +200,28 @@ public sealed partial class Battle
         return WeaponRefusal(s, s.Weapon.Modes.OrderBy(m => m.Rounds).First()) is { } why ? plan with { Refusal = why } : plan;
     }
 
-    private OrderPlan PlanThrow(Soldier s, ThrowOrder toss)
+    /// <param name="from">Where he throws from, as he stands there, with so many points: where he is, or where he may be going.</param>
+    private OrderPlan PlanThrow(Soldier s, ThrowOrder toss, Hex from, Stance stance, int points)
     {
         var smoke = toss.Kind == GrenadeKind.Smoke;
         if ((smoke ? s.Smokes : s.Grenades) <= 0) return No(toss, smoke ? "No smoke left" : "No grenades");
-        var metres = Metres(s.Hex, toss.At);
-        if (metres > Rules.Grenades.Reach) return No(toss, "Too far to throw");
+        var metres = Metres(from, toss.At);
+        if (metres > Rules.Grenades.Reach) return No(toss, $"Too far to throw by {Math.Ceiling(metres - Rules.Grenades.Reach):0} m");
         if (!Field.CanStand(toss.At)) return No(toss, "Nowhere for it to land");
-        if (ThrowAt(FieldOf(s.Side), s, toss.At) is not { } arc) return No(toss, ThrowRefusal(FieldOf(s.Side), s, toss.At));
+        if (ThrowAt(FieldOf(s.Side), from, stance, toss.At) is not { } arc) return No(toss, ThrowRefusal(FieldOf(s.Side), from, toss.At));
 
-        var landings = Landings(FieldOf(s.Side), s, arc, toss.At);
-        if (smoke) return PlanSmoke(s, toss, landings) with { Throw = arc };
+        var landings = Landings(FieldOf(s.Side), metres, arc, toss.At);
+        if (smoke) return PlanSmoke(s, toss, landings, from, stance, points) with { Throw = arc };
 
         var victims = new List<BlastVictim>();
         foreach (var v in _everyone)
         {
             // Of the others whoever his side still counts, and not whoever is still alive: it may not know.
-            if (v.Side == s.Side) { if (v.InPlay) Add(v, v.Hex, v.Stance, v.HitPoints, 1, 0); }
+            if (v.Side == s.Side) { if (v.InPlay) Add(v, v == s ? from : v.Hex, v == s ? stance : v.Stance, v.HitPoints, 1, 0); }
             else if (ContactOf(s.Side, v) is { Rung: >= Rung.Searching } c) Add(v, c.Place, c.Stance, Math.Max(1, v.Stats.HitPoints - _damageSeen[v.Id]), StillThere(c), c.RoundsOld);
         }
 
-        var plan = Priced(s, toss, s.Stats.Costs.Handle(Rules.Grenades.Ap), Hearers(s, toss.At, Rules.Noise.Blast, loud: true));
+        var plan = Priced(s, toss, s.Stats.Costs.Handle(Rules.Grenades.Ap), Hearers(s, toss.At, Rules.Noise.Blast, loud: true), points);
         return plan with
         {
             Throw = arc,
