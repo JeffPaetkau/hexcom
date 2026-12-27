@@ -1,0 +1,81 @@
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Hexcom.Game.Fx;
+using Hexcom.Rules.Battles;
+
+namespace Hexcom.Game.Play;
+
+/// <summary>What being hit does to a man in the picture, and when: as the round reaches him, not as the news of it comes up in turn.</summary>
+public sealed partial class Playback
+{
+    /// <summary>For a film: somebody in the picture is about to be shot down.</summary>
+    public event System.Action<Actor>? Doomed;
+
+    // Whose hit, and whose fall, is in the picture already when the event about it comes up.
+    private readonly HashSet<int> _flinched = new(), _falling = new();
+
+    /// <summary>What the events still to come say about a man, as far as they belong to what is just being played.</summary>
+    private (int Damage, bool Down) Fate(int id)
+    {
+        var (damage, down) = (0, false);
+        foreach (var item in _waiting)
+        {
+            if (item is Snapshot or ShotFired or ShotGlimpsed or GrenadeBurst) break;
+            if (item is Hurt h && h.Soldier == id) damage += h.Damage;
+            if (item is WentDown { FoundSo: false } d && d.Soldier == id) down = true;
+        }
+        return (damage, down);
+    }
+
+    /// <summary>The rounds of a burst reach whom they reach: he starts at the first, and if it is the end of him goes down with the last.</summary>
+    private void Reach(Gun gun, Vector3 muzzle, IReadOnlyList<(Vector3 End, int? Struck)> rounds)
+    {
+        foreach (var id in rounds.Select(r => r.Struck).OfType<int>().Distinct().ToList())
+        {
+            if (Drawn(id) is not { Down: false } man) continue;
+            var (damage, down) = Fate(id);
+            if (damage == 0 && !down) continue;
+            var his = Enumerable.Range(0, rounds.Count).Where(i => rounds[i].Struck == id).ToList();
+            _flinched.Add(id);
+            if (down) _falling.Add(id);
+            foreach (var i in down ? new[] { his[0], his[^1] }.Distinct() : his.Take(1))
+            {
+                var (at, last) = (rounds[i].End, down && i == his[^1]);
+                Later(Effects.Flight(gun, i, muzzle.DistanceTo(at)), () =>
+                {
+                    if (man.Down) return;
+                    if (last) Falls(man, muzzle, at, 0);
+                    else man.Figure.Hit(muzzle, at, damage);
+                });
+            }
+        }
+    }
+
+    /// <summary>A grenade has gone off: whoever it hurts is hurt now, all of them.</summary>
+    private void Blast(Vector3 at, float radius)
+    {
+        foreach (var man in _cast.All.ToList())
+        {
+            if (man.Down || Drawn(man.Id) is null) continue;
+            var (damage, down) = Fate(man.Id);
+            if (damage == 0 && !down) continue;
+            _flinched.Add(man.Id);
+            if (down) _falling.Add(man.Id);
+            var far = man.Chest.DistanceTo(at);
+            Later(far / 340, () =>
+            {
+                if (man.Down) return;
+                if (down) Falls(man, at, null, Mathf.Clamp(1.15f - far / Mathf.Max(radius, 1), 0.2f, 1));
+                else man.Figure.Hit(at, null, damage);
+            });
+        }
+    }
+
+    /// <summary>He goes down before our eyes: his body is heard when it meets the ground, and a while later the ground under him darkens.</summary>
+    private void Falls(Actor man, Vector3 from, Vector3? at, float blast)
+    {
+        _cast.Drop(man, from, false, at, blast);
+        Later(0.62, () => Ear?.PlayAt(Cue.BodyFall, man.Feet));
+    }
+}

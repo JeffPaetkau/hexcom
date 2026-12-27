@@ -148,55 +148,6 @@ public partial class Soldier
         return sum;
     }
 
-    // ---- falling clear -----------------------------------------------------------------------------------------------
-
-    private Vector3 _slide;
-    private float _slid;
-
-    /// <summary>The fall for a shot from a side, turned and moved just so far that he does not come to lie in a wall.</summary>
-    private Motion FallClear(Vector3 from, int variant)
-    {
-        _slide = Vector3.Zero; _slid = 0;
-        Motion best = new FallMotion(from, variant, _seed);
-        if (Solid == null || !IsInsideTree()) return best;
-        float least = float.MaxValue;
-        for (int way = 0; way < 16; way++)
-        {
-            float turn = (way / 2 + 1) / 2 * 45f * (way / 2 % 2 == 0 ? 1 : -1);
-            Try(turn, way % 2, Vector3.Zero, way * 0.006f);
-        }
-
-        for (int way = 0; least > 0.15f && way < 16; way++)
-        {
-            Vector3 aside = new Vector3(0, 0, way < 8 ? 0.30f : 0.60f).Rotated(Vector3.Up, way * Mathf.Pi / 4);
-            for (int turn = 0; turn < 4; turn++) Try(turn * 90, 0, aside, 0.06f + way * 0.003f);
-        }
-
-        return best;
-
-        void Try(float turn, int other, Vector3 aside, float price)
-        {
-            Motion clip = new FallMotion(from.Rotated(Vector3.Up, Mathf.DegToRad(turn)), variant + other, _seed), end = clip;
-            Pose p = _pose;
-            end.Time = 10;
-            end.Shape(this, ref p);
-            end.Time = 0;
-            _trial.Solve(p, Boot(0), Boot(1), _weapon, Vector3.Forward, Vector3.Zero);
-            float bad = price + Within(GlobalTransform.Translated(aside));
-            if (bad >= least) return;
-            (best, least, _slide) = (clip, bad, aside);
-        }
-    }
-
-    private void SlideAsHeFalls(float dt)
-    {
-        if (_fallen == null || _slide == Vector3.Zero || _slid >= 1) return;
-        float was = Ease(_slid);
-        _slid = Mathf.Min(1, _slid + dt / 0.7f);
-        GlobalPosition += _slide * (Ease(_slid) - was);
-    }
-
-
     private static float Ease(float t) => t * t * (3 - 2 * t);
 
     private void ForgetLean()

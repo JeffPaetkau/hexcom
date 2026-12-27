@@ -41,6 +41,9 @@ public sealed class Settings
 
     public HashSet<string> TipsSeen { get; } = new();
 
+    /// <summary>Whether those who are hit bleed: a stain on the cloth, and a little on the ground under the dead.</summary>
+    public bool Blood { get; set; } = true;
+
     public bool Windowed { get; set; }
 
     /// <summary>False for a capture, which must neither depend on nor change what the player chose.</summary>
@@ -66,6 +69,7 @@ public sealed class Settings
         settings.Way = file.GetValue(Section, "way", settings.Way).AsString();
         settings.Tips = file.GetValue(Section, "tips", settings.Tips).AsBool();
         settings.TipsSeen.UnionWith(file.GetValue(Section, "tips_seen", System.Array.Empty<string>()).AsStringArray());
+        settings.Blood = file.GetValue(Section, "blood", settings.Blood).AsBool();
         settings.Windowed = file.GetValue(Section, "windowed", settings.Windowed).AsBool();
         return settings;
     }
@@ -81,6 +85,7 @@ public sealed class Settings
         new("edge", "Pan at the screen's edge", OptionKind.Toggle, EdgePan ? 1f : 0f),
         new("reach", "Movement range drawn as", OptionKind.Choice, ReachStyle, new[] { "Edges", "Contours", "Pool of light" }),
         new("tips", "Tips for a new player", OptionKind.Toggle, Tips ? 1f : 0f, null, "Each is shown once. Turn this off and on again to see them again."),
+        new("blood", "Blood", OptionKind.Toggle, Blood ? 1f : 0f, null, "Dark stains on whoever is hit, and a little on the ground under the dead."),
         new("windowed", "Play in a window", OptionKind.Toggle, Windowed ? 1f : 0f, null, "Also on F11."),
         new("master", "Volume", OptionKind.Slider, Master),
         new("effects", "Effects", OptionKind.Slider, Effects),
@@ -112,6 +117,7 @@ public sealed class Settings
                 Tips = value > 0.5f;
                 if (!Tips) TipsSeen.Clear();
                 break;
+            case "blood": Blood = value > 0.5f; break;
             case "windowed": Windowed = value > 0.5f; break;
             case "master": Master = value; break;
             case "effects": Effects = value; break;
@@ -136,6 +142,7 @@ public sealed class Settings
         file.SetValue(Section, "follow", Follow);
         file.SetValue(Section, "behind", Behind);
         file.SetValue(Section, "reach_style", ReachStyle);
+        file.SetValue(Section, "blood", Blood);
         file.SetValue(Section, "windowed", Windowed);
         file.SetValue(Section, "tips", Tips);
         file.SetValue(Section, "way", Way);

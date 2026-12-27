@@ -57,7 +57,8 @@ public interface IFigure
     /// <summary>Pull the trigger, and where the muzzle was as he did.</summary>
     Vector3 Fire(Vector3 at);
 
-    void Hit(Vector3 from);
+    /// <param name="at">Where on him, if that is known.</param>
+    void Hit(Vector3 from, Vector3? at, int damage);
 
     /// <summary>Something went close past him or burst near by and did him no harm: he ducks. 0 to 1.</summary>
     void Shy(Vector3 from, float strength);
@@ -65,7 +66,12 @@ public interface IFigure
     /// <summary>Where the one beside him is, for whoever has time to look round.</summary>
     Func<Vector3?>? Beside { set; }
 
-    void Fall(Vector3 from, bool atOnce);
+    /// <param name="at">Where on him it hit, if that is known.</param>
+    /// <param name="blast">How near it burst, 0 to 1; 0 for a round.</param>
+    void Fall(Vector3 from, bool atOnce, Vector3? at = null, float blast = 0);
+
+    /// <summary>Once he lies still: the place on the ground under where he was hit.</summary>
+    Vector3? Bleeds { get; }
 
     void Do(Deed deed, float seconds);
 
@@ -124,13 +130,15 @@ public sealed partial class PegFigure : Node3D, IFigure
 
     public Vector3 Fire(Vector3 at) => ToGlobal(new Vector3(0.18f, _crouched ? 0.95f : 1.35f, -0.85f));
 
-    public void Hit(Vector3 from) { }
+    public void Hit(Vector3 from, Vector3? at, int damage) { }
+
+    public Vector3? Bleeds => null;
 
     public void Shy(Vector3 from, float strength) { }
 
     public Func<Vector3?>? Beside { set { } }
 
-    public void Fall(Vector3 from, bool atOnce)
+    public void Fall(Vector3 from, bool atOnce, Vector3? at = null, float blast = 0)
     {
         _fallen = true;
         if (atOnce) _body.RotationDegrees = new Vector3(88f, 0f, 0f);

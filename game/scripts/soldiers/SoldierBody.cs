@@ -166,6 +166,16 @@ internal sealed class SoldierBody
         float Bent(int from, int joint, int end) => Mathf.Clamp((solver.Joints[joint] - solver.Joints[from]).AngleTo(solver.Joints[end] - solver.Joints[joint]) / 1.9f, 0, 1);
     }
 
+    private readonly Vector4[] _soaked = new Vector4[2];
+    private static readonly StringName[] SoakNames = { "soaked", "soaked2" };
+
+    /// <summary>Where his cloth is wet, in his own space, and how far.</summary>
+    public void Soak(int which, Vector4 stain)
+    {
+        if ((stain - _soaked[which]).LengthSquared() < 1e-7f) return;
+        _figure.SetInstanceShaderParameter(SoakNames[which], _soaked[which] = stain);
+    }
+
     // Three swings a second, dying within two of them.
     private const float Stiff = 400, Damp = 12;
     private static readonly StringName SwayName = "sway", BendName = "bend";

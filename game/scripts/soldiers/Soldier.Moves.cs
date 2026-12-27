@@ -316,23 +316,56 @@ public partial class Soldier
     // ---- blows ---------------------------------------------------------------------------------------------------------
 
     private Vector3 _kick, _kickSpeed, _jolt, _joltSpeed, _late, _head, _headSpeed;
-    private float _duck = 9, _duckBy;
 
-    /// <summary>A blow or a near miss from a place or direction in the world: it takes his chest first, his hips and knees after it, and his head last of all.</summary>
-    public void Flinch(Vector3 from, float strength = 1)
+    /// <summary>
+    /// A round has hit him, or a blow, from a direction in the world. What it hit gives way, on that side and by a little: a shoulder goes back, a knee gives, he
+    /// folds over his belly. He holds it a moment and is himself again.
+    /// </summary>
+    /// <param name="at">Where on him, in the world, if anybody knows.</param>
+    public void Flinch(Vector3 from, float strength = 1, Vector3? at = null)
     {
-        if (Dead) return;
+        if (Dead && _dying == null) return;
         Vector3 d = GlobalBasis.Inverse() * from; d.Y = 0;
         d = d.LengthSquared() < 1e-4f ? Vector3.Forward : d.Normalized();
-        _blow += new Vector3(-d.X, -0.35f, -d.Z) * 9f * strength;
-        _duck = 0; _duckBy = Mathf.Clamp(0.55f * strength, 0, 1) * (1 - 0.6f * _crouch);
-        // No round hits the middle of a man: it takes one shoulder with it and turns him, and he has to catch himself with a step.
-        if (strength < 0.6f) return;
-        float side = Mathf.Abs(d.X) > 0.5f ? Mathf.Sign(d.X) * -Mathf.Sign(d.Z + 0.01f) : _luck.Randf() < 0.5f ? -1 : 1;
-        _blowSpin += side * _luck.RandfRange(560, 850) * strength * (1 - 0.35f * _crouch) * (1 - 0.8f * _close);
-        float room = 1 - _close;
-        _reel = new Vector3(-d.X, 0, -d.Z) * (0.24f * strength * room * (1 - 0.7f * _crouch)) + new Vector3(0.05f * side * room, 0, 0);
+        Vector3 hit = at is { } place ? ToLocal(place) : new Vector3(_luck.RandfRange(-0.2f, 0.2f), _solver.Joints[Rig.Chest].Y + _luck.RandfRange(-0.25f, 0.15f), 0);
+        // Sideways of the line it came along: which half of him it took.
+        float wide = (hit - _solver.Joints[Rig.Pelvis] with { Y = hit.Y }).Dot(new Vector3(-d.Z, 0, d.X)), side = Mathf.Abs(wide) > 0.02f ? Mathf.Sign(wide) : _luck.Randf() < 0.5f ? -1 : 1;
+        float hips = _solver.Joints[Rig.Pelvis].Y, steady = (1 - 0.4f * _crouch) * (1 - 0.6f * _close), his = hit.X < _solver.Joints[Rig.Pelvis].X ? 1 : -1;
+        _blow += new Vector3(-d.X, -0.15f, -d.Z) * 4.2f * strength;
+        _ached = 0; _aches = strength;
+        if (hit.Y < hips - 0.10f)
+        {
+            // The leg: that knee gives and he catches himself on the other.
+            (_acheHip, _acheChest, _achePelvis) = (new Vector3(5, 0, -7 * his), new Vector3(9, 0, 6 * his), new Vector3(0.05f * his, -0.09f * steady, 0));
+            return;
+        }
+
+        if (hit.Y < _solver.Joints[Rig.Chest].Y + 0.02f)
+        {
+            (_acheHip, _acheChest, _achePelvis) = (new Vector3(7, 0, 0), new Vector3(17, 5 * his, -5 * his), new Vector3(0, -0.05f * steady, 0.05f * steady));
+            _blowSpin += side * _luck.RandfRange(90, 170) * strength * steady;
+        }
+        else
+        {
+            // One shoulder goes with it, and he draws it in.
+            (_acheHip, _acheChest, _achePelvis) = (new Vector3(2, 0, 0), new Vector3(8, 7 * his, -7 * his), new Vector3(0, -0.03f * steady, 0));
+            _blowSpin += side * _luck.RandfRange(260, 420) * strength * steady;
+        }
+
+        if (strength < 0.6f || _crouch > 0.5f) return;
+        _reel = new Vector3(-d.X, 0, -d.Z) * (0.13f * strength * (1 - _close));
         _reeling = 0;
+    }
+
+    private float _ached = 9, _aches;
+    private Vector3 _acheHip, _acheChest, _achePelvis;
+
+    private void Ache(ref Pose p, float life)
+    {
+        if (_ached > 1.5f) return;
+        _ached += life;
+        float much = _aches * Mathf.SmoothStep(0.02f, 0.13f, _ached) * (1 - Mathf.SmoothStep(0.30f, 1.25f, _ached));
+        p.Hip += _acheHip * much; p.Chest += _acheChest * much; p.Pelvis += _achePelvis * much; p.Head += new Vector3(0.4f * _acheChest.X, 0, 0) * much;
     }
 
     /// <summary>He has been hit, and goes on hurt: on foot he favours a leg.</summary>
@@ -432,11 +465,6 @@ public partial class Soldier
 
         p.Pelvis += Reel;
         if (_fallen == null) Cower(ref p, life);
-        if (_duck > 2) return;
-        _duck += life;
-        Recordings.Piece duck = Recordings.Duck;
-        BodyShift down = duck.At(_duck / duck.Seconds);
-        down.Place = new(0, Mathf.Max(down.Place.Y, -0.22f), 0); down.Hip.Y *= 0.3f; down.Chest.Y *= 0.3f; down.Head *= 0.5f;
-        down.Times(_duckBy * (1 - Mathf.SmoothStep(0.25f, 1.05f, _duck))).AddTo(ref p);
+        if (_fallen == null) Ache(ref p, life);
     }
 }

@@ -57,6 +57,9 @@ public sealed partial class Cast : Node3D
     private readonly Func<int, Side, Role?, IFigure> _make;
     private int _lit = -1;
 
+    /// <summary>Somebody goes down, or lies there already.</summary>
+    public event Action<Actor, bool>? Fell;
+
     public Cast(Stage stage, Footing footing, Func<int, Side, Role?, IFigure> make)
     {
         Name = "Cast";
@@ -193,11 +196,14 @@ public sealed partial class Cast : Node3D
         actor.Aiming = false;
     }
 
-    public void Drop(Actor actor, Vector3 from, bool atOnce)
+    /// <param name="at">Where on him it hit, if that is known.</param>
+    /// <param name="blast">How near it burst, 0 to 1; 0 for a round.</param>
+    public void Drop(Actor actor, Vector3 from, bool atOnce, Vector3? at = null, float blast = 0)
     {
         if (actor.Down) return;
         actor.Down = true;
-        actor.Figure.Fall(from, atOnce);
+        actor.Figure.Fall(from, atOnce, at, blast);
+        Fell?.Invoke(actor, atOnce);
     }
 
     /// <summary>The two whom the shot in the player's hand has leaning: whoever would fire it, and the one whose head is all there is to hit.</summary>

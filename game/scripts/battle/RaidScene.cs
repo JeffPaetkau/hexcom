@@ -114,6 +114,7 @@ public partial class RaidScene : Node3D
         var plan = _plan;
         _making++;
         var drawing = Task.Run(Effects.Draw);
+        _ = Task.Run(Soldiers.Soldier.Prepare);
         var strewing = Task.Run(() => SiteParts.SiteGround.Strew(plan));
         Task<SiteView>? building = null;
         var dressing = Task.CompletedTask;
@@ -327,6 +328,7 @@ public partial class RaidScene : Node3D
 
         _playback = new Playback(_referee, _stage, _cast, _eye, _site, _effects, _marks, _hud, _footing) { Instant = _asked.Headless && !_asked.WallWatch && !_asked.CameraWatch };
         AddChild(_playback);
+        if (_asked.FilmKills) _playback.Doomed += man => { GD.Print($"doomed {man.Id} {man.Feet}"); if (_dies is null) (_dies, _deathly, _kills) = (man, 0, _kills + 1); };
         _playback.Played += e =>
         {
             _still = 0;
@@ -819,6 +821,7 @@ public partial class RaidScene : Node3D
     private void ApplySettings()
     {
         _playback.Speed = _settings.Speed;
+        Soldiers.Soldier.Blood = _effects.Blood = _settings.Blood;
         _eye.Follow = _settings.Follow && _asked.Focus is null;
         // Without a screen the mouse is always in the corner, and would pan the camera away.
         _camera.EdgePanning = _settings.EdgePan && !_asked.Headless;
@@ -1001,6 +1004,7 @@ public partial class RaidScene : Node3D
         PoseForTheShot();
         if (_asked.FilmVaults) FilmVaults();
         if (_asked.FilmDucks) FilmDucks();
+        if (_asked.FilmKills) FilmKills();
         if (_asked.WallWatch) (_wallWatch ??= new WallWatch(new Solids(_site, fences: true))).Look(_cast, Engine.GetProcessFrames());
 
         if (_aimed > 0 && --_aimed == 0 && _intent is { Mode: Mode.Aim, Target: { } aim } && _cast.Of(aim) is { } enemy && _survey.Active is { } shooter)

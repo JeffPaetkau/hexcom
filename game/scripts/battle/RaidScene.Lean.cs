@@ -66,6 +66,39 @@ public partial class RaidScene
         if (now % 5 == 0) Film(man);
     }
 
+    private Actor? _dies;
+    private int _deathly, _kills;
+
+    /// <summary>By turns from near by and from where one plays.</summary>
+    private void FilmKills()
+    {
+        if (_dies is not { } man) return;
+        var near = _kills % 3 != 0;
+        float up = near ? 30f : 52f, away = near ? 5.5f : 22f;
+        if (_deathly == 0)
+        {
+            // From where nothing is in the way.
+            for (var i = 0; i < 12; i++)
+            {
+                _filmYaw = 40f + _kills * 53f + i * 30f;
+                _camera.Set(new Vector2(man.Feet.X, man.Feet.Z), _filmYaw, up, away);
+                _camera.Settle();
+                if (!Blocked(_camera.Lens.GlobalPosition, man.Feet + Vector3.Up * 0.5f)) break;
+            }
+        }
+
+        _camera.Set(new Vector2(man.Feet.X, man.Feet.Z), _filmYaw, up, away);
+        var folder = System.IO.Path.Combine(_asked.Shots, $"k{_kills:00}");
+        System.IO.Directory.CreateDirectory(folder);
+        _deathly++;
+        if (_deathly > 2) GetViewport().GetTexture().GetImage().SaveJpg(System.IO.Path.Combine(folder, $"{_deathly:000}.jpg"), 0.93f);
+        // From before the shot until he has lain a while; whoever is shot meanwhile is not filmed.
+        if (_deathly > 40 && man.Figure is SoldierFigure { Lies: true } && ++_lay > 45 || _deathly > 260) (_dies, _lay, _deathly) = (null, 0, 0);
+    }
+
+    private int _lay;
+    private float _filmYaw;
+
     private void Film(Actor over)
     {
         System.IO.Directory.CreateDirectory(_asked.Shots);

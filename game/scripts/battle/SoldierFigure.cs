@@ -23,6 +23,7 @@ public sealed class SoldierFigure : IFigure
         _soldier.Barrier = barrier.Depth;
         _soldier.Away = barrier.Away;
         _soldier.SeatNear = barrier.Seat;
+        _soldier.Things = barrier.Near;
     }
 
     public Node3D Node => _soldier;
@@ -94,19 +95,26 @@ public sealed class SoldierFigure : IFigure
 
     private int _hits;
 
-    public void Hit(Vector3 from)
+    public void Hit(Vector3 from, Vector3? at, int damage)
     {
-        _soldier.Flinch(from - _soldier.GlobalPosition);
+        _soldier.Flinch(from - _soldier.GlobalPosition, Mathf.Clamp(0.65f + damage / 60f, 0.65f, 1), at);
+        _soldier.Bleed(from, at, 0.075f, 3);
         // One hit he can walk off, nearly; after the second he limps badly.
         _soldier.Wounded(++_hits == 1 ? 0.55f : 1);
     }
 
-    public void Fall(Vector3 from, bool atOnce)
+    public void Fall(Vector3 from, bool atOnce, Vector3? at = null, float blast = 0)
     {
         _soldier.Instant = atOnce;
-        _soldier.Die(from - _soldier.GlobalPosition, (int)(_soldier.GetInstanceId() % 3));
+        _soldier.Bleed(from, at, 0.13f, atOnce ? 0 : 14);
+        _soldier.Die(new Wound(from, at, blast), _hits);
         _soldier.Instant = false;
     }
+
+    public Vector3? Bleeds => _soldier.Bleeds;
+
+    /// <summary>For checks: he has come to rest.</summary>
+    public bool Lies => _soldier.Bleeds is not null;
 
     public void Do(Deed deed, float seconds)
     {
