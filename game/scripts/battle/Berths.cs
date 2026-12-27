@@ -62,7 +62,7 @@ internal sealed class Berths
         {
             var own = _own[man];
             // Never into a wall for it.
-            for (var k = 0; k < 5 && own.Wants != Vector3.Zero && !Free(man, own.Wants, Mathf.Abs(own.WantsEdge) > 0.5f ? 0.23f : 0.30f); k++) own.Wants = k == 4 ? Vector3.Zero : own.Wants * 0.7f;
+            for (var k = 0; k < 5 && own.Wants != Vector3.Zero && !Free(man, own.Stands, own.Wants, Mathf.Abs(own.WantsEdge) > 0.5f ? 0.23f : 0.30f); k++) own.Wants = k == 4 ? Vector3.Zero : own.Wants * 0.7f;
             own.Edge = Mathf.MoveToward(own.Edge, own.WantsEdge, real / (Mathf.Abs(own.WantsEdge) > Mathf.Abs(own.Edge) ? 0.22f : 0.4f));
             ((SoldierFigure)man.Figure).Berth(own.Wants, own.Edge, own.Speed.Length() > 0.3f ? High(man.Feet, own.Speed) : 0);
         }
@@ -132,15 +132,15 @@ internal sealed class Berths
         return boot;
     }
 
-    private bool Free(Actor man, Vector3 off, float room)
+    private bool Free(Actor man, Vector3 stands, Vector3 off, float room)
     {
         if (_solids is null) return true;
         foreach (var high in new[] { 0.4f, 1.1f })
         {
-            float there = _solids.Depth(man.Feet + off + Vector3.Up * high), here = _solids.Depth(man.Feet + Vector3.Up * high);
+            float there = _solids.Depth(stands + off + Vector3.Up * high), here = _solids.Depth(stands + Vector3.Up * high);
             if (there > -room && there > here + 0.01f) return false;
         }
-        return Mathf.Abs(_solids.Ground(man.Feet + off) - _solids.Ground(man.Feet)) < 0.15f;
+        return Mathf.Abs(_solids.Ground(stands + off) - _solids.Ground(stands)) < 0.15f;
     }
 
     private void Meet(Actor a, Actor b)

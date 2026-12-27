@@ -80,6 +80,13 @@ public sealed partial class Cast : Node3D
 
     public Actor? Of(int id) => _actors.TryGetValue(id, out var a) ? a : null;
 
+    /// <summary>Tells a figure about the others near him; also the new one of an enemy who has been made out.</summary>
+    private void Acquaint(Actor actor)
+    {
+        actor.Figure.Beside = () => Near(actor);
+        if (actor.Figure is SoldierFigure man) man.Among(at => _berths.Depth(actor, at), _berths.Beside);
+    }
+
     /// <summary>The figure for somebody, made if he has none yet.</summary>
     public Actor Need(int id, Vector3 feet, float bearing)
     {
@@ -90,8 +97,7 @@ public sealed partial class Cast : Node3D
         var role = own?.Role ?? _stage.Best(id)?.Mind.Role;
         actor = new Actor { Id = id, Side = side, Role = role, Figure = _make(id, side, role), Feet = feet, Bearing = bearing, Wanted = bearing };
         _actors[id] = actor;
-        actor.Figure.Beside = () => Near(actor);
-        if (actor.Figure is SoldierFigure among) among.Among(at => _berths.Depth(actor, at), _berths.Beside);
+        Acquaint(actor);
         AddChild(actor.Figure.Node);
         actor.Figure.Show(Showing.Hidden, 0f);
         actor.Figure.Drive(feet, bearing, 0f, false, 0);
@@ -197,6 +203,7 @@ public sealed partial class Cast : Node3D
         actor.Figure.Node.QueueFree();
         actor.Role = role;
         actor.Figure = _make(actor.Id, actor.Side, role);
+        Acquaint(actor);
         AddChild(actor.Figure.Node);
         actor.Figure.Drive(actor.Feet, actor.Bearing, 0f, actor.Crouched, 0);
         actor.Figure.Show(actor.Showing, 0f);

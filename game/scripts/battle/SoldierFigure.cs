@@ -76,6 +76,9 @@ public sealed class SoldierFigure : IFigure
 
     public System.Collections.Generic.IEnumerable<(string Part, Vector3 At)> Outline() => _soldier.Outline();
 
+    /// <summary>He is about to shoot, whoever stands close before him. Whether he has his weapon raised.</summary>
+    public bool WillShoot(double seconds) => _soldier.WillShoot((float)seconds);
+
     public Vector3 Fire(Vector3 at)
     {
         _soldier.Fire();
@@ -107,7 +110,7 @@ public sealed class SoldierFigure : IFigure
     public (Vector3 Hips, Vector3 Neck, Vector3 Eye) Trunk => _soldier.Trunk;
 
     /// <summary>For checks: what he gives way and which shoulder he turns.</summary>
-    public string Given() => $"(off {_soldier.Aside.Length() * 100:0} of {_soldier.Berth.Length() * 100:0} cm, edge {_soldier.Edge:0.0})";
+    public string Given() => $"(off {_soldier.Aside.Length() * 100:0} of {_soldier.Berth.Length() * 100:0} cm, edge {_soldier.Edge:0.0}{_soldier.Room})";
 
     /// <summary>What other men there are for his weapon, and for his boots.</summary>
     public void Among(Func<Vector3, float> others, Func<Vector3, Vector3> fallen) => (_soldier.Others, _soldier.BesideThem) = (others, fallen);

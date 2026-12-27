@@ -554,6 +554,8 @@ public sealed partial class Playback
 
         shooter.Figure.Aim(aimAt);
         var ready = victim ? 0.6 : shooter.Aiming ? 0.12 : 0.45;
+        // Whoever had it raised for want of room brings it down now.
+        if (shooter.Figure is SoldierFigure figure && figure.WillShoot(ready + 1.5)) ready = Math.Max(ready, 0.3);
         (shooter.Aiming, shooter.Aims) = (true, shooter.Aims + 1);
         Hold(ready, () => Pull(null));
 

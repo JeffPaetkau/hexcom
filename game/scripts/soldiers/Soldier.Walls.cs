@@ -69,7 +69,6 @@ public partial class Soldier
         else if (_lean == null) _asideWanted = _seat != null ? Vector3.Zero : _rest.Aside + Berth;
         float k = covered > 0 ? 1 - Mathf.Exp(-covered / 0.14f) : 1 - Mathf.Exp(-dt / 0.13f);
         Vector3 step = (_asideWanted - _aside) * k;
-        if (_target == null) _waits = 0;
         float most = Mathf.Max(covered * 0.7f, (Berth.LengthSquared() > 0.02f ? 1.4f : 0.9f) * dt);
         _aside += step.LimitLength(most);
     }
@@ -222,8 +221,9 @@ public partial class Soldier
     /// </summary>
     private void GuardWeapon(ref Pose p, float dt)
     {
+        _shot -= dt;
         if (Barrier == null || _fallen != null || _motion?.Share != null || Leaning || Seated || p.Slung > 0.05f || p.RightOn < 0.5f && p.LeftOn < 0.5f
-            || p.Aiming > 0.05f && _target != null && Mathf.Abs(Mathf.AngleDifference(Yaw, WantsYaw)) < 0.15f && !WaitsForAFriend(p, dt))
+            || p.Aiming > 0.05f && _target != null && Mathf.Abs(Mathf.AngleDifference(Yaw, WantsYaw)) < 0.15f && !WaitsForRoom(p))
         {
             _guard = Mathf.MoveToward(_guard, 0, dt / 0.15f);
             if (_guard <= 0 || _fallen != null) return;
@@ -251,17 +251,23 @@ public partial class Soldier
         p = Pose.Lerp(p, q, Ease(_guard));
     }
 
-    private float _waits;
+    private float _shot;
 
-    /// <summary>He does not bring his barrel down through somebody: for a moment he holds it up until the other is out of the way. Then he shoots all the same.</summary>
-    private bool WaitsForAFriend(in Pose p, float dt)
+    /// <summary>For checks: how he carries his weapon for want of room.</summary>
+    internal string Room => $", raised {_guard:0.0}{(_shot > 0 ? $" shoots {_shot:0.0}" : "")}{(_target != null ? " on target" : "")}{(Leaning ? " leans" : "")}{(Seated ? " sits" : "")} {Doing}, muzzle {(Others is { } o ? o(Barrel.Muzzle) : 0) * 100:0} middle {(Others is { } m ? m(Barrel.Muzzle.Lerp(Barrel.Butt, 0.4f)) : 0) * 100:0}";
+
+    internal bool WillShoot(float seconds) { _shot = seconds; return _guard > 0.1f; }
+
+
+    /// <summary>He does not bring his barrel down through somebody, nor into the chest of whoever stands right before him: he holds it up until there is room, or until he shoots.</summary>
+    private bool WaitsForRoom(in Pose p)
     {
-        if (Others is not { } others || _waits > 0.9f) return false;
+        if (Others is not { } others || _shot > 0) return false;
         Vector3 chest = GlobalPosition + Vector3.Up * 1.1f;
         if (others(chest) <= -0.59f && others(chest - GlobalBasis.Z * 0.6f) <= -0.59f && others(chest - GlobalBasis.Z * 1.1f) <= -0.59f) return false;
         _trial.Solve(p, Boot(0), Boot(1), _weapon, Vector3.Forward, Vector3.Zero);
         for (int i = 2; i <= 7; i++)
-            if (others(GlobalTransform * (_trial.Gun * (_weapon.Butt with { Y = _weapon.Muzzle.Y }).Lerp(_weapon.Muzzle, i / 6f))) > -0.05f) { _waits += dt; return true; }
+            if (others(GlobalTransform * (_trial.Gun * (_weapon.Butt with { Y = _weapon.Muzzle.Y }).Lerp(_weapon.Muzzle, i / 6f))) > -0.05f) return true;
         return false;
     }
 
