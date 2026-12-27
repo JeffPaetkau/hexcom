@@ -21,8 +21,15 @@ public sealed class Shoulder : ILensHolder
 
     private const float FieldOfView = 42f;
 
-    /// <summary>How far below the middle of the picture he stands, degrees, and how far above it whatever is watched may be.</summary>
-    private const float Below = 8.4f, MostBelow = 10.2f, MostAbove = 8.8f;
+    /// <summary>How far below the middle of the picture he stands, degrees, and how much further when somebody else has to be in it with him.</summary>
+    private const float Below = 8.4f, MostBelow = 13f;
+
+    /// <summary>Half the height of the picture, and its width by its height.</summary>
+    private static readonly float Half = Mathf.Tan(Mathf.DegToRad(FieldOfView / 2));
+    private const float Wide = 16f / 9;
+
+    /// <summary>The top of a head that is watched, with its name over it, from the ground.</summary>
+    private const float Tall = 2.0f;
 
     /// <summary>Seconds it takes to catch up: with where he is, with the way he faces, and with a better place to hang.</summary>
     private const float AfterHim = 0.32f, AfterTurn = 0.55f, Moving = 0.5f;
@@ -65,6 +72,14 @@ public sealed class Shoulder : ILensHolder
 
     /// <summary>What it keeps in the picture ahead of him instead of what he faces: whom he aims at, who was just seen or heard.</summary>
     public Vector3? Watch { get; set; }
+
+    /// <summary>The part of the picture no panel lies over, in shares of it.</summary>
+    public Rect2 Stage { get; set; } = new(0, 0.09f, 1, 0.84f);
+
+    /// <summary>Degrees above and below the middle of the picture that are free, and to the right of it.</summary>
+    private float Over => Mathf.RadToDeg(Mathf.Atan((1 - 2 * (Stage.Position.Y + 0.035f)) * Half));
+    private float Under => Mathf.RadToDeg(Mathf.Atan((2 * Mathf.Min(Stage.End.Y - 0.01f, 0.95f) - 1) * Half));
+    private float Beside => Mathf.RadToDeg(Mathf.Atan(Mathf.Clamp(2 * Stage.End.X - 1.12f, 0.1f, 0.86f) * Half * Wide));
 
     /// <summary>Times real time that things are played at: it keeps up with them.</summary>
     public float Speed { get; set; } = 1f;
@@ -238,7 +253,7 @@ public sealed class Shoulder : ILensHolder
             // A step nearer is a small thing, most of the way to his neck is not.
             var short_ = 1 - free / Back;
             var kept = Math.Abs(turn - _chosenAside) < 1 && Math.Abs(rise - _chosenSlope) < 1 ? 0.35f : 0;
-            var cost = price + short_ * short_ * 6 + (free < 2.3f ? 30 : free < 3 ? 5 : 0) + Lost(him, slope + rise) - kept;
+            var cost = price + short_ * short_ * 6 + (free < 2.3f ? 30 : free < 3 ? 5 : 0) + Lost(him, yaw + Mathf.DegToRad(turn), slope + rise, Mathf.Max(free, 2.2f)) - kept;
             if (cost >= best) continue;
             (best, _chosenAside, _chosenSlope, _chosenArm) = (cost, turn, rise, Mathf.Max(free, 2.2f));
         }
@@ -309,20 +324,41 @@ public sealed class Shoulder : ILensHolder
         var usual = home is null ? Slope : SlopeIndoors;
         if (Watch is not { } at) return usual;
         for (var slope = usual; ; slope -= 1.5f)
-            if (slope <= Flattest || slope - Down(him, at, slope) <= MostBelow + MostAbove) return slope;
+            if (slope <= Flattest || Both(him, at, Facing(him), slope, Back) <= 0) return slope;
     }
 
-    /// <summary>How far below the level a place is seen from behind him, degrees.</summary>
-    private float Down(Actor him, Vector3 at, float slope)
+    /// <summary>How far below the level a place is seen, degrees, and how far to the right, from an arm's length behind him.</summary>
+    private static (float Down, float Right) From(Actor him, Vector3 at, float yaw, float slope, float arm, float glance = 0)
     {
-        float up = him.Chest.Y + Back * Mathf.Sin(Mathf.DegToRad(slope)) - at.Y - 0.9f;
-        var far = new Vector2(at.X - him.Feet.X, at.Z - him.Feet.Z).Length() + Back * Mathf.Cos(Mathf.DegToRad(slope));
-        return Mathf.RadToDeg(Mathf.Atan2(up, far));
+        var to = at - him.Chest - Arm(yaw, slope) * arm;
+        Vector3 ahead = Ahead(yaw + glance), right = new(-ahead.Z, 0, ahead.X);
+        var far = Mathf.Max(to.Dot(ahead), 0.3f);
+        return (Mathf.RadToDeg(Mathf.Atan2(-to.Y, far)), Mathf.RadToDeg(Mathf.Atan2(to.Dot(right), new Vector2(far, to.Y).Length())));
     }
 
-    /// <summary>What it costs to look from so steep that whoever is watched goes out over the top of the picture: rather aside, or nearer.</summary>
-    private float Lost(Actor him, float slope)
-        => Watch is not { } at || slope <= Flattest + 1 ? 0 : Mathf.Clamp((slope - Down(him, at, slope) - MostBelow - MostAbove - 3) / 5, 0, 6);
+    /// <summary>By how many degrees the two of them, his boots and the other's head, are too far apart for the free part of the picture.</summary>
+    private float Both(Actor him, Vector3 at, float yaw, float slope, float arm)
+        => Mathf.Min(From(him, him.Feet, yaw, slope, arm).Down, slope + MostBelow - Below + 4) - From(him, at + Vector3.Up * Tall, yaw, slope, arm).Down - Over - Under;
+
+    /// <summary>What it costs to look from where whoever is watched goes out of the free part of the picture: rather aside, or nearer.</summary>
+    private float Lost(Actor him, float yaw, float slope, float arm)
+    {
+        if (Watch is not { } at || at.DistanceTo(him.Feet) < 1.5f) return 0;
+        var wide = Math.Abs(From(him, at, yaw, slope, arm).Right) - Beside - MostGlance;
+        return Mathf.Clamp(Both(him, at, yaw, slope, arm) / 5, 0, 6) + Mathf.Clamp(wide / 6, 0, 6);
+    }
+
+    /// <summary>From aside of him it looks past him, to have whoever is watched in the picture as well: degrees.</summary>
+    private const float MostGlance = 18f;
+
+    private float Glanced(Actor him)
+    {
+        if (Watch is not { } at || at.DistanceTo(him.Feet) < 1.5f) return 0;
+        var right = From(him, at, _yaw.Now + _handTurn + Mathf.DegToRad(_aside.Now), _slope.Now + _handSlope, Hangs).Right;
+        return _byHandTurn != 0 ? 0 : right > Beside ? Mathf.Min(right - Beside, MostGlance) : right < -Beside ? Mathf.Max(right + Beside, -MostGlance) : 0;
+    }
+
+    private float Hangs => Mathf.Min(_arm.Now, _let);
 
     private static Vector3 Arm(float yaw, float slope) => -Ahead(yaw) * Mathf.Cos(Mathf.DegToRad(slope)) + Vector3.Up * Mathf.Sin(Mathf.DegToRad(slope));
 
@@ -368,6 +404,7 @@ public sealed class Shoulder : ILensHolder
         _slope.To(Mathf.Clamp(Wished(him, Around(him.Feet)) + Mathf.Max(_chosenSlope, _over), Lowest, Steepest), _over > 0 ? 0.3f : Moving, quick);
         _arm.To(_chosenArm, _chosenArm < _arm.Now ? 0.22f : 0.6f, quick);
         _pitch.To(Looked(him), _company > 0 ? 0.6f : 0.4f, quick);
+        _glance.To(Glanced(him), 0.5f, quick);
         var clear = Clear();
         if (clear < 3.5f && _chosenArm > 4.5f && _travel is null && Holding)
         {
@@ -389,8 +426,17 @@ public sealed class Shoulder : ILensHolder
     {
         var slope = _slope.Now + _handSlope;
         var pitch = slope - Mathf.Lerp(Below, -1f, _company);
-        return Watch is not { } at ? pitch : Mathf.Clamp(Mathf.Min(pitch, Down(him, at, slope) + MostAbove), slope - MostBelow, slope);
+        if (Watch is not { } at) return pitch;
+        // The other's head under the bar before his own boots over the row of orders, if it cannot have both.
+        float yaw = _yaw.Now + _handTurn + Mathf.DegToRad(_aside.Now), glance = Mathf.DegToRad(_glance.Now);
+        pitch = Mathf.Max(pitch, From(him, him.Feet, yaw, slope, Hangs, glance).Down - Under);
+        return Mathf.Clamp(Mathf.Min(pitch, From(him, at + Vector3.Up * Tall, yaw, slope, Hangs, glance).Down + Over), slope - MostBelow, slope);
     }
+
+    private Glide _glance;
+
+    /// <summary>For checks.</summary>
+    internal string State => $"turned {_aside.Now:0}>{_chosenAside:0}, raised {_slope.Now:0}+{_chosenSlope:0} over {_over:0}, arm {Hangs:0.0}, pitch {_pitch.Now:0}, glance {_glance.Now:0}";
 
     /// <summary>Everything at once to where it belongs.</summary>
     private void Place(bool still)
@@ -403,8 +449,9 @@ public sealed class Shoulder : ILensHolder
         Think(him, 1);
         (_aside, _arm) = (new(_chosenAside), new(_chosenArm));
         _slope = new(Mathf.Clamp(Wished(him, Around(him.Feet)) + _chosenSlope, Lowest, Steepest));
-        _pitch = new(Looked(him));
         _let = Clear();
+        _glance = new(Glanced(him));
+        _pitch = new(Looked(him));
     }
 
     private float _let = Furthest, _leftFor;
@@ -437,7 +484,7 @@ public sealed class Shoulder : ILensHolder
         var anchor = new Vector3(_x.Now, _y.Now, _z.Now);
         float yaw = _yaw.Now + _handTurn + Mathf.DegToRad(_aside.Now), slope = Mathf.Clamp(_slope.Now + _handSlope, Lowest, Steepest);
         var way = Arm(yaw, slope);
-        return new LensPose(anchor + way * Mathf.Min(_arm.Now, _let), Mathf.Wrap(yaw, -Mathf.Pi, Mathf.Pi), Mathf.DegToRad(_pitch.Now + _handSlope), FieldOfView);
+        return new LensPose(anchor + way * Hangs, Mathf.Wrap(yaw + Mathf.DegToRad(_glance.Now), -Mathf.Pi, Mathf.Pi), Mathf.DegToRad(_pitch.Now + _handSlope), FieldOfView);
     }
 
     /// <summary>Whether something solid is between a lens and somebody, and whether the lens is in something itself. For checks.</summary>

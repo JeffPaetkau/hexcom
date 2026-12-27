@@ -14,7 +14,10 @@ internal sealed class CameraWatch(Shoulder shoulder)
     private Vector2 _look;
     private int _hidden, _within, _off, _spell, _longest;
     private bool _known;
-    private int _skipped, _late, _all;
+    private int _since;
+    private Vector3 _other;
+    private Actor? _by;
+    private int _skipped, _late, _all, _watched, _lost;
     private float _lag;
     private string _lagAt = "";
     private readonly List<(float Metres, float Seconds, bool Low)> _walks = new();
@@ -59,6 +62,23 @@ internal sealed class CameraWatch(Shoulder shoulder)
                 if (within) { _within++; if (_within % 20 == 1) _worst.Add((200, $"WITHIN, him {him.Feet.X:0.0},{him.Feet.Z:0.0} lens {at.X:0.0},{at.Y:0.0},{at.Z:0.0}")); }
                 var part = lens.IsPositionBehind(him.Chest) ? new Vector2(-1, -1) : lens.UnprojectPosition(him.Chest) / lens.GetViewport().GetVisibleRect().Size;
                 if (part.X is < 0.08f or > 0.92f || part.Y is < 0.1f or > 0.86f) _off++;
+                // Given a second to get there: until then it is on its way.
+                _since = shoulder.Watch is { } now && now.DistanceTo(_other) < 1 && him == _by ? _since + 1 : 0;
+                (_other, _by) = (shoulder.Watch ?? Vector3.Inf, him);
+                if (shoulder.Watch is { } other && _since > 60 && other.DistanceTo(him.Feet) > 1.5f)
+                {
+                    _watched++;
+                    Vector2 On(Vector3 p) => lens.IsPositionBehind(p) ? new Vector2(-1, -1) : lens.UnprojectPosition(p) / lens.GetViewport().GetVisibleRect().Size;
+                    Vector2 head = On(other + Vector3.Up * 1.75f), feet = On(other);
+                    var free = shoulder.Stage;
+                    var over = head.Y < free.Position.Y;
+                    var card = feet.X < 0.23f && head.Y > 0.8f;
+                    if (over || feet.Y > free.End.Y || head.X < 0.02f || head.X > free.End.X || card)
+                    {
+                        _lost++;
+                        if (_lost % 40 == 1) _worst.Add((50, $"the other {(over ? "under the top bar" : card ? "behind the card" : "outside")} at {head.X:0.00},{head.Y:0.00}, {other.DistanceTo(him.Feet):0.0} m off, {shoulder.State}, him {him.Feet.X:0.0},{him.Feet.Z:0.0} lens {at.X:0.0},{at.Y:0.0},{at.Z:0.0}"));
+                    }
+                }
             }
         }
         else _speed = Vector3.Zero;
@@ -83,6 +103,7 @@ internal sealed class CameraWatch(Shoulder shoulder)
                 + $"deg/s 95% {At(f => f.Turn, 0.95):0} most {At(f => f.Turn, 1):0}; m/s2 95% {At(f => f.Jerk, 0.95):0} 99% {At(f => f.Jerk, 0.99):0} most {At(f => f.Jerk, 1):0}");
         }
         GD.Print($"camera watch: he is hidden in {_hidden} frames, {_longest} together at the most; off the free part of the picture in {_off}; the lens is in something in {_within}");
+        GD.Print($"camera watch: somebody else is watched in {_watched} frames, and is not in the free part of the picture in {_lost}");
         foreach (var (_, text) in _worst.Where(w => w.Worth != 50).OrderByDescending(w => w.Worth).Take(9)) GD.Print($"  {text}");
         foreach (var (_, text) in _worst.Where(w => w.Worth == 50).Take(9)) GD.Print($"  {text}");
     }
