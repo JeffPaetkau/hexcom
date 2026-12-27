@@ -60,17 +60,41 @@ public sealed partial class Intent : Node
         hud.Cancelled += Cancel;
         hud.EndTurnPressed += EndTurn;
         hud.NextTarget += StepTarget;
-        hud.UnitClicked += id =>
-        {
-            // With an arc or a throw in hand a tag on the map is only in the way: what is drawn on the ground behind it is meant.
-            if (Open && Mode is Mode.Overwatch or Mode.Ambush or Mode.Grenade && Cursor is not null) Confirm();
-            else if (!int.TryParse(id, out var unit)) return;
-            else if (Open && Mode == Mode.Move && Cursor is not null && _stage.IsOurs(unit) && HoverUnit is null) Click();
-            else ClickUnit(unit);
-        };
-        hud.UnitHovered += id => PointedUnit = int.TryParse(id, out var unit) ? unit : null;
+        hud.UnitClicked += OnUnit;
+        hud.UnitHovered += OnHover;
         hud.ReactionAnswered += Answer;
-        hud.ReactionPointedAt += id => { PointedReaction = id; Version++; };
+        hud.ReactionPointedAt += OnReaction;
+    }
+
+    /// <summary>The interface outlives the battle: whoever is done with it must not go on hearing it.</summary>
+    public override void _ExitTree()
+    {
+        _hud.ActionChosen -= Choose;
+        _hud.Confirmed -= Confirm;
+        _hud.Cancelled -= Cancel;
+        _hud.EndTurnPressed -= EndTurn;
+        _hud.NextTarget -= StepTarget;
+        _hud.UnitClicked -= OnUnit;
+        _hud.UnitHovered -= OnHover;
+        _hud.ReactionAnswered -= Answer;
+        _hud.ReactionPointedAt -= OnReaction;
+    }
+
+    private void OnUnit(string id)
+    {
+        // With an arc or a throw in hand a tag on the map is only in the way: what is drawn on the ground behind it is meant.
+        if (Open && Mode is Mode.Overwatch or Mode.Ambush or Mode.Grenade && Cursor is not null) Confirm();
+        else if (!int.TryParse(id, out var unit)) return;
+        else if (Open && Mode == Mode.Move && Cursor is not null && _stage.IsOurs(unit) && HoverUnit is null) Click();
+        else ClickUnit(unit);
+    }
+
+    private void OnHover(string? id) => PointedUnit = int.TryParse(id, out var unit) ? unit : null;
+
+    private void OnReaction(string? id)
+    {
+        PointedReaction = id;
+        Version++;
     }
 
     /// <summary>Orders are being taken: it is our soldier's turn and nothing is still being played.</summary>

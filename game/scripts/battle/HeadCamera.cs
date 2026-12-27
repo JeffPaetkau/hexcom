@@ -31,7 +31,7 @@ public sealed class HeadCamera : ILensHolder
 
     private Actor? _him, _unseen;
     private bool _placed;
-    private Glide _x, _y, _z, _yaw, _pitch, _aside, _back, _above, _glance;
+    private Glide _x, _y, _z, _yaw, _pitch, _aside, _back, _above, _glance, _neck;
     private Vector3 _was, _way;
     private bool _within;
     private float _hurry;
@@ -103,6 +103,7 @@ public sealed class HeadCamera : ILensHolder
     {
         if (him is null || ReferenceEquals(him, _him)) return;
         Uncover();
+        if (_him is { } last) last.Figure.Looks = null;
         (_him, _placed, Watch, Aims, Since) = (him, false, null, false, 0);
     }
 
@@ -147,7 +148,7 @@ public sealed class HeadCamera : ILensHolder
         _yaw = new(Wanted(him));
         _pitch = new(Tilt(him));
         _above = new(Height());
-        _glance = new(0);
+        (_glance, _neck) = (new(0), new(0));
         (_aside, _back) = (new(Side(true)), new(Back));
         (_placed, _pace, _way, _within) = (true, 0, default, false);
     }
@@ -166,6 +167,7 @@ public sealed class HeadCamera : ILensHolder
         _y.To(head.Y, walks && Mathf.Abs(head.Y - _y.Now) < 0.12f ? 0.34f : 0.15f, quick);
         // From hex to hex he goes a little to and fro.
         _yaw.To(_yaw.Now + Mathf.AngleDifference(_yaw.Now, Wanted(him)), walks ? 0.6f : 0.4f, quick, Mathf.DegToRad(200f));
+        _neck.To(Watch is null || Aims ? 0 : Mathf.AngleDifference(Mathf.DegToRad(him.Bearing), Wanted(him)), 0.4f, quick);
         _glance.To(Aims ? 0 : Mathf.Clamp(Glance, -1f, 1f) * Mathf.DegToRad(Neck), 0.4f, delta, Mathf.DegToRad(150f));
         _above.To(Height(), 0.4f, quick);
         _pitch.To(Tilt(him), 0.5f, quick);
@@ -266,6 +268,8 @@ public sealed class HeadCamera : ILensHolder
         // So near it is as good as in his head, and he is not in the picture; not in and out on every post he passes.
         var inside = _within = new Vector2(aside, back).Length() < (_within ? 0.38f : 0.27f);
         Cover(him, inside);
+        // His own head goes with it.
+        him.Figure.Looks = Aims ? null : Mathf.RadToDeg(_glance.Now + _neck.Now);
         return new LensPose(at, Mathf.Wrap(yaw, -Mathf.Pi, Mathf.Pi), _pitch.Now, FieldOfView, NearPlane);
     }
 
@@ -280,6 +284,7 @@ public sealed class HeadCamera : ILensHolder
 
     private void Uncover()
     {
+        if (!Holding && _him is { } other) other.Figure.Looks = null;
         if (_unseen is { } him && GodotObject.IsInstanceValid(him.Figure.Node) && him.Showing != Showing.Hidden) him.Figure.Node.Visible = true;
         _unseen = null;
     }

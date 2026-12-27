@@ -461,8 +461,12 @@ public sealed partial class HandTest : Node
                 if (_camera.Holder is not { Holding: true }) { _camera.Set(new Vector2(_camera.Focus.X + 45f, _camera.Focus.Z + 30f)); Button(MouseButton.WheelDown, true); Button(MouseButton.WheelUp, true); await Frames(5); }
                 // In the first third of a second of a turn it is meant for the last one, and does nothing.
                 await ToSignal(GetTree().CreateTimer(0.4), SceneTreeTimer.SignalName.Timeout);
+                var (enders, own) = (_referee.Battle.Log.OfType<TurnEnded>().Count(), _referee.View.Active!.Id);
                 await Press(Key.Backspace);
                 Check("Backspace ends the turn", _referee.Busy || _referee.View.LogLength > log || !_intent.Open);
+                // Pressed again while that is still shown it asks for nothing more: least of all for his next turn, which may come at once.
+                await Press(Key.Backspace);
+                Check("pressed twice it ends one turn", !_hud.EndWished && _referee.Battle.Log.OfType<TurnEnded>().Skip(enders).Count(t => t.Soldier == own) <= 1);
                 await Ours();
                 if (_referee.Battle.Phase == Phase.Over || _camera.Holder is { Holding: true } || _referee.View.Active is not { } next || _cast.Of(next.Id) is not { } called) continue;
                 // The rules are a turn ahead of the picture; the camera sets off when the picture gets there.

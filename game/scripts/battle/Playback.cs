@@ -108,6 +108,9 @@ public sealed partial class Playback : Node
     /// <summary>The picture of somebody the squad can put a face to.</summary>
     public Func<int, Texture2D?>? Face { get; set; }
 
+    /// <summary>What bursts and thunders outlives the battle.</summary>
+    public override void _ExitTree() => _effects.Burst -= Shake;
+
     public string LastPlayed { get; private set; } = "";
 
     /// <summary>Called for each event as it is played, for whoever keeps count.</summary>

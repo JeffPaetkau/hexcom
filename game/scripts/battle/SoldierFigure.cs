@@ -93,6 +93,8 @@ public sealed class SoldierFigure : IFigure
 
     public Func<Vector3?>? Beside { set => _soldier.Beside = value; }
 
+    public float? Looks { set => _soldier.Looks = value; }
+
     /// <summary>Another man is close by: so far to the side, his shoulders turned so much (1: to his left), his boots lifted so high.</summary>
     public void Berth(Vector3 off, float edge, float high) => (_soldier.Berth, _soldier.Edge, _soldier.StepsHigh) = (off, edge, high);
 

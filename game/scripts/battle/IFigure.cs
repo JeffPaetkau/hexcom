@@ -63,6 +63,9 @@ public interface IFigure
     /// <summary>Where the one beside him is, for whoever has time to look round.</summary>
     Func<Vector3?>? Beside { set; }
 
+    /// <summary>How far to his right he holds his head while somebody sees with him, degrees; his eyes do not wander then. Null: he looks where he likes.</summary>
+    float? Looks { set; }
+
     /// <param name="at">Where on him it hit, if that is known.</param>
     /// <param name="blast">How near it burst, 0 to 1; 0 for a round.</param>
     void Fall(Vector3 from, bool atOnce, Vector3? at = null, float blast = 0);
@@ -134,6 +137,8 @@ public sealed partial class PegFigure : Node3D, IFigure
     public void Shy(Vector3 from, float strength) { }
 
     public Func<Vector3?>? Beside { set { } }
+
+    public float? Looks { set { } }
 
     public void Fall(Vector3 from, bool atOnce, Vector3? at = null, float blast = 0)
     {

@@ -169,6 +169,11 @@ public partial class Soldier
     private float _settled, _settleBy, _effort, _breath, _tilt, _lead, _leadSpeed, _down = 9, _crouchedBy;
     private bool _settleLeft;
     private int _idle = -1, _idleNext;
+    /// <summary>How far to his right he holds his head, degrees, while somebody sees with him; null: where he likes.</summary>
+    public float? Looks { get; set; }
+
+    private float _looks;
+
     private float _idleAt, _idleNextAt, _idleTurn = 1;
     private bool _idleMirror, _idleNextMirror;
 
@@ -202,8 +207,11 @@ public partial class Soldier
         float beat = (_clockOfLife + _seed) / (Mood == SoldierMood.Relaxed ? 3.4f : 2.1f), n = Mathf.Floor(beat), f = Mathf.SmoothStep(0.0f, 0.13f, beat - n), g = Mathf.SmoothStep(0.06f, 0.34f, beat - n);
         float eyes = Mood == SoldierMood.Relaxed ? 1 - 0.85f * _idles : _target == null ? 0.7f : 0.05f;
         eyes *= 1 - Ease(_watches);
+        if (Looks is not null) eyes = 0;
+        _looks = Mathf.Lerp(_looks, Looks ?? 0, 1 - Mathf.Exp(-life / 0.08f));
+        p.Head.Y -= _looks * 0.8f; p.Chest.Y -= _looks * 0.2f;
         _eyes = Mathf.Lerp(_eyes, eyes, 1 - Mathf.Exp(-life / 0.10f)); eyes = _eyes;
-        Watch(ref p, life);
+        if (Looks is null) Watch(ref p, life);
         p.Head.Y += Mathf.Lerp(Glance(n - 1), Glance(n), f) * eyes * (1 - 0.45f * walks);
         p.Head.X += Mathf.Lerp(Glance(n + 40), Glance(n + 41), f) * 0.12f * eyes;
         p.Chest.Y += Mathf.Lerp(Glance(n - 1), Glance(n), g) * 0.16f * eyes * still * room;
