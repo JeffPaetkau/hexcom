@@ -7,11 +7,11 @@ namespace Hexcom.Game.Fx;
 /// <summary>Pocks, burns and scorches left where things landed. The oldest go first.</summary>
 internal sealed partial class Stains : Node3D
 {
-    public enum Kind { Pock, Burn, Crack, Scuff, Scorch }
+    public enum Kind { Pock, Burn, Crack, Scuff, Scorch, Blood }
 
     private const int Most = 64;
     private readonly List<Decal> _all = new();
-    private static readonly Texture2D?[] _pictures = new Texture2D?[5];
+    private static readonly Texture2D?[] _pictures = new Texture2D?[6];
     private int _next;
 
     public void Add(Kind kind, Vector3 at, Vector3 normal, float size, RandomNumberGenerator dice)
@@ -36,7 +36,54 @@ internal sealed partial class Stains : Node3D
         foreach (var kind in Enum.GetValues<Kind>()) _pictures[(int)kind] ??= Draw(kind);
     }
 
-    public void Clear() { foreach (var decal in _all) decal.Visible = false; }
+    public void Clear()
+    {
+        foreach (var decal in _all) decal.Visible = false;
+        foreach (var pool in _pools) pool.Decal.QueueFree();
+        _pools.Clear();
+    }
+
+    // ---- what runs out under the fallen --------------------------------------------------------------------------------
+
+    private sealed class Pool { public Decal Decal = null!; public float Wide, Age; }
+
+    private readonly List<Pool> _pools = new();
+    private bool _blood = true;
+
+    /// <summary>Whether blood is drawn on the ground.</summary>
+    public bool Blood { set { _blood = value; foreach (var pool in _pools) pool.Decal.Visible = value; } }
+
+    /// <summary>Under a man who lies there: dark, never wider than his chest, and a minute in coming. <paramref name="old"/>: it has come.</summary>
+    public void Seep(Vector3 at, Vector3 normal, bool old, RandomNumberGenerator dice)
+    {
+        var decal = new Decal { TextureAlbedo = _pictures[(int)Kind.Blood] ??= Draw(Kind.Blood), TextureOrm = Wet.Value, NormalFade = 0.4f, UpperFade = 0.05f, LowerFade = 0.05f, Visible = _blood };
+        AddChild(decal);
+        var side = (Math.Abs(normal.Y) < 0.9f ? Vector3.Up : Vector3.Right).Cross(normal).Normalized();
+        decal.GlobalTransform = new Transform3D(new Basis(side, normal, side.Cross(normal)).Rotated(normal, dice.Randf() * Mathf.Tau), at);
+        var pool = new Pool { Decal = decal, Wide = dice.RandfRange(0.38f, 0.62f), Age = old ? 60 : 0 };
+        _pools.Add(pool);
+        Grow(pool, 0);
+    }
+
+    private static readonly Lazy<Texture2D> Wet = new(() =>
+    {
+        var image = Image.CreateEmpty(4, 4, false, Image.Format.Rgb8);
+        image.Fill(new Color(1f, 0.32f, 0f));
+        return ImageTexture.CreateFromImage(image);
+    });
+
+    private static void Grow(Pool pool, float step)
+    {
+        pool.Age += step;
+        var much = 1 - Mathf.Exp(-pool.Age / 14f);
+        pool.Decal.Size = new Vector3(pool.Wide * (0.25f + 0.75f * much), 0.10f, pool.Wide * (0.25f + 0.75f * much));
+        pool.Decal.Modulate = new Color(1, 1, 1, Mathf.SmoothStep(0, 5, pool.Age));
+    }
+
+    public void Tick(float real)
+    {
+        foreach (var pool in _pools) if (pool.Age < 60) Grow(pool, real);
+    }
 
     /// <summary>Each stain is drawn once from noise: a dark middle, a paler broken rim, ragged edges.</summary>
     private static Texture2D Draw(Kind kind)
@@ -65,6 +112,10 @@ internal sealed partial class Stains : Node3D
                     case Kind.Crack:
                         var lines = Mathf.Pow(Mathf.Abs(Mathf.Cos(a * 4.5f + ray * 5f)), 40f) * (1f - r);
                         c = new Color(0.85f, 0.92f, 0.95f) { A = Mathf.Clamp(lines + Mathf.SmoothStep(0.22f, 0.10f, r + n * 0.1f), 0f, 1f) };
+                        break;
+                    case Kind.Blood:
+                        var wet = Mathf.SmoothStep(0.80f, 0.52f, r + n * 0.42f + ray * 0.10f);
+                        c = new Color(0.075f, 0.018f, 0.014f).Lerp(new Color(0.045f, 0.008f, 0.007f), Mathf.SmoothStep(0.6f, 0.2f, r + n * 0.3f)) with { A = 0.93f * wet };
                         break;
                     case Kind.Scuff:
                         c = new Color(0.10f, 0.08f, 0.06f) { A = 0.75f * Mathf.SmoothStep(0.9f, 0.1f, r + ray * 0.4f + n * 0.3f) };

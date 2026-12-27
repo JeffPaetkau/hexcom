@@ -113,6 +113,12 @@ public sealed partial class Battle
     /// <summary>He is down, and the other side has neither seen it happen nor found him.</summary>
     internal bool FallUnknown(Soldier soldier) => soldier.Down && !_fallKnown.Contains((soldier.Side.Other(), soldier.Id));
 
+    /// <summary>Whether a side knows that somebody lies where he fell. The squad knows of its own; a guard has to have been found.</summary>
+    private bool KnownFallen(Side side, Soldier fallen)
+        => fallen.Side != side ? _fallKnown.Contains((side, fallen.Id)) : side == Side.Player || _bodiesFound.Any(b => b.Body == fallen.Id);
+
+    private Soldier? Fallen(Hex hex) => _everyone.FirstOrDefault(s => s.Down && s.Hex == hex);
+
     private Soldier? Standing(Hex hex) => _everyone.FirstOrDefault(s => s.InPlay && s.Hex == hex);
 
     private static IReadOnlyList<RosterEntry> Moved(Site site, IReadOnlyList<RosterEntry> roster, string start)

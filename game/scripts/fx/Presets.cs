@@ -61,11 +61,11 @@ internal static class Presets
             (new Spray(Stuff.Shard, 10) { Spread = 0.45f, Speed = new(0.8f, 3.5f), Life = new(0.6f, 1.3f), Size = new(0.01f, 0.035f), Shine = 1f, Tint = new(0.32f, 0.42f, 0.44f) }, true),
             (new Spray(Stuff.Puff, 3) { Spread = 0.1f, Speed = new(0.4f, 1.6f), Life = new(0.25f, 0.6f), Drag = 5f, Size = new(0.03f, 0.2f), Thick = 0.3f, Tint = new(0.75f, 0.8f, 0.82f) }, true),
         },
-        // A body: dust out of cloth and something dark in it, no more than is needed to read it as a hit.
+        // A body: a dull puff of dust out of cloth, small and soon gone, and nothing else.
         new[]
         {
-            (new Spray(Stuff.Puff, 5) { Spread = 0.16f, Speed = new(0.4f, 2.6f), Life = new(0.3f, 0.8f), Drag = 6f, Gravity = 0.3f, Size = new(0.05f, 0.30f), Thick = 0.40f, Tint = new(0.34f, 0.31f, 0.27f) }, true),
-            (new Spray(Stuff.Puff, 4) { Spread = 0.12f, Speed = new(0.5f, 2.6f), Life = new(0.15f, 0.40f), Drag = 6f, Gravity = 2f, Size = new(0.02f, 0.13f), Thick = 0.55f, Tint = new(0.10f, 0.022f, 0.018f) }, true),
+            (new Spray(Stuff.Puff, 5) { Spread = 0.22f, Speed = new(0.3f, 1.7f), Life = new(0.25f, 0.65f), Drag = 6.5f, Gravity = 0.15f, Size = new(0.03f, 0.20f), Thick = 0.34f, Tint = new(0.40f, 0.36f, 0.30f) }, true),
+            (new Spray(Stuff.Puff, 2) { Spread = 0.3f, Speed = new(0.1f, 0.4f), Life = new(0.6f, 1.2f), Drag = 3f, Gravity = 0.05f, Size = new(0.06f, 0.30f), Thick = 0.12f, SwellIn = 0.1f, Tint = new(0.42f, 0.38f, 0.32f) }, false),
         },
         // Armour: grey powder off a broken plate, bits of it, and hardly a spark.
         new[]

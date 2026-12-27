@@ -23,6 +23,7 @@ public sealed class SoldierFigure : IFigure
         _soldier.Barrier = barrier.Depth;
         _soldier.Away = barrier.Away;
         _soldier.SeatNear = barrier.Seat;
+        _soldier.Things = barrier.Near;
     }
 
     public Node3D Node => _soldier;
@@ -92,21 +93,44 @@ public sealed class SoldierFigure : IFigure
 
     public Func<Vector3?>? Beside { set => _soldier.Beside = value; }
 
+    /// <summary>Another man is close by: so far to the side, his shoulders turned so much (1: to his left), his boots lifted so high.</summary>
+    public void Berth(Vector3 off, float edge, float high) => (_soldier.Berth, _soldier.Edge, _soldier.StepsHigh) = (off, edge, high);
+
+    /// <summary>Where a wall has him off his place, what he gives way not counted; and his weapon from end to end, in the world.</summary>
+    public Vector3 OffPlace => _soldier.OffPlace;
+    public (Vector3 Butt, Vector3 Muzzle) Barrel => _soldier.Barrel;
+
+    /// <summary>For checks: what he gives way and which shoulder he turns.</summary>
+    public string Given() => $"(off {_soldier.Aside.Length() * 100:0} of {_soldier.Berth.Length() * 100:0} cm, edge {_soldier.Edge:0.0})";
+
+    /// <summary>What other men there are for his weapon, and for his boots.</summary>
+    public void Among(Func<Vector3, float> others, Func<Vector3, Vector3> fallen) => (_soldier.Others, _soldier.BesideThem) = (others, fallen);
+
     private int _hits;
 
-    public void Hit(Vector3 from)
+    public void Hit(Vector3 from, Vector3? at, int damage)
     {
-        _soldier.Flinch(from - _soldier.GlobalPosition);
+        _soldier.Flinch(from - _soldier.GlobalPosition, Mathf.Clamp(0.65f + damage / 60f, 0.65f, 1), at);
+        _soldier.Bleed(from, at, 0.075f, 3);
         // One hit he can walk off, nearly; after the second he limps badly.
         _soldier.Wounded(++_hits == 1 ? 0.55f : 1);
     }
 
-    public void Fall(Vector3 from, bool atOnce)
+    public void Fall(Vector3 from, bool atOnce, Vector3? at = null, float blast = 0)
     {
         _soldier.Instant = atOnce;
-        _soldier.Die(from - _soldier.GlobalPosition, (int)(_soldier.GetInstanceId() % 3));
+        _soldier.Bleed(from, at, 0.13f, atOnce ? 0 : 14);
+        _soldier.Die(new Wound(from, at, blast), _hits);
         _soldier.Instant = false;
     }
+
+    public Vector3? Bleeds => _soldier.Bleeds;
+
+    /// <summary>A part of him comes down, there, at so many metres a second.</summary>
+    public Action<Fx.Part, Vector3, float>? Lands { set => _soldier.Lands = value is null ? null : (part, at, speed) => value((Fx.Part)part, at, speed); }
+
+    /// <summary>For checks: he has come to rest.</summary>
+    public bool Lies => _soldier.Bleeds is not null;
 
     public void Do(Deed deed, float seconds)
     {

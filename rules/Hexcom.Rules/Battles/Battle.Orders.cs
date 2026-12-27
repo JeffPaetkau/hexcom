@@ -119,6 +119,7 @@ public sealed partial class Battle
     {
         if (move.To == s.Hex) return No(move, "Already there");
         if (!Field.CanStand(move.To)) return No(move, "Nobody can stand there");
+        if (Fallen(move.To) is { } lies && KnownFallen(s.Side, lies)) return No(move, "Somebody lies there");
 
         var steps = StepsTo(s, move.To, move.Gait, s.Ap);
         if (steps.Count == 0)
@@ -158,10 +159,11 @@ public sealed partial class Battle
         if (_ways.TryGetValue(key, out var known)) return known;
 
         var closed = _everyone.Where(o => o.InPlay && o.Side != s.Side && InViewOf(s.Side, o)).Select(o => o.Hex).ToHashSet();
-        var taken = Friends(s).Select(f => f.Hex).ToHashSet();
-        var rate = s.Stats.Costs.Movement * (gait == Gait.Crouched ? Rules.Moving.Crouched : 1);
+        var friends = Friends(s).Select(f => new Occupant(f.Id, f.Hex)).ToList();
+        var fallen = _everyone.Where(o => o.Down && KnownFallen(s.Side, o)).Select(o => new Occupant(o.Id, o.Hex)).ToList();
+        var rate = s.Stats.Costs.Movement * (gait == Gait.Crouched ? Rules.Moving.Crouched : 1) * (s.CarriesCore ? Rules.Moving.Carrying : 1);
         var walker = new Walker(rate, s.Stats.Costs.Handle(Rules.Prices.Door), Keys: s.Side == Side.Hostile);
-        return _ways[key] = FieldOf(s.Side).Explore(s.Hex, budget - StanceCost(s, gait), walker, closed, taken);
+        return _ways[key] = FieldOf(s.Side).Explore(s.Hex, budget - StanceCost(s, gait), walker, closed, friends, fallen);
     }
 
     private OrderPlan PlanFire(Soldier s, FireOrder fire)

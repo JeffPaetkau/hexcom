@@ -70,6 +70,26 @@ public sealed class Solids : IRoom
             }
     }
 
+    /// <summary>What stands about a place, for a body to fall against; an open door is not there.</summary>
+    public IReadOnlyList<Hexcom.Game.Soldiers.Block> Near(Vector3 at)
+    {
+        var near = new List<Hexcom.Game.Soldiers.Block>();
+        _asking++;
+        for (var i = -1; i <= 1; i++)
+            for (var j = -1; j <= 1; j++)
+            {
+                if (!_cells.TryGetValue((Mathf.FloorToInt((at.X + i * 2f) / Cell), Mathf.FloorToInt((at.Z + j * 2f) / Cell)), out var here)) continue;
+                foreach (var box in here)
+                {
+                    if (box.Asked == _asking) continue;
+                    box.Asked = _asking;
+                    if (box.Door is { } door && _site.DoorOpen(door)) continue;
+                    near.Add(new(box.Middle, box.Way, box.Along, box.Across, box.Low, box.High));
+                }
+            }
+        return near;
+    }
+
     /// <summary>The furthest anybody is drawn from the place he belongs to for the sake of a wall.</summary>
     private const float Most = 0.25f;
 

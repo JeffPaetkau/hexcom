@@ -50,6 +50,7 @@ public sealed class CommandLine
         WallWatch = Has("--wall-watch");
         FilmVaults = Has("--film-vaults");
         FilmDucks = Has("--film-ducks");
+        FilmKills = Has("--film-kills");
         Behind = Has("--behind");
         CameraWatch = Has("--camera-watch");
         NoHud = Has("--no-hud");
@@ -160,6 +161,9 @@ public sealed class CommandLine
 
     /// <summary>Pictures of whoever ducks from something, for a second and a half.</summary>
     public bool FilmDucks { get; }
+
+    /// <summary>Every frame of everybody who is shot down in the picture, from before the shot until he lies still; with Godot's own <c>--fixed-fps 30</c> a film.</summary>
+    public bool FilmKills { get; }
 
     /// <summary>With the camera behind the soldier, whatever the settings say.</summary>
     public bool Behind { get; }
