@@ -193,7 +193,7 @@ public partial class BriefingScreen : HudScreen
     {
         base.Arrange(screen);
         // Where it is, is half of what the page tells: the place is seen through it, and only what is read stands on something darker.
-        Glass.Tint = new Color(0.03f, 0.03f, 0.03f, 0.6f);
+        Glass.Tint = new Color(0.03f, 0.03f, 0.03f, 0.5f);
     }
 
     private const float MapW = 900f, MapH = 610f, MapEdge = 14f, MapFoot = 44f;
@@ -450,7 +450,7 @@ public partial class BriefingScreen : HudScreen
             var all = new Rect2(On(from_.Of.Position), from_.Of.Size * scale);
             var part = all.Intersection(frame);
             var dots = _above.Picture!.GetSize() / all.Size;
-            DrawTextureRectRegion(_above.Picture, part, new Rect2((part.Position - all.Position) * dots, part.Size * dots), new Color(0.62f, 0.62f, 0.62f, _above.Up));
+            DrawTextureRectRegion(_above.Picture, part, new Rect2((part.Position - all.Position) * dots, part.Size * dots), new Color(0.74f, 0.74f, 0.74f, _above.Up));
         }
 
         // A ten metre grid, so distances can be judged.
