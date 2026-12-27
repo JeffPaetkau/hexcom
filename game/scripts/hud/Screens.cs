@@ -193,8 +193,11 @@ public partial class BriefingScreen : HudScreen
     {
         base.Arrange(screen);
         // Where it is, is half of what the page tells: the place is seen through it, and only what is read stands on something darker.
-        Glass.Tint = new Color(0.03f, 0.03f, 0.03f, 0.5f);
+        Glass.Tint = Later ? new Color(0.02f, 0.032f, 0.038f, 0.58f) : new Color(0.03f, 0.03f, 0.03f, 0.5f);
     }
+
+    /// <summary>The proposal of <see cref="Study2060"/> for this page.</summary>
+    private static bool Later => Study2060.Look is not null;
 
     private const float MapW = 900f, MapH = 610f, MapEdge = 14f, MapFoot = 44f;
 
@@ -275,7 +278,8 @@ public partial class BriefingScreen : HudScreen
             DrawRect(new Rect2(Vector2.Zero, Home.Size), new Color(0.02f, 0.02f, 0.02f, 1 - _scene));
             DrawTextureRectRegion(still, new Rect2(Vector2.Zero, Home.Size), new Rect2((size - shown) / 2, shown), new Color(0.4f, 0.4f, 0.4f, _behind.Up * (1 - _scene)));
         }
-        this.Fill(new Rect2(o + new Vector2(-26, 34), new Vector2(leftW + 52, 832)), new Color(Dark, 0.55f));
+        if (Later) Study2060.Column(this, new Rect2(o + new Vector2(-26, 34), new Vector2(leftW + 52, 832)));
+        else this.Fill(new Rect2(o + new Vector2(-26, 34), new Vector2(leftW + 52, 832)), new Color(Dark, 0.55f));
 
         this.Words(o + new Vector2(0, 52), $"{(v.Kind == "" ? "Mission" : v.Kind)} {v.Title}", Strong, 34, Ink);
         this.Paragraph(o + new Vector2(0, 94), v.Place, Body, 17, leftW, Soft);
@@ -450,8 +454,9 @@ public partial class BriefingScreen : HudScreen
             var all = new Rect2(On(from_.Of.Position), from_.Of.Size * scale);
             var part = all.Intersection(frame);
             var dots = _above.Picture!.GetSize() / all.Size;
-            DrawTextureRectRegion(_above.Picture, part, new Rect2((part.Position - all.Position) * dots, part.Size * dots), new Color(0.74f, 0.74f, 0.74f, _above.Up));
+            DrawTextureRectRegion(_above.Picture, part, new Rect2((part.Position - all.Position) * dots, part.Size * dots), Later ? new Color(0.62f, 0.71f, 0.74f, _above.Up) : new Color(0.74f, 0.74f, 0.74f, _above.Up));
         }
+        if (Later) Study2060.Chart(this, frame, plan, On, scale);
 
         // A ten metre grid, so distances can be judged.
         for (var x = Mathf.Ceil(plan.Bounds.Position.X / 10) * 10; x <= plan.Bounds.End.X; x += 10)
@@ -509,11 +514,12 @@ public partial class BriefingScreen : HudScreen
             if (goal is not null && On(goal.At).DistanceTo(line[^1]) > 4) line.Add(On(goal.At));
             if (on)
             {
-                Trail(line, 20, new Color(Dark, 0.75f), 4.5f, _clock * 14f);
+                if (!Later) Trail(line, 20, new Color(Dark, 0.75f), 4.5f, _clock * 14f);
                 start = line[0];
                 for (var i = 1; i < line.Count; i++)
                     for (var d = 0f; d < line[i].DistanceTo(line[i - 1]); d += 10) taken.Add(new Rect2(line[i - 1].MoveToward(line[i], d) - new Vector2(5, 5), new Vector2(10, 10)));
             }
+            if (on && Later) { Study2060.Route(this, line, scale, taken); continue; }
             Trail(line, 20, on ? Amber : Ink.Fade(0.5f), on ? 2.2f : 1.2f, on ? _clock * 14f : 0);
             if (!on) DrawCircle(line[0], 3, Ink.Fade(0.5f));
         }

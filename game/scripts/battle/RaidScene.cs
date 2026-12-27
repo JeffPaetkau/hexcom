@@ -177,6 +177,7 @@ public partial class RaidScene : Node3D
         Stalls.Note("may begin");
         _built = true;
         _hud.SceneIsUp();
+        _hud.Ground = Papers.PlanOf(_plan).Photo;
         if (!briefed || _wanted) Start();
         if (_asked.Read is { } reading) GetTree().CreateTimer(reading).Timeout += () => _hud.RaiseBriefingAccepted();
         if (_asked is { Shot: not null, Scenario: null, Auto: false }) _pictures.Ready();

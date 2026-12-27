@@ -148,6 +148,7 @@ public partial class BattleHud : CanvasLayer
 
     private IReadOnlyList<OptionView> _options = Array.Empty<OptionView>();
     private readonly TagLayer _tags = new();
+    private readonly Study2060 _study = new();
     private readonly SoldierPanel _soldier = new();
     private readonly ActionBar _bar = new();
     private readonly EndTurnButton _end = new();
@@ -176,7 +177,7 @@ public partial class BattleHud : CanvasLayer
     {
         Layer = 10;
         // From the back to the front.
-        _parts.AddRange(new HudPart[] { _tags, _mission, _time, _strip, _log, _soldier, _bar, _end, _target, _blast, _smoke, _reaction, _range, _tips, _exchange, _banner, _tip, _briefing, _debrief, _pause });
+        _parts.AddRange(new HudPart[] { _tags, _study, _mission, _time, _strip, _log, _soldier, _bar, _end, _target, _blast, _smoke, _reaction, _range, _tips, _exchange, _banner, _tip, _briefing, _debrief, _pause });
         foreach (var part in _parts)
         {
             part.Hud = this;
@@ -245,6 +246,9 @@ public partial class BattleHud : CanvasLayer
 
     /// <summary>The place itself is drawn behind the page now, and the picture that stood for it can go.</summary>
     public void SceneIsUp() => _briefing.SceneUp = true;
+
+    /// <summary>The place from straight above, for a proposal that shows it during the raid.</summary>
+    public (string File, Rect2 Of)? Ground { set => _study.Ground = value; }
 
     public void CloseBriefing() => _briefing.Close();
 
