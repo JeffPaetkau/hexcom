@@ -245,8 +245,8 @@ def rig_(army="enemy"):
     M = [pouch(*on(x, 1.235, w, HANGS, F), (.0365, .070, .0195)) for x, w in ((-.040, (0, -1)), (.040, (0, -1)), (-.112, (-.45, -1)), (.112, (.45, -1)))]; M += [pouch(*on(0, 1.225, (s, -.10), HANGS, F), (.040, .052, .026)) for s in (1, -1)]; bags = several(M)
 
     def f(p):
-        x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; d = strap(p, np.abs(y - 1.225), .050 - .025 * step(z - .02, .04), .006, HANGS + .003, F); up = (y > 1.20); front = x - .134 + .15 * (1.45 - np.minimum(y, 1.45))
-        d = join(d, np.where(up & (z < .02), strap(p, np.abs(front), .021, .008, HANGS + .004, F), .05), .001); cross = x - .012 - .38 * np.maximum(y - 1.275, 0); d = join(d, np.where(up & (z >= -.01), strap(p, np.abs(cross), .021, .008, HANGS + .004, F), .05), .001); d = meet(d, y - 1.655)
+        x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; d = strap(p, np.abs(y - 1.225), .050 - .025 * step(z - .02, .04), .006, HANGS + .003, F); up = (y > 1.20); front = x - .144 + .19 * (1.45 - np.minimum(y, 1.45))
+        d = join(d, np.where(up & (z < .02), strap(p, np.abs(front), .021, .008, HANGS + .004, F), .05), .001); cross = x - .012 - .405 * np.maximum(y - 1.275, 0); d = join(d, np.where(up & (z >= -.01), strap(p, np.abs(cross), .021, .008, HANGS + .004, F), .05), .001); d = meet(d, y - 1.655)
         return join(d, bags(p), .002)
     return Piece(f, (-.29, 1.14, -.27), (.29, 1.67, .22), stuff(.5, dust=.35, seams=lambda p, n: np.maximum(groove(np.abs(p[:, 0]) - .076, .003) * (p[:, 2] < -.05), 0)), as_cloth(army), 2500, .0040, field=F)
 
