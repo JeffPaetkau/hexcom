@@ -134,9 +134,12 @@ public sealed partial class Intent : Node
     /// <summary>The way the pointer points, over the ground, also where that is the sky or a wall: to turn to.</summary>
     private Vector3? Toward()
     {
-        if (Cursor is { } at || _camera.Holder is not { Holding: true } || _hud.CursorOnInterface) return Cursor;
+        if (_camera.Holder is not { Holding: true } || _hud.CursorOnInterface) return Cursor;
+        // Close by, seen past his shoulder, the place would lie another way from him than it looks.
+        var from = _camera.Lens.GlobalPosition;
+        if (Cursor is { } at && new Vector2(at.X - from.X, at.Z - from.Z).Length() > 4f) return Cursor;
         var way = _camera.Lens.ProjectRayNormal(_mouse) with { Y = 0 };
-        return _camera.Lens.GlobalPosition + way.Normalized() * 50f;
+        return from + way.Normalized() * 50f;
     }
 
     public string? PointedReaction { get; private set; }
@@ -585,7 +588,7 @@ public sealed partial class Intent : Node
             // Up against a wall, a crate or a door it is the ground at its foot that is meant.
             if (stop is { } far && (Cursor is not { } behind || origin.DistanceTo(behind) > far))
             {
-                var foot = origin + direction * Mathf.Max(0f, far - 0.35f);
+                var foot = origin + direction * (far - Mathf.Min(0.35f, far * 0.3f));
                 Cursor = foot with { Y = _site.HeightAt(foot.X, foot.Z) };
             }
             HoverUnit = _cast.Under(origin, direction, limit: stop + 0.3f ?? float.MaxValue)?.Id;
