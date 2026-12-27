@@ -60,7 +60,7 @@ internal sealed class SoldierBody
     }
 
     /// <summary>The colour of an army's straps, pouches and packs.</summary>
-    internal static Color Webbing(Faction side) => side == Faction.Squad ? new Color(0.45f, 0.415f, 0.325f) : new Color(0.265f, 0.270f, 0.205f);
+    internal static Color Webbing(Faction side) => side == Faction.Squad ? new Color(0.300f, 0.275f, 0.195f) : new Color(0.265f, 0.270f, 0.205f);
 
     /// <summary>What takes every way of showing him. Hair and eyes only come and go with the solid man.</summary>
     private MeshInstance3D[] Parts { get; }
