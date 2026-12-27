@@ -21,7 +21,7 @@ namespace Hexcom.Game.Soldiers;
 /// <item><c>--action lean</c> past the end of a wall, or over it: <c>--edge m --face m --high m --thick m</c>, and with <c>--then back|die|fire --when s</c> what follows.</item>
 /// <item><c>--driven m/s</c> along a line of <c>--far m</c> as the battle does it, at <c>--speed</c> (2), crouched with <c>--low</c>.</item>
 /// <item><c>--noon [dull]</c> plain daylight on gravel instead of the stage's dusk; <c>--variant n</c> which man of his kind the first is.</item>
-/// <item><c>--draw outline|ghost</c>, <c>--hover</c>, <c>--portraits</c> all the portraits on one sheet, <c>--bench N</c> frame times with N of them walking, <c>--slide</c> how far a planted boot moves.</item>
+/// <item><c>--draw outline|ghost</c>, <c>--hover</c>, <c>--portraits</c> all the portraits on one sheet, <c>--bench N</c> frame times with N of them walking (<c>--near K</c>: K of them close, the others far off), <c>--slide</c> how far a planted boot moves.</item>
 /// </list>
 /// </remarks>
 public partial class SoldierDemo : Node3D
@@ -420,6 +420,15 @@ public partial class SoldierDemo : Node3D
         }
 
         Aim(Vector3.Zero);
+        if (Has("near"))
+        {
+            // --near 5: as in the raid, so many of them six to eight metres from the lens and the others at twenty-five
+            Vector3 eye = _camera.GlobalPosition with { Y = 0 }, ahead = -eye.Normalized(), across = ahead.Cross(Vector3.Up);
+            int near = (int)Number("near", 5);
+            for (int i = 0; i < n; i++)
+                _men[i].PlaceAt(eye + (i < near ? ahead * (6 + i % 3) + across * (i - (near - 1) / 2f) * 1.1f : ahead * 25 + across * (i - near - (n - near - 1) / 2f) * 1.6f), 90 * (i % 4));
+        }
+
         Engine.MaxFps = 0;
         DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
         RenderingServer.ViewportSetMeasureRenderTime(_view!.GetViewportRid(), true);
