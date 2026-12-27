@@ -220,9 +220,18 @@ public sealed partial class HandTest : Node
 
             // Out of reach: how far short he is, and no order from a click.
             var beyond = _referee.View.Reach(me, Gait.Crouched);
-            if (Enumerable.Range(-60, 121).SelectMany(q => Enumerable.Range(-60, 121).Select(r => new Hex(me.Hex.Q + q, me.Hex.R + r)))
+            // The first of some that is not behind a rise from here.
+            Hex? off_ = null;
+            foreach (var one in Enumerable.Range(-60, 121).SelectMany(q => Enumerable.Range(-60, 121).Select(r => new Hex(me.Hex.Q + q, me.Hex.R + r)))
                     .Where(h => !beyond.Contains(h) && _referee.View.Field.CanStand(h) && Clear(h) && _referee.View.Plan(new MoveOrder(h, Gait.Crouched)).Far is not null)
-                    .OrderBy(h => h.DistanceTo(me.Hex)).Skip(20).Cast<Hex?>().FirstOrDefault() is { } off)
+                    .OrderBy(h => h.DistanceTo(me.Hex)).Skip(20).Take(12))
+            {
+                await Move(OnScreen(one));
+                if (_intent.Hover != one) continue;
+                off_ = one;
+                break;
+            }
+            if (off_ is { } off)
             {
                 await Move(OnScreen(off));
                 await Frames(10);
