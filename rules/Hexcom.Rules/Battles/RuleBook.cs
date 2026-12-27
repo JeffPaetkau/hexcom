@@ -132,6 +132,16 @@ public sealed record NoticeRules
     /// </summary>
     public double PointedOutMetres { get; init; } = 40;
 
+    /// <summary>
+    /// How far out the place may be of something that moved and was not made out: so much for each metre off, from about one hex to about two. Nothing
+    /// is said then of how he stands or which way he faces.
+    /// </summary>
+    public double GlimpseBlur(double metres) => Math.Clamp(metres * GlimpsePerMetre, GlimpseLeast, GlimpseMost);
+
+    public double GlimpsePerMetre { get; init; } = 0.05;
+    public double GlimpseLeast { get; init; } = 1.2;
+    public double GlimpseMost { get; init; } = 2.2;
+
     public double PointedOutExposure { get; init; } = 0.4;
 
     public double WalkingUpright { get; init; } = 1;

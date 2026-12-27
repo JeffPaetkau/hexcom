@@ -413,6 +413,90 @@ public class NoticingTests
         Assert.False(after is { FromLitRoom: true });
     }
 
+    /// <summary>One of each side 32 m apart, until the one who looks has only noticed that something moved.</summary>
+    private static Battle OnlyGlimpsed(Side by, double facing, Stance stance = Stance.Standing, int seed = 1, int more = 0)
+    {
+        RosterEntry ours = Rosters.Ours(new(0, 0), 90, initiative: 40), theirs = Rosters.Theirs(new(32, 0), 270, alertness: Alertness.Wary);
+        if (by == Side.Player) theirs = theirs with { Facing = facing, Stance = stance, Alertness = Alertness.Relaxed, Stats = theirs.Stats with { Perception = 0 } };
+        else (ours, theirs) = (ours with { Facing = facing, Stance = stance, Stats = ours.Stats with { Perception = 0, Initiative = 1 } }, theirs with { Stats = theirs.Stats with { Initiative = 40 } });
+        var battle = new Battle(Plans.Empty(60), new[] { ours, theirs }, seed);
+        var (me, him) = by == Side.Player ? (0, 1) : (1, 0);
+        if (battle.Active!.Id != me) CombatTests.Until(battle, me);
+        for (var i = 0; i < 40 && battle.View(by).ContactOn(him) is null; i++) Look();
+        for (var i = 0; i < more; i++) Look();
+        Assert.Equal(Rung.Suspicious, battle.View(by).ContactOn(him)!.Rung);
+        return battle;
+
+        void Look()
+        {
+            var ahead = by == Side.Player ? 90 : 270;
+            if (!battle.Commit(new TurnOrder(battle.Active!.Facing > ahead ? ahead - 50 : ahead + 50)).Allowed) CombatTests.Until(battle, me);
+        }
+    }
+
+    [Theory]
+    [InlineData(Side.Player)]
+    [InlineData(Side.Hostile)]
+    public void Something_that_only_moved_tells_neither_which_way_it_looks_nor_how_it_stands(Side by)
+    {
+        var views = new[] { (90.0, Stance.Standing), (270.0, Stance.Standing), (0.0, Stance.Standing), (270.0, Stance.Crouching) }
+            .Select(of => OnlyGlimpsed(by, of.Item1, of.Item2).View(by)).ToList();
+        foreach (var view in views)
+        {
+            var contact = Assert.Single(view.Contacts);
+            Assert.Equal((null, false, Stance.Standing, false), (contact.Heading, contact.StanceKnown, contact.Stance, contact.Identified));
+            Assert.InRange(contact.Blur, 1, 2.5);
+
+            var line = Assert.Single(view.Report(new Point(by == Side.Player ? 3 : 29, 5).Hex(), Stance.Standing).Lines);
+            Assert.True(line is { Watching: false, MayWatch: true, OfMe: > 0.5 });
+
+            // How long it took to notice him is all that differs: a crouching man is harder to see.
+            var (first, his) = (Assert.Single(views[0].Contacts), contact with { Certainty = 0, At = 0, RoundsOld = 0 });
+            Assert.Equal(first with { Certainty = 0, At = 0, RoundsOld = 0 }, his);
+            Assert.Equal(Told(views[0]), Told(view));
+        }
+
+        string Told(SideView view)
+        {
+            var hex = new Point(by == Side.Player ? 3 : 29, 5).Hex();
+            var me = view.Own.Single();
+            return string.Join("; ", view.Report(hex, Stance.Crouching).Lines.Select(l => l with { Enemy = null! }))
+                   + view.ShotFrom(me, hex, Stance.Standing, 1 - me.Id, me.Weapon.Modes[0])!.Chance
+                   + string.Join("; ", view.Plan(new MoveOrder(hex)).Witnesses);
+        }
+    }
+
+    [Fact]
+    public void Looking_again_at_something_that_moved_does_not_shift_its_mark_or_show_where_it_truly_is()
+    {
+        var off = 0;
+        for (var seed = 1; seed <= 12; seed++)
+        {
+            var battle = OnlyGlimpsed(Side.Player, 90, seed: seed);
+            Contact once = battle.View(Side.Player).ContactOn(1)!, again = OnlyGlimpsed(Side.Player, 90, seed: seed, more: 1).View(Side.Player).ContactOn(1)!;
+            Assert.True(again.Certainty > once.Certainty, $"{once}\n{again}");
+            Assert.Equal((once.Place, once.Blur), (again.Place, again.Blur));
+            Assert.InRange(once.Place.Point().DistanceTo(battle.Everyone[1].Hex.Point()), 0, once.Blur + 0.01);
+            if (once.Place != battle.Everyone[1].Hex) off++;
+        }
+
+        Assert.InRange(off, 6, 12);
+    }
+
+    [Fact]
+    public void Somebody_out_of_sight_for_a_round_may_be_looking_anywhere()
+    {
+        var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, 0), 90, initiative: 40), Rosters.Theirs(new(16, 0), 270) }, 1);
+        foreach (var look in new[] { 145, 35, 145, 35 }) battle.Commit(new TurnOrder(look));
+        Exposure Line() => battle.View(Side.Player).Report(new Point(0, 2).Hex(), Stance.Standing).Lines.Single();
+        Assert.True(Line() is { Watching: true, MayWatch: false });
+
+        battle.Commit(new TurnOrder(270));
+        Assert.True(Line() is { Watching: true, MayWatch: false, Enemy.InView: false });
+        CombatTests.Until(battle, 0);
+        Assert.True(Line() is { Watching: false, MayWatch: true, Enemy.Heading: not null });
+    }
+
     [Fact]
     public void The_side_has_a_man_where_the_last_to_see_him_had_him()
     {

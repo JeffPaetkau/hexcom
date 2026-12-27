@@ -46,8 +46,9 @@ public enum LearnedBy
 /// <param name="Subject">The opponent's id. A view may use it as a key; show his name only when <see cref="Identified"/>.</param>
 /// <param name="Certainty">0 up; the rungs are at 25, 50, 75 and 100.</param>
 /// <param name="Place">Where he was last known to be.</param>
-/// <param name="Blur">How far out that may be, metres. 0 when he was seen.</param>
-/// <param name="Heading">Which way he was facing when last seen.</param>
+/// <param name="Blur">How far out that may be, metres. 0 when he was seen and made out.</param>
+/// <param name="Stance">How he held himself when last made out. Standing if <see cref="StanceKnown"/> is false: he is only taken to be.</param>
+/// <param name="Heading">Which way he was facing when last made out. Null when nobody could tell, as with something that only moved.</param>
 /// <param name="RoundsOld">Rounds since anything confirmed it.</param>
 /// <param name="InView">Seen at this moment. A side's contact is in view if any of its soldiers has him in view.</param>
 /// <param name="Mind">What can be told about his state of mind.</param>
@@ -69,6 +70,15 @@ public sealed record Contact(
 
     /// <summary>When anything last confirmed it, by the battle's clock: of two soldiers' contacts, this tells whose place is the later.</summary>
     public int At { get; init; }
+
+    /// <summary>Whether <see cref="Stance"/> is what somebody saw, when he was last known of.</summary>
+    public bool StanceKnown { get; init; }
+
+    /// <summary>
+    /// Nobody can say which way he is looking: he was never made out, or has been out of sight for a round and may have turned since. Then he may be
+    /// watching any place he has a line to.
+    /// </summary>
+    public bool MayHaveTurned => Heading is null || (!InView && RoundsOld >= 1);
 
     /// <summary>He looked awake when last seen, so he may put his head out past a corner he is right beside, the way he faces.</summary>
     internal bool Leans { get; init; }

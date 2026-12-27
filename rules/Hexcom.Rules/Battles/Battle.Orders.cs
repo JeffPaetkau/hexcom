@@ -71,12 +71,13 @@ public sealed partial class Battle
                 return Yes(order, costs.Handle(kick ? prices.KickDoor : prices.Door), Hearers(s, s.Hex, kick ? Rules.Noise.Kick : Rules.Noise.Door), kick ? "Locked: he will kick it in" : null) with
                 {
                     Door = FieldOf(s.Side).IsOpen(door.DoorId) ? null : DoorFrom(s, door.DoorId, s.Hex, s.Stance),
+                    TurnsTo = Field.IntoOpening(door.DoorId, Field.Stand(s.Hex).Plan),
                 };
 
             case UseOrder use:
-                var (refusal, price, act) = Usable(s, use.PlaceId);
+                var (refusal, price, act, at) = Usable(s, use.PlaceId);
                 if (act is null) return No(order, refusal!);
-                return Yes(order, costs.Handle(price), warning: PowerBringsRelief && s.Side == Side.Player && SwitchBy(s, use.PlaceId) is not null ? $"The station stops answering: the relief comes in {Rules.Mission.ReliefAfterPower} rounds{(ReliefBy?.Name is { } road ? $", by {char.ToLowerInvariant(road[0])}{road[1..]}" : "")}" : null);
+                return Yes(order, costs.Handle(price), warning: PowerBringsRelief && s.Side == Side.Player && SwitchBy(s, use.PlaceId) is not null ? $"The station stops answering: the relief comes in {Rules.Mission.ReliefAfterPower} rounds{(ReliefBy?.Name is { } road ? $", by {char.ToLowerInvariant(road[0])}{road[1..]}" : "")}" : null) with { TurnsTo = Bearing.Of(Field.Stand(s.Hex).Plan, at) };
 
             case CallOrder call:
                 if (call.Channel is Channel.Hand or Channel.Siren) return No(order, "Not something he can choose");
@@ -314,7 +315,7 @@ public sealed partial class Battle
         const double evens = 0.5;
         if (contact.Heading is not { } heading || Bearing.Of(contact.Place, place) is not { } toward) return (evens, evens);
         var facing = Rules.Noticing.Attention(Bearing.Apart(heading, toward), Metres(contact.Place, place), awake);
-        return (facing, contact is { InView: false, RoundsOld: >= 1 } ? Math.Max(facing, evens) : facing);
+        return (facing, contact.MayHaveTurned ? Math.Max(facing, evens) : facing);
     }
 
     /// <summary>How sure of somebody an opponent is and how awake, by what can be read of him now or could when he was last plain to see.</summary>
@@ -399,6 +400,12 @@ public sealed partial class Battle
     private void Carry(Soldier s, Order order, OrderPlan plan)
     {
         var done = Clock + plan.Cost;
+
+        // What he does to a door is settled before he turns to it, since then he may see that it is not as he thought.
+        var opens = order is DoorOrder at && !FieldOf(s.Side).IsOpen(at.DoorId);
+        if (plan.TurnsTo is { } toward && Bearing.Apart(toward, s.Facing) > 1)
+            Face(s, toward, Math.Min(plan.Cost, s.Stats.Costs.Turn(Rules.Prices.TurnPerSixth * Bearing.Apart(toward, s.Facing) / 60)));
+
         switch (order)
         {
             case EndTurnOrder:
@@ -468,7 +475,7 @@ public sealed partial class Battle
 
             case DoorOrder door:
                 Clock = done;
-                MoveDoor(s, door.DoorId, !FieldOf(s.Side).IsOpen(door.DoorId), done);
+                MoveDoor(s, door.DoorId, opens, done);
                 break;
 
             case UseOrder use:

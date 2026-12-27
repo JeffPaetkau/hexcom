@@ -14,13 +14,19 @@ public sealed record StripEntry(int Soldier, Side Side, string? Name, Role? Role
 /// <param name="OfMe">The share of somebody standing there that the opponent's eyes could reach. What is left is cover.</param>
 /// <param name="ToRounds">The share his weapon could reach, light walls counting half.</param>
 /// <param name="OfHim">The share of him that could be seen from there.</param>
-/// <param name="Watching">Whether that lies in front of him, as he was last seen. False when his heading is not known.</param>
+/// <param name="Watching">Whether that lies in front of him: he is in view, or was this round. If that cannot be said, see <see cref="MayWatch"/>.</param>
 /// <param name="HitChance">About what a standard shot of his would have.</param>
 /// <param name="Eye">His eye, for drawing the line.</param>
 /// <param name="StoppedBy">Why he could see somebody there and not hit him, or not with his first round.</param>
 /// <param name="Body">The chest it goes to.</param>
 public sealed record Exposure(Contact Enemy, double Metres, double OfMe, double ToRounds, double OfHim, bool Watching, double HitChance, Spot Eye, Spot Body, Stopper StoppedBy = Stopper.None)
 {
+    /// <summary>
+    /// He may be: nobody knows which way he looks, or not any more, as with something that only moved, or somebody last seen a round ago. Never together
+    /// with <see cref="Watching"/>.
+    /// </summary>
+    public bool MayWatch { get; init; }
+
     /// <summary>He would look and shoot leaning out past something, and <see cref="Eye"/> is where his head would be.</summary>
     public bool Leaning { get; init; }
 
@@ -168,11 +174,11 @@ public sealed partial class SideView
             var weapon = contact.Identified ? _battle.Everyone[contact.Subject].Weapon : UsualWeapon;
             var metres = Field.Stand(contact.Place).DistanceTo(spot);
             var toRounds = theirs.For(weapon.Family);
-            var watching = contact.Heading is { } h && (Bearing.Of(contact.Place, hex) is not { } b || Bearing.Apart(h, b) <= Rules.Noticing.FrontArc / 2 + 0.01);
+            var watching = !contact.MayHaveTurned && contact.Heading is { } h && (Bearing.Of(contact.Place, hex) is not { } b || Bearing.Apart(h, b) <= Rules.Noticing.FrontArc / 2 + 0.01);
             lines.Add(new Exposure(contact, metres, theirs.Eyes, toRounds, ours.Eyes, watching,
                 _battle.HisShot(contact, hex, moving: false, theirs).Chance,
                 Field.EyeOf(contact.Place, contact.Stance, theirs), Field.HeadOf(hex, stance, theirs) ?? Body.Chest(spot, stance), theirs.StoppedBy(weapon.Family))
-                { Leaning = theirs.Leaning, ShowsLeaning = theirs.AtLeaning, SeenLeaning = ours.Leaning });
+                { MayWatch = contact.MayHaveTurned, Leaning = theirs.Leaning, ShowsLeaning = theirs.AtLeaning, SeenLeaning = ours.Leaning });
         }
 
         return new HexReport(hex, spot, stance, Field.CanStand(hex), Field.BuildingAt(hex)?.Id, lines.Count == 0 ? 0 : lines.Max(l => l.OfMe), lines.Sum(l => l.HitChance), lines);
