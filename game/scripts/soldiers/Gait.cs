@@ -3,33 +3,40 @@ using Godot;
 
 namespace Hexcom.Game.Soldiers;
 
-/// <summary>What a walk is made of.</summary>
-public readonly record struct GaitStyle(float Step, float Land, float Lift, float Rise, float Bob, float Sway, float Twist, float Heel, float Width)
-{
-    public static GaitStyle Of(bool crouched, SoldierPace pace) => (crouched, pace) switch
-    {
-        (true, _) => new(0.62f, 0.50f, 0.60f, 0.075f, 0.012f, 0.026f, 6, 38, 0.135f),
-        (_, SoldierPace.Patrol) => new(0.74f, 0.47f, 0.62f, 0.055f, 0.020f, 0.030f, 6, 46, 0.105f),
-        (_, SoldierPace.Run) => new(1.25f, 0.30f, 0.42f, 0.160f, 0.040f, 0.012f, 10, 66, 0.085f),
-        _ => new(0.86f, 0.48f, 0.60f, 0.075f, 0.022f, 0.022f, 7, 50, 0.095f),
-    };
-}
+/// <summary>What is his alone in the way he walks.</summary>
+public readonly record struct Manner(int Seed, float Reach, float Sway, float Lean);
 
 /// <summary>
-/// The legs' rhythm, driven by the ground he covers and not by a clock: a boot is put down ahead, stays there while he
-/// passes over it, and is lifted. At any speed of playback nothing slides.
+/// His legs and what his body does with them, from recorded strides (<see cref="Recordings"/>), driven by the ground he covers and not by a clock: a boot
+/// is put down ahead, stays there while he passes over it, and is lifted. At any speed of playback nothing slides.
 /// </summary>
+/// <remarks>
+/// The gait belongs to the speed he is seen at, not to the one the rules give him: played at double speed a walk is a jog, with a jog's long strides and
+/// its moment in the air, and not a walk with the legs whirring.
+/// </remarks>
 public sealed class Gait
 {
     /// <summary>Where he will be a given distance further on, and his heading there (radians).</summary>
     public delegate (Vector3 At, float Heading) Ahead(float distance);
 
+    private const int Walk = 0, Jog = 1, Run = 2, Low = 3, Kinds = 4;
+
+    private struct Side
+    {
+        public int Next;
+        public bool Up;
+        public Vector3 From;
+        public float FromYaw, FromPitch, LiftedAt, LandedPitch;
+    }
+
     private readonly Feet _feet;
-    private float _gone;
-    private int _next, _first;
-    private bool _swinging;
-    private Vector3 _from;
-    private float _fromYaw, _fromPitch, _liftedAt;
+    private readonly Side[] _sides = new Side[2];
+    private readonly float[] _share = new float[Kinds];
+    private readonly int[] _now = new int[Kinds], _was = new int[Kinds];
+    private Manner _manner = new(1, 1, 1, 0);
+    private int _first, _stride;
+    private uint _luck = 1;
+    private Recordings.Piece? _start;
 
     public Gait(Feet feet) => _feet = feet;
 
@@ -39,78 +46,196 @@ public sealed class Gait
     /// <summary>Counts steps: whole numbers are the moments he stands over a boot.</summary>
     public float Phase { get; private set; }
 
-    /// <summary>+1 when odd-numbered steps are the right boot's.</summary>
-    public int Side => _first == 1 ? 1 : -1;
+    /// <summary>Metres from one step to the next just now.</summary>
+    public float Step { get; private set; } = 0.7f;
+
+    /// <summary>The boot that came down last.</summary>
+    public int Last { get; private set; }
+
+    /// <summary>How much of it is jogging or running, 0 to 1.</summary>
+    public float Running => _share[Jog] + _share[Run];
+
+    /// <summary>For checks: whose strides he walks in.</summary>
+    public string Whose => Recordings.Strides[Walk][_now[Walk]].From;
+
+    public void Be(Manner manner)
+    {
+        _manner = manner; _luck = (uint)(manner.Seed * 2654435761L + 12345) | 1;
+        for (int k = 0; k < Kinds; k++) _now[k] = _was[k] = Any(Recordings.Strides[k].Length);
+    }
+
+    private int Any(int of)
+    {
+        _luck ^= _luck << 13; _luck ^= _luck >> 17; _luck ^= _luck << 5;
+        return (int)(_luck % (uint)of);
+    }
 
     public void Start(int first)
     {
-        Active = true; _gone = 0; _next = 1; _first = first; _swinging = false; Phase = 0;
+        Active = true; Phase = 0; _first = first; _stride = 0; Last = 1 - first;
+        _sides[first] = new Side { Next = 1 }; _sides[1 - first] = new Side { Next = 2 };
+        _start = Recordings.Starts[Any(Recordings.Starts.Length)];
+        Array.Clear(_share);
     }
 
-    public void Stop() => Active = false;
-
-    /// <param name="end">Metres left to the end if known, so the last steps can be spread to finish on it; else infinity.</param>
-    public void Advance(float covered, GaitStyle style, Ahead ahead, Func<Vector3, float> ground)
+    /// <summary>He has come to a stand. A boot in the air is put down where it was going.</summary>
+    public void Stop()
     {
-        _gone += covered;
-        float step = style.Step;
-        Phase = _gone / step;
-        for (int guard = 0; guard < 6; guard++)
+        if (!Active) return;
+        Active = false;
+        for (int s = 0; s < 2; s++)
+            if (_sides[s].Up) _feet.PutDown(s);
+    }
+
+    /// <summary>Metres from step to step at a speed on the screen, as men choose it.</summary>
+    public static float StepAt(float speed, float crouch)
+    {
+        float up = speed < 2.3f ? 0.70f * Mathf.Sqrt(Mathf.Max(speed, 0.45f) / 1.2f) : speed < 4.5f ? Mathf.Lerp(0.97f, 1.62f, (speed - 2.3f) / 2.2f) : 1.62f + 0.18f * (speed - 4.5f);
+        float low = 0.46f * Mathf.Pow(Mathf.Max(speed, 0.4f) / 0.66f, 0.62f);
+        // Hurried on by the player he may be faster than anybody runs: then his legs are, too, and his steps no longer than a man's.
+        return Mathf.Min(Mathf.Lerp(up, low, crouch), 2.1f);
+    }
+
+    private static readonly float[] Shares = new float[Kinds];
+
+    private static void SharesAt(float speed, float crouch)
+    {
+        float jog = Mathf.SmoothStep(2.05f, 2.6f, speed), run = Mathf.SmoothStep(3.7f, 4.8f, speed);
+        Shares[Walk] = (1 - jog) * (1 - crouch); Shares[Jog] = jog * (1 - run) * (1 - crouch); Shares[Run] = jog * run * (1 - crouch); Shares[Low] = crouch;
+    }
+
+    /// <summary>A boot of his is on its way through the air.</summary>
+    public bool InAir(int side) => Active && _sides[side].Up;
+
+    private enum Of { Land, Lift, Out, Go, Side, Rise, Tilt, Roll }
+
+    private static float Read(Recordings.BootTrack b, Of what, float t) => what switch
+    {
+        Of.Land => b.Land, Of.Lift => b.Lift, Of.Out => b.Out, Of.Go => Recordings.Sample(b.Go, t), Of.Side => Recordings.Sample(b.Side, t), Of.Rise => Recordings.Sample(b.Rise, t),
+        Of.Tilt => Recordings.Sample(b.Tilt, t), _ => Recordings.Sample(b.Roll, t),
+    };
+
+    private float Mixed(int side, Of what, float t = 0)
+    {
+        float sum = 0, turn = Turned;
+        for (int k = 0; k < Kinds; k++)
         {
-            int side = _next % 2 == 1 ? _first : 1 - _first;
-            float site = _next * step, land = site - style.Land * step;
-            float lift = Math.Max(site - 2 * step + style.Lift * step, _next == 1 ? 0 : 0.05f);
-            if (_gone < lift) break;
-            ref Feet.Boot boot = ref _feet[side];
-            if (!_swinging)
+            if (_share[k] < 0.001f) continue;
+            float now = Read(Recordings.Strides[k][_now[k]].Boots[side], what, t);
+            if (turn < 1) now = Mathf.Lerp(Read(Recordings.Strides[k][_was[k]].Boots[side], what, t), now, turn);
+            sum += _share[k] * now;
+        }
+
+        return sum;
+    }
+
+    /// <summary>One stride passes into the next over the first half of a step.</summary>
+    private float Turned => Mathf.SmoothStep(0, 1, Mathf.Clamp(Mathf.PosMod(InStride, 2) / 0.6f, 0, 1));
+
+    /// <summary>The phase in a recorded stride, which begins over the left boot.</summary>
+    private float InStride => Phase + (_first == 0 ? 1 : 0);
+
+    /// <param name="seconds">Real ones.</param>
+    /// <param name="speed">Metres a second as they are seen.</param>
+    public void Advance(float covered, float seconds, float speed, float crouch, Ahead ahead, Func<Vector3, float> ground)
+    {
+        SharesAt(speed, crouch);
+        bool fresh = _share[0] + _share[1] + _share[2] + _share[3] < 0.5f;
+        float quick = fresh ? 1 : 1 - Mathf.Exp(-seconds / 0.12f);
+        for (int k = 0; k < Kinds; k++) _share[k] = Mathf.Lerp(_share[k], Shares[k], quick);
+        Step = Mathf.Lerp(Step, StepAt(speed, crouch) * _manner.Reach, quick);
+        Phase += covered / Step;
+
+        int stride = Mathf.FloorToInt(InStride / 2);
+        if (stride != _stride)
+        {
+            _stride = stride;
+            for (int k = 0; k < Kinds; k++) { _was[k] = _now[k]; _now[k] = Any(Recordings.Strides[k].Length); }
+        }
+
+        for (int side = 0; side < 2; side++) Boot(side, ahead, ground);
+    }
+
+    private void Boot(int side, Ahead ahead, Func<Vector3, float> ground)
+    {
+        ref Side s = ref _sides[side];
+        ref Feet.Boot boot = ref _feet[side];
+        // Never further from under him than his legs reach.
+        float land = Mathf.Clamp(Mixed(side, Of.Land), 0.15f, 0.54f / Step), lift = Mathf.Clamp(Mixed(side, Of.Lift), 0.15f, 0.60f / Step);
+        float size = Mathf.Clamp(Step / Mathf.Max(0.3f, Reference), 0.7f, 1.35f);
+        for (int guard = 0; guard < 4; guard++)
+        {
+            float landAt = s.Next - land, liftAt = Mathf.Max(s.Next - 2 + lift, s.Next == 1 ? (_start?.Lift ?? 0.1f) * 0.4f : 0.12f);
+            if (!s.Up)
             {
-                _swinging = true; _from = boot.At; _fromYaw = boot.Yaw; _fromPitch = boot.Pitch; _liftedAt = lift;
+                if (Phase < liftAt) break;
+                s.Up = true; s.From = boot.At; s.FromYaw = boot.Yaw; s.FromPitch = boot.Pitch; s.LiftedAt = liftAt;
             }
 
-            float t = Mathf.Clamp((_gone - _liftedAt) / Math.Max(land - _liftedAt, 0.05f), 0, 1);
-            (Vector3 at, float heading) = ahead(Math.Max(site - _gone, 0));
-            float out_ = side == 0 ? -style.Width : style.Width;
+            float t = Mathf.Clamp((Phase - s.LiftedAt) / Mathf.Max(landAt - s.LiftedAt, 0.08f), 0, 1);
+            (Vector3 at, float heading) = ahead(Mathf.Max(s.Next - Phase, 0) * Step);
+            float off = Mathf.Clamp(Mixed(side, Of.Out), 0.045f, 0.15f) + 0.012f;
             var right = new Vector3(Mathf.Cos(heading), 0, -Mathf.Sin(heading));
-            Vector3 to = at + right * out_;
+            Vector3 to = at + right * (side == 0 ? -off : off);
             to.Y = ground(to);
-            float yaw = heading + Mathf.DegToRad(side == 0 ? 5 : -7);
-
-            // Slow off the ground, quick past the other leg, quick to the ground: the shape of a measured walk.
-            float e = Mathf.Lerp(t * t * (3 - 2 * t), 1 - Mathf.Pow(1 - t, 1.6f), 0.25f);
-            Vector3 now = _from.Lerp(to, e);
-            now.Y = Mathf.Lerp(_from.Y, to.Y, Mathf.Clamp(t * 1.4f, 0, 1)) + style.Rise * Mathf.Pow(Mathf.Max(0, Mathf.Sin(Mathf.Pi * Mathf.Pow(t, 0.75f))), 1.2f) + Math.Max(0, to.Y - _from.Y) * 0.3f * Mathf.Sin(t * Mathf.Pi);
+            float yaw = heading + Mathf.DegToRad(side == 0 ? 6 : -7);
+            float e = Mixed(side, Of.Go, t), rise = to.Y - s.From.Y;
+            Vector3 now = s.From.Lerp(to, e) + right * (Mixed(side, Of.Side, t) * size);
+            // Up or down a slope or a kerb it goes high early and comes down late.
+            now.Y = s.From.Y + rise * (rise > 0 ? Mathf.SmoothStep(0, 0.55f, t) : Mathf.SmoothStep(0.45f, 1, t)) + Mixed(side, Of.Rise, t) * size;
             boot.At = now;
-            boot.Yaw = Mathf.LerpAngle(_fromYaw, yaw, e);
-            float top = Math.Max(style.Heel, _fromPitch);
-            boot.Pitch = t < 0.22f ? Mathf.Lerp(_fromPitch, top, t / 0.22f) : Mathf.Lerp(top, -17, Mathf.SmoothStep(0.22f, 0.92f, t));
+            boot.Yaw = Mathf.LerpAngle(s.FromYaw, yaw, Mathf.SmoothStep(0, 0.9f, t));
+            boot.Pitch = Mixed(side, Of.Tilt, t) + (s.FromPitch - Mixed(side, Of.Tilt)) * (1 - Mathf.SmoothStep(0, 0.35f, t));
+            boot.Flat = 1 - Mathf.SmoothStep(0, 0.12f, t);
             boot.Moving = false;
-            if (_gone < land) break;
-            boot.At = to; boot.Yaw = yaw; boot.Pitch = -15;
-            _swinging = false; _next++;
+            if (t < 1) return;
+            boot.At = to; boot.Yaw = yaw;
+            s.LandedPitch = boot.Pitch; s.Up = false; s.Next += 2; Last = side;
             _feet.Land(side);
         }
 
-        // The boot on the ground rolls: heel to flat to the ball.
-        for (int side = 0; side < 2; side++)
+        // On the ground it rolls: heel to flat to the ball.
+        int n = s.Next - 2;
+        float down = (Phase - (n - land)) / (land + lift);
+        boot.Flat = 1;
+        float roll = Mixed(side, Of.Roll, down);
+        if (n < 1) boot.Pitch = Mathf.Lerp(boot.Pitch, Mathf.Max(0, roll), Mathf.SmoothStep(0.55f, 0.75f, down));
+        else boot.Pitch = roll + (s.LandedPitch - Mixed(side, Of.Roll)) * (1 - Mathf.SmoothStep(0, 0.22f, down));
+    }
+
+    /// <summary>How long the steps were that were recorded.</summary>
+    private float Reference
+    {
+        get
         {
-            int n = (_next % 2 == 1 ? _first : 1 - _first) == side ? (_swinging ? 0 : _next - 2) : _next - 1;
-            if (n < 1 && _swinging && side == ((_next % 2 == 1) ? _first : 1 - _first)) continue;
-            ref Feet.Boot boot = ref _feet[side];
-            float past = (_gone - Math.Max(n, 0) * step) / step;
-            float landed = Mathf.Clamp((past + style.Land) / 0.16f, 0, 1);
-            float roll = Mathf.SmoothStep(0.14f, style.Lift, past) * style.Heel * 0.86f;
-            boot.Pitch = n < 1 ? Math.Max(boot.Pitch, roll) : Mathf.Lerp(-15, 0, landed) + roll;
+            float sum = 0;
+            for (int k = 0; k < Kinds; k++) sum += _share[k] * Recordings.Strides[k][_now[k]].Step;
+            return sum;
         }
     }
 
-    /// <summary>What the hips and chest do with the legs: sideways, up, and turning, in metres and degrees.</summary>
-    public (Vector3 Shift, Vector3 Hip, Vector3 Chest) Body(GaitStyle style, float amount)
+    /// <summary>What hips, chest and head do with the legs.</summary>
+    public BodyShift Body()
     {
-        float a = Phase * Mathf.Pi, s = Side;
-        float over = -Mathf.Cos(a) * s, swing = Mathf.Sin(a) * s;
-        var shift = new Vector3(over * style.Sway, Mathf.Cos(2 * a - 0.35f) * style.Bob - style.Bob * 0.4f, 0) * amount;
-        var hip = new Vector3(0, swing * style.Twist, -over * 2.6f) * amount;
-        var chest = new Vector3(Mathf.Cos(2 * a) * 0.8f, -swing * style.Twist * 0.45f, over * 1.4f) * amount;
-        return (shift, hip, chest);
+        var sum = new BodyShift();
+        float phase = InStride, turn = Turned;
+        for (int k = 0; k < Kinds; k++)
+        {
+            if (_share[k] < 0.001f) continue;
+            BodyShift now = Recordings.Strides[k][_now[k]].At(phase);
+            if (turn < 1) now = BodyShift.Lerp(Recordings.Strides[k][_was[k]].At(phase), now, turn);
+            sum = sum.Plus(now.Times(_share[k]));
+        }
+
+        float size = Mathf.Clamp(Step / Mathf.Max(0.3f, Reference), 0.8f, 1.2f);
+        sum = sum.Times(size);
+        sum.Place = sum.Place with { X = Mathf.Clamp(sum.Place.X, -0.06f, 0.06f) * _manner.Sway };
+        sum.Hip.Z *= _manner.Sway; sum.Chest.Y *= _manner.Sway; sum.Chest.X += _manner.Lean;
+        if (_start is not { } start || Phase >= 2) return sum;
+        // The first two steps are those of somebody who sets off.
+        BodyShift off = start.At(Phase / 2);
+        if (_first == 1) off = off.Mirrored();
+        off.Head *= 0.5f;
+        return BodyShift.Lerp(off, sum, Mathf.SmoothStep(0.7f, 1.9f, Phase + 1.2f * Running));
     }
 }

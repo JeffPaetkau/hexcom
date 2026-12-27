@@ -154,10 +154,10 @@ public partial class Soldier
     private float _slid;
 
     /// <summary>The fall for a shot from a side, turned and moved just so far that he does not come to lie in a wall.</summary>
-    private Clip FallClear(Vector3 from, int variant)
+    private Motion FallClear(Vector3 from, int variant)
     {
         _slide = Vector3.Zero; _slid = 0;
-        Clip best = Actions.Fall(from, variant);
+        Motion best = new FallMotion(from, variant);
         if (Solid == null || !IsInsideTree()) return best;
         float least = float.MaxValue;
         for (int way = 0; way < 16; way++)
@@ -176,10 +176,11 @@ public partial class Soldier
 
         void Try(float turn, int other, Vector3 aside, float price)
         {
-            Clip clip = Actions.Fall(from.Rotated(Vector3.Up, Mathf.DegToRad(turn)), variant + other), end = Actions.Fall(from.Rotated(Vector3.Up, Mathf.DegToRad(turn)), variant + other);
+            Motion clip = new FallMotion(from.Rotated(Vector3.Up, Mathf.DegToRad(turn)), variant + other), end = clip;
             Pose p = _pose;
             end.Time = 10;
             end.Shape(this, ref p);
+            end.Time = 0;
             _trial.Solve(p, Boot(0), Boot(1), _weapon, Vector3.Forward, Vector3.Zero);
             float bad = price + Within(GlobalTransform.Translated(aside));
             if (bad >= least) return;

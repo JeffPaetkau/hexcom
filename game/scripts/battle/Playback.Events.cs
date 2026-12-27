@@ -321,7 +321,7 @@ public sealed partial class Playback
             if (ours && _stage.Active == s.Soldier)
             {
                 if (crossing is not null && share is > 0.12f and < 0.92f) _marks.HideActive();
-                else _marks.ShowActive(actor.Feet);
+                else _marks.ShowActive(actor.Figure.Node.GlobalPosition with { Y = actor.Feet.Y });
             }
         }, () =>
         {

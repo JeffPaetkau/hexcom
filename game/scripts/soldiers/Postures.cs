@@ -83,8 +83,8 @@ public static class Postures
         bool ready = mood >= SoldierMood.Alert;
         if (crouched)
         {
-            p.Pelvis = new(0, 0.70f, 0.06f);
-            p.Hip = new(20, -8, 0); p.Chest = new(33, -14, 0); p.Head = new(6, 0, 0);
+            p.Pelvis = new(0, 0.75f, 0.06f);
+            p.Hip = new(19, -8, 0); p.Chest = new(38, -14, 0); p.Head = new(6, 0, 0);
             if (ready) p.Shoulder(weapon, 4, -16); else p.Hold(new(0.14f, -0.27f, -0.24f), 34, -20, 4);
         }
         else if (pace == SoldierPace.Run)

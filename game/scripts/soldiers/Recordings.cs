@@ -1,0 +1,182 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using Godot;
+
+namespace Hexcom.Game.Soldiers;
+
+/// <summary>Where hips, chest and head are against where a posture has them: metres (right, up, behind) and degrees as in <see cref="Rig.Turn(Vector3)"/>.</summary>
+public struct BodyShift
+{
+    public Vector3 Place, Hip, Chest, Head;
+
+    public static BodyShift Lerp(in BodyShift a, in BodyShift b, float t) => new()
+    {
+        Place = a.Place.Lerp(b.Place, t), Hip = a.Hip.Lerp(b.Hip, t), Chest = a.Chest.Lerp(b.Chest, t), Head = a.Head.Lerp(b.Head, t),
+    };
+
+    public readonly BodyShift Times(float k) => new() { Place = Place * k, Hip = Hip * k, Chest = Chest * k, Head = Head * k };
+
+    public readonly BodyShift Plus(in BodyShift o) => new() { Place = Place + o.Place, Hip = Hip + o.Hip, Chest = Chest + o.Chest, Head = Head + o.Head };
+
+    public readonly BodyShift Mirrored() => new()
+    {
+        Place = Place with { X = -Place.X }, Hip = new(Hip.X, -Hip.Y, -Hip.Z), Chest = new(Chest.X, -Chest.Y, -Chest.Z), Head = new(Head.X, -Head.Y, -Head.Z),
+    };
+
+    public readonly void AddTo(ref Pose p)
+    {
+        p.Pelvis += Place; p.Hip += Hip; p.Chest += Chest; p.Head += Head;
+    }
+}
+
+/// <summary>What one man really did, as numbers against time or distance. Written by <c>art/characters/motion/extract.py</c>; credits in SOURCES.md there.</summary>
+public static class Recordings
+{
+    /// <summary>A stretch of body movement with its own clock.</summary>
+    public sealed class Piece
+    {
+        public required string From { get; init; }
+        public required BodyShift[] Body { get; init; }
+        public float Every { get; init; }
+        /// <summary>Of a start: when the first boot leaves the ground, in steps.</summary>
+        public float Lift { get; init; }
+        public float Seconds => (Body.Length - 1) * Every;
+
+        /// <summary>At a share of its whole length, 0 to 1.</summary>
+        public BodyShift At(float share)
+        {
+            float x = Mathf.Clamp(share, 0, 1) * (Body.Length - 1);
+            int i = Math.Min((int)x, Body.Length - 2);
+            return BodyShift.Lerp(Body[i], Body[i + 1], x - i);
+        }
+    }
+
+    /// <summary>One boot in one stride. Everything runs 0 to 1 over its time in the air or on the ground.</summary>
+    public sealed class BootTrack
+    {
+        /// <summary>Steps between putting it down and standing over it, and between that and lifting it; and how far it stands out from the middle.</summary>
+        public float Land, Lift, Out;
+        /// <summary>In the air: how much of the way it has gone, how far out of the straight line (right), how high, and its tilt.</summary>
+        public float[] Go = null!, Side = null!, Rise = null!, Tilt = null!;
+        /// <summary>On the ground: its tilt.</summary>
+        public float[] Roll = null!;
+
+        public BootTrack Mirrored() => new() { Land = Land, Lift = Lift, Out = Out, Go = Go, Side = Side.Select(x => -x).ToArray(), Rise = Rise, Tilt = Tilt, Roll = Roll };
+    }
+
+    /// <summary>Two steps: from standing over the left boot to standing over it again.</summary>
+    public sealed class Stride
+    {
+        public required string From { get; init; }
+        public float Speed, Step, Hip;
+        public BodyShift[] Body = null!;
+        public BootTrack[] Boots = null!;
+
+        /// <param name="phase">Steps: 0 over the left boot, 1 over the right, 2 over the left again.</param>
+        public BodyShift At(float phase)
+        {
+            float x = Mathf.PosMod(phase, 2) * Body.Length / 2;
+            int i = (int)x;
+            return BodyShift.Lerp(Body[i % Body.Length], Body[(i + 1) % Body.Length], x - i);
+        }
+
+        public Stride Mirrored()
+        {
+            int half = Body.Length / 2;
+            return new Stride
+            {
+                From = From + " mirrored", Speed = Speed, Step = Step, Hip = Hip,
+                Body = Body.Select((_, i) => Body[(i + half) % Body.Length].Mirrored()).ToArray(), Boots = new[] { Boots[1].Mirrored(), Boots[0].Mirrored() },
+            };
+        }
+    }
+
+    /// <summary>A whole man falling, in the frame he stood in: on the ground under him, looking along -Z.</summary>
+    public sealed class Fall
+    {
+        public required string From { get; init; }
+        public float Every;
+        public Vector3[] Pelvis = null!;
+        public Quaternion[] Hip = null!, Chest = null!, Head = null!;
+        public Vector3[][] Ankles = null!, Toes = null!, Knees = null!, Hands = null!, Elbows = null!;
+        public float Seconds => (Pelvis.Length - 1) * Every;
+    }
+
+    public static float Sample(float[] v, float share)
+    {
+        float x = Mathf.Clamp(share, 0, 1) * (v.Length - 1);
+        int i = Math.Min((int)x, v.Length - 2);
+        return Mathf.Lerp(v[i], v[i + 1], x - i);
+    }
+
+    /// <summary>By gait: walk, jog, run, crouched. Each with its mirror image after it.</summary>
+    public static Stride[][] Strides => Loaded.Value.Strides;
+    /// <summary>Out of standing, two steps, the left boot first; and what is left to settle once the last boot, the left, is down.</summary>
+    public static Piece[] Starts => Loaded.Value.Starts;
+    public static Piece[] Stops => Loaded.Value.Stops;
+    public static Piece[] Stands => Loaded.Value.Stands;
+    /// <summary>Something flies past his head.</summary>
+    public static Piece Duck => Loaded.Value.Duck;
+    public static Piece[] Downs => Loaded.Value.Downs;
+    public static Piece Up => Loaded.Value.Up;
+    /// <summary>Collapsing backwards, and coming down on his front.</summary>
+    public static Fall[] Falls => Loaded.Value.Falls;
+
+    private sealed record All(Stride[][] Strides, Piece[] Starts, Piece[] Stops, Piece[] Stands, Piece Duck, Piece[] Downs, Piece Up, Fall[] Falls);
+
+    private static readonly Lazy<All> Loaded = new(Load);
+
+    private static All Load()
+    {
+        using JsonDocument file = JsonDocument.Parse(FileAccess.GetFileAsString("res://assets/soldiers/motion/motion.json"));
+        JsonElement root = file.RootElement;
+        Stride[] strides(string kind) => root.GetProperty(kind).EnumerateArray().Select(ReadStride).SelectMany(s => new[] { s, s.Mirrored() }).ToArray();
+        Piece[] pieces(string kind) => root.GetProperty(kind).EnumerateArray().Select(ReadPiece).ToArray();
+        return new All(new[] { strides("walk"), strides("jog"), strides("run"), strides("crouch") }, pieces("start"), pieces("stop"), pieces("stand"),
+            pieces("duck")[0], pieces("down"), pieces("up")[0], root.GetProperty("fall").EnumerateArray().Select(ReadFall).ToArray());
+    }
+
+    private static Stride ReadStride(JsonElement e) => new()
+    {
+        From = Name(e), Speed = Number(e, "speed"), Step = Number(e, "step"), Hip = Number(e, "hip"), Body = Shifts(e.GetProperty("body")),
+        Boots = e.GetProperty("feet").EnumerateArray().Select(f => new BootTrack
+        {
+            Land = Number(f, "land"), Lift = Number(f, "lift"), Out = Number(f, "out"), Go = Numbers(f.GetProperty("go")), Side = Numbers(f.GetProperty("side")), Rise = Numbers(f.GetProperty("rise")),
+            Tilt = Numbers(f.GetProperty("tilt")), Roll = Numbers(f.GetProperty("roll")),
+        }).ToArray(),
+    };
+
+    private static Piece ReadPiece(JsonElement e)
+    {
+        BodyShift[] body = Shifts(e.GetProperty("body"));
+        return new Piece
+        {
+            From = Name(e), Body = body, Lift = e.TryGetProperty("lift", out JsonElement lift) ? lift.GetSingle() : 0,
+            Every = e.TryGetProperty("every", out JsonElement every) ? every.GetSingle() : Number(e, "seconds") / (body.Length - 1),
+        };
+    }
+
+    private static Fall ReadFall(JsonElement e)
+    {
+        Vector3[][] pair(string name) => e.GetProperty(name).EnumerateArray().Select(Places).ToArray();
+        return new Fall
+        {
+            From = Name(e), Every = Number(e, "every"), Pelvis = Places(e.GetProperty("pelvis")), Hip = Turns(e.GetProperty("hip")), Chest = Turns(e.GetProperty("chest")), Head = Turns(e.GetProperty("head")),
+            Ankles = pair("ankles"), Toes = pair("toes"), Knees = pair("knees"), Hands = pair("hands"), Elbows = pair("elbows"),
+        };
+    }
+
+    private static string Name(JsonElement e) => e.GetProperty("from").GetString() ?? "";
+
+    private static float Number(JsonElement e, string name) => e.GetProperty(name).GetSingle();
+
+    private static float[] Numbers(JsonElement e) => e.EnumerateArray().Select(x => x.GetSingle()).ToArray();
+
+    private static BodyShift[] Shifts(JsonElement e) => Numbers(e).Chunk(12).Select(v => new BodyShift { Place = new(v[0], v[1], v[2]), Hip = new(v[3], v[4], v[5]), Chest = new(v[6], v[7], v[8]), Head = new(v[9], v[10], v[11]) }).ToArray();
+
+    private static Vector3[] Places(JsonElement e) => Numbers(e).Chunk(3).Select(v => new Vector3(v[0], v[1], v[2])).ToArray();
+
+    private static Quaternion[] Turns(JsonElement e) => Numbers(e).Chunk(4).Select(v => new Quaternion(v[0], v[1], v[2], v[3]).Normalized()).ToArray();
+}
