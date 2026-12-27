@@ -32,6 +32,12 @@ shows [Jeff]: walls, buildings and props stand at any angle and size, and the he
 Stances: standing (eye 1.65, body 1.80 m) and crouching (eye 1.10, body 1.25; strides cost 1.6 times; changing costs 8).
 No prone for now [ours].
 
+Nobody walks through anybody [Jeff]. A way goes round a friend if that is no more than about two hexes longer; in a passage he squeezes past, for 4 points. One
+who has fallen is walked round or stepped over, and nobody ends his walk on him. Whoever puts his hand to a door, a switch or the core turns to it first, within
+its price, so that he looks in as the door opens [Jeff].
+
+The ways out are 8 m wide, and all the ground beyond them toward the edge of the map counts as well [Jeff].
+
 ## Turn order
 
 Individual initiative: everybody acts once a round, in an order rerolled each round from skill plus a little luck, shown on
@@ -107,7 +113,13 @@ alert, and bored guards do not.
 - Certainty decays when nothing confirms it. An alerted unit never goes back to relaxed.
 - A relaxed man gets no further than "searching" about somebody new within one turn, unless he is shot at, told, or bumped into. From
   a lit room into the dark, beyond 8 m, he notices half as well [ours].
-- A soldier who is alert, faces the place and has a clear line within 40 m makes out at once whoever a mate has in view [ours].
+- **Whoever is alert or fighting turns his head** [Jeff, 27 December 2026: "Enemies lost sight of too easy. This enemy should be trivial to see"]. He takes in
+  240 degrees, makes out a man in the open within 40 m in about 25 points, and keeps in view whom he has once made out for as long as there is a line,
+  even behind him. A new man behind him is only something that moves. What breaks sight is walls, cover, smoke, light and distance, not the way his feet
+  point. Both sides; relaxed and wary guards are as before, so creeping up on them works. To shoot behind him he turns, and pays for it.
+- **Something that only moved** (under 50) is a place, out by one or two hexes, and nothing else: not which way he looks, nor how he stands [Jeff: "Is this
+  leaking info about the enemy position?"]. The screen may say that somebody there might see you, never that he does. The same of a man last seen a round ago.
+- A soldier who is alert, has the place before him or to his side and a clear line within 40 m makes out at once whoever a mate has in view [ours].
 - Within 4 m, somebody alert knows of a man all round him, without turning. Somebody relaxed does not, and can be crept up on [ours, after
   Jeff found a man right beside him unseen].
 - A known man on a fixed post stays as a faint mark, and in the forecasts, until somebody has seen the place empty [ours].
