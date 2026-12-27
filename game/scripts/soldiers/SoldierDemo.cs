@@ -19,6 +19,7 @@ namespace Hexcom.Game.Soldiers;
 /// <item><c>--roles leader,officer</c> who stands there (default all); <c>--action aim|fire|walk|...</c>; <c>--crouch</c>; <c>--mood alert</c>.</item>
 /// <item><c>--view front|three|side|back|left|top|tactical</c>, <c>--away metres</c>, <c>--height m</c>, <c>--fov deg</c>, <c>--size 1920x1080</c>, <c>--tile 400x640</c>, <c>--cols n</c>.</item>
 /// <item><c>--action lean</c> past the end of a wall, or over it: <c>--edge m --face m --high m --thick m</c>, and with <c>--then back|die|fire --when s</c> what follows.</item>
+/// <item><c>--driven m/s</c> along a line of <c>--far m</c> as the battle does it, at <c>--speed</c> (2), crouched with <c>--low</c>.</item>
 /// <item><c>--draw outline|ghost</c>, <c>--hover</c>, <c>--portraits</c> all the portraits on one sheet, <c>--bench N</c> frame times with N of them walking, <c>--slide</c> how far a planted boot moves.</item>
 /// </list>
 /// </remarks>
@@ -225,6 +226,8 @@ public partial class SoldierDemo : Node3D
     }
 
     private bool _changed;
+    private float _driven;
+    private Vector3[] _starts = Array.Empty<Vector3>();
 
     // ---- pictures ----------------------------------------------------------------------------------------------------
 
@@ -234,6 +237,7 @@ public partial class SoldierDemo : Node3D
         int n = Has("strip") ? (int)Number("strip", 8) : 1;
         foreach (Soldier s in _men) s.Advance(1f);
         Vector3 start = _men[_men.Count / 2].GlobalPosition;
+        _starts = _men.Select(s => s.GlobalPosition).ToArray();
         if (Has("action")) foreach (Soldier s in _men) Play(s, _args["action"]);
         if (Has("prop")) Prop(_args["prop"]);
         float now = 0;
@@ -242,6 +246,21 @@ public partial class SoldierDemo : Node3D
             while (now < t - 1e-4f)
             {
                 float step = Math.Min(1 / 60f, t - now);
+                if (Has("driven"))
+                {
+                    // As the battle drives him: at a steady pace from the first moment, and stopped dead at the end.
+                    float speed = Number("speed", 2), pace = Number("driven", 2), whole = Number("far", 6);
+                    foreach (Soldier s in _men)
+                    {
+                        s.Speed = speed;
+                        float next = Math.Min(_driven + pace * speed * step, whole);
+                        Vector3 at = _starts[_men.IndexOf(s)] + Vector3.Forward * next;
+                        s.Move(at, 0, next > _driven ? pace : 0, Has("low"));
+                    }
+
+                    _driven = Math.Min(_driven + pace * speed * step, whole);
+                }
+
                 foreach (Soldier s in _men) s.Advance(step);
                 now += step;
                 if (!_changed && Has("then") && now >= Number("when", 1f))
@@ -377,7 +396,7 @@ public partial class SoldierDemo : Node3D
     /// <summary>The furthest any boot moves while it is meant to be on the ground, as the skeleton really stands.</summary>
     private Task Slide()
     {
-        foreach (string what in new[] { "walk", "patrol", "run", "crouchwalk", "corner", "turn", "crouch", "aim", "fire", "throw", "reload", "driven2x", "driven8x" })
+        foreach (string what in new[] { "walk", "patrol", "run", "crouchwalk", "corner", "turn", "crouch", "aim", "fire", "throw", "reload", "flinch", "driven1x", "driven2x", "driven3x", "driven8x" })
         {
             Soldier s = Soldier.Create(SoldierLook.Squad(SoldierRole.Leader));
             s.ByHand = true;
@@ -388,6 +407,7 @@ public partial class SoldierDemo : Node3D
             if (!driven) Play(s, what);
             else s.Speed = fast;
             float worst = 0, hands = 0, most = 0, gone = 0;
+            var slid = new List<float>(); var from = new Vector3?[2]; var far = new float[2];
             string when = "";
             for (int i = 0; i < 260; i++)
             {
@@ -401,10 +421,18 @@ public partial class SoldierDemo : Node3D
                 s.Advance(1 / 60f);
                 (float foot, float hand, float bend) = s.Errors();
                 if (foot > worst) { worst = foot; when = $"{i / 60f:0.00}"; }
+                for (int side = 0; side < 2; side++)
+                {
+                    Vector3? sole = s.Sole(side);
+                    if (sole is { } at && from[side] is { } was) far[side] = Math.Max(far[side], new Vector2(at.X - was.X, at.Z - was.Z).Length());
+                    else if (sole is { } set) { from[side] = set; far[side] = 0; }
+                    if (sole == null || i == 259) { if (from[side] != null) slid.Add(far[side] * 1000); from[side] = null; }
+                }
+
                 hands = Math.Max(hands, hand); most = Math.Max(most, bend);
             }
 
-            GD.Print($"{what,-11} boot off its mark by at most {worst * 100:0.0} cm (at {when} s); a hand off the weapon by at most {hands * 100:0.0} cm; ankle bent at most {most:0} degrees");
+            GD.Print($"{what,-11} boot off its mark by at most {worst * 100:0.0} cm (at {when} s); a hand off the weapon by at most {hands * 100:0.0} cm; ankle bent at most {most:0} degrees; {slid.Count} contacts slide {slid.DefaultIfEmpty().Average():0.0} mm on the mean, {slid.DefaultIfEmpty().Max():0.0} at most");
             s.QueueFree();
         }
 

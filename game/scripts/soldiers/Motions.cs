@@ -17,6 +17,9 @@ internal abstract class Motion
     /// <summary>Seconds it takes from end to end, for a motion that can be driven by <see cref="Share"/>.</summary>
     public virtual float Whole => 0;
 
+    /// <summary>It keeps to the speed of play; otherwise he does it hardly faster than life, whatever that speed is.</summary>
+    public virtual bool OnTheClock => false;
+
     public virtual void Begin(Soldier s) { }
 
     /// <summary>Moves on by <paramref name="dt"/>; true when finished.</summary>
@@ -39,7 +42,9 @@ internal sealed class Clip : Motion
     private readonly List<(float At, Action<Soldier> Do)> _events = new();
     private int _fired;
 
-    public bool Holds { get; init; }
+    public bool Timed { get; init; }
+
+    public override bool OnTheClock => Timed;
 
     public Clip Key(float at, Edit? edit, Way way = Way.Smooth) { _keys.Add((at, edit, way)); return this; }
 
@@ -77,6 +82,8 @@ internal sealed class WalkMotion : Motion
 
     public WalkMotion(IReadOnlyList<Vector3> points, SoldierPace pace) { _points = points; _pace = pace; }
 
+    public override bool OnTheClock => true;
+
     public override void Begin(Soldier s)
     {
         var all = new List<Vector3>(_points.Count + 1);
@@ -104,7 +111,7 @@ internal sealed class WalkMotion : Motion
         float step = Mathf.Min(_speed * dt, left);
         _gone += step;
         s.WantsYaw = _route.Heading(Mathf.Min(_gone + 0.22f, _route.Length));
-        s.Stride(_route.At(_gone), step, _pace, ahead =>
+        s.Stride(_route.At(_gone), step, s.Speed > 1 ? dt / s.Speed : dt, ahead =>
         {
             float to = _gone + ahead;
             Vector3 at = _route.At(to);
@@ -124,6 +131,8 @@ internal sealed class FaceMotion : Motion
 
     public FaceMotion(Func<Soldier, float> yaw) => _yaw = yaw;
 
+    public override bool OnTheClock => true;
+
     public override bool Step(Soldier s, float dt)
     {
         Time += dt;
@@ -140,6 +149,8 @@ internal sealed class WaitMotion : Motion
     private readonly Action<Soldier>? _begin;
 
     public WaitMotion(float seconds, Action<Soldier>? begin = null) { _seconds = seconds; _begin = begin; }
+
+    public override bool OnTheClock => true;
 
     public override void Begin(Soldier s) => _begin?.Invoke(s);
 
@@ -160,6 +171,11 @@ internal sealed class VaultMotion : Motion
     private float _far, _wall;
     private bool _planted;
 
+    /// <summary>Where the way over begins, if he was not quite there yet.</summary>
+    public Vector3? Start { get; init; }
+
+    private Vector3 _short;
+
     /// <param name="middle">How far along the way the middle of the wall is, 0 to 1.</param>
     /// <param name="thick">How much of the way it takes up, metres.</param>
     /// <param name="clear">What is open above the top of it.</param>
@@ -169,7 +185,8 @@ internal sealed class VaultMotion : Motion
 
     public override void Begin(Soldier s)
     {
-        _from = s.Ground0;
+        _from = Start ?? s.Ground0;
+        _short = (s.Ground0 - _from).LimitLength(1.5f);
         Vector3 d = _to - _from; d.Y = 0;
         _far = d.Length(); _wall = _far * _middle; _along = d.Normalized();
         s.Yaw = s.WantsYaw = Route.Heading(d.Normalized());
@@ -179,7 +196,7 @@ internal sealed class VaultMotion : Motion
     {
         Time += dt;
         float t = Mathf.Clamp(Time / Run, 0, 1);
-        s.Place(_from.Lerp(_to, _far < 0.01f ? t : Along(t) / _far));
+        s.Place(_from.Lerp(_to, _far < 0.01f ? t : Along(t) / _far) + _short * (1 - Mathf.SmoothStep(0, 0.2f, t)));
         if (t > 0.90f && !_planted)
         {
             // Down: what is left is to straighten up.

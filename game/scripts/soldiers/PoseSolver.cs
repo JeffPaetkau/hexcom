@@ -11,6 +11,8 @@ public struct FootState
     public float Yaw;
     /// <summary>Degrees: above zero the heel is up and he stands on the ball; below, the toes are up and he stands on the heel.</summary>
     public float Pitch;
+    /// <summary>1: the toes stay level while the heel is up; 0: they go with the boot.</summary>
+    public float Flat;
 }
 
 /// <summary>Turns a <see cref="Pose"/> and two boots into bone turns: hands reach the weapon and soles stay where they were put.</summary>
@@ -49,6 +51,14 @@ public sealed class PoseSolver
     {
         Basis hip = Rig.Turn(p.Hip), chest = Rig.Turn(p.Chest);
         Quaternion hipQ = hip.GetRotationQuaternion(), chestQ = chest.GetRotationQuaternion();
+        WholeBody? body = p.Real > 0 ? p.Body : null;
+        float real = p.Real;
+        if (body != null)
+        {
+            hipQ = hipQ.Slerp(body.Hip, real); chestQ = chestQ.Slerp(body.Chest, real);
+            hip = new Basis(hipQ); chest = new Basis(chestQ);
+        }
+
         FootState l = left, r = right;
         Transform3D ankleL = Ankle(l), ankleR = Ankle(r);
         if (p.Loose > 0)
@@ -58,8 +68,15 @@ public sealed class PoseSolver
             ankleR = ankleR.InterpolateWith(new Transform3D(pointR, p.LooseR), p.Loose);
         }
 
+        if (body != null)
+        {
+            ankleL = ankleL.InterpolateWith(new Transform3D(Sole(body, 0), body.Ankle[0]), real);
+            ankleR = ankleR.InterpolateWith(new Transform3D(Sole(body, 1), body.Ankle[1]), real);
+        }
+
         // The hips come down until both boots can be reached; a leg is never stretched.
-        Vector3 pelvis = p.Pelvis;
+        Vector3 pelvis = body != null ? p.Pelvis.Lerp(body.Pelvis, real) : p.Pelvis;
+        if (body == null || real < 0.5f)
         pelvis.Y = Mathf.Min(pelvis.Y, Mathf.Min(Reachable(pelvis, hip, ankleL.Origin, false), Reachable(pelvis, hip, ankleR.Origin, true)));
 
         Joints[Rig.Pelvis] = pelvis; Turns[Rig.Pelvis] = hip;
@@ -71,6 +88,7 @@ public sealed class PoseSolver
         look.Y = p.Chest.Y + Mathf.Clamp(look.Y - p.Chest.Y, -78, 78);
         look.X = p.Chest.X + Mathf.Clamp(look.X - p.Chest.X, -55, 45);
         Quaternion headQ = Rig.Turn(look).GetRotationQuaternion();
+        if (body != null) headQ = headQ.Slerp(body.Head, real);
         Turns[Rig.Neck] = new Basis(chestQ.Slerp(headQ, 0.45f));
         Turns[Rig.Head] = new Basis(headQ);
         Place(Rig.Head);
@@ -106,11 +124,20 @@ public sealed class PoseSolver
         var freeR = new Transform3D(chest * new Basis(p.RightTurn), shoulders + chest * p.RightHand);
         var freeL = new Transform3D(chest * new Basis(p.LeftTurn), shoulders + chest * p.LeftHand);
         (OpenL, OpenR) = (p.LeftOpen, p.RightOpen);
-        Arm(true, freeR.InterpolateWith(gripR, Ease(p.RightOn)), chest * p.RightElbow, p.RightOpen);
-        Arm(false, freeL.InterpolateWith(gripL, Ease(p.LeftOn)), chest * p.LeftElbow, p.LeftOpen);
+        Vector3 poleR = chest * p.RightElbow, poleL = chest * p.LeftElbow, kneeL = p.KneeL, kneeR = p.KneeR;
+        if (body != null)
+        {
+            freeL = freeL.InterpolateWith(Hand(body, 0, shoulders), real); freeR = freeR.InterpolateWith(Hand(body, 1, shoulders), real);
+            poleL = poleL.Lerp(body.Elbow[0] - shoulders, real); poleR = poleR.Lerp(body.Elbow[1] - shoulders, real);
+            kneeL = kneeL.Lerp((body.Knee[0] - body.Pelvis.Lerp(body.Ankle[0], 0.5f)) * 3, real); kneeR = kneeR.Lerp((body.Knee[1] - body.Pelvis.Lerp(body.Ankle[1], 0.5f)) * 3, real);
+        }
 
-        Leg(false, ankleL, p.KneeL, l, p.Loose);
-        Leg(true, ankleR, p.KneeR, r, p.Loose);
+        Arm(true, freeR.InterpolateWith(gripR, Ease(p.RightOn)), poleR, p.RightOpen);
+        Arm(false, freeL.InterpolateWith(gripL, Ease(p.LeftOn)), poleL, p.LeftOpen);
+
+        float loose = Mathf.Max(p.Loose, body != null ? real : 0);
+        Leg(false, ankleL, kneeL, l, loose);
+        Leg(true, ankleR, kneeR, r, loose);
     }
 
     public void Write(Skeleton3D skeleton)
@@ -122,6 +149,26 @@ public sealed class PoseSolver
             Basis local = parent < 0 ? Turns[i] : Turns[parent].Transposed() * Turns[i];
             skeleton.SetBonePoseRotation(i, local.Orthonormalized().GetRotationQuaternion());
         }
+    }
+
+    /// <summary>A boot along the line from the ankle to the toes, the sole away from the knee.</summary>
+    private static Basis Sole(WholeBody body, int side)
+    {
+        Vector3 fore = (body.Toe[side] - body.Ankle[side]).Normalized(), up = (body.Knee[side] - body.Ankle[side]).Normalized();
+        Vector3 x = fore.Cross(up);
+        if (x.LengthSquared() < 1e-4f) return new Basis(body.Hip);
+        x = x.Normalized();
+        // The foot joint looks a little downward to the toes when the sole is level.
+        return new Basis(x, x.Cross(fore).Normalized(), -fore).Orthonormalized() * Rig.Turn(-18, 0, 0);
+    }
+
+    /// <summary>A hand hanging on at the end of its forearm.</summary>
+    private static Transform3D Hand(WholeBody body, int side, Vector3 shoulders)
+    {
+        Vector3 fingers = (body.Hand[side] - body.Elbow[side]).Normalized();
+        Vector3 palm = Vector3.Down - fingers * Vector3.Down.Dot(fingers);
+        if (palm.LengthSquared() < 0.02f) palm = (body.Pelvis - shoulders).Cross(fingers);
+        return new Transform3D(new Basis(Pose.Palm(fingers, palm)), body.Hand[side] + fingers * 0.08f);
     }
 
     public static Basis LookAlong(Vector3 direction)
@@ -173,7 +220,7 @@ public sealed class PoseSolver
         Place(thigh);
         TwoBones(thigh, shin, sole, ankle.Origin, pole, Vector3.Forward);
         Turns[sole] = ankle.Basis;
-        Turns[toes] = foot.Pitch > 0 && loose < 0.5f ? Rig.Turn(0, foot.Yaw, 0) : ankle.Basis;
+        Turns[toes] = foot.Pitch > 0 && loose < 0.5f && foot.Flat > 0.01f ? new Basis(ankle.Basis.GetRotationQuaternion().Slerp(Rig.Turn(0, foot.Yaw, 0).GetRotationQuaternion(), foot.Flat)) : ankle.Basis;
         Place(toes);
     }
 
