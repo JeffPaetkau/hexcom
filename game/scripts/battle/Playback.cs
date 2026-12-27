@@ -13,7 +13,8 @@ namespace Hexcom.Game.Play;
 
 /// <summary>
 /// Plays what happened, in order, on the battle's own clock: a tick is a tenth of a second, so two things that overlapped are seen to.
-/// The clock jumps over any stretch in which nothing the squad knows of happens, so a hidden enemy's turn takes no time and gives nothing away.
+/// A stretch in which nothing the squad knows of happens goes by quickly, in a time that depends on its length alone (<see cref="Elapse"/>), so a hidden
+/// enemy's turn is felt as time and as nothing else.
 /// </summary>
 /// <remarks>
 /// An event begins when the clock reaches it. Most run on the clock (a step). Some hold it (a shot in flight, the camera on its way), since
@@ -38,7 +39,8 @@ public sealed partial class Playback : Node
     private readonly Effects _effects;
     private readonly Marks _marks;
     private readonly BattleHud _hud;
-    private double _clock;
+    private readonly Elapse _elapse = new();
+    private double _clock, _frame;
     private int _attended = -1;
 
     public Playback(Referee referee, Stage stage, Cast cast, CameraWork eye, SiteView site, Effects effects, Marks marks, BattleHud hud, Footing footing)
@@ -106,7 +108,9 @@ public sealed partial class Playback : Node
             else _waiting.Add(item);
         }
 
+        _hud.Clock = _clock;
         if (Paused) return;
+        _frame = delta;
         if (Instant)
         {
             PlayAtOnce();
@@ -125,7 +129,7 @@ public sealed partial class Playback : Node
         var holding = false;
         foreach (var act in _acts) holding |= act.Holds;
         // It stands still while the player thinks. Let it run on, and his next order is long overdue by the time it is given: the man is there at once.
-        if (!holding && (_acts.Count > 0 || _waiting.Count > 0)) _clock += left * TicksPerSecond;
+        if (!holding && _acts.Count > 0) _clock += left * TicksPerSecond;
 
         Begin();
         for (var i = _acts.Count - 1; i >= 0; i--)
@@ -143,7 +147,14 @@ public sealed partial class Playback : Node
         _begun.Clear();
     }
 
-    /// <summary>Begin everything the clock has reached, and jump it forward when nothing is going on.</summary>
+    /// <summary>Bring the clock on to a moment ahead while nothing is going on. False while it is still on its way there.</summary>
+    private bool Reach(double at)
+    {
+        if (at > _clock && _frame > 0) (_clock, _frame) = (_elapse.Step(_clock, at, _frame, Hurrying, _stage.Active is not null), 0);
+        return at <= _clock;
+    }
+
+    /// <summary>Begin everything the clock has reached, and move it on when nothing is going on.</summary>
     private void Begin()
     {
         while (_waiting.Count > 0)
@@ -154,7 +165,7 @@ public sealed partial class Playback : Node
             if (_waiting[0] is Snapshot snapshot)
             {
                 // A snapshot sets everybody where the rules have them, so what is still moving must arrive first.
-                if (_acts.Count > 0 || _begun.Count > 0) return;
+                if (_acts.Count > 0 || _begun.Count > 0 || !Reach(snapshot.Clock)) return;
                 _waiting.RemoveAt(0);
                 _clock = snapshot.Clock;
                 _stage.Set(snapshot);
@@ -163,11 +174,7 @@ public sealed partial class Playback : Node
             }
 
             var next = (BattleEvent)_waiting[0];
-            if (next.At > _clock)
-            {
-                if (_acts.Count > 0 || _begun.Count > 0) return;
-                _clock = next.At;
-            }
+            if (next.At > _clock && (_acts.Count > 0 || _begun.Count > 0 || !Reach(next.At))) return;
 
             if (_attended != next.Index)
             {

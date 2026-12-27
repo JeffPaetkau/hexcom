@@ -131,7 +131,7 @@ public static class HudStyle
     public static float WordsOver(this CanvasItem on, Vector2 at, string text, Font font, int size, Color colour)
     {
         var baseline = at + new Vector2(0, Mathf.Round(size * 0.80f));
-        on.DrawStringOutline(font, baseline, text, HorizontalAlignment.Left, -1, size, 6, new Color(Dark, 0.55f * colour.A));
+        on.DrawStringOutline(font, baseline, text, HorizontalAlignment.Left, -1, size, 4, new Color(Dark, 0.6f * colour.A));
         on.DrawString(font, baseline, text, HorizontalAlignment.Left, -1, size, colour);
         return Width(text, font, size);
     }

@@ -585,9 +585,10 @@ public partial class TagLayer : HudPart
             var shape = new Rect2(-8, -8, worded ? 20 + words : 16, second != "" && worded ? 25 : 17);
             var at = Seat("m:" + m.Id, on, shape, out var mirrored).Round();
 
-            // Never a diamond, so that a diamond always is a living enemy.
+            // Never a diamond, so that a diamond always is a living enemy. What was heard or moved has its sign on the ground already.
+            var onGround = m.Kind is MarkerKind.Sound or MarkerKind.Movement;
             if (See(m.At, out var foot)) DrawLine(at + new Vector2(0, 6), foot, colour.Fade(0.45f * alpha), 1, true);
-            Sign(m.Kind, at, colour.Fade(alpha));
+            if (!onGround) Sign(m.Kind, at, colour.Fade(alpha));
             if (worded)
             {
                 var x = mirrored ? at.X - 10 - words : at.X + 10;
@@ -619,14 +620,11 @@ public partial class TagLayer : HudPart
         if (See(m.At, out var foot)) Zone(new Rect2(on.X - 10, on.Y, 20, Mathf.Max(12, foot.Y - on.Y)), m.Id, null);
     }
 
-    /// <summary>A square for a place the mission knows, a circle for something heard, a cross for a place that is only believed.</summary>
+    /// <summary>A square for a place the mission knows, a cross for a place that is only believed.</summary>
     private void Sign(MarkerKind kind, Vector2 at, Color colour)
     {
         switch (kind)
         {
-            case MarkerKind.Sound or MarkerKind.Movement:
-                DrawArc(at, 4, 0, Mathf.Tau, 20, colour, 1.3f, true);
-                break;
             case MarkerKind.ThinksHere:
                 this.Cross(at, 4, colour);
                 break;
@@ -699,8 +697,8 @@ public partial class TagLayer : HudPart
             var at = ground + new Vector2(0, -30);
             DrawLine(ground, at + new Vector2(0, 9), colour.Fade(0.8f), 1f, true);
             this.Fill(Diamond(ground, 3), colour);
-            var note = $"{i + 1}   {Seconds(o.Lands)} s";
-            var plate = new Rect2(at.X - 8, at.Y - 9, HudStyle.Width(note, Strong, 14) + 14, 18);
+            var note = $"{i + 1} in {Seconds(o.Lands)} s";
+            var plate = new Rect2(at.X - 9, at.Y - 9, HudStyle.Width(note, Strong, 14) + 14, 18);
             DrawRect(plate, new Color(Dark, 0.7f));
             if (lit) this.Outline(plate, colour);
             this.Words(at + new Vector2(-2, -7), note, Strong, 14, lit ? Ink : colour);
@@ -729,15 +727,16 @@ public partial class TagLayer : HudPart
         var spot = middle + way * reach;
         foreach (var other in _taken)
             if (other.Grow(12).HasPoint(spot)) spot.Y += spot.Y > middle.Y ? -30 : 30;
-        _taken.Add(new Rect2(spot - new Vector2(16, 16), new Vector2(32, 32)));
 
         // An arrow at the edge and the name inside of it, on the side where there is room.
         var side = way.Orthogonal() * 4.5f;
         this.Fill(new[] { spot + way * 8, spot - way * 3 + side, spot - way * 3 - side }, colour);
         var wide = HudStyle.Width(words, Strong, 13);
         var name = new Vector2(Mathf.Clamp(spot.X - wide / 2f - way.X * (wide / 2f + 10), 12, Home.Size.X - 12 - wide), spot.Y - 7 - way.Y * 14);
+        for (var step = 0; step < 6 && _taken.Any(t => t.Intersects(new Rect2(name, wide, 15))); step++) name.Y += spot.Y > middle.Y ? -16 : 16;
         this.WordsOver(name, words, Strong, 13, colour);
         _taken.Add(new Rect2(name, wide, 15).Grow(2));
+        _taken.Add(new Rect2(spot - new Vector2(9, 9), new Vector2(18, 18)));
         Zone(new Rect2(spot - new Vector2(15, 15), new Vector2(30, 30)), id, () => Hud.RaiseClick(id));
     }
 
