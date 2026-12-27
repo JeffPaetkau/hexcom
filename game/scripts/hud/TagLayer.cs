@@ -407,7 +407,8 @@ public partial class TagLayer : HudPart
             {
                 var spot = on + new Vector2(0, -14);
                 this.Cross(spot, 4, Red);
-                this.WordsOver(spot + new Vector2(9, -7), s.Name, Strong, 14, Soft);
+                Under(new Rect2(spot.X + 9, spot.Y - 7, HudStyle.Width(s.Name, Strong, 14), 16), 1);
+                this.Words(spot + new Vector2(9, -7), s.Name, Strong, 14, Soft);
                 _taken.Add(new Rect2(spot + new Vector2(-6, -9), new Vector2(18 + HudStyle.Width(s.Name, Strong, 14), 18)));
                 continue;
             }
@@ -736,14 +737,15 @@ public partial class TagLayer : HudPart
         if (way.Y > 0.001f) reach = Mathf.Min(reach, (room.End.Y - middle.Y) / way.Y);
         if (way.Y < -0.001f) reach = Mathf.Min(reach, (room.Position.Y - middle.Y) / way.Y);
         var spot = middle + way * reach;
-        for (var step = 0; step < 12 && _taken.Any(t => t.Grow(10).HasPoint(spot)); step++) spot.Y += spot.Y > middle.Y ? -16 : 16;
 
-        // An arrow at the edge and the name inside of it, on the side where there is room.
+        // An arrow at the edge and the name inside of it. They step out of the way of tags together: a name by itself says nothing of where.
+        var wide = HudStyle.Width(words, Strong, 13);
+        Vector2 Name() => new(Mathf.Clamp(spot.X - wide / 2f - way.X * (wide / 2f + 10), 12, Home.Size.X - 12 - wide), spot.Y - 7 - way.Y * 14);
+        var down = spot.Y > middle.Y ? -16 : 16;
+        for (var step = 0; step < 14 && _taken.Any(t => t.Grow(10).HasPoint(spot) || t.Intersects(new Rect2(Name(), wide, 15))); step++) spot.Y += down;
+        var name = Name();
         var side = way.Orthogonal() * 4.5f;
         this.Fill(new[] { spot + way * 8, spot - way * 3 + side, spot - way * 3 - side }, colour);
-        var wide = HudStyle.Width(words, Strong, 13);
-        var name = new Vector2(Mathf.Clamp(spot.X - wide / 2f - way.X * (wide / 2f + 10), 12, Home.Size.X - 12 - wide), spot.Y - 7 - way.Y * 14);
-        for (var step = 0; step < 6 && _taken.Any(t => t.Intersects(new Rect2(name, wide, 15))); step++) name.Y += spot.Y > middle.Y ? -16 : 16;
         Under(new Rect2(name, wide, 15), 1);
         this.Words(name, words, Strong, 13, colour);
         _taken.Add(new Rect2(name, wide, 15).Grow(2));
