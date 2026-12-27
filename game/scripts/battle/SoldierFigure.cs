@@ -14,10 +14,13 @@ public sealed class SoldierFigure : IFigure
     private Showing _showing = Showing.Solid;
     private bool _placed;
 
-    public SoldierFigure(SoldierLook look, Func<Vector3, float>? solid = null)
+    public SoldierFigure(SoldierLook look, Solids? solid = null, Solids? barrier = null)
     {
         _soldier = Soldier.Create(look);
-        _soldier.Solid = solid;
+        if (solid is not null) _soldier.Solid = solid.Depth;
+        if (barrier is null) return;
+        _soldier.Barrier = barrier.Depth;
+        _soldier.Away = barrier.Away;
     }
 
     public Node3D Node => _soldier;
@@ -37,7 +40,7 @@ public sealed class SoldierFigure : IFigure
     public void Cross(Crossing crossing, float share)
     {
         CrossedOn = Engine.GetProcessFrames();
-        if (crossing.Height is { } height) _soldier.MoveOver(crossing.To, height, crossing.Middle, share);
+        if (crossing.Height is { } height) _soldier.MoveOver(crossing.To, height, crossing.Middle, crossing.Thick, crossing.Clear, share);
         else _soldier.MoveUp(crossing.To, share);
     }
 

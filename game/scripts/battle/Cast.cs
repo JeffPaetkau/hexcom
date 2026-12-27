@@ -241,8 +241,9 @@ public sealed partial class Cast : Node3D
             if (actor.Showing == Showing.Hidden || (standingOnly && actor.Down)) continue;
 
             var top = actor.Crouched ? 1.25f : 1.85f;
-            var low = actor.Feet + Vector3.Up * 0.35f;
-            var points = Geometry3D.GetClosestPointsBetweenSegments(origin, origin + direction * 600f, low, actor.Feet + Vector3.Up * (top - 0.25f));
+            // Where he is drawn, which beside a wall or leaning is not quite where he belongs.
+            var feet = actor.Down ? actor.Feet : actor.Figure.Node.GlobalPosition with { Y = actor.Feet.Y };
+            var points = Geometry3D.GetClosestPointsBetweenSegments(origin, origin + direction * 600f, feet + Vector3.Up * 0.35f, feet + Vector3.Up * (top - 0.25f));
             var gap = points[0].DistanceTo(points[1]);
             var along = origin.DistanceTo(points[0]);
             if (gap > 0.42f || along >= nearest) continue;

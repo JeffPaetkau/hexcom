@@ -76,7 +76,7 @@ public partial class Soldier
 
     /// <summary>
     /// How deep a place in the world is inside something solid, metres; below zero, about how far off it is. With it he keeps his legs out of the
-    /// walls he leans past, his weapon out of one he stands close to, and does not fall into one.
+    /// walls he leans past and does not fall into one.
     /// </summary>
     public System.Func<Vector3, float>? Solid { get; set; }
 
@@ -195,31 +195,12 @@ public partial class Soldier
         GlobalPosition += _slide * (Ease(_slid) - was);
     }
 
-    // ---- too close to a wall for the weapon ---------------------------------------------------------------------------
-
-    private bool _tight;
-    private float _tucked, _looked;
-
-    /// <summary>Standing with a wall where the barrel would be, he holds it upright.</summary>
-    private void MindTheWall(float dt)
-    {
-        _tucked = Mathf.MoveToward(_tucked, _tight ? 1 : 0, dt / 0.3f);
-        if ((_looked -= dt) > 0) return;
-        _looked = 0.25f;
-        _tight = false;
-        if (Solid is not { } solid || _target != null || _motion != null || _gait.Active || _fallen != null || Mood < SoldierMood.Alert) return;
-        Pose p = Wanted();
-        _trial.Solve(p, Boot(0), Boot(1), _weapon, Vector3.Forward, Vector3.Zero);
-        for (int i = 2; i <= 6 && !_tight; i++) _tight = solid(ToGlobal(_trial.Gun * _weapon.Muzzle with { Z = _weapon.Muzzle.Z * i / 6f })) > -0.02f;
-    }
-
     private static readonly Vector3 EyeInHead = new(0, 0.09f, -0.10f);
 
     private static float Ease(float t) => t * t * (3 - 2 * t);
 
     private void ForgetLean()
     {
-        _tight = false; _tucked = 0;
         _lean = _next = null; _leaning = false; _out = 0; _shifted = _carry = Vector3.Zero;
     }
 
@@ -227,6 +208,7 @@ public partial class Soldier
     private void StayOut()
     {
         _shifted = Vector3.Zero;
+        ForgetWalls(); _fresh = false;
         if (_lean is { } l) _lean = l with { Shift = Vector3.Zero, Inner = -1 };
         _leaning = false; _next = null; _carry = Vector3.Zero;
     }
@@ -234,8 +216,8 @@ public partial class Soldier
     /// <summary>Takes the lean off the place he is at, for whatever moves him over the ground.</summary>
     private void StepBack()
     {
-        GlobalPosition -= _shifted;
-        _shifted = Vector3.Zero;
+        GlobalPosition -= _shifted + _asideIn;
+        _shifted = _asideIn = Vector3.Zero;
     }
 
     private void LeanOn(float dt)
@@ -257,7 +239,7 @@ public partial class Soldier
         // Aside first and up to the edge after, so that he goes round the corner and not through it.
         var facing = new Basis(Vector3.Up, lean.Yaw);
         Vector3 own = facing.Inverse() * lean.Shift;
-        _shifted = facing * new Vector3(own.X * Ease(Mathf.Min(1, _out / 0.85f)), 0, own.Z * Ease(own.Z < 0 ? Mathf.Max(0, _out - 0.3f) / 0.7f : Mathf.Min(1, _out / 0.7f)));
+        _shifted = facing * new Vector3(own.X * Ease(Mathf.Min(1, _out / 0.85f)), 0, own.Z * Ease(own.Z < 0 ? Mathf.Max(0, _out - 0.42f) / 0.58f : Mathf.Min(1, _out / 0.7f)));
         _carry *= Mathf.Exp(-dt / 0.07f);
         _shifted += _carry;
         GlobalPosition += _shifted;
@@ -266,20 +248,20 @@ public partial class Soldier
 
     private void LeanPose(ref Pose p)
     {
-        float raised = Ease(_tucked);
+        float raised = 0;
         if (_lean is { } lean)
         {
             float k = Ease(_out);
             Tilted(ref p, lean, k);
             LeanLegs(ref p, lean, k);
-            raised = Mathf.Max(raised * (1 - k), Mathf.SmoothStep(0, 0.2f, _out) * (1 - Mathf.SmoothStep(0.55f, 0.95f, _out)));
+            raised = Mathf.SmoothStep(0, 0.2f, _out) * (1 - Mathf.SmoothStep(0.55f, 0.95f, _out));
         }
 
         // The weapon stays upright against him until he is past the edge, and comes down on the target then.
         if (raised <= 0 || Dead) return;
         Pose q = p;
         q.Aiming = 0; q.RightOn = q.LeftOn = 1;
-        q.Hold(new(0.09f, -0.20f, -0.22f), 12, 72, 0);
+        HoldUpright(ref q);
         p = Pose.Lerp(p, q, raised);
     }
 
@@ -300,9 +282,7 @@ public partial class Soldier
         p.FootL.Z += lean.Back * k; p.FootR.Z += lean.Back * 0.5f * k;
         if (!lean.Mirror) return;
         Pose q = p;
-        q.FootL = new(-p.FootR.X, -p.FootR.Y, p.FootR.Z); q.FootR = new(-p.FootL.X, -p.FootL.Y, p.FootL.Z);
-        (q.HeelL, q.HeelR) = (p.HeelR, p.HeelL);
-        q.KneeL = p.KneeR with { X = -p.KneeR.X }; q.KneeR = p.KneeL with { X = -p.KneeL.X };
+        SwapLegs(ref q);
         p = Pose.Lerp(p, q, k);
     }
 

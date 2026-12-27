@@ -19,12 +19,14 @@ internal sealed class WallWatch(Solids solids)
             if (a.Down || a.Showing == Showing.Hidden || a.Figure is not SoldierFigure figure) continue;
             _frames++;
             var walks = frame - a.MovedOn <= 1;
+            // Whoever climbs through a window does it where the pane was.
+            var over = frame - figure.CrossedOn <= 1;
             if (walks) _moving++;
             foreach (var g in figure.Outline().GroupBy(p => Core.Contains(p.Part) ? "body" : p.Part == "Weapon" ? "weapon" : p.Part.Contains("Foot") || p.Part.Contains("Shin") || p.Part.Contains("Thigh") || p.Part.Contains("Toe") ? "legs" : "arms"))
             {
-                var worst = g.Select(p => (p.Part, p.At, In: solids.Inside(p.At))).MaxBy(p => p.In.Depth);
+                var worst = g.Select(p => (p.Part, p.At, In: solids.Inside(p.At, panes: !over))).MaxBy(p => p.In.Depth);
                 if (worst.In.Depth <= 0.02f) continue;
-                var key = (g.Key, $"{(walks ? frame - figure.CrossedOn <= 1 ? "vaulting" : "walking" : "still")} {worst.In.Name}");
+                var key = (g.Key, $"{(walks ? over ? "vaulting" : "walking" : "still")} {worst.In.Name}");
                 var was = _found.GetValueOrDefault(key);
                 _found[key] = (was.Frames + 1, Mathf.Max(was.Deepest, worst.In.Depth), worst.In.Depth > was.Deepest ? $"{worst.Part} at {worst.At.X:0.0},{worst.At.Y:0.0},{worst.At.Z:0.0} feet {a.Feet.X:0.00},{a.Feet.Z:0.00}{(a.Crouched ? " crouched" : "")} #{a.Id}" : was.Where);
             }
