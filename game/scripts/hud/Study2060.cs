@@ -197,7 +197,7 @@ public partial class Study2060 : HudPart
         if (State.Mission is { } m)
         {
             T(28, 18, m.Objective, 18, Clear, 560);
-            T(28, 41, m.AlarmRaised && m.ReliefIn is { } n ? $"Alarm. Relief in {n}" : m.Next ?? "", 15, m.AlarmRaised ? Red : Mist);
+            T(28, 41, m.AlarmRaised ? m.ReliefIn is { } n ? n > 0 ? $"Alarm. Relief in {n}" : "Relief is here" : "Alarm" : m.Next ?? "", 15, m.AlarmRaised ? Red : Mist);
         }
         TR(w - 28, 16, ClockPart.Say(Hud.Clock), 24, Clear, 520);
         TR(w - 28, 43, $"Round {State.Round}", 15, Mist);
@@ -415,6 +415,7 @@ public partial class Study2060 : HudPart
         var (w, h) = (Home.Size.X, Home.Size.Y);
         var s = State.Soldier!;
         this.ShadeFromTop(new Rect2(0, 0, w, 84), 0.7f);
+        _taken.Add(new Rect2(w - 268, h - 104 - 262, 248, 242).Grow(8));
         World(true);
 
         // One line along the top: when, what for, and who comes next.
@@ -422,7 +423,7 @@ public partial class Study2060 : HudPart
         T(136, 13, $"Round {State.Round}", 14, Mist);
         if (State.Mission is { } m)
         {
-            if (m.AlarmRaised) T(136, 30, m.ReliefIn is { } n ? $"Relief in {n}" : "Alarm", 14, Red);
+            if (m.AlarmRaised) T(136, 30, m.ReliefIn is { } n ? n > 0 ? $"Relief in {n}" : "Relief is here" : "Alarm", 14, Red);
             V(232, 14, 32, Mist.Fade(0.4f));
             T(246, 13, m.Objective, 17, Clear, 560);
             T(246, 34, m.Next ?? "", 14, Mist);
@@ -439,7 +440,7 @@ public partial class Study2060 : HudPart
             if (ours && slot.Portrait is not null) Portrait(new Rect2(x, 12, 26, 32), slot.Portrait, slot.Role, colour: true);
             else if (slot.Mind is { } mind2) this.Hostile(new Vector2(x + 13, 27), 11, HudIcons.Of(mind2), tint);
             else this.Outline(Diamond(new Vector2(x + 13, 27), 8), tint, 1.6f);
-            T(x + 33, 12, slot.Name, 16, i == 0 ? Clear : tint, i == 0 ? 620 : 540);
+            T(x + 33, 12, slot.ShapeOnly ? "Someone" : slot.Name, 16, i == 0 ? Clear : tint, i == 0 ? 620 : 540);
             T(x + 33, 30, i == 0 ? "now" : slot.Mind is { } mind3 ? Words(mind3) : slot.Holding ? "holding" : "", 13, i == 0 ? Ice : Mist);
             if (i == 0) H(x, 46, wide - 18, Ice, 2.6f);
             x += wide;
