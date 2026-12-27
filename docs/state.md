@@ -12,16 +12,16 @@ Time must be felt to pass when others act unseen.
 
 **New since then, not yet judged by Jeff**
 - The station from scans; both armies in cloth and real kit with one service rifle; eleven faces.
-- Movement from recordings (walk, run, limp, falls, idling); trained aim and ready positions. Drawn speed is capped at human pace.
+- Movement from recordings (walk, run, limp, idling); trained aim and ready positions. Drawn speed is capped at human pace.
 - Gunfire and steps from recordings, with distance, walls and echo. No stings, music off.
 - A sober screen with a mission clock that runs on while others act unseen.
 - The camera behind the active soldier (M; the free one is the default). A guard not in sight now is a veil in the shape of a soldier.
 
-**How hard it is.** On Normal a bot wins 77 of 160 raids with trainees (83 in the version Jeff finished) and loses 2.95 of 4 soldiers a raid.
-Easy and Hard with trainees: 116 and 32 of 160. The bot compares versions; it does not say how hard the game is for a person.
+**How hard it is.** On Normal a bot wins 81 of 160 raids with trainees (83 in the version Jeff finished) and loses 2.8 of 4 soldiers a raid.
+Easy and Hard with trainees: 115 and 22 of 160. The bot compares versions; it does not say how hard the game is for a person.
 
 **Known and left**
-- The climb, the throw and the sideways fall are worked out by hand, not recorded (no clip shows them).
+- The climb and the throw are worked out by hand, not recorded (no clip shows them). Falls are worked out from the weight of a body: `Collapse.cs`.
 - Loading: the briefing answers after about 3 s and the raid can begin after 11 to 13 (14 the first time after a new build: how the clothes hang is
   then kept in `user://worn`). The longest standstill meanwhile is half a second, seldom one; 0.3 was the aim. It is the engine taking in what the other
   thread has just made, the ground last: putting the outpost in piece by piece did not shorten it.

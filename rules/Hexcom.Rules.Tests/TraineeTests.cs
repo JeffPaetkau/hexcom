@@ -111,6 +111,27 @@ public sealed class TraineeTests
     }
 
     [Fact]
+    public void Whom_the_officer_looks_in_on_first_cannot_be_known_beforehand_and_he_gets_there()
+    {
+        const string going = "going round the posts, to ";
+        var first = new Dictionary<int, string>();
+        Rehearsal Watched(int seed, int rounds) => new(Rosters.Station, OutpostRoster.Build(Rosters.Station, seed, "rear"), new MindsPlay.Statue(), new HostileMind(seed), seed, "rear", null, rounds);
+        IEnumerable<string> Said(Rehearsal play)
+        {
+            var officer = play.Battle.Everyone.Single(s => s.Role == Role.Officer).Id;
+            return play.Battle.Log.OfType<ActivityDeclared>().Where(e => e.Soldier == officer).Select(e => e.Reason);
+        }
+
+        for (var seed = 1; seed <= 40; seed++) first[seed] = Said(Watched(seed, 1)).First(r => r.StartsWith(going, StringComparison.Ordinal))[going.Length..];
+        var visits = first.Values.GroupBy(n => n).ToDictionary(g => g.Key, g => g.Count());
+        Assert.Equal(new[] { "Hale", "Jansa", "Sorel", "Vasik" }, visits.Keys.OrderBy(n => n));
+        Assert.All(visits.Values, n => Assert.InRange(n, 4, 20));
+
+        var far = first.First(f => f.Value == "Vasik").Key;
+        Assert.Contains("having a word with Vasik", Said(Watched(far, 9)));
+    }
+
+    [Fact]
     public void A_stranger_is_taken_to_carry_what_the_others_carry()
     {
         var battle = new Battle(Rosters.Station, OutpostRoster.Build(Rosters.Station), 1);

@@ -130,6 +130,17 @@ public sealed partial class Battle
             return false;
         }
 
+        // He had not known that somebody lies there, and does not stop on top of him.
+        if (run.At + 2 >= run.Steps.Count && Fallen(to.Hex) is not null)
+        {
+            run.Stopped = true;
+            s.Ap += run.Steps[^1].Tick - from.Tick;
+            Clock = Math.Max(Clock, began);
+            StepAside(s);
+            FindBodies(s);
+            return false;
+        }
+
         var before = InViewOf(s.Side.Other(), s);
         if (Field.ShutBetween(from.Hex, to.Hex) is { } shut)
         {
@@ -158,8 +169,24 @@ public sealed partial class Battle
         Watch(s, to.Tick - from.Tick, moving: true);
         run.Seen?.UnionWith(InHisView(s));
         var after = InViewOf(s.Side.Other(), s);
-        Note(new Stepped(s.Id, from.Hex, to.Hex, from.Spot, to.Spot, to.Kind, s.Stance, to.Facing, to.Tick - from.Tick, after),
-            s.Side.Flag() | (before || after ? s.Side.Other().Flag() : Sides.None), began);
+        var own = new Stepped(s.Id, from.Hex, to.Hex, from.Spot, to.Spot, to.Kind, s.Stance, to.Facing, to.Tick - from.Tick, after)
+        {
+            Squeezes = to.Squeezes, Room = to.Room, Over = to.Over ?? Fallen(to.Hex)?.Id,
+        };
+
+        // The others are not told of a man they do not see by the way somebody else makes room for him.
+        var others = s.Side.Other();
+        var told = own with
+        {
+            Squeezes = own.Squeezes is { } friend && InViewOf(others, _everyone[friend]) ? friend : null, Over = own.Over is { } body && KnownFallen(others, _everyone[body]) ? body : null,
+        };
+        if (told.Squeezes is null) told = told with { Room = default };
+        if (told == own || !(before || after)) Note(own, s.Side.Flag() | (before || after ? others.Flag() : Sides.None), began);
+        else
+        {
+            Note(own, s.Side.Flag(), began);
+            Note(told, others.Flag(), began);
+        }
 
         var carries = (s.Stance == Stance.Standing ? Rules.Noise.Walk : Rules.Noise.CrouchedWalk) * s.Stats.Loudness;
         Sound(s, s.Hex, NoiseKind.Footsteps, carries, Rules.Noise.FootfallGain * metres);
@@ -181,10 +208,21 @@ public sealed partial class Battle
         if (inSight.Count == 1 && !run.Had.Contains(inSight[0].Id) && Bearing.Of(s.Hex, inSight[0].Hex) is { } toward && Bearing.Apart(s.Facing, toward) >= 1) Face(s, toward, 0);
     }
 
-    /// <summary>Stopped while passing a friend, he does not end up standing on him.</summary>
+    /// <summary>Stopped while passing a friend or stepping over somebody, he does not end up standing on him.</summary>
     private void StepAside(Soldier s)
     {
-        if (_everyone.Any(o => o != s && o.InPlay && o.Hex == s.Hex)) s.Hex = Field.Nearest(Field.Stand(s.Hex).Plan, h => Standing(h) is not null) ?? s.Hex;
+        if (_everyone.FirstOrDefault(o => o != s && (o.InPlay || o.Down) && o.Hex == s.Hex) is not { } there) return;
+        if (Field.Nearest(Field.Stand(s.Hex).Plan, h => Standing(h) is not null || Fallen(h) is not null) is not { } free) return;
+
+        // It costs him nothing, but it is a step like any other to whoever watches.
+        Spot from = Field.Stand(s.Hex), to = Field.Stand(free);
+        var step = new Stepped(s.Id, s.Hex, free, from, to, StepKind.Walk, s.Stance, s.Facing, 2, InViewOf(s.Side.Other(), s))
+        {
+            Squeezes = there.InPlay ? there.Id : null, Room = there.InPlay ? Field.RoomBeside(from, to, from) : default,
+        };
+        s.Hex = free;
+        Note(step, s.Side.Flag());
+        if (step.ToView) Note(step with { Squeezes = null, Room = default }, s.Side.Other().Flag());
     }
 
     // ---- the window ----
@@ -276,7 +314,7 @@ public sealed partial class Battle
         var options = new List<ReactionOption>();
         foreach (var mode in member.Weapon.Modes)
         {
-            var cost = member.Stats.Costs.Shot(mode.Ap);
+            var cost = member.Stats.Costs.Shot(mode.Ap) + TurnToShoot(member, member.Hex, member.Facing, run.Subject.Hex, member.Alertness);
             if (cost > member.Bank || WeaponRefusal(member, mode) is not null) continue;
             if (Aimed(run, member, mode, run.Tick, cost, Rules.Reactions.Ambush) is { } shot) options.Add(shot);
         }
@@ -301,7 +339,7 @@ public sealed partial class Battle
         if (Of(reactor, subject).InView)
             foreach (var mode in reactor.Weapon.Modes)
             {
-                var cost = costs.Shot(mode.Ap);
+                var cost = costs.Shot(mode.Ap) + TurnToShoot(reactor, reactor.Hex, reactor.Facing, subject.Hex, reactor.Alertness);
                 if (cost > purse || WeaponRefusal(reactor, mode) is not null) continue;
                 if (Aimed(run, reactor, mode, start, cost, 1) is { } shot) options.Add(shot);
             }
@@ -334,9 +372,16 @@ public sealed partial class Battle
         return Made(run, reactor, ReactionKind.Surprise, purse, options, holding: hidden ? keepStill : 0.4, quietly: hidden && Quiet(reactor.Side));
     }
 
+    /// <summary>The shots each has fired, or begun, out of turn since his own last turn.</summary>
+    private readonly Dictionary<int, int> _shotsOut = new();
+
+    internal bool ShotOut(Soldier reactor)
+        => Rules.Reactions.ShotsBetweenTurns is > 0 and var most && _shotsOut.GetValueOrDefault(reactor.Id) >= most;
+
     /// <summary>A shot started at a tick, against wherever he will be when it lands; null when there would be nothing to hit.</summary>
     private ReactionOption? Aimed(Running run, Soldier reactor, FireMode mode, int start, int cost, double aim)
     {
+        if (ShotOut(reactor)) return null;
         var lands = start + cost;
         var hex = run.HexAt(lands);
         var moving = run.Steps.Count > 0 && lands <= run.Steps[^1].Tick;
@@ -408,6 +453,7 @@ public sealed partial class Battle
         if (chosen.Action == ReactionAction.Hold) return;
 
         who.Bank -= chosen.Cost;
+        if (chosen.Action == ReactionAction.Fire) _shotsOut[who.Id] = _shotsOut.GetValueOrDefault(who.Id) + 1;
         who.Record.Reactions++;
         run.Pending.Add(new Pending(chosen.Starts, false, offer, chosen));
         run.Pending.Add(new Pending(chosen.Lands, true, offer, chosen));
@@ -470,7 +516,7 @@ public sealed partial class Battle
                 break;
         }
 
-        if (who.Held is not null && who.Bank < who.Weapon.Modes.Min(m => who.Stats.Costs.Shot(m.Ap)))
+        if (who.Held is not null && (ShotOut(who) || who.Bank < who.Weapon.Modes.Min(m => who.Stats.Costs.Shot(m.Ap))))
         {
             who.Held = null;
             Note(new ArcDropped(who.Id), who.Side.Flag());

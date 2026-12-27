@@ -13,6 +13,9 @@ public static class Rosters
     /// <summary>The real outpost, laid out once for all the tests: it does not change.</summary>
     public static readonly Site Station = Sites.Outpost.Build();
 
+    /// <summary>Everybody sees only the way his feet point: for tests of what becomes of a man nobody watches, where to turn one's back is enough.</summary>
+    public static readonly RuleBook FeetOnly = RuleBook.Default with { Noticing = new NoticeRules { TurnsHead = false } };
+
     public static RosterEntry Ours(Point at, double facing = 90, Firearm? weapon = null, Alertness alertness = Alertness.Alert, int initiative = 20, string name = "Ours")
         => new()
         {

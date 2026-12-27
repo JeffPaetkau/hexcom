@@ -319,6 +319,7 @@ public sealed partial class Playback
         actor.Crouched = s.Stance == Stance.Crouching;
         actor.Wanted = Bearings.From(from, to, (float)s.Facing);
         actor.Aiming = false;
+        (actor.Passes, actor.PassesRight) = (s.Squeezes, s.Room == Hand.Right);
         actor.Held = !ours;
         if (!ours) Reveal(to);
         var pace = metres / Math.Max(1, s.Ticks) * (float)TicksPerSecond;
@@ -341,6 +342,7 @@ public sealed partial class Playback
             if (crossing is not null) _crossings--;
             // His next step may have begun before this one is put away.
             if (_afoot.TryGetValue(s.Soldier, out var last) && last.Since == s.At) _afoot.Remove(s.Soldier);
+            if (!_afoot.ContainsKey(s.Soldier)) actor.Passes = null;
             Home(s, actor);
             if (ours) return;
             // Still held if his next step is on its way; otherwise the contacts decide whether he stays in the picture.

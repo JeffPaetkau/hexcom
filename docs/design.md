@@ -32,6 +32,12 @@ shows [Jeff]: walls, buildings and props stand at any angle and size, and the he
 Stances: standing (eye 1.65, body 1.80 m) and crouching (eye 1.10, body 1.25; strides cost 1.6 times; changing costs 8).
 No prone for now [ours].
 
+Nobody walks through anybody [Jeff]. A way goes round a friend if that is no more than about two hexes longer; in a passage he squeezes past, for 4 points. One
+who has fallen is walked round or stepped over, and nobody ends his walk on him. Whoever puts his hand to a door, a switch or the core turns to it first, within
+its price, so that he looks in as the door opens [Jeff].
+
+The ways out are 8 m wide, and all the ground beyond them toward the edge of the map counts as well [Jeff].
+
 ## Turn order
 
 Individual initiative: everybody acts once a round, in an order rerolled each round from skill plus a little luck, shown on
@@ -107,10 +113,20 @@ alert, and bored guards do not.
 - Certainty decays when nothing confirms it. An alerted unit never goes back to relaxed.
 - A relaxed man gets no further than "searching" about somebody new within one turn, unless he is shot at, told, or bumped into. From
   a lit room into the dark, beyond 8 m, he notices half as well [ours].
-- A soldier who is alert, faces the place and has a clear line within 40 m makes out at once whoever a mate has in view [ours].
+- **Whoever is alert or fighting turns his head** [Jeff, 27 December 2026: "Enemies lost sight of too easy. This enemy should be trivial to see"]. He takes in
+  240 degrees, makes out a man in the open within 40 m in about 25 points, and keeps in view whom he has once made out for as long as there is a line,
+  even behind him. A new man behind him is only something that moves. What breaks sight is walls, cover, smoke, light and distance, not the way his feet
+  point. Both sides; relaxed and wary guards are as before, so creeping up on them works. To shoot behind him he turns, and pays for it.
+- **Something that only moved** (under 50) is a place, out by one or two hexes, and nothing else: not which way he looks, nor how he stands [Jeff: "Is this
+  leaking info about the enemy position?"]. The screen may say that somebody there might see you, never that he does. The same of a man last seen a round ago.
+- A soldier who is alert, has the place before him or to his side and a clear line within 40 m makes out at once whoever a mate has in view [ours].
 - Within 4 m, somebody alert knows of a man all round him, without turning. Somebody relaxed does not, and can be crept up on [ours, after
   Jeff found a man right beside him unseen].
 - A known man on a fixed post stays as a faint mark, and in the forecasts, until somebody has seen the place empty [ours].
+- A man killed where none of ours could see goes on being reckoned with: his mark, his place in the turn order and in the forecast of a grenade stay as they
+  would for one who lives, and fade as his would, until somebody finds him [ours, after a play-test]. A cry says neither who nor how badly, but if he is
+  known to be about, his mark moves to where it came from. So does a voice.
+- What is left of an opponent is reckoned by the state he was in when last seen, whoever hurt him and whenever [ours].
 - A burst, a body or a broken pane tells where *it* is, never where the one who caused it stands.
 
 **Knowing his mind** [Jeff]. As your certainty about an enemy grows, so does what you know of *his* awareness: first a shape,
@@ -142,6 +158,9 @@ land after he reaches cover.
 - **Ambush**: several soldiers hold for one signal and all fire before anyone answers.
 - Both carry on into the next turn at the same price if the soldier is given nothing else to do [ours].
 - **At hand**: a man already fighting who is surprised within 4 m has his whole bank at once. Both sides [ours].
+- **Each man fires out of turn once** until his own turn comes, on both sides [Jeff, 27 December 2026, who had noticed "The same enemy fired at both my
+  units"]. He may still turn, get down or call it in. One guard can still fire at two of ours in a round, once in his own turn and once out of it: 61 of 1704
+  guard-rounds with a shot, 75 of 1797 before.
 - Once per crossing, only units who can act are asked, and holding fire is always allowed for the deliberate ones.
 
 The game pauses for the player only when one of theirs has points and a real choice (a shot worth taking, getting out of sight
@@ -155,6 +174,9 @@ who would see him there, who could hit him there or on the way, his cover, the b
 what is known behind a door. **A forecast says only what the squad knows**: "might" for a man who may have turned or gone, never that
 somebody is on overwatch, never a hint about a room nobody has seen. A shot it promises can be fired. Every number on the screen comes
 from one sum.
+
+**When something cannot be done it says why** [ours]: too far by so many points and which way round, what a grenade would hit from the place he means to
+throw it from, and how much worse a second shot in the same turn is.
 
 ## Weapons [ours, "not stuck on a solution"]
 
@@ -175,7 +197,7 @@ aim (snap 25 AP, standard 40, aimed 60); adjacent in the open cannot miss [Jeff:
 should usually put a healthy one down in one action: each further round of a burst is 12 points worse, and each further shot in a turn
 20 worse, reactions included; a grenade counts as a shot [ours].
 
-- **Frag grenade**: 22 at the centre, behind cover too. The forecast covers everywhere it may burst and warns about our own.
+- **Frag grenade**: 45 points [trial, from 27 December 2026; it was 30, as smoke still is, and did more for that than any shot]. 22 at the centre, behind cover too. The forecast covers everywhere it may burst and warns about our own.
 - **Smoke** [ours]: 3 m in radius, thick for three rounds counting the first, thin for one more. Two metres of it hide a man altogether;
   rounds go through, but nobody can aim at somebody it hides. It works both ways. Whoever sees it grows wary and learns nothing about who
   threw it. Each of ours carries one frag and one smoke; how many of theirs do hangs on the difficulty.
@@ -207,9 +229,9 @@ alarm makes it harder and does not end it.
 
   | Trainees | In the station | Relief | With a frag and a smoke | The squad bot wins, of 160 |
   |---|---|---|---|---|
-  | Easy | 7: nobody at the back door, one on patrol, one off duty | 1 | none | 116 |
-  | Normal | 8: one on patrol, one off duty | 2 | 1 | 77 |
-  | Hard | 10: two on patrol, two off duty | 3 | all, as ours | 32 |
+  | Easy | 7: nobody at the back door, one on patrol, one off duty | 1 | none | 115 |
+  | Normal | 8: one on patrol, one off duty | 2 | 1 | 81 |
+  | Hard | 10: two on patrol, two off duty | 3 | all, as ours | 22 |
 
   Jeff found the specialists on Normal about right; the bot won 73 of 160 there, 115 on Easy and 22 on Hard.
 - Ends: out with the core (won, better with everyone alive), everyone down (lost), out without it (abandoned). Then a summary.

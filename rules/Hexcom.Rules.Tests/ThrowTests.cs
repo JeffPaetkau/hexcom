@@ -124,7 +124,7 @@ public sealed class ThrowTests
             {
                 var before = field.LookAt(a, Stance.Standing, b, Stance.Standing);
                 var leaning = field.LookAt(a, Stance.Standing, b, Stance.Standing, eyeLeans: true);
-                var arc = battle.ThrowAt(battle.Field, battle.Everyone[0], b);
+                var arc = battle.ThrowAt(battle.Field, a, Stance.Standing, b);
                 if (before is { Beams: > 0.95f, Glass: false }) (plain, own) = (plain + 1, own + (arc is { Leans: false } ? 1 : 0));
                 if (before.Eyes > 0.02f || leaning is not { Beams: > 0.02f, Glass: false }) continue;
                 round++;
