@@ -79,35 +79,65 @@ public sealed partial class Battle
     {
         if (!Rules.Quiet.Knife) return No(knife, "Nobody has a knife");
         if (Someone(knife.Target) is not { } target || target.Side == s.Side || !Known(s.Side, target)) return No(knife, "No such enemy");
-        if (KnifeRefusal(s, target) is { } why) return No(knife, why);
+
+        // The last step goes with the stroke: whoever stops for a moment right behind a man has been heard.
+        PathStep? step = null;
+        if (KnifeRefusal(s, s.Hex, target) is { } why)
+        {
+            step = StepIn(s, target);
+            if (step is null) return No(knife, why);
+        }
 
         var contact = Contact(Of(s, target));
-        var stroke = Stroke(s, contact.Place, contact.Heading, contact.Mind.Alertness ?? Alertness.Alert, SeemsToHaveNoIdeaOf(contact, s), Stares(target));
+        var stroke = Stroke(step?.Hex ?? s.Hex, contact.Place, contact.Heading, contact.Mind.Alertness ?? Alertness.Alert, SeemsToHaveNoIdeaOf(contact, s), Stares(target));
         if (stroke is not { } told) return No(knife, "He is looking straight at him");
-        return Priced(s, knife, s.Stats.Costs.Handle(Rules.Quiet.KnifeAp), Hearers(s, contact.Place, Rules.Quiet.Fall).Where(w => w.Enemy != target.Id).ToList()) with
+        return Priced(s, knife, s.Stats.Costs.Handle(Rules.Quiet.KnifeAp) + (step?.Tick ?? 0), Hearers(s, contact.Place, Rules.Quiet.Fall).Where(w => w.Enemy != target.Id).ToList()) with
         {
-            Knife = new KnifePlan(s.Id, target.Id, told.Chance, told.From),
+            Knife = new KnifePlan(s.Id, target.Id, told.Chance, told.From) { StepsTo = step?.Hex },
             TurnsTo = Bearing.Of(s.Hex, contact.Place),
             Warning = told.Chance < 1 ? "If it fails he cries out and is in the fight" : null,
         };
     }
 
     /// <summary>Why he cannot get at him, whatever the other is doing.</summary>
-    private string? KnifeRefusal(Soldier s, Soldier target)
+    private string? KnifeRefusal(Soldier s, Soldier target) => KnifeRefusal(s, s.Hex, target);
+
+    private string? KnifeRefusal(Soldier s, Hex from, Soldier target)
     {
         var track = Of(s, target);
         if (!track.InView) return "He cannot see him";
-        if (s.Hex.Point().DistanceTo(track.Place.Point()) > Rules.Quiet.KnifeReach || Math.Abs(Field.Stand(s.Hex).Y - Field.Stand(track.Place).Y) > Rules.Quiet.KnifeStep) return "He has to be right beside him";
-        var look = FieldOf(s.Side).LookAt(s.Hex, Stance.Standing, track.Place, Stance.Standing, eyeLeans: false, bodyLeans: false);
+        if (from.Point().DistanceTo(track.Place.Point()) > Rules.Quiet.KnifeReach || Math.Abs(Field.Stand(from).Y - Field.Stand(track.Place).Y) > Rules.Quiet.KnifeStep) return "He has to be right beside him";
+        var look = FieldOf(s.Side).LookAt(from, Stance.Standing, track.Place, Stance.Standing, eyeLeans: false, bodyLeans: false);
         return look.Glass || look.For(WeaponFamily.Kinetic) < 0.4 ? "Something is in the way" : null;
     }
 
+    /// <summary>The one step that brings him beside a man who is no further than that, as far from under his eyes as may be. Null if there is none.</summary>
+    private PathStep? StepIn(Soldier s, Soldier target)
+    {
+        var track = Of(s, target);
+        if (!track.InView || s.Hex.Point().DistanceTo(track.Place.Point()) > Rules.Quiet.KnifeStepIn) return null;
+        var gait = s.Stance == Stance.Standing ? Gait.Walk : Gait.Crouched;
+        var front = Contact(track).Heading ?? 0;
+        return Enumerable.Range(0, 6).Select(track.Place.Neighbour).Where(h => h != s.Hex && KnifeRefusal(s, h, target) is null && Standing(h) is null && Fallen(h) is null)
+            .Select(h => StepsTo(s, h, gait, s.Ap)).Where(way => way.Count == 2 && way[1] is { Door: null, Kind: StepKind.Walk })
+            .Select(way => way[1]).OrderBy(p => p.Tick).ThenByDescending(p => Bearing.Apart(front, Bearing.Of(track.Place, p.Hex) ?? 0)).FirstOrDefault();
+    }
+
+    private void Close(Soldier s, Hex to, int ticks, int at)
+    {
+        Spot from = Field.Stand(s.Hex), there = Field.Stand(to);
+        var facing = Bearing.Of(s.Hex, to) ?? s.Facing;
+        var step = new Stepped(s.Id, s.Hex, to, from, there, StepKind.Walk, s.Stance, facing, ticks, InViewOf(s.Side.Other(), s));
+        (s.Hex, s.Facing) = (to, facing);
+        Note(step, s.Side.Flag() | (step.ToView ? s.Side.Other().Flag() : Sides.None), at);
+    }
+
     /// <summary>How it stands to go for a man in the next hex. Null when he looks at his attacker and is ready for him.</summary>
-    private (double Chance, KnifeFrom From)? Stroke(Soldier s, Hex at, double? facing, Alertness awake, bool noIdea, bool stares)
+    private (double Chance, KnifeFrom From)? Stroke(Hex from, Hex at, double? facing, Alertness awake, bool noIdea, bool stares)
     {
         var q = Rules.Quiet;
         if (noIdea) return (1, KnifeFrom.Unawares);
-        var off = facing is { } way && Bearing.Of(at, s.Hex) is { } toward ? Bearing.Apart(way, toward) : 0;
+        var off = facing is { } way && Bearing.Of(at, from) is { } toward ? Bearing.Apart(way, toward) : 0;
         if (Rules.Noticing.Beyond(off, awake)) return (q.FromBehind, KnifeFrom.Behind);
         if (off > Rules.Noticing.FrontArc / 2) return (q.FromTheSide, KnifeFrom.TheSide);
         return stares ? (q.WhileHeStares, KnifeFrom.InFront) : null;
@@ -115,7 +145,7 @@ public sealed partial class Battle
 
     private void Stab(Soldier s, Soldier target, int began, int at)
     {
-        var known = Stroke(s, target.Hex, target.Facing, target.Alertness, NoIdeaOf(target, s), Stares(target));
+        var known = Stroke(s.Hex, target.Hex, target.Facing, target.Alertness, NoIdeaOf(target, s), Stares(target));
 
         // He had looked round in the meantime, or was not as far away in his thoughts as he seemed.
         var (chance, from) = known ?? (Rules.Quiet.WhileHeStares / 2, KnifeFrom.InFront);

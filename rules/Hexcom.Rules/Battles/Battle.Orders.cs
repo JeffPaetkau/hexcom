@@ -496,7 +496,9 @@ public sealed partial class Battle
 
             case KnifeOrder knife:
                 Clock = done;
-                Stab(s, _everyone[knife.Target], done - plan.Cost, done);
+                var stroke = s.Stats.Costs.Handle(Rules.Quiet.KnifeAp);
+                if (plan.Knife!.StepsTo is { } beside) Close(s, beside, plan.Cost - stroke, done - plan.Cost);
+                Stab(s, _everyone[knife.Target], done - stroke, done);
                 break;
 
             case OverwatchOrder watch:

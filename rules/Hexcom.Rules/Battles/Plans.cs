@@ -176,6 +176,9 @@ public enum KnifeFrom
 public sealed record KnifePlan(int By, int Target, double Chance, KnifeFrom From)
 {
     public bool Sure => Chance >= 1;
+
+    /// <summary>Where he steps for it, if he is not beside him yet. The step is in the price.</summary>
+    public Hex? StepsTo { get; init; }
 }
 
 /// <summary>Gas that a side knows of.</summary>

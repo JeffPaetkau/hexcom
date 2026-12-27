@@ -211,7 +211,8 @@ should usually put a healthy one down in one action: each further round of a bur
 **Putting somebody out of it quietly** [Jeff, 27 December 2026, after a raid: "Didn't feel like I had any options to silently neutralize an enemy"]. It
 is still no stealth game: each of these is for one moment, runs out, and can go wrong. Each has its own switch in `QuietRules` [all trial]:
 
-- **Knife**, 25 points with the turn: somebody in the next hex who has no idea of him, and then it is sure; or who is awake and reached from behind
+- **Knife**, 25 points with the turn: somebody in the next hex, or the next but one with a last step at its usual price (right behind a man he would be
+  heard), who has no idea of him, and then it is sure; or who is awake and reached from behind
   (75%), from the side (55%) or while he still stares (50%). If it fails he cries out and is in the fight. The struggle is heard 3.5 m, the fall 6 m,
   and there is no cry. A man who looks at his attacker is not to be had that way. Guards may do it to ours.
 - **Silenced pistol**, beside the rifle, ours only, eight rounds and one magazine: aimed (45, and 5 to draw it) at somebody within 15 m who suspects

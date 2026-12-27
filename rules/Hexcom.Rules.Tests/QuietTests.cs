@@ -137,7 +137,31 @@ public class QuietTests
     }
 
     [Fact]
-    public void Nobody_is_reached_through_a_wall_nor_two_hexes_off()
+    public void From_two_hexes_off_he_steps_in_and_strikes_in_one_before_the_man_hears_him()
+    {
+        var battle = On(Plans.Empty(), null, Ours(-3.5, 0, 90), Guard(3.46, 0, 90));
+        Study(battle);
+        battle.Commit(new MoveOrder(At(battle, 1.7, 0), Gait.Crouched));
+        Settle(battle);
+        var from = battle.Everyone[0].Hex;
+        Assert.InRange(from.Point().DistanceTo(battle.Everyone[1].Hex.Point()), 1.5, 2.1);
+        var ap = battle.Active!.Ap;
+        var plan = battle.Plan(new KnifeOrder(1));
+        Assert.True(plan.Allowed, plan.Refusal);
+        Assert.True(plan.Knife is { Sure: true, StepsTo: not null });
+        Assert.InRange(plan.Cost, 28, 38);
+
+        battle.Commit(plan.Order);
+        Settle(battle);
+        Assert.Equal(ap - plan.Cost, battle.Active!.Ap);
+        Assert.Equal(plan.Knife!.StepsTo, battle.Everyone[0].Hex);
+        Assert.True(battle.Everyone[1].Down);
+        var step = battle.Log.Last(e => e is Stepped { Soldier: 0 });
+        Assert.True(step.Index < battle.Log.Single(e => e is Knifed).Index);
+    }
+
+    [Fact]
+    public void Nobody_is_reached_through_a_wall_nor_three_hexes_off()
     {
         var walled = On(Plans.Empty(30, new Wall("w", new(0.5, -3), new(0.5, 3), 2.5, Matter.Solid)), null, Ours(0, 0, 90), Guard(1, 0, 90));
         Assert.False(walled.Plan(new KnifeOrder(1)).Allowed);

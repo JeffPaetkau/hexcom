@@ -18,6 +18,9 @@ public sealed record QuietRules
 
     public double KnifeStep { get; init; } = 0.7;
 
+    /// <summary>From how far off he may go for him in one with the last step, at the price of the step: the next hex but one.</summary>
+    public double KnifeStepIn { get; init; } = 2.1;
+
     /// <summary>How far the struggle is heard, and the man going down.</summary>
     public double Struggle { get; init; } = 3.5;
 

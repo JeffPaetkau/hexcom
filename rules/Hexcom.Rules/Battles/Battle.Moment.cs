@@ -260,7 +260,7 @@ public sealed partial class Battle
         }
 
         var stab = reactor.Stats.Costs.Handle(Rules.Quiet.KnifeAp);
-        if (Rules.Quiet.Knife && stab <= Math.Min(reactor.Bank, within - late) && KnifeRefusal(reactor, him) is null && Stroke(reactor, him.Hex, him.Facing, him.Alertness, NoIdeaOf(him, reactor), Stares(him)) is { } stroke)
+        if (Rules.Quiet.Knife && stab <= Math.Min(reactor.Bank, within - late) && KnifeRefusal(reactor, him) is null && Stroke(reactor.Hex, him.Hex, him.Facing, him.Alertness, NoIdeaOf(him, reactor), Stares(him)) is { } stroke)
             options.Add(new ReactionOption(ReactionAction.Knife, stab, late, late + stab, him.Hex, 26 * stroke.Chance, $"The knife, {stroke.Chance:P0}") { Knife = new KnifePlan(reactor.Id, him.Id, stroke.Chance, stroke.From) });
 
         return Made(run, reactor, ReactionKind.Interrupt, Math.Min(reactor.Bank, within), options, holding: 2);
