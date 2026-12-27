@@ -21,6 +21,10 @@ internal sealed class Paints
     public ShaderMaterial Scrub { get; }
     public ShaderMaterial ScrubNear { get; }
     public ShaderMaterial Pebble { get; }
+
+    /// <summary>What a floor is made of; each building has its own copy (<see cref="FloorOf"/>), with its own plan in it.</summary>
+    private ShaderMaterial Floor { get; }
+    private readonly System.Collections.Generic.List<ShaderMaterial> _floors = new();
     public ShaderMaterial Litter { get; }
     public ShaderMaterial Field { get; }
     public ShaderMaterial Wire { get; }
@@ -71,6 +75,7 @@ internal sealed class Paints
         ScrubNear = (ShaderMaterial)Scrub.Duplicate();
         Scrub.SetShaderParameter("begins", Grass.Near * 0.86f);
         ScrubNear.SetShaderParameter("ends", Grass.Near);
+        Floor = Of("site_floor");
         Pebble = Of("site_pebble");
         Pebble.SetShaderParameter("scan_colour", scans);
         Pebble.SetShaderParameter("scan_surface", scanned);
@@ -84,6 +89,15 @@ internal sealed class Paints
         Glass = Of("site_glass");
     }
 
+    /// <summary>A floor painted this colour.</summary>
+    public ShaderMaterial FloorOf(Color paint)
+    {
+        var floor = (ShaderMaterial)Floor.Duplicate();
+        floor.SetShaderParameter("paint", paint);
+        _floors.Add(floor);
+        return floor;
+    }
+
     public void Alarm(float amount)
     {
         foreach (var m in new[] { Outside, Inside, WallOutside, WallInside, Glass, Field }) m.SetShaderParameter("alarm", amount);
@@ -94,6 +108,7 @@ internal sealed class Paints
     {
         foreach (var m in new[] { Outside, Inside, WallOutside, WallInside, Glass }) m.SetShaderParameter("glow_scale", Mathf.Lerp(0.03f, 1f, amount));
         foreach (var m in new[] { Inside, WallInside }) m.SetShaderParameter("unlit", 1 - amount);
+        foreach (var m in _floors) m.SetShaderParameter("unlit", 1 - amount);
         DecalsInside.SetShaderParameter("sky", Mathf.Lerp(0.17f, 0.5f, amount));
     }
 
