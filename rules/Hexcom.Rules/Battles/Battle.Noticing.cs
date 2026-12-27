@@ -24,6 +24,9 @@ public sealed partial class Battle
         /// <summary>He was awake when last seen: the kind who puts his head round a corner. It counts only with a heading.</summary>
         public bool Leans;
         public LearnedBy How;
+
+        /// <summary>What came between when he was lost.</summary>
+        public string? Lost;
         public int Confirmed;
 
         /// <summary>The same by the clock, to tell which of two sightings in one round is the later.</summary>
@@ -92,13 +95,17 @@ public sealed partial class Battle
             if (LooksOutOfLight(observer.Hex, subject.Hex, Metres(observer.Hex, subject.Hex))) gain *= Rules.Noticing.LitRoom;
             if (gain > 0.01)
             {
-                var to = observer.Dozing && track.New ? Believed(track.Certainty, gain, Metres(observer.Hex, subject.Hex), attention) : track.Certainty + gain;
-                if (Math.Max(to, track.Certainty) >= Rules.Noticing.Searching)
+                var to = observer.Dozing && track.New ? Believed(track.Certainty, gain, Metres(observer.Hex, subject.Hex), attention) : Rules.Noticing.Sum(track.Certainty, gain, attention, observer.Alertness);
+
+                var stirs = Rules.Noticing.OnlyStirs(attention, observer.Alertness);
+                if (!stirs && Math.Max(to, track.Certainty) >= Rules.Noticing.Searching)
                 {
                     Raise(track, to, LearnedBy.Sight, subject.Hex, 0);
                     MakeOut(track, subject);
                 }
-                else
+
+                // That something moves behind him is no news of a man he knows to be about.
+                else if (!stirs || track.Certainty < Rules.Noticing.Searching)
                 {
                     var (place, blur) = Glimpse(observer, subject);
                     Raise(track, to, LearnedBy.Sight, place, blur);
@@ -155,7 +162,7 @@ public sealed partial class Battle
 
     /// <summary>
     /// "By the shed, left of the lamp." On his own turn, at its start and after each thing he does, he makes out at once whoever a mate has in view at
-    /// that moment, if he is awake to it, looks straight at the place and has a fair view of the man. It is his own eyes that find him: without a
+    /// that moment, if he is awake to it, has the place before him or to his side, and has a fair view of the man. It is his own eyes that find him: without a
     /// line, or with his back turned, he has no more than he was told, and nobody is made out from old news or a guess.
     /// </summary>
     private void PickOut(Soldier s)
@@ -163,7 +170,8 @@ public sealed partial class Battle
         foreach (var o in Opponents(s).ToList())
         {
             var track = Of(s, o);
-            if (track.InView || Attention(s, o.Hex) < 1 || !PointedOut(s, o, Field, s.Hex, s.Stance, o.Hex, o.Stance, Leans(o, s.Hex), s.Alertness)) continue;
+            var attention = Attention(s, o.Hex);
+            if (track.InView || attention <= Rules.Noticing.RearShare || attention < 1 && LookBetween(s, o).Eyes < Rules.Noticing.PointedOutExposure || !PointedOut(s, o, Field, s.Hex, s.Stance, o.Hex, o.Stance, Leans(o, s.Hex), s.Alertness)) continue;
             Raise(track, Rules.Noticing.Alerted, LearnedBy.Sight, o.Hex, 0);
             Settle(track);
         }
@@ -267,6 +275,7 @@ public sealed partial class Battle
         track.Blur = blur;
         (track.Confirmed, track.At) = (Round, Clock);
         track.Fresh = true;
+        track.Lost = null;
         if (how != LearnedBy.Sight) (track.Heading, track.StanceKnown) = (null, false);
 
         // What wakes him is more than his own eyes and ears if he is shot at, or told, or finds a friend dead: then he believes it at once.
@@ -293,10 +302,11 @@ public sealed partial class Battle
         track.InView = observer.InPlay && subject.InPlay && track.Certainty >= Rules.Noticing.Alerted
             && LookBetween(observer, subject).Eyes >= Rules.Noticing.LeastExposure
             && Metres(observer.Hex, subject.Hex) <= Rules.Noticing.FarthestMetres
-            && Attention(observer, subject.Hex) > Rules.Noticing.RearShare;
+            && (Attention(observer, subject.Hex) > Rules.Noticing.RearShare || had && Rules.Noticing.TurnsHead && observer.Alertness >= Alertness.Alert);
 
         if (track.InView)
         {
+            track.Lost = null;
             track.Place = subject.Hex;
             track.Blur = 0;
             MakeOut(track, subject);
@@ -307,7 +317,12 @@ public sealed partial class Battle
             SeeHowHurt(subject);
             if (Read(track, Rules.Noticing.RungOf(track.Certainty)) is { Alertness: not null } mind) _lastRead[(observer.Side, subject.Id)] = (mind, Round);
         }
-        else if (had) (track.Confirmed, track.At) = (Round, Clock); // up to this moment he was watching
+        else if (had)
+        {
+            // Up to this moment he was watching, and saw where the man went.
+            (track.Confirmed, track.At) = (Round, Clock);
+            if (observer.InPlay && subject.InPlay) track.Lost = CameBetween(observer, subject);
+        }
 
         var rung = Rules.Noticing.RungOf(track.Certainty);
         var moved = rung != Rung.Unaware && !track.InView && track.Place.DistanceTo(track.ShownPlace) >= 2;
@@ -320,6 +335,15 @@ public sealed partial class Battle
 
         // A pointed finger costs nothing, but only his own eyes are worth pointing with.
         if (rose && track.How is LearnedBy.Sight or LearnedBy.Flash) Tell(observer, Channel.Hand, new[] { track });
+    }
+
+    private string? CameBetween(Soldier observer, Soldier subject)
+    {
+        var least = Rules.Noticing.LeastExposure;
+        if (LookBetween(observer, subject).Eyes >= least) return Metres(observer.Hex, subject.Hex) > Rules.Noticing.FarthestMetres ? "too far off" : "he looked away";
+        if (Field.InClearAir(observer.Hex, observer.Stance, subject.Hex, subject.Stance, Leans(observer, subject.Hex), Leans(subject, observer.Hex)).Eyes >= least) return "in the smoke";
+        var hit = Field.Fly(Body.Eye(Field.Stand(observer.Hex), observer.Stance), Body.Chest(Field.Stand(subject.Hex), subject.Stance), null, stopsOnGlass: false);
+        return hit.Struck == Struck.Nothing ? null : Landmarks.Behind(Field, hit);
     }
 
     private void SettleAll(Soldier about)
@@ -565,7 +589,7 @@ public sealed partial class Battle
     {
         var rung = Rules.Noticing.RungOf(track.Certainty);
         return new Contact(track.Observer, track.Subject, track.Certainty, rung, track.Place, track.Blur, track.Stance, track.Heading, track.How,
-            track.InView ? 0 : Round - track.Confirmed, track.InView, Read(track, rung)) { At = track.At, Leans = track.Leans, StanceKnown = track.StanceKnown };
+            track.InView ? 0 : Round - track.Confirmed, track.InView, Read(track, rung)) { At = track.At, Leans = track.Leans, StanceKnown = track.StanceKnown, Lost = track.Lost };
     }
 
     /// <summary>What can be told of his mind: the surer the observer and the plainer the view, the more.</summary>
@@ -614,7 +638,7 @@ public sealed partial class Battle
         return best.InView || last is null || last.At <= best.At ? contact : contact with
         {
             Place = last.Place, Blur = last.Blur, Stance = last.Stance, Heading = last.Heading, How = last.How, RoundsOld = Round - last.Confirmed, At = last.At,
-            StanceKnown = last.StanceKnown, Leans = last.Leans,
+            StanceKnown = last.StanceKnown, Leans = last.Leans, Lost = last.Lost,
         };
     }
 

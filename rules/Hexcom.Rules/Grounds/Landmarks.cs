@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Hexcom.Rules.Battles;
 using Hexcom.Rules.Sites;
 
 namespace Hexcom.Rules.Grounds;
@@ -28,6 +29,18 @@ internal sealed class Landmarks
         "carrier" => "walker", "rover" => "skiff", "dish" => "relay", "container" => "freight pod", "drum" => "cable coil", "drums" => "flasks",
         _ => look,
     };
+
+    /// <summary>What a line of sight ran into, as the place somebody has gone: "behind the freight pod".</summary>
+    public static string Behind(Field field, Impact hit)
+    {
+        if (hit.Struck == Struck.Ground) return "behind the rise";
+        if (field.Site.Props.FirstOrDefault(p => p.Id == hit.Id) is { } prop) return "behind the " + Called(prop.Look.Split('-')[0]);
+        if (field.Site.Doors.Any(d => d.Id == hit.Id)) return "behind the door";
+        if (field.Site.Decks.FirstOrDefault(d => d.Id == hit.Id) is { } deck) return "behind the " + deck.Id;
+        var house = field.Site.Walls.FirstOrDefault(w => w.Id == hit.Id)?.Building ?? hit.Id;
+        return field.Site.Buildings.FirstOrDefault(b => b.Id == house) is { } building ? "behind the " + building.Name.ToLowerInvariant()
+            : hit.Id?.StartsWith("fence", StringComparison.Ordinal) == true ? "behind the fence" : "behind the wall";
+    }
 
     private string Find(Hex hex)
     {

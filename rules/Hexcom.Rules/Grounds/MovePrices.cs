@@ -23,6 +23,9 @@ public sealed record MovePrices
     /// <summary>What a crouched stride costs against a walked one.</summary>
     public double Crouched { get; init; } = 1.6;
 
+    /// <summary>What a stride costs whoever carries the core against anybody else. On trial: 1 is no heavier than nothing.</summary>
+    public double Carrying { get; init; } = 1;
+
     /// <summary>Things no higher than this are stepped over without a thought.</summary>
     public double StepOver { get; init; } = 0.35;
 
@@ -45,4 +48,19 @@ public sealed record MovePrices
 
     /// <summary>What he keeps between his middle and a tall thing while going between two hexes.</summary>
     public double Squeeze { get; init; } = 0.2;
+
+    /// <summary>Nearer than this to the middle of a man who stands there, somebody walking by has to squeeze past him.</summary>
+    public double Shoulders { get; init; } = 0.55;
+
+    /// <summary>Added for squeezing past a friend.</summary>
+    public double PastFriend { get; init; } = 4;
+
+    /// <summary>How much longer a way round a friend may be before he is squeezed past instead: about two hexes.</summary>
+    public double RoundFriend { get; init; } = 10;
+
+    /// <summary>Nearer than this to the middle of somebody fallen, a step goes over him.</summary>
+    public double OverFallen { get; init; } = 0.4;
+
+    /// <summary>How much longer a way round somebody fallen may be before he is stepped over.</summary>
+    public double RoundFallen { get; init; } = 5;
 }

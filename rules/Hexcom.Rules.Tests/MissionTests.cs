@@ -8,6 +8,28 @@ namespace Hexcom.Rules.Tests;
 
 public class MissionTests
 {
+    [Fact]
+    public void One_can_leave_from_near_the_way_out_and_from_all_the_ground_beyond_it_and_is_told_why_not_elsewhere()
+    {
+        var site = Plans.Empty(40) with { Places = new[] { new Place("out", PlaceKind.Exit, new Point(20, 0), 8, 90, Name: "East") } };
+        OrderPlan Leaving(double x, double z, int points = 100)
+        {
+            var battle = new Battle(site, new[] { Rosters.Ours(new(x, z), initiative: 40), Rosters.Theirs(new(-30, 30), 270) }, 1);
+            battle.Everyone[0].Ap = points;
+            var plan = battle.Plan(new LeaveOrder());
+            Assert.Equal(plan.Refusal is null || points < 5, battle.View(Side.Player).ExitAt(battle.Everyone[0].Hex)?.Id == "out");
+            Assert.True(plan.Cost > 0);
+            return plan;
+        }
+
+        foreach (var (x, z) in new[] { (20.0, 0.0), (13, 0), (20, 7), (30, 0), (38, 0), (38, 20), (38, -24) }) Assert.Null(Leaving(x, z).Refusal);
+        Assert.Matches("^[67] m short of the way out$", Leaving(6, 0).Refusal);
+        Assert.Contains("m short of the way out", Leaving(20, 20).Refusal);
+        var cost = Leaving(20, 0).Cost;
+        Assert.Equal($"{cost} points needed, {cost - 2} left", Leaving(20, 0, cost - 2).Refusal);
+        Assert.Equal(2, Leaving(20, 0, cost - 2).Short);
+    }
+
     private static Site Small() => Plans.Empty(30) with
     {
         Places = new[]
@@ -34,7 +56,7 @@ public class MissionTests
         Go(battle, 3, 0);
         Assert.True(battle.Commit(new UseOrder()).Allowed);
         Assert.Equal(CoreState.Carried, battle.Mission.Core);
-        Assert.Equal("Not at an exit", battle.Plan(new LeaveOrder()).Refusal);
+        Assert.EndsWith("m short of the way out", battle.Plan(new LeaveOrder()).Refusal);
         Go(battle, -6, 0);
         battle.Commit(new LeaveOrder());
         Assert.Equal(Verdict.Won, battle.Mission.Verdict);

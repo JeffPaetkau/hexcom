@@ -79,13 +79,17 @@ public sealed partial class Battle
         var alarm = channel == Channel.Siren;
         var takes = alarm ? Rules.Quiet.AlarmTakes : Rules.Quiet.CallTakes;
         foreach (var track in news) track.Reported = true;
-        Note(new SeenCalling(s.Id, channel, takes), Side.Player.Flag(), began);
-        _due.Add(new Due(alarm ? DueKind.Alarm : DueKind.Call, began + takes, s, () =>
+
+        // Whatever else he has to say goes with what he is saying already.
+        var kind = alarm ? DueKind.Alarm : DueKind.Call;
+        var under = _due.FirstOrDefault(d => d.Who == s && d.Kind == kind);
+        if (under is null) Note(new SeenCalling(s.Id, channel, takes), Side.Player.Flag(), began);
+        _due.Add(new Due(kind, under?.At ?? began + takes, s, () =>
         {
             _announced = true;
             say();
             _announced = false;
-        }, news));
+        }, news) { Asked = under is not null });
     }
 
     /// <summary>What he does about somebody he has just come face to face with, put off until he has got over it.</summary>
@@ -133,11 +137,12 @@ public sealed partial class Battle
     /// <summary>He is hit, or chokes, or has a knife to deal with: whatever he was saying or about to do comes to nothing.</summary>
     private void CutShort(Soldier who, int at)
     {
+        var told = new HashSet<DueKind>();
         foreach (var d in _due.Where(d => d.Who == who).ToList())
         {
             _due.Remove(d);
             foreach (var track in d.News) track.Reported = false;
-            if (d.Kind is DueKind.Call or DueKind.Alarm) Note(new CallCutShort(who.Id, d.Kind == DueKind.Alarm ? Channel.Siren : Channel.Radio), Audience(who), at);
+            if (d.Kind is DueKind.Call or DueKind.Alarm && told.Add(d.Kind)) Note(new CallCutShort(who.Id, d.Kind == DueKind.Alarm ? Channel.Siren : Channel.Radio), Audience(who), at);
         }
     }
 
@@ -218,7 +223,7 @@ public sealed partial class Battle
             if (weapon is null || ShotOut(reactor)) continue;
             foreach (var mode in weapon.Modes)
             {
-                var cost = reactor.Stats.Costs.Shot(mode.Ap) + Drawing(reactor, weapon == reactor.Sidearm);
+                var cost = reactor.Stats.Costs.Shot(mode.Ap) + Drawing(reactor, weapon == reactor.Sidearm) + TurnToShoot(reactor, reactor.Hex, reactor.Facing, him.Hex, reactor.Alertness);
                 if (cost > Math.Min(reactor.Bank, within - late) || WeaponRefusal(reactor, mode, weapon) is not null) continue;
                 var shot = Shot(FieldOf(reactor.Side), reactor, reactor.Hex, reactor.Stance, him, him.Hex, him.Stance, mode, targetLeans: Leans(him, reactor.Hex), with: weapon);
                 if (shot.Chance < Rules.Reactions.LeastChance) continue;
@@ -230,7 +235,7 @@ public sealed partial class Battle
         }
 
         var stab = reactor.Stats.Costs.Handle(Rules.Quiet.KnifeAp);
-        if (Rules.Quiet.Knife && stab <= Math.Min(reactor.Bank, within - late) && KnifeRefusal(reactor, him) is null && Stroke(reactor, him.Hex, him.Facing, NoIdeaOf(him, reactor), Stares(him)) is { } stroke)
+        if (Rules.Quiet.Knife && stab <= Math.Min(reactor.Bank, within - late) && KnifeRefusal(reactor, him) is null && Stroke(reactor, him.Hex, him.Facing, him.Alertness, NoIdeaOf(him, reactor), Stares(him)) is { } stroke)
             options.Add(new ReactionOption(ReactionAction.Knife, stab, late, late + stab, him.Hex, 26 * stroke.Chance, $"The knife, {stroke.Chance:P0}") { Knife = new KnifePlan(reactor.Id, him.Id, stroke.Chance, stroke.From) });
 
         return Made(run, reactor, ReactionKind.Interrupt, Math.Min(reactor.Bank, within), options, holding: 2);

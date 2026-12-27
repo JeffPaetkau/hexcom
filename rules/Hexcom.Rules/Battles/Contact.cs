@@ -71,6 +71,12 @@ public sealed record Contact(
     /// <summary>When anything last confirmed it, by the battle's clock: of two soldiers' contacts, this tells whose place is the later.</summary>
     public int At { get; init; }
 
+    /// <summary>
+    /// What came between, if one of ours had him in view and lost him, and nothing has been learned of him since: "behind the freight pod", "in the
+    /// smoke", "too far off", "he looked away". Null when he is in view, was never lost, or it cannot be said.
+    /// </summary>
+    public string? Lost { get; init; }
+
     /// <summary>Whether <see cref="Stance"/> is what somebody saw, when he was last known of.</summary>
     public bool StanceKnown { get; init; }
 

@@ -20,6 +20,7 @@ public class QuietMeasure
     public void ADoorOpenedOnAGuard()
     {
         if (Environment.GetEnvironmentVariable("HEXCOM_DOOR") is not { Length: > 0 }) return;
+        GivesWay.ToEverything();
         var site = Rosters.Station;
         foreach (var (name, model) in new[] { ("easy", MindModel.Easy), ("normal", MindModel.Normal) })
         foreach (var door in new[] { "main-core", "main-core-side" })

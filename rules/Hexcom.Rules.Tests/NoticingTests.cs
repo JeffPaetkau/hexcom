@@ -240,7 +240,7 @@ public class NoticingTests
         var battle = new Battle(Plans.Empty(60, new Wall("w", new Point(2, 3), new Point(2, 40), 3)), new[]
         {
             Rosters.Ours(new(0, 0), 90, initiative: 40), Rosters.Ours(new(0, 6), 0, initiative: 20, name: "Friend"), Rosters.Theirs(new(20, 0), 90),
-        }, 1);
+        }, 1, Rosters.FeetOnly);
         foreach (var look in new[] { 145, 35, 145, 35, 145 }) battle.Commit(new TurnOrder(look));
         Assert.Contains(battle.Log, e => e is WordPassed { Caller: 0, Channel: Channel.Hand });
         battle.Commit(new TurnOrder(270));
@@ -260,7 +260,7 @@ public class NoticingTests
     [Fact]
     public void A_man_last_seen_in_a_fight_is_not_taken_for_unaware_once_he_is_out_of_sight()
     {
-        var battle = Rosters.Duel(20, Alertness.Combat);
+        var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, 0)), Rosters.Theirs(new(20, 0), 270, alertness: Alertness.Combat) }, 1, Rosters.FeetOnly);
         while (battle.Round < 2 || battle.Active!.Id != 0) Pass();
         battle.Commit(new TurnOrder(91));
         Assert.Equal(Alertness.Combat, battle.View(Side.Player).ContactOn(1)!.Mind.Alertness);
@@ -303,7 +303,7 @@ public class NoticingTests
     /// <summary>One of ours sees a guard at his post, turns his back and lets the rounds go by until the guard is no contact of anybody's.</summary>
     private static Battle Forgotten(bool leaves)
     {
-        var battle = new Battle(Plans.Empty(60, new Wall("w", new Point(22, -8), new Point(22, 8), 3)), new[] { Rosters.Ours(new(0, 0), 90), Rosters.Theirs(new(18, 0), 90) }, 1);
+        var battle = new Battle(Plans.Empty(60, new Wall("w", new Point(22, -8), new Point(22, 8), 3)), new[] { Rosters.Ours(new(0, 0), 90), Rosters.Theirs(new(18, 0), 90) }, 1, Rosters.FeetOnly);
         foreach (var look in new[] { 145, 35, 145, 35, 270 }) battle.Commit(new TurnOrder(look));
         Assert.True(battle.View(Side.Player).ContactOn(1)!.Identified);
         Assert.Empty(battle.View(Side.Player).Remembered);
@@ -413,13 +413,101 @@ public class NoticingTests
         Assert.False(after is { FromLitRoom: true });
     }
 
+    /// <summary>
+    /// One of ours or theirs, up and about, who has made out a man standing in the open 26 m to the east and then turned some way. The other never looks.
+    /// </summary>
+    private static Battle Turned(Side by, double facing, Alertness awake = Alertness.Alert, params Wall[] walls)
+    {
+        RosterEntry me = by == Side.Player ? Rosters.Ours(new(0, 0), 90, alertness: awake, initiative: 40) : Rosters.Theirs(new(0, 0), 90, alertness: awake, initiative: 40);
+        RosterEntry him = by == Side.Player ? Rosters.Theirs(new(26, 0), 90) : Rosters.Ours(new(26, 0), 90, initiative: 1);
+        var battle = new Battle(Plans.Empty(60, walls), new[] { me, him with { Stats = him.Stats with { Perception = 0 } } }, 1);
+        for (var i = 0; i < 40 && battle.View(by).ContactOn(1) is not { InView: true }; i++)
+            if (!battle.Commit(new TurnOrder(i % 2 == 0 ? 145 : 35)).Allowed) CombatTests.Until(battle, 0);
+        Assert.True(battle.View(by).ContactOn(1) is { InView: true });
+        CombatTests.Until(battle, 0);
+        battle.Commit(new TurnOrder(facing));
+        return battle;
+    }
+
+    [Theory]
+    [InlineData(Side.Player)]
+    [InlineData(Side.Hostile)]
+    public void Somebody_awake_keeps_a_man_in_the_open_in_view_whichever_way_his_feet_point(Side by)
+    {
+        foreach (var facing in new[] { 145.0, 185, 200, 215, 270, 330 })
+        {
+            var battle = Turned(by, facing);
+            Assert.True(battle.View(by).ContactOn(1) is { InView: true }, $"facing {facing}");
+            CombatTests.Until(battle, 0);
+            Assert.True(battle.View(by).ContactOn(1) is { InView: true, RoundsOld: 0 }, $"facing {facing}, a round later");
+        }
+    }
+
+    [Fact]
+    public void Behind_his_back_a_man_who_gets_out_of_the_line_is_lost_and_has_to_be_found_again()
+    {
+        // The other walks behind a wall and out again at its far end.
+        var battle = Turned(Side.Player, 270, Alertness.Alert, new Wall("w", new(23, 2), new(23, 9), 3));
+        battle.Commit(new EndTurnOrder());
+        battle.Commit(new MoveOrder(battle.Field.Nearest(new(26, 5))!.Value));
+        var lost = battle.View(Side.Player).ContactOn(1)!;
+        Assert.Equal((false, "behind the wall"), (lost.InView, lost.Lost));
+        battle.Commit(new MoveOrder(battle.Field.Nearest(new(26, 12))!.Value));
+        Assert.True(battle.View(Side.Player).ContactOn(1) is { InView: false });
+        Assert.True(battle.Everyone[0].Hex.Point().DistanceTo(battle.Everyone[1].Hex.Point()) < 40);
+
+        CombatTests.Until(battle, 0);
+        battle.Commit(new TurnOrder(90));
+        Assert.True(battle.View(Side.Player).ContactOn(1) is { InView: true, Lost: null });
+    }
+
+    [Theory]
+    [InlineData(Alertness.Alert, 60, true, Rung.Alerted)]
+    [InlineData(Alertness.Alert, 115, true, Rung.Alerted)]
+    [InlineData(Alertness.Alert, 180, false, Rung.Suspicious)]
+    [InlineData(Alertness.Wary, 180, false, Rung.Unaware)]
+    [InlineData(Alertness.Relaxed, 180, false, Rung.Unaware)]
+    public void A_new_man_in_the_open_is_soon_made_out_by_somebody_awake_and_behind_him_no_more_than_heard_to_stir(Alertness awake, double off, bool inView, Rung rung)
+    {
+        // He comes into the open 25 m off while the guard stands where he is.
+        var battle = new Battle(Plans.Empty(60, new Wall("w", new(22, -9), new(22, 1), 3)), new[]
+        {
+            Rosters.Ours(new(25, -3), 180, initiative: 40), Rosters.Theirs(new(0, 0), 90 + off, alertness: awake),
+        }, 1);
+        Assert.Null(battle.View(Side.Hostile).ContactOn(0));
+        Assert.True(battle.Commit(new MoveOrder(battle.Field.Nearest(new(25, 11))!.Value)).Allowed);
+        var contact = battle.View(Side.Hostile).ContactOn(0);
+        Assert.Equal((inView, rung), (contact?.InView ?? false, contact?.Rung ?? Rung.Unaware));
+        if (rung == Rung.Suspicious) Assert.Null(contact!.Heading);
+    }
+
+    [Fact]
+    public void To_shoot_at_somebody_behind_him_he_turns_and_pays_for_it()
+    {
+        int Cost(double facing, out Battle battle)
+        {
+            battle = Turned(Side.Player, facing);
+            CombatTests.Until(battle, 0);
+            var plan = battle.Plan(new FireOrder(1, "Snap"));
+            Assert.True(plan.Allowed, plan.Refusal);
+            return plan.Cost;
+        }
+
+        int ahead = Cost(90, out _), aside = Cost(200, out _), behind = Cost(270, out var last);
+        Assert.Equal(ahead, aside);
+        Assert.Equal(ahead + last.Plan(new TurnOrder(90)).Cost, behind);
+        last.Commit(new FireOrder(1, "Snap"));
+        Assert.InRange(Bearing.Apart(90, last.Everyone[0].Facing), 0, 2);
+        Assert.Equal(100 - behind, last.Everyone[0].Ap);
+    }
+
     /// <summary>One of each side 32 m apart, until the one who looks has only noticed that something moved.</summary>
     private static Battle OnlyGlimpsed(Side by, double facing, Stance stance = Stance.Standing, int seed = 1, int more = 0)
     {
         RosterEntry ours = Rosters.Ours(new(0, 0), 90, initiative: 40), theirs = Rosters.Theirs(new(32, 0), 270, alertness: Alertness.Wary);
         if (by == Side.Player) theirs = theirs with { Facing = facing, Stance = stance, Alertness = Alertness.Relaxed, Stats = theirs.Stats with { Perception = 0 } };
         else (ours, theirs) = (ours with { Facing = facing, Stance = stance, Stats = ours.Stats with { Perception = 0, Initiative = 1 } }, theirs with { Stats = theirs.Stats with { Initiative = 40 } });
-        var battle = new Battle(Plans.Empty(60), new[] { ours, theirs }, seed);
+        var battle = new Battle(Plans.Empty(60), new[] { ours, theirs }, seed, Rosters.FeetOnly);
         var (me, him) = by == Side.Player ? (0, 1) : (1, 0);
         if (battle.Active!.Id != me) CombatTests.Until(battle, me);
         for (var i = 0; i < 40 && battle.View(by).ContactOn(him) is null; i++) Look();
@@ -486,7 +574,7 @@ public class NoticingTests
     [Fact]
     public void Somebody_out_of_sight_for_a_round_may_be_looking_anywhere()
     {
-        var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, 0), 90, initiative: 40), Rosters.Theirs(new(16, 0), 270) }, 1);
+        var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, 0), 90, initiative: 40), Rosters.Theirs(new(16, 0), 270) }, 1, Rosters.FeetOnly);
         foreach (var look in new[] { 145, 35, 145, 35 }) battle.Commit(new TurnOrder(look));
         Exposure Line() => battle.View(Side.Player).Report(new Point(0, 2).Hex(), Stance.Standing).Lines.Single();
         Assert.True(Line() is { Watching: true, MayWatch: false });
@@ -504,7 +592,7 @@ public class NoticingTests
         var battle = new Battle(Plans.Empty(60), new[]
         {
             Rosters.Ours(new(0, 0), 90, initiative: 30), Rosters.Ours(new(0, 4), 90, initiative: 40, name: "Second"), Rosters.Theirs(new(16, -6), 180, initiative: 1),
-        }, 1);
+        }, 1, Rosters.FeetOnly);
         foreach (var look in new[] { 145, 35, 145, 35, 145, 90 }) battle.Commit(new TurnOrder(look));
         battle.Commit(new EndTurnOrder());
         foreach (var look in new[] { 145, 35, 145, 35, 145, 35, 270 }) battle.Commit(new TurnOrder(look));
@@ -525,7 +613,7 @@ public class NoticingTests
     [Fact]
     public void A_guard_last_seen_looking_the_other_way_is_named_all_the_same_if_that_was_a_while_ago()
     {
-        var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, -3), 90), Rosters.Theirs(new(12, 0), 90) }, 1);
+        var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, -3), 90), Rosters.Theirs(new(12, 0), 90) }, 1, Rosters.FeetOnly);
         foreach (var look in new[] { 145, 35, 145, 35 }) battle.Commit(new TurnOrder(look));
         var move = new MoveOrder(battle.Field.Nearest(new(0, 3))!.Value);
         Assert.DoesNotContain(battle.Plan(move).Witnesses, w => w.Sees);

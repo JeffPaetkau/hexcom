@@ -22,6 +22,7 @@ public class MindsMatchTests
     public void Batch()
     {
         if (Environment.GetEnvironmentVariable("HEXCOM_RAIDS") is not { Length: > 0 } what) return;
+        GivesWay.ToEverything();
         var folder = Environment.GetEnvironmentVariable("HEXCOM_RAIDS_OUT") ?? ".";
         var stories = Environment.GetEnvironmentVariable("HEXCOM_STORIES") is { Length: > 0 };
         var level = Environment.GetEnvironmentVariable("HEXCOM_LEVEL") switch { "easy" => MindModel.Easy, "hard" => MindModel.Hard, "old" => MindModel.Normal with { TrapRounds = 0, CutOffAfter = 99 }, _ => MindModel.Normal };

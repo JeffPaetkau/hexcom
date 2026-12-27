@@ -56,7 +56,7 @@ public sealed partial class Battle
         if (KnifeRefusal(s, target) is { } why) return No(knife, why);
 
         var contact = Contact(Of(s, target));
-        var stroke = Stroke(s, contact.Place, contact.Heading, SeemsToHaveNoIdeaOf(contact, s), Stares(target));
+        var stroke = Stroke(s, contact.Place, contact.Heading, contact.Mind.Alertness ?? Alertness.Alert, SeemsToHaveNoIdeaOf(contact, s), Stares(target));
         if (stroke is not { } told) return No(knife, "He is looking straight at him");
         return Priced(s, knife, s.Stats.Costs.Handle(Rules.Quiet.KnifeAp), Hearers(s, contact.Place, Rules.Quiet.Fall).Where(w => w.Enemy != target.Id).ToList()) with
         {
@@ -77,19 +77,19 @@ public sealed partial class Battle
     }
 
     /// <summary>How it stands to go for a man in the next hex. Null when he looks at his attacker and is ready for him.</summary>
-    private (double Chance, KnifeFrom From)? Stroke(Soldier s, Hex at, double? facing, bool noIdea, bool stares)
+    private (double Chance, KnifeFrom From)? Stroke(Soldier s, Hex at, double? facing, Alertness awake, bool noIdea, bool stares)
     {
         var q = Rules.Quiet;
         if (noIdea) return (1, KnifeFrom.Unawares);
         var off = facing is { } way && Bearing.Of(at, s.Hex) is { } toward ? Bearing.Apart(way, toward) : 0;
-        if (off > Rules.Noticing.SideArc / 2) return (q.FromBehind, KnifeFrom.Behind);
+        if (Rules.Noticing.Beyond(off, awake)) return (q.FromBehind, KnifeFrom.Behind);
         if (off > Rules.Noticing.FrontArc / 2) return (q.FromTheSide, KnifeFrom.TheSide);
         return stares ? (q.WhileHeStares, KnifeFrom.InFront) : null;
     }
 
     private void Stab(Soldier s, Soldier target, int began, int at)
     {
-        var known = Stroke(s, target.Hex, target.Facing, NoIdeaOf(target, s), Stares(target));
+        var known = Stroke(s, target.Hex, target.Facing, target.Alertness, NoIdeaOf(target, s), Stares(target));
 
         // He had looked round in the meantime, or was not as far away in his thoughts as he seemed.
         var (chance, from) = known ?? (Rules.Quiet.WhileHeStares / 2, KnifeFrom.InFront);

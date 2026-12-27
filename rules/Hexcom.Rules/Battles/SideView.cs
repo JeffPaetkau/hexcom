@@ -166,6 +166,9 @@ public sealed partial class SideView
         return new Grounds.Reach(soldier.Hex, reached, hex => ways.PathTo(hex, soldier.Facing, hex == soldier.Hex ? 0 : stance));
     }
 
+    /// <summary>The way out one of ours could leave by from a hex, if there is one. What an order to leave asks.</summary>
+    public Place? ExitAt(Hex hex) => _battle.ExitAt(hex);
+
     /// <summary>What a hex offers against the known opponents and those remembered, or only against those one of ours knows of himself.</summary>
     /// <param name="facing">Which way he would look. If not said, at each of them in turn: he leans out for it, and that much of him shows.</param>
     public HexReport Report(Hex hex, Stance stance, int? asKnownTo = null, double? facing = null)
