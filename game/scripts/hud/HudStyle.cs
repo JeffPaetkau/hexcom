@@ -8,31 +8,37 @@ namespace Hexcom.Game.Interface;
 /// The look of the interface in one place: colours, type and the few drawing tools every part uses.
 /// </summary>
 /// <remarks>
-/// Colour has a job. Cyan is ours and what can be pressed. Amber to red is them, and how bad it is. White is a fact.
-/// Grey is small print. Nothing else on the screen is saturated, so the battlefield keeps its colours to itself.
+/// It is meant to read as a survey or fire control instrument laid over a camera picture: flat ground, hairlines, small plain type. Nothing
+/// glows, nothing has a frame for the sake of it, and there are two signal colours, amber and red, both muted. Ours is a grey that leans to blue,
+/// theirs a grey that leans to red. What is not a warning is not coloured.
 /// The layout is for 1600 by 900 units, which the window scales; sizes below are in those units.
 /// </remarks>
 public static class HudStyle
 {
-    public static readonly Color Ink = new(0.93f, 0.97f, 0.98f);
-    public static readonly Color Soft = new(0.71f, 0.8f, 0.835f);
-    public static readonly Color Faint = new(0.5f, 0.6f, 0.645f);
-    public static readonly Color Cyan = new(0.38f, 0.86f, 0.96f);
-    public static readonly Color Amber = new(1f, 0.71f, 0.27f);
+    public static readonly Color Ink = new(0.92f, 0.92f, 0.9f);
+    public static readonly Color Soft = new(0.73f, 0.74f, 0.735f);
+    public static readonly Color Faint = new(0.54f, 0.555f, 0.555f);
 
-    /// <summary>The core's and nothing else's: on the briefing, over its place, and on whoever carries it.</summary>
-    public static readonly Color Gold = new(1f, 0.8f, 0.3f);
-    public static readonly Color Orange = new(1f, 0.52f, 0.2f);
-    public static readonly Color Red = new(1f, 0.33f, 0.27f);
-    public static readonly Color Good = new(0.56f, 0.93f, 0.76f);
-    public static readonly Color Dark = new(0.02f, 0.042f, 0.055f);
-    public static readonly Color Hair = new(0.66f, 0.86f, 0.93f, 0.2f);
+    /// <summary>Our own people, and what is chosen.</summary>
+    public static readonly Color Ours = new(0.68f, 0.79f, 0.83f);
 
-    /// <summary>The colour of what an enemy knows: pale while it is nothing, then amber, orange, red.</summary>
+    /// <summary>Their people, where nothing is said of how bad it is.</summary>
+    public static readonly Color Theirs = new(0.86f, 0.66f, 0.6f);
+    public static readonly Color Amber = new(0.89f, 0.71f, 0.42f);
+
+    /// <summary>The core's: on the briefing, over its place, and on whoever carries it.</summary>
+    public static readonly Color Gold = new(0.9f, 0.83f, 0.6f);
+    public static readonly Color Orange = new(0.88f, 0.57f, 0.38f);
+    public static readonly Color Red = new(0.86f, 0.41f, 0.35f);
+    public static readonly Color Good = new(0.74f, 0.84f, 0.74f);
+    public static readonly Color Dark = new(0.03f, 0.034f, 0.036f);
+    public static readonly Color Hair = new(1f, 1f, 0.98f, 0.17f);
+
+    /// <summary>The colour of what an enemy knows: grey while it is nothing, then amber, orange, red.</summary>
     public static Color Of(Mind mind) => mind switch
     {
-        Mind.Unaware => new Color(0.74f, 0.84f, 0.87f),
-        Mind.Suspicious => new Color(1f, 0.82f, 0.4f),
+        Mind.Unaware => new Color(0.8f, 0.8f, 0.78f),
+        Mind.Suspicious => new Color(0.88f, 0.79f, 0.58f),
         Mind.Searching => Amber,
         Mind.Alerted => Orange,
         _ => Red,
@@ -40,7 +46,7 @@ public static class HudStyle
 
     public static Color Of(Notice notice) => notice switch
     {
-        Notice.Hidden => Cyan,
+        Notice.Hidden => Soft,
         Notice.Exposed => Ink,
         Notice.Suspected => Amber,
         _ => Red,
@@ -56,7 +62,7 @@ public static class HudStyle
 
     public static Color Of(BannerKind kind) => kind switch
     {
-        BannerKind.Quiet => Cyan,
+        BannerKind.Quiet => Ink,
         BannerKind.Alert => Amber,
         _ => Red,
     };
@@ -64,12 +70,12 @@ public static class HudStyle
     /// <summary>A chance as a colour, with only three steps, because finer ones cannot be told apart.</summary>
     public static Color OfChance(float chance) => chance >= 0.65f ? Good : chance >= 0.35f ? Ink : Amber;
 
-    /// <summary>A soldier's health: white while he is well, so that colour means trouble.</summary>
+    /// <summary>A soldier's health: plain while he is well, so that colour means trouble.</summary>
     public static Color OfHealth(float share) => share > 0.6f ? Ink : share > 0.3f ? Amber : Red;
 
     public static Color Fade(this Color colour, float alpha) => new(colour, colour.A * alpha);
 
-    // ---- Type: one condensed family in four weights. Labels are capitals set wide; figures are heavy.
+    // ---- Type: one condensed family, and hardly any weight in it: size and grey do the ranking.
 
     private static Font? _file;
     private static readonly Dictionary<(int, int), Font> Faces = new();
@@ -94,11 +100,11 @@ public static class HudStyle
         return made;
     }
 
-    public static Font Body => Face(500);
-    public static Font Strong => Face(680);
-    public static Font Heavy => Face(780);
-    public static Font Caps => Face(640, 1);
-    public static Font Title => Face(700, 3);
+    public static Font Body => Face(440);
+    public static Font Strong => Face(560);
+    public static Font Heavy => Face(560);
+    public static Font Caps => Face(520, 1);
+    public static Font Title => Face(560, 1);
 
     // ---- Drawing. All positions are the top left of what is drawn, never a baseline, so rows can be added up.
 
@@ -167,20 +173,6 @@ public static class HudStyle
     public static void Icon(this CanvasItem on, string name, Vector2 centre, float size, Color colour)
         => on.DrawTextureRect(HudIcons.Get(name), new Rect2(centre - new Vector2(size, size) / 2f, new Vector2(size, size)), false, colour);
 
-    public static Vector2[] Cut(Rect2 r, float tl, float tr, float br, float bl)
-    {
-        var points = new List<Vector2>(8);
-        void Add(Vector2 a, Vector2 b) { points.Add(a); if (a != b) points.Add(b); }
-        var (p, e) = (r.Position, r.End);
-        Add(new(p.X, p.Y + tl), new(p.X + tl, p.Y));
-        Add(new(e.X - tr, p.Y), new(e.X, p.Y + tr));
-        Add(new(e.X, e.Y - br), new(e.X - br, e.Y));
-        Add(new(p.X + bl, e.Y), new(p.X, e.Y - bl));
-        return points.ToArray();
-    }
-
-    public static Vector2[] Cut(Rect2 r, float both) => Cut(r, both, 0, both, 0);
-
     /// <summary>A filled shape with a smooth edge.</summary>
     public static void Fill(this CanvasItem on, Vector2[] shape, Color colour)
     {
@@ -196,6 +188,17 @@ public static class HudStyle
         closed[^2] = shape[0];
         closed[^1] = shape[1];
         on.DrawPolyline(closed, colour, width, true);
+    }
+
+    public static void Fill(this CanvasItem on, Rect2 at, Color colour) => on.DrawRect(at, colour);
+
+    /// <summary>A hairline just inside a rectangle.</summary>
+    public static void Outline(this CanvasItem on, Rect2 at, Color colour, float width = 1f)
+    {
+        on.DrawRect(new Rect2(at.Position, at.Size.X, width), colour);
+        on.DrawRect(new Rect2(at.Position.X, at.End.Y - width, at.Size.X, width), colour);
+        on.DrawRect(new Rect2(at.Position.X, at.Position.Y + width, width, at.Size.Y - 2 * width), colour);
+        on.DrawRect(new Rect2(at.End.X - width, at.Position.Y + width, width, at.Size.Y - 2 * width), colour);
     }
 
     public static void Line(this CanvasItem on, Vector2 from, Vector2 to, Color colour, float width = 1f)
@@ -214,34 +217,48 @@ public static class HudStyle
         }
     }
 
-    public const float CorePlateWide = 46f;
-
-    /// <summary>A solid gold plate that says CORE. The only filled plate there is, so that it is found at a glance.</summary>
-    public static void CorePlate(this CanvasItem on, Rect2 at)
+    /// <summary>
+    /// The one sign for how far something has got, about men on either side: an open diamond for nothing, filled from below by quarters. A small
+    /// thing on purpose; what it means stands beside it in words wherever there is room.
+    /// </summary>
+    public static void Degree(this CanvasItem on, Vector2 at, float r, float fill, Color colour, float width = 1.2f)
     {
-        on.Fill(Cut(at, 4, 0, 4, 0), Gold);
-        const int size = 13;
-        var wide = Width("CORE", Caps, size);
-        var x = at.Position.X + (at.Size.X - wide - 13) / 2f;
-        on.Icon("core", new Vector2(x + 5, at.GetCenter().Y), 12, Dark);
-        on.Words(new Vector2(x + 14, at.GetCenter().Y - size / 2f + 0.5f), "CORE", Caps, size, Dark);
+        var shape = Diamond(at, r);
+        on.Fill(Diamond(at, r + 1.5f), new Color(Dark, 0.55f * colour.A));
+        var level = Mathf.Ceil(Mathf.Clamp(fill, 0, 1) * 4f - 0.01f) / 4f;
+        if (level >= 0.99f) on.Fill(shape, colour);
+        else if (level > 0.01f)
+        {
+            var top = at.Y + r - 2 * r * level;
+            foreach (var part in Geometry2D.IntersectPolygons(shape, new[] { new Vector2(at.X - r, top), new Vector2(at.X + r, top), new Vector2(at.X + r, at.Y + r), new Vector2(at.X - r, at.Y + r) }))
+                on.Fill(part, colour);
+        }
+        on.Outline(shape, colour, width);
     }
 
-    public static Vector2[] Hexagon(Vector2 centre, float radius)
+    /// <summary>Whether one of ours is seen, as a ring: empty in somebody's view, with a point when they suspect, full when they know.</summary>
+    public static void Seen(this CanvasItem on, Vector2 at, float r, Notice notice)
     {
-        var points = new Vector2[6];
-        for (var i = 0; i < 6; i++) points[i] = centre + Vector2.Up.Rotated(i * Mathf.Tau / 6f) * radius;
-        return points;
+        var colour = Of(notice);
+        if (notice == Notice.Noticed) on.DrawCircle(at, r, colour, true, -1, true);
+        else on.DrawArc(at, r, 0, Mathf.Tau, 20, colour.Fade(notice == Notice.Hidden ? 0.6f : 1), 1.2f, true);
+        if (notice == Notice.Suspected) on.DrawCircle(at, r * 0.45f, colour, true, -1, true);
     }
 
-    /// <summary>A key as a small outlined cap, the same everywhere a key is named. Returns its width.</summary>
+    public static void Cross(this CanvasItem on, Vector2 at, float r, Color colour, float width = 1.5f)
+    {
+        on.DrawLine(at + new Vector2(-r, -r), at + new Vector2(r, r), colour, width, true);
+        on.DrawLine(at + new Vector2(-r, r), at + new Vector2(r, -r), colour, width, true);
+    }
+
+    public static Vector2[] Diamond(Vector2 at, float r) => new[] { at + new Vector2(0, -r), at + new Vector2(r, 0), at + new Vector2(0, r), at + new Vector2(-r, 0) };
+
+    /// <summary>A key in a thin box, the same everywhere a key is named. Returns its width.</summary>
     public static float Key(this CanvasItem on, Vector2 at, string key, Color colour, float height = 18f)
     {
         var size = Mathf.RoundToInt(height * 0.72f);
         var width = Mathf.Max(height, Width(key, Strong, size) + 10f);
-        var box = Cut(new Rect2(at, width, height), 3, 3, 3, 3);
-        on.Fill(box, new Color(Dark, 0.5f * colour.A));
-        on.Outline(box, colour.Fade(0.55f));
+        on.Outline(new Rect2(at, width, height), colour.Fade(0.45f));
         on.WordsMid(at + new Vector2(width / 2f, (height - size) / 2f), key, Strong, size, colour);
         return width;
     }
@@ -255,45 +272,39 @@ public static class HudStyle
     public static string Percent(float share) => $"{Mathf.RoundToInt(share * 100f)}%";
 }
 
-/// <summary>A sheet of glass behind a part.</summary>
-public partial class HudGlass : ColorRect
+/// <summary>
+/// The ground behind a part: flat, dark, with a hairline round it. What lies behind is only darkened, not blurred, since a blur needs a copy of
+/// the whole screen, which at 4K cost more than everything drawn on it.
+/// </summary>
+public partial class HudGlass : Control
 {
-    private static Shader? _shader;
-    private readonly ShaderMaterial _look;
+    private Color _tint = new(HudStyle.Dark, 0.76f), _edge = HudStyle.Hair;
 
     public HudGlass()
     {
-        _shader ??= ResourceLoader.Load<Shader>("res://shaders/hud_glass.gdshader");
-        _look = new ShaderMaterial { Shader = _shader };
-        Material = _look;
         MouseFilter = MouseFilterEnum.Ignore;
         ShowBehindParent = true;
-        Cut = new Vector4(0, 12, 0, 12);
-        Resized += () => _look.SetShaderParameter("size", Size);
     }
 
-    /// <summary>Corner cuts: top left, top right, bottom right, bottom left.</summary>
-    public Vector4 Cut { set => _look.SetShaderParameter("cut", value); }
-
-    /// <summary>A line of the accent on the left, top, right or bottom edge, in pixels.</summary>
-    public Vector4 Bar { set => _look.SetShaderParameter("bar", value); }
-    public Color Accent { set => _look.SetShaderParameter("accent", value); }
-    public Color Edge { set => _look.SetShaderParameter("edge", value); }
-    public Color Tint { set => _look.SetShaderParameter("tint", value); }
-    public float Sheen { set => _look.SetShaderParameter("sheen", value); }
-    public float Blur { set => _look.SetShaderParameter("blur", value); }
+    public Color Edge { set { if (_edge != value) { _edge = value; QueueRedraw(); } } }
+    public Color Tint { set { if (_tint != value) { _tint = value; QueueRedraw(); } } }
 
     public void Place(Rect2 at)
     {
         Position = at.Position;
         Size = at.Size;
-        _look.SetShaderParameter("size", at.Size);
+    }
+
+    public override void _Draw()
+    {
+        DrawRect(new Rect2(Vector2.Zero, Size), _tint);
+        if (_edge.A > 0.003f) this.Outline(new Rect2(Vector2.Zero, Size), _edge);
     }
 }
 
 public static class HudShade
 {
-    private static Texture2D? _both, _right;
+    private static Texture2D? _both, _right, _top;
 
     /// <summary>A dark band that fades out to the left and right, to put words on without drawing a box.</summary>
     public static void Shade(this CanvasItem on, Rect2 at, float strength)
@@ -302,6 +313,18 @@ public static class HudShade
     /// <summary>The same for words that stand against the left edge: full there, gone at the right.</summary>
     public static void ShadeFromLeft(this CanvasItem on, Rect2 at, float strength)
         => on.DrawTextureRect(_right ??= Soft(x => Rise((1 - x) / 0.65f)), at, false, new Color(HudStyle.Dark, strength));
+
+    /// <summary>The upper edge of the picture taken down a little, for what is written along it.</summary>
+    public static void ShadeFromTop(this CanvasItem on, Rect2 at, float strength)
+    {
+        if (_top is null)
+        {
+            var image = Image.CreateEmpty(1, 64, false, Image.Format.Rgba8);
+            for (var y = 0; y < 64; y++) image.SetPixel(0, y, new Color(1, 1, 1, Rise(1 - (y + 0.5f) / 64f)));
+            _top = ImageTexture.CreateFromImage(image);
+        }
+        on.DrawTextureRect(_top, at, false, new Color(HudStyle.Dark, strength));
+    }
 
     private static float Rise(float t) { t = Mathf.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
 

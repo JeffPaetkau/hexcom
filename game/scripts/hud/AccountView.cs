@@ -86,14 +86,16 @@ public partial class AccountView : Control
 
     private float Thumb => Mathf.Max(36f, Size.Y * Size.Y / Mathf.Max(_tall, Size.Y));
 
-    private static (string Icon, Color Colour) Look(AccountMood mood) => mood switch
+    private static Color Look(AccountMood mood) => mood switch
     {
-        AccountMood.Calm => (HudIcons.Of(Mind.Unaware), Of(Mind.Unaware)),
-        AccountMood.Uneasy => (HudIcons.Of(Mind.Suspicious), Of(Mind.Suspicious)),
-        AccountMood.Searching => (HudIcons.Of(Mind.Searching), Of(Mind.Searching)),
-        AccountMood.Fighting => (HudIcons.Of(Mind.KnowsWhere), Of(Mind.KnowsWhere)),
-        _ => ("down", Faint),
+        AccountMood.Calm => Of(Mind.Unaware),
+        AccountMood.Uneasy => Of(Mind.Suspicious),
+        AccountMood.Searching => Of(Mind.Searching),
+        AccountMood.Fighting => Of(Mind.KnowsWhere),
+        _ => Faint,
     };
+
+    private static float How(AccountMood mood) => mood switch { AccountMood.Calm => 0, AccountMood.Uneasy => 0.25f, AccountMood.Searching => 0.6f, AccountMood.Fighting => 1, _ => 0 };
 
     public override void _Draw()
     {
@@ -108,21 +110,20 @@ public partial class AccountView : Control
             var worst = AccountMood.Calm;
             foreach (var line in row.Round.Lines) if (line.Mood != AccountMood.Down && line.Mood > worst) worst = line.Mood;
             if (row.Round.Lines.Count > 0 && row.Round.Lines.All(l => l.Mood == AccountMood.Down)) worst = AccountMood.Fighting;
-            var colour = Look(worst).Colour;
+            var colour = Look(worst);
 
             var stop = new Vector2(Spine, y + 12);
             if (i < _rows.Count - 1) DrawRect(new Rect2(Spine - 0.5f, stop.Y + 12, 1, row.Tall - 24), Hair.Fade(1.6f));
-            this.Fill(Hexagon(stop, 9), colour.Fade(worst == AccountMood.Calm ? 0.15f : 0.5f));
-            this.Outline(Hexagon(stop, 9), colour, 1.5f);
-            this.WordsRight(new Vector2(Spine - 20, y + 1), $"{row.Round.Round}", Heavy, 22, worst == AccountMood.Calm ? Soft : colour);
-            this.Words(new Vector2(TextX, y), Fit(row.Round.Headline, Strong, 23, Room - TextX), Strong, 23, Ink);
+            this.Degree(stop, 6, How(worst), colour);
+            this.WordsRight(new Vector2(Spine - 20, y + 1), $"{row.Round.Round}", Strong, 19, worst == AccountMood.Calm ? Soft : colour);
+            this.Words(new Vector2(TextX, y), Fit(row.Round.Headline, Strong, 19, Room - TextX), Strong, 19, Ink);
 
             y += 32;
             for (var k = 0; k < row.Round.Lines.Count; k++)
             {
                 var line = row.Round.Lines[k];
-                var (icon, tint) = Look(line.Mood);
-                this.Icon(icon, new Vector2(TextX + 8, y + 9), 15, tint);
+                var tint = Look(line.Mood);
+                if (line.Mood == AccountMood.Down) this.Cross(new Vector2(TextX + 8, y + 9), 3.5f, tint); else this.Degree(new Vector2(TextX + 8, y + 9), 4.5f, How(line.Mood), tint, 1f);
                 this.Words(new Vector2(TextX + 24, y), Fit(line.Who, Body, 17, WhoWide - 12), Body, 17, line.Mood == AccountMood.Down ? Faint : Soft);
                 for (var w = 0; w < row.Words[k].Count; w++)
                     this.Words(new Vector2(TextX + 22 + WhoWide, y + w * 20), row.Words[k][w], Body, 17, line.Mood == AccountMood.Down ? Faint : Soft);
@@ -135,6 +136,6 @@ public partial class AccountView : Control
         if (shift > 1) DrawRect(new Rect2(0, 0, Room, 1), Hair);
         if (shift < Most - 1) DrawRect(new Rect2(0, Size.Y - 1, Room, 1), Hair);
         DrawRect(new Rect2(Size.X - Bar, 0, Bar, Size.Y), new Color(1, 1, 1, 0.07f));
-        DrawRect(new Rect2(Size.X - Bar, (Size.Y - Thumb) * _at.Value / Most, Bar, Thumb), _held ? Cyan : Cyan.Fade(0.65f));
+        DrawRect(new Rect2(Size.X - Bar, (Size.Y - Thumb) * _at.Value / Most, Bar, Thumb), Soft.Fade(_held ? 1 : 0.6f));
     }
 }

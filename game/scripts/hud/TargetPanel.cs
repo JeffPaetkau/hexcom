@@ -8,7 +8,7 @@ namespace Hexcom.Game.Interface;
 /// <summary>Right, while aiming: the chance, why it is that, what it does to him and what it tells everybody else.</summary>
 public partial class TargetPanel : HudPart
 {
-    private const float W = 300f;
+    private const float W = 280f, Pad = 14f;
     private TargetView? _shown;
     private Eased _chance;
 
@@ -25,9 +25,6 @@ public partial class TargetPanel : HudPart
         var height = HeightOf();
         Home = new Rect2(screen.X - 20 - W, screen.Y - 20 - EndTurnButton.TallOf(State) - 14 - height, W, height);
         Glass.Place(new Rect2(0, 0, W, height));
-        Glass.Cut = new Vector4(16, 0, 16, 0);
-        Glass.Bar = new Vector4(0, 0, 2, 0);
-        Glass.Accent = Red.Fade(0.8f);
     }
 
     private float HeightOf()
@@ -35,9 +32,9 @@ public partial class TargetPanel : HudPart
         if (_shown is not { } t) return 100;
         var height = 56f;
         if (t.Refusal is not null) return height + 54 + 34;
-        height += 66 + (t.Reasons.Count + (t.Rounds.Count > 1 ? 1 : 0)) * 21 + 14;
+        height += 50 + (t.Reasons.Count + (t.Rounds.Count > 1 ? 1 : 0)) * 19 + 14;
         height += t.Hp is not null ? 44 : t.HitsToDrop is not null ? 26 : -6;
-        height += t.GivesAway.Count > 0 ? t.GivesAway.Count * 22 + 10 : 0;
+        height += t.GivesAway.Count > 0 ? t.GivesAway.Count * 19 + 10 : 0;
         return height + 66;
     }
 
@@ -60,88 +57,87 @@ public partial class TargetPanel : HudPart
     protected override void Paint()
     {
         if (_shown is not { } t) return;
-        const float pad = 18f;
-        this.Label(new Vector2(pad, 13), t.Mode, Cyan);
-        this.Words(new Vector2(pad, 27), Fit(t.Name, Strong, 21, 190), Strong, 21, Ink);
+        const float pad = Pad;
+        this.Words(new Vector2(pad, 9), Fit(t.Name, Strong, 18, 180), Strong, 18, Ink);
+        this.Words(new Vector2(pad, 30), t.Mode, Body, 15, Soft);
         if (t.Count > 1)
         {
-            const float right = W - 14;
-            Arrow("right", new Vector2(right - 9, 27), 1);
-            this.WordsMid(new Vector2(right - 36, 20), $"{t.Index}/{t.Count}", Strong, 15, Soft);
-            Arrow("left", new Vector2(right - 62, 27), -1);
+            const float right = W - 12;
+            Arrow("right", new Vector2(right - 7, 19), 1);
+            this.WordsMid(new Vector2(right - 34, 12), $"{t.Index} of {t.Count}", Body, 14, Soft);
+            Arrow("left", new Vector2(right - 61, 19), -1);
         }
         var y = 56f;
 
         if (t.Refusal is { } no)
         {
-            this.Icon("warning", new Vector2(pad + 10, y + 22), 20, Amber);
-            this.Words(new Vector2(pad + 28, y + 13), Fit(no, Strong, 18, 236), Strong, 18, Amber);
+            this.Words(new Vector2(pad, y + 10), Fit(no, Strong, 16, W - 2 * pad), Strong, 16, Amber);
             Foot(t, Home.Size.Y - 38);
             return;
         }
 
         var tint = OfChance(t.Chance);
-        var wide = this.Words(new Vector2(pad - 2, y - 2), $"{Mathf.RoundToInt(_chance.Value * 100)}", Heavy, 60, tint);
-        this.Words(new Vector2(pad + wide + 1, y + 5), "%", Strong, 26, tint);
-        this.Label(new Vector2(pad + wide + 3, y + 34), t.Rounds.Count > 1 ? "first round" : "to hit", Soft);
+        var wide = this.Words(new Vector2(pad - 1, y + 2), $"{Mathf.RoundToInt(_chance.Value * 100)}", Strong, 40, tint);
+        this.Words(new Vector2(pad + wide + 2, y + 5), "%", Strong, 19, tint);
+        this.Words(new Vector2(pad + wide + 3, y + 24), t.Rounds.Count > 1 ? "first round" : "to hit", Body, 14, Soft);
         // The damage beside it: the two numbers a shot is weighed by.
         var damage = t.DamageMin == t.DamageMax ? $"{t.DamageMin}" : $"{t.DamageMin}–{t.DamageMax}";
         if (t.WhyNot is { } why)
         {
             // What it would do does not matter when it does not get there.
             var left = pad + wide + 58;
-            var lines = Break(why, Strong, 16, W - pad - left);
-            for (var i = 0; i < lines.Count && i < 3; i++) this.Words(new Vector2(left, y + (lines.Count > 2 ? 0 : 7) + i * 19), lines[i], Strong, 16, Amber);
+            var lines = Break(why, Strong, 15, W - pad - left);
+            for (var i = 0; i < lines.Count && i < 3; i++) this.Words(new Vector2(left, y + (lines.Count > 2 ? 0 : 7) + i * 18), lines[i], Strong, 15, Amber);
         }
         else
         {
-            this.WordsRight(new Vector2(W - pad, y + 5), damage, Strong, 26, Ink);
-            this.WordsRight(new Vector2(W - pad, y + 34), "DAMAGE", Caps, 12, Soft);
+            this.WordsRight(new Vector2(W - pad, y + 5), damage, Strong, 19, Ink);
+            this.WordsRight(new Vector2(W - pad, y + 24), "damage", Body, 14, Soft);
         }
-        y += 66;
+        y += 50;
 
         if (t.Rounds.Count > 1)
         {
             // The big figure is the first round's alone, and the others are worse.
-            this.Words(new Vector2(pad, y), $"{t.Rounds.Count} rounds, climbing", Body, 16, Soft);
+            this.Words(new Vector2(pad, y), $"{t.Rounds.Count} rounds, climbing", Body, 15, Soft);
             var x = W - pad;
             for (var i = t.Rounds.Count - 1; i >= 0; i--)
             {
                 var words = $"{Mathf.RoundToInt(t.Rounds[i] * 100)}" + (i == t.Rounds.Count - 1 ? "%" : "");
-                this.WordsRight(new Vector2(x, y), words, Strong, 16, OfChance(t.Rounds[i]));
-                x -= HudStyle.Width(words, Strong, 16) + 11;
+                this.WordsRight(new Vector2(x, y), words, Strong, 15, OfChance(t.Rounds[i]));
+                x -= HudStyle.Width(words, Strong, 15) + 11;
             }
-            y += 21;
+            y += 19;
         }
         foreach (var reason in t.Reasons)
         {
-            this.Words(new Vector2(pad, y), Fit(reason.Label, Body, 16, 200), Body, 16, Soft);
+            this.Words(new Vector2(pad, y), Fit(reason.Label, Body, 15, 200), Body, 15, Soft);
             if (reason.Points is { } points)
             {
                 var colour = points > 0 ? Good : points < 0 ? Amber : Faint;
-                this.WordsRight(new Vector2(W - pad, y), points > 0 ? $"+{points}" : points < 0 ? $"−{-points}" : "0", Strong, 16, colour);
+                this.WordsRight(new Vector2(W - pad, y), points > 0 ? $"+{points}" : points < 0 ? $"−{-points}" : "0", Strong, 15, colour);
             }
-            y += 21;
+            y += 19;
         }
         y += 6;
         if (t.Hp is not null || t.HitsToDrop is not null) DrawLine(new Vector2(pad, y), new Vector2(W - pad, y), Hair, 1);
         y += 8;
 
         if (t.HitsToDrop is { } hits)
-            this.Words(new Vector2(pad, y + 1), Hits(hits, t.HitsToDropAtWorst), Strong, 16, Ink);
+            this.Words(new Vector2(pad, y + 1), Hits(hits, t.HitsToDropAtWorst), Strong, 15, Ink);
         if (t.Hp is { } hp && t.HpMax is { } max && max > 0)
         {
             this.WordsRight(new Vector2(W - pad, y + 2), $"{hp} HP", Body, 15, Soft);
-            var bar = new Rect2(pad, y + 24, W - 2 * pad, 7);
+            var bar = new Rect2(pad, y + 24, W - 2 * pad, 4);
             float Part(float points) => bar.Size.X * points / max;
             DrawRect(bar, new Color(1, 1, 1, 0.09f));
             // What he would have left after a hit, then what hangs on luck, then what is sure to go.
             var least = Mathf.Max(0, hp - t.DamageMin);
             var most = Mathf.Max(0, hp - t.DamageMax);
-            DrawRect(new Rect2(bar.Position.X + Part(most), bar.Position.Y, Part(least - most), 7), Red.Fade(0.55f));
-            DrawRect(new Rect2(bar.Position.X + Part(least), bar.Position.Y, Part(hp - least), 7), Red.Fade(0.24f));
-            DrawRect(new Rect2(bar.Position, Part(most), 7), Red);
-            DrawRect(new Rect2(bar.Position.X + Part(least) - 1, bar.Position.Y - 3, 1.5f, 13), Ink);
+            DrawRect(new Rect2(bar.Position.X + Part(most), bar.Position.Y, Part(least - most), 4), Red.Fade(0.55f));
+            DrawRect(new Rect2(bar.Position.X + Part(least), bar.Position.Y, Part(hp - least), 4), Red.Fade(0.24f));
+            DrawRect(new Rect2(bar.Position, Part(most), 4), Red);
+            DrawRect(new Rect2(bar.Position.X + Part(least) - 1, bar.Position.Y - 3, 1.5f, 10), Ink);
         }
         y += t.Hp is not null ? 44 : t.HitsToDrop is not null ? 26 : -6;
 
@@ -151,13 +147,11 @@ public partial class TargetPanel : HudPart
             y += 6;
             foreach (var away in t.GivesAway)
             {
-                var icon = away.Kind switch { GiveawayKind.Noise => "noise", GiveawayKind.Light => "light", _ => "quiet" };
-                this.Icon(icon, new Vector2(pad + 8, y + 8), 17, away.Bad ? Amber : Good);
-                this.Words(new Vector2(pad + 25, y), Fit(away.Text, Body, 16, 236), Body, 16, away.Bad ? Ink : Soft);
-                y += 22;
+                this.Words(new Vector2(pad, y), Fit(away.Text, Body, 15, W - 2 * pad), Body, 15, away.Bad ? Amber : Soft);
+                y += 19;
             }
         }
-        Foot(t, Home.Size.Y - 60);
+        Foot(t, Home.Size.Y - 56);
     }
 
     private static string Hits(int least, int? most)
@@ -165,34 +159,23 @@ public partial class TargetPanel : HudPart
 
     private void Foot(TargetView t, float y)
     {
-        const float pad = 18f;
-        var box = new Rect2(10, y, W - 20, 28);
-        if (t.Refusal is null)
+        if (t.Refusal is not null)
         {
-            var edge = t.WhyNot is null ? Cyan : Amber;
-            var hot = Hot == "fire";
-            this.Fill(Cut(box, 7, 0, 7, 0), edge.Fade(hot ? 0.32f : 0.16f));
-            this.Outline(Cut(box, 7, 0, 7, 0), edge.Fade(hot ? 1f : 0.55f));
-            var x = pad + 2 + this.Key(new Vector2(pad + 2, y + 5), "SPACE", edge) + 9;
-            this.Words(new Vector2(x, y + 6), "Fire", Strong, 17, Ink);
-            this.WordsRight(new Vector2(W - pad - 4, y + 6), $"{t.Cost} AP", Strong, 17, edge);
-            Zone(box, "fire", () => Hud.RaiseConfirm());
-            y += 32;
-            x = pad;
-            if (t.Count > 1) { x += this.Key(new Vector2(x, y + 4), "TAB", Faint, 16) + 6; x += this.Words(new Vector2(x, y + 5), "next target", Body, 14, Soft) + 14; }
-            x += this.Key(new Vector2(x, y + 4), "ESC", Faint, 16) + 6;
-            this.Words(new Vector2(x, y + 5), "back out", Body, 14, Soft);
+            this.Words(new Vector2(Pad + 6 + this.Key(new Vector2(Pad, y + 5), "Esc", Faint, 17), y + 6), "back", Body, 14, Soft);
+            return;
         }
-        else
-        {
-            var x = pad + this.Key(new Vector2(pad, y + 5), "ESC", Soft) + 8;
-            this.Words(new Vector2(x, y + 6), "Back", Body, 16, Soft);
-        }
+        var box = new Rect2(8, y, W - 16, 27);
+        Order(box, "fire", "Fire", $"{t.Cost} AP", t.WhyNot is null ? Ink : Amber, () => Hud.RaiseConfirm());
+        y += 32;
+        var x = Pad;
+        if (t.Count > 1) { x += this.Key(new Vector2(x, y), "Tab", Faint, 17) + 6; x += this.Words(new Vector2(x, y + 1), "next target", Body, 14, Soft) + 14; }
+        x += this.Key(new Vector2(x, y), "Esc", Faint, 17) + 6;
+        this.Words(new Vector2(x, y + 1), "back", Body, 14, Soft);
     }
 
     private void Arrow(string icon, Vector2 at, int way)
     {
-        this.Icon(icon, at, 18, Hot == icon ? Cyan : Soft);
+        this.Icon(icon, at, 14, Hot == icon ? Ink : Soft);
         Zone(new Rect2(at - new Vector2(13, 13), new Vector2(26, 26)), icon, () => Hud.RaiseNext(way));
     }
 }
@@ -242,9 +225,8 @@ public partial class HexTip : HudPart
         if (_hull.Length < 3 || _around is not { } box) return;
         var shape = new Vector2[_hull.Length];
         for (var i = 0; i < shape.Length; i++) shape[i] = _hull[i] - Position;
-        DrawPolyline(shape, new Color(Dark, 0.7f), 6f, true);
-        if (shape.Length > 3) this.Fill(shape[..^1], Cyan.Fade(0.13f));
-        DrawPolyline(shape, new Color(0.8f, 0.98f, 1f), 2.6f, true);
+        DrawPolyline(shape, new Color(Dark, 0.5f), 3.5f, true);
+        DrawPolyline(shape, Ink, 1.4f, true);
         // From the side of the card that faces it to the nearest of its outline.
         var card = new Rect2(Vector2.Zero, Home.Size);
         var middle = box.GetCenter() - Position;
@@ -257,8 +239,8 @@ public partial class HexTip : HudPart
             if (near.DistanceTo(from) < least) (least, to) = (near.DistanceTo(from), near);
         }
         if (card.HasPoint(to) || least < 3) return;
-        DrawLine(from, to, new Color(Dark, 0.6f), 4f, true);
-        DrawLine(from, to, new Color(0.8f, 0.98f, 1f), 1.6f, true);
+        DrawLine(from, to, new Color(Dark, 0.5f), 3f, true);
+        DrawLine(from, to, Ink, 1.1f, true);
     }
 
     protected override bool Animate(float delta)
@@ -307,9 +289,9 @@ public partial class HexTip : HudPart
         return _around is null ? best : (cursor + best).Clamp(new Vector2(12, 12), screen - size - new Vector2(12, 12)) - cursor;
     }
 
-    private readonly record struct Line(string Icon, string Words, Color Colour, string? Tail = null)
+    private readonly record struct Line(string Words, Color Colour, string? Tail = null)
     {
-        public float Width => 34 + HudStyle.Width(Words, Body, 15) + (Tail is null ? 0 : 8 + HudStyle.Width(Tail, Body, 13)) + 14;
+        public float Width => 12 + HudStyle.Width(Words, Body, 15) + (Tail is null ? 0 : 8 + HudStyle.Width(Tail, Body, 13)) + 12;
     }
 
     /// <summary>More than this is not read before the click. Dangers are never dropped for it.</summary>
@@ -320,26 +302,26 @@ public partial class HexTip : HudPart
     {
         var lines = new List<Line>();
         if (_shown is not { } h) return lines;
-        if (h.KnownEnemies > 0 && h.SeenBy > 0) lines.Add(new("eye", h.KnownEnemies == 1 ? "In his sight" : $"In sight of {h.SeenBy} of {h.KnownEnemies}", Amber));
-        if (h.Gain is { } gain) lines.Add(new("use", gain, Good));
-        if (h.Note is { } note) lines.Add(new("warning", note, Amber));
-        foreach (var risk in h.Risks) lines.Add(new("warning", risk, Amber));
+        if (h.KnownEnemies > 0 && h.SeenBy > 0) lines.Add(new(h.KnownEnemies == 1 ? "In his sight" : $"In sight of {h.SeenBy} of {h.KnownEnemies}", Amber));
+        if (h.Gain is { } gain) lines.Add(new(gain, Good));
+        if (h.Note is { } note) lines.Add(new(note, Amber));
+        foreach (var risk in h.Risks) lines.Add(new(risk, Amber));
 
         var covered = h.Cover != CoverGrade.None && h.CoveredFrom > 0;
         if (h.KnownEnemies > 0)
         {
             var from = h.KnownEnemies == 1 ? "" : h.CoveredFrom == h.KnownEnemies ? " from all" : $" from {h.CoveredFrom} of {h.KnownEnemies}";
-            lines.Add(!covered ? new("shield-none", "No cover", Amber) : h.Cover == CoverGrade.Low ? new("shield-low", "Some cover" + from, Ink) : new("shield-high", "Full cover" + from, Good));
+            lines.Add(!covered ? new("No cover", Amber) : h.Cover == CoverGrade.Low ? new("Some cover" + from, Ink) : new("Full cover" + from, Good));
         }
-        if (h.Leans is { } leans) lines.Add(new("eye", leans, Good));
+        if (h.Leans is { } leans) lines.Add(new(leans, Good));
         Line? shot = h.Shot switch
         {
             null => null,
-            { Chance: < 0.005f } no => new("standard", no.Note ?? "No shot from there", Soft),
-            var s => new("standard", $"{Percent(s.Chance)} at {s.At} from there", Ink, s.Note),
+            { Chance: < 0.005f } no => new(no.Note ?? "No shot from there", Soft),
+            var s => new($"{Percent(s.Chance)} at {s.At} from there", Ink, s.Note),
         };
-        Line? hidden = h.KnownEnemies > 0 && h.SeenBy == 0 ? new("eye-closed", "Out of their sight", Good) : null;
-        Line? banked = h.Banked is { } bank && h.Cost is not null ? new("bank", bank > 0 ? $"{bank} saved for reactions" : "Nothing saved for reactions", bank > 0 ? Soft : Faint) : null;
+        Line? hidden = h.KnownEnemies > 0 && h.SeenBy == 0 ? new("Out of their sight", Good) : null;
+        Line? banked = h.Banked is { } bank && h.Cost is not null ? new(bank > 0 ? $"{bank} saved for reactions" : "Nothing saved for reactions", bank > 0 ? Soft : Faint) : null;
         var maybe = Math.Min(h.Perhaps.Count, 3);
 
         // Dropped in this order: the bank, which his own panel says as well; all but one who only might see him; and that he is
@@ -352,7 +334,7 @@ public partial class HexTip : HudPart
         if (hidden is { } a) lines.Add(a);
         if (shot is { } b) lines.Add(b);
         for (var i = 0; i < maybe; i++)
-            lines.Add(new("question", h.Perhaps[i].Words, Soft.Fade(0.72f), i == maybe - 1 && h.Perhaps.Count > maybe ? $"and {h.Perhaps.Count - maybe} more" : null));
+            lines.Add(new(h.Perhaps[i].Words, Soft.Fade(0.72f), i == maybe - 1 && h.Perhaps.Count > maybe ? $"and {h.Perhaps.Count - maybe} more" : null));
         if (banked is { } c) lines.Add(c);
         return lines;
     }
@@ -360,9 +342,9 @@ public partial class HexTip : HudPart
     private Vector2 Tall()
     {
         var lines = Lines();
-        var width = _shown?.Does is null ? 130f : 190f;
+        var width = _shown?.Does is { } does ? 80f + HudStyle.Width(does, Strong, 15) : 120f;
         foreach (var line in lines) width = Mathf.Max(width, line.Width);
-        var height = 38f + lines.Count * 20 + (lines.Count > 0 ? 6 : 0);
+        var height = 32f + lines.Count * 18 + (lines.Count > 0 ? 6 : 0);
         return new Vector2(width, height);
     }
 
@@ -371,7 +353,6 @@ public partial class HexTip : HudPart
         var size = Tall();
         Home = new Rect2((Hud.Cursor + _off).Round(), size);
         Glass.Place(new Rect2(Vector2.Zero, size));
-        Glass.Cut = new Vector4(0, 10, 0, 10);
     }
 
     protected override void Paint()
@@ -380,19 +361,18 @@ public partial class HexTip : HudPart
         PaintThing();
         if (h.Cost is { } cost)
         {
-            var wide = this.Words(new Vector2(12, 8), $"{cost}", Heavy, 24, Cyan);
-            this.Words(new Vector2(14 + wide, 13), "AP", Strong, 15, Cyan);
-            if (h.Does is { } does) this.WordsRight(new Vector2(Home.Size.X - 12, 12), does, Strong, 16, Ink);
-            else if (h.Strides > 0) this.WordsRight(new Vector2(Home.Size.X - 12, 13), h.Strides == 1 ? "1 stride" : $"{h.Strides} strides", Body, 15, Soft);
+            var wide = this.Words(new Vector2(12, 6), $"{cost}", Strong, 19, Ink);
+            this.Words(new Vector2(15 + wide, 10), "AP", Body, 14, Soft);
+            if (h.Does is { } does) this.WordsRight(new Vector2(Home.Size.X - 12, 9), does, Strong, 15, Ink);
+            else if (h.Strides > 0) this.WordsRight(new Vector2(Home.Size.X - 12, 10), h.Strides == 1 ? "1 stride" : $"{h.Strides} strides", Body, 14, Soft);
         }
-        else this.Words(new Vector2(12, 11), "Cannot go there", Strong, 17, Amber);
-        var y = 38f;
+        else this.Words(new Vector2(12, 9), "Cannot go there", Strong, 15, Amber);
+        var y = 32f;
         foreach (var line in Lines())
         {
-            this.Icon(line.Icon, new Vector2(20, y + 8), 16, line.Colour);
-            var wide = this.Words(new Vector2(34, y), line.Words, Body, 15, line.Colour);
-            if (line.Tail is { } tail) this.Words(new Vector2(42 + wide, y + 2), tail, Body, 13, Faint);
-            y += 20;
+            var wide = this.Words(new Vector2(12, y), line.Words, Body, 15, line.Colour);
+            if (line.Tail is { } tail) this.Words(new Vector2(20 + wide, y + 2), tail, Body, 13, Faint);
+            y += 18;
         }
     }
 }

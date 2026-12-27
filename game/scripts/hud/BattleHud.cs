@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace Hexcom.Game.Interface;
@@ -73,6 +74,15 @@ public partial class BattleHud : CanvasLayer
     /// </summary>
     public bool StandIns { get; set; }
 
+    /// <summary>
+    /// The battle's clock in ticks, where it is in what is being played and not where the rules have got to. Set it every frame: it runs on the screen as the
+    /// time of night, and the rule under the order of play slides by as much.
+    /// </summary>
+    public double Clock { get; set; }
+
+    /// <summary>Whether what our people are says anything of them. Four of the same kind are four names.</summary>
+    internal bool RolesDiffer => State.Order.Where(s => s.Side == HudSide.Ours).Select(s => s.Role).Distinct().Count() > 1;
+
     /// <summary>True when the cursor is on the interface, so the battle should not light the ground under it.</summary>
     public bool CursorOnInterface { get; private set; }
 
@@ -102,7 +112,7 @@ public partial class BattleHud : CanvasLayer
                 if (part is SoldierPanel or ActionBar or EndTurnButton or ReactionPanel && part.Wanted && part.Home.Size.Y > 0)
                     floor = Mathf.Min(floor, part.Home.Position.Y);
             var right = _target.Wanted ? _target.Home.Position.X : _blast.Wanted ? _blast.Home.Position.X : _smoke.Wanted ? _smoke.Home.Position.X : screen.X;
-            return new Rect2(0, 118, right, Mathf.Max(floor - 118, 100));
+            return new Rect2(0, 80, right, Mathf.Max(floor - 80, 100));
         }
     }
 
@@ -117,6 +127,7 @@ public partial class BattleHud : CanvasLayer
     private readonly ActionBar _bar = new();
     private readonly EndTurnButton _end = new();
     private readonly TurnStrip _strip = new();
+    private readonly ClockPart _time = new();
     private readonly MissionLine _mission = new();
     private readonly LogPanel _log = new();
     private readonly TargetPanel _target = new();
@@ -140,7 +151,7 @@ public partial class BattleHud : CanvasLayer
     {
         Layer = 10;
         // From the back to the front.
-        _parts.AddRange(new HudPart[] { _tags, _mission, _strip, _log, _soldier, _bar, _end, _target, _blast, _smoke, _reaction, _range, _tips, _exchange, _banner, _tip, _briefing, _debrief, _pause });
+        _parts.AddRange(new HudPart[] { _tags, _mission, _time, _strip, _log, _soldier, _bar, _end, _target, _blast, _smoke, _reaction, _range, _tips, _exchange, _banner, _tip, _briefing, _debrief, _pause });
         foreach (var part in _parts)
         {
             part.Hud = this;
@@ -280,9 +291,8 @@ public partial class BattleHud : CanvasLayer
     internal IEnumerable<Rect2> Furniture()
     {
         foreach (var part in _parts)
-            if (part is SoldierPanel or ActionBar or EndTurnButton or TargetPanel or ThrowPanel or ReactionPanel or TurnStrip or MissionLine or TipPart or RangeLegend or ExchangePart && part.Wanted && part.Home.Size.X > 0)
-                // The soldier's panel carries his marks above it.
-                yield return part is SoldierPanel ? part.Home.GrowIndividual(4, 34, 4, 4) : part.Home.Grow(4);
+            if (part is SoldierPanel or ActionBar or EndTurnButton or TargetPanel or ThrowPanel or ReactionPanel or TurnStrip or ClockPart or MissionLine or TipPart or RangeLegend or ExchangePart && part.Wanted && part.Home.Size.X > 0)
+                yield return part.Home.Grow(4);
     }
 
     internal void RaiseAction(string id) { if (State.Phase == HudPhase.Orders) ActionChosen?.Invoke(id); }

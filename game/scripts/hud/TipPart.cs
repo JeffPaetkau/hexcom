@@ -10,7 +10,7 @@ namespace Hexcom.Game.Interface;
 /// </summary>
 public partial class TipPart : HudPart
 {
-    private const float W = 340f, Pad = 16f;
+    private const float W = 340f, Pad = 14f;
     private string _title = "", _text = "";
     private List<string> _lines = new();
     private double _left;
@@ -35,7 +35,7 @@ public partial class TipPart : HudPart
     {
         (_title, _text, _left, Id) = (title, text, seconds, id);
         (_phase, _round) = (Hud.State.Phase, Hud.State.Round);
-        _lines = Break(_text, Body, 16, W - 2 * Pad);
+        _lines = Break(_text, Body, 15, W - 2 * Pad);
         // A new one comes in afresh, so that it is seen to be a new one.
         Restart();
         Wanted = true;
@@ -44,12 +44,9 @@ public partial class TipPart : HudPart
 
     public override void Arrange(Vector2 screen)
     {
-        var height = 38f + _lines.Count * 20f + 12f;
+        var height = 32f + _lines.Count * 19f + 10f;
         Home = new Rect2(20, 16 + Hud.MissionDepth + 14, W, height);
         Glass.Place(new Rect2(0, 0, W, height));
-        Glass.Cut = new Vector4(0, 12, 0, 12);
-        Glass.Bar = new Vector4(2, 0, 0, 0);
-        Glass.Accent = Cyan.Fade(0.8f);
     }
 
     protected override bool Animate(float delta)
@@ -63,7 +60,7 @@ public partial class TipPart : HudPart
 
     protected override void Paint()
     {
-        this.Words(new Vector2(Pad, 11), Fit(_title, Strong, 18, W - 2 * Pad), Strong, 18, Ink);
-        for (var i = 0; i < _lines.Count; i++) this.Words(new Vector2(Pad, 36 + i * 20), _lines[i], Body, 16, Soft);
+        this.Words(new Vector2(Pad, 8), Fit(_title, Strong, 16, W - 2 * Pad), Strong, 16, Ink);
+        for (var i = 0; i < _lines.Count; i++) this.Words(new Vector2(Pad, 31 + i * 19), _lines[i], Body, 15, Soft);
     }
 }
