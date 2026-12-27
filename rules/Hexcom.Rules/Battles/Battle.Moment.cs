@@ -51,6 +51,18 @@ public sealed partial class Battle
     /// <summary>He still will be when so much time has gone by.</summary>
     private bool Startled(Soldier s, int after) => _atALoss.Contains(s.Id) && TimeToStop(s) >= after;
 
+    /// <summary>Whom somebody has seen and, for staring, has not pointed out to the others.</summary>
+    private readonly HashSet<Track> _unpointed = new();
+
+    private void PointOut(Soldier s)
+    {
+        foreach (var track in _unpointed.Where(t => t.Observer == s.Id).ToList())
+        {
+            _unpointed.Remove(track);
+            if (s.InPlay && track.InView) Tell(s, Channel.Hand, new[] { track });
+        }
+    }
+
     private bool Stares(Soldier s) => _due.Any(d => d.Who == s && d.Kind == DueKind.Stare);
 
     /// <summary>How long somebody has to be stopped in before what he is at is done, or null. Of one who only stares it is not known what he will do: this is the soonest anything can come of it.</summary>
@@ -110,6 +122,7 @@ public sealed partial class Battle
 
         void Begin()
         {
+            PointOut(who);
             if (chosen.Action == ReactionAction.Hold) return;
             Note(new Reacted(who.Id, offer.Kind, chosen.Action), Audience(who));
             if (chosen.Action == ReactionAction.Call) CallOutOfTurn(who, Clock);
@@ -176,6 +189,7 @@ public sealed partial class Battle
     /// <summary>His own turn has come: he has had the time to finish what he was at.</summary>
     private void FinishWhatHeWasAt(Soldier s)
     {
+        PointOut(s);
         while (s.InPlay && _due.Where(d => d.Who == s).OrderBy(d => d.At).FirstOrDefault() is { } own)
         {
             _due.Remove(own);

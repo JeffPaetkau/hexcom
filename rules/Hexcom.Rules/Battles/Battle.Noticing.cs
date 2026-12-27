@@ -334,7 +334,10 @@ public sealed partial class Battle
         Note(new ContactChanged(Contact(track), before.ShownRung, before.ShownInView), observer.Side.Flag());
 
         // A pointed finger costs nothing, but only his own eyes are worth pointing with.
-        if (rose && track.How is LearnedBy.Sight or LearnedBy.Flash) Tell(observer, Channel.Hand, new[] { track });
+        // Somebody who stares has not got as far as that.
+        if (!rose || track.How is not (LearnedBy.Sight or LearnedBy.Flash)) return;
+        if (Dumbstruck(observer, subject)) _unpointed.Add(track);
+        else Tell(observer, Channel.Hand, new[] { track });
     }
 
     private string? CameBetween(Soldier observer, Soldier subject)

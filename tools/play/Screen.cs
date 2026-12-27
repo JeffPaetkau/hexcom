@@ -319,7 +319,7 @@ internal sealed partial class Screen
         if (plan.Blast is { } b) Console.WriteLine($"   burst {b.Radius:0.0} m, scatter {b.Scatter:0.0} m: {string.Join(", ", b.Victims.Select(v => $"{Name(v.Soldier)} {v.Least}-{v.Most}, hurt {v.Chance:P0}, down {v.DownChance:P0}{(v.RoundsOld > 0 ? $", seen {v.RoundsOld} rounds ago" : "")}"))}{(b.Landings.Where(l => l.FallsShort).Sum(l => l.Chance) is > 0 and var fall ? $"; falls short {fall:P0}" : "")}");
         if (plan.Smoke is { } smoke) Smoke(smoke);
         if (plan.Knife is { } k) Console.WriteLine($"   the knife: {(k.Sure ? "sure" : $"{k.Chance:P0}")}, {k.From}");
-        if (plan.Shot is { } with) Console.WriteLine($"   with the {with.Weapon.Name}{(with.Unsuspecting ? ", and he suspects nothing: a hit puts him down" : "")}");
+        if (plan.Shot is { } with) Console.WriteLine($"   with the {with.Weapon.Name}{(with.Unsuspecting ? ", and he is off his guard: a hit puts him down" : "")}");
         if (plan.InTime is { } before) Console.WriteLine(before ? "   it lands before he is through" : "   TOO LATE for what he is doing");
         if (plan.Gas is { } gas) Console.WriteLine($"   gas {(gas.Thin ? "in the open" : gas.Closed ? "shut in" : "with something open")}, gone in {gas.GoneRound}{(gas.Core ? ", the core in it" : "")}: {(gas.Inside.Count == 0 ? "nobody known there" : string.Join(", ", gas.Inside.Select(v => $"{Name(v.Soldier)} coughs {v.Chance:P0}, out cold {v.OutCold:P0}")))}");
         if (plan.Throw is { Leans: true }) Console.WriteLine("   he leans out for it");

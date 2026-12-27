@@ -334,6 +334,28 @@ public class QuietTests
     }
 
     [Fact]
+    public void While_he_stares_he_does_not_point_and_his_mate_beside_him_learns_nothing()
+    {
+        // The mate looks away from the door, at him.
+        var who = new[] { Ours(3, 0, 90) with { Stance = Stance.Standing }, Guard(6, 0, 270), Guard(6.9, 1.7, 0, name: "Mate") };
+        var battle = On(Hut(open: false), null, who);
+        for (var i = 0; i < 3; i++)
+        {
+            battle.Commit(new EndTurnOrder());
+            Settle(battle);
+        }
+
+        Assert.Equal(0, battle.Active!.Id);
+        battle.Commit(new DoorOrder("d"));
+        Settle(battle, guards: ReactionAction.Fire);
+        Assert.Contains(battle.Log, e => e is Stared { Soldier: 1 });
+        Assert.DoesNotContain(battle.Log, e => e is WordPassed { Caller: 1 });
+        battle.Commit(new EndTurnOrder());
+        Settle(battle);
+        Assert.Contains(battle.Log, e => e is WordPassed { Caller: 1 } || e is ContactChanged { Observer: 2, Contact.Rung: >= Rung.Alerted });
+    }
+
+    [Fact]
     public void If_nobody_stops_him_he_does_what_he_meant_to_when_his_time_is_up()
     {
         var battle = Behind();
