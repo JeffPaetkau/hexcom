@@ -219,7 +219,7 @@ public sealed partial class Battle
         return plan with
         {
             Witnesses = ShotWitnesses(s, target, weapon),
-            Warning = shot.BreaksGlass ? "The first round only breaks the glass" : FriendInLine(s, s.Hex, track.Place) ? "A friend is close to the line" : behind ? "He has to turn, and may find him gone" : null,
+            Warning = FriendInLine(s, s.Hex, track.Place) ? "A friend is close to the line" : shot.BreaksGlass ? "The first round only breaks the glass" : behind ? "He has to turn, and may find him gone" : null,
         };
     }
 

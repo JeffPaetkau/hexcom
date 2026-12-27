@@ -28,8 +28,23 @@ public sealed partial class Battle
     /// <summary>Those near enough to see a friend fall, or to hear him go down.</summary>
     private void MissAFriend(Soldier fallen)
     {
-        foreach (var friend in Friends(fallen).Where(f => KnowsOfFall(f, fallen))) LearnNews(friend, Topic.ManDown);
+        foreach (var friend in Friends(fallen).Where(f => KnowsOfFall(f, fallen)))
+        {
+            LearnNews(friend, Topic.ManDown);
+            _sawFall.Add((friend.Id, fallen.Id));
+        }
     }
+
+    /// <summary>Who saw or heard whom go down as it happened. Whoever finds him later is in <see cref="_bodiesFound"/>.</summary>
+    private readonly HashSet<(int Soldier, int Fallen)> _sawFall = new();
+
+    /// <summary>Whether he knows from his own eyes and ears that this friend is down: saw it, heard it from close by, or has come upon him since.</summary>
+    internal bool SawFall(int soldier, int fallen) => _sawFall.Contains((soldier, fallen)) || _bodiesFound.Contains((soldier, fallen));
+
+    /// <summary>Whether he would have seen something happen there: near enough, not behind his back, and with a line to it.</summary>
+    internal bool LooksOn(Soldier soldier, Hex place)
+        => soldier.InPlay && Metres(soldier.Hex, place) <= Rules.Noticing.OpenMetres && Attention(soldier, place) > Rules.Noticing.RearShare
+           && Field.CanStand(place) && Sees(Field, soldier, place, Stance.Standing) >= Rules.Noticing.LeastExposure;
 
     private bool KnowsOfFall(Soldier friend, Soldier fallen)
         => !_fellQuietly.Contains(fallen.Id) && Metres(friend.Hex, fallen.Hex) <= Rules.Noticing.FallMetres || SeesBody(friend, fallen) || _bodiesFound.Contains((friend.Id, fallen.Id));

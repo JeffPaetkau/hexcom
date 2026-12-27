@@ -25,6 +25,9 @@ public sealed partial class HostileMind : IMind
     private Mover _mover = null!;
     private Landmarks _marks = null!;
     private Net _net = null!;
+
+    /// <summary>What they know of each other and have told each other, for the tests.</summary>
+    internal Net Talk => _net;
     private int _heardTo;
     private int _round;
 
@@ -178,7 +181,7 @@ public sealed partial class HostileMind : IMind
                     break;
                 case Hurt h when _heads.ContainsKey(h.Soldier):
                     var hit = view.Own.First(s => s.Id == h.Soldier).Hex;
-                    _net.ShotOver(hit, view.Round, 34, Witnesses(view, hit, looking: h.Quietly));
+                    _net.ShotOver(hit, view.Round, 34, Witnesses(view, hit));
                     break;
                 case ShotGlimpsed g:
                     var struck = new Point(g.End.X, g.End.Z).Hex();
@@ -188,13 +191,13 @@ public sealed partial class HostileMind : IMind
                     if (_heads.TryGetValue(d.Soldier, out var fallen))
                     {
                         var place = view.Own.First(o => o.Id == d.Soldier).Hex;
-                        var saw = Witnesses(view, place, d.Quietly ? 0 : 13, looking: d.Quietly);
-                        if (!d.Quietly || saw.Count > 0) _net.Stir();
+                        var saw = view.Own.Where(s => s.InPlay && view.SawFall(s.Id, d.Soldier)).Select(s => s.Id).ToHashSet();
+                        if (saw.Count > 0) _net.Stir();
                         _net.Fell(d.Soldier, place, view.Round, saw);
                         foreach (var id in saw.Where(id => _lay.Metres(view.Own.First(s => s.Id == id).Hex, place) < Model.NextDoor)) _heads[id].CloseBy = (place, view.Round);
                         // The ones who see their officer drop are as shaken as by the first shot.
                         if (fallen.Duty == Role.Officer)
-                            foreach (var m in view.Own.Where(s => s.InPlay && (!d.Quietly || saw.Contains(s.Id)) && _lay.Metres(s.Hex, view.Own.First(o => o.Id == d.Soldier).Hex) < 25)) _heads[m.Id].HadHisFright = false;
+                            foreach (var id in saw.Where(id => _lay.Metres(view.Own.First(s => s.Id == id).Hex, place) < 25)) _heads[id].HadHisFright = false;
                     }
                     else
                     {
@@ -239,13 +242,16 @@ public sealed partial class HostileMind : IMind
     }
 
     /// <summary>
-    /// Those still on their feet who were where they could see something happen there, or near enough to hear a man go down. What nobody saw or
-    /// heard they find out from the body.
+    /// Those still on their feet who saw something happen there: with their eyes that way, by the rules' own measure.
     /// </summary>
-    /// <param name="looking">It made no noise, so that only those who had their eyes that way know of it.</param>
-    private HashSet<int> Witnesses(SideView view, Hex hex, double earshot = 0, bool looking = false)
-        => view.Own.Where(s => s.InPlay && (!looking || Bearing.Of(s.Hex, hex) is not { } way || Bearing.Apart(way, s.Facing) <= 100) && (s.Hex == hex || _lay.Metres(s.Hex, hex) is var m && (m < earshot
-            || (m < 40 && _lay.Field.CanStand(hex) && _lay.Exposure(s.Hex, Stance.Standing, hex, Stance.Standing) > 0.2)))).Select(s => s.Id).ToHashSet();
+    private static HashSet<int> Witnesses(SideView view, Hex hex)
+        => view.Own.Where(s => s.InPlay && (s.Hex == hex || view.LooksOn(s.Id, hex))).Select(s => s.Id).ToHashSet();
+
+    /// <summary>
+    /// As far as he knows the other is on his feet. That a comrade is down he knows when he has seen it, found him or been told, and not before: until
+    /// then he waits for him, goes to relieve him, and finds him.
+    /// </summary>
+    private bool UpForAllHeKnows(Soldier me, Soldier other) => !other.Waiting && !other.Left && (other.InPlay || !_net.KnowsDown(me.Id, other.Id));
 
     private void NewTurn(SideView view, Soldier me, Head head)
     {
@@ -262,8 +268,7 @@ public sealed partial class HostileMind : IMind
         MissTheCore(view, me);
         if (view.ContactsOf(me.Id).FirstOrDefault(c => c.How == LearnedBy.Sign || (c.How == LearnedBy.Sight && c.Rung >= Rung.Searching)) is { } sign) _net.FirstSign(me.Id, sign.Place);
         // He has come upon one of theirs lying there, and tells himself what that means.
-        if (view.ContactsOf(me.Id).FirstOrDefault(c => c.How == LearnedBy.Body && c.RoundsOld <= 1) is { } body
-            && view.Own.Where(s => s.Down).OrderBy(s => _lay.Metres(s.Hex, body.Place)).FirstOrDefault() is { } man) _net.Fell(man.Id, body.Place, view.Round, new[] { me.Id });
+        foreach (var man in view.Own.Where(s => s.Down && !_net.KnowsDown(me.Id, s.Id) && view.SawFall(me.Id, s.Id))) _net.Fell(man.Id, man.Hex, view.Round, new[] { me.Id });
         Relieve(view, me, head);
     }
 

@@ -128,6 +128,7 @@ public sealed partial class HostileMind
     // ---- changing the guard ----
 
     private (int Fresh, int Post)? _change;
+    private int _changeSince;
     private int _changedAt;
 
     /// <summary>
@@ -145,13 +146,14 @@ public sealed partial class HostileMind
         if (_change is { } c)
         {
             var (a, b) = (view.Own.First(s => s.Id == c.Fresh), view.Own.First(s => s.Id == c.Post));
-            if (!a.InPlay || !b.InPlay || _heads[a.Id].Mood is not (Mood.Routine or Mood.Guarding))
+            // It is off once he who thinks of it knows that one of them is down, or when it has taken too long. The one at the post may be lying there.
+            if (!UpForAllHeKnows(me, a) || !UpForAllHeKnows(me, b) || _heads[a.Id].Mood is not (Mood.Routine or Mood.Guarding) || view.Round - _changeSince > 15)
             {
                 _change = null;
                 return;
             }
 
-            if (_lay.Metres(a.Hex, b.Hex) > 3.2) return;
+            if (_lay.Metres(a.Hex, b.Hex) > 3.2 || !a.InPlay || !b.InPlay) return;
             var (x, y) = (_heads[a.Id], _heads[b.Id]);
             (x.Home, y.Home) = (y.Home, x.Home);
             (x.HomeFacing, y.HomeFacing) = (y.HomeFacing, x.HomeFacing);
@@ -165,9 +167,9 @@ public sealed partial class HostileMind
         }
 
         if (head.Duty != Role.Trooper || me.Weapon.Modes.Any(m => m.Rounds > 1) || head.Mood != Mood.Routine || view.Round - _changedAt < Model.WatchRounds + (_seed & 3)) return;
-        var post = Mates(view, me).Where(m => _heads[m.Id].Duty == Role.Sentry && _heads[m.Id].Mood == Mood.Routine && _lay.Metres(_heads[m.Id].Home, m.Hex) < 4 && (_lay.Walk(me.Hex, m.Hex) ?? 999) < 60)
+        var post = view.Own.Where(m => m.Id != me.Id && UpForAllHeKnows(me, m)).Where(m => _heads[m.Id].Duty == Role.Sentry && _heads[m.Id].Mood == Mood.Routine && _lay.Metres(_heads[m.Id].Home, m.Hex) < 4 && (_lay.Walk(me.Hex, m.Hex) ?? 999) < 60)
             .OrderBy(m => _lay.Walk(me.Hex, m.Hex)).FirstOrDefault();
-        if (post is not null) _change = (me.Id, post.Id);
+        if (post is not null) (_change, _changeSince) = ((me.Id, post.Id), view.Round);
     }
 
     private Act? Relieving(SideView view, Soldier me, Head head)

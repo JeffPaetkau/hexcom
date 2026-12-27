@@ -73,7 +73,7 @@ public sealed partial class HostileMind
     /// <summary>Round the stops with a pause at each. A pair goes together: the first leads, and waits for the other.</summary>
     private Act Patrol(SideView view, Soldier me, Head head)
     {
-        var pair = view.Own.Where(s => s.InPlay && s.Assignment.Route == me.Assignment.Route).OrderBy(s => s.Id).ToList();
+        var pair = view.Own.Where(s => UpForAllHeKnows(me, s) && s.Assignment.Route == me.Assignment.Route).OrderBy(s => s.Id).ToList();
         var lead = pair[0];
         var words = Wary(head) ? "walking the fence, looking hard" : "walking the fence";
         if (head.Pottered) return End(Activity.Patrolling, words);
@@ -107,7 +107,15 @@ public sealed partial class HostileMind
         }
 
         // He does not walk off without the other one.
-        if (pair.Count > 1 && pair.Skip(1).All(p => _lay.Metres(p.Hex, me.Hex) > 7)) return End(Activity.Patrolling, $"waiting for {pair[1].Name}");
+        if (pair.Count > 1 && pair.Skip(1).All(p => _lay.Metres(p.Hex, me.Hex) > 7))
+        {
+            // But he does not wait for ever: when nobody comes he goes back to see what is keeping him.
+            if (++head.Waited > 2 && _mover.Straight(view, me, pair[1].Hex, Model.StrollAp + 15, allowed: h => _lay.Metres(h, pair[1].Hex) >= 1.5) is { } back)
+                return new Act(new MoveOrder(back), Activity.Patrolling, $"going back for {pair[1].Name}");
+            return End(Activity.Patrolling, $"waiting for {pair[1].Name}");
+        }
+
+        head.Waited = 0;
 
         for (var tries = 0; tries < head.Route.Count; tries++)
         {
@@ -173,13 +181,13 @@ public sealed partial class HostileMind
             if (head.Pause-- > 0) return Face(view, me, Bearing.Wrap(head.HomeFacing + head.Luck.Next(-50, 50)), Activity.Idle, "at his desk");
 
             // Off to look in on one of the posts, the far ones as likely as the near: nobody is to know by the third raid where to wait for him.
-            var visit = Mates(view, me).Where(m => _heads[m.Id].Duty is Role.Sentry && _lay.Walk(me.Hex, _heads[m.Id].Home) is not null).OrderBy(_ => head.Luck.Next()).FirstOrDefault();
+            var visit = view.Own.Where(m => m.Id != me.Id && UpForAllHeKnows(me, m)).Where(m => _heads[m.Id].Duty is Role.Sentry && _lay.Walk(me.Hex, _heads[m.Id].Home) is not null).OrderBy(_ => head.Luck.Next()).FirstOrDefault();
             if (visit is null) return End(Activity.Idle, "at his desk");
             head.Partner = visit.Id;
         }
 
         var man = view.Own.FirstOrDefault(s => s.Id == head.Partner);
-        if (man is null || !man.InPlay)
+        if (man is null || !UpForAllHeKnows(me, man))
         {
             head.Partner = -1;
             return End(Activity.Patrolling, "going round the posts");

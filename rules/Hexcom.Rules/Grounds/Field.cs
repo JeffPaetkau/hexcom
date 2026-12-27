@@ -224,8 +224,12 @@ public sealed partial class Field
     internal bool Agrees(Field other, string id) => _openings[id].Gone == other._openings[id].Gone && _openings[id].Locked == other._openings[id].Locked;
 
     /// <summary>Take down everything that stands only while there is power.</summary>
+    /// <summary>How often the power has gone: whoever keeps ways of his own has to work them out again.</summary>
+    internal int PowerCuts { get; private set; }
+
     internal void CutPower()
     {
+        PowerCuts++;
         foreach (var box in _boxes)
             if (box.Matter == Matter.Field) box.Gone = true;
         ForgetSteps();

@@ -49,6 +49,9 @@ internal sealed class Head
     public int Stop;
     public int Pause;
 
+    /// <summary>Rounds he has stood waiting for the other one of the patrol.</summary>
+    public int Waited;
+
     // ---- this turn ----
     public int Round = -1;
     public int Orders;
@@ -63,6 +66,9 @@ internal sealed class Head
     public double Glance;
     public (Order Order, Activity Activity, string Reason, string Detail)? Pending;
     public readonly HashSet<int> Futile = new();
+
+    /// <summary>Where he stood when he found those shots futile. From anywhere else they are worth another look.</summary>
+    public Hex FutileAt;
 
     // ---- what he remembers ----
     public (Activity, string)? Said;

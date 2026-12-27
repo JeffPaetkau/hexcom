@@ -278,6 +278,9 @@ public sealed partial class Battle
         return parts[^1];
     }
 
+    /// <summary>Somebody is hurt with no shot and no sound, for the tests: what do the others know of it?</summary>
+    internal void Strike(Soldier victim, int damage) => Injure(victim, damage, null, Clock);
+
     /// <param name="quietly">He makes no sound: only for somebody whom it puts down.</param>
     private void Injure(Soldier victim, int damage, Soldier? by, int at, bool quietly = false)
     {
