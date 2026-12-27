@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cd3dndku1xl1m"
-path.bptc="res://.godot/imported/squad_orm.webp-71556c38f07b0eee9b984140746ca5c5.bptc.ctex"
+uid="uid://dg4aoyaqangny"
+path.bptc="res://.godot/imported/worn_orm.webp-eb05429df43d16b004f7861850c35a17.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/soldiers/squad_orm.webp"
-dest_files=["res://.godot/imported/squad_orm.webp-71556c38f07b0eee9b984140746ca5c5.bptc.ctex"]
+source_file="res://assets/soldiers/worn_orm.webp"
+dest_files=["res://.godot/imported/worn_orm.webp-eb05429df43d16b004f7861850c35a17.bptc.ctex"]
 
 [params]
 

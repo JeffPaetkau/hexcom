@@ -156,7 +156,7 @@ public partial class SoldierDemo : Node3D
         });
         if (!dull)
         {
-            var sun = new DirectionalLight3D { LightColor = new Color(1.0f, 0.94f, 0.85f), LightEnergy = 2.2f, LightAngularDistance = 0.5f, ShadowEnabled = true, DirectionalShadowMaxDistance = 60 };
+            var sun = new DirectionalLight3D { LightColor = new Color(1.0f, 0.94f, 0.85f), LightEnergy = 2.2f, ShadowEnabled = true, DirectionalShadowMaxDistance = 40 };
             _stage.AddChild(sun);
             sun.LookAtFromPosition(new Vector3(-9, 12, -10), Vector3.Zero);
         }
