@@ -560,8 +560,8 @@ public sealed partial class Intent : Node
                 .OrderBy(p => p.At.ToVector().DistanceTo(new Vector2(here.X, here.Z))).FirstOrDefault() is { Kind: PlaceKind.Power };
             return new ActionView
             {
-                Id = "use", Kind = core ? ActionKind.TakeCore : ActionKind.Use, Name = core ? "Take the core" : power ? "Cut the power" : "Cut the alarm", Cost = use.Cost,
-                Detail = core ? "What we came for." : power ? $"{Dark}{(use.Warning is null ? "" : $". {ComeToLook(_survey.ReliefAfterPower)}")}." : "Shut the alarm off. The relief may already be on its way.",
+                Id = "use", Kind = core ? ActionKind.TakeCore : ActionKind.Use, Name = use.WorkLeft > 0 ? "Work at the core" : core ? "Take the core" : power ? "Cut the power" : "Cut the alarm", Cost = use.Cost,
+                Detail = use.WorkLeft is > 0 and var left ? $"It is not free yet: {left} points of work left after this, for him or another. What is done stays done." : core ? "What we came for." : power ? $"{Dark}{(use.Warning is null ? "" : $". {ComeToLook(_survey.ReliefAfterPower)}")}." : "Shut the alarm off. The relief may already be on its way.",
             };
         }
 

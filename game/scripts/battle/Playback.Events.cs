@@ -258,6 +258,16 @@ public sealed partial class Playback
                 Hold(0.8);
                 break;
 
+            case CoreLoosened c:
+                if (_cast.Of(c.By) is { } worker)
+                {
+                    worker.Figure.Do(Deed.Use, 0.9f);
+                    Ear?.PlayAt(Cue.DataCore, worker.Chest, -6f);
+                }
+                if (c.Left > 0) _hud.AddLog(new LogLine($"{NameOf(c.By)} works at the core: {c.Left} points of work left.", LogKind.Ours));
+                Hold(0.7);
+                break;
+
             case CoreTaken c:
                 _site.SetCoreTaken(true);
                 if (_cast.Of(c.By) is { } taker) Ear?.PlayAt(Cue.DataCore, taker.Chest);
@@ -920,7 +930,7 @@ public sealed partial class Playback
         var cue = n.Noise switch
         {
             NoiseKind.Voice => Cue.RadioTheirs, NoiseKind.Door => Cue.DoorOpen, NoiseKind.Glass => Cue.GlassBreak, NoiseKind.Reload => Cue.Reload, NoiseKind.Pop => Cue.SmokePop,
-            NoiseKind.Footsteps => Cue.StepConcrete, _ => (Cue?)null,
+            NoiseKind.Footsteps => Cue.StepConcrete, NoiseKind.Work => Cue.DataCore, _ => (Cue?)null,
         };
         if (cue is { } heard) Ear?.PlayAt(heard, at + Vector3.Up, n.Noise == NoiseKind.Footsteps ? 6f : 0f);
         if (_stage.OwnOf(n.Listener) is { } listener)
