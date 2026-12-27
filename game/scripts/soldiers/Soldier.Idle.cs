@@ -54,6 +54,23 @@ public partial class Soldier
         return Mood == SoldierMood.Relaxed ? Pose.Lerp(still, p, Ease(_idles)) : still;
     }
 
+    /// <summary>The one beside him, where he is just now, if anybody is: asked when he feels like looking round.</summary>
+    public Func<Vector3?>? Beside { get; set; }
+
+    private Watching? _watching;
+    private float _watches;
+
+    /// <summary>On his guard and nothing to do: see <see cref="Watching"/>.</summary>
+    private void Watch(ref Pose p, float life)
+    {
+        bool now = Mood != SoldierMood.Relaxed && _target == null && !_gait.Active && _motion == null && _lean == null && _walking < 0.05f;
+        _watches = Mathf.MoveToward(_watches, now ? 1 : 0, life / (now ? 0.8f : 0.25f));
+        if (_watches <= 0) return;
+        _watching ??= new Watching(_luck);
+        _watching.Go(life, Stance == SoldierStance.Crouched, () => Beside?.Invoke() is { } at ? Mathf.RadToDeg(Mathf.AngleDifference(Yaw, YawTo(at))) : null);
+        _watching.AddTo(ref p, _weapon, Ease(_watches), 1 - 0.8f * _close);
+    }
+
     /// <summary>What he stands like. Ours go about with the weapon low until there is shooting; a guard who is looking for somebody has it up, and that can be seen from afar.</summary>
     private SoldierMood Carriage => Mood == SoldierMood.Alert && Look.Faction == Faction.Enemy ? SoldierMood.Combat : Mood;
 

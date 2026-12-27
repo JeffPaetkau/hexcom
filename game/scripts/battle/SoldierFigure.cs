@@ -42,7 +42,7 @@ public sealed class SoldierFigure : IFigure
     public void Cross(Crossing crossing, float share)
     {
         CrossedOn = Engine.GetProcessFrames();
-        if (crossing.Height is { } height) _soldier.MoveOver(crossing.From, crossing.To, height, crossing.Middle, crossing.Thick, crossing.Clear, share, crossing.Square, crossing.Slide);
+        if (crossing.Height is { } height) _soldier.MoveOver(crossing.From, crossing.To, height, crossing.Middle, crossing.Thick, crossing.Clear, share, crossing.Square, crossing.Slide, crossing.Climbs);
         else _soldier.MoveUp(crossing.To, share);
     }
 
@@ -80,6 +80,10 @@ public sealed class SoldierFigure : IFigure
         _soldier.Fire();
         return _soldier.MuzzlePosition;
     }
+
+    public void Shy(Vector3 from, float strength) => _soldier.Shy(from, strength);
+
+    public Func<Vector3?>? Beside { set => _soldier.Beside = value; }
 
     private int _hits;
 

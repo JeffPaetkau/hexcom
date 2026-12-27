@@ -187,7 +187,7 @@ public partial class Soldier : Node3D
     /// <param name="thick">How much of the way it takes up, metres.</param>
     /// <param name="clear">The height that is open above the top of it.</param>
     /// <param name="from">Where the way over begins: he may still be a step short of it.</param>
-    public void MoveOver(Vector3 from, Vector3 to, float height, float middle, float thick, float clear, float share, Vector3? square = null, float slide = 0) => Carry(share, () => new VaultMotion(to, height, middle, thick, clear) { Start = from, Square = square, Slide = slide });
+    public void MoveOver(Vector3 from, Vector3 to, float height, float middle, float thick, float clear, float share, Vector3? square = null, float slide = 0, bool climbs = false) => Carry(share, () => new VaultMotion(to, height, middle, thick, clear) { Start = from, Square = square, Slide = slide, Climbs = climbs });
 
     /// <summary>The same for a ladder.</summary>
     public void MoveUp(Vector3 to, float share) => Carry(share, () => new ClimbMotion(to, null));
@@ -377,7 +377,7 @@ public partial class Soldier : Node3D
     internal void DropGun()
     {
         if (_gunLoose) return;
-        _gunLoose = true; _gunAt = GlobalTransform * _solver.Gun;
+        _gunLoose = true; _gunLies = 0; _gunAt = GlobalTransform * _solver.Gun;
         _gunSpeed = GlobalBasis * new Vector3(_luck.RandfRange(-0.7f, 0.7f), 0.6f, _luck.RandfRange(-1.4f, -0.5f));
         _gunSpin = new Vector3(_luck.RandfRange(-2, 2), _luck.RandfRange(-3, 3), 3.5f);
     }
@@ -564,6 +564,7 @@ public partial class Soldier : Node3D
                 hurry *= 1.5f;
             }
 
+            if (_watches > 0.5f && _close <= 0 && _watching is { } about) { legs.FootL += about.Feet.Left; legs.FootR += about.Feet.Right; }
             (Vector3 l, Vector3 r, float heel) = Brace ?? (legs.FootL, legs.FootR, legs.HeelR);
             hurry *= LeanHurry;
             _feet.Stand(_target != null || Leaning ? dt : act, Spared(FootSpot(l) + LeanLag(0)), Yaw + Mathf.DegToRad(l.Y), legs.HeelL, Spared(FootSpot(r) + LeanLag(1)), Yaw + Mathf.DegToRad(r.Y), heel, hurry);
@@ -640,7 +641,10 @@ public partial class Soldier : Node3D
         return (foot, hand, ankle);
     }
 
-    private Transform3D GunNow => _gunLoose ? GlobalTransform.AffineInverse() * _gunAt : _solver.Gun;
+    private Transform3D GunNow => _gunLoose ? GlobalTransform.AffineInverse() * (_gunLies > 0.6f ? _gunAt : _gunAt * new Transform3D(new Basis(Vector3.Back, 0.30f * Mathf.Sin(_gunLies * 14.5f) * Mathf.Exp(-_gunLies / 0.15f)), Vector3.Zero)) : _solver.Gun;
+
+    /// <summary>Seconds since it came to the ground: it rocks there, once over and back.</summary>
+    private float _gunLies;
 
     private void GunFalls(float dt)
     {
@@ -662,6 +666,7 @@ public partial class Soldier : Node3D
         var flat = new Basis(x, z.Cross(x), z);
         _gunAt.Basis = _gunAt.Basis.Orthonormalized().Slerp(flat, 1 - Mathf.Exp(-dt * 26 * near)) * Basis.FromScale(Scale);
         if (_gunAt.Origin.Y < floor) { _gunAt.Origin.Y = floor; _gunSpeed = Vector3.Zero; }
+        if (_gunAt.Origin.Y <= floor + 0.001f) _gunLies += dt;
     }
 
     private void Draw()
