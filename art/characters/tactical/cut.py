@@ -70,9 +70,9 @@ def weights(v, t, wide=.035):
 
 # off: how far from the body at (trunk, shoulder, upper arm, forearm, cuff, neck); ends: hem height, sleeve's end, collar height at the nape; more: how much longer it is cut (sleeve, trunk)
 CUTS = {
-    "jacket": dict(off=(.030, .012, .021, .021, .012, .017), ends=(.865, 1.90, 1.622), more=(.09, .050), belt=1.035),
-    "shirt": dict(off=(.010, .009, .016, .016, .009, .010), ends=(.960, 1.90, 1.590), more=(.09, .0), belt=None),
-    "tee": dict(off=(.022, .008, .018, .018, .018, .005), ends=(.955, .62, 1.585), more=(.04, .035), belt=1.030),
+    "jacket": dict(off=(.030, .012, .021, .021, .012, .017), ends=(.865, 1.90, 1.622), more=(.14, .055), belt=1.035),
+    "shirt": dict(off=(.010, .012, .025, .024, .012, .010), ends=(.960, 1.90, 1.590), more=(.14, .0), belt=None),
+    "tee": dict(off=(.020, .007, .016, .016, .016, .003), ends=(.955, .60, 1.592), more=(.04, .035), belt=1.030),
 }
 
 
@@ -81,7 +81,7 @@ def cut(f, name):
     trunk, shoulder, upper, fore, cuff, neck = c["off"]; sleeve = np.interp(u, [.0, .22, .45, .95, 1.15, 1.6, 1.84, 1.95], [shoulder, shoulder, upper, upper + .004, fore + .003, fore, cuff + .003, cuff]); on_arm = step(u, .02, .30) * (r < .115)
     body = trunk + (shoulder - trunk) * step(y, 1.36, 1.52); body = body + (neck - body) * step(y, 1.545, 1.585) * (np.hypot(p[:, 0], p[:, 2] + .03) < .13); off = body * (1 - on_arm) + sleeve * on_arm
     h = np.full(f.size, 1., np.float32); h[near] = f.ravel()[near] - off; h = np.where(f.ravel() < -.05, -1, h).reshape(dims); h = np.clip(h, -.04, .04); soft = np.zeros(f.size, np.float32); soft[near] = on_arm; soft = ndimage.gaussian_filter(soft.reshape(dims), 3); h = ndimage.gaussian_filter(h, 2.2) * soft + ndimage.gaussian_filter(h, 4.5) * (1 - soft); v, t = mesh(h)
-    hem, end, top = c["ends"]; u, r = arm(v); neckline = top + .50 * np.minimum(v[:, 2] + .03, 0); keep = (v[:, 1] > hem) & ~((u > end) & (r < .13) & (v[:, 1] < 1.5)) & ~((np.hypot(v[:, 0], v[:, 2] + .03) < .100) & (v[:, 1] > neckline)); t = t[keep[t].all(1)]
+    hem, end, top = c["ends"]; u, r = arm(v); neckline = top + .50 * np.minimum(v[:, 2] + .03, 0); keep = (v[:, 1] > hem) & ~((u > end) & (r < .13) & (v[:, 1] < 1.5)) & ~((np.hypot(v[:, 0], v[:, 2] + .03) < (.078 if name == "tee" else .095)) & (v[:, 1] > neckline)); t = t[keep[t].all(1)]
     v, t = whole(v, t); u, r = arm(v); neckline = top + .50 * np.minimum(v[:, 2] + .03, 0); y = v[:, 1]
     v = even(v, t); u, r = arm(v); neckline = top + .50 * np.minimum(v[:, 2] + .03, 0); y = v[:, 1]
     # how it was cut: sleeves longer than the arm, the back and front longer than the trunk
