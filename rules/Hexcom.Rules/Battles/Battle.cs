@@ -216,6 +216,7 @@ public sealed partial class Battle
         MarkTheUnaware();
         soldier.Ap = Soldier.FullTurn;
         soldier.Bank = 0;
+        _shotsOut.Remove(soldier.Id);
         soldier.Heat = Math.Max(0, soldier.Heat - soldier.Weapon.CoolsPerTurn);
         if (soldier.Held is not null)
         {

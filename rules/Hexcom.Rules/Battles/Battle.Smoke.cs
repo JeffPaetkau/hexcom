@@ -33,7 +33,7 @@ public sealed partial class Battle
             if (after < before - 0.02) cuts.Add(new CutView(contact.Subject, own.Id, before, after));
         }
 
-        return Priced(s, toss, s.Stats.Costs.Handle(Rules.Grenades.Ap), Nobody, points) with
+        return Priced(s, toss, s.Stats.Costs.Handle(Rules.Smoke.Ap), Nobody, points) with
         {
             Smoke = new SmokePlan(cloud, Round + Rules.Smoke.ThickRounds, Round + Rules.Smoke.ThickRounds + Rules.Smoke.ThinRounds, cuts, landings),
             Warning = landings.Where(l => l.FallsShort).Sum(l => l.Chance) >= 0.1 ? "It may catch on something and fall short" : null,
