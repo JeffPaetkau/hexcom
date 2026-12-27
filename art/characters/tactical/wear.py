@@ -34,6 +34,7 @@ KIT_FAR = .45
 def part(name):
     """One of Morgan's own things: its surface, its own unfolding and frames."""
     h = load(FROM.get(name, name)); t = h["tri"]
+    if name == "carrier": m = h["v"][t]; t = t[~((m[..., 1].min(1) > 1.53) & (m[..., 2].min(1) > .165) & (m[..., 0].max(1) < -.105))]      # the stub of his aerial: its stem is too thin to last, and the rest hung in the air
     if name == "neckcloth": m = h["v"][t]; t = t[(m[..., 1].min(1) > 1.525) & (np.hypot(m[..., 0], m[..., 2] + .02).max(1) < .150)]
     used = np.unique(t); to = np.full(len(h["v"]), -1); to[used] = np.arange(len(used)); h = {k: h[k][used] for k in ("v", "n", "uv", "w")} | {"tri": to[t]}
     low = dict(v=h["v"], tri=h["tri"], uv=h["uv"][h["tri"]], piece=np.zeros(len(t), int)); _, x, s = K.frames(low, False); n = h["n"][h["tri"]]; x = x - n * (x * n).sum(2, keepdims=True); x /= np.maximum(np.linalg.norm(x, axis=2, keepdims=True), 1e-9)
@@ -55,7 +56,7 @@ def own_picture(name, px, dye):
     owner, bary = K.raster(low["uv"].copy(), px); at = np.argwhere(owner >= 0); t = owner[at[:, 0], at[:, 1]]; bc = bary[at[:, 0], at[:, 1]][..., None]; p = (low["v"][low["tri"][t]] * bc).sum(1); f = low["v"][low["tri"][t]]; n = np.cross(f[:, 1] - f[:, 0], f[:, 2] - f[:, 0]) * np.sign((outward(low["v"], low["tri"])[low["tri"].reshape(-1)] * fr[0].reshape(-1, 3)).sum()); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
     lev, shade, keep = (0, 1, 1) if dye == "own" else dye; c, nm, o = pic; l = c.mean(2); m = np.median(l[at[:, 0], at[:, 1]])
     if lev == 1:                                                                # what lay in the shade of his own holsters is let out of it
-        on = (owner >= 0).astype(np.float32); wide = ndimage.gaussian_filter(l * on, px * .02) / np.maximum(ndimage.gaussian_filter(on, px * .02), 1e-3); l = l * (m / np.maximum(wide, m * .2)) ** .75; o[..., 0] = .45 + .55 * o[..., 0]
+        on = (owner >= 0).astype(np.float32); wide = ndimage.gaussian_filter(l * on, px * .02) / np.maximum(ndimage.gaussian_filter(on, px * .02), 1e-3); l = l * (m / np.maximum(wide, m * .2)) ** .75; near = ndimage.gaussian_filter(l * on, px * .006) / np.maximum(ndimage.gaussian_filter(on, px * .006), 1e-3); l = l * np.maximum(.80 * m / np.maximum(near, m * .15), 1) ** .85; o[..., 0] = .45 + .55 * o[..., 0]
     k = np.clip(l / m, .30 if lev < 1 else .40, 3) ** (.8 * keep); k = np.where(k > 1, 1 + (k - 1) * .5, k)
     C = np.zeros((px, px, 4), np.float32); C[..., :3] = (.5 * shade * k)[..., None]; C[..., 3] = lev; C[..., :3] = c * 1.05 if dye == "own" else C[..., :3]; d = np.zeros((px, px), np.float32); d[at[:, 0], at[:, 1]] = K.dust(p, n); i = ndimage.distance_transform_edt(owner < 0, return_distances=False, return_indices=True); d = d[i[0], i[1]]
     O = np.concatenate([o, d[..., None]], 2); O[..., 0] = .25 + .75 * O[..., 0]; O[..., 3] *= .5 if dye == "own" else 1; O[..., 1] = np.maximum(O[..., 1], .80 if lev == 1 else .62); return C, nm, O

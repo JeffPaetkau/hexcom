@@ -23,7 +23,7 @@ void fragment() {
 	vec4 c = texture(base, UV), o = texture(orm, UV);
 	float dyed = smoothstep(0.2, 0.4, c.a), printed = smoothstep(0.65, 0.85, c.a);
 	vec3 cloth = mix(webbing, texture(print_, UV2 + cut).rgb, printed) * washed;
-	float bare = smoothstep(0.06, 0.10, c.a) * (1.0 - smoothstep(0.14, 0.18, c.a));
+	float bare = smoothstep(0.06, 0.10, c.a) * (1.0 - dyed);
 	vec3 colour = mix(c.rgb * mix(vec3(1.0), skin, bare), cloth * c.rgb * 4.67, dyed);
 	float d = clamp(o.a * dusty * 1.6 - 0.12, 0.0, 0.85);
 	float nap = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * dyed;     // the fuzz on cloth is seen where one looks along it
