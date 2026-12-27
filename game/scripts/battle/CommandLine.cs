@@ -32,6 +32,7 @@ public sealed class CommandLine
         Range = Has("--range");
         Size = Text("--size") == "1080" ? new Vector2I(1920, 1080) : Text("--size") == "4k" ? new Vector2I(3840, 2160) : new Vector2I(1600, 900);
         Measure = Has("--measure");
+        Force = Text("--force") switch { "trainees" => 0, "specialists" => 1, _ => null };
         Difficulty = Text("--difficulty") switch { "easy" => 0, "hard" => 2, "normal" => 1, _ => null };
         Way = Text("--way");
         SoundCheck = Has("--sound-check");
@@ -124,6 +125,9 @@ public sealed class CommandLine
 
     /// <summary>0 easy, 1 normal, 2 hard; null leaves it to the player's choice.</summary>
     public int? Difficulty { get; }
+
+    /// <summary>Who fights: see <see cref="Settings.Force"/>.</summary>
+    public int? Force { get; }
 
     /// <summary>Find where the frame time goes, one thing at a time.</summary>
     public bool Trials { get; }

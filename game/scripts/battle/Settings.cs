@@ -33,6 +33,9 @@ public sealed class Settings
     /// <summary>0 easy, 1 normal, 2 hard. Chosen on the briefing.</summary>
     public int Difficulty { get; set; } = 1;
 
+    /// <summary>Who fights, on both sides: 0 trainees, 1 specialists. Chosen on the briefing.</summary>
+    public int Force { get; set; }
+
     /// <summary>Whether a new player is told things, and which they have been told.</summary>
     public bool Tips { get; set; } = true;
 
@@ -59,6 +62,7 @@ public sealed class Settings
         settings.Behind = file.GetValue(Section, "behind", settings.Behind).AsBool();
         settings.ReachStyle = file.GetValue(Section, "reach_style", settings.ReachStyle).AsInt32();
         settings.Difficulty = Mathf.Clamp(file.GetValue(Section, "difficulty", settings.Difficulty).AsInt32(), 0, 2);
+        settings.Force = Mathf.Clamp(file.GetValue(Section, SquadChoice.Id, settings.Force).AsInt32(), 0, 1);
         settings.Way = file.GetValue(Section, "way", settings.Way).AsString();
         settings.Tips = file.GetValue(Section, "tips", settings.Tips).AsBool();
         settings.TipsSeen.UnionWith(file.GetValue(Section, "tips_seen", System.Array.Empty<string>()).AsStringArray());
@@ -102,6 +106,7 @@ public sealed class Settings
             case "behind": Behind = value > 0.5f; break;
             case "edge": EdgePan = value > 0.5f; break;
             case "reach": ReachStyle = (int)value; break;
+            case SquadChoice.Id: Force = Mathf.Clamp((int)value, 0, 1); break;
             case "difficulty": Difficulty = Mathf.Clamp((int)value, 0, 2); break;
             case "tips":
                 Tips = value > 0.5f;
@@ -135,6 +140,7 @@ public sealed class Settings
         file.SetValue(Section, "tips", Tips);
         file.SetValue(Section, "way", Way);
         file.SetValue(Section, "difficulty", Difficulty);
+        file.SetValue(Section, SquadChoice.Id, Force);
         file.SetValue(Section, "tips_seen", TipsSeen.ToArray());
         if (file.Save(Path) is var error and not Error.Ok) GD.PushWarning($"settings not saved: {error}");
     }

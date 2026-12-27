@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Hexcom.Game.Soldiers;
 using Hexcom.Rules.Battles;
+using Hexcom.Rules.Minds;
 using Side = Hexcom.Rules.Side;
 
 namespace Hexcom.Game.Play;
@@ -23,8 +24,17 @@ public sealed class Wardrobe
             { Side: Side.Hostile, Relief: true } => SoldierLook.Enemy(r.Name.StartsWith("Sgt.", StringComparison.Ordinal) ? SoldierRole.Sergeant : SoldierRole.Relief),
             { Side: Side.Hostile, Role: Role.Trooper } => SoldierLook.Enemy(SoldierRole.Trooper) with { Variant = troopers++ },
             _ => Plain(r.Side, r.Role),
-        }).ToArray();
+        }).Zip(roster, (look, r) => Kind(r.Weapon) is { } gun && gun != look.WeaponOrDefault ? look with { Weapon = gun } : look).ToArray();
     }
+
+    /// <summary>What a weapon of the rules looks like, whoever holds it.</summary>
+    private static WeaponKind? Kind(Firearm w)
+        => w == Armoury.ServiceRifle || w == Armoury.GuardRifle ? WeaponKind.KineticRifle
+            : w == Armoury.Carbine ? WeaponKind.EnergyCarbine
+            : w == Armoury.Smg ? WeaponKind.Smg
+            : w == Armoury.AutoRifle || w.Name == OutpostRoster.Heavy.Name ? WeaponKind.AutoRifle
+            : w == Armoury.LongRifle ? WeaponKind.MarksmanRifle
+            : w == Armoury.GuardBeam ? WeaponKind.EnergyRifle : null;
 
     /// <summary>Every look there is in this battle, once.</summary>
     public IEnumerable<SoldierLook> All => _looks.Distinct();

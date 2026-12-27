@@ -72,6 +72,7 @@ public partial class RaidScene : Node3D
         if (_asked.Behind) _settings.Behind = true;
         if (_asked.Way is { } way) _settings.Way = way;
         if (_asked.Difficulty is { } level) _settings.Difficulty = level;
+        if (_asked.Force is { } force) _settings.Force = force;
         MakeBattle();
         GD.Print($"seed {_seed}");
 
@@ -87,7 +88,7 @@ public partial class RaidScene : Node3D
         {
             if (!_settings.Change(id, value)) return;
             if (id == "windowed") Resize();
-            if (id == "difficulty")
+            if (id is "difficulty" or SquadChoice.Id)
             {
                 Rebrief();
                 MakeAgain();
@@ -142,7 +143,11 @@ public partial class RaidScene : Node3D
         if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation));
     }
 
-    private MindModel Model => _settings.Difficulty switch { 0 => MindModel.Easy, 2 => MindModel.Hard, _ => MindModel.Normal };
+    private static readonly MindModel[] Models = { MindModel.Easy, MindModel.Normal, MindModel.Hard };
+
+    private MindModel Model => Models[_settings.Difficulty];
+
+    private Force Force => _settings.Force == 0 ? Force.Trainees : Force.Specialists;
 
     /// <summary>How long the relief takes hangs on the garrison and on the way in, so it is asked for the pair chosen now.</summary>
     private RuleBook Book => Model.Rules(RuleBook.Default, Way);
@@ -152,7 +157,7 @@ public partial class RaidScene : Node3D
 
     private BriefingView Brief()
     {
-        var page = Papers.Briefing(_plan, _roster, Portrait, _settings.Difficulty, Way, Book.Mission.ReliefAfter);
+        var page = Papers.Briefing(_plan, Models.Select(m => OutpostRoster.Build(_plan, _seed, Way, m, Force)).ToList(), Portrait, _settings.Difficulty, Way, Book.Mission.ReliefAfter);
         _situation = page.Situation;
         return page;
     }
@@ -172,7 +177,7 @@ public partial class RaidScene : Node3D
         if (_asked.Scenario is not null && reached is null) GD.Print($"no scenario {_asked.Scenario}; there are: {Scenarios.Names}");
 
         _madeFor = Wanted;
-        _roster = OutpostRoster.Build(_plan, _seed, Way, Model);
+        _roster = OutpostRoster.Build(_plan, _seed, Way, Model, Force);
         for (var attempt = 0; ; attempt++)
         {
             _battle = new Battle(_plan, _roster, _seed, Book, start: Way);
@@ -335,10 +340,10 @@ public partial class RaidScene : Node3D
     private string? Way => Papers.Starts(_plan).Contains(_settings.Way) ? _settings.Way : Papers.Starts(_plan).FirstOrDefault();
 
     private bool _moving;
-    private (string?, int) _madeFor;
+    private (string?, int, int) _madeFor;
 
     /// <summary>What was chosen on the briefing: another way in or another garrison is another battle.</summary>
-    private (string?, int) Wanted => (Way, _settings.Difficulty);
+    private (string?, int, int) Wanted => (Way, _settings.Difficulty, _settings.Force);
 
     private void Move(string way)
     {
@@ -516,7 +521,8 @@ public partial class RaidScene : Node3D
 
     private Task? _practice;
 
-    private Texture2D? Portrait(Side side, Role role) => _feed?.Portraits.GetValueOrDefault(Wardrobe.Plain(side, role));
+    private Texture2D? Portrait(Side side, Role role)
+        => _feed?.Portraits.Where(p => p.Key.Faction == Wardrobe.Plain(side, role).Faction && p.Key.Role == Wardrobe.Plain(side, role).Role).Select(p => p.Value).FirstOrDefault();
 
     private void ApplySettings()
     {
@@ -752,7 +758,7 @@ public partial class RaidScene : Node3D
                     else if (!_told)
                     {
                         using var file = FileAccess.Open("user://fault.txt", FileAccess.ModeFlags.Write);
-                        file?.StoreString($"seed {_seed}, way {Way}, difficulty {_settings.Difficulty}\n\n{_referee.Report()}");
+                        file?.StoreString($"seed {_seed}, way {Way}, difficulty {_settings.Difficulty}, {Force}\n\n{_referee.Report()}");
                         _hud.Announce(new Banner("SOMETHING WENT WRONG", "The battle cannot go on: Escape, then Restart. A report was saved", BannerKind.Grave));
                     }
                     _told = true;

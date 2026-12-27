@@ -38,6 +38,9 @@ Individual initiative: everybody acts once a round, in an order rerolled each ro
 screen [Jeff: "yes, mostly"]. The strip shows only units the squad knows about, and never leaks how many it does not.
 A quick soldier pays less for some actions, as a skill [Jeff].
 
+Time the squad sees nothing of **passes on screen** instead of being leapt over: the mission clock and the strip run on through it, about a second
+or two, longer when more time went by [Jeff missed the sense of it]. How long depends on the clock alone, never on who acted.
+
 A move, once ordered, **runs to its end** even if the soldier spots somebody on the way [Jeff].
 
 If he comes upon somebody new on his way and can still see him from where he stops, he ends the move facing him, at no cost, but only if that is

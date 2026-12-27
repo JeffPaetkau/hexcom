@@ -110,7 +110,6 @@ public sealed partial class Playback
         switch (e)
         {
             case RoundBegan r:
-                if (r.Round > 1) _hud.Announce(new Banner($"ROUND {r.Round}"));
                 _hud.AddLog(new LogLine($"Round {r.Round}"));
                 break;
 
