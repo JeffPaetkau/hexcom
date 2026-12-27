@@ -4,13 +4,14 @@ using Godot;
 namespace Hexcom.Game.Play;
 
 /// <summary>
-/// The lens close behind the head of one of ours: the player sees what he sees. It looks where he looks and nowhere else, and no hand moves it. His
-/// helmet and shoulder stand at the edge of the picture. Where a wall is close behind him it comes nearer, and at the last it looks out of his eyes.
+/// The lens close behind the head of one of ours: the player sees what he sees. It looks where he looks and nowhere else, and no hand moves it; only
+/// where the pointer goes to the side of the picture he turns his head that way, as far as he sees without turning himself, and back again. His helmet
+/// and shoulder stand to the left. Where a wall is close behind him it comes nearer, and at the last it looks out of his eyes.
 /// </summary>
 public sealed class HeadCamera : ILensHolder
 {
-    /// <summary>From the middle of his head, metres: how far behind it, beside it and above it.</summary>
-    private const float Back = 0.66f, Beside = 0.36f, Above = 0.12f;
+    /// <summary>From the middle of his head, metres: how far behind it, beside it and above it; and when he aims, over the weapon.</summary>
+    private const float Back = 0.74f, Beside = 0.31f, Above = 0.07f, BesideAim = 0.38f, AboveAim = 0.13f;
 
     /// <summary>From top to bottom, degrees: 79 across on a wide screen.</summary>
     private const float FieldOfView = 50f;
@@ -30,7 +31,7 @@ public sealed class HeadCamera : ILensHolder
 
     private Actor? _him, _unseen;
     private bool _placed;
-    private Glide _x, _y, _z, _yaw, _pitch, _aside, _back;
+    private Glide _x, _y, _z, _yaw, _pitch, _aside, _back, _above, _glance;
     private Vector3 _was;
     private float _pace;
     private LensPose _pose;
@@ -53,6 +54,9 @@ public sealed class HeadCamera : ILensHolder
 
     /// <summary>He has turned to it, or is about to: he takes aim. Otherwise he only turns his head.</summary>
     public bool Aims { get; private set; }
+
+    /// <summary>To which side the pointer asks him to look, from -1 to 1. He looks at whoever he aims at and nowhere else.</summary>
+    public float Glance { get; set; }
 
     /// <summary>Times real time that things are played at: it keeps up with them.</summary>
     public float Speed { get; set; } = 1f;
@@ -134,6 +138,7 @@ public sealed class HeadCamera : ILensHolder
         (_x, _y, _z) = (new(off.X), new(head.Y), new(off.Z));
         _yaw = new(Wanted(him));
         _pitch = new(Tilt(him));
+        (_glance, _above) = (new(0), new(Aims ? AboveAim : Above));
         (_aside, _back) = (new(Side(true)), new(Back));
         (_placed, _pace) = (true, 0);
     }
@@ -150,7 +155,9 @@ public sealed class HeadCamera : ILensHolder
         _z.To(off.Z, 0.24f, quick);
         _y.To(head.Y, walks ? 0.34f : 0.24f, quick);
         // From hex to hex he goes a little to and fro.
-        _yaw.To(_yaw.Now + Mathf.AngleDifference(_yaw.Now, Wanted(him)), walks ? 0.6f : 0.34f, quick, Mathf.DegToRad(260f));
+        _yaw.To(_yaw.Now + Mathf.AngleDifference(_yaw.Now, Wanted(him)), walks ? 0.6f : 0.4f, quick, Mathf.DegToRad(200f));
+        _glance.To(Aims ? 0 : Mathf.Clamp(Glance, -1f, 1f) * Mathf.DegToRad(Neck), 0.4f, delta, Mathf.DegToRad(150f));
+        _above.To(Aims ? AboveAim : Above, 0.4f, quick);
         _pitch.To(Tilt(him), 0.5f, quick);
         _aside.To(Side(false), 0.25f, quick);
         _back.To(Back, 0.35f, quick);
@@ -185,8 +192,9 @@ public sealed class HeadCamera : ILensHolder
     private float Side(bool afresh)
     {
         var at = Anchor();
-        float right = Room(at, Right(_yaw.Now), Beside), left = Room(at, -Right(_yaw.Now), Beside);
-        var keeps = !afresh && _aside.Now < 0 && right < Beside * 0.95f;
+        var most = Aims ? BesideAim : Beside;
+        float right = Room(at, Right(_yaw.Now), most), left = Room(at, -Right(_yaw.Now), most);
+        var keeps = !afresh && _aside.Now < 0 && right < most * 0.95f;
         return right < 0.2f && left > right + 0.05f || keeps && left >= right ? -left : right;
     }
 
@@ -198,10 +206,12 @@ public sealed class HeadCamera : ILensHolder
     private LensPose Pose(Actor him)
     {
         var head = Anchor();
-        Vector3 ahead = Ahead(_yaw.Now), right = Right(_yaw.Now);
+        // Looking aside it goes round his head as he turns it.
+        var yaw = _yaw.Now + _glance.Now;
+        Vector3 ahead = Ahead(yaw), right = Right(yaw);
         // What is solid is minded at once, however it glides otherwise.
         var aside = _aside.Now >= 0 ? Room(head, right, _aside.Now) : -Room(head, -right, -_aside.Now);
-        var beside = head + right * aside + Vector3.Up * Above;
+        var beside = head + right * aside + Vector3.Up * _above.Now;
         var back = Mathf.Min(_back.Now, Mathf.Min(Room(beside, -ahead, Back), Mathf.Min(Room(beside + right * 0.1f, -ahead, Back), Room(beside - right * 0.1f, -ahead, Back))));
         // Then it comes out again no faster than it would anyway.
         if (back < _back.Now) _back = new(back);
@@ -209,7 +219,7 @@ public sealed class HeadCamera : ILensHolder
         var inside = new Vector2(aside, back).Length() < 0.27f;
         if (inside) at = head + ahead * Room(head, ahead, 0.14f);
         Cover(him, inside);
-        return new LensPose(at, Mathf.Wrap(_yaw.Now, -Mathf.Pi, Mathf.Pi), _pitch.Now, FieldOfView, NearPlane);
+        return new LensPose(at, Mathf.Wrap(yaw, -Mathf.Pi, Mathf.Pi), _pitch.Now, FieldOfView, NearPlane);
     }
 
     /// <summary>Seen from his own eyes he is not in the picture.</summary>

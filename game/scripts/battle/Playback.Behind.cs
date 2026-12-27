@@ -11,6 +11,9 @@ public sealed partial class Playback
     /// <summary>It stays with one of ours for so long at the least, seconds, unless a shot is fired or one of ours is hit.</summary>
     private const float Stays = 1.6f;
 
+    /// <summary>And after a cut one sees who it is for so long before anything moves, seconds.</summary>
+    private const float Stands = 0.5f;
+
     /// <summary>The same as going to look where an event is about to happen. True when the event should wait for it.</summary>
     private bool AttendBehind(BattleEvent e, HeadCamera eye)
     {
@@ -22,7 +25,8 @@ public sealed partial class Playback
                 return false;
             case Stepped s when _stage.IsOurs(s.Soldier):
                 if (eye.Whom == s.Soldier) eye.Look(null);
-                return false;
+                if (_stage.Active != s.Soldier || eye.Whom != s.Soldier || eye.Since >= Stands) return false;
+                break;
             case Stepped s:
                 if (!Witness(s.Soldier, s.FromSpot.ToVector(), false)) return false;
                 break;
@@ -53,8 +57,8 @@ public sealed partial class Playback
             default:
                 return false;
         }
-        if (eye.Ready) return false;
-        HoldUntil(() => eye.Ready, 1.2 * Rate);
+        if (eye.Ready && eye.Since >= Stands) return false;
+        HoldUntil(() => eye.Ready && eye.Since >= Stands, 1.2 * Rate);
         return true;
 
         void Stand(int own, Vector3 at, bool now, bool aims = false)

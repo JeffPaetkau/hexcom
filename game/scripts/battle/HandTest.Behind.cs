@@ -67,6 +67,16 @@ public sealed partial class HandTest
         var now = _camera.Lens.GlobalTransform;
         Check("no hand moves it", Carried && _intent.Open && now.Origin.DistanceTo(still.Origin) < 0.12f && now.Basis.Z.AngleTo(still.Basis.Z) < 0.03f, $"{now.Origin.DistanceTo(still.Origin):0.00} m, {Mathf.RadToDeg(now.Basis.Z.AngleTo(still.Basis.Z)):0.0} degrees");
 
+        // At the side of the picture he turns his head, and back again when the pointer leaves it. That is not turning: it costs nothing.
+        var (points, faced) = (me.Ap, me.Facing);
+        await Move(new Vector2(1570f, 420f));
+        await Frames(110);
+        var aside = Off(me.Id);
+        await Picture();
+        await Move(new Vector2(800f, 420f));
+        await Frames(110);
+        Check("the pointer at the side has him look that way, and he looks back again", aside is > 45f and < 65f && Off(me.Id) < 6f && me.Ap == points && me.Facing == faced, $"{aside:0} and {Off(me.Id):0} degrees");
+
         Button(Key.M, true);
         await Frames(100);
         var up = !Carried && From(me.Id) > 15f;
@@ -88,6 +98,7 @@ public sealed partial class HandTest
                 await Frames(20);
                 await Picture();
                 await Click(OnScreen(there));
+                await Move(new Vector2(800f, 420f));
                 await Ours();
                 await Frames(60);
                 Check("and a click sends him there with it behind him", me.Hex == there && With(me.Id), $"{me.Hex} {there} {From(me.Id):0.00}");
@@ -95,7 +106,8 @@ public sealed partial class HandTest
                 break;
             }
             // Nothing but walls before him: then he turns.
-            await Right(new Vector2(1560f, 380f));
+            await Right(new Vector2(1420f, 380f));
+            await Move(new Vector2(800f, 420f));
             await Ours();
             await Frames(60);
         }
@@ -103,7 +115,8 @@ public sealed partial class HandTest
         if (_referee.View.Active == me && me.Ap > 15)
         {
             var before = me.Facing;
-            await Right(new Vector2(1500f, 130f));
+            await Right(new Vector2(1400f, 130f));
+            await Move(new Vector2(800f, 420f));
             await Ours();
             await Frames(90);
             var turned = Bearings.Difference((float)before, (float)me.Facing);
