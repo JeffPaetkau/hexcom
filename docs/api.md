@@ -182,6 +182,17 @@ side by side.
   referee refuses what the caller cannot know: the core only if he has seen the stand empty or been told; a man down if he fell within 13 m or in his
   sight or was found; shooting if he heard some in the last two rounds; orders never. It makes no contact, but it wakes whom it reaches: alert, or wary for shooting.
 - The relief takes 5 rounds from the alarm.
+- **A glimpse.** A look that leaves a contact under 50 gives `Heading` null, `StanceKnown` false (`Stance` is then `Standing`, for want of better) and a `Blur` of
+  1.2 to 2.2 m by distance. The place is drawn once for the side, and stands until the man is further from it than that, whoever looks and how often. It is on the
+  same floor and in the same building as he is. Its certainty still says how plain he was to see, which is less for a crouching man.
+- `Exposure.Watching` is for a facing seen this round; `MayWatch` (`Contact.MayHaveTurned`) for one unknown or a round old. Never both.
+- **Turning his head.** `Rules.Noticing.TurnsHead` (true) is the whole of it, and false is the old way. Lost is only who gets out of the line, and `Contact.Lost`
+  says what came between ("behind the freight pod", "in the smoke") as it was when he went. A shot at somebody more than 120 degrees round has the turn in its
+  price besides.
+- `OrderPlan.TurnsTo` is the way he turns for a door, switch, panel or the core: at a door the middle of the opening as he sees it from there. `Turned` comes
+  before `DoorMoved`. A walk through a door keeps its own facing.
+- `SideView.ExitAt(hex)` is the way out that can be taken from there. A refused `LeaveOrder` keeps its cost and says "6 m short of the way out" or "5 points
+  needed, 3 left".
 - One shot out of turn until his own turn comes: `Rules.Reactions.ShotsBetweenTurns` is 1, and 0 is for as often as his bank pays for, as it was. It counts from
   his turn and not from the round, or a man who had fired before his turn could not go on overwatch after it. Having fired he drops the arc he held.
   `SideView.MayFireOutOfTurn` says whether one of ours still may: points in the bank are no promise of a shot any more.
@@ -272,7 +283,10 @@ side by side.
   dealt with before his next turn never makes the call. The squad keeps off the radio within 7 m of somebody who has not noticed them.
 - The first round through glass only breaks it. A round through something light does half damage.
 - A near miss takes 5 points from the target's bank: that is what suppression is.
-- Friends can be walked past but not stopped on; nobody slips past an enemy closer than 0.6 m, or diagonally between two soldiers.
+- A way goes round a friend if that costs no more than `Moving.RoundFriend` (10) besides; otherwise he squeezes past for `Moving.PastFriend` (4), which the plan
+  has in it. `PathStep.Squeezes` is then the friend's id and `Room` the side of him to go by, as the walker goes; `PathStep.Over` is somebody fallen whom he
+  steps over. `Stepped` has the same three, and tells the other side only of men it sees. A walk onto a body his side does not know of stops one step short.
+- Nobody slips past an enemy closer than 0.6 m, or diagonally between two soldiers.
 - Walking into somebody unseen stops the move, gives back what was not spent, and both know it.
 - The squad never cools below alert. Hostiles who were ever alert cool to wary and stay there.
 - The verdict comes when nobody of the squad is left in play. `WithdrawOrder` ends it at once: those standing in an exit are out.

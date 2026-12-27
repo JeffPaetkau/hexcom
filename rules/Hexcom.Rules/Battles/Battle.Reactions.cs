@@ -217,7 +217,18 @@ public sealed partial class Battle
     /// <summary>Stopped while passing a friend or stepping over somebody, he does not end up standing on him.</summary>
     private void StepAside(Soldier s)
     {
-        if (_everyone.Any(o => o != s && (o.InPlay || o.Down) && o.Hex == s.Hex)) s.Hex = Field.Nearest(Field.Stand(s.Hex).Plan, h => Standing(h) is not null || Fallen(h) is not null) ?? s.Hex;
+        if (_everyone.FirstOrDefault(o => o != s && (o.InPlay || o.Down) && o.Hex == s.Hex) is not { } there) return;
+        if (Field.Nearest(Field.Stand(s.Hex).Plan, h => Standing(h) is not null || Fallen(h) is not null) is not { } free) return;
+
+        // It costs him nothing, but it is a step like any other to whoever watches.
+        Spot from = Field.Stand(s.Hex), to = Field.Stand(free);
+        var step = new Stepped(s.Id, s.Hex, free, from, to, StepKind.Walk, s.Stance, s.Facing, 2, InViewOf(s.Side.Other(), s))
+        {
+            Squeezes = there.InPlay ? there.Id : null, Room = there.InPlay ? Field.RoomBeside(from, to, from) : default,
+        };
+        s.Hex = free;
+        Note(step, s.Side.Flag());
+        if (step.ToView) Note(step with { Squeezes = null, Room = default }, s.Side.Other().Flag());
     }
 
     // ---- the window ----
