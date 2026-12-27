@@ -44,7 +44,8 @@ void fragment() {
 	vec4 fall = in_band * exp(-max(d, vec4(0.0)) * vec4(1.5, 1.8, 2.2, 2.6)) * open;
 
 	// Paint rather than a lamp: a lamp on pale concrete is only white. As much light goes on as is covered, so nothing gets darker.
-	float light = 0.010 * in_band.b + 0.022 * in_band.g + 0.040 * in_band.r;
+	// The lines are as bright as the light of day asks; what lies between them stays a breath.
+	float light = (0.010 * in_band.b + 0.022 * in_band.g + 0.040 * in_band.r) * 0.8 / max(brightness, 1.0);
 	vec3 hue = mix(hardly, mix(poor, good, in_band.r), in_band.g);
 	vec3 glow = hue * light;
 	glow += good * (edge.r * 0.85 + fall.r * 0.05) + poor * (edge.g * 0.65 + fall.g * 0.035) + hardly * (edge.b * 0.50 + fall.b * 0.02) + sight * edge.a * 0.35;

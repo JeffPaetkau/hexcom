@@ -37,12 +37,11 @@ void fragment() {
 	float in_aimed = smoothstep(-0.12, 0.12, f.r);
 	vec3 hue = mix(spent, mix(snap, aimed, in_aimed), in_snap);
 
-	// Only the outermost edge is news, and only where the points run out rather than where a wall stops everybody: the rest is a whisper.
+	// Only the outermost edge is news, and only where the points run out rather than where a wall stops everybody.
 	float open = smoothstep(0.15, 0.7, level.b);
 	float d_out = level.a;
 	vec2 rim_line = seamed(d_out - 0.02, 0.018, px) * open;
 	float edge = rim_line.x;
-	float round_things = line(d - 0.02, 0.014, px) * (1.0 - edge);
 
 	// Where an inner band ends at the same place as the outer one, the outer line is enough.
 	vec2 band1 = seamed(f.g, 0.010, px) * smoothstep(0.12, 0.4, d - f.g) * inside;
@@ -62,10 +61,10 @@ void fragment() {
 		float near_line = exp(-abs(f.r) * 5.0) * step(0.0, f.r) * smoothstep(0.12, 0.4, f.g - f.r)
 				+ exp(-abs(f.g) * 5.0) * step(0.0, f.g) * smoothstep(0.12, 0.4, d - f.g);
 		glow += hue * (0.006 * inside + 0.05 * fall + 0.02 * near_line * inside);
-		glow += hue * (edge * 0.80 + round_things * 0.04);
+		glow += hue * edge * 0.80;
 		glow += aimed * b0 * 0.55 + snap * b1 * 0.35;
 		cover = max(max(0.01 * inside + 0.06 * fall, 0.20 * exp(-abs(d_out) * 10.0) * open), max(edge, max(b0, b1)) * 0.85);
-		cover = max(max(cover, round_things * 0.10), seam * 0.42);
+		cover = max(cover, seam * 0.42);
 	} else if (style == 1) {
 		// B: thin lines of equal cost and nothing between them.
 		vec2 texel = 1.5 / vec2(textureSize(fields, 0));
