@@ -512,7 +512,7 @@ public partial class SoldierDemo : Node3D
         const int Men = 12, Frames = 900;
         foreach (string what in new[] { "standing", "driven", "crouched" })
         {
-            var men = Enumerable.Range(0, Men).Select(i => { Soldier s = Soldier.Create(new SoldierLook(Faction.Squad, SoldierRole.Leader) { Seed = i }); s.ByHand = true; _stage.AddChild(s); s.PlaceAt(new Vector3(i * 2, 0, 0), 0); s.Speed = 2; return s; }).ToArray();
+            var men = Enumerable.Range(0, Men).Select(i => { Soldier s = Soldier.Create(new SoldierLook(Faction.Squad, Has("others") ? SoldierRole.Scout : SoldierRole.Leader) { Seed = i }); s.ByHand = true; _stage.AddChild(s); s.PlaceAt(new Vector3(i * 2, 0, 0), 0); s.Speed = 2; return s; }).ToArray();
             var watch = new System.Diagnostics.Stopwatch();
             var last = new Dictionary<string, Vector3>[Men];
             float jump = 0; string where = "";

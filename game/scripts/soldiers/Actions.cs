@@ -65,7 +65,7 @@ internal static class Actions
                 p.Chest = new(8, 8, 2); p.Hip = new(8, 16, 0); p.Head = new(0, 0, 0); p.Pelvis += new Vector3(-0.01f, -0.13f, -0.24f); rifle(ref p);
                 p.Right(new(0.24f, 0.46f, -0.30f), new(-0.1f, 0.8f, -0.6f), new(0, -0.5f, -0.8f)); p.RightOpen = 0.8f; p.RightElbow = new(0.8f, 0.1f, -0.2f);
             }, Clip.Way.Straight)
-            .On(0.91f, s => { s.LetGo(toward, strength); s.Brace = (ahead, back, 44); })
+            .On(0.91f, s => { s.LetGo(toward, strength); s.Brace = (ahead, back, 52); })
             .Key(1.03f, (ref Pose p) =>
             {
                 p.Chest = new(34, 34, -6); p.Hip = new(18, 26, 0); p.Head = new(2, -4, 0); p.Pelvis += new Vector3(-0.03f, -0.17f, -0.35f); rifle(ref p);
@@ -74,13 +74,13 @@ internal static class Actions
             // It swings on past his left knee and the rear leg comes after him.
             .Key(1.20f, (ref Pose p) =>
             {
-                p.Chest = new(46, 44, -8); p.Hip = new(22, 30, 0); p.Head = new(6, -6, 0); p.Pelvis += new Vector3(-0.04f, -0.21f, -0.38f); rifle(ref p);
+                p.Chest = new(46, 44, -8); p.Hip = new(22, 30, 0); p.Head = new(6, -6, 0); p.Pelvis += new Vector3(-0.04f, -0.17f, -0.36f); rifle(ref p);
                 p.Right(new(-0.16f, -0.42f, -0.36f), new(-0.6f, -0.7f, -0.3f), new(-0.3f, -0.3f, 0.9f)); p.RightOpen = 0.6f; p.RightElbow = new(0.7f, -0.5f, -0.2f);
             }, Clip.Way.Out)
-            .On(1.16f, s => s.Brace = (ahead, after, 10))
+            .On(1.12f, s => s.Brace = (ahead, after, 46))
             // Down out of sight behind what he stands at, both hands to the rifle again.
-            .Key(1.46f, (ref Pose p) => { p.Chest = new(34, 10, 0); p.Hip = new(16, 6, 0); p.Head = new(8, 0, 0); p.Pelvis += new Vector3(0, -0.24f, -0.14f); rifle(ref p); p.Right(new(0.10f, -0.32f, -0.30f), new(-0.3f, -0.2f, -0.9f), new(-0.8f, -0.4f, 0.1f)); p.RightOpen = 0.4f; })
-            .On(1.42f, s => s.Brace = null)
+            .Key(1.46f, (ref Pose p) => { p.Chest = new(34, 10, 0); p.Hip = new(16, 6, 0); p.Head = new(8, 0, 0); p.Pelvis += new Vector3(0, -0.19f, -0.16f); rifle(ref p); p.Right(new(0.10f, -0.32f, -0.30f), new(-0.3f, -0.2f, -0.9f), new(-0.8f, -0.4f, 0.1f)); p.RightOpen = 0.4f; })
+            .On(1.54f, s => s.Brace = null)
             .Key(1.68f, (ref Pose p) => { p.Chest = new(26, 4, 0); p.Hip = new(12, 2, 0); p.Pelvis += new Vector3(0, -0.14f, -0.02f); })
             .Key(2.00f, null);
     }
