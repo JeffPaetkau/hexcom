@@ -5,7 +5,7 @@ using System.Linq;
 namespace Hexcom.Game.Fx;
 
 /// <summary>One of the recordings a sound is put together from.</summary>
-/// <param name="File">Its takes are <c>File_1</c>, <c>File_2</c> and so on, as many as there are. Those in <c>rec/</c> are used instead of the made ones as soon as there is one.</param>
+/// <param name="File">Its takes are <c>File_1</c>, <c>File_2</c> and so on, as many as there are. If there is one in <c>local/</c>, which git does not know, only those there are used.</param>
 /// <param name="Gain">Against the rest of the sound, dB.</param>
 /// <param name="Wander">How far the pitch strays, as a share.</param>
 /// <param name="Vary">How far the level strays, dB either way.</param>
@@ -51,10 +51,12 @@ internal static class SoundTable
         [Cue.CrouchStep] = new(-23f, 1.3f, 6, false, Step("crouch_step")),
         [Cue.BodyFall] = new(-7f, 1f, 3, false, new Layer("body_fall"), new Layer("webbing", -4f, 0.1f, 2f, 1f, 0f, 0.3f)),
         [Cue.Vault] = new(-15f, 1.1f, 3, false, new Layer("vault"), new Layer("webbing", -3f)), [Cue.Webbing] = new(-24f, 1.3f, 4, false, new Layer("webbing", 0f, 0.1f, 3f)),
+        // A hit man does not always cry out, and never before he knows.
+        [Cue.Hurt] = new(-12f, 1f, 2, false, new Layer("hurt", 0f, 0.06f, 2.5f, 0.75f, 0.04f, 0.18f)), [Cue.HurtLast] = new(-13f, 1f, 2, false, new Layer("hurt_last", 0f, 0.05f, 2f, 0.7f, 0f, 0.12f)),
 
         [Cue.DoorOpen] = new(-9f, 1f, 3, false, new Layer("door_open", 0f, 0.04f)), [Cue.DoorShut] = new(-7f, 1f, 3, false, new Layer("door_shut", 0f, 0.04f)),
         [Cue.AlarmPanel] = new(-11f, 1f, 2, false, new Layer("alarm_panel", 0f, 0f, 0f)),
-        [Cue.RadioOurs] = new(-22f, 1f, 1, false, new Layer("radio_key"), new Layer("radio_ours", -9f, 0.05f, 1.5f, 1f, 0.05f, 0.1f)), [Cue.RadioTheirs] = new(-24f, 1f, 2, false, new Layer("radio_key"), new Layer("radio_theirs", -9f, 0.05f, 1.5f, 1f, 0.05f, 0.1f)), [Cue.RadioKey] = new(-20f, 1f, 2, false, new Layer("radio_key")),
+        [Cue.RadioOurs] = new(-22f, 1f, 1, false, new Layer("radio_key"), new Layer("radio_ours", -9f, 0.05f, 1.5f, 1f, 0.05f, 0.1f)), [Cue.RadioTheirs] = new(-24f, 1f, 2, false, new Layer("radio_key"), new Layer("radio_theirs", -6f, 0.05f, 1.5f, 1f, 0.05f, 0.1f)), [Cue.RadioKey] = new(-20f, 1f, 2, false, new Layer("radio_key")),
         [Cue.Shout] = new(-17f, 0.9f, 2, false, new Layer("shout")), [Cue.DropShip] = new(-1f, 0.6f, 1, true, new Layer("drop_ship", 0f, 0f)), [Cue.DataCore] = new(-11f, 1f, 1, false, new Layer("data_core")),
         [Cue.Sheet] = new(-14f, 0.8f, 1, false, new Layer("sheet", 0f, 0.1f, 4f)), [Cue.ChainLink] = new(-26f, 1f, 2, false, new Layer("chain_link", 0f, 0.1f, 3f)),
 
@@ -74,7 +76,7 @@ internal static class SoundTable
     };
 
     // What the place answers a shot with.
-    public static readonly Layer Yard = new("tail_yard", -5f, 0.06f), Open = new("tail_open", -4f, 0.06f), Room = new("tail_room", -3f, 0.05f), Slap = new("slap", -7f, 0.08f, 2f), Far = new("shot_far", 1f, 0.05f);
+    public static readonly Layer Yard = new("tail_yard", -5f, 0.06f), Open = new("tail_open", -4f, 0.06f), Room = new("tail_room", -3f, 0.05f), Slap = new("slap", -7f, 0.08f, 2f), Far = new("shot_far", 1f, 0.05f), FarBlast = new("grenade_far", 4f, 0.06f);
 
     public static readonly Dictionary<Loop, (string File, float Gain, float Carry)> Loops = new()
     {
@@ -86,5 +88,5 @@ internal static class SoundTable
     public const float BedGain = -8f;
 
     public static IEnumerable<string> Files => Cues.Values.SelectMany(r => r.Layers)
-        .Concat(Guns.Values.SelectMany(g => new[] { g.Crack, g.Body, g.Works }.OfType<Layer>())).Concat(new[] { Yard, Open, Room, Slap, Far }).Select(l => l.File).Distinct();
+        .Concat(Guns.Values.SelectMany(g => new[] { g.Crack, g.Body, g.Works }.OfType<Layer>())).Concat(new[] { Yard, Open, Room, Slap, Far, FarBlast }).Select(l => l.File).Distinct();
 }

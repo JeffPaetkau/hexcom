@@ -524,12 +524,44 @@ def grenade_earth(rng, i):
     return fade(y[:int(2.8 * SR)], 0.5)
 
 
+@takes('grenade_far', 5, -20)
+def grenade_far(rng, i):
+    """From a hundred metres: the heaviest rifles as heard down the range, at less than half their speed, and what the land gave back with them."""
+    f, t = DOWN_HEAVY[i]
+    x = pitch(hp(mono(cut(GUNS + f, t, 1.5)), 60), 0.45)
+    k = int(0.12 * SR)
+    y = lp(x, 900) * 2.0
+    y[:k] = lp(x, 420, 3)[:k] * 0.7 + y[:k] * np.linspace(0, 1, k) ** 2
+    return fade(y, 1.6, 0.003)
+
+
 @takes('grenade_throw', 4, -26)
 def grenade_throw(rng, i):
     y = silence(0.6)
     put(y, clank(rng, 1.8, i, 0.04), 0, 0.35)
     put(y, rustle(rng, 0.45), 0.05, 0.9)
     return fade(y, 0.1)
+
+
+# ---- men -------------------------------------------------------------------------------------------------------------------------------------
+
+GROANS = 'freesound/256603__kodack__male-grunts.wav'
+
+
+def groan(at, seconds, rate):
+    x = hp(mono(read(GROANS))[int(at * SR):int((at + seconds) * SR)], 110, 3)
+    return fade(pitch(x, rate), 0.16, 0.01)
+
+
+@takes('hurt', 6, -20)
+def hurt(rng, i):
+    """Three of them from one man, and again as if from a heavier one."""
+    return groan((0.28, 3.63, 6.98)[i % 3], 0.62, (1.04, 0.92)[i // 3])
+
+
+@takes('hurt_last', 3, -21)
+def hurt_last(rng, i):
+    return groan((0.28, 3.63, 6.98)[i], 0.70, 0.83)
 
 
 # ---- doors ------------------------------------------------------------------------------------------------------------------------------------

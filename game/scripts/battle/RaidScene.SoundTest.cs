@@ -10,8 +10,8 @@ namespace Hexcom.Game.Play;
 
 /// <summary>
 /// <c>--sound-test file.wav</c>: the sounds of a raid in about a minute, at this outpost and through the same calls as in a battle, written to a file. Nobody can listen
-/// to a run at night, and a file can be measured as well as heard. Run it with <c>--write-movie</c>, as tools/sound/test.sh does: only then do the engine's frames and its
-/// sound keep the same time.
+/// to a run at night, and a file can be measured as well as heard. It runs without a window, or with one and <c>--write-movie</c> if the picture is wanted too:
+/// tools/sound/test.sh does either.
 /// </summary>
 public partial class RaidScene
 {
@@ -22,6 +22,13 @@ public partial class RaidScene
     {
         var record = new AudioEffectRecord { Format = AudioStreamWav.FormatEnum.Format16Bits };
         AudioServer.AddBusEffect(0, record);
+        // Without a display there is no film to keep the frames and the sound in step, and the silent driver runs slower than it should. Then its own count of what it
+        // has played is the clock, and the game is slowed to that.
+        var film = DisplayServer.GetName() != "headless";
+        var counted = new AudioEffectCapture();
+        if (!film) AudioServer.AddBusEffect(0, counted);
+        double Played() => (counted.GetPushedFrames() + counted.GetDiscardedFrames()) / (double)AudioServer.GetMixRate();
+        var (began, ran) = (0.0, 0.0);
 
         Vector3 On(double x, double z, float up = 0f) => new((float)x, _site.HeightAt((float)x, (float)z) + up, (float)z);
         // The command block's own axes: east along its corridor, south to its front.
@@ -40,7 +47,11 @@ public partial class RaidScene
             while (now < at)
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                now += GetProcessDeltaTime();
+                if (film) { now += GetProcessDeltaTime(); continue; }
+                counted.ClearBuffer();
+                ran += GetProcessDeltaTime();
+                now = Played() - began;
+                Engine.TimeScale = Math.Clamp(Engine.TimeScale + (now - ran) * 0.02, 0.5, 1.2);
             }
         }
 
@@ -69,9 +80,11 @@ public partial class RaidScene
         At(24.5, "an answer from inside, two rounds", () => Burst(Gun.Rifle, Main(-3.5, 4, 1.4f), On(-1, 7), Fx.Surface.Dirt, 2, Vector3.Up));
         At(26.5, "a single round past the head and on to steel", () => { _sound.PlayAt(Cue.RoundPassing, yard + Vector3.Up * 1.6f); Burst(Gun.Rifle, Main(4, 8, 1.4f), On(-12, 12, 1f), Fx.Surface.Metal, 1, Vector3.Up); });
         At(28.5, "one of them is hit", () => Burst(Gun.Rifle, On(-1, 6, 1.4f), Main(2, 8, 1.1f), Fx.Surface.Body, 2, Vector3.Back));
-        At(29, "and falls", () => _sound.PlayAt(Cue.BodyFall, Main(2, 8)));
+        At(28.75, "and cries out", () => _sound.PlayAt(Cue.Hurt, Main(2, 8, 1.2f)));
+        At(29.6, "and falls", () => { _sound.PlayAt(Cue.HurtLast, Main(2, 8, 1.2f)); _sound.PlayAt(Cue.BodyFall, Main(2, 8)); });
         At(30.6, "a magazine changed", () => _sound.PlayAt(Cue.Reload, On(-1, 6, 1.2f)));
         At(33.2, "a grenade", () => _ = _effects.Grenade(On(-1, 6, 1.6f), On(9, -1), 4f));
+        At(37.2, "a shout across the yard", () => _sound.PlayAt(Cue.Shout, Main(6, 9, 1.4f)));
         At(39, "the alarm", () => { _sound.PlayAt(Cue.AlarmPanel, Main(1, 4, 1.2f)); _sound.Start("siren", Loop.AlarmSiren, Main(-11, -6, 4.2f)); });
         At(42.5, "", () => _sound.Stop("siren", 3.5f));
         At(45.5, "indoors: steps in the corridor", () => { Look(Main(0, 0)); _listenIn = "main"; });
@@ -80,19 +93,22 @@ public partial class RaidScene
         At(51.5, "three rounds outside, heard from in here", () => Burst(Gun.Rifle, On(-1, 8, 1.4f), On(-12, 12, 1f), Fx.Surface.Dirt, 3, Vector3.Up));
         At(54, "an energy carbine in the yard, heard in the yard", () => { Look(yard); _listenIn = null; Burst(Gun.EnergyCarbine, On(6, 4, 1.4f), front, Fx.Surface.Concrete, 2, Vector3.Back); });
         At(56, "a window", () => _effects.BreakGlass(Main(-3.8, 6, 1.6f), Vector3.Back, 2f, 1.2f, Vector3.Forward));
-        At(57.5, "a body of smoke let off", () => _sound.PlayAt(Cue.SmokePop, On(3, 3)));
-        At(62, "somebody shifts his feet", () => _sound.PlayAt(Cue.Webbing, On(1, 4, 1f)));
+        At(58, "a body of smoke let off", () => _sound.PlayAt(Cue.SmokePop, On(3, 3)));
+        At(61.5, "a round off the wall", () => _sound.PlayAt(Cue.Ricochet, front));
+        At(62.3, "a grenade a hundred and twenty metres off", () => _sound.PlayAt(Cue.Grenade, On(-70, 100)));
+        At(66.5, "the guards' net", () => _sound.PlayAt(Cue.RadioTheirs, On(5, 5, 1.2f)));
+        At(70, "somebody shifts his feet", () => _sound.PlayAt(Cue.Webbing, On(1, 4, 1f)));
 
         await Until(1.0);
         record.SetRecordingActive(true);
-        now = 0;
+        (now, ran, began) = (0, 0, Played());
         foreach (var (at, what, act) in due.OrderBy(d => d.At).ToList())
         {
             await Until(at);
             if (what.Length > 0) Say(what);
             act();
         }
-        await Until(68);
+        await Until(72);
         record.SetRecordingActive(false);
         var error = record.GetRecording().SaveToWav(path);
         Say($"written to {path}: {error}");

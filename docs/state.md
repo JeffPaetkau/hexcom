@@ -32,7 +32,9 @@ Easy and Hard with trainees: 115 and 22 of 160. The bot compares versions; it do
   ground through. The other changes of level (9 and 25 m) cannot be seen, standing or walking.
 - At 4K a few frames of 33 ms and more with the game idle: between the card and the screen, cause not found. In a whole raid the longest is 70 ms, when
   the first round begins; the 135 ms in `--measure` runs are the measuring's own (a scenario taken up in the middle, a memory clean-up at the end).
-- Voices and radio, wind, generator, explosion, doors, bullet hits, glass and cloth are still made by formula. Real ones need new downloads.
+- Wind, generator, our own radio, brass, cloth and hits on concrete and earth are still made or put together from pieces; better recordings (freesound, `docs/sound_wanted.md` set B) are
+  on their way. Explosions, glass, steel, doors, siren, shouts and the guards' radio are real only where `game/assets/sound/local` is: on Jeff's PC, not in git, for the studios' consent
+  is not certain (`game/assets/sound/SOURCES.md`). Elsewhere the made ones play.
 - No person has listened to the sound or tried the camera behind the soldier for a whole raid.
 - On overwatch, the player is not told why no shot was offered at somebody who crossed the arc.
 
