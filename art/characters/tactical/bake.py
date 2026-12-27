@@ -28,7 +28,7 @@ Image.MAX_IMAGE_PIXELS = None
 T0 = time.time(); say = lambda *a: print("[bake]", f"{time.time() - T0:5.0f}", *a, flush=True)  # noqa: E731
 SIZE = int(sys.argv[sys.argv.index("--size") + 1]) if "--size" in sys.argv else 4096
 # What each of Morgan's things becomes. dyed: (print or webbing, how light it is against that, how much of its own contrast it keeps); or a colour of its own.
-DYE = {"jacket": {"sewn_jacket": (1, 1.0, 0)}, "shirt": {"sewn_shirt": (1, 1.0, 0)}, "tee": {"sewn_tee": (.5, 1.10, 0), "arms": ((.62, .50, .42), 1)}}
+DYE = {"jacket": {"sewn_jacket": (1, .84, 0)}, "shirt": {"sewn_shirt": (1, .78, 0)}, "tee": {"sewn_tee": (.5, .95, 0), "arms": ((.62, .50, .42), 1)}}
 EXT = ".webp"
 SKIN = .12                                                                  # base alpha for what is his own skin: the game makes it as dark as he is
 
@@ -96,7 +96,7 @@ def spread(faction):
             grey = .5 * more[0] * (1 + .035 * fbm(p, .05)) * (1 - .30 * np.maximum(k, 0) + .13 * np.maximum(-k, 0)) * (1 - .22 * edge_) * (1 + 30 * np.clip(high, -.002, .002))
             ax = np.abs(p) * [1, 0, 0] + p * [0, 1, 1]; wet = np.exp(-(((ax - [.185, 1.395, .005]) / [.06, .085, .075]) ** 2).sum(1)) + np.exp(-(p[:, 0] / .055) ** 2 - ((p[:, 1] - 1.36) / .13) ** 2) * (n[:, 2] > 0) + .7 * np.clip((p[:, 1] - 1.50) / .06, 0, 1) * (ax[:, 0] < .11); wet = np.clip(1.5 * wet + .5 * fbm(p, .035) - .35, 0, 1) * dict(tee=.30, jacket=.16, shirt=.18)[part[5:]]; grey = grey * (1 - wet)       # sweat
             out.append((p, n, b.astype(np.float32), np.concatenate([np.repeat(grey[:, None], 3, 1), np.full((len(p), 1), dye)], 1).astype(np.float32), np.stack([np.clip(1 - .38 * np.maximum(k, 0) - .25 * edge_, .3, 1), np.full(len(p), .90), 0 * k], 1).astype(np.float32))); say(faction, part, len(p)); continue
-        c = look(h["base"], uv); c = np.array(dye, np.float32) * (c / np.median(c, 0)) ** 1.2; g = fbm(p, .012)[:, None]; c = np.concatenate([np.clip(c * (1 + .03 * g), 0, 1), np.full((len(p), 1), SKIN)], 1)      # his bare arms
+        c = look(h["base"], uv); c = np.array(dye, np.float32) * np.clip(c / np.median(c, 0), .75, 1.2); g = fbm(p, .012)[:, None]; c = np.concatenate([np.clip(c * (1 + .03 * g), 0, 1), np.full((len(p), 1), SKIN)], 1)      # his bare arms
         out.append((p, n, np.zeros_like(n), c.astype(np.float32), np.tile(np.array([1, .55, 0], np.float32), (len(p), 1)))); say(faction, part, len(p))
     return [np.concatenate([o[i] for o in out]) for i in range(5)]
 
@@ -179,8 +179,12 @@ def face(name, p, n, i, C, W, O):
     y = q[:, 1]; jaw = np.clip((1.722 - .10 * np.clip((np.abs(x) - .03) / .04, 0, 1) * np.clip((-z - .03) / .04, 0, 1) - y + .02 * np.clip((np.abs(x) - .05) / .02, 0, 1)) / .012, 0, 1) * np.clip((y - 1.625) / .022, 0, 1) * np.clip((.012 - z) / .02, 0, 1); lip = np.exp(-(x / .024) ** 4 - ((y - 1.6955) / .0085) ** 2) * (z < -.05); beard = jaw * (1 - lip) * BEARD[name] * (.85 + .3 * fbm(q, .012)); dot = np.clip(noise(q, .0011) * 1.6 + .2, 0, 1)
     ink = np.array([.075, .066, .062], np.float32) * (.6 if name in BLACK else 1); a = np.clip(beard * (.34 + .48 * dot), 0, .85)[:, None]; col = col * (1 - a) + ink * a; nor = nor + .13 * beard[:, None] * np.stack([noise(q + j, .0011) for j in (.4, .5, .6)], 1); ro = ro + .10 * beard
     smear = np.clip(fbm(q * [1, .55, 1], .022) * 1.5 + .6 * np.exp(-((np.abs(x) - .045) / .02) ** 2) - .35, 0, 1) * GRIME[name]; a = (.42 * smear * (z < .03))[:, None]; col = col * (1 - a) + np.array([.20, .160, .118], np.float32) * (.5 if name in BLACK else 1) * a; pore = np.clip(noise(q, .010) + .35, 0, 1); wet = np.clip(np.exp(-((y - 1.812) / .022) ** 2) * (np.abs(x) < .05) + np.exp(-(x / .009) ** 2 - ((y - 1.745) / .025) ** 2) + .8 * np.exp(-((np.abs(x) - .030) / .014) ** 2 - ((y - 1.742) / .008) ** 2) + .5 * lip, 0, 1) * (z < 0) * pore; ro = ro - .20 * wet + .16 * smear
+    # what makes a face from ten metres: the sockets, the brow under its rim, below the nose and lip, the throat under the jaw
+    eye_y = np.mean([e[1] for e in h["eyes"]]); mouth = eye_y - .062; hollow = .30 * np.clip((y - eye_y - .018) / .030, 0, 1) * (z < .02) + .42 * np.clip((mouth - .046 - y + .35 * np.clip(-z - .07, 0, .1)) / .018, 0, 1) + .26 * np.exp(-((y - mouth - .024) / .006) ** 2 - (x / .015) ** 2) * (z < -.08) + .20 * np.exp(-((y - mouth + .017) / .005) ** 2 - (x / .018) ** 2) * (z < -.07)
+    for e in h["eyes"]: hollow = hollow + .30 * np.exp(-(((q - e - [0, .004, 0]) / [.021, .013, .03]) ** 2).sum(1))
+    col = col * (1 - np.clip(hollow, 0, .6))[:, None]
     for e in h["eyes"]:
-        deep = np.exp(-(((q - e) / [.017, .011, .02]) ** 2).sum(1)); col = col * (1 - .22 * deep)[:, None]
+        deep = np.exp(-(((q - e) / [.017, .011, .02]) ** 2).sum(1)); col = col * (1 - .12 * deep)[:, None]
         u = q - e; far = np.linalg.norm(u, axis=1); lid = np.exp(-np.abs(far - r) / .0011) * (np.abs(u[:, 1]) < .012) * (np.abs(u[:, 0]) < .017); col = col * (1 - .62 * lid * np.where(u[:, 1] > 0, 1, .6))[:, None]; m = (far < r * 1.006) & (np.linalg.norm(on - q, axis=1) > .0004) | (far < r * .999)
         s = np.hypot(u[:, 0], u[:, 1] + .0006) / r; white = np.array([.43, .385, .355]) * (1 - .45 * np.clip(np.abs(u[:, 0]) / r - .3, 0, 1))[:, None] * np.where(u[:, 1] > .001, .55, 1)[:, None]; ir = h["iris"] * (.75 + .5 * np.clip(noise(u / np.maximum(s, .1)[:, None] ** .5, .0016), -1, 1)[:, None] * .5) * np.where(s > .43, .45, 1)[:, None]
         eye = np.where((s < .48)[:, None], ir, white); eye = np.where((s < .17)[:, None], .012, eye); col = np.where(m[:, None], eye, col); ro = np.where(m, .10, ro); nor = np.where(m[:, None], u / np.maximum(far, 1e-6)[:, None], nor)

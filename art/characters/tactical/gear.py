@@ -84,7 +84,7 @@ def rim(a, high):
     s = np.clip((a - .72) / .42, 0, 1); s = s * s * (3 - 2 * s); return front * (1 - s) - s * (.074 + .008 * np.clip((a - 1.7) / 1.2, 0, 1))
 
 
-SHELL = V(.1160, .1290, .1400)            # half a helmet: 24 cm wide with its edge and 28 long, as they are
+SHELL = V(.1140, .1215, .1385)            # half a helmet: 24 cm wide with its edge and 28 long, as they are
 
 
 def helmet(high, covered, mount=True, rails=False):

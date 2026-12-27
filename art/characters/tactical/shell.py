@@ -38,8 +38,8 @@ def samples(h, step, seed=0, more=()):
 
 def grid(parts, ball=.030):
     """How far outside them each point of the grid is, and whether air gets there: first as a ball of that radius could, then into every fold from where it got.
-    A hole wider than the ball empties him."""
-    pts = np.concatenate([samples(load(p), .0025)[0] for p in parts]); dims = np.ceil((HI - LO) / STEP).astype(int) + 1
+    A hole wider than the ball empties him. parts: names, or points."""
+    pts = np.concatenate([p if isinstance(p, np.ndarray) else samples(load(p), .0025)[0] for p in parts]); dims = np.ceil((HI - LO) / STEP).astype(int) + 1
     near = np.zeros(dims, bool); ij = np.round((pts - LO) / STEP).astype(int); near[tuple(ij.T)] = True
     near = ndimage.binary_dilation(near, iterations=4); at = np.argwhere(near)
     d, _ = cKDTree(pts).query(LO + at * STEP, workers=4)
