@@ -185,7 +185,7 @@ internal sealed class Collapse
 
             V3 down = Along(thigh), calf = Along(thigh + 1), knee = down.Cross(PoleOf(down, calf)).Normalized();
             Join(Pelvis, thigh, Rig.Rest[Bones[thigh]], 240, 900, 6,
-                Bend(new V3(side * 0.16f, -0.52f, -0.84f).Normalized(), down, 0, 84), Bend(sideways, down, 46, 112), Bend(V3.Right, knee * M.Sign(knee.X), 0, 52));
+                Bend(new V3(side * 0.16f, -0.52f, -0.84f).Normalized(), down, 0, 84), Bend(sideways, down, 58, 110), Bend(V3.Right, knee * M.Sign(knee.X), 0, 52));
             Hinge(thigh, thigh + 1, knee, down, calf, 220, 800, 3.2f, 3, 138, 9);
             Join(thigh + 1, thigh + 2, Rig.Rest[Bones[thigh + 2]], 120, 500, 1.6f, Bend(calf, V3.Forward, 52, 128), Bend(V3.Right, V3.Right, 0, 26));
         }

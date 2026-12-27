@@ -51,6 +51,7 @@ public sealed class CommandLine
         FilmKills = Has("--film-kills");
         FilmPassing = Has("--film-passing");
         FourFall = Has("--four-fall");
+        Stage = Has("--stage");
         Behind = Has("--behind");
         CameraWatch = Has("--camera-watch");
         NoHud = Has("--no-hud");
@@ -166,6 +167,9 @@ public sealed class CommandLine
 
     /// <summary>The four of the squad fall at once, in the picture only, and what that costs is told; then it ends.</summary>
     public bool FourFall { get; }
+
+    /// <summary>With <c>--scenario</c>: one of the squad goes out of sight and comes back, then they fall one after another, the last is watched for a while and the stains are put off.</summary>
+    public bool Stage { get; }
 
     /// <summary>With the camera behind the soldier, whatever the settings say.</summary>
     public bool Behind { get; }

@@ -769,7 +769,6 @@ public sealed partial class Playback
         var from = d.By is { } by && _cast.Of(by) is { } a ? a.Feet : lost.Feet + Bearings.Ahead(lost.Bearing);
         if (!lost.Down) Falls(lost, from, null, 0);
         _hud.AddLog(new LogLine(d.By is { } felled ? $"{Capital(NameOf(d.Soldier))} is down, hit by {NameOf(felled)}." : $"{Capital(NameOf(d.Soldier))} is down.", ours ? LogKind.Warning : LogKind.Ours));
-        if (ours) _hud.Announce(new Banner("SOLDIER DOWN", NameOf(d.Soldier), BannerKind.Grave));
         // Long enough to see him go; he comes to rest while the turn goes on.
         Hold(ours ? 0.8 : 0.45);
     }

@@ -72,7 +72,56 @@ public partial class RaidScene
     private int _deathly, _kills;
 
     /// <summary>By turns from near by and from where one plays.</summary>
+    private int _staged;
+    private List<Actor>? _players;
+
+    private void StageFalls()
+    {
+        if (!_started) return;
+        _players ??= _cast.All.Where(a => a.Side == Hexcom.Rules.Side.Player && !a.Down && a.Figure is SoldierFigure).Take(4).ToList();
+        if (_players.Count == 0) { _players = null; return; }
+        const int Each = 120, Before = 100;
+        int n = _staged++ - Before, who = Mathf.Clamp(n / Each, 0, _players.Count - 1), at = n - who * Each;
+        var man = _players[who];
+        var last = who == _players.Count - 1;
+        Look(n < 0 ? 4f : last && at > 100 ? 3.2f : 5.5f, last && at > 100 ? 55f : 32f);
+        if (_staged == 30) Take("hide-0-before");
+        if (_staged == 31) man.Figure.Show(Showing.Hidden, 0.35f);
+        if (_staged == 80) Take("hide-1-after");
+        if (_staged == 81) man.Figure.Show(Showing.Solid, 0.1f);
+        if (n < 0) return;
+        if (at == 12)
+        {
+            var from = man.Feet + new Vector3(0, 1.4f, -12).Rotated(Vector3.Up, 1.1f + who * 1.7f);
+            _playback.Stage(man, from, man.Chest + new Vector3(0.06f, who * 0.12f - 0.15f, 0));
+        }
+        if (at is > 0 and < Each) { System.IO.Directory.CreateDirectory(System.IO.Path.Combine(_asked.Shots, $"k{who + 1:00}")); Take($"k{who + 1:00}/{at:000}"); }
+        if (!last) return;
+        if (at is 150 or 300 or 600 or 900) Take($"stain-{at / 30:00}s");
+        if (at == 901) Soldiers.Soldier.Blood = _effects.Blood = false;
+        if (at == 910) Take("stain-off");
+        if (at == 911) Soldiers.Soldier.Blood = _effects.Blood = true;
+        if (at > 912) GetTree().Quit();
+
+        void Look(float away, float up)
+        {
+            if (_staged == 1 || at == 0)
+                for (var i = 0; i < 12; i++)
+                {
+                    _filmYaw = 40f + who * 53f + i * 30f;
+                    _camera.Set(new Vector2(man.Feet.X, man.Feet.Z), _filmYaw, up, away);
+                    _camera.Settle();
+                    if (!Blocked(_camera.Lens.GlobalPosition, man.Feet + Vector3.Up * 0.5f)) break;
+                }
+            var on = last && at > 100 && man.Figure.Bleeds is { } wet ? wet : man.Feet;
+            _camera.Set(new Vector2(on.X, on.Z), _filmYaw, up, away);
+        }
+
+        void Take(string name) => GetViewport().GetTexture().GetImage()?.SaveJpg(System.IO.Path.Combine(_asked.Shots, name + ".jpg"), 0.94f);
+    }
+
     private int _four;
+    private TimeSpan _busy;
     private readonly List<(double Frame, double Card, double Draws, double Scripts)> _costs = new();
 
     private void FourFall(double delta)
@@ -82,6 +131,8 @@ public partial class RaidScene
         if (_four == 240) RenderingServer.ViewportSetMeasureRenderTime(screen, true);
         var four = _cast.All.Where(a => a.Side == Hexcom.Rules.Side.Player && a.Figure is SoldierFigure).Take(4).ToList();
         if (_four > 250) _costs.Add((delta * 1000, RenderingServer.ViewportGetMeasuredRenderTimeGpu(screen), RenderingServer.ViewportGetMeasuredRenderTimeCpu(screen), Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000));
+        if (_four > 250 && delta > 0.03) GD.Print($"four: {delta * 1000:0} ms at frame {_four}, processor {(System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime - _busy).TotalMilliseconds:0} ms, {Note()}, sweeps {GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)}, pipelines {Performance.GetMonitor(Performance.Monitor.PipelineCompilationsDraw)}, after {_playback.LastPlayed}");
+        _busy = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime;
         if (_four == 370) Tell("standing");
         if (_four == 371) foreach (var man in four) man.Figure.Fall(man.Feet + Vector3.Forward * 9 + Vector3.Up, false, man.Chest, 0);
         if (_four == 440) GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(_asked.Shots, "four.png"));
