@@ -142,7 +142,7 @@ All on trial, each with a switch in `RuleBook.Quiet`: `Knife`, `Pistol`, `Gas`, 
 - **Gas.** `ThrowOrder(hex, GrenadeKind.Gas)`, `Soldier.Gases`, `OrderPlan.Gas`: `Cloud` (shape and `Covers`), `Thin`, `Closed`, `GoneRound`, `Core`, `Landings` and
   `Inside`, everybody believed to be where it goes, with `Chance` to cough and to be `OutCold`. `SideView.Gas` is what the side knows to hang there: `Reach` leaves it out,
   and a `MoveOrder` into it is allowed with a warning. `Soldier.Coughs`; orders he cannot give are refused with "He can do nothing but cough".
-- **Out cold.** `Soldier.OutCold` is `Down` with hit points left. `WentDown.OutCold` tells the two apart, in the debrief too; statistics count both as down.
+- **Out cold.** `Soldier.OutCold` is `Down` with hit points left. `WentDown.OutCold` tells the two apart, in the debrief too; statistics count both as down and have `SquadCold` and `HostilesCold` besides.
 - **Time to stop him.** `SideView.Pressing` lists whoever in view is `Staring`, `Acting`, `Calling` or `AtTheAlarm`, with the ticks he still needs. `OrderPlan.InTime`, on a shot or
   the knife at such a one, says whether it lands first; for one who stares it counts to the soonest anything could come of it. `EndTurnOrder`, overwatch and ambush warn: "By then
   the alarm goes". The clock moves with orders and with the unused points of whoever ends his turn, and stops while you think.

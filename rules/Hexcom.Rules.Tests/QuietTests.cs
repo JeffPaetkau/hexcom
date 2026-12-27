@@ -118,6 +118,24 @@ public class QuietTests
     }
 
     [Fact]
+    public void A_guard_may_do_it_to_one_of_ours_who_has_not_noticed_him()
+    {
+        var battle = On(Plans.Empty(), null, Ours(0, 0, 90, initiative: 1), Guard(-1, 0, 90, Alertness.Alert, initiative: 30));
+        Assert.Equal(1, battle.Active!.Id);
+        for (var i = 0; i < 3 && battle.View(Side.Hostile).ContactOn(0) is not { InView: true }; i++)
+        {
+            battle.Commit(new TurnOrder(90 + (i % 2 == 0 ? 40 : -40)));
+            Settle(battle);
+        }
+
+        var plan = battle.Plan(new KnifeOrder(0));
+        Assert.True(plan.Allowed, plan.Refusal);
+        battle.Commit(plan.Order);
+        Settle(battle);
+        Assert.Contains(battle.Log, e => e is Knifed { By: 1, Soldier: 0 });
+    }
+
+    [Fact]
     public void Nobody_is_reached_through_a_wall_nor_two_hexes_off()
     {
         var walled = On(Plans.Empty(30, new Wall("w", new(0.5, -3), new(0.5, 3), 2.5, Matter.Solid)), null, Ours(0, 0, 90), Guard(1, 0, 90));
@@ -222,6 +240,7 @@ public class QuietTests
 
         Assert.True(battle.Everyone[1] is { Down: true, OutCold: true, HitPoints: 26 });
         Assert.True(battle.Everyone[2].OutCold);
+        Assert.Equal((2, 2), (battle.Mission.Statistics.HostilesDown, battle.Mission.Statistics.HostilesCold));
         Assert.Equal(Alertness.Relaxed, battle.Everyone[3].Alertness);
         Assert.Contains(battle.Log, e => e is WentDown { Soldier: 1, OutCold: true });
         Assert.False(battle.Mission.AlarmRaised);
@@ -331,6 +350,29 @@ public class QuietTests
         Assert.Contains(battle.Log, e => e is WentDown { Soldier: 1, Quietly: true });
         Assert.DoesNotContain(battle.Log, e => e is ShotFired { Shooter: 1 });
         Assert.Empty(battle.View(Side.Player).Pressing);
+    }
+
+    [Fact]
+    public void Whoever_chokes_on_gas_in_the_middle_of_a_call_does_not_get_it_out()
+    {
+        var battle = On(Hut(open: false), null, Ours(3, 0, 90) with { Stance = Stance.Standing }, Guard(6, 0, 270), Guard(-10, 20, 0, name: "Outside"));
+        for (var i = 0; i < 3; i++)
+        {
+            battle.Commit(new EndTurnOrder());
+            Settle(battle);
+        }
+
+        Assert.Equal(0, battle.Active!.Id);
+        battle.Commit(new DoorOrder("d"));
+        Settle(battle, guards: ReactionAction.Call);
+        Assert.Contains(battle.Log, e => e is Stared { Soldier: 1 });
+        battle.Commit(new ThrowOrder(At(battle, 6.5, 0), GrenadeKind.Gas));
+        Settle(battle);
+        Assert.Contains(battle.Log, e => e is SeenCalling { Caller: 1, Takes: 25 });
+        Assert.Contains(battle.Log, e => e is CallCutShort { Caller: 1, Channel: Channel.Radio });
+        battle.Commit(new EndTurnOrder());
+        Settle(battle);
+        Assert.DoesNotContain(battle.Log, e => e is WordPassed { Caller: 1, Channel: Channel.Radio });
     }
 
     [Fact]

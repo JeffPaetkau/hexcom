@@ -72,8 +72,10 @@ public sealed partial class SideView
 
     /// <summary>How the raid stands. Until it is over the count of the others who are down is of those this side knows about.</summary>
     public MissionState Mission => _battle.Mission is { Over: false } m
-        ? m with { Statistics = m.Statistics with { HostilesDown = _battle.Everyone.Count(s => s.Side == Side.Hostile && s.Down && (Side == Side.Hostile || !_battle.FallUnknown(s))) } }
+        ? m with { Statistics = m.Statistics with { HostilesDown = Fallen.Count(), HostilesCold = Fallen.Count(s => s.OutCold) } }
         : _battle.Mission;
+
+    private IEnumerable<Soldier> Fallen => _battle.Everyone.Where(s => s.Side == Side.Hostile && s.Down && (Side == Side.Hostile || !_battle.FallUnknown(s)));
 
     /// <summary>Everybody on this side, the down and the gone included.</summary>
     public IEnumerable<Soldier> Own => _battle.Everyone.Where(s => s.Side == Side && !s.Waiting);
