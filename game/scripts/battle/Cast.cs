@@ -81,10 +81,20 @@ public sealed partial class Cast : Node3D
         var role = own?.Role ?? _stage.Best(id)?.Mind.Role;
         actor = new Actor { Id = id, Side = side, Role = role, Figure = _make(id, side, role), Feet = feet, Bearing = bearing, Wanted = bearing };
         _actors[id] = actor;
+        actor.Figure.Beside = () => Near(actor);
         AddChild(actor.Figure.Node);
         actor.Figure.Show(Showing.Hidden, 0f);
         actor.Figure.Drive(feet, bearing, 0f, false, 0);
         return actor;
+    }
+
+    /// <summary>The nearest of his own side he would look round at: not down, in the picture, and no further than across a street.</summary>
+    private Vector3? Near(Actor me)
+    {
+        (Actor? best, var least) = ((Actor?)null, 9f);
+        foreach (var other in _actors.Values)
+            if (other != me && other.Side == me.Side && !other.Down && other.Showing != Showing.Hidden && other.Feet.DistanceTo(me.Feet) is var far && far < least) (best, least) = (other, far);
+        return best?.Feet;
     }
 
     /// <summary>Put everybody where the stage has them and show them as it allows: after a snapshot, when nothing is being played.</summary>

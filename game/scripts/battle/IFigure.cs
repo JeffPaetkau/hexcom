@@ -1,3 +1,4 @@
+using System;
 using Godot;
 using Hexcom.Rules.Battles;
 using Side = Hexcom.Rules.Side;
@@ -27,7 +28,10 @@ public enum Deed { Throw, Reload, Cool, Use, Call }
 /// <param name="Middle">How far along the way the middle of it is, 0 to 1.</param>
 /// <param name="Thick">How much of the way it takes up, metres.</param>
 /// <param name="Clear">The height that is open above its top: a window has a lintel.</param>
-public sealed record Crossing(Vector3 From, Vector3 To, float? Height, float Middle = 0.5f, float Thick = 0.3f, float Clear = 9f, Vector3? Square = null, float Slide = 0f);
+/// <param name="Square">Straight across it.</param>
+/// <param name="Slide">How far to his right he goes over it, to have enough of it on both sides.</param>
+/// <param name="Climbs">There is not enough of it to lie down on.</param>
+public sealed record Crossing(Vector3 From, Vector3 To, float? Height, float Middle = 0.5f, float Thick = 0.3f, float Clear = 9f, Vector3? Square = null, float Slide = 0f, bool Climbs = false);
 
 /// <summary>What the playback asks of a soldier's body. One implementation wraps the soldiers' own figures; the other is a peg for the time before them.</summary>
 public interface IFigure
@@ -54,6 +58,12 @@ public interface IFigure
     Vector3 Fire(Vector3 at);
 
     void Hit(Vector3 from);
+
+    /// <summary>Something went close past him or burst near by and did him no harm: he ducks. 0 to 1.</summary>
+    void Shy(Vector3 from, float strength);
+
+    /// <summary>Where the one beside him is, for whoever has time to look round.</summary>
+    Func<Vector3?>? Beside { set; }
 
     void Fall(Vector3 from, bool atOnce);
 
@@ -115,6 +125,10 @@ public sealed partial class PegFigure : Node3D, IFigure
     public Vector3 Fire(Vector3 at) => ToGlobal(new Vector3(0.18f, _crouched ? 0.95f : 1.35f, -0.85f));
 
     public void Hit(Vector3 from) { }
+
+    public void Shy(Vector3 from, float strength) { }
+
+    public Func<Vector3?>? Beside { set { } }
 
     public void Fall(Vector3 from, bool atOnce)
     {

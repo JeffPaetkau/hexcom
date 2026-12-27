@@ -33,11 +33,11 @@ internal sealed class Crossings
     /// <param name="clear">What is open above it.</param>
     /// <param name="start">Where he stands before it, below zero, and to the right of where he goes over it; and where he will stand.</param>
     /// <param name="stands">His boots there, along and aside, left and right; and at the end.</param>
-    public Crossings(float top, float half, float clear, Vector2 start, Vector2 end, Vector2[] stands, Vector2[] will)
+    public Crossings(float top, float half, float clear, Vector2 start, Vector2 end, Vector2[] stands, Vector2[] will, bool climbs = false)
     {
         float H = top, W = Mathf.Clamp(half, 0.08f, 0.6f), A0 = Mathf.Min(start.X, -W - 0.45f), A1 = Mathf.Max(end.X, W + 0.55f), S = start.Y, E = end.Y, b = Mathf.Clamp((1.75f - clear) / 0.4f, 0, 1);
         (_top, _half, _far) = (H, W, A1);
-        _rolls = H > 1.04f && W < 0.37f && clear > 1.75f;
+        _rolls = !climbs && H > 1.04f && W < 0.37f && clear > 1.75f;
         // He comes to stand where he will by one more small step of each boot.
         float landL = Mathf.Min(will[0].X, W + 0.60f), landR = Mathf.Min(will[1].X, W + 0.46f), late = Mathf.Min(A1 - 0.12f, W + 0.60f);
         if (_rolls)

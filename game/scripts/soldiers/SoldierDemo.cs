@@ -45,7 +45,7 @@ public partial class SoldierDemo : Node3D
             _args[args[i][2..]] = value ? args[i + 1] : "";
         }
 
-        bool picture = Has("shot") || Has("bench") || Has("slide") || Has("cost") || Has("pops") || Has("aimcheck");
+        bool picture = Has("shot") || Has("bench") || Has("slide") || Has("lies") || Has("heights") || Has("waiting") || Has("cost") || Has("pops") || Has("aimcheck");
         if (picture)
         {
             DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
@@ -65,6 +65,9 @@ public partial class SoldierDemo : Node3D
         Set();
         if (Has("bench")) _ = Guard(Bench());
         else if (Has("slide")) _ = Guard(Slide());
+        else if (Has("heights")) _ = Guard(Heights());
+        else if (Has("lies")) _ = Guard(Lies());
+        else if (Has("waiting")) _ = Guard(Waits());
         else if (Has("cost")) _ = Guard(Cost());
         else if (Has("pops")) _ = Guard(Pops());
         else if (Has("aimcheck")) _ = Guard(AimCheck());
@@ -208,7 +211,9 @@ public partial class SoldierDemo : Node3D
             s.PlaceAt(new Vector3((i - (who.Length - 1) / 2f) * gap, 0, 0), 0);
             if (Has("hover")) s.SetHover(who[i] <= SoldierRole.Marksman ? Colors.White : new Color(1.0f, 0.35f, 0.25f));
             if (Has("draw")) s.SetHighlight(Enum.Parse<SoldierHighlight>(_args["draw"], true));
+            if (Has("ways")) s.Stay(i % (Has("crouch") ? 6 : 5));
             _men.Add(s);
+            s.Beside = () => _men.Where(m => m != s).OrderBy(m => m.GlobalPosition.DistanceTo(s.GlobalPosition)).Select(m => (Vector3?)m.GlobalPosition).FirstOrDefault();
         }
     }
 
@@ -285,6 +290,8 @@ public partial class SoldierDemo : Node3D
             case "leanhit": Lean(s); break;
             case "other": s.LeanAt(s.Ground0 + new Vector3(0, 1.2f, -12), s.Ground0 + new Vector3(-0.65f, s.Stance == SoldierStance.Crouched ? 1.10f : 1.65f, -WallFace + 0.1f)); break;
             case "flinch": s.Flinch(fore + right * 0.6f); break;
+            case "shy": s.Shy(at + fore * 5 - right * 3, 0.9f); break;
+            case "crack": s.Shy(at + fore * 20 + right * 6, 0.5f); break;
             case "die": s.Die(fore); break;
             case "die2": s.Die(-fore); break;
             case "die3": s.Die(right); break;
@@ -463,7 +470,7 @@ public partial class SoldierDemo : Node3D
     /// <summary>The furthest any boot moves while it is meant to be on the ground, as the skeleton really stands.</summary>
     private Task Slide()
     {
-        foreach (string what in new[] { "walk", "patrol", "run", "crouchwalk", "corner", "turn", "crouch", "aim", "fire", "throw", "reload", "flinch", "driven1x", "driven2x", "driven3x", "driven8x" })
+        foreach (string what in new[] { "walk", "patrol", "run", "crouchwalk", "corner", "turn", "crouch", "aim", "fire", "throw", "reload", "flinch", "shy", "watch", "watchlow", "driven1x", "driven2x", "driven3x", "driven8x" })
         {
             Soldier s = Soldier.Create(SoldierLook.Squad(SoldierRole.Leader));
             s.ByHand = true;
@@ -473,10 +480,13 @@ public partial class SoldierDemo : Node3D
             float fast = driven ? what[6] - '0' : 1;
             if (!driven) Play(s, what);
             else s.Speed = fast;
+            if (what == "watchlow") _ = s.SetStance(SoldierStance.Crouched);
+            if (what.StartsWith("watch")) s.Beside = () => new Vector3(-2, 0, -1);
+            int frames = what.StartsWith("watch") ? 14400 : 260;
             float worst = 0, hands = 0, most = 0, gone = 0;
             var slid = new List<float>(); var from = new Vector3?[2]; var far = new float[2];
-            string when = "";
-            for (int i = 0; i < 260; i++)
+            string when = "", held = "";
+            for (int i = 0; i < frames; i++)
             {
                 if (driven)
                 {
@@ -493,14 +503,120 @@ public partial class SoldierDemo : Node3D
                     Vector3? sole = s.Sole(side);
                     if (sole is { } at && from[side] is { } was) far[side] = Math.Max(far[side], new Vector2(at.X - was.X, at.Z - was.Z).Length());
                     else if (sole is { } set) { from[side] = set; far[side] = 0; }
-                    if (sole == null || i == 259) { if (from[side] != null) slid.Add(far[side] * 1000); from[side] = null; }
+                    if (sole == null || i == frames - 1) { if (from[side] != null) slid.Add(far[side] * 1000); from[side] = null; }
                 }
 
-                hands = Math.Max(hands, hand); most = Math.Max(most, bend);
+                if (hand > hands) held = $"{i / 60f:0.00}"; hands = Math.Max(hands, hand); most = Math.Max(most, bend);
             }
 
-            GD.Print($"{what,-11} boot off its mark by at most {worst * 100:0.0} cm (at {when} s); a hand off the weapon by at most {hands * 100:0.0} cm; ankle bent at most {most:0} degrees; {slid.Count} contacts slide {slid.DefaultIfEmpty().Average():0.0} mm on the mean, {slid.DefaultIfEmpty().Max():0.0} at most");
+            GD.Print($"{what,-11} boot off its mark by at most {worst * 100:0.0} cm (at {when} s); a hand off the weapon by at most {hands * 100:0.0} cm (at {held} s); ankle bent at most {most:0} degrees; {slid.Count} contacts slide {slid.DefaultIfEmpty().Average():0.0} mm on the mean, {slid.DefaultIfEmpty().Max():0.0} at most");
             s.QueueFree();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>How high his eyes and his weapon are in each way of standing and of being down, waiting and with his sights on somebody.</summary>
+    private Task Heights()
+    {
+        foreach (bool low in new[] { false, true })
+            for (int way = 0; way < (low ? 6 : 5); way++)
+            {
+                Soldier s = Soldier.Create(new SoldierLook(Faction.Squad, SoldierRole.Scout));
+                s.ByHand = true; _stage.AddChild(s); s.SetMood(Has("mood") ? Enum.Parse<SoldierMood>(_args["mood"], true) : SoldierMood.Alert); s.PlaceAt(Vector3.Zero, 0);
+                if (low) { s.Instant = true; _ = s.SetStance(SoldierStance.Crouched); s.Instant = false; }
+                s.Stay(way);
+                (float Eye, float Gun, float Foot, float Hand) Mean()
+                {
+                    float eye = 0, gun = 0, foot = 0, hand = 0;
+                    for (int f = 0; f < 1500; f++)
+                    {
+                        s.Advance(1 / 60f);
+                        hand = Math.Max(hand, s.Errors().Hand);
+                        if (f < 1380) continue;
+                        eye += s.EyePosition.Y / 120; gun += s.MuzzlePosition.Y / 120; foot = Math.Max(foot, s.Errors().Foot); hand = Math.Max(hand, s.Errors().Hand);
+                    }
+
+                    return (eye, gun, foot, hand);
+                }
+
+                var waits = Mean();
+                s.AimAt(new Vector3(0, low ? 1.06f : 1.5f, -20));
+                var aims = Mean();
+                GD.Print($"{(low ? "down" : "up  ")} {way}: eyes {waits.Eye:0.00}, muzzle {waits.Gun:0.00}; aiming eyes {aims.Eye:0.00}, muzzle {aims.Gun:0.00}; a boot off by {100 * Math.Max(waits.Foot, aims.Foot):0.0} cm, a hand by {100 * Math.Max(waits.Hand, aims.Hand):0.0}");
+                s.QueueFree();
+            }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Sixty falls: nothing of him under the ground when he lies, and how long after he is down the last of him moves.</summary>
+    private Task Lies()
+    {
+        foreach (string what in new[] { "die", "die2", "die3" })
+        {
+            var low = new Dictionary<string, float>(); var last = new List<float>(); var lying = new List<Vector3[]>();
+            for (int man = 0; man < 20; man++)
+            {
+                Soldier s = Soldier.Create(new SoldierLook(Faction.Squad, (SoldierRole)(man % 3)) { Seed = man });
+                s.ByHand = true; _stage.AddChild(s); s.PlaceAt(Vector3.Zero, 0);
+                for (int f = 0; f < 30; f++) s.Advance(1 / 60f);
+                Play(s, what);
+                Dictionary<string, Vector3>? was = null; float moved = 0;
+                for (int f = 0; f < 200; f++)
+                {
+                    s.Advance(1 / 60f);
+                    var now = s.Outline().GroupBy(o => o.Part).ToDictionary(o => o.Key, o => o.Last().At);
+                    if (was != null && now.Any(o => o.Value.DistanceTo(was[o.Key]) > 0.0005f)) moved = (f + 1) / 60f;
+                    was = now;
+                    if (f > 70) foreach ((string part, Vector3 at) in now) low[part] = Math.Min(low.GetValueOrDefault(part, 9), at.Y);
+                }
+
+                last.Add(moved); lying.Add(was!.Where(o => o.Key is not ("Weapon" or "Eye")).Select(o => o.Value).ToArray());
+                s.QueueFree();
+            }
+
+            var apart = new List<float>();
+            for (int a = 0; a < lying.Count; a++) for (int b = 0; b < a; b++) apart.Add(lying[a].Zip(lying[b], (x, y) => x.DistanceTo(y)).Average() * 100);
+            GD.Print($"LIES {what}: last movement {last.Min():0.00} to {last.Max():0.00} s; two men's joints apart {apart.Min():0} to {apart.Max():0} cm, {apart.Average():0} on the mean; lowest in cm " + string.Join(", ", low.OrderBy(o => o.Value).Take(9).Select(o => $"{o.Key} {o.Value * 100:0.0}")));
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Six men left alone for five minutes: how long any of them stands as if frozen, and whether two of them ever do the same.</summary>
+    private Task Waits()
+    {
+        const int Men = 6, Seconds = 300, Rate = 20;
+        foreach (bool low in new[] { false, true })
+        {
+            var men = Enumerable.Range(0, Men).Select(i => { Soldier s = Soldier.Create(new SoldierLook(Faction.Squad, (SoldierRole)(i % 3)) { Seed = i }); s.ByHand = true; _stage.AddChild(s); s.PlaceAt(new Vector3(i * 2, 0, 0), 0); s.SetMood(SoldierMood.Alert); if (low) _ = s.SetStance(SoldierStance.Crouched); return s; }).ToArray();
+            foreach (Soldier s in men) s.Beside = () => s.GlobalPosition + Vector3.Left * 2;
+            for (int f = 0; f < 120; f++) foreach (Soldier s in men) s.Advance(1 / 60f);
+            var gaze = new float[Men][]; var still = new float[Men]; var longest = new float[Men]; var been = new Dictionary<string, Vector3>[Men]; var wide = new Dictionary<string, (Vector3 Low, Vector3 High)>();
+            for (int i = 0; i < Men; i++) gaze[i] = new float[Seconds * Rate];
+            for (int f = 0; f < Seconds * Rate; f++)
+                for (int i = 0; i < Men; i++)
+                {
+                    for (int k = 0; k < 60 / Rate; k++) men[i].Advance(1 / 60f);
+                    var now = men[i].Outline().GroupBy(o => o.Part).ToDictionary(o => o.Key, o => o.Last().At - men[i].GlobalPosition);
+                    gaze[i][f] = Mathf.RadToDeg(Mathf.Atan2(-(now["Eye"].X - now["Head"].X), -(now["Eye"].Z - now["Head"].Z)));
+                    // Still is within two millimetres of where he was, all of him.
+                    if (been[i] is not { } was || now.Any(o => o.Value.DistanceTo(was[o.Key]) > 0.002f)) { been[i] = now; still[i] = 0; }
+                    else longest[i] = Math.Max(longest[i], still[i] += 1f / Rate);
+                    foreach ((string part, Vector3 at) in now) wide[part] = wide.TryGetValue(part, out var w) ? (w.Low.Min(at), w.High.Max(at)) : (at, at);
+                }
+
+            double most = 0;
+            for (int a = 0; a < Men; a++)
+                for (int b = 0; b < a; b++)
+                {
+                    double ma = gaze[a].Average(), mb = gaze[b].Average();
+                    most = Math.Max(most, Math.Abs(gaze[a].Zip(gaze[b], (x, y) => (x - ma) * (y - mb)).Sum() / Math.Sqrt(gaze[a].Sum(x => (x - ma) * (x - ma)) * gaze[b].Sum(y => (y - mb) * (y - mb)))));
+                }
+
+            GD.Print($"{(low ? "kneeling" : "standing")}: five minutes, longest without 2 mm of movement {longest.Max():0.00} s; two men alike at most {most:0.00}; they look " + string.Join(", ", gaze.Select(g => $"{g.Min():0}..{g.Average():0}..{g.Max():0}")) + " degrees left; reach in cm " + string.Join(", ", wide.Select(w => $"{w.Key} {(w.Value.High - w.Value.Low).Length() * 100:0}")));
+            foreach (Soldier s in men) s.QueueFree();
         }
 
         return Task.CompletedTask;
@@ -551,7 +667,7 @@ public partial class SoldierDemo : Node3D
     private Task Pops()
     {
         const int Men = 5;
-        foreach (string all in new[] { "stand", "aim", "aim+lower", "aim+crouch", "crouch", "crouch+crouch", "crouch+aim", "lean", "other", "lean+lower", "crouch+lean", "reload", "throw", "radio", "use", "signal", "vault", "flinch", "die", "die2", "die3", "driven", "driven+aim", "wary+alert", "alert+aim" })
+        foreach (string all in new[] { "stand", "aim", "aim+lower", "aim+crouch", "crouch", "crouch+crouch", "crouch+aim", "lean", "other", "lean+lower", "crouch+lean", "reload", "throw", "radio", "use", "signal", "vault", "flinch", "shy", "crouch+shy", "aim+shy", "die", "die2", "die3", "driven", "driven+aim", "wary+alert", "alert+aim" })
         {
             string[] what = all.Split('+');
             var men = Enumerable.Range(0, Men).Select(i =>

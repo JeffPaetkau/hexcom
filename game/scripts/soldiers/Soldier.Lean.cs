@@ -157,7 +157,7 @@ public partial class Soldier
     private Motion FallClear(Vector3 from, int variant)
     {
         _slide = Vector3.Zero; _slid = 0;
-        Motion best = new FallMotion(from, variant);
+        Motion best = new FallMotion(from, variant, _seed);
         if (Solid == null || !IsInsideTree()) return best;
         float least = float.MaxValue;
         for (int way = 0; way < 16; way++)
@@ -176,7 +176,7 @@ public partial class Soldier
 
         void Try(float turn, int other, Vector3 aside, float price)
         {
-            Motion clip = new FallMotion(from.Rotated(Vector3.Up, Mathf.DegToRad(turn)), variant + other), end = clip;
+            Motion clip = new FallMotion(from.Rotated(Vector3.Up, Mathf.DegToRad(turn)), variant + other, _seed), end = clip;
             Pose p = _pose;
             end.Time = 10;
             end.Shape(this, ref p);
