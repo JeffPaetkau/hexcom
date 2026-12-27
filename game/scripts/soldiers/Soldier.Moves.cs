@@ -254,6 +254,7 @@ public partial class Soldier
     /// <summary>How near something solid is to him, 0 to 1. There he is quick about getting himself out of its way.</summary>
     private void FeelTheWall(float life)
     {
+        if (_gait.Active || _close <= 0) _squeeze = _squeeze.MoveToward(Vector3.Zero, 0.6f * life);
         if (Barrier == null || (_closeAgain -= life) > 0) return;
         _closeAgain = 0.08f;
         _close = Mathf.Clamp((Barrier(GlobalPosition + Vector3.Up * 1.0f) + 1.0f) / 0.3f, 0, 1);

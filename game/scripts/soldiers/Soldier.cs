@@ -518,6 +518,7 @@ public partial class Soldier : Node3D
         }
 
         _solver.Solve(p, Boot(0), Boot(1), _weapon, aim, _kick);
+        if (Squeeze()) _solver.Solve(p, Boot(0), Boot(1), _weapon, aim, _kick);
         _shown = p;
         if (_gunLoose) GunFalls(life);
 
