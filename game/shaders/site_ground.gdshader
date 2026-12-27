@@ -12,9 +12,9 @@ uniform sampler2DArray surface_soft : filter_linear_mipmap, repeat_enable;
 uniform sampler2D noise_map : filter_linear_mipmap, repeat_enable;
 uniform float reach = 96.0;
 
-uniform vec3 soil : source_color = vec3(0.475, 0.420, 0.348);
-uniform vec3 straw : source_color = vec3(0.540, 0.480, 0.358);
-uniform vec3 green : source_color = vec3(0.385, 0.375, 0.270);
+uniform vec3 soil : source_color = vec3(0.440, 0.394, 0.334);
+uniform vec3 straw : source_color = vec3(0.485, 0.440, 0.350);
+uniform vec3 green : source_color = vec3(0.350, 0.345, 0.268);
 uniform vec3 rock_pale : source_color = vec3(0.545, 0.525, 0.490);
 uniform vec3 rock_dark : source_color = vec3(0.330, 0.312, 0.290);
 uniform vec3 lichen : source_color = vec3(0.520, 0.520, 0.440);
@@ -79,6 +79,15 @@ void fragment() {
 				bump = mix(bump, (texture(surface_soft, vec3(p / 2.5, STRAW)).xy * 2.0 - 1.0) * 0.6, hay);
 				much = mix(much, 0.95, hay);
 			}
+			// Within a stone's throw: the stuff itself, at a scale the picture is too coarse for.
+			float near = smoothstep(42.0, 12.0, -VERTEX.z);
+			if (near > 0.01) {
+				vec2 q = vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) / 1.1;
+				float kind = mask.r > 0.35 ? GRAVEL : DIRT;
+				colour = grained(colour, texture(albedo_soft, vec3(q, kind)).rgb, near * 0.85 * (1.0 - hay));
+				bump = mix(bump, bump * 0.6 + (texture(surface_soft, vec3(q, kind)).xy * 2.0 - 1.0) * 1.1, near * (1.0 - hay * 0.6));
+				bump *= 1.0 + near * 0.4;
+			}
 			colour = mix(grained(colour, d, much), colour, mask.g);
 		}
 		if (mask.g > 0.02) {
@@ -90,10 +99,10 @@ void fragment() {
 			specular = mix(specular, 0.38, mask.g);
 		}
 		// Damp, then standing water: flat, dark, and with the sky in it.
-		float water = smoothstep(0.62, 0.80, mask.a);
+		float water = smoothstep(0.48, 0.86, mask.a);
 		rough = mix(rough, 0.60, smoothstep(0.1, 0.5, mask.a));
 		rough = mix(rough, 0.07, water);
-		specular = mix(specular, 0.5, water);
+		specular = mix(specular, 0.75, water);
 		bump *= 1.0 - water;
 		vec3 n = normalize(vec3(bump, 1.0));
 		world_n = normalize(vec3(n.x, 0.0, -n.y) + up * n.z);
@@ -136,6 +145,6 @@ void fragment() {
 	ROUGHNESS = rough;
 	SPECULAR = specular;
 	// Even under a hull some light gets in off the ground around.
-	AO = mix(0.30, 1.0, sky);
+	AO = mix(0.16, 1.0, sky);
 	AO_LIGHT_AFFECT = 0.12;
 }

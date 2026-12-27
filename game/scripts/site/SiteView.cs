@@ -292,7 +292,7 @@ public partial class SiteView : Node3D
 
     // Building -----------------------------------------------------------------------------------------------------------------------
 
-    /// <summary>Things of no use as cover that say people live here: a mat under each table. Papers on the walls are in the walls (SiteBuildings.Pins).</summary>
+    /// <summary>Things of no use as cover that say people live here. Papers on the walls are in the walls (SiteBuildings.Pins).</summary>
     private void Homely()
     {
         foreach (var prop in Site.Props.Where(p => p.Look == "table"))
@@ -304,6 +304,55 @@ public partial class SiteView : Node3D
             kit.Block(Vector3.Zero, new Vector3(w, 0.014f, d), Paints.Canvas.Darker(0.62f), 0.004f);
             kit.Block(new Vector3(0, 0.012f, 0), new Vector3(w - 0.24f, 0.004f, d - 0.24f), Paints.Blanket.Darker(0.72f), 0);
             kit.Pop();
+        }
+
+        // And everything that ends up along a wall in ten years. Shin high or hung up, so that none of it is taken for cover.
+        var rng = new Random(41);
+        foreach (var wall in Site.Walls.Where(w => w.Building is not null && w.Foot == 0 && w.Height > 2 && w.A.DistanceTo(w.B) > 1.1))
+        {
+            var home = Site.Buildings.First(b => b.Id == wall.Building);
+            var kit = _buildings.Rooms[home.Id];
+            double l = wall.A.DistanceTo(wall.B), dx = (wall.B.X - wall.A.X) / l, dz = (wall.B.Z - wall.A.Z) / l;
+            foreach (var side in new[] { -1.0, 1.0 })
+                for (var m = 0.45 + 0.4 * rng.NextDouble(); m < l - 0.4; m += 0.75 + 0.9 * rng.NextDouble())
+                {
+                    double off = side * (wall.Thickness / 2 + 0.03), x = wall.A.X + dx * m - dz * off, z = wall.A.Z + dz * m + dx * off;
+                    var stand = new Point(x - dz * side * 0.22, z + dx * side * 0.22);
+                    if (!Plan.Inside(home.Outline, stand)) continue;
+                    if (Site.Doors.Any(d => Plan.DistanceTo(d.A, d.B, stand) < 0.85)) continue;
+                    var clear = Site.Props.All(p => { var (a, c) = Plan.ToLocal(p.Centre, p.TurnDegrees, stand); return Math.Abs(a) > p.Width / 2 + 0.25 || Math.Abs(c) > p.Depth / 2 + 0.25; });
+                    // Local axes: z out of the wall into the room.
+                    Vector3 n = new((float)(-dz * side), 0, (float)(dx * side));
+                    kit.Push(new Transform3D(new Basis(Vector3.Up.Cross(n), Vector3.Up, n), new Vector3((float)x, 0.03f, (float)z)));
+                    var pick = rng.Next(12);
+                    var tilt = 24 * ((float)rng.NextDouble() - 0.5f);
+                    if (pick < 2)
+                    {
+                        // Coats on hooks.
+                        kit.Box(new Vector3(0, 1.72f, 0.01f), new Vector3(0.7f, 0.07f, 0.02f), Paints.Sand.Darker(0.7f), 0.004f);
+                        for (var i = 0; i < 3; i++) if (rng.NextDouble() < 0.7) kit.Taper(new Vector3(-0.24f + 0.24f * i, 0.92f, 0.08f), new Vector2(0.22f, 0.12f), new Vector2(0.13f, 0.07f), 0.78f, (i % 2 == 0 ? Paints.Canvas : Paints.Blanket).Darker(0.7f + 0.3f * (float)rng.NextDouble()), 0.03f);
+                    }
+                    else if (pick == 2)
+                    {
+                        kit.Drum(new Vector3(0, 0.85f, 0.09f), 0.07f, 0.42f, Paints.Red, 12, 0.02f);
+                        kit.Decal(Marks.Notice, new Vector3(0, 1.62f, 0), Vector3.Back, Vector3.Up, 0.2f, 0.2f);
+                    }
+                    else if (pick == 3) for (var i = 0; i < 4; i++) kit.Decal(Marks.Paper(i), new Vector3(-0.3f + 0.2f * i, 1.45f + 0.12f * (i % 2), 0), Vector3.Back, new Vector3(0.1f * (i - 1.5f), 1, 0), 0.19f, 0.27f);
+                    else if (clear && pick < 7)
+                    {
+                        // Cartons, one on another.
+                        var card = new Finish(Stuff.Cast, new Color(0.46f, 0.38f, 0.285f), 0.95f);
+                        for (var i = 0; i < 1 + rng.Next(3); i++) { kit.Push(new Vector3(i == 2 ? 0.02f : -0.2f + 0.42f * i, i == 2 ? 0.27f : 0, 0.22f), tilt * (1 - i * 0.6f)); kit.Block(Vector3.Zero, new Vector3(0.36f, i == 2 ? 0.16f : 0.26f, 0.30f), card.Darker(0.85f + 0.25f * (float)rng.NextDouble()), 0.006f); kit.Pop(); }
+                    }
+                    else if (clear && pick == 7) { kit.Scan("crate-tote", new Vector3(0, 0, 0.23f), null, tilt); kit.Scan("ammo", new Vector3(0.42f, 0, 0.18f), null, 90 + tilt); }
+                    else if (clear && pick == 8) { kit.Scan("jerrycan", new Vector3(0, 0, 0.16f), null, tilt); kit.Drum(new Vector3(0.36f, 0, 0.2f), 0.14f, 0.30f, Paints.Galvanised, 14, 0.01f); }
+                    else if (clear && pick == 9) kit.Scan("tool-chest", new Vector3(0, 0, 0.24f), null, tilt * 0.4f, new Color(0.30f, 0.34f, 0.33f));
+                    else if (clear) for (var i = 0; i < 2; i++) { kit.Block(new Vector3(-0.08f + 0.14f * i, 0, 0.20f), new Vector3(0.09f, 0.08f, 0.27f), Paints.Rubber, 0.025f); kit.Block(new Vector3(-0.08f + 0.14f * i, 0.07f, 0.12f), new Vector3(0.09f, 0.19f, 0.11f), Paints.Rubber, 0.025f); }
+                    // Dirt gathers in the angle, and paper blows into it.
+                    kit.Decal(Marks.Scorch, new Vector3(0, 0.002f, 0.30f), Vector3.Up, Vector3.Forward, 1.5f, 0.7f, new Color(1, 1, 1, 0.45f), 0, 0.005f);
+                    if (rng.NextDouble() < 0.3) kit.Decal(Marks.Paper(rng.Next(3)), new Vector3(0.3f, 0.002f, 0.55f + 0.7f * (float)rng.NextDouble()), Vector3.Up, new Vector3((float)rng.NextDouble() - 0.5f, 0, 1), 0.21f, 0.29f, new Color(0.72f, 0.70f, 0.64f), 0, 0.008f);
+                    kit.Pop();
+                }
         }
     }
 
@@ -346,7 +395,7 @@ public partial class SiteView : Node3D
                 var home = Site.Buildings.First(b => Plan.Inside(b.Outline, lamp.At)).Id;
                 var light = new OmniLight3D
                 {
-                    Name = lamp.Id, Position = at - Vector3.Up * 0.3f, LightColor = hue, LightEnergy = 1.1f, OmniRange = reach * 1.15f, OmniAttenuation = 1.1f,
+                    Name = lamp.Id, Position = at - Vector3.Up * 0.3f, LightColor = hue.Lerp(new Color(1f, 0.80f, 0.56f), 0.55f), LightEnergy = 2.3f, OmniRange = reach * 1.15f, OmniAttenuation = 1.1f,
                     LightCullMask = MovingLayer | IndoorLayer, Visible = false, LightSpecular = 0.6f,
                 };
                 AddChild(light);
@@ -412,19 +461,19 @@ public partial class SiteView : Node3D
         MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(0.4f, 0.95f, 1f), EmissionEnabled = true, Emission = new Color(0.3f, 0.9f, 1f), EmissionEnergyMultiplier = 1.5f },
     };
 
-    private const float SunEnergy = 2.7f, SkyEnergy = 0.60f;
+    private const float SunEnergy = 3.7f, SkyEnergy = 0.55f;
 
     private void BuildSky()
     {
-        // Half way down in the west-south-west, behind thin cloud: shadows as long as what casts them, soft at the edge and never black.
-        const float bearing = 246f, height = 33f;
+        // Well down in the west-south-west, behind thin cloud: shadows twice as long as what casts them, soft at the edge and never black.
+        const float bearing = 246f, height = 22f;
         float b = Mathf.DegToRad(bearing), h = Mathf.DegToRad(height);
         var to = new Vector3(Mathf.Sin(b) * Mathf.Cos(h), Mathf.Sin(h), -Mathf.Cos(b) * Mathf.Cos(h));
 
         Sun = new DirectionalLight3D
         {
-            Name = "sun", LightColor = new Color(1f, 0.945f, 0.87f), LightEnergy = SunEnergy, ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits,
-            DirectionalShadowMaxDistance = 130f, DirectionalShadowSplit1 = 0.35f, ShadowBias = 0.04f, ShadowNormalBias = 1.2f, ShadowBlur = 2.2f, LightAngularDistance = 0f,
+            Name = "sun", LightColor = new Color(1f, 0.915f, 0.80f), LightEnergy = SunEnergy, ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits,
+            DirectionalShadowMaxDistance = 130f, DirectionalShadowSplit1 = 0.35f, ShadowBias = 0.04f, ShadowNormalBias = 1.2f, ShadowBlur = 3.0f, LightAngularDistance = 0f,
             DirectionalShadowBlendSplits = false, LightSpecular = 0.8f, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
         };
         AddChild(Sun);
@@ -443,7 +492,7 @@ public partial class SiteView : Node3D
             AmbientLightSkyContribution = 1f,
             ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
             TonemapMode = Godot.Environment.ToneMapper.Agx,
-            TonemapExposure = 0.74f, TonemapAgxContrast = 1.55f,
+            TonemapExposure = 0.70f, TonemapAgxContrast = 1.55f,
             GlowEnabled = false,
             // No ambient occlusion pass: what stands on the ground is seated by a baked map (SiteGround.Contact), and the pass cost 1.5 ms to add nothing seen.
             SsaoEnabled = false,
@@ -451,7 +500,7 @@ public partial class SiteView : Node3D
             AdjustmentEnabled = true, AdjustmentContrast = 1.06f, AdjustmentSaturation = 1.0f,
         };
         // Dusk shadows are long and soft-edged anyway; the cheap filter over a smaller map looks the same from where a commander sits.
-        RenderingServer.DirectionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftLow);
+        RenderingServer.DirectionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftMedium);
         RenderingServer.PositionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftVeryLow);
         RenderingServer.DirectionalShadowAtlasSetSize(4096, true);
         AddChild(new WorldEnvironment { Name = "air", Environment = Air });

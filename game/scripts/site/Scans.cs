@@ -65,8 +65,8 @@ internal static class Scans
     /// <summary>How much of its own colour a model keeps. A red desert's stone has to lie in this soil, and stores paint has to have been out in this weather.</summary>
     private static float Keep(string model) => model switch
     {
-        "boulder_01" => 0.75f, "wooden_military_crate" => 0.50f, "concrete_road_barrier" => 0.55f, "Barrel_01" or "barrel_03" => 0.62f, "propane_tank" or "small_lpg_tank" => 0.7f,
-        _ => model.StartsWith("namaqualand") ? 0.42f : 0.85f,
+        "wooden_military_crate" => 0.50f, "concrete_road_barrier" => 0.55f, "Barrel_01" or "barrel_03" => 0.62f, "propane_tank" or "small_lpg_tank" => 0.7f,
+        _ => model.StartsWith("namaqualand") ? 1f : 0.85f,
     };
 
     private const int Across = 8, Side = 512;
@@ -172,10 +172,24 @@ internal static class Scans
             GD.Print($"layer {k}: {model} {material}{(c is null ? " no colour" : "")}{(arm is null ? " no arm" : "")}{(nor is null ? " no slope" : "")}");
             var keep = Keep(model);
             int x0 = k % Across * Side, y0 = k / Across * Side;
+            // One valley, one stone: every boulder is brought to the same mean before anything else is done to it.
+            var stone = 0f;
+            if (c is not null && (model.StartsWith("namaqualand") || model == "boulder_01"))
+            {
+                Vector3 sum = default;
+                for (var y = 0; y < Side; y += 4) for (var x = 0; x < Side; x += 4) { var q = c.GetPixel(x, y); sum += new Vector3(q.R, q.G, q.B); }
+                sum /= Side * Side / 16f;
+                stone = 0.375f / (0.30f * sum.X + 0.55f * sum.Y + 0.15f * sum.Z);
+            }
             for (var y = 0; y < Side; y++)
             for (var x = 0; x < Side; x++)
             {
                 var q = c?.GetPixel(x, y) ?? new Color(0.3f, 0.3f, 0.3f);
+                if (stone > 0)
+                {
+                    var l = (0.30f * q.R + 0.55f * q.G + 0.15f * q.B) * stone;
+                    q = new Color(l * 1.075f * 0.8f + q.R * stone * 0.2f, l * 0.8f + q.G * stone * 0.2f, l * 0.895f * 0.8f + q.B * stone * 0.2f, q.A);
+                }
                 var r = arm?.GetPixel(x, y) ?? new Color(1, 0.6f, 0);
                 var n = nor?.GetPixel(x, y) ?? new Color(0.5f, 0.5f, 1);
                 var shade = 0.35f + 0.65f * r.R;

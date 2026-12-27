@@ -14,7 +14,7 @@ void fragment() {
 	vec2 c = clamp((half_wire + w * 0.5 - (0.5 - d)) / w, 0.0, 1.0) * min(vec2(1.0), half_wire * 2.0 / w + step(w, vec2(half_wire * 2.0)));
 	float far = smoothstep(0.3, 0.8, max(w.x, w.y));
 	float cover = mix(max(c.x, c.y), 1.0 - pow(1.0 - half_wire * 2.0, 2.0), far);
-	ALBEDO = vec3(0.30, 0.295, 0.285);
+	ALBEDO = vec3(0.27, 0.265, 0.25);
 	ROUGHNESS = 0.8;
-	ALPHA = clamp(cover * 1.15, 0.0, 0.9);
+	ALPHA = clamp(cover * mix(1.2, 1.5, far), 0.0, 0.9);
 }

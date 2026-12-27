@@ -12,7 +12,7 @@ uniform sampler2D noise_map : filter_linear_mipmap, repeat_enable;
 // Nought indoors, one out in the weather.
 uniform float weather = 1.0;
 uniform float alarm = 0.0;
-uniform vec3 dust_colour : source_color = vec3(0.555, 0.510, 0.440);
+uniform vec3 dust_colour : source_color = vec3(0.490, 0.446, 0.380);
 uniform vec3 rust_colour : source_color = vec3(0.330, 0.205, 0.140);
 uniform float glow_scale = 1.0;
 
@@ -77,13 +77,18 @@ void kit_surface(vec2 uv, vec2 uv2, vec4 paint, out vec3 albedo, out vec3 bump, 
 	albedo *= mix(1.0, 0.62 + 0.52 * runs, wall * (0.22 + 0.58 * weather) * (scanned ? 0.6 : 1.0));
 	float lying = up * up * smoothstep(0.22, 0.80, broad.r * 0.55 + fine.g * 0.5);
 	float splash = (1.0 - smoothstep(0.0, 0.25 + 0.75 * fine.g, uv2.x)) * wall;
-	float dusty = clamp((lying * 0.50 + splash * 0.62) * weather, 0.0, 0.8) * (kit.w > 0.002 ? 0.0 : 1.0);
+	float dusty = clamp((lying * 0.50 + splash * 0.62) * weather, 0.0, 0.8) * (kit.w > 0.002 ? 0.0 : 1.0) * (scanned ? 1.0 : mix(0.22, 1.0, smoothstep(0.10, 0.35, kit.y)));
 	albedo = mix(albedo, dust_colour * (0.70 + 0.5 * fine.g), dusty);
 	rough = mix(rough, 0.95, dusty);
 	metal *= 1.0 - dusty;
 
 	// What stands in the open still sees less sky low down.
 	shade = cavity * mix(1.0, mix(0.50, 1.0, smoothstep(-0.1, 1.5, uv2.x)), wall * 0.85) * mix(1.0, 0.45, clamp(-world_up.y, 0.0, 1.0));
+
+	// A room has the lamp's light and what comes in at the door, not a whole sky.
+	shade *= mix(0.42, 1.0, step(0.5, weather));
+	// Whatever lies on open ground has been there long enough for the soil to climb it.
+	if (scanned) albedo = mix(albedo, dust_colour * (0.45 + 0.5 * fine.g), 0.85 * weather * (1.0 - smoothstep(0.02, 0.10 + 0.55 * fine.r, uv2.x)));
 
 	light = vec3(0.0);
 	float glow = kit.w * 8.0;

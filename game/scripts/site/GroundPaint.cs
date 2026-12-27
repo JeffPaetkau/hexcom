@@ -299,11 +299,11 @@ internal sealed class GroundPaint
         }
 
         // Cracks: each wanders off from a joint or a corner, and forks.
-        for (var i = 0; i < 260; i++)
+        for (var i = 0; i < 46; i++)
         {
             double x = _rng.NextDouble() * 68 - 24, z = _rng.NextDouble() * 60 - 28;
             if (OutpostGround.PavedDistance(new Point(x, z)) > 0) continue;
-            Split(x, z, _rng.NextDouble() * Math.Tau, 1 + 3.6 * _rng.NextDouble(), 0.055, 0);
+            Split(x, z, _rng.NextDouble() * Math.Tau, 0.8 + 2.2 * _rng.NextDouble(), 0.030, 1);
         }
 
         // How close to a wall: what drips off the eaves and what is splashed back up, and where nobody treads.
@@ -429,8 +429,8 @@ internal sealed class GroundPaint
         if (OutpostGround.PavedDistance(p) < 0.15) return 0;
         double broad = B.Fbm(p.X / 19, p.Z / 19, 3), mid = A.Fbm(p.X / 4.6, p.Z / 4.6, 3);
         // Outside it is left alone; inside it lives where neither wheel nor boot comes: along the wire, behind things, at the foot of walls.
-        var open = S(-1.2, 3.2, shelf + 2.2 * mid) * S(0.2, 2.6, road + 1.0 * mid);
-        var grown = open * Math.Clamp(0.62 + 0.75 * broad + 0.35 * mid, 0, 1) * S(0.9, 2.4, wash + 1.4 * mid);
+        var open = S(-3.0, 7.5, shelf + 2.0 + 3.4 * mid + 2.0 * broad) * S(0.2, 2.6, road + 1.0 * mid);
+        var grown = open * Math.Clamp(0.66 + 1.05 * broad + 1.3 * C.Fbm(p.X / 47 + 3, p.Z / 47, 2) + 0.35 * mid, 0, 1) * S(0.9, 2.4, wash + 1.4 * mid);
         grown = Math.Max(grown, S(-4.5, 0, shelf) * S(-0.15, 0.5, mid + broad * 0.5) * 0.7 * S(0, 1.5, road));
         grown = Math.Max(grown, wall * S(-0.1, 0.45, mid + 0.4 * broad) * 0.8);
         return grown * (1 - S(0.15, 0.7, worn));
@@ -494,9 +494,9 @@ internal sealed class GroundPaint
         public Rgb To(Rgb b, double t) => new(R + (b.R - R) * t, G + (b.G - G) * t, B + (b.B - B) * t);
     }
 
-    private static readonly Rgb Soil = new(0.520, 0.462, 0.385), DarkSoil = new(0.405, 0.348, 0.280), Silt = new(0.600, 0.555, 0.480), Mud = new(0.385, 0.335, 0.275), Dust = new(0.565, 0.520, 0.450);
-    private static readonly Rgb Straw = new(0.610, 0.540, 0.400), OldStraw = new(0.470, 0.420, 0.315), Green = new(0.370, 0.375, 0.262);
-    private static readonly Rgb Chippings = new(0.530, 0.506, 0.468), Fines = new(0.560, 0.522, 0.460), Pebble = new(0.590, 0.565, 0.525);
+    private static readonly Rgb Soil = new(0.495, 0.445, 0.378), DarkSoil = new(0.392, 0.344, 0.284), Silt = new(0.600, 0.555, 0.480), Mud = new(0.345, 0.306, 0.256), Dust = new(0.520, 0.480, 0.418);
+    private static readonly Rgb Straw = new(0.555, 0.505, 0.400), OldStraw = new(0.440, 0.397, 0.312), Dead = new(0.335, 0.288, 0.232), Green = new(0.345, 0.348, 0.268);
+    private static readonly Rgb Chippings = new(0.500, 0.490, 0.470), Fines = new(0.520, 0.490, 0.440), Pebble = new(0.475, 0.450, 0.412);
     private static readonly Rgb Cast = new(0.600, 0.588, 0.558), OldCast = new(0.500, 0.488, 0.462), Tar = new(0.352, 0.350, 0.348), NewTar = new(0.268, 0.268, 0.272);
 
     private void Colour(float[] sky, string folder)
@@ -553,21 +553,22 @@ internal sealed class GroundPaint
                 if (grass > 0.02)
                 {
                     double way = 1.2 * B.Sample(x / 6, z / 6), ca = Math.Cos(way), sa = Math.Sin(way);
-                    double clump = E.Fbm(x / 0.62, z / 0.62, 2), after = E.Fbm((x + 0.13) / 0.62, (z - 0.06) / 0.62, 2), blades = D.Sample((x * ca + z * sa) / 0.34, (z * ca - x * sa) / 0.075);
+                    double clump = 0.55 * E.Fbm(x / 0.41, z / 0.41, 3) + 0.65 * D.Fbm(x / 1.9 + 14, z / 1.9, 3), after = 0.55 * E.Fbm((x + 0.10) / 0.41, (z - 0.05) / 0.41, 3) + 0.65 * D.Fbm((x + 0.10) / 1.9 + 14, (z - 0.05) / 1.9, 3), blades = D.Sample((x * ca + z * sa) / 0.34, (z * ca - x * sa) / 0.075);
                     var cover = S(0.36, 0.66, grass * 0.95 + 0.34 * clump + 0.10 * blades + 0.10 * small);
                     var hay = Straw.To(OldStraw, S(-0.45, 0.45, mid * 0.6 - clump * 0.8 + broad * 0.4)).To(Green, 0.62 * S(0.0, 0.5, broad * 0.9 + hollow * 1.6 - 0.25 * clump + 0.15 * mid + 0.3 * wall));
-                    hay *= 1 + 0.17 * blades + 0.10 * grain + 0.62 * (clump - after);
+                    hay = hay.To(Dead, 0.8 * S(0.08, 0.42, C.Fbm(x / 2.7 + 31, z / 2.7, 4) + 0.35 * broad));
+                    hay *= 1 + 0.17 * blades + 0.10 * grain + 0.42 * (clump - after);
                     // Between the clumps it is dark: that is shade, and last year's litter.
                     c *= 1 - 0.20 * S(0.1, 0.5, cover) * S(0.9, 0.5, cover);
-                    c = c.To(hay, cover * 0.88);
+                    c = c.To(hay, cover * 0.80);
                     stony *= 1 - cover;
                 }
 
                 // Stones lying about, two sizes.
                 if (paved > 0.1)
                 {
-                    var many = Math.Clamp(0.05 + 0.5 * S(3.6, 1.0, bed) + 0.16 * S(0.15, 0.6, broad + mid) + 0.10 * (1 - spread), 0, 0.7) * (1 - 0.7 * Math.Max(press, foot));
-                    foreach (var (size, share, seed) in new[] { (0.34, 1.0, 40), (0.85, 0.5, 50) })
+                    var many = Math.Clamp((0.05 + 0.5 * S(3.6, 1.0, bed) + 0.16 * S(0.15, 0.6, broad + mid) + 0.10 * (1 - spread)) * (0.15 + 2.1 * S(-0.12, 0.42, B.Fbm(x / 8.5 + 60, z / 8.5, 3) + 0.25 * small)), 0, 0.75) * (1 - 0.7 * Math.Max(press, foot));
+                    foreach (var (size, share, seed) in new[] { (0.21, 1.0, 40), (0.40, 0.35, 50) })
                     {
                         var on = Stones(x, z, size, many * share, seed, out var lit);
                         c = on > 0 ? Pebble * (lit * (1 + 0.10 * grit)) : c * (1 - (1 - lit) * 0.8);
@@ -583,7 +584,7 @@ internal sealed class GroundPaint
                 // Eaves: a line washed clean half a metre out, dirt thrown up inside it.
                 if (wall > 0) c *= 1 - 0.20 * S(0.55, 0.95, wall + 0.12 * small) + 0.05 * S(0.12, 0.02, Math.Abs(wall - 0.62));
 
-                double firm = 0, water = Water(x, z), damp = S(-0.12, 0.30, water), pool = S(0.40, 0.47, water);
+                double firm = 0, water = Water(x, z), damp = S(-0.42, 0.34, water + 0.10 * small), pool = S(0.30, 0.62, water + 0.05 * grit);
                 if (paved < 1.2)
                 {
                     double px = x - OutpostGround.Pad.X, pz = z - OutpostGround.Pad.Z, u = px * cp + pz * sp, v = pz * cp - px * sp, au = Math.Abs(u), av = Math.Abs(v);
@@ -616,7 +617,7 @@ internal sealed class GroundPaint
                         else
                         {
                             s = Cast.To(OldCast, 0.15 + 0.55 * tone + (pad ? 0.35 : 0)).By(_floor.At(x + tone * 40, z), 0.55) * (1 + 0.05 * grit + 0.05 * grain);
-                            if (Hash(ci, cj, 21) > 0.93) s = s.By(_split.At(x, z), 0.8);
+                            if (Hash(ci, cj, 21) > 0.62) s = s.By(_split.At(x + tone * 17, z), 0.55 + 0.4 * Hash(ci, cj, 22));
                             // Mottled as it cured, and since: blotches with an edge to them, and long pale scrapes.
                             s *= 1 + 0.085 * mid + 0.075 * small - 0.11 * S(0.10, 0.30, B.Fbm(x / 2.3 + 9, z / 2.3, 4)) - 0.09 * S(0.12, 0.34, A.Fbm(x / 6.5, z / 6.5 + 20, 4));
                             if (tone > 0.90) s *= 1.10;         // one slab in ten is newer
@@ -627,7 +628,7 @@ internal sealed class GroundPaint
                             // Corners go first, and are filled with whatever blows by.
                             var broken = S(0.46, 0.30, corner + 0.35 * small) * (Hash(ci * 2 + Math.Sign(fa), cj * 2 + Math.Sign(fb), 9) > 0.68 ? 1 : 0);
                             s = s.To(DarkSoil * (1 + 0.2 * grit), broken * 0.75);
-                            s *= 1 - 0.42 * cracked;
+                            s *= 1 - 0.26 * cracked;
                             // Grass in the joints, where nobody drives.
                             var weed = S(0.10, 0.03, joint) * S(0.12, 0.5, C.Fbm(x / 0.8 + 7, z / 0.8, 3) + 0.3 * broad) * S(0.5, 0.1, press + foot);
                             s = s.To(Green * (0.95 + 0.5 * grit), weed * 0.7);
@@ -660,8 +661,9 @@ internal sealed class GroundPaint
 
                 // Oil soaks in and goes black; water darkens what it lies on and shows its bed.
                 c = c.To(new Rgb(0.165, 0.155, 0.145) * (1 + 0.2 * grit), oil * (0.62 + 0.15 * small));
-                c *= 1 - 0.34 * damp;
-                c = c.To(Mud * 0.62, pool * 0.8);
+                c = c.To(Mud * (1 + 0.12 * small + 0.06 * grit), damp * (firm > 0.5 ? 0.30 : 0.62));
+                c *= 1 - 0.30 * damp;
+                c = c.To(Mud * 0.60, pool * 0.72);
 
                 rgb[o * 3] = Byte(c.R);
                 rgb[o * 3 + 1] = Byte(c.G);

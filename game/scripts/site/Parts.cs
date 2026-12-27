@@ -70,7 +70,7 @@ internal static partial class Parts
     /// <summary>A boulder that is cover: whichever scanned one, turned whichever way, comes nearest to the box, and a little of it below ground.</summary>
     private static void Rock(Kit k, Prop p, float w, float d, float h, Random rng)
     {
-        const float sunk = 0.20f;
+        const float sunk = 0.34f;
         var box = P(w * 1.05f, h * (1 + sunk), d * 1.05f);
         var best = (Id: Stones[0], Turn: 0, Off: float.MaxValue);
         foreach (var id in Stones)
@@ -83,7 +83,7 @@ internal static partial class Parts
                 if (off < best.Off) best = (id, turn, off);
             }
         var g = 0.46f + 0.07f * (float)rng.NextDouble();
-        k.Scan(best.Id, P(0, -h * sunk, 0), best.Turn % 2 == 0 ? box : P(box.Z, box.Y, box.X), best.Turn * 90, new Color(g * 0.98f, g, g * 1.03f));
+        k.Scan(best.Id, P(0, -h * sunk, 0), best.Turn % 2 == 0 ? box : P(box.Z, box.Y, box.X), best.Turn * 90, new Color(g, g, g));
     }
 
     private static Vector3 P(float x, float y, float z) => new(x, y, z);
