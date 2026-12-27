@@ -68,7 +68,7 @@ public static class Scenarios
     {
         bool Crosses(Point at, Hex from, Hex to) => what switch
         {
-            "barrier" => b.Site.Props.Any(p => p.Look == "barrier" && Math.Abs(Plan.ToLocal(p.Centre, p.TurnDegrees, at).Item1) < p.Width / 2 && Math.Abs(Plan.ToLocal(p.Centre, p.TurnDegrees, at).Item2) < 0.5),
+            "barrier" => b.Site.Props.Any(p => p.Look == "barrier" && Math.Abs(Plan.ToLocal(p.Centre, p.TurnDegrees, at).Item1) < p.Width / 2 && Math.Abs(Plan.ToLocal(p.Centre, p.TurnDegrees, at).Item2) < 0.8),
             "window" => b.Field.BuildingAt(from) is not null && b.Field.BuildingAt(to) is null,
             _ => b.Site.Walls.Any(w => w.Matter == Matter.Solid && w.Building is null && Plan.DistanceTo(w.A, w.B, at) < 0.5),
         };
@@ -76,8 +76,8 @@ public static class Scenarios
         foreach (var hex in Enumerable.Range(-7, 15).SelectMany(q => Enumerable.Range(-7, 15).Select(r => new Hex(here.Q + q, here.R + r))))
         {
             var order = new MoveOrder(hex);
-            if (b.Plan(order) is not { Allowed: true, Move.Steps: { Count: > 3 } steps }) continue;
-            for (var i = 1; i < steps.Count - 1; i++)
+            if (b.Plan(order) is not { Allowed: true, Move.Steps: { Count: > 2 } steps }) continue;
+            for (var i = 1; i < steps.Count - (what == "barrier" ? 0 : 1); i++)
                 if (steps[i].Kind == StepKind.Vault && Crosses(new Point((steps[i].Spot.X + steps[i - 1].Spot.X) / 2, (steps[i].Spot.Z + steps[i - 1].Spot.Z) / 2), steps[i - 1].Hex, steps[i].Hex)) return order;
         }
         return null;
