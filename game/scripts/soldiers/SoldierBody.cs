@@ -65,6 +65,11 @@ internal sealed class SoldierBody
     /// <summary>What takes every way of showing him. Hair and eyes only come and go with the solid man.</summary>
     private MeshInstance3D[] Parts { get; }
 
+    /// <summary>His clothes and all, for measuring.</summary>
+    internal MeshInstance3D Figure => _figure;
+    internal MeshInstance3D Gun => _gun;
+    internal MeshInstance3D Face => _morgan == null ? _figure : _morgan.Solid[2];
+
     public SoldierHighlight Mode { get; private set; }
 
     /// <param name="ground">Height of the floor under him in his own space: not 0 when he is on a ladder or over a wall.</param>

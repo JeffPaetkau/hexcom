@@ -67,6 +67,8 @@ public partial class Soldier : Node3D
         s._body = new SoldierBody(s, look, s._weapon);
         s._gait.Be(new Manner((int)(s._luck.Randi() % 100000), s._luck.RandfRange(0.95f, 1.05f), s._luck.RandfRange(0.8f, 1.2f), s._luck.RandfRange(-1.5f, 2.5f)));
         if (look.Faction == Faction.Enemy) s._solver.Behind = 0.185f;
+        Vector3[] pockets = Fit.Pocket(Morgan.Plays(look) ? "morgan" : look.Outfit, s._body, s._weapon);
+        s._solver.Fits(pockets); s._trial.Fits(pockets);
         s._feet.Landed += (_, at) => s.Cue?.Invoke(SoldierCue.Step, at);
         return s;
     }
@@ -496,7 +498,7 @@ public partial class Soldier : Node3D
         Vector3 aim = Vector3.Forward;
         if (_target is { } target)
         {
-            Vector3 pocket = _solver.ChestFrame.Origin == Vector3.Zero ? new Vector3(0, Stance == SoldierStance.Crouched ? 1.0f : 1.45f, 0) : _solver.ChestFrame * PoseSolver.Cheek;
+            Vector3 pocket = _solver.ChestFrame.Origin == Vector3.Zero ? new Vector3(0, Stance == SoldierStance.Crouched ? 1.0f : 1.45f, 0) : _solver.ChestFrame * _solver.ButtAt + Vector3.Up * (_weapon.Muzzle.Y - _weapon.Butt.Y);
             aim = (ToLocal(target) - pocket).Normalized();
             _aimUp = Mathf.Clamp(Mathf.RadToDeg(Mathf.Asin(aim.Y)), -60, 65);
         }
@@ -569,6 +571,19 @@ public partial class Soldier : Node3D
         if (_gait.InAir(side) || !_gait.Active && _feet[side].Moving || _shown.Loose > 0 || _shown.Real > 0) return null;
         int bone = side == 0 ? Rig.FootL : Rig.FootR;
         return ToGlobal(_solver.Joints[bone] + _solver.Turns[bone] * new Vector3(0, -Rig.AnkleHeight, _feet[side].Pitch >= 0 ? -Rig.BallAhead : Rig.HeelBehind) + (_feet[side].Pitch >= 0 ? Vector3.Zero : Rig.Turn(0, Boot(side).Yaw, 0) * new Vector3(0, 0, -Rig.BallAhead - Rig.HeelBehind)));
+    }
+
+    /// <summary>For the demo's checks, in centimetres on the skin as it is drawn.</summary>
+    internal string HowHeAims()
+    {
+        _body!.Write(_solver, _solver.Gun, 0);
+        Transform3D gun = _solver.Gun;
+        Vector3 eye = _solver.Joints[Rig.Head] + _solver.Turns[Rig.Head] * PoseSolver.Eye, ring = gun * _weapon.RearSight, back = (ring - gun * _weapon.FrontSight).Normalized();
+        float relief = (eye - ring).Dot(back), off = (eye - ring - back * relief).Length();
+        float? gap = Fit.Of(_body.Figure)?.About(gun * _weapon.Butt, 0.30f).Gap(gun, _weapon);
+        float cheek = Fit.Of(_body.Face)?.Near(_body.Gun.Mesh, gun, at => at.Z > 0.02f && at.Y > 0.02f, bone => bone.Contains("head")) ?? 9;
+        Vector3 neck = _solver.Turns[Rig.Chest].Transposed() * _solver.Turns[Rig.Neck] * Vector3.Up;
+        return $"aiming {_pose.Aiming:0.00}  eye off the line {off * 100:0.00} cm, {relief * 100:0.0} behind the ring; butt off the shoulder {(gap ?? 9) * 100:0.0} cm (weapon gave way {_solver.Short * 100:0.0}); cheek to stock {cheek * 100:0.0} cm; neck bent {Mathf.RadToDeg(neck.AngleTo(Vector3.Up)):0}; pocket {_solver.ButtAt}";
     }
 
     /// <summary>For the demo's checks: how far boots on the ground and hands on the weapon are from where they belong, and the sharpest bend of an ankle.</summary>
