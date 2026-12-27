@@ -170,7 +170,8 @@ side by side.
   of him. Guards who had none at all grow suspicious of the place (35, `LearnedBy.Sign`); the squad gets no contact from any of them, only the event.
   A shot, a step, a voice, a kicked door and the generator's switch do tell where the man is, for he is there.
 - Somebody hurt out of the other side's sight cries out: `NoiseHeard` with `NoiseKind.Cry`, 20 m whether it kills him or not, by the usual rules of hearing.
-  One burst or salvo, one cry. It makes no contact, wakes nobody and says neither who nor how badly. A side that saw him hurt has `Hurt` instead.
+  One burst or salvo, one cry. If the side has him as a contact already, that contact moves to the place of the cry; if not, it gets none, since a cry says
+  neither who nor how badly. A side that saw him hurt has `Hurt` instead. A voice overheard moves the contact likewise, whichever of the side hears it.
 - `OrderPlan.Throw` says how a frag or smoke grenade goes: `From` (over his feet, or out where he leans), `Peak` (rise above the straight line, one of
   `GrenadeRules.Peaks`) and `Leans`. `GrenadeThrown` has the same `From` and `Peak`, and `Leaning`. All of it comes from one function, `Battle.ThrowAt`,
   asked over the ground as the thrower's side knows it. A refused throw says what the usual arc runs into.

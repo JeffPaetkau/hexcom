@@ -340,6 +340,7 @@ public sealed partial class Battle
             var to = shot
                 ? Math.Max(track.Certainty, bang.Certainty)
                 : Math.Max(track.Certainty, Math.Min(track.Certainty + gain * (1 - far / reach), Rules.Noise.SmallCeiling));
+            if (kind == NoiseKind.Voice) to = Math.Max(to, TakenForHim(listener, source));
             if (to <= track.Certainty && track.Certainty < Rules.Noticing.Searching) continue;
 
             Raise(track, to, LearnedBy.Sound, Smear(place, blur), blur);
@@ -360,8 +361,8 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// Somebody hurt cries out, for an ear on the other side that has no eye on him: otherwise a grenade that did its work looks like a miss. It is only
-    /// told. Nobody is surer of anybody for it, or more awake, since the shot or the burst has done that already.
+    /// Somebody hurt cries out, for an ear on the other side that has no eye on him: otherwise a grenade that did its work looks like a miss. If they
+    /// know already that he is about, that is where they now think he is. It makes nobody known who was not, since a cry does not say whose it is.
     /// </summary>
     private void CryOut(Soldier victim, int at)
     {
@@ -377,8 +378,25 @@ public sealed partial class Battle
 
         _cried.Add(victim.Id);
         var blur = Rules.Noise.BlurPerMetre * heard[0].Far;
-        Note(new NoiseHeard(NoiseKind.Cry, Smear(victim.Hex, blur, _echoes), blur, heard[0].Who.Id, heard.Select(h => h.Who.Id).ToArray(), false), side.Flag(), at);
+        var place = Smear(victim.Hex, blur, _echoes);
+        foreach (var (who, _) in heard)
+        {
+            var track = Of(who, victim);
+            var sure = Math.Max(track.Certainty, TakenForHim(who, victim));
+            if (sure < Rules.Noticing.Suspicious) continue;
+            Raise(track, sure, LearnedBy.Sound, place, blur);
+            Settle(track);
+        }
+
+        Note(new NoiseHeard(NoiseKind.Cry, place, blur, heard[0].Who.Id, heard.Select(h => h.Who.Id).ToArray(), false), side.Flag(), at);
     }
+
+    /// <summary>
+    /// How sure somebody is at the least that a voice is a certain man's: if his side is searching for that man already he takes it to be him,
+    /// though he may have heard nothing of him himself.
+    /// </summary>
+    private double TakenForHim(Soldier listener, Soldier heard)
+        => ContactOf(listener.Side, heard) is { Rung: >= Rung.Searching } ? Rules.Noticing.Searching : 0;
 
     /// <summary>Those who have cried out since the log was last written up: one burst, one cry.</summary>
     private readonly HashSet<int> _cried = new();

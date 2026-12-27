@@ -57,6 +57,55 @@ public sealed class BeliefTests
         }
     }
 
+    [Theory]
+    [InlineData(15)]
+    [InlineData(60)]
+    public void A_cry_moves_the_mark_of_the_man_who_gave_it(int hitPoints)
+    {
+        // Somebody else of ours is within earshot of him, and has heard nothing of him so far. The guard has gone nine metres since he was last seen.
+        var battle = new Battle(Plans.Empty(60, new Wall("w", new(6, -25), new(6, 5), 2.5)), new[]
+        {
+            Rosters.Ours(new(0, 14), 135, initiative: 40) with { Grenades = 2 }, Rosters.Ours(new(3, -10), 270, name: "Other"),
+            Rosters.Theirs(new(12, 0), 0) with { Stats = new SoldierStats { Initiative = 1, HitPoints = hitPoints } },
+        }, 3);
+        var view = battle.View(Side.Player);
+        CombatTests.Until(battle, 0);
+        Assert.True(view.ContactOn(2) is { InView: true });
+        battle.Commit(new MoveOrder(new Point(0, 4).Hex()));
+        CombatTests.Until(battle, 2);
+        Assert.True(battle.Commit(new MoveOrder(new Point(12, -9).Hex(), Gait.Crouched)).Allowed);
+        CombatTests.Until(battle, 0);
+        Assert.True(view.ContactOn(2)!.Place.DistanceTo(battle.Everyone[2].Hex) > 6);
+
+        var before = battle.Log.Count;
+        Assert.True(battle.Commit(new ThrowOrder(battle.Everyone[2].Hex)).Allowed);
+        var cry = view.EventsFrom(before).OfType<NoiseHeard>().Single(n => n.Noise == NoiseKind.Cry);
+        var now = view.ContactOn(2)!;
+        Assert.Equal((cry.Place, cry.Blur, 0, LearnedBy.Sound), (now.Place, now.Blur, now.RoundsOld, now.How));
+        Assert.Equal(hitPoints < 22, battle.Everyone[2].Down);
+        Assert.DoesNotContain(view.EventsFrom(before), e => e is WentDown or Hurt);
+    }
+
+    [Fact]
+    public void A_voice_overheard_moves_the_mark_too_though_another_of_ours_was_the_one_who_knew_him()
+    {
+        var battle = new Battle(Plans.Empty(60, new Wall("w", new(6, -25), new(6, 5), 2.5)), new[]
+        {
+            Rosters.Ours(new(0, 14), 135, initiative: 40), Rosters.Ours(new(3, -19), 270, name: "Other"),
+            Rosters.Theirs(new(12, 0), 0), Rosters.Theirs(new(12, -28), 0, initiative: -20, name: "Mate"),
+        }, 3);
+        var view = battle.View(Side.Player);
+        CombatTests.Until(battle, 0);
+        Assert.True(view.ContactOn(2) is { InView: true });
+        battle.Commit(new MoveOrder(new Point(0, 4).Hex()));
+        CombatTests.Until(battle, 2);
+        Assert.True(battle.Commit(new MoveOrder(new Point(12, -9).Hex(), Gait.Crouched)).Allowed);
+        Assert.True(view.ContactOn(2)!.Place.DistanceTo(battle.Everyone[2].Hex) > 6);
+        Assert.True(battle.Commit(new CallOrder(Channel.Shout, Topic: Topic.Orders)).Allowed);
+        var now = view.ContactOn(2)!;
+        Assert.True(now is { How: LearnedBy.Sound, RoundsOld: 0 } && battle.Field.Stand(now.Place).Plan.DistanceTo(battle.Field.Stand(battle.Everyone[2].Hex).Plan) < now.Blur + 1, now.ToString());
+    }
+
     [Fact]
     public void Once_he_is_found_lying_there_he_is_reckoned_with_no_more()
     {
