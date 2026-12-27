@@ -203,7 +203,7 @@ public sealed class OutpostGround : IGround
         {
             var shape = _relief.Fbm(wx / 330 + 5.2, wz / 330 - 3.7, 3);
             // The rim is cut into by gullies, with buttresses between them, and what has come down lies against the foot.
-            var cut = 1 - Math.Abs(_warp.Fbm(x / 47 + 3.1, z / 47 - 8.4, 2)) * 3.2;
+            var cut = shape is > 0.08 and < 0.32 ? 1 - Math.Abs(_warp.Fbm(x / 47 + 3.1, z / 47 - 8.4, 2)) * 3.2 : 0;
             var rim = shape - 0.030 * Math.Max(0, cut) + 0.012;
             h += far * (12 * Smooth(0.035, 0.115, shape) + 36 * Smooth(0.10, 0.15, rim) + 34 * Smooth(0.24, 0.29, rim) + 26 * _relief.Fbm(wx / 420, wz / 420, 2));
         }

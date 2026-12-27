@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Godot;
 using Hexcom.Rules.Sites;
 
@@ -83,7 +84,8 @@ internal sealed class RoomPlan
         foreach (var sheet in Sheets)
         {
             var q = sheet.Local(p);
-            for (var k = 0; k < sheet.Room.Length; k++) if (sheet.Room[k] == room && room != Outside) best = Math.Max(best, sheet.At(k).DistanceTo(q));
+            if (room == Outside || !sheet.Room.Contains(room)) continue;
+            for (var k = 0; k < sheet.Room.Length; k++) if (sheet.Room[k] == room) best = Math.Max(best, sheet.At(k).DistanceTo(q));
         }
         return best;
     }
@@ -174,6 +176,7 @@ internal sealed class RoomPlan
 
     // Laying it out --------------------------------------------------------------------------------------------------------------------
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private Sheet LayOut(Building building)
     {
         var (origin, turn, areas) = Roofs.Cells(building);
@@ -184,29 +187,45 @@ internal sealed class RoomPlan
             Building = building.Id, Origin = origin, Turn = turn, Areas = areas, U0 = u0, V0 = v0, Across = across, Down = down,
             Room = new int[across * down], Worn = new float[across * down], Open = new float[across * down], Dust = new float[across * down],
         };
-        // Lintels count as walls: a room ends at its doors.
-        var walls = _site.Walls.Where(w => w.Building == building.Id).Select(w => (A: sheet.Local(w.A), B: sheet.Local(w.B), Half: w.Thickness / 2, Stands: w.Foot == 0)).ToList();
-        var props = _site.Props.Where(p => Plan.Inside(building.Outline, p.Centre)).ToList();
         for (var k = 0; k < sheet.Room.Length; k++)
         {
             var at = sheet.At(k);
-            sheet.Room[k] = areas.Any(a => at.X > a.U0 && at.X < a.U1 && at.Z > a.V0 && at.Z < a.V1) ? 0 : -1;
-            var clear = 9.0;
-            foreach (var w in walls)
+            sheet.Room[k] = -1;
+            sheet.Open[k] = 1;
+            foreach (var a in areas) if (at.X > a.U0 && at.X < a.U1 && at.Z > a.V0 && at.Z < a.V1) sheet.Room[k] = 0;
+        }
+        // Each wall and each thing is asked only about the squares near it. Lintels count as walls: a room ends at its doors.
+        const double dim = 0.60;
+        foreach (var w in _site.Walls)
+        {
+            if (w.Building != building.Id) continue;
+            Point a = sheet.Local(w.A), b = sheet.Local(w.B);
+            double half = w.Thickness / 2, dx = b.X - a.X, dz = b.Z - a.Z, square = dx * dx + dz * dz;
+            Near(Math.Min(a.X, b.X), Math.Min(a.Z, b.Z), Math.Max(a.X, b.X), Math.Max(a.Z, b.Z), half + dim, (k, x, z) =>
             {
-                var d = Plan.DistanceTo(w.A, w.B, at);
-                if (d < Math.Max(w.Half, 0.11)) sheet.Room[k] = -1;
-                if (w.Stands) clear = Math.Min(clear, d - w.Half);
-            }
-            var world = Plan.ToWorld(origin, turn, at.X, at.Z);
-            foreach (var p in props)
+                var t = Math.Clamp(((x - a.X) * dx + (z - a.Z) * dz) / square, 0, 1);
+                double ex = x - a.X - dx * t, ez = z - a.Z - dz * t, d = Math.Sqrt(ex * ex + ez * ez);
+                if (d < Math.Max(half, 0.11)) sheet.Room[k] = -1;
+                if (w.Foot == 0) sheet.Open[k] = Math.Min(sheet.Open[k], (float)Math.Clamp((d - half) / dim, 0, 1));
+            });
+        }
+        foreach (var p in _site.Props)
+        {
+            if (!Plan.Inside(building.Outline, p.Centre)) continue;
+            var at = sheet.Local(p.Centre);
+            double turned = (p.TurnDegrees - turn) * Math.PI / 180, cos = Math.Cos(turned), sin = Math.Sin(turned), far = Math.Sqrt(p.Width * p.Width + p.Depth * p.Depth) / 2;
+            // Under a table there is still some light.
+            var under = p.Look is "table" or "desk" ? 0.16 : 0;
+            Near(at.X, at.Z, at.X, at.Z, far + dim, (k, x, z) =>
             {
-                var (a, c) = Plan.ToLocal(p.Centre, p.TurnDegrees, world);
-                double x = Math.Max(0, Math.Abs(a) - p.Width / 2), z = Math.Max(0, Math.Abs(c) - p.Depth / 2);
-                // Under a table there is still some light.
-                clear = Math.Min(clear, Math.Sqrt(x * x + z * z) + (p.Look is "table" or "desk" ? 0.16 : 0));
-            }
-            sheet.Open[k] = (float)Math.Clamp(clear / 0.60, 0, 1);
+                double u = x - at.X, v = z - at.Z, a = Math.Max(0, Math.Abs(u * cos + v * sin) - p.Width / 2), c = Math.Max(0, Math.Abs(v * cos - u * sin) - p.Depth / 2);
+                sheet.Open[k] = Math.Min(sheet.Open[k], (float)Math.Clamp((Math.Sqrt(a * a + c * c) + under) / dim, 0, 1));
+            });
+        }
+        void Near(double x0, double z0, double x1, double z1, double round, Action<int, double, double> tell)
+        {
+            int i0 = Math.Max(0, (int)((x0 - round - u0) / Cell)), i1 = Math.Min(across - 1, (int)((x1 + round - u0) / Cell)), j0 = Math.Max(0, (int)((z0 - round - v0) / Cell)), j1 = Math.Min(down - 1, (int)((z1 + round - v0) / Cell));
+            for (var j = j0; j <= j1; j++) for (var i = i0; i <= i1; i++) tell(j * across + i, u0 + (i + 0.5) * Cell, v0 + (j + 0.5) * Cell);
         }
         var queue = new Queue<int>();
         for (var k = 0; k < sheet.Room.Length; k++)
@@ -215,17 +234,31 @@ internal sealed class RoomPlan
             sheet.Room[k] = ++_rooms;
             queue.Enqueue(k);
             while (queue.TryDequeue(out var here))
-                foreach (var n in Beside(sheet, here, false)) if (sheet.Room[n] == 0) { sheet.Room[n] = _rooms; queue.Enqueue(n); }
+            {
+                int i = here % across, j = here / across;
+                if (i > 0) Reach(here - 1);
+                if (i < across - 1) Reach(here + 1);
+                if (j > 0) Reach(here - across);
+                if (j < down - 1) Reach(here + across);
+            }
+            void Reach(int n) { if (sheet.Room[n] == 0) { sheet.Room[n] = _rooms; queue.Enqueue(n); } }
         }
         return sheet;
     }
 
-    private static IEnumerable<int> Beside(Sheet s, int k, bool corners)
+    /// <summary>The square of a room nearest to a point, of those that lie at least so open; or less than nought.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static int Nearest(Sheet s, int room, Point to, float open)
     {
-        int i = k % s.Across, j = k / s.Across;
-        for (var dj = -1; dj <= 1; dj++)
-        for (var di = -1; di <= 1; di++)
-            if ((di != 0 || dj != 0) && (corners || di == 0 || dj == 0) && i + di >= 0 && j + dj >= 0 && i + di < s.Across && j + dj < s.Down) yield return k + dj * s.Across + di;
+        var best = -1;
+        var least = double.MaxValue;
+        for (var k = 0; k < s.Room.Length; k++)
+        {
+            if (s.Room[k] != room || s.Open[k] < open) continue;
+            double x = s.U0 + (k % s.Across + 0.5) * Cell - to.X, z = s.V0 + (k / s.Across + 0.5) * Cell - to.Z, d = x * x + z * z;
+            if (d < least) (best, least) = (k, d);
+        }
+        return best;
     }
 
     private void Gaps(Building building)
@@ -246,6 +279,7 @@ internal sealed class RoomPlan
     /// Wears the floor where people go: from every way into a room by the shortest path to every other and to each thing that stands in it, not too near the
     /// walls. What comes in on boots is lost within a few strides of the door.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void Tread(Sheet s)
     {
         int n = s.Room.Length;
@@ -258,7 +292,7 @@ internal sealed class RoomPlan
         foreach (var room in new[] { gap.P, gap.Q })
         {
             if (room == Outside || !s.Room.Contains(room)) continue;
-            int Start(Gap g) { var m = s.Local(g.Middle); return Enumerable.Range(0, n).Where(k => s.Room[k] == room).MinBy(k => s.At(k).DistanceTo(m)); }
+            int Start(Gap g) => Nearest(s, room, s.Local(g.Middle), 0);
             var start = Start(gap);
             Array.Fill(cost, float.MaxValue);
             cost[start] = 0;
@@ -268,10 +302,14 @@ internal sealed class RoomPlan
             while (heap.TryDequeue(out var here, out var paid))
             {
                 if (paid > cost[here]) continue;
-                foreach (var next in Beside(s, here, true))
+                int i = here % s.Across, j = here / s.Across;
+                for (var dj = -1; dj <= 1; dj++)
+                for (var di = -1; di <= 1; di++)
                 {
-                    if (s.Room[next] != room) continue;
-                    var step = (Math.Abs(next - here) is 1 || Math.Abs(next - here) == s.Across ? 1f : 1.414f) * (1 + 6 * (1 - s.Open[next]) * (1 - s.Open[next]) + (s.Open[next] < 0.02f ? 60 : 0));
+                    if (i + di < 0 || j + dj < 0 || i + di >= s.Across || j + dj >= s.Down) continue;
+                    var next = here + dj * s.Across + di;
+                    if (next == here || s.Room[next] != room) continue;
+                    var step = (di == 0 || dj == 0 ? 1f : 1.414f) * (1 + 6 * (1 - s.Open[next]) * (1 - s.Open[next]) + (s.Open[next] < 0.02f ? 60 : 0));
                     if (paid + step >= cost[next]) continue;
                     cost[next] = paid + step;
                     from[next] = here;
@@ -283,7 +321,7 @@ internal sealed class RoomPlan
             var ends = _gaps.Where(g => g.Walked && g != gap && (g.P == room || g.Q == room)).Select(g => (Start(g), 1f)).ToList();
             foreach (var (p, at) in props)
             {
-                var beside = Enumerable.Range(0, n).Where(k => s.Room[k] == room && s.Open[k] > 0.45f).DefaultIfEmpty(-1).MinBy(k => k < 0 ? 99 : s.At(k).DistanceTo(at));
+                var beside = Nearest(s, room, at, 0.45f);
                 if (beside >= 0 && s.At(beside).DistanceTo(at) < Math.Max(p.Width, p.Depth) / 2 + 0.9) ends.Add((beside, 0.55f));
             }
             foreach (var (end, often) in ends)
