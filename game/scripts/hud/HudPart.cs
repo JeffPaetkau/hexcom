@@ -116,7 +116,8 @@ public abstract partial class HudPart : Control
     {
         var step = Mathf.Min((float)delta, 0.05f);
         var moving = _reveal.Step(step, 18f);
-        Visible = _reveal.Value > 0.01f;
+        // Nothing of the battle shows through a page, and nothing on it grows old behind one.
+        Visible = _reveal.Value > 0.01f && (this is HudScreen || !Hud.Covered);
         if (!Visible) return;
 
         moving |= Animate(step);

@@ -89,6 +89,9 @@ public partial class BattleHud : CanvasLayer
     /// <summary>True while a page (briefing, pause, debrief) covers the battle.</summary>
     public bool PageOpen => Page is not null;
 
+    /// <summary>A page is up and in.</summary>
+    internal bool Covered => Page is { Reveal: > 0.6f };
+
     /// <summary>Ctrl is held: everything known is put into words.</summary>
     public bool More { get; private set; }
 

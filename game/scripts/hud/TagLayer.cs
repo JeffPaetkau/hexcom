@@ -718,15 +718,14 @@ public partial class TagLayer : HudPart
         way = way.Normalized();
 
         var middle = Home.Size / 2f;
-        var room = new Rect2(26, 88, Home.Size.X - 52, Home.Size.Y - 88 - 190);
+        var room = new Rect2(26, 88, Home.Size.X - 52, Home.Size.Y - 88 - 112);
         var reach = float.MaxValue;
         if (way.X > 0.001f) reach = Mathf.Min(reach, (room.End.X - middle.X) / way.X);
         if (way.X < -0.001f) reach = Mathf.Min(reach, (room.Position.X - middle.X) / way.X);
         if (way.Y > 0.001f) reach = Mathf.Min(reach, (room.End.Y - middle.Y) / way.Y);
         if (way.Y < -0.001f) reach = Mathf.Min(reach, (room.Position.Y - middle.Y) / way.Y);
         var spot = middle + way * reach;
-        foreach (var other in _taken)
-            if (other.Grow(12).HasPoint(spot)) spot.Y += spot.Y > middle.Y ? -30 : 30;
+        for (var step = 0; step < 12 && _taken.Any(t => t.Grow(10).HasPoint(spot)); step++) spot.Y += spot.Y > middle.Y ? -16 : 16;
 
         // An arrow at the edge and the name inside of it, on the side where there is room.
         var side = way.Orthogonal() * 4.5f;

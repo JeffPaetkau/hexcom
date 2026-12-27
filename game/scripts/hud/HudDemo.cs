@@ -34,7 +34,7 @@ public partial class HudDemo : Node3D
     private static readonly string[] Moments =
     {
         "orders", "hover", "hover-far", "aiming", "aiming-refused", "refused", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
-        "contact", "alarm", "round", "bunched", "few", "controls", "core-other", "door", "hover-perhaps", "hover-full", "hover-safe", "danger", "danger-aiming", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
+        "contact", "alarm", "round", "bunched", "few", "controls", "core-other", "door", "hover-perhaps", "hover-full", "hover-safe", "danger", "danger-aiming", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-alike", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
     };
 
     public override void _Ready()
@@ -634,6 +634,13 @@ public partial class HudDemo : Node3D
                 state = state with { Squad = state.Squad.Select(q => q.Id == "reyes" ? q with { CarryingCore = true } : q).ToArray(), Soldier = Reyes with { CarryingCore = true, Hp = 16, Notice = Notice.Noticed, Ap = 20 }, Mission = Raid with { Objective = "Get out with the core", Next = null, AlarmRaised = true, ReliefIn = 1 } };
                 break;
             case "briefing": _hud.OpenBriefing(Brief()); break;
+            case "briefing-alike":
+                _hud.OpenBriefing(Brief() with
+                {
+                    Choices = new[] { Brief().Choices[0], SquadChoice.Ask(0) },
+                    Squad = new[] { "Reyes", "Kade", "Ito", "Voss" }.Select((n, i) => new SquadMember(n, "Trainee", "Service rifle") { Kit = SquadChoice.TraineeKit, Note = i == 0 ? "leading" : "" }).ToList(),
+                });
+                break;
             case "briefing-pad": _hud.OpenBriefing(Brief() with { Way = "pad" }); break;
             case "briefing-late": _hud.StandIns = false; _hud.OpenBriefing(Brief()); break;
             case "hover-near":
@@ -737,6 +744,7 @@ public partial class HudDemo : Node3D
             {
                 "They are slow to notice and shoot badly.", "They notice and shoot as trained soldiers do.", "They are sharp, talk at once and shoot well. The relief is a round nearer.",
             }),
+            SquadChoice.Ask(1),
         },
         Plan = new PlanMap(new Rect2(-48, -34, 96, 66), new PlanShape[]
         {
