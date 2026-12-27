@@ -93,6 +93,7 @@ public partial class Soldier
     /// <summary>The easiest way of standing at a place that keeps him clear: one thing after another is tried on him, and what helps is kept.</summary>
     private Rest PlanRest(Vector3 at, bool aims)
     {
+        using var part = Stalls.Of("soldier.rest");
         Rest best = new() { Aside = Away?.Invoke(at, 0.46f) ?? Vector3.Zero };
         float least = Tried(best, at, aims);
         if (least < 0.004f) return best;

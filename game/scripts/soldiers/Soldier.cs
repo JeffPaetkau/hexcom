@@ -366,6 +366,7 @@ public partial class Soldier : Node3D
     /// <summary>Moves him on by this many seconds, times <see cref="Speed"/>.</summary>
     public void Advance(float seconds)
     {
+        using var part = Stalls.Of("soldier");
         _body?.Advance(seconds);
         if (Shown == SoldierHighlight.Ghost && _started) return;
         float dt = Mathf.Min(seconds * Speed, 2f);
@@ -614,7 +615,11 @@ public partial class Soldier : Node3D
         if (_gunAt.Origin.Y < floor) { _gunAt.Origin.Y = floor; _gunSpeed = Vector3.Zero; }
     }
 
-    private void Draw() => _body?.Write(_solver, GunNow, (FloorHeight - GlobalPosition.Y) / Scale.Y);
+    private void Draw()
+    {
+        using var part = Stalls.Of("soldier.draw");
+        _body?.Write(_solver, GunNow, (FloorHeight - GlobalPosition.Y) / Scale.Y);
+    }
 
     /// <summary>The floor under him in the world: where he stands, or the ground below a ladder or a leap.</summary>
     private float FloorHeight => Ground?.Invoke(GlobalPosition) ?? GlobalPosition.Y;

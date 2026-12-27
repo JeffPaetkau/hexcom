@@ -90,6 +90,7 @@ public sealed partial class Cast : Node3D
     /// <summary>Put everybody where the stage has them and show them as it allows: after a snapshot, when nothing is being played.</summary>
     public void Settle(bool atOnce = false)
     {
+        using var part = Stalls.Of("cast.settle");
         foreach (var own in _stage.Own)
         {
             var at = _footing.At(own.Hex);
@@ -124,6 +125,7 @@ public sealed partial class Cast : Node3D
     /// <summary>How each should be drawn now. Cheap: called whenever the stage changed.</summary>
     public void Look()
     {
+        using var part = Stalls.Of("cast.look");
         foreach (var actor in _actors.Values.ToList())
         {
             if (actor.Side == Side.Hostile) Recast(actor);
@@ -231,6 +233,7 @@ public sealed partial class Cast : Node3D
 
     public override void _Process(double delta)
     {
+        using var part = Stalls.Of("cast");
         var frame = Engine.GetProcessFrames();
         EndPoses(delta);
         foreach (var actor in _actors.Values)

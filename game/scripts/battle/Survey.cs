@@ -104,6 +104,7 @@ public sealed class Survey
 
     private T Timed<T>(string what, Func<T> ask)
     {
+        using var part = Stalls.Of("survey." + what);
         var start = System.Diagnostics.Stopwatch.GetTimestamp();
         var answer = ask();
         var took = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
@@ -121,10 +122,11 @@ public sealed class Survey
     }
 
     /// <summary>The outline of an arc on the ground, cut off where a wall or something taller than a crouching man stands in it.</summary>
-    public IReadOnlyList<Vector2> Fan(Vector3 apex, float bearing, float degrees, float reach = ArcReach)
+    public Func<IReadOnlyList<Vector2>> Fan(Vector3 apex, float bearing, float degrees, float reach = ArcReach)
     {
         if (_tallOf != _view.Field.Version) (_tall, _tallOf) = (Tall(_view.Field.Site).ToList(), _view.Field.Version);
-        return Marks.Arc(apex, bearing, degrees, reach, _tall);
+        var tall = _tall;
+        return () => Marks.Arc(apex, bearing, degrees, reach, tall);
     }
 
     private Lazy<RangeGround>? _ranges;
@@ -176,6 +178,7 @@ public sealed class Survey
 
     public IReadOnlyList<Barrier> Barriers()
     {
+        using var part = Stalls.Of("survey.barriers");
         var site = _view.Field.Site;
         var barriers = new List<Barrier>();
         foreach (var wall in site.Walls)

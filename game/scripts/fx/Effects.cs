@@ -78,6 +78,7 @@ public partial class Effects : Node3D
         _cases = new Pool<Case>(this, 40, () => new Case());
         AddChild(_stains = new Stains());
         WarmUp();
+        _shell.GetRid();      // which makes its shader
     }
 
     /// <summary>Draw one of everything far below the ground, so the first shot of a battle does not wait for a shader or a picture.</summary>
@@ -93,8 +94,10 @@ public partial class Effects : Node3D
         Projector.Load("fx_smoke");
     }
 
+
     public override void _Process(double delta)
     {
+        using var part = Stalls.Of("fx");
         var real = (float)delta;
         _pause = Math.Max(0f, _pause - real);
         var step = real * Speed * (_pause > 0f ? 0.25f : 1f);
@@ -202,6 +205,7 @@ public partial class Effects : Node3D
 
     private void Muzzle(Gun gun, Kick kick, Vector3 at, Vector3 to, Color tint)
     {
+        using var part = Stalls.Of("fx.muzzle");
         var ahead = (to - at).Normalized();
         Sound?.Shot(gun, at, to);
         // One round in six burns so that the shooter sees where he shoots. The rest nobody sees.
@@ -241,6 +245,7 @@ public partial class Effects : Node3D
     /// <summary>Something hits something. The gun decides how hard, and whether it burns.</summary>
     public void Impact(Surface surface, Vector3 at, Vector3 normal, Gun gun = Gun.Rifle, MarkSide side = MarkSide.Ours)
     {
+        using var part = Stalls.Of("fx.impact");
         if (normal == Vector3.Zero) normal = Vector3.Up;
         normal = normal.Normalized();
         var force = gun switch { Gun.Smg => 0.75f, Gun.Rifle => 1f, Gun.Marksman => 1.5f, Gun.EnergyCarbine => 0.8f, _ => 1.3f };
@@ -348,6 +353,7 @@ public partial class Effects : Node3D
     /// <summary>A bang on the ground. The blast is the radius that hurts. Done at the flash.</summary>
     public Task Explode(Vector3 at, float blast)
     {
+        using var part = Stalls.Of("fx.explode");
         var size = Mathf.Clamp(blast / 3.5f, 0.4f, 2f);
         var up = Vector3.Up;
         var low = at + up * 0.25f;
@@ -375,6 +381,7 @@ public partial class Effects : Node3D
     /// <param name="over">Whether there is smoke over a point (x, z). It fills exactly that, so walls bound it.</param>
     public void SetSmoke(string id, Vector3 centre, float radius, float height, Func<float, float, bool> over, bool thin = false, bool grown = false)
     {
+        using var part = Stalls.Of("fx.smoke");
         if (!_smokes.TryGetValue(id, out var smoke)) { _smokes[id] = smoke = new SmokeCloud(); AddChild(smoke); }
         smoke.Place(centre, radius, height, over, GroundAt, thin, grown);
         if (grown) return;

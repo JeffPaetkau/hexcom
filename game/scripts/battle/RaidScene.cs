@@ -62,6 +62,7 @@ public partial class RaidScene : Node3D
         _asked = new CommandLine();
         _settings = _asked.Unattended ? new Settings { Kept = false } : Settings.Load();
         _pictures = new Pictures(_asked);
+        if (_asked.Stalls) Stalls.Begin(this);
         if (_asked.Speed is { } speed) _settings.Speed = speed;
         OpenWindow();
         GetTree().AutoAcceptQuit = false;
@@ -125,6 +126,7 @@ public partial class RaidScene : Node3D
         Furnish();
         Assemble();
         Practise();
+        Compile();
         if (!_asked.Headless)
         {
             // The first thing looked at: nothing begins without the faces.
@@ -449,7 +451,8 @@ public partial class RaidScene : Node3D
         var at = _camera.Focus + Vector3.Down * 2.5f;
         foreach (var gun in Enum.GetValues<Gun>())
             _ = _effects.Fire(gun, at + Vector3.Left * 3f, Enum.GetValues<Fx.Surface>().Select(s => new Landing(at + Vector3.Right * (int)s * 0.4f, s, Vector3.Up)).ToList());
-        _ = _effects.Explode(at, 3f);
+        _ = _effects.Grenade(at + Vector3.Left, at, 3f);
+        AddChild(new ShotLine(at, at + Vector3.Right, true, true, 10f));
         _effects.SetSmoke("warm", at, 3f, 2f, (_, _) => true);
         _effects.BreakGlass(at, Vector3.Forward, 1f, 1f, Vector3.Forward);
         // A scenario is already at an order, and has its own things on the ground.
@@ -462,6 +465,7 @@ public partial class RaidScene : Node3D
             AddChild(figure.Node);
             figure.Drive(at, 0f, 0f, false, 0);
             figure.Show(figure == strangers[^1] ? Showing.Outline : Showing.Solid, 0f);
+            if (figure == strangers[0]) figure.Highlight(true);
         }
         for (var i = 0; i < 12; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (!IsInstanceValid(this)) return;
@@ -487,6 +491,35 @@ public partial class RaidScene : Node3D
         _practice = null;
         System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
         if (!_started) GC.Collect();
+    }
+
+    private static bool _compiled;
+
+    /// <summary>
+    /// Everything of ours is compiled while the briefing is read. It would be otherwise when it is first used, some fifty milliseconds at a time: the
+    /// first turn, the first shot, the first page.
+    /// </summary>
+    private void Compile()
+    {
+        if (_compiled || _asked.Headless) return;
+        _compiled = true;
+        _making++;
+        _ = Task.Run(() =>
+        {
+            const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.DeclaredOnly | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static
+                | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            var began = Time.GetTicksMsec();
+            var count = 0;
+            foreach (var type in typeof(Battle).Assembly.GetTypes().Concat(typeof(RaidScene).Assembly.GetTypes()).Where(t => !t.ContainsGenericParameters && !t.Name.EndsWith("Demo")))
+                foreach (var method in type.GetMethods(all).Cast<System.Reflection.MethodBase>().Concat(type.GetConstructors(all)))
+                {
+                    if (_leaving) break;
+                    if (method.IsAbstract || method.ContainsGenericParameters) continue;
+                    try { System.Runtime.CompilerServices.RuntimeHelpers.PrepareMethod(method.MethodHandle); count++; }
+                    catch (Exception) { /* It will be when it is used, then. */ }
+                }
+            return $"{count} methods compiled in {Time.GetTicksMsec() - began} ms";
+        }).ContinueWith(done => { _making--; if (done.IsCompletedSuccessfully) GD.Print(done.Result); }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     private static bool _practised;
@@ -687,6 +720,7 @@ public partial class RaidScene : Node3D
 
     public override void _Process(double delta)
     {
+        using var part = Stalls.Of("raid");
         if (!_built) return;
         var began = Time.GetTicksUsec();
         _laps = "";
@@ -736,6 +770,7 @@ public partial class RaidScene : Node3D
     /// <summary>When everything that happened has been seen: open the next order, ask the next question, or end it.</summary>
     private void Carry(double delta)
     {
+        using var part = Stalls.Of("raid.carry");
         _bot?.Drive(delta);
         Lap("bot");
         if (!_playback.Idle)
@@ -778,6 +813,7 @@ public partial class RaidScene : Node3D
 
     private void Open()
     {
+        using var part = Stalls.Of("raid.open");
         Lap("before opening");
         _intent.Reopen();
         Lap("reopen");
@@ -823,6 +859,7 @@ public partial class RaidScene : Node3D
 
     private void Ask(ReactionOffer offer)
     {
+        using var part = Stalls.Of("raid.ask");
         _intent.Ask(offer, _battle.Window!.Tick);
         _askedAt = Time.GetTicksMsec();
         _tips.Say("reaction");
@@ -832,17 +869,24 @@ public partial class RaidScene : Node3D
 
     private void Finish()
     {
+        using var part = Stalls.Of("raid.finish");
         _over = true;
         var end = _stage.Last ?? _referee.Look();
         _marks.HideAll();
         _sound.Stop("siren", 3f);
-        var debrief = Papers.Debrief(end, Portrait) with { Account = Account.Of(_battle, _referee.Thoughts) };
+        DebriefView debrief;
+        using (Stalls.Of("finish.papers")) debrief = Papers.Debrief(end, Portrait);
+        using (Stalls.Of("finish.account")) debrief = debrief with { Account = Account.Of(_battle, _referee.Thoughts) };
         if (_asked.Scenario == "account") _hud.OpenAccount(debrief);
         else _hud.OpenDebrief(debrief);
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
-        GD.Print($"memory: ours {GC.GetTotalMemory(true) / 1048576} MB, Godot {OS.GetStaticMemoryUsage() / 1048576} MB, video {Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576:0} MB, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, orphans {Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}, resources {Performance.GetMonitor(Performance.Monitor.ObjectResourceCount)}, objects {Performance.GetMonitor(Performance.Monitor.ObjectCount)}");
+        // Only when it is counted: it takes a third of a second.
+        if (_asked.Unattended && !_asked.Stalls)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+        }
+        if (_asked.Unattended && !_asked.Stalls) GD.Print($"memory: ours {GC.GetTotalMemory(false) / 1048576} MB, Godot {OS.GetStaticMemoryUsage() / 1048576} MB, video {Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576:0} MB, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, orphans {Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}, resources {Performance.GetMonitor(Performance.Monitor.ObjectResourceCount)}, objects {Performance.GetMonitor(Performance.Monitor.ObjectCount)}");
         GD.Print($"over: seed {_seed} {end.Mission.Verdict} in round {end.Round}, {end.Mission.Statistics}; faults {_referee.Faults}; orders {_bot?.Orders}");
         if (_asked.Headless && _asked.Auto)
             foreach (var r in Account.Of(_battle, _referee.Thoughts)) GD.Print($"  {r.Round}. {r.Headline}: {string.Join("; ", r.Lines.Select(l => $"{l.Who}, {l.Words} ({l.Mood})"))}");
@@ -874,6 +918,7 @@ public partial class RaidScene : Node3D
     /// <summary>Lift the roof off wherever one of ours is, the cursor is, or something was just seen to happen.</summary>
     private void Uncover()
     {
+        using var part = Stalls.Of("raid.uncover");
         _openBuildings.Clear();
         foreach (var building in _plan.Buildings)
         {
@@ -937,6 +982,7 @@ public partial class RaidScene : Node3D
 
     private void Listen()
     {
+        using var part = Stalls.Of("raid.listen");
         if (_warming) return;
         // From behind a soldier the ear is with him, wherever the free camera was left.
         var at = _shoulder.Holding && _cast.Of(_shoulder.Whom ?? -1) is { } him ? him.Feet : _camera.Focus;

@@ -512,6 +512,7 @@ public sealed partial class Intent : Node
 
     public override void _Process(double delta)
     {
+        using var part = Stalls.Of("intent");
         Point();
         _cast.Light(HoverUnit);
         _site.HoverDoor(Open && Mode == Mode.Move ? HoverDoor : null);

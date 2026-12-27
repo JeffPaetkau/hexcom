@@ -176,6 +176,7 @@ public partial class Sound : Node
     /// <summary>Play a sound somewhere in the world.</summary>
     public void PlayAt(Cue cue, Vector3 at, float gainDb = 0f)
     {
+        using var part = Stalls.Of("sound.play");
         if (!Welcome(cue)) return;
         var row = SoundTable.Cues[cue];
         var way = WayFrom(at, row.Carry);
@@ -195,6 +196,7 @@ public partial class Sound : Node
     /// </summary>
     public void Shot(Gun gun, Vector3 muzzle, Vector3 to)
     {
+        using var part = Stalls.Of("sound.shot");
         if (_muted) return;
         var row = SoundTable.Guns[gun];
         var way = WayFrom(muzzle, 0.75f);
@@ -353,6 +355,7 @@ public partial class Sound : Node
 
     private List<AudioStream> Load(string file)
     {
+        using var part = Stalls.Of("sound.load");
         if (_takes.TryGetValue(file, out var had)) return had;
         var takes = _takes[file] = new List<AudioStream>();
         foreach (var folder in new[] { "rec/", "" })
@@ -434,6 +437,7 @@ public partial class Sound : Node
 
     public override void _Process(double delta)
     {
+        using var part = Stalls.Of("sound");
         if (_muted) return;
         var step = (float)delta;
         _now += delta;

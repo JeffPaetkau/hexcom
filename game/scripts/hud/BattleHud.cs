@@ -338,6 +338,7 @@ public partial class BattleHud : CanvasLayer
 
     public override void _Process(double delta)
     {
+        using var part = Stalls.Of("hud");
         _sinceTurn += delta;
         if (!_pinned) Cursor = GetViewport().GetMousePosition();
         Hover();

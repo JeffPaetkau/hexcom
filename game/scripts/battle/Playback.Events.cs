@@ -305,6 +305,7 @@ public sealed partial class Playback
 
     private void Step(Stepped s)
     {
+        using var part = Stalls.Of("play.step");
         var from = s.FromSpot.ToVector();
         var to = s.ToSpot.ToVector();
         var ours = _stage.IsOurs(s.Soldier);
@@ -542,10 +543,11 @@ public sealed partial class Playback
         return new Exchange(Capital(NameOf(first.Shooter)), Face?.Invoke(first.Shooter), ours, Capital(NameOf(target)), Face?.Invoke(target), how, result, outcome, _stage.IsOurs(target));
     }
 
-    private readonly StandardMaterial3D _kept = ShotLine.Paint();
+    private readonly StandardMaterial3D _kept = ShotLine.Kept();
 
     private void Loose(ShotFired first, List<ShotFired> rounds, Vector3 muzzle, Actor? shooter)
     {
+        using var part = Stalls.Of("play.loose");
         _hud.ShowExchange(Tell(first, rounds, false));
         var landings = rounds.Select(r => new Landing(r.End.ToVector(), SurfaceOf(r.Struck, r.StruckId, r.StruckSoldier)) { Lost = r.Struck == Struck.Nothing }).ToList();
         var flight = _effects.Fire(GunOf(first.Weapon, first.Family), muzzle, landings, _stage.IsOurs(first.Shooter) ? MarkSide.Ours : MarkSide.Theirs);

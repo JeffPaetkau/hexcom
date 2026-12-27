@@ -190,8 +190,52 @@ public partial class Marks : Node3D
     /// <see cref="Arc"/> makes a plain outline if there is none to hand.
     /// </summary>
     public void ShowOverwatch(string id, Vector3 apex, IReadOnlyList<Vector2> outline, MarkSide side = MarkSide.Ours, float up = 1.5f, float down = 1.5f, float weight = 1f)
+        => ShowOverwatch(id, apex, () => outline, side, up, down, weight);
+
+    /// <summary>The same with its outline worked out on another thread, as its picture is: it is up a frame or two later, and nothing waits for it.</summary>
+    public void ShowOverwatch(string id, Vector3 apex, Func<IReadOnlyList<Vector2>> outline, MarkSide side = MarkSide.Ours, float up = 1.5f, float down = 1.5f, float weight = 1f)
     {
-        if (outline.Count < 3) { HideOverwatch(id); return; }
+        Func<Cone?> make = () => Drawn(apex, outline());
+        Action<Cone> dress = cone => PutUpCone(id, cone, apex, side, up, down, weight);
+        // One at a time for each: while the cursor turns an arc only the latest matters.
+        if (_drawing.TryGetValue(id, out var busy) && !Immediate) _drawing[id] = busy with { Next = (make, dress) };
+        else Draw(id, make, dress);
+    }
+
+    /// <summary>What an arc looks like: how far each spot is inside its edge.</summary>
+    private sealed record Cone(float[] Data, int Width, int Height, Rect2 Area, float Furthest);
+
+    private readonly Dictionary<string, (Task<Cone?> Work, Action<Cone> Dress, (Func<Cone?>, Action<Cone>)? Next)> _drawing = new();
+
+    private void Draw(string id, Func<Cone?> make, Action<Cone> dress)
+    {
+        var work = Task.Run(make);
+        _running.RemoveAll(t => t.IsCompleted);
+        _running.Add(work);
+        _drawing[id] = (work, dress, null);
+        if (!Immediate) return;
+        work.Wait();
+        PutUpCones();
+    }
+
+    private void PutUpCones()
+    {
+        if (_drawing.Count == 0) return;
+        foreach (var id in new List<string>(_drawing.Keys))
+        {
+            var (work, dress, next) = _drawing[id];
+            if (!work.IsCompleted) continue;
+            _drawing.Remove(id);
+            if (work.IsFaulted) GD.PushError($"An arc could not be drawn: {work.Exception?.InnerException}");
+            else if (work.Result is { } cone) dress(cone);
+            else if (_cones.TryGetValue(id, out var old)) old.Fade();
+            if (next is var (make, then)) Draw(id, make, then);
+        }
+    }
+
+    private static Cone? Drawn(Vector3 apex, IReadOnlyList<Vector2> outline)
+    {
+        if (outline.Count < 3) return null;
 
         var low = outline[0];
         var high = outline[0];
@@ -207,14 +251,18 @@ public partial class Marks : Node3D
         int width = Mathf.CeilToInt(size.X * perMetre) + 1, height = Mathf.CeilToInt(size.Y * perMetre) + 1;
         var texel = 1f / perMetre;
         var data = Outline.FromPolygon(outline, low, width, height, texel);
-        var area = new Rect2(low - Vector2.One * texel / 2f, new Vector2(width, height) * texel);
+        return new Cone(data, width, height, new Rect2(low - Vector2.One * texel / 2f, new Vector2(width, height) * texel), furthest);
+    }
 
+    private void PutUpCone(string id, Cone drawn, Vector3 apex, MarkSide side, float up, float down, float weight)
+    {
+        var area = drawn.Area;
         if (!_cones.TryGetValue(id, out var cone)) _cones[id] = cone = Add(new Projector("mark_cone", 1));
-        cone.Set("field", ImageTexture.CreateFromImage(Image.CreateFromData(width, height, false, Image.Format.Rf, MemoryMarshal.AsBytes(data.AsSpan()))));
+        cone.Set("field", ImageTexture.CreateFromImage(Image.CreateFromData(drawn.Width, drawn.Height, false, Image.Format.Rf, MemoryMarshal.AsBytes(drawn.Data.AsSpan()))));
         cone.Set("area", Corner(area));
         cone.Set("weight", weight);
         cone.Set("apex", apex);
-        cone.Set("furthest", furthest);
+        cone.Set("furthest", drawn.Furthest);
         cone.Set(Param.Tint, side == MarkSide.Theirs ? Theirs : side == MarkSide.Ours ? Aimed : Neutral);
         cone.Set("hatched", side == MarkSide.Theirs ? 1f : 0f);
         cone.Set("heights", new Vector2(apex.Y - down, apex.Y + up));
@@ -247,7 +295,11 @@ public partial class Marks : Node3D
     private static readonly Color SmokePale = new(0.86f, 0.90f, 0.94f);
     private readonly Dictionary<string, Projector> _patches = new();
 
-    public void HideOverwatch(string id) { if (_cones.TryGetValue(id, out var cone)) cone.Fade(); }
+    public void HideOverwatch(string id)
+    {
+        _drawing.Remove(id);
+        if (_cones.TryGetValue(id, out var cone)) cone.Fade();
+    }
 
     /// <summary>
     /// An arc's outline with straight walls taken out of it: apex, how wide, how far, and what stops the eye. For demonstrations and for
@@ -471,7 +523,7 @@ public partial class Marks : Node3D
     /// <summary>Everything to do with planning a move, at once. Contacts, beacons and overwatch stay.</summary>
     public void HidePlanning() { HideReach(); HideRange(); HideCursor(); HidePath(); HideGhost(); HideSightLines(); HideThrow(); HideNoise(); }
 
-    public void HideAll() { HideRange(); foreach (var mark in _all) mark.Fade(); }
+    public void HideAll() { HideRange(); _drawing.Clear(); foreach (var mark in _all) mark.Fade(); }
 
     public override void _Ready()
     {
@@ -481,7 +533,9 @@ public partial class Marks : Node3D
 
     public override void _Process(double delta)
     {
+        using var part = Stalls.Of("marks");
         PutUpReach();
+        PutUpCones();
         TakeRange();
         SlideRange((float)delta);
         foreach (var mark in _all) mark.Tick((float)delta, Brightness);

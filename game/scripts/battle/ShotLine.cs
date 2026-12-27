@@ -45,6 +45,14 @@ public sealed partial class ShotLine : MeshInstance3D
         CullMode = BaseMaterial3D.CullModeEnum.Disabled, DisableFog = true,
     };
 
+    /// <summary>One to keep. The engine makes the shader of a material when it is first asked for, and nobody asks for one that is never worn.</summary>
+    public static StandardMaterial3D Kept()
+    {
+        var paint = Paint();
+        paint.GetRid();
+        return paint;
+    }
+
     public override void _Process(double delta)
     {
         if ((_left -= (float)delta) <= 0f)
