@@ -15,7 +15,8 @@ Time must be felt to pass when others act unseen.
 - Movement from recordings (walk, run, limp, falls, idling); trained aim and ready positions. Drawn speed is capped at human pace.
 - Gunfire and steps from recordings, with distance, walls and echo. No stings, music off.
 - A sober screen with a mission clock that runs on while others act unseen.
-- Quiet ways, in the rules only (branch `quiet`): knife, silenced pistol, gas, and time to stop a guard who has just seen one of us. Each has a switch in
+- Quiet ways, in the rules only (branch `quiet`): knife, silenced pistol, gas, time to stop a guard who has just seen one of us, and an officer who
+  calls round and misses the silent. Each has a switch in
   `RuleBook.Quiet`. The picture, the panel and the sound do not show them yet: see "Quiet ways" in [api.md](api.md).
 - The camera behind the active soldier (M; the free one is the default). A guard not in sight now is a veil in the shape of a soldier.
 
@@ -42,8 +43,6 @@ Easy and Hard with trainees: 115 and 22 of 160. The bot compares versions; it do
 - Morgan's files on GitHub. They are in `game/assets/soldiers/morgan` on Jeff's PC only (the repository is public; git ignores them). Without
   them he is a plain figure; `art/characters/tactical/morgan.sh` makes them again.
 - Whether a frag at 45 points (it was 30) is right: on trial since 27 December. (One shot out of turn a man: settled, yes.)
-- Whether the silenced pistol is too good: in two raids played by hand it was fired three times at guards
-  who suspected nothing or had just been startled (68 to 85%), and each time the man went down unheard. `QuietRules.DeadlyMetres` (15) is the number to turn.
 - Overwatch suggesting to hold while the raid is a secret; the gate as the hard way in; about 19 rounds a raid.
 
 **Ways back** (git tags): `before-photoreal` is the version Jeff finished; `before-peeking` and `before-open-ground` are older layouts and rules.

@@ -229,6 +229,12 @@ public sealed partial class HostileMind : IMind
             case Topic.Orders:
                 _net.Ordered(word.Caller, word.Place, view.Round, word.Reached);
                 break;
+            case Topic.RollCall:
+                CountThem(view, word);
+                break;
+            case Topic.GoAndSee:
+                SetOut(view, word);
+                break;
         }
     }
 
@@ -282,6 +288,7 @@ public sealed partial class HostileMind : IMind
         if (head.Mood == Mood.Fighting) return Fight(view, me, head, contacts, threats, errand);
         if (errand is not null) return Run(view, me, head, contacts, threats, errand);
         if (head.Heard is { } h && view.Round - h.Round <= 2 && head.Mood is Mood.Routine or Mood.Guarding or Mood.Suspicious && head.Duty != Role.Officer) return FarOff(view, me, head, h.Place);
+        if (head.Mood is Mood.Routine or Mood.Guarding && GoAndSee(view, me, head) is { } there) return there;
         return head.Mood switch
         {
             Mood.Suspicious => LookAt(view, me, head, contacts),

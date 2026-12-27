@@ -160,6 +160,7 @@ public sealed partial class HostileMind
     /// <summary>The officer: at his desk, then out to see that everybody is where he should be, then back.</summary>
     private Act Rounds(SideView view, Soldier me, Head head)
     {
+        if (CallRound(view, me, head) is { } call) return call;
         if (head.Pottered) return End(me.Activity, me.Reason);
         head.Pottered = true;
         if (head.Partner < 0)

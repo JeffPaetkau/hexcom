@@ -247,8 +247,13 @@ public sealed partial class Battle
                 {
                     shooter.Record.Hits += hit.Side == shooter.Side ? 0 : 1;
                     var quietly = weapon.Silenced && hit == target && off != OffGuard.No && damage >= hit.HitPoints;
+                    var seen = quietly ? Audience(hit) : Sides.None;
                     Injure(hit, damage, shooter, at, quietly);
-                    if (quietly) Thud(hit, shooter, hit.Hex, NoiseKind.Fall, Rules.Quiet.Fall);
+                    if (quietly)
+                    {
+                        Thud(hit, shooter, hit.Hex, NoiseKind.Fall, Rules.Quiet.Fall);
+                        HearHimFall(hit, shooter, seen, at);
+                    }
                 }
             }
         }

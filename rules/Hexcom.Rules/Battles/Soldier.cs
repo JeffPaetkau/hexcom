@@ -120,6 +120,7 @@ public sealed class Soldier
         Grenades = entry.Grenades;
         Smokes = entry.Smokes;
         Gases = entry.Gases;
+        Listens = entry.Listens;
         EverAlerted = entry.Alertness >= Alertness.Alert;
     }
 
@@ -195,6 +196,9 @@ public sealed class Soldier
 
     /// <summary>Canisters of gas left.</summary>
     public int Gases { get; internal set; }
+
+    /// <summary>He has a set on the other side's channel.</summary>
+    public bool Listens { get; }
 
     public Alertness Alertness { get; internal set; }
 

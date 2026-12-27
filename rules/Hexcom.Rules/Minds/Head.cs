@@ -109,6 +109,26 @@ internal sealed class Head
     public bool Asked;
     public bool Told;
 
+    // ---- the men who are to answer him, if he is the officer ----
+
+    /// <summary>The round in which he next calls round.</summary>
+    public int CallAt = -1;
+
+    /// <summary>How often running each has not answered.</summary>
+    public readonly Dictionary<int, int> Missed = new();
+
+    /// <summary>Whom he sent to look for whom.</summary>
+    public readonly Dictionary<int, int> SentFor = new();
+
+    /// <summary>Those who answered last time.</summary>
+    public readonly HashSet<int> Answered = new();
+
+    /// <summary>Whom he has been sent to look for, and where he has still to look.</summary>
+    public (int Man, List<Hex> Places, int Since)? Seek;
+
+    /// <summary>Since when he has been at the place he is to look at.</summary>
+    public int SeekThere = -1;
+
     public (int Subject, Hex Place, double Blur, int Round)? Trail;
     public Hex? SearchSpot;
     public int SearchSpotSince;

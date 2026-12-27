@@ -152,7 +152,7 @@ public sealed partial class Battle
             if (others.Count > 0 && !seen.Includes(Side.Player))
             {
                 var blur = Rules.Noise.BlurPerMetre * Earshot(others[0], s.Hex);
-                Note(new NoiseHeard(NoiseKind.Cough, Smear(s.Hex, blur, _echoes), blur, others[0].Id, others.Select(o => o.Id).ToArray(), false), Sides.Player, at);
+                Note(new NoiseHeard(NoiseKind.Cough, Smear(s.Hex, blur, _echoes), blur, others[0].Id, others.Select(o => o.Id).ToArray(), false) { Behind = DoorBetween(others[0], s.Hex) }, Sides.Player, at);
             }
 
             foreach (var friend in near.Where(o => o.Side == s.Side))
@@ -177,7 +177,9 @@ public sealed partial class Battle
 
         s.OutCold = true;
         s.Ap = 0;
-        GoDown(s, gas.By, Audience(s), Clock, quietly: true);
+        var seen = Audience(s);
+        GoDown(s, gas.By, seen, Clock, quietly: true);
+        HearHimFall(s, gas.By, seen, Clock);
         return true;
     }
 

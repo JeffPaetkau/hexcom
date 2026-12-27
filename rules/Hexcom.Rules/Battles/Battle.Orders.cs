@@ -77,9 +77,13 @@ public sealed partial class Battle
                 if (Site.Doors.All(d => d.Id != door.DoorId)) return No(order, "No such door");
                 if (Field.ToDoor(door.DoorId, Field.Stand(s.Hex).Plan) > Rules.Mission.Reach) return No(order, "Too far away");
                 var kick = FieldOf(s.Side).IsLocked(door.DoorId) && s.Side == Side.Player;
-                return Yes(order, costs.Handle(kick ? prices.KickDoor : prices.Door), Hearers(s, s.Hex, kick ? Rules.Noise.Kick : Rules.Noise.Door), kick ? "Locked: he will kick it in" : null) with
+                var opens = !FieldOf(s.Side).IsOpen(door.DoorId);
+                var through = Yes(order, costs.Handle(kick ? prices.KickDoor : prices.Door), Hearers(s, s.Hex, kick ? Rules.Noise.Kick : Rules.Noise.Door));
+                var bare = opens ? NothingLeft(s, through) : null;
+                return through with
                 {
-                    Door = FieldOf(s.Side).IsOpen(door.DoorId) ? null : DoorFrom(s, door.DoorId, s.Hex, s.Stance),
+                    Warning = kick ? $"Locked: he will kick it in{(bare is null ? "" : $". {bare}")}" : bare,
+                    Door = opens ? DoorFrom(s, door.DoorId, s.Hex, s.Stance) : null,
                     TurnsTo = Field.IntoOpening(door.DoorId, Field.Stand(s.Hex).Plan),
                 };
 
@@ -92,6 +96,7 @@ public sealed partial class Battle
             case CallOrder call:
                 if (call.Channel is Channel.Hand or Channel.Siren) return No(order, "Not something he can choose");
                 if (call.Topic == Topic.Contacts ? Worthwhile(s, call).Count == 0 : !CanTell(s, call.Topic)) return No(order, "Nothing to tell them");
+                if (call.Topic == Topic.GoAndSee && Friends(s).All(f => f.Id != call.Sent || f.Coughs)) return No(order, "He does not answer");
                 if (call.Topic != Topic.Contacts && !Friends(s).Any(f => Reaches(s, f, call.Channel))) return No(order, "Nobody would hear");
                 var carries = call.Channel == Channel.Shout ? Rules.Talk.ShoutMetres : Rules.Talk.RadioOverheard;
                 return Yes(order, costs.Handle(call.Channel == Channel.Shout ? prices.Shout : prices.Radio), Hearers(s, s.Hex, carries));
@@ -141,13 +146,23 @@ public sealed partial class Battle
 
         // How he ends up facing matters to who sees him there: he may be putting his head out.
         var ends = steps.Take(steps.Count - 1).Append(steps[^1] with { Facing = facing }).ToList();
-        return Priced(s, move, steps[^1].Tick, WitnessesOf(s, ends, move.Gait, spotted)) with
+        var plan = Priced(s, move, steps[^1].Tick, WitnessesOf(s, ends, move.Gait, spotted));
+        return plan with
         {
             CouldFire = FiredAtBy(s, ends, stanceAfter, spotted),
             Door = Enumerable.Range(1, steps.Count - 1).Where(i => steps[i].Door is not null).Select(i => DoorFrom(s, steps[i].Door!, steps[i - 1].Hex, stanceAfter)).FirstOrDefault(),
             Move = new MovePlan(move.Gait, steps, stance, shots) { EndFacing = facing },
-            Warning = steps.Skip(1).Any(p => InKnownGas(s.Side, p.Hex)) ? InKnownGas(s.Side, move.To) ? "Into the gas: he will cough, and is out cold if he is still there next turn" : "Through the gas: he will cough" : null,
+            Warning = steps.Skip(1).Any(p => InKnownGas(s.Side, p.Hex)) ? InKnownGas(s.Side, move.To) ? "Into the gas: he will cough, and is out cold if he is still there next turn" : "Through the gas: he will cough"
+                : steps.Skip(1).Any(p => p.Door is not null) ? NothingLeft(s, plan) : null,
         };
+    }
+
+    /// <summary>What to say of opening a door if whoever stands behind it finds him with less left than the quickest shot he has.</summary>
+    private string? NothingLeft(Soldier s, OrderPlan plan)
+    {
+        if (!Rules.Quiet.WarnsAtDoors || s.Side != Side.Player || !plan.Allowed) return null;
+        var quickest = new[] { s.Main, s.Sidearm }.OfType<Firearm>().Min(w => s.Stats.Costs.Shot(w.Modes.Min(m => m.Ap)) + Drawing(s, w == s.Sidearm));
+        return plan.ApAfter < quickest ? $"{plan.ApAfter} left: nothing to answer with" : null;
     }
 
     private int StanceCost(Soldier s, Gait gait) => StanceOf(gait) == s.Stance ? 0 : s.Stats.Costs.Turn(Rules.Prices.Stance);
@@ -546,7 +561,7 @@ public sealed partial class Battle
                 break;
 
             case CallOrder call:
-                if (call.Channel == Channel.Radio && TakesTime(s))
+                if (call.Channel == Channel.Radio && call.Topic is not (Topic.RollCall or Topic.GoAndSee) && TakesTime(s))
                 {
                     var about = call.Topic == Topic.Contacts ? Worthwhile(s, call) : new List<Track>();
                     BeginCall(s, call.Channel, done - plan.Cost, about.Where(t => !t.Reported).ToList(), () => Say(about));

@@ -159,6 +159,7 @@ public sealed class Audit
                 WordPassed x => x.Caller,
                 ContactChanged x => x.Observer,
                 NoiseHeard x => x.Listener,
+                RadioTalk x => x.Listener,
                 _ => null,
             };
             if (own is { } id) That(_battle.Everyone[id].Side == side, what, $"{side} is told {e}");

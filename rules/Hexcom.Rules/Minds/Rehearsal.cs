@@ -233,6 +233,8 @@ public sealed class Rehearsal
         Topic.CoreGone => "the core is gone",
         Topic.ManDown => "a man is down",
         Topic.Shooting => "what is that shooting",
+        Topic.RollCall => "calling round",
+        Topic.GoAndSee => "go and see why he does not answer",
         _ => "orders",
     };
 }
