@@ -160,7 +160,7 @@ public partial class EndTurnButton : HudPart
 
     protected override void Paint()
     {
-        Strength = State.Phase == HudPhase.Busy ? 0.45f : 1f;
+        Strength = State.Phase == HudPhase.Busy && !Hud.EndWished ? 0.45f : 1f;
         var (w, top) = (Home.Size.X, 0f);
         if (State.EndTurnDanger is { } danger)
         {

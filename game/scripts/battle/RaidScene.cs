@@ -1054,6 +1054,8 @@ public partial class RaidScene : Node3D
             return;
         }
 
+        // What a test does with an order that is asked of it is no business of this: it has its own patience.
+        if (_asked.HandTest && _intent.Open) _still = 0;
         if (_asked.Unattended && (_still += delta) > Stalled) Fail($"STALL: {Note()}");
 
         switch (_battle.Phase)

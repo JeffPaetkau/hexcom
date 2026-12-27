@@ -407,10 +407,27 @@ public sealed partial class HandTest : Node
                 if (_referee.Battle.Phase == Phase.Over) break;
                 await Keys();
                 await Ours();
+                // Asked for while he is still on his way it counts when he has got there.
+                if (turns == 2 && Stroll(_referee.View.Active!) is { } near)
+                {
+                    var (walker, ended) = (_referee.View.Active!.Id, _referee.Battle.Log.OfType<TurnEnded>().Count());
+                    _intent.Give(new MoveOrder(near, Gait.Crouched));
+                    await Frames(4);
+                    if (_hud.State.Phase == HudPhase.Busy)
+                    {
+                        await Press(Key.Backspace);
+                        for (var began = Time.GetTicksMsec(); Time.GetTicksMsec() - began < 9000 && _referee.Battle.Log.OfType<TurnEnded>().Count() == ended;) await Frames(1);
+                        Check("End turn while he walks counts when he is there", _referee.Battle.Log.OfType<TurnEnded>().Skip(ended).FirstOrDefault()?.Soldier == walker, $"{_hud.State.Phase}");
+                        continue;
+                    }
+                    await Ours();
+                }
                 log = _referee.View.LogLength;
                 await Frames(25);
                 // As a player does it: the camera pushed far off somebody's shoulder a moment before the turn is ended.
                 if (_camera.Holder is not { Holding: true }) { _camera.Set(new Vector2(_camera.Focus.X + 45f, _camera.Focus.Z + 30f)); Button(MouseButton.WheelDown, true); Button(MouseButton.WheelUp, true); await Frames(5); }
+                // In the first third of a second of a turn it is meant for the last one, and does nothing.
+                await ToSignal(GetTree().CreateTimer(0.4), SceneTreeTimer.SignalName.Timeout);
                 await Press(Key.Backspace);
                 Check("Backspace ends the turn", _referee.Busy || _referee.View.LogLength > log || !_intent.Open);
                 await Ours();
@@ -435,6 +452,10 @@ public sealed partial class HandTest : Node
         GD.Print($"hand: {_step} steps, {_failed} failed");
         _leave(_failed > 0 ? 4 : 0);
     }
+
+    /// <summary>A place some steps away that leaves him points over, out of anybody's way.</summary>
+    private Hex? Stroll(Rules.Battles.Soldier me)
+        => _referee.View.Contacts.Any(c => c.InView) ? null : _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost is > 12 && r.Cost < me.Ap - 10).OrderBy(r => r.Cost).Select(r => (Hex?)r.Hex).FirstOrDefault();
 
     private readonly System.Collections.Generic.List<string> _said = new();
     private readonly System.Collections.Generic.Dictionary<Key, System.Collections.Generic.HashSet<string>> _pressed = new();
