@@ -32,7 +32,9 @@ public partial class ReactionPanel : HudPart
     {
         var rows = (_shown?.Options.Count ?? 0) + 1;
         var height = Top + rows * Row + 9;
-        Home = new Rect2(Mathf.Round((screen.X - W) / 2f), screen.Y - (Slate ? 4 : 20) - height, W, height);
+        // Behind his head it moves off the helmet, as far as the picture lets it.
+        var left = Hud.Shoulder ? Mathf.Min(BattleHud.PastHelmet, screen.X - W - 20) : (screen.X - W) / 2f;
+        Home = new Rect2(Mathf.Round(left), screen.Y - (Slate ? 4 : 20) - height, W, height);
         // On the slate it is what the instrument along the foot turns into.
         Glass.Place(Slate ? new Rect2(-Home.Position.X, 0, screen.X, height + 4) : new Rect2(0, 0, W, height));
         Glass.Tint = new Color(Dark, 0.84f);

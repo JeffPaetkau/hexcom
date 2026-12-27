@@ -45,17 +45,19 @@ public partial class TipPart : HudPart
     public override void Arrange(Vector2 screen)
     {
         var height = 32f + _lines.Count * 19f + 10f;
-        Home = new Rect2(20, 16 + Hud.MissionDepth + 14, W, height);
+        Home = new Rect2(20, Under, W, height);
         Glass.Place(new Rect2(0, 0, W, height));
     }
+
+    private float Under => 16 + Hud.MissionDepth + 14 + Hud.LegendTakes;
 
     protected override bool Animate(float delta)
     {
         // Nobody reads it behind a page, so its time stands still there.
         if (!Hud.PageOpen) _left -= delta;
         if (_left <= 0) Wanted = false;
-        // The mission line above it can grow when the alarm goes.
-        return !Mathf.IsEqualApprox(Home.Position.Y, 16 + Hud.MissionDepth + 14);
+        // The mission line above it can grow when the alarm goes, and the range's colours can come between.
+        return !Mathf.IsEqualApprox(Home.Position.Y, Under);
     }
 
     protected override void Paint()
