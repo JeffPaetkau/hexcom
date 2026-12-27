@@ -736,6 +736,7 @@ public partial class PauseScreen : HudScreen
         }),
         ("Lettering", new[] { "Sofia Sans Condensed. © 2019 The Sofia Sans Project Authors. SIL Open Font License 1.1." }),
         ("Engine", new[] { "Godot Engine. © 2014 to present Godot Engine contributors, © 2007 to 2014 Juan Linietsky, Ariel Manzur. MIT licence." }),
+        ("Morgan's head", new[] { "Shape fitted with ICT-FaceKit. © USC Institute for Creative Technologies. MIT licence." }),
         ("Pictures, models and sound", new[]
         {
             "Poly Haven, ambientCG, MakeHuman and its community, Nisu, and the recordists of opengameart.org and freesound.org.",

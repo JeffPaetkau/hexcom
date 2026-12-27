@@ -38,11 +38,13 @@ Easy and Hard with trainees: 116 and 32 of 160. The bot compares versions; it do
 - No person has listened to the sound or tried the camera behind the soldier for a whole raid.
 - On overwatch, the player is not told why no shot was offered at somebody who crossed the arc.
 
-**Waiting for Jeff's word**
-- A real health bar on every guard in sight.
-- Morgan's files on GitHub. They are in `game/assets/soldiers/morgan` on Jeff's PC only (the repository is public; git ignores them). Without
-  them he is a plain figure; `art/characters/tactical/morgan.sh` makes them again.
-- Whether one guard firing at two of ours in a round felt unfair (reactions allow it; about 3 % of guards' rounds with a shot).
+**Jeff's word, 27 December**
+- Yes: a real health bar on every guard in sight; one reaction shot between a man's turns, both sides; Morgan's light model on GitHub.
+- Left to us: a grenade at 45 AP instead of 30, on trial. Not decided: which camera is the default (free until then).
+- The sober screen took too much away: the briefing "all grey", "No icons in HUD?". Both come back, in a photographic manner.
+- Test windows disturb Jeff on every screen: draw with `tools/unseen.py`, on a desktop nobody sees.
+
+**Open**
 - Overwatch suggesting to hold while the raid is a secret; the gate as the hard way in; about 19 rounds a raid.
 
 **Ways back** (git tags): `before-photoreal` is the version Jeff finished; `before-peeking` and `before-open-ground` are older layouts and rules.

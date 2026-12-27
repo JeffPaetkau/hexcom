@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" load_steps=5 format=3]
+
+[ext_resource type="Shader" path="res://assets/soldiers/morgan/eye.gdshader" id="s"]
+[ext_resource type="Texture2D" path="res://assets/soldiers/morgan/iris.webp" id="0"]
+[ext_resource type="Texture2D" path="res://assets/soldiers/morgan/white.webp" id="1"]
+[ext_resource type="Texture2D" path="res://assets/soldiers/morgan/eye_seen_R.res" id="2"]
+
+[resource]
+resource_name = "Morgan.Head.eye_R"
+render_priority = 0
+shader = ExtResource("s")
+shader_parameter/iris_map = ExtResource("0")
+shader_parameter/white_map = ExtResource("1")
+shader_parameter/seen_map = ExtResource("2")
+shader_parameter/iris_tint = Vector3(1.12, 1.14, 1.4)
