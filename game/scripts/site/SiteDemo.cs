@@ -14,7 +14,7 @@ namespace Hexcom.Game;
 /// </summary>
 /// <remarks>
 /// For pictures, after <c>--</c>: <c>--shot out.png</c>, <c>--focus x,z</c>, <c>--yaw</c>, <c>--pitch</c>, <c>--zoom</c>; or a free camera with
-/// <c>--eye x,y,z --at x,y,z --fov 40</c>. <c>--above --off fog --size 2048x1288</c> is the briefing's picture from straight above, to be taken again when anything moves. <c>--open main,barracks</c> takes roofs off, <c>--doors</c> opens doors, <c>--open-door</c>, <c>--lock</c> and <c>--smash</c> do so to those named, <c>--alarm</c>, <c>--break</c>, <c>--taken</c>,
+/// <c>--eye x,y,z --at x,y,z --fov 40</c>. <c>--above --off fog --size 2048x1288</c> is the briefing's picture from straight above, to be taken again when anything moves. <c>--open main,barracks</c> takes roofs off, <c>--doors</c> opens doors, <c>--open-door</c>, <c>--lock</c> and <c>--smash</c> do so to those named, <c>--sink</c> takes every frame of the walls going down, <c>--alarm</c>, <c>--break</c>, <c>--taken</c>,
 /// <c>--people</c> stands dummies at the places, <c>--foes</c> their soldiers beside every pod, <c>--size 1920x1080</c>. <c>--bench</c> draws at 3840 by 2160 with FSR at 0.67 off the screen and prints frame times. <c>--bake folder</c> paints the ground again from the scanned textures, to be done whenever anything in the outpost has moved; <c>--pack folder</c> and <c>--sky file</c> boil down the scanned models and the sky. <c>--batch file</c> takes a picture for each line of arguments in a file.
 /// </remarks>
 public partial class SiteDemo : Node3D
@@ -262,6 +262,15 @@ public partial class SiteDemo : Node3D
             return;
         }
         if (Value("--shot") is not { } path || _frame < 24) return;
+        if (Has("--sink"))
+        {
+            // Every frame while the walls come down round what is open: with --fixed-fps 60.
+            var opened = (Value("--open") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+            if (_frame is 24 or 50) foreach (var id in opened) _view.ShowInterior(id, _frame == 50);
+            if (_frame >= 48 && _frame < 74) GetViewport().GetTexture().GetImage().SavePng(path.Replace(".png", $"_{_frame - 48:00}.png"));
+            if (_frame == 76) GetTree().Quit();
+            return;
+        }
         GetViewport().GetTexture().GetImage().SavePng(path);
         GD.Print($"wrote {path}");
         if (_batch.Count > 0)
