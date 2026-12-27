@@ -15,6 +15,9 @@ public readonly record struct Landing(Vector3 At, Surface Surface, Vector3 Norma
     /// <summary>A round that hits nothing and carries on past the edge of the picture: no impact is drawn.</summary>
     public bool Lost { get; init; }
 
+    /// <summary>The paint on what it hit: that comes off with the dust and the chips. What stuff the thing is made of, if not set.</summary>
+    public Color? Paint { get; init; }
+
     /// <summary>Panes and fences the round passed on its way, nearest first: each flares or breaks as it goes by.</summary>
     public IReadOnlyList<Passed>? Through { get; init; }
 }

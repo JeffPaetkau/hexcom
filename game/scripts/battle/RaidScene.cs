@@ -284,7 +284,7 @@ public partial class RaidScene : Node3D
         // It settles this for itself on the way in, and knows only some of the ways to run unattended.
         if (_asked.Unattended) _sound.Muted = !_asked.SoundCheck;
         Stalls.Note("sound");
-        _effects = new Effects { Sound = _sound, GroundAt = _site.HeightAt };
+        _effects = new Effects { Sound = _sound, GroundAt = _site.HeightAt, Indoors = at => _plan.Buildings.Any(b => Plan.Inside(b.Outline, new Rules.Sites.Point(at.X, at.Z))) };
         if (!_asked.Headless) await Breath();
         AddChild(_effects);
         Stalls.Note("effects");
@@ -531,7 +531,6 @@ public partial class RaidScene : Node3D
         await Turn();
         if (Gone) return;
         _ = _effects.Grenade(at + Vector3.Left, at, 3f);
-        AddChild(new ShotLine(at, at + Vector3.Right, true, true, 10f));
         await Turn();
         if (Gone) return;
         _effects.SetSmoke("warm", at, 3f, 2f, (_, _) => true);
@@ -573,6 +572,7 @@ public partial class RaidScene : Node3D
         _warming = false;
         Hum();
         if (_asked.SoundTest is { } file) TestSound(file);
+        if (_asked.FilmShots) FilmShots();
 
         // What building the outpost and practising left behind is cleared away now, and not in the middle of the first turn.
         while (_practice is { IsCompleted: false } && !_started)
@@ -1193,7 +1193,7 @@ public partial class RaidScene : Node3D
         _openBuildings.Clear();
         foreach (var building in _plan.Buildings)
         {
-            var open = _playback.Shown.ContainsKey(building.Id) || (_intent.Cursor is { } c && Plan.Inside(building.Outline, new Rules.Sites.Point(c.X, c.Z)));
+            var open = _listenIn == building.Id || _playback.Shown.ContainsKey(building.Id) || (_intent.Cursor is { } c && Plan.Inside(building.Outline, new Rules.Sites.Point(c.X, c.Z)));
             foreach (var actor in _cast.All)
                 open |= actor.Showing != Showing.Hidden && Plan.Inside(building.Outline, new Rules.Sites.Point(actor.Feet.X, actor.Feet.Z));
             if (_shoulder.Holding ? OpenBehind(building) : open || Hides(building)) _openBuildings.Add(building.Id);

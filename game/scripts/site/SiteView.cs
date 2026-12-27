@@ -116,6 +116,16 @@ public partial class SiteView : Node3D
         return GroundAt(x, z);
     }
 
+    /// <summary>The paint of a wall where something hits it, on the side it comes from, and whether it is a steel skin there; null for a wall of no building. A door is a steel leaf.</summary>
+    public (Color Paint, bool Sheet)? Skin(string id, Vector3 at, Vector3 from)
+    {
+        var door = Site.Doors.FirstOrDefault(d => d.Id == id);
+        if ((door?.Building ?? Site.Walls.FirstOrDefault(w => w.Id == id)?.Building) is not { } name || Site.Buildings.FirstOrDefault(b => b.Id == name) is not { } building) return null;
+        var near = at + ((from - at) with { Y = 0f }).Normalized() * 0.4f;
+        var skin = SiteBuildings.Skin(name, Plan.Inside(building.Outline, new Point(near.X, near.Z)), at.Y - GroundAt(at.X, at.Z));
+        return door is null ? skin : (SiteBuildings.Leaf(name), true);
+    }
+
     /// <summary>The ground alone, decks ignored.</summary>
     public float GroundAt(float x, float z) => (float)Site.Ground.Height(x, z);
 
