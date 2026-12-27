@@ -584,6 +584,7 @@ public partial class RaidScene : Node3D
         var tall = GetWindow().Size.Y;
         _finest = tall > 1700 ? 0.67f : tall > 1300 ? 0.85f : 1f;
         SetSharpness(tall > 1700 ? 0.55f : _finest);
+        if (_asked.Taa) (GetViewport().UseTaa, GetViewport().Msaa3D) = (true, Viewport.Msaa.Disabled);
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
     }
 

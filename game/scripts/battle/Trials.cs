@@ -44,6 +44,7 @@ public sealed partial class Trials : Node
             ("bilinear", () => view.Scaling3DMode = Viewport.Scaling3DModeEnum.Bilinear, () => view.Scaling3DMode = mode),
             ("fsr1 .5, msaa", () => Draw(Viewport.Scaling3DModeEnum.Fsr, 0.5f, true), Back),
             ("fsr1 .59, fxaa", () => { Draw(Viewport.Scaling3DModeEnum.Fsr, 0.59f, false); view.ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Fxaa; }, Back),
+            ("fsr1, taa", () => { Draw(mode, scale, false); view.UseTaa = true; }, () => { Back(); view.UseTaa = false; }),
             ("fsr2 .5", () => Draw(Viewport.Scaling3DModeEnum.Fsr2, 0.5f, false), Back),
             ("fsr2 .59", () => Draw(Viewport.Scaling3DModeEnum.Fsr2, 0.59f, false), Back),
             ("no marks", () => marks.Set(false), () => marks.Set(true)),

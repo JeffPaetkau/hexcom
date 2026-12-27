@@ -531,12 +531,13 @@ internal sealed class GroundPaint
                 var spread = Math.Max(1 - S(-1.6, 1.0, shelf + 1.7 * mid + 0.6 * small), 1 - S(-0.7, 1.1, road + 0.9 * mid + 0.35 * small));
                 if (spread > 0)
                 {
-                    var worn = S(-0.25, 0.75, mid * 0.75 + broad * 0.65 + 0.3 * small + press * 0.7 + foot * 0.55);
-                    var top = Chippings.By(_gravel.At(x, z).Grey(0.75), 1.0) * (1 + 0.06 * grit + 0.10 * grain + 0.10 * small + 0.10 * mid);
+                    // Driven flat in lanes and bays, loose and coarse where nobody goes: the two meet within a stride.
+                    var worn = S(-0.02, 0.34, mid * 0.45 + broad * 1.0 + 0.16 * small + press * 0.45 + foot * 0.45);
+                    var top = Chippings.By(_gravel.At(x, z).Grey(0.75), 1.0) * (1 + 0.06 * grit + 0.10 * grain + 0.05 * small + 0.05 * mid);
                     var fine = Fines.To(Dust, S(-0.4, 0.4, small)).By(_fines.At(x, z), 1.3) * (1 + 0.05 * grit + 0.05 * grain + 0.10 * mid);
                     var g = top.To(fine, worn);
                     // Patches of a different load, greyer or browner.
-                    g = g.To(new Rgb(g.R * 0.89, g.G * 0.895, g.B * 0.905), S(0.05, 0.22, B.Fbm(x / 8 + 40, z / 8, 2) + 0.12 * small));
+                    g = g.To(new Rgb(g.R * 0.76, g.G * 0.775, g.B * 0.80), S(0.04, 0.16, B.Fbm(x / 8 + 40, z / 8, 2) + 0.12 * small));
                     c = c.To(g, spread * (1 - 0.35 * S(0.1, 0.6, small + mid)));
                     stony += (0.95 - 0.75 * worn - stony) * spread;
                 }
@@ -621,12 +622,12 @@ internal sealed class GroundPaint
                             // Mottled as it cured, and since: blotches with an edge to them, and long pale scrapes.
                             s *= 1 + 0.085 * mid + 0.075 * small - 0.11 * S(0.10, 0.30, B.Fbm(x / 2.3 + 9, z / 2.3, 4)) - 0.09 * S(0.12, 0.34, A.Fbm(x / 6.5, z / 6.5 + 20, 4));
                             if (tone > 0.90) s *= 1.10;         // one slab in ten is newer
-                            var seam = S(0.058, 0.004, joint);
+                            var seam = S(0.085, 0.0, joint);
                             var dirty = S(0.34, 0.0, joint + 0.18 * small) * (0.5 + 0.5 * mid);
                             s *= 1 - 0.13 * dirty;
-                            s = s.To(new Rgb(0.20, 0.19, 0.175), Math.Max(seam * 0.66, S(0.05, 0.02, joint) * (pad ? 0.55 : 0)));
+                            s = s.To(new Rgb(0.20, 0.19, 0.175), Math.Max(seam * 0.55, S(0.05, 0.02, joint) * (pad ? 0.55 : 0)));
                             // Corners go first, and are filled with whatever blows by.
-                            var broken = S(0.46, 0.30, corner + 0.35 * small) * (Hash(ci * 2 + Math.Sign(fa), cj * 2 + Math.Sign(fb), 9) > 0.68 ? 1 : 0);
+                            var broken = S(0.46, 0.30, corner + 0.75 * small + 0.2 * mid) * (Hash(ci * 2 + Math.Sign(fa), cj * 2 + Math.Sign(fb), 9) > 0.90 ? 1 : 0);
                             s = s.To(DarkSoil * (1 + 0.2 * grit), broken * 0.75);
                             s *= 1 - 0.26 * cracked;
                             // Grass in the joints, where nobody drives.
@@ -663,7 +664,9 @@ internal sealed class GroundPaint
                 c = c.To(new Rgb(0.165, 0.155, 0.145) * (1 + 0.2 * grit), oil * (0.62 + 0.15 * small));
                 c = c.To(Mud * (1 + 0.12 * small + 0.06 * grit), damp * (firm > 0.5 ? 0.30 : 0.62));
                 c *= 1 - 0.30 * damp;
-                c = c.To(Mud * 0.60, pool * 0.72);
+                // Silt has settled in the shallows; the middle is the colour of what it lies on, only darker.
+                c = c.To(Mud * (0.62 + 0.28 * mid + 0.20 * small), pool * 0.60);
+                c = c.To(Silt * 0.80, 0.55 * S(0.05, 0.28, water) * S(0.52, 0.34, water) * S(-0.3, 0.3, mid + small));
 
                 rgb[o * 3] = Byte(c.R);
                 rgb[o * 3 + 1] = Byte(c.G);

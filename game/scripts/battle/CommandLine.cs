@@ -49,6 +49,7 @@ public sealed class CommandLine
         Behind = Has("--behind");
         CameraWatch = Has("--camera-watch");
         NoHud = Has("--no-hud");
+        Taa = Has("--taa");
         QuitTest = Text("--quit-test");
         Headless = DisplayServer.GetName() == "headless";
     }
@@ -151,6 +152,9 @@ public sealed class CommandLine
 
     /// <summary>The place and the people alone, without the interface and without a mark: for judging the picture.</summary>
     public bool NoHud { get; }
+
+    /// <summary>Edges smoothed over several frames rather than within one.</summary>
+    public bool Taa { get; }
 
     /// <summary>Says at the end how fast the camera moved, and how often he was hidden from it or it was in something.</summary>
     public bool CameraWatch { get; }

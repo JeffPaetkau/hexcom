@@ -122,139 +122,6 @@ internal static class SiteGround
         public ArrayMesh Mesh(Material material) => SiteGround.Mesh(V.ToArray(), N.ToArray(), C.ToArray(), I.ToArray(), material);
     }
 
-    private static float Hash(int x, int y, int z)
-    {
-        unchecked
-        {
-            var h = (uint)(x * 374761393 + y * 668265263 + z * 2147483647 + x * y * 7919);
-            h = (h ^ (h >> 13)) * 1274126177;
-            return ((h ^ (h >> 16)) & 0xffff) / 32768f - 1;
-        }
-    }
-
-    private static float Noise3(Vector3 p)
-    {
-        int x = Mathf.FloorToInt(p.X), y = Mathf.FloorToInt(p.Y), z = Mathf.FloorToInt(p.Z);
-        float u = p.X - x, v = p.Y - y, w = p.Z - z;
-        (u, v, w) = (u * u * (3 - 2 * u), v * v * (3 - 2 * v), w * w * (3 - 2 * w));
-        float Row(int b, int c) => Mathf.Lerp(Hash(x, y + b, z + c), Hash(x + 1, y + b, z + c), u);
-        return Mathf.Lerp(Mathf.Lerp(Row(0, 0), Row(1, 0), v), Mathf.Lerp(Row(0, 1), Row(1, 1), v), w);
-    }
-
-    /// <summary>
-    /// A block broken out of its bed by a dozen planes at random, its arrises worn round, joints weathered into it and smaller breaks out of every face.
-    /// </summary>
-    /// <remarks>COLOR: one; how open a point is, nought deep in a fold; how high it is, nought at the foot.</remarks>
-    private static Lump Boulder(int seed, Vector3 size, int grid, Transform3D frame)
-    {
-        var rng = new Random(seed);
-        var planes = new List<(Vector3 N, float D)>();
-        for (var i = 0; i < 15; i++)
-        {
-            var a = (float)rng.NextDouble() * Mathf.Tau;
-            var y = (float)rng.NextDouble() * 1.7f - 0.5f;
-            planes.Add((new Vector3(Mathf.Cos(a), y, Mathf.Sin(a)).Normalized(), 0.66f + 0.30f * (float)rng.NextDouble()));
-        }
-        // Joints: two sets nearly at right angles, each a plane right through it that frost has opened.
-        var joints = Enumerable.Range(0, 4).Select(k =>
-        {
-            var a = seed * 0.7f + (k % 2) * 1.5f + (float)rng.NextDouble() * 0.5f;
-            var n = k == 3 ? new Vector3(0.25f, 1, 0.1f) : new Vector3(Mathf.Cos(a), 0.35f * (float)(rng.NextDouble() - 0.5), Mathf.Sin(a));
-            return (N: n.Normalized(), D: (float)(rng.NextDouble() - 0.5) * 0.9f, Deep: 0.05f + 0.09f * (float)rng.NextDouble());
-        }).ToArray();
-        var off = new Vector3(seed % 97, seed % 53, seed % 31);
-
-        float Out(Vector3 d)
-        {
-            // A soft least of the planes: straight faces, blunted edges.
-            var sum = 0f;
-            foreach (var (n, r) in planes)
-            {
-                var c = d.Dot(n);
-                if (c > 0.02f) sum += Mathf.Exp(-22f * Mathf.Min(r / c, 3f));
-            }
-            var reach = sum > 0 ? Mathf.Clamp(-Mathf.Log(sum) / 22f, 0.3f, 1.5f) : 1.5f;
-            var p = d * reach;
-            // Flakes gone from the faces, in steps.
-            var flake = Noise3(p * 2.6f + off) + 0.5f * Noise3(p * 5.3f + off);
-            reach -= 0.055f * Mathf.SmoothStep(0.15f, 0.30f, flake) + 0.035f * Mathf.SmoothStep(-0.35f, -0.25f, -flake);
-            foreach (var (n, at, deep) in joints)
-            {
-                var off2 = p.Dot(n) - at + 0.06f * Noise3(p * 3 + off);
-                reach -= deep * Mathf.Exp(-off2 * off2 / 0.0016f);
-            }
-            return reach + 0.035f * Noise3(p * 4.2f + off * 2) + 0.018f * Noise3(p * 9 + off) + 0.009f * Noise3(p * 19 + off);
-        }
-
-        var side = grid + 1;
-        var radius = new float[6 * side * side];
-        var points = new Vector3[radius.Length];
-        for (var f = 0; f < 6; f++)
-        for (var j = 0; j < side; j++)
-        for (var i = 0; i < side; i++)
-        {
-            float a = Mathf.Tan((2f * i / grid - 1) * 0.7854f), b = Mathf.Tan((2f * j / grid - 1) * 0.7854f);
-            var q = (f switch { 0 => new Vector3(1, a, b), 1 => new Vector3(-1, a, b), 2 => new Vector3(a, 1, b), 3 => new Vector3(a, -1, b), 4 => new Vector3(a, b, 1), _ => new Vector3(a, b, -1) }).Normalized();
-            var k = (f * side + j) * side + i;
-            radius[k] = Out(q);
-            points[k] = q * radius[k];
-        }
-        Vector3 lo = Vector3.One * 9, hi = -lo;
-        foreach (var p in points) (lo, hi) = (lo.Min(p), hi.Max(p));
-        for (var i = 0; i < points.Length; i++)
-        {
-            var q = (points[i] - lo) / (hi - lo);
-            points[i] = new Vector3((q.X - 0.5f) * size.X * 1.06f, (q.Y - 0.14f) / 0.86f * size.Y, (q.Z - 0.5f) * size.Z * 1.06f);
-        }
-
-        var made = new Lump();
-        var normals = new Vector3[points.Length];
-        var middle = new Vector3(0, size.Y * 0.4f, 0);
-        for (var f = 0; f < 6; f++)
-        for (var j = 0; j < grid; j++)
-        for (var i = 0; i < grid; i++)
-        {
-            int k = (f * side + j) * side + i, r = k + 1, d = k + side, e = d + 1;
-            Add(k, r, e);
-            Add(k, e, d);
-        }
-        void Add(int a, int b, int c)
-        {
-            var m = (points[b] - points[a]).Cross(points[c] - points[a]);
-            var flip = m.Dot((points[a] + points[b] + points[c]) / 3 - middle) < 0;
-            if (flip) m = -m;
-            normals[a] += m;
-            normals[b] += m;
-            normals[c] += m;
-            // Clockwise is outwards here.
-            made.I.AddRange(flip ? new[] { a, b, c } : new[] { a, c, b });
-        }
-        // The faces of the cube were made apart; where they meet, their points agree but their slopes do not until they are put together.
-        var meet = new Dictionary<(int, int, int), Vector3>();
-        static (int, int, int) Key(Vector3 p) => ((int)Mathf.Round(p.X * 400), (int)Mathf.Round(p.Y * 400), (int)Mathf.Round(p.Z * 400));
-        bool Rim(int k) { int i = k % side, j = k / side % side; return i == 0 || j == 0 || i == grid || j == grid; }
-        for (var k = 0; k < points.Length; k++) if (Rim(k)) meet[Key(points[k])] = meet.GetValueOrDefault(Key(points[k])) + normals[k];
-        for (var k = 0; k < points.Length; k++)
-        {
-            if (Rim(k)) normals[k] = meet[Key(points[k])];
-            float around = 0;
-            var n = 0;
-            int f = k / (side * side), i = k % side, j = k / side % side;
-            foreach (var (di, dj) in new[] { (3, 0), (-3, 0), (0, 3), (0, -3), (2, 2), (-2, -2), (2, -2), (-2, 2) })
-            {
-                int a = i + di, b = j + dj;
-                if (a < 0 || b < 0 || a > grid || b > grid) continue;
-                around += radius[(f * side + b) * side + a];
-                n++;
-            }
-            var open = n == 0 ? 1 : Mathf.Clamp(0.86f + (radius[k] - around / n) * 9f, 0.15f, 1f);
-            made.V.Add(frame * points[k]);
-            made.N.Add((frame.Basis * normals[k]).Normalized());
-            made.C.Add(new Color(1, open, Mathf.Clamp(points[k].Y / size.Y, 0f, 1f)));
-        }
-        return made;
-    }
-
     /// <summary>Loose stones, dry grass and a few low bushes. The grass stands where the painted ground says it does.</summary>
     private static void Scatter(Node3D into, Site site, Paints paints)
     {
@@ -292,14 +159,14 @@ internal static class SiteGround
             var near = Near(p);
             var wall = site.Walls.Where(w => w.Foot == 0).Min(w => Plan.DistanceTo(w.A, w.B, p));
             var thick = GroundPaint.Grass(p, Math.Max(1 - near / 0.55, 1 - wall / 0.9));
-            if (near < -0.1 || wall < 0.25 || rng.NextDouble() > thick * 1.15 - 0.22 || site.Buildings.Any(b => Plan.Inside(b.Outline, p))) continue;
+            if (near < -0.1 || wall < 0.25 || rng.NextDouble() > thick * (0.35 + 2.2 * Math.Max(0, noise.Fbm(p.X / 2.3 + 90, p.Z / 2.3, 3) + 0.12)) - 0.12 || site.Buildings.Any(b => Plan.Inside(b.Outline, p))) continue;
             var within = OutpostGround.ShelfDistance(p) < 0;
-            var s = (within ? 0.45f : 0.60f) + 0.85f * (float)(rng.NextDouble() * rng.NextDouble());
+            var s = (within ? 0.40f : 0.45f) + 1.15f * (float)(rng.NextDouble() * rng.NextDouble());
             var key = ((int)Math.Floor(p.X / square), (int)Math.Floor(p.Z / square));
             if (!beds.TryGetValue(key, out var bed)) beds[key] = bed = (new(), new());
             bed.At.Add(new Transform3D(new Basis(Vector3.Up, (float)rng.NextDouble() * Mathf.Tau).Scaled(new Vector3(s, s * (0.65f + 0.5f * (float)rng.NextDouble()), s)), Ground(site, p, -0.02f)));
             var t = (float)rng.NextDouble();
-            var hay = new Color(0.54f, 0.49f, 0.385f).Lerp(new Color(0.39f, 0.345f, 0.275f), t);
+            var hay = new Color(0.50f, 0.455f, 0.365f).Lerp(new Color(0.39f, 0.345f, 0.275f), t);
             bed.Shade.Add(hay.Lerp(new Color(0.40f, 0.41f, 0.28f), (float)Math.Clamp(noise.Fbm(p.X / 17, p.Z / 17, 2) * 1.4 + 0.15 + (within ? 0.2 : 0), 0, 0.75)));
         }
         var tuft = Tuft(paints.Scrub);

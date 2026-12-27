@@ -517,15 +517,26 @@ internal static partial class Parts
             k.Box(P(x, h - 0.44f, 0), P(1.15f, 0.22f, d - 2.35f), dull, 0.07f);
             // Two spars run out to each fan, faired, with the pipes in the open between them.
             foreach (var s in new[] { -1f, 1f }) foreach (var o in new[] { -0.42f, 0.42f }) k.Bar(P(x + o, h - 0.45f, s * (b - 1.3f)), P(x + o * 0.75f, h - 0.52f, s * (b - 1.05f)), 0.075f, dull, 10);
+            // An engine rides on each, between the fans: an intake behind a screen, a cowl that comes off in halves, a scorched pipe out of the back of it.
+            {
+                k.Push(P(x, h - 0.30f, 0));
+                k.Loft(new[] { (0.72f, 0f, 0.17f, 0.15f, 0.12f, 2.6f), (0.55f, 0f, 0.21f, 0.20f, 0.14f, 2.6f), (-0.25f, 0f, 0.21f, 0.20f, 0.14f, 2.6f), (-0.62f, 0f, 0.13f, 0.13f, 0.11f, 2.2f) }, skin.Darker(0.90f), 18);
+                k.Box(P(0.722f, 0.01f, 0), P(0.012f, 0.22f, 0.27f), Paints.Grille.Darker(0.5f), 0);
+                k.Bar(P(-0.55f, 0, 0), P(-0.88f, 0.03f, 0), 0.10f, new Finish(Stuff.Dark, new Color(0.24f, 0.215f, 0.20f), 0.7f, 0.3f), 14);
+                foreach (var o in new[] { 0.42f, 0.02f, -0.24f }) k.Box(P(o, 0.03f, 0), P(0.014f, 0.35f, 0.432f), skin.Darker(0.55f), 0.004f);
+                k.Decal(Marks.Scorch, P(-1.15f, -0.10f, 0), Vector3.Up, Vector3.Right, 0.5f, 1.0f, new Color(1, 1, 1, 0.8f), 0, 0.045f);
+                k.Pop();
+            }
+            foreach (var o in new[] { -0.12f, 0.02f, 0.14f }) k.Pipe(new[] { P(x + o, h - 0.36f, -0.62f), P(x + o, h - 0.31f, -0.36f), P(x + o, h - 0.31f, 0.36f), P(x + o, h - 0.36f, 0.62f) }, 0.014f, o < 0 ? Paints.Rubber : Paints.Galvanised, 0.08f, 5);
             foreach (var s in new[] { -1f, 1f })
             {
-                k.Push(P(x, h - 0.78f, s * (b - 0.60f)));
-                const float r = 0.62f;
+                k.Push(P(x, h - 0.78f, s * (b - 0.65f)));
+                const float r = 0.66f;
                 k.Lathe(new Vector2[] { new(r - 0.10f, 0.02f), new(r - 0.05f, 0), new(r, 0.05f), new(r + 0.01f, 0.34f), new(r - 0.03f, 0.56f), new(r - 0.08f, 0.60f), new(r - 0.12f, 0.54f), new(r - 0.12f, 0.06f) }, dull, 26);
                 k.Lathe(new Vector2[] { new(r - 0.12f, 0.05f), new(0, 0.05f) }, Paints.Grille.Darker(0.35f), 20);
-                for (var i = 0; i < 7; i++) { k.Push(new Transform3D(new Basis(Vector3.Up, i * Mathf.Tau / 7) * new Basis(Vector3.Right, 0.5f), P(0, 0.34f, 0))); k.Box(P(0.28f, 0, 0), P(0.44f, 0.014f, 0.15f), new Finish(Stuff.Dark, new Color(0.30f, 0.30f, 0.29f), 0.45f), 0); k.Pop(); }
+                for (var i = 0; i < 7; i++) { k.Push(new Transform3D(new Basis(Vector3.Up, i * Mathf.Tau / 7) * new Basis(Vector3.Right, 0.5f), P(0, 0.34f, 0))); k.Box(P(0.31f, 0, 0), P(0.47f, 0.014f, 0.15f), new Finish(Stuff.Dark, new Color(0.30f, 0.30f, 0.29f), 0.45f), 0); k.Pop(); }
                 k.Lathe(new Vector2[] { new(0.12f, 0.12f), new(0.12f, 0.40f), new(0.08f, 0.47f), new(0, 0.49f) }, dull, 12);
-                for (var i = 0; i < 3; i++) { k.Push(P(0, 0.17f, 0), i * 60); k.Box(Vector3.Zero, P(1.0f, 0.05f, 0.03f), Chassis, 0); k.Pop(); }
+                for (var i = 0; i < 3; i++) { k.Push(P(0, 0.17f, 0), i * 60); k.Box(Vector3.Zero, P(1.06f, 0.05f, 0.03f), Chassis, 0); k.Pop(); }
                 k.Pop();
             }
         }
@@ -542,7 +553,7 @@ internal static partial class Parts
             k.Box(P(-1.0f, 1.45f, s * (half + 0.006f)), P(0.7f, 0.34f, 0.02f), Paints.Grille, 0);
             foreach (var x in new[] { 0.55f, -0.1f, -2.3f }) k.Box(P(x, 1.98f, s * (half + 0.004f)), P(0.30f, 0.24f, 0.015f), DarkGlass, 0.005f);
             k.Decal(Marks.Tail, P(-2.9f, 1.86f, s * (half - 0.03f)), P(0, 0, s), Vector3.Up, 1.3f, 0.325f, new Color(0.45f, 0.45f, 0.45f, 0.9f), 0, 0.02f);
-            k.Decal(Marks.KeepClear, P(1.35f, h - 0.62f, s * (b + 0.025f)), P(0, 0, s), Vector3.Up, 0.7f, 0.175f, null, 0, 0.004f);
+            k.Decal(Marks.KeepClear, P(1.35f, h - 0.55f, s * (b + 0.022f)), P(0, 0, s), Vector3.Up, 0.7f, 0.175f, null, 0, 0.004f);
             k.Decal(Marks.Runs, P(-0.6f, 1.55f, s * (half + 0.003f)), P(0, 0, s), Vector3.Up, 2.6f, 1.3f, new Color(1, 1, 1, 0.55f), 0, 0.012f);
             k.Decal(Marks.Scorch, P(-1.6f, h - 0.30f, s * 0.4f), Vector3.Up, Vector3.Right, 1.0f, 1.8f, new Color(1, 1, 1, 0.45f), 0, 0.03f);
         }
