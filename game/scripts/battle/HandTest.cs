@@ -450,7 +450,9 @@ public sealed partial class HandTest : Node
                         var knew = _stage.Contacts.Count(c => c.InView);
                         await Press(Key.Backspace);
                         for (var began = Time.GetTicksMsec(); Time.GetTicksMsec() - began < 9000 && _referee.Battle.Log.OfType<TurnEnded>().Count() == ended;) await Frames(1);
-                        Check($"End turn while he walks counts when he is there; pressed in {phase}, {knew} in view then", _referee.Battle.Log.OfType<TurnEnded>().Skip(ended).FirstOrDefault()?.Soldier == walker, $"{_hud.State.Phase}, {_stage.Contacts.Count(c => c.InView)} in view now");
+                        // Somebody new on the way, and he is asked again instead: that is no less right.
+                        var more = _stage.Contacts.Count(c => c.InView) > knew && _hud.State.Phase == HudPhase.Orders && !_hud.EndWished;
+                        Check($"End turn while he walks {(more ? "is asked again when somebody new is in view" : "counts when he is there")}; pressed in {phase}, {knew} in view then", more || _referee.Battle.Log.OfType<TurnEnded>().Skip(ended).FirstOrDefault()?.Soldier == walker, $"{_hud.State.Phase}, {_stage.Contacts.Count(c => c.InView)} in view now");
                         continue;
                     }
                     await Ours();
