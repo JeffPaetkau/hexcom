@@ -44,7 +44,7 @@ public partial class Soldier
         if (_motion is VaultMotion over) { _aside += (over.Off(Away) - _aside).LimitLength(2.5f * dt); return; }
         if (_motion is ClimbMotion) _asideWanted = Vector3.Zero;
         else if (_gait.Active || covered > 0) _asideWanted = Away(ground, WalkRoom);
-        else if (_lean == null) _asideWanted = _rest.Aside;
+        else if (_lean == null) _asideWanted = _seat != null ? Vector3.Zero : _rest.Aside;
         float k = covered > 0 ? 1 - Mathf.Exp(-covered / 0.14f) : 1 - Mathf.Exp(-dt / 0.13f);
         Vector3 step = (_asideWanted - _aside) * k;
         float most = Mathf.Max(covered * 0.7f, 0.9f * dt);
@@ -156,7 +156,8 @@ public partial class Soldier
     private Pose Still(Rest rest)
     {
         bool down = Stance == SoldierStance.Crouched;
-        Pose p = _target != null ? Postures.Aiming(down, _aimUp, _weapon) : down ? Postures.Crouched(Mood, _weapon) : Postures.Standing(Mood, _weapon);
+        Pose p = _target != null ? Postures.Aiming(down, _aimUp, _weapon) : down ? Postures.Crouched(Carriage, _weapon) : Postures.Standing(Carriage, _weapon);
+        if (_target == null) Own(ref p, down);
         if (rest.Back > 0) { p.FootL.Z += rest.Back; p.FootR.Z -= down ? 0 : rest.Back * 0.3f; }
         p.Pelvis.Y += rest.Rise;
         if (rest.Mirror) SwapLegs(ref p);
@@ -184,7 +185,7 @@ public partial class Soldier
     /// </summary>
     private void GuardWeapon(ref Pose p, float dt)
     {
-        if (Barrier == null || _fallen != null || _motion?.Share != null || Leaning || p.Slung > 0.05f
+        if (Barrier == null || _fallen != null || _motion?.Share != null || Leaning || Seated || p.Slung > 0.05f || p.RightOn < 0.5f
             || p.Aiming > 0.05f && _target != null && Mathf.Abs(Mathf.AngleDifference(Yaw, WantsYaw)) < 0.15f)
         {
             _guard = Mathf.MoveToward(_guard, 0, dt / 0.15f);
@@ -259,7 +260,7 @@ public partial class Soldier
     /// <summary>What of him came to be in something after all, a knee or an elbow going past, moves him aside by so much. His boots stay where they are.</summary>
     private bool Squeeze()
     {
-        if (_close <= 0 || Barrier is not { } barrier || Away is not { } away || _lean != null || _target != null || _fallen != null || _motion?.Share != null) return false;
+        if (_close <= 0 || Barrier is not { } barrier || Away is not { } away || _lean != null || Seated || _target != null || _fallen != null || _motion?.Share != null) return false;
         Vector3 push = Vector3.Zero;
         foreach (int i in Squeezed) Out(_solver.Joints[i]);
         for (int i = 0; i <= 3; i++) Out(_solver.Gun * _weapon.Butt.Lerp(_weapon.Muzzle, i / 3f));

@@ -185,12 +185,12 @@ public partial class Soldier
 
         // Beside something he has no room to sway about in.
         float room = 1 - 0.75f * _close;
-        easy *= room;
+        easy *= room * (1 - _idles);
         if (still > 0.001f) Waiting(life).Times(easy * still * (1 - 0.45f * _crouch)).AddTo(ref p);
 
         // Eyes: he looks somewhere, stays on it, and looks elsewhere. The chest goes a little with them, later.
         float beat = (_clockOfLife + _seed) / (Mood == SoldierMood.Relaxed ? 3.4f : 2.1f), n = Mathf.Floor(beat), f = Mathf.SmoothStep(0.0f, 0.13f, beat - n), g = Mathf.SmoothStep(0.06f, 0.34f, beat - n);
-        float eyes = Mood == SoldierMood.Relaxed ? 1 : _target == null ? 0.7f : 0.05f;
+        float eyes = Mood == SoldierMood.Relaxed ? 1 - 0.85f * _idles : _target == null ? 0.7f : 0.05f;
         p.Head.Y += Mathf.Lerp(Glance(n - 1), Glance(n), f) * eyes * (1 - 0.45f * walks);
         p.Head.X += Mathf.Lerp(Glance(n + 40), Glance(n + 41), f) * 0.12f * eyes;
         p.Chest.Y += Mathf.Lerp(Glance(n - 1), Glance(n), g) * 0.16f * eyes * still * room;

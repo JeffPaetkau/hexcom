@@ -66,6 +66,7 @@ public partial class Soldier : Node3D
         s.Scale = Vector3.One * look.Stature;
         s._body = new SoldierBody(s, look, s._weapon);
         s._gait.Be(new Manner((int)(s._luck.Randi() % 100000), s._luck.RandfRange(0.95f, 1.05f), s._luck.RandfRange(0.8f, 1.2f), s._luck.RandfRange(-1.5f, 2.5f)));
+        if (look.Faction == Faction.Enemy) s._solver.Behind = 0.185f;
         s._feet.Landed += (_, at) => s.Cue?.Invoke(SoldierCue.Step, at);
         return s;
     }
@@ -203,7 +204,12 @@ public partial class Soldier : Node3D
     }
 
     /// <summary>Changes how he carries himself, blending into it. Takes effect at once.</summary>
-    public void SetMood(SoldierMood mood) => Mood = mood;
+    public void SetMood(SoldierMood mood)
+    {
+        SoldierMood was = Mood;
+        Mood = mood;
+        if (mood != was) Startle(was);
+    }
 
     /// <summary>Weapon up and on the target until <see cref="LowerWeapon"/>, a walk or a turn. Ends when it is there.</summary>
     public Task AimAt(Vector3 target) => Do(new FaceMotion(s => s.YawTo(target)), begin: s => { s._target = target; s._leaning = false; });
@@ -442,7 +448,7 @@ public partial class Soldier : Node3D
 
     private Pose Wanted()
     {
-        Pose still = Still(_leaning ? default : _rest);
+        Pose still = Idly(Still(_leaning ? default : _rest));
         if (_walking <= 0.001f) return still;
         Pose walks = Postures.Walking(Stance == SoldierStance.Crouched, _pace, Mood, _weapon);
         return Pose.Lerp(still, walks, _walking);
@@ -452,6 +458,7 @@ public partial class Soldier : Node3D
     {
         _clockOfLife += life;
         FeelTheWall(life);
+        Idle(life);
         if (_close > 0 && act < dt) act = Mathf.Lerp(act, dt, _close);
         while (_motion == null && _queue.Count > 0)
         {

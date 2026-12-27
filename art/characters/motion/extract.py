@@ -311,6 +311,83 @@ def fall(path, a, b, every=1 / 30, low_legs={}, ahead=0):
     return out
 
 
+ARMS = 0.632                              # our rig's upper arm and forearm
+
+
+def idling(name, a, b, arms, every=1 / 12, most=0.40, turn=40):
+    """A stretch of somebody waiting: his body outright and not as a change, where his feet are planted one after the other, and what his hands do.
+
+    A guard's facing says where he looks, so whoever turned right round here turns only so far, and stays near his place. arms: "both" hands stay on
+    the weapon, "one" (the right) does, or "none" and it hangs on its sling.
+    """
+    m, t = Man(path(name)), Take(path(name), 0.0564 if "_ID" not in name else 0.01)
+    at = np.arange(a, b, every) / m.dt
+    heading = np.radians(np.median(sample(m.turns[0], at)[:, 1])); centre = np.median(sample(m.hips, at), 0) * [1, 0, 1]
+    every_frame = np.arange(int(at[0]), int(at[-1]) + 1).astype(float)
+    whole = m.body(every_frame, np.full(len(every_frame), heading), centre)
+    own = whole[:, 4].copy(); less = turn * np.tanh(own / turn) - own
+    near = min(1, most / max(1e-6, np.abs(whole[:, [0, 2]]).max()))
+    walks = whole[:, [0, 2]].copy()
+    for k in (4, 7, 10): whole[:, k] += less
+    whole[:, [0, 2]] *= near
+    # As tall as our own man when he stands up straight.
+    whole[:, 1] += 1.014 - np.percentile(whole[:, 1], 90)
+    whole[:, 1] = np.maximum(whole[:, 1], 0.93)
+    c, s = np.cos(heading), np.sin(heading); f0 = int(every_frame[0])
+    plants = [[], []]
+    for side in (0, 1):
+        ball, _ = boot(m, side, every_frame, np.full(len(every_frame), heading))
+        off = ball - centre; ball = np.stack([off[:, 0] * c - off[:, 2] * s, off[:, 0] * s + off[:, 2] * c], 1)
+        toe = m.toes[side] - m.ankles[side]; foot = np.degrees(np.arctan2(-toe[:, 0], -toe[:, 2]))[f0:f0 + len(every_frame)] - np.degrees(heading)
+        foot = (foot + 180) % 360 - 180
+        for i0, i1 in m.contacts(side):
+            i0, i1 = max(i0 - f0, 0), min(i1 - f0, len(every_frame) - 1)
+            if i1 - i0 < 12: continue
+            k = (i0 + i1) // 2; d = np.radians(np.median(less[i0:i1]))
+            r = np.median(ball[i0:i1], 0) - np.median(walks[i0:i1], 0)
+            r = np.array([r[0] * np.cos(d) + r[1] * np.sin(d), -r[0] * np.sin(d) + r[1] * np.cos(d)])
+            place = np.median(whole[i0:i1][:, [0, 2]], 0) + r
+            yaw = np.median(foot[i0:i1]) + np.degrees(d)
+            hip = np.median(whole[i0:i1, 4]); yaw = hip + np.clip(yaw - hip, -32 if side == 0 else -30, 30 if side == 0 else 32)
+            # No boot stands on the other or crosses it, and none further out than a man stands.
+            h = np.radians(hip); right = np.array([np.cos(h), -np.sin(h)]); behind = np.array([np.sin(h), np.cos(h)])
+            q = place - np.median(whole[i0:i1][:, [0, 2]], 0); out = np.clip((q @ right) * (1 if side else -1), 0.105, 0.24); back = np.clip(q @ behind, -0.34, 0.12)
+            place = np.median(whole[i0:i1][:, [0, 2]], 0) + right * out * (1 if side else -1) + behind * back
+            last = plants[side][-1] if plants[side] else None
+            if last and np.hypot(*(last[1] - place)) < 0.05 and abs(last[2] - yaw) < 12: last[3] = i1; continue
+            plants[side].append([i0, place, yaw, i1])
+    # He is off to the next place from the moment he leaves this one.
+    feet = []
+    for side in (0, 1):
+        rows = np.zeros((len(at), 4)); p = plants[side]; tilt = smooth(m.pitch[side], 9)
+        for n, x in enumerate(at):
+            i = x - f0; k = 0
+            while k < len(p) - 1 and i > p[k][3]: k += 1
+            stands = p[k][0] <= i <= p[k][3]
+            rows[n] = (p[k][1][0], p[k][2], p[k][1][1], np.clip(tilt[int(x)] - 4, 0, 30) if stands else 0)
+        rows[:, 3] = smooth(rows[:, 3], 3); feet.append(rows)
+    real = at * m.dt / t.dt
+    chest = t.frame("Spine1", "Chest4"); hands = []
+    sh = [t.joint("LeftArm", "LeftShoulder"), t.joint("RightArm", "RightShoulder")]; el = [t.joint("LeftForeArm", "LeftElbow"), t.joint("RightForeArm", "RightElbow")]; ha = [t.joint("LeftHand", "LeftWrist"), t.joint("RightHand", "RightWrist")]
+    span = np.mean([np.linalg.norm(sh[k] - el[k], axis=1) + np.linalg.norm(el[k] - ha[k], axis=1) for k in (0, 1)])
+    size = ARMS / span; i = np.clip(np.round(real).astype(int), 0, len(t) - 1)
+    for k in (0, 1):
+        into = chest[i].transpose(0, 2, 1); side = 1 if k else -1
+        wrist = np.einsum("fij,fj->fi", into, ha[k][i] - sh[k][i]) * size + [side * 0.2114, 0, 0]
+        elbow = np.einsum("fij,fj->fi", into, el[k][i] - sh[k][i]) * size
+        fore = wrist - elbow - [side * 0.2114, 0, 0]; fore /= np.linalg.norm(fore, axis=1)[:, None]
+        palm = wrist + fore * 0.075
+        # Not in his own kit: round him there is a hand's breadth of belt and pouches more than there was round the man recorded.
+        low = np.clip((-palm[:, 1] - 0.10) / 0.12, 0, 1); near_ = np.sqrt((palm[:, 0] / 0.265) ** 2 + (palm[:, 2] / 0.215) ** 2)
+        out = 1 + low * (np.maximum(1, 1 / np.maximum(near_, 0.3)) - 1)
+        palm[:, 0] *= out; palm[:, 2] *= out
+        hands.append(np.concatenate([smooth(palm, 3), smooth(elbow, 3), smooth(fore, 3)], 1))
+    body = smooth(sample(whole, at - f0), 3)
+    def short(v, metres): return [round(float(x), 3 if i % v.shape[1] in metres else 1) for i, x in enumerate(v.ravel())]
+    return {"from": m.name, "every": every, "arms": arms, "body": short(body, (0, 1, 2)), "feet": [short(f, (0, 2)) for f in feet], "hands": [[round(float(x), 2) for x in h.ravel()] for h in hands],
+            "says": [m.name, round(len(at) * every, 1), "steps", sum(len(p) - 1 for p in plants), "yaw", round(float(np.ptp(body[:, 4]))), "head", round(float(np.ptp(body[:, 10])))]}
+
+
 def quaternion(m):
     t = np.trace(m)
     if t > 0:
@@ -371,6 +448,12 @@ CROUCHED = ("136_09", "77_14", "77_01", "139_29")
 RUNS = ("35_17", "16_35", "77_10", "143_03", "143_02", "127_05", "16_55", "127_33", "127_25")
 
 
+# People waiting. What the arms do says how the weapon is carried meanwhile.
+IDLE = [("137_28", 0.2, 15.6, "none"), ("137_28", 15.6, 30.8, "none"), ("137_41", 0.2, 17.4, "one"), ("137_41", 17.6, 43.0, "none"), ("111_28", 0.3, 15.7, "none"), ("113_21", 0.2, 11.2, "both"),
+        ("18_08", 0.2, 9.8, "none"), ("139_02", 0.2, 7.6, "both"), ("40_10", 0.3, 16.0, "one"), ("40_10", 16.8, 30.0, "none"), ("40_10", 35.6, 51.4, "none"), ("40_11", 0.3, 17.0, "both"), ("40_11", 17.4, 31.4, "none"),
+        ("40_11", 32.4, 49.8, "one"), ("82_08", 0.3, 9.0, "both")]
+
+
 def main():
     found = {"walk": [], "jog": [], "run": [], "crouch": []}; stands, starts, stops = [], [], []
     names = {os.path.basename(p)[:-4] for r in ROOTS for p in glob.glob(r + "/cmu*/*.bvh")} | {os.path.basename(p)[:-4] for p in glob.glob(ROOTS[1] + "/100style_idle/*_ID.bvh")}
@@ -398,6 +481,7 @@ def main():
     own = [w for w in found["walk"] if "_ID" not in w["from"]]
     data = {"walk": spread(own, 12) + spread([w for w in found["walk"] if "_ID" in w["from"]], 8), "jog": spread(found["jog"], 8), "run": spread(found["run"], 8), "crouch": spread(found["crouch"], 14),
             "start": spread(starts, 8), "stop": spread(stops, 8), "stand": stands[:18],
+            "idle": [idling(*x) for x in IDLE],
             "duck": [stretch(Man(path("77_09")), 3.58, 4.24)], "down": [stretch(Man(path("139_07")), 0.80, 1.70), stretch(Man(path("77_01")), 0.90, 1.90)], "up": [stretch(Man(path("139_07")), 2.75, 3.50)],
             "fall": [fall(path("90_18"), 0.55, 1.75, low_legs={"ankles": 0.10, "toes": 0.035, "knees": 0.075}), fall(path("90_16"), 3.68, 4.6, ahead=0.45, low_legs={"ankles": 0.09, "toes": 0.04, "knees": 0.075})]}
     late = turning(Man(path("69_16"))); print("turning on the spot: chest and hips behind the head by", np.median(late, 0).round(2), "s, from", len(late), "quarter turns")
@@ -409,7 +493,8 @@ def main():
         print(k, "speed", [float(c["speed"]) for c in w], "hip", round(float(np.mean([c["hip"] for c in w])), 3), "lean", np.mean([c["lean"] for c in w], 0).round(1))
         print("   body swing:", np.mean([np.ptp(c["body"], 0) / 2 for c in w], 0).round(3))
         print("   tilt lifted, highest, landing", np.mean([[f["tilt"][0], f["tilt"].max(), f["tilt"][-1]] for c in w for f in c["feet"]], 0).round(1), "rise", np.mean([f["rise"].max() for c in w for f in c["feet"]]).round(3), "out", np.mean([f["out"] for c in w for f in c["feet"]]).round(3))
-    print("duck", data["duck"][0]["body"][[3, 6, 9, 11]].round(2)); print("stand from", [(s["from"], len(s["body"])) for s in data["stand"]])
+    print("duck", data["duck"][0]["body"][[3, 6, 9, 11]].round(2)); print("idle:", [x["says"] for x in data["idle"]])
+    print("stand from", [(s["from"], len(s["body"])) for s in data["stand"]])
 
 
 if __name__ == "__main__": main()
