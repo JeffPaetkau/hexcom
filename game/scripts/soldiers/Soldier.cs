@@ -136,6 +136,7 @@ public partial class Soldier : Node3D
     {
         _target = null; _driven = false;
         ForgetLean();
+        ForgetWalls();
         GlobalPosition = at;
         Yaw = WantsYaw = -Mathf.DegToRad(bearingDegrees);
         _gait.Stop(); _walking = 0; _started = false;
@@ -170,7 +171,9 @@ public partial class Soldier : Node3D
     /// <see cref="Move"/> says meanwhile.
     /// </summary>
     /// <param name="middle">How far along the way the middle of the thing is, 0 to 1.</param>
-    public void MoveOver(Vector3 to, float height, float middle, float share) => Carry(share, () => new VaultMotion(to, height, middle));
+    /// <param name="thick">How much of the way it takes up, metres.</param>
+    /// <param name="clear">The height that is open above the top of it.</param>
+    public void MoveOver(Vector3 to, float height, float middle, float thick, float clear, float share) => Carry(share, () => new VaultMotion(to, height, middle, thick, clear));
 
     /// <summary>The same for a ladder.</summary>
     public void MoveUp(Vector3 to, float share) => Carry(share, () => new ClimbMotion(to, null));
@@ -306,7 +309,7 @@ public partial class Soldier : Node3D
     internal float Yaw { get => Rotation.Y; set => Rotation = new Vector3(0, value, 0); }
     internal float WantsYaw { get; set; }
     internal bool FeetSettled => _feet.Settled;
-    internal Vector3 Ground0 => GlobalPosition - _shifted;
+    internal Vector3 Ground0 => GlobalPosition - _shifted - _asideIn;
     internal SoldierHighlight Shown => _body?.Mode ?? SoldierHighlight.None;
 
     internal float YawTo(Vector3 target)
@@ -315,7 +318,7 @@ public partial class Soldier : Node3D
         return d.LengthSquared() < 0.01f ? Yaw : Route.Heading(d);
     }
 
-    internal void Place(Vector3 at) => GlobalPosition = at + _shifted;
+    internal void Place(Vector3 at) => GlobalPosition = at + _shifted + _asideIn;
 
     internal void Say(SoldierCue cue) => Cue?.Invoke(cue, cue == SoldierCue.Fell ? GlobalPosition : HandPosition);
 
@@ -353,8 +356,8 @@ public partial class Soldier : Node3D
     internal void PlantFeet()
     {
         Pose p = Wanted();
-        _feet.Put(0, FootSpot(p.FootL), Yaw + Mathf.DegToRad(p.FootL.Y));
-        _feet.Put(1, FootSpot(p.FootR), Yaw + Mathf.DegToRad(p.FootR.Y));
+        _feet.Put(0, Spared(FootSpot(p.FootL)), Yaw + Mathf.DegToRad(p.FootL.Y));
+        _feet.Put(1, Spared(FootSpot(p.FootR)), Yaw + Mathf.DegToRad(p.FootR.Y));
         Cue?.Invoke(SoldierCue.Step, GlobalPosition);
     }
 
@@ -448,9 +451,22 @@ public partial class Soldier : Node3D
 
     private void Drive(Vector3 at, float dt)
     {
-        if (_motion is { Share: not null }) return;
-        Vector3 step = at - GlobalPosition;
+        if (_motion is { Share: not null })
+        {
+            StandOff(at, 0, dt);
+            return;
+        }
+
+        Vector3 step = at - GlobalPosition, was = _aside;
         float covered = new Vector2(step.X, step.Z).Length();
+        if (covered > 1 && !_drivenMoving)
+        {
+            // Not walked but set down there: he went while nobody was looking.
+            ForgetWalls();
+            was = Vector3.Zero;
+        }
+
+        StandOff(at, _drivenMoving && covered > 1e-4f ? covered : 0, dt);
         if (_drivenMoving && covered > 1e-4f)
         {
             _drivenIdle = 0;
@@ -458,8 +474,9 @@ public partial class Soldier : Node3D
             _drivenDir = _drivenDir.Lerp(way.Normalized(), Mathf.Clamp(covered / 0.15f, 0.2f, 1)).Normalized();
             WantsYaw = _drivenYaw;
             float slope = covered > 1e-3f ? step.Y / covered : 0;
-            Vector3 dir = _drivenDir;
-            Stride(at, covered, _pace, ahead => (at + dir * ahead + Vector3.Up * (slope * ahead), Route.Heading(dir)));
+            Vector3 dir = _drivenDir, drawn = at + _aside;
+            Stride(drawn, ((step + _aside - was) with { Y = 0 }).Length(), _pace, ahead => (Spared(drawn + dir * ahead + Vector3.Up * (slope * ahead)), Route.Heading(dir)));
+            GlobalPosition = at;
             return;
         }
 
@@ -485,10 +502,10 @@ public partial class Soldier : Node3D
 
     private Pose Wanted()
     {
-        bool down = Stance == SoldierStance.Crouched;
-        Pose still = _target != null ? Postures.Aiming(down, _aimUp, _weapon)
-            : down ? Postures.Crouched(Mood, _weapon) : Postures.Standing(Mood, _weapon);
-        return _walking > 0.001f ? Pose.Lerp(still, Postures.Walking(down, _pace, Mood, _weapon), _walking) : still;
+        Pose still = Still(_leaning ? default : _rest);
+        if (_walking <= 0.001f) return still;
+        Pose walks = Postures.Walking(Stance == SoldierStance.Crouched, _pace, Mood, _weapon);
+        return Pose.Lerp(still, walks, _walking);
     }
 
     private void Tick(float dt)
@@ -504,6 +521,8 @@ public partial class Soldier : Node3D
         Motion? finished = null;
         if (_motion is { } m && m.Step(this, m.Share is { } share ? Mathf.Max(0, share * m.Whole - m.Time) : dt)) finished = m;
 
+        if (!_driven && _fallen == null) StandOff(Ground0, 0, dt);
+        PutAside();
         LeanOn(dt);
         SlideAsHeFalls(dt);
         MindTheWall(dt);
@@ -533,6 +552,8 @@ public partial class Soldier : Node3D
         if (_fallen == null) Live(ref p, dt);
         if (_motion is { } now) now.Shape(this, ref p);
         else if (_fallen is { } f) f.Shape(this, ref p);
+        Curb(ref p, dt);
+        GuardWeapon(ref p, dt);
         LeanPose(ref p);
         Springs(ref p, dt);
 
@@ -544,7 +565,7 @@ public partial class Soldier : Node3D
             if (_lean is { } lean) LeanLegs(ref legs, lean, Ease(_out));
             (Vector3 l, Vector3 r, float heel) = Brace ?? (legs.FootL, legs.FootR, legs.HeelR);
             hurry *= LeanHurry;
-            _feet.Stand(dt, FootSpot(l) + LeanLag(0), Yaw + Mathf.DegToRad(l.Y), legs.HeelL, FootSpot(r) + LeanLag(1), Yaw + Mathf.DegToRad(r.Y), heel, hurry);
+            _feet.Stand(dt, Spared(FootSpot(l) + LeanLag(0)), Yaw + Mathf.DegToRad(l.Y), legs.HeelL, Spared(FootSpot(r) + LeanLag(1)), Yaw + Mathf.DegToRad(r.Y), heel, hurry);
         }
 
         _solver.Solve(p, Boot(0), Boot(1), _weapon, aim, _kick);

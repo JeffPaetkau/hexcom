@@ -264,15 +264,18 @@ public partial class RaidScene : Node3D
         _referee.Prepare = _survey.Prepare;
         var wardrobe = _wardrobe = new Wardrobe(_roster);
         var solids = _solids = new Solids(_site);
-        _cast = new Cast(_stage, _footing, (id, side, role) => _asked.Headless ? new PegFigure(side, role ?? Role.Sentry) : new SoldierFigure(wardrobe.Of(id, side, role), solids.Depth));
+        var barriers = new Solids(_site, fences: true);
+        _cast = new Cast(_stage, _footing, (id, side, role) => _asked.Headless && !_asked.WallWatch ? new PegFigure(side, role ?? Role.Sentry) : new SoldierFigure(wardrobe.Of(id, side, role), solids, barriers));
         AddChild(_cast);
 
-        _playback = new Playback(_referee, _stage, _cast, _eye, _site, _effects, _marks, _hud, _footing) { Instant = _asked.Headless };
+        _playback = new Playback(_referee, _stage, _cast, _eye, _site, _effects, _marks, _hud, _footing) { Instant = _asked.Headless && !_asked.WallWatch };
         AddChild(_playback);
         _playback.Played += e =>
         {
             _still = 0;
             _tips.Heed(e, _stage);
+            // What was shown, in the log: when somebody says that a thing looked wrong it can be found again.
+            if (!_asked.Unattended && e is not (NoiseHeard or ContactChanged)) GD.Print($"  {e}");
         };
 
         _intent = new Intent(_referee, _stage, _survey, _cast, _camera, _site, _hud, _footing) { Hands = !_asked.Unattended || _asked.HandTest };
@@ -679,6 +682,8 @@ public partial class RaidScene : Node3D
         if (_started) _feed.Refresh(PhaseNow());
         Lap("feed");
         PoseForTheShot();
+        if (_asked.FilmVaults) FilmVaults();
+        if (_asked.WallWatch) (_wallWatch ??= new WallWatch(new Solids(_site, fences: true))).Look(_cast, Engine.GetProcessFrames());
 
         if (_aimed > 0 && --_aimed == 0 && _intent is { Mode: Mode.Aim, Target: { } aim } && _cast.Of(aim) is { } enemy && _survey.Active is { } shooter)
             _eye.LookWithin(_hud.FreeArea, _footing.At(shooter.Hex), enemy.Feet, true);
@@ -775,6 +780,11 @@ public partial class RaidScene : Node3D
         {
             _intent.Choose("grenade");
             _intent.CursorAt = _footing.At(old.Place);
+        }
+        if (_asked is { Scenario: "vault", FilmVaults: true } && Scenarios.OverAWall(_battle) is { } over)
+        {
+            _intent.Give(over);
+            return;
         }
         if (_asked.Hover is { } at) _intent.CursorAt = new Vector3(at.X, _site.HeightAt(at.X, at.Y), at.Y);
         if (_asked.Shot is null || _asked.When is not null || _pictures.Waiting) return;

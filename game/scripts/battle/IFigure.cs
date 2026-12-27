@@ -22,7 +22,9 @@ public enum Deed { Throw, Reload, Cool, Use, Call }
 /// <summary>Something in the way that is climbed and not walked.</summary>
 /// <param name="Height">Of its top above his feet; null for a ladder.</param>
 /// <param name="Middle">How far along the way the middle of it is, 0 to 1.</param>
-public sealed record Crossing(Vector3 From, Vector3 To, float? Height, float Middle = 0.5f);
+/// <param name="Thick">How much of the way it takes up, metres.</param>
+/// <param name="Clear">The height that is open above its top: a window has a lintel.</param>
+public sealed record Crossing(Vector3 From, Vector3 To, float? Height, float Middle = 0.5f, float Thick = 0.3f, float Clear = 9f);
 
 /// <summary>What the playback asks of a soldier's body. One implementation wraps the soldiers' own figures; the other is a peg for the time before them.</summary>
 public interface IFigure
