@@ -9,6 +9,7 @@ setting. No campaign yet.
 | Read | For |
 |---|---|
 | [docs/design.md](docs/design.md) | **what the game is now**: every rule, decided or proposed. It wins over anything older |
+| [docs/look.md](docs/look.md) | **photorealism, the current focus**: how it should look, sound and move |
 | [docs/state.md](docs/state.md) | where it stands today, what is open, what Jeff has to judge |
 | [docs/build.md](docs/build.md) | how the code is split, who owns which files, how to build, test and take pictures |
 | [README.md](README.md) | running it, controls, capture flags |
