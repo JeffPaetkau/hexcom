@@ -1,0 +1,108 @@
+seed 41 night 41 way pad
+move 41.57,-21.00 walk
+crouch
+end
+move 38,-20 w
+crouch
+end
+move 40,-20 w
+crouch
+end
+move 38.97,-23.50 w
+crouch
+end
+move 27,-19 w
+crouch
+end
+move 24,-19 w
+crouch
+end
+end
+move 34,-19 w
+crouch
+end
+fire E2 snap
+fire E2 standard
+fire E2 snap
+end
+throw 12.5,-19.6
+move 17,-18 w
+crouch
+end
+watch 180 120
+move 22,-17 w
+crouch
+end
+move 12,-19 w
+crouch
+watch 270 120
+throw 6,-18
+watch 260 120
+watch 225 180
+watch 200 180
+move 17,-20 w
+fire E6 snap
+fire E6 snap
+end
+watch 270 120
+move 21,-19 c
+throw 10,-5
+move 23,-18 w
+crouch
+end
+watch 200 180
+watch 270 120
+move 11,-20 w
+move 9,-19 w
+turn 270
+end
+watch 200 180
+watch 215 180
+move 7,-18.5 w
+fire E4 standard
+fire E4 standard
+end
+move 6,-19 w
+fire E4 burst
+move 5,-18 w
+move 4.5,-17 w
+crouch
+end
+watch 190 180
+watch 215 180
+use
+move 15,-19.5 w
+crouch
+end
+move 22,-20 w
+crouch
+end
+watch 225 180
+watch 210 180
+move 34,-17 w
+end
+move 34,-16 w
+crouch
+end
+end
+move 33,-18 w
+crouch
+end
+move 47.63,-32.50 w
+move 44.17,-27.50 w
+end
+move 44.17,-23.50 w
+crouch
+end
+move 48,-29 w
+end
+move 48,-33 w
+use
+move 50.5,-36 w
+leave
+move 51.10,-37.50 w
+leave
+move 48.50,-34.00 w
+end
+move 51.10,-37.50 w
+leave

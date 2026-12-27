@@ -1,0 +1,127 @@
+seed 202 night 202 way gap level normal force trainees
+move -38.11,-26.00 crouch
+end
+move -32.91,-29.00 crouch
+end
+move -38.11,-24.00 crouch
+end
+move -33.77,-28.50 crouch
+end
+move -28.58,-25.50 crouch
+end
+move -35.51,-19.50 crouch
+end
+move -35.51,-21.50 crouch
+end
+move -32.91,-22.00 crouch
+end
+move -31.18,-14.00 crouch
+end
+move -32.91,-15.00 crouch
+move -32.04,-13.50 crouch
+end
+move -32.04,-12.50 crouch
+end
+move -26.85,-21.50 crouch
+end
+move -26.85,-8.50 crouch
+end
+move -25.11,-10.50 crouch
+move -25.11,-7.50 crouch
+end
+move -25.11,-8.50 crouch
+end
+move -26.85,-10.50 crouch
+end
+end
+move -23,-5 crouch
+door barracks-north
+gas -20,0
+door barracks-north
+end
+end
+end
+answer Reyes hold
+answer all hold
+answer all hold
+move -28,-7 crouch
+end
+end
+fire E4 aimed pistol
+end
+move -18.19,-11.50 crouch
+end
+move -19.92,-12.50 crouch
+end
+move -16.45,-10.50 crouch
+end
+move -20.78,-11.00 crouch
+end
+move -11.26,-15.50 crouch
+end
+move -11.26,-14.50 crouch
+end
+move -9.53,-18.50 crouch
+move -10.39,-19.00 crouch
+end
+move -12.99,-15.50 crouch
+end
+move -11.26,-17.50 crouch
+end
+move -8,-20 crouch
+fire E1 aimed pistol
+end
+move -5.20,-19.00 crouch
+end
+move -4.33,-18.50 crouch
+end
+move -3.46,-17.00 crouch
+end
+move 0.00,-14.00 crouch
+end
+move 1.73,-14.00 crouch
+door main-core
+end
+move 5,-17 walk
+fire E6 snap pistol
+end
+move -3.46,-15.00 crouch
+move -1,-14 crouch
+end
+move 3,-14 crouch
+throw 5,-18
+move 3,-16 crouch
+end
+move 3.46,-17.00 crouch
+use
+end
+move 4,-15 crouch
+smoke 7,-18
+end
+move -9.53,-21.50 walk
+end
+move -10.39,-21.00 walk
+end
+move -7.79,-19.50 walk
+end
+move -25.11,-28.50 walk
+end
+move -21.65,-27.50 walk
+end
+move -23.38,-27.50 walk
+end
+move -38.11,-33.00 walk
+end
+move -38.11,-34.00 walk
+end
+move -38.97,-35.50 walk
+end
+move -48.50,-36.00 walk
+end
+move -47.63,-39.50 walk
+end
+move -45.03,-38.00 walk
+end
+leave
+leave
+leave

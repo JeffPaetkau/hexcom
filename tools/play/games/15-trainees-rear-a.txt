@@ -1,0 +1,87 @@
+seed 301 night 301 way rear level normal force trainees
+move -22.52,-33.00 crouch
+end
+move -22.52,-32.00 crouch
+end
+move -23.38,-30.50 crouch
+end
+move -20.78,-31.00 crouch
+end
+move -23.38,-28.50 crouch
+end
+move -18,-30 c
+end
+move -15,-28 w
+crouch
+end
+move -17,-28 w
+crouch
+end
+move -14,-22 w
+crouch
+end
+throw 1,-21
+end
+throw 1,-21
+move -12,-21 w
+end
+move -6,-21 w
+watch 120 120
+move -4,-17 w
+watch 165 120
+move -4,-19 w
+end
+move 0,-14 w
+watch 110 120
+move -6,-22 w
+end
+move 2,-14 w
+door main-core
+smoke 3,-15
+end
+crouch
+watch 100 120
+move 3,-16 w
+use
+move -3,-16 w
+end
+move -8,-19 w
+crouch
+watch 180 60
+move -7,-20 w
+end
+smoke -9,-13
+move -14,-28 w
+end
+move -15,-28 w
+end
+move -13,-28 w
+watch 110 120
+move -17.32,-30.00 w
+end
+move -25.98,-35.00 w
+end
+move -24.25,-34.00 w
+end
+move -27.71,-34.00 w
+end
+move -41.57,-35.00 walk
+end
+move -39.84,-34.00 walk
+end
+move -43.30,-36.00 walk
+end
+move -34.64,-33.00 walk
+end
+move -48.50,-37.00 walk
+end
+move -46.77,-38.00 walk
+end
+move -51.10,-36.50 walk
+end
+move -48.50,-40.00 walk
+end
+leave
+leave
+leave
+leave

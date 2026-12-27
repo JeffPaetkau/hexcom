@@ -1,0 +1,102 @@
+seed 204 night 204 way gate level hard
+move -13,33 c
+end
+move -16,35 c
+end
+move -15,39 c
+end
+watch 65 90
+move -6,35 w
+fire E1 burst
+crouch
+end
+move -12,35 w
+fire E1 aimed
+crouch
+end
+move -14,39 c
+watch E2 70
+move -12,38 c
+watch 30 130
+answer Oka 1
+answer Lin 2
+move -4,31 w
+crouch
+watch 10 120
+move -12,37 w
+turn E4
+fire E4 aimed
+crouch
+end
+move -9,37 w
+crouch
+watch 25 120
+watch 5 120
+end
+end
+end
+watch 20 120
+answer Mor 3
+answer Oka 3
+move 0,24 w
+move -2,25 w
+crouch
+watch 280 130
+fire E3 aimed
+fire E3 snap
+move -12,36 c
+end
+move -10,36 c
+fire E3 aimed
+move -10,35 c
+end
+fire E3 standard
+move -13,36 c
+end
+end
+move -10,36 c
+turn E3
+move -10,35 c
+end
+move -13,32 c
+move -14,33 c
+watch 350 120
+watch 0 130
+smoke 0,26
+move -6,31 w
+end
+move -5,33 w
+turn E5
+fire E5 standard
+crouch
+end
+watch 345 120
+move -7,32 w
+fire E5 standard
+end
+move -10,35 w
+crouch
+end
+smoke -10,30
+move -15,35 w
+end
+move -13,36 w
+end
+move -20,33 w
+end
+move -31.18,36.00 walk
+end
+move -32.04,36.50 walk
+end
+move -30.31,34.50 walk
+end
+move -33.77,38.50 walk
+end
+move -48.50,37.00 walk
+leave
+move -48.50,39.00 walk
+end
+move -50.23,38.00 walk
+end
+leave
+leave

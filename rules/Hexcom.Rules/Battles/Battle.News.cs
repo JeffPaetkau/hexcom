@@ -31,7 +31,7 @@ public sealed partial class Battle
     }
 
     private bool KnowsOfFall(Soldier friend, Soldier fallen)
-        => Metres(friend.Hex, fallen.Hex) <= Rules.Noticing.FallMetres || SeesBody(friend, fallen);
+        => !_fellQuietly.Contains(fallen.Id) && Metres(friend.Hex, fallen.Hex) <= Rules.Noticing.FallMetres || SeesBody(friend, fallen) || _bodiesFound.Contains((friend.Id, fallen.Id));
 
     /// <summary>Whether he can say such a thing from what he has seen and heard himself, or for the core, been told.</summary>
     private bool CanTell(Soldier caller, Topic topic)

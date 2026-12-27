@@ -27,6 +27,15 @@ public sealed record OrderPlan(
     HeldArc? Keeps = null,
     SmokePlan? Smoke = null)
 {
+    /// <summary>For a canister of gas: how it would lie and who is believed to be in there.</summary>
+    public GasPlan? Gas { get; init; }
+
+    /// <summary>For the knife: how it stands.</summary>
+    public KnifePlan? Knife { get; init; }
+
+    /// <summary>For a shot or the knife at somebody who has just seen one of them, or is calling or at the alarm: whether it would land before he is through. Null for all others.</summary>
+    public bool? InTime { get; init; }
+
     public bool Allowed => Refusal is null;
 
     /// <summary>How many points he lacks for it: 0 when he has them, or when it is refused for another reason.</summary>
@@ -126,6 +135,14 @@ public sealed record Threat(int Enemy, double Chance, double OnTheWay, Stopper S
 /// <param name="DownChance">That it puts him down. Known only as far as his state is: a fresh man is assumed.</param>
 public sealed record ShotPlan(int Shooter, int Target, FireMode Mode, double Range, double Exposure, double Chance, double ExpectedDamage, double DownChance, bool BreaksGlass, IReadOnlyList<double> Rounds, Stopper StoppedBy = Stopper.None)
 {
+    /// <summary>What it is fired with, which need not be what he has in his hands.</summary>
+    public Firearm Weapon { get; init; } = Armoury.ServiceRifle;
+
+    /// <summary>
+    /// The man suspects nothing, is only just startled or has not made anybody out, and this is the weapon, the care and the distance for it: a hit puts an ordinary man down. As far as the shooter's side can tell; <see cref="DownChance"/> has it in it.
+    /// </summary>
+    public bool Unsuspecting { get; init; }
+
     /// <summary>He takes it leaning past a corner or over the top of something: where his head would be. Null if he shoots from where he stands.</summary>
     public Spot? LeansTo { get; init; }
 
@@ -141,6 +158,60 @@ public sealed record ShotPlan(int Shooter, int Target, FireMode Mode, double Ran
     /// <summary>The same in words, "Second attack this turn: 20 points worse", or null when it takes nothing.</summary>
     public string? Worse { get; init; }
 }
+
+/// <summary>From where somebody goes for another with a knife, and what the other knows of it.</summary>
+public enum KnifeFrom
+{
+    /// <summary>He has no idea of him, whichever way he faces. It is sure.</summary>
+    Unawares,
+
+    Behind,
+    TheSide,
+
+    /// <summary>He has just seen him and is still staring.</summary>
+    InFront,
+}
+
+/// <summary>How it stands to go for somebody with a knife, as far as the attacker's side can tell. If it fails he cries out and is in the fight.</summary>
+public sealed record KnifePlan(int By, int Target, double Chance, KnifeFrom From)
+{
+    public bool Sure => Chance >= 1;
+
+    /// <summary>Where he steps for it, if he is not beside him yet. The step is in the price.</summary>
+    public Hex? StepsTo { get; init; }
+}
+
+/// <summary>Gas that a side knows of.</summary>
+/// <param name="Thin">In the open: it makes one cough and no more.</param>
+/// <param name="GoneRound">The round at whose start it is gone, as the doors stand now. A door shut on it keeps it a round longer.</param>
+public sealed record GasCloud(Cloud Cloud, bool Thin, int GoneRound);
+
+/// <summary>Where gas would lie, if it comes down where it is likeliest to, and what it would do.</summary>
+/// <param name="Closed">Nothing stands open on it, so that it lasts longest.</param>
+/// <param name="Inside">Everybody believed to be where it may go, one's own included.</param>
+/// <param name="Core">The core lies in it. It does the core no harm.</param>
+public sealed record GasPlan(Cloud Cloud, bool Thin, bool Closed, int GoneRound, IReadOnlyList<GasVictim> Inside, bool Core, IReadOnlyList<BlastLanding> Landings);
+
+/// <param name="Chance">That he breathes it, and coughs: he can neither call, nor aim, nor act out of turn.</param>
+/// <param name="OutCold">That he is out cold when his turn comes, unless somebody opens a door on it and he is quick. Nothing in the open.</param>
+/// <param name="StillThere">How likely he is to be there at all. It is in the chances already.</param>
+public sealed record GasVictim(int Soldier, double Chance, double OutCold, double StillThere, int RoundsOld);
+
+public enum PressingKind
+{
+    /// <summary>He has just seen one of them and stares. What he will do nobody knows.</summary>
+    Staring,
+
+    /// <summary>He has got over it and is about to fire, turn or get down.</summary>
+    Acting,
+
+    Calling,
+    AtTheAlarm,
+}
+
+/// <summary>Something somebody is at that a side can see, and that a hit, gas or a knife would stop.</summary>
+/// <param name="Ticks">How long until he is through with it, by the battle's clock; for one who stares, until he begins to do anything.</param>
+public sealed record Pressing(int Soldier, PressingKind Kind, int Ticks);
 
 /// <summary>How something is thrown, straight at where it is aimed.</summary>
 /// <param name="From">Where it leaves his hand.</param>

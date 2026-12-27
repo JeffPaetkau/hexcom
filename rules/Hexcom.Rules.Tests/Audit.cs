@@ -72,6 +72,7 @@ public sealed class Audit
             _faced[s.Id].Add(s.Facing);
         }
 
+        foreach (var step in fresh.OfType<Stepped>()) Clear(step, what);
         People(what);
         foreach (var side in new[] { Side.Player, Side.Hostile })
             That(_battle.View(side).Field.Clouds.All(c => _battle.Field.Clouds.Contains(c)), what, $"{side} reckons with smoke that is not there");
@@ -88,6 +89,18 @@ public sealed class Audit
         if (!so) throw new InvalidOperationException($"{complaint}\n   after {what}");
     }
 
+    /// <summary>Nobody walks through anybody: nearer than half a metre to a living man he squeezes past, and says so.</summary>
+    private void Clear(Stepped step, string what)
+    {
+        if (!step.KnownTo.Includes(_battle.Everyone[step.Soldier].Side)) return;
+        foreach (var other in _battle.Everyone.Where(o => o.InPlay && o.Id != step.Soldier))
+        {
+            var there = _battle.Field.Stand(other.Hex);
+            if (Math.Abs(there.Y - step.ToSpot.Y) > 1.5 || Plan.DistanceTo(step.FromSpot.Plan, step.ToSpot.Plan, there.Plan) >= 0.5) continue;
+            That(step.Squeezes is not null, what, $"{step} goes through {other} at {there}");
+        }
+    }
+
     private void People(string what)
     {
         var here = _battle.Everyone.Where(s => s.InPlay).ToList();
@@ -95,7 +108,8 @@ public sealed class Audit
         {
             That(_battle.Field.CanStand(s.Hex), what, $"{s} stands where nobody can");
             That(s.Ap is >= 0 and <= 100 && s.Bank is >= 0 and <= 100, what, $"{s} has {s.Ap} and {s.Bank} banked");
-            That(s.Loaded >= 0 && (s.Weapon.HeatLimit == 0 || s.Heat <= s.Weapon.HeatLimit) && s.Grenades >= 0 && s.Smokes >= 0, what, $"{s}: {s.Loaded} loaded, heat {s.Heat}");
+            That(s.Loaded >= 0 && (s.Weapon.HeatLimit == 0 || s.Heat <= s.Weapon.HeatLimit) && s.Grenades >= 0 && s.Smokes >= 0 && s.Gases >= 0 && s.SidearmMagazines >= 0, what, $"{s}: {s.Loaded} loaded, heat {s.Heat}");
+            That(!s.Coughs || s.Bank == 0 && s.Held is null, what, $"{s} coughs with {s.Bank} banked, holding {s.Held}");
             That(here.Count(o => o.Hex == s.Hex) == 1 || _battle.Phase == Phase.Reaction, what, $"{s} shares his hex");
         }
     }
@@ -164,6 +178,11 @@ public sealed class Audit
             if (e is SmokeThinned or SmokeGone)
                 That(_battle.View(side).EventsFrom(0).OfType<SmokeGrew>().Any(s => s.Cloud.Id == (e is SmokeThinned th ? th.Cloud : ((SmokeGone)e).Cloud)), what, $"{side} is told of smoke it never knew: {e}");
 
+            // Gas: let off by one of his own, breathed, or in sight.
+            if (e is GasGrew seen && !fresh.Any(f => f is GrenadeThrown { Kind: GrenadeKind.Gas } t && _battle.Everyone[t.Soldier].Side == side))
+                That(CloudNoticed(side, seen.Cloud) || _battle.View(side).EventsFrom(0).OfType<GasGrew>().Any(g => g.Cloud.Id == seen.Cloud.Id && g != seen), what, $"{side} could not have known {e}");
+            if (e is GasGone past) That(_battle.View(side).EventsFrom(0).OfType<GasGrew>().Any(g => g.Cloud.Id == past.Cloud), what, $"{side} is told of gas it never knew: {e}");
+
             // Doors and panes: his own doing, or in sight or hearing.
             var opening = e switch { DoorMoved d => d.DoorId, GlassBroken g => g.WallId, _ => null };
             if (opening is not null && !Did(side, opening, fresh))
@@ -194,6 +213,12 @@ public sealed class Audit
             WentDown x => new int?[] { x.Soldier },
             Suppressed x => new int?[] { x.Soldier },
             WeaponReadied x => new int?[] { x.Soldier },
+            WeaponDrawn x => new int?[] { x.Soldier },
+            Knifed x => new int?[] { x.By },
+            Coughing x => new int?[] { x.Soldier },
+            Recovered x => new int?[] { x.Soldier },
+            Stared x => new int?[] { x.Soldier },
+            CallCutShort x => new int?[] { x.Caller },
             GrenadeThrown x => new int?[] { x.Soldier },
             Reacted x => new int?[] { x.Soldier },
             DoorMoved x => new[] { x.By },
@@ -231,6 +256,8 @@ public sealed class Audit
             }
 
             That(c.Mind.Noticed is null && c.Mind.Activity is null, what, $"{s} reads the mind of {subject}, whom he cannot see");
+
+            That(c is not { How: LearnedBy.Sight, Blur: > 0 } || (c.Heading is null && !c.StanceKnown), what, $"{s} only had a glimpse of {subject} and knows how he stands");
 
             // A place he did not hold before must have come from somewhere.
             if (_held[s.Id].FirstOrDefault(h => h.Subject == c.Subject) is { } before && before.Place == c.Place) continue;

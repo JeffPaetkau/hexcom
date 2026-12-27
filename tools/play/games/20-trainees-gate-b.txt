@@ -1,0 +1,90 @@
+seed 306 night 306 way gate level normal force trainees
+move -13,35 w
+crouch
+end
+move -12,33 w
+crouch
+end
+move -14,35 w
+crouch
+end
+move -13,33 w
+crouch
+end
+move -9,34 c
+watch 10,28 60
+answer Mor hold
+move -10,35 c
+fire E1 aimed
+end
+answer Mor 2
+smoke -5,32
+move -5,31 w
+end
+move -5,33 w
+end
+smoke 3,26
+move -2,27 w
+end
+move 2,25 w
+end
+move 3,24 w
+smoke 3,17
+end
+move 2,20 w
+end
+move 5,15 w
+watch 350 120
+move 3,17 w
+end
+move 0,19 w
+watch -15,4 60
+move 2,18 w
+watch -15,4 60
+answer Mor hold
+move -1,16 c
+watch -7,-10 60
+watch 335 120
+move 2,18 w
+watch 300 120
+smoke 5,2
+watch 335 120
+move 6,-1 w
+end
+move 5,0 w
+end
+move 2,25 w
+end
+watch -7,-10 60
+move 3,-11 w
+turn 270
+end
+move -3,21 c
+watch 30 120
+move 5,-12 w
+watch 270 120
+move -11,33 w
+end
+answer Oka hold
+move 2,-14 w
+door main-core
+move 3,-14 w
+throw 6,-18
+door main-core
+move 2,-12 w
+end
+move 1,26 w
+end
+move 3,-13 w
+door main-core
+move -27,34 w
+end
+move -43.30,38.00 w
+end
+move -11,33 w
+end
+move -27,35 w
+end
+move -50.23,38.00 walk
+end
+leave

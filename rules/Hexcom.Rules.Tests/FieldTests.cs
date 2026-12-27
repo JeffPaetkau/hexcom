@@ -10,6 +10,54 @@ namespace Hexcom.Rules.Tests;
 
 public class FieldTests
 {
+    /// <summary>One of ours at the north end of open ground or of a passage, a friend in the middle of the way and perhaps somebody fallen.</summary>
+    private static Battle Way(params Wall[] walls)
+        => new(Plans.Empty(20, walls), new[] { Rosters.Ours(new(0, -4), 180, initiative: 40), Rosters.Ours(new(0, 0), 0, name: "Friend"), Rosters.Theirs(new(18, 18), 90) }, 1);
+
+    private static readonly Wall[] Passage = { new("w", new(-0.75, -6), new(-0.75, 6), 3), new("e", new(0.5, -6), new(0.5, 6), 3) };
+
+    [Fact]
+    public void Where_there_is_room_the_way_goes_round_a_friend_and_nobody_is_brushed()
+    {
+        var battle = Way();
+        var plan = battle.Commit(new MoveOrder(battle.Field.Nearest(new(0, 4))!.Value));
+        var friend = battle.Field.Stand(battle.Everyone[1].Hex).Plan;
+        var steps = plan.Move!.Steps;
+        Assert.All(steps, s => Assert.Null(s.Squeezes));
+        for (var i = 1; i < steps.Count; i++) Assert.True(Plan.DistanceTo(steps[i - 1].Spot.Plan, steps[i].Spot.Plan, friend) >= 0.55);
+        Assert.InRange(plan.Cost, 41, 50);
+    }
+
+    [Fact]
+    public void In_a_passage_he_squeezes_past_for_a_price_and_says_whom_and_on_which_side()
+    {
+        var battle = Way(Passage);
+        var to = battle.Field.Nearest(new(0, 4))!.Value;
+        var free = battle.Field.Explore(battle.Everyone[0].Hex, 200, new Walker(1, 1, false), Array.Empty<Hex>()).CostOf(to);
+        var plan = battle.Commit(new MoveOrder(to));
+        Assert.True(plan.Allowed, plan.Refusal);
+        Assert.Equal(free + 4, plan.Cost);
+
+        var by = plan.Move!.Steps.Where(s => s.Squeezes is not null).ToList();
+        Assert.NotEmpty(by);
+        Assert.All(by, s => Assert.Equal((1, Hand.Right), (s.Squeezes, s.Room)));
+        Assert.Equal(by.Select(s => (s.Hex, s.Squeezes, s.Room)), battle.Log.OfType<Stepped>().Where(s => s.Squeezes is not null).Select(s => (s.To, s.Squeezes, s.Room)));
+        Assert.False(battle.Plan(new MoveOrder(battle.Everyone[1].Hex)).Allowed);
+    }
+
+    [Fact]
+    public void Nobody_ends_his_walk_on_one_who_has_fallen_and_where_there_is_no_way_round_he_steps_over_him()
+    {
+        foreach (var passage in new[] { true, false })
+        {
+            var battle = Way(passage ? Passage : Array.Empty<Wall>());
+            battle.Everyone[1].HitPoints = 0;
+            Assert.Equal("Somebody lies there", battle.Plan(new MoveOrder(battle.Everyone[1].Hex)).Refusal);
+            battle.Commit(new MoveOrder(battle.Field.Nearest(new(0, 4))!.Value));
+            Assert.Equal(passage ? new int?[] { 1 } : Array.Empty<int?>(), battle.Log.OfType<Stepped>().Where(s => s.Over is not null).Select(s => s.Over));
+        }
+    }
+
     private readonly ITestOutputHelper _out;
 
     public FieldTests(ITestOutputHelper output) => _out = output;

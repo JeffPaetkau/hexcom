@@ -58,53 +58,121 @@ public sealed partial class Field
     /// long path never drifts from its length.
     /// </summary>
     /// <param name="closed">Hexes that cannot be entered: opponents known to be there.</param>
-    /// <param name="taken">Hexes that can be passed through and not stopped in: friends.</param>
-    internal Ways Explore(Hex from, double budget, Walker walker, IReadOnlyCollection<Hex> closed, IReadOnlyCollection<Hex> taken)
+    /// <param name="friends">Who can be squeezed past where there is no way round worth the walk, and in whose hexes nobody stops.</param>
+    /// <param name="fallen">Who can be stepped over in the same way.</param>
+    internal Ways Explore(Hex from, double budget, Walker walker, IReadOnlyCollection<Hex> closed, IReadOnlyCollection<Occupant>? friends = null, IReadOnlyCollection<Occupant>? fallen = null)
     {
-        var ways = new Ways(this, from, walker);
+        var taken = new Dictionary<Hex, int>();
+        foreach (var friend in friends ?? Array.Empty<Occupant>()) taken[friend.Hex] = friend.Id;
+        var lying = new Dictionary<Hex, int>();
+        foreach (var body in fallen ?? Array.Empty<Occupant>()) lying[body.Hex] = body.Id;
+        var standing = taken.Select(t => (t.Key, Man: (At: Stand(t.Key), Id: t.Value))).ToArray();
+        var down = lying.Select(t => (t.Key, Man: (At: Stand(t.Key), Id: t.Value))).ToArray();
+        List<(Spot At, int Id)> near = new(), low = new();
+        var ways = new Ways(this, from) { Friends = standing.ToDictionary(s => s.Man.Id, s => s.Man.At) };
         var bodies = closed.Select(Stand).ToArray();
         var frontier = new PriorityQueue<Hex, double>();
-        ways.Put(from, 0, from, default);
+        ways.Put(from, new Way(0, 0, from, StepKind.Walk, null, null, null));
         frontier.Enqueue(from, 0);
 
         while (frontier.TryDequeue(out var here, out var soFar))
         {
-            if (soFar > ways.PriceOf(here) + 1e-9) continue;
+            if (soFar > ways.WeightOf(here) + 1e-9) continue;
+
+            var spent = ways.PriceOf(here);
+            near.Clear();
+            foreach (var (hex, man) in standing)
+                if (hex.DistanceTo(here) <= 3) near.Add(man);
+            low.Clear();
+            foreach (var (hex, man) in down)
+                if (hex.DistanceTo(here) <= 3) low.Add(man);
 
             foreach (var link in LinksFrom(here))
             {
                 var price = PriceOf(link, walker);
                 if (price is not { } step) continue;
 
-                var total = soFar + step;
+                // What he pays and what he goes by are two things: getting past a friend costs him little, and he goes a good way round to avoid it.
+                int? past = near.Count > 0 ? Past(here, link.To, near, Prices.Shoulders) : null, over = low.Count > 0 && !lying.ContainsKey(here) ? Past(here, link.To, low, Prices.OverFallen) : null;
+                if (past is null && taken.Count > 0 && taken.TryGetValue(link.To, out var there)) past = there;
+                double more = 0, dearer = over is null ? 0 : Prices.RoundFallen;
+                if (past is not null && !taken.ContainsKey(here)) (more, dearer) = (Prices.PastFriend, dearer + Prices.RoundFriend);
+
+                var total = spent + step + more;
                 if (Math.Round(total, MidpointRounding.AwayFromZero) > budget) continue;
-                if (ways.PriceOf(link.To) <= total + 1e-9) continue;
+                var weight = soFar + step + dearer;
+                if (ways.WeightOf(link.To) <= weight + 1e-9) continue;
                 if (closed.Contains(link.To) || Brushes(Stand(here), Stand(link.To), bodies)) continue;
 
                 // Between two soldiers standing shoulder to shoulder there is no way through.
                 if (link.Diagonal && Full(link.SqueezeA) && Full(link.SqueezeB)) continue;
 
-                ways.Put(link.To, total, here, (link.Kind, link.Door is { Gone: false } ? link.Door.Id : null));
-                frontier.Enqueue(link.To, total);
+                ways.Put(link.To, new Way(total, weight, here, link.Kind, link.Door is { Gone: false } ? link.Door.Id : null, past, over));
+                frontier.Enqueue(link.To, weight);
             }
         }
 
         foreach (var hex in ways.Hexes.ToList())
-            if (hex != from && taken.Contains(hex)) ways.Bar(hex);
+            if (hex != from && (taken.ContainsKey(hex) || lying.ContainsKey(hex))) ways.Bar(hex);
 
         return ways;
 
-        bool Full(Hex hex) => closed.Contains(hex) || taken.Contains(hex);
+        bool Full(Hex hex) => closed.Contains(hex) || taken.ContainsKey(hex);
+    }
+
+    /// <summary>The one a step would come closest to, if that is too close.</summary>
+    private int? Past(Hex from, Hex to, List<(Spot At, int Id)> near, double within)
+    {
+        int? past = null;
+        var least = within;
+        Spot a = Stand(from), b = Stand(to);
+        foreach (var (at, id) in near)
+        {
+            var away = Plan.DistanceTo(a.Plan, b.Plan, at.Plan);
+            if (away < least && Touches(a, b, at)) (past, least) = (id, away);
+        }
+
+        return past;
+    }
+
+    /// <summary>
+    /// On which side of a man there is most room for somebody going from one place to another: the side he does not stand on, if the way goes beside
+    /// him, and otherwise the one where the nearest wall or thing is further off.
+    /// </summary>
+    internal Hand RoomBeside(Spot a, Spot b, Spot man)
+    {
+        double dx = b.X - a.X, dz = b.Z - a.Z, metres = Math.Max(1e-6, Math.Sqrt(dx * dx + dz * dz));
+        double rx = -dz / metres, rz = dx / metres;
+        var off = (man.X - a.X) * rx + (man.Z - a.Z) * rz;
+        if (Math.Abs(off) > 0.15) return off > 0 ? Hand.Left : Hand.Right;
+        return Free(-1) > Free(1) ? Hand.Left : Hand.Right;
+
+        double Free(int side)
+        {
+            var free = 0.0;
+            for (var metre = 0.2; metre < 1.3; metre += 0.2)
+            {
+                if (new[] { 0.5, 1.2 }.Any(up => !Sees(man with { Y = man.Y + up }, new Spot(man.X + rx * side * metre, man.Y + up, man.Z + rz * side * metre)))) break;
+                free = metre;
+            }
+
+            return free;
+        }
     }
 
     /// <summary>Whether a step would shoulder past one of some bodies: in a passage one man wide nobody slips by.</summary>
     internal bool Brushes(Spot a, Spot b, params Spot[] bodies)
     {
         foreach (var body in bodies)
-            if (Math.Abs(body.Y - b.Y) < 1.5 && Plan.DistanceTo(a.Plan, b.Plan, body.Plan) < 0.6 && (Sees(Up(a), Up(body)) || Sees(Up(b), Up(body)))) return true;
+            if (Plan.DistanceTo(a.Plan, b.Plan, body.Plan) < 0.6 && Touches(a, b, body)) return true;
         return false;
+    }
 
-        // Through a partition they do not touch.
+    /// <summary>Whether somebody on his way so near a man is on the same floor and the same side of a partition.</summary>
+    private bool Touches(Spot a, Spot b, Spot body)
+    {
+        return Math.Abs(body.Y - b.Y) < 1.5 && (Sees(Up(a), Up(body)) || Sees(Up(b), Up(body)));
+
         static Spot Up(Spot feet) => feet with { Y = feet.Y + 1.2 };
     }
 
@@ -227,30 +295,37 @@ public sealed partial class Field
     }
 }
 
-/// <summary>The tree of cheapest ways from one hex.</summary>
+/// <summary>How a hex is best got to: the step into it, and what it comes to from the start.</summary>
+/// <param name="Weight">The price, and more for every friend squeezed past: the best way is the one with least of this.</param>
+internal readonly record struct Way(double Price, double Weight, Hex Via, StepKind Kind, string? Door, int? Past, int? Over);
+
+/// <summary>The tree of best ways from one hex.</summary>
 internal sealed class Ways
 {
     private readonly Field _field;
-    private readonly Walker _walker;
-    private readonly Dictionary<Hex, (double Price, Hex Via, StepKind Kind, string? Door)> _ways = new();
+    private readonly Dictionary<Hex, Way> _ways = new();
     private readonly HashSet<Hex> _barred = new();
 
-    public Ways(Field field, Hex start, Walker walker)
+    public Ways(Field field, Hex start)
     {
         _field = field;
-        _walker = walker;
         Start = start;
     }
+
+    /// <summary>Where those stand who may be squeezed past.</summary>
+    public required IReadOnlyDictionary<int, Spot> Friends { private get; init; }
 
     public Hex Start { get; }
 
     public IEnumerable<Hex> Hexes => _ways.Keys.Where(h => !_barred.Contains(h));
 
-    public void Put(Hex hex, double price, Hex via, (StepKind Kind, string? Door) how) => _ways[hex] = (price, via, how.Kind, how.Door);
+    public void Put(Hex hex, Way way) => _ways[hex] = way;
 
     public void Bar(Hex hex) => _barred.Add(hex);
 
     public double PriceOf(Hex hex) => _ways.TryGetValue(hex, out var w) ? w.Price : double.PositiveInfinity;
+
+    public double WeightOf(Hex hex) => _ways.TryGetValue(hex, out var w) ? w.Weight : double.PositiveInfinity;
 
     public int CostOf(Hex hex) => (int)Math.Round(PriceOf(hex), MidpointRounding.AwayFromZero);
 
@@ -267,7 +342,11 @@ internal sealed class Ways
             var last = path[^1];
             var way = _ways[next];
             facing = Bearing.Of(last.Hex, next) ?? facing;
-            path.Add(new PathStep(next, _field.Stand(next), from + CostOf(next), facing, way.Kind, way.Door));
+            var spot = _field.Stand(next);
+            path.Add(new PathStep(next, spot, from + CostOf(next), facing, way.Kind, way.Door)
+            {
+                Squeezes = way.Past, Room = way.Past is { } friend ? _field.RoomBeside(last.Spot, spot, Friends[friend]) : default, Over = way.Over,
+            });
         }
 
         return path;

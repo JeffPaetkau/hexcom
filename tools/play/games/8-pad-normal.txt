@@ -1,0 +1,116 @@
+seed 102 night 102 way pad level normal
+move 46,-26 w
+crouch
+end
+move 47,-27 w
+crouch
+end
+move 46.77,-29.00 w
+crouch
+end
+move 45.03,-26.00 w
+crouch
+end
+move 42,-19 w
+crouch
+watch 200 120
+move 42.44,-19.50 w
+crouch
+end
+move 43.30,-22.00 w
+crouch
+end
+move 44.17,-23.50 w
+crouch
+end
+move 38,-14 w
+move 34,-16 w
+crouch
+end
+move 38.11,-15.00 w
+move 39.84,-17.00 w
+crouch
+end
+move 39.84,-18.00 w
+crouch
+end
+end
+move 23,-13 w
+crouch
+end
+ambush 300 120
+end
+ambush 300 120
+move 11,-14 w
+crouch
+watch 60 120
+move 36,-19 w
+crouch
+ambush 280 120
+move 36,-14 w
+move 39.84,-17.00 w
+crouch
+end
+move 40,-18 w
+fire E1 standard
+end
+move 40,-16 w
+fire E1 standard
+crouch
+end
+move 6,-14 w
+move 5,-14 w
+door main-core
+crouch
+watch 80 120
+move 34,-18 w
+crouch
+end
+move 36,-14 w
+fire E4 standard
+end
+move 37,-14 w
+fire E4 aimed
+end
+stand
+move 3,-14 w
+throw 6,-18
+fire E6 burst
+door main-core
+end
+move 33,-16 w
+fire E4 aimed
+crouch
+end
+fire E5 standard
+watch 290 120
+move 3,-16 w
+use
+move 9,-15 w
+crouch
+watch 50 120
+fire E5 standard
+fire E5 standard
+crouch
+end
+answer Oka 1
+crouch
+watch 280 120
+move 26,-15 w
+crouch
+end
+watch 280 120
+move 43,-20 w
+end
+move 42,-16 w
+crouch
+end
+move 51.96,-23.00 w
+leave
+end
+move 53.69,-26.00 w
+leave
+move 51.10,-21.50 w
+end
+move 53.69,-26.00 w
+leave

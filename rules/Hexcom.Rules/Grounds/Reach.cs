@@ -24,7 +24,27 @@ public enum StepKind
 /// <param name="Tick">Points spent from the start of the move to get here; also the time.</param>
 /// <param name="Facing">The compass bearing he arrives with.</param>
 /// <param name="Door">The door opened on the way in, if one was.</param>
-public sealed record PathStep(Hex Hex, Spot Spot, int Tick, double Facing, StepKind Kind, string? Door = null);
+public sealed record PathStep(Hex Hex, Spot Spot, int Tick, double Facing, StepKind Kind, string? Door = null)
+{
+    /// <summary>The friend he has to squeeze past on this step, there being no way round worth the walk: the step into his hex and the one out of it, or the one close by him.</summary>
+    public int? Squeezes { get; init; }
+
+    /// <summary>With <see cref="Squeezes"/>: on which side of the friend there is most room, as the walker goes. That is where he gets by.</summary>
+    public Hand Room { get; init; }
+
+    /// <summary>Somebody fallen lies in the way, and he steps over him.</summary>
+    public int? Over { get; init; }
+}
+
+/// <summary>A side, as somebody walking has it.</summary>
+public enum Hand
+{
+    Right,
+    Left,
+}
+
+/// <summary>Somebody in a hex, standing or fallen.</summary>
+internal readonly record struct Occupant(int Id, Hex Hex);
 
 /// <summary>A hex that can be got to, and what it leaves.</summary>
 public readonly record struct Reached(Hex Hex, int Cost, int ApAfter, int BankAfter);

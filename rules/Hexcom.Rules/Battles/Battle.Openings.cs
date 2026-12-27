@@ -30,6 +30,7 @@ public sealed partial class Battle
             else _mistaken[(int)side].Add(id);
 
         Learn(doer, id, at, asItHappened: true, forced);
+        GasComesOut(id, at);
         foreach (var other in Opponents(doer).ToList())
             if (_mistaken[(int)other.Side].Contains(id) && (SeesOpening(other, id) || Near(other, id) <= Rules.Noise.TellsWhich))
                 Learn(other, id, at, asItHappened: true, forced);

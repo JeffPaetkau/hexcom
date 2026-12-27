@@ -17,7 +17,9 @@ public sealed partial class Battle
     public OrderPlan Plan(Order order)
     {
         var plan = Planned(order);
-        return plan.Allowed && Active is { } s ? plan with { Threats = ThreatsTo(s, plan) } : plan;
+        if (!plan.Allowed || Active is not { } s) return plan;
+        int? at = order switch { FireOrder fire => fire.Target, KnifeOrder knife => knife.Target, _ => null };
+        return plan with { Threats = ThreatsTo(s, plan), InTime = at is { } him && InViewOf(s.Side, _everyone[him]) && TimeToStop(_everyone[him]) is { } left ? plan.Cost <= left : null };
     }
 
     /// <summary>
@@ -43,7 +45,7 @@ public sealed partial class Battle
             if (!affordable) modes.Add(s.Weapon.Modes.MinBy(m => m.Ap)!);
             var best = modes.Select(m => Shot(field, s, hex, stance, target, contact.Place, contact.Stance, m, targetLeans: Leans(contact, hex))).MaxBy(p => p.ExpectedDamage)!;
 
-            var refusal = ShotRefusal(s, best) ?? (find > 0 ? "He will not have picked him out yet" : WeaponRefusal(s, best.Mode));
+            var refusal = ShotRefusal(best) ?? (find > 0 ? "He will not have picked him out yet" : WeaponRefusal(s, best.Mode));
             shots.Add((new ShotAfter(contact.Subject, best.Mode, best.Chance, best.DownChance, affordable, turn, best.StoppedBy, contact.RoundsOld, refusal, find, contact.InView) { Leaning = best.LeansTo is not null }, best.ExpectedDamage));
         }
 
@@ -54,8 +56,8 @@ public sealed partial class Battle
     }
 
     /// <summary>Why a shot cannot get there, whoever sees him.</summary>
-    private static string? ShotRefusal(Soldier s, ShotPlan shot)
-        => shot.Range > s.Weapon.Range ? "Out of range"
+    private static string? ShotRefusal(ShotPlan shot)
+        => shot.Range > shot.Weapon.Range ? "Out of range"
             : shot.Exposure > 0 ? null
             : shot.StoppedBy == Stopper.EnergyFence ? "The energy fence stops it" : "Something is in the way";
 
@@ -275,14 +277,14 @@ public sealed partial class Battle
 
     /// <summary>What most of a side carry, which is what a stranger is taken to have in his hands. If no two of them have the same it is a plain rifle.</summary>
     internal Firearm UsualWeapon(Side side)
-        => _usual[(int)side] ??= _everyone.Where(s => s.Side == side).GroupBy(s => s.Weapon).Where(g => g.Count() > 1).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault() ?? Armoury.GuardRifle;
+        => _usual[(int)side] ??= _everyone.Where(s => s.Side == side).GroupBy(s => s.Main).Where(g => g.Count() > 1).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault() ?? Armoury.GuardRifle;
 
     private readonly Firearm?[] _usual = new Firearm?[2];
 
     internal (double Chance, Stopper StoppedBy, bool Sees) HisShot(Contact contact, Hex hex, bool moving, Look look)
     {
         // Until he has been recognised he is taken to carry what most of them carry.
-        var weapon = contact.Identified ? _everyone[contact.Subject].Weapon : UsualWeapon(_everyone[contact.Subject].Side);
+        var weapon = contact.Identified ? _everyone[contact.Subject].Main : UsualWeapon(_everyone[contact.Subject].Side);
         var chance = HitChance(weapon, Metres(contact.Place, hex), look.For(weapon.Family), weapon.Mode("Standard") ?? weapon.Modes[0], 10, contact.Stance, 1, moving);
         return (chance, look.StoppedBy(weapon.Family), look.Eyes >= Rules.Noticing.LeastExposure);
     }
