@@ -21,7 +21,7 @@ namespace Hexcom.Game.Soldiers;
 /// <item><c>--action lean</c> past the end of a wall, or over it: <c>--edge m --face m --high m --thick m</c>, and with <c>--then back|die|fire --when s</c> what follows.</item>
 /// <item><c>--driven m/s</c> along a line of <c>--far m</c> as the battle does it, at <c>--speed</c> (2), crouched with <c>--low</c>.</item>
 /// <item><c>--noon [dull]</c> plain daylight on gravel instead of the stage's dusk; <c>--variant n</c> which man of his kind the first is.</item>
-/// <item><c>--draw outline|ghost</c>, <c>--hover</c>, <c>--portraits</c> all the portraits on one sheet, <c>--bench N</c> frame times with N of them walking (<c>--near K</c>: K of them close, the others far off), <c>--slide</c> how far a planted boot moves.</item>
+/// <item><c>--draw outline|ghost</c>, <c>--hover</c>, <c>--portraits</c> all the portraits on one sheet, <c>--bench N</c> frame times with N of them walking (<c>--near K</c>: K of them close, the others far off), <c>--level N</c> only that level of detail, and its number in the picture's name, <c>--slide</c> how far a planted boot moves.</item>
 /// </list>
 /// </remarks>
 public partial class SoldierDemo : Node3D
@@ -214,6 +214,7 @@ public partial class SoldierDemo : Node3D
             if (Has("ways")) s.Stay(i % (Has("crouch") ? 6 : 5));
             _men.Add(s);
             s.Beside = () => _men.Where(m => m != s).OrderBy(m => m.GlobalPosition.DistanceTo(s.GlobalPosition)).Select(m => (Vector3?)m.GlobalPosition).FirstOrDefault();
+            if (Has("level")) foreach (Node n in s.FindChildren("Figure", "MeshInstance3D", true, false)) Only((MeshInstance3D)n, (int)Number("level", 0));
         }
     }
 
@@ -300,6 +301,30 @@ public partial class SoldierDemo : Node3D
 
     private bool _changed;
     private float _driven;
+    /// <summary>One level of detail of a man and no other, whatever the distance: 0 the finest. How many triangles it has is printed.</summary>
+    private static void Only(MeshInstance3D him, int level)
+    {
+        var from = (ArrayMesh)him.Mesh;
+        var made = new ArrayMesh();
+        int all = 0;
+        for (int s = 0; s < from.GetSurfaceCount(); s++)
+        {
+            Godot.Collections.Array arrays = from.SurfaceGetArrays(s);
+            var index = level == 0 ? arrays[(int)Mesh.ArrayType.Index].AsInt32Array() : Hands.Lods(from, s, from.SurfaceGetArrayLen(s)).OrderBy(l => l.Key.AsSingle()).ElementAt(level - 1).Value.AsInt32Array();
+            arrays[(int)Mesh.ArrayType.Index] = index;
+            all += index.Length / 3;
+            made.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        }
+
+        Material?[] worn = Enumerable.Range(0, from.GetSurfaceCount()).Select(him.GetSurfaceOverrideMaterial).ToArray();
+        him.Mesh = made;
+        for (int s = 0; s < worn.Length; s++) him.SetSurfaceOverrideMaterial(s, worn[s]);
+        GD.Print("level ", level, ": ", all, " triangles");
+    }
+
+    /// <summary>Where the picture goes; one level's has the level in its name.</summary>
+    private string Out => Has("level") ? _args["shot"].Replace(".png", $"_level{(int)Number("level", 0)}.png") : _args["shot"];
+
     private Vector3[] _starts = Array.Empty<Vector3>();
 
     // ---- pictures ----------------------------------------------------------------------------------------------------
@@ -360,12 +385,12 @@ public partial class SoldierDemo : Node3D
             for (int k = 0; k < (i == 0 ? 8 : 2); k++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             Image picture = _view.GetTexture().GetImage();
             picture.Convert(Image.Format.Rgb8);
-            if (sheet == null) { picture.SavePng(_args["shot"]); break; }
+            if (sheet == null) { picture.SavePng(Out); break; }
             sheet.BlitRect(picture, new Rect2I((size.X - tile.X) / 2, (size.Y - tile.Y) / 2, tile.X, tile.Y), new Vector2I(i % cols * tile.X, i / cols * tile.Y));
         }
 
-        sheet?.SavePng(_args["shot"]);
-        GD.Print("saved ", _args["shot"]);
+        sheet?.SavePng(Out);
+        GD.Print("saved ", Out);
     }
 
     private void Prop(string what)
@@ -407,8 +432,8 @@ public partial class SoldierDemo : Node3D
             sheet.BlitRect(under, new Rect2I(0, 0, size, size), new Vector2I((i < 4 ? i : i - 4) * size, (i < 4 ? 0 : 1) * size));
         }
 
-        sheet.SavePng(_args["shot"]);
-        GD.Print("saved ", _args["shot"]);
+        sheet.SavePng(Out);
+        GD.Print("saved ", Out);
     }
 
     // ---- measurements ------------------------------------------------------------------------------------------------

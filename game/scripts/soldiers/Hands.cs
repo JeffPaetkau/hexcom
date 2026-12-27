@@ -169,7 +169,7 @@ internal sealed class Hands
     }
 
     /// <summary>The coarser versions of a surface, for far off, which the engine does not give with the rest.</summary>
-    private static Godot.Collections.Dictionary Lods(ArrayMesh mesh, int surface, int vertices)
+    internal static Godot.Collections.Dictionary Lods(ArrayMesh mesh, int surface, int vertices)
     {
         var lods = new Godot.Collections.Dictionary();
         Godot.Collections.Dictionary raw = RenderingServer.MeshGetSurface(mesh.GetRid(), surface);

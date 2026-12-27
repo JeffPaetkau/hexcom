@@ -19,16 +19,18 @@ import gear as G  # noqa: E402
 import rig as R  # noqa: E402
 from sdf import fbm  # noqa: E402
 from shell import LO, STEP, grid, load, outward, samples  # noqa: E402
+from wrap import SKINS, corners  # noqa: E402
 
 PX = 1024
-# column, row and size on a sheet of four by four; how it is coloured (its own leather and rubber; or what dyes it, how light, how much of its own contrast it keeps); triangles near and at ten metres
+# column, row and size on a sheet of four by four; how it is coloured (its own leather and rubber; or what dyes it, how light, how much of its own contrast it keeps)
 PARTS = {
-    "carrier": ((0, 0, 2), (.5, 1.0, .9), 21000, 7500), "sewn_jacket": ((2, 0, 2), None, 14000, 6500), "trousers": ((0, 2, 1), (1, 1.0, .75), 9000, 4200), "belt": ((1, 2, 1), (.5, .92, .9), 11000, 6500),
-    "boots": ((2, 2, 1), "own", 8500, 5000), "gloves": ((3, 2, 1), "own", 7500, 2600), "neckcloth": ((0, 3, 1), (.5, 1.0, .75), 3000, 1300), "sewn_shirt": ((1, 3, 1), None, 11000, 4600),
-    "sewn_tee": ((2, 3, 1), None, 13000, 5000), "knees": ((3, 3, 1), "own", 4200, 1300),
+    "carrier": ((0, 0, 2), (.5, 1.0, .9)), "sewn_jacket": ((2, 0, 2), None), "trousers": ((0, 2, 1), (1, 1.0, .75)), "belt": ((1, 2, 1), (.5, .92, .9)), "boots": ((2, 2, 1), "own"), "gloves": ((3, 2, 1), "own"),
+    "neckcloth": ((0, 3, 1), (.5, 1.0, .75)), "sewn_shirt": ((1, 3, 1), None), "sewn_tee": ((2, 3, 1), None), "knees": ((3, 3, 1), "own"),
 }
 FROM = dict(knees="armour", neckcloth="shirt")
-KIT_FAR = .45
+SHARES = .40, .11                                                           # of the triangles near by: what is left from eight metres, and from play height
+GLOVES = 3400                                                               # they are too closely folded round the grip for a skin of their own, and are thinned as they are
+KIT = 1.                                                                    # of what lowpoly.py left of helmets, heads and webbing
 
 
 def part(name):
@@ -62,11 +64,27 @@ def own_picture(name, px, dye):
     O = np.concatenate([o, d[..., None]], 2); O[..., 0] = .25 + .75 * O[..., 0]; O[..., 3] *= .4 if dye == "own" else 1; O[..., 1] = np.maximum(O[..., 1], .80 if lev == 1 else .62); return C, nm, O
 
 
+def skin(name):
+    """A part under the one closed skin wrap.py and lowpoly.py gave it."""
+    low = dict(np.load(f"{R.CACHE}/low_{name}.npz")); old, _, W = part(name); d, k = cKDTree(old["v"]).query(low["v"], k=4); w = 1 / (d + 1e-4); w = (W[k] * (w / w.sum(1, keepdims=True))[..., None]).sum(1); return low, K.frames(low, False), w
+
+
+def laid(name, px, dye):
+    """His own picture of it, laid on its skin: colour, dust and shade from the nearest thing that faces the same way, and every edge the skin has lost as relief."""
+    C, N, O = own_picture(name, 2 * PX, dye); old, fr, W = part(name); h = corners(old, W, fr[0]); P, NN, uv, _, t = samples(h, .0008); S = 2 * PX; at = [(1 - uv[:, 1]) * S - .5, uv[:, 0] * S - .5]
+    C, N, O = [np.stack([ndimage.map_coordinates(im[..., c], at, order=1, mode="nearest") for c in range(im.shape[2])], 1).astype(np.float32) for im in (C, N, O)]; N = N * 2 - 1; nw = (NN * np.maximum(N[:, 2:], .1) + K.pictured(h, t, uv, N)).astype(np.float32)
+    low, (n, x, sg), _ = skin(name); owner, bary = K.raster(low["uv"].copy(), px); at = np.argwhere(owner >= 0); t = owner[at[:, 0], at[:, 1]]; bc = bary[at[:, 0], at[:, 1]][..., None]; p = (low["v"][low["tri"][t]] * bc).sum(1); n = (n[t] * bc).sum(1); x = (x[t] * bc).sum(1); b = np.cross(n, x) * sg[t, :1]
+    un = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9); tree = cKDTree(P); q = K.nearest(tree, NN, [P], p + un * .002, un)[0]; q = p + un * np.clip(((q - p) * un).sum(1), -.012, .008)[:, None]; c, w, o = K.nearest(tree, NN, [C, nw, O], q, un, soft=.0006)
+    tn = np.stack([(w * x).sum(1), (w * b).sum(1), (w * n).sum(1)], 1); tn[:, 2] = np.maximum(tn[:, 2], .15 * np.linalg.norm(tn[:, :2], axis=1) + 1e-6); tn /= np.maximum(np.linalg.norm(tn, axis=1, keepdims=True), 1e-9); fill = ndimage.distance_transform_edt(owner < 0, return_distances=False, return_indices=True); out = []
+    for v in (c, tn * .5 + .5, o): im = np.zeros((px, px, v.shape[1]), np.float32); im[at[:, 0], at[:, 1]] = v; out.append(im[fill[0], fill[1]])
+    return out
+
+
 def sheet():
     S = 4 * PX; C, N, O = np.zeros((S, S, 4), np.float32), np.zeros((S, S, 3), np.float32) + [.5, .5, 1], np.zeros((S, S, 4), np.float32); game = R.GAME
     for name, ((x, y, s), dye, *_) in PARTS.items():
         px = s * PX; at = np.s_[y * PX:y * PX + px, x * PX:x * PX + px]
-        if dye: C[at], N[at], O[at] = own_picture(name, px, dye)
+        if dye: C[at], N[at], O[at] = (laid if name in SKINS else own_picture)(name, px, dye)
         else:
             K.SIZE, R.GAME, K.EXT = px, R.CACHE, ".png"; low = dict(np.load(f"{R.CACHE}/low_{name[5:]}.npz")); K.bake(name[5:], low, {}, K.frames(low, False))
             C[at], O[at], N[at] = [np.asarray(Image.open(f"{R.CACHE}/{name[5:]}_{k}.png"), np.float32) / 255 for k in ("base", "orm", "normal")]
@@ -87,7 +105,9 @@ def seen(parts, have):
     """Which triangles of each part any light can reach when all are worn together: the inside of a boot, or his waistband under a jacket, need none of the budget."""
     _, out = grid([samples(dict(v=have[n][0]["v"], n=have[n][0]["v"], uv=have[n][0]["v"][:, :2], w=have[n][2], tri=have[n][0]["tri"]), .0025)[0] for n in parts], .010); far = ndimage.distance_transform_edt(~out) * STEP; keep = {}
     for n in parts:
-        m = have[n][0]["v"][have[n][0]["tri"]].mean(1); d = far[tuple(np.round((m - LO) / STEP).astype(int).T)]; keep[n] = (d < .0105) | (m[:, 1] < .92) & (d < .024)                           # below the belt he bends, and shows more
+        c = have[n][0]["v"][have[n][0]["tri"]]; m = c.mean(1); keep[n] = np.zeros(len(c), bool)
+        for w in [(1, 1, 1), (8, 1, 1), (1, 8, 1), (1, 1, 8), (5, 5, 1), (1, 5, 5), (5, 1, 5)]:                    # any corner of it will do: they are large
+            q = (c * (np.array(w) / sum(w))[None, :, None]).sum(1); d = far[tuple(np.round((q - LO) / STEP).astype(int).T)]; keep[n] |= (d < .0125) | (n in ("trousers", "gloves") or n[:5] == "sewn_") & (m[:, 1] < .92) & (d < .024)   # below the belt he bends, and shows more
     return keep
 
 
@@ -105,16 +125,16 @@ def life(low, W, name):
     return np.c_[loose * np.clip(1 - still, 0, 1), fold].astype(np.float32)
 
 
-def block(low, fr, W, alive, T, his, cell, surface, near, far, wide, shift):
+def block(low, fr, W, alive, T, his, cell, surface, near, wide, shift):
     """Some triangles of one part as a mesh of its own: a row a vertex (place, normal, tangent, sheet, print, life), bones, weights, triangles."""
     n, x, sg = fr; was = outward(low["v"], low["tri"]); way = np.sign((was[low["tri"].reshape(-1)] * n.reshape(-1, 3)).sum()); vi = low["tri"][T].reshape(-1); uv = low["uv"][T].reshape(-1, 2); turn = n[T].reshape(-1, 3) + way * (outward(his, low["tri"]) - was)[vi] * .9; turn /= np.maximum(np.linalg.norm(turn, axis=1, keepdims=True), 1e-9)
     X, Y, S = cell; at = np.stack([(X + uv[:, 0] * S) / 4, (Y + S * (1 - uv[:, 1])) / 4], 1); row = np.concatenate([his[vi], turn, x[T].reshape(-1, 3), sg[T].reshape(-1, 1), at, uv * wide / PRINT + shift, alive[vi]], 1).astype(np.float32)
     _, first, inv = np.unique(np.round(row, 5), axis=0, return_index=True, return_inverse=True); row, vi = row[first], vi[first]; w = W[vi]; b = np.argsort(-w, axis=1)[:, :4]; w = np.take_along_axis(w, b, 1); w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
-    return dict(surface=surface, near=int(min(near, len(T))), far=int(far), vertices=len(row), triangles=len(T)), row.astype("<f4").tobytes() + b.astype("<i4").tobytes() + w.astype("<f4").tobytes() + inv.reshape(-1, 3)[:, ::-1 if way > 0 else 1].astype("<i4").tobytes()
+    return dict(surface=surface, near=int(min(near, len(T))), far=int(min(near, len(T)) * SHARES[0]), least=int(min(near, len(T)) * SHARES[1]), vertices=len(row), triangles=len(T)), row.astype("<f4").tobytes() + b.astype("<i4").tobytes() + w.astype("<f4").tobytes() + inv.reshape(-1, 3)[:, ::-1 if way > 0 else 1].astype("<i4").tobytes()
 
 
 def men():
-    have = {n: (part(n) if PARTS[n][1] else sewn(n)) for n in PARTS}; have = {n: (*x, cloth_width(x[0]), life(x[0], x[2], n)) for n, x in have.items()}; low = dict(np.load(f"{R.CACHE}/low_kit.npz")); pieces = G.kit(); fr = K.frames(low, False); names = [str(x) for x in low["names"]]; KW = np.zeros((len(low["v"]), 23), np.float32)
+    have = {n: (skin(n) if n in SKINS else part(n) if PARTS[n][1] else sewn(n)) for n in PARTS}; have = {n: (*x, cloth_width(x[0]), life(x[0], x[2], n)) for n, x in have.items()}; low = dict(np.load(f"{R.CACHE}/low_kit.npz")); pieces = G.kit(); fr = K.frames(low, False); names = [str(x) for x in low["names"]]; KW = np.zeros((len(low["v"]), 23), np.float32)
     for j, n in enumerate(names):
         if j: u = np.unique(low["tri"][low["piece"] == j]); KW[u] = pieces[n].weights(low["v"][u].astype(float))
     wide = cloth_width(low); alive = life(low, KW, "kit")
@@ -126,7 +146,7 @@ def men():
             side = (np.abs(m[:, 0]) > .115) & (m[:, 1] > 1.0) & (n == "sewn_shirt")     # his flank and armpit show between the vest's halves when he lifts an arm
             T = T[(sight[n] | side)[T]]
             his = K.built(l["v"], l["tri"], W, np.full(len(l["v"]), .0 if n in ("belt", "carrier", "knees", "gloves", "boots") else .6), 100 + man, n != "sewn_tee")
-            out.append(block(l, f, W, mine, T, his, PARTS[n][0], 0, PARTS[n][2], PARTS[n][3], width, r.random(2)))
+            out.append(block(l, f, W, mine, T, his, PARTS[n][0], 0, GLOVES if n == "gloves" else len(T), width, r.random(2)))
         keep = np.zeros(len(low["tri"]), bool); covers = [(pieces[w].layer, pieces[w].covers) for w in wears if pieces[w].covers]
         for w in wears:
             mine = low["piece"] == names.index(w); under = np.zeros(len(low["v"]), bool); u = np.unique(low["tri"][mine])
@@ -134,10 +154,10 @@ def men():
                 if layer > pieces[w].layer: under[u] |= f(low["v"][u].astype(float))
             keep |= mine & ~under[low["tri"]].all(1)
         his = K.built(low["v"], low["tri"], KW, np.zeros(len(low["v"])), 100 + man, "sewn_tee" not in parts); shift = r.random(2)
-        for j in np.unique(low["piece"][keep]): T = np.flatnonzero(keep & (low["piece"] == j)); out.append(block(low, fr, KW, alive, T, his, (0, 0, 4), 1, len(T), len(T) * KIT_FAR, wide, shift))
+        for j in np.unique(low["piece"][keep]): T = np.flatnonzero(keep & (low["piece"] == j)); out.append(block(low, fr, KW, alive, T, his, (0, 0, 4), 1, len(T) * KIT, wide, shift))
         with open(f"{R.CACHE}/man_{role}.bin", "wb") as f:
             h = json.dumps(dict(role=role, blocks=[o[0] for o in out])).encode(); f.write(len(h).to_bytes(4, "little") + h); [f.write(o[1]) for o in out]
-        K.say(role, "near", sum(o[0]["near"] for o in out), "far", int(sum(o[0]["far"] for o in out)))
+        K.say(role, *[f"{k} {sum(o[0][k] for o in out)}" for k in ("near", "far", "least")])
 
 
 if __name__ == "__main__":

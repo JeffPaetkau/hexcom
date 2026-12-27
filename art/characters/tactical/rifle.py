@@ -1,6 +1,6 @@
 """The service rifle: the CC0 M4A1 by Nisu (opengameart.org, in sgt_morgan/assets/models/oga_m4a1_nisu), brought to the game's axes and painted anew.
 
-  blender -b --python rifle.py          -> <cache>/rifle.npz (mesh, sharp edges) and rifle_ao.png        then:  $SGT_PYIMG -I rifle.py
+  bash blend.sh rifle.py          -> <cache>/rifle.npz (mesh, sharp edges) and rifle_ao.png        then:  $SGT_PYIMG -I rifle.py
     -> game/assets/soldiers/rifle_{base,normal,orm}.webp, <cache>/gun_service_rifle.bin
 """
 import os, sys  # noqa: E401
@@ -12,6 +12,7 @@ GRIP = np.array([.0005, -.083, -.070]); SIZE = 1024                  # the middl
 
 
 def blender():
+    import apart  # noqa: F401
     import bpy
     bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.fbx(filepath=FROM + "M4A1.fbx"); bpy.context.view_layer.update()
     obs = [o for o in bpy.data.objects if o.type == "MESH"]

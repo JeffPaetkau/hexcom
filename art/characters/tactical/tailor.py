@@ -1,6 +1,6 @@
 """Hangs a garment on the man as he stands with his rifle half way to the ready, and lets it fall into its folds.  Blender:
 
-  blender -b --python tailor.py -- jacket [ready.txt] [frames]     cut_<garment>.npz -> <cache>/hung_<garment>.npz: v in that pose
+  bash blend.sh tailor.py -- jacket [ready.txt] [frames]     cut_<garment>.npz -> <cache>/hung_<garment>.npz: v in that pose
 
 He moves from the rest pose to that one while the cloth is on him. ready.txt is a row a bone out of the game (axes and origin); half way
 there the elbow has its folds and neither a hanging nor a raised arm is far off. hang.py carries them back to the rest pose.
@@ -13,6 +13,7 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import apart  # noqa: E402,F401
 import rig as R  # noqa: E402
 
 a = sys.argv[sys.argv.index("--") + 1:]; name = a[0]; pose = a[1] if len(a) > 1 else "ready.txt"; MOVE, STAY = 40, int(a[2]) if len(a) > 2 else 32; STEPS = 8
