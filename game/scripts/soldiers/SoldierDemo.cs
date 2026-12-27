@@ -45,7 +45,7 @@ public partial class SoldierDemo : Node3D
             _args[args[i][2..]] = value ? args[i + 1] : "";
         }
 
-        bool picture = Has("shot") || Has("bench") || Has("slide") || Has("cost");
+        bool picture = Has("shot") || Has("bench") || Has("slide") || Has("cost") || Has("pops");
         if (picture)
         {
             DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
@@ -66,6 +66,7 @@ public partial class SoldierDemo : Node3D
         if (Has("bench")) _ = Guard(Bench());
         else if (Has("slide")) _ = Guard(Slide());
         else if (Has("cost")) _ = Guard(Cost());
+        else if (Has("pops")) _ = Guard(Pops());
         else if (Has("portraits")) _ = Guard(PortraitSheet());
         else
         {
@@ -536,6 +537,55 @@ public partial class SoldierDemo : Node3D
             }
 
             GD.Print($"{what,-9} {watch.Elapsed.TotalMicroseconds / Men / (Frames - 61):0} us a man a frame, {(GC.GetAllocatedBytesForCurrentThread() - rubbish) / Men / (Frames - 61)} bytes; furthest jump {jump * 100:0.0} cm {where}");
+            foreach (Soldier s in men) s.QueueFree();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Where a joint of his changes its speed most from one frame to the next, sixty frames a second, for everything he does: that is what is seen as a jerk or a pop from close by.</summary>
+    private Task Pops()
+    {
+        const int Men = 5;
+        foreach (string all in new[] { "stand", "aim", "aim+lower", "aim+crouch", "crouch", "crouch+crouch", "crouch+aim", "lean", "other", "lean+lower", "crouch+lean", "reload", "throw", "radio", "use", "signal", "vault", "flinch", "die", "die2", "die3", "driven", "driven+aim", "wary+alert", "alert+aim" })
+        {
+            string[] what = all.Split('+');
+            var men = Enumerable.Range(0, Men).Select(i =>
+            {
+                Soldier s = Soldier.Create(new SoldierLook(i < 3 ? Faction.Squad : Faction.Enemy, i < 3 ? (SoldierRole)i : SoldierRole.Trooper) { Seed = i });
+                s.ByHand = true; _stage.AddChild(s); s.PlaceAt(new Vector3(i * 4, 0, 0), 0); s.SetMood(what[0] == "wary" ? SoldierMood.Relaxed : SoldierMood.Alert);
+                return s;
+            }).ToArray();
+            var worst = new List<(float Much, string Where)>();
+            var was = new Dictionary<string, Vector3>[Men]; var went = new Dictionary<string, Vector3>[Men];
+            float gone = 0;
+            for (int f = 0; f < 420; f++)
+            {
+                foreach (int k in Enumerable.Range(0, what.Length))
+                    if (f == 60 + k * 100)
+                        foreach (Soldier s in men)
+                            if (what[k] == "lower") s.LowerWeapon();
+                            else if (what[k] is not ("driven" or "stand")) Play(s, what[k]);
+                bool drives = what[0] == "driven" && f is >= 60 and < 160;
+                if (drives) gone += 3.2f / 60;
+                for (int i = 0; i < Men; i++)
+                {
+                    if (what[0] == "driven" && f is >= 60 and <= 160) men[i].Move(new Vector3(i * 4, 0, -gone), 0, drives ? 3.2f : 0, false);
+                    men[i].Advance(1 / 60f);
+                    var now = men[i].Outline().GroupBy(o => o.Part).ToDictionary(o => o.Key, o => o.Last().At);
+                    if (was[i] is { } before)
+                    {
+                        var goes = now.ToDictionary(o => o.Key, o => o.Value - before[o.Key]);
+                        if (went[i] is { } old && f > 40)
+                            foreach ((string part, Vector3 v) in goes) worst.Add(((v - old[part]).Length() * 100, $"{part} of {i} at {(f - 60) / 60f:0.00}s"));
+                        went[i] = goes;
+                    }
+
+                    was[i] = now;
+                }
+            }
+
+            GD.Print($"POP {all,-14} " + string.Join("; ", worst.OrderByDescending(w => w.Much).DistinctBy(w => w.Where[^6..]).Take(5).Select(w => $"{w.Much:0.0} cm {w.Where}")));
             foreach (Soldier s in men) s.QueueFree();
         }
 

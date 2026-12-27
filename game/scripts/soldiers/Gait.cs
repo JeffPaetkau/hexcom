@@ -208,7 +208,7 @@ public sealed class Gait
             boot.At = spare != null ? spare(now) : now;
             boot.Yaw = Mathf.LerpAngle(s.FromYaw, yaw, Mathf.SmoothStep(0, 0.9f, t));
             boot.Pitch = Mixed(side, Of.Tilt, t) + (s.FromPitch - Mixed(side, Of.Tilt)) * (1 - Mathf.SmoothStep(0, 0.35f, t));
-            boot.Flat = 1 - Mathf.SmoothStep(0, 0.12f, t);
+            boot.Flat = 1 - Mathf.SmoothStep(0, 0.34f, t);
             boot.Moving = false;
             if (t < 1) return;
             boot.At = to; boot.Yaw = yaw;

@@ -78,13 +78,16 @@ internal static class Actions
             p.Left(new(-0.115f, 0.225f, -0.045f), new(0.05f, 0.80f, 0.45f), new(1, 0.1f, 0.1f)); p.LeftOpen = 0.55f;
             p.LeftElbow = new(-0.8f, -1.0f, -0.25f);
         };
+        // Up to his ear and down again his hand goes round in front of the shoulder, not through it.
+        Edit by = (ref Pose p) => { talk(ref p); p.Left(new(-0.27f, 0.00f, -0.27f), new(0.15f, 0.7f, -0.5f), new(0.9f, 0.1f, 0.2f)); p.LeftOpen = 0.5f; };
         return new Clip()
-            .Key(0.45f, (ref Pose p) => { talk(ref p); p.Head = new(9, 10, -5); })
-            .On(0.5f, s => s.Say(SoldierCue.Talk))
+            .Key(0.26f, by, Clip.Way.In)
+            .Key(0.55f, (ref Pose p) => { talk(ref p); p.Head = new(9, 10, -5); })
+            .On(0.6f, s => s.Say(SoldierCue.Talk))
             .Key(1.10f, (ref Pose p) => { talk(ref p); p.Head = new(4, 4, -7); })
             .Key(1.70f, (ref Pose p) => { talk(ref p); p.Head = new(11, -8, -4); p.Chest.Y -= 4; })
             .Key(2.30f, (ref Pose p) => { talk(ref p); p.Head = new(5, 8, -6); })
-            .Key(2.80f, null);
+            .Key(2.55f, by).Key(2.90f, null);
     }
 
     public static Clip Sign(SoldierSign sign)

@@ -143,6 +143,40 @@ public sealed class PoseSolver
         Leg(true, ankleR, kneeR, r, loose);
     }
 
+    /// <summary>How fast a knee or an elbow may swing round the line from hip to ankle or shoulder to wrist, radians a second. Without this it is on the other side from one frame to the next when that line passes the way it points.</summary>
+    private const float FastestSwing = 11;
+
+    private readonly Vector3[] _bend = new Vector3[4], _bent = new Vector3[4];
+    private readonly float[] _twist = new float[2], _twisted = new float[2];
+    private float _swing = 10;
+
+    /// <summary>Before the frame is solved: the seconds since the last.</summary>
+    public void Pace(float seconds) => _swing = seconds * FastestSwing;
+
+    /// <summary>The frame stands as it has been solved: the next goes on from it.</summary>
+    public void Settle()
+    {
+        for (int i = 0; i < 4; i++) _bent[i] = _bend[i];
+        for (int i = 0; i < 2; i++) _twisted[i] = _twist[i];
+    }
+
+    /// <summary>He is somewhere else or somebody else: nothing to go on from.</summary>
+    public void Forget() => System.Array.Clear(_bent);
+
+    private Vector3 Swung(int limb, Vector3 along, Vector3 bend)
+    {
+        Vector3 last = _bent[limb];
+        last -= along * last.Dot(along);
+        if (last.LengthSquared() > 1e-4f)
+        {
+            last = last.Normalized();
+            float angle = Mathf.Atan2(along.Dot(last.Cross(bend)), last.Dot(bend));
+            if (Mathf.Abs(angle) > _swing) bend = last.Rotated(along, Mathf.Sign(angle) * _swing);
+        }
+
+        return _bend[limb] = bend;
+    }
+
     public void Write(Skeleton3D skeleton)
     {
         skeleton.SetBonePosePosition(0, Joints[0]);
@@ -221,7 +255,7 @@ public sealed class PoseSolver
     {
         int thigh = right ? Rig.ThighR : Rig.ThighL, shin = thigh + 1, sole = thigh + 2, toes = thigh + 3;
         Place(thigh);
-        TwoBones(thigh, shin, sole, ankle.Origin, pole, Vector3.Forward);
+        TwoBones(right ? 1 : 0, thigh, shin, sole, ankle.Origin, pole, Vector3.Forward);
         Turns[sole] = ankle.Basis;
         Turns[toes] = foot.Pitch > 0 && loose < 0.5f && foot.Flat > 0.01f ? new Basis(ankle.Basis.GetRotationQuaternion().Slerp(Rig.Turn(0, foot.Yaw, 0).GetRotationQuaternion(), foot.Flat)) : ankle.Basis;
         Place(toes);
@@ -246,13 +280,19 @@ public sealed class PoseSolver
         Place(upper);
 
         Vector3 restPole = Rig.Rest[lower] - Rig.Rest[upper];
-        TwoBones(upper, lower, hand, wrist, pole, restPole);
+        TwoBones(right ? 3 : 2, upper, lower, hand, wrist, pole, restPole);
 
         // Half the hand's turn about the forearm is the forearm's own.
         Vector3 axis = (Rig.Rest[hand] - Rig.Rest[lower]).Normalized();
         Quaternion q = (Turns[lower].Transposed() * handTurn).GetRotationQuaternion();
         float twist = 2 * Mathf.Atan2(new Vector3(q.X, q.Y, q.Z).Dot(axis), q.W);
         twist = Mathf.Wrap(twist, -Mathf.Pi, Mathf.Pi);
+        // Half a turn one way or the other is the same to the hand and not to the sleeve: he goes on the way he was going.
+        int arm = right ? 1 : 0;
+        float on = _twisted[arm] + Mathf.Wrap(twist - _twisted[arm], -Mathf.Pi, Mathf.Pi);
+        if (Mathf.Abs(on) > 1.3f * Mathf.Pi) on = twist;
+        if (_bent[2 + arm] != Vector3.Zero) on = Mathf.MoveToward(_twisted[arm], on, 1.5f * _swing);
+        _twist[arm] = twist = on;
         Turns[lower] *= new Basis(axis, twist * 0.5f);
         Turns[hand] = handTurn;
         Place(fingers);
@@ -260,7 +300,7 @@ public sealed class PoseSolver
     }
 
     /// <summary>Two bones reaching for a point, bending towards the pole. Leaves the end joint placed.</summary>
-    private void TwoBones(int upper, int lower, int end, Vector3 target, Vector3 pole, Vector3 restPole)
+    private void TwoBones(int limb, int upper, int lower, int end, Vector3 target, Vector3 pole, Vector3 restPole)
     {
         Vector3 a = Joints[upper];
         float l1 = Rig.Offset(lower).Length(), l2 = Rig.Offset(end).Length();
@@ -269,6 +309,7 @@ public sealed class PoseSolver
         Vector3 dir = line.Normalized();
         Vector3 bend = (pole - dir * pole.Dot(dir)).Normalized();
         if (bend == Vector3.Zero) bend = dir.Cross(Vector3.Right).Normalized();
+        bend = Swung(limb, dir, bend);
         float along = (l1 * l1 + d * d - l2 * l2) / (2 * d), across = Mathf.Sqrt(Mathf.Max(0, l1 * l1 - along * along));
         Vector3 mid = a + dir * along + bend * across, tip = a + dir * d;
 

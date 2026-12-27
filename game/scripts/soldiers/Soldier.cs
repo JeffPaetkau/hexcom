@@ -534,8 +534,11 @@ public partial class Soldier : Node3D
             _feet.Stand(_target != null || Leaning ? dt : act, Spared(FootSpot(l) + LeanLag(0)), Yaw + Mathf.DegToRad(l.Y), legs.HeelL, Spared(FootSpot(r) + LeanLag(1)), Yaw + Mathf.DegToRad(r.Y), heel, hurry);
         }
 
+        if (Instant) _solver.Forget();
+        _solver.Pace(life);
         _solver.Solve(p, Boot(0), Boot(1), _weapon, aim, _kick);
         if (Squeeze()) _solver.Solve(p, Boot(0), Boot(1), _weapon, aim, _kick);
+        _solver.Settle();
         _shown = p;
         if (_gunLoose) GunFalls(life);
 

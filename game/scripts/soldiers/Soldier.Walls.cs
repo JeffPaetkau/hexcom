@@ -185,7 +185,7 @@ public partial class Soldier
     /// </summary>
     private void GuardWeapon(ref Pose p, float dt)
     {
-        if (Barrier == null || _fallen != null || _motion?.Share != null || Leaning || Seated || p.Slung > 0.05f || p.RightOn < 0.5f
+        if (Barrier == null || _fallen != null || _motion?.Share != null || Leaning || Seated || p.Slung > 0.05f || p.RightOn < 0.5f && p.LeftOn < 0.5f
             || p.Aiming > 0.05f && _target != null && Mathf.Abs(Mathf.AngleDifference(Yaw, WantsYaw)) < 0.15f)
         {
             _guard = Mathf.MoveToward(_guard, 0, dt / 0.15f);
@@ -207,7 +207,10 @@ public partial class Soldier
         if (_guard <= 0) return;
         Pose q = p;
         q.Aiming = 0;
+        (float right, float left) = (q.RightOn, q.LeftOn);
         HoldUpright(ref q);
+        // The hand that has something else to do goes on with it.
+        (q.RightOn, q.LeftOn) = (right, left);
         p = Pose.Lerp(p, q, Ease(_guard));
     }
 
