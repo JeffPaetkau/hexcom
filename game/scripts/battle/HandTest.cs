@@ -17,6 +17,10 @@ namespace Hexcom.Game.Play;
 public sealed partial class HandTest : Node
 {
     private Referee _referee => _live().Referee;
+    public Func<Playback> Playing { get; init; } = null!;
+
+    private Playback _playback => Playing();
+
     private Stage _stage => _live().Stage;
     private Intent _intent => _live().Intent;
     private Cast _cast => _live().Cast;
@@ -274,17 +278,30 @@ public sealed partial class HandTest : Node
             Check("and leaves him the rest of his turn", _referee.View.Active == me && me.Ap < 100, $"{me.Ap} left");
 
             // With nobody about, the next order can be given before he has got there, and he goes on to it.
-            if (!_stage.Contacts.Any(Cast.Drawn) && me.Ap > 55 && !OS.GetCmdlineUserArgs().Contains("--scenario"))
+            if (_playback.Quiet && me.Ap > 55 && !OS.GetCmdlineUserArgs().Contains("--scenario"))
             {
                 Hex Near(Hex not, int least, int most) => _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost > least && r.Cost < most && r.Hex != not && Clear(r.Hex)).OrderBy(r => -r.Hex.Q).First().Hex;
                 await Click(OnScreen(Near(me.Hex, 28, 38)));
+                var short_ = 0f;
+                for (var began = Time.GetTicksMsec(); Time.GetTicksMsec() - began < 20000;)
+                {
+                    await Frames(1);
+                    if (_referee.Busy || !_intent.Open) continue;
+                    short_ = _cast.Of(me.Id)!.Feet.DistanceTo(_intent.PlaceOf(me.Hex));
+                    break;
+                }
+                var noticed = !_playback.Quiet;
                 await Ours();
-                var short_ = _cast.Of(me.Id)!.Feet.DistanceTo(_intent.PlaceOf(me.Hex));
-                Check("the next order is taken while he is still walking", short_ > 0.5f, $"he was {short_:0.0} m short, unit {_intent.HoverUnit} hover {_intent.Hover} at {me.Hex} {me.Ap}");
-                var further = Near(me.Hex, 6, me.Ap - 14);
-                await Click(OnScreen(further));
-                await Ours();
-                Check("and he goes on to it", me.Hex == further, $"he is at {me.Hex}, not {further}");
+                // Whoever comes in sight on the way is shown first, and then he is asked.
+                if (noticed) GD.Print("hand: somebody came in sight on the way: the next order had to wait for that");
+                else
+                {
+                    Check("the next order is taken while he is still walking", short_ > 0.5f, $"he was {short_:0.0} m short");
+                    var further = Near(me.Hex, 6, me.Ap - 14);
+                    await Click(OnScreen(further));
+                    await Ours();
+                    Check("and he goes on to it", me.Hex == further, $"he is at {me.Hex}, not {further}");
+                }
                 await Frames(60);
             }
 
