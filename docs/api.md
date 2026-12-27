@@ -9,7 +9,8 @@ Everything is in `Hexcom.Rules.Battles` (the battle), `Hexcom.Rules.Grounds` (he
 |---|---|
 | `Battle(site, roster, seed)` | the referee. `Phase`, `Active`, `Window`, `Plan`, `Commit`, `Answer`, `Log`. Holds the truth |
 | `SideView` = `battle.View(side)` | **what a screen or a mind reads.** Own soldiers, contacts, strip, events, reach, hex reports, shots from elsewhere |
-| `RosterEntry`, `SoldierStats`, `Firearm`, `Armoury` | who is there and with what |
+| `RosterEntry`, `SoldierStats`, `Firearm`, `Armoury` | who is there and with what. `Title` is what to call somebody instead of the word for his `Role` |
+| `OutpostRoster.Build(…, model, force)`, `Force` | the roster of the raid: `Trainees` (the default) or `Specialists`. Give it the same `MindModel` as the mind |
 | `Soldier` | one of your own, read only: hex, facing (compass degrees, any angle), stance, HP, `Ap`, `Bank`, weapon, `Alertness`, `Activity`, `Record` |
 | `Contact`, `Rung`, `MindReading` | what is known of an opponent, and of his mind |
 | `Order` and its kinds | `MoveOrder TurnOrder StanceOrder FireOrder ReadyWeaponOrder OverwatchOrder ArmAmbushOrder SpringAmbushOrder ThrowOrder DoorOrder UseOrder CallOrder LeaveOrder DeclareOrder EndTurnOrder` |
@@ -157,6 +158,11 @@ side by side.
   referee refuses what the caller cannot know: the core only if he has seen the stand empty or been told; a man down if he fell within 13 m or in his
   sight or was found; shooting if he heard some in the last two rounds; orders never. It makes no contact, but it wakes whom it reaches: alert, or wary for shooting.
 - The relief takes 5 rounds from the alarm.
+- **Trainees.** Both sides have `OutpostRoster.Trainee` and `Armoury.ServiceRifle`, at every level; `MindModel.Men` and `Kits` make a raid harder, and
+  `Marksmanship` is for specialists only. The rifle fires no bursts: a burst with nobody better at it than anybody else is only another number to compare.
+- `Role` says what somebody is there to do and is what the minds and the figures go by. It says nothing about his body or his weapon, so among trainees
+  our four keep theirs, but `Title` ("Trainee") is what a player should read.
+- An opponent whose weapon nobody has made out is taken to carry what most of his side carry: `SideView.UsualWeapon`.
 - Bursts climb: `ShotPlan.Rounds` has each round's chance, 12 points less than the one before. Every shot (one `FireOrder` or one shot from the bank)
   after a man's first in the same turn, whoever's turn it is, is 20 points worse, and a frag grenade counts as one. `ShotPlan.Chance` is the first round's.
 - What somebody leaves behind is not where he is. A blast, a pop of smoke, a door or a pane found otherwise, a body: none moves a contact that the side has

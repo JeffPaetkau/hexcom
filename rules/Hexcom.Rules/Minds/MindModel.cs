@@ -11,21 +11,30 @@ public sealed record MindModel
     /// <summary>Beatable by a careful player, hard on one who runs in.</summary>
     public static readonly MindModel Normal = new();
 
-    /// <summary>Slower to act, quicker to lose the thread, worse shots, and each team fights its own fight.</summary>
+    /// <summary>Slower to act, quicker to lose the thread, fewer of them (worse shots, if specialists), and each team fights its own fight.</summary>
     public static readonly MindModel Easy = new()
     {
         Mistake = 4.5, HesitateChance = 0.5, KitRounds = 3, FlankShare = 0, SearchRounds = 4, PoorShot = 0.24, Marksmanship = -3, CutOffAfter = 6, Leaderless = 6, TrapRounds = 1,
-        ReliefAfter = 7,
+        ReliefAfter = 7, Men = 8, Kits = 0,
     };
 
-    /// <summary>Few mistakes, better shots, and a team that uses yours against you. No more cautious than the others: a careful enemy is a kind one.</summary>
+    /// <summary>Few mistakes, more of them (better shots, if specialists), and a team that uses yours against you. No more cautious than the others: a careful enemy is a kind one.</summary>
     public static readonly MindModel Hard = new()
     {
-        Mistake = 1.0, HesitateChance = 0.1, KitRounds = 1, PoorShot = 0.15, Marksmanship = 15, CutOffAfter = 2, Leaderless = 2,
+        Mistake = 1.0, HesitateChance = 0.1, KitRounds = 1, PoorShot = 0.15, Marksmanship = 15, CutOffAfter = 2, Leaderless = 2, Men = 13, Kits = 13,
     };
 
-    /// <summary>Points of Aim these people have over what the roster gives them. The roster applies it: see <see cref="OutpostRoster.Build"/>.</summary>
+    /// <summary>Points of Aim these people have over what the roster gives them, among specialists. The roster applies it: see <see cref="OutpostRoster.Build"/>.</summary>
     public int Marksmanship { get; init; } = 3;
+
+    /// <summary>
+    /// How many of them there are among trainees, the relief counted, out of thirteen. Trainees on the two sides are equals, so a raid against them is
+    /// easier or harder by numbers and by kit and never by the people: <see cref="OutpostRoster.Build"/> leaves <see cref="Marksmanship"/> alone for them.
+    /// </summary>
+    public int Men { get; init; } = 10;
+
+    /// <summary>How many of those carry the grenade and the smoke that every one of the squad has.</summary>
+    public int Kits { get; init; } = 1;
 
     /// <summary>Rounds from the siren to the relief, if not what the rules say: somebody new to this gets longer to be gone in.</summary>
     public int? ReliefAfter { get; init; }

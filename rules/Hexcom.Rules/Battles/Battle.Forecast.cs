@@ -273,10 +273,16 @@ public sealed partial class Battle
     internal (double Chance, Stopper StoppedBy, bool Sees) HisShot(Contact contact, Hex hex, Stance stance, bool moving, bool leans)
         => HisShot(contact, hex, moving, FieldOf(_everyone[contact.Observer].Side).LookAt(contact.Place, contact.Stance, hex, stance, eyeLeans: true, leans));
 
+    /// <summary>What most of a side carry, which is what a stranger is taken to have in his hands. If no two of them have the same it is a plain rifle.</summary>
+    internal Firearm UsualWeapon(Side side)
+        => _usual[(int)side] ??= _everyone.Where(s => s.Side == side).GroupBy(s => s.Weapon).Where(g => g.Count() > 1).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault() ?? Armoury.GuardRifle;
+
+    private readonly Firearm?[] _usual = new Firearm?[2];
+
     internal (double Chance, Stopper StoppedBy, bool Sees) HisShot(Contact contact, Hex hex, bool moving, Look look)
     {
         // Until he has been recognised he is taken to carry what most of them carry.
-        var weapon = contact.Identified ? _everyone[contact.Subject].Weapon : Armoury.GuardRifle;
+        var weapon = contact.Identified ? _everyone[contact.Subject].Weapon : UsualWeapon(_everyone[contact.Subject].Side);
         var chance = HitChance(weapon, Metres(contact.Place, hex), look.For(weapon.Family), weapon.Mode("Standard") ?? weapon.Modes[0], 10, contact.Stance, 1, moving);
         return (chance, look.StoppedBy(weapon.Family), look.Eyes >= Rules.Noticing.LeastExposure);
     }

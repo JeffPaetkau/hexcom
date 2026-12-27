@@ -90,6 +90,9 @@ public sealed partial class SideView
 
     // ---- knowing ----
 
+    /// <summary>What most of the others carry: a stranger is taken to have one until it is known what he is.</summary>
+    public Firearm UsualWeapon => _battle.UsualWeapon(Side.Other());
+
     /// <summary>The side's contacts: for each opponent, what the best informed of ours holds, in view if anybody has him in view.</summary>
     public IReadOnlyList<Contact> Contacts => _battle.Contacts(Side);
 
@@ -152,7 +155,7 @@ public sealed partial class SideView
             var leans = facing is not { } way || Bearing.Of(hex, contact.Place) is not { } to || Rules.Noticing.Attention(Bearing.Apart(way, to)) >= 1;
             var theirs = Field.LookAt(contact.Place, contact.Stance, hex, stance, Battle.WouldLean(contact), leans);
             var ours = Field.LookAt(hex, stance, contact.Place, contact.Stance, leans, _battle.Leans(contact, hex));
-            var weapon = contact.Identified ? _battle.Everyone[contact.Subject].Weapon : Armoury.GuardRifle;
+            var weapon = contact.Identified ? _battle.Everyone[contact.Subject].Weapon : UsualWeapon;
             var metres = Field.Stand(contact.Place).DistanceTo(spot);
             var toRounds = theirs.For(weapon.Family);
             var watching = contact.Heading is { } h && (Bearing.Of(contact.Place, hex) is not { } b || Bearing.Apart(h, b) <= Rules.Noticing.FrontArc / 2 + 0.01);

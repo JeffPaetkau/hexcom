@@ -163,6 +163,10 @@ The two families fit the awareness system rather than a table of counters:
 | Gives you away | by noise: everyone hears a fight, roughly where | by light: the beam points at the shooter for anyone looking; barely heard |
 | Runs on | magazines, reload | a cell that heats; too many shots and it must cool |
 
+The first raid is fought with neither choice nor difference: everybody has the same **service rifle** [Jeff: basic trainees on both sides]. It is
+kinetic: snap, standard and aimed, no burst, 14 a hit, twelve rounds. It is as good as it gets out to 10 m; past 25 m a shot is a poor bet
+and at 40 m worse than one in three [ours]. Energy weapons, bursts and the long rifle come back with the specialists.
+
 Shields and armour come later. **About two hits put a man down** [ours, tuned by play]. Shooting is a hit chance: range × exposure ×
 aim (snap 25 AP, standard 40, aimed 60); adjacent in the open cannot miss [Jeff: "happy for now"]. A miss goes somewhere. No one man
 should usually put a healthy one down in one action: each further round of a burst is 12 points worse, and each further shot in a turn
@@ -171,17 +175,22 @@ should usually put a healthy one down in one action: each further round of a bur
 - **Frag grenade**: 22 at the centre, behind cover too. The forecast covers everywhere it may burst and warns about our own.
 - **Smoke** [ours]: 3 m in radius, thick for three rounds counting the first, thin for one more. Two metres of it hide a man altogether;
   rounds go through, but nobody can aim at somebody it hides. It works both ways. Whoever sees it grows wary and learns nothing about who
-  threw it. Morgan and Reyes carry one each, and so do two of theirs.
+  threw it. Each of ours carries one frag and one smoke; how many of theirs do hangs on the difficulty.
 
 ## The mission [Jeff: "sounds good"]
 
 **Raid.** Get into a small outpost, take the data core from the main building, get back out. Start the fight whenever you like. The
 alarm makes it harder and does not end it.
 
-- Your 4: leader (energy carbine), scout (quick, quiet, kinetic SMG), gunner (kinetic automatic rifle), marksman (long kinetic rifle).
-- Their 10 or so: gate sentries, a tower watch, a walking patrol, an off-duty team in the barracks, an officer, a guard on the core.
-  Each has a post or a routine and a job when trouble starts. After the alarm a relief team of three comes by the south road: 5 rounds
+- **Trainees on both sides** [Jeff, 2026-12-26, after finishing it: "Different unit speeds and abilities needed working up to"]. Yours and theirs
+  have the same body, skill, pace, rifle and hit points (26), and who goes first in a round is nothing but dice. What differs is what each is there to
+  do. Morgan leads; Reyes, Okafor and Lindqvist are trainees like the leader.
+- Theirs: a sentry on the gate, one on the pad, one at the back door, one on the core, a man in the tower, a walking patrol, off-duty men in the
+  barracks, an officer. Each has a post or a routine and a job when trouble starts. After the alarm a relief team comes by the south road: 5 rounds
   later, 7 on Easy, and 2 more when the squad came by the gate [ours].
+- The **specialists** are the same raid with everybody's own strengths and weapons: leader (energy carbine), scout (quick, quiet, SMG), gunner
+  (automatic rifle), marksman (long rifle), and guards of several sorts. They wait until there is a way up to them, and a loadout screen [Jeff: "Or
+  maybe a loadout screen"]. The rules keep both (`Force`).
 - Four ways in: the front gate, a gap in the fence, over the rear wall, round by the landing pad. The player picks one on the briefing and
   starts about 25 m from it, so the walking is short; no patrolman comes within 30 m of the start in the first two rounds [ours].
   The gate is the bold and hardest way, the gap in between, the rear and the pad (down a gully) reward patience. The briefing says so.
@@ -190,8 +199,16 @@ alarm makes it harder and does not end it.
   across the pad, gully to yard. The starts stay hidden from posts and patrol, and so does the way down the gully.
 - A generator switch in the shed cuts the energy fence, the alarm and the lamps, and everybody notices. The relief then comes after 10
   rounds, because the station no longer answers [ours].
-- Easy, Normal and Hard change how fast the guards settle on something, how well they shoot and when the relief comes, never what they
-  are allowed to know [ours].
+- Easy, Normal and Hard change how fast the guards settle on something, when the relief comes and, among trainees, **how many there are and how many
+  have grenades**: never how good they are, and never what they are allowed to know [ours]. (Among specialists it is how well they shoot.)
+
+  | Trainees | In the station | Relief | With a frag and a smoke | The squad bot wins, of 160 |
+  |---|---|---|---|---|
+  | Easy | 7: nobody at the back door, one on patrol, one off duty | 1 | none | 116 |
+  | Normal | 8: one on patrol, one off duty | 2 | 1 | 77 |
+  | Hard | 10: two on patrol, two off duty | 3 | all, as ours | 32 |
+
+  Jeff found the specialists on Normal about right; the bot won 73 of 160 there, 115 on Easy and 22 on Hard.
 - Ends: out with the core (won, better with everyone alive), everyone down (lost), out without it (abandoned). Then a summary.
 
 ## Enemy minds
