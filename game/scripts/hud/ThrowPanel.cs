@@ -53,7 +53,8 @@ public abstract partial class ThrowPanel : HudPart
     {
         var y = Home.Size.Y - 56;
         Order(new Rect2(8, y, W - 16, 27), "throw", elsewhere ? "Go there first" : "Throw", $"{(elsewhere ? walk ?? 0 : cost)} AP", edge, () => Hud.RaiseConfirm());
-        PaintKeys(y + 32, elsewhere);
+        if (elsewhere) this.Words(new Vector2(Pad, y + 33), $"then {cost} AP to throw it", Body, 14, Soft);
+        else PaintKeys(y + 32, false);
     }
 
     private void PaintKeys(float y, bool elsewhere)

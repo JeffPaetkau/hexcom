@@ -105,7 +105,7 @@ public sealed class HudFeed
             Blast = open && _intent is { Mode: Mode.Grenade, Selected: not "smoke" } ? Throwing() : null,
             Smoke = open && _intent is { Mode: Mode.Grenade, Selected: "smoke" } ? Smoking() : null,
             Target = open ? Aiming() : null,
-            Hover = !open ? null : _intent.Mode == Mode.Move ? HoverOf(move) : _intent.ThrowsFrom is null ? null : HoverOf(MovePlanned()) is { } there ? there with { Throw = ThrownFrom() } : null,
+            Hover = !open ? null : _intent.Mode == Mode.Move ? HoverOf(move) : _intent.ThrowsFrom is null ? null : HoverOf(MovePlanned()) is { } there ? there with { Throw = ThrownFrom(), Shot = null } : null,
             Enemies = _stage.Contacts.Where(c => _cast.Of(c.Subject) is { Showing: not Showing.Hidden }).Select(TagOf).ToList(),
             Squad = _stage.Own.Where(o => !o.Left).Select(o => TagOf(o, sights)).ToList(),
             Markers = Markers(),
@@ -137,6 +137,7 @@ public sealed class HudFeed
     private (string, bool)? ThrownFrom()
     {
         if (Tossed() is not { Far: null } toss) return null;
+        if ((toss.Blast?.Landings ?? toss.Smoke?.Landings)?.Where(l => l.FallsShort).Sum(l => l.Chance) > 0.2) return ("The throw might clear from there", false);
         if (toss.Allowed) return (toss.Throw is { Leans: true } ? "The throw clears from there, leaning out" : "The throw clears from there", true);
         return (toss.Short > 0 ? $"{Survey.Short(toss.Short)} to throw from there" : $"No throw from there: {char.ToLowerInvariant(toss.Refusal![0])}{toss.Refusal[1..]}", false);
     }

@@ -182,7 +182,8 @@ public partial class Marks : Node3D
         if (places.Count < 2) { HideFar(); return; }
         var ribbon = new Ribbon();
         ribbon.Line(Curve.Through(places.Select(p => new PathStop(p, ReachBand.Aimed)).ToList()).Points.Select(p => p + Vector3.Up * 0.06f).ToList(), FarGrey, 1f, 0f);
-        if (turning is { } at) ribbon.Cross(at + Vector3.Up * 0.3f, 0.22f, FarGrey);
+        if (turning is { } at)
+            foreach (var arm in new[] { new Vector3(0.3f, 0f, 0.3f), new Vector3(0.3f, 0f, -0.3f) }) ribbon.Line(at + Vector3.Up * 0.12f - arm, at + Vector3.Up * 0.12f + arm, FarGrey, 0f, 0f);
         _far ??= Add(new Projector("mark_line", 1, new ArrayMesh()));
         _far.Set("half_width", 0.02f);
         _far.Set("slack", 0.25f);
@@ -194,7 +195,7 @@ public partial class Marks : Node3D
 
     public void HideFar() => _far?.Fade();
 
-    private static readonly Color FarGrey = new(0.80f, 0.82f, 0.82f, 0.6f);
+    private static readonly Color FarGrey = new(0.80f, 0.82f, 0.82f, 0.45f);
     private Projector? _far;
 
     /// <summary>Show where the soldier would stand and face. Compass degrees, 0 north, clockwise.</summary>

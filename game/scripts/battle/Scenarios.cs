@@ -59,7 +59,7 @@ public static class Scenarios
     };
 
     /// <summary>The action to have chosen once there, or null.</summary>
-    public static string? Then(string name) => name switch { "aiming" or "lean" => "fire:Standard", "burst" => "fire:Burst", "overwatch" => "overwatch", "grenade" or "round" => "grenade", "smoke" => "smoke", _ => null };
+    public static string? Then(string name) => name switch { "aiming" or "lean" or "second" => "fire:Standard", "burst" => "fire:Burst", "overwatch" => "overwatch", "grenade" or "round" => "grenade", "smoke" => "smoke", _ => null };
 
     /// <summary>Whom the active soldier would lean out to throw a grenade at.</summary>
     public static Contact? Round(Battle b) => b.View(Side.Player).Contacts.OrderByDescending(c => c.InView)
