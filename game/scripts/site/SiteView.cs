@@ -46,7 +46,6 @@ public partial class SiteView : Node3D
     /// <summary>Everything that goes dark when the generators stop, and how bright each lamp is while they run.</summary>
     private readonly List<(Light3D Light, float Energy)> _powered = new();
     private readonly List<Node3D> _live = new();
-    private readonly Relay? _relay;
     private float _power = 1, _powerTo = 1;
 
     public SiteView(Site site)
@@ -76,8 +75,9 @@ public partial class SiteView : Node3D
         AddLamps(yard);
         if (site.Props.FirstOrDefault(p => p.Look == "dish") is { } stand)
         {
-            AddChild(_relay = new Relay(_paints, (float)stand.Height));
-            _relay.Position = new Vector3((float)stand.Centre.X, HeightAt((float)stand.Centre.X, (float)stand.Centre.Z), (float)stand.Centre.Z);
+            var mast = new Relay(_paints, (float)stand.Height);
+            AddChild(mast);
+            mast.Position = new Vector3((float)stand.Centre.X, HeightAt((float)stand.Centre.X, (float)stand.Centre.Z), (float)stand.Centre.Z);
         }
 
         Add(yard.Node("yard", _paints.Outside, _paints.Decals, OutdoorLayer));
@@ -246,7 +246,6 @@ public partial class SiteView : Node3D
             _power = Mathf.MoveToward(_power, _powerTo, delta * 1.4f);
             var shown = _power is 0 or 1 ? _power : _power * (0.4f + 0.6f * (int)(_power * 23) % 2);
             _paints.Power(shown);
-            _relay?.Power(_power);
             foreach (var (light, energy) in _powered) light.LightEnergy = energy * Mathf.Lerp(light.Name.ToString().StartsWith("in-") ? 0.35f : 0f, 1f, shown);
             foreach (var node in _live) node.Visible = shown > 0.3f;
             // It is day: the light outside does not care. Only the rooms and the lamps go.
@@ -302,7 +301,7 @@ public partial class SiteView : Node3D
             var kit = _buildings.Rooms[home.Id];
             kit.Push(new Vector3((float)prop.Centre.X, 0.03f, (float)prop.Centre.Z), (float)prop.TurnDegrees);
             float w = (float)prop.Width + 0.9f, d = (float)prop.Depth + 0.9f;
-            kit.Block(Vector3.Zero, new Vector3(w, 0.014f, d), Paints.Teal.Darker(0.62f) with { Stuff = Stuff.Cloth }, 0.004f);
+            kit.Block(Vector3.Zero, new Vector3(w, 0.014f, d), Paints.Canvas.Darker(0.62f), 0.004f);
             kit.Block(new Vector3(0, 0.012f, 0), new Vector3(w - 0.24f, 0.004f, d - 0.24f), Paints.Blanket.Darker(0.72f), 0);
             kit.Pop();
         }
@@ -324,11 +323,12 @@ public partial class SiteView : Node3D
             var home = Site.Buildings.FirstOrDefault(b => Plan.Inside(b.Outline, place.At));
             var kit = home is null ? yard : _buildings.Rooms[home.Id];
             kit.Push(at, (float)place.FacingDegrees);
-            kit.Box(new Vector3(0, 1.35f, 0), new Vector3(0.40f, 0.62f, 0.14f), Paints.Red, 0.03f);
-            kit.Box(new Vector3(0, 1.25f, 0.075f), new Vector3(0.24f, 0.24f, 0.04f), Paints.Black, 0.02f);
-            kit.Drum(new Vector3(0, 1.70f, 0), 0.07f, 0.12f, Paints.RedLight with { Lit = Lit.Blink }, 10, 0.02f);
-            kit.Box(new Vector3(0, 1.25f, 0.10f), new Vector3(0.10f, 0.10f, 0.03f), Paints.RedLight with { Glow = 2.5f }, 0.01f);
-            kit.Decal(Marks.Danger, new Vector3(0, 1.53f, 0.071f), Vector3.Back, Vector3.Up, 0.18f, 0.18f);
+            kit.Box(new Vector3(0, 1.35f, 0.02f), new Vector3(0.24f, 0.32f, 0.10f), Paints.Red, 0.012f);
+            kit.Box(new Vector3(0, 1.31f, 0.075f), new Vector3(0.11f, 0.11f, 0.02f), Paints.Bone, 0.006f);
+            kit.Drum(new Vector3(0, 1.31f, 0.08f), 0.03f, 0.02f, Paints.Black, 10, 0.004f);
+            kit.Drum(new Vector3(0, 1.62f, 0.04f), 0.045f, 0.09f, Paints.RedLight with { Lit = Lit.Blink }, 10, 0.012f);
+            kit.Decal(Marks.Notice, new Vector3(0, 1.88f, 0), Vector3.Back, Vector3.Up, 0.26f, 0.26f);
+            kit.Pipe(new[] { new Vector3(0, 1.5f, 0.01f), new Vector3(0, 2.6f, 0.01f) }, 0.012f, Paints.Galvanised, 0.1f, 5);
             kit.Pop();
         }
     }

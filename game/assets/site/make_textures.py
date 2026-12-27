@@ -180,32 +180,16 @@ def surfaces():
 # Decals ------------------------------------------------------------------------------------------------------------------------
 
 def decals():
-    """A sheet of 2048 in cells of 256; the table in SiteDecals.cs says what is where."""
+    """A sheet of 2048 in cells of 256; the table in Kit.cs (Marks) says what is where. Small, worn, and only what somebody had a reason to put there."""
     S, C = 2048, 256
     sheet = Image.new("RGBA", (S, S), (255, 255, 255, 0))
+    worn = np.tile(noise(1.3, seed=101), (2, 2))
+    white, black, red, yellow = (214, 210, 200), (30, 29, 28), (150, 48, 38), (196, 158, 62)
 
-    def font(size, weight=b"Bold Condensed"):
+    def font(size, weight=b"SemiBold"):
         f = ImageFont.truetype("C:/Windows/Fonts/bahnschrift.ttf", size)
         f.set_variation_by_name(weight)
         return f
-
-    def stencil(text, w, h, size, colour=(236, 232, 220), weight=b"Bold Condensed"):
-        """Lettering with the bridges a cut stencil has, a little worn."""
-        k = 2
-        im = Image.new("L", (w * k, h * k), 0)
-        d = ImageDraw.Draw(im)
-        f = font(size * k, weight)
-        x0, y0, x1, y1 = d.textbbox((0, 0), text, font=f)
-        x = (w * k - (x1 - x0)) / 2 - x0
-        for ch in text:
-            d.text((x, (h * k - (y1 - y0)) / 2 - y0), ch, font=f, fill=255)
-            cw = d.textlength(ch, font=f)
-            if ch in "ABDOPQR0469":
-                d.rectangle([x + cw / 2 - size * k * .028, 0, x + cw / 2 + size * k * .028, h * k], fill=0)
-            x += cw
-        a = np.asarray(im.resize((w, h), Image.LANCZOS)).astype(float) / 255
-        a *= .55 + .45 * smooth(.16, .34, worn[:h, :w])
-        return tint(a, colour)
 
     def tint(a, colour):
         out = np.zeros(a.shape + (4,), "uint8")
@@ -215,164 +199,118 @@ def decals():
 
     def put(im, cx, cy): sheet.paste(im, (int(cx * C), int(cy * C)))
 
-    worn = np.tile(noise(1.3, seed=101), (2, 2))
-    white, amber, black, red = (236, 232, 220), (232, 150, 38), (22, 22, 24), (206, 54, 36)
-
-    def label(number, name, w=1024, h=256):
-        """How the station marks a building: its number, a bar, its name spaced wide over a rule with a run of ticks. One to a building."""
+    def lettering(lines, w, h, colour=white, weight=b"SemiBold", bridges=False, wear=.5, left=True):
+        """Lines of (text, size, from the left, from the top), sprayed or stuck on, and rubbed since."""
         k = 2
         im = Image.new("L", (w * k, h * k), 0)
         d = ImageDraw.Draw(im)
-        u = h * k / 256
-        f = font(int(236 * u), b"Bold")
-        x0, y0, x1, y1 = d.textbbox((0, 0), number, font=f)
-        d.text((14 * u - x0, 128 * u - (y0 + y1) / 2), number, font=f, fill=255)
-        x = 14 * u + (x1 - x0) + 30 * u
-        d.rectangle([x, 40 * u, x + 13 * u, 216 * u], fill=255)
-        x += 44 * u
-        # As large as fits: it has to be read from the height the game is played at.
-        for size in range(150, 60, -4):
-            f, gap = font(int(size * u), b"Bold SemiCondensed"), 7 * u
-            if x + sum(d.textlength(ch, font=f) + gap for ch in name) < w * k - 10 * u: break
-        left = x
-        for ch in name:
-            d.text((x, 164 * u), ch, font=f, fill=255, anchor="ls")
-            x += d.textlength(ch, font=f) + gap
-        x -= gap
-        d.rectangle([left, 180 * u, x, 187 * u], fill=255)
-        r = np.random.default_rng(sum(map(ord, name)))
-        t = left
-        while t < x - 14 * u:
-            wide = float(r.choice([5, 5, 11, 20])) * u
-            d.rectangle([t, 197 * u, min(t + wide, x), 216 * u], fill=235)
-            t += wide + float(r.choice([6, 9, 15])) * u
+        for text, size, x, y in lines:
+            f = font(size * k, weight)
+            for ch in text:
+                d.text((x * k, y * k), ch, font=f, fill=255)
+                cw = d.textlength(ch, font=f)
+                if bridges and ch in "ABDOPQR0469": d.rectangle([x * k + cw / 2 - size * k * .03, y * k, x * k + cw / 2 + size * k * .03, (y + size * 1.2) * k], fill=0)
+                x += cw / k + size * .03
         a = np.asarray(im.resize((w, h), Image.LANCZOS)).astype(float) / 255
-        return tint(a * (.62 + .38 * smooth(.16, .34, worn[:h, :w])), white)
+        return tint(a * (1 - wear + wear * smooth(.18, .42, worn[:h, :w])), colour)
 
-    def glyph(draw):
-        im = Image.new("L", (1024, 1024), 0)
-        draw(ImageDraw.Draw(im))
-        return tint(np.asarray(im.resize((256, 256), Image.LANCZOS)) / 255 * (.62 + .38 * smooth(.15, .35, worn[:256, :256])), white)
+    def plate(w, h, back, edge=None, draw=None):
+        k = 4
+        im = Image.new("RGBA", (w * k, h * k), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.rounded_rectangle([3 * k, 3 * k, (w - 3) * k, (h - 3) * k], 8 * k, fill=back + (255,), outline=edge + (255,) if edge else None, width=5 * k)
+        if draw: draw(d, k)
+        a = np.asarray(im.resize((w, h), Image.LANCZOS)).astype(float)
+        grime = .62 + .38 * smooth(.1, .6, worn[40:40 + h, 90:90 + w])[..., None]
+        a[..., :3] *= grime
+        return Image.fromarray(a.astype("uint8"), "RGBA")
 
-    def ring(d, n, r, fill, turn=0.0):
-        d.polygon([(512 + r * np.cos(turn + 2 * np.pi * i / n), 512 + r * np.sin(turn + 2 * np.pi * i / n)) for i in range(n)], fill=fill)
+    # Rows 0 and 1: what is written on freight containers, four owners' numbers and four tables of weights.
+    for i, (owner, number, kind) in enumerate((("KTLU 204117", "3", "22G1"), ("HNSU 881402", "6", "22G1"), ("GRDU 550963", "1", "22G1"), ("KTLU 318840", "9", "22G1"))):
+        put(lettering([(owner, 74, 8, 4), (number, 74, 440, 4), (kind, 46, 330, 80)], 512, 128, wear=.65), (i % 2) * 2, (i // 2) * .5)
+        r = np.random.default_rng(i)
+        put(lettering([(a + f"  {int(r.integers(2100, 30480)):>6} KG  {int(r.integers(4900, 67200)):>6} LB", 21, 8, 4 + 24 * n) for n, a in enumerate(("MAX GROSS", "TARE     ", "NET      ", "CU CAP   "))], 512, 128, wear=.6, weight=b"Regular"), 4 + (i % 2) * 2, (i // 2) * .5)
+    # Row 1: a notice for the fence, a small voltage plate, a flammable one, a map and three sheets of paper.
+    def notice(d, k):
+        d.rectangle([10 * k, 10 * k, 246 * k, 74 * k], fill=red + (255,))
+        d.text((128 * k, 42 * k), "RESTRICTED AREA", font=font(30 * k), fill=white + (255,), anchor="mm")
+        for n, t in enumerate(("NO ENTRY WITHOUT", "AUTHORITY.", "PHOTOGRAPHY", "PROHIBITED.")): d.text((128 * k, (102 + 32 * n) * k), t, font=font(26 * k), fill=black + (255,), anchor="mm")
+    put(plate(256, 256, white, black, notice), 0, 1)
 
-    def freight(d):
-        ring(d, 8, 480, 255, np.pi / 8); ring(d, 8, 420, 0, np.pi / 8)
-        for y in (330, 480, 630): d.polygon([(300, y + 90), (512, y - 50), (724, y + 90), (724, y + 160), (512, y + 20), (300, y + 160)], fill=255 if y == 330 else 150)
+    def volts(d, k):
+        d.polygon([(128 * k, 34 * k), (222 * k, 204 * k), (34 * k, 204 * k)], fill=yellow + (255,), outline=black + (255,), width=9 * k)
+        d.polygon([(136 * k, 84 * k), (104 * k, 146 * k), (127 * k, 146 * k), (116 * k, 190 * k), (154 * k, 130 * k), (131 * k, 130 * k), (146 * k, 84 * k)], fill=black + (255,))
+    put(plate(256, 256, (188, 184, 172), None, volts), 1, 1)
 
-    def flame(d):
-        ring(d, 4, 500, 255); ring(d, 4, 430, 0)
-        d.polygon([(512, 230), (640, 420), (680, 580), (610, 720), (512, 770), (414, 720), (344, 580), (430, 520), (440, 400)], fill=255)
-        d.polygon([(520, 520), (580, 640), (512, 710), (446, 640)], fill=0)
+    def flame(d, k):
+        d.polygon([(128 * k, 10 * k), (246 * k, 128 * k), (128 * k, 246 * k), (10 * k, 128 * k)], fill=red + (255,), outline=white + (255,), width=6 * k)
+        d.polygon([(128 * k, 60 * k), (160 * k, 110 * k), (166 * k, 146 * k), (150 * k, 176 * k), (106 * k, 176 * k), (90 * k, 146 * k), (100 * k, 116 * k), (114 * k, 128 * k)], fill=white + (255,))
+    im = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
+    flame(ImageDraw.Draw(im), 4)
+    put(im.resize((256, 256), Image.LANCZOS), 2, 1)
 
-    def drop(d):
-        ring(d, 48, 480, 255); ring(d, 48, 415, 0)
-        d.polygon([(512, 220), (660, 500), (664, 600), (610, 700), (512, 740), (414, 700), (360, 600), (364, 500)], fill=255)
-
-    # Rows 0 and 1: a line to a building, 1024 by 256 each.
-    put(label("07", "KESTREL"), 0, 0)
-    put(label("01", "COMMAND"), 4, 0)
-    # The barracks' plates are narrow, so theirs is stacked.
-    im = Image.new("L", (1024, 512), 0)
+    h = noise(3.0, seed=121)[:512, :512]
+    lines = np.abs((h * 26) % 1 - .5) * 2
+    chart = np.dstack([.80 - .10 * h, .80 - .05 * h, .70 - .14 * h]) * np.where(lines > .93, .74, 1)[..., None]
+    chart[::64] *= .82
+    chart[:, ::64] *= .82
+    im = Image.fromarray((np.clip(chart, 0, 1) * 255).astype("uint8"), "RGB").convert("RGBA")
     d = ImageDraw.Draw(im)
-    f = font(400, b"Bold")
-    x0, y0, x1, y1 = d.textbbox((0, 0), "02", font=f)
-    d.text((40 - x0, 20 - y0), "02", font=f, fill=255)
-    d.rectangle([40 + x1 - x0 + 50, 20, 40 + x1 - x0 + 76, 20 + y1 - y0], fill=255)
-    for t in range(6): d.rectangle([40 + x1 - x0 + 120, 20 + t * 52, 40 + x1 - x0 + 120 + (260, 90, 180, 260, 60, 140)[t], 20 + t * 52 + 24], fill=235)
-    f = font(172, b"Bold")
-    x = 40
-    for ch in "BARRACKS": d.text((x, 330), ch, font=f, fill=255); x += d.textlength(ch, font=f) + 14
-    a = np.asarray(im.resize((512, 256), Image.LANCZOS)) / 255
-    put(tint(a * (.62 + .38 * smooth(.16, .34, worn[:256, :512])), white), 0, 1)
-    put(label("03", "GENERATOR"), 4, 1)
-    # Row 2: signs without words, and three shorter markings.
-    put(glyph(freight), 0, 2)
-    put(glyph(flame), 1, 2)
-    put(label("04", "GATEHOUSE", 512, 128), 2, 2)
-    put(stencil("K7-219", 512, 128, 118, weight=b"SemiBold"), 2, 2.5)
-    put(glyph(drop), 4, 2)
-    stop = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
-    d = ImageDraw.Draw(stop)
-    d.rounded_rectangle([20, 20, 1004, 1004], 90, fill=red + (255,))
-    ring(d, 8, 400, white + (255,), np.pi / 8); ring(d, 8, 320, red + (255,), np.pi / 8)
-    d.rectangle([330, 462, 694, 562], fill=white + (255,))
-    put(stop.resize((256, 256), Image.LANCZOS), 5, 2)
-    put(stencil("PAD 2", 512, 256, 178, weight=b"SemiBold"), 6, 2)
-    # Row 3: figures.
-    for i, t in enumerate(("01", "02", "03", "04", "05", "06")): put(stencil(t, 256, 256, 230), i, 3)
-    put(stencil("CORE", 512, 256, 235, amber), 6, 3)
+    d.line([(40, 470), (120, 360), (230, 330), (300, 210), (420, 170), (490, 60)], fill=(150, 60, 45, 255), width=5)
+    d.rectangle([0, 0, 511, 511], outline=(226, 222, 208, 255), width=16)
+    put(im, 4, 4)
+    for i in range(3):
+        im = Image.new("RGBA", (256, 256), (222, 219, 208, 255))
+        d = ImageDraw.Draw(im)
+        r = np.random.default_rng(130 + i)
+        d.rectangle([24, 20, 24 + int(r.integers(60, 150)), 32], fill=(60, 58, 56, 255))
+        for y in range(50, 236, 13):
+            if r.random() < .85: d.rectangle([24, y, 24 + int(r.integers(90, 208)), y + 4], fill=(120, 118, 114, 255))
+        if i == 1: d.rectangle([120, 120, 226, 214], fill=(150, 152, 148, 255), outline=(70, 70, 70, 255))
+        put(im, 5 + i, 1)
 
-    # Row 4: hazard stripes (1024), a warning plate, an arrow, a badge.
-    yy, xx = np.mgrid[0:256, 0:1024]
-    stripes = ((xx + yy) // 64) % 2
-    a = (.75 + .25 * smooth(.12, .3, worn[:256, :1024]))
-    im = np.zeros((256, 1024, 4), "uint8")
-    im[..., :3] = np.where(stripes[..., None] == 1, amber, black)
-    im[..., 3] = a * 255
-    put(Image.fromarray(im, "RGBA"), 0, 4)
+    # Row 2: a tail number, warnings stencilled on machines, a yellow line and a white one.
+    put(lettering([("K7-219", 92, 20, 8)], 512, 128, wear=.45, bridges=True), 2, 2.5)
+    put(lettering([("NO STEP", 88, 20, 14)], 512, 128, wear=.55), 4, 2.5)
+    put(lettering([("DANGER  KEEP CLEAR", 44, 12, 34)], 512, 128, red, wear=.4), 6, 2.5)
+    put(lettering([("DIESEL", 96, 24, 8)], 512, 128, wear=.6, bridges=True), 0, 2.5)
+    for i, colour in enumerate(((188, 154, 74), (206, 202, 192))):
+        a = smooth(.30, .52, .55 * np.tile(noise(1.5, seed=140 + i), (2, 2))[:128, :1024] + .45 * worn[:128, :1024])
+        edge = smooth(0, 7, np.minimum(np.arange(128), 127 - np.arange(128)) - 4 * worn[0:128, 0])[:, None]
+        put(tint(a * edge * .85, colour), 4 * i, 2)
+    # Row 3: figures, stencilled.
+    for i, t in enumerate(("01", "02", "03", "04", "05", "06")): put(lettering([(t, 200, 18, 4)], 256, 256, wear=.7, bridges=True), i, 3)
 
-    plate = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
-    d = ImageDraw.Draw(plate)
-    d.rounded_rectangle([14, 14, 242, 242], 18, fill=amber + (255,), outline=black + (255,), width=10)
-    d.polygon([(128, 38), (226, 208), (30, 208)], fill=black + (255,))
-    d.polygon([(136, 82), (102, 150), (127, 150), (115, 196), (156, 132), (131, 132), (147, 82)], fill=amber + (255,))
-    put(plate, 4, 4)
-
-    arrow = np.zeros((256, 256))
-    im = Image.fromarray(arrow.astype("uint8"))
-    d = ImageDraw.Draw(im)
-    for k in (0, 78): d.polygon([(40, 128 + k), (128, 40 + k), (216, 128 + k), (216, 172 + k), (128, 84 + k), (40, 172 + k)], fill=255)
-    put(tint(np.asarray(im) / 255 * (.6 + .4 * smooth(.15, .35, worn[:256, :256])), white), 5, 4)
-
-    # The station's badge: a stooping kestrel in a ring.
-    im = Image.new("L", (1024, 1024), 0)
-    d = ImageDraw.Draw(im)
-    d.ellipse([60, 60, 964, 964], fill=255)
-    d.ellipse([130, 130, 894, 894], fill=0)
-    d.polygon([(512, 800), (440, 560), (180, 330), (470, 440), (512, 250), (554, 440), (844, 330), (584, 560)], fill=255)
-    d.rectangle([486, 40, 538, 150], fill=0)
-    put(tint(np.asarray(im.resize((512, 512), Image.LANCZOS)) / 255 * (.55 + .45 * smooth(.15, .35, worn[:512, :512])), white), 6, 4)
-
-    # Row 5: small plates and readouts.
-    def small(text, colour, back):
-        p = Image.new("RGBA", (256, 128), (0, 0, 0, 0))
-        dd = ImageDraw.Draw(p)
-        dd.rounded_rectangle([6, 6, 250, 122], 10, fill=back + (255,))
-        dd.multiline_text((128, 64), text, font=font(44), fill=colour + (255,), anchor="mm", align="center", spacing=2)
-        return p
-    put(small("EAR\nPROTECTION", white, (30, 80, 130)), 0, 5.5)
-    put(small("NO STEP", black, amber), 1, 5)
-    put(small("HIGH\nVOLTAGE", amber, black), 1, 5.5)
-    # Screens.
+    # Row 4: screens as they really are: a grey window or two, a trace, a list, one that is off.
     for i in range(4):
-        p = Image.new("RGBA", (256, 256), (4, 16, 22, 255))
-        dd = ImageDraw.Draw(p)
+        im = Image.new("RGBA", (256, 256), (26, 30, 34, 255))
+        d = ImageDraw.Draw(im)
         r = np.random.default_rng(200 + i)
-        ink = [(90, 230, 240, 255), (255, 170, 60, 255), (120, 235, 170, 255), (90, 200, 255, 255)][i]
-        dim = tuple(int(c * .35) for c in ink[:3]) + (255,)
-        for y in range(16, 256, 24): dd.line([8, y, 248, y], fill=(10, 40, 50, 255))
+        ink, dim = (168, 176, 178, 255), (84, 94, 98, 255)
+        d.rectangle([0, 0, 255, 16], fill=(58, 66, 72, 255))
         if i == 0:
-            for q in (100, 70, 40): dd.ellipse([128 - q, 128 - q, 128 + q, 128 + q], outline=dim, width=3)
-            dd.pieslice([28, 28, 228, 228], 290, 330, fill=dim)
-            for _ in range(7): x, y = r.integers(50, 206, 2); dd.ellipse([x - 5, y - 5, x + 5, y + 5], fill=ink)
+            d.rectangle([10, 28, 160, 240], fill=(44, 54, 56, 255))
+            for q in (66, 44, 22): d.ellipse([85 - q, 134 - q, 85 + q, 134 + q], outline=dim, width=2)
+            for y in range(30, 236, 13): d.rectangle([172, y, 172 + int(r.integers(20, 72)), y + 5], fill=dim)
         elif i == 1:
-            for x in range(18, 240, 20): dd.rectangle([x, 236 - int(r.integers(30, 190)), x + 12, 236], fill=ink if r.random() > .3 else dim)
+            for y in range(30, 244, 12):
+                d.rectangle([12, y, 60, y + 5], fill=dim)
+                d.rectangle([74, y, 74 + int(r.integers(30, 165)), y + 5], fill=ink if r.random() < .3 else dim)
         elif i == 2:
-            for y in range(18, 240, 16): dd.rectangle([16, y, 16 + int(r.integers(40, 210)), y + 7], fill=ink if r.random() > .4 else dim)
-        else:
-            y = 128 + np.cumsum(r.normal(0, 9, 60)); y = np.clip(y - y.mean() + 128, 20, 236)
-            dd.line([(10 + k * 4, float(v)) for k, v in enumerate(y)], fill=ink, width=5)
-            dd.rectangle([14, 14, 110, 40], fill=dim); dd.rectangle([150, 200, 242, 238], outline=ink, width=3)
-        put(p, 2 + i, 5)
+            for b in range(3):
+                y = 60 + 72 * b + np.cumsum(r.normal(0, 3.2, 58))
+                d.rectangle([10, 26 + 72 * b, 246, 90 + 72 * b], fill=(36, 42, 46, 255))
+                d.line([(12 + k * 4, float(np.clip(v, 30 + 72 * b, 88 + 72 * b))) for k, v in enumerate(y)], fill=ink, width=2)
+        else: d.rectangle([0, 0, 255, 255], fill=(16, 17, 18, 255))
+        put(im, i, 4)
 
-    # Rows 6 and 7: dirt. Runs down a wall, an oil stain, scorch, cracks.
+    # Rows 6 and 7: dirt. Runs down a wall, an oil stain, scorch, cracks. Row 5: rust that has run from bolts, and a boot-black scuff.
     yy, xx = np.mgrid[0:512, 0:512] / 512
     streak = np.repeat(noise(1.0, seed=111, low=4)[:1, :512], 512, 0)
     length = .25 + .75 * np.repeat(noise(1.2, seed=112, low=3)[:1, :512], 512, 0)
     a = smooth(.45, .9, streak) * np.clip(1 - yy / length, 0, 1) ** 1.3 * smooth(0, .08, xx) * smooth(1, .92, xx) * (.6 + .4 * worn[:512, :512])
-    put(tint(a * .8, (46, 36, 28)), 0, 6)
+    put(tint(a * .8, (46, 38, 31)), 0, 6)
+    put(tint((a * .9)[::2, :], (104, 62, 40)), 0, 5)
     d = np.hypot(xx - .5, yy - .5) * 2 + .7 * (noise(2.2, seed=113)[:512, :512] - .5)
     put(tint(smooth(.8, .35, d) * (.55 + .3 * worn[:512, :512]), (20, 18, 17)), 2, 6)
     put(tint(smooth(.95, .05, d) ** 1.6 * .85, (24, 21, 20)), 4, 6)

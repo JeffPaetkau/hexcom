@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Linq;
 using Godot;
 using Hexcom.Game.SiteParts;
-using Hexcom.Game.SiteParts;
 using Hexcom.Game.Soldiers;
 using Hexcom.Rules.Sites;
 
