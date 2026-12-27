@@ -880,9 +880,10 @@ public partial class RaidScene : Node3D
     {
         using var part = Stalls.Of("raid.finish");
         _over = true;
-        var end = _stage.Last ?? _referee.Look();
+        Snapshot end;
+        using (Stalls.Of("finish.look")) end = _stage.Last ?? _referee.Look();
         using (Stalls.Of("finish.marks")) _marks.HideAll();
-        _sound.Stop("siren", 3f);
+        using (Stalls.Of("finish.siren")) _sound.Stop("siren", 3f);
         DebriefView debrief;
         using (Stalls.Of("finish.papers")) debrief = Papers.Debrief(end, Portrait);
         using (Stalls.Of("finish.account")) debrief = debrief with { Account = Account.Of(_battle, _referee.Thoughts) };
@@ -896,7 +897,9 @@ public partial class RaidScene : Node3D
             GC.Collect();
         }
         if (_asked.Unattended && !_asked.Stalls) GD.Print($"memory: ours {GC.GetTotalMemory(false) / 1048576} MB, Godot {OS.GetStaticMemoryUsage() / 1048576} MB, video {Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576:0} MB, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, orphans {Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}, resources {Performance.GetMonitor(Performance.Monitor.ObjectResourceCount)}, objects {Performance.GetMonitor(Performance.Monitor.ObjectCount)}");
-        GD.Print($"over: seed {_seed} {end.Mission.Verdict} in round {end.Round}, {end.Mission.Statistics}; faults {_referee.Faults}; orders {_bot?.Orders}");
+        // Printing waits for the disk, up to a second here, so that is left to another thread.
+        var told = $"over: seed {_seed} {end.Mission.Verdict} in round {end.Round}, {end.Mission.Statistics}; faults {_referee.Faults}; orders {_bot?.Orders}";
+        _ = Task.Run(() => GD.Print(told));
         if (_asked.Headless && _asked.Auto)
             foreach (var r in Account.Of(_battle, _referee.Thoughts)) GD.Print($"  {r.Round}. {r.Headline}: {string.Join("; ", r.Lines.Select(l => $"{l.Who}, {l.Words} ({l.Mood})"))}");
         if (_restarts < _asked.Again)

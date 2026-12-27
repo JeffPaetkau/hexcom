@@ -672,7 +672,7 @@ public partial class DebriefScreen : HudScreen
     }
 }
 
-/// <summary>Esc: go on, options, the keys, start again, leave.</summary>
+/// <summary>Esc: go on, options, the keys, start again, leave, and who made what we did not.</summary>
 public partial class PauseScreen : HudScreen
 {
     private string _page = "";
@@ -714,9 +714,51 @@ public partial class PauseScreen : HudScreen
         Item("controls", "Controls", null, () => Goto(_page == "controls" ? "" : "controls"));
         Item("restart", _sure ? "Sure? Start over" : "Restart", null, () => { if (_sure) Hud.RaiseRetry(); else { _sure = true; Dirty(); } });
         Item("quit", "Quit", null, () => Hud.RaiseQuit());
+        Item("credits", "Credits", null, () => Goto(_page == "credits" ? "" : "credits"));
 
         if (_page == "options") PaintOptions(o + new Vector2(400, 196));
+        else if (_page == "credits") PaintCredits(o + new Vector2(400, 196));
         else PaintControls(o + new Vector2(400, 196));
+    }
+
+    /// <summary>What was made by others. The first three ask to be named; the rest is given freely and named all the same.</summary>
+    private static readonly (string What, string[] Lines)[] Credits =
+    {
+        ("Movement", new[]
+        {
+            "100STYLE. Ian Mason, Sebastian Starke, Taku Komura: Real-Time Style Modelling of Human Locomotion via",
+            "Feature-Wise Transformations and Local Motion Phases (2022). ianxmason.com/100style",
+            "Licence: CC BY 4.0, creativecommons.org/licenses/by/4.0. Changed: cut into single strides, starts and stops,",
+            "scaled to our skeleton, averages taken out.",
+            "",
+            "Carnegie Mellon University Motion Capture Database. The data used in this project was obtained from",
+            "mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. BVH files by Bruce Hahne.",
+        }),
+        ("Lettering", new[] { "Sofia Sans Condensed. © 2019 The Sofia Sans Project Authors. SIL Open Font License 1.1." }),
+        ("Engine", new[] { "Godot Engine. © 2014 to present Godot Engine contributors, © 2007 to 2014 Juan Linietsky, Ariel Manzur. MIT licence." }),
+        ("Pictures, models and sound", new[]
+        {
+            "Poly Haven, ambientCG, MakeHuman and its community, Nisu, and the recordists of opengameart.org and freesound.org.",
+            "All CC0, public domain.",
+        }),
+    };
+
+    private void PaintCredits(Vector2 at)
+    {
+        const float width = 800f;
+        Heading(at, "Credits", width);
+        var y = at.Y + 44;
+        foreach (var (what, lines) in Credits)
+        {
+            this.Words(new Vector2(at.X + 14, y), what, Strong, 17, Ink);
+            y += 26;
+            foreach (var line in lines)
+            {
+                if (line != "") this.Words(new Vector2(at.X + 14, y), line, Body, 16, Soft);
+                y += line == "" ? 10 : 22;
+            }
+            y += 16;
+        }
     }
 
     private void PaintOptions(Vector2 at)

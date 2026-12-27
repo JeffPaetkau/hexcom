@@ -235,7 +235,7 @@ public partial class BattleHud : CanvasLayer
 
     public void OpenPause() { _pause.Reset(); _pause.Open(); Paused?.Invoke(true); }
 
-    /// <summary>The pause menu at one of its pages: "options" or "controls".</summary>
+    /// <summary>The pause menu at one of its pages: "options", "controls" or "credits".</summary>
     public void OpenPause(string page) { OpenPause(); _pause.Goto(page); }
 
     public void ClosePause() { _pause.Close(); Paused?.Invoke(false); }
