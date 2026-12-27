@@ -11,7 +11,10 @@ all of it is CC0 and lies in `art/characters/sgt_morgan/assets/` (its `manifest.
 | Service rifle | M4A1 by *Nisu* (CC0, opengameart.org); painted anew |
 | Helmets, caps, beret, goggles, webbing, packs, radio, the specialists' weapons, both camouflage prints | procedural |
 
-`morgan/` is not in git: see README.md in `art/characters/tactical/`.
+`morgan/`: Sgt. Alex Morgan made light for the raid by `art/characters/tactical/morgan.sh`; in git since 27 December 2026, when Jeff said yes. The full model
+(`game/characters/morgan/`, 428 MB) stays out. His head's shape was fitted with **ICT-FaceKit** (USC Institute for Creative Technologies, MIT licence,
+github.com/ICT-VGL/ICT-FaceKit), which must be named in the game's credits; his skin comes from pictures made with ChatGPT for this project; body, clothes and kit
+as above; his carbine was modelled here.
 
 `motion/motion.json`: recorded human movement from the CMU Motion Capture Database and 100STYLE (CC BY 4.0), cut and scaled by
 `art/characters/motion/extract.py`. Terms and credit lines, which must go into the game's credits: `art/characters/motion/SOURCES.md`.

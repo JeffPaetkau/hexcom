@@ -28,39 +28,6 @@ def round_lfo(rng, seconds, parts, low=0.0, high=1.0):
     return low + (high - low) * y
 
 
-@loop('wind', -16)
-def wind(rng):
-    n = 24.0
-    out = []
-    gust = round_lfo(rng, n, (1, 2, 3, 5), 0.25, 1.0)
-    for side in range(2):
-        g = 0.75 * gust + 0.25 * round_lfo(rng, n, (2, 3, 4, 7), 0.2, 1.0)
-        y = round_band(rng, n, 160, 1.2, 2) * (0.5 + 0.3 * g)
-        y += round_band(rng, n, 420, 0.8) * g ** 1.6 * 0.42
-        y += round_band(rng, n, 950, 0.45) * g ** 3 * 0.07                                  # a wire somewhere
-        y += round_band(rng, n, 3200, 0.8) * g ** 2 * 0.05                                  # grit
-        out.append(y)
-    return np.stack(out, 1)
-
-
-@loop('generator', -18)
-def generator(rng):
-    """A four-cylinder diesel at fifteen hundred turns, made of its own firings: no two cylinders alike, and none quite regular."""
-    n = 8.0
-    y = np.zeros(int(n * SR))
-    voice = [(rng.uniform(0.7, 1.2), rng.uniform(62, 95), rng.uniform(1100, 2300)) for _ in range(4)]
-    fires = int(n * 50)
-    for i in range(fires):
-        much, hz, clatter = voice[i % 4]
-        much *= 1 + rng.normal() * 0.12
-        at = (i + rng.normal() * 0.025) / 50
-        put_round(y, thud(rng, hz, 0.026), at, much)
-        put_round(y, unit(bp(white(rng, 0.02), clatter * 0.6, clatter * 1.8)) * decay(0.02 * SR, 0.012), at + 0.002, 0.16 * much)
-    fan = round_band(rng, n, 900, 1.0) * 0.05 + round_band(rng, n, 240, 0.9) * 0.10
-    y = fold(y * 0.45, 1.4) + fan
-    return hear_round(y, room(rng, 0.3, 1800), 0.35)
-
-
 @loop('alarm_siren', -16)
 def alarm_siren(rng):
     n = 4.8                                                                                 # two rises and falls
@@ -84,16 +51,6 @@ def field_hum(rng):
     y = sum(g * np.sin(2 * np.pi * f * x + rng.uniform(0, 6)) for f, g in ((50, 0.15), (100, 1.0), (200, 0.45), (300, 0.22), (400, 0.10), (600, 0.05)))
     y *= 1 + 0.08 * round_lfo(rng, n, (1, 2, 3), -1, 1)
     return y + round_band(rng, n, 700, 1.0) * 0.03
-
-
-@loop('drop_ship_idle', -16)
-def drop_ship_idle(rng):
-    n = 6.0
-    x = t(n)
-    beat = 1 + 0.35 * np.sin(2 * np.pi * 17 * x)
-    y = round_band(rng, n, 95, 1.1, 1) * beat * 0.8 + round_band(rng, n, 520, 1.0) * 0.28 + round_band(rng, n, 2600, 0.9) * 0.10
-    y += (np.sin(2 * np.pi * 905 * x) + 0.5 * np.sin(2 * np.pi * 1361 * x)) * 0.035
-    return fold(y * 0.5, 1.4)
 
 
 @loop('fight_bed', -24)

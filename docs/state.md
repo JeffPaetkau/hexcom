@@ -16,6 +16,9 @@ Time must be felt to pass when others act unseen.
 - Gunfire and steps from recordings, with distance, walls and echo. No stings, music off.
 - A sober screen with a mission clock that runs on while others act unseen.
 - The camera behind the active soldier (M; the free one is the default). A guard not in sight now is a veil in the shape of a soldier.
+- Version nine: icons and health bars; the briefing with the station's picture; one reaction shot between turns; ways out on the map; a field of view of
+  240 degrees; recordings for wind, doors, glass and cloth. The free camera goes to whoever is up after End turn, whatever the hand did before.
+  End turn pressed while his last order is still shown counts when that is over, unless somebody new has come in sight.
 
 **How hard it is.** On Normal a bot wins 81 of 160 raids with trainees (83 in the version Jeff finished) and loses 2.8 of 4 soldiers a raid.
 Easy and Hard with trainees: 115 and 22 of 160. The bot compares versions; it does not say how hard the game is for a person.
@@ -32,15 +35,22 @@ Easy and Hard with trainees: 115 and 22 of 160. The bot compares versions; it do
   ground through. The other changes of level (9 and 25 m) cannot be seen, standing or walking.
 - At 4K a few frames of 33 ms and more with the game idle: between the card and the screen, cause not found. In a whole raid the longest is 70 ms, when
   the first round begins; the 135 ms in `--measure` runs are the measuring's own (a scenario taken up in the middle, a memory clean-up at the end).
-- Voices and radio, wind, generator, explosion, doors, bullet hits, glass and cloth are still made by formula. Real ones need new downloads.
+- Nearly everything heard is cut from recordings and in git. Real only where `game/assets/sound/local` is (Jeff's PC; the studios' consent is not certain): the near explosion's roar, struck
+  steel, ricochets, shouts, the siren. What is still made: `game/assets/sound/SOURCES.md`.
 - No person has listened to the sound or tried the camera behind the soldier for a whole raid.
 - On overwatch, the player is not told why no shot was offered at somebody who crossed the arc.
 
-**Waiting for Jeff's word**
-- A real health bar on every guard in sight.
-- Morgan's files on GitHub. They are in `game/assets/soldiers/morgan` on Jeff's PC only (the repository is public; git ignores them). Without
-  them he is a plain figure; `art/characters/tactical/morgan.sh` makes them again.
-- Whether a frag at 45 points (it was 30) is right: on trial since 27 December. (One shot out of turn a man: settled, yes.)
+**Jeff's word, 27 December**
+- Yes: a real health bar on every guard in sight; one reaction shot between a man's turns, both sides; Morgan's light model on GitHub.
+- Left to us: a grenade at 45 AP instead of 30, on trial. Not decided: which camera is the default (free until then).
+- The sober screen took too much away: the briefing "all grey", "No icons in HUD?". Both come back, in a photographic manner.
+- Test windows disturb Jeff on every screen: draw with `tools/unseen.py`, on a desktop nobody sees, one run at a time, in the order they came.
+- "We also lost the sci-fi feel": the setting is about 2060 now, see [look.md](look.md) and its picture. Soldiers, station and HUD are being remade so.
+- The camera behind the soldier: "tight behind his head and locked so player can't directly control the camera. The player sees what the unit sees."
+- Wanted: quiet kills (knife, suppressed shot, gas through a door); nobody walks through anybody; enemies in the open not lost so easily; running must not be
+  easier than fighting; kills less theatrical. Easy is right for a training mission, too easy for the main story.
+
+**Open**
 - Overwatch suggesting to hold while the raid is a secret; the gate as the hard way in; about 19 rounds a raid.
 
 **Ways back** (git tags): `before-photoreal` is the version Jeff finished; `before-peeking` and `before-open-ground` are older layouts and rules.

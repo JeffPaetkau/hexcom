@@ -1,0 +1,20 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://assets/soldiers/morgan/hair.gdshader" id="s"]
+
+[resource]
+resource_name = "Morgan.Head.long"
+render_priority = 0
+shader = ExtResource("s")
+shader_parameter/min_px = 1.7
+shader_parameter/spec = 1.0
+shader_parameter/density = 2.1
+shader_parameter/root_dark = 0.45
+shader_parameter/brown = 0.6
+shader_parameter/rim_tint = 1.0
+shader_parameter/gain = 1.6
+shader_parameter/deep = 0.1
+shader_parameter/through = 0.35
+shader_parameter/far_gain = 1.03
+shader_parameter/far_spec = 0.6
+shader_parameter/far_flat = 0.35

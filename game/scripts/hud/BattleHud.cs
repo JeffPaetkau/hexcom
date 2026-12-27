@@ -209,6 +209,23 @@ public partial class BattleHud : CanvasLayer
         State = state;
         foreach (var part in _parts) if (part is not HudScreen) part.Take(state);
         if (state.Phase != HudPhase.Reaction) ReactionHot = null;
+        if (_wished is not { } wish || state.Phase == HudPhase.Busy && !New(wish.Known)) return;
+        _wished = null;
+        if (state.Phase == HudPhase.Orders && state.Soldier?.Id == wish.Soldier && !New(wish.Known)) CallDeferred(nameof(EndNow));
+
+        bool New(HashSet<string> known) => state.Enemies.Any(e => !known.Contains(e.Id));
+    }
+
+    /// <summary>End turn was asked for while his last order was still being shown: it counts once that is over, unless somebody new has come into view meanwhile.</summary>
+    private (string? Soldier, HashSet<string> Known)? _wished;
+
+    internal bool EndWished => _wished is not null;
+
+    private void EndNow()
+    {
+        if (State.Phase != HudPhase.Orders) return;
+        _sinceTurn = 0;
+        EndTurnPressed?.Invoke();
     }
 
     public void Announce(Banner banner) => _banner.Say(banner);
@@ -349,7 +366,11 @@ public partial class BattleHud : CanvasLayer
     }
 
     internal void RaiseConfirm() { if (State.Phase == HudPhase.Orders) Confirmed?.Invoke(); }
-    internal void RaiseEndTurn() { if (State.Phase == HudPhase.Orders && _sinceTurn > 0.3) { _sinceTurn = 0; EndTurnPressed?.Invoke(); } }
+    internal void RaiseEndTurn()
+    {
+        if (State.Phase == HudPhase.Busy && State.Soldier is { } him) { _wished ??= (him.Id, State.Enemies.Select(e => e.Id).ToHashSet()); _end.Dirty(); }
+        else if (State.Phase == HudPhase.Orders && _sinceTurn > 0.3) EndNow();
+    }
     internal void RaiseNext(int way) => NextTarget?.Invoke(way);
     internal void RaiseClick(string id) => UnitClicked?.Invoke(id);
 
@@ -547,6 +568,7 @@ public partial class BattleHud : CanvasLayer
                 Used();
                 return;
         }
+        if (State.Phase == HudPhase.Busy && key == Key.Backspace) { RaiseEndTurn(); Used(); }
         if (State.Phase != HudPhase.Orders) return;
 
         switch (key)
