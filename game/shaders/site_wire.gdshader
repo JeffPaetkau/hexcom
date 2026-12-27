@@ -2,6 +2,8 @@
 shader_type spatial;
 render_mode blend_mix, cull_disabled, depth_draw_never, shadows_disabled, diffuse_lambert, specular_disabled;
 
+uniform sampler2D noise_map : filter_linear_mipmap, repeat_enable;
+
 const float MESH = 0.055;   // metres across a diamond
 const float WIRE = 0.0036;  // metres across the wire
 
@@ -16,5 +18,5 @@ void fragment() {
 	float cover = mix(max(c.x, c.y), 1.0 - pow(1.0 - half_wire * 2.0, 2.0), far);
 	ALBEDO = vec3(0.27, 0.265, 0.25);
 	ROUGHNESS = 0.8;
-	ALPHA = clamp(cover * mix(1.2, 1.5, far), 0.0, 0.9);
+	ALPHA = clamp(cover * mix(1.2, 1.45, far) * mix(1.0, 0.45 + 1.1 * texture(noise_map, UV * vec2(0.11, 0.23)).g, far), 0.0, 0.9);
 }

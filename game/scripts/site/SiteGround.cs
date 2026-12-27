@@ -292,14 +292,14 @@ internal static class SiteGround
             var near = Near(p);
             var wall = site.Walls.Where(w => w.Foot == 0).Min(w => Plan.DistanceTo(w.A, w.B, p));
             var thick = GroundPaint.Grass(p, Math.Max(1 - near / 0.55, 1 - wall / 0.9));
-            if (near < -0.1 || wall < 0.25 || rng.NextDouble() > thick * 1.15 - 0.22 || site.Buildings.Any(b => Plan.Inside(b.Outline, p))) continue;
+            if (near < -0.1 || wall < 0.25 || rng.NextDouble() > thick * (0.35 + 2.2 * Math.Max(0, noise.Fbm(p.X / 2.3 + 90, p.Z / 2.3, 3) + 0.12)) - 0.12 || site.Buildings.Any(b => Plan.Inside(b.Outline, p))) continue;
             var within = OutpostGround.ShelfDistance(p) < 0;
-            var s = (within ? 0.45f : 0.60f) + 0.85f * (float)(rng.NextDouble() * rng.NextDouble());
+            var s = (within ? 0.40f : 0.45f) + 1.15f * (float)(rng.NextDouble() * rng.NextDouble());
             var key = ((int)Math.Floor(p.X / square), (int)Math.Floor(p.Z / square));
             if (!beds.TryGetValue(key, out var bed)) beds[key] = bed = (new(), new());
             bed.At.Add(new Transform3D(new Basis(Vector3.Up, (float)rng.NextDouble() * Mathf.Tau).Scaled(new Vector3(s, s * (0.65f + 0.5f * (float)rng.NextDouble()), s)), Ground(site, p, -0.02f)));
             var t = (float)rng.NextDouble();
-            var hay = new Color(0.54f, 0.49f, 0.385f).Lerp(new Color(0.39f, 0.345f, 0.275f), t);
+            var hay = new Color(0.50f, 0.455f, 0.365f).Lerp(new Color(0.39f, 0.345f, 0.275f), t);
             bed.Shade.Add(hay.Lerp(new Color(0.40f, 0.41f, 0.28f), (float)Math.Clamp(noise.Fbm(p.X / 17, p.Z / 17, 2) * 1.4 + 0.15 + (within ? 0.2 : 0), 0, 0.75)));
         }
         var tuft = Tuft(paints.Scrub);

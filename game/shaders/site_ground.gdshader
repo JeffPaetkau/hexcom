@@ -69,7 +69,7 @@ void fragment() {
 				float w = smoothstep(0.25, 0.75, mask.r * 1.3 - 0.25 + (gs.w - 0.45) * 0.8);
 				d = mix(d, g, w);
 				bump = mix(bump, (gs.xy * 2.0 - 1.0) * 0.85, w);
-				much = mix(much, 0.60, w);
+				much = mix(much, 0.44, w);
 			}
 			// Where the picture is the colour of dead grass, there are blades in it.
 			float hay = smoothstep(0.36, 0.46, (colour.g - colour.b) / max(colour.g, 0.001)) * (1.0 - mask.r * 0.6);
@@ -97,6 +97,12 @@ void fragment() {
 			bump = mix(bump, (cs.xy * 2.0 - 1.0) * 0.5, mask.g);
 			rough = mix(rough, 0.84 + 0.12 * (cs.z - 0.8), mask.g);
 			specular = mix(specular, 0.38, mask.g);
+			float close = smoothstep(42.0, 12.0, -VERTEX.z) * mask.g;
+			if (close > 0.01) {
+				vec2 q = vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) / 1.3;
+				colour = grained(colour, texture(albedo_soft, vec3(q, CONCRETE)).rgb, close * 0.6);
+				bump += (texture(surface_soft, vec3(q, CONCRETE)).xy * 2.0 - 1.0) * 0.6 * close;
+			}
 		}
 		// Damp, then standing water: flat, dark, and with the sky in it.
 		float water = smoothstep(0.48, 0.86, mask.a);
