@@ -413,6 +413,7 @@ public sealed partial class HandTest : Node
         foreach (var line in _said) GD.Print(line);
         foreach (var (key, where) in _pressed.OrderBy(p => p.Key)) GD.Print($"hand: key {(int)(key - Key.Key0)} did its own thing in {where.Count} situations: {string.Join("; ", where)}");
         GD.Print($"hand: {_bars} bars in sight and {_greys} grey ones were right, {_used} times a reaction was told as used");
+        GD.Print($"hand: {_watchers} said to see him there, {_earlier} times one seen earlier, {_somebodies} times somebody not made out");
         GD.Print($"hand: {_step} steps, {_failed} failed");
         _leave(_failed > 0 ? 4 : 0);
     }
@@ -536,6 +537,7 @@ public sealed partial class HandTest : Node
         await Frames(3);
         Healths();
         Shots();
+        Strangers();
     }
 
     private int _bars, _greys, _used;
@@ -560,6 +562,19 @@ public sealed partial class HandTest : Node
             else _greys++;
         }
     }
+
+    /// <summary>Nothing on the screen says which way somebody looks who is not made out, or who was seen earlier and not now.</summary>
+    private void Strangers()
+    {
+        if (_hud.State.Hover is not { } hex) return;
+        foreach (var id in hex.Watchers)
+            if (!_stage.Contacts.Any(c => $"{c.Subject}" == id && c.Identified && (c.InView || c is { How: LearnedBy.Sight, RoundsOld: 0 }))) Check($"who is said to see him there is made out and in sight", false, id);
+            else _watchers++;
+        if (hex.Perhaps.Any(p => p.Words.StartsWith("Somebody"))) _somebodies++;
+        if (hex.Perhaps.Any(p => p.Words.Contains("still looks"))) _earlier++;
+    }
+
+    private int _watchers, _somebodies, _earlier;
 
     /// <summary>Whoever of ours has had his shot out of turn is told so, and nobody else. By the log, and not by what the picture kept.</summary>
     private void Shots()

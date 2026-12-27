@@ -322,7 +322,7 @@ public partial class HexTip : HudPart
             { Chance: < 0.005f } no => new(no.Note ?? "No shot from there", Soft),
             var s => new($"{Percent(s.Chance)} at {s.At} from there", Ink, s.Note),
         };
-        Line? hidden = h.KnownEnemies > 0 && h.SeenBy == 0 ? new("Out of their sight", Good) : null;
+        Line? hidden = h.KnownEnemies > 0 && h.SeenBy == 0 && h.Perhaps.Count == 0 ? new("Out of their sight", Good) : null;
         Line? banked = h.Banked is { } bank && h.Cost is not null ? new(bank > 0 ? $"{bank} saved for reactions" : "Nothing saved for reactions", bank > 0 ? Soft : Faint) : null;
         var maybe = Math.Min(h.Perhaps.Count, 3);
 

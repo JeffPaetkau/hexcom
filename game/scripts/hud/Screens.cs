@@ -169,6 +169,7 @@ public partial class BriefingScreen : HudScreen
     private sealed class Late
     {
         private string? _file;
+        private bool _asked;
         public Texture2D? Picture { get; private set; }
         public float Up { get; private set; }
 
@@ -178,9 +179,10 @@ public partial class BriefingScreen : HudScreen
             if (file != _file)
             {
                 (_file, Picture, Up) = (file, null, 0);
-                if (file is not null && (!ResourceLoader.Exists(file) || ResourceLoader.LoadThreadedRequest(file) != Error.Ok)) _file = file;
+                // Without the picture the page is what it was before there was one.
+                _asked = file is not null && ResourceLoader.Exists(file) && ResourceLoader.LoadThreadedRequest(file) == Error.Ok;
             }
-            if (Picture is null && _file is not null && ResourceLoader.LoadThreadedGetStatus(_file) == ResourceLoader.ThreadLoadStatus.Loaded) Picture = ResourceLoader.LoadThreadedGet(_file) as Texture2D;
+            if (Picture is null && _asked && ResourceLoader.LoadThreadedGetStatus(_file) == ResourceLoader.ThreadLoadStatus.Loaded) Picture = ResourceLoader.LoadThreadedGet(_file) as Texture2D;
             if (Picture is null || Up >= 1) return false;
             Up = Mathf.Min(1, Up + delta / 0.6f);
             return true;

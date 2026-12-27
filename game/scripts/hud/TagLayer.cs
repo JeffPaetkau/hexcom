@@ -514,14 +514,18 @@ public partial class TagLayer : HudPart
     {
         if (State.Phase != HudPhase.Orders || State.Target is not null || State.Hover is not { } hex) return;
         if (!See(hex.At + Vector3.Up * 1.1f, out var from)) return;
-        foreach (var id in hex.Watchers) Line(id, 0.8f, 5);
+        foreach (var id in hex.Watchers) Line(id, 0.8f, 0);
         // One who only might see him: thinner on the ground, as he is on the card.
         foreach (var one in hex.Perhaps) if (one.Id is { } id && !hex.Watchers.Contains(id)) Line(id, 0.34f, 9);
 
         void Line(string id, float strength, float gap)
         {
             var enemy = State.Enemies.FirstOrDefault(e => e.Id == id);
-            if (enemy is not null && See(Head(id, enemy.At) + Vector3.Down * 0.15f, out var to)) this.Dashes(to, from, Amber.Fade(strength), 1.4f, 3, gap, -_clock * 16f);
+            if (enemy is not null && See(Head(id, enemy.At) + Vector3.Down * 0.15f, out var to))
+            {
+                if (gap == 0) DrawLine(to, from, Amber.Fade(strength), 1.4f, true);
+                else this.Dashes(to, from, Amber.Fade(strength), 1.4f, 3, gap, -_clock * 16f);
+            }
         }
     }
 
@@ -533,7 +537,20 @@ public partial class TagLayer : HudPart
         {
             if (m.Radius <= 0.05f || m.Kind == MarkerKind.LastSeen) continue;
             var colour = Tint(m).Fade(0.55f * Mathf.Lerp(0.35f, 1f, m.Freshness));
+            if (m.Kind == MarkerKind.Movement) Haze(m.At, m.Radius, colour.Fade(0.2f));
             Ring(m.At, m.Radius, colour, m.Kind == MarkerKind.Sound);
+        }
+    }
+
+    /// <summary>Something moved about here: a soft patch without a middle, since nobody knows more.</summary>
+    private void Haze(Vector3 at, float radius, Color colour)
+    {
+        for (var ring = 1; ring <= 3; ring++)
+        {
+            var shape = new Vector2[32];
+            for (var i = 0; i < shape.Length; i++)
+                if (!See(at + new Vector3(Mathf.Cos(i * Mathf.Tau / shape.Length), 0, Mathf.Sin(i * Mathf.Tau / shape.Length)) * (radius * (0.7f + 0.15f * ring)) + Vector3.Up * 0.03f, out shape[i])) return;
+            this.Fill(shape, colour.Fade(0.4f));
         }
     }
 
