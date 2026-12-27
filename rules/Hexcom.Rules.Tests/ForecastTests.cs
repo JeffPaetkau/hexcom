@@ -178,7 +178,7 @@ public sealed class ForecastTests
                         // He may turn and fire at where he himself last had the man, but the others can see that he has gone from there.
                         else if (!there.Allowed || view.ContactsOf(me.Id).Single(c => c.Subject == shot.Enemy).Place != battle.Everyone[shot.Enemy].Hex) rightlyNot++;
                         else { tooModest++; _out.WriteLine($"{seed}: {me.Name} {shot}: could after all"); }
-                        if (there.Allowed && shot.Refusal is null) Assert.Equal(shot.Chance, there.Shot!.Chance, 6);
+                        if (there.Allowed && shot.Refusal is null) Assert.True(Math.Abs(shot.Chance - there.Shot!.Chance) < 1e-6, $"{seed}: {me} {plan.Move.EndFacing}/{me.Facing}\n{shot}\n{there.Shot}\n{view.ContactOn(shot.Enemy)}\n{string.Join("\n", battle.Log.Skip(mark).Where(e => e is not Stepped))}");
                     }
 
                 if (battle.Phase == Phase.Order) battle.Commit(new EndTurnOrder());
@@ -226,9 +226,9 @@ public sealed class ForecastTests
         battle.Commit(plan.Order);
         Assert.True(battle.Plan(new FireOrder(2, shot.Mode.Name)).Allowed);
 
-        // Walking away from the man he comes into the open with his back to him: he still has to turn and look.
+        // Walking away from the man he comes into the open with his back to him: he still has to turn and look, unless it is only to his side.
         battle = Pair(30, guards: guards);
-        plan = battle.Plan(new MoveOrder(At(battle, -4, 1), Gait.Walk));
+        plan = battle.Plan(new MoveOrder(At(battle, -7, 4), Gait.Walk));
         shot = Assert.Single(plan.Move!.Shots);
         Assert.Equal(("He will not have picked him out yet", shot.TurnCost), (shot.Refusal, shot.FindCost));
         battle.Commit(plan.Order);
@@ -367,7 +367,7 @@ public sealed class ForecastTests
             if (battle.Phase == Phase.Reaction) { battle.AnswerSuggested(); continue; }
             var me = battle.Active!;
             var view = battle.View(me.Side);
-            if (i % 10 == 0 && view.Contacts.Count > 2)
+            if (i % 3 == 0 && view.Contacts.Count > 1)
                 foreach (var to in view.Reach(me).All.Select(r => r.Hex).Where((_, k) => k % 23 == 0))
                 {
                     clock.Restart();

@@ -7,11 +7,12 @@ namespace Hexcom.Game.Fx;
 /// <summary>The plan of a cloud, drawn from the question "is there smoke over this point?": how far inside its edge every place is.</summary>
 internal sealed record SmokeShape(float[] Inside, int Side, Rect2 Area)
 {
-    private const float Texel = 0.125f;
+    private const float Fine = 0.125f;
 
-    public static SmokeShape Of(Vector3 centre, float radius, Func<float, float, bool> over)
+    /// <param name="Texel">Metres to a dot. What is large and only an area can do with fewer, which costs the square of it less.</param>
+    public static SmokeShape Of(Vector3 centre, float radius, Func<float, float, bool> over, float Texel = Fine)
     {
-        var side = 2 * Mathf.CeilToInt((radius + 0.9f) / Texel);
+        var side = 2 * Mathf.CeilToInt((radius + 7.2f * Texel) / Texel);
         var low = new Vector2(centre.X, centre.Z) - Vector2.One * side * Texel / 2f;
         var raw = new float[side * side];
         for (var y = 0; y < side; y++)

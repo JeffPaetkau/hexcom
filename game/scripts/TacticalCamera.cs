@@ -160,14 +160,17 @@ public partial class TacticalCamera : Node3D
 
     /// <summary>Go and look at a place of the battle's choosing: slower than the hand, and given up at once when the hand takes over.</summary>
     /// <param name="distance">How far back to be there; null for as far as the player last chose.</param>
-    public void GlideTo(Vector2 focus, float? distance = null)
+    /// <param name="firm">A cursor left at the edge of the screen, as after a click on End turn, neither stops it nor pans away from there until the mouse is moved; a hand on the camera still does.</param>
+    public void GlideTo(Vector2 focus, float? distance = null, bool firm = false)
     {
+        _rested = firm ? GetViewport().GetMousePosition() : null;
         if (Held) Holder!.Rise();
         _focusTarget = new Vector3(focus.X, 0f, focus.Y);
         _distanceTarget = Mathf.Clamp(distance ?? _chosenDistance, Nearest, Most);
         Gliding = true;
     }
 
+    private Vector2? _rested;
     private float _chosenDistance = DefaultDistance;
 
     /// <summary>The distance the player last chose, by the wheel or by <see cref="Set"/>.</summary>
@@ -367,6 +370,8 @@ public partial class TacticalCamera : Node3D
         if (mouse.X > size.X - EdgeMarginPixels) push.X += 1;
         if (mouse.Y < EdgeMarginPixels) push.Y += 1;
         if (mouse.Y > size.Y - EdgeMarginPixels) push.Y -= 1;
+        if (_rested is { } rested && mouse.DistanceTo(rested) < 4f) return;
+        _rested = null;
         if (push == Vector2.Zero) return;
         if (Held)
         {

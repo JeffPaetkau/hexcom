@@ -105,11 +105,13 @@ public sealed class Audit
     /// <summary>Whether anybody of a side could, from anywhere he has been, have had a line to any place a soldier has been.</summary>
     private bool Glimpsed(Side side, int subject) => _battle.Everyone.Any(o => o.Side == side && Glimpsed(o, subject));
 
-    private bool Glimpsed(Soldier o, int subject)
-        => _been[o.Id].Any(from => _been[subject].Any(to => Line(o, from, to, _stood[subject])));
+    /// <param name="stirs">Only that something moves there: whoever is awake gets that behind his back too.</param>
+    private bool Glimpsed(Soldier o, int subject, bool stirs = false)
+        => _been[o.Id].Any(from => _been[subject].Any(to => Line(o, from, to, _stood[subject], o.Alertness >= Alertness.Alert && (stirs || _held[o.Id].Any(h => h.Subject == subject && h.InView)))));
 
-    private bool Line(Soldier o, Hex from, Hex to, IEnumerable<Stance> stances)
-        => _faced[o.Id].Any(f => Bearing.Of(from, to) is not { } b || Bearing.Apart(b, f) <= 100.1 || Away(from, to) <= 4)
+    /// <param name="watched">He is awake and had him in view already, or gets no more than a stir: then the way he faces does not matter.</param>
+    private bool Line(Soldier o, Hex from, Hex to, IEnumerable<Stance> stances, bool watched = false)
+        => _faced[o.Id].Any(f => watched || Bearing.Of(from, to) is not { } b || Bearing.Apart(b, f) <= (o.Alertness >= Alertness.Alert ? 120.1 : 100.1) || Away(from, to) <= 4)
            && _stood[o.Id].Any(a => stances.Any(b => _battle.Field.Exposure(from, a, to, b, true, true) >= 0.05 || _was.Exposure(from, a, to, b, true, true) >= 0.05));
 
     private bool NearOrInSight(Side side, Point place, double ears)
@@ -237,7 +239,8 @@ public sealed class Audit
             var came = c.How switch
             {
                 // Two who bump into each other round a corner need not have had a line before they touched.
-                LearnedBy.Sight => near < 0.1 && (Glimpsed(s, c.Subject) || _been[s.Id].Any(h => Away(h, c.Place) < 2.2)),
+                // Somebody only glimpsed is put down a hex or two out, and how far is said.
+                LearnedBy.Sight => near < c.Blur + 0.1 && (Glimpsed(s, c.Subject, c.Blur > 0) || _been[s.Id].Any(h => Away(h, c.Place) < 2.2)),
                 LearnedBy.Sound => near <= c.Blur + 1.5,
                 LearnedBy.Flash => fresh.Any(e => e is ShotFired f && f.Shooter == c.Subject) && near <= c.Blur + 1.5,
                 LearnedBy.BeingShot => fresh.Any(e => e is ShotFired f && f.Shooter == c.Subject && f.Aimed == s.Id) && near <= c.Blur + 1.5,

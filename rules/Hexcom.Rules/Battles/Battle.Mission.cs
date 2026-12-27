@@ -38,7 +38,33 @@ public sealed partial class Battle
         _stand = _coreAt = _objective is null ? null : Field.Nearest(_objective.At);
     }
 
-    private Place? ExitAt(Hex hex) => _exits.FirstOrDefault(e => e.At.DistanceTo(Field.Stand(hex).Plan) <= e.Radius);
+    /// <summary>
+    /// The way out somebody could leave by from a hex: near its middle, or anywhere beyond that toward the edge of the map, in a fan that widens the way
+    /// the exit faces. Nobody has to come back to a spot to leave.
+    /// </summary>
+    internal Place? ExitAt(Hex hex)
+    {
+        var feet = Field.Stand(hex).Plan;
+        return _exits.Where(e => Leads(e, feet)).MinBy(e => e.At.DistanceTo(feet));
+    }
+
+    private static bool Leads(Place exit, Point feet)
+    {
+        if (exit.At.DistanceTo(feet) <= exit.Radius) return true;
+        var (dx, dz) = Bearing.Vector(exit.FacingDegrees);
+        double x = feet.X - exit.At.X, z = feet.Z - exit.At.Z, beyond = x * dx + z * dz;
+        return beyond >= 0 && Math.Abs(x * dz - z * dx) <= exit.Radius + beyond;
+    }
+
+    /// <summary>How far it is from a hex to the nearest that one can leave from, in whole metres.</summary>
+    private int ShortOfExit(Hex hex)
+    {
+        _leavable ??= Field.Standable().Where(h => ExitAt(h) is not null).Select(h => Field.Stand(h).Plan).ToList();
+        var feet = Field.Stand(hex).Plan;
+        return Math.Max(1, (int)Math.Ceiling(_leavable.Select(p => p.DistanceTo(feet)).DefaultIfEmpty(_exits.Min(e => e.At.DistanceTo(feet))).Min()));
+    }
+
+    private List<Point>? _leavable;
 
     private void DropCore(Soldier carrier, int at)
     {
@@ -49,8 +75,8 @@ public sealed partial class Battle
         Note(new CoreDropped(carrier.Hex), Sides.Both, at);
     }
 
-    /// <summary>What a soldier could use from where he is: the core or a panel, with the price, or why not.</summary>
-    private (string? Refusal, double Price, Action<Soldier>? Do) Usable(Soldier soldier, string? placeId)
+    /// <summary>What a soldier could use from where he is: the core or a panel, with the price and where it is, or why not.</summary>
+    private (string? Refusal, double Price, Action<Soldier>? Do, Point At) Usable(Soldier soldier, string? placeId)
     {
         var feet = Field.Stand(soldier.Hex).Plan;
         var reach = Rules.Mission.Reach;
@@ -63,24 +89,24 @@ public sealed partial class Battle
                 CoreState.Dropped => _coreAt is { } lies && Field.Stand(lies).Plan.DistanceTo(feet) <= reach,
                 _ => false,
             };
-            if (near) return (null, _core == CoreState.InPlace ? Rules.Prices.TakeCore : Rules.Prices.PickUpCore, TakeCore);
-            if (placeId is not null) return (_core is CoreState.Carried or CoreState.Out ? "It has been taken" : "Too far away", 0, null);
+            if (near) return (null, _core == CoreState.InPlace ? Rules.Prices.TakeCore : Rules.Prices.PickUpCore, TakeCore, _core == CoreState.InPlace ? _objective!.At : _coreAt!.Value.Point());
+            if (placeId is not null) return (_core is CoreState.Carried or CoreState.Out ? "It has been taken" : "Too far away", 0, null, feet);
         }
 
         if (SwitchBy(soldier, placeId) is { } generator)
         {
-            if (_powerCut) return ("The power is already off", 0, null);
-            return soldier.Side == Side.Player ? (null, Rules.Prices.CutPower, s => CutPower(generator, s)) : ("Best left running", 0, null);
+            if (_powerCut) return ("The power is already off", 0, null, feet);
+            return soldier.Side == Side.Player ? (null, Rules.Prices.CutPower, s => CutPower(generator, s), generator.At) : ("Best left running", 0, null, feet);
         }
 
         var panel = Site.Places.Where(p => p.Kind == PlaceKind.Alarm && (placeId is null || p.Id == placeId))
             .OrderBy(p => p.At.DistanceTo(feet)).FirstOrDefault();
-        if (panel is null || panel.At.DistanceTo(feet) > reach) return (placeId is null ? "Nothing to use here" : "Too far away", 0, null);
-        if (_powerCut) return ("There is no power", 0, null);
-        if (_cut.Contains(panel.Id)) return ("The panel is dead", 0, null);
-        if (soldier.Side == Side.Player) return (null, Rules.Prices.CutAlarm, s => CutAlarm(panel, s));
-        if (_alarm) return ("The alarm is already going", 0, null);
-        return (null, Rules.Prices.RaiseAlarm, s => RaiseAlarm(panel, s));
+        if (panel is null || panel.At.DistanceTo(feet) > reach) return (placeId is null ? "Nothing to use here" : "Too far away", 0, null, feet);
+        if (_powerCut) return ("There is no power", 0, null, feet);
+        if (_cut.Contains(panel.Id)) return ("The panel is dead", 0, null, feet);
+        if (soldier.Side == Side.Player) return (null, Rules.Prices.CutAlarm, s => CutAlarm(panel, s), panel.At);
+        if (_alarm) return ("The alarm is already going", 0, null, feet);
+        return (null, Rules.Prices.RaiseAlarm, s => RaiseAlarm(panel, s), panel.At);
     }
 
     /// <summary>The generator's switch, if he can reach it and means it.</summary>

@@ -97,7 +97,8 @@ public partial class Sound : Node
     public override void _EnterTree()
     {
         Instance = this;
-        _muted = OS.GetCmdlineUserArgs().Contains("--shot") || DisplayServer.GetName() == "headless";
+        var asked = OS.GetCmdlineUserArgs();
+        _muted = asked.Contains("--shot") || DisplayServer.GetName() == "headless" && !asked.Contains("--sound-test");
         MakeBuses();
         Recall();
         foreach (var which in Enum.GetValues<Volume>()) Apply(which);
@@ -182,10 +183,14 @@ public partial class Sound : Node
         var way = WayFrom(at, row.Carry);
         if (row.Gain + gainDb + way.Gain < -52f) return;
         var bus = (row.Loud ? "Loud" : "Quiet") + (way.Roofed ? "Roofed" : "");
+        // Of a blast far off there is no edge left and no earth coming down, only the boom and the land under it.
+        var far = cue == Cue.Grenade ? Mathf.SmoothStep(50f, 110f, way.Metres) : 0f;
+        if (far > 0.02f) After(way.Seconds, () => There(SoundTable.FarBlast, at, row.Gain + gainDb + Mathf.LinearToDb(MathF.Sqrt(far)), way, bus, cue));
+        var near = far < 0.98f ? Mathf.LinearToDb(MathF.Sqrt(1f - far)) : Off;
         foreach (var layer in row.Layers)
         {
-            if (GD.Randf() > layer.Chance) continue;
-            After(way.Seconds + (float)GD.RandRange(layer.Late, Math.Max(layer.Late, layer.LateMost)), () => There(layer, at, row.Gain + gainDb, way, bus, cue));
+            if (near <= Off || GD.Randf() > layer.Chance) continue;
+            After(way.Seconds + (float)GD.RandRange(layer.Late, Math.Max(layer.Late, layer.LateMost)), () => There(layer, at, row.Gain + gainDb + near, way, bus, cue));
         }
         if (cue == Cue.Grenade) Answer(at, way, 2f, slaps: 3);
     }
@@ -199,7 +204,7 @@ public partial class Sound : Node
         using var part = Stalls.Of("sound.shot");
         if (_muted) return;
         var row = SoundTable.Guns[gun];
-        var way = WayFrom(muzzle, 0.75f);
+        var way = WayFrom(muzzle, row.Carry);
         var bus = way.Roofed ? "LoudRoofed" : "Loud";
         var far = Mathf.SmoothStep(45f, 105f, way.Metres);
 
@@ -214,10 +219,49 @@ public partial class Sound : Node
         After(way.Seconds, () =>
         {
             if (far < 0.98f) There(row.Body, muzzle, row.Gain + Mathf.LinearToDb(MathF.Sqrt(1f - far)), way, bus, gun);
-            if (far > 0.02f) There(SoundTable.Far, muzzle, row.Gain + Mathf.LinearToDb(MathF.Sqrt(far)), way, bus, gun);
+            if (far > 0.02f && row.Answer is not null) There(SoundTable.Far, muzzle, row.Gain + Mathf.LinearToDb(MathF.Sqrt(far)), way, bus, gun);
             if (row.Works is { } works && way.Metres < 30f) There(works, muzzle, row.Gain, way, bus, gun);
         });
-        Answer(muzzle, way, row.Gain, slaps: 2);
+        if (row.Answer is { } answer) Answer(muzzle, way, row.Gain + answer, slaps: 2);
+    }
+
+    /// <summary>
+    /// One part of a falling man arriving on the ground: call it for each as it does, with how fast it came, metres a second. For who cannot say, there is <see cref="Fall"/>.
+    /// </summary>
+    public void Land(Part part, Surface ground, Vector3 at, float speed = 3f)
+    {
+        if (_muted || speed < 0.4f) return;
+        var (gain, share, layer) = SoundTable.Lands[part];
+        gain += 20f * MathF.Log10(Math.Min(speed, 7f) / 3f);
+        var way = WayFrom(at, 1f);
+        if (gain + way.Gain < -52f) return;
+        var bus = way.Roofed ? "QuietRoofed" : "Quiet";
+        After(way.Seconds, () =>
+        {
+            There(layer, at, gain, way, bus, part);
+            There(ground switch { Surface.Metal => SoundTable.UnderSteel, Surface.Dirt => SoundTable.UnderEarth, _ => SoundTable.UnderConcrete }, at, gain + share, way, bus, part);
+        });
+    }
+
+    /// <summary>A whole fall in its usual order, by what of him comes down first: his knees and then the rest, or all of him at once, or an arm put out that does not hold.</summary>
+    public void Fall(Part first, Surface ground, Vector3 at)
+    {
+        void Then(float seconds, Part part, float speed) => After(seconds * (float)GD.RandRange(0.88, 1.14), () => Land(part, ground, at, speed));
+        switch (first)
+        {
+            case Part.Knees:
+                Then(0f, Part.Knees, 3f); Then(0.36f, Part.Trunk, 3.2f); Then(0.47f, Part.Limb, 3f); Then(0.52f, Part.Gun, 2.6f);
+                break;
+            case Part.Limb:
+                Then(0f, Part.Limb, 3.5f); Then(0.09f, Part.Knees, 2.2f); Then(0.17f, Part.Trunk, 2.6f); Then(0.24f, Part.Gun, 3f);
+                break;
+            case Part.Gun:
+                Then(0f, Part.Gun, 3.4f); Then(0.22f, Part.Knees, 3f); Then(0.55f, Part.Trunk, 3f); Then(0.68f, Part.Limb, 2.6f);
+                break;
+            default:
+                Then(0f, Part.Trunk, 4.2f); Then(0.07f, Part.Limb, 3.6f); Then(0.13f, Part.Gun, 3.2f); Then(0.24f, Part.Limb, 2.4f);
+                break;
+        }
     }
 
     /// <summary>A case on the ground, a boot, and what else is small goes through here so that it never sounds from nowhere.</summary>
@@ -337,8 +381,8 @@ public partial class Sound : Node
         return true;
     }
 
-    /// <summary>Seconds before the same thing may be heard again. One pop of smoke may be told of twice, as a noise and as a cloud.</summary>
-    private static double Again(Cue cue) => cue == Cue.SmokePop ? 1.2 : 0.018;
+    /// <summary>Seconds before the same thing may be heard again. One pop of smoke may be told of twice, as a noise and as a cloud; and a man hit three times by a burst cries out once.</summary>
+    private static double Again(Cue cue) => cue switch { Cue.SmokePop or Cue.GasPop => 1.2, Cue.Hurt => 0.9, Cue.Cough => 0.35, _ => 0.018 };
 
     /// <summary>One of the takes, and neither of the last two if there are enough.</summary>
     private AudioStream? Take(string file)
@@ -358,7 +402,7 @@ public partial class Sound : Node
         using var part = Stalls.Of("sound.load");
         if (_takes.TryGetValue(file, out var had)) return had;
         var takes = _takes[file] = new List<AudioStream>();
-        foreach (var folder in new[] { "rec/", "" })
+        foreach (var folder in new[] { "local/", "" })
         {
             if (Read($"{folder}{file}") is { } only) takes.Add(only);
             for (var i = 1; Read($"{folder}{file}_{i}") is { } take; i++) takes.Add(take);

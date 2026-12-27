@@ -41,3 +41,6 @@ shots/
 tmp/
 
 __pycache__/
+
+# Sounds cut from an old film library whose rights are not quite certain: written by tools/sound/film.py, played where they are, and missed by nobody where they are not
+game/assets/sound/local/

@@ -262,10 +262,11 @@ public sealed partial class Cast : Node3D
     public Actor? Near(Vector3 at) => _actors.Values.FirstOrDefault(a => !a.Down && a.Showing != Showing.Hidden && a.Feet.DistanceTo(at) < 0.4f);
 
     /// <summary>Whoever is drawn under a ray, nearest first: a man is taken as an upright cylinder a little wider than he is.</summary>
-    public Actor? Under(Vector3 origin, Vector3 direction, bool standingOnly = true)
+    /// <param name="limit">Something solid is in the way from there on.</param>
+    public Actor? Under(Vector3 origin, Vector3 direction, bool standingOnly = true, float limit = float.MaxValue)
     {
         Actor? best = null;
-        var nearest = float.MaxValue;
+        var nearest = limit;
         foreach (var actor in _actors.Values)
         {
             if (actor.Showing == Showing.Hidden || (standingOnly && actor.Down)) continue;

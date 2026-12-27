@@ -31,6 +31,12 @@ public partial class SiteView : Node3D
     public float CutOuter { get; set; } = 0.5f;
     public float CutInner { get; set; } = 1.0f;
 
+    /// <summary>
+    /// How much of a door's leaves is left when its wall is cut: more than of any wall, so that a shut door stands up between its posts and one slid open shows
+    /// beside them, and less than a man, who has to be seen behind it.
+    /// </summary>
+    public float CutLeaf { get; set; } = 1.35f;
+
     private readonly Paints _paints = new();
     private readonly SiteBuildings _buildings;
     private readonly Dictionary<string, DoorView> _doors;
@@ -177,6 +183,14 @@ public partial class SiteView : Node3D
         door.Settle();
     }
 
+    /// <summary>
+    /// Whether a door is barred, as far as the squad knows. It begins as the plan has it, and a door that is seen to open is barred no longer: that is minded here.
+    /// </summary>
+    public void SetLock(string id, bool locked)
+    {
+        if (_doors.TryGetValue(id, out var door) && door.Bar is { } bar) bar.Visible = locked && door.OpenTo == 0;
+    }
+
     /// <summary>Whether it is drawn standing open, or on its way there.</summary>
     public bool DoorOpen(string id) => _doors.TryGetValue(id, out var door) && door.OpenTo > 0;
 
@@ -287,6 +301,7 @@ public partial class SiteView : Node3D
             var fade = Mathf.MoveToward(section.Fade, section.FadeTo, delta * 5f);
             if (shown == section.Cut && fade == section.Fade) continue;
             (section.Cut, section.Fade) = (shown, fade);
+            foreach (var leaf in section.Leaves) leaf.SetInstanceShaderParameter("cut_at", Mathf.Max(shown, CutLeaf));
             foreach (var part in section.Parts)
             {
                 part.SetInstanceShaderParameter("cut_at", shown);
