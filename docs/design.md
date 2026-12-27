@@ -13,7 +13,7 @@ It is **not a stealth game** [Jeff], but awareness is a major component. Fightin
 how the fight goes. Each unit has its own field of view, awareness and place in the turn order [Jeff]. It is an
 action-point game that **rewards caution and punishes hasty orders** [Jeff].
 
-Theme: generic sci-fi, energy and kinetic weapons side by side [Jeff].
+Theme: science fiction, about the year 2060, worn and photographic [Jeff, 2026-12-27]; energy and kinetic weapons side by side [Jeff].
 
 ### How a contact should play [Jeff: "fine for now"]
 1. You see a guard. His mind is off duty, so he is slow to notice, and you get time to act on it.
