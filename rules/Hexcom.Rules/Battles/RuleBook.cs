@@ -69,6 +69,12 @@ public sealed record PriceList
     /// </summary>
     public double TakeCore { get; init; } = 95;
 
+    /// <summary>
+    /// The most of that work that can be done in one round, by all of them together: its locks let go one after the other. Without it four who run in
+    /// have it out in the round they arrive, with the points each has left. 0 for no such limit.
+    /// </summary>
+    public double CoreARound { get; init; }
+
     public double PickUpCore { get; init; } = 8;
     public double RaiseAlarm { get; init; } = 20;
     public double CutAlarm { get; init; } = 25;

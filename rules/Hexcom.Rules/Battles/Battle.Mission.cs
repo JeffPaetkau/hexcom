@@ -119,12 +119,17 @@ public sealed partial class Battle
     /// <summary>Points put into freeing the core so far, whoever did it.</summary>
     private int _loosened;
 
+    /// <summary>How much of it in which round.</summary>
+    private (int Round, int Done) _worked;
+
     private int CoreWorkLeft => Math.Max(0, (int)Math.Round(Rules.Prices.TakeCore) - _loosened);
 
     /// <summary>He puts in what points he has, up to what there is left to do. Whoever has none cannot.</summary>
     private OrderPlan Working(Soldier s, Order order)
     {
-        var puts = Math.Max(1, Math.Min(s.Ap, CoreWorkLeft));
+        var most = Rules.Prices.CoreARound > 0 ? (int)Math.Round(Rules.Prices.CoreARound) - (_worked.Round == Round ? _worked.Done : 0) : int.MaxValue;
+        if (most <= 0) return No(order, "The next lock lets go in a round");
+        var puts = Math.Max(1, Math.Min(Math.Min(s.Ap, most), CoreWorkLeft));
         var left = CoreWorkLeft - puts;
         return Priced(s, order, puts, Hearers(s, s.Hex, Rules.Noise.Work)) with
         {
@@ -134,7 +139,9 @@ public sealed partial class Battle
 
     private void Work(Soldier s, int left)
     {
-        _loosened += CoreWorkLeft - left;
+        var done = CoreWorkLeft - left;
+        _loosened += done;
+        _worked = (Round, done + (_worked.Round == Round ? _worked.Done : 0));
         Note(new CoreLoosened(s.Id, left), Audience(s));
         Sound(s, s.Hex, NoiseKind.Work, Rules.Noise.Work, Rules.Noise.SmallGain);
         if (left == 0) TakeCore(s);

@@ -110,6 +110,22 @@ public class MissionTests
     }
 
     [Fact]
+    public void So_much_of_the_work_can_be_done_in_a_round_however_many_hands_there_are()
+    {
+        var battle = new Battle(Small(), new[] { Rosters.Ours(new(3, 0), initiative: 40), Rosters.Ours(new(5, 0), initiative: 30, name: "Mate"), Rosters.Theirs(new(25, 25), 90, initiative: 1) }, 1,
+            RuleBook.Default with { Prices = new PriceList { TakeCore = 95, CoreARound = 50 } });
+        var first = battle.Commit(new UseOrder("core"));
+        Assert.Equal((50, 45), (first.Cost, first.WorkLeft));
+        battle.Commit(new EndTurnOrder());
+        Assert.Equal(1, battle.Active!.Id);
+        Assert.Equal("The next lock lets go in a round", battle.Plan(new UseOrder("core")).Refusal);
+        while (battle.Round == 1) battle.Commit(new EndTurnOrder());
+        while (battle.Active!.Side != Side.Player) battle.Commit(new EndTurnOrder());
+        Assert.Equal((45, 0), (battle.Commit(new UseOrder("core")).Cost, battle.Mission.WorkLeft));
+        Assert.Equal(CoreState.Carried, battle.Mission.Core);
+    }
+
+    [Fact]
     public void Leaving_without_it_abandons_the_mission()
     {
         var battle = Raid();
