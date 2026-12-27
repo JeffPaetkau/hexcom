@@ -41,7 +41,7 @@ public static class Papers
                 (-38.5f, -26), (-31.4f, -12), (-30.4f, -10.7f), (-20, -11), (-7, -12), (3.5f, -14.5f), (3.4f, -17.3f)),
             In(site, 1, "C", "rear", "Rear wall", "Only the patrol goes there", "Close to the core and out of sight. Let the patrol go past first: there is no cover to run back to.",
                 (-14, -33), (-6, -31), (-4, -18), (-3.5f, -13.5f), (-2.5f, -13), (3.5f, -14.5f), (3.4f, -17.3f)),
-            In(site, 1, "D", "pad", "Landing pad", "A gully, one watcher, bare concrete", "Rewards patience: a gully as far as the pad, then one watcher and twenty metres of bare concrete.",
+            In(site, 1, "D", "pad", "Landing pad", "A gully, one watcher, bare concrete", "A gully as far as the pad, then one watcher and twenty metres of bare concrete.",
                 (48.4f, -32.6f), (44.6f, -27.6f), (41.6f, -22.8f), (38.9f, -19.2f), (36, -19.6f), (33.8f, -16.2f), (34.4f, -14.2f), (32.9f, -12.9f), (24.2f, -10.9f), (16, -11), (9.5f, -14.5f), (4, -15), (3.4f, -17.3f)),
         },
         Way = way,
