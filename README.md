@@ -40,7 +40,7 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 | M | the camera behind the soldier, or free again: a tap changes it and is remembered (also in the options), held it shows the other view for as long |
 | | *From behind him:* right drag, Q and E or the sides of the screen turn it round him; the wheel all the way out, or W A S D, goes up to the free view; the wheel in, F, M or the next order comes back |
 | F11 | window or fullscreen |
-| Escape | back out, or the menu: options, restart, quit |
+| Escape | back out, or the menu: options, controls, restart, quit, credits |
 
 ## Layout
 
