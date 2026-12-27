@@ -55,6 +55,8 @@ public sealed partial class Playback : Node
         _effects = effects;
         _marks = marks;
         _hud = hud;
+        // A battle may be taken up in the middle.
+        _clock = hud.Clock = referee.View.Clock;
     }
 
     /// <summary>Times real time.</summary>

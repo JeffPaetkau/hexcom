@@ -284,7 +284,7 @@ public partial class TagLayer : HudPart
         var level = focus || few ? 2 : fresh || loud ? 1 : 0;
         if (level > 0 && !focus && !(onHim && e.Mind == Mind.KnowsWhere) && !Room(e.Id, new Vector2(head.X, head.Y - 30), Size(level))) level = level == 2 && Fits(1) ? 1 : 0;
         var watching = State.Phase == HudPhase.Orders && State.Target is null && State.Hover is { } hex && hex.Watchers.Contains(e.Id);
-        var strength = e.SeenByActive || focus ? 1f : 0.72f;
+        var strength = e.SeenByActive || focus ? 1f : 0.86f;
 
         bool Fits(int at) { var anchor = new Vector2(head.X, head.Y - 30); var box = Clear(anchor, Size(at)); var spot = new Rect2(box + Size(at).Position, Size(at).Size); return !_taken.Any(t => spot.Intersects(t)); }
         Rect2 Size(int at)
@@ -316,7 +316,7 @@ public partial class TagLayer : HudPart
         {
             var plate = new Rect2(at + shape.Position, shape.Size);
             if (mirrored) plate.Position = new Vector2(at.X - shape.End.X, plate.Position.Y);
-            DrawRect(plate, new Color(Dark, (focus ? 0.72f : 0.5f) * strength));
+            DrawRect(plate, new Color(Dark, focus ? 0.74f : 0.58f));
             if (onHim && _crowd) DrawRect(new Rect2(plate.Position.X, plate.End.Y - 1, plate.Size.X, 1), colour.Fade(0.8f));
             if (from.Y < foot.Y && plate.End.Y < foot.Y) DrawLine(new Vector2(at.X, plate.End.Y), foot, colour.Fade(0.5f * strength), 1f, true);
             var x = mirrored ? at.X - R - 6 - words : at.X + R + 6;
@@ -454,7 +454,7 @@ public partial class TagLayer : HudPart
 
             plates.Add(() =>
             {
-                DrawRect(plate, new Color(Dark, s.Active || hot ? 0.72f : 0.5f));
+                DrawRect(plate, new Color(Dark, s.Active || hot ? 0.74f : 0.58f));
                 if (sign > 0) this.Seen(new Vector2(left + 4, seat.Y), 4, s.Notice);
                 if (many > 1) this.Words(new Vector2(left + 11, seat.Y - 7), $"{many}", Strong, 13, colour);
                 this.Words(new Vector2(left + sign, seat.Y - 8), called, Strong, 14, s.Active || hot ? Ink : Ours);
@@ -592,8 +592,9 @@ public partial class TagLayer : HudPart
             if (worded)
             {
                 var x = mirrored ? at.X - 10 - words : at.X + 10;
-                this.WordsOver(new Vector2(x, at.Y - (second == "" ? 7 : 12)), first, Strong, 14, colour.Lerp(Ink, 0.25f).Fade(alpha));
-                if (second != "") this.WordsOver(new Vector2(x, at.Y + 3), second, Body, 13, Soft.Fade(alpha));
+                Under(new Rect2(x, at.Y - (second == "" ? 7 : 12), words, second == "" ? 15 : 29), alpha);
+                this.Words(new Vector2(x, at.Y - (second == "" ? 7 : 12)), first, Strong, 14, colour.Lerp(Ink, 0.25f).Fade(alpha));
+                if (second != "") this.Words(new Vector2(x, at.Y + 3), second, Body, 13, Soft.Fade(alpha));
             }
             Zone(new Rect2(at - new Vector2(10, 10), new Vector2(20, 20)), m.Id, null);
         }
@@ -615,8 +616,9 @@ public partial class TagLayer : HudPart
         var shape = both ? full : new Rect2(-name / 2f - 2, -16, name + 4, 16);
         var at = Seat("m:" + m.Id, on, shape, out _, true).Round();
         if (at.DistanceTo(on) > 14) DrawLine(new Vector2(Mathf.Clamp(on.X, at.X - 8, at.X + 8), at.Y + 1), on, colour.Fade(0.4f), 1, true);
-        this.WordsOver(new Vector2(at.X - name / 2f, at.Y + shape.Position.Y), first, Strong, 14, colour);
-        if (both) this.WordsOver(new Vector2(at.X - HudStyle.Width(second, Body, 13) / 2f, at.Y - 15), second, Body, 13, Soft.Fade(colour.A));
+        Under(shape with { Position = at + shape.Position }, 1);
+        this.Words(new Vector2(at.X - name / 2f, at.Y + shape.Position.Y), first, Strong, 14, colour);
+        if (both) this.Words(new Vector2(at.X - HudStyle.Width(second, Body, 13) / 2f, at.Y - 15), second, Body, 13, Soft.Fade(colour.A));
         if (See(m.At, out var foot)) Zone(new Rect2(on.X - 10, on.Y, 20, Mathf.Max(12, foot.Y - on.Y)), m.Id, null);
     }
 
@@ -684,6 +686,8 @@ public partial class TagLayer : HudPart
     private void PaintLandings()
     {
         if (State.Phase != HudPhase.Reaction || State.Reaction is not { } r) return;
+        // The labels over every line, whichever of them comes first.
+        var labels = new List<Action>();
         Vector2? before = null;
         if (See(Head(r.MoverId, State.Enemies.FirstOrDefault(e => e.Id == r.MoverId)?.At ?? Vector3.Zero) + Vector3.Down * 1.7f, out var start)) before = start;
         for (var i = 0; i < r.Options.Count; i++)
@@ -699,14 +703,21 @@ public partial class TagLayer : HudPart
             this.Fill(Diamond(ground, 3), colour);
             var note = $"{i + 1} in {Seconds(o.Lands)} s";
             var plate = new Rect2(at.X - 9, at.Y - 9, HudStyle.Width(note, Strong, 14) + 14, 18);
-            DrawRect(plate, new Color(Dark, 0.7f));
-            if (lit) this.Outline(plate, colour);
-            this.Words(at + new Vector2(-2, -7), note, Strong, 14, lit ? Ink : colour);
+            labels.Add(() =>
+            {
+                DrawRect(plate, new Color(Dark, 0.75f));
+                if (lit) this.Outline(plate, colour);
+                this.Words(at + new Vector2(-2, -7), note, Strong, 14, lit ? Ink : colour);
+            });
             _taken.Add(new Rect2(at - new Vector2(14, 14), new Vector2(60, 50)));
         }
+        foreach (var label in labels) label();
     }
 
     // ---- The edge, and what rises
+
+    /// <summary>A little dark behind words on the ground: they read on concrete as on sand, and weigh less than a man's tag.</summary>
+    private void Under(Rect2 words, float alpha) => DrawRect(words.GrowIndividual(3, 1, 3, 1), new Color(Dark, 0.42f * alpha));
 
     private void Pointer(Vector3 at, string words, Color colour, string id)
     {
@@ -733,7 +744,8 @@ public partial class TagLayer : HudPart
         var wide = HudStyle.Width(words, Strong, 13);
         var name = new Vector2(Mathf.Clamp(spot.X - wide / 2f - way.X * (wide / 2f + 10), 12, Home.Size.X - 12 - wide), spot.Y - 7 - way.Y * 14);
         for (var step = 0; step < 6 && _taken.Any(t => t.Intersects(new Rect2(name, wide, 15))); step++) name.Y += spot.Y > middle.Y ? -16 : 16;
-        this.WordsOver(name, words, Strong, 13, colour);
+        Under(new Rect2(name, wide, 15), 1);
+        this.Words(name, words, Strong, 13, colour);
         _taken.Add(new Rect2(name, wide, 15).Grow(2));
         _taken.Add(new Rect2(spot - new Vector2(9, 9), new Vector2(18, 18)));
         Zone(new Rect2(spot - new Vector2(15, 15), new Vector2(30, 30)), id, () => Hud.RaiseClick(id));
