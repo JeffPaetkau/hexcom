@@ -363,7 +363,7 @@ public partial class HudDemo : Node3D
         Enemies = s.Enemies.Select(e => e.Id == "gate1" ? e with { Mind = Mind.Unaware, Sureness = 0, Noticed = null } : e).ToArray(),
         Actions = s.Actions.Concat(new ActionView[]
         {
-            new() { Id = "pistol", Kind = ActionKind.Pistol, Name = "Silenced pistol, aimed", Cost = 50, Badge = "8", Detail = "Puts down whoever suspects nothing. Heard 14 m. Again for a quicker shot" },
+            new() { Id = "pistol", Kind = ActionKind.Pistol, Name = "Silenced pistol", Paces = new[] { "aimed", "standard", "snap" }, Pace = "aimed", Cost = 50, Badge = "8", Detail = "One hit is enough for a man off his guard. Heard 14 m." },
             new() { Id = "knife", Kind = ActionKind.Knife, Name = "Knife", Cost = 25, Detail = "Sure and silent if he has no idea; from beside him" },
             new() { Id = "gas", Kind = ActionKind.Gas, Name = "Gas", Cost = 30, Badge = "1", Detail = "Fills a room: nobody in it calls or aims, and whoever stays is out cold" },
         }).ToArray(),
@@ -386,13 +386,6 @@ public partial class HudDemo : Node3D
         var a = Mathf.DegToRad(i * 60);
         return new KnifeSpot(at + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)), cost + (i - best) * 3, i is 1 or 2 or 3 or 0, i == best);
     }).ToArray();
-
-    private static Vector3[] Floor(Func<Vector3, bool> within)
-    {
-        var all = new List<Vector3>();
-        for (var r = -24; r < 24; r++) for (var q = -24; q < 24; q++) if (new Vector3(r * 0.8660254f, 0, q + (r & 1) * 0.5f) is var p && within(p)) all.Add(p);
-        return all.ToArray();
-    }
 
     private static readonly TurnSlot[] Order =
     {
@@ -581,7 +574,7 @@ public partial class HudDemo : Node3D
                     Selected = "gas", Preview = new ApPreview(30, 45),
                     Gas = new GasView
                     {
-                        Cost = 30, Closed = false, GoneRound = 5, Cells = Floor(p => p.X > -3.5f && p.X < 7 && p.Z > -11.6f && p.Z < -6.2f || p.X > 2.2f && p.X < 5.8f && p.Z >= -6.4f && p.Z < -2.6f),
+                        Cost = 30, Closed = false, GoneRound = 5, Heart = new Vector3(2, 0, -8.5f),
                         Doors = new GasDoor[] { new(new Vector3(2.6f, 0, -6.3f), new Vector3(5.4f, 0, -6.3f), true), new(new Vector3(-3.6f, 0, -10), new Vector3(-3.6f, 0, -8), false) },
                         Inside = new GasRow[] { new("Sentry", false, 0.92f, 0.84f), new("Officer", false, 0.61f, 0.52f, 1) }, Stir = new(Stir.Look, "Tower watch would hear the canister", "8 m, and the coughing as far"),
                     },
@@ -591,7 +584,7 @@ public partial class HudDemo : Node3D
                 state = Quietly(state) with
                 {
                     Selected = "gas", Preview = new ApPreview(30, 45),
-                    Gas = new GasView { Cost = 30, Thin = true, GoneRound = 4, FallsShort = 0.18f, Cells = Floor(p => new Vector2(p.X - 4.6f, p.Z - 5.4f).Length() < 2.5f), Inside = new GasRow[] { new("Ito", true, 0.95f, 0), new("Sentry", false, 0.4f, 0) }, Stir = new(Stir.None, "Nobody we know of would hear it") },
+                    Gas = new GasView { Cost = 30, Thin = true, GoneRound = 4, FallsShort = 0.18f, Heart = new Vector3(4.6f, 0, 5.4f), Inside = new GasRow[] { new("Ito", true, 0.95f, 0), new("Sentry", false, 0.4f, 0) }, Stir = new(Stir.None, "Nobody we know of would hear it") },
                 };
                 break;
             case "gas-refused": state = Quietly(state) with { Selected = "gas", Gas = new GasView { Refusal = "Too far to throw by 6 m" } }; break;

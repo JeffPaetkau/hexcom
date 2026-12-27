@@ -73,20 +73,6 @@ public partial class TagLayer
     /// <summary>The floor it fills with one line round it, and the doors: an arrow through an open one, a bar across one that holds it in.</summary>
     private void PaintGas(GasView v)
     {
-        static (int, int) Key(Vector3 p) => (Mathf.RoundToInt(p.X * 10), Mathf.RoundToInt(p.Z * 10));
-        var all = v.Cells.Select(Key).ToHashSet();
-        bool Filled(Vector3 p) { var (x, z) = Key(p); for (var i = -2; i <= 2; i++) for (var j = -2; j <= 2; j++) if (all.Contains((x + i, z + j))) return true; return false; }
-        var strong = v.Thin ? 0.55f : 1;
-        foreach (var middle in v.Cells)
-        {
-            if (Cell(middle, 1) is not { } cell) continue;
-            this.Fill(cell, Sallow.Fade(0.2f * strong));
-            for (var i = 0; i < 6; i++)
-            {
-                var side = (Corners6[i] + Corners6[(i + 1) % 6]).Normalized();
-                if (!Filled(middle + side)) DrawLine(cell[i], cell[(i + 1) % 6], Sallow.Fade(0.95f * strong), 1.8f, true);
-            }
-        }
         foreach (var door in v.Doors)
         {
             if (!See(door.A + Vector3.Up * 0.05f, out var a) || !See(door.B + Vector3.Up * 0.05f, out var b)) continue;
@@ -95,8 +81,7 @@ public partial class TagLayer
             var along = (door.B - door.A).Normalized();
             var through = new Vector3(along.Z, 0, -along.X);
             // Out of the thick of it: towards the side where there is less.
-            var heart = v.Cells.Count == 0 ? mid : v.Cells.Aggregate(Vector3.Zero, (sum, c) => sum + c) / v.Cells.Count;
-            if ((heart - mid).Dot(through) > 0) through = -through;
+            if ((v.Heart - mid).Dot(through) > 0) through = -through;
             if (See(mid - through * 0.7f, out var from) && See(mid + through * 0.9f, out var to)) Arrow(from, to, Sallow);
         }
     }
