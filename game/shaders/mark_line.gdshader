@@ -49,7 +49,7 @@ void fragment() {
 	float depth = texture(depth_tex, SCREEN_UV).r;
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
 	float hidden = smoothstep(slack, slack + 0.10, v.z / v.w - far);
-	float k = on * COLOR.a * strength * mix(1.0, behind, hidden);
+	float k = on * COLOR.a * strength * mix(1.0, slim > 0.0 ? 0.0 : behind, hidden);
 	if (slim > 0.0) k *= smoothstep(1.7, 2.7, -far);
 	// The core covers what is under it and a dark seam runs along both its sides, so lamplit paving neither shines through nor washes it out.
 	float seam = (1.0 - smoothstep(wide * 1.6, wide * 3.2, d)) * (1.0 - core);
