@@ -2,8 +2,8 @@
 
 importer="2d_array_texture"
 type="CompressedTexture2DArray"
-uid="uid://bxgbdd4wy0khv"
-path.bptc="res://.godot/imported/site_albedo.png-0791bf251b61dc8914eaf44b1e4e2089.bptc.ctexarray"
+uid="uid://vol8fwufo32l"
+path.bptc="res://.godot/imported/scans_surface.webp-013676d69074c8e80bbd50e3649e694a.bptc.ctexarray"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/site/site_albedo.png"
-dest_files=["res://.godot/imported/site_albedo.png-0791bf251b61dc8914eaf44b1e4e2089.bptc.ctexarray"]
+source_file="res://assets/site/scans_surface.webp"
+dest_files=["res://.godot/imported/scans_surface.webp-013676d69074c8e80bbd50e3649e694a.bptc.ctexarray"]
 
 [params]
 
@@ -25,5 +25,5 @@ compress/hdr_compression=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
-slices/horizontal=1
-slices/vertical=10
+slices/horizontal=8
+slices/vertical=6
