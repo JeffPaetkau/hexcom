@@ -119,7 +119,8 @@ def men():
             for layer, f in covers:
                 if layer > pieces[w].layer: under[u] |= f(low["v"][u].astype(float))
             keep |= mine & ~under[low["tri"]].all(1)
-        T = np.flatnonzero(keep); his = K.built(low["v"], low["tri"], KW, np.zeros(len(low["v"])), 100 + man, "sewn_tee" not in parts); out.append(block(low, fr, KW, T, his, (0, 0, 4), 1, len(T), len(T) * KIT_FAR, wide, r.random(2)))
+        his = K.built(low["v"], low["tri"], KW, np.zeros(len(low["v"])), 100 + man, "sewn_tee" not in parts); shift = r.random(2)
+        for j in np.unique(low["piece"][keep]): T = np.flatnonzero(keep & (low["piece"] == j)); out.append(block(low, fr, KW, T, his, (0, 0, 4), 1, len(T), len(T) * KIT_FAR, wide, shift))
         with open(f"{R.CACHE}/man_{role}.bin", "wb") as f:
             h = json.dumps(dict(role=role, blocks=[o[0] for o in out])).encode(); f.write(len(h).to_bytes(4, "little") + h); [f.write(o[1]) for o in out]
         K.say(role, "near", sum(o[0]["near"] for o in out), "far", int(sum(o[0]["far"] for o in out)))
