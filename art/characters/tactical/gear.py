@@ -130,7 +130,7 @@ def headset():
 def balaclava(up=False):
     """A knitted tube drawn over head and mouth, open at the eyes; or only pulled up over the nose."""
     def f(p):
-        q = p - HEAD; d = skin(headf(p) - .0035, .006) - .0010 * np.sin(q[:, 1] * 420 + 9 * np.abs(q[:, 0]))
+        q = p - HEAD; d = skin(headf(p) - .0035, .006) - .0016 * fbm(p * V(.8, 1.7, .8), .022)
         d = cut(d, ell(q - V(0, -.026, -.135), (.056, .0185, .075)), .003); d = meet(d, 1.585 - p[:, 1]); return meet(d, q[:, 1] + .050 + .16 * (q[:, 2] + .13), .003) if up else d
     return Piece(f, (-.125, 1.575, -.205), (.125, 1.925, .10), stuff(.0, rgb=(.115, .112, .100), dust=.12), head_and_neck, 1300 if not up else 800, .0033, cloth=True, field=headf, layer=1,
                  covers=(lambda p: p[:, 1] - HEAD[1] < -.062 - .16 * (p[:, 2] - HEAD[2] + .13)) if up else lambda p: ell(p - HEAD - V(0, -.026, -.135), (.062, .0245, .085)) > 0)
@@ -161,7 +161,7 @@ def goggles(up=False):
     def local(p): q = loc(p, HEAD + T, A); return np.stack([q[:, 0], q[:, 1], q[:, 2] - .030 + 2.1 * q[:, 0] ** 2], 1)
     def f(p):
         q = local(p); d = box(q, (.083, .040, .032), .020); nose = np.hypot(q[:, 0] / .85, q[:, 1] + .050) - .022; d = cut(d, nose, .006); glass = box(q - V(0, .002, .030), (.069, .027, .012), .016); d = cut(d, meet(glass, -(q[:, 2] - .026)), .002)
-        d = meet(d, -on(p) + .0005, .002); q = p - HEAD; band = meet(skin(on(p) - .003, .005), np.abs(q[:, 1] - (T[1] if not up else .035) - (0 if not up else .10) * -q[:, 2]) - .015, .001); return join(d, meet(band, -(q[:, 2] + .075)), .002)
+        d = meet(d, -on(p) + .0005, .002); q = p - HEAD; band = meet(skin(on(p) - .003, .005), np.abs(q[:, 1] - (T[1] if not up else .035) - (0 if not up else .10) * -q[:, 2] - (.42 * np.maximum(-q[:, 2] - .03, 0) if up else 0)) - .015, .001); return join(d, meet(band, -(q[:, 2] + (.075 if not up else .112))), .002)
 
     def paint(p, n, g):
         c = coat((.080, .080, .076), rough=.75, wearing=.3, dust=.3)(p, n, g); q = local(p); m = ((np.abs(q[:, 0]) < .0675) & (np.abs(q[:, 1] - .002) < .0255) & (q[:, 2] > .020)) * 1.; c["rgb"] = c["rgb"] * (1 - m[:, None]) + V(.045, .047, .046) * m[:, None]; c["rough"] = c["rough"] * (1 - m) + .16 * m; c["dust"] = c["dust"] * (1 - .55 * m); return c
@@ -196,7 +196,7 @@ def beret():
 
 
 # ---- on the body: found on his clothes, not guessed --------------------------------------------------------------------
-def on(x, y, way, off=0., f=jacketf):
+def on(x, y, way, off=0., f=body):
     """The point on his clothes met from outside along `way` (a level direction) at this height, and the way out there."""
     d = norm(V(way[0], 0, way[1])); t = np.linspace(.40, 0, 1201); p = V(x, y, 0) + d * t[:, None]; i = np.argmax(f(p) < off); q = p[i]; n = grad(f, q[None], .012)[0]; n[1] = 0; return q, norm(n)
 
@@ -221,7 +221,7 @@ def several(fs):
     return f
 
 
-def strap(p, a, wide, thick=.005, off=.004): return meet(skin(jacketf(p) - off, thick), a - wide, .0012)
+def strap(p, a, wide, thick=.005, off=.004, f=body): return meet(skin(f(p) - off, thick), a - wide, .0012)
 
 
 _worn = {}
@@ -236,32 +236,33 @@ def as_cloth(army):
     return bones
 
 
-HANGS = 0.              # their webbing lies on jacketf, which knows how far a jacket stands off him
+CLOTH = dict(enemy=(jacketf, 0.), off=(body, .004))              # what an army's webbing lies on, and how far that is from what is measured
 
 
 def rig_(army="enemy"):
     """Chest webbing: four magazine pouches on a broad belt, straps over both shoulders crossing on his back."""
-    M = [pouch(*on(x, 1.235, w, HANGS), (.0365, .070, .0195)) for x, w in ((-.040, (0, -1)), (.040, (0, -1)), (-.112, (-.45, -1)), (.112, (.45, -1)))]; M += [pouch(*on(0, 1.225, (s, -.10), HANGS), (.040, .052, .026)) for s in (1, -1)]; bags = several(M)
+    F, HANGS = CLOTH[army]
+    M = [pouch(*on(x, 1.235, w, HANGS, F), (.0365, .070, .0195)) for x, w in ((-.040, (0, -1)), (.040, (0, -1)), (-.112, (-.45, -1)), (.112, (.45, -1)))]; M += [pouch(*on(0, 1.225, (s, -.10), HANGS, F), (.040, .052, .026)) for s in (1, -1)]; bags = several(M)
 
     def f(p):
-        x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; d = strap(p, np.abs(y - 1.225), .050 - .025 * step(z - .02, .04), .006, HANGS + .003); up = (y > 1.20); front = np.where(z < 0, x - .098 - .10 * (1.45 - np.minimum(y, 1.45)), 0)
-        d = join(d, np.where(up & (z < .02), strap(p, np.abs(front), .021, .008, HANGS + .004), .05), .001); cross = np.where(z >= 0, x - .012 - .36 * np.maximum(y - 1.275, 0), 0); d = join(d, np.where(up & (z >= 0), strap(p, np.abs(cross), .021, .008, HANGS + .004), .05), .001); d = meet(d, y - 1.60)
+        x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; d = strap(p, np.abs(y - 1.225), .050 - .025 * step(z - .02, .04), .006, HANGS + .003, F); up = (y > 1.20); front = x - .134 + .15 * (1.45 - np.minimum(y, 1.45))
+        d = join(d, np.where(up & (z < .02), strap(p, np.abs(front), .021, .008, HANGS + .004, F), .05), .001); cross = x - .012 - .38 * np.maximum(y - 1.275, 0); d = join(d, np.where(up & (z >= -.01), strap(p, np.abs(cross), .021, .008, HANGS + .004, F), .05), .001); d = meet(d, y - 1.655)
         return join(d, bags(p), .002)
-    return Piece(f, (-.29, 1.14, -.27), (.29, 1.63, .22), stuff(.5, dust=.35, seams=lambda p, n: np.maximum(groove(np.abs(p[:, 0]) - .076, .003) * (p[:, 2] < -.05), 0)), as_cloth(army), 2400, .0040, field=jacketf)
+    return Piece(f, (-.29, 1.14, -.27), (.29, 1.67, .22), stuff(.5, dust=.35, seams=lambda p, n: np.maximum(groove(np.abs(p[:, 0]) - .076, .003) * (p[:, 2] < -.05), 0)), as_cloth(army), 2500, .0040, field=F)
 
 
 def belt(army="enemy"):
     """A web belt with a bottle, two pouches and a rolled jacket behind."""
-    y0 = 1.035; M = [pouch(*on(0, y0 - .045, (s * 1., k), -.004), h, r=rr) for s, k, h, rr in ((1, .30, (.048, .078, .038), .030), (-1, .15, (.046, .062, .030), .012), (-1, -.62, (.030, .050, .018), .008), (1, -.62, (.030, .050, .018), .008))]; bags = several(M); q0, n0 = on(0, y0 - .040, (0, 1))
+    F, HANGS = CLOTH[army]; y0 = 1.035; M = [pouch(*on(0, y0 - .045, (s * 1., k), HANGS - .004, F), h, r=rr) for s, k, h, rr in ((1, .30, (.048, .078, .038), .030), (-1, .15, (.046, .062, .030), .012), (-1, -.62, (.030, .050, .018), .008), (1, -.62, (.030, .050, .018), .008))]; bags = several(M); q0, n0 = on(0, y0 - .040, (0, 1), HANGS, F)
 
     def f(p):
-        d = strap(p, np.abs(p[:, 1] - y0 - .03 * p[:, 2]), .026, .006, .009); d = join(d, bags(p), .002); d = join(d, box(p - q0 - V(0, 0, .036), (.105, .050, .038), .030) - .003 * fbm(p, .05), .003); return join(d, box(p - on(0, y0, (0, -1))[0] - V(0, -.004, -.008), (.024, .020, .006), .003), .001)
-    return Piece(f, (-.29, .88, -.26), (.29, 1.09, .25), stuff(.5, shade=.95, dust=.4), as_cloth(army), 1700, .0042, field=jacketf)
+        d = strap(p, np.abs(p[:, 1] - y0 - .03 * p[:, 2]), .026, .006, HANGS + .009, F); d = join(d, bags(p), .002); d = join(d, box(p - q0 - V(0, 0, .036), (.105, .050, .038), .030) - .003 * fbm(p, .05), .003); return join(d, box(p - on(0, y0, (0, -1), HANGS, F)[0] - V(0, -.004, -.008), (.024, .020, .006), .003), .001)
+    return Piece(f, (-.29, .88, -.26), (.29, 1.09, .25), stuff(.5, shade=.95, dust=.4), as_cloth(army), 1700, .0042, field=F)
 
 
 def ruck(y=1.345, half=(.135, .190, .070), back=body, gap=0.):
     """A small pack: a lid, one pocket, straps pulled tight round it."""
-    h = V(*half); c = V(0, y, on(0, y, (0, 1), HANGS)[0][2] + h[2] - .004 + gap)
+    h = V(*half); c = V(0, y, on(0, y, (0, 1), 0., back)[0][2] + h[2] - .004 + gap)
 
     def f(p):
         q = p - c; x, yy, z = q.T; bulge = .012 * (1 - (x / h[0]) ** 2) * (1 - (yy / h[1]) ** 2) * (z > 0); d = box(q, h, .034) - bulge - .0045 * fbm(p, .07); d = join(d, box(q - V(0, h[1] * .72, .006), (h[0] * 1.0, h[1] * .30, h[2] * 1.02), .028) - .003 * fbm(p, .05), .003)
@@ -273,9 +274,9 @@ def ruck(y=1.345, half=(.135, .190, .070), back=body, gap=0.):
 
 def waistband(army):
     """A trouser belt over the hem of a T-shirt."""
-    y0 = 1.052
-    def f(p): return join(strap(p, np.abs(p[:, 1] - y0 - .03 * p[:, 2]), .021, .007, .007), box(p - on(0, y0, (0, -1))[0] - V(0, -.003, -.010), (.022, .017, .004), .003), .001)
-    return Piece(f, (-.22, .98, -.22), (.22, 1.12, .20), stuff(.5, shade=.62, dust=.2), as_cloth(army), 420, .0036, field=jacketf)
+    F, HANGS = CLOTH[army]; y0 = 1.040
+    def f(p): return join(strap(p, np.abs(p[:, 1] - y0 - .03 * p[:, 2]), .021, .007, HANGS + .006, F), box(p - on(0, y0, (0, -1), HANGS, F)[0] - V(0, -.003, -.010), (.022, .017, .004), .003), .001)
+    return Piece(f, (-.22, .98, -.22), (.22, 1.12, .20), stuff(.5, shade=.62, dust=.2), as_cloth(army), 420, .0036, field=F)
 
 
 def radio(x=-.135, y=1.36, f_=jacketf):
@@ -294,7 +295,7 @@ def squad():
 def enemy():
     """Belt and chest webbing over a field jacket, the older helmet that covers the ears, under a cloth cover."""
     return {"helmet": helmet(False, True, mount=False), "helmet_bare": helmet(False, False), "straps": straps(), "balaclava": balaclava(), "gaiter": balaclava(True), "scarf": scarf(), "scarf_high": scarf(True), "goggles": goggles(), "goggles_up": goggles(True),
-            "glasses": glasses(), "field_cap": field_cap(), "beret": beret(), "rig": rig_(), "belt": belt(), "ruck": ruck(), "radio": radio(-.13, 1.40), "head_d": Head("d"), "head_e": Head("e"), "head_f": Head("f")}
+            "glasses": glasses(), "field_cap": field_cap(), "beret": beret(), "rig": rig_(), "belt": belt(), "ruck": ruck(back=jacketf), "radio": radio(-.13, 1.40), "head_d": Head("d"), "head_e": Head("e"), "head_f": Head("f")}
 
 
 def off():

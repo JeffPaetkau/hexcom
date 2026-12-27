@@ -44,7 +44,7 @@ def look(tex, uv):
 
 
 def surface(faction):
-    path = f"{R.CACHE}/surface_{faction}.npz"; mark = repr(DYE[faction]) + "6"
+    path = f"{R.CACHE}/surface_{faction}.npz"; mark = repr(DYE[faction]) + "7"
     if os.path.exists(path):
         s = np.load(path)
         if str(s["mark"]) == mark: return [s[k] for k in "pndco"]
@@ -58,13 +58,22 @@ def pictured(h, t, uv, nm):
     tan /= np.maximum(np.linalg.norm(tan, axis=1, keepdims=True), 1e-9); bit /= np.maximum(np.linalg.norm(bit, axis=1, keepdims=True), 1e-9); return tan[t] * nm[:, :1] + bit[t] * nm[:, 1:2]
 
 
+def tailoring(p, n):
+    """What is sewn on a field jacket's front: the flap over its buttons, two breast pockets with flaps, a drawcord at the waist. As a bend of the surface."""
+    s = lambda x: np.clip(.5 + x / .0036, 0, 1)  # noqa: E731
+    def high(q):
+        x, y = q[:, 0], q[:, 1]; a = np.abs(x); front = (n[:, 2] < -.15); pocket = s(.064 - np.abs(a - .098 + .02 * (y - 1.36))) * s(1.462 - y) * s(y - 1.315); flap = s(.066 - np.abs(a - .098 + .02 * (y - 1.36))) * s(1.466 - y) * s(y - 1.418 - .012 * np.abs(a - .098) / .066)
+        return front * (.0022 * s(.021 - np.abs(x - .004)) + .0016 * pocket + .0018 * flap) + .0013 * s(.0045 - np.abs(y - 1.125))
+    e = .0012; g = np.stack([(high(p + d) - high(p - d)) / (2 * e) for d in np.eye(3) * e], 1); g = g - (g * n).sum(1, keepdims=True) * n; return -np.clip(g, -1, 1) * 2.6
+
+
 def spread(faction):
     """Points a millimetre apart over all of Morgan's that this army wears: place, normal, what the relief adds to it, colour and dye, roughness and metal."""
     out = []
     for part, (dye, *more) in DYE[faction].items():
         h = load(part); p, n, uv, w, t = samples(h, .00095)
         if part.startswith("loft"):                                              # plain cloth: its folds are the shell's
-            g = fbm(p, .03)[:, None]; out.append((p, n, np.stack([noise(p + j, .0016) for j in (.1, .2, .3)], 1).astype(np.float32) * .05, np.concatenate([np.repeat(.5 * more[0] * (1 + .05 * g), 3, 1), np.full((len(p), 1), dye)], 1).astype(np.float32), np.tile(np.array([1, .92, 0], np.float32), (len(p), 1)))); say(faction, part, len(p)); continue
+            g = fbm(p, .03)[:, None]; sewn = tailoring(p, n) if part == "loft" else 0; g = g - 3 * np.clip(np.linalg.norm(sewn, axis=1, keepdims=True) - .2, 0, 1) if part == "loft" else g; out.append((p, n, (np.stack([noise(p + j, .0016) for j in (.1, .2, .3)], 1) * .05 + sewn).astype(np.float32), np.concatenate([np.repeat(.5 * more[0] * (1 + .05 * g), 3, 1), np.full((len(p), 1), dye)], 1).astype(np.float32), np.tile(np.array([1, .92, 0], np.float32), (len(p), 1)))); say(faction, part, len(p)); continue
         if part == "arms":
             c = look(h["base"], uv); c = np.array(dye, np.float32) * (c / np.median(c, 0)) ** 1.2; g = fbm(p, .012)[:, None]; c = np.concatenate([np.clip(c * (1 + .03 * g), 0, 1), np.full((len(p), 1), SKIN)], 1); o, nw = np.tile(np.array([1, .55, 0], np.float32), (len(p), 1)), n
         elif part == "neck": c, o, nw = np.tile(np.array([*dye, SKIN], np.float32), (len(p), 1)), np.tile(np.array([1, .6, 0], np.float32), (len(p), 1)), n
@@ -134,8 +143,8 @@ def cloth(faction, p, n, i, C, W, O):
     C[i], d, fine, o = nearest(tree, NN, [CC, DD, NN, OO], q, un)
     if faction == "squad": W[i] = fine + d
     else:                                                                       # the jacket's folds are the shell's; the shirt under it keeps only its weave and seams
-        s = np.load(f"{R.CACHE}/shell_{faction}.npz"); near = cKDTree(s["v"]); trunk = s["w"][:, [R.B[x] for x in ("Spine", "Chest", "ClavicleL", "ClavicleR")]].sum(1); base, dip, t = nearest(near, s["n"], [s["n"], s["dip"][:, None], trunk[:, None]], p[i], un, 6, .002)
-        W[i] = base / np.maximum(np.linalg.norm(base, axis=1, keepdims=True), 1e-9) + d * (1 - .72 * np.clip(t, 0, 1)); k = np.clip(dip / .0045, -1, 1.2); cloth_ = C[i, 3:4] > .3; C[i, :3] *= np.where(cloth_, 1 - .30 * np.maximum(k, 0) + .10 * np.maximum(-k, 0), 1); o[:, :1] *= 1 - .35 * np.clip(k, 0, 1)
+        s = np.load(f"{R.CACHE}/shell_{faction}.npz"); near = cKDTree(s["v"]); trunk = s["w"][:, [R.B[x] for x in ("Spine", "Chest", "ClavicleL", "ClavicleR", "Neck", "Head", "UpperArmL", "UpperArmR")]].sum(1); base, dip, t = nearest(near, s["n"], [s["n"], s["dip"][:, None], trunk[:, None]], p[i], un, 6, .002)
+        t = np.clip(t, 0, 1); W[i] = (base / np.maximum(np.linalg.norm(base, axis=1, keepdims=True), 1e-9) + d * .28) * t + (fine + d) * (1 - t); k = np.clip(dip / .0045, -1, 1.2); cloth_ = C[i, 3:4] > .3; C[i, :3] *= np.where(cloth_, 1 - .30 * np.maximum(k, 0) + .10 * np.maximum(-k, 0), 1); o[:, :1] *= 1 - .35 * np.clip(k, 0, 1)
     O[i, :3] = o; O[i, 0] = np.clip((.35 + .65 * O[i, 0] if faction == "squad" else 1) * (.55 + .45 * shade(body, p[i], un)), .3, 1); O[i, 3] = dust(p[i], un); O[i, 1] = np.where(C[i, 3] > .2, np.maximum(O[i, 1], .86), O[i, 1]); say("body done")
 
 

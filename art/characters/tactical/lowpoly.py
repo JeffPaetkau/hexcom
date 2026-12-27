@@ -12,7 +12,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rig as R  # noqa: E402
 
-BODY = {"squad": 15000, "enemy": 11500, "off": 11500}   # the weapons have none
+BODY = {"squad": 15000, "enemy": 13500, "off": 13500}   # the weapons have none
 SIZE = {"squad": .95, "enemy": .95, "off": .95, "weapons": 1.0}     # the gear's share of the sheet's resolution against the body's
 FACE = 1.35                                             # and the heads'
 

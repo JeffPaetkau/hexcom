@@ -32,7 +32,7 @@ def load(name):
 
 def tee(p):
     """What is left of a shirt when it is a T-shirt: down to the middle of the upper arm, up to the root of the neck."""
-    q = p * [0, 1, 1] + np.abs(p) * [1, 0, 0]; a, b = R.REST[R.B["UpperArmR"]], R.REST[R.B["LowerArmR"]]; return ((q - a) @ (b - a) / ((b - a) @ (b - a)) < .56) & (p[:, 1] < np.where(np.hypot(p[:, 0] / 1.12, p[:, 2] + .030) > .080, np.where((np.abs(p[:, 0]) < .088) & (p[:, 2] < -.02), 1.47, 1.605 + .55 * np.minimum(p[:, 2] + .03, 0)), 1.47))
+    q = p * [0, 1, 1] + np.abs(p) * [1, 0, 0]; a, b = R.REST[R.B["UpperArmR"]], R.REST[R.B["LowerArmR"]]; return ((q - a) @ (b - a) / ((b - a) @ (b - a)) < .56) & (p[:, 1] < np.where(np.hypot(p[:, 0] / 1.12, p[:, 2] + .030) > .080, np.where((np.abs(p[:, 0]) < .088) & (p[:, 2] < -.02), 1.47, np.where(np.abs(p[:, 0]) > .118, 1.70, 1.610 + .55 * np.minimum(p[:, 2] + .03, 0))), 1.47))
 
 
 def loft(hem):
@@ -43,6 +43,7 @@ def loft(hem):
     P, W = np.concatenate(P), np.concatenate(W); ys = np.arange(.82, 1.50, .008); na = 120; mid = np.interp(P[:, 1], ys, ndimage.gaussian_filter1d([P[np.abs(P[:, 1] - y) < .02][:, 2].max() / 2 + P[np.abs(P[:, 1] - y) < .02][:, 2].min() / 2 for y in ys], 5))
     zc = ndimage.gaussian_filter1d([(P[np.abs(P[:, 1] - y) < .02][:, 2].max() + P[np.abs(P[:, 1] - y) < .02][:, 2].min()) / 2 for y in ys], 5); an = np.arctan2(P[:, 0], P[:, 2] - mid); ra = np.hypot(P[:, 0], P[:, 2] - mid); I = np.round((P[:, 1] - ys[0]) / .008).astype(int).clip(0, len(ys) - 1); J = np.floor((an / (2 * np.pi) % 1) * na).astype(int) % na
     r = np.zeros((len(ys), na)); np.maximum.at(r, (I, J), ra); r = ndimage.maximum_filter(r, (3, 3), mode=("nearest", "wrap")); full = ndimage.grey_closing(r, (15, 21), mode=("nearest", "wrap")); r = ndimage.gaussian_filter(.65 * full + .35 * r, (4, 3), mode=("nearest", "wrap")) + .002
+    r = np.maximum(r, (.95 if hem < 1 else .91) * np.maximum.accumulate(np.where((ys < 1.40)[:, None], r, 0)[::-1])[::-1]); r = ndimage.gaussian_filter(r, (3, 2), mode=("nearest", "wrap"))       # it hangs from his chest, and does not follow his waist
     keep = (ys >= hem) & (ys < 1.492); ys, zc, r = ys[keep], zc[keep], r[keep]; a = (np.arange(na) + .5) / na * 2 * np.pi; v = np.stack([r * np.sin(a), np.repeat(ys[:, None], na, 1), zc[:, None] + r * np.cos(a)], -1)
     k = np.linspace(0, 1, 13)[1:, None]; z = -.030 + .080 * np.cos(a); ring = np.stack([.080 * 1.06 * np.sin(a), 1.572 + .40 * np.minimum(z + .030, 0), z], -1); top = v[-1]        # and over it to the neckline
     v = np.concatenate([v, np.stack([top[:, 0] + (ring[:, 0] - top[:, 0]) * k, top[:, 1] + (ring[:, 1] - top[:, 1]) * np.sin(k * np.pi / 2), top[:, 2] + (ring[:, 2] - top[:, 2]) * k], -1)]); m = len(v); v = v.reshape(-1, 3); zc = np.r_[zc, np.full(12, -.03)]
