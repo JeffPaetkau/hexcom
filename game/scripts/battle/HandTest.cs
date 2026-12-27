@@ -31,8 +31,11 @@ public sealed partial class HandTest : Node
     private int _failed, _step;
     private Vector2 _at;
 
-    public HandTest(Func<(Referee, Stage, Intent, Cast)> live, TacticalCamera camera, BattleHud hud, Pictures pictures, string folder, Func<string> situation)
-        => (_live, _camera, _hud, _pictures, _folder, _situation) = (live, camera, hud, pictures, folder, situation);
+    public HandTest(Func<(Referee, Stage, Intent, Cast)> live, TacticalCamera camera, BattleHud hud, Pictures pictures, string folder, Func<string> situation, Action<int> leave)
+        => (_live, _camera, _hud, _pictures, _folder, _situation, _leave) = (live, camera, hud, pictures, folder, situation, leave);
+
+    // By the game's own way out, which waits for what is still being worked out on other threads.
+    private readonly Action<int> _leave;
 
     public override void _Ready()
     {
@@ -219,6 +222,9 @@ public sealed partial class HandTest : Node
             Hex[] Goals() => _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost is > 15 and < 40 && Clear(r.Hex)).OrderBy(r => r.Hex.Q).Select(r => r.Hex).ToArray();
             for (var i = 0; i < 4 && Goals().Length == 0; i++)
             {
+                _camera.GlideTo(new Vector2(_cast.Of(me.Id)!.Feet.X, _cast.Of(me.Id)!.Feet.Z));
+                await Frames(90);
+                if (Goals().Length > 0) break;
                 GD.Print($"hand: {_stage.NameOf(me.Id)} has nowhere to walk to with {me.Ap} left");
                 await Press(Key.Backspace);
                 await Ours();
@@ -227,11 +233,12 @@ public sealed partial class HandTest : Node
             }
             var goal = Goals()[0];
             await Move(OnScreen(goal));
-            Check($"pointing at {goal} finds it", _intent.Hover == goal, $"found {_intent.Hover}");
+            Check($"pointing at {goal} finds it", _intent.Hover == goal, $"found {_intent.Hover}, unit {_intent.HoverUnit}, over the interface {_hud.CursorOnInterface}, at {OnScreen(goal)}");
             await Picture();
             var left = _cast.Of(me.Id)!.Feet;
             await Click(OnScreen(goal));
-            Check("after a long think he sets out, and is not there at once", _cast.Of(me.Id)!.Feet.DistanceTo(left) < 1f, $"{_cast.Of(me.Id)!.Feet.DistanceTo(left):0.0} m in a few frames");
+            // Without a screen nobody walks: what happens is only put where it ends.
+            if (DisplayServer.GetName() != "headless") Check("after a long think he sets out, and is not there at once", _cast.Of(me.Id)!.Feet.DistanceTo(left) < 1f, $"{_cast.Of(me.Id)!.Feet.DistanceTo(left):0.0} m in a few frames");
             await Ours();
             await Frames(200);
             Check("a click walks there", me.Hex == goal, $"he is at {me.Hex}");
@@ -361,7 +368,7 @@ public sealed partial class HandTest : Node
         foreach (var line in _said) GD.Print(line);
         foreach (var (key, where) in _pressed.OrderBy(p => p.Key)) GD.Print($"hand: key {(int)(key - Key.Key0)} did its own thing in {where.Count} situations: {string.Join("; ", where)}");
         GD.Print($"hand: {_step} steps, {_failed} failed");
-        GetTree().Quit(_failed > 0 ? 4 : 0);
+        _leave(_failed > 0 ? 4 : 0);
     }
 
     private readonly System.Collections.Generic.List<string> _said = new();
@@ -484,7 +491,7 @@ public sealed partial class HandTest : Node
     }
 
     /// <summary>Not where one of ours or his tag is in the way.</summary>
-    private bool Clear(Hex hex) => _stage.Own.All(o => _camera.Lens.UnprojectPosition(_cast.Of(o.Id)!.Feet) is var at && Math.Abs(at.X - OnScreen(hex).X) > 70f | OnScreen(hex).Y > at.Y + 25f | OnScreen(hex).Y < at.Y - 130f);
+    private bool Clear(Hex hex) => new Rect2(Vector2.Zero, _hud.Screen).HasPoint(OnScreen(hex)) && !_hud.Covers(OnScreen(hex)) && _stage.Own.All(o => _camera.Lens.UnprojectPosition(_cast.Of(o.Id)!.Feet) is var at && Math.Abs(at.X - OnScreen(hex).X) > 70f | OnScreen(hex).Y > at.Y + 25f | OnScreen(hex).Y < at.Y - 130f);
 
     private Vector2 OnScreen(Hex hex) => _camera.Lens.UnprojectPosition(_referee.View.Field.Stand(hex).ToVector());
 

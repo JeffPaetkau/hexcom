@@ -181,7 +181,7 @@ public partial class RaidScene : Node3D
         if (_asked is { Shot: not null, Scenario: null, Auto: false }) _pictures.Ready();
         if (_asked.NoHud) (_hud.Visible, _marks.Visible) = (false, false);
         if (_asked.Trials) AddChild(new Trials(_site, new Trials.Marks_(on => _marks.Visible = on), _cast, _hud, GetViewport()));
-        if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation));
+        if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation, Leave));
     }
 
     private static readonly MindModel[] Models = { MindModel.Easy, MindModel.Normal, MindModel.Hard };
@@ -820,7 +820,8 @@ public partial class RaidScene : Node3D
     {
         _playback.Speed = _settings.Speed;
         _eye.Follow = _settings.Follow && _asked.Focus is null;
-        _camera.EdgePanning = _settings.EdgePan;
+        // Without a screen the mouse is always in the corner, and would pan the camera away.
+        _camera.EdgePanning = _settings.EdgePan && !_asked.Headless;
         _shoulder.Switch(_settings.Behind);
         _marks.Style = (ReachStyle)Mathf.Clamp(_settings.ReachStyle, 0, 2);
         _sound[Volume.Master] = _settings.Master;
@@ -833,8 +834,15 @@ public partial class RaidScene : Node3D
 
     private void OpenWindow()
     {
-        if (_asked.Headless) return;
         var window = GetWindow();
+        if (_asked.Headless)
+        {
+            // Without a screen the window comes out square, and nothing lies where it does on a real one.
+            window.Size = _asked.Size;
+            // And nothing holds the frames back, which a test with hands counts by.
+            if (_asked.HandTest) Engine.MaxFps = 60;
+            return;
+        }
         if (_asked.Unattended)
         {
             window.Unfocusable = true;
