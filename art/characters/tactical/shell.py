@@ -32,7 +32,7 @@ def load(name):
 
 def tee(p):
     """What is left of a shirt when it is a T-shirt: down to the middle of the upper arm, up to the root of the neck."""
-    q = p * [0, 1, 1] + np.abs(p) * [1, 0, 0]; a, b = R.REST[R.B["UpperArmR"]], R.REST[R.B["LowerArmR"]]; return ((q - a) @ (b - a) / ((b - a) @ (b - a)) < .56) & (p[:, 1] < np.where(np.hypot(p[:, 0] / 1.12, p[:, 2] + .030) > .080, np.where((np.abs(p[:, 0]) < .088) & (p[:, 2] < -.02), 1.47, np.where(np.abs(p[:, 0]) > .118, 1.70, 1.610 + .55 * np.minimum(p[:, 2] + .03, 0))), 1.47))
+    q = p * [0, 1, 1] + np.abs(p) * [1, 0, 0]; a, b = R.REST[R.B["UpperArmR"]], R.REST[R.B["LowerArmR"]]; return ((q - a) @ (b - a) / ((b - a) @ (b - a)) < .56) & (p[:, 1] < np.where(np.hypot(p[:, 0] / 1.12, p[:, 2] + .030) > .080, np.where((np.abs(p[:, 0]) < .088) & (p[:, 2] < -.02), 1.47, np.where(np.abs(p[:, 0]) > .118, 1.70, np.where(np.abs(p[:, 0]) > .088, 1.634, 1.610) + .55 * np.minimum(p[:, 2] + .03, 0))), 1.47))
 
 
 def loft(hem):

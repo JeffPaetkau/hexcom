@@ -12,7 +12,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rig as R  # noqa: E402
 
-BODY = {"squad": 15000, "enemy": 13500, "off": 13500}   # the weapons have none
+BODY = {"squad": 15500, "enemy": 14500, "off": 14500}   # the weapons have none
 SIZE = {"squad": .95, "enemy": .95, "off": .95, "weapons": 1.0}     # the gear's share of the sheet's resolution against the body's
 FACE = 1.35                                             # and the heads'
 
@@ -100,7 +100,7 @@ for faction in args:
         reduce(ob, 60000); print("[low] first pass", len(ob.data.polygons), flush=True)
         from mathutils.kdtree import KDTree
         k = KDTree(len(W) // 8 + 1); [k.insert(s["v"][i], i) for i in range(0, len(W), 8)]; k.balance()
-        keep = np.array([.35 if fine[k.find(v.co)[1]] else 1. for v in ob.data.vertices]); reduce(ob, BODY[faction], keep); obs.append(ob)
+        arms = W[:, [R.B[n + s] for n in ("UpperArm", "LowerArm") for s in "LR"]].sum(1) > .5; hold = np.where(fine, .25, np.where(arms, .6, 1.)); keep = np.array([hold[k.find(v.co)[1]] for v in ob.data.vertices]); reduce(ob, BODY[faction], keep); obs.append(ob)
         charts(ob, np.array([W[k.find(v.co)[1]] for v in ob.data.vertices]))
     for n in names[1:]:
         # On a perfectly flat face every collapse costs nothing and the decimator puts the vertices anywhere: a tremble of 0.02 mm keeps it honest.

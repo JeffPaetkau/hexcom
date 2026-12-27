@@ -44,7 +44,7 @@ def look(tex, uv):
 
 
 def surface(faction):
-    path = f"{R.CACHE}/surface_{faction}.npz"; mark = repr(DYE[faction]) + "7"
+    path = f"{R.CACHE}/surface_{faction}.npz"; mark = repr(DYE[faction]) + "8"
     if os.path.exists(path):
         s = np.load(path)
         if str(s["mark"]) == mark: return [s[k] for k in "pndco"]
@@ -83,7 +83,7 @@ def spread(faction):
             if isinstance(dye, tuple): own = c / np.maximum(l, .02); own = own / np.median(own, 0); c = np.concatenate([np.array(dye, np.float32) * np.clip(l / m, .15, 2.2) ** (.75 * more[0]) * own ** .45, 0 * l], 1)
             else:
                 # shading only: its folds, seams and wear in grey. The pale mud on it goes to the dust instead, which the game can lay on thick or thin.
-                shade, keep = more; k = np.clip(l / m, .35, 3) ** (.75 * keep); k = np.where(k > 1, 1 + (k - 1) * .45, k); lev = np.full_like(l, dye); c = np.concatenate([.5 * shade * np.repeat(k, 3, 1), lev], 1)
+                shade, keep = more; k = np.clip(l / m, .52, 3) ** (.75 * keep); k = np.where(k > 1, 1 + (k - 1) * .45, k); lev = np.full_like(l, dye); c = np.concatenate([.5 * shade * np.repeat(k, 3, 1), lev], 1)
                 if part == "shirt": c[(p[:, 1] > 1.545) & (np.hypot(p[:, 0], p[:, 2] + .02) < .125), 3] = .5                       # the cloth round his neck
         out.append((p, n, (nw - n).astype(np.float32), np.clip(c, 0, 1).astype(np.float32), o.astype(np.float32))); say(faction, part, len(p))
     return [np.concatenate([o[i] for o in out]) for i in range(5)]
@@ -160,7 +160,8 @@ def face(name, p, n, i, C, W, O):
     un = n[i] / np.linalg.norm(n[i], axis=1, keepdims=True); q = p[i]; tree = cKDTree(P); col, nor, on = nearest(tree, N, [c, nw, P], q, un, 6, .0005); b = h["brow"]; d, k = cKDTree(b[:, :3]).query(q, k=6, workers=6, distance_upper_bound=.004); a = (np.where(d < .0035, np.append(b[:, 3], 0)[k], 0) * np.exp(-d / .0012)).sum(1) / np.maximum(np.exp(-d / .0012).sum(1), 1e-9); hair = np.array([.10, .075, .055], np.float32) * (.6 if name in "bf" else 1)
     # cropped hair, where the picture has next to none
     u = q - [0, 1.803, -.052]; x, y, z = u.T; line = np.where(z < -.03, .050 - .09 * (np.abs(x) / .08) ** 2, np.where(z < .035, .048 - (z + .03) * 1.55, -.050 - (z - .035) * .5)); m = np.clip((y - line + .004 * noise(q, .008)) / .012, 0, 1) * HAIR[name]; m = m * np.clip(.86 + .22 * noise(q * [1, .5, 1], .0022), 0, 1); col = col * (1 - m[:, None]) + np.array([.115, .095, .080], np.float32) * (.65 if name in "bf" else 1) * m[:, None]; nor = nor + .22 * m[:, None] * np.stack([noise(q + j, .0018) for j in (.1, .2, .3)], 1)
-    a = np.clip(a * 1.25, 0, .92)[:, None]; col = col * (1 - a) + hair * a; m = col.mean(1, keepdims=True); g = fbm(q, .035)[:, None]; col = (m + (col - m) * .74) * (.90 + .05 * g) * (1 - .10 * np.clip(g, 0, 1) * [.6, .9, 1.1]); ro = np.full(len(i), .56, np.float32) - .10 * np.exp(-((q[:, 1] - 1.735) / .03) ** 2) * (np.abs(q[:, 0]) < .02); ro = np.where(col.mean(1) < .2, .75, ro); r = float(h["ball"].mean())
+    a = np.clip(a * 1.25, 0, .92)[:, None]; col = col * (1 - a) + hair * a; m = col.mean(1, keepdims=True); g = fbm(q, .035)[:, None]; col = (m + (col - m) * .74) * (.90 + .05 * g) * (1 - .10 * np.clip(g, 0, 1) * [.6, .9, 1.1]); flush = np.exp(-((np.abs(x) - .038) / .018) ** 2 - ((q[:, 1] - 1.722) / .020) ** 2) * (z < 0) + 1.2 * np.exp(-(x / .013) ** 2 - ((q[:, 1] - 1.728) / .014) ** 2) * (z < -.06) + .9 * np.exp(-((np.abs(x) - .078) / .010) ** 2 - ((q[:, 1] - 1.750) / .030) ** 2)
+    col = col * (1 + (np.clip(flush, 0, 1.2) * (.7 + .2 * noise(q, .012)))[:, None] * [.05, -.045, -.04]) * (1 + .014 * noise(q, .0045) + .014 * noise(q, .0017))[:, None]; nor = nor + .020 * np.stack([noise(q + j, .0015) for j in (.1, .2, .3)], 1); ro = np.full(len(i), .60, np.float32) + .03 * noise(q, .006) - .10 * np.exp(-((q[:, 1] - 1.735) / .03) ** 2) * (np.abs(q[:, 0]) < .02); ro = np.where(col.mean(1) < .2, .75, ro); r = float(h["ball"].mean())
     for e in h["eyes"]:
         u = q - e; far = np.linalg.norm(u, axis=1); lid = np.exp(-np.abs(far - r) / .0011) * (np.abs(u[:, 1]) < .012) * (np.abs(u[:, 0]) < .017); col = col * (1 - .62 * lid * np.where(u[:, 1] > 0, 1, .6))[:, None]; m = (far < r * 1.006) & (np.linalg.norm(on - q, axis=1) > .0004) | (far < r * .999)
         s = np.hypot(u[:, 0], u[:, 1] + .0006) / r; white = np.array([.60, .555, .52]) * (1 - .35 * np.clip(np.abs(u[:, 0]) / r - .3, 0, 1))[:, None] * np.where(u[:, 1] > .002, .72, 1)[:, None]; ir = h["iris"] * (.75 + .5 * np.clip(noise(u / np.maximum(s, .1)[:, None] ** .5, .0016), -1, 1)[:, None] * .5) * np.where(s > .43, .45, 1)[:, None]
@@ -222,23 +223,38 @@ def guns(low, fr):
         if j and len(T): say(n, "triangles", len(T), "vertices", write(f"{R.CACHE}/gun_{n}.bin", dict(gun=n), low, T, fr))
 
 
+def built(v, t, W, own, seed, sleeves=True):
+    """The same clothes on another man: limbs and trunk a few per cent thicker or thinner about their bones, and folds of his own in sleeves and trousers.
+    What he carries goes with it. His head, hands and boots stay."""
+    r = np.random.default_rng(seed); d = np.zeros_like(v, dtype=np.float64); big = r.normal(0, .5); x = dict(UpperArm="LowerArm", LowerArm="Hand", Thigh="Shin", Shin="Foot")
+    for a, b in x.items():
+        s = np.clip(.045 * big + r.normal(0, .025), -.055, .075) + (.02 if a == "Shin" else 0)
+        if not sleeves and "Arm" in a: continue                                 # a bare arm in a short sleeve
+        for side_ in "LR": p, q = R.REST[R.B[a + side_]], R.REST[R.B[b + side_]]; k = np.clip((v - p) @ (q - p) / ((q - p) @ (q - p)), 0, 1)[:, None]; away = v - p - k * (q - p); d += W[:, R.B[a + side_]][:, None] * s * away
+    y = v[:, 1]; trunk = W[:, [R.B[n] for n in ("Pelvis", "Spine", "Chest")]].sum(1); belly = np.exp(-((y - 1.10) / .11) ** 2); d += (trunk * (np.clip(.03 * big + r.normal(0, .015), -.03, .05) + belly * np.clip(.05 * big + r.normal(.01, .025), -.03, .09)) * np.clip((1.52 - y) / .12, 0, 1))[:, None] * (v - [0, 0, -.02]) * [1, 0, 1]
+    n = np.zeros_like(d); f = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); [np.add.at(n, t[:, j], f) for j in range(3)]; n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+    limb = W[:, [R.B[a + e] for a in x for e in "LR" if sleeves or "Arm" not in a]].sum(1) * own * np.clip((y - .20) / .10, 0, 1); q = v + r.uniform(-9, 9, 3); hands = np.linalg.norm(np.abs(v) * [1, 1, 0] + v * [0, 0, 1] - R.REST[R.B["HandR"]], axis=1)
+    return (v + d + n * (limb * np.clip(hands / .08 - .8, 0, 1) * (.0058 * fbm(q * [1, 1.5, 1], .115) + .0036 * fbm(q * [1, 1.9, 1], .055)))[:, None]).astype(np.float32)
+
+
 def men(faction, low, pieces, fr):
     names = [str(x) for x in low["names"]]; v, t = low["v"], low["tri"]; s = np.load(f"{R.CACHE}/shell_{faction}.npz"); used = np.unique(t[low["piece"] == 0])
     W = np.zeros((len(v), 23), np.float32); d, k = cKDTree(s["v"]).query(v[used], k=4); W[used] = s["w"][k].mean(1)
     for j, n in enumerate(names):
         if j: u = np.unique(t[low["piece"] == j]); W[u] = pieces[n].weights(v[u].astype(float))
-    for role, wears in G.WEARS[faction].items():
+    own = np.zeros(len(v)); own[used] = 1
+    for man, (role, wears) in enumerate(G.WEARS[faction].items()):
         keep = low["piece"] == 0; hid = np.zeros(len(v), bool); covers = [(pieces[w].layer, pieces[w].covers) for w in wears if pieces[w].covers]
         for w in wears:
             g = pieces[w]
-            if not g.cloth: near = used[((v[used] > g.lo) & (v[used] < g.hi)).all(1)]; hid[near] |= g.f(v[near].astype(float)) < -.0035
+            if not g.cloth: near = used[((v[used] > g.lo) & (v[used] < g.hi)).all(1)]; hid[near] |= (g.f(v[near].astype(float)) < -.0065) & ((v[near, 1] > 1.61) | (not w.startswith("head_")))
         keep &= ~hid[t].all(1); body_n = int(keep.sum())
         for w in wears:
             mine = low["piece"] == names.index(w); under = np.zeros(len(v), bool); u = np.unique(t[mine])
             for layer, f in covers:
                 if layer > pieces[w].layer: under[u] |= f(v[u].astype(float))
             keep |= mine & ~under[t].all(1)
-        T = np.flatnonzero(keep); n = write(f"{R.CACHE}/man_{role}.bin", dict(role=role, faction=faction), low, T, fr, W)
+        T = np.flatnonzero(keep); his = dict(low, v=built(v, t, W, own, 17 * man + len(faction), faction != "off")); n = write(f"{R.CACHE}/man_{role}.bin", dict(role=role, faction=faction), his, T, frames(his, False), W)
         say(role, "triangles", len(T), "of them body", body_n, "vertices", n)
 
 
