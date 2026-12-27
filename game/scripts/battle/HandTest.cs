@@ -102,7 +102,7 @@ public sealed partial class HandTest : Node
             await Click(new Vector2(800f, 830f + 20f));
             Check("a click on a panel gives no order", _referee.View.LogLength == log && _intent.Open);
             await Right(new Vector2(200f, 800f));
-            Check("nor does a right click on one", _referee.View.LogLength == log);
+            Check("nor does a right click on one", _referee.View.LogLength == log, $"{_intent.Mode}, {string.Join(", ", _referee.Battle.Log.Skip(log).Select(e => e.ToString()))}, over the interface {_hud.CursorOnInterface}, cursor {_intent.Cursor}, screen {_hud.Screen}");
             if (_intent.Mode != Mode.Move) await Press(Key.Escape);
 
             // Where somebody is in view at once he is dealt with first: after a walk he may be out of it.

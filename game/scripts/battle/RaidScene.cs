@@ -1092,7 +1092,7 @@ public partial class RaidScene : Node3D
             _intent.Choose("grenade");
             _intent.CursorAt = _footing.At(old.Place);
         }
-        if (_asked is { Scenario: "vault", FilmVaults: true } && Scenarios.OverAWall(_battle) is { } over)
+        if (_asked is { Scenario: "vault" or "barrier" or "window", FilmVaults: true } && Scenarios.Over(_battle, _asked.Scenario) is { } over)
         {
             _intent.Give(over);
             return;
