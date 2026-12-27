@@ -121,11 +121,11 @@ void fragment() {
 			float close = near * mask.g;
 			if (close > 0.01) {
 				vec2 q = vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) / 1.3;
-				colour = grained(colour, texture(albedo_soft, vec3(q, CONCRETE)).rgb, close * 0.8);
+				colour = grained(colour, texture(albedo_soft, vec3(q, CONCRETE)).rgb, close * 1.3);
 				float feet = smoothstep(24.0, 7.0, -VERTEX.z) * mask.g;
 				if (feet > 0.01) {
-					colour = grained(colour, texture(albedo_soft, vec3(q.yx * 2.7, GRIT)).rgb, feet * 0.6);
-					bump += (texture(surface_soft, vec3(q.yx * 2.7, GRIT)).xy * 2.0 - 1.0) * 0.45 * feet;
+					colour = grained(colour, texture(albedo_soft, vec3(q.yx * 2.7, GRIT)).rgb, feet * 1.0);
+					bump += (texture(surface_soft, vec3(q.yx * 2.7, GRIT)).xy * 2.0 - 1.0) * 0.8 * feet;
 				}
 				bump += (texture(surface_soft, vec3(q, CONCRETE)).xy * 2.0 - 1.0) * 0.6 * close;
 			}

@@ -41,7 +41,7 @@ internal static class Litter
         var weeds = new Beds();
         var stalks = new Beds();
         var scraps = Enumerable.Range(0, Scraps).Select(_ => new List<Transform3D>()).ToArray();
-        for (var i = 0; i < 60000; i++)
+        for (var i = 0; i < 115000; i++)
         {
             var p = new Point(rng.NextDouble() * 116 - 48, rng.NextDouble() * 92 - 46);
             if (site.Buildings.Any(b => Plan.Inside(b.Outline, p))) continue;
@@ -54,7 +54,7 @@ internal static class Litter
             if (rng.NextDouble() < want)
                 pebbles.Add(site, p, 0.55f + 0.9f * (float)(rng.NextDouble() * rng.NextDouble()), rng, new Color(0.60f, 0.575f, 0.53f).Lerp(new Color(0.47f, 0.435f, 0.385f), (float)rng.NextDouble()));
             if (paved > 0 && rng.NextDouble() < 0.5 * foot * (0.4 + 1.6 * Math.Max(0, broad + 0.15)) + (shelf > -2 && lane < 0.3 ? 0.03 : 0.004))
-                weeds.Add(site, p, 0.6f + 0.8f * (float)rng.NextDouble(), rng, new Color(0.42f, 0.44f, 0.31f).Lerp(new Color(0.50f, 0.455f, 0.33f), (float)rng.NextDouble()));
+                weeds.Add(site, p, 0.45f + 0.6f * (float)rng.NextDouble(), rng, new Color(0.355f, 0.365f, 0.265f).Lerp(new Color(0.45f, 0.405f, 0.30f), (float)rng.NextDouble()));
             if (paved > 0 && rng.NextDouble() < 0.42 * foot * (0.3 + 1.8 * Math.Max(0, broad + 0.1)) + (shelf > -1 && lane < 0.3 ? 0.05 * Math.Max(0, broad) : 0))
                 stalks.Add(site, p, 0.65f + 0.7f * (float)rng.NextDouble(), rng, new Color(0.60f, 0.53f, 0.40f).Lerp(new Color(0.46f, 0.40f, 0.31f), (float)rng.NextDouble()));
             if (shelf < 0 && rng.NextDouble() < 0.030 * foot + 0.0012) scraps[rng.Next(Scraps)].Add(Lie(site, p, 0.85f + 0.4f * (float)rng.NextDouble(), rng));
@@ -264,27 +264,25 @@ internal static class Litter
                 {
                     Vector3? was = null;
                     var half = 0f;
+                    var shade = 0.23f;
                     for (var m = -32.0; m <= 32; m += 0.09)
                     {
                         var on = line * grid.Bay + 0.022 * noise.Fbm(m * 1.9, line * 3.1, 3);
                         var p = cross ? grid.At(m, on) : grid.At(on, m);
                         var fill = noise.Fbm(p.X / 1.1 + 60, p.Z / 1.1, 2);
                         if (!grid.Has(p) || site.Buildings.Any(b => Plan.Inside(b.Outline, p))) { was = null; continue; }
-                        if (fill < -0.10)
-                        {
-                            if (rng.NextDouble() < 0.10) weeds.Add(site, p, 0.45f + 0.7f * (float)rng.NextDouble(), rng, new Color(0.42f, 0.43f, 0.30f).Lerp(new Color(0.54f, 0.48f, 0.35f), (float)rng.NextDouble()));
-                            was = null;
-                            continue;
-                        }
-                        var wide = 0.007f + 0.024f * (float)Math.Clamp(fill + 0.12 + 0.5 * noise.Sample(p.X * 5, p.Z * 5), 0, 0.6);
+                        // Where the tar has gone there is a crack with earth in it, and that is where things grow.
+                        var bare = fill < -0.16;
+                        if (bare && rng.NextDouble() < 0.10) weeds.Add(site, p, 0.35f + 0.5f * (float)rng.NextDouble(), rng, new Color(0.36f, 0.365f, 0.26f).Lerp(new Color(0.46f, 0.41f, 0.30f), (float)rng.NextDouble()));
+                        var wide = bare ? 0.0055f : 0.007f + 0.024f * (float)Math.Clamp(fill + 0.12 + 0.5 * noise.Sample(p.X * 5, p.Z * 5), 0, 0.6);
                         var at = new Vector3((float)p.X, (float)site.Ground.Height(p.X, p.Z) + 0.008f, (float)p.Z);
                         if (was is { } a)
                         {
                             var s = (at - a).Cross(Vector3.Up).Normalized();
-                            made.Tri(a - s * half, at - s * wide, at + s * wide, Vector3.Up, 0.23f, 0.23f, 0.23f);
-                            made.Tri(a - s * half, at + s * wide, a + s * half, Vector3.Up, 0.23f, 0.23f, 0.23f);
+                            made.Tri(a - s * half, at - s * wide, at + s * wide, Vector3.Up, shade, shade, shade);
+                            made.Tri(a - s * half, at + s * wide, a + s * half, Vector3.Up, shade, shade, shade);
                         }
-                        (was, half) = (at, wide);
+                        (was, half, shade) = (at, wide, bare ? 0.29f : 0.23f);
                     }
                 }
         var tar = (ShaderMaterial)paints.Litter.Duplicate();

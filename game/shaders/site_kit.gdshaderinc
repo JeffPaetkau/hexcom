@@ -106,7 +106,7 @@ void kit_surface(vec2 uv, vec2 uv2, vec4 paint, out vec3 albedo, out vec3 bump, 
 	shade = cavity * mix(1.0, mix(0.50, 1.0, smoothstep(-0.1, 1.5, uv2.x)), wall * 0.85) * mix(1.0, 0.45, clamp(-world_up.y, 0.0, 1.0));
 
 	// A room has the lamp's light and what comes in at the door, not a whole sky.
-	shade *= mix(mix(0.50, 0.11, unlit), 1.0, step(0.5, weather));
+	shade *= mix(mix(0.50, 0.17, unlit), 1.0, step(0.5, weather));
 	// Whatever lies on open ground has been there long enough for the soil to climb it.
 	if (scanned) albedo = mix(albedo, dust_colour * (0.45 + 0.5 * fine.g), 0.85 * weather * (1.0 - smoothstep(0.02, 0.10 + 0.55 * fine.r, uv2.x)));
 

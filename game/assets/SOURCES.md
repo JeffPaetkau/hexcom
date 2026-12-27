@@ -8,11 +8,11 @@ The originals are not in the repository: they are thirty times the size of what 
 | --- | --- | --- |
 | `site_albedo.webp`, `site_surface.webp`, `site_noise.png` | `site/make_textures.py` | the layers below |
 | `site_decals.png` | `site/make_textures.py decals` | drawn by the script; letters rasterised from Bahnschrift, a font that comes with Windows |
-| `ground_colour.jpg`, `ground_masks.png` | `SiteDemo -- --bake <textures>` (`GroundPaint.cs`) | `dry_ground_rocks`, `brown_mud_dry`, `sandy_gravel_02`, `tarred_gravel`, `damaged_concrete_floor`, `cracked_concrete`, Poly Haven, and the outpost's own plan |
+| `ground_colour.jpg`, `ground_masks.png` | `SiteDemo -- --bake <textures>` (`GroundPaint.cs`) | `dry_ground_rocks`, `brown_mud_dry`, `sandy_gravel_02`, `tarred_gravel`, `damaged_concrete_floor`, `cracked_concrete`, `sandy_gravel`, `muddy_tracks`, Poly Haven, and the outpost's own plan |
 | `scans.res`, `scans_colour.webp`, `scans_surface.webp` | `SiteDemo -- --pack <models>` (`Scans.cs`) | the models below |
 | `sky.exr` | `SiteDemo -- --sky <hdr>` (`SkyLight.cs`) | `drackenstein_quarry_puresky`, Poly Haven, the sun's disc taken out |
 
-**Surfaces.** Poly Haven: `concrete_floor_worn_001` (concrete), `green_metal_rust` (paint), `rock_face_03` (rock), `dry_ground_rocks` (dirt), `brown_mud_dry` (gravel),
+**Surfaces.** Poly Haven: `concrete_floor_worn_001` (concrete), `green_metal_rust` (paint), `rock_face_03` (rock), `rock_boulder_dry` (boulder), `sandy_gravel` (packed), `muddy_tracks` (mire), `gravelly_sand` (grit), `dry_ground_rocks` (dirt), `brown_mud_dry` (gravel),
 `container_side`, `box_profile_metal_sheet`, `worn_corrugated_iron`, `concrete_wall_006` (cast), `concrete_pavement` (blockwork), `tarred_gravel` (asphalt), `concrete_slab_wall`,
 `rusty_painted_metal` (rust), `painted_concrete` (peeling). ambientCG: `Metal038` (steel), `Metal046B` (dark), `Fabric063` (cloth),
 `SurfaceImperfections017` (grime). Tread, grille, straw and noise are made by the script.

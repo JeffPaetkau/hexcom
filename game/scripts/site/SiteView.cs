@@ -246,7 +246,14 @@ public partial class SiteView : Node3D
             _power = Mathf.MoveToward(_power, _powerTo, delta * 1.4f);
             var shown = _power is 0 or 1 ? _power : _power * (0.4f + 0.6f * (int)(_power * 23) % 2);
             _paints.Power(shown);
-            foreach (var (light, energy) in _powered) light.LightEnergy = energy * shown;
+            foreach (var (light, energy) in _powered)
+            {
+                // A dead lamp in a room goes on lighting people, coldly and them alone: the room may be dark, but who is in it has to be made out.
+                var dead = shown < 0.3f && light.Name.ToString().StartsWith("in-");
+                light.LightEnergy = dead ? energy * 0.75f : energy * shown;
+                light.LightCullMask = dead ? MovingLayer : light.Name.ToString().StartsWith("in-") ? MovingLayer | IndoorLayer : MovingLayer | OutdoorLayer;
+                light.LightColor = dead ? new Color(0.80f, 0.90f, 1f) : light.GetMeta("hue").AsColor();
+            }
             foreach (var node in _live) node.Visible = shown > 0.3f;
         }
         foreach (var beacon in _beacons)

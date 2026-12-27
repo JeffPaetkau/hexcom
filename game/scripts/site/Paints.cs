@@ -76,7 +76,7 @@ internal sealed class Paints
     {
         foreach (var m in new[] { Outside, Inside, WallOutside, WallInside, Glass }) m.SetShaderParameter("glow_scale", Mathf.Lerp(0.03f, 1f, amount));
         foreach (var m in new[] { Inside, WallInside }) m.SetShaderParameter("unlit", 1 - amount);
-        DecalsInside.SetShaderParameter("sky", Mathf.Lerp(0.11f, 0.5f, amount));
+        DecalsInside.SetShaderParameter("sky", Mathf.Lerp(0.17f, 0.5f, amount));
     }
 
     // The palette, in sRGB. Nothing here is a colour anybody would name: it is primer, galvanising, field drab and whatever twenty summers leave of white.

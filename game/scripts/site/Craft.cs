@@ -17,7 +17,7 @@ internal static partial class Parts
     /// <summary>Curved perspex out of doors: what is seen of it is the sky.</summary>
     private static readonly Finish Canopy = new(Stuff.Dark, new Color(0.33f, 0.335f, 0.335f), 0.07f, 0.70f);
     private static readonly Finish Timber = new(Stuff.Cast, new Color(0.47f, 0.40f, 0.31f), 0.9f);
-    private static readonly Finish Burnt = new(Stuff.Rust, new Color(0.40f, 0.33f, 0.29f), 0.95f);
+    private static readonly Finish Burnt = new(Stuff.Dark, new Color(0.285f, 0.205f, 0.160f), 0.95f);
 
     /// <summary>Shipping colours, all of them after ten years of weather.</summary>
     private static readonly Color[] Freight = { new(0.365f, 0.390f, 0.410f), new(0.385f, 0.290f, 0.250f), new(0.375f, 0.378f, 0.320f), new(0.520f, 0.510f, 0.480f), new(0.330f, 0.358f, 0.345f) };
@@ -227,12 +227,12 @@ internal static partial class Parts
             {
                 var from = (w / 2 - broken * x) - 0.05f;
                 var gone = Mathf.Max(0, 0.24f - from) * (0.45f + 0.9f * (float)noise.Fbm(j * 0.4, 5, 2) + 0.55f) * Mathf.Clamp(y * 1.6f, 0, 1);
-                at.X -= broken * gone * 0.9f * Mathf.Clamp(1 - from / 0.3f, 0, 1);
+                at.X -= broken * gone * 0.4f * Mathf.Clamp(1 - from / 0.3f, 0, 1);
                 at.Y -= gone * 0.5f;
             }
             p[i, j] = at;
         }
-        k.Net(p, f, P(0, h * 0.3f, 0));
+        k.Net(p, f, P(0, h * 0.3f, 0), longwise: true);
         foreach (var i in new[] { 0, n })
         {
             var cap = new Vector3[2, round.Length];
@@ -581,15 +581,15 @@ internal static partial class Parts
             x -= l;
         }
         // The hold: a deck, quilted walls, seats of webbing let down along the far side, and somebody's load still strapped in.
-        k.Box(P(1.75f, 0.86f, 0), P(2.5f, 0.05f, 1.9f), Paints.Tread.Darker(0.7f), 0);
-        k.Box(P(1.75f, 1.75f, 0.99f), P(2.5f, 1.8f, 0.04f), Paints.Canvas.Darker(0.55f), 0);
-        k.Box(P(1.75f, 2.72f, 0), P(2.5f, 0.04f, 1.7f), Paints.Canvas.Darker(0.45f), 0);
-        foreach (var x in new[] { 0.52f, 2.98f }) k.Box(P(x, 1.75f, 0), P(0.04f, 1.9f, 1.95f), Paints.Slate.Darker(0.6f), 0);
+        k.Box(P(1.75f, 0.88f, -0.10f), P(2.4f, 0.05f, 1.56f), Paints.Tread.Darker(0.7f), 0);
+        k.Box(P(1.75f, 1.75f, 0.86f), P(2.4f, 1.72f, 0.04f), Paints.Canvas.Darker(0.55f), 0);
+        k.Box(P(1.75f, 2.60f, 0), P(2.4f, 0.04f, 1.5f), Paints.Canvas.Darker(0.45f), 0);
+        foreach (var x in new[] { 0.52f, 2.98f }) k.Box(P(x, 1.74f, 0), P(0.04f, 1.72f, 1.66f), Paints.Slate.Darker(0.6f), 0);
         for (var i = 0; i < 4; i++)
         {
-            k.Box(P(0.85f + 0.55f * i, 1.28f, 0.72f), P(0.46f, 0.04f, 0.44f), new Finish(Stuff.Cloth, new Color(0.40f, 0.21f, 0.16f), 0.95f), 0.012f);
-            k.Box(P(0.85f + 0.55f * i, 1.66f, 0.94f), P(0.44f, 0.62f, 0.03f), new Finish(Stuff.Cloth, new Color(0.37f, 0.19f, 0.15f), 0.95f), 0.012f);
-            foreach (var z in new[] { 0.5f }) k.Bar(P(0.64f + 0.55f * i, 0.88f, z), P(0.64f + 0.55f * i, 1.28f, z), 0.014f, Paints.Galvanised, 6);
+            k.Box(P(0.85f + 0.55f * i, 1.28f, 0.60f), P(0.46f, 0.04f, 0.44f), new Finish(Stuff.Cloth, new Color(0.40f, 0.21f, 0.16f), 0.95f), 0.012f);
+            k.Box(P(0.85f + 0.55f * i, 1.66f, 0.82f), P(0.44f, 0.62f, 0.03f), new Finish(Stuff.Cloth, new Color(0.37f, 0.19f, 0.15f), 0.95f), 0.012f);
+            k.Bar(P(0.64f + 0.55f * i, 0.88f, 0.4f), P(0.64f + 0.55f * i, 1.28f, 0.4f), 0.014f, Paints.Galvanised, 6);
         }
         k.Scan("crate-tote", P(1.15f, 0.89f, -0.15f), null, 12, new Color(0.36f, 0.38f, 0.33f));
         k.Scan("ammo", P(2.1f, 0.89f, -0.35f), null, 70);
