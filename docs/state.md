@@ -10,6 +10,16 @@ and who knows what feels like a real operation: do not explain it away. Too cart
 [look.md](look.md), and **the soldiers matter more than the setting**. Different speeds and abilities, or a loadout screen, come later.
 Time must be felt to pass when others act unseen.
 
+**Version nine (27 December, noon, tag `tonight-joined-9b`), not yet judged by Jeff**
+- Icons, a coloured briefing, health bars, the way out as a marked area with its reason in words; door and window frames stand when walls are down.
+- "Screen: Plain / Slate" in Options: the slate is the screen of 2060, a proposal; plain is the default until Jeff chooses.
+- Guards who know of him lose a man less easily; one reaction shot between a man's turns; he turns to the door he opens; End turn is remembered while he walks.
+- Recordings for wind, doors, glass, cloth, reloads, radio; a different rifle for each side.
+
+**Coming in ten**: the camera locked tight behind his head, the station of 2060, falls worked out from the man's own pose, shots without a line in the air.
+After that: soldiers in armour of 2060, quiet kills, men who go round each other. **Open**: running still beats fighting (a bot that only runs wins 33 of 80);
+what was tried is in [design.md](design.md) under Running once branch `rules` is merged.
+
 **New since then, not yet judged by Jeff**
 - The station from scans; both armies in cloth and real kit with one service rifle; eleven faces.
 - Movement from recordings (walk, run, limp, idling); trained aim and ready positions. Drawn speed is capped at human pace.
