@@ -216,7 +216,7 @@ public sealed class HudFeed
         var mind = MindOf(c);
         return new EnemyTag
         {
-            Id = Id(c.Subject), At = _cast.Of(c.Subject)?.Figure.HeadTop ?? At(c.Place) + Vector3.Up * 1.9f,
+            Id = Id(c.Subject), At = _cast.Of(c.Subject)?.Figure.HeadTop ?? At(c.Place) + Vector3.Up * 1.9f, Feet = _cast.Of(c.Subject)?.Feet ?? At(c.Place),
             Knowledge = mind is not null ? Knowledge.Mind : c.Mind.Activity is not null ? Knowledge.Doing : c.Mind.Role is not null ? Knowledge.Hostile : Knowledge.Shape,
             Name = _stage.NameOf(c.Subject), Doing = c.Mind.Activity is { } a ? Words.Of(a) : null, Mind = mind,
             Sureness = mind switch { Mind.Suspicious => 0.35f, Mind.Searching => 0.6f, Mind.Alerted => 0.85f, Mind.KnowsWhere => 1f, _ => 0f },
@@ -237,7 +237,7 @@ public sealed class HudFeed
         var (notice, by, _) = sights.TryGetValue(o.Id, out var s) ? s : (Notice.Hidden, new List<string>(), (string?)null);
         return new SquadTag
         {
-            Id = Id(o.Id), At = _cast.Of(o.Id)?.Figure.HeadTop ?? At(o.Hex) + Vector3.Up * 1.9f, Name = o.Name, Hp = o.Hp, HpMax = o.HpMax,
+            Id = Id(o.Id), At = _cast.Of(o.Id)?.Figure.HeadTop ?? At(o.Hex) + Vector3.Up * 1.9f, Feet = _cast.Of(o.Id)?.Feet ?? At(o.Hex), Name = o.Name, Hp = o.Hp, HpMax = o.HpMax,
             Active = _stage.Active == o.Id, Down = o.Down, Notice = notice, By = by,
             Overwatch = o.Held is { Ambush: false }, AmbushSet = o.Held is { Ambush: true }, CarryingCore = o.CarriesCore, ShotOut = ShotOut(o),
         };
@@ -787,7 +787,7 @@ public sealed class HudFeed
         _survey.ShowRange(_marks, RangeFrom(me), me.Stance, _intent.Mode == Mode.Aim ? _intent.FireMode : null, waiting);
     }
 
-    private static readonly (Color, string)[] RangeBands =
+    private static (Color, string)[] RangeBands => new[]
     {
         (Marks.ShotGood, $"{Marks.GoodChance * 100:0}% and up"), (Marks.ShotPoor, $"{Marks.PoorChance * 100:0}% and up"), (Marks.ShotHardly, "Hardly any"), (Marks.InSight, "Only sees"),
     };

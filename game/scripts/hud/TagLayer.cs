@@ -269,10 +269,14 @@ public partial class TagLayer : HudPart
     private void PaintMeasure()
     {
         if (!Slate || State.Target is not { } t || State.Enemies.FirstOrDefault(e => e.Id == t.Id) is not { } enemy || State.Squad.FirstOrDefault(s => s.Active) is not { } me) return;
-        var (from, to, far) = (me.At, enemy.At, SlateHand.Far(me.At, enemy.At));
+        var (from, to) = (me.Feet ?? me.At + Vector3.Down * 1.8f, enemy.Feet ?? enemy.At + Vector3.Down * 1.8f);
+        var far = SlateHand.Far(from, to);
         if (far < 2) return;
         var side = ((to - from) with { Y = 0 }).Normalized().Cross(Vector3.Up) * 0.55f;
         if (See(from, out var a) && See(to, out var b)) DrawLine(a, b, Amber.Fade(0.4f), 1.1f, true);
+        // Seen along the line they close up: then only as many as can be told apart, and none on the man himself.
+        var last = new Vector2(-1000, 0);
+        var man = See(Head(enemy.Id, enemy.At), out var top) && See(to, out var feet) ? new Rect2(top.X - 14, top.Y - 8, 28, Mathf.Max(feet.Y - top.Y, 16) + 14) : default;
         for (var m = 1; m < far; m++)
         {
             var at = from.Lerp(to, m / far) + Vector3.Up * 0.05f;
@@ -280,6 +284,9 @@ public partial class TagLayer : HudPart
             if (!See(at - side * (great ? 1 : 0.4f), out var p) || !See(at + side * (great ? 1 : 0.4f), out var q) || !OnScreen(p)) continue;
             // Close behind a man's back the first metres would be a wall of strokes.
             if (p.DistanceTo(q) > 90) continue;
+            var mid = (p + q) / 2;
+            if (man.HasPoint(mid) || mid.DistanceTo(last) < (great ? 3 : 6)) continue;
+            last = mid;
             DrawLine(p, q, Amber.Fade(great ? 0.95f : 0.5f), great ? 1.5f : 1f, true);
             if (!great || m > far - 3) continue;
             var spot = q + (q - p) * 0.4f - new Vector2(HudStyle.Width($"{m}", Body, 14) / 2, 7);

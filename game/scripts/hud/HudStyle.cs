@@ -25,6 +25,12 @@ public static class HudStyle
     /// <summary>The slate: one instrument along the foot, the place from above beside it, everything in a cool, measured hand.</summary>
     public static bool Slate { get; private set; }
 
+    /// <summary>A look was asked for with the start, and what the player chose before does not count.</summary>
+    public static bool LookGiven { get; } = Array.IndexOf(OS.GetCmdlineUserArgs(), "--look") >= 0;
+
+    /// <summary>Change to the slate or back while playing. Everything on the screen sees it by itself with the next frame.</summary>
+    public static void Wear(bool slate) => (Look, Slate) = (slate ? "slate" : null, slate);
+
     /// <summary>Go on to the next look asked for, so that one start gives a picture of each.</summary>
     public static bool TurnLook()
     {
@@ -308,7 +314,8 @@ public static class HudStyle
 /// </summary>
 public partial class HudGlass : Control
 {
-    private Color _tint = new(HudStyle.Dark, HudStyle.Slate ? 0.86f : 0.82f), _edge = HudStyle.Hair;
+    // Null is the ground every part has, which goes by the look that is worn.
+    private Color? _tint, _edge;
 
     public HudGlass()
     {
@@ -327,10 +334,11 @@ public partial class HudGlass : Control
 
     public override void _Draw()
     {
-        DrawRect(new Rect2(Vector2.Zero, Size), _tint);
-        if (_edge.A <= 0.003f) return;
+        DrawRect(new Rect2(Vector2.Zero, Size), _tint ?? new Color(HudStyle.Dark, HudStyle.Slate ? 0.86f : 0.82f));
+        var edge = _edge ?? HudStyle.Hair;
+        if (edge.A <= 0.003f) return;
         if (HudStyle.Slate) this.Measured(Vector2.Zero, Size.X, Size.Y > 60);
-        else this.Outline(new Rect2(Vector2.Zero, Size), _edge);
+        else this.Outline(new Rect2(Vector2.Zero, Size), edge);
     }
 }
 

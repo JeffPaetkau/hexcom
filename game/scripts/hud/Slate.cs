@@ -245,6 +245,7 @@ public partial class SlatePlot : HudPart
 
     private (string File, Rect2 Of)? _ground;
     private Texture2D? _above;
+    private bool _asked;
 
     public SlatePlot() => Slide = new Vector2(24, 0);
 
@@ -253,8 +254,7 @@ public partial class SlatePlot : HudPart
     {
         set
         {
-            (_ground, _above) = (value, null);
-            if (Slate && value is { } g) ResourceLoader.LoadThreadedRequest(g.File);
+            (_ground, _above, _asked) = (value, null, false);
         }
     }
 
@@ -272,7 +272,9 @@ public partial class SlatePlot : HudPart
 
     protected override void Paint()
     {
-        if (_above is null && _ground is { } wanted && ResourceLoader.LoadThreadedGetStatus(wanted.File) == ResourceLoader.ThreadLoadStatus.Loaded) _above = ResourceLoader.LoadThreadedGet(wanted.File) as Texture2D;
+        // Fetched when it is first wanted, which may be in the middle of a raid.
+        if (!_asked && _ground is { } first) _asked = ResourceLoader.LoadThreadedRequest(first.File) == Error.Ok;
+        if (_asked && _above is null && _ground is { } wanted && ResourceLoader.LoadThreadedGetStatus(wanted.File) == ResourceLoader.ThreadLoadStatus.Loaded) _above = ResourceLoader.LoadThreadedGet(wanted.File) as Texture2D;
         if (State.Squad.Count == 0) return;
         Vector3 Now(string id, Vector3 at) => Hud.Locate?.Invoke(id) ?? at;
         var active = State.Squad.FirstOrDefault(s => s.Active) ?? State.Squad[0];

@@ -54,6 +54,9 @@ public partial class BattleHud : CanvasLayer
     /// <summary>The pause menu opened (true) or closed; hold the battle's own clock while it is.</summary>
     public event Action<bool>? Paused;
 
+    /// <summary>The screen has changed to the slate or back: what was told in colours has to be told again.</summary>
+    public event Action? LookChanged;
+
     /// <summary>An option was changed on the options page. The interface has already taken the new value into <see cref="Options"/>.</summary>
     public event Action<string, float>? OptionChanged;
 
@@ -381,8 +384,23 @@ public partial class BattleHud : CanvasLayer
     {
         using var part = Stalls.Of("hud");
         _sinceTurn += delta;
+        if (_worn != HudStyle.Slate) ChangeLook();
         if (!_pinned) Cursor = GetViewport().GetMousePosition();
         Hover();
+    }
+
+    private bool _worn = HudStyle.Slate;
+
+    /// <summary>The other look was chosen: every part takes its place and its colours again, whatever it says.</summary>
+    private void ChangeLook()
+    {
+        _worn = HudStyle.Slate;
+        foreach (var part in _parts)
+        {
+            if (part is HudScreen) part.Dirty(); else part.Take(State);
+            foreach (var child in part.GetChildren()) if (child is CanvasItem item) item.QueueRedraw();
+        }
+        LookChanged?.Invoke();
     }
 
     private (HudPart Part, HudZone? Zone)? Under(Vector2 at)

@@ -62,7 +62,7 @@ void fragment() {
 	if (hatched > 0.5) {
 		float run = (g.at.x - g.at.z) * 0.7071;
 		vec3 at = abs(fract(vec3(run / 2.4, run / 2.4 + 0.5, run / 1.2 + 0.5)) - 0.5) * vec3(2.4, 2.4, 1.2);
-		vec3 s = vec3(line(at.x, 0.018, px), line(at.y, 0.018, px), line(at.z, 0.018, px)) * vec3(in_band.b, in_band.g, in_band.r);
+		vec3 s = vec3(line(at.x, 0.007, px), line(at.y, 0.007, px), line(at.z, 0.007, px)) * vec3(in_band.b, in_band.g, in_band.r);
 		// Too far off to be told apart they would be a grey veil.
 		float near = 1.0 - smoothstep(0.06, 0.22, px);
 		weave = max(s.x * 0.20, max(s.y * 0.26, s.z * 0.34)) * near * open;
