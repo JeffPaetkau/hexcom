@@ -13,9 +13,9 @@ public sealed partial class Battle
     /// whichever arc clears; only when none does, leaning. The throw turns him, so it does not matter which way he faces, nor, as with a shot, how
     /// awake he was.
     /// </summary>
-    internal ThrowPlan? ThrowAt(Field field, Soldier thrower, Hex at)
+    internal ThrowPlan? ThrowAt(Field field, Hex thrower, Stance stance, Hex at)
     {
-        foreach (var (from, leans) in Releases(field, thrower))
+        foreach (var (from, leans) in Releases(field, thrower, stance))
             foreach (var peak in Rules.Grenades.Peaks)
                 if (Stops(field, from, at, peak) is null) return new ThrowPlan(from, peak, leans);
         return null;
@@ -38,18 +38,18 @@ public sealed partial class Battle
     }
 
     /// <summary>Everywhere his hand may let go: standing up, and then leaning as he is or as he would standing.</summary>
-    private static IEnumerable<(Spot From, bool Leans)> Releases(Field field, Soldier thrower)
+    private static IEnumerable<(Spot From, bool Leans)> Releases(Field field, Hex thrower, Stance stance)
     {
-        yield return (Body.Eye(field.Stand(thrower.Hex), Stance.Standing), false);
-        if (thrower.Stance == Stance.Crouching)
-            foreach (var spot in field.LeansFrom(thrower.Hex, Stance.Crouching)) yield return (spot, true);
-        foreach (var spot in field.LeansFrom(thrower.Hex, Stance.Standing)) yield return (spot, true);
+        yield return (Body.Eye(field.Stand(thrower), Stance.Standing), false);
+        if (stance == Stance.Crouching)
+            foreach (var spot in field.LeansFrom(thrower, Stance.Crouching)) yield return (spot, true);
+        foreach (var spot in field.LeansFrom(thrower, Stance.Standing)) yield return (spot, true);
     }
 
     /// <summary>What to say when there is no throw: what the usual one from where he stands runs into.</summary>
-    private string ThrowRefusal(Field field, Soldier thrower, Hex at)
+    private string ThrowRefusal(Field field, Hex thrower, Hex at)
     {
-        var hit = field.LobHits(Body.Eye(field.Stand(thrower.Hex), Stance.Standing), field.Stand(at), Rules.Grenades.Peaks[0]);
+        var hit = field.LobHits(Body.Eye(field.Stand(thrower), Stance.Standing), field.Stand(at), Rules.Grenades.Peaks[0]);
         return hit switch
         {
             { Id: { } id } when Site.Buildings.Any(b => b.Id == id) => "The roof is in the way",

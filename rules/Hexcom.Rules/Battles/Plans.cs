@@ -29,6 +29,12 @@ public sealed record OrderPlan(
 {
     public bool Allowed => Refusal is null;
 
+    /// <summary>How many points he lacks for it: 0 when he has them, or when it is refused for another reason.</summary>
+    public int Short => System.Math.Max(0, -ApAfter);
+
+    /// <summary>For a move refused because it is too far this turn: the whole way there. Null for all others.</summary>
+    public FarMove? Far { get; init; }
+
     /// <summary>
     /// Those who have him in their sights: already certain of him, and able to shoot him while he does it or where he stands afterwards. The
     /// likeliest first. Those who would only now notice him are the <see cref="Witnesses"/>.
@@ -68,6 +74,14 @@ public sealed record MovePlan(Gait Gait, IReadOnlyList<PathStep> Steps, int Stan
     /// <summary>Which way he would be facing at the end, as far as his side can tell: as he walked, or toward somebody he comes upon.</summary>
     public double EndFacing { get; init; }
 }
+
+/// <summary>A way he cannot finish this turn.</summary>
+/// <param name="Cost">Points for all of it.</param>
+/// <param name="Short">How many of them he does not have.</param>
+/// <param name="By">Which way round he has to go, to be read after "the way goes": "through the gate", "round by the fence". Null if it is about straight.</param>
+/// <param name="Turning">Where it is furthest off the straight line, when it is not about straight.</param>
+/// <param name="Steps">The hexes in order, with the tick he would reach each: those up to his points are for this turn.</param>
+public sealed record FarMove(int Cost, int Short, double Metres, string? By, Hex? Turning, IReadOnlyList<PathStep> Steps);
 
 /// <summary>A shot he would have after a move, at somebody where he was last known to be.</summary>
 /// <param name="Mode">The best he could pay for; the cheapest if he could pay for none.</param>
@@ -111,6 +125,15 @@ public sealed record ShotPlan(int Shooter, int Target, FireMode Mode, double Ran
 
     /// <summary>The other is leaning, and his head and shoulder are all there is to hit.</summary>
     public bool AtLeaning { get; init; }
+
+    /// <summary>What he has already loosed off since the turn began, grenades that hurt counted: every one of them makes the next worse.</summary>
+    public int Earlier { get; init; }
+
+    /// <summary>How much of the chance that has taken, 0 to 1. It is out of <see cref="Chance"/> already.</summary>
+    public double WorseBy { get; init; }
+
+    /// <summary>The same in words, "Second attack this turn: 20 points worse", or null when it takes nothing.</summary>
+    public string? Worse { get; init; }
 }
 
 /// <summary>How something is thrown, straight at where it is aimed.</summary>

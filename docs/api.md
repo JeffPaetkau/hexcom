@@ -158,6 +158,10 @@ side by side.
   referee refuses what the caller cannot know: the core only if he has seen the stand empty or been told; a man down if he fell within 13 m or in his
   sight or was found; shooting if he heard some in the last two rounds; orders never. It makes no contact, but it wakes whom it reaches: alert, or wary for shooting.
 - The relief takes 5 rounds from the alarm.
+- **Switches on trial, off.** `Rules.Reactions.ShotsBetweenTurns` (0: as often as his bank pays for; 1: once until his own turn comes, counted from his turn
+  and not from the round, or a man who had fired before his turn could not go on overwatch after it) and `Rules.Grenades.Ap` (30; 45). Smoke has a price
+  of its own, `Rules.Smoke.Ap`.
+- The officer, off on his round of the posts, goes to any sentry as likely as to any other, the gate and the pad included.
 - **Trainees.** Both sides have `OutpostRoster.Trainee` and `Armoury.ServiceRifle`, at every level; `MindModel.Men` and `Kits` make a raid harder, and
   `Marksmanship` is for specialists only. The rifle fires no bursts: a burst with nobody better at it than anybody else is only another number to compare.
 - `Role` says what somebody is there to do and is what the minds and the figures go by. It says nothing about his body or his weapon, so among trainees
@@ -168,11 +172,22 @@ side by side.
 - What somebody leaves behind is not where he is. A blast, a pop of smoke, a door or a pane found otherwise, a body: none moves a contact that the side has
   of him. Guards who had none at all grow suspicious of the place (35, `LearnedBy.Sign`); the squad gets no contact from any of them, only the event.
   A shot, a step, a voice, a kicked door and the generator's switch do tell where the man is, for he is there.
-- Somebody hurt out of the other side's sight cries out: `NoiseHeard` with `NoiseKind.Cry`, 15 m, or 25 m if he goes down, by the usual rules of hearing.
-  One burst or salvo, one cry. It makes no contact, wakes nobody and says neither who nor how badly. A side that saw him hurt has `Hurt` instead.
+- Somebody hurt out of the other side's sight cries out: `NoiseHeard` with `NoiseKind.Cry`, 20 m whether it kills him or not, by the usual rules of hearing.
+  One burst or salvo, one cry. If the side has him as a contact already, that contact moves to the place of the cry; if not, it gets none, since a cry says
+  neither who nor how badly. A side that saw him hurt has `Hurt` instead. A voice overheard moves the contact likewise, whichever of the side hears it.
 - `OrderPlan.Throw` says how a frag or smoke grenade goes: `From` (over his feet, or out where he leans), `Peak` (rise above the straight line, one of
   `GrenadeRules.Peaks`) and `Leans`. `GrenadeThrown` has the same `From` and `Peak`, and `Leaning`. All of it comes from one function, `Battle.ThrowAt`,
   asked over the ground as the thrower's side knows it. A refused throw says what the usual arc runs into.
+- **A man killed unseen is still reckoned with.** Until one of the other side sees the body, he keeps his contact, his place in the strip (with dice of his
+  own, so nothing else changes), his part in a grenade's forecast and his faint mark, and all of it fades as it would for somebody who had walked away.
+  `SideView.Mission` counts only the dead the side knows of until the raid is over. `Soldier.Record` counts everything: it is for the debrief.
+- **Reasons.** A move too far for this turn is refused with "Too far by 23 points: the way goes round by the fence", and `OrderPlan.Far` has the same in
+  parts: `Cost`, `Short`, `Metres`, `By`, `Turning` and the whole way in `Steps`. The way is named only when it is a quarter longer than the straight line and
+  2 m more. If no way goes there it says so, or that a locked door is in it. `OrderPlan.Short` is what is lacking for any order. The first such question after
+  each order takes about 7 ms, all others none: ask one while the referee is idle.
+- `SideView.ThrowFrom(soldier, hex, stance, at, kind)` is the plan of a throw from a hex he could walk to, with the points he would have left there and the
+  doors as they stand now. Refused, it gives the same reason that he would get on the spot, or that the hex is too far.
+- `ShotPlan.Earlier`, `WorseBy` and `Worse` ("Second attack this turn: 20 points worse") say what his earlier shots and frags this turn take off the chance.
 - A grenade does 22 at the centre. `BlastPlan.Landings` lists every hex it may burst in, falling short included, and each `BlastVictim` has the least
   and the most it may do him, the chance that it hurts him and the chance that it puts him down. The warning says if one of ours could be caught.
   An opponent out of view may have gone: `StillThere` (0.8 this round, 0.6 of that for each round since; 0.95 and 0.9 for a post not known to be

@@ -203,7 +203,7 @@ public sealed class Soldier
     public override string ToString() => $"{Name} at {Hex}";
 }
 
-/// <summary>What one soldier did, for the summary.</summary>
+/// <summary>What one soldier did, for the summary when it is over: his hits and those he put down are counted whether or not anybody saw what came of them.</summary>
 public sealed class SoldierRecord
 {
     public int Shots { get; internal set; }

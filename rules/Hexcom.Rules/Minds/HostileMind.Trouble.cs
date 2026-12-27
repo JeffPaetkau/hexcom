@@ -209,7 +209,8 @@ public sealed partial class HostileMind
         switch (errand?.Job)
         {
             case Job.GuardCore:
-                return (new Want(_lay.Flood(errand.Where), 1.5, 1.2, errand.Where, 4, InSightOf: _net.Core), Activity.Guarding, "staying with the core and fighting from there");
+                return (new Want(_lay.Flood(errand.Where), 1.5, 1.2, errand.Where, 4, InSightOf: _net.Core), Activity.Guarding,
+                    _lay.Metres(me.Hex, errand.Where) > 9 ? "wanted at the core, and held up by a fight" : "staying with the core and fighting from there");
             case Job.Direct:
                 return (new Want(_lay.Flood(errand.Where), 2.5, 0.7, Nerve: 1.5), _lay.Metres(enemy, me.Hex) < 20 ? Activity.FallingBack : Activity.Fighting,
                     _lay.Metres(enemy, me.Hex) < 20 ? $"too close to run it from here, one {where}" : $"directing, with one {where} in his own sights");

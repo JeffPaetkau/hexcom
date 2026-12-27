@@ -334,9 +334,16 @@ public sealed partial class Battle
         return Made(run, reactor, ReactionKind.Surprise, purse, options, holding: hidden ? keepStill : 0.4, quietly: hidden && Quiet(reactor.Side));
     }
 
+    /// <summary>The shots each has fired, or begun, out of turn since his own last turn.</summary>
+    private readonly Dictionary<int, int> _shotsOut = new();
+
+    private bool ShotOut(Soldier reactor)
+        => Rules.Reactions.ShotsBetweenTurns is > 0 and var most && _shotsOut.GetValueOrDefault(reactor.Id) >= most;
+
     /// <summary>A shot started at a tick, against wherever he will be when it lands; null when there would be nothing to hit.</summary>
     private ReactionOption? Aimed(Running run, Soldier reactor, FireMode mode, int start, int cost, double aim)
     {
+        if (ShotOut(reactor)) return null;
         var lands = start + cost;
         var hex = run.HexAt(lands);
         var moving = run.Steps.Count > 0 && lands <= run.Steps[^1].Tick;
@@ -408,6 +415,7 @@ public sealed partial class Battle
         if (chosen.Action == ReactionAction.Hold) return;
 
         who.Bank -= chosen.Cost;
+        if (chosen.Action == ReactionAction.Fire) _shotsOut[who.Id] = _shotsOut.GetValueOrDefault(who.Id) + 1;
         who.Record.Reactions++;
         run.Pending.Add(new Pending(chosen.Starts, false, offer, chosen));
         run.Pending.Add(new Pending(chosen.Lands, true, offer, chosen));
@@ -470,7 +478,7 @@ public sealed partial class Battle
                 break;
         }
 
-        if (who.Held is not null && who.Bank < who.Weapon.Modes.Min(m => who.Stats.Costs.Shot(m.Ap)))
+        if (who.Held is not null && (ShotOut(who) || who.Bank < who.Weapon.Modes.Min(m => who.Stats.Costs.Shot(m.Ap))))
         {
             who.Held = null;
             Note(new ArcDropped(who.Id), who.Side.Flag());

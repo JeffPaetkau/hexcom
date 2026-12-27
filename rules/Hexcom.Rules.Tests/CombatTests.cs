@@ -479,10 +479,10 @@ public class CombatTests
     [InlineData(12, true)]
     [InlineData(12, false)]
     [InlineData(-14, false)]
-    [InlineData(23, true)]
+    [InlineData(24, true)]
     public void Somebody_hurt_out_of_sight_is_heard_to_cry_out_near_by_and_no_more_is_known_of_him(double at, bool wall)
     {
-        // One of ours throws over a wall, or in the open, at where nobody is known to be. At 23 metres he is out of earshot.
+        // One of ours throws over a wall, or in the open, at where nobody is known to be. At 24 metres he is out of earshot.
         var walls = wall || at < 0 ? new[] { new Wall("w", new(6, -20), new(6, 20), 2.5), new Wall("v", new(-6, -20), new(-6, 20), 2.5) } : Array.Empty<Wall>();
         var battle = new Battle(Plans.Empty(60, walls), new[]
         {
@@ -506,6 +506,47 @@ public class CombatTests
         Assert.Null(battle.View(Side.Player).ContactOn(1));
         Assert.DoesNotContain(battle.View(Side.Player).EventsFrom(0), e => e is Hurt or WentDown);
         Assert.DoesNotContain(battle.View(Side.Hostile).EventsFrom(0), e => e is NoiseHeard { Noise: NoiseKind.Cry });
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void On_trial_a_man_fires_out_of_turn_once_until_his_own_turn_comes_and_as_it_is_as_often_as_he_can_pay(int most)
+    {
+        // Two of ours walk across the arc of one guard who has all the points he could wish for.
+        var book = RuleBook.Default with { Turns = new TurnRules { BankShare = 1.5 }, Reactions = new ReactionRules { ShotsBetweenTurns = most } };
+        var battle = new Battle(Plans.Empty(60), new[]
+        {
+            Rosters.Theirs(new(0, 0), 90, alertness: Alertness.Combat, initiative: 60), Rosters.Ours(new(18, -3), 270, initiative: 40), Rosters.Ours(new(18, 3), 270, initiative: 20, name: "Other"),
+        }, 1, book);
+        CombatTests.Until(battle, 0);
+        battle.Commit(new OverwatchOrder(90, 120));
+        foreach (var id in new[] { 1, 2 })
+        {
+            Assert.Equal(id, battle.Active!.Id);
+            battle.Commit(new MoveOrder(new Point(12, id == 1 ? -6 : 6).Hex()));
+            while (battle.Window is { } window) battle.Answer(0, window.Open.First().Options.FirstOrDefault(o => o.Action == ReactionAction.Fire) ?? window.Open.First().Suggested);
+            if (battle.Phase == Phase.Order && battle.Active.Id == id) battle.Commit(new EndTurnOrder());
+        }
+
+        var at = battle.Log.OfType<ShotFired>().Where(s => s.Shooter == 0).Select(s => s.Aimed).Distinct().Count();
+        Assert.Equal(most == 1 ? 1 : 2, at);
+        if (most == 1) Assert.Single(battle.Log.OfType<ShotFired>().Where(s => s.Shooter == 0));
+
+        // And with his own turn he may again.
+        while (battle.Active!.Id != 0) battle.Commit(new EndTurnOrder());
+        Assert.True(battle.Commit(new OverwatchOrder(90, 180)).Allowed);
+        Assert.NotNull(battle.Everyone[0].Held);
+    }
+
+    [Fact]
+    public void A_frag_can_be_made_dearer_and_smoke_stays_as_it_is()
+    {
+        var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, 0)), Rosters.Theirs(new(30, 30)) }, 1, RuleBook.Default with { Grenades = new GrenadeRules { Ap = 45 } });
+        Until(battle, 0);
+        var at = new Point(-14, 0).Hex();
+        Assert.Equal((45, 30), (battle.Plan(new ThrowOrder(at)).Cost, battle.Plan(new ThrowOrder(at, GrenadeKind.Smoke)).Cost));
+        Assert.Equal((30.0, 0), (RuleBook.Default.Grenades.Ap, RuleBook.Default.Reactions.ShotsBetweenTurns));
     }
 
     [Theory]

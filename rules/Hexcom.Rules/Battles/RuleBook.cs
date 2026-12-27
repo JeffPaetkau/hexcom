@@ -238,10 +238,9 @@ public sealed record NoiseRules
 
     public double Reload { get; init; } = 6;
 
-    /// <summary>Somebody who is hit, and somebody who goes down.</summary>
-    public double Cry { get; init; } = 15;
+    /// <summary>Somebody who is hit cries out. As far if it kills him, or whoever hears it from far off would know that it had.</summary>
+    public double Cry { get; init; } = 20;
 
-    public double CryDown { get; init; } = 25;
     public double Glass { get; init; } = 30;
     public double Blast { get; init; } = 400;
 
@@ -352,6 +351,12 @@ public sealed record ReactionRules
     /// <summary>Somebody already fighting has his whole bank and loses no beat against a man this near, or about to be.</summary>
     public double AtHandMetres { get; init; } = 4;
 
+    /// <summary>
+    /// How often one man may fire out of turn between one turn of his own and the next, on either side; 0 for as often as his bank pays for. On trial:
+    /// 1 would keep one guard from shooting at two of ours who pass him.
+    /// </summary>
+    public int ShotsBetweenTurns { get; init; }
+
     /// <summary>The beat he loses first.</summary>
     public int SurpriseDelay { get; init; } = 5;
 
@@ -381,7 +386,9 @@ public sealed record ReactionRules
 
 public sealed record GrenadeRules
 {
+    /// <summary>What it costs to throw one that hurts. On trial: 45, since for 30 it does more than any shot.</summary>
     public double Ap { get; init; } = 30;
+
     public double Reach { get; init; } = 25;
     public double Radius { get; init; } = 4.5;
 
@@ -410,9 +417,11 @@ public sealed record GrenadeRules
     public double PostEachRound { get; init; } = 0.9;
 }
 
-/// <summary>A smoke grenade is thrown like the other kind and at the same price.</summary>
+/// <summary>A smoke grenade is thrown like the other kind.</summary>
 public sealed record SmokeRules
 {
+    public double Ap { get; init; } = 30;
+
     public double Radius { get; init; } = 3;
 
     /// <summary>High enough to hide a man standing; somebody on a tower looks over the edge of it.</summary>
