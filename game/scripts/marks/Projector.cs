@@ -16,6 +16,9 @@ internal partial class Projector : MeshInstance3D
 
     public ShaderMaterial Look { get; }
 
+    /// <summary>The name of its shader.</summary>
+    public string Kind { get; }
+
     /// <summary>How quickly it comes and goes, per second.</summary>
     public float Rate { get; set; } = 9f;
 
@@ -29,6 +32,7 @@ internal partial class Projector : MeshInstance3D
 
     public Projector(string shader, int priority = 0, Mesh? mesh = null)
     {
+        Kind = shader;
         Look = new ShaderMaterial { Shader = Load(shader), RenderPriority = priority };
         Mesh = mesh ?? Unit;
         MaterialOverride = Look;

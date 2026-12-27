@@ -142,7 +142,11 @@ public sealed class Survey
     }
 
     /// <summary>Once behind the briefing: laying the ground out is the slow part.</summary>
-    public void WarmRange(Marks marks, Soldier one) => ShowRange(marks, one, one.Hex, one.Stance, null, false);
+    public void WarmRange(Marks marks, Soldier one)
+    {
+        marks.ReadyRange();
+        ShowRange(marks, one, one.Hex, one.Stance, null, false);
+    }
 
     private void ShowRange(Marks marks, Soldier me, Hex from, Stance stance, FireMode? mode, bool nextTurn)
     {

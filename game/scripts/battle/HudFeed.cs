@@ -768,12 +768,14 @@ public sealed class HudFeed
         }
         _marks.ShowNoise(At(far.Hex), 6f);
         _marks.Ripple(At(far.Hex), 4f, MarkSide.Theirs);
+        _marks.ShowBeacon("rehearsed", BeaconKind.Exit, At(far.Hex), 1f);
     }
 
     public void Rehearsed()
     {
         PutAway();
         _marks.HideNoise();
+        _marks.HideBeacon("rehearsed");
         foreach (var kind in Enum.GetValues<ContactMark>())
         {
             _marks.HideContact($"rehearsed-{kind}");

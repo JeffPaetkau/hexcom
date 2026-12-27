@@ -97,6 +97,16 @@ public static partial class Stalls
             for (var i = 0; i < 3; i++) Collected[i] = GC.CollectionCount(i);
         }
 
+        /// <summary>What the card, and handing it its work, took of the last frame it has told of: a frame or two ago.</summary>
+        private static (double Gpu, double Cpu) Card
+        {
+            get
+            {
+                var all = ((SceneTree)Engine.GetMainLoop()).Root.GetViewportRid();
+                return (RenderingServer.ViewportGetMeasuredRenderTimeGpu(all), RenderingServer.ViewportGetMeasuredRenderTimeCpu(all));
+            }
+        }
+
         private static double Pipelines() => Performance.GetMonitor(Performance.Monitor.PipelineCompilationsSurface) + Performance.GetMonitor(Performance.Monitor.PipelineCompilationsDraw)
             + Performance.GetMonitor(Performance.Monitor.PipelineCompilationsMesh);
 
@@ -116,7 +126,7 @@ public static partial class Stalls
                 .Select(p => $"{p.Key} {p.Value.Ms:0}{(p.Value.Times > 1 ? $" in {p.Value.Times}" : "")}{(p.Value.Jit > 1 ? $" (compiling {p.Value.Jit:0})" : "")}{(p.Value.Bytes > 1 << 20 ? $" ({p.Value.Bytes >> 20} MB)" : "")}");
             GD.Print($"stall {human:0} ms{(bot > 1 ? $" and the bot {bot:0}" : "")} at {Time.GetTicksMsec() / 1000.0:0.0} s, {Doing}: {string.Join(", ", parts)}; scripts {_scriptMs:0}, the rest {ms - _scriptMs:0}; "
                 + $"compiling {Compiled() - _jit:0}, collector {GC.GetTotalPauseDuration().TotalMilliseconds - _paused:0} ({string.Join("/", Enumerable.Range(0, 3).Select(i => GC.CollectionCount(i) - Collected[i]))}), "
-                + $"{(GC.GetAllocatedBytesForCurrentThread() - _bytes) / 1048576.0:0.0} MB, pipelines {Pipelines() - _pipelines:0}");
+                + $"{(GC.GetAllocatedBytesForCurrentThread() - _bytes) / 1048576.0:0.0} MB, pipelines {Pipelines() - _pipelines:0}; gpu {Card.Gpu:0.0}, drawing {Card.Cpu:0.0}");
         }
 
         public override void _ExitTree()

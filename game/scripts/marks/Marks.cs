@@ -547,11 +547,12 @@ public partial class Marks : Node3D
     public override void _Process(double delta)
     {
         using var part = Stalls.Of("marks");
-        PutUpReach();
-        PutUpCones();
-        TakeRange();
+        using (Stalls.Of("marks.reach")) PutUpReach();
+        using (Stalls.Of("marks.arcs")) PutUpCones();
+        using (Stalls.Of("marks.range")) TakeRange();
         SlideRange((float)delta);
-        foreach (var mark in _all) mark.Tick((float)delta, Brightness);
+        foreach (var mark in _all)
+            using (Stalls.Of("mark." + mark.Kind)) mark.Tick((float)delta, Brightness);
         foreach (var (id, to) in _bound)
             if (_absent[id] is { Visible: true } figure && figure.GlobalPosition != to)
                 figure.GlobalPosition = figure.GlobalPosition.DistanceTo(to) < 0.02f ? to : figure.GlobalPosition.Lerp(to, 1f - Mathf.Exp(-9f * (float)delta));

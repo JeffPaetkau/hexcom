@@ -471,8 +471,13 @@ public partial class RaidScene : Node3D
             figure.Show(figure == strangers[^1] ? Showing.Outline : Showing.Solid, 0f);
             if (figure == strangers[0]) figure.Highlight(true);
         }
-        for (var i = 0; i < 12; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        if (!IsInstanceValid(this)) return;
+        // Twelve frames, and longer for what other threads have still to hand over: it has to be drawn once here, or it is made ready in the middle of the fight.
+        for (int i = 0, more = 180; i < 12 || (more > 0 && _marks is { Working: true }); i++, more--)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (!IsInstanceValid(this)) return;
+            if (i >= 11 && more > 0 && _marks.Working) i = 9;
+        }
         foreach (var figure in strangers) figure.Node.QueueFree();
         _effects.Clear();
         _effects.ClearSmoke("warm", true);
@@ -641,7 +646,7 @@ public partial class RaidScene : Node3D
     /// <summary>Hold sixty frames a second by drawing the world a little coarser when the card falls behind, and finer again when it has time to spare.</summary>
     private void KeepPace(double delta)
     {
-        if (_asked.Unattended && !_asked.Measure) return;
+        if (_asked.Unattended && !_asked.Measure && !_asked.Stalls) return;
         var gpu = RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid());
         _smoothed = Mathf.Lerp(_smoothed, gpu, Math.Min(1, delta * 2));
         _slow = _smoothed > 15.5 ? _slow + delta : 0;
@@ -876,13 +881,13 @@ public partial class RaidScene : Node3D
         using var part = Stalls.Of("raid.finish");
         _over = true;
         var end = _stage.Last ?? _referee.Look();
-        _marks.HideAll();
+        using (Stalls.Of("finish.marks")) _marks.HideAll();
         _sound.Stop("siren", 3f);
         DebriefView debrief;
         using (Stalls.Of("finish.papers")) debrief = Papers.Debrief(end, Portrait);
         using (Stalls.Of("finish.account")) debrief = debrief with { Account = Account.Of(_battle, _referee.Thoughts) };
         if (_asked.Scenario == "account") _hud.OpenAccount(debrief);
-        else _hud.OpenDebrief(debrief);
+        else using (Stalls.Of("finish.open")) _hud.OpenDebrief(debrief);
         // Only when it is counted: it takes a third of a second.
         if (_asked.Unattended && !_asked.Stalls)
         {
@@ -899,7 +904,7 @@ public partial class RaidScene : Node3D
             _restarts++;
             GetTree().CreateTimer(0.5).Timeout += Again;
         }
-        else if (_asked.Unattended) _pictures.Ready();
+        else if (_asked.Unattended) using (Stalls.Of("finish.picture")) _pictures.Ready();
     }
 
     private static int _restarts;
