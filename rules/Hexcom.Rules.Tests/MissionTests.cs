@@ -127,7 +127,7 @@ public class MissionTests
     /// <summary>One of ours at the core, a mate near it, and a guard at the panel who goes first and raises the alarm.</summary>
     private static Battle Alarmed(RuleBook? rules = null)
     {
-        var battle = new Battle(Small(), new[] { Rosters.Ours(new(3, 0), initiative: 40), Rosters.Ours(new(5, 0), initiative: 30, name: "Mate"), Rosters.Theirs(new(20, 0), 90, initiative: 90) }, 1, rules ?? RuleBook.Default);
+        var battle = new Battle(Small(), new[] { Rosters.Ours(new(3, 0), initiative: 40), Rosters.Ours(new(5, 0), initiative: 30, name: "Mate"), Rosters.Theirs(new(20, 0), 90, initiative: 90) }, 1, rules ?? RuleBook.Default with { Mission = new MissionRules { StandLocks = true } });
         while (battle.Active!.Id != 2) Next(battle);
         Assert.True(battle.Commit(new UseOrder()).Allowed);
         Assert.True(battle.Mission.AlarmRaised);
@@ -162,9 +162,9 @@ public class MissionTests
     }
 
     [Fact]
-    public void With_the_rule_off_or_no_alarm_the_core_is_taken_at_once()
+    public void Without_that_rule_the_core_is_taken_at_once_whatever_the_alarm()
     {
-        var off = Alarmed(RuleBook.Default with { Mission = new MissionRules { StandLocks = false } });
+        var off = Alarmed(RuleBook.Default);
         Assert.Equal((false, 20), (off.Plan(new UseOrder("core")).FreeNextTurn, off.Commit(new UseOrder("core")).Cost));
         Assert.Equal(CoreState.Carried, off.Mission.Core);
     }

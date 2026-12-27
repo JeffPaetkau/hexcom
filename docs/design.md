@@ -239,8 +239,9 @@ alarm makes it harder and does not end it.
   | the same, shared and in pieces | 32 of 80 | 35 of 80 |
   | the same, no more than 50 a round | 28 of 80 | 14 of 32 |
   | the same, shared, strides 15 % dearer | | 59 |
+  | once the alarm is up the core comes free only at his next turn | 29 of 80 | CARE |
 
-  Only what makes them stand at the core for a whole turn, or go home slowly, stops the runner. Freeing the core is work that can be shared, left and gone on
+  Only what takes a whole turn from them at the core, or makes them go home slowly, stops the runner: the rest of the turn he arrives in is worth little to him. Freeing the core is work that can be shared, left and gone on
   with, and is heard about 8 m off like a door; for now it is only 20 points of it.
 - A generator switch in the shed cuts the energy fence, the alarm and the lamps, and everybody notices. The relief then comes after 10
   rounds, because the station no longer answers [ours].

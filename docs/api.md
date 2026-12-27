@@ -174,6 +174,9 @@ side by side.
   Refused: "The next lock lets go next round: 45 of 95 left". `MissionState.WorkLeft`, `WorkNow` and `WorkInAll` are for the card and the marker. The log has
   `CoreLoosened(By, Left)` each time, and `CoreTaken` after it when nothing is left. Guards who hear it get `NoiseHeard` with `NoiseKind.Work`.
   A dropped core is still picked up for 8.
+- **The locked stand** (`Mission.StandLocks`, off). With it on and the alarm up, `UseOrder` on the core takes `Prices.TakeCore` and all he has left: `OrderPlan.FreeNextTurn`,
+  `Warning` "Alarm: the stand is locked. Free at his next turn", `CoreUnlocking(By)` in the log, and `CoreTaken` right after his next `TurnBegan`. Hit but on his feet he goes on;
+  if he goes down the next has to start again. `MissionState.StandLocked` and `Unlocking` say so.
 - `Minds.Runner` is a yardstick, not an opponent: runs in and out and never shoots. If it wins half as often as the bot, running is too good.
 - `SideView.ExitAt(hex)` is the way out that can be taken from there. A refused `LeaveOrder` keeps its cost and says "6 m short of the way out" or "5 points
   needed, 3 left".

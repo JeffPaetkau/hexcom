@@ -512,9 +512,9 @@ public sealed record MissionRules
 
     /// <summary>
     /// Once the alarm is up the core's stand locks itself: whoever frees it works to the end of his turn and has it at the start of his next. Before
-    /// that it is taken at once. So who comes quietly is spared it, and who runs in and out has to stand there. On trial.
+    /// that it is taken at once. Off: it was meant against running in and out, but who gets there with a few points left gives up only those.
     /// </summary>
-    public bool StandLocks { get; init; } = true;
+    public bool StandLocks { get; init; }
 
     /// <summary>How near he must be to a thing to use it.</summary>
     public double Reach { get; init; } = 1.7;
