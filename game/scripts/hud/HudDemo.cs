@@ -34,7 +34,7 @@ public partial class HudDemo : Node3D
     private static readonly string[] Moments =
     {
         "orders", "hover", "hover-far", "aiming", "aiming-refused", "refused", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
-        "contact", "alarm", "round", "bunched", "few", "controls", "core-other", "door", "hover-perhaps", "hover-full", "hover-safe", "danger", "danger-aiming", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-alike", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "credits", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
+        "contact", "alarm", "round", "bunched", "few", "controls", "core-other", "door", "shot-past", "fired-far", "hover-perhaps", "hover-full", "hover-safe", "danger", "danger-aiming", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-alike", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "credits", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
     };
 
     public override void _Ready()
@@ -498,17 +498,24 @@ public partial class HudDemo : Node3D
                 break;
             case "shot-hit":
                 state = state with { Phase = HudPhase.Others, Order = Order.Skip(1).Select((s, i) => s with { Acting = i == 0 }).ToArray() };
-                _hud.ShowExchange(new Exchange("Trooper", null, false, "Reyes", null, "Overwatch, burst of 3", "1 of 3 hit, 13 damage", ExchangeResult.Hit));
+                _hud.ShowExchange(new Exchange("Trooper", null, false, "Reyes", null, "Overwatch, burst of 3", "1 of 3 hit, 13 damage", ExchangeResult.Hit) { ShooterAt = _heads["tower"] + Vector3.Down * 0.6f, TargetAt = _heads["reyes"] + Vector3.Down * 0.6f });
                 _hud.Pop(_heads["reyes"], "−13", PopKind.Damage);
                 break;
-            case "shot-miss": _hud.ShowExchange(new Exchange("Tower watch", null, false, "Kade", null, "Aimed shot", "Missed", ExchangeResult.Miss)); break;
+            case "shot-miss": _hud.ShowExchange(new Exchange("Tower watch", null, false, "Kade", null, "Aimed shot", "Missed", ExchangeResult.Miss) { ShooterAt = new Vector3(60, 1, -30), TargetAt = _heads["kade"] + Vector3.Down * 0.6f }); break;
             case "shot-down":
                 _hud.ShowExchange(new Exchange("Voss", null, true, "Sentry", null, "Reaction, snap shot", "Killed", ExchangeResult.Down));
                 _hud.Announce(new Banner("ALARM RAISED", "Relief in three rounds", BannerKind.Grave));
                 break;
             case "shot-unseen":
                 _hud.StandIns = false;
-                _hud.ShowExchange(new Exchange("Somebody unseen", null, false, "Reyes", null, "From the north-east", "Reyes is down", ExchangeResult.Down));
+                _hud.ShowExchange(new Exchange("Somebody unseen", null, false, "Reyes", null, "From the north-east", "Reyes is down", ExchangeResult.Down) { CameFrom = 45, TargetAt = _heads["reyes"] + Vector3.Down * 0.6f });
+                break;
+            case "fired-far":
+                state = state with { Markers = state.Markers.Where(m => m.Id != "steps").Append(new() { Id = "known-9", Kind = MarkerKind.LastSeen, At = new Vector3(9, 0, -9), Radius = 10, Label = "Rifleman", News = "fired" }).ToArray() };
+                break;
+            case "shot-past":
+                _hud.StandIns = false;
+                _hud.ShowExchange(new Exchange("Somebody unseen", null, false, "The squad", null, "Gunfire", "Missed", ExchangeResult.Miss, true) { CameFrom = 45 });
                 break;
             case "hover-perhaps":
                 state = state with

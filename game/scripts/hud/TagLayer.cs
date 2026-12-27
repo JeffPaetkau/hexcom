@@ -82,6 +82,7 @@ public partial class TagLayer : HudPart
             _pops[i].Age += delta;
             if (_pops[i].Age > 1.7f) _pops.RemoveAt(i);
         }
+        if (_shot is not null && !Hud.PageOpen && (_since += delta) > ShotStays) _shot = null;
         return true; // the camera moves whenever it likes
     }
 
@@ -89,10 +90,132 @@ public partial class TagLayer : HudPart
     {
         foreach (var memory in _memory.Values) { memory.Changed = 99; memory.Bare = 0; }
         _settled = true;
+        if (_shot is not null) _since = 0.3f;
         base.Settle();
     }
 
-    public void Clear() => _pops.Clear();
+    public void Clear() { _pops.Clear(); _shot = null; }
+
+    // ---- Who shot at whom
+
+    /// <summary>How long a shot is marked, in seconds.</summary>
+    internal const float ShotStays = 1.2f;
+
+    internal static float ShotFades(float since) => Mathf.Clamp((ShotStays - since) / 0.35f, 0, 1);
+
+    private Exchange? _shot;
+    private float _since;
+
+    internal Exchange? ShotShown => _shot;
+
+    /// <param name="known">It is the shot that is marked already, and what came of it: a stray round may have found somebody else.</param>
+    internal void Shot(Exchange e, bool known)
+    {
+        if (known && _shot is null) return;
+        (_shot, _since) = (e, known ? Mathf.Min(_since, 0.3f) : 0);
+    }
+
+    /// <summary>
+    /// A tick at the one who fired, away from him, and one at the other, towards him with a bar across it, in the colour of whoever fired; at the edge for one outside
+    /// the picture. No line between them. Of somebody unseen only the wind it came from, as an eighth of a ring round where the round went.
+    /// </summary>
+    private void PaintShot()
+    {
+        if (_shot is not { } e) return;
+        var colour = (e.ShooterOurs ? Ours : Red).Fade(ShotFades(_since));
+        const float off = 15, long_ = 18;
+        var from = e.ShooterAt is { } a ? Place(a) : null;
+        var to = e.TargetAt is { } b ? Place(b) : null;
+
+        if (e.ShooterAt is null && e.CameFrom is { } wind)
+        {
+            if (to is { Edge: true } gone) Tick(gone.On, gone.Way, colour, true);
+            if (e.TargetAt is { } struck) Wind(struck, wind, colour); else WindAtEdge(wind, colour);
+            return;
+        }
+        if (from is { } f && to is { } t && !f.Edge && !t.Edge)
+        {
+            var way = t.On - f.On;
+            // Closer together than the ticks are long there is nothing to mark that is not seen.
+            if (way.Length() < 2 * off + 8) return;
+            way = way.Normalized();
+            var room = Mathf.Min(long_, (t.On - f.On).Length() / 2 - off - 2);
+            Tick(f.On + way * off, way, colour, false, room);
+            Tick(t.On - way * (off + room), way, colour, true, room);
+            return;
+        }
+        if (from is { } one) Lone(one, to, false);
+        if (to is { } other) Lone(other, from, true);
+
+        // The one in the picture points to where the other is outside of it.
+        void Lone((Vector2 On, Vector2 Way, bool Edge) spot, (Vector2 On, Vector2 Way, bool Edge)? mate, bool struck)
+        {
+            if (spot.Edge) { Tick(spot.On, spot.Way, colour, struck); return; }
+            if (mate is not { } m) return;
+            var way = (m.On - spot.On).Normalized();
+            if (struck) Tick(spot.On + way * (off + long_), -way, colour, true); else Tick(spot.On + way * off, way, colour, false);
+        }
+    }
+
+    /// <summary>Where that is on the picture, or on its edge and which way from there.</summary>
+    private (Vector2 On, Vector2 Way, bool Edge)? Place(Vector3 at)
+    {
+        if (See(at, out var on) && OnScreen(on) && !Hud.Covers(on)) return (on, Vector2.Zero, false);
+        var (spot, way) = Edge(at);
+        spot -= way * 18;
+        // From under a panel it comes out towards the middle.
+        for (var i = 0; i < 30 && Hud.Covers(spot); i++) spot += (Home.Size / 2f - spot).Normalized() * 14;
+        return (spot, way, true);
+    }
+
+    private void Tick(Vector2 at, Vector2 way, Color colour, bool barred, float tall = 18)
+    {
+        var end = at + way * tall;
+        DrawLine(at, end, new Color(Dark, 0.55f * colour.A), 4f, true);
+        DrawLine(at, end, colour, 1.6f, true);
+        if (!barred) return;
+        var side = way.Orthogonal() * 5;
+        DrawLine(end - side, end + side, new Color(Dark, 0.55f * colour.A), 4f, true);
+        DrawLine(end - side, end + side, colour, 1.6f, true);
+    }
+
+    private void Wind(Vector3 round, float wind, Color colour)
+    {
+        static Vector3 Out(float bearing, float far) => new(Mathf.Sin(Mathf.DegToRad(bearing)) * far, 0, -Mathf.Cos(Mathf.DegToRad(bearing)) * far);
+        var ground = round + Vector3.Down * 1.1f;
+        var any = false;
+        foreach (var far in new[] { 2.2f, 2.8f })
+            for (var d = -20f; d < 20; d += 8)
+                if (See(ground + Out(wind + d, far), out var p) && See(ground + Out(wind + d + 5.5f, far), out var q) && OnScreen(p) && !Hud.Covers(p) && p.DistanceTo(q) < 200)
+                {
+                    any = true;
+                    DrawLine(p, q, new Color(Dark, 0.5f * colour.A), 4f, true);
+                    DrawLine(p, q, colour, 1.8f, true);
+                }
+        if (any) return;
+        // Not on the ground that is seen: at the edge, still by the wind alone.
+        WindAtEdge(wind, colour);
+    }
+
+    /// <summary>At the edge of the picture on the side of that wind as the camera looks: ahead is up. It belongs to no place.</summary>
+    private void WindAtEdge(float wind, Color colour)
+    {
+        var ahead = -_camera!.GlobalTransform.Basis.Z;
+        var turn = Mathf.DegToRad(wind) - Mathf.Atan2(ahead.X, -ahead.Z);
+        var way = new Vector2(Mathf.Sin(turn), -Mathf.Cos(turn));
+        var spot = Rim(way) - way * 14;
+        for (var i = 0; i < 30 && Hud.Covers(spot); i++) spot += (Home.Size / 2f - spot).Normalized() * 14;
+        // The same broken strokes as on the ground: as wide as it is vague.
+        var along = way.Orthogonal();
+        foreach (var (back, half) in new[] { (0f, 2.5f), (9f, 1.5f) })
+            for (var d = -half; d <= half; d++)
+            {
+                Vector2 p = spot - way * back + along * (d * 20 - 7), q = p + along * 14;
+                if (_furniture.Any(panel => panel.HasPoint(p) || panel.HasPoint(q))) continue;
+                DrawLine(p, q, new Color(Dark, 0.5f * colour.A), 4f, true);
+                DrawLine(p, q, colour, 1.8f, true);
+            }
+    }
 
     public void Pop(Vector3 at, string text, PopKind kind)
     {
@@ -137,6 +260,7 @@ public partial class TagLayer : HudPart
         PaintSquad();
         PaintEnemies();
         PaintMarkers();
+        PaintShot();
         PaintPops();
         _settled = false;
     }
@@ -765,6 +889,8 @@ public partial class TagLayer : HudPart
         var age = m.Age switch { <= 0 => "", 1 => "a round ago", _ => $"{m.Age} rounds ago" };
         return m.Kind switch
         {
+            // Not "here": he may be ten metres from it.
+            MarkerKind.LastSeen when SlateHand.Blurred(m) => (m.Label, $"{m.News} {(age == "" ? "near here" : age)}, ±{m.Radius:0} m"),
             MarkerKind.LastSeen => (m.Label, age != "" ? $"{m.News} {age}" : m.News == "seen" ? "last seen here" : m.News == "fired" ? "fired from here" : $"{m.News} here"),
             MarkerKind.ThinksHere => ($"{(m.Label == "" ? "He" : m.Label)} thinks", m.Right ? "you’re here, and is right" : "you’re here"),
             MarkerKind.Sound => (m.Label == "" ? "Heard" : m.Label, About(m, age)),
@@ -841,7 +967,8 @@ public partial class TagLayer : HudPart
     /// <summary>A little dark behind words on the ground: they read on concrete as on sand, and weigh less than a man's tag.</summary>
     private void Under(Rect2 words, float alpha) => DrawRect(words.GrowIndividual(3, 1, 3, 1), new Color(Dark, (Slate ? 0.68f : 0.5f) * alpha));
 
-    private void Pointer(Vector3 at, string words, Color colour, string id)
+    /// <summary>Where the way to a place that is not in the picture leaves the part of it that is free, and which way that is.</summary>
+    private (Vector2 Spot, Vector2 Way) Edge(Vector3 at)
     {
         var local = _camera!.GlobalTransform.AffineInverse() * at;
         var way = new Vector2(local.X, -local.Y);
@@ -849,7 +976,12 @@ public partial class TagLayer : HudPart
         if (way.LengthSquared() < 0.001f) way = Vector2.Down;
         else if (local.Z < 0 && See(at, out var on)) way = on - Home.Size / 2f;
         way = way.Normalized();
+        return (Rim(way), way);
+    }
 
+    /// <summary>Where one going that way from the middle comes to the edge of what the panels leave free.</summary>
+    private Vector2 Rim(Vector2 way)
+    {
         var middle = Home.Size / 2f;
         var top = Slate ? BattleHud.Ceiling + 8 : 88;
         var room = new Rect2(26, top, Home.Size.X - 52, Home.Size.Y - top - (Slate ? SlateFoot.Tall + 44 : 112));
@@ -858,7 +990,13 @@ public partial class TagLayer : HudPart
         if (way.X < -0.001f) reach = Mathf.Min(reach, (room.Position.X - middle.X) / way.X);
         if (way.Y > 0.001f) reach = Mathf.Min(reach, (room.End.Y - middle.Y) / way.Y);
         if (way.Y < -0.001f) reach = Mathf.Min(reach, (room.Position.Y - middle.Y) / way.Y);
-        var spot = middle + way * reach;
+        return middle + way * reach;
+    }
+
+    private void Pointer(Vector3 at, string words, Color colour, string id)
+    {
+        var middle = Home.Size / 2f;
+        var (spot, way) = Edge(at);
 
         // An arrow at the edge and the name inside of it. They step out of the way of tags together: a name by itself says nothing of where.
         var wide = HudStyle.Width(words, Strong, 13);

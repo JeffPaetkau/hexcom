@@ -635,7 +635,11 @@ public sealed partial class Playback
             result = down ? _stage.IsOurs(target) ? $"{NameOf(target)} is down" : "Down" : damage > 0 ? $"{count}, {damage} damage" : count;
         }
         var ours = _stage.IsOurs(first.Shooter);
-        return new Exchange(Capital(NameOf(first.Shooter)), Face?.Invoke(first.Shooter), ours, Capital(NameOf(target)), Face?.Invoke(target), how, result, outcome, _stage.IsOurs(target));
+        return new Exchange(Capital(NameOf(first.Shooter)), Face?.Invoke(first.Shooter), ours, Capital(NameOf(target)), Face?.Invoke(target), how, result, outcome, _stage.IsOurs(target))
+        {
+            // Whoever is not drawn is not marked either; the round went where everybody saw it go.
+            ShooterAt = Drawn(first.Shooter)?.Chest, TargetAt = Drawn(target)?.Chest ?? first.End.ToVector(),
+        };
     }
 
     private readonly StandardMaterial3D _kept = ShotLine.Kept();
@@ -668,8 +672,9 @@ public sealed partial class Playback
         var to = landing.At;
         Reveal(to);
         _marks.Ripple(from, 4f, MarkSide.Theirs);
-        var viewer = _stage.OwnOf(_stage.Viewer) is { } own ? At(own.Hex) : to;
-        _hud.AddLog(new LogLine($"A shot from the {Bearings.Words(Bearings.From(viewer, from))}.", LogKind.Warning));
+        // To the nearest of eight, in words and on the picture alike, and seen from where it went: no more is known of it than that.
+        var wind = Mathf.PosMod(Mathf.Round(Bearings.From(to, from) / 45f) * 45f, 360f);
+        _hud.AddLog(new LogLine($"A shot from the {Bearings.Words(wind)}.", LogKind.Warning));
         PastThem(s.Family == Family.Energy ? Gun.EnergyRifle : Gun.GuardRifle, from, new[] { (to, s.StruckSoldier, !landing.Lost) }, null);
         HoldFor(_effects.Fire(s.Family == Family.Energy ? Gun.EnergyRifle : Gun.GuardRifle, from, new[] { landing }, MarkSide.Theirs), 4, () =>
         {
@@ -678,7 +683,11 @@ public sealed partial class Playback
             var lost = _waiting.TakeWhile(i => i is not (Snapshot or ShotFired or ShotGlimpsed)).OfType<WentDown>().Any(d => d.Soldier == hurt);
             _hud.ShowExchange(new Exchange("Somebody unseen", null, false, hurt is { } h2 ? NameOf(h2) : "The squad", hurt is { } h3 ? Face?.Invoke(h3) : null,
                 s.Family == Family.Energy ? "Energy weapon" : "Gunfire", lost ? $"{NameOf(hurt!.Value)} is down" : hurt is null ? "Missed" : $"Hit, {damage} damage",
-                lost ? ExchangeResult.Down : hurt is null ? ExchangeResult.Miss : ExchangeResult.Hit, true));
+                lost ? ExchangeResult.Down : hurt is null ? ExchangeResult.Miss : ExchangeResult.Hit, true)
+                {
+                    // Only what everybody can see: the man hit, or the hole. A round that hit nothing ends in the air behind whoever it was meant for, on the true line.
+                    CameFrom = wind, TargetAt = s.StruckSoldier is { } h4 ? Drawn(h4)?.Chest : s.Struck == Struck.Nothing ? null : to,
+                });
             AddChild(new ShotLine(from, to, false, s.StruckSoldier is not null, _eye.Away));
             Hold(0.25);
         });

@@ -429,6 +429,7 @@ public sealed partial class HandTest : Node
             Check("a click on the ground sets it and ends his turn", _referee.Busy || _referee.View.LogLength > log);
 
             // Now let turns go by with the end-turn key, answering whatever is asked.
+            _mayEnd = true;
             for (var turns = 0; turns < 6 && _referee.Battle.Phase != Phase.Over; turns++)
             {
                 await Ours();
@@ -476,6 +477,7 @@ public sealed partial class HandTest : Node
         foreach (var line in _said) GD.Print(line);
         foreach (var (key, where) in _pressed.OrderBy(p => p.Key)) GD.Print($"hand: key {(int)(key - Key.Key0)} did its own thing in {where.Count} situations: {string.Join("; ", where)}");
         GD.Print($"hand: {_bars} bars in sight and {_greys} grey ones were right, {_used} times a reaction was told as used");
+        GD.Print($"hand: {_ticks} shots marked at whoever fired, {_winds} by the wind alone");
         GD.Print($"hand: {_watchers} said to see him there, {_earlier} times one seen earlier, {_somebodies} times somebody not made out");
         GD.Print($"hand: {_step} steps, {_failed} failed");
         _leave(_failed > 0 ? 4 : 0);
@@ -600,7 +602,11 @@ public sealed partial class HandTest : Node
 
     private async Task Frames(int n)
     {
-        for (var i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        for (var i = 0; i < n; i++)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            Marked();
+        }
     }
 
     /// <summary>Until an order is wanted, answering reactions with the space bar on the way.</summary>
@@ -609,7 +615,11 @@ public sealed partial class HandTest : Node
         await Frames(3);
         for (var i = 0; i < 6000 && !_intent.Open; i++)
         {
-            if (_referee.Battle.Phase == Phase.Over && !_referee.Busy) return;
+            if (_referee.Battle.Phase == Phase.Over && !_referee.Busy)
+            {
+                if (_mayEnd) return;
+                throw new InvalidOperationException($"the raid was over in round {_referee.Battle.Round}, before this test had done its work: it needs another seed");
+            }
             if (_intent.Offer is { } offer)
             {
                 await Frames(40);
@@ -627,6 +637,24 @@ public sealed partial class HandTest : Node
         Healths();
         Shots();
         Strangers();
+    }
+
+    /// <summary>What has to be tried has been, and only turns are played on.</summary>
+    private bool _mayEnd;
+
+    private Exchange? _marked;
+    private int _ticks, _winds;
+
+    /// <summary>A shot is marked at whoever fired only when he is seen; of somebody unseen one of eight winds is all that may be told. Said only when it is wrong.</summary>
+    private void Marked()
+    {
+        if (_hud.ShotShown is not { } e || e == _marked) return;
+        _marked = e;
+        if (e.Shooter != "Somebody unseen") { _ticks++; return; }
+        _winds++;
+        if (e.ShooterAt is not null || e.CameFrom is not { } wind || Mathf.PosMod(wind, 45f) > 0.01f) Check("of a shot from somebody unseen only the wind is told", false, $"{e.ShooterAt} {e.CameFrom}");
+        // A round that hit nothing ends in the air on the true line: a mark there would lead back to him.
+        if (e.TargetAt is { } at && _referee.Battle.Log.OfType<ShotFired>().Any(s => s.Struck == Struck.Nothing && s.End.ToVector().DistanceTo(at) < 0.3f)) Check("nothing is marked where a round from somebody unseen ends in the air", false, $"{at}");
     }
 
     private int _bars, _greys, _used;
