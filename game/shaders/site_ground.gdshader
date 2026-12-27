@@ -1,6 +1,5 @@
 // The country and the yard. What they look like from above is one painted picture (GroundPaint.cs bakes it); this lays the grain of the stuff
 // over it for when the camera comes close, and lights it. Beyond the picture's edge a plain rule for the same colours carries on to the horizon.
-// Boulders are drawn with it as well, so they grow out of the ground they stand in. COLOR.r is one on a boulder, COLOR.g how deep in its own folds a point is.
 shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
@@ -17,9 +16,8 @@ uniform vec3 straw : source_color = vec3(0.485, 0.440, 0.350);
 uniform vec3 green : source_color = vec3(0.350, 0.345, 0.268);
 uniform vec3 rock_pale : source_color = vec3(0.545, 0.525, 0.490);
 uniform vec3 rock_dark : source_color = vec3(0.330, 0.312, 0.290);
-uniform vec3 lichen : source_color = vec3(0.520, 0.520, 0.440);
 
-const float CONCRETE = 0.0, ROCK = 7.0, DIRT = 8.0, GRAVEL = 9.0, STRAW = 18.0, PACKED = 20.0, MIRE = 21.0, GRIT = 22.0;
+const float CONCRETE = 0.0, ROCK = 7.0, DIRT = 8.0, GRAVEL = 9.0, STRAW = 18.0, PACKED = 20.0, MIRE = 21.0, GRIT = 22.0, BOULDER = 23.0;
 
 varying vec3 at;
 varying vec3 up;
@@ -54,7 +52,7 @@ void fragment() {
 	float rough = 0.93;
 	float specular = 0.25;
 	float sky = mask.b;
-	float steep = COLOR.r > 0.5 ? 1.0 : smoothstep(0.78, 0.62, up.y) * (1.0 - mapped);
+	float steep = smoothstep(0.78, 0.62, up.y) * (1.0 - mapped);
 
 	if (steep < 1.0) {
 		vec2 bump = vec2(0.0);
@@ -130,42 +128,40 @@ void fragment() {
 				bump += (texture(surface_soft, vec3(q, CONCRETE)).xy * 2.0 - 1.0) * 0.6 * close;
 			}
 		}
-		// Damp, then standing water: flat, dark, and with the sky in it.
-		float water = smoothstep(0.48, 0.86, mask.a);
-		rough = mix(rough, 0.60, smoothstep(0.1, 0.5, mask.a));
-		rough = mix(rough, 0.07, water);
-		specular = mix(specular, 0.75, water);
+		// Damp, then standing water. Water has no colour of its own: from above one sees the dark mud under it, and the sky only at a flat angle.
+		float water = smoothstep(0.47, 0.57, mask.a);
+		float rim = smoothstep(0.22, 0.44, mask.a);
+		colour *= mix(1.0, 0.66, rim * (1.0 - mask.g * 0.5));
+		colour = mix(colour, colour * vec3(0.80, 0.77, 0.70), water);
+		rough = mix(rough, 0.42, rim);
+		rough = mix(rough, 0.05, water);
+		specular = mix(specular, 0.34, max(water, rim * 0.8));
 		bump *= 1.0 - water;
 		vec3 n = normalize(vec3(bump, 1.0));
 		world_n = normalize(vec3(n.x, 0.0, -n.y) + up * n.z);
 	}
 
-	// Rock, from three sides: boulders, and cliffs a long way off.
+	// Cliffs, a long way off, from three sides.
 	if (steep > 0.01) {
-		vec3 w = pow(abs(up), vec3(4.0));
+		// Which side a facet is painted from is asked of the facet, not of its smoothed normal: these are a few big triangles, and painted from the side they do not face
+		// the picture is drawn out into bands.
+		vec3 face = normalize((INV_VIEW_MATRIX * vec4(cross(dFdx(VERTEX), dFdy(VERTEX)), 0.0)).xyz);
+		vec3 w = pow(abs(face), vec3(6.0));
 		w /= w.x + w.y + w.z;
-		float k = COLOR.r > 0.5 ? 2.3 : 22.0;
-		vec3 q = at / k;
-		vec3 a = texture(albedo_soft, vec3(q.zy * vec2(1.0, -1.0), ROCK)).rgb * w.x + texture(albedo_soft, vec3(q.xz, ROCK)).rgb * w.y + texture(albedo_soft, vec3(q.xy * vec2(1.0, -1.0), ROCK)).rgb * w.z;
-		vec3 sx = texture(surface_soft, vec3(q.zy * vec2(1.0, -1.0), ROCK)).rgb, sy = texture(surface_soft, vec3(q.xz, ROCK)).rgb, sz = texture(surface_soft, vec3(q.xy * vec2(1.0, -1.0), ROCK)).rgb;
+		vec3 q = at / 34.0;
+		vec2 qx = q.zy * vec2(1.0, -1.0), qy = q.xz, qz = q.xy * vec2(1.0, -1.0);
+		vec3 a = texture(albedo_soft, vec3(qx, BOULDER)).rgb * w.x + texture(albedo_soft, vec3(qy, BOULDER)).rgb * w.y + texture(albedo_soft, vec3(qz, BOULDER)).rgb * w.z;
+		vec3 b = texture(albedo_soft, vec3(qx.yx * 0.23, ROCK)).rgb * w.x + texture(albedo_soft, vec3(qy * 0.23, ROCK)).rgb * w.y + texture(albedo_soft, vec3(qz.yx * 0.23, ROCK)).rgb * w.z;
+		vec3 sx = texture(surface_soft, vec3(qx, BOULDER)).rgb, sy = texture(surface_soft, vec3(qy, BOULDER)).rgb, sz = texture(surface_soft, vec3(qz, BOULDER)).rgb;
 		vec3 nx = vec3(0.0, sx.y * 2.0 - 1.0, sx.x * 2.0 - 1.0), ny = vec3(sy.x * 2.0 - 1.0, 0.0, 1.0 - sy.y * 2.0), nz = vec3(sz.x * 2.0 - 1.0, sz.y * 2.0 - 1.0, 0.0);
 		vec3 rock_n = normalize(up + (nx * w.x + ny * w.y + nz * w.z) * 0.9);
-		vec3 blot = texture(noise_map, at.xz * 0.21 + at.y * vec2(0.17, -0.13)).rgb, speck = texture(noise_map, at.xz * 0.9 + at.y * vec2(0.7, 0.4)).rgb;
-		float tone = dot(a, vec3(0.333));
-		vec3 stone = mix(rock_dark, rock_pale, clamp(0.25 + 1.1 * (tone - 0.35) + 0.55 * (blot.r - 0.4), 0.0, 1.0));
-		// Rain has bleached the tops; black algae runs down the faces; lichen in blots where the light comes.
+		float tone = dot(a, vec3(0.20)) + dot(b, vec3(0.133));
+		vec3 stone = mix(rock_dark, rock_pale, clamp(0.30 + 1.5 * (tone - 0.46), 0.0, 1.0));
 		stone *= mix(0.80, 1.10, smoothstep(-0.2, 0.9, up.y));
-		stone *= 1.0 - 0.34 * smoothstep(0.55, 0.8, texture(noise_map, vec2((at.x + at.z) * 0.7, at.y * 0.09)).g) * (1.0 - smoothstep(0.3, 0.8, up.y));
-		stone = mix(stone, lichen, 0.55 * smoothstep(0.62, 0.70, blot.g * 0.6 + speck.g * 0.42) * smoothstep(0.1, 0.6, up.y));
-		stone *= mix(0.86, 1.12, speck.r);
-		if (COLOR.r > 0.5) {
-			// Folds hold shade and dirt; the foot is stained by the soil it stands in.
-			stone *= mix(0.42, 1.0, COLOR.g);
-			stone = mix(stone, colour * 0.92, (1.0 - smoothstep(0.0, 0.30, COLOR.b + 0.18 * (speck.g - 0.5))) * 0.65);
-			sky = mix(0.45, 1.0, COLOR.g) * mix(0.55, 1.0, smoothstep(0.0, 0.5, COLOR.b));
-		} else {
-			stone *= mix(0.65, 1.10, smoothstep(0.30, 0.56, texture(noise_map, vec2((at.x - at.z) * 0.016, at.y * 0.0035)).r));
-		}
+		// Water has run down the face. Looked up along the face, once for either way it can look: by any one measure across both, the runs fold over where it turns.
+		vec2 fall = vec2(0.021, 0.0042);
+		float run = mix(texture(noise_map, vec2(at.x, at.y) * fall).r, texture(noise_map, vec2(at.z + 37.0, at.y) * fall).r, smoothstep(0.35, 0.65, abs(face.x) / (abs(face.x) + abs(face.z) + 0.001)));
+		stone *= mix(0.74, 1.08, smoothstep(0.30, 0.60, run));
 		colour = mix(colour, stone, steep);
 		world_n = normalize(mix(world_n, rock_n, steep));
 		rough = mix(rough, 0.92, steep);

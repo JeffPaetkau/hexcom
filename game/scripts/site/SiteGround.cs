@@ -129,9 +129,22 @@ internal static class SiteGround
     private sealed class Lump
     {
         public readonly List<Vector3> V = new(), N = new();
-        public readonly List<Color> C = new();
+        public readonly List<Vector2> Uv = new(), Uv2 = new();
         public readonly List<int> I = new();
-        public ArrayMesh Mesh(Material material) => SiteGround.Mesh(V.ToArray(), N.ToArray(), C.ToArray(), I.ToArray(), material);
+        public ArrayMesh Mesh(Material material)
+        {
+            var a = new Godot.Collections.Array();
+            a.Resize((int)Godot.Mesh.ArrayType.Max);
+            a[(int)Godot.Mesh.ArrayType.Vertex] = V.ToArray();
+            a[(int)Godot.Mesh.ArrayType.Normal] = N.ToArray();
+            a[(int)Godot.Mesh.ArrayType.TexUV] = Uv.ToArray();
+            a[(int)Godot.Mesh.ArrayType.TexUV2] = Uv2.ToArray();
+            a[(int)Godot.Mesh.ArrayType.Index] = I.ToArray();
+            var mesh = new ArrayMesh();
+            mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, a);
+            mesh.SurfaceSetMaterial(0, material);
+            return mesh;
+        }
     }
 
     /// <summary>Loose stones, dry grass and a few low bushes. The grass stands where the painted ground says it does.</summary>
@@ -153,7 +166,7 @@ internal static class SiteGround
             if (rng.NextDouble() > want || near < 0) continue;
             var s = 0.07f + (shelf < 0.2 ? 0.10f : wash < 3.4 ? 0.42f : 0.30f) * (float)Math.Pow(rng.NextDouble(), 3.8);
             var basis = new Basis(Vector3.Up, (float)rng.NextDouble() * Mathf.Tau).Scaled(new Vector3(s * 1.3f, s * (0.6f + 0.4f * (float)rng.NextDouble()), s));
-            stones[i % 4].Add(new Transform3D(basis, Ground(site, p, -0.12f * s)));
+            stones[i % 4].Add(new Transform3D(basis, Ground(site, p, -0.26f * s)));
         }
         // What has come off a boulder in a thousand winters lies at the foot of it, thickest close in.
         foreach (var rock in site.Props.Where(p => p.Look == "rock"))
@@ -162,27 +175,36 @@ internal static class SiteGround
                 double a = rng.NextDouble() * Math.Tau, off = 1.0 + 0.55 * rng.NextDouble() * rng.NextDouble();
                 var p = Plan.ToWorld(rock.Centre, rock.TurnDegrees, Math.Cos(a) * rock.Width / 2 * off, Math.Sin(a) * rock.Depth / 2 * off);
                 var s = 0.05f + 0.27f * (float)Math.Pow(rng.NextDouble(), 3.2);
-                stones[i % 4].Add(new Transform3D(new Basis(Vector3.Up, (float)rng.NextDouble() * Mathf.Tau).Scaled(new Vector3(s * 1.3f, s * (0.6f + 0.4f * (float)rng.NextDouble()), s)), Ground(site, p, -0.22f * s)));
+                stones[i % 4].Add(new Transform3D(new Basis(Vector3.Up, (float)rng.NextDouble() * Mathf.Tau).Scaled(new Vector3(s * 1.3f, s * (0.6f + 0.4f * (float)rng.NextDouble()), s)), Ground(site, p, -0.32f * s)));
             }
 
         // In squares, so that what the camera does not see is not drawn.
         const int square = 32;
         var beds = new Dictionary<(int, int), (List<Transform3D> At, List<Color> Shade)>();
+        // The same tufts again in smaller squares, for as long as the camera is near enough to count the blades.
+        const int close = 12;
+        var beside = new Dictionary<(int, int), (List<Transform3D> At, List<Color> Shade)>();
         for (var i = 0; i < 125000; i++)
         {
             var p = new Point(rng.NextDouble() * 190 - 95, rng.NextDouble() * 190 - 95);
             var near = Near(p);
             var wall = site.Walls.Where(w => w.Foot == 0).Min(w => Plan.DistanceTo(w.A, w.B, p));
             var thick = GroundPaint.Grass(p, Math.Max(1 - near / 0.55, 1 - wall / 0.9));
-            if (near < -0.1 || wall < 0.25 || rng.NextDouble() > thick * (0.35 + 2.2 * Math.Max(0, noise.Fbm(p.X / 2.3 + 90, p.Z / 2.3, 3) + 0.12)) - 0.12 || site.Buildings.Any(b => Plan.Inside(b.Outline, p))) continue;
+            if (near < -0.1 || wall < 0.25 || rng.NextDouble() > thick * (0.35 + 2.2 * Math.Max(0, noise.Fbm(p.X / 2.3 + 90, p.Z / 2.3, 3) + 0.12)) - 0.07 || site.Buildings.Any(b => Plan.Inside(b.Outline, p))) continue;
             var within = OutpostGround.ShelfDistance(p) < 0;
             var s = (within ? 0.40f : 0.45f) + 1.15f * (float)(rng.NextDouble() * rng.NextDouble());
             var key = ((int)Math.Floor(p.X / square), (int)Math.Floor(p.Z / square));
             if (!beds.TryGetValue(key, out var bed)) beds[key] = bed = (new(), new());
-            bed.At.Add(new Transform3D(new Basis(Vector3.Up, (float)rng.NextDouble() * Mathf.Tau).Scaled(new Vector3(s, s * (0.65f + 0.5f * (float)rng.NextDouble()), s)), Ground(site, p, -0.02f)));
+            var stand = new Transform3D(new Basis(Vector3.Up, (float)rng.NextDouble() * Mathf.Tau).Scaled(new Vector3(s, s * (0.65f + 0.5f * (float)rng.NextDouble()), s)), Ground(site, p, -0.02f));
             var t = (float)rng.NextDouble();
             var hay = new Color(0.50f, 0.455f, 0.365f).Lerp(new Color(0.39f, 0.345f, 0.275f), t);
-            bed.Shade.Add(hay.Lerp(new Color(0.40f, 0.41f, 0.28f), (float)Math.Clamp(noise.Fbm(p.X / 17, p.Z / 17, 2) * 1.4 + 0.15 + (within ? 0.2 : 0), 0, 0.75)));
+            var shade = hay.Lerp(new Color(0.40f, 0.41f, 0.28f), (float)Math.Clamp(noise.Fbm(p.X / 17, p.Z / 17, 2) * 1.4 + 0.15 + (within ? 0.2 : 0), 0, 0.75));
+            bed.At.Add(stand);
+            bed.Shade.Add(shade);
+            var by = ((int)Math.Floor(p.X / close), (int)Math.Floor(p.Z / close));
+            if (!beside.TryGetValue(by, out var patch)) beside[by] = patch = (new(), new());
+            patch.At.Add(stand);
+            patch.Shade.Add(shade);
         }
 
         // Bushes, knee high: a man behind one is not hidden, and must not look as if he were.
@@ -206,8 +228,17 @@ internal static class SiteGround
                 kit.Scan("rock-" + "abcd"[k], new Vector3(0, -0.55f, 0), new Vector3(2, 1.5f, 2), 0, new Color(0.57f, 0.565f, 0.55f));
                 into.AddChild(Many($"stones_{k}", kit.Build(paints.Outside, paints.Decals), stones[k], null, 90));
             }
-            var tuft = Tuft(paints.Scrub);
+            var tuft = Grass.Tuft(3, 18, 2, 0.42f, 0.08f, 0.011f, 0.9f);
+            tuft.SurfaceSetMaterial(0, paints.Scrub);
             foreach (var ((x, z), bed) in beds) into.AddChild(Many($"scrub_{x}_{z}", tuft, bed.At, bed.Shade, 70));
+            var blades = Grass.Tuft(3, 34, 5, 0.42f, 0.085f, 0.0068f, 0.9f);
+            blades.SurfaceSetMaterial(0, paints.ScrubNear);
+            foreach (var ((x, z), bed) in beside)
+            {
+                var many = Many($"scrub_beside{x}_{z}", blades, bed.At, bed.Shade, 0);
+                many.VisibilityRangeEnd = Grass.Near + close * 0.75f;
+                into.AddChild(many);
+            }
             into.AddChild(Many("scrub_bushes", Bush(paints.Scrub), bushes, leaves, 110));
         };
     }
@@ -217,30 +248,6 @@ internal static class SiteGround
     private static MultiMeshInstance3D Many(string name, Mesh mesh, List<Transform3D> at, List<Color>? colours, float seen)
     {
         return new MultiMeshInstance3D { Name = name, Multimesh = Litter.Copies(mesh, at, colours), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-    }
-
-    /// <summary>A tuft of dead grass: a dozen blades flopping out of one root, dark at the bottom where they shade each other.</summary>
-    private static ArrayMesh Tuft(Material material)
-    {
-        var rng = new Random(3);
-        var made = new Lump();
-        for (var i = 0; i < 24; i++)
-        {
-            var a = Mathf.Tau * i / 24 + (float)rng.NextDouble() * 0.6f;
-            float reach = 0.06f + 0.30f * Mathf.Pow((float)rng.NextDouble(), 1.4f), tall = 0.09f + 0.24f * (float)(rng.NextDouble() * rng.NextDouble());
-            Vector3 d = new(Mathf.Cos(a), 0, Mathf.Sin(a)), side = new(-d.Z, 0, d.X), root = d * 0.05f + side * 0.05f * (float)(rng.NextDouble() - 0.5);
-            Vector3 bend = root + d * reach * 0.45f + Vector3.Up * tall, tip = root + d * reach + Vector3.Up * tall * (0.55f + 0.5f * (float)rng.NextDouble());
-            var k = made.V.Count;
-            foreach (var (at, wide, shade) in new[] { (root, 0.007f, 0.80f), (bend, 0.0065f, 0.84f), (tip, 0.001f, 0.98f) })
-                foreach (var s in new[] { -1f, 1f })
-                {
-                    made.V.Add(at + side * wide * s);
-                    made.N.Add((Vector3.Up + d * 0.4f).Normalized());
-                    made.C.Add(new Color(shade, shade, shade));
-                }
-            made.I.AddRange(new[] { k, k + 1, k + 2, k + 1, k + 3, k + 2, k + 2, k + 3, k + 4 });
-        }
-        return made.Mesh(material);
     }
 
     /// <summary>A low wiry bush: twigs out of one root with small leaves all over the outside of it.</summary>
@@ -262,7 +269,8 @@ internal static class SiteGround
             {
                 made.V.Add(q);
                 made.N.Add((n + Vector3.Up * 0.5f).Normalized());
-                made.C.Add(new Color(shade, shade, shade));
+                made.Uv.Add(new Vector2((i % 8 + 0.5f) / 8, 0.3f + 0.3f * (made.V.Count % 4) / 4));
+                made.Uv2.Add(new Vector2(shade, 1));
             }
             made.I.AddRange(new[] { k, k + 1, k + 2, k, k + 2, k + 3 });
         }

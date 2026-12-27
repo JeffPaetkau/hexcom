@@ -401,8 +401,12 @@ public partial class SiteView : Node3D
             kit.Box(new Vector3(0, 1.31f, 0.075f), new Vector3(0.11f, 0.11f, 0.02f), Paints.Bone, 0.006f);
             kit.Drum(new Vector3(0, 1.31f, 0.08f), 0.03f, 0.02f, Paints.Black, 10, 0.004f);
             kit.Drum(new Vector3(0, 1.62f, 0.04f), 0.045f, 0.09f, Paints.RedLight with { Lit = Lit.Blink }, 10, 0.012f);
-            kit.Decal(Marks.Notice, new Vector3(0, 1.88f, 0), Vector3.Back, Vector3.Up, 0.26f, 0.26f);
-            kit.Pipe(new[] { new Vector3(0, 1.5f, 0.01f), new Vector3(0, 2.6f, 0.01f) }, 0.012f, Paints.Galvanised, 0.1f, 5);
+            kit.Decal(Marks.Notice, new Vector3(0, 1.86f, 0.032f), Vector3.Back, Vector3.Up, 0.24f, 0.24f);
+            kit.Box(new Vector3(0, 1.86f, 0.026f), new Vector3(0.26f, 0.26f, 0.006f), Paints.Steel, 0.001f);
+            // On a post of its own before the wall, with its cable coming up out of the floor: the wall may be cut away to look into the house, and it stays.
+            kit.Box(new Vector3(0, 1.01f, 0.0f), new Vector3(0.07f, 2.02f, 0.05f), Paints.Galvanised, 0.004f);
+            kit.Box(new Vector3(0, 0.012f, 0.03f), new Vector3(0.20f, 0.024f, 0.16f), Paints.Galvanised, 0.004f);
+            kit.Pipe(new[] { new Vector3(0.055f, 0.0f, 0.01f), new Vector3(0.055f, 1.2f, 0.01f) }, 0.012f, Paints.Rubber, 0.1f, 5);
             kit.Pop();
         }
     }
