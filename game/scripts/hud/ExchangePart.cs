@@ -59,7 +59,7 @@ public partial class ExchangePart : HudPart
     public override void Arrange(Vector2 screen)
     {
         var width = Mathf.Round(_wide.Value);
-        Home = new Rect2(Mathf.Round((screen.X - width) / 2f), 82, width, H);
+        Home = new Rect2(Mathf.Round((screen.X - width) / 2f), BattleHud.Ceiling + 2, width, H);
         Glass.Place(new Rect2(0, 0, width, H));
     }
 

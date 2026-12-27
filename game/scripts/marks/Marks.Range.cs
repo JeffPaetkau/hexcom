@@ -14,7 +14,9 @@ public partial class Marks
     public const float GoodChance = 0.55f, PoorChance = 0.25f;
 
     // Violet is nobody else's: the ways to move are cyan to amber, the enemy is red, the way out green and the smoke white.
-    public static readonly Color ShotGood = new(0.84f, 0.62f, 0.90f), ShotPoor = new(0.68f, 0.60f, 0.86f), ShotHardly = new(0.60f, 0.62f, 0.80f), InSight = new(0.89f, 0.88f, 0.93f);
+    private static readonly bool Cool = Interface.HudStyle.Slate;
+    public static readonly Color ShotGood = Cool ? new(0.60f, 0.88f, 0.94f) : new(0.84f, 0.62f, 0.90f), ShotPoor = Cool ? new(0.52f, 0.74f, 0.80f) : new(0.68f, 0.60f, 0.86f),
+        ShotHardly = Cool ? new(0.50f, 0.62f, 0.67f) : new(0.60f, 0.62f, 0.80f), InSight = Cool ? new(0.80f, 0.86f, 0.87f) : new(0.89f, 0.88f, 0.93f);
 
     private const int PicturesKept = 48;
 
@@ -126,6 +128,7 @@ public partial class Marks
             _range.Set("area", Corner(ground.Area));
             _range.Set("deepest", RangeGround.Deepest);
             _range.Set("arc", _rangeArc);
+            _range.Set("hatched", Cool ? 1f : 0f);
             foreach (var (name, colour) in new[] { ("good", ShotGood), ("poor", ShotPoor), ("hardly", ShotHardly), ("sight", InSight) }) _range.Set(name, colour);
             Cover(_range, ground.Area, ground.Lowest, ground.Highest);
             (_rangeIs, _rangeWas) = (null, null);

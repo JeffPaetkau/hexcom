@@ -116,13 +116,13 @@ public abstract partial class HudPart : Control
     {
         using var part = Stalls.Of("hud.part");
         var step = Mathf.Min((float)delta, 0.05f);
-        var moving = _reveal.Step(step, 18f);
+        var moving = _reveal.Step(step, Slate ? 30f : 18f);
         // Nothing of the battle shows through a page, and nothing on it grows old behind one.
-        Visible = _reveal.Value > 0.01f && (this is HudScreen || !Hud.Covered) && (Study2060.Look is null || this is HudScreen or Study2060);
+        Visible = _reveal.Value > 0.01f && (this is HudScreen || !Hud.Covered) && (Look != "visor" || this is HudScreen or Study2060);
         if (!Visible)
         {
             // The camera still asks where they stand.
-            if (Study2060.Look is not null && _dirty && _reveal.Value > 0.01f) { _dirty = false; Arrange(Hud.Screen); }
+            if (Look == "visor" && _dirty && _reveal.Value > 0.01f) { _dirty = false; Arrange(Hud.Screen); }
             return;
         }
 

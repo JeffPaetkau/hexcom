@@ -15,12 +15,31 @@ namespace Hexcom.Game.Interface;
 /// </remarks>
 public static class HudStyle
 {
-    public static readonly Color Ink = new(0.92f, 0.92f, 0.9f);
-    public static readonly Color Soft = new(0.77f, 0.78f, 0.775f);
-    public static readonly Color Faint = new(0.62f, 0.635f, 0.635f);
+    private static readonly Queue<string> Looks = new(Array.IndexOf(OS.GetCmdlineUserArgs(), "--look") is >= 0 and var i && i + 1 < OS.GetCmdlineUserArgs().Length ? OS.GetCmdlineUserArgs()[i + 1].Split(',') : Array.Empty<string>());
+
+    static HudStyle() => TurnLook();
+
+    /// <summary>Which proposal for the screen of about 2060 is up: "slate", which can be played, "visor", which is a picture only, or null for the interface as it is.</summary>
+    public static string? Look { get; private set; }
+
+    /// <summary>The slate: one instrument along the foot, the place from above beside it, everything in a cool, measured hand.</summary>
+    public static bool Slate { get; private set; }
+
+    /// <summary>Go on to the next look asked for, so that one start gives a picture of each.</summary>
+    public static bool TurnLook()
+    {
+        if (!Looks.TryDequeue(out var next)) return false;
+        Look = next == "now" ? null : next;
+        Slate = Look == "slate";
+        return true;
+    }
+
+    public static Color Ink => Slate ? new(0.90f, 0.945f, 0.95f) : new(0.92f, 0.92f, 0.9f);
+    public static Color Soft => Slate ? new(0.74f, 0.81f, 0.83f) : new(0.77f, 0.78f, 0.775f);
+    public static Color Faint => Slate ? new(0.59f, 0.67f, 0.695f) : new(0.62f, 0.635f, 0.635f);
 
     /// <summary>Our own people, and what is chosen.</summary>
-    public static readonly Color Ours = new(0.68f, 0.79f, 0.83f);
+    public static Color Ours => Slate ? new(0.60f, 0.85f, 0.89f) : new(0.68f, 0.79f, 0.83f);
 
     /// <summary>Their people, where nothing is said of how bad it is.</summary>
     public static readonly Color Theirs = new(0.86f, 0.66f, 0.6f);
@@ -31,8 +50,8 @@ public static class HudStyle
     public static readonly Color Orange = new(0.88f, 0.57f, 0.38f);
     public static readonly Color Red = new(0.86f, 0.41f, 0.35f);
     public static readonly Color Good = new(0.74f, 0.84f, 0.74f);
-    public static readonly Color Dark = new(0.03f, 0.034f, 0.036f);
-    public static readonly Color Hair = new(1f, 1f, 0.98f, 0.17f);
+    public static Color Dark => Slate ? new(0.025f, 0.036f, 0.042f) : new(0.03f, 0.034f, 0.036f);
+    public static Color Hair => Slate ? new(0.60f, 0.85f, 0.89f, 0.24f) : new(1f, 1f, 0.98f, 0.17f);
 
     /// <summary>The colour of what an enemy knows: grey while it is nothing, then amber, orange, red.</summary>
     public static Color Of(Mind mind) => mind switch
@@ -78,7 +97,7 @@ public static class HudStyle
     // ---- Type: one condensed family, and hardly any weight in it: size and grey do the ranking.
 
     private static Font? _file;
-    private static readonly Dictionary<(int, int), Font> Faces = new();
+    private static readonly Dictionary<(int, int, bool), Font> Faces = new();
 
     private static Font File()
     {
@@ -92,11 +111,13 @@ public static class HudStyle
 
     public static Font Face(int weight, int spacing = 0)
     {
-        if (Faces.TryGetValue((weight, spacing), out var face)) return face;
+        if (Faces.TryGetValue((weight, spacing, Slate), out var face)) return face;
         var tag = TextServerManager.GetPrimaryInterface().NameToTag("wght");
         var made = new FontVariation { BaseFont = File(), VariationOpentype = new Godot.Collections.Dictionary { { tag, weight } } };
         if (spacing != 0) made.SpacingGlyph = spacing;
-        Faces[(weight, spacing)] = made;
+        // Every figure as wide as the next, so that a number that runs does not tremble.
+        if (Slate) made.OpentypeFeatures = new Godot.Collections.Dictionary { { TextServerManager.GetPrimaryInterface().NameToTag("tnum"), 1 } };
+        Faces[(weight, spacing, Slate)] = made;
         return made;
     }
 
@@ -287,7 +308,7 @@ public static class HudStyle
 /// </summary>
 public partial class HudGlass : Control
 {
-    private Color _tint = new(HudStyle.Dark, 0.82f), _edge = HudStyle.Hair;
+    private Color _tint = new(HudStyle.Dark, HudStyle.Slate ? 0.86f : 0.82f), _edge = HudStyle.Hair;
 
     public HudGlass()
     {
@@ -307,7 +328,9 @@ public partial class HudGlass : Control
     public override void _Draw()
     {
         DrawRect(new Rect2(Vector2.Zero, Size), _tint);
-        if (_edge.A > 0.003f) this.Outline(new Rect2(Vector2.Zero, Size), _edge);
+        if (_edge.A <= 0.003f) return;
+        if (HudStyle.Slate) this.Measured(Vector2.Zero, Size.X, Size.Y > 60);
+        else this.Outline(new Rect2(Vector2.Zero, Size), _edge);
     }
 }
 

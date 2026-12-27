@@ -9,6 +9,9 @@ namespace Hexcom.Game.Interface;
 /// <summary>Bottom middle: what he can do, each with its sign, its name, its key and its price, and a line above it saying what the lit one is.</summary>
 public partial class ActionBar : HudPart
 {
+    /// <summary>On the slate: what a cell is wide at the least, and the room over the instrument for the line about the one that is lit.</summary>
+    private const float Cell = 66f, Over = 34f;
+
     private const float Least = 64f, Sign = 28f, Tall = 40f + Sign, Head = 28f, Foot = 0f, Between = 12f;
 
     protected override bool Wants(HudState s) => s.Actions.Count > 0 && s.Phase is HudPhase.Orders or HudPhase.Busy;
@@ -57,6 +60,13 @@ public partial class ActionBar : HudPart
 
     public override void Arrange(Vector2 screen)
     {
+        Glass.Visible = !Slate;
+        if (Slate)
+        {
+            const float from = SoldierPanel.Broad, to = EndTurnButton.Broad;
+            Home = new Rect2(from, screen.Y - SlateFoot.Tall - Over, screen.X - from - to, Over + SlateFoot.Tall);
+            return;
+        }
         var width = WidthOf();
         // Middle of the screen, unless the soldier's panel is in the way.
         var left = Mathf.Max((screen.X - width) / 2f, 20 + SoldierPanel.W + 20);
@@ -64,11 +74,48 @@ public partial class ActionBar : HudPart
         Glass.Place(new Rect2(0, Head, width, Tall));
     }
 
-    public override bool Solid => true;
+    // The instrument itself takes the clicks that miss.
+    public override bool Solid => !Slate;
+
+    private static float SlateWide(ActionView a) => Mathf.Max(Cell, HudStyle.Width(NameOf(a), Strong, 15) + 14);
+
+    /// <summary>The same row on the instrument: the sign, the name, the price or the chance, and the key in the corner.</summary>
+    private void PaintSlate()
+    {
+        const float gap = 8f, top = Over + 14;
+        var actions = Ordered();
+        float Before(int i) => i > 0 && Group(actions[i].Kind) != Group(actions[i - 1].Kind) ? gap : 0;
+        var all = actions.Select((a, i) => SlateWide(a) + Before(i)).Sum();
+        var x = Mathf.Round((Home.Size.X - all) / 2);
+        ActionView? told = null;
+        for (var i = 0; i < actions.Count; i++)
+        {
+            var a = actions[i];
+            x += Before(i);
+            var cell = new Rect2(x, Over + 2, SlateWide(a), SlateFoot.Tall - 6);
+            var (selected, hot, refused) = (a.Id == State.Selected || (State.Selected is null && a.Kind == ActionKind.Move), Hot == a.Id, a.Refusal is not null);
+            if (hot || (selected && told is null)) told = a;
+            var ink = refused ? Faint.Fade(0.5f) : selected ? Amber : Ink;
+            if (hot) DrawRect(cell.GrowIndividual(-1, 0, -1, 0), Ours.Fade(0.09f));
+            if (selected) DrawRect(new Rect2(x + 4, Over - 1, cell.Size.X - 8, 2.6f), Amber);
+            var mid = cell.GetCenter().X;
+            this.Icon(HudIcons.Of(a.Kind), new Vector2(mid, top + 17), 27, ink);
+            this.WordsMid(new Vector2(mid, top + 37), NameOf(a), Strong, 15, refused ? Faint.Fade(0.75f) : selected ? Amber : hot ? Ink : Ink.Lerp(Soft, 0.5f));
+            if (a.Chance is { } chance && !refused && State.Target is not null) this.WordsMid(new Vector2(mid, top + 57), Percent(chance), Strong, 15, OfChance(chance));
+            else if (a.Cost is { } cost) this.WordsMid(new Vector2(mid, top + 57), $"{cost}", Body, 15, refused ? Faint.Fade(0.6f) : Soft);
+            this.Words(new Vector2(x + 5, top - 5), KeyOf(a.Kind), Body, 14, Faint.Fade(refused ? 0.7f : 1));
+            if (a.Danger is not null && !refused) this.Icon("warning", new Vector2(cell.End.X - 10, top + 3), 13, Amber);
+            var id = a.Id;
+            Zone(cell, id, refused ? () => Hud.Refuse(id) : () => Hud.RaiseAction(id));
+            x += cell.Size.X;
+        }
+        if (told is not null) PaintLine(told, Home.Size.X);
+    }
 
     protected override void Paint()
     {
         Strength = State.Phase == HudPhase.Busy ? 0.45f : 1f;
+        if (Slate) { PaintSlate(); return; }
         var x = 0f;
         ActionView? told = null;
         var chosen = State.Selected;
@@ -139,8 +186,11 @@ public partial class EndTurnButton : HudPart
 {
     private const float Plain = 172f, H = 48f, Band = 24f;
 
+    /// <summary>What it has of the slate's instrument.</summary>
+    internal const float Broad = 150f;
+
     /// <summary>It grows upwards for a danger, so that the words to press stay where they were; what stands above it asks how tall it is.</summary>
-    internal static float TallOf(HudState s) => H + (s.EndTurnDanger is null ? 0 : Band);
+    internal static float TallOf(HudState s) => Slate ? SlateFoot.Tall - 20 : H + (s.EndTurnDanger is null ? 0 : Band);
 
     public EndTurnButton() => Slide = new Vector2(20, 0);
 
@@ -149,8 +199,26 @@ public partial class EndTurnButton : HudPart
     private string? Kept() => State.EndTurnBanks is not { } bank ? null
         : (State.EndTurnKeepsWhat ?? (State.EndTurnKeeps ? "overwatch" : null)) is { } what ? $"{what} goes on, {bank} saved" : bank > 0 ? $"{bank} saved for reactions" : "nothing saved for reactions";
 
+    public override bool Solid => !Slate;
+
+    private void PaintSlate()
+    {
+        var tall = Home.Size.Y;
+        if (Hot is not null) DrawRect(new Rect2(1, 2, Broad - 1, tall - 6), Ours.Fade(0.09f));
+        DrawRect(new Rect2(0, 14, 1, tall - 28), Hair);
+        this.Words(new Vector2(16, 14), "End turn", Strong, 19, Ink);
+        this.Words(new Vector2(16, 82), "Bksp", Body, 14, Faint);
+        var y = 38f;
+        if (State.EndTurnDanger is { } danger) { this.Words(new Vector2(16, y), Fit(danger, Strong, 15, Broad - 22), Strong, 15, Amber); y += 18; }
+        if (Kept() is { } kept)
+            foreach (var line in Break(kept, Body, 15, Broad - 22)) { if (y < 72) this.Words(new Vector2(16, y), line, Body, 15, State.EndTurnBanks > 0 ? Ours : Faint); y += 18; }
+        Zone(new Rect2(Vector2.Zero, Home.Size), "end", () => Hud.RaiseEndTurn());
+    }
+
     public override void Arrange(Vector2 screen)
     {
+        Glass.Visible = !Slate;
+        if (Slate) { Home = new Rect2(screen.X - Broad, screen.Y - SlateFoot.Tall, Broad, SlateFoot.Tall); return; }
         var wide = Mathf.Clamp(Mathf.Max(HudStyle.Width(State.EndTurnDanger ?? "", Strong, 15), HudStyle.Width(Kept() ?? "", Body, 14)) + 28, Plain, 300);
         var tall = TallOf(State);
         Home = new Rect2(screen.X - 20 - wide, screen.Y - 20 - tall, wide, tall);
@@ -161,6 +229,7 @@ public partial class EndTurnButton : HudPart
     protected override void Paint()
     {
         Strength = State.Phase == HudPhase.Busy ? 0.45f : 1f;
+        if (Slate) { PaintSlate(); return; }
         var (w, top) = (Home.Size.X, 0f);
         if (State.EndTurnDanger is { } danger)
         {

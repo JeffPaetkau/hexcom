@@ -46,7 +46,7 @@ public abstract partial class HudScreen : HudPart
         Origin = new Vector2(Mathf.Round((screen.X - Wide) / 2f), Mathf.Round((screen.Y - 900f) / 2f));
         Glass.Place(new Rect2(Vector2.Zero, screen));
         Glass.Edge = new Color(0, 0, 0, 0);
-        Glass.Tint = new Color(0.045f, 0.049f, 0.05f, 0.93f);
+        Glass.Tint = Slate ? new Color(0.022f, 0.034f, 0.04f, 0.94f) : new Color(0.045f, 0.049f, 0.05f, 0.93f);
     }
 
     /// <summary>A key while this page is up; true if it was used.</summary>
@@ -85,7 +85,7 @@ public abstract partial class HudScreen : HudPart
     protected float Heading(Vector2 at, string words, float width)
     {
         this.Words(at, words, Body, 15, Soft);
-        DrawRect(new Rect2(at.X, at.Y + 20, width, 1), Hair);
+        if (Slate) this.Measured(new Vector2(at.X, at.Y + 20), width, false, 0.35f); else DrawRect(new Rect2(at.X, at.Y + 20, width, 1), Hair);
         return 32;
     }
 
@@ -196,8 +196,8 @@ public partial class BriefingScreen : HudScreen
         Glass.Tint = Later ? new Color(0.02f, 0.032f, 0.038f, 0.58f) : new Color(0.03f, 0.03f, 0.03f, 0.5f);
     }
 
-    /// <summary>The proposal of <see cref="Study2060"/> for this page.</summary>
-    private static bool Later => Study2060.Look is not null;
+    /// <summary>In the hand of the slate.</summary>
+    private static bool Later => Look is not null;
 
     private const float MapW = 900f, MapH = 610f, MapEdge = 14f, MapFoot = 44f;
 
@@ -278,7 +278,7 @@ public partial class BriefingScreen : HudScreen
             DrawRect(new Rect2(Vector2.Zero, Home.Size), new Color(0.02f, 0.02f, 0.02f, 1 - _scene));
             DrawTextureRectRegion(still, new Rect2(Vector2.Zero, Home.Size), new Rect2((size - shown) / 2, shown), new Color(0.4f, 0.4f, 0.4f, _behind.Up * (1 - _scene)));
         }
-        if (Later) Study2060.Column(this, new Rect2(o + new Vector2(-26, 34), new Vector2(leftW + 52, 832)));
+        if (Later) SlateHand.Column(this, new Rect2(o + new Vector2(-26, 34), new Vector2(leftW + 52, 832)));
         else this.Fill(new Rect2(o + new Vector2(-26, 34), new Vector2(leftW + 52, 832)), new Color(Dark, 0.55f));
 
         this.Words(o + new Vector2(0, 52), $"{(v.Kind == "" ? "Mission" : v.Kind)} {v.Title}", Strong, 34, Ink);
@@ -456,7 +456,7 @@ public partial class BriefingScreen : HudScreen
             var dots = _above.Picture!.GetSize() / all.Size;
             DrawTextureRectRegion(_above.Picture, part, new Rect2((part.Position - all.Position) * dots, part.Size * dots), Later ? new Color(0.62f, 0.71f, 0.74f, _above.Up) : new Color(0.74f, 0.74f, 0.74f, _above.Up));
         }
-        if (Later) Study2060.Chart(this, frame, plan, On, scale);
+        if (Later) SlateHand.Chart(this, frame, plan, On, scale);
 
         // A ten metre grid, so distances can be judged.
         for (var x = Mathf.Ceil(plan.Bounds.Position.X / 10) * 10; x <= plan.Bounds.End.X; x += 10)
@@ -519,7 +519,7 @@ public partial class BriefingScreen : HudScreen
                 for (var i = 1; i < line.Count; i++)
                     for (var d = 0f; d < line[i].DistanceTo(line[i - 1]); d += 10) taken.Add(new Rect2(line[i - 1].MoveToward(line[i], d) - new Vector2(5, 5), new Vector2(10, 10)));
             }
-            if (on && Later) { Study2060.Route(this, line, scale, taken); continue; }
+            if (on && Later) { SlateHand.Route(this, line, scale, taken); continue; }
             Trail(line, 20, on ? Amber : Ink.Fade(0.5f), on ? 2.2f : 1.2f, on ? _clock * 14f : 0);
             if (!on) DrawCircle(line[0], 3, Ink.Fade(0.5f));
         }
@@ -693,6 +693,7 @@ public partial class DebriefScreen : HudScreen
     protected override void Page()
     {
         if (View is not { } v) return;
+        if (Slate) SlateHand.Edge(this, Origin + new Vector2(94, 100), 760);
         if (_reading) { PaintAccount(); return; }
         var o = Origin + new Vector2(120, 0);
         const float width = Wide - 240;
@@ -789,6 +790,7 @@ public partial class PauseScreen : HudScreen
     protected override void Page()
     {
         var o = Origin + new Vector2(120, 0);
+        if (Slate) SlateHand.Edge(this, o + new Vector2(-26, 190), 560);
         this.Words(o + new Vector2(0, 200), "Paused", Strong, 34, Ink);
         var y = 268f;
         void Item(string id, string words, string? key, Action click)

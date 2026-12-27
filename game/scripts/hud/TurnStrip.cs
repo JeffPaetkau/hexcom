@@ -9,7 +9,8 @@ namespace Hexcom.Game.Interface;
 /// <summary>Along the top, left of the order of play: the time of night. It runs with everything that is played, and through what is not seen.</summary>
 public partial class ClockPart : HudPart
 {
-    internal const float Left = 400f, W = 136f;
+    internal static float Left => Slate ? 24f : 400f;
+    internal const float W = 136f;
 
     /// <summary>What it says when the battle's clock is at nought, in seconds: the raid begins at a quarter to five in the morning.</summary>
     private const int Began = 4 * 3600 + 46 * 60 + 20;
@@ -73,6 +74,7 @@ public partial class TurnStrip : HudPart
     private const float Scale = 0.6f;
 
     private const float Gap = 22f, RoundMark = 26f, Rule = 37f;
+    private const string Others = "others unseen may act between";
     private string _first = "";
     private float _shift, _fast;
     private double _clock = double.NaN;
@@ -129,7 +131,7 @@ public partial class TurnStrip : HudPart
 
     public override void Arrange(Vector2 screen)
     {
-        const float from = ClockPart.Left + ClockPart.W + 12;
+        var from = Slate ? 572f : ClockPart.Left + ClockPart.W + 12;
         var room = screen.X - 20 - from;
         // By name while there is room for the names; with more of them about, theirs by their marks.
         _brief = WidthOf(false) > room;
@@ -194,13 +196,13 @@ public partial class TurnStrip : HudPart
             var tint = HasCore(slot) ? Gold : slot.Mind is { } mind ? Of(mind) : Soft;
             if (!_brief) this.WordsOver(new Vector2(words, 19), note, Body, 13, slot.Mind == Mind.Unaware ? Faint : tint);
             else if (note != "") DrawRect(new Rect2(x, 21, wide, 2), tint);
-            if (acting) DrawRect(new Rect2(x, Rule - 1, wide, 2), Ink);
+            if (acting) DrawRect(new Rect2(x, Rule - 1, wide, 2), Slate ? Ours : Ink);
             var id = slot.Id;
             Zone(new Rect2(x - 4, 0, wide + 8, Rule), id, () => Hud.RaiseClick(id));
             x += wide;
         }
         // Said once, for whoever wonders what the dots are.
-        if (State.UnknownsMayAct && State.Order.Count > 1) this.WordsOver(new Vector2(10, Rule + 8), "others unseen may act between", Body, 13, Soft.Fade(0.85f));
+        if (State.UnknownsMayAct && State.Order.Count > 1) this.WordsOver(new Vector2(Slate ? Home.Size.X - HudStyle.Width(Others, Body, 13) - 4 : 10, Rule + 8), Others, Body, 13, Soft.Fade(0.85f));
         DrawRect(new Rect2(0, 0, 1.5f, Rule + 6), Ink.Fade(0.9f));
     }
 
@@ -233,11 +235,11 @@ public partial class MissionLine : HudPart
     private static bool Trouble(MissionView m) => m.AlarmRaised || m.ReliefIn is not null;
 
     /// <summary>How far down it reaches, for what stands below it.</summary>
-    public static float Depth(MissionView? mission) => mission is null ? 0 : 38 + (mission.Next is null ? 0 : 20) + (Trouble(mission) ? 24 : 0);
+    public static float Depth(MissionView? mission) => mission is null ? 0 : Slate ? 22 + (mission.Next is null ? 0 : 20) + (Trouble(mission) ? 22 : 0) : 38 + (mission.Next is null ? 0 : 20) + (Trouble(mission) ? 24 : 0);
 
     public override void Arrange(Vector2 screen)
     {
-        Home = new Rect2(20, 10, 360, Depth(State.Mission));
+        Home = Slate ? new Rect2(182, 12, 380, Depth(State.Mission)) : new Rect2(20, 10, 360, Depth(State.Mission));
         Glass.Visible = false;
     }
 
@@ -245,8 +247,10 @@ public partial class MissionLine : HudPart
     {
         if (State.Mission is not { } m) return;
         // For everything along the top, not only for itself: it is the first of them to be drawn.
-        this.ShadeFromTop(new Rect2(-20 - Slide.X * (1 - Reveal), -10, Hud.Screen.X, Trouble(m) ? 124 : 108), 0.95f);
-        this.WordsOver(new Vector2(0, 0), m.Title, Body, 14, Soft);
+        this.ShadeFromTop(new Rect2(-Home.Position.X - Slide.X * (1 - Reveal), -Home.Position.Y, Hud.Screen.X, Trouble(m) ? 124 : 108), 0.95f);
+        if (Slate) DrawRect(new Rect2(0, 2, 1, 34), Hair.Fade(1.6f));
+        if (Slate) DrawSetTransform(new Vector2(14, -17));
+        if (!Slate) this.WordsOver(new Vector2(0, 0), m.Title, Body, 14, Soft);
         this.WordsOver(new Vector2(0, 17), Fit(m.Objective, Strong, 17, 366), Strong, 17, Ink);
         var y = 38f;
         if (m.Next is { } next) { this.WordsOver(new Vector2(0, y), Fit(next, Body, 15, 366), Body, 15, Soft); y += 20; }
@@ -290,7 +294,9 @@ public partial class LogPanel : HudPart
     public override void Arrange(Vector2 screen)
     {
         var height = Open ? Mathf.Min(screen.Y - 330, 420) : 150f;
-        Home = new Rect2(screen.X - 20 - 300, screen.Y - 20 - EndTurnButton.TallOf(State) - 18 - height, 300, height);
+        // On the slate the last few things stand over the picture from above; the long list takes its place.
+        var foot = screen.Y - 20 - EndTurnButton.TallOf(State) - 18 - (Slate && !Open ? SlatePlot.Tall + 8 : 0);
+        Home = new Rect2(screen.X - 20 - 300, foot - height, 300, height);
         Glass.Visible = Open;
         Glass.Place(new Rect2(0, 0, 300, height));
     }
@@ -360,7 +366,7 @@ public partial class BannerPart : HudPart
 
     public override void Arrange(Vector2 screen)
     {
-        Home = new Rect2(screen.X / 2f - 400, 84 + Mathf.Round(_down.Value), 800, 70);
+        Home = new Rect2(screen.X / 2f - 400, BattleHud.Ceiling + 4 + Mathf.Round(_down.Value), 800, 70);
         Glass.Visible = false;
     }
 
