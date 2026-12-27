@@ -49,8 +49,7 @@ func make(path: String, to: String) -> void:
 	print("[make] ", to, " ", head.triangles, " triangles, levels ", levels, " ", error_string(err))
 
 
-# A man is put together of parts (wear.py), each thinned by itself to its own share near by, at ten metres and beyond. Thinned as one he loses whole pieces:
-# the engine throws out what hangs on nothing, and his head and helmet do.
+# A man is put together of parts (wear.py) that come at three levels of detail, each a mesh of its own; the levels lie one behind the other in one list of points.
 func dress(path: String, to: String) -> void:
 	var file := FileAccess.open(path, FileAccess.READ)
 	var head: Dictionary = JSON.parse_string(file.get_buffer(file.get_32()).get_string_from_utf8())
@@ -60,9 +59,12 @@ func dress(path: String, to: String) -> void:
 	for s in sides.size():
 		var all := []; var near := PackedInt32Array(); var far := PackedInt32Array(); var least := PackedInt32Array(); var n := 0
 		for p in sides[s]:
-			for i in p.near: near.append(i + n)
-			for i in p.far: far.append(i + n)
-			for i in p.least: least.append(i + n)
+			var level: PackedInt32Array = [near, far, least][p.level]
+			for i in p.near: level.append(i + n)
+			match p.level:
+				0: near = level
+				1: far = level
+				2: least = level
 			n += p.a[Mesh.ARRAY_VERTEX].size()
 			if all.is_empty(): all = p.a.duplicate()
 			else:
@@ -85,12 +87,9 @@ func block(file: FileAccess, b: Dictionary) -> Dictionary:
 		uv[i] = Vector2(row[k + 10], row[k + 11]); bolt[i] = Vector2(row[k + 12], row[k + 13]); life[i] = Color(row[k + 14], row[k + 15], row[k + 16], row[k + 17])
 	a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = no; a[Mesh.ARRAY_TANGENT] = ta; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_TEX_UV2] = bolt; a[Mesh.ARRAY_COLOR] = life
 	a[Mesh.ARRAY_BONES] = file.get_buffer(n * 16).to_int32_array(); a[Mesh.ARRAY_WEIGHTS] = file.get_buffer(n * 16).to_float32_array()
-	var all := file.get_buffer(int(b.triangles) * 12).to_int32_array(); var steps := levels(a, all); steps.push_front(all)
-	var slack := 0.012 if b.surface == 1 else 0.15                              # clothes may lose a strap's end, a head nothing
-	var near := nearest(steps, b.near, a, slack); var far := nearest(steps, b.far, a, slack)
-	var small := picked(a, [far]); var fewer := levels(small[0], small[1][0]); fewer.push_front(small[1][0]); var least := PackedInt32Array()
-	for i in nearest(fewer, b.least, small[0], slack): least.append(small[2][i])
-	return {"a": a, "near": near, "far": far, "least": least}
+	var all := file.get_buffer(int(b.triangles) * 12).to_int32_array(); var steps := [all]
+	if b.near < b.triangles: steps = levels(a, all); steps.push_front(all)
+	return {"a": a, "level": int(b.level), "near": nearest(steps, b.near, a, 0.15)}
 
 func levels(a: Array, index: PackedInt32Array) -> Array:
 	var whole := a.duplicate(); whole[Mesh.ARRAY_INDEX] = index

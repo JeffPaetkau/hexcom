@@ -36,8 +36,10 @@ def cloth(im):
 
 
 def creases():
-    """Cloth that has been slept in: sharp ridges with soft valleys, as a relief that repeats every 46 cm. Every man wears another part of it."""
-    a, b = field(9, 2.0), field(5, 1.6); h = (1 - np.abs(a)).clip(-1, 1) * .0052 + (1 - np.abs(b + .5 * a)).clip(-1, 1) * .0022 + field(16) * .0016; h = ndimage.gaussian_filter(h, N * .003, mode="wrap"); step = .46 / N
+    """What a bent joint does to cloth: folds that run round the limb and fork, sharp on top and soft between, as a relief that repeats every 46 cm. The limb lies along y. Every man wears another part of it."""
+    lean = lambda f, k: np.stack([np.roll(f[:, i], k * i) for i in range(N)], 1)  # noqa: E731
+    a, b, c = field(6.5, 4.5), lean(field(5, 4.0), 1), lean(field(5, 4.0), -1); fold = lambda f: (1 - np.abs(f)).clip(-.6, 1)  # noqa: E731
+    h = fold(a) * .0050 + np.maximum(fold(b), fold(c)) * .0024 + fold(field(2.2, 2.5)) * .0007 + field(16) * .0012; h = ndimage.gaussian_filter(h, N * .003, mode="wrap"); step = .46 / N
     gx, gy = [(np.roll(h, -1, i) - np.roll(h, 1, i)) / (2 * step) for i in (1, 0)]; n = np.stack([-gx, gy, np.ones_like(h)], 2); return n / np.linalg.norm(n, axis=2, keepdims=True)
 
 

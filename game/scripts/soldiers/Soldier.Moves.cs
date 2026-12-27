@@ -96,7 +96,12 @@ public partial class Soldier
         if (covered > 1e-5f)
         {
             Vector3 way = OnTrail(0.25f) - OnTrail(-0.12f);
-            if (Flat(way) > 0.02f) _drivenDir = _drivenDir.Lerp((way with { Y = 0 }).Normalized(), Mathf.Clamp(covered / 0.12f, 0.15f, 1)).Normalized();
+            if (Flat(way) > 0.02f)
+            {
+                // By the angle: between two opposite ways there is no middle, and he would go on planning his steps for the way he came.
+                Vector3 now = (way with { Y = 0 }).Normalized();
+                _drivenDir = _drivenDir.LengthSquared() < 0.5f ? now : _drivenDir.Rotated(Vector3.Up, _drivenDir.SignedAngleTo(now, Vector3.Up) * Mathf.Clamp(covered / 0.12f, 0.15f, 1)).Normalized();
+            }
             WantsYaw = _drivenYaw;
             float slope = Mathf.Clamp((OnTrail(0.2f).Y - OnTrail(-0.2f).Y) / 0.4f, -1, 1);
             Vector3 dir = _drivenDir, aside = _aside, end = _trail[^1];

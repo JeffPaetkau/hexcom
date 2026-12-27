@@ -29,37 +29,38 @@ like: `docs/look.md`.
 - **Colour**: clothes are baked in grey. `base.a` says what gives them their colour in `soldier.gdshader`: the army's print (1), its webbing colour (.5,
   `SoldierBody.Webbing`), a man's skin (.12), or nothing (0: the colour is baked). `orm.a` is where dust settles. So another print, webbing or
   amount of dirt needs no new bake.
-- **What moves by itself** (off; `--lively` turns it on: the men cost more graphics time than they should without it): vertex colour says how loosely a point hangs (r) and how near it is to the left elbow, the right one, a knee or hip (gba): `life()`
-  in `wear.py`. `SoldierBody.Live` runs one spring a man and measures his joints; the shader lets pouches, pack and hem trail and deepens the creases
-  (`creases_normal`, laid on every man differently) where he bends.
+- **What moves by itself** (`--rigid` turns it off): vertex colour says how loosely a point hangs (r) and how near it is to the left elbow, the right one, a knee or hip (gba): `life()`
+  in `wear.py`. `SoldierBody.Live` runs one spring a man and measures his joints; the shader lets pouches, pack and hem trail and deepens the folds
+  (`creases_normal`: they run round the limb, others on every man) where he bends.
 - **Nothing glows**, and no colour says whose side a man is on: the HUD does. He is told from the ground by light and dark: vest, helmet (`tone`) and boots
   are darker than his cloth.
 - **Hats**: the side turned to his head is left out of the mesh. A crown lower than his skull is taken for that side, and leaves a hole in it.
 - **Decimating flat faces**: Blender's decimator puts vertices anywhere on a perfectly flat face, because every collapse
   there costs nothing; boxes came out torn. `lowpoly.py` shakes the vertices by 0.02 mm first, which cures it.
-- **Levels of detail** change over by pixel size, written by hand in `make_soldiers.gd`: the engine's own measure is so strict that it hardly ever would.
-  Each piece is thinned by itself and may not shrink: thinned as one man he loses what hangs on nothing, his head first. `SoldierDemo --level N` draws
-  only that level and puts it in the picture's name. Look at everybody from play height
-  in a small window after every change (`--view tactical --away 35 --size 1600x900`).
-- Intermediates are in `art/characters/sgt_morgan/cache/tactical/field/` (not committed). A whole build takes about 45 minutes and 6 GB of memory.
-- **Morgan's face goes nowhere near these files.** Only his clothes are read.
+- **Levels of detail**: three meshes of every piece, made by `lowpoly.py` (`carrier`, `carrier:1`, `carrier:2`), each closed, unfolded for itself and baked into its own tile of
+  the sheet: thinning one mesh in the engine opened holes or stopped at the seams of its picture. `make_soldiers.gd` says at what size of a pixel they change over. The print
+  is laid by `wear.bolt()`, rolled round each limb and the same at every level, so nothing jumps. After a change look at every outfit at every level, from where it begins and
+  from half as far: `SoldierDemo --level N` draws only that one, prints its triangles and puts its number in the picture's name.
+- **Webbing**: `gear.webbing()` and, for Morgan's vest and belt, `wear.laid()`: every length of tape faded in its own way, pale where it is rubbed, stitched, dark in the gaps
+  and not in the grooves. `gear.tails()` are the loose ends.
+- **Knee pads** hang on two bones of their own (`wear.padded`, `SoldierBody.Knees`).
 
 ## Graphics time
 
 At 4K on the RTX 3050, five men at 6 to 8 m and nine at 25 m (`--bench 14 --near 5`), nobody else on the card: **1.0 ms more than the men before 26 December** (14.0
-against 13.0; the limit is 1.5). Runs of the same build differ by up to 0.5 ms. A squad man has 33 000 triangles near by, an enemy 24 000. What counts is triangles: sway and folds
-only within 15 m, and a plainer mesh for the shadows, gained nothing that can be measured.
+against 13.05; the limit is 1.5), sway and folds included. Runs of the same build differ by up to 0.5 ms. Triangles near by, at the second level and far off: a squad man
+33 000, 12 700, 3 600; an enemy 24 000, 9 100, 2 800. What counts is triangles: sway and folds only within 15 m, and a plainer mesh for the shadows, gained nothing
+that can be measured.
 
 ## Next: cloth and webbing that do not look moulded
 
 ChatGPT was shown raid pictures at 4K from the soldier's camera (27 December 2026) and took every man for a computer game's. Its reasons, heaviest first,
 and what to do about them:
 
-1. **Cloth**: bulky, angular lumps with the camouflage painted over them; no pull across a bent knee, no pressed folds behind it, no fine wrinkles at the cuff,
-   nothing dented by a strap. -> Creases that run across the pull at knee and elbow instead of any way (`creases` turned by the limb's direction); a finer
+1. **Cloth**: bulky, angular lumps with the camouflage painted over them; nothing dented by a strap. Folds now run round the limb and deepen where it bends. Still to do: a finer
    set at cuffs and waist; the weave as a relief of its own at true size, close by only; cloth pressed in under belt and straps in `cut.py` and `tailor.py`.
-2. **Webbing**: the vest is one solid with grooves. -> Straps with an edge of 2 to 3 mm, stitching, gaps and overlaps in the relief; some loops that sag
-   and curl; pouches that bulge by what is in them; less even dark in the hollows (`orm.r`), so that a gap is dark and a groove is not.
+2. **Webbing**: the vest is one solid with grooves. It now has faded lengths, rubbed edges, stitches, dark gaps and loose ends, but all in the picture: still to do are
+   loops that sag and curl, and pouches that bulge by what is in them, in the mesh.
 3. **Faces**: waxy cheek, hair like a cap, an abrupt neck. They were first on the list before the shadows and weather in `bake.face`.
 4. Postures alike (the movement's side), every material shining alike (roughness: leather, polymer and cloth further apart), limbs too thick.
 

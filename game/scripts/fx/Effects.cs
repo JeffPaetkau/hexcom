@@ -138,8 +138,11 @@ public partial class Effects : Node3D
         Shake = size < 1e-4f ? Shake.None : new Shake(new Vector3(Wobble(t, 0f), Wobble(t, 5.3f), Wobble(t, 9.1f) * 0.5f) * size * 0.45f, Wobble(t, 2.7f) * size * 0.02f);
     }
 
+    private bool _gone;
+
     public override void _ExitTree()
     {
+        _gone = true;
         foreach (var wait in _waiting.ToArray()) wait.TrySetResult();
         _waiting.Clear();
         _due.Clear();
@@ -368,6 +371,7 @@ public partial class Effects : Node3D
     /// <summary>A bang on the ground. The blast is the radius that hurts. Done at the flash.</summary>
     public Task Explode(Vector3 at, float blast)
     {
+        if (_gone) return Task.CompletedTask;                              // the game was closed with it in the air
         Burst?.Invoke(at);
         using var part = Stalls.Of("fx.explode");
         var size = Mathf.Clamp(blast / 3.5f, 0.4f, 2f);

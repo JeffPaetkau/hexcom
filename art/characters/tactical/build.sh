@@ -11,8 +11,8 @@ for s in $steps; do
     heads) for p in heads arms prints; do "$SGT_PYIMG" -I $p.py; done; bash blend.sh rifle.py | grep "^\[rifle\]"; "$SGT_PYIMG" -I rifle.py ;;
     cloth) "$SGT_PYIMG" -I cut.py; for g in jacket shirt tee; do bash blend.sh tailor.py -- $g | grep "^\[tailor\]" & done; wait; "$SGT_PYIMG" -I hang.py; "$SGT_PYIMG" -I shell.py ;;
     gear) "$SGT_PYIMG" -I mesh_gear.py ;;
-    low) "$SGT_PYIMG" -I wrap.py; bash blend.sh lowpoly.py -- jacket shirt tee kit weapons carrier belt trousers boots neckcloth knees 2>&1 | grep -E "^\[low\]|Error" ;;
-    bake) "$SGT_PYIMG" -I wear.py sheet & "$SGT_PYIMG" -I bake.py kit; wait $!; "$SGT_PYIMG" -I bake.py weapons --size 1024 ;;
+    low) "$SGT_PYIMG" -I wrap.py; bash blend.sh lowpoly.py -- jacket shirt tee kit weapons carrier belt trousers boots neckcloth knees gloves {jacket,shirt,tee,kit,carrier,belt,trousers,boots,neckcloth,knees,gloves}:{1,2} 2>&1 | grep -E "^\[low\]|Error" ;;
+    bake) "$SGT_PYIMG" -I wear.py sheet & "$SGT_PYIMG" -I bake.py kit; wait $!; "$SGT_PYIMG" -I wear.py kits; "$SGT_PYIMG" -I bake.py weapons --size 1024 ;;
     men) "$SGT_PYIMG" -I wear.py men ;;
   esac
 done
