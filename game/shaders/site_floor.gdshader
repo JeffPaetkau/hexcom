@@ -24,13 +24,13 @@ void fragment() {
 	vec3 broad = texture(noise_map, at * 0.047).rgb, fine = texture(noise_map, at * 0.37).rgb, grit = texture(noise_map, at * vec2(1.7, 1.3)).rgb;
 	vec3 stone = texture(albedo_map, vec3(at / 2.3, 0.0)).rgb * 2.0;
 	vec4 relief = texture(surface_map, vec3(at / 2.3, 0.0));
-	vec4 sand = texture(surface_map, vec3(at / 0.9, 22.0));
 
 	float worn = smoothstep(0.30, 0.72, plan.r * 0.95 + (fine.g - 0.5) * 0.55 + (grit.r - 0.5) * 0.30);
-	vec3 colour = paint * mix(0.80, 1.14, broad.r * 0.5 + fine.r * 0.5) * mix(vec3(1.0), stone, 1.5) * mix(0.90, 1.10, texture(albedo_map, vec3(at / 0.9, 22.0)).g * 2.0 - 0.5);
+	vec3 colour = paint * mix(0.80, 1.14, broad.r * 0.5 + fine.r * 0.5) * mix(vec3(1.0), stone, 1.5) * mix(0.92, 1.08, relief.w);
 	colour = mix(colour, vec3(dot(paint, vec3(0.36))) * vec3(1.42, 1.37, 1.27) * mix(0.88, 1.12, fine.b) * mix(vec3(1.0), stone, 0.8), worn * 0.75);
 	// Heels and trolleys: short dark strokes, most of them where the traffic is.
-	float strokes = smoothstep(0.66, 0.80, texture(noise_map, vec2(at.x * 0.55 + at.y * 0.12, at.y * 3.1)).g) + smoothstep(0.68, 0.82, texture(noise_map, vec2(at.x * 2.9, at.y * 0.45 - at.x * 0.2)).r);
+	vec2 drawn = texture(noise_map, vec2(at.x * 0.55 + at.y * 0.12, at.y * 3.1)).gr;
+	float strokes = smoothstep(0.66, 0.80, drawn.x) + smoothstep(0.70, 0.84, drawn.y);
 	colour *= 1.0 - 0.38 * clamp(strokes, 0.0, 1.0) * mix(0.25, 1.0, plan.r);
 	// Unswept: dark in the angle, a paler drift before it.
 	float corner = 1.0 - plan.g;
@@ -40,7 +40,7 @@ void fragment() {
 	// And little light gets in there: a lamp overhead throws no shadow of its own, so it is laid on here.
 	colour *= mix(0.40, 1.0, smoothstep(0.0, 0.85, plan.g));
 
-	vec2 bump = (relief.xy * 2.0 - 1.0) * mix(1.0, 0.45, worn) + (sand.xy * 2.0 - 1.0) * mix(0.25, 0.55, yard);
+	vec2 bump = (relief.xy * 2.0 - 1.0) * mix(1.25, 0.65, worn);
 	NORMAL = normalize(TANGENT * bump.x - BINORMAL * bump.y + NORMAL);
 	ALBEDO = colour;
 	ROUGHNESS = clamp(mix(mix(0.74, 0.50, worn), 0.95, yard) + (relief.z - 0.6) * 0.5, 0.2, 1.0);

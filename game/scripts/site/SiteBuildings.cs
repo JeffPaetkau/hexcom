@@ -443,9 +443,10 @@ internal sealed class SiteBuildings
             kit.Pipe(loose, 0.010f, Paints.Rubber.Darker(1.3f), 0.05f, 5);
         }
         // Under the tray, where it has sweated.
-        for (var i = 0; i < 1 + (int)((x1 - x0) / 2.2f); i++) kit.Decal(rng.NextDouble() < 0.3 ? Marks.RustRuns : Marks.Runs, new Vector3(Mathf.Lerp(x0 + 0.2f, x1 - 0.2f, (float)rng.NextDouble()), 2.16f, z), n, Vector3.Up, 0.22f + 0.30f * (float)rng.NextDouble(), 0.98f, new Color(1, 1, 1, 0.55f + 0.3f * (float)rng.NextDouble()), 0, 0.0165f);
+        for (var i = 0; i < 1 + (int)((x1 - x0) / 2.2f); i++) kit.Decal(rng.NextDouble() < 0.3 ? Marks.RustRuns : Marks.Runs, new Vector3(Mathf.Lerp(x0 + 0.27f, x1 - 0.27f, (float)rng.NextDouble()), 2.16f, z), n, Vector3.Up, 0.22f + 0.30f * (float)rng.NextDouble(), 0.98f, new Color(1, 1, 1, 0.55f + 0.3f * (float)rng.NextDouble()), 0, 0.0165f);
         kit.Hung = null;
-        if (rng.NextDouble() < 0.4) kit.Decal(Marks.Cracks, new Vector3(Mathf.Lerp(x0, x1, (float)rng.NextDouble()), 1.9f, z), n, Vector3.Up, 1.0f, 1.3f, new Color(1, 1, 1, 0.5f), 0, 0.004f);
+        // Clear of the ends, or it hangs in the air across the doorway there.
+        if (rng.NextDouble() < 0.4 && x1 - x0 > 1.05f) kit.Decal(Marks.Cracks, new Vector3(Mathf.Lerp(x0 + 0.51f, x1 - 0.51f, (float)rng.NextDouble()), 1.9f, z), n, Vector3.Up, 1.0f, 1.3f, new Color(1, 1, 1, 0.5f), 0, 0.004f);
         if (rng.NextDouble() < 0.5)
         {
             var x = Mathf.Lerp(x0 + 0.2f, x1 - 0.2f, (float)rng.NextDouble());

@@ -343,6 +343,7 @@ public partial class SiteView : Node3D
     private readonly List<(GeometryInstance3D Node, Vector3 Middle, float Round)> _patches = new();
     private readonly List<GeometryInstance3D> _abroad = new();
     private bool _hiding, _shut;
+    private const float ShadowsTo = 130f;
 
     private void NoteOutdoors()
     {
@@ -369,6 +370,12 @@ public partial class SiteView : Node3D
         var here = new Point(eye.X, eye.Z);
         var within = _seen is not null && _plan.At(here) != RoomPlan.Outside && !Site.Buildings.Any(b => _open.Contains(b.Id));
         if (!within && !_hiding) return;
+        if (_hiding != within)
+        {
+            // Shadows are drawn once more for all that is further off than fifty metres. At a window nobody sees whether it has any; up to there they are as sharp as before.
+            Sun.DirectionalShadowMode = within ? DirectionalLight3D.ShadowMode.Orthogonal : DirectionalLight3D.ShadowMode.Parallel2Splits;
+            Sun.DirectionalShadowMaxDistance = within ? 50f : ShadowsTo;
+        }
         _hiding = within;
         foreach (var (node, middle, round) in _patches)
         {
@@ -478,7 +485,7 @@ public partial class SiteView : Node3D
                     var pick = rng.Next(12);
                     if (pick < 4 && _buildings.Boards.Any(b => new Vector2(b.X - (float)x, b.Z - (float)z).Length() < 1.1f)) pick = 11;
                     var tilt = 24 * ((float)rng.NextDouble() - 0.5f);
-                    if (pick == 3 && (m < 0.8 || m > l - 0.8)) pick = 11;
+                    if (pick == 3 && (m < 0.8 || m > l - 0.8) || pick < 3 && (m < 0.55 || m > l - 0.55)) pick = 11;
                     // One extinguisher to a room is what the rules ask for, and what is there.
                     if (pick == 2 && reds.Any(p => p.DistanceTo(stand) < 7)) pick = 11;
                     if (pick == 2) reds.Add(stand);
@@ -716,7 +723,7 @@ public partial class SiteView : Node3D
             var wide = (float)glass.A.DistanceTo(glass.B);
             var day = new SpotLight3D
             {
-                Name = "day-" + glass.Id, LightColor = new Color(0.86f, 0.93f, 1f), LightEnergy = 1.5f + 0.7f * wide, SpotRange = 5.2f, SpotAngle = 62f, SpotAngleAttenuation = 0.7f, SpotAttenuation = 1.3f,
+                Name = "day-" + glass.Id, LightColor = new Color(0.86f, 0.93f, 1f), LightEnergy = 1.5f + 0.7f * wide, SpotRange = 4.4f, SpotAngle = 62f, SpotAngleAttenuation = 0.7f, SpotAttenuation = 1.3f,
                 LightCullMask = MovingLayer | IndoorLayer, LightSpecular = 0.2f, Visible = false,
             };
             AddChild(day);
@@ -779,7 +786,7 @@ public partial class SiteView : Node3D
         Sun = new DirectionalLight3D
         {
             Name = "sun", LightColor = new Color(1f, 0.915f, 0.80f), LightEnergy = SunEnergy, ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits,
-            DirectionalShadowMaxDistance = 130f, DirectionalShadowSplit1 = 0.35f, ShadowBias = 0.04f, ShadowNormalBias = 1.2f, ShadowBlur = 3.0f, LightAngularDistance = 0f,
+            DirectionalShadowMaxDistance = ShadowsTo, DirectionalShadowSplit1 = 0.35f, ShadowBias = 0.04f, ShadowNormalBias = 1.2f, ShadowBlur = 3.0f, LightAngularDistance = 0f,
             DirectionalShadowBlendSplits = false, LightSpecular = 0.8f, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
         };
         AddChild(Sun);
