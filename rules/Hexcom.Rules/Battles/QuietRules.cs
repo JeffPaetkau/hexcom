@@ -44,6 +44,12 @@ public sealed record QuietRules
 
     public double DeadlyMetres { get; init; } = 15;
 
+    /// <summary>
+    /// The same for any shot with it at somebody who has just come face to face with one of them and is not through with staring and what he does about it:
+    /// across a room he has not begun to look for cover.
+    /// </summary>
+    public double StartledMetres { get; init; } = 8;
+
     // ---- gas ----
 
     public bool Gas { get; init; } = true;

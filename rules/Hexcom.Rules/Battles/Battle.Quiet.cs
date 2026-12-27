@@ -28,6 +28,9 @@ public sealed partial class Battle
 
     // ---- the silenced pistol ----
 
+    /// <summary>How little a man is ready for what is coming.</summary>
+    internal enum OffGuard { No, Startled, Unsuspecting }
+
     /// <summary>What a shot costs beyond the shot itself, because the weapon is not in his hands.</summary>
     private int Drawing(Soldier s, bool? sidearm) => s.Sidearm is null || sidearm is null || sidearm == s.Drawn ? 0 : s.Stats.Costs.Handle(Rules.Quiet.Draw);
 
@@ -41,11 +44,20 @@ public sealed partial class Battle
     }
 
     /// <summary>What a round of this does to a man: far more if it is a silenced one, taken with care, at somebody near who suspects nothing.</summary>
-    internal Firearm AsItHits(Firearm weapon, FireMode mode, double metres, bool suspectsNothing)
-        => Deadly(weapon, mode, metres, suspectsNothing) ? weapon with { Damage = (int)Math.Round(weapon.Damage * Rules.Quiet.Unsuspecting) } : weapon;
+    internal Firearm AsItHits(Firearm weapon, FireMode mode, double metres, OffGuard off)
+        => Deadly(weapon, mode, metres, off) ? weapon with { Damage = (int)Math.Round(weapon.Damage * Rules.Quiet.Unsuspecting) } : weapon;
 
-    private bool Deadly(Firearm weapon, FireMode mode, double metres, bool suspectsNothing)
-        => suspectsNothing && weapon.Silenced && metres <= Rules.Quiet.DeadlyMetres && mode == weapon.Modes[^1];
+    private bool Deadly(Firearm weapon, FireMode mode, double metres, OffGuard off)
+        => weapon.Silenced && off switch
+        {
+            OffGuard.Unsuspecting => metres <= Rules.Quiet.DeadlyMetres && mode == weapon.Modes[^1],
+            OffGuard.Startled => metres <= Rules.Quiet.StartledMetres,
+            _ => false,
+        };
+
+    /// <summary>How far off his guard he is, as far as the attacker's side can tell, and still will be when so much time has gone by.</summary>
+    internal OffGuard OffHisGuard(Contact him, Soldier attacker, int after)
+        => SeemsToHaveNoIdeaOf(him, attacker) ? OffGuard.Unsuspecting : him.InView && Startled(_everyone[him.Subject], after) ? OffGuard.Startled : OffGuard.No;
 
     // ---- the knife ----
 

@@ -201,7 +201,7 @@ public sealed partial class SideView
     /// <param name="sidearm">With the second weapon, or not with it; null for the one in his hands. A mode belongs to one of them.</param>
     public ShotPlan? ShotFrom(Soldier soldier, Hex hex, Stance stance, int target, FireMode mode, bool? sidearm = null)
         => ContactsOf(soldier.Id).FirstOrDefault(c => c.Subject == target) is { } c
-            ? _battle.Shot(Field, soldier, hex, stance, _battle.Everyone[target], c.Place, c.Stance, mode, targetLeans: _battle.Leans(c, hex), with: Battle.Chosen(soldier, sidearm), suspectsNothing: _battle.SeemsToHaveNoIdeaOf(c, soldier))
+            ? _battle.Shot(Field, soldier, hex, stance, _battle.Everyone[target], c.Place, c.Stance, mode, targetLeans: _battle.Leans(c, hex), with: Battle.Chosen(soldier, sidearm), off: _battle.OffHisGuard(c, soldier, 0))
             : null;
 
     /// <summary>

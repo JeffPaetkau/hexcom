@@ -191,8 +191,9 @@ public sealed partial class Battle
 
         // How the man holds himself is as plain to him as to whoever of his side has him in view, if it is where he takes him to be himself.
         var known = ContactOf(s.Side, target) is { InView: true } seen && seen.Place == track.Place ? seen : Contact(track);
-        var shot = Shot(FieldOf(s.Side), s, s.Hex, s.Stance, target, track.Place, known.Stance, mode, targetLeans: Leans(known, s.Hex), with: weapon, suspectsNothing: SeemsToHaveNoIdeaOf(known, s));
-        var plan = Priced(s, fire, s.Stats.Costs.Shot(mode.Ap) + Drawing(s, fire.Sidearm) + TurnToShoot(s, s.Hex, s.Facing, track.Place, s.Alertness), Nobody) with { Shot = shot };
+        var price = s.Stats.Costs.Shot(mode.Ap) + Drawing(s, fire.Sidearm) + TurnToShoot(s, s.Hex, s.Facing, track.Place, s.Alertness);
+        var shot = Shot(FieldOf(s.Side), s, s.Hex, s.Stance, target, track.Place, known.Stance, mode, targetLeans: Leans(known, s.Hex), with: weapon, off: OffHisGuard(known, s, price));
+        var plan = Priced(s, fire, price, Nobody) with { Shot = shot };
 
         // Somebody behind him that he was sure of a moment ago he may turn and fire at, and take the chance that the man has gone.
         var behind = !track.InView && track.Certainty >= Rules.Noticing.Alerted && track.Confirmed >= Round - 1

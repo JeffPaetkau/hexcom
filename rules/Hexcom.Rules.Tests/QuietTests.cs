@@ -322,9 +322,13 @@ public class QuietTests
         // Forty-five ticks: the pistol is in time, and so is one aimed shot of the rifle not.
         Assert.True(battle.Plan(new FireOrder(1, "Standard", true)).InTime);
         Assert.False(battle.Plan(new FireOrder(1, "Aimed", false)).InTime);
+        // Three metres from him and still at a loss, he goes down if he is hit at all; the rifle is no better than ever.
+        Assert.True(battle.Plan(new FireOrder(1, "Snap", true)).Shot is { Unsuspecting: true } quick && quick.DownChance == quick.Chance);
+        Assert.True(battle.Plan(new FireOrder(1, "Snap", false)).Shot is { Unsuspecting: false, DownChance: 0 });
         battle.Commit(new FireOrder(1, "Standard", true));
         Settle(battle);
         Assert.Contains(battle.Log, e => e is ShotFired { Shooter: 0, StruckSoldier: 1 });
+        Assert.Contains(battle.Log, e => e is WentDown { Soldier: 1, Quietly: true });
         Assert.DoesNotContain(battle.Log, e => e is ShotFired { Shooter: 1 });
         Assert.Empty(battle.View(Side.Player).Pressing);
     }

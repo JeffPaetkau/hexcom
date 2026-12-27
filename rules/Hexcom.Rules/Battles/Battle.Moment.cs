@@ -45,6 +45,12 @@ public sealed partial class Battle
             _ => PressingKind.AtTheAlarm,
         }, Math.Max(0, d.At - Clock))).ToList();
 
+    /// <summary>Whoever came face to face with one of them and is not through with his first answer to it.</summary>
+    private readonly HashSet<int> _atALoss = new();
+
+    /// <summary>He still will be when so much time has gone by.</summary>
+    private bool Startled(Soldier s, int after) => _atALoss.Contains(s.Id) && TimeToStop(s) >= after;
+
     private bool Stares(Soldier s) => _due.Any(d => d.Who == s && d.Kind == DueKind.Stare);
 
     /// <summary>How long somebody has to be stopped in before what he is at is done, or null. Of one who only stares it is not known what he will do: this is the soonest anything can come of it.</summary>
@@ -99,6 +105,7 @@ public sealed partial class Battle
         var begins = run.Began + chosen.Starts;
         if (chosen.Action == ReactionAction.Hold) begins = Clock + Rules.Quiet.Stares;
         Note(new Stared(who.Id, whom.Id, begins - Clock), Audience(who));
+        _atALoss.Add(who.Id);
         _due.Add(new Due(DueKind.Stare, begins, who, Begin, Array.Empty<Track>()));
 
         void Begin()
@@ -137,6 +144,7 @@ public sealed partial class Battle
     /// <summary>He is hit, or chokes, or has a knife to deal with: whatever he was saying or about to do comes to nothing.</summary>
     private void CutShort(Soldier who, int at)
     {
+        _atALoss.Remove(who.Id);
         var told = new HashSet<DueKind>();
         foreach (var d in _due.Where(d => d.Who == who).ToList())
         {
@@ -161,6 +169,7 @@ public sealed partial class Battle
             if (!next.Who.InPlay) continue;
             Clock = Math.Max(Clock, next.At);
             next.Do();
+            if (_due.All(d => d.Who != next.Who)) _atALoss.Remove(next.Who.Id);
         }
     }
 
@@ -172,6 +181,8 @@ public sealed partial class Battle
             _due.Remove(own);
             own.Do();
         }
+
+        _atALoss.Remove(s.Id);
     }
 
     // ---- stopping him ----
@@ -225,7 +236,7 @@ public sealed partial class Battle
             {
                 var cost = reactor.Stats.Costs.Shot(mode.Ap) + Drawing(reactor, weapon == reactor.Sidearm) + TurnToShoot(reactor, reactor.Hex, reactor.Facing, him.Hex, reactor.Alertness);
                 if (cost > Math.Min(reactor.Bank, within - late) || WeaponRefusal(reactor, mode, weapon) is not null) continue;
-                var shot = Shot(FieldOf(reactor.Side), reactor, reactor.Hex, reactor.Stance, him, him.Hex, him.Stance, mode, targetLeans: Leans(him, reactor.Hex), with: weapon);
+                var shot = Shot(FieldOf(reactor.Side), reactor, reactor.Hex, reactor.Stance, him, him.Hex, him.Stance, mode, targetLeans: Leans(him, reactor.Hex), with: weapon, off: Startled(him, late + cost) ? OffGuard.Startled : OffGuard.No);
                 if (shot.Chance < Rules.Reactions.LeastChance) continue;
 
                 // Any hit stops him. A loud one tells the others that there is shooting, though not who or how many.
