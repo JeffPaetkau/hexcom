@@ -93,7 +93,8 @@ public sealed partial class Playback : Node
     /// <summary>Called for each event as it is played, for whoever keeps count.</summary>
     public event Action<BattleEvent>? Played;
 
-    private float Rate => Mathf.Min(Speed * (Hurrying ? Hurry : Quiet ? Stroll : 1f), _crossings > 0 ? Hurrying ? 3.5f : 1.4f : float.MaxValue);
+    /// <summary>Times real time that things go at now.</summary>
+    public float Rate => Mathf.Min(Speed * (Hurrying ? Hurry : Quiet ? Stroll : 1f), _crossings > 0 ? Hurrying ? 3.5f : 1.4f : float.MaxValue);
 
     /// <summary>How many are on their way over something: it has to be seen that they go over it, however fast the rest is played.</summary>
     private int _crossings;

@@ -44,6 +44,8 @@ public sealed class CommandLine
         HandTest = Has("--hand-test");
         WallWatch = Has("--wall-watch");
         FilmVaults = Has("--film-vaults");
+        Behind = Has("--behind");
+        CameraWatch = Has("--camera-watch");
         QuitTest = Text("--quit-test");
         Headless = DisplayServer.GetName() == "headless";
     }
@@ -134,6 +136,12 @@ public sealed class CommandLine
 
     /// <summary>A picture of every third frame of our own getting over things, as the player has them, into <c>--shots</c>.</summary>
     public bool FilmVaults { get; }
+
+    /// <summary>With the camera behind the soldier, whatever the settings say.</summary>
+    public bool Behind { get; }
+
+    /// <summary>Says at the end how fast the camera moved, and how often he was hidden from it or it was in something.</summary>
+    public bool CameraWatch { get; }
 
     public bool Headless { get; }
 

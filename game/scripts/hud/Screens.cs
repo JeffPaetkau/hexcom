@@ -800,6 +800,7 @@ public partial class PauseScreen : HudScreen
             ("Wheel", "Nearer, further"),
             ("Right drag", "Swing round"),
             ("F", "Back to the soldier"),
+            ("M", "From above or behind him: tap or hold"),
             ("CTRL", "Hold to show everything known"),
             ("Z", "How far he can shoot and see: tap or hold"),
             ("L", "What happened"),

@@ -69,6 +69,7 @@ public partial class RaidScene : Node3D
         _seed = _again ?? _asked.Seed ?? (int)(Time.GetUnixTimeFromSystem() % 100000);
         _again = null;
         _plan = Outpost.Build();
+        if (_asked.Behind) _settings.Behind = true;
         if (_asked.Way is { } way) _settings.Way = way;
         if (_asked.Difficulty is { } level) _settings.Difficulty = level;
         MakeBattle();
@@ -242,7 +243,9 @@ public partial class RaidScene : Node3D
             HoldsPointer = !_asked.Unattended,
         };
         AddChild(_camera);
-        _eye = new CameraWork(_camera);
+        _shoulder = new Shoulder(_camera, _site);
+        _camera.Holder = _shoulder;
+        _eye = new CameraWork(_camera) { Behind = _shoulder };
         _tips = new Tips(_hud, _settings) { Silent = _asked.Scenario is not null };
         _hud.RetryPressed += Again;
     }
@@ -268,7 +271,7 @@ public partial class RaidScene : Node3D
         _cast = new Cast(_stage, _footing, (id, side, role) => _asked.Headless && !_asked.WallWatch ? new PegFigure(side, role ?? Role.Sentry) : new SoldierFigure(wardrobe.Of(id, side, role), solids, barriers));
         AddChild(_cast);
 
-        _playback = new Playback(_referee, _stage, _cast, _eye, _site, _effects, _marks, _hud, _footing) { Instant = _asked.Headless && !_asked.WallWatch };
+        _playback = new Playback(_referee, _stage, _cast, _eye, _site, _effects, _marks, _hud, _footing) { Instant = _asked.Headless && !_asked.WallWatch && !_asked.CameraWatch };
         AddChild(_playback);
         _playback.Played += e =>
         {
@@ -289,6 +292,9 @@ public partial class RaidScene : Node3D
         {
             if (order is MoveOrder) _tips.Done("move");
             if (order is EndTurnOrder) _tips.Done("end");
+            // Held up there by the key it stays until that is let go.
+            if (!_tapped) _shoulder.Rise(false);
+            _shoulder.Ease();
         };
         _intent.Answered += () => _tips.Done("reaction");
         _feed = new HudFeed(_stage, _intent, _survey, _cast, field, _marks, _hud, _footing) { Lap = Lap, Wardrobe = wardrobe };
@@ -517,6 +523,7 @@ public partial class RaidScene : Node3D
         _playback.Speed = _settings.Speed;
         _eye.Follow = _settings.Follow && _asked.Focus is null;
         _camera.EdgePanning = _settings.EdgePan;
+        _shoulder.Switch(_settings.Behind);
         _marks.Style = (ReachStyle)Mathf.Clamp(_settings.ReachStyle, 0, 2);
         _sound[Volume.Master] = _settings.Master;
         _sound[Volume.Effects] = _settings.Effects;
@@ -676,6 +683,7 @@ public partial class RaidScene : Node3D
         _camera.Listening = !_hud.PageOpen;
         if (_retry) Again();
         _eye.Jolt(_effects.Shake);
+        Hang(delta);
 
         if (_started && !_menu && !_over) Carry(delta);
         Lap("carry");
@@ -862,7 +870,7 @@ public partial class RaidScene : Node3D
             var open = _playback.Shown.ContainsKey(building.Id) || (_intent.Cursor is { } c && Plan.Inside(building.Outline, new Rules.Sites.Point(c.X, c.Z)));
             foreach (var actor in _cast.All)
                 open |= actor.Showing != Showing.Hidden && Plan.Inside(building.Outline, new Rules.Sites.Point(actor.Feet.X, actor.Feet.Z));
-            if (open || Hides(building)) _openBuildings.Add(building.Id);
+            if (_shoulder.Holding ? OpenBehind(building) : open || Hides(building)) _openBuildings.Add(building.Id);
         }
         _site.Cutaway(_openBuildings, _camera.Lens.GlobalPosition);
     }
@@ -921,6 +929,7 @@ public partial class RaidScene : Node3D
     {
         // The window outlives the battle, and would keep the whole of it in memory after "try again".
         if (!_asked.Headless) GetWindow().SizeChanged -= Sharpen;
+        _cameraWatch?.Tell();
         if (_opening.Count > 0) GD.Print("the first frames: " + string.Join(' ', _opening));
         foreach (var line in _measures) GD.Print(line);
     }
@@ -963,8 +972,9 @@ public partial class RaidScene : Node3D
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (@event is not InputEventKey { Pressed: true, Echo: false } key || (_asked.Unattended && !_asked.HandTest)) return;
-        switch (key.Keycode)
+        if (@event is not InputEventKey { Echo: false } key || (_asked.Unattended && !_asked.HandTest)) return;
+        if (key.Keycode == Key.M) CameraKey(key.Pressed);
+        if (key.Pressed) switch (key.Keycode)
         {
             case Key.F11:
                 _settings.Windowed = !_settings.Windowed;

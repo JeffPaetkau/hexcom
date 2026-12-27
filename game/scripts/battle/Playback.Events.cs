@@ -47,6 +47,7 @@ public sealed partial class Playback
     /// <summary>Send the camera where an event is about to happen, if it needs to go. True when the event should wait for it.</summary>
     private bool Attend(BattleEvent e)
     {
+        if (_eye.Behind is { Holding: true } behind) return _eye.Follow && AttendBehind(e, behind);
         switch (e)
         {
             case TurnBegan t when _stage.OwnOf(t.Soldier) is { } own:

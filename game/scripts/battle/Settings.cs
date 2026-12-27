@@ -22,6 +22,9 @@ public sealed class Settings
     /// <summary>Whether the camera glides to what happens off screen.</summary>
     public bool Follow { get; set; } = true;
 
+    /// <summary>The camera hangs behind the active soldier instead of over the ground.</summary>
+    public bool Behind { get; set; }
+
     public int ReachStyle { get; set; }
 
     /// <summary>The way in chosen last.</summary>
@@ -53,6 +56,7 @@ public sealed class Settings
         settings.Interface = (float)file.GetValue(Section, "interface", settings.Interface).AsDouble();
         settings.EdgePan = file.GetValue(Section, "edge_pan", settings.EdgePan).AsBool();
         settings.Follow = file.GetValue(Section, "follow", settings.Follow).AsBool();
+        settings.Behind = file.GetValue(Section, "behind", settings.Behind).AsBool();
         settings.ReachStyle = file.GetValue(Section, "reach_style", settings.ReachStyle).AsInt32();
         settings.Difficulty = Mathf.Clamp(file.GetValue(Section, "difficulty", settings.Difficulty).AsInt32(), 0, 2);
         settings.Way = file.GetValue(Section, "way", settings.Way).AsString();
@@ -69,6 +73,7 @@ public sealed class Settings
     {
         new("speed", "Battle speed", OptionKind.Choice, Nearest(Speed), new[] { "Real time", "1.5x", "2x", "3x", "4x" }, "Hold Space while things happen to hurry them."),
         new("follow", "Camera follows the action", OptionKind.Toggle, Follow ? 1f : 0f, null, "Glide to what happens off the screen. Your own hand on the camera always comes first."),
+        new("behind", "Camera behind the soldier", OptionKind.Toggle, Behind ? 1f : 0f, null, "You see about what he sees. Also on M: a tap changes it, held it shows the other view."),
         new("edge", "Pan at the screen's edge", OptionKind.Toggle, EdgePan ? 1f : 0f),
         new("reach", "Movement range drawn as", OptionKind.Choice, ReachStyle, new[] { "Edges", "Contours", "Pool of light" }),
         new("tips", "Tips for a new player", OptionKind.Toggle, Tips ? 1f : 0f, null, "Each is shown once. Turn this off and on again to see them again."),
@@ -94,6 +99,7 @@ public sealed class Settings
         {
             case "speed": Speed = Speeds[Mathf.Clamp((int)value, 0, Speeds.Length - 1)]; break;
             case "follow": Follow = value > 0.5f; break;
+            case "behind": Behind = value > 0.5f; break;
             case "edge": EdgePan = value > 0.5f; break;
             case "reach": ReachStyle = (int)value; break;
             case "difficulty": Difficulty = Mathf.Clamp((int)value, 0, 2); break;
@@ -123,6 +129,7 @@ public sealed class Settings
         file.SetValue(Section, "interface", Interface);
         file.SetValue(Section, "edge_pan", EdgePan);
         file.SetValue(Section, "follow", Follow);
+        file.SetValue(Section, "behind", Behind);
         file.SetValue(Section, "reach_style", ReachStyle);
         file.SetValue(Section, "windowed", Windowed);
         file.SetValue(Section, "tips", Tips);

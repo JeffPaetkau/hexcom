@@ -1,0 +1,472 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Hexcom.Rules.Sites;
+
+namespace Hexcom.Game.Play;
+
+/// <summary>
+/// The lens hung behind and above one of ours, looking the way he looks, like a small drone that keeps him company. It follows him with some
+/// weight, swings round behind him when he turns, comes nearer or rises where something stands in the way, and travels to the next man in an arc
+/// that shows where he is from the last.
+/// </summary>
+public sealed class Shoulder : ILensHolder
+{
+    /// <summary>How far back it hangs, metres from his chest along the way to it, and how near and far the wheel takes it.</summary>
+    private const float Usual = 10f, Nearest = 5f, Furthest = 14.5f;
+
+    /// <summary>How steeply it looks down on him from there, degrees: outdoors, indoors, and at the least when it has to get somebody far off in as well.</summary>
+    private const float Slope = 30f, SlopeIndoors = 52f, Flattest = 17f, Lowest = 10f, Steepest = 80f;
+
+    private const float FieldOfView = 42f;
+
+    /// <summary>How far below the middle of the picture he stands, degrees, and how far above it whatever is watched may be.</summary>
+    private const float Below = 8.4f, MostBelow = 10.2f, MostAbove = 11.5f;
+
+    /// <summary>Seconds it takes to catch up: with where he is, with the way he faces, and with a better place to hang.</summary>
+    private const float AfterHim = 0.32f, AfterTurn = 0.55f, Moving = 0.5f;
+
+    private const float FastestTurn = 170f;
+
+    /// <summary>What a building's roof is drawn above the height it has by the rules.</summary>
+    private const float RoofRoom = 1.4f;
+
+    private readonly Solids _solids, _fences;
+    private readonly SiteView _site;
+    private readonly TacticalCamera _camera;
+
+    private Actor? _him;
+    private float _zoom = Usual, _byHandTurn, _byHandSlope, _handTurn, _handSlope;
+    private Glide _x, _y, _z, _yaw, _slope, _aside, _arm, _pitch;
+    private LensPose _last;
+    private bool _known;
+    private float _chosenAside, _chosenSlope, _chosenArm = Usual, _again;
+    private Vector3 _was, _speed;
+
+    public Shoulder(TacticalCamera camera, SiteView site)
+    {
+        (_camera, _site) = (camera, site);
+        (_solids, _fences) = (new Solids(site), new Solids(site, fences: true));
+    }
+
+    /// <summary>The player has the camera behind the soldier; otherwise it is the free one from above.</summary>
+    public bool On { get; private set; }
+
+    /// <summary>The view from above for a while, without giving up the place behind him: the wheel all the way out, or a key held.</summary>
+    public bool Risen { get; private set; }
+
+    /// <summary>It hangs behind him, or is on its way there.</summary>
+    public bool Holding => On && !Risen && _him is not null;
+
+    /// <summary>Behind whom.</summary>
+    public int? Whom => On ? _him?.Id : null;
+
+    /// <summary>What it keeps in the picture ahead of him instead of what he faces: whom he aims at, who was just seen or heard.</summary>
+    public Vector3? Watch { get; set; }
+
+    /// <summary>Times real time that things are played at: it keeps up with them.</summary>
+    public float Speed { get; set; } = 1f;
+
+    /// <summary>It is travelling from one place to another, and what happens next should wait for it.</summary>
+    public bool OnItsWay => _travel is { } t && t.Share < 0.85f;
+
+    /// <summary>It is there, and has what is to be watched before it.</summary>
+    public bool Ready => !OnItsWay && (_him is not { } him || Watch is null || Math.Abs(Mathf.AngleDifference(_yaw.Now, Facing(him))) < 0.35f);
+
+    public float Away => Holding ? _arm.Now : _camera.Distance;
+
+    // ---- being told ------------------------------------------------------------------------------------------------------------
+
+    public void Switch(bool on)
+    {
+        if (On == on) return;
+        if (on) (On, Risen) = (true, false);
+        else
+        {
+            Lift();
+            On = Risen = false;
+        }
+        Begin();
+    }
+
+    /// <summary>Up to the view from above, over where he is and looking the same way, or down behind him again.</summary>
+    public void Rise(bool up)
+    {
+        if (!On || Risen == up) return;
+        if (up) Lift();
+        Risen = up;
+        if (!up) (_byHandTurn, _byHandSlope) = (0, 0);
+        Begin();
+    }
+
+    public void Rise() => Rise(true);
+
+    private void Lift()
+    {
+        if (_him is not { } him || !Holding) return;
+        var ahead = Ahead(_last.Yaw) * 8f;
+        _camera.Set(new Vector2(him.Feet.X + ahead.X, him.Feet.Z + ahead.Z), Mathf.RadToDeg(_last.Yaw), 52f, 34f);
+        _camera.Settle();
+    }
+
+    /// <summary>Behind this one from now on. From one of ours to another it travels.</summary>
+    public void Follow(Actor? him)
+    {
+        if (him is null || ReferenceEquals(him, _him)) return;
+        var before = _him;
+        _him = him;
+        (_byHandTurn, _byHandSlope, _handTurn, _handSlope) = (0, 0, 0, 0);
+        Watch = null;
+        Place(true);
+        if (Holding && (before is not null || _known)) Begin();
+    }
+
+    /// <summary>The player's hand lets go: back behind him, as he faces.</summary>
+    public void Ease() => (_byHandTurn, _byHandSlope) = (0, 0);
+
+    public void Home()
+    {
+        Rise(false);
+        Ease();
+        _zoom = Usual;
+    }
+
+    public void Zoom(int notches)
+    {
+        var next = _zoom / Mathf.Pow(1.17f, notches);
+        if (next > Furthest * 1.1f && _zoom >= Furthest - 0.01f) Rise(true);
+        else _zoom = Mathf.Clamp(next, Nearest, Furthest);
+    }
+
+    public void Turn(float yaw, float pitch)
+    {
+        _byHandTurn = Mathf.Wrap(_byHandTurn + yaw, -Mathf.Pi, Mathf.Pi);
+        _byHandSlope = Mathf.Clamp(_byHandSlope + Mathf.RadToDeg(pitch), Lowest - Slope, Steepest - Slope);
+    }
+
+    // ---- every frame -----------------------------------------------------------------------------------------------------------
+
+    /// <summary>Where the lens is this frame, or null for where the free camera has it.</summary>
+    public LensPose? Carry(float delta, LensPose free)
+    {
+        if (_him is { } him && delta > 0)
+        {
+            _speed = _speed.Lerp((him.Feet - _was) / delta, 1 - Mathf.Exp(-delta / 0.12f));
+            _was = him.Feet;
+            Think(him, delta);
+            Move(him, delta);
+        }
+
+        var pose = Holding ? Behind() : free;
+        if (_travel is { } way)
+        {
+            // In its own time, however fast the rest is played: this is for the eye. Only when the player hurries things it hurries too.
+            way.At += delta * Mathf.Clamp(Speed / 4f, 1f, 3f);
+            if (way.Share >= 1) _travel = null;
+            else pose = way.Over(pose);
+        }
+        else if (!Holding) (_last, _known) = (pose, true);
+        if (delta > 0) (_velocity, _turning) = ((pose.At - _last.At) / delta, new Vector2(Mathf.AngleDifference(_last.Yaw, pose.Yaw), pose.Pitch - _last.Pitch) / delta);
+        (_last, _known) = (pose, true);
+        return Holding || _travel is not null ? pose : null;
+    }
+
+    /// <summary>At once where it belongs: for a picture.</summary>
+    public void Settle()
+    {
+        _travel = null;
+        Place(true);
+    }
+
+    private static Vector3 Ahead(float yaw) => new(Mathf.Sin(yaw), 0, -Mathf.Cos(yaw));
+
+    private float Facing(Actor him)
+        => Watch is { } at && new Vector2(at.X - him.Feet.X, at.Z - him.Feet.Z).Length() > 1.5f ? Mathf.DegToRad(Bearings.From(him.Feet, at)) : Mathf.DegToRad(him.Bearing);
+
+    private Building? Around(Vector3 at) => _site.Site.Buildings.FirstOrDefault(b => Plan.Inside(b.Outline, new Rules.Sites.Point(at.X, at.Z)));
+
+    /// <summary>
+    /// How steep, how far aside and how far back to hang: as it would like, if nothing is in the way there now nor where he will be in a moment, and
+    /// otherwise the least change that keeps him in sight. What it has settled on it keeps while it will do.
+    /// </summary>
+    private void Think(Actor him, float delta)
+    {
+        if ((_again -= delta) > 0) return;
+        _again = 0.08f;
+        var home = Around(him.Feet);
+        float yaw = Facing(him) + _byHandTurn, slope = Mathf.Clamp(Wished(him, home) + _byHandSlope, Lowest, Steepest);
+        var soon = _speed.LengthSquared() > 0.2f ? him.Chest + (_speed with { Y = 0 }).LimitLength(8f) * 0.35f : him.Chest;
+
+        // He is on his way through a door: it hangs already where it will do on the other side.
+        var next = Around(soon);
+        if (home is not null) (_left, _leftFor) = (home, 0.9f);
+        else if ((_leftFor -= 0.08f) <= 0) _left = null;
+
+        // The lens trails after him, and it is from where it is that he has to be seen.
+        var lag = new Vector3(_x.Now, _y.Now, _z.Now) - him.Chest;
+        float Sees(Vector3 chest, Vector3 way, Building? within)
+        {
+            var whole = lag + way * _zoom;
+            return Mathf.Min(_zoom, Room(chest, whole.Normalized(), whole.Length(), within) * _zoom / whole.Length());
+        }
+
+        var best = float.MaxValue;
+        var most = _byHandTurn != 0 ? 30 : 60;
+        foreach (var (turn, rise, price) in Tries)
+        {
+            if (price >= best) break;
+            if (Math.Abs(turn) > most || slope + rise > Steepest) continue;
+            var way = Arm(yaw + Mathf.DegToRad(turn), slope + rise);
+            var free = Mathf.Min(Sees(him.Chest, way, home), soon == him.Chest ? _zoom : Sees(soon, way, next));
+            // A step nearer is a small thing, most of the way to his neck is not.
+            var short_ = 1 - free / _zoom;
+            var kept = Math.Abs(turn - _chosenAside) < 1 && Math.Abs(rise - _chosenSlope) < 1 ? 0.35f : 0;
+            var cost = price + short_ * short_ * 6 + (free < 3 ? 5 : 0) - kept;
+            if (cost >= best) continue;
+            (best, _chosenAside, _chosenSlope, _chosenArm) = (cost, turn, rise, Mathf.Max(free, 2.2f));
+        }
+
+        // On its way round to there it goes over whatever would come between.
+        _over = 0;
+        var now = _yaw.Now + _handTurn + Mathf.DegToRad(_aside.Now);
+        if (Math.Abs(Mathf.AngleDifference(now, yaw + Mathf.DegToRad(_chosenAside))) < 0.15f) return;
+        var here = House;
+        foreach (var rise in new[] { 0f, 8, 16, 26, 36, 46 })
+        {
+            if (slope + rise > Steepest) break;
+            _over = rise;
+            if (Sees(him.Chest, Arm(now, slope + rise), here) > _zoom * 0.7f) return;
+        }
+        _over = 0;
+    }
+
+    private float _over;
+
+    /// <summary>Turned aside and raised by how many degrees, and how much each is disliked: the least first.</summary>
+    private static readonly (float Turn, float Rise, float Price)[] Tries =
+        new[] { 0f, 12, -12, 25, -25, 40, -40, 60, -60 }.SelectMany(t => new[] { 0f, 8, 16, 26, 36, 46 }.Select(r => (t, r, Math.Abs(t) / 22 + r / 26))).OrderBy(t => t.Item3).ToArray();
+
+    /// <summary>The slope it would have with nothing in the way: flatter when somebody far off has to be in the picture as well.</summary>
+    private float Wished(Actor him, Building? home)
+    {
+        var usual = home is null ? Slope : SlopeIndoors;
+        if (Watch is not { } at) return usual;
+        for (var slope = usual; ; slope -= 1.5f)
+            if (slope <= Flattest || slope - Down(him, at, slope) <= MostBelow + MostAbove) return slope;
+    }
+
+    /// <summary>How far below the level a place is seen from behind him, degrees.</summary>
+    private float Down(Actor him, Vector3 at, float slope)
+    {
+        float up = him.Chest.Y + _zoom * Mathf.Sin(Mathf.DegToRad(slope)) - at.Y - 0.9f;
+        var far = new Vector2(at.X - him.Feet.X, at.Z - him.Feet.Z).Length() + _zoom * Mathf.Cos(Mathf.DegToRad(slope));
+        return Mathf.RadToDeg(Mathf.Atan2(up, far));
+    }
+
+    private static Vector3 Arm(float yaw, float slope) => -Ahead(yaw) * Mathf.Cos(Mathf.DegToRad(slope)) + Vector3.Up * Mathf.Sin(Mathf.DegToRad(slope));
+
+    /// <summary>How far from his chest it is clear this way, up to a limit: of walls, roofs, things and the ground. The walls he is within are cut down for it.</summary>
+    private float Room(Vector3 chest, Vector3 way, float limit, Building? home)
+    {
+        const float part = 0.25f;
+        for (var far = 0.6f; far < limit + 0.4f; far += part)
+            if (Shut(chest + way * far, home, 0.12f)) return Mathf.Max(0, far - part - 0.4f);
+        return limit;
+    }
+
+    private bool Shut(Vector3 at, Building? home, float room)
+    {
+        if (at.Y < _site.GroundAt(at.X, at.Z) + 0.5f) return true;
+        var (deep, name) = _solids.Inside(at);
+        if (deep > -room && !(home is not null && Of(name) == home.Id)) return true;
+        foreach (var b in _site.Site.Buildings)
+            if (b != home && at.Y < Top(b) && Plan.Inside(b.Outline, new Rules.Sites.Point(at.X, at.Z))) return true;
+        return false;
+    }
+
+    private readonly Dictionary<string, float> _tops = new();
+    private Dictionary<string, string?>? _belongs;
+
+    private float Top(Building b)
+        => _tops.TryGetValue(b.Id, out var top) ? top : _tops[b.Id] = _site.GroundAt((float)b.Outline[0].X, (float)b.Outline[0].Z) + (float)b.RoofHeight + RoofRoom;
+
+    private string? Of(string wall) => (_belongs ??= _site.Site.Walls.ToDictionary(w => w.Id, w => w.Building)).GetValueOrDefault(wall);
+
+    private void Move(Actor him, float delta)
+    {
+        // Everything is played faster than life, and so is this.
+        var quick = delta * Mathf.Clamp(Speed / 2f, 1f, 2.5f);
+        _x.To(him.Chest.X, AfterHim, quick);
+        _y.To(him.Chest.Y, AfterHim * 1.4f, quick);
+        _z.To(him.Chest.Z, AfterHim, quick);
+        var yaw = Facing(him);
+        _yaw.To(_yaw.Now + Mathf.AngleDifference(_yaw.Now, yaw), AfterTurn, Mathf.Min(quick, delta * 1.4f), Mathf.DegToRad(FastestTurn));
+        _handTurn += Mathf.AngleDifference(_handTurn, _byHandTurn) * (1 - Mathf.Exp(-(_byHandTurn == 0 ? 3.2f : 16f) * delta));
+        _handSlope = Mathf.Lerp(_handSlope, _byHandSlope, 1 - Mathf.Exp(-(_byHandSlope == 0 ? 3.2f : 16f) * delta));
+        _aside.To(_chosenAside, Moving, quick);
+        _slope.To(Mathf.Clamp(Wished(him, Around(him.Feet)) + Mathf.Max(_chosenSlope, _over), Lowest, Steepest), Moving, quick);
+        _arm.To(_chosenArm, _chosenArm < _arm.Now ? 0.22f : 0.6f, quick);
+        _pitch.To(Looked(him), 0.4f, quick);
+        var clear = Clear();
+        if (clear < 3.5f && _chosenArm > 4.5f && _travel is null && Holding)
+        {
+            // Shut in where it is and there is a good place elsewhere: over to that at once, rather than along the wall.
+            Place(false);
+            Begin();
+            return;
+        }
+        _let = Mathf.Min(_let, _arm.Now + 0.3f);
+        _let = clear < _let ? Mathf.Max(clear, Mathf.Lerp(_let, clear, 1 - Mathf.Exp(-22 * quick))) : Mathf.MoveToward(_let, Furthest, 3 * quick);
+    }
+
+    /// <summary>How far down it looks: him in the lower part of the picture, and whoever is watched under the top of it.</summary>
+    private float Looked(Actor him)
+    {
+        var slope = _slope.Now + _handSlope;
+        var pitch = slope - Below;
+        return Watch is not { } at ? pitch : Mathf.Clamp(Mathf.Min(pitch, Down(him, at, slope) + MostAbove), slope - MostBelow, slope);
+    }
+
+    /// <summary>Everything at once to where it belongs.</summary>
+    private void Place(bool still)
+    {
+        if (_him is not { } him) return;
+        if (still) (_speed, _was) = (Vector3.Zero, him.Feet);
+        _again = 0;
+        (_x, _y, _z, _yaw) = (new(him.Chest.X), new(him.Chest.Y), new(him.Chest.Z), new(Facing(him)));
+        _aside = new(0);
+        Think(him, 1);
+        (_aside, _arm) = (new(_chosenAside), new(_chosenArm));
+        _slope = new(Mathf.Clamp(Wished(him, Around(him.Feet)) + _chosenSlope, Lowest, Steepest));
+        _pitch = new(Looked(him));
+        _let = Clear();
+    }
+
+    private float _let = Furthest, _leftFor;
+    private Building? _left;
+
+    /// <summary>The building he is in, or has only just come out of: it stays open to view until the lens is out of it too.</summary>
+    public Building? House => _him is { } him ? Around(him.Feet) ?? _left : null;
+
+    /// <summary>Whatever it is on its way round, it is never in it: how far out it can be there and be in the open.</summary>
+    private float Clear()
+    {
+        var anchor = new Vector3(_x.Now, _y.Now, _z.Now);
+        var way = Arm(_yaw.Now + _handTurn + Mathf.DegToRad(_aside.Now), Mathf.Clamp(_slope.Now + _handSlope, Lowest, Steepest));
+        var home = House;
+        var arm = _arm.Now;
+        if (!Shut(anchor + way * arm, home, 0.4f)) return Furthest;
+        while (arm > 1.4f && Shut(anchor + way * arm, home, 0.4f)) arm -= 0.2f;
+        float free = arm, shut = arm + 0.2f;
+        for (var i = 0; i < 6; i++)
+        {
+            var middle = (free + shut) / 2;
+            if (Shut(anchor + way * middle, home, 0.4f)) shut = middle;
+            else free = middle;
+        }
+        return free;
+    }
+
+    private LensPose Behind()
+    {
+        var anchor = new Vector3(_x.Now, _y.Now, _z.Now);
+        float yaw = _yaw.Now + _handTurn + Mathf.DegToRad(_aside.Now), slope = Mathf.Clamp(_slope.Now + _handSlope, Lowest, Steepest);
+        var way = Arm(yaw, slope);
+        var home = Around(_him!.Feet);
+        return new LensPose(anchor + way * Mathf.Min(_arm.Now, _let), Mathf.Wrap(yaw, -Mathf.Pi, Mathf.Pi), Mathf.DegToRad(_pitch.Now + _handSlope), FieldOfView);
+    }
+
+    /// <summary>Whether something solid is between a lens and somebody, and whether the lens is in something itself. For checks.</summary>
+    public (bool Hidden, bool Within, string By) Check(Vector3 lens, Actor him)
+    {
+        var home = House;
+        var head = him.Chest + Vector3.Up * 0.4f;
+        var way = lens - head;
+        var far = way.Length();
+        for (var at = 0.6f; at < far; at += 0.1f)
+            if (Shut(head + way / far * at, home, 0))
+                return (true, Shut(lens, home, 0.05f), $"{at:0.0} m off by {(_solids.Inside(head + way / far * at) is { Depth: > 0 } s ? s.Name : "ground or roof")}; turned {_aside.Now:0}>{_chosenAside:0} raised {_slope.Now:0}+{_chosenSlope:0} arm {_arm.Now:0.0}>{_chosenArm:0.0} watching {Watch}");
+        return (false, Shut(lens, home, 0.05f), "");
+    }
+
+    // ---- from one place to another ---------------------------------------------------------------------------------------------
+
+    private Travel? _travel;
+    private Vector3 _velocity;
+    private Vector2 _turning;
+
+    /// <summary>From wherever the lens is now to wherever it belongs now, without a jerk at either end.</summary>
+    private void Begin()
+    {
+        if (!_known) return;
+        var to = Holding ? Behind() : _camera.Own;
+        var gap = _last.At - to.At;
+        var flat = (gap with { Y = 0 }).Length();
+        if (gap.Length() < 0.05f) return;
+        var way = new Travel
+        {
+            Length = Mathf.Clamp(0.85f + gap.Length() * 0.024f, 0.9f, 2f), Gap = gap, Speed = _velocity.LimitLength(60f), Yaw = Mathf.AngleDifference(to.Yaw, _last.Yaw),
+            Pitch = _last.Pitch - to.Pitch, Turning = _turning.LimitLength(3f), Lens = _last.Lens - to.Lens, Hump = Mathf.Max(0, flat - 5) * 0.16f,
+        };
+        // Over the roofs, not through them.
+        for (var i = 1; i < 24; i++)
+        {
+            var share = i / 24f;
+            var at = way.Over(to, share);
+            foreach (var b in _site.Site.Buildings)
+                if (at.At.Y < Top(b) + 0.6f && Plan.Inside(b.Outline, new Rules.Sites.Point(at.At.X, at.At.Z)) && share is > 0.08f and < 0.92f)
+                    way.Hump = Mathf.Min(28, way.Hump + (Top(b) + 0.6f - at.At.Y) / Travel.Hill(share));
+        }
+        _travel = way;
+    }
+
+    private sealed class Travel
+    {
+        public float At, Length, Yaw, Pitch, Lens, Hump;
+        public Vector3 Gap, Speed;
+        public Vector2 Turning;
+
+        public float Share => At / Length;
+
+        public static float Hill(float share) => 16 * share * share * (1 - share) * (1 - share);
+
+        public LensPose Over(LensPose to) => Over(to, Share);
+
+        public LensPose Over(LensPose to, float share)
+        {
+            var hill = Hill(share);
+            var off = new Vector3(Fade(Gap.X, Speed.X, share), Fade(Gap.Y, Speed.Y, share), Fade(Gap.Z, Speed.Z, share));
+            return new LensPose(to.At + off + Vector3.Up * (Hump * hill), Mathf.Wrap(to.Yaw + Fade(Yaw, Turning.X, share), -Mathf.Pi, Mathf.Pi),
+                Mathf.Min(1.45f, to.Pitch + Fade(Pitch, Turning.Y, share) + Mathf.Min(0.45f, Hump * 0.05f) * hill), to.Lens + Fade(Lens, 0, share));
+        }
+
+        /// <summary>From so far off, at such a speed, to nothing at rest: a fifth degree, so that neither end is felt.</summary>
+        private float Fade(float off, float speed, float t)
+        {
+            var v = speed * Length;
+            return ((((-6 * off - 3 * v) * t + 15 * off + 8 * v) * t - 10 * off - 6 * v) * t * t + v) * t + off;
+        }
+    }
+
+    /// <summary>A value that closes on another with a start and a stop, whatever the other does.</summary>
+    private struct Glide
+    {
+        public float Now;
+        private float _speed;
+
+        public Glide(float now) => (Now, _speed) = (now, 0);
+
+        public void To(float goal, float seconds, float delta, float most = float.MaxValue)
+        {
+            var w = 2 / seconds;
+            var x = w * delta;
+            var decay = 1 / (1 + x + 0.48f * x * x + 0.235f * x * x * x);
+            var off = Mathf.Clamp(Now - goal, -most * seconds, most * seconds);
+            var end = Now - off;
+            var t = (_speed + w * off) * delta;
+            _speed = (_speed - w * t) * decay;
+            Now = end + (off + t) * decay;
+        }
+    }
+}
