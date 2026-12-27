@@ -544,11 +544,11 @@ public partial class HudDemo : Node3D
                 state = state with
                 {
                     Selected = "grenade",
-                    Blast = new BlastView { Cost = 35, Caught = new BlastCatch[] { new("Sentry 1", false, 9, 22, 1f, 0.38f), new("Patrolman 2", false, 0, 17, 0.72f, 0.03f, true) { SeenAgo = 2 }, new("Officer", false, 0, 12, 0.4f, 0, true) } },
+                    Blast = new BlastView { Cost = 35, Leaning = true, Caught = new BlastCatch[] { new("Sentry 1", false, 9, 22, 1f, 0.38f), new("Patrolman 2", false, 0, 17, 0.72f, 0.03f, true) { SeenAgo = 2 }, new("Officer", false, 0, 12, 0.4f, 0, true) } },
                 };
                 break;
             case "smoke-ago":
-                state = state with { Selected = "smoke", Smoke = new SmokeView { Cost = 35, ThinsRound = 6, GoneRound = 7, Cuts = new SmokeCut[] { new("Reyes", "Tower watch", 0.8f, 0, true), new("Lindqvist", "Patrolman 2", 0.5f, 0, true, true) { SeenAgo = 2 }, new("Ito", "Sentry 2", 0.6f, 0.25f, false) { SeenAgo = 1 } } } };
+                state = state with { Selected = "smoke", Smoke = new SmokeView { Cost = 35, Leaning = true, ThinsRound = 6, GoneRound = 7, Cuts = new SmokeCut[] { new("Reyes", "Tower watch", 0.8f, 0, true), new("Lindqvist", "Patrolman 2", 0.5f, 0, true, true) { SeenAgo = 2 }, new("Ito", "Sentry 2", 0.6f, 0.25f, false) { SeenAgo = 1 } } } };
                 break;
             case "few":
                 // No grenades and a bipod gun: the numbers keep their actions and the bar closes up.

@@ -21,6 +21,9 @@ public sealed record SmokeView
 
     /// <summary>The chance that it hits something on the way and bursts early, 0 to 1. Said when it is worth saying.</summary>
     public float FallsShort { get; init; }
+
+    /// <summary>He has to lean out for it.</summary>
+    public bool Leaning { get; init; }
     public IReadOnlyList<GivesAway> GivesAway { get; init; } = Array.Empty<GivesAway>();
 
     /// <summary>Why it cannot be thrown there. The panel then shows this instead.</summary>
@@ -51,7 +54,7 @@ public partial class SmokePanel : ThrowPanel
 
     private static List<SmokeCut> Order(SmokeView v) => v.Cuts.OrderByDescending(c => c.Hidden).ThenByDescending(c => c.Before - c.After).Take(Rows).ToList();
 
-    private static int Lines(SmokeView v) => (v.ThinsRound is null ? 0 : 1) + (v.Cuts.Count > 0 ? 1 : 0) + (v.FallsShort >= WorthSaying ? 1 : 0) + v.GivesAway.Count;
+    private static int Lines(SmokeView v) => (v.ThinsRound is null ? 0 : 1) + (v.Cuts.Count > 0 ? 1 : 0) + (v.FallsShort >= WorthSaying ? 1 : 0) + (v.Leaning ? 1 : 0) + v.GivesAway.Count;
 
     protected override float HeightOf()
     {
@@ -94,6 +97,7 @@ public partial class SmokePanel : ThrowPanel
         }
 
         if (Lines(v) > 0) PaintRule(ref y);
+        if (v.Leaning) PaintLeaning(ref y);
         if (v.ThinsRound is { } thins)
             PaintLine(ref y, v.GoneRound is { } gone ? $"Thins in round {thins}, gone in round {gone}" : $"Thins in round {thins}", Soft);
         // Easily forgotten, and the whole price of it.

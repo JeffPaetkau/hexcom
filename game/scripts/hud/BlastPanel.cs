@@ -21,6 +21,9 @@ public sealed record BlastView
     /// <summary>The chance that it hits something on the way and bursts early, 0 to 1. Said when it is worth saying.</summary>
     public float FallsShort { get; init; }
 
+    /// <summary>He has to lean out for it.</summary>
+    public bool Leaning { get; init; }
+
     /// <summary>What it gives away, as for a shot.</summary>
     public IReadOnlyList<GivesAway> GivesAway { get; init; } = Array.Empty<GivesAway>();
 
@@ -65,8 +68,8 @@ public partial class BlastPanel : ThrowPanel
         if (b.Refusal is not null) return RefusedTall;
         if (Warned(b) is not null) height += 24;
         height += b.Caught.Count == 0 ? 30 : 22 + Math.Min(b.Caught.Count, Rows) * Row + Sorted(b).Count(c => c.SeenAgo > 0) * Under + (b.Caught.Count > Rows ? 20 : 0);
-        height += (b.GivesAway.Count + (Short(b) ? 1 : 0)) * 19 + (b.GivesAway.Count > 0 || Short(b) ? 14 : 4);
-        return height + Foot;
+        var lines = b.GivesAway.Count + (Short(b) ? 1 : 0) + (b.Leaning ? 1 : 0);
+        return height + (lines > 0 ? lines * 19 + 14 : 4) + Foot;
     }
 
     protected override void Paint()
@@ -113,7 +116,8 @@ public partial class BlastPanel : ThrowPanel
             if (b.Caught.Count > Rows) { this.Words(new Vector2(Pad, y - 1), $"and {b.Caught.Count - Rows} more", Body, 14, Soft); y += 20; }
         }
 
-        if (Short(b) || b.GivesAway.Count > 0) PaintRule(ref y);
+        if (Short(b) || b.Leaning || b.GivesAway.Count > 0) PaintRule(ref y);
+        if (b.Leaning) PaintLeaning(ref y);
         if (Short(b)) PaintLine(ref y, $"{Percent(b.FallsShort)} to catch on something first", Amber);
         foreach (var away in b.GivesAway) PaintAway(ref y, away);
         PaintThrow(b.Cost, ours ? Red : Ink);
