@@ -100,7 +100,7 @@ internal sealed class Paints
     // The palette, in sRGB. Nothing here is a colour anybody would name: it is primer, galvanising, field drab and whatever twenty summers leave of white.
     private static Color C(float r, float g, float b) => new(r, g, b);
 
-    public static readonly Finish Bone = new(Stuff.Paint, C(0.600f, 0.590f, 0.555f), 0.65f);
+    public static readonly Finish Bone = new(Stuff.Dark, C(0.600f, 0.590f, 0.555f), 0.65f);
     public static readonly Finish Sage = new(Stuff.Paint, C(0.420f, 0.435f, 0.385f), 0.65f);
     public static readonly Finish Slate = new(Stuff.Paint, C(0.345f, 0.350f, 0.350f), 0.6f);
     public static readonly Finish Ochre = new(Stuff.Paint, C(0.560f, 0.450f, 0.235f), 0.65f);

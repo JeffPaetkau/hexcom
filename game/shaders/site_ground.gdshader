@@ -154,9 +154,16 @@ void fragment() {
 		vec3 b = texture(albedo_soft, vec3(qx.yx * 0.23, ROCK)).rgb * w.x + texture(albedo_soft, vec3(qy * 0.23, ROCK)).rgb * w.y + texture(albedo_soft, vec3(qz.yx * 0.23, ROCK)).rgb * w.z;
 		vec3 sx = texture(surface_soft, vec3(qx, BOULDER)).rgb, sy = texture(surface_soft, vec3(qy, BOULDER)).rgb, sz = texture(surface_soft, vec3(qz, BOULDER)).rgb;
 		vec3 nx = vec3(0.0, sx.y * 2.0 - 1.0, sx.x * 2.0 - 1.0), ny = vec3(sy.x * 2.0 - 1.0, 0.0, 1.0 - sy.y * 2.0), nz = vec3(sz.x * 2.0 - 1.0, sz.y * 2.0 - 1.0, 0.0);
-		vec3 rock_n = normalize(up + (nx * w.x + ny * w.y + nz * w.z) * 0.9);
+		vec3 rock_n = up + (nx * w.x + ny * w.y + nz * w.z) * 1.5;
+		// It was laid down in beds, some hard, some soft, none quite level: the hard ones stand out as ledges with the light on them, the soft lie back in their shade.
+		vec2 lean = textureLod(noise_map, at.xz * 0.0016, 5.0).rg;
+		float level = at.y + 16.0 * lean.x;
+		float bed = texture(noise_map, vec2(level * 0.0135, 0.37)).r, thin = texture(noise_map, vec2(level * 0.061, 0.81)).g;
+		float under = texture(noise_map, vec2((level + 1.6) * 0.0135, 0.37)).r * 0.65 + texture(noise_map, vec2((level + 1.6) * 0.061, 0.81)).g * 0.35;
+		float ledge = bed * 0.65 + thin * 0.35;
+		rock_n = normalize(rock_n + vec3(0.0, clamp((ledge - under) * 6.0, -0.6, 0.6), 0.0));
 		float tone = dot(a, vec3(0.20)) + dot(b, vec3(0.133));
-		vec3 stone = mix(rock_dark, rock_pale, clamp(0.30 + 1.5 * (tone - 0.46), 0.0, 1.0));
+		vec3 stone = mix(rock_dark, rock_pale, clamp(0.32 + 2.4 * (tone - 0.46) + 0.7 * (ledge - 0.5), 0.0, 1.0));
 		stone *= mix(0.80, 1.10, smoothstep(-0.2, 0.9, up.y));
 		// Water has run down the face. Looked up along the face, once for either way it can look: by any one measure across both, the runs fold over where it turns.
 		vec2 fall = vec2(0.021, 0.0042);

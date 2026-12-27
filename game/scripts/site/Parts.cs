@@ -88,7 +88,7 @@ internal static partial class Parts
 
     private static Vector3 P(float x, float y, float z) => new(x, y, z);
 
-    private static readonly Finish Locker = new(Stuff.Paint, new Color(0.43f, 0.45f, 0.42f), 0.55f, 0.05f);
+    private static readonly Finish Locker = new(Stuff.Dark, new Color(0.43f, 0.45f, 0.43f), 0.62f, 0.05f);
     private static readonly Finish Plastic = new(Stuff.Dark, new Color(0.19f, 0.19f, 0.19f), 0.5f);
     private static readonly Finish Sheet = new(Stuff.Cloth, new Color(0.80f, 0.79f, 0.74f), 0.95f);
 
@@ -187,7 +187,11 @@ internal static partial class Parts
 
     private static void Desk(Kit k, float w, float d, float h, Random rng)
     {
-        k.Scan("desk", Vector3.Zero, P(w, h, d));
+        // One slab that turns down into its own two ends, with a drawer let into one of them.
+        k.Box(P(0, h - 0.03f, 0), P(w, 0.06f, d), Moulded, 0.025f);
+        foreach (var s in new[] { -1f, 1f }) k.Block(P(s * (w / 2 - 0.20f), 0, 0), P(0.36f, h - 0.05f, d - 0.10f), Moulded.Darker(0.84f), 0.03f);
+        k.Box(P(0, h * 0.56f, d * 0.30f), P(w - 0.7f, h * 0.62f, 0.03f), Moulded.Darker(0.78f), 0.008f);
+        foreach (var z in new[] { -1f, 1f }) foreach (var y in new[] { 0.24f, 0.50f }) { k.Box(P(-w / 2 + 0.20f, y, z * (d / 2 - 0.052f)), P(0.30f, 0.225f, 0.012f), Moulded.Darker(0.94f), 0.005f); k.Box(P(-w / 2 + 0.20f, y + 0.07f, z * (d / 2 - 0.046f)), P(0.16f, 0.022f, 0.012f), Ebon, 0.004f); }
         k.Push(P(0.12f, h, d * 0.22f), 172);
         k.Block(P(0, 0, -0.02f), P(0.2f, 0.015f, 0.15f), Plastic, 0.004f);
         k.Box(P(0, 0.10f, -0.03f), P(0.05f, 0.18f, 0.03f), Plastic, 0.004f);
@@ -198,10 +202,10 @@ internal static partial class Parts
         for (var i = 0; i < 6; i++) k.Decal(Marks.Paper(i), P(-w * (0.18f + 0.24f * (float)rng.NextDouble()), h, d * 0.6f * ((float)rng.NextDouble() - 0.5f)), Vector3.Up, P((float)rng.NextDouble() - 0.5f, 0, 1), 0.21f, 0.29f, null, 0, 0.004f + 0.002f * i);
         for (var i = 0; i < 4; i++) k.Box(P(-w * 0.40f, h + 0.02f + 0.035f * i, d * 0.26f), P(0.24f + 0.02f * (i % 2), 0.033f, 0.31f), i % 2 == 0 ? Paints.Olive : Paints.Slate, 0.003f);
         k.Drum(P(w * 0.38f, h, -d * 0.15f), 0.04f, 0.09f, Paints.Bone, 10, 0.004f);
-        // His own corner of it: a lamp, and a picture in a frame.
+        // His own corner of it: a lamp, one bent bar, and a picture in a frame.
         k.Drum(P(w * 0.40f, h, d * 0.28f), 0.07f, 0.02f, Plastic, 12, 0.004f);
         k.Pipe(new[] { P(w * 0.40f, h, d * 0.28f), P(w * 0.42f, h + 0.26f, d * 0.24f), P(w * 0.33f, h + 0.42f, d * 0.10f) }, 0.009f, Plastic, 0.05f, 6);
-        k.Taper(P(w * 0.32f, h + 0.35f, d * 0.09f), new Vector2(0.15f, 0.15f), new Vector2(0.06f, 0.06f), 0.09f, Paints.Olive, 0.006f);
+        k.Box(P(w * 0.30f, h + 0.42f, d * 0.09f), P(0.34f, 0.022f, 0.05f), Plastic, 0.008f);
         k.Box(P(-w * 0.20f, h + 0.08f, d * 0.34f), P(0.13f, 0.16f, 0.02f), Board.Darker(0.7f), 0.004f);
         k.Push(P(0.15f, 0, -d * 0.5f - 0.04f), 6);
         k.Block(P(0, 0.43f, 0), P(0.44f, 0.05f, 0.42f), Paints.Blanket, 0.02f, true);
@@ -262,8 +266,8 @@ internal static partial class Parts
             for (var i = 0; i <= n; i++)
             for (var j = 0; j <= m; j++)
             {
-                float t = i / (float)n, a = Mathf.Tau * j / m, r = Mathf.Lerp(0.046f, 0.036f, t) * (1 + 0.10f * Mathf.Sin(7 * t * Mathf.Pi + a * 2 + phase)) * (i == 0 ? 0.4f : 1);
-                q[i, j] = hook + P(s * (0.095f + 0.045f * Mathf.SmoothStep(0f, 0.35f, t)) + swing * t + Mathf.Cos(a) * r, -0.075f - 0.56f * longer * t, 0.078f + 0.014f * t + Mathf.Sin(a) * r * 0.8f);
+                float t = i / (float)n, a = Mathf.Tau * j / m, r = Mathf.Lerp(0.046f, 0.036f, t) * (1 + 0.10f * Mathf.Sin(7 * t * Mathf.Pi + a * 2 + phase)) * (i == 0 ? 0.55f : 1);
+                q[i, j] = hook + P(s * (0.078f + 0.056f * Mathf.SmoothStep(0f, 0.35f, t)) + swing * t + Mathf.Cos(a) * r, -0.055f - 0.58f * longer * t, 0.070f + 0.014f * t + Mathf.Sin(a) * r * 0.8f);
             }
             k.Net(q, cloth.Darker(0.94f), hook + P(s * 0.13f, -0.35f, 0.085f), true);
         }
@@ -320,8 +324,8 @@ internal static partial class Parts
                     {
                         case 0: k.Scan("crate-tote", at, P(0.42f, 0.24f, 0.36f), t, g); break;
                         case 1: k.Scan("ammo", at, null, t); k.Scan("ammo", at + P(0, 0, 0.13f), null, t + 4); break;
-                        case 2: k.Scan("tool-chest", at, P(0.42f, 0.30f, 0.26f), t, g); break;
-                        case 3: k.Block(at, P(0.34f, 0.26f, 0.38f), new Finish(Stuff.Cast, new Color(0.50f, 0.42f, 0.32f), 0.95f), 0.006f); break;
+                        case 2: Case(k, at, P(0.42f, 0.28f, 0.28f), t, Composite[rng.Next(Composite.Length)]); break;
+                        case 3: Keg(k, at, 0.15f, 0.30f, Composite[rng.Next(Composite.Length)]); break;
                         default: k.Scan("jerrycan", at, P(0.33f, 0.40f, 0.16f), t, g); break;
                     }
                 }
@@ -363,7 +367,7 @@ internal static partial class Parts
             k.Block(P(0.03f, y + 0.15f, -d / 2 + 0.26f), P(w * 0.58f, 0.09f, 0.32f), Sheet, 0.04f);
         }
         for (var i = 0; i < 4; i++) k.Bar(P(w / 2 - 0.02f, 0.45f + i * 0.28f, d / 2 - 0.45f), P(w / 2 - 0.02f, 0.45f + i * 0.28f, d / 2 - 0.08f), 0.010f, Locker.Darker(0.75f), 5);
-        k.Scan("tool-chest", P(-0.05f, 0, d * 0.20f), P(0.62f, 0.27f, 0.36f), 90, new Color(0.42f, 0.42f, 0.40f));
+        Case(k, P(-0.05f, 0, d * 0.20f), P(0.62f, 0.27f, 0.36f), 90, Composite[2]);
         k.Block(P(0.02f, 0, -d * 0.16f), P(w * 0.6f, 0.24f, 0.5f), Paints.Canvas, 0.09f);
         // Boots half under it, a towel over the rail.
         for (var i = 0; i < 2; i++)

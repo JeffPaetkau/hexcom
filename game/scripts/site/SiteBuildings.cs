@@ -66,6 +66,9 @@ internal sealed class SiteBuildings
     public Dictionary<string, DoorView> Doors { get; } = new();
     public Dictionary<string, MeshInstance3D> Panes { get; } = new();
 
+    /// <summary>Where the boards hang, so that nothing is hung over them.</summary>
+    public List<Vector3> Boards { get; } = new();
+
     /// <summary>The kits things standing indoors go into, by building.</summary>
     public Dictionary<string, Kit> Rooms { get; } = new();
 
@@ -154,6 +157,7 @@ internal sealed class SiteBuildings
             var n = new Vector3((float)(-dz / l), 0, (float)(dx / l));
             var on = new Vector3((float)(wall.A.X + dx * t), 1.55f, (float)(wall.A.Z + dz * t));
             if (n.Dot(V(prop.Centre) - on) < 0) n = -n;
+            Boards.Add(on);
             var rng = new Random(prop.Id.Aggregate(7, (h, ch) => h * 31 + ch) & 0xffff);
             kit.Push(new Transform3D(new Basis(Vector3.Up.Cross(n), Vector3.Up, n), on + n * ((float)wall.Thickness / 2 + 0.025f)));
             kit.Hung = 1.1f;
@@ -220,7 +224,7 @@ internal sealed class SiteBuildings
             {
                 if (outer || In(centre + normal * side * 0.4f))
                 {
-                    Shell(section.Inside, x0, x1, foot, top, half, side, style.Of == Clothing.Block ? style.Room : style.Room.Darker(0.45f));
+                    Shell(section.Inside, x0, x1, foot, top, half, side, style.Of == Clothing.Block ? style.Room : new Finish(Stuff.Dark, new Color(0.265f, 0.268f, 0.262f), 0.8f));
                     Line(section.Inside, style, x0, x1, foot, top, half, side);
                     continue;
                 }
@@ -428,6 +432,9 @@ internal sealed class SiteBuildings
     {
         Kit front = outer ? section.Outside : section.Inside, back = section.Inside;
         float high = (float)door.Height, middle = (x0 + x1) / 2, wide = x1 - x0;
+        // One at the back of a porch hangs in a line of partitions, and yet it is a way in.
+        var outline = _site.Buildings.First(b => b.Id == door.Building).Outline;
+        var outside = new[] { -1f, 1f }.Any(s => { var p = frame * new Vector3(middle, 0, s * 0.5f); return !Plan.Inside(outline, new Point(p.X, p.Z)); });
         Frame(front, back, x0, x1, high, half, outer);
         Standing(back, x0, x1, high, half, Casing with { Tint = new Color(0.560f, 0.560f, 0.545f) }, true);
         if (outer)
@@ -464,7 +471,7 @@ internal sealed class SiteBuildings
             var thick = Mathf.Min(0.07f, half * 1.1f);
             float w = wide / 2, c = middle + side * w / 2;
             var paint = style.Leaf;
-            if (outer) return Sealed(kit, side, thick, w, c);
+            if (outside) return Sealed(kit, side, thick, w, c);
             kit.Box(new Vector3(c, high / 2, 0), new Vector3(w - 0.006f, high - 0.02f, thick), paint, 0.006f);
             for (var face = -1; face <= 1; face += 2)
             {
@@ -502,7 +509,7 @@ internal sealed class SiteBuildings
                 foreach (var y in new[] { 0.80f, high - 0.84f }) kit.Box(new Vector3(c, y, z), new Vector3(w - 0.02f, 0.11f, 0.050f), hull.Darker(0.80f), 0.020f);
                 kit.Box(new Vector3(edge + side * 0.030f, high / 2, z), new Vector3(0.052f, high - 0.03f, 0.030f), hull.Darker(0.62f), 0.008f);
                 // Its half of the lock.
-                foreach (var (r, deep, f) in new[] { (0.27f, 0.056f, hull.Darker(0.72f)), (0.20f, 0.074f, Casing), (0.085f, 0.092f, hull.Darker(0.55f)) })
+                foreach (var (r, deep, f) in new[] { (0.27f, 0.056f, hull.Darker(0.72f)), (0.215f, 0.072f, hull.Darker(0.94f)) })
                 {
                     var half = new Vector2[13];
                     for (var i = 0; i <= 12; i++) { var a = Mathf.Pi * i / 12 - Mathf.Pi / 2; half[i] = new(side * (Mathf.Cos(a) * r + 0.003f), Mathf.Sin(a) * r); }
@@ -510,6 +517,8 @@ internal sealed class SiteBuildings
                     kit.Prism(half, deep, f, 0.008f);
                     kit.Pop();
                 }
+                // And one arm of the bar that turns it.
+                kit.Box(new Vector3(edge + side * 0.095f, high * 0.505f, z + face * 0.045f), new Vector3(0.17f, 0.060f, 0.040f), hull.Darker(0.55f), 0.012f);
                 kit.Box(new Vector3(c, 0.10f, z), new Vector3(w - 0.03f, 0.16f, 0.012f), Paints.Galvanised.Darker(0.85f), 0.003f);
                 kit.Decal(Marks.Runs, new Vector3(c, high * 0.42f, z), Vector3.Back * face, Vector3.Down, w * 0.98f, high * 0.8f, new Color(1, 1, 1, 0.65f), 0, 0.030f);
             }
@@ -554,7 +563,7 @@ internal sealed class SiteBuildings
     {
         var frame = section.Outside.Frame;
         float middle = (x0 + x1) / 2, wide = x1 - x0, tall = top - foot;
-        var bar = Paints.Slate.Darker(0.95f);
+        var bar = new Finish(Stuff.Dark, new Color(0.335f, 0.340f, 0.338f), 0.62f, 0.05f);
         for (var side = -1; side <= 1; side += 2)
         {
             var kit = side > 0 ? section.Outside : section.Inside;
@@ -657,6 +666,7 @@ internal sealed class SiteBuildings
         var o = building.Outline;
         var top = (float)building.RoofHeight;
         var style = Of(building.Id);
+        bool In(Vector3 p) => Plan.Inside(o, new Point(p.X, p.Z));
         for (var i = 0; i < o.Count; i++)
         {
             Vector3 before = V(o[(i + o.Count - 1) % o.Count]), here = V(o[i]), after = V(o[(i + 1) % o.Count]);
@@ -669,12 +679,20 @@ internal sealed class SiteBuildings
                 if (wall.Building == building.Id && Walls.TryGetValue(wall.Id, out var side) && !section.Follows.Contains(side) && Math.Min(wall.A.DistanceTo(o[i]), wall.B.DistanceTo(o[i])) < 0.3) section.Follows.Add(side);
             Sections.Add(section);
 
-            var wide = style.Of == Clothing.Cast ? 0.42f : 0.36f;
+            // In a corner that turns inwards it is no more than the walls are thick, or it would stand out into the room behind.
+            var inwards = In(here + (n1 - n2) * 0.3f);
+            var wide = inwards ? 0.30f : style.Of == Clothing.Cast ? 0.42f : 0.36f;
             var kit = section.Outside;
             kit.Push(new Transform3D(new Basis(d1, Vector3.Up, d1.Cross(Vector3.Up)), here));
             // Cast or folded, the corner is the wall going round, not a tower standing at the end of it.
             kit.Box(new Vector3(0, top / 2, 0), new Vector3(wide, top - 0.02f, wide), style.Of == Clothing.Sheet ? style.Trim.Darker(0.92f) : style.Of == Clothing.Block ? Paints.Concrete : style.Wall.Darker(0.97f), 0.015f);
+            if (inwards) kit.Box(new Vector3(0, top - 0.02f, 0), new Vector3(0.52f, 0.34f, 0.52f), Paints.Concrete.Darker(0.86f), 0.015f);
             kit.Pop();
+            // What of it stands in the room is lined as the room is.
+            var room = section.Inside;
+            room.Push(new Transform3D(new Basis(d1, Vector3.Up, d1.Cross(Vector3.Up)), here - (n1 + n2) * 0.022f));
+            room.Box(new Vector3(0, top / 2 - 0.01f, 0), new Vector3(wide + 0.012f, top - 0.06f, wide + 0.012f), style.Room.Darker(0.95f), 0.006f);
+            room.Pop();
         }
     }
 

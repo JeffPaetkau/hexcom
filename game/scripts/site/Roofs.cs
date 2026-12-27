@@ -49,24 +49,24 @@ internal sealed class Roofs
     private void Ceiling(Kit k, List<(float U0, float V0, float U1, float V1)> cells, Point origin, float turn)
     {
         var walls = _site.Walls.Where(w => w.Building == _b.Id).ToList();
-        float top = (float)walls.Max(w => w.Top), half = (float)walls.Max(w => w.Thickness) / 2, deep = _y - 0.02f - (top - 0.004f);
+        float top = (float)walls.Max(w => w.Top), half = (float)walls.Max(w => w.Thickness) / 2, low = Mathf.Min(top - 0.004f, _y - (_b.Id == "barracks" ? 0.15f : 0.10f)), deep = _y - 0.02f - low;
         var panel = new Finish(Stuff.Dark, new Color(0.520f, 0.515f, 0.495f), 0.85f);
         foreach (var (u0, v0, u1, v1) in cells)
         {
             var size = new Vector3(u1 - u0 + 2 * half - 0.02f, deep, v1 - v0 + 2 * half - 0.02f);
-            var middle = new Vector3((u0 + u1) / 2, top - 0.004f + deep / 2, (v0 + v1) / 2);
+            var middle = new Vector3((u0 + u1) / 2, low + deep / 2, (v0 + v1) / 2);
             k.Box(middle, size, panel.Darker(0.40f), 0);
             // And the same from outside, under the edge of the roof.
             _k.Box(middle + Vector3.Up * 0.003f, size + new Vector3(0.03f, 0, 0.03f), Paints.Concrete.Darker(0.80f), 0);
             int across = Mathf.Max(1, Mathf.RoundToInt((u1 - u0) / 1.5f)), down = Mathf.Max(1, Mathf.RoundToInt((v1 - v0) / 1.0f));
             for (var i = 0; i < across; i++)
             for (var j = 0; j < down; j++)
-                k.Box(new Vector3(Mathf.Lerp(u0, u1, (i + 0.5f) / across), top - 0.012f, Mathf.Lerp(v0, v1, (j + 0.5f) / down)), new Vector3((u1 - u0) / across - 0.012f, 0.022f, (v1 - v0) / down - 0.012f), panel.Darker(0.96f + 0.06f * (float)_rng.NextDouble()), 0);
+                k.Box(new Vector3(Mathf.Lerp(u0, u1, (i + 0.5f) / across), low - 0.004f, Mathf.Lerp(v0, v1, (j + 0.5f) / down)), new Vector3((u1 - u0) / across - 0.014f, 0.010f, (v1 - v0) / down - 0.014f), panel.Darker(0.96f + 0.06f * (float)_rng.NextDouble()), 0);
         }
         foreach (var lamp in _site.Lamps.Where(l => l.Id.StartsWith("in-") && Plan.Inside(_b.Outline, l.At)))
         {
             var (u, v) = Plan.ToLocal(origin, turn, lamp.At);
-            var at = new Vector3((float)u, top - 0.045f, (float)v);
+            var at = new Vector3((float)u, low - 0.030f, (float)v);
             k.Box(at, new Vector3(1.50f, 0.05f, 0.34f), panel.Darker(0.72f), 0.012f);
             k.Box(at - Vector3.Up * 0.022f, new Vector3(1.40f, 0.012f, 0.24f), Paints.LampFinish(lamp.Colour) with { Glow = 1.6f }, 0);
         }

@@ -378,12 +378,20 @@ public partial class SiteView : Node3D
                     hook.Push(on);
                     hook.Hung = 1;
                     var pick = rng.Next(12);
+                    if (pick < 4 && _buildings.Boards.Any(b => new Vector2(b.X - (float)x, b.Z - (float)z).Length() < 1.1f)) pick = 11;
                     var tilt = 24 * ((float)rng.NextDouble() - 0.5f);
-                    if (pick < 2)
+                    if (pick == 1)
+                    {
+                        // Where the air comes in: a round mouth with a fan behind it.
+                        hook.Push(new Transform3D(new Basis(Vector3.Right, Vector3.Back, Vector3.Down), new Vector3(0, 2.18f, -0.012f)));
+                        Parts.FanFace(hook, 0.17f, new Finish(Stuff.Dark, new Color(0.46f, 0.46f, 0.44f), 0.7f), pick + (int)(m * 7));
+                        hook.Pop();
+                    }
+                    else if (pick == 0)
                     {
                         // Coats on hooks.
                         hook.Box(new Vector3(0, 1.72f, 0.01f), new Vector3(0.7f, 0.06f, 0.02f), new Finish(Stuff.Dark, new Color(0.36f, 0.36f, 0.35f), 0.7f), 0.006f);
-                        for (var i = 0; i < 3; i++) if (rng.NextDouble() < 0.7) Parts.Coat(hook, new Vector3(-0.24f + 0.24f * i, 1.70f, 0.015f), (i % 2 == 0 ? Paints.Canvas : Paints.Blanket).Darker(0.7f + 0.3f * (float)rng.NextDouble()), rng);
+                        for (var i = 0; i < 3; i++) if (rng.NextDouble() < 0.7) Parts.Coat(hook, new Vector3(-0.24f + 0.24f * i, 1.70f, 0.015f), (Paints.Blanket with { Tint = i % 2 == 0 ? new Color(0.365f, 0.365f, 0.325f) : new Color(0.300f, 0.325f, 0.335f) }).Darker(0.7f + 0.3f * (float)rng.NextDouble()), rng);
                     }
                     else if (pick == 2)
                     {
@@ -399,7 +407,7 @@ public partial class SiteView : Node3D
                     }
                     else if (clear && pick == 7) { kit.Scan("crate-tote", new Vector3(0, 0, 0.23f), null, tilt); kit.Scan("ammo", new Vector3(0.42f, 0, 0.18f), null, 90 + tilt); }
                     else if (clear && pick == 8) { kit.Scan("jerrycan", new Vector3(0, 0, 0.16f), null, tilt); kit.Drum(new Vector3(0.36f, 0, 0.2f), 0.14f, 0.30f, Paints.Galvanised, 14, 0.01f); }
-                    else if (clear && pick == 9) kit.Scan("tool-chest", new Vector3(0, 0, 0.24f), null, tilt * 0.4f, new Color(0.30f, 0.34f, 0.33f));
+                    else if (clear && pick == 9) Parts.Case(kit, new Vector3(0, 0, 0.24f), new Vector3(0.62f, 0.36f, 0.34f), tilt * 0.4f, new Finish(Stuff.Dark, new Color(0.385f, 0.400f, 0.390f), 0.72f));
                     else if (clear) for (var i = 0; i < 2; i++) { kit.Block(new Vector3(-0.08f + 0.14f * i, 0, 0.20f), new Vector3(0.09f, 0.08f, 0.27f), Paints.Rubber, 0.025f); kit.Block(new Vector3(-0.08f + 0.14f * i, 0.07f, 0.12f), new Vector3(0.09f, 0.19f, 0.11f), Paints.Rubber, 0.025f); }
                     hook.Hung = null;
                     hook.Pop();
@@ -454,7 +462,7 @@ public partial class SiteView : Node3D
                 var home = Site.Buildings.First(b => Plan.Inside(b.Outline, lamp.At)).Id;
                 var light = new OmniLight3D
                 {
-                    Name = lamp.Id, Position = at - Vector3.Up * 0.3f, LightColor = hue.Lerp(new Color(1f, 0.80f, 0.56f), 0.55f), LightEnergy = 3.6f, OmniRange = reach * 1.15f, OmniAttenuation = 1.1f,
+                    Name = lamp.Id, Position = at - Vector3.Up * 0.3f, LightColor = hue.Lerp(new Color(1f, 0.90f, 0.77f), 0.55f), LightEnergy = 3.6f, OmniRange = reach * 1.15f, OmniAttenuation = 1.1f,
                     LightCullMask = MovingLayer | IndoorLayer, Visible = false, LightSpecular = 0.6f,
                 };
                 AddChild(light);
@@ -471,10 +479,16 @@ public partial class SiteView : Node3D
                 continue;
             }
             if (lamp.Colour == "red") continue;
+            // Hung an arm's length off the wall it belongs to, or all that is seen of it is one white spot there.
+            var wall = Site.Walls.Where(w => w.Building is not null).OrderBy(w => Plan.DistanceTo(w.A, w.B, lamp.At)).First();
+            var along = new Vector3((float)(wall.B.X - wall.A.X), 0, (float)(wall.B.Z - wall.A.Z)).Normalized();
+            var off = at - new Vector3((float)wall.A.X, at.Y, (float)wall.A.Z);
+            off -= along * off.Dot(along);
+            if (off.Length() is > 0.01f and < 0.8f) at += off.Normalized() * (0.8f - off.Length());
             Shine(new OmniLight3D
             {
                 Name = lamp.Id, Position = at, LightColor = hue, LightEnergy = 0.7f, OmniRange = Mathf.Min(reach, 5f), OmniAttenuation = 1.2f,
-                LightCullMask = MovingLayer | OutdoorLayer, LightSpecular = 0.5f,
+                LightCullMask = MovingLayer | OutdoorLayer, LightSpecular = 0.12f,
             });
         }
 
@@ -574,7 +588,7 @@ public partial class SiteView : Node3D
             GlowEnabled = false,
             // No ambient occlusion pass: what stands on the ground is seated by a baked map (SiteGround.Contact), and the pass cost 1.5 ms to add nothing seen.
             SsaoEnabled = false,
-            FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Exponential, FogDensity = 0.0009f, FogLightColor = new Color(0.70f, 0.715f, 0.73f), FogAerialPerspective = 0.5f, FogSkyAffect = 0f, FogSunScatter = 0.12f,
+            FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Exponential, FogDensity = 0.0012f, FogLightColor = new Color(0.70f, 0.715f, 0.73f), FogAerialPerspective = 0.5f, FogSkyAffect = 0f, FogSunScatter = 0.12f,
             AdjustmentEnabled = true, AdjustmentContrast = 1.06f, AdjustmentSaturation = 1.0f,
         };
         // Dusk shadows are long and soft-edged anyway; the cheap filter over a smaller map looks the same from where a commander sits.
