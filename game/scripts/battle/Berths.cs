@@ -181,6 +181,9 @@ internal sealed class Berths
             _sides[key] = side;
         }
 
+        // Round a corner what was left of him may be right of him.
+        if (lateral * side < -0.2f) _sides[key] = side = -side;
+
         // Round, not square: ahead of him and behind him less will do.
         var round = Mathf.Sqrt(Mathf.Max(0, 1 - length * length / (Wide * Wide)));
         float has = lateral * side, needs = Wide * round - has;
@@ -199,8 +202,9 @@ internal sealed class Berths
     {
         Own his = _own[aims], own = _own[man];
         if (!aims.Aiming || Mathf.Abs(man.Feet.Y - aims.Feet.Y) > 1 || own.Stands.DistanceSquaredTo(his.Stands) > 5) return;
-        Vector3 butt = his.Butt with { Y = 0 }, muzzle = his.Muzzle with { Y = 0 }, along = (muzzle - butt).Normalized();
-        if (his.Muzzle.Y > man.Feet.Y + (man.Crouched ? 1.3f : 1.85f)) return;
+        // Where it will be: he holds it up until his friend is out of the way.
+        Vector3 along = Bearings.Ahead(aims.Wanted), butt = his.Stands with { Y = 0 }, muzzle = butt + along * 0.85f;
+        if (!aims.Crouched && man.Crouched && his.Muzzle.Y > man.Feet.Y + 1.35f && his.Muzzle.Y < his.Butt.Y + 0.2f) return;
         var on = Geometry3D.GetClosestPointToSegment(own.Stands with { Y = 0 }, butt, muzzle + along * 0.25f);
         var off = (own.Stands - on) with { Y = 0 };
         const float Room = 0.36f;

@@ -67,7 +67,8 @@ public partial class Soldier
         else if (_lean == null) _asideWanted = _seat != null ? Vector3.Zero : _rest.Aside + Berth;
         float k = covered > 0 ? 1 - Mathf.Exp(-covered / 0.14f) : 1 - Mathf.Exp(-dt / 0.13f);
         Vector3 step = (_asideWanted - _aside) * k;
-        float most = Mathf.Max(covered * 0.7f, 0.9f * dt);
+        if (_target == null) _waits = 0;
+        float most = Mathf.Max(covered * 0.7f, (Berth.LengthSquared() > 0.02f ? 1.4f : 0.9f) * dt);
         _aside += step.LimitLength(most);
     }
 
@@ -220,7 +221,7 @@ public partial class Soldier
     private void GuardWeapon(ref Pose p, float dt)
     {
         if (Barrier == null || _fallen != null || _motion?.Share != null || Leaning || Seated || p.Slung > 0.05f || p.RightOn < 0.5f && p.LeftOn < 0.5f
-            || p.Aiming > 0.05f && _target != null && Mathf.Abs(Mathf.AngleDifference(Yaw, WantsYaw)) < 0.15f)
+            || p.Aiming > 0.05f && _target != null && Mathf.Abs(Mathf.AngleDifference(Yaw, WantsYaw)) < 0.15f && !WaitsForAFriend(p, dt))
         {
             _guard = Mathf.MoveToward(_guard, 0, dt / 0.15f);
             if (_guard <= 0 || _fallen != null) return;
@@ -246,6 +247,20 @@ public partial class Soldier
         // The hand that has something else to do goes on with it.
         (q.RightOn, q.LeftOn) = (right, left);
         p = Pose.Lerp(p, q, Ease(_guard));
+    }
+
+    private float _waits;
+
+    /// <summary>He does not bring his barrel down through somebody: for a moment he holds it up until the other is out of the way. Then he shoots all the same.</summary>
+    private bool WaitsForAFriend(in Pose p, float dt)
+    {
+        if (Others is not { } others || _waits > 0.6f) return false;
+        Vector3 chest = GlobalPosition + Vector3.Up * 1.1f;
+        if (others(chest) <= -0.59f && others(chest - GlobalBasis.Z * 0.6f) <= -0.59f && others(chest - GlobalBasis.Z * 1.1f) <= -0.59f) return false;
+        _trial.Solve(p, Boot(0), Boot(1), _weapon, Vector3.Forward, Vector3.Zero);
+        for (int i = 2; i <= 7; i++)
+            if (others(GlobalTransform * (_trial.Gun * (_weapon.Butt with { Y = _weapon.Muzzle.Y }).Lerp(_weapon.Muzzle, i / 6f))) > -0.05f) { _waits += dt; return true; }
+        return false;
     }
 
     private Func<Vector3, float>? _stops;

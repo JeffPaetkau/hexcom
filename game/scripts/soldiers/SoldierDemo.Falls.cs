@@ -135,6 +135,8 @@ public partial class SoldierDemo
         var all = new List<(string What, string Story, float Knee, float Down, float Asleep, float Deep, float Late, float Bent, float Apart, float Reach, float High)>();
         var ends = new List<Vector3[]>();
         var guns = new List<float>();
+        var slowest = new List<string>();
+        Soldier.Prepare();
         var file = new StringBuilder("[");
         double cost = 0; int frames = 0; float worstFrame = 0;
         for (int n = 0; n < many; n++)
@@ -148,10 +150,11 @@ public partial class SoldierDemo
             float hips0 = s.Outline().First().At.Y - yard.Ground(start);
             for (int f = 0; f < 240; f++)
             {
+                int swept = GC.CollectionCount(0); long made = GC.GetAllocatedBytesForCurrentThread(); TimeSpan busy = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime;
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 s.Advance(1 / 60f);
                 double us = System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMicroseconds;
-                if (s.Fell is { Asleep: false }) { cost += us; frames++; worstFrame = Math.Max(worstFrame, (float)us); }
+                if (s.Fell is { Asleep: false }) { cost += us; frames++; if (us > 3000) slowest.Add($"{us / 1000:0.0} ms in fall {n} frame {f} (cpu {(System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime - busy).TotalMilliseconds:0}, {GC.CollectionCount(0) - swept} sweeps, {(GC.GetAllocatedBytesForCurrentThread() - made) / 1024} kB)"); worstFrame = Math.Max(worstFrame, (float)us); }
                 Vector3[] j = s.Outline().Select(o => o.At).ToArray();
                 float hips = j[0].Y - yard.Ground(j[0]);
                 if (knee < 0 && hips < 0.5f * 1.02f) knee = f / 60f;
@@ -200,6 +203,7 @@ public partial class SoldierDemo
         for (int i = 0; i < ends.Count; i++)
             for (int k = 0; k < i; k++)
                 if (ends[i].Zip(ends[k], (x, y) => x.DistanceTo(y)).Average() is var d && d < least) (least, who) = (d, $"{i} and {k}");
+        GD.Print($"FALLS over 3 ms: {slowest.Count}: {string.Join(", ", slowest.Take(12))}");
         GD.Print($"FALLS {all.Count} of {many}, {bad} with a fault; {cost / Math.Max(1, frames):0} us a man a frame while he falls, {worstFrame:0} at most; the two most alike {least * 100:0.0} cm a joint ({who})");
         return System.Threading.Tasks.Task.CompletedTask;
     }
