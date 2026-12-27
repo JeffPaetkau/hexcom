@@ -165,6 +165,45 @@ public partial class SoldierDemo
         }
     }
 
+    /// <summary><c>--falls --quiet FOLDER [--only knife,cough,...]</c>: what is done quietly, each from behind the man who does it and from the side; a line for every tenth of a second.</summary>
+    private async System.Threading.Tasks.Task Quietly()
+    {
+        string only = _args.GetValueOrDefault("only", "");
+        foreach ((string what, float till) in new[] { ("knife", 4.5f), ("cough", 3.6f), ("stare", 2.4f), ("toss", 1.8f), ("faint", 3.2f) })
+        {
+            if (only != "" && !only.Split(',').Contains(what)) continue;
+            Soldier Man(bool ours, float z)
+            {
+                Soldier s = Soldier.Create(ours ? SoldierLook.Squad(SoldierRole.Scout) : new SoldierLook(Faction.Enemy, SoldierRole.Trooper) { Seed = 1, Variant = 1 });
+                _stage.AddChild(s); s.ByHand = true; s.PlaceAt(new Vector3(0, 0, z), 0); s.SetMood(ours ? SoldierMood.Alert : SoldierMood.Relaxed);
+                for (int f = 0; f < 60; f++) s.Advance(1 / 60f);
+                return s;
+            }
+
+            Soldier? him = what == "knife" ? Man(false, -Number("apart", 1.0f)) : null;
+            Soldier me = Man(what is "knife" or "toss", 0);
+            bool drawn = _view != null && DisplayServer.GetName() != "headless";
+            for (int f = 0; f < till * 30; f++)
+            {
+                if (f == 6)
+                    _ = what switch { "knife" => me.Knife(him!), "cough" => me.Cough(), "stare" => me.Stare(2), "toss" => me.Toss(), _ => me.Faint(3) };
+                him?.Advance(1 / 30f); me.Advance(1 / 30f);
+                if (f % 3 == 0) GD.Print($"QUIET {what} {(f - 6) / 30f:0.0}: hands {me.Errors().Hand * 100:0.0} cm off, boots {me.Errors().Foot * 100:0.0}{(him == null ? "" : $", his chest {him.At(Rig.Chest, Vector3.Zero).Y:0.00} up, neck {him.Trunk.Neck.Y:0.00}, hips {him.Trunk.Hips.Y:0.00}{(him.LiesStill ? " still" : "")}")}");
+                if (!drawn || f % 3 != 0) continue;
+                Vector3 eye = me.EyePosition;
+                foreach ((string name, Vector3 from, Vector3 to, float wide) in new[] { ("a", new Vector3(0.14f, Mathf.Max(eye.Y, 0.9f) + 0.10f, eye.Z + 0.72f), new Vector3(0.10f, Mathf.Max(eye.Y, 0.9f) - 0.45f, -1.6f), 62f), ("b", new Vector3(-2.5f, 1.35f, -1.35f), new Vector3(0, 0.85f, -0.3f), 42f) })
+                {
+                    _camera.Fov = wide; _camera.LookAtFromPosition(from, to);
+                    for (int k = 0; k < 2; k++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    System.IO.Directory.CreateDirectory(System.IO.Path.Combine(_args["quiet"], what + name));
+                    _view!.GetTexture().GetImage().SaveJpg(System.IO.Path.Combine(_args["quiet"], what + name, $"{f:000}.jpg"), 0.92f);
+                }
+            }
+
+            me.Free(); him?.Free();
+        }
+    }
+
     /// <summary><c>--falls --low 1</c>: tries ways to hold the weapon down close to him, standing and walking, and says how near it comes to his own legs and how far it stands out before him.</summary>
     private void TryLow(bool crouched)
     {
@@ -250,6 +289,7 @@ public partial class SoldierDemo
         if (Has("film")) return FilmFalls();
         if (Has("room")) return Room();
         if (Has("holds")) return Holds();
+        if (Has("quiet")) return Quietly();
         if (Has("low")) { TryLow(false); TryLow(true); return System.Threading.Tasks.Task.CompletedTask; }
         int many = (int)Number("falls", 200), bad = 0;
         var all = new List<(string What, string Story, float Knee, float Down, float Asleep, float Deep, float Late, float Bent, float Apart, float Reach, float High)>();
