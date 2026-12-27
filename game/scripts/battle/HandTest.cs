@@ -201,7 +201,16 @@ public sealed partial class HandTest : Node
             await Frames(400);
 
             // Point, then walk.
-            var goal = _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost is > 15 and < 40 && Clear(r.Hex)).OrderBy(r => r.Hex.Q).First().Hex;
+            Hex[] Goals() => _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost is > 15 and < 40 && Clear(r.Hex)).OrderBy(r => r.Hex.Q).Select(r => r.Hex).ToArray();
+            for (var i = 0; i < 4 && Goals().Length == 0; i++)
+            {
+                GD.Print($"hand: {_stage.NameOf(me.Id)} has nowhere to walk to with {me.Ap} left");
+                await Press(Key.Backspace);
+                await Ours();
+                me = _referee.View.Active!;
+                await Frames(120);
+            }
+            var goal = Goals()[0];
             await Move(OnScreen(goal));
             Check($"pointing at {goal} finds it", _intent.Hover == goal, $"found {_intent.Hover}");
             await Picture();
@@ -230,8 +239,11 @@ public sealed partial class HandTest : Node
 
             // A short right click turns him.
             var before = me.Facing;
-            await Right(_at + new Vector2(180f, 60f));
+            var by = _at;
+            await Right(by + new Vector2(180f, 60f));
             await Ours();
+            // That may have been the way he faced already, or a panel, if he stands low on the screen: then the other way.
+            if (Math.Abs(me.Facing - before) <= 5) { await Right(by + new Vector2(-180f, -200f)); await Ours(); }
             Check("a right click turns him", Math.Abs(me.Facing - before) > 5, $"{before:0} to {me.Facing:0} with {me.Ap} points");
             before = me.Facing;
             log = _referee.View.LogLength;
