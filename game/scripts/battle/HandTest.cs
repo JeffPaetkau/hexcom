@@ -124,7 +124,7 @@ public sealed partial class HandTest : Node
                 Check("a right click backs out and does not turn him", _intent.Mode == Mode.Move && me.Facing == faced);
                 var target = _intent.Targets()[0];
                 await Click(_camera.Lens.UnprojectPosition(_cast.Of(target)!.Chest));
-                Check("a click on him lines up", _intent.Mode == Mode.Aim && _intent.Target == target, $"{_intent.Mode} {_intent.Target}");
+                Check("a click on him lines up", _intent.Mode == Mode.Aim && _intent.Target == target, $"{_intent.Mode} {_intent.Target}, wanted {target} at {_cast.Of(target)!.Feet} seen {_cast.Of(target)!.Showing}, unit {_intent.HoverUnit}, place {_intent.HoverPlace?.Id}, he does {_intent.Direct?.Name}, last {_referee.Battle.Log.LastOrDefault()}, lens {_camera.Lens.GlobalPosition}, mouse {_at} {_hud.Screen}");
                 await Frames(30);
                 var shots = me.Record.Shots;
                 var refused = _referee.View.Plan(new FireOrder(target, _intent.FireMode!.Name)).Refusal;
@@ -189,8 +189,11 @@ public sealed partial class HandTest : Node
                 var body = Crate.OfPlace(_referee.Battle.Site, place.Id, _intent.PlaceOf)!;
                 await Move(_camera.Lens.UnprojectPosition(body.Foot + Vector3.Up * (body.High - 0.1f)));
                 await Frames(10);
-                Check("and so it does with the pointer on the top of the thing", _hud.State.Hover?.Does == use.Name, $"{_hud.State.Hover?.Does}, unit {_intent.HoverUnit}");
+                // One of theirs right behind it comes first: to line up on him costs nothing.
+                var covered = _intent.HoverUnit is { } over && !_stage.IsOurs(over);
+                Check("and so it does with the pointer on the top of the thing, but for one of theirs who is in the way", covered ? _hud.State.Hover?.Does is null : _hud.State.Hover?.Does == use.Name, $"{_hud.State.Hover?.Does}, unit {_intent.HoverUnit} at {_cast.Of(_intent.HoverUnit ?? -1)?.Feet}, the thing at {body.Foot} {body.High}, lens {_camera.Lens.GlobalPosition}, place {_intent.HoverPlace?.Id}, cursor {_intent.Cursor}");
                 await Picture();
+                if (covered) await Move(_camera.Lens.UnprojectPosition(_intent.PlaceOf(Hex.At(place.At.X, place.At.Z))));
                 await Click(_at);
                 await Ours();
                 Check($"and the click does it: {use.Name}", place.Kind == PlaceKind.Objective ? _referee.Battle.Mission.Core == CoreState.Carried : _referee.Battle.Mission.PowerCut);
@@ -207,7 +210,7 @@ public sealed partial class HandTest : Node
                 var stood = me.Hex;
                 await Click(_camera.Lens.UnprojectPosition(_cast.Of(mate.Id)!.Feet + Vector3.Up * 0.02f));
                 await Frames(60);
-                Check("a click on one of ours sends nobody anywhere", _referee.View.Active == me && _intent.Open && me.Hex == stood);
+                Check("a click on one of ours sends nobody anywhere", _referee.View.Active == me && _intent.Open && me.Hex == stood, $"{me.Name} from {stood} to {me.Hex}, clicked {mate.Name} at {mate.Hex}, active {_referee.View.Active?.Name}, open {_intent.Open}; {string.Join(", ", _referee.Battle.Log.TakeLast(4))}");
                 await Frames(60);
                 await Move(_camera.Lens.UnprojectPosition(_cast.Of(mate.Id)!.Chest));
                 await Frames(10);
@@ -573,7 +576,9 @@ public sealed partial class HandTest : Node
             await Frames(1);
         }
         if (!_intent.Open) throw new TimeoutException("no order was ever asked for");
-        await Frames(3);
+        // A hand points when the picture stands still.
+        for (var began = Time.GetTicksMsec(); _camera.Gliding && Time.GetTicksMsec() - began < 3000;) await Frames(1);
+        await Frames(12);
         Healths();
         Shots();
         Strangers();

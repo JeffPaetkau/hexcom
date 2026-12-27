@@ -590,9 +590,6 @@ public sealed partial class Intent : Node
         // there is shown: nothing may be ordered by a click that was not on the screen before it.
         if (HoverUnit is { } mate && _stage.OwnOf(mate) is { } own && (Cursor is not { } ground || Hex.At(ground.X, ground.Z) != own.Hex))
             HoverUnit = Cursor is { } foot ? _stage.Own.FirstOrDefault(o => o.InPlay && o.Hex == Hex.At(foot.X, foot.Z))?.Id : null;
-        // Of a thing he can use and somebody behind it the nearer is meant.
-        if (HoverPlace is { } thing && HoverUnit is { } past_ && _cast.Of(past_) is { } man && _camera.Lens is { } lens && lens.ProjectRayOrigin(_mouse) is var from
-            && Crate.OfPlace(_site.Site, thing.Id, _footing.At)?.Met(from, lens.ProjectRayNormal(_mouse)) is { } near && near < from.DistanceTo(man.Chest) - 0.3f && Direct is not null) HoverUnit = null;
         if (PointedUnit is { } pointed) HoverUnit = pointed;
         // A thing he can use comes before any of ours who stands or whose tag hangs before it; and his own tag never hides the ground from him.
         if (HoverUnit is { } self && _stage.IsOurs(self) && (Direct is not null || self == Me?.Id && Hover is { } past && past != Me.Hex)) HoverUnit = null;
