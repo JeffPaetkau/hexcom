@@ -479,10 +479,10 @@ public class CombatTests
     [InlineData(12, true)]
     [InlineData(12, false)]
     [InlineData(-14, false)]
-    [InlineData(23, true)]
+    [InlineData(24, true)]
     public void Somebody_hurt_out_of_sight_is_heard_to_cry_out_near_by_and_no_more_is_known_of_him(double at, bool wall)
     {
-        // One of ours throws over a wall, or in the open, at where nobody is known to be. At 23 metres he is out of earshot.
+        // One of ours throws over a wall, or in the open, at where nobody is known to be. At 24 metres he is out of earshot.
         var walls = wall || at < 0 ? new[] { new Wall("w", new(6, -20), new(6, 20), 2.5), new Wall("v", new(-6, -20), new(-6, 20), 2.5) } : Array.Empty<Wall>();
         var battle = new Battle(Plans.Empty(60, walls), new[]
         {

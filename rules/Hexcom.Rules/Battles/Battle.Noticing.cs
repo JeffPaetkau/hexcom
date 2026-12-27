@@ -149,6 +149,9 @@ public sealed partial class Battle
             Look(doer, other, ticks, moving: false);
         }
 
+        // A place is looked over as well for somebody who has fallen there unseen as for somebody who has walked away.
+        foreach (var fallen in FallenUnseen)
+            if (fallen.Side != doer.Side) LookOver(doer, fallen, ticks);
         FindBodies(doer);
     }
 
@@ -365,7 +368,8 @@ public sealed partial class Battle
         var side = victim.Side.Other();
         if (InViewOf(side, victim) || _cried.Contains(victim.Id)) return;
 
-        var radius = victim.Down ? Rules.Noise.CryDown : Rules.Noise.Cry;
+        // As far for a man killed as for one hurt: who hears it does not hear which.
+        var radius = Rules.Noise.Cry;
         var heard = Opponents(victim).Select(o => (Who: o, Far: Earshot(o, victim.Hex)))
             .Where(h => h.Far < radius * (h.Who.Alertness == Alertness.Relaxed ? Rules.Noise.RelaxedEars : Rules.Noise.WaryEars) * h.Who.Stats.Perception / 10.0)
             .OrderBy(h => h.Far).ThenBy(h => h.Who.Id).ToList();

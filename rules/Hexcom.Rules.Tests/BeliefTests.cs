@@ -1,0 +1,76 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Hexcom.Rules.Battles;
+using Hexcom.Rules.Grounds;
+using Hexcom.Rules.Sites;
+using Xunit;
+
+namespace Hexcom.Rules.Tests;
+
+/// <summary>What a side goes on believing about somebody who has died where none of it could see.</summary>
+public sealed class BeliefTests
+{
+    /// <summary>
+    /// One of ours has seen a guard past the end of a wall, gone behind the wall and thrown a grenade over it. The guard has as many hit points as
+    /// is asked, and that is all that tells one such battle from another.
+    /// </summary>
+    private static Battle ThrownAt(Role role, int hitPoints)
+    {
+        var battle = new Battle(Plans.Empty(60, new Wall("w", new(6, -25), new(6, 5), 2.5)), new[]
+        {
+            Rosters.Ours(new(0, 14), 135) with { Grenades = 2 },
+            Rosters.Theirs(new(12, 0), 90) with { Role = role, Stats = new SoldierStats { Initiative = 1, HitPoints = hitPoints } },
+        }, 3);
+        CombatTests.Until(battle, 0);
+        Assert.True(battle.View(Side.Player).ContactOn(1) is { InView: true });
+        Assert.True(battle.Commit(new MoveOrder(new Point(0, 4).Hex())).Allowed);
+        CombatTests.Until(battle, 0);
+        Assert.True(battle.View(Side.Player).ContactOn(1) is { InView: false });
+        Assert.True(battle.Commit(new ThrowOrder(new Point(12, 0).Hex())).Allowed);
+        return battle;
+    }
+
+    /// <summary>Everything ours could read off the screen about him.</summary>
+    private static string Told(Battle battle)
+    {
+        var view = battle.View(Side.Player);
+        var blast = view.Plan(new ThrowOrder(new Point(12, 0).Hex())).Blast?.Victims.Select(v => $"{v.Soldier} {v.Chance:0.00} {v.ExpectedDamage:0.0} {v.StillThere:0.00}") ?? Array.Empty<string>();
+        return string.Join("; ", view.Strip.Select(e => $"{e.Soldier} {e.Name} {e.Acted}").Concat(blast).Concat(view.Contacts.Concat(view.Remembered).Select(c => c.ToString()))
+            .Append(view.Mission.Statistics.HostilesDown.ToString()).Append(view.Report(new Point(0, 12).Hex(), Stance.Standing).Danger.ToString("0.000")));
+    }
+
+    [Theory]
+    [InlineData(Role.Sentry)]
+    [InlineData(Role.Trooper)]
+    public void Nothing_ours_are_told_says_whether_a_grenade_over_a_wall_killed_him_or_hurt_him(Role role)
+    {
+        Battle dead = ThrownAt(role, 15), hurt = ThrownAt(role, 60);
+        Assert.True(dead.Everyone[1].Down && !hurt.Everyone[1].Down && hurt.Everyone[1].HitPoints < 60);
+        for (var round = 0; round < 8; round++)
+        {
+            Assert.Equal(Told(hurt), Told(dead));
+            Assert.Contains(dead.View(Side.Player).Strip, e => e.Side == Side.Hostile || round > 2);
+            Assert.Equal(hurt.View(Side.Player).EventsFrom(0).Select(e => e.GetType().Name), dead.View(Side.Player).EventsFrom(0).Select(e => e.GetType().Name));
+            CombatTests.Until(hurt, 0);
+            CombatTests.Until(dead, 0);
+        }
+    }
+
+    [Fact]
+    public void Once_he_is_found_lying_there_he_is_reckoned_with_no_more()
+    {
+        var battle = ThrownAt(Role.Sentry, 15);
+        CombatTests.Until(battle, 0);
+        var view = battle.View(Side.Player);
+        Assert.Contains(view.Strip, e => e.Soldier == 1);
+        Assert.Single(view.Plan(new ThrowOrder(new Point(12, 0).Hex())).Blast!.Victims);
+
+        Assert.True(battle.Commit(new MoveOrder(new Point(0, 14).Hex())).Allowed);
+        Assert.True(battle.Commit(new TurnOrder(135)).Allowed);
+        Assert.Contains(view.EventsFrom(0), e => e is WentDown { Soldier: 1, FoundSo: true });
+        Assert.DoesNotContain(view.Strip, e => e.Soldier == 1);
+        Assert.Empty(view.Contacts.Concat(view.Remembered));
+        Assert.Equal(1, view.Mission.Statistics.HostilesDown);
+    }
+}

@@ -211,9 +211,10 @@ public sealed partial class Battle
         if (smoke) return PlanSmoke(s, toss, landings) with { Throw = arc };
 
         var victims = new List<BlastVictim>();
-        foreach (var v in InPlay)
+        foreach (var v in _everyone)
         {
-            if (v.Side == s.Side) Add(v, v.Hex, v.Stance, v.HitPoints, 1, 0);
+            // Of the others whoever his side still counts, and not whoever is still alive: it may not know.
+            if (v.Side == s.Side) { if (v.InPlay) Add(v, v.Hex, v.Stance, v.HitPoints, 1, 0); }
             else if (ContactOf(s.Side, v) is { Rung: >= Rung.Searching } c) Add(v, c.Place, c.Stance, Math.Max(1, v.Stats.HitPoints - _damageSeen[v.Id]), StillThere(c), c.RoundsOld);
         }
 
@@ -517,6 +518,7 @@ public sealed partial class Battle
         var turning = Math.Min(plan.Cost, s.Stats.Costs.Turn(Rules.Prices.TurnPerSixth * Bearing.Apart(toward, s.Facing) / 60));
         Face(s, toward, turning);
         if (Of(s, target).InView) return true;
+        FindBodies(s);
 
         s.Ap += plan.Cost - turning;
         Clock += turning;

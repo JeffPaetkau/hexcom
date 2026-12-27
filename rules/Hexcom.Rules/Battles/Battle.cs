@@ -106,6 +106,12 @@ public sealed partial class Battle
 
     private IEnumerable<Soldier> Friends(Soldier of) => _everyone.Where(s => s.InPlay && s.Side == of.Side && s != of);
 
+    /// <summary>Those who are down and whose opponents do not know it: to them each is still somebody to reckon with.</summary>
+    private IEnumerable<Soldier> FallenUnseen => _everyone.Where(FallUnknown);
+
+    /// <summary>He is down, and the other side has neither seen it happen nor found him.</summary>
+    internal bool FallUnknown(Soldier soldier) => soldier.Down && !_fallKnown.Contains((soldier.Side.Other(), soldier.Id));
+
     private Soldier? Standing(Hex hex) => _everyone.FirstOrDefault(s => s.InPlay && s.Hex == hex);
 
     private static IReadOnlyList<RosterEntry> Moved(Site site, IReadOnlyList<RosterEntry> roster, string start)
@@ -167,7 +173,10 @@ public sealed partial class Battle
         BringRelief();
 
         foreach (var s in _everyone) s.Acted = false;
+
+        // Somebody who fell unseen keeps his place in the order, or the others would read there that he is dead. His dice are not the battle's.
         _order = InPlay.Select(s => (Soldier: s, Roll: s.Stats.Initiative + _dice.NextDouble() * Rules.Turns.Luck))
+            .Concat(FallenUnseen.Select(s => (Soldier: s, Roll: s.Stats.Initiative + _echoes.NextDouble() * Rules.Turns.Luck)))
             .OrderByDescending(x => x.Roll).ThenBy(x => x.Soldier.Id).Select(x => x.Soldier).ToList();
     }
 
@@ -182,9 +191,15 @@ public sealed partial class Battle
                 return;
             }
 
-            if (_order.FirstOrDefault(s => s.InPlay && !s.Acted) is not { } next)
+            if (_order.FirstOrDefault(s => !s.Acted) is not { } next)
             {
                 BeginRound();
+                continue;
+            }
+
+            if (!next.InPlay)
+            {
+                next.Acted = true;
                 continue;
             }
 

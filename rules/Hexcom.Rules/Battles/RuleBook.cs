@@ -238,10 +238,9 @@ public sealed record NoiseRules
 
     public double Reload { get; init; } = 6;
 
-    /// <summary>Somebody who is hit, and somebody who goes down.</summary>
-    public double Cry { get; init; } = 15;
+    /// <summary>Somebody who is hit cries out. As far if it kills him, or whoever hears it from far off would know that it had.</summary>
+    public double Cry { get; init; } = 20;
 
-    public double CryDown { get; init; } = 25;
     public double Glass { get; init; } = 30;
     public double Blast { get; init; } = 400;
 
