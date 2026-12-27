@@ -627,7 +627,7 @@ internal sealed class GroundPaint
                             s *= 1 - 0.13 * dirty;
                             s = s.To(new Rgb(0.20, 0.19, 0.175), Math.Max(seam * 0.55, S(0.05, 0.02, joint) * (pad ? 0.55 : 0)));
                             // Corners go first, and are filled with whatever blows by.
-                            var broken = S(0.46, 0.30, corner + 0.35 * small) * (Hash(ci * 2 + Math.Sign(fa), cj * 2 + Math.Sign(fb), 9) > 0.68 ? 1 : 0);
+                            var broken = S(0.46, 0.30, corner + 0.75 * small + 0.2 * mid) * (Hash(ci * 2 + Math.Sign(fa), cj * 2 + Math.Sign(fb), 9) > 0.90 ? 1 : 0);
                             s = s.To(DarkSoil * (1 + 0.2 * grit), broken * 0.75);
                             s *= 1 - 0.26 * cracked;
                             // Grass in the joints, where nobody drives.
