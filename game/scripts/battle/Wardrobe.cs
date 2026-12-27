@@ -17,14 +17,21 @@ public sealed class Wardrobe
 
     public Wardrobe(IReadOnlyList<RosterEntry> roster)
     {
-        var troopers = 0;
-        _looks = roster.Select(r => r switch
+        // The how-manieth of his kind he is: his kit and face go by it.
+        var alike = new Dictionary<SoldierLook, int>();
+        _looks = roster.Select(r => Dress(r)).Select(look =>
         {
-            { Side: Side.Hostile, Relief: true } => SoldierLook.Enemy(r.Name.StartsWith("Sgt.", StringComparison.Ordinal) ? SoldierRole.Sergeant : SoldierRole.Relief),
-            { Side: Side.Hostile, Role: Role.Trooper } => SoldierLook.Enemy(SoldierRole.Trooper) with { Variant = troopers++ },
-            _ => Plain(r.Side, r.Role),
+            var n = alike.GetValueOrDefault(look);
+            alike[look] = n + 1;
+            return look with { Variant = n };
         }).ToArray();
     }
+
+    private static SoldierLook Dress(RosterEntry r) => r switch
+    {
+        { Side: Side.Hostile, Relief: true } => SoldierLook.Enemy(r.Name.StartsWith("Sgt.", StringComparison.Ordinal) ? SoldierRole.Sergeant : SoldierRole.Relief),
+        _ => Plain(r.Side, r.Role),
+    };
 
     /// <summary>Every look there is in this battle, once.</summary>
     public IEnumerable<SoldierLook> All => _looks.Distinct();

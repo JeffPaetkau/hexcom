@@ -16,7 +16,7 @@ internal sealed class SoldierBody
     private readonly SoldierLook _look;
     private readonly MeshInstance3D _under;
     private Node3D? _core;
-    private float _fade = 1, _fadeTo = 1, _fadeRate = 1, _heat;
+    private float _fade = 1, _fadeTo = 1, _fadeRate = 1;
     private float _shown = 1, _shownRate = 1;
 
     public SoldierBody(Node3D owner, SoldierLook look, WeaponSpec weapon)
@@ -25,7 +25,7 @@ internal sealed class SoldierBody
         _morgan = Morgan.Plays(look) ? new Morgan() : null;
         _skeleton = _morgan?.Skeleton ?? Rig.Build();
         owner.AddChild(_skeleton);
-        Mesh? man = _morgan != null ? null : Load("man_" + Asset(look)), gun = _morgan != null ? null : Load("gun_" + weapon.Asset);
+        Mesh? man = _morgan != null ? null : Load("man_" + look.Outfit), gun = _morgan != null ? null : Load("gun_" + weapon.Asset);
         if (_morgan != null)
         {
             _figure = _morgan.Worn;
@@ -47,39 +47,25 @@ internal sealed class SoldierBody
             Name = "Contact", Mesh = new PlaneMesh { Size = new Vector2(3.2f, 3.2f) }, MaterialOverride = Shader("contact"), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
         owner.AddChild(_under);
-        if (man != null) _figure.SetSurfaceOverrideMaterial(0, Solid(look.Faction == Faction.Squad ? "squad" : "enemy"));
-        if (gun != null) _gun.SetSurfaceOverrideMaterial(0, Solid("weapons"));
-        Color light = look.AccentOrDefault;
         bool ours = look.Faction == Faction.Squad;
-        foreach (MeshInstance3D m in Parts)
-        {
-            m.SetInstanceShaderParameter("accent", light);
-            m.SetInstanceShaderParameter("paint", ours ? light.Lerp(new Color(0.02f, 0.62f, 0.80f), 0.6f) : light.Lerp(new Color(0.74f, 0.15f, 0.04f), 0.75f));
-            m.SetInstanceShaderParameter("glow", Glow);
-            m.SetInstanceShaderParameter("rim", ours ? new Color(0.62f, 0.86f, 1.0f) : new Color(1.0f, 0.44f, 0.22f));
-            m.SetInstanceShaderParameter("rim_power", ours ? 0.12f : look.Role == SoldierRole.Trooper ? 0.12f : 0.15f);
-            m.SetInstanceShaderParameter("lift", ours ? 0.14f : 0.0f);
-            // Without his armour he is a paler man all over: washed fatigues instead of black.
-            if (look.Role == SoldierRole.Trooper && m == _figure) m.SetInstanceShaderParameter("wash", new Vector3(8.5f, 6.6f, 5.6f));
-        }
-        _gun.SetInstanceShaderParameter("stout", 0.011f);
+        if (man != null) _figure.SetSurfaceOverrideMaterial(0, Solid(ours ? "squad" : look.Role == SoldierRole.Trooper ? "off" : "enemy", look.Faction));
+        if (gun != null) _gun.SetSurfaceOverrideMaterial(0, Solid(weapon.Kind == WeaponKind.ServiceRifle ? "rifle" : "weapons", look.Faction));
+        // No two suits come off the bolt alike, or have been washed and crawled in as often.
+        _figure.SetInstanceShaderParameter("cut", new Vector2(look.Chance(2), look.Chance(3)));
+        _figure.SetInstanceShaderParameter("dusty", 0.25f + 0.75f * look.Chance(4));
+        _figure.SetInstanceShaderParameter("washed", Vector3.One.Lerp(new Vector3(1.22f, 1.19f, 1.16f), look.Chance(5)) * (0.94f + 0.08f * look.Chance(6)));
+        if (look.Role == SoldierRole.Trooper) _figure.SetInstanceShaderParameter("skin", look.Outfit switch { "off2" => new Vector3(0.30f, 0.26f, 0.24f), "off3" => new Vector3(0.80f, 0.74f, 0.68f), _ => new Vector3(0.92f, 0.86f, 0.80f) });
+        _gun.SetInstanceShaderParameter("dusty", 0.15f + 0.5f * look.Chance(4));
+        _gun.SetInstanceShaderParameter("stout", 0.004f);
     }
 
-    private float Glow => _look.Faction == Faction.Squad ? 1.9f : 2.0f;
+    /// <summary>The colour of an army's straps, pouches and packs.</summary>
+    internal static Color Webbing(Faction side) => side == Faction.Squad ? new Color(0.45f, 0.415f, 0.325f) : new Color(0.265f, 0.270f, 0.205f);
 
     /// <summary>What takes every way of showing him. Hair and eyes only come and go with the solid man.</summary>
     private MeshInstance3D[] Parts { get; }
 
     public SoldierHighlight Mode { get; private set; }
-
-    /// <summary>The mesh for a role; named after him but for two.</summary>
-    public static string Asset(SoldierLook look) => look.Role switch
-    {
-        SoldierRole.Trooper => "trooper" + Mathf.PosMod(look.Variant, 3) switch { 1 => "_b", 2 => "_c", _ => "" },
-        SoldierRole.Sentry => "guard",
-        SoldierRole.Sergeant => "heavy",
-        _ => look.Role.ToString().ToLowerInvariant(),
-    };
 
     /// <param name="ground">Height of the floor under him in his own space: not 0 when he is on a ladder or over a wall.</param>
     public void Write(PoseSolver solver, Transform3D gun, float ground)
@@ -106,19 +92,17 @@ internal sealed class SoldierBody
     {
         if (mode == Mode) return;
         Mode = mode;
-        bool ours = _look.Faction == Faction.Squad;
-        Color c = _look.AccentOrDefault;
+        // Marks on the picture, so they have the two sides' colours, greyed; the man himself has neither.
+        Color body = _look.Faction == Faction.Squad ? new Color(0.72f, 0.80f, 0.84f) : new Color(0.84f, 0.62f, 0.54f);
         foreach (MeshInstance3D m in Parts)
         {
             m.MaterialOverride = mode == SoldierHighlight.None ? null : Hologram();
             m.CastShadow = mode == SoldierHighlight.None ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off;
             if (mode == SoldierHighlight.None) continue;
             bool ghost = mode == SoldierHighlight.Ghost;
-            Color body = ghost ? c.Lerp(new Color(0.75f, 0.78f, 0.82f), 0.65f) : c.Lerp(ours ? Colors.White : new Color(1, 0.12f, 0.05f), 0.25f);
-            m.SetInstanceShaderParameter("tint", body with { A = ghost ? 0.17f : 0.24f });
-            m.SetInstanceShaderParameter("edge", body.Lerp(Colors.White, ghost ? 0f : 0.15f) with { A = ghost ? 0.42f : 0.95f });
-            m.SetInstanceShaderParameter("edge_width", ghost ? 1.4f : 2.8f);
-            m.SetInstanceShaderParameter("drift", ghost ? 0f : 1f);
+            m.SetInstanceShaderParameter("tint", body with { A = ghost ? 0.14f : 0.22f });
+            m.SetInstanceShaderParameter("edge", body with { A = ghost ? 0.30f : 0.75f });
+            m.SetInstanceShaderParameter("edge_width", ghost ? 1.0f : 1.6f);
         }
 
         _morgan?.ShowFine(mode == SoldierHighlight.None, 1 - _fade * _shown);
@@ -140,11 +124,11 @@ internal sealed class SoldierBody
         foreach (MeshInstance3D m in Parts)
         {
             m.MaterialOverlay = edge == null || Mode != SoldierHighlight.None ? null : Shader("rim");
-            if (edge is { } c) { m.SetInstanceShaderParameter("edge", c); m.SetInstanceShaderParameter("edge_width", 2.5f); }
+            if (edge is { } c) { m.SetInstanceShaderParameter("edge", c with { A = 0.6f }); m.SetInstanceShaderParameter("edge_width", 1.2f); }
         }
     }
 
-    /// <summary>The data core: a lit canister in a frame, strapped low on his back.</summary>
+    /// <summary>The data core: a drab metal case the size of a lunch box, strapped low on his back, with one small lamp.</summary>
     public void Carry(bool core)
     {
         if (!core) { _core?.QueueFree(); _core = null; return; }
@@ -152,27 +136,22 @@ internal sealed class SoldierBody
         var hang = new BoneAttachment3D { BoneName = _morgan != null ? "spine04" : "Spine" };
         _skeleton.AddChild(hang);
         _core = hang;
-        var frame = new StandardMaterial3D { AlbedoColor = new Color(0.16f, 0.17f, 0.19f), Metallic = 0.6f, Roughness = 0.4f };
-        var lit = new StandardMaterial3D { AlbedoColor = Colors.Black, EmissionEnabled = true, Emission = new Color(0.55f, 0.85f, 1f), EmissionEnergyMultiplier = 5 };
-        Vector3 at = _morgan != null ? new(0, 0.045f, 0.180f) : new(0, 0.005f, 0.165f);
-        void Add(Mesh mesh, Vector3 off, Material m) => hang.AddChild(new MeshInstance3D { Mesh = mesh, Position = at + off, RotationDegrees = new Vector3(0, 0, 90), MaterialOverride = m });
-        // What it is strapped to: without it there is air between him and the core.
-        hang.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.19f, 0.085f, 0.09f) }, Position = at + new Vector3(0, 0, -0.055f), MaterialOverride = frame });
-        Add(new CylinderMesh { TopRadius = 0.050f, BottomRadius = 0.050f, Height = 0.20f, RadialSegments = 20 }, Vector3.Zero, lit);
-        foreach (float x in new[] { -0.115f, 0f, 0.115f }) Add(new CylinderMesh { TopRadius = 0.066f, BottomRadius = 0.066f, Height = x == 0 ? 0.025f : 0.05f, RadialSegments = 20 }, new Vector3(x, 0, 0), frame);
+        var shell = new StandardMaterial3D { AlbedoColor = new Color(0.30f, 0.31f, 0.27f), Metallic = 0.2f, Roughness = 0.62f };
+        var strap = new StandardMaterial3D { AlbedoColor = Webbing(_look.Faction).Darkened(0.35f), Roughness = 0.95f, MetallicSpecular = 0.2f };
+        var lamp = new StandardMaterial3D { AlbedoColor = new Color(0.55f, 0.62f, 0.50f), EmissionEnabled = true, Emission = new Color(0.62f, 0.85f, 0.55f), EmissionEnergyMultiplier = 0.8f };
+        Vector3 at = _morgan != null || _look.Faction == Faction.Squad ? new(0, 0.045f, 0.195f) : new(0, 0.005f, 0.165f);
+        void Add(Vector3 off, Vector3 size, Material m) => hang.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size }, Position = at + off, MaterialOverride = m });
+        Add(Vector3.Zero, new Vector3(0.29f, 0.19f, 0.105f), shell);
+        Add(new Vector3(0, 0.045f, 0), new Vector3(0.296f, 0.006f, 0.111f), strap);
+        foreach (float x in new[] { -0.09f, 0.09f }) Add(new Vector3(x, 0, -0.01f), new Vector3(0.028f, 0.197f, 0.132f), strap);
+        Add(new Vector3(0.0f, 0.078f, 0.054f), new Vector3(0.007f, 0.007f, 0.003f), lamp);
     }
 
-    /// <summary>The weapon's cell flares as it fires, and fades.</summary>
-    public void Flash() => _heat = 1;
+    /// <summary>He has fired. Nothing on a rifle shows it but its muzzle, and that is the shot's business.</summary>
+    public void Flash() { }
 
     public void Advance(float dt)
     {
-        if (_heat > 0)
-        {
-            _heat = Mathf.Max(0, _heat - dt * 5);
-            _gun.SetInstanceShaderParameter("glow", Glow * (1 + 2.5f * _heat));
-        }
-
         if (_fade == _fadeTo && _shown >= 1) return;
         _fade = Mathf.MoveToward(_fade, _fadeTo, _fadeRate * dt);
         _shown = Mathf.Min(1, _shown + _shownRate * dt);
@@ -190,17 +169,20 @@ internal sealed class SoldierBody
         return Meshes[name] = GD.Load<Mesh>(path);
     }
 
-    private static Material Solid(string sheet)
+    private static Material Solid(string sheet, Faction side)
     {
-        if (Materials.TryGetValue(sheet, out Material? made)) return made;
+        string key = $"{sheet} {side}";
+        if (Materials.TryGetValue(key, out Material? made)) return made;
         var m = new ShaderMaterial { Shader = GD.Load<Shader>(Folder + "soldier.gdshader") };
-        foreach ((string slot, string file) in new[] { ("base", "base"), ("orm", "orm"), ("relief", "normal") })
-        {
-            m.SetShaderParameter(slot, GD.Load<Texture2D>($"{Folder}{sheet}_{file}.png"));
-        }
-
-        return Materials[sheet] = m;
+        foreach ((string slot, string file) in new[] { ("base", "base"), ("orm", "orm"), ("relief", "normal") }) m.SetShaderParameter(slot, GD.Load<Texture2D>($"{Folder}{sheet}_{file}.webp"));
+        m.SetShaderParameter("print_", GD.Load<Texture2D>($"{Folder}{(side == Faction.Squad ? "squad" : "enemy")}_print.webp"));
+        // The cloth on the whole width of a sheet (bake.py prints it), and 64 cm to the print.
+        m.SetShaderParameter("print_size", (side == Faction.Squad ? SheetSquad : SheetEnemy) / 0.55f);
+        m.SetShaderParameter("webbing", Webbing(side));
+        return Materials[key] = m;
     }
+
+    private const float SheetSquad = 3.68f, SheetEnemy = 3.65f;
 
     private static ShaderMaterial Shader(string name)
     {
@@ -253,8 +235,7 @@ internal static class Placeholder
         Limb(Rig.Chest, R(2), new Vector3(0, 1.56f, 0), 0.40f, 0.30f, plate);
         Limb(Rig.Neck, R(3), R(4), 0.12f, 0.12f, cloth);
         Limb(Rig.Head, R(4), R(4) + Vector3.Up * 0.24f, 0.21f, 0.26f, plate);
-        Limb(Rig.Head, R(4) + new Vector3(0, 0.08f, -0.10f), R(4) + new Vector3(0, 0.15f, -0.10f), 0.17f, 0.09f, look.AccentOrDefault);
-        foreach (int o in new[] { 5, 10 })
+                foreach (int o in new[] { 5, 10 })
         {
             Limb(o + 1, R(o + 1), R(o + 2), 0.13f, 0.13f, plate); Limb(o + 2, R(o + 2), R(o + 3), 0.10f, 0.10f, cloth);
             Limb(o + 3, R(o + 3), R(o + 4), 0.10f, 0.06f, cloth); Limb(o + 4, R(o + 4), R(o + 4) + Vector3.Down * 0.07f, 0.09f, 0.05f, cloth);

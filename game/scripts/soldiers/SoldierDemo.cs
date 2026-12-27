@@ -19,6 +19,7 @@ namespace Hexcom.Game.Soldiers;
 /// <item><c>--roles leader,officer</c> who stands there (default all); <c>--action aim|fire|walk|...</c>; <c>--crouch</c>; <c>--mood alert</c>.</item>
 /// <item><c>--view front|three|side|back|left|top|tactical</c>, <c>--away metres</c>, <c>--height m</c>, <c>--fov deg</c>, <c>--size 1920x1080</c>, <c>--tile 400x640</c>, <c>--cols n</c>.</item>
 /// <item><c>--action lean</c> past the end of a wall, or over it: <c>--edge m --face m --high m --thick m</c>, and with <c>--then back|die|fire --when s</c> what follows.</item>
+/// <item><c>--noon [dull]</c> plain daylight on gravel instead of the stage's dusk; <c>--variant n</c> which man of his kind the first is.</item>
 /// <item><c>--draw outline|ghost</c>, <c>--hover</c>, <c>--portraits</c> all the portraits on one sheet, <c>--bench N</c> frame times with N of them walking, <c>--slide</c> how far a planted boot moves.</item>
 /// </list>
 /// </remarks>
@@ -82,6 +83,7 @@ public partial class SoldierDemo : Node3D
 
     private void Set()
     {
+        if (Has("noon")) { Noon(); return; }
         bool day = Has("day");
         var sky = new ProceduralSkyMaterial
         {
@@ -126,6 +128,52 @@ public partial class SoldierDemo : Node3D
             MaterialOverride = new StandardMaterial3D { AlbedoTexture = ImageTexture.CreateFromImage(grid), Uv1Scale = new Vector3(100, 100, 1), Roughness = 0.85f, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic },
         };
         _stage.AddChild(floor);
+        _camera = new Camera3D { Fov = Number("fov", 40) };
+        _stage.AddChild(_camera);
+        _camera.Current = true;
+    }
+
+    /// <summary><c>--noon</c>: plain daylight on gravel, for telling whether a man looks like a man. <c>--noon dull</c> without the sun.</summary>
+    private void Noon()
+    {
+        bool dull = _args["noon"] == "dull";
+        var sky = new ProceduralSkyMaterial
+        {
+            SkyTopColor = dull ? new Color(0.62f, 0.65f, 0.68f) : new Color(0.32f, 0.44f, 0.60f), SkyHorizonColor = new Color(0.72f, 0.74f, 0.75f), GroundHorizonColor = new Color(0.50f, 0.48f, 0.44f),
+            GroundBottomColor = new Color(0.30f, 0.28f, 0.25f), SkyEnergyMultiplier = 1.0f, SunAngleMax = 1,
+        };
+        _stage.AddChild(new WorldEnvironment
+        {
+            Environment = new Environment
+            {
+                BackgroundMode = Environment.BGMode.Sky, Sky = new Sky { SkyMaterial = sky }, AmbientLightSource = Environment.AmbientSource.Sky, AmbientLightEnergy = dull ? 1.1f : 0.75f,
+                TonemapMode = Environment.ToneMapper.Agx, TonemapExposure = dull ? 1.25f : 1.05f, SsaoEnabled = true, SsaoIntensity = 1.8f, SsaoRadius = 0.6f,
+            },
+        });
+        if (!dull)
+        {
+            var sun = new DirectionalLight3D { LightColor = new Color(1.0f, 0.94f, 0.85f), LightEnergy = 2.2f, LightAngularDistance = 0.5f, ShadowEnabled = true, DirectionalShadowMaxDistance = 60 };
+            _stage.AddChild(sun);
+            sun.LookAtFromPosition(new Vector3(-9, 12, -10), Vector3.Zero);
+        }
+
+        Image grit = Image.CreateEmpty(1024, 1024, true, Image.Format.Rgb8);
+        FastNoiseLite wide = new() { Frequency = 0.006f, FractalOctaves = 5 }, fine = new() { Frequency = 0.12f, FractalOctaves = 3, Seed = 4 };
+        for (int y = 0; y < 1024; y++)
+        {
+            for (int x = 0; x < 1024; x++)
+            {
+                float n = 0.44f + 0.10f * wide.GetNoise2D(x, y) + 0.22f * fine.GetNoise2D(x, y);
+                grit.SetPixel(x, y, new Color(n, n * 0.945f, n * 0.86f));
+            }
+        }
+
+        grit.GenerateMipmaps();
+        _stage.AddChild(new MeshInstance3D
+        {
+            Mesh = new PlaneMesh { Size = new Vector2(300, 300) },
+            MaterialOverride = new StandardMaterial3D { AlbedoTexture = ImageTexture.CreateFromImage(grit), Uv1Scale = new Vector3(75, 75, 1), Roughness = 0.97f, MetallicSpecular = 0.2f, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic },
+        });
         _camera = new Camera3D { Fov = Number("fov", 40) };
         _stage.AddChild(_camera);
         _camera.Current = true;

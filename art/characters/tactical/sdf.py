@@ -3,6 +3,7 @@ import numpy as np
 from scipy import ndimage
 
 import rig as R
+from sdf_noise import fbm, noise  # noqa: F401
 
 V = lambda *a: np.array(a, float)  # noqa: E731
 norm = lambda a: a / np.linalg.norm(a)  # noqa: E731
@@ -12,6 +13,14 @@ _b = np.load(f"{R.CACHE}/body.npz"); _lo, _st = _b["lo"], float(_b["step"]); _co
 def body(p):
     """How far outside his clothes a point is, folds smoothed away."""
     return ndimage.map_coordinates(_co, ((p - _lo) / _st).T, order=3, prefilter=False, mode="nearest")
+
+
+_hc, _hl, _hs = ndimage.spline_filter(_b["head"].astype(np.float64), order=3), _b["head_lo"], float(_b["head_step"])
+
+
+def headf(p):
+    """The same of his bare head alone, with nose and ears still there. Good to a few centimetres round it."""
+    return ndimage.map_coordinates(_hc, ((p - _hl) / _hs).T, order=3, prefilter=False, mode="nearest")
 
 
 def axes(z, up=(0, 1, 0)):
@@ -63,18 +72,6 @@ def groove(x, w=.0022):
 
 def bands(x, period, w):
     return groove((x + period / 2) % period - period / 2, w)
-
-
-_rng = np.random.default_rng(3); _n = [ndimage.gaussian_filter(_rng.random((64, 64, 64)), 1.0, mode="wrap") for _ in range(2)]
-_n = [(a - a.mean()) / a.std() for a in _n]
-
-
-def noise(p, size, k=0):
-    """Smooth noise, about -2 to 2, lumps of this size."""
-    return ndimage.map_coordinates(_n[k], (p / size * 2 + 17.3 * k).T, order=1, mode="grid-wrap")
-
-
-def fbm(p, size, k=0): return (noise(p, size, k) + .5 * noise(p, size / 2, 1 - k) + .25 * noise(p, size / 4, k)) / 1.35
 
 
 def grad(f, p, e=.0012):
