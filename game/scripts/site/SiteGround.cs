@@ -34,6 +34,7 @@ internal static class SiteGround
         Ring(into, site, material, 576, 2880, 48, 24);
 
         Scatter(into, site, paints);
+        Litter.Scatter(into, site, paints);
     }
 
     private static void Ring(Node3D into, Site site, Material material, float inner, float outer, float cell, int quads)
@@ -143,10 +144,19 @@ internal static class SiteGround
             var basis = new Basis(Vector3.Up, (float)rng.NextDouble() * Mathf.Tau).Scaled(new Vector3(s * 1.3f, s * (0.6f + 0.4f * (float)rng.NextDouble()), s));
             stones[i % 4].Add(new Transform3D(basis, Ground(site, p, -0.12f * s)));
         }
+        // What has come off a boulder in a thousand winters lies at the foot of it, thickest close in.
+        foreach (var rock in site.Props.Where(p => p.Look == "rock"))
+            for (var i = 0; i < 46; i++)
+            {
+                double a = rng.NextDouble() * Math.Tau, off = 1.0 + 0.55 * rng.NextDouble() * rng.NextDouble();
+                var p = Plan.ToWorld(rock.Centre, rock.TurnDegrees, Math.Cos(a) * rock.Width / 2 * off, Math.Sin(a) * rock.Depth / 2 * off);
+                var s = 0.05f + 0.27f * (float)Math.Pow(rng.NextDouble(), 3.2);
+                stones[i % 4].Add(new Transform3D(new Basis(Vector3.Up, (float)rng.NextDouble() * Mathf.Tau).Scaled(new Vector3(s * 1.3f, s * (0.6f + 0.4f * (float)rng.NextDouble()), s)), Ground(site, p, -0.22f * s)));
+            }
         for (var k = 0; k < stones.Length; k++) 
         {
             var kit = new Kit { Floor = -1 };
-            kit.Scan("rock-" + "abcd"[k], new Vector3(0, -0.55f, 0), new Vector3(2, 1.5f, 2), 0, new Color(0.50f, 0.50f, 0.50f));
+            kit.Scan("rock-" + "abcd"[k], new Vector3(0, -0.55f, 0), new Vector3(2, 1.5f, 2), 0, new Color(0.57f, 0.565f, 0.55f));
             into.AddChild(Many($"stones_{k}", kit.Build(paints.Outside, paints.Decals), stones[k], null, 90));
         }
 

@@ -13,7 +13,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 SRC, SCANS = (sys.argv[1:3] + ["", ""])[:2]
 N = 1024
 LAYERS = ["concrete", "paint", "steel", "dark", "tread", "grille", "cloth", "rock", "dirt", "gravel",
-          "container", "sheet", "iron", "cast", "blockwork", "asphalt", "slabwall", "rust", "straw", "peeling"]
+          "container", "sheet", "iron", "cast", "blockwork", "asphalt", "slabwall", "rust", "straw", "peeling",
+          "packed", "mire", "grit", "boulder"]
 rng = np.random.default_rng(7)
 
 
@@ -193,6 +194,7 @@ def surfaces():
         "cast": scan("concrete_wall_006", 1.0, .6), "blockwork": scan("concrete_pavement", 1.1, .4), "asphalt": scan("tarred_gravel", 1.2, .3, (.75, .95)),
         "slabwall": scan("concrete_slab_wall", 1.0, .6), "rust": scan("rusty_painted_metal", 1.0, 1.0, (.6, .95)), "straw": straw(),
         "peeling": scan("painted_concrete", 1.0, .25, (.5, .9)),
+        "packed": scan("sandy_gravel", 1.6, .4), "mire": scan("muddy_tracks", 1.5, .5, (.55, .95)), "grit": scan("gravelly_sand", 1.2, .4), "boulder": scan("rock_boulder_dry", 1.2, .6),
     }
 
     def sheet(k):

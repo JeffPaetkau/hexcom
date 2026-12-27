@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Hexcom.Rules.Sites;
 
 namespace Hexcom.Game.SiteParts;
 
@@ -13,8 +14,10 @@ internal static partial class Parts
 {
     private static readonly Finish Chassis = new(Stuff.Dark, new Color(0.155f, 0.150f, 0.145f), 0.85f, 0.1f);
     private static readonly Finish DarkGlass = new(Stuff.Dark, new Color(0.10f, 0.115f, 0.12f), 0.08f, 0.3f);
+    /// <summary>Curved perspex out of doors: what is seen of it is the sky.</summary>
+    private static readonly Finish Canopy = new(Stuff.Dark, new Color(0.33f, 0.335f, 0.335f), 0.07f, 0.70f);
     private static readonly Finish Timber = new(Stuff.Cast, new Color(0.47f, 0.40f, 0.31f), 0.9f);
-    private static readonly Finish Burnt = new(Stuff.Rust, new Color(0.40f, 0.33f, 0.29f), 0.95f);
+    private static readonly Finish Burnt = new(Stuff.Dark, new Color(0.285f, 0.205f, 0.160f), 0.95f);
 
     /// <summary>Shipping colours, all of them after ten years of weather.</summary>
     private static readonly Color[] Freight = { new(0.365f, 0.390f, 0.410f), new(0.385f, 0.290f, 0.250f), new(0.375f, 0.378f, 0.320f), new(0.520f, 0.510f, 0.480f), new(0.330f, 0.358f, 0.345f) };
@@ -167,15 +170,77 @@ internal static partial class Parts
     }
 
     /// <summary>Two cast lengths of road barrier end to end, not quite in line.</summary>
-    private static void Barrier(Kit k, float w, float d, float h, Random rng)
+    private static void Barrier(Kit k, Prop p, float w, float d, float h, Random rng)
     {
-        // Half of them are the plain kind that nobody painted.
-        var plain = rng.NextDouble() < 0.55;
+        // Brought from wherever there were some: striped ones, plain ones, long ones cast on the spot, one that a lorry has been into. Each barrier has its own number,
+        // so that no two of the dozen are the same.
+        string[] known = { "chicane-a", "chicane-b", "yard-barrier-a", "yard-barrier-b", "yard-barrier-c", "yard-barrier-d", "yard-barrier-e", "door-barrier-a", "door-barrier-b", "lane-barrier", "pad-barrier", "tower-barrier" };
+        var which = Math.Max(0, Array.IndexOf(known, p.Id));
+        float Any() => (float)rng.NextDouble() - 0.5f;
+        void Scanned(string id, float x, float turn, float grey) => k.Scan(id, P(x, 0, 0.05f * Any()), P(w / 2 - 0.02f, h, d), turn, new Color(grey, grey, grey * 0.985f));
+        void Cast(float x0, float x1, float turn, float tone, int broken = 0)
+        {
+            k.Push(P((x0 + x1) / 2, 0, 0.04f * Any()), turn);
+            Jersey(k, x1 - x0, d, h, Paints.Concrete.Darker(tone * 0.84f), rng.Next(900), broken);
+            k.Pop();
+        }
+        switch (which)
+        {
+            case 0: Scanned("barrier", -w / 4, 1.5f, 0.42f); Scanned("barrier", w / 4, 184.5f, 0.36f); break;
+            case 1: Cast(-w / 2, w / 2, 0.8f, 0.98f); break;
+            case 2: Scanned("barrier-tall", -w / 4, -3.5f, 0.44f); Cast(0.02f, w / 2, 2.0f, 0.86f); break;
+            case 3: Cast(-w / 2, -0.04f, -1.5f, 0.90f, 1); Cast(0.04f, w / 2, 3.5f, 1.02f, -1); break;
+            case 4: Scanned("barrier", -w / 4, 183, 0.45f); Scanned("barrier-tall", w / 4, 2.5f, 0.37f); break;
+            case 5: Cast(-w / 2, -0.42f, 4, 0.84f); Cast(-0.40f, 0.40f, -3, 1.04f); Cast(0.42f, w / 2, 2, 0.93f); break;
+            case 6: Cast(-w / 2, w / 2, -1.0f, 0.82f, 1); break;
+            case 7: Scanned("barrier-tall", -w / 4, 181, 0.40f); Scanned("barrier-tall", w / 4, -4, 0.46f); break;
+            case 8: Scanned("barrier", -w / 4, -2, 0.34f); Cast(0.03f, w / 2, 1.0f, 1.03f); break;
+            case 9: Cast(-w / 2, 0.20f, -2, 1.0f); Cast(0.23f, w / 2, 5, 0.88f, -1); break;
+            case 10: Cast(-w / 2, w / 2, 1.4f, 1.05f, -1); break;
+            default: Cast(-w / 2, -0.30f, 3, 0.95f); Scanned("barrier-tall", w / 4 - 0.02f, 178, 0.42f); break;
+        }
+        // Struck by bumpers at one height, and streaked below whatever the rain finds on top.
         foreach (var s in new[] { -1f, 1f })
         {
-            var g = 0.38f + 0.09f * (float)rng.NextDouble();
-            k.Scan(plain ? "barrier-tall" : "barrier", P(s * w / 4, 0, 0.03f * ((float)rng.NextDouble() - 0.5f)), P(w / 2 - 0.012f, h, d), (s < 0 ? 0 : 180) + 2.4f * ((float)rng.NextDouble() - 0.5f), new Color(g, g, g * 0.985f));
+            if (rng.NextDouble() < 0.7) k.Decal(Marks.Scorch, P(w * 0.7f * Any(), 0.52f, s * 0.165f), P(0, 0.12f, s), Vector3.Up, 0.7f + 0.5f * Any(), 0.34f, new Color(1, 1, 1, 0.5f), 0, 0.03f);
+            k.Decal(Marks.Runs, P(w * 0.4f * Any(), 0.62f, s * 0.15f), P(0, 0.12f, s), Vector3.Up, 1.3f, 0.7f, new Color(1, 1, 1, 0.55f), 0, 0.034f);
         }
+    }
+
+    /// <summary>A traffic barrier cast in a mould: broad foot, waist, blunt top, its edges knocked about. Broken at one end (minus one or one) the bars stick out.</summary>
+    private static void Jersey(Kit k, float w, float d, float h, Finish f, int seed, int broken)
+    {
+        var noise = new Hexcom.Rules.Noise(seed);
+        (float Z, float Y, float Edge)[] side = { (0.50f, 0, 0.3f), (0.50f, 0.045f, 0.35f), (0.49f, 0.085f, 0.45f), (0.40f, 0.19f, 0.2f), (0.29f, 0.325f, 0.5f), (0.245f, 0.50f, 0.1f), (0.21f, 0.72f, 0.1f), (0.180f, 0.945f, 1), (0.150f, 0.985f, 1.4f), (0.07f, 1.0f, 0.4f) };
+        var round = side.Concat(side.Reverse().Select(q => (Z: -q.Z, q.Y, q.Edge))).ToArray();
+        var n = Mathf.Max(6, Mathf.CeilToInt(w / 0.075f));
+        var p = new Vector3[n + 1, round.Length];
+        for (var i = 0; i <= n; i++)
+        for (var j = 0; j < round.Length; j++)
+        {
+            var (z, y, edge) = round[j];
+            var x = -w / 2 + w * i / n;
+            // Knocks: rare, and deep where they are; everywhere else a mould leaves a surface nearly true.
+            var chip = edge * 0.075f * Mathf.Max(0, (float)noise.Fbm(x * 3.1 + 9, j * 0.31 + z * 2, 3) - 0.14f) * 2.6f + 0.004f * (float)noise.Sample(x * 7, j);
+            var at = P(x, y * h - chip * (y > 0.6f ? 1 : 0.1f), z * d - Mathf.Sign(z) * chip);
+            if (broken != 0)
+            {
+                var from = (w / 2 - broken * x) - 0.05f;
+                var gone = Mathf.Max(0, 0.24f - from) * (0.45f + 0.9f * (float)noise.Fbm(j * 0.4, 5, 2) + 0.55f) * Mathf.Clamp(y * 1.6f, 0, 1);
+                at.X -= broken * gone * 0.4f * Mathf.Clamp(1 - from / 0.3f, 0, 1);
+                at.Y -= gone * 0.5f;
+            }
+            p[i, j] = at;
+        }
+        k.Net(p, f, P(0, h * 0.3f, 0), longwise: true);
+        foreach (var i in new[] { 0, n })
+        {
+            var cap = new Vector3[2, round.Length];
+            for (var j = 0; j < round.Length; j++) (cap[0, j], cap[1, j]) = (p[i, j], P(p[i, j].X * 0.995f, p[i, j].Y * 0.96f, 0));
+            k.Net(cap, f.Darker(0.92f), P(0, h * 0.3f, 0));
+        }
+        if (broken != 0) foreach (var (y, z) in new[] { (0.62f, 0.07f), (0.80f, -0.05f), (0.40f, -0.10f) }) k.Pipe(new[] { P(broken * (w / 2 - 0.36f), y, z), P(broken * (w / 2 - 0.10f), y, z), P(broken * (w / 2 + 0.03f), y - 0.06f + z, z * 1.6f) }, 0.007f, Paints.Iron, 0.05f, 5);
+        else foreach (var x in new[] { -w / 2 + 0.32f, w / 2 - 0.32f }) k.Pipe(new[] { P(x - 0.05f, h - 0.02f, 0), P(x - 0.04f, h + 0.05f, 0), P(x + 0.04f, h + 0.05f, 0), P(x + 0.05f, h - 0.02f, 0) }, 0.008f, Paints.Iron, 0.03f, 5);
     }
 
     private static void ConcreteBlock(Kit k, float w, float d, float h) => k.Scan("barrier-tall", Vector3.Zero, P(w, h, d), 0, new Color(0.42f, 0.42f, 0.41f));
@@ -463,7 +528,7 @@ internal static partial class Parts
     {
         float a = w / 2, b = d / 2;
         // Light alloy: it chalks and streaks, and never rusts.
-        var skin = new Finish(Stuff.Dark, new Color(0.415f, 0.422f, 0.412f), 0.62f);
+        var skin = new Finish(Stuff.Dark, new Color(0.435f, 0.440f, 0.428f), 0.50f, 0.25f);
         var dull = skin.Darker(0.86f);
         const float half = 1.12f;
         float mid = 1.62f, top = h - 0.42f - mid;
@@ -472,7 +537,6 @@ internal static partial class Parts
             (a, 1.30f, 0.05f, 0.05f, 0.05f, 2.2f), (a - 0.10f, 1.32f, 0.34f, 0.26f, 0.26f, 2.2f), (a - 0.45f, 1.38f, 0.66f, 0.52f, 0.46f, 2.3f), (a - 1.0f, 1.46f, 0.90f, 0.80f, 0.66f, 2.5f), (a - 1.7f, 1.56f, 1.04f, 1.16f, 0.84f, 2.8f),
             (a - 2.4f, mid, half, top, 0.94f, 3.2f), (a - 4.4f, mid, half, top + 0.02f, 0.96f, 3.4f), (-a + 4.2f, mid, half, top, 0.94f, 3.4f), (-a + 2.8f, mid + 0.10f, 1.06f, top - 0.10f, 0.78f, 3.0f), (-a + 1.3f, mid + 0.36f, 0.86f, top - 0.40f, 0.52f, 2.6f), (-a + 0.35f, mid + 0.58f, 0.52f, 0.46f, 0.36f, 2.4f), (-a + 0.1f, mid + 0.62f, 0.20f, 0.22f, 0.20f, 2.2f),
         };
-        k.Loft(hull, skin, 40);
         // A point on its skin: how far along, how far round (nought at the +z side, a quarter turn on top), and how far off it.
         Vector3 Skin(float x, float round, float off)
         {
@@ -483,12 +547,61 @@ internal static partial class Parts
             return P(x, Mathf.Lerp(p.Y, q.Y, t) + Mathf.Sign(s) * Mathf.Pow(Mathf.Abs(s), n) * (up + off), Mathf.Sign(c) * Mathf.Pow(Mathf.Abs(c), n) * (Mathf.Lerp(p.Half, q.Half, t) + off));
         }
         // A piece let into the skin or laid on it, between two stations and two angles in degrees.
-        void Piece(float x0, float x1, float r0, float r1, float off, Finish f, float slant = 0)
+        void Piece(float x0, float x1, float r0, float r1, float off, Finish f, float slant = 0, int fine = 8)
         {
-            var p = new Vector3[9, 9];
-            for (var i = 0; i < 9; i++) for (var j = 0; j < 9; j++) p[i, j] = Skin(Mathf.Lerp(x0, x1, i / 8f) - slant * Mathf.Abs(Mathf.Lerp(r0, r1, j / 8f) - 90) / 90, Mathf.DegToRad(Mathf.Lerp(r0, r1, j / 8f)), off);
+            var p = new Vector3[fine + 1, fine + 1];
+            for (var i = 0; i <= fine; i++) for (var j = 0; j <= fine; j++) p[i, j] = Skin(Mathf.Lerp(x0, x1, i / (float)fine) - slant * Mathf.Abs(Mathf.Lerp(r0, r1, j / (float)fine) - 90) / 90, Mathf.DegToRad(Mathf.Lerp(r0, r1, j / (float)fine)), off);
             k.Net(p, f, P((x0 + x1) / 2, mid, 0));
         }
+        // The hull, open on one side where the door has been slid back: this is what lies between the plates, so it is dark.
+        const float doorAft = 1.42f, doorFore = 2.42f, doorLow = 214f, doorHigh = 161f;
+        var gap = skin.Darker(0.60f);
+        void Hull(float x0, float x1, float r0, float r1)
+        {
+            var at = hull.Select(q => q.X).Where(x => x < x0 - 0.01f && x > x1 + 0.01f).Prepend(x0).Append(x1).ToArray();
+            var round = Mathf.CeilToInt((r1 - r0) / 9f);
+            var p = new Vector3[at.Length, round + 1];
+            for (var i = 0; i < at.Length; i++) for (var j = 0; j <= round; j++) p[i, j] = Skin(at[i], Mathf.DegToRad(Mathf.Lerp(r0, r1, j / (float)round)), 0);
+            k.Net(p, gap, P((x0 + x1) / 2, mid, 0));
+        }
+        Hull(a, doorFore, 0, 360);
+        Hull(doorFore, doorAft, doorLow - 360, doorHigh);
+        Hull(doorAft, -a + 0.1f, 0, 360);
+        // Plates, each its own shade because each has been off and painted again, with the dark of the joints between.
+        var plater = new Random(5);
+        float[] rounds = { -38, -10, 16, 42, 68, 90, 112, 138, 161, 188, 214 };
+        for (var x = a - 1.95f; x > -a + 1.2f;)
+        {
+            var l = 0.52f + 0.34f * (float)plater.NextDouble();
+            for (var j = 0; j + 1 < rounds.Length; j++)
+            {
+                if (rounds[j] >= doorHigh && x > doorAft && x - l < doorFore) continue;
+                Piece(x - 0.008f, x - l + 0.008f, rounds[j] + 0.4f, rounds[j + 1] - 0.4f, 0.009f, skin.Darker(0.93f + 0.11f * (float)plater.NextDouble() - (plater.NextDouble() < 0.12 ? 0.12f : 0)), 0, 3);
+            }
+            x -= l;
+        }
+        // The hold: a deck, quilted walls, seats of webbing let down along the far side, and somebody's load still strapped in.
+        k.Box(P(1.75f, 0.88f, -0.10f), P(2.4f, 0.05f, 1.56f), Paints.Tread.Darker(0.7f), 0);
+        k.Box(P(1.75f, 1.75f, 0.86f), P(2.4f, 1.72f, 0.04f), Paints.Canvas.Darker(0.55f), 0);
+        k.Box(P(1.75f, 2.60f, 0), P(2.4f, 0.04f, 1.5f), Paints.Canvas.Darker(0.45f), 0);
+        foreach (var x in new[] { 0.52f, 2.98f }) k.Box(P(x, 1.74f, 0), P(0.04f, 1.72f, 1.66f), Paints.Slate.Darker(0.6f), 0);
+        for (var i = 0; i < 4; i++)
+        {
+            k.Box(P(0.85f + 0.55f * i, 1.28f, 0.60f), P(0.46f, 0.04f, 0.44f), new Finish(Stuff.Cloth, new Color(0.40f, 0.21f, 0.16f), 0.95f), 0.012f);
+            k.Box(P(0.85f + 0.55f * i, 1.66f, 0.82f), P(0.44f, 0.62f, 0.03f), new Finish(Stuff.Cloth, new Color(0.37f, 0.19f, 0.15f), 0.95f), 0.012f);
+            k.Bar(P(0.64f + 0.55f * i, 0.88f, 0.4f), P(0.64f + 0.55f * i, 1.28f, 0.4f), 0.014f, Paints.Galvanised, 6);
+        }
+        k.Scan("crate-tote", P(1.15f, 0.89f, -0.15f), null, 12, new Color(0.36f, 0.38f, 0.33f));
+        k.Scan("ammo", P(2.1f, 0.89f, -0.35f), null, 70);
+        k.Bar(P(doorFore - 0.05f, 2.20f, -1.02f), P(doorFore - 0.05f, 1.25f, -1.02f), 0.016f, Paints.Ochre, 6);
+        // A frame round the opening, a sill worn to metal, a step hung below it, and the door on its rail aft.
+        foreach (var x in new[] { doorAft, doorFore }) { var post = new List<Vector3>(); for (var i = 0; i <= 8; i++) post.Add(Skin(x, Mathf.DegToRad(Mathf.Lerp(doorHigh, doorLow, i / 8f)), 0.004f)); k.Pipe(post, 0.028f, skin.Darker(0.7f), 0.03f, 6); }
+        k.Bar(Skin(doorAft, Mathf.DegToRad(doorLow), 0.004f), Skin(doorFore, Mathf.DegToRad(doorLow), 0.004f), 0.03f, Paints.Steel, 6);
+        k.Bar(Skin(doorFore, Mathf.DegToRad(doorHigh), 0.03f), Skin(doorAft - 1.15f, Mathf.DegToRad(doorHigh), 0.03f), 0.022f, Chassis, 6);
+        Piece(doorAft - 0.06f, doorAft - 1.08f, doorHigh + 1, doorLow - 1, 0.055f, skin.Darker(1.04f));
+        Piece(doorAft - 0.32f, doorAft - 0.80f, 166, 180, 0.062f, Canopy);
+        k.Box(P((doorAft + doorFore) / 2, 0.52f, -1.12f), P(0.62f, 0.03f, 0.20f), Paints.Tread, 0.006f);
+        foreach (var x in new[] { -0.28f, 0.28f }) k.Bar(P((doorAft + doorFore) / 2 + x, 0.52f, -1.12f), P((doorAft + doorFore) / 2 + x, 0.92f, -0.98f), 0.012f, Chassis, 5);
         // The nose is another material, as it is on anything with a radar behind it, and has been painted by somebody else.
         k.Loft(new[] { (a + 0.006f, 1.30f, 0.055f, 0.055f, 0.055f, 2.2f), (a - 0.10f, 1.32f, 0.35f, 0.27f, 0.27f, 2.2f), (a - 0.46f, 1.38f, 0.672f, 0.532f, 0.472f, 2.3f) }, skin.Darker(0.62f), 32);
         // Panel lines: frames round it, a stringer along each flank.
@@ -500,14 +613,14 @@ internal static partial class Parts
         }
         // The windscreen lies in the skin: a dark surround, five panes in it, and a pair low down to see the ground by.
         Piece(a - 0.86f, a - 1.82f, 36, 144, 0.006f, skin.Darker(0.45f), 0.35f);
-        foreach (var (r0, r1) in new[] { (39f, 57f), (59.5f, 78f), (80.5f, 99.5f), (102f, 120.5f), (123f, 141f) }) Piece(a - 0.93f, a - 1.72f, r0, r1, 0.014f, DarkGlass, 0.35f);
-        foreach (var (r0, r1) in new[] { (-24f, 6f), (174f, 204f) }) { Piece(a - 0.72f, a - 1.32f, r0, r1, 0.006f, skin.Darker(0.45f)); Piece(a - 0.77f, a - 1.27f, r0 + 3, r1 - 3, 0.014f, DarkGlass); }
+        foreach (var (r0, r1) in new[] { (39f, 57f), (59.5f, 78f), (80.5f, 99.5f), (102f, 120.5f), (123f, 141f) }) Piece(a - 0.93f, a - 1.72f, r0, r1, 0.014f, Canopy, 0.35f);
+        foreach (var (r0, r1) in new[] { (-24f, 6f), (174f, 204f) }) { Piece(a - 0.72f, a - 1.32f, r0, r1, 0.006f, skin.Darker(0.45f)); Piece(a - 0.77f, a - 1.27f, r0 + 3, r1 - 3, 0.014f, Canopy); }
         // Doublers, hatches and access doors, each in its own shade because each has been off and painted again; a dark walkway along the crown.
         var fitter = new Random(12);
-        for (var i = 0; i < 34; i++)
+        for (var i = 0; i < 14; i++)
         {
             float x = Mathf.Lerp(-a + 1.5f, a - 2.3f, (float)fitter.NextDouble()), round = 180 * (float)fitter.NextDouble(), l = 0.18f + 0.5f * (float)fitter.NextDouble(), wide = 5 + 13 * (float)fitter.NextDouble();
-            Piece(x, x - l, round, round + wide, 0.0035f + 0.0004f * i, skin.Darker(0.80f + 0.26f * (float)fitter.NextDouble()));
+            Piece(x, x - l, round, round + wide, 0.013f + 0.0004f * i, skin.Darker(0.80f + 0.26f * (float)fitter.NextDouble()));
         }
         foreach (var r in new[] { 58f, 118f }) Piece(a - 2.5f, -a + 2.6f, r, r + 4.5f, 0.019f, Chassis.Darker(1.5f));
         foreach (var r in new[] { 14f, 41f, 139f, 166f }) Piece(a - 1.9f, -a + 1.4f, r, r + 0.7f, 0.020f, skin.Darker(0.55f));
@@ -532,7 +645,9 @@ internal static partial class Parts
             {
                 k.Push(P(x, h - 0.78f, s * (b - 0.65f)));
                 const float r = 0.66f;
-                k.Lathe(new Vector2[] { new(r - 0.10f, 0.02f), new(r - 0.05f, 0), new(r, 0.05f), new(r + 0.01f, 0.34f), new(r - 0.03f, 0.56f), new(r - 0.08f, 0.60f), new(r - 0.12f, 0.54f), new(r - 0.12f, 0.06f) }, dull, 26);
+                k.Lathe(new Vector2[] { new(r - 0.10f, 0.02f), new(r - 0.05f, 0), new(r, 0.05f), new(r + 0.01f, 0.34f), new(r - 0.03f, 0.56f), new(r - 0.08f, 0.60f), new(r - 0.12f, 0.54f), new(r - 0.12f, 0.06f) }, dull.Darker(0.80f), 26);
+                k.Lathe(new Vector2[] { new(r + 0.004f, 0.42f), new(r - 0.022f, 0.565f), new(r - 0.078f, 0.608f), new(r - 0.124f, 0.55f) }, Paints.Steel.Darker(1.05f), 26);
+                k.Lathe(new Vector2[] { new(r + 0.004f, 0.10f), new(r + 0.012f, 0.13f), new(r + 0.013f, 0.16f), new(r + 0.006f, 0.19f) }, skin.Darker(0.5f), 26);
                 k.Lathe(new Vector2[] { new(r - 0.12f, 0.05f), new(0, 0.05f) }, Paints.Grille.Darker(0.35f), 20);
                 for (var i = 0; i < 7; i++) { k.Push(new Transform3D(new Basis(Vector3.Up, i * Mathf.Tau / 7) * new Basis(Vector3.Right, 0.5f), P(0, 0.34f, 0))); k.Box(P(0.31f, 0, 0), P(0.47f, 0.014f, 0.15f), new Finish(Stuff.Dark, new Color(0.30f, 0.30f, 0.29f), 0.45f), 0); k.Pop(); }
                 k.Lathe(new Vector2[] { new(0.12f, 0.12f), new(0.12f, 0.40f), new(0.08f, 0.47f), new(0, 0.49f) }, dull, 12);
@@ -548,10 +663,9 @@ internal static partial class Parts
             k.Box(P(-0.66f, 0.55f, 0), P(0.02f, 0.9f, 0.094f), skin.Darker(0.5f), 0);
             k.Pop();
             // Doors, vents, footsteps, the number and what it says about fans.
-            k.Box(P(1.9f, 1.62f, s * (half + 0.005f)), P(0.95f, 1.35f, 0.02f), skin.Darker(0.94f), 0.01f);
-            k.Box(P(1.9f, 1.98f, s * (half + 0.014f)), P(0.34f, 0.28f, 0.015f), DarkGlass, 0.005f);
+            if (s > 0) { k.Box(P(1.9f, 1.62f, half + 0.012f), P(0.95f, 1.35f, 0.02f), skin.Darker(0.94f), 0.01f); k.Box(P(1.9f, 1.98f, half + 0.022f), P(0.34f, 0.28f, 0.015f), Canopy, 0.005f); }
             k.Box(P(-1.0f, 1.45f, s * (half + 0.006f)), P(0.7f, 0.34f, 0.02f), Paints.Grille, 0);
-            foreach (var x in new[] { 0.55f, -0.1f, -2.3f }) k.Box(P(x, 1.98f, s * (half + 0.004f)), P(0.30f, 0.24f, 0.015f), DarkGlass, 0.005f);
+            foreach (var x in s > 0 ? new[] { 0.55f, -0.1f, -2.3f } : new[] { -0.1f, -2.3f }) k.Box(P(x, 1.98f, s * (half + 0.012f)), P(0.30f, 0.24f, 0.015f), Canopy, 0.005f);
             k.Decal(Marks.Tail, P(-2.9f, 1.86f, s * (half - 0.03f)), P(0, 0, s), Vector3.Up, 1.3f, 0.325f, new Color(0.45f, 0.45f, 0.45f, 0.9f), 0, 0.02f);
             k.Decal(Marks.KeepClear, P(1.35f, h - 0.55f, s * (b + 0.022f)), P(0, 0, s), Vector3.Up, 0.7f, 0.175f, null, 0, 0.004f);
             k.Decal(Marks.Runs, P(-0.6f, 1.55f, s * (half + 0.003f)), P(0, 0, s), Vector3.Up, 2.6f, 1.3f, new Color(1, 1, 1, 0.55f), 0, 0.012f);

@@ -28,17 +28,20 @@ internal sealed class GroundPaint
 
     private readonly Site _site;
     private readonly Random _rng = new(11);
-    /// <summary>Pressed by tyres, thrown up beside them, trodden by feet, oil, cracks, and mud carried about.</summary>
-    private readonly float[] _press = new float[N * N], _lip = new float[N * N], _foot = new float[N * N], _oil = new float[N * N], _crack = new float[N * N], _mud = new float[N * N], _wall = new float[N * N];
+    /// <summary>Pressed by tyres, thrown up beside them, trodden by feet, oil, cracks, mud carried about, how near a wall, how much of a way it is, and what the wind has left in the lee.</summary>
+    private readonly float[] _press = new float[N * N], _lip = new float[N * N], _foot = new float[N * N], _oil = new float[N * N], _crack = new float[N * N], _mud = new float[N * N], _wall = new float[N * N], _lane = new float[N * N], _drift = new float[N * N];
 
     private GroundPaint(Site site, string scans)
     {
         _site = site;
         Photo Of(string id, double metres) => new($"{scans}/{id}/{id}_diff_2k.jpg", metres);
-        (_soil, _gravel, _fines, _tar, _floor, _split) = (Of("dry_ground_rocks", 3.6), Of("brown_mud_dry", 3.0), Of("sandy_gravel_02", 3.4), Of("tarred_gravel", 2.6), Of("damaged_concrete_floor", 6.5), Of("cracked_concrete", 4.0));
+        (_soil, _fines, _tar, _floor, _split) = (Of("dry_ground_rocks", 3.6), Of("sandy_gravel_02", 3.4), Of("tarred_gravel", 2.6), Of("damaged_concrete_floor", 6.5), Of("cracked_concrete", 4.0));
+        // Of the loose stone only the stones are wanted: its half-metre blotches, laid over a whole yard, were what made all of it look alike.
+        _gravel = new($"{scans}/brown_mud_dry/brown_mud_dry_diff_2k.jpg", 3.0, 0.22);
+        (_packed, _mire) = (Of("sandy_gravel", 5.0), Of("muddy_tracks", 4.2));
     }
 
-    private readonly Photo _soil, _gravel, _fines, _tar, _floor, _split;
+    private readonly Photo _soil, _gravel, _fines, _tar, _floor, _split, _packed, _mire;
 
     /// <summary>A photographed surface, looked up as how it differs from its own average, and never repeating: it is laid in patches, each from another part of it.</summary>
     private sealed class Photo
@@ -47,7 +50,8 @@ internal sealed class GroundPaint
         private readonly double _metres;
         private readonly float[] _v;
 
-        public Photo(string path, double metres)
+        /// <param name="even">Everything broader than this, metres, is taken out of it; nought leaves it as it is.</param>
+        public Photo(string path, double metres, double even = 0)
         {
             var i = Image.LoadFromFile(path);
             _metres = metres;
@@ -60,6 +64,18 @@ internal sealed class GroundPaint
             var mean = new double[3];
             for (var y = 0; y < _n; y++) for (var x = 0; x < _n; x++) { var c = i.GetPixel(x, y); for (var q = 0; q < 3; q++) mean[q] += _v[(y * _n + x) * 3 + q] = c[q]; }
             for (var k = 0; k < _v.Length; k++) _v[k] = (float)(_v[k] / (mean[k % 3] / (_n * _n)));
+            if (even <= 0) return;
+            var broad = Image.CreateFromData(_n, _n, false, Image.Format.Rgbf, System.Runtime.InteropServices.MemoryMarshal.AsBytes(_v.AsSpan()).ToArray());
+            var few = Math.Max(4, (int)(metres / even));
+            broad.Resize(few, few, Image.Interpolation.Lanczos);
+            for (var y = 0; y < _n; y++)
+            for (var x = 0; x < _n; x++)
+            {
+                double u = (x + 0.5) * few / _n - 0.5, v = (y + 0.5) * few / _n - 0.5, tx = u - Math.Floor(u), ty = v - Math.Floor(v);
+                int a = ((int)Math.Floor(u) + few) % few, b = ((int)Math.Floor(v) + few) % few, a1 = (a + 1) % few, b1 = (b + 1) % few;
+                Color p = broad.GetPixel(a, b), q = broad.GetPixel(a1, b), l = broad.GetPixel(a, b1), m = broad.GetPixel(a1, b1);
+                for (var k = 0; k < 3; k++) _v[(y * _n + x) * 3 + k] /= (float)Math.Max(0.2, (p[k] * (1 - tx) + q[k] * tx) * (1 - ty) + (l[k] * (1 - tx) + m[k] * tx) * ty);
+            }
         }
 
         public Rgb At(double x, double z)
@@ -218,19 +234,56 @@ internal sealed class GroundPaint
         new[] { (-19.0, -2.6), (-19.4, -8.6), (-17.0, -11) }, new[] { (6.0, 8.0), (9.8, 9.6), (15.6, 12.4) }, new[] { (-9.6, -20), (-3.8, -24.8), (3.0, -27.2) }, new[] { (26.6, 16.4), (28.4, 8.6), (29.8, 2.4) },
     };
 
+    /// <summary>The slabs' joints: where a grid of them starts, how it is turned, how large its bays are and which ground is laid in it.</summary>
+    internal sealed record Grid(Point Corner, double Turn, double Bay, Func<Point, bool> Has)
+    {
+        public Point At(double along, double across) => Plan.ToWorld(Corner, Turn, along, across);
+    }
+
+    private static bool OnPad(Point p) => p.DistanceTo(OutpostGround.Pad) < 13;
+    private static bool Tarred(double x, double z) => z > 15 || x < -7.2 && z > -7 && x > -16;
+    private static bool OfShed(double x, double z) => x < -9.4 && z < -10.4;
+
+    /// <summary>Cast in bays from the wall of the building outwards, so that the joints run with it: the command block's, the shed's, the pad's.</summary>
+    internal static readonly Grid[] Grids =
+    {
+        new(Plan.ToWorld(new Point(4, -14), -11, -11, 6), -11, 4.0, p => OutpostGround.PavedDistance(p) < 0 && !OnPad(p) && !Tarred(p.X, p.Z) && !OfShed(p.X, p.Z)),
+        new(Plan.ToWorld(new Point(-19, -17), -24, -3.3, 2.3), -24, 4.0, p => OutpostGround.PavedDistance(p) < 0 && !OnPad(p) && OfShed(p.X, p.Z)),
+        new(Plan.ToWorld(OutpostGround.Pad, OutpostGround.PadTurn, -10.5, -10.5), OutpostGround.PadTurn, 4.2, p => OutpostGround.PavedDistance(p) < 0 && OnPad(p)),
+    };
+
+    /// <summary>How much of a way a spot is, nought to about one, by the same lines as the picture: what is strewn has to keep out of the same wheels.</summary>
+    internal static Func<Point, double> Lanes()
+    {
+        var ways = Drives.Select(d => (Path: Smooth(d.Way), Half: 1.5 + 0.17 * d.Times, Much: 0.62 + 0.05 * d.Times)).Concat(Walks.Select(w => (Path: Smooth(w), Half: 1.0, Much: 0.75))).ToArray();
+        return p =>
+        {
+            var best = OutpostGround.RoadDistance(p) < 0 ? 0.9 : 0;
+            foreach (var (path, half, much) in ways)
+                for (var i = 0; i + 1 < path.Count; i++)
+                {
+                    if (Math.Abs(path[i].X - p.X) > half + 1.5 || Math.Abs(path[i].Z - p.Z) > half + 1.5) continue;
+                    best = Math.Max(best, much * S(1, 0.35, Plan.DistanceTo(path[i], path[i + 1], p) / half));
+                }
+            return best;
+        };
+    }
+
     private void Marks()
     {
         foreach (var (way, times) in Drives)
         {
             var path = Smooth(way);
-            for (var t = 0; t < (times + 1) / 2; t++)
+            // Where so much has gone the same way the stones are pressed under and what is left on top is flour.
+            Stroke(_lane, path, 1.5 + 0.17 * times, (u, _) => (0.62 + 0.05 * times) * S(1, 0.35, Math.Abs(u)));
+            for (var t = 0; t < (times + 2) / 3; t++)
             {
                 double off = t == 0 ? 0 : (_rng.NextDouble() - 0.5) * 2.6, seed = _rng.NextDouble() * 60, strength = 0.35 + 0.65 * Math.Pow(_rng.NextDouble(), 1.3), gauge = _rng.NextDouble() < 0.4 ? 1.02 : 0.80, wide = gauge > 1 ? 0.21 : 0.14;
                 foreach (var side in new[] { -gauge, gauge })
                 {
                     var rut = Beside(path, off + side, 1.1, seed);
-                    // Lugs a hand apart, seen only here and there, and a slack in the line where he was off the ground.
-                    Stroke(_press, rut, wide, (u, m) => strength * S(1, 0.72, Math.Abs(u)) * (0.72 + 0.28 * Math.Sign(Math.Sin((m + Math.Abs(u) * wide * 0.8) * 31))) * (0.55 + 0.45 * S(-0.35, 0.25, A.Fbm(m / 3.3 + seed, side, 2))));
+                    // A slack in the line where the wheel was off the ground, or the ground was hard. The lugs are finer than a point of this picture, and would come out as beads.
+                    Stroke(_press, rut, wide, (u, m) => strength * S(1, 0.72, Math.Abs(u)) * S(-0.34, 0.30, A.Fbm(m / 5.5 + seed, side, 2)));
                     Stroke(_lip, rut, wide * 2.1, (u, m) => strength * S(0.42, 0.56, Math.Abs(u)) * S(1, 0.62, Math.Abs(u)) * (0.5 + 0.5 * A.Sample(m / 1.4 + seed, side)));
                 }
             }
@@ -245,6 +298,7 @@ internal sealed class GroundPaint
         foreach (var walk in Walks)
         {
             var path = Smooth(walk);
+            Stroke(_lane, path, 1.0, (u, _) => 0.75 * S(1, 0.2, Math.Abs(u)));
             for (var t = 0; t < 5; t++) Stroke(_foot, Beside(path, (_rng.NextDouble() - 0.5) * 0.7, 0.6, t * 7.3), 0.42, (u, m) => 0.8 * S(1, 0, Math.Abs(u)) * (0.65 + 0.5 * A.Fbm(m / 1.2 + t * 9, u, 2)));
         }
         foreach (var round in _site.Places.Where(p => p.Kind == PlaceKind.Patrol).GroupBy(p => p.Group))
@@ -313,12 +367,17 @@ internal sealed class GroundPaint
             o.Add(o[0]);
             Stroke(_wall, o, 1.6, (u, _) => 1 - Math.Abs(u));
         }
+        // The wind is from the west: flour lies in the angle of whatever stands in it, deepest on the far side.
+        void Lee(IReadOnlyList<Point> o, double wide, double much) => Stroke(_drift, o.Select(p => new Point(p.X + wide * 0.25, p.Z - wide * 0.12)).ToList(), wide, (u, _) => much * S(1, 0.15, Math.Abs(u)));
+        foreach (var building in _site.Buildings) Lee(building.Outline.Append(building.Outline[0]).ToList(), 2.1, 1);
+        foreach (var wall in _site.Walls.Where(w => w.Building is null && w.Foot == 0)) Lee(new[] { wall.A, wall.B }, wall.Matter == Matter.Solid ? 1.7 : 0.8, wall.Matter == Matter.Solid ? 1 : 0.55);
+        foreach (var prop in _site.Props.Where(p => p.Look is not ("shuttle" or "loader"))) { var o = Plan.Corners(prop.Centre, prop.Width * 0.8, prop.Depth * 0.8, prop.TurnDegrees).Select(q => new Point(q.X + 0.32 * prop.Height, q.Z - 0.18 * prop.Height)).ToList(); o.Add(o[0]); Lee(o, 0.5 + 0.35 * prop.Height, 0.78); }
         foreach (var wall in _site.Walls.Where(w => w.Building is null && w.Foot == 0)) Stroke(_wall, new[] { wall.A, wall.B }, 0.9, (u, _) => 0.85 * (1 - Math.Abs(u)));
         foreach (var prop in _site.Props.Where(p => p.Look is not ("carrier" or "rover" or "loader" or "shuttle")))
         {
             var o = Plan.Corners(prop.Centre, prop.Width, prop.Depth, prop.TurnDegrees).ToList();
             o.Add(o[0]);
-            Stroke(_wall, o, 0.55, (u, _) => 0.8 * (1 - Math.Abs(u)));
+            Stroke(_wall, o, 0.55, (u, m) => 0.8 * (1 - Math.Abs(u)) * S(-0.35, 0.25, A.Fbm(m / 1.4 + prop.Centre.X, prop.Centre.Z, 2)));
         }
     }
 
@@ -436,22 +495,29 @@ internal sealed class GroundPaint
         return grown * (1 - S(0.15, 0.7, worn));
     }
 
-    /// <summary>Standing water in low places, one at the middle and nought at the edge, below that how damp it is round about.</summary>
-    private static readonly (double X, double Z, double R, double Long, double Turn)[] Puddles =
+    /// <summary>
+    /// Low places that hold water after rain, no two at the same stage: how full it still is (well below nought it has dried to a crust), how far the ground round
+    /// it has been churned to mud, and how thick the water is with silt.
+    /// </summary>
+    private static readonly (double X, double Z, double R, double Long, double Turn, double Full, double Churned, double Thick)[] Puddles =
     {
-        (3.5, 22.2, 0.9, 1.9, 1.5), (6.1, 19.6, 0.55, 1.6, 1.9), (6.0, 32.4, 0.8, 2.2, 1.1), (10.4, 34.6, 0.6, 2.6, 0.6), (21.6, 38.2, 0.7, 2.4, 0.15), (-12.8, 6.2, 0.9, 1.5, 0.7), (-15.8, -7.6, 0.6, 1.9, 1.5),
-        (25.4, -9.0, 0.7, 2.2, 1.5), (13.6, 5.4, 0.6, 1.5, 2.4), (-1.0, 10.6, 0.5, 1.2, 0.4), (17.2, -24.4, 0.8, 1.5, 0.3), (-26.8, -9.8, 0.6, 1.8, 1.5), (23.6, 12.8, 0.7, 1.3, 1.4), (-19.4, 16.0, 0.8, 1.7, 0.4), (31.0, 41.2, 0.7, 2.2, 0.0),
+        (3.5, 22.2, 0.9, 1.9, 1.5, 0.05, 0.2, 0.2), (6.1, 19.6, 0.55, 1.6, 1.9, -0.05, 0.3, 0.1), (6.0, 32.4, 0.8, 2.2, 1.1, 0.0, 1.0, 0.8), (10.4, 34.6, 0.6, 2.6, 0.6, -0.55, 0.9, 1), (21.6, 38.2, 0.7, 2.4, 0.15, 0.10, 0.5, 0.5),
+        (-12.8, 6.2, 0.9, 1.5, 0.7, 0.0, 0.45, 0.1), (-15.8, -7.6, 0.6, 1.9, 1.5, -0.12, 0.8, 0.9), (25.4, -9.0, 0.7, 2.2, 1.5, 0.05, 1.0, 1.0), (13.6, 5.4, 0.6, 1.5, 2.4, -0.60, 0.7, 1), (-1.0, 10.6, 0.5, 1.2, 0.4, -0.10, 0.15, 0.3),
+        (17.2, -24.4, 0.8, 1.5, 0.3, -0.05, 0.4, 0.6), (-26.8, -9.8, 0.6, 1.8, 1.5, -0.5, 0.35, 1), (23.6, 12.8, 0.7, 1.3, 1.4, 0.0, 0.1, 0.0), (-19.4, 16.0, 1.0, 2.0, 0.4, 0.08, 0.7, 0.5), (31.0, 41.2, 0.7, 2.2, 0.0, -0.1, 0.6, 0.8),
     };
 
-    private static double Water(double x, double z)
+    /// <summary>One in the middle of such a place, about three tenths at the water's edge, below nought where it is dry.</summary>
+    private static double Water(double x, double z, out double full, out double churned, out double thick)
     {
-        double best = 0;
+        double best = -1;
+        (full, churned, thick) = (0, 0, 0);
         foreach (var q in Puddles)
         {
             double dx = x - q.X, dz = z - q.Z;
-            if (dx * dx + dz * dz > 16) continue;
+            if (dx * dx + dz * dz > 64) continue;
             double c = Math.Cos(q.Turn), s = Math.Sin(q.Turn), u = (dx * c + dz * s) / q.Long, v = (dz * c - dx * s) / q.R;
-            best = Math.Max(best, 1 - Math.Sqrt(u * u + v * v) * 0.62 + 0.5 * C.Fbm(x / 1.1, z / 1.1, 3));
+            var here = 1 - Math.Sqrt(u * u + v * v) * 0.62 + 0.5 * C.Fbm(x / 1.1, z / 1.1, 3) + 0.25 * A.Fbm(x / 2.7 + q.X, z / 2.7, 2);
+            if (here > best) (best, full, churned, thick) = (here, q.Full, q.Churned, q.Thick);
         }
         return best;
     }
@@ -506,8 +572,7 @@ internal sealed class GroundPaint
         var stone = new float[N * N];
         var hard = new float[N * N];
         var wet = new float[N * N];
-        var main = -0.192;
-        double cm = Math.Cos(main), sm = Math.Sin(main), cp = Math.Cos(OutpostGround.PadTurn * Math.PI / 180), sp = Math.Sin(OutpostGround.PadTurn * Math.PI / 180);
+        double cp = Math.Cos(OutpostGround.PadTurn * Math.PI / 180), sp = Math.Sin(OutpostGround.PadTurn * Math.PI / 180);
 
         Parallel.For(0, N, j =>
         {
@@ -527,20 +592,43 @@ internal sealed class GroundPaint
                 c = c.By(_soil.At(x, z), 0.9) * (1 + 0.11 * small + 0.05 * grit + 0.05 * grain);
                 double stony = 0.18 + 0.25 * S(0.0, 0.5, small + mid * 0.5);
 
-                // The hardstand and the road: crushed stone spread over it, ground to dust where it is driven, thin where nobody has topped it up.
-                var spread = Math.Max(1 - S(-1.6, 1.0, shelf + 1.7 * mid + 0.6 * small), 1 - S(-0.7, 1.1, road + 0.9 * mid + 0.35 * small));
+                // The yard and the road are four things, not one: chippings where nobody goes, flour over a hard bed where everybody does, a ridge of thrown
+                // stones between, and mire where water stands. Each lies on the other stone by stone, so an edge is as ragged as the stones are large.
+                double bx = x + 0.75 * C.Fbm(x / 2.1 + 11, z / 2.1, 3) + 0.20 * D.Fbm(x / 0.5, z / 0.5 + 5, 2), bz = z + 0.75 * C.Fbm(x / 2.1, z / 2.1 + 23, 3) + 0.20 * D.Fbm(x / 0.5 + 9, z / 0.5, 2);
+                var chips = _gravel.At(x, z).Grey(0.8);
+                var stand = Math.Clamp((chips.R + chips.G + chips.B) / 3 - 1, -0.6, 0.6);
+                float There(float[] map) => map[Math.Clamp((int)((bz + Reach) / Step), 0, N - 1) * N + Math.Clamp((int)((bx + Reach) / Step), 0, N - 1)];
+                double Over(double by, double soft = 0.05) => S(-soft, soft, by);
+                double water = Water(x, z, out var full, out var churned, out var thick), mire = 0;
+                var reach = Math.Max(-shelf - 0.3 + 1.5 * A.Fbm(bx / 4.6, bz / 4.6, 4), 0.5 - road + 1.0 * A.Fbm(bx / 3.1 + 7, bz / 3.1, 4));
+                // Beyond where it was tipped the load thins out to single stones.
+                var spread = Math.Max(Over(reach + 0.8 * stand, 0.18), 0.55 * Over(reach + 1.3 + 2.2 * stand, 0.3));
                 if (spread > 0)
                 {
-                    // Driven flat in lanes and bays, loose and coarse where nobody goes: the two meet within a stride.
-                    var worn = S(-0.02, 0.34, mid * 0.45 + broad * 1.0 + 0.16 * small + press * 0.45 + foot * 0.45);
-                    var top = Chippings.By(_gravel.At(x, z).Grey(0.75), 1.0) * (1 + 0.06 * grit + 0.10 * grain + 0.05 * small + 0.05 * mid);
-                    var fine = Fines.To(Dust, S(-0.4, 0.4, small)).By(_fines.At(x, z), 1.3) * (1 + 0.05 * grit + 0.05 * grain + 0.10 * mid);
-                    var g = top.To(fine, worn);
-                    // Patches of a different load, greyer or browner.
-                    g = g.To(new Rgb(g.R * 0.76, g.G * 0.775, g.B * 0.80), S(0.04, 0.16, B.Fbm(x / 8 + 40, z / 8, 2) + 0.12 * small));
-                    c = c.To(g, spread * (1 - 0.35 * S(0.1, 0.6, small + mid)));
-                    stony += (0.95 - 0.75 * worn - stony) * spread;
+                    double sweep = B.Fbm(bx / 9 + 40, bz / 9, 3), load = B.Fbm(bx / 13 + 80, bz / 13, 2);
+                    var way = Math.Max(There(_lane), 0.9 * S(0.4, -0.4, road + (bx - x))) + 0.55 * sweep + 0.40 * A.Fbm(bx / 2.6 + 31, bz / 2.6, 3) + 0.15 * press;
+                    var hardpan = Over(way - 0.42 - 0.34 * stand, 0.07);
+                    var ridge = S(0.10, 0.30, way) * (1 - hardpan);
+                    // Loose: grey stone with its own shade between; two loads of it, one finer and browner than the other.
+                    var loose = new Rgb(0.492, 0.476, 0.446).By(chips, 1.15) * (0.94 + 0.05 * grain + 0.10 * ridge);
+                    loose = loose.To(new Rgb(0.450, 0.420, 0.375).By(chips, 0.7) * (1 + 0.05 * grain), Over(load - 0.05 - 0.25 * stand, 0.05));
+                    // Hard: nearly nothing to see but the way it was last wetted and dried, and a stone here and there that would not go down.
+                    var flour = new Rgb(0.505, 0.468, 0.408).By(_packed.At(x, z), 1.5) * (1 + 0.10 * sweep + 0.07 * A.Fbm(bx / 3.4 + 50, bz / 3.4, 2) + 0.02 * grain);
+                    flour = flour.To(Chippings.By(chips, 0.9), 0.75 * Over(stand - Math.Min(0.42, 0.02 + 0.62 * (way - 0.34)), 0.06));
+                    var g = loose.To(flour, hardpan);
+                    c = c.To(g, spread);
+                    stony += ((1 - hardpan) * (0.80 + 0.2 * ridge) + 0.03 * hardpan - stony) * spread;
+                    // Mire: round the water, and where a door, a gate or a shaded wall keeps it wet.
+                    mire = Over(S(-0.75, 0.25, water - 0.9 * (1 - churned)) + 0.55 * mud + 0.40 * sweep + 0.15 * mid - 0.62 - 0.30 * stand, 0.08) * spread;
+                    var sodden = S(0.05, 0.45, water + full + 0.2 * small);
+                    c = c.To(Mud.To(Soil, 0.55 * (1 - sodden)).By(_mire.At(x, z).Grey(0.7), 1.7) * (1.12 + 0.08 * small), mire * 0.9);
+                    stony *= 1 - mire;
                 }
+                // And dust, blown into every angle: the calmest thing of all, pale, with its edge drawn out along the wind.
+                var blownIn = Over(There(_drift) + 0.95 * A.Fbm(bx / 3.6, bz / 1.9 + 70, 3) + 0.25 * small - 0.66 - 0.22 * stand, 0.14) * (1 - 0.8 * press) * (1 - mire);
+                blownIn *= 0.25 + 0.75 * S(1.5, -0.5, shelf);
+                c = c.To(Dust.By(_packed.At(x + 9, z), 1.0) * (1 + 0.05 * mid), blownIn * 0.88);
+                stony *= 1 - 0.95 * blownIn;
 
                 // The wash: silt in its bed, stones in drifts, the banks cut and dark.
                 var bed = wash + 0.8 * mid + 0.4 * small;
@@ -549,7 +637,7 @@ internal sealed class GroundPaint
                 stony = Math.Max(stony, S(3.4, 0.8, bed) * S(-0.2, 0.4, mid + small * 0.4));
 
                 // Grass: felted straw, clump by clump, a little green left low down.
-                var worn2 = Math.Max(press * 0.9, foot * 0.75) + oil;
+                var worn2 = Math.Max(Math.Max(press * 0.9, foot * 0.75) + oil, 0.6 * blownIn);
                 var grass = Grass(p, wall, worn2);
                 if (grass > 0.02)
                 {
@@ -577,25 +665,30 @@ internal sealed class GroundPaint
                 }
 
                 // Wheels: pressed smooth and dark in the damp, pale with dust where it is dry, a lip thrown up beside.
-                c = c.To(Mud.To(Fines, S(-0.3, 0.4, mid + 0.5 * broad)) * (1 + 0.07 * grit), press * 0.58);
+                c = c.To(Mud.To(Fines, S(-0.3, 0.4, mid + 0.5 * broad)) * (1 + 0.04 * grit), press * (0.34 + 0.30 * mire + 0.2 * S(0.3, 0.7, stony)));
                 c *= 1 + 0.10 * lip - 0.12 * press;
                 c = c.To(Fines * (0.97 + 0.08 * small), foot * 0.42 * S(-0.4, 0.3, small + 0.3 * mid));
-                c = c.To(Mud * (1 + 0.1 * small), mud * 0.55);
-                stony *= 1 - 0.8 * Math.Max(press, foot);
+                c = c.To(Mud * (1 + 0.1 * small), mud * 0.35);
+                // A rut has two sides and what was in it lies along it: the one towards the sun is in shade, the other lit.
+                double Up(double ox, double oz) { var k = Math.Clamp((int)((z + oz + Reach) / Step), 0, N - 1) * N + Math.Clamp((int)((x + ox + Reach) / Step), 0, N - 1); return 0.8 * _lip[k] - _press[k]; }
+                c *= 1 + 0.20 * Math.Clamp(Up(0.055, -0.025) - Up(-0.055, 0.025), -1, 1);
+                stony = Math.Max(stony * (1 - 0.8 * Math.Max(press, foot)), 0.5 * lip * spread * (1 - mire));
                 // Eaves: a line washed clean half a metre out, dirt thrown up inside it.
                 if (wall > 0) c *= 1 - 0.20 * S(0.55, 0.95, wall + 0.12 * small) + 0.05 * S(0.12, 0.02, Math.Abs(wall - 0.62));
 
-                double firm = 0, water = Water(x, z), damp = S(-0.42, 0.34, water + 0.10 * small), pool = S(0.30, 0.62, water + 0.05 * grit);
+                double firm = 0, damp = 0.8 * S(-0.75 + 0.5 * (1 - churned), 0.42, water + full + 0.25 * small + 0.12 * mid), pool = S(0.30, 0.62, water + full + 0.05 * grit);
                 if (paved < 1.2)
                 {
                     double px = x - OutpostGround.Pad.X, pz = z - OutpostGround.Pad.Z, u = px * cp + pz * sp, v = pz * cp - px * sp, au = Math.Abs(u), av = Math.Abs(v);
                     var pad = u * u + v * v < 170;
                     if (pad) paved = Math.Max(Math.Max(au, av), (au + av) * 0.70710678) - 10.5;
-                    var tar = !pad && (z > 15 || x < -7.2 && z > -7 && x > -16);
-                    double side = pad ? 3.5 : 4.0, a = pad ? u + 1.75 : x * cm - z * sm, b = pad ? v + 1.75 : x * sm + z * cm;
+                    var tar = !pad && Tarred(x, z);
+                    var grid = Grids[pad ? 2 : OfShed(x, z) ? 1 : 0];
+                    var (a, b) = Plan.ToLocal(grid.Corner, grid.Turn, p);
+                    var side = grid.Bay;
                     int ci = (int)Math.Floor(a / side), cj = (int)Math.Floor(b / side);
                     double fa = a - (ci + 0.5) * side, fb = b - (cj + 0.5) * side, joint = side / 2 - Math.Max(Math.Abs(fa), Math.Abs(fb)) + 0.012 * grit, corner = side - Math.Abs(fa) - Math.Abs(fb), tone = Hash(ci, cj, 5);
-                    var edge = paved + (tar ? 0.30 * small + 0.22 * mid + 0.07 * grit : 0.05 * small + 0.03 * grit + 0.35 * S(0.62, 0.8, small + 0.25 * mid) * (Hash(ci, cj, 6) > 0.55 ? 1 : 0));
+                    var edge = paved + 0.10 * stand + (tar ? 0.30 * small + 0.22 * mid + 0.07 * grit : 0.10 * small + 0.03 * grit + 0.35 * S(0.62, 0.8, small + 0.25 * mid) * (Hash(ci, cj, 6) > 0.55 ? 1 : 0));
                     firm = S(0.02, -0.03, edge);
                     if (firm > 0)
                     {
@@ -618,17 +711,28 @@ internal sealed class GroundPaint
                         else
                         {
                             s = Cast.To(OldCast, 0.15 + 0.55 * tone + (pad ? 0.35 : 0)).By(_floor.At(x + tone * 40, z), 0.55) * (1 + 0.05 * grit + 0.05 * grain);
-                            if (Hash(ci, cj, 21) > 0.62) s = s.By(_split.At(x + tone * 17, z), 0.55 + 0.4 * Hash(ci, cj, 22));
+                            double fate = Hash(ci, cj, 21), low = 0;
+                            if (fate > 0.72 && fate < 0.90) s = s.By(_split.At(x + tone * 17, z), 0.55 + 0.4 * Hash(ci, cj, 22));
                             // Mottled as it cured, and since: blotches with an edge to them, and long pale scrapes.
                             s *= 1 + 0.085 * mid + 0.075 * small - 0.11 * S(0.10, 0.30, B.Fbm(x / 2.3 + 9, z / 2.3, 4)) - 0.09 * S(0.12, 0.34, A.Fbm(x / 6.5, z / 6.5 + 20, 4));
-                            if (tone > 0.90) s *= 1.10;         // one slab in ten is newer
-                            var seam = S(0.085, 0.0, joint);
-                            var dirty = S(0.34, 0.0, joint + 0.18 * small) * (0.5 + 0.5 * mid);
-                            s *= 1 - 0.13 * dirty;
-                            s = s.To(new Rgb(0.20, 0.19, 0.175), Math.Max(seam * 0.55, S(0.05, 0.02, joint) * (pad ? 0.55 : 0)));
+                            // One bay in ten has been cut out and cast again; as many have gone down at a corner, and there the rain stands and leaves its silt.
+                            if (fate > 0.90) s = new Rgb(0.640, 0.632, 0.606) * (1 + 0.04 * grit + 0.04 * mid + 0.03 * grain);
+                            else if (fate < 0.12)
+                            {
+                                double ex = (Hash(ci, cj, 23) > 0.5 ? fa : -fa) - side / 2, ez = (Hash(ci, cj, 24) > 0.5 ? fb : -fb) - side / 2;
+                                low = S(3.1, 0.5, Math.Sqrt(ex * ex * (0.7 + 0.8 * Hash(ci, cj, 25)) + ez * ez) + 1.3 * mid + 0.9 * small + 0.25 * stand) * 0.9;
+                                s = (s * (1 - 0.16 * low)).To(Silt * 0.78, 0.55 * S(0.30, 0.55, low) * S(0.85, 0.6, low));
+                                damp = Math.Max(damp, 0.45 * S(0.35, 0.95, low));
+                            }
+                            // Tar run into the joint from a can: a line that swells and stops, and earth where it has gone.
+                            var ci2 = Math.Abs(fa) > Math.Abs(fb) ? Hash(ci * 2 + Math.Sign(fa), cj, 31) : Hash(ci, cj * 2 + Math.Sign(fb), 32);
+                            var poured = S(-0.25, 0.05, C.Fbm(x / 1.3 + 60, z / 1.3, 2) + ci2 - 0.45);
+                            var seam = S(0.040 + 0.035 * poured * (1 + small), 0.0, joint);
+                            s *= 1 - 0.10 * S(0.30, 0.0, joint + 0.18 * small) * (0.5 + 0.5 * mid);
+                            s = s.To(new Rgb(0.20, 0.19, 0.175).To(DarkSoil, 1 - poured), seam * (0.45 + 0.25 * poured));
                             // Corners go first, and are filled with whatever blows by.
-                            var broken = S(0.46, 0.30, corner + 0.75 * small + 0.2 * mid) * (Hash(ci * 2 + Math.Sign(fa), cj * 2 + Math.Sign(fb), 9) > 0.90 ? 1 : 0);
-                            s = s.To(DarkSoil * (1 + 0.2 * grit), broken * 0.75);
+                            var broken = Over(0.42 - corner - 0.75 * small - 0.2 * mid + 0.3 * stand, 0.06) * (Hash(ci * 2 + Math.Sign(fa), cj * 2 + Math.Sign(fb), 9) > 0.90 ? 1 : 0);
+                            s = s.To(Chippings.By(chips, 1.1) * 0.86, broken * 0.9);
                             s *= 1 - 0.26 * cracked;
                             // Grass in the joints, where nobody drives.
                             var weed = S(0.10, 0.03, joint) * S(0.12, 0.5, C.Fbm(x / 0.8 + 7, z / 0.8, 3) + 0.3 * broad) * S(0.5, 0.1, press + foot);
@@ -665,15 +769,19 @@ internal sealed class GroundPaint
                 c = c.To(Mud * (1 + 0.12 * small + 0.06 * grit), damp * (firm > 0.5 ? 0.30 : 0.62));
                 c *= 1 - 0.30 * damp;
                 // Silt has settled in the shallows; the middle is the colour of what it lies on, only darker.
-                c = c.To(Mud * (0.62 + 0.28 * mid + 0.20 * small), pool * 0.60);
-                c = c.To(Silt * 0.80, 0.55 * S(0.05, 0.28, water) * S(0.52, 0.34, water) * S(-0.3, 0.3, mid + small));
+                c = c.To((Mud * (0.62 + 0.28 * mid + 0.20 * small)).To(Silt * 0.62, thick), pool * (0.45 + 0.5 * thick));
+                c = c.To(Silt * 0.80, 0.55 * S(0.05, 0.28, water + full * 0.5) * S(0.52, 0.34, water + full) * S(-0.3, 0.3, mid + small));
+                // Where one has dried up its silt lies as a pale crust, cracked.
+                if (full < -0.3) c = c.To(Silt * (0.95 - 0.35 * S(0.09, 0.01, Math.Abs(C.Fbm(x / 0.42, z / 0.42, 2)))), 0.75 * S(0.35, 0.6, water));
 
+                // All of it a stop short of pale: soldiers and the lines drawn for the player have to be the lightest things on it.
+                c = c.Grey(0.14) * (firm > 0.5 ? 0.86 : 0.80);
                 rgb[o * 3] = Byte(c.R);
                 rgb[o * 3 + 1] = Byte(c.G);
                 rgb[o * 3 + 2] = Byte(c.B);
                 stone[o] = (float)Math.Clamp(stony * (1 - pool), 0, 1);
                 hard[o] = (float)firm;
-                wet[o] = (float)Math.Clamp(0.45 * damp + 0.55 * pool + 0.30 * oil * firm, 0, 1);
+                wet[o] = (float)Math.Clamp(Math.Max(0.45 * damp, 0.30 * mire * (1 - firm)) + (0.55 - 0.16 * thick) * pool + 0.30 * oil * firm, 0, 1);
             }
         });
         static byte Byte(double v) => (byte)Math.Clamp(v * 255 + 0.5, 0, 255);

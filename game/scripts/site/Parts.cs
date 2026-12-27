@@ -24,7 +24,7 @@ internal static partial class Parts
             case "rock": Rock(k, p, w, d, h, rng); break;
             case "crate": Crate(k, w, d, h, rng); break;
             case "crate-tall": TallCrate(k, w, d, h, rng); break;
-            case "barrier": Barrier(k, w, d, h, rng); break;
+            case "barrier": Barrier(k, p, w, d, h, rng); break;
             case "block": ConcreteBlock(k, w, d, h); break;
             case "container": Container(k, w, d, h, rng, 0); break;
             case "container-stack":

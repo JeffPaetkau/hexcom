@@ -30,10 +30,10 @@ float bayer(vec2 p) {
 
 void fragment() {
 	if (fade > 0.0 && bayer(FRAGCOORD.xy) < fade) discard;
-	vec3 albedo, bump, light;
+	vec3 albedo, bump, light, lean;
 	float rough, metal, shade;
-	kit_surface(UV, UV2, COLOR, albedo, bump, rough, metal, shade, light);
-	NORMAL = normalize(TANGENT * bump.x + BINORMAL * bump.y + NORMAL * bump.z);
+	kit_surface(UV, UV2, COLOR, albedo, bump, rough, metal, shade, light, lean);
+	NORMAL = normalize(TANGENT * bump.x + BINORMAL * bump.y + NORMAL * bump.z + (VIEW_MATRIX * vec4(lean, 0.0)).xyz * 1.3);
 	EMISSION = light + vec3(0.55, 0.60, 0.62) * hover * 0.35;
 	SPECULAR = 0.4;
 	AO = shade;

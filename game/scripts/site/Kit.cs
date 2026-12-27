@@ -343,12 +343,18 @@ internal sealed class Kit
         }
     }
 
-    /// <summary>A sheet through a net of points, shaded smooth: a hull, a cover thrown over something. It faces away from the point it is said to be round.</summary>
-    public void Net(Vector3[,] p, Finish f, Vector3 round, bool closed = false, float wear = 0f)
+    /// <summary>A sheet through a net of points, shaded smooth: a hull, a cover thrown over something. It faces away from the point it is said to be round, or, if it is long, from the line through that point along x.</summary>
+    public void Net(Vector3[,] p, Finish f, Vector3 round, bool closed = false, float wear = 0f, bool longwise = false)
     {
+        Vector3 Off(Vector3 q) => longwise ? (q - round) with { X = 0 } : q - round;
         int nu = p.GetLength(0), nv = p.GetLength(1);
         var first = _v.Count;
         float along = 0;
+        // Which way round its squares go is the same all over a long sheet, so it is put to the vote: the side of a deep knock faces along it, and asked by itself
+        // would as soon turn inwards and leave a hole.
+        var votes = 0f;
+        if (longwise) for (var i = 0; i + 1 < nu; i++) for (var j = 0; j + 1 < nv; j++) votes += (p[i + 1, j] - p[i, j]).Cross(p[i, j + 1] - p[i, j]).Dot(Off(p[i, j]));
+        var way = votes < 0 ? -1 : 1;
         for (var i = 0; i < nu; i++)
         {
             float across = 0;
@@ -359,8 +365,8 @@ internal sealed class Kit
                 Vector3 du = p[Math.Min(i + 1, nu - 1), j] - p[Math.Max(i - 1, 0), j];
                 var dv = closed && (j == 0 || j == nv - 1) ? p[i, 1] - p[i, nv - 2] : p[i, Math.Min(j + 1, nv - 1)] - p[i, Math.Max(j - 1, 0)];
                 var n = du.Cross(dv);
-                n = n.LengthSquared() < 1e-12f ? (p[i, j] - round).Normalized() : n.Normalized();
-                if (n.Dot(p[i, j] - round) < 0) n = -n;
+                n = n.LengthSquared() < 1e-12f ? Off(p[i, j]).Normalized() : n.Normalized();
+                if (longwise ? way < 0 : n.Dot(Off(p[i, j])) < 0) n = -n;
                 var t = (du - n * du.Dot(n)).LengthSquared() < 1e-10f ? Along(n) : (du - n * du.Dot(n)).Normalized();
                 Vertex(p[i, j], n, t, f, wear);
                 _uv[^1] = _slide + new Vector2(along, across);
@@ -370,9 +376,9 @@ internal sealed class Kit
         for (var j = 0; j + 1 < nv; j++)
         {
             int a = first + i * nv + j, b = a + 1, c = a + nv, d = c + 1;
-            var m = (p[i, j] + p[i + 1, j + 1]) / 2 - round;
-            Triangle(a, b, d, m);
-            Triangle(a, d, c, m);
+            var m = Off((p[i, j] + p[i + 1, j + 1]) / 2);
+            Triangle(a, b, d, longwise ? (p[i + 1, j + 1] - p[i, j]).Cross(p[i, j + 1] - p[i, j]) * way : m);
+            Triangle(a, d, c, longwise ? (p[i + 1, j] - p[i, j]).Cross(p[i + 1, j + 1] - p[i, j]) * way : m);
         }
     }
 
@@ -417,6 +423,8 @@ internal sealed class Kit
         var scan = Scans.Of(id);
         var by = (size ?? scan.Size) / scan.Size;
         var (whole, c, first) = (Frame * at, tint ?? new Color(0.5f, 0.5f, 0.5f), _v.Count);
+        // A boulder is stretched to its box, and its picture must not be: the shader lays the grain on it from outside, at one size for all.
+        var stone = (byte)(id.StartsWith("boulder") ? 255 : 0);
         for (var i = 0; i < scan.V.Length; i++)
         {
             _v.Add(whole * (scan.V[i] * by));
@@ -426,7 +434,7 @@ internal sealed class Kit
             _c.Add(new Color(c.R, c.G, c.B, 0));
             _uv.Add(scan.Uv[i]);
             _uv2.Add(new Vector2(_v[^1].Y - Floor, 0));
-            _x.Add((byte)(Scans.First + scan.Layer[i])); _x.Add(0); _x.Add(0); _x.Add(0);
+            _x.Add((byte)(Scans.First + scan.Layer[i])); _x.Add(stone); _x.Add(0); _x.Add(0);
         }
         foreach (var i in scan.I) _i.Add(first + i);
     }

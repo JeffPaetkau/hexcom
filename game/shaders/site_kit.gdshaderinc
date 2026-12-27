@@ -15,6 +15,8 @@ uniform float alarm = 0.0;
 uniform vec3 dust_colour : source_color = vec3(0.490, 0.446, 0.380);
 uniform vec3 rust_colour : source_color = vec3(0.330, 0.205, 0.140);
 uniform float glow_scale = 1.0;
+// One when the lamps are out: then a room has what comes in at the windows and hardly anything else.
+uniform float unlit = 0.0;
 
 const int KINDS = 20;
 const float TILE[KINDS] = float[](3.0, 2.0, 1.6, 1.6, 1.0, 1.0, 0.45, 3.0, 2.5, 2.0, 2.4, 2.0, 2.0, 3.0, 2.4, 2.5, 3.0, 2.0, 1.5, 2.2);
@@ -30,7 +32,8 @@ float beat(float lit) {
 	return lit > 3.5 ? alarm * (0.55 + 0.45 * sin(TIME * 5.2)) * 1.6 : 1.0;
 }
 
-void kit_surface(vec2 uv, vec2 uv2, vec4 paint, out vec3 albedo, out vec3 bump, out float rough, out float metal, out float shade, out vec3 light) {
+void kit_surface(vec2 uv, vec2 uv2, vec4 paint, out vec3 albedo, out vec3 bump, out float rough, out float metal, out float shade, out vec3 light, out vec3 lean) {
+	lean = vec3(0.0);
 	int kind = int(kit.x * 255.0 + 0.5);
 	vec3 tint = pow(paint.rgb, vec3(2.2));
 	bool scanned = kind >= 100;
@@ -42,6 +45,23 @@ void kit_surface(vec2 uv, vec2 uv2, vec4 paint, out vec3 albedo, out vec3 bump, 
 		surface = texture(scan_surface, at);
 		rough = surface.z;
 		metal = surface.w;
+		if (kit.y > 0.5) {
+			// A boulder: of its own picture only the broad lights and darks, the grain laid on from three sides at one size.
+			const float ROCK = 23.0;
+			vec3 w = pow(abs(world_up), vec3(5.0));
+			w /= w.x + w.y + w.z;
+			vec3 q = world_at / 1.7;
+			vec2 qx = q.zy * vec2(1.0, -1.0), qy = q.xz, qz = q.xy * vec2(1.0, -1.0);
+			vec3 grain = texture(albedo_map, vec3(qx, ROCK)).rgb * w.x + texture(albedo_map, vec3(qy, ROCK)).rgb * w.y + texture(albedo_map, vec3(qz, ROCK)).rgb * w.z;
+			vec4 sx = texture(surface_map, vec3(qx, ROCK)), sy = texture(surface_map, vec3(qy, ROCK)), sz = texture(surface_map, vec3(qz, ROCK));
+			lean = vec3(0.0, sx.y * 2.0 - 1.0, sx.x * 2.0 - 1.0) * w.x + vec3(sy.x * 2.0 - 1.0, 0.0, 1.0 - sy.y * 2.0) * w.y + vec3(sz.x * 2.0 - 1.0, sz.y * 2.0 - 1.0, 0.0) * w.z;
+			float broad_tone = dot(textureLod(scan_colour, at, 3.0).rgb, vec3(0.333));
+			vec3 close = texture(albedo_map, vec3(qy * 2.9 + qx * 0.7, ROCK)).rgb;
+			albedo = vec3(broad_tone) * vec3(1.13, 1.0, 0.83) * tint * 5.6 * mix(vec3(1.0), grain * 2.0, 1.15) * mix(vec3(1.0), close * 2.0, 0.5);
+			surface.xy = mix(vec2(0.5), surface.xy, 0.35);
+			rough = 0.93;
+			metal = 0.0;
+		}
 	} else {
 		vec3 at = vec3(uv / TILE[kind], float(kind));
 		albedo = tint * texture(albedo_map, at).rgb * 2.0;
@@ -86,7 +106,7 @@ void kit_surface(vec2 uv, vec2 uv2, vec4 paint, out vec3 albedo, out vec3 bump, 
 	shade = cavity * mix(1.0, mix(0.50, 1.0, smoothstep(-0.1, 1.5, uv2.x)), wall * 0.85) * mix(1.0, 0.45, clamp(-world_up.y, 0.0, 1.0));
 
 	// A room has the lamp's light and what comes in at the door, not a whole sky.
-	shade *= mix(0.42, 1.0, step(0.5, weather));
+	shade *= mix(mix(0.50, 0.17, unlit), 1.0, step(0.5, weather));
 	// Whatever lies on open ground has been there long enough for the soil to climb it.
 	if (scanned) albedo = mix(albedo, dust_colour * (0.45 + 0.5 * fine.g), 0.85 * weather * (1.0 - smoothstep(0.02, 0.10 + 0.55 * fine.r, uv2.x)));
 
