@@ -28,7 +28,8 @@ Easy and Hard with trainees: 116 and 32 of 160. The bot compares versions; it do
 - Standing still, a man may be up to 14 cm inside what he crouches against (the water tank).
 - The camera behind him loses him for up to half a second behind a rock or a corner he stands right against, while it goes round; whoever is watched is
   off the free picture in 3 % of frames.
-- Swinging kit and folding cloth are off (`--lively`): too dear at 4K. The camouflage on the green army's knees is drawn out, seen only from near.
+- Morgan's thin aerial comes and goes at 14 m, where he changes his level of detail; lying on a wall the vest stands off a man's back and shows the
+  ground through. The other changes of level (9 and 25 m) cannot be seen, standing or walking.
 - At 4K a few frames of 33 ms and more with the game idle: between the card and the screen, cause not found. In a whole raid the longest is 70 ms, when
   the first round begins; the 135 ms in `--measure` runs are the measuring's own (a scenario taken up in the middle, a memory clean-up at the end).
 - Voices and radio, wind, generator, explosion, doors, bullet hits, glass and cloth are still made by formula. Real ones need new downloads.

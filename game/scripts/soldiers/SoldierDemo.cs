@@ -20,6 +20,7 @@ namespace Hexcom.Game.Soldiers;
 /// <item><c>--view front|three|side|back|left|top|tactical</c>, <c>--away metres</c>, <c>--height m</c>, <c>--fov deg</c>, <c>--size 1920x1080</c>, <c>--tile 400x640</c>, <c>--cols n</c>.</item>
 /// <item><c>--action lean</c> past the end of a wall, or over it: <c>--edge m --face m --high m --thick m</c>, and with <c>--then back|die|fire --when s</c> what follows.</item>
 /// <item><c>--driven m/s</c> along a line of <c>--far m</c> as the battle does it, at <c>--speed</c> (2), crouched with <c>--low</c>.</item>
+/// <item><c>--dolly PREFIX</c> the first man walks (<c>--driven</c>) or stands (<c>--stands</c>) while the lens goes <c>--from m --to m</c>: strips of every change of level, and how much the picture jumps there.</item>
 /// <item><c>--noon [dull]</c> plain daylight on gravel instead of the stage's dusk; <c>--variant n</c> which man of his kind the first is.</item>
 /// <item><c>--draw outline|ghost</c>, <c>--hover</c>, <c>--portraits</c> all the portraits on one sheet, <c>--bench N</c> frame times with N of them walking (<c>--near K</c>: K of them close, the others far off), <c>--level N</c> only that level of detail, and its number in the picture's name, <c>--slide</c> how far a planted boot moves.</item>
 /// </list>
