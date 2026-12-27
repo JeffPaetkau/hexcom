@@ -23,8 +23,8 @@ from shell import LO, STEP, grid, load, outward, samples  # noqa: E402
 PX = 1024
 # column, row and size on a sheet of four by four; how it is coloured (its own leather and rubber; or what dyes it, how light, how much of its own contrast it keeps); triangles near and at ten metres
 PARTS = {
-    "carrier": ((0, 0, 2), (.5, 1.0, .9), 21000, 7500), "sewn_jacket": ((2, 0, 2), None, 14000, 6500), "trousers": ((0, 2, 1), (1, 1.0, .75), 9000, 4200), "belt": ((1, 2, 1), (.5, .92, .9), 11000, 4000),
-    "boots": ((2, 2, 1), "own", 8500, 3000), "gloves": ((3, 2, 1), "own", 7500, 2600), "neckcloth": ((0, 3, 1), (.5, 1.0, .75), 3000, 1300), "sewn_shirt": ((1, 3, 1), None, 11000, 4600),
+    "carrier": ((0, 0, 2), (.5, 1.0, .9), 21000, 7500), "sewn_jacket": ((2, 0, 2), None, 14000, 6500), "trousers": ((0, 2, 1), (1, 1.0, .75), 9000, 4200), "belt": ((1, 2, 1), (.5, .92, .9), 11000, 6500),
+    "boots": ((2, 2, 1), "own", 8500, 5000), "gloves": ((3, 2, 1), "own", 7500, 2600), "neckcloth": ((0, 3, 1), (.5, 1.0, .75), 3000, 1300), "sewn_shirt": ((1, 3, 1), None, 11000, 4600),
     "sewn_tee": ((2, 3, 1), None, 13000, 5000), "knees": ((3, 3, 1), "own", 4200, 1300),
 }
 FROM = dict(knees="armour", neckcloth="shirt")

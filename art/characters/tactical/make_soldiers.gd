@@ -3,7 +3,7 @@ extends SceneTree
 
 # The size a pixel has on him (m) when each coarser level takes over, and how much of him is left. The engine's own measure of the error is so strict
 # that it would hardly ever change over: from the usual height a pixel is 10 to 20 mm.
-const SIZES := [0.0040, 0.0095]
+const SIZES := [0.0028, 0.0090]
 const SHARES := [0.42, 0.17]
 
 func _init() -> void:
