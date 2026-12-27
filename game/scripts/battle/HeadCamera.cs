@@ -35,6 +35,7 @@ public sealed class HeadCamera : ILensHolder
     private Vector3 _was, _way;
     private bool _within;
     private float _hurry;
+    private Vector2 _shown;
     private float _pace;
     private LensPose _pose;
 
@@ -122,7 +123,11 @@ public sealed class HeadCamera : ILensHolder
 
         var head = Head(him);
         _hurry = delta;
-        if (!_placed || (head - _was).Length() > 3f) Place(him, head);
+        if (!_placed || (head - _was).Length() > 3f)
+        {
+            Place(him, head);
+            _hurry = 0;
+        }
         else if (delta > 0) Move(him, head, delta);
         _was = head;
         return _pose = Pose(him);
@@ -157,7 +162,7 @@ public sealed class HeadCamera : ILensHolder
         var off = head - him.Feet;
         _x.To(off.X, 0.24f, quick);
         _z.To(off.Z, 0.24f, quick);
-        _y.To(head.Y, walks ? 0.34f : 0.24f, quick);
+        _y.To(head.Y, walks && Mathf.Abs(head.Y - _y.Now) < 0.12f ? 0.34f : 0.15f, quick);
         // From hex to hex he goes a little to and fro.
         _yaw.To(_yaw.Now + Mathf.AngleDifference(_yaw.Now, Wanted(him)), walks ? 0.6f : 0.4f, quick, Mathf.DegToRad(200f));
         _glance.To(Aims ? 0 : Mathf.Clamp(Glance, -1f, 1f) * Mathf.DegToRad(Neck), 0.4f, delta, Mathf.DegToRad(150f));
@@ -246,15 +251,14 @@ public sealed class HeadCamera : ILensHolder
         var aside = _aside.Now >= 0 ? Room(head, right, _aside.Now) : -Room(head, -right, -_aside.Now);
         var beside = head + right * aside + Vector3.Up * _above.Now;
         var back = Mathf.Min(_back.Now, Mathf.Min(Room(beside, -ahead, Back), Mathf.Min(Room(beside + right * 0.1f, -ahead, Back), Room(beside - right * 0.1f, -ahead, Back))));
+        if (back < _back.Now) _back = new(back);
+        // Whatever comes between him and the lens, it glides, as fast as a man turns aside: a moment inside a door post is not seen, for it looks away
+        // from it, and a jump would be.
+        _shown = _hurry <= 0 ? new Vector2(aside, back) : _shown.MoveToward(new Vector2(aside, back), 2.5f * _hurry);
+        (aside, back) = (_shown.X, _shown.Y);
+        beside = head + right * aside + Vector3.Up * _above.Now;
         var at = beside - ahead * back;
-        if (back < _back.Now)
-        {
-            // A post that comes between him and the lens has it hurry in, and not jump; only out of what is solid it goes at once. It comes out again slowly.
-            var hurried = Mathf.Max(back, _back.Now - _hurry * 3f);
-            var on = beside - ahead * hurried;
-            if (hurried > back && _solids.Inside(on).Depth <= 0 && on.Y > _site.GroundAt(on.X, on.Z) + 0.12f) (at, back) = (on, hurried);
-            _back = new(back);
-        }
+        at.Y = Mathf.Max(at.Y, _site.GroundAt(at.X, at.Z) + 0.15f);
         // So near it is as good as in his head, and he is not in the picture; not in and out on every post he passes.
         var inside = _within = new Vector2(aside, back).Length() < (_within ? 0.38f : 0.27f);
         Cover(him, inside);
