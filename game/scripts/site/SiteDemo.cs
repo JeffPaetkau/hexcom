@@ -243,7 +243,7 @@ public partial class SiteDemo : Node3D
             GD.Print($"3840x2160, {_bench!.Scaling3DMode} {_bench.Scaling3DScale:F2}: GPU median {_gpu[_gpu.Count / 2]:F2} ms, 90% {_gpu[_gpu.Count * 9 / 10]:F2} ms; CPU draw {_cpu[_cpu.Count / 2]:F2} ms; "
                 + $"{RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} draws, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1000}k triangles, "
                 + $"{RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed) / 1048576} MB video memory");
-            _bench.GetTexture().GetImage().SavePng(Value("--shot") ?? "bench.png");
+            if (Value("--shot") is { } kept) _bench.GetTexture().GetImage().SavePng(kept);
             GetTree().Quit();
             return;
         }
