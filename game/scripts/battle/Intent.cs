@@ -185,7 +185,7 @@ public sealed partial class Intent : Node
             Refuse(plan.Refusal!);
             return false;
         }
-        Sound.Instance?.Play(Cue.Confirm);
+        Sound.Instance?.Play(Cue.Tick);
         Shut();
         _referee.Submit(order);
         Given?.Invoke(order);
@@ -194,7 +194,6 @@ public sealed partial class Intent : Node
 
     private void Refuse(string why)
     {
-        Sound.Instance?.Play(Cue.Refuse);
         var at = Cursor ?? (Me is { } me ? _footing.At(me.Hex) : Vector3.Zero);
         _hud.Pop(at + Vector3.Up * 0.5f, why.Length > 0 ? char.ToUpperInvariant(why[0]) + why[1..] : why, PopKind.Note);
     }
@@ -247,7 +246,6 @@ public sealed partial class Intent : Node
             return;
         }
 
-        Sound.Instance?.Play(Cue.Select);
         if (kind == "fire")
         {
             // Choosing the mode already chosen backs out of it.
@@ -701,7 +699,6 @@ public sealed partial class Intent : Node
             FireMode = Usual(Me!);
             Mode = Mode.Aim;
             Selected = $"fire:{FireMode.Name}";
-            Sound.Instance?.Play(Cue.Select);
             Aim(id);
         }
     }

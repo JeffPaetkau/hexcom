@@ -1,28 +1,43 @@
+using Godot;
+
 namespace Hexcom.Game.Fx;
 
-/// <summary>Everything that can be heard once. Each has one or more takes, picked at random and never the same twice running.</summary>
+/// <summary>Everything that can be heard once. Shots have a call of their own, <see cref="Sound.Shot"/>, for they are the sound of the place as much as of the gun.</summary>
 public enum Cue
 {
-    // Weapons: one trigger pull each. The rifle and the SMG are given per round, so a burst follows the picture.
-    Smg, Rifle, Marksman, EnergyCarbine, EnergyRifle, Reload, Cooling, DryFire, GrenadeThrow, Grenade, SmokePop, Ricochet, RoundPassing,
+    // Hands and weapons.
+    Reload, Cooling, DryFire, CaseDrop, GrenadeThrow, Grenade, SmokePop, Ricochet, RoundPassing,
 
     // What is hit.
     HitConcrete, HitMetal, HitDirt, HitGlass, HitBody, HitArmour, HitField, HitWood, GlassBreak,
 
     // Feet and bodies.
-    StepDirt, StepConcrete, StepMetal, CrouchStep, BodyFall, Vault, Cloth,
+    StepDirt, StepConcrete, StepMetal, CrouchStep, BodyFall, Vault, Webbing,
 
     // The place.
-    DoorOpen, DoorShut, AlarmPanel, RadioOurs, RadioTheirs, Shout, DropShip, DataCore,
+    DoorOpen, DoorShut, AlarmPanel, RadioOurs, RadioTheirs, RadioKey, Shout, DropShip, DataCore, Sheet, ChainLink,
 
-    // The interface.
-    Hover, Select, Confirm, Refuse, EndTurn, YourTurn, TheirTurn, Noticed, Reaction, Objective, Victory, Defeat,
+    // The interface: one worn switch, and nothing else.
+    Tick,
 }
 
 /// <summary>Everything that goes on until it is told to stop.</summary>
 public enum Loop { Wind, Generator, AlarmSiren, FieldHum, DropShipIdle }
 
-/// <summary>What the music should feel like. The two layers play together and only their levels change.</summary>
+/// <summary>Whether there is fighting, for the low bed under it that a player can switch on. Nothing else is music.</summary>
 public enum Mood { Silent, Calm, Combat }
 
 public enum Volume { Master, Effects, Music, Interface }
+
+/// <summary>What the ear has to know of the place. Asked for every sound, so it must be quick.</summary>
+public interface IRoom
+{
+    /// <summary>The building somebody there is in, or null under the sky.</summary>
+    string? Inside(Vector3 at);
+
+    /// <summary>How many walls, shut doors and big things stand on the straight line between two places.</summary>
+    int Between(Vector3 a, Vector3 b);
+
+    /// <summary>How far off the first thing is that would throw a sound back, going one way on the level; the most asked for if there is none.</summary>
+    float Wall(Vector3 from, Vector3 way, float most);
+}

@@ -35,12 +35,13 @@ public sealed class CommandLine
         Force = Text("--force") switch { "trainees" => 0, "specialists" => 1, _ => null };
         Difficulty = Text("--difficulty") switch { "easy" => 0, "hard" => 2, "normal" => 1, _ => null };
         Way = Text("--way");
-        SoundCheck = Has("--sound-check");
+        SoundTest = Text("--sound-test");
+        SoundCheck = Has("--sound-check") || SoundTest is not null;
         Careful = Has("--careful") || Has("--switch");
         Switch = Has("--switch");
         SmokeFirst = Has("--smoke-first");
         Again = Int("--again") ?? 0;
-        SkipBriefing = Has("--skip-briefing");
+        SkipBriefing = Has("--skip-briefing") || Has("--sound-test");
         Trials = Has("--trials");
         HandTest = Has("--hand-test");
         WallWatch = Has("--wall-watch");
@@ -117,6 +118,9 @@ public sealed class CommandLine
     /// <summary>Keep the sound on in an unattended run and print what plays. <c>run.sh</c> gives the game a dummy driver, so nothing is heard.</summary>
     public bool SoundCheck { get; }
 
+    /// <summary>Write the sounds of a raid to this file, in about a minute, and quit.</summary>
+    public string? SoundTest { get; }
+
     /// <summary>The way in: gate, gap, rear or pad.</summary>
     public string? Way { get; }
 
@@ -150,7 +154,7 @@ public sealed class CommandLine
     public bool Headless { get; }
 
     /// <summary>A run nobody is sitting at: windowed, out of the way, silent, and it quits by itself.</summary>
-    public bool Unattended => Auto || Shot is not null || ShotEvery is not null || Scenario is not null || Measure || Headless || HandTest || Trials || QuitTest is not null;
+    public bool Unattended => Auto || SoundTest is not null || Shot is not null || ShotEvery is not null || Scenario is not null || Measure || Headless || HandTest || Trials || QuitTest is not null;
 
     private bool Has(string flag) => Array.IndexOf(_args, flag) >= 0;
 

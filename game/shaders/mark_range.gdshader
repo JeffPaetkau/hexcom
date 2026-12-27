@@ -37,17 +37,17 @@ void fragment() {
 	// At the foot of a wall the wall is the edge, and says so itself.
 	float open = mix(0.25, 1.0, smoothstep(0.05, 0.6, level.b));
 	// Where several bands end at once, at the edge of a shadow, only the innermost is drawn: that is what is lost by a step.
-	vec4 edge = vec4(line(d.r - 0.05, 0.055, px), line(d.g - 0.04, 0.040, px), line(d.b - 0.03, 0.030, px), line(d.a - 0.02, 0.022, px)) * open;
+	vec4 edge = vec4(line(d.r - 0.03, 0.030, px), line(d.g - 0.02, 0.022, px), line(d.b - 0.02, 0.016, px), line(d.a - 0.01, 0.012, px)) * open;
 	edge.g *= smoothstep(0.25, 0.6, d.g - d.r);
 	edge.b *= smoothstep(0.25, 0.6, d.b - d.g);
 	edge.a *= smoothstep(0.25, 0.6, d.a - d.b);
 	vec4 fall = in_band * exp(-max(d, vec4(0.0)) * vec4(1.5, 1.8, 2.2, 2.6)) * open;
 
 	// Paint rather than a lamp: a lamp on pale concrete is only white. As much light goes on as is covered, so nothing gets darker.
-	float light = 0.022 * in_band.b + 0.050 * in_band.g + 0.085 * in_band.r;
+	float light = 0.010 * in_band.b + 0.022 * in_band.g + 0.040 * in_band.r;
 	vec3 hue = mix(hardly, mix(poor, good, in_band.r), in_band.g);
 	vec3 glow = hue * light;
-	glow += good * (edge.r * 1.25 + fall.r * 0.10) + poor * (edge.g * 0.95 + fall.g * 0.07) + hardly * (edge.b * 0.75 + fall.b * 0.04) + sight * edge.a * 0.50;
+	glow += good * (edge.r * 0.85 + fall.r * 0.05) + poor * (edge.g * 0.65 + fall.g * 0.035) + hardly * (edge.b * 0.50 + fall.b * 0.02) + sight * edge.a * 0.35;
 
 	// Where he can only see there is nothing to fill in, and a bare line does not say which side of it is his: short strokes run in from it.
 	float only = in_band.a * (1.0 - in_band.b);

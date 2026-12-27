@@ -272,6 +272,8 @@ public partial class RaidScene : Node3D
         _referee.Prepare = _survey.Prepare;
         var wardrobe = _wardrobe = new Wardrobe(_roster);
         var solids = _solids = new Solids(_site);
+        _sound.Room = solids;
+        _sound.Place = Around();
         var barriers = new Solids(_site, fences: true);
         _cast = new Cast(_stage, _footing, (id, side, role) => _asked.Headless && !_asked.WallWatch ? new PegFigure(side, role ?? Role.Sentry) : new SoldierFigure(wardrobe.Of(id, side, role), solids, barriers));
         AddChild(_cast);
@@ -425,7 +427,7 @@ public partial class RaidScene : Node3D
                 AudioStreamPlayer p => (p.Playing, p.Stream, p.GetPlaybackPosition()), AudioStreamPlayer3D p => (p.Playing, p.Stream, p.GetPlaybackPosition()), _ => (false, null, 0f),
             };
             if (!playing || stream is null) continue;
-            var name = stream is AudioStreamSynchronized ? $"music ({_mood})" : System.IO.Path.GetFileNameWithoutExtension(stream.ResourcePath);
+            var name = System.IO.Path.GetFileNameWithoutExtension(stream.ResourcePath);
             on.Add(name);
             if (at < delta * 1.5) _heard[name] = _heard.GetValueOrDefault(name) + 1;
         }
@@ -471,6 +473,7 @@ public partial class RaidScene : Node3D
         _mood = Mood.Silent;
         _warming = false;
         Hum();
+        if (_asked.SoundTest is { } file) TestSound(file);
 
         // What building the outpost and practising left behind is cleared away now, and not in the middle of the first turn.
         while (_practice is { IsCompleted: false } && !_started)
@@ -818,7 +821,6 @@ public partial class RaidScene : Node3D
     {
         _intent.Ask(offer, _battle.Window!.Tick);
         _askedAt = Time.GetTicksMsec();
-        _sound.Play(Cue.Reaction);
         _tips.Say("reaction");
         _reframe = 2;
         if (_asked is { Shot: not null, Scenario: "reaction" }) _pictures.Ready();
@@ -830,8 +832,6 @@ public partial class RaidScene : Node3D
         var end = _stage.Last ?? _referee.Look();
         _marks.HideAll();
         _sound.Stop("siren", 3f);
-        var won = end.Mission.Verdict == Rules.Battles.Verdict.Won;
-        _sound.Play(won ? Cue.Victory : Cue.Defeat);
         var debrief = Papers.Debrief(end, Portrait) with { Account = Account.Of(_battle, _referee.Thoughts) };
         if (_asked.Scenario == "account") _hud.OpenAccount(debrief);
         else _hud.OpenDebrief(debrief);
@@ -917,9 +917,26 @@ public partial class RaidScene : Node3D
             _sound.Start("fence", Loop.FieldHum, new Vector3((float)(fence.A.X + fence.B.X) / 2f, 1f, (float)(fence.A.Z + fence.B.Z) / 2f));
     }
 
+    /// <summary>What the wind and nobody at all does here: loose roofing on the shed and the barracks, the mesh fence, a set left on in the gatehouse and by the shed.</summary>
+    private Ambience Around()
+    {
+        Vector3 On(double x, double z, double up) => new((float)x, _site.GroundAt((float)x, (float)z) + (float)up, (float)z);
+        IEnumerable<Vector3> Roofs(params string[] ids) => _plan.Buildings.Where(b => ids.Contains(b.Id)).Select(b => On(b.Outline[0].X, b.Outline[0].Z, b.RoofHeight));
+        IEnumerable<Vector3> Rooms(params string[] ids) => _plan.Props.Where(p => ids.Contains(p.Id)).Select(p => On(p.Centre.X, p.Centre.Z, p.Height));
+        return new Ambience
+        {
+            Sheets = Roofs("shed", "barracks").ToList(),
+            Fences = _plan.Walls.Where(w => w.Matter == Matter.Mesh).Select(w => On((w.A.X + w.B.X) / 2, (w.A.Z + w.B.Z) / 2, 1.5)).ToList(),
+            Radios = Rooms("gatehouse-desk", "comms-rack").ToList(),
+        };
+    }
+
     private void Listen()
     {
         if (_warming) return;
+        // From behind a soldier the ear is with him, wherever the free camera was left.
+        var at = _shoulder.Holding && _cast.Of(_shoulder.Whom ?? -1) is { } him ? him.Feet : _camera.Focus;
+        _sound.Listen(at, _camera.Lens.GlobalPosition, _listenIn ?? (((IRoom)_solids).Inside(at) is { } under && _openBuildings.Contains(under) ? under : null));
         var mood = !_started ? Mood.Calm : _over ? Mood.Silent : _stage.Fighting || _stage.Mission is { AlarmRaised: true } ? Mood.Combat : Mood.Calm;
         if (mood == _mood) return;
         _mood = mood;

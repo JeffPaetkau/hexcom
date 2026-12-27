@@ -21,6 +21,7 @@ from scipy.io import wavfile
 
 from synth import SR, hp, level, loudness, true_peak
 from cues import CUES
+import place, recorded  # noqa: F401: they put themselves on the list, the recorded over the made
 from loops import LOOPS
 
 OUT = os.path.normpath(os.path.join(HERE, '..', '..', 'game', 'assets', 'sound'))

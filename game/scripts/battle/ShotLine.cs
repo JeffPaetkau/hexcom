@@ -2,12 +2,12 @@ using Godot;
 
 namespace Hexcom.Game.Play;
 
-/// <summary>A thin line left hanging where a round went, long enough to see who shot at whom; the tracer itself is gone in a blink.</summary>
+/// <summary>A hair-thin line where a round went, long enough to see who shot at whom, for the round itself nobody sees. It is drawn on the picture and does not pretend to be in it.</summary>
 public sealed partial class ShotLine : MeshInstance3D
 {
-    private const float Lasts = 1.8f;
+    private const float Lasts = 1.4f;
 
-    private static readonly Color OursTint = new(0.45f, 0.9f, 1f), TheirsTint = new(1f, 0.36f, 0.26f);
+    private static readonly Color OursTint = new(0.86f, 0.90f, 0.92f), TheirsTint = new(0.86f, 0.50f, 0.40f);
 
     private readonly StandardMaterial3D _paint;
     private readonly float _strength;
@@ -16,8 +16,8 @@ public sealed partial class ShotLine : MeshInstance3D
     /// <param name="away">How far off the camera is: the line is about as thick on the screen from anywhere.</param>
     public ShotLine(Vector3 from, Vector3 to, bool ours, bool hit, float away)
     {
-        var wide = Mathf.Clamp(away * 0.0011f, 0.012f, 0.08f);
-        _strength = hit ? 0.85f : 0.4f;
+        var wide = Mathf.Clamp(away * 0.0006f, 0.006f, 0.045f);
+        _strength = hit ? 0.55f : 0.3f;
         _paint = new StandardMaterial3D
         {
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
