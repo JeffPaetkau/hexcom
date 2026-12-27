@@ -22,6 +22,7 @@ internal sealed class Berths
         public float Edge, WantsEdge, Crowded, WantsCrowded;
         /// <summary>Somebody is going by: for so long he presses himself closer to a wall than he would stand.</summary>
         public bool Passing;
+        public float Hand = 1;
         /// <summary>Where he is drawn but for what he gives way: beside a wall that is off his place already.</summary>
         public Vector3 Stands;
         public Vector3 Butt, Muzzle;
@@ -179,9 +180,28 @@ internal sealed class Berths
         return deepest;
     }
 
+    /// <summary>That way, or as little aside of it as there is room; nothing if there is none.</summary>
+    private Vector3 Give(Actor man, Own own, Vector3 push)
+    {
+        foreach (var turn in Turns)
+        {
+            var way = push.Rotated(Vector3.Up, turn * own.Hand) * (1 + 0.6f * Mathf.Abs(turn));
+            if (!Free(man, own.Stands, way, 0.22f)) continue;
+            // The side he found room on is the one he keeps to.
+            if (turn < 0) own.Hand = -own.Hand;
+            return way;
+        }
+
+        return Vector3.Zero;
+    }
+
+    private static readonly float[] Turns = { 0, 0.6f, -0.6f, 1.2f, -1.2f };
+
     private bool Free(Actor man, Vector3 stands, Vector3 off, float room)
     {
         if (_solids is null) return true;
+        // On his knee his thigh stands out from him.
+        if (man.Crouched) room += 0.11f;
         foreach (var high in new[] { 0.4f, 1.1f })
         {
             float there = _solids.Depth(stands + off + Vector3.Up * high), here = _solids.Depth(stands + Vector3.Up * high);
@@ -209,10 +229,11 @@ internal sealed class Berths
             var push = apart / close * ((Wide - close) / 2);
             // Closer than their shoulders are wide they stand side on to each other as well.
             var turned = Mathf.Clamp((Shoulders - close) / (Shoulders - Narrow), 0, 1);
-            // Who has a wall behind him leaves it to the other.
-            bool roomA = Free(a, x.Stands, -push, 0.26f), roomB = Free(b, y.Stands, push, 0.26f);
-            float gives = roomA == roomB ? 1 : roomA ? 2 : 0;
-            Add(x, -push * gives, Turned(a, x, apart / close) * turned); Add(y, push * (2 - gives), Turned(b, y, -apart / close) * turned);
+            // Who has a wall behind him goes aside of it, or leaves it to the other.
+            Vector3 mineGo = Give(a, x, -push), hisGo = Give(b, y, push);
+            if (mineGo == Vector3.Zero) hisGo *= 2; else if (hisGo == Vector3.Zero) mineGo *= 2;
+            if (close < 0.66f) x.Passing = y.Passing = true;
+            Add(x, mineGo, Turned(a, x, apart / close) * turned); Add(y, hisGo, Turned(b, y, -apart / close) * turned);
             return;
         }
 

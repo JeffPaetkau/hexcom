@@ -261,16 +261,28 @@ public partial class Soldier
         Pose q = p;
         q.Aiming = 0;
         (float right, float left) = (q.RightOn, q.LeftOn);
-        HoldLow(ref q);
+        HoldLow(ref q, Crowded);
+        // Something low stands there: upright then.
+        if (_guarded && (_highAgain -= dt) <= 0)
+        {
+            _highAgain = 0.15f;
+            Pose up = p;
+            up.Aiming = 0; HoldUpright(ref up);
+            _high = Barrier != null && Blocked(q) is > -0.04f and var low && Blocked(up) < low - (_high ? 0 : 0.03f);
+        }
+
+        _highs = Mathf.MoveToward(_highs, _high ? 1 : 0, dt / 0.25f);
+        if (_highs > 0) { Pose up = q; HoldUpright(ref up); q = Pose.Lerp(q, up, Ease(_highs)); }
         // The hand that has something else to do goes on with it.
         (q.RightOn, q.LeftOn) = (right, left);
         p = Pose.Lerp(p, q, Ease(_guard));
     }
 
-    private float _shot, _short;
+    private float _shot, _short, _highAgain, _highs;
+    private bool _high;
 
     /// <summary>For checks: how he carries his weapon for want of room.</summary>
-    internal string Room => $", raised {_guard:0.0}{(_shot > 0 ? $" shoots {_shot:0.0}" : "")}{(_target != null ? " on target" : "")}{(Leaning ? " leans" : "")}{(Seated ? " sits" : "")} {Doing}, muzzle {(Others is { } o ? o(Barrel.Muzzle) : 0) * 100:0} middle {(Others is { } m ? m(Barrel.Muzzle.Lerp(Barrel.Butt, 0.4f)) : 0) * 100:0}";
+    internal string Room => $", raised {_guard:0.0} short {_short:0.0} crowded {Crowded:0.0}{(_shot > 0 ? $" shoots {_shot:0.0}" : "")}{(_target != null ? " on target" : "")}{(Leaning ? " leans" : "")}{(Seated ? " sits" : "")} {Doing}, muzzle {(Others is { } o ? o(Barrel.Muzzle) : 0) * 100:0} middle {(Others is { } m ? m(Barrel.Muzzle.Lerp(Barrel.Butt, 0.4f)) : 0) * 100:0}";
 
     internal bool WillShoot(float seconds) { _shot = seconds; return _guard > 0.1f; }
 
@@ -281,7 +293,7 @@ public partial class Soldier
     /// <summary>With somebody nearer than his barrel is long he shoots with the weapon pulled in under his arm.</summary>
     private void PullIn(ref Pose p, float dt)
     {
-        bool aims = Others != null && _target != null && p.Aiming > 0.05f && _fallen == null && !Leaning && !Seated && _motion?.Share == null;
+        bool aims = Others != null && _target != null && p.Aiming > 0.05f && _fallen == null && !Seated && _motion?.Share == null;
         if (!aims && _short <= 0) return;
         _short = Mathf.MoveToward(_short, aims && Reaches(p) ? 1 : 0, dt / (aims && _short < 1 && Reaches(p) ? 0.14f : 0.35f));
         if (_short <= 0) return;
@@ -349,11 +361,11 @@ public partial class Soldier
     }
 
     /// <summary>Close to him and across his body, the muzzle down past his left knee: out of his own sight, and pointing at nobody. Measured with <c>--falls --low</c>.</summary>
-    internal static void HoldLow(ref Pose p)
+    internal static void HoldLow(ref Pose p, float near = 0)
     {
         float[] to = p.Pelvis.Y < 0.82f ? Low : High;
-        p.Hold(new(to[0], to[1], to[2]), to[3], to[4], to[5]);
-        p.RightElbow = new(0.42f, -1, 0.25f); p.LeftElbow = new(-0.30f, -1, 0.05f);
+        p.Hold(new(to[0], to[1], to[2] + 0.06f * near), to[3], to[4], to[5]);
+        p.RightElbow = new(0.20f, -1, 0.30f); p.LeftElbow = new(-0.16f, -1, 0.12f);
     }
 
     internal static float[] High = { 0.06f, -0.17f, -0.20f, 85, -50, 0 }, Low = { 0.06f, -0.11f, -0.20f, 88, -34, 0 };
@@ -365,21 +377,25 @@ public partial class Soldier
     }
 
     /// <summary>Whether the weapon, or a hand on it, is in something or will be in a moment, carried like this.</summary>
-    private bool InTheWay(in Pose p)
+    private bool InTheWay(in Pose p) => Blocked(p) > -0.04f;
+
+    /// <summary>How deep.</summary>
+    private float Blocked(in Pose p)
     {
+        float deepest = -1;
         Func<Vector3, float> barrier = Others == null ? Barrier! : _stops ??= at => Mathf.Max(Barrier!(at), Others!(at));
         Vector3 chest = GlobalPosition + Vector3.Up * 1.1f, fore = -GlobalBasis.Z * 0.5f;
-        if (barrier(chest) <= -0.59f && barrier(chest + fore) <= -0.59f && barrier(chest - fore) <= -0.59f) return false;
+        if (barrier(chest) <= -0.59f && barrier(chest + fore) <= -0.59f && barrier(chest - fore) <= -0.59f) return -1;
         _trial.Solve(p, Boot(0), Boot(1), _weapon, Vector3.Forward, Vector3.Zero);
         Transform3D now = GlobalTransform, soon = new(new Basis(Vector3.Up, WantsYaw).Scaled(Scale), GlobalPosition + (_gait.Active ? _drivenDir * 0.18f : Vector3.Zero));
         for (int i = 0; i <= 8; i++)
         {
             if (i > 6 && (i == 7 ? p.LeftOn : p.RightOn) < 0.5f) continue;
             Vector3 part = i <= 6 ? _trial.Gun * (_weapon.Butt with { Y = _weapon.Muzzle.Y }).Lerp(_weapon.Muzzle, i / 6f) : _trial.Joints[i == 7 ? Rig.FingersL : Rig.FingersR];
-            if (barrier(now * part) > -0.04f || barrier(soon * part) > -0.04f) return true;
+            deepest = Mathf.Max(deepest, Mathf.Max(barrier(now * part), barrier(soon * part)));
         }
 
-        return false;
+        return deepest;
     }
 
     private static readonly int[] Squeezed = { Rig.Head, Rig.UpperArmL, Rig.UpperArmR, Rig.LowerArmL, Rig.LowerArmR, Rig.HandL, Rig.HandR, Rig.FingersL, Rig.FingersR, Rig.ShinL, Rig.ShinR, Rig.FootL, Rig.FootR };

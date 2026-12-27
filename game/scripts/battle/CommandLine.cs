@@ -54,6 +54,7 @@ public sealed class CommandLine
         FilmPassing = Has("--film-passing");
         FourFall = Has("--four-fall");
         Stage = Has("--stage");
+        FilmEyes = Has("--film-eyes");
         FilmShots = Has("--film-shots");
         UnseenTest = Has("--unseen-test");
         Behind = Has("--behind");
@@ -184,6 +185,8 @@ public sealed class CommandLine
 
     /// <summary>With <c>--scenario</c>: one of the squad goes out of sight and comes back, then they fall one after another, the last is watched for a while and the stains are put off.</summary>
     public bool Stage { get; }
+    /// <summary>What one of ours does, one thing after another, seen by the camera behind his head.</summary>
+    public bool FilmEyes { get; }
 
     /// <summary>With the camera behind the soldier, whatever the settings say.</summary>
     public bool Behind { get; }

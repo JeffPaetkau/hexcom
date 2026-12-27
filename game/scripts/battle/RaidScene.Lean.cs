@@ -120,6 +120,32 @@ public partial class RaidScene
         void Take(string name) => GetViewport().GetTexture().GetImage()?.SaveJpg(System.IO.Path.Combine(_asked.Shots, name + ".jpg"), 0.94f);
     }
 
+    private int _eyed;
+    private float _filmGlance;
+    private Actor? _seer;
+
+    private void FilmBehindHim()
+    {
+        if (!_started) return;
+        _seer ??= _cast.All.FirstOrDefault(a => a.Id == _stage.Active && a.Side == Hexcom.Rules.Side.Player && a.Figure is SoldierFigure) ?? _cast.All.First(a => a.Side == Hexcom.Rules.Side.Player && !a.Down && a.Figure is SoldierFigure);
+        int t = _eyed++;
+        if (t == 0) { _head.Switch(true, false); _head.Follow(_seer); _head.Settle(); }
+        Vector3 Off(float right) => _seer.Feet + Vector3.Up * 1.5f + Bearings.Ahead(_seer.Bearing).Rotated(Vector3.Up, -Mathf.DegToRad(right)) * 6;
+        _filmGlance = t is >= 30 and < 90 ? 1 : t is >= 90 and < 160 ? -1 : 0;
+        if (t == 186) _seer.Figure.Do(Deed.Reload, 2.6f);
+        if (t == 276) _seer.Figure.Aim(Off(10));
+        if (t == 318) _seer.Figure.Aim(null);
+        if (t is >= 350 and < 480) _seer.Figure.Drive(_seer.Feet, _seer.Bearing, 0, t < 420, 1 / 30.0);
+        if (t is >= 480 and < 560)
+        {
+            _seer.Bearing += 110f * Mathf.SmoothStep(0, 1, Mathf.Clamp((t - 479) / 20f, 0, 1)) - 110f * Mathf.SmoothStep(0, 1, Mathf.Clamp((t - 480) / 20f, 0, 1));
+            _seer.Figure.Drive(_seer.Feet, _seer.Bearing, 0, false, 1 / 30.0);
+        }
+
+        if (t % 6 == 0) GetViewport().GetTexture().GetImage()?.SaveJpg(System.IO.Path.Combine(_asked.Shots, $"{t:000}.jpg"), 0.92f);
+        if (t > 560) GetTree().Quit();
+    }
+
     private int _four;
     private TimeSpan _busy;
     private readonly List<(double Frame, double Card, double Draws, double Scripts)> _costs = new();
