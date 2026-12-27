@@ -17,10 +17,10 @@ The originals are not in the repository: they are thirty times the size of what 
 `rusty_painted_metal` (rust), `painted_concrete` (peeling). ambientCG: `Metal038` (steel), `Metal046B` (dark), `Fabric063` (cloth),
 `SurfaceImperfections017` (grime). Tread, grille, straw and noise are made by the script.
 
-**Models**, all Poly Haven, cut to a few hundred or a few thousand triangles: `boulder_01`, `namaqualand_boulder_02` to `_06`, `namaqualand_rocks_01`, `concrete_road_barrier`,
+**Models**, all Poly Haven, cut to a few hundred or a few thousand triangles: `boulder_01`, `namaqualand_boulder_02` to `_06`, `namaqualand_rocks_01`, `namaqualand_stones_01` (pebbles), `concrete_road_barrier`,
 `concrete_road_barrier_02`, `wooden_military_crate`, `old_military_crate`, `plastic_crate_02`, `ammo_box`, `metal_jerrycan_green`, `Barrel_01`, `barrel_03`, `propane_tank`,
 `small_lpg_tank`, `portable_generator`, `old_military_compressor`, `exterior_aircon_unit`, `power_box_01`, `utility_box_01`, `flood_lights`, `security_camera_01`, `old_tyre`,
-`hand_truck`, `tool_cart`, `metal_office_desk`, `steel_frame_shelves_01`, `worn_metal_rack`, `metal_tool_chest`, `shrub_02`, `dry_branches_medium_01`.
+`hand_truck`, `tool_cart`, `metal_office_desk`, `steel_frame_shelves_01`, `worn_metal_rack`, `metal_tool_chest`, `shrub_02`, `dry_branches_medium_01`. `site_blades.png` is eight blades out of the photograph of `grass_medium_01` (`make_textures.py ... blades`).
 
 Everything else is built in code (`scripts/site`).
 

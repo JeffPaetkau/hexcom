@@ -6,7 +6,7 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D colour_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 // Broken stone, hard pavement, how much sky is seen, wet.
 uniform sampler2D mask_map : filter_linear_mipmap, repeat_disable;
-uniform sampler2DArray albedo_soft : filter_linear_mipmap, repeat_enable;
+uniform sampler2DArray albedo_soft : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray surface_soft : filter_linear_mipmap, repeat_enable;
 uniform sampler2D noise_map : filter_linear_mipmap, repeat_enable;
 uniform float reach = 96.0;
@@ -128,14 +128,14 @@ void fragment() {
 				bump += (texture(surface_soft, vec3(q, CONCRETE)).xy * 2.0 - 1.0) * 0.6 * close;
 			}
 		}
-		// Damp, then standing water. Water has no colour of its own: from above one sees the dark mud under it, and the sky only at a flat angle.
+		// Damp, then standing water. Water has no colour of its own: from above one sees the dark mud under it and a little sky, at a flat angle the sky alone.
 		float water = smoothstep(0.47, 0.57, mask.a);
 		float rim = smoothstep(0.22, 0.44, mask.a);
-		colour *= mix(1.0, 0.66, rim * (1.0 - mask.g * 0.5));
+		colour *= mix(1.0, 0.72, rim * (1.0 - mask.g * 0.5));
 		colour = mix(colour, colour * vec3(0.80, 0.77, 0.70), water);
 		rough = mix(rough, 0.42, rim);
 		rough = mix(rough, 0.05, water);
-		specular = mix(specular, 0.34, max(water, rim * 0.8));
+		specular = mix(mix(specular, 0.36, rim), 0.58, water);
 		bump *= 1.0 - water;
 		vec3 n = normalize(vec3(bump, 1.0));
 		world_n = normalize(vec3(n.x, 0.0, -n.y) + up * n.z);

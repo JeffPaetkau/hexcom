@@ -198,7 +198,7 @@ internal static class SiteGround
             var stand = new Transform3D(new Basis(Vector3.Up, (float)rng.NextDouble() * Mathf.Tau).Scaled(new Vector3(s, s * (0.65f + 0.5f * (float)rng.NextDouble()), s)), Ground(site, p, -0.02f));
             var t = (float)rng.NextDouble();
             var hay = new Color(0.50f, 0.455f, 0.365f).Lerp(new Color(0.39f, 0.345f, 0.275f), t);
-            var shade = hay.Lerp(new Color(0.40f, 0.41f, 0.28f), (float)Math.Clamp(noise.Fbm(p.X / 17, p.Z / 17, 2) * 1.4 + 0.15 + (within ? 0.2 : 0), 0, 0.75));
+            var shade = hay.Lerp(new Color(0.395f, 0.385f, 0.285f), (float)Math.Clamp(noise.Fbm(p.X / 17, p.Z / 17, 2) * 1.4 + 0.15 + (within ? 0.2 : 0), 0, 0.75));
             bed.At.Add(stand);
             bed.Shade.Add(shade);
             var by = ((int)Math.Floor(p.X / close), (int)Math.Floor(p.Z / close));
@@ -218,7 +218,7 @@ internal static class SiteGround
             if (rng.NextDouble() > noise.Fbm(p.X / 11 + 30, p.Z / 11, 2) * 1.5 + (wash < 5 ? 0.30 : 0.02)) continue;
             var s = 0.45f + 0.55f * (float)rng.NextDouble();
             bushes.Add(new Transform3D(new Basis(Vector3.Up, (float)rng.NextDouble() * Mathf.Tau).Scaled(new Vector3(s, s * (0.55f + 0.3f * (float)rng.NextDouble()), s)), Ground(site, p, -0.03f)));
-            leaves.Add(new Color(0.37f, 0.38f, 0.28f).Lerp(new Color(0.49f, 0.45f, 0.35f), (float)rng.NextDouble()));
+            leaves.Add(new Color(0.355f, 0.35f, 0.285f).Lerp(new Color(0.45f, 0.405f, 0.325f), (float)rng.NextDouble()));
         }
         return (into, paints) =>
         {

@@ -25,7 +25,8 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 blade = plant * texture(blades, UV).rgb * 2.7;
+	vec3 photo = texture(blades, UV).rgb;
+	vec3 blade = plant * mix(vec3(dot(photo, vec3(0.333))), photo, 0.55) * 2.6;
 	ALBEDO = mix(soil, blade, smoothstep(-0.12, 0.40, UV2.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz + NORMAL * 0.45 * (FRONT_FACING ? 1.0 : -1.0));
 	ROUGHNESS = 1.0;
