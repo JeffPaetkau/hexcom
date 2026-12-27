@@ -1,4 +1,4 @@
-# Where it stands (2026-12-27, night)
+# Where it stands (2026-12-27, morning)
 
 One raid is playable from briefing to debrief: `play.cmd`. Four equal trainees against equal guards; "Specialists" in the briefing keeps the old
 squads. 274 rules tests pass. At 4K on Jeff's PC it holds 60 fps in both cameras; the graphics card uses 10 to 16 of 16.7 ms, tightest indoors from
@@ -23,14 +23,14 @@ Easy and Hard with trainees: 116 and 32 of 160. The bot compares versions; it do
 **Known and left**
 - The climb, the throw and the sideways fall are worked out by hand, not recorded (no clip shows them).
 - Loading: the briefing answers after about 3 s and the raid can begin after 11 to 13 (14 the first time after a new build: how the clothes hang is
-  then kept in `user://worn`). The longest standstill meanwhile is about half a second; 0.3 was the aim.
-- Seen close up the pebbles are plain polygons, the puddles look like a patch of fog, and a kneeling man's knee pad tears a little.
-- The alarm panel on the porch wall hangs in the air when that wall is cut down to look in: it stays because it can be used.
+  then kept in `user://worn`). The longest standstill meanwhile is half a second, seldom one; 0.3 was the aim. It is the engine taking in what the other
+  thread has just made, the ground last: putting the outpost in piece by piece did not shorten it.
 - Standing still, a man may be up to 14 cm inside what he crouches against (the water tank).
-- The camera behind him loses him for up to 50 frames together behind a rock or a corner; whoever is watched is off the free picture in 3 % of frames.
-- Branch `looks` holds more (kit that swings, cloth that folds, a nearer second level of detail). It was taken out: holes in holsters and boots from
-  8 m at 4K, and 2.2 ms. Revert the commit that took it out before merging that branch again.
-- At 4K a few frames of 33 ms and more with the game idle: between the card and the screen, cause not found.
+- The camera behind him loses him for up to half a second behind a rock or a corner he stands right against, while it goes round; whoever is watched is
+  off the free picture in 3 % of frames.
+- Swinging kit and folding cloth are off (`--lively`): too dear at 4K. The camouflage on the green army's knees is drawn out, seen only from near.
+- At 4K a few frames of 33 ms and more with the game idle: between the card and the screen, cause not found. In a whole raid the longest is 70 ms, when
+  the first round begins; the 135 ms in `--measure` runs are the measuring's own (a scenario taken up in the middle, a memory clean-up at the end).
 - Voices and radio, wind, generator, explosion, doors, bullet hits, glass and cloth are still made by formula. Real ones need new downloads.
 - No person has listened to the sound or tried the camera behind the soldier for a whole raid.
 - On overwatch, the player is not told why no shot was offered at somebody who crossed the arc.
