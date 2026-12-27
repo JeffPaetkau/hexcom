@@ -52,6 +52,22 @@ public partial class RaidScene
     {
         var now = Engine.GetProcessFrames();
         if (now % 3 != 0 || _cast.All.FirstOrDefault(a => a.Side == Rules.Side.Player && a.Figure is SoldierFigure f && now - f.CrossedOn <= 6 && f.CrossedOn > 0) is not { } over) return;
+        Film(over);
+    }
+
+    private int _ducks;
+
+    private void FilmDucks()
+    {
+        var now = Engine.GetProcessFrames();
+        if (_cast.All.Where(a => a.Figure is SoldierFigure { ShiedOn: > 0 } f && now - f.ShiedOn < 90 && _stage.OwnOf(a.Id) is not null).MinBy(a => a.Id) is not { } man) return;
+        if (_ducks != man.Id) GD.Print($"{(_ducks = man.Id)} ducks, in frame {now}, picture {_filmed}");
+        _camera.Set(new Vector2(man.Feet.X, man.Feet.Z), 60f, 16f, 6f);
+        if (now % 5 == 0) Film(man);
+    }
+
+    private void Film(Actor over)
+    {
         System.IO.Directory.CreateDirectory(_asked.Shots);
         var at = _camera.Lens.UnprojectPosition(over.Chest);
         var whole = GetViewport().GetTexture().GetImage();

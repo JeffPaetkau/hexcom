@@ -177,7 +177,7 @@ public partial class Soldier
 
         // Breath: slow at rest, deep and quick after a run, and it is the shoulders that show it.
         if (!_gait.Active) _effort = Mathf.MoveToward(_effort, 0, life / 25);
-        _breath += life * Mathf.Lerp(1.5f, 4.2f, _effort);
+        _breath += life * Mathf.Lerp(1.5f, 4.2f, _effort) * (0.88f + 0.24f * Mathf.PosMod(_seed * 7.7f, 1));
         float air = Mathf.Sin(_breath + _seed) + 0.25f * Mathf.Sin(2 * _breath + _seed), deep = Mathf.Lerp(1, 3.2f, _effort) * Mathf.Lerp(1, 0.35f, _pose.Aiming);
         p.Chest.X -= 0.55f * air * deep; p.Head.X += 0.25f * air * deep;
         p.Pelvis.Y -= 0.0012f * air * deep;
@@ -195,7 +195,9 @@ public partial class Soldier
         // Eyes: he looks somewhere, stays on it, and looks elsewhere. The chest goes a little with them, later.
         float beat = (_clockOfLife + _seed) / (Mood == SoldierMood.Relaxed ? 3.4f : 2.1f), n = Mathf.Floor(beat), f = Mathf.SmoothStep(0.0f, 0.13f, beat - n), g = Mathf.SmoothStep(0.06f, 0.34f, beat - n);
         float eyes = Mood == SoldierMood.Relaxed ? 1 - 0.85f * _idles : _target == null ? 0.7f : 0.05f;
+        eyes *= 1 - Ease(_watches);
         _eyes = Mathf.Lerp(_eyes, eyes, 1 - Mathf.Exp(-life / 0.10f)); eyes = _eyes;
+        Watch(ref p, life);
         p.Head.Y += Mathf.Lerp(Glance(n - 1), Glance(n), f) * eyes * (1 - 0.45f * walks);
         p.Head.X += Mathf.Lerp(Glance(n + 40), Glance(n + 41), f) * 0.12f * eyes;
         p.Chest.Y += Mathf.Lerp(Glance(n - 1), Glance(n), g) * 0.16f * eyes * still * room;
@@ -335,6 +337,51 @@ public partial class Soldier
         _gait.Limps(Mathf.Clamp(hurt, 0, 1), _gait.Hurt > 0 ? _gait.BadLeg : (int)(_luck.Randi() % 2));
     }
 
+    /// <summary>
+    /// A round goes past him or something bursts near by: down and small before he has thought about it, his head between his shoulders and away from it, and
+    /// up again by and by with his eyes on where it came from. <paramref name="strength"/> 0 to 1.
+    /// </summary>
+    public void Shy(Vector3 from, float strength)
+    {
+        if (Dead || strength <= 0.05f) return;
+        strength = Mathf.Min(strength, 1) * (_target != null || Leaning ? 0.5f : 1);
+        if (strength <= _shy && _shyFor > 0) return;
+        Vector3 d = GlobalBasis.Inverse() * (from - GlobalPosition); d.Y = 0;
+        _shyLeft = d.LengthSquared() < 0.01f ? _shyLeft : Mathf.RadToDeg(Mathf.Atan2(-d.X, -d.Z));
+        (_shy, _shyFor) = (strength, _luck.RandfRange(0.10f, 0.22f) + strength * _luck.RandfRange(0.25f, 0.65f));
+        _joltSpeed += new Vector3(0, -0.5f, 0) * strength;
+    }
+
+    private float _shy, _shyFor, _shyly, _shies, _shyLeft;
+    private static readonly BodyShift Ducked = Deepest(Recordings.Duck);
+
+    private static BodyShift Deepest(Recordings.Piece duck)
+    {
+        BodyShift down = duck.Body[0];
+        foreach (BodyShift at in duck.Body) if (at.Place.Y < down.Place.Y) down = at;
+        down.Place = new(0, Mathf.Max(down.Place.Y, -0.22f), 0); down.Hip.Y = down.Chest.Y = down.Head.Y = 0; down.Hip.Z = down.Chest.Z = down.Head.Z = 0;
+        return down;
+    }
+
+    /// <summary>How small he makes himself just now, laid over whatever he is at.</summary>
+    private void Cower(ref Pose p, float life)
+    {
+        if (_shyFor <= 0 && _shies < 0.002f) { _shies = _shyly = 0; return; }
+        bool was = _shyFor > 0;
+        _shyFor -= life;
+        if (was && _shyFor <= 0) { _watching?.Look(_shyLeft, _luck.RandfRange(0.9f, 1.8f)); _shy = 0; }
+        float quick = 1 - Mathf.Exp(-life / (_shy > _shies ? 0.05f : 0.20f));
+        _shyly = Mathf.Lerp(_shyly, _shy, quick); _shies = Mathf.Lerp(_shies, _shyly, quick);
+        float low = _shies * (1 - 0.62f * _crouch), away = -Mathf.Sign(_shyLeft) * Mathf.SmoothStep(5, 60, Mathf.Abs(_shyLeft));
+        Ducked.Times(low).AddTo(ref p);
+        p.Pelvis.Y -= 0.05f * low;
+        p.Hip.X += 5 * low; p.Chest += new Vector3(11 * _shies, 9 * away * _shies, -4 * away * _shies); p.Head += new Vector3(15 * _shies, 14 * away * _shies, 0);
+        // The weapon stays before him and does not go into the ground with his chest.
+        Vector3 butt = p.Gun + p.GunTurn * _weapon.Butt;
+        p.GunTurn = (Rig.Turn(-20 * _shies * (1 - p.Aiming) * (1 - 0.5f * _crouch), 0, 0) * new Basis(p.GunTurn)).GetRotationQuaternion();
+        p.Gun = p.Gun.Lerp(butt - p.GunTurn * _weapon.Butt, p.Butted) + new Vector3(0, 0.02f, 0.015f) * _shies * (1 - p.Aiming);
+    }
+
     private float _easy = 1, _eyes = 1, _blowSpin;
     private Vector3 _blow;
 
@@ -379,6 +426,7 @@ public partial class Soldier
         }
 
         p.Pelvis += Reel;
+        if (_fallen == null) Cower(ref p, life);
         if (_duck > 2) return;
         _duck += life;
         Recordings.Piece duck = Recordings.Duck;

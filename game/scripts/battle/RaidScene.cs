@@ -1000,6 +1000,7 @@ public partial class RaidScene : Node3D
         Lap("feed");
         PoseForTheShot();
         if (_asked.FilmVaults) FilmVaults();
+        if (_asked.FilmDucks) FilmDucks();
         if (_asked.WallWatch) (_wallWatch ??= new WallWatch(new Solids(_site, fences: true))).Look(_cast, Engine.GetProcessFrames());
 
         if (_aimed > 0 && --_aimed == 0 && _intent is { Mode: Mode.Aim, Target: { } aim } && _cast.Of(aim) is { } enemy && _survey.Active is { } shooter)

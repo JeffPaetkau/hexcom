@@ -40,6 +40,19 @@ like: `docs/look.md`.
 - Intermediates are in `art/characters/sgt_morgan/cache/tactical/field/` (not committed). A whole build takes about 45 minutes and 6 GB of memory.
 - **Morgan's face goes nowhere near these files.** Only his clothes are read.
 
+## Next: cloth and webbing that do not look moulded
+
+ChatGPT was shown raid pictures at 4K from the soldier's camera (27 December 2026) and took every man for a computer game's. Its reasons, heaviest first,
+and what to do about them:
+
+1. **Cloth**: bulky, angular lumps with the camouflage painted over them; no pull across a bent knee, no pressed folds behind it, no fine wrinkles at the cuff,
+   nothing dented by a strap. -> Creases that run across the pull at knee and elbow instead of any way (`creases` turned by the limb's direction); a finer
+   set at cuffs and waist; the weave as a relief of its own at true size, close by only; cloth pressed in under belt and straps in `cut.py` and `tailor.py`.
+2. **Webbing**: the vest is one solid with grooves. -> Straps with an edge of 2 to 3 mm, stitching, gaps and overlaps in the relief; some loops that sag
+   and curl; pouches that bulge by what is in them; less even dark in the hollows (`orm.r`), so that a gap is dark and a groove is not.
+3. **Faces**: waxy cheek, hair like a cap, an abrupt neck. They were first on the list before the shadows and weather in `bake.face`.
+4. Postures alike (the movement's side), every material shining alike (roughness: leather, polymer and cloth further apart), limbs too thick.
+
 ## The leader is the photoreal Morgan
 
 `game/scripts/soldiers/Morgan.cs` draws the squad's leader with a light copy of the showcase's model when `game/assets/soldiers/morgan/` is there,

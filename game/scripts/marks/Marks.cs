@@ -45,6 +45,13 @@ public partial class Marks : Node3D
     /// <summary>A reach or a range is being worked out on another thread. It makes pictures there, so the game must not close down meanwhile.</summary>
     public bool Working => _running.Exists(t => !t.IsCompleted);
 
+    // Something may be begun in the very frame the game is left in. The engine closes down after this, and whoever makes a picture then takes it all down.
+    public override void _ExitTree()
+    {
+        try { Task.WaitAll(_running.ToArray(), 3000); }
+        catch (AggregateException) { }
+    }
+
     // For pictures: --reach a, b or c after the -- wins over whatever the settings say.
     private static readonly ReachStyle? Asked = Array.IndexOf(OS.GetCmdlineUserArgs(), "--reach") is var at and >= 0 && at + 1 < OS.GetCmdlineUserArgs().Length
         ? OS.GetCmdlineUserArgs()[at + 1].ToLowerInvariant() switch { "a" => ReachStyle.Edge, "b" => ReachStyle.Contours, "c" => ReachStyle.Pool, _ => null }

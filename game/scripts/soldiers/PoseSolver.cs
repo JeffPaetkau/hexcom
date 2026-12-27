@@ -167,10 +167,11 @@ public sealed class PoseSolver
         if (body != null)
         {
             freeL = freeL.InterpolateWith(Hand(body, 0, shoulders), real * body.Arm[0]); freeR = freeR.InterpolateWith(Hand(body, 1, shoulders), real * body.Arm[1]);
-            poleL = poleL.Lerp(body.Elbow[0] - shoulders, real * body.Arm[0]); poleR = poleR.Lerp(body.Elbow[1] - shoulders, real * body.Arm[1]);
-            kneeL = kneeL.Lerp((body.Knee[0] - body.Pelvis.Lerp(body.Ankle[0], 0.5f)) * 3, real); kneeR = kneeR.Lerp((body.Knee[1] - body.Pelvis.Lerp(body.Ankle[1], 0.5f)) * 3, real);
+            poleL = poleL.Lerp(body.Elbow[0] - shoulders + chest.X * (0.2114f * body.Exact), real * body.Arm[0]); poleR = poleR.Lerp(body.Elbow[1] - shoulders - chest.X * (0.2114f * body.Exact), real * body.Arm[1]);
+            kneeL = kneeL.Lerp((body.Knee[0] - (body.Pelvis - hip.X * (0.1125f * body.Exact)).Lerp(body.Ankle[0], 0.5f)) * 3, real); kneeR = kneeR.Lerp((body.Knee[1] - (body.Pelvis + hip.X * (0.1125f * body.Exact)).Lerp(body.Ankle[1], 0.5f)) * 3, real);
         }
 
+        _exact = body != null ? real * body.Exact : 0;
         Arm(true, Between(1, freeR, gripR, Ease(p.RightOn)), poleR, p.RightOpen);
         Arm(false, Between(0, freeL, gripL, Ease(p.LeftOn)), poleL, p.LeftOpen);
 
@@ -184,7 +185,8 @@ public sealed class PoseSolver
 
     private readonly Vector3[] _bend = new Vector3[4], _bent = new Vector3[4];
     private readonly float[] _twist = new float[2], _twisted = new float[2];
-    private float _swing = 10;
+    private float _swing = 10, _exact;
+    private readonly Quaternion?[] _palm = new Quaternion?[2], _palmed = new Quaternion?[2];
 
     /// <summary>Before the frame is solved: the seconds since the last.</summary>
     public void Pace(float seconds) => _swing = seconds * FastestSwing;
@@ -193,11 +195,11 @@ public sealed class PoseSolver
     public void Settle()
     {
         for (int i = 0; i < 4; i++) _bent[i] = _bend[i];
-        for (int i = 0; i < 2; i++) { _twisted[i] = _twist[i]; _turned[i] = _turning[i]; }
+        for (int i = 0; i < 2; i++) { _palmed[i] = _palm[i]; _twisted[i] = _twist[i]; _turned[i] = _turning[i]; }
     }
 
     /// <summary>He is somewhere else or somebody else: nothing to go on from.</summary>
-    public void Forget() { System.Array.Clear(_bent); System.Array.Clear(_turned); }
+    public void Forget() { _palmed[0] = _palmed[1] = null; System.Array.Clear(_bent); System.Array.Clear(_turned); }
 
     private readonly (Quaternion Free, Quaternion Grip, bool On)[] _turning = new (Quaternion, Quaternion, bool)[2], _turned = new (Quaternion, Quaternion, bool)[2];
 
@@ -354,6 +356,11 @@ public sealed class PoseSolver
     {
         int clavicle = right ? Rig.ClavicleR : Rig.ClavicleL, upper = clavicle + 1, lower = clavicle + 2, hand = clavicle + 3, fingers = clavicle + 4;
         Transform3D rest = right ? Rig.PalmR : Rig.PalmL;
+        int who = right ? 1 : 0;
+        Quaternion wants = palm.Basis.Orthonormalized().GetRotationQuaternion();
+        // Falling, a hand does not turn over between one frame and the next because its fingers happen to point at the sky.
+        if (_exact > 0 && _palmed[who] is { } had && had.AngleTo(wants) is var round && round > _swing) { wants = had.Slerp(wants, _swing / round); palm.Basis = new Basis(wants); }
+        _palm[who] = wants;
         Basis handTurn = palm.Basis * rest.Basis.Transposed();
         Vector3 wrist = palm.Origin - handTurn * (rest.Origin - Rig.Rest[hand]);
 
@@ -363,7 +370,7 @@ public sealed class PoseSolver
         Place(clavicle); Place(upper);
         Vector3 span = wrist - Joints[upper];
         float length = (Rig.Rest[lower] - Rig.Rest[upper]).Length() + (Rig.Rest[hand] - Rig.Rest[lower]).Length();
-        float want = Mathf.Clamp((span.Length() - length * 0.80f) / length, 0, 0.35f) + 0.10f * Mathf.Clamp((Turns[Rig.Chest].Transposed() * span).Y / length + 0.2f, 0, 1.2f);
+        float want = (1 - _exact) * Mathf.Clamp((span.Length() - length * 0.80f) / length, 0, 0.35f) + (1 - _exact) * 0.10f * Mathf.Clamp((Turns[Rig.Chest].Transposed() * span).Y / length + 0.2f, 0, 1.2f);
         Vector3 bone = Joints[upper] - Joints[clavicle];
         Vector3 to = bone + span.Normalized() * want * length;
         Turns[clavicle] = Between(bone, bone.Slerp2(to, Mathf.DegToRad(26))) * bears;

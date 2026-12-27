@@ -184,6 +184,12 @@ public partial class Effects : Node3D
     /// <summary>
     /// One trigger pull: a round for each landing, spaced as the weapon fires. Done when the last has landed. The side only colours energy.
     /// </summary>
+    /// <summary>Something goes off, now.</summary>
+    public event Action<Vector3>? Burst;
+
+    /// <summary>Seconds from the trigger until this round of a burst is so far from the muzzle.</summary>
+    public static float Flight(Gun gun, int round, float metres) => round * Of(gun).Every + metres / Of(gun).Speed;
+
     public Task Fire(Gun gun, Vector3 muzzle, IReadOnlyList<Landing> rounds, MarkSide side = MarkSide.Ours)
     {
         if (rounds.Count == 0) return Task.CompletedTask;
@@ -362,6 +368,7 @@ public partial class Effects : Node3D
     /// <summary>A bang on the ground. The blast is the radius that hurts. Done at the flash.</summary>
     public Task Explode(Vector3 at, float blast)
     {
+        Burst?.Invoke(at);
         using var part = Stalls.Of("fx.explode");
         var size = Mathf.Clamp(blast / 3.5f, 0.4f, 2f);
         var up = Vector3.Up;

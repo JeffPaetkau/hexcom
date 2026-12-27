@@ -166,6 +166,9 @@ public sealed class WholeBody
     /// <summary>How much of a free hand's place is said here, left and right; the rest is the posture's.</summary>
     public readonly float[] Arm = { 1, 1 };
 
+    /// <summary>1: elbows and knees are where they are said to be, to the centimetre, and not only on that side of him.</summary>
+    public float Exact;
+
     /// <summary>All of him turned about where he stands.</summary>
     public void Turn(float radians)
     {

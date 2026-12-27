@@ -153,11 +153,24 @@ public partial class Soldier
     /// <summary>A place for a boot, moved off what it would be standing in.</summary>
     private Vector3 Spared(Vector3 boot) => Away == null ? boot : boot + Away(boot, BootRoom);
 
+    private Pose _still;
+    private (Rest, int, float, SoldierStance, SoldierMood, bool)? _stillFor;
+
+    /// <summary>The same, worked out only when something about it has changed.</summary>
+    private Pose StillNow(Rest rest)
+    {
+        if (_target != null) return Still(rest);
+        var now = (rest, Way, _here, Stance, Mood, _leaning || _lean != null);
+        if (_stillFor != now) (_still, _stillFor) = (Still(rest), now);
+        return _still;
+    }
+
     /// <summary>His posture at rest or taking aim, as he keeps it where he is.</summary>
     private Pose Still(Rest rest)
     {
         bool down = Stance == SoldierStance.Crouched;
         Pose p = _target != null ? Postures.Aiming(down, _aimUp, _weapon) : down ? Postures.Crouched(Carriage, _weapon) : Postures.Standing(Carriage, _weapon);
+        if (!_leaning && _lean == null && Way < (down ? 6 : 5) && (down || Carriage != SoldierMood.Relaxed)) Ways.Take(ref p, Way, down, _weapon, _target != null, Carriage == SoldierMood.Relaxed, Carriage == SoldierMood.Combat);
         if (_target == null) Own(ref p, down);
         if (rest.Back > 0) { p.FootL.Z += rest.Back; p.FootR.Z -= down ? 0 : rest.Back * 0.3f; }
         p.Pelvis.Y += rest.Rise;
@@ -220,7 +233,7 @@ public partial class Soldier
     /// <summary>A man who is hit bends no further than what is in front of him lets his weapon go.</summary>
     private void Spare(in Pose calm, ref Pose p, float life)
     {
-        bool struck = _close > 0 && _fallen == null && _jolt.LengthSquared() + _spin * _spin * 1e-4f > 1e-4f;
+        bool struck = _close > 0 && _fallen == null && (_shies > 0.05f || _jolt.LengthSquared() + _spin * _spin * 1e-4f > 1e-4f);
         bool blocked = struck && Barrier != null && p.Slung < 0.05f && InTheWay(p) && !InTheWay(calm);
         _room = Mathf.MoveToward(_room, blocked ? 0 : 1, life / (blocked ? 0.05f : 0.3f));
         if (_room < 1) p = Pose.Lerp(calm, p, Ease(_room));
@@ -235,6 +248,16 @@ public partial class Soldier
             _trial.Solve(p, Boot(0), Boot(1), _weapon, Vector3.Forward, Vector3.Zero);
             foreach (int i in stackalloc[] { Rig.Head, Rig.Chest, Rig.HandL, Rig.HandR, Rig.FingersL, Rig.FingersR, Rig.ThighL, Rig.ThighR, Rig.ShinL, Rig.ShinR })
                 cramped |= barrier(GlobalTransform * _trial.Joints[i]) > (i == Rig.Head ? -0.14f : -0.05f);
+            if (!cramped)
+            {
+                // And where his arms are going to be in a moment: when they are in it already it is too late to draw them in.
+                Pose soon = _pose;
+                float now = _motion.Time;
+                _motion.Time = now + 0.16f; _motion.Shape(this, ref soon); _motion.Time = now;
+                _trial.Solve(soon, Boot(0), Boot(1), _weapon, Vector3.Forward, Vector3.Zero);
+                foreach (int i in stackalloc[] { Rig.LowerArmL, Rig.LowerArmR, Rig.HandL, Rig.HandR, Rig.FingersL, Rig.FingersR })
+                    cramped |= barrier(GlobalTransform * _trial.Joints[i]) > -0.05f;
+            }
         }
 
         _curbed = Mathf.MoveToward(_curbed, cramped ? 1 : 0, dt / (cramped ? 0.12f : 0.5f));

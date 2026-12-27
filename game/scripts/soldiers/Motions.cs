@@ -194,6 +194,9 @@ internal sealed class VaultMotion : Motion
     /// <summary>How far to his right he goes over it, where there is not enough of it on his left.</summary>
     public float Slide { get; init; }
 
+    /// <summary>He steps up on it whatever its height: there is not enough of it to roll along.</summary>
+    public bool Climbs { get; init; }
+
     private Vector3 _short, _right;
 
     /// <param name="middle">How far along the way the middle of the wall is, 0 to 1.</param>
@@ -262,7 +265,7 @@ internal sealed class VaultMotion : Motion
             l = l.Rotated(Vector3.Up, -turned); r = r.Rotated(Vector3.Up, -turned);
             float last = Mathf.AngleDifference(_leaves, _facing);
             toL = toL.Rotated(Vector3.Up, -last); toR = toR.Rotated(Vector3.Up, -last);
-            _over = new Crossings(_height / size, _thick / 2 / size, _clear / size, new(z, -aside), new(end, stand), new Vector2[] { new(z - l.Z, l.X - aside), new(z - r.Z, r.X - aside) }, new Vector2[] { new(end - toL.Z, stand + toL.X), new(end - toR.Z, stand + toR.X) });
+            _over = new Crossings(_height / size, _thick / 2 / size, _clear / size, new(z, -aside), new(end, stand), new Vector2[] { new(z - l.Z, l.X - aside), new(z - r.Z, r.X - aside) }, new Vector2[] { new(end - toL.Z, stand + toL.X), new(end - toR.Z, stand + toR.X) }, Climbs);
         }
 
         float full = Mathf.SmoothStep(0, 0.08f, t) * (1 - Mathf.SmoothStep(0.88f, 1f, t));
