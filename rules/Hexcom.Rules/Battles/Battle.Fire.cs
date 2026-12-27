@@ -326,16 +326,16 @@ public sealed partial class Battle
     }
 
     /// <summary>Where a grenade that would come down in a hex ends up. Scattered behind a wall, or thrown at a door he thought was open, it falls short of what it hit.</summary>
-    private (Hex At, bool FallsShort) Lands(Field field, Soldier thrower, Hex aimed, Hex at)
+    private static (Hex At, bool FallsShort) Lands(Field field, ThrowPlan arc, Hex aimed, Hex at)
     {
         if (!field.CanStand(at)) at = aimed;
-        Spot from = Body.Eye(field.Stand(thrower.Hex), Stance.Standing), to = field.Stand(at);
-        if (field.LobStops(from, to, Rules.Grenades.Peak) is not { } wall || field.InClearAir(thrower.Hex, Stance.Standing, at, Stance.Standing) is { Beams: > 0.3f, Glass: false }) return (at, false);
+        var from = arc.From;
+        if (Stops(field, from, at, arc.Peak) is not { } wall) return (at, false);
         return (field.Nearest(wall.Towards(from, Math.Min(1, 0.5 / Math.Max(0.5, wall.DistanceTo(from)))).Plan) ?? aimed, true);
     }
 
     /// <summary>Everywhere a throw may burst, on the ground as a side knows it, and how likely each is.</summary>
-    private List<BlastLanding> Landings(Field field, Soldier thrower, Hex aimed)
+    private List<BlastLanding> Landings(Field field, Soldier thrower, ThrowPlan arc, Hex aimed)
     {
         // The scatter is even over a disc, so points spread evenly over the same disc stand for it.
         const int points = 60;
@@ -347,20 +347,25 @@ public sealed partial class Battle
             return Hex.At(x + r * Math.Cos(a), z + r * Math.Sin(a));
         });
         var all = hexes.ToList();
-        return all.GroupBy(h => h).Select(g => (Lands: Lands(field, thrower, aimed, g.Key), Share: (double)g.Count() / all.Count))
+        return all.GroupBy(h => h).Select(g => (Lands: Lands(field, arc, aimed, g.Key), Share: (double)g.Count() / all.Count))
             .GroupBy(l => l.Lands).Select(g => new BlastLanding(g.Key.At, g.Sum(l => l.Share), g.Key.FallsShort)).OrderByDescending(l => l.Chance).ToList();
+    }
+
+    /// <summary>What he has in his hand leaves it, by the throw he planned over the ground as he knows it, and comes down on the ground as it is.</summary>
+    private Hex Fling(Soldier thrower, Hex aimed, GrenadeKind kind, int at)
+    {
+        var arc = ThrowAt(FieldOf(thrower.Side), thrower, aimed) ?? new ThrowPlan(Body.Eye(Field.Stand(thrower.Hex), Stance.Standing), Rules.Grenades.Peaks[0], false);
+        var landed = Lands(Field, arc, aimed, Smear(aimed, Metres(thrower.Hex, aimed) * Rules.Grenades.Scatter)).At;
+        thrower.Facing = Bearing.Of(thrower.Hex, landed) ?? thrower.Facing;
+        Note(new GrenadeThrown(thrower.Id, arc.From, Field.Stand(landed), arc.Peak, 10, kind) { Leaning = arc.Leans }, Audience(thrower), at - 10);
+        return landed;
     }
 
     private void Burst(Soldier thrower, Hex aimed, int at)
     {
-        var scatter = Metres(thrower.Hex, aimed) * Rules.Grenades.Scatter;
         _fired[thrower.Id] = _fired.GetValueOrDefault(thrower.Id) + 1;
-        var landed = Lands(Field, thrower, aimed, Smear(aimed, scatter)).At;
-        Spot from = Body.Eye(Field.Stand(thrower.Hex), Stance.Standing), to = Field.Stand(landed);
-
-        thrower.Facing = Bearing.Of(thrower.Hex, landed) ?? thrower.Facing;
-        var witnesses = Audience(thrower);
-        Note(new GrenadeThrown(thrower.Id, from, to, Rules.Grenades.Peak, 10), witnesses, at - 10);
+        var landed = Fling(thrower, aimed, GrenadeKind.Frag, at);
+        var to = Field.Stand(landed);
         Note(new GrenadeBurst(to, Rules.Grenades.Radius), Sides.Both, at);
         _firstShot ??= Round;
 

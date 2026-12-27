@@ -205,11 +205,10 @@ public sealed partial class Battle
         var metres = Metres(s.Hex, toss.At);
         if (metres > Rules.Grenades.Reach) return No(toss, "Too far to throw");
         if (!Field.CanStand(toss.At)) return No(toss, "Nowhere for it to land");
-        if (!FieldOf(s.Side).Lob(Body.Eye(Field.Stand(s.Hex), Stance.Standing), Field.Stand(toss.At), Rules.Grenades.Peak)
-            && FieldOf(s.Side).InClearAir(s.Hex, Stance.Standing, toss.At, Stance.Standing) is not { Beams: > 0.3f, Glass: false }) return No(toss, "Something is in the way");
+        if (ThrowAt(FieldOf(s.Side), s, toss.At) is not { } arc) return No(toss, ThrowRefusal(FieldOf(s.Side), s, toss.At));
 
-        var landings = Landings(FieldOf(s.Side), s, toss.At);
-        if (smoke) return PlanSmoke(s, toss, landings);
+        var landings = Landings(FieldOf(s.Side), s, arc, toss.At);
+        if (smoke) return PlanSmoke(s, toss, landings) with { Throw = arc };
 
         var victims = new List<BlastVictim>();
         foreach (var v in InPlay)
@@ -221,6 +220,7 @@ public sealed partial class Battle
         var plan = Priced(s, toss, s.Stats.Costs.Handle(Rules.Grenades.Ap), Hearers(s, toss.At, Rules.Noise.Blast, loud: true));
         return plan with
         {
+            Throw = arc,
             Blast = new BlastPlan(toss.At, Rules.Grenades.Radius, metres * Rules.Grenades.Scatter, victims, landings),
             Warning = victims.Where(v => _everyone[v.Soldier].Side == s.Side).Select(v => (double?)v.Chance).Max() switch
             {

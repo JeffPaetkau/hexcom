@@ -223,10 +223,13 @@ public partial class Soldier : Node3D
 
     public Task Reload() => Do(Actions.Reload(_weapon));
 
-    /// <summary>Throws something at a place. <see cref="SoldierCue.Released"/> is when it leaves the hand.</summary>
+    /// <summary>
+    /// Throws something at a place. <see cref="SoldierCue.Released"/> is when it leaves the hand. Leaning out he throws from out there, and stays
+    /// until he is told to come back.
+    /// </summary>
     public Task Throw(Vector3 target)
     {
-        Do(new FaceMotion(s => s.YawTo(target)), lower: true);
+        if (!Leaning) Do(new FaceMotion(s => s.YawTo(target)), lower: true);
         return Do(Actions.Throw(target, 1));
     }
 

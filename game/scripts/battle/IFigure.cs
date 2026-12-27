@@ -54,6 +54,9 @@ public interface IFigure
 
     void Do(Deed deed, float seconds);
 
+    /// <summary>What he was last told to throw has left his hand.</summary>
+    bool Threw { get; }
+
     void Show(Showing how, float seconds);
 
     void Highlight(bool on);
@@ -101,6 +104,8 @@ public sealed partial class PegFigure : Node3D, IFigure
     public void Aim(Vector3? at, Vector3? eye = null) => LeanedOut = eye is not null;
 
     public bool LeanedOut { get; private set; }
+
+    public bool Threw => true;
 
     public Vector3 Fire(Vector3 at) => ToGlobal(new Vector3(0.18f, _crouched ? 0.95f : 1.35f, -0.85f));
 

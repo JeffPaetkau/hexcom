@@ -164,6 +164,9 @@ side by side.
   A shot, a step, a voice, a kicked door and the generator's switch do tell where the man is, for he is there.
 - Somebody hurt out of the other side's sight cries out: `NoiseHeard` with `NoiseKind.Cry`, 15 m, or 25 m if he goes down, by the usual rules of hearing.
   One burst or salvo, one cry. It makes no contact, wakes nobody and says neither who nor how badly. A side that saw him hurt has `Hurt` instead.
+- `OrderPlan.Throw` says how a frag or smoke grenade goes: `From` (over his feet, or out where he leans), `Peak` (rise above the straight line, one of
+  `GrenadeRules.Peaks`) and `Leans`. `GrenadeThrown` has the same `From` and `Peak`, and `Leaning`. All of it comes from one function, `Battle.ThrowAt`,
+  asked over the ground as the thrower's side knows it. A refused throw says what the usual arc runs into.
 - A grenade does 22 at the centre. `BlastPlan.Landings` lists every hex it may burst in, falling short included, and each `BlastVictim` has the least
   and the most it may do him, the chance that it hurts him and the chance that it puts him down. The warning says if one of ours could be caught.
   An opponent out of view may have gone: `StillThere` (0.8 this round, 0.6 of that for each round since; 0.95 and 0.9 for a post not known to be

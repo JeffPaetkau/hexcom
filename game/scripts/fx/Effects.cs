@@ -301,16 +301,16 @@ public partial class Effects : Node3D
     // ---- grenades ------------------------------------------------------------------------------------------------------------
 
     /// <summary>A thrown grenade from the hand to the ground and its explosion. Done at the bang.</summary>
-    public async Task Grenade(Vector3 from, Vector3 to, float blast)
+    public async Task Grenade(Vector3 from, Vector3 to, float blast, float peak = Lob.Usual)
     {
-        await Toss(from, to, new Color(0.12f, 0.14f, 0.13f), new Color(1f, 0.25f, 0.1f));
+        await Toss(from, to, peak, new Color(0.12f, 0.14f, 0.13f), new Color(1f, 0.25f, 0.1f));
         await Explode(to, blast);
     }
 
     /// <summary>A thrown smoke grenade from the hand to the ground. Done when it lies there; <see cref="SetSmoke"/> lets it off.</summary>
-    public Task SmokeGrenade(Vector3 from, Vector3 to) => Toss(from, to, new Color(0.42f, 0.44f, 0.44f), new Color(0.75f, 0.85f, 0.9f));
+    public Task SmokeGrenade(Vector3 from, Vector3 to, float peak = Lob.Usual) => Toss(from, to, peak, new Color(0.42f, 0.44f, 0.44f), new Color(0.75f, 0.85f, 0.9f));
 
-    private async Task Toss(Vector3 from, Vector3 to, Color shell, Color light)
+    private async Task Toss(Vector3 from, Vector3 to, float peak, Color shell, Color light)
     {
         var ball = new MeshInstance3D
         {
@@ -319,7 +319,7 @@ public partial class Effects : Node3D
         };
         AddChild(ball);
         Sound?.PlayAt(Cue.GrenadeThrow, from);
-        var air = Lob.Seconds(from, to);
+        var air = Lob.Seconds(from, to, peak);
         const int steps = 60;
         for (var i = 0; i <= steps; i++)
         {
@@ -327,7 +327,7 @@ public partial class Effects : Node3D
             After(air * t, () =>
             {
                 if (!IsInstanceValid(ball)) return;
-                ball.GlobalPosition = Lob.At(from, to, t) + Vector3.Up * 0.05f;
+                ball.GlobalPosition = Lob.At(from, to, t, peak) + Vector3.Up * 0.05f;
                 ball.Rotation = new Vector3(t * 14f, t * 9f, 0f);
             });
         }

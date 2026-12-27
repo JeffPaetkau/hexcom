@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Godot;
 using Hexcom.Game.Fx;
 using Hexcom.Game.Interface;
@@ -607,16 +608,38 @@ public sealed partial class Playback
         var from = g.From.ToVector();
         var to = g.To.ToVector();
         Reveal(to);
+        var peak = (float)g.Peak;
+        Task Fly() => smoke ? _effects.SmokeGrenade(from, to, peak) : _effects.Grenade(from, to, 4f, peak);
         if (Drawn(g.Soldier) is not { } thrower)
         {
-            HoldFor(smoke ? _effects.SmokeGrenade(from, to) : _effects.Grenade(from, to, 4f), 6);
+            HoldFor(Fly(), 6);
             return;
         }
         thrower.Wanted = Bearings.From(thrower.Feet, to, thrower.Bearing);
-        thrower.Figure.Do(Deed.Throw, 0.8f);
-        Ear?.PlayAt(Cue.GrenadeThrow, from);
-        Hold(0.5, () => HoldFor(smoke ? _effects.SmokeGrenade(from, to) : _effects.Grenade(from, to, 4f), 6, () => Hold(smoke ? 0 : 0.3)));
+        if (!g.Leaning)
+        {
+            Toss();
+            return;
+        }
+
+        // Out first, as for a shot, and back in once it has burst.
+        thrower.Figure.Aim(LookOut(to), from);
+        (thrower.Aiming, thrower.Aims) = (true, thrower.Aims + 1);
+        HoldUntil(() => thrower.Figure.LeanedOut, 2.6, Toss);
+
+        void Toss()
+        {
+            thrower.Figure.Do(Deed.Throw, 0.8f);
+            HoldUntil(() => thrower.Figure.Threw, 2, () => HoldFor(Fly(), 6, () =>
+            {
+                Hold(smoke ? 0 : 0.3);
+                if (g.Leaning) LowerLater(0.4, thrower);
+            }));
+        }
     }
+
+    /// <summary>What he looks at who leans out to throw something somewhere.</summary>
+    public static Vector3 LookOut(Vector3 to) => to + Vector3.Up * 1.2f;
 
     private void Shatter(string wallId)
     {

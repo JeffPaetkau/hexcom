@@ -104,7 +104,13 @@ public sealed record Suppressed(int Soldier, int BankLost) : BattleEvent;
 
 public sealed record WeaponReadied(int Soldier, WeaponFamily Family, int Ticks) : BattleEvent;
 
-public sealed record GrenadeThrown(int Soldier, Spot From, Spot To, double Peak, int Ticks, GrenadeKind Kind = GrenadeKind.Frag) : BattleEvent;
+/// <param name="From">Where it left his hand.</param>
+/// <param name="Peak">How far it rose above the straight line between the two, in the middle.</param>
+public sealed record GrenadeThrown(int Soldier, Spot From, Spot To, double Peak, int Ticks, GrenadeKind Kind = GrenadeKind.Frag) : BattleEvent
+{
+    /// <summary>He threw it leaning out past something, and <see cref="From"/> is out there with him.</summary>
+    public bool Leaning { get; init; }
+}
 
 public sealed record GrenadeBurst(Spot Centre, double Radius) : BattleEvent;
 

@@ -18,6 +18,7 @@ public sealed class SoldierFigure : IFigure
     {
         _soldier = Soldier.Create(look);
         _soldier.Solid = solid;
+        _soldier.Cue += (cue, _) => Threw |= cue == SoldierCue.Released;
     }
 
     public Node3D Node => _soldier;
@@ -59,6 +60,8 @@ public sealed class SoldierFigure : IFigure
 
     public bool LeanedOut => _soldier.LeanedOut;
 
+    public bool Threw { get; private set; }
+
     public Vector3 Fire(Vector3 at)
     {
         _soldier.Fire();
@@ -88,6 +91,7 @@ public sealed class SoldierFigure : IFigure
                 _soldier.Radio();
                 break;
             case Deed.Throw:
+                Threw = false;
                 _soldier.Throw(_soldier.GlobalPosition - _soldier.GlobalBasis.Z * 10f);
                 break;
         }
