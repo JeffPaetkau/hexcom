@@ -352,6 +352,9 @@ public partial class Soldier : Node3D
         }
     }
 
+    /// <summary>Falling, a part of him meets the ground: 0 his knees, 1 his trunk, 2 an arm or his head, 3 his weapon; where, and at how many metres a second.</summary>
+    public Action<int, Vector3, float>? Lands { get; set; }
+
     /// <summary>For checks: his body as it falls.</summary>
     internal Collapse? Fell => _fallen?.Body;
 

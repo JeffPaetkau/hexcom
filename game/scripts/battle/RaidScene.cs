@@ -174,6 +174,11 @@ public partial class RaidScene : Node3D
             Stalls.Note("faces drawn");
             Warm();
         }
+        else if (_asked.SoundTest is { } file)
+        {
+            Hum();
+            TestSound(file);
+        }
 
         Stalls.Note("may begin");
         _built = true;

@@ -119,6 +119,9 @@ public sealed class SoldierFigure : IFigure
 
     public Vector3? Bleeds => _soldier.Bleeds;
 
+    /// <summary>A part of him comes down, there, at so many metres a second.</summary>
+    public Action<Fx.Part, Vector3, float>? Lands { set => _soldier.Lands = value is null ? null : (part, at, speed) => value((Fx.Part)part, at, speed); }
+
     /// <summary>For checks: he has come to rest.</summary>
     public bool Lies => _soldier.Bleeds is not null;
 

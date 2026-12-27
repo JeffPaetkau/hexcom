@@ -46,7 +46,7 @@ public sealed partial class Playback
                 {
                     if (man.Down) return;
                     if (last) Falls(man, muzzle, at, 0);
-                    else man.Figure.Hit(muzzle, at, damage);
+                    else Hurts(man, muzzle, at, damage);
                 });
             }
         }
@@ -67,15 +67,23 @@ public sealed partial class Playback
             {
                 if (man.Down) return;
                 if (down) Falls(man, at, null, Mathf.Clamp(1.15f - far / Mathf.Max(radius, 1), 0.2f, 1));
-                else man.Figure.Hit(at, null, damage);
+                else Hurts(man, at, null, damage);
             });
         }
     }
 
-    /// <summary>He goes down before our eyes: his body is heard when it meets the ground, and a while later the ground under him darkens.</summary>
+    private void Hurts(Actor man, Vector3 from, Vector3? at, int damage)
+    {
+        man.Figure.Hit(from, at, damage);
+        Ear?.PlayAt(Cue.Hurt, man.Chest);
+    }
+
+    /// <summary>He goes down before our eyes. What of him meets the ground is heard as it does; whoever is hit in the head says nothing any more.</summary>
     private void Falls(Actor man, Vector3 from, Vector3? at, float blast)
     {
+        if (at is not { } place || place.Y - man.Feet.Y < (man.Crouched ? 0.98f : 1.5f)) Ear?.PlayAt(Cue.HurtLast, man.Chest);
         _cast.Drop(man, from, false, at, blast);
-        Later(0.62, () => Ear?.PlayAt(Cue.BodyFall, man.Feet));
+        if (man.Figure is SoldierFigure figure) figure.Lands = (part, where, speed) => Ear?.Land(part, Under(where), where, speed);
+        else Ear?.Fall(Part.Knees, Under(man.Feet), man.Feet);
     }
 }

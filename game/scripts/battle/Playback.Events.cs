@@ -498,7 +498,7 @@ public sealed partial class Playback
     private static Gun GunOf(string weapon, Family family) => weapon switch
     {
         "Energy carbine" => Gun.EnergyCarbine, "Beam rifle" => Gun.EnergyRifle, "Submachine gun" or "Pistol" => Gun.Smg,
-        "Long rifle" => Gun.Marksman, _ => family == Family.Energy ? Gun.EnergyRifle : Gun.Rifle,
+        "Long rifle" => Gun.Marksman, "Guard rifle" or "Squad gun" => Gun.GuardRifle, "Silenced pistol" => Gun.QuietPistol, _ => family == Family.Energy ? Gun.EnergyRifle : Gun.Rifle,
     };
 
     private Surface SurfaceOf(Struck struck, string? id, int? soldier) => struck switch
@@ -677,9 +677,9 @@ public sealed partial class Playback
         var landing = new Landing(to, SurfaceOf(s.Struck, null, s.StruckSoldier)) { Lost = s.Struck == Struck.Nothing };
         var viewer = _stage.OwnOf(_stage.Viewer) is { } own ? At(own.Hex) : to;
         _hud.AddLog(new LogLine($"A shot from the {Bearings.Words(Bearings.From(viewer, from))}.", LogKind.Warning));
-        PastThem(s.Family == Family.Energy ? Gun.EnergyRifle : Gun.Rifle, from, new[] { (to, s.StruckSoldier, s.Struck != Struck.Nothing) }, null);
-        Reach(s.Family == Family.Energy ? Gun.EnergyRifle : Gun.Rifle, from, new[] { (to, s.StruckSoldier) });
-        HoldFor(_effects.Fire(s.Family == Family.Energy ? Gun.EnergyRifle : Gun.Rifle, from, new[] { landing }, MarkSide.Theirs), 4, () =>
+        PastThem(s.Family == Family.Energy ? Gun.EnergyRifle : Gun.GuardRifle, from, new[] { (to, s.StruckSoldier, s.Struck != Struck.Nothing) }, null);
+        Reach(s.Family == Family.Energy ? Gun.EnergyRifle : Gun.GuardRifle, from, new[] { (to, s.StruckSoldier) });
+        HoldFor(_effects.Fire(s.Family == Family.Energy ? Gun.EnergyRifle : Gun.GuardRifle, from, new[] { landing }, MarkSide.Theirs), 4, () =>
         {
             var hurt = s.StruckSoldier is { } struck && _stage.IsOurs(struck) ? struck : (int?)null;
             var damage = _waiting.TakeWhile(i => i is not (Snapshot or ShotFired or ShotGlimpsed)).OfType<Hurt>().Where(h => h.Soldier == hurt).Sum(h => h.Damage);
@@ -737,7 +737,7 @@ public sealed partial class Playback
         if (Drawn(h.Soldier) is not { } hurt) return;
         var from = h.By is { } by && _cast.Of(by) is { } a ? a.Feet : hurt.Feet + Bearings.Ahead(hurt.Bearing);
         // The round has mostly had its say already; this is for what nobody saw coming.
-        if (!_flinched.Remove(h.Soldier) && h.HitPointsLeft > 0) hurt.Figure.Hit(from, null, h.Damage);
+        if (!_flinched.Remove(h.Soldier) && h.HitPointsLeft > 0) Hurts(hurt, from, null, h.Damage);
         // Who goes down has one line, and it is that he is down.
         if (h.HitPointsLeft <= 0 && _waiting.TakeWhile(i => i is not (Snapshot or ShotFired or ShotGlimpsed)).OfType<WentDown>().Any(d => d.Soldier == h.Soldier)) return;
         var ours = _stage.IsOurs(h.Soldier);

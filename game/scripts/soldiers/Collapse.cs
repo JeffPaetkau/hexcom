@@ -442,6 +442,18 @@ internal sealed class Collapse
 
     private float _owed;
 
+    /// <summary>What of him has met the ground and how fast, for whoever listens: his knees, his trunk, an arm or his head, his weapon.</summary>
+    public readonly Queue<(int Part, Vector3 At, float Speed)> Landed = new();
+    private readonly float[] _heard = { -1, -1, -1, -1 };
+
+    private void Hear(int body, V3 at, float speed)
+    {
+        int part = body switch { Gun => 3, <= Chest => 1, ShinL or ShinR => 0, FootL or FootR or ThighL or ThighR => -1, _ => 2 };
+        if (part < 0 || speed < 0.9f || Time - _heard[part] < 0.2f || Landed.Count > 7) return;
+        _heard[part] = Time;
+        Landed.Enqueue((part, at, speed));
+    }
+
     /// <summary>Goes on by so many seconds.</summary>
     public void Go(float seconds)
     {
@@ -611,6 +623,8 @@ internal sealed class Collapse
             if (deep <= 0) continue;
             V3 arm = at - n * c.Round - b.X;
             float w = b.Light + Weight(b, arm.Cross(n)), push = deep / w;
+            float comes = -b.V.Dot(n);
+            if (comes > 0.9f) Hear(c.Body, at, comes);
             Nudge(ref b, arm, n * push, 1);
             _pressed[i] = push; _against[i] = n;
             // It does not slide while it is pressed down hard enough.

@@ -25,6 +25,7 @@ internal sealed class FallMotion : Motion
     {
         Time += dt;
         _body.Go(dt);
+        if (s.Lands is { } lands) while (_body.Landed.TryDequeue(out var one)) lands(one.Part, one.At, one.Speed);
         if (!_landed && (_body.Down > 0 || _body.Asleep)) { _landed = true; s.Say(SoldierCue.Fell); }
         return _body.Asleep;
     }
