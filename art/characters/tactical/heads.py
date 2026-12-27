@@ -17,6 +17,11 @@ HEADS = {
     "c": (SYS, "young_caucasian_male2/", dict(caucasian=.7, asian=.3), "eyebrow003", (.16, .10, .05), (.80, .72, .66), {"nose/nose-scale-vert-incr": .5, "mouth/mouth-scale-horiz-incr": .4, "forehead/forehead-scale-vert-decr": .4}),
     "d": (SKINS, "old_eurasian_male", dict(caucasian=.5, asian=.3, african=.2), "eyebrow012", (.12, .07, .035), (.78, .70, .66), {"chin/chin-width-incr": .5, "nose/nose-hump-incr": .5, "cheek/l-cheek-volume-decr": .6, "cheek/r-cheek-volume-decr": .6}),
     "e": (SYS, "middleage_asian_male/", dict(asian=1), "eyebrow001", (.09, .05, .03), (.80, .73, .66), {"cheek/l-cheek-bones-incr": .4, "cheek/r-cheek-bones-incr": .4}),
+    "g": (SKINS, "aksel_skin", dict(caucasian=1), "eyebrow004", (.17, .22, .24), (.84, .76, .70), {"nose/nose-hump-incr": .4, "chin/chin-width-decr": .4, "cheek/l-cheek-volume-decr": .5, "cheek/r-cheek-volume-decr": .5, "forehead/forehead-scale-vert-incr": .3}),
+    "h": (SYS, "middleage_caucasian_male/", dict(caucasian=1), "eyebrow008", (.13, .085, .045), (.80, .72, .66), {"nose/nose-scale-horiz-incr": .6, "chin/chin-width-incr": .8, "mouth/mouth-scale-horiz-incr": .5, "cheek/l-cheek-volume-incr": .4, "cheek/r-cheek-volume-incr": .4}),
+    "i": (SYS, "middleage_african_male/", dict(african=1), "eyebrow011", (.09, .05, .03), (1.05, 1.0, .96), {"chin/chin-width-incr": .5, "nose/nose-scale-horiz-incr": .4, "cheek/l-cheek-bones-incr": .5, "cheek/r-cheek-bones-incr": .5}),
+    "j": (SYS, "young_asian_male/", dict(asian=.8, caucasian=.2), "eyebrow002", (.09, .05, .03), (.82, .74, .68), {"chin/chin-prominent-incr": .4, "nose/nose-scale-vert-incr": .3}),
+    "k": (SYS, "old_caucasian_male/", dict(caucasian=1), "eyebrow012", (.18, .23, .25), (.84, .77, .72), {"chin/chin-height-incr": .4, "nose/nose-scale-vert-incr": .5, "nose/nose-hump-incr": .4}),
     "f": (SYS, "young_african_male/", dict(african=.7, caucasian=.3), "eyebrow010", (.10, .055, .03), (1.05, 1.0, .95), {"nose/nose-scale-vert-incr": .4, "chin/chin-prominent-incr": .3}),
 }
 
@@ -76,7 +81,7 @@ if __name__ == "__main__":
             if t: v[t[0]] += w * t[1]
         gi = {g: np.unique([c[0] for f in np.flatnonzero(group == g) for c in faces[f]]) for g in ("body", "helper-l-eye", "helper-r-eye", "joint-l-eye", "joint-r-eye")}
         balls = [v[gi[f"helper-{s}-eye"]] for s in "lr"]; mid = np.mean([b.mean(0) for b in balls], 0); size = .066 / abs(balls[0].mean(0)[0] - balls[1].mean(0)[0])
-        put = lambda q: (q - mid) * size * [-1, 1, -1] + EYES  # noqa: E731    he looks along +z in his file, and his left is at +x
+        put = lambda q: (lambda s: np.stack([s[:, 0] * .965, s[:, 1], s[:, 2] - .075 * np.maximum(s[:, 2] - .02, 0) - .55 * np.maximum(s[:, 2] - .10, 0)], 1))((q - mid) * size * [-1, 1, -1]) + EYES  # noqa: E731    he looks along +z in his file, and his left is at +x
         g = put(v); keep = [f for f, gr in zip(faces, group) if gr == "body" and min(g[c[0], 1] - .40 * min(g[c[0], 2] + .03, 0) for c in f) > 1.548 and np.hypot(*np.mean([g[c[0]] for c in f], 0)[[0, 2]] - [0, -.03]) < .080 + 9 * (np.mean([g[c[0], 1] for c in f]) > 1.60)]
         t = triangles(keep); used = np.unique(t[..., 0]); to = np.full(len(g), -1); to[used] = np.arange(len(used)); t[..., 0] = to[t[..., 0]]; p, uv, t = finer(g[used], vt, t)
         sunk = np.clip((1.574 - p[:, 1] + .40 * np.minimum(p[:, 2] + .03, 0)) / .026, 0, 1); p[:, [0, 2]] = [0, -.03] + (p[:, [0, 2]] - [0, -.03]) * (1 - .16 * sunk[:, None])       # its cut end goes down inside the neck of the shell

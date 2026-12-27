@@ -39,11 +39,11 @@ def one(job):
     v, t, _, _ = measure.marching_cubes(f, 0, spacing=(p.step,) * 3); v = v + p.lo - p.step
     touch = (np.abs(v - p.lo).min() < p.step * 1.01) or (np.abs(v - p.hi).min() < p.step * .5)
     m = v[t].mean(1); fn = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
-    b = p.under(m); away = (fn * grad(p.under, m, .006)).sum(1); keep = ~((b < .018) & (away < -.45) | (b < -.012)) if faction != "weapons" else b > -9    # nobody sees the side turned to his body
+    b = p.under(m); away = (fn * grad(p.under, m, .006)).sum(1); keep = ~((b < .018) & (away < -.45) | (b < -.012) & ((away < .4) | (p.under is not G.headf))) if faction != "weapons" else b > -9    # nobody sees the side turned to his body
     v, t = tidy(v, t[keep]); return faction, name, v.astype(np.float32), t.astype(np.int32), p.tris, f"{v.min(0).round(2)} {v.max(0).round(2)} {'CLIPPED' if touch else ''} {time.time() - t0:.1f} s"
 
 
-PIECES = {"squad": G.squad, "enemy": G.enemy, "off": G.off, "weapons": WP.weapons}
+PIECES = {"kit": G.kit, "weapons": WP.weapons}
 if __name__ == "__main__":
     only = [a for a in sys.argv[1:] if a not in PIECES]; which = [a for a in sys.argv[1:] if a in PIECES] or [*PIECES]; jobs = [(f, n) for f in which for n in PIECES[f]() if not only or any(n.startswith(o) for o in only)]
     out = {f: dict(np.load(f"{R.CACHE}/gear_{f}.npz")) if only and os.path.exists(f"{R.CACHE}/gear_{f}.npz") else {} for f in which}

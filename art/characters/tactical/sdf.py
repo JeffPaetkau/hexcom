@@ -19,8 +19,16 @@ _co2 = ndimage.spline_filter(_b["jacket"].astype(np.float64), order=3)
 
 
 def jacketf(p):
-    """The same with a field jacket on, which hangs some 8 mm further out than what was measured."""
-    return ndimage.map_coordinates(_co2, ((p - _lo) / _st).T, order=3, prefilter=False, mode="nearest") - .008
+    """The same with a field jacket on."""
+    return ndimage.map_coordinates(_co2, ((p - _lo) / _st).T, order=3, prefilter=False, mode="nearest")
+
+
+_co3 = ndimage.spline_filter(_b["tee"].astype(np.float64), order=3)
+
+
+def teef(p):
+    """And with a T-shirt."""
+    return ndimage.map_coordinates(_co3, ((p - _lo) / _st).T, order=3, prefilter=False, mode="nearest")
 
 
 _hc, _hl, _hs = ndimage.spline_filter(_b["head"].astype(np.float64), order=3), _b["head_lo"], float(_b["head_step"])
