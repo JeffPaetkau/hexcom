@@ -11,7 +11,7 @@ internal enum Stuff
     Concrete, Paint, Steel, Dark, Tread, Grille, Cloth, Rock, Dirt, Gravel,
     /// <summary>Pressed container side, box-profile sheet and old corrugated iron, all with their ribs upright.</summary>
     Container, Sheet, Iron,
-    Cast, Blockwork, Asphalt, SlabWall, Rust, Plate, Peeling,
+    Cast, Blockwork, Asphalt, SlabWall, Rust, Straw, Peeling,
 }
 
 /// <summary>How a lit surface behaves: steady, red in an alarm, a slow blink, a flicker, or only lit in an alarm.</summary>

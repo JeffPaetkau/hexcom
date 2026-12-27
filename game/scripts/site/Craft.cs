@@ -17,7 +17,7 @@ internal static partial class Parts
     private static readonly Finish Burnt = new(Stuff.Rust, new Color(0.40f, 0.33f, 0.29f), 0.95f);
 
     /// <summary>Shipping colours, all of them after ten years of weather.</summary>
-    private static readonly Color[] Freight = { new(0.345f, 0.385f, 0.415f), new(0.415f, 0.275f, 0.225f), new(0.375f, 0.380f, 0.300f), new(0.520f, 0.510f, 0.480f), new(0.310f, 0.350f, 0.330f) };
+    private static readonly Color[] Freight = { new(0.365f, 0.390f, 0.410f), new(0.385f, 0.290f, 0.250f), new(0.375f, 0.378f, 0.320f), new(0.520f, 0.510f, 0.480f), new(0.330f, 0.358f, 0.345f) };
 
     // Ways of shaping --------------------------------------------------------------------------------------------------------------------
 
@@ -169,10 +169,12 @@ internal static partial class Parts
     /// <summary>Two cast lengths of road barrier end to end, not quite in line.</summary>
     private static void Barrier(Kit k, float w, float d, float h, Random rng)
     {
+        // Half of them are the plain kind that nobody painted.
+        var plain = rng.NextDouble() < 0.55;
         foreach (var s in new[] { -1f, 1f })
         {
             var g = 0.46f + 0.10f * (float)rng.NextDouble();
-            k.Scan("barrier", P(s * w / 4, 0, 0.03f * ((float)rng.NextDouble() - 0.5f)), P(w / 2 - 0.012f, h, d), (s < 0 ? 0 : 180) + 2.4f * ((float)rng.NextDouble() - 0.5f), new Color(g, g, g * 0.985f));
+            k.Scan(plain ? "barrier-tall" : "barrier", P(s * w / 4, 0, 0.03f * ((float)rng.NextDouble() - 0.5f)), P(w / 2 - 0.012f, h, d), (s < 0 ? 0 : 180) + 2.4f * ((float)rng.NextDouble() - 0.5f), new Color(g, g, g * 0.985f));
         }
     }
 
@@ -444,8 +446,8 @@ internal static partial class Parts
     private static void Shuttle(Kit k, float w, float d, float h)
     {
         float a = w / 2, b = d / 2;
-        var skin = new Finish(Stuff.Paint, new Color(0.475f, 0.485f, 0.480f), 0.62f);
-        var dull = skin.Darker(0.90f);
+        var skin = new Finish(Stuff.Paint, new Color(0.405f, 0.412f, 0.405f), 0.68f);
+        var dull = skin.Darker(0.86f);
         const float half = 1.12f;
         float mid = 1.62f, top = h - 0.42f - mid;
         k.Loft(new[]
@@ -453,6 +455,8 @@ internal static partial class Parts
             (a, 1.30f, 0.05f, 0.05f, 0.05f, 2.2f), (a - 0.10f, 1.32f, 0.34f, 0.26f, 0.26f, 2.2f), (a - 0.45f, 1.38f, 0.66f, 0.52f, 0.46f, 2.3f), (a - 1.0f, 1.46f, 0.90f, 0.80f, 0.66f, 2.5f), (a - 1.7f, 1.56f, 1.04f, 1.16f, 0.84f, 2.8f),
             (a - 2.4f, mid, half, top, 0.94f, 3.2f), (a - 4.4f, mid, half, top + 0.02f, 0.96f, 3.4f), (-a + 4.2f, mid, half, top, 0.94f, 3.4f), (-a + 2.8f, mid + 0.10f, 1.06f, top - 0.10f, 0.78f, 3.0f), (-a + 1.3f, mid + 0.36f, 0.86f, top - 0.40f, 0.52f, 2.6f), (-a + 0.35f, mid + 0.58f, 0.52f, 0.46f, 0.36f, 2.4f), (-a + 0.1f, mid + 0.62f, 0.20f, 0.22f, 0.20f, 2.2f),
         }, skin, 32);
+        // The nose is another material, as it is on anything with a radar behind it, and has been painted by somebody else.
+        k.Loft(new[] { (a + 0.006f, 1.30f, 0.055f, 0.055f, 0.055f, 2.2f), (a - 0.10f, 1.32f, 0.35f, 0.27f, 0.27f, 2.2f), (a - 0.46f, 1.38f, 0.672f, 0.532f, 0.472f, 2.3f) }, skin.Darker(0.62f), 32);
         // Panel lines: frames round it, a stringer along each flank.
         foreach (var x in new[] { a - 2.45f, a - 3.6f, a - 4.9f, -a + 4.4f, -a + 3.1f })
         {
@@ -464,8 +468,8 @@ internal static partial class Parts
         foreach (var (z, turn) in new[] { (-0.72f, -0.72f), (-0.27f, -0.18f), (0.27f, 0.18f), (0.72f, 0.72f) })
         {
             k.Push(new Transform3D(new Basis(Vector3.Up, -turn) * new Basis(Vector3.Back, -0.92f), P(a - 1.30f - Mathf.Abs(z) * 0.42f, 2.44f - Mathf.Abs(z) * 0.20f, z)));
-            k.Box(Vector3.Zero, P(0.86f, 0.05f, 0.50f), skin.Darker(0.6f), 0.01f);
-            k.Box(P(0, 0.022f, 0), P(0.78f, 0.03f, 0.43f), DarkGlass, 0.004f);
+            k.Box(Vector3.Zero, P(1.10f, 0.05f, 0.52f), skin.Darker(0.6f), 0.01f);
+            k.Box(P(0, 0.022f, 0), P(1.02f, 0.03f, 0.45f), DarkGlass, 0.004f);
             k.Pop();
         }
         // Wing box across the back of it, and a fan at each corner: a duct, a hub, blades standing still.
@@ -501,6 +505,9 @@ internal static partial class Parts
             k.Decal(Marks.Runs, P(-0.6f, 1.55f, s * (half + 0.003f)), P(0, 0, s), Vector3.Up, 2.6f, 1.3f, new Color(1, 1, 1, 0.55f), 0, 0.012f);
             k.Decal(Marks.Scorch, P(-1.6f, h - 0.30f, s * 0.4f), Vector3.Up, Vector3.Right, 1.0f, 1.8f, new Color(1, 1, 1, 0.45f), 0, 0.03f);
         }
+        foreach (var x in new[] { 3.0f, 0.6f, -3.6f }) k.Decal(Marks.Runs, P(x, mid + top - 0.02f, 0), Vector3.Up, Vector3.Forward, 2.2f, 1.7f, new Color(1, 1, 1, 0.75f), 0, 0.05f);
+        k.Decal(Marks.Oil, P(-0.5f, mid + top, -0.3f), Vector3.Up, Vector3.Forward, 1.5f, 1.2f, new Color(1, 1, 1, 0.45f), 0, 0.055f);
+        k.Box(P(0.2f, mid + top + 0.008f, -0.62f), P(3.4f, 0.012f, 0.36f), Chassis.Darker(1.5f), 0);
         k.Decal(Marks.NoStep, P(0.4f, mid + top + 0.02f, 0.45f), Vector3.Up, Vector3.Forward, 0.8f, 0.2f, new Color(0.35f, 0.35f, 0.35f), 0, 0.012f);
         k.Box(P(-0.5f, mid + top + 0.02f, 0), P(1.1f, 0.05f, 0.7f), dull, 0.012f);
         k.Box(P(-1.0f, mid + top + 0.05f, 0.1f), P(0.10f, 0.30f, 0.02f), Chassis, 0.005f);

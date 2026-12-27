@@ -33,7 +33,6 @@ internal static class SiteGround
         Ring(into, site, material, reach, 576, 6, (int)(2 * reach / 6));
         Ring(into, site, material, 576, 2880, 48, 24);
 
-        into.AddChild(Boulders(site, material));
         Scatter(into, site, paints);
     }
 
@@ -114,31 +113,6 @@ internal static class SiteGround
     }
 
     // Stone and scrub ----------------------------------------------------------------------------------------------------------------
-
-    /// <summary>The boulders that are cover, all in one mesh. Each fills the box the rules give it.</summary>
-    private static MeshInstance3D Boulders(Site site, Material material)
-    {
-        var rocks = site.Props.Where(p => p.Look == "rock").ToArray();
-        var made = new Lump[rocks.Length];
-        Parallel.For(0, rocks.Length, i =>
-        {
-            var rock = rocks[i];
-            var seed = rock.Id.Aggregate(17, (h, ch) => h * 31 + ch) & 0xffff;
-            var at = new Vector3((float)rock.Centre.X, (float)site.Ground.Height(rock.Centre.X, rock.Centre.Z), (float)rock.Centre.Z);
-            var frame = new Transform3D(new Basis(Vector3.Up, -Mathf.DegToRad((float)rock.TurnDegrees)), at);
-            made[i] = Boulder(seed, new Vector3((float)rock.Width, (float)rock.Height, (float)rock.Depth), 30, frame);
-        });
-        var all = new Lump();
-        foreach (var lump in made)
-        {
-            var first = all.V.Count;
-            all.V.AddRange(lump.V);
-            all.N.AddRange(lump.N);
-            all.C.AddRange(lump.C);
-            all.I.AddRange(lump.I.Select(k => k + first));
-        }
-        return new MeshInstance3D { Name = "boulders", Mesh = all.Mesh(material) };
-    }
 
     private sealed class Lump
     {
@@ -302,7 +276,12 @@ internal static class SiteGround
             var basis = new Basis(Vector3.Up, (float)rng.NextDouble() * Mathf.Tau).Scaled(new Vector3(s * 1.3f, s * (0.6f + 0.4f * (float)rng.NextDouble()), s));
             stones[i % 4].Add(new Transform3D(basis, Ground(site, p, -0.12f * s)));
         }
-        for (var k = 0; k < stones.Length; k++) into.AddChild(Many($"stones_{k}", Boulder(900 + k, new Vector3(2, 1.6f, 2), 5, Transform3D.Identity).Mesh(paints.Ground), stones[k], null, 90));
+        for (var k = 0; k < stones.Length; k++) 
+        {
+            var kit = new Kit { Floor = -1 };
+            kit.Scan("rock-" + "abcd"[k], new Vector3(0, -0.55f, 0), new Vector3(2, 1.5f, 2), 0, new Color(0.60f, 0.60f, 0.585f));
+            into.AddChild(Many($"stones_{k}", kit.Build(paints.Outside, paints.Decals), stones[k], null, 90));
+        }
 
         // In squares, so that what the camera does not see is not drawn.
         const int square = 32;

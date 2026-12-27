@@ -19,7 +19,7 @@ uniform vec3 rock_pale : source_color = vec3(0.545, 0.525, 0.490);
 uniform vec3 rock_dark : source_color = vec3(0.330, 0.312, 0.290);
 uniform vec3 lichen : source_color = vec3(0.520, 0.520, 0.440);
 
-const float CONCRETE = 0.0, ROCK = 7.0, DIRT = 8.0, GRAVEL = 9.0;
+const float CONCRETE = 0.0, ROCK = 7.0, DIRT = 8.0, GRAVEL = 9.0, STRAW = 18.0;
 
 varying vec3 at;
 varying vec3 up;
@@ -70,6 +70,14 @@ void fragment() {
 				d = mix(d, g, w);
 				bump = mix(bump, (gs.xy * 2.0 - 1.0) * 0.85, w);
 				much = mix(much, 0.60, w);
+			}
+			// Where the picture is the colour of dead grass, there are blades in it.
+			float hay = smoothstep(0.36, 0.46, (colour.g - colour.b) / max(colour.g, 0.001)) * (1.0 - mask.r * 0.6);
+			if (hay > 0.02) {
+				vec3 s = texture(albedo_soft, vec3(p / 2.5, STRAW)).rgb * 0.62 + texture(albedo_soft, vec3(vec2(p.y, -p.x) / 3.7 + 0.31, STRAW)).rgb * 0.38;
+				d = mix(d, s, hay);
+				bump = mix(bump, (texture(surface_soft, vec3(p / 2.5, STRAW)).xy * 2.0 - 1.0) * 0.6, hay);
+				much = mix(much, 0.95, hay);
 			}
 			colour = mix(grained(colour, d, much), colour, mask.g);
 		}
@@ -127,6 +135,7 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(world_n, 0.0)).xyz);
 	ROUGHNESS = rough;
 	SPECULAR = specular;
-	AO = sky;
+	// Even under a hull some light gets in off the ground around.
+	AO = mix(0.30, 1.0, sky);
 	AO_LIGHT_AFFECT = 0.12;
 }

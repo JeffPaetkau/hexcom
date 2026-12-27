@@ -21,6 +21,7 @@ internal static partial class Parts
         k.Push(new Vector3((float)p.Centre.X, ground, (float)p.Centre.Z), (float)p.TurnDegrees);
         switch (p.Look)
         {
+            case "rock": Rock(k, p, w, d, h, rng); break;
             case "crate": Crate(k, w, d, h, rng); break;
             case "crate-tall": TallCrate(k, w, d, h, rng); break;
             case "barrier": Barrier(k, w, d, h, rng); break;
@@ -62,6 +63,27 @@ internal static partial class Parts
         }
         k.Pop();
         k.Floor = 0;
+    }
+
+    private static readonly string[] Stones = { "boulder-a", "boulder-b", "boulder-c", "boulder-d", "boulder-e", "boulder-f" };
+
+    /// <summary>A boulder that is cover: whichever scanned one, turned whichever way, comes nearest to the box, and a little of it below ground.</summary>
+    private static void Rock(Kit k, Prop p, float w, float d, float h, Random rng)
+    {
+        const float sunk = 0.20f;
+        var box = P(w * 1.05f, h * (1 + sunk), d * 1.05f);
+        var best = (Id: Stones[0], Turn: 0, Off: float.MaxValue);
+        foreach (var id in Stones)
+            for (var turn = 0; turn < 4; turn++)
+            {
+                var s = Scans.Of(id).Size;
+                var by = turn % 2 == 0 ? P(box.X / s.X, box.Y / s.Y, box.Z / s.Z) : P(box.Z / s.X, box.Y / s.Y, box.X / s.Z);
+                // Chance breaks near ties, so that a row of like boxes is not a row of like stones.
+                var off = Mathf.Log(Mathf.Max(by.X, Mathf.Max(by.Y, by.Z)) / Mathf.Min(by.X, Mathf.Min(by.Y, by.Z))) + 0.30f * (float)rng.NextDouble();
+                if (off < best.Off) best = (id, turn, off);
+            }
+        var g = 0.46f + 0.07f * (float)rng.NextDouble();
+        k.Scan(best.Id, P(0, -h * sunk, 0), best.Turn % 2 == 0 ? box : P(box.Z, box.Y, box.X), best.Turn * 90, new Color(g * 0.98f, g, g * 1.03f));
     }
 
     private static Vector3 P(float x, float y, float z) => new(x, y, z);

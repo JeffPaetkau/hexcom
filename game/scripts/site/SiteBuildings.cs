@@ -69,7 +69,7 @@ internal sealed class SiteBuildings
     private static Style Of(string building) => building switch
     {
         "main" => new(Clothing.Cast, new(Stuff.SlabWall, new Color(0.545f, 0.535f, 0.510f), 0.92f), Paints.Galvanised, new(Stuff.Paint, new Color(0.335f, 0.375f, 0.390f), 0.6f),
-            new(Stuff.Blockwork, new Color(0.655f, 0.650f, 0.610f), 0.8f), new(Stuff.Peeling, new Color(0.430f, 0.470f, 0.435f), 0.6f)),
+            new(Stuff.Blockwork, new Color(0.575f, 0.560f, 0.515f), 0.85f), new(Stuff.Peeling, new Color(0.390f, 0.415f, 0.375f), 0.6f)),
         "barracks" => new(Clothing.Sheet, new(Stuff.Paint, new Color(0.440f, 0.450f, 0.405f), 0.7f, 0.05f), Paints.Galvanised, new(Stuff.Paint, new Color(0.400f, 0.330f, 0.255f), 0.65f),
             new(Stuff.Cast, new Color(0.620f, 0.590f, 0.520f), 0.85f), new(Stuff.Peeling, new Color(0.455f, 0.445f, 0.375f), 0.6f)),
         "shed" => new(Clothing.Block, new(Stuff.Blockwork, new Color(0.530f, 0.515f, 0.480f), 0.92f), Paints.Galvanised, new(Stuff.Paint, new Color(0.360f, 0.375f, 0.335f), 0.6f),
@@ -500,19 +500,19 @@ internal sealed class SiteBuildings
         var rng = new Random(building.Id.Length * 77);
         var tile = building.Id switch
         {
-            "main" => new Finish(Stuff.Concrete, new Color(0.420f, 0.430f, 0.410f), 0.55f),
+            "main" => new Finish(Stuff.Concrete, new Color(0.405f, 0.390f, 0.355f), 0.70f),
             "barracks" => new Finish(Stuff.Concrete, new Color(0.440f, 0.415f, 0.370f), 0.65f),
             _ => new Finish(Stuff.Concrete, new Color(0.420f, 0.410f, 0.390f), 0.75f),
         };
         foreach (var (u0, v0, u1, v1) in cells)
         {
             kit.Quad(new Vector3(u0, 0.031f, v0), new Vector3(u1, 0.031f, v0), new Vector3(u1, 0.031f, v1), new Vector3(u0, 0.031f, v1), Vector3.Up, tile);
-            var marks = Mathf.Max(1, (int)((u1 - u0) * (v1 - v0) / 7));
+            var marks = Mathf.Max(1, (int)((u1 - u0) * (v1 - v0) / 4));
             for (var i = 0; i < marks; i++)
             {
                 float size = 1.2f + 1.8f * (float)rng.NextDouble(), u = Mathf.Lerp(u0 + size * 0.5f, u1 - size * 0.5f, (float)rng.NextDouble()), v = Mathf.Lerp(v0 + size * 0.5f, v1 - size * 0.5f, (float)rng.NextDouble()), a = Mathf.Tau * (float)rng.NextDouble();
                 if (u1 - u0 < size || v1 - v0 < size) continue;
-                kit.Decal(i % 3 == 0 ? Marks.Cracks : i % 3 == 1 ? Marks.Oil : Marks.Scorch, new Vector3(u, 0.031f, v), Vector3.Up, new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)), size, size, new Color(1, 1, 1, i % 3 == 0 ? 0.5f : 0.30f), 0, 0.003f + 0.001f * (i % 3));
+                kit.Decal(i % 3 == 0 ? Marks.Cracks : i % 3 == 1 ? Marks.Oil : Marks.Scorch, new Vector3(u, 0.031f, v), Vector3.Up, new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)), size, size, new Color(1, 1, 1, i % 3 == 0 ? 0.6f : 0.55f), 0, 0.003f + 0.001f * (i % 3));
             }
         }
         kit.Pop();

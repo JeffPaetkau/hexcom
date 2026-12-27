@@ -59,7 +59,7 @@ public partial class SiteView : Node3D
         _doors = _buildings.Doors;
 
         var yard = new Kit();
-        foreach (var prop in site.Props.Where(p => p.Look != "rock"))
+        foreach (var prop in site.Props)
         {
             var home = site.Buildings.FirstOrDefault(b => Plan.Inside(b.Outline, prop.Centre));
             var on = home is null ? HeightAt((float)prop.Centre.X, (float)prop.Centre.Z) : 0.03f;
@@ -412,7 +412,7 @@ public partial class SiteView : Node3D
         MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(0.4f, 0.95f, 1f), EmissionEnabled = true, Emission = new Color(0.3f, 0.9f, 1f), EmissionEnergyMultiplier = 1.5f },
     };
 
-    private const float SunEnergy = 2.1f, SkyEnergy = 0.95f;
+    private const float SunEnergy = 2.7f, SkyEnergy = 0.60f;
 
     private void BuildSky()
     {
@@ -443,7 +443,7 @@ public partial class SiteView : Node3D
             AmbientLightSkyContribution = 1f,
             ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
             TonemapMode = Godot.Environment.ToneMapper.Agx,
-            TonemapExposure = 1.0f,
+            TonemapExposure = 0.74f, TonemapAgxContrast = 1.55f,
             GlowEnabled = false,
             // No ambient occlusion pass: what stands on the ground is seated by a baked map (SiteGround.Contact), and the pass cost 1.5 ms to add nothing seen.
             SsaoEnabled = false,

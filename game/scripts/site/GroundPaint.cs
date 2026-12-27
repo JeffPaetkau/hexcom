@@ -223,12 +223,12 @@ internal sealed class GroundPaint
         foreach (var (way, times) in Drives)
         {
             var path = Smooth(way);
-            for (var t = 0; t < times; t++)
+            for (var t = 0; t < (times + 1) / 2; t++)
             {
-                double off = t == 0 ? 0 : (_rng.NextDouble() - 0.5) * 1.5, seed = _rng.NextDouble() * 60, strength = 0.35 + 0.65 * Math.Pow(_rng.NextDouble(), 1.3), gauge = _rng.NextDouble() < 0.4 ? 1.02 : 0.80, wide = gauge > 1 ? 0.21 : 0.14;
+                double off = t == 0 ? 0 : (_rng.NextDouble() - 0.5) * 2.6, seed = _rng.NextDouble() * 60, strength = 0.35 + 0.65 * Math.Pow(_rng.NextDouble(), 1.3), gauge = _rng.NextDouble() < 0.4 ? 1.02 : 0.80, wide = gauge > 1 ? 0.21 : 0.14;
                 foreach (var side in new[] { -gauge, gauge })
                 {
-                    var rut = Beside(path, off + side, 0.55, seed);
+                    var rut = Beside(path, off + side, 1.1, seed);
                     // Lugs a hand apart, seen only here and there, and a slack in the line where he was off the ground.
                     Stroke(_press, rut, wide, (u, m) => strength * S(1, 0.72, Math.Abs(u)) * (0.72 + 0.28 * Math.Sign(Math.Sin((m + Math.Abs(u) * wide * 0.8) * 31))) * (0.55 + 0.45 * S(-0.35, 0.25, A.Fbm(m / 3.3 + seed, side, 2))));
                     Stroke(_lip, rut, wide * 2.1, (u, m) => strength * S(0.42, 0.56, Math.Abs(u)) * S(1, 0.62, Math.Abs(u)) * (0.5 + 0.5 * A.Sample(m / 1.4 + seed, side)));
@@ -487,6 +487,8 @@ internal sealed class GroundPaint
         public readonly double R, G, B;
         public Rgb(double r, double g, double b) => (R, G, B) = (r, g, b);
         /// <summary>As it varies in a photograph, so much of it.</summary>
+        /// <summary>Nearer to its own grey: mud that dried under a blue sky came out blue.</summary>
+        public Rgb Grey(double much) { var g = (R + G + B) / 3; return new(R + (g - R) * much, G + (g - G) * much, B + (g - B) * much); }
         public Rgb By(Rgb p, double much) => new(R * (1 + (p.R - 1) * much), G * (1 + (p.G - 1) * much), B * (1 + (p.B - 1) * much));
         public static Rgb operator *(Rgb a, double k) => new(a.R * k, a.G * k, a.B * k);
         public Rgb To(Rgb b, double t) => new(R + (b.R - R) * t, G + (b.G - G) * t, B + (b.B - B) * t);
@@ -530,7 +532,7 @@ internal sealed class GroundPaint
                 if (spread > 0)
                 {
                     var worn = S(-0.25, 0.75, mid * 0.75 + broad * 0.65 + 0.3 * small + press * 0.7 + foot * 0.55);
-                    var top = Chippings.By(_gravel.At(x, z), 1.0) * (1 + 0.06 * grit + 0.10 * grain + 0.10 * small + 0.10 * mid);
+                    var top = Chippings.By(_gravel.At(x, z).Grey(0.75), 1.0) * (1 + 0.06 * grit + 0.10 * grain + 0.10 * small + 0.10 * mid);
                     var fine = Fines.To(Dust, S(-0.4, 0.4, small)).By(_fines.At(x, z), 1.3) * (1 + 0.05 * grit + 0.05 * grain + 0.10 * mid);
                     var g = top.To(fine, worn);
                     // Patches of a different load, greyer or browner.
@@ -618,10 +620,10 @@ internal sealed class GroundPaint
                             // Mottled as it cured, and since: blotches with an edge to them, and long pale scrapes.
                             s *= 1 + 0.085 * mid + 0.075 * small - 0.11 * S(0.10, 0.30, B.Fbm(x / 2.3 + 9, z / 2.3, 4)) - 0.09 * S(0.12, 0.34, A.Fbm(x / 6.5, z / 6.5 + 20, 4));
                             if (tone > 0.90) s *= 1.10;         // one slab in ten is newer
-                            var seam = S(0.035, 0.012, joint);
+                            var seam = S(0.058, 0.004, joint);
                             var dirty = S(0.34, 0.0, joint + 0.18 * small) * (0.5 + 0.5 * mid);
                             s *= 1 - 0.13 * dirty;
-                            s = s.To(new Rgb(0.20, 0.19, 0.175), Math.Max(seam * 0.72, S(0.05, 0.02, joint) * (pad ? 0.55 : 0)));
+                            s = s.To(new Rgb(0.20, 0.19, 0.175), Math.Max(seam * 0.66, S(0.05, 0.02, joint) * (pad ? 0.55 : 0)));
                             // Corners go first, and are filled with whatever blows by.
                             var broken = S(0.46, 0.30, corner + 0.35 * small) * (Hash(ci * 2 + Math.Sign(fa), cj * 2 + Math.Sign(fb), 9) > 0.68 ? 1 : 0);
                             s = s.To(DarkSoil * (1 + 0.2 * grit), broken * 0.75);

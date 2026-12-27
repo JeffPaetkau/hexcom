@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 SRC, SCANS = (sys.argv[1:3] + ["", ""])[:2]
 N = 1024
 LAYERS = ["concrete", "paint", "steel", "dark", "tread", "grille", "cloth", "rock", "dirt", "gravel",
-          "container", "sheet", "iron", "cast", "blockwork", "asphalt", "slabwall", "rust", "plate", "peeling"]
+          "container", "sheet", "iron", "cast", "blockwork", "asphalt", "slabwall", "rust", "straw", "peeling"]
 rng = np.random.default_rng(7)
 
 
@@ -141,6 +141,34 @@ def grille():
     return col, np.dstack([nx, ny, np.full((N, N), .55), h])
 
 
+def straw():
+    """Dead grass from above, two metres and a half a tile: blades flopped out of their roots, the later over the earlier and lighter for it."""
+    r = np.random.default_rng(6)
+    im, high = Image.new("F", (N, N), .20), Image.new("F", (N, N), 0)
+    d, e = ImageDraw.Draw(im), ImageDraw.Draw(high)
+    for t in range(900):
+        x, y = r.random(2) * N
+        way, up = r.random() * 6.283, (t / 900) ** .7
+        for _ in range(26):
+            a, l = way + r.normal(0, 1.1), N * r.uniform(.03, .10)
+            x0, y0 = x + r.normal(0, N * .012), y + r.normal(0, N * .012)
+            x1, y1 = x0 + np.cos(a) * l * .55, y0 + np.sin(a) * l * .55
+            a += r.normal(0, .5)
+            x2, y2 = x1 + np.cos(a) * l * .45, y1 + np.sin(a) * l * .45
+            v = .24 + .42 * up * r.uniform(.6, 1.25)
+            for ox in (-N, 0, N):
+                for oy in (-N, 0, N):
+                    if not (-N * .12 < x + ox < N * 1.12 and -N * .12 < y + oy < N * 1.12): continue
+                    at = [(x0 + ox, y0 + oy), (x1 + ox, y1 + oy), (x2 + ox, y2 + oy)]
+                    d.line(at[:2], fill=v * .72, width=3); d.line(at[1:], fill=v, width=2)
+                    e.line(at, fill=.2 + .8 * up, width=3)
+    v = np.asarray(im).astype(float)
+    a = even(grey(v), 1.5, 1)
+    h = np.asarray(high.convert("F")).astype(float)
+    nx, ny = normal(h, .012, 1)
+    return a, np.dstack([nx, ny, np.full((N, N), .92), h])
+
+
 def scan(name, strength=1.0, keep=.35, rough_to=(.7, .95)):
     """One of the Poly Haven scans, as the rest."""
     global SRC
@@ -163,7 +191,7 @@ def surfaces():
         "rock": scan("rock_face_03", 1.2, .5), "dirt": scan("dry_ground_rocks", 1.0, .5), "gravel": scan("brown_mud_dry", 1.0, .5),
         "container": scan("container_side", 1.2, .1, (.5, .8)), "sheet": scan("box_profile_metal_sheet", 1.2, .1, (.5, .8)), "iron": scan("worn_corrugated_iron", 1.0, .6, (.5, .85)),
         "cast": scan("concrete_wall_006", 1.0, .6), "blockwork": scan("concrete_pavement", 1.1, .4), "asphalt": scan("tarred_gravel", 1.2, .3, (.75, .95)),
-        "slabwall": scan("concrete_slab_wall", 1.0, .6), "rust": scan("rusty_painted_metal", 1.0, 1.0, (.6, .95)), "plate": scan("metal_plate_02", 1.0, .6, (.45, .8)),
+        "slabwall": scan("concrete_slab_wall", 1.0, .6), "rust": scan("rusty_painted_metal", 1.0, 1.0, (.6, .95)), "straw": straw(),
         "peeling": scan("painted_concrete", 1.0, .25, (.5, .9)),
     }
 

@@ -62,7 +62,9 @@ public partial class SiteDemo : Node3D
         Node host = this;
         if (Has("--bench"))
         {
-            _bench = new SubViewport { Size = new Vector2I(3840, 2160), Scaling3DMode = Viewport.Scaling3DModeEnum.Fsr, Scaling3DScale = Value("--scale") is { } sc ? Numbers(sc)[0] : 0.67f, Msaa3D = Viewport.Msaa.Msaa2X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
+            var look = Value("--look") ?? "";
+            var second = look.Contains("fsr2");
+            _bench = new SubViewport { Size = new Vector2I(3840, 2160), Scaling3DMode = second ? Viewport.Scaling3DModeEnum.Fsr2 : Viewport.Scaling3DModeEnum.Fsr, Scaling3DScale = Value("--scale") is { } sc ? Numbers(sc)[0] : 0.67f, FsrSharpness = second ? 0.6f : 0.2f, Msaa3D = second ? Viewport.Msaa.Disabled : Viewport.Msaa.Msaa2X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
             AddChild(_bench);
             host = _bench;
             GetViewport().Disable3D = true;
@@ -77,6 +79,8 @@ public partial class SiteDemo : Node3D
         _host = host;
         // What costs what: --off ssao,glow,sun,spots,fog,msaa
         var off = (Value("--off") ?? "").Split(',');
+        if ((Value("--look") ?? "").Contains("ssao")) _view.Air.SsaoEnabled = true;
+        if ((Value("--look") ?? "").Contains("ssil")) _view.Air.SsilEnabled = true;
         if (off.Contains("ssao")) _view.Air.SsaoEnabled = false;
         if (off.Contains("glow")) _view.Air.GlowEnabled = false;
         if (off.Contains("fog")) _view.Air.FogEnabled = false;

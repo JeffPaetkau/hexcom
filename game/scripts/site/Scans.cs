@@ -62,6 +62,13 @@ internal static class Scans
         new("branches", "dry_branches_medium_01", 900, n => n.EndsWith("_c")),
     };
 
+    /// <summary>How much of its own colour a model keeps. A red desert's stone has to lie in this soil, and stores paint has to have been out in this weather.</summary>
+    private static float Keep(string model) => model switch
+    {
+        "boulder_01" => 0.75f, "wooden_military_crate" => 0.50f, "concrete_road_barrier" => 0.55f, "Barrel_01" or "barrel_03" => 0.62f, "propane_tank" or "small_lpg_tank" => 0.7f,
+        _ => model.StartsWith("namaqualand") ? 0.42f : 0.85f,
+    };
+
     private const int Across = 8, Side = 512;
 
     public static void Pack(string models, string into)
@@ -163,6 +170,7 @@ internal static class Scans
             var arm = Of(pbr, "metallicRoughnessTexture");
             var nor = Of(m, "normalTexture");
             GD.Print($"layer {k}: {model} {material}{(c is null ? " no colour" : "")}{(arm is null ? " no arm" : "")}{(nor is null ? " no slope" : "")}");
+            var keep = Keep(model);
             int x0 = k % Across * Side, y0 = k / Across * Side;
             for (var y = 0; y < Side; y++)
             for (var x = 0; x < Side; x++)
@@ -171,6 +179,8 @@ internal static class Scans
                 var r = arm?.GetPixel(x, y) ?? new Color(1, 0.6f, 0);
                 var n = nor?.GetPixel(x, y) ?? new Color(0.5f, 0.5f, 1);
                 var shade = 0.35f + 0.65f * r.R;
+                var grey = 0.30f * q.R + 0.55f * q.G + 0.15f * q.B;
+                q = new Color(grey + (q.R - grey) * keep, grey + (q.G - grey) * keep, grey + (q.B - grey) * keep, q.A);
                 colour.SetPixel(x0 + x, y0 + y, new Color(q.R * shade, q.G * shade, q.B * shade, q.A));
                 surface.SetPixel(x0 + x, y0 + y, new Color(n.R, n.G, r.G, r.B));
             }
