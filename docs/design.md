@@ -94,6 +94,8 @@ of the picture, and locked. "The player sees what the unit sees": it turns only 
 picture the pointer has him turn his head, up to 60 degrees and for nothing, until it leaves there [ours]. An enemy only a mate sees
 is not in the picture, only his mark by radio; roofs and walls stay whole. With a wall close behind him it comes nearer, at the last to his own eyes.
 From man to man it cuts. On the enemy's turn it stays with whoever of ours sees best, never goes to the enemy, and does not stir for what nobody saw.
+The player hears with him too [Jeff's "what the unit sees", taken on; ours in detail]: from where his head is and as it turns, through walls and by open doors, with
+his own cloth, boots and breath close by. A noise only another of ours heard is in the log and not in his ears; what he heard comes from where he takes it to be.
 
 ## Noticing
 

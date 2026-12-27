@@ -511,7 +511,7 @@ public partial class RaidScene : Node3D
         }
         if ((_heardFor += delta) < 5) return;
         _heardFor = 0;
-        GD.Print($"sound: on {string.Join(" ", on.Distinct().OrderBy(n => n))}; started {string.Join(" ", _heard.OrderBy(h => h.Key).Select(h => $"{h.Key}x{h.Value}"))}");
+        GD.Print($"sound: on {string.Join(" ", on.Distinct().OrderBy(n => n))}; started {string.Join(" ", _heard.OrderBy(h => h.Key).Select(h => $"{h.Key}x{h.Value}"))}; {_sound.State}");
         _heard.Clear();
     }
 
@@ -1288,13 +1288,42 @@ public partial class RaidScene : Node3D
         };
     }
 
+    /// <summary>For the sound test: who hears, written out beforehand.</summary>
+    private Func<Ears>? _script;
+
+    private Actor? _treads;
+
+    private Ears EarsOf(Actor him)
+    {
+        // His boots are heard as they come down, and only his: everybody else's go by the hex.
+        if (!ReferenceEquals(_treads, him))
+        {
+            if (_treads?.Figure is SoldierFigure last) last.Trod = null;
+            _treads = him;
+            if (him.Figure is SoldierFigure now) now.Trod = at => _sound.Tread(_playback.Under(at), him.Crouched, Own(him));
+        }
+        var lens = _camera.Lens.GlobalTransform;
+        var state = _stage.OwnOf(him.Id);
+        // Whoever goes down is heard with from where he stood, as he is seen.
+        var head = him.Down ? lens.Origin : him.Figure.HeadTop + Vector3.Down * 0.13f;
+        return new Ears(him.Id, head, -lens.Basis.Z, ((IRoom)_solids).Inside(him.Feet + Vector3.Up), him.Figure is SoldierFigure { Covered: var covered } ? covered : 0f,
+            state is null || him.Down ? 0f : 1f - state.Hp / (float)Math.Max(state.HpMax, 1), Own(him), him.Aiming, him.Crouched) { Silent = him.Down };
+
+        float Own(Actor one) => one.MovedOn + 2 < Engine.GetProcessFrames() ? 0f : one.Pace / Math.Max(_playback.Rate, 0.1f);
+    }
+
     private void Listen()
     {
         using var part = Stalls.Of("raid.listen");
         if (_warming) return;
-        // From behind a soldier the ear is with him, wherever the free camera was left.
-        var at = _head.Holding && _cast.Of(_head.Whom ?? -1) is { } him ? him.Feet : _camera.Focus;
-        _sound.Listen(at, _camera.Lens.GlobalPosition, _listenIn ?? (((IRoom)_solids).Inside(at) is { } under && (_head.Holding || _openBuildings.Contains(under)) ? under : null));
+        // Who sees with a soldier hears with him, wherever the free camera was left.
+        if (_script is not null) _sound.ListenWith(_script());
+        else if (_head.Holding && _cast.Of(_head.Whom ?? -1) is { } him) _sound.ListenWith(EarsOf(him));
+        else
+        {
+            var at = _camera.Focus;
+            _sound.Listen(at, _camera.Lens.GlobalPosition, _listenIn ?? (((IRoom)_solids).Inside(at) is { } under && _openBuildings.Contains(under) ? under : null));
+        }
         var mood = !_started ? Mood.Calm : _over ? Mood.Silent : _stage.Fighting || _stage.Mission is { AlarmRaised: true } ? Mood.Combat : Mood.Calm;
         if (mood == _mood) return;
         _mood = mood;

@@ -28,7 +28,7 @@ public enum Cue
 public enum Part { Knees, Trunk, Limb, Gun }
 
 /// <summary>Everything that goes on until it is told to stop.</summary>
-public enum Loop { Wind, Generator, AlarmSiren, FieldHum, DropShipIdle }
+public enum Loop { Wind, Grass, Generator, AlarmSiren, FieldHum, DropShipIdle }
 
 /// <summary>Whether there is fighting, for the low bed under it that a player can switch on. Nothing else is music.</summary>
 public enum Mood { Silent, Calm, Combat }
@@ -46,4 +46,16 @@ public interface IRoom
 
     /// <summary>How far off the first thing is that would throw a sound back, going one way on the level; the most asked for if there is none.</summary>
     float Wall(Vector3 from, Vector3 way, float most);
+
+    /// <summary>Whether a pane that is still whole stands on the line: <see cref="Between"/> does not count it.</summary>
+    bool Glazed(Vector3 a, Vector3 b);
+
+    /// <summary>
+    /// The open door or broken window by which a sound gets most easily from one place to another, how far it is that way and how many walls are still in it;
+    /// null if none is near enough to be of use.
+    /// </summary>
+    (Vector3 At, float Metres, int Walls)? Gap(Vector3 a, Vector3 b);
+
+    /// <summary>For somebody under a roof: the open door or broken window by which most of the open air comes to him.</summary>
+    (Vector3 At, float Metres, int Walls)? Hole(Vector3 ear);
 }

@@ -15,7 +15,7 @@ namespace Hexcom.Game.Fx;
 /// <para>
 /// The ear is not at the camera, forty metres up, where a real one would hear only wind. It hangs over the middle of the picture, a third of the way up to the
 /// camera and never above <see cref="Highest"/>, so what one looks at is close and what is off the picture is far. What stands between is asked
-/// at head height, from the place looked at: with the roof off a room one is in that room.
+/// at head height, from the place looked at: with the roof off a room one is in that room. Only for who sees with one of ours is it where his ears are: Sound.Within.cs.
 /// </para>
 /// </remarks>
 public partial class Sound : Node
@@ -47,6 +47,12 @@ public partial class Sound : Node
         public string File = "";
         public object? Of;
         public float Level;
+
+        // For whoever sees with one of ours: where it is and what it is before the way there, to be reckoned again when he is another.
+        public Vector3? At;
+        public float Bare, Carry, Dull, From;
+        public (float Level, float Dull)? Was;
+        public (float Level, float Dull) Will;
         public bool Busy => Player is AudioStreamPlayer3D there ? there.Playing : ((AudioStreamPlayer)Player).Playing;
     }
 
@@ -55,12 +61,16 @@ public partial class Sound : Node
         public required Node Player;
         public required float Gain, Carry;
         public Vector3? At;
-        public float Now = Off, Rate = 60f, Reach, Dull;
+        public float Now = Off, Rate = 60f, Reach, Dull, From = 1800f;
+
+        // What it is on its way to, for him who hears it: and where it seems to come from, if not from where it is.
+        public Way? Wanted;
+        public Vector3? Seems;
         public bool Ending;
     }
 
     /// <summary>What becomes of a sound on its way to the ear.</summary>
-    private readonly record struct Way(float Metres, float Gain, float Dull, float From, float Seconds, bool Roofed);
+    private readonly record struct Way(float Metres, float Gain, float Dull, float From, float Seconds, bool Roofed, float Carry = 0f, Vector3? Seems = null);
 
     public static Sound? Instance { get; private set; }
 
@@ -118,6 +128,7 @@ public partial class Sound : Node
     public void Listen(Vector3 looked, Vector3 camera, string? into = null)
     {
         _placed = true;
+        if (_he is not null) Cut(null);
         _into = into;
         Hear(looked, camera);
     }
@@ -129,20 +140,16 @@ public partial class Sound : Node
         _looked = looked + Vector3.Up * (_into is null && Room?.Inside(looked) is not null ? 7f : 1.6f);
         var up = camera - looked;
         _ear = looked + up.Normalized() * Math.Min(up.Length() * 0.33f, Highest) + Vector3.Up * 1.7f;
-        if (_listener is null)
-        {
-            AddChild(_listener = new AudioListener3D());
-            _listener.MakeCurrent();
-        }
         // Level, whichever way the camera tips: what is at the top of the picture is ahead.
         var ahead = (-up) with { Y = 0f };
-        _listener.GlobalTransform = new Transform3D(ahead.LengthSquared() < 0.01f ? Basis.Identity : Basis.LookingAt(ahead.Normalized()), _ear);
+        Put(new Transform3D(ahead.LengthSquared() < 0.01f ? Basis.Identity : Basis.LookingAt(ahead.Normalized()), _ear));
     }
 
     // ---- what the world does to a sound -----------------------------------------------------------------------------------------
 
     private Way WayFrom(Vector3 at, float carry)
     {
+        if (_he is not null) return HisWay(at, carry);
         var metres = Math.Max(at.DistanceTo(_ear), 2.5f);
         var gain = -20f * carry * MathF.Log10(metres / 10f);
 
@@ -163,7 +170,7 @@ public partial class Sound : Node
             }
             else if (between > 0) (gain, dull, from) = (gain - 2.5f * Math.Min(between, 2), dull + 6f * Math.Min(between, 2), Math.Min(from, 1500f));
         }
-        return new Way(metres, gain, dull, from, metres / SpeedOfSound, roofed);
+        return new Way(metres, gain, dull, from, metres / SpeedOfSound, roofed, carry);
     }
 
     /// <summary>Play a sound that has no place in the world: the interface.</summary>
@@ -183,6 +190,7 @@ public partial class Sound : Node
         var way = WayFrom(at, row.Carry);
         if (row.Gain + gainDb + way.Gain < -52f) return;
         var bus = (row.Loud ? "Loud" : "Quiet") + (way.Roofed ? "Roofed" : "");
+        if (row.Loud) Deafen(cue == Cue.Grenade ? row.Gain + 14f : cue == Cue.RoundPassing ? -7f : row.Gain - 6f, at, way);
         // Of a blast far off there is no edge left and no earth coming down, only the boom and the land under it.
         var far = cue == Cue.Grenade ? Mathf.SmoothStep(50f, 110f, way.Metres) : 0f;
         if (far > 0.02f) After(way.Seconds, () => There(SoundTable.FarBlast, at, row.Gain + gainDb + Mathf.LinearToDb(MathF.Sqrt(far)), way, bus, cue));
@@ -207,6 +215,7 @@ public partial class Sound : Node
         var way = WayFrom(muzzle, row.Carry);
         var bus = way.Roofed ? "LoudRoofed" : "Loud";
         var far = Mathf.SmoothStep(45f, 105f, way.Metres);
+        Deafen(row.Gain, muzzle, way);
 
         if (row.Crack is { } crack)
         {
@@ -278,7 +287,7 @@ public partial class Sound : Node
             After(way.Seconds + 0.02f, () => Wide(SoundTable.Open, gain - 12f - way.Metres * 0.05f, true));
             return;
         }
-        var shut = _into is not null;
+        var shut = _into is not null && (_he is null || _open < 0.4f);
         // The answer comes from all round, so it falls off much less than the shot.
         var spread = -way.Metres * 0.05f;
         After(way.Seconds, () =>
@@ -306,18 +315,21 @@ public partial class Sound : Node
 
     // ---- voices ----------------------------------------------------------------------------------------------------------------
 
-    private void There(Layer layer, Vector3 at, float gain, Way way, string bus, object of)
+    private Voice? There(Layer layer, Vector3 at, float gain, Way way, string bus, object of)
     {
         var level = gain + layer.Gain + way.Gain + (float)GD.RandRange(-layer.Vary, layer.Vary);
-        if (level < -56f || Take(layer.File) is not { } stream || Free(false, level) is not { } voice) return;
+        if (level < -56f || Take(layer.File) is not { } stream || Free(false, level) is not { } voice) return null;
         var player = (AudioStreamPlayer3D)voice.Player;
         (voice.File, voice.Of, voice.Level) = (layer.File, of, level);
-        player.GlobalPosition = at;
+        (voice.At, voice.Bare, voice.Carry, voice.Dull, voice.From, voice.Was) = (at, level - way.Gain, way.Carry, way.Dull, way.From, null);
+        player.GlobalPosition = way.Seems ?? at;
+        player.PanningStrength = Wide3D;
         player.Stream = stream;
         player.Bus = bus;
         player.PitchScale = 1f + (float)GD.RandRange(-layer.Wander, layer.Wander);
         Sounding(player, level, way.Dull, way.From);
         player.Play();
+        return voice;
     }
 
     private void Wide(Layer layer, float gain, bool shut) => Flat(layer, gain, shut ? "LoudShut" : "Loud", "wide");
@@ -327,7 +339,7 @@ public partial class Sound : Node
         var level = gain + layer.Gain + (float)GD.RandRange(-layer.Vary, layer.Vary);
         if (level < -56f || Take(layer.File) is not { } stream || Free(true, level) is not { } voice) return;
         var player = (AudioStreamPlayer)voice.Player;
-        (voice.File, voice.Of, voice.Level) = (layer.File, of, level);
+        (voice.File, voice.Of, voice.Level, voice.Was) = (layer.File, of, level, null);
         player.Stream = stream;
         player.Bus = bus;
         player.VolumeDb = level;
@@ -369,7 +381,7 @@ public partial class Sound : Node
 
     private static AudioStreamPlayer3D Placed() => new()
     {
-        MaxDb = 0f, MaxDistance = 0f, PanningStrength = 0.7f, AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.Disabled,
+        MaxDb = 0f, MaxDistance = 0f, PanningStrength = Level3D, AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.Disabled,
     };
 
     private bool Welcome(Cue cue)
@@ -475,6 +487,13 @@ public partial class Sound : Node
     {
         if (running.At is not { } at) return;
         var way = WayFrom(at, running.Carry);
+        if (_he is not null)
+        {
+            if (atOnce) (running.Reach, running.Dull, running.From) = (way.Gain, way.Dull, way.From);
+            running.Wanted = way;
+            return;
+        }
+        running.Wanted = null;
         running.Reach = atOnce ? way.Gain : Mathf.Lerp(running.Reach, way.Gain, 0.35f);
         running.Dull = atOnce ? way.Dull : Mathf.Lerp(running.Dull, way.Dull, 0.35f);
     }
@@ -499,6 +518,7 @@ public partial class Sound : Node
             what();
         }
 
+        Within(step);
         Place?.Tick(this, step);
         var again = (_reckoned += delta) > 0.1;
         if (again) _reckoned = 0;
@@ -507,8 +527,13 @@ public partial class Sound : Node
             if (again) Reckon(running, false);
             var gust = running.Player is AudioStreamPlayer && Place is { } place ? Mathf.Lerp(-7f, 3f, place.Gust) : 0f;
             running.Now = Mathf.MoveToward(running.Now, running.Ending ? Off : running.Gain, running.Rate * step);
-            if (running.Player is AudioStreamPlayer3D there) Sounding(there, running.Now + running.Reach, running.Dull, 1800f);
-            else ((AudioStreamPlayer)running.Player).VolumeDb = running.Now + gust;
+            if (running.Player is AudioStreamPlayer3D there)
+            {
+                Slide(running, there, step);
+                Sounding(there, running.Now + running.Reach - _hush, running.Dull, _he is null ? 1800f : running.From);
+            }
+            // What blows from everywhere is for the view from above; who sees with a man has a wind of his own: see Within.
+            else ((AudioStreamPlayer)running.Player).VolumeDb = running.Now + gust + (_share > 0f ? Mathf.LinearToDb(Math.Max(1f - _share, 1e-4f)) : 0f);
             if (!running.Ending || running.Now > Off + 0.5f) continue;
             running.Player.QueueFree();
             _loops.Remove(id);
@@ -538,6 +563,7 @@ public partial class Sound : Node
             else ((AudioStreamPlayer)voice.Player).Stop();
         foreach (var running in _loops.Values) if (IsInstanceValid(running.Player)) running.Player.QueueFree();
         _loops.Clear();
+        Hush();
         _due.Clear();
         if (_music is not null && IsInstanceValid(_music)) _music.Stop();
         _bed = _bedWanted = Off;
@@ -568,11 +594,16 @@ public partial class Sound : Node
         Bus("Effects", "Master");
         Bus("Music", "Master");
         Bus("Interface", "Master");
-        Bus("Quiet", "Effects", 6f, new AudioEffectCompressor { Sidechain = "Loud", Threshold = -18f, Ratio = 3f, AttackUs = 1500f, ReleaseMs = 450f });
+        Bus("Quiet", "Effects", 6f, new AudioEffectCompressor { Sidechain = "Loud", Threshold = -18f, Ratio = 3f, AttackUs = 1500f, ReleaseMs = 450f }, Shelf());
         Bus("QuietRoofed", "Quiet", 0f, Roof(0.16f));
-        Bus("Loud", "Effects", 5f);
+        // What he has on and in him, for whoever sees with him: nothing dulls it but what is louder.
+        Bus("Own", "Effects", 6f, new AudioEffectCompressor { Sidechain = "Loud", Threshold = -18f, Ratio = 3f, AttackUs = 1500f, ReleaseMs = 450f });
+        Bus("OwnRoofed", "Own", 0f, Roof(0.24f));
+        Bus("Loud", "Effects", 5f, Shelf());
         Bus("LoudRoofed", "Loud", 0f, Roof(0.14f));
         Bus("LoudShut", "Loud", -6f, new AudioEffectLowPassFilter { CutoffHz = 650f });
+        // Only for him: from above everything is as it was.
+        foreach (var name in new[] { "Quiet", "Loud" }) AudioServer.SetBusEffectEnabled(AudioServer.GetBusIndex(name), AudioServer.GetBusEffectCount(AudioServer.GetBusIndex(name)) - 1, false);
         if (AudioServer.GetBusEffectCount(0) == 0) AudioServer.AddBusEffect(0, new AudioEffectHardLimiter { CeilingDb = -1f, Release = 0.12f });
     }
 

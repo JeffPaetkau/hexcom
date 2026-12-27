@@ -346,7 +346,8 @@ public sealed partial class Playback
         });
 
         if (s.Kind == StepKind.Vault) Ear?.PlayAt(Cue.Vault, to);
-        else Ear?.Step(s.Kind == StepKind.Ladder ? Surface.Metal : Under(to), to + Vector3.Up * 0.1f, s.Stance == Stance.Crouching, ours ? 0f : 3f);
+        // He with whom one hears has his own boots to be heard, each as it comes down.
+        else if (Ear?.With != s.Soldier || actor.Figure is not SoldierFigure) Ear?.Step(s.Kind == StepKind.Ladder ? Surface.Metal : Under(to), to + Vector3.Up * 0.1f, s.Stance == Stance.Crouching, ours ? 0f : 3f);
     }
 
     /// <summary>How far each of them is from the middle of his place, on his way to a wall or away from one.</summary>
@@ -914,7 +915,7 @@ public sealed partial class Playback
             NoiseKind.Voice => Cue.RadioTheirs, NoiseKind.Door => Cue.DoorOpen, NoiseKind.Glass => Cue.GlassBreak, NoiseKind.Reload => Cue.Reload, NoiseKind.Pop => Cue.SmokePop,
             NoiseKind.Footsteps => Cue.StepConcrete, _ => (Cue?)null,
         };
-        if (cue is { } heard) Ear?.PlayAt(heard, at + Vector3.Up, n.Noise == NoiseKind.Footsteps ? 6f : 0f);
+        if (cue is { } heard) Ear?.Heard(heard, at + Vector3.Up, (float)n.Blur, n.Noise == NoiseKind.Footsteps ? 6f : 0f, n.Listeners.Contains);
         if (_stage.OwnOf(n.Listener) is { } listener)
         {
             // Somebody walking on is one thing heard, not one for each of his strides.

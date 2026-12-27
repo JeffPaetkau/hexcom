@@ -94,12 +94,24 @@ internal static class SoundTable
     };
     public static readonly Layer UnderEarth = new("under_earth", -4f, 0.08f, 2f), UnderConcrete = new("under_concrete", -5f, 0.08f, 2f), UnderSteel = new("under_steel", -2f, 0.07f, 2f);
 
+    // What is close to an ear: for whoever sees with him. The bed outside lies at about -38; what he does himself stays about it or under it, but for a hard run.
+    public static readonly Layer BreathIn = new("breath_in", -20f, 0.05f, 2.5f), BreathOut = new("breath_out", -18f, 0.05f, 2.5f),
+        PantIn = new("pant_in", -15f, 0.05f, 2f), PantOut = new("pant_out", -13f, 0.05f, 2f), BreathHurt = new("breath_hurt", -12f, 0.05f, 2f);
+    public static readonly Layer Cloth = new("webbing", -15f, 0.12f, 3f), Stiff = new("plates", -21f, 0.12f, 4f), Handling = new("handling", -17f, 0.07f, 3f), Stock = new("stock", -14f, 0.06f, 2f);
+    public static readonly Layer TreadDirt = new("step_dirt", -22f, 0.09f, 2.5f), TreadConcrete = new("step_concrete", -23f, 0.09f, 2.5f), TreadMetal = new("step_metal", -22f, 0.09f, 2.5f),
+        TreadLow = new("crouch_step", -20f, 0.09f, 2.5f);
+
+    /// <summary>How loud at the least it is what he heard by the rules, dB: some eight above the wind, which steps back for it besides.</summary>
+    public const float HeardLeast = -13f;
+    public const string RoomTone = "room_tone";
+    public const float RoomToneGain = -31f;
+
     // What the place answers a shot with.
     public static readonly Layer Yard = new("tail_yard", -5f, 0.06f), Open = new("tail_open", -4f, 0.06f), Room = new("tail_room", -3f, 0.05f), Slap = new("slap", -7f, 0.08f, 2f), Far = new("shot_far", 1f, 0.05f), FarBlast = new("grenade_far", 4f, 0.06f);
 
     public static readonly Dictionary<Loop, (string File, float Gain, float Carry)> Loops = new()
     {
-        [Loop.Wind] = ("wind", -28f, 0f), [Loop.Generator] = ("generator", -24f, 0.95f), [Loop.AlarmSiren] = ("alarm_siren", -10f, 0.5f),
+        [Loop.Wind] = ("wind", -28f, 0f), [Loop.Grass] = ("grass", -27f, 0f), [Loop.Generator] = ("generator", -24f, 0.95f), [Loop.AlarmSiren] = ("alarm_siren", -10f, 0.5f),
         [Loop.FieldHum] = ("field_hum", -26f, 1.4f), [Loop.DropShipIdle] = ("drop_ship_idle", -8f, 0.7f),
     };
 
@@ -107,5 +119,5 @@ internal static class SoundTable
     public const float BedGain = -8f;
 
     public static IEnumerable<string> Files => Cues.Values.SelectMany(r => r.Layers)
-        .Concat(Guns.Values.SelectMany(g => new[] { g.Crack, g.Body, g.Works }.OfType<Layer>())).Concat(Lands.Values.Select(l => l.Layer)).Concat(new[] { UnderEarth, UnderConcrete, UnderSteel, Yard, Open, Room, Slap, Far, FarBlast }).Select(l => l.File).Distinct();
+        .Concat(Guns.Values.SelectMany(g => new[] { g.Crack, g.Body, g.Works }.OfType<Layer>())).Concat(Lands.Values.Select(l => l.Layer)).Concat(new[] { UnderEarth, UnderConcrete, UnderSteel, Yard, Open, Room, Slap, Far, FarBlast, BreathIn, BreathOut, PantIn, PantOut, BreathHurt, Handling, Stock }).Select(l => l.File).Concat(new[] { RoomTone, "grass" }).Distinct();
 }

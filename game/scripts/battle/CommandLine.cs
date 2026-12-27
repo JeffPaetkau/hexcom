@@ -39,6 +39,7 @@ public sealed class CommandLine
         Difficulty = Text("--difficulty") switch { "easy" => 0, "hard" => 2, "normal" => 1, _ => null };
         Way = Text("--way");
         SoundTest = Text("--sound-test");
+        WithHim = Has("--with-him");
         SoundCheck = Has("--sound-check") || Has("--unseen-test") || SoundTest is not null;
         Careful = Has("--careful") || Has("--switch");
         Switch = Has("--switch");
@@ -136,6 +137,9 @@ public sealed class CommandLine
 
     /// <summary>Write the sounds of a raid to this file, in about a minute, and quit.</summary>
     public string? SoundTest { get; }
+
+    /// <summary>With it: what one of ours hears, and not what is heard from above.</summary>
+    public bool WithHim { get; }
 
     /// <summary>Shots and what they hit, staged and drawn picture by picture.</summary>
     public bool FilmShots { get; }

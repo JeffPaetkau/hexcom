@@ -64,7 +64,7 @@ bash run.sh 110 headless --auto --seed 11                            # a whole m
 bash run.sh 75 --scenario firefight --auto --size 4k --measure       # frame times and hitches; --trials finds what costs them, --stalls (with --auto --read 6: a raid from the briefing) says what was in every frame over 25 ms, and how long the loading took
 bash run.sh 60 --scenario shot --seed 3 --hand-test                  # made-up mouse and keys through a turn (or headless, in about four minutes); with --scenario round: a grenade past a corner; with --behind-test: seeing with the soldier
 bash run.sh 60 --auto --scenario firefight --sound-check             # what is playing, printed; nothing is heard
-bash tools/sound/test.sh shots/raid.wav                                 # a minute of a raid to listen to
+bash tools/sound/test.sh shots/raid.wav                                 # a minute of a raid to listen to; --with-him: what one of ours hears
 bash run.sh 40 --quit-test briefing                                  # leaves at a bad moment, for a clean end: briefing, or with --skip-briefing: menu or close
 ```
 
