@@ -1074,11 +1074,18 @@ public partial class RaidScene : Node3D
         }
     }
 
+    private (int Round, int Soldier) _greeted;
+
     private void Open()
     {
         using var part = Stalls.Of("raid.open");
         Lap("before opening");
         _intent.Reopen();
+        if (_battle.Active is { } up && _greeted != (_battle.Round, up.Id))
+        {
+            _greeted = (_battle.Round, up.Id);
+            _eye.Greet(_footing.At(up.Hex), settled: true);
+        }
         Lap("reopen");
         // Somebody who knows of him has him in view: that is what the smoke is for.
         var pressed = _battle.Active!.Smokes > 0 && _battle.Active.Ap >= 40 && _stage.Contacts.Any(c => c.InView && c.Mind.Noticed is >= Rung.Searching);

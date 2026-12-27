@@ -355,8 +355,17 @@ public sealed partial class HandTest : Node
                 await Ours();
                 var who = _referee.View.Active;
                 await Frames(25);
+                // As a player does it: the camera pushed far off somebody's shoulder a moment before the turn is ended.
+                if (_camera.Holder is not { Holding: true }) { _camera.Set(new Vector2(_camera.Focus.X + 45f, _camera.Focus.Z + 30f)); Button(MouseButton.WheelDown, true); Button(MouseButton.WheelUp, true); await Frames(5); }
                 await Press(Key.Backspace);
                 Check("Backspace ends the turn", _referee.Busy || _referee.View.Active != who || !_intent.Open);
+                await Ours();
+                if (_referee.Battle.Phase == Phase.Over || _camera.Holder is { Holding: true } || _referee.View.Active is not { } next || _cast.Of(next.Id) is not { } called) continue;
+                // The rules are a turn ahead of the picture; the camera sets off when the picture gets there.
+                var middle = new Rect2(0.35f, 0.36f, 0.3f, 0.34f);
+                Vector2 Seen() => _camera.Lens.UnprojectPosition(called.Feet) / _camera.Lens.GetViewport().GetVisibleRect().Size;
+                for (var began = Time.GetTicksMsec(); Time.GetTicksMsec() - began < 5000 && !(_intent.Open && !_camera.Gliding && middle.HasPoint(Seen()));) await Frames(1);
+                Check("the camera goes to whoever is up", middle.HasPoint(Seen()), $"{next.Name} at {Seen()}");
             }
         }
         catch (Exception e)

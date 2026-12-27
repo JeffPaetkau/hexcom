@@ -51,7 +51,7 @@ public sealed partial class Playback
         switch (e)
         {
             case TurnBegan t when _stage.OwnOf(t.Soldier) is { } own:
-                _eye.Greet(At(own.Hex), Goal(At(own.Hex)));
+                _eye.Greet(At(own.Hex));
                 return false;
             case Stepped s when _stage.IsOurs(s.Soldier):
                 _eye.Keep(s.ToSpot.ToVector());
@@ -88,14 +88,6 @@ public sealed partial class Playback
     private bool Worth(ContactChanged c)
         => _stage.Mission is not { AlarmRaised: true } && !_stage.Fighting
             || _stage.OwnOf(c.Observer) is { } observer && At(observer.Hex).DistanceTo(At(c.Contact.Place)) < 22f;
-
-    /// <summary>Where the squad is headed: the core, and once they have it the nearest way out.</summary>
-    private Vector3 Goal(Vector3 from)
-    {
-        if (_stage.Mission is not { } mission) return from;
-        if (mission.Core is CoreState.InPlace or CoreState.Dropped && mission.CoreAt is { } core) return At(core);
-        return mission.Exits.Select(x => new Vector3((float)x.At.X, from.Y, (float)x.At.Z)).OrderBy(from.DistanceTo).FirstOrDefault(from);
-    }
 
     /// <summary>How long the siren is heard at full strength, and how long it takes to die away: real seconds, whatever the speed of play.</summary>
     private const float SirenSeconds = 3.5f, SirenFades = 3.5f;
