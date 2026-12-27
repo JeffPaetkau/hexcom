@@ -3,6 +3,8 @@
 Jeff, after finishing the first raid (2026-12-26): "Felt cartoonish but I'm going for more photorealistic (focus on this!). Not just the look
 of the models but the sound effects and movement." This page says what that means here. It wins over older notes about style.
 
+Later the same evening, shown the new station: "For the look the setting wasn't the biggest issue. It was the units." **Soldiers come first.**
+
 **The test.** Put a frame, with the HUD off, beside footage of a real place filmed from a drone or a mast at the same height and hour. Whatever gives
 the game away first is the next thing to mend. The same for sound with the eyes shut, and for movement with the picture blurred.
 
