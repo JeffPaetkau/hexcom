@@ -212,12 +212,13 @@ should usually put a healthy one down in one action: each further round of a bur
 is still no stealth game: each of these is for one moment, runs out, and can go wrong. Each has its own switch in `QuietRules` [all trial]:
 
 - **Knife**, 25 points with the turn: somebody in the next hex, or the next but one with a last step at its usual price (right behind a man he would be
-  heard), who has no idea of him, and then it is sure; or who is awake and reached from behind
-  (75%), from the side (55%) or while he still stares (50%). If it fails he cries out and is in the fight. The struggle is heard 3.5 m, the fall 6 m,
-  and there is no cry. A man who looks at his attacker is not to be had that way. Guards may do it to ours.
+  heard). It is sure if the man has no idea of him; if he is awake it is a struggle, 75% from behind, 55% from the side and 50% while he still stares. If
+  it fails he cries out and is in the fight. The struggle is heard 3.5 m, the fall 6 m, and there is no cry. A man who looks at his attacker is not to be
+  had that way. Guards may do it to ours.
 - **Silenced pistol**, beside the rifle, ours only, eight rounds and one magazine: aimed (45, and 5 to draw it) at somebody within 15 m who suspects
-  nothing it puts him down if it hits, about nine times in ten at 5 m, three in four at 10, even at 15. So does any hit with it within 8 m on a guard who has just been startled and is not through with what he does about it, or who has only heard a door. In a fight it does 10 a hit against the
-  rifle's 14. Heard 14 m, without a flash; further off nobody knows of it. The raid stays a secret.
+  nothing it puts him down if it hits: 95% at 5 m, about 80 at 10, 55 at 15. So does any hit with it within 8 m on a guard who has just been startled and
+  is not through with what he does about it, or who has only heard a door. In a fight it does 10 a hit against the rifle's 14. Heard 14 m, without a
+  flash; further off nobody knows of it. The raid stays a secret.
 - **Gas**, one canister each for two of ours, 30 points, thrown as a grenade is. It takes a room at once (60 square metres of floor, through open doors
   too) and stands three rounds, two with a door open on it. Whoever breathes it coughs: he cannot call, reach for the alarm, aim or act out of turn, and has
   half a turn. If his turn begins in it he is out cold for the rest of the raid: down, not killed. In the open it only makes them cough and is gone next
