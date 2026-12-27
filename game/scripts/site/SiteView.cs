@@ -40,7 +40,6 @@ public partial class SiteView : Node3D
     private Node3D _core = null!;
     private MeshInstance3D _ring = null!;
     private Vector3? _camera;
-    private readonly List<OmniLight3D> _batteries = new();
     private float _alarm, _alarmTo;
     private string? _hovered;
 
@@ -250,10 +249,8 @@ public partial class SiteView : Node3D
             _relay?.Power(_power);
             foreach (var (light, energy) in _powered) light.LightEnergy = energy * Mathf.Lerp(light.Name.ToString().StartsWith("in-") ? 0.35f : 0f, 1f, shown);
             foreach (var node in _live) node.Visible = shown > 0.3f;
-            foreach (var red in _batteries) red.Visible = _power < 0.5f;
-            // The eye misses the lamps: the whole evening goes a stop darker and a shade bluer.
-            (Sun.LightEnergy, Air.AmbientLightEnergy) = (Mathf.Lerp(0.85f, 1.7f, shown), Mathf.Lerp(1.15f, 1.55f, shown));
-            foreach (var (light, _) in _powered) light.LightColor = light.Name.ToString().StartsWith("in-") && _power < 0.5f ? new Color(1f, 0.34f, 0.24f) : light.GetMeta("hue").AsColor();
+            // It is day: the light outside does not care. Only the rooms and the lamps go.
+            foreach (var (light, _) in _powered) light.LightColor = light.Name.ToString().StartsWith("in-") && _power < 0.5f ? new Color(1f, 0.55f, 0.36f) : light.GetMeta("hue").AsColor();
         }
         foreach (var beacon in _beacons)
         {
@@ -349,7 +346,7 @@ public partial class SiteView : Node3D
                 var home = Site.Buildings.First(b => Plan.Inside(b.Outline, lamp.At)).Id;
                 var light = new OmniLight3D
                 {
-                    Name = lamp.Id, Position = at - Vector3.Up * 0.3f, LightColor = hue, LightEnergy = 2.3f, OmniRange = reach * 1.15f, OmniAttenuation = 1.1f,
+                    Name = lamp.Id, Position = at - Vector3.Up * 0.3f, LightColor = hue, LightEnergy = 1.1f, OmniRange = reach * 1.15f, OmniAttenuation = 1.1f,
                     LightCullMask = MovingLayer | IndoorLayer, Visible = false, LightSpecular = 0.6f,
                 };
                 AddChild(light);
@@ -362,41 +359,22 @@ public partial class SiteView : Node3D
 
             if (lamp.Id.StartsWith("mast"))
             {
-                var shadowed = lamp.Id is "mast-gate" or "mast-yard" or "mast-pad-a";
-                Shine(new SpotLight3D
-                {
-                    Name = lamp.Id, Position = at - Vector3.Up * 0.2f, RotationDegrees = new Vector3(-90, 0, 0), LightColor = hue, LightEnergy = 9f, SpotRange = (float)lamp.Height + reach * 0.85f,
-                    SpotAngle = 66f, SpotAngleAttenuation = 0.9f, SpotAttenuation = 0.9f, LightCullMask = MovingLayer | OutdoorLayer, ShadowEnabled = shadowed, ShadowBias = 0.04f, LightSpecular = 0.7f,
-                });
-                var cone = Cone(at - Vector3.Up * 0.15f, (float)lamp.Height * 0.92f, 0.45f, (float)lamp.Height * 0.72f, hue, 0.11f);
-                AddChild(cone);
-                _live.Add(cone);
+                // By day a flood lamp lights nothing: only its lens is seen to be on.
                 continue;
             }
+            if (lamp.Colour == "red") continue;
             Shine(new OmniLight3D
             {
-                Name = lamp.Id, Position = at, LightColor = hue, LightEnergy = lamp.Colour == "red" ? 0.35f : 2.4f, OmniRange = reach, OmniAttenuation = 1.2f,
+                Name = lamp.Id, Position = at, LightColor = hue, LightEnergy = 0.7f, OmniRange = Mathf.Min(reach, 5f), OmniAttenuation = 1.2f,
                 LightCullMask = MovingLayer | OutdoorLayer, LightSpecular = 0.5f,
             });
-        }
-
-        // Red battery lamps over the way in and in the middle of each building: all there is once the generators are off.
-        foreach (var lamp in Site.Lamps.Where(l => l.Id is "main-front" or "main-porch" or "gatehouse" or "tower" or "mast-gate" or "mast-yard" or "mast-pad-a"))
-        {
-            var red = new OmniLight3D
-            {
-                Name = $"battery_{lamp.Id}", Position = new Vector3((float)lamp.At.X, GroundAt((float)lamp.At.X, (float)lamp.At.Z) + Mathf.Min((float)lamp.Height, 3f), (float)lamp.At.Z),
-                LightColor = new Color(1f, 0.20f, 0.11f), LightEnergy = 1.5f, OmniRange = 6.5f, OmniAttenuation = 1.1f, LightCullMask = MovingLayer | OutdoorLayer, LightSpecular = 0.4f, Visible = false,
-            };
-            AddChild(red);
-            _batteries.Add(red);
         }
 
         foreach (var (at, reach) in new[] { (Lamp("tower"), 26f), (Lamp("main-front") + new Vector3(0, 1.6f, 0), 22f), (Lamp("gatehouse") + new Vector3(0, 1.0f, 0), 18f) })
         {
             var turn = new Node3D { Name = "beacon", Position = at, Visible = false };
             foreach (var side in new[] { 0f, 180f })
-                turn.AddChild(new SpotLight3D { RotationDegrees = new Vector3(-16, side, 0), LightColor = new Color(1f, 0.10f, 0.05f), LightEnergy = 14f, SpotRange = reach, SpotAngle = 30f, SpotAttenuation = 0.7f, LightCullMask = MovingLayer | OutdoorLayer });
+                turn.AddChild(new SpotLight3D { RotationDegrees = new Vector3(-16, side, 0), LightColor = new Color(1f, 0.10f, 0.05f), LightEnergy = 5f, SpotRange = reach * 0.6f, SpotAngle = 26f, SpotAttenuation = 0.7f, LightCullMask = MovingLayer | OutdoorLayer });
             AddChild(turn);
             _beacons.Add(turn);
         }
@@ -415,19 +393,6 @@ public partial class SiteView : Node3D
         }
     }
 
-    private MeshInstance3D Cone(Vector3 at, float height, float top, float bottom, Color hue, float strength)
-    {
-        var cone = new MeshInstance3D
-        {
-            Name = $"beam_{at.X:F0}_{at.Z:F0}",
-            Mesh = new CylinderMesh { TopRadius = top, BottomRadius = bottom, Height = height, CapTop = false, CapBottom = false, RadialSegments = 32, Rings = 1 },
-            Position = at - Vector3.Up * height / 2, MaterialOverride = _paints.Beam, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Layers = OutdoorLayer,
-        };
-        cone.SetInstanceShaderParameter("hue", hue);
-        cone.SetInstanceShaderParameter("strength", strength);
-        return cone;
-    }
-
     private Node3D BuildCore()
     {
         var node = new Node3D { Name = "core" };
@@ -436,7 +401,7 @@ public partial class SiteView : Node3D
         var kit = new Kit();
         Parts.Core(kit);
         node.AddChild(kit.Node("core_cell", _paints.Inside, _paints.Decals, IndoorLayer)!);
-        node.AddChild(new OmniLight3D { Position = Vector3.Up * 0.35f, LightColor = new Color(0.4f, 0.9f, 1f), LightEnergy = 1.6f, OmniRange = 3.2f, LightCullMask = MovingLayer | IndoorLayer });
+        node.AddChild(new OmniLight3D { Position = Vector3.Up * 0.35f, LightColor = new Color(0.80f, 0.93f, 1f), LightEnergy = 0.8f, OmniRange = 2.6f, LightCullMask = MovingLayer | IndoorLayer });
         return node;
     }
 
@@ -447,42 +412,43 @@ public partial class SiteView : Node3D
         MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(0.4f, 0.95f, 1f), EmissionEnabled = true, Emission = new Color(0.3f, 0.9f, 1f), EmissionEnergyMultiplier = 1.5f },
     };
 
+    private const float SunEnergy = 2.1f, SkyEnergy = 0.95f;
+
     private void BuildSky()
     {
-        // Low in the west-south-west: long shadows, but short enough that the yard between buildings is still lit.
-        const float bearing = 248f, height = 21f;
+        // Half way down in the west-south-west, behind thin cloud: shadows as long as what casts them, soft at the edge and never black.
+        const float bearing = 246f, height = 33f;
         float b = Mathf.DegToRad(bearing), h = Mathf.DegToRad(height);
         var to = new Vector3(Mathf.Sin(b) * Mathf.Cos(h), Mathf.Sin(h), -Mathf.Cos(b) * Mathf.Cos(h));
 
         Sun = new DirectionalLight3D
         {
-            Name = "sun", LightColor = new Color(1f, 0.85f, 0.68f), LightEnergy = 1.7f, ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits,
-            DirectionalShadowMaxDistance = 130f, DirectionalShadowSplit1 = 0.35f, ShadowBias = 0.04f, ShadowNormalBias = 1.2f, ShadowBlur = 1.2f, LightAngularDistance = 0f,
+            Name = "sun", LightColor = new Color(1f, 0.945f, 0.87f), LightEnergy = SunEnergy, ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits,
+            DirectionalShadowMaxDistance = 130f, DirectionalShadowSplit1 = 0.35f, ShadowBias = 0.04f, ShadowNormalBias = 1.2f, ShadowBlur = 2.2f, LightAngularDistance = 0f,
             DirectionalShadowBlendSplits = false, LightSpecular = 0.8f, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
         };
         AddChild(Sun);
         Sun.LookAtFromPosition(to * 50, Vector3.Zero, Vector3.Up);
 
-        var sky = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/site_sky.gdshader") };
-        sky.SetShaderParameter("noise_map", GD.Load<Texture2D>("res://assets/site/site_noise.png"));
-        sky.SetShaderParameter("sun_to", to with { Y = 0.05f });
+        // The photographed sky was brightest at 216 degrees; it is turned until that is where the sun stands.
+        var sky = new PanoramaSkyMaterial { Panorama = GD.Load<Texture2D>(SkyLight.File) };
 
         Air = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
+            SkyRotation = new Vector3(0, -Mathf.DegToRad(bearing - 216.2f), 0),
             Sky = new Sky { SkyMaterial = sky, ProcessMode = Sky.ProcessModeEnum.Quality, RadianceSize = Sky.RadianceSizeEnum.Size256 },
             AmbientLightSource = Godot.Environment.AmbientSource.Sky,
-            AmbientLightEnergy = 1.55f,
-            AmbientLightSkyContribution = 0.30f,
-            AmbientLightColor = new Color(0.44f, 0.57f, 0.76f),
+            AmbientLightEnergy = SkyEnergy,
+            AmbientLightSkyContribution = 1f,
             ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
             TonemapMode = Godot.Environment.ToneMapper.Agx,
-            TonemapExposure = 1.15f,
-            GlowEnabled = true, GlowIntensity = 0.55f, GlowStrength = 1.0f, GlowBloom = 0.02f, GlowHdrThreshold = 1.1f, GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Softlight,
+            TonemapExposure = 1.0f,
+            GlowEnabled = false,
             // No ambient occlusion pass: what stands on the ground is seated by a baked map (SiteGround.Contact), and the pass cost 1.5 ms to add nothing seen.
             SsaoEnabled = false,
-            FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Exponential, FogDensity = 0.0011f, FogLightColor = new Color(0.46f, 0.47f, 0.51f), FogAerialPerspective = 0.5f, FogSkyAffect = 0f, FogSunScatter = 0.12f,
-            AdjustmentEnabled = true, AdjustmentContrast = 1.08f, AdjustmentSaturation = 1.0f,
+            FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Exponential, FogDensity = 0.0009f, FogLightColor = new Color(0.70f, 0.715f, 0.73f), FogAerialPerspective = 0.5f, FogSkyAffect = 0f, FogSunScatter = 0.12f,
+            AdjustmentEnabled = true, AdjustmentContrast = 1.06f, AdjustmentSaturation = 1.0f,
         };
         // Dusk shadows are long and soft-edged anyway; the cheap filter over a smaller map looks the same from where a commander sits.
         RenderingServer.DirectionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftLow);

@@ -5,7 +5,13 @@ using Godot;
 namespace Hexcom.Game.SiteParts;
 
 /// <summary>What a surface is made of: a square of the texture arrays. The order is make_textures.py's.</summary>
-internal enum Stuff { Concrete, Paint, Steel, Dark, Tread, Grille, Cloth, Rock, Dirt, Gravel }
+internal enum Stuff
+{
+    Concrete, Paint, Steel, Dark, Tread, Grille, Cloth, Rock, Dirt, Gravel,
+    /// <summary>Pressed container side, box-profile sheet and old corrugated iron, all with their ribs upright.</summary>
+    Container, Sheet, Iron,
+    Cast, Blockwork, Asphalt, SlabWall, Rust, Plate, Peeling,
+}
 
 /// <summary>How a lit surface behaves: steady, red in an alarm, a slow blink, a flicker, or only lit in an alarm.</summary>
 internal enum Lit { Steady, Strip, Blink, Flicker, AlarmOnly }
@@ -334,6 +340,31 @@ internal sealed class Kit
             Triangle(ring[i, s], ring[i, q], ring[i + 1, q], outward);
             Triangle(ring[i, s], ring[i + 1, q], ring[i + 1, s], outward);
         }
+    }
+
+    /// <summary>
+    /// A scanned thing (<see cref="Scans"/>), stretched to a size, on its own foot at a point and turned. The tint multiplies its colours: half grey leaves them alone.
+    /// </summary>
+    public void Scan(string id, Vector3 foot, Vector3 size, float turnDegrees = 0f, Color? tint = null)
+        => Scan(id, new Transform3D(new Basis(Vector3.Up, -Mathf.DegToRad(turnDegrees)), foot), size, tint);
+
+    public void Scan(string id, Transform3D at, Vector3? size = null, Color? tint = null)
+    {
+        var scan = Scans.Of(id);
+        var by = (size ?? scan.Size) / scan.Size;
+        var (whole, c, first) = (Frame * at, tint ?? new Color(0.5f, 0.5f, 0.5f), _v.Count);
+        for (var i = 0; i < scan.V.Length; i++)
+        {
+            _v.Add(whole * (scan.V[i] * by));
+            _n.Add((whole.Basis * (scan.N[i] / by)).Normalized());
+            var t = (whole.Basis * (new Vector3(scan.T[i * 4], scan.T[i * 4 + 1], scan.T[i * 4 + 2]) * by)).Normalized();
+            _t.Add(t.X); _t.Add(t.Y); _t.Add(t.Z); _t.Add(scan.T[i * 4 + 3]);
+            _c.Add(new Color(c.R, c.G, c.B, 0));
+            _uv.Add(scan.Uv[i]);
+            _uv2.Add(new Vector2(_v[^1].Y - Floor, 0));
+            _x.Add((byte)(Scans.First + scan.Layer[i])); _x.Add(0); _x.Add(0); _x.Add(0);
+        }
+        foreach (var i in scan.I) _i.Add(first + i);
     }
 
     // Decals -----------------------------------------------------------------------------------------------------------------------

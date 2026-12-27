@@ -8,7 +8,7 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 instance uniform float cut_at = 100.0;
 instance uniform float fade = 0.0;
 instance uniform float hover = 0.0;
-uniform vec3 section_colour : source_color = vec3(0.44, 0.46, 0.485);
+uniform vec3 section_colour : source_color = vec3(0.30, 0.29, 0.28);
 
 varying float pressed;
 
@@ -34,7 +34,7 @@ void fragment() {
 	float rough, metal, shade;
 	kit_surface(UV, UV2, COLOR, albedo, bump, rough, metal, shade, light);
 	NORMAL = normalize(TANGENT * bump.x + BINORMAL * bump.y + NORMAL * bump.z);
-	EMISSION = light + vec3(0.10, 0.75, 0.85) * hover * (0.35 + 0.15 * sin(TIME * 6.0));
+	EMISSION = light + vec3(0.55, 0.60, 0.62) * hover * 0.35;
 	SPECULAR = 0.4;
 	AO = shade;
 	if (pressed > 0.999) {

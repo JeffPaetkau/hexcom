@@ -22,8 +22,10 @@ internal sealed class Paints
 
     public Paints()
     {
-        var albedo = GD.Load<TextureLayered>("res://assets/site/site_albedo.png");
-        var surface = GD.Load<TextureLayered>("res://assets/site/site_surface.png");
+        var albedo = GD.Load<TextureLayered>("res://assets/site/site_albedo.webp");
+        var surface = GD.Load<TextureLayered>("res://assets/site/site_surface.webp");
+        var scans = GD.Load<TextureLayered>("res://assets/site/scans_colour.webp");
+        var scanned = GD.Load<TextureLayered>("res://assets/site/scans_surface.webp");
         var noise = GD.Load<Texture2D>("res://assets/site/site_noise.png");
 
         ShaderMaterial Of(string shader)
@@ -32,6 +34,11 @@ internal sealed class Paints
             m.SetShaderParameter("albedo_map", albedo);
             m.SetShaderParameter("surface_map", surface);
             m.SetShaderParameter("noise_map", noise);
+            if (shader is "site_kit" or "site_wall")
+            {
+                m.SetShaderParameter("scan_colour", scans);
+                m.SetShaderParameter("scan_surface", scanned);
+            }
             return m;
         }
 
@@ -103,11 +110,11 @@ internal sealed class Paints
     /// <summary>The colour a lamp of a given name throws.</summary>
     public static Color LampColour(string name) => name switch
     {
-        "warm" => C(1.0f, 0.71f, 0.40f),
-        "cyan" => C(0.42f, 0.85f, 1.0f),
+        "warm" => C(1.0f, 0.84f, 0.66f),
+        "cyan" => C(0.90f, 0.96f, 1.0f),
         "red" => C(1.0f, 0.20f, 0.10f),
         _ => C(0.88f, 0.94f, 1.0f),
     };
 
-    public static Finish LampFinish(string name) => name switch { "warm" => WarmLight, "cyan" => CyanLight, "red" => RedBlink, _ => WhiteLight };
+    public static Finish LampFinish(string name) => name switch { "warm" => WarmLight, "red" => RedBlink, _ => WhiteLight };
 }

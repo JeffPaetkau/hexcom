@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Godot;
+using Hexcom.Game.SiteParts;
+using Hexcom.Game.SiteParts;
 using Hexcom.Game.Soldiers;
 using Hexcom.Rules.Sites;
 
@@ -14,7 +16,7 @@ namespace Hexcom.Game;
 /// <remarks>
 /// For pictures, after <c>--</c>: <c>--shot out.png</c>, <c>--focus x,z</c>, <c>--yaw</c>, <c>--pitch</c>, <c>--zoom</c>; or a free camera with
 /// <c>--eye x,y,z --at x,y,z --fov 40</c>. <c>--open main,barracks</c> takes roofs off, <c>--doors</c> opens doors, <c>--alarm</c>, <c>--break</c>, <c>--taken</c>,
-/// <c>--people</c> stands dummies at the places, <c>--foes</c> their soldiers beside every pod, <c>--size 1920x1080</c>. <c>--bench</c> draws at 3840 by 2160 with FSR at 0.67 off the screen and prints frame times. <c>--batch file</c> takes a picture for each line of arguments in a file.
+/// <c>--people</c> stands dummies at the places, <c>--foes</c> their soldiers beside every pod, <c>--size 1920x1080</c>. <c>--bench</c> draws at 3840 by 2160 with FSR at 0.67 off the screen and prints frame times. <c>--bake folder</c> paints the ground again from the scanned textures, to be done whenever anything in the outpost has moved; <c>--pack folder</c> and <c>--sky file</c> boil down the scanned models and the sky. <c>--batch file</c> takes a picture for each line of arguments in a file.
 /// </remarks>
 public partial class SiteDemo : Node3D
 {
@@ -52,6 +54,7 @@ public partial class SiteDemo : Node3D
             window.SetFlag(Window.Flags.NoFocus, true);
         }
 
+        if (Tools()) return;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var site = Outpost.Build();
         _view = new SiteView(site);
@@ -88,6 +91,19 @@ public partial class SiteDemo : Node3D
         if (Has("--trials")) StartTrials();
         if (OS.GetCmdlineUserArgs().Contains("--people")) People(host, site);
         if (OS.GetCmdlineUserArgs().Contains("--foes")) Foes(host, site);
+    }
+
+    /// <summary>The workshop: making the files the site is drawn from. Runs without a window (<c>--headless</c>).</summary>
+    private bool Tools()
+    {
+        var into = ProjectSettings.GlobalizePath("res://assets/site");
+        if (Value("--pack") is { } models) Scans.Pack(models, into);
+        else if (Value("--sky") is { } sky) SkyLight.Pack(sky, into);
+        else if (Value("--bake") is { } scans) GroundPaint.Bake(Outpost.Build(), into, scans, Value("--side") is { } side ? int.Parse(side) : 4096);
+        else return false;
+        SetProcess(false);
+        GetTree().Quit();
+        return true;
     }
 
     /// <summary>Put the camera and the site as the arguments ask.</summary>

@@ -1,17 +1,19 @@
-"""Makes the outpost's textures: python make_textures.py <the sgt_morgan assets/textures folder>.
+"""Makes the outpost's textures: python make_textures.py <the sgt_morgan assets/textures folder> <the Poly Haven textures folder>.
 
-Surfaces go into two tall atlases that Godot imports as texture arrays, one square a layer (see LAYERS):
-  site_albedo.png  colour as a multiplier: mid grey leaves the paint in the mesh alone
-  site_surface.png normal x, normal y, roughness, height
-Dirt and rock are made here from noise; the rest are CC0 photographs, shrunk and evened out. site_decals.png is lettering and marks.
+Surfaces go into two sheets, four squares across, that Godot imports as texture arrays, one square a layer (see LAYERS):
+  site_albedo.webp  colour as a multiplier: mid grey leaves the paint in the mesh alone
+  site_surface.webp normal x, normal y, roughness, height
+Nearly all of them are CC0 scans, shrunk and evened out so that the repeat does not show; chequer plate and louvres are drawn here.
+site_decals.png is lettering and marks.
 """
 import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-SRC = sys.argv[1]
+SRC, SCANS = (sys.argv[1:3] + ["", ""])[:2]
 N = 1024
-LAYERS = ["concrete", "paint", "steel", "dark", "tread", "grille", "cloth", "rock", "dirt", "gravel"]
+LAYERS = ["concrete", "paint", "steel", "dark", "tread", "grille", "cloth", "rock", "dirt", "gravel",
+          "container", "sheet", "iron", "cast", "blockwork", "asphalt", "slabwall", "rust", "plate", "peeling"]
 rng = np.random.default_rng(7)
 
 
@@ -99,8 +101,8 @@ def even(rgb, strength=1.0, keep=0.35):
     return np.clip(.5 + (flat - 1) * .5 * strength, 0, 1)
 
 
-def photo(colour, nor, rough, height=None, strength=1.0, rough_to=(.35, .8)):
-    a = even(load(colour), strength)
+def photo(colour, nor, rough, height=None, strength=1.0, rough_to=(.35, .8), keep=.35):
+    a = even(load(colour), strength, keep)
     n = load(nor)
     r = load(rough, "L")
     lo, hi = np.percentile(r, [2, 98])
@@ -110,70 +112,6 @@ def photo(colour, nor, rough, height=None, strength=1.0, rough_to=(.35, .8)):
 
 
 def grey(v): return np.repeat(v[..., None], 3, 2)
-
-
-def dirt():
-    """Packed dust with stones trodden into it, four metres a tile."""
-    base, fine, mid = noise(2.2, seed=11), noise(1.0, seed=12, low=30), noise(1.8, seed=13, low=4)
-    h = .55 * base + .22 * mid + .12 * fine
-    col = np.stack([.50 + .16 * (mid - .5) + .10 * (fine - .5), .50 + .15 * (mid - .5) + .10 * (fine - .5), .50 + .11 * (mid - .5) + .11 * (fine - .5)], 2)
-    for count, size, seed, lift in ((7000, 3.6, 21, .14), (1500, 6.5, 22, .22), (130, 12, 23, .34)):
-        f1, f2, who = cells(count, seed=seed, squash=1.3)
-        f1, who = ragged((f1, who), size * .30, seed * 7, low=N / size / 6)
-        r = np.random.default_rng(seed)
-        radius = size * (r.random(count) ** 1.8 * .9 + .25)[who]
-        radius *= (noise(1.4, seed=31) > .3) * .6 + .4
-        dome = np.sqrt(np.clip(1 - (f1 / radius) ** 2, 0, 1))
-        rim = smooth(1.7, 1.0, f1 / radius) * (dome == 0)
-        h += dome * lift - rim * .05
-        shade = (.4 + .26 * r.random(count))[who][..., None] * (np.array([1.03, 1, .96]) + .06 * (r.random((count, 3)) - .5)[who])
-        on = (dome > .15)[..., None]
-        col = np.where(on, col * .25 + shade * .75, col) * (1 - .35 * rim[..., None])
-    f1, f2, _ = cells(46, seed=41)
-    f1, f2 = ragged((f1, f2), 22, 44)
-    crack = smooth(3.4, .6, (f2 - f1) + 5 * (noise(1.6, seed=42, low=6) - .5)) * smooth(.5, .72, noise(2.4, seed=43))
-    h -= crack * .22
-    col *= 1 - .4 * crack[..., None]
-    # Softened before its slopes are taken: grain a texel wide, under a sun this low, turns into black pepper.
-    h = np.real(np.fft.ifft2(np.fft.fft2(h) * np.exp(-2 * (np.pi * 1.6) ** 2 * (np.fft.fftfreq(N)[:, None] ** 2 + np.fft.fftfreq(N)[None, :] ** 2))))
-    nx, ny = normal(ranks(h), .06, 4)
-    return np.clip(col, 0, 1), np.dstack([nx, ny, .86 + .12 * fine, ranks(h)])
-
-
-def gravel():
-    """Broken stone, two and a half metres a tile."""
-    h = .2 * noise(2, seed=51)
-    col = grey(.34 + .14 * noise(1.2, seed=52, low=12))
-    for count, size, seed, lift in ((9000, 6, 61, .35), (3200, 11, 62, .6), (500, 20, 63, 1.0)):
-        f1, f2, who = cells(count, seed=seed, squash=1.15)
-        r = np.random.default_rng(seed)
-        edge = np.clip((f2 - f1) / size, 0, 1)
-        live = (r.random(count) < (.9 if size < 10 else .5))[who]
-        stone = smooth(.05, .45, edge) * live * np.clip(1.3 - f1 / (size * 1.6), 0, 1)
-        facet = (r.random((count, 2)) - .5)[who]
-        yy, xx = np.mgrid[0:N, 0:N]
-        h = np.maximum(h, stone * lift * (.75 + .4 * r.random(count)[who]))
-        shade = (.36 + .4 * r.random(count))[who][..., None] * (np.array([1.04, 1, .95]) + .1 * (r.random((count, 3)) - .5)[who])
-        col = np.where((stone > .25)[..., None], shade * (.75 + .25 * stone[..., None]), col)
-    nx, ny = normal(h, .05, 2.5)
-    return np.clip(col, 0, 1), np.dstack([nx, ny, np.full((N, N), .88), ranks(h)])
-
-
-def rock():
-    """Weathered sandstone in beds, three metres a tile."""
-    yy = np.mgrid[0:N, 0:N][0] / N
-    warp = noise(2.6, seed=71)
-    beds = np.zeros((N, N))
-    for k, a in ((5, .5), (11, .3), (23, .2)): beds += a * (np.abs(((yy * k + warp * k * .22) % 1) - .5) * 2) ** .6
-    f1, f2, who = cells(34, seed=72, squash=2.4)
-    f1, f2, who = ragged((f1, f2, who), 46, 78, low=3)
-    crack = smooth(6, .5, f2 - f1) * smooth(.45, .7, noise(2.2, seed=73, low=3))
-    fine = noise(1.1, seed=74, low=24)
-    h = .45 * beds + .35 * noise(2, seed=75) + .12 * fine - .5 * crack + .12 * np.random.default_rng(72).random(34)[who]
-    tone = .5 + .2 * (beds - .5) + .13 * (fine - .5) + .14 * (noise(2.2, seed=76) - .5)
-    col = np.stack([tone * 1.03, tone, tone * .95], 2) * (1 - .45 * crack[..., None])
-    nx, ny = normal(ranks(h), .10, 3)
-    return np.clip(col, 0, 1), np.dstack([nx, ny, .8 + .15 * fine, ranks(h)])
 
 
 def tread():
@@ -203,21 +141,37 @@ def grille():
     return col, np.dstack([nx, ny, np.full((N, N), .55), h])
 
 
+def scan(name, strength=1.0, keep=.35, rough_to=(.7, .95)):
+    """One of the Poly Haven scans, as the rest."""
+    global SRC
+    home, SRC = SRC, SCANS
+    c = f"{name}/{name}_"
+    made = photo(c + "diff_2k.jpg", c + "nor_gl_2k.jpg", c + "rough_2k.jpg", c + "disp_2k.jpg", strength, rough_to, keep)
+    SRC = home
+    return made
+
+
 def surfaces():
     c = "concrete_floor_worn_001/concrete_floor_worn_001_"
     made = {
         "concrete": photo(c + "diff_2k.jpg", c + "nor_gl_2k.jpg", c + "rough_2k.jpg", c + "disp_2k.jpg", 1.5, (.72, .95)),
-        "paint": photo("Plastic018B/Plastic018B_2K-JPG_Color.jpg", "Plastic018B/Plastic018B_2K-JPG_NormalGL.jpg", "Plastic018B/Plastic018B_2K-JPG_Roughness.jpg", None, .9, (.42, .72)),
+        "paint": scan("green_metal_rust", 1.0, .10, (.42, .75)),
         "steel": photo("Metal038/Metal038_2K-JPG_Color.jpg", "Metal038/Metal038_2K-JPG_NormalGL.jpg", "Metal038/Metal038_2K-JPG_Roughness.jpg", None, 1.1, (.3, .62)),
         "dark": photo("Metal046B/Metal046B_2K-JPG_Color.jpg", "Metal046B/Metal046B_2K-JPG_NormalGL.jpg", "Metal046B/Metal046B_2K-JPG_Roughness.jpg", None, .35, (.45, .8)),
         "tread": tread(), "grille": grille(),
         "cloth": photo("Fabric063/Fabric063_2K-JPG_Color.jpg", "Fabric063/Fabric063_2K-JPG_NormalGL.jpg", "Fabric063/Fabric063_2K-JPG_Roughness.jpg", None, .6, (.8, .95)),
-        "rock": rock(), "dirt": dirt(), "gravel": gravel(),
+        "rock": scan("rock_face_03", 1.2, .5), "dirt": scan("dry_ground_rocks", 1.0, .5), "gravel": scan("brown_mud_dry", 1.0, .5),
+        "container": scan("container_side", 1.2, .1, (.5, .8)), "sheet": scan("box_profile_metal_sheet", 1.2, .1, (.5, .8)), "iron": scan("worn_corrugated_iron", 1.0, .6, (.5, .85)),
+        "cast": scan("concrete_wall_006", 1.0, .6), "blockwork": scan("concrete_pavement", 1.1, .4), "asphalt": scan("tarred_gravel", 1.2, .3, (.75, .95)),
+        "slabwall": scan("concrete_slab_wall", 1.0, .6), "rust": scan("rusty_painted_metal", 1.0, 1.0, (.6, .95)), "plate": scan("metal_plate_02", 1.0, .6, (.45, .8)),
+        "peeling": scan("painted_concrete", 1.0, .25, (.5, .9)),
     }
-    a = np.vstack([made[k][0] for k in LAYERS])
-    s = np.vstack([made[k][1] for k in LAYERS])
-    Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype("uint8"), "RGB").save("site_albedo.png", optimize=True)
-    Image.fromarray((np.clip(s, 0, 1) * 255 + .5).astype("uint8"), "RGBA").save("site_surface.png", optimize=True)
+
+    def sheet(k):
+        rows = [np.hstack([made[n][k] for n in LAYERS[i:i + 4]]) for i in range(0, len(LAYERS), 4)]
+        return (np.clip(np.vstack(rows), 0, 1) * 255 + .5).astype("uint8")
+    Image.fromarray(sheet(0), "RGB").save("site_albedo.webp", quality=90, method=5)
+    Image.fromarray(sheet(1), "RGBA").save("site_surface.webp", quality=92, method=5, exact=True)
 
     grime = load("SurfaceImperfections017/SurfaceImperfections017_2K-JPG_Opacity.jpg", "L")
     Image.fromarray((np.dstack([noise(2.0, seed=91), noise(1.2, seed=92, low=8), ranks(grime)]) * 255).astype("uint8"), "RGB").save("site_noise.png", optimize=True)
