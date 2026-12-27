@@ -32,6 +32,7 @@ Time must be felt to pass when others act unseen.
 3. *Four views*: each of the four has a camera. The active one fills the screen; End turn shrinks it to its quarter and the enemy's turns play out in all four, seen or not;
    then the next one's view grows. A turn nobody sees or hears takes a short fixed time, with a key to hurry. A man down: his quarter goes dark. A reaction: his view grows.
    *The turn order shows every enemy*, the unfound ones as "Unknown" without name, role or place. A kill shows there at once, even if nobody saw it (Jeff; may change).
+   *Whoever dies leaves the turn order in a short animation* (Jeff): his marker is struck through and drains of colour, folds away, and the others close up. Ours and theirs.
    The locked view becomes the main one, the free one a map for planning. First of all a measurement: four views at 4K.
 4. *Chatterbox* (voices) may be downloaded: built-in or invented voices only. 5. Plain or Slate: Jeff is not sure; plain stays the default, both stay.
 Order: 1 with walk, run and crouch, and the measurement for 3; then 3; then the rest of eleven. Also next: guards who keep points for a shot, a core guard who
