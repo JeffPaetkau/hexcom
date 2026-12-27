@@ -28,7 +28,7 @@ internal sealed class Watching
     public Watching(RandomNumberGenerator luck)
     {
         _luck = luck;
-        _sector = luck.RandfRange(-14, 14);
+        _sector = luck.RandfRange(-22, 22);
         _look = _at = new Vector2(_sector + luck.RandfRange(-25, 25), 0); _way = luck.Randf() < 0.5f ? -1 : 1;
         _until = luck.RandfRange(0, 1.5f); _mates = luck.RandfRange(4, 16);
         _carryUntil = luck.RandfRange(2, 14); _gripUntil = luck.RandfRange(3, 16); _weightUntil = luck.RandfRange(1, 9); _feetUntil = luck.RandfRange(8, 30);
@@ -52,7 +52,7 @@ internal sealed class Watching
         if ((_carryUntil -= life) <= 0)
         {
             _carryUntil = _luck.RandfRange(9, 34);
-            _carries = new Vector2(_luck.RandfRange(-7, 7), _luck.Randf() < 0.3f ? _luck.RandfRange(-13, -6) : _luck.RandfRange(-4, 5));
+            _carries = new Vector2(_luck.RandfRange(-7, 7), _luck.Randf() < 0.3f ? _luck.RandfRange(-9, -4) : _luck.RandfRange(-4, 5));
         }
 
         _carry = _carry.Lerp(_carries, 1 - Mathf.Exp(-life / 0.55f));
@@ -61,7 +61,7 @@ internal sealed class Watching
         if ((_gripUntil -= life) <= 0)
         {
             _gripUntil = _luck.RandfRange(10, 31); _grip = 0; _gripLong = _luck.RandfRange(0.8f, 1.5f);
-            _slideFrom = _slide; _slideTo = _luck.RandfRange(-0.035f, 0.035f); _lift = _luck.RandfRange(0.004f, 0.022f); _roll = _luck.RandfRange(-6, 6);
+            _slideFrom = _slide; _slideTo = _luck.RandfRange(-0.010f, 0.045f); _lift = _luck.RandfRange(0.004f, 0.022f); _roll = _luck.RandfRange(-6, 6);
         }
 
         if (_grip < 1) _slide = Mathf.Lerp(_slideFrom, _slideTo, Mathf.SmoothStep(0.25f, 0.7f, _grip));
@@ -114,7 +114,7 @@ internal sealed class Watching
         p.GunTurn = (Rig.Turn(-_carry.Y * much * room, (_carry.X + _shoulders * 0.06f) * much * room, _roll * held * much) * new Basis(p.GunTurn)).GetRotationQuaternion();
         p.Gun = p.Gun.Lerp(butt - p.GunTurn * weapon.Butt, p.Butted);
         p.Gun += new Vector3(0, _lift, -0.3f * _lift) * held * much;
-        p.LeftSlide += new Vector3(0, 0, _slide * much);
+        p.LeftSlide += new Vector3(0, 0, (_slide + 0.02f) * much);
         p.LeftOpen = Mathf.Max(p.LeftOpen, 0.45f * Mathf.SmoothStep(0, 0.25f, _grip) * (1 - Mathf.SmoothStep(0.65f, 0.95f, _grip)) * much);
     }
 

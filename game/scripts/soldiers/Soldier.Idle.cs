@@ -74,10 +74,33 @@ public partial class Soldier
     /// <summary>What he stands like. Ours go about with the weapon low until there is shooting; a guard who is looking for somebody has it up, and that can be seen from afar.</summary>
     private SoldierMood Carriage => Mood == SoldierMood.Alert && Look.Faction == Faction.Enemy ? SoldierMood.Combat : Mood;
 
+    /// <summary>Which of the <see cref="Ways"/> of standing or being down he has taken here; he keeps it while he stays.</summary>
+    internal int Way { get; private set; }
+
+    private Vector3 _wayAt = Vector3.Inf;
+    private SoldierStance _wayStance;
+    private float _here;
+
+    public override void _EnterTree() => Ways.Comes(this);
+
+    public override void _ExitTree() => Ways.Goes(this);
+
+    /// <summary>For checks and pictures: that one, wherever he is.</summary>
+    internal void Stay(int way) => (Way, _wayAt, _wayStance) = (way, Ground0, Stance);
+
+    private void TakeAWay()
+    {
+        if (_fallen != null || _gait.Active || _motion?.Share != null || _wayStance == Stance && Ground0.DistanceTo(_wayAt) < 0.6f) return;
+        (_wayAt, _wayStance) = (Ground0, Stance);
+        uint chance = unchecked((uint)((int)(_seed * 1000) * 7919 + Mathf.RoundToInt(_wayAt.X * 2) * 104729 + Mathf.RoundToInt(_wayAt.Z * 2) * 1299709 + (int)Stance * 31) * 2654435761u) >> 8;
+        _here = chance % 1000 * 0.1f;
+        Way = Ways.Choose(this, Ways.For(Look.Role == SoldierRole.Leader, Stance == SoldierStance.Crouched), chance);
+    }
+
     /// <summary>No two men take the same stance: how far he turns his hip in, how wide he stands, how high he carries it.</summary>
     private void Own(ref Pose p, bool down)
     {
-        float a = Mathf.Sin(_seed * 7.1f), b = Mathf.Sin(_seed * 13.7f + 1), c = Mathf.Sin(_seed * 23.3f + 2);
+        float a = Mathf.Sin(_seed * 7.1f + _here), b = Mathf.Sin(_seed * 13.7f + 1 + 2 * _here), c = Mathf.Sin(_seed * 23.3f + 2 + 3 * _here);
         p.Hip.Y += 7 * a; p.Chest.Y += 6 * a; p.Chest.X += 3 * b; p.Hip.Z += 1.5f * c;
         // In his shoulder it stays there and turns about the butt; else he has it a little higher or lower.
         Vector3 butt = p.Gun + p.GunTurn * _weapon.Butt;

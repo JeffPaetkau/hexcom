@@ -376,7 +376,10 @@ public partial class Soldier
         Ducked.Times(low).AddTo(ref p);
         p.Pelvis.Y -= 0.05f * low;
         p.Hip.X += 5 * low; p.Chest += new Vector3(11 * _shies, 9 * away * _shies, -4 * away * _shies); p.Head += new Vector3(15 * _shies, 14 * away * _shies, 0);
-        p.Gun += new Vector3(0, 0.02f, 0.015f) * _shies * (1 - p.Aiming);
+        // The weapon stays before him and does not go into the ground with his chest.
+        Vector3 butt = p.Gun + p.GunTurn * _weapon.Butt;
+        p.GunTurn = (Rig.Turn(-20 * _shies * (1 - p.Aiming) * (1 - 0.5f * _crouch), 0, 0) * new Basis(p.GunTurn)).GetRotationQuaternion();
+        p.Gun = p.Gun.Lerp(butt - p.GunTurn * _weapon.Butt, p.Butted) + new Vector3(0, 0.02f, 0.015f) * _shies * (1 - p.Aiming);
     }
 
     private float _easy = 1, _eyes = 1, _blowSpin;

@@ -460,6 +460,7 @@ public partial class Soldier : Node3D
     private void Settle()
     {
         if (!IsInsideTree()) return;
+        TakeAWay();
         _slow = _pose = Wanted();
         _crouch = Stance == SoldierStance.Crouched ? 1 : 0;
         PlantFeet();
@@ -485,7 +486,7 @@ public partial class Soldier : Node3D
 
     private Pose Wanted()
     {
-        Pose still = Idly(Still(_leaning ? default : _rest));
+        Pose still = Idly(StillNow(_leaning ? default : _rest));
         if (_walking <= 0.001f) return still;
         Pose walks = Postures.Walking(Stance == SoldierStance.Crouched, _pace, Mood, _weapon);
         return Pose.Lerp(still, walks, _walking);
@@ -495,6 +496,7 @@ public partial class Soldier : Node3D
     {
         _clockOfLife += life;
         FeelTheWall(life);
+        TakeAWay();
         Idle(life);
         if (_close > 0 && act < dt) act = Mathf.Lerp(act, dt, _close);
         while (_motion == null && _queue.Count > 0)
