@@ -37,6 +37,8 @@ def part(name):
     if name == "neckcloth": m = h["v"][t]; t = t[(m[..., 1].min(1) > 1.525) & (np.hypot(m[..., 0], m[..., 2] + .02).max(1) < .150)]
     used = np.unique(t); to = np.full(len(h["v"]), -1); to[used] = np.arange(len(used)); h = {k: h[k][used] for k in ("v", "n", "uv", "w")} | {"tri": to[t]}
     low = dict(v=h["v"], tri=h["tri"], uv=h["uv"][h["tri"]], piece=np.zeros(len(t), int)); _, x, s = K.frames(low, False); n = h["n"][h["tri"]]; x = x - n * (x * n).sum(2, keepdims=True); x /= np.maximum(np.linalg.norm(x, axis=2, keepdims=True), 1e-9)
+    if name == "knees":                                                         # strapped to the shin, cup and all; his own cups went with the thigh and left their straps when he knelt
+        for a, b in (("ThighL", "ShinL"), ("ThighR", "ShinR")): h["w"][:, R.B[b]] += h["w"][:, R.B[a]]; h["w"][:, R.B[a]] = 0
     return low, (n, x, s), h["w"]
 
 
