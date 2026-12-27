@@ -32,5 +32,10 @@ seen guard (106 of 160 won), and **peeking** past corners and low walls (83 of 1
 choosing corners; if Jeff finds it too hard, make them do so less and leave the player's peeking alone. For the bot, peeking hardly changed how much is
 seen (45 % of guards who come up on a move are gone at its end). Shins and feet still clip into walls in tight places while leaning.
 
+**Jeff finished the raid (2026-12-26, evening, Normal).** Difficulty about right: keep it there. The confusion over who is where and who knows what
+feels like a real operation: do not explain it away. Too cartoonish in look, sound and movement: **photorealism is the focus**, see [look.md](look.md).
+Different speeds and abilities come later: the raid is to be fought by equal trainees first. Time must be felt to pass when others act unseen. To
+try: the camera kept over the active soldier, so that the player sees about what he sees.
+
 **The play-test tool** is on branch `play` (`tools/play`): it plays a raid in text with only what the screen tells. Worth more than any number
 of bot matches. Merge the build into it before each round.
