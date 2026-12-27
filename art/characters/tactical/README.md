@@ -29,6 +29,9 @@ like: `docs/look.md`.
 - **Colour**: clothes are baked in grey. `base.a` says what gives them their colour in `soldier.gdshader`: the army's print (1), its webbing colour (.5,
   `SoldierBody.Webbing`), a man's skin (.12), or nothing (0: the colour is baked). `orm.a` is where dust settles. So another print, webbing or
   amount of dirt needs no new bake.
+- **What moves by itself** (off; `--lively` turns it on: the men cost more graphics time than they should without it): vertex colour says how loosely a point hangs (r) and how near it is to the left elbow, the right one, a knee or hip (gba): `life()`
+  in `wear.py`. `SoldierBody.Live` runs one spring a man and measures his joints; the shader lets pouches, pack and hem trail and deepens the creases
+  (`creases_normal`, laid on every man differently) where he bends.
 - **Nothing glows**, and no colour says whose side a man is on: the HUD does. He is told from the ground by light and dark: vest, helmet (`tone`) and boots
   are darker than his cloth.
 - **Hats**: the side turned to his head is left out of the mesh. A crown lower than his skull is taken for that side, and leaves a hole in it.
@@ -39,6 +42,12 @@ like: `docs/look.md`.
   in a small window after every change (`--view tactical --away 35 --size 1600x900`).
 - Intermediates are in `art/characters/sgt_morgan/cache/tactical/field/` (not committed). A whole build takes about 45 minutes and 6 GB of memory.
 - **Morgan's face goes nowhere near these files.** Only his clothes are read.
+
+## Graphics time
+
+At 4K on the RTX 3050, five men at 6 to 8 m and nine at 25 m (`--bench 14 --near 5`), nobody else on the card: **2.3 ms more than the men before 26 December** (15.4 against 13.1), and the
+limit is 1.5. Runs of the same build differ by up to 0.5 ms. Tried: sway and folds only within 15 m, a plainer mesh for the shadows (no gain either can show); level
+switches at 2.0 and 8.0 mm (+1.6, but the holes below are then seen from 6 m). What is left is the number of triangles in the nearest level: about 80 000 a squad man.
 
 ## Next: cloth and webbing that do not look moulded
 
@@ -51,7 +60,9 @@ and what to do about them:
 2. **Webbing**: the vest is one solid with grooves. -> Straps with an edge of 2 to 3 mm, stitching, gaps and overlaps in the relief; some loops that sag
    and curl; pouches that bulge by what is in them; less even dark in the hollows (`orm.r`), so that a gap is dark and a groove is not.
 3. **Faces**: waxy cheek, hair like a cap, an abrupt neck. They were first on the list before the shadows and weather in `bake.face`.
-4. Postures alike (the movement's side), every material shining alike (roughness: leather, polymer and cloth further apart), limbs too thick.
+4. **Holes at the second level** (from 8 m at 4K, 4 m at 1080p): camouflage through the holster fronts, cuts in the boot toes. `nearest` only compares boxes, so
+   it takes a level that has lost a face. More triangles for boots and belt were not enough. -> Keep the near level for those two, or close them by hand.
+5. Postures alike (the movement's side), every material shining alike (roughness: leather, polymer and cloth further apart), limbs too thick.
 
 ## The leader is the photoreal Morgan
 
