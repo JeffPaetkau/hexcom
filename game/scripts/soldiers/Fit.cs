@@ -11,7 +11,7 @@ namespace Hexcom.Game.Soldiers;
 /// </summary>
 internal sealed class Fit
 {
-    private static readonly Dictionary<string, Vector3[]> Pockets = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Vector3[]> Pockets = new();
     private static readonly string[] Loose = { "head", "neck", "hand", "finger", "wrist", "lowerarm", "upperarm" };
 
     private readonly Vector3[] _at;
@@ -31,6 +31,13 @@ internal sealed class Fit
         return Pockets[outfit] = Pitches.Select(up => Pocket(up, 0, body, cloth, weapon)).Append(Pocket(0, Tilt, body, cloth, weapon)).Append(Pocket(0, -Tilt, body, cloth, weapon))
             .Append(Pocket(ReadyUp, 0, body, cloth, weapon, Postures.Standing(SoldierMood.Combat, weapon))).Append(Pocket(WaryUp, 0, body, cloth, weapon, Postures.Standing(SoldierMood.Wary, weapon))).ToArray();
     }
+
+    public static void Known(string outfit, Vector3[] pockets) => Pockets[outfit] = pockets;
+
+    public static Vector3[]? KnownOf(string outfit) => Pockets.GetValueOrDefault(outfit);
+
+    /// <summary>How many measurements there are to an outfit.</summary>
+    public const int Places = 7;
 
     /// <summary>Degrees the barrel is up where it has been measured.</summary>
     public static readonly float[] Pitches = { -30, 0, 35 };

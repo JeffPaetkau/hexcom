@@ -4,8 +4,8 @@ using Godot;
 namespace Hexcom.Game.Soldiers;
 
 /// <summary>
-/// Falls as somebody really fell (<see cref="Recordings.Falls"/>): his knees go and he goes down backwards, he pitches onto his front, or hit from the side he
-/// goes over on a shoulder. He is turned on the way, so that he comes to lie away from where it came from.
+/// Falls as somebody really fell (<see cref="Recordings.Falls"/>): his knees go and he goes down backwards, he pitches onto his front, or hit from the side his
+/// knees fold and he goes down over hip and shoulder. He is turned on the way, so that he comes to lie away from where it came from.
 /// </summary>
 internal sealed class FallMotion : Motion
 {
@@ -28,8 +28,9 @@ internal sealed class FallMotion : Motion
         _mirror = side ? from.X > 0 : variant % 2 != 0;
         _fall = Recordings.Falls[side ? 2 : _front ? 1 : 0];
         Vector3 away = _front ? from : -from;
-        // Away from it lies behind him, or before him if it came from behind: the rest is turn.
-        _turn = Mathf.Clamp(Mathf.Atan2(away.X, away.Z), -MostTurn, MostTurn) + (variant % 3 - 1) * 0.16f;
+        // Away from it lies behind him, before him if it came from behind, or beside him: the rest is turn.
+        float lies = !side ? 0 : _mirror ? -Mathf.Pi / 2 : Mathf.Pi / 2;
+        _turn = Mathf.Clamp(Mathf.AngleDifference(lies, Mathf.Atan2(away.X, away.Z)), -MostTurn, MostTurn) + (variant % 3 - 1) * 0.16f;
     }
 
     /// <summary>On his front he first has to get there: his knees give and he topples.</summary>

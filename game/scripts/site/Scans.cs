@@ -23,9 +23,9 @@ internal static class Scans
     /// <summary>One scanned thing: standing on y = 0, middle at the origin, as large as life.</summary>
     public sealed record Scan(Vector3[] V, Vector3[] N, float[] T, Vector2[] Uv, byte[] Layer, int[] I, Vector3 Size);
 
-    private static Dictionary<string, Scan>? _all;
+    private static readonly Lazy<Dictionary<string, Scan>> All = new(Load);
 
-    public static Scan Of(string id) => (_all ??= Load())[id];
+    public static Scan Of(string id) => All.Value[id];
 
     private static Dictionary<string, Scan> Load()
     {

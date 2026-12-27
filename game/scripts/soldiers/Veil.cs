@@ -19,7 +19,8 @@ internal static class Veil
     private static async Task<(Texture2D, Texture2D)> Draw(SceneTree tree, SoldierLook look)
     {
         await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
-        return (await Draw(tree, look, SoldierStance.Standing), await Draw(tree, look, SoldierStance.Crouched));
+        Task<Texture2D> standing = Draw(tree, look, SoldierStance.Standing), crouching = Draw(tree, look, SoldierStance.Crouched);
+        return (await standing, await crouching);
     }
 
     private static async Task<Texture2D> Draw(SceneTree tree, SoldierLook look, SoldierStance stance)

@@ -20,8 +20,8 @@ internal sealed class Hands
 
     private sealed record Table(Vector3[][] Joints, Quaternion[][] Baked, Quaternion[][] Loose, Dictionary<string, Hold> Holds, (Vector3 At, (int Bone, float Part)[] On)[] Glove);
 
-    private static Table? _table;
-    private static readonly Dictionary<Mesh, Mesh> Fitted = new();
+    private static readonly Lazy<Table> Known = new(Read);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Mesh, Mesh> Fitted = new();
 
     private readonly Hold _hold;
     private readonly float[] _open = { -1, -1 };
@@ -29,7 +29,7 @@ internal sealed class Hands
 
     public Hands(WeaponSpec weapon) => _hold = Data.Holds.GetValueOrDefault(weapon.Fingers) ?? Data.Holds["service_rifle"];
 
-    private static Table Data => _table ??= Read();
+    private static Table Data => Known.Value;
 
     /// <summary>One finger bone against the wrist. Open is 0 on the weapon, half is a hand that hangs, 1 is flat.</summary>
     public Quaternion Turn(int side, int bone, float open, float press)
@@ -113,7 +113,8 @@ internal sealed class Hands
             int[] bones = arrays[(int)Mesh.ArrayType.Bones].AsInt32Array();
             float[] weights = arrays[(int)Mesh.ArrayType.Weights].AsFloat32Array();
             int each = v.Length == 0 ? 4 : bones.Length / v.Length;
-            for (int i = 0; i < v.Length && each > 0; i++) Hang(v[i], bones.AsSpan(i * each, each), weights.AsSpan(i * each, each), places);
+            // Each corner is hung by itself, and the hands' are dear: a few thousand of them against every place of the glove.
+            if (each > 0) System.Threading.Tasks.Parallel.For(0, v.Length, i => Hang(v[i], bones.AsSpan(i * each, each), weights.AsSpan(i * each, each), places));
             arrays[(int)Mesh.ArrayType.Bones] = bones;
             arrays[(int)Mesh.ArrayType.Weights] = weights;
             made.AddSurfaceFromArrays(from.SurfaceGetPrimitiveType(s), arrays, null, Lods(from, s, v.Length), each == 8 ? Mesh.ArrayFormat.FlagUse8BoneWeights : 0);

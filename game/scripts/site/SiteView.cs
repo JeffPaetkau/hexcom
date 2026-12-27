@@ -48,16 +48,19 @@ public partial class SiteView : Node3D
     private readonly List<Node3D> _live = new();
     private float _power = 1, _powerTo = 1;
 
-    public SiteView(Site site)
+    /// <param name="strewn">What lies about on the ground, if somebody has begun to work it out already.</param>
+    internal SiteView(Site site, System.Threading.Tasks.Task<Action<Node3D, Paints>>? strewn = null)
     {
         Site = site;
         Name = "Site";
 
-        SiteGround.Build(this, site, _paints);
+        Stalls.Note("paints");
+
         _buildings = new SiteBuildings(site, _paints, this);
-        _buildings.Build();
+        _buildings.Build(Homely);
         _doors = _buildings.Doors;
 
+        Stalls.Note("buildings");
         var yard = new Kit();
         foreach (var prop in site.Props)
         {
@@ -65,8 +68,8 @@ public partial class SiteView : Node3D
             var on = home is null ? HeightAt((float)prop.Centre.X, (float)prop.Centre.Z) : 0.03f;
             Parts.Draw(home is null ? yard : _buildings.Rooms[home.Id], prop, on);
         }
+        Stalls.Note("props");
         AlarmPanels(yard);
-        Homely();
 
         var works = new SiteWorks(site, _paints, yard, this);
         works.Build();
@@ -80,14 +83,19 @@ public partial class SiteView : Node3D
             mast.Position = new Vector3((float)stand.Centre.X, HeightAt((float)stand.Centre.X, (float)stand.Centre.Z), (float)stand.Centre.Z);
         }
 
+        Stalls.Note("works and lamps");
         Add(yard.Node("yard", _paints.Outside, _paints.Decals, OutdoorLayer));
         foreach (var (id, room) in _buildings.Rooms) Add(room.Node($"room_{id}", _paints.Inside, _paints.DecalsInside, IndoorLayer));
 
+        Stalls.Note("yard and rooms");
         _core = BuildCore();
         AddChild(_core);
         _ring = BuildRing();
         AddChild(_ring);
         BuildSky();
+        Stalls.Note("sky");
+        SiteGround.Build(this, site, _paints, (strewn ?? System.Threading.Tasks.Task.FromResult(SiteGround.Strew(site))).Result);
+        Stalls.Note("ground");
     }
 
     private void Add(Node? node)
@@ -291,6 +299,8 @@ public partial class SiteView : Node3D
 
     private float Cut(Section section, Vector3 eye)
     {
+        // A corner never stands on alone when a wall that meets in it has gone.
+        if (section.Follows.Count > 0) return section.Follows.Min(side => Cut(side, eye));
         if (section.Outwards.Count == 0) return CutInner;
         var to = eye - section.On;
         to.Y = 0;
@@ -331,21 +341,26 @@ public partial class SiteView : Node3D
                     var clear = Site.Props.All(p => { var (a, c) = Plan.ToLocal(p.Centre, p.TurnDegrees, stand); return Math.Abs(a) > p.Width / 2 + 0.25 || Math.Abs(c) > p.Depth / 2 + 0.25; });
                     // Local axes: z out of the wall into the room.
                     Vector3 n = new((float)(-dz * side), 0, (float)(dx * side));
-                    kit.Push(new Transform3D(new Basis(Vector3.Up.Cross(n), Vector3.Up, n), new Vector3((float)x, 0.03f, (float)z)));
+                    var on = new Transform3D(new Basis(Vector3.Up.Cross(n), Vector3.Up, n), new Vector3((float)x, 0.03f, (float)z));
+                    kit.Push(on);
+                    // What hangs is part of the wall, and goes when the wall is cut down.
+                    var hook = _buildings.Walls[wall.Id].Inside;
+                    hook.Push(on);
+                    hook.Hung = 1;
                     var pick = rng.Next(12);
                     var tilt = 24 * ((float)rng.NextDouble() - 0.5f);
                     if (pick < 2)
                     {
                         // Coats on hooks.
-                        kit.Box(new Vector3(0, 1.72f, 0.01f), new Vector3(0.7f, 0.07f, 0.02f), Paints.Sand.Darker(0.7f), 0.004f);
-                        for (var i = 0; i < 3; i++) if (rng.NextDouble() < 0.7) kit.Taper(new Vector3(-0.24f + 0.24f * i, 0.92f, 0.08f), new Vector2(0.22f, 0.12f), new Vector2(0.13f, 0.07f), 0.78f, (i % 2 == 0 ? Paints.Canvas : Paints.Blanket).Darker(0.7f + 0.3f * (float)rng.NextDouble()), 0.03f);
+                        hook.Box(new Vector3(0, 1.72f, 0.01f), new Vector3(0.7f, 0.07f, 0.02f), Paints.Sand.Darker(0.7f), 0.004f);
+                        for (var i = 0; i < 3; i++) if (rng.NextDouble() < 0.7) hook.Taper(new Vector3(-0.24f + 0.24f * i, 0.92f, 0.08f), new Vector2(0.22f, 0.12f), new Vector2(0.13f, 0.07f), 0.78f, (i % 2 == 0 ? Paints.Canvas : Paints.Blanket).Darker(0.7f + 0.3f * (float)rng.NextDouble()), 0.03f);
                     }
                     else if (pick == 2)
                     {
-                        kit.Drum(new Vector3(0, 0.85f, 0.09f), 0.07f, 0.42f, Paints.Red, 12, 0.02f);
-                        kit.Decal(Marks.Notice, new Vector3(0, 1.62f, 0), Vector3.Back, Vector3.Up, 0.2f, 0.2f);
+                        hook.Drum(new Vector3(0, 0.85f, 0.09f), 0.07f, 0.42f, Paints.Red, 12, 0.02f);
+                        hook.Decal(Marks.Notice, new Vector3(0, 1.62f, 0), Vector3.Back, Vector3.Up, 0.2f, 0.2f);
                     }
-                    else if (pick == 3) for (var i = 0; i < 4; i++) kit.Decal(Marks.Paper(i), new Vector3(-0.3f + 0.2f * i, 1.45f + 0.12f * (i % 2), 0), Vector3.Back, new Vector3(0.1f * (i - 1.5f), 1, 0), 0.19f, 0.27f);
+                    else if (pick == 3) for (var i = 0; i < 4; i++) hook.Decal(Marks.Paper(i), new Vector3(-0.3f + 0.2f * i, 1.45f + 0.12f * (i % 2), 0), Vector3.Back, new Vector3(0.1f * (i - 1.5f), 1, 0), 0.19f, 0.27f);
                     else if (clear && pick < 7)
                     {
                         // Cartons, one on another.
@@ -356,6 +371,8 @@ public partial class SiteView : Node3D
                     else if (clear && pick == 8) { kit.Scan("jerrycan", new Vector3(0, 0, 0.16f), null, tilt); kit.Drum(new Vector3(0.36f, 0, 0.2f), 0.14f, 0.30f, Paints.Galvanised, 14, 0.01f); }
                     else if (clear && pick == 9) kit.Scan("tool-chest", new Vector3(0, 0, 0.24f), null, tilt * 0.4f, new Color(0.30f, 0.34f, 0.33f));
                     else if (clear) for (var i = 0; i < 2; i++) { kit.Block(new Vector3(-0.08f + 0.14f * i, 0, 0.20f), new Vector3(0.09f, 0.08f, 0.27f), Paints.Rubber, 0.025f); kit.Block(new Vector3(-0.08f + 0.14f * i, 0.07f, 0.12f), new Vector3(0.09f, 0.19f, 0.11f), Paints.Rubber, 0.025f); }
+                    hook.Hung = null;
+                    hook.Pop();
                     // Dirt gathers in the angle, and paper blows into it.
                     kit.Decal(Marks.Scorch, new Vector3(0, 0.002f, 0.30f), Vector3.Up, Vector3.Forward, 1.5f, 0.7f, new Color(1, 1, 1, 0.45f), 0, 0.005f);
                     if (rng.NextDouble() < 0.3) kit.Decal(Marks.Paper(rng.Next(3)), new Vector3(0.3f, 0.002f, 0.55f + 0.7f * (float)rng.NextDouble()), Vector3.Up, new Vector3((float)rng.NextDouble() - 0.5f, 0, 1), 0.21f, 0.29f, new Color(0.72f, 0.70f, 0.64f), 0, 0.008f);

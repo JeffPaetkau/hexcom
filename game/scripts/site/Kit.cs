@@ -54,6 +54,14 @@ internal sealed class Kit
     /// <summary>The ground under the current part: dirt is splashed up from here.</summary>
     public float Floor { get; set; }
 
+    /// <summary>
+    /// How high above the floor the lowest of what is being made hangs, if it touches nothing below: when its wall is cut down lower than that to look into
+    /// a room it goes, instead of being pressed flat with the rest. Written on top of the height, a thousand for every tenth of a metre.
+    /// </summary>
+    public float? Hung { get; set; }
+
+    private float High => _v[^1].Y - Floor + (Hung is { } foot ? 1000 * (1 + Mathf.Floor(foot * 10)) : 0);
+
     public bool Empty => _i.Count == 0 && _di.Count == 0;
     public int Triangles => _i.Count / 3 + _di.Count / 3;
 
@@ -82,7 +90,7 @@ internal sealed class Kit
         _t.Add(wt.X); _t.Add(wt.Y); _t.Add(wt.Z); _t.Add(1f);
         _c.Add(new Color(f.Tint.R, f.Tint.G, f.Tint.B, wear));
         _uv.Add(new Vector2(p.Dot(t), -p.Dot(b)) + _slide);
-        _uv2.Add(new Vector2(_v[^1].Y - Floor, (float)f.Lit));
+        _uv2.Add(new Vector2(High, (float)f.Lit));
         _x.Add((byte)f.Stuff);
         _x.Add((byte)Mathf.Clamp(f.Rough * 255f, 0f, 255f));
         _x.Add((byte)Mathf.Clamp(f.Metal * 255f, 0f, 255f));
@@ -433,7 +441,7 @@ internal sealed class Kit
             _t.Add(t.X); _t.Add(t.Y); _t.Add(t.Z); _t.Add(scan.T[i * 4 + 3]);
             _c.Add(new Color(c.R, c.G, c.B, 0));
             _uv.Add(scan.Uv[i]);
-            _uv2.Add(new Vector2(_v[^1].Y - Floor, 0));
+            _uv2.Add(new Vector2(High, 0));
             _x.Add((byte)(Scans.First + scan.Layer[i])); _x.Add(stone); _x.Add(0); _x.Add(0);
         }
         foreach (var i in scan.I) _i.Add(first + i);

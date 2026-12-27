@@ -221,6 +221,9 @@ public partial class SoldierDemo : Node3D
     private float WallThick => Number("thick", 0.3f);
     private bool Over => WallHigh < 1.36f;
 
+    // What he goes over: its height; --deep how thick, --open what is free above it.
+    private float OverHigh => Number("overhigh", 0.95f);
+
     private Aabb Block(Vector3 at)
     {
         float wide = 3, side = Mathf.Sign(Edge);
@@ -275,7 +278,7 @@ public partial class SoldierDemo : Node3D
             case "alert": s.SetMood(SoldierMood.Alert); break;
             case "combat": s.SetMood(SoldierMood.Combat); break;
             case "use": s.Use(); break;
-            case "vault": s.Vault(at + fore * 1.9f); break;
+            case "vault": s.Vault(at + fore * 1.9f, OverHigh, Number("deep", 0.18f), Number("open", 9)); break;
             case "climb": s.Climb(at + fore * 0.9f + Vector3.Up * 3); break;
             case "climbdown": s.Climb(at + fore * 0.9f + Vector3.Down * 3); break;
             case "lean": Lean(s); break;
@@ -360,7 +363,7 @@ public partial class SoldierDemo : Node3D
 
     private void Prop(string what)
     {
-        Vector3 size = what == "wall" ? new Vector3(4, 0.95f, 0.18f) : new Vector3(0.5f, 3.4f, 0.04f), at = what == "wall" ? new Vector3(0, 0.475f, -0.95f) : new Vector3(0, 1.7f, -0.40f);
+        Vector3 size = what == "wall" ? new Vector3(4, OverHigh, Number("deep", 0.18f)) : new Vector3(0.5f, 3.4f, 0.04f), at = what == "wall" ? new Vector3(0, OverHigh / 2, -0.95f) : new Vector3(0, 1.7f, -0.40f);
         _stage.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size }, Position = at, MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.35f, 0.36f, 0.38f), Roughness = 0.9f } });
     }
 
@@ -509,7 +512,7 @@ public partial class SoldierDemo : Node3D
         const int Men = 12, Frames = 900;
         foreach (string what in new[] { "standing", "driven", "crouched" })
         {
-            var men = Enumerable.Range(0, Men).Select(i => { Soldier s = Soldier.Create(new SoldierLook(Faction.Squad, SoldierRole.Leader) { Seed = i }); s.ByHand = true; _stage.AddChild(s); s.PlaceAt(new Vector3(i * 2, 0, 0), 0); s.Speed = 2; return s; }).ToArray();
+            var men = Enumerable.Range(0, Men).Select(i => { Soldier s = Soldier.Create(new SoldierLook(Faction.Squad, Has("others") ? SoldierRole.Scout : SoldierRole.Leader) { Seed = i }); s.ByHand = true; _stage.AddChild(s); s.PlaceAt(new Vector3(i * 2, 0, 0), 0); s.Speed = 2; return s; }).ToArray();
             var watch = new System.Diagnostics.Stopwatch();
             var last = new Dictionary<string, Vector3>[Men];
             float jump = 0; string where = "";

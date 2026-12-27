@@ -73,6 +73,18 @@ public partial class Soldier : Node3D
         return s;
     }
 
+    /// <summary>
+    /// Everything the first man in these clothes would have to wait for. From any thread, several at once: it makes no soldier, because the engine falls over
+    /// when one thread lets go of the last of a class of ours while another makes the first.
+    /// </summary>
+    public static void Measure(SoldierLook look)
+    {
+        var stand = new Node3D();
+        var weapon = Morgan.Plays(look) ? Morgan.Carbine : WeaponSpec.Of(look.WeaponOrDefault);
+        Fit.Pocket(Morgan.Plays(look) ? "morgan" : look.Outfit, new SoldierBody(stand, look, weapon), weapon);
+        stand.Free();
+    }
+
     public SoldierLook Look => _look;
 
     /// <summary>Multiplies the pace of everything he does.</summary>
@@ -175,7 +187,7 @@ public partial class Soldier : Node3D
     /// <param name="thick">How much of the way it takes up, metres.</param>
     /// <param name="clear">The height that is open above the top of it.</param>
     /// <param name="from">Where the way over begins: he may still be a step short of it.</param>
-    public void MoveOver(Vector3 from, Vector3 to, float height, float middle, float thick, float clear, float share) => Carry(share, () => new VaultMotion(to, height, middle, thick, clear) { Start = from });
+    public void MoveOver(Vector3 from, Vector3 to, float height, float middle, float thick, float clear, float share, Vector3? square = null, float slide = 0) => Carry(share, () => new VaultMotion(to, height, middle, thick, clear) { Start = from, Square = square, Slide = slide });
 
     /// <summary>The same for a ladder.</summary>
     public void MoveUp(Vector3 to, float share) => Carry(share, () => new ClimbMotion(to, null));
@@ -250,7 +262,7 @@ public partial class Soldier : Node3D
     }
 
     /// <summary>Over something low, to a place on the far side.</summary>
-    public Task Vault(Vector3 to, float height = 0.95f) => Do(new VaultMotion(to, height), lower: true);
+    public Task Vault(Vector3 to, float height = 0.95f, float thick = 0.3f, float clear = 9) => Do(new VaultMotion(to, height, 0.5f, thick, clear), lower: true);
 
     /// <summary>Up or down a ladder to a place at its other end. The bearing is the way he faces on it.</summary>
     public Task Climb(Vector3 to, float? bearingDegrees = null) => Do(new ClimbMotion(to, bearingDegrees is { } b ? -Mathf.DegToRad(b) : null), lower: true);
@@ -353,6 +365,14 @@ public partial class Soldier : Node3D
         _feet.Put(1, Spared(FootSpot(p.FootR)), Yaw + Mathf.DegToRad(p.FootR.Y));
         if (heard) Cue?.Invoke(SoldierCue.Step, GlobalPosition);
     }
+
+    /// <summary>Where his ankles are, standing, from himself: left, right.</summary>
+    internal (Vector3 Left, Vector3 Right) Ankles() => (AnkleOver(Boot(0).Ball, Boot(0).Yaw), AnkleOver(Boot(1).Ball, Boot(1).Yaw));
+
+    /// <summary>The same for where he will have them when he has done with what he is at.</summary>
+    internal (Vector3 Left, Vector3 Right) WillStand() { Pose p = Wanted(); return (AnkleOver(p.FootL with { Y = 0 }, p.FootL.Y), AnkleOver(p.FootR with { Y = 0 }, p.FootR.Y)); }
+
+    private static Vector3 AnkleOver(Vector3 ball, float yaw) => ball + Rig.Turn(0, yaw, 0) * new Vector3(0, 0, Rig.BallAhead);
 
     internal void DropGun()
     {

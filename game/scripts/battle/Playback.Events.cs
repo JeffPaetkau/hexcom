@@ -358,6 +358,7 @@ public sealed partial class Playback
         foreach (var wide in new[] { 0f, 0.15f, 0.3f })
         {
             float top = 0f, first = 1f, last = 0f, under = float.MaxValue;
+            var face = Vector3.Zero;
             for (var i = 0; i <= Parts; i++)
             {
                 var share = i / (float)Parts;
@@ -368,21 +369,55 @@ public sealed partial class Playback
                 {
                     // A pane there would have to be broken before anybody could get through.
                     if (w.Matter == Matter.Glass || Plan.DistanceTo(w.A, w.B, p) > w.Thickness / 2 + wide) continue;
-                    if (w.Foot < 0.5 && w.Top < 1.5) here = Mathf.Max(here, _site.GroundAt(at.X, at.Z) + (float)w.Top - at.Y);
+                    if (w.Foot < 0.5 && w.Top < 1.5) (here, face) = (Mathf.Max(here, _site.GroundAt(at.X, at.Z) + (float)w.Top - at.Y), new Vector3((float)(w.B.Z - w.A.Z), 0, (float)(w.A.X - w.B.X)).Normalized());
                     else if (w.Foot >= 0.5) under = Mathf.Min(under, _site.GroundAt(at.X, at.Z) + (float)w.Foot - at.Y);
                 }
                 foreach (var o in _site.Site.Props)
                     if (o.Height < 1.5 && Plan.ToLocal(o.Centre, o.TurnDegrees, p) is var (along, across) && Math.Abs(along) <= o.Width / 2 + wide && Math.Abs(across) <= o.Depth / 2 + wide)
+                    {
                         here = Mathf.Max(here, _site.GroundAt((float)o.Centre.X, (float)o.Centre.Z) + (float)o.Height - at.Y);
+                        // Across the shorter way of it.
+                        var (sin, cos) = Mathf.SinCos(Mathf.DegToRad((float)o.TurnDegrees));
+                        face = o.Depth <= o.Width ? new Vector3(-sin, 0, cos) : new Vector3(cos, 0, sin);
+                    }
+
                 if (here <= 0f) continue;
                 top = Mathf.Max(top, here);
                 (first, last) = (Mathf.Min(first, share), Mathf.Max(last, share));
             }
             if (top > 0f && last - first > 0.05f)
-                return new Crossing(from, to, Mathf.Clamp(top, 0.4f, 1.5f), (first + last) / 2f, (last - first) * from.DistanceTo(to), Mathf.Min(under - top, 9f));
+            {
+                // He goes at it squarely, whichever way he came, and where there is enough of it on both sides of him to lie on.
+                var way = (to - from) with { Y = 0 };
+                way = way.Normalized();
+                if (face.Dot(way) < 0) face = -face;
+                float square = face.Dot(way), thick = (last - first) * from.DistanceTo(to), middle = (first + last) / 2f;
+                if (square < 0.6f) return new Crossing(from, to, Mathf.Clamp(top, 0.4f, 1.5f), middle, thick, Mathf.Min(under - top, 9f));
+                Vector3 at = from.Lerp(to, middle), right = face.Cross(Vector3.Up);
+                float left = Goes(at, -right, top + from.Y), more = Goes(at, right, top + from.Y), needs = top > 1.04f ? 0.95f : 0.45f, legs = top > 1.04f ? 1.25f : 0.45f;
+                float slide = left < needs ? Mathf.Clamp(more - legs, 0, needs - left) : more < legs ? -Mathf.Clamp(left - needs, 0, legs - more) : 0;
+                return new Crossing(from, to, Mathf.Clamp(top, 0.4f, 1.5f), middle, thick * square, Mathf.Min(under - top, 9f), face, Mathf.Clamp(slide, -1.1f, 1.1f));
+            }
         }
         // Onto or off a kerb there is nothing between the two: he only climbs it.
         return new Crossing(from, to, 0.5f);
+    }
+
+    /// <summary>How far the top of what he goes over runs on from there at about that height, 2.4 m at most.</summary>
+    private float Goes(Vector3 at, Vector3 along, float height)
+    {
+        for (var far = 0.1f; far < 2.4f; far += 0.1f)
+        {
+            var p = new Rules.Sites.Point(at.X + along.X * far, at.Z + along.Z * far);
+            var here = 0f;
+            foreach (var w in _site.Site.Walls)
+                if (Plan.DistanceTo(w.A, w.B, p) <= w.Thickness / 2 && (w.Foot < 0.5 || w.Foot < height + 0.9)) here = Mathf.Max(here, _site.GroundAt((float)p.X, (float)p.Z) + (float)w.Top);
+            foreach (var o in _site.Site.Props)
+                if (Plan.ToLocal(o.Centre, o.TurnDegrees, p) is var (u, v) && Math.Abs(u) <= o.Width / 2 && Math.Abs(v) <= o.Depth / 2) here = Mathf.Max(here, _site.GroundAt((float)o.Centre.X, (float)o.Centre.Z) + (float)o.Height);
+            if (Mathf.Abs(here - height) > 0.2f) return far - 0.1f;
+        }
+
+        return 2.4f;
     }
 
     /// <summary>What a boot lands on there.</summary>

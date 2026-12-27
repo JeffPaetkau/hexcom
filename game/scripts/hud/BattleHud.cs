@@ -122,6 +122,22 @@ public partial class BattleHud : CanvasLayer
         }
     }
 
+    /// <summary>
+    /// The same for whoever stands in the middle, where the soldier's own card does not reach: from under the clock down to the row of orders, and to
+    /// the left of the panel about the target. Shares of the screen.
+    /// </summary>
+    internal Rect2 Stage
+    {
+        get
+        {
+            var screen = Screen;
+            var floor = screen.Y - 20f;
+            foreach (var part in _parts)
+                if (part is ActionBar or ReactionPanel && part.Wanted && part.Home.Size.Y > 0) floor = Mathf.Min(floor, part.Home.Position.Y);
+            return new Rect2(0, 80 / screen.Y, FreeArea.End.X / screen.X, Mathf.Max(floor - 80, 300) / screen.Y);
+        }
+    }
+
     /// <summary>The reaction the cursor is on, for the map to light the same one.</summary>
     public string? ReactionHot { get; private set; }
 
@@ -356,6 +372,9 @@ public partial class BattleHud : CanvasLayer
         }
         return null;
     }
+
+    /// <summary>A panel lies there, and not the map.</summary>
+    public bool Covers(Vector2 at) => Under(at) is { } under && under.Part != _tags;
 
     private void Hover()
     {

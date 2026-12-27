@@ -14,6 +14,7 @@ uniform vec3 dust : source_color = vec3(0.50, 0.43, 0.34);
 instance uniform vec2 cut : instance_index(0) = vec2(0.0);                  // where on the bolt his cloth was cut
 instance uniform float dusty : instance_index(1) = 0.5;
 instance uniform vec3 washed : instance_index(2) = vec3(1.0);               // how his cloth has faded
+uniform float tone = 1.0;                                                  // a helmet cover is a darker, greasier cloth than a shirt: heads must be found from up there
 instance uniform vec3 skin : instance_index(3) = vec3(1.0);                  // his arms, when they are bare, against a fair man's
 instance uniform float stout : instance_index(10) = 0.0;                    // a weapon is thinner than a pixel from up there: a few millimetres keep it from breaking up
 
@@ -22,7 +23,7 @@ void vertex() { VERTEX += NORMAL * stout * smoothstep(12.0, 40.0, length((MODELV
 void fragment() {
 	vec4 c = texture(base, UV), o = texture(orm, UV);
 	float dyed = smoothstep(0.2, 0.4, c.a), printed = smoothstep(0.65, 0.85, c.a);
-	vec3 cloth = mix(webbing, texture(print_, UV2 + cut).rgb, printed) * washed;
+	vec3 cloth = mix(webbing, texture(print_, UV2 + cut).rgb * tone, printed) * washed;
 	float bare = smoothstep(0.06, 0.10, c.a) * (1.0 - dyed);
 	vec3 colour = mix(c.rgb * mix(vec3(1.0), skin, bare), cloth * c.rgb * 4.67, dyed);
 	float d = clamp(o.a * dusty * 1.6 - 0.12, 0.0, 0.85);

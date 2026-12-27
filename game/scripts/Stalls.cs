@@ -42,6 +42,21 @@ public static partial class Stalls
         return new Part(true);
     }
 
+    private static readonly object Lines = new();
+    private static ulong _told;
+
+    /// <summary>For the way in: how long after the start of the program something was done, from any thread.</summary>
+    public static void Note(string what)
+    {
+        if (!On) return;
+        lock (Lines)
+        {
+            var now = Time.GetTicksMsec();
+            GD.Print($"load {now / 1000.0,6:0.00} s  +{now - _told,5} ms  {(System.Environment.CurrentManagedThreadId == _thread ? "main " : "other")} {what}");
+            _told = now;
+        }
+    }
+
     private static double Compiled() => JitInfo.GetCompilationTime(true).TotalMilliseconds;
 
     private static double Since(long then) => (System.Diagnostics.Stopwatch.GetTimestamp() - then) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;

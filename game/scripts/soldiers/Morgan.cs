@@ -18,7 +18,7 @@ internal sealed class Morgan
 
     private static bool? _there;
     private static Plan? _plan;
-    private static readonly Dictionary<string, Resource> Kept = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Resource> Kept = new();
 
     /// <summary>Everything about his bones that is the same for every copy of him.</summary>
     private sealed record Plan(string[] Names, int[] Parents, Vector3[] Joints, Dictionary<string, int> At, Transform3D EyeL, Transform3D EyeR, float Sole);
@@ -33,6 +33,8 @@ internal sealed class Morgan
         Plan plan = _plan ??= ReadPlan();
         _turns = new Basis[plan.Names.Length];
         _places = new Vector3[plan.Names.Length];
+        _wrotePlace = new Vector3[plan.Names.Length];
+        _wrote = new Quaternion[plan.Names.Length];
         Skeleton = new Skeleton3D { Name = "Skeleton" };
         var skin = new Skin();
         for (int i = 0; i < plan.Names.Length; i++)
@@ -109,67 +111,125 @@ internal sealed class Morgan
     public void Write(PoseSolver s)
     {
         Plan plan = _plan!;
-        Array.Clear(_places);
+        Bones at = _bones ??= new Bones(plan.At);
         Quaternion Q(int bone) => s.Turns[bone].GetRotationQuaternion();
-        void Set(string name, Basis turn, int joint = -1)
+        void Set(int i, Basis turn, int joint = -1)
         {
-            int i = plan.At[name];
             _turns[i] = turn;
             // The joints the solver placed are where it says, so hands and boots stay where they were put whatever the bones between do.
             _places[i] = joint >= 0 ? s.Joints[joint] : _places[plan.Parents[i]] + _turns[plan.Parents[i]] * (plan.Joints[i] - plan.Joints[plan.Parents[i]]);
         }
 
         Quaternion spine = Q(Rig.Spine), chest = Q(Rig.Chest), neck = Q(Rig.Neck), head = Q(Rig.Head);
-        Set("pelvis", s.Turns[Rig.Pelvis], Rig.Pelvis);
-        Set("spine04", s.Turns[Rig.Spine], Rig.Spine);
-        Set("spine03", new Basis(spine.Slerp(chest, 0.5f)));
-        Set("spine02", s.Turns[Rig.Chest], Rig.Chest);
-        Set("spine01", s.Turns[Rig.Chest]);
-        Set("neck01", s.Turns[Rig.Neck], Rig.Neck);
-        Set("neck02", new Basis(neck.Slerp(head, 0.35f)));
-        Set("neck03", new Basis(neck.Slerp(head, 0.70f)));
-        Set("head", s.Turns[Rig.Head], Rig.Head);
+        Set(at.Pelvis, s.Turns[Rig.Pelvis], Rig.Pelvis);
+        Set(at.Spine04, s.Turns[Rig.Spine], Rig.Spine);
+        Set(at.Spine03, new Basis(spine.Slerp(chest, 0.5f)));
+        Set(at.Spine02, s.Turns[Rig.Chest], Rig.Chest);
+        Set(at.Spine01, s.Turns[Rig.Chest]);
+        Set(at.Neck01, s.Turns[Rig.Neck], Rig.Neck);
+        Set(at.Neck02, new Basis(neck.Slerp(head, 0.35f)));
+        Set(at.Neck03, new Basis(neck.Slerp(head, 0.70f)));
+        Set(at.Head, s.Turns[Rig.Head], Rig.Head);
         for (int side = 0; side < 2; side++)
         {
-            string end = side == 0 ? ".L" : ".R";
             int arm = side == 0 ? Rig.ClavicleL : Rig.ClavicleR, leg = side == 0 ? Rig.ThighL : Rig.ThighR;
-            Set("clavicle" + end, s.Turns[arm], arm);
-            Set("shoulder01" + end, new Basis(Q(arm).Slerp(Q(arm + 1), 0.12f)));
+            Set(at.Clavicle[side], s.Turns[arm], arm);
+            Set(at.Shoulder01[side], new Basis(Q(arm).Slerp(Q(arm + 1), 0.12f)));
 
             // A sleeve is wrung along its whole length and not at the joint: each half of a limb takes its part of the turn about its own axis.
             Basis upper = s.Turns[arm + 1], lower = s.Turns[arm + 2], hand = s.Turns[arm + 3];
             Vector3 upperAxis = Rig.Offset(arm + 2).Normalized(), lowerAxis = Rig.Offset(arm + 3).Normalized();
             float shoulder = Twist(s.Turns[arm].Transposed() * upper, upperAxis), wrist = Twist(lower.Transposed() * hand, lowerAxis);
-            Set("upperarm01" + end, upper * new Basis(upperAxis, -shoulder * 0.55f), arm + 1);
-            Set("upperarm02" + end, upper * new Basis(upperAxis, -shoulder * 0.15f));
-            Set("lowerarm01" + end, lower * new Basis(lowerAxis, -wrist * 0.70f), arm + 2);
-            Set("lowerarm02" + end, lower * new Basis(lowerAxis, wrist * 0.30f));
-            Set("wrist" + end, hand, arm + 3);
+            Set(at.Upperarm01[side], upper * new Basis(upperAxis, -shoulder * 0.55f), arm + 1);
+            Set(at.Upperarm02[side], upper * new Basis(upperAxis, -shoulder * 0.15f));
+            Set(at.Lowerarm01[side], lower * new Basis(lowerAxis, -wrist * 0.70f), arm + 2);
+            Set(at.Lowerarm02[side], lower * new Basis(lowerAxis, wrist * 0.30f));
+            Set(at.Wrist[side], hand, arm + 3);
             float open = side == 0 ? s.OpenL : s.OpenR;
-            for (int f = 0; f < 5; f++)
-            for (int k = 0; k < 3; k++)
+            // His fingers hang on the hand as they are until it opens or closes.
+            float press = side == 1 ? s.Press : 0;
+            if (Mathf.Abs(open - _open[side]) >= 0.002f || side == 1 && Mathf.Abs(press - _press) >= 0.002f)
             {
-                Set(Fingers[side][f * 3 + k], hand * new Basis(_hands.Turn(side, f * 3 + k, open, side == 1 ? s.Press : 0)));
+                _open[side] = open;
+                if (side == 1) _press = press;
+                for (int f = 0; f < 15; f++)
+                {
+                    int bone = at.Fingers[side][f], up = f % 3 == 0 ? at.Wrist[side] : at.Fingers[side][f - 1];
+                    Quaternion now = _hands.Turn(side, f, open, press);
+                    Skeleton.SetBonePoseRotation(bone, f % 3 == 0 ? now : (_hands.Turn(side, f - 1, open, press).Inverse() * now).Normalized());
+                    Skeleton.SetBonePosePosition(bone, plan.Joints[bone] - plan.Joints[up]);
+                }
             }
 
             Basis thigh = s.Turns[leg];
             Vector3 thighAxis = Rig.Offset(leg + 1).Normalized();
             float hip = Twist(s.Turns[Rig.Pelvis].Transposed() * thigh, thighAxis);
-            Set("upperleg01" + end, thigh * new Basis(thighAxis, -hip * 0.5f), leg);
-            Set("upperleg02" + end, thigh);
-            Set("lowerleg01" + end, s.Turns[leg + 1], leg + 1);
-            Set("lowerleg02" + end, s.Turns[leg + 1]);
-            Set("knee" + end, new Basis(Q(leg).Slerp(Q(leg + 1), 0.5f)), leg + 1);          // the knee pad, plate and straps, halfway round the bend
-            Set("foot" + end, s.Turns[leg + 2], leg + 2);
-            Set("toes" + end, s.Turns[leg + 3], leg + 3);
+            Set(at.Upperleg01[side], thigh * new Basis(thighAxis, -hip * 0.5f), leg);
+            Set(at.Upperleg02[side], thigh);
+            Set(at.Lowerleg01[side], s.Turns[leg + 1], leg + 1);
+            Set(at.Lowerleg02[side], s.Turns[leg + 1]);
+            Set(at.Knee[side], new Basis(Q(leg).Slerp(Q(leg + 1), 0.5f)), leg + 1);          // the knee pad, plate and straps, halfway round the bend
+            Set(at.Foot[side], s.Turns[leg + 2], leg + 2);
+            Set(at.Toes[side], s.Turns[leg + 3], leg + 3);
         }
 
-        for (int i = 0; i < _turns.Length; i++)
+        foreach (int i in at.Moved)
         {
             int up = plan.Parents[i];
             Basis back = up < 0 ? Basis.Identity : _turns[up].Transposed();
-            Skeleton.SetBonePosePosition(i, up < 0 ? _places[i] : back * (_places[i] - _places[up]));
-            Skeleton.SetBonePoseRotation(i, (back * _turns[i]).Orthonormalized().GetRotationQuaternion());
+            Vector3 place = up < 0 ? _places[i] : back * (_places[i] - _places[up]);
+            Quaternion turn = (back * _turns[i]).Orthonormalized().GetRotationQuaternion();
+            if (!_drawn || (place - _wrotePlace[i]).LengthSquared() > 1e-10f) Skeleton.SetBonePosePosition(i, _wrotePlace[i] = place);
+            if (!_drawn || !PoseSolver.Same(turn, _wrote[i])) Skeleton.SetBonePoseRotation(i, _wrote[i] = turn);
+        }
+
+        _drawn = true;
+    }
+
+    private static Bones? _bones;
+    private readonly Vector3[] _wrotePlace;
+    private readonly Quaternion[] _wrote;
+    private readonly float[] _open = { -9, -9 };
+    private float _press = -9;
+    private bool _drawn;
+
+    /// <summary>His bones by number: looked up once. Those of two sides are left, right.</summary>
+    private sealed class Bones
+    {
+        public readonly int Head, Neck01, Neck02, Neck03, Pelvis, Spine01, Spine02, Spine03, Spine04;
+        public readonly int[] Clavicle, Foot, Knee, Lowerarm01, Lowerarm02, Lowerleg01, Lowerleg02, Shoulder01, Toes, Upperarm01, Upperarm02, Upperleg01, Upperleg02, Wrist;
+        public readonly int[][] Fingers;
+        /// <summary>All but the fingers, parents first.</summary>
+        public readonly int[] Moved;
+
+        public Bones(System.Collections.Generic.IReadOnlyDictionary<string, int> at)
+        {
+            Head = at["head"];
+            Neck01 = at["neck01"];
+            Neck02 = at["neck02"];
+            Neck03 = at["neck03"];
+            Pelvis = at["pelvis"];
+            Spine01 = at["spine01"];
+            Spine02 = at["spine02"];
+            Spine03 = at["spine03"];
+            Spine04 = at["spine04"];
+            Clavicle = Two("clavicle");
+            Foot = Two("foot");
+            Knee = Two("knee");
+            Lowerarm01 = Two("lowerarm01");
+            Lowerarm02 = Two("lowerarm02");
+            Lowerleg01 = Two("lowerleg01");
+            Lowerleg02 = Two("lowerleg02");
+            Shoulder01 = Two("shoulder01");
+            Toes = Two("toes");
+            Upperarm01 = Two("upperarm01");
+            Upperarm02 = Two("upperarm02");
+            Upperleg01 = Two("upperleg01");
+            Upperleg02 = Two("upperleg02");
+            Wrist = Two("wrist");
+            Fingers = Morgan.Fingers.Select(side => side.Select(f => at[f]).ToArray()).ToArray();
+            Moved = at.Values.Except(Fingers.SelectMany(f => f)).OrderBy(i => i).ToArray();
+            int[] Two(string name) => new[] { at[name + ".L"], at[name + ".R"] };
         }
     }
 

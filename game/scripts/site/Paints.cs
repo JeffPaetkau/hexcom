@@ -29,6 +29,7 @@ internal sealed class Paints
         var scans = GD.Load<TextureLayered>("res://assets/site/scans_colour.webp");
         var scanned = GD.Load<TextureLayered>("res://assets/site/scans_surface.webp");
         var noise = GD.Load<Texture2D>("res://assets/site/site_noise.png");
+        Stalls.Note("  paints: pictures");
 
         ShaderMaterial Of(string shader)
         {

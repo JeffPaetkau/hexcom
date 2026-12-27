@@ -166,8 +166,8 @@ public sealed class PoseSolver
         Vector3 poleR = chest * p.RightElbow, poleL = chest * p.LeftElbow, kneeL = p.KneeL, kneeR = p.KneeR;
         if (body != null)
         {
-            freeL = freeL.InterpolateWith(Hand(body, 0, shoulders), real); freeR = freeR.InterpolateWith(Hand(body, 1, shoulders), real);
-            poleL = poleL.Lerp(body.Elbow[0] - shoulders, real); poleR = poleR.Lerp(body.Elbow[1] - shoulders, real);
+            freeL = freeL.InterpolateWith(Hand(body, 0, shoulders), real * body.Arm[0]); freeR = freeR.InterpolateWith(Hand(body, 1, shoulders), real * body.Arm[1]);
+            poleL = poleL.Lerp(body.Elbow[0] - shoulders, real * body.Arm[0]); poleR = poleR.Lerp(body.Elbow[1] - shoulders, real * body.Arm[1]);
             kneeL = kneeL.Lerp((body.Knee[0] - body.Pelvis.Lerp(body.Ankle[0], 0.5f)) * 3, real); kneeR = kneeR.Lerp((body.Knee[1] - body.Pelvis.Lerp(body.Ankle[1], 0.5f)) * 3, real);
         }
 
@@ -262,9 +262,20 @@ public sealed class PoseSolver
         {
             int parent = Rig.Parents[i];
             Basis local = parent < 0 ? Turns[i] : Turns[parent].Transposed() * Turns[i];
-            skeleton.SetBonePoseRotation(i, local.Orthonormalized().GetRotationQuaternion());
+            Quaternion turn = local.Orthonormalized().GetRotationQuaternion();
+            if (_written == skeleton && Same(turn, _wrote[i])) continue;
+            skeleton.SetBonePoseRotation(i, _wrote[i] = turn);
         }
+
+        _written = skeleton;
     }
+
+    // What the skeleton has already: telling the engine again costs more than working it out.
+    private readonly Quaternion[] _wrote = new Quaternion[Rig.Count];
+    private Skeleton3D? _written;
+
+    /// <summary>Less than a hundredth of a degree apart.</summary>
+    internal static bool Same(Quaternion a, Quaternion b) => Mathf.Abs(a.X - b.X) < 5e-5f && Mathf.Abs(a.Y - b.Y) < 5e-5f && Mathf.Abs(a.Z - b.Z) < 5e-5f && Mathf.Abs(a.W - b.W) < 5e-5f;
 
     /// <summary>A boot along the line from the ankle to the toes, the sole away from the knee.</summary>
     private static Basis Sole(WholeBody body, int side)

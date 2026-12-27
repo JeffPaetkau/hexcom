@@ -7,8 +7,8 @@ namespace Hexcom.Game.Soldiers;
 internal sealed class SoldierBody
 {
     private const string Folder = "res://assets/soldiers/";
-    private static readonly Dictionary<string, Material> Materials = new();
-    private static readonly Dictionary<string, Mesh> Meshes = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Material> Materials = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Mesh> Meshes = new();
 
     private readonly Hands? _hands;
     private readonly Skeleton3D _skeleton;
@@ -26,7 +26,7 @@ internal sealed class SoldierBody
         _morgan = Morgan.Plays(look) ? new Morgan() : null;
         _skeleton = _morgan?.Skeleton ?? Rig.Build();
         owner.AddChild(_skeleton);
-        Mesh? man = _morgan != null ? null : Load("man_" + look.Outfit), gun = _morgan != null ? null : Load("gun_" + weapon.Asset);
+        Mesh? man = _morgan != null ? null : Fitting.Man(look.Outfit, Folder + "man_" + look.Outfit + ".res"), gun = _morgan != null ? null : Load("gun_" + weapon.Asset);
         if (_morgan != null)
         {
             _figure = _morgan.Worn;
@@ -35,7 +35,7 @@ internal sealed class SoldierBody
         }
         else
         {
-            _figure = new MeshInstance3D { Name = "Figure", Mesh = man == null ? Placeholder.Body(look) : Hands.Hang(man), Skin = Rig.BuildSkin() };
+            _figure = new MeshInstance3D { Name = "Figure", Mesh = man ?? Placeholder.Body(look), Skin = Rig.BuildSkin() };
             _hands = new Hands(weapon);
             Hands.Grow(_skeleton, _figure.Skin);
             _skeleton.AddChild(_figure);
@@ -56,13 +56,13 @@ internal sealed class SoldierBody
         _figure.SetInstanceShaderParameter("cut", new Vector2(look.Chance(2), look.Chance(3)));
         _figure.SetInstanceShaderParameter("dusty", 0.25f + 0.75f * look.Chance(4));
         _figure.SetInstanceShaderParameter("washed", Vector3.One.Lerp(new Vector3(1.12f, 1.10f, 1.08f), look.Chance(5)) * (0.94f + 0.08f * look.Chance(6)));
-        if (look.Role == SoldierRole.Trooper) _figure.SetInstanceShaderParameter("skin", look.Outfit switch { "off2" => new Vector3(0.28f, 0.19f, 0.18f), "off3" => new Vector3(0.54f, 0.40f, 0.35f), _ => new Vector3(0.62f, 0.51f, 0.46f) });
+        if (look.Role == SoldierRole.Trooper) _figure.SetInstanceShaderParameter("skin", look.Outfit switch { "off2" => new Vector3(0.27f, 0.18f, 0.17f), "off3" => new Vector3(0.44f, 0.33f, 0.29f), _ => new Vector3(0.51f, 0.42f, 0.38f) });
         _gun.SetInstanceShaderParameter("dusty", 0.15f + 0.5f * look.Chance(4));
         _gun.SetInstanceShaderParameter("stout", 0.004f);
     }
 
     /// <summary>The colour of an army's straps, pouches and packs.</summary>
-    internal static Color Webbing(Faction side) => side == Faction.Squad ? new Color(0.300f, 0.275f, 0.195f) : new Color(0.265f, 0.270f, 0.205f);
+    internal static Color Webbing(Faction side) => side == Faction.Squad ? new Color(0.225f, 0.210f, 0.162f) : new Color(0.205f, 0.210f, 0.160f);
 
     /// <summary>What takes every way of showing him. Hair and eyes only come and go with the solid man.</summary>
     private MeshInstance3D[] Parts { get; }
@@ -89,20 +89,27 @@ internal sealed class SoldierBody
 
         _gun.Transform = gun;
         _under.Position = new Vector3(0, ground + 0.012f, 0);
-        _under.SetInstanceShaderParameter("slope", Slope);
+        if (Slope != _slope) _under.SetInstanceShaderParameter(SlopeName, _slope = Slope);
         Vector3 hips = solver.Joints[Rig.Pelvis], chest = solver.Joints[Rig.Chest] + solver.Turns[Rig.Chest] * new Vector3(0, 0.15f, 0);
-        Blot("left", solver.Joints[Rig.FootL] + solver.Turns[Rig.FootL] * new Vector3(0, 0, -0.06f), 0.32f, Rig.AnkleHeight, 0.16f, 0.95f);
-        Blot("right", solver.Joints[Rig.FootR] + solver.Turns[Rig.FootR] * new Vector3(0, 0, -0.06f), 0.32f, Rig.AnkleHeight, 0.16f, 0.95f);
-        Blot("hips", hips, 0.80f, 0.15f, 1.5f, 0.70f);
-        Blot("chest", chest, 0.72f, 0.15f, 1.6f, 0.55f);
+        Blot(0, solver.Joints[Rig.FootL] + solver.Turns[Rig.FootL] * new Vector3(0, 0, -0.06f), 0.32f, Rig.AnkleHeight, 0.16f, 0.95f);
+        Blot(1, solver.Joints[Rig.FootR] + solver.Turns[Rig.FootR] * new Vector3(0, 0, -0.06f), 0.32f, Rig.AnkleHeight, 0.16f, 0.95f);
+        Blot(2, hips, 0.80f, 0.15f, 1.5f, 0.70f);
+        Blot(3, chest, 0.72f, 0.15f, 1.6f, 0.55f);
 
         // Darkest when the part touches the ground, gone when it is `reach` above it.
-        void Blot(string name, Vector3 at, float size, float rest, float reach, float most)
+        void Blot(int which, Vector3 at, float size, float rest, float reach, float most)
         {
             float up = Mathf.Clamp((at.Y - ground - rest) / reach, 0, 1);
-            _under.SetInstanceShaderParameter(name, new Vector4(at.X, at.Z, size, most * (1 - up)));
+            var blot = new Vector4(at.X, at.Z, size, most * (1 - up));
+            if ((blot - _blots[which]).LengthSquared() < 1e-6f) return;
+            _under.SetInstanceShaderParameter(BlotNames[which], _blots[which] = blot);
         }
     }
+
+    private static readonly StringName SlopeName = "slope";
+    private static readonly StringName[] BlotNames = { "left", "right", "hips", "chest" };
+    private readonly Vector4[] _blots = new Vector4[4];
+    private Vector2 _slope = new(9, 9);
 
     public void Highlight(SoldierHighlight mode, float seconds)
     {
@@ -193,6 +200,7 @@ internal sealed class SoldierBody
         foreach ((string slot, string file) in new[] { ("base", "base"), ("orm", "orm"), ("relief", "normal") }) m.SetShaderParameter(slot, GD.Load<Texture2D>($"{Folder}{sheet}_{file}.webp"));
         m.SetShaderParameter("print_", GD.Load<Texture2D>($"{Folder}{(side == Faction.Squad ? "squad" : "enemy")}_print.webp"));
         m.SetShaderParameter("webbing", Webbing(side));
+        m.SetShaderParameter("tone", sheet == "kit" ? 0.72f : 1f);
         return Materials[key] = m;
     }
 
@@ -216,7 +224,7 @@ internal sealed class SoldierBody
 /// <summary>Boxes on the skeleton, for when a mesh is missing.</summary>
 internal static class Placeholder
 {
-    private static readonly Dictionary<string, Mesh> Made = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Mesh> Made = new();
 
     public static Mesh Body(SoldierLook look)
     {

@@ -17,7 +17,8 @@ internal static class Litter
     /// <summary>Squares this wide are drawn or not drawn as one, metres.</summary>
     private const int Bed = 12;
 
-    public static void Scatter(Node3D into, Site site, Paints paints)
+    /// <returns>What is left to be done when the lying is worked out, by the thread that puts the outpost together.</returns>
+    public static Action<Node3D, Paints> Scatter(Site site)
     {
         var rng = new Random(23);
         var noise = new Hexcom.Rules.Noise(78);
@@ -59,17 +60,22 @@ internal static class Litter
                 stalks.Add(site, p, 0.65f + 0.7f * (float)rng.NextDouble(), rng, new Color(0.60f, 0.53f, 0.40f).Lerp(new Color(0.46f, 0.40f, 0.31f), (float)rng.NextDouble()));
             if (shelf < 0 && rng.NextDouble() < 0.030 * foot + 0.0012) scraps[rng.Next(Scraps)].Add(Lie(site, p, 0.85f + 0.4f * (float)rng.NextDouble(), rng));
         }
-        Seams(into, site, paints, noise, rng, weeds);
-
-        pebbles.Into(into, "litter_pebbles", Pebbles(), paints.Litter);
-        weeds.Into(into, "litter_weeds", Weed(), paints.Litter);
-        stalks.Into(into, "litter_stalks", Stalk(), paints.Litter);
-        for (var k = 0; k < Scraps; k++)
+        var seams = Seams(site, noise, rng, weeds);
+        return (into, paints) =>
         {
-            var kit = new Kit { Floor = -1 };
-            Scrap(kit, k);
-            into.AddChild(Many($"litter_scrap_{k}", kit.Build(paints.Outside, paints.Decals), scraps[k], null, 45));
-        }
+            var tar = (ShaderMaterial)paints.Litter.Duplicate();
+            tar.SetShaderParameter("gone", 100000f);
+            into.AddChild(new MeshInstance3D { Name = "litter_tar", Mesh = seams.Mesh(), MaterialOverride = tar, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            pebbles.Into(into, "litter_pebbles", Pebbles(), paints.Litter);
+            weeds.Into(into, "litter_weeds", Weed(), paints.Litter);
+            stalks.Into(into, "litter_stalks", Stalk(), paints.Litter);
+            for (var k = 0; k < Scraps; k++)
+            {
+                var kit = new Kit { Floor = -1 };
+                Scrap(kit, k);
+                into.AddChild(Many($"litter_scrap_{k}", kit.Build(paints.Outside, paints.Decals), scraps[k], null, 45));
+            }
+        };
     }
 
     private static Transform3D Lie(Site site, Point p, float size, Random rng)
@@ -106,13 +112,29 @@ internal static class Litter
 
     private static MultiMeshInstance3D Many(string name, Mesh mesh, List<Transform3D> at, List<Color>? shade, float seen)
     {
+        return new MultiMeshInstance3D { Name = name, Multimesh = Copies(mesh, at, shade), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = seen };
+    }
+
+    /// <summary>
+    /// The copies are handed over in one piece: told one by one from another thread, a hundred thousand of them pile up for the thread that draws,
+    /// and the picture stands still for over a second.
+    /// </summary>
+    public static MultiMesh Copies(Mesh mesh, List<Transform3D> at, List<Color>? shade)
+    {
         var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = shade is not null, Mesh = mesh, InstanceCount = at.Count };
+        if (at.Count == 0) return many;
+        var each = shade is null ? 12 : 16;
+        var all = new float[at.Count * each];
         for (var i = 0; i < at.Count; i++)
         {
-            many.SetInstanceTransform(i, at[i]);
-            if (shade is not null) many.SetInstanceColor(i, shade[i]);
+            var (b, o, k) = (at[i].Basis, at[i].Origin, i * each);
+            (all[k], all[k + 1], all[k + 2], all[k + 3]) = (b.X.X, b.Y.X, b.Z.X, o.X);
+            (all[k + 4], all[k + 5], all[k + 6], all[k + 7]) = (b.X.Y, b.Y.Y, b.Z.Y, o.Y);
+            (all[k + 8], all[k + 9], all[k + 10], all[k + 11]) = (b.X.Z, b.Y.Z, b.Z.Z, o.Z);
+            if (shade is not null) (all[k + 12], all[k + 13], all[k + 14], all[k + 15]) = (shade[i].R, shade[i].G, shade[i].B, shade[i].A);
         }
-        return new MultiMeshInstance3D { Name = name, Multimesh = many, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = seen };
+        many.Buffer = all;
+        return many;
     }
 
     // The things ------------------------------------------------------------------------------------------------------------------------------
@@ -255,7 +277,7 @@ internal static class Litter
     }
 
     /// <summary>Tar poured along the joints of the slabs, thick here and gone there; where it has gone there are weeds.</summary>
-    private static void Seams(Node3D into, Site site, Paints paints, Hexcom.Rules.Noise noise, Random rng, Beds weeds)
+    private static Shape Seams(Site site, Hexcom.Rules.Noise noise, Random rng, Beds weeds)
     {
         var made = new Shape();
         foreach (var grid in GroundPaint.Grids)
@@ -285,8 +307,6 @@ internal static class Litter
                         (was, half, shade) = (at, wide, bare ? 0.29f : 0.23f);
                     }
                 }
-        var tar = (ShaderMaterial)paints.Litter.Duplicate();
-        tar.SetShaderParameter("gone", 100000f);
-        into.AddChild(new MeshInstance3D { Name = "litter_tar", Mesh = made.Mesh(), MaterialOverride = tar, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        return made;
     }
 }
