@@ -42,6 +42,8 @@ public sealed class CommandLine
         SkipBriefing = Has("--skip-briefing");
         Trials = Has("--trials");
         HandTest = Has("--hand-test");
+        WallWatch = Has("--wall-watch");
+        FilmVaults = Has("--film-vaults");
         QuitTest = Text("--quit-test");
         Headless = DisplayServer.GetName() == "headless";
     }
@@ -126,6 +128,12 @@ public sealed class CommandLine
 
     /// <summary>Play part of a turn with made-up mouse and key events and say what came of each.</summary>
     public bool HandTest { get; }
+
+    /// <summary>Says at the end, and now and then before it, who was drawn inside a wall.</summary>
+    public bool WallWatch { get; }
+
+    /// <summary>A picture of every third frame of our own getting over things, as the player has them, into <c>--shots</c>.</summary>
+    public bool FilmVaults { get; }
 
     public bool Headless { get; }
 

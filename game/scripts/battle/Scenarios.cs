@@ -1,6 +1,8 @@
 using System;
 using System.Linq;
+using Hexcom.Rules;
 using Hexcom.Rules.Battles;
+using Hexcom.Rules.Grounds;
 using Hexcom.Rules.Sites;
 using Side = Hexcom.Rules.Side;
 
@@ -9,7 +11,7 @@ namespace Hexcom.Game.Play;
 /// <summary>Moments worth a picture. The match is played by bots without one until the moment comes, then the picture takes over from there.</summary>
 public static class Scenarios
 {
-    public const string Names = "start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago ambush within power short lost heard stranger signs";
+    public const string Names = "start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago ambush within power short lost heard stranger signs lean vault";
 
     /// <summary>Whether a battle has got to a scenario's moment. Null for a name that is not one.</summary>
     public static Func<Battle, bool>? Reached(string name) => name switch
@@ -40,6 +42,8 @@ public static class Scenarios
             && b.View(Side.Player).Remembered.Count > 0,
         // A shot worth taking that he has to lean out for.
         "lean" => b => Ours(b) && Sees(b) && b.View(Side.Player).ContactsOf(b.Active!.Id).Any(c => c.InView && b.Plan(new FireOrder(c.Subject)) is { Allowed: true, Shot: { Chance: > 0.3, LeansTo: not null } }),
+        // A low wall in his way: he is sent over it.
+        "vault" => b => Ours(b) && OverAWall(b) is not null,
         "ambush" => b => Ours(b) && b.Plan(new EndTurnOrder()).Keeps is { Ambush: true },
         "firefight" => b => Ours(b) && Sees(b) && b.Mission.Statistics.Shots >= 8,
         "inside" => b => Ours(b) && b.Field.BuildingAt(b.Active!.Hex)?.Id == "main" && b.Mission.Statistics.Shots > 0
@@ -52,6 +56,20 @@ public static class Scenarios
 
     /// <summary>The action to have chosen once there, or null.</summary>
     public static string? Then(string name) => name switch { "aiming" or "lean" => "fire:Standard", "burst" => "fire:Burst", "overwatch" => "overwatch", "grenade" => "grenade", "smoke" => "smoke", _ => null };
+
+    /// <summary>A walk that takes him over a low wall and on, or null.</summary>
+    public static MoveOrder? OverAWall(Battle b)
+    {
+        var here = b.Active!.Hex;
+        foreach (var hex in Enumerable.Range(-7, 15).SelectMany(q => Enumerable.Range(-7, 15).Select(r => new Hex(here.Q + q, here.R + r))))
+        {
+            var order = new MoveOrder(hex);
+            if (b.Plan(order) is not { Allowed: true, Move.Steps: { Count: > 3 } steps }) continue;
+            for (var i = 1; i < steps.Count - 1; i++)
+                if (steps[i].Kind == StepKind.Vault && b.Site.Walls.Any(w => w.Matter == Matter.Solid && w.Building is null && Plan.DistanceTo(w.A, w.B, new Point((steps[i].Spot.X + steps[i - 1].Spot.X) / 2, (steps[i].Spot.Z + steps[i - 1].Spot.Z) / 2)) < 0.5)) return order;
+        }
+        return null;
+    }
 
     private static bool Ours(Battle b) => b.Phase == Phase.Order && b.Active is { Side: Side.Player } a && a.Ap >= 60;
 

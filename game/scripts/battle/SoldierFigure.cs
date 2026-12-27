@@ -36,6 +36,7 @@ public sealed class SoldierFigure : IFigure
 
     public void Cross(Crossing crossing, float share)
     {
+        CrossedOn = Engine.GetProcessFrames();
         if (crossing.Height is { } height) _soldier.MoveOver(crossing.To, height, crossing.Middle, share);
         else _soldier.MoveUp(crossing.To, share);
     }
@@ -58,6 +59,11 @@ public sealed class SoldierFigure : IFigure
     }
 
     public bool LeanedOut => _soldier.LeanedOut;
+
+    /// <summary>For checks: the frame he was last on his way over something, and where his joints and his weapon are.</summary>
+    public ulong CrossedOn { get; private set; }
+
+    public System.Collections.Generic.IEnumerable<(string Part, Vector3 At)> Outline() => _soldier.Outline();
 
     public Vector3 Fire(Vector3 at)
     {

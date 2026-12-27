@@ -146,14 +146,16 @@ internal sealed class WaitMotion : Motion
     public override bool Step(Soldier s, float dt) => (Time += dt) >= _seconds;
 }
 
-/// <summary>Over a waist-high wall: a hand on it, both legs across, down the other side.</summary>
+/// <summary>
+/// Over something low: a hand on it, up, both boots on the top of it for a moment, and down the other side. Seen from high above, a man who only
+/// swings his legs across looks as if he walked through it.
+/// </summary>
 internal sealed class VaultMotion : Motion
 {
-    private const float Run = 1.15f;
+    private const float Run = 1.6f, Sole = 0.11f;
     private readonly Vector3 _to;
     private readonly float _height;
     private Vector3 _from;
-    private Vector3 _along;
     private float _far, _wall;
     private readonly float _middle;
 
@@ -166,59 +168,62 @@ internal sealed class VaultMotion : Motion
     {
         _from = s.Ground0;
         Vector3 d = _to - _from; d.Y = 0;
-        _far = d.Length(); _along = d.Normalized(); _wall = _far * _middle;
-        s.Yaw = s.WantsYaw = Route.Heading(_along);
+        _far = d.Length(); _wall = _far * _middle;
+        s.Yaw = s.WantsYaw = Route.Heading(d.Normalized());
     }
 
     public override bool Step(Soldier s, float dt)
     {
         Time += dt;
         float t = Mathf.Clamp(Time / Run, 0, 1);
-        float e = Mathf.Lerp(t, Mathf.SmoothStep(0, 1, t), 0.7f);
-        Vector3 at = _from.Lerp(_to, e);
-        s.Place(at);
+        s.Place(_from.Lerp(_to, _far < 0.01f ? t : Along(t) / _far));
         if (t < 1) return false;
         s.PlantFeet();
         return true;
     }
 
+    /// <summary>How far across his middle is: up against it, over the top of it, and down.</summary>
+    private float Along(float t) => _wall * Mathf.SmoothStep(0.16f, 0.46f, t) + (_far - _wall) * Mathf.SmoothStep(0.58f, 0.90f, t);
+
     public override void Shape(Soldier s, ref Pose p)
     {
-        float t = Mathf.Clamp(Time / Run, 0, 1), e = Mathf.Lerp(t, Mathf.SmoothStep(0, 1, t), 0.7f);
-        float over = Mathf.Pow(Arch(Mathf.Pi * Mathf.Clamp(t * 1.05f, 0, 1)), 1.3f), x = _far * e;
-        float full = Mathf.SmoothStep(0, 0.16f, t) * (1 - Mathf.SmoothStep(0.86f, 1f, t));
+        float t = Mathf.Clamp(Time / Run, 0, 1), x = Along(t);
+        float full = Mathf.SmoothStep(0, 0.10f, t) * (1 - Mathf.SmoothStep(0.92f, 1f, t));
+        // Up before he is over it, and not down until he is past it.
+        float up = Mathf.SmoothStep(0.12f, 0.40f, t) * (1 - Mathf.SmoothStep(0.68f, 0.92f, t));
+        float dip = Mathf.SmoothStep(0.02f, 0.10f, t) * (1 - Mathf.SmoothStep(0.12f, 0.24f, t)) + 1.3f * Mathf.SmoothStep(0.82f, 0.92f, t) * (1 - Mathf.SmoothStep(0.93f, 1f, t));
         Pose q = p;
-        q.Pelvis = new(0.10f * over, Mathf.Lerp(0.86f, _height + 0.42f, over), 0.05f);
-        q.Hip = new(18 + 16 * over, 14 * over, 22 * over);
-        q.Chest = new(22 + 20 * over, 6, 10 * over);
+        q.Pelvis = new(0.03f * up, Mathf.Lerp(0.86f, _height + 0.62f, up) - 0.12f * dip, 0.06f);
+        q.Hip = new(16 + 14 * up, 6 * up, 0);
+        q.Chest = new(20 + 16 * up + 8 * dip, 4, 0);
         q.Head = new(12, 0, 0);
         q.Hold(new(0.22f, -0.30f, -0.18f), 20, 12, 0);
-        // The left palm stays on the top of the wall while the body passes it.
+        // The left palm goes to the top of the wall first and leaves it when he is up.
         var wall = new Vector3(-0.26f, _height, -(_wall - x) - 0.02f);
         Basis chest = Rig.Turn(q.Chest);
         Vector3 shoulders = q.Pelvis + chest * (Rig.Shoulders - Rig.Rest[0]);
-        float on = Mathf.SmoothStep(0.08f, 0.25f, t) * (1 - Mathf.SmoothStep(0.62f, 0.80f, t));
+        float on = Mathf.SmoothStep(0.06f, 0.16f, t) * (1 - Mathf.SmoothStep(0.38f, 0.50f, t));
         q.Left(chest.Inverse() * (wall - shoulders), chest.Inverse() * new Vector3(-0.3f, -0.1f, -1), chest.Inverse() * Vector3.Down);
-        q.LeftOpen = 1;
+        q.LeftOpen = on;
         q.LeftOn = 1 - on;
         q.Loose = 1;
-        // Right leg first, then the left, each lifted clear of the wall.
-        q.LooseR = Swing(x, t - 0.02f, 0.16f); q.LooseL = Swing(x, t - Mathf.Lerp(0.09f, 0.20f, Mathf.Clamp((_far - 1f) / 0.9f, 0, 1)), -0.10f);
-        q.PointR = q.PointL = 25 * over;
-        q.KneeR = new(0.35f, 0.4f, -1); q.KneeL = new(-0.1f, 0.5f, -1);
+        q.LooseR = Foot(x, Mathf.Clamp((t - 0.10f) / 0.24f, 0, 1), Mathf.Clamp((t - 0.58f) / 0.28f, 0, 1), 0.13f, 0.10f);
+        q.LooseL = Foot(x, Mathf.Clamp((t - 0.22f) / 0.24f, 0, 1), Mathf.Clamp((t - 0.64f) / 0.28f, 0, 1), -0.13f, -0.08f);
+        q.PointR = q.PointL = 10 * up;
+        q.KneeR = new(0.35f, 0.4f, -1); q.KneeL = new(-0.35f, 0.4f, -1);
         p = Pose.Lerp(p, q, full);
     }
 
-    private static float Arch(float a) => Mathf.Max(0, Mathf.Sin(a));
-
-    private Vector3 Swing(float x, float t, float side)
+    /// <summary>An ankle: from the ground to the top of the wall, and from there to the ground beyond. Straight up first and straight down last, clear of the edges.</summary>
+    private Vector3 Foot(float x, float on, float off, float side, float ahead)
     {
-        float s = Mathf.SmoothStep(0.06f, 0.72f, t);
-        float at = Mathf.Lerp(0.10f, _far - 0.05f, s);
-        // With no run at it the boots have to go straight up and straight down again to clear the edges.
-        float steep = Mathf.Lerp(0.35f, 0.8f, Mathf.Clamp((_far - 1f) / 0.9f, 0, 1));
-        return new Vector3(side + (side > 0 ? 0.12f : 0.18f) * Mathf.Sin(s * Mathf.Pi), 0.11f + (_height + 0.16f) * Mathf.Pow(Arch(s * Mathf.Pi), steep), x - at);
+        float top = _wall + ahead * 0.6f, height = Sole + (_height + 0.03f) * (Ease(Mathf.Min(1, on / 0.6f)) - Ease(Mathf.Max(0, (off - 0.4f) / 0.6f)));
+        float at = Mathf.Lerp(0, top, Ease(Mathf.Max(0, (on - 0.4f) / 0.6f))) + (_far + ahead * 0.5f - top) * Ease(Mathf.Min(1, off / 0.6f));
+        height += 0.10f * (Mathf.Sin(Mathf.Pi * on) + Mathf.Sin(Mathf.Pi * off));
+        return new Vector3(side, height, x - at);
     }
+
+    private static float Ease(float t) => t * t * (3 - 2 * t);
 }
 
 /// <summary>Up or down a ladder, hand over hand, the weapon on his back.</summary>

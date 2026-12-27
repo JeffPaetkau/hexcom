@@ -11,6 +11,7 @@ public partial class RaidScene
 {
     private double _waited;
     private Solids _solids = null!;
+    private WallWatch? _wallWatch;
     private ShotPlan? _posedFor;
     private Vector3? _hisHead;
 
@@ -35,6 +36,19 @@ public partial class RaidScene
         if (_stage.Best(enemy) is not { } contact) return null;
         var open = _referee.View.Field.LeansFrom(contact.Place, contact.Stance).Select(s => s.ToVector()).Where(h => !Blocked(eye, h)).ToList();
         return open.Count > 0 ? open[0] : null;
+    }
+
+    private int _filmed;
+
+    private void FilmVaults()
+    {
+        var now = Engine.GetProcessFrames();
+        if (now % 3 != 0 || _cast.All.FirstOrDefault(a => a.Side == Rules.Side.Player && a.Figure is SoldierFigure f && now - f.CrossedOn <= 6 && f.CrossedOn > 0) is not { } over) return;
+        System.IO.Directory.CreateDirectory(_asked.Shots);
+        var at = _camera.Lens.UnprojectPosition(over.Chest);
+        var whole = GetViewport().GetTexture().GetImage();
+        var box = new Rect2I((int)at.X - 200, (int)at.Y - 150, 400, 300).Intersection(new Rect2I(Vector2I.Zero, whole.GetSize()));
+        if (box.HasArea()) whole.GetRegion(box).SavePng(System.IO.Path.Combine(_asked.Shots, $"v{_filmed++:000}_{over.Id}.png"));
     }
 
     private bool Blocked(Vector3 from, Vector3 to)

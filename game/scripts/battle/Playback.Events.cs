@@ -310,15 +310,22 @@ public sealed partial class Playback
         if (!ours) Reveal(to);
         var crossing = s.Kind switch { StepKind.Vault => Over(from, to), StepKind.Ladder => new Crossing(from, to, null), _ => null };
         var pace = metres / Math.Max(1, s.Ticks) * (float)TicksPerSecond;
+        if (crossing is not null) _crossings++;
         Along(s.At, s.Ticks, share =>
         {
             actor.Feet = from.Lerp(to, share);
             if (crossing is not null) actor.Figure.Cross(crossing, share);
             actor.Pace = pace * Rate;
             actor.MovedOn = Engine.GetProcessFrames();
-            if (ours && _stage.Active == s.Soldier) _marks.ShowActive(actor.Feet);
+            // His ring is on the ground, and he is not.
+            if (ours && _stage.Active == s.Soldier)
+            {
+                if (crossing is not null && share is > 0.12f and < 0.92f) _marks.HideActive();
+                else _marks.ShowActive(actor.Feet);
+            }
         }, () =>
         {
+            if (crossing is not null) _crossings--;
             if (ours) return;
             // Still held if his next step is on its way; otherwise the contacts decide whether he stays in the picture.
             if (s.ToView && _waiting.Count > 0 && _waiting[0] is Stepped next && next.Soldier == s.Soldier) return;
