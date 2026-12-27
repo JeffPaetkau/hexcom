@@ -12,7 +12,7 @@ internal sealed class CameraWatch(Shoulder shoulder)
     private readonly List<(float Worth, string Text)> _worst = new();
     private Vector3 _at, _speed;
     private Vector2 _look;
-    private int _hidden, _within, _off, _spell, _longest;
+    private int _behindOnTheWay, _hidden, _within, _off, _spell, _longest;
     private bool _known;
     private int _since;
     private Vector3 _other;
@@ -54,6 +54,7 @@ internal sealed class CameraWatch(Shoulder shoulder)
             _frames.Add((speed.Length(), jerk, turn, shoulder.OnItsWay));
             if (jerk > 120) _worst.Add((jerk, $"{jerk:0} m/s2 at {speed.Length():0} m/s, him {him.Feet.X:0.0},{him.Feet.Z:0.0} lens {at.X:0.0},{at.Y:0.0},{at.Z:0.0}{(shoulder.OnItsWay ? " travelling" : "")}"));
             _speed = speed;
+            if (shoulder.OnItsWay && shoulder.Check(at, him).Hidden) _behindOnTheWay++;
             if (!shoulder.OnItsWay)
             {
                 var (hidden, within, by) = shoulder.Check(at, him);
@@ -102,7 +103,7 @@ internal sealed class CameraWatch(Shoulder shoulder)
             GD.Print($"camera watch, {(group.Key ? "travelling" : "behind him")}: {all.Count} frames; m/s half {At(f => f.Speed, 0.5):0.0} 95% {At(f => f.Speed, 0.95):0.0} most {At(f => f.Speed, 1):0.0}; "
                 + $"deg/s 95% {At(f => f.Turn, 0.95):0} most {At(f => f.Turn, 1):0}; m/s2 95% {At(f => f.Jerk, 0.95):0} 99% {At(f => f.Jerk, 0.99):0} most {At(f => f.Jerk, 1):0}");
         }
-        GD.Print($"camera watch: he is hidden in {_hidden} frames, {_longest} together at the most; off the free part of the picture in {_off}; the lens is in something in {_within}");
+        GD.Print($"camera watch: he is hidden in {_hidden} frames, {_longest} together at the most, and in {_behindOnTheWay} while it travels; off the free part of the picture in {_off}; the lens is in something in {_within}");
         GD.Print($"camera watch: somebody else is watched in {_watched} frames, and is not in the free part of the picture in {_lost}");
         foreach (var (_, text) in _worst.Where(w => w.Worth != 50).OrderByDescending(w => w.Worth).Take(9)) GD.Print($"  {text}");
         foreach (var (_, text) in _worst.Where(w => w.Worth == 50).Take(9)) GD.Print($"  {text}");

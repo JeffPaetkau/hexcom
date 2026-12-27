@@ -263,18 +263,21 @@ public sealed class Shoulder : ILensHolder
         _over = 0;
         var now = _yaw.Now + _handTurn + Mathf.DegToRad(_aside.Now);
         var left = Mathf.AngleDifference(now, yaw + Mathf.DegToRad(_chosenAside));
-        if (Math.Abs(left) < 0.15f) return;
+        if (Math.Abs(left) < 0.15f && !_blind) return;
         var here = House;
+        var highest = (Rise: 0f, Room: 0f);
         foreach (var rise in new[] { 0f, 8, 16, 26, 36, 46 })
         {
             if (slope + rise > Steepest) break;
             _over = rise;
-            var clear = true;
-            for (var ahead = 0f; clear && ahead < 0.9f; ahead += 0.25f)
-                clear = Sees(him.Chest, Arm(now + Mathf.Sign(left) * Math.Min(ahead, Math.Abs(left)), slope + rise), here) > Back * 0.7f;
-            if (clear) return;
+            var least = float.MaxValue;
+            for (var ahead = 0f; least > Back * 0.7f && ahead < 1.2f; ahead += 0.25f)
+                least = Mathf.Min(least, Sees(him.Chest, Arm(now + Mathf.Sign(left) * Math.Min(ahead, Math.Abs(left)), slope + rise), here));
+            if (least > Back * 0.7f) return;
+            if (least > highest.Room + 0.5f) highest = (rise, least);
         }
-        _over = 0;
+        // Nothing clears it: as high as sees most of him.
+        _over = highest.Rise;
     }
 
     private float _over;
@@ -377,7 +380,10 @@ public sealed class Shoulder : ILensHolder
         return _byHandTurn != 0 ? 0 : right > Beside ? Mathf.Min(right - Beside, MostGlance) : right < -Beside ? Mathf.Max(right + Beside, -MostGlance) : 0;
     }
 
-    private float Hangs => Mathf.Min(_arm.Now, _let);
+    private float Hangs => Mathf.Min(Mathf.Min(_arm.Now, _let), _near.Now);
+
+    /// <summary>Drawn in to this side of whatever stands between them.</summary>
+    private Glide _near;
 
     private static Vector3 Arm(float yaw, float slope) => -Ahead(yaw) * Mathf.Cos(Mathf.DegToRad(slope)) + Vector3.Up * Mathf.Sin(Mathf.DegToRad(slope));
 
@@ -412,15 +418,21 @@ public sealed class Shoulder : ILensHolder
     {
         // Everything is played faster than life, and so is this.
         var quick = delta * Mathf.Clamp(Speed / 2f, 1f, 2.5f);
+        var gone = (_speed with { Y = 0 }).LimitLength(8f);
+        float seen = Sight(him, 0, Vector3.Zero), next = Sight(him, Mathf.Clamp(Mathf.AngleDifference(_yaw.Now, Facing(him)), -0.35f, 0.35f), gone * 0.3f);
+        // Something between them, or about to be: round and over to where he is seen in half the time.
+        _blind = seen < Furthest || next < Furthest;
+        _haste = Mathf.MoveToward(_haste, _blind ? 1 : 0, delta * (_blind ? 4 : 1.5f));
+        var hurry = 1 + 0.6f * _haste;
         _x.To(him.Chest.X, AfterHim, quick);
         _y.To(him.Chest.Y, AfterHim * 1.4f, quick);
         _z.To(him.Chest.Z, AfterHim, quick);
         var yaw = Facing(him);
-        _yaw.To(_yaw.Now + Mathf.AngleDifference(_yaw.Now, yaw), AfterTurn, Mathf.Min(quick, delta * 1.4f), Mathf.DegToRad(FastestTurn));
+        _yaw.To(_yaw.Now + Mathf.AngleDifference(_yaw.Now, yaw), AfterTurn, Mathf.Min(quick, delta * 1.4f) * hurry, Mathf.DegToRad(FastestTurn) / hurry);
         _handTurn += Mathf.AngleDifference(_handTurn, _byHandTurn) * (1 - Mathf.Exp(-(_byHandTurn == 0 ? 3.2f : 16f) * delta));
         _handSlope = Mathf.Lerp(_handSlope, _byHandSlope, 1 - Mathf.Exp(-(_byHandSlope == 0 ? 3.2f : 16f) * delta));
-        _aside.To(_chosenAside, Moving, quick);
-        _slope.To(Mathf.Clamp(Wished(him, Around(him.Feet)) + Mathf.Max(_chosenSlope, _over), Lowest, Steepest), _over > 0 ? 0.3f : Moving, quick);
+        _aside.To(_chosenAside, Moving, quick * hurry);
+        _slope.To(Mathf.Clamp(Wished(him, Around(him.Feet)) + Mathf.Max(_chosenSlope, _over), Lowest, Steepest), _over > 0 ? 0.3f : Moving, quick * hurry);
         _arm.To(_chosenArm, _chosenArm < _arm.Now ? 0.22f : 0.6f, quick);
         _pitch.To(Looked(him), _company > 0 ? 0.6f : 0.4f, quick);
         _glance.To(Glanced(him), 0.5f, quick);
@@ -433,9 +445,11 @@ public sealed class Shoulder : ILensHolder
             return;
         }
         // It begins to draw in before it gets there: with what will be in the way when he, and it, have gone on a little.
-        var gone = (_speed with { Y = 0 }).LimitLength(8f);
         var turn = Mathf.Clamp(Mathf.AngleDifference(_yaw.Now, yaw), -0.6f, 0.6f);
         for (var i = 1; i <= 3; i++) clear = Mathf.Min(clear, Clear(turn * i / 3f, gone * (0.12f * i)) + 0.35f * i);
+        // What stays between them, now and in a moment, and is not close upon him: this side of it.
+        var near = Mathf.Min(seen, next);
+        _near.To(seen < Furthest && next < Furthest && near > 2.6f ? Mathf.Min(near, _arm.Now) : _arm.Now, 0.4f, quick);
         _let = Mathf.Min(_let, Mathf.Min(_arm.Now, Clear()) + 0.3f);
         _let = clear < _let ? Mathf.Lerp(_let, clear, 1 - Mathf.Exp(-9 * quick)) : Mathf.MoveToward(_let, Furthest, 3 * quick);
     }
@@ -468,9 +482,25 @@ public sealed class Shoulder : ILensHolder
         Think(him, 1);
         (_aside, _arm) = (new(_chosenAside), new(_chosenArm));
         _slope = new(Mathf.Clamp(Wished(him, Around(him.Feet)) + _chosenSlope, Lowest, Steepest));
-        _let = Clear();
+        (_let, _near, _haste) = (Clear(), _arm, 0);
         _glance = new(Glanced(him));
         _pitch = new(Looked(him));
+    }
+
+    private bool _blind;
+    private float _haste;
+
+    /// <summary>How near the lens would have to come to see his head past whatever is between them, or the furthest it goes if nothing is.</summary>
+    private float Sight(Actor him, float turned, Vector3 gone)
+    {
+        var way = Arm(_yaw.Now + turned + _handTurn + Mathf.DegToRad(_aside.Now), Mathf.Clamp(_slope.Now + _handSlope, Lowest, Steepest));
+        var head = him.Chest + Vector3.Up * 0.4f + gone;
+        var to = new Vector3(_x.Now, _y.Now, _z.Now) + gone + way * _arm.Now - head;
+        var far = to.Length();
+        var home = House;
+        for (var at = 0.6f; at < far; at += 0.15f)
+            if (Shut(head + to / far * at, home, 0)) return Mathf.Max(0, at - 0.5f);
+        return Furthest;
     }
 
     private float _let = Furthest, _leftFor;
@@ -515,7 +545,7 @@ public sealed class Shoulder : ILensHolder
         var far = way.Length();
         for (var at = 0.6f; at < far; at += 0.1f)
             if (Shut(head + way / far * at, home, 0))
-                return (true, Shut(lens, home, 0.05f), $"{at:0.0} m off by {(_solids.Inside(head + way / far * at) is { Depth: > 0 } s ? s.Name : "ground or roof")}; turned {_aside.Now:0}>{_chosenAside:0} raised {_slope.Now:0}+{_chosenSlope:0} arm {_arm.Now:0.0}>{_chosenArm:0.0} watching {Watch}");
+                return (true, Shut(lens, home, 0.05f), $"{at:0.0} m off by {(_solids.Inside(head + way / far * at) is { Depth: > 0 } s ? s.Name : "ground or roof")}; turned {_aside.Now:0}>{_chosenAside:0} raised {_slope.Now:0}+{_chosenSlope:0} over {_over:0} to swing {Mathf.RadToDeg(Mathf.AngleDifference(_yaw.Now, Facing(him))):0} arm {Hangs:0.0}>{_chosenArm:0.0} watching {Watch}");
         return (false, Shut(lens, home, 0.05f), "");
     }
 

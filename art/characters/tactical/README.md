@@ -13,7 +13,7 @@ like: `docs/look.md`.
 | heads | `heads.py`, `arms.py`, `prints.py`, `rifle.py` | eleven heads, bare arms and the tailor's dummy from MakeHuman (CC0); the two camouflage prints; the service rifle (CC0) painted anew |
 | cloth | `cut.py`, `tailor.py` (Blender), `hang.py`, `shell.py` | cuts jacket, combat shirt and T-shirt round the dummy, longer than he is; hangs them on him with his arms half way to the ready; carries the folds back to the rest pose, sews on hems and collar; measures the dressed man for the webbing |
 | gear | `mesh_gear.py` with `gear.py`, `weapons.py`, `sdf.py` | each helmet, cap, pouch and pack meshed from its distance function; name `kit`, `weapons` or a piece to do only that |
-| low | `lowpoly.py` (Blender) | fewer triangles and an unfolding; stops if a piece loses its shape |
+| low | `wrap.py`, `lowpoly.py` (Blender) | draws one closed skin over each of Morgan's own things (vest, belt, trousers, boots, knee pads, neckcloth), which are hundreds of loose pieces and opened holes when they were thinned; fewer triangles and an unfolding; stops if a piece loses its shape |
 | bake | `wear.py sheet`, `bake.py` | `worn_*`: Morgan's own pictures, greyed, beside the baked garments, for both armies; `kit_*`: all heads and kit |
 | men | `wear.py men` | every man of `gear.WEARS` put together: his build, how the print falls on him, how much of each part is kept |
 | game | `textures.py`, `make_soldiers.gd` | .webp and .res files with levels of detail |
@@ -29,16 +29,26 @@ like: `docs/look.md`.
 - **Colour**: clothes are baked in grey. `base.a` says what gives them their colour in `soldier.gdshader`: the army's print (1), its webbing colour (.5,
   `SoldierBody.Webbing`), a man's skin (.12), or nothing (0: the colour is baked). `orm.a` is where dust settles. So another print, webbing or
   amount of dirt needs no new bake.
+- **What moves by itself** (off; `--lively` turns it on: the men cost more graphics time than they should without it): vertex colour says how loosely a point hangs (r) and how near it is to the left elbow, the right one, a knee or hip (gba): `life()`
+  in `wear.py`. `SoldierBody.Live` runs one spring a man and measures his joints; the shader lets pouches, pack and hem trail and deepens the creases
+  (`creases_normal`, laid on every man differently) where he bends.
 - **Nothing glows**, and no colour says whose side a man is on: the HUD does. He is told from the ground by light and dark: vest, helmet (`tone`) and boots
   are darker than his cloth.
 - **Hats**: the side turned to his head is left out of the mesh. A crown lower than his skull is taken for that side, and leaves a hole in it.
 - **Decimating flat faces**: Blender's decimator puts vertices anywhere on a perfectly flat face, because every collapse
   there costs nothing; boxes came out torn. `lowpoly.py` shakes the vertices by 0.02 mm first, which cures it.
 - **Levels of detail** change over by pixel size, written by hand in `make_soldiers.gd`: the engine's own measure is so strict that it hardly ever would.
-  Each piece is thinned by itself and may not shrink: thinned as one man he loses what hangs on nothing, his head first. Look at everybody from play height
+  Each piece is thinned by itself and may not shrink: thinned as one man he loses what hangs on nothing, his head first. `SoldierDemo --level N` draws
+  only that level and puts it in the picture's name. Look at everybody from play height
   in a small window after every change (`--view tactical --away 35 --size 1600x900`).
 - Intermediates are in `art/characters/sgt_morgan/cache/tactical/field/` (not committed). A whole build takes about 45 minutes and 6 GB of memory.
 - **Morgan's face goes nowhere near these files.** Only his clothes are read.
+
+## Graphics time
+
+At 4K on the RTX 3050, five men at 6 to 8 m and nine at 25 m (`--bench 14 --near 5`), nobody else on the card: **1.0 ms more than the men before 26 December** (14.0
+against 13.0; the limit is 1.5). Runs of the same build differ by up to 0.5 ms. A squad man has 33 000 triangles near by, an enemy 24 000. What counts is triangles: sway and folds
+only within 15 m, and a plainer mesh for the shadows, gained nothing that can be measured.
 
 ## Next: cloth and webbing that do not look moulded
 

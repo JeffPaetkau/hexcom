@@ -1,4 +1,5 @@
 using Godot;
+using Hexcom.Rules.Sites;
 
 namespace Hexcom.Game.SiteParts;
 
@@ -16,7 +17,10 @@ internal sealed class Paints
     /// <summary>The same marks within doors, where there is less light to see them by.</summary>
     public ShaderMaterial DecalsInside { get; }
     public ShaderMaterial Ground { get; }
+    /// <summary>Grass from afar, and as a soldier has it round his knees.</summary>
     public ShaderMaterial Scrub { get; }
+    public ShaderMaterial ScrubNear { get; }
+    public ShaderMaterial Pebble { get; }
     public ShaderMaterial Litter { get; }
     public ShaderMaterial Field { get; }
     public ShaderMaterial Wire { get; }
@@ -59,7 +63,20 @@ internal sealed class Paints
         Decals.RenderPriority = -3;      // then the dark under a man, then smoke, then everything else that is seen through
         DecalsInside = (ShaderMaterial)Decals.Duplicate();
         DecalsInside.SetShaderParameter("sky", 0.5f);
+        var painted = GD.Load<Texture2D>("res://assets/site/ground_colour.jpg");
         Scrub = Of("site_scrub");
+        Scrub.SetShaderParameter("blades", GD.Load<Texture2D>("res://assets/site/site_blades.png"));
+        Scrub.SetShaderParameter("colour_map", painted);
+        Scrub.SetShaderParameter("reach", (float)OutpostGround.Baked);
+        ScrubNear = (ShaderMaterial)Scrub.Duplicate();
+        Scrub.SetShaderParameter("begins", Grass.Near * 0.86f);
+        ScrubNear.SetShaderParameter("ends", Grass.Near);
+        Pebble = Of("site_pebble");
+        Pebble.SetShaderParameter("scan_colour", scans);
+        Pebble.SetShaderParameter("scan_surface", scanned);
+        Pebble.SetShaderParameter("colour_map", painted);
+        Pebble.SetShaderParameter("reach", (float)OutpostGround.Baked);
+        Pebble.SetShaderParameter("layer", (float)Scans.Of("pebble-a").Layer[0]);
         Litter = Of("site_litter");
         Field = Of("site_field");
         Field.RenderPriority = 2;

@@ -60,6 +60,8 @@ internal static class Scans
         new("desk", "metal_office_desk", 1600), new("shelves", "steel_frame_shelves_01", 1600), new("rack", "worn_metal_rack", 1600), new("tool-chest", "metal_tool_chest", 1200),
         new("shrub-a", "shrub_02", 2600, n => n.EndsWith("_a")), new("shrub-b", "shrub_02", 2600, n => n.EndsWith("_b")), new("shrub-c", "shrub_02", 2600, n => n.EndsWith("_c")),
         new("branches", "dry_branches_medium_01", 900, n => n.EndsWith("_c")),
+        new("pebble-a", "namaqualand_stones_01", 44, n => n.EndsWith("_a")), new("pebble-b", "namaqualand_stones_01", 44, n => n.EndsWith("_b")), new("pebble-c", "namaqualand_stones_01", 44, n => n.EndsWith("_c")),
+        new("pebble-d", "namaqualand_stones_01", 44, n => n.EndsWith("_d")), new("pebble-e", "namaqualand_stones_01", 44, n => n.EndsWith("_e")),
     };
 
     /// <summary>How much of its own colour a model keeps. A red desert's stone has to lie in this soil, and stores paint has to have been out in this weather.</summary>

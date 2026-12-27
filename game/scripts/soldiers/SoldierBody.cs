@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace Hexcom.Game.Soldiers;
@@ -38,6 +39,7 @@ internal sealed class SoldierBody
             _figure = new MeshInstance3D { Name = "Figure", Mesh = man ?? Placeholder.Body(look), Skin = Rig.BuildSkin() };
             _hands = new Hands(weapon);
             Hands.Grow(_skeleton, _figure.Skin);
+            Knees(_skeleton, _figure.Skin);
             _skeleton.AddChild(_figure);
             _figure.Skeleton = new NodePath("..");
             _gun = new MeshInstance3D { Name = "Weapon", Mesh = gun ?? Placeholder.Gun(weapon) };
@@ -60,6 +62,22 @@ internal sealed class SoldierBody
         _gun.SetInstanceShaderParameter("dusty", 0.15f + 0.5f * look.Chance(4));
         _gun.SetInstanceShaderParameter("stout", 0.004f);
     }
+
+    /// <summary>A bone for each knee pad, halfway round the bend: on the shin the pad would be left under a knee that is on the ground, on the thigh above it.</summary>
+    private static void Knees(Skeleton3D skeleton, Skin skin)
+    {
+        foreach ((string name, int thigh, int shin) in new[] { ("PadL", Rig.ThighL, Rig.ShinL), ("PadR", Rig.ThighR, Rig.ShinR) })
+        {
+            int bone = skeleton.AddBone(name);
+            skeleton.SetBoneParent(bone, thigh);
+            skeleton.SetBoneRest(bone, new Transform3D(Basis.Identity, Rig.Rest[shin] - Rig.Rest[thigh]));
+            skeleton.SetBonePosePosition(bone, Rig.Rest[shin] - Rig.Rest[thigh]);
+            skin.AddBind(bone, new Transform3D(Basis.Identity, -Rig.Rest[shin]));
+        }
+    }
+
+    private const int Knee = Rig.Count + 2 * Hands.PerHand;
+    private readonly Quaternion[] _knees = { Quaternion.Identity, Quaternion.Identity };
 
     /// <summary>The colour of an army's straps, pouches and packs.</summary>
     internal static Color Webbing(Faction side) => side == Faction.Squad ? new Color(0.225f, 0.210f, 0.162f) : new Color(0.205f, 0.210f, 0.160f);
@@ -85,8 +103,15 @@ internal sealed class SoldierBody
         {
             solver.Write(_skeleton);
             _hands!.Write(_skeleton, solver.OpenL, solver.OpenR, solver.Press);
+            for (int side = 0; side < 2; side++)
+            {
+                (int thigh, int shin) = side == 0 ? (Rig.ThighL, Rig.ShinL) : (Rig.ThighR, Rig.ShinR);
+                Quaternion half = Quaternion.Identity.Slerp((solver.Turns[thigh].Transposed() * solver.Turns[shin]).Orthonormalized().GetRotationQuaternion(), 0.5f);
+                if (!PoseSolver.Same(half, _knees[side])) _skeleton.SetBonePoseRotation(Knee + side, _knees[side] = half);
+            }
         }
 
+        if (Lively && _morgan == null && _figure.IsInsideTree()) Live(solver);
         _gun.Transform = gun;
         _under.Position = new Vector3(0, ground + 0.012f, 0);
         if (Slope != _slope) _under.SetInstanceShaderParameter(SlopeName, _slope = Slope);
@@ -105,6 +130,44 @@ internal sealed class SoldierBody
             _under.SetInstanceShaderParameter(BlotNames[which], _blots[which] = blot);
         }
     }
+
+    /// <summary>Off until it is cheap enough: <c>--lively</c> turns it on.</summary>
+    private static readonly bool Lively = OS.GetCmdlineUserArgs().Contains("--lively");
+
+    /// <summary>What hangs on him swings a little behind him, and his cloth folds where he bends. One spring for the whole man: his pouches need no bones.</summary>
+    private void Live(PoseSolver solver)
+    {
+        float t = Mathf.Min(_passed, 0.05f);
+        _passed = 0;
+        Transform3D to = _figure.GlobalTransform;
+        Vector3 hung = to * solver.Joints[Rig.Pelvis].Lerp(solver.Joints[Rig.Chest], 0.5f);
+        if (t > 0)
+        {
+            if ((hung - _hung).LengthSquared() > 0.25f) (_lag, _swing) = (hung, Vector3.Zero);
+            Vector3 speed = (hung - _hung).LimitLength(0.5f) / t;
+            for (int i = 0; i < 3; i++)
+            {
+                Vector3 there = _hung.Lerp(hung, (i + 1) / 3f);
+                _swing += (Stiff * (there - _lag) + Damp * (speed - _swing)) * (t / 3);
+                _lag += _swing * (t / 3);
+            }
+
+            _hung = hung;
+        }
+
+        Vector3 sway = to.Basis.Inverse() * (_lag - hung).LimitLength(0.03f);
+        if ((sway - _sway).LengthSquared() > 2.5e-7f) _figure.SetInstanceShaderParameter(SwayName, _sway = sway);
+        var bend = new Vector3(Bent(Rig.UpperArmL, Rig.LowerArmL, Rig.HandL), Bent(Rig.UpperArmR, Rig.LowerArmR, Rig.HandR), Mathf.Max(Bent(Rig.ThighL, Rig.ShinL, Rig.FootL), Bent(Rig.ThighR, Rig.ShinR, Rig.FootR)));
+        if ((bend - _bend).LengthSquared() > 4e-4f) _figure.SetInstanceShaderParameter(BendName, _bend = bend);
+
+        float Bent(int from, int joint, int end) => Mathf.Clamp((solver.Joints[joint] - solver.Joints[from]).AngleTo(solver.Joints[end] - solver.Joints[joint]) / 1.9f, 0, 1);
+    }
+
+    // Three swings a second, dying within two of them.
+    private const float Stiff = 400, Damp = 12;
+    private static readonly StringName SwayName = "sway", BendName = "bend";
+    private float _passed;
+    private Vector3 _hung, _lag, _swing, _sway, _bend;
 
     private static readonly StringName SlopeName = "slope";
     private static readonly StringName[] BlotNames = { "left", "right", "hips", "chest" };
@@ -175,6 +238,7 @@ internal sealed class SoldierBody
 
     public void Advance(float dt)
     {
+        _passed += dt;
         if (_fade == _fadeTo && _shown >= 1) return;
         _fade = Mathf.MoveToward(_fade, _fadeTo, _fadeRate * dt);
         _shown = Mathf.Min(1, _shown + _shownRate * dt);
@@ -200,6 +264,8 @@ internal sealed class SoldierBody
         foreach ((string slot, string file) in new[] { ("base", "base"), ("orm", "orm"), ("relief", "normal") }) m.SetShaderParameter(slot, GD.Load<Texture2D>($"{Folder}{sheet}_{file}.webp"));
         m.SetShaderParameter("print_", GD.Load<Texture2D>($"{Folder}{(side == Faction.Squad ? "squad" : "enemy")}_print.webp"));
         m.SetShaderParameter("webbing", Webbing(side));
+        m.SetShaderParameter("lively", Lively);
+        m.SetShaderParameter("creases", GD.Load<Texture2D>(Folder + "creases_normal.webp"));
         m.SetShaderParameter("tone", sheet == "kit" ? 0.72f : 1f);
         return Materials[key] = m;
     }

@@ -4,7 +4,7 @@ Surfaces go into two sheets, four squares across, that Godot imports as texture 
   site_albedo.webp  colour as a multiplier: mid grey leaves the paint in the mesh alone
   site_surface.webp normal x, normal y, roughness, height
 Nearly all of them are CC0 scans, shrunk and evened out so that the repeat does not show; chequer plate and louvres are drawn here.
-site_decals.png is lettering and marks.
+site_decals.png is lettering and marks. site_blades.png is eight blades of grass side by side, root at the top.
 """
 import sys
 import numpy as np
@@ -350,6 +350,29 @@ def decals():
     sheet.save("site_decals.png", optimize=True)
 
 
+def blades():
+    """Eight blades out of the scan of a meadow, pulled straight, each filling its column to both edges: the mesh has the shape, so nothing need be cut out."""
+    im = np.asarray(Image.open(SCANS + "/../models/grass_medium_01/textures/grass_medium_01_diff_2k.jpg").convert("RGB")).astype(float) / 255
+    # Down the middle of each, x and y from (1420, 300) in half pixels, and half its width.
+    lines = [(12, (160, 500, 165, 750, 152, 1050, 143, 1400, 148, 1650, 153, 1790)), (13, (270, 240, 272, 500, 262, 900, 252, 1250, 236, 1500, 233, 1670)),
+             (13, (387, 230, 385, 500, 376, 750, 374, 1000, 376, 1350, 382, 1700, 389, 1860)), (13, (490, 230, 492, 450, 481, 800, 480, 1100, 482, 1400, 484, 1700, 492, 1870)),
+             (12, (543, 260, 560, 430, 573, 700, 573, 1100, 577, 1500, 590, 1750, 597, 1850)), (12, (630, 440, 655, 700, 660, 1000, 658, 1300, 664, 1700, 672, 1860)),
+             (7, (640, 200, 700, 380, 770, 680, 815, 950, 842, 1300, 858, 1600, 868, 1740)), (7, (715, 160, 800, 420, 880, 760, 912, 1050, 935, 1400, 954, 1710))]
+    out = np.zeros((256, 128, 3))
+    for k, (half, p) in enumerate(lines):
+        y = np.linspace(p[1], p[-1], 256)
+        x = np.interp(y, p[1::2], p[0::2])
+        wide = half * (1 - .75 * smooth(.45, 1, np.linspace(0, 1, 256)))
+        for i in range(16):
+            u = (x + wide * (i - 7.5) / 8) / 2 + 1420
+            out[:, k * 16 + i] = im[np.round(y / 2 + 300).astype(int), np.round(u).astype(int)]
+    grey = out @ np.array([.30, .55, .15])
+    out = grey[..., None] + (out - grey[..., None]) * .45      # it was a wet summer where that grew
+    out = out / out.mean((0, 1)) * .5
+    Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8)).save("site_blades.png", optimize=True)
+
+
 # "decals" alone redraws the lettering, which takes a second; the surfaces take a minute and need the photographs.
-if "decals" not in sys.argv: surfaces()
+if "blades" in sys.argv: blades(); sys.exit()
+if "decals" not in sys.argv: surfaces(); blades()
 decals()

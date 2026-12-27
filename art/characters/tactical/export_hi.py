@@ -1,6 +1,6 @@
 """Morgan's exported parts as plain arrays: rest pose with his fingers closed round a grip. Blender, about 40 s.
 
-  blender -b --python export_hi.py          -> cache/tactical/hi_<part>.npz: v, n, uv, tri (corner indices into all three), w (23 bones)
+  bash blend.sh export_hi.py          -> cache/tactical/hi_<part>.npz: v, n, uv, tri (corner indices into all three), w (23 bones)
 """
 import os
 import sys
@@ -9,6 +9,7 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import apart  # noqa: E402,F401
 import rig as R  # noqa: E402
 
 bpy.ops.wm.read_factory_settings(use_empty=True)

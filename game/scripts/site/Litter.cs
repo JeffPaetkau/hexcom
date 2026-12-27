@@ -51,9 +51,11 @@ internal static class Litter
             double foot = Math.Clamp(1.15 - beside / 0.75, 0, 1), rim = paved < 0 ? Math.Clamp(1 + paved / 0.7, 0, 1) : 0;
             var lane = lanes(p);
             var open = paved < 0 ? 0.02 + 0.35 * rim : lane > 0.5 ? 0.05 : 0.20 + 0.45 * Math.Max(0, broad) + 0.35 * Math.Clamp(1 - Math.Abs(lane - 0.3) / 0.2, 0, 1);
-            var want = Math.Max(open, foot * (0.75 + broad));
+            // In patches, where water or a wheel left them, with nothing between.
+            var patch = Math.Clamp((noise.Fbm(p.X / 1.7 + 40, p.Z / 1.7, 3) + 0.5 * broad - 0.02) / 0.22, 0, 1);
+            var want = Math.Max(open * 0.85, foot * (0.75 + broad)) * (0.03 + 0.97 * patch);
             if (rng.NextDouble() < want)
-                pebbles.Add(site, p, 0.55f + 0.9f * (float)(rng.NextDouble() * rng.NextDouble()), rng, new Color(0.60f, 0.575f, 0.53f).Lerp(new Color(0.47f, 0.435f, 0.385f), (float)rng.NextDouble()));
+                pebbles.Add(site, p, 0.50f + 0.95f * (float)(rng.NextDouble() * rng.NextDouble()), rng, new Color(0.50f, 0.465f, 0.41f).Lerp(new Color(0.40f, 0.36f, 0.31f), (float)rng.NextDouble()));
             if (paved > 0 && rng.NextDouble() < 0.5 * foot * (0.4 + 1.6 * Math.Max(0, broad + 0.15)) + (shelf > -2 && lane < 0.3 ? 0.03 : 0.004))
                 weeds.Add(site, p, 0.45f + 0.6f * (float)rng.NextDouble(), rng, new Color(0.355f, 0.365f, 0.265f).Lerp(new Color(0.45f, 0.405f, 0.30f), (float)rng.NextDouble()));
             if (paved > 0 && rng.NextDouble() < 0.42 * foot * (0.3 + 1.8 * Math.Max(0, broad + 0.1)) + (shelf > -1 && lane < 0.3 ? 0.05 * Math.Max(0, broad) : 0))
@@ -66,8 +68,8 @@ internal static class Litter
             var tar = (ShaderMaterial)paints.Litter.Duplicate();
             tar.SetShaderParameter("gone", 100000f);
             into.AddChild(new MeshInstance3D { Name = "litter_tar", Mesh = seams.Mesh(), MaterialOverride = tar, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-            pebbles.Into(into, "litter_pebbles", Pebbles(), paints.Litter);
-            weeds.Into(into, "litter_weeds", Weed(), paints.Litter);
+            pebbles.Into(into, "litter_pebbles", Pebbles(), paints.Pebble);
+            weeds.Into(into, "litter_weeds", Grass.Tuft(6, 26, 4, 0.10f, 0.055f, 0.0042f, 1.25f), paints.ScrubNear);
             stalks.Into(into, "litter_stalks", Stalk(), paints.Litter);
             for (var k = 0; k < Scraps; k++)
             {
@@ -164,48 +166,45 @@ internal static class Litter
         }
     }
 
-    /// <summary>A handful of stones, two of a thumb's length and the rest smaller, broken rather than round.</summary>
+    /// <summary>A handful of scanned stones, two as long as a thumb and the rest smaller, each sunk to its waist or deeper.</summary>
     private static ArrayMesh Pebbles()
     {
         var rng = new Random(4);
-        var made = new Shape();
         float R() => (float)rng.NextDouble();
-        var t = (1 + Mathf.Sqrt(5f)) / 2;
-        var ico = new Vector3[] { new(-1, t, 0), new(1, t, 0), new(-1, -t, 0), new(1, -t, 0), new(0, -1, t), new(0, 1, t), new(0, -1, -t), new(0, 1, -t), new(t, 0, -1), new(t, 0, 1), new(-t, 0, -1), new(-t, 0, 1) };
-        var faces = new[] { 0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1 };
-        for (var s = 0; s < 9; s++)
+        List<Vector3> v = new(), n = new();
+        List<float> t = new();
+        List<Vector2> uv = new(), uv2 = new();
+        var index = new List<int>();
+        for (var s = 0; s < 6; s++)
         {
-            float size = s < 2 ? 0.026f + 0.016f * R() : 0.008f + 0.012f * R(), tone = 0.78f + 0.36f * R(), a = R() * Mathf.Tau, out_ = 0.24f * Mathf.Sqrt(R());
-            var stretch = new Vector3(1.1f + 0.5f * R(), 0.55f + 0.35f * R(), 0.8f + 0.4f * R()) * size;
-            var turn = new Basis(Vector3.Up, R() * 6.28f) * new Basis(Vector3.Right, 0.5f * R());
-            var at = new Vector3(Mathf.Cos(a) * out_, stretch.Y * 0.35f, Mathf.Sin(a) * out_);
-            var v = ico.Select(q => at + turn * (q.Normalized() * (0.78f + 0.4f * R()) * stretch)).ToArray();
-            for (var f = 0; f < faces.Length; f += 3)
+            var scan = Scans.Of("pebble-" + "abcde"[(s * 2 + 1) % 5]);
+            float size = (s < 2 ? 0.055f + 0.040f * R() : 0.020f + 0.024f * R()) / scan.Size.X, a = R() * Mathf.Tau, off = 0.24f * Mathf.Sqrt(R()), tone = 0.80f + 0.35f * R();
+            var turn = new Basis(Vector3.Up, R() * Mathf.Tau) * new Basis(Vector3.Right, 0.5f * (R() - 0.5f)) * Basis.FromScale(new Vector3(1, 0.85f, 1) * size);
+            var tall = scan.Size.Y * size * 0.85f;
+            var at = new Vector3(Mathf.Cos(a) * off, -tall * (0.28f + 0.20f * R()), Mathf.Sin(a) * off);
+            var first = v.Count;
+            for (var i = 0; i < scan.V.Length; i++)
             {
-                Vector3 x = v[faces[f]], y = v[faces[f + 1]], z = v[faces[f + 2]], n = (y - x).Cross(z - x).Normalized();
-                if (n.Dot((x + y + z) / 3 - at) < 0) n = -n;
-                // Dark where it sits in the ground: that is all the shadow so small a thing has.
-                float Of(Vector3 q) => tone * Mathf.Lerp(0.40f, 1f, Mathf.Clamp(q.Y / (stretch.Y * 1.0f), 0, 1));
-                made.Tri(x, y, z, n, Of(x), Of(y), Of(z));
+                v.Add(at + turn * scan.V[i]);
+                n.Add((turn * scan.N[i]).Normalized());
+                var along = (turn * new Vector3(scan.T[i * 4], scan.T[i * 4 + 1], scan.T[i * 4 + 2])).Normalized();
+                t.AddRange(new[] { along.X, along.Y, along.Z, scan.T[i * 4 + 3] });
+                uv.Add(scan.Uv[i]);
+                uv2.Add(new Vector2(tone, Mathf.Clamp(v[^1].Y / (tall * 0.45f), 0, 1)));
             }
+            index.AddRange(scan.I.Select(i => i + first));
         }
-        return made.Mesh();
-    }
-
-    /// <summary>A flat weed: leaves out of one root, the old ones on the ground.</summary>
-    private static ArrayMesh Weed()
-    {
-        var rng = new Random(6);
-        var made = new Shape();
-        for (var i = 0; i < 15; i++)
-        {
-            float a = Mathf.Tau * i / 15 * 2.4f + (float)rng.NextDouble(), l = 0.07f + 0.09f * (float)rng.NextDouble(), rise = 0.15f + 1.1f * (i / 15f), wide = 0.013f + 0.010f * (float)rng.NextDouble();
-            Vector3 d = new(Mathf.Cos(a), 0, Mathf.Sin(a)), s = new(-d.Z, 0, d.X), bend = d * l * 0.55f + Vector3.Up * l * rise * 0.55f, tip = d * l + Vector3.Up * l * rise * 0.5f, n = (Vector3.Up - d * 0.4f * rise).Normalized();
-            var tone = 0.75f + 0.4f * (float)rng.NextDouble();
-            made.Tri(Vector3.Zero, bend - s * wide, bend + s * wide, n, tone * 0.45f, tone * 0.9f, tone * 0.9f);
-            made.Tri(bend - s * wide, tip, bend + s * wide, n, tone * 0.9f, tone * 1.1f, tone * 0.9f);
-        }
-        return made.Mesh();
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Godot.Mesh.ArrayType.Max);
+        arrays[(int)Godot.Mesh.ArrayType.Vertex] = v.ToArray();
+        arrays[(int)Godot.Mesh.ArrayType.Normal] = n.ToArray();
+        arrays[(int)Godot.Mesh.ArrayType.Tangent] = t.ToArray();
+        arrays[(int)Godot.Mesh.ArrayType.TexUV] = uv.ToArray();
+        arrays[(int)Godot.Mesh.ArrayType.TexUV2] = uv2.ToArray();
+        arrays[(int)Godot.Mesh.ArrayType.Index] = index.ToArray();
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
+        return mesh;
     }
 
     /// <summary>Last year's thistle and dock: a few stiff stalks with what is left of the heads.</summary>
@@ -220,12 +219,17 @@ internal static class Litter
             Vector3 d = new(Mathf.Cos(a), 0, Mathf.Sin(a)), foot = d * 0.03f * R(), top = foot + d * h * lean + Vector3.Up * h;
             foreach (var turn in new[] { a, a + 1.57f })
             {
-                Vector3 s = new Vector3(Mathf.Cos(turn), 0, Mathf.Sin(turn)) * 0.0032f, n = new Vector3(-Mathf.Sin(turn), 0.6f, Mathf.Cos(turn)).Normalized();
+                Vector3 s = new Vector3(Mathf.Cos(turn), 0, Mathf.Sin(turn)) * 0.0018f, n = new Vector3(-Mathf.Sin(turn), 0.6f, Mathf.Cos(turn)).Normalized();
                 made.Tri(foot - s, foot + s, top, n, tone * 0.5f, tone * 0.5f, tone);
                 made.Tri(foot + s, top + s * 0.7f, top, n, tone * 0.5f, tone, tone);
-                // The head, and a twig half way.
-                var head = s * 3.2f;
-                made.Tri(top - head, top + head, top + (top - foot).Normalized() * 0.035f, n, tone * 0.7f, tone * 0.7f, tone * 0.95f);
+                // What is left of the seed, husk by husk up the last of the stem, and a twig half way.
+                var stem = (top - foot).Normalized();
+                for (var q = 0; q < 6; q++)
+                {
+                    var from = top - stem * (0.008f * q - 0.004f);
+                    var out_ = (s.Normalized() * (q % 2 == 0 ? 1 : -1) + stem * 1.4f).Normalized();
+                    made.Tri(from, from + stem * 0.007f, from + out_ * (0.009f + 0.005f * R()), n, tone * 0.6f, tone * 0.75f, tone * (0.7f + 0.4f * R()));
+                }
                 var fork = foot.Lerp(top, 0.45f + 0.3f * R());
                 var end = fork + new Vector3(R() - 0.5f, 0.55f, R() - 0.5f) * 0.14f;
                 made.Tri(fork - s * 0.6f, fork + s * 0.6f, end, n, tone * 0.8f, tone * 0.8f, tone);
