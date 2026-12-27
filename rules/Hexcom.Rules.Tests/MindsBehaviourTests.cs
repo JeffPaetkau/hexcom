@@ -195,7 +195,8 @@ public class MindsBehaviourTests
         // He does more than one thing about it, and none of it is leaving the pad, until it has gone on so long that he goes to cut them off.
         Assert.True(sorel.Where(t => t.Round >= 3).Select(t => t.Reason).Distinct().Count() >= 3, "he stares");
         Assert.All(sorel.Where(t => t.Round < 6 || !t.Reason.StartsWith("cutting them off", StringComparison.Ordinal)), t => Assert.True(t.Hex.Point().DistanceTo(Station.Places.First(p => p.Id == "post-pad").At) < 11));
-        Assert.DoesNotContain(sorel, t => t.Mood == "Fighting");
+        // Once he has gone after them he may well come upon them.
+        Assert.DoesNotContain(sorel, t => t.Mood == "Fighting" && !t.Reason.StartsWith("cutting them off", StringComparison.Ordinal));
     }
 
     [Fact]
