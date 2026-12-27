@@ -26,7 +26,7 @@ public sealed class Gait
         public int Next;
         public bool Up;
         public Vector3 From;
-        public float FromYaw, FromPitch, LiftedAt, LandedPitch;
+        public float FromYaw, FromPitch, LiftedAt, LandedPitch, Over;
     }
 
     private readonly Feet _feet;
@@ -152,6 +152,10 @@ public sealed class Gait
     /// <summary>The phase in a recorded stride, which begins over the left boot.</summary>
     private float InStride => Phase + (_first == 0 ? 1 : 0);
 
+    /// <summary>How high his boots have to go for whoever lies on his way, and where one can be put down beside him.</summary>
+    public float High { get; set; }
+    public Func<Vector3, Vector3>? Beside { get; set; }
+
     /// <param name="seconds">Real ones.</param>
     /// <param name="speed">Metres a second as they are seen.</param>
     public void Advance(float covered, float seconds, float speed, float crouch, Ahead ahead, Func<Vector3, float> ground, Func<Vector3, Vector3>? spare = null)
@@ -173,10 +177,10 @@ public sealed class Gait
             for (int k = 0; k < Kinds; k++) { _was[k] = _now[k]; _now[k] = Pick(k); }
         }
 
-        for (int side = 0; side < 2; side++) Boot(side, covered, ahead, ground, spare);
+        for (int side = 0; side < 2; side++) Boot(side, covered, seconds, ahead, ground, spare);
     }
 
-    private void Boot(int side, float covered, Ahead ahead, Func<Vector3, float> ground, Func<Vector3, Vector3>? spare)
+    private void Boot(int side, float covered, float seconds, Ahead ahead, Func<Vector3, float> ground, Func<Vector3, Vector3>? spare)
     {
         ref Side s = ref _sides[side];
         ref Feet.Boot boot = ref _feet[side];
@@ -199,12 +203,16 @@ public sealed class Gait
             float off = Mathf.Clamp(Mixed(side, Of.Out), 0.045f, 0.15f) + 0.012f;
             var right = new Vector3(Mathf.Cos(heading), 0, -Mathf.Sin(heading));
             Vector3 to = at + right * (side == 0 ? -off : off);
+            if (High > 0 && Beside is { } beside) to = beside(to);
             to.Y = ground(to);
             float yaw = heading + Mathf.DegToRad(side == 0 ? 6 : -7);
             float e = Mixed(side, Of.Go, t), rise = to.Y - s.From.Y;
             Vector3 now = s.From.Lerp(to, e) + right * (Mixed(side, Of.Side, t) * size);
             // Up or down a slope or a kerb it goes high early and comes down late.
             now.Y = s.From.Y + rise * (rise > 0 ? Mathf.SmoothStep(0, 0.55f, t) : Mathf.SmoothStep(0.45f, 1, t)) + Mixed(side, Of.Rise, t) * size;
+            // Over whoever lies there: up at once, across, and down behind him.
+            s.Over = Mathf.MoveToward(s.Over, High > 0 ? High + 0.10f : 0, seconds * 2.5f);
+            if (s.Over > 0) now.Y += s.Over * Mathf.SmoothStep(0, 0.35f, t) * (1 - Mathf.SmoothStep(0.62f, 1, t));
             boot.At = spare != null ? spare(now) : now;
             boot.Yaw = Mathf.LerpAngle(s.FromYaw, yaw, Mathf.SmoothStep(0, 0.9f, t));
             boot.Pitch = Mixed(side, Of.Tilt, t) + (s.FromPitch - Mixed(side, Of.Tilt)) * (1 - Mathf.SmoothStep(0, 0.35f, t));

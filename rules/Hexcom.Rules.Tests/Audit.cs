@@ -72,6 +72,7 @@ public sealed class Audit
             _faced[s.Id].Add(s.Facing);
         }
 
+        foreach (var step in fresh.OfType<Stepped>()) Clear(step, what);
         People(what);
         foreach (var side in new[] { Side.Player, Side.Hostile })
             That(_battle.View(side).Field.Clouds.All(c => _battle.Field.Clouds.Contains(c)), what, $"{side} reckons with smoke that is not there");
@@ -86,6 +87,18 @@ public sealed class Audit
     private static void That(bool so, string what, string complaint)
     {
         if (!so) throw new InvalidOperationException($"{complaint}\n   after {what}");
+    }
+
+    /// <summary>Nobody walks through anybody: nearer than half a metre to a living man he squeezes past, and says so.</summary>
+    private void Clear(Stepped step, string what)
+    {
+        if (!step.KnownTo.Includes(_battle.Everyone[step.Soldier].Side)) return;
+        foreach (var other in _battle.Everyone.Where(o => o.InPlay && o.Id != step.Soldier))
+        {
+            var there = _battle.Field.Stand(other.Hex);
+            if (Math.Abs(there.Y - step.ToSpot.Y) > 1.5 || Plan.DistanceTo(step.FromSpot.Plan, step.ToSpot.Plan, there.Plan) >= 0.5) continue;
+            That(step.Squeezes is not null, what, $"{step} goes through {other} at {there}");
+        }
     }
 
     private void People(string what)
@@ -231,6 +244,8 @@ public sealed class Audit
             }
 
             That(c.Mind.Noticed is null && c.Mind.Activity is null, what, $"{s} reads the mind of {subject}, whom he cannot see");
+
+            That(c is not { How: LearnedBy.Sight, Blur: > 0 } || (c.Heading is null && !c.StanceKnown), what, $"{s} only had a glimpse of {subject} and knows how he stands");
 
             // A place he did not hold before must have come from somewhere.
             if (_held[s.Id].FirstOrDefault(h => h.Subject == c.Subject) is { } before && before.Place == c.Place) continue;

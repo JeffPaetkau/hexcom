@@ -59,6 +59,20 @@ public sealed partial class Playback : Node
         _marks = marks;
         _hud = hud;
         effects.Burst += Shake;
+        cast.Fell += (man, atOnce) =>
+        {
+            // Played at once nothing waits for anything, and what waited would never be done.
+            if (Instant) return;
+            var waited = 0;
+            Under();
+
+            // Where he came to lie is not known before he does.
+            void Under() => Later(atOnce ? 0.05 : 1, () =>
+            {
+                if (man.Figure.Bleeds is { } at) _effects.Seep(at, atOnce);
+                else if (++waited < 8) Under();
+            });
+        };
         // A battle may be taken up in the middle.
         _clock = hud.Clock = referee.View.Clock;
     }
@@ -95,6 +109,9 @@ public sealed partial class Playback : Node
 
     /// <summary>The picture of somebody the squad can put a face to.</summary>
     public Func<int, Texture2D?>? Face { get; set; }
+
+    /// <summary>What bursts and thunders outlives the battle.</summary>
+    public override void _ExitTree() => _effects.Burst -= Shake;
 
     public string LastPlayed { get; private set; } = "";
 

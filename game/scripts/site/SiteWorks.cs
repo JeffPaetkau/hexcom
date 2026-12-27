@@ -235,7 +235,9 @@ internal sealed class SiteWorks
         var outer = line.Basis.Z.Z > 0 ? 1f : -1f;
         _k.Box(new Vector3(w + 0.22f, 1.9f, outer * 0.14f), new Vector3(0.62f, 0.62f, 0.015f), Paints.Bone, 0.002f);
         _k.Decal(Marks.Notice, new Vector3(w + 0.22f, 1.9f, outer * 0.149f), Vector3.Back * outer, Vector3.Up, 0.6f, 0.6f, null, 0, 0.003f);
-        _k.Scan("camera", new Vector3(-0.22f, 2.95f, 0), null, outer > 0 ? 200 : 20);
+        _k.Push(new Vector3(-0.05f, 2.95f, 0), outer > 0 ? 180 : 0);
+        Parts.Eye(_k, Vector3.Zero, 0.10f);
+        _k.Pop();
         _k.Box(new Vector3(w * 1.55f, 0.55f, 0.95f), new Vector3(0.42f, 0.85f, 0.34f), Paints.Sage, 0.015f);
         // The rail it runs on.
         _k.Box(new Vector3(0, 0.015f, 0.62f), new Vector3(w * 2 + 1.2f, 0.03f, 0.05f), Paints.Iron, 0.004f);

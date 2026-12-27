@@ -20,7 +20,7 @@ public sealed class CameraWork
     public bool Follow { get; set; } = true;
 
     /// <summary>The camera behind one of ours. While it holds the lens nothing here moves it.</summary>
-    public Shoulder? Behind { get; set; }
+    public HeadCamera? Behind { get; set; }
 
     private bool Free => Behind is not { Holding: true };
 
@@ -35,7 +35,7 @@ public sealed class CameraWork
 
     private const float Furthest = 62f;
 
-    public float Away => Free ? _camera.Distance : Behind!.Away;
+    public float Away => Free ? _camera.Distance : 4f;
 
     /// <summary>Go and look at a place unless it is comfortably on the screen already.</summary>
     public void Look(Vector3 at) => Show(Roomy, at);
@@ -101,7 +101,8 @@ public sealed class CameraWork
 
     public void Jolt(Shake shake)
     {
-        _camera.Jolt = shake.Offset;
-        _camera.JoltRoll = shake.RollRadians;
+        // So near to a head a little is much.
+        _camera.Jolt = shake.Offset * (Free ? 1f : 0.3f);
+        _camera.JoltRoll = shake.RollRadians * (Free ? 1f : 0.5f);
     }
 }

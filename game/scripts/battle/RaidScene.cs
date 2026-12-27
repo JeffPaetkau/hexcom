@@ -116,6 +116,7 @@ public partial class RaidScene : Node3D
         var plan = _plan;
         _making++;
         var drawing = Task.Run(Effects.Draw);
+        _ = Task.Run(Soldiers.Soldier.Prepare);
         var strewing = Task.Run(() => SiteParts.SiteGround.Strew(plan));
         Task<SiteView>? building = null;
         var dressing = Task.CompletedTask;
@@ -288,7 +289,7 @@ public partial class RaidScene : Node3D
         // It settles this for itself on the way in, and knows only some of the ways to run unattended.
         if (_asked.Unattended) _sound.Muted = !_asked.SoundCheck;
         Stalls.Note("sound");
-        _effects = new Effects { Sound = _sound, GroundAt = _site.HeightAt };
+        _effects = new Effects { Sound = _sound, GroundAt = _site.HeightAt, Indoors = at => _plan.Buildings.Any(b => Plan.Inside(b.Outline, new Rules.Sites.Point(at.X, at.Z))) };
         if (!_asked.Headless) await Breath();
         AddChild(_effects);
         Stalls.Note("effects");
@@ -304,9 +305,9 @@ public partial class RaidScene : Node3D
             HoldsPointer = !_asked.Unattended,
         };
         AddChild(_camera);
-        _shoulder = new Shoulder(_camera, _site, () => _cast?.All ?? Enumerable.Empty<Actor>());
-        _camera.Holder = _shoulder;
-        _eye = new CameraWork(_camera) { Behind = _shoulder };
+        _head = new HeadCamera(_camera, _site);
+        _camera.Holder = _head;
+        _eye = new CameraWork(_camera) { Behind = _head };
         _tips = new Tips(_hud, _settings) { Silent = _asked.Scenario is not null };
         _hud.RetryPressed += Again;
     }
@@ -331,11 +332,12 @@ public partial class RaidScene : Node3D
         _sound.Room = solids;
         _sound.Place = Around();
         var barriers = new Solids(_site, fences: true);
-        _cast = new Cast(_stage, _footing, (id, side, role) => _asked.Headless && !_asked.WallWatch ? new PegFigure(side, role ?? Role.Sentry) : new SoldierFigure(wardrobe.Of(id, side, role), solids, barriers));
+        _cast = new Cast(_stage, _footing, (id, side, role) => _asked.Headless && !_asked.WallWatch ? new PegFigure(side, role ?? Role.Sentry) : new SoldierFigure(wardrobe.Of(id, side, role), solids, barriers), barriers);
         AddChild(_cast);
 
         _playback = new Playback(_referee, _stage, _cast, _eye, _site, _effects, _marks, _hud, _footing) { Instant = _asked.Headless && !_asked.WallWatch && !_asked.CameraWatch };
         AddChild(_playback);
+        if (_asked.FilmKills) _playback.Doomed += man => { GD.Print($"doomed {man.Id} {man.Feet}"); if (_dies is null) (_dies, _deathly, _kills) = (man, 0, _kills + 1); };
         _playback.Played += e =>
         {
             _still = 0;
@@ -344,7 +346,7 @@ public partial class RaidScene : Node3D
             if (!_asked.Unattended && e is not (NoiseHeard or ContactChanged or HealthSeen)) GD.Print($"  {e}");
         };
 
-        _intent = new Intent(_referee, _stage, _survey, _cast, _camera, _site, _hud, _footing) { Hands = !_asked.Unattended || _asked.HandTest };
+        _intent = new Intent(_referee, _stage, _survey, _cast, _camera, _site, _hud, _footing) { Hands = !_asked.Unattended || _asked.HandTest, Stops = (from, way) => _head.Holding ? solids.First(from, way, 250f) : null };
         AddChild(_intent);
         _intent.Aimed += target =>
         {
@@ -356,8 +358,7 @@ public partial class RaidScene : Node3D
             if (order is MoveOrder) _tips.Done("move");
             if (order is EndTurnOrder) _tips.Done("end");
             // Held up there by the key it stays until that is let go.
-            if (!_tapped) _shoulder.Rise(false);
-            _shoulder.Ease();
+            if (!_tapped) _head.Rise(false);
         };
         _intent.Answered += () => _tips.Done("reaction");
         _feed = new HudFeed(_stage, _intent, _survey, _cast, field, _marks, _hud, _footing) { Lap = Lap, Wardrobe = wardrobe };
@@ -540,7 +541,6 @@ public partial class RaidScene : Node3D
         await Turn();
         if (Gone) return;
         _ = _effects.Grenade(at + Vector3.Left, at, 3f);
-        AddChild(new ShotLine(at, at + Vector3.Right, true, true, 10f));
         await Turn();
         if (Gone) return;
         _effects.SetSmoke("warm", at, 3f, 2f, (_, _) => true);
@@ -582,6 +582,7 @@ public partial class RaidScene : Node3D
         _warming = false;
         Hum();
         if (_asked.SoundTest is { } file) TestSound(file);
+        if (_asked.FilmShots) FilmShots();
 
         // What building the outpost and practising left behind is cleared away now, and not in the middle of the first turn.
         while (_practice is { IsCompleted: false } && !_started)
@@ -833,10 +834,11 @@ public partial class RaidScene : Node3D
     private void ApplySettings()
     {
         _playback.Speed = _settings.Speed;
+        Soldiers.Soldier.Blood = _effects.Blood = _settings.Blood;
         _eye.Follow = _settings.Follow && _asked.Focus is null;
         // Without a screen the mouse is always in the corner, and would pan the camera away.
         _camera.EdgePanning = _settings.EdgePan && !_asked.Headless;
-        _shoulder.Switch(_settings.Behind);
+        _head.Switch(_settings.Behind);
         _marks.Style = (ReachStyle)Mathf.Clamp(_settings.ReachStyle, 0, 2);
         _sound[Volume.Master] = _settings.Master;
         _sound[Volume.Effects] = _settings.Effects;
@@ -900,7 +902,7 @@ public partial class RaidScene : Node3D
 
     private const float Coarsest = 0.5f;
     private float _finest = 1f, _sharpness = 1f;
-    private double _slow, _quick, _smoothed;
+    private double _slow, _quick, _smoothed, _paced;
 
     private void SetSharpness(float share)
     {
@@ -914,10 +916,12 @@ public partial class RaidScene : Node3D
     private void KeepPace(double delta)
     {
         if (_asked.Unattended && !_asked.Measure && !_asked.Stalls) return;
+        // In the first seconds much is drawn for the first time, and that says nothing about the rest of the raid.
+        if (!_started || (_paced += delta) < 5) return;
         var gpu = RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid());
         _smoothed = Mathf.Lerp(_smoothed, gpu, Math.Min(1, delta * 2));
         _slow = _smoothed > 15.5 ? _slow + delta : 0;
-        _quick = _smoothed < 10.5 ? _quick + delta : 0;
+        _quick = _smoothed < 12.5 ? _quick + delta : 0;
         if (_slow > 2 && _sharpness > Coarsest + 0.01f) (_, _slow) = (Step(-0.05f), 0);
         else if (_quick > 15 && _sharpness < _finest - 0.01f) (_, _quick) = (Step(0.05f), 0);
 
@@ -1015,7 +1019,13 @@ public partial class RaidScene : Node3D
         PoseForTheShot();
         if (_asked.FilmVaults) FilmVaults();
         if (_asked.FilmDucks) FilmDucks();
+        if (_asked.FilmKills) FilmKills();
         if (_asked.WallWatch) (_wallWatch ??= new WallWatch(new Solids(_site, fences: true))).Look(_cast, Engine.GetProcessFrames());
+        if (_asked.WallWatch)
+        {
+            (_pairWatch ??= new PairWatch()).Look(_cast, Engine.GetProcessFrames());
+            if (Engine.GetProcessFrames() % 2000 == 0) _pairWatch.Tell();
+        }
 
         if (_aimed > 0 && --_aimed == 0 && _intent is { Mode: Mode.Aim, Target: { } aim } && _cast.Of(aim) is { } enemy && _survey.Active is { } shooter)
             _eye.LookWithin(_hud.FreeArea, _footing.At(shooter.Hex), enemy.Feet, true);
@@ -1106,6 +1116,8 @@ public partial class RaidScene : Node3D
         // Somebody who knows of him has him in view: that is what the smoke is for.
         var pressed = _battle.Active!.Smokes > 0 && _battle.Active.Ap >= 40 && _stage.Contacts.Any(c => c.InView && c.Mind.Noticed is >= Rung.Searching);
         _tips.Say(pressed ? "smoke" : _battle.Active.Ap < 60 ? "end" : "move");
+        if (_head.Holding) _tips.Say("aside");
+        else if (_battle.Round > 1) _tips.Say("see");
         if (_battle.Round > _asked.RoundLimit && _asked.Unattended) Fail($"no end by round {_battle.Round}");
         // For a picture of a text that hangs on where one points: the first place it holds.
         if (_asked is { When: "perhaps", Scenario: not null } && _survey.Reach is { } around
@@ -1216,10 +1228,11 @@ public partial class RaidScene : Node3D
         _openBuildings.Clear();
         foreach (var building in _plan.Buildings)
         {
-            var open = _playback.Shown.ContainsKey(building.Id) || (_intent.Cursor is { } c && Plan.Inside(building.Outline, new Rules.Sites.Point(c.X, c.Z)));
+            var open = _listenIn == building.Id || _playback.Shown.ContainsKey(building.Id) || (_intent.Cursor is { } c && Plan.Inside(building.Outline, new Rules.Sites.Point(c.X, c.Z)));
             foreach (var actor in _cast.All)
                 open |= actor.Showing != Showing.Hidden && Plan.Inside(building.Outline, new Rules.Sites.Point(actor.Feet.X, actor.Feet.Z));
-            if (_shoulder.Holding ? OpenBehind(building) : open || Hides(building)) _openBuildings.Add(building.Id);
+            // Who sees with one of ours sees roofs and walls whole.
+            if (!_head.Holding && (open || Hides(building))) _openBuildings.Add(building.Id);
         }
         _site.Cutaway(_openBuildings, _camera.Lens.GlobalPosition);
     }
@@ -1279,8 +1292,8 @@ public partial class RaidScene : Node3D
         using var part = Stalls.Of("raid.listen");
         if (_warming) return;
         // From behind a soldier the ear is with him, wherever the free camera was left.
-        var at = _shoulder.Holding && _cast.Of(_shoulder.Whom ?? -1) is { } him ? him.Feet : _camera.Focus;
-        _sound.Listen(at, _camera.Lens.GlobalPosition, _listenIn ?? (((IRoom)_solids).Inside(at) is { } under && _openBuildings.Contains(under) ? under : null));
+        var at = _head.Holding && _cast.Of(_head.Whom ?? -1) is { } him ? him.Feet : _camera.Focus;
+        _sound.Listen(at, _camera.Lens.GlobalPosition, _listenIn ?? (((IRoom)_solids).Inside(at) is { } under && (_head.Holding || _openBuildings.Contains(under)) ? under : null));
         var mood = !_started ? Mood.Calm : _over ? Mood.Silent : _stage.Fighting || _stage.Mission is { AlarmRaised: true } ? Mood.Combat : Mood.Calm;
         if (mood == _mood) return;
         _mood = mood;

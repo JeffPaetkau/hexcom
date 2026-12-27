@@ -17,6 +17,8 @@ public sealed class Tips
         ["noticed"] = ("Somebody is on to you", "He tells the others by shout or radio. Stop him first, or be somewhere else when they come looking."),
         ["smoke"] = ("Smoke breaks their view of you", "7 or T, then a click between him and you. For three rounds nobody sees through it, you neither, but bullets still pass. Then move."),
         ["reaction"] = ("Act during his move", "The bar is his move in seconds. Each answer lands where its line ends: quick ones catch him in the open."),
+        ["see"] = ("See with him", "M puts the camera behind his head: you see what he sees. M again and you look on from above. Held, it shows the other view for as long."),
+        ["aside"] = ("He looks where you point", "At the left or right edge of the picture he turns his head that way, for nothing. A right click turns him. What he does not see himself is not there."),
         ["core"] = ("Any of the marked exits will do", "Whoever carries the core has to get out. The others should leave too."),
     };
 

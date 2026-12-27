@@ -23,7 +23,8 @@ public sealed class Runner : IMind
             if (view.Plan(take).Allowed) return take;
         }
 
-        var mates = view.Own.Where(o => o.InPlay && o.Id != me.Id).Select(o => o.Hex).ToHashSet();
+        // Not where a mate stands, nor on one who has fallen.
+        var mates = view.Own.Where(o => (o.InPlay || o.Down) && o.Id != me.Id).Select(o => o.Hex).ToHashSet();
         var goals = got ? view.Field.Site.Places.Where(p => p.Kind == PlaceKind.Exit).Select(p => p.At) : new[] { mission.CoreAt!.Value.Point() };
         var ways = goals.Select(g => view.Field.Nearest(g, mates.Contains)).OfType<Hex>().Where(h => h != me.Hex).Select(h => Way(view, h)).Where(w => w.Count > 1).ToList();
         if (ways.Count == 0) return new EndTurnOrder();

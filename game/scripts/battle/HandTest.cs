@@ -121,10 +121,12 @@ public sealed partial class HandTest : Node
                 Check("Tab lines up on somebody", _intent.Mode == Mode.Aim && _intent.Target is not null, _intent.Mode.ToString());
                 await Frames(40);
                 await Picture();
-                var odds = _referee.View.Plan(new FireOrder(_intent.Target!.Value, _intent.FireMode!.Name)).Shot?.Chance ?? 0;
+                var aimed = _referee.View.Plan(new FireOrder(_intent.Target!.Value, _intent.FireMode!.Name));
+                var odds = aimed.Shot?.Chance ?? 0;
+                // Of a shot that is refused, for whatever reason, the bar gives no odds.
                 Check("the panel, the bar and the rules give the same odds", _hud.State.Target is { } shown && Math.Abs(shown.Chance - odds) < 0.0001
-                    && (_hud.State.Actions.First(a => a.Id == _intent.Selected).Chance is { } onBar ? Math.Abs(onBar - odds) < 0.0001 : me.Ap < _intent.FireMode!.Ap),
-                    $"{_hud.State.Target?.Chance} {odds}, on the bar {_hud.State.Actions.First(a => a.Id == _intent.Selected).Chance}, {me.Ap} points");
+                    && (_hud.State.Actions.First(a => a.Id == _intent.Selected).Chance is { } onBar ? Math.Abs(onBar - odds) < 0.0001 : !aimed.Allowed),
+                    $"{_hud.State.Target?.Chance} {odds}, on the bar {_hud.State.Actions.First(a => a.Id == _intent.Selected).Chance}, {me.Ap} points, {aimed.Refusal}");
                 await Right(new Vector2(700f, 300f));
                 Check("a right click backs out and does not turn him", _intent.Mode == Mode.Move && me.Facing == faced);
                 var target = _intent.Targets()[0];
@@ -427,6 +429,7 @@ public sealed partial class HandTest : Node
             Check("a click on the ground sets it and ends his turn", _referee.Busy || _referee.View.LogLength > log);
 
             // Now let turns go by with the end-turn key, answering whatever is asked.
+            var strolled = false;
             for (var turns = 0; turns < 6 && _referee.Battle.Phase != Phase.Over; turns++)
             {
                 await Ours();
@@ -434,16 +437,22 @@ public sealed partial class HandTest : Node
                 await Keys();
                 await Ours();
                 // Asked for while he is still on his way it counts when he has got there.
-                if (turns == 2 && Stroll(_referee.View.Active!) is { } near)
+                if (!strolled && turns > 0 && Stroll(_referee.View.Active!) is { } near)
                 {
                     var (walker, ended) = (_referee.View.Active!.Id, _referee.Battle.Log.OfType<TurnEnded>().Count());
                     _intent.Give(new MoveOrder(near, Gait.Crouched));
-                    await Frames(4);
-                    if (_hud.State.Phase == HudPhase.Busy)
+                    await Frames(2);
+                    var phase = _hud.State.Phase;
+                    // Without a screen he is there at once.
+                    if (DisplayServer.GetName() != "headless")
                     {
+                        strolled = true;
+                        var knew = _stage.Contacts.Count(c => c.InView);
                         await Press(Key.Backspace);
                         for (var began = Time.GetTicksMsec(); Time.GetTicksMsec() - began < 9000 && _referee.Battle.Log.OfType<TurnEnded>().Count() == ended;) await Frames(1);
-                        Check("End turn while he walks counts when he is there", _referee.Battle.Log.OfType<TurnEnded>().Skip(ended).FirstOrDefault()?.Soldier == walker, $"{_hud.State.Phase}");
+                        // Somebody new on the way, and he is asked again instead: that is no less right.
+                        var more = _stage.Contacts.Count(c => c.InView) > knew && _hud.State.Phase == HudPhase.Orders && !_hud.EndWished;
+                        Check($"End turn while he walks {(more ? "is asked again when somebody new is in view" : "counts when he is there")}; pressed in {phase}, {knew} in view then", more || _referee.Battle.Log.OfType<TurnEnded>().Skip(ended).FirstOrDefault()?.Soldier == walker, $"{_hud.State.Phase}, {_stage.Contacts.Count(c => c.InView)} in view now");
                         continue;
                     }
                     await Ours();
@@ -454,8 +463,12 @@ public sealed partial class HandTest : Node
                 if (_camera.Holder is not { Holding: true }) { _camera.Set(new Vector2(_camera.Focus.X + 45f, _camera.Focus.Z + 30f)); Button(MouseButton.WheelDown, true); Button(MouseButton.WheelUp, true); await Frames(5); }
                 // In the first third of a second of a turn it is meant for the last one, and does nothing.
                 await ToSignal(GetTree().CreateTimer(0.4), SceneTreeTimer.SignalName.Timeout);
+                var (enders, own) = (_referee.Battle.Log.OfType<TurnEnded>().Count(), _referee.View.Active!.Id);
                 await Press(Key.Backspace);
                 Check("Backspace ends the turn", _referee.Busy || _referee.View.LogLength > log || !_intent.Open);
+                // Pressed again while that is still shown it asks for nothing more: least of all for his next turn, which may come at once.
+                await Press(Key.Backspace);
+                Check("pressed twice it ends one turn", !_hud.EndWished && _referee.Battle.Log.OfType<TurnEnded>().Skip(enders).Count(t => t.Soldier == own) <= 1, $"wished {_hud.EndWished}, {_hud.State.Phase} {_hud.State.Soldier?.Name}, {_stage.NameOf(own)} ended {_referee.Battle.Log.OfType<TurnEnded>().Skip(enders).Count(t => t.Soldier == own)}");
                 await Ours();
                 if (_referee.Battle.Phase == Phase.Over || _camera.Holder is { Holding: true } || _referee.View.Active is not { } next || _cast.Of(next.Id) is not { } called) continue;
                 // The rules are a turn ahead of the picture; the camera sets off when the picture gets there.
@@ -481,7 +494,7 @@ public sealed partial class HandTest : Node
 
     /// <summary>A place some steps away that leaves him points over, out of anybody's way.</summary>
     private Hex? Stroll(Rules.Battles.Soldier me)
-        => _referee.View.Contacts.Any(c => c.InView) ? null : _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost is > 12 && r.Cost < me.Ap - 10).OrderBy(r => r.Cost).Select(r => (Hex?)r.Hex).FirstOrDefault();
+        => _referee.View.Reach(me, Gait.Crouched).All.Where(r => r.Cost is > 12 && r.Cost < me.Ap - 10).OrderBy(r => r.Cost).Select(r => (Hex?)r.Hex).FirstOrDefault();
 
     private readonly System.Collections.Generic.List<string> _said = new();
     private readonly System.Collections.Generic.Dictionary<Key, System.Collections.Generic.HashSet<string>> _pressed = new();
@@ -667,7 +680,7 @@ public sealed partial class HandTest : Node
     private void Shots()
     {
         var most = _referee.Battle.Rules.Reactions.ShotsBetweenTurns;
-        foreach (var own in _stage.Own.Where(o => o.InPlay))
+        foreach (var own in _stage.Own.Where(o => o.InPlay && _hud.State.Squad.Any(s => s.Id == $"{o.Id}")))
         {
             var had = _referee.Battle.Log.Reverse().TakeWhile(e => e is not TurnBegan t || t.Soldier != own.Id).Count(e => e is Reacted { Action: ReactionAction.Fire } r && r.Soldier == own.Id);
             var used = most > 0 && had >= most && _stage.Active != own.Id;
