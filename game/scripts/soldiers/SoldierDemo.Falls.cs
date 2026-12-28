@@ -290,6 +290,7 @@ public partial class SoldierDemo
         if (Has("room")) return Room();
         if (Has("holds")) return Holds();
         if (Has("quiet")) return Quietly();
+        if (Has("paces")) return Paces();
         if (Has("low")) { TryLow(false); TryLow(true); return System.Threading.Tasks.Task.CompletedTask; }
         int many = (int)Number("falls", 200), bad = 0;
         var all = new List<(string What, string Story, float Knee, float Down, float Asleep, float Deep, float Late, float Bent, float Apart, float Reach, float High)>();

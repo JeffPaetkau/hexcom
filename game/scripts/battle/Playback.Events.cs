@@ -311,8 +311,11 @@ public sealed partial class Playback
 
         var metres = from.DistanceTo(to);
         actor.Crouched = s.Stance == Stance.Crouching;
-        actor.Wanted = Bearings.From(from, to, (float)s.Facing);
+        // One step back or aside with his face where it was; whoever has to turn for the way he ends up facing goes there first and turns then.
+        var keeps = crossing is null && Mathf.Abs(Bearings.Difference(actor.Bearing, (float)s.Facing)) < 25f && Mathf.Abs(Bearings.Difference(actor.Wanted, (float)s.Facing)) < 25f;
+        actor.Wanted = keeps ? (float)s.Facing : Bearings.From(from, to, (float)s.Facing);
         actor.Aiming = false;
+        actor.Figure.WillStop(crossing is null && !_waiting.Take(16).TakeWhile(e => e is not TurnBegan).Any(e => e is Stepped more && more.Soldier == s.Soldier) ? to : null);
         (actor.Passes, actor.PassesRight) = (s.Squeezes, s.Room == Hand.Right);
         actor.Held = !ours;
         if (!ours) Reveal(to);

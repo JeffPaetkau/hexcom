@@ -27,6 +27,8 @@ public sealed class Gait
         public bool Up;
         public Vector3 From;
         public float FromYaw, FromPitch, LiftedAt, LandedPitch, Over;
+        public Vector3? To;
+        public float Share, Rate;
     }
 
     private readonly Feet _feet;
@@ -84,9 +86,36 @@ public sealed class Gait
         return (int)(_luck % (uint)of);
     }
 
+    // ---- not the way he faces ----
+
+    private bool _backs;
+    private float _back, _aside;
+
+    /// <summary>How far his feet, and with them some of his hips, are turned from where he faces, radians to the left.</summary>
+    public float Turned0 { get; private set; }
+
+    /// <summary>
+    /// He goes another way than he faces: this far to the left of it, radians. A little aside and his feet go along; further, his hips open to it and his chest does
+    /// not; beyond that he goes backwards, the same strides the other way round.
+    /// </summary>
+    /// <returns>What to turn his feet by from the way he goes.</returns>
+    public float Goes(float left)
+    {
+        float off = Mathf.RadToDeg(Mathf.Abs(left)), sign = left < 0 ? -1 : 1;
+        if (!Active) _backs = off > 105;
+        else if (off > 118) _backs = true;
+        else if (off < 92) _backs = false;
+        float feet = _backs ? -Bent(180 - off, 18, 0.45f) : Bent(off, 40, 0.42f);
+        _aside = Mathf.SmoothStep(40, 75, off) * (1 - Mathf.SmoothStep(125, 160, off));
+        Turned0 = Mathf.DegToRad(feet) * sign * Mathf.SmoothStep(28, 60, off);
+        return Mathf.DegToRad(feet) * sign - left;
+
+        static float Bent(float x, float free, float then) => x < free ? x : free + (x - free) * then;
+    }
+
     public void Start(int first)
     {
-        Active = true; Phase = 0; _first = first; _stride = 0; Last = 1 - first;
+        Active = true; _back = _backs ? 1 : 0; Phase = 0; _first = first; _stride = 0; Last = 1 - first;
         _sides[first] = new Side { Next = 1 }; _sides[1 - first] = new Side { Next = 2 };
         _start = Recordings.Starts[Any(Recordings.Starts.Length)];
         Array.Clear(_share);
@@ -132,18 +161,27 @@ public sealed class Gait
         Of.Tilt => Recordings.Sample(b.Tilt, t), _ => Recordings.Sample(b.Roll, t),
     };
 
+    /// <summary>The same step seen from its end: he comes down on the ball where he left with it.</summary>
+    private static float Backwards(Recordings.BootTrack b, Of what, float t) => what switch
+    {
+        Of.Land => b.Lift * 0.9f, Of.Lift => b.Land, Of.Go => 1 - Read(b, what, 1 - t), Of.Out => b.Out + 0.02f,
+        Of.Tilt or Of.Roll => 0.7f * Read(b, what, 1 - t), _ => Read(b, what, 1 - t),
+    };
+
     private float Mixed(int side, Of what, float t = 0)
     {
         float sum = 0, turn = Turned;
         for (int k = 0; k < Kinds; k++)
         {
             if (_share[k] < 0.001f) continue;
-            float now = Read(Recordings.Strides[k][_now[k]].Boots[side], what, t);
-            if (turn < 1) now = Mathf.Lerp(Read(Recordings.Strides[k][_was[k]].Boots[side], what, t), now, turn);
+            float now = Both(Recordings.Strides[k][_now[k]].Boots[side]);
+            if (turn < 1) now = Mathf.Lerp(Both(Recordings.Strides[k][_was[k]].Boots[side]), now, turn);
             sum += _share[k] * now;
         }
 
         return sum;
+
+        float Both(Recordings.BootTrack b) => _back <= 0 ? Read(b, what, t) : _back >= 1 ? Backwards(b, what, t) : Mathf.Lerp(Read(b, what, t), Backwards(b, what, t), _back);
     }
 
     /// <summary>One stride passes into the next over the first half of a step.</summary>
@@ -165,7 +203,10 @@ public sealed class Gait
         bool fresh = _share[0] + _share[1] + _share[2] + _share[3] + _share[4] < 0.5f;
         float quick = fresh ? 1 : 1 - Mathf.Exp(-seconds / 0.12f);
         for (int k = 0; k < Kinds; k++) _share[k] = Mathf.Lerp(_share[k], Shares[k], quick);
-        Step = Mathf.Lerp(Step, StepAt(speed, crouch) * _manner.Reach * (1 - 0.10f * Hurt), quick);
+        _back = fresh ? _backs ? 1 : 0 : Mathf.MoveToward(_back, _backs ? 1 : 0, seconds / 0.18f);
+        _early *= 1 - _back;
+        Step = Mathf.Lerp(Step, StepAt(speed, crouch) * _manner.Reach * (1 - 0.10f * Hurt) * (1 - 0.20f * _back) * (1 - 0.12f * _aside), quick);
+        _hurries = Mathf.Max(5, speed * 4) * seconds;
         // Nobody was recorded hurrying bent double: then his boots are down for less of each step, as they are in any gait that goes faster.
         _brief = Mathf.Lerp(1, 0.74f, _share[Low] * Mathf.SmoothStep(1.1f, 2.8f, speed));
         Phase += covered / Step;
@@ -177,10 +218,15 @@ public sealed class Gait
             for (int k = 0; k < Kinds; k++) { _was[k] = _now[k]; _now[k] = Pick(k); }
         }
 
-        for (int side = 0; side < 2; side++) Boot(side, covered, seconds, ahead, ground, spare);
+        for (int side = 0; side < 2; side++) Boot(side, covered, seconds, speed, ahead, ground, spare);
     }
 
-    private void Boot(int side, float covered, float seconds, Ahead ahead, Func<Vector3, float> ground, Func<Vector3, Vector3>? spare)
+    private float _hurries;
+
+    /// <summary>He is about to stand: how far he still has to go, and where each boot belongs then (the place, and its turn). The last steps end there.</summary>
+    public (float Left, Func<int, (Vector3 At, float Yaw)> Boots)? Ends { get; set; }
+
+    private void Boot(int side, float covered, float seconds, float speed, Ahead ahead, Func<Vector3, float> ground, Func<Vector3, Vector3>? spare)
     {
         ref Side s = ref _sides[side];
         ref Feet.Boot boot = ref _feet[side];
@@ -193,19 +239,44 @@ public sealed class Gait
             if (!s.Up)
             {
                 if (Phase < liftAt) break;
-                s.Up = true; s.From = boot.At; s.FromYaw = boot.Yaw; s.FromPitch = boot.Pitch; s.LiftedAt = liftAt;
+                s.Up = true; s.From = boot.At; s.FromYaw = boot.Yaw; s.FromPitch = boot.Pitch; s.LiftedAt = liftAt; s.To = null; s.Share = 0; s.Rate = 0;
             }
 
+            // Coming to a stand he has both boots down when he is there, and not one of them still on its way to a step he will not take.
+            bool last = Ends is { } so && (s.Next - Phase) * Step > so.Left;
+            if (last) landAt = Mathf.Min(landAt, Phase + Mathf.Max(0, Ends!.Value.Left - 0.02f) / Step);
             float t = Mathf.Clamp((Phase - s.LiftedAt) / Mathf.Max(landAt - s.LiftedAt, 0.08f), 0, 1);
+            float goes = Mathf.Max(0, t - s.Share) / Mathf.Max(seconds, 1e-5f);
+            if (last && seconds > 1e-5f)
+            {
+                // Hurried up it does not whip: it gathers speed.
+                goes = Mathf.MoveToward(s.Rate, Mathf.Min(goes, Mathf.Max(4.5f, 1.8f * speed)), 50 * Mathf.Max(1, speed / 3) * seconds);
+                t = Mathf.Min(1, s.Share + goes * seconds);
+            }
+
+            (s.Share, s.Rate) = (t, goes);
             // The good leg hurries to take over: it comes down hardly past the bad one, which then goes out in front by a whole step.
             float early = side != BadLeg ? _early : 0;
             (Vector3 at, float heading) = ahead(Mathf.Max(s.Next - Phase, 0) * Step - early);
             float off = Mathf.Clamp(Mixed(side, Of.Out), 0.045f, 0.15f) + 0.012f;
             var right = new Vector3(Mathf.Cos(heading), 0, -Mathf.Sin(heading));
             Vector3 to = at + right * (side == 0 ? -off : off);
+            float turned = heading + Mathf.DegToRad(side == 0 ? 6 : -7);
+            if (last && Ends is { } ends)
+            {
+                (to, turned) = ends.Boots(side);
+                // One that is further on already is not taken back: he puts it down where it is and squares up later.
+                Vector3 whole = (to - s.From) with { Y = 0 }, gone = (boot.At - s.From) with { Y = 0 };
+                float least = gone.Length() / Mathf.Max(0.5f, Mixed(side, Of.Go, t));
+                if (whole.Length() < least && gone.LengthSquared() > 0.01f) to = s.From + gone.Normalized() * least;
+            }
+
             if (Beside is { } beside) to = beside(to, heading);
+            // Told in mid-air that he is there already, or that it goes on after all, he puts it down nearer or further, but not with a jerk.
+            if (s.To is { } meant) to = meant.MoveToward(to with { Y = meant.Y }, _hurries);
             to.Y = ground(to);
-            float yaw = heading + Mathf.DegToRad(side == 0 ? 6 : -7);
+            s.To = to;
+            float yaw = turned;
             float e = Mixed(side, Of.Go, t), rise = to.Y - s.From.Y;
             Vector3 now = s.From.Lerp(to, e) + right * (Mixed(side, Of.Side, t) * size);
             // Up or down a slope or a kerb it goes high early and comes down late.
@@ -216,7 +287,7 @@ public sealed class Gait
             boot.At = spare != null ? spare(now) : now;
             boot.Yaw = Mathf.LerpAngle(s.FromYaw, yaw, Mathf.SmoothStep(0, 0.9f, t));
             boot.Pitch = Mixed(side, Of.Tilt, t) + (s.FromPitch - Mixed(side, Of.Tilt)) * (1 - Mathf.SmoothStep(0, 0.35f, t));
-            boot.Flat = 1 - Mathf.SmoothStep(0, 0.34f, t);
+            boot.Flat = Mathf.Lerp(1 - Mathf.SmoothStep(0, 0.34f, t), Mathf.SmoothStep(0.62f, 1, t), _back);
             boot.Moving = false;
             if (t < 1) return;
             boot.At = to; boot.Yaw = yaw;
@@ -253,10 +324,10 @@ public sealed class Gait
         for (int k = 0; k < Kinds; k++)
         {
             if (_share[k] < 0.001f) continue;
-            BodyShift now = Recordings.Strides[k][_now[k]].At(phase);
+            BodyShift now = Of(Recordings.Strides[k][_now[k]]);
             // Whoever was recorded only acted it: more of the drop and of the lurch over the leg.
             if (k == Limp) { now = now.Times(1.35f); now.Place.Y *= 1.5f; now.Chest.Z *= 1.5f; }
-            if (turn < 1) now = BodyShift.Lerp(Recordings.Strides[k][_was[k]].At(phase), now, turn);
+            if (turn < 1) now = BodyShift.Lerp(Of(Recordings.Strides[k][_was[k]]), now, turn);
             sum = sum.Plus(now.Times(_share[k]));
         }
 
@@ -269,6 +340,8 @@ public sealed class Gait
         BodyShift off = start.At(Phase / 2);
         if (_first == 1) off = off.Mirrored();
         off.Head *= 0.5f;
-        return BodyShift.Lerp(off, sum, Mathf.SmoothStep(0.7f, 1.9f, Phase + 1.2f * Running));
+        return BodyShift.Lerp(off, sum, Mathf.Max(Mathf.Max(_back, _aside), Mathf.SmoothStep(0.7f, 1.9f, Phase + 1.2f * Running)));
+
+        BodyShift Of(Recordings.Stride s) => _back <= 0 ? s.At(phase) : BodyShift.Lerp(s.At(phase), s.At(-phase), _back);
     }
 }
