@@ -23,6 +23,35 @@ Time must be felt to pass when others act unseen.
 - Guards who know of him lose a man less easily; one reaction shot between a man's turns; he turns to the door he opens; End turn is remembered while he walks.
 - Recordings for wind, doors, glass, cloth, reloads, radio; a different rifle for each side.
 
+**Decided by Jeff on 27 December, afternoon; not begun, work is paused until Jeff says continue**
+1. *Moving by keys in the locked view*: W a step forward, A and D forward to the left and right, S back, Q and E turn a sixth. Holding W walks on and stops by itself
+   when somebody new is seen, somebody notices him or he is shot at. The next step's place, price and danger show at his feet. "We'll try." Clicking stays in the free view.
+2. *Paces*: today's walk (5 AP a metre) becomes the run, walking gets dearer (agreed). First guesses, AP a metre / heard from: sprint 3 / 20 m, run 5 / 12 m, walk 7 / 6 m,
+   crouch 9 / 2.5 m, crawl 15 / 1 m. Sprint: no shots or reactions that turn, sees ahead only, a turn of rest after it, not with the core. Same for guards.
+   Walk, run and crouch first, measured against the runner bot; then sprint; crawling last (its own movement, low eyes, a body over two hexes).
+3. *Four views*: each of the four has a camera. The active one fills the screen; End turn shrinks it to its quarter and the enemy's turns play out in all four, seen or not;
+   then the next one's view grows. A turn nobody sees or hears takes a short fixed time, with a key to hurry. A man down: his quarter goes dark. A reaction: his view grows.
+   *The turn order shows every enemy*, the unfound ones as "Unknown" without name, role or place. A kill shows there at once, even if nobody saw it (Jeff; may change).
+   *Whoever dies leaves the turn order in a short animation* (Jeff): his marker is struck through and drains of colour, folds away, and the others close up. Ours and theirs.
+   The locked view becomes the main one, the free one a map for planning. First of all a measurement: four views at 4K.
+4. *Chatterbox* (voices) may be downloaded: built-in or invented voices only. 5. Plain or Slate: Jeff is not sure; plain stays the default, both stay.
+**Measured in the night of 27 December** (6,720 raids by bots, trainees, `quiet-minds` 60f614d, 320 a figure, so give or take 5 points; won, careful bot / bot that only runs)
+
+   | AP a metre, both sides | Easy | Normal | Hard |
+   |---|---|---|---|
+   | 5 (today) | 79 % / 49 % | 58 % / 41 % | 23 % / 12 % |
+   | 6 | 76 % / 39 % | 55 % / 26 % | 16 % / 9 % |
+   | 7 | 63 % / 29 % | 48 % / 16 % | 12 % / 4 % |
+
+   Every step was dearer there: a run that stays at 5 gives the runner his old odds back. So run about 6 and walk about 7, then measure with real paces. Hard is too hard.
+   The gate is much the hardest way in (36 % on Normal, the others 56 to 71 %). Keeping all unspent points for reactions instead of 70 %: no gain (55 / 35).
+   Without knife, pistol and gas 56 %: the bot hardly uses them. Version ten without a window: 300 raids, no error, no crash, no hang.
+   *Four views at 4K* (branch `four`, `--four`): one view 71 to 76 frames a second, four 37, the active one always and the other three every third frame 70, every second 58.
+   *Voices*: Chatterbox in `E:/hexcom-wt/material/voice` (`say.py`), 32 lines, its own voice made into four; waits for Jeff's ear. It is no longer maintained by its makers.
+
+Order: 1 with walk, run and crouch, and the measurement for 3; then 3; then the rest of eleven. Also next: guards who keep points for a shot, a core guard who
+answers smoke (two smokes and a run won a raid without a shot).
+
 **Coming**: ten-b: who shot at whom, nothing that tells an unseen shooter's place. Eleven: quiet kills (knife, silenced pistol, gas), guards who know only what they
 can know, men who go round each other, rooms with ceilings and lamps. Then the armour and rifles of 2060. **Open**: running still beats fighting (a bot that only
 runs wins 57 of 160 on Normal, the careful one 90); what was tried is in design.md under Running once branch `rules` is merged.
