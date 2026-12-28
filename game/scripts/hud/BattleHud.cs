@@ -92,6 +92,12 @@ public partial class BattleHud : CanvasLayer
     /// <summary>True when the cursor is on the interface, so the battle should not light the ground under it.</summary>
     public bool CursorOnInterface { get; private set; }
 
+    /// <summary>With an arc or a throw in hand it is the ground that is pointed at: a mark on the map is looked through then.</summary>
+    public bool GroundMeant { get; set; }
+
+    /// <summary>For checks: what of the interface the pointer is on.</summary>
+    public string UnderCursor { get; private set; } = "";
+
     /// <summary>True while a page (briefing, pause, debrief) covers the battle.</summary>
     public bool PageOpen => Page is not null;
 
@@ -490,7 +496,8 @@ public partial class BattleHud : CanvasLayer
     {
         var under = Under(Cursor);
         foreach (var part in _parts) part.SetHot(under is { } u && u.Part == part ? u.Zone?.Id : null);
-        CursorOnInterface = under is { } on && (on.Part != _tags || on.Zone?.Click is null);
+        UnderCursor = under is { } what ? $"{what.Part.GetType().Name} {what.Zone?.Id}" : "nothing";
+        CursorOnInterface = under is { } on && (on.Part != _tags || on.Zone?.Click is null && !GroundMeant);
         var unit = under is { } v && v.Part is TagLayer or TurnStrip ? under?.Zone?.Id : null;
         if (unit != _hovered) UnitHovered?.Invoke(_hovered = unit);
         var react = under is { } w && w.Part == _reaction ? w.Zone?.Id : null;
