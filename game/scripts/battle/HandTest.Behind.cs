@@ -181,22 +181,24 @@ public sealed partial class HandTest
         var began = Time.GetTicksMsec();
         await Frames(2);
         var begun = eye.Looking;
-        for (; eye.Looking && Time.GetTicksMsec() - began < 9000; frames++)
+        // In the game's own time: a picture saved meanwhile takes longer than what is shown of it.
+        var (seconds, step) = (0f, 1f);
+        for (; eye.Looking && Time.GetTicksMsec() - began < 20000; frames++)
         {
-            var last = Time.GetTicksUsec();
             await Frames(1);
             var at = _camera.Lens.GlobalPosition;
-            swiftest = Mathf.Max(swiftest, at.DistanceTo(lens) / Mathf.Max(0.004f, (Time.GetTicksUsec() - last) / 1e6f));
+            // What is seen now was moved in the frame before.
+            if (frames > 0) swiftest = Mathf.Max(swiftest, at.DistanceTo(lens) / Mathf.Max(0.004f, step));
+            seconds += step = (float)GetProcessDeltaTime();
             if (eye.Check(at).Within) worst++;
             least = Mathf.Min(least, at.Y - him.Feet.Y);
             lens = at;
             if (frames % 40 == 20) { _step++; await Picture(); }
         }
-        var seconds = (Time.GetTicksMsec() - began) / 1000f;
         var trunk = him.Figure is SoldierFigure f ? (f.Trunk.Hips + f.Trunk.Neck) / 2f : him.Feet;
         var off = (_camera.Lens.UnprojectPosition(trunk) / _camera.Lens.GetViewport().GetVisibleRect().Size - new Vector2(0.5f, 0.5f)).Length();
         Check($"shot down he is looked at for {seconds:0.0} s, from {least:0.00} m at the lowest, {lens.DistanceTo(trunk):0.0} m off at the end, never faster than {swiftest:0.0} m/s",
-            begun && seconds is > 1.5f and < 6f && off < 0.12f && worst == 0 && least > 0.35f, $"begun {begun}, {off:0.00} off the middle, {worst} frames in something");
+            begun && seconds is > 1.5f and < 6f && swiftest < 8f && off < 0.12f && worst == 0 && least > 0.35f, $"begun {begun}, {off:0.00} off the middle, {worst} frames in something");
         await Picture();
         await Frames(100);
         await Picture();

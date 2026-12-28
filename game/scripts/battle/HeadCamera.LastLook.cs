@@ -63,11 +63,16 @@ public sealed partial class HeadCamera
         var at = eye + way * _off;
         at.Y = Mathf.Max(at.Y, _site.GroundAt(at.X, at.Z) + 0.25f);
 
+        // Nowhere in a jump, whatever room it finds or loses.
+        if (_falling > delta) at = (_pose.At with { Y = at.Y }).MoveToward(at, 3.5f * delta);
+
         // And with none of ours left to go to, slowly up from him.
         if (_letGo)
         {
             _rising = Mathf.Min(1, _rising + delta / RisesIn);
-            at.Y += Room(at, Vector3.Up, 6f) * Mathf.SmoothStep(0, 1, _rising);
+            // Under a roof no higher than the room is.
+            var high = ((Fx.IRoom)_solids).Inside(him.Feet + Vector3.Up) is null ? Room(at, Vector3.Up, 6f) : Mathf.Max(0, him.Feet.Y + 2.1f - at.Y);
+            at.Y += high * Mathf.SmoothStep(0, 1, _rising);
         }
 
         var to = _middle - at;
