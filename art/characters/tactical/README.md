@@ -70,5 +70,6 @@ used when it is not. The folder is in git with the ICT credit (the full `game/ch
     source art/characters/sgt_morgan/cache/env.sh; GODOT=<godot console> bash art/characters/tactical/morgan.sh <game/characters/morgan> <cache folder>
 
 - `morgan.py` takes the head's surfaces and textures out of his files; `morgan_mesh.gd` thins them and makes the levels of detail, whose pixel sizes are written by hand (`SIZES`), for the
-  engine's own measure never changes over; `morgan_cap.gd` takes away the hair under the helmet and holds his neck inside the collar.
+  engine's own measure never changes over; `morgan_cap.gd` takes away the hair under the helmet and holds his neck inside the collar; `morgan_tan.py`
+  tones neck and throat like his cheeks, once, on new sheets.
 - His joints are `Rig.cs`'s: they were measured from him. Two bones more bend his neck. `SoldierLook.StandIn` asks for the plain figure.
