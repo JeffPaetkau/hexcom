@@ -14,6 +14,8 @@ public sealed partial class HandTest
     private async Task Film(string name)
     {
         await Frames(1);
+        // Saving one takes longer than what is to be measured.
+        if (OS.GetCmdlineUserArgs().Contains("--measure")) return;
         _pictures.Save(this, System.IO.Path.Combine(_folder, $"step-{name}.png"), "");
     }
 
