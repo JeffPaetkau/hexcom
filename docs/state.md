@@ -35,6 +35,12 @@ Time must be felt to pass when others act unseen.
    *Whoever dies leaves the turn order in a short animation* (Jeff): his marker is struck through and drains of colour, folds away, and the others close up. Ours and theirs.
    The locked view becomes the main one, the free one a map for planning. First of all a measurement: four views at 4K.
 4. *Chatterbox* (voices) may be downloaded: built-in or invented voices only. 5. Plain or Slate: Jeff is not sure; plain stays the default, both stay.
+**After version eleven, for the look** (Jeff, 28 December; the exact year does not matter to them, the feel of science fiction and realism do)
+   - *Light in the air*, agreed: soft beams with drifting dust at windows and open doors, following the sun, made cheaply; smoke and gas lit by sun and muzzle flash; not
+     everywhere outdoors. Then measure Godot's true volumetric fog in one room with one view and with four (each camera pays for its own). Beams never hide whom the rules show.
+   - A blind look found: men crouch too alike and stiffly, cloth and kit look waxy, ground and rocks blurred or stretched near the camera.
+   - A trial of our squad without camouflage (branch `looks-plain`): Jeff chooses from two pairs of pictures.
+
 **Measured in the night of 27 December** (6,720 raids by bots, trainees, `quiet-minds` 60f614d, 320 a figure, so give or take 5 points; won, careful bot / bot that only runs)
 
    | AP a metre, both sides | Easy | Normal | Hard |
