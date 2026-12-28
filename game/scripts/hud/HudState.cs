@@ -195,6 +195,11 @@ public sealed record ApPreview(int Spend, int Banked);
 public sealed record TurnSlot
 {
     public required string Id { get; init; }
+
+    private readonly string? _key;
+
+    /// <summary>What he goes by in the row from first to last, where <see cref="Id"/> changes once he is found. The same as that if not set.</summary>
+    public string Key { get => _key ?? Id; init => _key = value; }
     public required string Name { get; init; }
     public string Role { get; init; } = "";
     public HudSide Side { get; init; }

@@ -109,7 +109,7 @@ public partial class TurnStrip : HudPart
     private bool HasCore(TurnSlot slot) => State.Squad.Any(t => t.Id == slot.Id && t.CarryingCore);
 
     // The word once is enough where there is little room: the marks after it are the same mark.
-    private string NameOf(TurnSlot s, bool brief) => s.Unfound ? !_tight || !brief && s.Id == _row.FirstOrDefault(p => p.Slot.Unfound)?.Slot.Id ? "Unknown" : "" : s.ShapeOnly ? "Someone" : brief && s.Side == HudSide.Theirs && (s.Mark ?? s.Number?.ToString()) is { } mark ? mark : s.Name;
+    private string NameOf(TurnSlot s, bool brief) => s.Unfound ? !_tight || !brief && s.Key == _row.FirstOrDefault(p => p.Slot.Unfound)?.Slot.Key ? "Unknown" : "" : s.ShapeOnly ? "Someone" : brief && s.Side == HudSide.Theirs && (s.Mark ?? s.Number?.ToString()) is { } mark ? mark : s.Name;
 
     /// <summary>The room for the face of one of ours or the sign of one of theirs, before the name.</summary>
     private float SignOf(TurnSlot s, bool brief) => s.Unfound ? NameOf(s, brief) == "" ? 13 : 19 : brief ? 17 : 27;
@@ -157,14 +157,14 @@ public partial class TurnStrip : HudPart
     protected override bool Animate(float delta)
     {
         var fading = Age(delta);
-        var first = State.Order.Count > 0 ? State.Order[0].Id : "";
+        var first = State.Order.Count > 0 ? State.Order[0].Key : "";
         if (double.IsNaN(_clock) || Hud.Clock < _clock) _clock = Hud.Clock;
         var by = (float)(Hud.Clock - _clock) * Scale;
         _clock = Hud.Clock;
         if (first != _first)
         {
             // When the first one has acted the rest wait where they stood, and time brings them up.
-            if (_first != "") _shift = State.Order.Count > 0 && !_row.Any(p => p.Leaving && p.Slot.Id == _first) ? WideOf(State.Order[0], _brief) + Gap : 0;
+            if (_first != "") _shift = State.Order.Count > 0 && !_row.Any(p => p.Leaving && p.Slot.Key == _first) ? WideOf(State.Order[0], _brief) + Gap : 0;
             _first = first;
         }
         _fast = Mathf.Lerp(_fast, by, 0.3f);
@@ -177,7 +177,7 @@ public partial class TurnStrip : HudPart
 
     public override void Settle()
     {
-        _first = State.Order.Count > 0 ? State.Order[0].Id : "";
+        _first = State.Order.Count > 0 ? State.Order[0].Key : "";
         (_shift, _fast, _clock) = (0, 0, Hud.Clock);
         base.Settle();
     }
@@ -191,7 +191,7 @@ public partial class TurnStrip : HudPart
             var place = _row[i];
             var slot = place.Slot;
             if (place.Leaving) { PaintLeaving(place, x + (i > 0 ? Gap * place.Room : 0)); x += (WideOf(slot, _brief) + (i > 0 ? Gap : 0)) * place.Room; continue; }
-            var acting = slot.Id == State.Order[0].Id && ActingFirst;
+            var acting = slot.Key == State.Order[0].Key && ActingFirst;
             if (i > 0)
             {
                 if (State.UnknownsMayAct) for (var k = -1; k <= 1; k++) DrawRect(new Rect2(x + Gap / 2f - 1, 17 + k * 5, 1.5f, 1.5f), Soft.Fade(0.7f));

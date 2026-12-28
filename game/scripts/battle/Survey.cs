@@ -153,6 +153,9 @@ public sealed class Survey
 
     public QuietRules Quiet => _view.Rules.Quiet;
 
+    /// <summary>Everybody of theirs stands in the order of play, found or not.</summary>
+    public bool StripComplete => _view.StripComplete;
+
     /// <summary>How far off somebody going at that pace is heard, metres.</summary>
     public double HeardAt(Gait pace) => _view.Rules.Noise.Of(pace);
 

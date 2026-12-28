@@ -49,6 +49,11 @@ public sealed class Stage
     /// <summary>Everybody seen or known to be down, ours and theirs.</summary>
     public IEnumerable<int> Down => _fallen.Concat(_own.Values.Where(o => o.Down).Select(o => o.Id));
 
+    /// <summary>Whoever of theirs is out of the order of play, by the key he has in it: also those whose fall nobody saw.</summary>
+    public IReadOnlySet<int> LeftOrder => _leftOrder;
+
+    private readonly HashSet<int> _leftOrder = new();
+
     /// <summary>The last each of ours saw or heard since he last had a turn.</summary>
     public (string Words, bool ByEar)? NewsOf(int own) => _news.TryGetValue(own, out var n) ? n : null;
 
@@ -255,6 +260,9 @@ public sealed class Stage
                 break;
             case Reacted { Action: ReactionAction.Fire } r2 when _own.ContainsKey(r2.Soldier):
                 _shotsOut[r2.Soldier] = ShotsOut(r2.Soldier) + 1;
+                break;
+            case LeftTheOrder l:
+                _leftOrder.Add(l.Key);
                 break;
             case WentDown d:
                 if (_own.TryGetValue(d.Soldier, out var lost)) Without(d.Soldier, lost with { Hp = 0, Down = true });
