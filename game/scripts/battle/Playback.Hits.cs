@@ -72,6 +72,9 @@ public sealed partial class Playback
         }
     }
 
+    /// <summary>For a film: he falls here and now, in the picture only.</summary>
+    internal void Stage(Actor man, Vector3 from, Vector3? at, float blast = 0) => Falls(man, from, at, blast);
+
     private void Hurts(Actor man, Vector3 from, Vector3? at, int damage)
     {
         man.Figure.Hit(from, at, damage);

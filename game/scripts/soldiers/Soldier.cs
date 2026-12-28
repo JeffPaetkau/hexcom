@@ -56,14 +56,14 @@ public partial class Soldier : Node3D
     /// <summary>A soldier ready to be added to the scene.</summary>
     public static Soldier Create(SoldierLook look)
     {
-        var s = new Soldier { Name = $"{look.Faction}{look.Role}", _look = look, _weapon = Morgan.Plays(look) ? Morgan.Carbine : WeaponSpec.Of(look.WeaponOrDefault) };
+        var s = new Soldier { Name = $"{look.Faction}{look.Role}", _look = look, _weapon = WeaponSpec.Of(look.WeaponOrDefault) };
         s._luck.Seed = (ulong)(look.Seed * 7919 + (int)look.Role * 31 + 17);
         s._seed = s._luck.RandfRange(0, 100);
         s.Scale = Vector3.One * look.Stature;
         s._body = new SoldierBody(s, look, s._weapon);
         s._gait.Be(new Manner((int)(s._luck.Randi() % 100000), s._luck.RandfRange(0.95f, 1.05f), s._luck.RandfRange(0.8f, 1.2f), s._luck.RandfRange(-1.5f, 2.5f)));
         if (look.Faction == Faction.Enemy) s._solver.Behind = 0.185f;
-        Vector3[] pockets = Fit.Pocket(Morgan.Plays(look) ? "morgan" : look.Outfit, s._body, s._weapon);
+        Vector3[] pockets = Fit.Pocket(look.Outfit, s._body, s._weapon);
         s._solver.Fits(pockets); s._trial.Fits(pockets);
         s._feet.Landed += (_, at) => s.Cue?.Invoke(SoldierCue.Step, at);
         return s;
@@ -76,8 +76,8 @@ public partial class Soldier : Node3D
     public static void Measure(SoldierLook look)
     {
         var stand = new Node3D();
-        var weapon = Morgan.Plays(look) ? Morgan.Carbine : WeaponSpec.Of(look.WeaponOrDefault);
-        Fit.Pocket(Morgan.Plays(look) ? "morgan" : look.Outfit, new SoldierBody(stand, look, weapon), weapon);
+        var weapon = WeaponSpec.Of(look.WeaponOrDefault);
+        Fit.Pocket(look.Outfit, new SoldierBody(stand, look, weapon), weapon);
         stand.Free();
     }
 
@@ -332,6 +332,9 @@ public partial class Soldier : Node3D
         _bled = -1;
     }
 
+    /// <summary>He has fallen, and nothing of him moves any more.</summary>
+    public bool LiesStill => _fallen is { Body.Asleep: true };
+
     /// <summary>Once he lies still, the place on the ground under his worst wound.</summary>
     public Vector3? Bleeds => _fallen is not { Body.Asleep: true } || _bleeds == 0 ? null : ToGlobal(Where(_wounds[(_bleeds - 1) % 2])) is var at && Lie is { } lie ? at with { Y = lie(at) } : at;
 
@@ -396,7 +399,7 @@ public partial class Soldier : Node3D
         float floor = Lie?.Invoke(joints[Rig.Pelvis]) ?? FloorHeight;
         Func<Vector3, float> ground = Lie ?? (_ => floor);
         IReadOnlyList<Block> things = Things?.Invoke(GlobalPosition) ?? Array.Empty<Block>();
-        var body = new Collapse(joints, turns, before, turned, _between, gun, gunWas, _weapon, _shown.LeftOn > 0.5f, _shown.RightOn > 0.5f && _shown.Slung < 0.5f, Scale.X, _solver.Behind, wound, ground, things, floor, _luck.Seed);
+        var body = new Collapse(joints, turns, before, turned, _between, gun, gunWas, _weapon, _shown.LeftOn > 0.5f, _shown.RightOn > 0.5f && _shown.Slung < 0.5f, Scale.X, (Look.Faction == Faction.Squad ? Collapse.Kit.Squad : 0) | (Morgan.Plays(Look) ? 0 : Collapse.Kit.Helmet), wound, ground, things, floor, _luck.Seed);
 
         Cancel();
         _target = null; _driven = false; _gait.Stop(); _dying = null;
@@ -478,8 +481,8 @@ public partial class Soldier : Node3D
     internal void PlantFeet(bool heard = true)
     {
         Pose p = Wanted();
-        _feet.Put(0, Spared(FootSpot(p.FootL)), Yaw + Mathf.DegToRad(p.FootL.Y));
-        _feet.Put(1, Spared(FootSpot(p.FootR)), Yaw + Mathf.DegToRad(p.FootR.Y));
+        _feet.Put(0, Footing(FootSpot(p.FootL), Yaw + Mathf.DegToRad(p.FootL.Y)), Yaw + Mathf.DegToRad(p.FootL.Y));
+        _feet.Put(1, Footing(FootSpot(p.FootR), Yaw + Mathf.DegToRad(p.FootR.Y)), Yaw + Mathf.DegToRad(p.FootR.Y));
         if (heard) Cue?.Invoke(SoldierCue.Step, GlobalPosition);
     }
 
@@ -697,7 +700,7 @@ public partial class Soldier : Node3D
             if (_watches > 0.5f && _close <= 0 && _watching is { } about) { legs.FootL += about.Feet.Left; legs.FootR += about.Feet.Right; }
             (Vector3 l, Vector3 r, float heel) = Brace ?? (legs.FootL, legs.FootR, legs.HeelR);
             hurry *= LeanHurry;
-            _feet.Stand(_target != null || Leaning ? dt : act, Spared(FootSpot(l) + LeanLag(0)), Yaw + Mathf.DegToRad(l.Y), legs.HeelL, Spared(FootSpot(r) + LeanLag(1)), Yaw + Mathf.DegToRad(r.Y), heel, hurry);
+            _feet.Stand(_target != null || Leaning ? dt : act, Footing(FootSpot(l) + LeanLag(0), Yaw + Mathf.DegToRad(l.Y)), Yaw + Mathf.DegToRad(l.Y), legs.HeelL, Footing(FootSpot(r) + LeanLag(1), Yaw + Mathf.DegToRad(r.Y)), Yaw + Mathf.DegToRad(r.Y), heel, hurry);
         }
 
         if (Instant) _solver.Forget();

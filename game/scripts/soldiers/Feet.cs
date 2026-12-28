@@ -44,6 +44,9 @@ public sealed class Feet
         _boots[side] = new Boot { At = at, Yaw = yaw, Flat = 1 };
     }
 
+    /// <summary>Those who lie there: a boot goes over them.</summary>
+    public IUnderfoot? Fallen { get; set; }
+
     public void Land(int side) => Landed?.Invoke(side, _boots[side].At);
 
     /// <summary>Standing: a boot that is far from where it should be steps there, one at a time.</summary>
@@ -74,7 +77,7 @@ public sealed class Feet
         }
 
         float far = (to - b.From).Length();
-        b.Time += dt * hurry / Mathf.Clamp(0.20f + far * 0.22f, 0.22f, 0.42f);
+        b.Time += dt * hurry / Mathf.Clamp(0.20f + far * 0.22f, 0.22f, 0.42f + Mathf.Max(0, far - 0.5f) * 0.5f);
         float t = Mathf.Min(b.Time, 1), e = t * t * (3 - 2 * t);
         if (b.Falling)
         {
@@ -85,6 +88,7 @@ public sealed class Feet
         }
 
         b.At = b.From.Lerp(to, e) + Vector3.Up * (Mathf.Sin(t * Mathf.Pi) * Mathf.Clamp(0.035f + far * 0.12f, 0, 0.12f));
+        if (Fallen is { Count: > 0 } lies && lies.Over(b.From, to) is > 0 and var over) b.At += Vector3.Up * (over * Mathf.Sqrt(Mathf.Max(0, Mathf.Sin(t * Mathf.Pi))));
         b.Yaw = Mathf.LerpAngle(b.FromYaw, yaw, e);
         // Heel first off the ground and the ball first down, as anybody steps who only shifts his feet.
         b.Pitch = Mathf.Lerp(b.FromPitch, heel, e) + Mathf.Sin(Mathf.Min(1, t * 1.5f) * Mathf.Pi) * 22;

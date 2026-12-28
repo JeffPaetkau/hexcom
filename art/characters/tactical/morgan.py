@@ -1,26 +1,17 @@
-"""The photoreal Sgt. Morgan made light enough for the game: his own surfaces, textures and head on a smaller skeleton whose joints are the ones
+"""The head of the photoreal Sgt. Morgan made light enough for the game: face, neck, eyes and hair on a smaller skeleton whose joints are the ones
 rig.py and Rig.cs already have (they were measured from him).  Reads game/characters/morgan and writes nothing there.
 usage: morgan.py <characters/morgan> <cache folder> <game/assets/soldiers/morgan> [mesh] [textures]
 """
 import json, os, struct, sys
 
 import numpy as np
-from PIL import Image, ImageDraw
-from scipy.ndimage import distance_transform_edt
-from scipy.sparse import coo_matrix
-from scipy.sparse.csgraph import connected_components
+from PIL import Image
 
 HOME, OUT, GAME = (a.rstrip('/') + '/' for a in sys.argv[1:4])
 WHAT = sys.argv[4:] or ['mesh', 'textures']
 Image.MAX_IMAGE_PIXELS = None
 os.makedirs(OUT, exist_ok=True); os.makedirs(GAME, exist_ok=True)
 SOLE = 0.0362                                               # his boots' soles are this far under his file's floor
-
-# one sheet of 4096 for all he wears: column, row, size in units of 1024
-SHEET = {"Carrier": (0, 0, 2), "Armour": (2, 0, 2), "Trousers": (0, 2, 1), "Shirt": (1, 2, 1), "Belt": (0, 3, 1), "Boots": (1, 3, 1), "Gloves": (2, 2, 1)}
-KEEP = {"Carrier": 98928, "Armour": 34000, "Belt": 30000, "Boots": 12000, "Gloves": 12000, "Shirt": 11000, "Trousers": 12000}
-FAR = {"Carrier": 17000, "Armour": 13000, "Belt": 9000, "Boots": 7000, "Gloves": 5900, "Shirt": 7000, "Trousers": 6100}   # from a dozen metres on
-SHINE = {"Carrier": .35, "Armour": .45, "Belt": .4, "Boots": .4, "Gloves": .35, "Shirt": .25, "Trousers": .25}
 
 
 def read(path):
@@ -64,25 +55,6 @@ def write(name, s, **more):
     print('[morgan]', name, len(s['i']), 'triangles')
 
 
-def marks(k, p):
-    """What is marked for far off, by where it sits on him: 1 cyan, .5 pale."""
-    x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
-    if k == 'Armour': return np.where((y > 1.33) & (x > .2), 1., .5)
-    if k == 'Carrier': return np.where((z > .135) & (y > 1.37), 1., np.where((y > 1.50) & (x > .075), 1., 0.))
-    return np.zeros(len(p))
-
-
-def knees(k, s, names):
-    """In his file a knee's plate goes with the thigh and its straps with the shin, and they part when he kneels: here all of it is on one bone."""
-    if k not in ('Armour', 'Trousers'): return
-    _, at = np.unique(np.round(s['p'], 5), axis=0, return_inverse=True); at = at.ravel(); t = at[s['i']]; e = np.concatenate([t[:, :2], t[:, 1:]]); n = at.max() + 1
-    piece = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)), directed=False)[1][at]
-    for q in range(piece.max() + 1):
-        v = piece == q; low, high = s['p'][v].min(0), s['p'][v].max(0)
-        if low[1] > .40 and high[1] < .66 and (k == 'Armour' or high[2] < -.03):
-            s['j'][v] = 0; s['j'][v, 0] = names.index('knee.L' if low[0] < 0 else 'knee.R'); s['w'][v] = [1, 0, 0, 0]
-
-
 def skeleton(g, raw):
     """The bones that are kept, and where each of his 169 goes."""
     sk = g['skins'][0]; names = [g['nodes'][j]['name'] for j in sk['joints']]; up = {c: i for i, x in enumerate(g['nodes']) for c in x.get('children', [])}
@@ -114,54 +86,23 @@ def skeleton(g, raw):
 
 
 if 'mesh' in WHAT:
-    g, raw = read(HOME + 'morgan.glb'); (to, names) = skeleton(g, raw); mask = Image.new('L', (4096, 4096), 77); pen = ImageDraw.Draw(mask)
+    g, raw = read(HOME + 'morgan.glb'); (to, names) = skeleton(g, raw)
     for m in g['meshes']:
         for pr in m['primitives']:
             k = g['materials'][pr['material']]['name'].split('.')[-1]
-            if k in SHEET:
-                s = surface(g, raw, pr, to); knees(k, s, names); c, r, size = SHEET[k]; s['uv'] = (np.array([c, r]) + s['uv'] * size).astype('f4') / 4
-                level = marks(k, s['p'][s['i']].mean(1))
-                for t in np.argsort(level, kind='stable'): pen.polygon([tuple(q) for q in s['uv'][s['i'][t]] * 4096], fill=int(255 * level[t]), outline=int(255 * level[t]))
-                write('body_' + k, s, keep=KEEP[k], far=FAR[k])
-            elif k in ('Face', 'Neck'): write('head_' + k, surface(g, raw, pr, to), keep={'Face': 9000, 'Neck': 2400}[k], far={'Face': 4500, 'Neck': 1200}[k])
-    # the gaps between his pieces take the mark of the nearest, or from afar, where the sheet is averaged, every mark would fade into them
-    a = np.asarray(mask); a = a[tuple(distance_transform_edt(a == 77, return_distances=False, return_indices=True))]
-    Image.fromarray(a).save(OUT + 'marks.png')
-    r, raw = read(HOME + 'rifle.glb'); q = [n for n in r['nodes'] if n['name'] == 'muzzle'][0]; x, y, z, w = q['rotation']
-    col0 = np.array([1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w)]); col1 = np.array([2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w)]); col2 = np.cross(col0, col1)
-    B = np.stack([-col1, col2, -col0], 1)                   # right, up and back of the carbine, in the frame of the palm that holds it
-    muzzle = np.array(q['translation']); s = surface(r, raw, [m for m in r['meshes'] if m['name'] == 'Rifle.Mesh'][0]['primitives'][0])
-    # surface() turned it round; undo that, and put the grip's middle (level with the palm's) at the origin with the bore straight over it
-    o = np.array([(muzzle @ B)[0], 0., -.008]); lay = lambda v: (round_(v) @ B).astype('f4')
-    s['p'], s['n'] = lay(s['p']) - o.astype('f4'), lay(s['n']); s['t'][:, :3] = lay(s['t'][:, :3]); write('gun_rifle', s, keep=12000, far=5000)
-    print('[morgan] rifle', s['p'].min(0), s['p'].max(0)); print('  palm R', np.round(B.T, 4).tolist(), np.round(-o, 4).tolist())
-    for n in r['nodes']:
-        if 'rotation' in n:
-            x, y, z, w = n['rotation']; R = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
-            print('  ', n['name'], np.round(np.array(n['translation']) @ B - o, 4).tolist(), np.round(B.T @ R, 4).tolist())
+            if k in ('Face', 'Neck'): write('head_' + k, surface(g, raw, pr, to), keep={'Face': 9000, 'Neck': 2400}[k], far={'Face': 4500, 'Neck': 1200}[k])
+
 
 def keep(im, name, exact=False):
     im.save(f'{GAME}{name}.webp', lossless=exact, exact=True, quality=100 if exact else 95 if 'normal' in name else 90, alpha_quality=100, method=4)
 
 
 if 'textures' in WHAT:
-    for kind in ('base', 'orm', 'normal'):
-        sheet = np.zeros((4096, 4096, 4 if kind == 'orm' else 3), 'u1')
-        for k, (c, r, size) in SHEET.items():
-            a = np.asarray(Image.open(f'{HOME}morgan_{k.lower()}_{kind}.png').convert('RGB').resize((1024 * size,) * 2, Image.LANCZOS))
-            if kind == 'orm': a = np.dstack([a, np.full(a.shape[:2], int(255 * SHINE[k]), 'u1')])
-            sheet[r * 1024:(r + size) * 1024, c * 1024:(c + size) * 1024] = a
-        sheet = Image.fromarray(sheet)
-        if kind == 'base': sheet.putalpha(Image.open(OUT + 'marks.png'))
-        keep(sheet, f'worn_{kind}')
-        a = Image.open(f'{HOME}morgan_carbine_{kind}.png').convert('RGB').resize((1024, 1024), Image.LANCZOS)
-        if kind == 'orm': a.putalpha(115)
-        keep(a, f'rifle_{kind}')
     for name, size in (('face_base', 2048), ('face_normal', 2048), ('face_gloss', 1024), ('neck_base', 1024), ('neck_normal', 1024), ('neck_gloss', 512), ('iris', 256), ('white', 512)):
         im = Image.open(f'{HOME}head/{name}.png'); keep(im.resize((size, size), Image.LANCZOS), name)
     for name in ('face_vis0', 'face_vis1', 'neck_vis0', 'neck_vis1'): keep(Image.open(f'{HOME}head/{name}.png'), name, True)
     # the head's own shaders and materials, looking for their pictures here
-    for name in ('eye.gdshader', 'hair.gdshader', 'hair_shadowed.gdshader', 'skin.gdshader', 'tear.gdshader', 'eye_L.tres', 'eye_R.tres', 'fuzz.tres', 'lash.tres', 'long.tres', 'short.tres', 'tear.tres'):
+    for name in ('eye.gdshader', 'hair.gdshader', 'hair_shadowed.gdshader', 'skin.gdshader', 'tear.gdshader', 'eye_L.tres', 'eye_R.tres', 'fuzz.tres', 'lash.tres', 'short.tres', 'tear.tres'):
         t = open(HOME + 'head/' + name, encoding='utf8').read()
         open(GAME + name, 'w', encoding='utf8').write(t if name.endswith('shader') else t.replace('res://characters/morgan/head/', 'res://assets/soldiers/morgan/').replace('.png', '.webp'))
     print('[morgan] textures', sum(os.path.getsize(GAME + f) for f in os.listdir(GAME) if f.endswith('.webp')) // 1000000, 'MB')

@@ -150,7 +150,7 @@ public partial class Soldier
         float means = _driven && _drivenMoving ? Mathf.Max(_seen, _drivenPace * 0.8f) : _seen;
         _pace = _seen > 2.35f ? SoldierPace.Run : _seen < 1.5f ? SoldierPace.Patrol : SoldierPace.Walk;
         GlobalPosition = at;
-        _gait.High = StepsHigh; _gait.Beside = BesideThem;
+        _gait.High = StepsHigh; _gait.Beside = Fallen is { } fallen ? fallen.Beside : null;
         _gait.Advance(covered, life, means, _crouch, ahead, GroundAt, _close > 0 ? Spared : null);
         _effort = Mathf.MoveToward(_effort, Mathf.Clamp((_seen - 1.6f) / 2.5f, 0, 1), life / 12);
     }
@@ -172,7 +172,7 @@ public partial class Soldier
     /// <summary>How far to his right he holds his head, degrees, while somebody sees with him; null: where he likes.</summary>
     public float? Looks { get; set; }
 
-    private float _looks;
+    private float _looks, _follows;
 
     private float _idleAt, _idleNextAt, _idleTurn = 1;
     private bool _idleMirror, _idleNextMirror;
@@ -209,7 +209,10 @@ public partial class Soldier
         eyes *= 1 - Ease(_watches);
         if (Looks is not null) eyes = 0;
         _looks = Mathf.Lerp(_looks, Looks ?? 0, 1 - Mathf.Exp(-life / 0.08f));
-        p.Head.Y -= _looks * 0.8f; p.Chest.Y -= _looks * 0.2f;
+        // The neck does it alone as far as it likes to; beyond that the shoulders come round, and a little of the hips, later and slower than the head.
+        float beyond = Mathf.Sign(_looks) * Mathf.Max(0, Mathf.Abs(_looks) - 38);
+        _follows = Mathf.Lerp(_follows, _target != null ? 0 : _looks * 0.12f + beyond * 0.75f, 1 - Mathf.Exp(-life / 0.22f));
+        p.Head.Y -= _looks; p.Chest.Y -= _follows; p.Hip.Y -= _follows * 0.35f;
         _eyes = Mathf.Lerp(_eyes, eyes, 1 - Mathf.Exp(-life / 0.10f)); eyes = _eyes;
         if (Looks is null) Watch(ref p, life);
         p.Head.Y += Mathf.Lerp(Glance(n - 1), Glance(n), f) * eyes * (1 - 0.45f * walks);

@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dgjxbv4umgj30"
-path.s3tc="res://.godot/imported/rifle_normal.webp-bade9f5bfca535d868bca4a91a9cea79.s3tc.ctex"
+uid="uid://cxeymdff1nc7h"
+path.s3tc="res://.godot/imported/rifles_normal.webp-d77be7c88ec2e5effb44c1906a33cf04.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/soldiers/rifle_normal.webp"
-dest_files=["res://.godot/imported/rifle_normal.webp-bade9f5bfca535d868bca4a91a9cea79.s3tc.ctex"]
+source_file="res://assets/soldiers/rifles_normal.webp"
+dest_files=["res://.godot/imported/rifles_normal.webp-d77be7c88ec2e5effb44c1906a33cf04.s3tc.ctex"]
 
 [params]
 

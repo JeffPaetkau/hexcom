@@ -631,6 +631,8 @@ public sealed partial class Playback
 
         shooter.Figure.Aim(aimAt);
         var ready = victim ? 0.6 : shooter.Aiming ? 0.12 : 0.45;
+        // Whoever had it raised for want of room brings it down now.
+        if (shooter.Figure is SoldierFigure figure && figure.WillShoot(ready + 1.5)) ready = Math.Max(ready, 0.3);
         (shooter.Aiming, shooter.Aims) = (true, shooter.Aims + 1);
         Hold(ready, () => Pull(null));
 
@@ -918,7 +920,6 @@ public sealed partial class Playback
         if (!lost.Down) Falls(lost, from, null, 0, d.Quietly || d.OutCold);
         var gone = d.OutCold ? "out cold" : "down";
         _hud.AddLog(new LogLine(d.By is { } felled ? $"{Capital(NameOf(d.Soldier))} is {gone}, hit by {NameOf(felled)}." : $"{Capital(NameOf(d.Soldier))} is {gone}.", ours ? LogKind.Warning : LogKind.Ours));
-        if (ours) _hud.Announce(new Banner("SOLDIER DOWN", NameOf(d.Soldier), BannerKind.Grave));
         // Long enough to see him go; he comes to rest while the turn goes on.
         Hold(ours ? 0.8 : 0.45);
     }

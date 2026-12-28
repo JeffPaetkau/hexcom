@@ -21,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
 OUT = os.path.join(ROOT, "game", "assets", "soldiers", "hand.json")
 MODEL = r"E:/hexcom/game/characters/morgan/morgan.glb"
-RIFLE = r"E:/hexcom/art/characters/sgt_morgan/cache/tactical/field/rifle.npz"
+RIFLES = os.path.join(os.environ.get("SGT_TACTICAL", r"E:/hexcom/art/characters/sgt_morgan/cache/tactical/field"), "gear_rifles.npz")    # mesh_gear.py
 SOLE = 0.0362                                   # Morgan's origin above his soles
 WRIST = np.array([0.5746, 1.1397, -0.2029])     # Rig.cs: Hand.R
 # Rig.cs: PalmR, columns: along the fingers, across, out of the palm
@@ -183,7 +183,7 @@ def listed(turns):
     return np.round([quaternion(t) for finger in turns for t in finger], 4).tolist()
 
 
-def hold(glove, weapon, places, left_at, trigger):
+def hold(glove, weapon, places, left_at, trigger, thumb=(-.034, .105)):
     tree = cKDTree(weapon); best = (9e9,)
     # the right hand: where on the grip the thumb gets over to the other side best
     for near in places:
@@ -195,7 +195,7 @@ def hold(glove, weapon, places, left_at, trigger):
         if far < best[0]: best = (far, hand, t)
     right = best[1]; fingers = [best[2], right.straight(1, (-.02, .10, -1))] + [right.close(f, s) for f, s in ((2, 0), (3, 0), (4, -4))]
     left = Hand(glove, "L", tree).lay((.70, -.48, -.50), (.55, .83, 0), left_at)
-    support = [left.thumb((.05, .15, -1), np.array([-.034, .105, left_at[2] - .075]), lambda tip, knuckle: tip[:, 0] > 0)] + [left.close(f, s) for f, s in ((1, 6), (2, 2), (3, -2), (4, -6))]
+    support = [left.thumb((.05, .15, -1), np.array([*thumb, left_at[2] - .075]), lambda tip, knuckle: tip[:, 0] > 0)] + [left.close(f, s) for f, s in ((1, 6), (2, 2), (3, -2), (4, -6))]
     for name, hand in (("Right", right), ("Left", left)): print(name, "columns", hand.basis.T.round(4).tolist(), "at", hand.origin.round(4).tolist())
     return {"L": listed(support), "R": listed(fingers), "press": listed([fingers[0], right.pull(np.array(trigger))] + fingers[2:])}
 
@@ -207,13 +207,10 @@ def main():
     _, one = np.unique(np.floor(v / .0075).astype(int), axis=0, return_index=True)
     out["glove"] = [p.round(4).tolist() + [x for k in np.argsort(-q)[:3] if q[k] > .02 for x in (int(k), round(float(q[k]), 2))] for p, q in zip(v[one], w[one])]
     out["baked"] = kept["baked"]
-    rifle = np.load(RIFLE)
-    out["service_rifle"] = hold(glove, points(rifle["v"], rifle["tri"]), [(0, -.004, .028)], (-.004, .085, -.285), (.001, .016, -.0669))
-    if "--rifle-of-morgan" in sys.argv:
-        faces = np.fromfile(sys.argv[sys.argv.index("--rifle-of-morgan") + 1], "f4").reshape(-1, 3).astype(float)
-        out["carbine"] = hold(glove, points(faces, np.arange(len(faces)).reshape(-1, 3)), [(0, -.002, .026)], (-.004, .080, -.300), (.001, .016, -.0744))
-    else:
-        out["carbine"] = kept["carbine"]
+    rifles = np.load(RIFLES)
+    for name, left_at, thumb in (("squad_rifle", (-.004, .055, -.255), (-.036, .072)), ("guard_rifle", (-.004, .075, -.285), (-.034, .080))):
+        print(name); out[name] = hold(glove, points(rifles[name + ".v"].astype(float), rifles[name + ".t"]), [(0, -.028, .030)], left_at, (.001, .018, -.0590), thumb)
+    out["service_rifle"] = kept["service_rifle"]                    # the specialists' weapons are still held as the first rifle was
     loose = {}
     for side in "LR":
         hand = Hand(glove, side, None); a = unit(np.cross(unit(hand.tip[0] - hand.joint[0, 0]), hand.palm[:, 2]))
