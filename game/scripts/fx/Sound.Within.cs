@@ -319,10 +319,10 @@ public partial class Sound
             mine.At = null;                                          // it goes with him and is not reckoned like a thing in its place
             mine.Rate = 400f;
             // A gust is in the grass more than in the air.
-            mine.Gain = SoundTable.Loops[grass ? Loop.Grass : Loop.Wind].Gain + (grass ? 1.4f * gust : gust) + Mathf.LinearToDb(Math.Max(_share, 1e-3f)) + (roof ? Mathf.Lerp(-18f, -1f, MathF.Sqrt(_open)) : 0f);
+            mine.Gain = SoundTable.Loops[grass ? Loop.Grass : Loop.Wind].Gain + (grass ? 1.4f * gust : gust) + Mathf.LinearToDb(Math.Max(_share, 1e-3f)) + (roof ? Mathf.Lerp(-18f, 0f, MathF.Pow(_open, 0.4f)) : 0f);
             mine.Ending = _he is null && _share <= 0f;
             mine.Reach = 0f;
-            mine.Dull = roof ? Mathf.Lerp(30f, 5f, MathF.Sqrt(_open)) : 0f;
+            mine.Dull = roof ? Mathf.Lerp(30f, 4f, MathF.Pow(_open, 0.4f)) : 0f;
             mine.From = roof ? Mathf.Lerp(450f, 2000f, MathF.Sqrt(_open)) : 1800f;
             var there = (AudioStreamPlayer3D)mine.Player;
             there.GlobalPosition = mine.Seems is { } was && _since > Over * 2f ? was.Lerp(from, 1f - MathF.Exp(-step / 0.25f)) : from;

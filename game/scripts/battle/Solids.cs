@@ -229,6 +229,17 @@ public sealed class Solids : IRoom
         return false;
     }
 
+    /// <summary>As <see cref="Between"/>, but what comes in by a door comes over a table too: only what reaches to the ceiling, or nearly.</summary>
+    private int High(Vector3 a, Vector3 b)
+    {
+        var way = b - a;
+        if (way.Length() < 1f) return 0;
+        (a, b) = (a + way.Normalized() * 0.4f, b - way.Normalized() * 0.4f);
+        var count = 0;
+        Along(a, b, box => { if (box.High - box.Low > 1.7f && Enters(box, a, b - a) is not null) count++; return false; });
+        return count;
+    }
+
     public (Vector3 At, float Metres, int Walls)? Hole(Vector3 ear)
     {
         (Vector3, float, int)? best = null;
@@ -237,7 +248,7 @@ public sealed class Solids : IRoom
         foreach (var hole in _holes)
         {
             if (home is null || hole.Of != home || (hole.Pane ? _site.GlassWhole(hole.Id) : !_site.DoorOpen(hole.Id))) continue;
-            var (metres, walls) = (ear.DistanceTo(hole.Middle), Between(hole.Middle, ear));
+            var (metres, walls) = (ear.DistanceTo(hole.Middle), High(hole.Middle, ear));
             if (metres + walls * 5f >= least) continue;
             least = metres + walls * 5f;
             best = (hole.Middle, metres, walls);
@@ -254,7 +265,7 @@ public sealed class Solids : IRoom
             var metres = a.DistanceTo(hole.Middle) + hole.Middle.DistanceTo(b);
             // Far round is no way at all, and what cannot beat the best need not be asked.
             if (metres > straight + 14f || metres - straight >= least || (hole.Pane ? _site.GlassWhole(hole.Id) : !_site.DoorOpen(hole.Id))) continue;
-            var walls = Between(a, hole.Middle) + Between(hole.Middle, b);
+            var walls = High(a, hole.Middle) + High(hole.Middle, b);
             if (metres - straight + walls * 8f >= least) continue;
             least = metres - straight + walls * 8f;
             best = (hole.Middle, metres, walls);

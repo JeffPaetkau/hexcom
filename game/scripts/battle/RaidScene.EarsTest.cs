@@ -89,6 +89,7 @@ public partial class RaidScene
         Step(35.5, "somebody walks two rooms on, and he hears it", main(7.5, -3, 0f));
         Step(36.7, "", main(6.5, -3, 0f));
         at(38.6, "the front door opens, and there is the yard", () => { _site.SetDoor("main-front", true, false); _sound.PlayAt(Cue.DoorOpen, door); });
+        at(41, "", () => GD.Print($"sound test: {_sound.State}"));
         at(42.2, "and shuts", () => { _site.SetDoor("main-front", false, false); _sound.PlayAt(Cue.DoorShut, door); });
         at(44, "he fires three rounds", () => burst(Gun.Rifle, room + new Vector3(0f, 1.1f, 0f) + Ahead(looks) * 0.8f, main(-3.9, 4.6, 1.3f), Fx.Surface.Concrete, 3, Vector3.Right));
         Step(47.6, "somebody walks in the next room", main(-7, 2.5, 0f));
