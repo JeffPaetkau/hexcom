@@ -161,7 +161,7 @@ public class SmokeTests
 
         while (battle.Active!.Id != 1) Pass(battle);
         battle.Commit(new TurnOrder(260));
-        battle.Commit(new MoveOrder(At(battle, 40, 16)));
+        battle.Commit(new MoveOrder(At(battle, 40, 13), Gait.Run));
         battle.Commit(new TurnOrder(300));
         Assert.True(Assert.Single(battle.View(Side.Hostile).EventsFrom(0).OfType<SmokeGrew>()).FoundSo);
         Assert.Single(battle.View(Side.Hostile).Field.Clouds);

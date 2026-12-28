@@ -164,7 +164,7 @@ public class CombatTests
         }, 2);
         Assert.Equal(1, battle.Active!.Id);
         Assert.True(battle.Commit(new OverwatchOrder(270, 60)).Allowed);
-        battle.Commit(new MoveOrder(battle.Field.Nearest(new(0, 9))!.Value));
+        battle.Commit(new MoveOrder(battle.Field.Nearest(new(0, 7))!.Value, Gait.Run));
 
         Assert.Equal(Phase.Reaction, battle.Phase);
         var offer = Assert.Single(battle.Window!.Offers);
@@ -264,7 +264,7 @@ public class CombatTests
             Rosters.Ours(new(0, -8), initiative: 1), Rosters.Theirs(new(20, 0), 270, alertness: Alertness.Combat, initiative: 20),
         }, 2);
         battle.Commit(new OverwatchOrder(270, 60));
-        battle.Commit(new MoveOrder(battle.Field.Nearest(new(0, 9))!.Value));
+        battle.Commit(new MoveOrder(battle.Field.Nearest(new(0, 7))!.Value, Gait.Run));
         Assert.False(battle.Commit(new EndTurnOrder()).Allowed);
         Assert.Throws<ArgumentException>(() => battle.Answer(0, battle.Window!.Offers[0].Suggested));
     }
@@ -444,7 +444,7 @@ public class CombatTests
             while (battle.Active!.Ap > 73) battle.Commit(new TurnOrder(Bearing.Wrap(battle.Active.Facing + 20)));
             battle.Commit(new TurnOrder(100));
             var bank = battle.Commit(new EndTurnOrder()).BankAfter;
-            battle.Commit(new MoveOrder(battle.Field.Nearest(new(15, -6))!.Value));
+            battle.Commit(new MoveOrder(battle.Field.Nearest(new(15, -6))!.Value, Gait.Run));
             var offer = battle.Window!.Offers.Single();
             Assert.Equal(ReactionKind.Surprise, offer.Kind);
             Assert.Equal(purse == 50 ? bank : bank / 2, offer.Purse);

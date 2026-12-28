@@ -261,7 +261,7 @@ public sealed class ForecastTests
         CombatTests.Until(battle, 0);
         Assert.True(battle.View(Side.Player).ContactOn(2) is { InView: true, Mind.Alertness: >= Alertness.Alert });
 
-        var across = battle.Plan(new MoveOrder(At(battle, 5, 16), Gait.Walk));
+        var across = battle.Plan(new MoveOrder(At(battle, 5, 16), Gait.Run));
         Assert.True(across.Allowed, across.Refusal);
         var shot = Assert.Single(across.CouldFire);
         Assert.Equal((2, false, 0.0), (shot.Enemy, shot.IfLooking, shot.Chance));

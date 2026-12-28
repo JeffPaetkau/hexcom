@@ -175,7 +175,7 @@ public sealed partial class Battle
 
         // Before the last look, so that whoever came up on the way is not lost by it.
         if (!run.Walking) TurnToNewcomer(run);
-        Watch(s, to.Tick - from.Tick, moving: true, runs: run.Gait == Gait.Run);
+        Watch(s, to.Tick - from.Tick, moving: true, run.Gait);
         run.Seen?.UnionWith(InHisView(s));
         var after = InViewOf(s.Side.Other(), s);
         var own = new Stepped(s.Id, from.Hex, to.Hex, from.Spot, to.Spot, to.Kind, s.Stance, to.Facing, to.Tick - from.Tick, after)
@@ -530,7 +530,7 @@ public sealed partial class Battle
 
             case ReactionAction.Turn:
                 Face(who, option.Facing!.Value, option.Cost);
-                Look(who, run.Subject, option.Cost, run.Walking);
+                Look(who, run.Subject, option.Cost, run.Walking, pace: run.Walking ? run.Gait : null);
                 break;
 
             case ReactionAction.Crouch:

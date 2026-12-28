@@ -28,7 +28,7 @@ public sealed class WhereaboutsTests
         CombatTests.Until(battle, 1);
         if (known)
         {
-            battle.Commit(new MoveOrder(battle.Field.Nearest(new(17, 1))!.Value));
+            battle.Commit(new MoveOrder(battle.Field.Nearest(new(17, 1))!.Value, Gait.Run));
             Answered(battle);
         }
 

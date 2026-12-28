@@ -418,7 +418,7 @@ public class QuietTests
     [Fact]
     public void Walking_in_through_a_door_with_too_little_left_says_so_as_well()
     {
-        var battle = On(Hut(open: false), null, Ours(-10, 0, 90) with { Stance = Stance.Standing }, Guard(-20, 20, 180));
+        var battle = On(Hut(open: false), null, Ours(-7, 0, 90) with { Stance = Stance.Standing }, Guard(-20, 20, 180));
         var into = battle.View(Side.Player).Reach(battle.Active!).All.Where(r => battle.Field.BuildingAt(r.Hex) is not null).OrderByDescending(r => r.Cost).First();
         var plan = battle.Plan(new MoveOrder(into.Hex));
         Assert.True(plan.ApAfter < 20, $"{plan.ApAfter}");
