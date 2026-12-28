@@ -193,6 +193,8 @@ public partial class SiteDemo : Node3D
     /// <summary>One thing off at a time, round and round in one run, so that whatever else the machine is doing falls on all of them alike.</summary>
     private List<(string Name, Action<bool> Switch, List<double> Times)>? _trials;
 
+    private readonly ShaderMaterial _nothing = new() { Shader = new Shader { Code = "shader_type spatial; render_mode unshaded; void vertex() { VERTEX = vec3(0.0); }" } };
+
     private void StartTrials()
     {
         List<Node> All(string type) => _view.FindChildren("*", type, true, false).ToList();
@@ -215,6 +217,14 @@ public partial class SiteDemo : Node3D
             ("no fences", on => Show(Named("fence"), on), new()),
             ("no beams", on => Show(Named("beam"), on), new()),
             ("no yard", on => Show(Named("yard"), on), new()),
+            ("no room lamps", on => _view.Mute = on ? null : "in-", new()),
+            ("no daylight in", on => _view.Mute = on ? null : "day-", new()),
+            ("no wear on walls", on => { foreach (var m in _view.Within) m.SetShaderParameter("weather", on ? 0.12f : 1f); }, new()),
+            ("no marks in rooms", on => { foreach (var part in _view.GetChildren().OfType<MeshInstance3D>().Where(p => p.Name.ToString().EndsWith("_in") || p.Name.ToString().StartsWith("room_"))) if (part.Mesh.GetSurfaceCount() > 1) part.SetSurfaceOverrideMaterial(1, on ? null : _nothing); }, new()),
+            ("no floors", on => Show(Named("floor"), on), new()),
+            ("no rooms at all", on => Show(_view.GetChildren().Where(n => n.Name.ToString().EndsWith("_in") || n.Name.ToString().StartsWith("room_")), on), new()),
+            ("no outdoors", on => Show(Named("ground").Concat(Named("yard")).Concat(Named("fence")).Concat(Named("s")).Where(n => n is VisualInstance3D), on), new()),
+            ("no panes", on => Show(Named("glass"), on), new()),
             ("no site", on => _view.Visible = on, new()),
         };
         _trials[0].Switch(false);
