@@ -46,6 +46,9 @@ public sealed record RosterEntry
     /// <summary>Canisters of gas.</summary>
     public int Gases { get; init; }
 
+    /// <summary>He has a set on the other side's channel: he hears them call round wherever he is.</summary>
+    public bool Listens { get; init; }
+
     /// <summary>He waits off the map until the alarm brings him.</summary>
     public bool Relief { get; init; }
 }

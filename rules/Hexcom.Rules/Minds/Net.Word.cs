@@ -250,7 +250,9 @@ internal sealed partial class Net
         _dirty = true;
     }
 
-    private bool HasOrders(int soldier, int round) => _ordered.TryGetValue(soldier, out var o) && o.By == InCharge && round - o.Round <= OrdersLast;
+    /// <summary>What he was told still goes: by whoever is in charge, or by the officer for as long as he does not know that the officer is down.</summary>
+    internal bool HasOrders(int soldier, int round)
+        => _ordered.TryGetValue(soldier, out var o) && (o.By == InCharge || (o.By == _officer && !KnowsDown(soldier, _officer))) && round - o.Round <= OrdersLast;
 
     /// <summary>Where he would send them, if he is the one to say so and it is time he did.</summary>
     public Hex? OrdersDue(Soldier me, int round)

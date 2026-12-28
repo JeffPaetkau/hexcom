@@ -217,15 +217,22 @@ is still no stealth game: each of these is for one moment, runs out, and can go 
   heard). It is sure if the man has no idea of him; if he is awake it is a struggle, 75% from behind, 55% from the side and 50% while he still stares. If
   it fails he cries out and is in the fight. The struggle is heard 3.5 m, the fall 6 m, and there is no cry. A man who looks at his attacker is not to be
   had that way. Guards may do it to ours.
-- **Silenced pistol**, beside the rifle, ours only, eight rounds and one magazine: aimed (45, and 5 to draw it) at somebody within 15 m who suspects
-  nothing it puts him down if it hits: 95% at 5 m, about 80 at 10, 55 at 15. So does any hit with it within 8 m on a guard who has just been startled and
+- **Silenced pistol**, beside the rifle, ours only, eight rounds and one magazine: aimed (45, and 5 to draw it) at somebody within 12 m who suspects
+  nothing it puts him down if it hits: 95% at 5 m, about 80 at 10, 70 at 12. From further off the walk nearer is the price. So does any hit with it within 8 m on a guard who has just been startled and
   is not through with what he does about it, or who has only heard a door. In a fight it does 10 a hit against the rifle's 14. Heard 14 m, without a
   flash; further off nobody knows of it. The raid stays a secret.
 - **Gas**, one canister each for two of ours, 30 points, thrown as a grenade is. It takes a room at once (60 square metres of floor, through open doors
   too) and stands three rounds, two with a door open on it. Whoever breathes it coughs: he cannot call, reach for the alarm, aim or act out of turn, and has
   half a turn. If his turn begins in it he is out cold for the rest of the raid: down, not killed. In the open it only makes them cough and is gone next
   round. Ours have no masks either. Whoever opens a door on it gets it in the face. The canister is heard 8 m, and so is the coughing.
-- The bodies stay, and whoever comes upon one is as alarmed as by any other. Nobody calls the roll: a man is missed only when he is found.
+- **After gas through a door** the squad knows what it hears and no more: coughing within 8 m, and a man going down within 6.
+- **The plan for opening a door** says so when he would have too little left to fire at whoever stands behind it.
+- **A silent man is missed in time** [lead, 27 December; the quiet way's clock]. The bodies stay, and whoever comes upon one is as alarmed as by any other.
+  About every fourth round, while nothing is the matter, the officer calls round by radio and everybody who can answers. Who does not answer twice running (once, if the
+  officer is wary) is looked for: the nearest free man walks to his post, and no alarm goes. An off-duty man or the patrol first, somebody off
+  another post if there is nobody else, never the one at the core. If he does not answer either, another goes. With the officer silent nobody calls round. The squad hears
+  the calls from any handset within 8 m, the dead man's too: who has just silenced somebody hears him called, and called again. Among the specialists Reyes has a set and
+  hears it anywhere.
 
 ## The mission [Jeff: "sounds good"]
 

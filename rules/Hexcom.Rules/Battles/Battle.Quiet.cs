@@ -173,12 +173,33 @@ public sealed partial class Battle
     }
 
     /// <summary>
+    /// Those who put him out of it hear him go down if none of them can see it, and no more than that: whether he lies there or has dropped something they do not
+    /// know. As the crow flies, since what they listen at is a door.
+    /// </summary>
+    private void HearHimFall(Soldier victim, Soldier by, Sides seen, int at)
+    {
+        if (!Rules.Quiet.TellsOfFalls || victim.Side == by.Side || seen.Includes(by.Side)) return;
+        var heard = Opponents(victim).Where(o => Metres(o.Hex, victim.Hex) <= Rules.Quiet.Fall).OrderBy(o => Metres(o.Hex, victim.Hex)).ThenBy(o => o.Id).ToList();
+        if (heard.Count == 0) return;
+        var blur = Rules.Noise.BlurPerMetre * Metres(heard[0].Hex, victim.Hex);
+        Note(new NoiseHeard(NoiseKind.Fall, Smear(victim.Hex, blur, _echoes), blur, heard[0].Id, heard.Select(o => o.Id).ToArray(), false) { Behind = DoorBetween(heard[0], victim.Hex) }, by.Side.Flag(), at);
+    }
+
+    /// <summary>The door that stands shut, as far as his side knows, between somebody and what he hears.</summary>
+    private string? DoorBetween(Soldier listener, Hex place)
+    {
+        Sites.Point from = Field.Stand(listener.Hex).Plan, to = Field.Stand(place).Plan;
+        return Site.Doors.Where(d => !FieldOf(listener.Side).IsOpen(d.Id) && Sites.Plan.DistanceTo(from, to, Field.MiddleOf(d.Id)) < 1.5)
+            .OrderBy(d => Field.MiddleOf(d.Id).DistanceTo(to)).Select(d => d.Id).FirstOrDefault();
+    }
+
+    /// <summary>
     /// Something goes bump near a man's friends. They do not know what it was, and it says nothing of who did it; it is enough to make them go and look. The
     /// doer's side hears of it only if the doer is theirs to hear, which he is.
     /// </summary>
     private void Thud(Soldier? victim, Soldier by, Hex place, NoiseKind kind, double metres)
     {
-        var heard = Opponents(by).Where(o => o != victim && !o.Coughs && Earshot(o, place) < metres * (o.Alertness == Alertness.Relaxed ? Rules.Noise.RelaxedEars : Rules.Noise.WaryEars) * o.Stats.Perception / 10.0)
+        var heard = Opponents(by).Where(o => o != victim && !o.Coughs && Earshot(o, place) < metres * Ears(o))
             .OrderBy(o => Earshot(o, place)).ThenBy(o => o.Id).ToList();
         if (heard.Count == 0) return;
         Note(new NoiseHeard(kind, place, Rules.Noise.BlurPerMetre * Earshot(heard[0], place), heard[0].Id, heard.Select(h => h.Id).ToArray(), false), by.Side.Other().Flag());
