@@ -205,9 +205,9 @@ public partial class FxDemo : Node3D
             case "glass": _effects.BreakGlass(new Vector3(0f, 1.6f, 3f), Vector3.Back, 1.4f, 1.0f, new Vector3(0.5f, 0f, 1f)); break;
             case "field": _effects.FlareField(new Vector3(0f, 1.3f, 3f), Vector3.Back); break;
             case "smoke": var barrel = new Node3D { Position = new Vector3(0f, 1.4f, 3f) }; AddChild(barrel); _effects.BarrelSmoke(barrel); break;
-            case "cloud": case "cloudOld": case "cloudThin": case "cloudGone": case "cloudIn": case "cloudAim": case "cloudBy":
+            case "cloud": case "cloudOld": case "cloudThin": case "cloudGone": case "cloudIn": case "cloudAim": case "cloudBy": case "gas": case "gasIn":
                 // Half-metre squares within three metres that a straight line from the middle reaches, as the rules would tell it.
-                var burst = Stand(name == "cloudIn" ? new Vector2(5.5f, -5.4f) : name == "cloudBy" ? new Vector2(-5f, 3.2f) : new Vector2(1.5f, 2.5f));
+                var burst = Stand(name is "cloudIn" or "gasIn" ? new Vector2(5.5f, -5.4f) : name == "cloudBy" ? new Vector2(-5f, 3.2f) : new Vector2(1.5f, 2.5f));
                 bool Over(float px, float pz)
                 {
                     var square = new Vector2(Mathf.Floor((px - burst.X) * 2f) / 2f + 0.25f, Mathf.Floor((pz - burst.Z) * 2f) / 2f + 0.25f);
@@ -219,7 +219,7 @@ public partial class FxDemo : Node3D
                 if (name == "cloudAim") { _marks.ShowSmoke("aim", burst, 3f, Over); _marks.ShowThrow(gun, burst, 0f); _marks.ShowLandings(new[] { (burst, 0.6f, false), (burst + Vector3.Right, 0.25f, false), (burst + Vector3.Back * 2f, 0.15f, true) }, harmless: true); break; }
                 foreach (var (mx, mz) in new[] { (0.6f, 1.2f), (-1.8f, -0.4f), (4.2f, 0.5f) })
                     AddChild(new MeshInstance3D { Mesh = new CapsuleMesh { Radius = 0.28f, Height = 1.8f }, Position = burst + new Vector3(mx, 0.9f, mz), MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.16f, 0.18f, 0.15f) } });
-                _effects.SetSmoke("s", burst, 3f, 2.6f, Over, thin: false, grown: name is not ("cloud" or "cloudIn" or "cloudBy"));
+                _effects.SetSmoke("s", burst, 3f, 2.6f, Over, thin: false, grown: name is not ("cloud" or "cloudIn" or "cloudBy" or "gas" or "gasIn"), gas: name.StartsWith("gas"));
                 if (name == "cloudThin") _effects.ThinSmoke("s");
                 if (name == "cloudGone") _effects.ClearSmoke("s");
                 break;

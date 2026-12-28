@@ -533,7 +533,7 @@ public partial class Sound : Node
                 Sounding(there, running.Now + running.Reach - _hush, running.Dull, _he is null ? 1800f : running.From);
             }
             // What blows from everywhere is for the view from above; who sees with a man has a wind of his own: see Within.
-            else ((AudioStreamPlayer)running.Player).VolumeDb = running.Now + gust + (_share > 0f ? Mathf.LinearToDb(Math.Max(1f - _share, 1e-4f)) : 0f);
+            else ((AudioStreamPlayer)running.Player).VolumeDb = running.Now + gust - _hush + (_share > 0f ? Mathf.LinearToDb(Math.Max(1f - _share, 1e-4f)) : 0f);
             if (!running.Ending || running.Now > Off + 0.5f) continue;
             running.Player.QueueFree();
             _loops.Remove(id);

@@ -57,6 +57,9 @@ internal static class SoundTable
         [Cue.Hurt] = new(-12f, 1f, 2, false, new Layer("hurt", 0f, 0.06f, 2.5f, 0.75f, 0.04f, 0.18f)), [Cue.HurtLast] = new(-13f, 1f, 2, false, new Layer("hurt_last", 0f, 0.05f, 2f, 0.7f, 0f, 0.12f)),
 
         [Cue.Knife] = new(-17f, 1.2f, 2, false, new Layer("knife", 0f, 0.05f)), [Cue.Struggle] = new(-13f, 1.1f, 2, false, new Layer("struggle", 0f, 0.05f)),
+        [Cue.Holster] = new(-20f, 1.2f, 2, false, new Layer("holster", 0f, 0.05f)), [Cue.Gasp] = new(-9f, 1f, 1, false, new Layer("gasp", 0f, 0.05f, 1f)),
+        [Cue.CallBegun] = new(-10f, 1f, 1, false, new Layer("call_begun", 0f, 0.03f)), [Cue.CallCut] = new(-9f, 1f, 1, false, new Layer("call_cut", 0f, 0.03f)), [Cue.Lever] = new(-9f, 1f, 1, false, new Layer("lever", 0f, 0.05f)),
+        [Cue.RollCall] = new(-15f, 1f, 1, false, new Layer("roll_call", 0f, 0.02f)), [Cue.RollCallMissed] = new(-14f, 1f, 1, false, new Layer("roll_call_missed", 0f, 0.02f)), [Cue.GoAndSee] = new(-13f, 1f, 1, false, new Layer("go_and_see", 0f, 0.02f)),
         [Cue.LaidDown] = new(-19f, 1.2f, 2, false, new Layer("laid_down", 0f, 0.06f)),
         [Cue.GasPop] = new(-11f, 1f, 2, false, new Layer("gas_pop", 0f, 0.04f)), [Cue.Cough] = new(-13f, 1f, 4, false, new Layer("cough", 0f, 0.05f, 2f)),
 
@@ -97,12 +100,12 @@ internal static class SoundTable
     // What is close to an ear: for whoever sees with him. The bed outside lies at about -38; what he does himself stays about it or under it, but for a hard run.
     public static readonly Layer BreathIn = new("breath_in", -20f, 0.05f, 2.5f), BreathOut = new("breath_out", -18f, 0.05f, 2.5f),
         PantIn = new("pant_in", -15f, 0.05f, 2f), PantOut = new("pant_out", -13f, 0.05f, 2f), BreathHurt = new("breath_hurt", -12f, 0.05f, 2f);
-    public static readonly Layer Cloth = new("webbing", -15f, 0.12f, 3f), Stiff = new("plates", -21f, 0.12f, 4f), Handling = new("handling", -17f, 0.07f, 3f), Stock = new("stock", -14f, 0.06f, 2f);
+    public static readonly Layer Cloth = new("webbing", -15f, 0.12f, 3f), Stiff = new("plates", -23f, 0.12f, 4f), Handling = new("handling", -17f, 0.07f, 3f), Stock = new("stock", -14f, 0.06f, 2f);
     public static readonly Layer TreadDirt = new("step_dirt", -22f, 0.09f, 2.5f), TreadConcrete = new("step_concrete", -23f, 0.09f, 2.5f), TreadMetal = new("step_metal", -22f, 0.09f, 2.5f),
         TreadLow = new("crouch_step", -20f, 0.09f, 2.5f);
 
     /// <summary>How loud at the least it is what he heard by the rules, dB: some eight above the wind, which steps back for it besides.</summary>
-    public const float HeardLeast = -13f;
+    public const float HeardLeast = -9f;
     public const string RoomTone = "room_tone";
     public const float RoomToneGain = -31f;
 
@@ -111,7 +114,7 @@ internal static class SoundTable
 
     public static readonly Dictionary<Loop, (string File, float Gain, float Carry)> Loops = new()
     {
-        [Loop.Wind] = ("wind", -28f, 0f), [Loop.Grass] = ("grass", -27f, 0f), [Loop.Generator] = ("generator", -24f, 0.95f), [Loop.AlarmSiren] = ("alarm_siren", -10f, 0.5f),
+        [Loop.Wind] = ("wind", -28f, 0f), [Loop.Grass] = ("grass", -22f, 0f), [Loop.Generator] = ("generator", -24f, 0.95f), [Loop.AlarmSiren] = ("alarm_siren", -10f, 0.5f),
         [Loop.FieldHum] = ("field_hum", -26f, 1.4f), [Loop.DropShipIdle] = ("drop_ship_idle", -8f, 0.7f),
     };
 

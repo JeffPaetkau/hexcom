@@ -44,6 +44,11 @@ public partial class Sound
     /// <summary>Whom one hears with, or null from above.</summary>
     public int? With => _he?.Who;
 
+    private double _quietTill = -10;
+
+    /// <summary>Everything that always goes on steps back for so long: somebody has seen something, and the silence is the point of it.</summary>
+    public void Still(float seconds) => (_quietTill, _harks) = (_now + seconds, _now + seconds - 1.1);
+
     /// <summary>For checks: whose ears these are and how they are.</summary>
     public string State => _he is { } his ? $"heard with {his.Who} in {his.Building ?? "the open"}, ears covered {his.Covered:0.0}, dull {_deaf:0.00}, out of breath {_exertion:0.00}, hurt {his.Hurt:0.00}, open {_open:0.00}" : "heard from above";
 
@@ -155,10 +160,12 @@ public partial class Sound
     /// </summary>
     /// <param name="blur">How far out the place may be, metres.</param>
     /// <param name="by">Whether he is among those who heard it. What only another heard is not in his ears.</param>
-    public void Heard(Cue cue, Vector3 at, float blur, float gainDb, Func<int, bool> by)
+    /// <param name="shut">It came through a shut door: from above too it is then dull, and loud enough all the same, for it is what one waits for.</param>
+    public void Heard(Cue cue, Vector3 at, float blur, float gainDb, Func<int, bool> by, bool shut = false)
     {
         if (_he is not { } his)
         {
+            if (shut) { Through(cue, at, gainDb); return; }
             PlayAt(cue, at, gainDb);
             return;
         }
@@ -169,7 +176,7 @@ public partial class Sound
         // Never under what the bed leaves room for, and never so dull that it could be anything.
         var least = SoundTable.HeardLeast - row.Gain - gainDb;
         var sure = 1f - Math.Clamp(MathF.Atan2(blur, Math.Max(way.Metres, 1f)) / (Mathf.Pi / 2f), 0f, 0.9f);
-        way = way with { Gain = Math.Max(way.Gain, least), Dull = Math.Min(way.Dull, 16f), From = Math.Max(way.From, 1100f), Seems = null };
+        way = way with { Gain = Math.Max(way.Gain, least), Dull = Math.Min(way.Dull, 14f), From = Math.Max(way.From, 1500f), Seems = null };
         var bus = (row.Loud ? "Loud" : "Quiet") + (way.Roofed ? "Roofed" : "");
         // A stride is two boots.
         var times = cue is Cue.StepConcrete or Cue.StepDirt or Cue.StepMetal ? 2 : 1;
@@ -179,6 +186,15 @@ public partial class Sound
                 foreach (var layer in row.Layers)
                     if (GD.Randf() <= layer.Chance && There(layer, at, row.Gain + gainDb, way, bus, cue) is { } voice) ((AudioStreamPlayer3D)voice.Player).PanningStrength = His3D * sure;
             });
+    }
+
+    private void Through(Cue cue, Vector3 at, float gainDb)
+    {
+        if (!Welcome(cue)) return;
+        var row = SoundTable.Cues[cue];
+        var way = WayFrom(at, row.Carry) with { Dull = 20f, From = 900f };
+        way = way with { Gain = Math.Max(way.Gain, SoundTable.HeardLeast - row.Gain - gainDb) };
+        foreach (var layer in row.Layers) After(way.Seconds, () => There(layer, at, row.Gain + gainDb, way, "QuietRoofed", cue));
     }
 
     /// <summary>
@@ -214,12 +230,12 @@ public partial class Sound
                 if (level <= Off + 1f && voice.Player is AudioStreamPlayer own) own.Stop();
             }
         }
+        // For a second after something is heard, what always goes on steps back; and for as long as somebody holds his breath.
+        _hush = Mathf.MoveToward(_hush, _now < _quietTill ? 7f : _he is not null && _now - _harks < 1.1 ? 5f : 0f, 25f * step);
         if (_share <= 0f && share <= 0f) return;
 
         _deaf = _deafTo > _deaf ? Mathf.MoveToward(_deaf, _deafTo, step / 0.08f) : _deaf;
         if (_deaf >= _deafTo) _deafTo = _deaf *= MathF.Exp(-step / 0.75f);
-        // For a second after something is heard, what always goes on steps back.
-        _hush = Mathf.MoveToward(_hush, _he is not null && _now - _harks < 1.1 ? 5f : 0f, 25f * step);
 
         var covered = (_he?.Covered ?? 0f) * _share;
         Dull("Quiet", 3.5f * covered + 15f * _deaf * _share, 6f - (1.5f * covered + 5f * _deaf) * _share);
@@ -229,7 +245,7 @@ public partial class Sound
         Air(step);
         if (_he is { Silent: false } his) Live(his, step);
         if (_share > 0f) return;
-        (_hush, _deaf, _deafTo) = (0f, 0f, 0f);
+        (_deaf, _deafTo) = (0f, 0f);
         Hush();
     }
 
@@ -364,7 +380,7 @@ public partial class Sound
 
         // Hands and shoulders: each time he does something, and now and then when he does nothing.
         if (his.Aims != _aimed) { Own(his.Aims ? SoundTable.Stock : SoundTable.Handling); if (his.Aims) _held = _now; }
-        if (his.Crouched != _low) { Own(SoundTable.Cloth, 3f); Own(SoundTable.Stiff, 2f, 0.12f); }
+        if (his.Crouched != _low) { Own(SoundTable.Cloth); Own(SoundTable.Stiff, 0f, 0.12f); }
         (_aimed, _low) = (his.Aims, his.Crouched);
         var turn = _facing.LengthSquared() > 0.1f ? Math.Abs(_facing.SignedAngleTo(his.Ahead, Vector3.Up)) : 0f;
         _facing = his.Ahead;

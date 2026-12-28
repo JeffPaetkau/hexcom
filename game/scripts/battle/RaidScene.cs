@@ -181,6 +181,7 @@ public partial class RaidScene : Node3D
             Hum();
             TestSound(file);
         }
+        else if (_asked.SoundCheck) Hum();
 
         Stalls.Note("may begin");
         _built = true;
@@ -545,6 +546,7 @@ public partial class RaidScene : Node3D
         await Turn();
         if (Gone) return;
         _effects.SetSmoke("warm", at, 3f, 2f, (_, _) => true);
+        _effects.SetSmoke("warm gas", at, 3f, 2f, (_, _) => true, gas: true);
         _effects.BreakGlass(at, Vector3.Forward, 1f, 1f, Vector3.Forward);
         await Turn();
         if (Gone) return;
@@ -575,6 +577,7 @@ public partial class RaidScene : Node3D
         foreach (var figure in strangers) figure.Node.QueueFree();
         _effects.Clear();
         _effects.ClearSmoke("warm", true);
+        _effects.ClearSmoke("warm gas", true);
         if (rehearsing && !_started) _feed.Rehearsed();
 
         // Muting put out every loop and the music, so they start from here and not before.
@@ -1297,6 +1300,11 @@ public partial class RaidScene : Node3D
 
     private Actor? _treads;
 
+    /// <summary>
+    /// With whose ears the player hears, or null from above. The one place where that is settled: another view is another number here, and the rest follows, with the fade.
+    /// </summary>
+    private int? Hears => _head.Holding ? _head.Whom : null;
+
     private Ears EarsOf(Actor him)
     {
         // His boots are heard as they come down, and only his: everybody else's go by the hex.
@@ -1306,11 +1314,13 @@ public partial class RaidScene : Node3D
             _treads = him;
             if (him.Figure is SoldierFigure now) now.Trod = at => _sound.Tread(_playback.Under(at), him.Crouched, Own(him));
         }
+        // The way his face is turned: as the lens at his head has it, which turns with him, or for whoever has none by how he stands.
         var lens = _camera.Lens.GlobalTransform;
+        var ahead = _head.Whom == him.Id && _head.Holding ? -lens.Basis.Z : Bearings.Ahead(him.Bearing);
         var state = _stage.OwnOf(him.Id);
         // Whoever goes down is heard with from where he stood, as he is seen.
         var head = him.Down ? lens.Origin : him.Figure.HeadTop + Vector3.Down * 0.13f;
-        return new Ears(him.Id, head, -lens.Basis.Z, ((IRoom)_solids).Inside(him.Feet + Vector3.Up), him.Figure is SoldierFigure { Covered: var covered } ? covered : 0f,
+        return new Ears(him.Id, head, ahead, ((IRoom)_solids).Inside(him.Feet + Vector3.Up), him.Figure is SoldierFigure { Covered: var covered } ? covered : 0f,
             state is null || him.Down ? 0f : 1f - state.Hp / (float)Math.Max(state.HpMax, 1), Own(him), him.Aiming, him.Crouched) { Silent = him.Down };
 
         float Own(Actor one) => one.MovedOn + 2 < Engine.GetProcessFrames() ? 0f : one.Pace / Math.Max(_playback.Rate, 0.1f);
@@ -1322,7 +1332,7 @@ public partial class RaidScene : Node3D
         if (_warming) return;
         // Who sees with a soldier hears with him, wherever the free camera was left.
         if (_script is not null) _sound.ListenWith(_script());
-        else if (_head.Holding && _cast.Of(_head.Whom ?? -1) is { } him) _sound.ListenWith(EarsOf(him));
+        else if (Hears is { } id && _cast.Of(id) is { } him) _sound.ListenWith(EarsOf(him));
         else
         {
             var at = _camera.Focus;

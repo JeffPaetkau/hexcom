@@ -131,6 +131,7 @@ public partial class RaidScene
             {
                 // Nobody looks, so nothing need be drawn or moved.
                 GetViewport().Disable3D = true;
+                GetWindow().Size = new Vector2I(160, 90);
                 (_hud.Visible, _cast.ProcessMode) = (false, ProcessModeEnum.Disabled);
                 await Until(1.0);
                 Burst(Gun.Rifle, On(-1, 6, 1.4f), Main(-4, 6.2, 1.2f), Fx.Surface.Concrete, 3, Vector3.Back);

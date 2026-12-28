@@ -208,13 +208,20 @@ public sealed partial class Playback
 
             case Stared s when Drawn(s.Soldier) is { } startled:
                 _hud.Pop(startled.Figure.HeadTop, "Stares", PopKind.Note);
+                Ear?.PlayAt(Cue.Gasp, startled.Chest + Vector3.Up * 0.4f);
+                Ear?.Still(s.Ticks / 10f / Mathf.Max(ClockRate, 0.5f) + 0.6f);
                 _hud.AddLog(new LogLine($"{Capital(NameOf(s.Soldier))} has just seen {NameOf(s.Whom)} and stares.", LogKind.Theirs));
                 Hold(0.4);
                 break;
 
             case CallCutShort c when Drawn(c.Caller) is { } cut:
                 _hud.Pop(cut.Figure.HeadTop, "Cut short", PopKind.Note);
+                Ear?.PlayAt(c.Channel == Channel.Siren ? Cue.Lever : Cue.CallCut, cut.Chest);
                 _hud.AddLog(new LogLine($"{Capital(NameOf(c.Caller))} did not get it out: nobody has heard.", LogKind.Ours));
+                break;
+
+            case WeaponDrawn w when Drawn(w.Soldier) is { } drawer:
+                Ear?.PlayAt(Cue.Holster, drawer.Chest);
                 break;
 
             case SmokeThinned s:
@@ -243,7 +250,7 @@ public sealed partial class Playback
                 break;
 
             case SeenCalling c when Drawn(c.Caller) is { } caller:
-                Call(caller, c.Channel, false);
+                Call(caller, c.Channel, false, c.Takes > 0);
                 _hud.AddLog(new LogLine($"{Capital(NameOf(c.Caller))} {(c.Channel == Channel.Shout ? "shouts a warning" : c.Takes > 0 ? "begins to call it in" : "reports in")}.", LogKind.Theirs));
                 break;
 
@@ -329,11 +336,11 @@ public sealed partial class Playback
     /// <summary>The last thing worth a picture that happened, for <c>--shot-when</c>.</summary>
     public string Sign { get; private set; } = "";
 
-    private void Call(Actor caller, Channel channel, bool ours)
+    private void Call(Actor caller, Channel channel, bool ours, bool begins = false)
     {
         caller.Figure.Do(Deed.Call, 1f);
         if (!ours) Sign = "enemy calls";
-        Ear?.PlayAt(channel == Channel.Shout ? Cue.Shout : ours ? Cue.RadioOurs : Cue.RadioTheirs, caller.Chest);
+        Ear?.PlayAt(channel == Channel.Shout ? Cue.Shout : begins ? Cue.CallBegun : ours ? Cue.RadioOurs : Cue.RadioTheirs, caller.Chest);
         _hud.Pop(caller.Figure.HeadTop, channel == Channel.Shout ? "Shouts" : "On the radio", PopKind.Note);
     }
 
@@ -784,11 +791,7 @@ public sealed partial class Playback
         var heard = (flash is not null ? At(flash.Place) : bang is not null ? At(bang.Place) : to + Bearings.Ahead(seems.Bearing) * 30f) + Vector3.Up * 1.4f;
         var landing = ArrivalOf(s, seems);
         PastThem(gun, seems.From, new[] { (to, s.StruckSoldier, !landing.Lost) }, null);
-<<<<<<< HEAD
-        Reach(gun, to + seems.Way * Mathf.Max(seems.Reach, 1f), new[] { (to, s.StruckSoldier) });
-=======
         Reach(gun, seems.From, new[] { (to, s.StruckSoldier) });
->>>>>>> 2235300
         return _effects.Arrive(gun, seems.From, landing, heard, flash is not null, MarkSide.Theirs);
     }
 
@@ -903,14 +906,9 @@ public sealed partial class Playback
             return;
         }
         var from = Blow(d.By, lost);
-<<<<<<< HEAD
-        if (!lost.Down) Falls(lost, from, null, 0);
-        _hud.AddLog(new LogLine(d.By is { } felled ? $"{Capital(NameOf(d.Soldier))} is down, hit by {NameOf(felled)}." : $"{Capital(NameOf(d.Soldier))} is down.", ours ? LogKind.Warning : LogKind.Ours));
-=======
         if (!lost.Down) Falls(lost, from, null, 0, d.Quietly || d.OutCold);
         var gone = d.OutCold ? "out cold" : "down";
         _hud.AddLog(new LogLine(d.By is { } felled ? $"{Capital(NameOf(d.Soldier))} is {gone}, hit by {NameOf(felled)}." : $"{Capital(NameOf(d.Soldier))} is {gone}.", ours ? LogKind.Warning : LogKind.Ours));
->>>>>>> 2235300
         if (ours) _hud.Announce(new Banner("SOLDIER DOWN", NameOf(d.Soldier), BannerKind.Grave));
         // Long enough to see him go; he comes to rest while the turn goes on.
         Hold(ours ? 0.8 : 0.45);

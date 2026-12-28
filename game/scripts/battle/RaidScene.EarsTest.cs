@@ -39,7 +39,7 @@ public partial class RaidScene
         while (ahead < to + 180f) ahead += 360f;
         face.AddRange(new[] { (11.2, ahead), (21.4, ahead), (22.4, ahead) });
 
-        Vector3 room = main(1, 3, 0f), yard = on(3, 14, 0f);
+        Vector3 room = main(-1.8, 3.6, 0f), yard = on(3, 14, 0f);
         var looks = Bearings.From(room, main(-6, 3, 0f));
 
         T Between<T>(IReadOnlyList<(double When, T What)> all, double when, Func<T, T, float, T> mix)
@@ -90,7 +90,7 @@ public partial class RaidScene
         Step(36.7, "", main(6.5, -3, 0f));
         at(38.6, "the front door opens, and there is the yard", () => { _site.SetDoor("main-front", true, false); _sound.PlayAt(Cue.DoorOpen, door); });
         at(42.2, "and shuts", () => { _site.SetDoor("main-front", false, false); _sound.PlayAt(Cue.DoorShut, door); });
-        at(44, "he fires three rounds", () => burst(Gun.Rifle, room + new Vector3(0f, 1.1f, 0f) + Ahead(looks) * 0.8f, main(-3.9, 3, 1.3f), Fx.Surface.Concrete, 3, Vector3.Right));
+        at(44, "he fires three rounds", () => burst(Gun.Rifle, room + new Vector3(0f, 1.1f, 0f) + Ahead(looks) * 0.8f, main(-3.9, 4.6, 1.3f), Fx.Surface.Concrete, 3, Vector3.Right));
         Step(47.6, "somebody walks in the next room", main(-7, 2.5, 0f));
         Step(48.8, "", main(-6.5, 3, 0f));
         at(51.5, "with the third, out in the yard, who is badly hurt", () => { });

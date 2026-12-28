@@ -15,7 +15,13 @@ public enum Cue
     StepDirt, StepConcrete, StepMetal, CrouchStep, BodyFall, Vault, Webbing, Hurt, HurtLast,
 
     // Done so that nobody hears it. A knife is over at once if he had no idea, and a struggle if he had.
-    Knife, Struggle, LaidDown, GasPop, Cough,
+    Knife, Struggle, LaidDown, GasPop, Cough, Holster,
+
+    // One of theirs has seen somebody: he catches his breath, he takes the set from his belt, and is stopped in the middle of a word or with his hand on the alarm.
+    Gasp, CallBegun, CallCut, Lever,
+
+    // And when nobody has seen anybody: the officer goes round on the radio, somebody is missed, somebody is sent to look.
+    RollCall, RollCallMissed, GoAndSee,
 
     // The place.
     DoorOpen, DoorShut, AlarmPanel, RadioOurs, RadioTheirs, RadioKey, Shout, DropShip, DataCore, Sheet, ChainLink,

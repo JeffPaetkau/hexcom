@@ -30,7 +30,7 @@ From freesound.org:
 | [Brass casing onto concrete](https://freesound.org/people/GrayJoy/sounds/210102/) | GrayJoy | brass |
 | [Distant Explosion](https://freesound.org/people/VanEngelen/sounds/784660/) | VanEngelen | the grenade far off |
 | [Male Grunts](https://freesound.org/people/Kodack/sounds/256603/), [Injured Grunts](https://freesound.org/people/trettfilms/sounds/128227/), [male_hurt7](https://freesound.org/people/micahlg/sounds/413183/) | Kodack, trettfilms, micahlg | men who are hurt, who struggle, who cough; the breath, air in the shape of their throats |
-| [Foley Radio Gibberish](https://freesound.org/people/jamesrodavidson/sounds/192363/) | jamesrodavidson | the guards' radio |
+| [Foley Radio Gibberish](https://freesound.org/people/jamesrodavidson/sounds/192363/) | jamesrodavidson | the guards' radio, the call begun and cut off, the officer's round |
 | [Unintelligible Radio Chatter](https://freesound.org/people/unfa/sounds/245660/) | unfa | our radio. **The author asks that the voice be neither cloned nor used to train a model: do neither** |
 | [Walkie-talkie end of transmission](https://freesound.org/people/LukaCafuka/sounds/760245/) | LukaCafuka | the click before and after |
 | [High Winds Through Bare Trees](https://freesound.org/people/lakewoodsound/sounds/719095/), [Field ambience 01](https://freesound.org/people/szelestamas/sounds/620099/) | lakewoodsound, szelestamas | wind, and the grass about him in it; run fast, the air of the transport's fans |
