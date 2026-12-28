@@ -20,6 +20,7 @@ uniform float coat = 0.18;
 uniform float hair_spec = 0.25;         // shine left where hair is painted on
 uniform float scatter = 1.0;
 uniform float vis_power = 1.0;
+uniform float open = 1.0;               // how much of the sky reaches it: helmet and collar are in no baked map
 
 varying vec3 f_n;                       // the smooth surface
 varying vec3 f_t;
@@ -44,7 +45,7 @@ void fragment() {
 	f_oil = g.g; f_soft = 1.0 - g.b;
 	f_v0 = texture(vis0, UV); f_v1 = texture(vis1, UV);
 	f_v0 = vec4(f_v0.r * 3.6, (f_v0.gba - 0.5) * 4.0); f_v1 = (f_v1 - 0.5) * 4.0;
-	AO = clamp(0.282095 * f_v0.x * 1.9, 0.0, 1.0) * g.a * f_in;
+	AO = clamp(0.282095 * f_v0.x * 1.9, 0.0, 1.0) * g.a * f_in * open;
 	AO_LIGHT_AFFECT = 0.0;
 }
 

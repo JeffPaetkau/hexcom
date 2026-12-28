@@ -202,13 +202,16 @@ def padded(W):
     out = np.zeros((len(W), 55), np.float32); out[:, 53], out[:, 54] = W[:, R.B["ShinL"]], W[:, R.B["ShinR"]]; return out
 
 
+CROWN = 1.790, .72      # the guards' helmet was baked 3 cm taller: above this height it is pressed down to so much
+
+
 def men():
     levels = 0, 1, 2; pieces = G.kit(); have = {}
     for k in levels:
         some = {n: skin(n, k) if n in SKINS and (k or n != "gloves") else part(n) if PARTS[n][1] else sewn(n, k) for n in PARTS}; have[k] = {n: (*x, life(x[0], x[2], n)) for n, x in some.items()}
     kit = {}
     for k in levels:
-        low = dict(np.load(f"{R.CACHE}/low_kit{suffix(k)}.npz")); names = [str(x) for x in low["names"]]; KW = np.zeros((len(low["v"]), 55), np.float32)
+        low = dict(np.load(f"{R.CACHE}/low_kit{suffix(k)}.npz")); names = [str(x) for x in low["names"]]; v = low["v"]; u = np.unique(low["tri"][low["piece"] == names.index("drum")]); y = v[u, 1]; v[u, 1] = np.where(y > CROWN[0], CROWN[0] + (y - CROWN[0]) * CROWN[1], y); KW = np.zeros((len(low["v"]), 55), np.float32)
         for j, n in enumerate(names):
             u = np.unique(low["tri"][low["piece"] == j])
             if len(u) and n in pieces: w = pieces[n].weights(low["v"][u].astype(float)); KW[u, :w.shape[1]] = w
