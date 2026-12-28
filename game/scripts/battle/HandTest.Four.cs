@@ -18,7 +18,7 @@ public sealed partial class HandTest
         await Frames(60);
         var four = Four();
         var me = _referee.View.Active!;
-        Check("whoever is up has the whole screen", four.Whole == me.Id && _hud.Views.Count == 0 && !GetViewport().Disable3D, $"{four.Whole} {me.Id}");
+        Check("whoever is up has the whole screen", four.Whole == me.Id && _hud.Views.Count == 0 && !four.Blanked, $"{four.Whole} {me.Id}");
         await Film("whole");
 
         var places = new Dictionary<string, Vector2>();
@@ -74,7 +74,7 @@ public sealed partial class HandTest
             if (_referee.Battle.Phase == Phase.Over) break;
             await Frames(15);
             var next = _referee.View.Active!;
-            Check("then the next one's fills it", four.Whole == next.Id && With(next.Id) && _hud.Views.Count == 0 && !GetViewport().Disable3D, $"{_stage.NameOf(who.Id)} to {_stage.NameOf(next.Id)}, whole {four.Whole}, {From(next.Id):0.0} m");
+            Check("then the next one's fills it", four.Whole == next.Id && With(next.Id) && _hud.Views.Count == 0 && !four.Blanked, $"{_stage.NameOf(who.Id)} to {_stage.NameOf(next.Id)}, whole {four.Whole}, {From(next.Id):0.0} m");
             if (turns < 2) await Film($"next-{turns}");
             GD.Print($"hand: after turn {turns}: {four.Rates()}");
         }
@@ -85,7 +85,7 @@ public sealed partial class HandTest
 
         await Press(Key.M);
         await Frames(40);
-        var above = !Carried && _hud.Views.Count == 0 && !GetViewport().Disable3D;
+        var above = !Carried && _hud.Views.Count == 0 && !four.Blanked;
         await Film("above");
         await Press(Key.M);
         await Frames(40);

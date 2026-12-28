@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Hexcom.Game.Interface;
+using Environment = Godot.Environment;
 
 namespace Hexcom.Game.Play;
 
@@ -104,6 +105,31 @@ public sealed partial class FourViews : Node
     public Func<float> Sharpness { get; init; } = () => 1f;
 
     private bool _started;
+
+    /// <summary>The window's own picture is empty: the quarters cover it.</summary>
+    public bool Blanked { get; private set; }
+
+    private Camera3D? _emptied;
+    private (uint Mask, Environment? Air, float Far) _full;
+    private readonly Environment _nothing = new() { BackgroundMode = Environment.BGMode.Color, BackgroundColor = Colors.Black };
+
+    /// <summary>
+    /// Empty and not switched off. Switched off for some seconds it took the card up to 0.7 s to have it again, at the very moment when the next one is up;
+    /// a picture with nothing in it costs next to nothing.
+    /// </summary>
+    private void Blank(bool on)
+    {
+        if (on == Blanked) return;
+        if (on)
+        {
+            if (GetViewport().GetCamera3D() is not { } lens) return;
+            _emptied = lens;
+            _full = (lens.CullMask, lens.Environment, lens.Far);
+            (lens.CullMask, lens.Environment, lens.Far) = (0, _nothing, 1f);
+        }
+        else if (IsInstanceValid(_emptied)) (_emptied!.CullMask, _emptied.Environment, _emptied.Far) = _full;
+        Blanked = on;
+    }
 
     /// <summary>Who has or is to have the whole screen; nobody while others act.</summary>
     private int? Wanted => (Asked() ?? _stage.Active) is { } id && _all.Any(o => o.Id == id && !o.Dark) && _stage.OwnOf(id) is { InPlay: true } ? id : null;
@@ -218,9 +244,8 @@ public sealed partial class FourViews : Node
     /// </summary>
     private void Draw(double delta)
     {
-        var main = GetViewport();
         var ready = _big is null || _big.Drawn;
-        main.Disable3D = Split && ready;
+        Blank(Split && ready);
         if (!Split) return;
         (_split, _frames) = (_split + delta, _frames + 1);
 
@@ -262,7 +287,7 @@ public sealed partial class FourViews : Node
         {
             var quarter = new Rect2(one.Place % 2 * 0.5f, one.Place / 2 * 0.5f, 0.5f, 0.5f);
             var at = one != _big ? quarter : new Rect2(quarter.Position * (1 - whole), quarter.Size.Lerp(Vector2.One, whole));
-            one.Pane.Visible = one.Drawn && !one.Dark && (Split && GetViewport().Disable3D || one == _big && _fading > 0);
+            one.Pane.Visible = one.Drawn && !one.Dark && (Split && Blanked || one == _big && _fading > 0);
             one.Pane.Modulate = new Color(1, 1, 1, Split ? 1 : Mathf.Clamp((float)(_fading / Fades), 0, 1));
             (one.Pane.Position, one.Pane.Size) = (at.Position * screen, at.Size * screen);
             _layer.MoveChild(one.Pane, -1);
@@ -280,7 +305,7 @@ public sealed partial class FourViews : Node
         _was = false;
         _head.Lent = null;
         _head.Settle();
-        GetViewport().Disable3D = false;
+        Blank(false);
         foreach (var one in _all)
         {
             one.Pane.Visible = false;
