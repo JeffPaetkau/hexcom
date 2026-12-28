@@ -17,8 +17,8 @@ public sealed class SoldierFigure : IFigure
     public SoldierFigure(SoldierLook look, Solids? solid = null, Solids? barrier = null)
     {
         _soldier = Soldier.Create(look);
-        // The headset lets speech through and takes the edge off; a cap, or hair, does nothing. Nobody has a helmet yet that shuts.
-        Covered = look.Faction == Faction.Squad && !Morgan.Plays(look) ? 0.5f : 0f;
+        // The headset lets speech through and takes the edge off; theirs have none. Nobody has a helmet yet that shuts.
+        Covered = look.Faction == Faction.Squad ? 0.5f : 0f;
         _soldier.Cue += (cue, at) =>
         {
             Threw |= cue == SoldierCue.Released;

@@ -397,8 +397,8 @@ public partial class RaidScene : Node3D
     {
         foreach (var door in _plan.Doors) GD.Print($"door {door.Id} at {(door.A.ToVector() + door.B.ToVector()) / 2f} open {field.IsOpen(door.Id)}");
         var fill = typeof(Field).GetMethod("Fill", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-        var cloud = (Cloud)fill.Invoke(field, new object[] { Hex.At(at.X, at.Y), 3.0, 2.6 })!;
-        _marks.ShowSmoke("puff", cloud.Centre.ToVector(), (float)cloud.Radius, (x, z) => cloud.Over(new Rules.Sites.Point(x, z)));
+        var cloud = (Cloud)fill.Invoke(field, _asked.AsGas ? new object[] { Hex.At(at.X, at.Y), 12.0, 2.6, 60.0 } : new object[] { Hex.At(at.X, at.Y), 3.0, 2.6, double.MaxValue })!;
+        if (!_asked.AsGas) _marks.ShowSmoke("puff", cloud.Centre.ToVector(), (float)cloud.Radius, (x, z) => cloud.Over(new Rules.Sites.Point(x, z)));
         return cloud;
     }
 
