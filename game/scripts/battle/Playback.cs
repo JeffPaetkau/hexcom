@@ -92,9 +92,10 @@ public sealed partial class Playback : Node
     public bool Quiet => _stage.Mission is not { AlarmRaised: true } && !_stage.Fighting && _knewUs.Values.All(r => r == Rung.Unaware) && !_stage.Contacts.Any(Cast.Drawn);
 
     /// <summary>All that is left to show is one of ours finishing his walk, so his next order can be asked for already.</summary>
-    public bool OnlyWalking(int soldier)
+    /// <param name="on">He is walking on by a key held down: then also with somebody about, for whatever is new is waited for all the same.</param>
+    public bool OnlyWalking(int soldier, bool on = false)
     {
-        if (!Quiet || !_referee.Drained) return false;
+        if (!(on || Quiet) || !_referee.Drained) return false;
         foreach (var act in _acts) if (act.Holds) return false;
         foreach (var item in _waiting)
             if (item is not (Snapshot or MoveEnded) && !(item is Stepped s && s.Soldier == soldier) && !(item is Turned t && t.Soldier == soldier)
@@ -140,6 +141,8 @@ public sealed partial class Playback : Node
 
     /// <summary>Who is on his way: metres a second as the rules have it, and the most he may be drawn at.</summary>
     private readonly Dictionary<int, (float Pace, float Most, double Since)> _afoot = new();
+
+    public bool Walks(int soldier) => _afoot.ContainsKey(soldier);
 
     /// <summary>With Space held a walk becomes a run of 6 m/s, and no more.</summary>
     private const float InHaste = 6f / 3.2f;

@@ -17,6 +17,7 @@ public partial class RaidScene
     private CameraWatch? _cameraWatch;
     private ulong _pressedAt;
     private bool _tapped, _wasUp;
+    private double _trod;
 
     private void Hang(double delta)
     {
@@ -31,6 +32,8 @@ public partial class RaidScene
             if (offer is not null) _head.Look(_cast.Of(offer.Subject)?.Feet, true);
             else if (_intent.Open) _head.Look(_intent is { Mode: Mode.Aim, Target: { } target } ? _cast.Of(target)?.Feet : null, true);
         }
+        if (_intent.Walking || _intent.Next is { Armed: true } || _intent.Keyed && _stage.Active is { } on && _playback.Walks(on)) _trod = 1.5;
+        _head.Treads = (_trod -= delta) > 0;
         // The pointer at the side of the picture, and not on a panel there: he looks that way. Left lying there since before his turn it means nothing.
         var across = _hud.Cursor.X / Mathf.Max(1f, _hud.Screen.X) * 2f - 1f;
         if (!_head.Holding || _head.Since < 0.2f) _restedAt = _hud.Cursor;

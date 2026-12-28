@@ -350,6 +350,7 @@ public partial class RaidScene : Node3D
 
         _intent = new Intent(_referee, _stage, _survey, _cast, _camera, _site, _hud, _footing) { Hands = !_asked.Unattended || _asked.HandTest, Stops = (from, way) => _head.Holding ? solids.First(from, way, 250f) : null };
         AddChild(_intent);
+        _playback.Played += _intent.Heed;
         _intent.Aimed += target =>
         {
             // Once the panel is up: what it covers can neither be seen nor clicked.
@@ -1066,7 +1067,7 @@ public partial class RaidScene : Node3D
         if (!_playback.Idle)
         {
             _still = 0;
-            if (_bot is null && !_intent.Open && _stage.Active is { } walker && _playback.OnlyWalking(walker) && _battle.Phase == Phase.Order && _battle.Active!.Id == walker) Open();
+            if (_bot is null && !_intent.Open && _stage.Active is { } walker && _playback.OnlyWalking(walker, _intent.Walking) && _battle.Phase == Phase.Order && _battle.Active!.Id == walker) Open();
             return;
         }
 

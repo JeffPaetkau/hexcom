@@ -48,7 +48,7 @@ public sealed class CommandLine
         SkipBriefing = Has("--skip-briefing") || Has("--sound-test") || Has("--film-shots") || Has("--unseen-test");
         Trials = Has("--trials");
         FourTest = Has("--four");
-        HandTest = Has("--hand-test") || Has("--behind-test");
+        HandTest = Has("--hand-test") || Has("--behind-test") || Has("--step-test");
         WallWatch = Has("--wall-watch");
         FilmVaults = Has("--film-vaults");
         FilmDucks = Has("--film-ducks");
