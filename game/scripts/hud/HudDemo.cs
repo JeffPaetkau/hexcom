@@ -33,7 +33,7 @@ public partial class HudDemo : Node3D
 
     private static readonly string[] Moments =
     {
-        "orders", "hover", "hover-far", "aiming", "aiming-refused", "refused", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
+        "all", "fall-1", "fall-2", "fall-3", "fall-4", "fall-ours", "four", "four-down", "four-grow", "step", "step-seen", "step-asks", "step-none", "orders", "hover", "hover-far", "aiming", "aiming-refused", "refused", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
         "contact", "alarm", "round", "bunched", "few", "controls", "core-other", "door", "shot-past", "fired-far", "quiet-bar", "knife", "knife-walk", "knife-stares", "knife-refused", "pistol", "pistol-startled", "pistol-fight", "gas", "gas-ours", "gas-refused", "hover-perhaps", "hover-full", "hover-safe", "danger", "danger-aiming", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-alike", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "credits", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
     };
 
@@ -104,6 +104,8 @@ public partial class HudDemo : Node3D
         _frames++;
         if (_frames == 3 && _state == "briefing-pad") _hud.PointAt(_hud.PlaceOf("way:rear"));
         if (_frames == 5) _hud.Settle();
+        var then = _frames == 6 ? _after : null;
+        then?.Invoke();
         if (_frames < 9) return;
 
         var path = _file ?? System.IO.Path.Combine(_folder!, _state + ".png");
@@ -483,10 +485,19 @@ public partial class HudDemo : Node3D
         _away = Vector3.Zero;
         foreach (var piece in _path) piece.QueueFree();
         _path.Clear();
+        Single();
         var state = Base();
         var hover = new HexView { At = new Vector3(1, 0, 1), Cost = 35, Strides = 7, Banked = 28, KnownEnemies = 3, CoveredFrom = 2, Cover = CoverGrade.Low, SeenBy = 1, Watchers = new[] { "tower" } };
         switch (moment)
         {
+            case "all": state = state with { Order = Everybody, UnknownsMayAct = false }; break;
+            case "fall-1": state = Falls(state, "gate1", 0.12f); break;
+            case "fall-2": state = Falls(state, "gate1", 0.42f); break;
+            case "fall-3": state = Falls(state, "gate1", 0.72f); break;
+            case "fall-4": state = Falls(state, "gate1", 0.9f); break;
+            case "fall-ours": state = Falls(state, "kade", 0.7f); break;
+            case "four" or "four-down" or "four-grow": state = Four(state, moment); break;
+            case "step" or "step-seen" or "step-asks" or "step-none": state = Steps(state, moment); break;
             case "hover":
                 state = state with { Hover = hover, Preview = new ApPreview(35, 28) };
                 Point(new Vector3(1, 0, 1));

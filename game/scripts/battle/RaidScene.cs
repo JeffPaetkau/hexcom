@@ -364,7 +364,7 @@ public partial class RaidScene : Node3D
             if (!_tapped) _head.Rise(false);
         };
         _intent.Answered += () => _tips.Done("reaction");
-        _feed = new HudFeed(_stage, _intent, _survey, _cast, field, _marks, _hud, _footing) { Lap = Lap, Wardrobe = wardrobe };
+        _feed = new HudFeed(_stage, _intent, _survey, _cast, field, _marks, _hud, _footing) { Lap = Lap, Wardrobe = wardrobe, Lies = _playback.Lies };
 
         _playback.Face = id => _stage.OwnOf(id) is { } own ? _feed.Portrait(id, Side.Player, own.Role) : _feed.Portrait(id, Side.Hostile, _stage.Best(id)?.Mind.Role);
 

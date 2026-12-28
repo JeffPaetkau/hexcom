@@ -241,16 +241,14 @@ public partial class TagLayer : HudPart
     private bool See(Vector3 at, out Vector2 on)
     {
         on = default;
-        if (_camera is null || _camera.IsPositionBehind(at)) return false;
-        on = _camera.UnprojectPosition(at);
-        return true;
+        return _camera is not null && BattleHud.Put(_camera, new Rect2(Vector2.Zero, Home.Size), at, out on);
     }
 
     private bool OnScreen(Vector2 at) => at.X > 0 && at.Y > 0 && at.X < Home.Size.X && at.Y < Home.Size.Y;
 
     protected override void Paint()
     {
-        _camera = GetViewport().GetCamera3D();
+        _camera = Hud.Lens;
         if (_camera is null) return;
         _taken.Clear();
         _furniture.Clear();
