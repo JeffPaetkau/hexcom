@@ -208,6 +208,8 @@ public sealed partial class Playback
 
             case Stared s when Drawn(s.Soldier) is { } startled:
                 _hud.Pop(startled.Figure.HeadTop, "Stares", PopKind.Note);
+                Ear?.PlayAt(Cue.Gasp, startled.Chest + Vector3.Up * 0.4f);
+                Ear?.Still(s.Ticks / 10f / Mathf.Max(ClockRate, 0.5f) + 0.6f);
                 _hud.AddLog(new LogLine($"{Capital(NameOf(s.Soldier))} has just seen {NameOf(s.Whom)} and stares.", LogKind.Theirs));
                 Hold(0.4);
                 break;
@@ -218,7 +220,12 @@ public sealed partial class Playback
 
             case CallCutShort c when Drawn(c.Caller) is { } cut:
                 _hud.Pop(cut.Figure.HeadTop, "Cut short", PopKind.Note);
+                Ear?.PlayAt(c.Channel == Channel.Siren ? Cue.Lever : Cue.CallCut, cut.Chest);
                 _hud.AddLog(new LogLine($"{Capital(NameOf(c.Caller))} did not get it out: nobody has heard.", LogKind.Ours));
+                break;
+
+            case WeaponDrawn w when Drawn(w.Soldier) is { } drawer:
+                Ear?.PlayAt(Cue.Holster, drawer.Chest);
                 break;
 
             case SmokeThinned s:
@@ -247,7 +254,7 @@ public sealed partial class Playback
                 break;
 
             case SeenCalling c when Drawn(c.Caller) is { } caller:
-                Call(caller, c.Channel, false);
+                Call(caller, c.Channel, false, c.Takes > 0, c.Calmly && Talks(c.At) ? null : c.Calmly ? -5f : 0f);
                 _hud.AddLog(new LogLine($"{Capital(NameOf(c.Caller))} {(c.Channel == Channel.Shout ? "shouts a warning" : c.Calmly ? "talks on the radio, quite calmly" : c.Takes > 0 ? "begins to call it in" : "reports in")}.", LogKind.Theirs));
                 break;
 
@@ -333,13 +340,18 @@ public sealed partial class Playback
     /// <summary>The last thing worth a picture that happened, for <c>--shot-when</c>.</summary>
     public string Sign { get; private set; } = "";
 
-    private void Call(Actor caller, Channel channel, bool ours)
+    private void Call(Actor caller, Channel channel, bool ours, bool begins = false, float? gain = 0f)
     {
         caller.Figure.Do(Deed.Call, 1f);
         if (!ours) Sign = "enemy calls";
-        Ear?.PlayAt(channel == Channel.Shout ? Cue.Shout : ours ? Cue.RadioOurs : Cue.RadioTheirs, caller.Chest);
+        if (gain is { } loud) Ear?.PlayAt(channel == Channel.Shout ? Cue.Shout : begins ? Cue.CallBegun : ours ? Cue.RadioOurs : Cue.RadioTheirs, caller.Chest, loud);
         _hud.Pop(caller.Figure.HeadTop, channel == Channel.Shout ? "Shouts" : "On the radio", PopKind.Note);
     }
+
+    private double _talked = -1;
+
+    /// <summary>Whether what is said on their radio at that moment is played by itself, so that a voice besides would be one too many.</summary>
+    private bool Talks(double at) => _talked == at || _waiting.TakeWhile(i => i is not Snapshot).OfType<RadioTalk>().Any(t => t.At == at);
 
     /// <summary>What the garrison says to one another on the radio, where one of ours can hear it: by it the squad knows how long the silent stay unmissed.</summary>
     private void Overhear(RadioTalk t)
@@ -350,7 +362,11 @@ public sealed partial class Playback
             ? $"somebody is sent to look{(t.Silent.Count == 0 ? "" : $" after {string.Join(", ", t.Silent.Select(NameOf))}")}"
             : $"the officer calls round, {t.Answers} answer{(t.Unanswered == 0 ? "" : $", {t.Unanswered} {(t.Unanswered == 1 ? "does" : "do")} not{silent}")}";
         _hud.AddLog(new LogLine($"{own.Name} hears their radio: {said}.", t.Unanswered > 0 || t.Topic == Topic.GoAndSee ? LogKind.Warning : LogKind.Theirs));
-        if (t.Place is { } near) Ear?.PlayAt(Cue.RadioTheirs, At(near) + Vector3.Up);
+        _talked = t.At;
+        var cue = t.Topic == Topic.GoAndSee ? Cue.GoAndSee : t.Unanswered > 0 ? Cue.RollCallMissed : Cue.RollCall;
+        // Out of a handset near by, or out of our own.
+        if (t.Place is { } near) Ear?.Heard(cue, At(near) + Vector3.Up, (float)t.Blur, 0f, id => id == t.Listener);
+        else if (_cast.Of(Ear?.With ?? t.Listener) is { } set) Ear?.PlayAt(cue, set.Chest, -6f);
         Hold(0.5);
     }
 
@@ -409,7 +425,8 @@ public sealed partial class Playback
         });
 
         if (s.Kind == StepKind.Vault) Ear?.PlayAt(Cue.Vault, to);
-        else Ear?.Step(s.Kind == StepKind.Ladder ? Surface.Metal : Under(to), to + Vector3.Up * 0.1f, s.Stance == Stance.Crouching, ours ? 0f : 3f);
+        // He with whom one hears has his own boots to be heard, each as it comes down.
+        else if (Ear?.With != s.Soldier || actor.Figure is not SoldierFigure) Ear?.Step(s.Kind == StepKind.Ladder ? Surface.Metal : Under(to), to + Vector3.Up * 0.1f, s.Stance == Stance.Crouching, ours ? 0f : 3f);
     }
 
     /// <summary>How far each of them is from the middle of his place, on his way to a wall or away from one.</summary>
@@ -939,10 +956,11 @@ public sealed partial class Playback
         => _effects.SetSmoke($"{cloud.Id}", cloud.Centre.ToVector(), (float)cloud.Radius, (float)cloud.Height, (x, z) => cloud.Over(new Rules.Sites.Point(x, z)), cloud.Density < 1, grown, gas);
 
     /// <summary>The smoke that stands already, as the squad knows it.</summary>
-    public void SetSmoke(IEnumerable<Rules.Grounds.Cloud> clouds)
+    /// <param name="asGas">For a picture: they are gas.</param>
+    public void SetSmoke(IEnumerable<Rules.Grounds.Cloud> clouds, bool asGas = false)
     {
         _effects.ClearAllSmoke();
-        foreach (var cloud in clouds) Smoke(cloud, true);
+        foreach (var cloud in clouds) Smoke(cloud, true, asGas);
         foreach (var gas in _referee.View.Gas) { _gases.Add(gas.Cloud.Id); Smoke(gas.Cloud, true, true); }
     }
 
@@ -1014,7 +1032,7 @@ public sealed partial class Playback
             NoiseKind.Footsteps => Cue.StepConcrete, NoiseKind.Work => Cue.DataCore, NoiseKind.Struggle => Cue.Struggle,
             NoiseKind.Fall => Cue.LaidDown, NoiseKind.Canister => Cue.GasPop, NoiseKind.Cough => Cue.Cough, _ => (Cue?)null,
         };
-        if (cue is { } heard) Ear?.PlayAt(heard, at + Vector3.Up, n.Noise == NoiseKind.Footsteps ? 6f : 0f);
+        if (cue is { } heard && !(n.Noise == NoiseKind.Voice && Talks(n.At))) Ear?.Heard(heard, at + Vector3.Up, (float)n.Blur, n.Noise == NoiseKind.Footsteps ? 6f : 0f, n.Listeners.Contains, n.Behind is not null);
         if (_stage.OwnOf(n.Listener) is { } listener)
         {
             // Somebody walking on is one thing heard, not one for each of his strides.

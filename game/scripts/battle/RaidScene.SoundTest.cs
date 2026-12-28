@@ -67,6 +67,14 @@ public partial class RaidScene
             }
         }
 
+        var length = 95.0;
+        if (_asked.WithHim)
+        {
+            length = WithHim(At, () => now, Burst, On, Main);
+            await Play();
+            return;
+        }
+
         var yard = On(2, 3);
         var front = Main(-4, 6.2, 1.2f);
         Look(yard);
@@ -113,19 +121,36 @@ public partial class RaidScene
         At(90.5, "over an arm, on concrete", () => _sound.Fall(Part.Limb, Fx.Surface.Concrete, On(3, 4)));
         At(92.5, "his rifle first and then his knees, on steel", () => _sound.Fall(Part.Gun, Fx.Surface.Metal, On(4, 2)));
 
-        await Until(1.0);
-        record.SetRecordingActive(true);
-        (now, ran, began) = (0, 0, Played());
-        foreach (var (at, what, act) in due.OrderBy(d => d.At).ToList())
+        await Play();
+        return;
+
+        async Task Play()
         {
-            await Until(at);
-            if (what.Length > 0) Say(what);
-            act();
+            // Once for nothing, or the first of each is late.
+            if (_asked.WithHim)
+            {
+                // Nobody looks, so nothing need be drawn or moved.
+                GetViewport().Disable3D = true;
+                GetWindow().Size = new Vector2I(160, 90);
+                (_hud.Visible, _cast.ProcessMode) = (false, ProcessModeEnum.Disabled);
+                await Until(1.0);
+                Burst(Gun.Rifle, On(-1, 6, 1.4f), Main(-4, 6.2, 1.2f), Fx.Surface.Concrete, 3, Vector3.Back);
+                _sound.PlayAt(Cue.Grenade, On(9, -1));
+            }
+            await Until(_asked.WithHim ? 4.5 : 1.0);
+            record.SetRecordingActive(true);
+            (now, ran, began) = (0, 0, Played());
+            foreach (var (at, what, act) in due.OrderBy(d => d.At).ToList())
+            {
+                await Until(at);
+                if (what.Length > 0) Say(what);
+                act();
+            }
+            await Until(length);
+            record.SetRecordingActive(false);
+            var error = record.GetRecording().SaveToWav(path);
+            Say($"written to {path}: {error}");
+            GetTree().Quit(error == Error.Ok ? 0 : 1);
         }
-        await Until(95);
-        record.SetRecordingActive(false);
-        var error = record.GetRecording().SaveToWav(path);
-        Say($"written to {path}: {error}");
-        GetTree().Quit(error == Error.Ok ? 0 : 1);
     }
 }

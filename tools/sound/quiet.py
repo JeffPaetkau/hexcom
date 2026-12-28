@@ -97,7 +97,7 @@ def laid_down(rng, i):
 
 # ---- gas -------------------------------------------------------------------------------------------------------------------------------------
 
-def canister(rng, i, seconds, bright):
+def canister(rng, i, seconds, bright, bang=1.0):
     """
     A cap going, dull; the can jumping on the ground with it; and then what is in it coming out. That last is made, for nobody recorded one: air through a hole is noise,
     loudest at first and sinking as the pressure does, with the can's own hollow in it.
@@ -110,7 +110,7 @@ def canister(rng, i, seconds, bright):
     out = hp(out, 700) + 0.5 * signal.lfilter(*signal.iirpeak(1150 * rng.uniform(0.9, 1.1), 6, SR), out)
     out *= swell(n, [(0, 0), (0.02, 1), (0.25, 0.62), (0.7, 0.25), (1, 0)]) * (1 + 0.25 * np.clip(lp(white(rng, seconds + 0.01)[:n], 9) * 25, -1, 1))
     put(y, unit(out), 0.015, 0.30)
-    put(y, unit(pop), 0, 1.0)
+    put(y, unit(pop), 0, bang)
     can = hp(mono(read(free(70877))), 600)
     for at, much in ((0.05, 0.16), (rng.uniform(0.28, 0.36), 0.14), (rng.uniform(0.5, 0.6), 0.09), (rng.uniform(0.68, 0.76), 0.05)):
         put(y, unit(pitch(can * decay(len(can), 0.18), rng.uniform(0.42, 0.52))), at, much)
@@ -120,7 +120,8 @@ def canister(rng, i, seconds, bright):
 
 @takes('gas_pop', 4, -22)
 def gas_pop(rng, i):
-    return canister(rng, i, 3.6, 1.0)
+    """No bang: a ring pulled off, the can on the floor, and a hiss that has little to do and all the time for it."""
+    return canister(rng, i, 5.0, 1.0, 0.10)
 
 
 @takes('smoke_pop', 3, -24)
@@ -241,3 +242,96 @@ def under_steel(rng, i):
     for _ in range(3):
         put(y, clank(rng, rng.uniform(0.9, 1.4), None, 0.06), rng.uniform(0.04, 0.3), rng.uniform(0.05, 0.16))
     return fade(y, 0.4)
+
+
+# ---- who sees us and what he does about it -----------------------------------------------------------------------------------------------------------
+
+@takes('gasp', 5, -26)
+def gasp(rng, i):
+    """Air drawn in and kept. What follows it is nothing."""
+    number, a, b = CRIES[(9, 1, 6, 10, 3)[i]]
+    x = breath_of(rng, groan(number, a, b, rng.uniform(0.95, 1.1)), 5600)[::-1]
+    y = unit(bp(x, 600, 5200)) * swell(len(x), [(0, 0.05), (0.55, 0.6), (0.85, 1), (1, 0)])
+    return fade(np.concatenate([y, silence(0.05)]), 0.05, 0.03)
+
+
+def handset(rng, i):
+    """Off the belt: cloth, a clip, and the button."""
+    y = silence(0.62)
+    put(y, cloth(rng, 0.4), 0, 0.30)
+    put(y, handled(*CLICKS[i % 3], 600), 0.10, 0.35)
+    put(y, fade(unit(span(free(SQUELCH), 0.015, 0.33, 260)), 0.05, 0.002), 0.34, 0.5)
+    return y
+
+
+def word(i, seconds, rate, whose='theirs'):
+    all_ = said(whose)
+    return pitch(all_[i % len(all_)], rate)[:int(seconds * SR)]
+
+
+@takes('call_begun', 6, -24, 3)
+def call_begun(rng, i):
+    """The set comes off his belt, squelches, and he has begun a word."""
+    talk = word(i * 3 + 1, rng.uniform(0.34, 0.5), (0.92, 0.84, 1.0)[i % 3])
+    return np.concatenate([handset(rng, i), 0.8 * unit(on_the_set(rng, talk, 380, 2900, 1.5, 1.6)) * 0.35])
+
+
+@takes('call_cut', 5, -24, 3)
+def call_cut(rng, i):
+    """The same voice, and it stops where no word ends. The button is still down: the channel lies open for a moment, and then it is not."""
+    talk = word(i * 3 + 1, 0.9, (0.92, 0.84, 1.0)[i % 3])[int(0.3 * SR):int((0.52 + 0.05 * i) * SR)]
+    talk = talk / (np.sqrt(lp(talk ** 2, 9).clip(0)) + 1.6 * np.std(talk))
+    talk = unit(bp(fold(bp(talk, 380, 2900, 4), 1.5), 380, 2900, 3))
+    talk[-int(0.004 * SR):] *= np.linspace(1, 0, int(0.004 * SR))
+    open_ = unit(bp(white(rng, 0.75), 500, 3000, 3)) * swell(int(0.75 * SR), [(0, 0.8), (0.2, 1), (1, 0.9)])
+    y = np.concatenate([talk, 0.16 * open_[:int(rng.uniform(0.45, 0.7) * SR)], silence(0.1)])
+    put(y, unit(span(free(SQUELCH), 0.25, 0.32, 260)), len(y) / SR - 0.11, 0.45)
+    return fade(y, 0.02, 0.004)
+
+
+@takes('lever', 3, -24)
+def lever(rng, i):
+    """The alarm's handle let go before it was down: its spring takes it back."""
+    y = silence(0.5)
+    put(y, clank(rng, 1.25, i, 0.08), 0, 1.0)
+    put(y, clank(rng, 1.5, i + 2, 0.05), rng.uniform(0.05, 0.07), 0.4)
+    put(y, lp(heavy(rng, 1.6), 900), 0, 0.3)
+    return fade(y, 0.2)
+
+
+@takes('holster', 6, -28)
+def holster(rng, i):
+    """A press stud, and cloth that something is drawn out of or pushed into."""
+    y = silence(0.75)
+    stud = lp(handled(*CLICKS[i % 3], 900), 6000)
+    put(y, unit(pitch(stud, rng.uniform(1.3, 1.5))[:int(0.05 * SR)]), 0.02, 0.8)
+    put(y, cloth(rng, 0.42), 0.08, 0.7)
+    put(y, lp(handled(*pick(rng, TOUCHES)), 3800), rng.uniform(0.36, 0.44), 0.4)
+    return fade(y, 0.2)
+
+
+def round_of(rng, i, who):
+    """Voices one after the other on one channel: (which, how long, how fast, how loud, the pause after it)."""
+    out = []
+    for k, seconds, rate, loud, wait in who:
+        out += [loud * unit(on_the_set(rng, lp(word(k, seconds, rate), 2400), 380, 2500, 1.2, 1.9)), silence(wait * rng.uniform(0.85, 1.15))]
+    return np.concatenate(out)
+
+
+@takes('roll_call', 4, -26, 3)
+def roll_call(rng, i):
+    """The officer goes through his men, and has done it a hundred times: a name, a word back, a name, a word back."""
+    his, (one, two) = 0.80, ((0.98, 0.88), (0.9, 1.04), (1.02, 0.86), (0.88, 0.96))[i]
+    return round_of(rng, i, [(i * 4, 0.62, his, 0.8, 0.5), (i * 4 + 5, 0.24, one, 0.55, 0.9), (i * 4 + 2, 0.55, his, 0.8, 0.6), (i * 4 + 7, 0.26, two, 0.5, 0.2)])
+
+
+@takes('roll_call_missed', 3, -26, 3)
+def roll_call_missed(rng, i):
+    """One answers. The next is called, and called again, and the channel stays empty."""
+    his = 0.80
+    return round_of(rng, i, [(i * 4 + 1, 0.6, his, 0.75, 0.5), (i * 4 + 6, 0.24, 0.95, 0.5, 0.8), (i * 4 + 3, 0.5, his, 0.8, 1.7), (i * 4 + 3, 0.5, his * 1.03, 1.0, 1.4)])
+
+
+@takes('go_and_see', 3, -25, 3)
+def go_and_see(rng, i):
+    return round_of(rng, i, [(i * 4 + 2, 1.15, 0.82, 0.9, 0.4), (i * 4 + 5, 0.22, 0.98, 0.55, 0.1)])

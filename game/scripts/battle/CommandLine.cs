@@ -19,6 +19,7 @@ public sealed class CommandLine
         ShotEvery = Number("--shot-every");
         Read = Number("--read");
         Smoke = Pair("--smoke");
+        AsGas = Has("--as-gas");
         Shots = Text("--shots") ?? "shots";
         Scenario = Text("--scenario");
         Settle = Number("--settle") ?? 1.5f;
@@ -40,6 +41,7 @@ public sealed class CommandLine
         Way = Text("--way");
         Tip = Text("--tip");
         SoundTest = Text("--sound-test");
+        WithHim = Has("--with-him");
         SoundCheck = Has("--sound-check") || Has("--unseen-test") || SoundTest is not null;
         Careful = Has("--careful") || Has("--switch");
         Switch = Has("--switch");
@@ -94,6 +96,9 @@ public sealed class CommandLine
     /// <summary>For a picture: smoke let off here, in the shape the rules give it, though nobody in the battle knows of it.</summary>
     public Vector2? Smoke { get; }
 
+    /// <summary>With it: gas and not smoke, before the feet of whoever is up; the place given is not used.</summary>
+    public bool AsGas { get; }
+
     public string Shots { get; }
 
     /// <summary>A moment to jump to: see <see cref="Scenarios"/>.</summary>
@@ -144,6 +149,9 @@ public sealed class CommandLine
 
     /// <summary>Write the sounds of a raid to this file, in about a minute, and quit.</summary>
     public string? SoundTest { get; }
+
+    /// <summary>With it: what one of ours hears, and not what is heard from above.</summary>
+    public bool WithHim { get; }
 
     /// <summary>Shots and what they hit, staged and drawn picture by picture.</summary>
     public bool FilmShots { get; }
