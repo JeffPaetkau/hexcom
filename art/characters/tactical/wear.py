@@ -219,7 +219,7 @@ def men():
         for k in levels:
             sight = sights.get((k, tuple(parts))) or looked(parts, k, have[k]); sights[k, tuple(parts)] = sight
             for n in parts:
-                l, f, W, mine = have[k][n]; m = l["v"][l["tri"]].mean(1); side = (np.abs(m[:, 0]) > .115) & (m[:, 1] > 1.0) & (n == "sewn_shirt"); T = np.flatnonzero((sight[n] | side) & ~((n == "sewn_jacket") & ("greatcoat" in wears) & (m[:, 1] < 1.020)))      # his flank and armpit show between the vest's halves when he lifts an arm
+                l, f, W, mine = have[k][n]; m = l["v"][l["tri"]].mean(1); side = (np.abs(m[:, 0]) > .115) & (m[:, 1] > 1.0) & (n == "sewn_shirt"); T = np.flatnonzero((sight[n] | side) & ~((n == "sewn_jacket") & ("greatcoat" in wears) & ((m[:, 1] < 1.020) | (m[:, 1] > 1.515) & (np.hypot(m[:, 0], m[:, 2] + .02) < .118))))      # his flank and armpit show between the vest's halves when he lifts an arm
                 his = K.built(l["v"], l["tri"], W, np.full(len(l["v"]), .0 if n in ("belt", "carrier", "knees", "gloves", "boots") else .6), 100 + man, n != "sewn_tee")
                 out.append(block(l, f, padded(W) if n == "knees" else W, mine, T, his, FAR[n, k] if k else PARTS[n][0], 0, k, GLOVES if n == "gloves" and not k else len(T), shift[n]))
             low, fr, KW, alive, names = kit[k]; keep = np.zeros(len(low["tri"]), bool); covers = [(pieces[w].layer, pieces[w].covers) for w in wears if pieces[w].covers]
