@@ -374,14 +374,16 @@ public sealed partial class Playback
 
         var metres = from.DistanceTo(to);
         actor.Crouched = s.Stance == Stance.Crouching;
-        actor.Wanted = Bearings.From(from, to, (float)s.Facing);
+        // Going back he keeps his eyes where they were.
+        var along = Bearings.From(from, to, (float)s.Facing);
+        actor.Wanted = Mathf.Abs(Bearings.Difference(along, (float)s.Facing)) > 100f ? (float)s.Facing : along;
         actor.Aiming = false;
         (actor.Passes, actor.PassesRight) = (s.Squeezes, s.Room == Hand.Right);
         actor.Held = !ours;
         if (!ours) Reveal(to);
         var pace = metres / Math.Max(1, s.Ticks) * (float)TicksPerSecond;
         if (crossing is not null) _crossings++;
-        _afoot[s.Soldier] = (pace, Fastest(s.Soldier, actor.Crouched), s.At);
+        _afoot[s.Soldier] = (pace, Fastest(s.Soldier, actor.Crouched, s.Gait), s.At);
         Along(s.At, s.Ticks, share =>
         {
             actor.Feet = from.Lerp(to, share);

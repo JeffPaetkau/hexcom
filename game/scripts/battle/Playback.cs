@@ -148,8 +148,8 @@ public sealed partial class Playback : Node
     private const float InHaste = 6f / 3.2f;
 
     /// <summary>The most metres a second somebody is drawn at: a brisk jog for ours, a stroll for a guard who suspects nothing.</summary>
-    private float Fastest(int soldier, bool crouched)
-        => crouched ? 1.8f : _stage.IsOurs(soldier) ? 3.2f : _knewUs.GetValueOrDefault(soldier, Rung.Unaware) == Rung.Unaware ? 1.6f : 3.5f;
+    private float Fastest(int soldier, bool crouched, Gait gait = Gait.Walk)
+        => crouched ? 1.8f : gait == Gait.Run ? 4.4f : _stage.IsOurs(soldier) ? 2.8f : _knewUs.GetValueOrDefault(soldier, Rung.Unaware) == Rung.Unaware ? 1.6f : 3.5f;
 
     public override void _Process(double delta)
     {

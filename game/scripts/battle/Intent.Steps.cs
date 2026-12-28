@@ -50,7 +50,7 @@ public sealed partial class Intent
     public Gait Pace => _survey.Gait;
 
     /// <summary>All there are, from the slowest.</summary>
-    public IReadOnlyList<Gait> Paces { get; } = new[] { "Crouched", "Walk", "Run" }.Where(n => Enum.IsDefined(typeof(Gait), n)).Select(Enum.Parse<Gait>).ToList();
+    public IReadOnlyList<Gait> Paces { get; } = new[] { Gait.Crouched, Gait.Walk, Gait.Run };
 
     /// <summary>He goes at this pace from his next step on. It costs nothing until then.</summary>
     public void SetPace(Gait pace)
@@ -224,7 +224,9 @@ public sealed partial class Intent
         return new NextStep(to, way, plan, asks, _armed is { } a && a.To == to && a.Way == way);
     }
 
-    private MoveOrder StepTo(Hex to, StepWay way) => new(to, _survey.Gait);
+    /// <summary>Back he goes with his eyes where they were; nobody runs that way.</summary>
+    private MoveOrder StepTo(Hex to, StepWay way)
+        => way == StepWay.Back ? new(to, _survey.Gait == Gait.Run ? Gait.Walk : _survey.Gait, KeepFacing: true) : new(to, _survey.Gait);
 
     private static string KeyOf(StepWay way) => way switch { StepWay.Left => "A", StepWay.Right => "D", StepWay.Back => "S", _ => "W" };
 

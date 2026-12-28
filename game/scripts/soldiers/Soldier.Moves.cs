@@ -118,7 +118,10 @@ public partial class Soldier
                 }
 
                 Vector3 on = ahead < 0.05f ? dir : (there - at) with { Y = 0 };
-                return (Spared(there + aside), Route.Heading(Flat(on) > 0.05f ? on : dir));
+                float heads = Route.Heading(Flat(on) > 0.05f ? on : dir);
+                // Stepping back he goes one way and his boots point the other.
+                if (Mathf.Abs(Mathf.AngleDifference(heads, _drivenYaw)) > 1.9f) heads += Mathf.Pi;
+                return (Spared(there + aside), heads);
             });
             GlobalPosition = at;
             return;
