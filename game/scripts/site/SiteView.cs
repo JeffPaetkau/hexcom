@@ -79,10 +79,13 @@ public partial class SiteView : Node3D
     {
         Site = site;
         Name = "Site";
+        // Nothing but sums, both of them: worked out while the paints are fetched and the walls put up.
+        strewn ??= System.Threading.Tasks.Task.Run(() => SiteGround.Strew(site));
+        var plan = System.Threading.Tasks.Task.Run(() => new RoomPlan(site));
 
         Stalls.Note("paints");
 
-        _plan = new RoomPlan(site);
+        _plan = plan.Result;
         Stalls.Note("plan of the rooms");
         _buildings = new SiteBuildings(site, _paints, this);
         _buildings.Build(Homely);
@@ -123,9 +126,10 @@ public partial class SiteView : Node3D
         AddChild(_ring);
         BuildSky();
         Stalls.Note("sky");
-        SiteGround.Build(this, site, _paints, (strewn ?? System.Threading.Tasks.Task.FromResult(SiteGround.Strew(site))).Result);
+        SiteGround.Build(this, site, _paints, strewn.Result);
         Stalls.Note("ground");
         NoteOutdoors();
+        Stalls.Note("what is out of doors");
     }
 
     private void Add(Node? node)
@@ -352,7 +356,7 @@ public partial class SiteView : Node3D
             if (node.CastShadow == GeometryInstance3D.ShadowCastingSetting.ShadowsOnly || !node.Visible || _live.Contains(node) || roofs.Contains(node)) continue;
             if (node is MultiMeshInstance3D many)
             {
-                var box = many.Multimesh.GetAabb();
+                var box = many.Multimesh.CustomAabb;
                 _patches.Add((many, box.GetCenter(), new Vector2(box.Size.X, box.Size.Z).Length() / 2));
             }
             else if (node.Layers == OutdoorLayer && !name.EndsWith("_out") || name.StartsWith("ground")) _abroad.Add(node);
