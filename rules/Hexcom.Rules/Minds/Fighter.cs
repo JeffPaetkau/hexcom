@@ -114,6 +114,8 @@ internal sealed class Fighter
             var chance = Chance(me, from, stance, t, mode);
             if (chance <= 0) continue;
             var shots = Math.Min((ap - about) / cost, ready / mode.Rounds);
+            // Out of breath from the run: the first of them is worse.
+            if (from == me.Hex ? me.Winded : Pace == Gait.Run) chance = Math.Max(0.02, chance - RuleBook.Default.Paces.OutOfBreath / shots);
             var damage = Hits(chance, shots, mode.Rounds) * me.Weapon.Damage;
             var down = Math.Min(1, damage / 28.0);
             var worth = Math.Min(damage, 32) + _model.DownBonus * 28 * down * down;
@@ -155,12 +157,25 @@ internal sealed class Fighter
 
     private static readonly ShootingRules Prices = RuleBook.Default.Shooting;
 
+    /// <summary>How he would go: see <see cref="Mover.Pace"/>.</summary>
+    public Gait Pace { get; set; }
+
+    /// <summary>The order that takes him where he has chosen to be. Who would shoot from there walks if that leaves him the points: he shoots better for it.</summary>
+    public MoveOrder Go(SideView view, Soldier me, Intent intent)
+    {
+        var walk = new MoveOrder(intent.End);
+        if (Pace != Gait.Run) return new MoveOrder(intent.End, Pace);
+        if (intent.Target is null || intent.ShootFirst || me.Weapon.Mode(intent.Mode) is not { } mode) return walk with { Gait = Gait.Run };
+        var needs = me.Stats.Costs.Shot(mode.Ap) + (intent.ShootStance == Stance.Standing ? 0 : 8) + (intent.EndStance == intent.ShootStance ? 0 : 8);
+        return view.Plan(walk) is { Allowed: true } plan && plan.ApAfter >= needs ? walk : walk with { Gait = Gait.Run };
+    }
+
     // ---- the choice ----
 
     /// <summary>Looks over everywhere he can get to and weighs shooting, being shot at, and what he is there for.</summary>
     public Intent Choose(SideView view, Soldier me, IReadOnlyList<Threat> threats, Want want, IReadOnlyList<Soldier> mates, int salt, int ap, double mistake, bool leave = false)
     {
-        var reach = view.Reach(me, Gait.Walk, ap);
+        var reach = view.Reach(me, Pace, ap);
         var frail = 1 + 0.8 * (1 - (double)me.HitPoints / me.Stats.HitPoints);
         var nerve = _model.Caution * want.Nerve * frail;
         var shootable = threats.Where(t => t.Shootable || t.Fresh).ToList();
@@ -249,7 +264,7 @@ internal sealed class Fighter
     private double OnTheWay(SideView view, Soldier me, Hex to, IReadOnlyList<Threat> threats)
     {
         if (to == me.Hex) return 0;
-        var way = Mover.Way(view, to, Gait.Walk);
+        var way = Mover.Way(view, to, Pace);
         var sum = Deadly(way) ? 60.0 : 0.0;
         foreach (var t in threats.Where(t => t.Fresh))
         {

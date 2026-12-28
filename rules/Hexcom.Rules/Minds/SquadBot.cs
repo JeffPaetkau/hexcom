@@ -102,6 +102,7 @@ public sealed partial class SquadBot : IMind
     {
         var squad = view.Own.Where(s => s.InPlay).ToList();
         var mates = squad.Where(s => s.Id != me.Id).ToList();
+        _mover.Pace = _fighter!.Pace = _rash || (_loud && (me.CarriesCore || Hurry(view))) ? Gait.Run : Gait.Walk;
         var threats = view.Contacts.Select(c =>
         {
             // The bot may use what any of its people see, but he fires only at what he sees himself.
@@ -161,7 +162,7 @@ public sealed partial class SquadBot : IMind
                 if (intent.End != me.Hex && turn.Moves < 2)
                 {
                     turn.Moves++;
-                    if (Can(view, new MoveOrder(intent.End))) return (new MoveOrder(intent.End), $"moves up ({intent.Detail})");
+                    if (_fighter.Go(view, me, intent) is var go && Can(view, go)) return (go, $"moves up ({intent.Detail})");
                 }
 
                 if (Fighter.RoundsReady(me) < me.Weapon.Modes.Max(m => m.Rounds) && Can(view, new ReadyWeaponOrder())) return (new ReadyWeaponOrder(), "reloads");
@@ -178,9 +179,10 @@ public sealed partial class SquadBot : IMind
             var low = !_rash && !me.CarriesCore && InSightOfThem(view, me.Hex.Point())
                       && threats.Any(t => _lay.Metres(t.At, me.Hex) < 16 || (_lay.Metres(t.At, me.Hex) < 50 && _lay.Exposure(t.At, Stance.Standing, me.Hex, Stance.Standing) > 0.1));
             low |= !_loud && !_rash && _approach?.Low == true && _leg < _way.Count;
-            var gait = low ? Gait.Crouched : Gait.Walk;
+            var gait = low ? Gait.Crouched : _mover.Pace;
             var spend = _rash ? me.Ap : me.CarriesCore ? me.Ap - 10 : me.Ap - 30;
             var leg = _mover.Covered(view, me, goal, spend, threats, mates, 1.5, gait);
+            if (gait == Gait.Walk && _loud && leg is { } far && _mover.Open(Mover.Way(view, far, gait), threats) > 3) gait = Gait.Run;
             if (leg is { } l && l != me.Hex && Can(view, new MoveOrder(l, gait))) return (new MoveOrder(l, gait), "goes on");
         }
 

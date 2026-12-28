@@ -32,6 +32,20 @@ public sealed record RuleBook
     public QuietRules Quiet { get; init; } = new();
 
     public MissionRules Mission { get; init; } = new();
+    public PaceRules Paces { get; init; } = new();
+}
+
+/// <summary>What running costs besides points. What a metre costs is in <see cref="Grounds.MovePrices"/>, how far he is heard in <see cref="NoiseRules"/>.</summary>
+public sealed record PaceRules
+{
+    /// <summary>Taken off the chance of his next shot in the turn he has run in: as much as for a second shot.</summary>
+    public double OutOfBreath { get; init; } = 0.2;
+
+    /// <summary>How much of what he would notice to his sides he notices while he runs.</summary>
+    public double SidesWhileRunning { get; init; } = 0.35;
+
+    /// <summary>The share of his bank he keeps at the end of a turn he has run in.</summary>
+    public double BankAfterRun { get; init; } = 0.5;
 }
 
 public sealed record TurnRules
@@ -275,8 +289,11 @@ public sealed record NoticeRules
 /// <summary>How far things are heard, metres, and what hearing them is worth.</summary>
 public sealed record NoiseRules
 {
-    public double Walk { get; init; } = 7;
+    public double Run { get; init; } = 12;
+    public double Walk { get; init; } = 6;
     public double CrouchedWalk { get; init; } = 2.5;
+
+    public double Of(Gait gait) => gait switch { Gait.Run => Run, Gait.Crouched => CrouchedWalk, _ => Walk };
     public double Door { get; init; } = 8;
     public double Kick { get; init; } = 45;
 

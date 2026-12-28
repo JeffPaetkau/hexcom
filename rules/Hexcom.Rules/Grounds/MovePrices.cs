@@ -5,7 +5,7 @@ public sealed record MovePrices
 {
     public static readonly MovePrices Default = new();
 
-    /// <summary>A metre over open ground or a track, or on a deck.</summary>
+    /// <summary>A metre over open ground or a track, or on a deck, before the pace: <see cref="Run"/>, <see cref="Walk"/> or <see cref="Crouched"/> times this.</summary>
     public double Metre { get; init; } = 5;
 
     /// <summary>A metre of paving, indoors included if the ground says so.</summary>
@@ -20,8 +20,16 @@ public sealed record MovePrices
     /// <summary>The steepest rise over run that can be walked.</summary>
     public double MaxGrade { get; init; } = 0.7;
 
-    /// <summary>What a crouched stride costs against a walked one.</summary>
-    public double Crouched { get; init; } = 1.6;
+    /// <summary>Times the price of the ground at a run: 6 points a metre.</summary>
+    public double Run { get; init; } = 1.2;
+
+    /// <summary>At a walk: 7 points a metre.</summary>
+    public double Walk { get; init; } = 1.4;
+
+    /// <summary>Crouched: 9 points a metre.</summary>
+    public double Crouched { get; init; } = 1.8;
+
+    public double At(Battles.Gait gait) => gait switch { Battles.Gait.Run => Run, Battles.Gait.Crouched => Crouched, _ => Walk };
 
     /// <summary>What a stride costs whoever carries the core against anybody else. On trial: 1 is no heavier than nothing.</summary>
     public double Carrying { get; init; } = 1;
