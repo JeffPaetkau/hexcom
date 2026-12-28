@@ -67,6 +67,9 @@ public partial class Marks : Node3D
     /// <summary>Multiplies the light of every mark, for scenes much brighter or darker than dusk.</summary>
     public float Brightness { get; set; } = 1f;
 
+    /// <summary>Seen with one of ours, from behind his head: lines keep one width on the screen, and no pale figure stands where he would, only the ring on the ground.</summary>
+    public bool FromHim { get; set; }
+
     /// <summary>The body shown where the soldier will stand, feet at the origin facing north (-Z). Null for a plain figure of light.</summary>
     public Mesh? GhostFigure { get; set; }
 
@@ -209,7 +212,8 @@ public partial class Marks : Node3D
         _figure.Mesh = GhostFigure ?? (crouched ? Figure.Crouching : Figure.Standing);
         _figure.Set(Param.Tint, Aimed);
         _figure.GlobalTransform = new Transform3D(new Basis(Vector3.Up, -Mathf.DegToRad(facingDegrees)), at);
-        _figure.Show();
+        if (FromHim) _figure.Fade();
+        else _figure.Show();
     }
 
     public void HideGhost() { _stand?.Fade(); _figure?.Fade(); }
@@ -611,7 +615,7 @@ public partial class Marks : Node3D
         using (Stalls.Of("marks.range")) TakeRange();
         SlideRange((float)delta);
         foreach (var mark in _all)
-            using (Stalls.Of("mark." + mark.Kind)) mark.Tick((float)delta, Brightness);
+            using (Stalls.Of("mark." + mark.Kind)) mark.Tick((float)delta, Brightness, FromHim ? Mathf.Max(0.7f, GetTree().Root.Size.Y * GetViewport().Scaling3DScale / 1080f) : 0f);
         foreach (var (id, to) in _bound)
             if (_absent[id] is { Visible: true } figure && figure.GlobalPosition != to)
                 figure.GlobalPosition = figure.GlobalPosition.DistanceTo(to) < 0.02f ? to : figure.GlobalPosition.Lerp(to, 1f - Mathf.Exp(-9f * (float)delta));

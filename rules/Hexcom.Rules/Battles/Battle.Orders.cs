@@ -86,6 +86,7 @@ public sealed partial class Battle
             case UseOrder use:
                 var (refusal, price, act, at) = Usable(s, use.PlaceId);
                 if (act is null) return No(order, refusal!);
+                if (act == Loosen) return Working(s, order) with { TurnsTo = Bearing.Of(Field.Stand(s.Hex).Plan, at) };
                 if (_due.Any(d => d.Who == s && d.Kind == DueKind.Alarm)) return No(order, "He is at it");
                 return Yes(order, costs.Handle(price), warning: PowerBringsRelief && s.Side == Side.Player && SwitchBy(s, use.PlaceId) is not null ? $"The station stops answering: the relief comes in {Rules.Mission.ReliefAfterPower} rounds{(ReliefBy?.Name is { } road ? $", by {char.ToLowerInvariant(road[0])}{road[1..]}" : "")}" : null) with { TurnsTo = Bearing.Of(Field.Stand(s.Hex).Plan, at) };
 
@@ -175,7 +176,7 @@ public sealed partial class Battle
         if (!throughGas) closed.UnionWith(_gas.Where(g => _knowsGas.Contains((s.Side, g.Key))).SelectMany(g => g.Value.Covers));
         var friends = Friends(s).Select(f => new Occupant(f.Id, f.Hex)).ToList();
         var fallen = _everyone.Where(o => o.Down && KnownFallen(s.Side, o)).Select(o => new Occupant(o.Id, o.Hex)).ToList();
-        var rate = s.Stats.Costs.Movement * (gait == Gait.Crouched ? Rules.Moving.Crouched : 1) * (s.CarriesCore ? Rules.Moving.Carrying : 1);
+        var rate = s.Stats.Costs.Movement * (gait == Gait.Crouched ? Rules.Moving.Crouched : 1) * Rules.Moving.Stride * (s.CarriesCore ? Rules.Moving.Carrying : 1);
         var walker = new Walker(rate, s.Stats.Costs.Handle(Rules.Prices.Door), Keys: s.Side == Side.Hostile);
         return _ways[key] = FieldOf(s.Side).Explore(s.Hex, budget - StanceCost(s, gait), walker, closed, friends, fallen);
     }
@@ -541,7 +542,9 @@ public sealed partial class Battle
 
             case UseOrder use:
                 Clock = done;
-                if (s.Side == Side.Hostile && TakesTime(s)) BeginCall(s, Channel.Siren, done - plan.Cost, ContactsOf(s).Select(c => _tracks[s.Id, c.Subject]).Where(t => !t.Reported).ToList(), () => Usable(s, use.PlaceId).Do?.Invoke(s));
+                if (plan.FreeNextTurn) Unlock(s);
+                else if (plan.WorkLeft is { } left) Work(s, left);
+                else if (s.Side == Side.Hostile && TakesTime(s)) BeginCall(s, Channel.Siren, done - plan.Cost, ContactsOf(s).Select(c => _tracks[s.Id, c.Subject]).Where(t => !t.Reported).ToList(), () => Usable(s, use.PlaceId).Do?.Invoke(s));
                 else Usable(s, use.PlaceId).Do!(s);
                 break;
 

@@ -17,6 +17,8 @@ public sealed class Tips
         ["noticed"] = ("Somebody is on to you", "He tells the others by shout or radio. Stop him first, or be somewhere else when they come looking."),
         ["smoke"] = ("Smoke breaks their view of you", "7 or T, then a click between him and you. For three rounds nobody sees through it, you neither, but bullets still pass. Then move."),
         ["reaction"] = ("Act during his move", "The bar is his move in seconds. Each answer lands where its line ends: quick ones catch him in the open."),
+        ["see"] = ("See with him", "M puts the camera behind his head: you see what he sees. M again and you look on from above. Hold M for a glance at the other view."),
+        ["aside"] = ("He looks where you point", "Point at the left or right edge of the picture and he turns his head that way. It costs nothing. A right click turns all of him. You see only what he sees."),
         ["core"] = ("Any of the marked exits will do", "Whoever carries the core has to get out. The others should leave too."),
     };
 
@@ -40,6 +42,12 @@ public sealed class Tips
         _up = id;
         _hud.ShowTip(tip.Title, tip.Text, id: id);
         _settings.Save();
+    }
+
+    /// <summary>For a picture: this one now, whatever has been said.</summary>
+    public void Show(string id)
+    {
+        if (Words.TryGetValue(id, out var tip)) _hud.ShowTip(tip.Title, tip.Text, id: id);
     }
 
     /// <summary>The player has just done what a tip was about: it has nothing more to say.</summary>

@@ -60,17 +60,41 @@ public sealed partial class Intent : Node
         hud.Cancelled += Cancel;
         hud.EndTurnPressed += EndTurn;
         hud.NextTarget += StepTarget;
-        hud.UnitClicked += id =>
-        {
-            // With an arc or a throw in hand a tag on the map is only in the way: what is drawn on the ground behind it is meant.
-            if (Open && Mode is Mode.Overwatch or Mode.Ambush or Mode.Grenade && Cursor is not null) Confirm();
-            else if (!int.TryParse(id, out var unit)) return;
-            else if (Open && Mode == Mode.Move && Cursor is not null && _stage.IsOurs(unit) && HoverUnit is null) Click();
-            else ClickUnit(unit);
-        };
-        hud.UnitHovered += id => PointedUnit = int.TryParse(id, out var unit) ? unit : null;
+        hud.UnitClicked += OnUnit;
+        hud.UnitHovered += OnHover;
         hud.ReactionAnswered += Answer;
-        hud.ReactionPointedAt += id => { PointedReaction = id; Version++; };
+        hud.ReactionPointedAt += OnReaction;
+    }
+
+    /// <summary>The interface outlives the battle: whoever is done with it must not go on hearing it.</summary>
+    public override void _ExitTree()
+    {
+        _hud.ActionChosen -= Choose;
+        _hud.Confirmed -= Confirm;
+        _hud.Cancelled -= Cancel;
+        _hud.EndTurnPressed -= EndTurn;
+        _hud.NextTarget -= StepTarget;
+        _hud.UnitClicked -= OnUnit;
+        _hud.UnitHovered -= OnHover;
+        _hud.ReactionAnswered -= Answer;
+        _hud.ReactionPointedAt -= OnReaction;
+    }
+
+    private void OnUnit(string id)
+    {
+        // With an arc or a throw in hand a tag on the map is only in the way: what is drawn on the ground behind it is meant.
+        if (Open && Mode is Mode.Overwatch or Mode.Ambush or Mode.Grenade && Cursor is not null) Confirm();
+        else if (!int.TryParse(id, out var unit)) return;
+        else if (Open && Mode == Mode.Move && Cursor is not null && _stage.IsOurs(unit) && HoverUnit is null) Click();
+        else ClickUnit(unit);
+    }
+
+    private void OnHover(string? id) => PointedUnit = int.TryParse(id, out var unit) ? unit : null;
+
+    private void OnReaction(string? id)
+    {
+        PointedReaction = id;
+        Version++;
     }
 
     /// <summary>Orders are being taken: it is our soldier's turn and nothing is still being played.</summary>
@@ -127,6 +151,20 @@ public sealed partial class Intent : Node
     public int? HoverUnit { get; private set; }
 
     private int? PointedUnit { get; set; }
+
+    /// <summary>How far along a way something solid is, while one sees with one of ours: nothing behind a wall can be pointed at. Null from above, where walls are cut away.</summary>
+    public Func<Vector3, Vector3, float?>? Stops { get; init; }
+
+    /// <summary>The way the pointer points, over the ground, also where that is the sky or a wall: to turn to.</summary>
+    private Vector3? Toward()
+    {
+        if (_camera.Holder is not { Holding: true } || _hud.CursorOnInterface) return Cursor;
+        // Close by, seen past his shoulder, the place would lie another way from him than it looks.
+        var from = _camera.Lens.GlobalPosition;
+        if (Cursor is { } at && new Vector2(at.X - from.X, at.Z - from.Z).Length() > 4f) return Cursor;
+        var way = _camera.Lens.ProjectRayNormal(_mouse) with { Y = 0 };
+        return from + way.Normalized() * 50f;
+    }
 
     public string? PointedReaction { get; private set; }
 
@@ -548,8 +586,8 @@ public sealed partial class Intent : Node
                 .OrderBy(p => p.At.ToVector().DistanceTo(new Vector2(here.X, here.Z))).FirstOrDefault() is { Kind: PlaceKind.Power };
             return new ActionView
             {
-                Id = "use", Kind = core ? ActionKind.TakeCore : ActionKind.Use, Name = core ? "Take the core" : power ? "Cut the power" : "Cut the alarm", Cost = use.Cost,
-                Detail = core ? "What we came for." : power ? $"{Dark}{(use.Warning is null ? "" : $". {ComeToLook(_survey.ReliefAfterPower)}")}." : "Shut the alarm off. The relief may already be on its way.",
+                Id = "use", Kind = core ? ActionKind.TakeCore : ActionKind.Use, Name = use.WorkLeft > 0 ? "Work at the core" : core ? "Take the core" : power ? "Cut the power" : "Cut the alarm", Cost = use.Cost,
+                Detail = use.WorkLeft is > 0 and var left ? $"It is not free yet: {left} points of work left after this, for him or another. What is done stays done." : core ? "What we came for." : power ? $"{Dark}{(use.Warning is null ? "" : $". {ComeToLook(_survey.ReliefAfterPower)}")}." : "Shut the alarm off. The relief may already be on its way.",
             };
         }
 
@@ -596,10 +634,17 @@ public sealed partial class Intent : Node
             var origin = _camera.Lens.ProjectRayOrigin(mouse);
             var direction = _camera.Lens.ProjectRayNormal(mouse);
             Cursor = OnDeck(origin, direction) ?? _camera.GroundUnder(mouse);
-            HoverUnit = _cast.Under(origin, direction)?.Id;
+            var stop = Stops?.Invoke(origin, direction);
+            // Up against a wall, a crate or a door it is the ground at its foot that is meant.
+            if (stop is { } far && (Cursor is not { } behind || origin.DistanceTo(behind) > far))
+            {
+                var foot = origin + direction * (far - Mathf.Min(0.35f, far * 0.3f));
+                Cursor = foot with { Y = _site.HeightAt(foot.X, foot.Z) };
+            }
+            HoverUnit = _cast.Under(origin, direction, limit: stop + 0.3f ?? float.MaxValue)?.Id;
             if (Cursor is { } at)
             {
-                HoverDoor = DoorUnder(origin, direction, origin.DistanceTo(at) + 0.5f);
+                HoverDoor = DoorUnder(origin, direction, stop is { } wall ? wall + 0.3f : origin.DistanceTo(at) + 0.5f);
                 Settle(at);
                 // The thing itself, and not only the ground at its foot: only what he can use from where he stands, for the rest is in the way of the ground.
                 HoverPlace ??= PlaceUnder(origin, direction);
@@ -707,7 +752,7 @@ public sealed partial class Intent : Node
                 _rightDown = true;
                 _rightMoved = 0f;
                 _rightAt = Time.GetTicksMsec();
-                _rightOn = Cursor;
+                _rightOn = Toward();
                 break;
             case InputEventMouseMotion motion when _rightDown:
                 _rightMoved += motion.Relative.Length();

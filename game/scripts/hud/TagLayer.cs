@@ -54,6 +54,14 @@ public partial class TagLayer : HudPart
     /// <summary>Every place that has a tag or a panel on it, as last drawn.</summary>
     internal IReadOnlyList<Rect2> Taken => _taken;
 
+    /// <summary>Whoever stands so near that a card would hide him.</summary>
+    internal IEnumerable<Rect2> Bodies()
+    {
+        foreach (var (id, at) in State.Squad.Where(s => !s.Active).Select(s => (s.Id, s.At)).Concat(State.Enemies.Where(e => e.SeenByActive).Select(e => (e.Id, e.At))))
+            if (See(Head(id, at), out var on) && See(Head(id, at) + Vector3.Down * 1.5f, out var foot) && foot.Y - on.Y is > 70 and var tall)
+                yield return new Rect2(on.X - tall * 0.22f, on.Y - tall * 0.05f, tall * 0.44f, tall);
+    }
+
     /// <summary>The man whose turn it is, from his tag to his feet, as last drawn.</summary>
     internal Rect2? Mover { get; private set; }
 
@@ -999,6 +1007,8 @@ public partial class TagLayer : HudPart
     {
         var middle = Home.Size / 2f;
         var (spot, way) = Edge(at);
+        // What lies behind him would stand on his own shoulder: it goes beside that, and the arrow still says which way.
+        if (Hud.Shoulder && spot.X < BattleHud.PastShoulder && spot.Y > BattleHud.ShoulderTop) spot.X = BattleHud.PastShoulder;
 
         // An arrow at the edge and the name inside of it. They step out of the way of tags together: a name by itself says nothing of where.
         var wide = HudStyle.Width(words, Strong, 13);

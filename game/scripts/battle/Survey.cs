@@ -27,7 +27,13 @@ public sealed class Survey
     private List<Barrier> _tall = new();
     private int _tallOf = -1;
 
-    public Survey(SideView view) => _view = view;
+    /// <summary>Made while the battle has not begun: what is asked of the ground itself is asked now, for later the rules may be thinking on it on their own thread.</summary>
+    public Survey(SideView view)
+    {
+        _view = view;
+        foreach (var hex in view.Field.Standable()) if (view.ExitAt(hex) is { } exit) _exits[hex] = exit;
+        _outs = _exits.GroupBy(e => e.Value.Id).ToDictionary(e => e.Key, e => e.Select(o => view.Field.Stand(o.Key).Plan).ToList());
+    }
 
     public Soldier? Active => _view.Active;
 
@@ -156,17 +162,14 @@ public sealed class Survey
     private static OrderPlan Told(OrderPlan plan) => plan is { Allowed: false, Far: null, Short: > 0, Order: not LeaveOrder } ? plan with { Refusal = Short(plan.Short) } : plan;
 
     /// <summary>Which way out one can leave by from there, or null. The one place that is asked, for the area on the ground as for the words, so that they never differ.</summary>
-    public Rules.Sites.Place? WayOut(Hex hex) => _view.ExitAt(hex);
+    public Rules.Sites.Place? WayOut(Hex hex) => _exits.GetValueOrDefault(hex);
 
-    private Dictionary<string, List<Rules.Sites.Point>>? _outs;
+    private readonly Dictionary<Hex, Rules.Sites.Place> _exits = new();
+
+    private readonly Dictionary<string, List<Rules.Sites.Point>> _outs;
 
     /// <summary>All the ground a way out covers, by the middles of its hexes. It is the same for the whole raid.</summary>
-    public IReadOnlyList<Rules.Sites.Point> GroundOf(Rules.Sites.Place exit)
-    {
-        _outs ??= _view.Field.Standable().Select(h => (Exit: WayOut(h)?.Id, At: _view.Field.Stand(h).Plan)).Where(h => h.Exit is not null)
-            .GroupBy(h => h.Exit!).ToDictionary(h => h.Key, h => h.Select(o => o.At).ToList());
-        return _outs.TryGetValue(exit.Id, out var ground) ? ground : Array.Empty<Rules.Sites.Point>();
-    }
+    public IReadOnlyList<Rules.Sites.Point> GroundOf(Rules.Sites.Place exit) => _outs.TryGetValue(exit.Id, out var ground) ? ground : Array.Empty<Rules.Sites.Point>();
 
     /// <summary>How far that is outside a way out, in metres; about 0 inside.</summary>
     public double Outside(Rules.Sites.Place exit, Rules.Sites.Point at) => GroundOf(exit) is { Count: > 0 } ground ? ground.Min(o => o.DistanceTo(at)) : double.MaxValue;

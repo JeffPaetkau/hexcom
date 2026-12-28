@@ -236,7 +236,7 @@ public sealed class Referee
     private HealthSeen HealthAt(int subject, BattleEvent? then)
     {
         var him = Battle.Everyone[subject];
-        var since = then is null ? 0 : Battle.Log.Skip(then.Index + 1).OfType<Hurt>().Where(h => h.Soldier == subject).Sum(h => h.Damage);
+        var since = then is null ? 0 : Battle.Log.Skip(then.Index + 1).OfType<Hurt>().Where(h => h.Soldier == subject && h.KnownTo.Includes(him.Side)).Sum(h => h.Damage);
         return new HealthSeen(subject, him.HitPoints + since, him.Stats.HitPoints) { At = then?.At ?? Battle.Clock };
     }
 

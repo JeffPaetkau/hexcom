@@ -65,7 +65,8 @@ public sealed partial class Playback
                 _eye.LookAtBoth(from, Drawn(s.Aimed)?.Feet ?? (s.Struck == Struck.Nothing ? from : s.End.ToVector()));
                 break;
             case ShotGlimpsed s:
-                _eye.Look(s.Struck == Struck.Nothing ? s.From.ToVector() : s.End.ToVector());
+                if (s.Struck == Struck.Nothing) return false;
+                _eye.Look(s.End.ToVector());
                 break;
             case GrenadeThrown g:
                 _eye.LookAtBoth(g.To.ToVector(), g.From.ToVector());
@@ -164,8 +165,10 @@ public sealed partial class Playback
 
             case GrenadeBurst b:
                 Reveal(b.Centre.ToVector());
+                _blast = (b.Centre.ToVector(), _clock);
                 if (!_grenadeShown) HoldFor(_effects.Explode(b.Centre.ToVector(), (float)b.Radius), 3);
                 _grenadeShown = false;
+                Blast(b.Centre.ToVector(), (float)b.Radius);
                 break;
 
             case SmokeGrew s:
@@ -180,8 +183,10 @@ public sealed partial class Playback
 
             case GasGrew s:
                 if (!s.FoundSo) Reveal(s.Cloud.Centre.ToVector());
-                Smoke(s.Cloud, s.FoundSo);
-                if (!s.FoundSo)
+                // Told again when a door lets it spread: then it only reaches further.
+                var spreads = !_gases.Add(s.Cloud.Id);
+                Smoke(s.Cloud, s.FoundSo || spreads, true);
+                if (!s.FoundSo && !spreads)
                 {
                     _hud.AddLog(new LogLine(s.Thin ? "Gas in the open: gone next round." : "Gas fills the room.", LogKind.Plain));
                     Hold(0.9);
@@ -197,6 +202,7 @@ public sealed partial class Playback
                 break;
 
             case Coughing c when Drawn(c.Soldier) is { } choking:
+                Ear?.PlayAt(Cue.Cough, choking.Chest + Vector3.Up * 0.3f);
                 _hud.Pop(choking.Figure.HeadTop, "Coughs", PopKind.Note);
                 break;
 
@@ -288,6 +294,16 @@ public sealed partial class Playback
                 Hold(0.8);
                 break;
 
+            case CoreLoosened c:
+                if (_cast.Of(c.By) is { } worker)
+                {
+                    worker.Figure.Do(Deed.Use, 0.9f);
+                    Ear?.PlayAt(Cue.DataCore, worker.Chest, -6f);
+                }
+                if (c.Left > 0) _hud.AddLog(new LogLine($"{NameOf(c.By)} works at the core: {c.Left} points of work left.", LogKind.Ours));
+                Hold(0.7);
+                break;
+
             case CoreTaken c:
                 _site.SetCoreTaken(true);
                 if (_cast.Of(c.By) is { } taker) Ear?.PlayAt(Cue.DataCore, taker.Chest);
@@ -343,6 +359,7 @@ public sealed partial class Playback
         actor.Crouched = s.Stance == Stance.Crouching;
         actor.Wanted = Bearings.From(from, to, (float)s.Facing);
         actor.Aiming = false;
+        (actor.Passes, actor.PassesRight) = (s.Squeezes, s.Room == Hand.Right);
         actor.Held = !ours;
         if (!ours) Reveal(to);
         var pace = metres / Math.Max(1, s.Ticks) * (float)TicksPerSecond;
@@ -365,6 +382,7 @@ public sealed partial class Playback
             if (crossing is not null) _crossings--;
             // His next step may have begun before this one is put away.
             if (_afoot.TryGetValue(s.Soldier, out var last) && last.Since == s.At) _afoot.Remove(s.Soldier);
+            if (!_afoot.ContainsKey(s.Soldier)) actor.Passes = null;
             Home(s, actor);
             if (ours) return;
             // Still held if his next step is on its way; otherwise the contacts decide whether he stays in the picture.
@@ -525,8 +543,25 @@ public sealed partial class Playback
         "Long rifle" => Gun.Marksman, "Guard rifle" or "Squad gun" => Gun.GuardRifle, "Silenced pistol" => Gun.QuietPistol, _ => family == Family.Energy ? Gun.EnergyRifle : Gun.Rifle,
     };
 
-    /// <summary>Where a round ended, for the picture. One that found somebody out of sight is told by the rules as gone on past him.</summary>
-    private Landing LandingOf(Vector3 end, Struck struck, string? id, int? soldier) => new(end, SurfaceOf(struck, id, soldier)) { Lost = struck == Struck.Nothing };
+    /// <summary>One round's end as the effects want it: what it is there on the side it came from, a steel skin over a wall or a painted room, and in what colour. One that found somebody
+    /// out of sight is told by the rules as gone on past him.</summary>
+    private Landing LandingOf(Vector3 from, Vector3 end, Struck struck, string? id, int? soldier)
+    {
+        var landing = new Landing(end, SurfaceOf(struck, id, soldier)) { Lost = struck == Struck.Nothing };
+        if (struck == Struck.Ground) return landing with { Surface = Under(end), Normal = Vector3.Up };
+        if (struck == Struck.Wall && id is not null && Square(id, from) is { } square) landing = landing with { Normal = square };
+        if (struck != Struck.Wall || landing.Surface is Surface.Glass or Surface.Field || id is null || _site.Skin(id, end, from) is not { } skin) return landing;
+        return landing with { Surface = skin.Sheet ? Surface.Metal : Surface.Concrete, Paint = skin.Paint };
+    }
+
+    /// <summary>Straight out of a wall or a shut door, on the side of a place.</summary>
+    private Vector3? Square(string id, Vector3 side)
+    {
+        var (a, b) = _site.Site.Walls.FirstOrDefault(w => w.Id == id) is { } wall ? (wall.A, wall.B) : _site.Site.Doors.FirstOrDefault(d => d.Id == id) is { } door ? (door.A, door.B) : default;
+        var out_ = new Vector3((float)(b.Z - a.Z), 0f, (float)(a.X - b.X));
+        if (out_.LengthSquared() < 1e-6f) return null;
+        return out_.Normalized() * (out_.Dot(side - new Vector3((float)a.X, side.Y, (float)a.Z)) >= 0f ? 1f : -1f);
+    }
 
     private Surface SurfaceOf(Struck struck, string? id, int? soldier) => struck switch
     {
@@ -556,6 +591,7 @@ public sealed partial class Playback
 
         var target = first.End.ToVector();
         var shooter = Drawn(first.Shooter);
+        foreach (var id in rounds.Select(r => r.StruckSoldier).OfType<int>().Distinct()) if (Fate(id).Down && Drawn(id) is { } doomed) Doomed?.Invoke(doomed);
         Reveal(first.Muzzle.ToVector());
         Reveal(target);
 
@@ -675,22 +711,21 @@ public sealed partial class Playback
         };
     }
 
-    private readonly StandardMaterial3D _kept = ShotLine.Kept();
-
     private void Loose(ShotFired first, List<ShotFired> rounds, Vector3 muzzle, Actor? shooter)
     {
         using var part = Stalls.Of("play.loose");
+        _blast = null;
         _hud.ShowExchange(Tell(first, rounds, false));
-        var landings = rounds.Select(r => LandingOf(r.End.ToVector(), r.Struck, r.StruckId, r.StruckSoldier)).ToList();
+        var landings = rounds.Select(r => LandingOf(muzzle, r.End.ToVector(), r.Struck, r.StruckId, r.StruckSoldier)).ToList();
         var flight = _effects.Fire(GunOf(first.Weapon, first.Family), muzzle, landings, _stage.IsOurs(first.Shooter) ? MarkSide.Ours : MarkSide.Theirs);
         PastThem(GunOf(first.Weapon, first.Family), muzzle, rounds.Select((r, i) => (landings[i].At, r.StruckSoldier, !landings[i].Lost)), shooter);
+        Reach(GunOf(first.Weapon, first.Family), muzzle, rounds.Select(r => (r.End.ToVector(), r.StruckSoldier)).ToList());
         var hit = rounds.Any(r => r.StruckSoldier is not null);
         var ours = _stage.IsOurs(first.Shooter);
         HoldFor(flight, 4, () =>
         {
             _hud.UpdateExchange(Tell(first, rounds, true));
             _reaction = null;
-            for (var i = 0; i < rounds.Count; i++) AddChild(new ShotLine(muzzle, landings[i].At, ours, rounds[i].StruckSoldier is not null, _eye.Away));
             if (!hit && Drawn(first.Aimed) is { } missed) _hud.Pop(missed.Figure.HeadTop, "Miss", PopKind.Miss);
             if (!hit) _hud.AddLog(new LogLine($"{Capital(NameOf(first.Shooter))} fires at {NameOf(first.Aimed)}{(Drawn(first.Aimed) is null ? "" : " and misses")}.", ours ? LogKind.Ours : LogKind.Theirs));
             Hold(hit ? 0.1 : 0.35);
@@ -701,15 +736,12 @@ public sealed partial class Playback
     private void Glimpse(ShotGlimpsed s)
     {
         var from = s.From.ToVector();
-        var landing = LandingOf(s.End.ToVector(), s.Struck, null, s.StruckSoldier);
-        var to = landing.At;
+        var to = s.End.ToVector();
         Reveal(to);
-        _marks.Ripple(from, 4f, MarkSide.Theirs);
         // To the nearest of eight, in words and on the picture alike, and seen from where it went: no more is known of it than that.
         var wind = Mathf.PosMod(Mathf.Round(Bearings.From(to, from) / 45f) * 45f, 360f);
         _hud.AddLog(new LogLine($"A shot from the {Bearings.Words(wind)}.", LogKind.Warning));
-        PastThem(s.Family == Family.Energy ? Gun.EnergyRifle : Gun.GuardRifle, from, new[] { (to, s.StruckSoldier, !landing.Lost) }, null);
-        HoldFor(_effects.Fire(s.Family == Family.Energy ? Gun.EnergyRifle : Gun.GuardRifle, from, new[] { landing }, MarkSide.Theirs), 4, () =>
+        HoldFor(Arrival(s, wind), 4, () =>
         {
             var hurt = s.StruckSoldier is { } struck && _stage.IsOurs(struck) ? struck : (int?)null;
             var damage = _waiting.TakeWhile(i => i is not (Snapshot or ShotFired or ShotGlimpsed)).OfType<Hurt>().Where(h => h.Soldier == hurt).Sum(h => h.Damage);
@@ -721,10 +753,56 @@ public sealed partial class Playback
                     // Only what everybody can see: the man hit, or the hole. A round that hit nothing ends in the air behind whoever it was meant for, on the true line.
                     CameFrom = wind, TargetAt = s.StruckSoldier is { } h4 ? Drawn(h4)?.Chest : s.Struck == Struck.Nothing ? null : to,
                 });
-            AddChild(new ShotLine(from, to, false, s.StruckSoldier is not null, _eye.Away));
             Hold(0.25);
         });
     }
+
+    /// <summary>The last shot from somebody unseen: its wind, the way it was drawn, and when.</summary>
+    private (float Wind, float Bearing, double At)? _blind;
+
+    /// <summary>The last thing that went off, if nobody has fired since.</summary>
+    private (Vector3 Centre, double At)? _blast;
+
+    /// <summary>
+    /// The end of a round nobody saw fired, with what it does there. The bang is where the squad's ears put it, or at the flash if somebody saw that; if neither
+    /// is told, somewhere the way it seems to have come.
+    /// </summary>
+    internal Task Arrival(ShotGlimpsed s, float wind, bool afresh = false)
+    {
+        var to = s.End.ToVector();
+        var gun = s.Family == Family.Energy ? Gun.EnergyRifle : Gun.GuardRifle;
+        var now = _waiting.TakeWhile(i => i is not Snapshot).ToList();
+        var flash = now.OfType<ContactChanged>().Select(c => c.Contact).FirstOrDefault(c => _stage.IsOurs(c.Observer) && c is { How: LearnedBy.Flash, Blur: 0 });
+        var bang = now.OfType<NoiseHeard>().FirstOrDefault(n => !n.Friendly && n.Noise is NoiseKind.Shot or NoiseKind.Beam);
+
+        var same = !afresh && _blind is { } b && b.Wind == wind && _clock - b.At < TicksPerSecond ? b.Bearing : (float?)null;
+        var seems = Unseen.Of(wind, to, (float?)s.Face, same, _dice, _solids.Wall);
+        _blind = (wind, seems.Bearing, _clock);
+        _blast = null;
+
+        var heard = (flash is not null ? At(flash.Place) : bang is not null ? At(bang.Place) : to + Bearings.Ahead(seems.Bearing) * 30f) + Vector3.Up * 1.4f;
+        var landing = ArrivalOf(s, seems);
+        PastThem(gun, seems.From, new[] { (to, s.StruckSoldier, !landing.Lost) }, null);
+        Reach(gun, seems.From, new[] { (to, s.StruckSoldier) });
+        return _effects.Arrive(gun, seems.From, landing, heard, flash is not null, MarkSide.Theirs);
+    }
+
+    /// <summary>Holes are true, and the dust comes square off a wall; off anything else, back along the way it seemed to come.</summary>
+    private Landing ArrivalOf(ShotGlimpsed s, Unseen seems)
+    {
+        var end = s.End.ToVector();
+        if (s.Face is not { } face) return LandingOf(seems.To + seems.Way, end, s.Struck, null, s.StruckSoldier) is var plain && plain.Normal == Vector3.Zero ? plain with { Normal = seems.Way } : plain;
+        var here = new Rules.Sites.Point(end.X, end.Z);
+        var wall = _site.Site.Walls.Where(w => w.Foot + _site.GroundAt(end.X, end.Z) <= end.Y + 0.1).Select(w => (w.Id, Off: Plan.DistanceTo(w.A, w.B, here)))
+            .Concat(_site.Site.Doors.Select(d => (d.Id, Off: Plan.DistanceTo(d.A, d.B, here)))).Where(w => w.Off < 0.35).OrderBy(w => w.Off).Select(w => w.Id).FirstOrDefault();
+        return LandingOf(end + Bearings.Ahead((float)face), end, s.Struck, wall, s.StruckSoldier) with { Normal = Bearings.Ahead((float)face) };
+    }
+
+    /// <summary>Where a blow seemed to come from. A grenade strikes from where it burst; and somebody unseen, whom the rules do not name, is not to be found by how the man he hit goes down.</summary>
+    private Vector3 Blow(int? by, Actor hurt)
+        => _blast is { } burst && _clock - burst.At < TicksPerSecond ? burst.Centre
+            : by is { } id && _cast.Of(id) is { } known ? known.Feet
+            : hurt.Feet + Bearings.Ahead(_blind is { } b && _clock - b.At < 4 * TicksPerSecond ? b.Bearing : hurt.Bearing) * 5f;
 
     /// <summary>Whoever is in the picture and has a round go close by him, or into the wall beside him, ducks from it. It changes nothing but how he looks.</summary>
     private void PastThem(Gun gun, Vector3 muzzle, IEnumerable<(Vector3 End, int? Struck, bool Lands)> rounds, Actor? shooter)
@@ -769,17 +847,15 @@ public sealed partial class Playback
     private void Wound(Hurt h)
     {
         if (Drawn(h.Soldier) is not { } hurt) return;
-        var from = h.By is { } by && _cast.Of(by) is { } a ? a.Feet : hurt.Feet + Bearings.Ahead(hurt.Bearing);
-        if (h.HitPointsLeft > 0)
-        {
-            hurt.Figure.Hit(from);
-            Ear?.PlayAt(Cue.Hurt, hurt.Chest);
-        }
-        _hud.Pop(hurt.Figure.HeadTop, $"-{h.Damage}", PopKind.Damage);
+        var from = Blow(h.By, hurt);
+        // The round has mostly had its say already; this is for what nobody saw coming.
+        if (!_flinched.Remove(h.Soldier) && h.HitPointsLeft > 0) Hurts(hurt, from, null, h.Damage);
+        // Who goes down has one line, and it is that he is down.
+        if (h.HitPointsLeft <= 0 && _waiting.TakeWhile(i => i is not (Snapshot or ShotFired or ShotGlimpsed)).OfType<WentDown>().Any(d => d.Soldier == h.Soldier)) return;
         var ours = _stage.IsOurs(h.Soldier);
         var who = h.By is { } shooter ? $"{Capital(NameOf(shooter))} hits {NameOf(h.Soldier)} for {h.Damage}." : $"{Capital(NameOf(h.Soldier))} is hit for {h.Damage}.";
         _hud.AddLog(new LogLine(who, ours ? LogKind.Theirs : LogKind.Ours));
-        Hold(0.35);
+        Hold(0.2);
     }
 
     private void Knife(Knifed k)
@@ -788,6 +864,11 @@ public sealed partial class Playback
         {
             hand.Wanted = Bearings.From(hand.Feet, other.Feet, hand.Bearing);
             hand.Figure.Do(Deed.Use, 0.6f);
+        }
+        if (Drawn(k.Soldier) is { } struck)
+        {
+            Ear?.PlayAt(Cue.Knife, struck.Chest);
+            if (k.Struggled) Ear?.PlayAt(Cue.Struggle, struck.Chest);
         }
         var ours = _stage.IsOurs(k.By);
         if (!k.Down) _hud.AddLog(new LogLine($"{Capital(NameOf(k.By))} goes for {NameOf(k.Soldier)} with a knife and fails.", ours ? LogKind.Warning : LogKind.Theirs));
@@ -807,29 +888,38 @@ public sealed partial class Playback
             _hud.AddLog(new LogLine($"{Capital(NameOf(d.Soldier))} is found {(d.OutCold ? "out cold" : "dead")}.", LogKind.Ours));
             return;
         }
+        var told = _falling.Remove(d.Soldier);
         if (_cast.Of(d.Soldier) is not { } lost) return;
         var ours = _stage.IsOurs(d.Soldier);
-        var from = d.By is { } by && _cast.Of(by) is { } a ? a.Feet : lost.Feet + Bearings.Ahead(lost.Bearing);
-        _cast.Drop(lost, from, false);
-        if (!d.Quietly && !d.OutCold) Ear?.PlayAt(Cue.HurtLast, lost.Chest);
-        Ear?.Fall(GD.Randf() switch { < 0.5f => Part.Knees, < 0.8f => Part.Trunk, _ => Part.Limb }, Under(lost.Feet), lost.Feet);
-        _hud.Pop(lost.Figure.HeadTop, d.OutCold ? "Out cold" : "Down", PopKind.Killed);
-        _hud.AddLog(new LogLine($"{Capital(NameOf(d.Soldier))} is {(d.OutCold ? "out cold" : "down")}.", ours ? LogKind.Warning : LogKind.Ours));
+        // Out of the picture nothing is seen or heard of it.
+        if (!ours && !told && Drawn(d.Soldier) is null)
+        {
+            _cast.Drop(lost, lost.Feet + Bearings.Ahead(lost.Bearing), true);
+            return;
+        }
+        var from = Blow(d.By, lost);
+        if (!lost.Down) Falls(lost, from, null, 0, d.Quietly || d.OutCold);
+        var gone = d.OutCold ? "out cold" : "down";
+        _hud.AddLog(new LogLine(d.By is { } felled ? $"{Capital(NameOf(d.Soldier))} is {gone}, hit by {NameOf(felled)}." : $"{Capital(NameOf(d.Soldier))} is {gone}.", ours ? LogKind.Warning : LogKind.Ours));
         if (ours) _hud.Announce(new Banner("SOLDIER DOWN", NameOf(d.Soldier), BannerKind.Grave));
-        Hold(0.8);
+        // Long enough to see him go; he comes to rest while the turn goes on.
+        Hold(ours ? 0.8 : 0.45);
     }
 
     /// <summary>"The south road" at the end of a sentence.</summary>
     internal static string By(string? road) => string.IsNullOrEmpty(road) ? "" : $", by {char.ToLowerInvariant(road[0])}{road[1..]}";
 
-    private void Smoke(Rules.Grounds.Cloud cloud, bool grown)
-        => _effects.SetSmoke($"{cloud.Id}", cloud.Centre.ToVector(), (float)cloud.Radius, (float)cloud.Height, (x, z) => cloud.Over(new Rules.Sites.Point(x, z)), cloud.Density < 1, grown);
+    private readonly HashSet<int> _gases = new();
+
+    private void Smoke(Rules.Grounds.Cloud cloud, bool grown, bool gas = false)
+        => _effects.SetSmoke($"{cloud.Id}", cloud.Centre.ToVector(), (float)cloud.Radius, (float)cloud.Height, (x, z) => cloud.Over(new Rules.Sites.Point(x, z)), cloud.Density < 1, grown, gas);
 
     /// <summary>The smoke that stands already, as the squad knows it.</summary>
     public void SetSmoke(IEnumerable<Rules.Grounds.Cloud> clouds)
     {
         _effects.ClearAllSmoke();
         foreach (var cloud in clouds) Smoke(cloud, true);
+        foreach (var gas in _referee.View.Gas) { _gases.Add(gas.Cloud.Id); Smoke(gas.Cloud, true, true); }
     }
 
     private void Throw(GrenadeThrown g)
@@ -897,7 +987,8 @@ public sealed partial class Playback
         var cue = n.Noise switch
         {
             NoiseKind.Voice => Cue.RadioTheirs, NoiseKind.Door => Cue.DoorOpen, NoiseKind.Glass => Cue.GlassBreak, NoiseKind.Reload => Cue.Reload, NoiseKind.Pop => Cue.SmokePop,
-            NoiseKind.Footsteps => Cue.StepConcrete, _ => (Cue?)null,
+            NoiseKind.Footsteps => Cue.StepConcrete, NoiseKind.Work => Cue.DataCore, NoiseKind.Struggle => Cue.Struggle,
+            NoiseKind.Fall => Cue.LaidDown, NoiseKind.Canister => Cue.GasPop, NoiseKind.Cough => Cue.Cough, _ => (Cue?)null,
         };
         if (cue is { } heard) Ear?.PlayAt(heard, at + Vector3.Up, n.Noise == NoiseKind.Footsteps ? 6f : 0f);
         if (_stage.OwnOf(n.Listener) is { } listener)

@@ -289,6 +289,7 @@ public partial class HexTip : HudPart
             var kept = at.Intersection(new Rect2(12, 12, screen - new Vector2(24, 24)));
             cost += (at.Area - kept.Area) * 40;
             foreach (var other in Hud.Tags.Taken) cost += at.Intersection(other).Area;
+            foreach (var body in Hud.Tags.Bodies()) cost += at.Intersection(body).Area * 0.7f;
             if (man is { } m)
             {
                 cost += at.Intersection(m).Area * 20;

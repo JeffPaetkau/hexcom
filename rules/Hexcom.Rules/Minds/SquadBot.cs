@@ -117,7 +117,15 @@ public sealed partial class SquadBot : IMind
 
         // Hands on the thing we came for.
         var take = new UseOrder(mission.Core == CoreState.InPlace ? view.Field.Site.Places.FirstOrDefault(p => p.Kind == PlaceKind.Objective)?.Id : null);
-        if (mission.Core is CoreState.InPlace or CoreState.Dropped && mission.CoreAt is { } lies && _lay!.Metres(lies, me.Hex) < 2.5 && Can(view, take)) return (take, "takes the core");
+        if (mission.Core is CoreState.InPlace or CoreState.Dropped && mission.CoreAt is { } lies && _lay!.Metres(lies, me.Hex) < 2.5 && view.Plan(take) is { Allowed: true } hands)
+        {
+            // It is work, and takes all he has: not with somebody before him whom he could shoot, unless it is done with that. And on his knees.
+            var done = !hands.FreeNextTurn && hands.WorkLeft is null or 0;
+            if (done || _rash) return (take, "takes the core");
+            if (!threats.Any(t => t.Shootable && !futile.Contains(t.Id)))
+                return me.Stance == Stance.Standing && Can(view, new StanceOrder(Stance.Crouching)) ? (new StanceOrder(Stance.Crouching), "kneels at the core") : (take, "works at the core");
+        }
+
         if (Can(view, new LeaveOrder()) && (me.CarriesCore || mission.Core == CoreState.Out || (mission.Core == CoreState.Carried && Reach(mission) is { } c0 && _lay!.Metres(c0, me.Hex) < 6)))
             return (new LeaveOrder(), "gets out");
 
@@ -227,9 +235,11 @@ public sealed partial class SquadBot : IMind
         }
 
         // One or two go in for it; the others stand where they can see the doors.
-        var taker = squad.OrderBy(s => _lay!.Flood(core)[s.Hex] + (s.Role == Role.Marksman ? 100 : 0)).First();
-        room = taker == me ? 0.5 : 7;
-        pull = Math.Max(taker == me ? 0.9 : 0.5, hurry ? 0.8 : 0);
+        // Two while there is much left to do and nobody to be seen: the second goes on where the first has run out of points.
+        var hands = !_rash && mission.WorkLeft > 40 && !threats.Any(t => t.Fresh) ? 2 : 1;
+        var takes = squad.OrderBy(s => _lay!.Flood(core)[s.Hex] + (s.Role == Role.Marksman ? 100 : 0)).Take(hands).Contains(me);
+        room = takes ? 0.5 : 7;
+        pull = Math.Max(takes ? 0.9 : 0.5, hurry ? 0.8 : 0);
         return core;
     }
 

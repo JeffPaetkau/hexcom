@@ -38,18 +38,22 @@ public sealed class CommandLine
         Force = Text("--force") switch { "trainees" => 0, "specialists" => 1, _ => null };
         Difficulty = Text("--difficulty") switch { "easy" => 0, "hard" => 2, "normal" => 1, _ => null };
         Way = Text("--way");
+        Tip = Text("--tip");
         SoundTest = Text("--sound-test");
-        SoundCheck = Has("--sound-check") || SoundTest is not null;
+        SoundCheck = Has("--sound-check") || Has("--unseen-test") || SoundTest is not null;
         Careful = Has("--careful") || Has("--switch");
         Switch = Has("--switch");
         SmokeFirst = Has("--smoke-first");
         Again = Int("--again") ?? 0;
-        SkipBriefing = Has("--skip-briefing") || Has("--sound-test");
+        SkipBriefing = Has("--skip-briefing") || Has("--sound-test") || Has("--film-shots") || Has("--unseen-test");
         Trials = Has("--trials");
         HandTest = Has("--hand-test") || Has("--behind-test");
         WallWatch = Has("--wall-watch");
         FilmVaults = Has("--film-vaults");
         FilmDucks = Has("--film-ducks");
+        FilmKills = Has("--film-kills");
+        FilmShots = Has("--film-shots");
+        UnseenTest = Has("--unseen-test");
         Behind = Has("--behind");
         CameraWatch = Has("--camera-watch");
         NoHud = Has("--no-hud");
@@ -73,6 +77,9 @@ public sealed class CommandLine
 
     /// <summary>Take the picture when the soldier's panel or a sign over somebody first says this.</summary>
     public string? When { get; }
+
+    /// <summary>A tip to have in the picture, by its name in <see cref="Tips"/>; a scene entered in the middle has none otherwise.</summary>
+    public string? Tip { get; }
 
     /// <summary>Seconds between the pictures of a whole match.</summary>
     public float? ShotEvery { get; }
@@ -134,6 +141,12 @@ public sealed class CommandLine
     /// <summary>Write the sounds of a raid to this file, in about a minute, and quit.</summary>
     public string? SoundTest { get; }
 
+    /// <summary>Shots and what they hit, staged and drawn picture by picture.</summary>
+    public bool FilmShots { get; }
+
+    /// <summary>Whether anything drawn or heard of a shot from somebody unseen leads back to him.</summary>
+    public bool UnseenTest { get; }
+
     /// <summary>The way in: gate, gap, rear or pad.</summary>
     public string? Way { get; }
 
@@ -161,6 +174,9 @@ public sealed class CommandLine
     /// <summary>Pictures of whoever ducks from something, for a second and a half.</summary>
     public bool FilmDucks { get; }
 
+    /// <summary>Every frame of everybody who is shot down in the picture, from before the shot until he lies still; with Godot's own <c>--fixed-fps 30</c> a film.</summary>
+    public bool FilmKills { get; }
+
     /// <summary>With the camera behind the soldier, whatever the settings say.</summary>
     public bool Behind { get; }
 
@@ -176,7 +192,7 @@ public sealed class CommandLine
     public bool Headless { get; }
 
     /// <summary>A run nobody is sitting at: windowed, out of the way, silent, and it quits by itself.</summary>
-    public bool Unattended => Auto || SoundTest is not null || Shot is not null || ShotEvery is not null || Scenario is not null || Measure || Headless || HandTest || Trials || QuitTest is not null;
+    public bool Unattended => Auto || FilmShots || UnseenTest || SoundTest is not null || Shot is not null || ShotEvery is not null || Scenario is not null || Measure || Headless || HandTest || Trials || QuitTest is not null;
 
     private bool Has(string flag) => Array.IndexOf(_args, flag) >= 0;
 

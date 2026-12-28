@@ -35,7 +35,7 @@ public partial class Soldier : Node3D
     private WeaponSpec _weapon = WeaponSpec.Of(WeaponKind.EnergyCarbine);
     private SoldierBody? _body;
     private Motion? _motion;
-    private Motion? _fallen;
+    private FallMotion? _fallen;
 
     private Pose _slow, _pose, _shown;
     private bool _started;
@@ -50,10 +50,6 @@ public partial class Soldier : Node3D
     private float _drivenIdle;
     private Vector3 _drivenAt, _drivenDir;
     private float _drivenYaw, _drivenPace;
-
-    private bool _gunLoose;
-    private Transform3D _gunAt = Transform3D.Identity;
-    private Vector3 _gunSpeed, _gunSpin;
 
     public Soldier() => _gait = new Gait(_feet);
 
@@ -109,17 +105,17 @@ public partial class Soldier : Node3D
     public SoldierStance Stance { get; private set; } = SoldierStance.Standing;
     public SoldierMood Mood { get; private set; } = SoldierMood.Relaxed;
     public bool Busy => _motion != null || _queue.Count > 0;
-    public bool Dead => _fallen != null;
+    public bool Dead => _fallen != null || _dying != null;
     public bool Aiming => _target != null;
 
     /// <summary>Compass bearing he faces, degrees clockwise from north (-Z).</summary>
     public float Bearing => Mathf.PosMod(-Mathf.RadToDeg(Yaw), 360);
 
     /// <summary>The end of the barrel, in the world.</summary>
-    public Vector3 MuzzlePosition => ToGlobal(GunNow * _weapon.Muzzle);
+    public Vector3 MuzzlePosition => ToGlobal(_solver.Gun * _weapon.Muzzle);
 
     /// <summary>The way the barrel points, in the world.</summary>
-    public Vector3 MuzzleDirection => (GlobalBasis * -GunNow.Basis.Z).Normalized();
+    public Vector3 MuzzleDirection => (GlobalBasis * -_solver.Gun.Basis.Z).Normalized();
 
     /// <summary>The right palm: where a grenade is held.</summary>
     public Vector3 HandPosition => ToGlobal(_solver.PalmOf(true).Origin);
@@ -278,23 +274,144 @@ public partial class Soldier : Node3D
 
     /// <summary>Falls, whatever he was doing, away from where the shot came from, and stays down.</summary>
     /// <param name="from">The direction to the shooter, in the world.</param>
-    public Task Die(Vector3 from, int variant = 0)
+    public Task Die(Vector3 from, int variant = 0) => Die(new Wound(GlobalPosition + (from.LengthSquared() < 1e-4f ? -GlobalBasis.Z : from.Normalized()) * 12 + Vector3.Up * 1.3f), variant);
+
+    /// <summary>The same, knowing where he was hit. <see cref="Instant"/>: he lies there already.</summary>
+    public Task Die(Wound wound, int variant = 0)
     {
         if (_fallen != null) return _fallen.Done.Task;
-        Cancel();
-        _target = null; _driven = false; _gait.Stop();
-        StayOut();
-        Vector3 local = GlobalBasis.Inverse() * from; local.Y = 0;
-        _fallen = FallClear(local.LengthSquared() < 1e-4f ? Vector3.Forward : local.Normalized(), variant);
-        return Start(_fallen);
+        if (_dying != null) return _died.Task;
+        _died = new TaskCompletionSource();
+        _luck.Seed = (ulong)(_seed * 1000) * 31 + (ulong)variant * 7919 + (ulong)Mathf.Abs(GlobalPosition.X * 97 + GlobalPosition.Z * 389);
+        // One in four gets a step in first; not from a knee, on his way, or out round a corner, and not when it is his head.
+        bool steps = !Instant && wound.Blast <= 0 && Stance == SoldierStance.Standing && !_gait.Active && _motion?.Share == null && !Leaning && !Seated && _close <= 0 && _luck.Randf() < 0.28f
+            && (wound.At is not { } at || at.Y < ToGlobal(_solver.Joints[Rig.Neck]).Y && at.Y > ToGlobal(_solver.Joints[Rig.Pelvis]).Y - 0.05f);
+        (_dying, _dies) = (wound, 0);
+        if (steps)
+        {
+            Flinch(wound.From - GlobalPosition, 0.85f, wound.At);
+            _dies = _luck.RandfRange(0.24f, 0.46f);
+        }
+
+        if (_dies <= 0) Collapses();
+        if (Instant && _fallen is { } fallen) { fallen.Finish(this); fallen.Write(GlobalTransform, Scale.X, _solver); Draw(); End(fallen); }
+        return _died.Task;
     }
+
+    /// <summary>What the first man to fall would otherwise wait for, on whatever thread has the time.</summary>
+    public static void Prepare() => Collapse.Prepare();
+
+    /// <summary>Whether those who are hit bleed at all.</summary>
+    public static bool Blood { get => _blood; set { if (_blood == value) return; _blood = value; foreach (Soldier s in Ways.There) s._bled = -1; } }
+
+    private static bool _blood = true;
+    private readonly (int Bone, Vector3 In, float Wide, float Takes, float Age)[] _wounds = new (int, Vector3, float, float, float)[2];
+    private int _bleeds;
+    private float _bled = -1;
+
+    /// <summary>A stain comes on his cloth where he was hit, and spreads.</summary>
+    /// <param name="wide">How far it gets, metres, and in how many seconds.</param>
+    public void Bleed(Vector3 from, Vector3? at, float wide, float seconds)
+    {
+        Vector3 place = at is { } known ? ToLocal(known) : _solver.Joints[Rig.Chest] + new Vector3(_luck.RandfRange(-0.12f, 0.12f), _luck.RandfRange(-0.15f, 0.12f), 0), side = ToLocal(from) - place;
+        side.Y *= 0.3f;
+        // On the nearest part of him, on the side it came from: where the rules have him hit is somewhere inside him.
+        (int bone, float least, Vector3 on) = (Rig.Chest, float.MaxValue, _solver.Joints[Rig.Chest]);
+        foreach (int i in Collapse.Bones)
+        {
+            if (i is Rig.Head or Rig.Neck or Rig.HandL or Rig.HandR or Rig.FootL or Rig.FootR) continue;
+            Vector3 end = i == Rig.Chest ? _solver.Joints[Rig.Neck] : i == Rig.Pelvis ? _solver.Joints[Rig.Spine] : _solver.Joints[i + 1], near = Geometry3D.GetClosestPointToSegment(place, _solver.Joints[i], end);
+            float far = near.DistanceTo(place) - (i <= Rig.Chest ? 0.13f : 0.06f);
+            if (far < least) (bone, least, on) = (i, far, near);
+        }
+
+        Vector3 out_ = side - (on - place); out_ = side.LengthSquared() < 1e-4f ? Vector3.Forward : side.Normalized();
+        Vector3 off = (place - on).LimitLength(bone <= Rig.Chest ? 0.09f : 0.02f);
+        on += off + out_ * (bone <= Rig.Chest ? 0.12f : 0.06f);
+        _wounds[_bleeds++ % 2] = (bone, _solver.Turns[bone].Transposed() * (on - _solver.Joints[bone]), wide, seconds, 0);
+        _bled = -1;
+    }
+
+    /// <summary>Once he lies still, the place on the ground under his worst wound.</summary>
+    public Vector3? Bleeds => _fallen is not { Body.Asleep: true } || _bleeds == 0 ? null : ToGlobal(Where(_wounds[(_bleeds - 1) % 2])) is var at && Lie is { } lie ? at with { Y = lie(at) } : at;
+
+    private Vector3 Where((int Bone, Vector3 In, float, float, float) w) => _solver.Joints[w.Bone] + _solver.Turns[w.Bone] * w.In;
+
+    /// <summary>The stains go where he goes, and spread a while.</summary>
+    private void Soaks(float seconds)
+    {
+        if (_bleeds == 0 || _body == null || Dead && _bled > 20) return;
+        _bled = Mathf.Max(0, _bled) + seconds;
+        for (int i = 0; i < Mathf.Min(_bleeds, 2); i++)
+        {
+            ref var w = ref _wounds[i];
+            w.Age += seconds;
+            float much = w.Takes <= 0 ? 1 : 0.28f + 0.72f * (1 - Mathf.Exp(-3 * w.Age / w.Takes));
+            Vector3 at = Where(w);
+            _body.Soak(i, new Vector4(at.X, at.Y, at.Z, Blood ? w.Wide * much : 0));
+        }
+    }
+
+    /// <summary>Falling, a part of him meets the ground: 0 his knees, 1 his trunk, 2 an arm or his head, 3 his weapon; where, and at how many metres a second.</summary>
+    public Action<int, Vector3, float>? Lands { get; set; }
+
+    /// <summary>For checks: his body as it falls.</summary>
+    internal Collapse? Fell => _fallen?.Body;
+
+    private Wound? _dying;
+    private float _dies;
+    private TaskCompletionSource _died = new();
+
+    /// <summary>What stands near a place, for him to fall against.</summary>
+    public Func<Vector3, IReadOnlyList<Block>>? Things { get; set; }
+
+    // How he was a frame ago, to know how fast every part of him was going.
+    private readonly Vector3[] _wasJoints = new Vector3[Rig.Count];
+    private readonly Basis[] _wasTurns = new Basis[Rig.Count];
+    private Transform3D _wasAt, _wasGun;
+    private float _between;
+
+    private void Remember(float dt)
+    {
+        Array.Copy(_solver.Joints, _wasJoints, Rig.Count); Array.Copy(_solver.Turns, _wasTurns, Rig.Count);
+        (_wasAt, _wasGun, _between) = (GlobalTransform, _solver.Gun, dt);
+    }
+
+    /// <summary>From here on nothing holds him: whatever he was at ends where it is, in the pose and at the speed he has.</summary>
+    private void Collapses()
+    {
+        Wound wound = _dying!.Value;
+        Vector3[] joints = new Vector3[Rig.Count], before = new Vector3[Rig.Count];
+        Quaternion[] turns = new Quaternion[Rig.Count], turned = new Quaternion[Rig.Count];
+        Transform3D now = GlobalTransform, old = _wasAt;
+        Quaternion q = now.Basis.Orthonormalized().GetRotationQuaternion(), o = old.Basis.Orthonormalized().GetRotationQuaternion();
+        bool known = _between > 0 && !Instant && old.Origin.DistanceTo(now.Origin) < 0.5f;
+        for (int i = 0; i < Rig.Count; i++)
+        {
+            (joints[i], turns[i]) = (now * _solver.Joints[i], q * _solver.Turns[i].Orthonormalized().GetRotationQuaternion());
+            (before[i], turned[i]) = known ? (old * _wasJoints[i], o * _wasTurns[i].Orthonormalized().GetRotationQuaternion()) : (joints[i], turns[i]);
+        }
+
+        Transform3D gun = now * _solver.Gun, gunWas = known ? old * _wasGun : gun;
+        float floor = Lie?.Invoke(joints[Rig.Pelvis]) ?? FloorHeight;
+        Func<Vector3, float> ground = Lie ?? (_ => floor);
+        IReadOnlyList<Block> things = Things?.Invoke(GlobalPosition) ?? Array.Empty<Block>();
+        var body = new Collapse(joints, turns, before, turned, _between, gun, gunWas, _weapon, _shown.LeftOn > 0.5f, _shown.RightOn > 0.5f && _shown.Slung < 0.5f, Scale.X, _solver.Behind, wound, ground, things, floor, _luck.Seed);
+
+        Cancel();
+        _target = null; _driven = false; _gait.Stop(); _dying = null;
+        _fallen = new FallMotion(body, _solver);
+        _motion = null;
+    }
+
+    private void End(FallMotion fallen) { fallen.Done.TrySetResult(); _died.TrySetResult(); }
 
     /// <summary>Gets a fallen man back on his feet at once: for a battle started again.</summary>
     public void Revive()
     {
         ForgetLean();
         _gait.Limps(0, 0);
-        _fallen = null; _motion = null; _gunLoose = false; _started = false; _walking = 0;
+        _fallen = null; _dying = null; _motion = null; _started = false; _walking = 0;
         Settle();
     }
 
@@ -374,14 +491,6 @@ public partial class Soldier : Node3D
 
     private static Vector3 AnkleOver(Vector3 ball, float yaw) => ball + Rig.Turn(0, yaw, 0) * new Vector3(0, 0, Rig.BallAhead);
 
-    internal void DropGun()
-    {
-        if (_gunLoose) return;
-        _gunLoose = true; _gunLies = 0; _gunAt = GlobalTransform * _solver.Gun;
-        _gunSpeed = GlobalBasis * new Vector3(_luck.RandfRange(-0.7f, 0.7f), 0.6f, _luck.RandfRange(-1.4f, -0.5f));
-        _gunSpin = new Vector3(_luck.RandfRange(-2, 2), _luck.RandfRange(-3, 3), 3.5f);
-    }
-
     // ---- the clock ---------------------------------------------------------------------------------------------------
 
     public override void _Ready()
@@ -408,8 +517,18 @@ public partial class Soldier : Node3D
         Vector3 from = _fedAt, to = _drivenAt;
         _leapt = _driven && Flat(to - from) > (_drivenMoving ? Mathf.Max(1.2f, 3 * _drivenPace * seconds) : 1);
         if (_leapt) from = to;
-        for (int i = 1; i <= steps; i++)
+        if (_fallen != null)
         {
+            // Lying there he costs nothing.
+            if (_fallen.Body.Asleep) { Soaks(seconds); return; }
+            for (int i = 0; i < steps; i++) Tick(dt / steps, act, life);
+            Draw();
+            return;
+        }
+
+        for (int i = 1; i <= steps && _fallen == null; i++)
+        {
+            Remember(dt / steps);
             StepBack();
             if (_driven) Drive(from.Lerp(to, i / (float)steps), dt / steps, life);
             Tick(dt / steps, act, life);
@@ -495,6 +614,16 @@ public partial class Soldier : Node3D
     private void Tick(float dt, float act, float life)
     {
         _clockOfLife += life;
+        if (_dying != null && (_dies -= life) <= 0) Collapses();
+        if (_fallen is { } fallen)
+        {
+            if (fallen.Body.Asleep) return;
+            bool done = fallen.Step(this, life);
+            fallen.Write(GlobalTransform, Scale.X, _solver);
+            if (done) End(fallen);
+            return;
+        }
+
         FeelTheWall(life);
         TakeAWay();
         Idle(life);
@@ -507,12 +636,11 @@ public partial class Soldier : Node3D
         }
 
         Motion? finished = null;
-        if (_motion is { } m && m.Step(this, m.Share is { } share ? Mathf.Max(0, share * m.Whole - m.Time) : m == _fallen ? life * 1.1f : m.OnTheClock ? dt : act)) finished = m;
+        if (_motion is { } m && m.Step(this, m.Share is { } share ? Mathf.Max(0, share * m.Whole - m.Time) : m.OnTheClock ? dt : act)) finished = m;
 
         if (!_driven && _fallen == null) StandOff(Ground0, 0, dt);
         PutAside();
         LeanOn(dt);
-        SlideAsHeFalls(dt);
         MindTheWall(dt);
 
         // Turning: quick to start and gentle to stop; the boots follow by stepping.
@@ -543,7 +671,7 @@ public partial class Soldier : Node3D
 
         if (_fallen == null) Live(ref p, life);
         if (_motion is { } now) now.Shape(this, ref p);
-        else if (_fallen is { } f) f.Shape(this, ref p);
+        TurnAShoulder(ref p);
         Curb(ref p, dt);
         GuardWeapon(ref p, dt);
         LeanPose(ref p);
@@ -580,7 +708,6 @@ public partial class Soldier : Node3D
         if (Squeeze()) _solver.Solve(p, Boot(0), Boot(1), _weapon, aim, _kick);
         _solver.Settle();
         _shown = p;
-        if (_gunLoose) GunFalls(life);
 
         if (finished == null) return;
         if (_motion == finished) _motion = null;
@@ -599,7 +726,7 @@ public partial class Soldier : Node3D
     {
         for (int i = 0; i < Rig.Count; i++) yield return (Rig.Names[i], ToGlobal(_solver.Joints[i]));
         yield return ("Eye", EyePosition);
-        for (int i = 0; i <= 6; i++) yield return ("Weapon", ToGlobal(GunNow * (_weapon.Butt with { Y = _weapon.Muzzle.Y }).Lerp(_weapon.Muzzle, i / 6f)));
+        for (int i = 0; i <= 6; i++) yield return ("Weapon", ToGlobal(_solver.Gun * (_weapon.Butt with { Y = _weapon.Muzzle.Y }).Lerp(_weapon.Muzzle, i / 6f)));
     }
 
     /// <summary>For the demo's checks: where a boot that bears on the ground is really drawn, in the world; null while it is in the air.</summary>
@@ -643,36 +770,9 @@ public partial class Soldier : Node3D
         return (foot, hand, ankle);
     }
 
-    private Transform3D GunNow => _gunLoose ? GlobalTransform.AffineInverse() * (_gunLies > 0.6f ? _gunAt : _gunAt * new Transform3D(new Basis(Vector3.Back, 0.30f * Mathf.Sin(_gunLies * 14.5f) * Mathf.Exp(-_gunLies / 0.15f)), Vector3.Zero)) : _solver.Gun;
-
-    /// <summary>Seconds since it came to the ground: it rocks there, once over and back.</summary>
-    private float _gunLies;
-
-    private void GunFalls(float dt)
-    {
-        float floor = GlobalPosition.Y + 0.035f;
-        if (_gunAt.Origin.Y > floor)
-        {
-            _gunSpeed += Vector3.Down * 9.8f * dt;
-            _gunAt.Origin += _gunSpeed * dt;
-            Vector3 turn = _gunSpin * dt;
-            if (turn.Length() > 1e-5f) _gunAt.Basis = new Basis(turn.Normalized(), turn.Length()) * _gunAt.Basis;
-        }
-
-        float near = Mathf.Clamp(1 - (_gunAt.Origin.Y - floor) / 0.35f, 0, 1);
-        if (near <= 0) return;
-        // It ends flat on its side.
-        Vector3 along = -_gunAt.Basis.Z; along.Y = 0;
-        if (along.LengthSquared() < 1e-3f) along = Vector3.Forward;
-        Vector3 z = -along.Normalized(), x = Vector3.Up * (_gunAt.Basis.X.Y >= 0 ? 1 : -1);
-        var flat = new Basis(x, z.Cross(x), z);
-        _gunAt.Basis = _gunAt.Basis.Orthonormalized().Slerp(flat, 1 - Mathf.Exp(-dt * 26 * near)) * Basis.FromScale(Scale);
-        if (_gunAt.Origin.Y < floor) { _gunAt.Origin.Y = floor; _gunSpeed = Vector3.Zero; }
-        if (_gunAt.Origin.Y <= floor + 0.001f) _gunLies += dt;
-    }
-
     private void Draw()
     {
+        Soaks((float)GetProcessDeltaTime());
         using var part = Stalls.Of("soldier.draw");
         if (_body is { } body && Lie is { } lie && (_lay is not { } was || was.Origin.DistanceSquaredTo(GlobalPosition) > 0.002f || was.Basis.Z.Dot(GlobalBasis.Z) < 0.995f))
         {
@@ -680,7 +780,7 @@ public partial class Soldier : Node3D
             Vector3 at = GlobalPosition, x = GlobalBasis.X.Normalized() * 0.6f, z = GlobalBasis.Z.Normalized() * 0.6f;
             body.Slope = new Vector2(lie(at + x) - lie(at - x), lie(at + z) - lie(at - z)).Clamp(-0.9f, 0.9f) / 1.2f;
         }
-        _body?.Write(_solver, GunNow, (FloorHeight - GlobalPosition.Y) / Scale.Y);
+        _body?.Write(_solver, _solver.Gun, (FloorHeight - GlobalPosition.Y) / Scale.Y);
     }
 
     /// <summary>The floor under him in the world: where he stands, or the ground below a ladder or a leap.</summary>

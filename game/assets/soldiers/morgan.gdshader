@@ -12,7 +12,13 @@ uniform float dressed = 1.0;                                              // 0: 
 // The numbers are soldier.gdshader's, so that whoever sets them need not know which of the two he has.
 instance uniform float stout : instance_index(10) = 0.0;
 
-void vertex() { VERTEX += NORMAL * stout * smoothstep(12.0, 40.0, length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)); }
+instance uniform vec4 soaked : instance_index(11) = vec4(0.0);
+instance uniform vec4 soaked2 : instance_index(12) = vec4(0.0);
+varying vec3 spot;
+
+float soak(vec4 from, float weave) { return from.w <= 0.0 ? 0.0 : 0.85 * smoothstep(1.15, 0.55, length(spot - from.xyz) / from.w + weave); }
+
+void vertex() { spot = VERTEX; VERTEX += NORMAL * stout * smoothstep(12.0, 40.0, length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)); }
 
 void fragment() {
 	vec4 o = texture(orm, UV);
@@ -33,4 +39,10 @@ void fragment() {
 	METALLIC = o.b;
 	SPECULAR = mix(o.a, 0.22, max(cloth, gear));
 	NORMAL_MAP = texture(relief, UV).rgb;
+	if (soaked.w + soaked2.w > 0.0) {
+		float weave = (texture(print_, UV * 14.0).g - 0.12) * 2.0;
+		float s = max(soak(soaked, weave), soak(soaked2, weave));
+		ALBEDO = mix(ALBEDO, ALBEDO * vec3(0.26, 0.10, 0.09) + vec3(0.010, 0.001, 0.001), s);
+		ROUGHNESS = mix(ROUGHNESS, 0.6, s);
+	}
 }

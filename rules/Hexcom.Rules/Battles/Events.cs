@@ -102,15 +102,28 @@ public sealed record ShotFired(int Shooter, int Aimed, WeaponFamily Family, stri
 }
 
 /// <summary>A round seen from the wrong end: a crack and a hole in a wall, from over there somewhere.</summary>
-/// <param name="From">A rough point it came from; for a beam, the point the line was first seen.</param>
-public sealed record ShotGlimpsed(WeaponFamily Family, Spot From, Spot End, Struck Struck, int? StruckSoldier) : BattleEvent;
+/// <param name="From">Which of the eight winds it came from, as a point that way from where it ended. Never on the round's own line: that would lead straight back to him.</param>
+public sealed record ShotGlimpsed(WeaponFamily Family, Spot From, Spot End, Struck Struck, int? StruckSoldier) : BattleEvent
+{
+    /// <summary>For a wall: the bearing the side faces that was hit, which anybody can see by the hole.</summary>
+    public double? Face { get; init; }
 
+    /// <summary>All that is told of where a round came from that ended here.</summary>
+    public static Spot Somewhere(Spot muzzle, Spot end)
+    {
+        var (x, z) = Bearing.Vector(Math.Round((Bearing.Of(end.Plan, muzzle.Plan) ?? 0) / 45) * 45);
+        return new Spot(end.X + 20 * x, end.Y, end.Z + 20 * z);
+    }
+}
+
+/// <param name="By">Who did it, for a side that sees him; null for one that does not.</param>
 public sealed record Hurt(int Soldier, int Damage, int HitPointsLeft, int? By) : BattleEvent
 {
     /// <summary>He made no sound. He is down, then: the <see cref="WentDown"/> follows.</summary>
     public bool Quietly { get; init; }
 }
 
+/// <param name="By">As for <see cref="Hurt"/>.</param>
 /// <param name="FoundSo">He fell unseen by this side, which has just come upon him.</param>
 public sealed record WentDown(int Soldier, int? By, bool FoundSo = false) : BattleEvent
 {
@@ -205,6 +218,9 @@ public enum NoiseKind
 
     /// <summary>Somebody hurt cries out. Told only to a side that did not see him hurt. It says neither who nor how badly: a contact of his moves there, and no new one is made.</summary>
     Cry,
+
+    /// <summary>Metal on metal: somebody working at the core.</summary>
+    Work,
 }
 
 /// <summary>A side heard something it could not see being done.</summary>
@@ -269,6 +285,13 @@ public sealed record AlarmCut(string PanelId, int By) : BattleEvent;
 public sealed record ReliefArrived(IReadOnlyList<int> Soldiers, string? From = null) : BattleEvent;
 
 // ---- the mission ----
+
+/// <summary>Somebody has worked at the core in its stand. Once nothing is left <see cref="CoreTaken"/> comes with it.</summary>
+/// <param name="Left">Points of work still to do.</param>
+public sealed record CoreLoosened(int By, int Left) : BattleEvent;
+
+/// <summary>Somebody has started on the locked stand. He has the core as his next turn begins (<see cref="CoreTaken"/>), if he is still up and at it.</summary>
+public sealed record CoreUnlocking(int By) : BattleEvent;
 
 public sealed record CoreTaken(int By) : BattleEvent;
 

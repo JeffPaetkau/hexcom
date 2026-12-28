@@ -10,14 +10,60 @@ and who knows what feels like a real operation: do not explain it away. Too cart
 [look.md](look.md), and **the soldiers matter more than the setting**. Different speeds and abilities, or a loadout screen, come later.
 Time must be felt to pass when others act unseen.
 
+**Version ten (27 December, 1:20 PM, tag `tonight-joined-10`), not yet judged by Jeff**
+- The camera behind the soldier (M) is locked 60 cm behind his head: the player sees what he sees. The pointer at the picture's edge turns his head up to
+  60 degrees, free; the right click turns his body. The free camera is still the default.
+- The station of about 2060: transport with ducted fans, radar dome, closed vehicles, server cells.
+- Falls worked out from the man's own pose and speed; no line in the air after a shot, a flat short muzzle smoke, impacts in the colour of what is hit.
+- At 4K 53 to 60 fps in a firefight and 58 to 60 inside with the PC busy; the first broken window costs a third of a second (mended in the next).
+
+**Version nine (noon, `tonight-joined-9b`), not yet judged by Jeff**
+- Icons, a coloured briefing, health bars, the way out as a marked area with its reason in words; door and window frames stand when walls are down.
+- "Screen: Plain / Slate" in Options: the slate is the screen of 2060, a proposal; plain is the default until Jeff chooses.
+- Guards who know of him lose a man less easily; one reaction shot between a man's turns; he turns to the door he opens; End turn is remembered while he walks.
+- Recordings for wind, doors, glass, cloth, reloads, radio; a different rifle for each side.
+
+**Decided by Jeff on 27 December, afternoon; not begun, work is paused until Jeff says continue**
+1. *Moving by keys in the locked view*: W a step forward, A and D forward to the left and right, S back, Q and E turn a sixth. Holding W walks on and stops by itself
+   when somebody new is seen, somebody notices him or he is shot at. The next step's place, price and danger show at his feet. "We'll try." Clicking stays in the free view.
+2. *Paces*: today's walk (5 AP a metre) becomes the run, walking gets dearer (agreed). First guesses, AP a metre / heard from: sprint 3 / 20 m, run 5 / 12 m, walk 7 / 6 m,
+   crouch 9 / 2.5 m, crawl 15 / 1 m. Sprint: no shots or reactions that turn, sees ahead only, a turn of rest after it, not with the core. Same for guards.
+   Walk, run and crouch first, measured against the runner bot; then sprint; crawling last (its own movement, low eyes, a body over two hexes).
+3. *Four views*: each of the four has a camera. The active one fills the screen; End turn shrinks it to its quarter and the enemy's turns play out in all four, seen or not;
+   then the next one's view grows. A turn nobody sees or hears takes a short fixed time, with a key to hurry. A man down: his quarter goes dark. A reaction: his view grows.
+   *The turn order shows every enemy*, the unfound ones as "Unknown" without name, role or place. A kill shows there at once, even if nobody saw it (Jeff; may change).
+   *Whoever dies leaves the turn order in a short animation* (Jeff): his marker is struck through and drains of colour, folds away, and the others close up. Ours and theirs.
+   The locked view becomes the main one, the free one a map for planning. First of all a measurement: four views at 4K.
+4. *Chatterbox* (voices) may be downloaded: built-in or invented voices only. 5. Plain or Slate: Jeff is not sure; plain stays the default, both stay.
+**Measured in the night of 27 December** (6,720 raids by bots, trainees, `quiet-minds` 60f614d, 320 a figure, so give or take 5 points; won, careful bot / bot that only runs)
+
+   | AP a metre, both sides | Easy | Normal | Hard |
+   |---|---|---|---|
+   | 5 (today) | 79 % / 49 % | 58 % / 41 % | 23 % / 12 % |
+   | 6 | 76 % / 39 % | 55 % / 26 % | 16 % / 9 % |
+   | 7 | 63 % / 29 % | 48 % / 16 % | 12 % / 4 % |
+
+   Every step was dearer there: a run that stays at 5 gives the runner his old odds back. So run about 6 and walk about 7, then measure with real paces. Hard is too hard.
+   The gate is much the hardest way in (36 % on Normal, the others 56 to 71 %). Keeping all unspent points for reactions instead of 70 %: no gain (55 / 35).
+   Without knife, pistol and gas 56 %: the bot hardly uses them. Version ten without a window: 300 raids, no error, no crash, no hang.
+   *Four views at 4K* (branch `four`, `--four`): one view 71 to 76 frames a second, four 37, the active one always and the other three every third frame 70, every second 58.
+   *Voices*: Chatterbox in `E:/hexcom-wt/material/voice` (`say.py`), 32 lines, its own voice made into four; waits for Jeff's ear. It is no longer maintained by its makers.
+
+Order: 1 with walk, run and crouch, and the measurement for 3; then 3; then the rest of eleven. Also next: guards who keep points for a shot, a core guard who
+answers smoke (two smokes and a run won a raid without a shot).
+
+**Coming**: ten-b: who shot at whom, nothing that tells an unseen shooter's place. Eleven: quiet kills (knife, silenced pistol, gas), guards who know only what they
+can know, men who go round each other, rooms with ceilings and lamps. Then the armour and rifles of 2060. **Open**: running still beats fighting (a bot that only
+runs wins 57 of 160 on Normal, the careful one 90); what was tried is in design.md under Running once branch `rules` is merged.
+
 **New since then, not yet judged by Jeff**
 - The station from scans; both armies in cloth and real kit with one service rifle; eleven faces.
-- Movement from recordings (walk, run, limp, falls, idling); trained aim and ready positions. Drawn speed is capped at human pace.
+- Movement from recordings (walk, run, limp, idling); trained aim and ready positions. Drawn speed is capped at human pace.
 - Gunfire and steps from recordings, with distance, walls and echo. No stings, music off.
 - A sober screen with a mission clock that runs on while others act unseen.
 - Quiet ways, in the rules only (branch `quiet`): knife, silenced pistol, gas, and time to stop a guard who has just seen one of us. Each has a switch in
-  `RuleBook.Quiet`. The picture, the panel and the sound do not show them yet: see "Quiet ways" in [api.md](api.md).
-- The camera behind the active soldier (M; the free one is the default). A guard not in sight now is a veil in the shape of a soldier.
+  `RuleBook.Quiet`. See "Quiet ways" in [api.md](api.md).
+- Seeing with the active soldier, tight behind his head and locked (M; the free camera is the default). A guard not in sight now is a veil in the shape of a soldier.
 - Version nine: icons and health bars; the briefing with the station's picture; one reaction shot between turns; ways out on the map; a field of view of
   240 degrees; recordings for wind, doors, glass and cloth. The free camera goes to whoever is up after End turn, whatever the hand did before.
   End turn pressed while his last order is still shown counts when that is over, unless somebody new has come in sight.
@@ -26,20 +72,19 @@ Time must be felt to pass when others act unseen.
 Easy and Hard with trainees: 115 and 22 of 160. The bot compares versions; it does not say how hard the game is for a person.
 
 **Known and left**
-- The climb, the throw and the sideways fall are worked out by hand, not recorded (no clip shows them).
+- The climb and the throw are worked out by hand, not recorded (no clip shows them). Falls are worked out from the weight of a body: `Collapse.cs`.
 - Loading: the briefing answers after about 3 s and the raid can begin after 11 to 13 (14 the first time after a new build: how the clothes hang is
   then kept in `user://worn`). The longest standstill meanwhile is half a second, seldom one; 0.3 was the aim. It is the engine taking in what the other
   thread has just made, the ground last: putting the outpost in piece by piece did not shorten it.
 - Standing still, a man may be up to 14 cm inside what he crouches against (the water tank).
-- The camera behind him loses him for up to half a second behind a rock or a corner he stands right against, while it goes round; whoever is watched is
-  off the free picture in 3 % of frames.
+- Whoever is watched is off the free picture in 3 % of frames.
 - Morgan's thin aerial comes and goes at 14 m, where he changes his level of detail; lying on a wall the vest stands off a man's back and shows the
   ground through. The other changes of level (9 and 25 m) cannot be seen, standing or walking.
 - At 4K a few frames of 33 ms and more with the game idle: between the card and the screen, cause not found. In a whole raid the longest is 70 ms, when
   the first round begins; the 135 ms in `--measure` runs are the measuring's own (a scenario taken up in the middle, a memory clean-up at the end).
 - Nearly everything heard is cut from recordings and in git. Real only where `game/assets/sound/local` is (Jeff's PC; the studios' consent is not certain): the near explosion's roar, struck
   steel, ricochets, shouts, the siren. What is still made: `game/assets/sound/SOURCES.md`.
-- No person has listened to the sound or tried the camera behind the soldier for a whole raid.
+- No person has listened to the sound or played a whole raid seeing with the soldier.
 - On overwatch, the player is not told why no shot was offered at somebody who crossed the arc.
 
 **Jeff's word, 27 December**
