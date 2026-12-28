@@ -21,12 +21,13 @@ public sealed partial class HudFeed
     /// </summary>
     private IReadOnlyList<TurnSlot> Mourned(List<TurnSlot> slots)
     {
-        var down = _stage.Down.Select(Id).ToHashSet();
+        var down = _stage.LeftOrder.Select(Id).ToHashSet();
+        var ours = _stage.Down.Where(_stage.IsOurs).Select(Id).ToHashSet();
         for (var i = 0; i < _slotted.Count; i++)
         {
             var was = _slotted[i];
-            if (was.Down || !down.Contains(was.Id) || slots.Any(s => s.Id == was.Id)) continue;
-            var before = i == 0 ? -1 : slots.FindIndex(s => s.Id == _slotted[i - 1].Id);
+            if (was.Down || !down.Contains(was.Key) && !ours.Contains(was.Id) || slots.Any(s => s.Key == was.Key)) continue;
+            var before = i == 0 ? -1 : slots.FindIndex(s => s.Key == _slotted[i - 1].Key);
             slots.Insert(before + 1, was with { Acting = false, StartsRound = false, Down = Lies(int.Parse(was.Id)) });
         }
         _slotted = slots;

@@ -98,7 +98,7 @@ public sealed partial class HudFeed
             Round = _stage.Round,
             Soldier = own is null ? null : SoldierOf(own, sights),
             Preview = plan is { Allowed: true, Cost: > 0 } ? new ApPreview(plan.Cost + (Walk() is { Allowed: true } walk ? walk.Cost : 0), plan.BankAfter) : null,
-            Order = Slots(),
+            Order = Slots(), UnknownsMayAct = !_survey.StripComplete,
             Actions = open ? _intent.Actions.Select(Warned).ToList() : Array.Empty<ActionView>(),
             Selected = _intent.Selected,
             EndTurnBanks = me is null ? null : _survey.Plan(new EndTurnOrder()).BankAfter, EndTurnKeeps = me is not null && _survey.Plan(new EndTurnOrder()).Keeps is not null,
@@ -205,7 +205,8 @@ public sealed partial class HudFeed
         foreach (var (entry, starts) in ahead.Select(s => (s, false)).Concat(next.Select((s, i) => (s, i == 0))))
         {
             // Once he is dead nothing is held of him, and he would stand there as somebody never found.
-            if (_stage.Down.Contains(entry.Soldier) && _slotted.FirstOrDefault(s => s.Id == Id(entry.Soldier)) is { } fallen)
+            var gone = _stage.Down.Contains(entry.Soldier) || _stage.LeftOrder.Contains(entry.Key);
+            if (gone && _slotted.FirstOrDefault(s => s.Key == Id(entry.Key)) is { } fallen)
             {
                 slots.Add(fallen with { StartsRound = starts, Acting = false, Down = Lies(entry.Soldier) });
                 continue;
@@ -214,10 +215,9 @@ public sealed partial class HudFeed
             var mind = own is null ? MindOf(_stage.Best(entry.Soldier)) : null;
             slots.Add(new TurnSlot
             {
-                Unfound = own is null && entry.Role is null && _stage.Best(entry.Soldier) is null, Down = _stage.Down.Contains(entry.Soldier) && Lies(entry.Soldier),
-                Id = Id(entry.Soldier), Name = own?.Name ?? (entry.Role is null ? "Unknown" : _stage.NameOf(entry.Soldier)), Role = entry.Role is { } role ? Words.Of(role, own?.Title) : "",
-                Side = entry.Side == Side.Player ? HudSide.Ours : HudSide.Theirs, Portrait = Portrait(entry.Soldier, entry.Side, entry.Role),
-                ShapeOnly = entry.Side == Side.Hostile && entry.Role is null, Mark = own is null && entry.Role is not null ? _stage.MarkOf(entry.Soldier) : null, Mind = mind, StartsRound = starts, Acting = entry.Active, Holding = own?.Held is not null,
+                Unfound = entry.Unfound, Down = gone && Lies(entry.Soldier), Key = Id(entry.Key), Id = Id(entry.Soldier), Name = own?.Name ?? (entry.Role is null ? "Unknown" : _stage.NameOf(entry.Soldier)), Role = entry.Role is { } role ? Words.Of(role, own?.Title) : "",
+                Side = entry.Side == Side.Player ? HudSide.Ours : HudSide.Theirs, Portrait = entry.Unfound ? null : Portrait(entry.Soldier, entry.Side, entry.Role),
+                ShapeOnly = entry.Side == Side.Hostile && entry.Role is null && !entry.Unfound, Mark = own is null && entry.Role is not null ? _stage.MarkOf(entry.Soldier) : null, Mind = mind, StartsRound = starts, Acting = entry.Active, Holding = own?.Held is not null,
             });
         }
         return Mourned(slots);

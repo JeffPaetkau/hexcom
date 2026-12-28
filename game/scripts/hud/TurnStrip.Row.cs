@@ -35,22 +35,22 @@ public partial class TurnStrip
     private void Line(IReadOnlyList<TurnSlot> order)
     {
         // Another battle: nobody of the old one is there, and nobody of it is mourned in this one.
-        if (_row.Count > 0 && order.All(s => _row.All(p => p.Slot.Id != s.Id))) { _row.Clear(); _gone.Clear(); }
+        if (_row.Count > 0 && order.All(s => _row.All(p => p.Slot.Key != s.Key))) { _row.Clear(); _gone.Clear(); }
         var alive = order.Where(s => !s.Down).ToList();
-        _gone.ExceptWith(alive.Select(s => s.Id));
+        _gone.ExceptWith(alive.Select(s => s.Key));
         var next = alive.Select(s => new Place { Slot = s }).ToList();
         string? before = null;
         foreach (var was in _row)
         {
-            var id = was.Slot.Id;
-            if (alive.Any(s => s.Id == id)) { before = id; continue; }
+            var id = was.Slot.Key;
+            if (alive.Any(s => s.Key == id)) { before = id; continue; }
             if (!was.Leaving)
             {
-                if (order.FirstOrDefault(s => s.Id == id) is { } now) was.Slot = now with { StartsRound = false, Acting = false };
+                if (order.FirstOrDefault(s => s.Key == id) is { } now) was.Slot = now with { StartsRound = false, Acting = false };
                 (was.Leaving, was.Age) = (true, 0);
                 _gone.Add(id);
             }
-            next.Insert(before is null ? 0 : next.FindIndex(p => p.Slot.Id == before) + 1, was);
+            next.Insert(before is null ? 0 : next.FindIndex(p => p.Slot.Key == before) + 1, was);
             before = id;
         }
         _row.Clear();
