@@ -162,6 +162,9 @@ public sealed partial class FourViews : Node
                 _fading = Instant ? 0 : Fades;
             }
         }
+        // He has gone down whose eyes these were: the whole picture stays with him for a last look, and is then no longer his to shrink.
+        else if (_big is not null && _grown >= 1 && _head.Looking) { }
+        else if (_big is { Dark: true }) (_big, _grown) = Quarters(wanted);
         else if (_big is not null)
         {
             if (_grown >= 1)
@@ -180,6 +183,13 @@ public sealed partial class FourViews : Node
         Draw(delta);
         Show();
         _fading -= delta;
+    }
+
+    /// <summary>From the whole picture to the quarters at once.</summary>
+    private (One?, double) Quarters(One? next)
+    {
+        if (_grown >= 1) foreach (var one in _all) Begin(one);
+        return (next, 0);
     }
 
     /// <summary>Seen through afresh.</summary>

@@ -137,6 +137,44 @@ public sealed partial class HandTest
         await Frames(140);
         Check("another tap gives the free camera back", !Carried && !Chosen);
         await Picture();
+        if (DisplayServer.GetName() != "headless") await LastLook();
+    }
+
+    /// <summary>He is shot down, for the picture alone: the lens lets go of him, sinks with him, and shows him lying.</summary>
+    private async Task LastLook()
+    {
+        await Ours();
+        if (_camera.Holder is not HeadCamera { Holding: true } eye) await Press(Key.M);
+        eye = (HeadCamera)_camera.Holder!;
+        await Frames(40);
+        if (eye.Whom is not { } id || _cast.Of(id) is not { } him) { Check("somebody to look at", false); return; }
+        var from = him.Feet + Bearings.Ahead(him.Bearing) * 12f + Vector3.Up * 1.4f;
+        var (lens, worst, swiftest, least, frames) = (_camera.Lens.GlobalPosition, 0f, 0f, 9f, 0);
+        _playback.Stage(him, from, him.Chest);
+        var began = Time.GetTicksMsec();
+        await Frames(2);
+        var begun = eye.Looking;
+        // In the game's own time: a picture saved meanwhile takes longer than what is shown of it.
+        var (seconds, step) = (0f, 1f);
+        for (; eye.Looking && Time.GetTicksMsec() - began < 20000; frames++)
+        {
+            await Frames(1);
+            var at = _camera.Lens.GlobalPosition;
+            // What is seen now was moved in the frame before.
+            if (frames > 0) swiftest = Mathf.Max(swiftest, at.DistanceTo(lens) / Mathf.Max(0.004f, step));
+            seconds += step = (float)GetProcessDeltaTime();
+            if (eye.Check(at).Within) worst++;
+            least = Mathf.Min(least, at.Y - him.Feet.Y);
+            lens = at;
+            if (frames % 40 == 20) { _step++; await Picture(); }
+        }
+        var trunk = him.Figure is SoldierFigure f ? (f.Trunk.Hips + f.Trunk.Neck) / 2f : him.Feet;
+        var off = (_camera.Lens.UnprojectPosition(trunk) / _camera.Lens.GetViewport().GetVisibleRect().Size - new Vector2(0.5f, 0.5f)).Length();
+        Check($"shot down he is looked at for {seconds:0.0} s, from {least:0.00} m at the lowest, {lens.DistanceTo(trunk):0.0} m off at the end, never faster than {swiftest:0.0} m/s",
+            begun && seconds is > 1.5f and < 6f && swiftest < 8f && off < 0.12f && worst == 0 && least > 0.35f, $"begun {begun}, {off:0.00} off the middle, {worst} frames in something");
+        await Picture();
+        await Frames(100);
+        await Picture();
     }
 
     /// <summary>Whoever of theirs is drawn is in his own sight.</summary>

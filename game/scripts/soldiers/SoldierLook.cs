@@ -46,6 +46,9 @@ public sealed record SoldierLook(Faction Faction, SoldierRole Role)
     /// <summary>The leader as a plain figure like the others, even where the photoreal Morgan is there to be drawn.</summary>
     public bool StandIn { get; init; }
 
+    /// <summary>For his portrait: whoever goes with the visor down has it up, for his face is what he is known by.</summary>
+    internal bool Raised { get; init; }
+
     /// <summary>How his idle movements fall. Any number.</summary>
     public int Seed { get; init; }
 
@@ -56,11 +59,13 @@ public sealed record SoldierLook(Faction Faction, SoldierRole Role)
     public string Outfit => (Faction, Role) switch
     {
         (Faction.Squad, _) when Morgan.Plays(this) => "a0",
-        (Faction.Squad, _) => "a" + (1 + Mathf.PosMod(Role switch { SoldierRole.Scout => 2, SoldierRole.Gunner => 1, SoldierRole.Marksman => 3, _ => 0 } + Variant, 5)),
+        (Faction.Squad, _) => (Raised && Kit is 2 or 3 ? "p" : "a") + Kit,
         (_, SoldierRole.Trooper) => "off" + (1 + Mathf.PosMod(Variant, 3)),
         (_, SoldierRole.Officer) => "officer",
         _ => "b" + (1 + Mathf.PosMod(Role switch { SoldierRole.Watchman => 4, SoldierRole.Patrolman => 1, SoldierRole.Relief => 3, SoldierRole.Sergeant => 2, _ => 0 } + Variant, 6)),
     };
+
+    private int Kit => 1 + Mathf.PosMod(Role switch { SoldierRole.Scout => 2, SoldierRole.Gunner => 1, SoldierRole.Marksman => 3, _ => 0 } + Variant, 5);
 
     /// <summary>A number from 0 to 1 that is always the same for this man and this question.</summary>
     internal float Chance(int question)

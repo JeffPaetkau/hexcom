@@ -11,6 +11,7 @@ internal static class Portraits
 
     public static Task<Texture2D> Of(Node near, SoldierLook look, int size)
     {
+        look = look with { Raised = true };
         var key = (look.Outfit, size);
         if (!Made.TryGetValue(key, out Task<Texture2D>? task)) Made[key] = task = Draw(near.GetTree(), look, size);
         return task;

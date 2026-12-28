@@ -17,7 +17,7 @@ public partial class RaidScene
     private Vector2? _restedAt = Vector2.Zero;
     private CameraWatch? _cameraWatch;
     private ulong _pressedAt;
-    private bool _tapped, _wasUp;
+    private bool _tapped, _wasUp, _anyPressed;
     private double _trod;
 
     private void Hang(double delta)
@@ -30,7 +30,11 @@ public partial class RaidScene
             int? InPlay(int? id) => _stage.OwnOf(id) is { InPlay: true } ? id : null;
             var whom = offer?.Reactor ?? _stage.Active ?? InPlay(_head.Whom) ?? InPlay(_stage.Viewer) ?? _stage.Own.FirstOrDefault(o => o.InPlay)?.Id;
             // Where there is a picture for each, they change hands as they grow and shrink.
-            if (whom is { } id && (!_over || _head.Whom is null) && (_head.Whom is null || !_quarters.Works)) _head.Follow(_cast.Of(id));
+            if (whom is { } id && (!_over || _head.Whom is null) && !_head.Looking && (_head.Whom is null || !_quarters.Works)) _head.Follow(_cast.Of(id));
+            // Anything pressed anew ends the last look at one of ours.
+            var pressed = Input.IsAnythingPressed();
+            if (pressed && !_anyPressed && _head.Looking) _head.EnoughOfHim();
+            _anyPressed = pressed;
             if (_quarters.Works && whom != _head.Whom) { }
             else if (offer is not null) _head.Look(_cast.Of(offer.Subject)?.Feet, true);
             else if (_intent.Open) _head.Look(_intent is { Mode: Mode.Aim, Target: { } target } ? _cast.Of(target)?.Feet : null, true);
