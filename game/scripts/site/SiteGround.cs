@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Godot;
 using Hexcom.Rules.Sites;
@@ -16,14 +17,15 @@ internal static class SiteGround
     private const int Quads = 64;
 
     /// <summary>
-    /// Where every stone, tuft and bush lies: two seconds of sums and nothing of the engine's, so any thread may do it, early. What it gives back is
+    /// How the land lies, and where every stone, tuft and bush lies on it: a second or two of sums and nothing of the engine's, so any thread may do it, early. What it gives back is
     /// for the one thread that puts the outpost together; the engine does not bear two of them handling the same material for the first time.
     /// </summary>
     public static Action<Node3D, Paints> Strew(Site site)
     {
+        var land = Task.Run(() => Land(site));
         var litter = Task.Run(() => Litter.Scatter(site));
         var stones = Scatter(site);
-        return stones + litter.Result;
+        return Lay(land) + stones + litter.Result;
     }
 
     public static void Build(Node3D into, Site site, Paints paints, Action<Node3D, Paints> strewn)
@@ -33,33 +35,43 @@ internal static class SiteGround
         material.SetShaderParameter("mask_map", GD.Load<Texture2D>("res://assets/site/ground_masks.png"));
         material.SetShaderParameter("reach", (float)OutpostGround.Baked);
 
-
-        var reach = (float)OutpostGround.Baked;
-        const float cell = (float)OutpostGround.Cell;
-        for (var x = -reach; x < reach - 1; x += Quads * cell)
-        for (var z = -reach; z < reach - 1; z += Quads * cell)
-            into.AddChild(Patch(site, x, z, cell, Quads, material));
-
-        // The country beyond, coarser with distance. A patch is half as wide as the hole inside its ring, so that they begin and end at its edge, or a second sheet of land would lie
-        // over the first, to be paid for in every pixel and to show through floors.
-        Ring(into, site, material, reach, 576, 6, (int)(reach / 6));
-        Ring(into, site, material, 576, 2880, 48, 24);
-
         strewn(into, paints);
     }
 
-    private static void Ring(Node3D into, Site site, Material material, float inner, float outer, float cell, int quads)
+    /// <summary>One sheet of the land, as sums: nothing of the engine's yet.</summary>
+    private sealed record Sheet(string Name, Vector3[] V, Vector3[] N, Color[] C, int[] I);
+
+    private static Sheet[] Land(Site site)
     {
-        var size = cell * quads;
-        for (var x = -outer; x < outer - 1; x += size)
-        for (var z = -outer; z < outer - 1; z += size)
+        var places = new List<(float X, float Z, float Cell, int Quads)>();
+        void Ring(float inner, float outer, float cell, int quads)
         {
-            if (x >= -inner - 1 && x + size <= inner + 1 && z >= -inner - 1 && z + size <= inner + 1) continue;
-            into.AddChild(Patch(site, x, z, cell, quads, material));
+            var size = cell * quads;
+            for (var x = -outer; x < outer - 1; x += size)
+            for (var z = -outer; z < outer - 1; z += size)
+                if (x < -inner - 1 || x + size > inner + 1 || z < -inner - 1 || z + size > inner + 1) places.Add((x, z, cell, quads));
         }
+
+        var reach = (float)OutpostGround.Baked;
+        Ring(0, reach, (float)OutpostGround.Cell, Quads);
+
+        // The country beyond, coarser with distance. A patch is half as wide as the hole inside its ring, so that they begin and end at its edge, or a second sheet of land would lie
+        // over the first, to be paid for in every pixel and to show through floors.
+        Ring(reach, 576, 6, (int)(reach / 6));
+        Ring(576, 2880, 48, 24);
+
+        var made = new Sheet[places.Count];
+        Parallel.For(0, made.Length, k => made[k] = Patch(site, places[k].X, places[k].Z, places[k].Cell, places[k].Quads));
+        return made;
     }
 
-    private static MeshInstance3D Patch(Site site, float x0, float z0, float cell, int quads, Material material)
+    private static Action<Node3D, Paints> Lay(Task<Sheet[]> land) => (into, paints) =>
+    {
+        foreach (var sheet in land.Result)
+            into.AddChild(new MeshInstance3D { Name = sheet.Name, Mesh = Mesh(sheet.V, sheet.N, sheet.C, sheet.I, paints.Ground), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+    };
+
+    private static Sheet Patch(Site site, float x0, float z0, float cell, int quads)
     {
         var n = quads + 1;
         var v = new Vector3[n * n + 8 * quads];
@@ -69,10 +81,8 @@ internal static class SiteGround
         // Heights with a border of one, so that slopes are had from the same numbers.
         var w = n + 2;
         var h = new float[w * w];
-        Parallel.For(0, w, j =>
-        {
-            for (var i = 0; i < w; i++) h[j * w + i] = (float)site.Ground.Height(x0 + (i - 1) * cell, z0 + (j - 1) * cell);
-        });
+        for (var j = 0; j < w; j++)
+        for (var i = 0; i < w; i++) h[j * w + i] = (float)site.Ground.Height(x0 + (i - 1) * cell, z0 + (j - 1) * cell);
         for (var j = 0; j < n; j++)
         for (var i = 0; i < n; i++)
         {
@@ -106,8 +116,7 @@ internal static class SiteGround
         Skirt(k => k * n, false);
         Skirt(k => k * n + quads, true);
 
-        var mesh = Mesh(v, nor, col, idx.ToArray(), material);
-        return new MeshInstance3D { Name = $"ground_{x0}_{z0}_{cell}", Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        return new Sheet($"ground_{x0}_{z0}_{cell}", v, nor, col, idx.ToArray());
     }
 
     private static ArrayMesh Mesh(Vector3[] v, Vector3[] n, Color[] c, int[] idx, Material material)
@@ -148,12 +157,29 @@ internal static class SiteGround
     }
 
     /// <summary>Loose stones, dry grass and a few low bushes. The grass stands where the painted ground says it does.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static Action<Node3D, Paints> Scatter(Site site)
     {
         var rng = new Random(5);
         var noise = new Hexcom.Rules.Noise(77);
         var boxes = site.Props.Select(p => (p.Centre, Radius: Math.Sqrt(p.Width * p.Width + p.Depth * p.Depth) / 2)).ToArray();
-        double Near(Point p) => boxes.Min(b => b.Centre.DistanceTo(p) - b.Radius);
+        // How far off the nearest thing or wall is matters only close to one: further away any number does that is large enough.
+        var around = new Nearby<(Point Centre, double Radius)>(boxes, b => (b.Centre, b.Radius, b.Radius), 1.35);
+        var walls = new Nearby<Wall>(site.Walls.Where(w => w.Foot == 0), w => (new Point((w.A.X + w.B.X) / 2, (w.A.Z + w.B.Z) / 2), Math.Abs(w.A.X - w.B.X) / 2, Math.Abs(w.A.Z - w.B.Z) / 2), 0.95);
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        double Near(Point p, double least = 0)
+        {
+            var best = 9.0;
+            foreach (var b in around.At(p)) if (b.Radius > least) best = Math.Min(best, b.Centre.DistanceTo(p) - b.Radius);
+            return best;
+        }
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        double Wall(Point p)
+        {
+            var best = 9.0;
+            foreach (var w in walls.At(p)) best = Math.Min(best, Plan.DistanceTo(w.A, w.B, p));
+            return best;
+        }
 
         var stones = Enumerable.Range(0, 4).Select(_ => new List<Transform3D>()).ToArray();
         for (var i = 0; i < 9000; i++)
@@ -161,7 +187,7 @@ internal static class SiteGround
             var p = new Point(rng.NextDouble() * 180 - 90, rng.NextDouble() * 170 - 85);
             double shelf = OutpostGround.ShelfDistance(p), wash = OutpostGround.WashDistance(p), road = OutpostGround.RoadDistance(p);
             if (road < 0.3 || shelf < 0.2 && (road < 1.2 || shelf > -3.5 && rng.NextDouble() < 0.6 || rng.NextDouble() < 0.82) || OutpostGround.PavedDistance(p) < 0.5) continue;
-            var near = boxes.Where(b => b.Radius > 1.2).Select(b => b.Centre.DistanceTo(p) - b.Radius).DefaultIfEmpty(9).Min();
+            var near = Near(p, 1.2);
             var want = 0.10 + (wash < 3.4 ? 0.65 : 0) + (near < 1.3 ? 1.1 : 0) + Math.Max(0, noise.Fbm(p.X / 16, p.Z / 16, 2) + 0.6 * noise.Fbm(p.X / 3.5, p.Z / 3.5, 2)) * 1.2 - 0.06;
             if (rng.NextDouble() > want || near < 0) continue;
             var s = 0.07f + (shelf < 0.2 ? 0.10f : wash < 3.4 ? 0.42f : 0.30f) * (float)Math.Pow(rng.NextDouble(), 3.8);
@@ -188,9 +214,11 @@ internal static class SiteGround
         {
             var p = new Point(rng.NextDouble() * 190 - 95, rng.NextDouble() * 190 - 95);
             var near = Near(p);
-            var wall = site.Walls.Where(w => w.Foot == 0).Min(w => Plan.DistanceTo(w.A, w.B, p));
-            var thick = GroundPaint.Grass(p, Math.Max(1 - near / 0.55, 1 - wall / 0.9));
-            if (near < -0.1 || wall < 0.25 || rng.NextDouble() > thick * (0.35 + 2.2 * Math.Max(0, noise.Fbm(p.X / 2.3 + 90, p.Z / 2.3, 3) + 0.12)) - 0.07 || site.Buildings.Any(b => Plan.Inside(b.Outline, p))) continue;
+            var wall = Wall(p);
+            if (near < -0.1 || wall < 0.25) continue;
+            // The dear question, how thick the grass is, is put only where the answer can still matter: it is never more than one.
+            double chance = rng.NextDouble(), most = 0.35 + 2.2 * Math.Max(0, noise.Fbm(p.X / 2.3 + 90, p.Z / 2.3, 3) + 0.12);
+            if (chance > most - 0.07 || chance > GroundPaint.Grass(p, Math.Max(1 - near / 0.55, 1 - wall / 0.9)) * most - 0.07 || site.Buildings.Any(b => Plan.Inside(b.Outline, p))) continue;
             var within = OutpostGround.ShelfDistance(p) < 0;
             var s = (within ? 0.40f : 0.45f) + 1.15f * (float)(rng.NextDouble() * rng.NextDouble());
             var key = ((int)Math.Floor(p.X / square), (int)Math.Floor(p.Z / square));

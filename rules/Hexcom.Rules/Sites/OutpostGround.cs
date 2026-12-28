@@ -119,6 +119,7 @@ public sealed class OutpostGround : IGround
     }
 
     /// <summary>How far outside the nearest concrete a point is; negative on it. For the picture's edges.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static double PavedDistance(Point p)
     {
         var best = OctagonDistance(p, PadRadius);
@@ -254,6 +255,7 @@ public sealed class OutpostGround : IGround
     }
 
     /// <summary>Distance outside the landing pad's eight-sided edge, near enough.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static double OctagonDistance(Point p, double radius)
     {
         var (x, z) = Plan.ToLocal(Pad, PadTurn, p);
