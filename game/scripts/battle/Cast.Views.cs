@@ -31,9 +31,13 @@ public sealed partial class Cast
             foreach (var actor in _actors.Values)
             {
                 var layers = value is null ? SiteView.PlainLayer : value.Where(v => Within(v.Own, v.Covered, actor)).Aggregate(0u, (all, v) => all | v.Bit);
-                if (_layered.TryGetValue(actor, out var was) && was == (actor.Figure, layers)) continue;
+                if (_layered.TryGetValue(actor, out var was) && was == (actor.Figure, layers) && (Engine.GetProcessFrames() + (ulong)actor.Id) % 6 != 0) continue;
                 _layered[actor] = (actor.Figure, layers);
-                foreach (var part in actor.Figure.Node.FindChildren("*", nameof(VisualInstance3D), true, false)) ((VisualInstance3D)part).Layers = layers;
+                // Now and then all the same: what he takes in his hand or lets fall came after, and is to be in no more pictures than he.
+                foreach (var part in actor.Figure.Node.FindChildren("*", nameof(VisualInstance3D), true, false)) {
+                    var seen = (VisualInstance3D)part;
+                    if (seen.Layers != layers) seen.Layers = layers;
+                }
             }
             if (value is null) _layered.Clear();
         }

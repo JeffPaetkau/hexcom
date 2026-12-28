@@ -69,7 +69,7 @@ public sealed partial class Playback
     /// <summary>There is something to see or to hear in it.</summary>
     private bool Tells(object item) => item switch
     {
-        Snapshot or TurnOfTheirs or RoundBegan or TurnBegan or TurnEnded or HealthSeen => false,
+        Snapshot or TurnOfTheirs or RoundBegan or TurnBegan or TurnEnded or HealthSeen or LeftTheOrder => false,
         ContactChanged c => Cast.Drawn(c.Contact) || c.WasInView,
         NoiseHeard n => !_stage.Explained(n),
         _ => true,

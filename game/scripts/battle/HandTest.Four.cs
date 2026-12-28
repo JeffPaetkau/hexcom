@@ -23,7 +23,8 @@ public sealed partial class HandTest
 
         var places = new Dictionary<string, Vector2>();
         int split = 0, wrong = 0, moved = 0, dark = 0, filmed = 0;
-        double longest = 0, shrink = 0;
+        double longest = 0, shrink = 0, shrinking = 0;
+        var late = new Dictionary<int, int>();
         for (var turns = 0; turns < 9 && _referee.Battle.Phase != Phase.Over; turns++)
         {
             var who = _referee.View.Active!;
@@ -43,6 +44,7 @@ public sealed partial class HandTest
                     continue;
                 }
                 if (!four.Split) continue;
+                shrinking = wasSplit ? shrinking + GetProcessDeltaTime() : 0;
                 if (!wasSplit) first = Time.GetTicksMsec();
                 wasSplit = true;
                 split++;
@@ -57,12 +59,15 @@ public sealed partial class HandTest
                 foreach (var a in _cast.All.Where(a => a.Side == Side.Hostile && !a.Down))
                 {
                     var due = _stage.Own.Where(o => o.InPlay && _stage.ContactOf(o.Id, a.Id) is { InView: true }).Aggregate(0u, (all, o) => all | four.State(o.Id).Bit);
-                    if (a.Showing != Showing.Hidden && ((MeshInstance3D)a.Figure.Node.FindChildren("*", nameof(MeshInstance3D), true, false)[0]).Layers != due) wrong++;
+                    if (a.Showing != Showing.Hidden && ((MeshInstance3D)a.Figure.Node.FindChildren("*", nameof(MeshInstance3D), true, false)[0]).Layers != due) late[a.Id] = late.GetValueOrDefault(a.Id) + 1;
+                    else late.Remove(a.Id);
+                    // What is learnt in a frame is seen in the next.
+                    if (late.GetValueOrDefault(a.Id) > 1) wrong++;
                 }
                 var most = _hud.Views.Max(v => v.Whole);
                 if (turns < 2 && first > 0 && !named && most is > 0.3f and < 0.8f) { named = true; await Film($"growing-{turns}"); }
                 // Not the first two, of which pictures are taken on the way: that takes longer than all of it.
-                if (turns >= 2 && most == 0 && !shrunk) (shrunk, shrink) = (true, Math.Max(shrink, Time.GetTicksMsec() - first));
+                if (turns >= 2 && most == 0 && !shrunk) (shrunk, shrink) = (true, Math.Max(shrink, shrinking * 1000));
                 if (most == 0 && ++filmed % 40 == 1 && filmed < 400) await Film($"four-{turns}-{filmed / 40}");
                 longest = Math.Max(longest, _hud.Views.Count(v => v.Camera is not null) == 0 ? 0 : four.Oldest);
             }
