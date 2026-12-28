@@ -571,10 +571,15 @@ public partial class TacticalCamera : Node3D
 
     private void Put(LensPose pose)
     {
-        _camera.Position = pose.At;
-        _camera.Basis = new Basis(Vector3.Up, -pose.Yaw) * new Basis(Vector3.Right, -pose.Pitch);
-        (_camera.Fov, _camera.Near) = (pose.Lens, pose.Near);
+        Put(_camera, pose);
         Shake();
+    }
+
+    public static void Put(Camera3D lens, LensPose pose)
+    {
+        lens.Position = pose.At;
+        lens.Basis = new Basis(Vector3.Up, -pose.Yaw) * new Basis(Vector3.Right, -pose.Pitch);
+        (lens.Fov, lens.Near) = (pose.Lens, pose.Near);
     }
 
     private void Shake()

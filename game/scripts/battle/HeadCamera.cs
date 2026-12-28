@@ -33,6 +33,7 @@ public sealed class HeadCamera : ILensHolder
     private readonly TacticalCamera _camera;
 
     private Actor? _him, _unseen;
+    private HeadCamera? _lent;
     private bool _placed;
     private Glide _x, _y, _z, _yaw, _pitch, _aside, _back, _above, _glance, _neck, _wide;
     private Vector3 _was, _way;
@@ -76,6 +77,19 @@ public sealed class HeadCamera : ILensHolder
     /// <summary>Seconds since it last went from one of ours to another.</summary>
     public float Since { get; private set; } = 100;
 
+    /// <summary>Told instead of taking him out of the world when the lens is as good as in his head: where there is more than one picture he is only not in this one.</summary>
+    public Action<bool>? Covers { get; set; }
+
+    /// <summary>Another that carries the lens for this one meanwhile, where there is a picture for each.</summary>
+    public HeadCamera? Lent
+    {
+        set
+        {
+            if (value is not null && _lent is null) Uncover();
+            _lent = value;
+        }
+    }
+
     // ---- being told ------------------------------------------------------------------------------------------------------------
 
     /// <param name="over">On the way out the free camera is put over him, looking the way he looks; otherwise it is where it was.</param>
@@ -113,6 +127,16 @@ public sealed class HeadCamera : ILensHolder
         (_him, _placed, Watch, Aims, Since) = (him, false, null, false, 0);
     }
 
+    /// <summary>To go on exactly where another is now: with the same man, looking the same way.</summary>
+    public void Adopt(HeadCamera other)
+    {
+        if (!ReferenceEquals(_him, other._him)) Follow(other._him);
+        (_placed, Watch, Aims, Treads, Glance) = (other._placed, other.Watch, other.Aims, other.Treads, other.Glance);
+        (_x, _y, _z, _yaw, _pitch, _aside, _back, _above) = (other._x, other._y, other._z, other._yaw, other._pitch, other._aside, other._back, other._above);
+        (_glance, _neck, _wide) = (other._glance, other._neck, other._wide);
+        (_was, _way, _within, _hurry, _shown, _pace, _pose) = (other._was, other._way, other._within, other._hurry, other._shown, other._pace, other._pose);
+    }
+
     /// <summary>He looks there, or straight ahead again.</summary>
     public void Look(Vector3? at, bool aims = false) => (Watch, Aims) = (at, aims && at is not null);
 
@@ -124,6 +148,7 @@ public sealed class HeadCamera : ILensHolder
     public LensPose? Carry(float delta, LensPose free)
     {
         Since += delta;
+        if (Holding && _lent is { _placed: true } other) return other._pose;
         if (!Holding || _him is not { } him) return null;
         // Whoever goes down is looked on from where he stood.
         if (him.Down && _placed) return _pose;
@@ -286,6 +311,7 @@ public sealed class HeadCamera : ILensHolder
     /// <summary>Seen from his own eyes he is not in the picture.</summary>
     private void Cover(Actor him, bool inside)
     {
+        if (Covers is { } covers) { covers(inside); return; }
         if (!inside) { Uncover(); return; }
         if (_unseen == him) return;
         _unseen = him;
@@ -294,6 +320,7 @@ public sealed class HeadCamera : ILensHolder
 
     private void Uncover()
     {
+        Covers?.Invoke(false);
         if (!Holding && _him is { } other) other.Figure.Looks = null;
         if (_unseen is { } him && GodotObject.IsInstanceValid(him.Figure.Node) && him.Showing != Showing.Hidden) him.Figure.Node.Visible = true;
         _unseen = null;

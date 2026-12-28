@@ -192,6 +192,7 @@ public sealed partial class Cast : Node3D
         var known = _stage.Best(actor.Id) is { } best && Drawn(best);
         if (Eyes is { } eyes) return (known || actor.Held) && _stage.ContactOf(eyes, actor.Id) is { InView: true } ? Showing.Solid : Showing.Hidden;
         if (actor.Held) return Showing.Solid;
+        if (_views is not null) return known ? Showing.Solid : Showing.Hidden;
         if (!known) return Showing.Hidden;
 
         // On the enemy's turn the player sees whatever any of ours sees; on ours it matters who.

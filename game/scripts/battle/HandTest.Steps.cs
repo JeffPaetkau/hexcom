@@ -23,6 +23,7 @@ public sealed partial class HandTest
     {
         var me = _referee.View.Active!;
         await Frames(60);
+        for (var i = 0; i < 6 && _intent.Next is null; i++) { await Press(Key.E); await Told(); await Frames(20); }
         Check("it is with him and shows the next step", With(me.Id) && _intent.Next is { Way: StepWay.Ahead }, $"{Carried} {_intent.Next}");
         await Film("standing");
         if (_intent.Next is not { } first) return;
@@ -121,22 +122,33 @@ public sealed partial class HandTest
         }
     }
 
-    /// <summary>For the scenarios with something in his way: a first press asks, a second does it.</summary>
+    /// <summary>Something to go over or through near by: a first press asks, a second does it.</summary>
     private async Task OverIt()
     {
-        var me = _referee.View.Active!;
-        await Frames(60);
-        for (var i = 0; i < 6 && _intent.Next is null or { Asks: null } or { Plan.Allowed: false }; i++) { await Press(Key.E); await Told(); await Frames(40); }
-        if (_intent.Next is not { Asks: { } asks } next) { GD.Print("hand: nothing round him to go over or through"); return; }
-        var hex = me.Hex;
-        await Press(Key.W);
-        await Frames(30);
-        Check($"the first press only asks: {asks}", me.Hex == hex && _intent.Open && _intent.Next is { Armed: true } && _hud.State.Hover?.Note == asks, $"{me.Hex} {_intent.Next} {_hud.State.Hover?.Note}");
-        await Film("asks");
-        await Press(Key.W);
-        await Told();
-        Check("the second does it", me.Hex == next.To || asks.Contains("kick"), $"{me.Hex} {next.To}");
-        await Frames(30);
-        await Film("over");
+        foreach (var kind in new[] { Rules.Grounds.StepKind.Vault, Rules.Grounds.StepKind.Doorway, Rules.Grounds.StepKind.Ladder })
+        {
+            await Frames(40);
+            var me = _referee.View.Active!;
+            var gait = me.Stance == Stance.Crouching ? Gait.Crouched : Gait.Walk;
+            var reach = _referee.View.Reach(me, gait);
+            var ways = reach.All.Select(r => (r.Cost, Steps: reach.PathTo(r.Hex))).Where(w => w.Cost < me.Ap - 20 && w.Steps.Count > 1 && w.Steps[^1].Kind == kind).OrderBy(w => w.Cost).ToList();
+            if (ways.Count == 0) { GD.Print($"hand: no {kind} in reach"); continue; }
+            var (before, over) = (ways[0].Steps[^2].Hex, ways[0].Steps[^1].Hex);
+            if (before != me.Hex) { _intent.Give(new MoveOrder(before, gait)); await Told(); }
+            if (_referee.View.Active != me || me.Hex != before) { GD.Print($"hand: did not get to the {kind}"); continue; }
+            _intent.Give(new TurnOrder(Bearings.From(_intent.PlaceOf(before), _intent.PlaceOf(over))));
+            await Told();
+            await Frames(60);
+            if (_intent.Next is not { Asks: { } asks } next || next.To != over) { Check($"a {kind} is asked about", false, $"{_intent.Next} {_intent.Next?.Plan}"); continue; }
+            await Press(Key.W);
+            await Frames(30);
+            Check($"the first press only asks: {asks}", me.Hex == before && _intent.Open && _intent.Next is { Armed: true }, $"{me.Hex} {_intent.Next}");
+            await Film($"asks-{kind}");
+            await Press(Key.W);
+            await Told();
+            Check("the second does it", me.Hex == next.To, $"{me.Hex} {next.To}");
+            await Frames(30);
+            await Film($"over-{kind}");
+        }
     }
 }

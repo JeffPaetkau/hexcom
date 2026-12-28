@@ -47,6 +47,7 @@ public sealed partial class Playback
     /// <summary>Send the camera where an event is about to happen, if it needs to go. True when the event should wait for it.</summary>
     private bool Attend(BattleEvent e)
     {
+        if (Four is { Works: true } four && (four.Split || e is TurnBegan)) return _eye.Follow && AttendFour(e, four);
         if (_eye.Behind is { Holding: true } behind) return _eye.Follow && AttendBehind(e, behind);
         switch (e)
         {
@@ -383,7 +384,7 @@ public sealed partial class Playback
         if (!ours) Reveal(to);
         var pace = metres / Math.Max(1, s.Ticks) * (float)TicksPerSecond;
         if (crossing is not null) _crossings++;
-        _afoot[s.Soldier] = (pace, Fastest(s.Soldier, actor.Crouched, s.Gait), s.At);
+        _afoot[s.Soldier] = (pace, Fastest(s.Soldier, actor.Crouched, s.Gait), s.At, s.At + s.Ticks);
         Along(s.At, s.Ticks, share =>
         {
             actor.Feet = from.Lerp(to, share);

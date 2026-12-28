@@ -25,6 +25,12 @@ public sealed partial class Intent
     /// <summary>Somebody who presses twice means it; a key that bounces does not.</summary>
     private const ulong SecondPress = 120;
 
+    /// <summary>The next step is ordered so many seconds before the last one ends, or he would stand for a moment on every hex while the rules work it out.</summary>
+    private const double Ahead = 0.2;
+
+    /// <summary>How long the picture of his walk has still to go, seconds.</summary>
+    public Func<int, double>? WalkLeft { get; init; }
+
     private StepWay? _pressed;
     private int _pressedFor;
     private bool _holding, _walking;
@@ -90,7 +96,7 @@ public sealed partial class Intent
     private void Walk()
     {
         if (!Keyed || _hud.PageOpen || Offer is not null) (_pressed, _walking, _holding, _wheel) = (null, false, _holding && !_hud.PageOpen, 0);
-        if (Open && !_referee.Busy && Me is { } me)
+        if (Open && !_referee.Busy && Me is { } me && (WalkLeft?.Invoke(me.Id) ?? 0) < Ahead)
         {
             if (_wheel != 0)
             {

@@ -100,6 +100,12 @@ public sealed partial class HandTest : Node
                 goto Done;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--four-test"))
+            {
+                await AllFour();
+                goto Done;
+            }
+
             if (OS.GetCmdlineUserArgs().Contains("--step-test"))
             {
                 await (OS.GetCmdlineUserArgs().Any(a => a is "vault" or "barrier" or "window" or "stopping") ? OverIt() : BySteps());
