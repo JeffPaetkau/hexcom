@@ -385,7 +385,9 @@ public partial class RaidScene : Node3D
         }
         _cast.Settle(true);
         _playback.KnowThem();
-        _playback.SetSmoke(_asked.Smoke is { } puff ? new[] { Puff(field, puff) } : _referee.View.Field.Clouds);
+        if (_asked is { AsGas: true, Smoke: not null } && _battle.Active is { } up)
+            _playback.SetSmoke(new[] { Puff(field, new Vector2((float)up.Hex.Centre.X, (float)up.Hex.Centre.Z) + new Vector2(Bearings.Ahead((float)up.Facing).X, Bearings.Ahead((float)up.Facing).Z) * 2.6f) }, true);
+        else _playback.SetSmoke(_asked.Smoke is { } puff ? new[] { Puff(field, puff) } : _referee.View.Field.Clouds);
         Frame();
         ApplySettings();
     }

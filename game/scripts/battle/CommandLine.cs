@@ -19,6 +19,7 @@ public sealed class CommandLine
         ShotEvery = Number("--shot-every");
         Read = Number("--read");
         Smoke = Pair("--smoke");
+        AsGas = Has("--as-gas");
         Shots = Text("--shots") ?? "shots";
         Scenario = Text("--scenario");
         Settle = Number("--settle") ?? 1.5f;
@@ -94,6 +95,9 @@ public sealed class CommandLine
 
     /// <summary>For a picture: smoke let off here, in the shape the rules give it, though nobody in the battle knows of it.</summary>
     public Vector2? Smoke { get; }
+
+    /// <summary>With it: gas and not smoke, before the feet of whoever is up; the place given is not used.</summary>
+    public bool AsGas { get; }
 
     public string Shots { get; }
 

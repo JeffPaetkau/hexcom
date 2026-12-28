@@ -956,10 +956,11 @@ public sealed partial class Playback
         => _effects.SetSmoke($"{cloud.Id}", cloud.Centre.ToVector(), (float)cloud.Radius, (float)cloud.Height, (x, z) => cloud.Over(new Rules.Sites.Point(x, z)), cloud.Density < 1, grown, gas);
 
     /// <summary>The smoke that stands already, as the squad knows it.</summary>
-    public void SetSmoke(IEnumerable<Rules.Grounds.Cloud> clouds)
+    /// <param name="asGas">For a picture: they are gas.</param>
+    public void SetSmoke(IEnumerable<Rules.Grounds.Cloud> clouds, bool asGas = false)
     {
         _effects.ClearAllSmoke();
-        foreach (var cloud in clouds) Smoke(cloud, true);
+        foreach (var cloud in clouds) Smoke(cloud, true, asGas);
         foreach (var gas in _referee.View.Gas) { _gases.Add(gas.Cloud.Id); Smoke(gas.Cloud, true, true); }
     }
 
