@@ -131,9 +131,10 @@ internal sealed class Morgan
         if (Kept.TryGetValue("skin " + part, out Resource? made)) return (ShaderMaterial)made;
         var m = new ShaderMaterial { Shader = Get<Shader>("skin.gdshader") };
         foreach ((string slot, string file) in new[] { ("albedo_map", "base"), ("normal_map", "normal"), ("gloss_map", "gloss"), ("vis0", "vis0"), ("vis1", "vis1") }) m.SetShaderParameter(slot, Get<Texture2D>($"{part}_{file}.webp"));
-        m.SetShaderParameter("gain", new Vector3(1.6f, 1.54f, 1.55f));
+        m.SetShaderParameter("gain", new Vector3(1.6f, 1.54f, 1.55f) * (part == "neck" ? 0.6f : 1));
         m.SetShaderParameter("hair_gain", hairGain);
-        if (part == "neck") m.SetShaderParameter("open", 0.4f);
+        // Sweat has dried in the dust there: matt, and no red glow at the rim against the sun.
+        if (part == "neck") foreach ((string what, float much) in new[] { ("open", 0.7f), ("coat", 0f), ("spec", 0.35f), ("rough_add", 0.2f), ("scatter", 0.45f) }) m.SetShaderParameter(what, much);
         Kept["skin " + part] = m;
         return m;
     }
