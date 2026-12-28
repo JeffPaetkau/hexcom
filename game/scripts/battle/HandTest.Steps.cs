@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Godot;
 using Hexcom.Rules;
 using Hexcom.Rules.Battles;
+using Side = Hexcom.Rules.Side;
 
 namespace Hexcom.Game.Play;
 
@@ -130,6 +131,37 @@ public sealed partial class HandTest
             }
             await Told();
             await Frames(60);
+        }
+    }
+
+    /// <summary>What stops him, told as the playback tells it: he stands at the end of the step he is on, though the key stays down.</summary>
+    private async Task Stopped()
+    {
+        var me = _referee.View.Active!;
+        var guard = _referee.Battle.Everyone.First(s => s.Side == Side.Hostile && s.InPlay);
+        // One of theirs who notices him as he goes, though he has been in sight for long.
+        var seen = _stage.Own.SelectMany(o => _referee.Battle.View(Side.Player).ContactsOf(o.Id)).FirstOrDefault(c => c.Subject == guard.Id);
+        foreach (var (what, e) in new (string, BattleEvent)[]
+                 {
+                     ("a shot nobody saw fired", new ShotGlimpsed(default, default, default, default, null)),
+                     ("the alarm", new AlarmRaised(null, null, 0)),
+                     ("somebody who notices", seen is null ? null! : new ContactChanged(seen with { Mind = seen.Mind with { Noticed = Rung.Alerted } }, Rung.Alerted, true)),
+                 })
+        {
+            if (e is null) { GD.Print("hand: nobody is known who could notice"); continue; }
+            for (var i = 0; i < 6 && _intent.Next is null or { Plan.Allowed: false } or { Asks: not null }; i++) { await Press(Key.E); await Told(); await Frames(20); }
+            Button(Key.W, true);
+            for (var i = 0; i < 60 && !_intent.Walking; i++) await Frames(1);
+            var walking = _intent.Walking;
+            await Frames(6);
+            _intent.Heed(e);
+            await Told();
+            await Frames(30);
+            var at = me.Hex;
+            await Frames(60);
+            Check($"{what} stops him, and the key held down does not send him on", walking && !_intent.Walking && me.Hex == at, $"{walking} {_intent.Walking} {at} {me.Hex}");
+            Button(Key.W, false);
+            await Frames(10);
         }
     }
 

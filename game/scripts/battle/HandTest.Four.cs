@@ -76,6 +76,7 @@ public sealed partial class HandTest
             var next = _referee.View.Active!;
             Check("then the next one's fills it", four.Whole == next.Id && With(next.Id) && _hud.Views.Count == 0 && !GetViewport().Disable3D, $"{_stage.NameOf(who.Id)} to {_stage.NameOf(next.Id)}, whole {four.Whole}, {From(next.Id):0.0} m");
             if (turns < 2) await Film($"next-{turns}");
+            GD.Print($"hand: after turn {turns}: {four.Rates()}");
         }
         Check($"in between there were four ({split} frames), each in his own place, and of theirs in each only those he sees", split > 20 && wrong == 0 && moved == 0, $"{wrong} wrong, {moved} moved");
         var took = _playback.UnseenTook;
