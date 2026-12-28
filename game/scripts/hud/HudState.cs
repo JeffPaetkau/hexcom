@@ -251,6 +251,10 @@ public sealed record ActionView
     /// <summary>What doing it would run into: "Sentry 1 has you in his sights". Marked on the button, and said before the detail.</summary>
     public string? Danger { get; init; }
 
+    /// <summary>The ways it can be done that its own key goes through, in that order, and the one that is on. They stand beside the name.</summary>
+    public IReadOnlyList<string> Paces { get; init; } = Array.Empty<string>();
+    public string? Pace { get; init; }
+
     /// <summary>A small count on the corner: grenades left, rounds used by a burst.</summary>
     public string? Badge { get; init; }
 }

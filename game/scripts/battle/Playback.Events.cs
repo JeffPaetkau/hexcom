@@ -212,6 +212,10 @@ public sealed partial class Playback
                 Hold(0.4);
                 break;
 
+            case RadioTalk t:
+                Overhear(t);
+                break;
+
             case CallCutShort c when Drawn(c.Caller) is { } cut:
                 _hud.Pop(cut.Figure.HeadTop, "Cut short", PopKind.Note);
                 _hud.AddLog(new LogLine($"{Capital(NameOf(c.Caller))} did not get it out: nobody has heard.", LogKind.Ours));
@@ -244,7 +248,7 @@ public sealed partial class Playback
 
             case SeenCalling c when Drawn(c.Caller) is { } caller:
                 Call(caller, c.Channel, false);
-                _hud.AddLog(new LogLine($"{Capital(NameOf(c.Caller))} {(c.Channel == Channel.Shout ? "shouts a warning" : c.Takes > 0 ? "begins to call it in" : "reports in")}.", LogKind.Theirs));
+                _hud.AddLog(new LogLine($"{Capital(NameOf(c.Caller))} {(c.Channel == Channel.Shout ? "shouts a warning" : c.Calmly ? "talks on the radio, quite calmly" : c.Takes > 0 ? "begins to call it in" : "reports in")}.", LogKind.Theirs));
                 break;
 
             case Reacted { Kind: not ReactionKind.Surprise } r when Drawn(r.Soldier) is null:
@@ -335,6 +339,19 @@ public sealed partial class Playback
         if (!ours) Sign = "enemy calls";
         Ear?.PlayAt(channel == Channel.Shout ? Cue.Shout : ours ? Cue.RadioOurs : Cue.RadioTheirs, caller.Chest);
         _hud.Pop(caller.Figure.HeadTop, channel == Channel.Shout ? "Shouts" : "On the radio", PopKind.Note);
+    }
+
+    /// <summary>What the garrison says to one another on the radio, where one of ours can hear it: by it the squad knows how long the silent stay unmissed.</summary>
+    private void Overhear(RadioTalk t)
+    {
+        if (_stage.OwnOf(t.Listener) is not { } own) return;
+        var silent = t.Silent.Count == 0 ? "" : $" ({string.Join(", ", t.Silent.Select(NameOf))})";
+        var said = t.Topic == Topic.GoAndSee
+            ? $"somebody is sent to look{(t.Silent.Count == 0 ? "" : $" after {string.Join(", ", t.Silent.Select(NameOf))}")}"
+            : $"the officer calls round, {t.Answers} answer{(t.Unanswered == 0 ? "" : $", {t.Unanswered} {(t.Unanswered == 1 ? "does" : "do")} not{silent}")}";
+        _hud.AddLog(new LogLine($"{own.Name} hears their radio: {said}.", t.Unanswered > 0 || t.Topic == Topic.GoAndSee ? LogKind.Warning : LogKind.Theirs));
+        if (t.Place is { } near) Ear?.PlayAt(Cue.RadioTheirs, At(near) + Vector3.Up);
+        Hold(0.5);
     }
 
     private void Turn(TurnBegan t)
@@ -994,7 +1011,7 @@ public sealed partial class Playback
         if (_stage.OwnOf(n.Listener) is { } listener)
         {
             // Somebody walking on is one thing heard, not one for each of his strides.
-            var line = $"{listener.Name} hears {Words.Of(n.Noise)} to the {Bearings.Words(Bearings.From(At(listener.Hex), at))}.";
+            var line = $"{listener.Name} hears {Words.Of(n.Noise)}{(n.Behind is null ? "" : " behind a shut door")} to the {Bearings.Words(Bearings.From(At(listener.Hex), at))}.";
             if (_told != (line, _stage.Round)) _hud.AddLog(new LogLine(line, LogKind.Warning));
             _told = (line, _stage.Round);
         }
