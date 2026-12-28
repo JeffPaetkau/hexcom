@@ -249,8 +249,13 @@ public sealed partial class Battle
                 {
                     shooter.Record.Hits += hit.Side == shooter.Side ? 0 : 1;
                     var quietly = weapon.Silenced && hit == target && off != OffGuard.No && damage >= hit.HitPoints;
+                    var seen = quietly ? Audience(hit) : Sides.None;
                     Injure(hit, damage, shooter, at, quietly);
-                    if (quietly) Thud(hit, shooter, hit.Hex, NoiseKind.Fall, Rules.Quiet.Fall);
+                    if (quietly)
+                    {
+                        Thud(hit, shooter, hit.Hex, NoiseKind.Fall, Rules.Quiet.Fall);
+                        HearHimFall(hit, shooter, seen, at);
+                    }
                 }
             }
         }
@@ -284,6 +289,9 @@ public sealed partial class Battle
             if ((roll -= part.Share) <= 0) return part;
         return parts[^1];
     }
+
+    /// <summary>Somebody is hurt with no shot and no sound, for the tests: what do the others know of it?</summary>
+    internal void Strike(Soldier victim, int damage) => Injure(victim, damage, null, Clock);
 
     /// <param name="quietly">He makes no sound: only for somebody whom it puts down.</param>
     private void Injure(Soldier victim, int damage, Soldier? by, int at, bool quietly = false)

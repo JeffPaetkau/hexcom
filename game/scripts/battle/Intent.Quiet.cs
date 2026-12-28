@@ -76,6 +76,8 @@ public sealed partial class Intent
         else Refuse(_survey.Plan(new KnifeOrder(target)).Refusal ?? "No way to get beside him");
     }
 
+    private static string PaceOf(FireMode mode) => mode.Name.Replace(" shot", "").ToLowerInvariant();
+
     private IEnumerable<ActionView> Quietly(Soldier me, int? best)
     {
         if (me.Sidearm is { Silenced: true } pistol)
@@ -84,9 +86,9 @@ public sealed partial class Intent
             var plan = best is { } t ? _survey.Plan(new FireOrder(t, mode.Name, true)) : null;
             yield return new ActionView
             {
-                Id = "pistol", Kind = ActionKind.Pistol, Name = $"{pistol.Name}, {mode.Name.ToLowerInvariant()}", Badge = $"{me.LoadedIn(pistol)}", Cost = plan?.Cost ?? me.Stats.Costs.Shot(mode.Ap),
+                Id = "pistol", Kind = ActionKind.Pistol, Name = pistol.Name, Paces = pistol.Modes.Reverse().Select(PaceOf).ToList(), Pace = PaceOf(mode), Badge = $"{me.LoadedIn(pistol)}", Cost = plan?.Cost ?? me.Stats.Costs.Shot(mode.Ap),
                 Chance = plan is { Allowed: true, Shot: { } shot } ? (float)shot.Chance : null, Refusal = plan is null ? "Nobody in his view to shoot at" : plan.Refusal,
-                Detail = $"One hit is enough for a man off his guard. Heard {pistol.Loudness:0} m. Again for another pace.",
+                Detail = $"One hit is enough for a man off his guard. Heard {pistol.Loudness:0} m.",
             };
         }
         if (!_survey.Quiet.Knife) yield break;

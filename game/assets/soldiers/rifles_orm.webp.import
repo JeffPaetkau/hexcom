@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bj7rqbmbxf8ha"
-path.bptc="res://.godot/imported/worn_base.webp-f8a0505e9d8ae135c562d4cedde53738.bptc.ctex"
+uid="uid://clx1i47xocflw"
+path.bptc="res://.godot/imported/rifles_orm.webp-d93133c8f3f536986efc9b076cc66bb9.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/soldiers/morgan/worn_base.webp"
-dest_files=["res://.godot/imported/worn_base.webp-f8a0505e9d8ae135c562d4cedde53738.bptc.ctex"]
+source_file="res://assets/soldiers/rifles_orm.webp"
+dest_files=["res://.godot/imported/rifles_orm.webp-d93133c8f3f536986efc9b076cc66bb9.bptc.ctex"]
 
 [params]
 
@@ -26,13 +26,13 @@ compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
-roughness/mode=0
+roughness/mode=1
 roughness/src_normal=""
 process/channel_remap/red=0
 process/channel_remap/green=1
 process/channel_remap/blue=2
 process/channel_remap/alpha=3
-process/fix_alpha_border=true
+process/fix_alpha_border=false
 process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false

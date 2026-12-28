@@ -89,15 +89,25 @@ public enum Topic
 
     /// <summary>Whoever is in charge tells the others what to do. Who that is, and what he says, is the mind's affair.</summary>
     Orders,
+
+    /// <summary>The officer calls round, and everybody who can answers. Whoever is not among those reached has not.</summary>
+    RollCall,
+
+    /// <summary>He sends one of them to see what is the matter with another who does not answer.</summary>
+    GoAndSee,
 }
 
 /// <summary>
 /// Tell the others what he knows about somebody, or about everybody he knows of; or, for the garrison, some other news. News puts no contact in
 /// anybody's head: it arrives as a <see cref="WordPassed"/> with its topic, and wakes those it reaches.
 /// </summary>
-/// <param name="About">For contacts: whom.</param>
+/// <param name="About">For contacts: whom. For <see cref="Topic.GoAndSee"/>: who does not answer.</param>
 /// <param name="Place">For other news: where, as the caller would have it. His own hex if left out.</param>
-public sealed record CallOrder(Channel Channel = Channel.Radio, int? About = null, Topic Topic = Topic.Contacts, Hex? Place = null) : Order;
+public sealed record CallOrder(Channel Channel = Channel.Radio, int? About = null, Topic Topic = Topic.Contacts, Hex? Place = null) : Order
+{
+    /// <summary>For <see cref="Topic.GoAndSee"/>: who is to go.</summary>
+    public int? Sent { get; init; }
+}
 
 /// <summary>Go out by the exit he is standing in.</summary>
 public sealed record LeaveOrder : Order;

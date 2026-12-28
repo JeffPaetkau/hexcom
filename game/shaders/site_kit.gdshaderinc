@@ -105,6 +105,26 @@ void kit_surface(vec2 uv, vec2 uv2, vec4 paint, out vec3 albedo, out vec3 bump, 
 	// What stands in the open still sees less sky low down.
 	shade = cavity * mix(1.0, mix(0.50, 1.0, smoothstep(-0.1, 1.5, uv2.x)), wall * 0.85) * mix(1.0, 0.45, clamp(-world_up.y, 0.0, 1.0));
 
+	// Within doors nothing weathers; it is used. Panels have a grain one could feel, a grey bloom from shoulders and trolleys at the height of a hip, black kicks
+	// above the skirting, and less light where wall meets floor and ceiling.
+	if (weather < 0.5 && !scanned && kit.w < 0.002) {
+		if (kind == 3) {
+			vec4 grain = texture(surface_map, vec3(uv / 0.40, 22.0));
+			bump = normalize(vec3(bump.xy * 1.6 + (grain.xy * 2.0 - 1.0) * 0.38, bump.z));
+			albedo *= mix(0.88, 1.10, grain.w);
+		}
+		// One look at the noise is all it gets: the camera is never as near as to tell, and this is laid over every pixel of a room.
+		float along = dot(world_at.xz, vec2(-world_up.z, world_up.x)), high = uv2.x;
+		vec3 rub = texture(noise_map, vec2(along * 0.62 + high * 0.55, high * 4.6 - along * 0.75)).rgb;
+		float hip = smoothstep(0.55, 0.88, high) * smoothstep(1.45, 1.02, high), shoe = smoothstep(0.46, 0.16, high);
+		float strokes = smoothstep(0.58, 0.74, max(rub.r * 0.72 + broad.g * 0.30, rub.g * 0.72 + broad.b * 0.28)), film = smoothstep(0.30, 0.75, runs * 0.5 + fine.g * 0.55);
+		albedo *= 1.0 - wall * (hip * (0.34 * strokes + 0.26 * film) + shoe * (0.50 * strokes + 0.24 * film) + 0.13 * film * smoothstep(1.75, 1.35, high) * smoothstep(0.9, 1.2, high));
+		// Knocked through to the pale stuff here and there.
+		albedo = mix(albedo, vec3(0.42, 0.40, 0.36), wall * max(hip, shoe * 0.7) * smoothstep(0.735, 0.775, rub.b * 0.7 + broad.r * 0.35) * 0.55);
+		rough = mix(rough, 0.55, wall * hip * film * 0.5);
+		albedo *= mix(1.0, mix(0.64, 1.0, smoothstep(0.0, 0.50, high)) * mix(1.0, 0.68, smoothstep(2.72, 3.16, high)), wall);
+	}
+
 	// A room has the lamp's light and what comes in at the door, not a whole sky.
 	shade *= mix(mix(0.50, 0.17, unlit), 1.0, step(0.5, weather));
 	// Whatever lies on open ground has been there long enough for the soil to climb it.

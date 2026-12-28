@@ -8,7 +8,7 @@ namespace Hexcom.Game.Play;
 /// where the pointer goes to the side of the picture he turns his head that way, as far as he sees without turning himself, and back again. His helmet
 /// and shoulder stand to the left. Where a wall is close behind him it comes nearer, and at the last it looks out of his eyes.
 /// </summary>
-public sealed class HeadCamera : ILensHolder
+public sealed partial class HeadCamera : ILensHolder
 {
     /// <summary>From the middle of his head, metres: how far behind it, beside it and above it; and when he aims, over the weapon.</summary>
     private const float Back = 0.74f, Beside = 0.31f, Above = 0.07f, BesideAim = 0.38f, AboveAim = 0.13f;
@@ -104,7 +104,7 @@ public sealed class HeadCamera : ILensHolder
         if (him is null || ReferenceEquals(him, _him)) return;
         Uncover();
         if (_him is { } last) last.Figure.Looks = null;
-        (_him, _placed, Watch, Aims, Since) = (him, false, null, false, 0);
+        (_him, _placed, Watch, Aims, Since, _fallen) = (him, false, null, false, 0, null);
     }
 
     /// <summary>He looks there, or straight ahead again.</summary>
@@ -119,8 +119,7 @@ public sealed class HeadCamera : ILensHolder
     {
         Since += delta;
         if (!Holding || _him is not { } him) return null;
-        // Whoever goes down is looked on from where he stood.
-        if (him.Down && _placed) return _pose;
+        if (him.Down && _placed) return _pose = LastLook(him, delta);
 
         var head = Head(him);
         _hurry = delta;

@@ -360,6 +360,9 @@ public sealed partial class Battle
 
     // ---- listening ----
 
+    /// <summary>What somebody's ears are worth: a share of how far a small sound carries.</summary>
+    private double Ears(Soldier s) => (s.Alertness == Alertness.Relaxed ? Rules.Noise.RelaxedEars : Rules.Noise.WaryEars) * s.Stats.Perception / 10.0;
+
     private double Earshot(Soldier listener, Hex place)
     {
         var metres = Metres(listener.Hex, place);

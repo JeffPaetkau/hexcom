@@ -229,7 +229,11 @@ public enum NoiseKind
 /// <param name="Listener">The soldier who heard it best; the place is as he judged it.</param>
 /// <param name="Listeners">Everybody of the side who heard it.</param>
 /// <param name="Friendly">It was one of their own: a shot, a blast or the siren, heard from away.</param>
-public sealed record NoiseHeard(NoiseKind Noise, Hex Place, double Blur, int Listener, IReadOnlyList<int> Listeners, bool Friendly) : BattleEvent;
+public sealed record NoiseHeard(NoiseKind Noise, Hex Place, double Blur, int Listener, IReadOnlyList<int> Listeners, bool Friendly) : BattleEvent
+{
+    /// <summary>The shut door it came from behind, for somebody coughing or going down.</summary>
+    public string? Behind { get; init; }
+}
 
 /// <summary>One soldier's idea of an opponent went up or down a rung, or he came into or went out of view.</summary>
 public sealed record ContactChanged(Contact Contact, Rung Before, bool WasInView) : BattleEvent
@@ -241,13 +245,26 @@ public sealed record ContactChanged(Contact Contact, Rung Before, bool WasInView
 public sealed record AlertnessChanged(int Soldier, Alertness Before, Alertness After) : BattleEvent;
 
 /// <summary>What one soldier knows about another reached his friends; or other news did.</summary>
-/// <param name="About">The opponent, or -1 when the topic is not a contact.</param>
+/// <param name="About">The opponent, or -1 when the topic is not a contact; for <see cref="Topic.GoAndSee"/> the friend who does not answer.</param>
 /// <param name="Reached">Those it told something: for a contact those who knew less, for other news everybody in reach.</param>
 public sealed record WordPassed(int Caller, Channel Channel, int About, Hex Place, IReadOnlyList<int> Reached, Topic Topic = Topic.Contacts) : BattleEvent;
 
 /// <summary>An opponent in plain view is on his radio, or shouting. To whom and about whom is not known. The caller's own side gets <see cref="WordPassed"/>.</summary>
 /// <param name="Takes">How many ticks he needs before anybody has heard him. 0 if it is said already.</param>
-public sealed record SeenCalling(int Caller, Channel Channel, int Takes = 0) : BattleEvent;
+/// <param name="Calmly">He is only calling round, or answering: nothing in how he stands says that he has seen anybody.</param>
+public sealed record SeenCalling(int Caller, Channel Channel, int Takes = 0, bool Calmly = false) : BattleEvent;
+
+/// <summary>
+/// The squad overhears the garrison calling round, or somebody being sent to look, from a handset near one of them or on a set of their own. It is the clock
+/// a quiet raid goes by: a man who does not answer is asked again, and then somebody comes.
+/// </summary>
+/// <param name="Listener">Who heard it.</param>
+/// <param name="Place">Where the handset seemed to be, or null when he has it on his own set.</param>
+/// <param name="Answers">How many answered.</param>
+/// <param name="Unanswered">How many did not.</param>
+/// <param name="Silent">Those of them the squad has met.</param>
+/// <param name="Where">For somebody sent to look: where to.</param>
+public sealed record RadioTalk(Topic Topic, int Listener, Hex? Place, double Blur, int Answers, int Unanswered, IReadOnlyList<int> Silent, Hex? Where = null) : BattleEvent;
 
 /// <summary>A man who had no idea of anybody has just seen one of them, and stares. Whatever he does about it he begins <paramref name="Ticks"/> from now: until then there is time to stop him.</summary>
 public sealed record Stared(int Soldier, int Whom, int Ticks) : BattleEvent;

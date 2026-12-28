@@ -68,6 +68,7 @@ public sealed partial class HostileMind
             head.SearchSpotSince = view.Round;
         }
 
+        if (head.SearchSpot is { } bound) _net.GoesTo(me.Id, bound, view.Round);
         var goal = head.SearchSpot ?? place;
         var words = _lay.Metres(goal, place) < 6 ? $"going to look {_marks.Of(place)}" : $"searching {_marks.Of(goal)}";
         var believed = threats.Count > 0 ? threats : new List<Threat> { new(-1, place, blur, Stance.Standing, 0.4, false, false, 50, null) };
@@ -145,30 +146,41 @@ public sealed partial class HostileMind
         if (Grenade(view, me, threats) is { } bomb) return Again(head, bomb, Activity.Fighting, $"grenade at the one {where}");
 
         var ap = Math.Max(0, me.Ap - head.Frozen);
-        var live = threats.Where(t => !head.Futile.Contains(t.Id)).ToList();
-        var intent = _fighter.Choose(view, me, threats, want, Mates(view, me), Salt(me, view), ap, Model.Mistake);
-
-        // Standing in the open and getting the worse of it, he looks for somewhere to be instead of trading shots.
-        if (intent.End == me.Hex && intent.Risk > intent.Gain && head.Moves < 2 && !_lay.HasCover(me.Hex))
+        if (head.FutileAt != me.Hex) head.Futile.Clear();
+        head.FutileAt = me.Hex;
+        // A shot that comes to nothing from here (a mate in the way, too poor) is not weighed again from here: he takes another, or another place.
+        Intent intent;
+        while (true)
         {
-            var away = _fighter.Choose(view, me, threats, want, Mates(view, me), Salt(me, view), ap, Model.Mistake, leave: true);
-            if (away.End != me.Hex && away.Risk < intent.Risk * 0.7)
+            var live = threats.Where(t => !head.Futile.Contains(t.Id)).ToList();
+            var open = head.Futile.Count == 0 ? threats : threats.Select(t => head.Futile.Contains(t.Id) ? t with { Shootable = false } : t).ToList();
+            intent = _fighter.Choose(view, me, open, want, Mates(view, me), Salt(me, view), ap, Model.Mistake);
+
+            // Standing in the open and getting the worse of it, he looks for somewhere to be instead of trading shots.
+            if (intent.End == me.Hex && intent.Risk > intent.Gain && head.Moves < 2 && !_lay.HasCover(me.Hex))
             {
-                head.Moves++;
-                var out_ = new MoveOrder(away.End);
-                if (Can(view, out_)) return Again(head, out_, Activity.TakingCover, "caught in the open, getting behind something", away.Detail);
+                var away = _fighter.Choose(view, me, open, want, Mates(view, me), Salt(me, view), ap, Model.Mistake, leave: true);
+                if (away.End != me.Hex && away.Risk < intent.Risk * 0.7)
+                {
+                    head.Moves++;
+                    var out_ = new MoveOrder(away.End);
+                    if (Can(view, out_)) return Again(head, out_, Activity.TakingCover, "caught in the open, getting behind something", away.Detail);
+                }
             }
-        }
 
-        if (intent.Target is { } target && (intent.ShootFirst || intent.End == me.Hex) && live.Any(t => t.Id == target))
-        {
-            if (intent.ShootStance != me.Stance && Can(view, new StanceOrder(intent.ShootStance)))
-                return Again(head, new StanceOrder(intent.ShootStance), activity, words, intent.Detail);
-            var fire = new FireOrder(target, intent.Mode);
-            var plan = view.Plan(fire);
-            if (plan.Allowed && !FriendInTheWay(plan) && !MateOnTheLine(view, me, threats.First(t => t.Id == target).At) && plan.Shot is { } shot && (shot.Chance >= Model.PoorShot * 0.7 || (want.Suppress && shot.Mode.Rounds > 1 && shot.Chance > 0.04)))
-                return Again(head, fire, activity, $"firing at the one {_marks.Of(threats.First(t => t.Id == target).At)}{(want.Suppress ? " to keep his head down" : "")}", $"{shot.Chance:P0}, {intent.Detail}");
-            head.Futile.Add(target);
+            if (intent.Target is { } target && (intent.ShootFirst || intent.End == me.Hex) && live.Any(t => t.Id == target))
+            {
+                if (intent.ShootStance != me.Stance && Can(view, new StanceOrder(intent.ShootStance)))
+                    return Again(head, new StanceOrder(intent.ShootStance), activity, words, intent.Detail);
+                var fire = new FireOrder(target, intent.Mode);
+                var plan = view.Plan(fire);
+                if (plan.Allowed && !FriendInTheWay(plan) && !MateOnTheLine(view, me, threats.First(t => t.Id == target).At) && plan.Shot is { } shot && (shot.Chance >= Model.PoorShot * 0.7 || (want.Suppress && shot.Mode.Rounds > 1 && shot.Chance > 0.04)))
+                    return Again(head, fire, activity, $"firing at the one {_marks.Of(threats.First(t => t.Id == target).At)}{(want.Suppress ? " to keep his head down" : "")}", $"{shot.Chance:P0}, {intent.Detail}");
+                head.Futile.Add(target);
+                continue;
+            }
+
+            break;
         }
 
         // Once settled he does not fidget: a second move has to be worth getting up for.
@@ -313,9 +325,10 @@ public sealed partial class HostileMind
             }
 
             case Job.Cover:
-                return view.Own.FirstOrDefault(s => s.Id == errand.With) is { InPlay: true } mate
+                // With nobody to cover he keeps watch from about where he is. The place itself is where the trouble is, and no post of his.
+                return view.Own.FirstOrDefault(s => s.Id == errand.With) is { } mate && UpForAllHeKnows(me, mate)
                     ? CoverMate(view, me, head, believed, mate, errand.Where)
-                    : Stand(view, me, head, believed, errand);
+                    : Stand(view, me, head, believed, errand with { Where = me.Hex });
 
             case Job.CutOff:
             case Job.Flank:

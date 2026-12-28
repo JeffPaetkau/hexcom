@@ -90,8 +90,8 @@ public sealed record GasView
     public bool Closed { get; init; }
     public int? GoneRound { get; init; }
 
-    /// <summary>The middles of the hexes it fills, and one hex across in metres.</summary>
-    public IReadOnlyList<Vector3> Cells { get; init; } = Array.Empty<Vector3>();
+    /// <summary>The middle of all it fills, which says to which side of a door it comes out. The floor itself is marked on the ground.</summary>
+    public Vector3 Heart { get; init; }
 
     /// <summary>The doors it goes through or is held by.</summary>
     public IReadOnlyList<GasDoor> Doors { get; init; } = Array.Empty<GasDoor>();

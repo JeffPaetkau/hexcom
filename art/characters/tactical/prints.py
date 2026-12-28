@@ -1,4 +1,4 @@
-"""The two armies' camouflage, as sheets that repeat: 1024 pixels to 64 cm of cloth, with its threads. $SGT_PYIMG -I prints.py"""
+"""The two armies' cloth, ours printed and theirs plain, as sheets that repeat: 1024 pixels to 64 cm of cloth, with its threads. $SGT_PYIMG -I prints.py"""
 import os, sys  # noqa: E401
 import numpy as np
 from PIL import Image
@@ -21,12 +21,14 @@ def share(f, part): return f > np.quantile(f, 1 - part)
 def arid():
     """Grey-green and dust: large soft shapes, brown twigs and pale flecks over them."""
     im = np.tile(lin((132, 125, 102)), (N, N, 1)); soft = np.clip(field(22) * .5 + .5, 0, 1)[..., None]; im = im * (1 - soft) + lin((118, 116, 93)) * soft
-    lay(im, share(lumps(17), .36), lin((93, 99, 78))); lay(im, share(lumps(11), .24), lin((146, 137, 112))); lay(im, share(lumps(8, 2.2), .15), lin((87, 75, 56))); lay(im, share(lumps(4.5, 2.6), .06), lin((62, 55, 43))); lay(im, share(lumps(3.2, 1.8), .045), lin((166, 157, 132))); return im
+    lay(im, share(lumps(17), .36), lin((93, 99, 78))); lay(im, share(lumps(11), .24), lin((146, 137, 112))); lay(im, share(lumps(8, 2.2), .15), lin((87, 75, 56))); lay(im, share(lumps(4.5, 2.6), .06), lin((62, 55, 43))); lay(im, share(lumps(3.2, 1.8), .045), lin((166, 157, 132)))
+    return im * .52 + lin((108, 101, 78)) * .44                 # dust and washing have drawn the colours together: strong camouflage looks new, and like a toy's
 
 
-def wood():
-    """Dark olive and brown, in blots with small ones round them."""
-    im = np.tile(lin((78, 78, 53)), (N, N, 1)); lay(im, share(lumps(13, 1.1, .8), .42), lin((58, 63, 42))); lay(im, share(lumps(10, 1.1, .9), .27), lin((79, 62, 43))); lay(im, share(lumps(8, 1.0, 1.0), .17), lin((38, 37, 29))); lay(im, share(lumps(3.0, 1.0, .9), .06), lin((95, 93, 66))); lay(im, share(lumps(2.4, 1.0, .9), .05), lin((41, 41, 31))); return im
+def plain():
+    """The guards' cloth: one dark, cool grey-green, paler where sun and washing have been at it, darker where it is greasy or wet."""
+    im = np.tile(lin((57, 62, 58)), (N, N, 1)); a = np.clip(lumps(14, 1.4) * .30, -.5, .5)[..., None]; b = np.clip(lumps(5, 1.2, .9) - .9, 0, 1)[..., None]; im = im * (1 + .42 * a); im = im * (1 - .30 * b) + lin((79, 84, 78)) * .30 * b
+    spots = np.clip(lumps(3.5, 1.0, 1.0) - 1.5, 0, .8)[..., None]; return im * (1 - .45 * spots)
 
 
 def cloth(im):
@@ -44,6 +46,6 @@ def creases():
 
 
 if __name__ == "__main__":
-    for name, make in (("squad", arid), ("enemy", wood)):
+    for name, make in (("squad", arid), ("enemy", plain)):
         im = cloth(make()); Image.fromarray((im ** (1 / 2.2) * 255 + .5).astype(np.uint8)).save(f"{R.GAME}/{name}_print.webp", quality=93, method=5); print("[prints]", name, "mean", (im.mean((0, 1)) ** (1 / 2.2) * 255).round(), "albedo", im.mean().round(3))
     n = creases(); Image.fromarray((n * 127.5 + 127.5).astype(np.uint8)).resize((512, 512), Image.LANCZOS).save(f"{R.GAME}/creases_normal.webp", quality=94, method=5); print("[prints] creases, slope", np.percentile(np.hypot(n[..., 0], n[..., 1]), [50, 95]).round(2))

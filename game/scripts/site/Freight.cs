@@ -15,7 +15,7 @@ internal static partial class Parts
     };
 
     /// <summary>A moulded case: round-shouldered, its lid a shade off from the body, two latches in front, a grip let into either end, ribs so that the next one sits on it.</summary>
-    private static void Case(Kit k, Vector3 foot, Vector3 size, float turn, Finish f)
+    public static void Case(Kit k, Vector3 foot, Vector3 size, float turn, Finish f)
     {
         k.Push(foot, turn);
         float lid = size.Y * 0.68f, e = Mathf.Min(0.045f, size.Y * 0.12f);

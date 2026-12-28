@@ -85,6 +85,8 @@ public static class OutpostRoster
                 Stance = Stance.Crouching, Stats = stats, Alertness = Alertness.Alert, Grenades = grenades,
                 // One smoke each for the two who go first.
                 Smokes = name is "Morgan" or "Reyes" ? 1 : 0,
+                // The scout has a set on their channel.
+                Listens = role == Role.Scout,
             };
         }
 

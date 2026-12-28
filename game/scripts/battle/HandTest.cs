@@ -595,7 +595,7 @@ public sealed partial class HandTest : Node
         await Ours();
         var battle = _referee.Battle;
         if (_referee.View.Active is not { } me) return;
-        if (battle.Plan(new FireOrder(_intent.Targets().FirstOrDefault(-1), "Aimed", true)) is { Allowed: true, Shot.Unsuspecting: true })
+        if (!OS.GetCmdlineUserArgs().Contains("knife") && battle.Plan(new FireOrder(_intent.Targets().FirstOrDefault(-1), "Aimed", true)) is { Allowed: true, Shot.Unsuspecting: true })
         {
             await Press(Key.P);
             await Frames(10);
@@ -659,7 +659,7 @@ public sealed partial class HandTest : Node
         await Move(OnScreen(room.Place));
         await Frames(10);
         var gas = _intent.Cursor is { } c ? battle.Plan(_intent.ThrowAt(c)).Gas : null;
-        Check("N takes the gas, and who breathes it is said", gas is not null && _hud.State.Gas is { } g && g.Inside.Count == gas.Inside.Count && g.Cells.Count == gas.Cloud.Covers.Count, $"{_hud.State.Gas}");
+        Check("N takes the gas, and who breathes it is said", gas is not null && _hud.State.Gas is { } g && g.Inside.Count == gas.Inside.Count, $"{_hud.State.Gas}");
         await Picture();
         if (_hud.State.Gas is not { Refusal: null }) return;
         await Click(OnScreen(room.Place));

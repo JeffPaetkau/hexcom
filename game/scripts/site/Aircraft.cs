@@ -19,7 +19,7 @@ internal static partial class Parts
     {
         float a = w / 2;
         // Painted composite: it chalks, and streaks below every joint, and never rusts.
-        var skin = new Finish(Stuff.Dark, new Color(0.385f, 0.392f, 0.362f), 0.62f, 0.06f);
+        var skin = new Finish(Stuff.Dark, new Color(0.462f, 0.482f, 0.480f), 0.62f, 0.06f);
         var dull = skin.Darker(0.84f);
         var seam = skin.Darker(0.42f);
         const float mid = 1.52f, half = 1.46f, top = 1.12f;
@@ -87,7 +87,7 @@ internal static partial class Parts
 
         // Two people fly it, behind two narrow panes a side set deep in a dark brow; the rest it sees for itself, by a ball under the chin and an eye on each cheek.
         // In halves, for each half is raked its own way.
-        foreach (var (r0, r1) in new[] { (40f, 90f), (90f, 140f) }) Piece(a - 0.98f, a - 2.02f, r0, r1, 0.020f, Ebon, 0.50f);
+        foreach (var (r0, r1) in new[] { (40f, 90f), (90f, 140f) }) Piece(a - 0.98f, a - 2.02f, r0, r1, 0.020f, Ebon with { Rough = 0.17f }, 0.50f);
         foreach (var (r0, r1) in new[] { (43f, 64f), (66f, 89.92f), (90.08f, 114f), (116f, 137f) }) Piece(a - 1.08f, a - 1.88f, r0, r1, 0.042f, Canopy, 0.50f);
         k.Bar(P(a - 0.95f, 0.80f, 0), P(a - 0.95f, 0.62f, 0), 0.15f, dull, 14);
         k.Lathe(new Vector2[] { new(0, -0.17f), new(0.10f, -0.14f), new(0.165f, -0.05f), new(0.17f, 0.04f), new(0.13f, 0.12f) }, Chassis, 18, P(a - 0.95f, 0.55f, 0));

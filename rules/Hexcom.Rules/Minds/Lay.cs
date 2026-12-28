@@ -73,12 +73,25 @@ internal sealed class Lay
         return new Hex(q, index % _rows + _row0 - (int)Math.Floor(q / 2.0));
     }
 
+    private int _power;
+
+    /// <summary>With the power off the fence is no wall any more, and every way worked out before goes round it.</summary>
+    private void ForgetOldWays()
+    {
+        if (_power == Field.PowerCuts) return;
+        _power = Field.PowerCuts;
+        Array.Clear(_links);
+        _floods.Clear();
+        _floodOrder.Clear();
+    }
+
     private (int To, double Price)[] LinksFrom(int index)
         => _links[index] ??= Field.StepsFrom(HexAt(index)).Select(s => (IndexOf(s.To), s.Price)).Where(s => s.Item1 >= 0).ToArray();
 
     /// <summary>Points of walking from every hex to a goal, over the whole map.</summary>
     public Distances Flood(Hex goal)
     {
+        ForgetOldWays();
         if (_floods.TryGetValue(goal, out var known)) return known;
         var cost = new double[_links.Length];
         Array.Fill(cost, double.PositiveInfinity);

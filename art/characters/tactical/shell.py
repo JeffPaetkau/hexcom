@@ -59,7 +59,7 @@ def distance(out): return (ndimage.distance_transform_edt(out) - ndimage.distanc
 
 
 if __name__ == "__main__":
-    dressed = {"field": ["trousers", "sewn_shirt", "boots", "gloves", "carrier", "belt"], "jacket": ["trousers", "sewn_jacket", "boots", "gloves"], "tee": ["trousers", "sewn_tee", "arms", "boots", "gloves"]}; out = {}
+    dressed = {"field": ["trousers", "sewn_shirt", "boots", "gloves", "carrier", "belt"], "jacket": ["trousers", "sewn_jacket", "boots", "gloves"], "shirt": ["trousers", "sewn_shirt", "boots", "gloves"], "tee": ["trousers", "sewn_tee", "arms", "boots", "gloves"]}; out = {}
     for name, parts in dressed.items(): out[name] = ndimage.gaussian_filter(np.clip(distance(grid(parts + ["head_a"])[1]), -.09, .16), 3.5)[::2, ::2, ::2].astype(np.float32); print("[body]", name, flush=True)
     whole = distance(grid(["head_a"])[1]); a = np.round((np.array([-.2, 1.5, -.3]) - LO) / STEP).astype(int); b = np.round((np.array([.2, 2.0, .2]) - LO) / STEP).astype(int); fine = np.clip(whole[a[0]:b[0], a[1]:b[1], a[2]:b[2]], -.09, .16)
     np.savez(f"{R.CACHE}/body.npz", **out, lo=LO, step=2 * STEP, head_step=STEP, head=ndimage.gaussian_filter(fine, 1.1).astype(np.float32), head_lo=LO + a * STEP)
