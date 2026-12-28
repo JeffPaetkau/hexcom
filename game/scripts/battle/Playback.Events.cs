@@ -921,6 +921,12 @@ public sealed partial class Playback
         var gone = d.OutCold ? "out cold" : "down";
         _hud.AddLog(new LogLine(d.By is { } felled ? $"{Capital(NameOf(d.Soldier))} is {gone}, hit by {NameOf(felled)}." : $"{Capital(NameOf(d.Soldier))} is {gone}.", ours ? LogKind.Warning : LogKind.Ours));
         // Long enough to see him go; he comes to rest while the turn goes on.
+        // Seen with him: nothing else happens until that is over.
+        if (_eye.Behind is { Holding: true } with && with.Whom == d.Soldier)
+        {
+            var begun = false;
+            HoldUntil(() => (begun |= with.Looking) && !with.Looking || !with.Holding || with.Whom != d.Soldier, 7 * Rate);
+        }
         Hold(ours ? 0.8 : 0.45);
     }
 
