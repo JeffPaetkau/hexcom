@@ -60,6 +60,11 @@ public partial class BattleHud : CanvasLayer
     /// <summary>An option was changed on the options page. The interface has already taken the new value into <see cref="Options"/>.</summary>
     public event Action<string, float>? OptionChanged;
 
+    /// <summary>A pace was clicked, by its id in <see cref="StepView.Paces"/>. The wheel is the battle's own.</summary>
+    public event Action<string>? PaceChosen;
+
+    internal void RaisePace(string id) { if (State.Phase == HudPhase.Orders) PaceChosen?.Invoke(id); }
+
     // ---- What the battle says.
 
     /// <summary>Where the top of a unit's head is now, by id, asked every frame so tags follow figures as they walk. Null falls back on the record.</summary>
@@ -94,6 +99,9 @@ public partial class BattleHud : CanvasLayer
 
     /// <summary>True while a page (briefing, pause, debrief) covers the battle.</summary>
     public bool PageOpen => Page is not null;
+
+    /// <summary>For pictures: so much time goes by for whoever is leaving the order of play, or has gone dark.</summary>
+    internal void Pass(float seconds) { _strip.Pass(seconds); _quarters.Pass(seconds); }
 
     /// <summary>A page is up and in.</summary>
     internal bool Covered => Page is { Reveal: > 0.6f };
@@ -147,6 +155,26 @@ public partial class BattleHud : CanvasLayer
         }
     }
 
+    /// <summary>
+    /// The soldiers' pictures the screen is made of now. Set it every frame before the interface draws. Empty: there is one, of the viewport's own camera.
+    /// </summary>
+    public IReadOnlyList<ViewFrame> Views { get; set; } = Array.Empty<ViewFrame>();
+
+    /// <summary>No picture has the whole screen.</summary>
+    internal bool Split => Views.Count > 0 && Views.All(v => v.Whole < 1);
+
+    /// <summary>What draws the picture that has the whole screen.</summary>
+    internal Camera3D? Lens => Views.FirstOrDefault(v => v.Whole >= 1).Camera ?? GetViewport().GetCamera3D();
+
+    /// <summary>Where a place is in a picture that lies there on the screen, whatever the size it is drawn in. False when it is behind the camera.</summary>
+    internal static bool Put(Camera3D camera, Rect2 at, Vector3 place, out Vector2 on)
+    {
+        on = default;
+        if (camera.IsPositionBehind(place)) return false;
+        on = at.Position + camera.UnprojectPosition(place) / camera.GetViewport().GetVisibleRect().Size * at.Size;
+        return true;
+    }
+
     /// <summary>The reaction the cursor is on, for the map to light the same one.</summary>
     public string? ReactionHot { get; private set; }
 
@@ -154,6 +182,7 @@ public partial class BattleHud : CanvasLayer
 
     private IReadOnlyList<OptionView> _options = Array.Empty<OptionView>();
     private readonly TagLayer _tags = new();
+    private readonly Quarters _quarters = new();
     private readonly Study2060 _study = new();
     private readonly SlateFoot _foot = new();
     private readonly SlatePlot _plot = new();
@@ -172,6 +201,7 @@ public partial class BattleHud : CanvasLayer
     private readonly GasPanel _gas = new();
     private readonly ReactionPanel _reaction = new();
     private readonly HexTip _tip = new();
+    private readonly StepPart _step = new();
     private readonly BannerPart _banner = new();
     private readonly ExchangePart _exchange = new();
     private readonly TipPart _tips = new();
@@ -189,13 +219,13 @@ public partial class BattleHud : CanvasLayer
         Layer = 10;
         HudPart.ForgetPortraits();
         // From the back to the front.
-        _parts.AddRange(new HudPart[] { _tags, _study, _foot, _mission, _tape, _time, _strip, _plot, _log, _soldier, _bar, _end, _target, _blast, _smoke, _knife, _gas, _reaction, _range, _tips, _exchange, _banner, _tip, _briefing, _debrief, _pause });
+        _parts.AddRange(new HudPart[] { _tags, _quarters, _study, _foot, _mission, _tape, _time, _strip, _plot, _log, _soldier, _bar, _end, _target, _blast, _smoke, _knife, _gas, _reaction, _range, _tips, _exchange, _banner, _tip, _step, _briefing, _debrief, _pause });
         foreach (var part in _parts)
         {
             part.Hud = this;
             AddChild(part);
         }
-        _tags.Wanted = _banner.Wanted = true;
+        _tags.Wanted = _quarters.Wanted = _banner.Wanted = true;
         ProcessMode = ProcessModeEnum.Always;
     }
 

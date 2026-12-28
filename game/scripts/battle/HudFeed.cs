@@ -29,7 +29,7 @@ public sealed partial class HudFeed
     private readonly Marks _marks;
     private readonly BattleHud _hud;
     private readonly HashSet<string> _marked = new(), _fans = new(), _beacons = new();
-    private (int, int, bool, HudPhase, bool) _shown = (-1, -1, false, HudPhase.Others, false);
+    private (int, int, bool, HudPhase, bool, int) _shown = (-1, -1, false, HudPhase.Others, false, 0);
     private object? _reachShown;
     private IReadOnlyList<Barrier>? _barriers;
     private int _barriersOf = -1;
@@ -68,7 +68,7 @@ public sealed partial class HudFeed
 
     public void Refresh(HudPhase phase, bool force = false)
     {
-        var now = (_stage.Version, _intent.Version, _intent.Open, phase, _hud.Ranging);
+        var now = (_stage.Version, _intent.Version, _intent.Open, phase, _hud.Ranging, _stage.Down.Count(Lies));
         if (now == _shown && !force) return;
         _shown = now;
         State = Build(phase);
@@ -114,6 +114,7 @@ public sealed partial class HudFeed
             Enemies = _stage.Contacts.Where(c => _cast.Of(c.Subject) is { } a && (a.Showing != Showing.Hidden || _cast.Eyes is not null && c.InView)).Select(TagOf).ToList(),
             Squad = _stage.Own.Where(o => !o.Left && o.Id != _cast.Eyes).Select(o => TagOf(o, sights)).ToList(),
             Markers = Markers(),
+            Quarters = Quarters(),
             Reaction = _intent.Offer is { } offer ? Asking(offer) : null,
             Mission = Mission(),
             Range = open ? RangeOf() : null,
@@ -201,16 +202,23 @@ public sealed partial class HudFeed
         var slots = new List<TurnSlot>();
         foreach (var (entry, starts) in ahead.Select(s => (s, false)).Concat(next.Select((s, i) => (s, i == 0))))
         {
+            // Once he is dead nothing is held of him, and he would stand there as somebody never found.
+            if (_stage.Down.Contains(entry.Soldier) && _slotted.FirstOrDefault(s => s.Id == Id(entry.Soldier)) is { } fallen)
+            {
+                slots.Add(fallen with { StartsRound = starts, Acting = false, Down = Lies(entry.Soldier) });
+                continue;
+            }
             var own = _stage.OwnOf(entry.Soldier);
             var mind = own is null ? MindOf(_stage.Best(entry.Soldier)) : null;
             slots.Add(new TurnSlot
             {
+                Unfound = own is null && entry.Role is null && _stage.Best(entry.Soldier) is null, Down = _stage.Down.Contains(entry.Soldier) && Lies(entry.Soldier),
                 Id = Id(entry.Soldier), Name = own?.Name ?? (entry.Role is null ? "Unknown" : _stage.NameOf(entry.Soldier)), Role = entry.Role is { } role ? Words.Of(role, own?.Title) : "",
                 Side = entry.Side == Side.Player ? HudSide.Ours : HudSide.Theirs, Portrait = Portrait(entry.Soldier, entry.Side, entry.Role),
                 ShapeOnly = entry.Side == Side.Hostile && entry.Role is null, Mark = own is null && entry.Role is not null ? _stage.MarkOf(entry.Soldier) : null, Mind = mind, StartsRound = starts, Acting = entry.Active, Holding = own?.Held is not null,
             });
         }
-        return slots;
+        return Mourned(slots);
     }
 
     private static Mind? MindOf(Contact? contact) => contact?.Mind.Noticed switch

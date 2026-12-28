@@ -207,7 +207,7 @@ public partial class HexTip : HudPart
     protected override bool Wants(HudState s)
     {
         if (s.Hover is not null) _shown = s.Hover;
-        return s.Hover is not null && s.Target is null && s.Phase == HudPhase.Orders;
+        return s.Hover is not null && s.Step is null && s.Target is null && s.Phase == HudPhase.Orders;
     }
 
     private Vector2[] _hull = Array.Empty<Vector2>();
@@ -218,12 +218,11 @@ public partial class HexTip : HudPart
     {
         _hull = Array.Empty<Vector2>();
         _around = null;
-        if (_shown is not { Thing: { Count: > 2 } corners } || GetViewport().GetCamera3D() is not { } camera) return;
+        if (_shown is not { Thing: { Count: > 2 } corners } || Hud.Lens is not { } camera) return;
         var points = new Vector2[corners.Count];
         for (var i = 0; i < points.Length; i++)
         {
-            if (camera.IsPositionBehind(corners[i])) return;
-            points[i] = camera.UnprojectPosition(corners[i]);
+            if (!BattleHud.Put(camera, new Rect2(Vector2.Zero, Hud.Screen), corners[i], out points[i])) return;
         }
         _hull = Geometry2D.ConvexHull(points);
         var box = new Rect2(_hull[0], Vector2.Zero);

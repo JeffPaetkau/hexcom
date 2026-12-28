@@ -25,6 +25,8 @@ public partial class ClockPart : HudPart
 
     public ClockPart() => Slide = new Vector2(0, -12);
 
+    protected override bool OverViews => true;
+
     public override bool Solid => false;
 
     protected override bool Wants(HudState s) => s.Order.Count > 0;
@@ -65,15 +67,17 @@ public partial class ClockPart : HudPart
 }
 
 /// <summary>
-/// Right of the clock: who acts next, of those the squad knows, on a rule that slides left as time goes by. Every gap carries the same three dots,
-/// whoever may be in it, so the strip admits that others exist without saying how many or where.
+/// Right of the clock: who acts next, on a rule that slides left as time goes by. Where <see cref="HudState.UnknownsMayAct"/> is set only those the squad knows
+/// are in it, and every gap carries the same three dots, whoever may be in it. Otherwise everybody is, those not found yet as plain dim marks.
+/// Whoever falls is struck out and folds away: <see cref="Row"/>.
 /// </summary>
 public partial class TurnStrip : HudPart
 {
     /// <summary>Units along the rule for a tick of the battle's clock: a full turn of ten seconds is about the width of a name.</summary>
     private const float Scale = 0.6f;
 
-    private const float Gap = 22f, RoundMark = 26f, Rule = 37f;
+    private const float RoundMark = 26f, Rule = 37f;
+    private float Gap => State.UnknownsMayAct ? 22f : 15f;
     private const string Others = "others unseen may act between";
     private string _first = "";
     private float _shift, _fast;
@@ -85,9 +89,15 @@ public partial class TurnStrip : HudPart
         ClipContents = true;
     }
 
+    protected override bool OverViews => true;
+
     public override bool Solid => false;
 
-    protected override bool Wants(HudState s) => s.Order.Count > 0;
+    protected override bool Wants(HudState s)
+    {
+        Line(s.Order);
+        return s.Order.Count > 0;
+    }
 
     private bool ActingFirst => State.Order.Count > 0 && (State.Order[0].Acting || State.Phase is HudPhase.Orders or HudPhase.Busy);
 
@@ -98,15 +108,17 @@ public partial class TurnStrip : HudPart
 
     private bool HasCore(TurnSlot slot) => State.Squad.Any(t => t.Id == slot.Id && t.CarryingCore);
 
-    private string NameOf(TurnSlot s, bool brief) => s.ShapeOnly ? "Someone" : brief && s.Side == HudSide.Theirs && (s.Mark ?? s.Number?.ToString()) is { } mark ? mark : s.Name;
+    // The word once is enough where there is little room: the marks after it are the same mark.
+    private string NameOf(TurnSlot s, bool brief) => s.Unfound ? !_tight || !brief && s.Id == _row.FirstOrDefault(p => p.Slot.Unfound)?.Slot.Id ? "Unknown" : "" : s.ShapeOnly ? "Someone" : brief && s.Side == HudSide.Theirs && (s.Mark ?? s.Number?.ToString()) is { } mark ? mark : s.Name;
 
     /// <summary>The room for the face of one of ours or the sign of one of theirs, before the name.</summary>
-    private static float SignOf(bool brief) => brief ? 17 : 27;
+    private float SignOf(TurnSlot s, bool brief) => s.Unfound ? NameOf(s, brief) == "" ? 13 : 19 : brief ? 17 : 27;
 
     private void PaintSign(TurnSlot s, float x, bool brief, Color colour)
     {
         var at = new Vector2(x + (brief ? 6 : 11), brief ? 11 : 17);
-        if (s.Side == HudSide.Ours)
+        if (s.Unfound) this.Outline(Diamond(new Vector2(x + 6.5f, brief ? 11 : 17), 5.5f), colour, 1.3f);
+        else if (s.Side == HudSide.Ours)
         {
             if (brief) this.Icon("stand", at, 15, colour);
             else { var frame = new Rect2(x, 4, 22, 27); Portrait(frame, s.Portrait, s.Role, colour: true); this.Outline(frame, colour.Fade(0.7f)); }
@@ -117,24 +129,26 @@ public partial class TurnStrip : HudPart
     }
 
     private float WideOf(TurnSlot s, bool brief)
-        => SignOf(brief) + Mathf.Max(HudStyle.Width(NameOf(s, brief), Strong, 16), brief ? 0 : HudStyle.Width(NoteOf(s, HasCore(s)), Body, 13));
+        => SignOf(s, brief) + Mathf.Max(HudStyle.Width(NameOf(s, brief), Strong, 16), brief ? 0 : HudStyle.Width(NoteOf(s, HasCore(s)), Body, 13));
 
     private float WidthOf(bool brief)
     {
         var width = 10f;
-        for (var i = 0; i < State.Order.Count; i++)
-            width += (i == 0 ? 0 : Gap) + WideOf(State.Order[i], brief) + (State.Order[i].StartsRound && i > 0 ? RoundMark : 0);
+        for (var i = 0; i < _row.Count; i++) width += ((i == 0 ? 0 : Gap) + WideOf(_row[i].Slot, brief) + (StartsRound(i) ? RoundMark : 0)) * _row[i].Room;
         return width;
     }
 
-    private bool _brief;
+    /// <summary>Theirs by their marks; and of those not found only the first by the word.</summary>
+    private bool _brief, _tight;
 
     public override void Arrange(Vector2 screen)
     {
         var from = Slate ? 572f : ClockPart.Left + ClockPart.W + 12;
         var room = screen.X - 20 - from;
         // By name while there is room for the names; with more of them about, theirs by their marks.
-        _brief = WidthOf(false) > room;
+        (_brief, _tight) = (false, false);
+        _tight = WidthOf(false) > room;
+        _brief = _tight && WidthOf(false) > room;
         // On the slate the rule runs to the edge whoever is on it: the words under its end would lie on the compass otherwise.
         Home = new Rect2(from, 8, Slate ? room : Mathf.Min(room, Mathf.Max(WidthOf(_brief) + 6, 240)), 60);
         Glass.Visible = false;
@@ -142,6 +156,7 @@ public partial class TurnStrip : HudPart
 
     protected override bool Animate(float delta)
     {
+        var fading = Age(delta);
         var first = State.Order.Count > 0 ? State.Order[0].Id : "";
         if (double.IsNaN(_clock) || Hud.Clock < _clock) _clock = Hud.Clock;
         var by = (float)(Hud.Clock - _clock) * Scale;
@@ -149,7 +164,7 @@ public partial class TurnStrip : HudPart
         if (first != _first)
         {
             // When the first one has acted the rest wait where they stood, and time brings them up.
-            if (_first != "") _shift = State.Order.Count > 0 ? WideOf(State.Order[0], _brief) + Gap : 0;
+            if (_first != "") _shift = State.Order.Count > 0 && !_row.Any(p => p.Leaving && p.Slot.Id == _first) ? WideOf(State.Order[0], _brief) + Gap : 0;
             _first = first;
         }
         _fast = Mathf.Lerp(_fast, by, 0.3f);
@@ -157,7 +172,7 @@ public partial class TurnStrip : HudPart
         // Once somebody is up he stands at the line, however little time it took.
         _shift = Mathf.Max(0, _shift - by);
         if (ActingFirst) _shift = _shift < 0.3f ? 0 : _shift * Mathf.Exp(-12f * delta);
-        return by > 0 || was != _shift || _fast > 0.01f;
+        return fading || by > 0 || was != _shift || _fast > 0.01f;
     }
 
     public override void Settle()
@@ -171,15 +186,17 @@ public partial class TurnStrip : HudPart
     {
         PaintRule();
         var x = 10f + _shift;
-        for (var i = 0; i < State.Order.Count; i++)
+        for (var i = 0; i < _row.Count; i++)
         {
-            var slot = State.Order[i];
-            var acting = i == 0 && ActingFirst;
+            var place = _row[i];
+            var slot = place.Slot;
+            if (place.Leaving) { PaintLeaving(place, x + (i > 0 ? Gap * place.Room : 0)); x += (WideOf(slot, _brief) + (i > 0 ? Gap : 0)) * place.Room; continue; }
+            var acting = slot.Id == State.Order[0].Id && ActingFirst;
             if (i > 0)
             {
                 if (State.UnknownsMayAct) for (var k = -1; k <= 1; k++) DrawRect(new Rect2(x + Gap / 2f - 1, 17 + k * 5, 1.5f, 1.5f), Soft.Fade(0.7f));
                 x += Gap;
-                if (slot.StartsRound)
+                if (StartsRound(i))
                 {
                     DrawRect(new Rect2(x, 3, 1, Rule - 3), Soft.Fade(0.5f));
                     this.WordsOver(new Vector2(x + 5, 3), $"{State.Round + 1}", Body, 13, Soft);
@@ -190,16 +207,16 @@ public partial class TurnStrip : HudPart
             var note = NoteOf(slot, HasCore(slot));
             var wide = WideOf(slot, _brief);
             var hot = Hot == slot.Id;
-            var colour = slot.ShapeOnly ? Soft : slot.Side == HudSide.Theirs ? Theirs : Ours;
+            var colour = slot.Unfound ? Faint : slot.ShapeOnly ? Soft : slot.Side == HudSide.Theirs ? Theirs : Ours;
             PaintSign(slot, x, _brief, colour);
-            var words = x + SignOf(_brief);
+            var words = x + SignOf(slot, _brief);
             this.WordsOver(new Vector2(words, 1), name, Strong, 16, acting || hot ? Ink : colour);
             var tint = HasCore(slot) ? Gold : slot.Mind is { } mind ? Of(mind) : Soft;
             if (!_brief) this.WordsOver(new Vector2(words, 19), note, Body, 13, slot.Mind == Mind.Unaware ? Faint : tint);
             else if (note != "") DrawRect(new Rect2(x, 21, wide, 2), tint);
             if (acting) DrawRect(new Rect2(x, Rule - 1, wide, 2), Slate ? Ours : Ink);
             var id = slot.Id;
-            Zone(new Rect2(x - 4, 0, wide + 8, Rule), id, () => Hud.RaiseClick(id));
+            if (!slot.Unfound) Zone(new Rect2(x - 4, 0, wide + 8, Rule), id, () => Hud.RaiseClick(id));
             x += wide;
         }
         // Said once, for whoever wonders what the dots are.
@@ -230,6 +247,8 @@ public partial class MissionLine : HudPart
     public MissionLine() => Slide = new Vector2(-20, 0);
 
     protected override bool Wants(HudState s) => s.Mission is not null;
+
+    protected override bool OverViews => true;
 
     public override bool Solid => false;
 
@@ -362,6 +381,8 @@ public partial class BannerPart : HudPart
     private const float Stay = 1.9f;
 
     public BannerPart() => Slide = Vector2.Zero;
+
+    protected override bool OverViews => true;
 
     public override bool Solid => false;
 
