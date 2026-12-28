@@ -208,7 +208,9 @@ public partial class TurnStrip : HudPart
             var wide = WideOf(slot, _brief);
             var hot = Hot == slot.Id;
             var colour = slot.Unfound ? Faint : slot.ShapeOnly ? Soft : slot.Side == HudSide.Theirs ? Theirs : Ours;
-            PaintSign(slot, x, _brief, colour);
+            // Whoever it is, it is his turn: his mark is lit, and nothing else on the screen says so.
+            if (slot.Unfound && acting) this.Fill(Diamond(new Vector2(x + 6.5f, _brief ? 11 : 17), 5.5f), Ink);
+            PaintSign(slot, x, _brief, slot.Unfound && acting ? Ink : colour);
             var words = x + SignOf(slot, _brief);
             this.WordsOver(new Vector2(words, 1), name, Strong, 16, acting || hot ? Ink : colour);
             var tint = HasCore(slot) ? Gold : slot.Mind is { } mind ? Of(mind) : Soft;

@@ -33,7 +33,7 @@ public partial class HudDemo : Node3D
 
     private static readonly string[] Moments =
     {
-        "all", "fall-1", "fall-2", "fall-3", "fall-4", "fall-ours", "four", "four-down", "four-grow", "step", "step-seen", "step-asks", "step-none", "orders", "hover", "hover-far", "aiming", "aiming-refused", "refused", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
+        "all", "fall-1", "fall-2", "fall-3", "fall-4", "fall-ours", "unknown-acts", "four", "four-down", "four-grow", "step", "step-seen", "step-asks", "step-none", "orders", "hover", "hover-far", "aiming", "aiming-refused", "refused", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
         "contact", "alarm", "round", "bunched", "few", "controls", "core-other", "door", "shot-past", "fired-far", "quiet-bar", "knife", "knife-walk", "knife-stares", "knife-refused", "pistol", "pistol-startled", "pistol-fight", "gas", "gas-ours", "gas-refused", "hover-perhaps", "hover-full", "hover-safe", "danger", "danger-aiming", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-alike", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "credits", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
     };
 
@@ -496,6 +496,7 @@ public partial class HudDemo : Node3D
             case "fall-3": state = Falls(state, "gate1", 0.72f); break;
             case "fall-4": state = Falls(state, "gate1", 0.9f); break;
             case "fall-ours": state = Falls(state, "kade", 0.7f); break;
+            case "unknown-acts": state = Four(state, "four") with { Order = Everybody.Skip(4).Concat(Everybody.Take(4)).Select((s, i) => i == 0 ? s with { Acting = true } : s with { Acting = false }).ToArray() }; break;
             case "four" or "four-down" or "four-grow": state = Four(state, moment); break;
             case "step" or "step-seen" or "step-asks" or "step-none": state = Steps(state, moment); break;
             case "hover":

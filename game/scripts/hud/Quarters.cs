@@ -103,8 +103,10 @@ public partial class Quarters : HudPart
     {
         // A dark seam between pictures, and a hair inside it. It lights up for a moment with what he has just noticed.
         this.Outline(at, new Color(Dark, 0.9f * here), 3);
+        // Nothing happens any more to one who is down or gone.
+        if (q.Signal != Signal.Live) return;
         var age = _news.GetValueOrDefault(q.Id).Age;
-        var lit = q.Notices is null || q.Signal != Signal.Live ? 0 : 1 - Mathf.SmoothStep(0.8f, 2.2f, age);
+        var lit = q.Notices is null ? 0 : 1 - Mathf.SmoothStep(0.8f, 2.2f, age);
         this.Outline(at.Grow(-2.5f), Hair.Lerp(q.Grave ? Red : Amber, 0.85f * lit).Fade(here), 1 + lit);
     }
 
