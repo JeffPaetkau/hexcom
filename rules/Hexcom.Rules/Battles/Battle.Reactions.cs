@@ -18,6 +18,9 @@ public sealed partial class Battle
         public readonly Soldier Subject;
 
         public readonly int Began;
+
+        /// <summary>For a move: how he goes.</summary>
+        public Gait Gait;
         public readonly IReadOnlyList<PathStep> Steps;
 
         /// <summary>The step he has reached.</summary>
@@ -28,7 +31,7 @@ public sealed partial class Battle
         /// <summary>He was stopped by somebody he had not seen.</summary>
         public bool Stopped;
 
-        /// <summary>For a move: whom he had in his own view as it began, and whom at any time since. Null for somebody relaxed, who goes his way.</summary>
+        /// <summary>For a move: whom he had in his own view as it began, and whom at any time since. Null for somebody relaxed, who goes his way, or told to keep looking the way he does.</summary>
         public HashSet<int>? Had, Seen;
 
         /// <summary>For an ambush: who gave the signal. The answers are then his own side's.</summary>
@@ -172,12 +175,12 @@ public sealed partial class Battle
 
         // Before the last look, so that whoever came up on the way is not lost by it.
         if (!run.Walking) TurnToNewcomer(run);
-        Watch(s, to.Tick - from.Tick, moving: true);
+        Watch(s, to.Tick - from.Tick, moving: true, runs: run.Gait == Gait.Run);
         run.Seen?.UnionWith(InHisView(s));
         var after = InViewOf(s.Side.Other(), s);
         var own = new Stepped(s.Id, from.Hex, to.Hex, from.Spot, to.Spot, to.Kind, s.Stance, to.Facing, to.Tick - from.Tick, after)
         {
-            Squeezes = to.Squeezes, Room = to.Room, Over = to.Over ?? Fallen(to.Hex)?.Id,
+            Squeezes = to.Squeezes, Room = to.Room, Over = to.Over ?? Fallen(to.Hex)?.Id, Gait = run.Gait,
         };
 
         // The others are not told of a man they do not see by the way somebody else makes room for him.
@@ -194,7 +197,7 @@ public sealed partial class Battle
             Note(told, others.Flag(), began);
         }
 
-        var carries = (s.Stance == Stance.Standing ? Rules.Noise.Walk : Rules.Noise.CrouchedWalk) * s.Stats.Loudness;
+        var carries = Rules.Noise.Of(run.Gait) * s.Stats.Loudness;
         Sound(s, s.Hex, NoiseKind.Footsteps, carries, Rules.Noise.FootfallGain * metres);
         return true;
     }

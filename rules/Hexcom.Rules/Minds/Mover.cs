@@ -18,9 +18,13 @@ internal sealed class Mover
         _fighter = fighter;
     }
 
+    /// <summary>How whoever is deciding goes where nothing else is said: at a walk, or at a run when there is a reason.</summary>
+    public Gait Pace { get; set; }
+
     /// <summary>The nearest he can get to a place this turn for so many points. Null when he is as near as he will get.</summary>
-    public Hex? Straight(SideView view, Soldier me, Hex goal, int budget, Gait gait = Gait.Walk, Func<Hex, bool>? allowed = null)
+    public Hex? Straight(SideView view, Soldier me, Hex goal, int budget, Gait? pace = null, Func<Hex, bool>? allowed = null)
     {
+        var gait = pace ?? Pace;
         var flood = _lay.Flood(goal);
         if (!flood.Reaches(me.Hex)) return null;
         var now = flood[me.Hex];
@@ -41,8 +45,9 @@ internal sealed class Mover
     /// many points of walking a hit point of danger is worth going round for.
     /// </summary>
     public Hex? Covered(SideView view, Soldier me, Hex goal, int budget, IReadOnlyList<Threat> threats, IReadOnlyList<Soldier> mates,
-        double fear = 1.2, Gait gait = Gait.Walk, Func<Hex, double>? also = null, double openly = 0.8)
+        double fear = 1.2, Gait? pace = null, Func<Hex, double>? also = null, double openly = 0.8)
     {
+        var gait = pace ?? Pace;
         // A route is a broad choice: the worst few of them, looked at from every other hex, settle it at a fraction of the work.
         var worst = threats.OrderByDescending(t => t.Credence).Take(3).ToList();
         var seen = new Dictionary<Hex, double>();
@@ -64,7 +69,7 @@ internal sealed class Mover
         var reach = view.Reach(me, gait, Math.Min(budget, me.Ap));
         var legs = new List<(Hex Hex, double Score)>();
         var along = 0.0;
-        var rate = me.Stats.Costs.Movement * (gait == Gait.Crouched ? view.Field.Prices.Crouched : 1);
+        var rate = me.Stats.Costs.Movement * view.Field.Prices.At(gait);
         for (var i = 1; i < way.Count; i++)
         {
             along += _lay.Metres(way[i - 1], way[i]) * 5 * rate;

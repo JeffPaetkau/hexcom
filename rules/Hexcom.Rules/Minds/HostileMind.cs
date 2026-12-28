@@ -282,6 +282,7 @@ public sealed partial class HostileMind : IMind
         Weigh(view, me, head, contacts);
         var threats = contacts.Select(Threat.From).ToList();
         var errand = _net.For(view, me);
+        Pace(Paced(view, me, head, contacts, errand));
 
         if (SquadBot.OutOfGas(view, me) is { } air) return new Act(air, Activity.FallingBack, "choking, getting out of the gas");
         if (me.Coughs) return End(Activity.TakingCover, "cannot get his breath");
@@ -301,6 +302,16 @@ public sealed partial class HostileMind : IMind
             _ => Routine(view, me, head),
         };
     }
+
+    /// <summary>
+    /// On his round he walks, and looking for somebody too, for he wants to see and hear. He runs once there is an alarm or shooting, and to give
+    /// the alarm.
+    /// </summary>
+    private static Gait Paced(SideView view, Soldier me, Head head, List<Contact> contacts, Errand? errand)
+        => head.Mood == Mood.Fighting || errand is { Job: Job.Alarm } || (errand is not null && (view.Mission.AlarmRaised || me.Alertness == Alertness.Combat))
+           || contacts.Any(c => c.InView && c.Rung >= Rung.Alerted) ? Gait.Run : Gait.Walk;
+
+    private void Pace(Gait gait) => _mover.Pace = _fighter.Pace = gait;
 
     /// <summary>One of them is right beside him and does not know it, or has his back to him: no shot is as good as that.</summary>
     private static Act? Stab(SideView view, Soldier me, List<Contact> contacts)
@@ -489,11 +500,11 @@ public sealed partial class HostileMind : IMind
         var here = Bare(me.Hex);
         if (_lay.HasCover(me.Hex) && here < 1) return null;
         var taken = Mates(view, me).Select(m => m.Hex).ToHashSet();
-        var best = view.Reach(me, Gait.Walk, me.Ap - 8).All.Where(r => r.Hex != me.Hex && _lay.HasCover(r.Hex) && taken.All(m => _lay.Metres(m, r.Hex) > 1.9))
+        var best = view.Reach(me, _mover.Pace, me.Ap - 8).All.Where(r => r.Hex != me.Hex && _lay.HasCover(r.Hex) && taken.All(m => _lay.Metres(m, r.Hex) > 1.9))
             .Select(r => (r.Hex, Price: Bare(r.Hex) * 2 + r.Cost * 0.03)).OrderBy(x => x.Price).FirstOrDefault();
         if (best.Hex == default || best.Price > here * 2 + 4) return Screen.Between(view, _lay, me, eyes) is { } smoke ? Again(head, smoke, Activity.TakingCover, "nothing to get behind, throwing smoke") : null;
         head.Moves++;
-        var run = new MoveOrder(best.Hex);
+        var run = new MoveOrder(best.Hex, _mover.Pace);
         return Can(view, run) ? Again(head, run, Activity.TakingCover, "off the transport and behind something") : null;
     }
 }
