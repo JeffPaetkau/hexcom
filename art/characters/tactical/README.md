@@ -44,14 +44,18 @@ like: `docs/look.md`.
 - **Webbing**: `gear.webbing()`, and `wear.laid()` for belts: every length of tape faded in its own way, pale where it is rubbed, stitched, dark in the gaps and not in the grooves.
 - **Armour** (`docs/pictures/future_a.webp` is the aim): `gear.composite()` paints it: edges scratched to the bare stuff, dust in the joints, bolts only where something is held. Plates
   hang on one bone each (`RIGID`) and do not sway. Told apart by outline at 30 m: **ours** round, close helmet with ear cups, visor up or down, pack along the spine with an aerial,
-  short closed rifle; **theirs** flat-topped helmet with a neck guard, half-length coat, darker plain cloth, long angular rifle.
+  short closed rifle; **theirs** one moulded shell with a flat crown and a dark sensor slit, jaw open or a half mask, short straight coat closed at the side with the
+  collar up, thin angular plates, dark grey-green, long angular rifle. Ours are told apart from behind by the number on tape (`tag`), scarf, rolled poncho, bottle; `p2` and
+  `p3` are a2 and a3 with the visor up, for their portraits only.
+- **Two walls closer together than a piece's `step` grow together in hundreds of small tunnels**: near by nothing shows, but the farther levels collapse. Let them overlap or
+  drop the side nobody sees (`hide`), and look at levels 1 and 2 of every new piece.
 - **Knee pads** hang on two bones of their own (`wear.padded`, `SoldierBody.Knees`).
 
 ## Graphics time
 
 At 4K on the RTX 3050, five men at 6 to 8 m and nine at 25 m (`--bench 14 --near 5`), nobody else on the card: **1.0 ms more than the men before 26 December** (14.0
 against 13.05; the limit is 1.5), sway and folds included. Runs of the same build differ by up to 0.5 ms. Triangles near by, at the second level and far off: a squad man
-33 000, 12 700, 3 600; an enemy 24 000, 9 100, 2 800. What counts is triangles: sway and folds only within 15 m, and a plainer mesh for the shadows, gained nothing
+34 000 to 38 000, 14 000, 4 400; a guard 28 000, 10 700, 3 100. What counts is triangles: sway and folds only within 15 m, and a plainer mesh for the shadows, gained nothing
 that can be measured.
 
 ## Next
