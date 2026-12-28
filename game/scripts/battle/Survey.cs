@@ -153,6 +153,9 @@ public sealed class Survey
 
     public QuietRules Quiet => _view.Rules.Quiet;
 
+    /// <summary>How far off somebody going at that pace is heard, metres.</summary>
+    public double HeardAt(Gait pace) => _view.Rules.Noise.Of(pace);
+
     /// <summary>Whoever in view could still be stopped at something.</summary>
     public IReadOnlyList<Pressing> Pressing => _view.Pressing;
 

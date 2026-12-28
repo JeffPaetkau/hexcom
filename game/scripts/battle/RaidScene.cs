@@ -91,6 +91,7 @@ public partial class RaidScene : Node3D
         _hud.Paused += open => _menu = open;
         _hud.Options = _settings.Pages();
         _hud.LookChanged += () => { if (_started) _feed.Refresh(PhaseNow(), true); };
+        _hud.PaceChosen += id => _intent.SetPace(Enum.Parse<Gait>(id));
         _hud.OptionChanged += (id, value) =>
         {
             if (!_settings.Change(id, value)) return;

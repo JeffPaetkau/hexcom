@@ -23,6 +23,9 @@ public sealed record StepView
     /// <summary>It is more than a step and wants the key twice: "W again: climb over".</summary>
     public string? Asks { get; init; }
 
+    /// <summary>The first of the two presses is made: the next one does it.</summary>
+    public bool Armed { get; init; }
+
     /// <summary>Why there is none that way. It stands where the price would.</summary>
     public string? Refusal { get; init; }
 
@@ -91,7 +94,7 @@ public partial class StepPart : HudPart
         }
         y += Row;
         if (v.Danger is { } danger) { this.Words(new Vector2(Pad, y), danger, Strong, 15, v.Sure ? Red : Amber); y += Row; }
-        if (v.Asks is { } asks) { this.Words(new Vector2(Pad, y), asks, Strong, 15, Ink); y += Row; }
+        if (v.Asks is { } asks) { this.Words(new Vector2(Pad, y), asks, Strong, 15, v.Armed ? Amber : Ink); y += Row; }
         if (v.Paces.Count < 2) return;
         // A wheel, for it is the wheel that does it.
         var wheel = new Rect2(Pad, y + 2, 11, 16);

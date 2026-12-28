@@ -72,6 +72,7 @@ public sealed partial class HudFeed
         if (now == _shown && !force) return;
         _shown = now;
         State = Build(phase);
+        State = State with { Step = StepOf(State.Hover) };
         Lap?.Invoke("feed:build");
         using (Stalls.Of("hud.show")) _hud.Show(State);
         Lap?.Invoke("feed:show");
