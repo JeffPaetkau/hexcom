@@ -89,6 +89,53 @@ internal static partial class Parts
         k.Pop();
     }
 
+    /// <summary>
+    /// A cooling stack: a waisted shell of composite standing clear of the roof on a ring of slanted legs, so that it draws from under itself, with fins up the outside
+    /// of it, a rolled lip, and the dark down its throat.
+    /// </summary>
+    public static void Stack(Kit k, Vector3 at, float r, float h)
+    {
+        k.Push(at);
+        var shell = new Finish(Stuff.Dark, new Color(0.545f, 0.550f, 0.530f), 0.78f);
+        const float skirt = 0.42f;
+        float Waist(float t) => r * (1 - 0.36f * Mathf.Sin(Mathf.Pi * Mathf.Min(1, t * 0.80f)) - 0.06f * t);
+        k.Lathe(new Vector2[] { new(r + 0.28f, 0), new(r + 0.28f, 0.10f), new(r + 0.20f, 0.14f), new(0, 0.14f) }, Paints.Concrete.Darker(0.92f), 36);
+        k.Lathe(new Vector2[] { new(r - 0.30f, 0.14f), new(r - 0.30f, skirt + 0.10f), new(0, skirt + 0.10f) }, Ebon.Darker(0.7f), 28);
+        const int legs = 14;
+        for (var i = 0; i < legs; i++)
+        {
+            float a = Mathf.Tau * i / legs, b = a + Mathf.Tau / legs * 0.5f;
+            foreach (var s in new[] { -1f, 1f }) k.Bar(new Vector3(Mathf.Cos(b + s * 0.20f) * (r + 0.12f), 0.12f, Mathf.Sin(b + s * 0.20f) * (r + 0.12f)), new Vector3(Mathf.Cos(b) * (r - 0.02f), skirt + 0.06f, Mathf.Sin(b) * (r - 0.02f)), 0.035f, shell.Darker(0.7f), 6);
+        }
+        var side = new Vector2[15];
+        side[0] = new(r - 0.10f, skirt);
+        for (var i = 0; i <= 10; i++) side[i + 1] = new(Waist(i / 10f), Mathf.Lerp(skirt + 0.04f, h - 0.10f, i / 10f));
+        var lip = Waist(1);
+        (side[12], side[13], side[14]) = (new(lip + 0.05f, h - 0.04f), new(lip + 0.01f, h), new(lip - 0.09f, h - 0.03f));
+        k.Lathe(side, shell, 40);
+        // Down its throat, and the fan at the bottom of it.
+        k.Lathe(new Vector2[] { new(lip - 0.09f, h - 0.03f), new(lip - 0.13f, h - 0.55f) }, Ebon.Darker(0.55f), 30);
+        k.Push(new Vector3(0, h - 0.60f, 0));
+        FanFace(k, lip - 0.12f, shell.Darker(0.55f), 2);
+        k.Pop();
+        // Fins, and two bands that hold it together.
+        for (var i = 0; i < 20; i++)
+        {
+            k.Push(Vector3.Zero, 360f * i / 20);
+            var fin = new Vector2[12];
+            for (var q = 0; q < 6; q++) { float t = 0.06f + 0.80f * q / 5f, y = Mathf.Lerp(skirt + 0.04f, h - 0.10f, t); fin[q] = new(Waist(t) + 0.055f, y); fin[11 - q] = new(Waist(t) - 0.03f, y); }
+            for (var q = 0; q < 5; q++) k.Prism(new[] { fin[q], fin[q + 1], fin[10 - q], fin[11 - q] }, 0.035f, shell.Darker(0.90f), 0);
+            k.Pop();
+        }
+        foreach (var t in new[] { 0.30f, 0.74f })
+        {
+            float y = Mathf.Lerp(skirt + 0.04f, h - 0.10f, t), wide = Waist(t);
+            k.Lathe(new Vector2[] { new(wide - 0.02f, y - 0.05f), new(wide + 0.07f, y - 0.05f), new(wide + 0.07f, y + 0.05f), new(wide - 0.02f, y + 0.05f) }, Ebon.Darker(1.3f), 36);
+        }
+        for (var i = 0; i < 4; i++) { var n = new Vector3(Mathf.Cos(i * 1.57f + 0.3f), 0, Mathf.Sin(i * 1.57f + 0.3f)); k.Decal(Marks.Runs, n * (Waist(0.5f) + 0.06f) + Vector3.Up * h * 0.6f, n, Vector3.Up, 0.8f, h * 0.55f, new Color(1, 1, 1, 0.6f), 0, 0.03f); }
+        k.Pop();
+    }
+
     /// <summary>A flat antenna on a stand of two legs and a stay, leaning back to look over the hills.</summary>
     public static void Panel(Kit k, Vector3 at, float wide, float tall, float turn, float lean = 0.42f)
     {

@@ -61,7 +61,7 @@ runs wins 57 of 160 on Normal, the careful one 90); what was tried is in design.
 - Movement from recordings (walk, run, limp, idling); trained aim and ready positions. Drawn speed is capped at human pace.
 - Gunfire and steps from recordings, with distance, walls and echo. No stings, music off.
 - A sober screen with a mission clock that runs on while others act unseen.
-- Quiet ways, in the rules only (branch `quiet`): knife, silenced pistol, gas, and time to stop a guard who has just seen one of us. Each has a switch in
+- Quiet ways, knife, silenced pistol, gas, time to stop a guard who has just seen one of us, and an officer who calls round and misses the silent. Each has a switch in
   `RuleBook.Quiet`. See "Quiet ways" in [api.md](api.md).
 - Seeing with the active soldier, tight behind his head and locked (M; the free camera is the default). A guard not in sight now is a veil in the shape of a soldier.
 - Version nine: icons and health bars; the briefing with the station's picture; one reaction shot between turns; ways out on the map; a field of view of

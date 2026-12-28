@@ -100,6 +100,12 @@ public sealed partial class HandTest : Node
                 goto Done;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--step-test"))
+            {
+                await (OS.GetCmdlineUserArgs().Any(a => a is "vault" or "barrier" or "window" or "stopping") ? OverIt() : BySteps());
+                goto Done;
+            }
+
             if (OS.GetCmdlineUserArgs().Contains("--behind-test"))
             {
                 await FromBehindHim();
@@ -595,7 +601,7 @@ public sealed partial class HandTest : Node
         await Ours();
         var battle = _referee.Battle;
         if (_referee.View.Active is not { } me) return;
-        if (battle.Plan(new FireOrder(_intent.Targets().FirstOrDefault(-1), "Aimed", true)) is { Allowed: true, Shot.Unsuspecting: true })
+        if (!OS.GetCmdlineUserArgs().Contains("knife") && battle.Plan(new FireOrder(_intent.Targets().FirstOrDefault(-1), "Aimed", true)) is { Allowed: true, Shot.Unsuspecting: true })
         {
             await Press(Key.P);
             await Frames(10);

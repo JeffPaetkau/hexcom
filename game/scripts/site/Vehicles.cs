@@ -39,7 +39,7 @@ internal static partial class Parts
     {
         float a = w / 2, b = d / 2;
         const float r = 0.50f;
-        var paint = new Finish(Stuff.Dark, new Color(0.355f, 0.350f, 0.290f), 0.76f, 0.05f);
+        var paint = new Finish(Stuff.Dark, new Color(0.392f, 0.428f, 0.418f), 0.74f, 0.05f);
         var dull = paint.Darker(0.86f);
         var seam = paint.Darker(0.40f);
         float[] wheels = { a - 0.98f, 0.02f, -a + 0.98f };
@@ -95,7 +95,7 @@ internal static partial class Parts
     /// <summary>The runabout: a closed cell of a cab at the front and a flat bed behind it with whatever was thrown on.</summary>
     private static void Skiff(Kit k, float w, float d, float h)
     {
-        var paint = new Finish(Stuff.Dark, new Color(0.455f, 0.445f, 0.375f), 0.70f, 0.05f);
+        var paint = new Finish(Stuff.Dark, new Color(0.445f, 0.470f, 0.460f), 0.70f, 0.05f);
         Hauler(k, w, d, h, paint, 0.41f, false);
         float a = w / 2;
         k.Push(P(-a + 0.62f, 0.86f, 0));

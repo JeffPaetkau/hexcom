@@ -226,6 +226,7 @@ public sealed partial class Battle
         MarkTheUnaware();
         soldier.Ap = Soldier.FullTurn;
         soldier.Bank = 0;
+        soldier.Ran = soldier.Winded = false;
         _shotsOut.Remove(soldier.Id);
         soldier.Heat = Math.Max(0, soldier.Heat - soldier.Weapon.CoolsPerTurn);
         if (soldier.Held is not null)
@@ -261,7 +262,8 @@ public sealed partial class Battle
         {
             LookRound(soldier);
             Report(soldier);
-            soldier.Bank = soldier.Coughs ? 0 : Rules.Turns.Banked(soldier.Ap);
+            soldier.Bank = soldier.Coughs ? 0 : Kept(soldier, soldier.Ap);
+            soldier.Winded = false;
             CatchHisBreath(soldier);
             soldier.Ap = 0;
             Note(new TurnEnded(soldier.Id, soldier.Bank), soldier.Side.Flag());
@@ -270,6 +272,11 @@ public sealed partial class Battle
         soldier.Acted = true;
         NextTurn();
     }
+
+    /// <summary>What he keeps for acting out of turn of so many points.</summary>
+    /// <param name="runs">He is about to run, if he has not yet.</param>
+    internal int Kept(Soldier soldier, int left, bool runs = false)
+        => Rules.Turns.Banked(soldier.Ran || runs ? (int)(left * Rules.Paces.BankAfterRun) : left);
 
     private void CoolDown(Soldier soldier)
     {

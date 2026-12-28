@@ -132,7 +132,7 @@ A mind should decide from `ContactsOf(me)`, and declare what it is doing with `D
 
 ## Quiet ways
 
-All on trial, each with a switch in `RuleBook.Quiet`: `Knife`, `Pistol`, `Gas`, `Moment`. With a switch off nobody has the thing, and it is as before.
+All on trial, each with a switch in `RuleBook.Quiet`: `Knife`, `Pistol`, `Gas`, `Moment`, `RollCall`, `TellsOfFalls`, `WarnsAtDoors`. With a switch off nobody has the thing, and it is as before.
 
 - **Second weapon.** `Soldier.Main`, `Sidearm`, `Drawn`; `Weapon` and `Loaded` are what is in his hands, `LoadedIn(weapon)` either, `SidearmMagazines` what is
   left for it. `FireOrder(target, mode, Sidearm)`: true or false picks the weapon and has the drawing in its price; null is what he holds. A mode's name is looked
@@ -151,6 +151,12 @@ All on trial, each with a switch in `RuleBook.Quiet`: `Knife`, `Pistol`, `Gas`, 
 - **Events.** `Knifed`, `WeaponDrawn`, `GasGrew` (again under its id when a door lets it spread), `GasGone`, `Coughing`, `Recovered`, `Stared(Soldier, Whom, Ticks)`, `SeenCalling.Takes`
   (0: said already), `CallCutShort`. `WentDown.Quietly` and `Hurt.Quietly`: no cry. `GrenadeThrown.Kind` is `Gas`. Noises: `Muffled` 14 m, `Struggle` 3.5, `Fall` 6,
   `Canister` 8, `Cough` 8.
+- **The officer calls round.** `RadioTalk` goes to the squad if one of them hears it (a handset within 8 m, also on a dead man's belt: `Place`, `Blur`; or on his own set,
+  `Soldier.Listens`: `Place` null). `Topic.RollCall`: `Answers`, `Unanswered`, and `Silent`, those of them the squad has met. `Topic.GoAndSee`: somebody is sent to `Where` to see
+  after `Silent[0]`. Whoever speaks within 8 m is besides a `NoiseHeard` (`Voice`), and in view a `SeenCalling` with `Calmly` true: he reports nobody, and there is nothing to
+  stop. The garrison has it as `WordPassed` with those topics; `MindModel.CallRoundEvery`, `Unanswered` and `LooksFor` are its numbers.
+- **Behind a door.** `NoiseHeard` of a `Fall` or a `Cough` has `Behind`, the shut door it came from ("Somebody falls behind the door"), or null. A fall says nothing of who it was, and he stays a contact.
+- **Doors.** `Warning` of a `DoorOrder` that opens one, and of a move through one: "11 left: nothing to answer with", when what is left is less than his quickest shot.
 - A silenced shot does not end the secret: `FirstShotRound` is the first loud one. A guard who calls or stares is not told that he is watched.
 
 ## Quickness
@@ -166,6 +172,11 @@ side by side.
 
 ## Choices
 
+- Three paces, `Gait`: `Walk` 7 points a metre, heard to 6 m; `Run` 6, heard to 12 m; `Crouched` 9, to 2.5 m (`MovePrices.At`, `NoiseRules.Of`). Whoever has run
+  shoots his next shot that turn 20 points worse (`ShotPlan.Winded`, `Worse`; already in the forecast of the move's shots), notices a third to his sides while he runs,
+  and keeps half of what he would keep for acting out of turn (in every `BankAfter`): `RuleBook.Paces`. One shot clears his breath, the bank stays halved for that turn.
+- `MoveOrder.KeepFacing`: he goes with his eyes where they were, and does not turn to somebody he comes upon either. At a run only forward and aside, "He cannot run backwards".
+- `Stepped.Gait` says how each stride is made. A step aside to let somebody by is a walk.
 - Facing is any compass bearing. Turning costs by the angle, 4 a sixth of a turn. A shot includes turning to it.
 - A walk through a shut, unlocked door opens it as part of the move, at the price of opening it. A locked one is kicked in with `DoorOrder`,
   loudly, by the squad, and locks no more; the hostile side has the keys.
@@ -180,7 +191,7 @@ side by side.
   way: 35, blur 0.3 a metre, and wary. Friends of the shooter are roused the same way.
 - Told news is as old as it was with the teller (`Contact.RoundsOld`). A soldier reports by himself only what he saw this round or last, and not when
   he has just gone on overwatch or into ambush: then it waits for his next turn. `OrderPlan.BankAfter` counts the report.
-- `CallOrder` with a `Topic` (`CoreGone`, `ManDown`, `Shooting`, `Orders`) is the garrison's news other than contacts, at the same price and overheard the same way. The
+- `CallOrder` with a `Topic` (`CoreGone`, `ManDown`, `Shooting`, `Orders`; for the officer also `RollCall` and `GoAndSee`) is the garrison's news other than contacts, at the same price and overheard the same way. The
   referee refuses what the caller cannot know: the core only if he has seen the stand empty or been told; a man down if he fell within 13 m or in his
   sight or was found; shooting if he heard some in the last two rounds; orders never. It makes no contact, but it wakes whom it reaches: alert, or wary for shooting.
 - The relief takes 5 rounds from the alarm.

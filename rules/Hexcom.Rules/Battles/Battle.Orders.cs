@@ -77,9 +77,13 @@ public sealed partial class Battle
                 if (Site.Doors.All(d => d.Id != door.DoorId)) return No(order, "No such door");
                 if (Field.ToDoor(door.DoorId, Field.Stand(s.Hex).Plan) > Rules.Mission.Reach) return No(order, "Too far away");
                 var kick = FieldOf(s.Side).IsLocked(door.DoorId) && s.Side == Side.Player;
-                return Yes(order, costs.Handle(kick ? prices.KickDoor : prices.Door), Hearers(s, s.Hex, kick ? Rules.Noise.Kick : Rules.Noise.Door), kick ? "Locked: he will kick it in" : null) with
+                var opens = !FieldOf(s.Side).IsOpen(door.DoorId);
+                var through = Yes(order, costs.Handle(kick ? prices.KickDoor : prices.Door), Hearers(s, s.Hex, kick ? Rules.Noise.Kick : Rules.Noise.Door));
+                var bare = opens ? NothingLeft(s, through) : null;
+                return through with
                 {
-                    Door = FieldOf(s.Side).IsOpen(door.DoorId) ? null : DoorFrom(s, door.DoorId, s.Hex, s.Stance),
+                    Warning = kick ? $"Locked: he will kick it in{(bare is null ? "" : $". {bare}")}" : bare,
+                    Door = opens ? DoorFrom(s, door.DoorId, s.Hex, s.Stance) : null,
                     TurnsTo = Field.IntoOpening(door.DoorId, Field.Stand(s.Hex).Plan),
                 };
 
@@ -93,6 +97,7 @@ public sealed partial class Battle
             case CallOrder call:
                 if (call.Channel is Channel.Hand or Channel.Siren) return No(order, "Not something he can choose");
                 if (call.Topic == Topic.Contacts ? Worthwhile(s, call).Count == 0 : !CanTell(s, call.Topic)) return No(order, "Nothing to tell them");
+                if (call.Topic == Topic.GoAndSee && Friends(s).All(f => f.Id != call.Sent || f.Coughs)) return No(order, "He does not answer");
                 if (call.Topic != Topic.Contacts && !Friends(s).Any(f => Reaches(s, f, call.Channel))) return No(order, "Nobody would hear");
                 var carries = call.Channel == Channel.Shout ? Rules.Talk.ShoutMetres : Rules.Talk.RadioOverheard;
                 return Yes(order, costs.Handle(call.Channel == Channel.Shout ? prices.Shout : prices.Radio), Hearers(s, s.Hex, carries));
@@ -117,12 +122,12 @@ public sealed partial class Battle
             => Priced(s, o, cost, witnesses ?? Nobody) with { Warning = warning };
     }
 
-    private OrderPlan No(Order order, string why) => new(order, why, 0, Active?.Ap ?? 0, Active is null ? 0 : Rules.Turns.Banked(Active.Ap), Nobody);
+    private OrderPlan No(Order order, string why) => new(order, why, 0, Active?.Ap ?? 0, Active is null ? 0 : Kept(Active, Active.Ap), Nobody);
 
     private OrderPlan Priced(Soldier s, Order order, int cost, IReadOnlyList<Witness> witnesses) => Priced(s, order, cost, witnesses, s.Ap);
 
-    private OrderPlan Priced(Soldier s, Order order, int cost, IReadOnlyList<Witness> witnesses, int points)
-        => new(order, cost > points ? "Not enough points" : null, cost, points - cost, Rules.Turns.Banked(Math.Max(0, points - cost - (NewsFor(s, points - cost).Count > 0 ? RadioCost(s) : 0))), witnesses);
+    private OrderPlan Priced(Soldier s, Order order, int cost, IReadOnlyList<Witness> witnesses, int points, bool runs = false)
+        => new(order, cost > points ? "Not enough points" : null, cost, points - cost, Kept(s, Math.Max(0, points - cost - (NewsFor(s, points - cost).Count > 0 ? RadioCost(s) : 0)), runs), witnesses);
 
     private Soldier? Someone(int id) => id >= 0 && id < _everyone.Count ? _everyone[id] : null;
 
@@ -132,28 +137,41 @@ public sealed partial class Battle
         if (!Field.CanStand(move.To)) return No(move, "Nobody can stand there");
         if (Fallen(move.To) is { } lies && KnownFallen(s.Side, lies)) return No(move, "Somebody lies there");
 
+        if (move is { KeepFacing: true, Gait: Gait.Run } && Bearing.Of(s.Hex, move.To) is { } way && Bearing.Apart(way, s.Facing) > 90) return No(move, "He cannot run backwards");
+
         var steps = StepsTo(s, move.To, move.Gait, s.Ap);
+        if (move.KeepFacing) steps = steps.Select(p => p with { Facing = s.Facing }).ToList();
         if (steps.Count == 0)
             return Standing(move.To) is { } there && (there.Side == s.Side || InViewOf(s.Side, there)) ? No(move, "Somebody is there") : TooFar(s, move);
 
         var (stance, stanceAfter) = (StanceCost(s, move.Gait), StanceOf(move.Gait));
         var spotted = new List<Spotted>();
-        var shots = ShotsAfter(s, steps, stanceAfter, out var facing);
+        var shots = ShotsAfter(s, steps, move, stanceAfter, out var facing);
 
         // How he ends up facing matters to who sees him there: he may be putting his head out.
         var ends = steps.Take(steps.Count - 1).Append(steps[^1] with { Facing = facing }).ToList();
-        return Priced(s, move, steps[^1].Tick, WitnessesOf(s, ends, move.Gait, spotted)) with
+        var plan = Priced(s, move, steps[^1].Tick, WitnessesOf(s, ends, move.Gait, spotted), s.Ap, runs: move.Gait == Gait.Run);
+        return plan with
         {
             CouldFire = FiredAtBy(s, ends, stanceAfter, spotted),
             Door = Enumerable.Range(1, steps.Count - 1).Where(i => steps[i].Door is not null).Select(i => DoorFrom(s, steps[i].Door!, steps[i - 1].Hex, stanceAfter)).FirstOrDefault(),
             Move = new MovePlan(move.Gait, steps, stance, shots) { EndFacing = facing },
-            Warning = steps.Skip(1).Any(p => InKnownGas(s.Side, p.Hex)) ? InKnownGas(s.Side, move.To) ? "Into the gas: he will cough, and is out cold if he is still there next turn" : "Through the gas: he will cough" : null,
+            Warning = steps.Skip(1).Any(p => InKnownGas(s.Side, p.Hex)) ? InKnownGas(s.Side, move.To) ? "Into the gas: he will cough, and is out cold if he is still there next turn" : "Through the gas: he will cough"
+                : steps.Skip(1).Any(p => p.Door is not null) ? NothingLeft(s, plan) : null,
         };
+    }
+
+    /// <summary>What to say of opening a door if whoever stands behind it finds him with less left than the quickest shot he has.</summary>
+    private string? NothingLeft(Soldier s, OrderPlan plan)
+    {
+        if (!Rules.Quiet.WarnsAtDoors || s.Side != Side.Player || !plan.Allowed) return null;
+        var quickest = new[] { s.Main, s.Sidearm }.OfType<Firearm>().Min(w => s.Stats.Costs.Shot(w.Modes.Min(m => m.Ap)) + Drawing(s, w == s.Sidearm));
+        return plan.ApAfter < quickest ? $"{plan.ApAfter} left: nothing to answer with" : null;
     }
 
     private int StanceCost(Soldier s, Gait gait) => StanceOf(gait) == s.Stance ? 0 : s.Stats.Costs.Turn(Rules.Prices.Stance);
 
-    private static Stance StanceOf(Gait gait) => gait == Gait.Walk ? Stance.Standing : Stance.Crouching;
+    private static Stance StanceOf(Gait gait) => gait == Gait.Crouched ? Stance.Crouching : Stance.Standing;
 
     private IReadOnlyList<PathStep> StepsTo(Soldier s, Hex to, Gait gait, int budget)
     {
@@ -176,7 +194,7 @@ public sealed partial class Battle
         if (!throughGas) closed.UnionWith(_gas.Where(g => _knowsGas.Contains((s.Side, g.Key))).SelectMany(g => g.Value.Covers));
         var friends = Friends(s).Select(f => new Occupant(f.Id, f.Hex)).ToList();
         var fallen = _everyone.Where(o => o.Down && KnownFallen(s.Side, o)).Select(o => new Occupant(o.Id, o.Hex)).ToList();
-        var rate = s.Stats.Costs.Movement * (gait == Gait.Crouched ? Rules.Moving.Crouched : 1) * Rules.Moving.Stride * (s.CarriesCore ? Rules.Moving.Carrying : 1);
+        var rate = s.Stats.Costs.Movement * Rules.Moving.At(gait) * (s.CarriesCore ? Rules.Moving.Carrying : 1);
         var walker = new Walker(rate, s.Stats.Costs.Handle(Rules.Prices.Door), Keys: s.Side == Side.Hostile);
         return _ways[key] = FieldOf(s.Side).Explore(s.Hex, budget - StanceCost(s, gait), walker, closed, friends, fallen);
     }
@@ -205,7 +223,7 @@ public sealed partial class Battle
         return plan with
         {
             Witnesses = ShotWitnesses(s, target, weapon),
-            Warning = shot.BreaksGlass ? "The first round only breaks the glass" : FriendInLine(s, s.Hex, track.Place) ? "A friend is close to the line" : behind ? "He has to turn, and may find him gone" : null,
+            Warning = FriendInLine(s, s.Hex, track.Place) ? "A friend is close to the line" : shot.BreaksGlass ? "The first round only breaks the glass" : behind ? "He has to turn, and may find him gone" : null,
         };
     }
 
@@ -226,7 +244,7 @@ public sealed partial class Battle
         if (!plan.Allowed) return plan;
 
         // Watching comes before talking: his report waits for his next turn, and the bank is as promised.
-        plan = plan with { BankAfter = Rules.Turns.Banked(plan.ApAfter), Warning = LetsHimFinish(s, s.Ap) };
+        plan = plan with { BankAfter = Kept(s, plan.ApAfter), Warning = LetsHimFinish(s, s.Ap) };
         var cheapest = s.Weapon.Modes.Min(m => s.Stats.Costs.Shot(m.Ap));
         if (plan.BankAfter < cheapest) return plan with { Refusal = "Too few points left to shoot with" };
         return WeaponRefusal(s, s.Weapon.Modes.OrderBy(m => m.Rounds).First()) is { } why ? plan with { Refusal = why } : plan;
@@ -300,7 +318,7 @@ public sealed partial class Battle
             double sure = before, asFacing = before, heard = before;
             var dazzled = false;
             int? sureAt = null;
-            var reach = (gait == Gait.Walk ? Rules.Noise.Walk : Rules.Noise.CrouchedWalk) * s.Stats.Loudness * Rules.Noise.WaryEars;
+            var reach = Rules.Noise.Of(gait) * s.Stats.Loudness * Rules.Noise.WaryEars;
             for (var i = 1; i < steps.Count; i++)
             {
                 var hex = steps[i].Hex;
@@ -462,9 +480,10 @@ public sealed partial class Battle
                 return;
 
             case MoveOrder:
-                var had = s.Alertness == Alertness.Relaxed ? null : InHisView(s).ToHashSet();
+                var had = s.Alertness == Alertness.Relaxed || ((MoveOrder)order).KeepFacing ? null : InHisView(s).ToHashSet();
                 if (plan.Move!.StanceCost > 0) TakeStance(s, StanceOf(plan.Move.Gait), plan.Move.StanceCost);
-                Run(new Running(s, Clock, plan.Move.Steps) { Had = had, Seen = had is null ? null : new HashSet<int>(had) });
+                if (plan.Move.Gait == Gait.Run) s.Ran = s.Winded = true;
+                Run(new Running(s, Clock, plan.Move.Steps) { Gait = plan.Move.Gait, Had = had, Seen = had is null ? null : new HashSet<int>(had) });
                 return;
 
             case TurnOrder turn:
@@ -549,7 +568,7 @@ public sealed partial class Battle
                 break;
 
             case CallOrder call:
-                if (call.Channel == Channel.Radio && TakesTime(s))
+                if (call.Channel == Channel.Radio && call.Topic is not (Topic.RollCall or Topic.GoAndSee) && TakesTime(s))
                 {
                     var about = call.Topic == Topic.Contacts ? Worthwhile(s, call) : new List<Track>();
                     BeginCall(s, call.Channel, done - plan.Cost, about.Where(t => !t.Reported).ToList(), () => Say(about));

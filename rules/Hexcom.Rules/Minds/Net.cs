@@ -41,7 +41,7 @@ internal sealed partial class Net
     private readonly Dictionary<int, int> _knowSince = new();
     private readonly Dictionary<int, Errand> _errands = new();
     private readonly Dictionary<string, FlankPlan> _flanks = new();
-    private readonly Dictionary<int, Hex> _spots = new();
+    private readonly Dictionary<int, (Hex Hex, int Round)> _spots = new();
     private readonly Random _luck;
     private bool _dirty = true;
     private int _settled = -1;
@@ -192,7 +192,8 @@ internal sealed partial class Net
         var round = _settled;
         var reach = Math.Min(_model.SearchReach, 5 + blur * 0.6 + _model.FugitiveSpeed * (age + 0.5));
         var walk = _lay.Flood(me.Hex);
-        var others = _spots.Where(s => s.Key != me.Id && _where.TryGetValue(s.Key, out var at) && _lay.Metres(at, me.Hex) < 25).Select(s => s.Value).ToList();
+        // Only of those who have said so lately: one who fell on his way, or gave it up, keeps nobody from looking there.
+        var others = _spots.Where(s => s.Key != me.Id && round - s.Value.Round <= 1 && _where.TryGetValue(s.Key, out var at) && _lay.Metres(at, me.Hex) < 25).Select(s => s.Value.Hex).ToList();
         Hex? best = null;
         var least = double.MaxValue;
         foreach (var h in Lay.Around(last, (int)Math.Ceiling(reach)))
@@ -207,10 +208,13 @@ internal sealed partial class Net
             if (price < least) (least, best) = (price, h);
         }
 
-        if (best is { } b) _spots[me.Id] = b;
+        if (best is { } b) _spots[me.Id] = (b, round);
         else _spots.Remove(me.Id);
         return best;
     }
+
+    /// <summary>He is still on his way there.</summary>
+    public void GoesTo(int soldier, Hex spot, int round) => _spots[soldier] = (spot, round);
 
     // ---- who does what ----
 
@@ -785,7 +789,7 @@ internal sealed partial class Net
             if (pair.Length == 1 && _sure.Contains(pair[0].Id) && !gone)
             {
                 // The last of them does not go beating the bushes alone. He finds cover with a view of the place and waits for help.
-                _errands[pair[0].Id] = new Errand(Job.Cover, front.At, front.At, null, $"on his own, watching {_marks.Of(front.At)}");
+                _errands[pair[0].Id] = new Errand(Job.Cover, pair[0].Hex, front.At, null, $"on his own, watching {_marks.Of(front.At)}");
                 words.Add($"{pair[0].Name} watching, on his own");
                 continue;
             }

@@ -833,7 +833,7 @@ public partial class SoldierDemo : Node3D
                 else if (how.EndsWith("lean")) Lean(s);
                 else Play(s, how.EndsWith("up") ? "aimup" : how == "down" ? "aimdown" : "aim");
                 for (int i = 0; i < 240; i++) s.Advance(1 / 60f);
-                GD.Print($"AIM {(Morgan.Plays(look) ? "morgan" : look.Outfit),-8} {how,-13} {s.HowHeAims()}");
+                GD.Print($"AIM {look.Outfit,-8} {how,-13} {s.HowHeAims()}");
                 s.QueueFree();
             }
 

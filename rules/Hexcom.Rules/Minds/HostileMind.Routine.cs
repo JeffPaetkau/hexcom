@@ -38,7 +38,7 @@ public sealed partial class HostileMind
         if (away > Model.PostRoom + 1)
         {
             if (_mover.Straight(view, me, head.Home, Model.StrollAp - (head.StartAp - me.Ap)) is { } back && head.Moves++ < 2)
-                return new Act(new MoveOrder(back), Activity.Guarding, "walking back to his post");
+                return new Act(new MoveOrder(back, _mover.Pace), Activity.Guarding, "walking back to his post");
             return End(Activity.Guarding, "walking back to his post");
         }
 
@@ -62,7 +62,7 @@ public sealed partial class HostileMind
 
         if (head.Luck.NextDouble() < 0.3)
         {
-            var spots = view.Reach(me, Gait.Walk, Model.PotterAp).All.Where(r => r.Hex != me.Hex && _lay.Metres(r.Hex, head.Home) <= Model.PostRoom).ToList();
+            var spots = view.Reach(me, _mover.Pace, Model.PotterAp).All.Where(r => r.Hex != me.Hex && _lay.Metres(r.Hex, head.Home) <= Model.PostRoom).ToList();
             if (spots.Count > 0) return new Act(new MoveOrder(spots[head.Luck.Next(spots.Count)].Hex), Activity.Guarding, doing);
         }
 
@@ -73,7 +73,7 @@ public sealed partial class HostileMind
     /// <summary>Round the stops with a pause at each. A pair goes together: the first leads, and waits for the other.</summary>
     private Act Patrol(SideView view, Soldier me, Head head)
     {
-        var pair = view.Own.Where(s => s.InPlay && s.Assignment.Route == me.Assignment.Route).OrderBy(s => s.Id).ToList();
+        var pair = view.Own.Where(s => UpForAllHeKnows(me, s) && s.Assignment.Route == me.Assignment.Route).OrderBy(s => s.Id).ToList();
         var lead = pair[0];
         var words = Wary(head) ? "walking the fence, looking hard" : "walking the fence";
         if (head.Pottered) return End(Activity.Patrolling, words);
@@ -90,7 +90,7 @@ public sealed partial class HostileMind
             words = $"walking the fence with {lead.Name}";
             head.Stop = _heads[lead.Id].Stop;
             if (_lay.Metres(me.Hex, lead.Hex) > 2.6 && _mover.Straight(view, me, lead.Hex, Model.StrollAp + 15, allowed: h => _lay.Metres(h, lead.Hex) >= 1.5) is { } near)
-                return new Act(new MoveOrder(near), Activity.Patrolling, words);
+                return new Act(new MoveOrder(near, _mover.Pace), Activity.Patrolling, words);
 
             // Standing about with him: one looks one way and one the other.
             var side = _heads[lead.Id].Pause > 0 && !Wary(head) && head.Luck.NextDouble() < 0.4
@@ -107,7 +107,15 @@ public sealed partial class HostileMind
         }
 
         // He does not walk off without the other one.
-        if (pair.Count > 1 && pair.Skip(1).All(p => _lay.Metres(p.Hex, me.Hex) > 7)) return End(Activity.Patrolling, $"waiting for {pair[1].Name}");
+        if (pair.Count > 1 && pair.Skip(1).All(p => _lay.Metres(p.Hex, me.Hex) > 7))
+        {
+            // But he does not wait for ever: when nobody comes he goes back to see what is keeping him.
+            if (++head.Waited > 2 && _mover.Straight(view, me, pair[1].Hex, Model.StrollAp + 15, allowed: h => _lay.Metres(h, pair[1].Hex) >= 1.5) is { } back)
+                return new Act(new MoveOrder(back, _mover.Pace), Activity.Patrolling, $"going back for {pair[1].Name}");
+            return End(Activity.Patrolling, $"waiting for {pair[1].Name}");
+        }
+
+        head.Waited = 0;
 
         for (var tries = 0; tries < head.Route.Count; tries++)
         {
@@ -125,7 +133,7 @@ public sealed partial class HostileMind
                 head.Pause = head.Luck.NextDouble() < 0.7 ? 1 : 0;
             }
 
-            return new Act(new MoveOrder(leg), Activity.Patrolling, words);
+            return new Act(new MoveOrder(leg, _mover.Pace), Activity.Patrolling, words);
         }
 
         return End(Activity.Patrolling, words);
@@ -138,7 +146,7 @@ public sealed partial class HostileMind
         if (head.Pottered) return End(Activity.Resting, words);
         head.Pottered = true;
         // Somebody who has just come off his post has the walk in first.
-        if (view.Field.BuildingAt(me.Hex) is null && _mover.Straight(view, me, head.Home, Model.StrollAp) is { } inside) return new Act(new MoveOrder(inside), Activity.Resting, "off watch, going in to get warm");
+        if (view.Field.BuildingAt(me.Hex) is null && _mover.Straight(view, me, head.Home, Model.StrollAp) is { } inside) return new Act(new MoveOrder(inside, _mover.Pace), Activity.Resting, "off watch, going in to get warm");
         if (head.Pause > 0) head.Pause--;
         else if (head.Luck.NextDouble() < 0.45)
         {
@@ -148,7 +156,7 @@ public sealed partial class HostileMind
                 if (_lay.Near(p.At, 2, h => Mates(view, me).All(m => m.Hex != h)) is not { } spot || _lay.Metres(spot, me.Hex) < 1.5) continue;
                 if (_mover.Straight(view, me, spot, 60) is not { } leg) continue;
                 head.Pause = 1 + head.Luck.Next(3);
-                return new Act(new MoveOrder(leg), Activity.Resting, "stretching his legs in the barracks");
+                return new Act(new MoveOrder(leg, _mover.Pace), Activity.Resting, "stretching his legs in the barracks");
             }
         }
 
@@ -160,25 +168,26 @@ public sealed partial class HostileMind
     /// <summary>The officer: at his desk, then out to see that everybody is where he should be, then back.</summary>
     private Act Rounds(SideView view, Soldier me, Head head)
     {
+        if (CallRound(view, me, head) is { } call) return call;
         if (head.Pottered) return End(me.Activity, me.Reason);
         head.Pottered = true;
         if (head.Partner < 0)
         {
             if (_lay.Metres(me.Hex, head.Home) > 2)
             {
-                if (_mover.Straight(view, me, head.Home, Model.StrollAp) is { } back) return new Act(new MoveOrder(back), Activity.Patrolling, "going back to his desk");
+                if (_mover.Straight(view, me, head.Home, Model.StrollAp) is { } back) return new Act(new MoveOrder(back, _mover.Pace), Activity.Patrolling, "going back to his desk");
             }
 
             if (head.Pause-- > 0) return Face(view, me, Bearing.Wrap(head.HomeFacing + head.Luck.Next(-50, 50)), Activity.Idle, "at his desk");
 
             // Off to look in on one of the posts, the far ones as likely as the near: nobody is to know by the third raid where to wait for him.
-            var visit = Mates(view, me).Where(m => _heads[m.Id].Duty is Role.Sentry && _lay.Walk(me.Hex, _heads[m.Id].Home) is not null).OrderBy(_ => head.Luck.Next()).FirstOrDefault();
+            var visit = view.Own.Where(m => m.Id != me.Id && UpForAllHeKnows(me, m)).Where(m => _heads[m.Id].Duty is Role.Sentry && _lay.Walk(me.Hex, _heads[m.Id].Home) is not null).OrderBy(_ => head.Luck.Next()).FirstOrDefault();
             if (visit is null) return End(Activity.Idle, "at his desk");
             head.Partner = visit.Id;
         }
 
         var man = view.Own.FirstOrDefault(s => s.Id == head.Partner);
-        if (man is null || !man.InPlay)
+        if (man is null || !UpForAllHeKnows(me, man))
         {
             head.Partner = -1;
             return End(Activity.Patrolling, "going round the posts");
@@ -192,7 +201,7 @@ public sealed partial class HostileMind
         }
 
         return _mover.Straight(view, me, man.Hex, Model.StrollAp, allowed: h => _lay.Metres(h, man.Hex) >= 1.5) is { } on
-            ? new Act(new MoveOrder(on), Activity.Patrolling, $"going round the posts, to {man.Name}")
+            ? new Act(new MoveOrder(on, _mover.Pace), Activity.Patrolling, $"going round the posts, to {man.Name}")
             : End(Activity.Patrolling, "going round the posts");
     }
 
@@ -220,11 +229,11 @@ public sealed partial class HostileMind
         if (here < 0.25 && head.Moves == 0 && view.Round > head.MoodSince)
         {
             head.Moves++;
-            var step = view.Reach(me, Gait.Walk, Math.Min(me.Ap, 30)).All
+            var step = view.Reach(me, _mover.Pace, Math.Min(me.Ap, 30)).All
                 .Where(r => _lay.Metres(r.Hex, head.Home) <= 6 || head.Route.Count > 0)
                 .Select(r => (r.Hex, Sees: _lay.Exposure(r.Hex, Stance.Standing, place, Stance.Standing) + (_lay.HasCover(r.Hex) ? 0.15 : 0) - r.Cost * 0.006))
                 .OrderByDescending(x => x.Sees).FirstOrDefault();
-            if (step.Hex != me.Hex && step.Sees > here + 0.2) return new Act(new MoveOrder(step.Hex), Activity.Looking, words);
+            if (step.Hex != me.Hex && step.Sees > here + 0.2) return new Act(new MoveOrder(step.Hex, _mover.Pace), Activity.Looking, words);
         }
 
         if (view.Round - head.MoodSince >= Model.LookRounds && (c is null || c.Certainty < Model.GoAndLookAt))

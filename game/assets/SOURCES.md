@@ -24,6 +24,10 @@ The originals are not in the repository: they are thirty times the size of what 
 
 Everything else is built in code (`scripts/site`).
 
+Since the place moved to 2060 these are still packed and drawn nowhere: `wooden_military_crate`, `Barrel_01`, `barrel_03`, `small_lpg_tank`, `old_military_compressor`, `exterior_aircon_unit`
+(both), `utility_box_01`, `security_camera_01`, `hand_truck`, `tool_cart`, `metal_office_desk`, `steel_frame_shelves_01`, `metal_tool_chest`, `portable_generator`, `shrub_02`. They are twenty-one of the forty-two squares, some
+6 MB of the 12 the three `scans` files take.
+
 ## Other folders
 
 - `sound/`: every sound and the music, synthesised by `tools/sound/make.py`; see `sound/SOURCES.md`.

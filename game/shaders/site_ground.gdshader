@@ -154,14 +154,31 @@ void fragment() {
 		vec3 b = texture(albedo_soft, vec3(qx.yx * 0.23, ROCK)).rgb * w.x + texture(albedo_soft, vec3(qy * 0.23, ROCK)).rgb * w.y + texture(albedo_soft, vec3(qz.yx * 0.23, ROCK)).rgb * w.z;
 		vec3 sx = texture(surface_soft, vec3(qx, BOULDER)).rgb, sy = texture(surface_soft, vec3(qy, BOULDER)).rgb, sz = texture(surface_soft, vec3(qz, BOULDER)).rgb;
 		vec3 nx = vec3(0.0, sx.y * 2.0 - 1.0, sx.x * 2.0 - 1.0), ny = vec3(sy.x * 2.0 - 1.0, 0.0, 1.0 - sy.y * 2.0), nz = vec3(sz.x * 2.0 - 1.0, sz.y * 2.0 - 1.0, 0.0);
-		vec3 rock_n = normalize(up + (nx * w.x + ny * w.y + nz * w.z) * 0.9);
+		vec3 rock_n = up + (nx * w.x + ny * w.y + nz * w.z) * 1.5;
+		// It was laid down in beds, some hard, some soft, none quite level: the hard ones stand out as ledges with the light on them, the soft lie back in their shade.
+		vec2 lean = textureLod(noise_map, at.xz * 0.0016, 5.0).rg;
+		// Water has cut it from the rim down, and either side of a cut the beds do not quite meet. Looked up along the face, once for either way it can look: by any one
+		// measure across both, the cuts fold over where it turns.
+		vec2 fall = vec2(0.0125, 0.0016);
+		vec3 cut = mix(texture(noise_map, vec2(at.x, at.y) * fall).rgb, texture(noise_map, vec2(at.z + 37.0, at.y) * fall).rgb, smoothstep(0.35, 0.65, abs(face.x) / (abs(face.x) + abs(face.z) + 0.001)));
+		float level = at.y + 16.0 * lean.x + 9.0 * (cut.g - 0.5);
+		float bed = texture(noise_map, vec2(level * 0.0135, 0.37)).r, thin = texture(noise_map, vec2(level * 0.061, 0.81)).g;
+		float under = texture(noise_map, vec2((level + 1.6) * 0.0135, 0.37)).r * 0.65 + texture(noise_map, vec2((level + 1.6) * 0.061, 0.81)).g * 0.35;
+		// In places it is one thick bank that no bed shows in, in others a stack of thin ones, and rubble hides half of either.
+		float bank = smoothstep(0.42, 0.62, texture(noise_map, vec2(level * 0.0047, 0.13)).b), hidden = smoothstep(0.36, 0.64, texture(noise_map, vec2((at.x + at.z) * 0.0037, at.y * 0.0085)).r);
+		float shows = mix(1.25, 0.30, bank) * mix(1.0, 0.30, hidden);
+		float ledge = mix(0.5, bed * 0.65 + thin * 0.35, shows);
+		under = mix(0.5, under, shows);
+		rock_n = normalize(rock_n + vec3(0.0, clamp((ledge - under) * 6.0, -0.6, 0.6), 0.0));
 		float tone = dot(a, vec3(0.20)) + dot(b, vec3(0.133));
-		vec3 stone = mix(rock_dark, rock_pale, clamp(0.30 + 1.5 * (tone - 0.46), 0.0, 1.0));
+		vec3 stone = mix(rock_dark, rock_pale, clamp(0.32 + 2.4 * (tone - 0.46) + 0.95 * (ledge - 0.5), 0.0, 1.0));
 		stone *= mix(0.80, 1.10, smoothstep(-0.2, 0.9, up.y));
-		// Water has run down the face. Looked up along the face, once for either way it can look: by any one measure across both, the runs fold over where it turns.
-		vec2 fall = vec2(0.021, 0.0042);
-		float run = mix(texture(noise_map, vec2(at.x, at.y) * fall).r, texture(noise_map, vec2(at.z + 37.0, at.y) * fall).r, smoothstep(0.35, 0.65, abs(face.x) / (abs(face.x) + abs(face.z) + 0.001)));
-		stone *= mix(0.74, 1.08, smoothstep(0.30, 0.60, run));
+		// The cuts themselves: narrow, deep in shade.
+		stone *= mix(0.56, 1.06, smoothstep(0.24, 0.46, cut.r)) * mix(0.82, 1.06, smoothstep(0.35, 0.60, cut.b));
+		// What has come down lies against its foot in fans, the colour of the ground they run out into.
+		float fan = smoothstep(0.10, -0.10, (at.y - 14.0) / 46.0 - 0.75 * (cut.g - 0.42) + 0.25 * (tone - 0.46));
+		stone = mix(stone, soil * mix(0.72, 1.12, clamp(0.5 + 2.6 * (tone - 0.46), 0.0, 1.0)), fan * 0.85);
+		rock_n = normalize(mix(rock_n, up + (rock_n - up) * 0.5, fan));
 		colour = mix(colour, stone, steep);
 		world_n = normalize(mix(world_n, rock_n, steep));
 		rough = mix(rough, 0.92, steep);

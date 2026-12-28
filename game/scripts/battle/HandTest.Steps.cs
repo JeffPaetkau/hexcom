@@ -1,0 +1,142 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using Hexcom.Rules;
+using Hexcom.Rules.Battles;
+
+namespace Hexcom.Game.Play;
+
+// For --step-test: moving by keys with the camera behind his head.
+public sealed partial class HandTest
+{
+    private async Task Film(string name)
+    {
+        await Frames(1);
+        _pictures.Save(this, System.IO.Path.Combine(_folder, $"step-{name}.png"), "");
+    }
+
+    /// <summary>Once he can be told again: how many frames of it he stood still on the way, though he had further to go.</summary>
+    private async Task Told() { await Frames(3); await Ours(); }
+
+    private async Task BySteps()
+    {
+        var me = _referee.View.Active!;
+        await Frames(60);
+        Check("it is with him and shows the next step", With(me.Id) && _intent.Next is { Way: StepWay.Ahead }, $"{Carried} {_intent.Next}");
+        await Film("standing");
+        if (_intent.Next is not { } first) return;
+
+        var (hex, ap) = (me.Hex, me.Ap);
+        // He may stand before something: then he turns until he does not.
+        for (var i = 0; i < 6 && _intent.Next is null or { Plan.Allowed: false } or { Asks: not null }; i++) { await Press(Key.E); await Told(); await Frames(20); }
+        (hex, ap, first) = (me.Hex, me.Ap, _intent.Next!);
+        var shown = _hud.State.Hover?.Cost;
+        await Press(Key.W);
+        await Frames(6);
+        await Film("walking");
+        await Told();
+        await Frames(4);
+        Check("W is one step to the place shown, at the price shown", me.Hex == first.To && hex.DistanceTo(me.Hex) == 1 && ap - me.Ap == first.Plan.Cost && shown == first.Plan.Cost, $"{hex} to {me.Hex}, wanted {first.To}; {ap - me.Ap} for {first.Plan.Cost}, shown {shown}");
+        await Frames(20);
+        await Film("after");
+
+        foreach (var (key, off) in new[] { (Key.A, -60), (Key.D, 60) })
+        {
+            var (at, faced) = (me.Hex, me.Facing);
+            await Press(key);
+            await Told();
+            var went = Bearings.From(_intent.PlaceOf(at), _intent.PlaceOf(me.Hex));
+            if (at == me.Hex) GD.Print($"hand: {key} was blocked");
+            else Check($"{key} is a step ahead to that side", at.DistanceTo(me.Hex) == 1 && Math.Abs(Bearings.Difference((float)faced + off, went)) < 32, $"faced {faced:0}, went {went:0}");
+            await Frames(30);
+        }
+
+        foreach (var (key, off) in new[] { (Key.Q, -60), (Key.E, 60) })
+        {
+            var (at, faced) = (me.Hex, me.Facing);
+            await Press(key);
+            await Told();
+            await Frames(60);
+            Check($"{key} turns him a sixth on the spot, and the camera with him", me.Hex == at && Math.Abs(Bearings.Difference((float)faced + off, (float)me.Facing)) < 31 && Off(me.Id) < 8, $"{faced:0} to {me.Facing:0}, {Off(me.Id):0} off");
+        }
+
+        var (back, was) = (me.Hex, me.Facing);
+        await Press(Key.S);
+        await Told();
+        Check("S is a step back, still facing ahead", back == me.Hex || Bearings.Difference((float)was + 180, Bearings.From(_intent.PlaceOf(back), _intent.PlaceOf(me.Hex))) is > -32 and < 32 && Math.Abs(Bearings.Difference((float)was, (float)me.Facing)) < 31, $"{back} to {me.Hex}, faced {was:0}, faces {me.Facing:0}");
+        await Frames(40);
+
+        // The wheel: another pace, another price, and nothing spent.
+        ap = me.Ap;
+        var (pace, price) = (_intent.Pace, _intent.Next?.Plan.Cost);
+        var by = pace == Gait.Crouched ? 1 : -1;
+        await Wheel(by);
+        await Frames(4);
+        Check("the wheel changes the pace and the price, and costs nothing", _intent.Pace != pace && _intent.Next?.Plan.Cost != price && me.Ap == ap, $"{pace} to {_intent.Pace}, {price} to {_intent.Next?.Plan.Cost}");
+        await Film("slower");
+        await Wheel(-by);
+        await Frames(4);
+        Check("and back", _intent.Pace == pace && _intent.Next?.Plan.Cost == price, $"{_intent.Pace}");
+
+        // A click on the ground is nothing from here.
+        var log = _referee.View.LogLength;
+        await Click(new Vector2(900f, 640f));
+        await Frames(10);
+        Check("a click on the ground gives no order from there", _referee.View.LogLength == log && _intent.Open);
+
+        for (var turns = 0; turns < 4 && _referee.Battle.Phase != Phase.Over; turns++)
+        {
+            me = _referee.View.Active!;
+            // Towards where there is the most room.
+            for (var i = 0; i < 6 && _intent.Next is null or { Plan.Allowed: false } or { Asks: not null }; i++) { await Press(Key.E); await Told(); await Frames(30); }
+            var (start, points) = (me.Hex, me.Ap);
+            var body = _cast.Of(me.Id)!;
+            Button(Key.W, true);
+            int frames = 0, stood = 0;
+            var from = Time.GetTicksMsec();
+            var since = 0;
+            for (var began = Time.GetTicksMsec(); Time.GetTicksMsec() - began < 25000;)
+            {
+                await Frames(1);
+                if (_intent.Offer is not null) break;
+                if (!_intent.Walking && _intent.Open) { if (++since > 4) break; } else since = 0;
+                if (Engine.GetProcessFrames() - body.MovedOn > 1) stood++;
+                if (++frames % 45 == 0) await Film($"held-{turns}-{frames / 45}");
+            }
+            await Film($"stopped-{turns}");
+            var there = me.Hex;
+            await Frames(40);
+            Check($"held, W walked him {start.DistanceTo(there)} steps for {points - me.Ap} points and he stopped by himself: {_intent.StoppedBy}", !_intent.Walking && me.Hex == there && (_intent.StoppedBy != "" || start == there), $"{_intent.Walking} {me.Hex} {there}");
+            GD.Print($"hand: walking on by the key: {frames} frames in {(Time.GetTicksMsec() - from) / 1000.0:0.0} s, {stood} of them he stood still; stopped by {_intent.StoppedBy}");
+            Button(Key.W, false);
+            await Frames(5);
+            if (_intent.Offer is null && _intent.Open)
+            {
+                await ToSignal(GetTree().CreateTimer(0.4), SceneTreeTimer.SignalName.Timeout);
+                await Press(Key.Backspace);
+            }
+            await Told();
+            await Frames(60);
+        }
+    }
+
+    /// <summary>For the scenarios with something in his way: a first press asks, a second does it.</summary>
+    private async Task OverIt()
+    {
+        var me = _referee.View.Active!;
+        await Frames(60);
+        for (var i = 0; i < 6 && _intent.Next is null or { Asks: null } or { Plan.Allowed: false }; i++) { await Press(Key.E); await Told(); await Frames(40); }
+        if (_intent.Next is not { Asks: { } asks } next) { GD.Print("hand: nothing round him to go over or through"); return; }
+        var hex = me.Hex;
+        await Press(Key.W);
+        await Frames(30);
+        Check($"the first press only asks: {asks}", me.Hex == hex && _intent.Open && _intent.Next is { Armed: true } && _hud.State.Hover?.Note == asks, $"{me.Hex} {_intent.Next} {_hud.State.Hover?.Note}");
+        await Film("asks");
+        await Press(Key.W);
+        await Told();
+        Check("the second does it", me.Hex == next.To || asks.Contains("kick"), $"{me.Hex} {next.To}");
+        await Frames(30);
+        await Film("over");
+    }
+}

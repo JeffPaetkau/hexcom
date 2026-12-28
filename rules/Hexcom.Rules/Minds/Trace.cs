@@ -31,7 +31,7 @@ public sealed class Trace
 
     public static string Say(Order order) => order switch
     {
-        MoveOrder m => $"{(m.Gait == Gait.Crouched ? "creeps" : "walks")} to {m.To}",
+        MoveOrder m => $"{(m.Gait switch { Gait.Crouched => "creeps", Gait.Run => "runs", _ => "walks" })} to {m.To}",
         TurnOrder t => $"turns {Grounds.Bearing.Name(t.Bearing)}",
         StanceOrder s => s.Stance == Stance.Crouching ? "gets down" : "stands up",
         FireOrder f => $"fires {f.Mode.ToLowerInvariant()} at #{f.Target}",

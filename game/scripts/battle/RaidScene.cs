@@ -191,6 +191,7 @@ public partial class RaidScene : Node3D
         if (_asked is { Shot: not null, Scenario: null, Auto: false }) _pictures.Ready();
         if (_asked.NoHud) (_hud.Visible, _marks.Visible) = (false, false);
         if (_asked.Trials) AddChild(new Trials(_site, new Trials.Marks_(on => _marks.Visible = on), _cast, _hud, GetViewport()));
+        if (_asked.FourTest) AddChild(new FourTest(() => _cast.All.Where(a => a.Side == Side.Player).OrderBy(a => a.Id).ToList(), GetTree(), "E:/hexcom/shots/four.png"));
         if (_asked.UnseenTest) TestUnseen();
         if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation, Leave) { Playing = () => _playback });
     }
@@ -349,6 +350,7 @@ public partial class RaidScene : Node3D
 
         _intent = new Intent(_referee, _stage, _survey, _cast, _camera, _site, _hud, _footing) { Hands = !_asked.Unattended || _asked.HandTest, Stops = (from, way) => _head.Holding ? solids.First(from, way, 250f) : null };
         AddChild(_intent);
+        _playback.Played += _intent.Heed;
         _intent.Aimed += target =>
         {
             // Once the panel is up: what it covers can neither be seen nor clicked.
@@ -1022,11 +1024,15 @@ public partial class RaidScene : Node3D
         if (_asked.FilmVaults) FilmVaults();
         if (_asked.FilmDucks) FilmDucks();
         if (_asked.FilmKills) FilmKills();
+        if (_asked.FourFall) FourFall(delta);
+        if (_asked.Stage) StageFalls();
+        if (_asked.FilmEyes) FilmBehindHim();
         if (_asked.WallWatch) (_wallWatch ??= new WallWatch(new Solids(_site, fences: true))).Look(_cast, Engine.GetProcessFrames());
         if (_asked.WallWatch)
         {
             (_pairWatch ??= new PairWatch()).Look(_cast, Engine.GetProcessFrames());
             if (Engine.GetProcessFrames() % 2000 == 0) _pairWatch.Tell();
+            if (_asked.FilmPassing) FilmPassing();
         }
 
         if (_aimed > 0 && --_aimed == 0 && _intent is { Mode: Mode.Aim, Target: { } aim } && _cast.Of(aim) is { } enemy && _survey.Active is { } shooter)
@@ -1065,7 +1071,7 @@ public partial class RaidScene : Node3D
         if (!_playback.Idle)
         {
             _still = 0;
-            if (_bot is null && !_intent.Open && _stage.Active is { } walker && _playback.OnlyWalking(walker) && _battle.Phase == Phase.Order && _battle.Active!.Id == walker) Open();
+            if (_bot is null && !_intent.Open && _stage.Active is { } walker && _playback.OnlyWalking(walker, _intent.Walking) && _battle.Phase == Phase.Order && _battle.Active!.Id == walker) Open();
             return;
         }
 
@@ -1315,6 +1321,7 @@ public partial class RaidScene : Node3D
         // The window outlives the battle, and would keep the whole of it in memory after "try again".
         if (!_asked.Headless) GetWindow().SizeChanged -= Sharpen;
         _cameraWatch?.Tell();
+        _pairWatch?.Tell();
         if (_opening.Count > 0) GD.Print("the first frames: " + string.Join(' ', _opening));
         foreach (var line in _measures) GD.Print(line);
     }

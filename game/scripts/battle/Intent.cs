@@ -245,6 +245,7 @@ public sealed partial class Intent : Node
             return false;
         }
         Sound.Instance?.Play(Cue.Tick);
+        if (order is StanceOrder) _survey.KeepPace();
         Shut();
         _referee.Submit(order);
         Given?.Invoke(order);
@@ -609,6 +610,7 @@ public sealed partial class Intent : Node
     {
         using var part = Stalls.Of("intent");
         Point();
+        Walk();
         _cast.Light(HoverUnit);
         _site.HoverDoor(Open && Mode == Mode.Move ? HoverDoor : null);
         _site.HoverPlace(Open && Mode == Mode.Move ? HoverPlace?.Id : null);
@@ -665,6 +667,8 @@ public sealed partial class Intent : Node
         // A thing he can use comes before any of ours who stands or whose tag hangs before it; and his own tag never hides the ground from him.
         if (HoverUnit is { } self && _stage.IsOurs(self) && (Direct is not null || self == Me?.Id && Hover is { } past && past != Me.Hex)) HoverUnit = null;
         if (Mode == Mode.Move && HoverUnit is { } ours && _stage.IsOurs(ours)) (Hover, HoverDoor, HoverPlace) = (null, null, null);
+        // From behind his head it is keys that move him, and the ground meant is that of his next step.
+        if (Keyed && Mode == Mode.Move && Direct is null) (Hover, HoverDoor, HoverPlace) = (Next?.To, null, null);
         if (before != (Hover, HoverUnit, HoverDoor, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor, Pinned)) Version++;
     }
 
@@ -745,6 +749,12 @@ public sealed partial class Intent : Node
         if (!Hands) return;
         switch (@event)
         {
+            case InputEventKey key:
+                StepKey(key);
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown, Pressed: true } wheel when Keyed:
+                Wheel(wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1);
+                break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }:
                 Click();
                 break;
@@ -852,6 +862,6 @@ public sealed partial class Intent : Node
             return;
         }
 
-        if (Hover is { } hex && hex != me.Hex) Give(new MoveOrder(hex, _survey.Gait));
+        if (!Keyed && Hover is { } hex && hex != me.Hex) Give(new MoveOrder(hex, _survey.Gait));
     }
 }

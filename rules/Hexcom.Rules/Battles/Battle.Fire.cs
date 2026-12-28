@@ -26,8 +26,9 @@ public sealed partial class Battle
     /// <param name="targetLeans">The other would put his head out to look back.</param>
     /// <param name="with">The weapon, if not the one in his hands.</param>
     /// <param name="off">How far off his guard the other is, as far as whoever asks can tell.</param>
-    internal ShotPlan Shot(Field field, Soldier shooter, Hex from, Stance stance, Soldier target, Hex at, Stance targetStance, FireMode mode, double aim = 1, bool moving = false, bool targetLeans = false, Firearm? with = null, OffGuard off = OffGuard.No)
+    internal ShotPlan Shot(Field field, Soldier shooter, Hex from, Stance stance, Soldier target, Hex at, Stance targetStance, FireMode mode, double aim = 1, bool moving = false, bool targetLeans = false, Firearm? with = null, OffGuard off = OffGuard.No, bool? winded = null)
     {
+        var breath = winded ?? shooter.Winded;
         var look = field.LookAt(from, stance, at, targetStance, eyeLeans: true, targetLeans);
         var weapon = with ?? shooter.Weapon;
         var metres = Metres(from, at);
@@ -39,14 +40,14 @@ public sealed partial class Battle
         if (look.Glass) rounds--;
         var left = HealthSeen(target);
         var hits = AsItHits(weapon, mode, metres, off);
-        var chances = Enumerable.Range(look.Glass ? 1 : 0, Math.Max(0, rounds)).Select(round => Settled(chance, shooter, round)).ToArray();
-        var worse = Settled(chance, 0, look.Glass ? 1 : 0) - Settled(chance, shooter, look.Glass ? 1 : 0);
-        return new ShotPlan(shooter.Id, target.Id, mode, metres, exposure, chances.Length > 0 ? chances[0] : Settled(chance, shooter, 0), chances.Sum() * hits.Damage,
+        var chances = Enumerable.Range(look.Glass ? 1 : 0, Math.Max(0, rounds)).Select(round => Settled(chance, FiredBy(shooter), round, breath)).ToArray();
+        var worse = Settled(chance, 0, look.Glass ? 1 : 0) - Settled(chance, FiredBy(shooter), look.Glass ? 1 : 0, breath);
+        return new ShotPlan(shooter.Id, target.Id, mode, metres, exposure, chances.Length > 0 ? chances[0] : Settled(chance, FiredBy(shooter), 0, breath), chances.Sum() * hits.Damage,
             Downs(hits, left, chances), look.Glass, chances, look.StoppedBy(weapon.Family)) 
         {
             LeansTo = look.Leaning ? field.EyeOf(from, stance, look) : null, AtLeaning = look.AtLeaning,
             Weapon = weapon, Unsuspecting = Deadly(weapon, mode, metres, off),
-            Earlier = FiredBy(shooter), WorseBy = worse, Worse = WorseFor(FiredBy(shooter), worse),
+            Earlier = FiredBy(shooter), WorseBy = worse, Worse = breath && FiredBy(shooter) == 0 ? OutOfBreath(worse) : WorseFor(FiredBy(shooter), worse), Winded = breath,
         };
     }
 
@@ -56,14 +57,14 @@ public sealed partial class Battle
     internal int FiredBy(Soldier soldier) => _fired.GetValueOrDefault(soldier.Id);
 
     /// <summary>A chance after the climb of the burst and the shots he has already loosed off this turn.</summary>
-    private double Settled(double chance, Soldier shooter, int round) => Settled(chance, FiredBy(shooter), round);
+    private double Settled(double chance, Soldier shooter, int round) => Settled(chance, FiredBy(shooter), round, shooter.Winded);
 
-    private double Settled(double chance, int fired, int round)
-        => chance <= 0 ? 0 : Math.Max(Rules.Shooting.Least, chance - round * Rules.Shooting.PerFurtherRound - fired * Rules.Shooting.PerFurtherShot);
+    private double Settled(double chance, int fired, int round, bool winded = false)
+        => chance <= 0 ? 0 : Math.Max(Rules.Shooting.Least, chance - round * Rules.Shooting.PerFurtherRound - fired * Rules.Shooting.PerFurtherShot - (winded ? Rules.Paces.OutOfBreath : 0));
 
     /// <summary>The chance of the first round that could hit, as <see cref="ShotPlan.Chance"/> has it: a pane in the way takes the one before. Asks nothing that a battle under way changes.</summary>
-    internal double FirstRound(Firearm weapon, double metres, Look look, FireMode mode, int skill, Stance stance, int fired)
-        => Settled(HitChance(weapon, metres, look.For(weapon.Family), mode, skill, stance, 1, false), fired, look.Glass && mode.Rounds > 1 ? 1 : 0);
+    internal double FirstRound(Firearm weapon, double metres, Look look, FireMode mode, int skill, Stance stance, int fired, bool winded = false)
+        => Settled(HitChance(weapon, metres, look.For(weapon.Family), mode, skill, stance, 1, false), fired, look.Glass && mode.Rounds > 1 ? 1 : 0, winded);
 
     internal double HitChance(Firearm weapon, double metres, double exposure, FireMode mode, int skill, Stance stance, double aim, bool moving)
     {
@@ -249,8 +250,13 @@ public sealed partial class Battle
                 {
                     shooter.Record.Hits += hit.Side == shooter.Side ? 0 : 1;
                     var quietly = weapon.Silenced && hit == target && off != OffGuard.No && damage >= hit.HitPoints;
+                    var seen = quietly ? Audience(hit) : Sides.None;
                     Injure(hit, damage, shooter, at, quietly);
-                    if (quietly) Thud(hit, shooter, hit.Hex, NoiseKind.Fall, Rules.Quiet.Fall);
+                    if (quietly)
+                    {
+                        Thud(hit, shooter, hit.Hex, NoiseKind.Fall, Rules.Quiet.Fall);
+                        HearHimFall(hit, shooter, seen, at);
+                    }
                 }
             }
         }
@@ -263,6 +269,7 @@ public sealed partial class Battle
         }
 
         _fired[shooter.Id] = _fired.GetValueOrDefault(shooter.Id) + 1;
+        shooter.Winded = false;
         _firedAt[(shooter.Id, target.Id)] = Round;
         GiveAway(shooter, target, weapon);
     }
@@ -284,6 +291,9 @@ public sealed partial class Battle
             if ((roll -= part.Share) <= 0) return part;
         return parts[^1];
     }
+
+    /// <summary>Somebody is hurt with no shot and no sound, for the tests: what do the others know of it?</summary>
+    internal void Strike(Soldier victim, int damage) => Injure(victim, damage, null, Clock);
 
     /// <param name="quietly">He makes no sound: only for somebody whom it puts down.</param>
     private void Injure(Soldier victim, int damage, Soldier? by, int at, bool quietly = false)

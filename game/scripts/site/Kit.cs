@@ -125,6 +125,19 @@ internal sealed class Kit
         Triangle(i, k, l, outward);
     }
 
+    /// <summary>
+    /// A flat face that grows darker from one side to the other: a and d are the one side, b and c the other. The small lamps throw no shadows and there is no pass for
+    /// this, so a corner is as bright as the middle of the wall unless it is painted dark; and paint, unlike a stain laid over it, costs nothing to draw.
+    /// </summary>
+    public void Shaded(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 outward, Finish f, float atA, float atB)
+    {
+        var t = Along(outward);
+        Finish one = f.Darker(Mathf.Pow(atA, 1 / 2.2f)), other = f.Darker(Mathf.Pow(atB, 1 / 2.2f));
+        int i = Vertex(a, outward, t, one, 0), j = Vertex(b, outward, t, other, 0), k = Vertex(c, outward, t, other, 0), l = Vertex(d, outward, t, one, 0);
+        Triangle(i, j, k, outward);
+        Triangle(i, k, l, outward);
+    }
+
     public void Tri(Vector3 a, Vector3 b, Vector3 c, Vector3 outward, Finish f, float wear = 0f)
     {
         var t = Along(outward);
@@ -477,6 +490,30 @@ internal sealed class Kit
             _dc.Add(tint ?? Colors.White);
             _duv.Add(t[i]);
             _duv2.Add(new Vector2(_dv[^1].Y - Floor, glow));
+        }
+        var turn = (_dv[first + 2] - _dv[first]).Cross(_dv[first + 1] - _dv[first]).Dot(_dn[first]);
+        _di.AddRange(turn >= 0 ? new[] { first, first + 1, first + 2, first, first + 2, first + 3 } : new[] { first, first + 2, first + 1, first, first + 3, first + 2 });
+    }
+
+    /// <summary>A soft soiling with a ragged rim: hands, leaks, soot. Part takes a piece of it, for a mark that lies across two things that move.</summary>
+    public void Blot(Vector3 middle, Vector3 outward, Vector3 up, float width, float height, Color of, float lift = 0.006f, float from = 0, float to = 1)
+    {
+        var right = up.Cross(outward).Normalized() * width;
+        up = up.Normalized() * height;
+        var corner = middle - right / 2 + up / 2;
+        Soil(new[] { corner + right * from, corner + right * to, corner + right * to - up, corner + right * from - up }, outward, lift, new[] { of, of, of, of }, new Vector2[] { new(from, 0), new(to, 0), new(to, 1), new(from, 1) }, -2);
+    }
+
+    private void Soil(Vector3[] p, Vector3 outward, float lift, Color[] of, Vector2[] uv, float kind)
+    {
+        var first = _dv.Count;
+        for (var i = 0; i < 4; i++)
+        {
+            _dv.Add(Frame * (p[i] + outward * lift));
+            _dn.Add((Frame.Basis * outward).Normalized());
+            _dc.Add(of[i]);
+            _duv.Add(uv[i]);
+            _duv2.Add(new Vector2(_dv[^1].Y - Floor, kind));
         }
         var turn = (_dv[first + 2] - _dv[first]).Cross(_dv[first + 1] - _dv[first]).Dot(_dn[first]);
         _di.AddRange(turn >= 0 ? new[] { first, first + 1, first + 2, first, first + 2, first + 3 } : new[] { first, first + 2, first + 1, first, first + 3, first + 2 });

@@ -120,6 +120,7 @@ public sealed class Soldier
         Grenades = entry.Grenades;
         Smokes = entry.Smokes;
         Gases = entry.Gases;
+        Listens = entry.Listens;
         EverAlerted = entry.Alertness >= Alertness.Alert;
     }
 
@@ -196,6 +197,9 @@ public sealed class Soldier
     /// <summary>Canisters of gas left.</summary>
     public int Gases { get; internal set; }
 
+    /// <summary>He has a set on the other side's channel.</summary>
+    public bool Listens { get; }
+
     public Alertness Alertness { get; internal set; }
 
     public Activity Activity { get; internal set; }
@@ -212,6 +216,12 @@ public sealed class Soldier
 
     /// <summary>Whether he has had his turn this round.</summary>
     public bool Acted { get; internal set; }
+
+    /// <summary>He has run this turn, and keeps less of what he has left.</summary>
+    public bool Ran { get; internal set; }
+
+    /// <summary>Out of breath: his next shot this turn is worse.</summary>
+    public bool Winded { get; internal set; }
 
     /// <summary>Hurt too badly to go on, or out cold.</summary>
     public bool Down => HitPoints <= 0 || OutCold;

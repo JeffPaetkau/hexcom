@@ -50,6 +50,12 @@ public sealed partial class SideView
 {
     private readonly Battle _battle;
 
+    /// <summary>Whether one of this side knows for himself that another of them is down. Nobody else does until he is told.</summary>
+    public bool SawFall(int soldier, int fallen) => _battle.Everyone[soldier].Side == Side && _battle.Everyone[fallen].Side == Side && _battle.SawFall(soldier, fallen);
+
+    /// <summary>Whether one of this side has that place before his eyes.</summary>
+    public bool LooksOn(int soldier, Hex place) => _battle.Everyone[soldier] is var s && s.Side == Side && _battle.LooksOn(s, place);
+
     internal SideView(Battle battle, Side side)
     {
         _battle = battle;
@@ -162,7 +168,7 @@ public sealed partial class SideView
         foreach (var hex in ways.Hexes)
         {
             var cost = hex == soldier.Hex ? 0 : ways.CostOf(hex) + stance;
-            reached[hex] = new Reached(hex, cost, soldier.Ap - cost, Rules.Turns.Banked(Math.Max(0, soldier.Ap - cost)));
+            reached[hex] = new Reached(hex, cost, soldier.Ap - cost, _battle.Kept(soldier, Math.Max(0, soldier.Ap - cost), runs: gait == Gait.Run && hex != soldier.Hex));
         }
 
         return new Grounds.Reach(soldier.Hex, reached, hex => ways.PathTo(hex, soldier.Facing, hex == soldier.Hex ? 0 : stance));

@@ -81,7 +81,7 @@ public sealed partial class Battle
     // ---- looking ----
 
     /// <summary>One soldier looks at one opponent for a while.</summary>
-    private void Look(Soldier observer, Soldier subject, double ticks, bool moving)
+    private void Look(Soldier observer, Soldier subject, double ticks, bool moving, bool runs = false)
     {
         var track = Of(observer, subject);
         var exposure = LookBetween(observer, subject).Eyes;
@@ -92,6 +92,7 @@ public sealed partial class Battle
                 Rules.Noticing.Of(subject.Stance, moving), observer.Alertness, observer.Stats.Perception);
             if (observer.Held is { } arc && arc.Covers(Bearing.Of(observer.Hex, subject.Hex) ?? arc.Bearing)) gain *= Rules.Noticing.HeldArc;
             if (observer.Coughs) gain *= Rules.Quiet.CoughingEyes;
+            if (runs && attention < 1) gain *= Rules.Paces.SidesWhileRunning;
             if (LooksOutOfLight(observer.Hex, subject.Hex, Metres(observer.Hex, subject.Hex))) gain *= Rules.Noticing.LitRoom;
             if (gain > 0.01)
             {
@@ -191,12 +192,12 @@ public sealed partial class Battle
     }
 
     /// <summary>Everybody who could see a soldier takes a look at what he is doing, for as long as it takes, and he at them.</summary>
-    private void Watch(Soldier doer, int ticks, bool moving)
+    private void Watch(Soldier doer, int ticks, bool moving, bool runs = false)
     {
         foreach (var other in Opponents(doer))
         {
             Look(other, doer, ticks, moving);
-            Look(doer, other, ticks, moving: false);
+            Look(doer, other, ticks, moving: false, runs);
         }
 
         // A place is looked over as well for somebody who has fallen there unseen as for somebody who has walked away.
@@ -359,6 +360,9 @@ public sealed partial class Battle
     }
 
     // ---- listening ----
+
+    /// <summary>What somebody's ears are worth: a share of how far a small sound carries.</summary>
+    private double Ears(Soldier s) => (s.Alertness == Alertness.Relaxed ? Rules.Noise.RelaxedEars : Rules.Noise.WaryEars) * s.Stats.Perception / 10.0;
 
     private double Earshot(Soldier listener, Hex place)
     {

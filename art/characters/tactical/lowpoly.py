@@ -14,7 +14,7 @@ import apart  # noqa: E402,F401
 import rig as R  # noqa: E402
 
 BODY = {"jacket": 5000, "shirt": 4200, "tee": 5500}   # the weapons have none
-SIZE = {"kit": 1.0, "weapons": 1.0}     # the gear's share of the sheet's resolution against the body's
+SIZE = {"kit": 1.0, "weapons": 1.0, "rifles": 1.0}     # the gear's share of the sheet's resolution against the body's
 SHARE = {1: .38, 2: .10}                                # "carrier:1": what is left of low_carrier for eight metres and beyond, and for play height
 FACE = 1.35                                             # and the heads'
 
@@ -111,7 +111,7 @@ for arg in args:
         l = np.load(f"{R.CACHE}/low_{faction}.npz"); g = {}
         for j, n in enumerate(l["names"]):
             t = l["tri"][l["piece"] == j]
-            if len(t): u, at = np.unique(t, return_inverse=True); g |= {f"{n}.v": l["v"][u], f"{n}.t": at.reshape(-1, 3), f"{n}.n": np.array(max(48, len(t) * share * (1.7 if level == 2 and n in ("belt", "gaiter", "rig", "rig_tee", "ruck") else 1)))}
+            if len(t): u, at = np.unique(t, return_inverse=True); g |= {f"{n}.v": l["v"][u], f"{n}.t": at.reshape(-1, 3), f"{n}.n": np.array(max(48, len(t) * share * (1.7 if level == 2 and n in ("belt", "gaiter", "rig", "rig_tee", "ruck", "spine", "undervest", "web_belt", "holds", "greatcoat", "garrison", "collar") else 1)))}
         if faction in BODY: s = sewn(faction); near = nearest(s["v"], g["body.v"]); s = dict(v=g["body.v"], tri=g["body.t"], w=s["w"][near]); g = {}
     else: g = dict(np.load(f"{R.CACHE}/gear_{faction}.npz")) if faction not in BODY else {}; s = sewn(faction) if faction in BODY else None
     g = {k: v for k, v in g.items() if not k.startswith("body.")}; names = ["body"] + sorted({n[:-2] for n in g if n.endswith(".v")}); obs = []; off = {}

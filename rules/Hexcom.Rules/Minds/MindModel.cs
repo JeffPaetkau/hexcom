@@ -107,6 +107,20 @@ public sealed record MindModel
     /// <summary>The furthest from the last place anybody looks.</summary>
     public double SearchReach { get; init; } = 28;
 
+    // ---- missing a man ----
+
+    /// <summary>About every so many rounds the officer calls round by radio, as long as nothing is the matter. 0 for never.</summary>
+    public int CallRoundEvery { get; init; } = 4;
+
+    /// <summary>How often running somebody may leave a call unanswered before one of them is sent to look. An officer who is wary already sends at the first.</summary>
+    public int Unanswered { get; init; } = 2;
+
+    /// <summary>Rounds after which somebody sent to look gives it up.</summary>
+    public int LooksFor { get; init; } = 15;
+
+    /// <summary>Rounds somebody sent to look gives to a post where he finds nobody.</summary>
+    public int LooksAtPost { get; init; } = 2;
+
     // ---- the alarm ----
 
     /// <summary>How far a man will run for an alarm panel, metres of walking.</summary>
