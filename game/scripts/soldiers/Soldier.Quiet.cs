@@ -1,0 +1,80 @@
+using System;
+using System.Threading.Tasks;
+using Godot;
+
+namespace Hexcom.Game.Soldiers;
+
+public partial class Soldier
+{
+    private Node3D? _knife;
+
+    /// <summary>Takes a man who has his back to him, a step away at most: 3.5 s, and the other lies there. The other is told by this.</summary>
+    public Task Knife(Soldier him) => Do(new Takedown(him), lower: true);
+
+    /// <summary>He has breathed gas: one fit, 3.4 s.</summary>
+    public Task Cough() => Do(Quiet.Cough());
+
+    /// <summary>He sees somebody who cannot be there, and for so long does nothing.</summary>
+    public Task Stare(float seconds) => Do(Quiet.Stare(seconds), lower: true);
+
+    /// <summary>A canister thrown low through a door; <see cref="SoldierCue.Released"/> when it leaves his hand.</summary>
+    public Task Toss() => Do(Quiet.Toss(), lower: true);
+
+    /// <summary>His senses leave him: he goes down with nothing having hit him.</summary>
+    public Task Faint(int variant = 0) => Die(new Wound(GlobalPosition - GlobalBasis.Z * 5 + Vector3.Up, Faints: true), variant);
+
+    internal void Taken(Soldier by, float caught) { Cancel(); LowerNow(); _ = Do(Quiet.Held(this, by, caught)); }
+
+    private void LowerNow() => _target = null;
+
+    /// <summary>He goes limp in somebody's arms, who has him by the chest and brings that to where <paramref name="held"/> says until it says nothing.</summary>
+    internal void GoesLimp(Func<Vector3?> held)
+    {
+        if (_fallen != null || _dying != null) return;
+        _ = Faint();
+        if (_fallen is { } fallen) fallen.Body.Held = held;
+    }
+
+    /// <summary>A place on him, in the world.</summary>
+    internal Vector3 At(int bone, Vector3 off) => GlobalTransform * (_solver.Joints[bone] + _solver.Turns[bone] * off);
+
+    internal Vector3 WayOf(int bone, Vector3 way) => (GlobalBasis * (_solver.Turns[bone] * way)).Normalized();
+
+    /// <summary>A free hand to a place in the world: the palm's middle, where the fingers point and where the palm faces.</summary>
+    internal void Reaches(ref Pose p, int side, Vector3 at, Vector3 fingers, Vector3 palm)
+    {
+        Basis chest = Rig.Turn(p.Chest).Transposed(), mine = GlobalBasis.Orthonormalized().Transposed();
+        Vector3 there = chest * (ToLocal(at) - _solver.ChestFrame.Origin);
+        if (side == 0) p.Left(there, chest * (mine * fingers), chest * (mine * palm));
+        else p.Right(there, chest * (mine * fingers), chest * (mine * palm));
+    }
+
+    internal void ShowKnife(bool on)
+    {
+        if (!on) { _knife?.QueueFree(); _knife = null; return; }
+        if (_knife != null || _body is null) return;
+        _knife = _body.Hold(Rig.HandR, KnifeMesh());
+    }
+
+    private static Mesh KnifeMesh()
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        // Along x: a handle in his fist, a short guard, and a blade that narrows to its point on the edge side.
+        void Bar(float a, float b, float ya, float yb, float za, float zb, float yc, float yd)
+        {
+            Vector3[] c = { new(a, ya, -za), new(a, yb, -za), new(a, yb, za), new(a, ya, za), new(b, yc, -zb), new(b, yd, -zb), new(b, yd, zb), new(b, yc, zb) };
+            foreach (int[] q in new[] { new[] { 0, 1, 2, 3 }, new[] { 7, 6, 5, 4 }, new[] { 0, 4, 5, 1 }, new[] { 1, 5, 6, 2 }, new[] { 2, 6, 7, 3 }, new[] { 3, 7, 4, 0 } })
+                foreach (int i in new[] { 0, 1, 2, 0, 2, 3 }) st.AddVertex(c[q[i]]);
+        }
+
+        Bar(-0.065f, 0.050f, -0.014f, 0.014f, 0.010f, 0.010f, -0.012f, 0.012f);
+        Bar(0.050f, 0.057f, -0.022f, 0.022f, 0.009f, 0.009f, -0.022f, 0.022f);
+        Bar(0.057f, 0.150f, -0.014f, 0.014f, 0.0022f, 0.0020f, -0.013f, 0.014f);
+        Bar(0.150f, 0.205f, -0.013f, 0.014f, 0.0020f, 0.0004f, 0.012f, 0.014f);
+        st.GenerateNormals();
+        ArrayMesh mesh = st.Commit();
+        mesh.SurfaceSetMaterial(0, new StandardMaterial3D { AlbedoColor = new Color(0.10f, 0.105f, 0.11f), Metallic = 0.55f, Roughness = 0.42f });
+        return mesh;
+    }
+}

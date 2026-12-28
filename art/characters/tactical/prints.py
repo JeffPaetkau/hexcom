@@ -26,8 +26,8 @@ def arid():
 
 
 def plain():
-    """The guards' cloth: one dark brown, paler where sun and washing have been at it, darker where it is greasy or wet."""
-    im = np.tile(lin((74, 64, 52)), (N, N, 1)); a = np.clip(lumps(14, 1.4) * .30, -.5, .5)[..., None]; b = np.clip(lumps(5, 1.2, .9) - .9, 0, 1)[..., None]; im = im * (1 + .42 * a); im = im * (1 - .30 * b) + lin((96, 86, 72)) * .30 * b
+    """The guards' cloth: one dark, cool grey-green, paler where sun and washing have been at it, darker where it is greasy or wet."""
+    im = np.tile(lin((57, 62, 58)), (N, N, 1)); a = np.clip(lumps(14, 1.4) * .30, -.5, .5)[..., None]; b = np.clip(lumps(5, 1.2, .9) - .9, 0, 1)[..., None]; im = im * (1 + .42 * a); im = im * (1 - .30 * b) + lin((79, 84, 78)) * .30 * b
     spots = np.clip(lumps(3.5, 1.0, 1.0) - 1.5, 0, .8)[..., None]; return im * (1 - .45 * spots)
 
 

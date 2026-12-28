@@ -60,7 +60,7 @@ public partial class RaidScene : Node3D
     public override async void _Ready()
     {
         _asked = new CommandLine();
-        _settings = _asked.Unattended ? new Settings { Kept = false } : Settings.Load();
+        _settings = _asked.Unattended ? new Settings { Kept = false, Behind = false } : Settings.Load();
         if (!Interface.HudStyle.LookGiven) Interface.HudStyle.Wear(_settings.Slate);
         _pictures = new Pictures(_asked);
         if (_asked.Stalls) Stalls.Begin(this);
@@ -194,7 +194,7 @@ public partial class RaidScene : Node3D
         if (_asked.Trials) AddChild(new Trials(_site, new Trials.Marks_(on => _marks.Visible = on), _cast, _hud, GetViewport()));
         if (_asked.FourTest) AddChild(new FourTest(() => _cast.All.Where(a => a.Side == Side.Player).OrderBy(a => a.Id).ToList(), GetTree(), "E:/hexcom/shots/four.png"));
         if (_asked.UnseenTest) TestUnseen();
-        if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation, Leave) { Playing = () => _playback });
+        if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation, Leave) { Playing = () => _playback, Four = () => _quarters });
     }
 
     private static readonly MindModel[] Models = { MindModel.Easy, MindModel.Normal, MindModel.Hard };
@@ -318,7 +318,7 @@ public partial class RaidScene : Node3D
     /// <summary>The battle's own part of the picture: done again when the player picks another way in.</summary>
     private void Assemble()
     {
-        foreach (var old in new Node?[] { _cast, _playback, _intent })
+        foreach (var old in new Node?[] { _cast, _playback, _intent, _quarters })
         {
             if (old is null) continue;
             RemoveChild(old);
@@ -349,7 +349,7 @@ public partial class RaidScene : Node3D
             if (!_asked.Unattended && e is not (NoiseHeard or ContactChanged or HealthSeen)) GD.Print($"  {e}");
         };
 
-        _intent = new Intent(_referee, _stage, _survey, _cast, _camera, _site, _hud, _footing) { Hands = !_asked.Unattended || _asked.HandTest, Stops = (from, way) => _head.Holding ? solids.First(from, way, 250f) : null };
+        _intent = new Intent(_referee, _stage, _survey, _cast, _camera, _site, _hud, _footing) { WalkLeft = _playback.WalkLeft, Hands = !_asked.Unattended || _asked.HandTest, Stops = (from, way) => _head.Holding ? solids.First(from, way, 250f) : null };
         AddChild(_intent);
         _playback.Played += _intent.Heed;
         _intent.Aimed += target =>
@@ -359,7 +359,7 @@ public partial class RaidScene : Node3D
         };
         _intent.Given += order =>
         {
-            if (order is MoveOrder) _tips.Done("move");
+            if (order is MoveOrder) _tips.Done(_head.Holding ? "keys" : "move");
             if (order is EndTurnOrder) _tips.Done("end");
             // Held up there by the key it stays until that is let go.
             if (!_tapped) _head.Rise(false);
@@ -387,6 +387,12 @@ public partial class RaidScene : Node3D
         }
         _cast.Settle(true);
         _playback.KnowThem();
+        _quarters = new FourViews(_stage, _cast, _head, _camera, _site, _hud) { Asked = () => _intent.Offer?.Reactor, Instant = _playback.Instant, Sharpness = () => _sharpness };
+        AddChild(_quarters);
+        _playback.Four = _quarters;
+        _playback.GoesOn = who => _intent.Walking && _stage.Active == who;
+        _playback.ByKeys = who => _bot is null && _intent.Keyed && _stage.Active == who;
+        if (!_asked.Headless) _quarters.Warm();
         _playback.SetSmoke(_asked.Smoke is { } puff ? new[] { Puff(field, puff) } : _referee.View.Field.Clouds);
         Frame();
         ApplySettings();
@@ -921,7 +927,7 @@ public partial class RaidScene : Node3D
     {
         if (_asked.Unattended && !_asked.Measure && !_asked.Stalls) return;
         // In the first seconds much is drawn for the first time, and that says nothing about the rest of the raid.
-        if (!_started || (_paced += delta) < 5) return;
+        if (!_started || _quarters.Split || (_paced += delta) < 5) return;
         var gpu = RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid());
         _smoothed = Mathf.Lerp(_smoothed, gpu, Math.Min(1, delta * 2));
         _slow = _smoothed > 15.5 ? _slow + delta : 0;
@@ -1076,6 +1082,8 @@ public partial class RaidScene : Node3D
             return;
         }
 
+        if (_quarters.Changing) { _still = 0; return; }
+
         // What a test does with an order that is asked of it is no business of this: it has its own patience.
         if (_asked.HandTest && _intent.Open || _asked.UnseenTest) _still = 0;
         if (_asked.Unattended && (_still += delta) > Stalled) Fail($"STALL: {Note()}");
@@ -1124,7 +1132,7 @@ public partial class RaidScene : Node3D
         Lap("reopen");
         // Somebody who knows of him has him in view: that is what the smoke is for.
         var pressed = _battle.Active!.Smokes > 0 && _battle.Active.Ap >= 40 && _stage.Contacts.Any(c => c.InView && c.Mind.Noticed is >= Rung.Searching);
-        _tips.Say(pressed ? "smoke" : _battle.Active.Ap < 60 ? "end" : "move");
+        _tips.Say(pressed ? "smoke" : _battle.Active.Ap < 60 ? "end" : _head.Holding ? "keys" : "move");
         if (_asked.Tip is { } wanted) _tips.Show(wanted);
         else if (_head.Holding) _tips.Say("aside");
         else if (_battle.Round > 1) _tips.Say("see");

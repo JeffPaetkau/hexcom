@@ -133,6 +133,7 @@ internal sealed class Morgan
         foreach ((string slot, string file) in new[] { ("albedo_map", "base"), ("normal_map", "normal"), ("gloss_map", "gloss"), ("vis0", "vis0"), ("vis1", "vis1") }) m.SetShaderParameter(slot, Get<Texture2D>($"{part}_{file}.webp"));
         m.SetShaderParameter("gain", new Vector3(1.6f, 1.54f, 1.55f));
         m.SetShaderParameter("hair_gain", hairGain);
+        if (part == "neck") m.SetShaderParameter("open", 0.4f);
         Kept["skin " + part] = m;
         return m;
     }

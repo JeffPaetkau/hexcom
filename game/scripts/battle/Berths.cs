@@ -165,7 +165,7 @@ internal sealed class Berths : IUnderfoot
         if (_spots.TryGetValue(key, out var known)) return boot + known;
         if (_spots.Count > 400) _spots.Clear();
         // The nearest that is free, all round.
-        for (var far = 0.06f; far < 0.70f; far += 0.06f)
+        for (var far = 0.06f; far < 0.34f; far += 0.06f)
         {
             var (least, best) = (0f, Vector3.Zero);
             for (var i = 0; i < 16; i++)

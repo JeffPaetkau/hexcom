@@ -29,7 +29,7 @@ internal sealed class WallWatch(Solids solids)
                 if (worst.In.Depth <= 0.02f) continue;
                 var key = (g.Key, $"{(walks ? over ? "vaulting" : "walking" : "still")} {worst.In.Name}");
                 var was = _found.GetValueOrDefault(key);
-                _found[key] = (was.Frames + 1, Mathf.Max(was.Deepest, worst.In.Depth), worst.In.Depth > was.Deepest ? $"{worst.Part} at {worst.At.X:0.0},{worst.At.Y:0.0},{worst.At.Z:0.0} feet {a.Feet.X:0.00},{a.Feet.Z:0.00}{(a.Crouched ? " crouched" : "")} #{a.Id}" : was.Where);
+                _found[key] = (was.Frames + 1, Mathf.Max(was.Deepest, worst.In.Depth), worst.In.Depth > was.Deepest ? $"{worst.Part} at {worst.At.X:0.0},{worst.At.Y:0.0},{worst.At.Z:0.0} feet {a.Feet.X:0.00},{a.Feet.Z:0.00}{(a.Crouched ? " crouched" : "")} #{a.Id}{(a.Figure is SoldierFigure f ? " " + f.Given() + " " + f.Boots() : "")}" : was.Where);
             }
         }
     }
