@@ -28,7 +28,7 @@ public class AskingTests
         return battle;
     }
 
-    private static void WalkOut(Battle battle, double to) => Assert.True(battle.Commit(new MoveOrder(battle.Field.Nearest(new(15, to))!.Value)).Allowed);
+    private static void WalkOut(Battle battle, double to) => Assert.True(battle.Commit(new MoveOrder(battle.Field.Nearest(new(15, to))!.Value, Gait.Run)).Allowed);
 
     [Fact]
     public void A_passer_by_who_has_noticed_nobody_is_not_worth_stopping_for_and_he_turns_to_watch_by_himself()
@@ -86,8 +86,8 @@ public class AskingTests
         var offer = Assert.Single(battle.Window!.Offers);
         battle.Answer(0, offer.Options.First(o => o.Action == ReactionAction.Hold));
 
+        WalkOut(battle, -5);
         WalkOut(battle, -7);
-        WalkOut(battle, -10);
         Assert.Equal(Phase.Order, battle.Phase);
         Assert.Single(battle.Log.OfType<WindowOpened>());
     }

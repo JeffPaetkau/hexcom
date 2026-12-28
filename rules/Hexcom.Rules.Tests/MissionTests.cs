@@ -44,7 +44,7 @@ public class MissionTests
     private static void Go(Battle battle, double x, double z)
     {
         var to = battle.Field.Nearest(new Point(x, z))!.Value;
-        if (battle.Active!.Hex != to) Assert.True(battle.Commit(new MoveOrder(to)).Allowed);
+        if (battle.Active!.Hex != to) Assert.True(battle.Commit(new MoveOrder(to, Gait.Run)).Allowed);
         battle.AnswerSuggested();
     }
 
@@ -57,6 +57,7 @@ public class MissionTests
         Assert.True(battle.Commit(new UseOrder()).Allowed);
         Assert.Equal(CoreState.Carried, battle.Mission.Core);
         Assert.EndsWith("m short of the way out", battle.Plan(new LeaveOrder()).Refusal);
+        battle.Commit(new EndTurnOrder());
         Go(battle, -6, 0);
         battle.Commit(new LeaveOrder());
         Assert.Equal(Verdict.Won, battle.Mission.Verdict);
@@ -117,14 +118,14 @@ public class MissionTests
     }
 
     [Fact]
-    public void Everybody_acts_once_a_round_in_an_order_that_changes_and_the_strip_hides_strangers()
+    public void Everybody_acts_once_a_round_in_an_order_that_changes_and_the_strip_names_no_stranger()
     {
         var battle = Raid(Rosters.Ours(new(0, 3), initiative: 19), Rosters.Ours(new(0, -3), initiative: 18), Rosters.Theirs(new(25, -20), 0));
         var orders = Enumerable.Range(0, 6).Select(_ =>
         {
             var round = battle.Round;
             var order = "";
-            Assert.DoesNotContain(battle.View(Side.Player).Strip, e => e.Side == Side.Hostile && battle.View(Side.Player).ContactOn(e.Soldier) is null);
+            Assert.All(battle.View(Side.Player).Strip.Where(e => e.Side == Side.Hostile), e => Assert.True(battle.View(Side.Player).ContactOn(e.Soldier) is not null || e is { Name: null, Role: null }));
             while (battle.Round == round)
             {
                 order += battle.Active!.Id;

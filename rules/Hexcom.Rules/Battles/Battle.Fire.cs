@@ -306,6 +306,7 @@ public sealed partial class Battle
         victim.Bank = victim.Ap = 0;
         victim.Held = null;
         Note(new WentDown(victim.Id, by?.Id) { OutCold = victim.OutCold, Quietly = quietly }, audience, at);
+        if (Rules.Turns.EveryEnemyInOrder && victim.Side == Side.Hostile) Note(new LeftTheOrder(OrderKey(victim)), Sides.Player, at);
         _downedBy[victim.Id] = by?.Id;
         MissAFriend(victim);
         foreach (var side in new[] { Side.Player, Side.Hostile })

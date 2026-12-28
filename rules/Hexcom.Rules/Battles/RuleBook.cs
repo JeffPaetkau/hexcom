@@ -62,6 +62,12 @@ public sealed record TurnRules
     /// <summary>What everybody has banked before the first round.</summary>
     public int OpeningBank { get; init; } = 35;
 
+    /// <summary>
+    /// The squad's turn order has everybody in it who is up, those it has not found as strangers, and whoever falls leaves it at once, seen or not.
+    /// The one place where the squad is told more than it knows.
+    /// </summary>
+    public bool EveryEnemyInOrder { get; init; } = true;
+
     public int Banked(int left)
     {
         var kept = (int)(left * BankShare);
@@ -182,7 +188,10 @@ public sealed record NoticeRules
 
     public double PointedOutExposure { get; init; } = 0.4;
 
-    public double WalkingUpright { get; init; } = 1;
+    public double RunningUpright { get; init; } = 1;
+
+    /// <summary>Slower than a run, so that he may go as far before he is noticed as somebody who runs.</summary>
+    public double WalkingUpright { get; init; } = 0.75;
     public double WalkingCrouched { get; init; } = 0.35;
     public double StillUpright { get; init; } = 0.5;
     public double StillCrouched { get; init; } = 0.2;
@@ -243,6 +252,8 @@ public sealed record NoticeRules
         Alertness.Alert => Alert,
         _ => Combat,
     };
+
+    public double Of(Gait gait) => gait switch { Gait.Run => RunningUpright, Gait.Crouched => WalkingCrouched, _ => WalkingUpright };
 
     public double Of(Stance stance, bool moving) => (stance, moving) switch
     {

@@ -175,6 +175,11 @@ side by side.
   shoots his next shot that turn 20 points worse (`ShotPlan.Winded`, `Worse`; already in the forecast of the move's shots), notices a third to his sides while he runs,
   and keeps half of what he would keep for acting out of turn (in every `BankAfter`): `RuleBook.Paces`. One shot clears his breath, the bank stays halved for that turn.
 - `MoveOrder.KeepFacing`: he goes with his eyes where they were, and does not turn to somebody he comes upon either. At a run only forward and aside, "He cannot run backwards".
+- The squad's turn order has every enemy in it who is on the ground and up (`TurnRules.EveryEnemyInOrder`, `SideView.StripComplete`). One never found is
+  `StripEntry.Unfound`: no name, no role, `Soldier` below nought. `StripEntry.Key` lasts the raid, before and after he is found, and is drawn by lot, for ids go by post.
+  Whoever has once been found keeps his name there. Those the siren calls join it when they arrive. The guards' own strip is as it was.
+- Whoever of theirs falls leaves the order at once and `LeftTheOrder(Key)` tells the squad, seen or not. It is Jeff's wish and the only thing told that the squad cannot
+  know: `WentDown`, the count of the fallen and the last mark on the ground still wait until somebody has seen it.
 - `Stepped.Gait` says how each stride is made. A step aside to let somebody by is a walk.
 - Facing is any compass bearing. Turning costs by the angle, 4 a sixth of a turn. A shot includes turning to it.
 - A walk through a shut, unlocked door opens it as part of the move, at the price of opening it. A locked one is kicked in with `DoorOrder`,

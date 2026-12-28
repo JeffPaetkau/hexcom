@@ -337,7 +337,7 @@ public sealed partial class Battle
                 double Full(bool leans, double attention)
                 {
                     var shows = FieldOf(s.Side).Exposure(contact.Place, contact.Stance, hex, stance, leans && awake >= Alertness.Alert, ours);
-                    var full = n.Worth(steps[i].Tick - steps[i - 1].Tick, shows, metres, attention, n.Of(stance, true), awake, 10);
+                    var full = n.Worth(steps[i].Tick - steps[i - 1].Tick, shows, metres, attention, n.Of(gait), awake, 10);
                     if (full <= 0 || !LooksOutOfLight(contact.Place, hex, metres)) return full;
                     dazzled = true;
                     return full * n.LitRoom;

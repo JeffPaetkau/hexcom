@@ -50,6 +50,12 @@ public sealed record TurnEnded(int Soldier, int Banked) : BattleEvent;
 /// <summary>A move, a shot or a trap has come to a moment that can be answered. See <see cref="Battle.Window"/>.</summary>
 public sealed record WindowOpened(Side Asked, int Subject) : BattleEvent;
 
+/// <summary>
+/// Somebody of theirs has fallen and has no place in the turn order any more: told at once, even if nobody saw it, and then this is all that is told.
+/// </summary>
+/// <param name="Key">Which one: <see cref="StripEntry.Key"/>.</param>
+public sealed record LeftTheOrder(int Key) : BattleEvent;
+
 // ---- bodies ----
 
 /// <summary>One stride, vault, climb or doorway. It starts at <see cref="BattleEvent.At"/> and takes <paramref name="Ticks"/>.</summary>

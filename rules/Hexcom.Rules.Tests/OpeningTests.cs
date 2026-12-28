@@ -185,12 +185,12 @@ public class OpeningTests
         var battle = Behind(90, 8);
         battle.Commit(new DoorOrder("d"));
         battle.AnswerSuggested();
-        battle.Commit(new MoveOrder(battle.Field.Nearest(new(-10, 3))!.Value));
+        battle.Commit(new MoveOrder(battle.Field.Nearest(new(-7, 3))!.Value, Gait.Run));
         Next(battle);
         while (battle.Active!.Id != 1) Next(battle);
 
         // The guard goes to the door and shuts it, too far off for ours to hear and with ours looking the other way.
-        battle.Commit(new MoveOrder(battle.Field.Nearest(new(6.2, 0))!.Value));
+        battle.Commit(new MoveOrder(battle.Field.Nearest(new(6.2, 0))!.Value, Gait.Run));
         battle.AnswerSuggested();
         battle.Commit(new DoorOrder("d"));
         battle.AnswerSuggested();
@@ -199,7 +199,7 @@ public class OpeningTests
         Assert.DoesNotContain(battle.View(Side.Player).EventsFrom(0).OfType<DoorMoved>(), d => !d.Open);
 
         Next(battle);
-        var beyond = battle.Commit(new MoveOrder(battle.Field.Nearest(new(6.8, -2))!.Value));
+        var beyond = battle.Commit(new MoveOrder(battle.Field.Nearest(new(6.8, -2))!.Value, Gait.Run));
         Assert.True(beyond.Allowed, beyond.Refusal);
         battle.AnswerSuggested();
         Assert.False(battle.View(Side.Player).Field.IsOpen("d"));
@@ -215,12 +215,12 @@ public class OpeningTests
             Places = new[] { new Place("switch", PlaceKind.Power, new(1, 0)), new Place("panel", PlaceKind.Alarm, new(30, 1)) },
         };
         var battle = new Battle(site, new[] { Rosters.Ours(new(0, 0)), Rosters.Theirs(new(30, 0), 90), Rosters.Theirs(new(20, 20), 90, name: "Nearer") }, 1);
-        var across = battle.Field.Nearest(new(14, 0))!.Value;
-        Assert.False(battle.Plan(new MoveOrder(across)).Allowed);
+        var across = battle.Field.Nearest(new(12, 0))!.Value;
+        Assert.False(battle.Plan(new MoveOrder(across, Gait.Run)).Allowed);
         Assert.True(battle.Commit(new UseOrder()).Allowed);
 
         Assert.True(battle.Mission.PowerCut);
-        Assert.True(battle.Plan(new MoveOrder(across)).Allowed || battle.Active!.Ap < 75);
+        Assert.True(battle.Plan(new MoveOrder(across, Gait.Run)).Allowed || battle.Active!.Ap < 75);
         Assert.Equal("The power is already off", battle.Plan(new UseOrder()).Refusal);
         Assert.All(battle.Everyone.Where(s => s.Side == Side.Hostile), s => Assert.True(s.Alertness >= Alertness.Wary));
         Assert.True(battle.View(Side.Hostile).EventsFrom(0).OfType<PowerCut>().Single().By is null);
@@ -241,7 +241,7 @@ public class OpeningTests
         foreach (var awake in new[] { Alertness.Combat, Alertness.Wary })
         {
             var battle = new Battle(Plans.Empty(40), new[] { Rosters.Ours(new(0, -8)), Rosters.Theirs(new(20, 0), 90, alertness: awake) }, 1);
-            battle.Commit(new MoveOrder(battle.Field.Nearest(new(0, 8))!.Value));
+            battle.Commit(new MoveOrder(battle.Field.Nearest(new(0, 7))!.Value, Gait.Run));
             var contacts = battle.View(Side.Hostile).ContactsOf(1);
             if (awake == Alertness.Wary) Assert.Empty(contacts);
             else Assert.True(Assert.Single(contacts) is { Identified: false, InView: false, Heading: null });

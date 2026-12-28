@@ -335,7 +335,7 @@ public class MindsBehaviourTests
                 foreach (var turn in man.GroupBy(t => t.Round).OrderBy(g => g.Key))
                 {
                     var front = turn.Any(t => t.Reason.StartsWith("holding them", StringComparison.Ordinal) || t.Reason.StartsWith("keeping their heads down", StringComparison.Ordinal));
-                    var did = turn.Any(t => t.Order.StartsWith("walks", StringComparison.Ordinal) || t.Order.StartsWith("fires", StringComparison.Ordinal) || t.Order.StartsWith("throws", StringComparison.Ordinal));
+                    var did = turn.Any(t => (t.Order.StartsWith("walks", StringComparison.Ordinal) || t.Order.StartsWith("runs", StringComparison.Ordinal)) || t.Order.StartsWith("fires", StringComparison.Ordinal) || t.Order.StartsWith("throws", StringComparison.Ordinal));
                     run = front && !did ? run + 1 : 0;
                     if (run == 4) sat++;
                 }
