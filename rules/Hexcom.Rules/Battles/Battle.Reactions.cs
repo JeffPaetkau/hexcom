@@ -171,6 +171,7 @@ public sealed partial class Battle
         if (_gas.Values.FirstOrDefault(g => g.Covers.Contains(s.Hex)) is { } gas) Breathe(s, gas, began);
         var metres = from.Hex.Point().DistanceTo(to.Hex.Point());
         s.Record.MetresMoved += metres;
+        if (run.Gait == Gait.Run) s.MetresRun += metres;
         run.At++;
 
         // Before the last look, so that whoever came up on the way is not lost by it.

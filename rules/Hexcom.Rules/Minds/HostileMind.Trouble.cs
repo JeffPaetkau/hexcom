@@ -436,7 +436,8 @@ public sealed partial class HostileMind
             var doors = view.Field.Site.Doors.Where(d => d.Building is not null && d.Building == view.Field.BuildingAt(stand)?.Id).OrderBy(d => d.Id, StringComparer.Ordinal).ToList();
             if (doors.Count > 0 && !believed.Any(b => b.Fresh && b.Id >= 0 && _lay.Metres(b.At, me.Hex) < 25) && (view.Round + me.Id) % 3 != 0)
             {
-                var door = doors[(view.Round * 2 + me.Id) / 3 % doors.Count];
+                var smoke = _net.SmokeBy(view)?.Point();
+                var door = smoke is { } s ? doors.MinBy(d => new Point((d.A.X + d.B.X) / 2, (d.A.Z + d.B.Z) / 2).DistanceTo(s))! : doors[(view.Round * 2 + me.Id) / 3 % doors.Count];
                 bearing = Bearing.Of(me.Hex.Point(), new Point((door.A.X + door.B.X) / 2, (door.A.Z + door.B.Z) / 2)) ?? bearing;
                 why += $", watching the {_net.DoorName(door)}";
             }
@@ -500,7 +501,11 @@ public sealed partial class HostileMind
             var trouble = errand.Trouble;
             // Keep out of their sight and well clear of them, however long the way, and off ground where somebody has just been hit.
             double Clear(Hex h) => (trouble is { } t && _lay.Metres(h, t) < Model.FlankDistance * 0.7 ? 12 : 0) + _net.Bloodied(h, view.Round);
-            if (_mover.Covered(view, me, errand.Where, me.Ap - 15, eyes, Mates(view, me), 1.6, _mover.Pace, Clear, 1.2) is { } leg)
+            // They have it and are on their way out: the last stretch he walks, and is ready to shoot when he gets there.
+            var ready = errand.Job == Job.CutOff && Model.ShotKept > 15 && _net.KnowsCoreGone(me.Id) && left < 20;
+            if (ready) Pace(Gait.Walk);
+            if (ready && me.Ap <= Model.ShotKept) return Settle(view, me, head, believed, facing, Activity.Flanking, errand.Why, hold: true);
+            if (_mover.Covered(view, me, errand.Where, me.Ap - (ready ? Model.ShotKept : 15), eyes, Mates(view, me), 1.6, _mover.Pace, Clear, 1.2) is { } leg)
             {
                 if (_mover.Open(Mover.Way(view, leg, _mover.Pace), eyes) > 4 && Screen.Between(view, _lay, me, eyes) is { } smoke) return Again(head, smoke, Activity.Flanking, $"throwing smoke to get across, {errand.Why}");
                 if (Bounding(view, me, head, leg, eyes) is { } wait) return Settle(view, me, head, believed, facing, Activity.Flanking, wait, hold: true);

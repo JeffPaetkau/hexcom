@@ -109,6 +109,26 @@ public class PaceTests
         Assert.Equal(heard, battle.Log.OfType<ContactChanged>().Any(c => c.Observer == 1 && c.Contact.How == LearnedBy.Sound));
     }
 
+    [Theory]
+    [InlineData(Gait.Run, 14, 80)]
+    [InlineData(Gait.Run, 9, 100)]
+    [InlineData(Gait.Walk, 13, 100)]
+    public void A_long_run_costs_points_next_turn_if_the_rules_say_so_and_a_dash_does_not(Gait gait, double metres, int next)
+    {
+        var rules = RuleBook.Default with { Paces = new PaceRules { LongRunCosts = 20 } };
+        var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, 0)), Rosters.Theirs(new(50, 50)) }, 1, rules);
+        CombatTests.Until(battle, 0);
+        var plan = battle.Commit(new MoveOrder(Near(battle, 0, metres), gait));
+        Assert.True(plan.Allowed, plan.Refusal);
+        Assert.Equal(100 - next, plan.TiresBy);
+        CombatTests.Until(battle, 1);
+        CombatTests.Until(battle, 0);
+        Assert.Equal(next, battle.Active!.Ap);
+        CombatTests.Until(battle, 1);
+        CombatTests.Until(battle, 0);
+        Assert.Equal(100, battle.Active!.Ap);
+    }
+
     [Fact]
     public void Told_to_keep_facing_he_steps_back_with_his_eyes_where_they_were()
     {

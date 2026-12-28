@@ -30,6 +30,9 @@ public sealed record OrderPlan(
     /// <summary>For a canister of gas: how it would lie and who is believed to be in there.</summary>
     public GasPlan? Gas { get; init; }
 
+    /// <summary>Points fewer he will have in his next turn, for a long run: see <see cref="PaceRules.LongRun"/>.</summary>
+    public int TiresBy { get; init; }
+
     /// <summary>For the knife: how it stands.</summary>
     public KnifePlan? Knife { get; init; }
 

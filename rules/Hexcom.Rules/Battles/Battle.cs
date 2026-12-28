@@ -238,7 +238,8 @@ public sealed partial class Battle
         _passedUp.Clear();
         _fired.Clear();
         MarkTheUnaware();
-        soldier.Ap = Soldier.FullTurn;
+        soldier.Ap = Soldier.FullTurn - (soldier.MetresRun > Rules.Paces.LongRun ? Rules.Paces.LongRunCosts : 0);
+        soldier.MetresRun = 0;
         soldier.Bank = 0;
         soldier.Ran = soldier.Winded = false;
         _shotsOut.Remove(soldier.Id);

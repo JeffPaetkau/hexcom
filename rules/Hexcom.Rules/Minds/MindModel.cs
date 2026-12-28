@@ -173,6 +173,18 @@ public sealed record MindModel
     /// <summary>Rounds of trouble after which a post that has seen none of it sends its man to cut them off.</summary>
     public int CutOffAfter { get; init; } = 3;
 
+    /// <summary>Metres of way under which nobody runs even in a fight, but for the alarm and the core: he gets there with breath and points for a shot.</summary>
+    public double WalksUnder { get; init; } = 15;
+
+    /// <summary>Whoever is there for the core goes to where he sees it when smoke comes up near it, and holds the door on that side: somebody is about to take it.</summary>
+    public bool KeepsCoreInSmoke { get; init; } = true;
+
+    /// <summary>
+    /// Points somebody who cuts them off does without on the last of his way, once he knows that they have what they came for: what is left of them after
+    /// the bank buys a shot at whoever runs past him.
+    /// </summary>
+    public int ShotKept { get; init; } = 45;
+
     /// <summary>Rounds the teams each fight for themselves after their officer goes down, before somebody takes over.</summary>
     public int Leaderless { get; init; } = 4;
 

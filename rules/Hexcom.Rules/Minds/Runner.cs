@@ -26,7 +26,7 @@ public sealed class Runner : IMind
         // Not where a mate stands, nor on one who has fallen.
         var mates = view.Own.Where(o => (o.InPlay || o.Down) && o.Id != me.Id).Select(o => o.Hex).ToHashSet();
         var goals = got ? view.Field.Site.Places.Where(p => p.Kind == PlaceKind.Exit).Select(p => p.At) : new[] { mission.CoreAt!.Value.Point() };
-        var ways = goals.Select(g => view.Field.Nearest(g, mates.Contains)).OfType<Hex>().Where(h => h != me.Hex).Select(h => Way(view, h)).Where(w => w.Count > 1).ToList();
+        var ways = goals.Select(g => view.Field.Nearest(g, mates.Contains)).OfType<Hex>().Where(h => h != me.Hex).Select(h => Way(view, h, view.CanRun(me) ? Gait.Run : Gait.Walk)).Where(w => w.Count > 1).ToList();
         if (ways.Count == 0) return new EndTurnOrder();
 
         // No further than to where he can leave from, with the points to do it.
@@ -34,16 +34,16 @@ public sealed class Runner : IMind
         for (var i = way.Count - 1; i > 0; i--)
         {
             if (way[i].Tick > me.Ap || (got && i > 1 && view.ExitAt(way[i - 1].Hex) is not null)) continue;
-            var go = new MoveOrder(way[i].Hex, Gait.Run);
+            var go = new MoveOrder(way[i].Hex, view.CanRun(me) ? Gait.Run : Gait.Walk);
             if (view.Plan(go).Allowed) return go;
         }
 
         return new EndTurnOrder();
     }
 
-    private static IReadOnlyList<PathStep> Way(SideView view, Hex to)
+    private static IReadOnlyList<PathStep> Way(SideView view, Hex to, Gait gait)
     {
-        var plan = view.Plan(new MoveOrder(to, Gait.Run));
+        var plan = view.Plan(new MoveOrder(to, gait));
         return plan.Move?.Steps ?? plan.Far?.Steps ?? System.Array.Empty<PathStep>();
     }
 }

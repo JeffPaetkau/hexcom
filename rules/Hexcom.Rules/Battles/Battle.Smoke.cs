@@ -40,9 +40,11 @@ public sealed partial class Battle
         };
     }
 
-    private void Smoke(Soldier thrower, Hex aimed, int at)
+    private void Smoke(Soldier thrower, Hex aimed, int at) => Grow(thrower, Fling(thrower, aimed, GrenadeKind.Smoke, at), at);
+
+    /// <summary>The canister lies there, whoever threw it and from wherever: for the tests, this alone.</summary>
+    internal void Grow(Soldier thrower, Hex landed, int at)
     {
-        var landed = Fling(thrower, aimed, GrenadeKind.Smoke, at);
         var cloud = Field.Fill(landed, Rules.Smoke.Radius, Rules.Smoke.Height).With(++_clouds, 1);
         _smokes[cloud.Id] = new Smoking(Round + Rules.Smoke.ThickRounds, Round + Rules.Smoke.ThickRounds + Rules.Smoke.ThinRounds, thrower.Side);
         Field.SetCloud(cloud);

@@ -136,6 +136,7 @@ public sealed partial class Battle
         if (!Field.CanStand(move.To)) return No(move, "Nobody can stand there");
         if (Fallen(move.To) is { } lies && KnownFallen(s.Side, lies)) return No(move, "Somebody lies there");
 
+        if (move.Gait == Gait.Run && !CanRun(s)) return No(move, "He cannot run with the core");
         if (move is { KeepFacing: true, Gait: Gait.Run } && Bearing.Of(s.Hex, move.To) is { } way && Bearing.Apart(way, s.Facing) > 90) return No(move, "He cannot run backwards");
 
         var steps = StepsTo(s, move.To, move.Gait, s.Ap);
@@ -155,6 +156,7 @@ public sealed partial class Battle
             CouldFire = FiredAtBy(s, ends, stanceAfter, spotted),
             Door = Enumerable.Range(1, steps.Count - 1).Where(i => steps[i].Door is not null).Select(i => DoorFrom(s, steps[i].Door!, steps[i - 1].Hex, stanceAfter)).FirstOrDefault(),
             Move = new MovePlan(move.Gait, steps, stance, shots) { EndFacing = facing },
+            TiresBy = move.Gait == Gait.Run && s.MetresRun <= Rules.Paces.LongRun && s.MetresRun + Length(steps) > Rules.Paces.LongRun ? Rules.Paces.LongRunCosts : 0,
             Warning = steps.Skip(1).Any(p => InKnownGas(s.Side, p.Hex)) ? InKnownGas(s.Side, move.To) ? "Into the gas: he will cough, and is out cold if he is still there next turn" : "Through the gas: he will cough"
                 : steps.Skip(1).Any(p => p.Door is not null) ? NothingLeft(s, plan) : null,
         };
@@ -167,6 +169,8 @@ public sealed partial class Battle
         var quickest = new[] { s.Main, s.Sidearm }.OfType<Firearm>().Min(w => s.Stats.Costs.Shot(w.Modes.Min(m => m.Ap)) + Drawing(s, w == s.Sidearm));
         return plan.ApAfter < quickest ? $"{plan.ApAfter} left: nothing to answer with" : null;
     }
+
+    internal bool CanRun(Soldier s) => Rules.Paces.RunsWithCore || !s.CarriesCore;
 
     private int StanceCost(Soldier s, Gait gait) => StanceOf(gait) == s.Stance ? 0 : s.Stats.Costs.Turn(Rules.Prices.Stance);
 
