@@ -55,6 +55,7 @@ public class MindsMatchTests
         var shots = log.OfType<ShotFired>().Where(s => s.Weapon == Armoury.QuietPistol.Name).GroupBy(s => (s.At, s.Shooter, s.Aimed)).Select(g => g.First()).ToList();
         return $"knife {knives.Count}/{knives.Count(k => k.Down)} on ours {log.OfType<Knifed>().Count(k => !Theirs(k.Soldier))} pistol {shots.Count}/{shots.Count(s => s.StruckSoldier is { } hit && Theirs(hit))}/{log.OfType<WentDown>().Count(d => Theirs(d.Soldier) && d.Quietly && !d.OutCold) - knives.Count(k => k.Down)}"
              + $" gas {log.OfType<GrenadeThrown>().Count(t => t.Kind == GrenadeKind.Gas)}/{log.OfType<WentDown>().Count(d => Theirs(d.Soldier) && d.OutCold && !d.FoundSo)} ours cold {battle.Everyone.Count(s => s.Side == Side.Player && s.OutCold)}"
-             + $" stares {log.OfType<Stared>().Count()} calls {log.OfType<SeenCalling>().Count(c => c.Takes > 0)} cut {log.OfType<CallCutShort>().Count()} stops {log.OfType<Reacted>().Count(r => r.Kind == ReactionKind.Interrupt)}";
+             + $" stares {log.OfType<Stared>().Count()} calls {log.OfType<SeenCalling>().Count(c => c.Takes > 0)} cut {log.OfType<CallCutShort>().Count()} stops {log.OfType<Reacted>().Count(r => r.Kind == ReactionKind.Interrupt)}"
+             + $" rolls {log.OfType<WordPassed>().Count(w => w.Topic == Topic.RollCall)} sent {log.OfType<WordPassed>().Count(w => w.Topic == Topic.GoAndSee)}";
     }
 }

@@ -154,7 +154,7 @@ public sealed class Gait
 
     /// <summary>How high his boots have to go for whoever lies on his way, and where one can be put down beside him.</summary>
     public float High { get; set; }
-    public Func<Vector3, Vector3>? Beside { get; set; }
+    public Func<Vector3, float, Vector3>? Beside { get; set; }
 
     /// <param name="seconds">Real ones.</param>
     /// <param name="speed">Metres a second as they are seen.</param>
@@ -203,7 +203,7 @@ public sealed class Gait
             float off = Mathf.Clamp(Mixed(side, Of.Out), 0.045f, 0.15f) + 0.012f;
             var right = new Vector3(Mathf.Cos(heading), 0, -Mathf.Sin(heading));
             Vector3 to = at + right * (side == 0 ? -off : off);
-            if (High > 0 && Beside is { } beside) to = beside(to);
+            if (Beside is { } beside) to = beside(to, heading);
             to.Y = ground(to);
             float yaw = heading + Mathf.DegToRad(side == 0 ? 6 : -7);
             float e = Mixed(side, Of.Go, t), rise = to.Y - s.From.Y;

@@ -75,12 +75,12 @@ public sealed partial class HudFeed
         var walk = Walk() is { Allowed: true } way ? way.Cost : (int?)null;
         var elsewhere = _intent.ThrowsFrom is not null;
         if (plan.Gas is not { } gas) return new GasView { Cost = plan.Cost, Elsewhere = elsewhere, Refusal = plan.Far is { } far ? $"Too far to go by {(far.Short == 1 ? "1 point" : $"{far.Short} points")}" : plan.Refusal ?? "He cannot throw there" };
-        // The hexes as they lie, and not where somebody would stand in them, which is off the wall.
-        var cells = gas.Cloud.Covers.Select(h => new Vector3((float)h.Centre.X, At(h).Y, (float)h.Centre.Z)).ToList();
+        var covers = gas.Cloud.Covers;
+        var heart = covers.Count == 0 ? gas.Cloud.Centre.ToVector() : covers.Aggregate(Vector3.Zero, (sum, h) => sum + At(h)) / covers.Count;
         return new GasView
         {
             Cost = plan.Cost, Elsewhere = elsewhere, Walk = walk, Refusal = plan.Refusal, Leaning = plan.Throw is { Leans: true }, Thin = gas.Thin, Closed = gas.Closed, GoneRound = gas.GoneRound,
-            FallsShort = (float)gas.Landings.Where(l => l.FallsShort).Sum(l => l.Chance), Cells = cells, Doors = gas.Thin ? Array.Empty<GasDoor>() : DoorsOf(gas.Cloud),
+            FallsShort = (float)gas.Landings.Where(l => l.FallsShort).Sum(l => l.Chance), Heart = heart, Doors = gas.Thin ? Array.Empty<GasDoor>() : DoorsOf(gas.Cloud),
             Inside = gas.Inside.Select(v => new GasRow(_stage.NameOf(v.Soldier), _stage.IsOurs(v.Soldier), (float)v.Chance, (float)v.OutCold, _stage.IsOurs(v.Soldier) ? 0 : v.RoundsOld)).ToArray(),
             Stir = StirOf(plan, null, $"canister and coughing are heard {_survey.Quiet.CanisterHeard:0} m"),
         };
@@ -99,6 +99,24 @@ public sealed partial class HudFeed
             doors.Add(new GasDoor(new Vector3(a.X, ground, a.Y), new Vector3(b.X, ground, b.Y), _field.IsOpen(door.Id)));
         }
         return doors;
+    }
+
+    /// <summary>
+    /// What is lost by ending the turn now: a man in plain view is calling or has his hand on the alarm, and his own turn, in which he gets through with it
+    /// for certain, comes before the next of ours. Of anybody else at it nothing is said, for the squad does not know.
+    /// </summary>
+    private string? TooLate()
+    {
+        if (_stage.Mission is { AlarmRaised: true }) return null;
+        var at = _survey.Pressing.Where(p => !_stage.IsOurs(p.Soldier) && p.Kind is PressingKind.Calling or PressingKind.AtTheAlarm).ToDictionary(p => p.Soldier, p => p.Kind);
+        if (at.Count == 0) return null;
+        var strip = _stage.Strip;
+        foreach (var next in strip.Where(s => !s.Active && !s.Acted).Concat(strip.Where(s => s.Acted && !s.Active)))
+        {
+            if (_stage.IsOurs(next.Soldier)) return null;
+            if (at.TryGetValue(next.Soldier, out var kind)) return kind == PressingKind.AtTheAlarm ? "By then the alarm goes" : "By then he has called it in";
+        }
+        return null;
     }
 
     /// <summary>Whoever in view is in the middle of something that can be stopped. The clock stands while the player thinks, so the figure does too.</summary>

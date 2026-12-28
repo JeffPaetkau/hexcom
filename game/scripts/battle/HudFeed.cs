@@ -102,6 +102,7 @@ public sealed partial class HudFeed
             Selected = _intent.Selected,
             EndTurnBanks = me is null ? null : _survey.Plan(new EndTurnOrder()).BankAfter, EndTurnKeeps = me is not null && _survey.Plan(new EndTurnOrder()).Keeps is not null,
             EndTurnKeepsWhat = me is null ? null : _survey.Plan(new EndTurnOrder()).Keeps is { } kept ? kept.Ambush ? "ambush" : "overwatch" : null,
+            EndTurnDanger = open ? TooLate() : null,
             Blast = open && _intent is { Mode: Mode.Grenade, Selected: not ("smoke" or "gas") } ? Throwing() : null,
             Smoke = open && _intent is { Mode: Mode.Grenade, Selected: "smoke" } ? Smoking() : null,
             Gas = open && _intent is { Mode: Mode.Grenade, Selected: "gas" } ? Gassing() : null,
@@ -1007,8 +1008,9 @@ public sealed partial class HudFeed
         var peak = (float)(plan.Throw?.Peak ?? Fx.Lob.Usual);
         if (_intent.Selected == "gas")
         {
-            // The floor it fills is drawn with the doors, by the screen: here only how it flies.
-            _marks.HideSmoke("aim");
+            // Its doors are drawn by the screen.
+            if (plan is { Allowed: true, Gas: { } fills }) _marks.ShowGas("aim", fills.Cloud.Centre.ToVector(), (float)fills.Cloud.Radius, (x, z) => fills.Cloud.Over(new Rules.Sites.Point(x, z)), fills.Thin);
+            else _marks.HideSmoke("aim");
             _marks.ShowLandings(plan is { Allowed: true, Gas.Landings: { } falls } ? falls.Select(l => (At(l.At), (float)l.Chance, l.FallsShort)).ToList() : null, harmless: true);
             _marks.ShowThrow(hand, plan.Gas is { } g ? g.Cloud.Centre.ToVector() : at, 0f, plan.Allowed, peak);
             _marks.ShowCursor(At(Hex.At(at.X, at.Z)), plan.Allowed ? CursorKind.Neutral : CursorKind.Refused);

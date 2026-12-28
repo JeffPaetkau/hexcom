@@ -3,20 +3,18 @@
 extends SceneTree
 
 const TO := "res://assets/soldiers/morgan/"
-const SIZES := [0.0045, 0.009]            # any coarser and he loses his vest
+const SIZES := [0.0045, 0.009]            
 const BOX := AABB(Vector3(-1.3, -0.4, -1.5), Vector3(2.6, 2.9, 3.0))   # raised arms and a man lying down stay inside the box he is culled by
 
 
 func _init() -> void:
 	var a := OS.get_cmdline_user_args()
 	var from: String = a[0]; var home: String = a[1]
-	join(from, ["body_Carrier", "body_Armour", "body_Belt", "body_Boots", "body_Gloves", "body_Shirt", "body_Trousers"], "body", true)
 	join(from, ["head_Face"], "face", true)
 	join(from, ["head_Neck"], "neck", true)
-	join(from, ["gun_rifle"], "rifle", false)
 	hair(home + "/head/hair.res", "hair", [0.20, 0.25], [2.0, 1.8])
 	hair(home + "/head/fuzz.res", "fuzz", [0.35, 1.0], [1.7, 1.0])
-	for k in ["eye", "tear", "eye_seen_L", "eye_seen_R", "collar"]:
+	for k in ["eye", "tear", "eye_seen_L", "eye_seen_R"]:
 		ResourceSaver.save(load_raw(home + "/head/" + k + ".res"), TO + k + ".res", ResourceSaver.FLAG_COMPRESS)
 	quit()
 

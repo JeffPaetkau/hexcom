@@ -53,6 +53,10 @@ public sealed class CommandLine
         FilmVaults = Has("--film-vaults");
         FilmDucks = Has("--film-ducks");
         FilmKills = Has("--film-kills");
+        FilmPassing = Has("--film-passing");
+        FourFall = Has("--four-fall");
+        Stage = Has("--stage");
+        FilmEyes = Has("--film-eyes");
         FilmShots = Has("--film-shots");
         UnseenTest = Has("--unseen-test");
         Behind = Has("--behind");
@@ -180,6 +184,17 @@ public sealed class CommandLine
 
     /// <summary>Every frame of everybody who is shot down in the picture, from before the shot until he lies still; with Godot's own <c>--fixed-fps 30</c> a film.</summary>
     public bool FilmKills { get; }
+
+    /// <summary>Films two men who pass close by each other, from near by; with <c>--wall-watch</c>.</summary>
+    public bool FilmPassing { get; }
+
+    /// <summary>The four of the squad fall at once, in the picture only, and what that costs is told; then it ends.</summary>
+    public bool FourFall { get; }
+
+    /// <summary>With <c>--scenario</c>: one of the squad goes out of sight and comes back, then they fall one after another, the last is watched for a while and the stains are put off.</summary>
+    public bool Stage { get; }
+    /// <summary>What one of ours does, one thing after another, seen by the camera behind his head.</summary>
+    public bool FilmEyes { get; }
 
     /// <summary>With the camera behind the soldier, whatever the settings say.</summary>
     public bool Behind { get; }

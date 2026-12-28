@@ -50,6 +50,12 @@ public sealed partial class SideView
 {
     private readonly Battle _battle;
 
+    /// <summary>Whether one of this side knows for himself that another of them is down. Nobody else does until he is told.</summary>
+    public bool SawFall(int soldier, int fallen) => _battle.Everyone[soldier].Side == Side && _battle.Everyone[fallen].Side == Side && _battle.SawFall(soldier, fallen);
+
+    /// <summary>Whether one of this side has that place before his eyes.</summary>
+    public bool LooksOn(int soldier, Hex place) => _battle.Everyone[soldier] is var s && s.Side == Side && _battle.LooksOn(s, place);
+
     internal SideView(Battle battle, Side side)
     {
         _battle = battle;

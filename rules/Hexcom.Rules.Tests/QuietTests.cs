@@ -297,6 +297,29 @@ public class QuietTests
         Assert.False(him.Coughs);
     }
 
+    [Theory]
+    [InlineData(1.5, true, true)]
+    [InlineData(-3, true, false)]
+    [InlineData(1.5, false, false)]
+    public void The_squad_hears_a_man_it_cannot_see_go_down_within_six_metres(double x, bool told, bool hears)
+    {
+        // He stands in the corner beside the door.
+        var rules = RuleBook.Default with { Quiet = new QuietRules { TellsOfFalls = told } };
+        var battle = On(Hut(open: true), rules, Ours(-3, 0, 90), Guard(5, -1.4, 90));
+        battle.Commit(new ThrowOrder(At(battle, 7, 0), GrenadeKind.Gas));
+        Settle(battle);
+        var spot = battle.View(Side.Player).Reach(battle.Active!).All.Where(r => r.Hex.Point().X < 2).OrderBy(r => r.Hex.Point().DistanceTo(new Point(x, x < 0 ? 0 : -2.4))).First().Hex;
+        if (spot != battle.Active!.Hex) battle.Commit(new MoveOrder(spot));
+        Settle(battle);
+        while (!battle.Everyone[1].Down) { battle.Commit(new EndTurnOrder()); Settle(battle); }
+
+        Assert.False(battle.Everyone[0].Coughs);
+        var ours = battle.View(Side.Player).EventsFrom(0);
+        Assert.DoesNotContain(ours, e => e is WentDown);
+        var falls = ours.OfType<NoiseHeard>().Where(n => n.Noise == NoiseKind.Fall).ToList();
+        Assert.Equal(hears ? 1 : 0, falls.Count);
+    }
+
     [Fact]
     public void Gas_in_a_closed_room_stands_three_rounds_and_comes_out_to_whoever_opens_the_door()
     {
@@ -375,6 +398,31 @@ public class QuietTests
         Assert.Contains(battle.Log, e => e is WentDown { Soldier: 1, Quietly: true });
         Assert.DoesNotContain(battle.Log, e => e is ShotFired { Shooter: 1 });
         Assert.Empty(battle.View(Side.Player).Pressing);
+    }
+
+    [Fact]
+    public void Opening_a_door_with_too_little_left_to_fire_says_so_before_it_is_done()
+    {
+        var battle = On(Hut(open: false), null, Ours(3, 0, 90) with { Stance = Stance.Standing }, Guard(-20, 20, 180));
+        Assert.Null(battle.Plan(new DoorOrder("d")).Warning);
+        while (battle.Active!.Ap > 24) battle.Commit(new TurnOrder(battle.Active.Facing + 120));
+        var plan = battle.Plan(new DoorOrder("d"));
+        Assert.True(plan.Allowed, plan.Refusal);
+        Assert.Equal($"{plan.ApAfter} left: nothing to answer with", plan.Warning);
+
+        var off = On(Hut(open: false), RuleBook.Default with { Quiet = new QuietRules { WarnsAtDoors = false } }, Ours(3, 0, 90) with { Stance = Stance.Standing }, Guard(-20, 20, 180));
+        while (off.Active!.Ap > 24) off.Commit(new TurnOrder(off.Active.Facing + 120));
+        Assert.Null(off.Plan(new DoorOrder("d")).Warning);
+    }
+
+    [Fact]
+    public void Walking_in_through_a_door_with_too_little_left_says_so_as_well()
+    {
+        var battle = On(Hut(open: false), null, Ours(-10, 0, 90) with { Stance = Stance.Standing }, Guard(-20, 20, 180));
+        var into = battle.View(Side.Player).Reach(battle.Active!).All.Where(r => battle.Field.BuildingAt(r.Hex) is not null).OrderByDescending(r => r.Cost).First();
+        var plan = battle.Plan(new MoveOrder(into.Hex));
+        Assert.True(plan.ApAfter < 20, $"{plan.ApAfter}");
+        Assert.Equal($"{plan.ApAfter} left: nothing to answer with", plan.Warning);
     }
 
     [Fact]
@@ -475,6 +523,10 @@ public class QuietTests
             }
 
             Assert.All(new[] { officer, sentry }, id => Assert.True(battle.Everyone[id].OutCold));
+
+            // The door is shut again: all the squad has of it is what it hears.
+            Assert.Contains(battle.View(Side.Player).EventsFrom(0), e => e is NoiseHeard { Noise: NoiseKind.Fall, Behind: "main-core" });
+            Assert.DoesNotContain(battle.View(Side.Player).EventsFrom(0), e => e is WentDown d && battle.Everyone[d.Soldier].Side == Side.Hostile);
             Assert.False(battle.Mission.AlarmRaised);
         }
     }
@@ -555,7 +607,7 @@ public class QuietTests
     [Fact]
     public void With_the_switches_off_it_is_as_it_was()
     {
-        var off = RuleBook.Default with { Quiet = new QuietRules { Knife = false, Pistol = false, Gas = false, Moment = false } };
+        var off = RuleBook.Default with { Quiet = new QuietRules { Knife = false, Pistol = false, Gas = false, Moment = false, RollCall = false, TellsOfFalls = false, WarnsAtDoors = false } };
         var battle = Behind(off);
         Assert.Null(battle.Active!.Sidearm);
         Assert.Equal(0, battle.Active.Gases);

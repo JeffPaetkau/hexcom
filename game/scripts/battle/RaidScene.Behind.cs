@@ -39,6 +39,7 @@ public partial class RaidScene
         if (!_head.Holding || _head.Since < 0.2f) _restedAt = _hud.Cursor;
         if (_restedAt is { } rested && rested.DistanceTo(_hud.Cursor) > 4f) _restedAt = null;
         _head.Glance = !_intent.Open || _restedAt is not null || _intent.Offer is not null || _hud.CursorOnInterface || _hud.PageOpen ? 0f : Mathf.Sign(across) * Mathf.Clamp((Mathf.Abs(across) - 0.8f) / 0.16f, 0f, 1f);
+        if (_asked.FilmEyes) _head.Glance = _filmGlance;
         _marks.FromHim = _head.Holding;
         _cast.Eyes = _head.Holding && _started ? _head.Whom : null;
         if (_asked.CameraWatch && _started && _head.Whom is { } him && _cast.Of(him) is { } actor)

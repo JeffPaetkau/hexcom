@@ -76,6 +76,9 @@ public sealed class SoldierFigure : IFigure
 
     public System.Collections.Generic.IEnumerable<(string Part, Vector3 At)> Outline() => _soldier.Outline();
 
+    /// <summary>He is about to shoot, whoever stands close before him. Whether he has his weapon raised.</summary>
+    public bool WillShoot(double seconds) => _soldier.WillShoot((float)seconds);
+
     public Vector3 Fire(Vector3 at)
     {
         _soldier.Fire();
@@ -96,17 +99,25 @@ public sealed class SoldierFigure : IFigure
     public float? Looks { set => _soldier.Looks = value; }
 
     /// <summary>Another man is close by: so far to the side, his shoulders turned so much (1: to his left), his boots lifted so high.</summary>
-    public void Berth(Vector3 off, float edge, float high) => (_soldier.Berth, _soldier.Edge, _soldier.StepsHigh) = (off, edge, high);
+    public void Berth(Vector3 off, float edge, float crowded, float high) => (_soldier.Berth, _soldier.Edge, _soldier.Crowded, _soldier.StepsHigh) = (off, edge, crowded, high);
 
     /// <summary>Where a wall has him off his place, what he gives way not counted; and his weapon from end to end, in the world.</summary>
     public Vector3 OffPlace => _soldier.OffPlace;
     public (Vector3 Butt, Vector3 Muzzle) Barrel => _soldier.Barrel;
 
+    /// <summary>He holds his weapon on something.</summary>
+    public bool Levels => _soldier.Levels;
+
+    /// <summary>Where his hips, his neck and his eyes are, in the world.</summary>
+    public (Vector3 Hips, Vector3 Neck, Vector3 Eye) Trunk => _soldier.Trunk;
+
     /// <summary>For checks: what he gives way and which shoulder he turns.</summary>
-    public string Given() => $"(off {_soldier.Aside.Length() * 100:0} of {_soldier.Berth.Length() * 100:0} cm, edge {_soldier.Edge:0.0})";
+    public string Boots() => _soldier.Boots();
+
+    public string Given() => $"(off {_soldier.Aside.Length() * 100:0} of {_soldier.Berth.Length() * 100:0} cm, edge {_soldier.Edge:0.0}{_soldier.Room}, drawn {Node.GlobalPosition.X:0.00},{Node.GlobalPosition.Z:0.00} neck {Trunk.Neck.X:0.00},{Trunk.Neck.Y:0.00},{Trunk.Neck.Z:0.00})";
 
     /// <summary>What other men there are for his weapon, and for his boots.</summary>
-    public void Among(Func<Vector3, float> others, Func<Vector3, Vector3> fallen) => (_soldier.Others, _soldier.BesideThem) = (others, fallen);
+    public void Among(Func<Vector3, float> others, IUnderfoot fallen) => (_soldier.Others, _soldier.Fallen) = (others, fallen);
 
     private int _hits;
 
@@ -132,7 +143,7 @@ public sealed class SoldierFigure : IFigure
     public Action<Fx.Part, Vector3, float>? Lands { set => _soldier.Lands = value is null ? null : (part, at, speed) => value((Fx.Part)part, at, speed); }
 
     /// <summary>For checks: he has come to rest.</summary>
-    public bool Lies => _soldier.Bleeds is not null;
+    public bool Lies => _soldier.LiesStill;
 
     public void Do(Deed deed, float seconds)
     {

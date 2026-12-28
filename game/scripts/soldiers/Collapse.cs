@@ -29,9 +29,9 @@ internal sealed class Collapse
     {
         var joints = new Vector3[Rig.Count]; var turns = new Quaternion[Rig.Count];
         for (int i = 0; i < Rig.Count; i++) (joints[i], turns[i]) = (Rig.Rest[i], Quaternion.Identity);
-        WeaponSpec weapon = WeaponSpec.Of(WeaponKind.ServiceRifle);
+        WeaponSpec weapon = WeaponSpec.Of(WeaponKind.SquadRifle);
         var gun = new Transform3D(Basis.Identity, new Vector3(0.1f, 1.2f, -0.3f));
-        new Collapse(joints, turns, joints, turns, 0.016f, gun, gun, weapon, true, true, 1, 0.2f, new Wound(new Vector3(0, 1, -9)), _ => 0, new[] { new Block(new Vector2(0, 1), Vector2.Right, 2, 0.1f, 0, 2) }, 0, 1).Go(3);
+        new Collapse(joints, turns, joints, turns, 0.016f, gun, gun, weapon, true, true, 1, Kit.Squad | Kit.Helmet, new Wound(new Vector3(0, 1, -9)), _ => 0, new[] { new Block(new Vector2(0, 1), Vector2.Right, 2, 0.1f, 0, 2) }, 0, 1).Go(3);
     }
 
     /// <summary>Which bone each part is.</summary>
@@ -75,6 +75,9 @@ internal sealed class Collapse
     }
 
     private readonly List<Joint> _joints = new();
+    /// <summary>What he wears that is hard.</summary>
+    [Flags] public enum Kit { None = 0, Squad = 1, Helmet = 2 }
+
     private readonly record struct Touch(int Body, V3 In, float Round, float Grips);
     private readonly Touch[] _touches;
     private readonly float[] _spare, _floor;
@@ -134,7 +137,7 @@ internal sealed class Collapse
     /// <param name="turns">Where and how his bones were a moment ago and are now, in the world.</param>
     /// <param name="speed">Metres a second his whole body had, if the two are the same.</param>
     public Collapse(Vector3[] joints, Quaternion[] turns, Vector3[] jointsBefore, Quaternion[] turnsBefore, float between, Transform3D gun, Transform3D gunBefore, WeaponSpec weapon, bool holdsLeft, bool holdsRight,
-        float size, float behind, Wound wound, Func<Vector3, float> ground, IReadOnlyList<Block> blocks, float level, ulong seed)
+        float size, Kit kit, Wound wound, Func<Vector3, float> ground, IReadOnlyList<Block> blocks, float level, ulong seed)
     {
         _luck.Seed = seed;
         (_ground, _blocks, _size, _level) = (ground, blocks, size, level);
@@ -185,7 +188,7 @@ internal sealed class Collapse
 
             V3 down = Along(thigh), calf = Along(thigh + 1), knee = down.Cross(PoleOf(down, calf)).Normalized();
             Join(Pelvis, thigh, Rig.Rest[Bones[thigh]], 240, 900, 6,
-                Bend(new V3(side * 0.16f, -0.52f, -0.84f).Normalized(), down, 0, 84), Bend(sideways, down, 46, 112), Bend(V3.Right, knee * M.Sign(knee.X), 0, 52));
+                Bend(new V3(side * 0.16f, -0.52f, -0.84f).Normalized(), down, 0, 84), Bend(sideways, down, 58, 110), Bend(V3.Right, knee * M.Sign(knee.X), 0, 52));
             Hinge(thigh, thigh + 1, knee, down, calf, 220, 800, 3.2f, 3, 138, 9);
             Join(thigh + 1, thigh + 2, Rig.Rest[Bones[thigh + 2]], 120, 500, 1.6f, Bend(calf, V3.Forward, 52, 128), Bend(V3.Right, V3.Right, 0, 26));
         }
@@ -206,9 +209,20 @@ internal sealed class Collapse
             Put(k < 0 ? FootL : FootR, k * 0.17f, 0.045f, -0.185f, 0.035f, 0.9f);
         }
 
-        // Whatever he has on his back.
-        if (behind > 0.2f)
-            foreach (float y in new[] { 1.28f, 1.46f }) { Put(Chest, -0.07f, y, behind - 0.095f, 0.09f); Put(Chest, 0.07f, y, behind - 0.095f, 0.09f); }
+        // The hard things he wears, measured on the meshes; the aerial goes through whatever it likes.
+        const float Hard = 0.45f;
+        void Both(int left, int right, float x, float y, float z, float round) { Put(left, -x, y, z, round, Hard); Put(right, x, y, z, round, Hard); }
+        Both(Chest, Chest, 0.041f, 1.411f, -0.074f, 0.125f);
+        if (kit.HasFlag(Kit.Helmet)) { Put(Head, 0, 1.782f, -0.078f, 0.130f, Hard); Both(Head, Head, 0.032f, 1.738f, -0.050f, 0.090f); }
+        if (kit.HasFlag(Kit.Squad))
+        {
+            if (kit.HasFlag(Kit.Helmet)) { Put(Head, 0, 1.675f, -0.123f, 0.083f, Hard); Both(Head, Head, 0.017f, 1.814f, 0.019f, 0.044f); }
+            Both(Chest, Chest, 0.052f, 1.538f, 0.166f, 0.027f); Both(Chest, Chest, 0.044f, 1.208f, 0.159f, 0.031f);
+            Both(ArmL, ArmR, 0.262f, 1.472f, -0.010f, 0.107f); Both(ThighL, ThighR, 0.109f, 0.799f, -0.045f, 0.160f);
+            Both(ShinL, ShinR, 0.166f, 0.525f, -0.059f, 0.094f); Both(ShinL, ShinR, 0.189f, 0.315f, 0.015f, 0.125f);
+        }
+        else Put(Chest, 0, 1.375f, 0.135f, 0.060f, Hard);
+
         Put(Head, 0, 1.855f, 0.01f, 0.120f); Put(Head, 0, 1.745f, -0.095f, 0.045f);
         foreach (int arm in new[] { ArmL, ArmR })
         {

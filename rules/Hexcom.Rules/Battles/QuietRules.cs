@@ -45,7 +45,7 @@ public sealed record QuietRules
     /// </summary>
     public double Unsuspecting { get; init; } = 3.2;
 
-    public double DeadlyMetres { get; init; } = 15;
+    public double DeadlyMetres { get; init; } = 12;
 
     /// <summary>
     /// The same for any shot with it at somebody who is not ready for it: he has just come face to face with one of them and is not through with staring
@@ -103,4 +103,23 @@ public sealed record QuietRules
 
     /// <summary>The same for the alarm: the cover, the lever, and holding it down.</summary>
     public int AlarmTakes { get; init; } = 30;
+
+    // ---- the man who is missed ----
+
+    /// <summary>
+    /// The officer may call round by radio, and whoever can still speak answers. When he does it, and what he makes of somebody who does not, is for his mind:
+    /// <see cref="Minds.MindModel.CallRoundEvery"/>.
+    /// </summary>
+    public bool RollCall { get; init; } = true;
+
+    /// <summary>How far the squad hears what comes out of a handset on somebody's belt, his who no longer answers it as well.</summary>
+    public double HandsetHeard { get; init; } = 8;
+
+    // ---- what the squad is told ----
+
+    /// <summary>They hear a man go down whom they cannot see, within <see cref="Fall"/>: after gas through a door it is all there is to go by.</summary>
+    public bool TellsOfFalls { get; init; } = true;
+
+    /// <summary>The plan for opening a door says so if he would have too little left after it to fire at whoever stands behind.</summary>
+    public bool WarnsAtDoors { get; init; } = true;
 }
