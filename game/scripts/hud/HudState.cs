@@ -80,6 +80,15 @@ public sealed record HudState
     /// <summary>The same for smoke.</summary>
     public SmokeView? Smoke { get; init; }
 
+    /// <summary>The knife in hand: whom he goes for and how it stands.</summary>
+    public KnifeView? Knife { get; init; }
+
+    /// <summary>Gas in hand, and the cursor on a place.</summary>
+    public GasView? Gas { get; init; }
+
+    /// <summary>Whoever in view can still be stopped at something, the first to be through first.</summary>
+    public IReadOnlyList<MomentView> Moments { get; init; } = Array.Empty<MomentView>();
+
     /// <summary>Set while his range is on the ground.</summary>
     public RangeView? Range { get; init; }
 
@@ -128,6 +137,12 @@ public sealed record SoldierView
 
     /// <summary>Smoke grenades left. Null when he carries none at all.</summary>
     public int? Smokes { get; init; }
+
+    /// <summary>Canisters of gas left. Null when he carries none at all.</summary>
+    public int? Gases { get; init; }
+
+    /// <summary>The silenced pistol. Null when he has none.</summary>
+    public WeaponView? Pistol { get; init; }
 
     public bool Overwatch { get; init; }
 
@@ -211,7 +226,7 @@ public sealed record TurnSlot
 public enum ActionKind
 {
     Move, SnapShot, StandardShot, AimedShot, Burst, Overwatch, Ambush, Crouch, Stand, Reload, Cool, Grenade,
-    Use, Door, TakeCore, Turn, Hide, CallIn, Shout, HoldFire, Melee, Leave, Smoke,
+    Use, Door, TakeCore, Turn, Hide, CallIn, Shout, HoldFire, Melee, Leave, Smoke, Knife, Pistol, Gas,
 }
 
 public sealed record ActionView
@@ -271,6 +286,18 @@ public sealed record TargetView
 
     /// <summary>The most it can take, every one doing the least. Null or the same number says a single figure.</summary>
     public int? HitsToDropAtWorst { get; init; }
+
+    /// <summary>A hit puts him down, and why, in place of how many it takes: "One hit is enough: he suspects nothing".</summary>
+    public string? Drops { get; init; }
+
+    /// <summary>Metres to which a quiet shot is heard, drawn on the ground. Null or 0 for one that everybody hears.</summary>
+    public float? Heard { get; init; }
+
+    /// <summary>For a quiet shot, who of those known would notice; it takes the place of <see cref="GivesAway"/>.</summary>
+    public StirView? Stir { get; init; }
+
+    /// <summary>Whether it lands before he is through with what he is about. Null when he is about nothing.</summary>
+    public bool? InTime { get; init; }
 
     /// <summary>What firing gives away, worst first: "Heard by everyone".</summary>
     public IReadOnlyList<GivesAway> GivesAway { get; init; } = Array.Empty<GivesAway>();
@@ -637,7 +664,20 @@ public enum ExchangeResult { Pending, Miss, Hit, Down }
 /// <param name="How">"Overwatch, burst of 3".</param>
 /// <param name="Result">"1 of 3 hit, 13 damage", "Missed". Short: it is written large. Not shown while pending.</param>
 /// <param name="TargetOurs">Only for a shot at one's own side; otherwise he is on the other one.</param>
-public sealed record Exchange(string Shooter, Texture2D? ShooterPortrait, bool ShooterOurs, string Target, Texture2D? TargetPortrait, string How, string Result, ExchangeResult Outcome, bool? TargetOurs = null);
+public sealed record Exchange(string Shooter, Texture2D? ShooterPortrait, bool ShooterOurs, string Target, Texture2D? TargetPortrait, string How, string Result, ExchangeResult Outcome, bool? TargetOurs = null)
+{
+    /// <summary>Where he stands who fired, at his chest. Only for one the squad sees: of anybody else say <see cref="CameFrom"/> and nothing more.</summary>
+    public Vector3? ShooterAt { get; init; }
+
+    /// <summary>
+    /// Where the one is who was fired at, or what the round hit when he is out of sight. Null for a round from somebody unseen that hit nothing: it ends in the air
+    /// on its own line, and that place and the man it passed would lead to whoever fired.
+    /// </summary>
+    public Vector3? TargetAt { get; init; }
+
+    /// <summary>For somebody unseen: which of the eight winds the shot came from, as a bearing. Never finer: the round's own line would lead straight to him.</summary>
+    public float? CameFrom { get; init; }
+}
 
 public enum PopKind { Damage, Miss, Heal, Note, Killed }
 

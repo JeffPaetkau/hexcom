@@ -27,9 +27,13 @@ public partial class SoldierPanel : HudPart
     {
         Glass.Visible = !Slate;
         if (Slate) { Home = new Rect2(0, screen.Y - SlateFoot.Tall, Broad, SlateFoot.Tall); return; }
-        Home = new Rect2(20, screen.Y - 20 - H, W, H);
-        Glass.Place(new Rect2(0, 0, W, H));
+        var tall = H + (Quiet ? 20 : 0);
+        Home = new Rect2(20, screen.Y - 20 - tall, W, tall);
+        Glass.Place(new Rect2(0, 0, W, tall));
     }
+
+    /// <summary>He has something quiet on him, which takes a row more.</summary>
+    private bool Quiet => State.Soldier is { } s && (s.Pistol is not null || s.Gases is not null);
 
     protected override bool Animate(float delta)
     {
@@ -65,7 +69,7 @@ public partial class SoldierPanel : HudPart
         PaintPoints(s, 38);
         DrawRect(new Rect2(Pad, 81, W - 2 * Pad, 1), Hair);
         PaintKit(s, 89);
-        PaintNotice(s, 132);
+        PaintNotice(s, Quiet ? 152 : 132);
     }
 
     /// <summary>A row for the man and one for the weapon, in the same columns: what, how much.</summary>
@@ -81,6 +85,14 @@ public partial class SoldierPanel : HudPart
         var right = W - Pad;
         Left("grenade", s.Grenades, 0);
         Left("smoke", s.Smokes, 20);
+        Left("gas", s.Gases, 40);
+        if (s.Pistol is { } p)
+        {
+            this.Icon("pistol", new Vector2(Pad + 7, y + 49), 15, p.Rounds > 0 ? Ink : Red);
+            this.Words(new Vector2(Pad + 21, y + 40), Fit(p.Name, Body, 15, count - Pad - 29), Body, 15, p.Rounds > 0 ? Soft : Red);
+            var end = count + this.Words(new Vector2(count, y + 40), $"{p.Rounds}", Strong, 15, p.Rounds == 0 ? Red : p.Rounds <= p.Magazine / 4f ? Amber : Ink);
+            this.Words(new Vector2(end + 3, y + 40), p.Spare is { } spare ? $"/ {p.Magazine}  +{spare}" : $"/ {p.Magazine}", Body, 15, Faint);
+        }
 
         void Left(string what, int? left, float down)
         {

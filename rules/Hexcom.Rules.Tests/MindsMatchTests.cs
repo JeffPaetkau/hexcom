@@ -22,6 +22,7 @@ public class MindsMatchTests
     public void Batch()
     {
         if (Environment.GetEnvironmentVariable("HEXCOM_RAIDS") is not { Length: > 0 } what) return;
+        GivesWay.ToEverything();
         var folder = Environment.GetEnvironmentVariable("HEXCOM_RAIDS_OUT") ?? ".";
         var stories = Environment.GetEnvironmentVariable("HEXCOM_STORIES") is { Length: > 0 };
         var level = Environment.GetEnvironmentVariable("HEXCOM_LEVEL") switch { "easy" => MindModel.Easy, "hard" => MindModel.Hard, "old" => MindModel.Normal with { TrapRounds = 0, CutOffAfter = 99 }, _ => MindModel.Normal };
@@ -36,12 +37,24 @@ public class MindsMatchTests
             {
                 var rash = way.StartsWith("rash", StringComparison.Ordinal);
                 var play = MindsPlay.Raid(seed, rash ? "gate" : way, rash, level, force: force);
-                File.AppendAllText(file, (rash ? "RASH " : "") + play.Result + $"  followed {play.Followed} backs {play.BackTurned.Turns}/{play.BackTurned.Of}" + Environment.NewLine);
+                File.AppendAllText(file, (rash ? "RASH " : "") + play.Result + $"  followed {play.Followed} backs {play.BackTurned.Turns}/{play.BackTurned.Of}  {Quiet(play.Battle)}" + Environment.NewLine);
                 foreach (var no in play.Refused.Take(4)) File.AppendAllText(file, "    refused " + no + Environment.NewLine);
                 foreach (var slow in play.Slow) File.AppendAllText(file, "    slow " + slow + Environment.NewLine);
                 if (stories) File.WriteAllText(Path.Combine(folder, $"story-{way}-{seed}.txt"), play.Result + Environment.NewLine + play.Story());
             }
 
         _out.WriteLine(File.ReadAllText(file));
+    }
+
+    /// <summary>How often each of the quiet ways was used, and what came of it.</summary>
+    private static string Quiet(Battle battle)
+    {
+        bool Theirs(int id) => battle.Everyone[id].Side == Side.Hostile;
+        var log = battle.Log;
+        var knives = log.OfType<Knifed>().Where(k => Theirs(k.Soldier)).ToList();
+        var shots = log.OfType<ShotFired>().Where(s => s.Weapon == Armoury.QuietPistol.Name).GroupBy(s => (s.At, s.Shooter, s.Aimed)).Select(g => g.First()).ToList();
+        return $"knife {knives.Count}/{knives.Count(k => k.Down)} on ours {log.OfType<Knifed>().Count(k => !Theirs(k.Soldier))} pistol {shots.Count}/{shots.Count(s => s.StruckSoldier is { } hit && Theirs(hit))}/{log.OfType<WentDown>().Count(d => Theirs(d.Soldier) && d.Quietly && !d.OutCold) - knives.Count(k => k.Down)}"
+             + $" gas {log.OfType<GrenadeThrown>().Count(t => t.Kind == GrenadeKind.Gas)}/{log.OfType<WentDown>().Count(d => Theirs(d.Soldier) && d.OutCold && !d.FoundSo)} ours cold {battle.Everyone.Count(s => s.Side == Side.Player && s.OutCold)}"
+             + $" stares {log.OfType<Stared>().Count()} calls {log.OfType<SeenCalling>().Count(c => c.Takes > 0)} cut {log.OfType<CallCutShort>().Count()} stops {log.OfType<Reacted>().Count(r => r.Kind == ReactionKind.Interrupt)}";
     }
 }

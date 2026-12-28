@@ -94,6 +94,11 @@ public sealed partial class HandTest : Node
                 await RoundTheCorner();
                 goto Done;
             }
+            if (OS.GetCmdlineUserArgs().Any(a => a is "knife" or "silenced" or "gas"))
+            {
+                await Quietly();
+                goto Done;
+            }
 
             if (OS.GetCmdlineUserArgs().Contains("--behind-test"))
             {
@@ -430,6 +435,7 @@ public sealed partial class HandTest : Node
 
             // Now let turns go by with the end-turn key, answering whatever is asked.
             var strolled = false;
+            _mayEnd = true;
             for (var turns = 0; turns < 6 && _referee.Battle.Phase != Phase.Over; turns++)
             {
                 await Ours();
@@ -450,7 +456,9 @@ public sealed partial class HandTest : Node
                         var knew = _stage.Contacts.Count(c => c.InView);
                         await Press(Key.Backspace);
                         for (var began = Time.GetTicksMsec(); Time.GetTicksMsec() - began < 9000 && _referee.Battle.Log.OfType<TurnEnded>().Count() == ended;) await Frames(1);
-                        Check($"End turn while he walks counts when he is there; pressed in {phase}, {knew} in view then", _referee.Battle.Log.OfType<TurnEnded>().Skip(ended).FirstOrDefault()?.Soldier == walker, $"{_hud.State.Phase}, {_stage.Contacts.Count(c => c.InView)} in view now");
+                        // Somebody new on the way, and he is asked again instead: that is no less right.
+                        var more = _stage.Contacts.Count(c => c.InView) > knew && _hud.State.Phase == HudPhase.Orders && !_hud.EndWished;
+                        Check($"End turn while he walks {(more ? "is asked again when somebody new is in view" : "counts when he is there")}; pressed in {phase}, {knew} in view then", more || _referee.Battle.Log.OfType<TurnEnded>().Skip(ended).FirstOrDefault()?.Soldier == walker, $"{_hud.State.Phase}, {_stage.Contacts.Count(c => c.InView)} in view now");
                         continue;
                     }
                     await Ours();
@@ -483,8 +491,9 @@ public sealed partial class HandTest : Node
         }
         Done:
         foreach (var line in _said) GD.Print(line);
-        foreach (var (key, where) in _pressed.OrderBy(p => p.Key)) GD.Print($"hand: key {(int)(key - Key.Key0)} did its own thing in {where.Count} situations: {string.Join("; ", where)}");
+        foreach (var (key, where) in _pressed.OrderBy(p => p.Key)) GD.Print($"hand: key {OS.GetKeycodeString(key)} did its own thing in {where.Count} situations: {string.Join("; ", where)}");
         GD.Print($"hand: {_bars} bars in sight and {_greys} grey ones were right, {_used} times a reaction was told as used");
+        GD.Print($"hand: {_ticks} shots marked at whoever fired, {_winds} by the wind alone");
         GD.Print($"hand: {_watchers} said to see him there, {_earlier} times one seen earlier, {_somebodies} times somebody not made out");
         GD.Print($"hand: {_step} steps, {_failed} failed");
         _leave(_failed > 0 ? 4 : 0);
@@ -502,7 +511,8 @@ public sealed partial class HandTest : Node
     {
         ActionKind.SnapShot => Key.Key1, ActionKind.StandardShot => Key.Key2, ActionKind.AimedShot or ActionKind.Burst => Key.Key3, ActionKind.Overwatch => Key.Key4,
         ActionKind.Ambush => Key.Key5, ActionKind.Grenade => Key.Key6, ActionKind.Smoke => Key.Key7, ActionKind.Reload or ActionKind.Cool => Key.Key8,
-        ActionKind.Crouch or ActionKind.Stand => Key.Key9, ActionKind.CallIn => Key.Key0, _ => Key.None,
+        ActionKind.Crouch or ActionKind.Stand => Key.Key9, ActionKind.CallIn => Key.Key0,
+        ActionKind.Pistol => Key.P, ActionKind.Knife => Key.K, ActionKind.Gas => Key.N, _ => Key.None,
     };
 
     /// <summary>Every number for what he has now: it takes that in hand, or does it if it needs no aiming, and nothing else.</summary>
@@ -527,7 +537,7 @@ public sealed partial class HandTest : Node
             else if (action.Kind is ActionKind.Crouch or ActionKind.Stand) right = me.Stance != stance;
             else if (now) right = me.Ap < ap && me.Stance == stance;
             else right = _intent.Selected == action.Id && _intent.Mode != Mode.Move;
-            if (!right) Check($"key {(int)(key - Key.Key0)} is {action.Name}", false, $"{me.Name}: {_intent.Selected} {_intent.Mode}, refused {action.Refusal}, {ap} to {me.Ap}");
+            if (!right) Check($"key {OS.GetKeycodeString(key)} is {action.Name}", false, $"{me.Name}: {_intent.Selected} {_intent.Mode}, refused {action.Refusal}, {ap} to {me.Ap}");
             else if (action.Refusal is null)
             {
                 if (!_pressed.TryGetValue(key, out var where)) _pressed[key] = where = new();
@@ -579,6 +589,86 @@ public sealed partial class HandTest : Node
         await Picture();
     }
 
+    /// <summary>For the scenarios "knife", "silenced" and "gas": what is said of it beforehand is what the rules plan, and then it is done.</summary>
+    private async Task Quietly()
+    {
+        await Ours();
+        var battle = _referee.Battle;
+        if (_referee.View.Active is not { } me) return;
+        if (battle.Plan(new FireOrder(_intent.Targets().FirstOrDefault(-1), "Aimed", true)) is { Allowed: true, Shot.Unsuspecting: true })
+        {
+            await Press(Key.P);
+            await Frames(10);
+            var plan = battle.Plan(new FireOrder(_intent.Target ?? -1, "Aimed", true));
+            Check("P takes the pistol, aimed, and says what the rules say", _hud.State.Target is { Heard: > 0 } t && t.Cost == plan.Cost && Math.Abs(t.Chance - plan.Shot!.Chance) < 0.001 && t.Drops is not null == plan.Shot.Unsuspecting, $"{_hud.State.Target}");
+            await Picture();
+            await Press(Key.P);
+            Check("again it is a quicker shot", _intent is { Pistol: true, FireMode.Name: "Standard" }, $"{_intent.FireMode?.Name}");
+            await Press(Key.P); await Press(Key.P);
+            var (rounds, rifle, seen) = (me.LoadedIn(me.Sidearm!), me.LoadedIn(me.Main), _referee.View.LogLength);
+            await Press(Key.Space);
+            await Frames(20);
+            await Ours();
+            Check("space fires the pistol and not the rifle", me.LoadedIn(me.Sidearm!) == rounds - 1 && me.LoadedIn(me.Main) == rifle, $"{me.LoadedIn(me.Sidearm!)} of {rounds}, {me.LoadedIn(me.Main)} of {rifle}");
+            await Picture();
+            if (_referee.View.Active == me && _intent.Targets().FirstOrDefault(-1) is var next and >= 0)
+            {
+                await Press(Key.Key2);
+                await Frames(6);
+                Check("2 is the rifle again, whatever he holds", _hud.State.Target is null || _hud.State.Target.Cost == battle.Plan(new FireOrder(_intent.Target ?? next, "Standard", false)).Cost, $"{_hud.State.Target}");
+                await Press(Key.Escape);
+            }
+        }
+        await Ours();
+        me = _referee.View.Active!;
+        if (_intent.KnifeTargets().Count > 0)
+        {
+            await Press(Key.K);
+            await Frames(10);
+            Check("K takes the knife and says how it stands", _intent.Mode == Mode.Knife && _hud.State.Knife is { Spots.Count: > 0 } or { Refusal: not null }, $"{_intent.Mode} {_hud.State.Knife}");
+            await Picture();
+            if (_hud.State.Knife is { Refusal: null, Walk: { } walk } && _intent.Target is { } prey)
+            {
+                var had = me.Ap;
+                await Press(Key.Space);
+                await Frames(20);
+                await Ours();
+                if (_referee.View.Active == me && _referee.View.Contacts.Any(c => c.Subject == prey && c.InView)) Check("he goes there for it and has it in his hand still", _intent.Mode == Mode.Knife || _intent.KnifeTargets().Count == 0, $"{_intent.Mode}, {had} - {walk} is {me.Ap}");
+                await Picture();
+            }
+            if (_intent.Mode == Mode.Knife && _hud.State.Knife is { Refusal: null, Walk: null } now && _intent.Target is { } man)
+            {
+                var strokes = battle.Log.OfType<Knifed>().Count();
+                await Press(Key.Space);
+                await Frames(20);
+                await Ours();
+                var stroke = battle.Log.OfType<Knifed>().Skip(strokes).FirstOrDefault();
+                Check("space uses it, and what was sure is so", stroke is not null && stroke.Soldier == man && (!now.Sure || stroke.Down), $"{stroke}, told {now.Chance}");
+                await Picture();
+            }
+            else if (_intent.Mode != Mode.Move) await Press(Key.Escape);
+        }
+        await Ours();
+        me = _referee.View.Active!;
+        if (me is not { Gases: > 0, Ap: >= 30 } || Scenarios.Roomful(battle) is not { } room) return;
+        var feet = _cast.Of(me.Id)!.Feet;
+        var middle = battle.Field.Stand(room.Place).ToVector();
+        _camera.Set(new Vector2((feet.X + middle.X) / 2, (feet.Z + middle.Z) / 2));
+        await Press(Key.N);
+        await Frames(90);
+        await Move(OnScreen(room.Place));
+        await Frames(10);
+        var gas = _intent.Cursor is { } c ? battle.Plan(_intent.ThrowAt(c)).Gas : null;
+        Check("N takes the gas, and who breathes it is said", gas is not null && _hud.State.Gas is { } g && g.Inside.Count == gas.Inside.Count && g.Cells.Count == gas.Cloud.Covers.Count, $"{_hud.State.Gas}");
+        await Picture();
+        if (_hud.State.Gas is not { Refusal: null }) return;
+        await Click(OnScreen(room.Place));
+        await Frames(20);
+        await Ours();
+        Check("a click throws it and it hangs there", me.Gases == 0 && _referee.View.Gas.Count > 0, $"{me.Gases} left, {_referee.View.Gas.Count} hang");
+        await Picture();
+    }
+
     /// <summary>The other screen in the middle of a turn and back again, as from the options page: the order in hand stays, and the button is where it is drawn.</summary>
     private async Task Looks()
     {
@@ -609,7 +699,11 @@ public sealed partial class HandTest : Node
 
     private async Task Frames(int n)
     {
-        for (var i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        for (var i = 0; i < n; i++)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            Marked();
+        }
     }
 
     /// <summary>Until an order is wanted, answering reactions with the space bar on the way.</summary>
@@ -618,7 +712,11 @@ public sealed partial class HandTest : Node
         await Frames(3);
         for (var i = 0; i < 6000 && !_intent.Open; i++)
         {
-            if (_referee.Battle.Phase == Phase.Over && !_referee.Busy) return;
+            if (_referee.Battle.Phase == Phase.Over && !_referee.Busy)
+            {
+                if (_mayEnd) return;
+                throw new InvalidOperationException($"the raid was over in round {_referee.Battle.Round}, before this test had done its work: it needs another seed");
+            }
             if (_intent.Offer is { } offer)
             {
                 await Frames(40);
@@ -636,6 +734,24 @@ public sealed partial class HandTest : Node
         Healths();
         Shots();
         Strangers();
+    }
+
+    /// <summary>What has to be tried has been, and only turns are played on.</summary>
+    private bool _mayEnd;
+
+    private Exchange? _marked;
+    private int _ticks, _winds;
+
+    /// <summary>A shot is marked at whoever fired only when he is seen; of somebody unseen one of eight winds is all that may be told. Said only when it is wrong.</summary>
+    private void Marked()
+    {
+        if (_hud.ShotShown is not { } e || e == _marked) return;
+        _marked = e;
+        if (e.Shooter != "Somebody unseen") { _ticks++; return; }
+        _winds++;
+        if (e.ShooterAt is not null || e.CameFrom is not { } wind || Mathf.PosMod(wind, 45f) > 0.01f) Check("of a shot from somebody unseen only the wind is told", false, $"{e.ShooterAt} {e.CameFrom}");
+        // A round that hit nothing ends in the air on the true line: a mark there would lead back to him.
+        if (e.TargetAt is { } at && _referee.Battle.Log.OfType<ShotFired>().Any(s => s.Struck == Struck.Nothing && s.End.ToVector().DistanceTo(at) < 0.3f)) Check("nothing is marked where a round from somebody unseen ends in the air", false, $"{at}");
     }
 
     private int _bars, _greys, _used;

@@ -128,7 +128,8 @@ public sealed partial class Field
     /// Where smoke let off in a hex would stand: every square it can get to within its radius without going through a wall, a shut door or a pane.
     /// It goes over anything a man can look over.
     /// </summary>
-    internal Cloud Fill(Hex burst, double radius, double height)
+    /// <param name="most">The most ground it takes, square metres: what is nearest first.</param>
+    internal Cloud Fill(Hex burst, double radius, double height, double most = double.MaxValue)
     {
         var centre = Stand(burst);
         var onDeck = OnDeck(burst);
@@ -141,7 +142,8 @@ public sealed partial class Field
         var next = new Queue<(int I, int J, double Gone)>();
         floor[side / 2, side / 2] = Level(side / 2, side / 2);
         next.Enqueue((side / 2, side / 2, 0));
-        while (next.TryDequeue(out var from))
+        var taken = 1;
+        while (taken * Cloud.Square * Cloud.Square < most && next.TryDequeue(out var from))
         {
             var here = Over(from.I, from.J);
             foreach (var (di, dj) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
@@ -153,7 +155,11 @@ public sealed partial class Field
                 if (Math.Sqrt((x - centre.X) * (x - centre.X) + (z - centre.Z) * (z - centre.Z)) > radius) continue;
 
                 floor[i, j] = Level(i, j);
-                if (Fly(here, Over(i, j), null, stopsOnGlass: true).Struck is Struck.Nothing or Struck.Ground) next.Enqueue((i, j, gone));
+                if (Fly(here, Over(i, j), null, stopsOnGlass: true).Struck is Struck.Nothing or Struck.Ground)
+                {
+                    next.Enqueue((i, j, gone));
+                    taken++;
+                }
                 else floor[i, j] = double.NaN;
             }
         }

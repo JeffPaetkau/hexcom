@@ -13,7 +13,7 @@ Everything is in `Hexcom.Rules.Battles` (the battle), `Hexcom.Rules.Grounds` (he
 | `OutpostRoster.Build(…, model, force)`, `Force` | the roster of the raid: `Trainees` (the default) or `Specialists`. Give it the same `MindModel` as the mind |
 | `Soldier` | one of your own, read only: hex, facing (compass degrees, any angle), stance, HP, `Ap`, `Bank`, weapon, `Alertness`, `Activity`, `Record` |
 | `Contact`, `Rung`, `MindReading` | what is known of an opponent, and of his mind |
-| `Order` and its kinds | `MoveOrder TurnOrder StanceOrder FireOrder ReadyWeaponOrder OverwatchOrder ArmAmbushOrder SpringAmbushOrder ThrowOrder DoorOrder UseOrder CallOrder LeaveOrder DeclareOrder EndTurnOrder` |
+| `Order` and its kinds | `MoveOrder TurnOrder StanceOrder FireOrder DrawOrder KnifeOrder ReadyWeaponOrder OverwatchOrder ArmAmbushOrder SpringAmbushOrder ThrowOrder DoorOrder UseOrder CallOrder LeaveOrder DeclareOrder EndTurnOrder` |
 | `OrderPlan` | cost, points and bank left, refusal in the player's words, witnesses, and the move, shot or blast in detail |
 | `ReactionWindow`, `ReactionOffer`, `ReactionOption` | a moment waiting for answers |
 | `BattleEvent` and its kinds | what happened (Events.cs) |
@@ -57,7 +57,8 @@ The player is only asked when it matters (below); every offer has a `Suggested` 
 - getting down, when the mover is a danger to him: he knows of him (and getting down would hide some of him), or on the way he is going he will at
   least suspect him;
 - a call, when this is the first opponent he has met and none of the others has an inkling of him;
-- an ambush, which closes only on a shot of 15% or more, or on the signal.
+- an ambush, which closes only on a shot of 15% or more, or on the signal;
+- **stopping somebody** (`ReactionKind.Interrupt`): see "Quiet ways". `Subject` is the guard, who is doing nothing but standing there, and `Ends` how long there is.
 
 Otherwise he turns to face a new contact by himself if his bank allows (not off an arc he holds, nor with his back to somebody else in view; it shows
 in the log as `Reacted` and `Turned`) and otherwise does nothing. He never fires unasked. A shot let go is not offered again in the same enemy turn
@@ -129,6 +130,29 @@ sees the man. If he will not have ("He will not have picked him out yet"), `Find
 suppose him still where he was last known to be: show `RoundsOld`.
 A mind should decide from `ContactsOf(me)`, and declare what it is doing with `DeclareOrder` (free).
 
+## Quiet ways
+
+All on trial, each with a switch in `RuleBook.Quiet`: `Knife`, `Pistol`, `Gas`, `Moment`. With a switch off nobody has the thing, and it is as before.
+
+- **Second weapon.** `Soldier.Main`, `Sidearm`, `Drawn`; `Weapon` and `Loaded` are what is in his hands, `LoadedIn(weapon)` either, `SidearmMagazines` what is
+  left for it. `FireOrder(target, mode, Sidearm)`: true or false picks the weapon and has the drawing in its price; null is what he holds. A mode's name is looked
+  up in the weapon picked. `DrawOrder(bool)` only takes it in hand, to go on overwatch with. `ShotFrom` takes `sidearm` too. `ShotPlan.Weapon` says which, and
+  `Unsuspecting` that he is off his guard (suspects nothing; or, within 8 m, has just been startled or only heard something) and a hit puts him down: show `DownChance` beside `Chance`. Refusals: "He has no second weapon", "No magazine left for it".
+- **Knife.** `KnifeOrder(target)`, `OrderPlan.Knife`: `Chance`, `Sure`, `From` (`Unawares Behind TheSide InFront`), `StepsTo` if he takes a last step for it (a
+  `Stepped` before `Knifed`). Refusals: "He has to be right beside him",
+  "He is looking straight at him", "Something is in the way". The forecast goes by what can be read of him; the outcome by what is so.
+- **Gas.** `ThrowOrder(hex, GrenadeKind.Gas)`, `Soldier.Gases`, `OrderPlan.Gas`: `Cloud` (shape and `Covers`), `Thin`, `Closed`, `GoneRound`, `Core`, `Landings` and
+  `Inside`, everybody believed to be where it goes, with `Chance` to cough and to be `OutCold`. `SideView.Gas` is what the side knows to hang there: `Reach` leaves it out,
+  and a `MoveOrder` into it is allowed with a warning. `Soldier.Coughs`; orders he cannot give are refused with "He can do nothing but cough".
+- **Out cold.** `Soldier.OutCold` is `Down` with hit points left. `WentDown.OutCold` tells the two apart, in the debrief too; statistics count both as down and have `SquadCold` and `HostilesCold` besides.
+- **Time to stop him.** `SideView.Pressing` lists whoever in view is `Staring`, `Acting`, `Calling` or `AtTheAlarm`, with the ticks he still needs. `OrderPlan.InTime`, on a shot or
+  the knife at such a one, says whether it lands first; for one who stares it counts to the soonest anything could come of it. `EndTurnOrder`, overwatch and ambush warn: "By then
+  the alarm goes". The clock moves with orders and with the unused points of whoever ends his turn, and stops while you think.
+- **Events.** `Knifed`, `WeaponDrawn`, `GasGrew` (again under its id when a door lets it spread), `GasGone`, `Coughing`, `Recovered`, `Stared(Soldier, Whom, Ticks)`, `SeenCalling.Takes`
+  (0: said already), `CallCutShort`. `WentDown.Quietly` and `Hurt.Quietly`: no cry. `GrenadeThrown.Kind` is `Gas`. Noises: `Muffled` 14 m, `Struggle` 3.5, `Fall` 6,
+  `Canister` 8, `Cough` 8.
+- A silenced shot does not end the secret: `FirstShotRound` is the first loud one. A guard who calls or stares is not told that he is watched.
+
 ## Quickness
 
 About 5 µs for a new sight line, remembered until a door moves or a pane breaks; about 2 ms for a turn's reach; a hover (`Plan` of a move and
@@ -169,6 +193,16 @@ side by side.
   price besides.
 - `OrderPlan.TurnsTo` is the way he turns for a door, switch, panel or the core: at a door the middle of the opening as he sees it from there. `Turned` comes
   before `DoorMoved`. A walk through a door keeps its own facing.
+- **Work at the core.** `UseOrder` on the core in its stand puts in what points he has, up to what is left (`Prices.TakeCore`, 20; 95 was tried) and what can still be done this
+  round by everybody together (`Prices.CoreARound`, 0 for no limit, which is the default; 50 was tried). `OrderPlan.WorkLeft` is what would be left after it (0: he has it; null for every other
+  order), `Cost` what he puts in, and `Warning` says it in words, with both on: "45 of 95 points of work left after this, no more than 50 in a round. What is done stays done".
+  Refused: "The next lock lets go next round: 45 of 95 left". `MissionState.WorkLeft`, `WorkNow` and `WorkInAll` are for the card and the marker. The log has
+  `CoreLoosened(By, Left)` each time, and `CoreTaken` after it when nothing is left. Guards who hear it get `NoiseHeard` with `NoiseKind.Work`.
+  A dropped core is still picked up for 8.
+- **The locked stand** (`Mission.StandLocks`, off). With it on and the alarm up, `UseOrder` on the core takes `Prices.TakeCore` and all he has left: `OrderPlan.FreeNextTurn`,
+  `Warning` "Alarm: the stand is locked. Free at his next turn", `CoreUnlocking(By)` in the log, and `CoreTaken` right after his next `TurnBegan`. Hit but on his feet he goes on;
+  if he goes down the next has to start again. `MissionState.StandLocked` and `Unlocking` say so.
+- `Minds.Runner` is a yardstick, not an opponent: runs in and out and never shoots. If it wins half as often as the bot, running is too good.
 - `SideView.ExitAt(hex)` is the way out that can be taken from there. A refused `LeaveOrder` keeps its cost and says "6 m short of the way out" or "5 points
   needed, 3 left".
 - One shot out of turn until his own turn comes: `Rules.Reactions.ShotsBetweenTurns` is 1, and 0 is for as often as his bank pays for, as it was. It counts from

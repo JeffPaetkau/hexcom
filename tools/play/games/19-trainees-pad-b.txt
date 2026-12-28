@@ -1,0 +1,111 @@
+seed 305 night 305 way pad level normal force trainees
+move 45.03,-27.00 w
+end
+move 48.50,-31.00 w
+end
+move 46.77,-30.00 w
+end
+move 48.50,-29.00 w
+end
+move 44,-24 c
+end
+move 42,-23 w
+turn 180
+move 40,-19 w
+crouch
+end
+move 42,-21 w
+end
+move 43,-22 w
+end
+move 35,-19 w
+end
+move 37,-20 w
+end
+move 32,-18 w
+end
+move 33,-17 w
+end
+answer Rey 2
+crouch
+ambush E3 90
+crouch
+ambush E3 90
+ambush E3 90
+watch E2 90
+answer Mor hold
+answer Oka hold
+throw 17,-27
+end
+throw 17,-27
+move 27,-19 w
+end
+move 23,-20 w
+end
+smoke 37,-17
+move 29,-19 w
+end
+move 16,-20 w
+watch 280 180
+move 24,-20 w
+watch 34,-19 90
+move 16,-18 w
+end
+move 17,-16 w
+end
+move 11,-15 w
+end
+watch 34,-18 90
+move 11,-18 w
+throw 6,-17
+end
+move 10,-18 w
+fire E6 standard
+end
+move 3,-18 w
+use
+move 11,-18 w
+end
+move 11,-17 w
+smoke 11,-14
+move 16,-18 w
+end
+throw 4,-15
+move 16,-16 w
+end
+smoke 21,-13
+watch 100 120
+move 23,-17 w
+end
+move 23,-20 w
+end
+smoke 26,-12
+move 25,-19 w
+end
+move 29,-19 w
+watch 110 120
+move 36,-20 w
+turn E2
+end
+move 35,-19 w
+end
+move 36,-19 w
+end
+move 39,-24 w
+end
+move 48,-29 w
+end
+move 42,-26 w
+end
+move 44,-30 w
+end
+move 42,-28 w
+end
+move 52,-28 w
+leave
+move 52,-28 w
+leave
+move 52,-28 w
+leave
+move 52,-28 w
+leave

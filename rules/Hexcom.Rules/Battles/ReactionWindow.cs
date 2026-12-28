@@ -14,6 +14,9 @@ public enum ReactionKind
 
     /// <summary>The signal was given.</summary>
     Ambush,
+
+    /// <summary>One of theirs has just seen one of ours, or is calling, or has his hand on the alarm: stop him before he is through. The whole bank, at once.</summary>
+    Interrupt,
 }
 
 public enum ReactionAction
@@ -28,6 +31,9 @@ public enum ReactionAction
 
     /// <summary>Call it in.</summary>
     Call,
+
+    /// <summary>Go for him with the knife. Only to stop somebody in the next hex.</summary>
+    Knife,
 
     /// <summary>Do nothing and keep the points.</summary>
     Hold,
@@ -48,12 +54,20 @@ public sealed record ReactionOption(
     double Worth,
     string Words,
     ShotPlan? Shot = null,
-    double? Facing = null);
+    double? Facing = null)
+{
+    /// <summary>For the knife, how it stands.</summary>
+    public KnifePlan? Knife { get; init; }
+}
 
 /// <summary>What one soldier may do about it.</summary>
 /// <param name="Purse">How many points he may spend on it.</param>
 /// <param name="Stretches">The rest of the mover's way as this one will see it. Empty when he is not moving.</param>
-public sealed record ReactionOffer(int Reactor, int Subject, ReactionKind Kind, int Purse, IReadOnlyList<ReactionOption> Options, ReactionOption Suggested, IReadOnlyList<Stretch> Stretches);
+public sealed record ReactionOffer(int Reactor, int Subject, ReactionKind Kind, int Purse, IReadOnlyList<ReactionOption> Options, ReactionOption Suggested, IReadOnlyList<Stretch> Stretches)
+{
+    /// <summary>He had no idea of anybody, and whatever he chooses he will begin to do only when he has got over it: see <see cref="QuietRules.Stares"/>.</summary>
+    public bool Dumbstruck { get; init; }
+}
 
 /// <summary>From one tick of the action to another, how much of the mover shows.</summary>
 public sealed record Stretch(int From, int To, double Exposure);

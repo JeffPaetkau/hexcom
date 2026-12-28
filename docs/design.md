@@ -147,6 +147,12 @@ Everybody has a radio, but telling takes effort and can give you away [Jeff]:
 | Radio | the whole side | small, automatic when a new contact is made and points allow | anyone very near hears him talking |
 | Alarm panel | the whole map, siren | an action at the panel | everyone, and it calls reinforcements |
 
+**The moment of being seen** [trial, 27 December 2026; Jeff: "Alarm went when I opened a door in the core room and enemy saw me"]. A guard who expected nobody
+stares for two seconds before he does anything out of turn. A call then takes him two and a half seconds more and the alarm three, for the same points as
+before, whenever one of ours has him in sight; ours wear their radios on their heads and are quicker. All that time the battle goes on: the one who was seen may
+use the points he has left, and whoever of ours has him in sight and points saved is asked. A hit, gas or a knife breaks a call off, and nobody has heard it. Ending the turn lets the
+time of the unused points go by. So haste, with nothing left, still wakes the station; somebody who opened the door with half a turn in hand has one good chance.
+
 What arrives is second hand: a rough place at a share of the caller's certainty. You cannot shoot what your own soldier does not see.
 
 ## Acting out of turn
@@ -206,6 +212,23 @@ should usually put a healthy one down in one action: each further round of a bur
   rounds go through, but nobody can aim at somebody it hides. It works both ways. Whoever sees it grows wary and learns nothing about who
   threw it. Each of ours carries one frag and one smoke; how many of theirs do hangs on the difficulty.
 
+**Putting somebody out of it quietly** [Jeff, 27 December 2026, after a raid: "Didn't feel like I had any options to silently neutralize an enemy"]. It
+is still no stealth game: each of these is for one moment, runs out, and can go wrong. Each has its own switch in `QuietRules` [all trial]:
+
+- **Knife**, 25 points with the turn: somebody in the next hex, or the next but one with a last step at its usual price (right behind a man he would be
+  heard). It is sure if the man has no idea of him; if he is awake it is a struggle, 75% from behind, 55% from the side and 50% while he still stares. If
+  it fails he cries out and is in the fight. The struggle is heard 3.5 m, the fall 6 m, and there is no cry. A man who looks at his attacker is not to be
+  had that way. Guards may do it to ours.
+- **Silenced pistol**, beside the rifle, ours only, eight rounds and one magazine: aimed (45, and 5 to draw it) at somebody within 15 m who suspects
+  nothing it puts him down if it hits: 95% at 5 m, about 80 at 10, 55 at 15. So does any hit with it within 8 m on a guard who has just been startled and
+  is not through with what he does about it, or who has only heard a door. In a fight it does 10 a hit against the rifle's 14. Heard 14 m, without a
+  flash; further off nobody knows of it. The raid stays a secret.
+- **Gas**, one canister each for two of ours, 30 points, thrown as a grenade is. It takes a room at once (60 square metres of floor, through open doors
+  too) and stands three rounds, two with a door open on it. Whoever breathes it coughs: he cannot call, reach for the alarm, aim or act out of turn, and has
+  half a turn. If his turn begins in it he is out cold for the rest of the raid: down, not killed. In the open it only makes them cough and is gone next
+  round. Ours have no masks either. Whoever opens a door on it gets it in the face. The canister is heard 8 m, and so is the coughing.
+- The bodies stay, and whoever comes upon one is as alarmed as by any other. Nobody calls the roll: a man is missed only when he is found.
+
 ## The mission [Jeff: "sounds good"]
 
 **Raid.** Get into a small outpost, take the data core from the main building, get back out. Start the fight whenever you like. The
@@ -226,6 +249,29 @@ alarm makes it harder and does not end it.
 - One sees far across the open ground, over cover that comes to the waist [trial, 2026-12-26: Jeff found that seeing was too short]. What is taller
   than a man stands along the fence, along the buildings or end on to the long views: gate to command block, the length of the yard, command block
   across the pad, gully to yard. The starts stay hidden from posts and patrol, and so does the way down the gully.
+- **Running** [open; Jeff, 27 December 2026: "I think movement was too cheap, was easier to run rather than fight"]. True: a bot that runs in and out and never
+  shoots wins 57 of 160 on Normal in 6 rounds, the careful bot 90 in 18. Wanted: 30 at most, against 75 to 85. Tried, one at a time, and not taken (won by
+  the runner; of 160 unless said):
+
+  | Tried | Runner | Careful bot |
+  |---|---|---|
+  | as it is | 57 (33 of the first 80) | 90 (45 of the first 80) |
+  | strides 20 % dearer | 47 | |
+  | easier to hit while moving | 61 | |
+  | heard running at 20 m | 60 of 157 | |
+  | relief three rounds sooner | 23 of 60 | |
+  | exits 4 m wide again | 55 | |
+  | the core slows its carrier by half | 7 of 80 | 2 of 35 |
+  | 95 points of work at the core, in one go | 31 of 135 (14 of the first 80) | |
+  | the same, shared and in pieces | 32 of 80 | 35 of 80 |
+  | the same, no more than 50 a round | 28 of 80 | 14 of 32 |
+  | the same, shared, strides 15 % dearer | | 59 |
+  | once the alarm is up the core comes free only at his next turn | 29 of 80 | |
+
+  Only what takes a whole turn from them at the core, or makes them go home slowly, stops the runner: the rest of the turn he arrives in is worth little to him.
+  Next to try: after the alarm it takes a whole turn of his. He starts, stands there through his next turn and has the core as the one after begins; whoever comes
+  quietly pays nothing. And guards who cut him off better, which is not a matter of price. Freeing the core is work that can be shared, left and gone on
+  with, and is heard about 8 m off like a door; for now it is only 20 points of it.
 - A generator switch in the shed cuts the energy fence, the alarm and the lamps, and everybody notices. The relief then comes after 10
   rounds, because the station no longer answers [ours].
 - Easy, Normal and Hard change how fast the guards settle on something, when the relief comes and, among trainees, **how many there are and how many

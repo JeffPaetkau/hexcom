@@ -123,7 +123,7 @@ public partial class BattleHud : CanvasLayer
             foreach (var part in _parts)
                 if (part is SoldierPanel or ActionBar or EndTurnButton or ReactionPanel && part.Wanted && part.Home.Size.Y > 0)
                     floor = Mathf.Min(floor, part.Home.Position.Y);
-            var right = _target.Wanted ? _target.Home.Position.X : _blast.Wanted ? _blast.Home.Position.X : _smoke.Wanted ? _smoke.Home.Position.X : screen.X;
+            var right = _target.Wanted ? _target.Home.Position.X : _blast.Wanted ? _blast.Home.Position.X : _smoke.Wanted ? _smoke.Home.Position.X : _knife.Wanted ? _knife.Home.Position.X : _gas.Wanted ? _gas.Home.Position.X : screen.X;
             return new Rect2(0, Ceiling, right, Mathf.Max(floor - Ceiling, 100));
         }
     }
@@ -168,6 +168,8 @@ public partial class BattleHud : CanvasLayer
     private readonly TargetPanel _target = new();
     private readonly BlastPanel _blast = new();
     private readonly SmokePanel _smoke = new();
+    private readonly KnifePanel _knife = new();
+    private readonly GasPanel _gas = new();
     private readonly ReactionPanel _reaction = new();
     private readonly HexTip _tip = new();
     private readonly BannerPart _banner = new();
@@ -185,8 +187,9 @@ public partial class BattleHud : CanvasLayer
     public BattleHud()
     {
         Layer = 10;
+        HudPart.ForgetPortraits();
         // From the back to the front.
-        _parts.AddRange(new HudPart[] { _tags, _study, _foot, _mission, _tape, _time, _strip, _plot, _log, _soldier, _bar, _end, _target, _blast, _smoke, _reaction, _range, _tips, _exchange, _banner, _tip, _briefing, _debrief, _pause });
+        _parts.AddRange(new HudPart[] { _tags, _study, _foot, _mission, _tape, _time, _strip, _plot, _log, _soldier, _bar, _end, _target, _blast, _smoke, _knife, _gas, _reaction, _range, _tips, _exchange, _banner, _tip, _briefing, _debrief, _pause });
         foreach (var part in _parts)
         {
             part.Hud = this;
@@ -244,10 +247,13 @@ public partial class BattleHud : CanvasLayer
     /// Who shoots at whom, under the turn strip; banners make room below it. Another one takes its place at once. It goes two and a half
     /// seconds after its result, or after eight without one.
     /// </summary>
-    public void ShowExchange(Exchange exchange) => _exchange.Say(exchange);
+    public void ShowExchange(Exchange exchange) { _exchange.Say(exchange); _tags.Shot(exchange, false); _tape.Shot(exchange, false); }
 
     /// <summary>The same exchange, its result now known.</summary>
-    public void UpdateExchange(Exchange exchange) => _exchange.Tell(exchange);
+    public void UpdateExchange(Exchange exchange) { _exchange.Tell(exchange); _tags.Shot(exchange, true); _tape.Shot(exchange, true); }
+
+    /// <summary>For tests: the shot that is marked on the picture now.</summary>
+    internal Exchange? ShotShown => _tags.ShotShown;
 
     /// <summary>How far down the banners have to stand.</summary>
     internal float ExchangeDepth => _exchange.Wanted ? _exchange.Home.Size.Y + 20f : 0;
@@ -269,6 +275,8 @@ public partial class BattleHud : CanvasLayer
 
     /// <summary>What the hover card keeps off: the man whose turn it is with his tag, then every other tag.</summary>
     internal TagLayer Tags => _tags;
+
+    internal float LegendTakes => _range.Takes;
 
     internal float MissionDepth => MissionLine.Depth(State.Mission);
 
@@ -303,7 +311,7 @@ public partial class BattleHud : CanvasLayer
     public void ClosePause() { _pause.Close(); Paused?.Invoke(false); }
 
     /// <summary>Drop every banner, exchange, rising number and tip still waiting or showing, for a restart.</summary>
-    public void ClearFeedback() { _banner.Clear(); _tags.Clear(); _exchange.Clear(); HideTip(); }
+    public void ClearFeedback() { _banner.Clear(); _tags.Clear(); _tape.Clear(); _exchange.Clear(); HideTip(); }
 
     public void ToggleLog() { _log.Toggle(); _plot.Take(State); }
 
@@ -343,6 +351,29 @@ public partial class BattleHud : CanvasLayer
 
     /// <summary>The range of the soldier in hand is wanted on the ground. A tap of Z switches it, and holding Z shows it for as long.</summary>
     public bool Ranging { get; set; }
+
+    /// <summary>
+    /// The picture is taken from behind his head. Helmet and shoulder then stand at the lower left and are part of what is seen, so nothing that can stand
+    /// elsewhere stands on them.
+    /// </summary>
+    public bool Shoulder
+    {
+        get => _shoulder;
+        set
+        {
+            if (_shoulder == value) return;
+            _shoulder = value;
+            foreach (var part in _parts) part.Dirty();
+        }
+    }
+
+    private bool _shoulder;
+
+    /// <summary>Where the helmet ends to the right, a little beyond how far it goes when he turns his head.</summary>
+    internal const float PastHelmet = 504f;
+
+    /// <summary>The same for the shoulder, which reaches further, and how high it comes at the left edge.</summary>
+    internal const float PastShoulder = 580f, ShoulderTop = 620f;
 
     private ulong _rangingSince;
 
@@ -597,6 +628,9 @@ public partial class BattleHud : CanvasLayer
             case Key.G: Pick(ActionKind.Grenade); break;
             case Key.T: Pick(ActionKind.Smoke); break;
             case Key.C: Pick(ActionKind.Crouch, ActionKind.Stand); break;
+            case Key.P: Pick(ActionKind.Pistol); break;
+            case Key.K: Pick(ActionKind.Knife); break;
+            case Key.N: Pick(ActionKind.Gas); break;
             case Key.V: Pick(ActionKind.Overwatch); break;
             case Key.B: Pick(ActionKind.Ambush); break;
             case Key.X: Pick(ActionKind.TakeCore, ActionKind.Use, ActionKind.Door, ActionKind.Leave); break;

@@ -1,0 +1,49 @@
+seed 104 night 104 way rear level hard
+move -18,-32 w
+throw -20,-24
+end
+move -23,-33 w
+fire E3 snap
+end
+move -24,-35 w
+throw -22,-26
+crouch
+end
+move -23,-35 w
+crouch
+end
+move -14,-18 w
+crouch
+turn 180
+end
+move -18,-30 c
+end
+move -19,-30 c
+watch 80 120
+move -21,-29 w
+crouch
+end
+watch 170 120
+move -16,-20 w
+move -19,-20 w
+end
+move -21,-20 w
+crouch
+end
+stand
+turn 140
+fire E6 aimed
+crouch
+end
+answer Rey 3
+move -18,-11 w
+turn 68
+fire E6 snap
+fire E6 snap
+move -19,-12 w
+end
+move -8,-18 w
+move -8,-17 w
+turn 90
+end
+withdraw

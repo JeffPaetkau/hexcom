@@ -1009,6 +1009,7 @@ public partial class RaidScene : Node3D
         _playback.Hurrying = !_asked.Unattended && (Input.IsKeyPressed(Key.Space) && !_intent.Open && _intent.Offer is null && Time.GetTicksMsec() - _askedAt > 500);
         _playback.Paused = _menu || !_started;
         _camera.Listening = !_hud.PageOpen;
+        _hud.Shoulder = _head.Holding;
         if (_retry) Again();
         _eye.Jolt(_effects.Shake);
         Hang(delta);
@@ -1069,7 +1070,7 @@ public partial class RaidScene : Node3D
         }
 
         // What a test does with an order that is asked of it is no business of this: it has its own patience.
-        if (_asked.HandTest && _intent.Open) _still = 0;
+        if (_asked.HandTest && _intent.Open || _asked.UnseenTest) _still = 0;
         if (_asked.Unattended && (_still += delta) > Stalled) Fail($"STALL: {Note()}");
 
         switch (_battle.Phase)
@@ -1117,7 +1118,8 @@ public partial class RaidScene : Node3D
         // Somebody who knows of him has him in view: that is what the smoke is for.
         var pressed = _battle.Active!.Smokes > 0 && _battle.Active.Ap >= 40 && _stage.Contacts.Any(c => c.InView && c.Mind.Noticed is >= Rung.Searching);
         _tips.Say(pressed ? "smoke" : _battle.Active.Ap < 60 ? "end" : "move");
-        if (_head.Holding) _tips.Say("aside");
+        if (_asked.Tip is { } wanted) _tips.Show(wanted);
+        else if (_head.Holding) _tips.Say("aside");
         else if (_battle.Round > 1) _tips.Say("see");
         if (_battle.Round > _asked.RoundLimit && _asked.Unattended) Fail($"no end by round {_battle.Round}");
         // For a picture of a text that hangs on where one points: the first place it holds.
@@ -1154,6 +1156,7 @@ public partial class RaidScene : Node3D
             if (_asked.Pin is null && Scenarios.Then(scenario) is { } action) _intent.Choose(action);
             if (_asked.Hover is null && _intent.Targets().FirstOrDefault(-1) is var t and >= 0 && _cast.Of(t) is { } target)
                 _intent.CursorAt = scenario == "smoke" ? _footing.At(Smoker.Before(_battle.Active!.Hex, _stage.Best(t)!.Place)) : target.Feet;
+            if (_asked.Hover is null && scenario == "gas" && Scenarios.Roomful(_battle) is { } room) _intent.CursorAt = _footing.At(room.Place);
             if (_asked.Hover is null && scenario == "round" && Scenarios.Round(_battle) is { } hidden) _intent.CursorAt = _footing.At(hidden.Place);
             _pictures.Ready();
         }
@@ -1202,7 +1205,8 @@ public partial class RaidScene : Node3D
             _restarts++;
             GetTree().CreateTimer(0.5).Timeout += Again;
         }
-        else if (_asked.Unattended) using (Stalls.Of("finish.picture")) _pictures.Ready();
+        // A hand test has its own end, and what it found still to tell.
+        else if (_asked.Unattended && !_asked.HandTest) using (Stalls.Of("finish.picture")) _pictures.Ready();
     }
 
     private static int _restarts;

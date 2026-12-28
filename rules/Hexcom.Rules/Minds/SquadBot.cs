@@ -27,7 +27,7 @@ public sealed record Approach(string Name, IReadOnlyList<Point> Via, bool Forced
 /// A stand-in for a decent player: goes in low by one of the ways, keeps together, looks before it crosses, opens fire when several of them
 /// can, fights from cover, takes the core and gets out. It exists to measure the other side by, not to be beaten.
 /// </summary>
-public sealed class SquadBot : IMind
+public sealed partial class SquadBot : IMind
 {
     private static readonly MindModel Skill = new() { Mistake = 1.5, Caution = 1.0, PoorShot = 0.2, TaskPull = 0.4 };
 
@@ -80,6 +80,7 @@ public sealed class SquadBot : IMind
         var fire = offer.Options.Where(o => o.Action == ReactionAction.Fire && o.Shot is not null).OrderByDescending(o => o.Shot!.ExpectedDamage - o.Cost * 0.03).FirstOrDefault();
         var hold = offer.Options.FirstOrDefault(o => o.Action == ReactionAction.Hold) ?? offer.Suggested;
         var about = view.ContactOn(offer.Subject);
+        if (offer.Kind == ReactionKind.Interrupt) return (offer.Suggested.Shot?.Chance ?? offer.Suggested.Knife?.Chance ?? 1) >= 0.3 ? offer.Suggested : hold;
         if (offer.Kind == ReactionKind.Ambush && fire is not null) return _word == view.Round || _loud || about?.Mind.Noticed >= Rung.Alerted ? fire : hold;
         if (!_loud && about?.Mind.Noticed is null or < Rung.Searching && (fire?.Shot?.DownChance ?? 0) < 0.35) return hold;
         if (fire is not null && fire.Shot!.Chance >= 0.25) return fire;
@@ -91,7 +92,7 @@ public sealed class SquadBot : IMind
     {
         var upTo = view.LogLength;
         foreach (var e in view.EventsFrom(_heardTo))
-            if (e is ShotFired or ShotGlimpsed or AlarmRaised or Hurt) _loud = true;
+            if (e is ShotFired shot && shot.Weapon != Armoury.QuietPistol.Name || e is ShotGlimpsed or AlarmRaised || e is Hurt hurt && (!hurt.Quietly || view.Own.Any(o => o.Id == hurt.Soldier))) _loud = true;
         if (view.Contacts.Any(c => c.InView && c.Mind.Noticed >= Rung.Alerted)) _loud = true;
         _heardTo = upTo;
         if (_loud && _loudSince < 0) _loudSince = view.Round;
@@ -110,10 +111,21 @@ public sealed class SquadBot : IMind
         }).ToList();
         var futile = turn.Futile;
         var mission = view.Mission;
+        if (OutOfGas(view, me) is { } air) return (air, "out of the gas");
+        if (!_rash && Quietly(view, me, mates, ref turn) is { } quietly) return quietly;
+        if (_loud && me.Drawn && Can(view, new DrawOrder(false))) return (new DrawOrder(false), "the rifle again");
 
         // Hands on the thing we came for.
         var take = new UseOrder(mission.Core == CoreState.InPlace ? view.Field.Site.Places.FirstOrDefault(p => p.Kind == PlaceKind.Objective)?.Id : null);
-        if (mission.Core is CoreState.InPlace or CoreState.Dropped && mission.CoreAt is { } lies && _lay!.Metres(lies, me.Hex) < 2.5 && Can(view, take)) return (take, "takes the core");
+        if (mission.Core is CoreState.InPlace or CoreState.Dropped && mission.CoreAt is { } lies && _lay!.Metres(lies, me.Hex) < 2.5 && view.Plan(take) is { Allowed: true } hands)
+        {
+            // It is work, and takes all he has: not with somebody before him whom he could shoot, unless it is done with that. And on his knees.
+            var done = !hands.FreeNextTurn && hands.WorkLeft is null or 0;
+            if (done || _rash) return (take, "takes the core");
+            if (!threats.Any(t => t.Shootable && !futile.Contains(t.Id)))
+                return me.Stance == Stance.Standing && Can(view, new StanceOrder(Stance.Crouching)) ? (new StanceOrder(Stance.Crouching), "kneels at the core") : (take, "works at the core");
+        }
+
         if (Can(view, new LeaveOrder()) && (me.CarriesCore || mission.Core == CoreState.Out || (mission.Core == CoreState.Carried && Reach(mission) is { } c0 && _lay!.Metres(c0, me.Hex) < 6)))
             return (new LeaveOrder(), "gets out");
 
@@ -223,9 +235,11 @@ public sealed class SquadBot : IMind
         }
 
         // One or two go in for it; the others stand where they can see the doors.
-        var taker = squad.OrderBy(s => _lay!.Flood(core)[s.Hex] + (s.Role == Role.Marksman ? 100 : 0)).First();
-        room = taker == me ? 0.5 : 7;
-        pull = Math.Max(taker == me ? 0.9 : 0.5, hurry ? 0.8 : 0);
+        // Two while there is much left to do and nobody to be seen: the second goes on where the first has run out of points.
+        var hands = !_rash && mission.WorkLeft > 40 && !threats.Any(t => t.Fresh) ? 2 : 1;
+        var takes = squad.OrderBy(s => _lay!.Flood(core)[s.Hex] + (s.Role == Role.Marksman ? 100 : 0)).Take(hands).Contains(me);
+        room = takes ? 0.5 : 7;
+        pull = Math.Max(takes ? 0.9 : 0.5, hurry ? 0.8 : 0);
         return core;
     }
 

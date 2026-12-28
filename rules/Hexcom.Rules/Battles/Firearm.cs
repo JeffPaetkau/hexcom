@@ -65,6 +65,11 @@ public sealed record Firearm
     /// <summary>How plainly a shot shows the shooter to somebody looking his way, 0 to 1.</summary>
     public double Flash { get; init; }
 
+    /// <summary>
+    /// It has a silencer. Nobody further off than <see cref="Loudness"/> hears it, nobody sees where it came from, and it does not end the secret of a raid.
+    /// </summary>
+    public bool Silenced { get; init; }
+
     public FireMode? Mode(string name) => Modes.FirstOrDefault(m => m.Name == name);
 }
 
@@ -122,6 +127,17 @@ public static class Armoury
         Name = "Beam rifle", Family = WeaponFamily.Energy, Damage = 13, Spread = 0.1, Accuracy = 0.70, Optimal = 35, Range = 100, FarShare = 0.6,
         Modes = new[] { new FireMode("Snap", 25, 0.7), new FireMode("Standard", 40, 1.0), new FireMode("Aimed", 60, 1.25) },
         HeatPerRound = 25, HeatLimit = 100, CoolsPerTurn = 25, ReadyAp = 25, Loudness = 18, Flash = 0.9,
+    };
+
+    /// <summary>
+    /// What each of the squad carries beside the rifle. An aimed shot puts down somebody who suspects nothing; in a fight it is a third of a rifle, and past
+    /// fifteen metres it is luck. See <see cref="QuietRules.Unsuspecting"/>.
+    /// </summary>
+    public static readonly Firearm QuietPistol = new()
+    {
+        Name = "Silenced pistol", Family = WeaponFamily.Kinetic, Damage = 10, Accuracy = 0.74, Optimal = 6, Range = 25, FarShare = 0.05,
+        Modes = new[] { new FireMode("Snap", 18, 0.75), new FireMode("Standard", 30, 1.0), new FireMode("Aimed", 45, 1.3) },
+        Magazine = 8, ReadyAp = 18, Loudness = 14, Flash = 0, Silenced = true,
     };
 
     public static readonly Firearm Sidearm = new()

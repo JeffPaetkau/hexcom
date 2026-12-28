@@ -1,0 +1,143 @@
+seed 203 night 203 way gap level easy
+move -35,-20 w
+end
+move -37.24,-23.50 walk
+end
+move -34.64,-27.00 walk
+end
+move -37.24,-25.50 walk
+end
+move -28,-12 w
+end
+move -33,-16 w
+crouch
+end
+move -31,-13 w
+end
+move -32,-14 w
+end
+move -17,-13 w
+move -20,-18 w
+end
+move -24,-13 w
+crouch
+end
+move -28,-12 w
+crouch
+end
+move -25,-14 w
+crouch
+end
+watch E6 90
+move -20,-17 w
+use
+watch 140 90
+watch 130 120
+watch 130 120
+move -10,-14 c
+throw -12,-1
+end
+move -20,-11 w
+fire E7 standard
+crouch
+end
+move -24,-12 w
+fire E2 aimed
+crouch
+end
+move -21,-12 w
+crouch
+watch 100 130
+move 0,-14 w
+crouch
+watch 90 130
+move -5,-12 w
+crouch
+end
+move -13,-15 w
+crouch
+turn 100
+end
+move -16,-14 w
+crouch
+end
+move 3,-14 w
+door
+fire E9 burst
+move 0,-14 w
+end
+move -6,-13 w
+turn E1
+fire E1 snap
+fire E1 snap
+crouch
+end
+move -7,-12 w
+watch 60 130
+move -14,-14 c
+watch 175 130
+move -3,-14 w
+fire E1 burst
+crouch
+watch 330 120
+move 2,-14 w
+move 3,-14 w
+throw 3,-19
+move 1,-14 w
+end
+move 3,-14 w
+turn 0
+move 2,-14 w
+crouch
+end
+move -7,-12 w
+watch 80 130
+move 3,-14 w
+smoke 4,-18
+move 3,-16 w
+use
+move 0,-14 w
+end
+move -5,-18 w
+move -5,-21 w
+watch 90 130
+move -3,-14 w
+crouch
+watch 100 130
+move -10,-22 w
+watch 100 130
+smoke 0,-23
+move -8,-24 w
+watch 90 120
+move -10,-27 w
+end
+move -8,-25 w
+end
+move -14,-32 w
+end
+move -27.71,-29.00 walk
+end
+move -26.85,-28.50 walk
+end
+move -31.18,-33.00 walk
+end
+move -19.92,-28.50 walk
+end
+move -45.90,-37.50 walk
+end
+move -34.64,-32.00 walk
+end
+move -39.84,-34.00 walk
+end
+move -45.03,-39.00 walk
+end
+leave
+move -48.50,-37.00 walk
+end
+move -46.77,-35.00 walk
+end
+move -50.23,-40.00 walk
+end
+leave
+leave
+leave
