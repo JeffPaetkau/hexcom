@@ -375,10 +375,14 @@ public sealed partial class Playback
 
         var metres = from.DistanceTo(to);
         actor.Crouched = s.Stance == Stance.Crouching;
-        // Going back he keeps his eyes where they were.
-        var along = Bearings.From(from, to, (float)s.Facing);
-        actor.Wanted = Mathf.Abs(Bearings.Difference(along, (float)s.Facing)) > 100f ? (float)s.Facing : along;
+        // One step back or aside with his face where it was; whoever has to turn for the way he ends up facing goes there first and turns then.
+        var keeps = crossing is null && Mathf.Abs(Bearings.Difference(actor.Bearing, (float)s.Facing)) < 25f && Mathf.Abs(Bearings.Difference(actor.Wanted, (float)s.Facing)) < 25f;
+        actor.Wanted = keeps ? (float)s.Facing : Bearings.From(from, to, (float)s.Facing);
         actor.Aiming = false;
+        actor.Figure.Runs(s.Gait == Gait.Run);
+        // Asked again as he goes: a key may be let go, or held, when he is half way.
+        void Stops() => actor.Figure.WillStop(crossing is null && !GoesOn(s.Soldier) && !_waiting.Take(16).TakeWhile(e => e is not TurnBegan).Any(e => e is Stepped more && more.Soldier == s.Soldier) ? to : null);
+        Stops();
         (actor.Passes, actor.PassesRight) = (s.Squeezes, s.Room == Hand.Right);
         actor.Held = !ours;
         if (!ours) Reveal(to);
@@ -388,6 +392,7 @@ public sealed partial class Playback
         Along(s.At, s.Ticks, share =>
         {
             actor.Feet = from.Lerp(to, share);
+            if (ours) Stops();
             if (crossing is not null) actor.Figure.Cross(crossing, share);
             actor.Pace = pace * ClockRate;
             actor.MovedOn = Engine.GetProcessFrames();

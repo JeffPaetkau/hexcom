@@ -280,6 +280,7 @@ public sealed partial class Cast : Node3D
             actor.Bearing = Mathf.PosMod(actor.Bearing + Mathf.Clamp(turn, -most, most), 360f);
             var moving = frame - actor.MovedOn <= 1;
             if (actor.Down) continue;
+            actor.Figure.WillFace(actor.Wanted);
             actor.Figure.Drive(actor.Feet, actor.Bearing, moving ? actor.Pace : 0f, actor.Crouched, delta);
         }
     }

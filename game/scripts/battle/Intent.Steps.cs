@@ -214,10 +214,14 @@ public sealed partial class Intent
     private NextStep? Of(StepWay way)
     {
         var me = Me!;
-        var to = Beside(me.Hex, Along(me, way switch { StepWay.Left => -60, StepWay.Right => 60, StepWay.Back => 180, _ => 0 }));
+        var off = way switch { StepWay.Left => -60, StepWay.Right => 60, StepWay.Back => 180, _ => 0 };
+        var to = Beside(me.Hex, Along(me, off));
         var plan = _survey.Plan(StepTo(to, way));
         // One step and not a way round to the same place.
-        if (plan is { Allowed: true, Move.Steps.Count: > 2 }) return null;
+        var round = plan is { Allowed: true, Move.Steps.Count: > 2 };
+        // Over a wall or through a door it is often two hexes, between the six directions: that is meant when it is what he looks at, or when there is nothing else.
+        if (way != StepWay.Back && (round || !plan.Allowed || Math.Abs(Astray(me, me.Hex, to, off)) > 15) && Across(me, way, off, round || !plan.Allowed ? 45 : 15) is var (over, by)) (to, plan, round) = (over, by, false);
+        if (round) return null;
         string? asks = null;
         if (plan.Move is { Steps: [_, var last] }) asks = last.Kind switch { StepKind.Doorway => "open the door", StepKind.Vault => "climb over", StepKind.Ladder => "climb", _ => null };
         else if (!plan.Allowed)
@@ -228,6 +232,18 @@ public sealed partial class Intent
         }
         if (asks is not null) asks = $"{KeyOf(way)} again: {asks}";
         return new NextStep(to, way, plan, asks, _armed is { } a && a.To == to && a.Way == way);
+    }
+
+    /// <summary>How many degrees a hex lies beside the way he looks, or the side of it he is to go to.</summary>
+    private static float Astray(Soldier me, Hex from, Hex to, int off) => Bearings.Difference((float)me.Facing + off, Bearings.From(Flat(from), Flat(to)));
+
+    /// <summary>The one step over, through or up something that ends two hexes on, about that way.</summary>
+    private (Hex To, OrderPlan Plan)? Across(Soldier me, StepWay way, int off, float within)
+    {
+        foreach (var to in from q in Enumerable.Range(-2, 5) from r in Enumerable.Range(-2, 5) let h = new Hex(me.Hex.Q + q, me.Hex.R + r)
+                           where me.Hex.DistanceTo(h) == 2 let astray = Math.Abs(Astray(me, me.Hex, h, off)) where astray <= within orderby astray select h)
+            if (_survey.Plan(StepTo(to, way)) is { Move.Steps: [_, { Kind: not StepKind.Walk }] } plan) return (to, plan);
+        return null;
     }
 
     /// <summary>Back he goes with his eyes where they were; nobody runs that way.</summary>

@@ -152,14 +152,20 @@ public sealed partial class Playback : Node
         return _afoot.TryGetValue(soldier, out var on) ? Math.Max(0, on.Until - _clock) / TicksPerSecond / Math.Max(ClockRate, 0.1f) : 0;
     }
 
+    /// <summary>He is walked by a key held down, so that another step will follow the last one that is known.</summary>
+    public Func<int, bool> GoesOn { get; set; } = _ => false;
+
+    /// <summary>He is walked by keys, a hex at a time: at a pace that can be steered.</summary>
+    public Func<int, bool> ByKeys { get; set; } = _ => false;
+
     public bool Walks(int soldier) => _afoot.ContainsKey(soldier);
 
     /// <summary>With Space held a walk becomes a run of 6 m/s, and no more.</summary>
     private const float InHaste = 6f / 3.2f;
 
-    /// <summary>The most metres a second somebody is drawn at: a brisk jog for ours, a stroll for a guard who suspects nothing.</summary>
+    /// <summary>The most metres a second somebody is drawn at: a brisk walk for ours (by keys half a second a hex, and 0.3 running), a stroll for a guard who suspects nothing.</summary>
     private float Fastest(int soldier, bool crouched, Gait gait = Gait.Walk)
-        => crouched ? 1.8f : gait == Gait.Run ? 4.4f : _stage.IsOurs(soldier) ? 2.8f : _knewUs.GetValueOrDefault(soldier, Rung.Unaware) == Rung.Unaware ? 1.6f : 3.5f;
+        => crouched ? 1.8f : ByKeys(soldier) ? gait == Gait.Run ? 3.3f : 2f : gait == Gait.Run ? 4.4f : _stage.IsOurs(soldier) ? 2.8f : _knewUs.GetValueOrDefault(soldier, Rung.Unaware) == Rung.Unaware ? 1.6f : 3.5f;
 
     public override void _Process(double delta)
     {

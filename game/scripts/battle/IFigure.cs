@@ -41,6 +41,15 @@ public interface IFigure
     /// <summary>Every frame: where the feet are, which way he faces and how fast he goes over the ground on screen, 0 for standing.</summary>
     void Drive(Vector3 feet, float bearing, float metresPerSecond, bool crouched, double delta);
 
+    /// <summary>Before <see cref="Drive"/>: the way he will face when he has done turning. Going another way than that he steps back or aside.</summary>
+    void WillFace(float bearing) { }
+
+    /// <summary>Whether he was told to run or to walk, whatever speed it is played at; null: not known, and it goes by the speed.</summary>
+    void Runs(bool? run) { }
+
+    /// <summary>Where he will come to a stand, if that is known; null: he goes on.</summary>
+    void WillStop(Vector3? at) { }
+
     /// <summary>Every frame of getting over something low or along a ladder, on top of <see cref="Drive"/>: how far he has got, 0 to 1.</summary>
     void Cross(Crossing crossing, float share);
 

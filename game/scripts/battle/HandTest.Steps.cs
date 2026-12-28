@@ -91,10 +91,15 @@ public sealed partial class HandTest
             me = _referee.View.Active!;
             // Towards where there is the most room.
             for (var i = 0; i < 6 && _intent.Next is null or { Plan.Allowed: false } or { Asks: not null }; i++) { await Press(Key.E); await Told(); await Frames(30); }
+            // Each pace once: that it is the pace he is seen at, and does not stop between two hexes.
+            await Wheel(-3);
+            await Wheel(turns % 3);
+            await Frames(4);
+            var goes = _intent.Pace;
             var (start, points) = (me.Hex, me.Ap);
             var body = _cast.Of(me.Id)!;
             Button(Key.W, true);
-            int frames = 0, stood = 0;
+            int frames = 0, stood = 0, idle = 0, moved = 0;
             var from = Engine.GetProcessFrames();
             var since = 0;
             for (var began = Time.GetTicksMsec(); Time.GetTicksMsec() - began < 25000;)
@@ -102,14 +107,20 @@ public sealed partial class HandTest
                 await Frames(1);
                 if (_intent.Offer is not null) break;
                 if (!_intent.Walking && _intent.Open) { if (++since > 4) break; } else since = 0;
-                if (Engine.GetProcessFrames() - body.MovedOn > 1) stood++;
+                // Only what lies between two hexes: not the wait before the first and after the last.
+                if (Engine.GetProcessFrames() - body.MovedOn > 1) idle++;
+                else
+                {
+                    if (moved++ > 0 && idle > 0) { stood += idle; GD.Print($"hand: stood {idle} frames at {me.Hex}: {_playback.LastPlayed}"); }
+                    idle = 0;
+                }
                 if (++frames % 45 == 0 && DisplayServer.GetName() != "headless") await Film($"held-{turns}-{frames / 45}");
             }
             await Film($"stopped-{turns}");
             var there = me.Hex;
             await Frames(40);
             Check($"held, W walked him {start.DistanceTo(there)} steps for {points - me.Ap} points and he stopped by himself: {_intent.StoppedBy}", !_intent.Walking && me.Hex == there && (_intent.StoppedBy != "" || start == there), $"{_intent.Walking} {me.Hex} {there}");
-            GD.Print($"hand: walking on by the key: {frames} frames, {stood} of them he stood still; stopped by {_intent.StoppedBy}");
+            GD.Print($"hand: walking on by the key: {goes}, {start.DistanceTo(there)} hexes in {moved} moving frames, stood {stood} between them; stopped by {_intent.StoppedBy}");
             Button(Key.W, false);
             await Frames(5);
             if (_intent.Offer is null && _intent.Open)
@@ -129,20 +140,23 @@ public sealed partial class HandTest
         {
             await Frames(40);
             var me = _referee.View.Active!;
-            var gait = me.Stance == Stance.Crouching ? Gait.Crouched : Gait.Walk;
+            // Upright: bent double he gets over nothing.
+            _intent.SetPace(Gait.Walk);
+            var gait = Gait.Walk;
             var reach = _referee.View.Reach(me, gait);
-            var ways = reach.All.Select(r => (r.Cost, Steps: reach.PathTo(r.Hex))).Where(w => w.Cost < me.Ap - 20 && w.Steps.Count > 1 && w.Steps[^1].Kind == kind).OrderBy(w => w.Cost).ToList();
-            if (ways.Count == 0) { GD.Print($"hand: no {kind} in reach"); continue; }
+            var ways = reach.All.Select(r => (r.Cost, Steps: reach.PathTo(r.Hex))).Where(w => w.Cost <= me.Ap && w.Steps.Count > 1 && w.Steps[^1].Kind == kind).OrderBy(w => w.Cost).ToList();
+            if (ways.Count == 0) { GD.Print($"hand: no {kind} in reach of {me.Ap} points, only {string.Join(", ", reach.All.GroupBy(x => reach.PathTo(x.Hex)[^1].Kind).Select(g => $"{g.Count()} {g.Key}"))}"); continue; }
             var (before, over) = (ways[0].Steps[^2].Hex, ways[0].Steps[^1].Hex);
             if (before != me.Hex) { _intent.Give(new MoveOrder(before, gait)); await Told(); }
             if (_referee.View.Active != me || me.Hex != before) { GD.Print($"hand: did not get to the {kind}"); continue; }
             _intent.Give(new TurnOrder(Bearings.From(_intent.PlaceOf(before), _intent.PlaceOf(over))));
             await Told();
+            while (_playback.WalkLeft(me.Id) > 0) await Frames(5);
             await Frames(60);
-            if (_intent.Next is not { Asks: { } asks } next || next.To != over) { Check($"a {kind} is asked about", false, $"{_intent.Next} {_intent.Next?.Plan}"); continue; }
+            if (_intent.Next is not { Asks: { } asks } next || next.To != over) { Check($"a {kind} is asked about", false, $"from {before} to {over}, facing {me.Facing:0}: {_intent.Next?.To} {_intent.Next?.Asks} {_intent.Next?.Plan.Refusal} {string.Join(",", _intent.Next?.Plan.Move?.Steps.Select(x => x.Kind) ?? [])}"); continue; }
             await Press(Key.W);
-            await Frames(30);
-            Check($"the first press only asks: {asks}", me.Hex == before && _intent.Open && _intent.Next is { Armed: true }, $"{me.Hex} {_intent.Next}");
+            for (var ms = Time.GetTicksMsec(); Time.GetTicksMsec() - ms < 300;) await Frames(5);
+            Check($"the first press only asks: {asks}", me.Hex == before && _intent.Open && _intent.Next is { Armed: true }, $"{me.Hex} open {_intent.Open} busy {_referee.Busy} mode {_intent.Mode} page {_hud.PageOpen} left {_playback.WalkLeft(me.Id):0.00} armed {_intent.Next?.Armed}");
             await Film($"asks-{kind}");
             await Press(Key.W);
             await Told();

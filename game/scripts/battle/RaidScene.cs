@@ -390,6 +390,8 @@ public partial class RaidScene : Node3D
         _quarters = new FourViews(_stage, _cast, _head, _camera, _site, _hud) { Asked = () => _intent.Offer?.Reactor, Instant = _playback.Instant, Sharpness = () => _sharpness };
         AddChild(_quarters);
         _playback.Four = _quarters;
+        _playback.GoesOn = who => _intent.Walking && _stage.Active == who;
+        _playback.ByKeys = who => _bot is null && _intent.Keyed && _stage.Active == who;
         if (!_asked.Headless) _quarters.Warm();
         _playback.SetSmoke(_asked.Smoke is { } puff ? new[] { Puff(field, puff) } : _referee.View.Field.Clouds);
         Frame();

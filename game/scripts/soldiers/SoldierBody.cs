@@ -75,6 +75,17 @@ internal sealed class SoldierBody
     /// <summary>What takes every way of showing him. Hair and eyes only come and go with the solid man.</summary>
     private MeshInstance3D[] Parts { get; }
 
+    /// <summary>Something small in his right fist, its long side across the palm with the far end at the thumb.</summary>
+    public Node3D Hold(int bone, Mesh what)
+    {
+        var hang = new BoneAttachment3D { BoneName = Rig.Names[bone] };
+        _skeleton.AddChild(hang);
+        Transform3D palm = Rig.PalmR;
+        var across = new Basis(palm.Basis.Y, palm.Basis.Z, palm.Basis.X);
+        hang.AddChild(new MeshInstance3D { Mesh = what, Transform = new Transform3D(across, palm.Origin - Rig.Rest[bone] + palm.Basis.Z * 0.022f) });
+        return hang;
+    }
+
     /// <summary>His clothes and all, for measuring.</summary>
     internal MeshInstance3D Figure => _figure;
     internal MeshInstance3D Gun => _gun;

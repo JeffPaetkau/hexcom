@@ -29,7 +29,7 @@ public sealed partial class HandTest
             var who = _referee.View.Active!;
             await ToSignal(GetTree().CreateTimer(0.4), SceneTreeTimer.SignalName.Timeout);
             await Press(Key.Backspace);
-            var (wasSplit, began, first, named) = (false, Time.GetTicksMsec(), 0ul, false);
+            var (wasSplit, began, first, named, shrunk) = (false, Time.GetTicksMsec(), 0ul, false, false);
             while (!(_intent.Open && !four.Changing) && _referee.Battle.Phase != Phase.Over && Time.GetTicksMsec() - began < 60000)
             {
                 await Frames(1);
@@ -61,7 +61,8 @@ public sealed partial class HandTest
                 }
                 var most = _hud.Views.Max(v => v.Whole);
                 if (turns < 2 && first > 0 && !named && most is > 0.3f and < 0.8f) { named = true; await Film($"growing-{turns}"); }
-                if (most == 0 && shrink == 0) shrink = Time.GetTicksMsec() - first;
+                // Not the first two, of which pictures are taken on the way: that takes longer than all of it.
+                if (turns >= 2 && most == 0 && !shrunk) (shrunk, shrink) = (true, Math.Max(shrink, Time.GetTicksMsec() - first));
                 if (most == 0 && ++filmed % 40 == 1 && filmed < 400) await Film($"four-{turns}-{filmed / 40}");
                 longest = Math.Max(longest, _hud.Views.Count(v => v.Camera is not null) == 0 ? 0 : four.Oldest);
             }

@@ -12,7 +12,8 @@ public readonly record struct Block(Vector2 Middle, Vector2 Way, float Along, fl
 /// <param name="From">The place it came from, in the world.</param>
 /// <param name="At">Where it hit him, in the world, if anybody knows.</param>
 /// <param name="Blast">0 for a round; otherwise how near it burst, up to 1.</param>
-public readonly record struct Wound(Vector3 From, Vector3? At = null, float Blast = 0);
+/// <param name="Faints">Nothing hit him: his senses leave him, and he goes down on the spot.</param>
+public readonly record struct Wound(Vector3 From, Vector3? At = null, float Blast = 0, bool Faints = false);
 
 /// <summary>
 /// What is left of a man when he no longer holds himself up: seventeen parts with the weight of a man in his kit, joints that bend as far as joints do, and
@@ -102,6 +103,9 @@ internal sealed class Collapse
     private readonly V3[] _still = new V3[Parts * 2];
     private int _ticks, _quiet;
     private readonly (V3 Way, float Far)[] _edges;
+
+    /// <summary>Somebody holds him by the chest and lets him down: where to, for as long as he does. Null: he has let go.</summary>
+    public Func<Vector3?>? Held;
 
     public float Time { get; private set; }
 
@@ -367,7 +371,7 @@ internal sealed class Collapse
         }
 
         // Most of it goes through or stays in the plate: what is left moves him by a hand's breadth a second.
-        Shove(Struck, _b[Struck].X.Lerp(at, 0.6f), way * Some(4, 9));
+        if (w.Faints) Struck = Chest; else Shove(Struck, _b[Struck].X.Lerp(at, 0.6f), way * Some(4, 9));
         V3 speed = V3.Zero; float mass = 0;
         for (int i = 0; i < Gun; i++) { speed += _b[i].V * Mass[i]; mass += Mass[i]; }
         speed /= mass;
@@ -388,6 +392,18 @@ internal sealed class Collapse
             }
 
             legL *= 0.6f; legR *= 0.6f; trunk *= 0.6f; slow *= 0.6f;
+        }
+        else if (w.Faints)
+        {
+            // From the knees up, one thing after another, his head early: he does not catch himself and does not tense.
+            Story = "faints";
+            neck = Some(0, 0.1f); legL = Some(0.05f, 0.25f); legR = legL + Some(0, 0.15f); trunk = Some(0.15f, 0.4f); arms = Some(0, 0.15f); slow = Some(0.18f, 0.32f); curl = Some(14, 26);
+            // His knees go first and forward, his hips after them, and his chest sinks over both.
+            V3 ahead = (_b[Pelvis].Q * V3.Forward with { Y = 0 }).Normalized();
+            float on = Some(0.25f, 0.6f);
+            foreach (int i in new[] { Chest, Neck, Head, ArmL, ArmR }) _b[i].V += ahead * on;
+            foreach (int i in new[] { ShinL, ShinR, ThighL, ThighR }) _b[i].V += ahead * 0.5f;
+            _b[Pelvis].V -= ahead * 0.35f;
         }
         else if (Struck is Head or Neck)
         {
@@ -622,6 +638,17 @@ internal sealed class Collapse
     {
         Time += h;
         float t = Time;
+        V3? carried = Held?.Invoke();
+        if (carried is { } to)
+        {
+            ref Body c = ref _b[Chest];
+            c.V += (((to - c.X) / 0.06f).LimitLength(1.6f) - c.V) * 0.3f;
+            c.W *= 0.97f; _b[Head].W *= 0.98f;
+            _quiet = 0;
+        }
+
+        // What he does of himself while he goes down he does not do in somebody's arms.
+        bool own = Held == null;
         bool held = _gripL != null || _gripR != null;
         if (_gripL != null && t > _dropsL) { _joints.Remove(_gripL); _gripL = null; }
         if (_gripR != null && t > _dropsR) { _joints.Remove(_gripR); _gripR = null; }
@@ -632,9 +659,9 @@ internal sealed class Collapse
             V3 slides = _b[Gun].V with { Y = 0 };
             _b[Gun].V -= slides - slides.LimitLength(M.Lerp(1.3f, 0.5f, M.SmoothStep(0.2f, 0.8f, t)));
         }
-        if (t is > 0.4f and < 2.1f) TopplesOver(t, h);
+        if (own && t is > 0.4f and < 2.1f) TopplesOver(t, h);
 
-        if (_lain <= 0 && t is > 0.05f and < 0.95f)
+        if (own && _lain <= 0 && t is > 0.05f and < 0.95f)
         {
             // While his legs give, his hips go out one way and what is above them the other.
             V3 tips = _b[Pelvis].Q * V3.Right with { Y = 0 } * (_tips * M.SmoothStep(0.05f, 0.35f, t) * (1 - M.SmoothStep(0.65f, 0.95f, t)) * h);
@@ -642,7 +669,7 @@ internal sealed class Collapse
         }
 
         // Nobody sits there propped on his own stiff arms, or lies with a hand in the air: what is still up goes on over the way it leans.
-        if (t > 0.8f)
+        if (own && t > 0.8f)
         {
             float more = M.SmoothStep(0.8f, 1.2f, t) * h;
             if (_b[Chest].X.Y - _floor[0] > 0.34f * _size && _b[Pelvis].X.Y - _floor[0] < 0.32f * _size)
@@ -783,7 +810,7 @@ internal sealed class Collapse
             _quiet = most < 0.002f * 0.002f ? _quiet + 1 : 0;
         }
 
-        if (t > 0.8f && _quiet >= 2 && (t > 1.9f || _b[HandL].X.Y - _b[ArmL].X.Y < 0.1f && _b[HandR].X.Y - _b[ArmR].X.Y < 0.1f) || t > 2.9f) Asleep = true;
+        if (carried is null && (t > 0.8f && _quiet >= 2 && (t > 1.9f || _b[HandL].X.Y - _b[ArmL].X.Y < 0.1f && _b[HandR].X.Y - _b[ArmR].X.Y < 0.1f) || t > (own ? 2.9f : 4.5f))) Asleep = true;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
