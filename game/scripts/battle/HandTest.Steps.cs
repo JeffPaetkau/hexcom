@@ -95,7 +95,7 @@ public sealed partial class HandTest
             var body = _cast.Of(me.Id)!;
             Button(Key.W, true);
             int frames = 0, stood = 0;
-            var from = Time.GetTicksMsec();
+            var from = Engine.GetProcessFrames();
             var since = 0;
             for (var began = Time.GetTicksMsec(); Time.GetTicksMsec() - began < 25000;)
             {
@@ -103,13 +103,13 @@ public sealed partial class HandTest
                 if (_intent.Offer is not null) break;
                 if (!_intent.Walking && _intent.Open) { if (++since > 4) break; } else since = 0;
                 if (Engine.GetProcessFrames() - body.MovedOn > 1) stood++;
-                if (++frames % 45 == 0) await Film($"held-{turns}-{frames / 45}");
+                if (++frames % 45 == 0 && DisplayServer.GetName() != "headless") await Film($"held-{turns}-{frames / 45}");
             }
             await Film($"stopped-{turns}");
             var there = me.Hex;
             await Frames(40);
             Check($"held, W walked him {start.DistanceTo(there)} steps for {points - me.Ap} points and he stopped by himself: {_intent.StoppedBy}", !_intent.Walking && me.Hex == there && (_intent.StoppedBy != "" || start == there), $"{_intent.Walking} {me.Hex} {there}");
-            GD.Print($"hand: walking on by the key: {frames} frames in {(Time.GetTicksMsec() - from) / 1000.0:0.0} s, {stood} of them he stood still; stopped by {_intent.StoppedBy}");
+            GD.Print($"hand: walking on by the key: {frames} frames, {stood} of them he stood still; stopped by {_intent.StoppedBy}");
             Button(Key.W, false);
             await Frames(5);
             if (_intent.Offer is null && _intent.Open)

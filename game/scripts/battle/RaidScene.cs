@@ -60,7 +60,7 @@ public partial class RaidScene : Node3D
     public override async void _Ready()
     {
         _asked = new CommandLine();
-        _settings = _asked.Unattended ? new Settings { Kept = false } : Settings.Load();
+        _settings = _asked.Unattended ? new Settings { Kept = false, Behind = false } : Settings.Load();
         if (!Interface.HudStyle.LookGiven) Interface.HudStyle.Wear(_settings.Slate);
         _pictures = new Pictures(_asked);
         if (_asked.Stalls) Stalls.Begin(this);
@@ -359,7 +359,7 @@ public partial class RaidScene : Node3D
         };
         _intent.Given += order =>
         {
-            if (order is MoveOrder) _tips.Done("move");
+            if (order is MoveOrder) _tips.Done(_head.Holding ? "keys" : "move");
             if (order is EndTurnOrder) _tips.Done("end");
             // Held up there by the key it stays until that is let go.
             if (!_tapped) _head.Rise(false);
@@ -387,7 +387,7 @@ public partial class RaidScene : Node3D
         }
         _cast.Settle(true);
         _playback.KnowThem();
-        _quarters = new FourViews(_stage, _cast, _head, _camera, _site, _hud) { Asked = () => _intent.Offer?.Reactor, Instant = _asked.Headless, Sharpness = () => _sharpness };
+        _quarters = new FourViews(_stage, _cast, _head, _camera, _site, _hud) { Asked = () => _intent.Offer?.Reactor, Instant = _playback.Instant, Sharpness = () => _sharpness };
         AddChild(_quarters);
         _playback.Four = _quarters;
         if (!_asked.Headless) _quarters.Warm();
@@ -1130,7 +1130,7 @@ public partial class RaidScene : Node3D
         Lap("reopen");
         // Somebody who knows of him has him in view: that is what the smoke is for.
         var pressed = _battle.Active!.Smokes > 0 && _battle.Active.Ap >= 40 && _stage.Contacts.Any(c => c.InView && c.Mind.Noticed is >= Rung.Searching);
-        _tips.Say(pressed ? "smoke" : _battle.Active.Ap < 60 ? "end" : "move");
+        _tips.Say(pressed ? "smoke" : _battle.Active.Ap < 60 ? "end" : _head.Holding ? "keys" : "move");
         if (_asked.Tip is { } wanted) _tips.Show(wanted);
         else if (_head.Holding) _tips.Say("aside");
         else if (_battle.Round > 1) _tips.Say("see");
