@@ -58,7 +58,7 @@ public sealed partial class FourViews : Node
     private readonly List<One> _all = new();
     private One? _big;
     private double _grown, _fading;
-    private bool _was;
+    private bool _was, _covered;
     private long _count, _frames;
     private double _split;
     private double _pace = 1 / 60.0;
@@ -106,30 +106,17 @@ public sealed partial class FourViews : Node
 
     private bool _started;
 
-    /// <summary>The window's own picture is empty: the quarters cover it.</summary>
+    /// <summary>So many frames after the last one the window's own picture is drawn once, unseen behind the quarters.</summary>
+    /// <remarks>
+    /// Left alone for some seconds it took the card up to 1.2 s to have it again, at the very moment when the next one is up: over 0.3 s at 4K in nine
+    /// runs of ten, whether it was switched off or only emptied. Drawn once in a while, never over 0.13 s in seven. Why, is not known.
+    /// </remarks>
+    private const int Warmly = 60;
+
+    /// <summary>The window's own picture is not drawn: the quarters cover it.</summary>
     public bool Blanked { get; private set; }
 
-    private Camera3D? _emptied;
-    private (uint Mask, Environment? Air, float Far) _full;
-    private readonly Environment _nothing = new() { BackgroundMode = Environment.BGMode.Color, BackgroundColor = Colors.Black };
-
-    /// <summary>
-    /// Empty and not switched off. Switched off for some seconds it took the card up to 0.7 s to have it again, at the very moment when the next one is up;
-    /// a picture with nothing in it costs next to nothing.
-    /// </summary>
-    private void Blank(bool on)
-    {
-        if (on == Blanked) return;
-        if (on)
-        {
-            if (GetViewport().GetCamera3D() is not { } lens) return;
-            _emptied = lens;
-            _full = (lens.CullMask, lens.Environment, lens.Far);
-            (lens.CullMask, lens.Environment, lens.Far) = (0, _nothing, 1f);
-        }
-        else if (IsInstanceValid(_emptied)) (_emptied!.CullMask, _emptied.Environment, _emptied.Far) = _full;
-        Blanked = on;
-    }
+    private void Blank(bool on) => GetViewport().Disable3D = Blanked = on;
 
     /// <summary>Who has or is to have the whole screen; nobody while others act.</summary>
     private int? Wanted => (Asked() ?? _stage.Active) is { } id && _all.Any(o => o.Id == id && !o.Dark) && _stage.OwnOf(id) is { InPlay: true } ? id : null;
@@ -245,7 +232,8 @@ public sealed partial class FourViews : Node
     private void Draw(double delta)
     {
         var ready = _big is null || _big.Drawn;
-        Blank(Split && ready);
+        Blank(Split && ready && _count % Warmly != 0);
+        _covered = Split && ready;
         if (!Split) return;
         (_split, _frames) = (_split + delta, _frames + 1);
 
@@ -287,7 +275,7 @@ public sealed partial class FourViews : Node
         {
             var quarter = new Rect2(one.Place % 2 * 0.5f, one.Place / 2 * 0.5f, 0.5f, 0.5f);
             var at = one != _big ? quarter : new Rect2(quarter.Position * (1 - whole), quarter.Size.Lerp(Vector2.One, whole));
-            one.Pane.Visible = one.Drawn && !one.Dark && (Split && Blanked || one == _big && _fading > 0);
+            one.Pane.Visible = one.Drawn && !one.Dark && (Split && _covered || one == _big && _fading > 0);
             one.Pane.Modulate = new Color(1, 1, 1, Split ? 1 : Mathf.Clamp((float)(_fading / Fades), 0, 1));
             (one.Pane.Position, one.Pane.Size) = (at.Position * screen, at.Size * screen);
             _layer.MoveChild(one.Pane, -1);
