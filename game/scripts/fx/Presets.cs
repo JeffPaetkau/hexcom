@@ -48,14 +48,14 @@ internal static class Presets
         new[]
         {
             (new Spray(Stuff.Puff, 8) { Spread = 0.12f, Speed = new(0.8f, 6f), Life = new(0.12f, 0.45f), Drag = 8f, Gravity = 0.6f, Size = new(0.025f, 0.20f), Thick = 0.45f, Drawn = 0.7f, SwellIn = 0.02f, Painted = 0.8f, Tint = Pale * 0.85f }, true),
-            (new Spray(Stuff.Chip, 14) { Spread = 0.35f, Speed = new(1.5f, 6f), Life = new(0.8f, 1.6f), Drag = 0.6f, Size = new(0.006f, 0.028f), Bounce = 0.2f, Tint = Pale }, true),
-            (new Spray(Stuff.Chip, 10) { Spread = 0.45f, Speed = new(0.6f, 3.5f), Life = new(0.8f, 1.6f), Drag = 1.2f, Size = new(0.006f, 0.026f), Shape = new(1f, 0.25f, 1f), Bounce = 0.1f, Painted = 1f, Tint = Pale * 0.9f }, true),
+            (new Spray(Stuff.Chip, 14) { Spread = 0.35f, Speed = new(1.5f, 6f), Life = new(0.8f, 1.6f), Drag = 0.6f, Size = new(0.008f, 0.027f), Bounce = 0.2f, Painted = 0.6f, Tint = Pale }, true),
+            (new Spray(Stuff.Chip, 10) { Spread = 0.45f, Speed = new(0.6f, 3.5f), Life = new(0.8f, 1.6f), Drag = 1.2f, Size = new(0.008f, 0.025f), Shape = new(1f, 0.4f, 1f), Bounce = 0.1f, Painted = 1f, Tint = Pale * 0.9f }, true),
         },
         // Metal: a spit of sparks, gone at once, flakes of paint that fall, and a breath of paint dust.
         new[]
         {
             (new Spray(Stuff.Spark, 12) { Spread = 0.45f, Speed = new(3f, 13f), Life = new(0.05f, 0.24f), Drag = 2.5f, Size = new(0.003f, 0.007f), Streak = 0.018f, Power = 3.5f, Bounce = 0.4f }, true),
-            (new Spray(Stuff.Chip, 8) { Spread = 0.4f, Speed = new(1f, 4.5f), Life = new(0.8f, 1.5f), Drag = 0.8f, Size = new(0.005f, 0.018f), Shape = new(1f, 0.2f, 1f), Painted = 1f, Tint = new(0.22f, 0.23f, 0.21f) }, true),
+            (new Spray(Stuff.Chip, 8) { Spread = 0.4f, Speed = new(1f, 4.5f), Life = new(0.8f, 1.5f), Drag = 0.8f, Size = new(0.005f, 0.018f), Shape = new(1f, 0.3f, 1f), Painted = 1f, Tint = new(0.22f, 0.23f, 0.21f) }, true),
             (new Spray(Stuff.Puff, 3) { Spread = 0.15f, Speed = new(0.6f, 3f), Life = new(0.08f, 0.22f), Drag = 9f, Gravity = 0f, Size = new(0.015f, 0.09f), Thick = 0.20f, Drawn = 0.7f, SwellIn = 0.02f, Painted = 0.7f, Tint = new(0.45f, 0.45f, 0.47f) }, true),
         },
         // Dirt: a spout that falls back, and clods.
@@ -63,7 +63,7 @@ internal static class Presets
         {
             (new Spray(Stuff.Puff, 12) { Spread = 0.05f, Speed = new(1f, 6.5f), Life = new(0.25f, 0.75f), Drag = 4f, Gravity = 4f, Size = new(0.03f, 0.24f), Thick = 0.65f, Drawn = 0.8f, SwellIn = 0.02f, Tint = Sand }, false),
             (new Spray(Stuff.Puff, 4) { Spread = 0.3f, Speed = new(0.2f, 0.9f), Life = new(0.5f, 1.1f), Drag = 2.5f, Gravity = 0.02f, Size = new(0.06f, 0.34f), Thick = 0.16f, SwellIn = 0.12f, Tint = Sand }, false),
-            (new Spray(Stuff.Chip, 18) { Spread = 0.22f, Speed = new(1.5f, 6f), Life = new(0.6f, 1.3f), Drag = 0.5f, Size = new(0.010f, 0.045f), Bounce = 0.1f, Tint = Sand * 0.65f }, false),
+            (new Spray(Stuff.Chip, 18) { Spread = 0.22f, Speed = new(1.5f, 6f), Life = new(0.6f, 1.3f), Drag = 0.5f, Size = new(0.010f, 0.038f), Bounce = 0.1f, Painted = 0.7f, Tint = Sand * 0.65f }, false),
         },
         // Glass that holds: glitter and a few splinters.
         new[]
@@ -83,7 +83,7 @@ internal static class Presets
         {
             (new Spray(Stuff.Spark, 5) { Spread = 0.6f, Speed = new(2f, 9f), Life = new(0.04f, 0.14f), Drag = 3f, Size = new(0.003f, 0.006f), Streak = 0.016f, Power = 2.5f }, true),
             (new Spray(Stuff.Puff, 5) { Spread = 0.2f, Speed = new(0.5f, 2.2f), Life = new(0.3f, 0.7f), Drag = 5f, Gravity = -0.2f, Size = new(0.04f, 0.24f), Thick = 0.50f, Tint = new(0.42f, 0.41f, 0.40f) }, true),
-            (new Spray(Stuff.Chip, 6) { Spread = 0.5f, Speed = new(1f, 4f), Life = new(0.5f, 1f), Size = new(0.008f, 0.022f), Tint = new(0.18f, 0.2f, 0.2f) }, true),
+            (new Spray(Stuff.Chip, 6) { Spread = 0.5f, Speed = new(1f, 4f), Life = new(0.5f, 1f), Size = new(0.008f, 0.021f), Painted = 0.7f, Tint = new(0.18f, 0.2f, 0.2f) }, true),
         },
         // An energy fence: a few pale sparks; the ripple is separate.
         new[]
@@ -93,7 +93,7 @@ internal static class Presets
         // Wood and plastic: splinters.
         new[]
         {
-            (new Spray(Stuff.Chip, 18) { Spread = 0.35f, Speed = new(1.5f, 6f), Life = new(0.5f, 1.2f), Drag = 0.8f, Size = new(0.008f, 0.03f), Shape = new(0.35f, 3f, 0.35f), Tint = new(0.36f, 0.27f, 0.18f) }, true),
+            (new Spray(Stuff.Chip, 18) { Spread = 0.35f, Speed = new(1.5f, 6f), Life = new(0.5f, 1.2f), Drag = 0.8f, Size = new(0.006f, 0.020f), Shape = new(3f, 0.7f, 0.35f), Painted = 0.5f, Tint = new(0.36f, 0.27f, 0.18f) }, true),
             (new Spray(Stuff.Puff, 5) { Spread = 0.12f, Speed = new(0.5f, 3f), Life = new(0.3f, 0.7f), Drag = 5f, Size = new(0.03f, 0.24f), Thick = 0.45f, Tint = new(0.45f, 0.38f, 0.30f) }, true),
         },
     };
@@ -108,7 +108,7 @@ internal static class Presets
         spray(new Spray(Stuff.Spark, 18) { Spread = 0.95f, Speed = new(8f * s, 24f * s), Life = new(0.06f, 0.28f), Drag = 2.5f, Size = new(0.004f, 0.009f), Streak = 0.016f, Power = 3.5f, Bounce = 0.3f }, Vector3.Up);
         spray(new Spray(Stuff.Puff, 40) { Ring = true, Speed = new(24f * s, 29f * s), Life = new(0.5f, 1.0f), Drag = 4.5f, Gravity = 0f, Scatter = 0.1f, Size = new(0.12f * s, 0.75f * s), Thick = 0.55f, SwellIn = 0.03f, Tint = Pale }, Vector3.Up);
         spray(new Spray(Stuff.Puff, 26) { Spread = 0.42f, Speed = new(4f * s, 15f * s), Life = new(0.7f, 1.6f), Drag = 2.6f, Gravity = 7f, Scatter = 0.2f * s, Size = new(0.14f * s, 0.62f * s), Thick = 0.90f, SwellIn = 0.01f, Tint = Earth * 0.75f }, Vector3.Up);
-        spray(new Spray(Stuff.Chip, 80) { Spread = 0.6f, Speed = new(3f * s, 13f * s), Life = new(0.9f, 2.2f), Drag = 0.4f, Size = new(0.012f, 0.075f), Bounce = 0.2f, Tint = Earth * 0.7f }, Vector3.Up);
+        spray(new Spray(Stuff.Chip, 80) { Spread = 0.6f, Speed = new(3f * s, 13f * s), Life = new(0.9f, 2.2f), Drag = 0.4f, Size = new(0.010f, 0.055f), Bounce = 0.2f, Tint = Earth * 0.7f }, Vector3.Up);
         spray(new Spray(Stuff.Puff, 26) { Ring = true, Speed = new(3f * s, 13f * s), Life = new(2.5f, 6f), Drag = 3.6f, Gravity = -0.03f, Scatter = 0.3f, Size = new(0.35f * s, 1.6f * s), Thick = 0.60f, SwellIn = 0.03f, Tint = Pale.Lerp(Dust, 0.5f) }, Vector3.Up);
         spray(new Spray(Stuff.Puff, 18) { Spread = 0.45f, Speed = new(1.0f * s, 7.5f * s), Life = new(5f, 12f), Drag = 2.4f, Gravity = -0.10f, Births = 0.15f, Scatter = 0.5f * s, Size = new(0.6f * s, 2.3f * s), Growth = 0.4f, Thick = 0.55f, SwellIn = 0.02f, Tint = new(0.34f, 0.31f, 0.275f) }, Vector3.Up);
     }

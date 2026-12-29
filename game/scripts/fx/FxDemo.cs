@@ -36,6 +36,13 @@ public partial class FxDemo : Node3D
 
     public override void _Ready()
     {
+        if (Array.IndexOf(OS.GetCmdlineUserArgs(), "--bake-noise") >= 0)
+        {
+            _done = true;
+            Baked.Bake();
+            GetTree().Quit();
+            return;
+        }
         _shot = Value("--shot");
         _show = (Value("--show") ?? "reachA").Split(',', StringSplitOptions.RemoveEmptyEntries);
         _at = Number("--at") ?? _at;

@@ -129,6 +129,7 @@ internal sealed partial class Burst : MultiMeshInstance3D, IPiece
             default:
                 look.SetShaderParameter("shape", spray.Shape);
                 look.SetShaderParameter("shine", spray.Shine);
+                look.SetShaderParameter("shapes", spray.Stuff == Stuff.Chip ? 3f : 0f);
                 break;
         }
 
@@ -148,12 +149,48 @@ internal sealed partial class Burst : MultiMeshInstance3D, IPiece
 
     public void PutAway() { Visible = false; Follow = null; }
 
+    /// <summary>
+    /// What a chip looks like: three flat broken pieces lying in one another, and the shader keeps one of them for each chip (UV says whose a corner is). Flat the
+    /// way of Y, a metre across, every edge at a slant of its own: a box is never what comes off a wall.
+    /// </summary>
+    private static ArrayMesh Broken()
+    {
+        // Round the edge: how far out and at what angle, then how thick it is there.
+        (float Out, float At, float Thick)[][] pieces =
+        {
+            new[] { (0.55f, 0.1f, 0.05f), (0.42f, 1.0f, 0.13f), (0.50f, 2.3f, 0.10f), (0.34f, 3.5f, 0.16f), (0.48f, 4.9f, 0.04f) },
+            new[] { (0.62f, 0.3f, 0.03f), (0.30f, 1.7f, 0.12f), (0.52f, 3.3f, 0.07f), (0.26f, 4.8f, 0.14f) },
+            new[] { (0.48f, 0.0f, 0.22f), (0.40f, 1.3f, 0.30f), (0.46f, 2.2f, 0.12f), (0.36f, 3.2f, 0.05f), (0.44f, 4.2f, 0.20f), (0.30f, 5.3f, 0.26f) },
+        };
+        var tool = new SurfaceTool();
+        tool.Begin(Mesh.PrimitiveType.Triangles);
+        for (var k = 0; k < pieces.Length; k++)
+        {
+            var edge = pieces[k];
+            Vector3 On(int i, float side, float share) { var e = edge[i % edge.Length]; return new(e.Out * share * Mathf.Cos(e.At), e.Thick * side, e.Out * share * Mathf.Sin(e.At)); }
+            void Face(Vector3 a, Vector3 b, Vector3 c)
+            {
+                var n = (c - a).Cross(b - a).Normalized();
+                foreach (var v in new[] { a, b, c }) { tool.SetNormal(n); tool.SetUV(new Vector2(k, 0)); tool.AddVertex(v); }
+            }
+            for (var i = 0; i < edge.Length; i++)
+            {
+                // The upper side is the smaller, so the break shows round it.
+                Face(On(0, 1, 0.8f), On(i, 1, 0.8f), On(i + 1, 1, 0.8f));
+                Face(On(0, -1, 1), On(i + 1, -1, 1), On(i, -1, 1));
+                Face(On(i, 1, 0.8f), On(i, -1, 1), On(i + 1, -1, 1));
+                Face(On(i, 1, 0.8f), On(i + 1, -1, 1), On(i + 1, 1, 0.8f));
+            }
+        }
+        return tool.Commit();
+    }
+
     private static MultiMesh MeshOf(Stuff stuff, int count)
     {
         if (Meshes.TryGetValue((stuff, count), out var had) && IsInstanceValid(had)) return had;
         Mesh mesh = stuff switch
         {
-            Stuff.Chip => new BoxMesh { Size = Vector3.One },
+            Stuff.Chip => Broken(),
             Stuff.Shard => new PrismMesh { Size = new Vector3(1f, 1f, 0.06f) },
             _ => new QuadMesh { Size = Vector2.One },
         };
