@@ -24,7 +24,9 @@ public sealed partial class HandTest
     private async Task<(float Mean, float Least, float Most, double Off, float Stops, double Stands, float Went)> Goes(int id, Key[] keys, double seconds, float turns, string what)
     {
         var frames = new List<(double Took, Vector3 At, Vector3 Lens, float Turned)>();
-        async Task Frame() { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); frames.Add((GetProcessDeltaTime(), Drawn(id), _camera.Lens.GlobalPosition, _look.Heading ?? 0)); }
+        var took = GetProcessDeltaTime();
+        // At this signal everything stands as the frame before left it, and so it is that one's time.
+        async Task Frame() { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); frames.Add((took, Drawn(id), _camera.Lens.GlobalPosition, _look.Heading ?? 0)); took = GetProcessDeltaTime(); }
         await Frame();
         var (from, ap) = (Drawn(id), _referee.View.Active!.Ap);
         foreach (var key in keys) Button(key, true);
@@ -62,6 +64,34 @@ public sealed partial class HandTest
 
     private static float Flat(Vector3 v) => new Vector2(v.X, v.Z).Length();
 
+    /// <summary>For --free-film: fifteen seconds, every fourth picture of sixty. Run at a fixed rate, for saving takes longer than a frame.</summary>
+    private async Task Walkabout()
+    {
+        await Frames(90);
+        var me = _referee.View.Active!;
+        _intent.SetPace(Gait.Walk);
+        await Facing(me, Roomy(me, 0).Bearing);
+        var n = 0;
+        foreach (var (keys, seconds, spin) in new[]
+                 {
+                     (Array.Empty<Key>(), 0.5, 0f), (new[] { Key.W }, 2.5, 0f), (Array.Empty<Key>(), 1.0, 0f), (new[] { Key.W }, 2.5, 45f), (new[] { Key.W, Key.D }, 1.5, 0f), (new[] { Key.D }, 1.2, 0f),
+                     (Array.Empty<Key>(), 0.8, 0f), (new[] { Key.S }, 1.5, 0f), (Array.Empty<Key>(), 0.6, 0f), (new[] { Key.A }, 1.2, 0f), (new[] { Key.W }, 1.2, -60f), (Array.Empty<Key>(), 0.5, 0f),
+                 })
+        {
+            foreach (var key in keys) Button(key, true);
+            for (var i = 0; i < seconds * 60; i++)
+            {
+                if (spin != 0) Turned(spin / 60);
+                await Frames(1);
+                if (n++ % 4 != 0) continue;
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                GetViewport().GetTexture().GetImage().SaveJpg(System.IO.Path.Combine(_folder, $"free-{n / 4:000}-{(keys.Length == 0 ? "still" : string.Join("", keys))}.jpg"), 0.9f);
+            }
+            foreach (var key in keys) Button(key, false);
+        }
+        GD.Print($"free: film of {n / 60.0:0.0} s; {_intent.StoppedBy}");
+    }
+
     /// <summary>He is put to look that way for nothing, so that the walks can all begin from the same.</summary>
     private async Task Facing(Soldier me, float bearing)
     {
@@ -75,18 +105,19 @@ public sealed partial class HandTest
     {
         await Frames(90);
         Check("the mouse looks", _look.Caught);
-        var turns = 0;
-        foreach (var (off, spin) in new[] { (0f, 0f), (5f, 0f), (15f, 0f), (25f, 0f), (0f, 40f), (0f, -90f) })
+        foreach (var (off, spin, pace) in new[] { (0f, 0f, Gait.Crouched), (5f, 0f, Gait.Walk), (15f, 0f, Gait.Walk), (25f, 0f, Gait.Walk), (0f, 40f, Gait.Walk), (0f, -90f, Gait.Walk), (15f, 0f, Gait.Run) })
         {
             var me = _referee.View.Active!;
+            _intent.SetPace(pace);
+            await Frames(3);
             var (bearing, room) = Roomy(me, off);
             await Facing(me, bearing);
             _ride.Clear();
-            var name = spin == 0 ? $"W at {off:0} off, room {room}" : $"W while the mouse turns {spin:0} degrees a second";
+            var name = $"{pace}, " + (spin == 0 ? $"W at {off:0} off, room {room}" : $"W while the mouse turns {spin:0} degrees a second");
             var (mean, least, most, soon, rest, _, went) = await Goes(me.Id, new[] { Key.W }, 3, spin, name);
             Check($"{name}: even, {mean:0.00} m/s", went > 1.5f && least >= 0.9f && most <= 1.12f, $"{went:0.0} m, {100 * least:0} to {100 * most:0} %, {_intent.StoppedBy}");
-            Check("off within 0.1 s, and he stands within 0.25 m", soon is > 0 and <= 0.1 && rest <= 0.26f, $"{1000 * soon:0} ms, {100 * rest:0} cm");
-            if (++turns % 2 == 0) await Next();
+            Check("off within 0.1 s, and he stands within 0.25 m", soon is > 0 and <= 0.1 && rest <= (pace == Gait.Run ? 0.65f : 0.251f), $"{1000 * soon:0} ms, {100 * rest:0} cm");
+            await Next();
         }
 
         foreach (var (keys, name, aside) in new[] { (new[] { Key.A }, "A", -90f), (new[] { Key.S }, "S", 180f), (new[] { Key.W, Key.D }, "W and D", 45f), (new[] { Key.S, Key.A }, "S and A", -135f) })
@@ -102,6 +133,16 @@ public sealed partial class HandTest
 
         var him = _referee.View.Active!;
         await Facing(him, Roomy(him, 0).Bearing);
+        Button(Key.W, true);
+        await Frames(20);
+        var under = _intent.Walking;
+        _look.Notification((int)NotificationApplicationFocusOut);
+        await Frames(30);
+        var stood = Drawn(him.Id);
+        await Frames(30);
+        Check("in another window with the key down he does not walk on", under && !_intent.Walking && Flat(Drawn(him.Id) - stood) < 0.01f, $"{under} {_intent.Walking}");
+        Button(Key.W, false);
+        await Told();
         await Press(Key.W);
         await Told();
         await Frames(30);

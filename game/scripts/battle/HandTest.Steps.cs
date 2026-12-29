@@ -22,6 +22,16 @@ public sealed partial class HandTest
     /// <summary>Once he can be told again: how many frames of it he stood still on the way, though he had further to go.</summary>
     private async Task Told() { await Frames(3); await Ours(); }
 
+    /// <summary>The key held for as long as a step takes.</summary>
+    private async Task Trod(Key key)
+    {
+        Button(key, true);
+        await Frames(36);
+        Button(key, false);
+        await Told();
+        await Frames(20);
+    }
+
     private async Task BySteps()
     {
         var me = _referee.View.Active!;
@@ -36,23 +46,23 @@ public sealed partial class HandTest
         for (var i = 0; i < 24 && _intent.Next is null or { Plan.Allowed: false } or { Asks: not null }; i++) { await Press(Key.E); await Told(); await Frames(20); }
         (hex, ap, first) = (me.Hex, me.Ap, _intent.Next!);
         var shown = _hud.State.Hover?.Cost;
+        var stood0 = Drawn(me.Id);
         await Press(Key.W);
         await Frames(6);
         await Film("walking");
         await Told();
         await Frames(4);
-        Check("W is one step to the place shown, at the price shown", me.Hex == first.To && hex.DistanceTo(me.Hex) == 1 && ap - me.Ap == first.Plan.Cost && shown == first.Plan.Cost, $"{hex} to {me.Hex}, wanted {first.To}; {ap - me.Ap} for {first.Plan.Cost}, shown {shown}");
+        Check("a tap on W is a hand's breadth ahead, for a point or three", Flat(Drawn(me.Id) - stood0) is > 0.03f and <= 0.3f && ap - me.Ap is >= 0 and <= 3 && shown == first.Plan.Cost, $"{Flat(Drawn(me.Id) - stood0):0.00} m for {ap - me.Ap}, a metre is {first.Plan.Cost}, shown {shown}");
         await Frames(20);
         await Film("after");
 
         foreach (var (key, off) in new[] { (Key.A, -90), (Key.D, 90) })
         {
-            var (at, faced) = (me.Hex, me.Facing);
-            await Press(key);
-            await Told();
-            var went = Bearings.From(_intent.PlaceOf(at), _intent.PlaceOf(me.Hex));
-            if (at == me.Hex) GD.Print($"hand: {key} was blocked");
-            else Check($"{key} is a step aside to that side, and he goes on facing his way", at.DistanceTo(me.Hex) == 1 && Math.Abs(Bearings.Difference((float)faced + off, went)) < 52 && Math.Abs(Bearings.Difference((float)faced, (float)me.Facing)) < 1, $"faced {faced:0}, went {went:0}");
+            var (at, faced) = (Drawn(me.Id), me.Facing);
+            await Trod(key);
+            var went = Bearings.From(at, Drawn(me.Id));
+            if (Flat(Drawn(me.Id) - at) < 0.3f) GD.Print($"hand: {key} was blocked");
+            else Check($"{key} goes aside to that side, and he goes on facing his way", Math.Abs(Bearings.Difference((float)faced + off, went)) < 12 && Math.Abs(Bearings.Difference((float)faced, (float)me.Facing)) < 3, $"faced {faced:0}, went {went:0}, faces {me.Facing:0}");
             await Frames(30);
         }
 
@@ -65,10 +75,9 @@ public sealed partial class HandTest
             Check($"{key} turns him fifteen degrees on the spot, and the camera with him", me.Hex == at && Math.Abs(Bearings.Difference((float)faced + off, (float)me.Facing)) < 8 && Off(me.Id) < 8, $"{faced:0} to {me.Facing:0}, {Off(me.Id):0} off");
         }
 
-        var (back, was) = (me.Hex, me.Facing);
-        await Press(Key.S);
-        await Told();
-        Check("S is a step back, still facing ahead", back == me.Hex || Bearings.Difference((float)was + 180, Bearings.From(_intent.PlaceOf(back), _intent.PlaceOf(me.Hex))) is > -32 and < 32 && Math.Abs(Bearings.Difference((float)was, (float)me.Facing)) < 31, $"{back} to {me.Hex}, faced {was:0}, faces {me.Facing:0}");
+        var (back, was) = (Drawn(me.Id), me.Facing);
+        await Trod(Key.S);
+        Check("S goes back, still facing ahead", Flat(Drawn(me.Id) - back) < 0.3f || Math.Abs(Bearings.Difference((float)was + 180, Bearings.From(back, Drawn(me.Id)))) < 12 && Math.Abs(Bearings.Difference((float)was, (float)me.Facing)) < 3, $"{Flat(Drawn(me.Id) - back):0.0} m, faced {was:0}, faces {me.Facing:0}");
         await Frames(40);
 
         // The wheel: another pace, another price, and nothing spent.
@@ -192,7 +201,28 @@ public sealed partial class HandTest
             await Told();
             while (_playback.WalkLeft(me.Id) > 0) await Frames(5);
             await Frames(60);
-            if (_intent.Next is not { Asks: { } asks } next || next.To != over) { Check($"a {kind} is asked about", false, $"from {before} to {over}, facing {me.Facing:0}: {_intent.Next?.To} {_intent.Next?.Asks} {_intent.Next?.Plan.Refusal} {string.Join(",", _intent.Next?.Plan.Move?.Steps.Select(x => x.Kind) ?? [])}"); continue; }
+            // The mouse looks there too, and he goes up to it: then it asks, and before it he stops by himself.
+            if (_look.Caught) Turned(Bearings.Difference(_look.Heading ?? 0, Bearings.From(Drawn(me.Id), _intent.PlaceOf(over))));
+            await Frames(20);
+            // A wall between two of the six directions he has to face a little squarer.
+            foreach (var by in new[] { 15f, -30f, 45f, -60f })
+            {
+                if (_intent.Next is not { Asks: null }) break;
+                Turned(by);
+                await Frames(10);
+            }
+            if (_intent.Next is { Asks: null }) Turned(30);
+            await Frames(10);
+            if (_intent.Next is { Asks: null })
+            {
+                Button(Key.W, true);
+                for (var n = 0; n < 200 && (n < 10 || _intent.Strolling); n++) await Frames(1);
+                Button(Key.W, false);
+                await Told();
+                await Frames(20);
+                before = me.Hex;
+            }
+            if (_intent.Next is not { Asks: { } asks } next || next.Plan.Move?.Steps[^1].Kind != kind) { Check($"a {kind} is asked about", false, $"from {before} to {over}, facing {me.Facing:0}: {_intent.Next?.To} {_intent.Next?.Asks} {_intent.Next?.Plan.Refusal} {string.Join(",", _intent.Next?.Plan.Move?.Steps.Select(x => x.Kind) ?? [])}"); continue; }
             await Press(Key.W);
             for (var ms = Time.GetTicksMsec(); Time.GetTicksMsec() - ms < 300;) await Frames(5);
             Check($"the first press only asks: {asks}", me.Hex == before && _intent.Open && _intent.Next is { Armed: true }, $"{me.Hex} open {_intent.Open} busy {_referee.Busy} mode {_intent.Mode} page {_hud.PageOpen} left {_playback.WalkLeft(me.Id):0.00} armed {_intent.Next?.Armed}");

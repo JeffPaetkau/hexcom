@@ -960,7 +960,7 @@ public partial class PauseScreen : HudScreen
         ("Behind his head", new[]
         {
             ("Mouse", "He looks; Alt, tap or hold: the pointer"),
-            ("W A S D", "A step as he looks; W walks on"),
+            ("W A S D", "He walks as long as you hold it"),
             ("Q  E", "He turns: tap or hold"),
             ("Wheel, H", "Crouch, walk, run"),
         }),

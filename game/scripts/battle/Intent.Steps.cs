@@ -131,8 +131,9 @@ public sealed partial class Intent
             return;
         }
         if (!Keyed || _hud.PageOpen || Offer is not null || key.CtrlPressed || key.AltPressed || _stage.Active is not { } him) return;
-        (_pressed, _pressedFor) = (way, him);
         if (goes) _down.Add(way);
+        // A second key on the way only bends it; pressed while he comes to a stand it is the next walk.
+        if (!goes || !_walking) (_pressed, _pressedFor) = (way, him);
         _turning = way switch { StepWay.TurnLeft => -1, StepWay.TurnRight => 1, _ => 0 };
     }
 
@@ -168,7 +169,7 @@ public sealed partial class Intent
                 else if (MayTurn) Turn(me, Urge, false);
             }
         }
-        var next = Keyed && Open && !_referee.Busy && Mode == Mode.Move && Me is not null ? _armed is { } a && Of(a.Way) is { } wanted && wanted.To == a.To ? wanted : Before(Me!) : null;
+        var next = Keyed && Open && !_referee.Busy && Mode == Mode.Move && Me is not null ? _armed is { } a && Meant(a.Way) is { } wanted && wanted.To == a.To ? wanted : Before(Me!) : null;
         if (next == Next) return;
         Next = next;
         Version++;
@@ -183,7 +184,7 @@ public sealed partial class Intent
             Turn(me, way == StepWay.TurnLeft ? -1 : 1, true);
             return;
         }
-        if (Of(way) is not { } step)
+        if (Meant(way) is not { } step)
         {
             _armed = null;
             Refuse("no way through there");

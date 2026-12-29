@@ -5,6 +5,7 @@ using Godot;
 using Hexcom.Game.Fx;
 using Hexcom.Rules;
 using Hexcom.Rules.Battles;
+using Hexcom.Rules.Grounds;
 using Soldier = Hexcom.Rules.Battles.Soldier;
 
 namespace Hexcom.Game.Play;
@@ -17,7 +18,7 @@ public sealed partial class Intent
     /// One order's worth, metres, and how far ahead of the picture he may be ordered: what is ordered he walks to its end, so with the key let go he comes to
     /// a stand within that. Running he needs more of it, to have it in time and to stop in.
     /// </summary>
-    private const float Piece = 0.125f, Lead = 0.25f, RunsLead = 0.6f;
+    private const float Piece = 0.125f, Lead = 0.225f, RunsLead = 0.6f;
 
     /// <summary>Up against something with the key down: tried again so often, milliseconds, for he may be turned past it meanwhile.</summary>
     private const ulong Again = 120;
@@ -26,6 +27,7 @@ public sealed partial class Intent
     private bool _against, _far;
     private int _from;
     private ulong _triedAt;
+    private OrderPlan? _judged;
     private StepWay? _asksNext;
     private ulong _longRunAt;
 
@@ -61,6 +63,13 @@ public sealed partial class Intent
         return new StrideOrder(Mathf.PosMod(Way(me) + off, 360f), metres, gait, Facing: Way(me));
     }
 
+    /// <summary>The window has lost the keys. Let go of in another one, a key is never told to have come up, and he would walk until his points were gone.</summary>
+    public void LetGo()
+    {
+        _down.Clear();
+        (_pressed, _walking, _against, _turning) = (null, false, false, 0);
+    }
+
     /// <summary>A key was pressed that is a way to go. True when he goes, or it was seen to that he cannot.</summary>
     private void SetOff(StepWay way)
     {
@@ -73,6 +82,11 @@ public sealed partial class Intent
             return;
         }
         _armed = null;
+        if (way == StepWay.Ahead && Next is { Asks: not null, Free: false })
+        {
+            Take(way);
+            return;
+        }
         _far = LongRun is not null && Time.GetTicksMsec() - _longRunAt > SecondPress;
         if (!Goes(me, Keys ?? Aside(way), true)) Blocked(way, _survey.Plan(Piecewise(me, Keys ?? Aside(way))));
     }
@@ -80,10 +94,57 @@ public sealed partial class Intent
     /// <summary>What lies before him while he stands: a metre of walking and its price, or what would be asked of him there.</summary>
     private NextStep Before(Soldier me)
     {
-        var plan = _survey.Plan(Piecewise(me, 0, 1f));
-        if (plan is { Allowed: false, Refusal: "The door is shut" or "There is something to climb over" } or { Move.Stops: "The door is shut" or "There is something to climb over" } && Of(StepWay.Ahead) is { Asks: not null } step) return step;
-        return new NextStep(plan.Move?.Steps[^1].Hex ?? me.Hex, StepWay.Ahead, plan, LongRun is { } less ? $"W again: long run, {less} AP fewer next turn" : null, LongRun is not null) { Free = true };
+        // The hand is never quite still, and not every tenth of a degree is worth another plan and another card.
+        var order = Piecewise(me, 0, 1f);
+        var about = Math.Round(order.Bearing / 3) * 3 % 360;
+        var plan = _survey.Plan(order with { Bearing = about, Facing = about });
+        if (HeadOn(plan, about) && Meant(StepWay.Ahead) is { Asks: not null } step) return step;
+        var less = Pace == Gait.Run ? LongRun : null;
+        return new NextStep(plan.Move?.Steps[^1].Hex ?? me.Hex, StepWay.Ahead, plan, less is not null ? $"W again: long run, {less} AP fewer next turn" : null, less is not null) { Free = true };
     }
+
+    /// <summary>
+    /// He comes up against something rather than along it. Past a wall at his side he slides; but whoever goes at a low wall or a door means that, though he
+    /// does not meet it quite square.
+    /// </summary>
+    private static bool HeadOn(OrderPlan plan, double bearing)
+    {
+        if (!plan.Allowed) return plan.Refusal is "The door is shut" or "There is something to climb over" or "Something is in the way";
+        if (plan.Move is not { Steps: [.., var last, var end] } move) return false;
+        if (move.Stops is "The door is shut" or "There is something to climb over" or "Something is in the way") return true;
+        var by = end.Spot.ToVector() - last.Spot.ToVector();
+        return Flat(by) > 0.005f && Math.Abs(Bearings.Difference((float)bearing, Bearings.From(last.Spot.ToVector(), end.Spot.ToVector()))) > 40;
+    }
+
+    private static float Flat(Vector3 v) => new Vector2(v.X, v.Z).Length();
+
+    /// <summary>How far off the way he looks a door or a low wall may lie and still be what he means, degrees; and how far he goes up to it first, metres.</summary>
+    private const float Aims = 45f, Nears = 1.1f;
+
+    /// <summary>
+    /// What he would open, climb or go over that way. Walked by hand he stands anywhere in his hex, and so it goes by where it lies from his own feet; the hexes
+    /// beside his may lie quite another way.
+    /// </summary>
+    private NextStep? Meant(StepWay way)
+    {
+        var me = Me!;
+        var (feet, to) = (_footing.At(me), Way(me) + Aside(way));
+        float Off(Hex h) => Math.Abs(Bearings.Difference(to, Bearings.From(feet, PlaceOf(h))));
+        var gait = way != StepWay.Ahead && _survey.Gait == Gait.Run ? Gait.Walk : _survey.Gait;
+        foreach (var h in from q in Enumerable.Range(-2, 5) from r in Enumerable.Range(-2, 5) let h = new Hex(me.Hex.Q + q, me.Hex.R + r)
+                          where h != me.Hex && me.Hex.DistanceTo(h) <= 2 && Off(h) <= Aims orderby Off(h) select h)
+        {
+            if (_survey.Plan(new MoveOrder(h, gait)) is not { Allowed: true, Move.Steps: [.., var before, var last] } plan || last.Kind == StepKind.Walk) continue;
+            if (plan.Move.Steps.Count > 4 || Flat(before.Spot.ToVector() - feet) > Nears || plan.Move.Steps.Take(plan.Move.Steps.Count - 1).Any(s => s.Kind != StepKind.Walk)) continue;
+            var asks = last.Kind switch { StepKind.Doorway => "open the door", StepKind.Vault => "climb over", _ => "climb" };
+            if (plan.TiresBy > 0) asks += $", long run, {plan.TiresBy} AP fewer next turn";
+            return new NextStep(h, way, plan, $"{KeyOf(way)} again: {asks}", _armed is { } a && a.To == h && a.Way == way);
+        }
+        // A lock, or too few points for it: that is known hex by hex.
+        return Of(way) is { } step && (step.Asks is not null || !step.Plan.Allowed) ? step : null;
+    }
+
+    private StepWay Pushed => _down.Contains(StepWay.Ahead) || _down.Count == 0 ? StepWay.Ahead : _down.First();
 
     /// <summary>The first piece of a walk, if there is one.</summary>
     private bool Goes(Soldier me, float off, bool pressed)
@@ -109,7 +170,7 @@ public sealed partial class Intent
             Refuse(plan.Refusal!);
             return;
         }
-        if (plan.Refusal is "The door is shut" or "There is something to climb over" && Of(way) is { Asks: not null })
+        if (HeadOn(plan, 0) && Meant(way) is { Asks: not null })
         {
             Take(way);
             return;
@@ -126,7 +187,7 @@ public sealed partial class Intent
             if (_asksNext is { } way && Open && !_referee.Busy)
             {
                 _asksNext = null;
-                if (Of(way) is { Asks: not null } step) Arm(step);
+                if (Meant(way) is { Asks: not null } step) Arm(step);
             }
             if (_against && Keys is { } still && Open && !_referee.Busy && Mode == Mode.Move && Me is { } him && Time.GetTicksMsec() - _triedAt > Again)
             {
@@ -151,6 +212,15 @@ public sealed partial class Intent
 
         var last = _referee.Strode;
         if (_walking && last is { Allowed: false }) Ended(last);
+        else if (_walking && last?.Order is StrideOrder went && last != _judged)
+        {
+            _judged = last;
+            if (HeadOn(last, went.Bearing) && Time.GetTicksMsec() - _triedAt > Again)
+            {
+                _triedAt = Time.GetTicksMsec();
+                if (Meant(Pushed) is { Asks: not null }) (_asksNext, StoppedBy, _walking) = (Pushed, last.Move?.Stops ?? "Something is in the way", false);
+            }
+        }
         if (_walking && Keys is { } off && MayGoOn?.Invoke(id) != false)
         {
             var left = StrollLeft?.Invoke(id) ?? 0;
@@ -178,7 +248,7 @@ public sealed partial class Intent
         }
         else if (plan.Refusal is "The door is shut" or "There is something to climb over")
         {
-            _asksNext = _down.Contains(StepWay.Ahead) ? StepWay.Ahead : _down.FirstOrDefault();
+            _asksNext = Pushed;
             Stop(plan.Refusal);
         }
         else if (plan.Refusal?.Contains("point") == true) Stop(plan.Refusal);

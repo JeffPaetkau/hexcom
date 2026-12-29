@@ -25,36 +25,29 @@ public partial class HandTest
             {
                 // Round whatever is in the way: a turn of his costs little.
                 if (_intent.Next is not { Plan.Allowed: true, Asks: null }) { await Press(Key.E); await Told(); await Frames(20); continue; }
-                await Press(Key.W);
+                Button(Key.W, true);
+                for (var n = 0; n < 900 && (n < 10 || _intent.Strolling); n++) await Frames(1);
+                Button(Key.W, false);
                 await Told();
-                await Frames(5);
+                await Frames(20);
             }
             GD.Print($"hand: {me.Name} ran {me.MetresRun:0.0} m of {limit} with {full - me.Ap} points; {_intent.Next?.Asks ?? _intent.StoppedBy}");
             if (!Asked() || _referee.View.Active != me) { await Next(); continue; }
 
-            var less = _intent.Next!.Plan.TiresBy;
-            Check("the step that takes him over it asks for the key twice, with the rules' figure", me.MetresRun <= limit && _hud.State.Step?.Asks?.Contains($"{less} AP fewer next turn") == true, $"{me.MetresRun:0.0} m, {_hud.State.Step?.Asks}");
+            var less = _intent.LongRun!.Value;
+            Check("he stops before what takes him over it, and it asks for the key twice, with the rules' figure", me.MetresRun <= limit && _hud.State.Step?.Asks?.Contains($"{less} AP fewer next turn") == true, $"{me.MetresRun:0.0} m, {_hud.State.Step?.Asks}");
             await Frames(40);
             await Film("run-asks");
-            var stood = me.Hex;
-            await Press(Key.W);
-            await Told();
-            Check("once is not enough", me.Hex == stood && _intent.Next is { Armed: true });
-            await ToSignal(GetTree().CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
-            await Press(Key.W);
-            await Told();
-            await Frames(20);
+            await Really(300);
+            var stood = Drawn(me.Id);
+            await Trod(Key.W);
             // The plan counts the slope and the run does not: he can be asked a step too soon.
-            for (var i = 0; i < 4 && me.Hex != stood && _referee.View.TiresBy(me) == 0; i++)
+            for (var i = 0; i < 4 && Flat(Drawn(me.Id) - stood) > 0.1f && _referee.View.TiresBy(me) == 0; i++)
             {
                 GD.Print($"hand: warned {i + 1} too soon, at {me.MetresRun:0.00} m");
-                await Press(Key.W);
-                await ToSignal(GetTree().CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
-                await Press(Key.W);
-                await Told();
-                await Frames(20);
+                await Trod(Key.W);
             }
-            Check("the second press runs on, and what it costs him is told", me.Hex != stood && me.MetresRun > limit && _referee.View.TiresBy(me) == less && _hud.State.Soldier?.TiresBy == less, $"{me.MetresRun:0.0} m, {_hud.State.Soldier?.TiresBy}");
+            Check("pressed again he runs on, and what it costs him is told", Flat(Drawn(me.Id) - stood) > 0.1f && me.MetresRun > limit && _referee.View.TiresBy(me) == less && _hud.State.Soldier?.TiresBy == less, $"{me.MetresRun:0.0} m, {_hud.State.Soldier?.TiresBy}");
             Check("and it is not asked again", !Asked(), $"{_intent.Next?.Asks}");
             await Film("run-told");
             for (var i = 0; i < 12; i++)
@@ -68,6 +61,6 @@ public partial class HandTest
         }
         Check("somebody could run so far", false);
 
-        bool Asked() => _intent.Next is { Plan: { Allowed: true, TiresBy: > 0 } };
+        bool Asked() => _intent.LongRun is not null;
     }
 }

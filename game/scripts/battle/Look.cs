@@ -65,6 +65,7 @@ public sealed partial class Look : Node
             // Let go of in another window, a key is never told to have come up.
             Forget();
             Release();
+            _intent?.LetGo();
         }
     }
 

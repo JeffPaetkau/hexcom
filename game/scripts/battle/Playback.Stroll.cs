@@ -147,6 +147,17 @@ public sealed partial class Playback
     private void Strides(double delta)
     {
         _sinceSet += delta;
+        // Told to walk from his knee he gets up as he sets off: on the clock it is one after the other, and he would stand there for half a second after the key.
+        if (_stroll is null && _acts.Count == 0 && _waiting is [StanceChanged up, Stepped { Free: true } first, ..] && up.Soldier == first.Soldier)
+        {
+            _waiting.RemoveRange(0, 2);
+            foreach (var e in new BattleEvent[] { up, first })
+            {
+                Play(e);
+                LastPlayed = e.GetType().Name;
+                Played?.Invoke(e);
+            }
+        }
         if (_stroll is not { } walk) return;
         for (var i = 0; i < _waiting.Count;)
         {

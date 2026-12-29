@@ -89,19 +89,21 @@ public sealed partial class HandTest
         // Back over his front, and on along a line between two directions.
         await LookBy(-Bearings.Difference((float)me.Facing, _look.Heading!.Value) + 20, 10);
         await Frames(20);
-        for (var i = 0; i < 12 && _intent.Next is null or { Plan.Allowed: false } or { Asks: not null }; i++) { await Press(Key.E); await Told(); await Frames(20); }
+        for (var i = 0; i < 12 && _intent.Next is null or { Plan.Allowed: false } or { Asks: not null } or { Plan.Move.Metres: < 0.995 }; i++) { await Press(Key.E); await Told(); await Frames(20); }
         var (heading, hex, marked) = (_look.Heading!.Value, me.Hex, _intent.Next?.To);
         Button(Key.W, true);
         float astray = 0;
-        for (var i = 0; i < 240 && (i < 20 || _intent.Walking) && me.Hex.DistanceTo(hex) < 5 && _intent.Offer is null && _stage.Active == me.Id; i++) { await Frames(1); astray = Math.Max(astray, Math.Abs(Bearings.Difference(heading, LensBearing))); }
+        // His first metre: further on he may slide along something.
+        Vector3 set = Drawn(me.Id), metre = set;
+        for (var i = 0; i < 240 && (i < 20 || _intent.Walking) && me.Hex.DistanceTo(hex) < 5 && _intent.Offer is null && _stage.Active == me.Id; i++) { await Frames(1); astray = Math.Max(astray, Math.Abs(Bearings.Difference(heading, LensBearing))); if (Flat(metre - set) < 1) metre = Drawn(me.Id); }
         Button(Key.W, false);
         if (_intent.Offer is not null) { await ToSignal(GetTree().CreateTimer(0.4), SceneTreeTimer.SignalName.Timeout); await Press(Key.Space); }
         await Told();
         await Frames(60);
         var steps = me.Hex.DistanceTo(hex);
-        var went = Bearings.From(_intent.PlaceOf(hex), _intent.PlaceOf(me.Hex));
+        var went = Bearings.From(set, metre);
         if (_cast.Of(me.Id)!.Down || _stage.OwnOf(me.Id) is not { InPlay: true }) { GD.Print("hand: he was shot on the way"); goto Others; }
-        Check($"W walks him where he looks: {steps} hexes at {went:0} for {heading:0}, and the picture does not turn", steps > 0 && Math.Abs(Bearings.Difference(heading, went)) < (steps > 3 ? 15 : 31) && astray < 1, $"{astray:0.0} degrees astray, marked {marked}, stopped by {_intent.StoppedBy}, active {_stage.Active}, asked {_intent.Offer is not null}");
+        Check($"W walks him where he looks: {steps} hexes at {went:0} for {heading:0}, and the picture does not turn", Flat(metre - set) > 0.5f && Math.Abs(Bearings.Difference(heading, went)) < 5 && astray < 1, $"{astray:0.0} degrees astray, marked {marked}, stopped by {_intent.StoppedBy}, active {_stage.Active}, asked {_intent.Offer is not null}");
 
         if (_referee.View.Active == me && me.Ap > 3)
         {
