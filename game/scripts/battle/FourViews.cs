@@ -106,13 +106,6 @@ public sealed partial class FourViews : Node
 
     private bool _started;
 
-    /// <summary>So many frames after the last one the window's own picture is drawn once, unseen behind the quarters.</summary>
-    /// <remarks>
-    /// Left alone for some seconds it took the card up to 1.2 s to have it again, at the very moment when the next one is up: over 0.3 s at 4K in nine
-    /// runs of ten, whether it was switched off or only emptied. Drawn once in a while, never over 0.13 s in seven. Why, is not known.
-    /// </remarks>
-    private const int Warmly = 60;
-
     /// <summary>The window's own picture is not drawn: the quarters cover it.</summary>
     public bool Blanked { get; private set; }
 
@@ -232,7 +225,7 @@ public sealed partial class FourViews : Node
     private void Draw(double delta)
     {
         var ready = _big is null || _big.Drawn;
-        Blank(Split && ready && _count % Warmly != 0);
+        Blank(Split && ready);
         _covered = Split && ready;
         if (!Split) return;
         (_split, _frames) = (_split + delta, _frames + 1);
