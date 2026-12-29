@@ -19,6 +19,15 @@ Time must be felt to pass when others act unseen.
 - **Known**: balance not final: on Normal the careful bot wins 43 %, the runner 26 % (aim 60 to 70 and 20). Ladders by key untried; the last look only staged; a man seen by one of
   ours may throw a shadow in another's view; "did not unpair geometries from light" in the log of drawn fights, cause unknown, picture right.
 
+**Jeff on version eleven, first evening (28 December), and what was agreed**
+- "Walking is jerky", "turning is equally jerky", 60 degrees a turn "feels way too much": speed that builds up and dies away, corners rounded, 15 degrees a tap.
+- **The mouse gives the direction; he walks where the camera looks.** Looking is free to 60 degrees either side and about 35 up and down; beyond that the body follows, 1 point for
+  15 degrees, after a slight resistance. A dot in the middle aims and picks; Alt or any page gives the pointer back. This replaces the locked camera and Q/E as the main way to turn.
+- Getting over a wall "works but is kinda awkward"; to be looked at again when walking is smooth.
+- The knife kill in the raid has only a short gesture: the takedown from behind is still to come in.
+- E: is a slow hard disk. While something large is copied to it, a write takes seconds: logs of runs go to C:, and stalls measured then count for nothing. Offered, not answered: the
+  game on C:.
+
 **Version ten (27 December, 1:20 PM, tag `tonight-joined-10`), not yet judged by Jeff**
 - The camera behind the soldier (M) is locked 60 cm behind his head: the player sees what he sees. The pointer at the picture's edge turns his head up to
   60 degrees, free; the right click turns his body. The free camera is still the default.
