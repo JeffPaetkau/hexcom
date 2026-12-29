@@ -34,7 +34,7 @@ public sealed partial class Battle
 
         var field = FieldOf(s.Side);
         var (stance, rate, facing) = (StanceCost(s, stride.Gait), RateOf(s, stride.Gait), stride.KeepFacing ? s.Facing : Bearing.Wrap(stride.Bearing));
-        var others = _everyone.Where(o => o != s && (o.Side == s.Side || InViewOf(s.Side, o) || o.Down && KnownFallen(s.Side, o)) && (o.InPlay || o.Down)).ToList();
+        var others = Known(s).ToList();
         var bodies = others.Select(o => (field.Stand(o.Where), o.Down ? Rules.Moving.OverFallen : Rules.Moving.Shoulders)).ToList();
         var taken = others.Select(o => o.Hex).ToHashSet();
 
@@ -71,6 +71,9 @@ public sealed partial class Battle
             _ => "Something is in the way",
         };
     }
+
+    /// <summary>Everybody else he knows to stand or lie somewhere, and goes round.</summary>
+    private IEnumerable<Soldier> Known(Soldier s) => _everyone.Where(o => o != s && (o.InPlay || o.Down) && (o.Side == s.Side || (o.Down ? KnownFallen(s.Side, o) : InViewOf(s.Side, o))));
 
     private void Stride(Soldier s, StrideOrder stride, MovePlan move)
     {
@@ -134,7 +137,7 @@ public sealed partial class Battle
     {
         if (s.Free is not { } feet) return steps;
         var here = new PathStep(s.Hex, feet, StanceCost(s, gait), s.Facing, StepKind.Walk) { Free = true };
-        var straight = steps.Count > 1 && steps[1] is { Kind: StepKind.Walk, Squeezes: null, Over: null } && FieldOf(s.Side).Open(feet, steps[1].Spot, Rules.Moving.Squeeze);
+        var straight = steps.Count > 1 && steps[1] is { Kind: StepKind.Walk, Squeezes: null, Over: null } && FieldOf(s.Side).Open(feet, steps[1].Spot, Rules.Moving.Squeeze) && !Known(s).Any(o => Sites.Plan.DistanceTo(feet.Plan, steps[1].Spot.Plan, Field.Stand(o.Where).Plan) < Rules.Moving.Shoulders);
         return steps.Skip(straight ? 1 : 0).Prepend(here).ToList();
     }
 

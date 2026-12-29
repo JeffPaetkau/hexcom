@@ -13,7 +13,8 @@ Everything is in `Hexcom.Rules.Battles` (the battle), `Hexcom.Rules.Grounds` (he
 | `OutpostRoster.Build(…, model, force)`, `Force` | the roster of the raid: `Trainees` (the default) or `Specialists`. Give it the same `MindModel` as the mind |
 | `Soldier` | one of your own, read only: hex, facing (compass degrees, any angle), stance, HP, `Ap`, `Bank`, weapon, `Alertness`, `Activity`, `Record` |
 | `Contact`, `Rung`, `MindReading` | what is known of an opponent, and of his mind |
-| `Order` and its kinds | `MoveOrder TurnOrder StanceOrder FireOrder DrawOrder KnifeOrder ReadyWeaponOrder OverwatchOrder ArmAmbushOrder SpringAmbushOrder ThrowOrder ThrowInOrder DoorOrder UseOrder CallOrder LeaveOrder DeclareOrder EndTurnOrder` |
+| `Where` | where somebody stands: his `Hex`, and `Free`, the spot, when that is not the hex's own place. A hex is one by itself |
+| `Order` and its kinds | `MoveOrder StrideOrder HaltOrder TurnOrder StanceOrder FireOrder DrawOrder KnifeOrder ReadyWeaponOrder OverwatchOrder ArmAmbushOrder SpringAmbushOrder ThrowOrder ThrowInOrder DoorOrder UseOrder CallOrder LeaveOrder DeclareOrder EndTurnOrder` |
 | `OrderPlan` | cost, points and bank left, refusal in the player's words, witnesses, and the move, shot or blast in detail |
 | `ReactionWindow`, `ReactionOffer`, `ReactionOption` | a moment waiting for answers |
 | `BattleEvent` and its kinds | what happened (Events.cs) |
@@ -77,6 +78,19 @@ Soldiers go in twelve directions: the six neighbours (1 m) and the six diagonals
 exact `Spot` for the feet, the `Tick` it is reached, the bearing and the kind (walk, vault, ladder, stairs, doorway). Draw the points; do
 not assume a hex every 5 ticks. Near a wall the spot is a little off the hex's centre, so bodies never stand in walls: use `Spot`, or
 `Field.Stand(hex)`, never `hex.Centre`.
+
+## Walking by hand
+
+`StrideOrder(Bearing, Metres = 0.25, Gait, KeepFacing)` takes him so far that way from wherever he stands, at any angle, up to 1 m an order. The first begins a walk, each
+further one lengthens it, `HaltOrder` (0 points) or any other order ends it.
+
+- **The plan** has the `Cost` in whole points, exact over the turn (a quarter of a metre is 1 or 2: do not multiply one), and in `Move` the `Steps` of at most 0.25 m, how many
+  `Metres` he really gets, and what `Stops` him short of what was asked. He slides along walls and round people. It is refused only if he gets nowhere.
+- **Refusals**: "The door is shut", "There is something to climb over" (offer the `MoveOrder` there), "Something is in the way", "Somebody is in the way", "Too steep",
+  "Not enough points", "He cannot run backwards", "Up to 1 m at a time"; for the halt "He is not walking".
+- **Events**: a `Stepped` with `Free` for each piece. Go by `FromSpot` and `ToSpot`; `From` and `To` are often one hex, and `Ticks` may be 0. One `MoveEnded` when the walk is over.
+- **Where he is**: `Field.Stand(soldier.Where)`, never `Field.Stand(soldier.Hex)`. A `MoveOrder` begins at his spot and costs what it takes him to get to the hexes; one to his
+  own hex puts him in its middle. `SideView.Report` and `ShotFrom` take a `Where`. What anybody remembers of an opponent stays a hex.
 
 ## Events
 
@@ -195,6 +209,10 @@ side by side.
   cannot be compared*: a higher one says that it plays better, not that the raid is easier.
 - Whoever runs into somebody he had not seen opens the door between them first, if there is one, and pays for it. He does not try the same hex again that turn: before, he
   could for nothing, and a bot did for ever.
+- Walking by hand, he is heard once a metre and asked about once a metre (who may answer it), as from hex to hex; looks go by the time they last. So small pieces are neither
+  safer nor more dangerous. What is left of a metre when he halts is heard then.
+- Whoever stands off his hex's middle can keep the next hex from others as well: nobody comes nearer to him than 0.55 m. A door is not shut on somebody in it.
+- `Minds.ByHand(mind)` walks another mind's squad by strides (or, with `hexes: true`, a hex an order), to compare raids. It is not a player of its own.
 - `MoveOrder.KeepFacing`: he goes with his eyes where they were, and does not turn to somebody he comes upon either. At a run only forward and aside, "He cannot run backwards".
 - The squad's turn order has every enemy in it who is on the ground and up (`TurnRules.EveryEnemyInOrder`, `SideView.StripComplete`). One never found is
   `StripEntry.Unfound`: no name, no role, `Soldier` below nought. `StripEntry.Key` lasts the raid, before and after he is found, and is drawn by lot, for ids go by post.
