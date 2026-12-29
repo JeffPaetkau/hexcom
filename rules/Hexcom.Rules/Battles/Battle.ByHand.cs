@@ -70,7 +70,7 @@ public sealed partial class Battle
     {
         var s = run.Subject;
         var (theirs, rate) = (FieldOf(s.Side.Other()), RateOf(s, run.Gait));
-        var bodies = _everyone.Where(o => o != s && (o.InPlay || o.Down) && (o.Side != s.Side || (o.Down ? KnownFallen(s.Side.Other(), o) : InViewOf(s.Side.Other(), o))))
+        var bodies = _everyone.Where(o => o != s && (o.InPlay && o.Side != s.Side || o.Down) && (o.Side != s.Side || (o.Down ? KnownFallen(s.Side.Other(), o) : InViewOf(s.Side.Other(), o))))
             .Select(o => (Field.Stand(o.Where), o.Down ? Rules.Moving.OverFallen : Rules.Moving.Shoulders)).ToList();
         var way = run.Steps.ToList();
         var last = way[^1];
@@ -122,6 +122,12 @@ public sealed partial class Battle
         var others = Known(s).ToList();
         var bodies = others.Select(o => (field.Stand(o.Where), o.Down ? Rules.Moving.OverFallen : Rules.Moving.Shoulders)).ToList();
         var taken = others.Select(o => o.Hex).ToHashSet();
+        var low = StanceOf(stride.Gait) == Stance.Crouching;
+        var mates = others.Where(o => o.Side == s.Side && !o.Down).Select(o => o.Stance == Stance.Crouching && !low
+            ? new Mate(o.Id, field.Stand(o.Where), Rules.Moving.NearLow, Passing.LeaningOver) : new Mate(o.Id, field.Stand(o.Where), Rules.Moving.Near, Passing.SideOn)).ToList();
+        var solid = others.Where(o => o.Side != s.Side || o.Down).Select(o => (field.Stand(o.Where), o.Down ? Rules.Moving.OverFallen : Rules.Moving.Shoulders)).ToList();
+        IReadOnlyList<MakesRoom> room = Array.Empty<MakesRoom>();
+        var by = false;
 
         var steps = new List<PathStep> { new(s.Hex, field.Stand(s.Where), stance, s.Facing, StepKind.Walk) { Free = s.Free is not null } };
 
@@ -131,7 +137,33 @@ public sealed partial class Battle
         var pieces = (int)Math.Ceiling(stride.Metres / Field.LongestPiece - 1e-6);
         for (var i = 0; i < pieces; i++)
         {
-            if (field.Glide(steps[^1].Where, stride.Bearing, stride.Metres / pieces, bodies, taken.Contains, out var stops) is not { } piece)
+            // One of ours in the way is gone round, or makes room.
+            var heading = stride.Bearing;
+            var here = field.Stand(steps[^1].Where);
+            if (field.InFront(here, stride.Bearing, mates) is { } mate)
+            {
+                if (field.Round(here, stride.Bearing, mate, bodies) is { } round) heading = round;
+                else if (here.Plan.DistanceTo(mate.At.Plan) < Rules.Moving.Shoulders + stride.Metres / pieces + 0.05)
+                {
+                    var before = sum;
+                    if (field.GetBy(steps[^1].Where, stride.Bearing, mate, s.Id, mates, solid, rate, spent => stance + Points(before + spent)) is { } passage)
+                    {
+                        if (passage.Paces[^1].Tick > s.Ap)
+                        {
+                            (dear, by) = (true, true);
+                            break;
+                        }
+
+                        steps.AddRange(passage.Paces.Select(p => new PathStep(p.To.Hex, p.To.Free!.Value, p.Tick, facing, StepKind.Walk) { Free = true, Squeezes = p.By, Room = p.By is null ? default : p.Room, Passing = p.Passing }));
+                        sum += passage.Paces[^1].Price;
+                        metres += passage.Paces.Sum(p => p.Metres);
+                        room = passage.Room;
+                        break;
+                    }
+                }
+            }
+
+            if (field.Glide(steps[^1].Where, heading, stride.Metres / pieces, bodies, taken.Contains, out var stops) is not { } piece)
             {
                 blocks = stops;
                 break;
@@ -144,10 +176,10 @@ public sealed partial class Battle
             steps.Add(new PathStep(piece.To.Hex, piece.To.Free!.Value, stance + ticks, facing, StepKind.Walk) { Free = true });
         }
 
-        if (steps.Count == 1) return dear ? No(stride, "Not enough points") with { Cost = s.Ap + 1, ApAfter = -1, BankAfter = 0 } : No(stride, Words(blocks));
+        if (steps.Count == 1) return dear ? No(stride, by ? "Not enough points to get by" : "Not enough points") with { Cost = s.Ap + 1, ApAfter = -1, BankAfter = 0 } : No(stride, Words(blocks));
 
         var plan = Going(s, stride, new MoveOrder(steps[^1].Hex, stride.Gait, KeepFacing: true), steps);
-        return plan with { Move = plan.Move! with { Metres = metres, Exactly = sum, Stops = dear ? "Not enough points" : blocks == Blocks.Nothing ? null : Words(blocks) } };
+        return plan with { Move = plan.Move! with { Metres = metres, Exactly = sum, Room = room, Stops = dear ? by ? "Not enough points to get by" : "Not enough points" : blocks == Blocks.Nothing ? null : Words(blocks) } };
 
         // What the turn's walks come to with this, less what they had come to before it.
         int Points(double more) => (int)(Math.Round(s.Walked + more, MidpointRounding.AwayFromZero) - Math.Round(s.Walked, MidpointRounding.AwayFromZero));
@@ -171,7 +203,7 @@ public sealed partial class Battle
         s.Walked += move.Exactly;
         s.Swivel = Math.Min(Rules.Moving.TurnsPerMetre, Math.Max(0, s.Swivel - Bearing.Apart(s.Facing, move.Steps[^1].Facing)) + Rules.Moving.TurnsPerMetre * move.Metres);
 
-        Go(new Running(s, Clock, move.Steps) { Gait = stride.Gait, ByHand = true, Asked = WalkOf(s).Asked, Declined = WalkOf(s).Declined }, stride.Bearing, true);
+        Go(new Running(s, Clock, move.Steps) { Gait = stride.Gait, ByHand = true, Room = move.Room, Asked = WalkOf(s).Asked, Declined = WalkOf(s).Declined }, stride.Bearing, true);
     }
 
     /// <summary>He has gone a piece: once a metre he is heard, like whoever goes from hex to hex.</summary>
@@ -200,6 +232,17 @@ public sealed partial class Battle
         => Opponents(s).FirstOrDefault(o => o.InPlay && (o.Hex == to.Hex || Field.Stand(o.Where).DistanceTo(to.Spot) < Rules.Moving.Shoulders - 0.05));
 
     private Soldier? LiesAt(Spot at) => _everyone.FirstOrDefault(o => o.Down && Field.Stand(o.Where).DistanceTo(at) < Rules.Moving.OverFallen - 0.05);
+
+    /// <summary>Stopped by somebody unseen while he was getting by a friend, he goes back to where there was room for both.</summary>
+    private void BackToRoom(Soldier s)
+    {
+        if (_running is not { } run || run.Steps.Count == 0) return;
+        bool Room(Where at) => !_everyone.Any(o => o != s && o.InPlay && o.Side == s.Side && Field.Stand(o.Where).DistanceTo(Field.Stand(at)) < Rules.Moving.Shoulders - 0.02);
+        if (Room(s.Where) || run.Steps.Take(run.At + 1).LastOrDefault(p => Room(p.Where)) is not { } last) return;
+        var (from, was) = (Field.Stand(s.Where), s.Hex);
+        s.Where = last.Where;
+        Note(new Stepped(s.Id, was, last.Hex, from, last.Spot, StepKind.Walk, s.Stance, s.Facing, 2, InViewOf(s.Side.Other(), s)) { Free = true, Squeezes = Friends(s).MinBy(f => Field.Stand(f.Where).DistanceTo(from))?.Id }, s.Side.Flag());
+    }
 
     /// <summary>He was stopped: what he has not spent he has again.</summary>
     private static void GiveBack(Running run, int points)
