@@ -36,6 +36,7 @@ public sealed class CommandLine
         Size = Text("--size") == "1080" ? new Vector2I(1920, 1080) : Text("--size") == "4k" ? new Vector2I(3840, 2160) : new Vector2I(1600, 900);
         Measure = Has("--measure");
         Stalls = Has("--stalls");
+        Tell = Has("--tell");
         Force = Text("--force") switch { "trainees" => 0, "specialists" => 1, _ => null };
         Difficulty = Text("--difficulty") switch { "easy" => 0, "hard" => 2, "normal" => 1, _ => null };
         Way = Text("--way");
@@ -134,6 +135,9 @@ public sealed class CommandLine
 
     /// <summary>Print every frame that took over 25 ms, with what was in it: see <see cref="Game.Stalls"/>.</summary>
     public bool Stalls { get; }
+
+    /// <summary>Write to the log what is shown, as when somebody plays.</summary>
+    public bool Tell { get; }
 
     public bool SkipBriefing { get; }
 
