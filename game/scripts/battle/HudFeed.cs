@@ -359,7 +359,7 @@ public sealed partial class HudFeed
     {
         if (Tossed() is not { } plan) return null;
         var walk = Walk() is { Allowed: true } way ? way.Cost : (int?)null;
-        if (plan.Blast is not { } blast) return new BlastView { Cost = plan.Cost, Elsewhere = _intent.ThrowsFrom is not null, Refusal = plan.Far is { } far ? $"Too far to go by {(far.Short == 1 ? "1 point" : $"{far.Short} points")}" : plan.Refusal ?? "He cannot throw there" };
+        if (plan.Blast is not { } blast) return new BlastView { In = AtDoor(plan), Cost = plan.Cost, Elsewhere = _intent.ThrowsFrom is not null, Refusal = plan.Far is { } far ? $"Too far to go by {(far.Short == 1 ? "1 point" : $"{far.Short} points")}" : plan.Refusal ?? "He cannot throw there" };
         return new BlastView
         {
             Elsewhere = _intent.ThrowsFrom is not null, Walk = walk,
@@ -367,7 +367,7 @@ public sealed partial class HudFeed
             Cost = plan.Cost, Refusal = plan.Refusal, Warning = plan.Warning, FallsShort = (float)blast.Landings.Where(l => l.FallsShort).Sum(l => l.Chance),
             Caught = blast.Victims.Select(v => new BlastCatch(_stage.NameOf(v.Soldier),
                 _stage.IsOurs(v.Soldier), v.Least, v.Most, (float)v.Chance, (float)v.DownChance, !_stage.IsOurs(v.Soldier) && _stage.Best(v.Soldier) is null or { InView: false }) { SeenAgo = Ago(v.Soldier) }).ToList(),
-            GivesAway = Warned(plan) is { } warned ? new[] { warned } : Array.Empty<GivesAway>(),
+            GivesAway = Warned(plan) is { } warned ? new[] { warned } : Array.Empty<GivesAway>(), In = AtDoor(plan),
         };
     }
 
@@ -379,7 +379,7 @@ public sealed partial class HudFeed
     {
         if (Tossed() is not { } plan) return null;
         var walk = Walk() is { Allowed: true } way ? way.Cost : (int?)null;
-        if (plan.Smoke is not { } smoke) return new SmokeView { Cost = plan.Cost, Elsewhere = _intent.ThrowsFrom is not null, Refusal = plan.Far is { } far ? $"Too far to go by {(far.Short == 1 ? "1 point" : $"{far.Short} points")}" : plan.Refusal ?? "He cannot throw there" };
+        if (plan.Smoke is not { } smoke) return new SmokeView { In = AtDoor(plan), Cost = plan.Cost, Elsewhere = _intent.ThrowsFrom is not null, Refusal = plan.Far is { } far ? $"Too far to go by {(far.Short == 1 ? "1 point" : $"{far.Short} points")}" : plan.Refusal ?? "He cannot throw there" };
         return new SmokeView
         {
             Elsewhere = _intent.ThrowsFrom is not null, Walk = walk,
@@ -387,7 +387,7 @@ public sealed partial class HudFeed
             Cost = plan.Cost, Refusal = plan.Refusal, ThinsRound = smoke.ThinsRound, GoneRound = smoke.GoneRound, FallsShort = (float)smoke.Landings.Where(l => l.FallsShort).Sum(l => l.Chance),
             Cuts = smoke.Cuts.Select(c => new SmokeCut(_stage.NameOf(c.Own), _stage.NameOf(c.Enemy),
                 (float)c.Before, (float)c.After, c.Hidden, _stage.Best(c.Enemy) is null or { InView: false }) { SeenAgo = Ago(c.Enemy) }).ToList(),
-            GivesAway = Warned(plan) is { } warned ? new[] { warned } : Array.Empty<GivesAway>(),
+            GivesAway = Warned(plan) is { } warned ? new[] { warned } : Array.Empty<GivesAway>(), In = AtDoor(plan),
         };
     }
 

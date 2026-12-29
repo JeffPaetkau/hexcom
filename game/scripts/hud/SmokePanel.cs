@@ -30,6 +30,9 @@ public sealed record SmokeView
     public bool Leaning { get; init; }
     public IReadOnlyList<GivesAway> GivesAway { get; init; } = Array.Empty<GivesAway>();
 
+    /// <summary>Set when it goes in at a shut door.</summary>
+    public DoorThrow? In { get; init; }
+
     /// <summary>Why it cannot be thrown there. The panel then shows this instead.</summary>
     public string? Refusal { get; init; }
 }
@@ -72,14 +75,14 @@ public partial class SmokePanel : ThrowPanel
             var kinds = shown.Select(c => c.Hidden).Distinct().Count();
             height += kinds * 20 + shown.Count * Row + (v.Cuts.Count > Rows ? 20 : 0) + 6 * kinds;
         }
-        return height + (Lines(v) > 0 ? Lines(v) * 19 + 14 : 4) + Foot;
+        return height + (Lines(v) > 0 ? Lines(v) * 19 + 14 : 4) + TallOf(v.In) + Foot;
     }
 
     protected override void Paint()
     {
         if (_shown is not { } v) return;
-        this.Words(new Vector2(Pad, 9), Titled(v.Name, v.Elsewhere), Strong, 18, Ink);
-        if (v.Refusal is { } no) { PaintRefusal(no, v.Elsewhere); return; }
+        this.Words(new Vector2(Pad, 9), Titled(v.Name, v.Elsewhere, v.In), Strong, 18, Ink);
+        if (v.Refusal is { } no) { PaintRefusal(no, v.Elsewhere, v.In); return; }
 
         var y = 38f;
         var shown = Order(v);
@@ -108,7 +111,7 @@ public partial class SmokePanel : ThrowPanel
         if (v.Cuts.Count > 0) PaintLine(ref y, "Works both ways: you see less too", Soft);
         if (v.FallsShort >= WorthSaying) PaintLine(ref y, $"{Percent(v.FallsShort)} to catch on something first", Amber);
         foreach (var away in v.GivesAway) PaintAway(ref y, away);
-        PaintThrow(v.Cost, Ink, v.Elsewhere, v.Walk);
+        PaintThrow(v.Cost, Ink, v.Elsewhere, v.Walk, v.In);
     }
 
     /// <summary>"Reyes from Tower watch", which with the word over it is a sentence.</summary>
