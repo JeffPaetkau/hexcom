@@ -72,6 +72,19 @@ public class ComradesTests
     }
 
     [Fact]
+    public void Smoke_by_the_core_that_others_told_of_does_not_confound_a_guard_who_knows_of_no_trouble()
+    {
+        var level = MindModel.Normal;
+        var battle = new Battle(Station, OutpostRoster.Build(Station, 5, force: Force.Trainees), 5, level.Rules(RuleBook.Default, null));
+        var core = battle.Mission.CoreAt!.Value;
+        battle.Grow(battle.Everyone[0], core, battle.Clock);
+        battle.FieldOf(Side.Hostile).SetCloud(battle.Field.Clouds.Single());
+        var hale = battle.Everyone.First(s => s.Name == "Hale");
+        var mind = new HostileMind(5, level);
+        Assert.NotNull(mind.Decide(battle.View(Side.Hostile), hale));
+    }
+
+    [Fact]
     public void A_patrolman_waits_for_the_one_who_fell_then_goes_back_and_finds_him()
     {
         // He has fallen some way behind, where the other cannot hear it, and lies in the open by the north fence.
