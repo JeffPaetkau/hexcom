@@ -1,7 +1,9 @@
 shader_type spatial;
 // Gas: heavier than air and never a cloud. It lies along the floor to the shin, creeps out from where the can fell, stands higher against walls and in door frames where it has
 // nowhere to go, and over it there is only a stain in the air. Whoever stands in it is seen through it. Its plan is a drawn shape, as for smoke.
-render_mode cull_front, depth_test_disabled, depth_draw_never, diffuse_lambert_wrap, specular_disabled;
+render_mode cull_front, depth_test_disabled, depth_draw_never, specular_disabled;
+
+#include "fx_lit.gdshaderinc"
 
 uniform sampler2D shape : filter_linear, repeat_disable;    // r: metres inside its edge on the plan. g: height of its floor over the base
 uniform sampler3D billows : filter_linear, repeat_enable;
@@ -14,6 +16,7 @@ uniform float density = 1.0;        // 1 in a room, 0.4 in the open
 uniform float grown = 1.0;          // 0 only just let off, 1 as far as it gets
 uniform float going = 0.0;          // 0 whole, 1 all gone
 uniform float age = 0.0;
+uniform vec3 sun = vec3(-0.847, 0.375, 0.377);  // the way to it
 uniform vec2 floors = vec2(-1.5, 1.5);  // lowest and highest floor in it, over the base
 uniform vec3 tint : source_color = vec3(0.65, 0.68, 0.45);
 
@@ -66,7 +69,11 @@ void fragment() {
 	if (body < 0.004) discard;
 
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-	LIGHT_VERTEX = (VIEW_MATRIX * vec4(eye + way * max(to - 0.3, from), 1.0)).xyz;
+	vec3 skin = eye + way * max(to - 0.3, from);
+	LIGHT_VERTEX = (VIEW_MATRIX * vec4(skin, 1.0)).xyz;
+	// What stands higher towards the sun, against a wall or in a tongue of it, takes the sun from the rest.
+	sunlit = exp(-1.1 * (thickness(skin + sun * 0.3) + thickness(skin + sun * 0.8)));
+	thin = 1.0 - body;
 	ALBEDO = tint;
 	ROUGHNESS = 1.0;
 	// However much of it one looks through, a man in it is not lost.

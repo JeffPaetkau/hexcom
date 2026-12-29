@@ -213,7 +213,8 @@ internal sealed partial class Glow : OmniLight3D, IPiece
     private float _age, _lasts, _power, _fade;
     private bool _seen;
 
-    public Glow() { Visible = false; ShadowEnabled = false; }
+    // Not in the air of the rooms: that is smoothed over a dozen frames, and a flash of one frame would hang in it for all of them.
+    public Glow() { Visible = false; ShadowEnabled = false; LightVolumetricFogEnergy = 0f; }
 
     public void Begin(Vector3 at, Color tint, float power, float reach, float lasts, float fade = 2f, bool shadows = false)
     {

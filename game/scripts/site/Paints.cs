@@ -99,6 +99,8 @@ internal sealed class Paints
         Field.RenderPriority = 2;
         Wire = Of("site_wire");
         Glass = Of("site_glass");
+        // Before smoke, which goes at -1: drawn after it a pane or a fence behind a cloud stood out in front of it.
+        Wire.RenderPriority = Glass.RenderPriority = -2;
     }
 
     /// <summary>A floor painted this colour.</summary>

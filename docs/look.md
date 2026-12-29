@@ -33,6 +33,9 @@ the game away first is the next thing to mend. The same for sound with the eyes 
 - **A shot** is one frame of light and a flat wisp, and nothing stays in the air: few rounds burn, and those are a short streak for one to three frames. What it
   hits gives its own dust and chips that fall. Who shot at whom is for the HUD to say.
 - **Gas is not smoke** [Jeff]: shin-deep on the floor, creeping out from a small hissing can, faintly yellow-green, higher in corners and door frames. A man in it is seen.
+- **The air of a room** has a little dust in it: the sun falling in by a window or an open door is just seen, and so is the glow about a lamp. Whoever notices it
+  as an effect has been shown too much. None in the open. It is the engine's volumetric fog, kept to the rooms (`RoomAir`): 0.3 ms at 4K, 0.6 to 1.0 with four views.
+- **Smoke, gas and dust are lit from one side**: bright towards the sun, a lamp or a flash, dark away from it, with a bright rim against the light. How much they hide does not hang on it.
 - What the player must know (marks on the ground, lines, names) is thin, sparing and plainly laid over the picture, never pretending to be part of it.
 
 ## Sound

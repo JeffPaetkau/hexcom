@@ -195,6 +195,13 @@ public partial class RaidScene : Node3D
         if (_asked.Trials) AddChild(new Trials(_site, new Trials.Marks_(on => _marks.Visible = on), _cast, _hud, GetViewport()));
         if (_asked.FourTest) AddChild(new FourTest(() => _cast.All.Where(a => a.Side == Side.Player).OrderBy(a => a.Id).ToList(), GetTree(), "E:/hexcom/shots/four.png"));
         if (_asked.UnseenTest) TestUnseen();
+        if (_asked.AirTest) GetTree().CreateTimer(_asked.Settle).Timeout += () => AddChild(new AirTest(_site, _effects, _solids, _asked.Shots, _asked.AirFire));
+        if (_asked is { AirTest: true, Focus: { } spot, Yaw: { } turn } && _cast.Of(_stage.Active ?? -1) is { } stood)
+        {
+            stood.Feet = new Vector3(spot.X, _site.HeightAt(spot.X, spot.Y), spot.Y);
+            stood.Bearing = stood.Wanted = turn;
+            _head.Settle();
+        }
         if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation, Leave) { Playing = () => _playback, Four = () => _quarters });
     }
 
@@ -397,9 +404,9 @@ public partial class RaidScene : Node3D
         _playback.GoesOn = who => _intent.Walking && _stage.Active == who;
         _playback.ByKeys = who => _bot is null && _intent.Keyed && _stage.Active == who;
         if (!_asked.Headless) _quarters.Warm();
-        if (_asked is { AsGas: true, Smoke: not null } && _battle.Active is { } up)
+        if (_asked is { AsGas: true, Smoke: not null, AirTest: false } && _battle.Active is { } up)
             _playback.SetSmoke(new[] { Puff(field, new Vector2((float)up.Hex.Centre.X, (float)up.Hex.Centre.Z) + new Vector2(Bearings.Ahead((float)up.Facing).X, Bearings.Ahead((float)up.Facing).Z) * 2.6f) }, true);
-        else _playback.SetSmoke(_asked.Smoke is { } puff ? new[] { Puff(field, puff) } : _referee.View.Field.Clouds);
+        else _playback.SetSmoke(_asked.Smoke is { } puff ? new[] { Puff(field, puff) } : _referee.View.Field.Clouds, _asked is { AsGas: true, AirTest: true });
         Frame();
         ApplySettings();
     }
