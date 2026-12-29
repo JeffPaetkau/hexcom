@@ -165,8 +165,9 @@ internal sealed class Fighter
     {
         var walk = new MoveOrder(intent.End);
         if (Pace != Gait.Run) return new MoveOrder(intent.End, Pace);
-        if (intent.Target is null || intent.ShootFirst || me.Weapon.Mode(intent.Mode) is not { } mode) return walk with { Gait = Gait.Run };
-        var needs = me.Stats.Costs.Shot(mode.Ap) + (intent.ShootStance == Stance.Standing ? 0 : 8) + (intent.EndStance == intent.ShootStance ? 0 : 8);
+        // With nobody to shoot at from there he still wants to be able to when he is: enough left that the bank buys a quick shot.
+        var mode = intent.Target is null || intent.ShootFirst ? null : me.Weapon.Mode(intent.Mode);
+        var needs = mode is null ? _model.ShotKept : me.Stats.Costs.Shot(mode.Ap) + (intent.ShootStance == Stance.Standing ? 0 : 8) + (intent.EndStance == intent.ShootStance ? 0 : 8);
         return view.Plan(walk) is { Allowed: true } plan && plan.ApAfter >= needs ? walk : walk with { Gait = Gait.Run };
     }
 

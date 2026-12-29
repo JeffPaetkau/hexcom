@@ -86,6 +86,24 @@ public class ThrowInTests
     }
 
     [Fact]
+    public void After_a_throw_he_faces_where_he_aimed_and_not_where_it_came_down()
+    {
+        var astray = 0;
+        for (var far = 8; far <= 18; far++)
+        {
+            var battle = AtTheDoor(Hut(open: false), Guard(-20, 20, 180));
+            var aimed = At(battle, 2.7, -far);
+            battle.Commit(new ThrowOrder(aimed, GrenadeKind.Smoke));
+            Settle(battle);
+            var landed = battle.View(Side.Player).EventsFrom(0).OfType<GrenadeThrown>().Single().To.Plan;
+            if (landed.DistanceTo(aimed.Point()) > 0.5) astray++;
+            Assert.Equal(Bearing.Of(battle.Everyone[0].Hex, aimed)!.Value, battle.Everyone[0].Facing, 3);
+        }
+
+        Assert.True(astray > 0, "every one came down where it was aimed: this tests nothing");
+    }
+
+    [Fact]
     public void Smoke_thrown_in_stays_in()
     {
         var battle = AtTheDoor(Hut(open: false), Guard(-20, 20, 180));
@@ -180,6 +198,23 @@ public class ThrowInTests
         Assert.True(Assert.Single(known.In!.Inside) is { Soldier: 1, InView: false, StillThere: > 0.5 });
         Assert.False(known.Door!.Unseen);
         Assert.Contains(known.Gas!.Inside, v => v.Soldier == 1 && v.OutCold > 0.5);
+    }
+
+    [Fact]
+    public void Past_the_corner_of_the_house_is_not_behind_its_door()
+    {
+        // He stands at the door and to one side of it, somebody is looking at him from there, and smoke outside would hide him best.
+        var battle = On(Hut(open: false), null, Ours(3.6, -1.3, 90) with { Smokes = 1 }, Guard(6, -14, 180));
+        Study(battle);
+        while (battle.Active!.Id != 0) battle.Commit(new EndTurnOrder());
+        var outside = At(battle, 5, -3.2);
+        Assert.Equal("That is not behind the door", battle.Plan(new ThrowInOrder("d", outside, GrenadeKind.Smoke)).Refusal);
+        foreach (var kind in new[] { GrenadeKind.Smoke, GrenadeKind.Gas })
+        {
+            var best = battle.View(Side.Player).BestThrowIn("d", kind);
+            Assert.True(best.Allowed, best.Refusal);
+            Assert.Equal("hut", battle.Field.BuildingAt(((ThrowInOrder)best.Order).At)?.Id);
+        }
     }
 
     [Fact]

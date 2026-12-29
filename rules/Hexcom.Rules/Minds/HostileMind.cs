@@ -187,6 +187,9 @@ public sealed partial class HostileMind : IMind
                     var struck = new Point(g.End.X, g.End.Z).Hex();
                     _net.ShotOver(struck, view.Round, 12, Witnesses(view, struck));
                     break;
+                case SmokeGrew:
+                    _net.Smoke();
+                    break;
                 case WentDown d:
                     if (_heads.TryGetValue(d.Soldier, out var fallen))
                     {
@@ -281,7 +284,7 @@ public sealed partial class HostileMind : IMind
         var contacts = view.ContactsOf(me.Id).Where(c => c.Rung >= Rung.Suspicious).ToList();
         Weigh(view, me, head, contacts);
         var threats = contacts.Select(Threat.From).ToList();
-        var errand = _net.For(view, me);
+        var errand = _net.For(view, me) ?? _net.Smoked(view, me);
         Pace(Paced(view, me, head, contacts, errand));
 
         if (SquadBot.OutOfGas(view, me) is { } air) return new Act(air, Activity.FallingBack, "choking, getting out of the gas");
@@ -307,9 +310,13 @@ public sealed partial class HostileMind : IMind
     /// On his round he walks, and looking for somebody too, for he wants to see and hear. He runs once there is an alarm or shooting, and to give
     /// the alarm.
     /// </summary>
-    private static Gait Paced(SideView view, Soldier me, Head head, List<Contact> contacts, Errand? errand)
-        => head.Mood == Mood.Fighting || errand is { Job: Job.Alarm } || (errand is not null && (view.Mission.AlarmRaised || me.Alertness == Alertness.Combat))
-           || contacts.Any(c => c.InView && c.Rung >= Rung.Alerted) ? Gait.Run : Gait.Walk;
+    private Gait Paced(SideView view, Soldier me, Head head, List<Contact> contacts, Errand? errand)
+    {
+        if (errand is { Job: Job.Alarm } || errand is { Job: Job.GuardCore } && _net.Smoked(view, me) is not null) return Gait.Run;
+        var fight = head.Mood == Mood.Fighting || (errand is not null && (view.Mission.AlarmRaised || me.Alertness == Alertness.Combat)) || contacts.Any(c => c.InView && c.Rung >= Rung.Alerted);
+        if (!fight) return Gait.Walk;
+        return errand is { } e && (_lay.Walk(me.Hex, e.Where) ?? 99) < Model.WalksUnder ? Gait.Walk : Gait.Run;
+    }
 
     private void Pace(Gait gait) => _mover.Pace = _fighter.Pace = gait;
 

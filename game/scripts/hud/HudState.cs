@@ -133,6 +133,10 @@ public sealed record SoldierView
     /// <summary>What a stride costs him as he stands now, for the words: creeping costs more than walking.</summary>
     public double StrideCost { get; init; } = 5;
 
+    /// <summary>What he lacks in this turn for having run far in his last, and what he will lack in his next for having run far in this.</summary>
+    public int TiredBy { get; init; }
+    public int TiresBy { get; init; }
+
     public int Hp { get; init; }
     public int HpMax { get; init; }
     public HudStance Stance { get; init; }
@@ -387,6 +391,9 @@ public sealed record HexView
 
     /// <summary>With something to throw in hand: whether the throw would clear from there, and what is said of it.</summary>
     public (string Words, bool Clears)? Throw { get; init; }
+
+    /// <summary>What he pays for the way only later: "Long run: 20 AP fewer next turn".</summary>
+    public string? Tires { get; init; }
 
     /// <summary>Why he cannot go, or a warning worth a line ("in his overwatch arc"). Null for neither.</summary>
     public string? Note { get; init; }

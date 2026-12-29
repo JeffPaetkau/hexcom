@@ -43,6 +43,9 @@ internal sealed class Head
     public Hex Home;
     public double HomeFacing;
 
+    /// <summary>The round of his last walk by the core, and how far he is with it.</summary>
+    public int Strolled = -1, Leg;
+
     /// <summary>What he is doing tonight: a sentry who has been relieved is off duty, and the one who relieved him is not.</summary>
     public Role Duty;
     public IReadOnlyList<Place> Route = Array.Empty<Place>();

@@ -59,11 +59,14 @@ public sealed partial class Battle
     private Soldier? InDoorway(string doorId, Func<Soldier, bool> counts)
         => _everyone.FirstOrDefault(o => (o.InPlay || o.Down) && Field.ToDoor(doorId, Field.Stand(o.Hex).Plan) < InTheDoorway && counts(o));
 
-    /// <summary>Whether a place is on the other side of the line a door hangs on.</summary>
+    /// <summary>
+    /// Whether a place is behind a door: on the other side of the line it hangs on, and in there. That line goes on past the corner of the house, and out there
+    /// nothing is behind it.
+    /// </summary>
     private bool Beyond(Door door, Point from, Hex at)
     {
         double Side(Point p) => (door.B.X - door.A.X) * (p.Z - door.A.Z) - (door.B.Z - door.A.Z) * (p.X - door.A.X);
-        return Side(from) * Side(Field.Stand(at).Plan) < 0;
+        return Side(from) * Side(Field.Stand(at).Plan) < 0 && Field.BuildingAt(at) == Field.BuildingAt(Field.Beyond(door.Id, from, 1).Hex());
     }
 
     /// <summary>See <see cref="SideView.BestThrowIn"/>.</summary>
@@ -74,6 +77,7 @@ public sealed partial class Battle
         var feet = Field.Stand(s.Hex).Plan;
         var field = FieldOf(s.Side);
         var behind = field.Nearest(Field.Beyond(doorId, feet, 2)) ?? s.Hex;
+        var room = field.Suppose(doorId, false, () => GasFrom(field, behind)).Covers.ToHashSet();
         var best = Plan(new ThrowInOrder(doorId, behind, kind));
         if (best.Throw is null && best.Refusal is { } why && !why.EndsWith("in the way", StringComparison.Ordinal)) return best;
 
@@ -83,7 +87,7 @@ public sealed partial class Battle
         for (var r = -6; r <= 6; r++)
         {
             var at = new Hex(behind.Q + q, behind.R + r);
-            if (at == behind || !field.CanStand(at) || at.Point().DistanceTo(middle) > 6 || !Beyond(door, feet, at)) continue;
+            if (at == behind || !room.Contains(at) || !field.CanStand(at) || at.Point().DistanceTo(middle) > 6 || !Beyond(door, feet, at)) continue;
             var plan = Plan(new ThrowInOrder(doorId, at, kind));
             if (plan.Throw is not null && Worth(plan) is var w && w > worth + 1e-6) (best, worth) = (plan, w);
         }

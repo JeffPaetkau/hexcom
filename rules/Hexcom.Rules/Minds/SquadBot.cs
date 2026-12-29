@@ -67,7 +67,11 @@ public sealed partial class SquadBot : IMind
         _turns[me.Id] = turn;
         if (turn.Orders > 12) return new EndTurnOrder();
         Hear(view);
-        var (order, why) = Next(view, me, ref turn);
+        var moves = turn.Moves;
+        var next = Next(view, me, ref turn);
+        var (order, why) = IntoRooms(view, me, next);
+        // What comes before going in does not count against going in.
+        if (!ReferenceEquals(order, next.Item1)) turn.Moves = moves;
         _turns[me.Id] = turn;
         Trace.Think(view, me, _loud ? "Loud" : "Quiet", order, why, "");
         return order;
@@ -102,7 +106,7 @@ public sealed partial class SquadBot : IMind
     {
         var squad = view.Own.Where(s => s.InPlay).ToList();
         var mates = squad.Where(s => s.Id != me.Id).ToList();
-        _mover.Pace = _fighter!.Pace = _rash || (_loud && (me.CarriesCore || Hurry(view))) ? Gait.Run : Gait.Walk;
+        _mover.Pace = _fighter!.Pace = _rash || (_loud && (view.Mission.Core != CoreState.InPlace || Hurry(view))) ? Gait.Run : Gait.Walk;
         var threats = view.Contacts.Select(c =>
         {
             // The bot may use what any of its people see, but he fires only at what he sees himself.
@@ -184,10 +188,9 @@ public sealed partial class SquadBot : IMind
         {
             turn.Moves++;
             // In dead ground, with nobody near enough to hear him, he walks. Creeping everywhere takes all night.
-            var low = !_rash && !me.CarriesCore && InSightOfThem(view, me.Hex.Point())
-                      && threats.Any(t => _lay.Metres(t.At, me.Hex) < 16 || (_lay.Metres(t.At, me.Hex) < 50 && _lay.Exposure(t.At, Stance.Standing, me.Hex, Stance.Standing) > 0.1));
-            low |= !_loud && !_rash && _approach?.Low == true && _leg < _way.Count;
-            var gait = low ? Gait.Crouched : _mover.Pace;
+            var low = !_rash && !me.CarriesCore && InSightOfThem(view, me.Hex.Point()) && Exposed(view, me, threats);
+            low |= !_loud && !_rash && _approach?.Low == true && _leg < _way.Count && InSightOfThem(view, me.Hex.Point());
+            var gait = low ? Gait.Crouched : !InSightOfThem(view, me.Hex.Point()) && threats.All(t => _lay.Metres(t.At, me.Hex) > 35) ? Gait.Run : _mover.Pace;
             var spend = _rash ? me.Ap : me.CarriesCore ? me.Ap - 10 : me.Ap - 30;
             var leg = _mover.Covered(view, me, goal, spend, threats, mates, 1.5, gait);
             if (gait == Gait.Walk && _loud && leg is { } far && _mover.Open(Mover.Way(view, far, gait), threats) > 3) gait = Gait.Run;
@@ -196,6 +199,10 @@ public sealed partial class SquadBot : IMind
 
         return Finish(view, me, threats, goal);
     }
+
+    /// <summary>One of those we know of could hear him walk, or see him if he looked.</summary>
+    private bool Exposed(SideView view, Soldier me, List<Threat> threats)
+        => threats.Any(t => _lay!.Metres(t.At, me.Hex) < 10 || (_lay.Metres(t.At, me.Hex) < 50 && _lay.Exposure(t.At, Stance.Standing, me.Hex, Stance.Standing) > 0.1));
 
     /// <summary>From the outer rocks inwards somebody might be looking, whether or not we know of him.</summary>
     private static bool InSightOfThem(SideView view, Point p) => view.Field.BuildingAt(p.Hex()) is null && p.X > -42 && p.X < 56;
@@ -324,7 +331,13 @@ public sealed partial class SquadBot : IMind
             turn.Moves++;
             if (_lay!.Walk(me.Hex, ground) is > 11)
             {
-                if (_mover.Covered(view, me, ground, me.Ap - 12, threats, mates, 1.2, Gait.Crouched) is { } leg && Can(view, new MoveOrder(leg, Gait.Crouched))) return (new MoveOrder(leg, Gait.Crouched), "comes up");
+                // Nobody creeps where nobody can see or hear him.
+                var gait = Exposed(view, me, threats) ? Gait.Crouched : Gait.Walk;
+                if (_mover.Covered(view, me, ground, me.Ap - 12, threats, mates, 1.2, gait) is { } leg)
+                {
+                    if (gait == Gait.Walk && _mover.Open(Mover.Way(view, leg, gait), threats) > 2) gait = Gait.Crouched;
+                    if (Can(view, new MoveOrder(leg, gait))) return (new MoveOrder(leg, gait), "comes up");
+                }
             }
             else if (near.Count > 0)
             {

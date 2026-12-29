@@ -68,6 +68,7 @@ public sealed class CommandLine
         UnseenTest = Has("--unseen-test");
         AirTest = Has("--air-test");
         AirFire = Text("--air-test") == "fire";
+        Other = Pair("--other");
         Behind = Has("--behind") || Has("--step-test") || Has("--four-test") || Has("--look-test") || Has("--ride-test");
         CameraWatch = Has("--camera-watch") || (Has("--four-test") || Has("--look-test") || Has("--step-test")) && DisplayServer.GetName() == "headless";
         NoHud = Has("--no-hud");
@@ -172,6 +173,9 @@ public sealed class CommandLine
 
     /// <summary>What light in the air costs, with a scenario: see <see cref="Play.AirTest"/>. With <c>fire</c> after it somebody shoots meanwhile; with <c>--focus</c> and <c>--yaw</c> whoever is up stands there.</summary>
     public bool AirTest { get; }
+
+    /// <summary>With it: one of theirs stands there too.</summary>
+    public Vector2? Other { get; }
 
     public bool AirFire { get; }
 

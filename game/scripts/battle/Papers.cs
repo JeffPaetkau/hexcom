@@ -34,7 +34,7 @@ public static class Papers
         Objectives = new[] { "Take the data core from the command block", "Get it out by any of the three exits", "Bring everybody home" },
         WaysIn = new[]
         {
-            In(site, 3, "A", "gate", "Front gate", "The gate and the tower watch it", "Up the road from block to block, three pairs of eyes, most of the garrison close by.",
+            In(site, 3, "A", "gate", "Front gate", "The hard way, and the watched one", "Up the road from block to block, three pairs of eyes, most of the garrison close by.",
                 (-19.1f, 36.2f), (-16.9f, 37.3f), (-13.5f, 39), (-5.5f, 32.5f), (4.8f, 25.7f), (6.5f, 5), (6.5f, -8.5f), (4, -9.5f), (2.5f, -12.7f), (4, -15), (3.4f, -17.3f)),
             In(site, 2, "B", "gap", "Gap in the fence", "Between the generator and the barracks", "Nobody watches it, but it opens beside the barracks. The generator is on the way.",
                 (-38.5f, -26), (-31.4f, -12), (-30.4f, -10.7f), (-20, -11), (-7, -12), (3.5f, -14.5f), (3.4f, -17.3f)),
@@ -84,7 +84,7 @@ public static class Papers
         };
 
     public static string Rounds(int count)
-        => (count is > 0 and < 13 ? new[] { "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve" }[count - 1] : $"{count}") + (count == 1 ? " round" : " rounds");
+        => (count is > 0 and < 16 ? new[] { "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen" }[count - 1] : $"{count}") + (count == 1 ? " round" : " rounds");
 
     public static PlanMap PlanOf(Site site)
     {

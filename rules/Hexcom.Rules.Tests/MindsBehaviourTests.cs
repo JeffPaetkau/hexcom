@@ -351,6 +351,47 @@ public class MindsBehaviourTests
     }
 
     [Fact]
+    public void The_careful_squad_throws_something_into_a_held_room_before_it_goes_in()
+    {
+        int thrown = 0, raids = 0, shut = 0;
+        for (var seed = 1; seed <= 6; seed++)
+        {
+            var play = MindsPlay.Raid(seed, seed % 2 == 0 ? "gap" : "pad", force: Force.Trainees);
+            var reasons = ((SquadBot)play.Player).Trace.Thoughts.Select(t => t.Reason).ToList();
+            var atDoors = reasons.Count(r => r.EndsWith("in at the door, and shuts it", StringComparison.Ordinal));
+            var n = atDoors + reasons.Count(r => r.EndsWith("in before they go in", StringComparison.Ordinal));
+            if (atDoors > 0) shut++;
+            thrown += n;
+            if (n > 0) raids++;
+        }
+
+        _out.WriteLine($"{thrown} in {raids} raids, and the door shut on it in {shut}");
+        Assert.True(raids >= 3 && shut >= 2, $"{raids}, {shut}");
+    }
+
+    [Fact]
+    public void Whoever_keeps_the_core_does_it_by_a_habit_that_can_be_read_and_every_fourth_round_holds_no_door()
+    {
+        int walks = 0, held = 0, watches = 0;
+        for (var seed = 1; seed <= 5; seed++)
+        {
+            var play = MindsPlay.Raid(seed, new[] { "gap", "pad" }[seed % 2], force: Force.Trainees);
+            var his = play.Hostile.Trace.Thoughts.Where(t => t.Name == "Hale").ToList();
+            foreach (var round in his.Where(t => t.Reason.Contains("a turn across the room", StringComparison.Ordinal)).GroupBy(t => t.Round))
+            {
+                walks++;
+                Assert.Equal(3, round.Key % 4);
+                if (round.Any(t => t.Order.StartsWith("holds", StringComparison.Ordinal))) held++;
+            }
+
+            watches += his.Count(t => t.Reason.Contains("watching the one door", StringComparison.Ordinal) || t.Reason.Contains("watching the other door", StringComparison.Ordinal));
+        }
+
+        _out.WriteLine($"{walks} walks, {held} of them with a door held, {watches} watches");
+        Assert.True(walks >= 3 && watches >= 6 && held == 0, $"{walks}, {watches}, {held}");
+    }
+
+    [Fact]
     public void Where_they_think_the_trouble_is_does_not_go_back_and_forth_within_a_round()
     {
         int rounds = 0, back = 0;
@@ -371,11 +412,11 @@ public class MindsBehaviourTests
     }
 
     [Theory]
-    [InlineData("gap", 7, 5)]
-    [InlineData("rear", 7, 5)]
-    [InlineData("pad", 7, 5)]
-    [InlineData("gate", 9, 7)]
-    public void The_relief_gives_somebody_new_to_it_two_rounds_more_and_so_it_does_whoever_comes_up_its_own_road(string way, int easy, int others)
+    [InlineData("gap", 11, 9)]
+    [InlineData("rear", 11, 9)]
+    [InlineData("pad", 11, 9)]
+    [InlineData("gate", 15, 13)]
+    public void The_relief_gives_somebody_new_to_it_two_rounds_more_and_four_to_whoever_comes_up_its_own_road(string way, int easy, int others)
     {
         int After(MindModel model) => model.Rules(RuleBook.Default, way).Mission.ReliefAfter;
         Assert.Equal((easy, others, others), (After(MindModel.Easy), After(MindModel.Normal), After(MindModel.Hard)));

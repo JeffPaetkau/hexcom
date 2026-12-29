@@ -25,7 +25,7 @@ public class FieldTests
         var steps = plan.Move!.Steps;
         Assert.All(steps, s => Assert.Null(s.Squeezes));
         for (var i = 1; i < steps.Count; i++) Assert.True(Plan.DistanceTo(steps[i - 1].Spot.Plan, steps[i].Spot.Plan, friend) >= 0.55);
-        Assert.InRange(plan.Cost, 57, 70);
+        Assert.InRange(plan.Cost, 53, 65);
     }
 
     [Fact]

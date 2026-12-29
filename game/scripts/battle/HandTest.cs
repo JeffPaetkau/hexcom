@@ -6,6 +6,7 @@ using Godot;
 using Hexcom.Game.Interface;
 using Hexcom.Rules;
 using Hexcom.Rules.Battles;
+using Hexcom.Rules.Minds;
 using Hexcom.Rules.Sites;
 
 namespace Hexcom.Game.Play;
@@ -68,9 +69,10 @@ public sealed partial class HandTest : Node
                 for (var i = 0; i < 3; i++) await Press(Key.Down);
                 // Easy, Hard and back, with the mouse.
                 async Task<string> Garrison(float x) { await Click(new Vector2(x, 813f)); await Frames(40); await Picture(); return _situation(); }
+                string After(MindModel m) => Papers.Rounds(m.Rules(RuleBook.Default, _hud.Way).Mission.ReliefAfter);
                 var normal = _situation();
                 var (easy, hard) = (await Garrison(916f), await Garrison(1036f));
-                Check("a click on Easy gives them longer, and one on Hard takes it back", easy != normal && easy.Contains("seven rounds") && hard.Contains("five rounds"), $"{easy} / {hard}");
+                Check("a click on Easy gives them longer, and one on Hard takes it back", easy != normal && easy.Contains($" {After(MindModel.Easy)} later") && hard.Contains($" {After(MindModel.Hard)} later"), $"{easy} / {hard}");
                 await Garrison(976f);
                 // Specialists and back.
                 var alike = _situation();
@@ -115,7 +117,7 @@ public sealed partial class HandTest : Node
 
             if (OS.GetCmdlineUserArgs().Contains("--step-test"))
             {
-                await (OS.GetCmdlineUserArgs().Any(a => a is "vault" or "barrier" or "window" or "--over") ? OverIt() : OS.GetCmdlineUserArgs().Contains("--stops") ? Stopped() : BySteps());
+                await (OS.GetCmdlineUserArgs().Any(a => a is "vault" or "barrier" or "window" or "--over") ? OverIt() : OS.GetCmdlineUserArgs().Contains("--long-run") ? FarRun() : OS.GetCmdlineUserArgs().Contains("--stops") ? Stopped() : BySteps());
                 goto Done;
             }
 
@@ -337,7 +339,7 @@ public sealed partial class HandTest : Node
                 else
                 {
                     Check("the next order is taken while he is still walking", short_ > 0.5f, $"he was {short_:0.0} m short");
-                    var further = Near(me.Hex, 6, me.Ap - 14);
+                    var further = Near(me.Hex, 6, me.Ap - 5);
                     await Click(OnScreen(further));
                     await Ours();
                     Check("and he goes on to it", me.Hex == further, $"he is at {me.Hex}, not {further}");
@@ -527,7 +529,8 @@ public sealed partial class HandTest : Node
         GD.Print($"hand: {_ticks} shots marked at whoever fired, {_winds} by the wind alone");
         GD.Print($"hand: {_watchers} said to see him there, {_earlier} times one seen earlier, {_somebodies} times somebody not made out");
         GD.Print($"hand: {_step} steps, {_failed} failed");
-        _leave(_failed > 0 ? 4 : 0);
+        // A test that did nothing has tested nothing.
+        _leave(_failed > 0 || _step == 0 && !OS.GetCmdlineUserArgs().Contains("--film-knife") ? 4 : 0);
     }
 
     /// <summary>A place some steps away that leaves him points over, out of anybody's way.</summary>

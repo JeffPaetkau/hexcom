@@ -139,6 +139,8 @@ public sealed partial class HostileMind
         if (errand is { Job: Job.Flank } && first.Count == 0) return GoRound(view, me, head, threats, errand);
 
         var hurt = (double)me.HitPoints / me.Stats.HitPoints < Model.FallBackAt;
+        // Seeing him through an energy fence is not holding him.
+        if (!hurt && errand is { Job: Job.Fix } && Blind(view, me, head, threats, errand with { Trouble = on.Place }) is { } round) return round;
         var (want, activity, words) = Purpose(view, me, head, errand, on.Place, where, hurt);
 
         if (hurt && head.Moves == 0 && Screen.Between(view, _lay, me, threats) is { } smoke) return Again(head, smoke, Activity.FallingBack, "hurt, throwing smoke to get out of it");
@@ -345,7 +347,7 @@ public sealed partial class HostileMind
     /// </summary>
     private Act? Blind(SideView view, Soldier me, Head head, List<Threat> threats, Errand errand)
     {
-        if (threats.Any(t => t.Shootable)) head.Busy = view.Round;
+        if (threats.Any(t => t.Shootable && CouldHit(me, me.Hex, t.At))) head.Busy = view.Round;
         var cuts = errand.Job == Job.CutOff && !_net.WatchesTheWayOut(me.Id) && !_net.KnowsCoreGone(me.Id);
         var waits = cuts && (head.Line is not null || (_lay.Walk(me.Hex, errand.Where) ?? 0) < 2);
         if ((errand.Job != Job.Fix && !waits) || errand.Trouble is not { } trouble || _lay.Metres(me.Hex, trouble) > 45)
@@ -357,7 +359,7 @@ public sealed partial class HostileMind
         // By what he has been through himself: that they are thought to be somewhere else every other minute is no reason to begin again.
         var idle = view.Round - head.Busy;
         var away = _lay.Metres(me.Hex, trouble);
-        var sees = _lay.Peek(me.Hex, trouble) > 0.25;
+        var sees = _lay.Peek(me.Hex, trouble) > 0.25 && CouldHit(me, me.Hex, trouble);
         if (head.Busy == view.Round || head.Moves > 0 || me.Ap <= 30 || (head.Line is null && idle <= (sees || cuts ? 2 : 1))) return null;
         if (head.Line is not { } line || _lay.Metres(line.Trouble, trouble) > 8 || _lay.Metres(line.Spot, me.Hex) < 1.5)
         {
@@ -369,8 +371,12 @@ public sealed partial class HostileMind
         var eyes = _net.Eyes(view.Round, threats, me.Id);
         if (_mover.Covered(view, me, line.Spot, me.Ap - 28, eyes, Mates(view, me), 1.3, also: h => _net.Bloodied(h, view.Round)) is not { } leg || leg == me.Hex) return null;
         head.Moves++;
-        return Again(head, new MoveOrder(leg, _mover.Pace), Activity.Fighting, $"cannot see them from here, closing up {_marks.Of(line.Spot)}");
+        return Again(head, new MoveOrder(leg, _mover.Pace), Activity.Fighting, $"{(_lay.Peek(me.Hex, trouble) > 0.25 ? "sees them, but nothing he fires gets there" : "cannot see them from here")}, closing up {_marks.Of(line.Spot)}");
     }
+
+    /// <summary>Whether anything he fires from there gets to somebody standing there: a fence of force lets eyes through and nothing else.</summary>
+    private bool CouldHit(Soldier me, Hex from, Hex at)
+        => _lay.Field.LookAt(from, Stance.Standing, at, Stance.Standing, eyeLeans: true).For(me.Weapon.Family) > 0.05;
 
     private Hex? LineTo(SideView view, Soldier me, Hex trouble, double within)
     {
@@ -378,7 +384,7 @@ public sealed partial class HostileMind
         var mates = Mates(view, me).Select(m => m.Hex).ToList();
         var spot = Lay.Around(trouble, 26).Where(h => _lay.Metres(h, trouble) <= within && walk[h] / 5 < 45 && _lay.Metres(h, trouble) > 7 && _lay.Metres(h, me.Hex) > 1.5 && _lay.HasCover(h) && _lay.Field.CanStand(h)
                                                       && mates.All(m => _lay.Metres(m, h) > 2))
-            .OrderBy(h => walk[h]).Take(90).Where(h => _lay.Peek(h, trouble) > 0.3).Cast<Hex?>().FirstOrDefault();
+            .OrderBy(h => walk[h]).Take(90).Where(h => _lay.Peek(h, trouble) > 0.3 && CouldHit(me, h, trouble)).Cast<Hex?>().FirstOrDefault();
         if (spot is not null || _net.Trap(trouble, view.Round) || view.Field.BuildingAt(trouble) is not { } house) return spot;
         return view.Field.Site.Doors.Where(d => d.Building == house.Id).Select(d => _lay.Near(new Point((d.A.X + d.B.X) / 2, (d.A.Z + d.B.Z) / 2), 2))
             .Where(h => h is not null && walk.Reaches(h.Value) && _lay.Metres(h.Value, me.Hex) > 1.5).OrderBy(h => walk[h!.Value] + _lay.Flood(trouble)[h.Value]).FirstOrDefault();
@@ -410,6 +416,8 @@ public sealed partial class HostileMind
             return Again(head, new MoveOrder(inside, _mover.Pace), activity, $"{errand.Why}, going in to it");
         }
 
+        if (ByTheCore(view, me, head, believed, errand) is { } habit) return habit;
+
         if (head.Moves == 0 && head.DidRound != view.Round)
         {
             head.Moves++;
@@ -436,7 +444,8 @@ public sealed partial class HostileMind
             var doors = view.Field.Site.Doors.Where(d => d.Building is not null && d.Building == view.Field.BuildingAt(stand)?.Id).OrderBy(d => d.Id, StringComparer.Ordinal).ToList();
             if (doors.Count > 0 && !believed.Any(b => b.Fresh && b.Id >= 0 && _lay.Metres(b.At, me.Hex) < 25) && (view.Round + me.Id) % 3 != 0)
             {
-                var door = doors[(view.Round * 2 + me.Id) / 3 % doors.Count];
+                var smoke = _net.SmokeBy(view)?.Point();
+                var door = smoke is { } s ? doors.MinBy(d => new Point((d.A.X + d.B.X) / 2, (d.A.Z + d.B.Z) / 2).DistanceTo(s))! : doors[(view.Round * 2 + me.Id) / 3 % doors.Count];
                 bearing = Bearing.Of(me.Hex.Point(), new Point((door.A.X + door.B.X) / 2, (door.A.Z + door.B.Z) / 2)) ?? bearing;
                 why += $", watching the {_net.DoorName(door)}";
             }
@@ -451,6 +460,52 @@ public sealed partial class HostileMind
         // Somebody who has been staring at one place looks about him now and then.
         if (!believed.Any(b => b.Fresh)) bearing = Bearing.Wrap(bearing + head.Glance);
         return Settle(view, me, head, believed, bearing, activity, why, hold: true, width: 120);
+    }
+
+    /// <summary>What he does by the core while nobody shows himself: see <see cref="MindModel.WalkByTheCoreEvery"/>. Null if there is something better to do.</summary>
+    private Act? ByTheCore(SideView view, Soldier me, Head head, List<Threat> believed, Errand errand)
+    {
+        if (Model.WalkByTheCoreEvery <= 0 || errand.Job != Job.GuardCore || _net.Core is not { } core || _net.SmokeBy(view) is not null || me.Coughs) return null;
+        // Somebody outside, whom he only hears of, does not change it. Somebody next door or in his sight does.
+        if (believed.Any(b => b.Fresh && b.Id >= 0 && (_lay.Metres(b.At, me.Hex) < 9 || _lay.Exposure(me.Hex, Stance.Standing, b.At, b.Stance) > 0.1)) || _lay.Metres(me.Hex, errand.Where) > 9) return null;
+        if (me.Hex != errand.Where && head.Strolled != view.Round)
+        {
+            if (head.Moves++ > 0 || !Can(view, new MoveOrder(errand.Where))) return null;
+            return Again(head, new MoveOrder(errand.Where), Activity.Guarding, errand.Why);
+        }
+
+
+        // The doors of this room and no other, the one he was posted to watch first.
+        var doors = view.Field.Site.Doors.Select(d => new Point((d.A.X + d.B.X) / 2, (d.A.Z + d.B.Z) / 2)).Where(p => p.DistanceTo(core.Point()) < 6
+                && _lay.Near(new Point(p.X + (core.Point().X - p.X) * 0.25, p.Z + (core.Point().Z - p.Z) * 0.25)) is { } within && (within == errand.Where || _lay.Exposure(within, Stance.Standing, errand.Where, Stance.Standing) > 0.3))
+            .OrderBy(p => Bearing.Apart(Bearing.Of(errand.Where.Point(), p) ?? 0, head.HomeFacing)).ToList();
+        if (doors.Count == 0) return null;
+
+        var turn = view.Round % Model.WalkByTheCoreEvery;
+        if (turn < Model.WalkByTheCoreEvery - 1)
+        {
+            var first = turn % 3 < 2;
+            var door = doors[first ? 0 : doors.Count - 1];
+            return Settle(view, me, head, believed, Bearing.Of(me.Hex.Point(), door) ?? head.HomeFacing, Activity.Guarding, $"{errand.Why}, watching {(first ? "the one door" : "the other door")}", hold: true, width: 100);
+        }
+
+        const string walks = ", a turn across the room";
+        if (head.Strolled != view.Round) (head.Strolled, head.Leg) = (view.Round, 0);
+        if (head.Leg == 0)
+        {
+            head.Leg = 1;
+            var over = view.Reach(me, Gait.Walk, 45).All.Where(r => r.Hex != me.Hex && _lay.Metres(r.Hex, core) < 4.5 && view.Field.BuildingAt(r.Hex) is not null && _lay.Exposure(r.Hex, Stance.Standing, me.Hex, Stance.Standing) > 0.3)
+                .OrderByDescending(r => _lay.Metres(r.Hex, me.Hex)).ThenBy(r => r.Cost).FirstOrDefault();
+            if (over is { Cost: > 0 } && Can(view, new MoveOrder(over.Hex))) return Again(head, new MoveOrder(over.Hex), Activity.Guarding, errand.Why + walks);
+        }
+
+        if (head.Leg == 1)
+        {
+            head.Leg = 2;
+            if (me.Hex != errand.Where && Can(view, new MoveOrder(errand.Where))) return Again(head, new MoveOrder(errand.Where), Activity.Guarding, errand.Why + walks);
+        }
+
+        return Settle(view, me, head, believed, Bearing.Of(me.Hex.Point(), doors[0]) ?? head.HomeFacing, Activity.Guarding, errand.Why + walks, hold: false);
     }
 
     /// <summary>Gets to where he can run it from, tells people what to do, and keeps his head down.</summary>
@@ -500,7 +555,11 @@ public sealed partial class HostileMind
             var trouble = errand.Trouble;
             // Keep out of their sight and well clear of them, however long the way, and off ground where somebody has just been hit.
             double Clear(Hex h) => (trouble is { } t && _lay.Metres(h, t) < Model.FlankDistance * 0.7 ? 12 : 0) + _net.Bloodied(h, view.Round);
-            if (_mover.Covered(view, me, errand.Where, me.Ap - 15, eyes, Mates(view, me), 1.6, _mover.Pace, Clear, 1.2) is { } leg)
+            // They have it and are on their way out: the last stretch he walks, and is ready to shoot when he gets there.
+            var ready = errand.Job == Job.CutOff && Model.ShotKept > 15 && _net.KnowsCoreGone(me.Id) && left < 20;
+            if (ready) Pace(Gait.Walk);
+            if (ready && me.Ap <= Model.ShotKept) return Settle(view, me, head, believed, facing, Activity.Flanking, errand.Why, hold: true);
+            if (_mover.Covered(view, me, errand.Where, me.Ap - (ready ? Model.ShotKept : 15), eyes, Mates(view, me), 1.6, _mover.Pace, Clear, 1.2) is { } leg)
             {
                 if (_mover.Open(Mover.Way(view, leg, _mover.Pace), eyes) > 4 && Screen.Between(view, _lay, me, eyes) is { } smoke) return Again(head, smoke, Activity.Flanking, $"throwing smoke to get across, {errand.Why}");
                 if (Bounding(view, me, head, leg, eyes) is { } wait) return Settle(view, me, head, believed, facing, Activity.Flanking, wait, hold: true);

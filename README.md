@@ -18,13 +18,14 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 
 | Control | Does |
 |---|---|
-| Left click on the ground | walk there at once |
+| Left click on the ground | *from above:* walk there at once |
 | Left click on an enemy, or Tab | aim at him; Space or a second click fires |
 | Left click on a door, the core, a panel or the generator switch beside him | use it |
-| Right click | back out of what is being aimed, otherwise turn to face the cursor |
+| Right click | back out of what is being aimed; *from above,* otherwise turn to face the cursor |
 | 1 2 3, or the bar | the weapon's modes: snap, standard, aimed or burst |
 | 4, 5 | overwatch, ambush (also V, B) |
-| 6, 7 | grenade, smoke (also G, T) |
+| K, P | knife, silenced pistol |
+| 6, 7, N | grenade, smoke, gas (also G, T). With a shut door in reach it goes in there, and the door is pulled shut: the same key again is an ordinary throw, a third time puts it away |
 | Shift, held with one of them in hand | it still lands where the cursor was, and the cursor now chooses the place to throw it from: whether it clears from there, and a click goes there with it in hand |
 | 8, 9 | reload, stand or crouch (also R, C) |
 | 0 | call it in |
@@ -34,14 +35,16 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 | Ctrl | show everything that is known |
 | Z | how far he can shoot and see, from here or from the end of the move pointed at: a tap switches it, or hold it |
 | L | the log |
-| W, A, D, S | *seen with him:* one step ahead, ahead to the left or right, or back still facing ahead; W held walks on until there is something to see or the points run out. A door, a low wall or a ladder asks for a second press |
-| Q and E | *seen with him:* turn him a sixth |
+| Mouse | *seen with him:* he looks, 35 degrees up and down and as far round as his head goes; beyond that his body comes along, a point for 15 degrees, but never while he watches a sector. What is under the dot in the middle is what a click means: an enemy, a door, the core, the place for a grenade |
+| Alt, held | *seen with him:* the pointer, for the bar and the order of turns. Pages, questions and the others' turns have it by themselves |
+| W, S, A, D | *seen with him:* one step where he looks, back, or aside to the left or right, still facing his way; W held walks on until there is something to see or the points run out. A door, a low wall or a ladder asks for a second press |
+| Q and E | *seen with him:* turn him, a tap 15 degrees for a point, held he goes on evenly |
 | Wheel | *seen with him:* crouch, walk or run |
 | W A S D, arrows, screen edges, middle drag | *from above:* pan |
 | Q and E, right drag; wheel | *from above:* turn the camera; zoom |
 | Home, F | back to the soldier |
 | M | from above to plan with a click, or back to his eyes: a tap changes it and is remembered (also in the options), held it shows the other view for as long |
-| | *With him,* which is how it begins: when his turn ends his picture shrinks to its quarter and all four of yours are seen while others act, each with only what he sees himself; whoever is up next, or is asked for a reaction, has the whole screen. The camera sits behind his head and no hand moves it: it turns when he turns (right click, also on the sky), aims or walks. With the pointer at the side of the picture he looks that way, without turning. Only what he sees himself is in the picture |
+| | *With him,* which is how it begins: when his turn ends his picture shrinks to its quarter and all four of yours are seen while others act, each with only what he sees himself; whoever is up next, or is asked for a reaction, has the whole screen. The camera sits behind his head and the mouse looks for him; how fast is in the options. Only what he sees himself is in the picture |
 | F11 | window or fullscreen |
 | Escape | back out, or the menu: options, controls, restart, quit, credits |
 
@@ -65,7 +68,7 @@ bash run.sh 280 --auto --seed 11 --shot-every 1 --shots E:/somewhere # a bot pla
 bash run.sh 110 headless --auto --seed 11                            # a whole match in seconds, no window
 bash run.sh 75 --scenario firefight --auto --size 4k --measure       # frame times and hitches; --trials finds what costs them, --stalls (with --auto --read 6: a raid from the briefing) says what was in every frame over 25 ms, and how long the loading took
 bash run.sh 60 --scenario shot --seed 3 --hand-test                  # made-up mouse and keys through a turn (or headless, in about four minutes; there only with --camera-watch are shots shown and checked); with --scenario round: a grenade past a corner; with --behind-test: seeing with the soldier; with --step-test instead: walking him by keys (and --over: over walls and through doors), with --ride-test: how evenly the picture moves while he walks (drawn only), with --four-test: the four views
-bash run.sh 88 --scenario start --behind --no-hud --size 4k --settle 3 --focus -0.2,-8.2 --yaw 277 --air-test --shots E:/somewhere   # what light in the air costs, one view and four, whoever is up standing there; fire after --air-test: with somebody shooting
+bash run.sh 88 --scenario start --behind --no-hud --size 4k --settle 3 --focus -0.2,-8.2 --yaw 277 --air-test --shots E:/somewhere   # what light in the air costs, one view and four, whoever is up standing there; fire after --air-test: with somebody shooting; --other x,z: one of theirs stands there
 bash run.sh 60 --auto --scenario firefight --sound-check             # what is playing, printed; nothing is heard
 bash tools/sound/test.sh shots/raid.wav                                 # a minute of a raid to listen to; --with-him: what one of ours hears
 bash run.sh 40 --quit-test briefing                                  # leaves at a bad moment, for a clean end: briefing, or with --skip-briefing: menu or close

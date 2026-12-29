@@ -21,7 +21,7 @@ void vertex() {
 	there += 0.03 * sin(TIME * (0.3 + e.wxy * 0.5) + d.wxy * 6.28);
 	vec3 v = (VIEW_MATRIX * vec4(there, 1.0)).xyz;
 	// Never smaller than it can be drawn: fainter instead.
-	float size = mix(0.0006, 0.0014, e.w * e.w), least = -v.z / PROJECTION_MATRIX[1][1] / VIEWPORT_SIZE.y * 1.1;
+	float size = mix(0.0008, 0.0034, e.w * e.w * e.w), least = -v.z / abs(PROJECTION_MATRIX[1][1]) / VIEWPORT_SIZE.y * 1.6;
 	float drawn = max(size, least);
 	vec3 border = smoothstep(vec3(0.0), vec3(0.08), share) * smoothstep(vec3(1.0), vec3(0.92), share);
 	seen = min(size * size / (drawn * drawn), 1.0) * smoothstep(0.25, 0.7, -v.z) * (1.0 - smoothstep(3.0, 6.5, -v.z)) * border.x * border.y * border.z;
@@ -31,9 +31,10 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = vec3(1.0);
-	ALPHA = seen * smoothstep(1.0, 0.2, length(UV * 2.0 - 1.0)) * 0.5;
+	ALPHA = seen * smoothstep(1.0, 0.2, length(UV * 2.0 - 1.0));
 }
 
 void light() {
-	if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += LIGHT_COLOR / PI * ATTENUATION * (0.3 + 0.9 * pow(max(-dot(VIEW, LIGHT), 0.0), 2.0));
+	// Brighter than white: a grain is a spark in the sun, and smoothed over several frames the most of it is lost.
+	if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += LIGHT_COLOR / PI * ATTENUATION * (1.6 + 2.5 * pow(max(-dot(VIEW, LIGHT), 0.0), 2.0));
 }

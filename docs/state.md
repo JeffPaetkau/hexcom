@@ -102,8 +102,9 @@ runs wins 57 of 160 on Normal, the careful one 90); what was tried is in design.
   240 degrees; recordings for wind, doors, glass and cloth. The free camera goes to whoever is up after End turn, whatever the hand did before.
   End turn pressed while his last order is still shown counts when that is over, unless somebody new has come in sight.
 
-**How hard it is.** On Normal a bot wins 81 of 160 raids with trainees (83 in the version Jeff finished) and loses 2.8 of 4 soldiers a raid.
-Easy and Hard with trainees: 115 and 22 of 160. The bot compares versions; it does not say how hard the game is for a person.
+**How hard it is.** With trainees, from the update after twelve on, the careful bot wins 54 % on Normal, 80 % on Easy, 17 % on Hard; running straight in wins 23 % on Normal, 29 % on Easy, and won 8 % on
+Hard before its guards were made a little less sharp.
+The bot plays rooms better since 28 December, so older figures cannot be compared. The bot compares versions; it does not say how hard the game is for a person.
 
 **Known and left**
 - The climb and the throw are worked out by hand, not recorded (no clip shows them). Falls are worked out from the weight of a body: `Collapse.cs`.

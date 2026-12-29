@@ -178,9 +178,23 @@ side by side.
 
 ## Choices
 
-- Three paces, `Gait`: `Walk` 7 points a metre, heard to 6 m; `Run` 6, heard to 12 m; `Crouched` 9, to 2.5 m (`MovePrices.At`, `NoiseRules.Of`). Whoever has run
+- Three paces, `Gait`: `Walk` 6.5 points a metre, heard to 6 m; `Run` 6, heard to 12 m; `Crouched` 9, to 2.5 m (`MovePrices.At`, `NoiseRules.Of`). Whoever has run
   shoots his next shot that turn 20 points worse (`ShotPlan.Winded`, `Worse`; already in the forecast of the move's shots), notices a third to his sides while he runs,
   and keeps half of what he would keep for acting out of turn (in every `BankAfter`): `RuleBook.Paces`. One shot clears his breath, the bank stays halved for that turn.
+- **The long run.** After more than `PaceRules.LongRun` 12 m run in a turn he has `LongRunCosts` 20 points fewer in the next. `OrderPlan.TiresBy` says so before the step that
+  takes him over it (0 if it does not, or if he is over it already), `view.TiresBy(soldier)` what he will lack in his next turn, and `Soldier.TiredBy` what he lacks in this
+  one. `Soldier.Winded` is the other thing: out of breath now, his next shot 20 points worse. `Soldier.MetresRun` counts the metres of this turn.
+  Letting nobody run with the core in his arms was tried and dropped: a bot that only runs won 28 % so and 26 % without, of 320 raids each.
+- A walker is as conspicuous a second as three quarters of a runner, so that he comes about as far before he is noticed as people did at the old single pace.
+- The guard of the core goes to where he sees it when smoke comes up within 14 m of it, and holds the door on that side (`MindModel.KeepsCoreInSmoke`). Who is sent to cut
+  off somebody who has the core walks the last 20 m and keeps 45 points, of which the bank makes a shot (`ShotKept`); no guard runs a way under 15 m in a fight
+  (`WalksUnder`), but for the alarm.
+- A guard told to hold them who sees them only through a fence of force, which stops everything he fires, looks for another line after a round of it instead of holding on.
+- From 28 December the careful bot goes into a room that is held, or that the briefing says is guarded, only after something was thrown in (gas while nobody has noticed
+  them, else a frag, else smoke; at a shut door with `ThrowInOrder`, and to gas they go in when it is gone), or with nothing left to throw together and with the door watched. It knows no more than a player. *Its figures from before and after that day
+  cannot be compared*: a higher one says that it plays better, not that the raid is easier.
+- Whoever runs into somebody he had not seen opens the door between them first, if there is one, and pays for it. He does not try the same hex again that turn: before, he
+  could for nothing, and a bot did for ever.
 - `MoveOrder.KeepFacing`: he goes with his eyes where they were, and does not turn to somebody he comes upon either. At a run only forward and aside, "He cannot run backwards".
 - The squad's turn order has every enemy in it who is on the ground and up (`TurnRules.EveryEnemyInOrder`, `SideView.StripComplete`). One never found is
   `StripEntry.Unfound`: no name, no role, `Soldier` below nought. `StripEntry.Key` lasts the raid, before and after he is found, and is drawn by lot, for ids go by post.
@@ -205,7 +219,7 @@ side by side.
 - `CallOrder` with a `Topic` (`CoreGone`, `ManDown`, `Shooting`, `Orders`; for the officer also `RollCall` and `GoAndSee`) is the garrison's news other than contacts, at the same price and overheard the same way. The
   referee refuses what the caller cannot know: the core only if he has seen the stand empty or been told; a man down if he fell within 13 m or in his
   sight or was found; shooting if he heard some in the last two rounds; orders never. It makes no contact, but it wakes whom it reaches: alert, or wary for shooting.
-- The relief takes 5 rounds from the alarm.
+- The relief takes 9 rounds from the alarm on Normal and Hard, 11 on Easy, and 4 more if the squad came by the gate (`MindModel.ReliefAfter`, `GateGrace`). A battle set up without a level has 5.
 - **A glimpse.** A look that leaves a contact under 50 gives `Heading` null, `StanceKnown` false (`Stance` is then `Standing`, for want of better) and a `Blur` of
   1.2 to 2.2 m by distance. The place is drawn once for the side, and stands until the man is further from it than that, whoever looks and how often. It is on the
   same floor and in the same building as he is. Its certainty still says how plain he was to see, which is less for a crouching man.
@@ -324,11 +338,11 @@ side by side.
 - Walking into somebody unseen stops the move, gives back what was not spent, and both know it.
 - The squad never cools below alert. Hostiles who were ever alert cool to wary and stay there.
 - The verdict comes when nobody of the squad is left in play. `WithdrawOrder` ends it at once: those standing in an exit are out.
-- Whoever runs into somebody he had not seen opens the door between them first, if there is one, and pays for it. He does not try the same hex again that turn: before, he
-  could for nothing, and a bot did for ever.
 - A thing thrown in at a door goes off when the door is shut. For the points it stands open he is looked at every 10, and whoever notices may act by the usual rules; a shot
   that would come after the door is shut is not offered to those behind it. If he is stopped before it has left his hand nothing is thrown; after that it goes off, and the door
   stays open.
 - Splinters are stopped by whatever stops a beam, but come through a thin door that is shut at half their worth. On the outpost every door of a building is of steel.
 - The guards may throw in at a door by the rules, but do not think of it: their minds throw at 7 m and more.
 - Gas that comes out at a door is breathed by whoever stands there. It was shown there before 28 December and did nothing.
+- Whoever keeps the core has a habit, as long as nobody is near him or in his sight: two rounds he watches the first door of the room, one round the other, and every fourth round
+  (every sixth on Hard) he walks across it and back with no door held. `MindModel.WalkByTheCoreEvery`.
