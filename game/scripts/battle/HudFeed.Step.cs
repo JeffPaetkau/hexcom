@@ -11,21 +11,29 @@ public sealed partial class HudFeed
 {
     private StepView? StepOf(HexView? card)
     {
+        if (_intent.Tally is { } tally && _stage.OwnOf(_stage.Active) is { } walker)
+            return new StepView
+            {
+                At = At(walker), Cost = tally.Spent, Left = tally.Left, Heard = (float)_survey.HeardAt(_intent.Pace), Paces = Paces(), Pace = _intent.Pace.ToString(),
+            };
         if (_intent.Next is not { } next) return null;
         // While he comes round it is the turn that costs, and the place is his own.
         if (_intent.Turns is { } turn && _stage.OwnOf(_stage.Active) is { } own) return new StepView { At = At(own.Hex), Cost = turn, Why = "to turn", Paces = Array.Empty<(string, string)>(), Pace = "" };
         var plan = next.Plan;
-        var moves = plan.Order is MoveOrder;
+        var moves = plan.Order is MoveOrder or StrideOrder;
         // What is certain before what is only possible, and of each only the first: there is one line for it.
         var sure = card?.Risks.FirstOrDefault(r => r != Little) ?? (card is { Watchers.Count: > 0 } ? $"{_stage.NameOf(int.Parse(card.Watchers[0]))}{More(card.Watchers.Count)} would see him" : null);
         return new StepView
         {
-            At = At(next.To), Cost = plan.Allowed ? plan.Cost : null, Why = plan.Allowed ? Dear(plan) : null, Heard = plan.Allowed && moves ? (float)_survey.HeardAt(_intent.Pace) : null,
+            At = next.Free && plan.Move is { } goes ? goes.Steps[^1].Spot.ToVector() : At(next.To), Cost = plan.Allowed ? plan.Cost : null,
+            Why = !plan.Allowed ? null : next.Free ? plan.Move!.Metres > 0.95 ? "a metre" : $"for {plan.Move.Metres:0.0} m" : Dear(plan), Heard = plan.Allowed && moves ? (float)_survey.HeardAt(_intent.Pace) : null,
             Danger = !plan.Allowed ? null : sure ?? card?.Perhaps.FirstOrDefault()?.Words ?? plan.Warning, Sure = sure is not null, Asks = next.Asks, Armed = next.Armed,
             Refusal = plan.Allowed ? null : card?.WhyNot ?? plan.Refusal ?? "No way there",
-            Paces = _intent.Paces.Select(p => (p.ToString(), p switch { Gait.Crouched => "crouch", Gait.Run => "run", _ => "walk" })).ToArray(), Pace = _intent.Pace.ToString(),
+            Paces = Paces(), Pace = _intent.Pace.ToString(),
         };
     }
+
+    private (string, string)[] Paces() => _intent.Paces.Select(p => (p.ToString(), p switch { Gait.Crouched => "crouch", Gait.Run => "run", _ => "walk" })).ToArray();
 
     /// <summary>What makes a step dear: a rise of half a metre doubles it, and on ground without a mark on it nobody sees that coming.</summary>
     private static string? Dear(OrderPlan plan) => plan.Move is not { Steps: [var from, var to] } move ? null : (to.Kind, to.Spot.Y - from.Spot.Y) switch

@@ -137,6 +137,7 @@ public sealed partial class Playback : Node
     public double WalkLeft(int soldier)
     {
         if (_waiting.Any(w => w is Stepped s && s.Soldier == soldier)) return double.MaxValue;
+        if (_stroll is { } walk && walk.Who == soldier) return walk.Left / Fastest(soldier, false);
         return _afoot.TryGetValue(soldier, out var on) ? Math.Max(0, on.Until - _clock) / TicksPerSecond / Math.Max(ClockRate, 0.1f) : 0;
     }
 
@@ -166,6 +167,7 @@ public sealed partial class Playback : Node
 
         _hud.Clock = _clock;
         if (Paused) return;
+        if (!Instant) Strides(delta);
         if (_gone is { } gone) _gone = gone + delta * (Hurrying ? Hurry : 1f);
         _frame = delta;
         if (Instant)
@@ -186,7 +188,7 @@ public sealed partial class Playback : Node
         var holding = false;
         foreach (var act in _acts) holding |= act.Holds;
         // It stands still while the player thinks. Let it run on, and his next order is long overdue by the time it is given: the man is there at once.
-        if (!holding && _acts.Count > 0) _clock += left * TicksPerSecond * ClockRate / Rate;
+        if (!holding && _acts.Count > 0 && _stroll is null) _clock += left * TicksPerSecond * ClockRate / Rate;
 
         Begin();
         for (var i = _acts.Count - 1; i >= 0; i--)

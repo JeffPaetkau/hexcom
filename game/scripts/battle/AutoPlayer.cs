@@ -104,7 +104,7 @@ public sealed class AutoPlayer
                 _intent.Aim(fire.Target);
                 return true;
             case OverwatchOrder watch:
-                if (_referee.View.Active is { } me) _intent.CursorAt = _footing.At(me.Hex) + Bearings.Ahead((float)watch.Bearing) * 8f;
+                if (_referee.View.Active is { } me) _intent.CursorAt = _footing.At(me) + Bearings.Ahead((float)watch.Bearing) * 8f;
                 _intent.Choose("overwatch");
                 return true;
             case ThrowOrder lob:

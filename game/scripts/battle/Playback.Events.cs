@@ -32,6 +32,7 @@ public sealed partial class Playback
     internal static string Capital(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
 
     private Vector3 At(Hex hex) => _footing.At(hex);
+    private Vector3 At(OwnState own) => _footing.At(own);
 
     private bool Seen(int id) => _cast.Of(id) is { } a && (a.Showing != Showing.Hidden || a.Held);
 
@@ -52,7 +53,7 @@ public sealed partial class Playback
         switch (e)
         {
             case TurnBegan t when _stage.OwnOf(t.Soldier) is { } own:
-                _eye.Greet(At(own.Hex));
+                _eye.Greet(At(own));
                 return false;
             case Stepped s when _stage.IsOurs(s.Soldier):
                 _eye.Keep(s.ToSpot.ToVector());
@@ -89,7 +90,7 @@ public sealed partial class Playback
     /// <summary>Whether a man just seen is worth going to look at: always while it is quiet, and in a fight only when he is close.</summary>
     private bool Worth(ContactChanged c)
         => _stage.Mission is not { AlarmRaised: true } && !_stage.Fighting
-            || _stage.OwnOf(c.Observer) is { } observer && At(observer.Hex).DistanceTo(At(c.Contact.Place)) < 22f;
+            || _stage.OwnOf(c.Observer) is { } observer && At(observer).DistanceTo(At(c.Contact.Place)) < 22f;
 
     /// <summary>How long the siren is heard at full strength, and how long it takes to die away: real seconds, whatever the speed of play.</summary>
     private const float SirenSeconds = 3.5f, SirenFades = 3.5f;
@@ -394,13 +395,18 @@ public sealed partial class Playback
     private void Turn(TurnBegan t)
     {
         if (_stage.OwnOf(t.Soldier) is not { } own) return;
-        _marks.ShowActive(At(own.Hex));
+        _marks.ShowActive(At(own));
         if (!Quiet) Hold(0.15);
     }
 
     private void Step(Stepped s)
     {
         using var part = Stalls.Of("play.step");
+        if (s.Free)
+        {
+            Stride(s);
+            return;
+        }
         var from = s.FromSpot.ToVector();
         var to = s.ToSpot.ToVector();
         var ours = _stage.IsOurs(s.Soldier);
@@ -1100,7 +1106,7 @@ public sealed partial class Playback
         if (_stage.OwnOf(n.Listener) is { } listener)
         {
             // Somebody walking on is one thing heard, not one for each of his strides.
-            var line = $"{listener.Name} hears {Words.Of(n.Noise, n.Behind is not null)} to the {Bearings.Words(Bearings.From(At(listener.Hex), at))}.";
+            var line = $"{listener.Name} hears {Words.Of(n.Noise, n.Behind is not null)} to the {Bearings.Words(Bearings.From(At(listener), at))}.";
             if (_told != (line, _stage.Round)) _hud.AddLog(new LogLine(line, LogKind.Warning));
             _told = (line, _stage.Round);
         }
@@ -1128,7 +1134,7 @@ public sealed partial class Playback
         {
             var observer = _stage.OwnOf(c.Observer);
             var at = At(contact.Place);
-            var line = observer is null ? null : $"{Capital(NameOf(c.Subject))}, {At(observer.Hex).DistanceTo(at):0} m {Bearings.Words(Bearings.From(At(observer.Hex), at))}";
+            var line = observer is null ? null : $"{Capital(NameOf(c.Subject))}, {At(observer).DistanceTo(at):0} m {Bearings.Words(Bearings.From(At(observer), at))}";
             Reveal(at);
             // One banner for a group: the rest of them are in the log.
             var worth = Worth(c);

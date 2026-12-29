@@ -137,7 +137,7 @@ public sealed partial class Cast : Node3D
         using var part = Stalls.Of("cast.settle");
         foreach (var own in _stage.Own)
         {
-            var at = _footing.At(own.Hex);
+            var at = _footing.At(own);
             var actor = Need(own.Id, at, own.Facing);
             if (!actor.Down)
             {

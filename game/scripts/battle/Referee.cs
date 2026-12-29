@@ -26,12 +26,15 @@ public sealed record OwnState(int Id, string Name, Role Role, Firearm Weapon, He
     public int SidearmMagazines { get; init; }
     public int Gases { get; init; }
 
+    /// <summary>The spot he stands on when he was walked there by hand, and null on his hex's own place.</summary>
+    public Rules.Grounds.Spot? Free { get; init; }
+
     public bool InPlay => !Down && !Left;
 
     public static OwnState Of(Soldier s) => new(s.Id, s.Name, s.Role, s.Weapon, s.Hex, (float)s.Facing, s.Stance, s.HitPoints, s.Stats.HitPoints, s.Ap, s.Bank,
         s.Loaded, s.Heat, s.Grenades, s.Smokes, s.Held, s.CarriesCore, s.Down, s.Left, s.Record, s.Title)
     {
-        Main = s.Main, MainLoaded = s.LoadedIn(s.Main), Sidearm = s.Sidearm, SidearmLoaded = s.Sidearm is { } second ? s.LoadedIn(second) : 0, SidearmMagazines = s.SidearmMagazines, Gases = s.Gases,
+        Main = s.Main, MainLoaded = s.LoadedIn(s.Main), Sidearm = s.Sidearm, SidearmLoaded = s.Sidearm is { } second ? s.LoadedIn(second) : 0, SidearmMagazines = s.SidearmMagazines, Gases = s.Gases, Free = s.Free,
     };
 }
 
@@ -116,6 +119,19 @@ public sealed class Referee
     public void Begin() => Run(() => { });
 
     public void Submit(Order order) => Run(() => Battle.Commit(order));
+
+    /// <summary>One more piece of a walk by hand. What comes of it stands in <see cref="Strode"/>; refused, nothing has happened.</summary>
+    /// <param name="far">He may run so far that he has less in his next turn.</param>
+    public void Stride(StrideOrder order, bool far) => Run(() =>
+    {
+        if (order.Gait == Gait.Run && !far && View.Plan(order) is { Allowed: true, TiresBy: > 0 } dear) Strode = dear with { Refusal = LongRun };
+        else Strode = Battle.Commit(order);
+    });
+
+    public OrderPlan? Strode { get; private set; }
+
+    /// <summary>Why a piece was not walked that could have been: he has to be asked first.</summary>
+    public const string LongRun = "long run";
 
     public void Answer(int reactor, ReactionOption option) => Run(() => Battle.Answer(reactor, option));
 

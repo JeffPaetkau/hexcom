@@ -135,7 +135,7 @@ public sealed partial class Intent : Node
         var doors = _survey.ShutDoors();
         if (doors.Count == 0) return null;
         if (HoverDoor is { } meant && doors.Any(d => d.Id == meant)) return _survey.ThrowIn(meant, InHand);
-        var feet = _footing.At(me.Hex);
+        var feet = _footing.At(me);
         foreach (var door in doors)
         {
             var middle = (door.A.ToVector() + door.B.ToVector()) / 2;
@@ -284,7 +284,7 @@ public sealed partial class Intent : Node
 
     private void Refuse(string why)
     {
-        var at = Cursor ?? (Me is { } me ? _footing.At(me.Hex) : Vector3.Zero);
+        var at = Cursor ?? (Me is { } me ? _footing.At(me) : Vector3.Zero);
         _hud.Pop(at + Vector3.Up * 0.5f, why.Length > 0 ? char.ToUpperInvariant(why[0]) + why[1..] : why, PopKind.Note);
     }
 
@@ -469,7 +469,7 @@ public sealed partial class Intent : Node
 
     public double ArcBearing(Soldier me)
     {
-        var from = _footing.At(me.Hex);
+        var from = _footing.At(me);
         return Cursor is { } at ? Math.Round(Bearings.From(from, at, (float)me.Facing)) : me.Facing;
     }
 
@@ -623,7 +623,7 @@ public sealed partial class Intent : Node
         var use = _survey.Plan(new UseOrder());
         if (use.Allowed)
         {
-            var here = _footing.At(me.Hex);
+            var here = _footing.At(me);
             var core = _stage.Mission is { Core: CoreState.InPlace or CoreState.Dropped, CoreAt: { } at } && at.DistanceTo(me.Hex) <= 2;
             var power = !core && _site.Site.Places.Where(p => p.Kind is PlaceKind.Power or PlaceKind.Alarm)
                 .OrderBy(p => p.At.ToVector().DistanceTo(new Vector2(here.X, here.Z))).FirstOrDefault() is { Kind: PlaceKind.Power };
@@ -839,7 +839,7 @@ public sealed partial class Intent : Node
         if (_hud.Caught) return;
         // The interface hears the same click and may have backed out of something with it already.
         if (Engine.GetProcessFrames() - _cancelledOn <= 1 || _rightOn is not { } at) return;
-        var bearing = Bearings.From(_footing.At(me.Hex), at, (float)me.Facing);
+        var bearing = Bearings.From(_footing.At(me), at, (float)me.Facing);
         if (Math.Abs(Bearings.Difference((float)me.Facing, bearing)) < 8f) return;
         Give(new TurnOrder(Math.Round(bearing)));
     }

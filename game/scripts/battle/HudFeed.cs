@@ -58,6 +58,8 @@ public sealed partial class HudFeed
     private static string Id(int id) => id.ToString();
 
     private Vector3 At(Hex hex) => _footing.At(hex);
+    private Vector3 At(OwnState own) => _footing.At(own);
+    private Vector3 At(Soldier soldier) => _footing.At(soldier);
 
     /// <summary>The last thing shown, for the pictures' notes.</summary>
     public HudState State { get; private set; } = new();
@@ -97,7 +99,7 @@ public sealed partial class HudFeed
             Phase = phase,
             Round = _stage.Round,
             Soldier = own is null ? null : SoldierOf(own, sights),
-            Preview = plan is { Allowed: true, Cost: > 0 } ? new ApPreview(plan.Cost + (Walk() is { Allowed: true } walk ? walk.Cost : 0), plan.BankAfter) : null,
+            Preview = plan is { Allowed: true, Cost: > 0, Order: not StrideOrder } ? new ApPreview(plan.Cost + (Walk() is { Allowed: true } walk ? walk.Cost : 0), plan.BankAfter) : null,
             Order = Slots(), UnknownsMayAct = !_survey.StripComplete,
             // In at a door it costs more than thrown, and one price is to stand everywhere.
             Actions = open ? _intent.Actions.Select(a => _intent.ThrowsIn is { } inside && a.Id == _intent.Selected ? a with { Cost = inside.Cost } : a).Select(Warned).ToList() : Array.Empty<ActionView>(),
@@ -255,7 +257,7 @@ public sealed partial class HudFeed
         var (notice, by, _) = sights.TryGetValue(o.Id, out var s) ? s : (Notice.Hidden, new List<string>(), (string?)null);
         return new SquadTag
         {
-            Id = Id(o.Id), At = _cast.Of(o.Id)?.Figure.HeadTop ?? At(o.Hex) + Vector3.Up * 1.9f, Feet = _cast.Of(o.Id)?.Feet ?? At(o.Hex), Name = o.Name, Hp = o.Hp, HpMax = o.HpMax,
+            Id = Id(o.Id), At = _cast.Of(o.Id)?.Figure.HeadTop ?? At(o) + Vector3.Up * 1.9f, Feet = _cast.Of(o.Id)?.Feet ?? At(o), Name = o.Name, Hp = o.Hp, HpMax = o.HpMax,
             Active = _stage.Active == o.Id, Down = o.Down, Notice = notice, By = by,
             Overwatch = o.Held is { Ambush: false }, AmbushSet = o.Held is { Ambush: true }, CarryingCore = o.CarriesCore, ShotOut = ShotOut(o),
         };
@@ -280,7 +282,7 @@ public sealed partial class HudFeed
                 if (c.Mind.ThinksOf == own.Id)
                     notice = c.Mind.Noticed is Rung.Alerted or Rung.Engaged ? Notice.Noticed : c.Mind.Noticed is Rung.Suspicious or Rung.Searching ? Notice.Suspected : notice;
                 else if (_stage.ContactOf(own.Id, c.Subject) is { InView: true } && c.Heading is { } heading
-                    && Bearing.Apart(heading, Bearings.From(At(c.Place), At(own.Hex))) <= 60)
+                    && Bearing.Apart(heading, Bearings.From(At(c.Place), At(own))) <= 60)
                     // Only the one he is surest of can be read in him. A man on his guard may well have seen this one too.
                     notice = c.Mind.Noticed >= Rung.Searching || c.Mind.Alertness == Alertness.Combat ? Notice.Suspected : Notice.Exposed;
                 if (notice == Notice.Hidden) continue;
@@ -652,7 +654,7 @@ public sealed partial class HudFeed
         var who = (m.Core == CoreState.Carried ? _stage.OwnOf(m.Carrier) : null) ?? _stage.OwnOf(_stage.Active ?? _stage.Viewer);
         if (who is not { InPlay: true }) who = _stage.Own.FirstOrDefault(o => o.InPlay);
         if (who is null || m.Exits.Count == 0) return null;
-        var from = At(who.Hex);
+        var from = At(who);
         Vector3 Of(Rules.Sites.Place x) => new((float)x.At.X, from.Y, (float)x.At.Z);
         var exit = m.Exits.MinBy(x => from.DistanceTo(Of(x)))!;
         return m.Core is CoreState.Carried or CoreState.Out
@@ -818,7 +820,7 @@ public sealed partial class HudFeed
             return;
         }
         var waiting = _intent.Mode is Mode.Overwatch or Mode.Ambush;
-        _marks.TurnRange(At(me.Hex), waiting ? (float)_intent.ArcBearing(me) : 0f, waiting ? (float)_intent.Arc : 360f);
+        _marks.TurnRange(At(me), waiting ? (float)_intent.ArcBearing(me) : 0f, waiting ? (float)_intent.Arc : 360f);
         _survey.ShowRange(_marks, RangeFrom(me), me.Stance, _intent.Mode == Mode.Aim ? _intent.FireMode : null, waiting);
     }
 
@@ -861,13 +863,13 @@ public sealed partial class HudFeed
         });
         _barriers = _survey.Barriers();
         _barriersOf = _field.Version;
-        _marks.ShowReach(Cells(me, reach), _barriers, At(me.Hex));
-        _marks.ShowPath(new List<PathStop> { new(At(me.Hex), ReachBand.Aimed), new(At(far.Hex), ReachBand.Snap) });
+        _marks.ShowReach(Cells(me, reach), _barriers, At(me));
+        _marks.ShowPath(new List<PathStop> { new(At(me), ReachBand.Aimed), new(At(far.Hex), ReachBand.Snap) });
         _marks.ShowGhost(At(far.Hex), 0f, true);
         _marks.ShowCursor(At(far.Hex), CursorKind.Move);
         _marks.ShowSightLines(new[] { new SightLine(Eye(me), At(far.Hex) + Vector3.Up, SightKind.Clear) });
         // Among the arcs that are up, so the first look at the ground clears it away even if the battle begins before this is over.
-        _marks.ShowOverwatch("rehearsed", At(me.Hex), _survey.Fan(At(me.Hex), 0f, 90f));
+        _marks.ShowOverwatch("rehearsed", At(me), _survey.Fan(At(me), 0f, 90f));
         _fans.Add("rehearsed");
         _marks.ShowThrow(Eye(me), At(far.Hex), 4f, true);
         _marks.ShowLandings(new[] { (At(far.Hex), 1f, false) });
@@ -919,9 +921,9 @@ public sealed partial class HudFeed
                 Reached? near = null;
                 for (var d = 0; d < 6; d++)
                     if (reach.At(friend.Hex.Neighbour(d)) is { } r && (near is null || r.Cost < near.Value.Cost)) near = r;
-                if (near is { } n) cells.Add(new ReachCell(At(friend.Hex), n.Cost, Survey.Band(me, n.BankAfter)));
+                if (near is { } n) cells.Add(new ReachCell(At(friend), n.Cost, Survey.Band(me, n.BankAfter)));
             }
-            _marks.ShowReach(cells, _barriers!, At(me.Hex));
+            _marks.ShowReach(cells, _barriers!, At(me));
         }
     }
 
@@ -971,8 +973,19 @@ public sealed partial class HudFeed
 
         var plan = MovePlanned();
         var useful = _intent.HoverDoor is not null || _intent.HoverPlace is not null;
-        _marks.ShowCursor(At(hex), _intent.Next is not null && State.Hover is { } card && (card.Risks.Any(k => k != Little) || card.SeenBy > 0) ? CursorKind.Attack : plan is { Allowed: true } ? CursorKind.Move : useful || hex == me.Hex ? CursorKind.Neutral : CursorKind.Refused);
+        // Walked by hand he goes to no hex, and none is shown.
+        if (_intent.Next is { Free: true } && _intent.Direct is null)
+        {
+            _marks.HideCursor();
+            _marks.HidePath();
+            _marks.HideGhost();
+            _marks.HideNoise();
+        }
+        else
+        {
+            _marks.ShowCursor(At(hex), _intent.Next is not null && State.Hover is { } card && (card.Risks.Any(k => k != Little) || card.SeenBy > 0) ? CursorKind.Attack : plan is { Allowed: true } ? CursorKind.Move : useful || hex == me.Hex ? CursorKind.Neutral : CursorKind.Refused);
         WayTo(me, plan);
+        }
 
         var lines = _survey.Report(hex, me.Stance).Lines.Where(l => How(l.Enemy) != Known.Stranger).ToList();
         // Unbroken from whoever would see him there now; broken from one who would only if he looks that way, or still does.
@@ -982,7 +995,7 @@ public sealed partial class HudFeed
                 l.OfMe <= 0.02 ? SightKind.Blocked : l.Watching && How(l.Enemy) == Known.Firm ? SightKind.Clear : SightKind.Partly, MarkSide.Theirs)).ToList());
     }
 
-    private Vector3 Eye(Soldier me) => At(me.Hex) + Vector3.Up * (me.Stance == Stance.Crouching ? 1.1f : 1.65f);
+    private Vector3 Eye(Soldier me) => At(me) + Vector3.Up * (me.Stance == Stance.Crouching ? 1.1f : 1.65f);
 
     private void AimLine(Soldier me)
     {
@@ -1067,12 +1080,12 @@ public sealed partial class HudFeed
             var id = $"held-{own.Id}";
             wanted.Add(id);
             if (_fans.Contains(id)) continue;
-            _marks.ShowOverwatch(id, At(own.Hex), _survey.Fan(At(own.Hex), (float)own.Held!.Bearing, (float)own.Held.Degrees), weight: 0.35f);
+            _marks.ShowOverwatch(id, At(own), _survey.Fan(At(own), (float)own.Held!.Bearing, (float)own.Held.Degrees), weight: 0.35f);
         }
         if (me is not null && _intent.Mode is Mode.Overwatch or Mode.Ambush)
         {
             wanted.Add("planned");
-            _marks.ShowOverwatch("planned", At(me!.Hex), _survey.Fan(At(me.Hex), (float)_intent.ArcBearing(me), (float)_intent.Arc));
+            _marks.ShowOverwatch("planned", At(me!), _survey.Fan(At(me), (float)_intent.ArcBearing(me), (float)_intent.Arc));
         }
         foreach (var gone in _fans.Except(wanted).ToList()) _marks.HideOverwatch(gone);
         _fans.Clear();

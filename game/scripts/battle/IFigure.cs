@@ -50,6 +50,9 @@ public interface IFigure
     /// <summary>Where he will come to a stand, if that is known; null: he goes on.</summary>
     void WillStop(Vector3? at) { }
 
+    /// <summary>He is walked by hand: what drives him gathers way and brakes already, and he is not to come behind it a second time.</summary>
+    void Led(bool on) { }
+
     /// <summary>Every frame of getting over something low or along a ladder, on top of <see cref="Drive"/>: how far he has got, 0 to 1.</summary>
     void Cross(Crossing crossing, float share);
 

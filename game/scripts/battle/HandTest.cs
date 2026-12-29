@@ -128,6 +128,12 @@ public sealed partial class HandTest : Node
                 goto Done;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--free-test"))
+            {
+                await ByHand();
+                goto Done;
+            }
+
             if (OS.GetCmdlineUserArgs().Contains("--keys-test"))
             {
                 await ByKeys();
