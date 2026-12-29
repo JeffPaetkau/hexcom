@@ -236,6 +236,7 @@ public sealed partial class Battle
     private void BeginTurn(Soldier soldier)
     {
         _passedUp.Clear();
+        _ranInto.Clear();
         _fired.Clear();
         MarkTheUnaware();
         soldier.Ap = Soldier.FullTurn - (soldier.MetresRun > Rules.Paces.LongRun ? Rules.Paces.LongRunCosts : 0);

@@ -125,9 +125,20 @@ public sealed partial class Battle
         {
             // Round a corner and into somebody. He stops short, gets back what he did not spend, and they both know it.
             run.Stopped = true;
-            s.Ap += run.Steps[^1].Tick - from.Tick;
+            var back = run.Steps[^1].Tick - from.Tick;
             Clock = Math.Max(Clock, began);
+            if (to.Door is not null && Field.ShutBetween(from.Hex, to.Hex) is { } between)
+            {
+                // The door comes first: it is open now, and there he stands.
+                var price = s.Stats.Costs.Handle(Rules.Prices.Door);
+                back = Math.Max(0, back - price);
+                Clock += price;
+                MoveDoor(s, between, true, Clock);
+            }
+
+            s.Ap += back;
             StepAside(s);
+            _ranInto.Add(someone.Hex);
             if (someone.Side != s.Side)
             {
                 Raise(Of(s, someone), Rules.Noticing.Engaged, LearnedBy.Sight, someone.Hex, 0);

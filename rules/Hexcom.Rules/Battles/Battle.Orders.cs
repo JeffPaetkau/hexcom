@@ -179,6 +179,9 @@ public sealed partial class Battle
         return ways.Hexes.Contains(to) ? ways.PathTo(to, s.Facing, StanceCost(s, gait)) : Array.Empty<PathStep>();
     }
 
+    /// <summary>Where whoever is up has run into somebody this turn. He knows it now, seen or not, and does not try it again.</summary>
+    private readonly HashSet<Hex> _ranInto = new();
+
     /// <summary>Where he can get to, round the opponents his side can see. Those it cannot see he may walk into.</summary>
     /// <param name="throughGas">Gas his side knows of is no hindrance: he has been told to go in.</param>
     internal Ways WaysOf(Soldier s, Gait gait, int budget, bool throughGas = false)
@@ -191,6 +194,7 @@ public sealed partial class Battle
         if (_ways.TryGetValue(key, out var known)) return known;
 
         var closed = _everyone.Where(o => o.InPlay && o.Side != s.Side && InViewOf(s.Side, o)).Select(o => o.Hex).ToHashSet();
+        if (s == Active) closed.UnionWith(_ranInto);
         if (!throughGas) closed.UnionWith(_gas.Where(g => _knowsGas.Contains((s.Side, g.Key))).SelectMany(g => g.Value.Covers));
         var friends = Friends(s).Select(f => new Occupant(f.Id, f.Hex)).ToList();
         var fallen = _everyone.Where(o => o.Down && KnownFallen(s.Side, o)).Select(o => new Occupant(o.Id, o.Hex)).ToList();

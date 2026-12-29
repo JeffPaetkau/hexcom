@@ -67,7 +67,11 @@ public sealed partial class SquadBot : IMind
         _turns[me.Id] = turn;
         if (turn.Orders > 12) return new EndTurnOrder();
         Hear(view);
-        var (order, why) = Next(view, me, ref turn);
+        var moves = turn.Moves;
+        var next = Next(view, me, ref turn);
+        var (order, why) = IntoRooms(view, me, next);
+        // What comes before going in does not count against going in.
+        if (!ReferenceEquals(order, next.Item1)) turn.Moves = moves;
         _turns[me.Id] = turn;
         Trace.Think(view, me, _loud ? "Loud" : "Quiet", order, why, "");
         return order;
