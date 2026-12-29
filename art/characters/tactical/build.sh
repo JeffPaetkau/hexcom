@@ -8,7 +8,7 @@ for s in $steps; do
   [ "$s" = "$from" ] && on=1; [ -n "$on" ] || continue; echo "== $s"
   case $s in
     hi) bash blend.sh export_hi.py | grep "^\[hi\]" ;;
-    heads) for p in heads arms prints; do "$SGT_PYIMG" -I $p.py; done ;;
+    heads) for p in heads arms prints near; do "$SGT_PYIMG" -I $p.py; done ;;
     cloth) "$SGT_PYIMG" -I cut.py; for g in jacket shirt tee; do bash blend.sh tailor.py -- $g | grep "^\[tailor\]" & done; wait; "$SGT_PYIMG" -I hang.py; "$SGT_PYIMG" -I shell.py ;;
     gear) "$SGT_PYIMG" -I mesh_gear.py ;;
     low) "$SGT_PYIMG" -I wrap.py; bash blend.sh lowpoly.py -- jacket shirt tee kit weapons rifles carrier belt trousers boots neckcloth knees gloves {jacket,shirt,tee,kit,carrier,belt,trousers,boots,neckcloth,knees,gloves}:{1,2} 2>&1 | grep -E "^\[low\]|Error" ;;

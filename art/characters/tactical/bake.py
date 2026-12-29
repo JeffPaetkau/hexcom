@@ -226,6 +226,8 @@ def bake(faction, low, pieces, fr):
     with ProcessPoolExecutor(min(3, JOBS)) as pool:
         for k, c, w, o in pool.map(gear, jobs): C[k], W[k], O[k] = c, w, o
     for path, i in held.values(): np.save(path, np.c_[C[i], W[i], O[i]])
+    for j, name in enumerate(low["names"]):
+        if isinstance(pieces.get(str(name)), G.Head): C[piece == j, 3] = .13                  # skin, says the shader
     say("gear done", len(held), "anew"); W /= np.maximum(np.linalg.norm(W, axis=1, keepdims=True), 1e-9)
     tn = np.stack([(W * x).sum(1), (W * b).sum(1), (W * n).sum(1)], 1); tn[:, 2] = np.maximum(tn[:, 2], .08); tn /= np.linalg.norm(tn, axis=1, keepdims=True)
 
