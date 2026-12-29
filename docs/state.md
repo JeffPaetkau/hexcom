@@ -23,6 +23,8 @@ Time must be felt to pass when others act unseen.
 smaller? Maybe lots smaller? We can then calculate AP based on actual distance moved over the turn. Also the buttons are now impossible to click. Not sure how we fix this. Might just have to rely on
 keyboard."
 - **Decided** (Jeff: "Yes let's try free movement"): no hexes in the player's walking, points by metres; the hexes stay underneath as the guards' map. Being built on branch `free-walk`.
+- **Decided** (Jeff: "Do we need a grid at all?", then "perfect" to this order): the grid is no rule of the game, only a hidden tool of the computer (ways, the guards' choice of places, reach,
+  remembered places, gas). Out of sight in this order: 1. his own walking; 2. a click on the map: he stops exactly there and goes straight; 3. guards plan on it and walk smooth straight lines.
 - Being built: a tap on Alt keeps the pointer; every button has its key.
 
 **Version thirteen (29 December, 9:25 AM, tag `tonight-joined-13`), not yet judged by Jeff**
