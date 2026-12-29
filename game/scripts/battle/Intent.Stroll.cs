@@ -20,6 +20,9 @@ public sealed partial class Intent
     /// </summary>
     private const float Piece = 0.125f, Lead = 0.225f, RunsLead = 0.6f;
 
+    /// <summary>Less than this is not worth an order. The longest frame he comes through without faltering is what is left of the lead then: 70 ms at a walk.</summary>
+    private const float Least = 0.08f;
+
     /// <summary>Up against something with the key down: tried again so often, milliseconds, for he may be turned past it meanwhile.</summary>
     private const ulong Again = 120;
 
@@ -250,7 +253,10 @@ public sealed partial class Intent
             var left = StrollLeft?.Invoke(id) ?? 0;
             // By the pace of this piece: told to run he still walks aside.
             var next = Piecewise(_referee.Battle.Active, off);
-            if (left > (next.Gait == Gait.Run ? RunsLead : Lead) - Piece + 1e-3f) return;
+            var wants = (next.Gait == Gait.Run ? RunsLead : Lead) - left;
+            if (wants < Least) return;
+            // All that is wanting at once: a piece of one length for each time round was too slow as soon as the frames took long.
+            next = next with { Metres = Math.Min(wants, 0.25f) };
             if (Open) Shut();
             _referee.Stride(next, _far);
             return;

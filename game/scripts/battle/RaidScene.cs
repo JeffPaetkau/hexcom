@@ -364,6 +364,8 @@ public partial class RaidScene : Node3D
 
         _playback = new Playback(_referee, _stage, _cast, _eye, _site, _effects, _marks, _hud, _footing) { Instant = _asked.Headless && !_asked.WallWatch && !_asked.CameraWatch };
         AddChild(_playback);
+        // Before the figures: after them everybody was drawn where he had been a frame ago, and with frames of uneven length went by the length of the wrong one.
+        MoveChild(_playback, _cast.GetIndex());
         if (_asked.FilmKills) _playback.Doomed += man => { GD.Print($"doomed {man.Id} {man.Feet}"); if (_dies is null) (_dies, _deathly, _kills) = (man, 0, _kills + 1); };
         _playback.Played += e =>
         {

@@ -66,6 +66,8 @@ public sealed class Survey
         Forget();
         _for = _view.LogLength;
         if (Active is not { } me) return;
+        // Of a walk by hand the next piece is waited for, and nobody asks how far he could go meanwhile.
+        if (_underway) return;
         _ = Reach;
         Report(me.Hex, me.Stance);
         Plan(new EndTurnOrder());

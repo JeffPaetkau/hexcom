@@ -27,8 +27,14 @@ public sealed partial class HandTest
         var (left, right) = (1f, 0f);
         var frames = new List<(double Took, Vector3 At, Vector3 Lens, float Turned)>();
         var took = GetProcessDeltaTime();
+        // A busy computer: every frame takes another time, and now and then one takes very long.
+        var busy = OS.GetCmdlineUserArgs().Contains("--uneven") ? new Random(5) : null;
         // At this signal everything stands as the frame before left it, and so it is that one's time.
-        async Task Frame() { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); frames.Add((took, Drawn(id), _camera.Lens.GlobalPosition, _look.Heading ?? 0)); took = GetProcessDeltaTime();
+        // Without a screen and at a fixed rate the frames go by faster than the clock. The rules think by the clock, their answers came some frames late, and it was
+        // the test that faltered: so it keeps to the clock.
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        double played = 0;
+        async Task Frame() { if (DisplayServer.GetName() == "headless" && (played += took) - clock.Elapsed.TotalSeconds is > 0.001 and var early) System.Threading.Thread.Sleep((int)(1000 * early)); if (busy is not null) System.Threading.Thread.Sleep(busy.Next(12) == 0 ? 60 : busy.Next(4, 34)); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); frames.Add((took, Drawn(id), _camera.Lens.GlobalPosition, _look.Heading ?? 0)); took = GetProcessDeltaTime();
             var head = _cast.Of(id)!.Figure.HeadTop;
             var x = _camera.Lens.IsPositionBehind(head) ? -1 : _camera.Lens.UnprojectPosition(head).X / GetViewport().GetVisibleRect().Size.X;
             (left, right) = (Math.Min(left, x), Math.Max(right, x)); }
@@ -59,6 +65,11 @@ public sealed partial class HandTest
         // From a third of a second after he set off: until then he gathers way.
         var skip = frames.Take(reached).TakeWhile((f, i) => frames.Take(i + 1).Sum(g => g.Took) < off + 0.35).Count();
         var under = Speeds(f => f.At).Skip(skip).ToList();
+        if (busy is not null)
+        {
+            var late = Enumerable.Range(2, reached - 2).Skip(skip).Select(i => Flat(frames[i].At - frames[i - 1].At) / (float)frames[i - 1].Took).ToList();
+            GD.Print($"free:   uneven: by the frame before {100 * late.Min() / late.Average():0} to {100 * late.Max() / late.Average():0} %, frames {1000 * frames.Take(reached).Average(f => f.Took):0} ms on the whole");
+        }
         var lens = Speeds(f => f.Lens).Skip(skip).ToList();
         if (under.Count < 5) under = lens = new List<float> { 0 };
         var (mean, rest) = (under.Average(), Flat(Drawn(id) - let));
