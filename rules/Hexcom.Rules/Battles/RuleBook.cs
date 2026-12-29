@@ -50,9 +50,6 @@ public sealed record PaceRules
     /// <summary>Points fewer that he has in his next turn after a longer run than that.</summary>
     public int LongRunCosts { get; init; }
 
-    /// <summary>Whether somebody with the core in his arms can run.</summary>
-    public bool RunsWithCore { get; init; } = true;
-
     /// <summary>The share of his bank he keeps at the end of a turn he has run in.</summary>
     public double BankAfterRun { get; init; } = 0.5;
 }

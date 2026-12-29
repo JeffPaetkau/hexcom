@@ -173,9 +173,6 @@ public sealed partial class SideView
 
     // ---- the ground ----
 
-    /// <summary>Whether he may be told to run at all: not with the core in his arms, if the rules say so.</summary>
-    public bool CanRun(Soldier soldier) => _battle.CanRun(Ours(soldier.Id));
-
     /// <summary>Where one of ours can get to with a budget (default: his points left), and what it would leave him.</summary>
     public Grounds.Reach Reach(Soldier soldier, Gait gait = Gait.Walk, int? budget = null)
     {

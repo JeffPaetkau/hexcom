@@ -174,8 +174,8 @@ side by side.
 - Three paces, `Gait`: `Walk` 7 points a metre, heard to 6 m; `Run` 6, heard to 12 m; `Crouched` 9, to 2.5 m (`MovePrices.At`, `NoiseRules.Of`). Whoever has run
   shoots his next shot that turn 20 points worse (`ShotPlan.Winded`, `Worse`; already in the forecast of the move's shots), notices a third to his sides while he runs,
   and keeps half of what he would keep for acting out of turn (in every `BankAfter`): `RuleBook.Paces`. One shot clears his breath, the bank stays halved for that turn.
-- Both on trial and off: after more than `PaceRules.LongRun` 12 m run in a turn he has `LongRunCosts` points fewer in the next (`OrderPlan.TiresBy` says so before), and
-  `RunsWithCore` false lets nobody run with the core in his arms (`SideView.CanRun`).
+- On trial and off: after more than `PaceRules.LongRun` 12 m run in a turn he has `LongRunCosts` points fewer in the next (`OrderPlan.TiresBy` says so before).
+  Letting nobody run with the core in his arms was tried and dropped: a bot that only runs won 28 % so and 26 % without, of 320 raids each.
 - A walker is as conspicuous a second as three quarters of a runner, so that he comes about as far before he is noticed as people did at the old single pace.
 - The guard of the core goes to where he sees it when smoke comes up within 14 m of it, and holds the door on that side (`MindModel.KeepsCoreInSmoke`). Who is sent to cut
   off somebody who has the core walks the last 20 m and keeps 45 points, of which the bank makes a shot (`ShotKept`); no guard runs a way under 15 m in a fight

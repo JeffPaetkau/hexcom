@@ -136,7 +136,6 @@ public sealed partial class Battle
         if (!Field.CanStand(move.To)) return No(move, "Nobody can stand there");
         if (Fallen(move.To) is { } lies && KnownFallen(s.Side, lies)) return No(move, "Somebody lies there");
 
-        if (move.Gait == Gait.Run && !CanRun(s)) return No(move, "He cannot run with the core");
         if (move is { KeepFacing: true, Gait: Gait.Run } && Bearing.Of(s.Hex, move.To) is { } way && Bearing.Apart(way, s.Facing) > 90) return No(move, "He cannot run backwards");
 
         var steps = StepsTo(s, move.To, move.Gait, s.Ap);
@@ -169,8 +168,6 @@ public sealed partial class Battle
         var quickest = new[] { s.Main, s.Sidearm }.OfType<Firearm>().Min(w => s.Stats.Costs.Shot(w.Modes.Min(m => m.Ap)) + Drawing(s, w == s.Sidearm));
         return plan.ApAfter < quickest ? $"{plan.ApAfter} left: nothing to answer with" : null;
     }
-
-    internal bool CanRun(Soldier s) => Rules.Paces.RunsWithCore || !s.CarriesCore;
 
     private int StanceCost(Soldier s, Gait gait) => StanceOf(gait) == s.Stance ? 0 : s.Stats.Costs.Turn(Rules.Prices.Stance);
 
