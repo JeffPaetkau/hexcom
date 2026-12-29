@@ -358,11 +358,20 @@ public sealed partial class Playback
     private void Overhear(RadioTalk t)
     {
         if (_stage.OwnOf(t.Listener) is not { } own) return;
-        var silent = t.Silent.Count == 0 ? "" : $" ({string.Join(", ", t.Silent.Select(NameOf))})";
+        var met = t.Silent.Select(NameOf).ToList();
+        // Those the squad has met by name, the others only as so many.
+        var others = t.Unanswered - met.Count;
+        if (t.Topic == Topic.RollCall && others > 0) met.Add(met.Count == 0 ? $"{others}" : $"{others} more");
+        var silent = string.Join(" and ", new[] { string.Join(", ", met.SkipLast(1)), met.LastOrDefault() ?? "" }.Where(w => w != ""));
         var said = t.Topic == Topic.GoAndSee
-            ? $"somebody is sent to look{(t.Silent.Count == 0 ? "" : $" after {string.Join(", ", t.Silent.Select(NameOf))}")}"
-            : $"the officer calls round, {t.Answers} answer{(t.Unanswered == 0 ? "" : $", {t.Unanswered} {(t.Unanswered == 1 ? "does" : "do")} not{silent}")}";
-        _hud.AddLog(new LogLine($"{own.Name} hears their radio: {said}.", t.Unanswered > 0 || t.Topic == Topic.GoAndSee ? LogKind.Warning : LogKind.Theirs));
+            ? $"somebody is sent {(silent == "" ? "to look" : $"to see after {silent}")}"
+            : $"they call round: {(t.Answers == 0 ? "nobody answers" : $"{t.Answers} answer{(t.Answers == 1 ? "s" : "")}")}{(silent == "" || t.Answers == 0 ? "" : $", {silent} {(t.Unanswered == 1 ? "does" : "do")} not")}";
+        if (t.Where is { } there)
+        {
+            _marks.Ripple(At(there), 3f, MarkSide.Theirs);
+            _hud.Pop(At(there) + Vector3.Up * 0.4f, "Sent here", PopKind.Note);
+        }
+        _hud.AddLog(new LogLine($"{own.Name} hears the radio: {said}.", t.Unanswered > 0 || t.Topic == Topic.GoAndSee ? LogKind.Warning : LogKind.Theirs));
         _talked = t.At;
         var cue = t.Topic == Topic.GoAndSee ? Cue.GoAndSee : t.Unanswered > 0 ? Cue.RollCallMissed : Cue.RollCall;
         // Out of a handset near by, or out of our own.
@@ -1044,7 +1053,7 @@ public sealed partial class Playback
         if (_stage.OwnOf(n.Listener) is { } listener)
         {
             // Somebody walking on is one thing heard, not one for each of his strides.
-            var line = $"{listener.Name} hears {Words.Of(n.Noise)}{(n.Behind is null ? "" : " behind a shut door")} to the {Bearings.Words(Bearings.From(At(listener.Hex), at))}.";
+            var line = $"{listener.Name} hears {Words.Of(n.Noise, n.Behind is not null)} to the {Bearings.Words(Bearings.From(At(listener.Hex), at))}.";
             if (_told != (line, _stage.Round)) _hud.AddLog(new LogLine(line, LogKind.Warning));
             _told = (line, _stage.Round);
         }

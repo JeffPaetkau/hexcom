@@ -204,6 +204,10 @@ public static class HudStyle
     public static void Fill(this CanvasItem on, Vector2[] shape, Color colour)
     {
         if (colour.A <= 0.003f || shape.Length < 3) return;
+        // Seen edge on it has no inside, and the renderer complains of it.
+        var twice = 0f;
+        for (var i = 0; i < shape.Length; i++) twice += shape[i].Cross(shape[(i + 1) % shape.Length]);
+        if (Mathf.Abs(twice) < 1f) return;
         on.DrawColoredPolygon(shape, colour);
     }
 

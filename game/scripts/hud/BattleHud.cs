@@ -317,6 +317,9 @@ public partial class BattleHud : CanvasLayer
     internal float MissionDepth => MissionLine.Depth(State.Mission);
 
     /// <summary>Words that rise from a place and fade: "-34", "Miss".</summary>
+    /// <summary>For the pictures: <see cref="TurnStrip.Strikes"/>.</summary>
+    public bool StrikesOut(bool unfound) => _strip.Strikes(unfound);
+
     public void Pop(Vector3 at, string text, PopKind kind) => _tags.Pop(at, text, kind);
 
     public void AddLog(LogLine line) => _log.Add(line);
@@ -408,8 +411,28 @@ public partial class BattleHud : CanvasLayer
     /// <summary>Where the helmet ends to the right, a little beyond how far it goes when he turns his head.</summary>
     internal const float PastHelmet = 504f;
 
-    /// <summary>The same for the shoulder, which reaches further, and how high it comes at the left edge.</summary>
-    internal const float PastShoulder = 580f, ShoulderTop = 620f;
+    /// <summary>Behind whose head the camera is.</summary>
+    public string? Wearer { get; set; }
+
+    /// <summary>
+    /// What somebody's own head and shoulders cover of a picture taken from behind them, whole or a quarter. It is measured and not taken for granted: beside a
+    /// wall the camera looks over his other shoulder, and then he stands at the right.
+    /// </summary>
+    internal Rect2[] Helmet(Camera3D? camera, Rect2 at, string? who)
+    {
+        if (camera is null || who is null || (Locate?.Invoke(who) ?? State.Squad.FirstOrDefault(s => s.Id == who)?.At) is not { } top) return Array.Empty<Rect2>();
+        var across = camera.GlobalBasis.X;
+        return new[] { Of(-0.1f, 0.22f, 0.15f), Of(-0.36f, 0.4f, 0.27f) }.OfType<Rect2>().ToArray();
+
+        Rect2? Of(float high, float middle, float half)
+        {
+            if (!Put(camera, at, top + Vector3.Up * high, out var up) || !Put(camera, at, top + Vector3.Down * middle - across * half, out var left) || !Put(camera, at, top + Vector3.Down * middle + across * half, out var right)) return null;
+            return new Rect2(left.X, up.Y, right.X - left.X, Mathf.Max(1, at.End.Y - up.Y));
+        }
+    }
+
+    /// <summary>The same for the whole view, and nothing with the camera above.</summary>
+    internal Rect2[] Helmet(Vector2 screen) => Shoulder ? Helmet(Lens, new Rect2(Vector2.Zero, screen), Wearer ?? State.Squad.FirstOrDefault(s => s.Active)?.Id) : Array.Empty<Rect2>();
 
     private ulong _rangingSince;
 

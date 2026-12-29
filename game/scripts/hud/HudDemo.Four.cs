@@ -58,7 +58,7 @@ public partial class HudDemo
             Order = Everybody, UnknownsMayAct = false,
             Step = moment switch
             {
-                "step-seen" => step with { Cost = 5, Heard = 12, Pace = "Run", Danger = "Sentry 1 would see him", Sure = true },
+                "step-seen" => step with { Cost = 17, Why = "uphill", Heard = 12, Pace = "Run", Danger = "Sentry 1 would see him", Sure = true },
                 "step-asks" => step with { Cost = 14, Asks = "W again: climb over", Danger = "Sentry 1 might see him" },
                 "step-none" => step with { Cost = null, Refusal = "A wall is in the way" }, _ => step,
             },

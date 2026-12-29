@@ -94,9 +94,10 @@ public sealed partial class HandTest : Node
                 await RoundTheCorner();
                 goto Done;
             }
-            if (OS.GetCmdlineUserArgs().Any(a => a is "knife" or "silenced" or "gas"))
+            if (OS.GetCmdlineUserArgs().Any(a => a is "knife" or "silenced" or "gas" or "fallen"))
             {
                 await Quietly();
+                if (OS.GetCmdlineUserArgs().Contains("--shot-when")) await Pass();
                 goto Done;
             }
 
@@ -679,6 +680,18 @@ public sealed partial class HandTest : Node
         await Ours();
         Check("a click throws it and it hangs there", me.Gases == 0 && _referee.View.Gas.Count > 0, $"{me.Gases} left, {_referee.View.Gas.Count} hang");
         await Picture();
+    }
+
+    /// <summary>With <c>--shot-when</c>: nothing but the end of each turn until the moment comes, and then the picture ends the run.</summary>
+    private async Task Pass()
+    {
+        for (var turn = 0; turn < 60 && _referee.Battle.Phase != Phase.Over; turn++)
+        {
+            for (var i = 0; i < 150 || _pictures.Waiting; i++) await Frames(1);
+            await Ours();
+            await Press(Key.Backspace);
+            await Frames(20);
+        }
     }
 
     /// <summary>The other screen in the middle of a turn and back again, as from the options page: the order in hand stays, and the button is where it is drawn.</summary>

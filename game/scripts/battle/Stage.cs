@@ -285,7 +285,7 @@ public sealed class Stage
                 if (c.Contact.InView && !c.WasInView) _news[c.Observer] = ($"sees {NameOf(c.Subject)}", false);
                 break;
             case NoiseHeard n when !Explained(n) && !OfOneWeKnow(n):
-                foreach (var ear in n.Listeners.Where(_own.ContainsKey)) _news[ear] = ($"hears {Words.Of(n.Noise)}", true);
+                foreach (var ear in n.Listeners.Where(_own.ContainsKey)) _news[ear] = ($"hears {Words.Of(n.Noise, n.Behind is not null)}", true);
                 // One marker for one source: footsteps that go on move it rather than laying a trail.
                 _noises.RemoveAll(o => o.Noise == n.Noise && o.Place.DistanceTo(n.Place) <= 6);
                 _noises.Add(new HeardNoise(_nextNoise++, n.Noise, n.Place, n.Blur, Round));

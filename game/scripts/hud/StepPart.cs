@@ -13,6 +13,9 @@ public sealed record StepView
     public required Vector3 At { get; init; }
     public int? Cost { get; init; }
 
+    /// <summary>Why it is dearer than the step before it, in a word: "uphill". It stands behind the price.</summary>
+    public string? Why { get; init; }
+
     /// <summary>How far off it is heard, metres.</summary>
     public float? Heard { get; init; }
 
@@ -55,7 +58,7 @@ public partial class StepPart : HudPart
     }
 
     private float PaceWide => _shown is null ? 0 : 22 + _shown.Paces.Sum(p => HudStyle.Width(p.Name, Strong, 15) + 16);
-    private float FirstWide => _shown is not { } v ? 0 : v.Refusal is { } no ? HudStyle.Width(no, Body, 15) : 26 + HudStyle.Width($"{v.Cost} AP", Strong, 18) + (v.Heard is { } far ? 44 + HudStyle.Width($"{far:0.#} m", Body, 15) : 0);
+    private float FirstWide => _shown is not { } v ? 0 : v.Refusal is { } no ? HudStyle.Width(no, Body, 15) : 26 + HudStyle.Width($"{v.Cost} AP", Strong, 18) + (v.Why is { } why ? 8 + HudStyle.Width(why, Body, 15) : 0) + (v.Heard is { } far ? 44 + HudStyle.Width($"{far:0.#} m", Body, 15) : 0);
     private string? Word => _shown?.Asks ?? _shown?.Danger;
 
     public override void Arrange(Vector2 screen)
@@ -68,7 +71,10 @@ public partial class StepPart : HudPart
         if (Hud.Lens is { } camera && BattleHud.Put(camera, new Rect2(Vector2.Zero, screen), v.At, out var on)) spot = on;
         var floor = screen.Y - (Slate ? SlateFoot.Tall + 42 : 128) - tall;
         // Beside the hex and not on it: the ring on the ground is what he steps into.
-        Home = new Rect2(Mathf.Round(Mathf.Clamp(spot.X + 46, BattleHud.PastShoulder, screen.X - 370 - wide)), Mathf.Round(Mathf.Clamp(spot.Y - tall / 2, screen.Y * 0.5f, floor)), wide, tall);
+        var (from, to) = (20f, screen.X - 370 - wide);
+        foreach (var own in Hud.Helmet(screen))
+            if (own.GetCenter().X < screen.X / 2) from = Mathf.Max(from, own.End.X + 16); else to = Mathf.Min(to, own.Position.X - 16 - wide);
+        Home = new Rect2(Mathf.Round(Mathf.Clamp(spot.X + 46, from, Mathf.Max(from, to))), Mathf.Round(Mathf.Clamp(spot.Y - tall / 2, screen.Y * 0.5f, floor)), wide, tall);
         Glass.Place(new Rect2(0, 0, wide, tall));
         Glass.Tint = new Color(Dark, 0.7f);
     }
@@ -86,6 +92,11 @@ public partial class StepPart : HudPart
             var x = Pad + 26;
             this.Words(new Vector2(x, y - 1), $"{v.Cost} AP", Strong, 18, Ink);
             x += HudStyle.Width($"{v.Cost} AP", Strong, 18) + 18;
+            if (v.Why is { } why)
+            {
+                this.Words(new Vector2(x - 10, y + 1), why, Body, 15, Soft);
+                x += 8 + HudStyle.Width(why, Body, 15);
+            }
             if (v.Heard is { } far)
             {
                 this.Icon("ear", new Vector2(x + 7, y + 10), 14, Soft);
