@@ -132,7 +132,6 @@ public sealed partial class Playback
                     _strode = s.Soldier;
                     _afoot.Remove(s.Soldier);
                     _stroll = null;
-                    _raised.Clear();
                     Catch(true);
                 },
             };
@@ -158,11 +157,12 @@ public sealed partial class Playback
     /// </summary>
     private void Raise(Actor reactor)
     {
-        if (_stroll is null || _cast.Of(_stroll.Who) is not { } walker || _stage.IsOurs(_stroll.Who) == _stage.IsOurs(reactor.Id)) return;
+        // Also when the game has just stopped him for it: the shot is still to come.
+        if (_stage.Active is not { } who || !ByKeys(who) || _cast.Of(who) is not { } walker || _stage.IsOurs(reactor.Id)) return;
         reactor.Wanted = Bearings.From(reactor.Feet, walker.Feet, reactor.Bearing);
         reactor.Figure.Aim(walker.Chest);
         (reactor.Aiming, reactor.Aims) = (true, reactor.Aims + 1);
-        _raised.Add(reactor);
+        if (!_raised.Contains(reactor)) _raised.Add(reactor);
     }
 
     /// <summary>

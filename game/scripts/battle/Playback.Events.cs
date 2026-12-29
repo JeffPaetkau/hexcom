@@ -120,6 +120,7 @@ public sealed partial class Playback
                 break;
 
             case TurnBegan t:
+                _raised.Clear();
                 Turn(t);
                 break;
 
@@ -138,6 +139,7 @@ public sealed partial class Playback
                 break;
 
             case ShotFired s:
+                _raised.RemoveAll(a => a.Id == s.Shooter);
                 Shoot(s);
                 break;
 

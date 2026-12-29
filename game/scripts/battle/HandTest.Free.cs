@@ -260,10 +260,13 @@ public sealed partial class HandTest
             await Frames(30);
             var (went, count) = (_intent.Walking, _referee.View.LogLength);
             _intent.Ask(new ReactionOffer(asked.Id, asked.Id, ReactionKind.Interrupt, 0, new[] { hold }, hold, Array.Empty<Stretch>()), 0);
-            await Frames(40);
-            var (at, waits) = (Drawn(asked.Id), !_intent.Walking);
             if (let) Button(Key.W, false);
-            _intent.Reopen();
+            // The scene takes a question the rules do not have away again by itself, a frame or two later.
+            await Frames(1);
+            var waits = !_intent.Walking;
+            await Frames(let ? 30 : 5);
+            var at = Drawn(asked.Id);
+            if (!_intent.Open && !_intent.Walking) _intent.Reopen();
             await Frames(30);
             var ended = _referee.Battle.Log.Skip(count).OfType<MoveEnded>().Any();
             Check(let ? "let go meanwhile, the walk is over after a question" : "with the key still down he walks on after a question, and it is the same walk",
