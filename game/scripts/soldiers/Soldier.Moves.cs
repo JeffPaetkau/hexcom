@@ -18,6 +18,9 @@ public partial class Soldier
 
     private const float MostBehind = 0.95f;
 
+    /// <summary>For checks: how far he is behind where the clock has him, how fast he goes, and how fast the clock does.</summary>
+    public (float Behind, float Going, float Clock) Gathers => (_behind, _going, _drivenMoving ? _drivenPace : 0);
+
     /// <summary>Walking he takes his time to set off and to stop, so that one step and the next are one walk; running he has to throw himself into it and against it.</summary>
     private float GathersWay => Mathf.Lerp(5.5f, 9, Hard);
     private float Brakes => Mathf.Lerp(4.5f, 13, Hard);
@@ -57,7 +60,9 @@ public partial class Soldier
         if (speed > 0.05f) _fast = speed;
         float want = speed > 0.05f ? Mathf.Clamp(speed + (_behind - speed * speed / (2 * Brakes)) * 4f, 0.3f * speed, 1.35f * speed + 0.5f) : Mathf.Sqrt(2 * Brakes * _behind) + 0.05f;
         float was = _going;
-        _going = Mathf.MoveToward(_going, want, (want > _going ? GathersWay : Brakes * 1.6f) * life);
+        // At his pace already he makes good what he is ahead or behind so gently that nobody sees it: a frame that took too long is no reason to falter.
+        bool even = speed > 0.05f && _going > 0.8f * speed && _going < 1.25f * speed;
+        _going = Mathf.MoveToward(_going, want, even ? 1.2f * Mathf.Max(1, speed / 1.8f) * Mathf.Min(life, 0.034f) : (want > _going ? GathersWay : Brakes * 1.6f) * life);
         _push = life > 1e-5f ? (_going - was) / life : 0;
         float covered = Mathf.Min(_going * life, _behind);
         // Never so far behind that he is not where he is said to be, however fast it is played.
