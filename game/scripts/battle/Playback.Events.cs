@@ -414,6 +414,7 @@ public sealed partial class Playback
         var pace = metres / Math.Max(1, s.Ticks) * (float)TicksPerSecond;
         if (crossing is not null) _crossings++;
         actor.Climbs = crossing is { Clear: > 1.2f };
+        actor.Through = crossing is { Height: not null, Clear: <= 1.2f } ? crossing : null;
         _afoot[s.Soldier] = (pace, Fastest(s.Soldier, actor.Crouched, s.Gait), s.At, s.At + s.Ticks);
         Along(s.At, s.Ticks, share =>
         {
@@ -432,6 +433,7 @@ public sealed partial class Playback
         {
             if (crossing is not null) _crossings--;
             actor.Climbs = false;
+            actor.Through = null;
             _strode = s.Soldier;
             // His next step may have begun before this one is put away.
             if (_afoot.TryGetValue(s.Soldier, out var last) && last.Since == s.At) _afoot.Remove(s.Soldier);

@@ -52,6 +52,12 @@ public sealed partial class HandTest : Node
         try
         {
             await Frames(30);
+            // Asked, or at the end: what the rest of this would answer or shut is what is to be looked at.
+            if (OS.GetCmdlineUserArgs().Contains("--dot") && _referee.Battle.Phase is (Phase.Over or Phase.Reaction))
+            {
+                await Things();
+                goto Done;
+            }
             if (_hud.PageOpen)
             {
                 Check("the briefing is up", true);
@@ -110,6 +116,12 @@ public sealed partial class HandTest : Node
             if (OS.GetCmdlineUserArgs().Contains("--step-test"))
             {
                 await (OS.GetCmdlineUserArgs().Any(a => a is "vault" or "barrier" or "window" or "--over") ? OverIt() : OS.GetCmdlineUserArgs().Contains("--stops") ? Stopped() : BySteps());
+                goto Done;
+            }
+
+            if (OS.GetCmdlineUserArgs().Contains("--look-test"))
+            {
+                await ByMouse();
                 goto Done;
             }
 

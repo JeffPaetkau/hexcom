@@ -66,23 +66,11 @@ public sealed partial class HandTest
         var still = _camera.Lens.GlobalTransform;
         await Wheel(-8);
         await Wheel(3);
-        await Drag(new Vector2(700f, 400f), new Vector2(980f, 300f));
         Button(MouseButton.Middle, true);
-        await Move(new Vector2(500f, 500f));
         Button(MouseButton.Middle, false);
         await Frames(40);
         var now = _camera.Lens.GlobalTransform;
-        Check("no hand moves it", Carried && _intent.Open && now.Origin.DistanceTo(still.Origin) < 0.12f && now.Basis.Z.AngleTo(still.Basis.Z) < 0.03f, $"{now.Origin.DistanceTo(still.Origin):0.00} m, {Mathf.RadToDeg(now.Basis.Z.AngleTo(still.Basis.Z)):0.0} degrees");
-
-        // At the side of the picture he turns his head, and back again when the pointer leaves it. That is not turning: it costs nothing.
-        var (points, faced) = (me.Ap, me.Facing);
-        await Move(new Vector2(1570f, 420f));
-        await Frames(110);
-        var aside = Off(me.Id);
-        await Picture();
-        await Move(new Vector2(800f, 420f));
-        await Frames(110);
-        Check("the pointer at the side has him look that way, and he looks back again", aside is > 45f and < 65f && Off(me.Id) < 6f && me.Ap == points && me.Facing == faced, $"{aside:0} and {Off(me.Id):0} degrees");
+        Check("neither the wheel nor its button moves it", Carried && _intent.Open && now.Origin.DistanceTo(still.Origin) < 0.12f && now.Basis.Z.AngleTo(still.Basis.Z) < 0.03f, $"{now.Origin.DistanceTo(still.Origin):0.00} m, {Mathf.RadToDeg(now.Basis.Z.AngleTo(still.Basis.Z)):0.0} degrees");
 
         Button(Key.M, true);
         await Held(100);
@@ -93,18 +81,6 @@ public sealed partial class HandTest
         Check("held, M shows the view from above for as long", up && With(me.Id) && Chosen, $"{up} {Carried} {Chosen} {From(me.Id):0.0}");
         Theirs(me.Id);
 
-        if (_referee.View.Active == me && me.Ap > 15)
-        {
-            var before = me.Facing;
-            await Right(new Vector2(1400f, 130f));
-            await Move(new Vector2(800f, 420f));
-            await Ours();
-            await Frames(90);
-            var turned = Bearings.Difference((float)before, (float)me.Facing);
-            Check("a right click turns him that way, on the sky as well, and he is followed", turned is > 20f and < 60f && With(me.Id) && Off(me.Id) < 6f, $"{turned:0} degrees, {Off(me.Id):0} off");
-            await Picture();
-        }
-
         if (_referee.View.Active == me && _intent.Targets().Count > 0)
         {
             await Press(Key.Tab);
@@ -113,8 +89,11 @@ public sealed partial class HandTest
             var at = _camera.Lens.UnprojectPosition(target.Chest);
             Check($"whom he aims at, {target.Feet.DistanceTo(_cast.Of(me.Id)!.Feet):0} m off, is in the middle of the picture", With(me.Id) && new Rect2(600f, 250f, 400f, 350f).HasPoint(at), $"{at}");
             await Picture();
-            await Click(at);
-            Check("and a click on him there is the shot", _intent.Mode != Mode.Aim || _referee.Busy || _referee.View.Plan(new FireOrder(target.Id, _intent.FireMode!.Name)).Refusal is not null, $"{_intent.Mode}");
+            Button(MouseButton.Left, true);
+            await Frames(2);
+            Button(MouseButton.Left, false);
+            await Frames(2);
+            Check("and a click there is the shot", _intent.Mode != Mode.Aim || _referee.Busy || _referee.View.Plan(new FireOrder(target.Id, _intent.FireMode!.Name)).Refusal is not null, $"{_intent.Mode}");
             await Ours();
             if (_intent.Mode != Mode.Move) await Press(Key.Escape);
         }
