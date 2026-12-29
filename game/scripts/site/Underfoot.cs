@@ -20,6 +20,9 @@ internal static class Underfoot
 {
     public const float Gone = 13.5f, Full = 7f;
     private const int Square = 5;
+    /// <summary>Beyond that, up to here, single tufts and stones, fewer and fewer: from the side a slope is what stands up from it.</summary>
+    public const float Furthest = 85f;
+    private const int Field = 15, Edge = 90;
     // As far as anybody walks, and a little more.
     private const int West = -70, East = 75, North = -60, South = 60;
 
@@ -28,6 +31,14 @@ internal static class Underfoot
         public required string Name;
         public readonly List<Transform3D> Turf = new(), Grit = new();
         public readonly List<Color> TurfShade = new(), GritShade = new();
+        public Litter.Packed Tufts = null!, Stones = null!;
+
+        /// <summary>Nothing here is half a metre across at its own size.</summary>
+        public Bed Pack()
+        {
+            (Tufts, Stones) = (Litter.Pack(Turf, TurfShade, 0.6f), Litter.Pack(Grit, GritShade, 0.6f));
+            return this;
+        }
     }
 
     public static Action<Node3D, Paints> Scatter(Site site)
@@ -38,25 +49,33 @@ internal static class Underfoot
         var lanes = GroundPaint.Lanes();
         // Each square has its own dice, so they may be thrown side by side.
         Parallel.For(0, beds.Length, k => beds[k] = Lay(site, noise, lanes, West + k % wide * Square, North + k / wide * Square, k));
+        var fields = new Bed[4 * Edge / Field * Edge / Field];
+        Parallel.For(0, fields.Length, k => fields[k] = Afar(site, noise, -Edge + k % (2 * Edge / Field) * Field, -Edge + k / (2 * Edge / Field) * Field, k));
         return (into, paints) =>
         {
+            Mesh tufts = Grass.Tuft(51, 13, 1, 0.19f, 0.19f, 0.024f, 0.9f, 0.16f), stones = Grit(52, 4, 0, true);
+            foreach (var field in fields)
+            {
+                Put(into, "turf_far_" + field.Name, tufts, field.Tufts, paints.TurfFar, Furthest + Field * 0.75f);
+                Put(into, "grit_far_" + field.Name, stones, field.Stones, paints.GritFar, Furthest + Field * 0.75f);
+            }
             var turf = new[] { Turf(31), Turf(32) };
-            var grit = new[] { Grit(41), Grit(42) };
+            var grit = new[] { Grit(41, 15, 4), Grit(42, 15, 4) };
             for (var k = 0; k < beds.Length; k++)
             {
                 var bed = beds[k];
-                Put(into, "turf_" + bed.Name, turf[k % 2], bed.Turf, bed.TurfShade, paints.Turf);
-                Put(into, "grit_" + bed.Name, grit[k / 2 % 2], bed.Grit, bed.GritShade, paints.Grit);
+                Put(into, "turf_" + bed.Name, turf[k % 2], bed.Tufts, paints.Turf);
+                Put(into, "grit_" + bed.Name, grit[k / 2 % 2], bed.Stones, paints.Grit);
             }
         };
     }
 
-    private static void Put(Node3D into, string name, Mesh mesh, List<Transform3D> at, List<Color> shade, Material material)
+    private static void Put(Node3D into, string name, Mesh mesh, Litter.Packed at, Material material, float seen = Gone + Square * 0.75f)
     {
         if (at.Count == 0) return;
         into.AddChild(new MultiMeshInstance3D
         {
-            Name = name, Multimesh = Litter.Copies(mesh, at, shade), MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = Gone + Square * 0.75f,
+            Name = name, Multimesh = Litter.Copies(mesh, at), MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = seen,
         });
     }
 
@@ -107,7 +126,48 @@ internal static class Underfoot
                 bed.GritShade.Add(new Color(0.55f, 0.515f, 0.455f).Lerp(new Color(0.42f, 0.385f, 0.34f), (float)kind));
             }
         }
-        return bed;
+        return bed.Pack();
+    }
+
+    /// <summary>The same ground from fifteen metres on. What grows and lies there is asked every metre and a half; between, by proportion.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static Bed Afar(Site site, Hexcom.Rules.Noise noise, int x0, int z0, int seed)
+    {
+        const double step = 1.5;
+        const int n = (int)(Field / step) + 1;
+        var rng = new Random(19000 + seed);
+        var bed = new Bed { Name = $"{x0}_{z0}" };
+        var thick = new double[n * n];
+        for (var k = 0; k < thick.Length; k++) thick[k] = GroundPaint.Grass(new Point(x0 + k % n * step, z0 + k / n * step));
+        for (var i = 0; i < 10 * Field * Field; i++)
+        {
+            double u = rng.NextDouble() * Field, v = rng.NextDouble() * Field, chance = rng.NextDouble(), size = rng.NextDouble(), kind = rng.NextDouble();
+            var p = new Point(x0 + u, z0 + v);
+            (u, v) = (u / step, v / step);
+            int a = Math.Min((int)u, n - 2), b = Math.Min((int)v, n - 2), at = b * n + a;
+            (u, v) = (u - a, v - b);
+            var grass = (thick[at] * (1 - u) + thick[at + 1] * u) * (1 - v) + (thick[at + n] * (1 - u) + thick[at + n + 1] * u) * v;
+            // Most throws come to nothing whatever the patch is like, and need not ask.
+            if (i % 7 != 0 && chance >= Math.Max(grass, 0.45)) continue;
+            var patch = noise.Fbm(p.X / 3.1 + 7, p.Z / 3.1, 3);
+            // Hardly any of this ground is quite bare but where water runs.
+            var tuft = chance < Math.Max(grass, OutpostGround.WashDistance(p) < 1.8 ? 0 : 0.45) * Math.Clamp(0.42 + 1.9 * patch, 0.05, 1);
+            if (!tuft && (i % 7 != 0 || chance > 0.55 + 1.3 * patch)) continue;
+            if (OutpostGround.PavedDistance(p) < 0.3 || OutpostGround.RoadDistance(p) < 0.4 || OutpostGround.ShelfDistance(p) < -1 || site.Buildings.Any(q => Plan.Inside(q.Outline, p))) continue;
+            if (tuft)
+            {
+                var s = 0.60f + 0.75f * (float)(size * size);
+                bed.Turf.Add(On(site, p, new Vector3(s, s * (0.55f + 0.7f * (float)kind), s), rng));
+                bed.TurfShade.Add(new Color(0.42f, 0.375f, 0.29f).Lerp(new Color(0.60f, 0.535f, 0.41f), (float)Math.Clamp(0.45 + 0.7 * patch + 0.6 * (kind - 0.5), 0, 1)));
+            }
+            else
+            {
+                var s = 0.9f + 1.9f * (float)(size * size * size);
+                bed.Grit.Add(On(site, p, new Vector3(s, s * 0.75f, s), rng));
+                bed.GritShade.Add(new Color(0.64f, 0.60f, 0.54f).Lerp(new Color(0.48f, 0.445f, 0.395f), (float)kind));
+            }
+        }
+        return bed.Pack();
     }
 
     /// <summary>Lying on the slope as the slope lies.</summary>
@@ -123,7 +183,7 @@ internal static class Underfoot
     private static ArrayMesh Turf(int seed) => Grass.Tuft(seed, 32, 2, 0.135f, 0.30f, 0.0072f, 1.35f);
 
     /// <summary>A forearm's length of soil: a few stones, more grit, two or three dead stems.</summary>
-    private static ArrayMesh Grit(int seed)
+    private static ArrayMesh Grit(int seed, int count, int stems, bool rough = false)
     {
         var rng = new Random(seed);
         float R() => (float)rng.NextDouble();
@@ -142,16 +202,19 @@ internal static class Underfoot
             uv2.Add(new Vector2(tone, high));
         }
 
-        const int sides = 5;
-        for (var s = 0; s < 15; s++)
+        // From afar a stone is a light side and a dark one.
+        var sides = rough ? 4 : 5;
+        var rings = rough ? new[] { (-0.25f, 1f), (0.62f, 0.72f) } : new[] { (-0.25f, 0.95f), (0.30f, 1f), (0.86f, 0.62f) };
+        var last = (rings.Length - 1) * sides;
+        for (var s = 0; s < count; s++)
         {
             float r = s < 2 ? 0.026f + 0.026f * R() * R() : s < 8 ? 0.012f + 0.010f * R() : 0.007f + 0.004f * R(), a = R() * Mathf.Tau, off = 0.36f * Mathf.Sqrt(R()), tone = 0.72f + 0.50f * R(), tall = r * (0.50f + 0.45f * R());
             var middle = new Vector3(Mathf.Cos(a) * off, 0, Mathf.Sin(a) * off);
             var long_ = new Basis(Vector3.Up, R() * Mathf.Tau) * Basis.FromScale(new Vector3(1.25f, 1, 0.8f));
             var picture = scan.Uv[rng.Next(scan.Uv.Length)];
             var first = v.Count;
-            // Three rings and a top, none of them round: under the soil, at its widest, and where it breaks off.
-            foreach (var (high, out_) in new[] { (-0.25f, 0.95f), (0.30f, 1f), (0.86f, 0.62f) })
+            // Rings and a top, none of them round: under the soil, at its widest, and where it breaks off.
+            foreach (var (high, out_) in rings)
                 for (var k = 0; k < sides; k++)
                 {
                     var b = (k + 0.55f * (R() - 0.5f)) * Mathf.Tau / sides;
@@ -163,15 +226,15 @@ internal static class Underfoot
             for (var k = 0; k < sides; k++)
             {
                 var q = (k + 1) % sides;
-                for (var ring = 0; ring < 2; ring++)
+                for (var ring = 0; ring < rings.Length - 1; ring++)
                 {
                     int a0 = first + ring * sides + k, a1 = first + ring * sides + q, b0 = a0 + sides, b1 = a1 + sides;
                     index.AddRange(new[] { a0, a1, b0, a1, b1, b0 });
                 }
-                index.AddRange(new[] { first + 2 * sides + k, first + 2 * sides + q, first + 3 * sides });
+                index.AddRange(new[] { first + last + k, first + last + q, first + last + sides });
             }
         }
-        for (var s = 0; s < 4; s++)
+        for (var s = 0; s < stems; s++)
         {
             float a = R() * Mathf.Tau, b = R() * Mathf.Tau, half = 0.03f + 0.06f * R(), thick = 0.0012f + 0.0012f * R(), tone = 0.55f + 0.7f * R();
             Vector3 middle = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * 0.3f * R(), way = new(Mathf.Cos(b), 0, Mathf.Sin(b)), side = new(-way.Z, 0, way.X);
