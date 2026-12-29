@@ -339,7 +339,7 @@ public sealed partial class HandTest : Node
                 else
                 {
                     Check("the next order is taken while he is still walking", short_ > 0.5f, $"he was {short_:0.0} m short");
-                    var further = Near(me.Hex, 6, me.Ap - 14);
+                    var further = Near(me.Hex, 6, me.Ap - 5);
                     await Click(OnScreen(further));
                     await Ours();
                     Check("and he goes on to it", me.Hex == further, $"he is at {me.Hex}, not {further}");
