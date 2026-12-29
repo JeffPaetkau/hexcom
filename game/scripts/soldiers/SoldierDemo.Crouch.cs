@@ -51,7 +51,7 @@ public partial class SoldierDemo
                     GD.Print($"DOWN way {ways[i]} {(f == 345 ? "waits" : "aims ")}: knees L {s.At(Rig.ShinL, Vector3.Zero).Y:0.00} R {s.At(Rig.ShinR, Vector3.Zero).Y:0.00}, seat {hips.Y:0.00}, eyes {s.EyePosition.Y:0.00}, muzzle {s.MuzzlePosition.Y:0.00}, trunk {Mathf.RadToDeg((s.At(Rig.Neck, Vector3.Zero) - hips).AngleTo(Vector3.Up)):0} degrees forward, its middle {(hips.Lerp(s.At(Rig.Neck, Vector3.Zero), 0.55f) - (s.At(Rig.FootL, Vector3.Zero) + s.At(Rig.FootR, Vector3.Zero)) / 2).Z * -100:0} cm before the middle of his feet");
             }
 
-            if (!drawn || f % 4 != 0) continue;
+            if (!drawn || f % 4 != 0 || f < Number("from", 0) * 60) continue;
             float half = (men.Length - 1) * apart / 2;
             foreach ((string name, Vector3 cam, Vector3 to, float fov) in new[] { ("a", new Vector3(0.35f, 1.65f, 2.3f + half * 1.0f), new Vector3(0, 0.80f, 0), 40f), ("b", men.Length == 1 ? new Vector3(3.0f, 1.1f, -0.6f) : new Vector3(half + 1.9f, 1.4f, -half * 0.55f - 1.5f), new Vector3(0.25f * half, 0.75f, 0), men.Length == 1 ? 42f : 50f) })
             {
