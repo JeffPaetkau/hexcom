@@ -43,12 +43,22 @@ public sealed partial class HandTest
 
     private async Task Through(Soldier me, RaidScene.Opening place, Passage way, Solids solids)
     {
+        // Without a screen the frames go by faster than the clock the rules think by: so it waits for that, as the walk in the open does.
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        double played = 0;
+        async Task Tick()
+        {
+            if (DisplayServer.GetName() == "headless" && (played += GetProcessDeltaTime()) - clock.Elapsed.TotalSeconds is > 0.001 and var early) System.Threading.Thread.Sleep((int)(1000 * early));
+            await Frames(1);
+        }
+        async Task Free() { for (var i = 0; i < 240 && !(_intent.Open && !_referee.Busy); i++) await Tick(); }
         Vector2 Spot() { var spot = _referee.View.Field.Stand(me.Where).ToVector(); return new(spot.X, spot.Z); }
         async Task To(Vector2 there)
         {
             for (var i = 0; i < 30 && there - Spot() is var by && by.Length() > 0.03f; i++)
             {
-                if (!_intent.Give(new StrideOrder(Bearings.From(default, new(by.X, 0, by.Y)), Math.Min(0.5, by.Length())))) break;
+                await Free();
+                if (!_intent.Give(new StrideOrder(Bearings.From(default, new(by.X, 0, by.Y)), Math.Min(0.5, by.Length())))) { GD.Print($"door:   no way on to there, {by.Length():0.0} m left, open {_intent.Open}, {_referee.View.Active?.Id} for {me.Id}, {_referee.View.Plan(new StrideOrder(Bearings.From(default, new(by.X, 0, by.Y)), 0.25)).Refusal}"); break; }
                 await Told();
             }
         }
@@ -60,22 +70,27 @@ public sealed partial class HandTest
         var goes = through.Rotated(Mathf.DegToRad(way.Aslant * (place.Corner && right.Dot(new(-through.Y, through.X)) < 0 ? -1 : 1)));
         var start = place.Middle + right * way.Off - goes * 1.6f;
         _intent.SetPace(Gait.Walk);
-        if (place.Corner) foreach (var by in new[] { 1f, -1.6f }) await To(place.Middle + right * 0.9f + through * by);
+        // Clear of the corner first, from wherever the last walk has left him.
+        if (place.Corner) foreach (var by in new[] { Mathf.Clamp((Spot() - place.Middle).Dot(through), -1.6f, 1.2f), -1.6f }) await To(place.Middle + right * 0.9f + through * by);
         await To(start);
         _intent.Give(new HaltOrder());
         await Told();
+        await Free();
         var bearing = Bearings.From(default, new(goes.X, 0, goes.Y));
         await Facing(me, bearing);
 
         var name = $"{(place.Corner ? $"corner to the {(right.Dot(new(-through.Y, through.X)) > 0 ? "left" : "right")}" : "doorway")}, {way.Aslant:0} deg, {way.Off:0.0} m off";
         var began = Spot();
+        // One that does not begin in its place says nothing about the door.
+        if (began.DistanceTo(start) > 0.12f) { Check($"{name}: he stands where it is to begin", false, $"{began.DistanceTo(start):0.00} m off, {me.Ap} points"); return; }
         var frames = new List<(double T, float Gone, float Speed, float Stray, float Aside, float Back, float Lens, float Yaw, float Clear)>();
         var (last, lens, yaw) = (Drawn(me.Id), _camera.Lens.GlobalPosition, _camera.Lens.GlobalRotation.Y);
         double time = 0;
         Button(Key.W, true);
+        (played, clock) = (0, System.Diagnostics.Stopwatch.StartNew());
         for (var i = 0; i < 400; i++)
         {
-            await Frames(1);
+            await Tick();
             var took = (float)Math.Max(1e-4, GetProcessDeltaTime());
             time += took;
             var (at, eye, turned) = (Drawn(me.Id), _camera.Lens.GlobalPosition, _camera.Lens.GlobalRotation.Y);
@@ -97,6 +112,7 @@ public sealed partial class HandTest
         var mean = under.Average(f => f.Speed);
         var lensJerk = Enumerable.Range(1, under.Count - 1).Select(i => Math.Abs(under[i].Lens - under[i - 1].Lens)).DefaultIfEmpty(0).Max();
         var over = under.Any(f => f.Aside > 0.05f) && under.Any(f => f.Aside < -0.05f);
+        if (frames.All(f => f.Speed < 0.1f)) GD.Print($"door:   he never set off: {_referee.View.Plan(new StrideOrder(bearing, 0.25)) is var p} {p.Allowed} {p.Refusal}, at {began}, the card {_intent.Next?.Plan.Order} {_intent.Next?.Asks}");
         GD.Print($"door: {name,-34}: {(passed ? "through " : $"STOPPED at {frames[^1].Gone:0.0} m")} {time:0.00} s; {mean:0.00} m/s, least {under.Min(f => f.Speed):0.00}; aside of his way {under.Min(f => f.Stray):0} to {under.Max(f => f.Stray):0} deg, "
             + $"at once {jerk:0}; lens {under.Min(f => f.Lens):0.00} to {under.Max(f => f.Lens):0.00} m/s, at once {lensJerk:0.00}, back {under.Min(f => f.Back):0.00} to {under.Max(f => f.Back):0.00}, beside {under.Min(f => f.Aside):0.00} to {under.Max(f => f.Aside):0.00}"
             + $"{(over ? " CHANGED SHOULDERS" : "")}, clear {under.Min(f => f.Clear):0.00}, turns {under.Max(f => Math.Abs(f.Yaw)):0.0} deg; began {began.DistanceTo(start):0.00} off; {_intent.StoppedBy} {_intent.Next?.Asks}");

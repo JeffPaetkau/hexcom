@@ -90,7 +90,7 @@ public sealed partial class Intent
     private float Way(Soldier me) => Heading ?? (float)me.Facing;
 
     /// <summary>What it costs to come round by the next slice, while he is turning; for the card at his feet.</summary>
-    public int? Turns => Me is { } me && (_turning != 0 || Urge != 0) && _survey.Plan(new TurnOrder(Slice(me, _turning != 0 ? _turning : Urge))) is { Allowed: true } plan ? plan.Cost : null;
+    public int? Turns => !_referee.Busy && Me is { } me && (_turning != 0 || Urge != 0) && _survey.Plan(new TurnOrder(Slice(me, _turning != 0 ? _turning : Urge))) is { Allowed: true } plan ? plan.Cost : null;
 
     // ---- the pace ----
 

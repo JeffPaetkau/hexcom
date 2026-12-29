@@ -254,7 +254,7 @@ public partial class RaidScene : Node3D
         var again = false;
         for (var attempt = 0; ; attempt++)
         {
-            _battle = new Battle(_plan, _roster, _seed, Book, start: Way);
+            _battle = new Battle(_plan, _roster, _seed, Book, start: OS.GetCmdlineUserArgs().Contains("--doors") ? null : Way);
             _referee = new Referee(_battle, Opponent());
             if (reached is null)
             {
