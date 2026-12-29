@@ -35,8 +35,11 @@ public partial class Soldier
     /// <summary>He has somebody by the throat and is not done with him.</summary>
     public bool TakesOne => _motion is Takedown || _queue.Any(m => m is Takedown);
 
+    /// <summary>How the other stands to him, for the tests.</summary>
+    public string Sizes(Soldier him) => $"dead {Dead} {him.Dead}, {ToLocal(him.GlobalPosition).Y:0.00} up, {Flat(him.GlobalPosition - GlobalPosition):0.00} m, {Mathf.RadToDeg(Mathf.AngleDifference(YawTo(him.GlobalPosition), him.Yaw)):0} off";
+
     /// <summary>Whether he can take him from where the two stand: the other with his back or a side to him, on his feet or a knee, no more than a high step above or below.</summary>
-    public bool CanTake(Soldier him) => !Dead && !him.Dead && Mathf.Abs(ToLocal(him.GlobalPosition).Y) < 0.8f && Flat(him.GlobalPosition - GlobalPosition) is > 0.3f and < 1.6f
+    public bool CanTake(Soldier him) => !Dead && !him.Dead && Mathf.Abs(ToLocal(him.GlobalPosition).Y) < 0.8f && Flat(him.GlobalPosition - GlobalPosition) is > 0.3f and < 2f
         && Mathf.Abs(Mathf.AngleDifference(YawTo(him.GlobalPosition), him.Yaw)) < Mathf.DegToRad(145);
 
     private void LowerNow() => _target = null;

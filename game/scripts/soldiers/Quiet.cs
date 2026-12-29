@@ -110,7 +110,7 @@ internal sealed class Takedown : Motion
     {
         _begun = true;
         s.ShowKnife(true);
-        _near = Mathf.Clamp((_him.GlobalPosition - s.GlobalPosition).Dot(-s.GlobalBasis.Z) - 0.47f, 0, 0.95f);
+        _near = Mathf.Clamp((_him.GlobalPosition - s.GlobalPosition).Dot(-s.GlobalBasis.Z) - 0.47f, 0, 1.45f);
         _rises = Mathf.Clamp(s.FloorAt(s.GlobalPosition - s.GlobalBasis.Z * _near) - s.GlobalPosition.Y, -0.5f, 0.5f);
         // Down to him where he kneels, sits or stands lower.
         _stoops = Mathf.Clamp((1.45f - (_him.At(Rig.Head, Vector3.Zero).Y - s.GlobalPosition.Y - _rises)) / 0.75f, 0, 0.8f);

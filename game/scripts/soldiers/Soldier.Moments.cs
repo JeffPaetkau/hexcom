@@ -121,9 +121,10 @@ public partial class Soldier
                 Edit wipes(float x, float z, float down) => (ref Pose p) =>
                 {
                     held(ref p); p.Head = new(13, p.Chest.Y * 0.5f + x * 40, 0); p.Chest += new Vector3(3, 0, 0);
-                    p.Left(new(x, 0.285f - down, z), new(0.95f, 0.28f, 0.10f), new(0.05f, 0.05f, 1)); p.LeftElbow = new(-1, -0.25f, -0.5f); p.LeftOpen = 0.75f;
+                    // By where his head is and not by his chest: kneeling he has it further back.
+                    Reaches(ref p, 0, At(Rig.Head, new Vector3(x, 0.085f - down, z)), WayOf(Rig.Head, new Vector3(0.80f, 0.60f, 0)), WayOf(Rig.Head, new Vector3(0, 0, 1))); p.LeftElbow = new(-1, -0.5f, -0.4f); p.LeftOpen = 0.75f;
                 };
-                return new Clip().Key(0.24f, wipes(-0.10f, -0.32f, 0.14f)).Key(0.46f, wipes(0.050f, -0.265f, 0)).Key(0.80f, wipes(-0.095f, -0.245f, 0.005f)).Key(1.02f, wipes(0.030f, -0.260f, 0.03f)).Key(1.26f, wipes(-0.10f, -0.255f, 0.035f)).Key(1.48f, wipes(-0.13f, -0.32f, 0.16f)).Key(1.85f, null);
+                return new Clip().Key(0.26f, wipes(-0.10f, -0.26f, 0.12f)).Key(0.48f, wipes(0.045f, -0.200f, 0)).Key(0.82f, wipes(-0.085f, -0.185f, 0.005f)).Key(1.04f, wipes(0.035f, -0.200f, 0.025f)).Key(1.28f, wipes(-0.085f, -0.190f, 0.03f)).Key(1.50f, wipes(-0.12f, -0.27f, 0.14f)).Key(1.95f, null);
             }
 
             case Moment.Shoulders:

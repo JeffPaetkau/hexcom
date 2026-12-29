@@ -62,6 +62,7 @@ public partial class RaidScene
         if (DisplayServer.GetName() != "headless") Film();
         if (_placed == Before)
         {
+            _how = (hand.Figure as SoldierFigure)?.Sizes((SoldierFigure)prey.Figure) ?? "";
             _playback.Stage(new Knifed(hand.Id, prey.Id, false, true, 4));
             _off.Shown = hand.Figure.TakesOne;
         }

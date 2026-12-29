@@ -130,6 +130,8 @@ public sealed class SoldierFigure : IFigure
     /// <summary>How far a hand is from where it should be, metres.</summary>
     public float HandsOff => _soldier.HoldsOff is var (left, right) ? Mathf.Max(left, right) : _soldier.Errors().Hand;
 
+    public string Sizes(SoldierFigure him) => _soldier.Sizes(him._soldier);
+
     public string TakesHow => _soldier.TakesHow;
 
     /// <summary>The same, each hand, while he has somebody with the knife.</summary>
