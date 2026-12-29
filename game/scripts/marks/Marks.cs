@@ -102,8 +102,8 @@ public partial class Marks : Node3D
         if (!done.IsCompletedSuccessfully || done.Result is not { } field) { _reach?.Fade(); return; }
 
         _reach ??= Add(new Projector("mark_reach", 0));
-        _reach.Set("fields", ImageTexture.CreateFromImage(field.Distances));
-        _reach.Set("levels", ImageTexture.CreateFromImage(field.Heights));
+        _reach.Set("fields", ImageTexture.CreateFromImage(field.Distances.Picture()));
+        _reach.Set("levels", ImageTexture.CreateFromImage(field.Heights.Picture()));
         _reach.Set("area", Corner(field.Area));
         _reach.Set("dearest", field.DearestCost);
         _reach.Set("interval", ContourInterval);

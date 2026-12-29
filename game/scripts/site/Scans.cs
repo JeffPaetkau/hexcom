@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Godot;
 
@@ -12,10 +15,12 @@ namespace Hexcom.Game.SiteParts;
 /// </summary>
 /// <remarks>
 /// <c>SiteDemo -- --pack folder</c> makes the three files from the folder of models. They are committed; the originals, thirty times the size, are not.
+/// The shapes are kept in the assembly and read without the engine: they are asked for on another thread, and one start died there while the engine was reading them.
+/// The game has to be built again to have new ones.
 /// </remarks>
 internal static class Scans
 {
-    private const string Meshes = "res://assets/site/scans.res";
+    private const string Name = "site.scans";
 
     /// <summary>What Stuff values above this mean: a square of the scans' own arrays.</summary>
     public const int First = 100;
@@ -29,14 +34,38 @@ internal static class Scans
 
     private static Dictionary<string, Scan> Load()
     {
-        var file = GD.Load<Resource>(Meshes);
-        var all = new Dictionary<string, Scan>();
-        foreach (var name in file.GetMetaList())
+        using var file = typeof(Scans).Assembly.GetManifestResourceStream(Name) ?? throw new InvalidOperationException("The scans are not in the assembly.");
+        using var whole = new MemoryStream();
+        using (var packed = new BrotliStream(file, CompressionMode.Decompress)) packed.CopyTo(whole);
+        whole.Position = 0;
+        using var from = new BinaryReader(whole);
+        T[] Many<T>() where T : struct
         {
-            var d = file.GetMeta(name).AsGodotDictionary();
-            all[name.ToString().Replace("_", "-")] = new Scan(d["v"].AsVector3Array(), d["n"].AsVector3Array(), d["t"].AsFloat32Array(), d["uv"].AsVector2Array(), d["layer"].AsByteArray(), d["i"].AsInt32Array(), d["size"].AsVector3());
+            var many = new T[from.ReadInt32()];
+            whole.ReadExactly(MemoryMarshal.AsBytes(many.AsSpan()));
+            return many;
         }
+        var all = new Dictionary<string, Scan>();
+        for (var left = from.ReadInt32(); left > 0; left--)
+            all[from.ReadString()] = new Scan(Many<Vector3>(), Many<Vector3>(), Many<float>(), Many<Vector2>(), Many<byte>(), Many<int>(), new Vector3(from.ReadSingle(), from.ReadSingle(), from.ReadSingle()));
         return all;
+    }
+
+    private static void Save(IReadOnlyDictionary<string, Scan> all, string path)
+    {
+        using var to = new BinaryWriter(new BrotliStream(File.Create(path), CompressionLevel.SmallestSize));
+        void Many<T>(T[] many) where T : struct
+        {
+            to.Write(many.Length);
+            to.Write(MemoryMarshal.AsBytes(many.AsSpan()));
+        }
+        to.Write(all.Count);
+        foreach (var (id, s) in all)
+        {
+            to.Write(id);
+            Many(s.V); Many(s.N); Many(s.T); Many(s.Uv); Many(s.Layer); Many(s.I);
+            to.Write(s.Size.X); to.Write(s.Size.Y); to.Write(s.Size.Z);
+        }
     }
 
     // Making them --------------------------------------------------------------------------------------------------------------------------
@@ -76,7 +105,7 @@ internal static class Scans
     public static void Pack(string models, string into)
     {
         var layers = new List<(string Model, string Material)>();
-        var file = new Resource();
+        var all = new Dictionary<string, Scan>();
         foreach (var want in List)
         {
             var folder = $"{models}/{want.Model}";
@@ -112,12 +141,12 @@ internal static class Scans
             if (parts.Count == 0) { GD.PrintErr($"{want.Id}: nothing by that name among {string.Join(", ", nodes.Select(n => n.OriginalName))}"); continue; }
 
             var (ov, on, ot, ouv, ol, oi) = (new List<Vector3>(), new List<Vector3>(), new List<float>(), new List<Vector2>(), new List<byte>(), new List<int>());
-            var all = parts.Values.Sum(p => p.I.Count / 3);
+            var most = parts.Values.Sum(p => p.I.Count / 3);
             foreach (var (material, p) in parts)
             {
                 var layer = layers.IndexOf((want.Model, material));
                 if (layer < 0) { layer = layers.Count; layers.Add((want.Model, material)); }
-                var index = Fewer(p.V, p.N, p.T, p.Uv, p.I, (int)((long)want.Triangles * (p.I.Count / 3) / all));
+                var index = Fewer(p.V, p.N, p.T, p.Uv, p.I, (int)((long)want.Triangles * (p.I.Count / 3) / most));
                 var at = new Dictionary<int, int>();
                 foreach (var i in index)
                 {
@@ -136,16 +165,13 @@ internal static class Scans
             Vector3 lo = ov[0], hi = ov[0];
             foreach (var v in ov) (lo, hi) = (lo.Min(v), hi.Max(v));
             var move = new Vector3((lo.X + hi.X) / 2, lo.Y, (lo.Z + hi.Z) / 2);
-            file.SetMeta(want.Id.Replace('-', '_'), new Godot.Collections.Dictionary
-            {
-                ["v"] = ov.Select(v => v - move).ToArray(), ["n"] = on.ToArray(), ["t"] = ot.ToArray(), ["uv"] = ouv.ToArray(), ["layer"] = ol.ToArray(), ["i"] = oi.ToArray(), ["size"] = hi - lo,
-            });
+            all[want.Id] = new Scan(ov.Select(v => v - move).ToArray(), on.ToArray(), ot.ToArray(), ouv.ToArray(), ol.ToArray(), oi.ToArray(), hi - lo);
             state.Dispose();
             GC.Collect();
             GC.WaitForPendingFinalizers();
-            GD.Print($"{want.Id}: {all} triangles to {oi.Count / 3}, {hi - lo}");
+            GD.Print($"{want.Id}: {most} triangles to {oi.Count / 3}, {hi - lo}");
         }
-        ResourceSaver.Save(file, into + "/scans.res", ResourceSaver.SaverFlags.Compress);
+        Save(all, into + "/scans.bin");
 
         // One square of each sheet for a material: colour with its own shade in it; then slope, roughness, metal.
         var rows = (layers.Count + Across - 1) / Across;

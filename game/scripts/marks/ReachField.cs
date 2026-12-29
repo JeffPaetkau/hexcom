@@ -6,6 +6,14 @@ using Godot;
 
 namespace Hexcom.Game.Fx;
 
+/// <summary>A picture as numbers. It is worked out on another thread, and nothing of the engine's is made there: <see cref="Picture"/> is for the main thread.</summary>
+internal sealed record Drawing(int Width, int Height, Image.Format Format, byte[] Data)
+{
+    public static Drawing Of(int width, int height, float[] four) => new(width, height, Image.Format.Rgbaf, MemoryMarshal.AsBytes(four.AsSpan()).ToArray());
+
+    public Image Picture() => Image.CreateFromData(Width, Height, false, Format, Data);
+}
+
 /// <summary>
 /// Turns a set of reachable hexes into smooth shapes: for each band a distance to its edge, plus a smooth cost and the range of heights
 /// people stand at. The shader draws from these, so an edge is crisp at any zoom and nothing of the hexes is left in it.
@@ -31,10 +39,10 @@ internal sealed class ReachField
     private const float Beside = 0.55f;             // hexes this near a barrier are shut by it, not by their price
 
     /// <summary>Red, green, blue: metres inside the edge of each band, negative outside. Alpha: cost as a share of the dearest.</summary>
-    public required Image Distances { get; init; }
+    public required Drawing Distances { get; init; }
 
     /// <summary>Red and green: the lowest and highest ground people stand on near here. Blue: metres to the nearest barrier. Alpha: metres inside the outermost edge alone, as if nothing stood in the way within it.</summary>
-    public required Image Heights { get; init; }
+    public required Drawing Heights { get; init; }
 
     /// <summary>The corner of the picture on the plan and its size, metres.</summary>
     public required Rect2 Area { get; init; }
@@ -271,8 +279,8 @@ internal sealed class ReachField
 
         return new ReachField
         {
-            Distances = Image.CreateFromData(width, height, false, Image.Format.Rgbaf, MemoryMarshal.AsBytes(packed.AsSpan())),
-            Heights = Image.CreateFromData(width, height, false, Image.Format.Rgbaf, MemoryMarshal.AsBytes(levels.AsSpan())),
+            Distances = Drawing.Of(width, height, packed),
+            Heights = Drawing.Of(width, height, levels),
             Area = new Rect2(low - Vector2.One * texel / 2f, new Vector2(width, height) * texel),
             Lowest = lowest,
             Highest = highest,

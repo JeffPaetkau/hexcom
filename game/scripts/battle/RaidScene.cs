@@ -120,6 +120,7 @@ public partial class RaidScene : Node3D
         _making++;
         var drawing = Task.Run(Effects.Read);
         _ = Task.Run(Soldiers.Soldier.Prepare);
+        Soldiers.Soldier.Fetch();
         var strewing = Task.Run(() => SiteParts.SiteGround.Strew(plan));
         Task<SiteView>? building = null;
         var dressing = Task.CompletedTask;

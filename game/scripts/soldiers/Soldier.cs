@@ -301,6 +301,9 @@ public partial class Soldier : Node3D
     /// <summary>What the first man to fall would otherwise wait for, on whatever thread has the time.</summary>
     public static void Prepare() => Collapse.Prepare();
 
+    /// <summary>What has to be read by the main thread before <see cref="Measure"/> is called on another.</summary>
+    public static void Fetch() => Hands.Fetch();
+
     /// <summary>Whether those who are hit bleed at all.</summary>
     public static bool Blood { get => _blood; set { if (_blood == value) return; _blood = value; foreach (Soldier s in Ways.There) s._bled = -1; } }
 
