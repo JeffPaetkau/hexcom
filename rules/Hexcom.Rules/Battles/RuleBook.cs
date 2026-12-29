@@ -469,6 +469,12 @@ public sealed record ReactionRules
     /// <summary>Having let one go, he is asked about the same man again in the same turn only for a shot this much better.</summary>
     public double AskAgain { get; init; } = 0.15;
 
+    /// <summary>
+    /// A guard who let a shot go is asked once more about the same walk when his chance has grown to so many times that: nobody strolls past him at arm's length because
+    /// he was a poor mark at forty metres. 0 is for never.
+    /// </summary>
+    public double SecondThought { get; init; } = 2;
+
     /// <summary>Getting down must hide this much of a man to be worth asking about.</summary>
     public double WorthDucking { get; init; } = 0.1;
 

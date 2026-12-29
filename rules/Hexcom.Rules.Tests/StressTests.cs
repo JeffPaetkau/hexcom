@@ -119,6 +119,7 @@ public class StressTests
                 13 when dice.Next(4) == 0 => new ThrowOrder(view.Field.Nearest(new Point(me.Hex.Point().X + dice.Next(-12, 13), me.Hex.Point().Z + dice.Next(-12, 13))) ?? me.Hex, GrenadeKind.Smoke),
                 12 => dice.Next(6) == 0 ? new LeaveOrder() : new DeclareOrder((Activity)dice.Next(10), "for the test"),
                 14 or 15 when byHand => new StrideOrder(dice.Next(360), 0.25 * dice.Next(1, 5), (Gait)dice.Next(3), dice.Next(2) == 0),
+                13 when byHand && dice.Next(3) == 0 => new HaltOrder(),
                 _ => Somewhere(view, me, dice),
             };
             if (order is not null && view.Plan(order).Allowed) return order;
