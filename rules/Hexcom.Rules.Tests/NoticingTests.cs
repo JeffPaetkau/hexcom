@@ -336,6 +336,23 @@ public class NoticingTests
         Assert.True(Assert.Single(plan.Witnesses).FromMemory);
     }
 
+    /// <summary>What was heard at a place says nothing more to somebody who has it before his eyes; round a corner, behind him or far off he has not.</summary>
+    [Fact]
+    public void A_place_is_before_his_eyes_only_near_in_front_and_in_the_open()
+    {
+        var battle = new Battle(Plans.Empty(60, new Wall("w", new Point(4, 3), new Point(4, 12), 3)), new[] { Rosters.Ours(new(0, 0), 90), Rosters.Theirs(new(28, 0), 90) }, 1, Rosters.FeetOnly);
+        var view = battle.View(Side.Player);
+        bool Before(double x, double z, double blur = 1.3) => view.HasBeforeThem(battle.Field.Nearest(new(x, z))!.Value, blur);
+        Assert.True(Before(5, 0));
+        Assert.True(Before(0, 0));
+        Assert.False(Before(-5, 0));
+        Assert.False(Before(24, 0));
+        Assert.False(Before(8, 7));
+        battle.Commit(new TurnOrder(270));
+        Assert.False(Before(5, 0));
+        Assert.True(Before(-5, 0));
+    }
+
     [Fact]
     public void He_is_forgotten_once_somebody_has_seen_his_post_empty()
     {
