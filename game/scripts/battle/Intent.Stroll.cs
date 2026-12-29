@@ -193,6 +193,8 @@ public sealed partial class Intent
         {
             if (_survey.Plan(new MoveOrder(h, gait)) is not { Allowed: true, Move.Steps: [.., var before, var last] } plan || last.Kind == StepKind.Walk) continue;
             if (plan.Move.Steps.Count > 4 || Flat(before.Spot.ToVector() - feet) > Nears || plan.Move.Steps.Take(plan.Move.Steps.Count - 1).Any(s => s.Kind != StepKind.Walk)) continue;
+            // The rules call it a doorway also when it stands open: then he only has to go in, and touching its frame he was stopped and asked to open it.
+            if (last.Kind == StepKind.Doorway && StandsOpen(before.Hex, last.Hex)) continue;
             var asks = last.Kind switch { StepKind.Doorway => "open the door", StepKind.Vault => "climb over", _ => "climb" };
             if (plan.TiresBy > 0) asks += $", long run, {plan.TiresBy} AP fewer next turn";
             return new NextStep(h, way, plan, $"{KeyOf(way)} again: {asks}", _armed is { } a && a.To == h && a.Way == way);
@@ -200,6 +202,9 @@ public sealed partial class Intent
         // A lock, or too few points for it: that is known hex by hex.
         return Of(way) is { } step && (step.Asks is not null || !step.Plan.Allowed) ? step : null;
     }
+
+    /// <summary>The door between two hexes is there, and open.</summary>
+    private bool StandsOpen(Hex from, Hex to) => DoorsBetween(from, to).Any(d => _field.IsOpen(d.Id)) && DoorsBetween(from, to).All(d => _field.IsOpen(d.Id));
 
     private StepWay Pushed => _down.Contains(StepWay.Ahead) || _down.Count == 0 ? StepWay.Ahead : _down.First();
 

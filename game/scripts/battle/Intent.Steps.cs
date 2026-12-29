@@ -333,7 +333,7 @@ public sealed partial class Intent
         if (way != StepWay.Back && (round || !plan.Allowed || Math.Abs(Astray(me, me.Hex, to, off)) > 15) && Across(me, way, off, round || !plan.Allowed ? 45 : 15) is var (over, by)) (to, plan, round) = (over, by, false);
         if (round) return null;
         string? asks = null;
-        if (plan.Move is { Steps: [_, var last] }) asks = last.Kind switch { StepKind.Doorway => "open the door", StepKind.Vault => "climb over", StepKind.Ladder => "climb", _ => null };
+        if (plan.Move is { Steps: [_, var last] }) asks = last.Kind switch { StepKind.Doorway => StandsOpen(me.Hex, to) ? null : "open the door", StepKind.Vault => "climb over", StepKind.Ladder => "climb", _ => null };
         else if (!plan.Allowed)
         {
             // A lock is in the way: with the second press he kicks it in, and then he can go.
@@ -373,9 +373,11 @@ public sealed partial class Intent
     private static Vector3 Flat(Hex hex) => hex.Centre is var (x, z) ? new Vector3((float)x, 0, (float)z) : default;
 
     /// <summary>The locked door between two hexes.</summary>
-    private string? Barred(Hex from, Hex to)
+    private string? Barred(Hex from, Hex to) => DoorsBetween(from, to).FirstOrDefault(d => _field.IsLocked(d.Id))?.Id;
+
+    private IEnumerable<Rules.Sites.Door> DoorsBetween(Hex from, Hex to)
     {
         Vector2 a = new((float)from.Centre.X, (float)from.Centre.Z), b = new((float)to.Centre.X, (float)to.Centre.Z);
-        return _site.Site.Doors.FirstOrDefault(d => _field.IsLocked(d.Id) && Geometry2D.SegmentIntersectsSegment(a, b, d.A.ToVector(), d.B.ToVector()).VariantType == Variant.Type.Vector2)?.Id;
+        return _site.Site.Doors.Where(d => Geometry2D.SegmentIntersectsSegment(a, b, d.A.ToVector(), d.B.ToVector()).VariantType == Variant.Type.Vector2);
     }
 }
