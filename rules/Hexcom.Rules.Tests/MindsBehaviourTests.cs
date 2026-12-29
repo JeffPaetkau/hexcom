@@ -347,6 +347,22 @@ public class MindsBehaviourTests
     }
 
     [Fact]
+    public void The_careful_squad_throws_something_into_a_held_room_before_it_goes_in()
+    {
+        int thrown = 0, raids = 0;
+        for (var seed = 1; seed <= 6; seed++)
+        {
+            var play = MindsPlay.Raid(seed, seed % 2 == 0 ? "gap" : "pad", force: Force.Trainees);
+            var n = ((SquadBot)play.Player).Trace.Thoughts.Count(t => t.Reason.EndsWith("in before they go in", StringComparison.Ordinal));
+            thrown += n;
+            if (n > 0) raids++;
+        }
+
+        _out.WriteLine($"{thrown} in {raids} raids");
+        Assert.True(raids >= 3, $"{raids}");
+    }
+
+    [Fact]
     public void Where_they_think_the_trouble_is_does_not_go_back_and_forth_within_a_round()
     {
         int rounds = 0, back = 0;
