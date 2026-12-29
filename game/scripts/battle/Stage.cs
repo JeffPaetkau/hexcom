@@ -46,6 +46,19 @@ public sealed class Stage
     /// <summary>Opponents seen to go down.</summary>
     public IReadOnlySet<int> Fallen => _fallen;
 
+    /// <summary>Everybody seen or known to be down, ours and theirs.</summary>
+    public IEnumerable<int> Down => _fallen.Concat(_own.Values.Where(o => o.Down).Select(o => o.Id));
+
+    /// <summary>Whoever of theirs is out of the order of play, by the key he has in it: also those whose fall nobody saw.</summary>
+    public IReadOnlySet<int> LeftOrder => _leftOrder;
+
+    private readonly HashSet<int> _leftOrder = new();
+
+    /// <summary>The last each of ours saw or heard since he last had a turn.</summary>
+    public (string Words, bool ByEar)? NewsOf(int own) => _news.TryGetValue(own, out var n) ? n : null;
+
+    private readonly Dictionary<int, (string Words, bool ByEar)> _news = new();
+
     /// <summary>Shots have been fired this round or last.</summary>
     public bool Fighting => Round - _lastShot <= 1;
 
@@ -213,6 +226,7 @@ public sealed class Stage
                 _shotsOut.Remove(t.Soldier);
                 Active = IsOurs(t.Soldier) ? t.Soldier : null;
                 if (Active is not null) Viewer = Active;
+                _news.Remove(t.Soldier);
                 break;
             case ShotFired or ShotGlimpsed or GrenadeBurst:
                 _lastShot = Round;
@@ -247,6 +261,9 @@ public sealed class Stage
             case Reacted { Action: ReactionAction.Fire } r2 when _own.ContainsKey(r2.Soldier):
                 _shotsOut[r2.Soldier] = ShotsOut(r2.Soldier) + 1;
                 break;
+            case LeftTheOrder l:
+                _leftOrder.Add(l.Key);
+                break;
             case WentDown d:
                 if (_own.TryGetValue(d.Soldier, out var lost)) Without(d.Soldier, lost with { Hp = 0, Down = true });
                 else _fallen.Add(d.Soldier);
@@ -265,8 +282,10 @@ public sealed class Stage
                 else _fading.Remove(c.Subject);
                 _contacts[(c.Observer, c.Subject)] = c.Contact;
                 Meet(c.Contact);
+                if (c.Contact.InView && !c.WasInView) _news[c.Observer] = ($"sees {NameOf(c.Subject)}", false);
                 break;
             case NoiseHeard n when !Explained(n) && !OfOneWeKnow(n):
+                foreach (var ear in n.Listeners.Where(_own.ContainsKey)) _news[ear] = ($"hears {Words.Of(n.Noise)}", true);
                 // One marker for one source: footsteps that go on move it rather than laying a trail.
                 _noises.RemoveAll(o => o.Noise == n.Noise && o.Place.DistanceTo(n.Place) <= 6);
                 _noises.Add(new HeardNoise(_nextNoise++, n.Noise, n.Place, n.Blur, Round));

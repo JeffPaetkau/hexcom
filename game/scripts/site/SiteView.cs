@@ -19,7 +19,11 @@ namespace Hexcom.Game;
 public partial class SiteView : Node3D
 {
     /// <summary>Render layers. Soldiers and anything else that comes and goes stay on Godot's default, layer 1.</summary>
-    public const uint MovingLayer = 1, IndoorLayer = 2, OutdoorLayer = 4;
+    public const uint PlainLayer = 1, IndoorLayer = 2, OutdoorLayer = 4;
+
+    /// <summary>Four bits for whoever is in the picture of only some of our four, and whatever moves about: people are lit by every lamp, whichever they have.</summary>
+    public const int FirstViewBit = 8;
+    public const uint ViewLayers = 0xFu << FirstViewBit, MovingLayer = PlainLayer | ViewLayers;
 
     /// <summary>What the view is of.</summary>
     public Site Site { get; }
@@ -52,6 +56,10 @@ public partial class SiteView : Node3D
         public required Light3D Light { get; init; }
         public required int Room { get; init; }
         public required float Full { get; init; }
+
+        /// <summary>Whether anybody sees it burn, and whether one of them is in its building: worked out every frame.</summary>
+        public bool Wanted, Within;
+
         /// <summary>Daylight from a window, which burns whether there is power or not.</summary>
         public bool Day { get; init; }
         public float Shown;
@@ -65,6 +73,9 @@ public partial class SiteView : Node3D
     private Node3D _core = null!;
     private MeshInstance3D _ring = null!;
     private Vector3? _camera;
+
+    /// <summary>Where each picture is seen from, which way and how wide from top to bottom, when there are several. Null for the one that the viewport's camera has.</summary>
+    public IReadOnlyList<(Vector3 At, Vector3 Ahead, float Fov)>? Eyes { get; set; }
     private float _alarm, _alarmTo;
     private string? _hovered;
 
@@ -337,7 +348,7 @@ public partial class SiteView : Node3D
                 if (section.Roof) part.Visible = fade < 0.99f;
             }
         }
-        LightRooms(eye, delta);
+        LightRooms(Eyes is { Count: > 0 } eyes ? eyes : new[] { (eye, Vector3.Zero, 0f) }, delta);
         HideOutdoors(eye);
     }
 
@@ -370,7 +381,7 @@ public partial class SiteView : Node3D
     private void HideOutdoors(Vector3 eye)
     {
         var here = new Point(eye.X, eye.Z);
-        var within = _seen is not null && _plan.At(here) != RoomPlan.Outside && !Site.Buildings.Any(b => _open.Contains(b.Id));
+        var within = Eyes is not { Count: > 1 } && _seen is not null && _plan.At(here) != RoomPlan.Outside && !Site.Buildings.Any(b => _open.Contains(b.Id));
         if (!within && !_hiding) return;
         if (_hiding != within)
         {
@@ -394,40 +405,52 @@ public partial class SiteView : Node3D
     /// A room is lit when its building is open to view from above, and when an eye at a man's height is in it or looks into it, through whatever stands open or
     /// is of glass. From outside it is seen lit, but then its lamps, which throw no shadows, must not light whoever stands beyond its walls.
     /// </summary>
-    private void LightRooms(Vector3 eye, float delta)
+    private void LightRooms(IReadOnlyList<(Vector3 At, Vector3 Ahead, float Fov)> eyes, float delta)
+    {
+        foreach (var (id, lights) in _indoors) foreach (var lit in lights) (lit.Wanted, lit.Within) = (_open.Contains(id), _open.Contains(id));
+        foreach (var (eye, way, fov) in eyes) LookIn(eye, way, fov);
+        foreach (var (_, lights) in _indoors)
+            foreach (var lit in lights)
+            {
+                var light = lit.Light;
+                // It comes up as a door opens, not at one blow.
+                lit.Shown = Mathf.MoveToward(lit.Shown, lit.Wanted ? 1 : 0, delta * 6f);
+                var on = lit.Shown > 0 && (Mute is null || !light.Name.ToString().StartsWith(Mute));
+                if (light.Visible != on) light.Visible = on;
+                if (!on) continue;
+                var energy = lit.Full * lit.Shown * (lit.Day ? 1 : _lamps);
+                if (light.LightEnergy != energy) light.LightEnergy = energy;
+                var mask = _dark && !lit.Day ? MovingLayer : lit.Within ? MovingLayer | IndoorLayer : IndoorLayer;
+                if (light.LightCullMask != mask) light.LightCullMask = mask;
+            }
+    }
+
+    /// <summary>Which lamps are wanted for one who looks from there.</summary>
+    /// <param name="way">Which way, or nothing to ask the viewport's own camera.</param>
+    private void LookIn(Vector3 eye, Vector3 way, float fov)
     {
         var here = new Point(eye.X, eye.Z);
         var ground = GroundAt(eye.X, eye.Z);
         var seen = _seen = eye.Y < ground + 4.5f ? _plan.SeenFrom(here, id => _doors.TryGetValue(id, out var door) && door.Open > 0.02f) : null;
         // Which way it looks, and half of how wide, with something to spare: what is lit only behind one's back is not lit.
         double to = 0, half = Math.PI;
-        if (seen is not null && GetViewport()?.GetCamera3D() is { } camera)
+        if (way == Vector3.Zero && GetViewport()?.GetCamera3D() is { } camera) (way, fov) = (-camera.GlobalBasis.Z, camera.Fov);
+        if (seen is not null && way != Vector3.Zero)
         {
-            var ahead = -camera.GlobalBasis.Z;
             var size = GetViewport().GetVisibleRect().Size;
-            to = Math.Atan2(ahead.Z, ahead.X);
-            half = Math.Abs(ahead.Y) > 0.7f ? Math.PI : Math.Atan(Math.Tan(Mathf.DegToRad(camera.Fov) / 2) * size.X / Math.Max(1, size.Y)) + 0.20;
+            to = Math.Atan2(way.Z, way.X);
+            half = Math.Abs(way.Y) > 0.7f ? Math.PI : Math.Atan(Math.Tan(Mathf.DegToRad(fov) / 2) * size.X / Math.Max(1, size.Y)) + 0.20;
         }
         var own = _plan.At(here);
         foreach (var (id, lights) in _indoors)
         {
             var home = Site.Buildings.First(b => b.Id == id);
-            var above = _open.Contains(id);
-            var within = above || eye.Y < home.RoofHeight + ground && Plan.Inside(home.Outline, here);
+            var within = _open.Contains(id) || eye.Y < home.RoofHeight + ground && Plan.Inside(home.Outline, here);
             foreach (var lit in lights)
             {
-                var light = lit.Light;
+                lit.Within |= within;
                 // The daylight at a window reaches three strides, and with the lamps on it is hardly noticed from the next room.
-                var wanted = above || seen is not null && _plan.Within(lit.Room, to, half) && (!lit.Day || within && (lit.Room == own || _dark)) ? 1 : 0;
-                // It comes up as a door opens, not at one blow.
-                lit.Shown = Mathf.MoveToward(lit.Shown, wanted, delta * 6f);
-                var on = lit.Shown > 0 && (Mute is null || !light.Name.ToString().StartsWith(Mute));
-                if (light.Visible != on) light.Visible = on;
-                if (!on) continue;
-                var energy = lit.Full * lit.Shown * (lit.Day ? 1 : _lamps);
-                if (light.LightEnergy != energy) light.LightEnergy = energy;
-                var mask = _dark && !lit.Day ? MovingLayer : within ? MovingLayer | IndoorLayer : IndoorLayer;
-                if (light.LightCullMask != mask) light.LightCullMask = mask;
+                lit.Wanted |= seen is not null && _plan.Within(lit.Room, to, half) && (!lit.Day || within && (lit.Room == own || _dark));
             }
         }
     }

@@ -161,6 +161,9 @@ public sealed record ShotPlan(int Shooter, int Target, FireMode Mode, double Ran
     /// <summary>How much of the chance that has taken, 0 to 1. It is out of <see cref="Chance"/> already.</summary>
     public double WorseBy { get; init; }
 
+    /// <summary>He is out of breath from running, and that is in it.</summary>
+    public bool Winded { get; init; }
+
     /// <summary>The same in words, "Second attack this turn: 20 points worse", or null when it takes nothing.</summary>
     public string? Worse { get; init; }
 }

@@ -97,7 +97,13 @@ public sealed record HudState
 
     public IReadOnlyList<EnemyTag> Enemies { get; init; } = Array.Empty<EnemyTag>();
 
+    /// <summary>While he is moved by keys: the step the next press takes. It stands in the place of <see cref="Hover"/>'s card.</summary>
+    public StepView? Step { get; init; }
+
     public IReadOnlyList<SquadTag> Squad { get; init; } = Array.Empty<SquadTag>();
+
+    /// <summary>All of ours in the order of the squad, whatever has become of them, for the frames round their pictures.</summary>
+    public IReadOnlyList<QuarterView> Quarters { get; init; } = Array.Empty<QuarterView>();
 
     public IReadOnlyList<MarkerView> Markers { get; init; } = Array.Empty<MarkerView>();
 
@@ -189,6 +195,11 @@ public sealed record ApPreview(int Spend, int Banked);
 public sealed record TurnSlot
 {
     public required string Id { get; init; }
+
+    private readonly string? _key;
+
+    /// <summary>What he goes by in the row from first to last, where <see cref="Id"/> changes once he is found. The same as that if not set.</summary>
+    public string Key { get => _key ?? Id; init => _key = value; }
     public required string Name { get; init; }
     public string Role { get; init; } = "";
     public HudSide Side { get; init; }
@@ -196,6 +207,15 @@ public sealed record TurnSlot
 
     /// <summary>Somebody known to be there but not made out: drawn as a question mark. Do not use it for those the squad has never noticed.</summary>
     public bool ShapeOnly { get; init; }
+
+    /// <summary>One nobody of ours has found yet. He has his place in the order and that is all: no name, no post, no hint of where. A dim plain mark.</summary>
+    public bool Unfound { get; init; }
+
+    /// <summary>
+    /// He is out of it. Set it when the picture has shown it, which for one the squad sees is when the body lies on the ground, and leave the slot out or in
+    /// afterwards as is easier: the strip strikes him out, folds him away and never brings him back.
+    /// </summary>
+    public bool Down { get; init; }
 
     /// <summary>
     /// Two or three characters small on the picture, "S3" for Sentry 3: several kinds share a picture, so a number alone would not tell

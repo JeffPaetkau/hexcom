@@ -12,11 +12,11 @@ public partial class Soldier
     /// <summary>How he keeps himself out of the way of what he stands beside.</summary>
     /// <param name="Aside">What he stands off his place, in the world.</param>
     /// <param name="Mirror">The right leg in front instead of the left, and kneeling the left knee down.</param>
-    /// <param name="Upright">The weapon held upright against him, where he would else have it in the wall.</param>
+    /// <param name="Upright">The weapon held close and down across him, where he would else have it in the wall; <paramref name="High"/>: upright.</param>
     /// <param name="Twist">Degrees his body is turned to his left of where he looks: a side to the wall.</param>
     /// <param name="Back">How far the boots are drawn in under him.</param>
     /// <param name="Rise">How much higher he kneels to take aim over what the barrel would else be in.</param>
-    private readonly record struct Rest(Vector3 Aside, bool Mirror, bool Upright, float Twist, float Back, float Rise);
+    private readonly record struct Rest(Vector3 Aside, bool Mirror, bool Upright, float Twist, float Back, float Rise, bool High);
 
     private const float WalkRoom = 0.50f, BootRoom = 0.13f;
 
@@ -137,7 +137,7 @@ public partial class Soldier
         {
             float before = least;
             for (int i = 0; i < 4; i++) Try(best with { Aside = Away?.Invoke(at, 0.32f + 0.11f * i) ?? Vector3.Zero });
-            if (!aims) Try(best with { Upright = !best.Upright });
+            if (!aims) { Try(best with { Upright = !best.Upright, High = false }); Try(best with { Upright = true, High = true }); }
             Try(best with { Mirror = !best.Mirror });
             Try(best with { Back = best.Back > 0 ? 0 : 0.14f });
             if (aims)
@@ -149,10 +149,10 @@ public partial class Soldier
 
         // Somebody lies there: a place beside him, as near as may be, and the best way of standing at it.
         if (least > 0.02f && Fallen is { } fallen && fallen.Near(at))
-            for (int round = 0; round < 2; round++)
+            for (int round = 0; round < 3; round++)
             {
                 Rest first = best;
-                for (int i = 0; i < 16; i++) Try(first with { Aside = first.Aside + new Vector3(Mathf.Cos(i * Mathf.Tau / 8), 0, Mathf.Sin(i * Mathf.Tau / 8)) * (i < 8 ? 0.16f : 0.30f) });
+                for (int i = 0; i < 16; i++) Try(first with { Aside = first.Aside + new Vector3(Mathf.Cos(i * Mathf.Tau / 8), 0, Mathf.Sin(i * Mathf.Tau / 8)) * (round == 1 ? i < 8 ? 0.10f : 0.42f : i < 8 ? 0.16f : 0.30f) });
                 Try(best with { Mirror = !best.Mirror });
                 if (!aims) for (int i = -2; i <= 2; i++) Try(best with { Twist = i * 32 });
                 if (least < 0.02f) break;
@@ -163,7 +163,7 @@ public partial class Soldier
         void Try(Rest rest)
         {
             float bad = Tried(rest, at, aims);
-            if (bad >= least - 1e-4f || rest.Aside.Length() > 0.5f) return;
+            if (bad >= least - 1e-4f || rest.Aside.Length() > 0.55f) return;
             (best, least) = (rest, bad);
         }
     }
@@ -174,7 +174,7 @@ public partial class Soldier
         Pose p = Still(rest);
         var frame = new Transform3D(new Basis(Vector3.Up, WantsYaw).Scaled(Scale), at + rest.Aside);
         _trial.Solve(p, On(p.FootL, p.HeelL), On(p.FootR, p.HeelR), _weapon, Vector3.Forward, Vector3.Zero);
-        float sum = (rest.Mirror ? 0.004f : 0) + (rest.Upright ? 0.012f : 0) + Mathf.Abs(rest.Twist) * 0.0004f + rest.Back * 0.03f + rest.Rise * 0.05f;
+        float sum = (rest.Mirror ? 0.004f : 0) + (rest.Upright ? rest.High ? 0.025f : 0.012f : 0) + Mathf.Abs(rest.Twist) * 0.0004f + rest.Back * 0.03f + rest.Rise * 0.05f;
         for (int i = 0; i < Rig.Count; i++)
         {
             float deep = Barrier!(frame * _trial.Joints[i]) + (i <= Rig.Head ? 0.12f : i is Rig.FingersL or Rig.FingersR ? 0.03f : 0.06f);
@@ -238,7 +238,7 @@ public partial class Soldier
         if (rest.Back > 0) { p.FootL.Z += rest.Back; p.FootR.Z -= down ? 0 : rest.Back * 0.3f; }
         p.Pelvis.Y += rest.Rise;
         if (rest.Mirror) SwapLegs(ref p);
-        if (rest.Upright && _target == null) HoldLow(ref p);
+        if (rest.Upright && _target == null) { if (rest.High) HoldUpright(ref p); else HoldLow(ref p); }
         if (rest.Twist == 0) return p;
 
         // Everything turns with him but where he looks.

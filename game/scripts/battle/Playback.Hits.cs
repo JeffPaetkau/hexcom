@@ -83,8 +83,19 @@ public sealed partial class Playback
 
     /// <summary>He goes down before our eyes. What of him meets the ground is heard as it does; whoever is hit in the head says nothing any more.</summary>
     /// <param name="quietly">He makes no sound, and whoever does it lets him down.</param>
+    /// <summary>Who was seen to go down and when, and whose body has met the ground.</summary>
+    private readonly Dictionary<int, ulong> _fell = new();
+    private readonly HashSet<int> _lies = new();
+
+    /// <summary>He is down and the picture has shown it: the body lies, or nobody saw him fall.</summary>
+    public bool Lies(int soldier) => !_fell.TryGetValue(soldier, out var since) || _lies.Contains(soldier) || Time.GetTicksMsec() - since > 1500;
+
+    /// <summary>Somebody is on his way to the ground: what shows who is left has to look again.</summary>
+    public bool Falling => _fell.Keys.Any(id => !Lies(id));
+
     private void Falls(Actor man, Vector3 from, Vector3? at, float blast, bool quietly = false)
     {
+        _fell[man.Id] = Time.GetTicksMsec();
         if (quietly)
         {
             Ear?.PlayAt(Cue.LaidDown, man.Chest);
@@ -93,7 +104,11 @@ public sealed partial class Playback
         }
         if (at is not { } place || place.Y - man.Feet.Y < (man.Crouched ? 0.98f : 1.5f)) Ear?.PlayAt(Cue.HurtLast, man.Chest);
         _cast.Drop(man, from, false, at, blast);
-        if (man.Figure is SoldierFigure figure) figure.Lands = (part, where, speed) => Ear?.Land(part, Under(where), where, speed);
+        if (man.Figure is SoldierFigure figure) figure.Lands = (part, where, speed) =>
+        {
+            if (part == Part.Trunk) _lies.Add(man.Id);
+            Ear?.Land(part, Under(where), where, speed);
+        };
         else Ear?.Fall(Part.Knees, Under(man.Feet), man.Feet);
     }
 }

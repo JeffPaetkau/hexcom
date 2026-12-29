@@ -47,6 +47,7 @@ public sealed partial class Playback
     /// <summary>Send the camera where an event is about to happen, if it needs to go. True when the event should wait for it.</summary>
     private bool Attend(BattleEvent e)
     {
+        if (Four is { Works: true } four && (four.Split || e is TurnBegan)) return _eye.Follow && AttendFour(e, four);
         if (_eye.Behind is { Holding: true } behind) return _eye.Follow && AttendBehind(e, behind);
         switch (e)
         {
@@ -390,17 +391,24 @@ public sealed partial class Playback
 
         var metres = from.DistanceTo(to);
         actor.Crouched = s.Stance == Stance.Crouching;
-        actor.Wanted = Bearings.From(from, to, (float)s.Facing);
+        // One step back or aside with his face where it was; whoever has to turn for the way he ends up facing goes there first and turns then.
+        var keeps = crossing is null && Mathf.Abs(Bearings.Difference(actor.Bearing, (float)s.Facing)) < 25f && Mathf.Abs(Bearings.Difference(actor.Wanted, (float)s.Facing)) < 25f;
+        actor.Wanted = keeps ? (float)s.Facing : Bearings.From(from, to, (float)s.Facing);
         actor.Aiming = false;
+        actor.Figure.Runs(s.Gait == Gait.Run);
+        // Asked again as he goes: a key may be let go, or held, when he is half way.
+        void Stops() => actor.Figure.WillStop(crossing is null && !GoesOn(s.Soldier) && !_waiting.Take(16).TakeWhile(e => e is not TurnBegan).Any(e => e is Stepped more && more.Soldier == s.Soldier) ? to : null);
+        Stops();
         (actor.Passes, actor.PassesRight) = (s.Squeezes, s.Room == Hand.Right);
         actor.Held = !ours;
         if (!ours) Reveal(to);
         var pace = metres / Math.Max(1, s.Ticks) * (float)TicksPerSecond;
         if (crossing is not null) _crossings++;
-        _afoot[s.Soldier] = (pace, Fastest(s.Soldier, actor.Crouched), s.At);
+        _afoot[s.Soldier] = (pace, Fastest(s.Soldier, actor.Crouched, s.Gait), s.At, s.At + s.Ticks);
         Along(s.At, s.Ticks, share =>
         {
             actor.Feet = from.Lerp(to, share);
+            if (ours) Stops();
             if (crossing is not null) actor.Figure.Cross(crossing, share);
             actor.Pace = pace * ClockRate;
             actor.MovedOn = Engine.GetProcessFrames();
@@ -939,7 +947,7 @@ public sealed partial class Playback
         _hud.AddLog(new LogLine(d.By is { } felled ? $"{Capital(NameOf(d.Soldier))} is {gone}, hit by {NameOf(felled)}." : $"{Capital(NameOf(d.Soldier))} is {gone}.", ours ? LogKind.Warning : LogKind.Ours));
         // Long enough to see him go; he comes to rest while the turn goes on.
         // Seen with him: nothing else happens until that is over.
-        if (_eye.Behind is { Holding: true } with && with.Whom == d.Soldier)
+        if (Four is not { Split: true } && _eye.Behind is { Holding: true } with && with.Whom == d.Soldier)
         {
             var begun = false;
             HoldUntil(() => (begun |= with.Looking) && !with.Looking || !with.Holding || with.Whom != d.Soldier, 7 * Rate);

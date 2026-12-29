@@ -22,6 +22,9 @@ public sealed partial class HeadCamera : ILensHolder
     /// <summary>How far down he looks with nobody to look at, degrees: enough ground to walk on, and the horizon.</summary>
     private const float Down = 7f, DownIndoors = 12f;
 
+    /// <summary>The same while he is being walked, and how much wider the lens is then: the ground before his feet is in the picture, and the horizon still.</summary>
+    private const float DownWalking = 21f, Wider = 12f, BesideWalking = 0.46f;
+
     /// <summary>How far he turns his head towards what he only watches, degrees.</summary>
     private const float Neck = 60f;
 
@@ -30,8 +33,9 @@ public sealed partial class HeadCamera : ILensHolder
     private readonly TacticalCamera _camera;
 
     private Actor? _him, _unseen;
+    private HeadCamera? _lent;
     private bool _placed;
-    private Glide _x, _y, _z, _yaw, _pitch, _aside, _back, _above, _glance, _neck;
+    private Glide _x, _y, _z, _yaw, _pitch, _aside, _back, _above, _glance, _neck, _wide;
     private Vector3 _was, _way;
     private bool _within;
     private float _hurry;
@@ -61,6 +65,9 @@ public sealed partial class HeadCamera : ILensHolder
     /// <summary>To which side the pointer asks him to look, from -1 to 1. He looks at whoever he aims at and nowhere else.</summary>
     public float Glance { get; set; }
 
+    /// <summary>He is being walked, or about to be: he looks where he treads.</summary>
+    public bool Treads { get; set; }
+
     /// <summary>Times real time that things are played at: it keeps up with them.</summary>
     public float Speed { get; set; } = 1f;
 
@@ -69,6 +76,19 @@ public sealed partial class HeadCamera : ILensHolder
 
     /// <summary>Seconds since it last went from one of ours to another.</summary>
     public float Since { get; private set; } = 100;
+
+    /// <summary>Told instead of taking him out of the world when the lens is as good as in his head: where there is more than one picture he is only not in this one.</summary>
+    public Action<bool>? Covers { get; set; }
+
+    /// <summary>Another that carries the lens for this one meanwhile, where there is a picture for each.</summary>
+    public HeadCamera? Lent
+    {
+        set
+        {
+            if (value is not null && _lent is null) Uncover();
+            _lent = value;
+        }
+    }
 
     // ---- being told ------------------------------------------------------------------------------------------------------------
 
@@ -107,6 +127,16 @@ public sealed partial class HeadCamera : ILensHolder
         (_him, _placed, Watch, Aims, Since, _fallen) = (him, false, null, false, 0, null);
     }
 
+    /// <summary>To go on exactly where another is now: with the same man, looking the same way.</summary>
+    public void Adopt(HeadCamera other)
+    {
+        if (!ReferenceEquals(_him, other._him)) Follow(other._him);
+        (_placed, Watch, Aims, Treads, Glance) = (other._placed, other.Watch, other.Aims, other.Treads, other.Glance);
+        (_x, _y, _z, _yaw, _pitch, _aside, _back, _above) = (other._x, other._y, other._z, other._yaw, other._pitch, other._aside, other._back, other._above);
+        (_glance, _neck, _wide) = (other._glance, other._neck, other._wide);
+        (_was, _way, _within, _hurry, _shown, _pace, _pose) = (other._was, other._way, other._within, other._hurry, other._shown, other._pace, other._pose);
+    }
+
     /// <summary>He looks there, or straight ahead again.</summary>
     public void Look(Vector3? at, bool aims = false) => (Watch, Aims) = (at, aims && at is not null);
 
@@ -118,6 +148,7 @@ public sealed partial class HeadCamera : ILensHolder
     public LensPose? Carry(float delta, LensPose free)
     {
         Since += delta;
+        if (Holding && _lent is { _placed: true } other) return other._pose;
         if (!Holding || _him is not { } him) return null;
         if (him.Down && _placed) return _pose = LastLook(him, delta);
 
@@ -147,7 +178,7 @@ public sealed partial class HeadCamera : ILensHolder
         _yaw = new(Wanted(him));
         _pitch = new(Tilt(him));
         _above = new(Height());
-        (_glance, _neck) = (new(0), new(0));
+        (_glance, _neck, _wide) = (new(0), new(0), new(Treading ? Wider : 0));
         (_aside, _back) = (new(Side(true)), new(Back));
         (_placed, _pace, _way, _within) = (true, 0, default, false);
     }
@@ -170,6 +201,7 @@ public sealed partial class HeadCamera : ILensHolder
         _glance.To(Aims ? 0 : Mathf.Clamp(Glance, -1f, 1f) * Mathf.DegToRad(Neck), 0.4f, delta, Mathf.DegToRad(150f));
         _above.To(Height(), 0.4f, quick);
         _pitch.To(Tilt(him), 0.5f, quick);
+        _wide.To(Treading ? Wider : 0, 0.5f, quick);
         _aside.To(Side(false), 0.25f, quick);
         // What will be behind him in half a second it draws in for now, and comes out again slowly.
         var room = Back;
@@ -191,6 +223,8 @@ public sealed partial class HeadCamera : ILensHolder
         return facing + (Aims ? there : Mathf.Clamp(there, -Mathf.DegToRad(Neck), Mathf.DegToRad(Neck)));
     }
 
+    private bool Treading => Treads && Watch is null;
+
     /// <summary>However far up or down he looks, his head stays in the same place in the picture, above the panel at the foot of it.</summary>
     private float Height() => Mathf.Clamp((Aims ? AboveAim : Above) + Back * (Mathf.Tan(_pitch.Now) - Mathf.Tan(Mathf.DegToRad(DownIndoors))), -0.08f, 0.2f);
 
@@ -203,11 +237,12 @@ public sealed partial class HeadCamera : ILensHolder
             var far = Mathf.Max(1f, new Vector2(at.X - him.Feet.X, at.Z - him.Feet.Z).Length());
             return Mathf.Clamp(Mathf.Atan2(eye - at.Y - 1.2f, far) + Mathf.DegToRad(3f), -0.6f, 1f);
         }
-        if (((Fx.IRoom)_solids).Inside(him.Feet + Vector3.Up) is not null) return Mathf.DegToRad(DownIndoors);
+        var down = Treading ? DownWalking : Down;
+        if (((Fx.IRoom)_solids).Inside(him.Feet + Vector3.Up) is not null) return Mathf.DegToRad(Mathf.Max(down, DownIndoors));
         var ahead = Ahead(Mathf.DegToRad(him.Bearing));
         var rise = 0f;
         foreach (var metres in new[] { 5f, 9f, 13f }) rise += (_site.GroundAt(him.Feet.X + ahead.X * metres, him.Feet.Z + ahead.Z * metres) - him.Feet.Y) / metres / 3;
-        return Mathf.DegToRad(Down) - Mathf.Clamp(Mathf.Atan(rise), -0.35f, 0.17f);
+        return Mathf.DegToRad(down) - Mathf.Clamp(Mathf.Atan(rise), -0.35f, 0.17f);
     }
 
     /// <summary>
@@ -216,7 +251,7 @@ public sealed partial class HeadCamera : ILensHolder
     /// </summary>
     private float Side(bool afresh)
     {
-        var (most, yaw) = (Aims ? BesideAim : Beside, _yaw.Now + _glance.Now);
+        var (most, yaw) = (Aims ? BesideAim : Treading ? BesideWalking : Beside, _yaw.Now + _glance.Now);
         Vector3 here = Anchor(), right = Right(yaw), soon = here + _way * 0.3f;
         var (best, worth) = (0f, float.MinValue);
         for (var i = 2; i >= -2; i--)
@@ -269,12 +304,13 @@ public sealed partial class HeadCamera : ILensHolder
         Cover(him, inside);
         // His own head goes with it.
         him.Figure.Looks = Aims ? null : Mathf.RadToDeg(_glance.Now + _neck.Now);
-        return new LensPose(at, Mathf.Wrap(yaw, -Mathf.Pi, Mathf.Pi), _pitch.Now, FieldOfView, NearPlane);
+        return new LensPose(at, Mathf.Wrap(yaw, -Mathf.Pi, Mathf.Pi), _pitch.Now, FieldOfView + _wide.Now, NearPlane);
     }
 
     /// <summary>Seen from his own eyes he is not in the picture.</summary>
     private void Cover(Actor him, bool inside)
     {
+        if (Covers is { } covers) { covers(inside); return; }
         if (!inside) { Uncover(); return; }
         if (_unseen == him) return;
         _unseen = him;
@@ -283,6 +319,7 @@ public sealed partial class HeadCamera : ILensHolder
 
     private void Uncover()
     {
+        Covers?.Invoke(false);
         if (!Holding && _him is { } other) other.Figure.Looks = null;
         if (_unseen is { } him && GodotObject.IsInstanceValid(him.Figure.Node) && him.Showing != Showing.Hidden) him.Figure.Node.Visible = true;
         _unseen = null;

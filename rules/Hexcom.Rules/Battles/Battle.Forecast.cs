@@ -26,7 +26,7 @@ public sealed partial class Battle
     /// The best few shots at known opponents he would have from the end of a way, with the points he would have left. Those he could really take
     /// come first, and of those the ones at somebody who is certainly there: what the others see is no use to him until he has made the man out with his own eyes.
     /// </summary>
-    private IReadOnlyList<ShotAfter> ShotsAfter(Soldier s, IReadOnlyList<PathStep> steps, Stance stance, out double facing)
+    private IReadOnlyList<ShotAfter> ShotsAfter(Soldier s, IReadOnlyList<PathStep> steps, MoveOrder move, Stance stance, out double facing)
     {
         facing = steps[^1].Facing;
         var field = FieldOf(s.Side);
@@ -35,7 +35,7 @@ public sealed partial class Battle
         if (contacts.All(c => LookThere(c).Eyes < Rules.Noticing.LeastExposure)) return Array.Empty<ShotAfter>();
 
         var shots = new List<(ShotAfter Shot, double Worth)>();
-        foreach (var (contact, find, turn, about) in MadeOut(s, steps, stance, contacts, out facing))
+        foreach (var (contact, find, turn, about) in MadeOut(s, steps, move, stance, contacts, out facing))
         {
             if (LookThere(contact).Eyes < Rules.Noticing.LeastExposure) continue;
 
@@ -43,7 +43,7 @@ public sealed partial class Battle
             var modes = s.Weapon.Modes.Where(m => s.Stats.Costs.Shot(m.Ap) <= points - Math.Max(find, about)).ToList();
             var affordable = modes.Count > 0;
             if (!affordable) modes.Add(s.Weapon.Modes.MinBy(m => m.Ap)!);
-            var best = modes.Select(m => Shot(field, s, hex, stance, target, contact.Place, contact.Stance, m, targetLeans: Leans(contact, hex))).MaxBy(p => p.ExpectedDamage)!;
+            var best = modes.Select(m => Shot(field, s, hex, stance, target, contact.Place, contact.Stance, m, targetLeans: Leans(contact, hex), winded: move.Gait == Gait.Run || s.Winded)).MaxBy(p => p.ExpectedDamage)!;
 
             var refusal = ShotRefusal(best) ?? (find > 0 ? "He will not have picked him out yet" : WeaponRefusal(s, best.Mode));
             shots.Add((new ShotAfter(contact.Subject, best.Mode, best.Chance, best.DownChance, affordable, turn, best.StoppedBy, contact.RoundsOld, refusal, find, contact.InView) { Leaning = best.LeansTo is not null }, best.ExpectedDamage));
@@ -65,7 +65,7 @@ public sealed partial class Battle
     /// How many points he would still have to spend on facing each of these at the end of a way before he could shoot at him: none if he will have
     /// made him out by then. About is what a shot at him costs besides, if he is behind him. With it, what turning to him would cost, which is nothing if he will end the move facing him anyway. It is the sum <see cref="Look"/> does at every step, and then <see cref="PickOut"/>, if they stay where they are.
     /// </summary>
-    private List<(Contact Contact, int Find, int Turn, int About)> MadeOut(Soldier s, IReadOnlyList<PathStep> steps, Stance stance, IReadOnlyList<Contact> contacts, out double ends)
+    private List<(Contact Contact, int Find, int Turn, int About)> MadeOut(Soldier s, IReadOnlyList<PathStep> steps, MoveOrder move, Stance stance, IReadOnlyList<Contact> contacts, out double ends)
     {
         var n = Rules.Noticing;
         // Making one of them out wakes him for the rest, but only if it is certain that the man is there to be made out.
@@ -89,6 +89,7 @@ public sealed partial class Battle
                 if (turnsTo == k) attention = 1;
                 else if (ways is not null) attention = Math.Min(attention, ways.Min(way => Attention(last.Hex, way, at, awake[k])));
                 var gain = Gain(k, steps[i].Hex, steps[i].Tick - steps[i - 1].Tick, attention);
+                if (move.Gait == Gait.Run && attention < 1) gain *= Rules.Paces.SidesWhileRunning;
                 if (gain <= 0.01) continue;
                 sure[k] = s.Dozing && _tracks[s.Id, contacts[k].Subject].New ? Believed(sure[k], gain, Metres(steps[i].Hex, at), attention) : n.Sum(sure[k], gain, attention, awake[k]);
                 noticed[k] |= !n.OnlyStirs(attention, awake[k]);
@@ -122,7 +123,7 @@ public sealed partial class Battle
 
         List<double> MayFace()
         {
-            if (s.Alertness == Alertness.Relaxed || turnsTo is not null) return new() { turnsTo is { } settled ? Toward(settled) : last.Facing };
+            if (s.Alertness == Alertness.Relaxed || move.KeepFacing || turnsTo is not null) return new() { turnsTo is { } settled ? Toward(settled) : last.Facing };
             var inSight = Enumerable.Range(0, contacts.Count).Where(k => seen[k] && Shown(k, last.Hex, 1) >= n.LeastExposure).ToList();
             if (inSight.Count == 1 && !had[inSight[0]] && contacts[inSight[0]].InView)
             {

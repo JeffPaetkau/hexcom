@@ -15,13 +15,13 @@ public sealed class BeliefTests
     /// One of ours has seen a guard past the end of a wall, gone behind the wall and thrown a grenade over it. The guard has as many hit points as
     /// is asked, and that is all that tells one such battle from another.
     /// </summary>
-    private static Battle ThrownAt(Role role, int hitPoints)
+    private static Battle ThrownAt(Role role, int hitPoints, bool everybody = false)
     {
         var battle = new Battle(Plans.Empty(60, new Wall("w", new(6, -25), new(6, 5), 2.5)), new[]
         {
             Rosters.Ours(new(0, 14), 135) with { Grenades = 2 },
             Rosters.Theirs(new(12, 0), 90) with { Role = role, Stats = new SoldierStats { Initiative = 1, HitPoints = hitPoints } },
-        }, 3);
+        }, 3, RuleBook.Default with { Turns = new TurnRules { EveryEnemyInOrder = everybody } });
         CombatTests.Until(battle, 0);
         Assert.True(battle.View(Side.Player).ContactOn(1) is { InView: true });
         Assert.True(battle.Commit(new MoveOrder(new Point(0, 4).Hex())).Allowed);
@@ -55,6 +55,40 @@ public sealed class BeliefTests
             CombatTests.Until(hurt, 0);
             CombatTests.Until(dead, 0);
         }
+    }
+
+    /// <summary>Jeff: a kill shows in the turn order at once, even if nobody saw it. It is the one thing told that the squad cannot know.</summary>
+    [Fact]
+    public void Only_the_turn_order_says_that_he_fell_unseen()
+    {
+        Battle dead = ThrownAt(Role.Sentry, 15, everybody: true), hurt = ThrownAt(Role.Sentry, 60, everybody: true);
+        SideView of = dead.View(Side.Player), other = hurt.View(Side.Player);
+        Assert.True(of.StripComplete && !dead.View(Side.Hostile).StripComplete);
+        var place = Assert.Single(other.Strip, e => e.Side == Side.Hostile);
+        Assert.Equal((1, "Theirs", false), (place.Soldier, place.Name, place.Unfound));
+        Assert.DoesNotContain(of.Strip, e => e.Side == Side.Hostile);
+        Assert.Equal(place.Key, Assert.Single(of.EventsFrom(0).OfType<LeftTheOrder>()).Key);
+        Assert.Equal(other.EventsFrom(0).Select(e => e.GetType().Name), of.EventsFrom(0).Where(e => e is not LeftTheOrder).Select(e => e.GetType().Name));
+        Assert.Equal(other.Contacts.Select(c => c.ToString()), of.Contacts.Select(c => c.ToString()));
+        Assert.Equal(0, of.Mission.Statistics.HostilesDown);
+    }
+
+    [Fact]
+    public void A_stranger_has_his_place_in_the_order_and_keeps_its_number_when_he_is_found()
+    {
+        var battle = new Battle(Plans.Empty(60, new Wall("w", new(6, -5), new(6, 3), 3)), new[] { Rosters.Ours(new(0, 0), 90), Rosters.Theirs(new(12, 0), 90), Rosters.Theirs(new(-50, -30), 90) }, 1);
+        CombatTests.Until(battle, 0);
+        var view = battle.View(Side.Player);
+        var strangers = view.Strip.Where(e => e.Side == Side.Hostile).ToList();
+        Assert.Equal(2, strangers.Count);
+        Assert.All(strangers, e => Assert.True(e is { Unfound: true, Name: null, Role: null } && e.Soldier < 0));
+
+        Assert.True(battle.Commit(new MoveOrder(battle.Field.Nearest(new(1, 9))!.Value)).Allowed);
+        battle.AnswerSuggested();
+        battle.Commit(new TurnOrder(50));
+        var found = Assert.Single(view.Strip, e => e.Side == Side.Hostile && !e.Unfound);
+        Assert.Equal((1, "Theirs"), (found.Soldier, found.Name));
+        Assert.Contains(strangers, e => e.Key == found.Key);
     }
 
     [Theory]

@@ -29,7 +29,7 @@ public sealed partial class HudFeed
     private readonly Marks _marks;
     private readonly BattleHud _hud;
     private readonly HashSet<string> _marked = new(), _fans = new(), _beacons = new();
-    private (int, int, bool, HudPhase, bool) _shown = (-1, -1, false, HudPhase.Others, false);
+    private (int, int, bool, HudPhase, bool, int) _shown = (-1, -1, false, HudPhase.Others, false, 0);
     private object? _reachShown;
     private IReadOnlyList<Barrier>? _barriers;
     private int _barriersOf = -1;
@@ -68,10 +68,11 @@ public sealed partial class HudFeed
 
     public void Refresh(HudPhase phase, bool force = false)
     {
-        var now = (_stage.Version, _intent.Version, _intent.Open, phase, _hud.Ranging);
+        var now = (_stage.Version, _intent.Version, _intent.Open, phase, _hud.Ranging, _stage.Down.Count(Lies));
         if (now == _shown && !force) return;
         _shown = now;
         State = Build(phase);
+        State = State with { Step = StepOf(State.Hover) };
         Lap?.Invoke("feed:build");
         using (Stalls.Of("hud.show")) _hud.Show(State);
         Lap?.Invoke("feed:show");
@@ -97,7 +98,7 @@ public sealed partial class HudFeed
             Round = _stage.Round,
             Soldier = own is null ? null : SoldierOf(own, sights),
             Preview = plan is { Allowed: true, Cost: > 0 } ? new ApPreview(plan.Cost + (Walk() is { Allowed: true } walk ? walk.Cost : 0), plan.BankAfter) : null,
-            Order = Slots(),
+            Order = Slots(), UnknownsMayAct = !_survey.StripComplete,
             Actions = open ? _intent.Actions.Select(Warned).ToList() : Array.Empty<ActionView>(),
             Selected = _intent.Selected,
             EndTurnBanks = me is null ? null : _survey.Plan(new EndTurnOrder()).BankAfter, EndTurnKeeps = me is not null && _survey.Plan(new EndTurnOrder()).Keeps is not null,
@@ -114,6 +115,7 @@ public sealed partial class HudFeed
             Enemies = _stage.Contacts.Where(c => _cast.Of(c.Subject) is { } a && (a.Showing != Showing.Hidden || _cast.Eyes is not null && c.InView)).Select(TagOf).ToList(),
             Squad = _stage.Own.Where(o => !o.Left && o.Id != _cast.Eyes).Select(o => TagOf(o, sights)).ToList(),
             Markers = Markers(),
+            Quarters = Quarters(),
             Reaction = _intent.Offer is { } offer ? Asking(offer) : null,
             Mission = Mission(),
             Range = open ? RangeOf() : null,
@@ -121,13 +123,14 @@ public sealed partial class HudFeed
     }
 
     private OrderPlan? MovePlanned()
-        => _intent.Direct is null && _intent.Hover is { } hex && _survey.Active is { } me && hex != me.Hex && _survey.Reach is { } reach && reach.Contains(hex)
+        => _intent.Next is { } step ? _intent.Direct is null && _intent.HoverUnit is null ? step.Plan : null
+            : _intent.Direct is null && _intent.Hover is { } hex && _survey.Active is { } me && hex != me.Hex && _survey.Reach is { } reach && reach.Contains(hex)
             ? _survey.Plan(new MoveOrder(hex, _survey.Gait))
             : null;
 
     /// <summary>The way to a place he cannot get to this turn, or why there is none. Null where nobody can stand.</summary>
     private OrderPlan? FarPlanned()
-        => _intent.Direct is null && _intent.Hover is { } hex && _survey.Active is { } me && hex != me.Hex && _survey.Reach is { } reach && !reach.Contains(hex) && _survey.Report(hex, me.Stance).Standable
+        => _intent.Next is null && _intent.Direct is null && _intent.Hover is { } hex && _survey.Active is { } me && hex != me.Hex && _survey.Reach is { } reach && !reach.Contains(hex) && _survey.Report(hex, me.Stance).Standable
             ? _survey.Plan(new MoveOrder(hex, _survey.Gait))
             : null;
 
@@ -201,16 +204,23 @@ public sealed partial class HudFeed
         var slots = new List<TurnSlot>();
         foreach (var (entry, starts) in ahead.Select(s => (s, false)).Concat(next.Select((s, i) => (s, i == 0))))
         {
+            // Once he is dead nothing is held of him, and he would stand there as somebody never found.
+            var gone = _stage.Down.Contains(entry.Soldier) || _stage.LeftOrder.Contains(entry.Key);
+            if (gone && _slotted.FirstOrDefault(s => s.Key == Id(entry.Key)) is { } fallen)
+            {
+                slots.Add(fallen with { StartsRound = starts, Acting = false, Down = Lies(entry.Soldier) });
+                continue;
+            }
             var own = _stage.OwnOf(entry.Soldier);
             var mind = own is null ? MindOf(_stage.Best(entry.Soldier)) : null;
             slots.Add(new TurnSlot
             {
-                Id = Id(entry.Soldier), Name = own?.Name ?? (entry.Role is null ? "Unknown" : _stage.NameOf(entry.Soldier)), Role = entry.Role is { } role ? Words.Of(role, own?.Title) : "",
-                Side = entry.Side == Side.Player ? HudSide.Ours : HudSide.Theirs, Portrait = Portrait(entry.Soldier, entry.Side, entry.Role),
-                ShapeOnly = entry.Side == Side.Hostile && entry.Role is null, Mark = own is null && entry.Role is not null ? _stage.MarkOf(entry.Soldier) : null, Mind = mind, StartsRound = starts, Acting = entry.Active, Holding = own?.Held is not null,
+                Unfound = entry.Unfound, Down = gone && Lies(entry.Soldier), Key = Id(entry.Key), Id = Id(entry.Soldier), Name = own?.Name ?? (entry.Role is null ? "Unknown" : _stage.NameOf(entry.Soldier)), Role = entry.Role is { } role ? Words.Of(role, own?.Title) : "",
+                Side = entry.Side == Side.Player ? HudSide.Ours : HudSide.Theirs, Portrait = entry.Unfound ? null : Portrait(entry.Soldier, entry.Side, entry.Role),
+                ShapeOnly = entry.Side == Side.Hostile && entry.Role is null && !entry.Unfound, Mark = own is null && entry.Role is not null ? _stage.MarkOf(entry.Soldier) : null, Mind = mind, StartsRound = starts, Acting = entry.Active, Holding = own?.Held is not null,
             });
         }
-        return slots;
+        return Mourned(slots);
     }
 
     private static Mind? MindOf(Contact? contact) => contact?.Mind.Noticed switch
@@ -441,9 +451,9 @@ public sealed partial class HudFeed
             Thing = here || move is not { Allowed: true, Door: { } through } ? Array.Empty<Vector3>() : CornersOf(new DoorOrder(through.DoorId)),
             Leans = here || move is { Allowed: true, Move: { } } ? Leans(hex, me.Stance) : null,
             Shot = here || move is not { Allowed: true, Move: { } } ? null : From(move.Move.Shots.Where(s => How(s.Enemy) != Known.Stranger).ToList()),
-            WhyNot = far is null ? null : far.Far is { } way2 ? $"Too far by {(way2.Short == 1 ? "1 point" : $"{way2.Short} points")}" : far.Refusal,
+            WhyNot = _intent.Next?.Plan is { Far.Short: var few } ? Survey.Short(few) : far is null ? null : far.Far is { } way2 ? $"Too far by {(way2.Short == 1 ? "1 point" : $"{way2.Short} points")}" : far.Refusal,
             Way = far?.Far?.By is { } by ? $"The way goes {by}" : null,
-            Note = here ? null : move?.Refusal ?? move?.Warning,
+            Note = here ? null : _intent.Next?.Asks ?? (_intent.Next?.Plan.Far is null ? move?.Refusal : null) ?? move?.Warning,
             Gain = (here || move is { Allowed: true }) && _survey.WayOut(hex) is not null ? "Can leave from here" : null,
         };
     }
@@ -544,9 +554,11 @@ public sealed partial class HudFeed
         risks.AddRange(AtTheDoor(move));
         all.RemoveAll(id => move.CouldFire.Any(t => t.Enemy == id));
         if (all.Count > 0 && risks.Count < 3) risks.Add(all.Count == 1 ? $"{Playback.Capital(_stage.Called(all[0]))} would notice on the way" : $"{all.Count} would notice on the way");
-        if (Survey.Band(me, move.BankAfter) == ReachBand.Spent && risks.Count < 2) risks.Add("Too little left to react");
+        if (Survey.Band(me, move.BankAfter) == ReachBand.Spent && risks.Count < 2) risks.Add(Little);
         return risks;
     }
+
+    private const string Little = "Too little left to react";
 
     private static int Metres(MovePlan way)
     {
@@ -929,7 +941,8 @@ public sealed partial class HudFeed
     private void Moving(Soldier me)
     {
         using var part = Stalls.Of("feed.moving");
-        Reachable(me);
+        if (!_intent.Keyed) Reachable(me);
+        else if (_reachShown is not null) { _marks.HideReach(); _reachShown = null; }
         if (_intent.HoverUnit is null && FarPlanned() is { Far: { } far }) _marks.ShowFar(far.Steps.Select(s => s.Spot.ToVector()).ToList(), far.Turning is { } turn ? At(turn) : null);
         else _marks.HideFar();
 
@@ -956,7 +969,7 @@ public sealed partial class HudFeed
 
         var plan = MovePlanned();
         var useful = _intent.HoverDoor is not null || _intent.HoverPlace is not null;
-        _marks.ShowCursor(At(hex), plan is { Allowed: true } ? CursorKind.Move : useful || hex == me.Hex ? CursorKind.Neutral : CursorKind.Refused);
+        _marks.ShowCursor(At(hex), _intent.Next is not null && State.Hover is { } card && (card.Risks.Any(k => k != Little) || card.SeenBy > 0) ? CursorKind.Attack : plan is { Allowed: true } ? CursorKind.Move : useful || hex == me.Hex ? CursorKind.Neutral : CursorKind.Refused);
         WayTo(me, plan);
 
         var lines = _survey.Report(hex, me.Stance).Lines.Where(l => How(l.Enemy) != Known.Stranger).ToList();

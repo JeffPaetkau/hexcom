@@ -3,7 +3,14 @@ namespace Hexcom.Rules.Battles;
 /// <summary>How somebody goes. It is also the stance he sets off in and arrives in.</summary>
 public enum Gait
 {
+    /// <summary>At a walk: he sees all round, is ready to shoot, and is heard close by only.</summary>
     Walk,
+
+    /// <summary>
+    /// The quickest. Heard further, sees little to the sides meanwhile, is out of breath for his next shot that turn and keeps less for acting out of turn.
+    /// See <see cref="PaceRules"/>.
+    /// </summary>
+    Run,
 
     /// <summary>Slower, quieter and lower.</summary>
     Crouched,
@@ -23,8 +30,9 @@ public enum Channel
 /// <summary>Something the active soldier is told to do. Ask <see cref="Battle.Plan"/> what it would cost and come to, then <see cref="Battle.Commit"/> it.</summary>
 public abstract record Order;
 
-/// <summary>Go there by the cheapest way, opening unlocked doors on the way. Runs to its end once ordered.</summary>
-public sealed record MoveOrder(Hex To, Gait Gait = Gait.Walk) : Order;
+/// <summary>Go there by the cheapest way, opening unlocked doors on the way. Goes to its end once ordered.</summary>
+/// <param name="KeepFacing">He goes on looking the way he does now: a step back or aside. Nobody runs backwards.</param>
+public sealed record MoveOrder(Hex To, Gait Gait = Gait.Walk, bool KeepFacing = false) : Order;
 
 /// <summary>Face a compass bearing.</summary>
 public sealed record TurnOrder(double Bearing) : Order;

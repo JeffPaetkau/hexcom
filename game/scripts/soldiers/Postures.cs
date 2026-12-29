@@ -97,16 +97,20 @@ public static class Postures
         }
         else if (pace == SoldierPace.Run)
         {
-            p.Pelvis = new(0, 0.955f, 0);
-            p.Hip = new(10, 0, 0); p.Chest = new(20, -8, 0); p.Head = new(4, 0, 0);
-            p.Hold(new(0.13f, -0.24f, -0.22f), 54, -26, 6);
+            // Forward into it, the weapon across his chest.
+            p.Pelvis = new(0, 0.945f, 0);
+            p.Hip = new(14, 0, 0); p.Chest = new(29, -6, 0); p.Head = new(5, 0, 0);
+            p.Hold(new(0.13f, -0.23f, -0.23f), 68, -20, 8);
+            Tucked(ref p);
         }
         else
         {
-            p.Pelvis = new(0, ready ? 0.955f : 0.985f, 0);
-            p.Hip = new(ready ? 6 : 3, ready ? -10 : -2, 0);
-            p.Chest = new(ready ? 12 : pace == SoldierPace.Patrol ? 4 : 7, ready ? -20 : -4, 0);
-            p.Head = new(4, 0, 0);
+            // Upright, his head up and turning; ready he has the butt in his shoulder and the muzzle down before him.
+            p.Pelvis = new(0, 0.985f, 0);
+            p.Hip = new(3, ready ? -9 : -2, 0);
+            p.Chest = new(ready ? mood == SoldierMood.Combat ? 9 : 6 : pace == SoldierPace.Patrol ? 4 : 7, ready ? -17 : -4, 0);
+            p.Head = new(1, 0, 0);
+            if (ready) { p.Shoulder(weapon, 10, mood == SoldierMood.Combat ? -26 : -40); Tucked(ref p); }
         }
 
         p.FootL = new(-0.145f, 3, -0.15f); p.FootR = new(0.145f, -5, -0.15f);

@@ -49,7 +49,8 @@ public sealed class CommandLine
         Again = Int("--again") ?? 0;
         SkipBriefing = Has("--skip-briefing") || Has("--sound-test") || Has("--film-shots") || Has("--unseen-test");
         Trials = Has("--trials");
-        HandTest = Has("--hand-test") || Has("--behind-test");
+        FourTest = Has("--four");
+        HandTest = Has("--hand-test") || Has("--behind-test") || Has("--step-test") || Has("--four-test");
         WallWatch = Has("--wall-watch");
         FilmVaults = Has("--film-vaults");
         FilmDucks = Has("--film-ducks");
@@ -173,6 +174,9 @@ public sealed class CommandLine
 
     /// <summary>Find where the frame time goes, one thing at a time.</summary>
     public bool Trials { get; }
+
+    /// <summary>What four views at once cost: see <see cref="Play.FourTest"/>.</summary>
+    public bool FourTest { get; }
 
     /// <summary>Play part of a turn with made-up mouse and key events and say what came of each.</summary>
     public bool HandTest { get; }

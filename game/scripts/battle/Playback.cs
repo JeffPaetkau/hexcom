@@ -92,9 +92,10 @@ public sealed partial class Playback : Node
     public bool Quiet => _stage.Mission is not { AlarmRaised: true } && !_stage.Fighting && _knewUs.Values.All(r => r == Rung.Unaware) && !_stage.Contacts.Any(Cast.Drawn);
 
     /// <summary>All that is left to show is one of ours finishing his walk, so his next order can be asked for already.</summary>
-    public bool OnlyWalking(int soldier)
+    /// <param name="on">He is walking on by a key held down: then also with somebody about, for whatever is new is waited for all the same.</param>
+    public bool OnlyWalking(int soldier, bool on = false)
     {
-        if (!Quiet || !_referee.Drained) return false;
+        if (!(on || Quiet) || !_referee.Drained) return false;
         foreach (var act in _acts) if (act.Holds) return false;
         foreach (var item in _waiting)
             if (item is not (Snapshot or MoveEnded) && !(item is Stepped s && s.Soldier == soldier) && !(item is Turned t && t.Soldier == soldier)
@@ -133,20 +134,38 @@ public sealed partial class Playback : Node
         get
         {
             var rate = Rate;
-            foreach (var (pace, most, _) in _afoot.Values) rate = Mathf.Min(rate, most * (Hurrying ? InHaste : 1f) / Mathf.Max(pace, 0.1f));
+            foreach (var (pace, most, _, _) in _afoot.Values) rate = Mathf.Min(rate, most * (Hurrying ? InHaste : 1f) / Mathf.Max(pace, 0.1f));
             return rate;
         }
     }
 
     /// <summary>Who is on his way: metres a second as the rules have it, and the most he may be drawn at.</summary>
-    private readonly Dictionary<int, (float Pace, float Most, double Since)> _afoot = new();
+    private readonly Dictionary<int, (float Pace, float Most, double Since, double Until)> _afoot = new();
+
+    /// <summary>
+    /// Seconds until the picture has him where his steps so far take him. Whoever walks him by a key held down is not to be steps ahead of what he sees:
+    /// letting go has to stop him.
+    /// </summary>
+    public double WalkLeft(int soldier)
+    {
+        if (_waiting.Any(w => w is Stepped s && s.Soldier == soldier)) return double.MaxValue;
+        return _afoot.TryGetValue(soldier, out var on) ? Math.Max(0, on.Until - _clock) / TicksPerSecond / Math.Max(ClockRate, 0.1f) : 0;
+    }
+
+    /// <summary>He is walked by a key held down, so that another step will follow the last one that is known.</summary>
+    public Func<int, bool> GoesOn { get; set; } = _ => false;
+
+    /// <summary>He is walked by keys, a hex at a time: at a pace that can be steered.</summary>
+    public Func<int, bool> ByKeys { get; set; } = _ => false;
+
+    public bool Walks(int soldier) => _afoot.ContainsKey(soldier);
 
     /// <summary>With Space held a walk becomes a run of 6 m/s, and no more.</summary>
     private const float InHaste = 6f / 3.2f;
 
-    /// <summary>The most metres a second somebody is drawn at: a brisk jog for ours, a stroll for a guard who suspects nothing.</summary>
-    private float Fastest(int soldier, bool crouched)
-        => crouched ? 1.8f : _stage.IsOurs(soldier) ? 3.2f : _knewUs.GetValueOrDefault(soldier, Rung.Unaware) == Rung.Unaware ? 1.6f : 3.5f;
+    /// <summary>The most metres a second somebody is drawn at: a brisk walk for ours (by keys half a second a hex, and 0.3 running), a stroll for a guard who suspects nothing.</summary>
+    private float Fastest(int soldier, bool crouched, Gait gait = Gait.Walk)
+        => crouched ? 1.8f : ByKeys(soldier) ? gait == Gait.Run ? 3.3f : 2f : gait == Gait.Run ? 4.4f : _stage.IsOurs(soldier) ? 2.8f : _knewUs.GetValueOrDefault(soldier, Rung.Unaware) == Rung.Unaware ? 1.6f : 3.5f;
 
     public override void _Process(double delta)
     {
@@ -159,6 +178,7 @@ public sealed partial class Playback : Node
 
         _hud.Clock = _clock;
         if (Paused) return;
+        if (_gone is { } gone) _gone = gone + delta * (Hurrying ? Hurry : 1f);
         _frame = delta;
         if (Instant)
         {
@@ -199,6 +219,7 @@ public sealed partial class Playback : Node
     /// <summary>Bring the clock on to a moment ahead while nothing is going on. False while it is still on its way there.</summary>
     private bool Reach(double at)
     {
+        if (_gone is not null && _known) return PassTo(at);
         if (at > _clock && _frame > 0) (_clock, _frame) = (_elapse.Step(_clock, at, _frame, Hurrying, _stage.Active is not null), 0);
         return at <= _clock;
     }
@@ -210,6 +231,12 @@ public sealed partial class Playback : Node
         {
             foreach (var act in _acts) if (act.Holds) return;
             foreach (var act in _begun) if (act.Holds) return;
+            if (Four is { Changing: true }) return;
+            if (_waiting[0] is TurnOfTheirs)
+            {
+                if (_acts.Count > 0 || _begun.Count > 0 || !Pass()) return;
+                continue;
+            }
 
             if (_waiting[0] is Snapshot snapshot)
             {
@@ -223,6 +250,7 @@ public sealed partial class Playback : Node
             }
 
             var next = (BattleEvent)_waiting[0];
+            if (_gone is not null && next is TurnBegan && !(Reach(next.At) && Spent())) return;
             if (next.At > _clock && (_acts.Count > 0 || _begun.Count > 0 || !Reach(next.At))) return;
 
             if (_attended != next.Index)

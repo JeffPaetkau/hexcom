@@ -45,14 +45,14 @@ public sealed partial class HostileMind
             {
                 head.Moves++;
                 head.DidRound = -1;
-                return Again(head, new MoveOrder(back), Activity.Guarding, task);
+                return Again(head, new MoveOrder(back, _mover.Pace), Activity.Guarding, task);
             }
 
             var eyes = new List<Threat> { new(-1, noise, 6, Stance.Standing, 1, true, false, 50, null) };
             if (head.Did is Trick.Cover or Trick.NearSide)
             {
                 var cover = head.Did == Trick.Cover;
-                var spots = view.Reach(me, Gait.Walk, Math.Min(me.Ap, 45)).All
+                var spots = view.Reach(me, _mover.Pace, Math.Min(me.Ap, 45)).All
                     .Where(r => r.Hex != me.Hex && _lay.Metres(r.Hex, post) <= 6 && _lay.HasCover(r.Hex) && Mates(view, me).All(m => m.Hex != r.Hex))
                     .Select(r => (r.Hex, Worth: (cover ? Shelter(r.Hex, there) : Outlook(r.Hex, there)) - r.Cost * 0.008))
                     .OrderByDescending(x => x.Worth).ToList();
@@ -60,7 +60,7 @@ public sealed partial class HostileMind
                 if (spots.Count > 0 && spots[0].Worth > now + 0.1)
                 {
                     head.Moves++;
-                    return Again(head, new MoveOrder(spots[0].Hex), Activity.Guarding, Say(head, task, noise));
+                    return Again(head, new MoveOrder(spots[0].Hex, _mover.Pace), Activity.Guarding, Say(head, task, noise));
                 }
             }
 
@@ -178,7 +178,7 @@ public sealed partial class HostileMind
         var man = view.Own.First(s => s.Id == c.Post);
         var words = $"going out to relieve {man.Name}";
         head.KitLeft = 0;
-        if (head.Moves++ < 1 && _mover.Straight(view, me, man.Hex, Model.StrollAp + 10, allowed: h => _lay.Metres(h, man.Hex) >= 1.5) is { } leg) return new Act(new MoveOrder(leg), Activity.Guarding, words);
+        if (head.Moves++ < 1 && _mover.Straight(view, me, man.Hex, Model.StrollAp + 10, allowed: h => _lay.Metres(h, man.Hex) >= 1.5) is { } leg) return new Act(new MoveOrder(leg, _mover.Pace), Activity.Guarding, words);
         return End(Activity.Guarding, words);
     }
 }

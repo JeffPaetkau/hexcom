@@ -110,7 +110,7 @@ public sealed partial class HostileMind
 
         if (_lay.Metres(me.Hex, place) > 2.5)
         {
-            if (head.Moves++ < 2 && _mover.Straight(view, me, place, Model.StrollAp + 15 - (head.StartAp - me.Ap)) is { } leg) return new Act(new MoveOrder(leg), Activity.Looking, words);
+            if (head.Moves++ < 2 && _mover.Straight(view, me, place, Model.StrollAp + 15 - (head.StartAp - me.Ap)) is { } leg) return new Act(new MoveOrder(leg, _mover.Pace), Activity.Looking, words);
             return End(Activity.Looking, words);
         }
 

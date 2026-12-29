@@ -36,6 +36,12 @@ public sealed class SoldierFigure : IFigure
 
     public float Speed { set => _soldier.Speed = value; }
 
+    public void WillFace(float bearing) => _soldier.WillFace = bearing;
+
+    public void Runs(bool? run) => _soldier.Runs = run;
+
+    public void WillStop(Vector3? at) => _soldier.WillStop = at;
+
     public void Drive(Vector3 feet, float bearing, float metresPerSecond, bool crouched, double delta)
     {
         if (!_placed)

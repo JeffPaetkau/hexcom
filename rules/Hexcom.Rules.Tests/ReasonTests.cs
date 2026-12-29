@@ -72,7 +72,7 @@ public sealed class ReasonTests
         // Too high to throw over: from where he is a wall stops it, from past its end none does.
         var battle = With(new Wall("w", new(3, -30), new(3, 4), 12));
         var (me, view) = (battle.Active!, battle.View(Side.Player));
-        Hex there = At(0, 8), aim = At(12, 2);
+        Hex there = At(0, 7), aim = At(12, 2);
         Assert.Equal("A wall is in the way", view.ThrowFrom(me, me.Hex, me.Stance, aim, kind).Refusal);
         Assert.Equal("A wall is in the way", view.ThrowFrom(me, At(0, -6), Stance.Standing, aim, kind).Refusal);
 
@@ -89,7 +89,7 @@ public sealed class ReasonTests
         var far = view.ThrowFrom(me, At(30, 30), Stance.Standing, aim, kind);
         Assert.StartsWith("Too far by", far.Refusal);
         Assert.NotNull(far.Far);
-        Assert.StartsWith("Too far to throw by 5 m", battle.Plan(new ThrowOrder(At(0, 38), kind)).Refusal);
+        Assert.StartsWith("Too far to throw by 5 m", battle.Plan(new ThrowOrder(At(0, 37), kind)).Refusal);
     }
 
     [Fact]

@@ -67,6 +67,9 @@ public abstract partial class HudPart : Control
     /// <summary>False for a part drawn straight on the battlefield, where a click between its zones belongs to the battlefield.</summary>
     public virtual bool Solid => true;
 
+    /// <summary>It stays while the screen is several soldiers' pictures. Whatever is about one man, or can be pressed, waits for his to be the whole of it.</summary>
+    protected virtual bool OverViews => false;
+
     /// <summary>How opaque it is when fully in; lowered while the player cannot use it.</summary>
     protected float Strength = 1f;
 
@@ -116,6 +119,13 @@ public abstract partial class HudPart : Control
     {
         using var part = Stalls.Of("hud.part");
         var step = Mathf.Min((float)delta, 0.05f);
+        // Not shown behind the scenes either: with the whole picture it comes in from nothing.
+        if (Hud.Split && !OverViews && this is not HudScreen)
+        {
+            Restart();
+            Visible = false;
+            return;
+        }
         var moving = _reveal.Step(step, Slate ? 30f : 18f);
         // Nothing of the battle shows through a page, and nothing on it grows old behind one.
         Visible = _reveal.Value > 0.01f && (this is HudScreen || !Hud.Covered) && (Look != "visor" || this is HudScreen or Study2060);

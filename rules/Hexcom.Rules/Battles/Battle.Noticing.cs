@@ -81,7 +81,7 @@ public sealed partial class Battle
     // ---- looking ----
 
     /// <summary>One soldier looks at one opponent for a while.</summary>
-    private void Look(Soldier observer, Soldier subject, double ticks, bool moving)
+    private void Look(Soldier observer, Soldier subject, double ticks, bool moving, bool runs = false, Gait? pace = null)
     {
         var track = Of(observer, subject);
         var exposure = LookBetween(observer, subject).Eyes;
@@ -89,9 +89,10 @@ public sealed partial class Battle
         {
             var attention = Attention(observer, subject.Hex);
             var gain = Rules.Noticing.Worth(ticks, exposure, Metres(observer.Hex, subject.Hex), attention,
-                Rules.Noticing.Of(subject.Stance, moving), observer.Alertness, observer.Stats.Perception);
+                pace is { } goes ? Rules.Noticing.Of(goes) : Rules.Noticing.Of(subject.Stance, moving), observer.Alertness, observer.Stats.Perception);
             if (observer.Held is { } arc && arc.Covers(Bearing.Of(observer.Hex, subject.Hex) ?? arc.Bearing)) gain *= Rules.Noticing.HeldArc;
             if (observer.Coughs) gain *= Rules.Quiet.CoughingEyes;
+            if (runs && attention < 1) gain *= Rules.Paces.SidesWhileRunning;
             if (LooksOutOfLight(observer.Hex, subject.Hex, Metres(observer.Hex, subject.Hex))) gain *= Rules.Noticing.LitRoom;
             if (gain > 0.01)
             {
@@ -191,12 +192,12 @@ public sealed partial class Battle
     }
 
     /// <summary>Everybody who could see a soldier takes a look at what he is doing, for as long as it takes, and he at them.</summary>
-    private void Watch(Soldier doer, int ticks, bool moving)
+    private void Watch(Soldier doer, int ticks, bool moving, Gait? pace = null)
     {
         foreach (var other in Opponents(doer))
         {
-            Look(other, doer, ticks, moving);
-            Look(doer, other, ticks, moving: false);
+            Look(other, doer, ticks, moving, pace: pace);
+            Look(doer, other, ticks, moving: false, pace == Gait.Run);
         }
 
         // A place is looked over as well for somebody who has fallen there unseen as for somebody who has walked away.
@@ -331,6 +332,7 @@ public sealed partial class Battle
         var rose = rung > track.ShownRung;
         var before = (track.ShownRung, track.ShownInView);
         (track.ShownRung, track.ShownInView, track.ShownPlace) = (rung, track.InView, track.Place);
+        if (rung >= Rung.Searching) _met.Add((observer.Side, track.Subject));
         Note(new ContactChanged(Contact(track), before.ShownRung, before.ShownInView), observer.Side.Flag());
 
         // A pointed finger costs nothing, but only his own eyes are worth pointing with.

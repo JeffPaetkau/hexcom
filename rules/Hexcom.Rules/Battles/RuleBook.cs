@@ -32,6 +32,20 @@ public sealed record RuleBook
     public QuietRules Quiet { get; init; } = new();
 
     public MissionRules Mission { get; init; } = new();
+    public PaceRules Paces { get; init; } = new();
+}
+
+/// <summary>What running costs besides points. What a metre costs is in <see cref="Grounds.MovePrices"/>, how far he is heard in <see cref="NoiseRules"/>.</summary>
+public sealed record PaceRules
+{
+    /// <summary>Taken off the chance of his next shot in the turn he has run in: as much as for a second shot.</summary>
+    public double OutOfBreath { get; init; } = 0.2;
+
+    /// <summary>How much of what he would notice to his sides he notices while he runs.</summary>
+    public double SidesWhileRunning { get; init; } = 0.35;
+
+    /// <summary>The share of his bank he keeps at the end of a turn he has run in.</summary>
+    public double BankAfterRun { get; init; } = 0.5;
 }
 
 public sealed record TurnRules
@@ -47,6 +61,12 @@ public sealed record TurnRules
 
     /// <summary>What everybody has banked before the first round.</summary>
     public int OpeningBank { get; init; } = 35;
+
+    /// <summary>
+    /// The squad's turn order has everybody in it who is up, those it has not found as strangers, and whoever falls leaves it at once, seen or not.
+    /// The one place where the squad is told more than it knows.
+    /// </summary>
+    public bool EveryEnemyInOrder { get; init; } = true;
 
     public int Banked(int left)
     {
@@ -179,7 +199,10 @@ public sealed record NoticeRules
 
     public double PointedOutExposure { get; init; } = 0.4;
 
-    public double WalkingUpright { get; init; } = 1;
+    public double RunningUpright { get; init; } = 1;
+
+    /// <summary>Slower than a run, so that he may go as far before he is noticed as somebody who runs.</summary>
+    public double WalkingUpright { get; init; } = 0.75;
     public double WalkingCrouched { get; init; } = 0.35;
     public double StillUpright { get; init; } = 0.5;
     public double StillCrouched { get; init; } = 0.2;
@@ -241,6 +264,8 @@ public sealed record NoticeRules
         _ => Combat,
     };
 
+    public double Of(Gait gait) => gait switch { Gait.Run => RunningUpright, Gait.Crouched => WalkingCrouched, _ => WalkingUpright };
+
     public double Of(Stance stance, bool moving) => (stance, moving) switch
     {
         (Stance.Standing, true) => WalkingUpright,
@@ -286,8 +311,11 @@ public sealed record NoticeRules
 /// <summary>How far things are heard, metres, and what hearing them is worth.</summary>
 public sealed record NoiseRules
 {
-    public double Walk { get; init; } = 7;
+    public double Run { get; init; } = 12;
+    public double Walk { get; init; } = 6;
     public double CrouchedWalk { get; init; } = 2.5;
+
+    public double Of(Gait gait) => gait switch { Gait.Run => Run, Gait.Crouched => CrouchedWalk, _ => Walk };
     public double Door { get; init; } = 8;
 
     /// <summary>Working the core loose, each time somebody goes at it.</summary>

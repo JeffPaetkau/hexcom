@@ -39,7 +39,7 @@ public class NoticingTests
 
     [Fact]
     public void A_relaxed_guard_lets_a_man_cross_ten_to_fifteen_metres_in_front_of_him_at_thirty_metres()
-        => Assert.InRange(WalksBefore(Rung.Suspicious, new(0, -9), new(0, 9), new(30, 0), 270, Alertness.Relaxed)!.Value, 10, 15);
+        => Assert.InRange(WalksBefore(Rung.Suspicious, new(0, -7), new(0, 7), new(30, 0), 270, Alertness.Relaxed)!.Value, 10, 15);
 
     [Fact]
     public void Crouching_he_may_cross_the_whole_of_it()
@@ -89,11 +89,11 @@ public class NoticingTests
 
     [Fact]
     public void A_soldier_in_combat_sees_a_man_in_the_open_at_forty_metres_at_once()
-        => Assert.InRange(WalksBefore(Rung.Alerted, new(0, -9), new(0, 9), new(40, 0), 270, Alertness.Combat)!.Value, 0, 3);
+        => Assert.InRange(WalksBefore(Rung.Alerted, new(0, -7), new(0, 7), new(40, 0), 270, Alertness.Combat)!.Value, 0, 3);
 
     [Fact]
     public void An_alert_man_takes_a_little_longer()
-        => Assert.InRange(WalksBefore(Rung.Alerted, new(0, -9), new(0, 9), new(40, 0), 270, Alertness.Alert)!.Value, 4, 12);
+        => Assert.InRange(WalksBefore(Rung.Alerted, new(0, -7), new(0, 7), new(40, 0), 270, Alertness.Alert)!.Value, 4, 12);
 
     [Fact]
     public void Seeing_is_not_being_seen()
@@ -309,7 +309,7 @@ public class NoticingTests
         Assert.Empty(battle.View(Side.Player).Remembered);
         while (battle.Active!.Side == Side.Player || battle.View(Side.Player).ContactOn(1) is not null)
         {
-            if (leaves && battle.Active.Id == 1 && battle.Field.Nearest(new(26, -4)) is { } away && battle.Active.Hex != away) battle.Commit(new MoveOrder(away));
+            if (leaves && battle.Active.Id == 1 && battle.Field.Nearest(new(26, -4)) is { } away && battle.Active.Hex != away) battle.Commit(new MoveOrder(away, Gait.Run));
             battle.AnswerSuggested();
             battle.Commit(new EndTurnOrder());
             Assert.True(battle.Round < 20);
@@ -331,7 +331,7 @@ public class NoticingTests
         Assert.Single(view.Report(battle.Active!.Hex, Stance.Standing).Lines);
 
         // Close past him he would be heard, if he is still there.
-        var plan = battle.Plan(new MoveOrder(battle.Field.Nearest(new(15, 1))!.Value));
+        var plan = battle.Plan(new MoveOrder(battle.Field.Nearest(new(15, 1))!.Value, Gait.Run));
         Assert.True(plan.Allowed, plan.Refusal);
         Assert.True(Assert.Single(plan.Witnesses).FromMemory);
     }

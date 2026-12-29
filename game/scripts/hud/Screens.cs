@@ -923,8 +923,9 @@ public partial class PauseScreen : HudScreen
         {
             ("Click", "Go there, or take the shot"),
             ("1  2  3", "The weapon’s ways to fire"),
+            ("P  K", "Silenced pistol, knife"),
             ("4  5", "Overwatch, ambush"),
-            ("6  7", "Grenade, smoke"),
+            ("6  7  N", "Grenade, smoke, gas"),
             ("Shift", "Hold: throw it from another place"),
             ("8", "Reload"),
             ("9", "Stand or crouch"),
@@ -954,9 +955,15 @@ public partial class PauseScreen : HudScreen
             ("Z", "How far he can shoot and see: tap or hold"),
             ("L", "What happened"),
         }),
+        ("Behind his head", new[]
+        {
+            ("W A S D", "A step; W held, he walks on"),
+            ("Q  E", "He turns"),
+            ("Wheel", "Crouch, walk, run"),
+        }),
         ("The same by letter", new[]
         {
-            ("V", "Overwatch"), ("B", "Ambush"), ("G", "Grenade"), ("T", "Smoke"), ("R", "Reload"), ("C", "Stand or crouch"),
+            ("V  B", "Overwatch, ambush"), ("G  T", "Grenade, smoke"), ("R  C", "Reload, stand or crouch"),
         }),
     };
 

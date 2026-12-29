@@ -34,12 +34,14 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 | Ctrl | show everything that is known |
 | Z | how far he can shoot and see, from here or from the end of the move pointed at: a tap switches it, or hold it |
 | L | the log |
-| W A S D, arrows, screen edges, middle drag | pan |
-| Q and E, right drag | turn the camera |
-| Wheel | zoom |
+| W, A, D, S | *seen with him:* one step ahead, ahead to the left or right, or back still facing ahead; W held walks on until there is something to see or the points run out. A door, a low wall or a ladder asks for a second press |
+| Q and E | *seen with him:* turn him a sixth |
+| Wheel | *seen with him:* crouch, walk or run |
+| W A S D, arrows, screen edges, middle drag | *from above:* pan |
+| Q and E, right drag; wheel | *from above:* turn the camera; zoom |
 | Home, F | back to the soldier |
-| M | see with the soldier, or free again: a tap changes it and is remembered (also in the options), held it shows the other view for as long |
-| | *With him:* the camera sits behind his head and no hand moves it: it turns when he turns (right click, also on the sky), aims or walks. With the pointer at the side of the picture he looks that way, without turning. Only what he sees himself is in the picture |
+| M | from above to plan with a click, or back to his eyes: a tap changes it and is remembered (also in the options), held it shows the other view for as long |
+| | *With him,* which is how it begins: when his turn ends his picture shrinks to its quarter and all four of yours are seen while others act, each with only what he sees himself; whoever is up next, or is asked for a reaction, has the whole screen. The camera sits behind his head and no hand moves it: it turns when he turns (right click, also on the sky), aims or walks. With the pointer at the side of the picture he looks that way, without turning. Only what he sees himself is in the picture |
 | F11 | window or fullscreen |
 | Escape | back out, or the menu: options, controls, restart, quit, credits |
 
@@ -62,7 +64,7 @@ bash run.sh 60 --scenario firefight --shot E:/somewhere/out.png      # one momen
 bash run.sh 280 --auto --seed 11 --shot-every 1 --shots E:/somewhere # a bot plays, a picture each second
 bash run.sh 110 headless --auto --seed 11                            # a whole match in seconds, no window
 bash run.sh 75 --scenario firefight --auto --size 4k --measure       # frame times and hitches; --trials finds what costs them, --stalls (with --auto --read 6: a raid from the briefing) says what was in every frame over 25 ms, and how long the loading took
-bash run.sh 60 --scenario shot --seed 3 --hand-test                  # made-up mouse and keys through a turn (or headless, in about four minutes; there only with --camera-watch are shots shown and checked); with --scenario round: a grenade past a corner; with --behind-test: seeing with the soldier
+bash run.sh 60 --scenario shot --seed 3 --hand-test                  # made-up mouse and keys through a turn (or headless, in about four minutes; there only with --camera-watch are shots shown and checked); with --scenario round: a grenade past a corner; with --behind-test: seeing with the soldier; with --step-test instead: walking him by keys (and --over: over walls and through doors), with --four-test: the four views
 bash run.sh 60 --auto --scenario firefight --sound-check             # what is playing, printed; nothing is heard
 bash tools/sound/test.sh shots/raid.wav                                 # a minute of a raid to listen to; --with-him: what one of ours hears
 bash run.sh 40 --quit-test briefing                                  # leaves at a bad moment, for a clean end: briefing, or with --skip-briefing: menu or close
