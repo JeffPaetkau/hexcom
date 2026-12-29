@@ -129,25 +129,44 @@ internal static class Litter
     /// </summary>
     public static MultiMesh Copies(Mesh mesh, List<Transform3D> at, List<Color>? shade)
     {
-        var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = shade is not null, Mesh = mesh, InstanceCount = at.Count };
-        if (at.Count == 0) return many;
+        var one = mesh.GetAabb();
+        return Copies(mesh, Pack(at, shade, Mathf.Max(one.Position.Length(), one.End.Length())));
+    }
+
+    public static MultiMesh Copies(Mesh mesh, Packed all)
+    {
+        var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = all.Shaded, Mesh = mesh, InstanceCount = all.Count };
+        if (all.Count == 0) return many;
+        many.Buffer = all.Numbers;
+        many.CustomAabb = all.Box;
+        return many;
+    }
+
+    /// <summary>Copies as the renderer wants them told, without anything of the engine's: this can be done on any thread, before there is a mesh.</summary>
+    public sealed record Packed(int Count, bool Shaded, float[] Numbers, Aabb Box);
+
+    /// <param name="reach">How far the thing goes from its own middle at its own size. How far all of them reach is told as well: to ask the renderer afterwards costs a whole
+    /// frame each time from another thread, and there are two hundred of these.</param>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    public static Packed Pack(List<Transform3D> at, List<Color>? shade, float reach)
+    {
         var each = shade is null ? 12 : 16;
         var all = new float[at.Count * each];
-        // How far they reach is told as well: to ask the renderer afterwards costs a whole frame each time from another thread, and there are two hundred of these.
-        var one = mesh.GetAabb();
-        var box = at[0] * one;
+        float x0 = float.MaxValue, y0 = x0, z0 = x0, x1 = float.MinValue, y1 = x1, z1 = x1, most = 0;
         for (var i = 0; i < at.Count; i++)
         {
-            box = box.Merge(at[i] * one);
-            var (b, o, k) = (at[i].Basis, at[i].Origin, i * each);
-            (all[k], all[k + 1], all[k + 2], all[k + 3]) = (b.X.X, b.Y.X, b.Z.X, o.X);
-            (all[k + 4], all[k + 5], all[k + 6], all[k + 7]) = (b.X.Y, b.Y.Y, b.Z.Y, o.Y);
-            (all[k + 8], all[k + 9], all[k + 10], all[k + 11]) = (b.X.Z, b.Y.Z, b.Z.Z, o.Z);
-            if (shade is not null) (all[k + 12], all[k + 13], all[k + 14], all[k + 15]) = (shade[i].R, shade[i].G, shade[i].B, shade[i].A);
+            var t = at[i];
+            var (x, y, z, o, k) = (t.Basis.X, t.Basis.Y, t.Basis.Z, t.Origin, i * each);
+            (all[k], all[k + 1], all[k + 2], all[k + 3]) = (x.X, y.X, z.X, o.X);
+            (all[k + 4], all[k + 5], all[k + 6], all[k + 7]) = (x.Y, y.Y, z.Y, o.Y);
+            (all[k + 8], all[k + 9], all[k + 10], all[k + 11]) = (x.Z, y.Z, z.Z, o.Z);
+            if (shade is not null) { var c = shade[i]; (all[k + 12], all[k + 13], all[k + 14], all[k + 15]) = (c.R, c.G, c.B, c.A); }
+            (x0, y0, z0) = (Math.Min(x0, o.X), Math.Min(y0, o.Y), Math.Min(z0, o.Z));
+            (x1, y1, z1) = (Math.Max(x1, o.X), Math.Max(y1, o.Y), Math.Max(z1, o.Z));
+            most = Math.Max(most, x.X * x.X + x.Y * x.Y + x.Z * x.Z + y.X * y.X + y.Y * y.Y + y.Z * y.Z + z.X * z.X + z.Y * z.Y + z.Z * z.Z);
         }
-        many.Buffer = all;
-        many.CustomAabb = box;
-        return many;
+        var r = reach * MathF.Sqrt(most);
+        return new Packed(at.Count, shade is not null, all, at.Count == 0 ? default : new Aabb(x0 - r, y0 - r, z0 - r, x1 - x0 + 2 * r, y1 - y0 + 2 * r, z1 - z0 + 2 * r));
     }
 
     // The things ------------------------------------------------------------------------------------------------------------------------------

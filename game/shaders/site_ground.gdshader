@@ -12,6 +12,7 @@ uniform sampler2DArray surface_soft : filter_linear_mipmap, repeat_enable;
 uniform sampler2DArray surface_near : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D noise_map : filter_linear_mipmap, repeat_enable;
 uniform float reach = 96.0;
+uniform vec3 to_sun = vec3(0.0, 1.0, 0.0);
 
 uniform vec3 soil : source_color = vec3(0.440, 0.394, 0.334);
 uniform vec3 straw : source_color = vec3(0.485, 0.440, 0.350);
@@ -23,8 +24,11 @@ const float CONCRETE = 0.0, ROCK = 7.0, DIRT = 8.0, GRAVEL = 9.0, STRAW = 18.0, 
 
 varying vec3 at;
 varying vec3 up;
+// How far rock behind it keeps the sun off (SiteGround.Lee).
+varying float lee;
 
 void vertex() {
+	lee = COLOR.r;
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	up = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
@@ -200,15 +204,25 @@ void fragment() {
 		// It was laid down in beds, some hard and pale, some soft, none quite level. The hard ones stand out and throw their shade on what is under them.
 		vec2 lean = textureLod(noise_map, at.xz * 0.0016, 5.0).rg;
 		float level = at.y + 16.0 * lean.x + 5.0 * textureLod(noise_map, at.xz * 0.009, 2.0).g;
+		// No two stacks of beds are as thick or as strong as each other, and between them lie three banks of a single pour, metres high and smooth.
+		float l = mod(level + 4.0 * (texture(noise_map, vec2((at.x + at.z) * 0.0031, 0.5)).b - 0.5), 64.0);
+		float poured = smoothstep(0.0, 0.8, l) * smoothstep(9.0, 8.2, l) + smoothstep(20.0, 20.8, l) * smoothstep(33.0, 32.2, l) + smoothstep(46.0, 46.8, l) * smoothstep(52.0, 51.2, l);
+		float strong = l < 14.5 ? 1.15 : l < 39.0 ? 0.60 : 1.30;
+		float under = smoothstep(-1.9, -0.3, l - 20.0) * step(l, 20.4) + smoothstep(-1.5, -0.3, l - 46.0) * step(l, 46.4) + smoothstep(62.3, 63.7, l);
+		level *= l < 14.5 ? 1.0 : l < 39.0 ? 0.62 : 1.45;
 		vec2 thick = texture(noise_map, vec2(level * 0.019, 0.37)).rb;
 		float hard = smoothstep(0.40, 0.60, thick.x * 0.62 + texture(noise_map, vec2(level * 0.083, 0.81)).g * 0.38 + tone * 0.16);
 		float over = smoothstep(0.40, 0.60, texture(noise_map, vec2((level + 1.7) * 0.019, 0.37)).r * 0.62 + texture(noise_map, vec2((level + 1.7) * 0.083, 0.81)).g * 0.38);
-		float shade = clamp(over - hard, 0.0, 1.0);
+		strong *= 1.0 - poured;
+		float shade = max(clamp(over - hard, 0.0, 1.0) * strong, 0.9 * under);
+		hard = mix(0.5 + (hard - 0.5) * strong, 0.85, poured);
 		// Every bank has cracked by itself, so the joints of one do not run on into the next: long ones through all of them hang like the folds of a curtain.
 		float bank = level / 7.5 + 0.8 * thick.y, which = floor(bank);
 		float moved = fract(sin(which * 91.7) * 4375.5);
 		vec2 jx = vec2(at.z * 0.021 + moved * 3.7, level * 0.014 + moved), jz = vec2(at.x * 0.021 + moved * 5.1, level * 0.014 + moved);
-		float joint = mix(textureLod(noise_map, jz, 1.0).r, textureLod(noise_map, jx, 1.0).r, smoothstep(0.35, 0.65, abs(face.x) / (abs(face.x) + abs(face.z) + 0.001)));
+		// Most of a wall looks one way, and only its corners need asking twice.
+		float side = smoothstep(0.35, 0.65, abs(face.x) / (abs(face.x) + abs(face.z) + 0.001));
+		float joint = mix(side < 1.0 ? textureLod(noise_map, jz, 1.0).r : 0.0, side > 0.0 ? textureLod(noise_map, jx, 1.0).r : 0.0, side);
 		float open = smoothstep(0.30, 0.42, joint);
 		vec3 stone = mix(rock_dark, rock_pale, clamp(0.26 + 0.36 * hard + 2.2 * tone, 0.0, 1.0));
 		stone *= mix(vec3(1.07, 0.96, 0.85), vec3(1.0, 0.98, 0.94), hard);
@@ -216,7 +230,15 @@ void fragment() {
 		rock_n = normalize(rock_n + vec3(0.0, 0.45 * (hard - over), 0.0));
 		// On its ledges and against its foot lies what has come down, the colour of the ground it runs out into.
 		float fan = smoothstep(0.35, 0.62, up.y + 0.5 * tone);
+		// In places a piece of the wall has come down and lies over all of it, broad below and narrow above.
+		float fall = mix(side < 1.0 ? textureLod(noise_map, vec2(at.x * 0.0071, at.y * 0.0021), 1.0).g : 0.0, side > 0.0 ? textureLod(noise_map, vec2(at.z * 0.0071 + 0.4, at.y * 0.0021), 1.0).g : 0.0, side);
 		stone = mix(stone, soil * mix(0.72, 1.12, clamp(0.5 + 3.0 * tone, 0.0, 1.0)), fan * 0.7);
+		fan = smoothstep(0.0, 0.03, fall - 0.53 - 0.0013 * at.y + 0.03 * tone);
+		if (fan > 0.01) {
+			float block = dot(texture(albedo_soft, vec3((at.xy + at.zy) / 17.0, GRAVEL)).rgb, vec3(0.333));
+			stone = mix(stone, mix(rock_dark, soil, clamp(0.66 + 1.8 * (block - 0.48), 0.0, 1.0)), fan * 0.85);
+			rock_n = normalize(mix(rock_n, up, 0.6 * fan));
+		}
 		colour = mix(colour, stone, steep);
 		world_n = normalize(mix(world_n, rock_n, steep));
 		rough = mix(rough, 0.92, steep);
@@ -224,6 +246,8 @@ void fragment() {
 	}
 
 	ALBEDO = colour;
+	// In the lee of rock a face is turned from the sun and keeps what the sky gives it.
+	if (lee > 0.0) world_n = normalize(world_n - to_sun * max(dot(world_n, to_sun) + 0.03, 0.0) * lee);
 	NORMAL = normalize((VIEW_MATRIX * vec4(world_n, 0.0)).xyz);
 	ROUGHNESS = rough;
 	SPECULAR = specular;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 
@@ -100,6 +101,7 @@ public sealed class OutpostGround : IGround
         });
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public double Height(double x, double z)
     {
         double fx = (x + Baked) / Cell, fz = (z + Baked) / Cell;
@@ -162,7 +164,10 @@ public sealed class OutpostGround : IGround
     {
         var p = new Point(x, z);
         var road = AlongRoad(p, out var at);
-        return Raw(p, ShelfDistance(p), road, at);
+        if (x * x + z * z < Touched * Touched) return Raw(p, ShelfDistance(p), road, at);
+        // Out in the country there is the land and the road, and the horizon is asked for half a million times.
+        var h = Natural(x, z);
+        return road >= RoadHalfWidth + 6 ? h : h + (Level(at) - h) * (1 - Smooth(RoadHalfWidth, RoadHalfWidth + 6, road));
     }
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
@@ -171,8 +176,7 @@ public sealed class OutpostGround : IGround
         double x = p.X, z = p.Z;
         var h = shelf <= 0 ? 0 : Natural(x, z) * Smooth(0, 15, shelf);
 
-        var level = at >= _road.Length - 1 ? _road[^1] : _road[(int)at] + (_road[(int)at + 1] - _road[(int)at]) * (at - (int)at);
-        h += (level - h) * (1 - Smooth(RoadHalfWidth, RoadHalfWidth + 6, road));
+        h += (Level(at) - h) * (1 - Smooth(RoadHalfWidth, RoadHalfWidth + 6, road));
 
         // The wash: a flat bed two metres wide, and banks a man can scramble up. Only the banks wander: the bed keeps its whole depth, for it is cover.
         var wash = Along(Wash, p);
@@ -185,6 +189,12 @@ public sealed class OutpostGround : IGround
         h += PadRise * (1 - Smooth(PadRadius, PadRadius + 1.3, PadRadius + OctagonDistance(p, PadRadius)));
         return h;
     }
+
+    /// <summary>How high the road lies there.</summary>
+    private double Level(double at) => at >= _road.Length - 1 ? _road[^1] : _road[(int)at] + (_road[(int)at + 1] - _road[(int)at]) * (at - (int)at);
+
+    /// <summary>Further from the middle than this nothing but the road has changed the land: not the shelf and its slope, not the pad, the wash or the gully.</summary>
+    private static readonly double Touched = Shelf.Concat(Wash).Concat(Gully).Max(p => Math.Sqrt(p.X * p.X + p.Z * p.Z)) + 25;
 
     /// <summary>The country before anybody built on it.</summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]

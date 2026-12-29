@@ -31,6 +31,14 @@ internal static class Underfoot
         public required string Name;
         public readonly List<Transform3D> Turf = new(), Grit = new();
         public readonly List<Color> TurfShade = new(), GritShade = new();
+        public Litter.Packed Tufts = null!, Stones = null!;
+
+        /// <summary>Nothing here is half a metre across at its own size.</summary>
+        public Bed Pack()
+        {
+            (Tufts, Stones) = (Litter.Pack(Turf, TurfShade, 0.6f), Litter.Pack(Grit, GritShade, 0.6f));
+            return this;
+        }
     }
 
     public static Action<Node3D, Paints> Scatter(Site site)
@@ -48,26 +56,26 @@ internal static class Underfoot
             Mesh tufts = Grass.Tuft(51, 13, 1, 0.19f, 0.19f, 0.024f, 0.9f, 0.16f), stones = Grit(52, 4, 0, true);
             foreach (var field in fields)
             {
-                Put(into, "turf_far_" + field.Name, tufts, field.Turf, field.TurfShade, paints.TurfFar, Furthest + Field * 0.75f);
-                Put(into, "grit_far_" + field.Name, stones, field.Grit, field.GritShade, paints.GritFar, Furthest + Field * 0.75f);
+                Put(into, "turf_far_" + field.Name, tufts, field.Tufts, paints.TurfFar, Furthest + Field * 0.75f);
+                Put(into, "grit_far_" + field.Name, stones, field.Stones, paints.GritFar, Furthest + Field * 0.75f);
             }
             var turf = new[] { Turf(31), Turf(32) };
             var grit = new[] { Grit(41, 15, 4), Grit(42, 15, 4) };
             for (var k = 0; k < beds.Length; k++)
             {
                 var bed = beds[k];
-                Put(into, "turf_" + bed.Name, turf[k % 2], bed.Turf, bed.TurfShade, paints.Turf);
-                Put(into, "grit_" + bed.Name, grit[k / 2 % 2], bed.Grit, bed.GritShade, paints.Grit);
+                Put(into, "turf_" + bed.Name, turf[k % 2], bed.Tufts, paints.Turf);
+                Put(into, "grit_" + bed.Name, grit[k / 2 % 2], bed.Stones, paints.Grit);
             }
         };
     }
 
-    private static void Put(Node3D into, string name, Mesh mesh, List<Transform3D> at, List<Color> shade, Material material, float seen = Gone + Square * 0.75f)
+    private static void Put(Node3D into, string name, Mesh mesh, Litter.Packed at, Material material, float seen = Gone + Square * 0.75f)
     {
         if (at.Count == 0) return;
         into.AddChild(new MultiMeshInstance3D
         {
-            Name = name, Multimesh = Litter.Copies(mesh, at, shade), MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = seen,
+            Name = name, Multimesh = Litter.Copies(mesh, at), MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = seen,
         });
     }
 
@@ -118,7 +126,7 @@ internal static class Underfoot
                 bed.GritShade.Add(new Color(0.55f, 0.515f, 0.455f).Lerp(new Color(0.42f, 0.385f, 0.34f), (float)kind));
             }
         }
-        return bed;
+        return bed.Pack();
     }
 
     /// <summary>The same ground from fifteen metres on. What grows and lies there is asked every metre and a half; between, by proportion.</summary>
@@ -135,11 +143,13 @@ internal static class Underfoot
         {
             double u = rng.NextDouble() * Field, v = rng.NextDouble() * Field, chance = rng.NextDouble(), size = rng.NextDouble(), kind = rng.NextDouble();
             var p = new Point(x0 + u, z0 + v);
-            var patch = noise.Fbm(p.X / 3.1 + 7, p.Z / 3.1, 3);
             (u, v) = (u / step, v / step);
             int a = Math.Min((int)u, n - 2), b = Math.Min((int)v, n - 2), at = b * n + a;
             (u, v) = (u - a, v - b);
             var grass = (thick[at] * (1 - u) + thick[at + 1] * u) * (1 - v) + (thick[at + n] * (1 - u) + thick[at + n + 1] * u) * v;
+            // Most throws come to nothing whatever the patch is like, and need not ask.
+            if (i % 7 != 0 && chance >= Math.Max(grass, 0.45)) continue;
+            var patch = noise.Fbm(p.X / 3.1 + 7, p.Z / 3.1, 3);
             // Hardly any of this ground is quite bare but where water runs.
             var tuft = chance < Math.Max(grass, OutpostGround.WashDistance(p) < 1.8 ? 0 : 0.45) * Math.Clamp(0.42 + 1.9 * patch, 0.05, 1);
             if (!tuft && (i % 7 != 0 || chance > 0.55 + 1.3 * patch)) continue;
@@ -157,7 +167,7 @@ internal static class Underfoot
                 bed.GritShade.Add(new Color(0.64f, 0.60f, 0.54f).Lerp(new Color(0.48f, 0.445f, 0.395f), (float)kind));
             }
         }
-        return bed;
+        return bed.Pack();
     }
 
     /// <summary>Lying on the slope as the slope lies.</summary>

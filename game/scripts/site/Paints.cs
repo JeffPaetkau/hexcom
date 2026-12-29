@@ -69,6 +69,7 @@ internal sealed class Paints
         Ground.SetShaderParameter("albedo_soft", albedo);
         Ground.SetShaderParameter("surface_soft", surface);
         Ground.SetShaderParameter("surface_near", surface);
+        Ground.SetShaderParameter("to_sun", SiteView.ToSun);
         Decals = Of("site_decal");
         Decals.SetShaderParameter("sheet", GD.Load<Texture2D>("res://assets/site/site_decals.png"));
         Decals.RenderPriority = -3;      // then the dark under a man, then smoke, then everything else that is seen through
