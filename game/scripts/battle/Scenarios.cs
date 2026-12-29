@@ -65,6 +65,11 @@ public static class Scenarios
         "knife" => b => Ours(b) && Off(b, c => c.Place.DistanceTo(b.Active!.Hex) <= 12 && c.Mind.Noticed == Rung.Unaware),
         "silenced" => b => Ours(b) && Off(b, c => b.Plan(new FireOrder(c.Subject, "Aimed", true)) is { Allowed: true, Shot: { Unsuspecting: true, Chance: > 0.4 } }),
         "gas" => b => Ours(b) && b.Active!.Gases > 0 && Roomful(b) is not null,
+        // At a shut door with something to throw in at it, and at a locked one.
+        "door-gas" => b => Ours(b) && b.Active!.Gases > 0 && AtDoor(b, GrenadeKind.Gas) is not null,
+        "door-frag" => b => Ours(b) && b.Active!.Grenades > 0 && AtDoor(b, GrenadeKind.Frag) is not null,
+        "door-smoke" => b => Ours(b) && b.Active!.Smokes > 0 && AtDoor(b, GrenadeKind.Smoke) is not null,
+        "door-locked" => b => Ours(b) && b.Active!.Gases > 0 && AtDoor(b, null) is not null,
         "stopping" => b => b.Phase == Phase.Order && b.Active is { Side: Side.Player } && b.View(Side.Player).Pressing.Any(p => b.Everyone[p.Soldier].Side == Side.Hostile),
         // One of ours is down already, and the others go on.
         "fallen" => b => Ours(b) && b.View(Side.Player).Own.Any(o => o.Down),
@@ -77,6 +82,14 @@ public static class Scenarios
 
     /// <summary>The action to have chosen once there, or null.</summary>
     public static string? Then(string name) => name switch { "aiming" or "lean" or "second" => "fire:Standard", "burst" => "fire:Burst", "overwatch" => "overwatch", "grenade" or "round" => "grenade", "smoke" => "smoke", "knife" => "knife", "silenced" => "pistol", "gas" => "gas", _ => null };
+
+    /// <summary>A door in reach where that can be thrown in, or a locked one for null.</summary>
+    public static Door? AtDoor(Battle b, GrenadeKind? kind)
+    {
+        var view = b.View(Side.Player);
+        var feet = view.Field.Stand(b.Active!.Hex).Plan;
+        return b.Site.Doors.FirstOrDefault(d => !view.Field.IsOpen(d.Id) && view.Field.ToDoor(d.Id, feet) <= b.Rules.Mission.Reach && (kind is { } k ? view.BestThrowIn(d.Id, k).Allowed : view.Field.IsLocked(d.Id)));
+    }
 
     private static bool Off(Battle b, Func<Contact, bool> so) => b.View(Side.Player).ContactsOf(b.Active!.Id).Any(c => c.InView && so(c));
 

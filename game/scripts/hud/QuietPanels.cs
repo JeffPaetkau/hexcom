@@ -100,6 +100,9 @@ public sealed record GasView
     public bool Elsewhere { get; init; }
     public int? Walk { get; init; }
     public StirView? Stir { get; init; }
+
+    /// <summary>Set when it goes in at a shut door.</summary>
+    public DoorThrow? In { get; init; }
     public string? Refusal { get; init; }
 }
 
@@ -229,14 +232,14 @@ public partial class GasPanel : ThrowPanel
         if (_shown is not { } v) return 100;
         if (v.Refusal is not null) return RefusedTall;
         var rows = Math.Min(v.Inside.Count, Rows);
-        return 38 + (rows > 0 ? 20 + rows * 20 + 4 : 0) + 8 + Lines(v).Count * 19 + 8 + QuietPaint.Lines(v.Stir) * 19 + Foot + 8;
+        return 38 + (rows > 0 ? 20 + rows * 20 + 4 : 0) + 8 + Lines(v).Count * 19 + 8 + QuietPaint.Lines(v.Stir) * 19 + TallOf(v.In) + Foot + 8;
     }
 
     protected override void Paint()
     {
         if (_shown is not { } v) return;
-        this.Words(new Vector2(Pad, 9), Titled("Gas", v.Elsewhere), Strong, 18, Ink);
-        if (v.Refusal is { } no) { PaintRefusal(no, v.Elsewhere); return; }
+        this.Words(new Vector2(Pad, 9), Titled("Gas", v.Elsewhere, v.In), Strong, 18, Ink);
+        if (v.Refusal is { } no) { PaintRefusal(no, v.Elsewhere, v.In); return; }
 
         var y = 38f;
         if (v.Inside.Count > 0)
@@ -262,6 +265,6 @@ public partial class GasPanel : ThrowPanel
         y += 4;
         PaintRule(ref y);
         if (v.Stir is { } stir) this.Stirs(stir, ref y, Pad, W);
-        PaintThrow(v.Cost, v.Inside.Any(r => r.Ours) ? Amber : Ink, v.Elsewhere, v.Walk);
+        PaintThrow(v.Cost, v.Inside.Any(r => r.Ours) ? Amber : Ink, v.Elsewhere, v.Walk, v.In);
     }
 }

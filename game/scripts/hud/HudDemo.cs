@@ -33,7 +33,7 @@ public partial class HudDemo : Node3D
 
     private static readonly string[] Moments =
     {
-        "all", "fall-1", "fall-2", "fall-3", "fall-4", "fall-ours", "unknown-acts", "four", "four-down", "four-grow", "step", "step-seen", "step-asks", "step-none", "orders", "hover", "hover-far", "aiming", "aiming-refused", "refused", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
+        "all", "gas-door", "frag-door", "smoke-door", "door-refused", "fall-1", "fall-2", "fall-3", "fall-4", "fall-ours", "unknown-acts", "four", "four-down", "four-grow", "step", "step-seen", "step-asks", "step-none", "orders", "hover", "hover-far", "aiming", "aiming-refused", "refused", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
         "contact", "alarm", "round", "bunched", "few", "controls", "core-other", "door", "shot-past", "fired-far", "quiet-bar", "knife", "knife-walk", "knife-stares", "knife-refused", "pistol", "pistol-startled", "pistol-fight", "gas", "gas-ours", "gas-refused", "hover-perhaps", "hover-full", "hover-safe", "danger", "danger-aiming", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-alike", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "credits", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
     };
 
@@ -599,6 +599,25 @@ public partial class HudDemo : Node3D
                     Gas = new GasView { Cost = 30, Thin = true, GoneRound = 4, FallsShort = 0.18f, Heart = new Vector3(4.6f, 0, 5.4f), Inside = new GasRow[] { new("Ito", true, 0.95f, 0), new("Sentry", false, 0.4f, 0) }, Stir = new(Stir.None, "Nobody we know of would hear it") },
                 };
                 break;
+            case "gas-door":
+                state = Quietly(state) with
+                {
+                    Selected = "gas", Preview = new ApPreview(42, 33),
+                    Gas = new GasView
+                    {
+                        Cost = 42, Closed = true, GoneRound = 7, Heart = new Vector3(2, 0, -8.5f), Inside = new GasRow[] { new("Ito", true, 0.4f, 0.31f), new("Sentry", false, 0.92f, 0.84f) },
+                        Stir = new(Stir.Look, "Tower watch would hear it", "canister and coughing are heard 8 m"),
+                        In = new DoorThrow { Heard = 8, Warning = "One of ours would breathe it", Danger = "Sentry could shoot through it", Unseen = true, Key = "N" },
+                    },
+                };
+                break;
+            case "frag-door":
+                state = Quietly(state) with { Selected = "grenade", Preview = new ApPreview(57, 18), Blast = new BlastView { Cost = 57, In = new DoorThrow { Heard = 8, Unseen = true, Key = "6" } } };
+                break;
+            case "smoke-door":
+                state = Quietly(state) with { Selected = "smoke", Preview = new ApPreview(42, 33), Smoke = new SmokeView { Cost = 42, ThinsRound = 5, GoneRound = 6, In = new DoorThrow { Heard = 8, Unseen = true, Key = "7" } } };
+                break;
+            case "door-refused": state = Quietly(state) with { Selected = "gas", Gas = new GasView { Refusal = "Locked", In = new DoorThrow { Key = "N" } } }; break;
             case "gas-refused": state = Quietly(state) with { Selected = "gas", Gas = new GasView { Refusal = "Too far to throw by 6 m" } }; break;
             case "fired-far":
                 state = state with { Markers = state.Markers.Where(m => m.Id != "steps").Append(new() { Id = "known-9", Kind = MarkerKind.LastSeen, At = new Vector3(9, 0, -9), Radius = 10, Label = "Rifleman", News = "fired" }).ToArray() };

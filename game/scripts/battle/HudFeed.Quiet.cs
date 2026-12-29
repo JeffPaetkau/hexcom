@@ -74,15 +74,28 @@ public sealed partial class HudFeed
         if (Tossed() is not { } plan) return null;
         var walk = Walk() is { Allowed: true } way ? way.Cost : (int?)null;
         var elsewhere = _intent.ThrowsFrom is not null;
-        if (plan.Gas is not { } gas) return new GasView { Cost = plan.Cost, Elsewhere = elsewhere, Refusal = plan.Far is { } far ? $"Too far to go by {(far.Short == 1 ? "1 point" : $"{far.Short} points")}" : plan.Refusal ?? "He cannot throw there" };
+        if (plan.Gas is not { } gas) return new GasView { In = AtDoor(plan), Cost = plan.Cost, Elsewhere = elsewhere, Refusal = plan.Far is { } far ? $"Too far to go by {(far.Short == 1 ? "1 point" : $"{far.Short} points")}" : plan.Refusal ?? "He cannot throw there" };
         var covers = gas.Cloud.Covers;
         var heart = covers.Count == 0 ? gas.Cloud.Centre.ToVector() : covers.Aggregate(Vector3.Zero, (sum, h) => sum + At(h)) / covers.Count;
         return new GasView
         {
-            Cost = plan.Cost, Elsewhere = elsewhere, Walk = walk, Refusal = plan.Refusal, Leaning = plan.Throw is { Leans: true }, Thin = gas.Thin, Closed = gas.Closed, GoneRound = gas.GoneRound,
+            In = AtDoor(plan), Cost = plan.Cost, Elsewhere = elsewhere, Walk = walk, Refusal = plan.Refusal, Leaning = plan.Throw is { Leans: true }, Thin = gas.Thin, Closed = gas.Closed, GoneRound = gas.GoneRound,
             FallsShort = (float)gas.Landings.Where(l => l.FallsShort).Sum(l => l.Chance), Heart = heart, Doors = gas.Thin ? Array.Empty<GasDoor>() : DoorsOf(gas.Cloud),
             Inside = gas.Inside.Select(v => new GasRow(_stage.NameOf(v.Soldier), _stage.IsOurs(v.Soldier), (float)v.Chance, (float)v.OutCold, _stage.IsOurs(v.Soldier) ? 0 : v.RoundsOld)).ToArray(),
             Stir = StirOf(plan, null, $"canister and coughing are heard {_survey.Quiet.CanisterHeard:0} m"),
+        };
+    }
+
+    /// <summary>What there is to say of the door, when it goes in at one. Whom he does not know of he cannot be warned of, so it is said that nobody has looked.</summary>
+    private DoorThrow? AtDoor(OrderPlan plan)
+    {
+        if (plan.Order is not ThrowInOrder toss) return null;
+        var lines = plan.Door?.Lines ?? Array.Empty<Threat>();
+        var first = lines.Count == 0 ? null : _stage.Best(lines[0].Enemy) is { } c && How(c) != Known.Stranger ? _stage.NameOf(lines[0].Enemy) : "Somebody";
+        return new DoorThrow
+        {
+            Heard = plan.In is { Opens: true } way ? (float)way.DoorHeard : null, Warning = plan.Warning, Unseen = plan.Door?.Unseen == true,
+            Danger = first is null ? null : $"{Capital(first)}{More(lines.Count)} could shoot through it", Key = toss.Kind switch { GrenadeKind.Gas => "N", GrenadeKind.Smoke => "7", _ => "6" },
         };
     }
 

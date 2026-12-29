@@ -116,7 +116,35 @@ public sealed partial class Intent : Node
     public FireMode? FireMode { get; private set; }
 
     /// <summary>The throw of whichever kind he has in hand.</summary>
-    public ThrowOrder ThrowAt(Vector3 at) => new(Hex.At(at.X, at.Z), Selected switch { "smoke" => GrenadeKind.Smoke, "gas" => GrenadeKind.Gas, _ => GrenadeKind.Frag });
+    public ThrowOrder ThrowAt(Vector3 at) => new(Hex.At(at.X, at.Z), InHand);
+
+    private GrenadeKind InHand => Selected switch { "smoke" => GrenadeKind.Smoke, "gas" => GrenadeKind.Gas, _ => GrenadeKind.Frag };
+
+    /// <summary>
+    /// Before a shut door what he has in his hand goes in there, and the door is pulled shut after it: open, throw and shut in one order. That comes first; the
+    /// same key again makes an ordinary throw of it. Null when there is no such door, or an ordinary throw is wanted.
+    /// </summary>
+    public OrderPlan? ThrowsIn { get; private set; }
+
+    private bool _ordinary;
+
+    /// <summary>The door under the cursor, and then it is also said why it cannot be done there; else the nearest before him where it can.</summary>
+    private OrderPlan? AtTheDoor()
+    {
+        if (!Open || Mode != Mode.Grenade || _ordinary || Pinned is not null || Me is not { } me) return null;
+        var doors = _survey.ShutDoors();
+        if (doors.Count == 0) return null;
+        if (HoverDoor is { } meant && doors.Any(d => d.Id == meant)) return _survey.ThrowIn(meant, InHand);
+        var feet = _footing.At(me.Hex);
+        foreach (var door in doors)
+        {
+            var middle = (door.A.ToVector() + door.B.ToVector()) / 2;
+            if (Math.Abs(Bearings.Difference(Way(me), Bearings.From(feet, new Vector3(middle.X, feet.Y, middle.Y)))) > 60) continue;
+            // Only points are lacking: that is said, for with an ordinary throw it would be the same.
+            if (_survey.ThrowIn(door.Id, InHand) is var plan && (plan.Allowed || plan.Throw is not null)) return plan;
+        }
+        return null;
+    }
 
     public const double FirstArc = 90;
 
@@ -225,6 +253,7 @@ public sealed partial class Intent : Node
     {
         Mode = mode;
         Selected = selected;
+        (_ordinary, ThrowsIn) = (false, null);
         if (mode is not (Mode.Aim or Mode.Knife)) (Target, FireMode) = (null, null);
         Version++;
     }
@@ -338,8 +367,17 @@ public sealed partial class Intent : Node
                 SetMode(mode, id);
                 break;
             case "grenade" or "smoke" or "gas":
-                if (Mode == Mode.Grenade && Selected == id) Cancel();
-                else SetMode(Mode.Grenade, id);
+                if (Mode != Mode.Grenade || Selected != id)
+                {
+                    SetMode(Mode.Grenade, id);
+                    ThrowsIn = AtTheDoor();
+                }
+                else if (ThrowsIn is null) Cancel();
+                else
+                {
+                    (_ordinary, ThrowsIn) = (true, null);
+                    Version++;
+                }
                 break;
             case "stance":
                 Give(new StanceOrder(me.Stance == Stance.Standing ? Stance.Crouching : Stance.Standing));
@@ -415,6 +453,9 @@ public sealed partial class Intent : Node
                 break;
             case Mode.Ambush:
                 Give(new ArmAmbushOrder(ArcBearing(me), Arc));
+                break;
+            case Mode.Grenade when ThrowsIn is { } inside:
+                Give(inside.Order);
                 break;
             case Mode.Grenade when ThrowsFrom is { } hex:
                 var hand = (me.Id, Selected);
@@ -613,13 +654,13 @@ public sealed partial class Intent : Node
         Point();
         Walk();
         _cast.Light(HoverUnit);
-        _site.HoverDoor(Open && Mode == Mode.Move ? HoverDoor : null);
+        _site.HoverDoor(Open && Mode == Mode.Move ? HoverDoor : ThrowsIn?.Order is ThrowInOrder { DoorId: var inAt } ? inAt : null);
         _site.HoverPlace(Open && Mode == Mode.Move ? HoverPlace?.Id : null);
     }
 
     private void Point()
     {
-        var before = (Hover, HoverUnit, HoverDoor, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor, Pinned);
+        var before = (Hover, HoverUnit, HoverDoor, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor, Pinned, ThrowsIn);
         Hover = null;
         HoverUnit = null;
         HoverDoor = null;
@@ -678,7 +719,8 @@ public sealed partial class Intent : Node
         if (Mode == Mode.Move && HoverUnit is { } ours && _stage.IsOurs(ours)) (Hover, HoverDoor, HoverPlace) = (null, null, null);
         // From behind his head it is keys that move him, and the ground meant is that of his next step.
         if (Keyed && Mode == Mode.Move && Direct is null) (Hover, HoverDoor, HoverPlace) = (Next?.To, null, null);
-        if (before != (Hover, HoverUnit, HoverDoor, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor, Pinned)) Version++;
+        ThrowsIn = AtTheDoor();
+        if (before != (Hover, HoverUnit, HoverDoor, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor, Pinned, ThrowsIn)) Version++;
     }
 
     /// <summary>The hex meant: the one under the cursor, or the nearest he can reach when that one is a crate or a wall.</summary>
