@@ -42,6 +42,8 @@ public sealed partial class HandTest : Node
     // By the game's own way out, which waits for what is still being worked out on other threads.
     private readonly Action<int> _leave;
 
+    public Func<SiteView>? Place { get; init; }
+
     public override void _Ready()
     {
         Directory.CreateDirectory(_folder);
@@ -131,6 +133,7 @@ public sealed partial class HandTest : Node
             if (OS.GetCmdlineUserArgs().Contains("--free-test"))
             {
                 if (OS.GetCmdlineUserArgs().Contains("--under-fire")) await UnderFire();
+                else if (OS.GetCmdlineUserArgs().Contains("--doors")) await ByDoors(Place!());
                 else if (OS.GetCmdlineUserArgs().Contains("--free-film")) await Walkabout();
                 else await ByHand();
                 goto Done;

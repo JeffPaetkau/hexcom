@@ -74,6 +74,7 @@ public partial class RaidScene : Node3D
         _again = null;
         _plan = Outpost.Build();
         // Nothing is locked in this outpost, and what is said at a lock wants looking at all the same.
+        if (OS.GetCmdlineUserArgs().Contains("--doors")) _plan = Opened(_plan);
         if (_asked.Scenario == "door-locked") _plan = _plan with { Doors = _plan.Doors.Select(d => d.Open ? d : d with { Locked = true }).ToList() };
         if (_asked.Behind) _settings.Behind = true;
         if (_asked.Way is { } way) _settings.Way = way;
@@ -211,7 +212,7 @@ public partial class RaidScene : Node3D
             }
             _head.Settle();
         }
-        if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation, Leave) { Playing = () => _playback, Four = () => _quarters });
+        if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation, Leave) { Playing = () => _playback, Four = () => _quarters, Place = () => _site });
     }
 
     private static readonly MindModel[] Models = { MindModel.Easy, MindModel.Normal, MindModel.Hard };
@@ -249,6 +250,7 @@ public partial class RaidScene : Node3D
 
         _madeFor = Wanted;
         _roster = OutpostRoster.Build(_plan, _seed, Way, Model, Force);
+        if (OS.GetCmdlineUserArgs().Contains("--doors")) _roster = BeforeDoors(_plan, _roster);
         var again = false;
         for (var attempt = 0; ; attempt++)
         {
