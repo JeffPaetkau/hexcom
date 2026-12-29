@@ -336,6 +336,20 @@ public class QuietTests
     }
 
     [Fact]
+    public void Gas_that_comes_out_at_a_door_is_breathed_by_whoever_stands_outside_it()
+    {
+        var battle = On(Hut(open: false), null, Ours(6.5, 0, 90, initiative: 30), Guard(-20, 20, 180), Ours(2.6, 0, 90, "Mate"));
+        battle.Commit(new ThrowOrder(At(battle, 7.5, 0), GrenadeKind.Gas));
+        battle.Commit(new EndTurnOrder());
+        Settle(battle);
+        Assert.Equal(2, battle.Active!.Id);
+        Assert.False(battle.Everyone[2].Coughs);
+        battle.Commit(new DoorOrder("d"));
+        Assert.True(battle.Everyone[2].Coughs);
+        Assert.Contains(battle.View(Side.Player).Gas.Single().Cloud.Covers, h => h == battle.Everyone[2].Hex);
+    }
+
+    [Fact]
     public void Nobody_walks_into_gas_he_knows_of_unless_he_is_sent_there()
     {
         var battle = On(Hut(open: true), null, Ours(-3, 0, 90), Guard(-20, 20, 180));
