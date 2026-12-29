@@ -130,6 +130,31 @@ public class PaceTests
         Assert.Equal(100, battle.Active!.Ap);
     }
 
+    [Theory]
+    [InlineData(-20, 34, -1, 0)]
+    [InlineData(-38, -30, 0, 1)]
+    [InlineData(48, -32, -1, 1)]
+    public void Step_by_step_over_rising_ground_he_is_warned_of_a_long_run_once_and_at_the_step_that_does_it(double x, double z, int q, int r)
+    {
+        var battle = new Battle(Rosters.Station, new[] { Rosters.Ours(new(x, z)), Rosters.Theirs(new(-20, 1)) }, 1);
+        CombatTests.Until(battle, 0);
+        int steps = 0, warned = 0;
+        while (true)
+        {
+            var me = battle.Active!;
+            var before = battle.View(Side.Player).TiresBy(me);
+            var next = new[] { new Hex(me.Hex.Q + q, me.Hex.R + r), new Hex(me.Hex.Q - q, me.Hex.R - r) }.Select(h => battle.Plan(new MoveOrder(h, Gait.Run))).FirstOrDefault(p => p.Allowed);
+            if (next is null) break;
+            battle.Commit(next.Order);
+            steps++;
+            if (next.TiresBy > 0) warned++;
+            Assert.Equal(battle.View(Side.Player).TiresBy(me) - before, next.TiresBy);
+        }
+
+        Assert.True(steps > 12, $"{steps} steps");
+        Assert.Equal(1, warned);
+    }
+
     [Fact]
     public void Somebody_right_behind_a_door_is_found_by_opening_it_and_the_way_is_not_tried_again_for_nothing()
     {

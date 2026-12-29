@@ -234,7 +234,10 @@ public sealed partial class Battle
     }
 
     /// <summary>Points fewer he will have in his next turn, for what he has run by now.</summary>
-    internal int TiresBy(Soldier soldier) => soldier.MetresRun > Rules.Paces.LongRun ? Rules.Paces.LongRunCosts : 0;
+    internal int TiresBy(Soldier soldier) => TiresAfter(soldier.MetresRun);
+
+    /// <summary>For so many metres on the plan, whatever they rise. Twelve steps of a metre are twelve metres, however they add up.</summary>
+    private int TiresAfter(double metres) => metres > Rules.Paces.LongRun + 0.05 ? Rules.Paces.LongRunCosts : 0;
 
     private void BeginTurn(Soldier soldier)
     {
