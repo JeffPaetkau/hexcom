@@ -150,7 +150,7 @@ public sealed partial class HeadCamera : ILensHolder
         (_east, _south, _strides) = (other._east, other._south, other._strides);
         (_x, _y, _z, _yaw, _pitch, _aside, _back, _above) = (other._x, other._y, other._z, other._yaw, other._pitch, other._aside, other._back, other._above);
         (_glance, _neck, _wide, _grips) = (other._glance, other._neck, other._wide, other._grips);
-        (_was, _way, _within, _hurry, _shown, _pace, _pose) = (other._was, other._way, other._within, other._hurry, other._shown, other._pace, other._pose);
+        (_was, _way, _course, _within, _hurry, _shown, _pace, _pose) = (other._was, other._way, other._course, other._within, other._hurry, other._shown, other._pace, other._pose);
     }
 
     /// <summary>He looks there, or straight ahead again.</summary>

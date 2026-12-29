@@ -616,6 +616,7 @@ public partial class Soldier : Node3D
         Pose still = Idly(StillNow(_leaning ? default : _rest));
         if (_walking <= 0.001f) return still;
         Pose walks = Postures.Walking(Stance == SoldierStance.Crouched, _pace, Mood, _weapon);
+        if (_sprint > 0) Postures.Sprinting(ref walks, _sprint * (1 - _crouch));
         return Pose.Lerp(still, walks, _walking);
     }
 
@@ -633,6 +634,7 @@ public partial class Soldier : Node3D
         }
 
         FeelTheWall(life);
+        _sprint = Mathf.MoveToward(_sprint, Sprints && _gait.Active ? 1 : 0, life / (Sprints ? 0.30f : 0.45f));
         TakeAWay();
         Idle(life);
         if (_close > 0 && act < dt) act = Mathf.Lerp(act, dt, _close);
