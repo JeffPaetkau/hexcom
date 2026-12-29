@@ -34,7 +34,7 @@ public class PaceTests
     private static Hex Near(Battle battle, double x, double y) => battle.Field.Nearest(new Point(x, y))!.Value;
 
     [Fact]
-    public void A_metre_costs_six_at_a_run_seven_at_a_walk_and_nine_crouched()
+    public void A_metre_costs_six_at_a_run_six_and_a_half_at_a_walk_and_nine_crouched()
     {
         var view = Alone().View(Side.Player);
         double Metre(Gait gait)
@@ -44,8 +44,8 @@ public class PaceTests
             return (double)(plan.Cost - plan.Move.StanceCost) / steps.Zip(steps.Skip(1), (a, b) => a.Spot.DistanceTo(b.Spot)).Sum();
         }
 
-        Assert.Equal(6, Metre(Gait.Run), 0.3);
-        Assert.Equal(7, Metre(Gait.Walk), 0.3);
+        Assert.Equal(6, Metre(Gait.Run), 0.2);
+        Assert.Equal(6.5, Metre(Gait.Walk), 0.2);
         Assert.Equal(9, Metre(Gait.Crouched), 0.3);
     }
 

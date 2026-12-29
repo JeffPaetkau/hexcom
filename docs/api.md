@@ -178,7 +178,7 @@ side by side.
 
 ## Choices
 
-- Three paces, `Gait`: `Walk` 7 points a metre, heard to 6 m; `Run` 6, heard to 12 m; `Crouched` 9, to 2.5 m (`MovePrices.At`, `NoiseRules.Of`). Whoever has run
+- Three paces, `Gait`: `Walk` 6.5 points a metre, heard to 6 m; `Run` 6, heard to 12 m; `Crouched` 9, to 2.5 m (`MovePrices.At`, `NoiseRules.Of`). Whoever has run
   shoots his next shot that turn 20 points worse (`ShotPlan.Winded`, `Worse`; already in the forecast of the move's shots), notices a third to his sides while he runs,
   and keeps half of what he would keep for acting out of turn (in every `BankAfter`): `RuleBook.Paces`. One shot clears his breath, the bank stays halved for that turn.
 - **The long run.** After more than `PaceRules.LongRun` 12 m run in a turn he has `LongRunCosts` 20 points fewer in the next. `OrderPlan.TiresBy` says so before the step that

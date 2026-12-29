@@ -23,8 +23,8 @@ public sealed record MovePrices
     /// <summary>Times the price of the ground at a run: 6 points a metre.</summary>
     public double Run { get; init; } = 1.2;
 
-    /// <summary>At a walk: 7 points a metre.</summary>
-    public double Walk { get; init; } = 1.4;
+    /// <summary>At a walk: 6.5 points a metre.</summary>
+    public double Walk { get; init; } = 1.3;
 
     /// <summary>Crouched: 9 points a metre.</summary>
     public double Crouched { get; init; } = 1.8;
