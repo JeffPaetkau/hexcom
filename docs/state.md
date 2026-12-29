@@ -25,7 +25,7 @@ keyboard."
 - **Decided** (Jeff: "Yes let's try free movement"): no hexes in the player's walking, points by metres; the hexes stay underneath as the guards' map. Being built on branch `free-walk`.
 - **Decided** (Jeff: "Do we need a grid at all?", then "perfect" to this order): the grid is no rule of the game, only a hidden tool of the computer (ways, the guards' choice of places, reach,
   remembered places, gas). Out of sight in this order: 1. his own walking; 2. a click on the map: he stops exactly there and goes straight; 3. guards plan on it and walk smooth straight lines.
-- Being built: a tap on Alt keeps the pointer; every button has its key.
+- In their copy, tag `tonight-joined-13b`: a tap on Alt keeps the pointer; the keys large on the bar; every action has a key (new: H pace, O order of play). The real pointer untried.
 
 **Version thirteen (29 December, 9:25 AM, tag `tonight-joined-13`), not yet judged by Jeff**
 - Slopes beyond 15 m with standing tufts and stones instead of a painted picture that smeared; mesas in layers with ledges. Card +0.7 to 0.9 ms at 4K.
