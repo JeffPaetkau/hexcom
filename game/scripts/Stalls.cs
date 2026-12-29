@@ -95,6 +95,11 @@ public static partial class Stalls
 
         private static long _began, _scripts, _bytes;
         private static double _scriptMs, _jit, _paused, _pipelines;
+        /// <summary>Where a frame goes outside the scripts: till the drawing begins, the drawing with handing the picture over, and after that. And how long all threads together worked.</summary>
+        private static long _pre, _post, _signal;
+        private static bool _listens;
+        private static double _busy;
+
         private static int _all, _over25, _over33, _over50;
         private static double _worst;
         private static readonly int[] Collected = new int[3];
@@ -102,7 +107,15 @@ public static partial class Stalls
         public override void _Process(double delta)
         {
             if (!First) { _scriptMs = Since(_scripts); return; }
+            if (!_listens)
+            {
+                _listens = true;
+                RenderingServer.FramePreDraw += () => _pre = System.Diagnostics.Stopwatch.GetTimestamp();
+                GetTree().ProcessFrame += () => _signal = System.Diagnostics.Stopwatch.GetTimestamp();
+                RenderingServer.FramePostDraw += () => _post = System.Diagnostics.Stopwatch.GetTimestamp();
+            }
             if (_began != 0) Look();
+            _busy = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime.TotalMilliseconds;
             Parts.Clear();
             _began = _scripts = System.Diagnostics.Stopwatch.GetTimestamp();
             _bytes = GC.GetAllocatedBytesForCurrentThread();
@@ -123,7 +136,8 @@ public static partial class Stalls
         }
 
         private static double Pipelines() => Performance.GetMonitor(Performance.Monitor.PipelineCompilationsSurface) + Performance.GetMonitor(Performance.Monitor.PipelineCompilationsDraw)
-            + Performance.GetMonitor(Performance.Monitor.PipelineCompilationsMesh);
+            + Performance.GetMonitor(Performance.Monitor.PipelineCompilationsMesh)
+            + Performance.GetMonitor(Performance.Monitor.PipelineCompilationsCanvas) + Performance.GetMonitor(Performance.Monitor.PipelineCompilationsSpecialization);
 
         private static void Look()
         {
@@ -139,14 +153,14 @@ public static partial class Stalls
             if (human <= Long) return;
             var parts = Parts.Where(p => p.Value.Ms > 1).OrderByDescending(p => p.Value.Ms)
                 .Select(p => $"{p.Key} {p.Value.Ms:0}{(p.Value.Times > 1 ? $" in {p.Value.Times}" : "")}{(p.Value.Jit > 1 ? $" (compiling {p.Value.Jit:0})" : "")}{(p.Value.Bytes > 1 << 20 ? $" ({p.Value.Bytes >> 20} MB)" : "")}");
-            GD.Print($"stall {human:0} ms{(bot > 1 ? $" and the bot {bot:0}" : "")} at {Time.GetTicksMsec() / 1000.0:0.0} s, {Doing}: {string.Join(", ", parts)}; scripts {_scriptMs:0}, the rest {ms - _scriptMs:0}; "
+            Diary.Write($"stall {human:0} ms{(bot > 1 ? $" and the bot {bot:0}" : "")} at {Time.GetTicksMsec() / 1000.0:0.0} s, {Doing}: {string.Join(", ", parts)}; scripts {_scriptMs:0}, the rest {ms - _scriptMs:0} (before drawing {ms - _scriptMs - Since(_pre):0}, drawing {Since(_pre) - Since(_post):0}, engine and window after it {Since(_post) - Since(_signal):0}, whoever waited for a frame {Since(_signal):0}; all threads worked {System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime.TotalMilliseconds - _busy:0}); "
                 + $"compiling {Compiled() - _jit:0}, collector {GC.GetTotalPauseDuration().TotalMilliseconds - _paused:0} ({string.Join("/", Enumerable.Range(0, 3).Select(i => GC.CollectionCount(i) - Collected[i]))}), "
                 + $"{(GC.GetAllocatedBytesForCurrentThread() - _bytes) / 1048576.0:0.0} MB, pipelines {Pipelines() - _pipelines:0}; gpu {Card.Gpu:0.0}, drawing {Card.Cpu:0.0}");
         }
 
         public override void _ExitTree()
         {
-            if (First) GD.Print($"stalls: {_all} frames without the bot's thinking; over 25 ms {_over25}, over 33 ms {_over33}, over 50 ms {_over50}, the longest {_worst:0} ms");
+            if (First) Diary.Write($"stalls: {_all} frames without the bot's thinking; over 25 ms {_over25}, over 33 ms {_over33}, over 50 ms {_over50}, the longest {_worst:0} ms");
         }
     }
 }
