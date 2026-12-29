@@ -19,6 +19,17 @@ Time must be felt to pass when others act unseen.
 - **Known**: balance not final: on Normal the careful bot wins 43 %, the runner 26 % (aim 60 to 70 and 20). Ladders by key untried; the last look only staged; a man seen by one of
   ours may throw a shadow in another's view; "did not unpair geometries from light" in the log of drawn fights, cause unknown, picture right.
 
+**Version fourteen-d (29 December, 4 PM, tag `tonight-joined-14d`)**
+- The lens keeps to the ground and to how tall he is; it no longer follows his head up and down. A sound marker goes once its place, or an enemy near it, is plainly seen.
+- 436 rules tests pass; raids 41, 21, 7 won; look 17, keys 23, step 18, four 21 without a failure. `--free-test` 1 of 24 failed on a busy computer: the very first step of a start came after 230 ms (then
+  67 ms); the same code alone had no failure. To be run once more on an idle computer.
+- Measured, drawn: not the lens but his **head** jumps most: 6 to 10 cm walking, 12 to 22 while turning, 14 running (a man: 4 to 5, running 8 to 10), 80 to 300 pixels before the lens. Being steadied.
+- **Door frames** ("It is moving around the doorframes that feels wrong"; opening is "straightfoward"): he learns of a frame only by touching it and is thrown up to 60 degrees aside, down to a third to
+  three quarters of his pace. Branch `free-doors`: led round it from 1.5 m before.
+- **Friendly fire, decided** [Jeff: "no but depending on how much he blocks risk of friendly fire"]: never refused; the share of the target a friend covers is the risk to him, shown by name. Branch
+  `friend-in-line`, after `get-by`, before `peek`.
+- Usage: 99% on Tuesday 5 January, 3 PM, a straight bar [Jeff].
+
 **Jeff playing fourteen-c (29 December, from 3:20 PM)**
 - "Walking is still jumpy. I think the camera might be following the head up and down with the stride." Right: `HeadCamera.Move` took his head's height. Mended on branch `steady-lens`, to be measured.
 - "Squeezing by units in a tight hallway is awkward. Shouldn't be able to go through other units but should be able to get by them." By hand a friend was a solid circle of 0.55 m. Branch `get-by`: he makes
@@ -31,7 +42,7 @@ Time must be felt to pass when others act unseen.
 - "Aiming/Throwing a grenade is unwieldy and the animation sucks": branch `throws` (aiming: up and down is the distance, about a metre a degree; arc from the hand; one line instead of the table) and the
   soldiers' builder (three throws anew).
 - "Does friendly fire happen?", "Just took a real risky shot from behind my mate": blasts hurt all; a miss can hit whoever is near its line (not within 2 m of the shooter); a hit goes through a friend unharmed.
-  **Asked Jeff**: a friend squarely in the way blocks the shot, over a crouched one it goes, close to the line is a real risk with its chance shown. Not answered yet.
+  **Asked Jeff**: a friend squarely in the way blocks the shot, over a crouched one it goes, close to the line is a real risk with its chance shown. Answered, see above.
 - "Finding I'm wanting to 'peek' around a corner or through a door." Branch `peek`, after `get-by`: Q and E held lean left and right (the mouse turns him now); a shut door opened by a crack.
 
 **Version fourteen-b (29 December, 1:40 PM, tag `tonight-joined-14b`), not yet judged by Jeff**
