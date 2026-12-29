@@ -63,6 +63,13 @@ public sealed record SpringAmbushOrder(int Target) : Order;
 
 public sealed record ThrowOrder(Hex At, GrenadeKind Kind = GrenadeKind.Frag) : Order;
 
+/// <summary>
+/// One movement at a door within reach: open it, throw something in, pull it shut before it goes off. A door that stands open already is only pulled shut
+/// after it. Not at a locked one, nor with somebody in the doorway.
+/// </summary>
+/// <param name="At">Where it is thrown at, on the other side of the door. <see cref="SideView.BestThrowIn"/> picks a place.</param>
+public sealed record ThrowInOrder(string DoorId, Hex At, GrenadeKind Kind = GrenadeKind.Gas) : Order;
+
 public enum GrenadeKind
 {
     Frag,

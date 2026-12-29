@@ -82,6 +82,10 @@ public sealed record PriceList
     public double Stance { get; init; } = 8;
     public double Door { get; init; } = 8;
     public double KickDoor { get; init; } = 35;
+
+    /// <summary>To pull a door shut after something thrown in, all in one movement: half of what it is by itself.</summary>
+    public double PullShut { get; init; } = 4;
+
     public double Overwatch { get; init; } = 5;
     public double ArmAmbush { get; init; } = 10;
     public double Signal { get; init; } = 2;

@@ -234,6 +234,12 @@ public sealed partial class SideView
     public OrderPlan ThrowFrom(Soldier soldier, Hex hex, Stance stance, Hex at, GrenadeKind kind = GrenadeKind.Frag)
         => _battle.PlanThrowFrom(Ours(soldier.Id), hex, stance, new ThrowOrder(at, kind));
 
+    /// <summary>
+    /// The place to throw something in at a door, from where whoever is up stands: at those known to be in there, otherwise well into the room, and not where
+    /// it would catch one of ours if it can be helped. If it cannot be done at all, the plan says why.
+    /// </summary>
+    public OrderPlan BestThrowIn(string doorId, GrenadeKind kind = GrenadeKind.Gas) => _battle.BestThrowIn(doorId, kind);
+
     private Soldier Ours(int id)
     {
         var soldier = _battle.Everyone[id];

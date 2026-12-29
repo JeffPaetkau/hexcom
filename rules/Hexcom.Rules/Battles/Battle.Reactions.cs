@@ -34,6 +34,15 @@ public sealed partial class Battle
         /// <summary>For a move: whom he had in his own view as it began, and whom at any time since. Null for somebody relaxed, who goes his way, or told to keep looking the way he does.</summary>
         public HashSet<int>? Had, Seen;
 
+        /// <summary>What he does one after the other without moving from the spot, each at its tick.</summary>
+        public readonly Queue<Doing> Acts = new();
+
+        /// <summary>What he threw has left his hand.</summary>
+        public bool Thrown;
+
+        /// <summary>From this tick on there is a shut door between him and those behind it.</summary>
+        public (int Tick, HashSet<int> From)? Shuts;
+
         /// <summary>For an ambush: who gave the signal. The answers are then his own side's.</summary>
         public Soldier? Springer;
 
@@ -59,6 +68,9 @@ public sealed partial class Battle
             return Steps.Count == 0 || at == At ? Subject.Facing : Steps[at].Facing;
         }
     }
+
+    /// <param name="NeedsHim">Nothing comes of it once he is out of it. What has left his hand goes off without him.</param>
+    private sealed record Doing(int Tick, bool NeedsHim, Action Do);
 
     /// <summary>A reaction on its way: first its start, then its landing.</summary>
     private sealed record Pending(int At, bool Lands, ReactionOffer Offer, ReactionOption Option);
@@ -97,6 +109,21 @@ public sealed partial class Battle
                 if (run.Subject.InPlay && Offer(run)) return;
                 if (AskToStop()) return;
             }
+            else if (NextAct(run) is { } act)
+            {
+                Overtake(run.Began + act.Tick - 1);
+                LandThrough(run, act.Tick - 1);
+                if (NextAct(run) != act) continue;
+
+                run.Acts.Dequeue();
+                Clock = run.Began + act.Tick;
+                run.Tick = act.Tick;
+                act.Do();
+                LandThrough(run, act.Tick);
+                Flush();
+                if (run.Subject.InPlay && Offer(run)) return;
+                if (AskToStop()) return;
+            }
             else if (run.Pending.Count > 0) LandThrough(run, run.Pending.Min(p => p.At));
             else if (_due.Any(d => d.Kind == DueKind.Stop)) Overtake(_due.Where(d => d.Kind == DueKind.Stop).Min(d => d.At));
             else if (AskToStop()) return;
@@ -125,9 +152,20 @@ public sealed partial class Battle
         {
             // Round a corner and into somebody. He stops short, gets back what he did not spend, and they both know it.
             run.Stopped = true;
-            s.Ap += run.Steps[^1].Tick - from.Tick;
+            var back = run.Steps[^1].Tick - from.Tick;
             Clock = Math.Max(Clock, began);
+            if (to.Door is not null && Field.ShutBetween(from.Hex, to.Hex) is { } between)
+            {
+                // The door comes first: it is open now, and there he stands.
+                var price = s.Stats.Costs.Handle(Rules.Prices.Door);
+                back = Math.Max(0, back - price);
+                Clock += price;
+                MoveDoor(s, between, true, Clock);
+            }
+
+            s.Ap += back;
             StepAside(s);
+            _ranInto.Add(someone.Hex);
             if (someone.Side != s.Side)
             {
                 Raise(Of(s, someone), Rules.Noticing.Engaged, LearnedBy.Sight, someone.Hex, 0);
@@ -393,6 +431,7 @@ public sealed partial class Battle
     {
         if (ShotOut(reactor)) return null;
         var lands = start + cost;
+        if (run.Shuts is { } shuts && lands >= shuts.Tick && shuts.From.Contains(reactor.Id)) return null;
         var hex = run.HexAt(lands);
         var moving = run.Steps.Count > 0 && lands <= run.Steps[^1].Tick;
         var shot = Shot(FieldOf(reactor.Side), reactor, reactor.Hex, reactor.Stance, run.Subject, hex, run.Subject.Stance, mode, aim, moving,
