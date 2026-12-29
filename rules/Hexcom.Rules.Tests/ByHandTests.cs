@@ -339,4 +339,107 @@ public class ByHandTests
                 }
         }
     }
+
+    /// <summary>Somebody crosses a gap between two walls, two metres behind each, before a guard who holds it and always takes the best shot he is offered.</summary>
+    private static Battle Gap(int metres, int seed) => new(
+        Plans.Empty(40, new Wall("a", new(3, 0.4), new(3, 20), 3), new Wall("b", new(3, -metres - 0.4), new(3, -20), 3)),
+        new[] { Rosters.Ours(new(0, 2), 0, initiative: 1), Rosters.Theirs(new(20, -metres / 2.0), 270, alertness: Alertness.Combat, initiative: 30) }, seed);
+
+    /// <summary>He goes so far, clicked or by hand, and halts. What was fired at him, at what chance, and what hit him.</summary>
+    private static (int Shots, double Chance, int Hits) Cross(int gap, double metres, string how, int seeds, Order? instead = null)
+    {
+        int shots = 0, hits = 0;
+        double chance = 0;
+        for (var seed = 1; seed <= seeds; seed++)
+        {
+            var battle = Gap(gap, seed);
+            battle.Commit(new OverwatchOrder(270, 60));
+            Assert.Equal(0, battle.Active!.Id);
+            var north = Enumerable.Range(0, 6).MinBy(d => battle.Active.Hex.Neighbour(d).Point().Z);
+            Hex To(int steps) => Enumerable.Range(0, steps).Aggregate(battle.Active!.Hex, (h, _) => h.Neighbour(north));
+            if (how == "whole") Do(new MoveOrder(To((int)metres)));
+            else if (how == "hexes")
+                for (var i = 0; i < (int)metres; i++) Do(new MoveOrder(To(1), ByHand: true));
+            else
+                for (var i = 0; i < metres * 4; i++) Do(new StrideOrder(0));
+            if (how != "whole") Do(instead ?? new HaltOrder());
+            shots += battle.Log.OfType<ShotFired>().Count();
+            hits += battle.Log.OfType<Hurt>().Count(h => h.KnownTo.Includes(Side.Player));
+
+            void Do(Order order)
+            {
+                if (battle.Phase != Phase.Order || battle.Active!.Id != 0) return;
+                Assert.True(battle.Commit(order).Allowed);
+                while (battle.Phase == Phase.Reaction)
+                    foreach (var o in battle.Window!.Open.ToList())
+                    {
+                        var best = o.Options.Where(x => x.Shot is not null).MaxBy(x => x.Shot!.ExpectedDamage);
+                        chance += best?.Shot!.Chance ?? 0;
+                        battle.Answer(o.Reactor, best ?? o.Options.First(x => x.Action == ReactionAction.Hold));
+                    }
+            }
+        }
+
+        return (shots, shots == 0 ? 0 : chance / shots, hits);
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(4)]
+    [InlineData(8)]
+    public void A_dash_across_a_guarded_gap_is_as_dangerous_by_hand_as_clicked(int gap)
+    {
+        const int seeds = 60;
+        var clicked = Cross(gap, gap + 4, "whole", seeds);
+        foreach (var how in new[] { "hexes", "strides" })
+        {
+            var walked = Cross(gap, gap + 4, how, seeds);
+            Assert.Equal(clicked.Shots, walked.Shots);
+            Assert.Equal(clicked.Chance, walked.Chance, 0.1);
+            Assert.InRange(walked.Hits, clicked.Hits - 0.1 * seeds, clicked.Hits + 0.1 * seeds);
+        }
+
+        if (gap == 2) Assert.Equal(0, clicked.Shots);
+    }
+
+    [Fact]
+    public void Halting_in_the_gap_is_what_being_sent_there_is_neither_a_way_out_of_a_shot_nor_worse()
+    {
+        const int seeds = 60;
+        foreach (var metres in new[] { 3, 4, 5 })
+        {
+            // Of a gap of four metres he is always as good as gone: only as he halts is there a good shot at him, and it is taken.
+            var clicked = Cross(4, metres, "whole", seeds);
+            foreach (var instead in new Order[] { new HaltOrder(), new TurnOrder(180), new EndTurnOrder() })
+            {
+                var walked = Cross(4, metres, "strides", seeds, instead);
+                Assert.Equal(seeds, walked.Shots);
+                Assert.InRange(walked.Hits, 0.4 * seeds, clicked.Hits + 0.1 * seeds);
+            }
+        }
+    }
+
+    [Fact]
+    public void A_shot_begun_in_one_piece_lands_in_a_later_one_where_he_is_by_then()
+    {
+        var battle = Gap(8, 1);
+        battle.Commit(new OverwatchOrder(270, 60));
+        ShotFired? fired = null;
+        int began = -1, landed = -1;
+        for (var piece = 0; piece < 48 && fired is null; piece++)
+        {
+            battle.Commit(new StrideOrder(0));
+            while (battle.Phase == Phase.Reaction)
+            {
+                (began, var o) = (piece, battle.Window!.Open.First());
+                battle.Answer(o.Reactor, o.Options.Where(x => x.Shot is not null).MaxBy(x => x.Shot!.ExpectedDamage)!);
+            }
+
+            if (battle.Log.OfType<ShotFired>().FirstOrDefault() is { } shot) (fired, landed) = (shot, piece);
+        }
+
+        Assert.True(landed > began + 4, $"began {began}, landed {landed}");
+        var before = battle.Log.OfType<Stepped>().Last(s => s.At + s.Ticks <= fired!.At);
+        Assert.True(before.FromSpot.DistanceTo(battle.Log.OfType<Stepped>().First().FromSpot) > 1);
+    }
 }

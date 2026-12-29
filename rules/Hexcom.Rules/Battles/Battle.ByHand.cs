@@ -23,13 +23,88 @@ public sealed partial class Battle
 
     private Afoot? _byHand;
 
-    /// <summary>Who walks by hand, by strides or from hex to hex, and who has been asked about that walk already. It lasts until he halts or does something else.</summary>
-    private (int Who, HashSet<int> Asked)? _walk;
-
-    private HashSet<int> AskedOf(Soldier s)
+    /// <summary>
+    /// A walk by hand, by strides or from hex to hex, as long as it lasts: until he halts or does something else. For the others it is one way, of which
+    /// they see only the beginning. They are asked about it once, take him to go on as he is going, and what they have begun comes to its end wherever he is
+    /// by then, in this piece or in one that has not been ordered yet.
+    /// </summary>
+    private sealed class Walk
     {
-        if (_walk?.Who != s.Id) _walk = (s.Id, new HashSet<int>());
-        return _walk!.Value.Asked;
+        public required Soldier Who { get; init; }
+
+        public readonly HashSet<int> Asked = new();
+
+        /// <summary>Those he startled who had no shot, since he would have been gone by the time it came.</summary>
+        public readonly HashSet<int> Missed = new();
+
+        /// <summary>What is on its way to him between two pieces, by the battle's clock.</summary>
+        public readonly List<Pending> Flights = new();
+    }
+
+    private Walk? _walk;
+
+    private Walk WalkOf(Soldier s) => _walk?.Who == s ? _walk : _walk = new Walk { Who = s };
+
+    /// <summary>Sends somebody on his way. A piece of a walk takes up what the one before it left in the air.</summary>
+    /// <param name="onward">Which way the others will think that he is going on; null if they cannot tell.</param>
+    private void Go(Running run, double? onward, bool byHand)
+    {
+        if (byHand)
+        {
+            var walk = run.Of = WalkOf(run.Subject);
+            run.Pending.AddRange(walk.Flights.Select(p => p with { At = p.At - run.Began }));
+            walk.Flights.Clear();
+            if (onward is { } bearing) run.Foresees = () => Foreseen(run, bearing);
+        }
+
+        Run(run);
+    }
+
+    /// <summary>
+    /// How somebody walked by hand would go on for all the others can tell: the same way at the same pace, along whatever he comes up against, by the doors
+    /// and the people they know of, as long as his points last.
+    /// </summary>
+    private IReadOnlyList<PathStep> Foreseen(Running run, double bearing)
+    {
+        var s = run.Subject;
+        var (theirs, rate) = (FieldOf(s.Side.Other()), RateOf(s, run.Gait));
+        var bodies = _everyone.Where(o => o != s && (o.InPlay || o.Down) && (o.Side != s.Side || (o.Down ? KnownFallen(s.Side.Other(), o) : InViewOf(s.Side.Other(), o))))
+            .Select(o => (Field.Stand(o.Where), o.Down ? Rules.Moving.OverFallen : Rules.Moving.Shoulders)).ToList();
+        var way = run.Steps.ToList();
+        var last = way[^1];
+        double sum = 0;
+        for (var blocked = false; !blocked;)
+        {
+            // A metre at a time, as from hex to hex.
+            var at = way[^1].Where;
+            var before = sum;
+            for (var i = 0; i < 4 && !blocked; i++)
+                if (theirs.Glide(at, bearing, Field.LongestPiece, bodies, _ => false, out _) is { } piece && Math.Round(sum + piece.Price * rate) <= s.Ap) (at, sum) = (piece.To, sum + piece.Price * rate);
+                else blocked = true;
+            if (sum > before) way.Add(new PathStep(at.Hex, at.Free!.Value, last.Tick + (int)Math.Round(sum), last.Facing, StepKind.Walk) { Free = true });
+        }
+
+        return way;
+    }
+
+    /// <summary>
+    /// He has halted, or does something else, which is the same: it is as if he had been sent to where he stands and no further. What was on its way to him comes
+    /// to its end there. Who held his fire only because he was as good as gone may think again.
+    /// </summary>
+    private void Settle(Soldier s, Walk walk, Action? then)
+    {
+        _walk = null;
+        var run = new Running(s, Clock, Array.Empty<PathStep>()) { Asked = walk.Asked, Again = walk.Missed, Then = then };
+        walk.Asked.ExceptWith(walk.Missed);
+        foreach (var id in walk.Missed) _startled.Add((id, s.Id));
+        foreach (var flight in walk.Flights)
+        {
+            // Nobody who was waiting for a better moment on his way waits any longer.
+            var waits = walk.Flights.Where(p => !p.Lands && p.Offer == flight.Offer).Select(p => Math.Max(0, p.At - Clock)).FirstOrDefault();
+            run.Pending.Add(flight with { At = Math.Max(0, flight.At - Clock - waits) });
+        }
+
+        Run(run);
     }
 
     private double RateOf(Soldier s, Gait gait) => s.Stats.Costs.Movement * Rules.Moving.At(gait) * (s.CarriesCore ? Rules.Moving.Carrying : 1);
@@ -94,7 +169,7 @@ public sealed partial class Battle
         s.Walked += move.Exactly;
         s.Swivel = Math.Min(Rules.Moving.TurnsPerMetre, Math.Max(0, s.Swivel - Bearing.Apart(s.Facing, move.Steps[^1].Facing)) + Rules.Moving.TurnsPerMetre * move.Metres);
 
-        Run(new Running(s, Clock, move.Steps) { Gait = stride.Gait, ByHand = true, Asked = AskedOf(s) });
+        Go(new Running(s, Clock, move.Steps) { Gait = stride.Gait, ByHand = true, Asked = WalkOf(s).Asked }, stride.Bearing, true);
     }
 
     /// <summary>He has gone a piece: once a metre he is heard, like whoever goes from hex to hex.</summary>
