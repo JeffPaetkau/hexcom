@@ -25,6 +25,14 @@ public sealed partial class HandTest
 
     private float From(int who) => _camera.Lens.GlobalPosition.DistanceTo(_cast.Of(who)!.Figure.HeadTop);
 
+    /// <summary>A key held, for the picture and for the clock: whether it was a tap goes by real time, and without a screen a hundred frames may be over sooner.</summary>
+    private async Task Held(int frames)
+    {
+        var began = Time.GetTicksMsec();
+        await Frames(frames);
+        while (Time.GetTicksMsec() - began < 450) await Frames(1);
+    }
+
     private bool With(int who) => Carried && From(who) < 1.3f;
 
     private async Task Wheel(int notches)
@@ -44,7 +52,7 @@ public sealed partial class HandTest
         Check("the free camera is the one it starts with", !Carried && !Chosen);
         var free = _camera.Lens.GlobalTransform;
         Button(Key.M, true);
-        await Frames(100);
+        await Held(100);
         var seen = With(me.Id) && !Chosen;
         Button(Key.M, false);
         await Frames(30);
@@ -77,7 +85,7 @@ public sealed partial class HandTest
         Check("the pointer at the side has him look that way, and he looks back again", aside is > 45f and < 65f && Off(me.Id) < 6f && me.Ap == points && me.Facing == faced, $"{aside:0} and {Off(me.Id):0} degrees");
 
         Button(Key.M, true);
-        await Frames(100);
+        await Held(100);
         var up = !Carried && From(me.Id) > 15f;
         await Picture();
         Button(Key.M, false);

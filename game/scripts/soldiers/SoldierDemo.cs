@@ -214,7 +214,7 @@ public partial class SoldierDemo : Node3D
             s.PlaceAt(new Vector3((i - (who.Length - 1) / 2f) * gap, 0, 0), 0);
             if (Has("hover")) s.SetHover(who[i] <= SoldierRole.Marksman ? Colors.White : new Color(1.0f, 0.35f, 0.25f));
             if (Has("draw")) s.SetHighlight(Enum.Parse<SoldierHighlight>(_args["draw"], true));
-            if (Has("ways")) s.Stay(i % (Has("crouch") ? 6 : 5));
+            if (Has("ways")) s.Stay(i % Ways.HowMany(Has("crouch")));
             _men.Add(s);
             s.Beside = () => _men.Where(m => m != s).OrderBy(m => m.GlobalPosition.DistanceTo(s.GlobalPosition)).Select(m => (Vector3?)m.GlobalPosition).FirstOrDefault();
             if (Has("level")) foreach (Node n in s.FindChildren("Figure", "MeshInstance3D", true, false)) Only((MeshInstance3D)n, (int)Number("level", 0));
@@ -557,7 +557,7 @@ public partial class SoldierDemo : Node3D
     private Task Heights()
     {
         foreach (bool low in new[] { false, true })
-            for (int way = 0; way < (low ? 6 : 5); way++)
+            for (int way = 0; way < Ways.HowMany(low); way++)
             {
                 Soldier s = Soldier.Create(new SoldierLook(Faction.Squad, SoldierRole.Scout));
                 s.ByHand = true; _stage.AddChild(s); s.SetMood(Has("mood") ? Enum.Parse<SoldierMood>(_args["mood"], true) : SoldierMood.Alert); s.PlaceAt(Vector3.Zero, 0);
