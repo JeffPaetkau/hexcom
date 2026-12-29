@@ -243,6 +243,7 @@ public partial class Soldier
         // Neither stops from one moment to the next because he has had an idea.
         _easy = Mathf.Lerp(_easy, easy, 1 - Mathf.Exp(-life / 0.16f)); easy = _easy;
         if (still > 0.001f) Waiting(life).Times(easy * still * (1 - 0.45f * _crouch)).AddTo(ref p);
+        ShiftsWeight(ref p, life, room);
 
         // Eyes: he looks somewhere, stays on it, and looks elsewhere. The chest goes a little with them, later.
         float beat = (_clockOfLife + _seed) / (Mood == SoldierMood.Relaxed ? 3.4f : 2.1f), n = Mathf.Floor(beat), f = Mathf.SmoothStep(0.0f, 0.13f, beat - n), g = Mathf.SmoothStep(0.06f, 0.34f, beat - n);
@@ -286,6 +287,10 @@ public partial class Soldier
             float side = lifted.Side == 0 ? 1 : -1;
             p.Pelvis += new Vector3(0.028f * side, -0.008f, 0) * w; p.Hip.Z -= 2.2f * side * w; p.Chest.Z += 1.4f * side * w;
         }
+
+        // On a knee he first gets his weight off it.
+        _gets = Mathf.Lerp(_gets, !_gait.Active && _feet.Lifted is { Side: >= 0 } up ? Mathf.Sin(up.Share * Mathf.Pi) : 0, 1 - Mathf.Exp(-life / 0.07f));
+        if (_gets > 0.001f) { p.Pelvis += new Vector3(0, 0.06f, -0.02f) * _gets * _crouch; p.Chest.X += 4 * _gets * _crouch; }
 
         if (_settle is { } settle)
         {
@@ -335,6 +340,29 @@ public partial class Soldier
         if (Barrier == null || (_closeAgain -= life) > 0) return;
         _closeAgain = 0.08f;
         _close = Mathf.Clamp((Barrier(GlobalPosition + Vector3.Up * 1.0f) + 1.0f) / 0.3f, 0, 1);
+    }
+
+    private Vector3 _weight, _weightTo, _weightSpeed;
+    private float _weightLasts = 3, _gets;
+
+    /// <summary>Down for long a knee hurts and a leg goes to sleep: now and then he takes his weight off the one and puts it on the other, back on his heel or forward.</summary>
+    private void ShiftsWeight(ref Pose p, float life, float room)
+    {
+        float much = _gait.Active || Leaning ? 0 : _crouch * room * (1 - 0.7f * p.Aiming);
+        if (much <= 0 && _weight == Vector3.Zero) return;
+        if ((_weightLasts -= life) <= 0)
+        {
+            _weightLasts = _luck.RandfRange(4, 11);
+            bool back = _weightTo.Z <= 0.01f;
+            _weightTo = new(_luck.RandfRange(-0.028f, 0.028f), back ? _luck.RandfRange(-0.028f, -0.008f) : _luck.RandfRange(0, 0.018f), back ? _luck.RandfRange(0.020f, 0.048f) : _luck.RandfRange(-0.030f, 0));
+        }
+
+        _weightSpeed += ((_weightTo * (much > 0 ? 1 : 0) - _weight) * 22 - _weightSpeed * 8.5f) * life; _weight += _weightSpeed * life;
+        if (much <= 0 && _weight.LengthSquared() < 1e-7f) { _weight = _weightSpeed = Vector3.Zero; return; }
+        // He lifts himself a little to do it, and his head stays where it was.
+        float lift = Mathf.Min(0.022f, _weightSpeed.Length() * 0.22f);
+        p.Pelvis += (_weight + Vector3.Up * lift) * much;
+        p.Hip += new Vector3(_weight.Z * 60, 0, _weight.X * -70) * much; p.Chest += new Vector3(_weight.Z * 85, 0, _weight.X * 90) * much;
     }
 
     /// <summary>What a man does who only stands there: one recorded stretch after another, each man's own.</summary>
