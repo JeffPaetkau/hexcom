@@ -63,7 +63,7 @@ public sealed class CommandLine
         FilmShots = Has("--film-shots");
         UnseenTest = Has("--unseen-test");
         Behind = Has("--behind") || Has("--step-test") || Has("--four-test") || Has("--look-test") || Has("--ride-test");
-        CameraWatch = Has("--camera-watch") || (Has("--four-test") || Has("--look-test")) && DisplayServer.GetName() == "headless";
+        CameraWatch = Has("--camera-watch") || (Has("--four-test") || Has("--look-test") || Has("--step-test")) && DisplayServer.GetName() == "headless";
         NoHud = Has("--no-hud");
         Msaa = Has("--msaa");
         QuitTest = Text("--quit-test");

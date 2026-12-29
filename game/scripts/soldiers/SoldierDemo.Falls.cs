@@ -291,6 +291,7 @@ public partial class SoldierDemo
         if (Has("holds")) return Holds();
         if (Has("quiet")) return Quietly();
         if (Has("paces")) return Paces();
+        if (Has("down")) return Down();
         if (Has("low")) { TryLow(false); TryLow(true); return System.Threading.Tasks.Task.CompletedTask; }
         int many = (int)Number("falls", 200), bad = 0;
         var all = new List<(string What, string Story, float Knee, float Down, float Asleep, float Deep, float Late, float Bent, float Apart, float Reach, float High)>();
@@ -325,7 +326,7 @@ public partial class SoldierDemo
                     if (slept < 0 && body.Asleep) slept = f / 60f;
                     var faults = body.Faults();
                     if (f < 239) deep = Math.Max(deep, faults.Deep);
-                    if (slept >= 0 && late == 0) { late = Math.Max(1e-4f, faults.Deep); bent = faults.Bent; apart = faults.Apart; all.Add((what, body.Story, knee, down, slept, deep, late, bent, apart, faults.Reach, j[Rig.Chest].Y - yard.Ground(j[Rig.Chest]))); guns.Add(((s.Fell.Weapon.Origin - start) with { Y = 0 }).Length()); ends.Add(j.Take(Rig.Count).Select(at => at - j[0]).ToArray()); }
+                    if (slept >= 0 && late == 0) { late = Math.Max(1e-4f, faults.Deep); bent = faults.Bent; apart = faults.Apart; all.Add((what, body.Story, knee, down, slept, deep, late, bent, apart, faults.Reach, j[Rig.Chest].Y - yard.Ground(j[Rig.Chest]))); foreach (int hand in new[] { Rig.HandL, Rig.HandR }) { float up = j[hand].Y - yard.Ground(j[hand]), chest = j[Rig.Chest].Y - yard.Ground(j[Rig.Chest]); if (up > Mathf.Max(0.26f, chest + 0.12f)) GD.Print($"HAND {n} {what} ({body.Story}): {(hand == Rig.HandL ? "left" : "right")} {up:0.00} up, elbow {j[hand - 1].Y - yard.Ground(j[hand - 1]):0.00}, shoulder {j[hand - 2].Y - yard.Ground(j[hand - 2]):0.00}, chest {chest:0.00}, asleep {slept:0.0} s"); } guns.Add(((s.Fell.Weapon.Origin - start) with { Y = 0 }).Length()); ends.Add(j.Take(Rig.Count).Select(at => at - j[0]).ToArray()); }
                     if (slept >= 0 && f > slept * 60 + 6 && !Has("write")) break;
                 }
 
