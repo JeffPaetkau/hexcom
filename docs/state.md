@@ -25,6 +25,9 @@ Time must be felt to pass when others act unseen.
   room, 4 points, no question; enemies stay solid.
 - "Smaller grid might help with that": not for walking by hand, which has none; half a metre stays the fallback for clicks and guards if straight lines look clumsy in narrow places.
 - "Also getting by a crouched friendly. Feels like I should be able to step over or at least lean over": in `get-by`, a standing man leans over a crouched one.
+- "Still showing the "voice" even though I know where the unit is": a sound marker stood two rounds whatever was seen since. Branch `heard-then-seen`: it goes when its place, or whoever made it, is seen.
+  Noticing tests pass; not yet played or drawn.
+- "Getting through doors is kinda akward": branch `free-doors`: one press opens and he walks on through while W is held; led to the middle of a doorway; before the throws.
 - "Aiming/Throwing a grenade is unwieldy and the animation sucks": branch `throws` (aiming: up and down is the distance, about a metre a degree; arc from the hand; one line instead of the table) and the
   soldiers' builder (three throws anew).
 - "Does friendly fire happen?", "Just took a real risky shot from behind my mate": blasts hurt all; a miss can hit whoever is near its line (not within 2 m of the shooter); a hit goes through a friend unharmed.
