@@ -253,6 +253,7 @@ public partial class RaidScene : Node3D
             if (attempt > 25)
             {
                 GD.Print($"scenario {_asked.Scenario} was not reached");
+                _missed = true;
                 return;
             }
             _seed++;
@@ -983,6 +984,9 @@ public partial class RaidScene : Node3D
     /// </summary>
     private void Quit() => Leave(0);
 
+    /// <summary>The scene asked for never came about: a test of it has tested nothing.</summary>
+    private bool _missed;
+
     private async void Leave(int code)
     {
         if (_leaving) return;
@@ -1220,6 +1224,11 @@ public partial class RaidScene : Node3D
         _ = Task.Run(() => GD.Print(told));
         if (_asked.Headless && _asked.Auto)
             foreach (var r in Account.Of(_battle, _referee.Thoughts)) GD.Print($"  {r.Round}. {r.Headline}: {string.Join("; ", r.Lines.Select(l => $"{l.Who}, {l.Words} ({l.Mood})"))}");
+        if (_missed && _asked.HandTest)
+        {
+            Leave(4);
+            return;
+        }
         if (_restarts < _asked.Again)
         {
             _restarts++;

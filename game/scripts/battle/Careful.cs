@@ -40,7 +40,7 @@ public sealed class Careful : IMind
         {
             var use = new UseOrder();
             if (view.Plan(use) is { Allowed: true } plan && At(me.Hex).DistanceTo(_switch!.Value) < 3f) return use;
-            return Creep(view, me, h => At(h).DistanceTo(_switch!.Value), 0) ?? _then.Decide(view, me);
+            return Creep(view, me, h => At(h).DistanceTo(_switch!.Value), 0, true) ?? _then.Decide(view, me);
         }
 
         // Nobody goes in before the lights are out.
@@ -51,12 +51,16 @@ public sealed class Careful : IMind
         return left < HandOver ? new EndTurnOrder() : Creep(view, me, h => Math.Max(Left(At(h)), HandOver - 2f), 30) ?? new EndTurnOrder();
     }
 
-    private static Order? Creep(SideView view, Soldier me, Func<Hex, float> left, int keep)
+    private static Order? Creep(SideView view, Soldier me, Func<Hex, float> left, int keep, bool hurries = false)
     {
-        if (me.Stance != Stance.Crouching) return new StanceOrder(Stance.Crouching);
+        if (me.Stance != Stance.Crouching && !hurries) return new StanceOrder(Stance.Crouching);
         var here = left(me.Hex);
-        var there = view.Reach(me, Gait.Crouched).All.Where(r => r.ApAfter >= keep && left(r.Hex) < here - 0.8f).OrderBy(r => left(r.Hex)).ThenBy(r => r.Cost).FirstOrDefault();
+        var there = Nearer(Gait.Crouched);
+        // A crouched turn does not always reach round a building, and from behind it nothing within reach is nearer.
+        if (there.Cost <= 0 && hurries && Nearer(Gait.Walk) is { Cost: > 0 } round) return new MoveOrder(round.Hex, Gait.Walk);
         return there.Cost > 0 ? new MoveOrder(there.Hex, Gait.Crouched) : new EndTurnOrder();
+
+        Reached Nearer(Gait gait) => view.Reach(me, gait).All.Where(r => r.ApAfter >= keep && left(r.Hex) < here - 0.8f).OrderBy(r => left(r.Hex)).ThenBy(r => r.Cost).FirstOrDefault();
     }
 
     /// <summary>What is left of the way from a place, straying from it counted three times over.</summary>
