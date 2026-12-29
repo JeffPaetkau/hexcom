@@ -215,7 +215,7 @@ public sealed partial class Battle
         foreach (var (id, gas) in _gas.OrderBy(g => g.Key).ToList())
         {
             if (gas.Thin || !Touches(Field, gas.Cloud, opening)) continue;
-            var wider = gas with { Cloud = GasFrom(Field, gas.At).With(id, 1) };
+            var wider = new Gassed(GasFrom(Field, gas.At).With(id, 1), gas.At, gas.Since, gas.By, gas.Thin);
             _gas[id] = wider;
             foreach (var side in new[] { Side.Player, Side.Hostile })
                 if (_knowsGas.Contains((side, id)) && Opened(side)) Note(new GasGrew(wider.Cloud, false), side.Flag(), at);
