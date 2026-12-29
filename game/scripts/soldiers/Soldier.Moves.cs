@@ -142,8 +142,15 @@ public partial class Soldier
         StandOff(at, covered, dt);
         if (covered > 1e-5f)
         {
-            Vector3 way = OnTrail(0.25f) - OnTrail(-0.12f);
-            if (Flat(way) > 0.02f)
+            Vector3 way = OnTrail(0.25f) - OnTrail(-0.12f), just = at + _asideIn - GlobalPosition;
+            if (Led && Flat(just) > 0.002f)
+            {
+                // Led by hand he may turn about on the spot, and what he went just now says which way sooner than the line behind him.
+                Vector3 now = (just with { Y = 0 }).Normalized();
+                _drivenDir = _drivenDir.LengthSquared() < 0.5f || !_gait.Active || _drivenDir.AngleTo(now) > 1.6f ? now
+                    : _drivenDir.Rotated(Vector3.Up, _drivenDir.SignedAngleTo(now, Vector3.Up) * (1 - Mathf.Exp(-life / 0.05f))).Normalized();
+            }
+            else if (!Led && Flat(way) > 0.02f)
             {
                 // By the angle: between two opposite ways there is no middle, and he would go on planning his steps for the way he came.
                 Vector3 now = (way with { Y = 0 }).Normalized();
@@ -154,6 +161,7 @@ public partial class Soldier
             Vector3 dir = _drivenDir, aside = _aside, end = _trail[^1];
             float left = Mathf.AngleDifference(WillFace is { } will ? -Mathf.DegToRad(will) : _drivenYaw, Route.Heading(dir)), feet = _gait.Goes(left);
             _setsOff = left;
+            if (Led) _gait.Turns(at + aside, dir);
             Vector3 goal = _drivenMoving && WillStop is { } stop && Flat(stop - _trail[^1]) < 1.6f ? stop : _trail[^1];
             bool ends = !_drivenMoving || WillStop is { } known && known == goal;
             float further = ends ? Flat(goal - end) : 0;
@@ -220,7 +228,7 @@ public partial class Soldier
         // Out of a stand his first steps are short and quick: they grow with his speed.
         if (_sprint > 0) means = Mathf.Lerp(means, Mathf.Max(2.8f, _seen + 0.6f), _sprint);
         GlobalPosition = at;
-        _gait.Sprint = _sprint;
+        _gait.Sprint = _sprint; _gait.Led = Led;
         _gait.High = StepsHigh; _gait.Beside = Fallen is { } fallen ? fallen.Beside : null;
         _gait.Advance(covered, life, means, _crouch, ahead, GroundAt, _close > 0 ? Spared : null);
         _effort = Mathf.MoveToward(_effort, Mathf.Clamp((_seen - 1.6f) / 2.5f, 0, 1), life / Mathf.Lerp(12, 4, _sprint));
@@ -240,7 +248,7 @@ public partial class Soldier
     // ---- his body ------------------------------------------------------------------------------------------------------
 
     private Recordings.Piece? _settle;
-    private float _settled, _settleBy, _effort, _breath, _tilt, _lead, _leadSpeed, _down = 9, _crouchedBy;
+    private float _settled, _settleBy, _effort, _breath, _tilt, _tiltSpeed, _lead, _leadSpeed, _down = 9, _crouchedBy;
     private bool _settleLeft;
     private int _idle = -1, _idleNext;
     /// <summary>How far to his right he holds his head, degrees, while somebody sees with him; null: where he likes.</summary>
@@ -301,7 +309,10 @@ public partial class Soldier
         if (_target == null) { p.Head.Y += _lead * 0.85f; p.Chest.Y += _lead * 0.42f * room; }
 
         // Down on a knee and up again: he bends to it, and unbends last.
-        if (_down < 2 && !_gait.Active)
+        // Told to go while he is at it he leaves it off by and by, and not with a jerk of the shoulders.
+        _bends = Mathf.MoveToward(_bends, _gait.Active ? 0 : 1, life / 0.2f);
+        var stoops = new BodyShift();
+        if (_down < 2 && _bends > 0)
         {
             _down += life;
             Recordings.Piece way = _crouchedBy > 0 ? Recordings.Downs[(int)_seed % Recordings.Downs.Length] : Recordings.Up;
@@ -310,8 +321,12 @@ public partial class Soldier
             float gone = Mathf.Clamp(Mathf.Abs(all.Place.Y) > 0.05f ? now.Place.Y / all.Place.Y : at, 0, 1);
             BodyShift bend = now.Plus(all.Times(-gone));
             bend.Place = new(0, 0, Mathf.Clamp(bend.Place.Z, -0.06f, 0.06f)); bend.Head *= 0.4f;
-            bend.Times(Mathf.SmoothStep(0, 0.12f, at) * (1 - Mathf.SmoothStep(0.75f, 1, at))).AddTo(ref p);
+            stoops = bend.Times(Mathf.SmoothStep(0, 1, _bends) * Mathf.SmoothStep(0, 0.12f, at) * (1 - Mathf.SmoothStep(0.75f, 1, at)));
         }
+
+        // Up again before he was quite down, the one passes into the other.
+        _stoops = BodyShift.Lerp(_stoops, stoops, 1 - Mathf.Exp(-life / 0.05f));
+        _stoops.AddTo(ref p);
 
         // Stepping about on the spot he first gets off the boot he means to move.
         if (!_gait.Active && _feet.Lifted is { Side: >= 0 } lifted)
@@ -339,7 +354,9 @@ public partial class Soldier
         // That is along the way he goes, and he may face another.
         float along = _drivenDir.LengthSquared() > 0.5f ? _drivenDir.Dot(-GlobalBasis.Z.Normalized()) : 1;
         float lean = _gait.Active || _walking > 0.1f ? Mathf.Clamp(_push * Mathf.Lerp(1.5f, 2.2f, _sprint), Mathf.Lerp(-13, -19, _sprint), Mathf.Lerp(11, 16, _sprint)) * along : 0;
-        _tilt = Mathf.Lerp(_tilt, lean, 1 - Mathf.Exp(-life / 0.075f));
+        // Let go of the key a tenth of a second after it was pressed he leans one way and the other: he gathers and loses that, too.
+        float soft = Mathf.Min(life, 0.03f);
+        _tiltSpeed += ((lean - _tilt) * 484 - _tiltSpeed * 44) * soft / (1 + 44 * soft); _tilt += _tiltSpeed * soft;
         _push *= Mathf.Exp(-life / 0.05f);
         if (Mathf.Abs(_tilt) > 0.05f)
         {
@@ -371,7 +388,8 @@ public partial class Soldier
         p.RightElbow.Z += 0.30f * swing; p.LeftElbow.Z -= 0.30f * swing;
     }
 
-    private float _clockOfLife, _close, _closeAgain, _opens;
+    private BodyShift _stoops;
+    private float _bends = 1, _clockOfLife, _close, _closeAgain, _opens;
 
     /// <summary>How near something solid is to him, 0 to 1. There he is quick about getting himself out of its way.</summary>
     private void FeelTheWall(float life)
@@ -388,7 +406,7 @@ public partial class Soldier
     /// <summary>Down for long a knee hurts and a leg goes to sleep: now and then he takes his weight off the one and puts it on the other, back on his heel or forward.</summary>
     private void ShiftsWeight(ref Pose p, float life, float room)
     {
-        float much = _gait.Active || Leaning ? 0 : _crouch * room * (1 - 0.7f * p.Aiming);
+        float much = Leaning ? 0 : _bends * _crouch * room * (1 - 0.7f * p.Aiming);
         if (much <= 0 && _weight == Vector3.Zero) return;
         if ((_weightLasts -= life) <= 0)
         {

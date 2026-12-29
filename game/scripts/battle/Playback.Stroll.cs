@@ -54,8 +54,10 @@ public sealed partial class Playback
             var dt = (float)(seconds / Math.Max(0.01, Rate()));
             var on = GoesOn();
             // Let go he comes to a stand where the rules have him, with no more force than that takes.
-            var want = on ? Most() : Mathf.Min(Most(), Mathf.Sqrt(2 * Brakes * Left) + 0.1f);
-            var force = want > Speed ? Gathers : Mathf.Max(Brakes, Speed * Speed / Mathf.Max(0.02f, 2 * Left)) * 1.1f;
+            // Before a corner he slows down: from ahead to back he went at full speed and had to be drawn turned about in one frame.
+            var most = Soldiers.Lead.Allows(Ways(), Most());
+            var want = on ? most : Mathf.Min(most, Mathf.Sqrt(2 * Brakes * Left) + 0.1f);
+            var force = want > Speed ? Gathers : Mathf.Max(most < Most() ? 14.5f : Brakes, Speed * Speed / Mathf.Max(0.02f, 2 * Left)) * 1.1f;
             Speed = Mathf.MoveToward(Speed, want, force * dt);
             var by = Mathf.Min(Speed * dt, Left);
             if (dt > 0 && by < Speed * dt - 1e-4f) Speed = Mathf.Max(by / dt, 0);
@@ -80,6 +82,16 @@ public sealed partial class Playback
             Done = _pieces.Count == 0 && (!on || _dry > 2);
             if (_pieces.Count == 0) (Left, _on) = (0, 0);
             Moved(this);
+        }
+
+        private IEnumerable<(Vector3 Way, float Metres)> Ways()
+        {
+            var (from, metres) = (_from, -_on);
+            foreach (var piece in _pieces)
+            {
+                yield return (piece.To - from, metres);
+                (from, metres) = (piece.To, metres + piece.Long);
+            }
         }
 
         private static float Level(Vector3 by) => new Vector2(by.X, by.Z).Length();
