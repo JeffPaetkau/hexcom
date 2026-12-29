@@ -430,6 +430,7 @@ public sealed partial class Playback
         }, () =>
         {
             if (crossing is not null) _crossings--;
+            _strode = s.Soldier;
             // His next step may have begun before this one is put away.
             if (_afoot.TryGetValue(s.Soldier, out var last) && last.Since == s.At) _afoot.Remove(s.Soldier);
             if (!_afoot.ContainsKey(s.Soldier)) actor.Passes = null;
