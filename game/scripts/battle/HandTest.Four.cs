@@ -58,11 +58,17 @@ public sealed partial class HandTest
                 if (_hud.Views.Count != 4) wrong++;
                 foreach (var a in _cast.All.Where(a => a.Side == Side.Hostile && !a.Down))
                 {
-                    var due = _stage.Own.Where(o => o.InPlay && _stage.ContactOf(o.Id, a.Id) is { InView: true }).Aggregate(0u, (all, o) => all | four.State(o.Id).Bit);
+                    // Until his quarter goes dark whoever was shot down sees what he saw.
+                    var due = _stage.Own.Where(o => !four.State(o.Id).Dark && _stage.ContactOf(o.Id, a.Id) is { InView: true }).Aggregate(SiteView.NobodysLayer, (all, o) => all | four.State(o.Id).Bit);
                     if (a.Showing != Showing.Hidden && ((MeshInstance3D)a.Figure.Node.FindChildren("*", nameof(MeshInstance3D), true, false)[0]).Layers != due) late[a.Id] = late.GetValueOrDefault(a.Id) + 1;
                     else late.Remove(a.Id);
                     // What is learnt in a frame is seen in the next.
-                    if (late.GetValueOrDefault(a.Id) > 1) wrong++;
+                    if (late.GetValueOrDefault(a.Id) > 1)
+                    {
+                        wrong++;
+                        var has = ((MeshInstance3D)a.Figure.Node.FindChildren("*", nameof(MeshInstance3D), true, false)[0]).Layers;
+                        if (late[a.Id] == 2) GD.Print($"hand: {_stage.NameOf(a.Id)} is in {has:x} and should be in {due:x}; {a.Showing}, held {a.Held}, after {_playback.LastPlayed}");
+                    }
                 }
                 var most = _hud.Views.Max(v => v.Whole);
                 if (turns < 2 && first > 0 && !named && most is > 0.3f and < 0.8f) { named = true; await Film($"growing-{turns}"); }
