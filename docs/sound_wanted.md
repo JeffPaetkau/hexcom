@@ -155,6 +155,16 @@ A, [SSE_Library_ALARMS](https://archive.org/details/SSE_Library_ALARMS): Hand Cr
 
 Not counted, if the landing from A is too old: [Helicopter Landing and Idle](https://freesound.org/people/Fission9/sounds/693866/), Fission9, CC0, WAV 79.5 MB.
 
+## Wanted for the ears of the man one sees with
+
+Made do with what is there on 27 December 2026; a recording for each would be better, none has been looked for yet:
+
+- **a man's breath, close**: at rest through the nose, after a run, and hurt, a minute of each by one person. What goes into git is made of air in the shape of a throat.
+- **a rifle carried**: sling, hand on the housing, up to the shoulder, thirty small ones. Now cut from between the magazines of one recording.
+- **worn kit in motion**: plates, pouches, a helmet's strap, walking and running, with the microphone on the man.
+- **a still room, and wind in the open heard from inside it**: a concrete hall with the door shut, opened and shut again, two minutes.
+- **the generator from inside its shed's wall**: a real one through a wall. Now the open one, dulled.
+
 ## Three gaps no free source fills
 
 1. **Our four.** No free set has one actor per soldier saying orders, answers, pain and the names Morgan, Reyes, Okafor and Lindqvist. The nearest,

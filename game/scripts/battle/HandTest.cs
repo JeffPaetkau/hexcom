@@ -671,7 +671,7 @@ public sealed partial class HandTest : Node
         await Move(OnScreen(room.Place));
         await Frames(10);
         var gas = _intent.Cursor is { } c ? battle.Plan(_intent.ThrowAt(c)).Gas : null;
-        Check("N takes the gas, and who breathes it is said", gas is not null && _hud.State.Gas is { } g && g.Inside.Count == gas.Inside.Count, $"{_hud.State.Gas}");
+        Check("N takes the gas, and who breathes it is said", gas is not null && _hud.State.Gas is { } g && g.Inside.Count == gas.Inside.Count, $"{_hud.State.Gas}, cursor {_intent.Hover} for {room.Place}, at {OnScreen(room.Place)}, over {_hud.UnderCursor}, {(_intent.Cursor is { } k ? battle.Plan(_intent.ThrowAt(k)).Refusal : "")}, {_intent.Mode} {_intent.Selected}");
         await Picture();
         if (_hud.State.Gas is not { Refusal: null }) return;
         await Click(OnScreen(room.Place));

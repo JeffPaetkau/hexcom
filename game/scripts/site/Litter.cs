@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Godot;
 using Hexcom.Rules.Sites;
 
@@ -18,23 +19,27 @@ internal static class Litter
     private const int Bed = 12;
 
     /// <returns>What is left to be done when the lying is worked out, by the thread that puts the outpost together.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static Action<Node3D, Paints> Scatter(Site site)
     {
         var rng = new Random(23);
         var noise = new Hexcom.Rules.Noise(78);
-        var boxes = site.Props.Where(p => !site.Buildings.Any(b => Plan.Inside(b.Outline, p.Centre))).ToArray();
-        var walls = site.Walls.Where(w => w.Foot == 0).ToArray();
+        // Whatever is further off than this does not gather anything, so how far off it is need not be known.
+        const double reach = 0.9;
+        var boxes = new Nearby<Prop>(site.Props.Where(p => !site.Buildings.Any(b => Plan.Inside(b.Outline, p.Centre))), p => { var far = Math.Sqrt(p.Width * p.Width + p.Depth * p.Depth) / 2; return (p.Centre, far, far); }, reach);
+        var walls = new Nearby<Wall>(site.Walls.Where(w => w.Foot == 0), w => (new Point((w.A.X + w.B.X) / 2, (w.A.Z + w.B.Z) / 2), Math.Abs(w.A.X - w.B.X) / 2 + w.Thickness, Math.Abs(w.A.Z - w.B.Z) / 2 + w.Thickness), reach);
         var lanes = GroundPaint.Lanes();
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         double Beside(Point p)
         {
             var best = 9.0;
-            foreach (var q in boxes)
+            foreach (var q in boxes.At(p))
             {
                 var (u, v) = Plan.ToLocal(q.Centre, q.TurnDegrees, p);
                 double a = Math.Abs(u) - q.Width / 2, b = Math.Abs(v) - q.Depth / 2;
                 best = Math.Min(best, a < 0 && b < 0 ? -1 : Math.Sqrt(Math.Max(a, 0) * Math.Max(a, 0) + Math.Max(b, 0) * Math.Max(b, 0)));
             }
-            foreach (var w in walls) best = Math.Min(best, Plan.DistanceTo(w.A, w.B, p) - w.Thickness / 2);
+            foreach (var w in walls.At(p)) best = Math.Min(best, Plan.DistanceTo(w.A, w.B, p) - w.Thickness / 2);
             return best;
         }
 
@@ -49,12 +54,13 @@ internal static class Litter
             double beside = Beside(p), paved = OutpostGround.PavedDistance(p), shelf = OutpostGround.ShelfDistance(p), broad = noise.Fbm(p.X / 5, p.Z / 5, 3);
             if (beside < 0.03) continue;
             double foot = Math.Clamp(1.15 - beside / 0.75, 0, 1), rim = paved < 0 ? Math.Clamp(1 + paved / 0.7, 0, 1) : 0;
-            var lane = lanes(p);
+            // On the concrete nothing asks after the ways.
+            var lane = paved < 0 ? 0 : lanes(p);
             var open = paved < 0 ? 0.02 + 0.35 * rim : lane > 0.5 ? 0.05 : 0.20 + 0.45 * Math.Max(0, broad) + 0.35 * Math.Clamp(1 - Math.Abs(lane - 0.3) / 0.2, 0, 1);
             // In patches, where water or a wheel left them, with nothing between.
-            var patch = Math.Clamp((noise.Fbm(p.X / 1.7 + 40, p.Z / 1.7, 3) + 0.5 * broad - 0.02) / 0.22, 0, 1);
-            var want = Math.Max(open * 0.85, foot * (0.75 + broad)) * (0.03 + 0.97 * patch);
-            if (rng.NextDouble() < want)
+            double Patch() => Math.Clamp((noise.Fbm(p.X / 1.7 + 40, p.Z / 1.7, 3) + 0.5 * broad - 0.02) / 0.22, 0, 1);
+            double most = Math.Max(open * 0.85, foot * (0.75 + broad)), chance = rng.NextDouble();
+            if (chance < most && chance < most * (0.03 + 0.97 * Patch()))
                 pebbles.Add(site, p, 0.50f + 0.95f * (float)(rng.NextDouble() * rng.NextDouble()), rng, new Color(0.50f, 0.465f, 0.41f).Lerp(new Color(0.40f, 0.36f, 0.31f), (float)rng.NextDouble()));
             if (paved > 0 && rng.NextDouble() < 0.5 * foot * (0.4 + 1.6 * Math.Max(0, broad + 0.15)) + (shelf > -2 && lane < 0.3 ? 0.03 : 0.004))
                 weeds.Add(site, p, 0.45f + 0.6f * (float)rng.NextDouble(), rng, new Color(0.355f, 0.365f, 0.265f).Lerp(new Color(0.45f, 0.405f, 0.30f), (float)rng.NextDouble()));
@@ -127,8 +133,12 @@ internal static class Litter
         if (at.Count == 0) return many;
         var each = shade is null ? 12 : 16;
         var all = new float[at.Count * each];
+        // How far they reach is told as well: to ask the renderer afterwards costs a whole frame each time from another thread, and there are two hundred of these.
+        var one = mesh.GetAabb();
+        var box = at[0] * one;
         for (var i = 0; i < at.Count; i++)
         {
+            box = box.Merge(at[i] * one);
             var (b, o, k) = (at[i].Basis, at[i].Origin, i * each);
             (all[k], all[k + 1], all[k + 2], all[k + 3]) = (b.X.X, b.Y.X, b.Z.X, o.X);
             (all[k + 4], all[k + 5], all[k + 6], all[k + 7]) = (b.X.Y, b.Y.Y, b.Z.Y, o.Y);
@@ -136,6 +146,7 @@ internal static class Litter
             if (shade is not null) (all[k + 12], all[k + 13], all[k + 14], all[k + 15]) = (shade[i].R, shade[i].G, shade[i].B, shade[i].A);
         }
         many.Buffer = all;
+        many.CustomAabb = box;
         return many;
     }
 

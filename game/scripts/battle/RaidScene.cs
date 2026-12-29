@@ -182,6 +182,7 @@ public partial class RaidScene : Node3D
             Hum();
             TestSound(file);
         }
+        else if (_asked.SoundCheck) Hum();
 
         Stalls.Note("may begin");
         _built = true;
@@ -393,7 +394,9 @@ public partial class RaidScene : Node3D
         _playback.GoesOn = who => _intent.Walking && _stage.Active == who;
         _playback.ByKeys = who => _bot is null && _intent.Keyed && _stage.Active == who;
         if (!_asked.Headless) _quarters.Warm();
-        _playback.SetSmoke(_asked.Smoke is { } puff ? new[] { Puff(field, puff) } : _referee.View.Field.Clouds);
+        if (_asked is { AsGas: true, Smoke: not null } && _battle.Active is { } up)
+            _playback.SetSmoke(new[] { Puff(field, new Vector2((float)up.Hex.Centre.X, (float)up.Hex.Centre.Z) + new Vector2(Bearings.Ahead((float)up.Facing).X, Bearings.Ahead((float)up.Facing).Z) * 2.6f) }, true);
+        else _playback.SetSmoke(_asked.Smoke is { } puff ? new[] { Puff(field, puff) } : _referee.View.Field.Clouds);
         Frame();
         ApplySettings();
     }
@@ -403,8 +406,8 @@ public partial class RaidScene : Node3D
     {
         foreach (var door in _plan.Doors) GD.Print($"door {door.Id} at {(door.A.ToVector() + door.B.ToVector()) / 2f} open {field.IsOpen(door.Id)}");
         var fill = typeof(Field).GetMethod("Fill", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-        var cloud = (Cloud)fill.Invoke(field, new object[] { Hex.At(at.X, at.Y), 3.0, 2.6 })!;
-        _marks.ShowSmoke("puff", cloud.Centre.ToVector(), (float)cloud.Radius, (x, z) => cloud.Over(new Rules.Sites.Point(x, z)));
+        var cloud = (Cloud)fill.Invoke(field, _asked.AsGas ? new object[] { Hex.At(at.X, at.Y), 12.0, 2.6, 60.0 } : new object[] { Hex.At(at.X, at.Y), 3.0, 2.6, double.MaxValue })!;
+        if (!_asked.AsGas) _marks.ShowSmoke("puff", cloud.Centre.ToVector(), (float)cloud.Radius, (x, z) => cloud.Over(new Rules.Sites.Point(x, z)));
         return cloud;
     }
 
@@ -520,7 +523,7 @@ public partial class RaidScene : Node3D
         }
         if ((_heardFor += delta) < 5) return;
         _heardFor = 0;
-        GD.Print($"sound: on {string.Join(" ", on.Distinct().OrderBy(n => n))}; started {string.Join(" ", _heard.OrderBy(h => h.Key).Select(h => $"{h.Key}x{h.Value}"))}");
+        GD.Print($"sound: on {string.Join(" ", on.Distinct().OrderBy(n => n))}; started {string.Join(" ", _heard.OrderBy(h => h.Key).Select(h => $"{h.Key}x{h.Value}"))}; {_sound.State}");
         _heard.Clear();
     }
 
@@ -554,6 +557,7 @@ public partial class RaidScene : Node3D
         await Turn();
         if (Gone) return;
         _effects.SetSmoke("warm", at, 3f, 2f, (_, _) => true);
+        _effects.SetSmoke("warm gas", at, 3f, 2f, (_, _) => true, gas: true);
         _effects.BreakGlass(at, Vector3.Forward, 1f, 1f, Vector3.Forward);
         await Turn();
         if (Gone) return;
@@ -584,6 +588,7 @@ public partial class RaidScene : Node3D
         foreach (var figure in strangers) figure.Node.QueueFree();
         _effects.Clear();
         _effects.ClearSmoke("warm", true);
+        _effects.ClearSmoke("warm gas", true);
         if (rehearsing && !_started) _feed.Rehearsed();
 
         // Muting put out every loop and the music, so they start from here and not before.
@@ -1307,13 +1312,49 @@ public partial class RaidScene : Node3D
         };
     }
 
+    /// <summary>For the sound test: who hears, written out beforehand.</summary>
+    private Func<Ears>? _script;
+
+    private Actor? _treads;
+
+    /// <summary>
+    /// With whose ears the player hears, or null from above. The one place where that is settled: another view is another number here, and the rest follows, with the fade.
+    /// </summary>
+    private int? Hears => _head.Holding ? _head.Whom : null;
+
+    private Ears EarsOf(Actor him)
+    {
+        // His boots are heard as they come down, and only his: everybody else's go by the hex.
+        if (!ReferenceEquals(_treads, him))
+        {
+            if (_treads?.Figure is SoldierFigure last) last.Trod = null;
+            _treads = him;
+            if (him.Figure is SoldierFigure now) now.Trod = at => _sound.Tread(_playback.Under(at), him.Crouched, Own(him));
+        }
+        // The way his face is turned: as the lens at his head has it, which turns with him, or for whoever has none by how he stands.
+        var lens = _camera.Lens.GlobalTransform;
+        var ahead = _head.Whom == him.Id && _head.Holding ? -lens.Basis.Z : Bearings.Ahead(him.Bearing);
+        var state = _stage.OwnOf(him.Id);
+        // Whoever goes down is heard with from where he stood, as he is seen.
+        var head = him.Down ? lens.Origin : him.Figure.HeadTop + Vector3.Down * 0.13f;
+        return new Ears(him.Id, head, ahead, ((IRoom)_solids).Inside(him.Feet + Vector3.Up), him.Figure is SoldierFigure { Covered: var covered } ? covered : 0f,
+            state is null || him.Down ? 0f : 1f - state.Hp / (float)Math.Max(state.HpMax, 1), Own(him), him.Aiming, him.Crouched) { Silent = him.Down };
+
+        float Own(Actor one) => one.MovedOn + 2 < Engine.GetProcessFrames() ? 0f : one.Pace / Math.Max(_playback.Rate, 0.1f);
+    }
+
     private void Listen()
     {
         using var part = Stalls.Of("raid.listen");
         if (_warming) return;
-        // From behind a soldier the ear is with him, wherever the free camera was left.
-        var at = _head.Holding && _cast.Of(_head.Whom ?? -1) is { } him ? him.Feet : _camera.Focus;
-        _sound.Listen(at, _camera.Lens.GlobalPosition, _listenIn ?? (((IRoom)_solids).Inside(at) is { } under && (_head.Holding || _openBuildings.Contains(under)) ? under : null));
+        // Who sees with a soldier hears with him, wherever the free camera was left.
+        if (_script is not null) _sound.ListenWith(_script());
+        else if (Hears is { } id && _cast.Of(id) is { } him) _sound.ListenWith(EarsOf(him));
+        else
+        {
+            var at = _camera.Focus;
+            _sound.Listen(at, _camera.Lens.GlobalPosition, _listenIn ?? (((IRoom)_solids).Inside(at) is { } under && _openBuildings.Contains(under) ? under : null));
+        }
         var mood = !_started ? Mood.Calm : _over ? Mood.Silent : _stage.Fighting || _stage.Mission is { AlarmRaised: true } ? Mood.Combat : Mood.Calm;
         if (mood == _mood) return;
         _mood = mood;

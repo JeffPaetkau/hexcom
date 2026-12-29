@@ -467,11 +467,13 @@ public partial class Effects : Node3D
     public void SetSmoke(string id, Vector3 centre, float radius, float height, Func<float, float, bool> over, bool thin = false, bool grown = false, bool gas = false)
     {
         using var part = Stalls.Of("fx.smoke");
-        if (!_smokes.TryGetValue(id, out var smoke)) { _smokes[id] = smoke = new SmokeCloud(); AddChild(smoke); }
+        if (!_smokes.TryGetValue(id, out var smoke)) { _smokes[id] = smoke = new SmokeCloud(gas); AddChild(smoke); }
         smoke.Place(centre, radius, height, over, GroundAt, thin, grown);
         if (grown) return;
         Sound?.PlayAt(gas ? Cue.GasPop : Cue.SmokePop, centre);
-        Spray(Presets.SmokeJet, centre + Vector3.Up * 0.12f, Vector3.Up);
+        // Gas is let out of a small can lying on its side, with a hiss and no more.
+        if (gas) Spray(Presets.GasJet, centre + Vector3.Up * 0.06f, Vector3.Up);
+        else Spray(Presets.SmokeJet, centre + Vector3.Up * 0.12f, Vector3.Up);
     }
 
     /// <summary>The smoke wears thin over a couple of seconds, and stays thin.</summary>

@@ -93,6 +93,25 @@ def shout(rng, i):
     return fade(outside(rng, x, 0.3, 0.7), 0.25)
 
 
+EFFORT = SSE + 'VOICES/VOXEfrt_Man Grunts_CS_USC.wav'
+
+
+def blown(rng, a, b):
+    """He lifts something heavy and pants between: only where there is no voice."""
+    x = hushed(span(EFFORT, a - 0.02, b + 0.03, 170), span(EFFORT, 8.05, 8.5, 170), 20)
+    return fade(pitch(x, rng.uniform(0.9, 1.0)), 0.09, 0.03)
+
+
+@film('pant_out', 5, -28)
+def pant_out(rng, i):
+    return blown(rng, *((2.12, 2.44), (4.50, 4.73), (6.38, 6.61), (8.99, 9.40), (8.75, 8.96))[i])
+
+
+@film('pant_in', 6, -28)
+def pant_in(rng, i):
+    return blown(rng, *((4.80, 5.03), (5.05, 5.29), (6.63, 6.94), (9.42, 9.62), (10.24, 10.57), (11.06, 11.21))[i])
+
+
 # ---- what goes on --------------------------------------------------------------------------------------------------------------------
 
 @film_loop('alarm_siren', -16)

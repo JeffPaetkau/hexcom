@@ -17,7 +17,13 @@ public sealed class SoldierFigure : IFigure
     public SoldierFigure(SoldierLook look, Solids? solid = null, Solids? barrier = null)
     {
         _soldier = Soldier.Create(look);
-        _soldier.Cue += (cue, _) => Threw |= cue == SoldierCue.Released;
+        // The headset lets speech through and takes the edge off; theirs have none. Nobody has a helmet yet that shuts.
+        Covered = look.Faction == Faction.Squad ? 0.5f : 0f;
+        _soldier.Cue += (cue, at) =>
+        {
+            Threw |= cue == SoldierCue.Released;
+            if (cue == SoldierCue.Step) Trod?.Invoke(at);
+        };
         if (solid is not null) (_soldier.Solid, _soldier.Lie) = (solid.Depth, solid.Ground);
         if (barrier is null) return;
         _soldier.Barrier = barrier.Depth;
@@ -73,6 +79,12 @@ public sealed class SoldierFigure : IFigure
     public bool LeanedOut => _soldier.LeanedOut;
 
     public bool Threw { get; private set; }
+
+    /// <summary>How well his ears are covered: 0 for bare, 1 for a helmet that is shut.</summary>
+    public float Covered { get; }
+
+    /// <summary>One of his boots has come down, and where.</summary>
+    public Action<Vector3>? Trod { get; set; }
 
     /// <summary>For checks: whether he sits, idles or stands ready.</summary>
     public string Doing => _soldier.Doing;
