@@ -180,6 +180,7 @@ side by side.
 - The guard of the core goes to where he sees it when smoke comes up within 14 m of it, and holds the door on that side (`MindModel.KeepsCoreInSmoke`). Who is sent to cut
   off somebody who has the core walks the last 20 m and keeps 45 points, of which the bank makes a shot (`ShotKept`); no guard runs a way under 15 m in a fight
   (`WalksUnder`), but for the alarm.
+- A guard told to hold them who sees them only through a fence of force, which stops everything he fires, looks for another line after a round of it instead of holding on.
 - `MoveOrder.KeepFacing`: he goes with his eyes where they were, and does not turn to somebody he comes upon either. At a run only forward and aside, "He cannot run backwards".
 - The squad's turn order has every enemy in it who is on the ground and up (`TurnRules.EveryEnemyInOrder`, `SideView.StripComplete`). One never found is
   `StripEntry.Unfound`: no name, no role, `Soldier` below nought. `StripEntry.Key` lasts the raid, before and after he is found, and is drawn by lot, for ids go by post.

@@ -139,6 +139,8 @@ public sealed partial class HostileMind
         if (errand is { Job: Job.Flank } && first.Count == 0) return GoRound(view, me, head, threats, errand);
 
         var hurt = (double)me.HitPoints / me.Stats.HitPoints < Model.FallBackAt;
+        // Seeing him through an energy fence is not holding him.
+        if (!hurt && errand is { Job: Job.Fix } && Blind(view, me, head, threats, errand with { Trouble = on.Place }) is { } round) return round;
         var (want, activity, words) = Purpose(view, me, head, errand, on.Place, where, hurt);
 
         if (hurt && head.Moves == 0 && Screen.Between(view, _lay, me, threats) is { } smoke) return Again(head, smoke, Activity.FallingBack, "hurt, throwing smoke to get out of it");
@@ -345,7 +347,7 @@ public sealed partial class HostileMind
     /// </summary>
     private Act? Blind(SideView view, Soldier me, Head head, List<Threat> threats, Errand errand)
     {
-        if (threats.Any(t => t.Shootable)) head.Busy = view.Round;
+        if (threats.Any(t => t.Shootable && CouldHit(me, me.Hex, t.At))) head.Busy = view.Round;
         var cuts = errand.Job == Job.CutOff && !_net.WatchesTheWayOut(me.Id) && !_net.KnowsCoreGone(me.Id);
         var waits = cuts && (head.Line is not null || (_lay.Walk(me.Hex, errand.Where) ?? 0) < 2);
         if ((errand.Job != Job.Fix && !waits) || errand.Trouble is not { } trouble || _lay.Metres(me.Hex, trouble) > 45)
@@ -357,7 +359,7 @@ public sealed partial class HostileMind
         // By what he has been through himself: that they are thought to be somewhere else every other minute is no reason to begin again.
         var idle = view.Round - head.Busy;
         var away = _lay.Metres(me.Hex, trouble);
-        var sees = _lay.Peek(me.Hex, trouble) > 0.25;
+        var sees = _lay.Peek(me.Hex, trouble) > 0.25 && CouldHit(me, me.Hex, trouble);
         if (head.Busy == view.Round || head.Moves > 0 || me.Ap <= 30 || (head.Line is null && idle <= (sees || cuts ? 2 : 1))) return null;
         if (head.Line is not { } line || _lay.Metres(line.Trouble, trouble) > 8 || _lay.Metres(line.Spot, me.Hex) < 1.5)
         {
@@ -369,8 +371,12 @@ public sealed partial class HostileMind
         var eyes = _net.Eyes(view.Round, threats, me.Id);
         if (_mover.Covered(view, me, line.Spot, me.Ap - 28, eyes, Mates(view, me), 1.3, also: h => _net.Bloodied(h, view.Round)) is not { } leg || leg == me.Hex) return null;
         head.Moves++;
-        return Again(head, new MoveOrder(leg, _mover.Pace), Activity.Fighting, $"cannot see them from here, closing up {_marks.Of(line.Spot)}");
+        return Again(head, new MoveOrder(leg, _mover.Pace), Activity.Fighting, $"{(_lay.Peek(me.Hex, trouble) > 0.25 ? "sees them, but nothing he fires gets there" : "cannot see them from here")}, closing up {_marks.Of(line.Spot)}");
     }
+
+    /// <summary>Whether anything he fires from there gets to somebody standing there: a fence of force lets eyes through and nothing else.</summary>
+    private bool CouldHit(Soldier me, Hex from, Hex at)
+        => _lay.Field.LookAt(from, Stance.Standing, at, Stance.Standing, eyeLeans: true).For(me.Weapon.Family) > 0.05;
 
     private Hex? LineTo(SideView view, Soldier me, Hex trouble, double within)
     {
@@ -378,7 +384,7 @@ public sealed partial class HostileMind
         var mates = Mates(view, me).Select(m => m.Hex).ToList();
         var spot = Lay.Around(trouble, 26).Where(h => _lay.Metres(h, trouble) <= within && walk[h] / 5 < 45 && _lay.Metres(h, trouble) > 7 && _lay.Metres(h, me.Hex) > 1.5 && _lay.HasCover(h) && _lay.Field.CanStand(h)
                                                       && mates.All(m => _lay.Metres(m, h) > 2))
-            .OrderBy(h => walk[h]).Take(90).Where(h => _lay.Peek(h, trouble) > 0.3).Cast<Hex?>().FirstOrDefault();
+            .OrderBy(h => walk[h]).Take(90).Where(h => _lay.Peek(h, trouble) > 0.3 && CouldHit(me, h, trouble)).Cast<Hex?>().FirstOrDefault();
         if (spot is not null || _net.Trap(trouble, view.Round) || view.Field.BuildingAt(trouble) is not { } house) return spot;
         return view.Field.Site.Doors.Where(d => d.Building == house.Id).Select(d => _lay.Near(new Point((d.A.X + d.B.X) / 2, (d.A.Z + d.B.Z) / 2), 2))
             .Where(h => h is not null && walk.Reaches(h.Value) && _lay.Metres(h.Value, me.Hex) > 1.5).OrderBy(h => walk[h!.Value] + _lay.Flood(trouble)[h.Value]).FirstOrDefault();
