@@ -38,7 +38,7 @@ internal sealed class CameraWatch(HeadCamera head)
             var jerk = (speed - _speed).Length() / (float)delta;
             var turn = Mathf.RadToDeg(new Vector2(Mathf.AngleDifference(_look.X, look.X) * Mathf.Cos(look.Y), look.Y - _look.Y).Length()) / (float)delta;
             _frames.Add((speed.Length(), jerk, turn, Mathf.RadToDeg(Math.Abs(Mathf.Asin(lens.GlobalBasis.X.Y)))));
-            if (jerk > 80) _worst.Add((jerk, $"{jerk:0} m/s2 at {speed.Length():0.0} m/s, him {him.Feet.X:0.0},{him.Feet.Z:0.0}; {note()}"));
+            if (jerk > 80) _worst.Add((jerk, $"{_seconds:0.00} s: {jerk:0} m/s2 at {speed.Length():0.0} m/s, him {him.Feet.X:0.0},{him.Feet.Z:0.0}; {note()}"));
             _speed = speed;
             var (from, within, inside) = head.Check(at);
             _farthest = Math.Max(_farthest, from);

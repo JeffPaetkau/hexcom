@@ -212,9 +212,14 @@ public sealed partial class Playback : Node
         _acts.AddRange(_begun);
         _begun.Clear();
         Begin();
+        // What begins as another thing ends goes on from there in the same frame.
+        foreach (var act in _begun) if (act is Span) act.Advance(_clock, 0);
         _acts.AddRange(_begun);
         _begun.Clear();
     }
+
+    /// <summary>Who took the last step that was shown to its end, until something else begins.</summary>
+    private int? _strode;
 
     /// <summary>Bring the clock on to a moment ahead while nothing is going on. False while it is still on its way there.</summary>
     private bool Reach(double at)
@@ -243,7 +248,8 @@ public sealed partial class Playback : Node
                 // A snapshot sets everybody where the rules have them, so what is still moving must arrive first.
                 if (_acts.Count > 0 || _begun.Count > 0 || !Reach(snapshot.Clock)) return;
                 _waiting.RemoveAt(0);
-                _clock = snapshot.Clock;
+                // What the last frame of a step went past its end belongs to the next one: put back to the full tick he would lose a piece of a frame on every hex.
+                if (!(_clock > snapshot.Clock && _stage.Active is { } him && _strode == him && _clock - snapshot.Clock < 0.05 * TicksPerSecond * Math.Max(1, ClockRate))) _clock = snapshot.Clock;
                 using (Stalls.Of("stage")) _stage.Set(snapshot);
                 _cast.Settle();
                 continue;
@@ -260,6 +266,7 @@ public sealed partial class Playback : Node
             }
 
             _waiting.RemoveAt(0);
+            if (next is not (Stepped or MoveEnded)) _strode = null;
             Stalls.Doing = next.GetType().Name;
             using (Stalls.Of("play:" + Stalls.Doing)) Play(next);
             LastPlayed = next.GetType().Name;

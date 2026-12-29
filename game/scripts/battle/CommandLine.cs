@@ -52,7 +52,7 @@ public sealed class CommandLine
         SkipBriefing = Has("--skip-briefing") || Has("--sound-test") || Has("--film-shots") || Has("--unseen-test") || Has("--knife-places");
         Trials = Has("--trials");
         FourTest = Has("--four");
-        HandTest = Has("--hand-test") || Has("--behind-test") || Has("--step-test") || Has("--four-test");
+        HandTest = Has("--hand-test") || Has("--behind-test") || Has("--step-test") || Has("--four-test") || Has("--ride-test");
         WallWatch = Has("--wall-watch");
         FilmVaults = Has("--film-vaults");
         FilmDucks = Has("--film-ducks");
@@ -66,7 +66,7 @@ public sealed class CommandLine
         FilmEyes = Has("--film-eyes");
         FilmShots = Has("--film-shots");
         UnseenTest = Has("--unseen-test");
-        Behind = Has("--behind") || Has("--step-test") || Has("--four-test");
+        Behind = Has("--behind") || Has("--step-test") || Has("--four-test") || Has("--ride-test");
         CameraWatch = Has("--camera-watch") || Has("--four-test") && DisplayServer.GetName() == "headless";
         NoHud = Has("--no-hud");
         Msaa = Has("--msaa");

@@ -113,6 +113,12 @@ public sealed partial class HandTest : Node
                 goto Done;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--ride-test"))
+            {
+                await Ride();
+                goto Done;
+            }
+
             if (OS.GetCmdlineUserArgs().Contains("--behind-test"))
             {
                 await FromBehindHim();
