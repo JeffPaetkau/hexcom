@@ -10,7 +10,7 @@ like: `docs/look.md`.
 | Step | Script | What it does |
 | --- | --- | --- |
 | hi | `export_hi.py` (Blender) | Morgan's parts out of his .glb, in the game's axes |
-| heads | `heads.py`, `arms.py`, `prints.py` | eleven heads, bare arms and the tailor's dummy from MakeHuman (CC0); our camouflage and the guards' plain cloth |
+| heads | `heads.py`, `arms.py`, `prints.py`, `near.py` | eleven heads, bare arms and the tailor's dummy from MakeHuman (CC0); our camouflage and the guards' plain cloth; weave, creases and pores for close by |
 | cloth | `cut.py`, `tailor.py` (Blender), `hang.py`, `shell.py` | cuts jacket, combat shirt and T-shirt round the dummy, longer than he is; hangs them on him with his arms half way to the ready; carries the folds back to the rest pose, sews on hems and collar; measures the dressed man for the webbing |
 | gear | `mesh_gear.py` with `gear.py`, `weapons.py`, `sdf.py` | each helmet, plate, pack, coat and rifle meshed from its distance function; name `kit`, `weapons` or a piece to do only that |
 | low | `wrap.py`, `lowpoly.py` (Blender) | draws one closed skin over each of Morgan's own things (vest, belt, trousers, boots, knee pads, neckcloth), which are hundreds of loose pieces and opened holes when they were thinned; fewer triangles and an unfolding; stops if a piece loses its shape |
@@ -27,11 +27,15 @@ like: `docs/look.md`.
   garment comes out as scraps.
 - **The skeleton** is written twice and must agree: `rig.py` here, `Rig.cs` in the game.
 - **Colour**: clothes are baked in grey. `base.a` says what gives them their colour in `soldier.gdshader`: the army's print (1), its webbing colour (.5,
-  `SoldierBody.Webbing`), a man's skin (.12), or nothing (0: the colour is baked). `orm.a` is where dust settles. So another print, webbing or
+  `SoldierBody.Webbing`), a man's skin (.12), the skin of the kit's heads, whose colour is baked (.13), or nothing (0: the colour is baked). `orm.a` is where dust settles. So another print, webbing or
   amount of dirt needs no new bake.
 - **What moves by itself** (`--rigid` turns it off): vertex colour says how loosely a point hangs (r) and how near it is to the left elbow, the right one, a knee or hip (gba): `life()`
   in `wear.py`. `SoldierBody.Live` runs one spring a man and measures his joints; the shader lets pouches, pack and hem trail and deepens the folds
   (`creases_normal`: they run round the limb, others on every man) where he bends.
+- **From behind the shoulder** (0.5 m, 2 700 pixels a metre at 1080p) no baked sheet is fine enough: the kit has some 760 texels a metre. What is finer the shader adds while a pixel
+  covers less than 2.4 mm (weave, pores; `weave`, `grain`) or 9 mm (small creases; `crumple`), laid by `CUSTOM0`: `wear.pattern()`, metres on the cloth, not stretched. A mesh made anew in
+  the game must name that list again (`Hands.Threads`). `NEAR` in `lowpoly.py` says which pieces get more of the sheet than their size: helmet cover, collar, straps, heads. Pieces nobody
+  wears are left off the sheet. Cloth is dull all over (roughness .96) and lit by `diffuse_burley`: light wrapped round the folds made it wax.
 - **Nothing glows**, and no colour says whose side a man is on: the HUD does. He is told from the ground by light and dark: vest, helmet (`tone`) and boots
   are darker than his cloth.
 - **Hats**: the side turned to his head is left out of the mesh. A crown lower than his skull is taken for that side, and leaves a hole in it.
@@ -39,7 +43,7 @@ like: `docs/look.md`.
   there costs nothing; boxes came out torn. `lowpoly.py` shakes the vertices by 0.02 mm first, which cures it.
 - **Levels of detail**: three meshes of every piece, made by `lowpoly.py` (`carrier`, `carrier:1`, `carrier:2`), each closed, unfolded for itself and baked into its own tile of
   the sheet: thinning one mesh in the engine opened holes or stopped at the seams of its picture. `make_soldiers.gd` says at what size of a pixel they change over. The print
-  is laid by `wear.bolt()`, rolled round each limb and the same at every level, so nothing jumps. After a change look at every outfit at every level, from where it begins and
+  is laid by `wear.pattern()` as the sheet unfolds the garment, threads along the limb and at most 12 % stretched near by; farther levels ask the first, so nothing jumps. After a change look at every outfit at every level, from where it begins and
   from half as far: `SoldierDemo --level N` draws only that one, prints its triangles and puts its number in the picture's name.
 - **Webbing**: `gear.webbing()`, and `wear.laid()` for belts: every length of tape faded in its own way, pale where it is rubbed, stitched, dark in the gaps and not in the grooves.
 - **Armour** (`docs/pictures/future_a.webp` is the aim): `gear.composite()` paints it: edges scratched to the bare stuff, dust in the joints, bolts only where something is held. Plates

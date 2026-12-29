@@ -278,6 +278,9 @@ internal sealed class SoldierBody
         m.SetShaderParameter("webbing", Webbing(side));
         m.SetShaderParameter("lively", Lively);
         m.SetShaderParameter("creases", GD.Load<Texture2D>(Folder + "creases_normal.webp"));
+        foreach (string near in new[] { "weave", "crumple", "grain" }) m.SetShaderParameter(near + "_", GD.Load<Texture2D>(Folder + near + ".webp"));
+        m.SetShaderParameter("close_up", sheet is "worn" or "kit");
+        m.SetShaderParameter("slept_in", sheet == "kit" ? 0.45f : 1f);
         m.SetShaderParameter("tone", sheet == "kit" ? 0.72f : 1f);
         return Materials[key] = m;
     }

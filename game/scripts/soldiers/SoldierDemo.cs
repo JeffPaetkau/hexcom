@@ -316,7 +316,7 @@ public partial class SoldierDemo : Node3D
             var index = level == 0 ? arrays[(int)Mesh.ArrayType.Index].AsInt32Array() : Hands.Lods(from, s, from.SurfaceGetArrayLen(s)).OrderBy(l => l.Key.AsSingle()).ElementAt(level - 1).Value.AsInt32Array();
             arrays[(int)Mesh.ArrayType.Index] = index;
             all += index.Length / 3;
-            made.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            made.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, null, null, Hands.Threads(arrays));
         }
 
         Material?[] worn = Enumerable.Range(0, from.GetSurfaceCount()).Select(him.GetSurfaceOverrideMaterial).ToArray();

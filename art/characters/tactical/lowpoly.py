@@ -16,7 +16,7 @@ import rig as R  # noqa: E402
 BODY = {"jacket": 5000, "shirt": 4200, "tee": 5500}   # the weapons have none
 SIZE = {"kit": 1.0, "weapons": 1.0, "rifles": 1.0}     # the gear's share of the sheet's resolution against the body's
 SHARE = {1: .38, 2: .10}                                # "carrier:1": what is left of low_carrier for eight metres and beyond, and for play height
-FACE = 1.35                                             # and the heads'
+NEAR = dict(head_=1.35, hood=2.4, spine=1.5, visor_=1.4, tag=2., straps=1.6, collar=1.3, shells=1.2, arms_=1.4)   # more of the sheet for faces, and for what the camera behind his head has before it all the time
 
 
 def mesh(name, v, t):
@@ -145,7 +145,7 @@ for arg in args:
     bpy.ops.uv.smart_project(angle_limit=np.radians(74), island_margin=0, area_weight=.3, correct_aspect=False, scale_to_bounds=False)
     bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.average_islands_scale()
     bpy.ops.object.mode_set(mode="OBJECT"); n = len(me.polygons); piece = np.empty(n, np.int32); me.attributes["piece"].data.foreach_get("value", piece)
-    uv = np.empty(n * 6, np.float32); me.uv_layers["uv"].data.foreach_get("uv", uv); uv = calm(me, uv.reshape(n, 3, 2)); uv[piece > 0] *= SIZE.get(faction, 1); uv[np.isin(piece, [i for i, x in enumerate(names) if x.startswith("head_")])] *= FACE; me.uv_layers["uv"].data.foreach_set("uv", uv.ravel())
+    uv = np.empty(n * 6, np.float32); me.uv_layers["uv"].data.foreach_get("uv", uv); uv = calm(me, uv.reshape(n, 3, 2)); uv[piece > 0] *= SIZE.get(faction, 1); uv *= np.array([next((k for n, k in NEAR.items() if x.startswith(n)), 1.) for x in names])[piece][:, None, None]; me.uv_layers["uv"].data.foreach_set("uv", uv.ravel())
     bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.uv.pack_islands(margin=[.0016, .002 if faction == "kit" else .006, .003 if faction == "kit" else .010][level], margin_method="FRACTION", rotate=True, shape_method="CONVEX")
     bpy.ops.object.mode_set(mode="OBJECT"); me.uv_layers["uv"].data.foreach_get("uv", ravel := np.empty(n * 6, np.float32)); uv = ravel.reshape(n, 3, 2)
     v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", v); t = np.empty(n * 3, np.int32); me.loops.foreach_get("vertex_index", t)

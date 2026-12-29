@@ -294,11 +294,20 @@ def hood():
         x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; g = bowl(p); c = (np.abs((z + .0455) / .0265) ** 3 + np.abs((y - 1.757) / .0315) ** 3) ** (1 / 3) * .0275 - .0275
         return np.maximum.reduce([pads(p, n), step(x - .1172) * step(c + .0075), 1. * (np.abs(y - 1.838 - .05 * (z + .05)) < .0082) * (np.abs(z + .046) < .0434) * (g > .0022) * (x > .06), 1. * (stroke(z, y, wire) < .0042) * (g > .0012) * (x > .042) * (z < .040), 1. * (x < .0180) * (np.abs(y - 1.848) < .0170) * (g > .0050) * (z < -.1)])
     def bolts(p, n): x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; return np.max([step(.0043 - np.hypot(z - a, y - b)) for a, b in ((-.010, 1.824), (.026, 1.832), (-.030, 1.888))], 0) * (x > .04)
-    base = composite(rgb=(.47, .47, .47), dark=dark, bolts=bolts, printed=True, dust=.30); plain_ = composite(rgb=(.265, .250, .190), dust=.30)
+    base = composite(rgb=(.47, .47, .47), dark=dark, bolts=bolts, printed=True, dust=.30); plain_ = composite(rgb=(.265, .250, .190), bare=(.36, .34, .285), dust=.30)
 
-    def paint(p, n, g):     # the shell is sprayed in the pattern of his clothes; what is screwed on came in plain olive
+    def cover(p, n, g, c):
+        """The print is on a cover of cloth drawn over the shell: panels sewn together with a pale thread, rubbed pale over every edge and greasy beside it. Nothing flakes off cloth."""
+        x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; out, deep = edge(g, p, .0040), edge(g, p, .0090); big, mid, fine = fbm(p, .060), fbm(p + 5, .018), noise(p, .0030)
+        crown = np.maximum(x - .036 - .06 * np.clip(-z - .07, -.05, .08), 1.872 - y - .5 * np.clip(z, 0, .1)) + .012; panel = np.where(x > .045, stroke(z, y, side), 9.); hem = outline(y, z, edge_) + .0085
+        seam = np.minimum(np.abs(crown) + 9 * (y < 1.87), panel); run = np.where(np.abs(hem) < .003, z + p[:, 0], y + z * .8 + x * .6); two = np.minimum(np.abs(seam - .0036), np.abs(hem))
+        thread = step(.00036 - two, .0003) * (np.mod(run, .0030) < .0021); v = .47 * (1 + .10 * big + .09 * mid + .04 * fine) * (1 + .30 * np.clip(out * 4, 0, 1)) * (1 - .42 * np.clip((-deep - .010) * 8, 0, 1)) * (1 - .38 * np.exp(-(seam / .0016) ** 2)) * (1 - .12 * np.exp(-(seam / .007) ** 2))
+        return dict(rgb=np.clip(v * (1 + .30 * thread), 0, 1)[:, None] * np.ones(3), rough=np.full(len(p), .93), metal=np.zeros(len(p)), dye=np.ones(len(p)), dust=c["dust"])
+
+    def paint(p, n, g):     # what is screwed on came in plain olive
         c = base(p, n, g); k = plain_(p, n, g); x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; own = ((x > .1035) & (outline(y, z, frame) < .004) | (z > .043) & (np.abs(y - 1.808) < .028) & (x < .046)) & (c["dye"] > 0)
-        for q in c: m = own[:, None] if c[q].ndim > 1 else own; c[q] = np.where(m, k[q], c[q])
+        hard = np.maximum(dark(p, n), bolts(p, n)) > .3; s = cover(p, n, g, c)
+        for q in c: m = own[:, None] if c[q].ndim > 1 else own; h = hard[:, None] if c[q].ndim > 1 else hard; c[q] = np.where(m, k[q], np.where(h, c[q], s[q]))
         return c
     return Piece(f, (-.140, 1.645, -.225), (.140, 1.930, .075), paint, {"Head": 1}, 3600, .0021, field=headf, covers=lambda p: (bowl(p) < -.008) & (outline(p[:, 1], p[:, 2], edge_) < -.012))
 
@@ -829,9 +838,11 @@ def flask(s):
 
 def kit():
     """Everything that is not cloth cut and sewn or one of Morgan's own things: both armies' helmets and what hangs on them, webbing, packs and heads."""
-    return {"pot": helmet(False, True, mount=False), "pot_bare": helmet(False, False), "straps": straps(), "gaiter": balaclava(True),
+    worn = {n for _, parts in WEARS.values() for n in parts}
+    every = {"pot": helmet(False, True, mount=False), "pot_bare": helmet(False, False), "straps": straps(), "gaiter": balaclava(True),
             "goggles_up": goggles(True), "glasses": glasses(), "hood": hood(), "visor_down": visor(False), "visor_up": visor(True), "mandible": mandible(), "spine": spine(.023, shirtf), "undervest": undervest(), "shells": shells(), "arms_": arms_(), "legs": legs(), "holds": holds(), "web_belt": web_belt(), "drum": drum(), "greatcoat": greatcoat(), "closure": closure(), "halfmask": halfmask(), "breast": breast(), "garrison": garrison(), "collar": collar(), "key": key_(), "torch": torch(), "roll": roll(), "flask_r": flask(1), "flask_l": flask(-1), **{f"tag{k}": tag(str(k), t) for k, t in zip(range(1, 7), (.05, -.07, .11, -.03, .08, -.12))}, "field_cap": field_cap(), "knit": knit(), "beret": beret(), "rig": rig_(), "belt": belt(), "ruck": ruck(back=jacketf), "radio": radio(-.13, 1.40),
             "rig_tee": rig_("off"), "belt_tee": belt("off"), "waist": waistband("off"), "tails_b": tails("enemy"), **{f"head_{k}": Head(k) for k in HEADS}}
+    return {n: p for n, p in every.items() if n in worn}
 
 
 COAT = ["greatcoat", "closure", "breast", "garrison"]
