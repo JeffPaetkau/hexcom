@@ -84,6 +84,18 @@ public sealed partial class HandTest
     /// <summary>Saving a picture takes longer than a frame: either it is measured or it is looked at.</summary>
     private static bool Filmed => OS.GetCmdlineUserArgs().Contains("--ride-film");
 
+    /// <summary>Every frame of the straight ways, and of it only the piece round his head, as it is on the screen: whether cloth shimmers shows in no single picture. With --fixed-fps 60, or he is steps further by the next.</summary>
+    private static bool Every => OS.GetCmdlineUserArgs().Contains("--ride-every");
+
+    private void Cut(int id, string name)
+    {
+        var image = GetViewport().GetTexture().GetImage();
+        var (w, h) = (image.GetWidth(), image.GetHeight());
+        var side = h / 2;
+        var at = _camera.Lens.UnprojectPosition(_cast.Of(id)!.Figure.HeadTop) * (w / GetViewport().GetVisibleRect().Size.X);
+        image.GetRegion(new(Math.Clamp((int)at.X - side / 2, 0, w - side), Math.Clamp((int)at.Y - side / 5, 0, h - side), side, side)).SaveJpg(System.IO.Path.Combine(_folder, name + ".jpg"), 0.97f);
+    }
+
     private async Task Next()
     {
         if (_intent.Offer is null && _intent.Open) await Press(Key.Backspace);
@@ -108,6 +120,7 @@ public sealed partial class HandTest
             {
                 await Ridden(me.Id);
                 if (n % 40 == 20 && Filmed) await Film($"ride-{off:0}-{n / 40}");
+                if (Every) Cut(me.Id, $"every-{off:0}-{n:000}");
                 rest = _intent.Walking || n < 20 || Engine.GetProcessFrames() - body.MovedOn < 2 ? 0 : rest + 1;
             }
             Button(Key.W, false);
