@@ -44,7 +44,8 @@ public sealed partial class HeadCamera : ILensHolder
     private float _hurry;
     private Vector2 _shown;
     private float _pace, _climbs;
-    private Glide _over;
+    private Glide _over, _threads;
+    private Crossing? _hole;
     private LensPose _pose;
 
     public HeadCamera(TacticalCamera camera, SiteView site) => (_camera, _site, _solids) = (camera, site, new Solids(site, fences: true));
@@ -246,7 +247,9 @@ public sealed partial class HeadCamera : ILensHolder
         // Getting over something his head goes up, down and forward within a second: the lens stands back from that, a little higher, and on the side it was.
         _climbs = him.Climbs ? 0.5f : _climbs - quick;
         _over.To(_climbs > 0 ? 1f : 0f, 0.35f, quick);
-        if (_climbs <= 0) _aside.To(Side(false), 0.25f, quick);
+        if (him.Through is not null) _hole = him.Through;
+        _threads.To(him.Through is not null ? 1f : 0f, 0.35f, quick);
+        if (_climbs <= 0 && him.Through is null) _aside.To(Side(false), 0.25f, quick);
         // What will be behind him in half a second it draws in for now, and comes out again slowly.
         var room = Reach;
         var turn = Mathf.AngleDifference(_yaw.Now, Wanted(him));
@@ -343,13 +346,31 @@ public sealed partial class HeadCamera : ILensHolder
         (aside, back) = (_shown.X, _shown.Y);
         beside = head + right * aside + Vector3.Up * (_above.Now + Heave);
         var at = beside - ahead * back;
+        var threads = _hole is not null && _threads.Now > 0.01f;
+        if (threads) at = at.Lerp(Thread(him, _hole!, at.Y), Mathf.Clamp(_threads.Now, 0f, 1f));
         at.Y = Mathf.Max(at.Y, _site.GroundAt(at.X, at.Z) + 0.15f);
         // So near it is as good as in his head, and he is not in the picture; not in and out on every post he passes.
-        var inside = _within = new Vector2(aside, back).Length() < (_within ? 0.38f : 0.27f);
+        var inside = _within = !(threads && _threads.Now > 0.3f) && new Vector2(aside, back).Length() < (_within ? 0.38f : 0.27f);
         Cover(him, inside);
         // His own head goes with it.
         him.Figure.Looks = Aims ? null : Mathf.RadToDeg(_glance.Now + _neck.Now);
         return new LensPose(at, Mathf.Wrap(yaw, -Mathf.Pi, Mathf.Pi), _pitch.Now + 0.2f * _over.Now, FieldOfView + _wide.Now, NearPlane);
+    }
+
+    /// <summary>
+    /// Through a window there is no room behind his head, and the lens would be out before him. It comes after him instead, a good metre behind his body and
+    /// through the middle of the opening.
+    /// </summary>
+    private static Vector3 Thread(Actor him, Crossing hole, float height)
+    {
+        var way = (hole.To - hole.From) with { Y = 0 };
+        var metres = Mathf.Max(0.1f, way.Length());
+        way /= metres;
+        var gone = Mathf.Clamp((Stands(him) - hole.From).Dot(way), 0f, metres);
+        var along = gone - Mathf.Lerp(1.15f, Back, Mathf.SmoothStep(0.6f, 1f, gone / metres));
+        var near = 1f - Mathf.Clamp((Mathf.Abs(along - hole.Middle * metres) - 0.35f) / 0.5f, 0f, 1f);
+        var place = hole.From + way * along + new Vector3(-way.Z, 0, way.X) * hole.Slide;
+        return place with { Y = Mathf.Lerp(height, hole.From.Y + hole.Height!.Value + hole.Clear * 0.6f, near) };
     }
 
     /// <summary>Seen from his own eyes he is not in the picture.</summary>

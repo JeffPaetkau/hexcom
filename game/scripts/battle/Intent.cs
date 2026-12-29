@@ -237,6 +237,7 @@ public sealed partial class Intent : Node
 
     public bool Give(Order order)
     {
+        if (order is MoveOrder) Stepping = false;
         if (!Open || _referee.Busy) return false;
         var plan = _survey.Plan(order);
         if (!plan.Allowed)

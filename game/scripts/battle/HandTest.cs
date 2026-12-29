@@ -52,6 +52,12 @@ public sealed partial class HandTest : Node
         try
         {
             await Frames(30);
+            // Asked, or at the end: what the rest of this would answer or shut is what is to be looked at.
+            if (OS.GetCmdlineUserArgs().Contains("--dot") && _referee.Battle.Phase is (Phase.Over or Phase.Reaction))
+            {
+                await Things();
+                goto Done;
+            }
             if (_hud.PageOpen)
             {
                 Check("the briefing is up", true);

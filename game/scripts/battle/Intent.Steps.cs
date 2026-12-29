@@ -72,6 +72,9 @@ public sealed partial class Intent
     /// <summary>Where he faces when all is done that was ordered.</summary>
     public float? Faces => _referee.Busy || Me is not { } me ? null : (float)me.Facing;
 
+    /// <summary>He goes hex by hex by the keys, and not a whole way he was sent.</summary>
+    public bool Stepping { get; private set; }
+
     public bool TurnsByKey => _byKey && Me is { } me && _cast.Of(me.Id) is { Even: not null };
 
     /// <summary>His body may come along: he has a point for it, does nothing else, and watches over nothing that a turn would end.</summary>
@@ -246,6 +249,7 @@ public sealed partial class Intent
         var from = Me!;
         var (heading, at) = (Way(from) + Aside(step.Way), Level(from.Hex));
         if (!Give(step.Plan.Order)) return false;
+        Stepping = true;
         // Whoever goes aside sets out ahead on a new line, and the other way about.
         LineOf(step.Way == StepWay.Ahead ? StepWay.Left : StepWay.Ahead).Forget();
         LineOf(step.Way).Went(heading, Level(step.To) - at);

@@ -102,7 +102,10 @@ public sealed partial class Look : Node
         if (_whom != him.Id) _settles = 0.8f;
         var arrives = _settles > 0 && hand == Vector2.Zero && aims is null && Mathf.Abs(Bearings.Difference(_head.Line.Bearing, him.Bearing)) > 1f;
         if (arrives) _settles -= delta;
-        if (_whom != him.Id || arrives || aims is not null && !Strayed)
+        // Sent a whole way he turns at every corner of it, and the lens goes with him as it does while others act: held to his neck it would be dragged round.
+        var sent = !_intent.Stepping && Engine.GetProcessFrames() - him.MovedOn < 3;
+        if (sent) _settles = 0.8f;
+        if (_whom != him.Id || arrives || sent || aims is not null && !Strayed)
         {
             _whom = him.Id;
             var (bearing, tilt) = _head.Line;

@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using Hexcom.Game.Interface;
+using Hexcom.Rules;
 using Hexcom.Rules.Battles;
 
 namespace Hexcom.Game.Play;
@@ -40,6 +41,7 @@ public sealed partial class HandTest
     private async Task ByMouse()
     {
         if (OS.GetCmdlineUserArgs().Contains("--aim")) { await ByTheDot(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--dot")) { await Things(); return; }
         await Frames(90);
         var me = _referee.View.Active!;
         Check("on our turn the mouse looks, and what is meant is in the middle", _look.Caught && _hud.Caught && !_hud.CursorOnInterface && _hud.Cursor.DistanceTo(GetViewport().GetVisibleRect().Size / 2) < 1, $"{_look.Caught} {_hud.Cursor}");
@@ -197,5 +199,121 @@ public sealed partial class HandTest
         await Told();
         Check("a click fires", me.Record.Shots > shots || refused is not null, $"{me.Record.Shots - shots} shots, {refused}");
         if (_intent.Mode != Mode.Move) await Press(Key.Escape);
+    }
+
+    /// <summary>The hand brings a place under the dot.</summary>
+    private async Task LookAt(Vector3 at)
+    {
+        for (var i = 0; i < 5; i++)
+        {
+            var way = at - _camera.Lens.GlobalPosition;
+            await LookBy(Bearings.Difference(LensBearing, Mathf.RadToDeg(Mathf.Atan2(way.X, -way.Z))), Mathf.RadToDeg(-Mathf.Atan2(way.Y, new Vector2(way.X, way.Z).Length()) - Mathf.Asin(_camera.Lens.GlobalBasis.Z.Y)), 8, 6);
+        }
+    }
+
+    /// <summary>Turned by an order and not by a key, he looks where he did: the hand brings the lens before him again.</summary>
+    private async Task Straight(int id)
+    {
+        if (_look.Heading is { } now) await LookBy(Bearings.Difference(now, _cast.Of(id)!.Wanted), 0);
+    }
+
+    private async Task Press1()
+    {
+        Button(MouseButton.Left, true);
+        await Frames(2);
+        Button(MouseButton.Left, false);
+    }
+
+    private async Task Facing(Vector3 at)
+    {
+        var me = _referee.View.Active!;
+        var toward = Bearings.From(_cast.Of(me.Id)!.Feet, at);
+        if (Math.Abs(Bearings.Difference((float)me.Facing, toward)) > 20) { _intent.Give(new TurnOrder(toward)); await Told(); }
+        await Frames(80);
+    }
+
+    /// <summary>With --dot: whatever the scenario has near him, brought under the dot and clicked; and the question and the end, which want the pointer.</summary>
+    private async Task Things()
+    {
+        var battle = _referee.Battle;
+        if (battle.Phase == Phase.Over)
+        {
+            await Frames(200);
+            Check("at the end the pointer is there", !_look.Caught && !_hud.Caught, $"page {_hud.PageOpen}");
+            return;
+        }
+        if (battle.Phase == Phase.Reaction)
+        {
+            for (var i = 0; i < 400 && _intent.Offer is null; i++) await Frames(1);
+            await Frames(40);
+            Check("asked for a reaction he has the pointer", _intent.Offer is not null && !_look.Caught && !_hud.Caught, $"{_intent.Offer is not null} {_look.Caught}");
+            await Film("dot-asked");
+            await ToSignal(GetTree().CreateTimer(0.4), SceneTreeTimer.SignalName.Timeout);
+            await Press(Key.Space);
+            await Told();
+            await Frames(60);
+            Check("and on our turn the mouse looks again", _look.Caught || _intent.Offer is not null);
+            return;
+        }
+        await Frames(90);
+        var me = _referee.View.Active!;
+        if (_stage.Mission is { Core: CoreState.InPlace } && _referee.Battle.Site.Places.First(p => p.Kind == Hexcom.Rules.Sites.PlaceKind.Objective) is var place && battle.Plan(new UseOrder(place.Id)).Allowed)
+        {
+            var at = battle.Field.Stand(Hex.At(place.At.X, place.At.Z)).ToVector();
+            await Facing(at);
+            for (var up = 0f; up < 1.6f && _intent.Direct is null; up += 0.25f) await LookAt(at + Vector3.Up * up);
+            Check("the core is under the dot", _intent.Direct is { Order: UseOrder }, $"{_intent.HoverPlace?.Id} {_intent.Direct}, {_cast.Of(me.Id)!.Feet} for {at}");
+            await Film("dot-core");
+            await Press1();
+            await Told();
+            Check("and a click takes it", battle.Mission.Core == CoreState.Carried, $"{battle.Mission.Core}");
+        }
+
+        for (var turns = 0; turns < 4; turns++)
+        {
+            me = _referee.View.Active!;
+            var reach = _referee.View.Reach(me, _intent.Pace);
+            var ways = reach.All.Where(x => x.Cost <= me.Ap).Select(x => reach.PathTo(x.Hex)).Where(p => p.Count > 1 && p[^1].Kind == Hexcom.Rules.Grounds.StepKind.Doorway && battle.Site.Doors.Any(d => d.Id == p[^1].Door) && !battle.Field.IsOpen(p[^1].Door ?? "")).OrderBy(p => p.Count).ToList();
+            if (ways.Count == 0) { if (turns < 3) await Next(); continue; }
+            var (before, door) = (ways[0][^2].Hex, battle.Site.Doors.First(d => d.Id == ways[0][^1].Door));
+            if (before != me.Hex) { _intent.Give(new MoveOrder(before, _intent.Pace)); await Told(); }
+            if (_referee.View.Active != me || me.Hex != before) continue;
+            var middle = new Vector3((float)(door.A.X + door.B.X) / 2, 0, (float)(door.A.Z + door.B.Z) / 2);
+            middle.Y = _cast.Of(me.Id)!.Feet.Y + 1.1f;
+            await Facing(middle);
+            await LookAt(middle);
+            Check("a door is under the dot", _intent.Direct is { Order: DoorOrder o } && o.DoorId == door.Id, $"{_intent.HoverDoor} {_intent.Direct} for {door.Id}, {me.Ap} points");
+            await Film("dot-door");
+            await Press1();
+            await Told();
+            Check("and a click opens it", battle.Field.IsOpen(door.Id) || battle.Plan(new DoorOrder(door.Id)) is { Allowed: false });
+            break;
+        }
+
+        foreach (var (key, kind, name) in new[] { (Key.G, GrenadeKind.Frag, "grenade"), (Key.T, GrenadeKind.Smoke, "smoke"), (Key.N, GrenadeKind.Gas, "gas") })
+        {
+            bool Has() => _referee.View.Active is { } a && a.Ap >= 45 && (kind == GrenadeKind.Frag ? a.Grenades : kind == GrenadeKind.Smoke ? a.Smokes : a.Gases) > 0;
+            for (var i = 0; i < 6 && !Has() && battle.Phase != Phase.Over; i++) await Next();
+            if (!Has()) { GD.Print($"hand: nobody has {name} and the points for it"); continue; }
+            me = _referee.View.Active!;
+            await Press(key);
+            await Frames(60);
+            Check($"{name} in his hand, the mouse still looks", _intent.Mode == Mode.Grenade && _look.Caught, $"{_intent.Mode} {_intent.Selected}");
+            var feet = _cast.Of(me.Id)!.Feet;
+            var body = _cast.Of(me.Id)!.Bearing;
+            foreach (var far in from metres in new[] { 9f, 12f, 7f, 15f } from side in new[] { 0f, 25f, -25f, 45f, -45f } select feet + Bearings.Ahead(body + side) * metres)
+            {
+                await LookAt(far with { Y = _intent.PlaceOf(Hex.At(far.X, far.Z)).Y });
+                if (_intent.Cursor is { } c && battle.Plan(_intent.ThrowAt(c)).Allowed) break;
+            }
+            var where = _intent.Cursor;
+            Check($"and the {name} goes where the dot is", where is { } w && battle.Plan(_intent.ThrowAt(w)).Allowed, $"{where}");
+            await Film($"dot-{name}");
+            var thrown = battle.Log.OfType<GrenadeThrown>().Count();
+            await Press1();
+            await Told();
+            Check("at a click", battle.Log.OfType<GrenadeThrown>().Count() == thrown + 1);
+            if (_intent.Mode != Mode.Move) await Press(Key.Escape);
+        }
     }
 }
