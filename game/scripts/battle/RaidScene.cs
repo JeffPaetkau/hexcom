@@ -370,6 +370,7 @@ public partial class RaidScene : Node3D
         _intent = new Intent(_referee, _stage, _survey, _cast, _camera, _site, _hud, _footing) { WalkLeft = _playback.WalkLeft, Hands = !_asked.Unattended || _asked.HandTest, Stops = (from, way) => _head.Holding ? solids.First(from, way, 250f) : null };
         AddChild(_intent);
         _playback.Played += _intent.Heed;
+        _playback.WouldStop = _intent.WouldStop;
         _intent.Aimed += target =>
         {
             // Once the panel is up: what it covers can neither be seen nor clicked.

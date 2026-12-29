@@ -11,7 +11,7 @@ namespace Hexcom.Game.Play;
 // For --ride-test: how the picture behind his head travels, frame by frame, while he is walked, tapped along and turned. It wants a screen, or --fixed-fps.
 public sealed partial class HandTest
 {
-    private sealed record Moment(double Took, Vector3 At, float Yaw, float Pitch, float Wide, float Body, Vector3 Feet, Vector3 Stands, (float Behind, float Going, float Clock) Gathers, Vector3 Head, string Lens);
+    private sealed record Moment(double Took, Vector3 At, float Yaw, float Pitch, float Wide, float Body, Vector3 Feet, Vector3 Stands, (float Behind, float Going, float Clock) Gathers, Vector3 Head, string Lens, int Works, (double Waited, double Worked) Rules, string? Waits);
 
     private readonly List<Moment> _ride = new();
     private double _tookLast = 1 / 60.0;
@@ -25,7 +25,7 @@ public sealed partial class HandTest
             var lens = _camera.Lens;
             var ahead = -lens.GlobalBasis.Z;
             // At this signal everything stands as the frame before left it, and so it is that one's time.
-            _ride.Add(new(_tookLast, lens.GlobalPosition, Mathf.RadToDeg(Mathf.Atan2(ahead.X, -ahead.Z)), Mathf.RadToDeg(Mathf.Asin(-ahead.Y)), lens.Fov, _cast.Of(id)!.Bearing, _cast.Of(id)!.Feet, _cast.Of(id)!.Figure.Node.GlobalPosition, _cast.Of(id)!.Figure.Node is Hexcom.Game.Soldiers.Soldier man ? man.Gathers : default, _cast.Of(id)!.Figure.HeadTop, ((_camera.Holder as HeadCamera)?.Stand ?? "") + (_cast.Of(id)!.Figure as SoldierFigure)?.Given() + $" {_playback.LastPlayed} {(_referee.Busy ? "rules at work" : "")} {(_intent.Open ? "open" : "")}"));
+            _ride.Add(new(_tookLast, lens.GlobalPosition, Mathf.RadToDeg(Mathf.Atan2(ahead.X, -ahead.Z)), Mathf.RadToDeg(Mathf.Asin(-ahead.Y)), lens.Fov, _cast.Of(id)!.Bearing, _cast.Of(id)!.Feet, _cast.Of(id)!.Figure.Node.GlobalPosition, _cast.Of(id)!.Figure.Node is Hexcom.Game.Soldiers.Soldier man ? man.Gathers : default, _cast.Of(id)!.Figure.HeadTop, ((_camera.Holder as HeadCamera)?.Stand ?? "") + (_cast.Of(id)!.Figure as SoldierFigure)?.Given() + $" {_playback.LastPlayed} {(_referee.Busy ? "rules at work" : "")} {(_intent.Open ? "open" : "")}", _referee.Works, _referee.Took, _playback.WaitsFor(id)));
             _tookLast = GetProcessDeltaTime();
         }
     }
@@ -50,6 +50,7 @@ public sealed partial class HandTest
         var yaw = r.Max(m => Math.Abs(Bearings.Difference(r[0].Yaw, m.Yaw)));
         GD.Print($"ride: {what}: {r.Count} frames of {1000 * r.Average(m => m.Took):0.0} ms, longest {1000 * r.Max(m => m.Took):0}; {mean:0.00} m/s under way, least {100 * least:0} % of it, {under.Count(v => v < 0.6 * mean)} frames under 60 %; "
             + $"jolt 95% {At(jolt, 0.95):0} most {At(jolt, 1):0} m/s2; turned {yaw:0.0} deg, fastest {spin.Max(Math.Abs):0} deg/s, whirl 95% {At(whirl, 0.95):0} most {At(whirl, 1):0} deg/s2; nod {r.Max(m => m.Pitch) - r.Min(m => m.Pitch):0.0}, wider {r.Max(m => m.Wide) - r.Min(m => m.Wide):0.0}");
+        if (what.StartsWith("held W")) Halts(r, usual);
         float Fast(Func<Moment, Vector3> of, int i) => ((of(r[i]) - of(r[i - 1])) with { Y = 0 }).Length() / (float)Math.Max(1e-4, r[i].Took);
         // The same of his body by itself, without what the lens adds or takes.
         var body = Enumerable.Range(first + 1, last - first + 1).Select(i => Fast(m => m.Stands, i)).ToList();
