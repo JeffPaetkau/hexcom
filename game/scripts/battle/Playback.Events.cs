@@ -109,6 +109,8 @@ public sealed partial class Playback
     {
         var knew = e is ContactChanged change ? _stage.Best(change.Subject) : null;
         _stage.Apply(e);
+        // Whoever stands there scratching himself has left it off when any of this is seen or heard.
+        if (e is ShotFired or ShotGlimpsed or GrenadeThrown or GrenadeBurst or Hurt or WentDown or Knifed or Reacted or Stared or Coughing || e is Stepped step && !_stage.IsOurs(step.Soldier)) Hexcom.Game.Soldiers.Soldier.Stir();
 
         switch (e)
         {
@@ -344,11 +346,20 @@ public sealed partial class Playback
     private void Call(Actor caller, Channel channel, bool ours, bool begins = false, float? gain = 0f)
     {
         caller.Figure.Do(Deed.Call, 1f);
+        // One of the others puts a hand to his ear, another one every time.
+        if (ours && channel == Channel.Radio)
+        {
+            var others = _stage.Own.Select(o => _cast.Of(o.Id)).Where(a => a is { Down: false } && a != caller).ToList();
+            for (var i = 0; i < others.Count; i++)
+                if (others[(i + _heard) % others.Count]!.Figure.Hears()) break;
+            _heard++;
+        }
         if (!ours) Sign = "enemy calls";
         if (gain is { } loud) Ear?.PlayAt(channel == Channel.Shout ? Cue.Shout : begins ? Cue.CallBegun : ours ? Cue.RadioOurs : Cue.RadioTheirs, caller.Chest, loud);
         _hud.Pop(caller.Figure.HeadTop, channel == Channel.Shout ? "Shouts" : "On the radio", PopKind.Note);
     }
 
+    private int _heard;
     private double _talked = -1;
 
     /// <summary>Whether what is said on their radio at that moment is played by itself, so that a voice besides would be one too many.</summary>

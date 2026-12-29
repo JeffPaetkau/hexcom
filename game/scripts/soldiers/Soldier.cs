@@ -404,6 +404,7 @@ public partial class Soldier : Node3D
         Cancel();
         _target = null; _driven = false; _gait.Stop(); _dying = null;
         _fallen = new FallMotion(body, _solver);
+        LeaveOff();
         _motion = null;
     }
 
@@ -673,6 +674,7 @@ public partial class Soldier : Node3D
         Pose p = _pose;
 
         if (_fallen == null) Live(ref p, life);
+        if (_fallen == null) Moments(ref p, life);
         if (_motion is { } now) now.Shape(this, ref p);
         TurnAShoulder(ref p);
         Curb(ref p, dt);

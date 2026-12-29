@@ -114,6 +114,10 @@ public sealed class SoldierFigure : IFigure
 
     public Func<Vector3?>? Beside { set => _soldier.Beside = value; }
 
+    public bool OnWatch { set => _soldier.OnWatch = value; }
+
+    public bool Hears() => _soldier.Hears();
+
     public float? Looks { set => _soldier.Looks = value; }
 
     /// <summary>Another man is close by: so far to the side, his shoulders turned so much (1: to his left), his boots lifted so high.</summary>

@@ -161,6 +161,7 @@ public sealed partial class Cast : Node3D
             actor.Figure.Feel(actor.Side == Side.Player
                 ? _stage.Fighting ? Alertness.Combat : Alertness.Alert
                 : _stage.Best(actor.Id)?.Mind.Alertness ?? Alertness.Wary);
+            actor.Figure.OnWatch = _stage.OwnOf(actor.Id) is { Held: not null };
             var how = How(actor);
             if (how == actor.Showing) continue;
             actor.Figure.Show(how, atOnce ? 0f : how == Showing.Hidden && actor.Side == Side.Player ? 0.8f : FadeSeconds / Speed);

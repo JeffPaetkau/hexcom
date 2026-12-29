@@ -83,7 +83,7 @@ public partial class Soldier
 
     public override void _EnterTree() => Ways.Comes(this);
 
-    public override void _ExitTree() => Ways.Goes(this);
+    public override void _ExitTree() { Ways.Goes(this); LeaveOff(); }
 
     /// <summary>For checks and pictures: that one, wherever he is.</summary>
     internal void Stay(int way) => (Way, _wayAt, _wayStance) = (way, Ground0, Stance);
