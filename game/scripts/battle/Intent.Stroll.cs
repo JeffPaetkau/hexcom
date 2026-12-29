@@ -75,6 +75,51 @@ public sealed partial class Intent
         return new StrideOrder(Mathf.PosMod(Way(me) + off, 360f), metres, gait, Facing: Way(me));
     }
 
+    /// <summary>The door he has just opened with the key, to go in at as long as it is held.</summary>
+    private (int Who, string Door, int From)? _enters;
+
+    /// <summary>The shut door a step would take him through, if he can open it from where he is.</summary>
+    private string? OpensTo(NextStep step)
+        => step.Plan is { Door.DoorId: var door, Move.Steps: [.., { Kind: StepKind.Doorway }] } && !_field.IsOpen(door) && _survey.Plan(new DoorOrder(door)).Allowed ? door : null;
+
+    /// <summary>
+    /// The same door for the same key, and then on by hand: sent to the hex behind it he was walked to its middle, wherever he had looked, and stood there with
+    /// the key still down.
+    /// </summary>
+    private bool Enters(Soldier me, string door)
+    {
+        var had = me.Ap;
+        if (!Give(new DoorOrder(door))) return false;
+        _enters = (me.Id, door, had);
+        return true;
+    }
+
+    /// <summary>The door is open and nothing has come of it that he should stand still for: on, if the key is still down.</summary>
+    private void GoesIn()
+    {
+        if (_enters is not { } to) return;
+        if (Keys is not { } off) { _enters = null; return; }
+        if (!Open || _referee.Busy || Offer is not null) return;
+        _enters = null;
+        if (Me is not { } me || me.Id != to.Who || Mode != Mode.Move || !_field.IsOpen(to.Door)) return;
+        _edges.Forget();
+        _from = to.From;
+        Goes(me, off, false, true);
+    }
+
+    private readonly Edges _edges = new();
+
+    /// <summary>How far the nearest wall is from his feet when he stands at a place; what he could climb over is none, nor a door.</summary>
+    public Func<Vector3, float>? ToWall { get; init; }
+
+    /// <summary>The same piece, led past an edge he would touch. The price is that of the metres he walks, wherever they take him.</summary>
+    private StrideOrder Past(Soldier me, StrideOrder piece)
+    {
+        if (ToWall is not { } wall) return piece;
+        var at = _field.Stand(me.Where);
+        return piece with { Bearing = _edges.Lead(at.X, at.Z, piece.Bearing, piece.Metres, (x, z) => wall(new Vector3((float)x, (float)at.Y, (float)z))) };
+    }
+
     /// <summary>The window has lost the keys. Let go of in another one, a key is never told to have come up, and he would walk until his points were gone.</summary>
     public void LetGo()
     {
@@ -162,7 +207,8 @@ public sealed partial class Intent
     /// <param name="on">It is the walk he was on already.</param>
     private bool Goes(Soldier me, float off, bool pressed, bool on = false)
     {
-        var order = Piecewise(me, off);
+        if (!on) _edges.Forget();
+        var order = Past(me, Piecewise(me, off));
         if (_survey.Plan(order) is not { Allowed: true }) return false;
         if (pressed) Sound.Instance?.Play(Cue.Tick);
         (_from, _against, StoppedBy, Strolling, Stepping) = (on ? _from : me.Ap, false, "", true, true);
@@ -198,6 +244,8 @@ public sealed partial class Intent
     {
         if (!Strolling)
         {
+            GoesIn();
+            if (Strolling) return;
             // A question to the player came in between, and in the rules no time has gone by. With the key still down he goes on, and what a guard has begun meanwhile
             // lands where he is by then; halted he would have to take it standing. Else they are told it is over, or they take the next walk for the same one.
             if (_owes is { } whose && Open && !_referee.Busy && Offer is null)
@@ -256,7 +304,7 @@ public sealed partial class Intent
             var wants = (next.Gait == Gait.Run ? RunsLead : Lead) - left;
             if (wants < Least) return;
             // All that is wanting at once: a piece of one length for each time round was too slow as soon as the frames took long.
-            next = next with { Metres = Math.Min(wants, 0.25f) };
+            next = Past(_referee.Battle.Active, next with { Metres = Math.Min(wants, 0.25f) });
             if (Open) Shut();
             _referee.Stride(next, _far);
             return;

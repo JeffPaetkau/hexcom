@@ -101,6 +101,23 @@ public sealed class Solids : IRoom
         return near;
     }
 
+    /// <summary>
+    /// How far the nearest wall is from a place on the ground, or whatever else is too high to climb over: up to half a metre, further off it is only more than
+    /// that. Doors are left out, open or shut: at a shut one he is to come to a stand and not to be led off it.
+    /// </summary>
+    public float ToWall(Vector3 at)
+    {
+        var nearest = 0.6f;
+        if (!_cells.TryGetValue((Mathf.FloorToInt(at.X / Cell), Mathf.FloorToInt(at.Z / Cell)), out var here)) return nearest;
+        foreach (var box in here)
+        {
+            if (box.Door is not null || box.High < at.Y + 1.25f || box.Low > at.Y + 1.7f) continue;
+            var off = new Vector2(at.X, at.Z) - box.Middle;
+            nearest = Math.Min(nearest, new Vector2(Mathf.Max(0, Math.Abs(off.Dot(box.Way)) - box.Along), Mathf.Max(0, Math.Abs(box.Way.Cross(off)) - box.Across)).Length());
+        }
+        return nearest;
+    }
+
     /// <summary>The furthest anybody is drawn from the place he belongs to for the sake of a wall.</summary>
     private const float Most = 0.25f;
 

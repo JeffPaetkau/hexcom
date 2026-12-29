@@ -379,7 +379,7 @@ public partial class RaidScene : Node3D
                 Diary.Write($"  {e}");
         };
 
-        _intent = new Intent(_referee, _stage, _survey, _cast, _camera, _site, _hud, _footing) { WalkLeft = _playback.WalkLeft, StrollLeft = _playback.StrollLeft, MayGoOn = who => _playback.OnlyWalking(who, true), Hands = !_asked.Unattended || _asked.HandTest, Stops = (from, way) => _head.Holding ? solids.First(from, way, 250f) : null };
+        _intent = new Intent(_referee, _stage, _survey, _cast, _camera, _site, _hud, _footing) { WalkLeft = _playback.WalkLeft, StrollLeft = _playback.StrollLeft, MayGoOn = who => _playback.OnlyWalking(who, true), Hands = !_asked.Unattended || _asked.HandTest, ToWall = solids.ToWall, Stops = (from, way) => _head.Holding ? solids.First(from, way, 250f) : null };
         AddChild(_intent);
         _playback.Played += _intent.Heed;
         _playback.WouldStop = _intent.WouldStop;

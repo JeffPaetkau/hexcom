@@ -242,6 +242,7 @@ public sealed partial class Intent
     private bool Going(NextStep step)
     {
         var from = Me!;
+        if (OpensTo(step) is { } door) return Enters(from, door);
         var (heading, at) = (Way(from) + Aside(step.Way), Level(from.Hex));
         if (!Give(step.Plan.Order)) return false;
         Stepping = true;
@@ -261,8 +262,9 @@ public sealed partial class Intent
 
     private void Stop(string why)
     {
-        if (_walking || _onward) StoppedBy = why;
+        if (_walking || _onward || _enters is not null) StoppedBy = why;
         _walking = _against = _onward = false;
+        _enters = null;
         _turning = 0;
         _pressed = null;
     }
@@ -281,7 +283,7 @@ public sealed partial class Intent
         {
             case TurnBegan or TurnEnded:
                 _stoppedFor.Clear();
-                (_pressed, _walking, _armed, _turning, _against, LongRun, _asksNext) = (null, false, null, 0, false, null, null);
+                (_pressed, _walking, _armed, _turning, _against, LongRun, _asksNext, _enters) = (null, false, null, 0, false, null, null, null);
                 _course.Forget();
                 foreach (var own in _stage.Own) if (_cast.Of(own.Id) is { } man) (man.Even, man.TurnsOn) = (null, false);
                 break;
