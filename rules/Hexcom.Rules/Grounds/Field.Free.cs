@@ -145,6 +145,10 @@ public sealed partial class Field
         return true;
     }
 
+    /// <summary>How much nearer to something than he should somebody's middle is; 0 where he has all the room he wants.</summary>
+    internal double Cramped(Spot feet)
+        => (_cells[CellX(feet.X) + CellZ(feet.Z) * _cellsX] ?? Enumerable.Empty<Box>()).Where(b => !b.Gone).Select(b => (Clear(b, feet.Plan, feet.Y) ?? 0) - b.Distance(feet.Plan)).Append(0).Max();
+
     /// <summary>A shut door that a piece of a walk would run into.</summary>
     internal string? ShutAcross(Spot a, Spot b)
         => _openings.Values.FirstOrDefault(d => d is { Kind: BoxKind.Door, Gone: false } && d.Crosses(a.X, a.Z, b.X, b.Z, 0.05, out _, out _))?.Id;
