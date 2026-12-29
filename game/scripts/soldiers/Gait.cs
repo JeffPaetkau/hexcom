@@ -46,6 +46,12 @@ public sealed class Gait
     /// <summary>Walking, from the first ground covered until <see cref="Stop"/>.</summary>
     public bool Active { get; private set; }
 
+    /// <summary>How much of it is a sprint: he lifts his boots higher and takes a little shorter steps for his speed, with what he carries.</summary>
+    public float Sprint { get; set; }
+
+    /// <summary>The boot that went first.</summary>
+    public int First => _first;
+
     /// <summary>Counts steps: whole numbers are the moments he stands over a boot.</summary>
     public float Phase { get; private set; }
 
@@ -217,7 +223,7 @@ public sealed class Gait
         for (int k = 0; k < Kinds; k++) _share[k] = Mathf.Lerp(_share[k], Shares[k], quick);
         _back = fresh ? _backs ? 1 : 0 : Mathf.MoveToward(_back, _backs ? 1 : 0, seconds / 0.18f);
         _early *= 1 - _back;
-        Step = Mathf.Lerp(Step, StepAt(meant, crouch) * _manner.Reach * (1 - 0.10f * Hurt) * (1 - 0.20f * _back) * (1 - 0.34f * _aside), quick);
+        Step = Mathf.Lerp(Step, StepAt(meant, crouch) * _manner.Reach * (1 - 0.10f * Hurt) * (1 - 0.20f * _back) * (1 - 0.34f * _aside) * (1 - 0.07f * Sprint), quick);
         _hurries = Mathf.Max(5, speed * 4) * seconds;
         // Nobody was recorded hurrying bent double: then his boots are down for less of each step, as they are in any gait that goes faster.
         _brief = Mathf.Lerp(1, 0.74f, _share[Low] * Mathf.SmoothStep(1.1f, 2.8f, speed));
@@ -294,7 +300,7 @@ public sealed class Gait
             float e = Mixed(side, Of.Go, t), rise = to.Y - s.From.Y;
             Vector3 now = s.From.Lerp(to, e) + right * (Mixed(side, Of.Side, t) * size);
             // Up or down a slope or a kerb it goes high early and comes down late.
-            now.Y = s.From.Y + rise * (rise > 0 ? Mathf.SmoothStep(0, 0.55f, t) : Mathf.SmoothStep(0.45f, 1, t)) + Mixed(side, Of.Rise, t) * size;
+            now.Y = s.From.Y + rise * (rise > 0 ? Mathf.SmoothStep(0, 0.55f, t) : Mathf.SmoothStep(0.45f, 1, t)) + Mixed(side, Of.Rise, t) * size * (1 + 0.22f * Sprint);
             // Over whoever lies there: up at once, across, and down behind him.
             s.Over = Mathf.MoveToward(s.Over, High > 0 ? High + 0.10f : 0, seconds * 2.5f);
             if (s.Over > 0) now.Y += s.Over * Mathf.SmoothStep(0, 0.35f, t) * (1 - Mathf.SmoothStep(0.62f, 1, t));

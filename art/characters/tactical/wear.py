@@ -30,7 +30,7 @@ PX = 1024
 # column, row and size on a sheet of four by four; how it is coloured (its own leather and rubber; or what dyes it, how light, how much of its own contrast it keeps)
 PARTS = {
     "carrier": ((0, 0, 2), (.5, 1.0, .9)), "sewn_jacket": ((2, 0, 2), None), "trousers": ((0, 2, 1), (1, 1.0, .75)), "belt": ((1, 2, 1), (.5, .92, .9)), "boots": ((2, 2, 1), "own"), "gloves": ((3, 2, 1), "own"),
-    "neckcloth": ((0, 3, 1), (.5, 1.0, .75)), "sewn_shirt": ((1, 3, 1), None), "sewn_tee": ((2, 3, 1), None), "knees": ((3, 3, 1), "own"),
+    "neckcloth": ((0, 3, 1), (.5, 1.0, .30)), "sewn_shirt": ((1, 3, 1), None), "sewn_tee": ((2, 3, 1), None), "knees": ((3, 3, 1), "own"),
 }
 # The two coarser levels, each thinned and unfolded for itself so that no seam holds it back: column, row and size of their tiles, in rows of their own below the others.
 FAR = {(n, 1): (i * .5, 4, .5) for i, n in enumerate(("carrier", "sewn_jacket", "trousers", "belt", "boots", "gloves", "sewn_shirt", "sewn_tee"))} | {(n, 1): (i * .5, 4.5, .5) for i, n in enumerate(("neckcloth", "knees"))} | {
@@ -95,10 +95,12 @@ def laid(name, dye, *tiles):
     tree = cKDTree(P)
     for level, px in tiles:
         low, (n, x, sg), _ = skin(name, level); owner, bary = K.raster(low["uv"].copy(), px); at = np.argwhere(owner >= 0); t = owner[at[:, 0], at[:, 1]]; bc = bary[at[:, 0], at[:, 1]][..., None]; p = (low["v"][low["tri"][t]] * bc).sum(1); n = (n[t] * bc).sum(1); x = (x[t] * bc).sum(1); b = np.cross(n, x) * sg[t, :1]
-        un = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9); q = K.nearest(tree, NN, [P], p + un * .002, un)[0]; q = p + un * np.clip(((q - p) * un).sum(1), -.012, .008)[:, None]; c, w, o, at_ = K.nearest(tree, NN, [C, nw, O, P], q, un, soft=.0006)
+        un = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9); q = K.nearest(tree, NN, [P], p + un * .002, un)[0]; q = p + un * np.clip(((q - p) * un).sum(1), -.012, .008)[:, None]; c, w, o, at_ = K.nearest(tree, NN, [C, nw, O, P], q, un, soft=.004 if name == "neckcloth" else .0006)
         if web:                                                                 # a gap is dark, a groove is not; an edge stands out, and is rubbed pale
             deep = np.clip(((p - at_) * un).sum(1) - .0012, 0, .008) / .005; w = w + 1.1 * (w - un * (w * un).sum(1, keepdims=True)); o[:, 0] = np.clip(1.25 * o[:, 0] - .05, 0, 1) * np.exp(-1.3 * deep); c[:, :3] *= np.exp(-1.0 * deep)[:, None]
-        tn = np.stack([(w * x).sum(1), (w * b).sum(1), (w * n).sum(1)], 1); tn[:, 2] = np.maximum(tn[:, 2], .15 * np.linalg.norm(tn[:, :2], axis=1) + 1e-6); tn /= np.maximum(np.linalg.norm(tn, axis=1, keepdims=True), 1e-9); fill = ndimage.distance_transform_edt(owner < 0, return_distances=False, return_indices=True); out = []
+        steep = .15
+        if name == "neckcloth": w = w * np.where((w * un).sum(1, keepdims=True) < 0, -1, 1); steep = 2.6                     # one layer of cloth, and half of it was drawn inside out: with its folds as steep as his, low sun made a zebra of it
+        tn = np.stack([(w * x).sum(1), (w * b).sum(1), (w * n).sum(1)], 1); tn[:, :2] *= .38 if name == "neckcloth" else 1; tn[:, 2] = np.maximum(tn[:, 2], steep * np.linalg.norm(tn[:, :2], axis=1) + 1e-6); tn /= np.maximum(np.linalg.norm(tn, axis=1, keepdims=True), 1e-9); fill = ndimage.distance_transform_edt(owner < 0, return_distances=False, return_indices=True); out = []
         if web and level == 0:
             im = np.zeros((px, px, 2), np.float32); im[at[:, 0], at[:, 1]] = tn[:, :2] / np.maximum(tn[:, 2:], .3); im = im[fill[0], fill[1]]; im = ndimage.gaussian_filter(im, (1.2, 1.2, 0)); bent = np.gradient(im[..., 0], axis=1) - np.gradient(im[..., 1], axis=0); inside = ndimage.binary_erosion(owner >= 0, iterations=3)
             bent = np.where(inside, bent, 0)[at[:, 0], at[:, 1]]; s_ = max(np.percentile(np.abs(bent), 97), 1e-6); c[:, :3] *= (1 + .38 * np.clip(bent / s_, 0, 1) - .40 * np.clip(-bent / s_, 0, 1))[:, None]
@@ -143,16 +145,34 @@ LIMBS = [("Pelvis", "Neck", .17), ("Neck", "Head", .13)] + [(a + s, b + s, r) fo
 OF = {n: i for i, g in enumerate([("Pelvis", "Spine", "Chest", "ClavicleL", "ClavicleR"), ("Neck", "Head")] + [g for s in "LR" for g in (("UpperArm" + s,), ("LowerArm" + s,), ("Thigh" + s,), ("Shin" + s, "Foot" + s, "Toes" + s), ("Hand" + s, "Fingers" + s))]) for n in g}
 
 
-def bolt(v, t, W):
-    """Where on the bolt of cloth every corner was cut, in metres: rolled round the limb it is on. The same at every level, so that no print jumps when the level changes."""
-    lab = np.zeros((len(t), len(LIMBS))); [np.add.at(lab.T, OF[n], W[t, i].sum(1)) for n, i in R.B.items()]; lab = lab.argmax(1); at = np.zeros((len(t), 3, 2)); c = v[t]; m = c.mean(1); n = np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0]); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
-    for i, (a, b, r) in enumerate(LIMBS):
-        k = lab == i
-        if not k.any(): continue
-        p, q = R.REST[R.B[a]], R.REST[R.B[b]]; ax = (q - p) / np.linalg.norm(q - p) if i > 1 else np.array([0, 1., 0]); f = np.array([0, 0, -1.]) - ax * -ax[2]; f /= np.linalg.norm(f); o = np.cross(ax, f)
-        mid = np.arctan2((m[k] - p) @ o, (m[k] - p) @ f); d = c[k] - p; turn = np.arctan2(d @ o, d @ f); turn = mid[:, None] + np.angle(np.exp(1j * (turn - mid[:, None]))); flat = (np.abs(n[k] @ ax) > .72)[:, None, None]
-        at[k] = np.where(flat, np.stack([d @ o, d @ f], 2), np.stack([turn * r, d @ ax], 2)) + [.37 * i, .61 * i]
-    return at
+PATTERNS = {}
+
+
+def pattern(low, W, ident):
+    """Where on his cloth every corner lies, in metres, twice: as the sheet has it unfolded, which stretches nothing and is cut where the sheet is, each piece turned so that its threads run
+    along the limb; and where the print is taken from: the same, but for helmets, on which it would be cut anywhere: there it is laid over the crown like a cap. Farther levels ask the
+    nearest triangle of the first, so that nothing jumps when they change."""
+    if ident in PATTERNS: return PATTERNS[ident]
+    v, t, uv = low["v"].astype(float), low["tri"], low["uv"].astype(float) * [1, -1]; c = v[t]; name, level = ident; piece = low["piece"] if name == "kit" else np.zeros(len(t), int)
+    if level:
+        first, cut0 = PATTERNS[name, 0, "low"], PATTERNS[name, 0][0]; f = first["v"].astype(float)[first["tri"]]; m = c.mean(1); out = np.zeros((len(t), 3, 2)); on = np.zeros(len(t), int); p0 = first["piece"] if name == "kit" else np.zeros(len(f), int)
+        nf = np.cross(f[:, 1] - f[:, 0], f[:, 2] - f[:, 0]); nf /= np.maximum(np.linalg.norm(nf, axis=1, keepdims=True), 1e-12); n = np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0]); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+        for j in np.unique(piece):
+            a, b = np.flatnonzero(piece == j), np.flatnonzero(p0 == j); near = b[cKDTree(np.c_[f[b].mean(1), nf[b] * .02]).query(np.c_[m[a], n[a] * .02])[1]]; q = f[near]; on[a] = PATTERNS[name, 0, "isle"][near]
+            e = np.stack([q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]], 2); g = np.linalg.pinv(e); u = cut0[near]; d = np.stack([u[:, 1] - u[:, 0], u[:, 2] - u[:, 0]], 2); out[a] = u[:, :1] + np.einsum("nij,njk,nck->nci", d, g, c[a] - q[:, :1])
+        same = np.unique(np.c_[t.reshape(-1), np.repeat(on, 3), np.round(uv.reshape(-1, 2) * 16384)], axis=0, return_inverse=True)[1].reshape(-1); n = np.bincount(same)      # neighbours that asked different triangles agree on the corner they share, or every point is there many times over
+        out = np.stack([np.bincount(same, out[..., i].reshape(-1)) / n for i in (0, 1)], 1)[same].reshape(-1, 3, 2)
+    else:
+        PATTERNS[name, 0, "low"] = low; a, b = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]; flat = np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]); real = np.linalg.norm(np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0]), axis=1); out = uv.copy()
+        for j in np.unique(piece): k = piece == j; out[k] *= np.sqrt(np.median(real[k & (flat > 1e-12)] / flat[k & (flat > 1e-12)]))
+        key = np.unique(np.c_[t.reshape(-1), np.round(uv.reshape(-1, 2) * 16384)], axis=0, return_inverse=True)[1].reshape(-1, 3); from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+        isle = connected_components(coo_matrix((np.ones(2 * len(key)), (np.r_[key[:, 0], key[:, 1]], np.r_[key[:, 1], key[:, 2]])), shape=(key.max() + 1,) * 2), directed=False)[1][key[:, 0]]; PATTERNS[name, 0, "isle"] = isle
+        limb = np.zeros((len(t), len(LIMBS))); [np.add.at(limb.T, OF[n], W[t, i].sum(1)) for n, i in R.B.items()]; ax = np.array([R.REST[R.B[b]] - R.REST[R.B[a]] if i > 1 else [0, -1., 0] for i, (a, b, _) in enumerate(LIMBS)]); ax = (ax / np.linalg.norm(ax, axis=1, keepdims=True))[limb.argmax(1)]
+        e = np.stack([c[:, 1] - c[:, 0], c[:, 2] - c[:, 0]], 1); d = np.stack([out[:, 1] - out[:, 0], out[:, 2] - out[:, 0]], 1); down = np.einsum("nij,nj->ni", np.linalg.pinv(d), np.einsum("nij,nj->ni", e, ax)) * real[:, None]      # which way on the sheet goes down the limb
+        s = np.zeros((isle.max() + 1, 2)); np.add.at(s, isle, np.nan_to_num(down)); s /= np.maximum(np.linalg.norm(s, axis=1, keepdims=True), 1e-12); s[np.abs(s).sum(1) < .5] = 0, 1; s = s[isle][:, None]; out = np.stack([out[..., 0] * s[..., 1] - out[..., 1] * s[..., 0], (out * s).sum(2)], 2) + (np.stack([isle * .3719, isle * .6137], 1) % 1)[:, None]
+    laid = out.copy(); helmet = np.isin(piece, [i for i, x in enumerate(low["names"]) if str(x) in ("hood", "drum", "mandible", "knit", "beret")]) if name == "kit" else np.zeros(len(t), bool)
+    if helmet.any(): q = c[helmet] - [0, 1.793, -.0705]; far = np.hypot(q[..., 0], q[..., 2]); laid[helmet] = np.stack([q[..., 0], q[..., 2]], 2) / np.maximum(far, 1e-6)[..., None] * (np.arctan2(far, q[..., 1]) * .125)[..., None]
+    PATTERNS[ident] = out, laid = np.round(out, 4), np.round(laid, 4); return out, laid
 
 
 PRINT = .60                                                                 # metres of cloth to the print
@@ -189,10 +209,10 @@ def life(low, W, name):
     return np.c_[loose * np.clip(1 - still, 0, 1), fold].astype(np.float32)
 
 
-def block(low, fr, W, alive, T, his, cell, surface, level, near, shift):
+def block(low, fr, W, alive, T, his, cell, surface, level, near, shift, ident):
     """Some triangles of one part as a mesh of its own: a row a vertex (place, normal, tangent, sheet, print, life), bones, weights, triangles."""
     n, x, sg = fr; was = outward(low["v"], low["tri"]); way = np.sign((was[low["tri"].reshape(-1)] * n.reshape(-1, 3)).sum()); vi = low["tri"][T].reshape(-1); uv = low["uv"][T].reshape(-1, 2); turn = n[T].reshape(-1, 3) + way * (outward(his, low["tri"]) - was)[vi] * .9; turn /= np.maximum(np.linalg.norm(turn, axis=1, keepdims=True), 1e-9)
-    X, Y, S = cell; at = np.stack([(X + uv[:, 0] * S) / WIDE, (Y + S * (1 - uv[:, 1])) / HIGH], 1); row = np.concatenate([his[vi], turn, x[T].reshape(-1, 3), sg[T].reshape(-1, 1), at, bolt(low["v"], low["tri"][T], W).reshape(-1, 2) / PRINT + shift, alive[vi]], 1).astype(np.float32)
+    cut, print_ = pattern(low, W, ident); X, Y, S = cell; at = np.stack([(X + uv[:, 0] * S) / WIDE, (Y + S * (1 - uv[:, 1])) / HIGH], 1); row = np.concatenate([his[vi], turn, x[T].reshape(-1, 3), sg[T].reshape(-1, 1), at, (print_[T].reshape(-1, 2) / PRINT + shift), alive[vi], cut[T].reshape(-1, 2)], 1).astype(np.float32)
     _, first, inv = np.unique(np.round(row, 5), axis=0, return_index=True, return_inverse=True); row, vi = row[first], vi[first]; w = W[vi]; b = np.argsort(-w, axis=1)[:, :4]; w = np.take_along_axis(w, b, 1); w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
     return dict(surface=surface, level=level, near=int(min(near, len(T))), vertices=len(row), triangles=len(T)), row.astype("<f4").tobytes() + b.astype("<i4").tobytes() + w.astype("<f4").tobytes() + inv.reshape(-1, 3)[:, ::-1 if way > 0 else 1].astype("<i4").tobytes()
 
@@ -224,14 +244,14 @@ def men():
             for n in parts:
                 l, f, W, mine = have[k][n]; m = l["v"][l["tri"]].mean(1); side = (np.abs(m[:, 0]) > .115) & (m[:, 1] > 1.0) & (n == "sewn_shirt"); T = np.flatnonzero((sight[n] | side) & ~((n == "sewn_jacket") & ("greatcoat" in wears) & ((m[:, 1] < 1.020) | (m[:, 1] > 1.515) & (np.hypot(m[:, 0], m[:, 2] + .02) < .118))))      # his flank and armpit show between the vest's halves when he lifts an arm
                 his = K.built(l["v"], l["tri"], W, np.full(len(l["v"]), .0 if n in ("belt", "carrier", "knees", "gloves", "boots") else .6), 100 + man, n != "sewn_tee")
-                out.append(block(l, f, padded(W) if n == "knees" else W, mine, T, his, FAR[n, k] if k else PARTS[n][0], 0, k, GLOVES if n == "gloves" and not k else len(T), shift[n]))
+                out.append(block(l, f, padded(W) if n == "knees" else W, mine, T, his, FAR[n, k] if k else PARTS[n][0], 0, k, GLOVES if n == "gloves" and not k else len(T), shift[n], (n, k)))
             low, fr, KW, alive, names = kit[k]; keep = np.zeros(len(low["tri"]), bool); covers = [(pieces[w].layer, pieces[w].covers) for w in wears if pieces[w].covers]
             for w in wears:
                 mine = low["piece"] == names.index(w); under = np.zeros(len(low["v"]), bool); u = np.unique(low["tri"][mine])
                 for layer, f in covers:
                     if layer > pieces[w].layer: under[u] |= f(low["v"][u].astype(float))
                 keep |= mine & ~under[low["tri"]].all(1)
-            his = K.built(low["v"], low["tri"], KW, np.zeros(len(low["v"])), 100 + man, "sewn_tee" not in parts); T = np.flatnonzero(keep); out.append(block(low, fr, KW, alive, T, his, KITS[k], 1, k, len(T), shift["kit"]))
+            his = K.built(low["v"], low["tri"], KW, np.zeros(len(low["v"])), 100 + man, "sewn_tee" not in parts); T = np.flatnonzero(keep); out.append(block(low, fr, KW, alive, T, his, KITS[k], 1, k, len(T), shift["kit"], ("kit", k)))
         with open(f"{R.CACHE}/man_{role}.bin", "wb") as f:
             h = json.dumps(dict(role=role, blocks=[o[0] for o in out])).encode(); f.write(len(h).to_bytes(4, "little") + h); [f.write(o[1]) for o in out]
         K.say(role, *[f"level {k}: {sum(o[0]['near'] for o in out if o[0]['level'] == k)}" for k in levels])

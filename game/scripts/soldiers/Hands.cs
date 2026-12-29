@@ -117,7 +117,7 @@ internal sealed class Hands
             if (each > 0) System.Threading.Tasks.Parallel.For(0, v.Length, i => Hang(v[i], bones.AsSpan(i * each, each), weights.AsSpan(i * each, each), places));
             arrays[(int)Mesh.ArrayType.Bones] = bones;
             arrays[(int)Mesh.ArrayType.Weights] = weights;
-            made.AddSurfaceFromArrays(from.SurfaceGetPrimitiveType(s), arrays, null, Lods(from, s, v.Length), each == 8 ? Mesh.ArrayFormat.FlagUse8BoneWeights : 0);
+            made.AddSurfaceFromArrays(from.SurfaceGetPrimitiveType(s), arrays, null, Lods(from, s, v.Length), (each == 8 ? Mesh.ArrayFormat.FlagUse8BoneWeights : 0) | Threads(arrays));
             made.SurfaceSetMaterial(s, from.SurfaceGetMaterial(s));
         }
 
@@ -167,6 +167,10 @@ internal sealed class Hands
         for (int k = 0; k < n; k++) sum += now[k].Part;
         for (int k = 0; k < bones.Length; k++) (bones[k], weights[k]) = k < n ? (now[k].Bone, now[k].Part / sum) : (0, 0);
     }
+
+    /// <summary>How the threads of his cloth lie (wear.py, pattern) is a list of its own in the mesh, and has to be named again when the mesh is made anew.</summary>
+    internal static Mesh.ArrayFormat Threads(Godot.Collections.Array arrays) =>
+        arrays[(int)Mesh.ArrayType.Custom0].VariantType == Variant.Type.Nil ? 0 : (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift);
 
     /// <summary>The coarser versions of a surface, for far off, which the engine does not give with the rest.</summary>
     internal static Godot.Collections.Dictionary Lods(ArrayMesh mesh, int surface, int vertices)

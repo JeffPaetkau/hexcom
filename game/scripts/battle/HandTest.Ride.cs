@@ -11,7 +11,7 @@ namespace Hexcom.Game.Play;
 // For --ride-test: how the picture behind his head travels, frame by frame, while he is walked, tapped along and turned. It wants a screen, or --fixed-fps.
 public sealed partial class HandTest
 {
-    private sealed record Moment(double Took, Vector3 At, float Yaw, float Pitch, float Wide, float Body);
+    private sealed record Moment(double Took, Vector3 At, float Yaw, float Pitch, float Wide, float Body, Vector3 Feet, Vector3 Stands, (float Behind, float Going, float Clock) Gathers, Vector3 Head, string Lens, int Works, (double Waited, double Worked) Rules, string? Waits);
 
     private readonly List<Moment> _ride = new();
     private double _tookLast = 1 / 60.0;
@@ -25,7 +25,7 @@ public sealed partial class HandTest
             var lens = _camera.Lens;
             var ahead = -lens.GlobalBasis.Z;
             // At this signal everything stands as the frame before left it, and so it is that one's time.
-            _ride.Add(new(_tookLast, lens.GlobalPosition, Mathf.RadToDeg(Mathf.Atan2(ahead.X, -ahead.Z)), Mathf.RadToDeg(Mathf.Asin(-ahead.Y)), lens.Fov, _cast.Of(id)!.Bearing));
+            _ride.Add(new(_tookLast, lens.GlobalPosition, Mathf.RadToDeg(Mathf.Atan2(ahead.X, -ahead.Z)), Mathf.RadToDeg(Mathf.Asin(-ahead.Y)), lens.Fov, _cast.Of(id)!.Bearing, _cast.Of(id)!.Feet, _cast.Of(id)!.Figure.Node.GlobalPosition, _cast.Of(id)!.Figure.Node is Hexcom.Game.Soldiers.Soldier man ? man.Gathers : default, _cast.Of(id)!.Figure.HeadTop, ((_camera.Holder as HeadCamera)?.Stand ?? "") + (_cast.Of(id)!.Figure as SoldierFigure)?.Given() + $" {_playback.LastPlayed} {(_referee.Busy ? "rules at work" : "")} {(_intent.Open ? "open" : "")}", _referee.Works, _referee.Took, _playback.WaitsFor(id)));
             _tookLast = GetProcessDeltaTime();
         }
     }
@@ -41,16 +41,24 @@ public sealed partial class HandTest
         // Over three frames, for a single one says more about the clock than about the picture.
         var jolt = Enumerable.Range(3, Math.Max(0, speed.Count - 3)).Select(i => (speed[i] - speed[i - 3]).Length() / (float)(r[i + 1].Took + r[i].Took + r[i - 1].Took)).ToList();
         var whirl = Enumerable.Range(3, Math.Max(0, spin.Count - 3)).Select(i => Math.Abs(spin[i] - spin[i - 3]) / (float)(r[i + 1].Took + r[i].Took + r[i - 1].Took)).ToList();
-        var top = At(speed.Select(v => v.Length()).ToList(), 0.95);
-        int first = speed.FindIndex(v => v.Length() > 0.6f * top), last = speed.FindLastIndex(v => v.Length() > 0.6f * top);
+        // Under way is he from when he has come up to his usual speed until he leaves it: gathering way and slowing down is no unevenness.
+        var usual = At(speed.Select(v => v.Length()).Where(v => v > 0.5f).ToList(), 0.5);
+        int first = Math.Max(0, speed.FindIndex(v => v.Length() >= 0.95f * usual)), last = Math.Max(first, speed.FindLastIndex(v => v.Length() >= 0.95f * usual));
         var under = speed.Skip(first).Take(last - first + 1).Select(v => v.Length()).ToList();
         var mean = under.Average();
         var least = under.Min() / mean;
         var yaw = r.Max(m => Math.Abs(Bearings.Difference(r[0].Yaw, m.Yaw)));
         GD.Print($"ride: {what}: {r.Count} frames of {1000 * r.Average(m => m.Took):0.0} ms, longest {1000 * r.Max(m => m.Took):0}; {mean:0.00} m/s under way, least {100 * least:0} % of it, {under.Count(v => v < 0.6 * mean)} frames under 60 %; "
             + $"jolt 95% {At(jolt, 0.95):0} most {At(jolt, 1):0} m/s2; turned {yaw:0.0} deg, fastest {spin.Max(Math.Abs):0} deg/s, whirl 95% {At(whirl, 0.95):0} most {At(whirl, 1):0} deg/s2; nod {r.Max(m => m.Pitch) - r.Min(m => m.Pitch):0.0}, wider {r.Max(m => m.Wide) - r.Min(m => m.Wide):0.0}");
+        if (what.StartsWith("held W")) Halts(r, usual);
+        float Fast(Func<Moment, Vector3> of, int i) => ((of(r[i]) - of(r[i - 1])) with { Y = 0 }).Length() / (float)Math.Max(1e-4, r[i].Took);
+        // The same of his body by itself, without what the lens adds or takes.
+        var body = Enumerable.Range(first + 1, last - first + 1).Select(i => Fast(m => m.Stands, i)).ToList();
+        GD.Print($"ride:   his body: {body.Average():0.00} m/s, least {100 * body.Min() / body.Average():0} %, most {100 * body.Max() / body.Average():0} %; the picture at most {100 * under.Max() / mean:0} %");
         if (OS.GetCmdlineUserArgs().Contains("--frames"))
-            GD.Print("ride:   " + string.Join(" ", speed.Select((v, i) => $"{v.Length():0.00}/{spin[i]:0}")));
+            for (var i = 1; i < r.Count; i++) GD.Print($"ride:   {i}: feet {Fast(m => m.Feet, i):0.00}, clock {r[i].Gathers.Clock:0.00}, body {Fast(m => m.Stands, i):0.00}, going {r[i].Gathers.Going:0.00}, behind {r[i].Gathers.Behind:0.00}, lens {speed[i - 1].Length():0.00}, spin {spin[i - 1]:0}; head {Off(r[i].Head - r[i].Stands, r[i].Yaw)}, lens {Off(r[i].At - r[i].Stands, r[i].Yaw)}; {r[i].Lens}");
+
+        static string Off(Vector3 v, float yaw) { var (s, c) = (Mathf.Sin(Mathf.DegToRad(yaw)), Mathf.Cos(Mathf.DegToRad(yaw))); return $"{v.X * s - v.Z * c:0.00} on {v.X * c + v.Z * s:0.00} right"; }
         return (least, At(jolt, 1), yaw, spin.Max(Math.Abs));
 
         static float At(List<float> of, double share) => of.Count == 0 ? 0 : of.OrderBy(x => x).ElementAt((int)((of.Count - 1) * share));
@@ -77,6 +85,18 @@ public sealed partial class HandTest
     /// <summary>Saving a picture takes longer than a frame: either it is measured or it is looked at.</summary>
     private static bool Filmed => OS.GetCmdlineUserArgs().Contains("--ride-film");
 
+    /// <summary>Every frame of the straight ways, and of it only the piece round his head, as it is on the screen: whether cloth shimmers shows in no single picture. With --fixed-fps 60, or he is steps further by the next.</summary>
+    private static bool Every => OS.GetCmdlineUserArgs().Contains("--ride-every");
+
+    private void Cut(int id, string name)
+    {
+        var image = GetViewport().GetTexture().GetImage();
+        var (w, h) = (image.GetWidth(), image.GetHeight());
+        var side = h / 2;
+        var at = _camera.Lens.UnprojectPosition(_cast.Of(id)!.Figure.HeadTop) * (w / GetViewport().GetVisibleRect().Size.X);
+        image.GetRegion(new(Math.Clamp((int)at.X - side / 2, 0, w - side), Math.Clamp((int)at.Y - side / 5, 0, h - side), side, side)).SaveJpg(System.IO.Path.Combine(_folder, name + ".jpg"), 0.97f);
+    }
+
     private async Task Next()
     {
         if (_intent.Offer is null && _intent.Open) await Press(Key.Backspace);
@@ -87,7 +107,7 @@ public sealed partial class HandTest
     private async Task Ride()
     {
         await Frames(60);
-        foreach (var off in new[] { 0f, 15f, 30f })
+        foreach (var off in OS.GetCmdlineUserArgs().Contains("--angles") ? new[] { 5f, 15f, 25f } : new[] { 0f, 15f, 30f })
         {
             var me = _referee.View.Active!;
             var (bearing, room) = Roomy(me, off);
@@ -101,6 +121,7 @@ public sealed partial class HandTest
             {
                 await Ridden(me.Id);
                 if (n % 40 == 20 && Filmed) await Film($"ride-{off:0}-{n / 40}");
+                if (Every) Cut(me.Id, $"every-{off:0}-{n:000}");
                 rest = _intent.Walking || n < 20 || Engine.GetProcessFrames() - body.MovedOn < 2 ? 0 : rest + 1;
             }
             Button(Key.W, false);
@@ -108,8 +129,8 @@ public sealed partial class HandTest
             var (least, _, yaw, _) = Rode($"held W at {off:0} off, room {room}, {start.DistanceTo(me.Hex)} hexes, went {Bearings.From(a, b, 0):0} for {bearing:0}, faces {me.Facing:0}; {_intent.StoppedBy}");
             if (start.DistanceTo(me.Hex) > 2)
             {
-                // Wanted are 60; between two directions it was once 58, in a slow wave behind his first two steps, and that is not felt as a jolt.
-                Check($"at {off:0} degrees off the picture never falls far under its speed", least >= 0.55, $"{100 * least:0} %");
+                // Mostly it is 80 and more; close past another man 71. Far under that he stood still: then the rules took longer over a step than he did.
+                Check($"at {off:0} degrees off the picture never falls far under its speed", least >= 0.70, $"{100 * least:0} %");
                 Check("and its heading stays", yaw <= 1f, $"{yaw:0.0} degrees");
             }
             await Next();

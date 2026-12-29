@@ -18,7 +18,7 @@ public sealed partial class Battle
     private OrderPlan TooFar(Soldier s, MoveOrder move)
     {
         var ways = WaysOf(s, move.Gait, WholeGround);
-        if (!ways.Hexes.Contains(move.To)) return No(move, OnlyLocked(s, move.To) ? "The only way there is through a locked door" : "There is no way there");
+        if (!ways.Has(move.To)) return No(move, OnlyLocked(s, move.To) ? "The only way there is through a locked door" : "There is no way there");
 
         var steps = ways.PathTo(move.To, s.Facing, StanceCost(s, move.Gait));
         var (cost, turn) = (steps[^1].Tick, Turning(steps));
@@ -55,7 +55,7 @@ public sealed partial class Battle
 
     /// <summary>Somebody with keys could get there.</summary>
     private bool OnlyLocked(Soldier s, Hex to)
-        => s.Side == Side.Player && FieldOf(s.Side).Explore(s.Hex, WholeGround, new Walker(1, 1, Keys: true), Array.Empty<Hex>()).Hexes.Contains(to);
+        => s.Side == Side.Player && FieldOf(s.Side).Explore(s.Hex, WholeGround, new Walker(1, 1, Keys: true), Array.Empty<Hex>()).Has(to);
 
     /// <summary>
     /// A throw from a hex he is not in yet, over the ground as his side knows it and with the doors as they stand now. The points are those he

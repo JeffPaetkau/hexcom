@@ -19,7 +19,7 @@ public partial class SoldierDemo
         // The way in degrees to the right of where he faces; how fast; how many hexes at a time; the seconds between; how often.
         foreach ((string what, float way, float fast, int steps, float gap, int times, bool low) in new[]
         {
-            ("walk", 0f, 1.4f, 5, 0f, 1, false), ("run", 0f, 3f, 9, 0f, 1, false), ("crouched", 0f, 1f, 4, 0f, 1, true), ("back", 180f, 1.4f, 4, 0f, 1, false), ("right", 90f, 1.4f, 4, 0f, 1, false), ("left", -90f, 1.4f, 4, 0f, 1, false),
+            ("walk", 0f, 1.4f, 5, 0f, 1, false), ("run", 0f, 3f, 9, 0f, 1, false), ("sprint", 0f, 5.6f, 18, 0f, 1, false), ("crouched", 0f, 1f, 4, 0f, 1, true), ("back", 180f, 1.4f, 4, 0f, 1, false), ("right", 90f, 1.4f, 4, 0f, 1, false), ("left", -90f, 1.4f, 4, 0f, 1, false),
             ("half", 60f, 1.4f, 4, 0f, 1, false), ("halfback", -120f, 1.4f, 4, 0f, 1, false), ("one", 0f, 1.4f, 1, 0.9f, 3, false), ("keys", 0f, 1.4f, 1, 0.15f, 4, false), ("oneback", 180f, 1.4f, 1, 0.9f, 2, false), ("keysback", 180f, 1.4f, 1, 0.15f, 3, false),
             ("oneright", 90f, 1.4f, 1, 0.9f, 2, false), ("oneleft", -90f, 1.4f, 1, 0.9f, 2, false), ("keysright", 90f, 1.4f, 1, 0.15f, 3, false), ("lowback", 180f, 0.8f, 3, 0f, 1, true), ("lowright", 90f, 0.8f, 3, 0f, 1, true),
         })
@@ -30,14 +30,17 @@ public partial class SoldierDemo
             if (low) { s.Instant = true; _ = s.SetStance(SoldierStance.Crouched); s.Instant = false; }
             for (int f = 0; f < 90; f++) { s.Move(Vector3.Zero, 0, 0, low); s.Advance(1 / 60f); }
             Vector3 dir = new Vector3(Mathf.Sin(Mathf.DegToRad(way)), 0, -Mathf.Cos(Mathf.DegToRad(way)));
-            float takes = steps * hex / fast, turn = takes + gap, till = 0.3f + times * turn + 1.0f;
+            float takes = steps * hex / fast, turn = takes + gap, till = 0.3f + times * turn + (what == "sprint" ? 3.2f : 1.0f);
+            if (what == "sprint") s.Runs = true;
             float worst = 0, hands = 0, near = 9, wide = 0, jerk = 0, was = 0, bent = 0; int starts = 0; bool went = false; Vector3 last = Vector3.Zero; float vel = 0;
+            Vector3 follows = Vector3.Zero, eyes = Vector3.Zero;
             var slid = new List<float>(); var from = new Vector3?[2]; var far = new float[2]; var says = new List<string>();
             for (int f = 0; f < till * 60; f++)
             {
                 float t = f / 60f - 0.3f; int n = Math.Clamp((int)Mathf.Floor(t / turn), 0, times - 1); float within = t - n * turn;
                 float gone = (n + Mathf.Clamp(within / takes, 0, 1)) * steps * hex;
                 s.WillStop = dir * ((n + 1) * steps * hex);
+                s.Sprints = what == "sprint" && t >= 0 && within < takes;
                 s.Move(dir * gone, 0, t >= 0 && within < takes ? fast : 0, low);
                 s.Advance(1 / 60f);
                 if (s.Walks && !went) starts++;
@@ -58,8 +61,12 @@ public partial class SoldierDemo
                 }
 
                 if (f % 6 == 0) says.Add($"{t:0.0}: {gone:0.00} hips {hips.Dot(dir):0.00} at {v:0.0}, L {l.X:0.00},{-l.Z:0.00} R {r.X:0.00},{-r.Z:0.00}{(s.Walks ? "" : " stands")}");
-                if (!drawn || f % 4 != 0) continue;
                 Vector3 eye = s.EyePosition, body = s.GlobalPosition;
+                // The lens after his head as in the battle: it keeps to his body, softly, and not to every nod.
+                if (f == 0) (follows, eyes) = (body, eye - body);
+                follows = follows.Lerp(body, 1 - Mathf.Exp(-1 / 60f / 0.08f)); eyes = eyes.Lerp(eye - body, 1 - Mathf.Exp(-1 / 60f / 0.35f));
+                if (!drawn || f % (Has("fine") ? 2 : 4) != 0) continue;
+                if (Has("fine")) eye = follows + eyes;
                 foreach ((string name, Vector3 cam, Vector3 to, float fov) in new[] { ("a", new Vector3(body.X + 0.14f, eye.Y + 0.09f, eye.Z + 0.68f), new Vector3(body.X + 0.12f, eye.Y - 0.35f, eye.Z - 3), 62f), ("b", body + (Math.Abs(way) is > 45 and < 135 ? new Vector3(0.6f, 1.2f, -3.4f) : new Vector3(3.1f, 1.2f, -1.6f)), body + new Vector3(0, 0.88f, 0), 42f) })
                 {
                     _camera.Fov = fov; _camera.LookAtFromPosition(cam, to);

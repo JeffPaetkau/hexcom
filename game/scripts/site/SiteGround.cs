@@ -59,10 +59,11 @@ internal static class SiteGround
         // The country beyond, coarser with distance. A patch is half as wide as the hole inside its ring, so that they begin and end at its edge, or a second sheet of land would lie
         // over the first, to be paid for in every pixel and to show through floors.
         Ring(reach, 576, 6, (int)(reach / 6));
-        Ring(576, 2880, 48, 24);
+        Ring(576, 2880, 48, 6);
 
+        var lee = Lee(site);
         var made = new Sheet[places.Count];
-        Parallel.For(0, made.Length, k => made[k] = Patch(site, places[k].X, places[k].Z, places[k].Cell, places[k].Quads));
+        Parallel.For(0, made.Length, k => made[k] = Fitted(site, places[k].X, places[k].Z, places[k].Cell, places[k].Quads, lee));
         return made;
     }
 
@@ -72,6 +73,58 @@ internal static class SiteGround
             into.AddChild(new MeshInstance3D { Name = sheet.Name, Mesh = Mesh(sheet.V, sheet.N, sheet.C, sheet.I, paints.Ground), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     };
 
+    /// <summary>A plain needs few triangles and a wall of rock many, or its ledges are lost: as many as the land there is rough, and as it is near.</summary>
+    private static Sheet Fitted(Site site, float x0, float z0, float cell, int quads, Func<Vector3, float> lee)
+    {
+        float side = cell * quads, low = float.MaxValue, high = float.MinValue;
+        if (cell > OutpostGround.Cell)
+        {
+            for (var j = 0; j <= 6; j++)
+            for (var i = 0; i <= 6; i++)
+            {
+                var y = (float)site.Ground.Height(x0 + side * i / 6, z0 + side * j / 6);
+                (low, high) = (Math.Min(low, y), Math.Max(high, y));
+            }
+            var finer = high - low < 13 ? 1 : cell < 10 ? new Vector2(x0 + side / 2, z0 + side / 2).Length() < 330 ? 3 : 2 : new Vector2(x0 + side / 2, z0 + side / 2).Length() < 1300 ? 4 : 2;
+            (cell, quads) = (cell / finer, quads * finer);
+        }
+        var sheet = Patch(site, x0, z0, cell, quads);
+        if (high > 12) for (var k = 0; k < sheet.V.Length; k++) sheet.C[k] = new Color(lee(sheet.V[k]), 0, 0);
+        return sheet;
+    }
+
+    /// <summary>
+    /// How far a spot up on the rock lies in the shade of rock behind it: the sun's own shadows end a hundred and thirty metres out, and without any a ledge under a wall
+    /// is lit through the wall. Only for what is up there: that a mesa ought to shade half the field is nobody's business.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static Func<Vector3, float> Lee(Site site)
+    {
+        const float wide = 640, step = 8;
+        const int n = (int)(2 * wide / step) + 1;
+        var high = new float[n * n];
+        Parallel.For(0, n, j => { for (var i = 0; i < n; i++) high[j * n + i] = (float)site.Ground.Height(i * step - wide, j * step - wide); });
+        var sun = SiteView.ToSun;
+        var way = new Vector2(sun.X, sun.Z).Normalized();
+        var rise = sun.Y / new Vector2(sun.X, sun.Z).Length();
+        return [MethodImpl(MethodImplOptions.AggressiveOptimization)] (p) =>
+        {
+            var up = Mathf.SmoothStep(10f, 18f, p.Y);
+            if (up <= 0) return 0;
+            var over = -9f;
+            for (var t = 9f; t < 260 && p.Y + rise * t < 105; t += 5 + t * 0.12f)
+            {
+                float u = (p.X + way.X * t + wide) / step, v = (p.Z + way.Y * t + wide) / step;
+                if (u < 0 || v < 0 || u >= n - 1 || v >= n - 1) break;
+                int i = (int)u, j = (int)v, k = j * n + i;
+                (u, v) = (u - i, v - j);
+                over = Math.Max(over, (high[k] * (1 - u) + high[k + 1] * u) * (1 - v) + (high[k + n] * (1 - u) + high[k + n + 1] * u) * v - p.Y - rise * t);
+            }
+            return up * Mathf.SmoothStep(-4.5f, 0f, over);
+        };
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static Sheet Patch(Site site, float x0, float z0, float cell, int quads)
     {
         var n = quads + 1;
@@ -97,7 +150,7 @@ internal static class SiteGround
         for (var i = 0; i < quads; i++)
         {
             int a = j * n + i, b = a + 1, c = a + n, d = c + 1;
-            idx.AddRange(new[] { a, b, c, b, d, c });
+            idx.Add(a); idx.Add(b); idx.Add(c); idx.Add(b); idx.Add(d); idx.Add(c);
         }
 
         // A skirt round the edge hides the seam between two finenesses.
@@ -257,7 +310,7 @@ internal static class SiteGround
                 kit.Scan("rock-" + "abcd"[k], new Vector3(0, -0.55f, 0), new Vector3(2, 1.5f, 2), 0, new Color(0.57f, 0.565f, 0.55f));
                 into.AddChild(Many($"stones_{k}", kit.Build(paints.Outside, paints.Decals), stones[k], null, 90));
             }
-            var tuft = Grass.Tuft(3, 18, 2, 0.42f, 0.08f, 0.011f, 0.9f);
+            var tuft = Grass.Tuft(3, 13, 2, 0.42f, 0.08f, 0.014f, 0.9f);
             tuft.SurfaceSetMaterial(0, paints.Scrub);
             foreach (var ((x, z), bed) in beds) into.AddChild(Many($"scrub_{x}_{z}", tuft, bed.At, bed.Shade, 70));
             var blades = Grass.Tuft(3, 28, 4, 0.42f, 0.085f, 0.0068f, 0.9f);

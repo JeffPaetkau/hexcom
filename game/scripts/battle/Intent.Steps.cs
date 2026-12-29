@@ -136,6 +136,7 @@ public sealed partial class Intent
     {
         if (!Keyed || _hud.PageOpen || Offer is not null) (_pressed, _walking, _holding, _wheel, _turning) = (null, false, _holding && !_hud.PageOpen, 0, 0);
         Round();
+        _survey.Underway = _walking;
         if (Open && !_referee.Busy && Me is { } me && (WalkLeft?.Invoke(me.Id) ?? 0) < Ahead)
         {
             if (_wheel != 0)
@@ -266,6 +267,13 @@ public sealed partial class Intent
         _pressed = null;
     }
 
+    /// <summary>Whether <see cref="Heed"/> will let him stand still for it when it is shown. Until then nothing more is to be ordered.</summary>
+    public bool WouldStop(ContactChanged c)
+        => InSight(c) && !_stoppedFor.Contains((c.Subject, false))
+            || c.Contact.Mind.Noticed > _knew.GetValueOrDefault(c.Subject, Rung.Unaware) && !_stoppedFor.Contains((c.Subject, true));
+
+    private static bool InSight(ContactChanged c) => Cast.Drawn(c.Contact) && !(c.WasInView && c.Before >= Rung.Alerted);
+
     /// <summary>Something was shown to happen: is it a reason to stand still? Each man only once in a turn, or he who comes and goes behind a row of crates would stop every step.</summary>
     public void Heed(BattleEvent e)
     {
@@ -278,7 +286,7 @@ public sealed partial class Intent
                 foreach (var own in _stage.Own) if (_cast.Of(own.Id) is { } man) (man.Even, man.TurnsOn) = (null, false);
                 break;
             case ContactChanged c when _stage.IsOurs(c.Observer):
-                if (Cast.Drawn(c.Contact) && !(c.WasInView && c.Before >= Rung.Alerted) && _stoppedFor.Add((c.Subject, false))) Stop("somebody in sight");
+                if (InSight(c) && _stoppedFor.Add((c.Subject, false))) Stop("somebody in sight");
                 var noticed = c.Contact.Mind.Noticed ?? Rung.Unaware;
                 if (noticed > _knew.GetValueOrDefault(c.Subject, Rung.Unaware) && _stoppedFor.Add((c.Subject, true))) Stop("somebody noticed");
                 _knew[c.Subject] = noticed;
