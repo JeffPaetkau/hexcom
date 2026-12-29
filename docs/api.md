@@ -318,3 +318,5 @@ side by side.
 - Walking into somebody unseen stops the move, gives back what was not spent, and both know it.
 - The squad never cools below alert. Hostiles who were ever alert cool to wary and stay there.
 - The verdict comes when nobody of the squad is left in play. `WithdrawOrder` ends it at once: those standing in an exit are out.
+- Whoever runs into somebody he had not seen opens the door between them first, if there is one, and pays for it. He does not try the same hex again that turn: before, he
+  could for nothing, and a bot did for ever.
