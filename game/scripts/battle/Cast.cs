@@ -50,7 +50,7 @@ public sealed class Actor
 
     public Showing Showing { get; set; } = Showing.Hidden;
 
-    /// <summary>He is getting over something, or up a ladder.</summary>
+    /// <summary>He is getting over something with nothing above it: not through a window, where a lens that rises is in the lintel.</summary>
     public bool Climbs { get; set; }
 
     /// <summary>A step has him in the picture whatever the contacts say, until it ends.</summary>
