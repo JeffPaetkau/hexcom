@@ -19,6 +19,14 @@ Time must be felt to pass when others act unseen.
 - **Known**: balance not final: on Normal the careful bot wins 43 %, the runner 26 % (aim 60 to 70 and 20). Ladders by key untried; the last look only staged; a man seen by one of
   ours may throw a shadow in another's view; "did not unpair geometries from light" in the log of drawn fights, cause unknown, picture right.
 
+**Version fourteen (29 December, 12:45 PM, tag `tonight-joined-14`), not yet judged by Jeff**
+- Free walking with W A S D: any direction, even speed (99 to 100 % of the mean, the lens over 90 % once under way), off after 0.08 s, stops 12 to 25 cm after letting go (57 cm at a run), points by the
+  metre. `StrideOrder`, `HaltOrder`. A walk by hand is one order for the guards until he halts.
+- Taken before it: tag `tonight-joined-13c`, a rare crash of the raid when smoke came near the core before anybody knew of trouble.
+- **Known**: by hand a guard's shot out of turn lands on him as if he stood in the open (a 2 m gap: 95 % against no shot by a click). Mended on `free-shots` (cc94cc97, with a guard's second
+  thought 071e658b, kept), its picture is being built. His head dips when he goes back crouched. "Uphill" is missing from the step card.
+- **Next**, once walking feels right to Jeff: clicks on the map without hexes, then the guards' walking.
+
 **Jeff on version thirteen (29 December, 11:20 AM)**: "much better. However movement still jerky. I think it is a fundamental issue of the hex being too big. Thoughts on making them significantly
 smaller? Maybe lots smaller? We can then calculate AP based on actual distance moved over the turn. Also the buttons are now impossible to click. Not sure how we fix this. Might just have to rely on
 keyboard."
