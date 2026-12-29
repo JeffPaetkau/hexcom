@@ -19,6 +19,13 @@ Time must be felt to pass when others act unseen.
 - **Known**: balance not final: on Normal the careful bot wins 43 %, the runner 26 % (aim 60 to 70 and 20). Ladders by key untried; the last look only staged; a man seen by one of
   ours may throw a shadow in another's view; "did not unpair geometries from light" in the log of drawn fights, cause unknown, picture right.
 
+**Jeff playing fourteen-c (29 December, from 3:20 PM)**
+- "Walking is still jumpy. I think the camera might be following the head up and down with the stride." Right: `HeadCamera.Move` took his head's height. Mended on branch `steady-lens`, to be measured.
+- "Squeezing by units in a tight hallway is awkward. Shouldn't be able to go through other units but should be able to get by them." By hand a friend was a solid circle of 0.55 m. Branch `get-by`: he makes
+  room, 4 points, no question; enemies stay solid.
+- "Smaller grid might help with that": not for walking by hand, which has none; half a metre stays the fallback for clicks and guards if straight lines look clumsy in narrow places.
+- "Finding I'm wanting to 'peek' around a corner or through a door." Branch `peek`, after `get-by`: Q and E held lean left and right (the mouse turns him now); a shut door opened by a crack.
+
 **Version fourteen-b (29 December, 1:40 PM, tag `tonight-joined-14b`), not yet judged by Jeff**
 - A guard's shot out of turn lands where he is by then: by hand (W) as dangerous as by a click (gaps of 2, 4, 8 m: no shot, 50 %, 89 % both ways). A halt is as if he had clicked to that spot. A stop by the
   game itself does not halt him. A guard who let a shot go is asked once more if his chance has doubled. 200 raids, free: 61 % won, 7.9 hits (whole ways 54 %, 8.1).
