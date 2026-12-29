@@ -15,6 +15,8 @@ void vertex() {
 	Flight f = fly(INSTANCE_ID);
 	float there = step(0.0, f.t) * step(f.t, 1.0);
 	float s = mix(size.x, size.y, f.dice2.y * f.dice2.y) * there * smoothstep(1.0, 0.8, f.t);
+	// None right before the lens, where a crumb would be a brick.
+	s *= smoothstep(0.5, 1.2, length((VIEW_MATRIX * vec4(f.at, 1.0)).xyz));
 	float landed = f.at.y <= ground + 0.03 ? 0.15 : 1.0;
 	float a = f.dice.x * 6.28 + min(f.seconds, 0.7) * (f.dice.y * 2.0 - 1.0) * 26.0;
 	float b = f.dice.z * 6.28 + min(f.seconds, 0.7) * (f.dice2.z * 2.0 - 1.0) * 20.0;
