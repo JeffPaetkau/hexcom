@@ -284,7 +284,7 @@ public partial class Soldier : Node3D
         _died = new TaskCompletionSource();
         _luck.Seed = (ulong)(_seed * 1000) * 31 + (ulong)variant * 7919 + (ulong)Mathf.Abs(GlobalPosition.X * 97 + GlobalPosition.Z * 389);
         // One in four gets a step in first; not from a knee, on his way, or out round a corner, and not when it is his head.
-        bool steps = !Instant && wound.Blast <= 0 && Stance == SoldierStance.Standing && !_gait.Active && _motion?.Share == null && !Leaning && !Seated && _close <= 0 && _luck.Randf() < 0.28f
+        bool steps = !Instant && !wound.Faints && wound.Blast <= 0 && Stance == SoldierStance.Standing && !_gait.Active && _motion?.Share == null && !Leaning && !Seated && _close <= 0 && _luck.Randf() < 0.28f
             && (wound.At is not { } at || at.Y < ToGlobal(_solver.Joints[Rig.Neck]).Y && at.Y > ToGlobal(_solver.Joints[Rig.Pelvis]).Y - 0.05f);
         (_dying, _dies) = (wound, 0);
         if (steps)
@@ -404,6 +404,7 @@ public partial class Soldier : Node3D
         Cancel();
         _target = null; _driven = false; _gait.Stop(); _dying = null;
         _fallen = new FallMotion(body, _solver);
+        LeaveOff();
         _motion = null;
     }
 
@@ -592,6 +593,9 @@ public partial class Soldier : Node3D
         Draw();
     }
 
+    /// <summary>The same for whoever does something with another man, away from where he stands himself.</summary>
+    internal float FloorAt(Vector3 at) => Ground?.Invoke(at) ?? Lie?.Invoke(at) ?? GlobalPosition.Y;
+
     private float GroundAt(Vector3 at) => Ground?.Invoke(at) ?? GroundBetween(at);
 
     private float GroundBetween(Vector3 at) => _motion is WalkMotion || _driven ? at.Y : GlobalPosition.Y;
@@ -603,6 +607,7 @@ public partial class Soldier : Node3D
     {
         Vector3 at = ToGlobal(new Vector3(foot.X, 0, foot.Z));
         if (Ground != null) at.Y = Ground(at);
+        else if (_motion is Takedown && Brace != null) at.Y = FloorAt(at);
         return at;
     }
 
@@ -639,7 +644,7 @@ public partial class Soldier : Node3D
         }
 
         Motion? finished = null;
-        if (_motion is { } m && m.Step(this, m.Share is { } share ? Mathf.Max(0, share * m.Whole - m.Time) : m.OnTheClock ? dt : act)) finished = m;
+        if (_motion is { } m && m.Step(this, m.Share is { } share ? Mathf.Max(0, share * m.Whole - m.Time) : m.AsInLife ? life : m.OnTheClock ? dt : act)) finished = m;
 
         if (!_driven && _fallen == null) StandOff(Ground0, 0, dt);
         PutAside();
@@ -673,6 +678,7 @@ public partial class Soldier : Node3D
         Pose p = _pose;
 
         if (_fallen == null) Live(ref p, life);
+        if (_fallen == null) Moments(ref p, life);
         if (_motion is { } now) now.Shape(this, ref p);
         TurnAShoulder(ref p);
         Curb(ref p, dt);

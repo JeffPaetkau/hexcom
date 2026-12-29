@@ -56,6 +56,9 @@ public sealed class Actor
     /// <summary>The window he is getting through, or null.</summary>
     public Crossing? Through { get; set; }
 
+    /// <summary>He has somebody by the throat: seen with him, his own back would hide it.</summary>
+    public bool Grips { get; set; }
+
     /// <summary>A step has him in the picture whatever the contacts say, until it ends.</summary>
     public bool Held { get; set; }
 
@@ -173,6 +176,7 @@ public sealed partial class Cast : Node3D
             actor.Figure.Feel(actor.Side == Side.Player
                 ? _stage.Fighting ? Alertness.Combat : Alertness.Alert
                 : _stage.Best(actor.Id)?.Mind.Alertness ?? Alertness.Wary);
+            actor.Figure.OnWatch = _stage.OwnOf(actor.Id) is { Held: not null };
             var how = How(actor);
             if (how == actor.Showing) continue;
             actor.Figure.Show(how, atOnce ? 0f : how == Showing.Hidden && actor.Side == Side.Player ? 0.8f : FadeSeconds / Speed);
@@ -235,6 +239,13 @@ public sealed partial class Cast : Node3D
         actor.Down = true;
         actor.Figure.Fall(from, atOnce, at, blast);
         Fell?.Invoke(actor, atOnce);
+    }
+
+    /// <summary>He goes down in somebody's arms: the two figures see to it, and nobody tells him any more where to stand.</summary>
+    public void Taken(Actor actor)
+    {
+        actor.Down = true;
+        Fell?.Invoke(actor, false);
     }
 
     /// <summary>The two whom the shot in the player's hand has leaning: whoever would fire it, and the one whose head is all there is to hit.</summary>

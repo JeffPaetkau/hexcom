@@ -44,7 +44,7 @@ public sealed partial class HeadCamera : ILensHolder
     private float _hurry;
     private Vector2 _shown;
     private float _pace, _climbs;
-    private Glide _over, _threads;
+    private Glide _over, _threads, _grips;
     private Crossing? _hole;
     private LensPose _pose;
 
@@ -146,7 +146,7 @@ public sealed partial class HeadCamera : ILensHolder
         (_placed, Watch, Aims, Treads, Glance) = (other._placed, other.Watch, other.Aims, other.Treads, other.Glance);
         (_east, _south) = (other._east, other._south);
         (_x, _y, _z, _yaw, _pitch, _aside, _back, _above) = (other._x, other._y, other._z, other._yaw, other._pitch, other._aside, other._back, other._above);
-        (_glance, _neck, _wide) = (other._glance, other._neck, other._wide);
+        (_glance, _neck, _wide, _grips) = (other._glance, other._neck, other._wide, other._grips);
         (_was, _way, _within, _hurry, _shown, _pace, _pose) = (other._was, other._way, other._within, other._hurry, other._shown, other._pace, other._pose);
     }
 
@@ -159,7 +159,7 @@ public sealed partial class HeadCamera : ILensHolder
     // ---- every frame -----------------------------------------------------------------------------------------------------------
 
     /// <summary>So much higher and further back while he gets over something: at the height of his bent head the top of it would push the lens into his neck.</summary>
-    private float Heave => 0.38f * _over.Now;
+    private float Heave => 0.38f * _over.Now + 0.16f * _grips.Now;
     private float Reach => Back + 0.4f * _over.Now;
 
     /// <summary>For checks: how far aside and back it stands of his head, and how much of a climb it still minds.</summary>
@@ -233,7 +233,7 @@ public sealed partial class HeadCamera : ILensHolder
         // From hex to hex he goes a little to and fro.
         _yaw.To(_yaw.Now + Mathf.AngleDifference(_yaw.Now, Wanted(him)), him.Even is not null ? 0.12f : walks ? 0.6f : 0.4f, quick, Mathf.DegToRad(200f));
         _neck.To(Watch is null || Aims ? 0 : Mathf.AngleDifference(Mathf.DegToRad(him.Bearing), Wanted(him)), 0.4f, quick);
-        _glance.To(Aims ? 0 : Mathf.Clamp(Glance, -1f, 1f) * Mathf.DegToRad(Neck), 0.4f, delta, Mathf.DegToRad(150f));
+        _glance.To(Aims || him.Grips ? 0 : Mathf.Clamp(Glance, -1f, 1f) * Mathf.DegToRad(Neck), 0.4f, delta, Mathf.DegToRad(150f));
         if (Heading is { } led && Watch is null)
         {
             _yaw = new(_yaw.Now + Mathf.AngleDifference(_yaw.Now, Mathf.DegToRad(led)));
@@ -249,6 +249,8 @@ public sealed partial class HeadCamera : ILensHolder
         _over.To(_climbs > 0 ? 1f : 0f, 0.35f, quick);
         if (him.Through is not null) _hole = him.Through;
         _threads.To(him.Through is not null ? 1f : 0f, 0.35f, quick);
+        // And while he has somebody before him it goes further to its side, a little higher, and looks past him at that one.
+        _grips.To(him.Grips ? 1f : 0f, him.Grips ? 0.3f : 0.6f, quick);
         if (_climbs <= 0 && him.Through is null) _aside.To(Side(false), 0.25f, quick);
         // What will be behind him in half a second it draws in for now, and comes out again slowly.
         var room = Reach;
@@ -299,7 +301,7 @@ public sealed partial class HeadCamera : ILensHolder
     /// </summary>
     private float Side(bool afresh)
     {
-        var (most, yaw) = (Aims ? BesideAim : Treading ? BesideWalking : Beside, _yaw.Now + _glance.Now);
+        var (most, yaw) = ((Aims ? BesideAim : Treading ? BesideWalking : Beside) + 0.3f * _grips.Now, _yaw.Now + _glance.Now);
         Vector3 here = Anchor(), right = Right(yaw), soon = here + _way * 0.3f;
         var (best, worth) = (0f, float.MinValue);
         for (var i = 2; i >= -2; i--)
@@ -354,7 +356,8 @@ public sealed partial class HeadCamera : ILensHolder
         Cover(him, inside);
         // His own head goes with it.
         him.Figure.Looks = Aims ? null : Mathf.RadToDeg(_glance.Now + _neck.Now);
-        return new LensPose(at, Mathf.Wrap(yaw, -Mathf.Pi, Mathf.Pi), _pitch.Now + 0.2f * _over.Now, FieldOfView + _wide.Now, NearPlane);
+        yaw -= _shown.X * 0.4f * _grips.Now;
+        return new LensPose(at, Mathf.Wrap(yaw, -Mathf.Pi, Mathf.Pi), _pitch.Now + 0.2f * _over.Now + 0.08f * _grips.Now, FieldOfView + _wide.Now, NearPlane);
     }
 
     /// <summary>

@@ -89,7 +89,8 @@ public sealed class Gait
     // ---- not the way he faces ----
 
     private bool _backs;
-    private float _back, _aside;
+    private float _back, _aside, _by;
+    private int _leads;
 
     /// <summary>How far his feet, and with them some of his hips, are turned from where he faces, radians to the left.</summary>
     public float Turned0 { get; private set; }
@@ -108,7 +109,8 @@ public sealed class Gait
         float feet = _backs ? -Bent(180 - off, 18, 0.45f) : Bent(off, 40, 0.42f);
         _aside = Mathf.SmoothStep(40, 75, off) * (1 - Mathf.SmoothStep(125, 160, off));
         Turned0 = Mathf.DegToRad(feet) * sign * Mathf.SmoothStep(28, 60, off);
-        return Mathf.DegToRad(feet) * sign - left;
+        _leads = left > 0 ? 0 : 1;
+        return _by = Mathf.DegToRad(feet) * sign - left;
 
         static float Bent(float x, float free, float then) => x < free ? x : free + (x - free) * then;
     }
@@ -215,7 +217,7 @@ public sealed class Gait
         for (int k = 0; k < Kinds; k++) _share[k] = Mathf.Lerp(_share[k], Shares[k], quick);
         _back = fresh ? _backs ? 1 : 0 : Mathf.MoveToward(_back, _backs ? 1 : 0, seconds / 0.18f);
         _early *= 1 - _back;
-        Step = Mathf.Lerp(Step, StepAt(meant, crouch) * _manner.Reach * (1 - 0.10f * Hurt) * (1 - 0.20f * _back) * (1 - 0.12f * _aside), quick);
+        Step = Mathf.Lerp(Step, StepAt(meant, crouch) * _manner.Reach * (1 - 0.10f * Hurt) * (1 - 0.20f * _back) * (1 - 0.34f * _aside), quick);
         _hurries = Mathf.Max(5, speed * 4) * seconds;
         // Nobody was recorded hurrying bent double: then his boots are down for less of each step, as they are in any gait that goes faster.
         _brief = Mathf.Lerp(1, 0.74f, _share[Low] * Mathf.SmoothStep(1.1f, 2.8f, speed));
@@ -271,6 +273,8 @@ public sealed class Gait
             float off = Mathf.Clamp(Mixed(side, Of.Out), 0.045f, 0.15f) + 0.012f;
             var right = new Vector3(Mathf.Cos(heading), 0, -Mathf.Sin(heading));
             Vector3 to = at + right * (side == 0 ? -off : off);
+            // Aside the one on that side keeps ahead of the other, so that they hardly cross.
+            if (_aside > 0) to += new Vector3(-Mathf.Sin(heading - _by), 0, -Mathf.Cos(heading - _by)) * ((side == _leads ? 0.10f : -0.10f) * _aside);
             float turned = heading + Mathf.DegToRad(side == 0 ? 6 : -7);
             if (last && Ends is { } ends)
             {
