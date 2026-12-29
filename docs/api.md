@@ -215,8 +215,8 @@ side by side.
   could for nothing, and a bot did for ever.
 - Walking by hand, he is heard once a metre, as from hex to hex, and what is left of a metre when he halts is heard then; looks go by the time they last. So small pieces are
   neither safer nor more dangerous.
-- **Who may answer a walk by hand is asked once until the halt**, as about one long way, so that nobody gets more chances at him by the key than by the mouse. After a halt, however short, they are asked anew. In both, a guard who sees him only later is asked then; one who has
-  declined is not asked again about the same walk, not even when it leads right past him.
+- **Who may answer a walk by hand is asked once until the halt**, as about one long way, so that nobody gets more chances at him by the key than by the mouse. After a halt, however short, they are asked anew. In both, a guard who sees him only later is asked then; a guard who
+  let a shot go is asked once more in the same walk if his chance has at least doubled (`ReactionRules.SecondThought`, 0 for never).
 - **A shot out of turn runs on while he walks by hand.** The guard chooses as if he kept his bearing and his pace, along walls, by the doors and people the guard's side knows of, as
   long as his points last. The shot lands wherever he really is by then, often several pieces and commits after its `Reacted`: keep the weapon up until its `ShotFired`.
 - **A halt is as if he had been sent to that spot.** What is on its way lands there, at him standing, and the clock runs on so long for nothing; a guard who had no shot only because

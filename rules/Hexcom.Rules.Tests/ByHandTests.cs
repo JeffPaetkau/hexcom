@@ -442,4 +442,37 @@ public class ByHandTests
         var before = battle.Log.OfType<Stepped>().Last(s => s.At + s.Ticks <= fired!.At);
         Assert.True(before.FromSpot.DistanceTo(battle.Log.OfType<Stepped>().First().FromSpot) > 1);
     }
+
+    [Fact]
+    public void A_guard_who_let_a_poor_shot_go_is_asked_once_more_when_it_is_twice_as_good()
+    {
+        // Behind something that leaves only his head to be seen he goes along before a guard who always holds his fire, and then out from behind it.
+        List<double> Offered(double twice)
+        {
+            var rules = RuleBook.Default with { Reactions = new ReactionRules { SecondThought = twice } };
+            var battle = new Battle(Plans.Empty(60, new Wall("low", new(-40, 0), new(3, 0), 1.5)),
+                new[] { Rosters.Ours(new(0, 1), 0, initiative: 1), Rosters.Theirs(new(0, -30), 180, alertness: Alertness.Combat, initiative: 40) }, 3, rules);
+            battle.Commit(new OverwatchOrder(180, 60));
+            Assert.Equal(0, battle.Active!.Id);
+            var chances = new List<double>();
+            foreach (var bearing in new[] { 270.0, 90 })
+                for (var i = 0; i < (bearing > 180 ? 8 : 32); i++)
+                {
+                    battle.Commit(new StrideOrder(bearing, 0.25));
+                    while (battle.Phase == Phase.Reaction)
+                    {
+                        var o = battle.Window!.Open.First();
+                        chances.Add(o.Options.Max(x => x.Shot?.Chance ?? 0));
+                        battle.Answer(o.Reactor, o.Options.First(x => x.Action == ReactionAction.Hold));
+                    }
+                }
+
+            return chances;
+        }
+
+        Assert.Single(Offered(0));
+        var chances = Offered(2);
+        Assert.True(chances.Count == 2, string.Join(" ", chances));
+        Assert.True(chances[1] >= chances[0] * 2, string.Join(" ", chances));
+    }
 }

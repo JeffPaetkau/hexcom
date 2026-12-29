@@ -34,6 +34,8 @@ public sealed partial class Battle
 
         public readonly HashSet<int> Asked = new();
 
+        public readonly Dictionary<int, double> Declined = new();
+
         /// <summary>Those he startled who had no shot, since he would have been gone by the time it came.</summary>
         public readonly HashSet<int> Missed = new();
 
@@ -94,7 +96,7 @@ public sealed partial class Battle
     private void Settle(Soldier s, Walk walk, Action? then)
     {
         _walk = null;
-        var run = new Running(s, Clock, Array.Empty<PathStep>()) { Asked = walk.Asked, Again = walk.Missed, Then = then };
+        var run = new Running(s, Clock, Array.Empty<PathStep>()) { Asked = walk.Asked, Declined = walk.Declined, Again = walk.Missed, Then = then };
         walk.Asked.ExceptWith(walk.Missed);
         foreach (var id in walk.Missed) _startled.Add((id, s.Id));
         foreach (var flight in walk.Flights)
@@ -169,7 +171,7 @@ public sealed partial class Battle
         s.Walked += move.Exactly;
         s.Swivel = Math.Min(Rules.Moving.TurnsPerMetre, Math.Max(0, s.Swivel - Bearing.Apart(s.Facing, move.Steps[^1].Facing)) + Rules.Moving.TurnsPerMetre * move.Metres);
 
-        Go(new Running(s, Clock, move.Steps) { Gait = stride.Gait, ByHand = true, Asked = WalkOf(s).Asked }, stride.Bearing, true);
+        Go(new Running(s, Clock, move.Steps) { Gait = stride.Gait, ByHand = true, Asked = WalkOf(s).Asked, Declined = WalkOf(s).Declined }, stride.Bearing, true);
     }
 
     /// <summary>He has gone a piece: once a metre he is heard, like whoever goes from hex to hex.</summary>

@@ -59,6 +59,9 @@ public sealed partial class Battle
         public Action? Then;
 
         public HashSet<int> Asked { get; init; } = new();
+
+        /// <summary>The guards who let a shot go, and at what chance. Infinite for whoever has been asked again: a third time there is not.</summary>
+        public Dictionary<int, double> Declined { get; init; } = new();
         public readonly List<Pending> Pending = new();
 
         public bool Walking => !Stopped && At + 1 < Steps.Count;
@@ -311,7 +314,11 @@ public sealed partial class Battle
         {
             foreach (var reactor in Opponents(subject))
             {
-                if (run.Asked.Contains(reactor.Id)) continue;
+                if (run.Asked.Contains(reactor.Id))
+                {
+                    if (SecondThought(run, reactor) is { } second) offers.Add(second);
+                    continue;
+                }
 
                 var watching = reactor.Held is { } arc && Of(reactor, subject).InView && arc.Covers(Bearing.Of(reactor.Where, subject.Where) ?? arc.Bearing);
 
@@ -350,6 +357,17 @@ public sealed partial class Battle
         Note(new WindowOpened(asked, subject.Id), asked.Flag());
         Flush();
         return true;
+    }
+
+    /// <summary>He let this man go as a poor mark, and now he is a good one.</summary>
+    private ReactionOffer? SecondThought(Running run, Soldier reactor)
+    {
+        if (Rules.Reactions.SecondThought <= 0 || !run.Declined.TryGetValue(reactor.Id, out var before) || double.IsInfinity(before) || before * Rules.Reactions.SecondThought > 1) return null;
+        if (_atALoss.Contains(reactor.Id) || _due.Any(d => d.Who == reactor) || ShotOut(reactor) || !Of(reactor, run.Subject).InView || reactor.Held is { Ambush: true }) return null;
+        var watching = reactor.Held is { } arc && arc.Covers(Bearing.Of(reactor.Where, run.Subject.Where) ?? arc.Bearing);
+        if ((watching ? HeldOffer(run, reactor) : SurpriseOffer(run, reactor)) is not { } offer || BestChance(offer) < before * Rules.Reactions.SecondThought) return null;
+        run.Declined[reactor.Id] = double.PositiveInfinity;
+        return offer;
     }
 
     /// <summary>Those of a side lying in wait who can see the prey.</summary>
@@ -517,6 +535,7 @@ public sealed partial class Battle
         {
             var chosen = window.Answers[o.Reactor];
             if (chosen.Action != ReactionAction.Fire && BestChance(o) > 0) _passedUp[(o.Reactor, o.Subject)] = BestChance(o);
+            if (chosen.Action == ReactionAction.Hold && BestChance(o) > 0 && _everyone[o.Reactor].Side == Side.Hostile) run.Declined.TryAdd(o.Reactor, BestChance(o));
             Carry(run, o, chosen);
         }
 

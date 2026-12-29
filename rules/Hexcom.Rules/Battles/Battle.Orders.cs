@@ -517,7 +517,7 @@ public sealed partial class Battle
                 var had = s.Alertness == Alertness.Relaxed || ((MoveOrder)order).KeepFacing ? null : InHisView(s).ToHashSet();
                 if (plan.Move!.StanceCost > 0) TakeStance(s, StanceOf(plan.Move.Gait), plan.Move.StanceCost);
                 if (plan.Move.Gait == Gait.Run) s.Ran = s.Winded = true;
-                Go(new Running(s, Clock, plan.Move.Steps) { Gait = plan.Move.Gait, Had = had, Seen = had is null ? null : new HashSet<int>(had), Asked = order is MoveOrder { ByHand: true } ? WalkOf(s).Asked : new() },
+                Go(new Running(s, Clock, plan.Move.Steps) { Gait = plan.Move.Gait, Had = had, Seen = had is null ? null : new HashSet<int>(had), Asked = order is MoveOrder { ByHand: true } ? WalkOf(s).Asked : new(), Declined = order is MoveOrder { ByHand: true } ? WalkOf(s).Declined : new() },
                     order is MoveOrder { ByHand: true } && plan.Move.Steps[^1].Kind is StepKind.Walk or StepKind.Doorway ? Bearing.Of(plan.Move.Steps[^2].Where, plan.Move.Steps[^1].Where) : null, order is MoveOrder { ByHand: true });
                 return;
 
