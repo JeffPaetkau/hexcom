@@ -215,9 +215,11 @@ side by side.
   could for nothing, and a bot did for ever.
 - Walking by hand, he is heard once a metre, as from hex to hex, and what is left of a metre when he halts is heard then; looks go by the time they last. So small pieces are
   neither safer nor more dangerous.
-- **Who may answer a walk by hand is asked once until the halt**, as about one long way, so that the key carries the risk of the mouse. Asked once a metre, the careful bot won 44 %
-  by hand and 54 % by whole ways, of 200 raids each. After a halt, however short, they are asked anew. In both, a guard who sees him only later is asked then; one who has
+- **Who may answer a walk by hand is asked once until the halt**, as about one long way, so that nobody gets more chances at him by the key than by the mouse. After a halt, however short, they are asked anew. In both, a guard who sees him only later is asked then; one who has
   declined is not asked again about the same walk, not even when it leads right past him.
+- **By hand he is still easier to hit than on a way ordered at once.** A shot out of turn is reckoned, and lands, within the order it answers. On a long way that is wherever he has
+  got to by then, perhaps behind cover; by hand it is the end of a short piece, where he counts as standing still. Across a gap of 2 m a guard on watch gets no shot at a whole way,
+  and one of 95 % at the same way by hand. Not settled yet.
 - Whoever stands off his hex's middle can keep the next hex from others as well: nobody comes nearer to him than 0.55 m. A door is not shut on somebody in it.
 - `Minds.ByHand(mind)` walks another mind's squad by strides (or, with `hexes: true`, a hex an order), to compare raids. It is not a player of its own.
 - `MoveOrder.KeepFacing`: he goes with his eyes where they were, and does not turn to somebody he comes upon either. At a run only forward and aside, "He cannot run backwards".
