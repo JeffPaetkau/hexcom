@@ -929,7 +929,8 @@ public sealed partial class Playback
     {
         if (Drawn(k.By) is { } hand && _cast.Of(k.Soldier) is { } other)
         {
-            hand.Wanted = Bearings.From(hand.Feet, other.Feet, hand.Bearing);
+            // As they stand: beside a wall both have made room and are not where their hexes are.
+            hand.Wanted = Bearings.From(hand.Figure.Node.GlobalPosition, other.Figure.Node.GlobalPosition, hand.Bearing);
             HeadCamera? with = null;
             if (k.Down && !other.Down && Drawn(k.Soldier) is not null && !Instant && hand.Figure.Takes(other.Figure, Stroke, () => Ear?.PlayAt(Cue.LaidDown, other.Feet)))
             {

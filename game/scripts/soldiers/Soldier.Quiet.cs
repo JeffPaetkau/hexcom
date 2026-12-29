@@ -27,7 +27,7 @@ public partial class Soldier
 
     private bool _taken;
 
-    internal void Taken(Soldier by, float caught) { Cancel(); LowerNow(); _taken = true; _ = Do(Quiet.Held(this, by, caught)); }
+    internal void Taken(Soldier by, float caught, float sinks = 0) { Cancel(); LowerNow(); _taken = true; _ = Do(Quiet.Held(this, by, caught, sinks)); }
 
     /// <summary>He is pulled round until he has his back to the one who holds him.</summary>
     internal void PulledRound(float yaw) => _drivenYaw = WantsYaw = yaw;
@@ -35,9 +35,9 @@ public partial class Soldier
     /// <summary>He has somebody by the throat and is not done with him.</summary>
     public bool TakesOne => _motion is Takedown || _queue.Any(m => m is Takedown);
 
-    /// <summary>Whether he can take him from where the two stand: the other on his feet and not facing him, both on their own.</summary>
-    public bool CanTake(Soldier him) => !Dead && !him.Dead && him.Stance == SoldierStance.Standing && Mathf.Abs(ToLocal(him.GlobalPosition).Y) < 0.3f && Flat(him.GlobalPosition - GlobalPosition) is > 0.4f and < 1.45f
-        && Mathf.Abs(Mathf.AngleDifference(YawTo(him.GlobalPosition), him.Yaw)) < Mathf.DegToRad(100);
+    /// <summary>Whether he can take him from where the two stand: the other with his back or a side to him, on his feet or a knee, no more than a high step above or below.</summary>
+    public bool CanTake(Soldier him) => !Dead && !him.Dead && Mathf.Abs(ToLocal(him.GlobalPosition).Y) < 0.8f && Flat(him.GlobalPosition - GlobalPosition) is > 0.3f and < 1.6f
+        && Mathf.Abs(Mathf.AngleDifference(YawTo(him.GlobalPosition), him.Yaw)) < Mathf.DegToRad(125);
 
     private void LowerNow() => _target = null;
 
@@ -62,6 +62,14 @@ public partial class Soldier
         if (side == 0) p.Left(there, chest * (mine * fingers), chest * (mine * palm));
         else p.Right(there, chest * (mine * fingers), chest * (mine * palm));
     }
+
+    /// <summary>How far his left hand is from the mouth it lies on, and his right one from where the knife goes in or he bears him; metres, null while he does neither.</summary>
+    public (float Left, float Right)? HoldsOff => _motion is Takedown t ? t.Off(this) : null;
+
+    public string TakesHow => (_motion as Takedown)?.Tells ?? "";
+
+    /// <summary>The middle of a palm, in the world.</summary>
+    internal Vector3 Palm(int side) => GlobalTransform * _solver.PalmOf(side == 1).Origin;
 
     internal void ShowKnife(bool on)
     {

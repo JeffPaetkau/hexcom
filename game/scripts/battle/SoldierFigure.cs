@@ -127,6 +127,14 @@ public sealed class SoldierFigure : IFigure
 
     public bool Fallen => _soldier.Dead;
 
+    /// <summary>How far a hand is from where it should be, metres.</summary>
+    public float HandsOff => _soldier.HoldsOff is var (left, right) ? Mathf.Max(left, right) : _soldier.Errors().Hand;
+
+    public string TakesHow => _soldier.TakesHow;
+
+    /// <summary>The same, each hand, while he has somebody with the knife.</summary>
+    public (float Left, float Right)? HoldsOff => _soldier.HoldsOff;
+
     /// <summary>How he is, in words, for the tests.</summary>
     public string Tells => $"at {_soldier.GlobalPosition.X:0.00},{_soldier.GlobalPosition.Z:0.00} head {HeadTop.Y - _soldier.GlobalPosition.Y:0.00} up, turned {Mathf.RadToDeg(_soldier.Yaw):0}, dead {_soldier.Dead}, lies {Lies}";
 

@@ -593,6 +593,9 @@ public partial class Soldier : Node3D
         Draw();
     }
 
+    /// <summary>The same for whoever does something with another man, away from where he stands himself.</summary>
+    internal float FloorAt(Vector3 at) => Ground?.Invoke(at) ?? Lie?.Invoke(at) ?? GlobalPosition.Y;
+
     private float GroundAt(Vector3 at) => Ground?.Invoke(at) ?? GroundBetween(at);
 
     private float GroundBetween(Vector3 at) => _motion is WalkMotion || _driven ? at.Y : GlobalPosition.Y;
@@ -604,6 +607,7 @@ public partial class Soldier : Node3D
     {
         Vector3 at = ToGlobal(new Vector3(foot.X, 0, foot.Z));
         if (Ground != null) at.Y = Ground(at);
+        else if (_motion is Takedown && Brace != null) at.Y = FloorAt(at);
         return at;
     }
 
