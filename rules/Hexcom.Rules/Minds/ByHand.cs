@@ -18,7 +18,7 @@ public sealed class ByHand : IMind
     private Queue<PathStep> _way = new();
     private MoveOrder _go = new(default);
     private int _who = -1, _round;
-    private (Hex Hex, int Ap) _was;
+    private Spot? _was;
 
     /// <param name="hexes">From hex to hex, each an order of its own, instead of freely.</param>
     /// <param name="piece">Metres of each order when he walks freely.</param>
@@ -30,11 +30,13 @@ public sealed class ByHand : IMind
         (_who, _round) = (me.Id, view.Round);
         if (Next(view, me) is { } on) return on;
 
+        // The end of that way: what comes next is another, about which they are asked anew.
         _way.Clear();
+        if (view.Plan(new HaltOrder()).Allowed) return new HaltOrder();
         var order = _mind.Decide(view, me);
         if (order is not MoveOrder go || view.Plan(go) is not { Allowed: true, Move: { } move }) return order;
         (_go, _way) = (go, new Queue<PathStep>(move.Steps.Skip(1)));
-        _was = default;
+        _was = null;
         return Next(view, me) ?? order;
     }
 
@@ -52,16 +54,15 @@ public sealed class ByHand : IMind
             }
 
             // Whoever got nowhere by the last order was stopped, and thinks again.
-            var now = (me.Hex, me.Ap);
-            if (now == _was) return null;
-            _was = now;
+            if (feet == _was) return null;
+            _was = feet;
             Order on = _hexes || step.Kind != StepKind.Walk || step.Squeezes is not null || step.Over is not null
-                ? new MoveOrder(step.Hex, _go.Gait, _go.KeepFacing)
+                ? new MoveOrder(step.Hex, _go.Gait, _go.KeepFacing, ByHand: true)
                 : new StrideOrder(Bearing.Of(feet.Plan, step.Spot.Plan)!.Value, Math.Min(_piece, feet.Plan.DistanceTo(step.Spot.Plan)), _go.Gait, _go.KeepFacing);
             if (view.Plan(on).Allowed) return on;
 
             // The last points may be gone by a rounding: he stops where he is.
-            return on is StrideOrder && view.Plan(new MoveOrder(step.Hex, _go.Gait, _go.KeepFacing)) is { Allowed: true, Order: var by } ? by : null;
+            return on is StrideOrder && view.Plan(new MoveOrder(step.Hex, _go.Gait, _go.KeepFacing, ByHand: true)) is { Allowed: true, Order: var by } ? by : null;
         }
 
         return null;

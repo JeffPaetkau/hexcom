@@ -278,4 +278,65 @@ public class ByHandTests
         var one = turn.Plan(new TurnOrder(180)).Cost;
         Assert.InRange(100 - spun.Active!.Ap, one * 5 - 5, one * 5 + 2);
     }
+
+    [Fact]
+    public void About_a_whole_walk_by_hand_each_of_them_is_asked_once_as_about_one_long_way()
+    {
+        var clicked = AskedAbout("whole");
+        // Each at most once about each of the two ways, and somebody about both: a halt, however short, ends the walk, and nothing is won by it.
+        Assert.All(clicked, part => Assert.Equal(part.Distinct(), part));
+        Assert.NotEmpty(clicked[0].Intersect(clicked[1]));
+        Assert.Equal(2, clicked.SelectMany(p => p).Distinct().Count());
+        foreach (var how in new[] { "hexes", "strides", "both" }) Assert.Equal(clicked, AskedAbout(how));
+    }
+
+    /// <summary>Who is asked about each of two walks of six metres, one straight after the other.</summary>
+    private static List<List<int>> AskedAbout(string how)
+    {
+        // Two hold the lane he crosses; a wall keeps the second from seeing him until he has gone some way.
+        var battle = new Battle(Plans.Empty(40, new Wall("w", new(8, -16), new(8, 1), 3)), new[]
+        {
+            Rosters.Ours(new(0, 6), 0, initiative: 1), Rosters.Theirs(new(20, 2), 270, alertness: Alertness.Combat, initiative: 30), Rosters.Theirs(new(-20, -5), 90, alertness: Alertness.Combat, initiative: 25),
+        }, 2);
+        for (var i = 0; i < 2; i++) Assert.True(battle.Commit(new OverwatchOrder(battle.Active!.Id == 1 ? 270 : 90, 60)).Allowed);
+        Assert.Equal(0, battle.Active!.Id);
+        var parts = new List<List<int>>();
+        for (var part = 1; part <= 2; part++)
+        {
+            parts.Add(new());
+            Go(6);
+            if (how != "whole") Commit(new HaltOrder());
+        }
+
+        return parts;
+
+        void Go(int metres)
+        {
+            if (how == "whole") Commit(new MoveOrder(To(metres)));
+            else
+                for (var i = 0; i < metres; i++)
+                    if (how == "hexes" || how == "both" && i == 2) Commit(new MoveOrder(To(1), ByHand: true));
+                    else
+                        for (var k = 0; k < 4; k++) Commit(new StrideOrder(0));
+        }
+
+        Hex To(int metres)
+        {
+            var hex = battle.Active!.Hex;
+            for (var i = 0; i < metres; i++) hex = Enumerable.Range(0, 6).Select(hex.Neighbour).MinBy(h => h.Point().Z + Math.Abs(h.Point().X) * 0.01);
+            return hex;
+        }
+
+        void Commit(Order order)
+        {
+            var plan = battle.Commit(order);
+            Assert.True(plan.Allowed, $"{order}: {plan.Refusal}");
+            while (battle.Phase == Phase.Reaction)
+                foreach (var o in battle.Window!.Open.ToList())
+                {
+                    parts[^1].Add(o.Reactor);
+                    battle.Answer(o.Reactor, o.Options.First(x => x.Action == ReactionAction.Hold));
+                }
+        }
+    }
 }

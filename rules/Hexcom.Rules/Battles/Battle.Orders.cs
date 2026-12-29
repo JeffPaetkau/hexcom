@@ -42,7 +42,7 @@ public sealed partial class Battle
                 return PlanStride(s, stride);
 
             case HaltOrder:
-                return _byHand?.Who != s ? No(order, "He is not walking") : Yes(order, 0);
+                return _byHand?.Who != s && _walk?.Who != s.Id ? No(order, "He is not walking") : Yes(order, 0);
 
             case TurnOrder turn:
                 var angle = Bearing.Apart(s.Facing, turn.Bearing);
@@ -475,6 +475,7 @@ public sealed partial class Battle
         if (order is not (EndTurnOrder or DeclareOrder)) s.Watches = null;
         _startled.Clear();
         if (order is not (StrideOrder or DeclareOrder)) Halt();
+        if (order is not (StrideOrder or DeclareOrder or MoveOrder { ByHand: true })) _walk = null;
         Carry(s, order, plan);
         Flush();
         return plan;
@@ -515,7 +516,7 @@ public sealed partial class Battle
                 var had = s.Alertness == Alertness.Relaxed || ((MoveOrder)order).KeepFacing ? null : InHisView(s).ToHashSet();
                 if (plan.Move!.StanceCost > 0) TakeStance(s, StanceOf(plan.Move.Gait), plan.Move.StanceCost);
                 if (plan.Move.Gait == Gait.Run) s.Ran = s.Winded = true;
-                Run(new Running(s, Clock, plan.Move.Steps) { Gait = plan.Move.Gait, Had = had, Seen = had is null ? null : new HashSet<int>(had) });
+                Run(new Running(s, Clock, plan.Move.Steps) { Gait = plan.Move.Gait, Had = had, Seen = had is null ? null : new HashSet<int>(had), Asked = order is MoveOrder { ByHand: true } ? AskedOf(s) : new() });
                 return;
 
             case StrideOrder stride:

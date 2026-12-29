@@ -32,7 +32,8 @@ public abstract record Order;
 
 /// <summary>Go there by the cheapest way, opening unlocked doors on the way. Goes to its end once ordered.</summary>
 /// <param name="KeepFacing">He goes on looking the way he does now: a step back or aside. Nobody runs backwards.</param>
-public sealed record MoveOrder(Hex To, Gait Gait = Gait.Walk, bool KeepFacing = false) : Order;
+/// <param name="ByHand">It is a piece of a walk by hand, like a <see cref="StrideOrder"/>: until the <see cref="HaltOrder"/> nobody is asked twice about that walk, as in one long way.</param>
+public sealed record MoveOrder(Hex To, Gait Gait = Gait.Walk, bool KeepFacing = false, bool ByHand = false) : Order;
 
 /// <summary>
 /// Walk so far toward a bearing, from wherever he stands to wherever that takes him: for whoever is walked by hand. He slides along what is in his way and round

@@ -29,6 +29,9 @@ A hex is 1 m, centre to centre; one soldier standing or crouching fills it. 100 
 for ten seconds, so **1 AP is a tenth of a second**. A stride is 5 AP. The grid is how the game works, not something it
 shows [Jeff]: walls, buildings and props stand at any angle and size, and the hexes work underneath.
 
+One of ours who is walked by hand keeps to no hexes [Jeff]: he goes to any spot, at any angle, pays for the metres, slides along walls and round people,
+and is seen, heard and shot at where he really stands. Guards go by hexes for now, and what anybody remembers of an opponent is a hex.
+
 Stances: standing (eye 1.65, body 1.80 m) and crouching (eye 1.10, body 1.25; strides cost 1.6 times; changing costs 8).
 No prone for now [ours].
 

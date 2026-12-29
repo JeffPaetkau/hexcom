@@ -90,6 +90,8 @@ further one lengthens it, `HaltOrder` (0 points) or any other order ends it.
   from hex to hex, and 180° may be saved up (`MovePrices.TurnsPerMetre`); more is priced like turning on the spot and is in the `Cost`.
 - **Refusals**: "The door is shut", "There is something to climb over" (offer the `MoveOrder` there), "Something is in the way", "Somebody is in the way", "Too steep",
   "Not enough points", "He cannot run backwards", "Up to 1 m at a time"; for the halt "He is not walking".
+- **From hex to hex by hand** (a door, a low wall, the key without strides): `MoveOrder` with `ByHand: true` belongs to the same walk and does not end it. Send the `HaltOrder`
+  after such steps too. Any `MoveOrder` without it is a way of its own.
 - **Events**: a `Stepped` with `Free` for each piece. Go by `FromSpot` and `ToSpot`; `From` and `To` are often one hex, and `Ticks` may be 0. One `MoveEnded` when the walk is over.
 - **Where he is**: `Field.Stand(soldier.Where)`, never `Field.Stand(soldier.Hex)`. A `MoveOrder` begins at his spot and costs what it takes him to get to the hexes; one to his
   own hex puts him in its middle. `SideView.Report` and `ShotFrom` take a `Where`. What anybody remembers of an opponent stays a hex.
@@ -211,8 +213,11 @@ side by side.
   cannot be compared*: a higher one says that it plays better, not that the raid is easier.
 - Whoever runs into somebody he had not seen opens the door between them first, if there is one, and pays for it. He does not try the same hex again that turn: before, he
   could for nothing, and a bot did for ever.
-- Walking by hand, he is heard once a metre and asked about once a metre (who may answer it), as from hex to hex; looks go by the time they last. So small pieces are neither
-  safer nor more dangerous. What is left of a metre when he halts is heard then.
+- Walking by hand, he is heard once a metre, as from hex to hex, and what is left of a metre when he halts is heard then; looks go by the time they last. So small pieces are
+  neither safer nor more dangerous.
+- **Who may answer a walk by hand is asked once until the halt**, as about one long way, so that the key carries the risk of the mouse. Asked once a metre, the careful bot won 44 %
+  by hand and 54 % by whole ways, of 200 raids each. After a halt, however short, they are asked anew. In both, a guard who sees him only later is asked then; one who has
+  declined is not asked again about the same walk, not even when it leads right past him.
 - Whoever stands off his hex's middle can keep the next hex from others as well: nobody comes nearer to him than 0.55 m. A door is not shut on somebody in it.
 - `Minds.ByHand(mind)` walks another mind's squad by strides (or, with `hexes: true`, a hex an order), to compare raids. It is not a player of its own.
 - `MoveOrder.KeepFacing`: he goes with his eyes where they were, and does not turn to somebody he comes upon either. At a run only forward and aside, "He cannot run backwards".
