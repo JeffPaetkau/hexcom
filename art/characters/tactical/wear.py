@@ -155,22 +155,24 @@ def pattern(low, W, ident):
     if ident in PATTERNS: return PATTERNS[ident]
     v, t, uv = low["v"].astype(float), low["tri"], low["uv"].astype(float) * [1, -1]; c = v[t]; name, level = ident; piece = low["piece"] if name == "kit" else np.zeros(len(t), int)
     if level:
-        first, cut0 = PATTERNS[name, 0, "low"], PATTERNS[name, 0][0]; f = first["v"].astype(float)[first["tri"]]; m = c.mean(1); out = np.zeros((len(t), 3, 2)); p0 = first["piece"] if name == "kit" else np.zeros(len(f), int)
+        first, cut0 = PATTERNS[name, 0, "low"], PATTERNS[name, 0][0]; f = first["v"].astype(float)[first["tri"]]; m = c.mean(1); out = np.zeros((len(t), 3, 2)); on = np.zeros(len(t), int); p0 = first["piece"] if name == "kit" else np.zeros(len(f), int)
         nf = np.cross(f[:, 1] - f[:, 0], f[:, 2] - f[:, 0]); nf /= np.maximum(np.linalg.norm(nf, axis=1, keepdims=True), 1e-12); n = np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0]); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
         for j in np.unique(piece):
-            a, b = np.flatnonzero(piece == j), np.flatnonzero(p0 == j); near = b[cKDTree(np.c_[f[b].mean(1), nf[b] * .02]).query(np.c_[m[a], n[a] * .02])[1]]; q = f[near]
+            a, b = np.flatnonzero(piece == j), np.flatnonzero(p0 == j); near = b[cKDTree(np.c_[f[b].mean(1), nf[b] * .02]).query(np.c_[m[a], n[a] * .02])[1]]; q = f[near]; on[a] = PATTERNS[name, 0, "isle"][near]
             e = np.stack([q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]], 2); g = np.linalg.pinv(e); u = cut0[near]; d = np.stack([u[:, 1] - u[:, 0], u[:, 2] - u[:, 0]], 2); out[a] = u[:, :1] + np.einsum("nij,njk,nck->nci", d, g, c[a] - q[:, :1])
+        same = np.unique(np.c_[t.reshape(-1), np.repeat(on, 3), np.round(uv.reshape(-1, 2) * 16384)], axis=0, return_inverse=True)[1].reshape(-1); n = np.bincount(same)      # neighbours that asked different triangles agree on the corner they share, or every point is there many times over
+        out = np.stack([np.bincount(same, out[..., i].reshape(-1)) / n for i in (0, 1)], 1)[same].reshape(-1, 3, 2)
     else:
         PATTERNS[name, 0, "low"] = low; a, b = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]; flat = np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]); real = np.linalg.norm(np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0]), axis=1); out = uv.copy()
         for j in np.unique(piece): k = piece == j; out[k] *= np.sqrt(np.median(real[k & (flat > 1e-12)] / flat[k & (flat > 1e-12)]))
         key = np.unique(np.c_[t.reshape(-1), np.round(uv.reshape(-1, 2) * 16384)], axis=0, return_inverse=True)[1].reshape(-1, 3); from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
-        isle = connected_components(coo_matrix((np.ones(2 * len(key)), (np.r_[key[:, 0], key[:, 1]], np.r_[key[:, 1], key[:, 2]])), shape=(key.max() + 1,) * 2), directed=False)[1][key[:, 0]]
+        isle = connected_components(coo_matrix((np.ones(2 * len(key)), (np.r_[key[:, 0], key[:, 1]], np.r_[key[:, 1], key[:, 2]])), shape=(key.max() + 1,) * 2), directed=False)[1][key[:, 0]]; PATTERNS[name, 0, "isle"] = isle
         limb = np.zeros((len(t), len(LIMBS))); [np.add.at(limb.T, OF[n], W[t, i].sum(1)) for n, i in R.B.items()]; ax = np.array([R.REST[R.B[b]] - R.REST[R.B[a]] if i > 1 else [0, -1., 0] for i, (a, b, _) in enumerate(LIMBS)]); ax = (ax / np.linalg.norm(ax, axis=1, keepdims=True))[limb.argmax(1)]
         e = np.stack([c[:, 1] - c[:, 0], c[:, 2] - c[:, 0]], 1); d = np.stack([out[:, 1] - out[:, 0], out[:, 2] - out[:, 0]], 1); down = np.einsum("nij,nj->ni", np.linalg.pinv(d), np.einsum("nij,nj->ni", e, ax)) * real[:, None]      # which way on the sheet goes down the limb
         s = np.zeros((isle.max() + 1, 2)); np.add.at(s, isle, np.nan_to_num(down)); s /= np.maximum(np.linalg.norm(s, axis=1, keepdims=True), 1e-12); s[np.abs(s).sum(1) < .5] = 0, 1; s = s[isle][:, None]; out = np.stack([out[..., 0] * s[..., 1] - out[..., 1] * s[..., 0], (out * s).sum(2)], 2) + (np.stack([isle * .3719, isle * .6137], 1) % 1)[:, None]
     laid = out.copy(); helmet = np.isin(piece, [i for i, x in enumerate(low["names"]) if str(x) in ("hood", "drum", "mandible", "knit", "beret")]) if name == "kit" else np.zeros(len(t), bool)
     if helmet.any(): q = c[helmet] - [0, 1.793, -.0705]; far = np.hypot(q[..., 0], q[..., 2]); laid[helmet] = np.stack([q[..., 0], q[..., 2]], 2) / np.maximum(far, 1e-6)[..., None] * (np.arctan2(far, q[..., 1]) * .125)[..., None]
-    PATTERNS[ident] = out, laid; return out, laid
+    PATTERNS[ident] = out, laid = np.round(out, 4), np.round(laid, 4); return out, laid
 
 
 PRINT = .60                                                                 # metres of cloth to the print

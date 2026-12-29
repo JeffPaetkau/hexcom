@@ -42,7 +42,8 @@ internal sealed class SoldierBody
             Name = "Contact", Mesh = new PlaneMesh { Size = new Vector2(3.2f, 3.2f) }, MaterialOverride = Shader("contact"), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
         owner.AddChild(_under);
-        for (int i = 0; man != null && i < man.GetSurfaceCount(); i++) _figure.SetSurfaceOverrideMaterial(i, Solid(i == 0 ? "worn" : "kit", look.Faction));
+        for (int i = 0; man != null && i < man.GetSurfaceCount(); i++) _figure.SetSurfaceOverrideMaterial(i, Solid(Sheets[i], look.Faction));
+        _side = look.Faction; _dressed = man != null;
         if (gun != null) _gun.SetSurfaceOverrideMaterial(0, Solid(weapon.Kind is WeaponKind.SquadRifle or WeaponKind.GuardRifle ? "rifles" : "weapons", look.Faction));
         // No two suits come off the bolt alike, or have been washed and crawled in as often.
         _figure.SetInstanceShaderParameter("cut", new Vector2(look.Chance(2), look.Chance(3)));
@@ -112,7 +113,7 @@ internal sealed class SoldierBody
             _skeleton.SetBonePosePosition(Knee + side, Rig.Rest[shin] - Rig.Rest[thigh] + half * new Vector3(0, 0, 0.2f * (1 - Mathf.Abs(half.W))));
         }
 
-        if (Lively && _figure.IsInsideTree()) Live(solver);
+        if (Lively && _figure.IsInsideTree()) { Live(solver); Near(); }
         _gun.Transform = gun;
         _under.Position = new Vector3(0, ground + 0.012f, 0);
         if (Slope != _slope) _under.SetInstanceShaderParameter(SlopeName, _slope = Slope);
@@ -268,18 +269,35 @@ internal sealed class SoldierBody
         return Meshes[name] = GD.Load<Mesh>(path);
     }
 
-    private static Material Solid(string sheet, Faction side)
+    private static readonly string[] Sheets = { "worn", "kit" };
+    private readonly Faction _side;
+    private readonly bool _dressed;
+    private bool _near;
+
+    /// <summary>Weave, creases and pores cost as much as all else on him, and are finer than a pixel from a few metres on: only who stands before the camera wears them. The change is not seen, for they
+    /// have faded out by then.</summary>
+    private void Near()
     {
-        string key = $"{sheet} {side}";
+        if (!_dressed || _figure.GetViewport() is not { } view || view.GetCamera3D() is not { } eye) return;
+        int high = view switch { Window w => w.Size.Y, SubViewport v => v.Size.Y, _ => 1080 };
+        float pixel = Mathf.Max(0, eye.GlobalPosition.DistanceTo(_hung) - 0.9f) * 2 * Mathf.Tan(Mathf.DegToRad(eye.Fov) / 2) / Mathf.Max(1, high * view.Scaling3DScale);
+        bool near = pixel < (_near ? 0.0024f : 0.0022f);
+        if (near == _near) return;
+        _near = near;
+        for (int i = 0; i < Sheets.Length; i++) _figure.SetSurfaceOverrideMaterial(i, Solid(Sheets[i], _side, near));
+    }
+
+    private static Material Solid(string sheet, Faction side, bool near = false)
+    {
+        string key = $"{sheet} {side} {near}";
         if (Materials.TryGetValue(key, out Material? made)) return made;
-        var m = new ShaderMaterial { Shader = GD.Load<Shader>(Folder + "soldier.gdshader") };
+        var m = new ShaderMaterial { Shader = GD.Load<Shader>(Folder + (near ? "soldier_near.gdshader" : "soldier.gdshader")) };
         foreach ((string slot, string file) in new[] { ("base", "base"), ("orm", "orm"), ("relief", "normal") }) m.SetShaderParameter(slot, GD.Load<Texture2D>($"{Folder}{sheet}_{file}.webp"));
         m.SetShaderParameter("print_", GD.Load<Texture2D>($"{Folder}{(side == Faction.Squad ? "squad" : "enemy")}_print.webp"));
         m.SetShaderParameter("webbing", Webbing(side));
         m.SetShaderParameter("lively", Lively);
         m.SetShaderParameter("creases", GD.Load<Texture2D>(Folder + "creases_normal.webp"));
-        foreach (string near in new[] { "weave", "crumple", "grain" }) m.SetShaderParameter(near + "_", GD.Load<Texture2D>(Folder + near + ".webp"));
-        m.SetShaderParameter("close_up", sheet is "worn" or "kit");
+        if (near) foreach (string fine in new[] { "weave", "crumple", "grain" }) m.SetShaderParameter(fine + "_", GD.Load<Texture2D>(Folder + fine + ".webp"));
         m.SetShaderParameter("slept_in", sheet == "kit" ? 0.45f : 1f);
         m.SetShaderParameter("tone", sheet == "kit" ? 0.72f : 1f);
         return Materials[key] = m;

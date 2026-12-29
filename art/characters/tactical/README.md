@@ -32,10 +32,11 @@ like: `docs/look.md`.
 - **What moves by itself** (`--rigid` turns it off): vertex colour says how loosely a point hangs (r) and how near it is to the left elbow, the right one, a knee or hip (gba): `life()`
   in `wear.py`. `SoldierBody.Live` runs one spring a man and measures his joints; the shader lets pouches, pack and hem trail and deepens the folds
   (`creases_normal`: they run round the limb, others on every man) where he bends.
-- **From behind the shoulder** (0.5 m, 2 700 pixels a metre at 1080p) no baked sheet is fine enough: the kit has some 760 texels a metre. What is finer the shader adds while a pixel
-  covers less than 2.4 mm (weave, pores; `weave`, `grain`) or 9 mm (small creases; `crumple`), laid by `CUSTOM0`: `wear.pattern()`, metres on the cloth, not stretched. A mesh made anew in
-  the game must name that list again (`Hands.Threads`). `NEAR` in `lowpoly.py` says which pieces get more of the sheet than their size: helmet cover, collar, straps, heads. Pieces nobody
-  wears are left off the sheet. Cloth is dull all over (roughness .96) and lit by `diffuse_burley`: light wrapped round the folds made it wax.
+- **From behind the shoulder** (0.5 m, 2 700 pixels a metre at 1080p) no baked sheet is fine enough: the kit has some 850 texels a metre, the helmet cover 2 000. What is finer
+  `soldier_near.gdshader` adds, which is `soldier.gdshader` with `CLOSE_UP`: weave and pores (`weave`, `grain`) fade out at 1.6 mm a pixel, small creases (`crumple`) at 2.2; from there on
+  `SoldierBody.Near` gives him the plain one, for the layer costs by being in the shader, seen or not. It is laid by `CUSTOM0`: `wear.pattern()`, metres on the cloth, not stretched. A mesh made anew
+  in the game must name that list again (`Hands.Threads`). `NEAR` in `lowpoly.py` says which pieces get more of the sheet than their size: helmet cover, collar, straps, heads. Pieces nobody
+  wears are left off the sheet. Cloth is dull all over (roughness .96) and lit by plain Lambert: light wrapped round the folds made it wax, and Burley costs 0.5 ms among many lamps.
 - **Nothing glows**, and no colour says whose side a man is on: the HUD does. He is told from the ground by light and dark: vest, helmet (`tone`) and boots
   are darker than his cloth.
 - **Hats**: the side turned to his head is left out of the mesh. A crown lower than his skull is taken for that side, and leaves a hole in it.
@@ -59,7 +60,8 @@ like: `docs/look.md`.
 
 At 4K on the RTX 3050, five men at 6 to 8 m and nine at 25 m (`--bench 14 --near 5`), nobody else on the card: **1.0 ms more than the men before 26 December** (14.0
 against 13.05; the limit is 1.5), sway and folds included. Runs of the same build differ by up to 0.5 ms. Triangles near by, at the second level and far off: a squad man
-34 000 to 38 000, 14 000, 4 400; a guard 28 000, 10 700, 3 100. What counts is triangles: sway and folds only within 15 m, and a plainer mesh for the shadows, gained nothing
+34 000 to 38 000, 14 000, 4 400; a guard 28 000, 10 700, 3 100. The fine layer for close by adds 0.1 ms here and less than can be
+told from the noise behind the shoulder in the raid (sharpness held at .55). What counts is triangles: sway and folds only within 15 m, and a plainer mesh for the shadows, gained nothing
 that can be measured.
 
 ## Next
