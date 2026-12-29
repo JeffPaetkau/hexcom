@@ -246,7 +246,7 @@ public sealed partial class Battle
         return plan with
         {
             Witnesses = ShotWitnesses(s, target, weapon),
-            Warning = FriendInLine(s, s.Where, place) ? "A friend is close to the line" : shot.BreaksGlass ? "The first round only breaks the glass" : behind ? "He has to turn, and may find him gone" : null,
+            Warning = shot.Risk >= 0.01 ? "May hit " + string.Join(", ", shot.Risks.Where(r => r.Chance >= 0.01).Select(r => $"{r.Name} {100 * r.Chance:0}%")) : shot.BreaksGlass ? "The first round only breaks the glass" : behind ? "He has to turn, and may find him gone" : null,
         };
     }
 
