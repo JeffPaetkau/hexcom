@@ -19,6 +19,13 @@ Time must be felt to pass when others act unseen.
 - **Known**: balance not final: on Normal the careful bot wins 43 %, the runner 26 % (aim 60 to 70 and 20). Ladders by key untried; the last look only staged; a man seen by one of
   ours may throw a shadow in another's view; "did not unpair geometries from light" in the log of drawn fights, cause unknown, picture right.
 
+**Version fourteen-e (29 December, 4:15 PM, tag `tonight-joined-14e`)**
+- **His head keeps still** (`Soldier.Steady.cs`): up and down crouched 9.8 to 3.1 cm, walking 6.2-9.9 to 3.0-4.3, running 14 to 6.7, turning at 90 degrees a second 21.5 to 6.8. Two causes: uneven recordings,
+  and in a turn his boots were planned straight ahead instead of on the curve. `--nodding` shows the old walk; film `shots/steady_head.mp4`.
+- 436 rules tests, raids 41, 21, 7 won, look 17, keys 23, step 18, four 21, free 24, all without a failure: the late first step of fourteen-d was the busy computer.
+- Known: while the mouse turns him his head still goes 110 to 210 pixels to and fro in the picture (the lens behind the turn? not looked into); walking backwards 4.5 cm.
+- Ready, waiting for the picture: `get-by` (e0bbfdf4). Waiting for the usage bar: `friend-in-line` (f9d07823) and the corner lean of `peek` (07fbb467), built, not fully tested; `throw-wip`; `throws`.
+
 **Version fourteen-d (29 December, 4 PM, tag `tonight-joined-14d`)**
 - The lens keeps to the ground and to how tall he is; it no longer follows his head up and down. A sound marker goes once its place, or an enemy near it, is plainly seen.
 - 436 rules tests pass; raids 41, 21, 7 won; look 17, keys 23, step 18, four 21 without a failure. `--free-test` 1 of 24 failed on a busy computer: the very first step of a start came after 230 ms (then
