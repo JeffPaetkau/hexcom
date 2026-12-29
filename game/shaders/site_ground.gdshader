@@ -8,6 +8,8 @@ uniform sampler2D colour_map : source_color, filter_linear_mipmap_anisotropic, r
 uniform sampler2D mask_map : filter_linear_mipmap, repeat_disable;
 uniform sampler2DArray albedo_soft : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray surface_soft : filter_linear_mipmap, repeat_enable;
+// The same again, read as finely along as across: only for the first few metres, for it is dear.
+uniform sampler2DArray surface_near : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D noise_map : filter_linear_mipmap, repeat_enable;
 uniform float reach = 96.0;
 
@@ -43,9 +45,15 @@ void fragment() {
 		colour = soil * mix(0.82, 1.16, mid.r);
 		colour = mix(colour, mix(straw, green, smoothstep(0.45, 0.75, broad.g + 0.3 * (mid.b - 0.5))) * mix(0.80, 1.15, fine.g), cover * 0.85);
 	}
+	// As near as a man's own feet and the ground before them, grass and stones stand up by themselves (Underfoot.cs), and the pictures of them give way to bare soil. The
+	// painted picture is a hand's breadth to a point: looked along, a pale stone in it is a smear a metre long, so near by only its broad colours are taken.
+	float close_by = smoothstep(16.0, 6.5, -VERTEX.z);
 	if (mapped > 0.0) {
-		colour = mix(colour, texture(colour_map, uv).rgb, mapped);
-		mask = mix(mask, texture(mask_map, uv), mapped);
+		vec4 marks = texture(mask_map, uv);
+		vec3 painted = texture(colour_map, uv).rgb;
+		if (close_by > 0.0) painted = mix(painted, textureLod(colour_map, uv, 3.3).rgb, close_by * 0.85 * (1.0 - smoothstep(0.3, 0.7, marks.g)));
+		colour = mix(colour, painted, mapped);
+		mask = mix(mask, marks, mapped);
 	}
 
 	vec3 world_n = up;
@@ -75,10 +83,14 @@ void fragment() {
 				bump += (q.xy * 2.0 - 1.0) * packed * mix(0.25, 0.9, near);
 				much += mix(0.25, 1.25, near) * packed;
 			}
-			if (soil_w > 0.02) {
+			// Near by the crust takes the place of it, and it need not be looked up.
+			float afar = soil_w * (1.0 - close_by);
+			if (afar > 0.02) {
 				d += texture(albedo_soft, vec3(p / 3.6, DIRT)).rgb * soil_w;
-				bump += (texture(surface_soft, vec3(p / 3.6, DIRT)).xy * 2.0 - 1.0) * soil_w * mix(0.55, 1.1, near);
-				much += mix(0.42, 0.7, near) * soil_w;
+				bump += (texture(surface_soft, vec3(p / 3.6, DIRT)).xy * 2.0 - 1.0) * afar * mix(0.55, 1.1, near);
+				much += mix(0.42, 0.7, near) * afar;
+			} else {
+				d += vec3(0.5) * soil_w;
 			}
 			if (loose > 0.02) {
 				d += texture(albedo_soft, vec3(p / 2.5, GRAVEL)).rgb * loose;
@@ -93,7 +105,7 @@ void fragment() {
 				rough = mix(rough, 0.62 + 0.25 * q.w, mire);
 			}
 			// Where the picture is the colour of dead grass, there are blades in it.
-			float hay = smoothstep(0.36, 0.46, (colour.g - colour.b) / max(colour.g, 0.001)) * (1.0 - loose * 0.6);
+			float hay = smoothstep(0.36, 0.46, (colour.g - colour.b) / max(colour.g, 0.001)) * (1.0 - loose * 0.6) * (1.0 - close_by);
 			if (hay > 0.02) {
 				vec3 s = texture(albedo_soft, vec3(p / 2.5, STRAW)).rgb * 0.62 + texture(albedo_soft, vec3(vec2(p.y, -p.x) / 3.7 + 0.31, STRAW)).rgb * 0.38;
 				d = mix(d, s, hay);
@@ -105,8 +117,17 @@ void fragment() {
 			float feet = smoothstep(24.0, 7.0, -VERTEX.z) * (1.0 - mask.g) * (1.0 - 0.7 * hay);
 			if (feet > 0.01) {
 				vec2 q = turned.yx / 0.83;
-				colour = grained(colour, texture(albedo_soft, vec3(q, GRIT)).rgb, feet * 0.75);
-				bump += (texture(surface_soft, vec3(q, GRIT)).xy * 2.0 - 1.0) * feet * 0.8;
+				vec4 qs = texture(surface_near, vec3(q, GRIT));
+				colour = grained(colour, texture(albedo_soft, vec3(q, GRIT)).rgb, feet * mix(0.75, 1.25, close_by)) * mix(1.0, 0.66 + 0.68 * qs.w, close_by);
+				bump += (qs.xy * 2.0 - 1.0) * feet * mix(0.8, 1.5, close_by);
+				// The crust the last rain left, dried and cracked, a finger wide.
+				float crust = close_by * (1.0 - 0.6 * loose) * (1.0 - mire);
+				if (crust > 0.01) {
+					vec2 r = vec2(p.x * 0.6 + p.y * 0.8, p.y * 0.6 - p.x * 0.8) / 1.45;
+					vec4 rs = texture(surface_near, vec3(r, DIRT));
+					colour = grained(colour, texture(albedo_soft, vec3(r, DIRT)).rgb, crust * 0.95);
+					bump += (rs.xy * 2.0 - 1.0) * crust * 0.9;
+				}
 			}
 		}
 		if (mask.g > 0.02) {
