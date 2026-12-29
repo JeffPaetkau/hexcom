@@ -245,8 +245,11 @@ alarm makes it harder and does not end it.
   have the same body, skill, pace, rifle and hit points (26), and who goes first in a round is nothing but dice. What differs is what each is there to
   do. Morgan leads; Reyes, Okafor and Lindqvist are trainees like the leader.
 - Theirs: a sentry on the gate, one on the pad, one at the back door, one on the core, a man in the tower, a walking patrol, off-duty men in the
-  barracks, an officer. Each has a post or a routine and a job when trouble starts. After the alarm a relief team comes by the south road: 5 rounds
-  later, 7 on Easy, and 2 more when the squad came by the gate [ours].
+  barracks, an officer. Each has a post or a routine and a job when trouble starts. After the alarm a relief team comes by the south road: 9 rounds
+  later, 11 on Easy, and 4 more when the squad came by the gate [ours].
+- Whoever guards the core can be read [ours]: two rounds he watches the one door of the room, one round the other, and every fourth (on Hard every sixth) he walks across the
+  room and back with no door held, and his steps are heard. With somebody near him or in his sight he fights as anybody does.
+- **Paces**, points a metre: run 6, walk 6.5, crouched 9. More than 12 m run in a turn costs 20 points of the next, and the plan says so before the step.
 - The **specialists** are the same raid with everybody's own strengths and weapons: leader (energy carbine), scout (quick, quiet, SMG), gunner
   (automatic rifle), marksman (long rifle), and guards of several sorts. They wait until there is a way up to them, and a loadout screen [Jeff: "Or
   maybe a loadout screen"]. The rules keep both (`Force`).
@@ -286,11 +289,14 @@ alarm makes it harder and does not end it.
 
   | Trainees | In the station | Relief | With a frag and a smoke | The squad bot wins, of 160 |
   |---|---|---|---|---|
-  | Easy | 7: nobody at the back door, one on patrol, one off duty | 1 | none | 115 |
-  | Normal | 8: one on patrol, one off duty | 2 | 1 | 81 |
-  | Hard | 10: two on patrol, two off duty | 3 | all, as ours | 22 |
+  | Easy | 7: nobody at the back door, one on patrol, one off duty | 1 | none | 128 |
+  | Normal | 8: one on patrol, one off duty | 2 | 1 | 173 of 320 |
+  | Hard | 10: two on patrol, two off duty | 3 | all, as ours | 16 |
 
-  Jeff found the specialists on Normal about right; the bot won 73 of 160 there, 115 on Easy and 22 on Hard.
+  Measured 29 December 2026 with the paces above. Running straight in wins 47 of 160 on Easy, 37 on Normal, 12 on Hard. By the gate the careful bot wins about a third on Normal:
+  it is the hard way, and stays so.
+
+  Jeff found the specialists on Normal about right; before the paces the bot won 73 of 160 there, 115 on Easy and 22 on Hard.
 - Ends: out with the core (won, better with everyone alive), everyone down (lost), out without it (abandoned). Then a summary.
 
 ## Enemy minds
