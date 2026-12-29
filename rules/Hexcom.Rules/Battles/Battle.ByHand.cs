@@ -6,8 +6,8 @@ using Hexcom.Rules.Grounds;
 namespace Hexcom.Rules.Battles;
 
 // Walking by hand: from any spot to any other, a piece at a time. Many short orders have to come to what one long one does. So the price is summed exactly
-// over the turn, and whatever is asked once for every stride between hexes, who hears it and who may answer it, is asked once a metre here too. A look is
-// worth the time it lasts, and may be taken after every piece.
+// over the turn, and he is heard once a metre, as from hex to hex. A look is worth the time it lasts, and may be taken after every piece. Who may answer it is
+// asked once for the whole walk, as in a way ordered at once, or the key would be more dangerous than the mouse.
 public sealed partial class Battle
 {
     /// <summary>A walk by hand as it goes on from order to order.</summary>
@@ -17,13 +17,20 @@ public sealed partial class Battle
 
         public Gait Gait;
 
-        /// <summary>Metres since he was last heard, and since anybody was last asked what he would do about him.</summary>
-        public double Unheard, Unasked;
-
-        public readonly HashSet<int> Asked = new();
+        /// <summary>Metres since he was last heard.</summary>
+        public double Unheard;
     }
 
     private Afoot? _byHand;
+
+    /// <summary>Who walks by hand, by strides or from hex to hex, and who has been asked about that walk already. It lasts until he halts or does something else.</summary>
+    private (int Who, HashSet<int> Asked)? _walk;
+
+    private HashSet<int> AskedOf(Soldier s)
+    {
+        if (_walk?.Who != s.Id) _walk = (s.Id, new HashSet<int>());
+        return _walk!.Value.Asked;
+    }
 
     private double RateOf(Soldier s, Gait gait) => s.Stats.Costs.Movement * Rules.Moving.At(gait) * (s.CarriesCore ? Rules.Moving.Carrying : 1);
 
@@ -86,20 +93,14 @@ public sealed partial class Battle
         if (stride.Gait == Gait.Run) s.Ran = s.Winded = true;
         s.Walked += move.Exactly;
         s.Swivel = Math.Min(Rules.Moving.TurnsPerMetre, Math.Max(0, s.Swivel - Bearing.Apart(s.Facing, move.Steps[^1].Facing)) + Rules.Moving.TurnsPerMetre * move.Metres);
-        if (_byHand.Unasked >= 1 - 1e-6)
-        {
-            _byHand.Unasked = 0;
-            _byHand.Asked.Clear();
-        }
 
-        Run(new Running(s, Clock, move.Steps) { Gait = stride.Gait, ByHand = true, Asked = _byHand.Asked });
+        Run(new Running(s, Clock, move.Steps) { Gait = stride.Gait, ByHand = true, Asked = AskedOf(s) });
     }
 
     /// <summary>He has gone a piece: once a metre he is heard, like whoever goes from hex to hex.</summary>
     private void Tread(Soldier s, Gait gait, double metres)
     {
         if (_byHand is not { } walk) return;
-        walk.Unasked += metres;
         walk.Unheard += metres;
         if (walk.Unheard < 1 - 1e-6) return;
         var far = walk.Unheard;

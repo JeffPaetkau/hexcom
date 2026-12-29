@@ -250,6 +250,7 @@ public sealed partial class Battle
         soldier.Ap = Soldier.FullTurn - soldier.TiredBy;
         soldier.MetresRun = 0;
         soldier.Walked = 0;
+        _walk = null;
         soldier.Swivel = Rules.Moving.TurnsPerMetre;
         soldier.Bank = 0;
         soldier.Ran = soldier.Winded = false;

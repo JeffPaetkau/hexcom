@@ -30,7 +30,9 @@ public sealed class ByHand : IMind
         (_who, _round) = (me.Id, view.Round);
         if (Next(view, me) is { } on) return on;
 
+        // The end of that way: what comes next is another, about which they are asked anew.
         _way.Clear();
+        if (view.Plan(new HaltOrder()).Allowed) return new HaltOrder();
         var order = _mind.Decide(view, me);
         if (order is not MoveOrder go || view.Plan(go) is not { Allowed: true, Move: { } move }) return order;
         (_go, _way) = (go, new Queue<PathStep>(move.Steps.Skip(1)));
@@ -55,12 +57,12 @@ public sealed class ByHand : IMind
             if (feet == _was) return null;
             _was = feet;
             Order on = _hexes || step.Kind != StepKind.Walk || step.Squeezes is not null || step.Over is not null
-                ? new MoveOrder(step.Hex, _go.Gait, _go.KeepFacing)
+                ? new MoveOrder(step.Hex, _go.Gait, _go.KeepFacing, ByHand: true)
                 : new StrideOrder(Bearing.Of(feet.Plan, step.Spot.Plan)!.Value, Math.Min(_piece, feet.Plan.DistanceTo(step.Spot.Plan)), _go.Gait, _go.KeepFacing);
             if (view.Plan(on).Allowed) return on;
 
             // The last points may be gone by a rounding: he stops where he is.
-            return on is StrideOrder && view.Plan(new MoveOrder(step.Hex, _go.Gait, _go.KeepFacing)) is { Allowed: true, Order: var by } ? by : null;
+            return on is StrideOrder && view.Plan(new MoveOrder(step.Hex, _go.Gait, _go.KeepFacing, ByHand: true)) is { Allowed: true, Order: var by } ? by : null;
         }
 
         return null;

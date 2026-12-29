@@ -123,7 +123,7 @@ public sealed class Rehearsal
                 turn += watch.Elapsed.TotalMilliseconds;
                 var plan = battle.Commit(order);
                 // A walk by hand is many orders and one movement: the bound is for a match that gets nowhere.
-                if (plan.Allowed && order is StrideOrder) orders--;
+                if (plan.Allowed && order is StrideOrder or HaltOrder) orders--;
                 if (!plan.Allowed)
                 {
                     Refused.Add($"R{battle.Round} {active.Name}: {Trace.Say(order)}: {plan.Refusal}");
