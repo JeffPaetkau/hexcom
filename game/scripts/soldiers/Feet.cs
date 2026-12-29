@@ -87,11 +87,13 @@ public sealed class Feet
             return;
         }
 
-        b.At = b.From.Lerp(to, e) + Vector3.Up * (Mathf.Sin(t * Mathf.Pi) * Mathf.Clamp(0.035f + far * 0.12f, 0, 0.12f));
+        // Off its ball behind him, or on to it, the heel is high already: the boot goes low over the ground and does not kick up.
+        float ball = Mathf.Clamp(Mathf.Max(b.FromPitch, heel) / 45, 0, 1);
+        b.At = b.From.Lerp(to, e) + Vector3.Up * (Mathf.Sin(t * Mathf.Pi) * Mathf.Clamp(0.035f + far * 0.12f, 0, 0.12f) * (1 - 0.6f * ball));
         if (Fallen is { Count: > 0 } lies && lies.Over(b.From, to) is > 0 and var over) b.At += Vector3.Up * (over * Mathf.Sqrt(Mathf.Max(0, Mathf.Sin(t * Mathf.Pi))));
         b.Yaw = Mathf.LerpAngle(b.FromYaw, yaw, e);
         // Heel first off the ground and the ball first down, as anybody steps who only shifts his feet.
-        b.Pitch = Mathf.Lerp(b.FromPitch, heel, e) + Mathf.Sin(Mathf.Min(1, t * 1.5f) * Mathf.Pi) * 22;
+        b.Pitch = Mathf.Lerp(b.FromPitch, heel, b.FromPitch > heel ? Mathf.Lerp(e, Mathf.SmoothStep(0, 0.6f, t), ball) : e) + Mathf.Sin(Mathf.Min(1, t * 1.5f) * Mathf.Pi) * 22 * (1 - ball);
         b.Flat = Mathf.Abs(2 * t - 1);
         if (t < 1) return;
         b.Moving = false; b.Flat = 1;

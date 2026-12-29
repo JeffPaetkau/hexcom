@@ -14,7 +14,7 @@ public partial class Soldier
     private Vector3 _seatFor = Vector3.Inf;
     private float _idles;
 
-    private bool Idles => Mood == SoldierMood.Relaxed && Stance == SoldierStance.Standing && _target == null && _fallen == null && _lean == null;
+    private bool Idles => Mood == SoldierMood.Relaxed && Stance == SoldierStance.Standing && !_taken && _target == null && _fallen == null && _lean == null;
 
     /// <summary>He sits, or leans on something: what is near him is not in his way then.</summary>
     private bool Seated => _seat != null && _idles > 0.01f;
@@ -83,7 +83,7 @@ public partial class Soldier
 
     public override void _EnterTree() => Ways.Comes(this);
 
-    public override void _ExitTree() => Ways.Goes(this);
+    public override void _ExitTree() { Ways.Goes(this); LeaveOff(); }
 
     /// <summary>For checks and pictures: that one, wherever he is.</summary>
     internal void Stay(int way) => (Way, _wayAt, _wayStance) = (way, Ground0, Stance);

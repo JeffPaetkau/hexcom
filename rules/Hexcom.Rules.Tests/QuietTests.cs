@@ -12,9 +12,9 @@ namespace Hexcom.Rules.Tests;
 /// <summary>The knife, the silenced pistol, gas, and the moment in which a guard who has seen somebody can still be stopped.</summary>
 public class QuietTests
 {
-    private static Hex At(Battle battle, double x, double z) => battle.Field.Nearest(new Point(x, z))!.Value;
+    internal static Hex At(Battle battle, double x, double z) => battle.Field.Nearest(new Point(x, z))!.Value;
 
-    private static void Settle(Battle battle, ReactionAction guards = ReactionAction.Hold)
+    internal static void Settle(Battle battle, ReactionAction guards = ReactionAction.Hold)
     {
         while (battle.Window is { } window)
         {
@@ -24,13 +24,13 @@ public class QuietTests
         }
     }
 
-    private static RosterEntry Ours(double x, double z, double facing, string name = "Ours", int initiative = 20)
+    internal static RosterEntry Ours(double x, double z, double facing, string name = "Ours", int initiative = 20)
         => Rosters.Ours(new Point(x, z), facing, Armoury.ServiceRifle, name: name, initiative: initiative) with { Sidearm = Armoury.QuietPistol, SidearmMagazines = 1, Gases = 1, Stance = Stance.Crouching };
 
-    private static RosterEntry Guard(double x, double z, double facing, Alertness alertness = Alertness.Relaxed, string name = "Theirs", int initiative = 1)
+    internal static RosterEntry Guard(double x, double z, double facing, Alertness alertness = Alertness.Relaxed, string name = "Theirs", int initiative = 1)
         => Rosters.Theirs(new Point(x, z), facing, Armoury.ServiceRifle, alertness, initiative, name) with { Stats = new SoldierStats { Initiative = initiative, HitPoints = 26 } };
 
-    private static Battle On(Site site, RuleBook? rules, params RosterEntry[] who) => new(site, who, 1, rules);
+    internal static Battle On(Site site, RuleBook? rules, params RosterEntry[] who) => new(site, who, 1, rules);
 
     /// <summary>Has him looked at long enough to be read: the squad knows what he is and how awake.</summary>
     private static void Study(Battle battle, int him = 1)
@@ -233,7 +233,7 @@ public class QuietTests
     // ---- gas ----
 
     /// <summary>A hut four metres square with a door in its west wall, and somebody of ours outside it.</summary>
-    private static Site Hut(bool open) => Plans.Empty(30,
+    internal static Site Hut(bool open) => Plans.Empty(30,
         new Wall("n", new(4, -2), new(8, -2), 2.6, Matter.Solid, Building: "hut"), new Wall("s", new(4, 2), new(8, 2), 2.6, Matter.Solid, Building: "hut"), new Wall("e", new(8, -2), new(8, 2), 2.6, Matter.Solid, Building: "hut"),
         new Wall("w1", new(4, -2), new(4, -0.7), 2.6, Matter.Solid, Building: "hut"), new Wall("w2", new(4, 0.7), new(4, 2), 2.6, Matter.Solid, Building: "hut")) with
     {
@@ -333,6 +333,20 @@ public class QuietTests
         shut.Commit(new DoorOrder("d"));
         shut.Commit(new ThrowOrder(At(shut, 7.5, 0), GrenadeKind.Gas));
         Assert.True(shut.Everyone[0].Coughs, "It comes out through the door he stands in.");
+    }
+
+    [Fact]
+    public void Gas_that_comes_out_at_a_door_is_breathed_by_whoever_stands_outside_it()
+    {
+        var battle = On(Hut(open: false), null, Ours(6.5, 0, 90, initiative: 30), Guard(-20, 20, 180), Ours(2.6, 0, 90, "Mate"));
+        battle.Commit(new ThrowOrder(At(battle, 7.5, 0), GrenadeKind.Gas));
+        battle.Commit(new EndTurnOrder());
+        Settle(battle);
+        Assert.Equal(2, battle.Active!.Id);
+        Assert.False(battle.Everyone[2].Coughs);
+        battle.Commit(new DoorOrder("d"));
+        Assert.True(battle.Everyone[2].Coughs);
+        Assert.Contains(battle.View(Side.Player).Gas.Single().Cloud.Covers, h => h == battle.Everyone[2].Hex);
     }
 
     [Fact]

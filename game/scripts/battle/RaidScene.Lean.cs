@@ -36,7 +36,8 @@ public partial class RaidScene
 
     private void PoseForTheThrow()
     {
-        if (_intent is not { Open: true, Mode: Mode.Grenade, Cursor: { } at } || _survey.Active is not { } me || _cast.Of(me.Id) is not { } thrower) return;
+        // Before a shut door there is nothing to lean out at yet.
+        if (_intent is not { Open: true, Mode: Mode.Grenade, ThrowsIn: null, Cursor: { } at } || _survey.Active is not { } me || _cast.Of(me.Id) is not { } thrower) return;
         if (_survey.Plan(_intent.ThrowAt(at)).Throw is { Leans: true } arc) _cast.Pose(thrower, Playback.LookOut(at), arc.From.ToVector());
     }
 
@@ -233,6 +234,33 @@ public partial class RaidScene
         if (_deathly > 2 && (_deathly < 140 || _deathly % 15 == 0)) GetViewport().GetTexture().GetImage().SaveJpg(System.IO.Path.Combine(folder, $"{_deathly:000}.jpg"), 0.93f);
         // From before the shot until he has lain a while; whoever is shot meanwhile is not filmed.
         if (_deathly > 40 && man.Figure is SoldierFigure { Lies: true } && ++_lay > (late ? 700 : 45) || _deathly > (late ? 900 : 260)) (_dies, _lay, _deathly) = (null, 0, 0);
+    }
+
+    private Actor? _knifes, _knifed;
+    private double _since;
+    private int _takes;
+
+    private void FilmKnife(double delta)
+    {
+        if (_knifes is null)
+        {
+            if (_cast.All.FirstOrDefault(a => a.Figure.TakesOne) is not { } by) return;
+            (_knifes, _since) = (by, 0);
+            _knifed = _cast.All.Where(a => a.Side != by.Side).MinBy(a => a.Feet.DistanceTo(by.Feet));
+            GD.Print($"knife: {by.Id} at {by.Feet} takes {_knifed!.Id} at {_knifed.Feet}, {by.Feet.DistanceTo(_knifed.Feet):0.00} m apart, he faces {Mathf.Abs(Bearings.Difference(_knifed.Bearing, Bearings.From(by.Feet, _knifed.Feet))):0} degrees off away");
+        }
+
+        var frame = (int)(_since * 60);
+        _since += delta;
+        if (DisplayServer.GetName() == "headless" ? frame % 15 == 0 : false)
+            GD.Print($"knife {_since:0.0}: {(_knifes.Figure as SoldierFigure)?.Tells} / {(_knifed?.Figure as SoldierFigure)?.Tells}, busy {_knifes.Figure.TakesOne}, at him {_playback.Quiet}");
+        else if (DisplayServer.GetName() != "headless" && _takes++ % 2 == 0)
+        {
+            System.IO.Directory.CreateDirectory(_asked.Shots);
+            GetViewport().GetTexture().GetImage()?.SaveJpg(System.IO.Path.Combine(_asked.Shots, $"knife{_takes:000}.jpg"), 0.92f);
+        }
+
+        if (_since > 5.5) _knifes = null;
     }
 
     private int _lay;

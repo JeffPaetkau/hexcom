@@ -110,6 +110,23 @@ public class PaceTests
     }
 
     [Fact]
+    public void Somebody_right_behind_a_door_is_found_by_opening_it_and_the_way_is_not_tried_again_for_nothing()
+    {
+        var site = Plans.Empty(40, new Wall("n", new(3, -30), new(3, -0.7), 2.5), new Wall("s", new(3, 0.7), new(3, 30), 2.5)) with { Doors = new[] { new Door("d", new(3, -0.7), new(3, 0.7)) } };
+        var battle = new Battle(site, new[] { Rosters.Ours(new(0, 0), 90, initiative: 40), Rosters.Theirs(new(3.6, 0), 90, initiative: 1) }, 1);
+        CombatTests.Until(battle, 0);
+        var beyond = new MoveOrder(Near(battle, 7, 0), Gait.Run);
+        Assert.True(battle.Commit(beyond).Allowed);
+        battle.AnswerSuggested();
+        Assert.True(battle.Field.IsOpen("d"));
+        Assert.True(battle.View(Side.Player).ContactOn(1) is { InView: true });
+        Assert.True(battle.Everyone[0].Hex.Point().X < 3);
+        var left = battle.Everyone[0].Ap;
+        Assert.InRange(left, 60, 95);
+        Assert.False(battle.Plan(beyond) is { Allowed: true, Move.Steps: var way } && way.Any(p => p.Hex == battle.Everyone[1].Hex));
+    }
+
+    [Fact]
     public void Told_to_keep_facing_he_steps_back_with_his_eyes_where_they_were()
     {
         var battle = Alone();

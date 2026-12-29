@@ -31,6 +31,9 @@ public sealed record BlastView
     /// <summary>What it gives away, as for a shot.</summary>
     public IReadOnlyList<GivesAway> GivesAway { get; init; } = Array.Empty<GivesAway>();
 
+    /// <summary>Set when it goes in at a shut door.</summary>
+    public DoorThrow? In { get; init; }
+
     /// <summary>Why it cannot be thrown there. The panel then shows this instead.</summary>
     public string? Refusal { get; init; }
 }
@@ -61,7 +64,7 @@ public partial class BlastPanel : ThrowPanel
     private static bool Short(BlastView b) => b.FallsShort >= WorthSaying;
 
     /// <summary>The warning, unless all it can be about is falling short: that has its own line below, with the figure.</summary>
-    private static string? Warned(BlastView b) => Short(b) && !b.Caught.Any(c => c.Ours) ? null : b.Warning;
+    private static string? Warned(BlastView b) => b.In is not null || Short(b) && !b.Caught.Any(c => c.Ours) ? null : b.Warning;
 
     private static IEnumerable<BlastCatch> Sorted(BlastView b) => b.Caught.OrderByDescending(c => c.Ours).ThenByDescending(c => c.Chance * c.Most).Take(Rows);
 
@@ -73,15 +76,15 @@ public partial class BlastPanel : ThrowPanel
         if (Warned(b) is not null) height += 24;
         height += b.Caught.Count == 0 ? 30 : 22 + Math.Min(b.Caught.Count, Rows) * Row + Sorted(b).Count(c => c.SeenAgo > 0) * Under + (b.Caught.Count > Rows ? 20 : 0);
         var lines = b.GivesAway.Count + (Short(b) ? 1 : 0) + (b.Leaning ? 1 : 0);
-        return height + (lines > 0 ? lines * 19 + 14 : 4) + Foot;
+        return height + (lines > 0 ? lines * 19 + 14 : 4) + TallOf(b.In) + Foot;
     }
 
     protected override void Paint()
     {
         if (_shown is not { } b) return;
-        this.Words(new Vector2(Pad, 9), Titled(b.Name, b.Elsewhere), Strong, 18, Ink);
+        this.Words(new Vector2(Pad, 9), Titled(b.Name, b.Elsewhere, b.In), Strong, 18, Ink);
         var y = 38f;
-        if (b.Refusal is { } no) { PaintRefusal(no, b.Elsewhere); return; }
+        if (b.Refusal is { } no) { PaintRefusal(no, b.Elsewhere, b.In); return; }
 
         var ours = b.Caught.Any(c => c.Ours);
         if (Warned(b) is { } warning)
@@ -124,6 +127,6 @@ public partial class BlastPanel : ThrowPanel
         if (b.Leaning) PaintLeaning(ref y);
         if (Short(b)) PaintLine(ref y, $"{Percent(b.FallsShort)} to catch on something first", Amber);
         foreach (var away in b.GivesAway) PaintAway(ref y, away);
-        PaintThrow(b.Cost, ours ? Red : Ink, b.Elsewhere, b.Walk);
+        PaintThrow(b.Cost, ours ? Red : Ink, b.Elsewhere, b.Walk, b.In);
     }
 }

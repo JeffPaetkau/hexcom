@@ -109,6 +109,8 @@ public sealed partial class Playback
     {
         var knew = e is ContactChanged change ? _stage.Best(change.Subject) : null;
         _stage.Apply(e);
+        // Whoever stands there scratching himself has left it off when any of this is seen or heard.
+        if (e is ShotFired or ShotGlimpsed or GrenadeThrown or GrenadeBurst or Hurt or WentDown or Knifed or Reacted or Stared or Coughing || e is Stepped step && !_stage.IsOurs(step.Soldier)) Hexcom.Game.Soldiers.Soldier.Stir();
 
         switch (e)
         {
@@ -344,11 +346,20 @@ public sealed partial class Playback
     private void Call(Actor caller, Channel channel, bool ours, bool begins = false, float? gain = 0f)
     {
         caller.Figure.Do(Deed.Call, 1f);
+        // One of the others puts a hand to his ear, another one every time.
+        if (ours && channel == Channel.Radio)
+        {
+            var others = _stage.Own.Select(o => _cast.Of(o.Id)).Where(a => a is { Down: false } && a != caller).ToList();
+            for (var i = 0; i < others.Count; i++)
+                if (others[(i + _heard) % others.Count]!.Figure.Hears()) break;
+            _heard++;
+        }
         if (!ours) Sign = "enemy calls";
         if (gain is { } loud) Ear?.PlayAt(channel == Channel.Shout ? Cue.Shout : begins ? Cue.CallBegun : ours ? Cue.RadioOurs : Cue.RadioTheirs, caller.Chest, loud);
         _hud.Pop(caller.Figure.HeadTop, channel == Channel.Shout ? "Shouts" : "On the radio", PopKind.Note);
     }
 
+    private int _heard;
     private double _talked = -1;
 
     /// <summary>Whether what is said on their radio at that moment is played by itself, so that a voice besides would be one too many.</summary>
@@ -414,6 +425,7 @@ public sealed partial class Playback
         var pace = metres / Math.Max(1, s.Ticks) * (float)TicksPerSecond;
         if (crossing is not null) _crossings++;
         actor.Climbs = crossing is { Clear: > 1.2f };
+        actor.Through = crossing is { Height: not null, Clear: <= 1.2f } ? crossing : null;
         _afoot[s.Soldier] = (pace, Fastest(s.Soldier, actor.Crouched, s.Gait), s.At, s.At + s.Ticks);
         Along(s.At, s.Ticks, share =>
         {
@@ -432,6 +444,7 @@ public sealed partial class Playback
         {
             if (crossing is not null) _crossings--;
             actor.Climbs = false;
+            actor.Through = null;
             _strode = s.Soldier;
             // His next step may have begun before this one is put away.
             if (_afoot.TryGetValue(s.Soldier, out var last) && last.Since == s.At) _afoot.Remove(s.Soldier);
@@ -914,12 +927,42 @@ public sealed partial class Playback
         Hold(0.2);
     }
 
+    /// <summary>Those who were let down by whoever killed them: they need not fall as well.</summary>
+    private readonly HashSet<int> _laid = new();
+
     private void Knife(Knifed k)
     {
         if (Drawn(k.By) is { } hand && _cast.Of(k.Soldier) is { } other)
         {
-            hand.Wanted = Bearings.From(hand.Feet, other.Feet, hand.Bearing);
+            // As they stand: beside a wall both have made room and are not where their hexes are.
+            hand.Wanted = Bearings.From(hand.Figure.Node.GlobalPosition, other.Figure.Node.GlobalPosition, hand.Bearing);
+            HeadCamera? with = null;
+            if (k.Down && !other.Down && Drawn(k.Soldier) is not null && !Instant && hand.Figure.Takes(other.Figure, Stroke, () => Ear?.PlayAt(Cue.LaidDown, other.Feet)))
+            {
+                // Seen from beginning to end, and nothing else meanwhile.
+                _laid.Add(k.Soldier);
+                _fell[k.Soldier] = Time.GetTicksMsec();
+                _cast.Taken(other);
+                hand.Grips = true;
+                with = Four is not { Split: true } && _eye.Behind is { Holding: true } behind && behind.Whom == k.By ? behind : null;
+                HoldUntil(() => { Follows(); return !hand.Figure.TakesOne; }, 6 * Rate, () => { hand.Grips = false; if (!other.Figure.Fallen) other.Figure.Fall(hand.Feet + Vector3.Up, false, null, 0); });
+                return;
+            }
             hand.Figure.Do(Deed.Use, 0.6f);
+
+            // Seen with him: he looks down after the man he lets down.
+            void Follows()
+            {
+                if (with is null || with.Whom != k.By) return;
+                var up = Mathf.Clamp((other.Figure.HeadTop.Y - other.Feet.Y) / 1.8f, 0f, 1f);
+                with.Look(other.Feet + Vector3.Up * Mathf.Lerp(-0.7f, 0.5f, up));
+            }
+
+            void Stroke()
+            {
+                Ear?.PlayAt(Cue.Knife, other.Chest);
+                if (k.Struggled) Ear?.PlayAt(Cue.Struggle, other.Chest);
+            }
         }
         if (Drawn(k.Soldier) is { } struck)
         {
@@ -947,8 +990,9 @@ public sealed partial class Playback
         var told = _falling.Remove(d.Soldier);
         if (_cast.Of(d.Soldier) is not { } lost) return;
         var ours = _stage.IsOurs(d.Soldier);
+        var laid = _laid.Remove(d.Soldier);
         // Out of the picture nothing is seen or heard of it.
-        if (!ours && !told && Drawn(d.Soldier) is null)
+        if (!laid && !ours && !told && Drawn(d.Soldier) is null)
         {
             _cast.Drop(lost, lost.Feet + Bearings.Ahead(lost.Bearing), true);
             return;

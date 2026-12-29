@@ -53,6 +53,12 @@ public sealed class Actor
     /// <summary>He is getting over something with nothing above it: not through a window, where a lens that rises is in the lintel.</summary>
     public bool Climbs { get; set; }
 
+    /// <summary>The window he is getting through, or null.</summary>
+    public Crossing? Through { get; set; }
+
+    /// <summary>He has somebody by the throat: seen with him, his own back would hide it.</summary>
+    public bool Grips { get; set; }
+
     /// <summary>A step has him in the picture whatever the contacts say, until it ends.</summary>
     public bool Held { get; set; }
 
@@ -170,6 +176,7 @@ public sealed partial class Cast : Node3D
             actor.Figure.Feel(actor.Side == Side.Player
                 ? _stage.Fighting ? Alertness.Combat : Alertness.Alert
                 : _stage.Best(actor.Id)?.Mind.Alertness ?? Alertness.Wary);
+            actor.Figure.OnWatch = _stage.OwnOf(actor.Id) is { Held: not null };
             var how = How(actor);
             if (how == actor.Showing) continue;
             actor.Figure.Show(how, atOnce ? 0f : how == Showing.Hidden && actor.Side == Side.Player ? 0.8f : FadeSeconds / Speed);
@@ -232,6 +239,13 @@ public sealed partial class Cast : Node3D
         actor.Down = true;
         actor.Figure.Fall(from, atOnce, at, blast);
         Fell?.Invoke(actor, atOnce);
+    }
+
+    /// <summary>He goes down in somebody's arms: the two figures see to it, and nobody tells him any more where to stand.</summary>
+    public void Taken(Actor actor)
+    {
+        actor.Down = true;
+        Fell?.Invoke(actor, false);
     }
 
     /// <summary>The two whom the shot in the player's hand has leaning: whoever would fire it, and the one whose head is all there is to hit.</summary>
@@ -300,7 +314,7 @@ public sealed partial class Cast : Node3D
 
     /// <summary>Whoever is drawn under a ray, nearest first: a man is taken as an upright cylinder a little wider than he is.</summary>
     /// <param name="limit">Something solid is in the way from there on.</param>
-    public Actor? Under(Vector3 origin, Vector3 direction, bool standingOnly = true, float limit = float.MaxValue)
+    public Actor? Under(Vector3 origin, Vector3 direction, bool standingOnly = true, float limit = float.MaxValue, float slack = 0f)
     {
         Actor? best = null;
         var nearest = limit;
@@ -314,7 +328,8 @@ public sealed partial class Cast : Node3D
             var points = Geometry3D.GetClosestPointsBetweenSegments(origin, origin + direction * 600f, feet + Vector3.Up * 0.35f, feet + Vector3.Up * (top - 0.25f));
             var gap = points[0].DistanceTo(points[1]);
             var along = origin.DistanceTo(points[0]);
-            if (gap > 0.42f || along >= nearest) continue;
+            // By the dot in the middle it is a hand's breadth easier far off, where a man is no wider than a finger.
+            if (gap > Mathf.Max(0.42f, slack * along) || along >= nearest) continue;
             nearest = along;
             best = actor;
         }

@@ -44,6 +44,9 @@ public sealed partial class Playback
                 if (_stage.IsOurs(g.Soldier)) Stand(g.Soldier, g.To.ToVector(), true, true);
                 else if (!Witness(g.Soldier, g.From.ToVector(), true) && Closest(g.To.ToVector(), 14f) is { } by) Stand(by, g.To.ToVector(), true);
                 break;
+            case Knifed k when _stage.IsOurs(k.By) && Drawn(k.Soldier) is { } prey:
+                Stand(k.By, prey.Feet, true);
+                break;
             case WentDown d when _cast.Of(d.Soldier) is { } lost && !_stage.IsOurs(d.Soldier):
                 if (!Witness(d.Soldier, lost.Feet, false)) return false;
                 break;

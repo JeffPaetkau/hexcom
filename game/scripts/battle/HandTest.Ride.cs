@@ -91,7 +91,7 @@ public sealed partial class HandTest
         {
             var me = _referee.View.Active!;
             var (bearing, room) = Roomy(me, off);
-            if (Math.Abs(Bearings.Difference(bearing, (float)me.Facing)) > 1) { _intent.Give(new TurnOrder(bearing)); await Told(); }
+            if (Math.Abs(Bearings.Difference(bearing, (float)me.Facing)) > 1) { _intent.Give(new TurnOrder(bearing)); await Told(); await Frames(30); await Straight(me.Id); }
             await Frames(150);
             var (start, body) = (me.Hex, _cast.Of(me.Id)!);
             _ride.Clear();
@@ -117,7 +117,7 @@ public sealed partial class HandTest
 
         var him = _referee.View.Active!;
         var way = Roomy(him, 0f).Bearing;
-        if (Math.Abs(Bearings.Difference(way, (float)him.Facing)) > 1) { _intent.Give(new TurnOrder(way)); await Told(); }
+        if (Math.Abs(Bearings.Difference(way, (float)him.Facing)) > 1) { _intent.Give(new TurnOrder(way)); await Told(); await Frames(30); await Straight(him.Id); }
         await Frames(60);
         _ride.Clear();
         for (var i = 0; i < 4; i++)

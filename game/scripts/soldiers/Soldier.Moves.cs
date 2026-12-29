@@ -68,7 +68,7 @@ public partial class Soldier
         return (OnTrail(0), covered);
     }
 
-    private static float Flat(Vector3 v) => new Vector2(v.X, v.Z).Length();
+    internal static float Flat(Vector3 v) => new Vector2(v.X, v.Z).Length();
 
     /// <summary>A place on the line he goes along, this far ahead of him.</summary>
     private Vector3 OnTrail(float ahead)

@@ -33,6 +33,9 @@ public sealed partial class Intent
 
     private StepWay? _pressed;
     private int _pressedFor, _turning;
+    private bool _byKey;
+    private float _roundTo;
+    private ulong _sentAt;
     private readonly Course _course = new(), _beside = new();
     private bool _holding, _walking;
     private (Hex To, StepWay Way, ulong At)? _armed;
@@ -51,6 +54,39 @@ public sealed partial class Intent
 
     /// <summary>Why he last stopped by himself, for the tests.</summary>
     public string StoppedBy { get; private set; } = "";
+
+    // ---- where he looks ----
+
+    /// <summary>The way the player's hand looks, degrees: he walks along that. Null while it is his body that says it.</summary>
+    public float? Heading { get; set; }
+
+    /// <summary>His head has gone as far round as it goes and the hand goes on: his body is to come along, to this side.</summary>
+    public int Urge { get; set; }
+
+    /// <summary>The lens is held on the one he aims at, and the hand has not taken it away.</summary>
+    public bool OnMark { get; set; }
+
+    /// <summary>The one who is up and is ours, also while what he was told is shown.</summary>
+    public int? Active => _stage.OwnOf(_stage.Active)?.Id;
+
+    /// <summary>Where he faces when all is done that was ordered.</summary>
+    public float? Faces => _referee.Busy || Me is not { } me ? null : (float)me.Facing;
+
+    /// <summary>He goes hex by hex by the keys, and not a whole way he was sent.</summary>
+    public bool Stepping { get; private set; }
+
+    public bool TurnsByKey => _byKey && Me is { } me && _cast.Of(me.Id) is { Even: not null };
+
+    /// <summary>His body may come along: he has a point for it, does nothing else, and watches over nothing that a turn would end.</summary>
+    public bool MayTurn { get; private set; }
+
+    /// <summary>With the mouse looking, what is meant is in the middle.</summary>
+    private Vector2 Middled => _hud.Caught ? _hud.Cursor : _mouse;
+
+    private float Way(Soldier me) => Heading ?? (float)me.Facing;
+
+    /// <summary>What it costs to come round by the next slice, while he is turning; for the card at his feet.</summary>
+    public int? Turns => Me is { } me && (_turning != 0 || Urge != 0) && _survey.Plan(new TurnOrder(Slice(me, _turning != 0 ? _turning : Urge))) is { Allowed: true } plan ? plan.Cost : null;
 
     // ---- the pace ----
 
@@ -118,7 +154,11 @@ public sealed partial class Intent
             }
             else if (_walking && Mode == Mode.Move) GoOn();
             // The next slice is ordered before he has come to the end of the last, for he is to go round without a halt.
-            else if (_turning != 0 && Mode == Mode.Move && _cast.Of(me.Id) is { } turner && Math.Abs(Bearings.Difference(turner.Bearing, (float)me.Facing)) < 9f) Turn(me, _turning);
+            else if ((_turning != 0 || Urge != 0) && Mode == Mode.Move && _cast.Of(me.Id) is { } turner && Math.Abs(Bearings.Difference(turner.Bearing, (float)me.Facing)) < 9f)
+            {
+                if (_turning != 0) Turn(me, _turning, true);
+                else if (MayTurn) Turn(me, Urge, false);
+            }
         }
         var next = Keyed && Open && !_referee.Busy && Mode == Mode.Move && Me is not null ? _armed is { } a && Of(a.Way) is { } wanted && wanted.To == a.To ? wanted : Of(StepWay.Ahead) : null;
         if (next == Next) return;
@@ -132,7 +172,7 @@ public sealed partial class Intent
         if (way is StepWay.TurnLeft or StepWay.TurnRight)
         {
             _armed = null;
-            Turn(me, way == StepWay.TurnLeft ? -1 : 1);
+            Turn(me, way == StepWay.TurnLeft ? -1 : 1, true);
             return;
         }
         if (Of(way) is not { } step)
@@ -181,28 +221,35 @@ public sealed partial class Intent
     }
 
     /// <summary>One slice further round. What he cannot pay for ends it.</summary>
-    private void Turn(Soldier me, int by)
+    private void Turn(Soldier me, int by, bool key)
     {
-        var to = Mathf.PosMod(Math.Round(me.Facing / EvenTurn.Slice) * EvenTurn.Slice + by * EvenTurn.Slice, 360);
+        var to = Slice(me, by);
+        (_byKey, _roundTo, _sentAt) = (key, (float)to, Time.GetTicksMsec());
         // Turned a little out of the slices by somebody he looked at, he goes to the next of them and pays for no more than that.
         if (!Give(new TurnOrder(to))) { _turning = 0; return; }
         _course.Forget();
         if (_cast.Of(me.Id) is { } him) him.Even ??= new EvenTurn();
     }
 
+    private static double Slice(Soldier me, int by) => Mathf.PosMod(Math.Round(me.Facing / EvenTurn.Slice) * EvenTurn.Slice + by * EvenTurn.Slice, 360);
+
     /// <summary>Whether he is on his way round still; when he has come to rest he turns as everybody does.</summary>
     private void Round()
     {
+        if (Open && !_referee.Busy) MayTurn = Me is { Ap: > 0, Watches: null } who && Mode == Mode.Move && !_walking && _pressed is null;
+        else if (_walking || Active is null) MayTurn = false;
         if (Me is not { } me || _cast.Of(me.Id) is not { Even: not null } him) return;
-        him.TurnsOn = _turning != 0 && me.Ap > 0;
-        if (_turning == 0 && _pressed is null && Math.Abs(Bearings.Difference(him.Bearing, (float)me.Facing)) < 0.05f) him.Even = null;
+        him.TurnsOn = (_turning != 0 || Urge != 0) && me.Ap > 0;
+        // Until the rules have answered he still faces where he did, and would seem to have arrived: so it goes by where he was sent. Something may have kept him from it.
+        if (_turning == 0 && Urge == 0 && _pressed is null && (Math.Abs(Bearings.Difference(him.Bearing, _roundTo)) < 0.05f || Time.GetTicksMsec() - _sentAt > 1500)) him.Even = null;
     }
 
     private bool Going(NextStep step)
     {
         var from = Me!;
-        var (heading, at) = ((float)from.Facing + Aside(step.Way), Level(from.Hex));
+        var (heading, at) = (Way(from) + Aside(step.Way), Level(from.Hex));
         if (!Give(step.Plan.Order)) return false;
+        Stepping = true;
         // Whoever goes aside sets out ahead on a new line, and the other way about.
         LineOf(step.Way == StepWay.Ahead ? StepWay.Left : StepWay.Ahead).Forget();
         LineOf(step.Way).Went(heading, Level(step.To) - at);
@@ -262,13 +309,13 @@ public sealed partial class Intent
     {
         var me = Me!;
         var off = Aside(way);
-        var to = Beside(me.Hex, me.Facing + off);
+        var to = Beside(me.Hex, Way(me) + off);
         var plan = _survey.Plan(StepTo(me, to, way));
         // The free one that keeps him to the line he goes along; whatever is to be climbed or opened on it is what he means before a way beside it.
         if (plan is { Allowed: true, Move.Steps: [_, { Kind: StepKind.Walk }] })
         {
             var free = Enumerable.Range(0, 6).Select(me.Hex.Neighbour).Where(h => Math.Abs(Astray(me, me.Hex, h, off)) <= Keeps && Free(me, h, way)).Select(h => (h, Level(h)));
-            if (LineOf(way).Next((float)me.Facing + off, Level(me.Hex), free) is { } best && best != to) (to, plan) = (best, _survey.Plan(StepTo(me, best, way)));
+            if (LineOf(way).Next(Way(me) + off, Level(me.Hex), free) is { } best && best != to) (to, plan) = (best, _survey.Plan(StepTo(me, best, way)));
         }
         // One step and not a way round to the same place.
         var round = plan is { Allowed: true, Move.Steps.Count: > 2 };
@@ -288,7 +335,7 @@ public sealed partial class Intent
     }
 
     /// <summary>How many degrees a hex lies beside the way he looks, or the side of it he is to go to.</summary>
-    private static float Astray(Soldier me, Hex from, Hex to, int off) => Bearings.Difference((float)me.Facing + off, Bearings.From(Flat(from), Flat(to)));
+    private float Astray(Soldier me, Hex from, Hex to, int off) => Bearings.Difference(Way(me) + off, Bearings.From(Flat(from), Flat(to)));
 
     /// <summary>The one step over, through or up something that ends two hexes on, about that way.</summary>
     private (Hex To, OrderPlan Plan)? Across(Soldier me, StepWay way, int off, float within)
@@ -302,7 +349,7 @@ public sealed partial class Intent
     /// <summary>Back and aside he goes with his eyes where they were, and nobody runs that way; ahead too, unless the hex lies so far beside it that he has to turn.</summary>
     private MoveOrder StepTo(Soldier me, Hex to, StepWay way)
     {
-        if (way == StepWay.Ahead) return new(to, _survey.Gait, KeepFacing: me.Hex.DistanceTo(to) == 1 && Math.Abs(Astray(me, me.Hex, to, 0)) <= Keeps);
+        if (way == StepWay.Ahead) return new(to, _survey.Gait, KeepFacing: me.Hex.DistanceTo(to) == 1 && Math.Abs(Astray(me, me.Hex, to, 0)) <= Keeps && Math.Abs(Bearings.Difference(Way(me), (float)me.Facing)) <= 30f);
         return new(to, _survey.Gait == Gait.Run ? Gait.Walk : _survey.Gait, KeepFacing: true);
     }
 

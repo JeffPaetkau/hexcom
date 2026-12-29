@@ -48,16 +48,38 @@ void kit_surface(vec2 uv, vec2 uv2, vec4 paint, out vec3 albedo, out vec3 bump, 
 		if (kit.y > 0.5) {
 			// A boulder: of its own picture only the broad lights and darks, the grain laid on from three sides at one size.
 			const float ROCK = 23.0;
+			// A side that has little to say is not asked: most of a boulder is painted from one or two, each with its broad grain and, for whoever stands before it, the cracks and
+			// crust of the stone. One side for all of it drew the crust out into bands.
 			vec3 w = pow(abs(world_up), vec3(5.0));
+			w = max(w / (w.x + w.y + w.z) - 0.14, vec3(0.0));
 			w /= w.x + w.y + w.z;
+			const float CRUST = 7.0;
+			const float FINER = 2.3;
 			vec3 q = world_at / 1.7;
-			vec2 qx = q.zy * vec2(1.0, -1.0), qy = q.xz, qz = q.xy * vec2(1.0, -1.0);
-			vec3 grain = texture(albedo_map, vec3(qx, ROCK)).rgb * w.x + texture(albedo_map, vec3(qy, ROCK)).rgb * w.y + texture(albedo_map, vec3(qz, ROCK)).rgb * w.z;
-			vec4 sx = texture(surface_map, vec3(qx, ROCK)), sy = texture(surface_map, vec3(qy, ROCK)), sz = texture(surface_map, vec3(qz, ROCK));
-			lean = vec3(0.0, sx.y * 2.0 - 1.0, sx.x * 2.0 - 1.0) * w.x + vec3(sy.x * 2.0 - 1.0, 0.0, 1.0 - sy.y * 2.0) * w.y + vec3(sz.x * 2.0 - 1.0, sz.y * 2.0 - 1.0, 0.0) * w.z;
+			vec3 grain = vec3(0.0), close = vec3(0.0);
+			if (w.x > 0.0) {
+				vec2 u = q.zy * vec2(1.0, -1.0), f = u.yx * FINER;
+				vec4 a = texture(surface_map, vec3(u, ROCK)), b = texture(surface_map, vec3(f, CRUST));
+				grain += texture(albedo_map, vec3(u, ROCK)).rgb * w.x;
+				close += texture(albedo_map, vec3(f, CRUST)).rgb * w.x * (0.72 + 0.56 * b.w);
+				lean += (vec3(0.0, a.y, a.x) * 2.0 + vec3(0.0, b.x, b.y) * 2.2 - vec3(0.0, 2.1, 2.1)) * w.x;
+			}
+			if (w.y > 0.0) {
+				vec2 u = q.xz, f = u * FINER;
+				vec4 a = texture(surface_map, vec3(u, ROCK)), b = texture(surface_map, vec3(f, CRUST));
+				grain += texture(albedo_map, vec3(u, ROCK)).rgb * w.y;
+				close += texture(albedo_map, vec3(f, CRUST)).rgb * w.y * (0.72 + 0.56 * b.w);
+				lean += (vec3(a.x, 0.0, -a.y) * 2.0 + vec3(b.x, 0.0, -b.y) * 2.2 - vec3(2.1, 0.0, -2.1)) * w.y;
+			}
+			if (w.z > 0.0) {
+				vec2 u = q.xy * vec2(1.0, -1.0), f = u.yx * FINER;
+				vec4 a = texture(surface_map, vec3(u, ROCK)), b = texture(surface_map, vec3(f, CRUST));
+				grain += texture(albedo_map, vec3(u, ROCK)).rgb * w.z;
+				close += texture(albedo_map, vec3(f, CRUST)).rgb * w.z * (0.72 + 0.56 * b.w);
+				lean += (vec3(a.x, a.y, 0.0) * 2.0 + vec3(b.y, b.x, 0.0) * 2.2 - vec3(2.1, 2.1, 0.0)) * w.z;
+			}
 			float broad_tone = dot(textureLod(scan_colour, at, 3.0).rgb, vec3(0.333));
-			vec3 close = texture(albedo_map, vec3(qy * 2.9 + qx * 0.7, ROCK)).rgb;
-			albedo = vec3(broad_tone) * vec3(1.13, 1.0, 0.83) * tint * 5.6 * mix(vec3(1.0), grain * 2.0, 1.15) * mix(vec3(1.0), close * 2.0, 0.5);
+			albedo = vec3(broad_tone) * vec3(1.13, 1.0, 0.83) * tint * 5.6 * mix(vec3(1.0), grain * 2.0, 1.15) * mix(vec3(1.0), close * 2.0, 0.95);
 			surface.xy = mix(vec2(0.5), surface.xy, 0.35);
 			rough = 0.93;
 			metal = 0.0;
@@ -94,7 +116,7 @@ void kit_surface(vec2 uv, vec2 uv2, vec4 paint, out vec3 albedo, out vec3 bump, 
 
 	// Rain draws the dirt down a wall; dust lies on the tops; mud is thrown up from the ground, and the damp stays in it.
 	float runs = texture(noise_map, vec2((world_at.x * 0.8 + world_at.z) * 0.62, world_at.y * 0.045)).g;
-	albedo *= mix(1.0, 0.62 + 0.52 * runs, wall * (0.22 + 0.58 * weather) * (scanned ? 0.6 : 1.0));
+	albedo *= mix(1.0, 0.62 + 0.52 * runs, wall * (0.22 + 0.58 * weather) * (scanned ? (kit.y > 0.5 ? 0.25 : 0.6) : 1.0));
 	float lying = up * up * smoothstep(0.22, 0.80, broad.r * 0.55 + fine.g * 0.5);
 	float splash = (1.0 - smoothstep(0.0, 0.25 + 0.75 * fine.g, uv2.x)) * wall;
 	float dusty = clamp((lying * 0.50 + splash * 0.62) * weather, 0.0, 0.8) * (kit.w > 0.002 ? 0.0 : 1.0) * (scanned ? 1.0 : mix(0.22, 1.0, smoothstep(0.10, 0.35, kit.y)));

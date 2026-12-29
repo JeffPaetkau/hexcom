@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using Godot;
 
 namespace Hexcom.Game.Play;
@@ -48,22 +49,27 @@ public sealed class CommandLine
         Switch = Has("--switch");
         SmokeFirst = Has("--smoke-first");
         Again = Int("--again") ?? 0;
-        SkipBriefing = Has("--skip-briefing") || Has("--sound-test") || Has("--film-shots") || Has("--unseen-test");
+        SkipBriefing = Has("--skip-briefing") || Has("--sound-test") || Has("--film-shots") || Has("--unseen-test") || Has("--knife-places");
         Trials = Has("--trials");
         FourTest = Has("--four");
-        HandTest = Has("--hand-test") || Has("--behind-test") || Has("--step-test") || Has("--four-test") || Has("--ride-test");
+        HandTest = Has("--hand-test") || Has("--behind-test") || Has("--step-test") || Has("--four-test") || Has("--ride-test") || Has("--look-test");
         WallWatch = Has("--wall-watch");
         FilmVaults = Has("--film-vaults");
         FilmDucks = Has("--film-ducks");
         FilmKills = Has("--film-kills");
         FilmPassing = Has("--film-passing");
+        FilmKnife = Has("--film-knife");
+        KnifePlaces = Int("--knife-places") ?? 0;
+        KnifeOnly = Text("--only-places")?.Split(',').Select(int.Parse).ToArray();
         FourFall = Has("--four-fall");
         Stage = Has("--stage");
         FilmEyes = Has("--film-eyes");
         FilmShots = Has("--film-shots");
         UnseenTest = Has("--unseen-test");
-        Behind = Has("--behind") || Has("--step-test") || Has("--four-test") || Has("--ride-test");
-        CameraWatch = Has("--camera-watch") || (Has("--four-test") || Has("--step-test")) && DisplayServer.GetName() == "headless";
+        AirTest = Has("--air-test");
+        AirFire = Text("--air-test") == "fire";
+        Behind = Has("--behind") || Has("--step-test") || Has("--four-test") || Has("--look-test") || Has("--ride-test");
+        CameraWatch = Has("--camera-watch") || (Has("--four-test") || Has("--look-test") || Has("--step-test")) && DisplayServer.GetName() == "headless";
         NoHud = Has("--no-hud");
         Msaa = Has("--msaa");
         QuitTest = Text("--quit-test");
@@ -164,6 +170,11 @@ public sealed class CommandLine
     /// <summary>Whether anything drawn or heard of a shot from somebody unseen leads back to him.</summary>
     public bool UnseenTest { get; }
 
+    /// <summary>What light in the air costs, with a scenario: see <see cref="Play.AirTest"/>. With <c>fire</c> after it somebody shoots meanwhile; with <c>--focus</c> and <c>--yaw</c> whoever is up stands there.</summary>
+    public bool AirTest { get; }
+
+    public bool AirFire { get; }
+
     /// <summary>The way in: gate, gap, rear or pad.</summary>
     public string? Way { get; }
 
@@ -197,6 +208,15 @@ public sealed class CommandLine
     /// <summary>Every frame of everybody who is shot down in the picture, from before the shot until he lies still; with Godot's own <c>--fixed-fps 30</c> a film.</summary>
     public bool FilmKills { get; }
 
+    /// <summary>Whoever is taken from behind with the knife, every other frame, and in words how the two stand: with <c>--scenario knife --hand-test</c>.</summary>
+    public bool FilmKnife { get; }
+
+    /// <summary>The same staged so many times at each kind of place on the ground, counted and measured; see <c>RaidScene.KnifePlaces.cs</c>.</summary>
+    public int KnifePlaces { get; }
+
+    /// <summary>Of those only these, by their numbers: for pictures.</summary>
+    public int[]? KnifeOnly { get; }
+
     /// <summary>Films two men who pass close by each other, from near by; with <c>--wall-watch</c>.</summary>
     public bool FilmPassing { get; }
 
@@ -223,7 +243,7 @@ public sealed class CommandLine
     public bool Headless { get; }
 
     /// <summary>A run nobody is sitting at: windowed, out of the way, silent, and it quits by itself.</summary>
-    public bool Unattended => Auto || FilmShots || UnseenTest || SoundTest is not null || Shot is not null || ShotEvery is not null || Scenario is not null || Measure || Headless || HandTest || Trials || QuitTest is not null;
+    public bool Unattended => Auto || FilmShots || UnseenTest || AirTest || SoundTest is not null || Shot is not null || ShotEvery is not null || Scenario is not null || Measure || Headless || KnifePlaces > 0 || HandTest || Trials || QuitTest is not null;
 
     private bool Has(string flag) => Array.IndexOf(_args, flag) >= 0;
 

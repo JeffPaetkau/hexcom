@@ -20,6 +20,9 @@ internal abstract class Motion
     /// <summary>It keeps to the speed of play; otherwise he does it hardly faster than life, whatever that speed is.</summary>
     public virtual bool OnTheClock => false;
 
+    /// <summary>It takes as long as it does in life, whatever the speed of play.</summary>
+    public virtual bool AsInLife => false;
+
     public virtual void Begin(Soldier s) { }
 
     /// <summary>Moves on by <paramref name="dt"/>; true when finished.</summary>
@@ -49,6 +52,10 @@ internal sealed class Clip : Motion
     public bool Reaching { get; init; }
 
     public override bool OnTheClock => Timed;
+
+    public bool Slowly { get; init; }
+
+    public override bool AsInLife => Slowly;
 
     public Clip Key(float at, Edit? edit, Way way = Way.Smooth) { _keys.Add((at, edit, way)); return this; }
 

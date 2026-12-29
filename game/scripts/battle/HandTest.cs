@@ -52,6 +52,12 @@ public sealed partial class HandTest : Node
         try
         {
             await Frames(30);
+            // Asked, or at the end: what the rest of this would answer or shut is what is to be looked at.
+            if (OS.GetCmdlineUserArgs().Contains("--dot") && _referee.Battle.Phase is (Phase.Over or Phase.Reaction))
+            {
+                await Things();
+                goto Done;
+            }
             if (_hud.PageOpen)
             {
                 Check("the briefing is up", true);
@@ -110,6 +116,12 @@ public sealed partial class HandTest : Node
             if (OS.GetCmdlineUserArgs().Contains("--step-test"))
             {
                 await (OS.GetCmdlineUserArgs().Any(a => a is "vault" or "barrier" or "window" or "--over") ? OverIt() : OS.GetCmdlineUserArgs().Contains("--stops") ? Stopped() : BySteps());
+                goto Done;
+            }
+
+            if (OS.GetCmdlineUserArgs().Contains("--look-test"))
+            {
+                await ByMouse();
                 goto Done;
             }
 
@@ -638,6 +650,7 @@ public sealed partial class HandTest : Node
                 await Press(Key.Escape);
             }
         }
+        if (OS.GetCmdlineUserArgs().Contains("--film-knife")) { await Strokes(); return; }
         await Ours();
         me = _referee.View.Active!;
         if (_intent.KnifeTargets().Count > 0)
@@ -689,6 +702,41 @@ public sealed partial class HandTest : Node
     }
 
     /// <summary>With <c>--shot-when</c>: nothing but the end of each turn until the moment comes, and then the picture ends the run.</summary>
+    /// <summary>For <c>--film-knife</c>: whoever can get at somebody with the knife does it, turn after turn, until it is done; and what came of each stroke.</summary>
+    private async Task Strokes()
+    {
+        var battle = _referee.Battle;
+        for (int turn = 0, struck = 0; turn < 40 && struck < 3 && battle.Phase != Phase.Over; turn++)
+        {
+            await Ours();
+            if (_referee.View.Active is not { } me) break;
+            for (var go = 0; go < 4 && _referee.View.Active == me && _intent.KnifeTargets().Count > 0; go++)
+            {
+                if (_intent.Mode != Mode.Knife) await Press(Key.K);
+                await Frames(10);
+                if (_hud.State.Knife is not { Refusal: null } now || _intent.Target is not { } prey) { GD.Print($"stroke: turn {turn}, {me.Id} cannot: {_hud.State.Knife?.Refusal ?? "nobody"}"); break; }
+                var (before, had) = (battle.Log.OfType<Knifed>().Count(), me.Ap);
+                await Press(Key.Space);
+                await Frames(4);
+                var shown = _cast.Of(me.Id)?.Figure.TakesOne == true;
+                for (var i = 0; i < 40 && !shown; i++) { await Frames(1); shown = _cast.Of(me.Id)?.Figure.TakesOne == true; }
+                await Ours();
+                if (battle.Log.OfType<Knifed>().Skip(before).FirstOrDefault() is { } stroke)
+                {
+                    struck++;
+                    GD.Print($"stroke: turn {turn}, {me.Id} at {stroke.Soldier}, told {now.Chance:0.00}, down {stroke.Down}, struggled {stroke.Struggled}, SHOWN {shown}");
+                    break;
+                }
+                GD.Print($"stroke: turn {turn}, {me.Id} goes for {prey}, {had} points, {me.Ap} left");
+                if (had == me.Ap) break;
+            }
+            await Ours();
+            if (_intent.Mode != Mode.Move) await Press(Key.Escape);
+            await Press(Key.Backspace);
+            await Frames(20);
+        }
+    }
+
     private async Task Pass()
     {
         for (var turn = 0; turn < 60 && _referee.Battle.Phase != Phase.Over; turn++)

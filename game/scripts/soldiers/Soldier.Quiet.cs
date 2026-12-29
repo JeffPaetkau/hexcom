@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 
@@ -9,7 +10,8 @@ public partial class Soldier
     private Node3D? _knife;
 
     /// <summary>Takes a man who has his back to him, a step away at most: 3.5 s, and the other lies there. The other is told by this.</summary>
-    public Task Knife(Soldier him) => Do(new Takedown(him), lower: true);
+    /// <param name="stroke">Called when the knife goes in, and <paramref name="laid"/> when the other touches the ground.</param>
+    public Task Knife(Soldier him, System.Action? stroke = null, System.Action? laid = null) => Do(new Takedown(him, stroke, laid), lower: true);
 
     /// <summary>He has breathed gas: one fit, 3.4 s.</summary>
     public Task Cough() => Do(Quiet.Cough());
@@ -23,7 +25,22 @@ public partial class Soldier
     /// <summary>His senses leave him: he goes down with nothing having hit him.</summary>
     public Task Faint(int variant = 0) => Die(new Wound(GlobalPosition - GlobalBasis.Z * 5 + Vector3.Up, Faints: true), variant);
 
-    internal void Taken(Soldier by, float caught) { Cancel(); LowerNow(); _ = Do(Quiet.Held(this, by, caught)); }
+    private bool _taken;
+
+    internal void Taken(Soldier by, float caught, float sinks = 0) { Cancel(); LowerNow(); _taken = true; _ = Do(Quiet.Held(this, by, caught, sinks)); }
+
+    /// <summary>He is pulled round until he has his back to the one who holds him.</summary>
+    internal void PulledRound(float yaw) => _drivenYaw = WantsYaw = yaw;
+
+    /// <summary>He has somebody by the throat and is not done with him.</summary>
+    public bool TakesOne => _motion is Takedown || _queue.Any(m => m is Takedown);
+
+    /// <summary>How the other stands to him, for the tests.</summary>
+    public string Sizes(Soldier him) => $"dead {Dead} {him.Dead}, {ToLocal(him.GlobalPosition).Y:0.00} up, {Flat(him.GlobalPosition - GlobalPosition):0.00} m, {Mathf.RadToDeg(Mathf.AngleDifference(YawTo(him.GlobalPosition), him.Yaw)):0} off";
+
+    /// <summary>Whether he can take him from where the two stand: the other with his back or a side to him, on his feet or a knee, no more than a high step above or below.</summary>
+    public bool CanTake(Soldier him) => !Dead && !him.Dead && Mathf.Abs(ToLocal(him.GlobalPosition).Y) < 0.8f && Flat(him.GlobalPosition - GlobalPosition) is > 0.3f and < 2f
+        && Mathf.Abs(Mathf.AngleDifference(YawTo(him.GlobalPosition), him.Yaw)) < Mathf.DegToRad(145);
 
     private void LowerNow() => _target = null;
 
@@ -48,6 +65,14 @@ public partial class Soldier
         if (side == 0) p.Left(there, chest * (mine * fingers), chest * (mine * palm));
         else p.Right(there, chest * (mine * fingers), chest * (mine * palm));
     }
+
+    /// <summary>How far his left hand is from the mouth it lies on, and his right one from where the knife goes in or he bears him; metres, null while he does neither.</summary>
+    public (float Left, float Right)? HoldsOff => _motion is Takedown t ? t.Off(this) : null;
+
+    public string TakesHow => (_motion as Takedown)?.Tells ?? "";
+
+    /// <summary>The middle of a palm, in the world.</summary>
+    internal Vector3 Palm(int side) => GlobalTransform * _solver.PalmOf(side == 1).Origin;
 
     internal void ShowKnife(bool on)
     {

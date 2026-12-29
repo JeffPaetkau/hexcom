@@ -169,7 +169,7 @@ public partial class SoldierDemo
     private async System.Threading.Tasks.Task Quietly()
     {
         string only = _args.GetValueOrDefault("only", "");
-        foreach ((string what, float till) in new[] { ("knife", 4.5f), ("cough", 3.6f), ("stare", 2.4f), ("toss", 1.8f), ("faint", 3.2f) })
+        foreach ((string what, float till) in new[] { ("knife", 5.5f), ("cough", 3.6f), ("stare", 2.4f), ("toss", 1.8f), ("faint", 3.2f) })
         {
             if (only != "" && !only.Split(',').Contains(what)) continue;
             Soldier Man(bool ours, float z)
@@ -188,7 +188,7 @@ public partial class SoldierDemo
                 if (f == 6)
                     _ = what switch { "knife" => me.Knife(him!), "cough" => me.Cough(), "stare" => me.Stare(2), "toss" => me.Toss(), _ => me.Faint(3) };
                 him?.Advance(1 / 30f); me.Advance(1 / 30f);
-                if (f % 3 == 0) GD.Print($"QUIET {what} {(f - 6) / 30f:0.0}: hands {me.Errors().Hand * 100:0.0} cm off, boots {me.Errors().Foot * 100:0.0}{(him == null ? "" : $", his chest {him.At(Rig.Chest, Vector3.Zero).Y:0.00} up, neck {him.Trunk.Neck.Y:0.00}, hips {him.Trunk.Hips.Y:0.00}{(him.LiesStill ? " still" : "")}")}");
+                if (f % 3 == 0) GD.Print($"QUIET {what} {(f - 6) / 30f:0.0}: hands {me.Errors().Hand * 100:0.0} cm off, boots {me.Errors().Foot * 100:0.0}{(him == null ? "" : $", his chest {him.At(Rig.Chest, Vector3.Zero).Y:0.00} up, neck {him.Trunk.Neck.Y:0.00}, hips {him.Trunk.Hips.Y:0.00}{(him.LiesStill ? " still" : "")}, his hands {him.At(Rig.HandL, Vector3.Zero).Y:0.00} {him.At(Rig.HandR, Vector3.Zero).Y:0.00}, elbows {him.At(Rig.LowerArmL, Vector3.Zero).Y:0.00} {him.At(Rig.LowerArmR, Vector3.Zero).Y:0.00}")}");
                 if (!drawn || f % 3 != 0) continue;
                 Vector3 eye = me.EyePosition;
                 foreach ((string name, Vector3 from, Vector3 to, float wide) in new[] { ("a", new Vector3(0.14f, Mathf.Max(eye.Y, 0.9f) + 0.10f, eye.Z + 0.72f), new Vector3(0.10f, Mathf.Max(eye.Y, 0.9f) - 0.45f, -1.6f), 62f), ("b", new Vector3(-2.5f, 1.35f, -1.35f), new Vector3(0, 0.85f, -0.3f), 42f) })
@@ -292,6 +292,7 @@ public partial class SoldierDemo
         if (Has("quiet")) return Quietly();
         if (Has("paces")) return Paces();
         if (Has("down")) return Down();
+        if (Has("moments")) return Moments();
         if (Has("low")) { TryLow(false); TryLow(true); return System.Threading.Tasks.Task.CompletedTask; }
         int many = (int)Number("falls", 200), bad = 0;
         var all = new List<(string What, string Story, float Knee, float Down, float Asleep, float Deep, float Late, float Bent, float Apart, float Reach, float High)>();

@@ -73,6 +73,8 @@ public partial class RaidScene : Node3D
         _seed = _again ?? _asked.Seed ?? (int)(Time.GetUnixTimeFromSystem() % 100000);
         _again = null;
         _plan = Outpost.Build();
+        // Nothing is locked in this outpost, and what is said at a lock wants looking at all the same.
+        if (_asked.Scenario == "door-locked") _plan = _plan with { Doors = _plan.Doors.Select(d => d.Open ? d : d with { Locked = true }).ToList() };
         if (_asked.Behind) _settings.Behind = true;
         if (_asked.Way is { } way) _settings.Way = way;
         if (_asked.Difficulty is { } level) _settings.Difficulty = level;
@@ -195,6 +197,13 @@ public partial class RaidScene : Node3D
         if (_asked.Trials) AddChild(new Trials(_site, new Trials.Marks_(on => _marks.Visible = on), _cast, _hud, GetViewport()));
         if (_asked.FourTest) AddChild(new FourTest(() => _cast.All.Where(a => a.Side == Side.Player).OrderBy(a => a.Id).ToList(), GetTree(), "E:/hexcom/shots/four.png"));
         if (_asked.UnseenTest) TestUnseen();
+        if (_asked.AirTest) GetTree().CreateTimer(_asked.Settle).Timeout += () => AddChild(new AirTest(_site, _effects, _solids, _asked.Shots, _asked.AirFire));
+        if (_asked is { AirTest: true, Focus: { } spot, Yaw: { } turn } && _cast.Of(_stage.Active ?? -1) is { } stood)
+        {
+            stood.Feet = new Vector3(spot.X, _site.HeightAt(spot.X, spot.Y), spot.Y);
+            stood.Bearing = stood.Wanted = turn;
+            _head.Settle();
+        }
         if (_asked.HandTest) AddChild(new HandTest(() => (_referee, _stage, _intent, _cast), _camera, _hud, _pictures, _asked.Shots, () => _situation, Leave) { Playing = () => _playback, Four = () => _quarters });
     }
 
@@ -391,14 +400,15 @@ public partial class RaidScene : Node3D
         _cast.Settle(true);
         _playback.KnowThem();
         _quarters = new FourViews(_stage, _cast, _head, _camera, _site, _hud) { Asked = () => _intent.Offer?.Reactor, Instant = _playback.Instant, Sharpness = () => _sharpness };
+        AddChild(_look = new Look(_intent, _head, _cast, _hud, !_asked.HandTest && !_asked.Unattended && DisplayServer.GetName() != "headless"));
         AddChild(_quarters);
         _playback.Four = _quarters;
         _playback.GoesOn = who => _intent.Walking && _stage.Active == who;
         _playback.ByKeys = who => _bot is null && _intent.Keyed && _stage.Active == who;
         if (!_asked.Headless) _quarters.Warm();
-        if (_asked is { AsGas: true, Smoke: not null } && _battle.Active is { } up)
+        if (_asked is { AsGas: true, Smoke: not null, AirTest: false } && _battle.Active is { } up)
             _playback.SetSmoke(new[] { Puff(field, new Vector2((float)up.Hex.Centre.X, (float)up.Hex.Centre.Z) + new Vector2(Bearings.Ahead((float)up.Facing).X, Bearings.Ahead((float)up.Facing).Z) * 2.6f) }, true);
-        else _playback.SetSmoke(_asked.Smoke is { } puff ? new[] { Puff(field, puff) } : _referee.View.Field.Clouds);
+        else _playback.SetSmoke(_asked.Smoke is { } puff ? new[] { Puff(field, puff) } : _referee.View.Field.Clouds, _asked is { AsGas: true, AirTest: true });
         Frame();
         ApplySettings();
     }
@@ -1041,6 +1051,8 @@ public partial class RaidScene : Node3D
         if (_asked.FilmVaults) FilmVaults();
         if (_asked.FilmDucks) FilmDucks();
         if (_asked.FilmKills) FilmKills();
+        if (_asked.FilmKnife) FilmKnife(delta);
+        if (_asked.KnifePlaces > 0) KnifePlaces();
         if (_asked.FourFall) FourFall(delta);
         if (_asked.Stage) StageFalls();
         if (_asked.FilmEyes) FilmBehindHim();
@@ -1144,7 +1156,7 @@ public partial class RaidScene : Node3D
         var pressed = _battle.Active!.Smokes > 0 && _battle.Active.Ap >= 40 && _stage.Contacts.Any(c => c.InView && c.Mind.Noticed is >= Rung.Searching);
         _tips.Say(pressed ? "smoke" : _battle.Active.Ap < 60 ? "end" : _head.Holding ? "keys" : "move");
         if (_asked.Tip is { } wanted) _tips.Show(wanted);
-        else if (_head.Holding) _tips.Say("aside");
+        else if (_head.Holding) _tips.Say("look");
         else if (_battle.Round > 1) _tips.Say("see");
         if (_battle.Round > _asked.RoundLimit && _asked.Unattended) Fail($"no end by round {_battle.Round}");
         // For a picture of a text that hangs on where one points: the first place it holds.

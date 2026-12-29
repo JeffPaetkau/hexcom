@@ -75,6 +75,23 @@ public interface IFigure
     /// <summary>How far to his right he holds his head while somebody sees with him, degrees; his eyes do not wander then. Null: he looks where he likes.</summary>
     float? Looks { set; }
 
+    /// <summary>He covers something and has no time for anything besides.</summary>
+    bool OnWatch { set { } }
+
+    /// <summary>Takes a man from behind with the knife and lets him down without a sound: his figure and the other's do it together. False if it cannot be shown from where they stand.</summary>
+    /// <param name="stroke">Called when the knife goes in.</param>
+    /// <param name="laid">Called when the other touches the ground.</param>
+    bool Takes(IFigure him, Action? stroke = null, Action? laid = null) => false;
+
+    /// <summary>He is still at that.</summary>
+    bool TakesOne => false;
+
+    /// <summary>He has fallen, or is on his way down.</summary>
+    bool Fallen => true;
+
+    /// <summary>The radio speaks in his ear. True if he puts a hand to it.</summary>
+    bool Hears() => false;
+
     /// <param name="at">Where on him it hit, if that is known.</param>
     /// <param name="blast">How near it burst, 0 to 1; 0 for a round.</param>
     void Fall(Vector3 from, bool atOnce, Vector3? at = null, float blast = 0);

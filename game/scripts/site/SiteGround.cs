@@ -24,8 +24,9 @@ internal static class SiteGround
     {
         var land = Task.Run(() => Land(site));
         var litter = Task.Run(() => Litter.Scatter(site));
+        var underfoot = Task.Run(() => Underfoot.Scatter(site));
         var stones = Scatter(site);
-        return Lay(land) + stones + litter.Result;
+        return Lay(land) + stones + litter.Result + underfoot.Result;
     }
 
     public static void Build(Node3D into, Site site, Paints paints, Action<Node3D, Paints> strewn)
@@ -259,7 +260,7 @@ internal static class SiteGround
             var tuft = Grass.Tuft(3, 18, 2, 0.42f, 0.08f, 0.011f, 0.9f);
             tuft.SurfaceSetMaterial(0, paints.Scrub);
             foreach (var ((x, z), bed) in beds) into.AddChild(Many($"scrub_{x}_{z}", tuft, bed.At, bed.Shade, 70));
-            var blades = Grass.Tuft(3, 34, 5, 0.42f, 0.085f, 0.0068f, 0.9f);
+            var blades = Grass.Tuft(3, 28, 4, 0.42f, 0.085f, 0.0068f, 0.9f);
             blades.SurfaceSetMaterial(0, paints.ScrubNear);
             foreach (var ((x, z), bed) in beside)
             {

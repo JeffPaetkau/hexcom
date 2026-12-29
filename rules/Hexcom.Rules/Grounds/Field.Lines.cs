@@ -83,7 +83,7 @@ public sealed partial class Field
     /// <summary>More looks than this are not worth the memory.</summary>
     private const int Remembered = 2_000_000;
 
-    private readonly Dictionary<long, Look> _looks = new();
+    private Dictionary<long, Look> _looks = new();
     private readonly List<Box> _path = new();
 
     /// <summary>How many looks have been worked out rather than remembered.</summary>
@@ -127,6 +127,51 @@ public sealed partial class Field
         {
             door.Gone = _supposing = false;
         }
+    }
+
+    /// <summary>
+    /// What something would come to with a door standing open, or shut, that may not be so. Whatever is worked out meanwhile is forgotten again, and nothing
+    /// is changed by asking.
+    /// </summary>
+    internal T Suppose<T>(string doorId, bool open, Func<T> what)
+    {
+        var door = _openings[doorId];
+        if (door.Gone == open) return what();
+
+        var (was, looks) = (Version, _looks);
+        Version = --_supposed;
+        _looks = new Dictionary<long, Look>();
+        door.Gone = open;
+        _supposing = true;
+        try
+        {
+            return what();
+        }
+        finally
+        {
+            door.Gone = !open;
+            _supposing = false;
+            (Version, _looks) = (was, looks);
+        }
+    }
+
+    private int _supposed;
+
+    /// <summary>
+    /// The share of somebody that splinters from a burst get at, 0 to 1. Whatever stops a beam stops them too, but for a thin door that is shut: through it
+    /// they come weakened.
+    /// </summary>
+    internal double Splinters(Spot burst, Spot feet, Stance stance, double through)
+    {
+        double open = Trace(burst, feet, stance).Beams;
+        if (open >= 1) return open;
+        var thin = _openings.Values.Where(d => !d.Gone && d.Kind == BoxKind.Door && d.Matter == Matter.Light && d.Crosses(burst.X, burst.Z, feet.X, feet.Z, 0, out _, out _)).ToList();
+        if (thin.Count == 0) return open;
+
+        foreach (var door in thin) door.Gone = true;
+        var beyond = through * Trace(burst, feet, stance).Beams;
+        foreach (var door in thin) door.Gone = false;
+        return Math.Max(open, beyond);
     }
 
     private static Look Through(Look look, float clear)

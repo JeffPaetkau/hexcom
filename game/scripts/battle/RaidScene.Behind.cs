@@ -14,7 +14,7 @@ public partial class RaidScene
 
     private HeadCamera _head = null!;
     private FourViews _quarters = null!;
-    private Vector2? _restedAt = Vector2.Zero;
+    private Look _look = null!;
     private CameraWatch? _cameraWatch;
     private ulong _pressedAt;
     private bool _tapped, _wasUp, _anyPressed;
@@ -23,6 +23,8 @@ public partial class RaidScene
     private void Hang(double delta)
     {
         _head.Speed = _playback.Rate;
+        _look.Quickness = _settings.Look;
+        _look.Step((float)delta, _started && !_over && !_menu && !_quarters.Split);
         if (_head.On && _started)
         {
             var offer = _intent.Offer;
@@ -37,16 +39,11 @@ public partial class RaidScene
             _anyPressed = pressed;
             if (_quarters.Works && whom != _head.Whom) { }
             else if (offer is not null) _head.Look(_cast.Of(offer.Subject)?.Feet, true);
-            else if (_intent.Open) _head.Look(_intent is { Mode: Mode.Aim, Target: { } target } ? _cast.Of(target)?.Feet : null, true);
+            else if (_intent.Open) _head.Look(!_look.Strayed && _intent is { Mode: Mode.Aim, Target: { } target } ? _cast.Of(target)?.Feet : null, true);
         }
         // As long as it is for him to walk, and not only while he does: with every single step the picture would nod and widen, and back again.
         if (_intent.Keyed && _stage.Active is { } on && (_playback.Walks(on) || _intent is { Open: true, Mode: Mode.Move })) _trod = 1.5;
         _head.Treads = (_trod -= delta) > 0;
-        // The pointer at the side of the picture, and not on a panel there: he looks that way. Left lying there since before his turn it means nothing.
-        var across = _hud.Cursor.X / Mathf.Max(1f, _hud.Screen.X) * 2f - 1f;
-        if (!_head.Holding || _head.Since < 0.2f) _restedAt = _hud.Cursor;
-        if (_restedAt is { } rested && rested.DistanceTo(_hud.Cursor) > 4f) _restedAt = null;
-        _head.Glance = !_intent.Open || _restedAt is not null || _intent.Offer is not null || _hud.CursorOnInterface || _hud.PageOpen ? 0f : Mathf.Sign(across) * Mathf.Clamp((Mathf.Abs(across) - 0.8f) / 0.16f, 0f, 1f);
         if (_asked.FilmEyes) _head.Glance = _filmGlance;
         _marks.FromHim = _head.Holding;
         _quarters.Step(delta, _started && !_menu, _playback.Hurrying ? 3 : 1, _playback.Rate);
@@ -86,7 +83,7 @@ public partial class RaidScene
             _hud.Options = _settings.Pages();
             _head.Switch(behind);
             _tips.Done("see");
-            if (behind) _tips.Say("aside");
+            if (behind) _tips.Say("look");
         }
     }
 }
