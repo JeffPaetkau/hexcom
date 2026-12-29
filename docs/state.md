@@ -24,6 +24,11 @@ Time must be felt to pass when others act unseen.
 - "Squeezing by units in a tight hallway is awkward. Shouldn't be able to go through other units but should be able to get by them." By hand a friend was a solid circle of 0.55 m. Branch `get-by`: he makes
   room, 4 points, no question; enemies stay solid.
 - "Smaller grid might help with that": not for walking by hand, which has none; half a metre stays the fallback for clicks and guards if straight lines look clumsy in narrow places.
+- "Also getting by a crouched friendly. Feels like I should be able to step over or at least lean over": in `get-by`, a standing man leans over a crouched one.
+- "Aiming/Throwing a grenade is unwieldy and the animation sucks": branch `throws` (aiming: up and down is the distance, about a metre a degree; arc from the hand; one line instead of the table) and the
+  soldiers' builder (three throws anew).
+- "Does friendly fire happen?", "Just took a real risky shot from behind my mate": blasts hurt all; a miss can hit whoever is near its line (not within 2 m of the shooter); a hit goes through a friend unharmed.
+  **Asked Jeff**: a friend squarely in the way blocks the shot, over a crouched one it goes, close to the line is a real risk with its chance shown. Not answered yet.
 - "Finding I'm wanting to 'peek' around a corner or through a door." Branch `peek`, after `get-by`: Q and E held lean left and right (the mouse turns him now); a shut door opened by a crack.
 
 **Version fourteen-b (29 December, 1:40 PM, tag `tonight-joined-14b`), not yet judged by Jeff**
