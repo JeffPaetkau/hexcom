@@ -23,7 +23,10 @@ public sealed partial class HeadCamera : ILensHolder
     private const float Down = 7f, DownIndoors = 12f;
 
     /// <summary>The same while he is being walked, and how much wider the lens is then: the ground before his feet is in the picture, and the horizon still.</summary>
-    private const float DownWalking = 21f, Wider = 12f, BesideWalking = 0.46f;
+    private const float DownWalking = 17f, Wider = 6f, BesideWalking = 0.46f;
+
+    /// <summary>The lens follows his body so many seconds behind, and never further than this, metres.</summary>
+    private const float Follows = 0.15f, MostBehind = 0.4f;
 
     /// <summary>How far he turns his head towards what he only watches, degrees.</summary>
     private const float Neck = 60f;
@@ -35,7 +38,7 @@ public sealed partial class HeadCamera : ILensHolder
     private Actor? _him, _unseen;
     private HeadCamera? _lent;
     private bool _placed;
-    private Glide _x, _y, _z, _yaw, _pitch, _aside, _back, _above, _glance, _neck, _wide;
+    private Glide _east, _south, _x, _y, _z, _yaw, _pitch, _aside, _back, _above, _glance, _neck, _wide;
     private Vector3 _was, _way;
     private bool _within;
     private float _hurry;
@@ -132,6 +135,7 @@ public sealed partial class HeadCamera : ILensHolder
     {
         if (!ReferenceEquals(_him, other._him)) Follow(other._him);
         (_placed, Watch, Aims, Treads, Glance) = (other._placed, other.Watch, other.Aims, other.Treads, other.Glance);
+        (_east, _south) = (other._east, other._south);
         (_x, _y, _z, _yaw, _pitch, _aside, _back, _above) = (other._x, other._y, other._z, other._yaw, other._pitch, other._aside, other._back, other._above);
         (_glance, _neck, _wide) = (other._glance, other._neck, other._wide);
         (_was, _way, _within, _hurry, _shown, _pace, _pose) = (other._was, other._way, other._within, other._hurry, other._shown, other._pace, other._pose);
@@ -168,12 +172,20 @@ public sealed partial class HeadCamera : ILensHolder
 
     private static Vector3 Right(float yaw) => new(Mathf.Cos(yaw), 0, Mathf.Sin(yaw));
 
+    /// <summary>
+    /// Where his body is, and not where the rules have his feet: those go from hex to hex in straight lines, at full speed from the first frame to the last,
+    /// and a lens on them starts, stops and turns every corner with a jolt. His body gathers way and slows down as a man does.
+    /// </summary>
+    private static Vector3 Stands(Actor him) => him.Figure.Node.GlobalPosition;
+
     private static Vector3 Head(Actor him) => him.Figure.HeadTop + Vector3.Down * 0.13f;
 
     private void Place(Actor him, Vector3 head)
     {
-        // Leaning he has his head somewhere else than over his feet: it goes with it. The feet themselves are followed as they are.
-        var off = head - him.Feet;
+        // Leaning he has his head somewhere else than over his feet: it goes with it.
+        var stands = Stands(him);
+        var off = head - stands;
+        (_east, _south) = (new(stands.X), new(stands.Z));
         (_x, _y, _z) = (new(off.X), new(head.Y), new(off.Z));
         _yaw = new(Wanted(him));
         _pitch = new(Tilt(him));
@@ -191,12 +203,18 @@ public sealed partial class HeadCamera : ILensHolder
         _pace = Mathf.Lerp(_pace, ((head - _was) with { Y = 0 }).Length() / delta, 1 - Mathf.Exp(-delta / 0.15f));
         var walks = _pace > 0.5f;
         // The steps are in his head and not in the picture.
-        var off = head - him.Feet;
+        var stands = Stands(him);
+        // Softly enough to round the corners between two hexes, and never far enough behind for his head to leave its place in the picture.
+        _east.To(stands.X, Follows, quick);
+        _south.To(stands.Z, Follows, quick);
+        var behind = new Vector2(stands.X - _east.Now, stands.Z - _south.Now);
+        if (behind.Length() > MostBehind) (_east, _south) = (_east.Moved(behind.X * (1 - MostBehind / behind.Length())), _south.Moved(behind.Y * (1 - MostBehind / behind.Length())));
+        var off = head - stands;
         _x.To(off.X, 0.24f, quick);
         _z.To(off.Z, 0.24f, quick);
         _y.To(head.Y, walks && Mathf.Abs(head.Y - _y.Now) < 0.12f ? 0.34f : 0.15f, quick);
         // From hex to hex he goes a little to and fro.
-        _yaw.To(_yaw.Now + Mathf.AngleDifference(_yaw.Now, Wanted(him)), walks ? 0.6f : 0.4f, quick, Mathf.DegToRad(200f));
+        _yaw.To(_yaw.Now + Mathf.AngleDifference(_yaw.Now, Wanted(him)), him.Even is not null ? 0.12f : walks ? 0.6f : 0.4f, quick, Mathf.DegToRad(200f));
         _neck.To(Watch is null || Aims ? 0 : Mathf.AngleDifference(Mathf.DegToRad(him.Bearing), Wanted(him)), 0.4f, quick);
         _glance.To(Aims ? 0 : Mathf.Clamp(Glance, -1f, 1f) * Mathf.DegToRad(Neck), 0.4f, delta, Mathf.DegToRad(150f));
         _above.To(Height(), 0.4f, quick);
@@ -276,7 +294,7 @@ public sealed partial class HeadCamera : ILensHolder
         return Mathf.Min(Room(beside + right * 0.16f, -Ahead(yaw), Back), Room(beside - right * 0.16f, -Ahead(yaw), Back));
     }
 
-    private Vector3 Anchor() => new(_him!.Feet.X + _x.Now, _y.Now, _him.Feet.Z + _z.Now);
+    private Vector3 Anchor() => new(_east.Now + _x.Now, _y.Now, _south.Now + _z.Now);
 
     /// <summary>How far it may go this way from his head, up to a limit.</summary>
     private float Room(Vector3 at, Vector3 way, float most) => Mathf.Clamp((_solids.First(at, way, most + Off) ?? most + Off) - Off, 0f, most);
@@ -336,6 +354,9 @@ public sealed partial class HeadCamera : ILensHolder
         private float _speed;
 
         public Glide(float now) => (Now, _speed) = (now, 0);
+
+        /// <summary>Taken along by so much, going on as fast as it went.</summary>
+        public readonly Glide Moved(float by) => this with { Now = Now + by };
 
         public void To(float goal, float seconds, float delta, float most = float.MaxValue)
         {

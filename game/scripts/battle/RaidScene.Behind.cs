@@ -39,7 +39,8 @@ public partial class RaidScene
             else if (offer is not null) _head.Look(_cast.Of(offer.Subject)?.Feet, true);
             else if (_intent.Open) _head.Look(_intent is { Mode: Mode.Aim, Target: { } target } ? _cast.Of(target)?.Feet : null, true);
         }
-        if (_intent.Walking || _intent.Next is { Armed: true } || _intent.Keyed && _stage.Active is { } on && _playback.Walks(on)) _trod = 1.5;
+        // As long as it is for him to walk, and not only while he does: with every single step the picture would nod and widen, and back again.
+        if (_intent.Keyed && _stage.Active is { } on && (_playback.Walks(on) || _intent is { Open: true, Mode: Mode.Move })) _trod = 1.5;
         _head.Treads = (_trod -= delta) > 0;
         // The pointer at the side of the picture, and not on a panel there: he looks that way. Left lying there since before his turn it means nothing.
         var across = _hud.Cursor.X / Mathf.Max(1f, _hud.Screen.X) * 2f - 1f;
