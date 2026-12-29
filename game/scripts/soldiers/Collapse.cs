@@ -633,6 +633,12 @@ internal sealed class Collapse
         return false;
     }
 
+    private float _let;
+
+    /// <summary>A forearm of his stands up in the air.</summary>
+    private bool HandUp => Up(HandL) || Up(HandR);
+    private bool Up(int hand) => _b[hand].X.Y - _b[Chest].X.Y > 0.12f && _b[hand].X.Y > _b[hand - 1].X.Y - 0.03f;
+
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void Step(float h)
     {
@@ -644,7 +650,7 @@ internal sealed class Collapse
             ref Body c = ref _b[Chest];
             c.V += (((to - c.X) / 0.06f).LimitLength(1.6f) - c.V) * 0.3f;
             c.W *= 0.97f; _b[Head].W *= 0.98f;
-            _quiet = 0;
+            _quiet = 0; _let = t;
         }
 
         // What he does of himself while he goes down he does not do in somebody's arms.
@@ -669,9 +675,11 @@ internal sealed class Collapse
         }
 
         // Nobody sits there propped on his own stiff arms, or lies with a hand in the air: what is still up goes on over the way it leans.
-        if (own && t > 0.8f)
+        // Let down by somebody he begins with that when he is let go.
+        float alone = own ? t : t - _let + 0.6f;
+        if (carried is null && alone > 0.8f)
         {
-            float more = M.SmoothStep(0.8f, 1.2f, t) * h;
+            float more = M.SmoothStep(0.8f, 1.2f, alone) * h;
             if (_b[Chest].X.Y - _floor[0] > 0.34f * _size && _b[Pelvis].X.Y - _floor[0] < 0.32f * _size)
             {
                 V3 leans = _b[Chest].X - _b[Pelvis].X; leans.Y = 0;
@@ -686,8 +694,8 @@ internal sealed class Collapse
                 int hand = k == 0 ? HandL : HandR, arm = hand - 2;
                 if (_b[hand].X.Y - _b[arm].X.Y < 0.08f) continue;
                 // Where the shoulder lets it go no further that way, back over himself.
-                V3 off = (_b[hand].X - _b[Chest].X) * (t < 1.35f ? 1 : -1.5f); off.Y = 0;
-                off = off.Normalized() * (t < 1.35f ? 1 : 1.5f);
+                V3 off = (_b[hand].X - _b[Chest].X) * (alone < 1.35f ? 1 : -1.5f); off.Y = 0;
+                off = off.Normalized() * (alone < 1.35f ? 1 : 1.5f);
                 _b[hand].V += off * (9 * more); _b[hand - 1].V += off * (5 * more);
             }
         }
@@ -810,7 +818,7 @@ internal sealed class Collapse
             _quiet = most < 0.002f * 0.002f ? _quiet + 1 : 0;
         }
 
-        if (carried is null && (t > 0.8f && _quiet >= 2 && (t > 1.9f || _b[HandL].X.Y - _b[ArmL].X.Y < 0.1f && _b[HandR].X.Y - _b[ArmR].X.Y < 0.1f) || t > (own ? 2.9f : 4.5f))) Asleep = true;
+        if (carried is null && (t > 0.8f && _quiet >= 2 && (t > 1.9f && (t > 2.6f || !HandUp) || _b[HandL].X.Y - _b[ArmL].X.Y < 0.1f && _b[HandR].X.Y - _b[ArmR].X.Y < 0.1f) || t > (own ? 2.9f : M.Max(4.5f, _let + 1.8f)))) Asleep = true;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -876,7 +884,8 @@ internal sealed class Collapse
         }
 
         // A heap that has come to lie holds together of itself: by cloth, straps and weight, up to a point, and past that it gives.
-        if (_lain > 0.12f && j.B != Gun)
+        // Not an arm with its hand in the air: that comes down.
+        if (_lain > 0.12f && j.B != Gun && !(t > 0.9f && j.B is >= ArmL and <= HandR && Up(j.B < ArmR ? HandL : HandR)))
         {
             if (!j.Lies) { j.Lies = true; j.Holds = a.Q.Inverse() * b.Q; j.Bent = 0; }
             V3 turn = Off(a.Q, j.Holds, b.Q);

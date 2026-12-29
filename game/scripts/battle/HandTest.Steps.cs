@@ -26,14 +26,14 @@ public sealed partial class HandTest
     {
         var me = _referee.View.Active!;
         await Frames(60);
-        for (var i = 0; i < 6 && _intent.Next is null; i++) { await Press(Key.E); await Told(); await Frames(20); }
+        for (var i = 0; i < 24 && _intent.Next is null; i++) { await Press(Key.E); await Told(); await Frames(20); }
         Check("it is with him and shows the next step", With(me.Id) && _intent.Next is { Way: StepWay.Ahead }, $"{Carried} {_intent.Next}");
         await Film("standing");
         if (_intent.Next is not { } first) return;
 
         var (hex, ap) = (me.Hex, me.Ap);
         // He may stand before something: then he turns until he does not.
-        for (var i = 0; i < 6 && _intent.Next is null or { Plan.Allowed: false } or { Asks: not null }; i++) { await Press(Key.E); await Told(); await Frames(20); }
+        for (var i = 0; i < 24 && _intent.Next is null or { Plan.Allowed: false } or { Asks: not null }; i++) { await Press(Key.E); await Told(); await Frames(20); }
         (hex, ap, first) = (me.Hex, me.Ap, _intent.Next!);
         var shown = _hud.State.Hover?.Cost;
         await Press(Key.W);
@@ -45,24 +45,24 @@ public sealed partial class HandTest
         await Frames(20);
         await Film("after");
 
-        foreach (var (key, off) in new[] { (Key.A, -60), (Key.D, 60) })
+        foreach (var (key, off) in new[] { (Key.A, -90), (Key.D, 90) })
         {
             var (at, faced) = (me.Hex, me.Facing);
             await Press(key);
             await Told();
             var went = Bearings.From(_intent.PlaceOf(at), _intent.PlaceOf(me.Hex));
             if (at == me.Hex) GD.Print($"hand: {key} was blocked");
-            else Check($"{key} is a step ahead to that side", at.DistanceTo(me.Hex) == 1 && Math.Abs(Bearings.Difference((float)faced + off, went)) < 32, $"faced {faced:0}, went {went:0}");
+            else Check($"{key} is a step aside to that side, and he goes on facing his way", at.DistanceTo(me.Hex) == 1 && Math.Abs(Bearings.Difference((float)faced + off, went)) < 52 && Math.Abs(Bearings.Difference((float)faced, (float)me.Facing)) < 1, $"faced {faced:0}, went {went:0}");
             await Frames(30);
         }
 
-        foreach (var (key, off) in new[] { (Key.Q, -60), (Key.E, 60) })
+        foreach (var (key, off) in new[] { (Key.Q, -15), (Key.E, 15) })
         {
             var (at, faced) = (me.Hex, me.Facing);
             await Press(key);
             await Told();
             await Frames(60);
-            Check($"{key} turns him a sixth on the spot, and the camera with him", me.Hex == at && Math.Abs(Bearings.Difference((float)faced + off, (float)me.Facing)) < 31 && Off(me.Id) < 8, $"{faced:0} to {me.Facing:0}, {Off(me.Id):0} off");
+            Check($"{key} turns him fifteen degrees on the spot, and the camera with him", me.Hex == at && Math.Abs(Bearings.Difference((float)faced + off, (float)me.Facing)) < 8 && Off(me.Id) < 8, $"{faced:0} to {me.Facing:0}, {Off(me.Id):0} off");
         }
 
         var (back, was) = (me.Hex, me.Facing);
@@ -93,7 +93,7 @@ public sealed partial class HandTest
         {
             me = _referee.View.Active!;
             // Towards where there is the most room.
-            for (var i = 0; i < 6 && _intent.Next is null or { Plan.Allowed: false } or { Asks: not null }; i++) { await Press(Key.E); await Told(); await Frames(30); }
+            for (var i = 0; i < 24 && _intent.Next is null or { Plan.Allowed: false } or { Asks: not null }; i++) { await Press(Key.E); await Told(); await Frames(30); }
             // Each pace once: that it is the pace he is seen at, and does not stop between two hexes.
             await Wheel(-3);
             await Wheel(turns % 3);
@@ -124,6 +124,8 @@ public sealed partial class HandTest
             await Frames(40);
             Check($"held, W walked him {start.DistanceTo(there)} steps for {points - me.Ap} points and he stopped by himself: {_intent.StoppedBy}", !_intent.Walking && me.Hex == there && (_intent.StoppedBy != "" || start == there), $"{_intent.Walking} {me.Hex} {there}");
             GD.Print($"hand: walking on by the key: {goes}, {start.DistanceTo(there)} hexes in {moved} moving frames, stood {stood} between them; stopped by {_intent.StoppedBy}");
+            // Without the picture running nobody is seen to walk, and then nothing is known of how he does.
+            if (start != there) Check($"he was seen to walk, and never stood between two hexes ({moved} frames, {stood} of them he stood)", moved > 0 && stood == 0, moved == 0 ? "not tested: nothing moved; it wants --camera-watch or a screen" : "");
             Button(Key.W, false);
             await Frames(5);
             if (_intent.Offer is null && _intent.Open)
@@ -151,7 +153,7 @@ public sealed partial class HandTest
                  })
         {
             if (e is null) { GD.Print("hand: nobody is known who could notice"); continue; }
-            for (var i = 0; i < 6 && _intent.Next is null or { Plan.Allowed: false } or { Asks: not null }; i++) { await Press(Key.E); await Told(); await Frames(20); }
+            for (var i = 0; i < 24 && _intent.Next is null or { Plan.Allowed: false } or { Asks: not null }; i++) { await Press(Key.E); await Told(); await Frames(20); }
             Button(Key.W, true);
             for (var i = 0; i < 60 && !_intent.Walking; i++) await Frames(1);
             var walking = _intent.Walking;
@@ -192,7 +194,9 @@ public sealed partial class HandTest
             for (var ms = Time.GetTicksMsec(); Time.GetTicksMsec() - ms < 300;) await Frames(5);
             Check($"the first press only asks: {asks}", me.Hex == before && _intent.Open && _intent.Next is { Armed: true }, $"{me.Hex} open {_intent.Open} busy {_referee.Busy} mode {_intent.Mode} page {_hud.PageOpen} left {_playback.WalkLeft(me.Id):0.00} armed {_intent.Next?.Armed}");
             await Film($"asks-{kind}");
-            await Press(Key.W);
+            Button(Key.W, true);
+            await Over(me.Id);
+            Button(Key.W, false);
             await Told();
             Check("the second does it", me.Hex == next.To, $"{me.Hex} {next.To}");
             await Frames(30);

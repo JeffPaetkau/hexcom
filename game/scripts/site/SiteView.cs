@@ -23,7 +23,14 @@ public partial class SiteView : Node3D
 
     /// <summary>Four bits for whoever is in the picture of only some of our four, and whatever moves about: people are lit by every lamp, whichever they have.</summary>
     public const int FirstViewBit = 8;
-    public const uint ViewLayers = 0xFu << FirstViewBit, MovingLayer = PlainLayer | ViewLayers;
+    public const uint ViewLayers = 0xFu << FirstViewBit;
+
+    /// <summary>
+    /// Whoever is in none of the four pictures, and everybody else besides. The lamps have it and no picture does: with no layer at all in common the engine
+    /// forgets to part a lamp from him, says so as the raid is put away, and does not draw the lamp's shadows anew when he moves.
+    /// </summary>
+    public const uint NobodysLayer = 1u << (FirstViewBit + 4);
+    public const uint MovingLayer = PlainLayer | ViewLayers | NobodysLayer;
 
     /// <summary>What the view is of.</summary>
     public Site Site { get; }
@@ -439,7 +446,11 @@ public partial class SiteView : Node3D
                 var energy = lit.Full * lit.Shown * (lit.Day ? 1 : _lamps);
                 if (light.LightEnergy != energy) light.LightEnergy = energy;
                 var mask = _dark && !lit.Day ? MovingLayer : lit.Within ? MovingLayer | IndoorLayer : IndoorLayer;
-                if (light.LightCullMask != mask) light.LightCullMask = mask;
+                if (light.LightCullMask == mask) continue;
+                // Out of the world for that moment: the engine parts it from those it shone on by the mask it has, and with another it would miss some.
+                light.Visible = false;
+                light.LightCullMask = mask;
+                light.Visible = true;
             }
     }
 
