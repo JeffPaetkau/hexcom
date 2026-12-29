@@ -17,7 +17,7 @@ public sealed partial class Battle
         var id = toss.DoorId;
         if (Site.Doors.FirstOrDefault(d => d.Id == id) is not { } door) return No(toss, "No such door");
         var field = FieldOf(s.Side);
-        var feet = Field.Stand(s.Hex).Plan;
+        var feet = Field.Stand(s.Where).Plan;
         if (Field.ToDoor(id, feet) > Rules.Mission.Reach) return No(toss, "Too far away");
         if (field.IsLocked(id) && s.Side == Side.Player) return No(toss, "Locked");
         if (Field.ToDoor(id, feet) < InTheDoorway) return No(toss, "He stands in the doorway himself");
@@ -25,7 +25,7 @@ public sealed partial class Battle
             return No(toss, $"{(blocks.Side == s.Side ? blocks.Name : "Somebody")} {(blocks.InPlay ? "stands" : "lies")} in the doorway: it cannot be shut");
         if (!Beyond(door, feet, toss.At)) return No(toss, "That is not behind the door");
 
-        var throws = PlanThrow(s, new ThrowOrder(toss.At, toss.Kind), s.Hex, s.Stance, int.MaxValue / 2, id);
+        var throws = PlanThrow(s, new ThrowOrder(toss.At, toss.Kind), s.Where, s.Stance, int.MaxValue / 2, id);
         if (throws.Throw is null) return throws with { Order = toss };
 
         var costs = s.Stats.Costs;
@@ -34,13 +34,13 @@ public sealed partial class Battle
         var thrown = open + throws.Cost;
         var shut = thrown + costs.Handle(Rules.Prices.PullShut);
         var heard = toss.Kind switch { GrenadeKind.Frag => Rules.Noise.Blast, GrenadeKind.Gas => Rules.Quiet.CanisterHeard, _ => Rules.Smoke.PopMetres };
-        var witnesses = Hearers(s, s.Hex, Rules.Noise.Door).Concat(throws.Witnesses).GroupBy(w => w.Enemy).Select(g => g.OrderByDescending(w => w.After).First()).ToList();
+        var witnesses = Hearers(s, s.Where, Rules.Noise.Door).Concat(throws.Witnesses).GroupBy(w => w.Enemy).Select(g => g.OrderByDescending(w => w.After).First()).ToList();
         var plan = Priced(s, toss, shut, witnesses);
         return plan with
         {
             Throw = throws.Throw, Blast = throws.Blast, Gas = throws.Gas, Smoke = throws.Smoke,
             Warning = throws.Warning,
-            Door = DoorFrom(s, id, s.Hex, s.Stance),
+            Door = DoorFrom(s, id, s.Where, s.Stance),
             TurnsTo = Field.IntoOpening(id, feet),
             In = new ThrowInPlan(id, opens, open, thrown, shut, Rules.Noise.Door, heard, door.Matter == Matter.Light, KnownInside(s, id, toss.At)),
         };
@@ -57,7 +57,7 @@ public sealed partial class Battle
     }
 
     private Soldier? InDoorway(string doorId, Func<Soldier, bool> counts)
-        => _everyone.FirstOrDefault(o => (o.InPlay || o.Down) && Field.ToDoor(doorId, Field.Stand(o.Hex).Plan) < InTheDoorway && counts(o));
+        => _everyone.FirstOrDefault(o => (o.InPlay || o.Down) && Field.ToDoor(doorId, Field.Stand(o.Where).Plan) < InTheDoorway && counts(o));
 
     /// <summary>
     /// Whether a place is behind a door: on the other side of the line it hangs on, and in there. That line goes on past the corner of the house, and out there
@@ -74,7 +74,7 @@ public sealed partial class Battle
     {
         var s = Active!;
         if (Site.Doors.FirstOrDefault(d => d.Id == doorId) is not { } door) return Plan(new ThrowInOrder(doorId, s.Hex, kind));
-        var feet = Field.Stand(s.Hex).Plan;
+        var feet = Field.Stand(s.Where).Plan;
         var field = FieldOf(s.Side);
         var behind = field.Nearest(Field.Beyond(doorId, feet, 2)) ?? s.Hex;
         var room = field.Suppose(doorId, false, () => GasFrom(field, behind)).Covers.ToHashSet();
@@ -119,7 +119,7 @@ public sealed partial class Battle
         var landed = s.Hex;
 
         // Nobody whom the shut door will hide him from fires at him once it is shut.
-        var behind = Opponents(s).Where(o => Field.Suppose(id, false, () => Field.LookAt(o.Hex, o.Stance, s.Hex, s.Stance, true, true)) is { Rounds: 0, Beams: 0 }).Select(o => o.Id).ToHashSet();
+        var behind = Opponents(s).Where(o => Field.Suppose(id, false, () => Field.LookAt(o.Where, o.Stance, s.Where, s.Stance, true, true)) is { Rounds: 0, Beams: 0 }).Select(o => o.Id).ToHashSet();
         var run = new Running(s, Clock, Array.Empty<PathStep>()) { Shuts = (plan.ShutAt, behind) };
         void Then(int tick, bool needsHim, Action what) => run.Acts.Enqueue(new Doing(tick, needsHim, what));
 

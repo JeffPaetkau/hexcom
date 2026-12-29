@@ -44,24 +44,24 @@ public sealed partial class Field
     private bool _supposing;
 
     /// <summary>The places somebody in a hex could lean his head to: past the ends of what he is right beside, and, crouching, just over it.</summary>
-    public IReadOnlyList<Spot> LeansFrom(Hex hex, Stance stance) => IndexOf(hex) is >= 0 and var i ? LeansAt(i, hex, stance) : Nowhere;
+    public IReadOnlyList<Spot> LeansFrom(Where hex, Stance stance) => IndexOf(hex.Hex) is >= 0 and var i ? LeansAt(i, hex, stance) : Nowhere;
 
     /// <summary>Where his eye is for a look, leaned out or not.</summary>
-    internal Spot EyeOf(Hex hex, Stance stance, Look look) => look.By > 0 ? LeansFrom(hex, stance)[look.By - 1] : Body.Eye(Stand(hex), stance);
+    internal Spot EyeOf(Where hex, Stance stance, Look look) => look.By > 0 ? LeansFrom(hex, stance)[look.By - 1] : Body.Eye(Stand(hex), stance);
 
     /// <summary>The head he leans out, if that is all a look finds of him.</summary>
-    internal Spot? HeadOf(Hex hex, Stance stance, Look look) => look.At > 0 ? LeansFrom(hex, stance)[look.At - 1] : null;
+    internal Spot? HeadOf(Where hex, Stance stance, Look look) => look.At > 0 ? LeansFrom(hex, stance)[look.At - 1] : null;
 
-    private Spot[] LeansAt(int index, Hex hex, Stance stance)
+    private Spot[] LeansAt(int index, Where hex, Stance stance)
     {
-        if (_supposing) return FindLeans(hex, stance);
+        if (_supposing || hex.Free is not null) return FindLeans(hex, stance);
         var key = index * 2 + (stance == Stance.Crouching ? 1 : 0);
         return _leans[key] ??= FindLeans(hex, stance);
     }
 
-    private Spot[] FindLeans(Hex hex, Stance stance)
+    private Spot[] FindLeans(Where hex, Stance stance)
     {
-        if (!CanStand(hex)) return Nowhere;
+        if (!CanStand(hex.Hex)) return Nowhere;
         var feet = Stand(hex);
         var eye = Body.Eye(feet, stance);
         List<Spot>? found = null;
@@ -116,7 +116,7 @@ public sealed partial class Field
     /// A look between two of whom one or both may lean. Each of them leans the one way that gets him the better look at the other, and only if it is
     /// clearly better than from where he stands; what he then shows is his head, where that is more than shows of him anyway and the line to it is open.
     /// </summary>
-    private Look LeaningLook(int i, Hex eye, Stance eyeStance, Spot[] mine, int j, Hex body, Stance bodyStance, Spot[] theirs)
+    private Look LeaningLook(int i, Where eye, Stance eyeStance, Spot[] mine, int j, Where body, Stance bodyStance, Spot[] theirs)
     {
         if (theirs.Length > 0)
         {
@@ -128,13 +128,13 @@ public sealed partial class Field
     }
 
     /// <summary>The best look from an eye or any place it can be leaned to, at a body or any head it may put out.</summary>
-    private Look Best(int i, Hex eye, Stance eyeStance, Spot[] mine, int j, Hex body, Stance bodyStance, Spot[] heads, int headsFrom)
+    private Look Best(int i, Where eye, Stance eyeStance, Spot[] mine, int j, Where body, Stance bodyStance, Spot[] heads, int headsFrom)
     {
-        var feet = At(j, body).Spot;
-        var plain = _supposing ? Trace(Body.Eye(At(i, eye).Spot, eyeStance), feet, bodyStance) : InClearAir(eye, eyeStance, body, bodyStance);
+        var feet = Stand(body);
+        var plain = _supposing ? Trace(Body.Eye(Stand(eye), eyeStance), feet, bodyStance) : InClearAir(eye, eyeStance, body, bodyStance);
         if (plain is { Eyes: > 0.95f, Rounds: > 0.95f, Beams: > 0.95f, Glass: false }) return plain;
 
-        var best = OrHead(Body.Eye(At(i, eye).Spot, eyeStance), plain);
+        var best = OrHead(Body.Eye(Stand(eye), eyeStance), plain);
         var worth = Worth(best) + Leaning.WorthIt;
         for (var m = 0; m < mine.Length; m++)
         {

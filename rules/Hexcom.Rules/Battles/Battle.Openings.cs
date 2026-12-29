@@ -44,11 +44,11 @@ public sealed partial class Battle
     }
 
     private double Near(Soldier listener, string id)
-        => Field.Stand(listener.Hex).Plan.DistanceTo(Field.MiddleOf(id));
+        => Field.Stand(listener.Where).Plan.DistanceTo(Field.MiddleOf(id));
 
     private bool SeesOpening(Soldier observer, string id)
     {
-        var feet = Field.Stand(observer.Hex);
+        var feet = Field.Stand(observer.Where);
         var middle = Field.MiddleOf(id);
         var metres = feet.Plan.DistanceTo(middle);
         if (metres > (Field.IsInner(id) ? Rules.Noticing.InnerOpeningMetres : Rules.Noticing.OpeningMetres)) return false;
@@ -70,11 +70,11 @@ public sealed partial class Battle
     private void SeeThrough(Soldier observer, Soldier subject)
     {
         if (_mistaken[(int)observer.Side].Count == 0) return;
-        if (FieldOf(observer.Side).Exposure(observer.Hex, observer.Stance, subject.Hex, subject.Stance, Leans(observer, subject.Hex), Leans(subject, observer.Hex)) >= Rules.Noticing.LeastExposure) return;
+        if (FieldOf(observer.Side).Exposure(observer.Where, observer.Stance, subject.Where, subject.Stance, Leans(observer, subject.Where), Leans(subject, observer.Where)) >= Rules.Noticing.LeastExposure) return;
 
         var look = LookBetween(observer, subject);
-        var eye = Field.EyeOf(observer.Hex, observer.Stance, look);
-        var lines = Field.SeenParts(eye, Field.Stand(subject.Hex), subject.Stance, Field.HeadOf(subject.Hex, subject.Stance, look)).ToList();
+        var eye = Field.EyeOf(observer.Where, observer.Stance, look);
+        var lines = Field.SeenParts(eye, Field.Stand(subject.Where), subject.Stance, Field.HeadOf(subject.Where, subject.Stance, look)).ToList();
         foreach (var id in _mistaken[(int)observer.Side].OrderBy(i => i, System.StringComparer.Ordinal).ToList())
             if (lines.Any(part => Field.Through(id, eye, part))) Learn(observer, id, Clock, asItHappened: false, forced: false);
     }
@@ -136,7 +136,7 @@ public sealed partial class Battle
 
         var guards = Opponents(by).ToList();
         foreach (var guard in guards) Rouse(guard, Alertness.Wary);
-        var goes = guards.Where(g => g.Alertness < Alertness.Combat).OrderBy(g => Field.Stand(g.Hex).Plan.DistanceTo(place.At)).ThenBy(g => g.Id).FirstOrDefault();
+        var goes = guards.Where(g => g.Alertness < Alertness.Combat).OrderBy(g => Field.Stand(g.Where).Plan.DistanceTo(place.At)).ThenBy(g => g.Id).FirstOrDefault();
 
         // Whoever threw the switch had his hand on it: that is where he is.
         if (goes is not null) Think(goes, by, Rules.Noticing.Searching, Field.Nearest(place.At) ?? place.At.Hex(), 3, LearnedBy.Sign);

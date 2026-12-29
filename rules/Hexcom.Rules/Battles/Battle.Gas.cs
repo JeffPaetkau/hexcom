@@ -51,7 +51,7 @@ public sealed partial class Battle
         return false;
     }
 
-    private OrderPlan PlanGas(Soldier s, ThrowOrder toss, IReadOnlyList<BlastLanding> landings, Hex from, int points)
+    private OrderPlan PlanGas(Soldier s, ThrowOrder toss, IReadOnlyList<BlastLanding> landings, Where from, int points)
     {
         var field = FieldOf(s.Side);
         var clouds = landings.Take(6).Select(l => (l.Chance, Cloud: GasFrom(field, l.At), Thin: field.BuildingAt(l.At) is null)).ToList();
@@ -59,7 +59,7 @@ public sealed partial class Battle
         var likeliest = clouds[0];
         var inside = new List<GasVictim>();
         foreach (var v in _everyone)
-            if (v.Side == s.Side) { if (v.InPlay) Add(v, v == s ? from : v.Hex, 0, 1, 0); }
+            if (v.Side == s.Side) { if (v.InPlay) Add(v, v == s ? from.Hex : v.Hex, 0, 1, 0); }
             else if ((ContactOf(s.Side, v) is { Rung: >= Rung.Searching } c ? c : Remembered(s.Side).FirstOrDefault(r => r.Subject == v.Id)) is { } known) Add(v, known.Place, known.Blur, StillThere(known), known.RoundsOld);
 
         var core = _coreAt is { } lies && likeliest.Cloud.Covers.Contains(lies);
@@ -143,15 +143,15 @@ public sealed partial class Battle
     /// </summary>
     private void CoughAloud(Soldier s, Sides seen, int at)
     {
-        var near = InPlay.Where(o => o != s && !o.Coughs && Earshot(o, s.Hex) < Rules.Quiet.CoughHeard).OrderBy(o => Earshot(o, s.Hex)).ThenBy(o => o.Id).ToList();
+        var near = InPlay.Where(o => o != s && !o.Coughs && Earshot(o, s.Where) < Rules.Quiet.CoughHeard).OrderBy(o => Earshot(o, s.Where)).ThenBy(o => o.Id).ToList();
         var others = near.Where(o => o.Side != s.Side).ToList();
-        if (s.Side == Side.Player) Sound(s, s.Hex, NoiseKind.Cough, Rules.Quiet.CoughHeard, Rules.Noise.SmallGain);
+        if (s.Side == Side.Player) Sound(s, s.Where, NoiseKind.Cough, Rules.Quiet.CoughHeard, Rules.Noise.SmallGain);
         else
         {
             if (others.Count > 0 && !seen.Includes(Side.Player))
             {
-                var blur = Rules.Noise.BlurPerMetre * Earshot(others[0], s.Hex);
-                Note(new NoiseHeard(NoiseKind.Cough, Smear(s.Hex, blur, _echoes), blur, others[0].Id, others.Select(o => o.Id).ToArray(), false) { Behind = DoorBetween(others[0], s.Hex) }, Sides.Player, at);
+                var blur = Rules.Noise.BlurPerMetre * Earshot(others[0], s.Where);
+                Note(new NoiseHeard(NoiseKind.Cough, Smear(s.Hex, blur, _echoes), blur, others[0].Id, others.Select(o => o.Id).ToArray(), false) { Behind = DoorBetween(others[0], s.Where) }, Sides.Player, at);
             }
 
             foreach (var friend in near.Where(o => o.Side == s.Side))

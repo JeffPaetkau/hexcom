@@ -22,7 +22,7 @@ public sealed partial class Battle
     }
 
     private bool SeesTheStand(Soldier observer)
-        => _stand is { } stand && Metres(observer.Hex, stand) <= Rules.Noticing.BodyMetres && Attention(observer, stand) > Rules.Noticing.RearShare
+        => _stand is { } stand && Metres(observer.Where, stand) <= Rules.Noticing.BodyMetres && Attention(observer, stand) > Rules.Noticing.RearShare
            && Sees(Field, observer, stand, Stance.Standing) >= Rules.Noticing.LeastExposure;
 
     /// <summary>Those near enough to see a friend fall, or to hear him go down.</summary>
@@ -42,12 +42,12 @@ public sealed partial class Battle
     internal bool SawFall(int soldier, int fallen) => _sawFall.Contains((soldier, fallen)) || _bodiesFound.Contains((soldier, fallen));
 
     /// <summary>Whether he would have seen something happen there: near enough, not behind his back, and with a line to it.</summary>
-    internal bool LooksOn(Soldier soldier, Hex place)
-        => soldier.InPlay && Metres(soldier.Hex, place) <= Rules.Noticing.OpenMetres && Attention(soldier, place) > Rules.Noticing.RearShare
-           && Field.CanStand(place) && Sees(Field, soldier, place, Stance.Standing) >= Rules.Noticing.LeastExposure;
+    internal bool LooksOn(Soldier soldier, Where place)
+        => soldier.InPlay && Metres(soldier.Where, place) <= Rules.Noticing.OpenMetres && Attention(soldier, place) > Rules.Noticing.RearShare
+           && Field.CanStand(place.Hex) && Sees(Field, soldier, place, Stance.Standing) >= Rules.Noticing.LeastExposure;
 
     private bool KnowsOfFall(Soldier friend, Soldier fallen)
-        => !_fellQuietly.Contains(fallen.Id) && Metres(friend.Hex, fallen.Hex) <= Rules.Noticing.FallMetres || SeesBody(friend, fallen) || _bodiesFound.Contains((friend.Id, fallen.Id));
+        => !_fellQuietly.Contains(fallen.Id) && Metres(friend.Where, fallen.Where) <= Rules.Noticing.FallMetres || SeesBody(friend, fallen) || _bodiesFound.Contains((friend.Id, fallen.Id));
 
     /// <summary>Whether he can say such a thing from what he has seen and heard himself, or for the core, been told.</summary>
     private bool CanTell(Soldier caller, Topic topic)
@@ -97,7 +97,7 @@ public sealed partial class Battle
         {
             if (sent) Rouse(man, Alertness.Wary);
             if (InViewOf(caller.Side.Other(), man)) Note(new SeenCalling(man.Id, call.Channel, Calmly: true), caller.Side.Other().Flag());
-            Sound(man, man.Hex, NoiseKind.Voice, Rules.Quiet.HandsetHeard, Rules.Noise.SmallGain);
+            Sound(man, man.Where, NoiseKind.Voice, Rules.Quiet.HandsetHeard, Rules.Noise.SmallGain);
         }
 
         // Every handset says it, on the belt of a man who is down too: whoever has just put him there hears him called.
@@ -105,8 +105,8 @@ public sealed partial class Battle
         var handsets = _everyone.Where(o => o.Side == caller.Side && !o.Left && !o.Waiting).ToList();
         var best = InPlay.Where(o => o.Side == side && !o.Coughs).Select(o =>
         {
-            var near = handsets.OrderBy(h => Earshot(o, h.Hex)).ThenBy(h => h.Id).First();
-            return (Who: o, Near: near, Far: o.Listens ? -1 : Earshot(o, near.Hex));
+            var near = handsets.OrderBy(h => Earshot(o, h.Where)).ThenBy(h => h.Id).First();
+            return (Who: o, Near: near, Far: o.Listens ? -1 : Earshot(o, near.Where));
         }).Where(h => h.Far < Rules.Quiet.HandsetHeard * Ears(h.Who)).OrderBy(h => h.Far).ThenBy(h => h.Who.Id).FirstOrDefault();
         if (best.Who is null) return;
 

@@ -37,6 +37,9 @@ public static class Bearing
     /// <summary>The bearing from one hex to another: a multiple of 60 between neighbours.</summary>
     public static double? Of(Hex from, Hex to) => Of(from.Point(), to.Point());
 
+    /// <summary>The same between two places where somebody is.</summary>
+    public static double? Of(Where from, Where to) => Of(from.Plan, to.Plan);
+
     /// <summary>How far apart two bearings are, 0 to 180.</summary>
     public static double Apart(double a, double b)
     {

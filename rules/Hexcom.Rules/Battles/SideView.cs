@@ -60,7 +60,7 @@ public sealed partial class SideView
     public bool SawFall(int soldier, int fallen) => _battle.Everyone[soldier].Side == Side && _battle.Everyone[fallen].Side == Side && _battle.SawFall(soldier, fallen);
 
     /// <summary>Whether one of this side has that place before his eyes.</summary>
-    public bool LooksOn(int soldier, Hex place) => _battle.Everyone[soldier] is var s && s.Side == Side && _battle.LooksOn(s, place);
+    public bool LooksOn(int soldier, Where place) => _battle.Everyone[soldier] is var s && s.Side == Side && _battle.LooksOn(s, place);
 
     internal SideView(Battle battle, Side side)
     {
@@ -194,7 +194,7 @@ public sealed partial class SideView
 
     /// <summary>What a hex offers against the known opponents and those remembered, or only against those one of ours knows of himself.</summary>
     /// <param name="facing">Which way he would look. If not said, at each of them in turn: he leans out for it, and that much of him shows.</param>
-    public HexReport Report(Hex hex, Stance stance, int? asKnownTo = null, double? facing = null)
+    public HexReport Report(Where hex, Stance stance, int? asKnownTo = null, double? facing = null)
     {
         var lines = new List<Exposure>();
         var spot = Field.Stand(hex);
@@ -213,7 +213,7 @@ public sealed partial class SideView
                 { MayWatch = contact.MayHaveTurned, Leaning = theirs.Leaning, ShowsLeaning = theirs.AtLeaning, SeenLeaning = ours.Leaning });
         }
 
-        return new HexReport(hex, spot, stance, Field.CanStand(hex), Field.BuildingAt(hex)?.Id, lines.Count == 0 ? 0 : lines.Max(l => l.OfMe), lines.Sum(l => l.HitChance), lines);
+        return new HexReport(hex.Hex, spot, stance, Field.CanStand(hex.Hex), Field.BuildingAt(hex.Hex)?.Id, lines.Count == 0 ? 0 : lines.Max(l => l.OfMe), lines.Sum(l => l.HitChance), lines);
     }
 
     /// <summary>
@@ -222,7 +222,7 @@ public sealed partial class SideView
     /// made the man out by then (the shots in a move's plan do): a chance of 0 is no line or out of range.
     /// </summary>
     /// <param name="sidearm">With the second weapon, or not with it; null for the one in his hands. A mode belongs to one of them.</param>
-    public ShotPlan? ShotFrom(Soldier soldier, Hex hex, Stance stance, int target, FireMode mode, bool? sidearm = null)
+    public ShotPlan? ShotFrom(Soldier soldier, Where hex, Stance stance, int target, FireMode mode, bool? sidearm = null)
         => ContactsOf(soldier.Id).FirstOrDefault(c => c.Subject == target) is { } c
             ? _battle.Shot(Field, soldier, hex, stance, _battle.Everyone[target], c.Place, c.Stance, mode, targetLeans: _battle.Leans(c, hex), with: Battle.Chosen(soldier, sidearm), off: _battle.OffHisGuard(c, soldier, 0))
             : null;

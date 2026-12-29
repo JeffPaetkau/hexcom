@@ -90,7 +90,7 @@ public sealed partial class Field
     public int Traced { get; private set; }
 
     /// <summary>The share of somebody that an eye elsewhere could see, 0 to 1, whichever way it is turned. See <see cref="LookAt"/>.</summary>
-    public double Exposure(Hex eye, Stance eyeStance, Hex body, Stance bodyStance, bool eyeLeans = false, bool bodyLeans = false)
+    public double Exposure(Where eye, Stance eyeStance, Where body, Stance bodyStance, bool eyeLeans = false, bool bodyLeans = false)
         => LookAt(eye, eyeStance, body, bodyStance, eyeLeans, bodyLeans).Eyes;
 
     /// <summary>
@@ -99,21 +99,23 @@ public sealed partial class Field
     /// </summary>
     /// <param name="eyeLeans">He would put his head past a corner he is right beside to look there. Only somebody awake and facing that way does.</param>
     /// <param name="bodyLeans">The other would do so to look back at him, and shows his head by it.</param>
-    public Look LookAt(Hex eye, Stance eyeStance, Hex body, Stance bodyStance, bool eyeLeans = false, bool bodyLeans = false)
+    public Look LookAt(Where eye, Stance eyeStance, Where body, Stance bodyStance, bool eyeLeans = false, bool bodyLeans = false)
     {
         var look = InClearAir(eye, eyeStance, body, bodyStance, eyeLeans, bodyLeans);
         if (_clouds.Count == 0 || eye == body || look is { Eyes: 0, Rounds: 0, Beams: 0 }) return look;
 
-        var key = KeyOf(IndexOf(eye), eyeStance, IndexOf(body), bodyStance);
+        if (eye.Free is not null || body.Free is not null) return Through(look, (float)Clear(Body.Eye(Stand(eye), eyeStance), Body.Chest(Stand(body), bodyStance)));
+
+        var key = KeyOf(IndexOf(eye.Hex), eyeStance, IndexOf(body.Hex), bodyStance);
         if (!_airs.TryGetValue(key, out var clear))
             _airs[key] = clear = (float)Clear(Body.Eye(Stand(eye), eyeStance), Body.Chest(Stand(body), bodyStance));
         return Through(look, clear);
     }
 
     /// <summary>What it would be if a door between them stood open. Nothing is changed or remembered by asking.</summary>
-    internal Look LookThrough(string doorId, Hex eye, Stance eyeStance, Hex body, Stance bodyStance, bool eyeLeans = false, bool bodyLeans = false)
+    internal Look LookThrough(string doorId, Where eye, Stance eyeStance, Where body, Stance bodyStance, bool eyeLeans = false, bool bodyLeans = false)
     {
-        int i = IndexOf(eye), j = IndexOf(body);
+        int i = IndexOf(eye.Hex), j = IndexOf(body.Hex);
         var door = _openings[doorId];
         if (door.Gone || i < 0 || j < 0 || eye == body) return LookAt(eye, eyeStance, body, bodyStance, eyeLeans, bodyLeans);
 
@@ -181,24 +183,42 @@ public sealed partial class Field
         => ((long)eye << 33) | ((long)body << 2) | (long)(eyeStance == Stance.Crouching ? 2 : 0) | (bodyStance == Stance.Crouching ? 1L : 0);
 
     /// <summary>The same as if there were no smoke: what walls and ground alone leave open.</summary>
-    internal Look InClearAir(Hex eye, Stance eyeStance, Hex body, Stance bodyStance, bool eyeLeans = false, bool bodyLeans = false)
+    internal Look InClearAir(Where eye, Stance eyeStance, Where body, Stance bodyStance, bool eyeLeans = false, bool bodyLeans = false)
     {
         if (eye == body) return Look.All;
 
-        int i = IndexOf(eye), j = IndexOf(body);
+        int i = IndexOf(eye.Hex), j = IndexOf(body.Hex);
         if (i < 0 || j < 0) return Look.None;
 
         // Most places have nothing to lean past, and then it is the plain look that is remembered.
         var mine = eyeLeans ? LeansAt(i, eye, eyeStance) : Nowhere;
         var theirs = bodyLeans ? LeansAt(j, body, bodyStance) : Nowhere;
+        if (eye.Free is not null || body.Free is not null) return Loose(i, eye, eyeStance, mine, j, body, bodyStance, theirs);
+
         var key = KeyOf(i, eyeStance, j, bodyStance) | (mine.Length > 0 ? 1L << 62 : 0) | (theirs.Length > 0 ? 1L << 61 : 0);
         if (_looks.TryGetValue(key, out var known)) return known;
 
-        var look = mine.Length > 0 || theirs.Length > 0 ? LeaningLook(i, eye, eyeStance, mine, j, body, bodyStance, theirs) : Trace(Body.Eye(At(i, eye).Spot, eyeStance), At(j, body).Spot, bodyStance);
+        var look = mine.Length > 0 || theirs.Length > 0 ? LeaningLook(i, eye, eyeStance, mine, j, body, bodyStance, theirs) : Trace(Body.Eye(At(i, eye.Hex).Spot, eyeStance), At(j, body.Hex).Spot, bodyStance);
         if (_looks.Count > Remembered) _looks.Clear();
         _looks[key] = look;
         return look;
     }
+
+    /// <summary>
+    /// Looks from and at spots that are no hex's own. There are too many of those to keep them all, but one look is asked for several times over while a man
+    /// stands there.
+    /// </summary>
+    private Look Loose(int i, Where eye, Stance eyeStance, Spot[] mine, int j, Where body, Stance bodyStance, Spot[] theirs)
+    {
+        var key = (eye, eyeStance, mine.Length > 0, body, bodyStance, theirs.Length > 0);
+        if (_loose.TryGetValue(key, out var known)) return known;
+        var look = mine.Length > 0 || theirs.Length > 0 ? LeaningLook(i, eye, eyeStance, mine, j, body, bodyStance, theirs) : Trace(Body.Eye(Stand(eye), eyeStance), Stand(body), bodyStance);
+        if (_supposing) return look;
+        if (_loose.Count > 5000) _loose.Clear();
+        return _loose[key] = look;
+    }
+
+    private readonly Dictionary<(Where, Stance, bool, Where, Stance, bool), Look> _loose = new();
 
     /// <summary>The same between any two points, smoke aside.</summary>
     public Look Trace(Spot eye, Spot feet, Stance stance) => Trace(eye, feet, stance, null);

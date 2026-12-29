@@ -51,7 +51,7 @@ public sealed partial class Battle
             case ReadyWeaponOrder:
                 if (s.Drawn && s.Loaded < s.Weapon.Magazine && s.SidearmMagazines == 0) return No(order, "No magazine left for it");
                 if (s.Weapon.Magazine > 0 ? s.Loaded == s.Weapon.Magazine : s.Heat == 0) return No(order, s.Weapon.Magazine > 0 ? "Magazine full" : "Already cool");
-                return Yes(order, costs.Handle(s.Weapon.ReadyAp), Hearers(s, s.Hex, Rules.Noise.Reload));
+                return Yes(order, costs.Handle(s.Weapon.ReadyAp), Hearers(s, s.Where, Rules.Noise.Reload));
 
             case DrawOrder draw:
                 if (s.Sidearm is null) return No(order, "He has no second weapon");
@@ -71,31 +71,31 @@ public sealed partial class Battle
                 return Armed(s, prey).Any() ? Yes(order, costs.Handle(prices.Signal)) : No(order, "Nobody armed can see him");
 
             case ThrowOrder toss:
-                return PlanThrow(s, toss, s.Hex, s.Stance, s.Ap);
+                return PlanThrow(s, toss, s.Where, s.Stance, s.Ap);
 
             case ThrowInOrder toss:
                 return PlanThrowIn(s, toss);
 
             case DoorOrder door:
                 if (Site.Doors.All(d => d.Id != door.DoorId)) return No(order, "No such door");
-                if (Field.ToDoor(door.DoorId, Field.Stand(s.Hex).Plan) > Rules.Mission.Reach) return No(order, "Too far away");
+                if (Field.ToDoor(door.DoorId, Field.Stand(s.Where).Plan) > Rules.Mission.Reach) return No(order, "Too far away");
                 var kick = FieldOf(s.Side).IsLocked(door.DoorId) && s.Side == Side.Player;
                 var opens = !FieldOf(s.Side).IsOpen(door.DoorId);
-                var through = Yes(order, costs.Handle(kick ? prices.KickDoor : prices.Door), Hearers(s, s.Hex, kick ? Rules.Noise.Kick : Rules.Noise.Door));
+                var through = Yes(order, costs.Handle(kick ? prices.KickDoor : prices.Door), Hearers(s, s.Where, kick ? Rules.Noise.Kick : Rules.Noise.Door));
                 var bare = opens ? NothingLeft(s, through) : null;
                 return through with
                 {
                     Warning = kick ? $"Locked: he will kick it in{(bare is null ? "" : $". {bare}")}" : bare,
-                    Door = opens ? DoorFrom(s, door.DoorId, s.Hex, s.Stance) : null,
-                    TurnsTo = Field.IntoOpening(door.DoorId, Field.Stand(s.Hex).Plan),
+                    Door = opens ? DoorFrom(s, door.DoorId, s.Where, s.Stance) : null,
+                    TurnsTo = Field.IntoOpening(door.DoorId, Field.Stand(s.Where).Plan),
                 };
 
             case UseOrder use:
                 var (refusal, price, act, at) = Usable(s, use.PlaceId);
                 if (act is null) return No(order, refusal!);
-                if (act == Loosen) return Working(s, order) with { TurnsTo = Bearing.Of(Field.Stand(s.Hex).Plan, at) };
+                if (act == Loosen) return Working(s, order) with { TurnsTo = Bearing.Of(Field.Stand(s.Where).Plan, at) };
                 if (_due.Any(d => d.Who == s && d.Kind == DueKind.Alarm)) return No(order, "He is at it");
-                return Yes(order, costs.Handle(price), warning: PowerBringsRelief && s.Side == Side.Player && SwitchBy(s, use.PlaceId) is not null ? $"The station stops answering: the relief comes in {Rules.Mission.ReliefAfterPower} rounds{(ReliefBy?.Name is { } road ? $", by {char.ToLowerInvariant(road[0])}{road[1..]}" : "")}" : null) with { TurnsTo = Bearing.Of(Field.Stand(s.Hex).Plan, at) };
+                return Yes(order, costs.Handle(price), warning: PowerBringsRelief && s.Side == Side.Player && SwitchBy(s, use.PlaceId) is not null ? $"The station stops answering: the relief comes in {Rules.Mission.ReliefAfterPower} rounds{(ReliefBy?.Name is { } road ? $", by {char.ToLowerInvariant(road[0])}{road[1..]}" : "")}" : null) with { TurnsTo = Bearing.Of(Field.Stand(s.Where).Plan, at) };
 
             case CallOrder call:
                 if (call.Channel is Channel.Hand or Channel.Siren) return No(order, "Not something he can choose");
@@ -103,7 +103,7 @@ public sealed partial class Battle
                 if (call.Topic == Topic.GoAndSee && Friends(s).All(f => f.Id != call.Sent || f.Coughs)) return No(order, "He does not answer");
                 if (call.Topic != Topic.Contacts && !Friends(s).Any(f => Reaches(s, f, call.Channel))) return No(order, "Nobody would hear");
                 var carries = call.Channel == Channel.Shout ? Rules.Talk.ShoutMetres : Rules.Talk.RadioOverheard;
-                return Yes(order, costs.Handle(call.Channel == Channel.Shout ? prices.Shout : prices.Radio), Hearers(s, s.Hex, carries));
+                return Yes(order, costs.Handle(call.Channel == Channel.Shout ? prices.Shout : prices.Radio), Hearers(s, s.Where, carries));
 
             case LeaveOrder:
                 if (s.Side != Side.Player) return No(order, "Not his way out");
@@ -140,7 +140,7 @@ public sealed partial class Battle
         if (!Field.CanStand(move.To)) return No(move, "Nobody can stand there");
         if (Fallen(move.To) is { } lies && KnownFallen(s.Side, lies)) return No(move, "Somebody lies there");
 
-        if (move is { KeepFacing: true, Gait: Gait.Run } && Bearing.Of(s.Hex, move.To) is { } way && Bearing.Apart(way, s.Facing) > 90) return No(move, "He cannot run backwards");
+        if (move is { KeepFacing: true, Gait: Gait.Run } && Bearing.Of(s.Where, move.To) is { } way && Bearing.Apart(way, s.Facing) > 90) return No(move, "He cannot run backwards");
 
         var steps = StepsTo(s, move.To, move.Gait, s.Ap);
         if (move.KeepFacing) steps = steps.Select(p => p with { Facing = s.Facing }).ToList();
@@ -157,9 +157,9 @@ public sealed partial class Battle
         return plan with
         {
             CouldFire = FiredAtBy(s, ends, stanceAfter, spotted),
-            Door = Enumerable.Range(1, steps.Count - 1).Where(i => steps[i].Door is not null).Select(i => DoorFrom(s, steps[i].Door!, steps[i - 1].Hex, stanceAfter)).FirstOrDefault(),
+            Door = Enumerable.Range(1, steps.Count - 1).Where(i => steps[i].Door is not null).Select(i => DoorFrom(s, steps[i].Door!, steps[i - 1].Where, stanceAfter)).FirstOrDefault(),
             Move = new MovePlan(move.Gait, steps, stance, shots) { EndFacing = facing },
-            TiresBy = move.Gait == Gait.Run && TiresBy(s) == 0 ? TiresAfter(s.MetresRun + steps.Zip(steps.Skip(1), (a, b) => a.Hex.Point().DistanceTo(b.Hex.Point())).Sum()) : 0,
+            TiresBy = move.Gait == Gait.Run && TiresBy(s) == 0 ? TiresAfter(s.MetresRun + steps.Zip(steps.Skip(1), (a, b) => a.Where.Plan.DistanceTo(b.Where.Plan)).Sum()) : 0,
             Warning = steps.Skip(1).Any(p => InKnownGas(s.Side, p.Hex)) ? InKnownGas(s.Side, move.To) ? "Into the gas: he will cough, and is out cold if he is still there next turn" : "Through the gas: he will cough"
                 : steps.Skip(1).Any(p => p.Door is not null) ? NothingLeft(s, plan) : null,
         };
@@ -217,33 +217,35 @@ public sealed partial class Battle
         var track = Of(s, target);
 
         // How the man holds himself is as plain to him as to whoever of his side has him in view, if it is where he takes him to be himself.
+        // While he has him in view he aims at where the man is, and not at the hex he will remember.
+        Where place = track.InView ? target.Where : track.Place;
         var known = ContactOf(s.Side, target) is { InView: true } seen && seen.Place == track.Place ? seen : Contact(track);
-        var price = s.Stats.Costs.Shot(mode.Ap) + Drawing(s, fire.Sidearm) + TurnToShoot(s, s.Hex, s.Facing, track.Place, s.Alertness);
-        var shot = Shot(FieldOf(s.Side), s, s.Hex, s.Stance, target, track.Place, known.Stance, mode, targetLeans: Leans(known, s.Hex), with: weapon, off: OffHisGuard(known, s, price));
+        var price = s.Stats.Costs.Shot(mode.Ap) + Drawing(s, fire.Sidearm) + TurnToShoot(s, s.Where, s.Facing, place, s.Alertness);
+        var shot = Shot(FieldOf(s.Side), s, s.Where, s.Stance, target, place, known.Stance, mode, targetLeans: Leans(known, s.Where), with: weapon, off: OffHisGuard(known, s, price));
         var plan = Priced(s, fire, price, Nobody) with { Shot = shot };
 
         // Somebody behind him that he was sure of a moment ago he may turn and fire at, and take the chance that the man has gone.
         var behind = !track.InView && track.Certainty >= Rules.Noticing.Alerted && track.Confirmed >= Round - 1
-                     && (Attention(s, track.Place) <= Rules.Noticing.RearShare || shot.Exposure > 0 && NeedsToFace(s, known));
+                     && (Attention(s, place) <= Rules.Noticing.RearShare || shot.Exposure > 0 && NeedsToFace(s, known));
         if (!track.InView && !behind) return plan with { Refusal = "He cannot see him" };
         if ((ShotRefusal(shot) ?? WeaponRefusal(s, mode, weapon)) is { } why) return plan with { Refusal = why };
 
         return plan with
         {
             Witnesses = ShotWitnesses(s, target, weapon),
-            Warning = FriendInLine(s, s.Hex, track.Place) ? "A friend is close to the line" : shot.BreaksGlass ? "The first round only breaks the glass" : behind ? "He has to turn, and may find him gone" : null,
+            Warning = FriendInLine(s, s.Where, place) ? "A friend is close to the line" : shot.BreaksGlass ? "The first round only breaks the glass" : behind ? "He has to turn, and may find him gone" : null,
         };
     }
 
     /// <summary>
     /// A shot has a turn in its price as far round as he can look. At somebody further behind him he has to bring his whole body about first, and pays for that.
     /// </summary>
-    private int TurnToShoot(Soldier s, Hex from, double facing, Hex at, Alertness awake)
+    private int TurnToShoot(Soldier s, Where from, double facing, Where at, Alertness awake)
         => Bearing.Of(from, at) is { } toward && Bearing.Apart(facing, toward) is var apart && Rules.Noticing.Beyond(apart, awake) ? s.Stats.Costs.Turn(Rules.Prices.TurnPerSixth * apart / 60) : 0;
 
     /// <summary>He would see somebody there only by leaning, and does not lean that way as he faces now.</summary>
     private bool NeedsToFace(Soldier s, Contact contact)
-        => Attention(s, contact.Place) < 1 && FieldOf(s.Side).Exposure(s.Hex, s.Stance, contact.Place, contact.Stance, false, Leans(contact, s.Hex)) < Rules.Noticing.LeastExposure;
+        => Attention(s, contact.Place) < 1 && FieldOf(s.Side).Exposure(s.Where, s.Stance, contact.Place, contact.Stance, false, Leans(contact, s.Where)) < Rules.Noticing.LeastExposure;
 
     private OrderPlan PlanHold(Soldier s, Order order, int cost, double degrees)
     {
@@ -260,7 +262,7 @@ public sealed partial class Battle
 
     /// <param name="from">Where he throws from, as he stands there, with so many points: where he is, or where he may be going.</param>
     /// <param name="door">Thrown in through this one, which stands open while it flies and is shut when it goes off.</param>
-    private OrderPlan PlanThrow(Soldier s, ThrowOrder toss, Hex from, Stance stance, int points, string? door = null)
+    private OrderPlan PlanThrow(Soldier s, ThrowOrder toss, Where from, Stance stance, int points, string? door = null)
     {
         var field = FieldOf(s.Side);
         T Flying<T>(Func<T> what) => door is null ? what() : field.Suppose(door, true, what);
@@ -284,7 +286,7 @@ public sealed partial class Battle
             foreach (var v in _everyone)
             {
                 // Of the others whoever his side still counts, and not whoever is still alive: it may not know.
-                if (v.Side == s.Side) { if (v.InPlay) Add(v, v == s ? from : v.Hex, v == s ? stance : v.Stance, v.HitPoints, 1, 0); }
+                if (v.Side == s.Side) { if (v.InPlay) Add(v, v == s ? from : v.Where, v == s ? stance : v.Stance, v.HitPoints, 1, 0); }
                 else if (ContactOf(s.Side, v) is { Rung: >= Rung.Searching } c) Add(v, c.Place, c.Stance, HealthSeen(v), StillThere(c), c.RoundsOld);
             }
 
@@ -302,7 +304,7 @@ public sealed partial class Battle
             };
         }
 
-        void Add(Soldier v, Hex at, Stance stance, int left, double there, int old)
+        void Add(Soldier v, Where at, Stance stance, int left, double there, int old)
         {
             var hurts = landings.Select(l => (l.Chance, Damage: (int)Math.Round(BlastDamage(FieldOf(s.Side), l.At, v, at, stance)))).ToList();
             if (hurts.All(h => h.Damage < 1)) return;
@@ -337,9 +339,9 @@ public sealed partial class Battle
             var reach = Rules.Noise.Of(gait) * s.Stats.Loudness * Rules.Noise.WaryEars;
             for (var i = 1; i < steps.Count; i++)
             {
-                var hex = steps[i].Hex;
+                var hex = steps[i].Where;
                 var metres = Metres(contact.Place, hex);
-                if (metres < reach) heard = Math.Max(heard, Math.Min(heard + Rules.Noise.FootfallGain * steps[i - 1].Hex.Point().DistanceTo(hex.Point()) * (1 - metres / reach), Rules.Noise.SmallCeiling));
+                if (metres < reach) heard = Math.Max(heard, Math.Min(heard + Rules.Noise.FootfallGain * steps[i - 1].Where.Plan.DistanceTo(hex.Plan) * (1 - metres / reach), Rules.Noise.SmallCeiling));
                 if (metres > n.FarthestMetres) continue;
 
                 var (facing, may) = AttentionOf(contact, hex, awake);
@@ -377,7 +379,7 @@ public sealed partial class Battle
     /// How well a known opponent would be looking at a place: as he faced when last seen, and as he may be facing by now. A man nobody has had
     /// in view for a round may have turned any way, so he is given an even chance at the least.
     /// </summary>
-    private (double Facing, double May) AttentionOf(Contact contact, Hex place, Alertness awake)
+    private (double Facing, double May) AttentionOf(Contact contact, Where place, Alertness awake)
     {
         const double evens = 0.5;
         if (contact.Heading is not { } heading || Bearing.Of(contact.Place, place) is not { } toward) return (evens, evens);
@@ -405,7 +407,7 @@ public sealed partial class Battle
         return (certainty, awake);
     }
 
-    private IReadOnlyList<Witness> Hearers(Soldier s, Hex place, double radius, bool loud = false)
+    private IReadOnlyList<Witness> Hearers(Soldier s, Where place, double radius, bool loud = false)
     {
         var witnesses = new List<Witness>();
         foreach (var contact in Contacts(s.Side).Concat(Remembered(s.Side)))
@@ -429,12 +431,12 @@ public sealed partial class Battle
         foreach (var contact in Contacts(s.Side).Concat(Remembered(s.Side)))
         {
             var (before, awake) = Guess(contact, s);
-            var metres = Metres(contact.Place, s.Hex);
+            var metres = Metres(contact.Place, s.Where);
             var hears = metres < weapon.Loudness;
             var after = hears ? Math.Max(before, Rules.Noise.OfShot(metres).Certainty) : before;
-            var (facing, attention) = AttentionOf(contact, s.Hex, awake);
-            var ours = Leans(Alertness.Combat, Bearing.Of(s.Hex, Of(s, target).Place) ?? s.Facing, s.Hex, contact.Place);
-            var sees = attention > n.RearShare && FieldOf(s.Side).Exposure(contact.Place, contact.Stance, s.Hex, s.Stance, awake >= Alertness.Alert && (facing >= 1 || attention > facing), ours) >= n.LeastExposure;
+            var (facing, attention) = AttentionOf(contact, s.Where, awake);
+            var ours = Leans(Alertness.Combat, Bearing.Of(s.Where, Of(s, target).Place) ?? s.Facing, s.Where, contact.Place);
+            var sees = attention > n.RearShare && FieldOf(s.Side).Exposure(contact.Place, contact.Stance, s.Where, s.Stance, awake >= Alertness.Alert && (facing >= 1 || attention > facing), ours) >= n.LeastExposure;
             if (sees) after += 100 * weapon.Flash * attention;
             if (contact.Subject == target.Id) after = Math.Max(after, n.Alerted);
             Rung was = n.RungOf(before), now = n.RungOf(Math.Min(after, n.Ceiling));
@@ -523,7 +525,7 @@ public sealed partial class Battle
                 if (s.Drawn) s.SidearmMagazines--;
                 (s.Loaded, s.Heat) = (s.Weapon.Magazine, 0);
                 Note(new WeaponReadied(s.Id, s.Weapon.Family, plan.Cost), Audience(s));
-                Sound(s, s.Hex, NoiseKind.Reload, Rules.Noise.Reload, Rules.Noise.SmallGain);
+                Sound(s, s.Where, NoiseKind.Reload, Rules.Noise.Reload, Rules.Noise.SmallGain);
                 break;
 
             case DrawOrder draw:
@@ -624,7 +626,7 @@ public sealed partial class Battle
     private bool TurnsAndSees(Soldier s, OrderPlan plan)
     {
         var target = _everyone[plan.Shot!.Target];
-        var toward = Bearing.Of(s.Hex, Of(s, target).Place) ?? s.Facing;
+        var toward = Bearing.Of(s.Where, Of(s, target).Place) ?? s.Facing;
         var turning = Math.Min(plan.Cost, s.Stats.Costs.Turn(Rules.Prices.TurnPerSixth * Bearing.Apart(toward, s.Facing) / 60));
         Face(s, toward, turning);
         if (Of(s, target).InView) return true;
@@ -663,6 +665,6 @@ public sealed partial class Battle
 
         var forced = Field.IsLocked(id) && s.Side == Side.Player;
         Alter(s, id, open, forced, at);
-        Sound(s, s.Hex, NoiseKind.Door, forced ? Rules.Noise.Kick : Rules.Noise.Door, Rules.Noise.SmallGain);
+        Sound(s, s.Where, NoiseKind.Door, forced ? Rules.Noise.Kick : Rules.Noise.Door, Rules.Noise.SmallGain);
     }
 }

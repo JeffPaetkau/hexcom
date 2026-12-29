@@ -254,9 +254,9 @@ public sealed partial class Battle
             if (weapon is null || ShotOut(reactor)) continue;
             foreach (var mode in weapon.Modes)
             {
-                var cost = reactor.Stats.Costs.Shot(mode.Ap) + Drawing(reactor, weapon == reactor.Sidearm) + TurnToShoot(reactor, reactor.Hex, reactor.Facing, him.Hex, reactor.Alertness);
+                var cost = reactor.Stats.Costs.Shot(mode.Ap) + Drawing(reactor, weapon == reactor.Sidearm) + TurnToShoot(reactor, reactor.Where, reactor.Facing, him.Where, reactor.Alertness);
                 if (cost > Math.Min(reactor.Bank, within - late) || WeaponRefusal(reactor, mode, weapon) is not null) continue;
-                var shot = Shot(FieldOf(reactor.Side), reactor, reactor.Hex, reactor.Stance, him, him.Hex, him.Stance, mode, targetLeans: Leans(him, reactor.Hex), with: weapon, off: Startled(him, late + cost) ? OffGuard.Unready : OffGuard.No);
+                var shot = Shot(FieldOf(reactor.Side), reactor, reactor.Where, reactor.Stance, him, him.Where, him.Stance, mode, targetLeans: Leans(him, reactor.Where), with: weapon, off: Startled(him, late + cost) ? OffGuard.Unready : OffGuard.No);
                 if (shot.Chance < Rules.Reactions.LeastChance) continue;
 
                 // Any hit stops him. A loud one tells the others that there is shooting, though not who or how many.
@@ -266,7 +266,7 @@ public sealed partial class Battle
         }
 
         var stab = reactor.Stats.Costs.Handle(Rules.Quiet.KnifeAp);
-        if (Rules.Quiet.Knife && stab <= Math.Min(reactor.Bank, within - late) && KnifeRefusal(reactor, him) is null && Stroke(reactor.Hex, him.Hex, him.Facing, him.Alertness, NoIdeaOf(him, reactor), Stares(him)) is { } stroke)
+        if (Rules.Quiet.Knife && stab <= Math.Min(reactor.Bank, within - late) && KnifeRefusal(reactor, him) is null && Stroke(reactor.Where, him.Where, him.Facing, him.Alertness, NoIdeaOf(him, reactor), Stares(him)) is { } stroke)
             options.Add(new ReactionOption(ReactionAction.Knife, stab, late, late + stab, him.Hex, 26 * stroke.Chance, $"The knife, {stroke.Chance:P0}") { Knife = new KnifePlan(reactor.Id, him.Id, stroke.Chance, stroke.From) });
 
         return Made(run, reactor, ReactionKind.Interrupt, Math.Min(reactor.Bank, within), options, holding: 2);

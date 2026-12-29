@@ -317,7 +317,7 @@ public sealed partial class Battle
         Note(new AlertnessChanged(soldier.Id, soldier.Alertness, alertness), soldier.Side.Flag());
         var awake = soldier.Alertness >= Alertness.Alert;
         soldier.Alertness = alertness;
-        if (alertness >= Alertness.Alert != awake && soldier.InPlay && Field.LeansFrom(soldier.Hex, soldier.Stance).Count > 0) _unsettled.Add(soldier.Id);
+        if (alertness >= Alertness.Alert != awake && soldier.InPlay && Field.LeansFrom(soldier.Where, soldier.Stance).Count > 0) _unsettled.Add(soldier.Id);
         if (alertness >= Alertness.Alert) soldier.EverAlerted = true;
     }
 

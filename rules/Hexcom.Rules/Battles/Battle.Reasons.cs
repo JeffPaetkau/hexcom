@@ -64,7 +64,7 @@ public sealed partial class Battle
     internal OrderPlan PlanThrowFrom(Soldier s, Hex from, Stance stance, ThrowOrder toss)
     {
         var gait = stance == Stance.Crouching ? Gait.Crouched : Gait.Walk;
-        if (from == s.Hex) return PlanThrow(s, toss, from, stance, s.Ap - StanceCost(s, gait));
+        if (from == s.Hex) return PlanThrow(s, toss, s.Where, stance, s.Ap - StanceCost(s, gait));
         if (StepsTo(s, from, gait, s.Ap) is { Count: > 0 } steps) return PlanThrow(s, toss, from, stance, s.Ap - steps[^1].Tick);
 
         var move = PlanMove(s, new MoveOrder(from, gait));
