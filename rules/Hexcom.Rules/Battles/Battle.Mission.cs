@@ -85,7 +85,7 @@ public sealed partial class Battle
     /// <summary>What a soldier could use from where he is: the core or a panel, with the price and where it is, or why not.</summary>
     private (string? Refusal, double Price, Action<Soldier>? Do, Point At) Usable(Soldier soldier, string? placeId)
     {
-        var feet = Field.Stand(soldier.Hex).Plan;
+        var feet = Field.Stand(soldier.Where).Plan;
         var reach = Rules.Mission.Reach;
 
         if (soldier.Side == Side.Player && (placeId is null || placeId == _objective?.Id))
@@ -118,7 +118,7 @@ public sealed partial class Battle
 
     /// <summary>The generator's switch, if he can reach it and means it.</summary>
     private Place? SwitchBy(Soldier soldier, string? placeId)
-        => Site.Places.FirstOrDefault(p => p.Kind == PlaceKind.Power && (placeId is null || p.Id == placeId) && p.At.DistanceTo(Field.Stand(soldier.Hex).Plan) <= Rules.Mission.Reach);
+        => Site.Places.FirstOrDefault(p => p.Kind == PlaceKind.Power && (placeId is null || p.Id == placeId) && p.At.DistanceTo(Field.Stand(soldier.Where).Plan) <= Rules.Mission.Reach);
 
     /// <summary>Points put into freeing the core so far, whoever did it.</summary>
     private int _loosened;
@@ -140,14 +140,14 @@ public sealed partial class Battle
             // It takes the price to start, and then whatever is left of his turn.
             if (AtTheStand is { } there) return No(order, there == s ? "He is at it: free at his next turn" : $"{there.Name} is at it");
             var start = s.Stats.Costs.Handle(Rules.Prices.TakeCore);
-            return Priced(s, order, Math.Max(start, s.Ap), Hearers(s, s.Hex, Rules.Noise.Work)) with { FreeNextTurn = true, Warning = "Alarm: the stand is locked. Free at his next turn" };
+            return Priced(s, order, Math.Max(start, s.Ap), Hearers(s, s.Where, Rules.Noise.Work)) with { FreeNextTurn = true, Warning = "Alarm: the stand is locked. Free at his next turn" };
         }
 
         var all = (int)Math.Round(Rules.Prices.TakeCore);
         if (CoreWorkNow == 0) return No(order, $"The next lock lets go next round: {CoreWorkLeft} of {all} left");
         var puts = Math.Max(1, Math.Min(s.Ap, CoreWorkNow));
         var left = CoreWorkLeft - puts;
-        return Priced(s, order, puts, Hearers(s, s.Hex, Rules.Noise.Work)) with
+        return Priced(s, order, puts, Hearers(s, s.Where, Rules.Noise.Work)) with
         {
             WorkLeft = left, Warning = left > 0 ? $"{left} of {all} points of work left after this{(Rules.Prices.CoreARound > 0 ? $", no more than {Rules.Prices.CoreARound:0} in a round" : "")}. What is done stays done" : null,
         };
@@ -158,13 +158,13 @@ public sealed partial class Battle
     private int? _unlocking;
 
     /// <summary>Whoever is working at the locked stand. Hit but on his feet he goes on; down, or away from it, he has left it for the next.</summary>
-    private Soldier? AtTheStand => StandLocked && _unlocking is { } id && _everyone[id] is { InPlay: true } s && Field.Stand(s.Hex).Plan.DistanceTo(_objective!.At) <= Math.Max(Rules.Mission.Reach, _objective.Radius) ? s : null;
+    private Soldier? AtTheStand => StandLocked && _unlocking is { } id && _everyone[id] is { InPlay: true } s && Field.Stand(s.Where).Plan.DistanceTo(_objective!.At) <= Math.Max(Rules.Mission.Reach, _objective.Radius) ? s : null;
 
     private void Unlock(Soldier s)
     {
         _unlocking = s.Id;
         Note(new CoreUnlocking(s.Id), Audience(s));
-        Sound(s, s.Hex, NoiseKind.Work, Rules.Noise.Work, Rules.Noise.SmallGain);
+        Sound(s, s.Where, NoiseKind.Work, Rules.Noise.Work, Rules.Noise.SmallGain);
     }
 
     /// <summary>His turn begins: the lock he has been working at lets go.</summary>
@@ -180,7 +180,7 @@ public sealed partial class Battle
         _loosened += done;
         _worked = (Round, done + (_worked.Round == Round ? _worked.Done : 0));
         Note(new CoreLoosened(s.Id, left), Audience(s));
-        Sound(s, s.Hex, NoiseKind.Work, Rules.Noise.Work, Rules.Noise.SmallGain);
+        Sound(s, s.Where, NoiseKind.Work, Rules.Noise.Work, Rules.Noise.SmallGain);
         if (left == 0) TakeCore(s);
     }
 

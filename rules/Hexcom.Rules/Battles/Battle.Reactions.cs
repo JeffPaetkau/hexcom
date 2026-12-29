@@ -46,18 +46,21 @@ public sealed partial class Battle
         /// <summary>For an ambush: who gave the signal. The answers are then his own side's.</summary>
         public Soldier? Springer;
 
-        public readonly HashSet<int> Asked = new();
+        /// <summary>He is walked by hand, and this is a piece of it.</summary>
+        public bool ByHand;
+
+        public HashSet<int> Asked { get; init; } = new();
         public readonly List<Pending> Pending = new();
 
         public bool Walking => !Stopped && At + 1 < Steps.Count;
 
         /// <summary>Where he will be at a tick, if nothing else stops him.</summary>
-        public Hex HexAt(int tick)
+        public Where WhereAt(int tick)
         {
-            if (Steps.Count == 0) return Subject.Hex;
+            if (Steps.Count == 0) return Subject.Where;
             var at = At;
             while (at + 1 < Steps.Count && Steps[at + 1].Tick <= tick) at++;
-            return Steps[at].Hex;
+            return Steps[at].Where;
         }
 
         /// <summary>Which way he will be facing then.</summary>
@@ -134,7 +137,7 @@ public sealed partial class Battle
         {
             TurnToNewcomer(run);
             PickOut(run.Subject);
-            Note(new MoveEnded(run.Subject.Id, run.Subject.Hex), Audience(run.Subject));
+            if (!run.ByHand) Note(new MoveEnded(run.Subject.Id, run.Subject.Hex), Audience(run.Subject));
         }
 
         _running = null;
@@ -148,7 +151,7 @@ public sealed partial class Battle
     {
         var s = run.Subject;
         var began = run.Began + from.Tick;
-        if ((Standing(to.Hex) ?? Opponents(s).FirstOrDefault(o => Field.Brushes(from.Spot, to.Spot, Field.Stand(o.Hex)))) is { } someone && someone != s && (someone.Side != s.Side || run.At + 2 >= run.Steps.Count))
+        if ((to.Free ? InTheWay(s, to) : Standing(to.Hex) ?? Opponents(s).FirstOrDefault(o => Field.Brushes(from.Spot, to.Spot, Field.Stand(o.Where)))) is { } someone && someone != s && (someone.Side != s.Side || run.At + 2 >= run.Steps.Count))
         {
             // Round a corner and into somebody. He stops short, gets back what he did not spend, and they both know it.
             run.Stopped = true;
@@ -163,7 +166,7 @@ public sealed partial class Battle
                 MoveDoor(s, between, true, Clock);
             }
 
-            s.Ap += back;
+            GiveBack(run, back);
             StepAside(s);
             _ranInto.Add(someone.Hex);
             if (someone.Side != s.Side)
@@ -177,10 +180,10 @@ public sealed partial class Battle
         }
 
         // He had not known that somebody lies there, and does not stop on top of him.
-        if (run.At + 2 >= run.Steps.Count && Fallen(to.Hex) is not null)
+        if (run.At + 2 >= run.Steps.Count && (to.Free ? LiesAt(to.Spot) : Fallen(to.Hex)) is not null)
         {
             run.Stopped = true;
-            s.Ap += run.Steps[^1].Tick - from.Tick;
+            GiveBack(run, run.Steps[^1].Tick - from.Tick);
             Clock = Math.Max(Clock, began);
             StepAside(s);
             FindBodies(s);
@@ -188,13 +191,13 @@ public sealed partial class Battle
         }
 
         var before = InViewOf(s.Side.Other(), s);
-        if (Field.ShutBetween(from.Hex, to.Hex) is { } shut)
+        if ((to.Free ? Field.ShutAcross(from.Spot, to.Spot) : Field.ShutBetween(from.Hex, to.Hex)) is { } shut)
         {
             if (to.Door is null)
             {
                 // He had thought it stood open. He finds it shut, and thinks again.
                 run.Stopped = true;
-                s.Ap += run.Steps[^1].Tick - from.Tick;
+                GiveBack(run, run.Steps[^1].Tick - from.Tick);
                 Clock = Math.Max(Clock, began);
                 if (_mistaken[(int)s.Side].Contains(shut)) Learn(s, shut, Clock, asItHappened: false, forced: false);
                 StepAside(s);
@@ -204,10 +207,10 @@ public sealed partial class Battle
             MoveDoor(s, shut, true, began);
         }
 
-        s.Hex = to.Hex;
+        s.Where = to.Where;
         s.Facing = to.Facing;
         if (_gas.Values.FirstOrDefault(g => g.Covers.Contains(s.Hex)) is { } gas) Breathe(s, gas, began);
-        var metres = from.Hex.Point().DistanceTo(to.Hex.Point());
+        var metres = from.Where.Plan.DistanceTo(to.Where.Plan);
         s.Record.MetresMoved += metres;
         if (run.Gait == Gait.Run) s.MetresRun += metres;
         run.At++;
@@ -219,7 +222,7 @@ public sealed partial class Battle
         var after = InViewOf(s.Side.Other(), s);
         var own = new Stepped(s.Id, from.Hex, to.Hex, from.Spot, to.Spot, to.Kind, s.Stance, to.Facing, to.Tick - from.Tick, after)
         {
-            Squeezes = to.Squeezes, Room = to.Room, Over = to.Over ?? Fallen(to.Hex)?.Id, Gait = run.Gait,
+            Squeezes = to.Squeezes, Room = to.Room, Over = to.Over ?? (to.Free ? LiesAt(to.Spot) : Fallen(to.Hex))?.Id, Gait = run.Gait, Free = run.ByHand,
         };
 
         // The others are not told of a man they do not see by the way somebody else makes room for him.
@@ -236,10 +239,13 @@ public sealed partial class Battle
             Note(told, others.Flag(), began);
         }
 
-        var carries = Rules.Noise.Of(run.Gait) * s.Stats.Loudness;
-        Sound(s, s.Hex, NoiseKind.Footsteps, carries, Rules.Noise.FootfallGain * metres);
+        if (run.ByHand) Tread(s, run.Gait, metres);
+        else Footfall(s, run.Gait, metres);
         return true;
     }
+
+    private void Footfall(Soldier s, Gait gait, double metres)
+        => Sound(s, s.Where, NoiseKind.Footsteps, Rules.Noise.Of(gait) * s.Stats.Loudness, Rules.Noise.FootfallGain * metres);
 
     private IEnumerable<int> InHisView(Soldier s) => Opponents(s).Where(o => Of(s, o).InView).Select(o => o.Id);
 
@@ -251,19 +257,19 @@ public sealed partial class Battle
     {
         if (run.Seen is null || run.Had is null) return;
         var s = run.Subject;
-        var inSight = Opponents(s).Where(o => run.Seen.Contains(o.Id) && Field.Exposure(s.Hex, s.Stance, o.Hex, o.Stance, s.Alertness >= Alertness.Alert, Leans(o, s.Hex)) >= Rules.Noticing.LeastExposure
-                                              && Metres(s.Hex, o.Hex) <= Rules.Noticing.FarthestMetres).Take(2).ToList();
-        if (inSight.Count == 1 && !run.Had.Contains(inSight[0].Id) && Bearing.Of(s.Hex, inSight[0].Hex) is { } toward && Bearing.Apart(s.Facing, toward) >= 1) Face(s, toward, 0);
+        var inSight = Opponents(s).Where(o => run.Seen.Contains(o.Id) && Field.Exposure(s.Where, s.Stance, o.Where, o.Stance, s.Alertness >= Alertness.Alert, Leans(o, s.Where)) >= Rules.Noticing.LeastExposure
+                                              && Metres(s.Where, o.Where) <= Rules.Noticing.FarthestMetres).Take(2).ToList();
+        if (inSight.Count == 1 && !run.Had.Contains(inSight[0].Id) && Bearing.Of(s.Where, inSight[0].Where) is { } toward && Bearing.Apart(s.Facing, toward) >= 1) Face(s, toward, 0);
     }
 
     /// <summary>Stopped while passing a friend or stepping over somebody, he does not end up standing on him.</summary>
     private void StepAside(Soldier s)
     {
-        if (_everyone.FirstOrDefault(o => o != s && (o.InPlay || o.Down) && o.Hex == s.Hex) is not { } there) return;
-        if (Field.Nearest(Field.Stand(s.Hex).Plan, h => Standing(h) is not null || Fallen(h) is not null) is not { } free) return;
+        if (s.Free is not null || _everyone.FirstOrDefault(o => o != s && (o.InPlay || o.Down) && o.Hex == s.Hex) is not { } there) return;
+        if (Field.Nearest(Field.Stand(s.Where).Plan, h => Standing(h) is not null || Fallen(h) is not null) is not { } free) return;
 
         // It costs him nothing, but it is a step like any other to whoever watches.
-        Spot from = Field.Stand(s.Hex), to = Field.Stand(free);
+        Spot from = Field.Stand(s.Where), to = Field.Stand(free);
         var step = new Stepped(s.Id, s.Hex, free, from, to, StepKind.Walk, s.Stance, s.Facing, 2, InViewOf(s.Side.Other(), s))
         {
             Squeezes = there.InPlay ? there.Id : null, Room = there.InPlay ? Field.RoomBeside(from, to, from) : default,
@@ -288,7 +294,7 @@ public sealed partial class Battle
             {
                 if (run.Asked.Contains(reactor.Id)) continue;
 
-                var watching = reactor.Held is { } arc && Of(reactor, subject).InView && arc.Covers(Bearing.Of(reactor.Hex, subject.Hex) ?? arc.Bearing);
+                var watching = reactor.Held is { } arc && Of(reactor, subject).InView && arc.Covers(Bearing.Of(reactor.Where, subject.Where) ?? arc.Bearing);
 
                 // A trap closes when there is something in it, not at the first glimpse across the yard.
                 if (watching && reactor.Held!.Ambush && AmbushOffer(run, reactor) is { } ready && BestChance(ready) >= Rules.Reactions.AskChance) sprung = true;
@@ -337,8 +343,8 @@ public sealed partial class Battle
             ReactionOption? best = null;
             foreach (var start in Starts(run, cost))
             {
-                var at = run.HexAt(start + cost);
-                if (!reactor.Held!.Covers(Bearing.Of(reactor.Hex, at) ?? reactor.Held.Bearing)) continue;
+                var at = run.WhereAt(start + cost);
+                if (!reactor.Held!.Covers(Bearing.Of(reactor.Where, at) ?? reactor.Held.Bearing)) continue;
                 if (Aimed(run, reactor, mode, start, cost, Rules.Reactions.Aim(reactor.Held)) is { } o && (best is null || o.Worth > best.Worth + 0.2)) best = o;
             }
 
@@ -362,7 +368,7 @@ public sealed partial class Battle
         var options = new List<ReactionOption>();
         foreach (var mode in member.Weapon.Modes)
         {
-            var cost = member.Stats.Costs.Shot(mode.Ap) + TurnToShoot(member, member.Hex, member.Facing, run.Subject.Hex, member.Alertness);
+            var cost = member.Stats.Costs.Shot(mode.Ap) + TurnToShoot(member, member.Where, member.Facing, run.Subject.Where, member.Alertness);
             if (cost > member.Bank || WeaponRefusal(member, mode) is not null) continue;
             if (Aimed(run, member, mode, run.Tick, cost, Rules.Reactions.Ambush) is { } shot) options.Add(shot);
         }
@@ -380,7 +386,7 @@ public sealed partial class Battle
         var quickest = costs.Shot(reactor.Weapon.Modes.Min(m => m.Ap));
         var dumbstruck = Dumbstruck(reactor, subject);
         var atHand = !dumbstruck && reactor.Alertness == Alertness.Combat
-            && Math.Min(Metres(reactor.Hex, subject.Hex), Metres(reactor.Hex, run.HexAt(run.Tick + quickest))) <= Rules.Reactions.AtHandMetres;
+            && Math.Min(Metres(reactor.Where, subject.Where), Metres(reactor.Where, run.WhereAt(run.Tick + quickest))) <= Rules.Reactions.AtHandMetres;
         var purse = atHand ? reactor.Bank : (int)(reactor.Bank * Rules.Reactions.SurpriseShare);
         if (purse <= 0) return null;
         var start = run.Tick + (atHand ? 0 : dumbstruck ? Rules.Quiet.Stares : Rules.Reactions.SurpriseDelay);
@@ -388,7 +394,7 @@ public sealed partial class Battle
         if (Of(reactor, subject).InView)
             foreach (var mode in reactor.Weapon.Modes)
             {
-                var cost = costs.Shot(mode.Ap) + TurnToShoot(reactor, reactor.Hex, reactor.Facing, subject.Hex, reactor.Alertness);
+                var cost = costs.Shot(mode.Ap) + TurnToShoot(reactor, reactor.Where, reactor.Facing, subject.Where, reactor.Alertness);
                 if (cost > purse || WeaponRefusal(reactor, mode) is not null) continue;
                 if (Aimed(run, reactor, mode, start, cost, 1) is { } shot) options.Add(shot);
             }
@@ -399,24 +405,24 @@ public sealed partial class Battle
         var hidden = reactor.Side == Side.Player && danger != Danger.Knows && Unnoticed(Of(reactor, subject));
         const double keepStill = 9;
 
-        var toward = Bearing.Of(reactor.Hex, Of(reactor, subject).Place) ?? reactor.Facing;
+        var toward = Bearing.Of(reactor.Where, Of(reactor, subject).Place) ?? reactor.Facing;
         var angle = Bearing.Apart(toward, reactor.Facing);
         var turning = costs.Turn(Rules.Prices.TurnPerSixth * angle / 60);
         if (angle > 30 && turning <= purse)
-            options.Add(new ReactionOption(ReactionAction.Turn, turning, start, start + turning, run.HexAt(start + turning),
+            options.Add(new ReactionOption(ReactionAction.Turn, turning, start, start + turning, run.WhereAt(start + turning).Hex,
                 hidden && FreeToTurn(reactor, subject, toward) ? keepStill + 0.2 : angle > Rules.Noticing.FrontArc / 2 ? 3 : 1, "Turn to face him", Facing: toward));
 
         var ducking = costs.Turn(Rules.Prices.Stance);
         if (reactor.Stance == Stance.Standing && ducking <= purse)
         {
-            var hex = run.HexAt(start + ducking);
+            var hex = run.WhereAt(start + ducking);
             var worth = 0.5 + 6 * SparedByDucking(reactor, hex, subject.Stance);
-            options.Add(new ReactionOption(ReactionAction.Crouch, ducking, start, start + ducking, hex, hidden && danger == Danger.WillSee ? keepStill + worth : worth, "Get down"));
+            options.Add(new ReactionOption(ReactionAction.Crouch, ducking, start, start + ducking, hex.Hex, hidden && danger == Danger.WillSee ? keepStill + worth : worth, "Get down"));
         }
 
         var calling = costs.Handle(Rules.Prices.Radio);
         if (calling <= purse && Unreported(reactor).Count > 0)
-            options.Add(new ReactionOption(ReactionAction.Call, calling, start, start + calling, run.HexAt(start + calling), reactor.Side == Side.Hostile ? 4 : 1, "Call it in"));
+            options.Add(new ReactionOption(ReactionAction.Call, calling, start, start + calling, run.WhereAt(start + calling).Hex, reactor.Side == Side.Hostile ? 4 : 1, "Call it in"));
 
         return Made(run, reactor, ReactionKind.Surprise, purse, options, holding: hidden ? keepStill : 0.4, quietly: hidden && Quiet(reactor.Side)) is { } offer ? offer with { Dumbstruck = dumbstruck } : null;
     }
@@ -433,15 +439,15 @@ public sealed partial class Battle
         if (ShotOut(reactor)) return null;
         var lands = start + cost;
         if (run.Shuts is { } shuts && lands >= shuts.Tick && shuts.From.Contains(reactor.Id)) return null;
-        var hex = run.HexAt(lands);
+        var hex = run.WhereAt(lands);
         var moving = run.Steps.Count > 0 && lands <= run.Steps[^1].Tick;
-        var shot = Shot(FieldOf(reactor.Side), reactor, reactor.Hex, reactor.Stance, run.Subject, hex, run.Subject.Stance, mode, aim, moving,
-            Leans(run.Subject.Alertness, run.FacingAt(lands), hex, reactor.Hex));
+        var shot = Shot(FieldOf(reactor.Side), reactor, reactor.Where, reactor.Stance, run.Subject, hex, run.Subject.Stance, mode, aim, moving,
+            Leans(run.Subject.Alertness, run.FacingAt(lands), hex, reactor.Where));
         if (shot.Chance < 0.03) return null;
 
         var worth = shot.ExpectedDamage + 12 * shot.DownChance - 0.05 * cost;
         var words = $"{mode.Name}, {shot.Chance:P0}{(mode.Rounds > 1 ? $" a round, {mode.Rounds} rounds" : "")}";
-        return new ReactionOption(ReactionAction.Fire, cost, start, lands, hex, worth, words, shot);
+        return new ReactionOption(ReactionAction.Fire, cost, start, lands, hex.Hex, worth, words, shot);
     }
 
     private ReactionOffer? Made(Running run, Soldier reactor, ReactionKind kind, int purse, List<ReactionOption> options, double holding, bool quietly = false)
@@ -461,8 +467,8 @@ public sealed partial class Battle
         for (var i = run.At; i < run.Steps.Count; i++)
         {
             var until = i + 1 < run.Steps.Count ? run.Steps[i + 1].Tick : run.Steps[i].Tick;
-            var shows = FieldOf(reactor.Side).Exposure(reactor.Hex, reactor.Stance, run.Steps[i].Hex, run.Subject.Stance, true,
-                Leans(run.Subject.Alertness, i == run.At ? run.Subject.Facing : run.Steps[i].Facing, run.Steps[i].Hex, reactor.Hex));
+            var shows = FieldOf(reactor.Side).Exposure(reactor.Where, reactor.Stance, run.Steps[i].Where, run.Subject.Stance, true,
+                Leans(run.Subject.Alertness, i == run.At ? run.Subject.Facing : run.Steps[i].Facing, run.Steps[i].Where, reactor.Where));
             if (stretches.Count > 0 && Math.Abs(stretches[^1].Exposure - shows) < 0.05) stretches[^1] = stretches[^1] with { To = until };
             else stretches.Add(new Stretch(run.Steps[i].Tick, until, shows));
         }

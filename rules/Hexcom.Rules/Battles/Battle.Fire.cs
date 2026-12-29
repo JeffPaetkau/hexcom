@@ -26,7 +26,7 @@ public sealed partial class Battle
     /// <param name="targetLeans">The other would put his head out to look back.</param>
     /// <param name="with">The weapon, if not the one in his hands.</param>
     /// <param name="off">How far off his guard the other is, as far as whoever asks can tell.</param>
-    internal ShotPlan Shot(Field field, Soldier shooter, Hex from, Stance stance, Soldier target, Hex at, Stance targetStance, FireMode mode, double aim = 1, bool moving = false, bool targetLeans = false, Firearm? with = null, OffGuard off = OffGuard.No, bool? winded = null)
+    internal ShotPlan Shot(Field field, Soldier shooter, Where from, Stance stance, Soldier target, Where at, Stance targetStance, FireMode mode, double aim = 1, bool moving = false, bool targetLeans = false, Firearm? with = null, OffGuard off = OffGuard.No, bool? winded = null)
     {
         var breath = winded ?? shooter.Winded;
         var look = field.LookAt(from, stance, at, targetStance, eyeLeans: true, targetLeans);
@@ -121,7 +121,7 @@ public sealed partial class Battle
         return null;
     }
 
-    private bool FriendInLine(Soldier shooter, Hex from, Hex at)
+    private bool FriendInLine(Soldier shooter, Where from, Where at)
     {
         Spot a = Field.EyeOf(from, shooter.Stance, Field.LookAt(from, shooter.Stance, at, Stance.Standing, eyeLeans: true)), b = Body.Chest(Field.Stand(at), Stance.Standing);
         return Friends(shooter).Any(f => f.Hex != from && Passes(a, b, f, 0.35) is { } t && t < 1);
@@ -130,7 +130,7 @@ public sealed partial class Battle
     /// <summary>The share of the way along a line at which it passes within a distance of somebody, or null.</summary>
     private double? Passes(Spot a, Spot b, Soldier soldier, double within)
     {
-        var feet = Field.Stand(soldier.Hex);
+        var feet = Field.Stand(soldier.Where);
         double dx = b.X - a.X, dz = b.Z - a.Z, length2 = dx * dx + dz * dz;
         if (length2 < 1e-9) return null;
         var t = ((feet.X - a.X) * dx + (feet.Z - a.Z) * dz) / length2;
@@ -145,17 +145,17 @@ public sealed partial class Battle
     private void Shoot(Soldier shooter, Soldier target, FireMode mode, int at, double aim = 1, bool moving = false)
     {
         var weapon = shooter.Weapon;
-        var feet = Field.Stand(shooter.Hex);
-        var facing = Bearing.Of(shooter.Hex, target.Hex) ?? shooter.Facing;
+        var feet = Field.Stand(shooter.Where);
+        var facing = Bearing.Of(shooter.Where, target.Where) ?? shooter.Facing;
         if (Bearing.Apart(facing, shooter.Facing) > 1) Note(new Turned(shooter.Id, shooter.Facing, facing, 2), Audience(shooter), at);
         shooter.Facing = facing;
         var (fx, fz) = Bearing.Vector(facing);
 
         // Everything starts from where his head and his weapon are, and that may be round the corner.
-        var targetLeans = Leans(target, shooter.Hex);
-        var aimed = Field.LookAt(shooter.Hex, shooter.Stance, target.Hex, target.Stance, eyeLeans: true, targetLeans);
-        var eye = Field.EyeOf(shooter.Hex, shooter.Stance, aimed);
-        var head = Field.HeadOf(target.Hex, target.Stance, aimed);
+        var targetLeans = Leans(target, shooter.Where);
+        var aimed = Field.LookAt(shooter.Where, shooter.Stance, target.Where, target.Stance, eyeLeans: true, targetLeans);
+        var eye = Field.EyeOf(shooter.Where, shooter.Stance, aimed);
+        var head = Field.HeadOf(target.Where, target.Stance, aimed);
         var muzzle = new Spot(eye.X + 0.5 * fx, eye.Y - Body.EyeHeight(shooter.Stance) + Body.MuzzleHeight(shooter.Stance), eye.Z + 0.5 * fz);
 
         if (!weapon.Silenced) _firstShot ??= Round;
@@ -169,9 +169,9 @@ public sealed partial class Battle
             shooter.Heat += weapon.HeatPerRound;
             shooter.Record.Shots++;
 
-            var stands = Field.Stand(target.Hex);
+            var stands = Field.Stand(target.Where);
             var parts = Field.OpenParts(eye, stands, target.Stance, weapon.Family, head);
-            var plan = Shot(Field, shooter, shooter.Hex, shooter.Stance, target, target.Hex, target.Stance, mode, aim, moving, targetLeans);
+            var plan = Shot(Field, shooter, shooter.Where, shooter.Stance, target, target.Where, target.Stance, mode, aim, moving, targetLeans);
             var sure = HitChance(weapon, plan.Range, plan.Exposure, mode, shooter.Stats.Aim, shooter.Stance, aim, moving);
             var chest = head ?? Body.Chest(stands, target.Stance);
 
@@ -200,7 +200,7 @@ public sealed partial class Battle
             var nearest = reach;
             foreach (var other in InPlay)
             {
-                if (other == shooter || other == target || Metres(shooter.Hex, other.Hex) < 2) continue;
+                if (other == shooter || other == target || Metres(shooter.Where, other.Where) < 2) continue;
                 if (Passes(eye, past, other, 0.35) is { } t && t < nearest && _dice.NextDouble() < Rules.Shooting.Stray) (unlucky, nearest) = (other, t);
             }
 
@@ -239,7 +239,7 @@ public sealed partial class Battle
 
                 // Only by what this side knows itself: told whenever somebody was hit, a far one would say that somebody was.
                 var stopped = EndFor(blind);
-                if (!seers.Includes(blind) && (Seen(blind) is not null || Opponents(shooter).Any(o => Metres(o.Hex, Hex.At(stopped.X, stopped.Z)) < (weapon.Silenced ? 4 : 12))))
+                if (!seers.Includes(blind) && (Seen(blind) is not null || Opponents(shooter).Any(o => Metres(o.Where, Hex.At(stopped.X, stopped.Z)) < (weapon.Silenced ? 4 : 12))))
                 {
                     Note(new ShotGlimpsed(weapon.Family, ShotGlimpsed.Somewhere(muzzle, stopped), stopped, As(blind), Seen(blind))
                         { Face = As(blind) == Struck.Wall ? Faces(Unseen(blind) ? on.Id : id, muzzle.Plan) : null }, blind.Flag(), at);
@@ -343,13 +343,13 @@ public sealed partial class Battle
     /// <summary>What a shot tells everybody: the bang, the flash or the beam, and being on the wrong end of it.</summary>
     private void GiveAway(Soldier shooter, Soldier target, Firearm weapon)
     {
-        Sound(shooter, shooter.Hex, weapon.Silenced ? NoiseKind.Muffled : weapon.Family == WeaponFamily.Kinetic ? NoiseKind.Shot : NoiseKind.Beam, weapon.Loudness, 0, shot: true);
+        Sound(shooter, shooter.Where, weapon.Silenced ? NoiseKind.Muffled : weapon.Family == WeaponFamily.Kinetic ? NoiseKind.Shot : NoiseKind.Beam, weapon.Loudness, 0, shot: true);
 
-        Spot from = Field.EyeOf(shooter.Hex, shooter.Stance, LookBetween(shooter, target)), to = Body.Chest(Field.Stand(target.Hex), target.Stance);
+        Spot from = Field.EyeOf(shooter.Where, shooter.Stance, LookBetween(shooter, target)), to = Body.Chest(Field.Stand(target.Where), target.Stance);
         foreach (var watcher in Opponents(shooter))
         {
             var track = Of(watcher, shooter);
-            var attention = Attention(watcher, shooter.Hex);
+            var attention = Attention(watcher, shooter.Where);
             var seen = LookBetween(watcher, shooter).Eyes >= Rules.Noticing.LeastExposure;
             if (seen && weapon.Flash > 0 && attention > Rules.Noticing.RearShare)
                 Raise(track, track.Certainty + 100 * weapon.Flash * attention, LearnedBy.Flash, shooter.Hex, 0);
@@ -371,7 +371,7 @@ public sealed partial class Battle
 
     private bool SeesBeam(Soldier watcher, Spot from, Spot to)
     {
-        var eye = Body.Eye(Field.Stand(watcher.Hex), watcher.Stance);
+        var eye = Body.Eye(Field.Stand(watcher.Where), watcher.Stance);
         for (var share = 0.15; share < 1; share += 0.2)
         {
             var on = from.Towards(to, share);
@@ -384,7 +384,7 @@ public sealed partial class Battle
 
     // ---- grenades ----
 
-    private double BlastDamage(Field field, Hex centre, Soldier victim, Hex at, Stance stance)
+    private double BlastDamage(Field field, Where centre, Soldier victim, Where at, Stance stance)
     {
         var g = Rules.Grenades;
         var metres = Metres(centre, at);
@@ -423,10 +423,10 @@ public sealed partial class Battle
     /// <summary>What he has in his hand leaves it, by the throw he planned over the ground as he knows it, and comes down on the ground as it is.</summary>
     private Hex Fling(Soldier thrower, Hex aimed, GrenadeKind kind, int at)
     {
-        var arc = ThrowAt(FieldOf(thrower.Side), thrower.Hex, thrower.Stance, aimed) ?? new ThrowPlan(Body.Eye(Field.Stand(thrower.Hex), Stance.Standing), Rules.Grenades.Peaks[0], false);
-        var landed = Lands(Field, arc, aimed, Smear(aimed, Metres(thrower.Hex, aimed) * Rules.Grenades.Scatter)).At;
+        var arc = ThrowAt(FieldOf(thrower.Side), thrower.Where, thrower.Stance, aimed) ?? new ThrowPlan(Body.Eye(Field.Stand(thrower.Where), Stance.Standing), Rules.Grenades.Peaks[0], false);
+        var landed = Lands(Field, arc, aimed, Smear(aimed, Metres(thrower.Where, aimed) * Rules.Grenades.Scatter)).At;
         // Where he meant it to go, and not where it bounced to: that may be behind him.
-        thrower.Facing = Bearing.Of(thrower.Hex, aimed) ?? thrower.Facing;
+        thrower.Facing = Bearing.Of(thrower.Where, aimed) ?? thrower.Facing;
         Note(new GrenadeThrown(thrower.Id, arc.From, Field.Stand(landed), arc.Peak, 10, kind) { Leaning = arc.Leans }, Audience(thrower), at - 10);
         return landed;
     }
@@ -440,7 +440,7 @@ public sealed partial class Battle
 
         foreach (var victim in InPlay.ToList())
         {
-            var damage = (int)Math.Round(BlastDamage(Field, landed, victim, victim.Hex, victim.Stance));
+            var damage = (int)Math.Round(BlastDamage(Field, landed, victim, victim.Where, victim.Stance));
             if (damage > 0) Injure(victim, damage, thrower, at);
         }
 

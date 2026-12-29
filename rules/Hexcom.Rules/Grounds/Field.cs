@@ -102,6 +102,9 @@ public sealed partial class Field
         return new Spot(x, _heights.At(x, z), z);
     }
 
+    /// <summary>Where somebody's feet are.</summary>
+    public Spot Stand(Where at) => at.Free ?? Stand(at.Hex);
+
     public bool OnDeck(Hex hex)
     {
         var i = IndexOf(hex);
@@ -255,6 +258,7 @@ public sealed partial class Field
     {
         Version++;
         _looks.Clear();
+        _loose.Clear();
         Array.Clear(_leans);
     }
 
