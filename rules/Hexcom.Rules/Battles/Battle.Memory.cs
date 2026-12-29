@@ -28,6 +28,19 @@ public sealed partial class Battle
         => _everyone.Where(s => s.Side != side && KeepsAPost(s) && Known(side, s) && ContactOf(side, s) is null)
             .Select(s => LastKnown(side, s)).OfType<Track>().Where(t => !LookedOver(side, t)).Select(t => Contact(t) with { Rung = Rung.Unaware }).ToList();
 
+    /// <summary>
+    /// Whether one of a side has a place plainly before his eyes now, and most of what is about it: near, not out of the corner of his eye, and so that a crouched man
+    /// there would show. What a noise from there is worth on a map ends with that. It is not asked whether anybody is there: whoever is has been made a contact by the same look.
+    /// </summary>
+    internal bool HasBeforeHim(Side side, Hex place, double blur)
+    {
+        var field = FieldOf(side);
+        var about = Enumerable.Range(0, 6).Select(place.Neighbour).Where(h => blur > 1 && field.CanStand(h)).ToList();
+        return _everyone.Any(o => o.Side == side && o.InPlay && Plain(o, place) && about.Count(h => Plain(o, h)) * 3 >= about.Count * 2);
+
+        bool Plain(Soldier o, Hex h) => o.Hex == h || Metres(o.Where, h) <= Rules.Noticing.PlainlyEmpty && Attention(o, h) >= 1 && Sees(field, o, h, Stance.Crouching) >= 0.5;
+    }
+
     private bool LookedOver(Side side, Track last)
         => _lookedOver.TryGetValue((side, last.Subject), out var looked) && looked.Since == last.Confirmed && looked.Place == last.Place && looked.Worth >= Rules.Noticing.Suspicious;
 
