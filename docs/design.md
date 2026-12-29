@@ -291,9 +291,10 @@ alarm makes it harder and does not end it.
   |---|---|---|---|---|
   | Easy | 7: nobody at the back door, one on patrol, one off duty | 1 | none | 128 |
   | Normal | 8: one on patrol, one off duty | 2 | 1 | 173 of 320 |
-  | Hard | 10: two on patrol, two off duty | 3 | all, as ours | 16 |
+  | Hard | 10: two on patrol, two off duty | 3 | all, as ours | 27 |
 
-  Measured 29 December 2026 with the paces above. Running straight in wins 47 of 160 on Easy, 37 on Normal, 12 on Hard. By the gate the careful bot wins about a third on Normal:
+  Measured 29 December 2026 with the paces above. Running straight in wins 47 of 160 on Easy, 37 on Normal; on Hard 12, before
+  its guards were made a little less sharp. By the gate the careful bot wins about a third on Normal:
   it is the hard way, and stays so.
 
   Jeff found the specialists on Normal about right; before the paces the bot won 73 of 160 there, 115 on Easy and 22 on Hard.

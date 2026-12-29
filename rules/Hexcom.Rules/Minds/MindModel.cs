@@ -18,10 +18,10 @@ public sealed record MindModel
         ReliefAfter = 11, Men = 8, Kits = 0,
     };
 
-    /// <summary>Few mistakes, more of them (better shots, if specialists), and a team that uses yours against you. No more cautious than the others: a careful enemy is a kind one.</summary>
+    /// <summary>Fewer mistakes, more of them (better shots, if specialists), and a team that uses yours against you. No more cautious than the others: a careful enemy is a kind one.</summary>
     public static readonly MindModel Hard = new()
     {
-        Mistake = 1.0, HesitateChance = 0.1, KitRounds = 1, PoorShot = 0.15, Marksmanship = 15, CutOffAfter = 2, Leaderless = 2, Men = 13, Kits = 13, WalkByTheCoreEvery = 6,
+        Mistake = 1.9, HesitateChance = 0.2, PoorShot = 0.16, Marksmanship = 15, CutOffAfter = 2, Leaderless = 3, Men = 13, Kits = 13, WalkByTheCoreEvery = 6,
     };
 
     /// <summary>Points of Aim these people have over what the roster gives them, among specialists. The roster applies it: see <see cref="OutpostRoster.Build"/>.</summary>
