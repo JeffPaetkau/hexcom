@@ -169,6 +169,9 @@ public sealed record NoticeRules
     public double SideShare { get; init; } = 0.45;
     public double RearShare { get; init; } = 0.02;
 
+    /// <summary>How near a place must be, metres, for a look at it to say by itself that nobody is there.</summary>
+    public double PlainlyEmpty { get; init; } = 14;
+
     /// <summary>
     /// Behind him, further off than this he notices nothing at all. Nearer, somebody alert knows of a man all round him as well as from the corner of
     /// his eye: he hears him move and looks over his shoulder. Somebody at his ease does not, so that he can still be crept up on.

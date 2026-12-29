@@ -15,7 +15,8 @@ public sealed record HeardNoise(int Key, NoiseKind Noise, Hex Place, double Blur
 /// </summary>
 public sealed class Stage
 {
-    private const int NoiseRounds = 2, MostNoises = 6;
+    internal const int NoiseRounds = 2;
+    private const int MostNoises = 6;
 
     private readonly Dictionary<(int Observer, int Subject), Contact> _contacts = new();
     private readonly Dictionary<int, OwnState> _own = new();
@@ -184,6 +185,8 @@ public sealed class Stage
         Mission = snapshot.Mission;
         Strip = snapshot.Strip;
         Remembered = snapshot.Remembered;
+        // What was heard there is no news to somebody who looks at the place, whoever it was [Jeff].
+        _noises.RemoveAll(n => snapshot.LookedAt.Contains(n.Place));
         foreach (var seen in snapshot.Health) _health[seen.Soldier] = seen;
         _fading.Clear();
         _own.Clear();
@@ -208,6 +211,8 @@ public sealed class Stage
     /// </summary>
     private bool OfOneWeKnow(NoiseHeard n)
         => _contacts.Values.Any(c => c is { InView: false, How: LearnedBy.Sound } && c.Observer == n.Listener && c.Place.DistanceTo(n.Place) < 2 && RoleOf(c.Subject) is not null);
+
+    private static bool Personal(NoiseKind noise) => noise is NoiseKind.Footsteps or NoiseKind.Voice or NoiseKind.Door or NoiseKind.Reload or NoiseKind.Work or NoiseKind.Cough;
 
     /// <summary>Take in what an event changes. The picture of it is the playback's business.</summary>
     public void Apply(BattleEvent e)
@@ -282,6 +287,8 @@ public sealed class Stage
                 else _fading.Remove(c.Subject);
                 _contacts[(c.Observer, c.Subject)] = c.Contact;
                 Meet(c.Contact);
+                // Now it is seen who that was. A shot or a blast is not somebody's own noise, and tells of more than him.
+                if (c.Contact is { InView: true, Rung: >= Rung.Alerted }) _noises.RemoveAll(n => Personal(n.Noise) && c.Contact.Place.DistanceTo(n.Place) <= n.Blur + 3);
                 if (c.Contact.InView && !c.WasInView) _news[c.Observer] = ($"sees {NameOf(c.Subject)}", false);
                 break;
             case NoiseHeard n when !Explained(n) && !OfOneWeKnow(n):
