@@ -24,8 +24,9 @@ Time must be felt to pass when others act unseen.
   before and explained after; the core guard's round; Hard a little less sharp. Bot, careful / runner: Easy 80 / 29, Normal 54 / 23, Hard 17 / about 8.
 - Throw in and shut lands behind the door (in twelve it could land beside the thrower); he faces where he aimed. Sunbeams to be seen; near hits no longer fill the picture.
 - Controls pages and tips as things are now. 413 rules tests.
-- **Known**: one crash in some hundred headless starts, in the smoke's noise on a second thread (mend is being made); the bot hardly ever comes near enough for the knife with the new
-  prices: watch whether Jeff does; crumbs of a hit are little cubes; walking 15 degrees off a hex direction is a little uneven.
+- 3:37 AM, tag `tonight-joined-12c`: the noise of smoke, dust and stains is read from a file and the engine's pictures are made on the main thread only. That was the place of the one
+  crash seen in some hundred headless starts; 30 starts were clean since, which is no proof. Chips of a hit are flat and broken.
+- **Known**: the bot hardly ever comes near enough for the knife with the new prices: watch whether Jeff does; walking 15 degrees off a hex direction is a little uneven.
 
 **Version twelve (29 December, 2:20 AM, tag `tonight-joined-12`), not yet judged by Jeff**
 - He walks where the mouse looks; a dot in the middle aims and picks; Alt gives the pointer. Even walking and turning, the lens over a wall and through a window behind him.
