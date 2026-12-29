@@ -19,6 +19,21 @@ Time must be felt to pass when others act unseen.
 - **Known**: balance not final: on Normal the careful bot wins 43 %, the runner 26 % (aim 60 to 70 and 20). Ladders by key untried; the last look only staged; a man seen by one of
   ours may throw a shadow in another's view; "did not unpair geometries from light" in the log of drawn fights, cause unknown, picture right.
 
+**Jeff playing fourteen-c (29 December, from 3:20 PM)**
+- "Walking is still jumpy. I think the camera might be following the head up and down with the stride." Right: `HeadCamera.Move` took his head's height. Mended on branch `steady-lens`, to be measured.
+- "Squeezing by units in a tight hallway is awkward. Shouldn't be able to go through other units but should be able to get by them." By hand a friend was a solid circle of 0.55 m. Branch `get-by`: he makes
+  room, 4 points, no question; enemies stay solid.
+- "Smaller grid might help with that": not for walking by hand, which has none; half a metre stays the fallback for clicks and guards if straight lines look clumsy in narrow places.
+- "Also getting by a crouched friendly. Feels like I should be able to step over or at least lean over": in `get-by`, a standing man leans over a crouched one.
+- "Still showing the "voice" even though I know where the unit is": a sound marker stood two rounds whatever was seen since. Branch `heard-then-seen`: it goes when its place, or whoever made it, is seen.
+  Noticing tests pass; not yet played or drawn.
+- "Getting through doors is kinda akward": branch `free-doors`: one press opens and he walks on through while W is held; led to the middle of a doorway; before the throws.
+- "Aiming/Throwing a grenade is unwieldy and the animation sucks": branch `throws` (aiming: up and down is the distance, about a metre a degree; arc from the hand; one line instead of the table) and the
+  soldiers' builder (three throws anew).
+- "Does friendly fire happen?", "Just took a real risky shot from behind my mate": blasts hurt all; a miss can hit whoever is near its line (not within 2 m of the shooter); a hit goes through a friend unharmed.
+  **Asked Jeff**: a friend squarely in the way blocks the shot, over a crouched one it goes, close to the line is a real risk with its chance shown. Not answered yet.
+- "Finding I'm wanting to 'peek' around a corner or through a door." Branch `peek`, after `get-by`: Q and E held lean left and right (the mouse turns him now); a shut door opened by a crack.
+
 **Version fourteen-b (29 December, 1:40 PM, tag `tonight-joined-14b`), not yet judged by Jeff**
 - A guard's shot out of turn lands where he is by then: by hand (W) as dangerous as by a click (gaps of 2, 4, 8 m: no shot, 50 %, 89 % both ways). A halt is as if he had clicked to that spot. A stop by the
   game itself does not halt him. A guard who let a shot go is asked once more if his chance has doubled. 200 raids, free: 61 % won, 7.9 hits (whole ways 54 %, 8.1).

@@ -127,6 +127,9 @@ public sealed partial class SideView
     /// </summary>
     public IReadOnlyList<Contact> Remembered => _battle.Remembered(Side);
 
+    /// <summary>Whether any of ours has that place plainly before his eyes now, as far about it as a noise from there was blurred: then the noise tells nothing any more.</summary>
+    public bool HasBeforeThem(Hex place, double blur) => _battle.HasBeforeHim(Side, place, blur);
+
     /// <summary>The hit points an opponent had left when any of ours last had him in view. Null for somebody never recognised.</summary>
     public int? HealthSeen(int subject)
         => (ContactOn(subject) ?? Remembered.FirstOrDefault(c => c.Subject == subject)) is { Identified: true } ? _battle.HealthSeen(_battle.Everyone[subject]) : null;
