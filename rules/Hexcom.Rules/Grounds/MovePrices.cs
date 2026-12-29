@@ -63,6 +63,9 @@ public sealed record MovePrices
     /// <summary>Nearer than this to the middle of a man who stands there, somebody walking by has to squeeze past him.</summary>
     public double Shoulders { get; init; } = 0.55;
 
+    /// <summary>Degrees somebody walked by hand may turn for nothing with every metre he goes, as a step to the next hex lets him; as many may be saved up. More has the price of turning.</summary>
+    public double TurnsPerMetre { get; init; } = 180;
+
     /// <summary>Added for squeezing past a friend.</summary>
     public double PastFriend { get; init; } = 4;
 

@@ -82,31 +82,31 @@ public sealed partial class Battle
 
         // The last step goes with the stroke: whoever stops for a moment right behind a man has been heard.
         PathStep? step = null;
-        if (KnifeRefusal(s, s.Hex, target) is { } why)
+        if (KnifeRefusal(s, s.Where, target) is { } why)
         {
             step = StepIn(s, target);
             if (step is null) return No(knife, why);
         }
 
         var contact = Contact(Of(s, target));
-        var stroke = Stroke(step?.Hex ?? s.Hex, contact.Place, contact.Heading, contact.Mind.Alertness ?? Alertness.Alert, SeemsToHaveNoIdeaOf(contact, s), Stares(target));
+        var stroke = Stroke(step?.Where ?? s.Where, contact.Place, contact.Heading, contact.Mind.Alertness ?? Alertness.Alert, SeemsToHaveNoIdeaOf(contact, s), Stares(target));
         if (stroke is not { } told) return No(knife, "He is looking straight at him");
         return Priced(s, knife, s.Stats.Costs.Handle(Rules.Quiet.KnifeAp) + (step?.Tick ?? 0), Hearers(s, contact.Place, Rules.Quiet.Fall).Where(w => w.Enemy != target.Id).ToList()) with
         {
             Knife = new KnifePlan(s.Id, target.Id, told.Chance, told.From) { StepsTo = step?.Hex },
-            TurnsTo = Bearing.Of(s.Hex, contact.Place),
+            TurnsTo = Bearing.Of(s.Where, contact.Place),
             Warning = told.Chance < 1 ? "If it fails he cries out and is in the fight" : null,
         };
     }
 
     /// <summary>Why he cannot get at him, whatever the other is doing.</summary>
-    private string? KnifeRefusal(Soldier s, Soldier target) => KnifeRefusal(s, s.Hex, target);
+    private string? KnifeRefusal(Soldier s, Soldier target) => KnifeRefusal(s, s.Where, target);
 
-    private string? KnifeRefusal(Soldier s, Hex from, Soldier target)
+    private string? KnifeRefusal(Soldier s, Where from, Soldier target)
     {
         var track = Of(s, target);
         if (!track.InView) return "He cannot see him";
-        if (from.Point().DistanceTo(track.Place.Point()) > Rules.Quiet.KnifeReach || Math.Abs(Field.Stand(from).Y - Field.Stand(track.Place).Y) > Rules.Quiet.KnifeStep) return "He has to be right beside him";
+        if (from.Plan.DistanceTo(track.Place.Point()) > Rules.Quiet.KnifeReach || Math.Abs(Field.Stand(from).Y - Field.Stand(track.Place).Y) > Rules.Quiet.KnifeStep) return "He has to be right beside him";
         var look = FieldOf(s.Side).LookAt(from, Stance.Standing, track.Place, Stance.Standing, eyeLeans: false, bodyLeans: false);
         return look.Glass || look.For(WeaponFamily.Kinetic) < 0.4 ? "Something is in the way" : null;
     }
@@ -115,25 +115,25 @@ public sealed partial class Battle
     private PathStep? StepIn(Soldier s, Soldier target)
     {
         var track = Of(s, target);
-        if (!track.InView || s.Hex.Point().DistanceTo(track.Place.Point()) > Rules.Quiet.KnifeStepIn) return null;
+        if (!track.InView || s.Where.Plan.DistanceTo(track.Place.Point()) > Rules.Quiet.KnifeStepIn) return null;
         var gait = s.Stance == Stance.Standing ? Gait.Walk : Gait.Crouched;
         var front = Contact(track).Heading ?? 0;
         return Enumerable.Range(0, 6).Select(track.Place.Neighbour).Where(h => h != s.Hex && KnifeRefusal(s, h, target) is null && Standing(h) is null && Fallen(h) is null)
             .Select(h => StepsTo(s, h, gait, s.Ap)).Where(way => way.Count == 2 && way[1] is { Door: null, Kind: StepKind.Walk })
-            .Select(way => way[1]).OrderBy(p => p.Tick).ThenByDescending(p => Bearing.Apart(front, Bearing.Of(track.Place, p.Hex) ?? 0)).FirstOrDefault();
+            .Select(way => way[1]).OrderBy(p => p.Tick).ThenByDescending(p => Bearing.Apart(front, Bearing.Of(track.Place, p.Where) ?? 0)).FirstOrDefault();
     }
 
     private void Close(Soldier s, Hex to, int ticks, int at)
     {
-        Spot from = Field.Stand(s.Hex), there = Field.Stand(to);
-        var facing = Bearing.Of(s.Hex, to) ?? s.Facing;
+        Spot from = Field.Stand(s.Where), there = Field.Stand(to);
+        var facing = Bearing.Of(s.Where, to) ?? s.Facing;
         var step = new Stepped(s.Id, s.Hex, to, from, there, StepKind.Walk, s.Stance, facing, ticks, InViewOf(s.Side.Other(), s));
         (s.Hex, s.Facing) = (to, facing);
         Note(step, s.Side.Flag() | (step.ToView ? s.Side.Other().Flag() : Sides.None), at);
     }
 
     /// <summary>How it stands to go for a man in the next hex. Null when he looks at his attacker and is ready for him.</summary>
-    private (double Chance, KnifeFrom From)? Stroke(Hex from, Hex at, double? facing, Alertness awake, bool noIdea, bool stares)
+    private (double Chance, KnifeFrom From)? Stroke(Where from, Where at, double? facing, Alertness awake, bool noIdea, bool stares)
     {
         var q = Rules.Quiet;
         if (noIdea) return (1, KnifeFrom.Unawares);
@@ -145,18 +145,18 @@ public sealed partial class Battle
 
     private void Stab(Soldier s, Soldier target, int began, int at)
     {
-        var known = Stroke(s.Hex, target.Hex, target.Facing, target.Alertness, NoIdeaOf(target, s), Stares(target));
+        var known = Stroke(s.Where, target.Where, target.Facing, target.Alertness, NoIdeaOf(target, s), Stares(target));
 
         // He had looked round in the meantime, or was not as far away in his thoughts as he seemed.
         var (chance, from) = known ?? (Rules.Quiet.WhileHeStares / 2, KnifeFrom.InFront);
         var down = chance >= 1 || _dice.NextDouble() < chance;
-        s.Facing = Bearing.Of(s.Hex, target.Hex) ?? s.Facing;
+        s.Facing = Bearing.Of(s.Where, target.Where) ?? s.Facing;
 
         // Whoever is left alive has seen who it was. If nobody is, his side finds a body.
         var witnessed = InViewOf(target.Side, s) || !down;
         Note(new Knifed(s.Id, target.Id, from != KnifeFrom.Unawares, down, at - began), s.Side.Flag() | (witnessed ? target.Side.Flag() : Sides.None), began);
         CutShort(target, at);
-        if (from != KnifeFrom.Unawares) Sound(s, s.Hex, NoiseKind.Struggle, Rules.Quiet.Struggle, Rules.Noise.SmallGain);
+        if (from != KnifeFrom.Unawares) Sound(s, s.Where, NoiseKind.Struggle, Rules.Quiet.Struggle, Rules.Noise.SmallGain);
         if (down)
         {
             Injure(target, target.HitPoints, s, at, quietly: true);
@@ -179,16 +179,16 @@ public sealed partial class Battle
     private void HearHimFall(Soldier victim, Soldier by, Sides seen, int at)
     {
         if (!Rules.Quiet.TellsOfFalls || victim.Side == by.Side || seen.Includes(by.Side)) return;
-        var heard = Opponents(victim).Where(o => Metres(o.Hex, victim.Hex) <= Rules.Quiet.Fall).OrderBy(o => Metres(o.Hex, victim.Hex)).ThenBy(o => o.Id).ToList();
+        var heard = Opponents(victim).Where(o => Metres(o.Where, victim.Where) <= Rules.Quiet.Fall).OrderBy(o => Metres(o.Where, victim.Where)).ThenBy(o => o.Id).ToList();
         if (heard.Count == 0) return;
-        var blur = Rules.Noise.BlurPerMetre * Metres(heard[0].Hex, victim.Hex);
-        Note(new NoiseHeard(NoiseKind.Fall, Smear(victim.Hex, blur, _echoes), blur, heard[0].Id, heard.Select(o => o.Id).ToArray(), false) { Behind = DoorBetween(heard[0], victim.Hex) }, by.Side.Flag(), at);
+        var blur = Rules.Noise.BlurPerMetre * Metres(heard[0].Where, victim.Where);
+        Note(new NoiseHeard(NoiseKind.Fall, Smear(victim.Hex, blur, _echoes), blur, heard[0].Id, heard.Select(o => o.Id).ToArray(), false) { Behind = DoorBetween(heard[0], victim.Where) }, by.Side.Flag(), at);
     }
 
     /// <summary>The door that stands shut, as far as his side knows, between somebody and what he hears.</summary>
-    private string? DoorBetween(Soldier listener, Hex place)
+    private string? DoorBetween(Soldier listener, Where place)
     {
-        Sites.Point from = Field.Stand(listener.Hex).Plan, to = Field.Stand(place).Plan;
+        Sites.Point from = Field.Stand(listener.Where).Plan, to = Field.Stand(place).Plan;
         return Site.Doors.Where(d => !FieldOf(listener.Side).IsOpen(d.Id) && Sites.Plan.DistanceTo(from, to, Field.MiddleOf(d.Id)) < 1.5)
             .OrderBy(d => Field.MiddleOf(d.Id).DistanceTo(to)).Select(d => d.Id).FirstOrDefault();
     }

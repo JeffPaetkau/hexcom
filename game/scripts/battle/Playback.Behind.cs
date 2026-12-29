@@ -79,7 +79,7 @@ public sealed partial class Playback
         bool Witness(int enemy, Vector3 at, bool now)
         {
             var sees = _stage.Own.Where(o => o.InPlay && _stage.ContactOf(o.Id, enemy) is { InView: true }).ToList();
-            var one = sees.FirstOrDefault(o => o.Id == eye.Whom) ?? (_stage.Active is null ? sees.MinBy(o => At(o.Hex).DistanceTo(at)) : null);
+            var one = sees.FirstOrDefault(o => o.Id == eye.Whom) ?? (_stage.Active is null ? sees.MinBy(o => At(o).DistanceTo(at)) : null);
             if (one is null) return false;
             Stand(one.Id, at, now);
             return eye.Whom == one.Id;
@@ -87,8 +87,8 @@ public sealed partial class Playback
 
         int? Closest(Vector3 at, float within)
         {
-            var near = _stage.Own.Where(o => o.InPlay).MinBy(o => At(o.Hex).DistanceTo(at));
-            return near is not null && At(near.Hex).DistanceTo(at) <= within ? near.Id : null;
+            var near = _stage.Own.Where(o => o.InPlay).MinBy(o => At(o).DistanceTo(at));
+            return near is not null && At(near).DistanceTo(at) <= within ? near.Id : null;
         }
     }
 }

@@ -61,17 +61,19 @@ public sealed partial class Field
     /// <param name="closed">Hexes that cannot be entered: opponents known to be there.</param>
     /// <param name="friends">Who can be squeezed past where there is no way round worth the walk, and in whose hexes nobody stops.</param>
     /// <param name="fallen">Who can be stepped over in the same way.</param>
-    internal Ways Explore(Hex from, double budget, Walker walker, IReadOnlyCollection<Hex> closed, IReadOnlyCollection<Occupant>? friends = null, IReadOnlyCollection<Occupant>? fallen = null)
+    /// <param name="feet">Where those opponents stand, if one of them stands off his hex's own place.</param>
+    internal Ways Explore(Hex from, double budget, Walker walker, IReadOnlyCollection<Hex> closed, IReadOnlyCollection<Occupant>? friends = null, IReadOnlyCollection<Occupant>? fallen = null, IReadOnlyCollection<Spot>? feet = null)
     {
         var taken = new Dictionary<Hex, int>();
         foreach (var friend in friends ?? Array.Empty<Occupant>()) taken[friend.Hex] = friend.Id;
+        var free = friends?.Where(f => f.Free is not null).DistinctBy(f => f.Id).ToDictionary(f => f.Id, f => f.Free!.Value);
         var lying = new Dictionary<Hex, int>();
         foreach (var body in fallen ?? Array.Empty<Occupant>()) lying[body.Hex] = body.Id;
-        var standing = taken.Select(t => (t.Key, Man: (At: Stand(t.Key), Id: t.Value))).ToArray();
+        var standing = taken.Select(t => (t.Key, Man: (At: free is not null && free.TryGetValue(t.Value, out var own) ? own : Stand(t.Key), Id: t.Value))).ToArray();
         var down = lying.Select(t => (t.Key, Man: (At: Stand(t.Key), Id: t.Value))).ToArray();
         List<(Spot At, int Id)> near = new(), low = new();
-        var ways = new Ways(this, from, _links.Length) { Friends = standing.ToDictionary(s => s.Man.Id, s => s.Man.At) };
-        var bodies = closed.Select(Stand).ToArray();
+        var ways = new Ways(this, from, _links.Length) { Friends = standing.DistinctBy(s => s.Man.Id).ToDictionary(s => s.Man.Id, s => s.Man.At) };
+        var bodies = (feet ?? closed.Select(h => Stand(h)).ToArray()).ToArray();
         var frontier = new PriorityQueue<int, double>();
         ways.Put(IndexOf(from), from, new Way(0, 0, from, StepKind.Walk, null, null, null));
         if (IndexOf(from) is >= 0 and var first) frontier.Enqueue(first, 0);

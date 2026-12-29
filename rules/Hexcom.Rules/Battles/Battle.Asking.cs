@@ -56,7 +56,7 @@ public sealed partial class Battle
     /// <summary>Not off an arc he is holding, nor with his back to somebody else he has in view.</summary>
     private bool FreeToTurn(Soldier reactor, Soldier subject, double toward)
         => reactor.Held is null && !Opponents(reactor).Any(o => o != subject && Of(reactor, o).InView
-            && Rules.Noticing.Attention(Bearing.Apart(toward, Bearing.Of(reactor.Hex, o.Hex) ?? toward)) <= Rules.Noticing.RearShare);
+            && Rules.Noticing.Attention(Bearing.Apart(toward, Bearing.Of(reactor.Where, o.Where) ?? toward)) <= Rules.Noticing.RearShare);
 
     /// <summary>What the mover is to him, as far as his side can tell.</summary>
     private Danger DangerTo(Running run, Soldier reactor)
@@ -70,31 +70,31 @@ public sealed partial class Battle
         // The way still to go is on the bar the player is shown; what he would make of it is judged as for any guard on his toes.
         var gain = 0.0;
         for (var i = run.At + 1; i < run.Steps.Count; i++)
-            gain += Glimpse(run.Steps[i].Hex, run.Steps[i].Facing, run.Steps[i].Tick - run.Steps[i - 1].Tick);
-        gain += run.Steps.Count > 0 ? Glimpse(run.Steps[^1].Hex, run.Steps[^1].Facing, Rules.Noticing.LeastLook) : Glimpse(subject.Hex, subject.Facing, Rules.Noticing.LeastLook);
+            gain += Glimpse(run.Steps[i].Where, run.Steps[i].Facing, run.Steps[i].Tick - run.Steps[i - 1].Tick);
+        gain += run.Steps.Count > 0 ? Glimpse(run.Steps[^1].Where, run.Steps[^1].Facing, Rules.Noticing.LeastLook) : Glimpse(subject.Where, subject.Facing, Rules.Noticing.LeastLook);
         return gain >= Rules.Noticing.Suspicious ? Danger.WillSee : Danger.None;
 
-        double Glimpse(Hex from, double facing, int ticks)
+        double Glimpse(Where from, double facing, int ticks)
         {
-            var metres = Metres(from, reactor.Hex);
-            var attention = Attention(from, facing, reactor.Hex, mind.Alertness ?? Alertness.Wary);
+            var metres = Metres(from, reactor.Where);
+            var attention = Attention(from, facing, reactor.Where, mind.Alertness ?? Alertness.Wary);
             if (attention <= 0) return 0;
-            return Rules.Noticing.Worth(ticks, FieldOf(reactor.Side).Exposure(from, subject.Stance, reactor.Hex, reactor.Stance,
-                    Leans(mind.Alertness ?? Alertness.Wary, facing, from, reactor.Hex), Leans(reactor, from)), metres, attention,
-                Rules.Noticing.Of(reactor.Stance, moving: false), mind.Alertness ?? Alertness.Wary, SoldierStats.Default.Perception) * (LooksOutOfLight(from, reactor.Hex, metres) ? Rules.Noticing.LitRoom : 1);
+            return Rules.Noticing.Worth(ticks, FieldOf(reactor.Side).Exposure(from, subject.Stance, reactor.Where, reactor.Stance,
+                    Leans(mind.Alertness ?? Alertness.Wary, facing, from, reactor.Where), Leans(reactor, from)), metres, attention,
+                Rules.Noticing.Of(reactor.Stance, moving: false), mind.Alertness ?? Alertness.Wary, SoldierStats.Default.Perception) * (LooksOutOfLight(from, reactor.Where, metres) ? Rules.Noticing.LitRoom : 1);
         }
     }
 
     /// <summary>Low, he is harder to notice anywhere; once he is known of, only something to get down behind is any use.</summary>
     private bool DuckingHelps(Running run, Soldier reactor, Danger danger)
-        => danger == Danger.WillSee || (danger == Danger.Knows && SparedByDucking(reactor, run.HexAt(run.Tick + Rules.Reactions.SurpriseDelay), run.Subject.Stance) >= Rules.Reactions.WorthDucking);
+        => danger == Danger.WillSee || (danger == Danger.Knows && SparedByDucking(reactor, run.WhereAt(run.Tick + Rules.Reactions.SurpriseDelay), run.Subject.Stance) >= Rules.Reactions.WorthDucking);
 
     /// <summary>How much less of him shows from a hex when he crouches.</summary>
-    private double SparedByDucking(Soldier reactor, Hex from, Stance theirs)
+    private double SparedByDucking(Soldier reactor, Where from, Stance theirs)
     {
         var known = FieldOf(reactor.Side);
         var leans = Leans(reactor, from);
-        return known.Exposure(from, theirs, reactor.Hex, Stance.Standing, true, leans) - known.Exposure(from, theirs, reactor.Hex, Stance.Crouching, true, leans);
+        return known.Exposure(from, theirs, reactor.Where, Stance.Standing, true, leans) - known.Exposure(from, theirs, reactor.Where, Stance.Crouching, true, leans);
     }
 
     /// <summary>The first he has met, and news to all the others.</summary>

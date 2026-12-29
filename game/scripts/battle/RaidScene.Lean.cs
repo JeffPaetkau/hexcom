@@ -27,7 +27,7 @@ public partial class RaidScene
             || _cast.Of(id) is not { Down: false } target || _cast.Of(me.Id) is not { } shooter) return;
         if (_survey.Plan(new FireOrder(id, mode.Name)).Shot is not { } shot || shot is { LeansTo: null, AtLeaning: false }) return;
 
-        var eye = shot.LeansTo?.ToVector() ?? _footing.At(me.Hex) + Vector3.Up * (float)Body.EyeHeight(me.Stance);
+        var eye = shot.LeansTo?.ToVector() ?? _footing.At(me) + Vector3.Up * (float)Body.EyeHeight(me.Stance);
         if (shot.LeansTo is not null) _cast.Pose(shooter, target.Chest, eye);
         if (!shot.AtLeaning || target.Showing == Showing.Hidden) return;
         if (!ReferenceEquals(shot, _posedFor)) (_posedFor, _hisHead) = (shot, HeadOut(id, eye));

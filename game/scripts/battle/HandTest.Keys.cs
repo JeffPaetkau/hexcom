@@ -113,12 +113,13 @@ public sealed partial class HandTest
 
         await Bar(me);
 
+        var was = Drawn(me.Id);
         await Tapped();
         await Press(Key.W);
         var walks = _look.Caught;
         await Told();
         await Frames(30);
-        Check("W puts it away and is a step all the same", walks && !_look.Kept && (me.Hex != at || _intent.Next is { Armed: true } || _intent.Next?.Plan.Allowed == false), $"{walks}, {me.Hex != at}, {How()}");
+        Check("W puts it away and is a step all the same", walks && !_look.Kept && (Flat(Drawn(me.Id) - was) > 0.03f || _intent.Next is { Armed: true } || _intent.Next?.Plan.Allowed == false), $"{walks}, {Flat(Drawn(me.Id) - was):0.00} m, {How()}");
         if (_intent.Mode != Mode.Move) await Press(Key.Escape);
 
         foreach (var page in new[] { "", "options", "controls", "credits" })

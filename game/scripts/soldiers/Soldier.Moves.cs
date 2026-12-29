@@ -42,6 +42,12 @@ public partial class Soldier
     /// </summary>
     public bool Sprints { get; set; }
 
+    /// <summary>
+    /// What drives him gathers way and brakes by itself, as when a hand walks him: then he is where he is driven to. Behind it he would go on for half a metre
+    /// after the key is let go.
+    /// </summary>
+    public bool Led { get; set; }
+
     /// <summary>How much of it he is in already, 0 to 1.</summary>
     private float _sprint;
 
@@ -65,6 +71,16 @@ public partial class Soldier
         else _trail[^1] = to;
 
         if (_behind <= 0) { _going = 0; return (to, 0); }
+        if (Led)
+        {
+            // What he was behind from before, he makes good over his first steps.
+            if (speed > 0.05f) _fast = speed;
+            float lag = Mathf.Max(0, _behind - more), goes = more + Mathf.Min(lag, 0.6f * life);
+            _push = life > 1e-5f ? (speed - _going) / life : 0;
+            _going = speed;
+            _behind = Mathf.Max(0, _behind - goes);
+            return (OnTrail(0), goes);
+        }
         // Under way he keeps so far behind that he can come to a stand on the spot without a jerk.
         if (speed > 0.05f) _fast = speed;
         float want = speed > 0.05f ? Mathf.Clamp(speed + (_behind - speed * speed / (2 * Brakes)) * 4f, 0.3f * speed, 1.35f * speed + 0.5f) : Mathf.Sqrt(2 * Brakes * _behind) + 0.05f;

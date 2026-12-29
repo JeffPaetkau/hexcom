@@ -32,7 +32,24 @@ public abstract record Order;
 
 /// <summary>Go there by the cheapest way, opening unlocked doors on the way. Goes to its end once ordered.</summary>
 /// <param name="KeepFacing">He goes on looking the way he does now: a step back or aside. Nobody runs backwards.</param>
-public sealed record MoveOrder(Hex To, Gait Gait = Gait.Walk, bool KeepFacing = false) : Order;
+/// <param name="ByHand">It is a piece of a walk by hand, like a <see cref="StrideOrder"/>: until the <see cref="HaltOrder"/> nobody is asked twice about that walk, as in one long way.</param>
+public sealed record MoveOrder(Hex To, Gait Gait = Gait.Walk, bool KeepFacing = false, bool ByHand = false) : Order;
+
+/// <summary>
+/// Walk so far toward a bearing, from wherever he stands to wherever that takes him: for whoever is walked by hand. He slides along what is in his way and round
+/// whoever stands there, and pays for the metres he goes, exactly over the whole turn, so that many short orders cost what one long one does. One after the
+/// other they are one movement, which <see cref="HaltOrder"/> or any other order ends. Shut doors, low walls and ladders are for <see cref="MoveOrder"/>.
+/// </summary>
+/// <param name="Metres">Up to <see cref="Longest"/>. If something stops him, or his points do, he goes less far.</param>
+/// <param name="KeepFacing">He goes on looking the way he does now; otherwise he looks where he was told to go, also while he slides.</param>
+/// <param name="Facing">Where he looks instead, if it is neither: for whoever walks one way and is turned another. It goes before <paramref name="KeepFacing"/>.</param>
+public sealed record StrideOrder(double Bearing, double Metres = 0.25, Gait Gait = Gait.Walk, bool KeepFacing = false, double? Facing = null) : Order
+{
+    public const double Longest = 1;
+}
+
+/// <summary>The end of a walk by hand, for nothing. Refused when he is on none.</summary>
+public sealed record HaltOrder : Order;
 
 /// <summary>Face a compass bearing.</summary>
 public sealed record TurnOrder(double Bearing) : Order;

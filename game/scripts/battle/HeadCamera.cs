@@ -42,7 +42,7 @@ public sealed partial class HeadCamera : ILensHolder
     private HeadCamera? _lent;
     private bool _placed;
     private Glide _east, _south, _x, _y, _z, _yaw, _pitch, _aside, _back, _above, _glance, _neck, _wide;
-    private Vector3 _was, _way, _course;
+    private Vector3 _was, _way, _course, _stood, _drift;
     private bool _within;
     private float _hurry;
     private Vector2 _shown;
@@ -150,7 +150,7 @@ public sealed partial class HeadCamera : ILensHolder
         (_east, _south, _strides) = (other._east, other._south, other._strides);
         (_x, _y, _z, _yaw, _pitch, _aside, _back, _above) = (other._x, other._y, other._z, other._yaw, other._pitch, other._aside, other._back, other._above);
         (_glance, _neck, _wide, _grips) = (other._glance, other._neck, other._wide, other._grips);
-        (_was, _way, _course, _within, _hurry, _shown, _pace, _pose) = (other._was, other._way, other._course, other._within, other._hurry, other._shown, other._pace, other._pose);
+        (_was, _way, _course, _stood, _drift, _within, _hurry, _shown, _pace, _pose) = (other._was, other._way, other._course, other._stood, other._drift, other._within, other._hurry, other._shown, other._pace, other._pose);
     }
 
     /// <summary>He looks there, or straight ahead again.</summary>
@@ -211,7 +211,7 @@ public sealed partial class HeadCamera : ILensHolder
         _above = new(Height());
         (_glance, _neck, _wide) = (new(0), new(0), new(Treading ? Wider : 0));
         (_aside, _back) = (new(Side(true)), new(Back));
-        (_placed, _pace, _way, _course, _within) = (true, 0, default, default, false);
+        (_placed, _pace, _way, _course, _within, _stood, _drift) = (true, 0, default, default, false, stands, default);
     }
 
     private void Move(Actor him, Vector3 head, float delta)
@@ -224,14 +224,21 @@ public sealed partial class HeadCamera : ILensHolder
         // The steps are in his head and not in the picture.
         var stands = Stands(him);
         // Softly enough to round the corners between two hexes, and never far enough behind for his head to leave its place in the picture.
-        _east.To(stands.X, Follows, quick);
-        _south.To(stands.Z, Follows, quick);
+        // Ahead it only falls back a little by that. Aside and back it would lose him: at a walk he is a third of a metre further, and that is out of the picture.
+        var went = him.Led ? ((stands - _stood) with { Y = 0 }) / delta : default;
+        var front = Ahead(_yaw.Now);
+        _drift = _drift.Lerp(went - front * Mathf.Max(0, went.Dot(front)), 1 - Mathf.Exp(-delta / 0.12f));
+        _stood = stands;
+        _east.To(stands.X + _drift.X * Follows, Follows, quick);
+        _south.To(stands.Z + _drift.Z * Follows, Follows, quick);
         var behind = new Vector2(stands.X - _east.Now, stands.Z - _south.Now);
         if (behind.Length() > MostBehind) (_east, _south) = (_east.Moved(behind.X * (1 - MostBehind / behind.Length())), _south.Moved(behind.Y * (1 - MostBehind / behind.Length())));
         // Every stride throws his head some ten centimetres forward and back, and the lens with it was a wave of a fifth of its speed. It keeps to where his
         // head is on the whole, counted from the way he looks, so that it still goes round with him when he turns.
         _strides.To(walks ? 1f : 0f, 0.3f, quick);
         var loose = Mathf.Lerp(0.24f, 0.7f, Mathf.Max(_over.Now, _strides.Now));
+        // Going back or aside by hand he leans for longer than a stride, and leaning he would be out of the picture.
+        if (_drift.Length() > 0.5f) loose = 0.3f;
         var off = (head - stands).Rotated(Vector3.Up, _yaw.Now);
         _x.To(off.X, loose, quick);
         _z.To(off.Z, loose, quick);
@@ -269,6 +276,12 @@ public sealed partial class HeadCamera : ILensHolder
             room = Mathf.Min(room, Soon(_way, ahead < 0.6f));
             if (ahead < 0.2f) now = room;
             if (!walks || ahead < 0.2f) continue;
+            // By hand he goes a straight line whatever the hexes, and aside or back it is not where he looks: a crate before him is none in his way.
+            if (him.Led)
+            {
+                room = Mathf.Min(room, Soon(_course, true));
+                continue;
+            }
             // Between two of the hexes' directions he goes to this side and that: further off he is where he looks, or where he went the last while.
             room = Mathf.Min(room, Mathf.Min(Soon(_course, true), Soon(Ahead(_yaw.Now) * _way.Length(), true)));
             // His next hex may be on either side of that.

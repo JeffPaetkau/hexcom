@@ -13,7 +13,7 @@ public sealed partial class Battle
     /// whichever arc clears; only when none does, leaning. The throw turns him, so it does not matter which way he faces, nor, as with a shot, how
     /// awake he was.
     /// </summary>
-    internal ThrowPlan? ThrowAt(Field field, Hex thrower, Stance stance, Hex at)
+    internal ThrowPlan? ThrowAt(Field field, Where thrower, Stance stance, Where at)
     {
         foreach (var (from, leans) in Releases(field, thrower, stance))
             foreach (var peak in Rules.Grenades.Peaks)
@@ -25,7 +25,7 @@ public sealed partial class Battle
     /// Where something thrown into a hex would hit what stands in its way, or null if it gets there. It need not come down in the very middle: half
     /// a man who shows past the end of a wall can be thrown at past the end of that wall.
     /// </summary>
-    internal static Spot? Stops(Field field, Spot from, Hex at, double peak)
+    internal static Spot? Stops(Field field, Spot from, Where at, double peak)
     {
         const double aside = 0.35;
         var to = field.Stand(at);
@@ -38,7 +38,7 @@ public sealed partial class Battle
     }
 
     /// <summary>Everywhere his hand may let go: standing up, and then leaning as he is or as he would standing.</summary>
-    private static IEnumerable<(Spot From, bool Leans)> Releases(Field field, Hex thrower, Stance stance)
+    private static IEnumerable<(Spot From, bool Leans)> Releases(Field field, Where thrower, Stance stance)
     {
         yield return (Body.Eye(field.Stand(thrower), Stance.Standing), false);
         if (stance == Stance.Crouching)
@@ -47,7 +47,7 @@ public sealed partial class Battle
     }
 
     /// <summary>What to say when there is no throw: what the usual one from where he stands runs into.</summary>
-    private string ThrowRefusal(Field field, Hex thrower, Hex at)
+    private string ThrowRefusal(Field field, Where thrower, Where at)
     {
         var hit = field.LobHits(Body.Eye(field.Stand(thrower), Stance.Standing), field.Stand(at), Rules.Grenades.Peaks[0]);
         return hit switch

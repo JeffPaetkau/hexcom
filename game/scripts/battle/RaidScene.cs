@@ -363,11 +363,11 @@ public partial class RaidScene : Node3D
             _still = 0;
             _tips.Heed(e, _stage);
             // What was shown, in the log: when somebody says that a thing looked wrong it can be found again.
-            if ((!_asked.Unattended || _asked.Tell) && e is not (NoiseHeard or ContactChanged or HealthSeen))
+            if ((!_asked.Unattended || _asked.Tell) && e is not (NoiseHeard or ContactChanged or HealthSeen or Stepped { Free: true }))
                 Diary.Write($"  {e}");
         };
 
-        _intent = new Intent(_referee, _stage, _survey, _cast, _camera, _site, _hud, _footing) { WalkLeft = _playback.WalkLeft, Hands = !_asked.Unattended || _asked.HandTest, Stops = (from, way) => _head.Holding ? solids.First(from, way, 250f) : null };
+        _intent = new Intent(_referee, _stage, _survey, _cast, _camera, _site, _hud, _footing) { WalkLeft = _playback.WalkLeft, StrollLeft = _playback.StrollLeft, MayGoOn = who => _playback.OnlyWalking(who, true), Hands = !_asked.Unattended || _asked.HandTest, Stops = (from, way) => _head.Holding ? solids.First(from, way, 250f) : null };
         AddChild(_intent);
         _playback.Played += _intent.Heed;
         _playback.WouldStop = _intent.WouldStop;
@@ -471,7 +471,7 @@ public partial class RaidScene : Node3D
     private Vector2 Home()
     {
         if (_stage?.OwnOf(_stage.Active ?? _stage.Viewer) is not { } own) return Vector2.Zero;
-        return _footing.At(own.Hex) is var at ? new Vector2(at.X, at.Z) : Vector2.Zero;
+        return _footing.At(own) is var at ? new Vector2(at.X, at.Z) : Vector2.Zero;
     }
 
     /// <summary>Where the camera opens: over the squad with the station ahead of them, or where a capture wants it.</summary>
@@ -1072,7 +1072,7 @@ public partial class RaidScene : Node3D
         }
 
         if (_aimed > 0 && --_aimed == 0 && _intent is { Mode: Mode.Aim, Target: { } aim } && _cast.Of(aim) is { } enemy && _survey.Active is { } shooter)
-            _eye.LookWithin(_hud.FreeArea, _footing.At(shooter.Hex), enemy.Feet, true);
+            _eye.LookWithin(_hud.FreeArea, _footing.At(shooter), enemy.Feet, true);
 
         // The prompt has to be up before it is known how much of the screen it leaves.
         if (_reframe > 0 && --_reframe == 0 && _intent.Offer is { } offer && _cast.Of(offer.Reactor) is { } reactor && _cast.Of(offer.Subject) is { } subject)
@@ -1107,7 +1107,7 @@ public partial class RaidScene : Node3D
         if (!_playback.Idle)
         {
             _still = 0;
-            if (_bot is null && !_intent.Open && _stage.Active is { } walker && _playback.OnlyWalking(walker, _intent.Walking) && _battle.Phase == Phase.Order && _battle.Active!.Id == walker) Open();
+            if (_bot is null && !_intent.Open && !_intent.Strolling && _stage.Active is { } walker && _playback.OnlyWalking(walker, _intent.Walking) && _battle.Phase == Phase.Order && _battle.Active!.Id == walker) Open();
             return;
         }
 
@@ -1156,7 +1156,7 @@ public partial class RaidScene : Node3D
         if (_battle.Active is { } up && _greeted != (_battle.Round, up.Id))
         {
             _greeted = (_battle.Round, up.Id);
-            _eye.Greet(_footing.At(up.Hex), settled: true);
+            _eye.Greet(_footing.At(up), settled: true);
         }
         Lap("reopen");
         // Somebody who knows of him has him in view: that is what the smoke is for.

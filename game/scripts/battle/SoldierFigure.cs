@@ -42,6 +42,8 @@ public sealed class SoldierFigure : IFigure
 
     public void WillStop(Vector3? at) => _soldier.WillStop = at;
 
+    public void Led(bool on) => _soldier.Led = on;
+
     public void Drive(Vector3 feet, float bearing, float metresPerSecond, bool crouched, double delta)
     {
         if (!_placed)

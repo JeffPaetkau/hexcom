@@ -43,6 +43,9 @@ public sealed class Actor
     /// <summary>The frame a step last moved him, so the legs stop when no step follows.</summary>
     public ulong MovedOn { get; set; }
 
+    /// <summary>He is walked by hand, at an even pace and for as long as a key is down, aside and back too.</summary>
+    public bool Led { get; set; }
+
     public bool Aiming { get; set; }
 
     /// <summary>How often he has taken aim: only the last shot of several lets him lower his weapon.</summary>
@@ -137,7 +140,7 @@ public sealed partial class Cast : Node3D
         using var part = Stalls.Of("cast.settle");
         foreach (var own in _stage.Own)
         {
-            var at = _footing.At(own.Hex);
+            var at = _footing.At(own);
             var actor = Need(own.Id, at, own.Facing);
             if (!actor.Down)
             {

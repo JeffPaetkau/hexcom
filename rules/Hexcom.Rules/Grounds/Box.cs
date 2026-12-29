@@ -47,6 +47,18 @@ internal sealed class Box
         return Math.Sqrt(a * a + b * b);
     }
 
+    /// <summary>The nearest point to one that is so far away from the box.</summary>
+    public Point Outside(Point p, double room)
+    {
+        double dx = p.X - Centre.X, dz = p.Z - Centre.Z, along = dx * Ux + dz * Uz, across = dz * Ux - dx * Uz;
+        double a = Math.Clamp(along, -HalfLength, HalfLength), b = Math.Clamp(across, -HalfThickness, HalfThickness);
+        double x = along - a, z = across - b, away = Math.Sqrt(x * x + z * z);
+        if (away > 1e-9) (a, b) = (a + x / away * room, b + z / away * room);
+        else if (HalfLength - Math.Abs(along) < HalfThickness - Math.Abs(across)) a = Math.CopySign(HalfLength + room, along);
+        else b = Math.CopySign(HalfThickness + room, across);
+        return new Point(Centre.X + a * Ux - b * Uz, Centre.Z + a * Uz + b * Ux);
+    }
+
     /// <summary>The shares of the way from one point to another between which the line is inside the box, grown all round by a margin.</summary>
     public bool Crosses(double x0, double z0, double x1, double z1, double margin, out double enter, out double leave)
     {

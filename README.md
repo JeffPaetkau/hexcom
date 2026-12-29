@@ -37,7 +37,7 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 | L | the log |
 | Mouse | *seen with him:* he looks, 35 degrees up and down and as far round as his head goes; beyond that his body comes along, a point for 15 degrees, but never while he watches a sector. What is under the dot in the middle is what a click means: an enemy, a door, the core, the place for a grenade |
 | Alt | *seen with him:* the pointer, in the middle of the bar. Tapped it stays until something is chosen, a click goes into the picture (which does nothing else), Alt is tapped again or W, A, S or D pressed; held it is there for as long. Pages, questions and the others' turns have it by themselves |
-| W, S, A, D | *seen with him:* one step where he looks, back, or aside to the left or right, still facing his way; W held walks on until there is something to see or the points run out. A door, a low wall or a ladder asks for a second press |
+| W, S, A, D | *seen with him:* he walks where he looks, back, or aside to the left or right, two keys together between them, for as long as the key is held: he stops where it is let go, when there is something to see or when the points run out. The mouse turns him on the way. A door, a low wall or a ladder asks for a second press |
 | Q and E | *seen with him:* turn him, a tap 15 degrees for a point, held he goes on evenly |
 | Wheel, or H | *seen with him:* crouch, walk or run |
 | O, Shift+O | the next in the order of play, or the one before, as if pointed at |

@@ -91,13 +91,13 @@ public sealed partial class Playback
                 break;
             case ShotGlimpsed s:
                 if (s.StruckSoldier is { } struck && _stage.IsOurs(struck)) four.Look(struck, s.From.ToVector());
-                else if (_stage.Own.Where(o => o.InPlay).MinBy(o => At(o.Hex).DistanceTo(s.End.ToVector())) is { } near && At(near.Hex).DistanceTo(s.End.ToVector()) < 8f) four.Look(near.Id, s.From.ToVector());
+                else if (_stage.Own.Where(o => o.InPlay).MinBy(o => At(o).DistanceTo(s.End.ToVector())) is { } near && At(near).DistanceTo(s.End.ToVector()) < 8f) four.Look(near.Id, s.From.ToVector());
                 four.Stir(s.End.ToVector());
                 break;
             case GrenadeThrown g:
                 if (_stage.IsOurs(g.Soldier)) four.Look(g.Soldier, g.To.ToVector(), true);
                 else Watch(g.Soldier, g.From.ToVector());
-                foreach (var o in _stage.Own.Where(o => o.InPlay && At(o.Hex).DistanceTo(g.To.ToVector()) < 14f)) four.Look(o.Id, g.To.ToVector());
+                foreach (var o in _stage.Own.Where(o => o.InPlay && At(o).DistanceTo(g.To.ToVector()) < 14f)) four.Look(o.Id, g.To.ToVector());
                 break;
             case GrenadeBurst b:
                 four.Stir(b.Centre.ToVector());

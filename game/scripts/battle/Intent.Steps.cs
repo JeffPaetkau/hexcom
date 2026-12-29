@@ -17,7 +17,11 @@ public enum StepWay { Ahead, Left, Right, Back, TurnLeft, TurnRight }
 /// <summary>The step a key would take now, priced by the rules.</summary>
 /// <param name="Asks">What it does besides walking, which wants a second press, or null: "W again: climb over".</param>
 /// <param name="Armed">The first of the two presses has been made.</param>
-public sealed record NextStep(Hex To, StepWay Way, OrderPlan Plan, string? Asks, bool Armed);
+public sealed record NextStep(Hex To, StepWay Way, OrderPlan Plan, string? Asks, bool Armed)
+{
+    /// <summary>No step to a hex but the next metre the way he looks.</summary>
+    public bool Free { get; init; }
+}
 
 // Moving by keys, with the camera behind his head. Each press is one order of one hex; the first key held walks on until there is something to look at.
 public sealed partial class Intent
@@ -37,7 +41,7 @@ public sealed partial class Intent
     private float _roundTo;
     private ulong _sentAt;
     private readonly Course _course = new(), _beside = new();
-    private bool _holding, _walking;
+    private bool _walking;
     private (Hex To, StepWay Way, ulong At)? _armed;
     private int _wheel;
     private readonly HashSet<(int Subject, bool Noticed)> _stoppedFor = new();
@@ -119,25 +123,29 @@ public sealed partial class Intent
     private void StepKey(InputEventKey key)
     {
         if (key.Echo || WayOf(key) is not { } way) return;
+        var goes = way is not (StepWay.TurnLeft or StepWay.TurnRight);
         if (!key.Pressed)
         {
-            if (way == StepWay.Ahead) _holding = _walking = false;
+            if (goes && _down.Remove(way) && _down.Count == 0) _walking = false;
             if (way == (_turning < 0 ? StepWay.TurnLeft : StepWay.TurnRight)) _turning = 0;
             return;
         }
         if (!Keyed || _hud.PageOpen || Offer is not null || key.CtrlPressed || key.AltPressed || _stage.Active is not { } him) return;
-        (_pressed, _pressedFor) = (way, him);
-        if (way == StepWay.Ahead) _holding = true;
+        if (goes) _down.Add(way);
+        // A second key on the way only bends it; pressed while he comes to a stand it is the next walk.
+        if (!goes || !_walking) (_pressed, _pressedFor) = (way, him);
         _turning = way switch { StepWay.TurnLeft => -1, StepWay.TurnRight => 1, _ => 0 };
     }
 
     /// <summary>Once a frame: what was pressed is ordered as soon as he can be told.</summary>
     private void Walk()
     {
-        if (!Keyed || _hud.PageOpen || Offer is not null) (_pressed, _walking, _holding, _wheel, _turning) = (null, false, _holding && !_hud.PageOpen, 0, 0);
+        if (!Keyed || _hud.PageOpen || Offer is not null) (_pressed, _walking, _against, _wheel, _turning) = (null, false, false, 0, 0);
+        if (!Keyed || _hud.PageOpen) _down.Clear();
+        Stroll();
         Round();
-        _survey.Underway = _walking;
-        if (Open && !_referee.Busy && Me is { } me && (WalkLeft?.Invoke(me.Id) ?? 0) < Ahead)
+        _survey.Underway = _walking || Strolling && !_referee.Drained;
+        if (Open && !Strolling && !_referee.Busy && Me is { } me && (WalkLeft?.Invoke(me.Id) ?? 0) < Ahead)
         {
             if (_wheel != 0)
             {
@@ -151,9 +159,9 @@ public sealed partial class Intent
                 // With something else in hand the first press only puts that away.
                 if (_pressedFor != me.Id) { }
                 else if (Mode != Mode.Move) Cancel();
-                else Take(way);
+                else if (way is StepWay.TurnLeft or StepWay.TurnRight) Take(way);
+                else SetOff(way);
             }
-            else if (_walking && Mode == Mode.Move) GoOn();
             // The next slice is ordered before he has come to the end of the last, for he is to go round without a halt.
             else if ((_turning != 0 || Urge != 0) && Mode == Mode.Move && _cast.Of(me.Id) is { } turner && Math.Abs(Bearings.Difference(turner.Bearing, (float)me.Facing)) < 9f)
             {
@@ -161,7 +169,7 @@ public sealed partial class Intent
                 else if (MayTurn) Turn(me, Urge, false);
             }
         }
-        var next = Keyed && Open && !_referee.Busy && Mode == Mode.Move && Me is not null ? _armed is { } a && Of(a.Way) is { } wanted && wanted.To == a.To ? wanted : Of(StepWay.Ahead) : null;
+        var next = Keyed && Open && !_referee.Busy && Mode == Mode.Move && Me is not null ? _armed is { } a && Meant(a.Way) is { } wanted && wanted.To == a.To ? wanted : Before(Me!) : null;
         if (next == Next) return;
         Next = next;
         Version++;
@@ -176,7 +184,7 @@ public sealed partial class Intent
             Turn(me, way == StepWay.TurnLeft ? -1 : 1, true);
             return;
         }
-        if (Of(way) is not { } step)
+        if (Meant(way) is not { } step)
         {
             _armed = null;
             Refuse("no way through there");
@@ -196,7 +204,6 @@ public sealed partial class Intent
         _armed = null;
         StoppedBy = "";
         if (!Going(step)) return;
-        _walking = way == StepWay.Ahead && _holding;
     }
 
     private static string Lacking(OrderPlan plan) => plan.Far is { Short: var few } ? Survey.Short(few) : plan.Refusal!;
@@ -206,19 +213,6 @@ public sealed partial class Intent
         _armed = (step.To, step.Way, Time.GetTicksMsec());
         Sound.Instance?.Play(Cue.Tick);
         Version++;
-    }
-
-    /// <summary>The key is still down and he has arrived: one more, unless it wants asking or cannot be paid for.</summary>
-    private void GoOn()
-    {
-        if (Of(StepWay.Ahead) is not { } step) Stop("no way through there");
-        else if (!step.Plan.Allowed) Stop(Lacking(step.Plan));
-        else if (step.Asks is not null)
-        {
-            Stop(step.Asks);
-            Arm(step);
-        }
-        else Going(step);
     }
 
     /// <summary>One slice further round. What he cannot pay for ends it.</summary>
@@ -262,7 +256,7 @@ public sealed partial class Intent
     private void Stop(string why)
     {
         if (_walking) StoppedBy = why;
-        _walking = false;
+        _walking = _against = false;
         _turning = 0;
         _pressed = null;
     }
@@ -281,7 +275,7 @@ public sealed partial class Intent
         {
             case TurnBegan or TurnEnded:
                 _stoppedFor.Clear();
-                (_pressed, _walking, _armed, _turning) = (null, false, null, 0);
+                (_pressed, _walking, _armed, _turning, _against, LongRun, _asksNext) = (null, false, null, 0, false, null, null);
                 _course.Forget();
                 foreach (var own in _stage.Own) if (_cast.Of(own.Id) is { } man) (man.Even, man.TurnsOn) = (null, false);
                 break;

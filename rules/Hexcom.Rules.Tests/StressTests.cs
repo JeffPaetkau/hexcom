@@ -20,8 +20,10 @@ public class StressTests
 
     public StressTests(ITestOutputHelper output) => _out = output;
 
-    [Fact]
-    public void Nothing_impossible_happens_in_random_battles_and_nobody_knows_what_he_could_not()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Nothing_impossible_happens_in_random_battles_and_nobody_knows_what_he_could_not(bool byHand)
     {
         var range = (Environment.GetEnvironmentVariable("HEXCOM_STRESS") ?? "2-3").Split('-').Select(int.Parse).ToArray();
         var kinds = new SortedDictionary<string, int>();
@@ -30,7 +32,7 @@ public class StressTests
         {
             try
             {
-                Play(seed, kinds);
+                Play(seed, kinds, byHand);
             }
             catch (InvalidOperationException e)
             {
@@ -42,7 +44,8 @@ public class StressTests
         Assert.True(failures.Count == 0, $"{failures.Count} failed\n" + string.Join("\n", failures.Take(12)));
     }
 
-    private static void Play(int seed, SortedDictionary<string, int> kinds)
+    /// <param name="byHand">Half of those who go somewhere, on both sides, go there off the hexes.</param>
+    private static void Play(int seed, SortedDictionary<string, int> kinds, bool byHand)
     {
         var dice = new Random(seed);
         var site = Rosters.Station;
@@ -78,13 +81,13 @@ public class StressTests
 
             var me = battle.Active!;
             var view = battle.View(me.Side);
-            var order = Anything(view, me, dice);
+            var order = Anything(view, me, dice, byHand);
             var before = battle.Log.Count;
             var plan = view.Plan(order);
             if (battle.Log.Count != before) throw new InvalidOperationException($"planning {order} did something");
             if (!plan.Allowed) order = new EndTurnOrder();
 
-            var was = $"{me.Name} at {me.Hex}, facing {me.Facing:F0}, {order}";
+            var was = $"{me.Name} at {me.Where}, facing {me.Facing:F0}, {order}";
             if (!battle.Commit(order).Allowed) throw new InvalidOperationException($"{order} was planned as allowed and refused");
             audit.Check(was);
             Count(order.GetType().Name.Replace("Order", ""));
@@ -96,7 +99,7 @@ public class StressTests
     }
 
     /// <summary>One order of any kind, likelier to be one that can be done than not.</summary>
-    private static Order Anything(SideView view, Soldier me, Random dice)
+    private static Order Anything(SideView view, Soldier me, Random dice, bool byHand)
     {
         for (var tries = 0; tries < 8; tries++)
         {
@@ -115,6 +118,7 @@ public class StressTests
                 11 => new CallOrder((Channel)dice.Next(4)),
                 13 when dice.Next(4) == 0 => new ThrowOrder(view.Field.Nearest(new Point(me.Hex.Point().X + dice.Next(-12, 13), me.Hex.Point().Z + dice.Next(-12, 13))) ?? me.Hex, GrenadeKind.Smoke),
                 12 => dice.Next(6) == 0 ? new LeaveOrder() : new DeclareOrder((Activity)dice.Next(10), "for the test"),
+                14 or 15 when byHand => new StrideOrder(dice.Next(360), 0.25 * dice.Next(1, 5), (Gait)dice.Next(3), dice.Next(2) == 0),
                 _ => Somewhere(view, me, dice),
             };
             if (order is not null && view.Plan(order).Allowed) return order;

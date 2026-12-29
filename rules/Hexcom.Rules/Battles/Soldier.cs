@@ -160,7 +160,23 @@ public sealed class Soldier
 
     public Assignment Assignment { get; }
 
-    public Hex Hex { get; internal set; }
+    /// <summary>The hex he is in, or counts as being in while he stands <see cref="Free"/>. Put into another he stands where one stands there.</summary>
+    public Hex Hex
+    {
+        get => _where.Hex;
+        internal set => _where = value;
+    }
+
+    /// <summary>Where his feet are if he was walked by hand to somewhere that is no hex's own place.</summary>
+    public Spot? Free => _where.Free;
+
+    public Where Where
+    {
+        get => _where;
+        internal set => _where = value;
+    }
+
+    private Where _where;
 
     /// <summary>The compass bearing he looks along, degrees.</summary>
     public double Facing { get; internal set; }
@@ -219,6 +235,12 @@ public sealed class Soldier
 
     /// <summary>He has run this turn, and keeps less of what he has left.</summary>
     public bool Ran { get; internal set; }
+
+    /// <summary>What his walks by hand have cost him this turn, before it is rounded to points.</summary>
+    internal double Walked { get; set; }
+
+    /// <summary>Degrees he may still turn for nothing while he is walked by hand.</summary>
+    internal double Swivel { get; set; }
 
     /// <summary>Metres he has run this turn: see <see cref="PaceRules.LongRun"/>.</summary>
     public double MetresRun { get; internal set; }

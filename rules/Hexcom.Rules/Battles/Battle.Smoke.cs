@@ -15,7 +15,7 @@ public sealed partial class Battle
     private readonly HashSet<(int Soldier, int Cloud)> _sawSmoke = new();
     private int _clouds;
 
-    private OrderPlan PlanSmoke(Soldier s, ThrowOrder toss, IReadOnlyList<BlastLanding> landings, Hex from, Stance stance, int points)
+    private OrderPlan PlanSmoke(Soldier s, ThrowOrder toss, IReadOnlyList<BlastLanding> landings, Where from, Stance stance, int points)
     {
         var field = FieldOf(s.Side);
         var cloud = field.Fill(landings[0].At, Rules.Smoke.Radius, Rules.Smoke.Height);
@@ -23,7 +23,7 @@ public sealed partial class Battle
         foreach (var contact in Contacts(s.Side).Concat(Remembered(s.Side)))
         foreach (var own in InPlay.Where(o => o.Side == s.Side))
         {
-            var (hex, held) = own == s ? (from, stance) : (own.Hex, own.Stance);
+            var (hex, held) = own == s ? (from, stance) : (own.Where, own.Stance);
             var (his, ours) = (WouldLean(contact), Leans(own, contact.Place));
             var before = field.LookAt(contact.Place, contact.Stance, hex, held, his, ours).Eyes;
             if (before < Rules.Noticing.LeastExposure) continue;
@@ -91,7 +91,7 @@ public sealed partial class Battle
 
     private bool SeesCloud(Soldier observer, Cloud cloud)
     {
-        var feet = Field.Stand(observer.Hex);
+        var feet = Field.Stand(observer.Where);
         var eye = Body.Eye(feet, observer.Stance);
         if (cloud.Holds(eye)) return true;
         if (feet.DistanceTo(cloud.Centre) > Rules.Noticing.FarthestMetres || Attention(observer, cloud.Centre.Plan.Hex()) <= Rules.Noticing.RearShare) return false;
@@ -115,7 +115,7 @@ public sealed partial class Battle
 
         var idle = observer.Alertness < Alertness.Alert;
         Rouse(observer, Alertness.Wary);
-        if (!idle || observer == Active || observer.Held is not null || Bearing.Of(observer.Hex, cloud.Centre.Plan.Hex()) is not { } toward) return;
+        if (!idle || observer == Active || observer.Held is not null || Bearing.Of(observer.Where, cloud.Centre.Plan.Hex()) is not { } toward) return;
 
         var apart = Bearing.Apart(observer.Facing, toward);
         var price = observer.Stats.Costs.Turn(Rules.Prices.TurnPerSixth * apart / 60);

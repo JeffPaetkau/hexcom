@@ -13,6 +13,9 @@ public sealed record StepView
     public required Vector3 At { get; init; }
     public int? Cost { get; init; }
 
+    /// <summary>He is on his way: <see cref="Cost"/> is what the walk has come to so far, and this is what he has left. Both run with him.</summary>
+    public int? Left { get; init; }
+
     /// <summary>Why it is dearer than the step before it, in a word: "uphill". It stands behind the price.</summary>
     public string? Why { get; init; }
 
@@ -54,14 +57,14 @@ public partial class StepPart : HudPart
     protected override bool Wants(HudState s)
     {
         if (s.Step is not null) _shown = s.Step;
-        return s.Step is not null && s.Target is null && s.Phase == HudPhase.Orders;
+        return s.Step is not null && s.Target is null && (s.Phase == HudPhase.Orders || s.Step.Left is not null && s.Phase == HudPhase.Busy);
     }
 
     /// <summary>Behind the wheel and the key that do the same.</summary>
     private const float AfterKey = Pad + 43;
 
     private float PaceWide => _shown is null ? 0 : AfterKey - Pad + _shown.Paces.Sum(p => HudStyle.Width(p.Name, Strong, 15) + 16);
-    private float FirstWide => _shown is not { } v ? 0 : v.Refusal is { } no ? HudStyle.Width(no, Body, 15) : 26 + HudStyle.Width($"{v.Cost} AP", Strong, 18) + (v.Why is { } why ? 8 + HudStyle.Width(why, Body, 15) : 0) + (v.Heard is { } far ? 44 + HudStyle.Width($"{far:0.#} m", Body, 15) : 0);
+    private float FirstWide => _shown is not { } v ? 0 : v.Refusal is { } no ? HudStyle.Width(no, Body, 15) : 26 + HudStyle.Width($"{v.Cost} AP", Strong, 18) + (v.Left is null ? 0 : 8 + HudStyle.Width("100 left", Body, 15)) + (v.Why is { } why ? 8 + HudStyle.Width(why, Body, 15) : 0) + (v.Heard is { } far ? 44 + HudStyle.Width($"{far:0.#} m", Body, 15) : 0);
     private string? Word => _shown?.Asks ?? _shown?.Danger;
 
     public override void Arrange(Vector2 screen)
@@ -71,7 +74,8 @@ public partial class StepPart : HudPart
         var wide = Pad * 2 + new[] { PaceWide, FirstWide, HudStyle.Width(v.Danger ?? "", Strong, 15), HudStyle.Width(v.Asks ?? "", Strong, 15) }.Max();
         var tall = 8 + Row * ((v.Paces.Count > 1 ? 2 : 1) + (Word is null ? 0 : both ? 2 : 1));
         var spot = new Vector2(screen.X / 2, screen.Y);
-        if (Hud.Lens is { } camera && BattleHud.Put(camera, new Rect2(Vector2.Zero, screen), v.At, out var on)) spot = on;
+        // On his way it keeps its place: with the ground going by under it nobody could read it.
+        if (v.Left is null && Hud.Lens is { } camera && BattleHud.Put(camera, new Rect2(Vector2.Zero, screen), v.At, out var on)) spot = on;
         var floor = screen.Y - (Slate ? SlateFoot.Tall + 42 : 128) - tall;
         // Beside the hex and not on it: the ring on the ground is what he steps into.
         var (from, to) = (20f, screen.X - 370 - wide);
@@ -95,6 +99,11 @@ public partial class StepPart : HudPart
             var x = Pad + 26;
             this.Words(new Vector2(x, y - 1), $"{v.Cost} AP", Strong, 18, Ink);
             x += HudStyle.Width($"{v.Cost} AP", Strong, 18) + 18;
+            if (v.Left is { } left)
+            {
+                this.Words(new Vector2(x - 10, y + 1), $"{left} left", Body, 15, Soft);
+                x += 8 + HudStyle.Width("100 left", Body, 15);
+            }
             if (v.Why is { } why)
             {
                 this.Words(new Vector2(x - 10, y + 1), why, Body, 15, Soft);

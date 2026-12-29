@@ -15,7 +15,7 @@ public sealed class Audit
 {
     private readonly Battle _battle;
     private readonly List<Contact>[] _held;
-    private readonly HashSet<Hex>[] _been;
+    private readonly HashSet<Where>[] _been;
     private readonly HashSet<double>[] _faced;
     private readonly HashSet<Stance>[] _stood;
     private readonly Field _was;
@@ -26,7 +26,7 @@ public sealed class Audit
         _battle = battle;
         _was = new Field(battle.Site);
         _held = battle.Everyone.Select(_ => new List<Contact>()).ToArray();
-        _been = battle.Everyone.Select(_ => new HashSet<Hex>()).ToArray();
+        _been = battle.Everyone.Select(_ => new HashSet<Where>()).ToArray();
         _faced = battle.Everyone.Select(_ => new HashSet<double>()).ToArray();
         _stood = battle.Everyone.Select(_ => new HashSet<Stance>()).ToArray();
         Remember();
@@ -47,7 +47,7 @@ public sealed class Audit
             _been[s.Id].Clear();
             _faced[s.Id].Clear();
             _stood[s.Id].Clear();
-            _been[s.Id].Add(s.Hex);
+            _been[s.Id].Add(s.Where);
             _faced[s.Id].Add(s.Facing);
             _stood[s.Id].Add(s.Stance);
             _held[s.Id] = _battle.View(s.Side).ContactsOf(s.Id).ToList();
@@ -60,7 +60,7 @@ public sealed class Audit
         var fresh = _battle.Log.Skip(_read).ToList();
         foreach (var e in fresh)
         {
-            if (e is Stepped s) _been[s.Soldier].UnionWith(new[] { s.From, s.To });
+            if (e is Stepped s) _been[s.Soldier].UnionWith(new[] { Place(s.From, s.FromSpot), Place(s.To, s.ToSpot) });
             if (e is Stepped t) _faced[t.Soldier].Add(t.Facing);
             if (e is Turned u) _faced[u.Soldier].Add(u.To);
             if (e is StanceChanged c) _stood[c.Soldier].Add(c.Stance);
@@ -68,7 +68,7 @@ public sealed class Audit
 
         foreach (var s in _battle.Everyone)
         {
-            _been[s.Id].Add(s.Hex);
+            _been[s.Id].Add(s.Where);
             _faced[s.Id].Add(s.Facing);
         }
 
@@ -84,6 +84,9 @@ public sealed class Audit
         Remember();
     }
 
+    /// <summary>Where a step began or ended: in a hex's own place, or somewhere else.</summary>
+    private Where Place(Hex hex, Spot spot) => _battle.Field.Stand(hex) == spot ? hex : new Where(hex, spot);
+
     private static void That(bool so, string what, string complaint)
     {
         if (!so) throw new InvalidOperationException($"{complaint}\n   after {what}");
@@ -95,7 +98,7 @@ public sealed class Audit
         if (!step.KnownTo.Includes(_battle.Everyone[step.Soldier].Side)) return;
         foreach (var other in _battle.Everyone.Where(o => o.InPlay && o.Id != step.Soldier))
         {
-            var there = _battle.Field.Stand(other.Hex);
+            var there = _battle.Field.Stand(other.Where);
             if (Math.Abs(there.Y - step.ToSpot.Y) > 1.5 || Plan.DistanceTo(step.FromSpot.Plan, step.ToSpot.Plan, there.Plan) >= 0.5) continue;
             That(step.Squeezes is not null, what, $"{step} goes through {other} at {there}");
         }
@@ -124,7 +127,7 @@ public sealed class Audit
         => _been[o.Id].Any(from => _been[subject].Any(to => Line(o, from, to, _stood[subject], o.Alertness >= Alertness.Alert && (stirs || _held[o.Id].Any(h => h.Subject == subject && h.InView)))));
 
     /// <param name="watched">He is awake and had him in view already, or gets no more than a stir: then the way he faces does not matter.</param>
-    private bool Line(Soldier o, Hex from, Hex to, IEnumerable<Stance> stances, bool watched = false)
+    private bool Line(Soldier o, Where from, Where to, IEnumerable<Stance> stances, bool watched = false)
         => _faced[o.Id].Any(f => watched || Bearing.Of(from, to) is not { } b || Bearing.Apart(b, f) <= (o.Alertness >= Alertness.Alert ? 120.1 : 100.1) || Away(from, to) <= 4)
            && _stood[o.Id].Any(a => stances.Any(b => _battle.Field.Exposure(from, a, to, b, true, true) >= 0.05 || _was.Exposure(from, a, to, b, true, true) >= 0.05));
 
@@ -263,7 +266,8 @@ public sealed class Audit
             // A place he did not hold before must have come from somewhere.
             if (_held[s.Id].FirstOrDefault(h => h.Subject == c.Subject) is { } before && before.Place == c.Place) continue;
 
-            var near = _been[c.Subject].Min(h => Away(h, c.Place));
+            // Of one who stands off his hex's own place it is the hex that is held.
+            var near = _been[c.Subject].Min(h => h.Hex == c.Place ? 0 : Away(h, c.Place));
             var came = c.How switch
             {
                 // Two who bump into each other round a corner need not have had a line before they touched.
@@ -289,5 +293,5 @@ public sealed class Audit
         }
     }
 
-    private double Away(Hex a, Hex b) => _battle.Field.Stand(a).Plan.DistanceTo(_battle.Field.Stand(b).Plan);
+    private double Away(Where a, Where b) => _battle.Field.Stand(a).Plan.DistanceTo(_battle.Field.Stand(b).Plan);
 }
