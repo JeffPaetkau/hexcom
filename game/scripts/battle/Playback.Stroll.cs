@@ -89,8 +89,14 @@ public sealed partial class Playback
     private Snapshot? _later;
     private double _sinceSet;
 
-    /// <summary>Metres he has still to go of what the rules have him walk by hand; null when he is on no such walk.</summary>
-    public float? StrollLeft(int soldier) => _stroll?.Who == soldier ? _stroll.Left : null;
+    /// <summary>
+    /// Metres he has still to go of what the rules have him walk by hand. What waits behind something else counts too: he will go that far all the same, and
+    /// ordered on meanwhile he went half a metre after the key was let go.
+    /// </summary>
+    public float StrollLeft(int soldier)
+        => (_stroll?.Who == soldier ? _stroll.Left : 0) + _waiting.OfType<Stepped>().Where(s => s.Free && s.Soldier == soldier).Sum(s => Flat(s.ToSpot.ToVector() - s.FromSpot.ToVector()));
+
+    private static float Flat(Vector3 by) => new Vector2(by.X, by.Z).Length();
 
     private void Stride(Stepped s)
     {
@@ -116,7 +122,7 @@ public sealed partial class Playback
                 },
                 Finish = () =>
                 {
-                    actor.Figure.Led(false);
+                    actor.Figure.Led(actor.Led = false);
                     actor.Pace = 0;
                     _strode = s.Soldier;
                     _afoot.Remove(s.Soldier);
@@ -131,7 +137,7 @@ public sealed partial class Playback
         actor.Crouched = s.Stance == Stance.Crouching;
         actor.Wanted = (float)s.Facing;
         actor.Figure.Runs(s.Gait == Gait.Run);
-        actor.Figure.Led(true);
+        actor.Figure.Led(actor.Led = true);
         _gaits[s.Soldier] = s.Gait;
         var most = Fastest(s.Soldier, actor.Crouched, s.Gait);
         _afoot[s.Soldier] = (most, most, s.At, s.At + s.Ticks);

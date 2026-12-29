@@ -23,10 +23,15 @@ public sealed partial class HandTest
     /// <summary>Holds these keys for so long while the hand turns so many degrees a second, and says how he went.</summary>
     private async Task<(float Mean, float Least, float Most, double Off, float Stops, double Stands, float Went)> Goes(int id, Key[] keys, double seconds, float turns, string what)
     {
+        // Between the left edge of the picture, 0, and the right one, 1.
+        var (left, right) = (1f, 0f);
         var frames = new List<(double Took, Vector3 At, Vector3 Lens, float Turned)>();
         var took = GetProcessDeltaTime();
         // At this signal everything stands as the frame before left it, and so it is that one's time.
-        async Task Frame() { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); frames.Add((took, Drawn(id), _camera.Lens.GlobalPosition, _look.Heading ?? 0)); took = GetProcessDeltaTime(); }
+        async Task Frame() { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); frames.Add((took, Drawn(id), _camera.Lens.GlobalPosition, _look.Heading ?? 0)); took = GetProcessDeltaTime();
+            var head = _cast.Of(id)!.Figure.HeadTop;
+            var x = _camera.Lens.IsPositionBehind(head) ? -1 : _camera.Lens.UnprojectPosition(head).X / GetViewport().GetVisibleRect().Size.X;
+            (left, right) = (Math.Min(left, x), Math.Max(right, x)); }
         await Frame();
         var (from, ap) = (Drawn(id), _referee.View.Active!.Ap);
         foreach (var key in keys) Button(key, true);
@@ -57,8 +62,8 @@ public sealed partial class HandTest
         var lens = Speeds(f => f.Lens).Skip(skip).ToList();
         if (under.Count < 5) under = lens = new List<float> { 0 };
         var (mean, rest) = (under.Average(), Flat(Drawn(id) - let));
-        GD.Print($"free: {what}: {mean:0.00} m/s, least {100 * under.Min() / mean:0} %, most {100 * under.Max() / mean:0} %; the lens {lens.Average():0.00}, least {100 * lens.Min() / lens.Average():0} %; off after {1000 * off:0} ms, "
-            + $"goes on for {100 * rest:0} cm and stands after {1000 * stands:0} ms; {Flat(let - from):0.0} m for {ap - (_referee.View.Active?.Ap ?? 0)} points in {held:0.0} s, longest frame {1000 * frames.Take(reached).Max(f => f.Took):0} ms; {by}");
+        GD.Print($"free: {what}: {mean:0.00} m/s, least {100 * under.Min() / mean:0} %, most {100 * under.Max() / mean:0} %; the lens {lens.Average():0.00}, least {100 * lens.Min() / lens.Average():0} % at {frames.Take(skip + 1 + lens.IndexOf(lens.Min())).Sum(f => f.Took):0.0} s; off after {1000 * off:0} ms, "
+            + $"goes on for {100 * rest:0} cm and stands after {1000 * stands:0} ms; {Flat(let - from):0.0} m for {ap - (_referee.View.Active?.Ap ?? 0)} points in {held:0.0} s, his head at {left:0.00} to {right:0.00} of the picture, longest frame {1000 * frames.Take(reached).Max(f => f.Took):0} ms; {by}");
         return (mean, under.Min() / mean, under.Max() / mean, off, rest, stands, Flat(let - from));
     }
 
@@ -72,13 +77,22 @@ public sealed partial class HandTest
         _intent.SetPace(Gait.Walk);
         await Facing(me, Roomy(me, 0).Bearing);
         var n = 0;
+        var held = Array.Empty<Key>();
         foreach (var (keys, seconds, spin) in new[]
                  {
-                     (Array.Empty<Key>(), 0.5, 0f), (new[] { Key.W }, 2.5, 0f), (Array.Empty<Key>(), 1.0, 0f), (new[] { Key.W }, 2.5, 45f), (new[] { Key.W, Key.D }, 1.5, 0f), (new[] { Key.D }, 1.2, 0f),
+                     (Array.Empty<Key>(), 0.5, 0f), (new[] { Key.W }, 2.5, 0f), (Array.Empty<Key>(), 1.0, 0f), (new[] { Key.W }, 2.5, 45f), (new[] { Key.W, Key.D }, 1.0, 0f), (Array.Empty<Key>(), 0.5, 0f), (new[] { Key.D }, 1.2, 0f),
                      (Array.Empty<Key>(), 0.8, 0f), (new[] { Key.S }, 1.5, 0f), (Array.Empty<Key>(), 0.6, 0f), (new[] { Key.A }, 1.2, 0f), (new[] { Key.W }, 1.2, -60f), (Array.Empty<Key>(), 0.5, 0f),
                  })
         {
-            foreach (var key in keys) Button(key, true);
+            // The rest of it is another man's, with all his points; that his turn comes is left out.
+            if (keys is [Key.D])
+            {
+                await Next();
+                await Facing(_referee.View.Active!, Roomy(_referee.View.Active!, 90).Bearing - 90);
+            }
+            foreach (var key in held.Except(keys)) Button(key, false);
+            foreach (var key in keys.Except(held)) Button(key, true);
+            held = keys;
             for (var i = 0; i < seconds * 60; i++)
             {
                 if (spin != 0) Turned(spin / 60);
@@ -87,7 +101,6 @@ public sealed partial class HandTest
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 GetViewport().GetTexture().GetImage().SaveJpg(System.IO.Path.Combine(_folder, $"free-{n / 4:000}-{(keys.Length == 0 ? "still" : string.Join("", keys))}.jpg"), 0.9f);
             }
-            foreach (var key in keys) Button(key, false);
         }
         GD.Print($"free: film of {n / 60.0:0.0} s; {_intent.StoppedBy}");
     }
@@ -105,7 +118,7 @@ public sealed partial class HandTest
     {
         await Frames(90);
         Check("the mouse looks", _look.Caught);
-        foreach (var (off, spin, pace) in new[] { (0f, 0f, Gait.Crouched), (5f, 0f, Gait.Walk), (15f, 0f, Gait.Walk), (25f, 0f, Gait.Walk), (0f, 40f, Gait.Walk), (0f, -90f, Gait.Walk), (15f, 0f, Gait.Run) })
+        foreach (var (off, spin, pace) in OS.GetCmdlineUserArgs().Contains("--free-keys") ? System.Array.Empty<(float, float, Gait)>() : new[] { (0f, 0f, Gait.Crouched), (5f, 0f, Gait.Walk), (15f, 0f, Gait.Walk), (25f, 0f, Gait.Walk), (0f, 40f, Gait.Walk), (0f, -90f, Gait.Walk), (15f, 0f, Gait.Run) })
         {
             var me = _referee.View.Active!;
             _intent.SetPace(pace);

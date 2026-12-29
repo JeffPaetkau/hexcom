@@ -28,11 +28,12 @@ public sealed partial class Intent
     private int _from;
     private ulong _triedAt;
     private OrderPlan? _judged;
+    private int? _owes;
     private StepWay? _asksNext;
     private ulong _longRunAt;
 
     /// <summary>Metres the picture has still to show of his walk, and whether nothing but that and what is known already waits to be shown.</summary>
-    public Func<int, float?>? StrollLeft { get; init; }
+    public Func<int, float>? StrollLeft { get; init; }
     public Func<int, bool>? MayGoOn { get; init; }
 
     /// <summary>He is on a walk by hand, which goes on or is just coming to its end.</summary>
@@ -184,6 +185,17 @@ public sealed partial class Intent
     {
         if (!Strolling)
         {
+            // A question came in between. The rules take the walk for the same one until they are told it is over, and would not ask a guard again about the next.
+            if (_owes is { } whose && Open && !_referee.Busy && Offer is null)
+            {
+                _owes = null;
+                if (Me?.Id == whose)
+                {
+                    Shut();
+                    _referee.Submit(new HaltOrder());
+                    return;
+                }
+            }
             if (_asksNext is { } way && Open && !_referee.Busy)
             {
                 _asksNext = null;
@@ -200,7 +212,7 @@ public sealed partial class Intent
 
         if (_stage.Active is not { } id || Offer is not null)
         {
-            (Strolling, _walking) = (false, false);
+            (Strolling, _walking, _owes) = (false, false, _stage.Active);
             return;
         }
         if (!_referee.Drained) return;
@@ -224,9 +236,11 @@ public sealed partial class Intent
         if (_walking && Keys is { } off && MayGoOn?.Invoke(id) != false)
         {
             var left = StrollLeft?.Invoke(id) ?? 0;
-            if (left > (_survey.Gait == Gait.Run ? RunsLead : Lead) - Piece + 1e-3f) return;
+            // By the pace of this piece: told to run he still walks aside.
+            var next = Piecewise(_referee.Battle.Active, off);
+            if (left > (next.Gait == Gait.Run ? RunsLead : Lead) - Piece + 1e-3f) return;
             if (Open) Shut();
-            _referee.Stride(Piecewise(_referee.Battle.Active, off), _far);
+            _referee.Stride(next, _far);
             return;
         }
         // Something waits to be seen: whether it stops him is said when it is.
