@@ -425,7 +425,8 @@ public sealed partial class Battle
     {
         var arc = ThrowAt(FieldOf(thrower.Side), thrower.Hex, thrower.Stance, aimed) ?? new ThrowPlan(Body.Eye(Field.Stand(thrower.Hex), Stance.Standing), Rules.Grenades.Peaks[0], false);
         var landed = Lands(Field, arc, aimed, Smear(aimed, Metres(thrower.Hex, aimed) * Rules.Grenades.Scatter)).At;
-        thrower.Facing = Bearing.Of(thrower.Hex, landed) ?? thrower.Facing;
+        // Where he meant it to go, and not where it bounced to: that may be behind him.
+        thrower.Facing = Bearing.Of(thrower.Hex, aimed) ?? thrower.Facing;
         Note(new GrenadeThrown(thrower.Id, arc.From, Field.Stand(landed), arc.Peak, 10, kind) { Leaning = arc.Leans }, Audience(thrower), at - 10);
         return landed;
     }

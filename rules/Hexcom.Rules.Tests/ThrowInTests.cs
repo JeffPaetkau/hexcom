@@ -86,6 +86,24 @@ public class ThrowInTests
     }
 
     [Fact]
+    public void After_a_throw_he_faces_where_he_aimed_and_not_where_it_came_down()
+    {
+        var astray = 0;
+        for (var far = 8; far <= 18; far++)
+        {
+            var battle = AtTheDoor(Hut(open: false), Guard(-20, 20, 180));
+            var aimed = At(battle, 2.7, -far);
+            battle.Commit(new ThrowOrder(aimed, GrenadeKind.Smoke));
+            Settle(battle);
+            var landed = battle.View(Side.Player).EventsFrom(0).OfType<GrenadeThrown>().Single().To.Plan;
+            if (landed.DistanceTo(aimed.Point()) > 0.5) astray++;
+            Assert.Equal(Bearing.Of(battle.Everyone[0].Hex, aimed)!.Value, battle.Everyone[0].Facing, 3);
+        }
+
+        Assert.True(astray > 0, "every one came down where it was aimed: this tests nothing");
+    }
+
+    [Fact]
     public void Smoke_thrown_in_stays_in()
     {
         var battle = AtTheDoor(Hut(open: false), Guard(-20, 20, 180));

@@ -529,7 +529,8 @@ public sealed partial class HandTest : Node
         GD.Print($"hand: {_ticks} shots marked at whoever fired, {_winds} by the wind alone");
         GD.Print($"hand: {_watchers} said to see him there, {_earlier} times one seen earlier, {_somebodies} times somebody not made out");
         GD.Print($"hand: {_step} steps, {_failed} failed");
-        _leave(_failed > 0 ? 4 : 0);
+        // A test that did nothing has tested nothing.
+        _leave(_failed > 0 || _step == 0 && !OS.GetCmdlineUserArgs().Contains("--film-knife") ? 4 : 0);
     }
 
     /// <summary>A place some steps away that leaves him points over, out of anybody's way.</summary>

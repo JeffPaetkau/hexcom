@@ -69,7 +69,7 @@ public partial class HandTest
         // Each side is told of it, so the log has it twice.
         moved = moved.Where((open, i) => i == 0 || moved[i - 1] != open).ToList();
         Check("a click opens it, throws and shuts it", log.OfType<GrenadeThrown>().Count(g => g.Soldier == me.Id && g.Kind == kind) == 1 && moved is [true, false] && !battle.Field.IsOpen(door.Id), $"{string.Join(", ", log.Select(e => e.GetType().Name))}");
-        Check("for the price told", Left() == left - 1 && (me.Ap == ap - plan.Cost || _referee.View.Active != me), $"{ap} - {plan.Cost} = {me.Ap}, {Left()} of {left}");
+        Check("for the price told", Left() == left - 1 && (me.Ap == ap - plan.Cost || _referee.View.Active != me), $"{ap} - {plan.Cost} = {me.Ap}, {Left()} of {left}; {string.Join("; ", log)}");
         await Film($"door-{id}-after");
     }
 }
