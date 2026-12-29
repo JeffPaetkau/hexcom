@@ -12,9 +12,9 @@ namespace Hexcom.Rules.Tests;
 /// <summary>The knife, the silenced pistol, gas, and the moment in which a guard who has seen somebody can still be stopped.</summary>
 public class QuietTests
 {
-    private static Hex At(Battle battle, double x, double z) => battle.Field.Nearest(new Point(x, z))!.Value;
+    internal static Hex At(Battle battle, double x, double z) => battle.Field.Nearest(new Point(x, z))!.Value;
 
-    private static void Settle(Battle battle, ReactionAction guards = ReactionAction.Hold)
+    internal static void Settle(Battle battle, ReactionAction guards = ReactionAction.Hold)
     {
         while (battle.Window is { } window)
         {
@@ -24,13 +24,13 @@ public class QuietTests
         }
     }
 
-    private static RosterEntry Ours(double x, double z, double facing, string name = "Ours", int initiative = 20)
+    internal static RosterEntry Ours(double x, double z, double facing, string name = "Ours", int initiative = 20)
         => Rosters.Ours(new Point(x, z), facing, Armoury.ServiceRifle, name: name, initiative: initiative) with { Sidearm = Armoury.QuietPistol, SidearmMagazines = 1, Gases = 1, Stance = Stance.Crouching };
 
-    private static RosterEntry Guard(double x, double z, double facing, Alertness alertness = Alertness.Relaxed, string name = "Theirs", int initiative = 1)
+    internal static RosterEntry Guard(double x, double z, double facing, Alertness alertness = Alertness.Relaxed, string name = "Theirs", int initiative = 1)
         => Rosters.Theirs(new Point(x, z), facing, Armoury.ServiceRifle, alertness, initiative, name) with { Stats = new SoldierStats { Initiative = initiative, HitPoints = 26 } };
 
-    private static Battle On(Site site, RuleBook? rules, params RosterEntry[] who) => new(site, who, 1, rules);
+    internal static Battle On(Site site, RuleBook? rules, params RosterEntry[] who) => new(site, who, 1, rules);
 
     /// <summary>Has him looked at long enough to be read: the squad knows what he is and how awake.</summary>
     private static void Study(Battle battle, int him = 1)
@@ -233,7 +233,7 @@ public class QuietTests
     // ---- gas ----
 
     /// <summary>A hut four metres square with a door in its west wall, and somebody of ours outside it.</summary>
-    private static Site Hut(bool open) => Plans.Empty(30,
+    internal static Site Hut(bool open) => Plans.Empty(30,
         new Wall("n", new(4, -2), new(8, -2), 2.6, Matter.Solid, Building: "hut"), new Wall("s", new(4, 2), new(8, 2), 2.6, Matter.Solid, Building: "hut"), new Wall("e", new(8, -2), new(8, 2), 2.6, Matter.Solid, Building: "hut"),
         new Wall("w1", new(4, -2), new(4, -0.7), 2.6, Matter.Solid, Building: "hut"), new Wall("w2", new(4, 0.7), new(4, 2), 2.6, Matter.Solid, Building: "hut")) with
     {

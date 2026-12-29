@@ -73,6 +73,9 @@ public sealed partial class Battle
             case ThrowOrder toss:
                 return PlanThrow(s, toss, s.Hex, s.Stance, s.Ap);
 
+            case ThrowInOrder toss:
+                return PlanThrowIn(s, toss);
+
             case DoorOrder door:
                 if (Site.Doors.All(d => d.Id != door.DoorId)) return No(order, "No such door");
                 if (Field.ToDoor(door.DoorId, Field.Stand(s.Hex).Plan) > Rules.Mission.Reach) return No(order, "Too far away");
@@ -255,40 +258,48 @@ public sealed partial class Battle
     }
 
     /// <param name="from">Where he throws from, as he stands there, with so many points: where he is, or where he may be going.</param>
-    private OrderPlan PlanThrow(Soldier s, ThrowOrder toss, Hex from, Stance stance, int points)
+    /// <param name="door">Thrown in through this one, which stands open while it flies and is shut when it goes off.</param>
+    private OrderPlan PlanThrow(Soldier s, ThrowOrder toss, Hex from, Stance stance, int points, string? door = null)
     {
+        var field = FieldOf(s.Side);
+        T Flying<T>(Func<T> what) => door is null ? what() : field.Suppose(door, true, what);
         var smoke = toss.Kind == GrenadeKind.Smoke;
         var (left, none) = toss.Kind switch { GrenadeKind.Smoke => (s.Smokes, "No smoke left"), GrenadeKind.Gas => (s.Gases, "No gas"), _ => (s.Grenades, "No grenades") };
         if (left <= 0) return No(toss, none);
         var metres = Metres(from, toss.At);
         if (metres > Rules.Grenades.Reach) return No(toss, $"Too far to throw by {Math.Ceiling(metres - Rules.Grenades.Reach):0} m");
         if (!Field.CanStand(toss.At)) return No(toss, "Nowhere for it to land");
-        if (ThrowAt(FieldOf(s.Side), from, stance, toss.At) is not { } arc) return No(toss, ThrowRefusal(FieldOf(s.Side), from, toss.At));
+        if (Flying(() => ThrowAt(field, from, stance, toss.At)) is not { } arc) return No(toss, Flying(() => ThrowRefusal(field, from, toss.At)));
 
-        var landings = Landings(FieldOf(s.Side), metres, arc, toss.At);
-        if (toss.Kind == GrenadeKind.Gas) return PlanGas(s, toss, landings, from, points) with { Throw = arc };
-        if (smoke) return PlanSmoke(s, toss, landings, from, stance, points) with { Throw = arc };
-
+        var landings = Flying(() => Landings(field, metres, arc, toss.At));
         var victims = new List<BlastVictim>();
-        foreach (var v in _everyone)
-        {
-            // Of the others whoever his side still counts, and not whoever is still alive: it may not know.
-            if (v.Side == s.Side) { if (v.InPlay) Add(v, v == s ? from : v.Hex, v == s ? stance : v.Stance, v.HitPoints, 1, 0); }
-            else if (ContactOf(s.Side, v) is { Rung: >= Rung.Searching } c) Add(v, c.Place, c.Stance, HealthSeen(v), StillThere(c), c.RoundsOld);
-        }
+        return door is null ? GoingOff() : field.Suppose(door, false, GoingOff);
 
-        var plan = Priced(s, toss, s.Stats.Costs.Handle(Rules.Grenades.Ap), Hearers(s, toss.At, Rules.Noise.Blast, loud: true), points);
-        return plan with
+        OrderPlan GoingOff()
         {
-            Throw = arc,
-            Blast = new BlastPlan(toss.At, Rules.Grenades.Radius, metres * Rules.Grenades.Scatter, victims, landings),
-            Warning = victims.Where(v => _everyone[v.Soldier].Side == s.Side).Select(v => (double?)v.Chance).Max() switch
+            if (toss.Kind == GrenadeKind.Gas) return PlanGas(s, toss, landings, from, points) with { Throw = arc };
+            if (smoke) return PlanSmoke(s, toss, landings, from, stance, points) with { Throw = arc };
+
+            foreach (var v in _everyone)
             {
-                >= 0.5 => "One of ours is too close",
-                > 0 => "One of ours could be caught",
-                _ => landings.Where(l => l.FallsShort).Sum(l => l.Chance) >= 0.1 ? "It may catch on something and fall short" : null,
-            },
-        };
+                // Of the others whoever his side still counts, and not whoever is still alive: it may not know.
+                if (v.Side == s.Side) { if (v.InPlay) Add(v, v == s ? from : v.Hex, v == s ? stance : v.Stance, v.HitPoints, 1, 0); }
+                else if (ContactOf(s.Side, v) is { Rung: >= Rung.Searching } c) Add(v, c.Place, c.Stance, HealthSeen(v), StillThere(c), c.RoundsOld);
+            }
+
+            var plan = Priced(s, toss, s.Stats.Costs.Handle(Rules.Grenades.Ap), Hearers(s, toss.At, Rules.Noise.Blast, loud: true), points);
+            return plan with
+            {
+                Throw = arc,
+                Blast = new BlastPlan(toss.At, Rules.Grenades.Radius, metres * Rules.Grenades.Scatter, victims, landings),
+                Warning = victims.Where(v => _everyone[v.Soldier].Side == s.Side).Select(v => (double?)v.Chance).Max() switch
+                {
+                    >= 0.5 => "One of ours is too close",
+                    > 0 => "One of ours could be caught",
+                    _ => landings.Where(l => l.FallsShort).Sum(l => l.Chance) >= 0.1 ? "It may catch on something and fall short" : null,
+                },
+            };
+        }
 
         void Add(Soldier v, Hex at, Stance stance, int left, double there, int old)
         {
@@ -458,7 +469,7 @@ public sealed partial class Battle
 
         // While he is at it, what the others had begun goes on. It may be the end of him.
         LetGo(s, order);
-        if (order is not (EndTurnOrder or DeclareOrder or MoveOrder or WithdrawOrder)) Overtake(done - 1);
+        if (order is not (EndTurnOrder or DeclareOrder or MoveOrder or ThrowInOrder or WithdrawOrder)) Overtake(done - 1);
         if (!s.InPlay)
         {
             Run(new Running(s, Clock, Array.Empty<PathStep>()));
@@ -540,23 +551,12 @@ public sealed partial class Battle
 
             case ThrowOrder toss:
                 Clock = done;
-                if (toss.Kind == GrenadeKind.Smoke)
-                {
-                    s.Smokes--;
-                    Smoke(s, toss.At, done);
-                    break;
-                }
-
-                if (toss.Kind == GrenadeKind.Gas)
-                {
-                    s.Gases--;
-                    LetOffGas(s, toss.At, done);
-                    break;
-                }
-
-                s.Grenades--;
-                Burst(s, toss.At, done);
+                GoesOff(s, toss.Kind, LetsFly(s, toss.At, toss.Kind, done), done);
                 break;
+
+            case ThrowInOrder toss:
+                ThrowIn(s, toss, plan.In!);
+                return;
 
             case DoorOrder door:
                 Clock = done;
