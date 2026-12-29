@@ -15,7 +15,7 @@ public abstract partial class HudScreen : HudPart
     protected readonly List<string> Stops = new();
 
     /// <summary>The button the keys are on, so that arrows and Enter do all the mouse does.</summary>
-    protected string? Focus;
+    protected internal string? Focus;
 
     protected HudScreen() => Slide = Vector2.Zero;
 
@@ -934,12 +934,14 @@ public partial class PauseScreen : HudScreen
             ("Space", "Do it"),
             ("Esc / Right-click", "Back out"),
             ("Tab", "Next target"),
+            ("O", "Next in the order of play"),
             ("Bksp", "End turn"),
         }),
         ("Reactions", new[]
         {
             ("Space", "Take the suggested answer"),
             ("1 – 9", "Take another"),
+            ("Tab", "Look at the next one first"),
             ("Esc", "Hold fire"),
         }),
         ("Looking", new[]
@@ -957,10 +959,10 @@ public partial class PauseScreen : HudScreen
         }),
         ("Behind his head", new[]
         {
-            ("Mouse", "He looks; Alt held: the pointer"),
+            ("Mouse", "He looks; Alt, tap or hold: the pointer"),
             ("W A S D", "A step as he looks; W walks on"),
             ("Q  E", "He turns: tap or hold"),
-            ("Wheel", "Crouch, walk, run"),
+            ("Wheel, H", "Crouch, walk, run"),
         }),
         ("The same by letter", new[]
         {

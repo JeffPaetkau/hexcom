@@ -57,7 +57,10 @@ public partial class StepPart : HudPart
         return s.Step is not null && s.Target is null && s.Phase == HudPhase.Orders;
     }
 
-    private float PaceWide => _shown is null ? 0 : 22 + _shown.Paces.Sum(p => HudStyle.Width(p.Name, Strong, 15) + 16);
+    /// <summary>Behind the wheel and the key that do the same.</summary>
+    private const float AfterKey = Pad + 43;
+
+    private float PaceWide => _shown is null ? 0 : AfterKey - Pad + _shown.Paces.Sum(p => HudStyle.Width(p.Name, Strong, 15) + 16);
     private float FirstWide => _shown is not { } v ? 0 : v.Refusal is { } no ? HudStyle.Width(no, Body, 15) : 26 + HudStyle.Width($"{v.Cost} AP", Strong, 18) + (v.Why is { } why ? 8 + HudStyle.Width(why, Body, 15) : 0) + (v.Heard is { } far ? 44 + HudStyle.Width($"{far:0.#} m", Body, 15) : 0);
     private string? Word => _shown?.Asks ?? _shown?.Danger;
 
@@ -111,7 +114,8 @@ public partial class StepPart : HudPart
         var wheel = new Rect2(Pad, y + 2, 11, 16);
         this.Outline(wheel, Faint);
         DrawRect(new Rect2(wheel.GetCenter().X - 1, y + 5, 2, 5), Soft);
-        var from = Pad + 22;
+        this.Key(new Vector2(Pad + 17, y + 1), "H", Faint, 18);
+        var from = AfterKey;
         foreach (var (id, name) in v.Paces)
         {
             var wide = HudStyle.Width(name, Strong, 15);

@@ -36,10 +36,12 @@ It opens fullscreen on the primary monitor, on a briefing. The seed is printed; 
 | Z | how far he can shoot and see, from here or from the end of the move pointed at: a tap switches it, or hold it |
 | L | the log |
 | Mouse | *seen with him:* he looks, 35 degrees up and down and as far round as his head goes; beyond that his body comes along, a point for 15 degrees, but never while he watches a sector. What is under the dot in the middle is what a click means: an enemy, a door, the core, the place for a grenade |
-| Alt, held | *seen with him:* the pointer, for the bar and the order of turns. Pages, questions and the others' turns have it by themselves |
+| Alt | *seen with him:* the pointer, in the middle of the bar. Tapped it stays until something is chosen, a click goes into the picture (which does nothing else), Alt is tapped again or W, A, S or D pressed; held it is there for as long. Pages, questions and the others' turns have it by themselves |
 | W, S, A, D | *seen with him:* one step where he looks, back, or aside to the left or right, still facing his way; W held walks on until there is something to see or the points run out. A door, a low wall or a ladder asks for a second press |
 | Q and E | *seen with him:* turn him, a tap 15 degrees for a point, held he goes on evenly |
-| Wheel | *seen with him:* crouch, walk or run |
+| Wheel, or H | *seen with him:* crouch, walk or run |
+| O, Shift+O | the next in the order of play, or the one before, as if pointed at |
+| Tab, during a question | the next answer, as if pointed at; Space gives it |
 | W A S D, arrows, screen edges, middle drag | *from above:* pan |
 | Q and E, right drag; wheel | *from above:* turn the camera; zoom |
 | Home, F | back to the soldier |
@@ -67,7 +69,7 @@ bash run.sh 60 --scenario firefight --shot E:/somewhere/out.png      # one momen
 bash run.sh 280 --auto --seed 11 --shot-every 1 --shots E:/somewhere # a bot plays, a picture each second
 bash run.sh 110 headless --auto --seed 11                            # a whole match in seconds, no window
 bash run.sh 75 --scenario firefight --auto --size 4k --measure       # frame times and hitches; --trials finds what costs them, --stalls (with --auto --read 6: a raid from the briefing) says what was in every frame over 25 ms, and how long the loading took
-bash run.sh 60 --scenario shot --seed 3 --hand-test                  # made-up mouse and keys through a turn (or headless, in about four minutes; there only with --camera-watch are shots shown and checked); with --scenario round: a grenade past a corner; with --behind-test: seeing with the soldier; with --step-test instead: walking him by keys (and --over: over walls and through doors), with --ride-test: how evenly the picture moves while he walks (drawn only; --ride-every with --fixed-fps 60: each frame of it, cut round his head), with --four-test: the four views
+bash run.sh 60 --scenario shot --seed 3 --hand-test                  # made-up mouse and keys through a turn (or headless, in about four minutes; there only with --camera-watch are shots shown and checked); with --scenario round: a grenade past a corner; with --behind-test: seeing with the soldier; with --step-test instead: walking him by keys (and --over: over walls and through doors), with --ride-test: how evenly the picture moves while he walks (drawn only; --ride-every with --fixed-fps 60: each frame of it, cut round his head), with --four-test: the four views, with --keys-test: the pointer by Alt, and everything by key, with --keys-test: the pointer by Alt, and everything by key
 bash run.sh 88 --scenario start --behind --no-hud --size 4k --settle 3 --focus -0.2,-8.2 --yaw 277 --air-test --shots E:/somewhere   # what light in the air costs, one view and four, whoever is up standing there; fire after --air-test: with somebody shooting; --other x,z: one of theirs stands there
 bash run.sh 60 --auto --scenario firefight --sound-check             # what is playing, printed; nothing is heard
 bash tools/sound/test.sh shots/raid.wav                                 # a minute of a raid to listen to; --with-him: what one of ours hears
