@@ -38,6 +38,12 @@ public sealed partial class Battle
             case MoveOrder move:
                 return PlanMove(s, move);
 
+            case StrideOrder stride:
+                return PlanStride(s, stride);
+
+            case HaltOrder:
+                return _byHand?.Who != s ? No(order, "He is not walking") : Yes(order, 0);
+
             case TurnOrder turn:
                 var angle = Bearing.Apart(s.Facing, turn.Bearing);
                 return angle < 1 ? No(order, "Already facing that way") : Yes(order, costs.Turn(prices.TurnPerSixth * angle / 60));
@@ -79,6 +85,7 @@ public sealed partial class Battle
             case DoorOrder door:
                 if (Site.Doors.All(d => d.Id != door.DoorId)) return No(order, "No such door");
                 if (Field.ToDoor(door.DoorId, Field.Stand(s.Where).Plan) > Rules.Mission.Reach) return No(order, "Too far away");
+                if (FieldOf(s.Side).IsOpen(door.DoorId) && _everyone.Any(o => o.InPlay && o.Free is { } feet && Field.ToDoor(door.DoorId, feet.Plan) < InTheDoorway)) return No(order, "Somebody stands in the doorway");
                 var kick = FieldOf(s.Side).IsLocked(door.DoorId) && s.Side == Side.Player;
                 var opens = !FieldOf(s.Side).IsOpen(door.DoorId);
                 var through = Yes(order, costs.Handle(kick ? prices.KickDoor : prices.Door), Hearers(s, s.Where, kick ? Rules.Noise.Kick : Rules.Noise.Door));
@@ -136,7 +143,7 @@ public sealed partial class Battle
 
     private OrderPlan PlanMove(Soldier s, MoveOrder move)
     {
-        if (move.To == s.Hex) return No(move, "Already there");
+        if (move.To == s.Hex && s.Free is null) return No(move, "Already there");
         if (!Field.CanStand(move.To)) return No(move, "Nobody can stand there");
         if (Fallen(move.To) is { } lies && KnownFallen(s.Side, lies)) return No(move, "Somebody lies there");
 
@@ -147,13 +154,19 @@ public sealed partial class Battle
         if (steps.Count == 0)
             return Standing(move.To) is { } there && (there.Side == s.Side || InViewOf(s.Side, there)) ? No(move, "Somebody is there") : TooFar(s, move);
 
+        return Going(s, move, move, steps);
+    }
+
+    /// <summary>What a way comes to, by hexes or by hand.</summary>
+    private OrderPlan Going(Soldier s, Order order, MoveOrder move, IReadOnlyList<PathStep> steps)
+    {
         var (stance, stanceAfter) = (StanceCost(s, move.Gait), StanceOf(move.Gait));
         var spotted = new List<Spotted>();
         var shots = ShotsAfter(s, steps, move, stanceAfter, out var facing);
 
         // How he ends up facing matters to who sees him there: he may be putting his head out.
         var ends = steps.Take(steps.Count - 1).Append(steps[^1] with { Facing = facing }).ToList();
-        var plan = Priced(s, move, steps[^1].Tick, WitnessesOf(s, ends, move.Gait, spotted), s.Ap, runs: move.Gait == Gait.Run);
+        var plan = Priced(s, order, steps[^1].Tick, WitnessesOf(s, ends, move.Gait, spotted), s.Ap, runs: move.Gait == Gait.Run);
         return plan with
         {
             CouldFire = FiredAtBy(s, ends, stanceAfter, spotted),
@@ -180,7 +193,7 @@ public sealed partial class Battle
     private IReadOnlyList<PathStep> StepsTo(Soldier s, Hex to, Gait gait, int budget)
     {
         var ways = WaysOf(s, gait, budget, throughGas: InKnownGas(s.Side, to));
-        return ways.Has(to) ? ways.PathTo(to, s.Facing, StanceCost(s, gait)) : Array.Empty<PathStep>();
+        return ways.Has(to) ? FromWhereHeStands(s, gait, ways.PathTo(to, s.Facing, StanceCost(s, gait) + HomeCost(s, gait))) : Array.Empty<PathStep>();
     }
 
     /// <summary>Where whoever is up has run into somebody this turn. He knows it now, seen or not, and does not try it again.</summary>
@@ -197,14 +210,14 @@ public sealed partial class Battle
         var key = (s.Id, s.Hex, gait, throughGas ? budget : -1 - budget);
         if (_ways.TryGetValue(key, out var known)) return known;
 
-        var closed = _everyone.Where(o => o.InPlay && o.Side != s.Side && InViewOf(s.Side, o)).Select(o => o.Hex).ToHashSet();
+        var seen = _everyone.Where(o => o.InPlay && o.Side != s.Side && InViewOf(s.Side, o)).ToList();
+        var closed = seen.SelectMany(HexesOf).ToHashSet();
         if (s == Active) closed.UnionWith(_ranInto);
         if (!throughGas) closed.UnionWith(_gas.Where(g => _knowsGas.Contains((s.Side, g.Key))).SelectMany(g => g.Value.Covers));
-        var friends = Friends(s).Select(f => new Occupant(f.Id, f.Hex)).ToList();
+        var friends = Friends(s).SelectMany(f => HexesOf(f).Select(h => new Occupant(f.Id, h, f.Free))).ToList();
         var fallen = _everyone.Where(o => o.Down && KnownFallen(s.Side, o)).Select(o => new Occupant(o.Id, o.Hex)).ToList();
-        var rate = s.Stats.Costs.Movement * Rules.Moving.At(gait) * (s.CarriesCore ? Rules.Moving.Carrying : 1);
-        var walker = new Walker(rate, s.Stats.Costs.Handle(Rules.Prices.Door), Keys: s.Side == Side.Hostile);
-        return _ways[key] = FieldOf(s.Side).Explore(s.Hex, budget - StanceCost(s, gait), walker, closed, friends, fallen);
+        var walker = new Walker(RateOf(s, gait), s.Stats.Costs.Handle(Rules.Prices.Door), Keys: s.Side == Side.Hostile);
+        return _ways[key] = FieldOf(s.Side).Explore(s.Hex, budget - StanceCost(s, gait) - HomeCost(s, gait), walker, closed, friends, fallen, seen.Any(o => o.Free is not null) ? closed.Select(h => FieldOf(s.Side).Stand(h)).Concat(seen.Select(o => o.Free).OfType<Spot>()).ToList() : null);
     }
 
     private OrderPlan PlanFire(Soldier s, FireOrder fire)
@@ -461,6 +474,7 @@ public sealed partial class Battle
         s.Ap -= plan.Cost;
         if (order is not (EndTurnOrder or DeclareOrder)) s.Watches = null;
         _startled.Clear();
+        if (order is not (StrideOrder or DeclareOrder)) Halt();
         Carry(s, order, plan);
         Flush();
         return plan;
@@ -472,7 +486,7 @@ public sealed partial class Battle
 
         // While he is at it, what the others had begun goes on. It may be the end of him.
         LetGo(s, order);
-        if (order is not (EndTurnOrder or DeclareOrder or MoveOrder or ThrowInOrder or WithdrawOrder)) Overtake(done - 1);
+        if (order is not (EndTurnOrder or DeclareOrder or MoveOrder or StrideOrder or HaltOrder or ThrowInOrder or WithdrawOrder)) Overtake(done - 1);
         if (!s.InPlay)
         {
             Run(new Running(s, Clock, Array.Empty<PathStep>()));
@@ -502,6 +516,13 @@ public sealed partial class Battle
                 if (plan.Move!.StanceCost > 0) TakeStance(s, StanceOf(plan.Move.Gait), plan.Move.StanceCost);
                 if (plan.Move.Gait == Gait.Run) s.Ran = s.Winded = true;
                 Run(new Running(s, Clock, plan.Move.Steps) { Gait = plan.Move.Gait, Had = had, Seen = had is null ? null : new HashSet<int>(had) });
+                return;
+
+            case StrideOrder stride:
+                Stride(s, stride, plan.Move!);
+                return;
+
+            case HaltOrder:
                 return;
 
             case TurnOrder turn:

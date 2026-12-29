@@ -46,7 +46,10 @@ public sealed partial class Battle
         /// <summary>For an ambush: who gave the signal. The answers are then his own side's.</summary>
         public Soldier? Springer;
 
-        public readonly HashSet<int> Asked = new();
+        /// <summary>He is walked by hand, and this is a piece of it.</summary>
+        public bool ByHand;
+
+        public HashSet<int> Asked { get; init; } = new();
         public readonly List<Pending> Pending = new();
 
         public bool Walking => !Stopped && At + 1 < Steps.Count;
@@ -134,7 +137,7 @@ public sealed partial class Battle
         {
             TurnToNewcomer(run);
             PickOut(run.Subject);
-            Note(new MoveEnded(run.Subject.Id, run.Subject.Hex), Audience(run.Subject));
+            if (!run.ByHand) Note(new MoveEnded(run.Subject.Id, run.Subject.Hex), Audience(run.Subject));
         }
 
         _running = null;
@@ -148,7 +151,7 @@ public sealed partial class Battle
     {
         var s = run.Subject;
         var began = run.Began + from.Tick;
-        if ((Standing(to.Hex) ?? Opponents(s).FirstOrDefault(o => Field.Brushes(from.Spot, to.Spot, Field.Stand(o.Where)))) is { } someone && someone != s && (someone.Side != s.Side || run.At + 2 >= run.Steps.Count))
+        if ((to.Free ? InTheWay(s, to) : Standing(to.Hex) ?? Opponents(s).FirstOrDefault(o => Field.Brushes(from.Spot, to.Spot, Field.Stand(o.Where)))) is { } someone && someone != s && (someone.Side != s.Side || run.At + 2 >= run.Steps.Count))
         {
             // Round a corner and into somebody. He stops short, gets back what he did not spend, and they both know it.
             run.Stopped = true;
@@ -163,7 +166,7 @@ public sealed partial class Battle
                 MoveDoor(s, between, true, Clock);
             }
 
-            s.Ap += back;
+            GiveBack(run, back);
             StepAside(s);
             _ranInto.Add(someone.Hex);
             if (someone.Side != s.Side)
@@ -177,10 +180,10 @@ public sealed partial class Battle
         }
 
         // He had not known that somebody lies there, and does not stop on top of him.
-        if (run.At + 2 >= run.Steps.Count && Fallen(to.Hex) is not null)
+        if (run.At + 2 >= run.Steps.Count && (to.Free ? LiesAt(to.Spot) : Fallen(to.Hex)) is not null)
         {
             run.Stopped = true;
-            s.Ap += run.Steps[^1].Tick - from.Tick;
+            GiveBack(run, run.Steps[^1].Tick - from.Tick);
             Clock = Math.Max(Clock, began);
             StepAside(s);
             FindBodies(s);
@@ -188,13 +191,13 @@ public sealed partial class Battle
         }
 
         var before = InViewOf(s.Side.Other(), s);
-        if (Field.ShutBetween(from.Hex, to.Hex) is { } shut)
+        if ((to.Free ? Field.ShutAcross(from.Spot, to.Spot) : Field.ShutBetween(from.Hex, to.Hex)) is { } shut)
         {
             if (to.Door is null)
             {
                 // He had thought it stood open. He finds it shut, and thinks again.
                 run.Stopped = true;
-                s.Ap += run.Steps[^1].Tick - from.Tick;
+                GiveBack(run, run.Steps[^1].Tick - from.Tick);
                 Clock = Math.Max(Clock, began);
                 if (_mistaken[(int)s.Side].Contains(shut)) Learn(s, shut, Clock, asItHappened: false, forced: false);
                 StepAside(s);
@@ -204,7 +207,7 @@ public sealed partial class Battle
             MoveDoor(s, shut, true, began);
         }
 
-        s.Hex = to.Hex;
+        s.Where = to.Where;
         s.Facing = to.Facing;
         if (_gas.Values.FirstOrDefault(g => g.Covers.Contains(s.Hex)) is { } gas) Breathe(s, gas, began);
         var metres = from.Where.Plan.DistanceTo(to.Where.Plan);
@@ -219,7 +222,7 @@ public sealed partial class Battle
         var after = InViewOf(s.Side.Other(), s);
         var own = new Stepped(s.Id, from.Hex, to.Hex, from.Spot, to.Spot, to.Kind, s.Stance, to.Facing, to.Tick - from.Tick, after)
         {
-            Squeezes = to.Squeezes, Room = to.Room, Over = to.Over ?? Fallen(to.Hex)?.Id, Gait = run.Gait,
+            Squeezes = to.Squeezes, Room = to.Room, Over = to.Over ?? (to.Free ? LiesAt(to.Spot) : Fallen(to.Hex))?.Id, Gait = run.Gait, Free = run.ByHand,
         };
 
         // The others are not told of a man they do not see by the way somebody else makes room for him.
@@ -236,10 +239,13 @@ public sealed partial class Battle
             Note(told, others.Flag(), began);
         }
 
-        var carries = Rules.Noise.Of(run.Gait) * s.Stats.Loudness;
-        Sound(s, s.Where, NoiseKind.Footsteps, carries, Rules.Noise.FootfallGain * metres);
+        if (run.ByHand) Tread(s, run.Gait, metres);
+        else Footfall(s, run.Gait, metres);
         return true;
     }
+
+    private void Footfall(Soldier s, Gait gait, double metres)
+        => Sound(s, s.Where, NoiseKind.Footsteps, Rules.Noise.Of(gait) * s.Stats.Loudness, Rules.Noise.FootfallGain * metres);
 
     private IEnumerable<int> InHisView(Soldier s) => Opponents(s).Where(o => Of(s, o).InView).Select(o => o.Id);
 
@@ -259,7 +265,7 @@ public sealed partial class Battle
     /// <summary>Stopped while passing a friend or stepping over somebody, he does not end up standing on him.</summary>
     private void StepAside(Soldier s)
     {
-        if (_everyone.FirstOrDefault(o => o != s && (o.InPlay || o.Down) && o.Hex == s.Hex) is not { } there) return;
+        if (s.Free is not null || _everyone.FirstOrDefault(o => o != s && (o.InPlay || o.Down) && o.Hex == s.Hex) is not { } there) return;
         if (Field.Nearest(Field.Stand(s.Where).Plan, h => Standing(h) is not null || Fallen(h) is not null) is not { } free) return;
 
         // It costs him nothing, but it is a step like any other to whoever watches.

@@ -49,7 +49,7 @@ public enum Hand
 }
 
 /// <summary>Somebody in a hex, standing or fallen.</summary>
-internal readonly record struct Occupant(int Id, Hex Hex);
+internal readonly record struct Occupant(int Id, Hex Hex, Spot? Free = null);
 
 /// <summary>A hex that can be got to, and what it leaves.</summary>
 public readonly record struct Reached(Hex Hex, int Cost, int ApAfter, int BankAfter);

@@ -179,6 +179,7 @@ public sealed partial class SideView
         Ours(soldier.Id);
         var ways = _battle.WaysOf(soldier, gait, budget ?? soldier.Ap);
         var stance = (gait == Gait.Crouched) == (soldier.Stance == Stance.Crouching) ? 0 : soldier.Stats.Costs.Turn(Rules.Prices.Stance);
+        stance += _battle.HomeCost(soldier, gait);
         var reached = new Dictionary<Hex, Reached>();
         foreach (var hex in ways.Hexes)
         {

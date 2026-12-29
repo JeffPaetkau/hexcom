@@ -65,6 +65,9 @@ public sealed record Stepped(int Soldier, Hex From, Hex To, Spot FromSpot, Spot 
     /// <summary>The friend he squeezes past, as in <see cref="PathStep.Squeezes"/>. Null also when this side does not see that there is anybody.</summary>
     public int? Squeezes { get; init; }
 
+    /// <summary>He is walked by hand: a piece of a way that keeps to no hexes, both its ends being the spots alone. <see cref="MoveEnded"/> comes when that walk is over, and not after each piece.</summary>
+    public bool Free { get; init; }
+
     /// <summary>How he goes. A step aside to make room is a walk.</summary>
     public Gait Gait { get; init; }
 

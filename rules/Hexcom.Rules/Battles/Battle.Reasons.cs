@@ -20,7 +20,7 @@ public sealed partial class Battle
         var ways = WaysOf(s, move.Gait, WholeGround);
         if (!ways.Has(move.To)) return No(move, OnlyLocked(s, move.To) ? "The only way there is through a locked door" : "There is no way there");
 
-        var steps = ways.PathTo(move.To, s.Facing, StanceCost(s, move.Gait));
+        var steps = FromWhereHeStands(s, move.Gait, ways.PathTo(move.To, s.Facing, StanceCost(s, move.Gait) + HomeCost(s, move.Gait)));
         var (cost, turn) = (steps[^1].Tick, Turning(steps));
         var by = turn is { } at ? Round(at) : null;
         return No(move, $"Too far by {Points(cost - s.Ap)}{(by is null ? "" : $": the way goes {by}")}") with

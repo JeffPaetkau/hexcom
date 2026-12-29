@@ -134,7 +134,8 @@ public sealed partial class Battle
 
     private Soldier? Fallen(Hex hex) => _everyone.FirstOrDefault(s => s.Down && s.Hex == hex);
 
-    private Soldier? Standing(Hex hex) => _everyone.FirstOrDefault(s => s.InPlay && s.Hex == hex);
+    /// <remarks>Whoever stands off his hex's own place may be so near that of the next one that nobody can stand there either.</remarks>
+    private Soldier? Standing(Hex hex) => _everyone.FirstOrDefault(s => s.InPlay && (s.Hex == hex || s.Free is { } feet && feet.DistanceTo(Field.Stand(hex)) < Rules.Moving.Shoulders));
 
     private static IReadOnlyList<RosterEntry> Moved(Site site, IReadOnlyList<RosterEntry> roster, string start)
     {
@@ -248,6 +249,7 @@ public sealed partial class Battle
         soldier.TiredBy = TiresBy(soldier);
         soldier.Ap = Soldier.FullTurn - soldier.TiredBy;
         soldier.MetresRun = 0;
+        soldier.Walked = 0;
         soldier.Bank = 0;
         soldier.Ran = soldier.Winded = false;
         _shotsOut.Remove(soldier.Id);
