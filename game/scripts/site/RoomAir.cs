@@ -8,7 +8,8 @@ namespace Hexcom.Game.SiteParts;
 
 /// <summary>
 /// The air of the rooms: a little dust everywhere in it, in which the engine's own fog shows the sun falling in by a window or an open door and the glow about a
-/// lamp, and single grains of it where the sun is. Nobody should notice it, only that a room has air in it. There is none in the open: how far one sees there is
+/// lamp, and single grains of it where the sun is. Where it falls in it is to be seen at first glance, as in a shed in the late afternoon; a room without sun stays
+/// clear. There is none in the open: how far one sees there is
 /// the business of the rules, and there it would only cost contrast.
 /// </summary>
 internal sealed partial class RoomAir : Node3D
@@ -19,11 +20,11 @@ internal sealed partial class RoomAir : Node3D
     /// <summary>How much of what is behind it a metre of this air takes away: a hundredth and less, so that nobody in a room is hidden by it.</summary>
     private const float Dust = 0.006f;
 
-    /// <summary>How brightly each kind of light shows in it. The sun is many times a lamp out there, but the picture has it dimmed to go with them.</summary>
-    public const float InSun = 3f, InDay = 1.5f, InLamp = 0.8f;
+    /// <summary>How brightly each kind of light shows in it. The sun is a hundred times a lamp out there; that much brighter is its beam, for the dust stays thin.</summary>
+    public const float InSun = 32f, InDay = 1.5f, InLamp = 0.8f;
 
     private const float High = 2.75f, SunDeep = 5f;
-    private const int Grains = 260;
+    private const int Grains = 700;
 
     private readonly List<(GeometryInstance3D Node, int Room, string? Door)> _grains = new();
     private readonly HashSet<int> _wanted = new();

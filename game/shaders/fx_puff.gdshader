@@ -27,10 +27,11 @@ varying float radius;
 
 void vertex() {
 	Flight f = fly(INSTANCE_ID);
-	float there = step(0.0, f.t) * step(f.t, 1.0);
+	vec3 at = (VIEW_MATRIX * vec4(f.at, 1.0)).xyz;
+	// Right before the lens it is not there at all: one puff would be the whole picture.
+	float there = step(0.0, f.t) * step(f.t, 1.0) * step(0.5, length(at));
 	part = clamp(f.t, 0.0, 1.0);
 	radius = mix(size.x, size.y, pow(part, growth)) * (0.65 + 0.7 * f.dice2.z);
-	vec3 at = (VIEW_MATRIX * vec4(f.at, 1.0)).xyz;
 	// Drawn out along the way it flies as the picture shows it, and as much thinner across.
 	vec2 way = (VIEW_MATRIX * vec4(f.velocity, 0.0)).xy;
 	float fast = length(way);
@@ -68,6 +69,6 @@ void fragment() {
 	float burn = hotness * smoothstep(0.35, 0.9, n + ball * 0.35);
 	ALBEDO = tint * mix(1.0, 0.55 + 0.75 * n, 0.8) / (1.0 + burn);
 	EMISSION = mix(fire, vec3(1.0, 0.82, 0.5), clamp(burn * 0.18, 0.0, 0.85)) * burn;
-	ALPHA = clamp(body * shown * thick * soft * (1.0 + min(burn, 1.0) * 0.6), 0.0, 1.0);
+	ALPHA = smoothstep(0.5, 1.5, length(VERTEX)) * clamp(body * shown * thick * soft * (1.0 + min(burn, 1.0) * 0.6), 0.0, 1.0);
 	ROUGHNESS = 1.0;
 }
