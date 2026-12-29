@@ -188,7 +188,7 @@ side by side.
   (`WalksUnder`), but for the alarm.
 - A guard told to hold them who sees them only through a fence of force, which stops everything he fires, looks for another line after a round of it instead of holding on.
 - From 28 December the careful bot goes into a room that is held, or that the briefing says is guarded, only after something was thrown in (gas while nobody has noticed
-  them, else a frag, else smoke), or with nothing left to throw together and with the door watched. It knows no more than a player. *Its figures from before and after that day
+  them, else a frag, else smoke; at a shut door with `ThrowInOrder`, and to gas they go in when it is gone), or with nothing left to throw together and with the door watched. It knows no more than a player. *Its figures from before and after that day
   cannot be compared*: a higher one says that it plays better, not that the raid is easier.
 - Whoever runs into somebody he had not seen opens the door between them first, if there is one, and pays for it. He does not try the same hex again that turn: before, he
   could for nothing, and a bot did for ever.

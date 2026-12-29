@@ -349,17 +349,20 @@ public class MindsBehaviourTests
     [Fact]
     public void The_careful_squad_throws_something_into_a_held_room_before_it_goes_in()
     {
-        int thrown = 0, raids = 0;
+        int thrown = 0, raids = 0, shut = 0;
         for (var seed = 1; seed <= 6; seed++)
         {
             var play = MindsPlay.Raid(seed, seed % 2 == 0 ? "gap" : "pad", force: Force.Trainees);
-            var n = ((SquadBot)play.Player).Trace.Thoughts.Count(t => t.Reason.EndsWith("in before they go in", StringComparison.Ordinal));
+            var reasons = ((SquadBot)play.Player).Trace.Thoughts.Select(t => t.Reason).ToList();
+            var atDoors = reasons.Count(r => r.EndsWith("in at the door, and shuts it", StringComparison.Ordinal));
+            var n = atDoors + reasons.Count(r => r.EndsWith("in before they go in", StringComparison.Ordinal));
+            if (atDoors > 0) shut++;
             thrown += n;
             if (n > 0) raids++;
         }
 
-        _out.WriteLine($"{thrown} in {raids} raids");
-        Assert.True(raids >= 3, $"{raids}");
+        _out.WriteLine($"{thrown} in {raids} raids, and the door shut on it in {shut}");
+        Assert.True(raids >= 3 && shut >= 2, $"{raids}, {shut}");
     }
 
     [Fact]
