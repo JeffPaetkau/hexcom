@@ -180,7 +180,7 @@ public sealed partial class Battle
     private IReadOnlyList<PathStep> StepsTo(Soldier s, Hex to, Gait gait, int budget)
     {
         var ways = WaysOf(s, gait, budget, throughGas: InKnownGas(s.Side, to));
-        return ways.Hexes.Contains(to) ? ways.PathTo(to, s.Facing, StanceCost(s, gait)) : Array.Empty<PathStep>();
+        return ways.Has(to) ? ways.PathTo(to, s.Facing, StanceCost(s, gait)) : Array.Empty<PathStep>();
     }
 
     /// <summary>Where whoever is up has run into somebody this turn. He knows it now, seen or not, and does not try it again.</summary>

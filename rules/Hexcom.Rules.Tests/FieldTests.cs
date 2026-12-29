@@ -17,6 +17,23 @@ public class FieldTests
     private static readonly Wall[] Passage = { new("w", new(-0.75, -6), new(-0.75, 6), 3), new("e", new(0.5, -6), new(0.5, 6), 3) };
 
     [Fact]
+    public void A_field_that_has_seen_its_panes_break_knows_the_same_steps_as_one_that_never_knew_them_whole()
+    {
+        var site = Outpost.Build();
+        Field old = new(site), fresh = new(site);
+        var panes = site.Walls.Where(w => w.Matter == Matter.Glass).Select(w => w.Id).ToList();
+        Assert.NotEmpty(panes);
+        foreach (var hex in old.Standable()) old.StepsFrom(hex);
+        foreach (var pane in panes)
+        {
+            old.SetOpening(pane, true);
+            fresh.SetOpening(pane, true);
+        }
+
+        Assert.All(old.Standable(), hex => Assert.Equal(fresh.StepsFrom(hex), old.StepsFrom(hex)));
+    }
+
+    [Fact]
     public void Where_there_is_room_the_way_goes_round_a_friend_and_nobody_is_brushed()
     {
         var battle = Way();

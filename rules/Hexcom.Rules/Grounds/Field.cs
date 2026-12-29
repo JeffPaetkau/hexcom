@@ -214,7 +214,7 @@ public sealed partial class Field
     {
         var box = _openings[id];
         (box.Gone, box.Locked) = (open, locked);
-        if (box.Kind == BoxKind.Wall) ForgetSteps();
+        if (box.Kind == BoxKind.Wall) ForgetSteps(box);
         Changed();
     }
 
@@ -240,6 +240,15 @@ public sealed partial class Field
     {
         Array.Clear(_links);
         Array.Clear(_steps);
+    }
+
+    /// <summary>Only the steps that may lead through it: to find those of the whole site again takes longer than everything else in a turn.</summary>
+    private void ForgetSteps(Box box)
+    {
+        // The longest step, with both its ends as far from the middle of their hexes as anybody stands.
+        const double Near = 4;
+        for (var i = 0; i < _links.Length; i++)
+            if (box.Distance(HexAt(i).Point()) < Near) (_links[i], _steps[i]) = (null, null);
     }
 
     private void Changed()
@@ -339,7 +348,7 @@ public sealed partial class Field
         return -1;
     }
 
-    private int IndexOf(Hex hex)
+    internal int IndexOf(Hex hex)
     {
         var column = hex.Q - _q0;
         var row = hex.R + (hex.Q >> 1) - _row0;
