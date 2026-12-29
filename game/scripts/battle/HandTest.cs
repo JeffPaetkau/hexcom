@@ -6,6 +6,7 @@ using Godot;
 using Hexcom.Game.Interface;
 using Hexcom.Rules;
 using Hexcom.Rules.Battles;
+using Hexcom.Rules.Minds;
 using Hexcom.Rules.Sites;
 
 namespace Hexcom.Game.Play;
@@ -68,9 +69,10 @@ public sealed partial class HandTest : Node
                 for (var i = 0; i < 3; i++) await Press(Key.Down);
                 // Easy, Hard and back, with the mouse.
                 async Task<string> Garrison(float x) { await Click(new Vector2(x, 813f)); await Frames(40); await Picture(); return _situation(); }
+                string After(MindModel m) => Papers.Rounds(m.Rules(RuleBook.Default, _hud.Way).Mission.ReliefAfter);
                 var normal = _situation();
                 var (easy, hard) = (await Garrison(916f), await Garrison(1036f));
-                Check("a click on Easy gives them longer, and one on Hard takes it back", easy != normal && easy.Contains("seven rounds") && hard.Contains("five rounds"), $"{easy} / {hard}");
+                Check("a click on Easy gives them longer, and one on Hard takes it back", easy != normal && easy.Contains($" {After(MindModel.Easy)} later") && hard.Contains($" {After(MindModel.Hard)} later"), $"{easy} / {hard}");
                 await Garrison(976f);
                 // Specialists and back.
                 var alike = _situation();
@@ -115,7 +117,7 @@ public sealed partial class HandTest : Node
 
             if (OS.GetCmdlineUserArgs().Contains("--step-test"))
             {
-                await (OS.GetCmdlineUserArgs().Any(a => a is "vault" or "barrier" or "window" or "--over") ? OverIt() : OS.GetCmdlineUserArgs().Contains("--stops") ? Stopped() : BySteps());
+                await (OS.GetCmdlineUserArgs().Any(a => a is "vault" or "barrier" or "window" or "--over") ? OverIt() : OS.GetCmdlineUserArgs().Contains("--long-run") ? FarRun() : OS.GetCmdlineUserArgs().Contains("--stops") ? Stopped() : BySteps());
                 goto Done;
             }
 

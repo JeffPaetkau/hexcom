@@ -132,7 +132,7 @@ public partial class SoldierPanel : HudPart
         x += 4 + this.Words(new Vector2(x + 4, y + 7), "AP", Body, 15, Soft);
         var right = new Vector2(W - Pad, y + 7);
         if (preview is null)
-            this.WordsRight(right, Strides(s), Body, 15, Soft);
+            this.WordsRight(right, s.TiredBy > 0 ? Tired(s) : Strides(s), Body, 15, s.TiredBy > 0 ? Amber : Soft);
         else if (over)
             this.WordsRight(right, $"needs {preview.Spend}", Strong, 15, Red);
         else
@@ -158,13 +158,18 @@ public partial class SoldierPanel : HudPart
             DrawRect(new Rect2(bar.Position.X, bar.End.Y + 3, bar.Size.X * _bank.Value / s.ApMax, 1.5f), Soft);
     }
 
+    /// <summary>Why he has not all his points: it takes the place of the strides, which he can count.</summary>
+    private static string Tired(SoldierView s) => $"ran far: {s.TiredBy} fewer";
+
     private static string Strides(SoldierView s)
     {
         var n = (int)(s.Ap / System.Math.Max(1, s.StrideCost) + 0.001);
         return $"{n} {(n == 1 ? "stride" : "strides")} this turn";
     }
 
-    private void PaintNotice(SoldierView s, float y) => PaintNotice(s, y, Pad, W - Pad, "");
+    private void PaintNotice(SoldierView s, float y) => PaintNotice(s, y, Pad, W - Pad, Tires(s));
+
+    private static string Tires(SoldierView s) => s.TiresBy > 0 ? $"{s.TiresBy} AP fewer next turn" : "";
 
     private void PaintNotice(SoldierView s, float y, float left, float right, string otherwise)
     {
@@ -201,7 +206,7 @@ public partial class SoldierPanel : HudPart
         var over = preview is not null && preview.Spend > s.Ap;
         var big = preview is null || over ? $"{s.Ap}" : $"{s.Ap - preview.Spend}";
         this.WordsRight(new Vector2(right, 6), big, Strong, 27, over ? Red : preview is null ? Ink : Amber);
-        this.WordsRight(new Vector2(right - HudStyle.Width(big, Strong, 27) - 7, 17), over ? $"needs {preview!.Spend} of" : preview is null ? $"{Strides(s).Replace(" this turn", "")}   AP" : $"AP {s.Ap} to", Body, 14, over ? Red : Soft);
+        this.WordsRight(new Vector2(right - HudStyle.Width(big, Strong, 27) - 7, 17), over ? $"needs {preview!.Spend} of" : preview is null ? $"{(s.TiredBy > 0 ? Tired(s) : Strides(s).Replace(" this turn", ""))}   AP" : $"AP {s.Ap} to", Body, 14, over ? Red : Soft);
 
         const float y = 37, wide = right - left;
         float At(float ap) => left + wide * ap / Mathf.Max(1, s.ApMax);
@@ -225,7 +230,7 @@ public partial class SoldierPanel : HudPart
         this.Words(new Vector2(x + 2, kit), $"/{s.HpMax}", Body, 16, Faint);
         if (s.Weapon is { } w) PaintLoad(w, 232, kit, right);
 
-        PaintNotice(s, 79, left, right, preview is { Banked: > 0 } && !over ? $"then {preview.Banked} for reactions" : "");
+        PaintNotice(s, 79, left, right, preview is { Banked: > 0 } && !over ? $"then {preview.Banked} for reactions" : Tires(s));
     }
 
     private void PaintLoad(WeaponView w, float x, float y, float right)

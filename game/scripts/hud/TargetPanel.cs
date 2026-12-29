@@ -319,6 +319,7 @@ public partial class HexTip : HudPart
         if (h.Throw is { } thrown) lines.Add(new(thrown.Words, thrown.Clears ? Good : Amber));
         if (h.Gain is { } gain) lines.Add(new(gain, Good));
         if (h.Note is { } note) lines.Add(new(note, Amber));
+        if (h.Tires is { } tires) lines.Add(new(tires, Amber));
         foreach (var risk in h.Risks) lines.Add(new(risk, Amber));
 
         var covered = h.Cover != CoverGrade.None && h.CoveredFrom > 0;
