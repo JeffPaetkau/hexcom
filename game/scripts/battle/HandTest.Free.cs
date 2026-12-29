@@ -69,6 +69,111 @@ public sealed partial class HandTest
 
     private static float Flat(Vector3 v) => new Vector2(v.X, v.Z).Length();
 
+    /// <summary>For --under-fire: he walks out before somebody who watches, and on. When the weapon comes up, how far he gets till the shot, and where that meets him.</summary>
+    private async Task UnderFire()
+    {
+        await Frames(90);
+        var (raised, shots, late) = (0, 0, 0);
+        var who = -1;
+        double time = 0;
+        _playback.Played += e =>
+        {
+            if (who < 0 || _cast.Of(who) is not { } he) return;
+            switch (e)
+            {
+                case Reacted { Action: ReactionAction.Fire } r when !_stage.IsOurs(r.Soldier):
+                    raised++;
+                    GD.Print($"fire: {time:0.00} s, tick {r.At}: {r.Soldier} raises his weapon, drawn {_cast.Of(r.Soldier) is { Aiming: true }}; he walks {_intent.Walking}");
+                    break;
+                case ShotFired { Round: <= 1 } s when !_stage.IsOurs(s.Shooter) && s.Aimed == who:
+                    Landed(s.At, s.StruckSoldier, s.End);
+                    break;
+                case ShotGlimpsed g:
+                    Landed(g.At, g.StruckSoldier, g.End);
+                    break;
+                case Hurt or WentDown or MoveEnded:
+                    GD.Print($"fire: {time:0.00} s, tick {e.At}: {e.GetType().Name}");
+                    break;
+            }
+        };
+        // By the rules' own log: when that shot was begun, and where he was then and is now.
+        void Landed(int tick, int? struck, Rules.Grounds.Spot end)
+        {
+            shots++;
+            var log = _referee.Battle.Log;
+            var fired = log.OfType<ShotFired>().Last(x => x.At == tick);
+            var start = log.OfType<Reacted>().Last(x => x.Soldier == fired.Shooter && x.At <= tick).At;
+            var (then, now) = (Placed(start), Placed(tick));
+            var on = Flat(now - then);
+            if (on > 0.3f) late++;
+            var drawn = _cast.Of(who)!.Feet;
+            GD.Print($"fire: {time:0.00} s, tick {tick}: {fired.Shooter} fires {tick - start} ticks and {on:0.00} m after he began; hits {struck?.ToString() ?? "nobody"}; he is drawn {Flat(drawn - now):0.00} m from where the rules had him; walks {_intent.Walking}, strolls {_intent.Strolling}");
+            Check("the shot finds him drawn where the rules had him", Flat(drawn - now) < 0.2f, $"{Flat(drawn - now):0.00} m");
+            if (struck == who) Check("and what hits him hits him there", Flat(end.ToVector() - drawn) < 0.5f, $"{Flat(end.ToVector() - drawn):0.00} m");
+
+            Vector3 Placed(int at)
+            {
+                var step = log.OfType<Stepped>().Last(x => x.Soldier == who && x.At <= at);
+                return step.FromSpot.ToVector().Lerp(step.ToSpot.ToVector(), step.Ticks == 0 ? 1 : Mathf.Clamp((float)(at - step.At) / step.Ticks, 0, 1));
+            }
+        }
+
+        var n = 0;
+        for (var turn = 0; turn < 10 && _referee.Battle.Phase != Phase.Over; turn++)
+        {
+            var me = _referee.View.Active!;
+            // The first goes where one of ours was shot at, and the rest to where there is most room.
+            var bearing = turn == 0 && Scenarios.Gap is { } gap ? gap.Bearing : Roomy(me, 0).Bearing;
+            _intent.SetPace(Gait.Walk);
+            await Facing(me, (float)bearing);
+            (who, time) = (me.Id, 0);
+            var (from, asked) = (Drawn(me.Id), 0);
+            GD.Print($"fire: {me.Name} goes {bearing:0} with {me.Ap} points");
+            Button(Key.W, true);
+            double stood = 0;
+            var again = 0;
+            while (time < 9 && stood < 1.2)
+            {
+                await Frames(1);
+                var took = GetProcessDeltaTime();
+                time += took;
+                stood = _intent.Walking || _playback.Walks(me.Id) || _intent.Offer is not null ? 0 : stood + took;
+                // Somebody in sight stops him, as it should; and he who wants to go on presses once more.
+                if (stood > 0.3 && again < 6 && _intent.Open && _intent.StoppedBy is "somebody in sight" or "somebody noticed" or "shots" or "")
+                {
+                    again++;
+                    GD.Print($"fire: {time:0.00} s: stopped by {_intent.StoppedBy}, and W again");
+                    Button(Key.W, false);
+                    await Frames(2);
+                    Button(Key.W, true);
+                    await Frames(8);
+                    time += 0.17;
+                    stood = 0;
+                }
+                if (_intent.Offer is not null && time > 0.5)
+                {
+                    asked++;
+                    // Whatever he says: the key stays down.
+                    await Really(500);
+                    await Press(Key.Space);
+                    await Frames(10);
+                    GD.Print($"fire: {time:0.00} s: a question was answered; he walks {_intent.Walking}, stopped by {_intent.StoppedBy}, offer {_intent.Offer is not null}");
+                }
+                if (OS.GetCmdlineUserArgs().Contains("--free-film") && n++ % 6 == 0)
+                {
+                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    GetViewport().GetTexture().GetImage().SaveJpg(System.IO.Path.Combine(_folder, $"fire-{turn}-{n / 6:000}.jpg"), 0.9f);
+                }
+            }
+            Button(Key.W, false);
+            await Told();
+            GD.Print($"fire: {me.Name} got {Flat(Drawn(me.Id) - from):0.0} m, {asked} questions, stopped by {_intent.StoppedBy}, {me.HitPoints} hit points");
+            who = -1;
+            if (_intent.Offer is null && _referee.Battle.Phase == Phase.Order) await Next();
+        }
+        Check($"somebody shot at him as he walked: {raised} raised, {shots} fired, {late} of them after he had gone on", shots > 0 && late > 0);
+    }
+
     /// <summary>For --free-film: fifteen seconds, every fourth picture of sixty. Run at a fixed rate, for saving takes longer than a frame.</summary>
     private async Task Walkabout()
     {
@@ -144,6 +249,30 @@ public sealed partial class HandTest
             await Next();
         }
 
+        // A question to the player on the way. In a raid it comes so seldom that this one is made up, and the rules know nothing of it.
+        foreach (var let in new[] { false, true })
+        {
+            await Next();
+            var asked = _referee.View.Active!;
+            await Facing(asked, Roomy(asked, 0).Bearing);
+            var hold = new ReactionOption(ReactionAction.Hold, 0, 0, 0, asked.Hex, 0, "Hold");
+            Button(Key.W, true);
+            await Frames(30);
+            var (went, count) = (_intent.Walking, _referee.View.LogLength);
+            _intent.Ask(new ReactionOffer(asked.Id, asked.Id, ReactionKind.Interrupt, 0, new[] { hold }, hold, Array.Empty<Stretch>()), 0);
+            await Frames(40);
+            var (at, waits) = (Drawn(asked.Id), !_intent.Walking);
+            if (let) Button(Key.W, false);
+            _intent.Reopen();
+            await Frames(30);
+            var ended = _referee.Battle.Log.Skip(count).OfType<MoveEnded>().Any();
+            Check(let ? "let go meanwhile, the walk is over after a question" : "with the key still down he walks on after a question, and it is the same walk",
+                went && waits && (let ? ended && Flat(Drawn(asked.Id) - at) < 0.05f : !ended && _intent.Walking && Flat(Drawn(asked.Id) - at) > 0.3f), $"{went} {waits} ended {ended}, {Flat(Drawn(asked.Id) - at):0.00} m, {_intent.StoppedBy}");
+            if (!let) Button(Key.W, false);
+            await Told();
+        }
+
+        await Next();
         var him = _referee.View.Active!;
         await Facing(him, Roomy(him, 0).Bearing);
         Button(Key.W, true);

@@ -26,7 +26,7 @@ public sealed partial class HudFeed
         return new StepView
         {
             At = next.Free && plan.Move is { } goes ? goes.Steps[^1].Spot.ToVector() : At(next.To), Cost = plan.Allowed ? plan.Cost : null,
-            Why = !plan.Allowed ? null : next.Free ? plan.Move!.Metres > 0.95 ? "a metre" : $"for {plan.Move.Metres:0.0} m" : Dear(plan), Heard = plan.Allowed && moves ? (float)_survey.HeardAt(_intent.Pace) : null,
+            Why = !plan.Allowed ? null : next.Free ? (plan.Move!.Metres > 0.95 ? "a metre" : $"for {plan.Move.Metres:0.0} m") + (Dear(plan) is { } dear ? ", " + dear : "") : Dear(plan), Heard = plan.Allowed && moves ? (float)_survey.HeardAt(_intent.Pace) : null,
             Danger = !plan.Allowed ? null : sure ?? card?.Perhaps.FirstOrDefault()?.Words ?? plan.Warning, Sure = sure is not null, Asks = next.Asks, Armed = next.Armed,
             Refusal = plan.Allowed ? null : card?.WhyNot ?? plan.Refusal ?? "No way there",
             Paces = Paces(), Pace = _intent.Pace.ToString(),
@@ -36,11 +36,11 @@ public sealed partial class HudFeed
     private (string, string)[] Paces() => _intent.Paces.Select(p => (p.ToString(), p switch { Gait.Crouched => "crouch", Gait.Run => "run", _ => "walk" })).ToArray();
 
     /// <summary>What makes a step dear: a rise of half a metre doubles it, and on ground without a mark on it nobody sees that coming.</summary>
-    private static string? Dear(OrderPlan plan) => plan.Move is not { Steps: [var from, var to] } move ? null : (to.Kind, to.Spot.Y - from.Spot.Y) switch
+    private static string? Dear(OrderPlan plan) => plan.Move is not { Steps: [var from, .., var to] } move ? null : (to.Kind, to.Spot.Y - from.Spot.Y) switch
     {
         (StepKind.Walk, > 0.12) => "uphill",
         (StepKind.Walk, < -0.3) => "downhill",
-        _ => move.StanceCost == 0 ? null : ((MoveOrder)plan.Order).Gait == Gait.Crouched ? "crouching" : "rising",
+        _ => move.StanceCost == 0 ? null : move.Gait == Gait.Crouched ? "crouching" : "rising",
     };
 
     private static string More(int all) => all > 1 ? $" and {all - 1} more" : "";

@@ -86,6 +86,10 @@ public sealed partial class Playback
     }
 
     private Stroll? _stroll;
+
+    /// <summary>Something waits to be seen, and he goes no further than to there.</summary>
+    private bool _held;
+    private readonly List<Actor> _raised = new();
     private Snapshot? _later;
     private double _sinceSet;
 
@@ -107,7 +111,7 @@ public sealed partial class Playback
             var (gait, ground) = (s.Gait, 0f);
             _stroll = new Stroll(s.Soldier, actor.Feet)
             {
-                Rate = () => Rate, GoesOn = () => GoesOn(s.Soldier),
+                Rate = () => Rate, GoesOn = () => !_held && GoesOn(s.Soldier),
                 Most = () => Fastest(s.Soldier, actor.Crouched, _gaits.GetValueOrDefault(s.Soldier, gait)) * (Hurrying ? InHaste : 1f),
                 Moved = walk =>
                 {
@@ -115,6 +119,7 @@ public sealed partial class Playback
                     (actor.Feet, actor.Pace, actor.MovedOn) = (walk.At, walk.Speed, Engine.GetProcessFrames());
                     actor.Figure.WillStop(GoesOn(s.Soldier) ? null : walk.End);
                     _clock = Math.Max(_clock, walk.Clock);
+                    foreach (var other in _raised) if (!other.Down) other.Figure.Aim(actor.Chest);
                     if (_stage.Active == s.Soldier) _marks.ShowActive(actor.Figure.Node.GlobalPosition with { Y = actor.Feet.Y });
                     if (ground < 0.75f) return;
                     ground = 0;
@@ -127,6 +132,7 @@ public sealed partial class Playback
                     _strode = s.Soldier;
                     _afoot.Remove(s.Soldier);
                     _stroll = null;
+                    _raised.Clear();
                     Catch(true);
                 },
             };
@@ -147,6 +153,19 @@ public sealed partial class Playback
     private readonly Dictionary<int, Gait> _gaits = new();
 
     /// <summary>
+    /// Somebody has begun to shoot at him while he walks: he brings his weapon up and keeps it on him until the shot, which may be some metres on. Of a man sent
+    /// a whole way the shot follows at once, and brings the weapon up itself.
+    /// </summary>
+    private void Raise(Actor reactor)
+    {
+        if (_stroll is null || _cast.Of(_stroll.Who) is not { } walker || _stage.IsOurs(_stroll.Who) == _stage.IsOurs(reactor.Id)) return;
+        reactor.Wanted = Bearings.From(reactor.Feet, walker.Feet, reactor.Bearing);
+        reactor.Figure.Aim(walker.Chest);
+        (reactor.Aiming, reactor.Aims) = (true, reactor.Aims + 1);
+        _raised.Add(reactor);
+    }
+
+    /// <summary>
     /// The next pieces of his walk, taken out of what waits as soon as they are there; and how things stand after each, which the panel shows while he goes. It
     /// ends at whatever has to be seen first: that is for its own time, and he goes no further than to there.
     /// </summary>
@@ -164,6 +183,7 @@ public sealed partial class Playback
                 Played?.Invoke(e);
             }
         }
+        _held = false;
         if (_stroll is not { } walk) return;
         for (var i = 0; i < _waiting.Count;)
         {
@@ -181,7 +201,11 @@ public sealed partial class Playback
                 _later = shot;
             }
             else if (NothingNew(item)) i++;
-            else break;
+            else
+            {
+                _held = true;
+                break;
+            }
         }
         // The whole interface is made anew for it: often enough to see the points run, and no oftener.
         if (_sinceSet > 0.1) Catch(false);

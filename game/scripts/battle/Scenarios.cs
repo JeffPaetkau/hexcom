@@ -11,7 +11,7 @@ namespace Hexcom.Game.Play;
 /// <summary>Moments worth a picture. The match is played by bots without one until the moment comes, then the picture takes over from there.</summary>
 public static class Scenarios
 {
-    public const string Names = "start fallen contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago round ambush within power short lost heard stranger signs lean vault barrier window wounded bled spent second leaving knife silenced gas stopping";
+    public const string Names = "start gap fallen contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago round ambush within power short lost heard stranger signs lean vault barrier window wounded bled spent second leaving knife silenced gas stopping";
 
     /// <summary>Whether a battle has got to a scenario's moment. Null for a name that is not one.</summary>
     public static Func<Battle, bool>? Reached(string name) => name switch
@@ -54,6 +54,7 @@ public static class Scenarios
         "lean" => b => Ours(b) && Sees(b) && b.View(Side.Player).ContactsOf(b.Active!.Id).Any(c => c.InView && b.Plan(new FireOrder(c.Subject)) is { Allowed: true, Shot: { Chance: > 0.3, LeansTo: not null } }),
         // A low wall in his way: he is sent over it.
         "vault" or "barrier" or "window" => b => Ours(b) && Over(b, name) is not null,
+        "gap" => BeforeShots(),
         "ambush" => b => Ours(b) && b.Plan(new EndTurnOrder()).Keeps is { Ambush: true },
         "firefight" => b => Ours(b) && Sees(b) && b.Mission.Statistics.Shots >= 8,
         "inside" => b => Ours(b) && b.Field.BuildingAt(b.Active!.Hex)?.Id == "main" && b.Mission.Statistics.Shots > 0
@@ -121,6 +122,28 @@ public static class Scenarios
                 if (steps[i].Kind == StepKind.Vault && Crosses(new Point((steps[i].Spot.X + steps[i - 1].Spot.X) / 2, (steps[i].Spot.Z + steps[i - 1].Spot.Z) / 2), steps[i - 1].Hex, steps[i].Hex)) return order;
         }
         return null;
+    }
+
+    /// <summary>
+    /// One of ours who is about to be shot at as he goes: how far the log had got when he was told to, and which way that was. Nobody can tell before it comes,
+    /// so the match is played till it has come, and then once more, up to there.
+    /// </summary>
+    public static (int Log, double Bearing)? Gap { get; private set; }
+
+    private static Func<Battle, bool> BeforeShots()
+    {
+        Gap = null;
+        (int Log, int Who, Point From)? told = null;
+        return b =>
+        {
+            if (Gap is { } gap) return b.Log.Count == gap.Log && Ours(b);
+            if (b.Phase == Phase.Reaction) return false;
+            if (told is { } last && b.Log.Skip(last.Log).OfType<Reacted>().FirstOrDefault(x => x.Action == ReactionAction.Fire && b.Everyone[x.Soldier].Side == Side.Hostile) is { } shot
+                && b.Log.Skip(last.Log).OfType<Stepped>().LastOrDefault(x => x.Soldier == last.Who && x.Index < shot.Index) is { } step && step.ToSpot.Plan.DistanceTo(last.From) is > 1.5 and < 8)
+                Gap = (last.Log, Bearing.Of(last.From, step.ToSpot.Plan) ?? 0);
+            told = Ours(b) ? (b.Log.Count, b.Active!.Id, b.Field.Stand(b.Active.Where).Plan) : null;
+            return Gap is not null;
+        };
     }
 
     private static bool Ours(Battle b) => b.Phase == Phase.Order && b.Active is { Side: Side.Player } a && a.Ap >= 60;

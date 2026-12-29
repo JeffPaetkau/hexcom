@@ -248,6 +248,7 @@ public partial class RaidScene : Node3D
 
         _madeFor = Wanted;
         _roster = OutpostRoster.Build(_plan, _seed, Way, Model, Force);
+        var again = false;
         for (var attempt = 0; ; attempt++)
         {
             _battle = new Battle(_plan, _roster, _seed, Book, start: Way);
@@ -264,7 +265,13 @@ public partial class RaidScene : Node3D
                 "power" => new Careful(Bot(), Brief().WaysIn.First(w => w.Id == Way).Route!, _plan, true),
                 _ => Bot(),
             }, reached, _asked.RoundLimit);
-            if (reached(_battle)) return;
+            if (reached(_battle) && !(_asked.Scenario == "gap" && !again)) return;
+            // Found: once more with the same seed, and only up to there.
+            if (!again && Scenarios.Gap is not null)
+            {
+                again = true;
+                continue;
+            }
             if (attempt > 25)
             {
                 GD.Print($"scenario {_asked.Scenario} was not reached");

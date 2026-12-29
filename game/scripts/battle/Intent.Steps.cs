@@ -253,10 +253,16 @@ public sealed partial class Intent
 
     private Course LineOf(StepWay way) => way == StepWay.Ahead ? _course : _beside;
 
+    private void Pause(string why)
+    {
+        if (_walking || _onward) _paused = true;
+        Stop(why);
+    }
+
     private void Stop(string why)
     {
-        if (_walking) StoppedBy = why;
-        _walking = _against = false;
+        if (_walking || _onward) StoppedBy = why;
+        _walking = _against = _onward = false;
         _turning = 0;
         _pressed = null;
     }
@@ -280,9 +286,9 @@ public sealed partial class Intent
                 foreach (var own in _stage.Own) if (_cast.Of(own.Id) is { } man) (man.Even, man.TurnsOn) = (null, false);
                 break;
             case ContactChanged c when _stage.IsOurs(c.Observer):
-                if (InSight(c) && _stoppedFor.Add((c.Subject, false))) Stop("somebody in sight");
+                if (InSight(c) && _stoppedFor.Add((c.Subject, false))) Pause("somebody in sight");
                 var noticed = c.Contact.Mind.Noticed ?? Rung.Unaware;
-                if (noticed > _knew.GetValueOrDefault(c.Subject, Rung.Unaware) && _stoppedFor.Add((c.Subject, true))) Stop("somebody noticed");
+                if (noticed > _knew.GetValueOrDefault(c.Subject, Rung.Unaware) && _stoppedFor.Add((c.Subject, true))) Pause("somebody noticed");
                 _knew[c.Subject] = noticed;
                 break;
             case ShotFired s when !_stage.IsOurs(s.Shooter):
@@ -291,7 +297,7 @@ public sealed partial class Intent
             case GrenadeBurst:
             case Hurt h when _stage.IsOurs(h.Soldier):
             case AlarmRaised:
-                Stop("shots");
+                Pause("shots");
                 break;
         }
     }
