@@ -285,7 +285,9 @@ public sealed partial class Battle
         var metres = Metres(from, toss.At);
         if (metres > Rules.Grenades.Reach) return No(toss, $"Too far to throw by {Math.Ceiling(metres - Rules.Grenades.Reach):0} m");
         if (!Field.CanStand(toss.At)) return No(toss, "Nowhere for it to land");
-        if (Flying(() => ThrowAt(field, from, stance, toss.At)) is not { } arc) return No(toss, Flying(() => ThrowRefusal(field, from, toss.At)));
+        var peak = toss.Peak ?? Rules.Grenades.Peaks[0];
+        if (Flying(() => ThrowAt(field, from, stance, toss.At, toss.Peak)) is not { } arc)
+            return No(toss, Flying(() => ThrowRefusal(field, from, toss.At, peak))) with { Stopped = Flying(() => StoppedAt(field, from, toss.At, peak)) };
 
         var landings = Flying(() => Landings(field, metres, arc, toss.At));
         var victims = new List<BlastVictim>();
@@ -578,7 +580,7 @@ public sealed partial class Battle
 
             case ThrowOrder toss:
                 Clock = done;
-                GoesOff(s, toss.Kind, LetsFly(s, toss.At, toss.Kind, done), done);
+                GoesOff(s, toss.Kind, LetsFly(s, toss.At, toss.Kind, done, toss.Peak), done);
                 break;
 
             case ThrowInOrder toss:

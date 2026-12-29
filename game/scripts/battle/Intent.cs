@@ -116,7 +116,7 @@ public sealed partial class Intent : Node
     public FireMode? FireMode { get; private set; }
 
     /// <summary>The throw of whichever kind he has in hand.</summary>
-    public ThrowOrder ThrowAt(Vector3 at) => new(Hex.At(at.X, at.Z), InHand);
+    public ThrowOrder ThrowAt(Vector3 at) => Hex.At(at.X, at.Z) is var hex ? new(hex, InHand) { Peak = PeakTo(hex) } : null!;
 
     private GrenadeKind InHand => Selected switch { "smoke" => GrenadeKind.Smoke, "gas" => GrenadeKind.Gas, _ => GrenadeKind.Frag };
 
@@ -254,6 +254,7 @@ public sealed partial class Intent : Node
         Mode = mode;
         Selected = selected;
         (_ordinary, ThrowsIn) = (false, null);
+        EmptyHand();
         if (mode is not (Mode.Aim or Mode.Knife)) (Target, FireMode) = (null, null);
         Version++;
     }
@@ -462,7 +463,7 @@ public sealed partial class Intent : Node
                 if (Give(new MoveOrder(hex, _survey.Gait))) _inHand = hand;
                 break;
             case Mode.Grenade when Landing is { } at:
-                Give(ThrowAt(at));
+                if (!AsksFirst(ThrowAt(at))) Give(ThrowAt(at));
                 break;
         }
     }
@@ -652,6 +653,7 @@ public sealed partial class Intent : Node
     {
         using var part = Stalls.Of("intent");
         Point();
+        SeesItLand(delta);
         Walk();
         _cast.Light(HoverUnit);
         _site.HoverDoor(Open && Mode == Mode.Move ? HoverDoor : ThrowsIn?.Order is ThrowInOrder { DoorId: var inAt } ? inAt : null);
@@ -673,6 +675,7 @@ public sealed partial class Intent : Node
             HoverUnit = _cast.Near(given)?.Id;
             Settle(given);
         }
+        else if (ByHand() is { } lands) Cursor = lands;
         else if (Hands && !_camera.Dragging && !_hud.CursorOnInterface && !_hud.PageOpen)
         {
             var mouse = Middled;
@@ -699,7 +702,8 @@ public sealed partial class Intent : Node
 
         if (!Open || Mode != Mode.Grenade) Pinned = null;
         else if (PinAt is { } pin) Pinned = pin;
-        else if (!Hands || !_hud.Elsewhere) Pinned = null;
+        // Seen with him there is no other place to throw it from.
+        else if (!Hands || !_hud.Elsewhere || Keyed) Pinned = null;
         else Pinned ??= Cursor;
 
         // One of ours is pointed at by his feet or his tag. Past his shoulder it is the ground behind him that is meant, and then the way
@@ -804,7 +808,8 @@ public sealed partial class Intent : Node
                 StepKey(key);
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown, Pressed: true } wheel when Keyed:
-                Wheel(wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1);
+                if (Throws) Higher(wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1);
+                else Wheel(wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1);
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }:
                 Click();

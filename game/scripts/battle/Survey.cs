@@ -118,6 +118,7 @@ public sealed class Survey
         _plans.Clear();
         _throws.Clear();
         _throwsIn.Clear();
+        _peaks.Clear();
         _reports.Clear();
         _reach = null;
     }
@@ -160,6 +161,14 @@ public sealed class Survey
     /// <summary>The best place behind a door for what he has in his hand. Many places are tried for it, so it is asked once and kept like the rest.</summary>
     public OrderPlan ThrowIn(string door, GrenadeKind kind)
         => _throwsIn.TryGetValue((door, kind), out var plan) ? plan : _throwsIn[(door, kind)] = Told(Timed("throw in", () => _view.BestThrowIn(door, kind)));
+
+    private readonly Dictionary<Hex, IReadOnlyList<double>> _peaks = new();
+
+    /// <summary>How high he can throw to a place, the flattest first; none if nothing gets there.</summary>
+    public IReadOnlyList<double> ThrowPeaks(Hex at)
+        => _peaks.TryGetValue(at, out var goes) ? goes : _peaks[at] = Timed("throw peaks", () => _view.ThrowPeaks(at));
+
+    public double ThrowReach => _view.Rules.Grenades.Reach;
 
     /// <summary>The shut doors he can reach from where he stands, the nearest first.</summary>
     public IReadOnlyList<Door> ShutDoors()

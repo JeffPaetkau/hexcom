@@ -421,9 +421,9 @@ public sealed partial class Battle
     }
 
     /// <summary>What he has in his hand leaves it, by the throw he planned over the ground as he knows it, and comes down on the ground as it is.</summary>
-    private Hex Fling(Soldier thrower, Hex aimed, GrenadeKind kind, int at)
+    private Hex Fling(Soldier thrower, Hex aimed, GrenadeKind kind, int at, double? peak = null)
     {
-        var arc = ThrowAt(FieldOf(thrower.Side), thrower.Where, thrower.Stance, aimed) ?? new ThrowPlan(Body.Eye(Field.Stand(thrower.Where), Stance.Standing), Rules.Grenades.Peaks[0], false);
+        var arc = ThrowAt(FieldOf(thrower.Side), thrower.Where, thrower.Stance, aimed, peak) ?? new ThrowPlan(Body.Eye(Field.Stand(thrower.Where), Stance.Standing), Rules.Grenades.Peaks[0], false);
         var landed = Lands(Field, arc, aimed, Smear(aimed, Metres(thrower.Where, aimed) * Rules.Grenades.Scatter)).At;
         // Where he meant it to go, and not where it bounced to: that may be behind him.
         thrower.Facing = Bearing.Of(thrower.Where, aimed) ?? thrower.Facing;

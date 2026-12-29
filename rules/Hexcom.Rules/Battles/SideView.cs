@@ -236,6 +236,12 @@ public sealed partial class SideView
         => _battle.PlanThrowFrom(Ours(soldier.Id), hex, stance, new ThrowOrder(at, kind));
 
     /// <summary>
+    /// How high whoever is up can throw something to a place from where he stands, the flattest first: each of these gets it there, as far as his side knows
+    /// what is in the way. Empty when none does.
+    /// </summary>
+    public IReadOnlyList<double> ThrowPeaks(Hex at) => _battle.ThrowPeaks(at);
+
+    /// <summary>
     /// The place to throw something in at a door, from where whoever is up stands: at those known to be in there, otherwise well into the room, and not where
     /// it would catch one of ours if it can be helped. If it cannot be done at all, the plan says why.
     /// </summary>
