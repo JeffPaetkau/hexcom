@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using static Hexcom.Game.Interface.HudStyle;
 
@@ -236,8 +237,18 @@ public partial class HexTip : HudPart
         if (_hull.Length < 3 || _around is not { } box) return;
         var shape = new Vector2[_hull.Length];
         for (var i = 0; i < shape.Length; i++) shape[i] = _hull[i] - Position;
-        DrawPolyline(shape, new Color(Dark, 0.5f), 3.5f, true);
-        DrawPolyline(shape, Ink, 1.4f, true);
+        // Close to a door its foot lies under the bar: the lines end where the interface begins.
+        var lines = new List<Vector2[]> { shape };
+        foreach (var panel in Hud.Furniture())
+        {
+            if (panel.Encloses(Home)) continue;
+            var (at, end) = (panel.Position - Position, panel.End - Position);
+            var edge = new[] { at, new Vector2(end.X, at.Y), end, new Vector2(at.X, end.Y) };
+            // A scrap left between a panel and the edge of the screen says nothing.
+            lines = lines.SelectMany(line => Geometry2D.ClipPolylineWithPolygon(line, edge)).Where(line => line.Length > 2 || line.Length == 2 && line[0].DistanceTo(line[1]) > 14f).ToList();
+        }
+        foreach (var line in lines) DrawPolyline(line, new Color(Dark, 0.5f), 3.5f, true);
+        foreach (var line in lines) DrawPolyline(line, Ink, 1.4f, true);
         // From the side of the card that faces it to the nearest of its outline.
         var card = new Rect2(Vector2.Zero, Home.Size);
         var middle = box.GetCenter() - Position;
