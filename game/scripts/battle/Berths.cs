@@ -56,7 +56,7 @@ internal sealed class Berths : IUnderfoot
             var gone = man.Feet - own.Was;
             own.Speed = frame - man.MovedOn > 1 || gone.Length() > 1 ? Vector3.Zero : own.Speed.Lerp((gone with { Y = 0 }) / real, 1 - Mathf.Exp(-real / 0.05f));
             (own.Was, own.Wants, own.WantsEdge, own.WantsCrowded, own.Passing) = (man.Feet, Vector3.Zero, 0, 0, false);
-            own.Stands = man.Feet + ((SoldierFigure)man.Figure).OffPlace;
+            own.Stands = man.Feet + man.Yields + ((SoldierFigure)man.Figure).OffPlace;
             // On his knees he is longer than wide.
             if (man.Crouched) own.Stands += Bearings.Ahead(man.Bearing) * 0.12f;
             (own.Butt, own.Muzzle) = ((SoldierFigure)man.Figure).Barrel;
@@ -74,7 +74,7 @@ internal sealed class Berths : IUnderfoot
             for (var k = 0; k < 5 && own.Wants != Vector3.Zero && !Free(man, own.Stands, own.Wants, Mathf.Lerp(0.30f, own.Passing ? 0.17f : 0.23f, Mathf.Min(1, Mathf.Abs(own.WantsEdge) * 1.2f))); k++) own.Wants = k == 4 ? Vector3.Zero : own.Wants * 0.7f;
             own.Edge = Mathf.MoveToward(own.Edge, own.WantsEdge, real / (Mathf.Abs(own.WantsEdge) > Mathf.Abs(own.Edge) ? 0.22f : 0.4f));
             own.Crowded = Mathf.MoveToward(own.Crowded, own.WantsCrowded, real / 0.3f);
-            ((SoldierFigure)man.Figure).Berth(own.Wants, own.Edge, own.Crowded, own.Speed.Length() > 0.3f ? High(man.Feet, own.Speed) : 0);
+            ((SoldierFigure)man.Figure).Berth(man.Yields + own.Wants, own.Edge, own.Crowded, own.Speed.Length() > 0.3f ? High(man.Feet, own.Speed) : 0);
         }
 
         (Took, Looks) = (Took + System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMicroseconds, Looks + 1);
@@ -255,16 +255,18 @@ internal sealed class Berths : IUnderfoot
             return;
         }
 
-        var when = Mathf.Clamp(-apart.Dot(speed) / (pace * pace), 0, Ahead);
+        // Somebody walked by hand is taken past by the rules, on a side they choose when he is there: who gave way to him before that went to the wrong one, and back.
+        var when = Mathf.Clamp(-apart.Dot(speed) / (pace * pace), 0, (a.Led && a.Passes != b.Id) || (b.Led && b.Passes != a.Id) ? 0.3f : Ahead);
         var nearest = apart + speed * when;
         // The way they go past each other, and how wide of it.
         Vector3 along = speed / pace, across = new(-along.Z, 0, along.X);
         float lateral = apart.Dot(across), length = nearest.Dot(along);
         if (Mathf.Abs(lateral) >= Wide || Mathf.Abs(length) >= Wide) { if (apart.Length() > 1.6f) _sides.Remove(key); return; }
-        if (!_sides.TryGetValue(key, out var side))
+        var told = a.Passes == b.Id || b.Passes == a.Id;
+        if (!_sides.TryGetValue(key, out var side) || told)
         {
             // Told by the rules on which side there is room; else the side he is on already, else to his right, as anybody would.
-            var walker = x.Speed.Length() >= y.Speed.Length() ? a : b;
+            var walker = told ? a.Passes == b.Id ? a : b : x.Speed.Length() >= y.Speed.Length() ? a : b;
             var other = walker == a ? b : a;
             var way = _own[walker].Speed.Normalized();
             if (walker.Passes == other.Id) side = Mathf.Sign((walker == a ? 1 : -1) * across.Dot(way.Cross(Vector3.Up)) * (walker.PassesRight ? -1 : 1));
@@ -274,7 +276,7 @@ internal sealed class Berths : IUnderfoot
         }
 
         // Round a corner what was left of him may be right of him.
-        if (lateral * side < -0.2f) _sides[key] = side = -side;
+        if (!told && lateral * side < -0.2f) _sides[key] = side = -side;
 
         x.Passing = y.Passing = true;
         // Round, not square: ahead of him and behind him less will do.

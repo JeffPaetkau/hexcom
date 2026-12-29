@@ -151,6 +151,7 @@ public sealed partial class Playback
             actor.Passes = null;
             _begun.Add(_stroll);
         }
+        (actor.Passes, actor.PassesRight) = (s.Squeezes, s.Room == Rules.Grounds.Hand.Right);
         actor.Crouched = s.Stance == Stance.Crouching;
         actor.Wanted = (float)s.Facing;
         actor.Figure.Runs(s.Gait == Gait.Run);
@@ -206,6 +207,12 @@ public sealed partial class Playback
                 _stage.Apply(s);
                 Stride(s);
                 Played?.Invoke(s);
+            }
+            else if (item is MadeRoom made && made.For == walk.Who)
+            {
+                _waiting.RemoveAt(i);
+                Yield(made);
+                Played?.Invoke(made);
             }
             else if (item is Snapshot shot)
             {

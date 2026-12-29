@@ -47,9 +47,28 @@ public partial class RaidScene
     /// <summary>The doors of the test stand open: opening them is not what is measured.</summary>
     private static Site Opened(Site site) => ForTheTest(site, 4).Select(o => o.Id).ToHashSet() is var open ? site with { Doors = site.Doors.Select(d => open.Contains(d.Id) ? d with { Open = true } : d).ToList() } : site;
 
+    /// <summary>The middle of the main building's corridor by its second door, and the way it runs.</summary>
+    public static (Vector2 Middle, Vector2 Along) InTheCorridor(Site site)
+    {
+        var lane = new[] { "main-store", "main-core" }.Select(id => site.Doors.First(d => d.Id == id)).Select(d => (d.A.ToVector() + d.B.ToVector()) / 2).ToArray();
+        var along = (lane[1] - lane[0]).Normalized();
+        return (lane[1] + new Vector2(-along.Y, along.X), along);
+    }
+
     private static IReadOnlyList<RosterEntry> BeforeDoors(Site site, IReadOnlyList<RosterEntry> all)
     {
         var ours = all.Where(e => e.Side == Side.Player).ToList();
+        var far = all.First(e => e.Side == Side.Hostile && !e.Relief) with { At = new(site.NorthEast.X - 2, site.NorthEast.Z + 2), Assignment = new() };
+        if (OS.GetCmdlineUserArgs().Contains("--friends") && ForTheTest(site, 3) is [var door, ..])
+        {
+            // The first before the second in the main building's corridor, the third before the fourth, who stands in a doorway.
+            var way = Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(door.Through.X, -door.Through.Y)), 360);
+            Hexcom.Rules.Sites.Point Before(float by) => new(door.Middle.X + door.Through.X * by, door.Middle.Y + door.Through.Y * by);
+            var (middle, along) = InTheCorridor(site);
+            var east = Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(along.X, -along.Y)), 360);
+            Hexcom.Rules.Sites.Point Hall(float by) => new(middle.X + along.X * by, middle.Y + along.Y * by);
+            return new[] { (Hall(-0.4f), east), (Hall(1.9f), east), (Before(-1.8f), way), (Before(0), way) }.Zip(ours, (p, e) => e with { At = p.Item1, Facing = p.Item2 }).Append(far).ToList();
+        }
         var places = ForTheTest(site, ours.Count);
         var placed = ours.Take(places.Count).Select((e, i) =>
         {

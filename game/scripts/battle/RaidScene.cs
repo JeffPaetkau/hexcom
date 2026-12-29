@@ -335,7 +335,7 @@ public partial class RaidScene : Node3D
             HoldsPointer = !_asked.Unattended,
         };
         AddChild(_camera);
-        _head = new HeadCamera(_camera, _site);
+        _head = new HeadCamera(_camera, _site) { Others = () => _cast.All.Where(a => !a.Down && a.Showing != Showing.Hidden).Select(a => (a, a.Figure is SoldierFigure f ? f.Trunk.Hips : a.Figure.Node.GlobalPosition)) };
         _camera.Holder = _head;
         _eye = new CameraWork(_camera) { Behind = _head };
         _tips = new Tips(_hud, _settings) { Silent = _asked.Scenario is not null };
