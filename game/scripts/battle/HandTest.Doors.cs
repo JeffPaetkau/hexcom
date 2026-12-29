@@ -99,6 +99,7 @@ public sealed partial class HandTest
             var (ahead, beside) = (Bearings.Ahead(bearing), Bearings.Ahead(bearing + 90));
             frames.Add((time, gone, Flat(by) / took, Flat(by) < 0.004f ? 0 : Bearings.Difference(bearing, Bearings.From(default, by)), (eye - head).Dot(beside), -(eye - head).Dot(ahead),
                 Flat(eye - lens) / took, Mathf.RadToDeg(Mathf.AngleDifference(yaw, turned)), -solids.Depth(eye)));
+            if (time > 0.5 && gone < 0.9f && Flat(by) / took < 1 && frames[^2].Speed >= 1) GD.Print($"door:   {name}: slows at {gone:0.00}; walks {_intent.Strolling}, busy {_referee.Busy}, {_intent.StoppedBy}, rests {frames.Count}, last told {string.Join(" | ", _referee.Battle.Log.TakeLast(3))}");
             (last, lens, yaw) = (at, eye, turned);
             if (gone > 1 || time > 0.5 && !_intent.Strolling) break;
         }

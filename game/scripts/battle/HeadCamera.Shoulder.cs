@@ -40,21 +40,24 @@ public sealed partial class HeadCamera
         return 0f;
     }
 
-    private bool Fits(float aside)
+    // The way he goes just now, and the way he looks: led round an edge he goes aside of that for a moment, and then on along it.
+    private bool Fits(float aside) => Fits(aside, _way) && (_way.Length() <= 0.3f || _way.Normalized().Dot(Ahead(_yaw.Now)) < 0.7f || Fits(aside, Ahead(_yaw.Now) * _way.Length()));
+
+    private bool Fits(float aside, Vector3 way)
     {
         var yaw = _yaw.Now + _glance.Now;
         var (here, right, led) = (Anchor(), Right(yaw), Vector3.Zero);
-        var until = _way.Length() > 0.3f ? SeesNarrow : 0f;
+        var until = way.Length() > 0.3f ? SeesNarrow : 0f;
         for (var ahead = 0f; ahead <= until; ahead += 0.12f)
         {
-            var at = here + _way * ahead + led;
+            var at = here + way * ahead + led;
             if (_solids.Inside(at).Depth > 0) continue;
             // Aside only: along his way he goes as he does.
             if (ahead > 0 && _solids.Away(at + Vector3.Down * _tall.Now, HisRoom) is var off && off.Length() > 0.01f)
             {
-                var across = new Vector3(-_way.Z, 0, _way.X).Normalized();
+                var across = new Vector3(-way.Z, 0, way.X).Normalized();
                 led += across * off.Dot(across);
-                at = here + _way * ahead + led;
+                at = here + way * ahead + led;
             }
             if (Behind(at, right, yaw, aside) < Enough) return false;
         }
