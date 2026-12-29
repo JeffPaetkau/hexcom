@@ -330,6 +330,8 @@ public sealed partial class Intent
             if (Barred(me.Hex, to) is { } door && _survey.Plan(new DoorOrder(door)) is var kick) (plan, asks) = (kick, "kick the door in");
             else if (plan.Refusal is { } why && !why.Contains("point") && !why.StartsWith("Somebody")) return null;
         }
+        // With the key held he would be over it before anybody had read it: he stops there once, and then it is meant.
+        if (plan is { Allowed: true, TiresBy: > 0 and var less }) asks = $"{(asks is null ? "" : asks + ", ")}long run, {less} AP fewer next turn";
         if (asks is not null) asks = $"{KeyOf(way)} again: {asks}";
         return new NextStep(to, way, plan, asks, _armed is { } a && a.To == to && a.Way == way);
     }

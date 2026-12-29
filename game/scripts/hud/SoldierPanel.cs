@@ -166,6 +166,9 @@ public partial class SoldierPanel : HudPart
 
     private void PaintNotice(SoldierView s, float y) => PaintNotice(s, y, Pad, W - Pad, "");
 
+    /// <summary>What running far costs him: as soon as he has done it, and when the points are missing until he has spent the first of the others.</summary>
+    private static string? Breath(SoldierView s) => s.TiresBy > 0 ? $"{s.TiresBy} AP fewer next turn" : s.TiredBy > 0 && s.Ap >= s.ApMax - s.TiredBy ? $"{s.TiredBy} AP fewer: he ran far" : null;
+
     private void PaintNotice(SoldierView s, float y, float left, float right, string otherwise)
     {
         // The same words as over the enemy, and his name where there is one: what matters is who.
@@ -179,10 +182,11 @@ public partial class SoldierPanel : HudPart
             _ => s.NoticeWords ?? (who is not null ? $"{who} is on to {s.Name}" : by.Count > 1 ? $"{by.Count} are on to {s.Name}" : $"They are on to {s.Name}"),
         };
         this.Seen(new Vector2(left + 5, y + 8), 4.5f, s.Notice);
-        var held = s.AmbushSet ? "ambush set" : s.Overwatch ? s.OverwatchArc is { } arc ? $"overwatch {arc}°" : "overwatch" : otherwise;
+        var breath = Breath(s);
+        var held = breath ?? (s.AmbushSet ? "ambush set" : s.Overwatch ? s.OverwatchArc is { } arc ? $"overwatch {arc}°" : "overwatch" : otherwise);
         var room = right - left - 17 - (held == "" ? 0 : HudStyle.Width(held, Strong, 15) + 12);
         this.Words(new Vector2(left + 17, y), Fit(words, Body, 15, room), Body, 15, Of(s.Notice));
-        if (held != "") this.WordsRight(new Vector2(right, y), held, held == otherwise ? Body : Strong, 15, held == otherwise ? Soft : Ours);
+        if (held != "") this.WordsRight(new Vector2(right, y), held, held == otherwise ? Body : Strong, 15, breath is not null ? Amber : held == otherwise ? Soft : Ours);
     }
 
     // ---- The same on the slate's instrument

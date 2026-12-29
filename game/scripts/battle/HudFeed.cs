@@ -170,8 +170,8 @@ public sealed partial class HudFeed
 
     private double StrideOf(OwnState o)
     {
-        if (_intent.Open && _survey.Active is { } me) _strides[me.Id] = (_survey.StrideOf(me, false), _survey.StrideOf(me, true));
-        var (walking, creeping) = _strides.TryGetValue(o.Id, out var known) ? known : (5.0, 8.0);
+        if (_intent.Open && _survey.Active is { } me) _strides[me.Id] = (_survey.StrideOf(me, _survey.Gait == Gait.Run ? Gait.Run : Gait.Walk), _survey.StrideOf(me, Gait.Crouched));
+        var (walking, creeping) = _strides.TryGetValue(o.Id, out var known) ? known : (6.5, 9.0);
         return o.Stance == Stance.Crouching ? creeping : walking;
     }
 
@@ -183,7 +183,7 @@ public sealed partial class HudFeed
             Id = Id(o.Id), Name = o.Name, Role = Words.Of(o.Role, o.Title), Portrait = Portrait(o.Id, Side.Player, o.Role),
             // While orders open during a walk the picture is behind the battle: what he has to spend is what the battle says.
             Ap = _intent.Open && _survey.Active is { } me && me.Id == o.Id ? me.Ap : o.Ap, ApMax = Soldier.FullTurn, Hp = o.Hp, HpMax = o.HpMax,
-            Stance = o.Stance == Stance.Crouching ? HudStance.Crouching : HudStance.Standing, StrideCost = StrideOf(o),
+            Stance = o.Stance == Stance.Crouching ? HudStance.Crouching : HudStance.Standing, StrideCost = StrideOf(o), TiredBy = _intent.Open && _survey.Active is { } he && he.Id == o.Id ? he.TiredBy : 0, TiresBy = _intent.Open && _survey.Active is { } him && him.Id == o.Id ? _survey.TiresBy(him) : 0,
             Weapon = new WeaponView
             {
                 Name = w.Name, Family = w.Family == Rules.Battles.WeaponFamily.Energy ? Ui.WeaponFamily.Energy : Ui.WeaponFamily.Kinetic,
@@ -455,6 +455,7 @@ public sealed partial class HudFeed
             WhyNot = _intent.Next?.Plan is { Far.Short: var few } ? Survey.Short(few) : far is null ? null : far.Far is { } way2 ? $"Too far by {(way2.Short == 1 ? "1 point" : $"{way2.Short} points")}" : far.Refusal,
             Way = far?.Far?.By is { } by ? $"The way goes {by}" : null,
             Note = here ? null : _intent.Next?.Asks ?? (_intent.Next?.Plan.Far is null ? move?.Refusal : null) ?? move?.Warning,
+            Tires = here || move is not { Allowed: true, TiresBy: > 0 and var less } || _intent.Next is not null ? null : $"Long run: {less} AP fewer next turn",
             Gain = (here || move is { Allowed: true }) && _survey.WayOut(hex) is not null ? "Can leave from here" : null,
         };
     }

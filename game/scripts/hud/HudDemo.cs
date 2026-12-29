@@ -33,7 +33,7 @@ public partial class HudDemo : Node3D
 
     private static readonly string[] Moments =
     {
-        "all", "gas-door", "frag-door", "smoke-door", "door-refused", "fall-1", "fall-2", "fall-3", "fall-4", "fall-ours", "unknown-acts", "four", "four-down", "four-grow", "step", "step-seen", "step-asks", "step-none", "orders", "hover", "hover-far", "aiming", "aiming-refused", "refused", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
+        "all", "tires", "tired", "gas-door", "frag-door", "smoke-door", "door-refused", "fall-1", "fall-2", "fall-3", "fall-4", "fall-ours", "unknown-acts", "four", "four-down", "four-grow", "step", "step-seen", "step-asks", "step-none", "orders", "hover", "hover-far", "aiming", "aiming-refused", "refused", "overwatch", "behind", "reaction", "surprise", "others", "ten", "ten-more",
         "contact", "alarm", "round", "bunched", "few", "controls", "core-other", "door", "shot-past", "fired-far", "quiet-bar", "knife", "knife-walk", "knife-stares", "knife-refused", "pistol", "pistol-startled", "pistol-fight", "gas", "gas-ours", "gas-refused", "hover-perhaps", "hover-full", "hover-safe", "danger", "danger-aiming", "aiming-blocked", "blast-ago", "smoke-ago", "burst", "blast", "blast-ours", "blast-nobody", "blast-refused", "smoke", "smoke-nobody", "smoke-refused", "shot-pending", "shot-hit", "shot-miss", "shot-down", "shot-unseen", "hits", "log", "core", "briefing", "briefing-alike", "briefing-pad", "briefing-late", "hover-near", "pause", "options", "credits", "debrief", "account", "account-end", "lost", "tip", "tip-alarm", "tip-reaction",
     };
 
@@ -617,6 +617,11 @@ public partial class HudDemo : Node3D
             case "smoke-door":
                 state = Quietly(state) with { Selected = "smoke", Preview = new ApPreview(42, 33), Smoke = new SmokeView { Cost = 42, ThinsRound = 5, GoneRound = 6, In = new DoorThrow { Heard = 8, Unseen = true, Key = "7" } } };
                 break;
+            case "tires":
+                state = Steps(state, "step") with { Soldier = Reyes with { TiresBy = 20, Ap = 28 } };
+                state = state with { Step = state.Step! with { Pace = "Run", Heard = 12, Cost = 6, Asks = "W again: long run, 20 AP fewer next turn" } };
+                break;
+            case "tired": state = Steps(state, "step") with { Soldier = Reyes with { TiredBy = 20, Ap = 80 } }; break;
             case "door-refused": state = Quietly(state) with { Selected = "gas", Gas = new GasView { Refusal = "Locked", In = new DoorThrow { Key = "N" } } }; break;
             case "gas-refused": state = Quietly(state) with { Selected = "gas", Gas = new GasView { Refusal = "Too far to throw by 6 m" } }; break;
             case "fired-far":
