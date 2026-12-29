@@ -61,6 +61,8 @@ public sealed class CommandLine
         FilmEyes = Has("--film-eyes");
         FilmShots = Has("--film-shots");
         UnseenTest = Has("--unseen-test");
+        AirTest = Has("--air-test");
+        AirFire = Text("--air-test") == "fire";
         Behind = Has("--behind") || Has("--step-test") || Has("--four-test");
         CameraWatch = Has("--camera-watch") || Has("--four-test") && DisplayServer.GetName() == "headless";
         NoHud = Has("--no-hud");
@@ -160,6 +162,11 @@ public sealed class CommandLine
     /// <summary>Whether anything drawn or heard of a shot from somebody unseen leads back to him.</summary>
     public bool UnseenTest { get; }
 
+    /// <summary>What light in the air costs, with a scenario: see <see cref="Play.AirTest"/>. With <c>fire</c> after it somebody shoots meanwhile; with <c>--focus</c> and <c>--yaw</c> whoever is up stands there.</summary>
+    public bool AirTest { get; }
+
+    public bool AirFire { get; }
+
     /// <summary>The way in: gate, gap, rear or pad.</summary>
     public string? Way { get; }
 
@@ -219,7 +226,7 @@ public sealed class CommandLine
     public bool Headless { get; }
 
     /// <summary>A run nobody is sitting at: windowed, out of the way, silent, and it quits by itself.</summary>
-    public bool Unattended => Auto || FilmShots || UnseenTest || SoundTest is not null || Shot is not null || ShotEvery is not null || Scenario is not null || Measure || Headless || HandTest || Trials || QuitTest is not null;
+    public bool Unattended => Auto || FilmShots || UnseenTest || AirTest || SoundTest is not null || Shot is not null || ShotEvery is not null || Scenario is not null || Measure || Headless || HandTest || Trials || QuitTest is not null;
 
     private bool Has(string flag) => Array.IndexOf(_args, flag) >= 0;
 

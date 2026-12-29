@@ -1,8 +1,9 @@
 shader_type spatial;
 // Smoke and dust, lit by whatever lights there are, and fire when it is hot: soft balls eaten away by noise as they age.
-render_mode cull_disabled, depth_draw_never, shadows_disabled, diffuse_lambert_wrap, specular_disabled, skip_vertex_transform;
+render_mode cull_disabled, depth_draw_never, specular_disabled, skip_vertex_transform;
 
 #include "fx_motion.gdshaderinc"
+#include "fx_lit.gdshaderinc"
 
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
@@ -14,10 +15,12 @@ uniform float thick = 0.6;
 uniform float swell_in = 0.08;          // share of its life it takes to appear
 uniform float heat = 0.0;               // how bright it burns at first
 uniform float cooling = 6.0;            // how fast that dies, per second
+uniform vec3 sun = vec3(-0.847, 0.375, 0.377);  // the way to it
 uniform vec3 fire : source_color = vec3(1.0, 0.45, 0.12);
 
 varying float part;
 varying float turn;
+varying float sunward;      // whether it flies on the sunny side of the whole puff, 0 to 1
 varying float hotness;
 varying vec2 offset;
 varying float radius;
@@ -35,6 +38,8 @@ void vertex() {
 	float longer = 1.0 + drawn * smoothstep(0.0, 0.6, fast);
 	vec2 corner = VERTEX.xy * 2.0 * vec2(longer, 1.0 / sqrt(longer));
 	VERTEX = at + vec3(way * corner.x + vec2(-way.y, way.x) * corner.y, 0.0) * radius * there;
+	vec3 off = f.at - origin;
+	sunward = smoothstep(-0.12, 0.12, dot(off - ahead * dot(off, ahead), sun));
 	turn = f.dice2.w * 6.28 + (f.dice.y - 0.5) * f.seconds * 1.6;
 	offset = f.dice.xy * 7.0 + vec2(0.0, -f.seconds * 0.10);
 	hotness = heat * exp(-cooling * f.seconds) * (0.5 + f.dice.z);
@@ -57,7 +62,9 @@ void fragment() {
 	float soft = clamp((VERTEX.z - v.z / v.w) / max(radius * 0.5, 0.05) + 0.15, 0.0, 1.0);
 
 	NORMAL = normalize(vec3(p + (n - 0.5) * 0.9, sqrt(max(1.0 - r * r, 0.05)) * 0.8));
-	NORMAL.y = NORMAL.y;
+	thin = 1.0 - body;
+	// The far side of it is dark, for the light has the whole of it to go through.
+	sunlit = smoothstep(-0.7, 0.8, dot(NORMAL, (VIEW_MATRIX * vec4(sun, 0.0)).xyz) + (n - 0.5) * 0.5) * mix(0.45, 1.0, sunward);
 	float burn = hotness * smoothstep(0.35, 0.9, n + ball * 0.35);
 	ALBEDO = tint * mix(1.0, 0.55 + 0.75 * n, 0.8) / (1.0 + burn);
 	EMISSION = mix(fire, vec3(1.0, 0.82, 0.5), clamp(burn * 0.18, 0.0, 0.85)) * burn;

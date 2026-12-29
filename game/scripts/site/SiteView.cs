@@ -66,6 +66,13 @@ public partial class SiteView : Node3D
     }
 
     private readonly Dictionary<string, List<RoomLight>> _indoors = new();
+    private readonly RoomAir _air;
+
+    /// <summary>
+    /// Frames until the air of the rooms is lit. Switched on with the first of them the engine never learns of the sun's shadows for it, and there is a haze of
+    /// sunlight in every room for as long as it stays on.
+    /// </summary>
+    private int _airDue = 20;
     private readonly RoomPlan _plan;
     private float _lamps = 1;
     private IReadOnlySet<int>? _seen;
@@ -119,6 +126,7 @@ public partial class SiteView : Node3D
         if (GetNodeOrNull<Node3D>("fence_field") is { } field) _live.Add(field);
         if (works.Gate is { } gate) _doors[site.Doors.First(d => d.Building is null).Id] = gate;
         AddLamps(yard);
+        AddChild(_air = new RoomAir(site, _plan, ToSun, GroundAt));
         if (site.Props.FirstOrDefault(p => p.Look == "dish") is { } stand)
         {
             var mast = new Relay(_paints, (float)stand.Height);
@@ -252,6 +260,13 @@ public partial class SiteView : Node3D
         if (!_buildings.Panes.Remove(id, out var pane)) return;
         var whole = pane.Mesh;
         pane.Mesh = SiteBuildings.Shards(whole, id.Length * 7919);
+    }
+
+    /// <summary>Whether light is seen in the air of the rooms.</summary>
+    public bool AirLit
+    {
+        get => Air.VolumetricFogEnabled;
+        set => (Air.VolumetricFogEnabled, _air.Visible) = (value, value);
     }
 
     /// <summary>The core is gone from its cradle, or back.</summary>
@@ -408,7 +423,10 @@ public partial class SiteView : Node3D
     private void LightRooms(IReadOnlyList<(Vector3 At, Vector3 Ahead, float Fov)> eyes, float delta)
     {
         foreach (var (id, lights) in _indoors) foreach (var lit in lights) (lit.Wanted, lit.Within) = (_open.Contains(id), _open.Contains(id));
+        _air.Forget();
         foreach (var (eye, way, fov) in eyes) LookIn(eye, way, fov);
+        _air.Show(DoorOpen);
+        if (_airDue > 0 && --_airDue == 0) Air.VolumetricFogEnabled = true;
         foreach (var (_, lights) in _indoors)
             foreach (var lit in lights)
             {
@@ -442,6 +460,7 @@ public partial class SiteView : Node3D
             half = Math.Abs(way.Y) > 0.7f ? Math.PI : Math.Atan(Math.Tan(Mathf.DegToRad(fov) / 2) * size.X / Math.Max(1, size.Y)) + 0.20;
         }
         var own = _plan.At(here);
+        if (seen is not null) _air.Want(room => _plan.Within(room, to, half));
         foreach (var (id, lights) in _indoors)
         {
             var home = Site.Buildings.First(b => b.Id == id);
@@ -706,7 +725,7 @@ public partial class SiteView : Node3D
                 var light = new OmniLight3D
                 {
                     Name = lamp.Id, Position = at - Vector3.Up * 0.3f, LightColor = hue.Lerp(new Color(1f, 0.90f, 0.77f), 0.55f), LightEnergy = 4.0f, OmniRange = reach * (lamp.Id.Contains("corridor") ? 0.85f : 1.10f), OmniAttenuation = 1.1f,
-                    LightCullMask = MovingLayer | IndoorLayer, Visible = false, LightSpecular = 0.6f,
+                    LightCullMask = MovingLayer | IndoorLayer, Visible = false, LightSpecular = 0.6f, LightVolumetricFogEnergy = RoomAir.InLamp,
                 };
                 AddChild(light);
                 light.SetMeta("hue", light.LightColor);
@@ -734,7 +753,7 @@ public partial class SiteView : Node3D
             Shine(new OmniLight3D
             {
                 Name = lamp.Id, Position = at, LightColor = hue, LightEnergy = 0.7f, OmniRange = Mathf.Min(reach, 5f), OmniAttenuation = 1.2f,
-                LightCullMask = MovingLayer | OutdoorLayer, LightSpecular = 0.12f,
+                LightCullMask = MovingLayer | OutdoorLayer, LightSpecular = 0.12f, LightVolumetricFogEnergy = 0,
             });
         }
 
@@ -749,7 +768,7 @@ public partial class SiteView : Node3D
             var day = new SpotLight3D
             {
                 Name = "day-" + glass.Id, LightColor = new Color(0.86f, 0.93f, 1f), LightEnergy = 1.5f + 0.7f * wide, SpotRange = 4.4f, SpotAngle = 62f, SpotAngleAttenuation = 0.7f, SpotAttenuation = 1.3f,
-                LightCullMask = MovingLayer | IndoorLayer, LightSpecular = 0.2f, Visible = false,
+                LightCullMask = MovingLayer | IndoorLayer, LightSpecular = 0.2f, Visible = false, LightVolumetricFogEnergy = RoomAir.InDay,
             };
             AddChild(day);
             day.LookAtFromPosition(middle - n * 0.25f + Vector3.Up * 0.35f, middle + n * 2f - Vector3.Up * 1.1f, Vector3.Up);
@@ -801,21 +820,22 @@ public partial class SiteView : Node3D
 
     private const float SunEnergy = 3.7f, SkyEnergy = 0.55f;
 
+    // Well down in the west-south-west, behind thin cloud: shadows twice as long as what casts them, soft at the edge and never black.
+    private const float SunBearing = 246f, SunHeight = 22f;
+
+    /// <summary>The way to the sun.</summary>
+    public static Vector3 ToSun { get; } = new Vector3(Mathf.Sin(Mathf.DegToRad(SunBearing)) * Mathf.Cos(Mathf.DegToRad(SunHeight)), Mathf.Sin(Mathf.DegToRad(SunHeight)), -Mathf.Cos(Mathf.DegToRad(SunBearing)) * Mathf.Cos(Mathf.DegToRad(SunHeight)));
+
     private void BuildSky()
     {
-        // Well down in the west-south-west, behind thin cloud: shadows twice as long as what casts them, soft at the edge and never black.
-        const float bearing = 246f, height = 22f;
-        float b = Mathf.DegToRad(bearing), h = Mathf.DegToRad(height);
-        var to = new Vector3(Mathf.Sin(b) * Mathf.Cos(h), Mathf.Sin(h), -Mathf.Cos(b) * Mathf.Cos(h));
-
         Sun = new DirectionalLight3D
         {
             Name = "sun", LightColor = new Color(1f, 0.915f, 0.80f), LightEnergy = SunEnergy, ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits,
             DirectionalShadowMaxDistance = ShadowsTo, DirectionalShadowSplit1 = 0.35f, ShadowBias = 0.04f, ShadowNormalBias = 1.2f, ShadowBlur = 3.0f, LightAngularDistance = 0f,
-            DirectionalShadowBlendSplits = false, LightSpecular = 0.8f, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
+            DirectionalShadowBlendSplits = false, LightSpecular = 0.8f, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly, LightVolumetricFogEnergy = RoomAir.InSun,
         };
         AddChild(Sun);
-        Sun.LookAtFromPosition(to * 50, Vector3.Zero, Vector3.Up);
+        Sun.LookAtFromPosition(ToSun * 50, Vector3.Zero, Vector3.Up);
 
         // The photographed sky was brightest at 216 degrees; it is turned until that is where the sun stands.
         var sky = new PanoramaSkyMaterial { Panorama = GD.Load<Texture2D>(SkyLight.File) };
@@ -823,7 +843,7 @@ public partial class SiteView : Node3D
         Air = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
-            SkyRotation = new Vector3(0, -Mathf.DegToRad(bearing - 216.2f), 0),
+            SkyRotation = new Vector3(0, -Mathf.DegToRad(SunBearing - 216.2f), 0),
             Sky = new Sky { SkyMaterial = sky, ProcessMode = Sky.ProcessModeEnum.Quality, RadianceSize = Sky.RadianceSizeEnum.Size256 },
             AmbientLightSource = Godot.Environment.AmbientSource.Sky,
             AmbientLightEnergy = SkyEnergy,
@@ -835,6 +855,8 @@ public partial class SiteView : Node3D
             // No ambient occlusion pass: what stands on the ground is seated by a baked map (SiteGround.Contact), and the pass cost 1.5 ms to add nothing seen.
             SsaoEnabled = false,
             FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Exponential, FogDensity = 0.0012f, FogLightColor = new Color(0.70f, 0.715f, 0.73f), FogAerialPerspective = 0.5f, FogSkyAffect = 0f, FogSunScatter = 0.12f,
+            // For the air of the rooms (RoomAir), and nowhere else: none of it in the open. It costs the same whatever it is asked to show, 0.3 ms at 4K and 0.9 in four views.
+            VolumetricFogDensity = 0, VolumetricFogAnisotropy = 0.4f, VolumetricFogLength = 32f, VolumetricFogAmbientInject = 0, VolumetricFogGIInject = 0, VolumetricFogSkyAffect = 0,
             AdjustmentEnabled = true, AdjustmentContrast = 1.06f, AdjustmentSaturation = 1.0f,
         };
         // Dusk shadows are long and soft-edged anyway; the cheap filter over a smaller map looks the same from where a commander sits.
