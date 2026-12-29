@@ -57,6 +57,8 @@ public partial class RaidScene
             hand.Bearing = hand.Wanted = ahead;
             (prey.Feet, prey.Bearing, prey.Wanted, prey.Crouched) = (at.Him, ahead + at.Off, ahead + at.Off, at.HimLow);
         }
+        // Nobody has seen him by the rules, and through the eyes of one he would not be in the picture.
+        if (prey.Showing != Showing.Solid) { prey.Figure.Show(Showing.Solid, 0); prey.Showing = Showing.Solid; }
         if (DisplayServer.GetName() != "headless") Film();
         if (_placed == Before)
         {
