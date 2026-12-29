@@ -19,6 +19,13 @@ Time must be felt to pass when others act unseen.
 - **Known**: balance not final: on Normal the careful bot wins 43 %, the runner 26 % (aim 60 to 70 and 20). Ladders by key untried; the last look only staged; a man seen by one of
   ours may throw a shadow in another's view; "did not unpair geometries from light" in the log of drawn fights, cause unknown, picture right.
 
+**Version fourteen-b (29 December, 1:40 PM, tag `tonight-joined-14b`), not yet judged by Jeff**
+- A guard's shot out of turn lands where he is by then: by hand (W) as dangerous as by a click (gaps of 2, 4, 8 m: no shot, 50 %, 89 % both ways). A halt is as if he had clicked to that spot. A stop by the
+  game itself does not halt him. A guard who let a shot go is asked once more if his chance has doubled. 200 raids, free: 61 % won, 7.9 hits (whole ways 54 %, 8.1).
+- His stride is worked out afresh when he changes direction: no dip, no sliding foot. Figures are drawn on time instead of a frame late; even pace on uneven frames (the camera still wobbles there).
+- **Known**: his boots nearly touch when he goes sideways; a leg snaps after a quick stop; a rare crash while loading in `Scans.Load` (mend being built on `site`); a `--shot` of a scenario may show the dust of
+  the warming up, a real game does not.
+
 **Version fourteen (29 December, 12:45 PM, tag `tonight-joined-14`), not yet judged by Jeff**
 - Free walking with W A S D: any direction, even speed (99 to 100 % of the mean, the lens over 90 % once under way), off after 0.08 s, stops 12 to 25 cm after letting go (57 cm at a run), points by the
   metre. `StrideOrder`, `HaltOrder`. A walk by hand is one order for the guards until he halts.
