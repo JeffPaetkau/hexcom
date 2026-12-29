@@ -83,4 +83,199 @@ public class ByHandTests
         Assert.InRange(cost, 5 * 1.3 * 4, 5 * 1.3 * 5.2);
         Assert.Equal("Something is in the way", battle.Plan(new StrideOrder(0)).Refusal);
     }
+
+    [Fact]
+    public void Wherever_he_is_walked_on_the_outpost_nobody_is_in_a_wall_or_in_another()
+    {
+        var site = Rosters.Station;
+        double pieces = 0, stopped = 0;
+        for (var seed = 1; seed <= 6; seed++)
+        {
+            var dice = new Random(seed);
+            var battle = new Battle(site, Rosters.Outpost(site).Where(e => e.Side == Side.Player || e.Name.StartsWith("post")).ToList(), seed);
+            var bearing = 60.0;
+            for (var n = 0; n < 1500 && battle.Phase != Phase.Over; n++)
+            {
+                if (battle.Phase == Phase.Reaction)
+                {
+                    foreach (var o in battle.Window!.Open.ToList()) battle.Answer(o.Reactor, o.Options.First(x => x.Action == ReactionAction.Hold));
+                    continue;
+                }
+
+                var me = battle.Active!;
+                if (me.Side == Side.Hostile || me.Ap < 5)
+                {
+                    battle.Commit(new EndTurnOrder());
+                    continue;
+                }
+
+                // Doors in the way are opened, as his player would.
+                var plan = battle.Commit(new StrideOrder(bearing, dice.Next(3) == 0 ? 0.25 : 1, dice.Next(4) == 0 ? Gait.Run : Gait.Walk));
+                if (plan.Refusal == "The door is shut" && site.Doors.FirstOrDefault(d => battle.Plan(new DoorOrder(d.Id)).Allowed && !battle.Field.IsOpen(d.Id)) is { } door) battle.Commit(new DoorOrder(door.Id));
+                else if (!plan.Allowed || plan.Move!.Stops is not null || dice.Next(12) == 0) bearing = dice.NextDouble() * 360;
+                pieces++;
+                if (!plan.Allowed) stopped++;
+
+                var feet = Feet(battle, me.Id);
+                // By a tenth he may come nearer where a wall on a slope goes over from low to high beside him.
+                Assert.True(battle.Field.Cramped(feet) < 0.11, $"{seed}: {me.Name} {battle.Field.Cramped(feet):0.00} too near at {me.Where}");
+                Assert.True(battle.Field.CanStand(me.Hex) && battle.Field.Open(feet, battle.Field.Stand(me.Hex), 0), $"{seed}: {me.Where} counts as in a hex he is not in");
+                foreach (var other in battle.Everyone.Where(o => o != me && o.InPlay))
+                {
+                    Assert.True(Feet(battle, other.Id).DistanceTo(feet) > 0.45, $"{seed}: {me.Name} in {other.Name} at {me.Where}");
+                    Assert.NotEqual(other.Hex, me.Hex);
+                }
+            }
+        }
+
+        Assert.InRange(stopped / pieces, 0, 0.4);
+    }
+
+    [Theory]
+    [InlineData(Gait.Walk)]
+    [InlineData(Gait.Crouched)]
+    public void He_is_noticed_as_often_in_small_pieces_as_in_metres_and_as_from_hex_to_hex(Gait gait)
+    {
+        // Past a guard at all distances, for a turn: how sure the man gets of him.
+        var sure = new Dictionary<string, List<double>> { ["hexes"] = new(), ["1"] = new(), ["0.25"] = new(), ["0.125"] = new() };
+        for (var seed = 1; seed <= 60; seed++)
+        foreach (var how in sure.Keys)
+        {
+            var away = 6 + seed % 20;
+            var battle = new Battle(Plans.Empty(40), new[] { Rosters.Ours(new(0, 0), 0, initiative: 40), Rosters.Theirs(new(-away, -3 + seed % 5), 90 + seed % 7 * 20) }, seed);
+            for (var metre = 0; metre < 7 && battle.Phase == Phase.Order && battle.Active!.Side == Side.Player; metre++)
+                if (how == "hexes") battle.Commit(new MoveOrder(battle.Active.Hex.Neighbour(4), gait));
+                else
+                    for (var piece = 0; piece < (how == "1" ? 1 : how == "0.25" ? 4 : 8) && battle.Phase == Phase.Order; piece++) battle.Commit(new StrideOrder(0, how == "1" ? 1 : how == "0.25" ? 0.25 : 0.125, gait));
+            if (battle.Phase == Phase.Order) battle.Commit(new HaltOrder());
+            sure[how].Add(battle.ContactsOf(battle.Everyone[1]).Where(c => c.Subject == 0).Select(c => c.Certainty).FirstOrDefault());
+        }
+
+        double Mean(string how) => sure[how].Average();
+        double Known(string how) => sure[how].Count(s => s >= RuleBook.Default.Noticing.Alerted);
+        var told = string.Join("; ", sure.Keys.Select(k => $"{k}: {Mean(k):0.0} sure, {Known(k)} of {sure[k].Count} know of him"));
+        Assert.True(Mean("hexes") > 5, told);
+        foreach (var how in new[] { "1", "0.25", "0.125" })
+        {
+            Assert.True(Math.Abs(Mean(how) - Mean("hexes")) < 0.05 * Mean("hexes") + 0.5, told);
+            Assert.True(Math.Abs(Known(how) - Known("hexes")) <= 2, told);
+        }
+    }
+
+    [Fact]
+    public void From_a_spot_of_his_own_he_goes_on_by_hexes_and_ends_in_the_middle_of_one()
+    {
+        var battle = Alone();
+        Walk(battle, 25, 1.4, 0.2);
+        var from = Feet(battle);
+        var to = battle.Active!.Hex.Neighbour(1).Neighbour(1).Neighbour(1);
+        var plan = battle.Commit(new MoveOrder(to));
+        Assert.True(plan.Allowed, plan.Refusal);
+        Assert.Equal(from, battle.Log.OfType<Stepped>().Last(s => !s.Free && s.FromSpot == from).FromSpot);
+        Assert.Null(battle.Everyone[0].Free);
+        Assert.Equal(battle.Field.Stand(to), Feet(battle));
+
+        // And back into the middle of his own.
+        battle.Commit(new StrideOrder(200, 0.25));
+        Assert.True(battle.Commit(new MoveOrder(to)).Allowed);
+        Assert.Equal(battle.Field.Stand(to), Feet(battle));
+    }
+
+    [Fact]
+    public void Somebody_nobody_had_seen_stops_him_and_he_has_back_what_he_did_not_spend()
+    {
+        // Right behind him, and he walks backwards into the man.
+        var battle = new Battle(Plans.Empty(20), new[] { Rosters.Ours(new(0, 0), 0, initiative: 40), Rosters.Theirs(new(0, 1), 180) }, 1, Rosters.FeetOnly);
+        var points = battle.Active!.Ap;
+        var from = Feet(battle);
+        var plan = battle.Commit(new StrideOrder(180, 1, KeepFacing: true));
+        Assert.Null(plan.Move!.Stops);
+        Assert.InRange(Feet(battle).DistanceTo(Feet(battle, 1)), 0.49, 0.8);
+        Assert.InRange(points - battle.Everyone[0].Ap, from.DistanceTo(Feet(battle)) * 6.5 - 1, from.DistanceTo(Feet(battle)) * 6.5 + 1);
+        Assert.Contains(battle.Log.OfType<ContactChanged>(), c => c.Contact is { Observer: 0, Rung: >= Rung.Alerted });
+    }
+
+    [Fact]
+    public void Through_an_open_door_he_walks_by_hand_and_nobody_can_shut_it_on_him()
+    {
+        var wall = new[] { new Wall("l", new(-10, -2), new(-0.5, -2), 3), new Wall("r", new(0.5, -2), new(10, -2), 3) };
+        var site = Plans.Empty(20, wall) with { Doors = new[] { new Door("d", new(-0.5, -2), new(0.5, -2)) } };
+        var battle = new Battle(site, new[] { Rosters.Ours(new(0, 0), 0, initiative: 40), Rosters.Theirs(new(18, 18), 90) }, 1);
+        var plan = battle.Commit(new StrideOrder(0, 1));
+        for (var i = 0; i < 3 && plan.Allowed; i++) plan = battle.Commit(new StrideOrder(0, 1));
+        Assert.Equal("The door is shut", plan.Refusal);
+        Assert.True(battle.Commit(new DoorOrder("d")).Allowed);
+
+        while (Feet(battle).Z > -1.95) Assert.True(battle.Commit(new StrideOrder(Bearing.Of(Feet(battle).Plan, new Point(0, -3))!.Value)).Allowed);
+        Assert.Equal("Somebody stands in the doorway", battle.Plan(new DoorOrder("d")).Refusal);
+        Assert.True(battle.Commit(new StrideOrder(0, 1)).Allowed);
+        Assert.InRange(Feet(battle).Z, -3.2, -2.7);
+        Assert.True(battle.Plan(new DoorOrder("d")).Allowed);
+    }
+
+    [Fact]
+    public void At_a_corner_every_piece_shows_him_a_little_more_and_a_little_more_of_him()
+    {
+        var battle = new Battle(Plans.Empty(20, new Wall("w", new(-10, -2), new(0, -2), 3)), new[] { Rosters.Ours(new(-2, -1), 0, initiative: 40), Rosters.Theirs(new(-4, -12), 90) }, 1);
+        var shown = new List<double>();
+        for (var i = 0; i < 16; i++)
+        {
+            battle.Commit(new StrideOrder(90, 0.25, KeepFacing: true));
+            shown.Add(battle.Field.Exposure(battle.Everyone[1].Where, Stance.Standing, battle.Everyone[0].Where, Stance.Standing));
+        }
+
+        Assert.Equal(0, shown[0]);
+        Assert.True(shown[^1] > 0.9);
+        Assert.Contains(shown, s => s is > 0.05 and < 0.9);
+        for (var i = 1; i < shown.Count; i++) Assert.True(shown[i] >= shown[i - 1] - 1e-6);
+    }
+
+    /// <summary>An order, and nobody does anything about it.</summary>
+    private static void Do(Battle battle, Order order)
+    {
+        Assert.True(battle.Commit(order).Allowed);
+        while (battle.Phase == Phase.Reaction)
+            foreach (var o in battle.Window!.Open.ToList()) battle.Answer(o.Reactor, o.Options.First(x => x.Action == ReactionAction.Hold));
+    }
+
+    [Fact]
+    public void Their_ways_lead_round_him_wherever_he_stands()
+    {
+        for (var seed = 0; seed < 20; seed++)
+        {
+            var battle = new Battle(Plans.Empty(20), new[] { Rosters.Ours(new(0, 0), 0, initiative: 40), Rosters.Theirs(new(6, 0), 270, alertness: Alertness.Alert, initiative: 30) }, seed);
+            for (var i = 0; i < 2; i++) Do(battle, new StrideOrder(seed * 18));
+            Do(battle, new EndTurnOrder());
+            var him = battle.Active!;
+            Assert.Equal(Side.Hostile, him.Side);
+            Do(battle, new MoveOrder(new Point(-6, 0).Hex(), Gait.Run));
+            var steps = battle.Log.OfType<Stepped>().Where(s => s.Soldier == him.Id).ToList();
+            Assert.True(steps.Count > 5);
+            Assert.All(steps, s => Assert.True(Sites.Plan.DistanceTo(s.FromSpot.Plan, s.ToSpot.Plan, Feet(battle).Plan) > 0.5));
+        }
+    }
+
+    [Fact]
+    public void He_walks_one_way_and_looks_another_and_only_turning_faster_than_he_walks_costs_him()
+    {
+        // Forward and aside, while he is turned a little with every piece.
+        var battle = Alone();
+        var plain = Alone();
+        for (var i = 0; i < 24; i++)
+        {
+            Assert.True(battle.Commit(new StrideOrder(45, 0.125, Facing: i * 15)).Allowed);
+            Assert.Equal(i * 15, battle.Everyone[0].Facing, 6);
+        }
+
+        Walk(plain, 45, 3, 0.125);
+        Assert.Equal(plain.Active!.Ap, battle.Active!.Ap);
+        Assert.Equal("He cannot run backwards", battle.Plan(new StrideOrder(45, 0.25, Gait.Run, Facing: 200)).Refusal);
+
+        // Looking all round on the spot by steps of a hand's breadth is no way to turn for nothing: half round once, and then it has its price.
+        var spun = Alone();
+        for (var i = 1; i <= 12; i++) Assert.True(spun.Commit(new StrideOrder(0, 0.01, Facing: i * 90)).Allowed);
+        var turn = Alone();
+        var one = turn.Plan(new TurnOrder(180)).Cost;
+        Assert.InRange(100 - spun.Active!.Ap, one * 5 - 5, one * 5 + 2);
+    }
 }
