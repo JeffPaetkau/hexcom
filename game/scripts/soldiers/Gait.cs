@@ -49,6 +49,9 @@ public sealed class Gait
     /// <summary>How much of it is a sprint: he lifts his boots higher and takes a little shorter steps for his speed, with what he carries.</summary>
     public float Sprint { get; set; }
 
+    /// <summary>He is walked by hand: at his speed within a tenth of a second.</summary>
+    public bool Led { get; set; }
+
     /// <summary>The boot that went first.</summary>
     public int First => _first;
 
@@ -121,12 +124,60 @@ public sealed class Gait
         static float Bent(float x, float free, float then) => x < free ? x : free + (x - free) * then;
     }
 
+    private Vector3 _planned;
+    private BodyShift _left;
+    private float _leaves;
+
+    /// <summary>
+    /// He goes another way from one moment to the next. The boots that stand stay where they are; what changes is where in his stride he is: one that was behind him
+    /// may be before him now. Counted on as if nothing had happened, he went off and left a boot standing half a metre away.
+    /// </summary>
+    public void Turns(Vector3 at, Vector3 dir)
+    {
+        if (!Active || dir.LengthSquared() < 0.5f) return;
+        if (_planned == Vector3.Zero || Phase < 0.02f) { _planned = dir; return; }
+        float off = _planned.AngleTo(dir);
+        bool about = _backs != _back > 0.5f && off > 1;
+        if (off < Mathf.DegToRad(38)) { _planned = _planned.Slerp(dir, 0.12f).Normalized(); return; }
+        _planned = dir;
+        BodyShift before = Body();
+        if (about) _back = _backs ? 1 : 0;
+        float l = Along(0), r = Along(1);
+        ref Side left = ref _sides[0]; ref Side right = ref _sides[1];
+        if (!left.Up && !right.Up)
+        {
+            // Both stand: whichever is further on now counts as the later one.
+            int fore = l >= r ? 0 : 1, later = Math.Max(left.Next, right.Next);
+            if (_sides[fore].Next != later) { (left.Next, right.Next) = (right.Next, left.Next); _first = 1 - _first; }
+            Phase = later - 2 - Mathf.Clamp(fore == 0 ? l : r, 0.12f, 0.5f);
+        }
+        else
+        {
+            int stands = left.Up ? 1 : 0, flies = 1 - stands;
+            ref Side air = ref _sides[flies];
+            Phase = _sides[stands].Next - 2 - Mathf.Clamp(stands == 0 ? l : r, -0.40f, 0.48f);
+            ref Feet.Boot boot = ref _feet[flies];
+            (air.From, air.FromYaw, air.FromPitch, air.LiftedAt, air.To, air.Share, air.Rate) = (boot.At, boot.Yaw, boot.Pitch, Phase, null, 0, 0);
+        }
+
+        _stride = Mathf.FloorToInt(InStride / 2);
+        for (int k = 0; k < Kinds; k++) _was[k] = _now[k];
+        _start = null;
+        (_left, _leaves) = (before.Plus(Body().Times(-1)), 1);
+
+        float Along(int side) => (_feet[side].At - at).Dot(dir) / Mathf.Max(Step, 0.3f);
+    }
+
+    /// <summary>For checks.</summary>
+    public string Mid => $"back {_back:0.00} aside {_aside:0.00} by {Mathf.RadToDeg(_by):0} phase {Phase:0.00} step {Step:0.00}";
+
     public void Start(int first)
     {
         Active = true; _back = _backs ? 1 : 0; Phase = 0; _first = first; _stride = 0; Last = 1 - first;
         _sides[first] = new Side { Next = 1 }; _sides[1 - first] = new Side { Next = 2 };
         _start = Recordings.Starts[Any(Recordings.Starts.Length)];
         Array.Clear(_share);
+        _planned = Vector3.Zero; _leaves = 0;
     }
 
     /// <summary>He has come to a stand. A boot in the air is put down where it was going.</summary>
@@ -228,6 +279,7 @@ public sealed class Gait
         // Nobody was recorded hurrying bent double: then his boots are down for less of each step, as they are in any gait that goes faster.
         _brief = Mathf.Lerp(1, 0.74f, _share[Low] * Mathf.SmoothStep(1.1f, 2.8f, speed));
         Phase += covered / Step;
+        _leaves = Mathf.MoveToward(_leaves, 0, seconds / 0.22f);
 
         int stride = Mathf.FloorToInt(InStride / 2);
         if (stride != _stride)
@@ -260,6 +312,8 @@ public sealed class Gait
                 s.Up = true; s.From = boot.At; s.FromYaw = boot.Yaw; s.FromPitch = boot.Pitch; s.LiftedAt = liftAt; s.To = null; s.Share = 0; s.Rate = 0;
             }
 
+            // Out of a stand or out of a turn he is quick, but no boot is through the air in less time than that: it comes down nearer under him instead.
+            if (Led) landAt = Mathf.Max(landAt, Mathf.Min(s.LiftedAt + 0.20f * speed / Step, s.Next - 0.12f));
             // Coming to a stand he has both boots down when he is there, and not one of them still on its way to a step he will not take.
             bool last = Ends is { } so && (s.Next - Phase) * Step > so.Left;
             if (last) landAt = Mathf.Min(landAt, Phase + Mathf.Max(0, Ends!.Value.Left - 0.02f) / Step);
@@ -293,7 +347,7 @@ public sealed class Gait
 
             if (Beside is { } beside) to = beside(to, heading);
             // Told in mid-air that he is there already, or that it goes on after all, he puts it down nearer or further, but not with a jerk.
-            if (s.To is { } meant) to = meant.MoveToward(to with { Y = meant.Y }, _hurries);
+            if (s.To is { } meant) to = meant.MoveToward(to with { Y = meant.Y }, Led ? _hurries * Mathf.Lerp(0.9f, 0.3f, Mathf.SmoothStep(0.6f, 1, t)) : _hurries);
             to.Y = ground(to);
             s.To = to;
             float yaw = turned;
@@ -337,7 +391,9 @@ public sealed class Gait
     }
 
     /// <summary>What hips, chest and head do with the legs.</summary>
-    public BodyShift Body()
+    public BodyShift Body() => _leaves > 0 ? Striding().Plus(_left.Times(_leaves * _leaves * (3 - 2 * _leaves))) : Striding();
+
+    private BodyShift Striding()
     {
         var sum = new BodyShift();
         float phase = InStride, turn = Turned;
