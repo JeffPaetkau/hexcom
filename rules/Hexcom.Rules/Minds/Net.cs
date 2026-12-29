@@ -220,8 +220,9 @@ internal sealed partial class Net
 
     /// <summary>What he has been told to do, or would do by the drill for what he knows. Nothing, if he knows of no trouble.</summary>
     /// <summary>What he does whose job is the core: he stays close by it, and looks to the side the smoke is on when there is any.</summary>
+    /// <remarks>Smoke can come before anything else is known of anybody.</remarks>
     private Errand CoreErrand(SideView view, Soldier keeper, Hex core)
-        => new(Job.GuardCore, CoreWatch(core), Nearest(_known[keeper.Id], core), null, SmokeBy(view) is null ? "staying with the core" : "smoke near the core, staying close by it");
+        => new(Job.GuardCore, CoreWatch(core), _known.TryGetValue(keeper.Id, out var fronts) ? Nearest(fronts, core) : null, null, SmokeBy(view) is null ? "staying with the core" : "smoke near the core, staying close by it");
 
     /// <summary>Where they know of smoke close enough to the core for somebody to come for it that way.</summary>
     public Hex? SmokeBy(SideView view)
