@@ -19,6 +19,17 @@ Time must be felt to pass when others act unseen.
 - **Known**: balance not final: on Normal the careful bot wins 43 %, the runner 26 % (aim 60 to 70 and 20). Ladders by key untried; the last look only staged; a man seen by one of
   ours may throw a shadow in another's view; "did not unpair geometries from light" in the log of drawn fights, cause unknown, picture right.
 
+**Version twelve (29 December, 2:20 AM, tag `tonight-joined-12`), not yet judged by Jeff**
+- He walks where the mouse looks; a dot in the middle aims and picks; Alt gives the pointer. Even walking and turning, the lens over a wall and through a window behind him.
+- The takedown from behind with the knife; small moments of men who wait; kneeling crouches.
+- Throw in and shut (gas, grenade, smoke at a door in one order, 42 or 57 points); gas that comes out at a door is breathed; no endless door.
+- Ground, stones and boulders for an eye at a man's height; the engine's fog in rooms, smoke and gas lit from one side.
+- 402 rules tests, all hand tests, three raids in this copy; 4K 53 to 60 frames a second with four views, 58 to 60 with one.
+- **Known**: the real mouse in a real window untried; stalls as the loading veil lifts (up to 0.5 s); sunbeams indoors too faint; dust of a near hit fills the picture;
+  the lines round a door run over the bar; the controls pages speak of the old keys.
+- **Balance, settled for now** (follows as a small update): careful bot 54 %, runner 22 % on Normal. The gate stays the hard way (33 %): men lost before the building decide it; four
+  changes of post and cover were tried, none moved it beyond chance. The core guard gets a round that can be read. No more tuning against the bot; Jeff's raids say more.
+
 **Jeff on version eleven, first evening (28 December), and what was agreed**
 - "Walking is jerky", "turning is equally jerky", 60 degrees a turn "feels way too much": speed that builds up and dies away, corners rounded, 15 degrees a tap.
 - **The mouse gives the direction; he walks where the camera looks.** Looking is free to 60 degrees either side and about 35 up and down; beyond that the body follows, 1 point for
