@@ -97,6 +97,13 @@ public partial class BattleHud : CanvasLayer
     /// <summary>True when the cursor is on the interface, so the battle should not light the ground under it.</summary>
     public bool CursorOnInterface { get; private set; }
 
+    /// <summary>The mouse looks and does not point: what is meant is in the middle of the picture, and nothing of the interface is under it.</summary>
+    public bool Caught { get => _caught; set { if (_caught == value) return; _caught = value; _dot.Visible = value; Hover(); } }
+    private bool _caught;
+    private readonly LookDot _dot = new();
+
+    private Vector2 Middle => GetViewport().GetVisibleRect().Size / 2f;
+
     /// <summary>With an arc or a throw in hand it is the ground that is pointed at: a mark on the map is looked through then.</summary>
     public bool GroundMeant { get; set; }
 
@@ -231,6 +238,7 @@ public partial class BattleHud : CanvasLayer
             part.Hud = this;
             AddChild(part);
         }
+        AddChild(_dot);
         _tags.Wanted = _quarters.Wanted = _banner.Wanted = true;
         ProcessMode = ProcessModeEnum.Always;
     }
@@ -547,7 +555,8 @@ public partial class BattleHud : CanvasLayer
 
     private void Hover()
     {
-        var under = Under(Cursor);
+        if (_caught) Cursor = Middle;
+        var under = _caught ? null : Under(Cursor);
         foreach (var part in _parts) part.SetHot(under is { } u && u.Part == part ? u.Zone?.Id : null);
         UnderCursor = under is { } what ? $"{what.Part.GetType().Name} {what.Zone?.Id}" : "nothing";
         CursorOnInterface = under is { } on && (on.Part != _tags || on.Zone?.Click is null && !GroundMeant);
@@ -591,6 +600,7 @@ public partial class BattleHud : CanvasLayer
 
     private void OnLeft(InputEventMouseButton button)
     {
+        if (_caught && !PageOpen) return;
         if (!_pinned) Cursor = button.Position;
         if (!button.Pressed) return;
         if (Under(Cursor) is not { } under) return;

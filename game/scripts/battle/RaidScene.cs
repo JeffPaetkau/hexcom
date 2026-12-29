@@ -391,6 +391,7 @@ public partial class RaidScene : Node3D
         _cast.Settle(true);
         _playback.KnowThem();
         _quarters = new FourViews(_stage, _cast, _head, _camera, _site, _hud) { Asked = () => _intent.Offer?.Reactor, Instant = _playback.Instant, Sharpness = () => _sharpness };
+        AddChild(_look = new Look(_intent, _head, _cast, _hud, !_asked.HandTest && !_asked.Unattended && DisplayServer.GetName() != "headless"));
         AddChild(_quarters);
         _playback.Four = _quarters;
         _playback.GoesOn = who => _intent.Walking && _stage.Active == who;
@@ -1144,7 +1145,7 @@ public partial class RaidScene : Node3D
         var pressed = _battle.Active!.Smokes > 0 && _battle.Active.Ap >= 40 && _stage.Contacts.Any(c => c.InView && c.Mind.Noticed is >= Rung.Searching);
         _tips.Say(pressed ? "smoke" : _battle.Active.Ap < 60 ? "end" : _head.Holding ? "keys" : "move");
         if (_asked.Tip is { } wanted) _tips.Show(wanted);
-        else if (_head.Holding) _tips.Say("aside");
+        else if (_head.Holding) _tips.Say("look");
         else if (_battle.Round > 1) _tips.Say("see");
         if (_battle.Round > _asked.RoundLimit && _asked.Unattended) Fail($"no end by round {_battle.Round}");
         // For a picture of a text that hangs on where one points: the first place it holds.

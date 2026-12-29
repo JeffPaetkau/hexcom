@@ -162,7 +162,7 @@ public sealed partial class Intent : Node
         // Close by, seen past his shoulder, the place would lie another way from him than it looks.
         var from = _camera.Lens.GlobalPosition;
         if (Cursor is { } at && new Vector2(at.X - from.X, at.Z - from.Z).Length() > 4f) return Cursor;
-        var way = _camera.Lens.ProjectRayNormal(_mouse) with { Y = 0 };
+        var way = _camera.Lens.ProjectRayNormal(Middled) with { Y = 0 };
         return from + way.Normalized() * 50f;
     }
 
@@ -633,7 +633,7 @@ public sealed partial class Intent : Node
         }
         else if (Hands && !_camera.Dragging && !_hud.CursorOnInterface && !_hud.PageOpen)
         {
-            var mouse = _mouse;
+            var mouse = Middled;
             var origin = _camera.Lens.ProjectRayOrigin(mouse);
             var direction = _camera.Lens.ProjectRayNormal(mouse);
             Cursor = OnDeck(origin, direction) ?? _camera.GroundUnder(mouse);
@@ -644,7 +644,7 @@ public sealed partial class Intent : Node
                 var foot = origin + direction * (far - Mathf.Min(0.35f, far * 0.3f));
                 Cursor = foot with { Y = _site.HeightAt(foot.X, foot.Z) };
             }
-            HoverUnit = _cast.Under(origin, direction, limit: stop + 0.3f ?? float.MaxValue)?.Id;
+            HoverUnit = _cast.Under(origin, direction, limit: stop + 0.3f ?? float.MaxValue, slack: _hud.Caught ? 0.014f : 0f)?.Id;
             if (Cursor is { } at)
             {
                 HoverDoor = DoorUnder(origin, direction, stop is { } wall ? wall + 0.3f : origin.DistanceTo(at) + 0.5f);
@@ -665,6 +665,13 @@ public sealed partial class Intent : Node
         if (HoverUnit is { } mate && _stage.OwnOf(mate) is { } own && (Cursor is not { } ground || Hex.At(ground.X, ground.Z) != own.Hex))
             HoverUnit = Cursor is { } foot ? _stage.Own.FirstOrDefault(o => o.InPlay && o.Hex == Hex.At(foot.X, foot.Z))?.Id : null;
         if (PointedUnit is { } pointed) HoverUnit = pointed;
+        // With a shot chosen it is whoever the hand has brought under the dot.
+        // His own cover may stand before the lens, and he shoots over it all the same: whom he may aim at the rules know.
+        if (_hud.Caught && Open && Mode == Mode.Aim && !OnMark)
+        {
+            HoverUnit ??= _cast.Under(_camera.Lens.ProjectRayOrigin(Middled), _camera.Lens.ProjectRayNormal(Middled), slack: 0.014f) is { } far && Targets().Contains(far.Id) ? far.Id : null;
+            if (HoverUnit is { } met && met != Target && Targets().Contains(met)) Aim(met);
+        }
         // A thing he can use comes before any of ours who stands or whose tag hangs before it; and his own tag never hides the ground from him.
         if (HoverUnit is { } self && _stage.IsOurs(self) && (Direct is not null || self == Me?.Id && Hover is { } past && past != Me.Hex)) HoverUnit = null;
         if (Mode == Mode.Move && HoverUnit is { } ours && _stage.IsOurs(ours)) (Hover, HoverDoor, HoverPlace) = (null, null, null);
@@ -785,6 +792,8 @@ public sealed partial class Intent : Node
             Cancel();
             return;
         }
+        // With the mouse looking he turns where it looks.
+        if (_hud.Caught) return;
         // The interface hears the same click and may have backed out of something with it already.
         if (Engine.GetProcessFrames() - _cancelledOn <= 1 || _rightOn is not { } at) return;
         var bearing = Bearings.From(_footing.At(me.Hex), at, (float)me.Facing);
@@ -851,6 +860,13 @@ public sealed partial class Intent : Node
         if (HoverUnit is { } unit && !_stage.IsOurs(unit))
         {
             ClickUnit(unit);
+            return;
+        }
+
+        // Held on him by the lens he is meant, though the dot is not on his chest.
+        if (Mode == Mode.Aim && _hud.Caught && OnMark)
+        {
+            Confirm();
             return;
         }
 

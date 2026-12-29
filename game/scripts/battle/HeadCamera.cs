@@ -14,7 +14,7 @@ public sealed partial class HeadCamera : ILensHolder
     private const float Back = 0.74f, Beside = 0.31f, Above = 0.07f, BesideAim = 0.38f, AboveAim = 0.13f;
 
     /// <summary>From top to bottom, degrees: 79 across on a wide screen.</summary>
-    private const float FieldOfView = 50f;
+    public const float FieldOfView = 50f;
 
     /// <summary>It keeps so far off whatever is solid, metres, and shows things from so near.</summary>
     private const float Off = 0.15f, NearPlane = 0.05f;
@@ -68,6 +68,13 @@ public sealed partial class HeadCamera : ILensHolder
 
     /// <summary>To which side the pointer asks him to look, from -1 to 1. He looks at whoever he aims at and nowhere else.</summary>
     public float Glance { get; set; }
+
+    /// <summary>Where the player's hand looks, degrees, instead of where his body faces; directly and with no glide on it, for the hand is smooth enough. Null while nobody's does.</summary>
+    public float? Heading { get; set; }
+    public float? Tilting { get; set; }
+
+    /// <summary>The line it looks along now, degrees.</summary>
+    public (float Bearing, float Tilt) Line => (Mathf.RadToDeg(_yaw.Now + _glance.Now), Mathf.RadToDeg(_pitch.Now));
 
     /// <summary>He is being walked, or about to be: he looks where he treads.</summary>
     public bool Treads { get; set; }
@@ -226,9 +233,16 @@ public sealed partial class HeadCamera : ILensHolder
         _yaw.To(_yaw.Now + Mathf.AngleDifference(_yaw.Now, Wanted(him)), him.Even is not null ? 0.12f : walks ? 0.6f : 0.4f, quick, Mathf.DegToRad(200f));
         _neck.To(Watch is null || Aims ? 0 : Mathf.AngleDifference(Mathf.DegToRad(him.Bearing), Wanted(him)), 0.4f, quick);
         _glance.To(Aims ? 0 : Mathf.Clamp(Glance, -1f, 1f) * Mathf.DegToRad(Neck), 0.4f, delta, Mathf.DegToRad(150f));
-        _above.To(Height(), 0.4f, quick);
-        _pitch.To(Tilt(him), 0.5f, quick);
-        _wide.To(Treading ? Wider : 0, 0.5f, quick);
+        if (Heading is { } led && Watch is null)
+        {
+            _yaw = new(_yaw.Now + Mathf.AngleDifference(_yaw.Now, Mathf.DegToRad(led)));
+            _neck = new(Mathf.AngleDifference(Mathf.DegToRad(him.Bearing), Mathf.DegToRad(led)));
+        }
+        _above.To(Height(), Heading is null ? 0.4f : 0.1f, quick);
+        if (Tilting is { } down && Watch is null) _pitch = new(Mathf.DegToRad(down));
+        else _pitch.To(Tilt(him), 0.5f, quick);
+        // Looking aside a wider lens would show him more than the rules let him see.
+        _wide.To(Treading && Heading is null ? Wider : 0, 0.5f, quick);
         // Getting over something his head goes up, down and forward within a second: the lens stands back from that, a little higher, and on the side it was.
         _climbs = him.Climbs ? 0.5f : _climbs - quick;
         _over.To(_climbs > 0 ? 1f : 0f, 0.35f, quick);
@@ -247,6 +261,7 @@ public sealed partial class HeadCamera : ILensHolder
     /// <summary>The bearing he looks along, radians.</summary>
     private float Wanted(Actor him)
     {
+        if (Heading is { } led && Watch is null) return Mathf.DegToRad(led);
         var facing = Mathf.DegToRad(him.Bearing);
         if (Watch is not { } at || new Vector2(at.X - him.Feet.X, at.Z - him.Feet.Z).Length() < 0.7f) return facing;
         var there = Mathf.AngleDifference(facing, Mathf.DegToRad(Bearings.From(him.Feet, at)));

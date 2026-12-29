@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Hexcom.Game.Interface;
 using Hexcom.Rules.Battles;
@@ -11,6 +12,8 @@ public sealed partial class HudFeed
     private StepView? StepOf(HexView? card)
     {
         if (_intent.Next is not { } next) return null;
+        // While he comes round it is the turn that costs, and the place is his own.
+        if (_intent.Turns is { } turn && _stage.OwnOf(_stage.Active) is { } own) return new StepView { At = At(own.Hex), Cost = turn, Why = "to turn", Paces = Array.Empty<(string, string)>(), Pace = "" };
         var plan = next.Plan;
         var moves = plan.Order is MoveOrder;
         // What is certain before what is only possible, and of each only the first: there is one line for it.

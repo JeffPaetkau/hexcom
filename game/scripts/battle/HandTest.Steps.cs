@@ -85,7 +85,9 @@ public sealed partial class HandTest
 
         // A click on the ground is nothing from here.
         var log = _referee.View.LogLength;
-        await Click(new Vector2(900f, 640f));
+        Button(MouseButton.Left, true);
+        await Frames(2);
+        Button(MouseButton.Left, false);
         await Frames(10);
         Check("a click on the ground gives no order from there", _referee.View.LogLength == log && _intent.Open);
 
