@@ -9,13 +9,15 @@ uniform sampler2D colour_map : source_color, filter_linear_mipmap, repeat_disabl
 uniform float layer = 0.0;
 uniform float reach = 96.0;
 uniform float gone = 25.0;
+// From here on they are smaller; nought: from three fifths of the way.
+uniform float full = 0.0;
 
 varying flat vec3 soil;
 
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz;
 	soil = textureLod(colour_map, (root.xz + reach) / (2.0 * reach), 1.0).rgb;
-	VERTEX *= smoothstep(gone, gone * 0.62, distance(root, CAMERA_POSITION_WORLD));
+	VERTEX *= smoothstep(gone, full > 0.0 ? full : gone * 0.62, distance(root, CAMERA_POSITION_WORLD));
 }
 
 void fragment() {

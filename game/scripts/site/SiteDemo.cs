@@ -124,6 +124,8 @@ public partial class SiteDemo : Node3D
         if (Value("--eye") is { } eye)
         {
             var (e, a) = (Numbers(eye), Numbers(Value("--at") ?? "0,1,0"));
+            // Heights over the ground there, as a man's eyes are, and not over the yard.
+            if (Has("--stand")) (e[1], a[1]) = (e[1] + _view.HeightAt(e[0], e[2]), a[1] + _view.HeightAt(a[0], a[2]));
             _free = new Camera3D { Fov = Value("--fov") is { } f ? Numbers(f)[0] : 45, Near = 0.1f, Far = 9000 };
             _host.AddChild(_free);
             _free.LookAtFromPosition(new Vector3(e[0], e[1], e[2]), new Vector3(a[0], a[1], a[2]), Vector3.Up);
@@ -214,6 +216,8 @@ public partial class SiteDemo : Node3D
             ("no msaa", on => _bench!.Msaa3D = on ? Viewport.Msaa.Msaa2X : Viewport.Msaa.Disabled, new()),
             ("no ground", on => Show(Named("ground"), on), new()),
             ("no scrub or stones", on => Show(Named("s").Where(n => n.Name.ToString()[1] is 'c' or 't'), on), new()),
+            ("no turf", on => Show(Named("turf"), on), new()),
+            ("no grit", on => Show(Named("grit"), on), new()),
             ("no fences", on => Show(Named("fence"), on), new()),
             ("no beams", on => Show(Named("beam"), on), new()),
             ("no yard", on => Show(Named("yard"), on), new()),

@@ -21,6 +21,9 @@ internal sealed class Paints
     public ShaderMaterial Scrub { get; }
     public ShaderMaterial ScrubNear { get; }
     public ShaderMaterial Pebble { get; }
+    /// <summary>What lies at the feet of whoever looks over a soldier's shoulder (<see cref="Underfoot"/>).</summary>
+    public ShaderMaterial Turf { get; }
+    public ShaderMaterial Grit { get; }
 
     /// <summary>What a floor is made of; each building has its own copy (<see cref="FloorOf"/>), with its own plan in it.</summary>
     private ShaderMaterial Floor { get; }
@@ -62,6 +65,7 @@ internal sealed class Paints
         Ground = Of("site_ground");
         Ground.SetShaderParameter("albedo_soft", albedo);
         Ground.SetShaderParameter("surface_soft", surface);
+        Ground.SetShaderParameter("surface_near", surface);
         Decals = Of("site_decal");
         Decals.SetShaderParameter("sheet", GD.Load<Texture2D>("res://assets/site/site_decals.png"));
         Decals.RenderPriority = -3;      // then the dark under a man, then smoke, then everything else that is seen through
@@ -82,6 +86,14 @@ internal sealed class Paints
         Pebble.SetShaderParameter("colour_map", painted);
         Pebble.SetShaderParameter("reach", (float)OutpostGround.Baked);
         Pebble.SetShaderParameter("layer", (float)Scans.Of("pebble-a").Layer[0]);
+        Turf = (ShaderMaterial)Scrub.Duplicate();
+        Turf.SetShaderParameter("begins", -1f);
+        Turf.SetShaderParameter("ends", Underfoot.Gone);
+        Turf.SetShaderParameter("full", Underfoot.Full);
+        Turf.SetShaderParameter("of_ground", 0.55f);
+        Grit = (ShaderMaterial)Pebble.Duplicate();
+        Grit.SetShaderParameter("gone", Underfoot.Gone);
+        Grit.SetShaderParameter("full", Underfoot.Full);
         Litter = Of("site_litter");
         Field = Of("site_field");
         Field.RenderPriority = 2;
