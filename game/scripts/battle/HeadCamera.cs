@@ -28,6 +28,9 @@ public sealed partial class HeadCamera : ILensHolder
     /// <summary>The lens follows his body so many seconds behind, and never further than this, metres.</summary>
     private const float Follows = 0.15f, MostBehind = 0.4f;
 
+    /// <summary>Walking, how many seconds before something is behind him it begins to draw in for it, how fast it does, and how fast it comes out again, metres a second.</summary>
+    private const float Foresees = 1.3f, DrawsIn = 0.4f, ComesOut = 0.22f;
+
     /// <summary>How far he turns his head towards what he only watches, degrees.</summary>
     private const float Neck = 60f;
 
@@ -39,12 +42,12 @@ public sealed partial class HeadCamera : ILensHolder
     private HeadCamera? _lent;
     private bool _placed;
     private Glide _east, _south, _x, _y, _z, _yaw, _pitch, _aside, _back, _above, _glance, _neck, _wide;
-    private Vector3 _was, _way;
+    private Vector3 _was, _way, _course;
     private bool _within;
     private float _hurry;
     private Vector2 _shown;
     private float _pace, _climbs;
-    private Glide _over, _threads, _grips;
+    private Glide _over, _threads, _grips, _strides;
     private Crossing? _hole;
     private LensPose _pose;
 
@@ -144,10 +147,10 @@ public sealed partial class HeadCamera : ILensHolder
     {
         if (!ReferenceEquals(_him, other._him)) Follow(other._him);
         (_placed, Watch, Aims, Treads, Glance) = (other._placed, other.Watch, other.Aims, other.Treads, other.Glance);
-        (_east, _south) = (other._east, other._south);
+        (_east, _south, _strides) = (other._east, other._south, other._strides);
         (_x, _y, _z, _yaw, _pitch, _aside, _back, _above) = (other._x, other._y, other._z, other._yaw, other._pitch, other._aside, other._back, other._above);
         (_glance, _neck, _wide, _grips) = (other._glance, other._neck, other._wide, other._grips);
-        (_was, _way, _within, _hurry, _shown, _pace, _pose) = (other._was, other._way, other._within, other._hurry, other._shown, other._pace, other._pose);
+        (_was, _way, _course, _within, _hurry, _shown, _pace, _pose) = (other._was, other._way, other._course, other._within, other._hurry, other._shown, other._pace, other._pose);
     }
 
     /// <summary>He looks there, or straight ahead again.</summary>
@@ -200,15 +203,15 @@ public sealed partial class HeadCamera : ILensHolder
     {
         // Leaning he has his head somewhere else than over his feet: it goes with it.
         var stands = Stands(him);
-        var off = head - stands;
-        (_east, _south) = (new(stands.X), new(stands.Z));
-        (_x, _y, _z) = (new(off.X), new(head.Y), new(off.Z));
         _yaw = new(Wanted(him));
+        var off = (head - stands).Rotated(Vector3.Up, _yaw.Now);
+        (_east, _south) = (new(stands.X), new(stands.Z));
+        (_x, _y, _z, _strides) = (new(off.X), new(head.Y), new(off.Z), new(0));
         _pitch = new(Tilt(him));
         _above = new(Height());
         (_glance, _neck, _wide) = (new(0), new(0), new(Treading ? Wider : 0));
         (_aside, _back) = (new(Side(true)), new(Back));
-        (_placed, _pace, _way, _within) = (true, 0, default, false);
+        (_placed, _pace, _way, _course, _within) = (true, 0, default, default, false);
     }
 
     private void Move(Actor him, Vector3 head, float delta)
@@ -225,8 +228,11 @@ public sealed partial class HeadCamera : ILensHolder
         _south.To(stands.Z, Follows, quick);
         var behind = new Vector2(stands.X - _east.Now, stands.Z - _south.Now);
         if (behind.Length() > MostBehind) (_east, _south) = (_east.Moved(behind.X * (1 - MostBehind / behind.Length())), _south.Moved(behind.Y * (1 - MostBehind / behind.Length())));
-        var off = head - stands;
-        var loose = Mathf.Lerp(0.24f, 0.7f, _over.Now);
+        // Every stride throws his head some ten centimetres forward and back, and the lens with it was a wave of a fifth of its speed. It keeps to where his
+        // head is on the whole, counted from the way he looks, so that it still goes round with him when he turns.
+        _strides.To(walks ? 1f : 0f, 0.3f, quick);
+        var loose = Mathf.Lerp(0.24f, 0.7f, Mathf.Max(_over.Now, _strides.Now));
+        var off = (head - stands).Rotated(Vector3.Up, _yaw.Now);
         _x.To(off.X, loose, quick);
         _z.To(off.Z, loose, quick);
         _y.To(head.Y, _over.Now > 0.05f ? Mathf.Lerp(0.15f, 0.6f, _over.Now) : walks && Mathf.Abs(head.Y - _y.Now) < 0.12f ? 0.34f : 0.15f, quick);
@@ -251,16 +257,29 @@ public sealed partial class HeadCamera : ILensHolder
         _threads.To(him.Through is not null ? 1f : 0f, 0.35f, quick);
         // And while he has somebody before him it goes further to its side, a little higher, and looks past him at that one.
         _grips.To(him.Grips ? 1f : 0f, him.Grips ? 0.3f : 0.6f, quick);
-        if (_climbs <= 0 && him.Through is null) _aside.To(Side(false), 0.25f, quick);
-        // What will be behind him in half a second it draws in for now, and comes out again slowly.
-        var room = Reach;
+        if (_climbs <= 0 && him.Through is null) _aside.To(Side(false), walks ? 0.35f : 0.25f, quick);
+        // What will be behind him soon it draws in for beforehand, so early that it need not hurry, and comes out again slowly: all that it moves by itself is
+        // added to his pace or taken from it, and at a walk a lens that hurries past every crate is a jerk.
+        var (room, now) = (Reach, Reach);
         var turn = Mathf.AngleDifference(_yaw.Now, Wanted(him));
-        for (var ahead = 0f; ahead < 0.5f; ahead += 0.15f)
+        _course = _course.Lerp(_way, 1 - Mathf.Exp(-delta / 0.5f));
+        for (var ahead = 0f; ahead < (walks ? Foresees : 0.5f); ahead += 0.15f)
         {
             var yaw = _yaw.Now + _glance.Now + turn * Mathf.Min(1f, ahead / 0.5f);
-            room = Mathf.Min(room, Behind(Anchor() + _way * ahead, Right(yaw), yaw, _aside.Now, false));
+            room = Mathf.Min(room, Soon(_way, ahead < 0.6f));
+            if (ahead < 0.2f) now = room;
+            if (!walks || ahead < 0.2f) continue;
+            // Between two of the hexes' directions he goes to this side and that: further off he is where he looks, or where he went the last while.
+            room = Mathf.Min(room, Mathf.Min(Soon(_course, true), Soon(Ahead(_yaw.Now) * _way.Length(), true)));
+            // His next hex may be on either side of that.
+            var six = Mathf.Floor(Mathf.RadToDeg(_yaw.Now) / 60f + 0.02f) * 60f;
+            for (var to = 0; to < 2; to++) room = Mathf.Min(room, Soon(Ahead(Mathf.DegToRad(six + 60f * to)) * _way.Length(), ahead < 0.8f));
+
+            float Soon(Vector3 goes, bool so) => so ? Behind(Anchor() + goes * ahead, Right(yaw), yaw, _aside.Now, false) + (walks ? DrawsIn * Mathf.Max(0, ahead - 0.15f) : 0) : Reach;
         }
-        _back.To(room, room < _back.Now ? 0.25f : 0.5f, quick);
+        // Not into his head for what only may come: that is for when it is there.
+        room = Mathf.Min(now, Mathf.Max(room, 0.42f));
+        _back.To(room, room < _back.Now ? 0.25f : 0.5f, quick, !walks || now < _back.Now - 0.02f ? float.MaxValue : room < _back.Now ? DrawsIn * 1.25f : ComesOut);
     }
 
     /// <summary>The bearing he looks along, radians.</summary>
@@ -326,7 +345,7 @@ public sealed partial class HeadCamera : ILensHolder
         return Mathf.Min(Room(beside + right * 0.16f, -Ahead(yaw), Reach), Room(beside - right * 0.16f, -Ahead(yaw), Reach));
     }
 
-    private Vector3 Anchor() => new(_east.Now + _x.Now, _y.Now, _south.Now + _z.Now);
+    private Vector3 Anchor() => new Vector3(_east.Now, _y.Now, _south.Now) + new Vector3(_x.Now, 0, _z.Now).Rotated(Vector3.Up, -_yaw.Now);
 
     /// <summary>How far it may go this way from his head, up to a limit.</summary>
     private float Room(Vector3 at, Vector3 way, float most) => Mathf.Clamp((_solids.First(at, way, most + Off) ?? most + Off) - Off, 0f, most);
