@@ -930,16 +930,26 @@ public sealed partial class Playback
         if (Drawn(k.By) is { } hand && _cast.Of(k.Soldier) is { } other)
         {
             hand.Wanted = Bearings.From(hand.Feet, other.Feet, hand.Bearing);
+            HeadCamera? with = null;
             if (k.Down && !other.Down && Drawn(k.Soldier) is not null && !Instant && hand.Figure.Takes(other.Figure, Stroke, () => Ear?.PlayAt(Cue.LaidDown, other.Feet)))
             {
                 // Seen from beginning to end, and nothing else meanwhile.
                 _laid.Add(k.Soldier);
                 _fell[k.Soldier] = Time.GetTicksMsec();
                 _cast.Taken(other);
-                HoldUntil(() => !hand.Figure.TakesOne, 6 * Rate, () => { if (!other.Figure.Fallen) other.Figure.Fall(hand.Feet + Vector3.Up, false, null, 0); });
+                with = Four is not { Split: true } && _eye.Behind is { Holding: true } behind && behind.Whom == k.By ? behind : null;
+                HoldUntil(() => { Follows(); return !hand.Figure.TakesOne; }, 6 * Rate, () => { if (!other.Figure.Fallen) other.Figure.Fall(hand.Feet + Vector3.Up, false, null, 0); });
                 return;
             }
             hand.Figure.Do(Deed.Use, 0.6f);
+
+            // Seen with him: he looks down after the man he lets down.
+            void Follows()
+            {
+                if (with is null || with.Whom != k.By) return;
+                var up = Mathf.Clamp((other.Figure.HeadTop.Y - other.Feet.Y) / 1.8f, 0f, 1f);
+                with.Look(other.Feet + Vector3.Up * Mathf.Lerp(-0.7f, 0.5f, up));
+            }
 
             void Stroke()
             {

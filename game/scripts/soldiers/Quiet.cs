@@ -144,7 +144,9 @@ internal sealed class Takedown : Motion
     public override void Shape(Soldier s, ref Pose p)
     {
         if (!_begun) return;
-        float on = Mathf.SmoothStep(0, Has - 0.04f, Time) * (1 - Mathf.SmoothStep(Laid + 0.25f, Over, Time)), low = Mathf.SmoothStep(Gives, Laid, Time) * (1 - Mathf.SmoothStep(Laid + 0.30f, Over, Time));
+        float on = Mathf.SmoothStep(0, Has - 0.04f, Time) * (1 - Mathf.SmoothStep(Laid + 0.25f, Over, Time)), low = Mathf.SmoothStep(Gives, Laid, Time);
+        // Whoever crouched before it stays down after it; the other gets up.
+        if (s.Stance != SoldierStance.Crouched) low *= 1 - Mathf.SmoothStep(Laid + 0.30f, Over, Time);
         float pulls = Mathf.SmoothStep(Has - 0.05f, In + 0.05f, Time) * (1 - Mathf.SmoothStep(Gives, Gives + 0.4f, Time));
         // Up to him with one long step, back with two short ones while he bears him.
         float near = _near * Mathf.SmoothStep(0.02f, Has + 0.02f, Time) * (1 - Mathf.SmoothStep(Gives + 0.1f, Laid - 0.2f, Time)), steps = Time < Gives ? _near * (Time > 0.04f ? 1 : 0) : near;
