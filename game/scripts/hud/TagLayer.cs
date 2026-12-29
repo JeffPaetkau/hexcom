@@ -25,6 +25,7 @@ public partial class TagLayer : HudPart
     {
         public int Seat;
         public Vector2 Off;
+        public Vector2 Last;
         public bool Placed;
         public Mind? Mind;
         public Knowledge Knowledge;
@@ -258,7 +259,7 @@ public partial class TagLayer : HudPart
         _furniture.AddRange(Hud.Furniture());
         _taken.AddRange(_furniture);
         _helmet.Clear();
-        if (Hud.Shoulder) _helmet.AddRange(BattleHud.Helmet(new Rect2(Vector2.Zero, Home.Size)));
+        _helmet.AddRange(Hud.Helmet(Home.Size));
         _taken.AddRange(_helmet);
 
         Mover = null;
@@ -309,7 +310,10 @@ public partial class TagLayer : HudPart
         memory.Seat = best;
         mirrored = best % 2 == 1;
         var goal = SeatOffset(best);
-        memory.Off = memory.Placed && !_settled ? memory.Off.Lerp(goal, 1f - Mathf.Exp(-12f * (float)GetProcessDeltaTime())) : goal;
+        // With a cut of the camera, or a step round the helmet, it is another place and not a move.
+        var cut = memory.Placed && memory.Last.DistanceTo(anchor) > 60;
+        memory.Last = anchor;
+        memory.Off = memory.Placed && !_settled && !cut ? memory.Off.Lerp(goal, 1f - Mathf.Exp(-12f * (float)GetProcessDeltaTime())) : goal;
         memory.Placed = true;
         _taken.Add(Rect(best).Grow(2));
         return anchor + memory.Off;
@@ -359,7 +363,7 @@ public partial class TagLayer : HudPart
         }
         // Whoever stands behind the helmet in the picture has his words beside it, on the side where the room is.
         foreach (var own in _helmet)
-            if (own.Grow(6).Intersects(new Rect2(anchor.X, anchor.Y + shape.Position.Y, 1, shape.Size.Y))) anchor.X = own.End.X - shape.Position.X + 6;
+            if (own.Grow(6).Intersects(new Rect2(anchor.X, anchor.Y + shape.Position.Y, 1, shape.Size.Y))) anchor.X = own.GetCenter().X < Home.Size.X / 2 ? own.End.X - shape.Position.X + 6 : own.Position.X + shape.Position.X - 6;
         return anchor;
     }
 
@@ -1015,7 +1019,8 @@ public partial class TagLayer : HudPart
         var middle = Home.Size / 2f;
         var (spot, way) = Edge(at);
         // What lies behind him would stand on his own shoulder: it goes beside that, and the arrow still says which way.
-        if (Hud.Shoulder && spot.X < BattleHud.PastShoulder && spot.Y > BattleHud.ShoulderTop) spot.X = BattleHud.PastShoulder;
+        foreach (var own in _helmet)
+            if (own.HasPoint(spot)) spot.X = own.GetCenter().X < middle.X ? own.End.X + 10 : own.Position.X - 10;
 
         // An arrow at the edge and the name inside of it. They step out of the way of tags together: a name by itself says nothing of where.
         var wide = HudStyle.Width(words, Strong, 13);

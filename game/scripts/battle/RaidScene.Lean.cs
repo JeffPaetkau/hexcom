@@ -203,7 +203,7 @@ public partial class RaidScene
     private bool Leaving(string when) => when switch
     {
         "falls" or "falls unseen" => _hud.StrikesOut(when != "falls"),
-        "dark" => _hud.Split && _feed.State.Quarters.Any(q => q.Signal != Interface.Signal.Live),
+        "dark" => _hud.Split && _hud.Views.All(v => v.Whole <= 0) && _feed.State.Quarters.Any(q => q.Signal != Interface.Signal.Live),
         _ => false,
     };
 

@@ -1018,7 +1018,7 @@ public partial class RaidScene : Node3D
         _playback.Hurrying = !_asked.Unattended && (Input.IsKeyPressed(Key.Space) && !_intent.Open && _intent.Offer is null && Time.GetTicksMsec() - _askedAt > 500);
         _playback.Paused = _menu || !_started;
         _camera.Listening = !_hud.PageOpen;
-        _hud.Shoulder = _head.Holding;
+        (_hud.Shoulder, _hud.Wearer) = (_head.Holding, _head.Whom?.ToString());
         if (_retry) Again();
         _eye.Jolt(_effects.Shake);
         Hang(delta);

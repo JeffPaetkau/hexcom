@@ -71,7 +71,10 @@ public partial class StepPart : HudPart
         if (Hud.Lens is { } camera && BattleHud.Put(camera, new Rect2(Vector2.Zero, screen), v.At, out var on)) spot = on;
         var floor = screen.Y - (Slate ? SlateFoot.Tall + 42 : 128) - tall;
         // Beside the hex and not on it: the ring on the ground is what he steps into.
-        Home = new Rect2(Mathf.Round(Mathf.Clamp(spot.X + 46, BattleHud.PastShoulder, screen.X - 370 - wide)), Mathf.Round(Mathf.Clamp(spot.Y - tall / 2, screen.Y * 0.5f, floor)), wide, tall);
+        var (from, to) = (20f, screen.X - 370 - wide);
+        foreach (var own in Hud.Helmet(screen))
+            if (own.GetCenter().X < screen.X / 2) from = Mathf.Max(from, own.End.X + 16); else to = Mathf.Min(to, own.Position.X - 16 - wide);
+        Home = new Rect2(Mathf.Round(Mathf.Clamp(spot.X + 46, from, Mathf.Max(from, to))), Mathf.Round(Mathf.Clamp(spot.Y - tall / 2, screen.Y * 0.5f, floor)), wide, tall);
         Glass.Place(new Rect2(0, 0, wide, tall));
         Glass.Tint = new Color(Dark, 0.7f);
     }
