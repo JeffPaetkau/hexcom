@@ -37,6 +37,9 @@ public sealed record PathStep(Hex Hex, Spot Spot, int Tick, double Facing, StepK
     /// <summary>With <see cref="Squeezes"/>: on which side of the friend there is most room, as the walker goes. That is where he gets by.</summary>
     public Hand Room { get; init; }
 
+    /// <summary>With <see cref="Squeezes"/>, for a walk by hand: how he gets by.</summary>
+    public Passing Passing { get; init; }
+
     /// <summary>Somebody fallen lies in the way, and he steps over him.</summary>
     public int? Over { get; init; }
 }

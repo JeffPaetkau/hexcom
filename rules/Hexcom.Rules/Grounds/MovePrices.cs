@@ -63,6 +63,15 @@ public sealed record MovePrices
     /// <summary>Nearer than this to the middle of a man who stands there, somebody walking by has to squeeze past him.</summary>
     public double Shoulders { get; init; } = 0.55;
 
+    /// <summary>How near the middles of two may come while one gets by the other side-on.</summary>
+    public double Near { get; init; } = 0.37;
+
+    /// <summary>The same for somebody standing who leans over a friend on one knee.</summary>
+    public double NearLow { get; init; } = 0.3;
+
+    /// <summary>How far a friend goes out of his place, at most, to let somebody by. More than to the wall is for a doorway.</summary>
+    public double MakesRoom { get; init; } = 0.75;
+
     /// <summary>Degrees somebody walked by hand may turn for nothing with every metre he goes, as a step to the next hex lets him; as many may be saved up. More has the price of turning.</summary>
     public double TurnsPerMetre { get; init; } = 180;
 

@@ -74,9 +74,21 @@ public sealed record Stepped(int Soldier, Hex From, Hex To, Spot FromSpot, Spot 
     /// <summary>With <see cref="Squeezes"/>: on which side of him, as the walker goes.</summary>
     public Hand Room { get; init; }
 
+    /// <summary>With <see cref="Squeezes"/>, for a walk by hand: how he gets by.</summary>
+    public Passing Passing { get; init; }
+
     /// <summary>The one he steps over, if this side knows that somebody lies there.</summary>
     public int? Over { get; init; }
 }
+
+/// <summary>
+/// A friend steps out of the way of somebody walked by hand, and back. It begins at <see cref="BattleEvent.At"/>. Only his picture moves: in the rules he stands where he
+/// stood. Told to his own side alone.
+/// </summary>
+/// <param name="There">Ticks until he is <paramref name="Aside"/>.</param>
+/// <param name="Returns">Ticks until he begins to go back.</param>
+/// <param name="Back">Ticks until he stands at <paramref name="Home"/> again.</param>
+public sealed record MadeRoom(int Soldier, int For, Passing Passing, Spot Home, Spot Aside, int There, int Returns, int Back) : BattleEvent;
 
 public sealed record MoveEnded(int Soldier, Hex Place) : BattleEvent;
 
