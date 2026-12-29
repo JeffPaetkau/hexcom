@@ -36,7 +36,8 @@ public partial class RaidScene
 
     private void PoseForTheThrow()
     {
-        if (_intent is not { Open: true, Mode: Mode.Grenade, Cursor: { } at } || _survey.Active is not { } me || _cast.Of(me.Id) is not { } thrower) return;
+        // Before a shut door there is nothing to lean out at yet.
+        if (_intent is not { Open: true, Mode: Mode.Grenade, ThrowsIn: null, Cursor: { } at } || _survey.Active is not { } me || _cast.Of(me.Id) is not { } thrower) return;
         if (_survey.Plan(_intent.ThrowAt(at)).Throw is { Leans: true } arc) _cast.Pose(thrower, Playback.LookOut(at), arc.From.ToVector());
     }
 

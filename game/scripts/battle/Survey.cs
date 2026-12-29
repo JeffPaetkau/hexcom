@@ -22,6 +22,7 @@ public sealed class Survey
     private readonly SideView _view;
     private readonly Dictionary<Order, OrderPlan> _plans = new();
     private readonly Dictionary<(Hex, ThrowOrder), OrderPlan> _throws = new();
+    private readonly Dictionary<(string, GrenadeKind), OrderPlan> _throwsIn = new();
     private readonly Dictionary<(Hex, Stance), HexReport> _reports = new();
     private Reach? _reach;
     private List<Barrier> _tall = new();
@@ -109,6 +110,7 @@ public sealed class Survey
     {
         _plans.Clear();
         _throws.Clear();
+        _throwsIn.Clear();
         _reports.Clear();
         _reach = null;
     }
@@ -145,6 +147,18 @@ public sealed class Survey
         => soldier.Stats.Costs.Movement * _view.Rules.Moving.Metre * (crouched ? _view.Rules.Moving.Crouched : 1);
 
     public Reach? Reach => Active is { } a ? _reach ??= Timed("reach", () => _view.Reach(a, Gait)) : null;
+
+    /// <summary>The best place behind a door for what he has in his hand. Many places are tried for it, so it is asked once and kept like the rest.</summary>
+    public OrderPlan ThrowIn(string door, GrenadeKind kind)
+        => _throwsIn.TryGetValue((door, kind), out var plan) ? plan : _throwsIn[(door, kind)] = Told(Timed("throw in", () => _view.BestThrowIn(door, kind)));
+
+    /// <summary>The shut doors he can reach from where he stands, the nearest first.</summary>
+    public IReadOnlyList<Door> ShutDoors()
+    {
+        if (Active is not { } me) return Array.Empty<Door>();
+        var feet = _view.Field.Stand(me.Hex).Plan;
+        return _view.Field.Site.Doors.Where(d => !_view.Field.IsOpen(d.Id) && _view.Field.ToDoor(d.Id, feet) <= _view.Rules.Mission.Reach).OrderBy(d => _view.Field.ToDoor(d.Id, feet)).ToList();
+    }
 
     public OrderPlan Plan(Order order)
         => _plans.TryGetValue(order, out var plan) ? plan : _plans[order] = Told(Timed(order.GetType().Name, () => _view.Plan(order)));

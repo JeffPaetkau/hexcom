@@ -99,7 +99,8 @@ public sealed partial class HudFeed
             Soldier = own is null ? null : SoldierOf(own, sights),
             Preview = plan is { Allowed: true, Cost: > 0 } ? new ApPreview(plan.Cost + (Walk() is { Allowed: true } walk ? walk.Cost : 0), plan.BankAfter) : null,
             Order = Slots(), UnknownsMayAct = !_survey.StripComplete,
-            Actions = open ? _intent.Actions.Select(Warned).ToList() : Array.Empty<ActionView>(),
+            // In at a door it costs more than thrown, and one price is to stand everywhere.
+            Actions = open ? _intent.Actions.Select(a => _intent.ThrowsIn is { } inside && a.Id == _intent.Selected ? a with { Cost = inside.Cost } : a).Select(Warned).ToList() : Array.Empty<ActionView>(),
             Selected = _intent.Selected,
             EndTurnBanks = me is null ? null : _survey.Plan(new EndTurnOrder()).BankAfter, EndTurnKeeps = me is not null && _survey.Plan(new EndTurnOrder()).Keeps is not null,
             EndTurnKeepsWhat = me is null ? null : _survey.Plan(new EndTurnOrder()).Keeps is { } kept ? kept.Ambush ? "ambush" : "overwatch" : null,
@@ -136,7 +137,7 @@ public sealed partial class HudFeed
 
     /// <summary>The throw in hand: from where he stands, or from the place he might go to for it.</summary>
     private OrderPlan? Tossed()
-        => _intent.Landing is not { } at ? null : _intent.ThrowsFrom is { } hex ? _survey.ThrowFrom(hex, _intent.ThrowAt(at)) : _survey.Plan(_intent.ThrowAt(at));
+        => _intent.ThrowsIn ?? (_intent.Landing is not { } at ? null : _intent.ThrowsFrom is { } hex ? _survey.ThrowFrom(hex, _intent.ThrowAt(at)) : _survey.Plan(_intent.ThrowAt(at)));
 
     /// <summary>The walk before that throw.</summary>
     private OrderPlan? Walk() => _intent.Mode == Mode.Grenade && _intent.ThrowsFrom is not null ? MovePlanned() : null;
@@ -1000,7 +1001,7 @@ public sealed partial class HudFeed
     {
         using var part = Stalls.Of("feed.lob");
         _marks.HideSightLines();
-        if (_intent.Landing is not { } at || Tossed() is not { } plan)
+        if ((_intent.ThrowsIn?.Order is ThrowInOrder { At: var inside } ? At(inside) : _intent.Landing) is not { } at || Tossed() is not { } plan)
         {
             PutAway();
             _marks.HideCursor();

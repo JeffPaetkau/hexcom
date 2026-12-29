@@ -41,6 +41,7 @@ public sealed partial class HandTest
     private async Task ByMouse()
     {
         if (OS.GetCmdlineUserArgs().Contains("--aim")) { await ByTheDot(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--door")) { await AtADoor(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--dot")) { await Things(); return; }
         await Frames(90);
         var me = _referee.View.Active!;
@@ -306,6 +307,8 @@ public sealed partial class HandTest
                 await LookAt(far with { Y = _intent.PlaceOf(Hex.At(far.X, far.Z)).Y });
                 if (_intent.Cursor is { } c && battle.Plan(_intent.ThrowAt(c)).Allowed) break;
             }
+            // Before a shut door the first press is for that.
+            if (_intent.ThrowsIn is not null) { await Press(key); await Frames(10); }
             var where = _intent.Cursor;
             Check($"and the {name} goes where the dot is", where is { } w && battle.Plan(_intent.ThrowAt(w)).Allowed, $"{where}");
             await Film($"dot-{name}");
