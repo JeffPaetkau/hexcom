@@ -19,6 +19,15 @@ Time must be felt to pass when others act unseen.
 - **Known**: balance not final: on Normal the careful bot wins 43 %, the runner 26 % (aim 60 to 70 and 20). Ladders by key untried; the last look only staged; a man seen by one of
   ours may throw a shadow in another's view; "did not unpair geometries from light" in the log of drawn fights, cause unknown, picture right.
 
+**Version thirteen (29 December, 9:25 AM, tag `tonight-joined-13`), not yet judged by Jeff**
+- Slopes beyond 15 m with standing tufts and stones instead of a painted picture that smeared; mesas in layers with ledges. Card +0.7 to 0.9 ms at 4K.
+- Cloth with a weave and creases, the helmet cover as cloth with seams, finer camouflage, duller skin; the fine layer only within 4 to 5 m of the main camera.
+- Even walking: the lens no longer follows the nod of his head (lowest speed at 15 degrees 61 to 83 % of the mean). Orders with W held go out earlier; the rules' work per step 9-12 to 1-3 ms.
+- 414 rules tests; three raids, step and four-view tests in this copy; 4K 52 to 60 frames with four views (measured before the last merge, which adds no scenery).
+- **Not shown**: no halt over 0.1 s could be brought back, before or after, so the cause of what Jeff felt as jerky is open. A candidate: in a narrow place the lens changes shoulder and nearly stands
+  for 0.07 s (`HeadCamera.Move`).
+- The sprint exists as a movement (`Soldier.Sprints`, off): no key, no rules. **Next**: shoulder pad speckled like stone, neck a little shiny.
+
 **Twelve-b (29 December, 3:30 AM, tag `tonight-joined-12b`), not yet judged by Jeff**
 - Balance: relief 11 rounds after the alarm on Easy, 9 on Normal and Hard, 4 more by the gate; walking 6.5 a metre; more than 12 m of running costs 20 points of the next turn, asked
   before and explained after; the core guard's round; Hard a little less sharp. Bot, careful / runner: Easy 80 / 29, Normal 54 / 23, Hard 17 / about 8.
