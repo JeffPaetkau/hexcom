@@ -16,4 +16,9 @@
     <ProjectReference Include="..\rules\Hexcom.Rules\Hexcom.Rules.csproj" />
   </ItemGroup>
 
+  <!-- The noise of smoke, dust and stains, read without the engine: see scripts/fx/Baked.cs. -->
+  <ItemGroup>
+    <EmbeddedResource Include="assets\fx\noise.bin" LogicalName="fx.noise" Condition="Exists('assets\fx\noise.bin')" />
+  </ItemGroup>
+
 </Project>

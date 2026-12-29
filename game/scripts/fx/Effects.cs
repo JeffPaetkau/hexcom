@@ -67,18 +67,14 @@ public partial class Effects : Node3D
     private static readonly Color Flame = new(1.0f, 0.66f, 0.30f);
     private static readonly Color Lit = new(1.0f, 0.80f, 0.58f);        // what the flame throws on things is paler than the flame
 
-    private static readonly Lazy<Texture2D> Grain = new(() =>
-    {
-        var grain = new FastNoiseLite { NoiseType = FastNoiseLite.NoiseTypeEnum.Simplex, Frequency = 0.022f, FractalOctaves = 4, Seed = 11 };
-        var picture = grain.GetSeamlessImage(256, 256);
-        picture.GenerateMipmaps();
-        return ImageTexture.CreateFromImage(picture);
-    });
+    private static readonly Lazy<Texture2D> Grain = new(() => Baked.Picture(nameof(Grain)));
 
-    /// <summary>What has to be worked out before the first of anything can be drawn, on whatever thread has the time: half a second of noise.</summary>
-    public static void Draw()
+    /// <summary>What has to be there before the first of anything can be drawn: read on whatever thread has the time.</summary>
+    public static void Read() => Baked.Read();
+
+    /// <summary>The same as pictures: on the main thread.</summary>
+    private static void Draw()
     {
-        _ = Grain.Value;
         SmokeCloud.Billows();
         Stains.Prepare();
     }

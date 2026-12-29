@@ -43,7 +43,7 @@ internal sealed partial class SmokeCloud : MeshInstance3D
 {
     private const float Growing = 1.3f, Creeping = 6.5f, Thinning = 2.5f, Leaving = 2.8f;
     private static readonly BoxMesh Unit = new() { Size = Vector3.One };
-    private static readonly Lazy<ImageTexture3D> Noise = new(Boil);
+    private static readonly Lazy<ImageTexture3D> Noise = new(() => Baked.Solid(nameof(Billows)));
 
     private readonly ShaderMaterial _look;
     private readonly float _growing;
@@ -61,18 +61,8 @@ internal sealed partial class SmokeCloud : MeshInstance3D
         GIMode = GIModeEnum.Disabled;
     }
 
-    /// <summary>Make the noise all clouds are cut from now, not at the first of them.</summary>
+    /// <summary>The noise all clouds are cut from: asked for early, or the first of them waits for it.</summary>
     public static ImageTexture3D Billows() => Noise.Value;
-
-    private static ImageTexture3D Boil()
-    {
-        const int side = 48;
-        var noise = new FastNoiseLite { NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth, Frequency = 0.055f, FractalOctaves = 3, Seed = 23 };
-        var layers = noise.GetSeamlessImage3D(side, side, side);
-        var billows = new ImageTexture3D();
-        billows.Create(layers[0].GetFormat(), side, side, side, false, layers);
-        return billows;
-    }
 
     public void Place(Vector3 centre, float radius, float height, Func<float, float, bool> over, Func<float, float, float>? ground, bool thin, bool grown)
     {

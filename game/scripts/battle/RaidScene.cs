@@ -118,7 +118,7 @@ public partial class RaidScene : Node3D
         if (!_asked.Headless) for (var i = 0; i < 2; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         var plan = _plan;
         _making++;
-        var drawing = Task.Run(Effects.Draw);
+        var drawing = Task.Run(Effects.Read);
         _ = Task.Run(Soldiers.Soldier.Prepare);
         var strewing = Task.Run(() => SiteParts.SiteGround.Strew(plan));
         Task<SiteView>? building = null;
