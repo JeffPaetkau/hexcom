@@ -15,13 +15,13 @@ public sealed record MindModel
     public static readonly MindModel Easy = new()
     {
         Mistake = 4.5, HesitateChance = 0.5, KitRounds = 3, FlankShare = 0, SearchRounds = 4, PoorShot = 0.24, Marksmanship = -3, CutOffAfter = 6, Leaderless = 6, TrapRounds = 1,
-        ReliefAfter = 7, Men = 8, Kits = 0,
+        ReliefAfter = 11, Men = 8, Kits = 0,
     };
 
-    /// <summary>Few mistakes, more of them (better shots, if specialists), and a team that uses yours against you. No more cautious than the others: a careful enemy is a kind one.</summary>
+    /// <summary>Fewer mistakes, more of them (better shots, if specialists), and a team that uses yours against you. No more cautious than the others: a careful enemy is a kind one.</summary>
     public static readonly MindModel Hard = new()
     {
-        Mistake = 1.0, HesitateChance = 0.1, KitRounds = 1, PoorShot = 0.15, Marksmanship = 15, CutOffAfter = 2, Leaderless = 2, Men = 13, Kits = 13,
+        Mistake = 1.9, HesitateChance = 0.2, PoorShot = 0.16, Marksmanship = 15, CutOffAfter = 2, Leaderless = 3, Men = 13, Kits = 13, WalkByTheCoreEvery = 6,
     };
 
     /// <summary>Points of Aim these people have over what the roster gives them, among specialists. The roster applies it: see <see cref="OutpostRoster.Build"/>.</summary>
@@ -36,11 +36,11 @@ public sealed record MindModel
     /// <summary>How many of those carry the grenade and the smoke that every one of the squad has.</summary>
     public int Kits { get; init; } = 1;
 
-    /// <summary>Rounds from the siren to the relief, if not what the rules say: somebody new to this gets longer to be gone in.</summary>
-    public int? ReliefAfter { get; init; }
+    /// <summary>Rounds from the siren to the relief, whatever the rules say: somebody new to this gets longer to be gone in. Null for what the rules say.</summary>
+    public int? ReliefAfter { get; init; } = 9;
 
     /// <summary>Rounds more than that for a squad which comes by the gate. The relief comes up the same road, and would be at its back.</summary>
-    public int GateGrace { get; init; } = 2;
+    public int GateGrace { get; init; } = 4;
 
     /// <summary>The rules for a raid against these people by one of the ways in. Whoever sets up a battle passes his own through here.</summary>
     public RuleBook Rules(RuleBook rules, string? way)
@@ -172,6 +172,25 @@ public sealed record MindModel
 
     /// <summary>Rounds of trouble after which a post that has seen none of it sends its man to cut them off.</summary>
     public int CutOffAfter { get; init; } = 3;
+
+    /// <summary>Metres of way under which nobody runs even in a fight, but for the alarm and the core: he gets there with breath and points for a shot.</summary>
+    public double WalksUnder { get; init; } = 15;
+
+    /// <summary>Whoever is there for the core goes to where he sees it when smoke comes up near it, and holds the door on that side: somebody is about to take it.</summary>
+    public bool KeepsCoreInSmoke { get; init; } = true;
+
+    /// <summary>
+    /// Whoever keeps the core, as long as he sees nobody, does it by a habit that can be read: two rounds he watches the one door of the room, one round the
+    /// other, and in every so many rounds, this number, he walks across the room and back with his rifle down. His steps are heard. At 0 he holds a door in every
+    /// round, any of the house.
+    /// </summary>
+    public int WalkByTheCoreEvery { get; init; } = 4;
+
+    /// <summary>
+    /// Points somebody who cuts them off does without on the last of his way, once he knows that they have what they came for: what is left of them after
+    /// the bank buys a shot at whoever runs past him.
+    /// </summary>
+    public int ShotKept { get; init; } = 45;
 
     /// <summary>Rounds the teams each fight for themselves after their officer goes down, before somebody takes over.</summary>
     public int Leaderless { get; init; } = 4;

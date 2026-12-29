@@ -101,7 +101,13 @@ public sealed partial class Battle
         // Whatever else he has to say goes with what he is saying already.
         var kind = alarm ? DueKind.Alarm : DueKind.Call;
         var under = _due.FirstOrDefault(d => d.Who == s && d.Kind == kind);
-        if (under is null) Note(new SeenCalling(s.Id, channel, takes), Side.Player.Flag(), began);
+        if (under is null)
+        {
+            // He may have begun in the middle of somebody's step that is told already. Then it is told now, with what is left of it.
+            var told = Math.Max(began, _log.Count > 0 ? _log[^1].At : 0);
+            Note(new SeenCalling(s.Id, channel, takes - (told - began)), Side.Player.Flag(), told);
+        }
+
         _due.Add(new Due(kind, under?.At ?? began + takes, s, () =>
         {
             _announced = true;

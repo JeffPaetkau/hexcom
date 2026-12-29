@@ -219,6 +219,23 @@ internal sealed partial class Net
     // ---- who does what ----
 
     /// <summary>What he has been told to do, or would do by the drill for what he knows. Nothing, if he knows of no trouble.</summary>
+    /// <summary>What he does whose job is the core: he stays close by it, and looks to the side the smoke is on when there is any.</summary>
+    private Errand CoreErrand(SideView view, Soldier keeper, Hex core)
+        => new(Job.GuardCore, CoreWatch(core), Nearest(_known[keeper.Id], core), null, SmokeBy(view) is null ? "staying with the core" : "smoke near the core, staying close by it");
+
+    /// <summary>Where they know of smoke close enough to the core for somebody to come for it that way.</summary>
+    public Hex? SmokeBy(SideView view)
+        => !_model.KeepsCoreInSmoke || Core is not { } core ? null
+            : view.Field.Clouds.Select(c => c.Centre.Plan.Hex()).Where(h => _lay.Metres(h, core) < 14).OrderBy(h => _lay.Metres(h, core)).Cast<Hex?>().FirstOrDefault();
+
+    /// <summary>There is smoke by the core, and it is his to look after: no word of trouble is needed for that.</summary>
+    public Errand? Smoked(SideView view, Soldier me)
+        => Core is { } core && AtCore(HomeOf(me.Id)) && DutyOf(me.Id) is not Role.Officer && !KnowsCoreGone(me.Id) && _lay.Metres(me.Hex, core) < 30 && SmokeBy(view) is not null
+            ? CoreErrand(view, me, core) : null;
+
+    /// <summary>Smoke has come up, or cleared: what they were told may not hold any more.</summary>
+    public void Smoke() => _dirty = true;
+
     public Errand? For(SideView view, Soldier me)
     {
         if (!Knows(me.Id)) return null;
@@ -286,7 +303,7 @@ internal sealed partial class Net
             var keeper = keepers.FirstOrDefault(s => s.InPlay);
             keeper ??= people.Where(s => DutyOf(s.Id) is not Role.Watchman && keepers.All(k => KnowsDown(s.Id, k.Id))).OrderBy(s => _lay.Walk(s.Hex, core) ?? 999).FirstOrDefault(s => (_lay.Walk(s.Hex, core) ?? 999) < 45);
             if (keeper is not null && left.ContainsKey(keeper.Id) && !KnowsCoreGone(keeper.Id))
-                Give(keeper, new Errand(Job.GuardCore, CoreWatch(core), Nearest(_known[keeper.Id], core), null, "staying with the core"));
+                Give(keeper, CoreErrand(view, keeper, core));
         }
 
         // The alarm: the nearest who can get to a panel without going through them, if it has not gone already.

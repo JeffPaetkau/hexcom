@@ -233,13 +233,18 @@ public sealed partial class Battle
         }
     }
 
+    /// <summary>Points fewer he will have in his next turn, for what he has run by now.</summary>
+    internal int TiresBy(Soldier soldier) => soldier.MetresRun > Rules.Paces.LongRun ? Rules.Paces.LongRunCosts : 0;
+
     private void BeginTurn(Soldier soldier)
     {
         _passedUp.Clear();
         _ranInto.Clear();
         _fired.Clear();
         MarkTheUnaware();
-        soldier.Ap = Soldier.FullTurn;
+        soldier.TiredBy = TiresBy(soldier);
+        soldier.Ap = Soldier.FullTurn - soldier.TiredBy;
+        soldier.MetresRun = 0;
         soldier.Bank = 0;
         soldier.Ran = soldier.Winded = false;
         _shotsOut.Remove(soldier.Id);

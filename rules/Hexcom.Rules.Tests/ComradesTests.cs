@@ -46,6 +46,32 @@ public class ComradesTests
     }
 
     [Fact]
+    public void Smoke_outside_the_core_room_has_its_guard_hold_the_door_on_that_side_with_the_core_in_sight()
+    {
+        var stand = Station.Places.First(p => p.Kind == PlaceKind.Objective).At;
+        var (near, words) = Rehearse(true);
+        _out.WriteLine(string.Join("\n", words));
+        Assert.Contains(words, w => w.Contains("holds") && w.Contains("smoke near the core") && w.Contains("watching the west door"));
+        Assert.InRange(near, 0, 4);
+        Assert.All(words.Where(w => w.Contains("watching the")), w => Assert.Contains("west door", w));
+        Assert.Contains(Rehearse(false).Item2, w => w.Contains("watching the") && !w.Contains("west door"));
+
+        (double, List<string>) Rehearse(bool keeps)
+        {
+            // Ours lie a long way off: there is the smoke and nothing else.
+            var roster = OutpostRoster.Build(Station, 5, force: Force.Trainees).Select(e => e.Side == Side.Player ? e with { At = new Point(-51 + (e.Name[0] % 4), 42 - (e.Name[0] % 3)) } : e).ToList();
+            var play = new Rehearsal(Station, roster, new Puppet(), new HostileMind(5, MindModel.Normal with { KeepsCoreInSmoke = keeps }), 5, roundLimit: 4, watcher: battle =>
+            {
+                var outside = battle.Field.Site.Doors.Where(d => d.Building == battle.Field.BuildingAt(battle.Field.Nearest(stand)!.Value)?.Id).Select(d => d.A).MinBy(a => a.DistanceTo(stand));
+                battle.Grow(battle.Everyone[0], battle.Field.Nearest(new Point(2 * outside.X - stand.X, 2 * outside.Z - stand.Z))!.Value, battle.Clock);
+                return _ => { };
+            });
+            var hale = play.Battle.Everyone.First(s => s.Name == "Hale");
+            return (hale.Hex.Point().DistanceTo(stand), play.Hostile.Trace.Thoughts.Where(t => t.Soldier == hale.Id).Select(t => $"R{t.Round} {t.Order} {t.Reason}").ToList());
+        }
+    }
+
+    [Fact]
     public void A_patrolman_waits_for_the_one_who_fell_then_goes_back_and_finds_him()
     {
         // He has fallen some way behind, where the other cannot hear it, and lies in the open by the north fence.

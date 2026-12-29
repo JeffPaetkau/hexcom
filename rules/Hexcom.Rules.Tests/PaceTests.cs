@@ -34,7 +34,7 @@ public class PaceTests
     private static Hex Near(Battle battle, double x, double y) => battle.Field.Nearest(new Point(x, y))!.Value;
 
     [Fact]
-    public void A_metre_costs_six_at_a_run_seven_at_a_walk_and_nine_crouched()
+    public void A_metre_costs_six_at_a_run_six_and_a_half_at_a_walk_and_nine_crouched()
     {
         var view = Alone().View(Side.Player);
         double Metre(Gait gait)
@@ -44,8 +44,8 @@ public class PaceTests
             return (double)(plan.Cost - plan.Move.StanceCost) / steps.Zip(steps.Skip(1), (a, b) => a.Spot.DistanceTo(b.Spot)).Sum();
         }
 
-        Assert.Equal(6, Metre(Gait.Run), 0.3);
-        Assert.Equal(7, Metre(Gait.Walk), 0.3);
+        Assert.Equal(6, Metre(Gait.Run), 0.2);
+        Assert.Equal(6.5, Metre(Gait.Walk), 0.2);
         Assert.Equal(9, Metre(Gait.Crouched), 0.3);
     }
 
@@ -107,6 +107,27 @@ public class PaceTests
         CombatTests.Until(battle, 0);
         Assert.True(battle.Commit(new MoveOrder(Near(battle, 4, -metres), gait)).Allowed);
         Assert.Equal(heard, battle.Log.OfType<ContactChanged>().Any(c => c.Observer == 1 && c.Contact.How == LearnedBy.Sound));
+    }
+
+    [Theory]
+    [InlineData(Gait.Run, 14, 80)]
+    [InlineData(Gait.Run, 9, 100)]
+    [InlineData(Gait.Walk, 13, 100)]
+    public void A_long_run_costs_points_next_turn_and_says_so_before_and_after_and_a_dash_does_not(Gait gait, double metres, int next)
+    {
+        var battle = new Battle(Plans.Empty(60), new[] { Rosters.Ours(new(0, 0)), Rosters.Theirs(new(50, 50)) }, 1);
+        CombatTests.Until(battle, 0);
+        var plan = battle.Commit(new MoveOrder(Near(battle, 0, metres), gait));
+        Assert.True(plan.Allowed, plan.Refusal);
+        Assert.Equal(100 - next, plan.TiresBy);
+        Assert.Equal((100 - next, 0), (battle.View(Side.Player).TiresBy(battle.Active!), battle.Active!.TiredBy));
+        CombatTests.Until(battle, 1);
+        CombatTests.Until(battle, 0);
+        Assert.Equal((next, 100 - next), (battle.Active!.Ap, battle.Active.TiredBy));
+        Assert.Equal(0, battle.View(Side.Player).TiresBy(battle.Active));
+        CombatTests.Until(battle, 1);
+        CombatTests.Until(battle, 0);
+        Assert.Equal(100, battle.Active!.Ap);
     }
 
     [Fact]

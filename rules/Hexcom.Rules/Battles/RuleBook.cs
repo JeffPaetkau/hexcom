@@ -44,6 +44,12 @@ public sealed record PaceRules
     /// <summary>How much of what he would notice to his sides he notices while he runs.</summary>
     public double SidesWhileRunning { get; init; } = 0.35;
 
+    /// <summary>Metres he can run in a turn, over a gap or a street, without paying for it in the next.</summary>
+    public double LongRun { get; init; } = 12;
+
+    /// <summary>Points fewer that he has in his next turn after a longer run than that.</summary>
+    public int LongRunCosts { get; init; } = 20;
+
     /// <summary>The share of his bank he keeps at the end of a turn he has run in.</summary>
     public double BankAfterRun { get; init; } = 0.5;
 }
