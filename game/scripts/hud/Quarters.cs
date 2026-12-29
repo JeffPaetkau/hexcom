@@ -147,14 +147,18 @@ public partial class Quarters : HudPart
     {
         var (roof, floor) = (Mathf.Max(at.Position.Y, BattleHud.Ceiling) + 24, at.End.Y - Foot - 6);
         var taken = new List<Rect2>();
+        var helmet = BattleHud.Helmet(at);
         foreach (var enemy in State.Enemies.Where(e => q.Sees.Contains(e.Id)))
         {
             if (!BattleHud.Put(camera, at, (Hud.Locate?.Invoke(enemy.Id) ?? enemy.At) + Vector3.Up * 0.25f, out var on) || !at.HasPoint(on)) continue;
             var colour = enemy.Mind is { } mind ? Of(mind) : Theirs;
             var wide = HudStyle.Width(enemy.Name, Strong, 14);
             var plate = new Rect2(Mathf.Clamp(on.X - wide / 2 - 14, at.Position.X + 6, at.End.X - wide - 36), Mathf.Clamp(on.Y - 26, roof, floor - 18), wide + 28, 18);
+            var aside = helmet.Where(h => h.Intersects(plate)).Select(h => h.End.X + 4).DefaultIfEmpty(0).Max();
+            if (aside > 0) plate.Position = new Vector2(aside, plate.Position.Y);
             for (var i = 0; i < 5 && taken.Any(t => t.Intersects(plate)); i++) plate.Position += new Vector2(0, plate.Position.Y > roof + 20 ? -20 : 20);
             taken.Add(plate);
+            if (aside > 0) DrawLine(on, new Vector2(plate.Position.X, plate.GetCenter().Y), colour.Fade(0.75f * here), 1.1f, true);
             DrawRect(plate, new Color(Dark, 0.66f * here));
             this.Fill(Diamond(plate.Position + new Vector2(11, 9), 5.5f), colour.Fade(here));
             this.Words(plate.Position + new Vector2(21, 0), enemy.Name, Strong, 14, Theirs.Fade(here));

@@ -1054,7 +1054,7 @@ public partial class RaidScene : Node3D
         Lap("uncover");
         Listen();
         Overhear(delta);
-        if (_asked.When is { } when && !_pictures.Waiting && (_playback.Sign == when || _feed.State.Soldier?.NoticeWords == when || _feed.State.Hover?.Risks.Any(r => r.Contains(when)) == true || _feed.State.Markers.Any(m => m.Label == when) || when == _feed.State.EndTurnKeepsWhat || _feed.State.Hover?.Shot?.Note?.Contains(when) == true || when == "perhaps" && _feed.State.Hover?.Perhaps.Count > 0 || when == "ago" && (_feed.State.Blast?.Caught.Any(c => c.SeenAgo > 0) == true || _feed.State.Smoke?.Cuts.Any(c => c.SeenAgo > 0) == true) || when == "keeps" && _feed.State.EndTurnKeeps)) _pictures.Ready();
+        if (_asked.When is { } when && !_pictures.Waiting && (_playback.Sign == when || Leaving(when) || _feed.State.Soldier?.NoticeWords == when || _feed.State.Hover?.Risks.Any(r => r.Contains(when)) == true || _feed.State.Markers.Any(m => m.Label == when) || when == _feed.State.EndTurnKeepsWhat || _feed.State.Hover?.Shot?.Note?.Contains(when) == true || when == "perhaps" && _feed.State.Hover?.Perhaps.Count > 0 || when == "ago" && (_feed.State.Blast?.Caught.Any(c => c.SeenAgo > 0) == true || _feed.State.Smoke?.Cuts.Any(c => c.SeenAgo > 0) == true) || when == "keeps" && _feed.State.EndTurnKeeps)) _pictures.Ready();
         Lap("listen");
         if (_asked.Unattended && !_asked.HandTest && !_asked.Headless && _intent.CursorAt is { } at) _hud.PointAt(_camera.Lens.UnprojectPosition(at));
         Lap("point");

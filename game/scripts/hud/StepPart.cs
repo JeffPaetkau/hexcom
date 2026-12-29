@@ -13,6 +13,9 @@ public sealed record StepView
     public required Vector3 At { get; init; }
     public int? Cost { get; init; }
 
+    /// <summary>Why it is dearer than the step before it, in a word: "uphill". It stands behind the price.</summary>
+    public string? Why { get; init; }
+
     /// <summary>How far off it is heard, metres.</summary>
     public float? Heard { get; init; }
 
@@ -55,7 +58,7 @@ public partial class StepPart : HudPart
     }
 
     private float PaceWide => _shown is null ? 0 : 22 + _shown.Paces.Sum(p => HudStyle.Width(p.Name, Strong, 15) + 16);
-    private float FirstWide => _shown is not { } v ? 0 : v.Refusal is { } no ? HudStyle.Width(no, Body, 15) : 26 + HudStyle.Width($"{v.Cost} AP", Strong, 18) + (v.Heard is { } far ? 44 + HudStyle.Width($"{far:0.#} m", Body, 15) : 0);
+    private float FirstWide => _shown is not { } v ? 0 : v.Refusal is { } no ? HudStyle.Width(no, Body, 15) : 26 + HudStyle.Width($"{v.Cost} AP", Strong, 18) + (v.Why is { } why ? 8 + HudStyle.Width(why, Body, 15) : 0) + (v.Heard is { } far ? 44 + HudStyle.Width($"{far:0.#} m", Body, 15) : 0);
     private string? Word => _shown?.Asks ?? _shown?.Danger;
 
     public override void Arrange(Vector2 screen)
@@ -86,6 +89,11 @@ public partial class StepPart : HudPart
             var x = Pad + 26;
             this.Words(new Vector2(x, y - 1), $"{v.Cost} AP", Strong, 18, Ink);
             x += HudStyle.Width($"{v.Cost} AP", Strong, 18) + 18;
+            if (v.Why is { } why)
+            {
+                this.Words(new Vector2(x - 10, y + 1), why, Body, 15, Soft);
+                x += 8 + HudStyle.Width(why, Body, 15);
+            }
             if (v.Heard is { } far)
             {
                 this.Icon("ear", new Vector2(x + 7, y + 10), 14, Soft);

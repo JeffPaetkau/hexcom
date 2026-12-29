@@ -29,6 +29,9 @@ public partial class TurnStrip
     private readonly List<Place> _row = new();
     private readonly HashSet<string> _gone = new();
 
+    /// <summary>One of theirs is being struck out at this moment, one who was found or one who never was.</summary>
+    internal bool Strikes(bool unfound) => _row.Any(p => p.Leaving && p.Slot.Side == HudSide.Theirs && p.Slot.Unfound == unfound);
+
     private bool StartsRound(int i) => i > 0 && _row[i].Slot.StartsRound && !_row[i].Leaving;
 
     /// <summary>The new order, with whoever has dropped out of it left behind the man he stood behind.</summary>

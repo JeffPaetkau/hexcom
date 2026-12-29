@@ -23,6 +23,12 @@ public static class Words
         Activity.Flanking => "Going round", Activity.FallingBack => "Falling back", Activity.CallingIn => "Calling in", _ => activity.ToString(),
     };
 
+    /// <summary>For after "hears". Behind a shut door there is somebody, for that is what the ear at it was for; what has become of him it does not say.</summary>
+    public static string Of(NoiseKind noise, bool door) => !door ? Of(noise) : noise switch
+    {
+        NoiseKind.Fall => "somebody fall behind the door", NoiseKind.Cough => "somebody cough behind the door", _ => $"{Of(noise)} behind the door",
+    };
+
     /// <summary>For after "hears".</summary>
     public static string Of(NoiseKind noise) => noise switch
     {

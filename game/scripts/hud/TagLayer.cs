@@ -47,6 +47,9 @@ public partial class TagLayer : HudPart
     private readonly Dictionary<string, Memory> _memory = new();
     private readonly List<Pop_> _pops = new();
     private readonly List<Rect2> _taken = new();
+
+    /// <summary>His own head and shoulder, with the camera behind them.</summary>
+    private readonly List<Rect2> _helmet = new();
     private readonly List<Rect2> _furniture = new();
     private float _clock;
     private bool _settled;
@@ -254,6 +257,9 @@ public partial class TagLayer : HudPart
         _furniture.Clear();
         _furniture.AddRange(Hud.Furniture());
         _taken.AddRange(_furniture);
+        _helmet.Clear();
+        if (Hud.Shoulder) _helmet.AddRange(BattleHud.Helmet(new Rect2(Vector2.Zero, Home.Size)));
+        _taken.AddRange(_helmet);
 
         Mover = null;
         PaintRings();
@@ -351,6 +357,9 @@ public partial class TagLayer : HudPart
             if (!body.Intersects(panel)) continue;
             anchor.Y = panel.GetCenter().Y < Home.Size.Y / 2f ? panel.End.Y - shape.Position.Y + 2 : panel.Position.Y - shape.End.Y - 2;
         }
+        // Whoever stands behind the helmet in the picture has his words beside it, on the side where the room is.
+        foreach (var own in _helmet)
+            if (own.Grow(6).Intersects(new Rect2(anchor.X, anchor.Y + shape.Position.Y, 1, shape.Size.Y))) anchor.X = own.End.X - shape.Position.X + 6;
         return anchor;
     }
 
@@ -503,7 +512,7 @@ public partial class TagLayer : HudPart
             if (mirrored) plate.Position = new Vector2(at.X - shape.End.X, plate.Position.Y);
             DrawRect(plate, new Color(Dark, focus ? 0.8f : 0.66f));
             if (onHim && _crowd) DrawRect(new Rect2(plate.Position.X, plate.End.Y - 1, plate.Size.X, 1), colour.Fade(0.8f));
-            if (Slate) Tie(foot, plate, colour.Fade(strength));
+            if (Slate || Mathf.Abs(Clear(anchor, shape).X - anchor.X) > 1) Tie(foot, plate, colour.Fade(strength));
             else if (from.Y < foot.Y && plate.End.Y < foot.Y) DrawLine(new Vector2(at.X, plate.End.Y), foot, colour.Fade(0.5f * strength), 1f, true);
             var x = mirrored ? at.X - R - 6 - words : at.X + R + 6;
             if (level == 2 && first != "")

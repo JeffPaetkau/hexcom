@@ -311,6 +311,9 @@ public partial class BattleHud : CanvasLayer
     internal float MissionDepth => MissionLine.Depth(State.Mission);
 
     /// <summary>Words that rise from a place and fade: "-34", "Miss".</summary>
+    /// <summary>For the pictures: <see cref="TurnStrip.Strikes"/>.</summary>
+    public bool StrikesOut(bool unfound) => _strip.Strikes(unfound);
+
     public void Pop(Vector3 at, string text, PopKind kind) => _tags.Pop(at, text, kind);
 
     public void AddLog(LogLine line) => _log.Add(line);
@@ -404,6 +407,15 @@ public partial class BattleHud : CanvasLayer
 
     /// <summary>The same for the shoulder, which reaches further, and how high it comes at the left edge.</summary>
     internal const float PastShoulder = 580f, ShoulderTop = 620f;
+
+    /// <summary>What his own head and shoulder cover of a picture taken from behind them, whole or a quarter.</summary>
+    internal static Rect2[] Helmet(Rect2 at)
+    {
+        var k = at.Size.X / 1600f;
+        return new[] { Of(120, 330, PastHelmet), Of(0, ShoulderTop, PastShoulder) };
+
+        Rect2 Of(float left, float top, float right) => new(at.Position + new Vector2(left, top) * k, new Vector2(right - left, 900 - top) * k);
+    }
 
     private ulong _rangingSince;
 

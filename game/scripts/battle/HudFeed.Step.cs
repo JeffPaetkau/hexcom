@@ -1,6 +1,7 @@
 using System.Linq;
 using Hexcom.Game.Interface;
 using Hexcom.Rules.Battles;
+using Hexcom.Rules.Grounds;
 
 namespace Hexcom.Game.Play;
 
@@ -16,12 +17,20 @@ public sealed partial class HudFeed
         var sure = card?.Risks.FirstOrDefault(r => r != Little) ?? (card is { Watchers.Count: > 0 } ? $"{_stage.NameOf(int.Parse(card.Watchers[0]))}{More(card.Watchers.Count)} would see him" : null);
         return new StepView
         {
-            At = At(next.To), Cost = plan.Allowed ? plan.Cost : null, Heard = plan.Allowed && moves ? (float)_survey.HeardAt(_intent.Pace) : null,
-            Danger = !plan.Allowed ? null : sure ?? card?.Perhaps.FirstOrDefault()?.Words, Sure = sure is not null, Asks = next.Asks, Armed = next.Armed,
+            At = At(next.To), Cost = plan.Allowed ? plan.Cost : null, Why = plan.Allowed ? Dear(plan) : null, Heard = plan.Allowed && moves ? (float)_survey.HeardAt(_intent.Pace) : null,
+            Danger = !plan.Allowed ? null : sure ?? card?.Perhaps.FirstOrDefault()?.Words ?? plan.Warning, Sure = sure is not null, Asks = next.Asks, Armed = next.Armed,
             Refusal = plan.Allowed ? null : card?.WhyNot ?? plan.Refusal ?? "No way there",
             Paces = _intent.Paces.Select(p => (p.ToString(), p switch { Gait.Crouched => "crouch", Gait.Run => "run", _ => "walk" })).ToArray(), Pace = _intent.Pace.ToString(),
         };
     }
+
+    /// <summary>What makes a step dear: a rise of half a metre doubles it, and on ground without a mark on it nobody sees that coming.</summary>
+    private static string? Dear(OrderPlan plan) => plan.Move is not { Steps: [var from, var to] } move ? null : (to.Kind, to.Spot.Y - from.Spot.Y) switch
+    {
+        (StepKind.Walk, > 0.12) => "uphill",
+        (StepKind.Walk, < -0.3) => "downhill",
+        _ => move.StanceCost == 0 ? null : ((MoveOrder)plan.Order).Gait == Gait.Crouched ? "crouching" : "rising",
+    };
 
     private static string More(int all) => all > 1 ? $" and {all - 1} more" : "";
 }
