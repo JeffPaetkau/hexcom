@@ -81,7 +81,7 @@ public sealed partial class FourViews : Node
             var one = new One { Id = own.Id, Place = place, Eye = new HeadCamera(camera, site), View = view, Lens = lens, Pane = pane };
             one.Eye.Covers = inside => one.Covered = inside;
             // All that is anybody's, and of the men only those he sees.
-            lens.CullMask = 0xFFFFFu & ~SiteView.ViewLayers | one.Bit;
+            lens.CullMask = 0xFFFFFu & ~(SiteView.ViewLayers | SiteView.NobodysLayer) | one.Bit;
             _all.Add(one);
         }
     }
