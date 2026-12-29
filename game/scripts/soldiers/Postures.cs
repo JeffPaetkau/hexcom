@@ -117,6 +117,17 @@ public static class Postures
         return p;
     }
 
+    /// <summary>From running to sprinting: further forward from the hips, his eyes still ahead, and the weapon higher and closer, where it does not knock against his thighs.</summary>
+    public static void Sprinting(ref Pose p, float much)
+    {
+        Pose all = p;
+        all.Pelvis = new(0, 0.930f, 0);
+        all.Hip = new(20, 0, 0); all.Chest = new(38, -5, 0); all.Head = new(1, 0, 0);
+        all.Hold(new(0.105f, -0.235f, -0.240f), 74, -22, 8);
+        all.RightElbow = new(0.50f, -0.85f, 0.42f); all.LeftElbow = new(-0.42f, -0.9f, 0.32f);
+        p = Pose.Lerp(p, all, much);
+    }
+
     /// <summary>Elbows down along his ribs and not out like wings: less of him to hit, and nothing to catch on a door.</summary>
     private static void Tucked(ref Pose p) { p.RightElbow = new(0.34f, -1, 0.16f); p.LeftElbow = new(-0.16f, -1, 0.03f); }
 

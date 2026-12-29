@@ -78,13 +78,60 @@ public partial class Soldier
         if (Away == null) { _asideWanted = Berth; }
         else if (_motion is VaultMotion over) { _aside += (over.Off(Away) - _aside).LimitLength(2.5f * dt); return; }
         else if (_motion is ClimbMotion) _asideWanted = Vector3.Zero;
-        else if (_gait.Active || covered > 0) _asideWanted = Away(ground + Berth, Mathf.Lerp(WalkRoom, 0.20f, Mathf.Min(1, Mathf.Abs(Edge)))) + Berth;
+        else if (_gait.Active || covered > 0)
+        {
+            float room = Mathf.Lerp(WalkRoom, 0.20f, Mathf.Min(1, Mathf.Abs(Edge)));
+            if (covered > 0 && _drivenDir.LengthSquared() > 0.5f) { if (Drift(ground + Berth, room, covered)) return; }
+            _asideWanted = Away(ground + Berth, room) + Berth;
+        }
         else if (_lean == null) _asideWanted = _seat != null ? Vector3.Zero : _rest.Aside + Berth;
         float k = covered > 0 ? 1 - Mathf.Exp(-covered / 0.14f) : 1 - Mathf.Exp(-dt / 0.13f);
         Vector3 step = (_asideWanted - _aside) * k;
         float most = Mathf.Max(covered * 0.7f, (Berth.LengthSquared() > 0.02f ? 1.4f : 0.9f) * dt);
         _aside += step.LimitLength(most);
+        _drift = covered > 1e-5f ? step.LimitLength(most) / covered : Vector3.Zero;
     }
+
+    /// <summary>
+    /// Going past something he keeps off it to the side only, sets about it a step before he is there and does it by and by: thrown out by every corner,
+    /// forward as well as aside, he went half as fast again past a crate and then half as fast.
+    /// </summary>
+    /// <returns>False where there is no more room than he needs: there he has to go as it lets him, and at once.</returns>
+    private bool Drift(Vector3 ground, float room, float covered)
+    {
+        if (Away!(ground - Berth + _aside, 0.30f).LengthSquared() > 1e-4f) return false;
+        Vector3 side = _drivenDir.Cross(Vector3.Up).Normalized();
+        float now = Off(ground), want = now;
+        for (int i = 1; i <= 3; i++)
+        {
+            float ahead = i * 0.22f, soon = Off(OnTrail(ahead) + Berth + _drivenDir * Mathf.Max(0, ahead - _behind)) * (1 - ahead / 0.88f);
+            if (Mathf.Abs(soon) > Mathf.Abs(want) && soon * now >= 0) want = soon;
+        }
+
+        // Another man he gives way to with what lies across his way: to be thrown forward and back by him would be the same unevenness.
+        float by = Berth.Dot(side);
+        _asideWanted = side * (want + by) + (Berth - side * by) * 0.25f;
+        // Past another man he has to be out of the way in time; back again there is no hurry.
+        bool man = Berth.LengthSquared() > 1e-4f && _asideWanted.LengthSquared() > _aside.LengthSquared();
+        float most = man ? Mathf.Lerp(0.5f, 1.1f, Mathf.Min(1, Mathf.Abs(Edge) * 2)) : 0.35f;
+        Vector3 goes = ((_asideWanted - _aside) / 0.22f).LimitLength(most);
+        // What lay across his way lies along it when he has turned: that he makes good so slowly that he goes no faster or slower for it.
+        float on = goes.Dot(_drivenDir);
+        if (!man) goes -= _drivenDir * (on - Mathf.Clamp(on, -0.10f, 0.10f));
+        _drift = _drift.MoveToward(goes, (man ? 8 : 2.5f) * covered);
+        _aside += _drift * covered;
+        return true;
+
+        float Off(Vector3 at)
+        {
+            float off = 0;
+            for (int turn = 0; turn < 2; turn++) off += Away!(at + side * off, room).Dot(side);
+            return Mathf.Clamp(off, -0.25f, 0.25f);
+        }
+    }
+
+    /// <summary>How he moves aside, metres for each that he goes.</summary>
+    private Vector3 _drift;
 
     /// <summary>Puts what he stands off into where he is drawn. Leaning out it goes as he gets there: the lean is reckoned from his place.</summary>
     private void PutAside()
