@@ -366,6 +366,28 @@ public class MindsBehaviourTests
     }
 
     [Fact]
+    public void Whoever_keeps_the_core_does_it_by_a_habit_that_can_be_read_and_every_fourth_round_holds_no_door()
+    {
+        int walks = 0, held = 0, watches = 0;
+        for (var seed = 1; seed <= 5; seed++)
+        {
+            var play = MindsPlay.Raid(seed, new[] { "gap", "pad" }[seed % 2], model: MindModel.Normal with { WalksByTheCore = true }, force: Force.Trainees);
+            var his = play.Hostile.Trace.Thoughts.Where(t => t.Name == "Hale").ToList();
+            foreach (var round in his.Where(t => t.Reason.Contains("a turn across the room", StringComparison.Ordinal)).GroupBy(t => t.Round))
+            {
+                walks++;
+                Assert.Equal(3, round.Key % 4);
+                if (round.Any(t => t.Order.StartsWith("holds", StringComparison.Ordinal))) held++;
+            }
+
+            watches += his.Count(t => t.Reason.Contains("watching the one door", StringComparison.Ordinal) || t.Reason.Contains("watching the other door", StringComparison.Ordinal));
+        }
+
+        _out.WriteLine($"{walks} walks, {held} of them with a door held, {watches} watches");
+        Assert.True(walks >= 3 && watches >= 6 && held == 0, $"{walks}, {watches}, {held}");
+    }
+
+    [Fact]
     public void Where_they_think_the_trouble_is_does_not_go_back_and_forth_within_a_round()
     {
         int rounds = 0, back = 0;

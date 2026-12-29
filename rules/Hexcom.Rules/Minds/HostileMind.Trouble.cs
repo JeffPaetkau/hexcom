@@ -416,6 +416,8 @@ public sealed partial class HostileMind
             return Again(head, new MoveOrder(inside, _mover.Pace), activity, $"{errand.Why}, going in to it");
         }
 
+        if (ByTheCore(view, me, head, believed, errand) is { } habit) return habit;
+
         if (head.Moves == 0 && head.DidRound != view.Round)
         {
             head.Moves++;
@@ -458,6 +460,51 @@ public sealed partial class HostileMind
         // Somebody who has been staring at one place looks about him now and then.
         if (!believed.Any(b => b.Fresh)) bearing = Bearing.Wrap(bearing + head.Glance);
         return Settle(view, me, head, believed, bearing, activity, why, hold: true, width: 120);
+    }
+
+    /// <summary>What he does by the core while nobody shows himself: see <see cref="MindModel.WalksByTheCore"/>. Null if there is something better to do.</summary>
+    private Act? ByTheCore(SideView view, Soldier me, Head head, List<Threat> believed, Errand errand)
+    {
+        if (!Model.WalksByTheCore || errand.Job != Job.GuardCore || _net.Core is not { } core || _net.SmokeBy(view) is not null || me.Coughs) return null;
+        // Somebody outside, whom he only hears of, does not change it. Somebody next door or in his sight does.
+        if (believed.Any(b => b.Fresh && b.Id >= 0 && (_lay.Metres(b.At, me.Hex) < 9 || _lay.Exposure(me.Hex, Stance.Standing, b.At, b.Stance) > 0.1)) || _lay.Metres(me.Hex, errand.Where) > 9) return null;
+        if (me.Hex != errand.Where && head.Strolled != view.Round)
+        {
+            if (head.Moves++ > 0 || !Can(view, new MoveOrder(errand.Where))) return null;
+            return Again(head, new MoveOrder(errand.Where), Activity.Guarding, errand.Why);
+        }
+
+
+        // The doors of this room and no other, the one he was posted to watch first.
+        var doors = view.Field.Site.Doors.Select(d => new Point((d.A.X + d.B.X) / 2, (d.A.Z + d.B.Z) / 2)).Where(p => p.DistanceTo(core.Point()) < 6
+                && _lay.Near(new Point(p.X + (core.Point().X - p.X) * 0.25, p.Z + (core.Point().Z - p.Z) * 0.25)) is { } within && (within == errand.Where || _lay.Exposure(within, Stance.Standing, errand.Where, Stance.Standing) > 0.3))
+            .OrderBy(p => Bearing.Apart(Bearing.Of(errand.Where.Point(), p) ?? 0, head.HomeFacing)).ToList();
+        if (doors.Count == 0) return null;
+
+        var turn = view.Round % 4;
+        if (turn < 3)
+        {
+            var door = doors[turn < 2 ? 0 : doors.Count - 1];
+            return Settle(view, me, head, believed, Bearing.Of(me.Hex.Point(), door) ?? head.HomeFacing, Activity.Guarding, $"{errand.Why}, watching {(turn < 2 ? "the one door" : "the other door")}", hold: true, width: 100);
+        }
+
+        const string walks = ", a turn across the room";
+        if (head.Strolled != view.Round) (head.Strolled, head.Leg) = (view.Round, 0);
+        if (head.Leg == 0)
+        {
+            head.Leg = 1;
+            var over = view.Reach(me, Gait.Walk, 45).All.Where(r => r.Hex != me.Hex && _lay.Metres(r.Hex, core) < 4.5 && view.Field.BuildingAt(r.Hex) is not null && _lay.Exposure(r.Hex, Stance.Standing, me.Hex, Stance.Standing) > 0.3)
+                .OrderByDescending(r => _lay.Metres(r.Hex, me.Hex)).ThenBy(r => r.Cost).FirstOrDefault();
+            if (over is { Cost: > 0 } && Can(view, new MoveOrder(over.Hex))) return Again(head, new MoveOrder(over.Hex), Activity.Guarding, errand.Why + walks);
+        }
+
+        if (head.Leg == 1)
+        {
+            head.Leg = 2;
+            if (me.Hex != errand.Where && Can(view, new MoveOrder(errand.Where))) return Again(head, new MoveOrder(errand.Where), Activity.Guarding, errand.Why + walks);
+        }
+
+        return Settle(view, me, head, believed, Bearing.Of(me.Hex.Point(), doors[0]) ?? head.HomeFacing, Activity.Guarding, errand.Why + walks, hold: false);
     }
 
     /// <summary>Gets to where he can run it from, tells people what to do, and keeps his head down.</summary>

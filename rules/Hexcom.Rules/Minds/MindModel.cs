@@ -180,6 +180,12 @@ public sealed record MindModel
     public bool KeepsCoreInSmoke { get; init; } = true;
 
     /// <summary>
+    /// Whoever keeps the core, as long as he sees nobody, does it by a habit that can be read: two rounds he watches the one door of the room, one round the
+    /// other, and in the fourth he walks across the room and back with his rifle down. His steps are heard. Off, he holds a door in every round, any of the house.
+    /// </summary>
+    public bool WalksByTheCore { get; init; }
+
+    /// <summary>
     /// Points somebody who cuts them off does without on the last of his way, once he knows that they have what they came for: what is left of them after
     /// the bank buys a shot at whoever runs past him.
     /// </summary>
