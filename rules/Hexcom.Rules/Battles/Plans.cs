@@ -27,6 +27,9 @@ public sealed record OrderPlan(
     HeldArc? Keeps = null,
     SmokePlan? Smoke = null)
 {
+    /// <summary>For a <see cref="LeanOrder"/>: where his eyes would be.</summary>
+    public Spot? Eyes { get; init; }
+
     /// <summary>For a canister of gas: how it would lie and who is believed to be in there.</summary>
     public GasPlan? Gas { get; init; }
 

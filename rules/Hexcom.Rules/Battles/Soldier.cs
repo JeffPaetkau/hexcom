@@ -170,6 +170,16 @@ public sealed class Soldier
     /// <summary>Where his feet are if he was walked by hand to somewhere that is no hex's own place.</summary>
     public Spot? Free => _where.Free;
 
+    /// <summary>The place of his eyes while he leans out by order, or null: not of his feet, which stay where they are. See <see cref="LeanOrder"/>.</summary>
+    public Spot? Lean
+    {
+        get => _where.Head;
+        internal set => _where = _where with { Head = value };
+    }
+
+    /// <summary>To which side he leans, and how much of the way. Nothing to go by while <see cref="Lean"/> is null.</summary>
+    public (Hand Side, double Far) Leans { get; internal set; }
+
     public Where Where
     {
         get => _where;

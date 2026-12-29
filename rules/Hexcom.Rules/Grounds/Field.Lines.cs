@@ -104,7 +104,7 @@ public sealed partial class Field
         var look = InClearAir(eye, eyeStance, body, bodyStance, eyeLeans, bodyLeans);
         if (_clouds.Count == 0 || eye == body || look is { Eyes: 0, Rounds: 0, Beams: 0 }) return look;
 
-        if (eye.Free is not null || body.Free is not null) return Through(look, (float)Clear(Body.Eye(Stand(eye), eyeStance), Body.Chest(Stand(body), bodyStance)));
+        if (eye.Loose || body.Loose) return Through(look, (float)Clear(Body.Eye(Stand(eye), eyeStance), Body.Chest(Stand(body), bodyStance)));
 
         var key = KeyOf(IndexOf(eye.Hex), eyeStance, IndexOf(body.Hex), bodyStance);
         if (!_airs.TryGetValue(key, out var clear))
@@ -122,7 +122,7 @@ public sealed partial class Field
         door.Gone = _supposing = true;
         try
         {
-            var look = LeaningLook(i, eye, eyeStance, eyeLeans ? LeansAt(i, eye, eyeStance) : Nowhere, j, body, bodyStance, bodyLeans ? LeansAt(j, body, bodyStance) : Nowhere);
+            var look = LeaningLook(i, eye, eyeStance, eyeLeans || eye.Head is not null ? LeansAt(i, eye, eyeStance) : Nowhere, j, body, bodyStance, bodyLeans || body.Head is not null ? LeansAt(j, body, bodyStance) : Nowhere);
             return _clouds.Count == 0 ? look : Through(look, (float)Clear(Body.Eye(Stand(eye), eyeStance), Body.Chest(Stand(body), bodyStance)));
         }
         finally
@@ -191,9 +191,9 @@ public sealed partial class Field
         if (i < 0 || j < 0) return Look.None;
 
         // Most places have nothing to lean past, and then it is the plain look that is remembered.
-        var mine = eyeLeans ? LeansAt(i, eye, eyeStance) : Nowhere;
-        var theirs = bodyLeans ? LeansAt(j, body, bodyStance) : Nowhere;
-        if (eye.Free is not null || body.Free is not null) return Loose(i, eye, eyeStance, mine, j, body, bodyStance, theirs);
+        var mine = eyeLeans || eye.Head is not null ? LeansAt(i, eye, eyeStance) : Nowhere;
+        var theirs = bodyLeans || body.Head is not null ? LeansAt(j, body, bodyStance) : Nowhere;
+        if (eye.Loose || body.Loose) return Loose(i, eye, eyeStance, mine, j, body, bodyStance, theirs);
 
         var key = KeyOf(i, eyeStance, j, bodyStance) | (mine.Length > 0 ? 1L << 62 : 0) | (theirs.Length > 0 ? 1L << 61 : 0);
         if (_looks.TryGetValue(key, out var known)) return known;

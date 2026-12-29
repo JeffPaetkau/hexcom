@@ -86,6 +86,9 @@ public sealed record PriceList
 {
     public double TurnPerSixth { get; init; } = 4;
     public double Stance { get; init; } = 8;
+
+    /// <summary>Leaning out, each time.</summary>
+    public double Lean { get; init; } = 3;
     public double Door { get; init; } = 8;
     public double KickDoor { get; init; } = 35;
 

@@ -1,3 +1,5 @@
+using Hexcom.Rules.Grounds;
+
 namespace Hexcom.Rules.Battles;
 
 /// <summary>How somebody goes. It is also the stance he sets off in and arrives in.</summary>
@@ -52,6 +54,15 @@ public sealed record StrideOrder(double Bearing, double Metres = 0.25, Gait Gait
 
 /// <summary>The end of a walk by hand, for nothing. Refused when he is on none.</summary>
 public sealed record HaltOrder : Order;
+
+/// <summary>
+/// Lean out to one side and look: past the corner he is beside, or, where there is none, a little aside. As long as he leans he sees and shoots from there, whichever way
+/// he turns, and shows his head there. It has its price each time he goes out; staying, going further out or less far, and going back are free. Walking, crouching or getting
+/// up, going at anything with his hands, and the end of his turn take him back first.
+/// </summary>
+/// <param name="Side">As he looks now.</param>
+/// <param name="Far">How much of the way, to the nearest quarter. 0 is back.</param>
+public sealed record LeanOrder(Hand Side, double Far = 1) : Order;
 
 /// <summary>Face a compass bearing.</summary>
 public sealed record TurnOrder(double Bearing) : Order;

@@ -113,6 +113,7 @@ public class StressTests
                 < 7 when doors.Count > 0 => new DoorOrder(doors[dice.Next(doors.Count)].Id),
                 7 => new UseOrder(),
                 8 => dice.Next(4) == 0 ? new OverwatchOrder(dice.Next(360), 60 * dice.Next(1, 4)) : new TurnOrder(dice.Next(360)),
+                9 when byHand && dice.Next(2) == 0 => new LeanOrder((Hand)dice.Next(2), 0.25 * dice.Next(0, 5)),
                 9 => dice.Next(4) == 0 ? new ArmAmbushOrder(dice.Next(360)) : new StanceOrder((Stance)dice.Next(2)),
                 10 => new ReadyWeaponOrder(),
                 11 => new CallOrder((Channel)dice.Next(4)),

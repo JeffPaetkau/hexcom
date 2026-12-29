@@ -44,6 +44,9 @@ public sealed partial class Battle
             case HaltOrder:
                 return _byHand?.Who != s && _walk?.Who != s ? No(order, "He is not walking") : Yes(order, 0);
 
+            case LeanOrder lean:
+                return PlanLean(s, lean);
+
             case TurnOrder turn:
                 var angle = Bearing.Apart(s.Facing, turn.Bearing);
                 return angle < 1 ? No(order, "Already facing that way") : Yes(order, costs.Turn(prices.TurnPerSixth * angle / 60));
@@ -475,6 +478,7 @@ public sealed partial class Battle
         if (order is not (EndTurnOrder or DeclareOrder)) s.Watches = null;
         _startled.Clear();
         if (order is not (StrideOrder or DeclareOrder)) Halt();
+        if (order is not (LeanOrder or Battles.TurnOrder or FireOrder or ThrowOrder or CallOrder or ReadyWeaponOrder or DrawOrder or SpringAmbushOrder or DeclareOrder)) LeanBack(s);
         if (_walk is { } walk && order is not (StrideOrder or DeclareOrder or MoveOrder { ByHand: true }))
             Settle(s, walk, order is HaltOrder ? null : () => Carry(s, order, plan));
         else Carry(s, order, plan);
@@ -527,6 +531,10 @@ public sealed partial class Battle
 
             case HaltOrder:
                 return;
+
+            case LeanOrder:
+                LeanOut(s, (LeanOrder)order, plan);
+                break;
 
             case TurnOrder turn:
                 Face(s, turn.Bearing, plan.Cost);

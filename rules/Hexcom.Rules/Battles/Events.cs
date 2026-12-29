@@ -94,6 +94,10 @@ public sealed record MoveEnded(int Soldier, Hex Place) : BattleEvent;
 
 public sealed record Turned(int Soldier, double From, double To, int Ticks) : BattleEvent;
 
+/// <summary>He leans out by order, or goes back.</summary>
+/// <param name="Eyes">Where his eyes are now; null when he is back.</param>
+public sealed record Leaned(int Soldier, Spot? Eyes, Hand Side, double Far, int Ticks) : BattleEvent;
+
 public sealed record StanceChanged(int Soldier, Stance Stance, int Ticks) : BattleEvent;
 
 public sealed record ArcHeld(int Soldier, HeldArc Arc) : BattleEvent;
