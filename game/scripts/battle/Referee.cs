@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using Stopwatch = System.Diagnostics.Stopwatch;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
@@ -134,8 +135,10 @@ public sealed class Referee
     {
         if (_work is { IsCompleted: false }) throw new InvalidOperationException("The battle is already being worked on.");
 
+        var asked = Stopwatch.GetTimestamp();
         _work = Task.Run(() =>
         {
+            var began = Stopwatch.GetTimestamp();
             try
             {
                 _ready?.Wait();
@@ -169,8 +172,19 @@ public sealed class Referee
                 GD.PushError($"The battle failed: {e}");
                 Note($"{e}");
             }
+            finally
+            {
+                Took = (Stopwatch.GetElapsedTime(asked, began).TotalMilliseconds, Stopwatch.GetElapsedTime(began).TotalMilliseconds);
+                Works++;
+            }
         });
     }
+
+    /// <summary>The last piece of work: how long it waited for a thread and how long it took, milliseconds. For the tests: he who walks on waits for both.</summary>
+    public (double Waited, double Worked) Took { get; private set; }
+
+    /// <summary>How many pieces of work are done.</summary>
+    public int Works { get; private set; }
 
     private (int Who, int Round)? _theirs;
 

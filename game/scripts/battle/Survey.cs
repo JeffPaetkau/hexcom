@@ -53,6 +53,11 @@ public sealed class Survey
         finally { _ahead = false; }
     }
 
+    /// <summary>He walks on by a key held down, and another step will follow: only what that needs is worked out ahead. Set from the picture's thread.</summary>
+    public bool Underway { get => _underway; set => _underway = value; }
+
+    private volatile bool _underway;
+
     /// <summary>Nobody waits for what is asked ahead, so it does not count among the slow answers.</summary>
     private bool _ahead;
 
@@ -65,8 +70,8 @@ public sealed class Survey
         Report(me.Hex, me.Stance);
         Plan(new EndTurnOrder());
         foreach (var order in OnTheBar(me)) Plan(order);
-        // The first place out of reach costs several milliseconds after every order, and all others nothing.
-        foreach (var place in _view.Field.Site.Places)
+        // The first place out of reach costs several milliseconds after every order, and all others nothing. Nobody points at one while he walks by a key.
+        if (!Underway) foreach (var place in _view.Field.Site.Places)
             if (place.At.Hex() is var far && !Reach!.Contains(far) && _view.Field.CanStand(far))
             {
                 Plan(new MoveOrder(far, Gait));
