@@ -35,7 +35,9 @@ public partial class HandTest
             if (!Asked() || _referee.View.Active != me) { await Next(); continue; }
 
             var less = _intent.LongRun!.Value;
-            Check("he stops before what takes him over it, and it asks for the key twice, with the rules' figure", me.MetresRun <= limit && _hud.State.Step?.Asks?.Contains($"{less} AP fewer next turn") == true, $"{me.MetresRun:0.0} m, {_hud.State.Step?.Asks}");
+            // By what the rules would take from him, not by the metres: they let him have a few centimetres over.
+            GD.Print($"hand: he stands at {me.MetresRun:0.000} m and has {_referee.View.TiresBy(me)} AP fewer for it");
+            Check("he stops before what takes him over it, and it asks for the key twice, with the rules' figure", _referee.View.TiresBy(me) == 0 && _hud.State.Step?.Asks?.Contains($"{less} AP fewer next turn") == true, $"{me.MetresRun:0.0} m, {_hud.State.Step?.Asks}");
             await Frames(40);
             await Film("run-asks");
             await Really(300);

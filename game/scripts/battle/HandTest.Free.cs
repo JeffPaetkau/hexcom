@@ -139,6 +139,7 @@ public sealed partial class HandTest
             await Facing(me, (float)bearing);
             (who, time) = (me.Id, 0);
             var (from, asked) = (Drawn(me.Id), 0);
+            GD.Print($"fire:   the card says {_hud.State.Step}");
             GD.Print($"fire: {me.Name} goes {bearing:0} with {me.Ap} points");
             Button(Key.W, true);
             double stood = 0;
