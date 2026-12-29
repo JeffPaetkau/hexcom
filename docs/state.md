@@ -22,7 +22,7 @@ Time must be felt to pass when others act unseen.
 **Jeff on version thirteen (29 December, 11:20 AM)**: "much better. However movement still jerky. I think it is a fundamental issue of the hex being too big. Thoughts on making them significantly
 smaller? Maybe lots smaller? We can then calculate AP based on actual distance moved over the turn. Also the buttons are now impossible to click. Not sure how we fix this. Might just have to rely on
 keyboard."
-- Proposed to Jeff, not decided: no hexes in the player's walking at all, points by metres; the hexes stay underneath as the guards' map. Trial on branch `free-walk`.
+- **Decided** (Jeff: "Yes let's try free movement"): no hexes in the player's walking, points by metres; the hexes stay underneath as the guards' map. Being built on branch `free-walk`.
 - Being built: a tap on Alt keeps the pointer; every button has its key.
 
 **Version thirteen (29 December, 9:25 AM, tag `tonight-joined-13`), not yet judged by Jeff**
