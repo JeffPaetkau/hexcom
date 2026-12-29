@@ -100,9 +100,8 @@ public sealed partial class Battle
         }
     }
 
-    private void LetOffGas(Soldier thrower, Hex aimed, int at)
+    private void LetOffGas(Soldier thrower, Hex landed, int at)
     {
-        var landed = Fling(thrower, aimed, GrenadeKind.Gas, at);
         var gas = new Gassed(GasFrom(Field, landed).With(++_clouds, 1), landed, Round, thrower, Field.BuildingAt(landed) is null);
         _gas[gas.Cloud.Id] = gas;
         KnowsGas(thrower.Side, gas, foundSo: false, at);
@@ -192,7 +191,7 @@ public sealed partial class Battle
 
     /// <summary>What somebody who can hardly breathe is not up to.</summary>
     private static string? TooBreathless(Soldier s, Order order)
-        => s.Coughs && (order is FireOrder or KnifeOrder or ThrowOrder or CallOrder or OverwatchOrder or ArmAmbushOrder or SpringAmbushOrder || order is UseOrder && s.Side == Side.Hostile)
+        => s.Coughs && (order is FireOrder or KnifeOrder or ThrowOrder or ThrowInOrder or CallOrder or OverwatchOrder or ArmAmbushOrder or SpringAmbushOrder || order is UseOrder && s.Side == Side.Hostile)
             ? "He can do nothing but cough" : null;
 
     private void AirTheGas()

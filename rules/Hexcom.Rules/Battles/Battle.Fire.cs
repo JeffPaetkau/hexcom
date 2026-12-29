@@ -367,7 +367,7 @@ public sealed partial class Battle
         var metres = Metres(centre, at);
         if (metres > g.Radius) return 0;
         var burst = field.Stand(centre);
-        var open = metres < 0.7 ? 1 : field.Trace(burst with { Y = burst.Y + 0.4 }, field.Stand(at), stance).Beams;
+        var open = metres < 0.7 ? 1 : field.Splinters(burst with { Y = burst.Y + 0.4 }, field.Stand(at), stance, Rules.Shooting.ThroughLight);
         return open * (g.Damage + (g.EdgeDamage - g.Damage) * metres / g.Radius);
     }
 
@@ -407,10 +407,9 @@ public sealed partial class Battle
         return landed;
     }
 
-    private void Burst(Soldier thrower, Hex aimed, int at)
+    private void Burst(Soldier thrower, Hex landed, int at)
     {
         _fired[thrower.Id] = _fired.GetValueOrDefault(thrower.Id) + 1;
-        var landed = Fling(thrower, aimed, GrenadeKind.Frag, at);
         var to = Field.Stand(landed);
         Note(new GrenadeBurst(to, Rules.Grenades.Radius), Sides.Both, at);
         _firstShot ??= Round;

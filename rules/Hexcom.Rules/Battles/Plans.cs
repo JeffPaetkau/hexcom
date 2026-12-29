@@ -68,6 +68,9 @@ public sealed record OrderPlan(
     /// <summary>For something thrown, when it can be: how it goes.</summary>
     public ThrowPlan? Throw { get; init; }
 
+    /// <summary>For something thrown in at a door: when what happens, how far it is heard, and who is known to be in there.</summary>
+    public ThrowInPlan? In { get; init; }
+
     /// <summary>For an order that opens a door, and for a move through one (the first on the way): what that lays open. Null for all others.</summary>
     public DoorPlan? Door { get; init; }
 }
@@ -84,6 +87,28 @@ public sealed record Witness(int Enemy, bool Sees, bool Hears, Rung Before, Rung
 /// <param name="Lines">Known opponents who have no line to him now and would have one through the open door, with the chance of a shot. The likeliest first.</param>
 /// <param name="Unseen">It leads indoors, and nobody of his side has looked in there this round. It says nothing about whether anybody is there.</param>
 public sealed record DoorPlan(string DoorId, IReadOnlyList<Threat> Lines, bool Unseen);
+
+/// <summary>
+/// Something thrown in at a door. Where it comes down and whom it catches is in the plan's <see cref="OrderPlan.Blast"/>, <see cref="OrderPlan.Gas"/> or
+/// <see cref="OrderPlan.Smoke"/>, reckoned with the door shut again; what the open door lays him open to meanwhile is in its <see cref="OrderPlan.Door"/>.
+/// </summary>
+/// <param name="Opens">He opens it first. Otherwise it stands open already.</param>
+/// <param name="OpenAt">Points after which it stands open: 0 if it does already.</param>
+/// <param name="ThrownAt">Points after which it leaves his hand.</param>
+/// <param name="ShutAt">Points after which the door is shut and the thing goes off: the whole price.</param>
+/// <param name="DoorHeard">How far the door is heard, metres, each time.</param>
+/// <param name="Heard">How far what he throws is heard, metres.</param>
+/// <param name="Thin">A thin door: splinters come through it, half as bad.</param>
+/// <param name="Inside">Everybody known or believed to be in there, one's own included. Empty says that nobody is known of, not that nobody is there: see <see cref="DoorPlan.Unseen"/>.</param>
+public sealed record ThrowInPlan(string DoorId, bool Opens, int OpenAt, int ThrownAt, int ShutAt, double DoorHeard, double Heard, bool Thin, IReadOnlyList<InsidePlan> Inside)
+{
+    /// <summary>For how long it stands open, in points.</summary>
+    public int StandsOpen => ShutAt - OpenAt;
+}
+
+/// <param name="InView">He is seen in there now.</param>
+/// <param name="StillThere">How likely he is to be there still.</param>
+public sealed record InsidePlan(int Soldier, bool InView, double StillThere, int RoundsOld);
 
 /// <summary>The way a move would go: the hexes in order, the first being where he stands, with the tick he reaches each.</summary>
 /// <param name="Shots">The best few shots he would have from its end, with the points he would have left.</param>

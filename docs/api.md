@@ -13,7 +13,7 @@ Everything is in `Hexcom.Rules.Battles` (the battle), `Hexcom.Rules.Grounds` (he
 | `OutpostRoster.Build(…, model, force)`, `Force` | the roster of the raid: `Trainees` (the default) or `Specialists`. Give it the same `MindModel` as the mind |
 | `Soldier` | one of your own, read only: hex, facing (compass degrees, any angle), stance, HP, `Ap`, `Bank`, weapon, `Alertness`, `Activity`, `Record` |
 | `Contact`, `Rung`, `MindReading` | what is known of an opponent, and of his mind |
-| `Order` and its kinds | `MoveOrder TurnOrder StanceOrder FireOrder DrawOrder KnifeOrder ReadyWeaponOrder OverwatchOrder ArmAmbushOrder SpringAmbushOrder ThrowOrder DoorOrder UseOrder CallOrder LeaveOrder DeclareOrder EndTurnOrder` |
+| `Order` and its kinds | `MoveOrder TurnOrder StanceOrder FireOrder DrawOrder KnifeOrder ReadyWeaponOrder OverwatchOrder ArmAmbushOrder SpringAmbushOrder ThrowOrder ThrowInOrder DoorOrder UseOrder CallOrder LeaveOrder DeclareOrder EndTurnOrder` |
 | `OrderPlan` | cost, points and bank left, refusal in the player's words, witnesses, and the move, shot or blast in detail |
 | `ReactionWindow`, `ReactionOffer`, `ReactionOption` | a moment waiting for answers |
 | `BattleEvent` and its kinds | what happened (Events.cs) |
@@ -155,6 +155,12 @@ All on trial, each with a switch in `RuleBook.Quiet`: `Knife`, `Pistol`, `Gas`, 
   after `Silent[0]`. Whoever speaks within 8 m is besides a `NoiseHeard` (`Voice`), and in view a `SeenCalling` with `Calmly` true: he reports nobody, and there is nothing to
   stop. The garrison has it as `WordPassed` with those topics; `MindModel.CallRoundEvery`, `Unanswered` and `LooksFor` are its numbers.
 - **Behind a door.** `NoiseHeard` of a `Fall` or a `Cough` has `Behind`, the shut door it came from ("Somebody falls behind the door"), or null. A fall says nothing of who it was, and he stays a contact.
+- **Throwing in at a door.** `ThrowInOrder(doorId, hex, kind)`: open it, throw gas, a frag or smoke in, pull it shut, one order of 42 points (57 with a frag; 8 less at a door
+  that stands open). `view.BestThrowIn(doorId, kind)` picks the hex for whoever is up and gives the plan. The plan has the usual `Cost`, `Throw`, `Blast`, `Gas` or
+  `Smoke` (with whoever of ours would be hit or breathe it, reckoned with the door shut), `Door` (`Lines`: known opponents who could shoot at him through it; `Unseen`: nobody
+  has looked in there), `Witnesses`, `Warning`, and `In`: `Opens`, `OpenAt`, `ThrownAt`, `ShutAt`, `StandsOpen` (points), `DoorHeard` and `Heard` (metres), `Thin`, `Inside`
+  (`Soldier`, `InView`, `StillThere`, `RoundsOld`: who is known of in there; empty is not nobody). Refusals: "Locked", "Too far away", "That is not behind the door",
+  "Dunne stands in the doorway: it cannot be shut", and those of a throw. The log has `DoorMoved`, `GrenadeThrown`, `DoorMoved` at their own ticks, then what goes off.
 - **Doors.** `Warning` of a `DoorOrder` that opens one, and of a move through one: "11 left: nothing to answer with", when what is left is less than his quickest shot.
 - A silenced shot does not end the secret: `FirstShotRound` is the first loud one. A guard who calls or stares is not told that he is watched.
 
@@ -319,3 +325,9 @@ side by side.
 - Walking into somebody unseen stops the move, gives back what was not spent, and both know it.
 - The squad never cools below alert. Hostiles who were ever alert cool to wary and stay there.
 - The verdict comes when nobody of the squad is left in play. `WithdrawOrder` ends it at once: those standing in an exit are out.
+- A thing thrown in at a door goes off when the door is shut. For the points it stands open he is looked at every 10, and whoever notices may act by the usual rules; a shot
+  that would come after the door is shut is not offered to those behind it. If he is stopped before it has left his hand nothing is thrown; after that it goes off, and the door
+  stays open.
+- Splinters are stopped by whatever stops a beam, but come through a thin door that is shut at half their worth. On the outpost every door of a building is of steel.
+- The guards may throw in at a door by the rules, but do not think of it: their minds throw at 7 m and more.
+- Gas that comes out at a door is breathed by whoever stands there. It was shown there before 28 December and did nothing.
