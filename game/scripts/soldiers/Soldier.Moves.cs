@@ -16,7 +16,22 @@ public partial class Soldier
     private Vector3 _fedAt;
     private float _behind, _going, _push;
 
-    private const float GathersWay = 9f, Brakes = 13f, MostBehind = 0.95f;
+    private const float MostBehind = 0.95f;
+
+    /// <summary>Walking he takes his time to set off and to stop, so that one step and the next are one walk; running he has to throw himself into it and against it.</summary>
+    private float GathersWay => Mathf.Lerp(5.5f, 9, Hard);
+    private float Brakes => Mathf.Lerp(4.5f, 13, Hard);
+    private float Hard => Mathf.SmoothStep(1.7f, 3.2f, _fast);
+    private float _fast;
+
+    /// <summary>Where he will face, degrees, when he is still turning to it; null: he faces that way already. Going another way he steps back or aside.</summary>
+    public float? WillFace { get; set; }
+
+    /// <summary>Where he will come to a stand, when that is known already; null: it goes on, or nobody knows. He sets his last boots down for it.</summary>
+    public Vector3? WillStop { get; set; }
+
+    /// <summary>Whether it is a run or a walk that he was told, however fast it is played; null: as it looks at that speed.</summary>
+    public bool? Runs { get => _gait.Runs; set => _gait.Runs = value; }
 
     private void ForgetWay(Vector3 at)
     {
@@ -39,19 +54,21 @@ public partial class Soldier
 
         if (_behind <= 0) { _going = 0; return (to, 0); }
         // Under way he keeps so far behind that he can come to a stand on the spot without a jerk.
+        if (speed > 0.05f) _fast = speed;
         float want = speed > 0.05f ? Mathf.Clamp(speed + (_behind - speed * speed / (2 * Brakes)) * 4f, 0.3f * speed, 1.35f * speed + 0.5f) : Mathf.Sqrt(2 * Brakes * _behind) + 0.05f;
         float was = _going;
         _going = Mathf.MoveToward(_going, want, (want > _going ? GathersWay : Brakes * 1.6f) * life);
         _push = life > 1e-5f ? (_going - was) / life : 0;
         float covered = Mathf.Min(_going * life, _behind);
         // Never so far behind that he is not where he is said to be, however fast it is played.
-        covered = Mathf.Max(covered, _behind - Mathf.Min(MostBehind, 0.25f + speed * speed / (2 * Brakes) * 1.4f));
+        float most = Mathf.Max(speed, was);
+        covered = Mathf.Max(covered, _behind - Mathf.Min(MostBehind, 0.25f + most * most / (2 * Brakes) * 1.4f));
         _behind -= covered;
         if (_behind < 0.003f) { covered += _behind; _behind = 0; }
         return (OnTrail(0), covered);
     }
 
-    private static float Flat(Vector3 v) => new Vector2(v.X, v.Z).Length();
+    internal static float Flat(Vector3 v) => new Vector2(v.X, v.Z).Length();
 
     /// <summary>A place on the line he goes along, this far ahead of him.</summary>
     private Vector3 OnTrail(float ahead)
@@ -96,10 +113,33 @@ public partial class Soldier
         if (covered > 1e-5f)
         {
             Vector3 way = OnTrail(0.25f) - OnTrail(-0.12f);
-            if (Flat(way) > 0.02f) _drivenDir = _drivenDir.Lerp((way with { Y = 0 }).Normalized(), Mathf.Clamp(covered / 0.12f, 0.15f, 1)).Normalized();
+            if (Flat(way) > 0.02f)
+            {
+                // By the angle: between two opposite ways there is no middle, and he would go on planning his steps for the way he came.
+                Vector3 now = (way with { Y = 0 }).Normalized();
+                _drivenDir = _drivenDir.LengthSquared() < 0.5f ? now : _drivenDir.Rotated(Vector3.Up, _drivenDir.SignedAngleTo(now, Vector3.Up) * Mathf.Clamp(covered / 0.12f, 0.15f, 1)).Normalized();
+            }
             WantsYaw = _drivenYaw;
             float slope = Mathf.Clamp((OnTrail(0.2f).Y - OnTrail(-0.2f).Y) / 0.4f, -1, 1);
             Vector3 dir = _drivenDir, aside = _aside, end = _trail[^1];
+            float left = Mathf.AngleDifference(WillFace is { } will ? -Mathf.DegToRad(will) : _drivenYaw, Route.Heading(dir)), feet = _gait.Goes(left);
+            _setsOff = left;
+            Vector3 goal = _drivenMoving && WillStop is { } stop && Flat(stop - _trail[^1]) < 1.6f ? stop : _trail[^1];
+            bool ends = !_drivenMoving || WillStop is { } known && known == goal;
+            float further = ends ? Flat(goal - end) : 0;
+            _gait.Ends = null;
+            if (ends)
+            {
+                Pose stands = StillNow(default);
+                Vector3 place = goal + aside;
+                float faces = _drivenYaw;
+                _gait.Ends = (_behind + further, side =>
+                {
+                    Vector3 foot = side == 0 ? stands.FootL : stands.FootR;
+                    float yaw = faces + Mathf.DegToRad(foot.Y);
+                    return (Footing(place + new Basis(Vector3.Up, faces) * new Vector3(foot.X, 0, foot.Z), yaw), yaw);
+                });
+            }
             Stride(at + aside, Flat(at - GlobalPosition + aside - was), life, ahead =>
             {
                 Vector3 there;
@@ -107,13 +147,13 @@ public partial class Soldier
                 else
                 {
                     // Further than anybody has told him yet: straight on, but not into a wall. He turns off before it, or stops.
-                    float on1 = ahead - _behind;
+                    float on1 = ends ? Mathf.Min(further, ahead - _behind) : ahead - _behind;
                     for (int tries = 0; tries < 4 && Barrier is { } wall && wall(end + dir * on1 + Vector3.Up * 0.35f) > -0.22f; tries++) on1 *= 0.6f;
                     there = end + dir * on1 + Vector3.Up * (slope * on1);
                 }
 
                 Vector3 on = ahead < 0.05f ? dir : (there - at) with { Y = 0 };
-                return (Spared(there + aside), Route.Heading(Flat(on) > 0.05f ? on : dir));
+                return (Spared(there + aside), Route.Heading(Flat(on) > 0.05f ? on : dir) + feet);
             });
             GlobalPosition = at;
             return;
@@ -125,7 +165,7 @@ public partial class Soldier
         if (!_drivenMoving || _drivenIdle > 0.12f) StopWalking();
     }
 
-    private float _seen;
+    private float _seen, _setsOff;
 
     internal void Stride(Vector3 at, float covered, float life, Gait.Ahead ahead)
     {
@@ -133,7 +173,10 @@ public partial class Soldier
         {
             // Whichever boot is further back goes first.
             Vector3 fore = -new Basis(Vector3.Up, WantsYaw).Z;
-            int first = (_feet[0].At - _feet[1].At).Dot(fore) <= 0 ? 0 : 1;
+            // Backwards it is the one further forward, and aside the one on that side.
+            float left = _driven ? _setsOff : 0;
+            if (Mathf.Abs(left) > Mathf.DegToRad(105)) fore = -fore;
+            int first = Mathf.Abs(left) is > 0.9f and < 1.84f ? left > 0 ? 0 : 1 : (_feet[0].At - _feet[1].At).Dot(fore) <= 0 ? 0 : 1;
             _feet.Drop(GroundAt(_feet[0].At), GroundAt(_feet[1].At));
             _gait.Start(first);
             _seen = 0; _settle = null;
@@ -143,11 +186,15 @@ public partial class Soldier
         _seen = Mathf.Lerp(_seen, now, 1 - Mathf.Exp(-life / 0.07f));
         // The gait he will need: at the first step he knows how fast he means to go.
         float means = _driven && _drivenMoving ? Mathf.Max(_seen, _drivenPace * 0.8f) : _seen;
-        _pace = _seen > 2.35f ? SoldierPace.Run : _seen < 1.5f ? SoldierPace.Patrol : SoldierPace.Walk;
+        _pace = Runs is { } runs ? runs ? SoldierPace.Run : _seen < 1.5f ? SoldierPace.Patrol : SoldierPace.Walk : _seen > (_pace == SoldierPace.Run ? 1.95f : 2.3f) ? SoldierPace.Run : _seen < 1.5f ? SoldierPace.Patrol : SoldierPace.Walk;
         GlobalPosition = at;
+        _gait.High = StepsHigh; _gait.Beside = Fallen is { } fallen ? fallen.Beside : null;
         _gait.Advance(covered, life, means, _crouch, ahead, GroundAt, _close > 0 ? Spared : null);
         _effort = Mathf.MoveToward(_effort, Mathf.Clamp((_seen - 1.6f) / 2.5f, 0, 1), life / 12);
     }
+
+    /// <summary>He is on his way, by his legs.</summary>
+    internal bool Walks => _gait.Active;
 
     internal void StopWalking()
     {
@@ -163,6 +210,11 @@ public partial class Soldier
     private float _settled, _settleBy, _effort, _breath, _tilt, _lead, _leadSpeed, _down = 9, _crouchedBy;
     private bool _settleLeft;
     private int _idle = -1, _idleNext;
+    /// <summary>How far to his right he holds his head, degrees, while somebody sees with him; null: where he likes.</summary>
+    public float? Looks { get; set; }
+
+    private float _looks, _follows;
+
     private float _idleAt, _idleNextAt, _idleTurn = 1;
     private bool _idleMirror, _idleNextMirror;
 
@@ -191,13 +243,20 @@ public partial class Soldier
         // Neither stops from one moment to the next because he has had an idea.
         _easy = Mathf.Lerp(_easy, easy, 1 - Mathf.Exp(-life / 0.16f)); easy = _easy;
         if (still > 0.001f) Waiting(life).Times(easy * still * (1 - 0.45f * _crouch)).AddTo(ref p);
+        ShiftsWeight(ref p, life, room);
 
         // Eyes: he looks somewhere, stays on it, and looks elsewhere. The chest goes a little with them, later.
         float beat = (_clockOfLife + _seed) / (Mood == SoldierMood.Relaxed ? 3.4f : 2.1f), n = Mathf.Floor(beat), f = Mathf.SmoothStep(0.0f, 0.13f, beat - n), g = Mathf.SmoothStep(0.06f, 0.34f, beat - n);
         float eyes = Mood == SoldierMood.Relaxed ? 1 - 0.85f * _idles : _target == null ? 0.7f : 0.05f;
         eyes *= 1 - Ease(_watches);
+        if (Looks is not null) eyes = 0;
+        _looks = Mathf.Lerp(_looks, Looks ?? 0, 1 - Mathf.Exp(-life / 0.08f));
+        // The neck does it alone as far as it likes to; beyond that the shoulders come round, and a little of the hips, later and slower than the head.
+        float beyond = Mathf.Sign(_looks) * Mathf.Max(0, Mathf.Abs(_looks) - 38);
+        _follows = Mathf.Lerp(_follows, _target != null ? 0 : _looks * 0.12f + beyond * 0.75f, 1 - Mathf.Exp(-life / 0.22f));
+        p.Head.Y -= _looks; p.Chest.Y -= _follows; p.Hip.Y -= _follows * 0.35f;
         _eyes = Mathf.Lerp(_eyes, eyes, 1 - Mathf.Exp(-life / 0.10f)); eyes = _eyes;
-        Watch(ref p, life);
+        if (Looks is null) Watch(ref p, life);
         p.Head.Y += Mathf.Lerp(Glance(n - 1), Glance(n), f) * eyes * (1 - 0.45f * walks);
         p.Head.X += Mathf.Lerp(Glance(n + 40), Glance(n + 41), f) * 0.12f * eyes;
         p.Chest.Y += Mathf.Lerp(Glance(n - 1), Glance(n), g) * 0.16f * eyes * still * room;
@@ -229,6 +288,10 @@ public partial class Soldier
             p.Pelvis += new Vector3(0.028f * side, -0.008f, 0) * w; p.Hip.Z -= 2.2f * side * w; p.Chest.Z += 1.4f * side * w;
         }
 
+        // On a knee he first gets his weight off it.
+        _gets = Mathf.Lerp(_gets, !_gait.Active && _feet.Lifted is { Side: >= 0 } up ? Mathf.Sin(up.Share * Mathf.Pi) : 0, 1 - Mathf.Exp(-life / 0.07f));
+        if (_gets > 0.001f) { p.Pelvis += new Vector3(0, 0.06f, -0.02f) * _gets * _crouch; p.Chest.X += 4 * _gets * _crouch; }
+
         if (_settle is { } settle)
         {
             _settled += life;
@@ -240,7 +303,9 @@ public partial class Soldier
         }
 
         // Gathering way he leans into it, braking he leans back against it and sinks.
-        float lean = _gait.Active || _walking > 0.1f ? Mathf.Clamp(_push * 1.5f, -13, 11) : 0;
+        // That is along the way he goes, and he may face another.
+        float along = _drivenDir.LengthSquared() > 0.5f ? _drivenDir.Dot(-GlobalBasis.Z.Normalized()) : 1;
+        float lean = _gait.Active || _walking > 0.1f ? Mathf.Clamp(_push * 1.5f, -13, 11) * along : 0;
         _tilt = Mathf.Lerp(_tilt, lean, 1 - Mathf.Exp(-life / 0.075f));
         _push *= Mathf.Exp(-life / 0.05f);
         if (Mathf.Abs(_tilt) > 0.05f)
@@ -257,13 +322,16 @@ public partial class Soldier
         }
 
         if (walks <= 0) return;
+        // His hips open to the way he goes; his chest stays with what is before him.
+        _opens = Mathf.Lerp(_opens, _gait.Active ? Mathf.RadToDeg(_gait.Turned0) : 0, 1 - Mathf.Exp(-life / 0.12f));
+        p.Hip.Y += _opens * 0.62f * walks;
         BodyShift stride = _gait.Body().Times(walks);
         stride.AddTo(ref p);
         // Two hands on it and a sling: the weapon goes with the chest, late, and does not follow the hips at all.
         p.Gun += new Vector3(stride.Place.X * -0.30f, stride.Place.Y * -0.30f, 0);
     }
 
-    private float _clockOfLife, _close, _closeAgain;
+    private float _clockOfLife, _close, _closeAgain, _opens;
 
     /// <summary>How near something solid is to him, 0 to 1. There he is quick about getting himself out of its way.</summary>
     private void FeelTheWall(float life)
@@ -272,6 +340,29 @@ public partial class Soldier
         if (Barrier == null || (_closeAgain -= life) > 0) return;
         _closeAgain = 0.08f;
         _close = Mathf.Clamp((Barrier(GlobalPosition + Vector3.Up * 1.0f) + 1.0f) / 0.3f, 0, 1);
+    }
+
+    private Vector3 _weight, _weightTo, _weightSpeed;
+    private float _weightLasts = 3, _gets;
+
+    /// <summary>Down for long a knee hurts and a leg goes to sleep: now and then he takes his weight off the one and puts it on the other, back on his heel or forward.</summary>
+    private void ShiftsWeight(ref Pose p, float life, float room)
+    {
+        float much = _gait.Active || Leaning ? 0 : _crouch * room * (1 - 0.7f * p.Aiming);
+        if (much <= 0 && _weight == Vector3.Zero) return;
+        if ((_weightLasts -= life) <= 0)
+        {
+            _weightLasts = _luck.RandfRange(4, 11);
+            bool back = _weightTo.Z <= 0.01f;
+            _weightTo = new(_luck.RandfRange(-0.028f, 0.028f), back ? _luck.RandfRange(-0.028f, -0.008f) : _luck.RandfRange(0, 0.018f), back ? _luck.RandfRange(0.020f, 0.048f) : _luck.RandfRange(-0.030f, 0));
+        }
+
+        _weightSpeed += ((_weightTo * (much > 0 ? 1 : 0) - _weight) * 22 - _weightSpeed * 8.5f) * life; _weight += _weightSpeed * life;
+        if (much <= 0 && _weight.LengthSquared() < 1e-7f) { _weight = _weightSpeed = Vector3.Zero; return; }
+        // He lifts himself a little to do it, and his head stays where it was.
+        float lift = Mathf.Min(0.022f, _weightSpeed.Length() * 0.22f);
+        p.Pelvis += (_weight + Vector3.Up * lift) * much;
+        p.Hip += new Vector3(_weight.Z * 60, 0, _weight.X * -70) * much; p.Chest += new Vector3(_weight.Z * 85, 0, _weight.X * 90) * much;
     }
 
     /// <summary>What a man does who only stands there: one recorded stretch after another, each man's own.</summary>
@@ -311,23 +402,56 @@ public partial class Soldier
     // ---- blows ---------------------------------------------------------------------------------------------------------
 
     private Vector3 _kick, _kickSpeed, _jolt, _joltSpeed, _late, _head, _headSpeed;
-    private float _duck = 9, _duckBy;
 
-    /// <summary>A blow or a near miss from a place or direction in the world: it takes his chest first, his hips and knees after it, and his head last of all.</summary>
-    public void Flinch(Vector3 from, float strength = 1)
+    /// <summary>
+    /// A round has hit him, or a blow, from a direction in the world. What it hit gives way, on that side and by a little: a shoulder goes back, a knee gives, he
+    /// folds over his belly. He holds it a moment and is himself again.
+    /// </summary>
+    /// <param name="at">Where on him, in the world, if anybody knows.</param>
+    public void Flinch(Vector3 from, float strength = 1, Vector3? at = null)
     {
-        if (Dead) return;
+        if (Dead && _dying == null) return;
         Vector3 d = GlobalBasis.Inverse() * from; d.Y = 0;
         d = d.LengthSquared() < 1e-4f ? Vector3.Forward : d.Normalized();
-        _blow += new Vector3(-d.X, -0.35f, -d.Z) * 9f * strength;
-        _duck = 0; _duckBy = Mathf.Clamp(0.55f * strength, 0, 1) * (1 - 0.6f * _crouch);
-        // No round hits the middle of a man: it takes one shoulder with it and turns him, and he has to catch himself with a step.
-        if (strength < 0.6f) return;
-        float side = Mathf.Abs(d.X) > 0.5f ? Mathf.Sign(d.X) * -Mathf.Sign(d.Z + 0.01f) : _luck.Randf() < 0.5f ? -1 : 1;
-        _blowSpin += side * _luck.RandfRange(560, 850) * strength * (1 - 0.35f * _crouch) * (1 - 0.8f * _close);
-        float room = 1 - _close;
-        _reel = new Vector3(-d.X, 0, -d.Z) * (0.24f * strength * room * (1 - 0.7f * _crouch)) + new Vector3(0.05f * side * room, 0, 0);
+        Vector3 hit = at is { } place ? ToLocal(place) : new Vector3(_luck.RandfRange(-0.2f, 0.2f), _solver.Joints[Rig.Chest].Y + _luck.RandfRange(-0.25f, 0.15f), 0);
+        // Sideways of the line it came along: which half of him it took.
+        float wide = (hit - _solver.Joints[Rig.Pelvis] with { Y = hit.Y }).Dot(new Vector3(-d.Z, 0, d.X)), side = Mathf.Abs(wide) > 0.02f ? Mathf.Sign(wide) : _luck.Randf() < 0.5f ? -1 : 1;
+        float hips = _solver.Joints[Rig.Pelvis].Y, steady = (1 - 0.4f * _crouch) * (1 - 0.6f * _close), his = hit.X < _solver.Joints[Rig.Pelvis].X ? 1 : -1;
+        _blow += new Vector3(-d.X, -0.15f, -d.Z) * 4.2f * strength;
+        _ached = 0; _aches = strength;
+        if (hit.Y < hips - 0.10f)
+        {
+            // The leg: that knee gives and he catches himself on the other.
+            (_acheHip, _acheChest, _achePelvis) = (new Vector3(5, 0, -7 * his), new Vector3(9, 0, 6 * his), new Vector3(0.05f * his, -0.09f * steady, 0));
+            return;
+        }
+
+        if (hit.Y < _solver.Joints[Rig.Chest].Y + 0.02f)
+        {
+            (_acheHip, _acheChest, _achePelvis) = (new Vector3(7, 0, 0), new Vector3(17, 5 * his, -5 * his), new Vector3(0, -0.05f * steady, 0.05f * steady));
+            _blowSpin += side * _luck.RandfRange(90, 170) * strength * steady;
+        }
+        else
+        {
+            // One shoulder goes with it, and he draws it in.
+            (_acheHip, _acheChest, _achePelvis) = (new Vector3(2, 0, 0), new Vector3(8, 7 * his, -7 * his), new Vector3(0, -0.03f * steady, 0));
+            _blowSpin += side * _luck.RandfRange(260, 420) * strength * steady;
+        }
+
+        if (strength < 0.6f || _crouch > 0.5f) return;
+        _reel = new Vector3(-d.X, 0, -d.Z) * (0.13f * strength * (1 - _close));
         _reeling = 0;
+    }
+
+    private float _ached = 9, _aches;
+    private Vector3 _acheHip, _acheChest, _achePelvis;
+
+    private void Ache(ref Pose p, float life)
+    {
+        if (_ached > 1.5f) return;
+        _ached += life;
+        float much = _aches * Mathf.SmoothStep(0.02f, 0.13f, _ached) * (1 - Mathf.SmoothStep(0.30f, 1.25f, _ached));
+        p.Hip += _acheHip * much; p.Chest += _acheChest * much; p.Pelvis += _achePelvis * much; p.Head += new Vector3(0.4f * _acheChest.X, 0, 0) * much;
     }
 
     /// <summary>He has been hit, and goes on hurt: on foot he favours a leg.</summary>
@@ -427,11 +551,6 @@ public partial class Soldier
 
         p.Pelvis += Reel;
         if (_fallen == null) Cower(ref p, life);
-        if (_duck > 2) return;
-        _duck += life;
-        Recordings.Piece duck = Recordings.Duck;
-        BodyShift down = duck.At(_duck / duck.Seconds);
-        down.Place = new(0, Mathf.Max(down.Place.Y, -0.22f), 0); down.Hip.Y *= 0.3f; down.Chest.Y *= 0.3f; down.Head *= 0.5f;
-        down.Times(_duckBy * (1 - Mathf.SmoothStep(0.25f, 1.05f, _duck))).AddTo(ref p);
+        if (_fallen == null) Ache(ref p, life);
     }
 }

@@ -134,7 +134,7 @@ public sealed class Rehearsal
             {
                 switch (battle.Log[read])
                 {
-                    case WentDown d when battle.Everyone[d.Soldier] is { Side: Side.Hostile } dead:
+                    case WentDown d when (d.FoundSo || d.KnownTo.Includes(Side.Hostile)) && battle.Everyone[d.Soldier] is { Side: Side.Hostile } dead:
                         if (fell.Any(o => battle.Round - o.Round <= 2 && o.At.DistanceTo(dead.Hex.Point()) < 4 && o.Then[dead.Id].DistanceTo(o.At) > 5))
                         {
                             Followed++;
@@ -202,6 +202,8 @@ public sealed class Rehearsal
                 ReliefArrived => "      ** the relief arrives",
                 SmokeGrew e => $"      ** smoke {marks.Of(new Hexcom.Rules.Sites.Point(e.Cloud.Centre.X, e.Cloud.Centre.Z).Hex())}, gone in round {e.GoneRound}",
                 GrenadeBurst e => "      ** a grenade goes off",
+                CoreUnlocking e => $"      ** {N(e.By)} works at the locked stand",
+                CoreLoosened e => $"      ** {N(e.By)} works at the core, {e.Left} left",
                 GasGrew e => $"      ** gas {marks.Of(new Hexcom.Rules.Sites.Point(e.Cloud.Centre.X, e.Cloud.Centre.Z).Hex())}",
                 Coughing e => $"      {N(e.Soldier)} coughs",
                 Knifed e => $"      {N(e.By)} takes the knife to {N(e.Soldier)}{(e.Down ? "" : " and fails")}",

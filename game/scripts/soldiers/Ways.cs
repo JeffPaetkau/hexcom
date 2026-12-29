@@ -19,21 +19,26 @@ internal static class Ways
 
     private static readonly Vector3 UpL = new(-0.10f, 0.45f, -1), UpR = new(0.10f, 0.45f, -1), DownL = new(-0.30f, -0.75f, -0.9f), DownR = new(0.30f, -0.75f, -0.9f), OnL = new(-0.14f, 0, -1), OnR = new(0.16f, 0, -1);
 
+    // One boot flat ahead and the other on its ball behind, a knee on the ground or a hand's breadth above it, and his weight forward over the front one.
     private static readonly Way[] Low =
     {
-        // On his right knee.
-        new(Vector3.Zero, Vector3.Zero, Vector3.Zero, new(-0.150f, 6, -0.42f), new(0.150f, -16, 0.20f), 0, 58, UpL, DownR, Vector3.Zero),
+        // On his right knee, the thigh upright over it.
+        new(new(0, 0.030f, -0.085f), new(9, 0, 0), new(12, 0, 0), new(-0.150f, 6, -0.44f), new(0.150f, -12, 0.31f), 0, 60, UpL, DownR, Vector3.Zero),
         // On his left, and squarer to it.
-        new(new(-0.03f, 0.005f, 0.01f), new(0, 22, 0), new(-3, 12, 0), new(-0.150f, 20, 0.21f), new(0.165f, -12, -0.41f), 58, 0, DownL, UpR, new(4, 5, 0.01f)),
-        // On both feet, his knees wide and his back bent.
-        new(new(0, 0.015f, 0.07f), new(9, 10, 0), new(11, 5, 0), new(-0.215f, 24, -0.25f), new(0.205f, -28, -0.08f), 0, 16, new(-0.55f, 0.35f, -1), new(0.55f, 0.35f, -1), new(-2, 0, 0.01f)),
-        // Sat back on his heel, upright, the front knee high.
-        new(new(0.05f, -0.080f, 0.10f), new(-6, -8, 2), new(-11, -6, -1), new(-0.175f, 14, -0.33f), new(0.140f, -24, 0.33f), 0, 64, new(-0.2f, 0.8f, -1), DownR, new(9, -14, -0.02f)),
-        // On his right knee, bent forward with his arm on the other.
-        new(new(-0.02f, 0.015f, 0.02f), new(5, -9, -2), new(9, -8, 3), new(-0.120f, 0, -0.45f), new(0.190f, -34, 0.19f), 0, 58, UpL, DownR, new(-7, 7, -0.01f)),
+        new(new(-0.02f, 0.030f, -0.085f), new(8, 22, 0), new(10, 10, 0), new(-0.150f, 14, 0.31f), new(0.165f, -10, -0.43f), 60, 0, DownL, UpR, new(4, 3, 0.01f)),
+        // Hardly down: the right knee is just off the ground, and he can be up and away at once.
+        new(new(0.01f, 0.085f, -0.065f), new(13, -3, 0), new(17, -2, 0), new(-0.165f, 8, -0.37f), new(0.165f, -18, 0.35f), 0, 50, UpL, new(0.22f, -0.55f, -1), new(-2, 0, 0)),
+        // Sat back on his heel, the front knee high and his elbow near it.
+        new(new(0.03f, -0.050f, 0.050f), new(5, -8, 2), new(7, -5, 0), new(-0.165f, 10, -0.40f), new(0.140f, -20, 0.40f), 0, 64, new(-0.12f, 0.8f, -1), new(0.30f, -1.05f, -0.85f), new(5, -4, -0.01f)),
+        // On his right knee, low, with his arm on the other.
+        new(new(-0.03f, 0.015f, -0.10f), new(12, -9, -2), new(20, -7, 3), new(-0.130f, 0, -0.47f), new(0.180f, -24, 0.29f), 0, 60, UpL, DownR, new(-5, 5, -0.01f)),
         // Up on his left knee, tall, his weapon across him: somebody who has others to look after.
-        new(new(-0.01f, -0.010f, 0), new(-5, 12, 0), new(-12, 14, 1), new(-0.165f, 14, 0.28f), new(0.170f, -20, -0.40f), 56, 0, DownL, UpR, new(26, -8, 0), true),
+        new(new(-0.01f, 0.035f, -0.075f), new(3, 12, 0), new(2, 12, 1), new(-0.160f, 12, 0.32f), new(0.170f, -16, -0.41f), 58, 0, DownL, UpR, new(26, -8, 0), true),
+        // The left knee just off the ground.
+        new(new(-0.01f, 0.085f, -0.065f), new(12, 18, 0), new(15, 9, 0), new(-0.165f, 18, 0.35f), new(0.165f, -10, -0.37f), 50, 0, new(-0.22f, -0.55f, -1), UpR, new(3, 2, 0)),
     };
+
+    internal static int HowMany(bool down) => (down ? Low : Up).Length;
 
     private static readonly Way[] Up =
     {
@@ -49,7 +54,7 @@ internal static class Ways
         new(new(0.02f, 0.015f, 0.01f), new(-4, 8, 1), new(-8, 10, -1), new(-0.155f, 12, -0.19f), new(0.180f, -26, 0.02f), 0, 0, OnL, OnR, new(24, -8, 0), true),
     };
 
-    private static readonly int[] LeaderLow = { 5, 3 }, LeaderUp = { 4, 1 }, OthersLow = { 0, 1, 2, 3, 4 }, OthersUp = { 0, 1, 2, 3 };
+    private static readonly int[] LeaderLow = { 5, 3 }, LeaderUp = { 4, 1 }, OthersLow = { 0, 1, 2, 3, 4, 6 }, OthersUp = { 0, 1, 2, 3 };
 
     /// <summary>Which of them are for him: whoever leads has his own.</summary>
     public static int[] For(bool leads, bool down) => leads ? down ? LeaderLow : LeaderUp : down ? OthersLow : OthersUp;
@@ -83,7 +88,7 @@ internal static class Ways
         p.Gun = held.Lerp(butt - p.GunTurn * weapon.Butt, p.Butted);
     }
 
-    private static readonly List<Soldier> There = new();
+    internal static readonly List<Soldier> There = new();
 
     public static void Comes(Soldier s) => There.Add(s);
 

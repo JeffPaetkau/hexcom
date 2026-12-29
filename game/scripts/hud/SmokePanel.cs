@@ -22,9 +22,16 @@ public sealed record SmokeView
     /// <summary>The chance that it hits something on the way and bursts early, 0 to 1. Said when it is worth saying.</summary>
     public float FallsShort { get; init; }
 
+    /// <summary>It is about a throw from another place than where he stands, and the walk there costs so much; no walk if he cannot get there.</summary>
+    public bool Elsewhere { get; init; }
+    public int? Walk { get; init; }
+
     /// <summary>He has to lean out for it.</summary>
     public bool Leaning { get; init; }
     public IReadOnlyList<GivesAway> GivesAway { get; init; } = Array.Empty<GivesAway>();
+
+    /// <summary>Set when it goes in at a shut door.</summary>
+    public DoorThrow? In { get; init; }
 
     /// <summary>Why it cannot be thrown there. The panel then shows this instead.</summary>
     public string? Refusal { get; init; }
@@ -68,14 +75,14 @@ public partial class SmokePanel : ThrowPanel
             var kinds = shown.Select(c => c.Hidden).Distinct().Count();
             height += kinds * 20 + shown.Count * Row + (v.Cuts.Count > Rows ? 20 : 0) + 6 * kinds;
         }
-        return height + (Lines(v) > 0 ? Lines(v) * 19 + 14 : 4) + Foot;
+        return height + (Lines(v) > 0 ? Lines(v) * 19 + 14 : 4) + TallOf(v.In) + Foot;
     }
 
     protected override void Paint()
     {
         if (_shown is not { } v) return;
-        this.Words(new Vector2(Pad, 9), Fit(v.Name, Strong, 18, W - 2 * Pad), Strong, 18, Ink);
-        if (v.Refusal is { } no) { PaintRefusal(no); return; }
+        this.Words(new Vector2(Pad, 9), Titled(v.Name, v.Elsewhere, v.In), Strong, 18, Ink);
+        if (v.Refusal is { } no) { PaintRefusal(no, v.Elsewhere, v.In); return; }
 
         var y = 38f;
         var shown = Order(v);
@@ -104,7 +111,7 @@ public partial class SmokePanel : ThrowPanel
         if (v.Cuts.Count > 0) PaintLine(ref y, "Works both ways: you see less too", Soft);
         if (v.FallsShort >= WorthSaying) PaintLine(ref y, $"{Percent(v.FallsShort)} to catch on something first", Amber);
         foreach (var away in v.GivesAway) PaintAway(ref y, away);
-        PaintThrow(v.Cost, Ink);
+        PaintThrow(v.Cost, Ink, v.Elsewhere, v.Walk, v.In);
     }
 
     /// <summary>"Reyes from Tower watch", which with the word over it is a sentence.</summary>

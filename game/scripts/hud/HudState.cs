@@ -80,6 +80,15 @@ public sealed record HudState
     /// <summary>The same for smoke.</summary>
     public SmokeView? Smoke { get; init; }
 
+    /// <summary>The knife in hand: whom he goes for and how it stands.</summary>
+    public KnifeView? Knife { get; init; }
+
+    /// <summary>Gas in hand, and the cursor on a place.</summary>
+    public GasView? Gas { get; init; }
+
+    /// <summary>Whoever in view can still be stopped at something, the first to be through first.</summary>
+    public IReadOnlyList<MomentView> Moments { get; init; } = Array.Empty<MomentView>();
+
     /// <summary>Set while his range is on the ground.</summary>
     public RangeView? Range { get; init; }
 
@@ -88,7 +97,13 @@ public sealed record HudState
 
     public IReadOnlyList<EnemyTag> Enemies { get; init; } = Array.Empty<EnemyTag>();
 
+    /// <summary>While he is moved by keys: the step the next press takes. It stands in the place of <see cref="Hover"/>'s card.</summary>
+    public StepView? Step { get; init; }
+
     public IReadOnlyList<SquadTag> Squad { get; init; } = Array.Empty<SquadTag>();
+
+    /// <summary>All of ours in the order of the squad, whatever has become of them, for the frames round their pictures.</summary>
+    public IReadOnlyList<QuarterView> Quarters { get; init; } = Array.Empty<QuarterView>();
 
     public IReadOnlyList<MarkerView> Markers { get; init; } = Array.Empty<MarkerView>();
 
@@ -128,6 +143,12 @@ public sealed record SoldierView
 
     /// <summary>Smoke grenades left. Null when he carries none at all.</summary>
     public int? Smokes { get; init; }
+
+    /// <summary>Canisters of gas left. Null when he carries none at all.</summary>
+    public int? Gases { get; init; }
+
+    /// <summary>The silenced pistol. Null when he has none.</summary>
+    public WeaponView? Pistol { get; init; }
 
     public bool Overwatch { get; init; }
 
@@ -174,6 +195,11 @@ public sealed record ApPreview(int Spend, int Banked);
 public sealed record TurnSlot
 {
     public required string Id { get; init; }
+
+    private readonly string? _key;
+
+    /// <summary>What he goes by in the row from first to last, where <see cref="Id"/> changes once he is found. The same as that if not set.</summary>
+    public string Key { get => _key ?? Id; init => _key = value; }
     public required string Name { get; init; }
     public string Role { get; init; } = "";
     public HudSide Side { get; init; }
@@ -181,6 +207,15 @@ public sealed record TurnSlot
 
     /// <summary>Somebody known to be there but not made out: drawn as a question mark. Do not use it for those the squad has never noticed.</summary>
     public bool ShapeOnly { get; init; }
+
+    /// <summary>One nobody of ours has found yet. He has his place in the order and that is all: no name, no post, no hint of where. A dim plain mark.</summary>
+    public bool Unfound { get; init; }
+
+    /// <summary>
+    /// He is out of it. Set it when the picture has shown it, which for one the squad sees is when the body lies on the ground, and leave the slot out or in
+    /// afterwards as is easier: the strip strikes him out, folds him away and never brings him back.
+    /// </summary>
+    public bool Down { get; init; }
 
     /// <summary>
     /// Two or three characters small on the picture, "S3" for Sentry 3: several kinds share a picture, so a number alone would not tell
@@ -211,7 +246,7 @@ public sealed record TurnSlot
 public enum ActionKind
 {
     Move, SnapShot, StandardShot, AimedShot, Burst, Overwatch, Ambush, Crouch, Stand, Reload, Cool, Grenade,
-    Use, Door, TakeCore, Turn, Hide, CallIn, Shout, HoldFire, Melee, Leave, Smoke,
+    Use, Door, TakeCore, Turn, Hide, CallIn, Shout, HoldFire, Melee, Leave, Smoke, Knife, Pistol, Gas,
 }
 
 public sealed record ActionView
@@ -235,6 +270,10 @@ public sealed record ActionView
 
     /// <summary>What doing it would run into: "Sentry 1 has you in his sights". Marked on the button, and said before the detail.</summary>
     public string? Danger { get; init; }
+
+    /// <summary>The ways it can be done that its own key goes through, in that order, and the one that is on. They stand beside the name.</summary>
+    public IReadOnlyList<string> Paces { get; init; } = Array.Empty<string>();
+    public string? Pace { get; init; }
 
     /// <summary>A small count on the corner: grenades left, rounds used by a burst.</summary>
     public string? Badge { get; init; }
@@ -271,6 +310,18 @@ public sealed record TargetView
 
     /// <summary>The most it can take, every one doing the least. Null or the same number says a single figure.</summary>
     public int? HitsToDropAtWorst { get; init; }
+
+    /// <summary>A hit puts him down, and why, in place of how many it takes: "One hit is enough: he suspects nothing".</summary>
+    public string? Drops { get; init; }
+
+    /// <summary>Metres to which a quiet shot is heard, drawn on the ground. Null or 0 for one that everybody hears.</summary>
+    public float? Heard { get; init; }
+
+    /// <summary>For a quiet shot, who of those known would notice; it takes the place of <see cref="GivesAway"/>.</summary>
+    public StirView? Stir { get; init; }
+
+    /// <summary>Whether it lands before he is through with what he is about. Null when he is about nothing.</summary>
+    public bool? InTime { get; init; }
 
     /// <summary>What firing gives away, worst first: "Heard by everyone".</summary>
     public IReadOnlyList<GivesAway> GivesAway { get; init; } = Array.Empty<GivesAway>();
@@ -328,7 +379,16 @@ public sealed record HexView
     /// <summary>Which ones, by <see cref="EnemyTag.Id"/>: a line goes from the hex to each and their badges light. Empty draws none.</summary>
     public IReadOnlyList<string> Watchers { get; init; } = Array.Empty<string>();
 
-    /// <summary>Why he cannot go ("too far this turn"), or a warning worth a line ("in his overwatch arc"). Null for neither.</summary>
+    /// <summary>Why he cannot go there at all this turn, in the place of the price: "Too far by 23 points". Null leaves "Cannot go there".</summary>
+    public string? WhyNot { get; init; }
+
+    /// <summary>And which way it would be: "The way goes round by the fence".</summary>
+    public string? Way { get; init; }
+
+    /// <summary>With something to throw in hand: whether the throw would clear from there, and what is said of it.</summary>
+    public (string Words, bool Clears)? Throw { get; init; }
+
+    /// <summary>Why he cannot go, or a warning worth a line ("in his overwatch arc"). Null for neither.</summary>
     public string? Note { get; init; }
 
     /// <summary>What else the move would risk, a line each: seen on the way, too little left to react.</summary>
@@ -379,6 +439,9 @@ public sealed record EnemyTag
 
     /// <summary>The top of his head. If <see cref="BattleHud.Locate"/> is set it is asked first, so tags follow a walking figure.</summary>
     public required Vector3 At { get; init; }
+
+    /// <summary>Where he stands, for what is measured along the ground.</summary>
+    public Vector3? Feet { get; init; }
     public Knowledge Knowledge { get; init; }
 
     /// <summary>"Sentry", "Officer". Shown from <see cref="Knowledge.Hostile"/> up.</summary>
@@ -426,6 +489,7 @@ public sealed record SquadTag
 {
     public required string Id { get; init; }
     public required Vector3 At { get; init; }
+    public Vector3? Feet { get; init; }
     public required string Name { get; init; }
     public int Hp { get; init; }
     public int HpMax { get; init; }
@@ -438,6 +502,9 @@ public sealed record SquadTag
     public bool Overwatch { get; init; }
     public bool AmbushSet { get; init; }
     public bool CarryingCore { get; init; }
+
+    /// <summary>He has had his shot out of turn and gets no other before his own next turn.</summary>
+    public bool ShotOut { get; init; }
 }
 
 public enum MarkerKind
@@ -469,6 +536,9 @@ public enum MarkerKind
 
 public sealed record MarkerView
 {
+    /// <summary>What it marks lies there to be seen, and the sign belongs on it; not in the air above, from where nobody can tell where it is.</summary>
+    public bool OnGround { get; init; }
+
     public required string Id { get; init; }
     public required MarkerKind Kind { get; init; }
 
@@ -489,6 +559,9 @@ public sealed record MarkerView
 
     /// <summary>For <see cref="MarkerKind.LastSeen"/>: how the last news of him came, as it stands before "2 rounds ago": "seen", "heard", "fired".</summary>
     public string News { get; init; } = "seen";
+
+    /// <summary>For <see cref="MarkerKind.LastSeen"/>: his health as it was when he was last seen, 0 to 1. Null says nothing about it.</summary>
+    public float? Health { get; init; }
 
     /// <summary>1 fresh, towards 0 as it goes stale; the marker fades with it.</summary>
     public float Freshness { get; init; } = 1f;
@@ -511,6 +584,9 @@ public sealed record ReactionView
 
     /// <summary>AP he has for it.</summary>
     public int Bank { get; init; }
+
+    /// <summary>If he fires now he fires no more before his own next turn.</summary>
+    public bool OneShot { get; init; }
 
     /// <summary>How he comes to have the chance: "Overwatch", "Surprise", "Ambush".</summary>
     public required string Why { get; init; }
@@ -612,7 +688,20 @@ public enum ExchangeResult { Pending, Miss, Hit, Down }
 /// <param name="How">"Overwatch, burst of 3".</param>
 /// <param name="Result">"1 of 3 hit, 13 damage", "Missed". Short: it is written large. Not shown while pending.</param>
 /// <param name="TargetOurs">Only for a shot at one's own side; otherwise he is on the other one.</param>
-public sealed record Exchange(string Shooter, Texture2D? ShooterPortrait, bool ShooterOurs, string Target, Texture2D? TargetPortrait, string How, string Result, ExchangeResult Outcome, bool? TargetOurs = null);
+public sealed record Exchange(string Shooter, Texture2D? ShooterPortrait, bool ShooterOurs, string Target, Texture2D? TargetPortrait, string How, string Result, ExchangeResult Outcome, bool? TargetOurs = null)
+{
+    /// <summary>Where he stands who fired, at his chest. Only for one the squad sees: of anybody else say <see cref="CameFrom"/> and nothing more.</summary>
+    public Vector3? ShooterAt { get; init; }
+
+    /// <summary>
+    /// Where the one is who was fired at, or what the round hit when he is out of sight. Null for a round from somebody unseen that hit nothing: it ends in the air
+    /// on its own line, and that place and the man it passed would lead to whoever fired.
+    /// </summary>
+    public Vector3? TargetAt { get; init; }
+
+    /// <summary>For somebody unseen: which of the eight winds the shot came from, as a bearing. Never finer: the round's own line would lead straight to him.</summary>
+    public float? CameFrom { get; init; }
+}
 
 public enum PopKind { Damage, Miss, Heal, Note, Killed }
 
@@ -643,6 +732,9 @@ public sealed record BriefingView
     /// <summary>What is known of the other side: "Two on the gate", "One in the tower".</summary>
     public IReadOnlyList<string> Opposition { get; init; } = Array.Empty<string>();
     public PlanMap? Plan { get; init; }
+
+    /// <summary>A picture to stand behind the page until the place itself is there, by its file.</summary>
+    public string? Behind { get; init; }
 
     /// <summary>Asked beside the Begin button, such as how hard it is to be. One or two; a change raises <see cref="BattleHud.OptionChanged"/>.</summary>
     public IReadOnlyList<OptionView> Choices { get; init; } = Array.Empty<OptionView>();
@@ -685,7 +777,11 @@ public enum PlanMarkKind { WayIn, Objective, Start, Exit, Enemy }
 public sealed record PlanMark(PlanMarkKind Kind, Vector2 At, string Label);
 
 /// <param name="Bounds">The part of the world to fit in the frame.</param>
-public sealed record PlanMap(Rect2 Bounds, IReadOnlyList<PlanShape> Shapes, IReadOnlyList<PlanMark> Marks);
+public sealed record PlanMap(Rect2 Bounds, IReadOnlyList<PlanShape> Shapes, IReadOnlyList<PlanMark> Marks)
+{
+    /// <summary>A picture of the place from straight above, by its file, and what of the ground is on it.</summary>
+    public (string File, Rect2 Of)? Photo { get; init; }
+}
 
 public enum Outcome { Won, Lost, Abandoned }
 

@@ -77,17 +77,18 @@ internal sealed class Idling
         p.FootL = l; p.FootR = r; p.HeelL = hl; p.HeelR = hr;
         float turn = Mathf.DegToRad(b.Hip.Y);
         p.KneeL = new Vector3(-0.12f, 0, -1).Rotated(Vector3.Up, turn); p.KneeR = new Vector3(0.12f, 0, -1).Rotated(Vector3.Up, turn);
-        // The weapon goes with the chest. With a hand on it, it hangs low across him; with none it hangs by its sling, muzzle down.
-        if (idle.Arms == Recordings.Carry.None) p.Hang(); else p.Rest();
-        for (int side = 0; side < 2; side++)
+        // The weapon goes with the chest, low across him, and his right hand stays on it: nobody has a sling to be seen. The left leaves it only for something
+        // well away from it; the man recorded had no weapon, and a hand open beside it looks as if he had dropped it.
+        p.Rest();
+        if (idle.Arms != Recordings.Carry.Both)
         {
-            if (idle.Arms == Recordings.Carry.Both || idle.Arms == Recordings.Carry.One && side == 1) continue;
+            const int side = 0;
             Recordings.Arm[] arm = idle.Hands[mirror ? 1 - side : side];
             Vector3 palm = arm[i].Palm.Lerp(arm[i + 1].Palm, f), elbow = arm[i].Elbow.Lerp(arm[i + 1].Elbow, f), fore = arm[i].Fore.Lerp(arm[i + 1].Fore, f);
             if (mirror) { palm.X = -palm.X; elbow.X = -elbow.X; fore.X = -fore.X; }
             Vector3 inward = new Vector3(-palm.X, 0, -palm.Z * 0.6f).Normalized();
-            if (side == 1) { p.Right(palm, fore, inward); p.RightElbow = elbow * 3; p.RightOpen = 0.35f; }
-            else { p.Left(palm, fore, inward); p.LeftElbow = elbow * 3; p.LeftOpen = 0.35f; }
+            float off = (palm - (p.Gun + new Basis(p.GunTurn) * weapon.GripLeft.Origin)).Length(), on = p.LeftOn * (1 - Mathf.SmoothStep(0.30f, 0.42f, off));
+            if (on < 1) { Vector3 rest = p.LeftElbow; p.Left(palm, fore, inward); p.LeftElbow = (elbow * 3).Lerp(rest, on); p.LeftOpen = 0.35f * (1 - on); p.LeftOn = on; }
         }
 
         return p;

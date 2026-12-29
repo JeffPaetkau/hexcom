@@ -1,7 +1,7 @@
 # Recorded movement: where it comes from
 
 What the soldiers do with their legs, hips, shoulders and heads is taken from recordings of people. `extract.py` reads the recordings below and writes
-`game/assets/soldiers/motion/motion.json` (strides, starts, stops, standing, ducking, kneeling, falls). The recordings themselves are not in the repository.
+`game/assets/soldiers/motion/motion.json` (strides, starts, stops, standing, ducking, kneeling). The recordings themselves are not in the repository.
 
     <venv python> -I extract.py          # writes motion.json, says what it found
     <venv python> -I stick.py out.png file.bvh from to [frames] [bearing]     # the recording itself as a stick figure, to compare with
@@ -46,9 +46,9 @@ With Jeff's yes to about 25 clips of this kind from this place, into `E:/hexcom-
 | 77_10 | careful run | 529460 | jog |
 | 77_14 | careful creeping | 761466 | crouched walk |
 | 77_28 | careful walk | 2235587 | walk |
-| 90_16 | fall on face | 551121 | falling forwards |
+| 90_16 | fall on face | 551121 | no longer used: how long a fall takes was compared with it |
 | 90_17 | banana peel slip | 458962 | looked at, not used |
-| 90_18 | rug pull fall | 301072 | falling backwards |
+| 90_18 | rug pull fall | 301072 | no longer used, the same |
 
 ## Already on this PC
 
@@ -56,7 +56,7 @@ People waiting (`idle` in motion.json): CMU 137_28, 137_41, 111_28, 113_21, 18_0
 
 Getting over something (`over`): the order and what the trunk does besides from CMU 40_07, one step up, over and down, 48.5 to 51.3 s; where hands, knees and boots go is worked
 out for the height of the thing in `Crossings.cs`. Of the recording its push and pause also time the ladder. Reaching down (order of chest and hips): 139_07.
-Falling on his side: worked out by hand in `aside.py`, with the time the recorded falls take; nobody on these takes ends on his side.
+Going down is not recorded: a man shot falls as a limp body does, worked out in `Collapse.cs` from the pose and speed he had.
 Limping (`limp`): LimpLeft_ID, LimpRight_ID, DragLeftLeg_ID and DragRightLeg_ID of 100STYLE, in `100style_idle` below.
 
 In `E:/hexcom/art/characters/sgt_morgan/assets/mocap`: CMU 35_01 and 82_08 (walk), 111_28, 137_41, 140_06, 18_08 (standing); 100STYLE `*_ID` takes (single

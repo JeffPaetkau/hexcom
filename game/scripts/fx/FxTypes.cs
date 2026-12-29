@@ -6,14 +6,17 @@ namespace Hexcom.Game.Fx;
 /// <summary>What a shot, a boot or a splinter meets, as far as the eye and ear care.</summary>
 public enum Surface { Concrete, Metal, Dirt, Glass, Body, Armour, Field, Wood }
 
-/// <summary>The weapons as they look and sound. The first three are kinetic, the last two energy.</summary>
-public enum Gun { Smg, Rifle, Marksman, EnergyCarbine, EnergyRifle }
+/// <summary>The weapons as they look and sound. The last two are energy to the eye; to the ear all of them are guns.</summary>
+public enum Gun { Smg, Rifle, GuardRifle, Marksman, QuietPistol, EnergyCarbine, EnergyRifle }
 
 /// <summary>Where one round ends up. <paramref name="Normal"/> points away from what was hit; zero means "back at the shooter".</summary>
 public readonly record struct Landing(Vector3 At, Surface Surface, Vector3 Normal = default)
 {
     /// <summary>A round that hits nothing and carries on past the edge of the picture: no impact is drawn.</summary>
     public bool Lost { get; init; }
+
+    /// <summary>The paint on what it hit: that comes off with the dust and the chips. What stuff the thing is made of, if not set.</summary>
+    public Color? Paint { get; init; }
 
     /// <summary>Panes and fences the round passed on its way, nearest first: each flares or breaks as it goes by.</summary>
     public IReadOnlyList<Passed>? Through { get; init; }

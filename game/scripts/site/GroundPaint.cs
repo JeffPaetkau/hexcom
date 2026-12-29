@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Godot;
 using Noise = Hexcom.Rules.Noise;
@@ -256,15 +257,16 @@ internal sealed class GroundPaint
     internal static Func<Point, double> Lanes()
     {
         var ways = Drives.Select(d => (Path: Smooth(d.Way), Half: 1.5 + 0.17 * d.Times, Much: 0.62 + 0.05 * d.Times)).Concat(Walks.Select(w => (Path: Smooth(w), Half: 1.0, Much: 0.75))).ToArray();
-        return p =>
+        var steps = new Nearby<(Point From, Point To, double Half, double Much)>(ways.SelectMany(w => Enumerable.Range(0, Math.Max(0, w.Path.Count - 1)).Select(i => (w.Path[i], w.Path[i + 1], w.Half, w.Much))),
+            s => (s.From, s.Half + 1.5, s.Half + 1.5), 0.01);
+        return [MethodImpl(MethodImplOptions.AggressiveOptimization)] (p) =>
         {
             var best = OutpostGround.RoadDistance(p) < 0 ? 0.9 : 0;
-            foreach (var (path, half, much) in ways)
-                for (var i = 0; i + 1 < path.Count; i++)
-                {
-                    if (Math.Abs(path[i].X - p.X) > half + 1.5 || Math.Abs(path[i].Z - p.Z) > half + 1.5) continue;
-                    best = Math.Max(best, much * S(1, 0.35, Plan.DistanceTo(path[i], path[i + 1], p) / half));
-                }
+            foreach (var (from, to, half, much) in steps.At(p))
+            {
+                if (Math.Abs(from.X - p.X) > half + 1.5 || Math.Abs(from.Z - p.Z) > half + 1.5) continue;
+                best = Math.Max(best, much * S(1, 0.35, Plan.DistanceTo(from, to, p) / half));
+            }
             return best;
         };
     }
@@ -482,6 +484,7 @@ internal sealed class GroundPaint
     // What it is made of ------------------------------------------------------------------------------------------------------------------
 
     /// <summary>How thick the dry grass stands, nought to one. The tufts are set out by the same figure as the paint under them.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static double Grass(Point p, double wall = 0, double worn = 0)
     {
         double shelf = OutpostGround.ShelfDistance(p), road = OutpostGround.RoadDistance(p), wash = OutpostGround.WashDistance(p);

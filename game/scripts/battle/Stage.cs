@@ -21,7 +21,8 @@ public sealed class Stage
     private readonly Dictionary<int, OwnState> _own = new();
     private readonly List<HeardNoise> _noises = new();
     private readonly HashSet<int> _fallen = new();
-    private readonly Dictionary<int, int> _left = new();
+    private readonly Dictionary<int, HealthSeen> _health = new();
+    private readonly Dictionary<int, int> _shotsOut = new();
     private int _nextNoise;
 
     public Snapshot? Last { get; private set; }
@@ -45,13 +46,29 @@ public sealed class Stage
     /// <summary>Opponents seen to go down.</summary>
     public IReadOnlySet<int> Fallen => _fallen;
 
+    /// <summary>Everybody seen or known to be down, ours and theirs.</summary>
+    public IEnumerable<int> Down => _fallen.Concat(_own.Values.Where(o => o.Down).Select(o => o.Id));
+
+    /// <summary>Whoever of theirs is out of the order of play, by the key he has in it: also those whose fall nobody saw.</summary>
+    public IReadOnlySet<int> LeftOrder => _leftOrder;
+
+    private readonly HashSet<int> _leftOrder = new();
+
+    /// <summary>The last each of ours saw or heard since he last had a turn.</summary>
+    public (string Words, bool ByEar)? NewsOf(int own) => _news.TryGetValue(own, out var n) ? n : null;
+
+    private readonly Dictionary<int, (string Words, bool ByEar)> _news = new();
+
     /// <summary>Shots have been fired this round or last.</summary>
     public bool Fighting => Round - _lastShot <= 1;
 
     private int _lastShot = -10;
 
-    /// <summary>What an opponent has left, if we saw him hit.</summary>
-    public int? LeftOf(int subject) => _left.TryGetValue(subject, out var left) ? left : null;
+    /// <summary>What an opponent had left when one of ours last had him in view. What befell him since is known to nobody and stands nowhere.</summary>
+    public HealthSeen? HealthOf(int subject) => _health.GetValueOrDefault(subject);
+
+    /// <summary>How often he has fired out of turn since his own last turn.</summary>
+    public int ShotsOut(int own) => _shotsOut.GetValueOrDefault(own);
 
     /// <summary>Goes up whenever anything here changed, so the feed knows to look again.</summary>
     public int Version { get; private set; }
@@ -65,11 +82,6 @@ public sealed class Stage
 
     /// <summary>In which round each of ours was last fired at, as far as we saw or felt it. How a contact was learnt does not tell: the next sight of him writes over it.</summary>
     private readonly Dictionary<int, int> _shotAt = new();
-
-    private readonly HashSet<int> _fired = new();
-
-    /// <summary>Whether he has fired or thrown something that hurts since the turn began, his own or anybody's: the next is less sure for it.</summary>
-    public bool FiredThisTurn(int own) => _fired.Contains(own);
 
     /// <summary>Whether the last to fire at him was somebody we could see.</summary>
     public bool SawShooter(int own) => _sawShooter.Contains(own);
@@ -100,7 +112,7 @@ public sealed class Stage
         var best = all.OrderByDescending(c => c.InView).ThenByDescending(c => c.Certainty).First();
         // Of the man who saw him and the one he told, the first has the plainer picture.
         if (best.InView || all.Where(c => c.Certainty >= 50).MaxBy(c => (c.At, c.Certainty)) is not { } last) return best;
-        return best with { Place = last.Place, Blur = last.Blur, Stance = last.Stance, Heading = last.Heading, How = last.How, RoundsOld = last.RoundsOld, At = last.At };
+        return best with { Place = last.Place, Blur = last.Blur, Stance = last.Stance, StanceKnown = last.StanceKnown, Heading = last.Heading, How = last.How, RoundsOld = last.RoundsOld, At = last.At };
     }
 
     /// <summary>Men on fixed posts who have faded from every mind, where they last stood, until one of ours sees the place empty.</summary>
@@ -172,6 +184,7 @@ public sealed class Stage
         Mission = snapshot.Mission;
         Strip = snapshot.Strip;
         Remembered = snapshot.Remembered;
+        foreach (var seen in snapshot.Health) _health[seen.Soldier] = seen;
         _fading.Clear();
         _own.Clear();
         foreach (var s in snapshot.Own) _own[s.Id] = s;
@@ -184,7 +197,7 @@ public sealed class Stage
         Version++;
     }
 
-    /// <summary>Whether a noise comes from somebody already in view, so that it says nothing new.</summary>
+    /// <summary>Whether a noise comes from somebody already in view, so that it says nothing new. A cry never does: of somebody in view it is seen that he is hurt.</summary>
     public bool Explained(NoiseHeard n)
         => n.Friendly || n.Noise != NoiseKind.Cry && (_contacts.Values.Any(c => c.InView && c.Rung >= Rung.Alerted && c.Place.DistanceTo(n.Place) <= n.Blur + 2)
             || _own.Values.Any(o => o.InPlay && o.Hex.DistanceTo(n.Place) <= n.Blur + 1));
@@ -194,7 +207,7 @@ public sealed class Stage
     /// second man. A move of less than two hexes is not told, so near is near enough.
     /// </summary>
     private bool OfOneWeKnow(NoiseHeard n)
-        => n.Noise != NoiseKind.Cry && _contacts.Values.Any(c => c is { InView: false, How: LearnedBy.Sound } && c.Observer == n.Listener && c.Place.DistanceTo(n.Place) < 2 && RoleOf(c.Subject) is not null);
+        => _contacts.Values.Any(c => c is { InView: false, How: LearnedBy.Sound } && c.Observer == n.Listener && c.Place.DistanceTo(n.Place) < 2 && RoleOf(c.Subject) is not null);
 
     /// <summary>Take in what an event changes. The picture of it is the playback's business.</summary>
     public void Apply(BattleEvent e)
@@ -202,9 +215,6 @@ public sealed class Stage
         if (e is ShotFired f && !IsOurs(f.Shooter))
             foreach (var own in new[] { f.Aimed, f.StruckSoldier ?? f.Aimed }.Distinct().Where(IsOurs)) ShotAt(own, true);
         if (e is ShotGlimpsed { StruckSoldier: { } struck } && IsOurs(struck)) ShotAt(struck, false);
-        if (e is TurnBegan) _fired.Clear();
-        if (e is ShotFired { Shooter: var by }) _fired.Add(by);
-        if (e is GrenadeThrown { Kind: GrenadeKind.Frag, Soldier: var lobbed }) _fired.Add(lobbed);
         Version++;
         switch (e)
         {
@@ -213,8 +223,10 @@ public sealed class Stage
                 _noises.RemoveAll(n => r.Round - n.Round >= NoiseRounds);
                 break;
             case TurnBegan t:
+                _shotsOut.Remove(t.Soldier);
                 Active = IsOurs(t.Soldier) ? t.Soldier : null;
                 if (Active is not null) Viewer = Active;
+                _news.Remove(t.Soldier);
                 break;
             case ShotFired or ShotGlimpsed or GrenadeBurst:
                 _lastShot = Round;
@@ -240,8 +252,17 @@ public sealed class Stage
             case Hurt h when _own.TryGetValue(h.Soldier, out var hurt):
                 Without(h.Soldier, hurt with { Hp = h.HitPointsLeft, Down = h.HitPointsLeft <= 0 });
                 break;
-            case Hurt h:
-                _left[h.Soldier] = h.HitPointsLeft;
+            case Hurt h when _health.TryGetValue(h.Soldier, out var was):
+                _health[h.Soldier] = was with { Left = h.HitPointsLeft };
+                break;
+            case HealthSeen seen:
+                _health[seen.Soldier] = seen;
+                break;
+            case Reacted { Action: ReactionAction.Fire } r2 when _own.ContainsKey(r2.Soldier):
+                _shotsOut[r2.Soldier] = ShotsOut(r2.Soldier) + 1;
+                break;
+            case LeftTheOrder l:
+                _leftOrder.Add(l.Key);
                 break;
             case WentDown d:
                 if (_own.TryGetValue(d.Soldier, out var lost)) Without(d.Soldier, lost with { Hp = 0, Down = true });
@@ -261,8 +282,10 @@ public sealed class Stage
                 else _fading.Remove(c.Subject);
                 _contacts[(c.Observer, c.Subject)] = c.Contact;
                 Meet(c.Contact);
+                if (c.Contact.InView && !c.WasInView) _news[c.Observer] = ($"sees {NameOf(c.Subject)}", false);
                 break;
             case NoiseHeard n when !Explained(n) && !OfOneWeKnow(n):
+                foreach (var ear in n.Listeners.Where(_own.ContainsKey)) _news[ear] = ($"hears {Words.Of(n.Noise, n.Behind is not null)}", true);
                 // One marker for one source: footsteps that go on move it rather than laying a trail.
                 _noises.RemoveAll(o => o.Noise == n.Noise && o.Place.DistanceTo(n.Place) <= 6);
                 _noises.Add(new HeardNoise(_nextNoise++, n.Noise, n.Place, n.Blur, Round));

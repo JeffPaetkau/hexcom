@@ -14,7 +14,7 @@ using Soldier = Hexcom.Rules.Battles.Soldier;
 namespace Hexcom.Game.Play;
 
 /// <summary>What the cursor means at the moment.</summary>
-public enum Mode { Move, Aim, Overwatch, Ambush, Grenade }
+public enum Mode { Move, Aim, Overwatch, Ambush, Grenade, Knife }
 
 /// <summary>
 /// Turns the mouse, the keys and the action bar into orders. It never changes the battle itself: an order goes to the referee, and
@@ -60,17 +60,41 @@ public sealed partial class Intent : Node
         hud.Cancelled += Cancel;
         hud.EndTurnPressed += EndTurn;
         hud.NextTarget += StepTarget;
-        hud.UnitClicked += id =>
-        {
-            // With an arc or a throw in hand a tag on the map is only in the way: what is drawn on the ground behind it is meant.
-            if (Open && Mode is Mode.Overwatch or Mode.Ambush or Mode.Grenade && Cursor is not null) Confirm();
-            else if (!int.TryParse(id, out var unit)) return;
-            else if (Open && Mode == Mode.Move && Cursor is not null && _stage.IsOurs(unit) && HoverUnit is null) Click();
-            else ClickUnit(unit);
-        };
-        hud.UnitHovered += id => PointedUnit = int.TryParse(id, out var unit) ? unit : null;
+        hud.UnitClicked += OnUnit;
+        hud.UnitHovered += OnHover;
         hud.ReactionAnswered += Answer;
-        hud.ReactionPointedAt += id => { PointedReaction = id; Version++; };
+        hud.ReactionPointedAt += OnReaction;
+    }
+
+    /// <summary>The interface outlives the battle: whoever is done with it must not go on hearing it.</summary>
+    public override void _ExitTree()
+    {
+        _hud.ActionChosen -= Choose;
+        _hud.Confirmed -= Confirm;
+        _hud.Cancelled -= Cancel;
+        _hud.EndTurnPressed -= EndTurn;
+        _hud.NextTarget -= StepTarget;
+        _hud.UnitClicked -= OnUnit;
+        _hud.UnitHovered -= OnHover;
+        _hud.ReactionAnswered -= Answer;
+        _hud.ReactionPointedAt -= OnReaction;
+    }
+
+    private void OnUnit(string id)
+    {
+        // With an arc or a throw in hand a tag on the map is only in the way: what is drawn on the ground behind it is meant.
+        if (Open && Mode is Mode.Overwatch or Mode.Ambush or Mode.Grenade && Cursor is not null) Confirm();
+        else if (!int.TryParse(id, out var unit)) return;
+        else if (Open && Mode == Mode.Move && Cursor is not null && _stage.IsOurs(unit) && HoverUnit is null) Click();
+        else ClickUnit(unit);
+    }
+
+    private void OnHover(string? id) => PointedUnit = int.TryParse(id, out var unit) ? unit : null;
+
+    private void OnReaction(string? id)
+    {
+        PointedReaction = id;
+        Version++;
     }
 
     /// <summary>Orders are being taken: it is our soldier's turn and nothing is still being played.</summary>
@@ -92,7 +116,35 @@ public sealed partial class Intent : Node
     public FireMode? FireMode { get; private set; }
 
     /// <summary>The throw of whichever kind he has in hand.</summary>
-    public ThrowOrder ThrowAt(Vector3 at) => new(Hex.At(at.X, at.Z), Selected == "smoke" ? GrenadeKind.Smoke : GrenadeKind.Frag);
+    public ThrowOrder ThrowAt(Vector3 at) => new(Hex.At(at.X, at.Z), InHand);
+
+    private GrenadeKind InHand => Selected switch { "smoke" => GrenadeKind.Smoke, "gas" => GrenadeKind.Gas, _ => GrenadeKind.Frag };
+
+    /// <summary>
+    /// Before a shut door what he has in his hand goes in there, and the door is pulled shut after it: open, throw and shut in one order. That comes first; the
+    /// same key again makes an ordinary throw of it. Null when there is no such door, or an ordinary throw is wanted.
+    /// </summary>
+    public OrderPlan? ThrowsIn { get; private set; }
+
+    private bool _ordinary;
+
+    /// <summary>The door under the cursor, and then it is also said why it cannot be done there; else the nearest before him where it can.</summary>
+    private OrderPlan? AtTheDoor()
+    {
+        if (!Open || Mode != Mode.Grenade || _ordinary || Pinned is not null || Me is not { } me) return null;
+        var doors = _survey.ShutDoors();
+        if (doors.Count == 0) return null;
+        if (HoverDoor is { } meant && doors.Any(d => d.Id == meant)) return _survey.ThrowIn(meant, InHand);
+        var feet = _footing.At(me.Hex);
+        foreach (var door in doors)
+        {
+            var middle = (door.A.ToVector() + door.B.ToVector()) / 2;
+            if (Math.Abs(Bearings.Difference(Way(me), Bearings.From(feet, new Vector3(middle.X, feet.Y, middle.Y)))) > 60) continue;
+            // Only points are lacking: that is said, for with an ordinary throw it would be the same.
+            if (_survey.ThrowIn(door.Id, InHand) is var plan && (plan.Allowed || plan.Throw is not null)) return plan;
+        }
+        return null;
+    }
 
     public const double FirstArc = 90;
 
@@ -104,6 +156,21 @@ public sealed partial class Intent : Node
     /// <summary>Where the cursor meets the ground.</summary>
     public Vector3? Cursor { get; private set; }
 
+    /// <summary>
+    /// With something to throw in hand and Shift held: where it is to land, kept there while the cursor looks for a place to throw it from. A click then
+    /// sends him to that place.
+    /// </summary>
+    public Vector3? Pinned { get; private set; }
+
+    /// <summary>The same for captures, which have no keys.</summary>
+    public Vector3? PinAt { get; set; }
+
+    /// <summary>Where the thing in his hand is to land.</summary>
+    public Vector3? Landing => Pinned ?? Cursor;
+
+    /// <summary>The place he might throw from instead of where he stands.</summary>
+    public Hex? ThrowsFrom => Pinned is not null && Hover is { } hex && hex != Me?.Hex ? hex : null;
+
     public string? HoverDoor { get; private set; }
 
     public Place? HoverPlace { get; private set; }
@@ -112,6 +179,20 @@ public sealed partial class Intent : Node
     public int? HoverUnit { get; private set; }
 
     private int? PointedUnit { get; set; }
+
+    /// <summary>How far along a way something solid is, while one sees with one of ours: nothing behind a wall can be pointed at. Null from above, where walls are cut away.</summary>
+    public Func<Vector3, Vector3, float?>? Stops { get; init; }
+
+    /// <summary>The way the pointer points, over the ground, also where that is the sky or a wall: to turn to.</summary>
+    private Vector3? Toward()
+    {
+        if (_camera.Holder is not { Holding: true } || _hud.CursorOnInterface) return Cursor;
+        // Close by, seen past his shoulder, the place would lie another way from him than it looks.
+        var from = _camera.Lens.GlobalPosition;
+        if (Cursor is { } at && new Vector2(at.X - from.X, at.Z - from.Z).Length() > 4f) return Cursor;
+        var way = _camera.Lens.ProjectRayNormal(Middled) with { Y = 0 };
+        return from + way.Normalized() * 50f;
+    }
 
     public string? PointedReaction { get; private set; }
 
@@ -138,7 +219,13 @@ public sealed partial class Intent : Node
         Open = Me is not null;
         SetMode(Mode.Move, null);
         Relist();
+        // He went there to throw it.
+        var (whose, what) = _inHand;
+        _inHand = default;
+        if (what is not null && whose == Me?.Id && Actions.Any(a => a.Id == what && a.Refusal is null)) Choose(what);
     }
+
+    private (int Whose, string? What) _inHand;
 
     /// <summary>Where on the mover's own clock the question was put.</summary>
     public int OfferedAt { get; private set; }
@@ -166,7 +253,8 @@ public sealed partial class Intent : Node
     {
         Mode = mode;
         Selected = selected;
-        if (mode != Mode.Aim) (Target, FireMode) = (null, null);
+        (_ordinary, ThrowsIn) = (false, null);
+        if (mode is not (Mode.Aim or Mode.Knife)) (Target, FireMode) = (null, null);
         Version++;
     }
 
@@ -178,6 +266,7 @@ public sealed partial class Intent : Node
 
     public bool Give(Order order)
     {
+        if (order is MoveOrder) Stepping = false;
         if (!Open || _referee.Busy) return false;
         var plan = _survey.Plan(order);
         if (!plan.Allowed)
@@ -186,6 +275,7 @@ public sealed partial class Intent : Node
             return false;
         }
         Sound.Instance?.Play(Cue.Tick);
+        if (order is StanceOrder) _survey.KeepPace();
         Shut();
         _referee.Submit(order);
         Given?.Invoke(order);
@@ -226,13 +316,13 @@ public sealed partial class Intent : Node
         var mode = FireMode ?? Usual(me);
         return _stage.Contacts
             .Where(c => _stage.ContactOf(me.Id, c.Subject) is { InView: true, Rung: >= Rung.Alerted })
-            .Select(c => (c.Subject, Chance: _survey.Plan(new FireOrder(c.Subject, mode.Name)).Shot?.Chance ?? 0))
+            .Select(c => (c.Subject, Chance: _survey.Plan(ShotAt(me, c.Subject, mode)).Shot?.Chance ?? 0))
             .OrderByDescending(t => t.Chance)
             .Select(t => t.Subject)
             .ToList();
     }
 
-    internal static FireMode Usual(Soldier me) => me.Weapon.Mode("Standard") ?? me.Weapon.Modes[0];
+    internal static FireMode Usual(Soldier me) => me.Main.Mode("Standard") ?? me.Main.Modes[0];
 
     public void Choose(string id)
     {
@@ -240,7 +330,7 @@ public sealed partial class Intent : Node
         if (Actions.FirstOrDefault(a => a.Id == id) is not { } action) return;
         // A shot that cannot be taken still opens the panel, which says why, so long as there is somebody to aim at.
         var kind = id.Split(':')[0];
-        if (action.Refusal is { } refusal && (kind != "fire" || Targets().Count == 0))
+        if (action.Refusal is { } refusal && (kind is not ("fire" or "pistol") || Targets().Count == 0) && (kind != "knife" || KnifeTargets().Count == 0))
         {
             Refuse(refusal);
             return;
@@ -254,7 +344,7 @@ public sealed partial class Intent : Node
                 Cancel();
                 return;
             }
-            FireMode = me.Weapon.Mode(id[5..]);
+            FireMode = me.Main.Mode(id[5..]);
             var targets = Targets();
             var keep = Target is { } t && targets.Contains(t) ? Target : targets.Cast<int?>().FirstOrDefault();
             Mode = Mode.Aim;
@@ -265,14 +355,29 @@ public sealed partial class Intent : Node
 
         switch (kind)
         {
+            case "pistol":
+                TakePistol(me);
+                break;
+            case "knife":
+                TakeKnife();
+                break;
             case "overwatch" or "ambush":
                 var mode = kind == "overwatch" ? Mode.Overwatch : Mode.Ambush;
                 if (Mode == mode) Arc = Arcs[(Array.IndexOf(Arcs, Arc) + 1) % Arcs.Length];
                 SetMode(mode, id);
                 break;
-            case "grenade" or "smoke":
-                if (Mode == Mode.Grenade && Selected == id) Cancel();
-                else SetMode(Mode.Grenade, id);
+            case "grenade" or "smoke" or "gas":
+                if (Mode != Mode.Grenade || Selected != id)
+                {
+                    SetMode(Mode.Grenade, id);
+                    ThrowsIn = AtTheDoor();
+                }
+                else if (ThrowsIn is null) Cancel();
+                else
+                {
+                    (_ordinary, ThrowsIn) = (true, null);
+                    Version++;
+                }
                 break;
             case "stance":
                 Give(new StanceOrder(me.Stance == Stance.Standing ? Stance.Crouching : Stance.Standing));
@@ -312,6 +417,11 @@ public sealed partial class Intent : Node
     private void StepTarget(int by)
     {
         if (!Open) return;
+        if (Mode == Mode.Knife)
+        {
+            NextToKnife(by);
+            return;
+        }
         var targets = Targets();
         if (targets.Count == 0)
         {
@@ -333,7 +443,10 @@ public sealed partial class Intent : Node
         switch (Mode)
         {
             case Mode.Aim when Target is { } target && FireMode is { } mode:
-                Give(new FireOrder(target, mode.Name));
+                Give(ShotAt(me, target, mode));
+                break;
+            case Mode.Knife when Target is { } prey:
+                Stab(me, prey);
                 break;
             case Mode.Overwatch:
                 Give(new OverwatchOrder(ArcBearing(me), Arc));
@@ -341,7 +454,14 @@ public sealed partial class Intent : Node
             case Mode.Ambush:
                 Give(new ArmAmbushOrder(ArcBearing(me), Arc));
                 break;
-            case Mode.Grenade when Cursor is { } at:
+            case Mode.Grenade when ThrowsIn is { } inside:
+                Give(inside.Order);
+                break;
+            case Mode.Grenade when ThrowsFrom is { } hex:
+                var hand = (me.Id, Selected);
+                if (Give(new MoveOrder(hex, _survey.Gait))) _inHand = hand;
+                break;
+            case Mode.Grenade when Landing is { } at:
                 Give(ThrowAt(at));
                 break;
         }
@@ -371,9 +491,9 @@ public sealed partial class Intent : Node
     {
         var targets = Targets();
         var best = Target ?? targets.Cast<int?>().FirstOrDefault();
-        foreach (var mode in me.Weapon.Modes)
+        foreach (var mode in me.Main.Modes)
         {
-            var plan = best is { } t ? _survey.Plan(new FireOrder(t, mode.Name)) : null;
+            var plan = best is { } t ? _survey.Plan(Rifle(me, t, mode)) : null;
             yield return new ActionView
             {
                 Id = $"fire:{mode.Name}",
@@ -389,6 +509,8 @@ public sealed partial class Intent : Node
                 Badge = mode.Rounds > 1 ? $"x{mode.Rounds}" : null,
             };
         }
+
+        foreach (var quiet in Quietly(me, best)) yield return quiet;
 
         yield return new ActionView
         {
@@ -429,6 +551,16 @@ public sealed partial class Intent : Node
                 Detail = "Throw smoke: nobody sees through it, they or we, for three rounds. Rounds still go through.",
             };
 
+        if (me.Gases > 0)
+        {
+            var gas = _survey.Plan(new ThrowOrder(me.Hex, GrenadeKind.Gas)).Cost;
+            yield return new ActionView
+            {
+                Id = "gas", Kind = ActionKind.Gas, Name = "Gas", Badge = me.Gases.ToString(), Cost = gas, Refusal = Short(me, gas),
+                Detail = "Fills a room: nobody in it calls or aims, and whoever stays in it is out cold. Ours too.",
+            };
+        }
+
         var ready = _survey.Plan(new ReadyWeaponOrder());
         var kinetic = me.Weapon.Family == Rules.Battles.WeaponFamily.Kinetic;
         yield return new ActionView
@@ -467,10 +599,10 @@ public sealed partial class Intent : Node
     }
 
     /// <summary>A throw depends on where to, and nothing is pointed at yet: before that only the points can stand in its way.</summary>
-    private static string? Short(Soldier me, int cost) => cost > me.Ap ? "Not enough points" : null;
+    private static string? Short(Soldier me, int cost) => cost > me.Ap ? Survey.Short(cost - me.Ap) : null;
 
     private static string? Unloaded(Soldier me)
-        => me.Weapon.Magazine > 0 && me.Loaded == 0 ? "The magazine is empty" : null;
+        => me.Main.Magazine > 0 && me.LoadedIn(me.Main) == 0 ? "The magazine is empty" : null;
 
     /// <summary>What cutting the power is good for, and what it brings.</summary>
     public const string Dark = "Kills the alarm, the lamps and the energy fence";
@@ -478,6 +610,12 @@ public sealed partial class Intent : Node
 
     /// <summary>The thing within reach, if there is one: the way out, the core, a panel, a door.</summary>
     private ActionView? Handy(Soldier me)
+        => InReach(me) ?? (_stage.Mission is { } m && m.Exits.Any(e => _survey.WayOutMatters(e, m, _stage.Round, new[] { me.Hex }) && _survey.Outside(e, _field.Stand(me.Hex).Plan) <= 15) && _survey.Plan(new LeaveOrder()) is { Allowed: false } no
+            // Shown before it can be done, or nobody would know that it is done with a key, nor what is wanting.
+            ? new ActionView { Id = "leave", Kind = ActionKind.Leave, Name = "Leave", Cost = no.Cost > 0 ? no.Cost : null, Refusal = no.Refusal, Detail = me.CarriesCore ? "Get out with the core." : "Get out. He does not come back." }
+            : null);
+
+    private ActionView? InReach(Soldier me)
     {
         var leave = _survey.Plan(new LeaveOrder());
         if (leave.Allowed) return new ActionView { Id = "leave", Kind = ActionKind.Leave, Name = "Leave", Cost = leave.Cost, Detail = me.CarriesCore ? "Get out with the core." : "Get out. He does not come back." };
@@ -491,8 +629,8 @@ public sealed partial class Intent : Node
                 .OrderBy(p => p.At.ToVector().DistanceTo(new Vector2(here.X, here.Z))).FirstOrDefault() is { Kind: PlaceKind.Power };
             return new ActionView
             {
-                Id = "use", Kind = core ? ActionKind.TakeCore : ActionKind.Use, Name = core ? "Take the core" : power ? "Cut the power" : "Cut the alarm", Cost = use.Cost,
-                Detail = core ? "What we came for." : power ? $"{Dark}{(use.Warning is null ? "" : $". {ComeToLook(_survey.ReliefAfterPower)}")}." : "Shut the alarm off. The relief may already be on its way.",
+                Id = "use", Kind = core ? ActionKind.TakeCore : ActionKind.Use, Name = use.WorkLeft > 0 ? "Work at the core" : core ? "Take the core" : power ? "Cut the power" : "Cut the alarm", Cost = use.Cost,
+                Detail = use.WorkLeft is > 0 and var left ? $"It is not free yet: {left} points of work left after this, for him or another. What is done stays done." : core ? "What we came for." : power ? $"{Dark}{(use.Warning is null ? "" : $". {ComeToLook(_survey.ReliefAfterPower)}")}." : "Shut the alarm off. The relief may already be on its way.",
             };
         }
 
@@ -514,19 +652,21 @@ public sealed partial class Intent : Node
     {
         using var part = Stalls.Of("intent");
         Point();
+        Walk();
         _cast.Light(HoverUnit);
-        _site.HoverDoor(Open && Mode == Mode.Move ? HoverDoor : null);
+        _site.HoverDoor(Open && Mode == Mode.Move ? HoverDoor : ThrowsIn?.Order is ThrowInOrder { DoorId: var inAt } ? inAt : null);
         _site.HoverPlace(Open && Mode == Mode.Move ? HoverPlace?.Id : null);
     }
 
     private void Point()
     {
-        var before = (Hover, HoverUnit, HoverDoor, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor);
+        var before = (Hover, HoverUnit, HoverDoor, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor, Pinned, ThrowsIn);
         Hover = null;
         HoverUnit = null;
         HoverDoor = null;
         HoverPlace = null;
 
+        _hud.GroundMeant = Open && Mode is Mode.Overwatch or Mode.Ambush or Mode.Grenade;
         if (CursorAt is { } given)
         {
             Cursor = given;
@@ -535,14 +675,21 @@ public sealed partial class Intent : Node
         }
         else if (Hands && !_camera.Dragging && !_hud.CursorOnInterface && !_hud.PageOpen)
         {
-            var mouse = _mouse;
+            var mouse = Middled;
             var origin = _camera.Lens.ProjectRayOrigin(mouse);
             var direction = _camera.Lens.ProjectRayNormal(mouse);
             Cursor = OnDeck(origin, direction) ?? _camera.GroundUnder(mouse);
-            HoverUnit = _cast.Under(origin, direction)?.Id;
+            var stop = Stops?.Invoke(origin, direction);
+            // Up against a wall, a crate or a door it is the ground at its foot that is meant.
+            if (stop is { } far && (Cursor is not { } behind || origin.DistanceTo(behind) > far))
+            {
+                var foot = origin + direction * (far - Mathf.Min(0.35f, far * 0.3f));
+                Cursor = foot with { Y = _site.HeightAt(foot.X, foot.Z) };
+            }
+            HoverUnit = _cast.Under(origin, direction, limit: stop + 0.3f ?? float.MaxValue, slack: _hud.Caught ? 0.014f : 0f)?.Id;
             if (Cursor is { } at)
             {
-                HoverDoor = DoorUnder(origin, direction, origin.DistanceTo(at) + 0.5f);
+                HoverDoor = DoorUnder(origin, direction, stop is { } wall ? wall + 0.3f : origin.DistanceTo(at) + 0.5f);
                 Settle(at);
                 // The thing itself, and not only the ground at its foot: only what he can use from where he stands, for the rest is in the way of the ground.
                 HoverPlace ??= PlaceUnder(origin, direction);
@@ -550,15 +697,30 @@ public sealed partial class Intent : Node
         }
         else Cursor = null;
 
+        if (!Open || Mode != Mode.Grenade) Pinned = null;
+        else if (PinAt is { } pin) Pinned = pin;
+        else if (!Hands || !_hud.Elsewhere) Pinned = null;
+        else Pinned ??= Cursor;
+
         // One of ours is pointed at by his feet or his tag. Past his shoulder it is the ground behind him that is meant, and then the way
         // there is shown: nothing may be ordered by a click that was not on the screen before it.
         if (HoverUnit is { } mate && _stage.OwnOf(mate) is { } own && (Cursor is not { } ground || Hex.At(ground.X, ground.Z) != own.Hex))
             HoverUnit = Cursor is { } foot ? _stage.Own.FirstOrDefault(o => o.InPlay && o.Hex == Hex.At(foot.X, foot.Z))?.Id : null;
         if (PointedUnit is { } pointed) HoverUnit = pointed;
+        // With a shot chosen it is whoever the hand has brought under the dot.
+        // His own cover may stand before the lens, and he shoots over it all the same: whom he may aim at the rules know.
+        if (_hud.Caught && Open && Mode == Mode.Aim && !OnMark)
+        {
+            HoverUnit ??= _cast.Under(_camera.Lens.ProjectRayOrigin(Middled), _camera.Lens.ProjectRayNormal(Middled), slack: 0.014f) is { } far && Targets().Contains(far.Id) ? far.Id : null;
+            if (HoverUnit is { } met && met != Target && Targets().Contains(met)) Aim(met);
+        }
         // A thing he can use comes before any of ours who stands or whose tag hangs before it; and his own tag never hides the ground from him.
         if (HoverUnit is { } self && _stage.IsOurs(self) && (Direct is not null || self == Me?.Id && Hover is { } past && past != Me.Hex)) HoverUnit = null;
         if (Mode == Mode.Move && HoverUnit is { } ours && _stage.IsOurs(ours)) (Hover, HoverDoor, HoverPlace) = (null, null, null);
-        if (before != (Hover, HoverUnit, HoverDoor, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor)) Version++;
+        // From behind his head it is keys that move him, and the ground meant is that of his next step.
+        if (Keyed && Mode == Mode.Move && Direct is null) (Hover, HoverDoor, HoverPlace) = (Next?.To, null, null);
+        ThrowsIn = AtTheDoor();
+        if (before != (Hover, HoverUnit, HoverDoor, HoverPlace?.Id, Mode is Mode.Move ? null : Cursor, Pinned, ThrowsIn)) Version++;
     }
 
     /// <summary>The hex meant: the one under the cursor, or the nearest he can reach when that one is a crate or a wall.</summary>
@@ -638,6 +800,12 @@ public sealed partial class Intent : Node
         if (!Hands) return;
         switch (@event)
         {
+            case InputEventKey key:
+                StepKey(key);
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown, Pressed: true } wheel when Keyed:
+                Wheel(wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1);
+                break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }:
                 Click();
                 break;
@@ -645,7 +813,7 @@ public sealed partial class Intent : Node
                 _rightDown = true;
                 _rightMoved = 0f;
                 _rightAt = Time.GetTicksMsec();
-                _rightOn = Cursor;
+                _rightOn = Toward();
                 break;
             case InputEventMouseMotion motion when _rightDown:
                 _rightMoved += motion.Relative.Length();
@@ -667,6 +835,8 @@ public sealed partial class Intent : Node
             Cancel();
             return;
         }
+        // With the mouse looking he turns where it looks.
+        if (_hud.Caught) return;
         // The interface hears the same click and may have backed out of something with it already.
         if (Engine.GetProcessFrames() - _cancelledOn <= 1 || _rightOn is not { } at) return;
         var bearing = Bearings.From(_footing.At(me.Hex), at, (float)me.Facing);
@@ -683,7 +853,11 @@ public sealed partial class Intent : Node
         }
         if (!Open)
             return;
-        if (Targets().Contains(id)) ClickEnemy(id);
+        if (Mode == Mode.Knife && KnifeTargets().Contains(id))
+        {
+            if (Target == id) Confirm(); else Aim(id);
+        }
+        else if (Targets().Contains(id)) ClickEnemy(id);
         else if (_cast.Of(id) is { Showing: not Showing.Hidden } enemy)
         {
             _camera.GlideTo(new Vector2(enemy.Feet.X, enemy.Feet.Z));
@@ -732,8 +906,15 @@ public sealed partial class Intent : Node
             return;
         }
 
+        // Held on him by the lens he is meant, though the dot is not on his chest.
+        if (Mode == Mode.Aim && _hud.Caught && OnMark)
+        {
+            Confirm();
+            return;
+        }
+
         // A click on the ground while aiming is more likely a slip than an order to run out into it.
-        if (Mode == Mode.Aim) return;
+        if (Mode is Mode.Aim or Mode.Knife) return;
 
         if (Direct is { } direct)
         {
@@ -741,6 +922,6 @@ public sealed partial class Intent : Node
             return;
         }
 
-        if (Hover is { } hex && hex != me.Hex) Give(new MoveOrder(hex, _survey.Gait));
+        if (!Keyed && Hover is { } hex && hex != me.Hex) Give(new MoveOrder(hex, _survey.Gait));
     }
 }

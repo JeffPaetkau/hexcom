@@ -67,6 +67,9 @@ public partial class Marks : Node3D
     /// <summary>Multiplies the light of every mark, for scenes much brighter or darker than dusk.</summary>
     public float Brightness { get; set; } = 1f;
 
+    /// <summary>Seen with one of ours, from behind his head: lines keep one width on the screen, and no pale figure stands where he would, only the ring on the ground.</summary>
+    public bool FromHim { get; set; }
+
     /// <summary>The body shown where the soldier will stand, feet at the origin facing north (-Z). Null for a plain figure of light.</summary>
     public Mesh? GhostFigure { get; set; }
 
@@ -173,6 +176,31 @@ public partial class Marks : Node3D
 
     public void HidePath() => _path?.Fade();
 
+    /// <summary>
+    /// A way too long for this turn: thin, broken and grey, with a small cross where it turns away from the straight line. It is there to be understood,
+    /// not to be ordered, and must never be taken for <see cref="ShowPath"/>.
+    /// </summary>
+    public void ShowFar(IReadOnlyList<Vector3> places, Vector3? turning)
+    {
+        if (places.Count < 2) { HideFar(); return; }
+        var ribbon = new Ribbon();
+        ribbon.Line(Curve.Through(places.Select(p => new PathStop(p, ReachBand.Aimed)).ToList()).Points.Select(p => p + Vector3.Up * 0.06f).ToList(), FarGrey, 1f, 0f);
+        if (turning is { } at)
+            foreach (var arm in new[] { new Vector3(0.3f, 0f, 0.3f), new Vector3(0.3f, 0f, -0.3f) }) ribbon.Line(at + Vector3.Up * 0.12f - arm, at + Vector3.Up * 0.12f + arm, FarGrey, 0f, 0f);
+        _far ??= Add(new Projector("mark_line", 1, new ArrayMesh()));
+        _far.Set("half_width", 0.02f);
+        _far.Set("slack", 0.25f);
+        _far.Set("behind", 0.3f);
+        _far.Mesh = ribbon.Build();
+        _far.GlobalTransform = Transform3D.Identity;
+        _far.Show();
+    }
+
+    public void HideFar() => _far?.Fade();
+
+    private static readonly Color FarGrey = new(0.80f, 0.82f, 0.82f, 0.45f);
+    private Projector? _far;
+
     /// <summary>Show where the soldier would stand and face. Compass degrees, 0 north, clockwise.</summary>
     public void ShowGhost(Vector3 at, float facingDegrees, bool crouched = false)
     {
@@ -184,7 +212,8 @@ public partial class Marks : Node3D
         _figure.Mesh = GhostFigure ?? (crouched ? Figure.Crouching : Figure.Standing);
         _figure.Set(Param.Tint, Aimed);
         _figure.GlobalTransform = new Transform3D(new Basis(Vector3.Up, -Mathf.DegToRad(facingDegrees)), at);
-        _figure.Show();
+        if (FromHim) _figure.Fade();
+        else _figure.Show();
     }
 
     public void HideGhost() { _stand?.Fade(); _figure?.Fade(); }
@@ -281,9 +310,10 @@ public partial class Marks : Node3D
     /// Show the ground smoke covers, or would cover if thrown there: a pale hatched patch that stops where the smoke does. The question is
     /// whether there is smoke over a point (x, z). For a throw being planned, give <see cref="ShowThrow"/> no blast.
     /// </summary>
-    public void ShowSmoke(string id, Vector3 centre, float radius, Func<float, float, bool> over, float weight = 1f)
+    public void ShowSmoke(string id, Vector3 centre, float radius, Func<float, float, bool> over, float weight = 1f) => ShowPatch(id, centre, SmokeShape.Of(centre, radius, over), weight);
+
+    private void ShowPatch(string id, Vector3 centre, SmokeShape shape, float weight)
     {
-        var shape = SmokeShape.Of(centre, radius, over);
         if (!_patches.TryGetValue(id, out var patch)) _patches[id] = patch = Add(new Projector("mark_cone", 2));
         patch.Set("field", ImageTexture.CreateFromImage(Image.CreateFromData(shape.Side, shape.Side, false, Image.Format.Rf, MemoryMarshal.AsBytes(shape.Inside.AsSpan()))));
         patch.Set("area", Corner(shape.Area));
@@ -296,6 +326,32 @@ public partial class Marks : Node3D
         Cover(patch, shape.Area, centre.Y - 1.3f, centre.Y + 1.3f);
         patch.Show();
     }
+
+    /// <summary>
+    /// A way out, as the ground one can leave from: a wash with a firm edge wherever <paramref name="over"/> says so, on whatever slope it lies. The same
+    /// for as long as the raid lasts, so it is made once.
+    /// </summary>
+    public void ShowWayOut(string id, Vector3 centre, float radius, Func<float, float, bool> over)
+    {
+        if (_patches.TryGetValue(id, out var patch)) { patch.Show(); return; }
+        var shape = SmokeShape.Of(centre, radius, over, 0.35f);
+        ShowPatch(id, centre, shape, 1f);
+        patch = _patches[id];
+        patch.Set("hatched", 0f);
+        patch.Set(Param.Tint, Way);
+        patch.Set("heights", new Vector2(centre.Y - 5f, centre.Y + 5f));
+        Cover(patch, shape.Area, centre.Y - 5f, centre.Y + 5f);
+    }
+
+    /// <summary>The floor gas would fill: a wash with one firm edge, as a way out has, in the colour of the gas. In the open it is thin and so is the wash.</summary>
+    public void ShowGas(string id, Vector3 centre, float radius, Func<float, float, bool> over, bool thin)
+    {
+        ShowPatch(id, centre, SmokeShape.Of(centre, radius, over), thin ? 0.6f : 1.2f);
+        _patches[id].Set("hatched", 0f);
+        _patches[id].Set(Param.Tint, GasSallow);
+    }
+
+    private static readonly Color GasSallow = new(0.80f, 0.82f, 0.36f);
 
     public void HideSmoke(string id) { if (_patches.TryGetValue(id, out var patch)) patch.Fade(); }
 
@@ -541,7 +597,7 @@ public partial class Marks : Node3D
     // ---- all of them ---------------------------------------------------------------------------------------------------------
 
     /// <summary>Everything to do with planning a move, at once. Contacts, beacons and overwatch stay.</summary>
-    public void HidePlanning() { HideReach(); HideRange(); HideCursor(); HidePath(); HideGhost(); HideSightLines(); HideThrow(); HideNoise(); }
+    public void HidePlanning() { HideReach(); HideFar(); HideRange(); HideCursor(); HidePath(); HideGhost(); HideSightLines(); HideThrow(); HideNoise(); }
 
     public void HideAll() { HideRange(); _drawing.Clear(); foreach (var mark in _all) mark.Fade(); }
 
@@ -559,7 +615,7 @@ public partial class Marks : Node3D
         using (Stalls.Of("marks.range")) TakeRange();
         SlideRange((float)delta);
         foreach (var mark in _all)
-            using (Stalls.Of("mark." + mark.Kind)) mark.Tick((float)delta, Brightness);
+            using (Stalls.Of("mark." + mark.Kind)) mark.Tick((float)delta, Brightness, FromHim ? Mathf.Max(0.7f, GetTree().Root.Size.Y * GetViewport().Scaling3DScale / 1080f) : 0f);
         foreach (var (id, to) in _bound)
             if (_absent[id] is { Visible: true } figure && figure.GlobalPosition != to)
                 figure.GlobalPosition = figure.GlobalPosition.DistanceTo(to) < 0.02f ? to : figure.GlobalPosition.Lerp(to, 1f - Mathf.Exp(-9f * (float)delta));

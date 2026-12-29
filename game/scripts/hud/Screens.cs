@@ -46,7 +46,7 @@ public abstract partial class HudScreen : HudPart
         Origin = new Vector2(Mathf.Round((screen.X - Wide) / 2f), Mathf.Round((screen.Y - 900f) / 2f));
         Glass.Place(new Rect2(Vector2.Zero, screen));
         Glass.Edge = new Color(0, 0, 0, 0);
-        Glass.Tint = new Color(0.045f, 0.049f, 0.05f, 0.93f);
+        Glass.Tint = Slate ? new Color(0.022f, 0.034f, 0.04f, 0.94f) : new Color(0.045f, 0.049f, 0.05f, 0.93f);
     }
 
     /// <summary>A key while this page is up; true if it was used.</summary>
@@ -85,7 +85,7 @@ public abstract partial class HudScreen : HudPart
     protected float Heading(Vector2 at, string words, float width)
     {
         this.Words(at, words, Body, 15, Soft);
-        DrawRect(new Rect2(at.X, at.Y + 20, width, 1), Hair);
+        if (Slate) this.Measured(new Vector2(at.X, at.Y + 20), width, false, 0.35f); else DrawRect(new Rect2(at.X, at.Y + 20, width, 1), Hair);
         return 32;
     }
 
@@ -149,7 +149,65 @@ public partial class BriefingScreen : HudScreen
     }
 
     // The dashes creep towards the objective, which says which way the route is walked.
-    protected override bool Animate(float delta) { _clock += delta; return View?.WaysIn.Any(w => w.Id == Way && w.Route is not null) == true; }
+    protected override bool Animate(float delta)
+    {
+        _clock += delta;
+        var shown = _above.Step(View?.Plan?.Photo?.File, delta) | _behind.Step(View?.Behind, delta);
+        if (SceneUp && _scene < 1) { _scene = Mathf.Min(1, _scene + delta / 1.5f); shown = true; }
+        return shown || View?.WaysIn.Any(w => w.Id == Way && w.Route is not null) == true;
+    }
+
+    public override void Settle() { _above.Step(View?.Plan?.Photo?.File, 9); _behind.Step(View?.Behind, 9); base.Settle(); }
+
+    /// <summary>The place itself is drawn behind the page.</summary>
+    public bool SceneUp { get; set; }
+
+    private float _scene;
+    private readonly Late _above = new(), _behind = new();
+
+    /// <summary>A picture fetched on the engine's own threads, which comes up when it is there: the page waits for none.</summary>
+    private sealed class Late
+    {
+        private string? _file;
+        private bool _asked;
+        public Texture2D? Picture { get; private set; }
+        public float Up { get; private set; }
+
+        /// <summary>True while there is something new to draw.</summary>
+        public bool Step(string? file, float delta)
+        {
+            if (file != _file)
+            {
+                (_file, Picture, Up) = (file, null, 0);
+                // Without the picture the page is what it was before there was one.
+                _asked = file is not null && ResourceLoader.Exists(file) && ResourceLoader.LoadThreadedRequest(file) == Error.Ok;
+            }
+            if (Picture is null && _asked && ResourceLoader.LoadThreadedGetStatus(_file) == ResourceLoader.ThreadLoadStatus.Loaded) Picture = ResourceLoader.LoadThreadedGet(_file) as Texture2D;
+            if (Picture is null || Up >= 1) return false;
+            Up = Mathf.Min(1, Up + delta / 0.6f);
+            return true;
+        }
+    }
+
+    public override void Arrange(Vector2 screen)
+    {
+        base.Arrange(screen);
+        // Where it is, is half of what the page tells: the place is seen through it, and only what is read stands on something darker.
+        Glass.Tint = Later ? new Color(0.02f, 0.032f, 0.038f, 0.58f) : new Color(0.03f, 0.03f, 0.03f, 0.5f);
+    }
+
+    /// <summary>In the hand of the slate.</summary>
+    private static bool Later => Look is not null;
+
+    private const float MapW = 900f, MapH = 610f, MapEdge = 14f, MapFoot = 44f;
+
+    /// <summary>What of the ground the picture from above has to show, to fill the frame round a plan of so much.</summary>
+    internal static Rect2 OnPhoto(Rect2 plan)
+    {
+        var scale = Mathf.Min((MapW - 2 * MapEdge) / plan.Size.X, (MapH - MapFoot - 2 * MapEdge) / plan.Size.Y);
+        var size = new Vector2(MapW, MapH - MapFoot) / scale * 1.02f;
+        return new Rect2(plan.GetCenter() - size / 2, size);
+    }
 
     private void Turn(int which, int way)
     {
@@ -213,6 +271,16 @@ public partial class BriefingScreen : HudScreen
         var o = Origin;
         const float leftW = 480f;
 
+        if (_behind.Picture is { } still && _scene < 1)
+        {
+            var size = still.GetSize();
+            var shown = Home.Size / Mathf.Max(Home.Size.X / size.X, Home.Size.Y / size.Y);
+            DrawRect(new Rect2(Vector2.Zero, Home.Size), new Color(0.02f, 0.02f, 0.02f, 1 - _scene));
+            DrawTextureRectRegion(still, new Rect2(Vector2.Zero, Home.Size), new Rect2((size - shown) / 2, shown), new Color(0.4f, 0.4f, 0.4f, _behind.Up * (1 - _scene)));
+        }
+        if (Later) SlateHand.Column(this, new Rect2(o + new Vector2(-26, 34), new Vector2(leftW + 52, 832)));
+        else this.Fill(new Rect2(o + new Vector2(-26, 34), new Vector2(leftW + 52, 832)), new Color(Dark, 0.55f));
+
         this.Words(o + new Vector2(0, 52), $"{(v.Kind == "" ? "Mission" : v.Kind)} {v.Title}", Strong, 34, Ink);
         this.Paragraph(o + new Vector2(0, 94), v.Place, Body, 17, leftW, Soft);
 
@@ -238,8 +306,8 @@ public partial class BriefingScreen : HudScreen
             {
                 var row = new Rect2(o + new Vector2(-10, y - 5), new Vector2(leftW + 10, tall + 7));
                 var shape = row;
-                if (on || lit) this.Fill(shape, new Color(1, 1, 1, on ? 0.1f : 0.045f));
-                if (on || lit) this.Outline(shape, on ? Soft : Hair);
+                if (on || lit) this.Fill(shape, on ? Amber.Fade(0.13f) : new Color(1, 1, 1, 0.045f));
+                if (on || lit) this.Outline(shape, on ? Amber.Fade(0.75f) : Hair);
                 Zone(row, id, () => Choose(chosen));
             }
             Mark(o + new Vector2(10, y + 10), way.Mark, on, lit, !choosing);
@@ -259,12 +327,12 @@ public partial class BriefingScreen : HudScreen
             }
         }
 
-        const float mapX = 540f, mapY = 56f, mapW = 900f, mapH = 610f;
+        const float mapX = 540f, mapY = 56f, mapW = MapW, mapH = MapH;
         var frame = new Rect2(o + new Vector2(mapX, mapY), new Vector2(mapW, mapH));
         this.Fill(frame, new Color(0.02f, 0.022f, 0.023f, 0.6f));
         var going = v.WaysIn.FirstOrDefault(w => w.Id is not null && w.Id == Way);
-        var foot = going is { Bargain: not "" } ? 44f : 0;
-        if (v.Plan is { } plan) PaintPlan(plan, frame.Grow(-14).GrowIndividual(0, 0, 0, -foot), v.WaysIn, going);
+        var foot = going is { Bargain: not "" } ? MapFoot : 0;
+        if (v.Plan is { } plan) PaintPlan(plan, frame.GrowIndividual(0, 0, 0, -foot), frame.Grow(-MapEdge).GrowIndividual(0, 0, 0, -foot), v.WaysIn, going);
         if (foot > 0)
         {
             // What the chosen way gives and costs, along the bottom of the map it is drawn on.
@@ -319,7 +387,7 @@ public partial class BriefingScreen : HudScreen
         {
             var s = squad[i];
             var spot = at.Position + new Vector2(i * (each + 12), 0);
-            Portrait(new Rect2(spot, new Vector2(tall * 0.86f, tall)), s.Portrait, s.Role);
+            Portrait(new Rect2(spot, new Vector2(tall * 0.86f, tall)), s.Portrait, s.Role, colour: true);
             var x = spot.X + tall * 0.86f + 12;
             var room = each - tall * 0.86f - 12;
             var lines = new[] { role ? s.Note : s.Role, weapon ? "" : s.Weapon }.Where(w => w != "").ToList();
@@ -349,8 +417,8 @@ public partial class BriefingScreen : HudScreen
     private void Mark(Vector2 at, string letter, bool on, bool lit, bool plain, float size = 9f)
     {
         var box = new Rect2(at - new Vector2(size, size), new Vector2(2 * size, 2 * size));
-        this.Fill(box, on ? Ink : new Color(0.03f, 0.034f, 0.036f, 0.95f));
-        this.Outline(box, on || lit || plain ? Ink : Soft.Fade(0.8f));
+        this.Fill(box, on ? Amber : new Color(0.03f, 0.034f, 0.036f, 0.95f));
+        this.Outline(box, on ? Amber : lit || plain ? Ink : Soft.Fade(0.8f));
         this.WordsMid(at - new Vector2(0, 7.5f), letter, Strong, 15, on ? Dark : Ink);
     }
 
@@ -372,12 +440,23 @@ public partial class BriefingScreen : HudScreen
     }
 
     /// <summary>The place drawn as a surveyor would: quiet ground, buildings lighter, fences as ticks, marks on top.</summary>
-    private void PaintPlan(PlanMap plan, Rect2 room, IReadOnlyList<WayIn> ways, WayIn? going)
+    private void PaintPlan(PlanMap plan, Rect2 frame, Rect2 room, IReadOnlyList<WayIn> ways, WayIn? going)
     {
         var scale = Mathf.Min(room.Size.X / plan.Bounds.Size.X, room.Size.Y / plan.Bounds.Size.Y);
         var offset = room.GetCenter() - plan.Bounds.GetCenter() * scale;
         Vector2 On(Vector2 world) => offset + world * scale;
         bool In(Vector2 at) => room.Grow(1).HasPoint(at);
+
+        var photo = _above.Picture is not null && _above.Up > 0;
+        if (photo && plan.Photo is { } from_)
+        {
+            // Taken down until lines and letters stand on it, and no further.
+            var all = new Rect2(On(from_.Of.Position), from_.Of.Size * scale);
+            var part = all.Intersection(frame);
+            var dots = _above.Picture!.GetSize() / all.Size;
+            DrawTextureRectRegion(_above.Picture, part, new Rect2((part.Position - all.Position) * dots, part.Size * dots), Later ? new Color(0.62f, 0.71f, 0.74f, _above.Up) : new Color(0.74f, 0.74f, 0.74f, _above.Up));
+        }
+        if (Later) SlateHand.Chart(this, frame, plan, On, scale);
 
         // A ten metre grid, so distances can be judged.
         for (var x = Mathf.Ceil(plan.Bounds.Position.X / 10) * 10; x <= plan.Bounds.End.X; x += 10)
@@ -401,6 +480,13 @@ public partial class BriefingScreen : HudScreen
                 PlanKind.Prop => (new Color(0.75f, 0.75f, 0.74f, 0.16f), new Color(0.76f, 0.76f, 0.75f, 0.35f), 1f),
                 _ => (new Color(1, 1, 1, 0.02f), new Color(1, 1, 1, 0.06f), 1f),
             };
+            if (photo)
+            {
+                // The picture shows what is there; the lines only say where it ends.
+                if (shape.Kind is not (PlanKind.Building or PlanKind.Wall or PlanKind.Fence)) continue;
+                fill = new Color(0, 0, 0, 0);
+                (line, width) = (line.Fade(shape.Kind == PlanKind.Building ? 0.75f : 0.6f), shape.Kind == PlanKind.Fence ? 0.9f : 1.1f);
+            }
             if (shape.Closed && points.Length >= 3) { this.Fill(points, fill); this.Outline(points, line, width); }
             else
             {
@@ -428,12 +514,13 @@ public partial class BriefingScreen : HudScreen
             if (goal is not null && On(goal.At).DistanceTo(line[^1]) > 4) line.Add(On(goal.At));
             if (on)
             {
-                Trail(line, 20, new Color(Dark, 0.75f), 4.5f, _clock * 14f);
+                if (!Later) Trail(line, 20, new Color(Dark, 0.75f), 4.5f, _clock * 14f);
                 start = line[0];
                 for (var i = 1; i < line.Count; i++)
                     for (var d = 0f; d < line[i].DistanceTo(line[i - 1]); d += 10) taken.Add(new Rect2(line[i - 1].MoveToward(line[i], d) - new Vector2(5, 5), new Vector2(10, 10)));
             }
-            Trail(line, 20, Ink.Fade(on ? 1f : 0.4f), on ? 1.8f : 1.2f, on ? _clock * 14f : 0);
+            if (on && Later) { SlateHand.Route(this, line, scale, taken); continue; }
+            Trail(line, 20, on ? Amber : Ink.Fade(0.5f), on ? 2.2f : 1.2f, on ? _clock * 14f : 0);
             if (!on) DrawCircle(line[0], 3, Ink.Fade(0.5f));
         }
 
@@ -468,7 +555,7 @@ public partial class BriefingScreen : HudScreen
 
         foreach (var shape in plan.Shapes)
             if (shape.Label is { } label && shape.Points.Count > 1)
-                Name(Around(shape.Points.Select(On)), label, Body, 14, Soft, false);
+                Name(Around(shape.Points.Select(On)), label, photo ? Strong : Body, 14, photo ? Ink : Soft, false);
 
         foreach (var mark in plan.Marks)
         {
@@ -504,7 +591,7 @@ public partial class BriefingScreen : HudScreen
         if (start is { } flag)
         {
             DrawCircle(flag, 6, new Color(Dark, 0.9f));
-            DrawCircle(flag, 4, Ink, true, -1, true);
+            DrawCircle(flag, 4, Amber, true, -1, true);
             Name(new Rect2(flag - new Vector2(11, 11), new Vector2(22, 22)), plan.Marks.FirstOrDefault(m => m.Kind == PlanMarkKind.Start)?.Label ?? "Start", Strong, 15, Ink, true);
         }
 
@@ -606,6 +693,7 @@ public partial class DebriefScreen : HudScreen
     protected override void Page()
     {
         if (View is not { } v) return;
+        if (Slate) SlateHand.Edge(this, Origin + new Vector2(94, 100), 760);
         if (_reading) { PaintAccount(); return; }
         var o = Origin + new Vector2(120, 0);
         const float width = Wide - 240;
@@ -702,6 +790,7 @@ public partial class PauseScreen : HudScreen
     protected override void Page()
     {
         var o = Origin + new Vector2(120, 0);
+        if (Slate) SlateHand.Edge(this, o + new Vector2(-26, 190), 560);
         this.Words(o + new Vector2(0, 200), "Paused", Strong, 34, Ink);
         var y = 268f;
         void Item(string id, string words, string? key, Action click)
@@ -736,6 +825,7 @@ public partial class PauseScreen : HudScreen
         }),
         ("Lettering", new[] { "Sofia Sans Condensed. © 2019 The Sofia Sans Project Authors. SIL Open Font License 1.1." }),
         ("Engine", new[] { "Godot Engine. © 2014 to present Godot Engine contributors, © 2007 to 2014 Juan Linietsky, Ariel Manzur. MIT licence." }),
+        ("Morgan's head", new[] { "Shape fitted with ICT-FaceKit. © USC Institute for Creative Technologies. MIT licence." }),
         ("Pictures, models and sound", new[]
         {
             "Poly Haven, ambientCG, MakeHuman and its community, Nisu, and the recordists of opengameart.org and freesound.org.",
@@ -833,8 +923,10 @@ public partial class PauseScreen : HudScreen
         {
             ("Click", "Go there, or take the shot"),
             ("1  2  3", "The weapon’s ways to fire"),
+            ("P  K", "Silenced pistol, knife"),
             ("4  5", "Overwatch, ambush"),
-            ("6  7", "Grenade, smoke"),
+            ("6  7  N", "Grenade, smoke, gas"),
+            ("Shift", "Hold: throw it from another place"),
             ("8", "Reload"),
             ("9", "Stand or crouch"),
             ("0", "Call it in"),
@@ -863,9 +955,16 @@ public partial class PauseScreen : HudScreen
             ("Z", "How far he can shoot and see: tap or hold"),
             ("L", "What happened"),
         }),
+        ("Behind his head", new[]
+        {
+            ("Mouse", "He looks; hold Alt for the pointer"),
+            ("W A S D", "A step where he looks; W held, he walks on"),
+            ("Q  E", "He turns"),
+            ("Wheel", "Crouch, walk, run"),
+        }),
         ("The same by letter", new[]
         {
-            ("V", "Overwatch"), ("B", "Ambush"), ("G", "Grenade"), ("T", "Smoke"), ("R", "Reload"), ("C", "Stand or crouch"),
+            ("V  B", "Overwatch, ambush"), ("G  T", "Grenade, smoke"), ("R  C", "Reload, stand or crouch"),
         }),
     };
 

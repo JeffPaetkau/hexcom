@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://assets/soldiers/morgan/hair.gdshader" id="s"]
+
+[resource]
+resource_name = "Morgan.Head.lash"
+render_priority = 0
+shader = ExtResource("s")
+shader_parameter/min_px = 0.4
+shader_parameter/scatter = 0.3
+shader_parameter/spec = 0.5
+shader_parameter/width = 0.8
+shader_parameter/far_spec = 0.0
+shader_parameter/through = 0.2
+shader_parameter/brown = 0.5
+shader_parameter/far_gain = 0.8
+shader_parameter/far_cut = 0.5

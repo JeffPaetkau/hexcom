@@ -6,6 +6,7 @@
          orm: how open to the sky, roughness, metal; alpha: how readily dust settles there
        <cache>/gun_<weapon>.bin   for make_soldiers.gd
 """
+import hashlib
 import json
 import os
 import sys
@@ -30,6 +31,7 @@ SIZE = int(sys.argv[sys.argv.index("--size") + 1]) if "--size" in sys.argv else 
 # What each of Morgan's things becomes. dyed: (print or webbing, how light it is against that, how much of its own contrast it keeps); or a colour of its own.
 DYE = {"jacket": {"sewn_jacket": (1, .84, 0)}, "shirt": {"sewn_shirt": (1, .78, 0)}, "tee": {"sewn_tee": (.5, .95, 0), "arms": ((.62, .50, .42), 1)}}
 EXT = ".webp"
+JOBS = int(os.environ.get("SGT_JOBS", 6))                                    # fewer while somebody measures on this machine
 SKIN = .12                                                                  # base alpha for what is his own skin: the game makes it as dark as he is
 
 
@@ -143,7 +145,7 @@ def nearest(tree, NN, vals, q, un, k=8, soft=.0009):
     """What the k nearest points that face the same way say, the nearest loudest."""
     out = [np.zeros((len(q), v.shape[1]), np.float32) for v in vals]
     for c in np.array_split(np.arange(len(q)), max(1, len(q) // 700000)):
-        d, i = tree.query(q[c], k=k, workers=6); w = np.exp(-(d - d[:, :1]) / soft) * np.clip((NN[i] * un[c][:, None]).sum(2) + .1, .001, 1); w /= w.sum(1, keepdims=True)
+        d, i = tree.query(q[c], k=k, workers=JOBS); w = np.exp(-(d - d[:, :1]) / soft) * np.clip((NN[i] * un[c][:, None]).sum(2) + .1, .001, 1); w /= w.sum(1, keepdims=True)
         for o, v in zip(out, vals): o[c] = (v[i] * w[..., None]).sum(1)
     return out
 
@@ -170,7 +172,7 @@ def face(name, p, n, i, C, W, O):
     if h["relief"].size: nm = look(h["relief"], uv) * 2 - 1; nw = N + pictured(h, t, uv, nm) * .8
     else:                                                                       # pores and creases from the picture itself: what is darker than round about lies deeper
         l = h["base"].astype(np.float32).mean(2) / 255; l = ndimage.gaussian_filter(l, .8) - ndimage.gaussian_filter(l, 7); gy, gx = np.gradient(l); nm = np.stack([-gx, gy, 0 * gx], 2) * 9; s = len(l); x, y = np.clip(uv[:, 0] * s, 0, s - 1).astype(int), np.clip((1 - uv[:, 1]) * s, 0, s - 1).astype(int); nw = N + pictured(h, t, uv, nm[y, x])
-    un = n[i] / np.linalg.norm(n[i], axis=1, keepdims=True); q = p[i]; tree = cKDTree(P); col, nor, on = nearest(tree, N, [c, nw, P], q, un, 6, .0005); b = h["brow"]; d, k = cKDTree(b[:, :3]).query(q, k=6, workers=6, distance_upper_bound=.004); a = (np.where(d < .0035, np.append(b[:, 3], 0)[k], 0) * np.exp(-d / .0012)).sum(1) / np.maximum(np.exp(-d / .0012).sum(1), 1e-9); hair = np.array([.10, .075, .055], np.float32) * (.6 if name in BLACK else 1)
+    un = n[i] / np.linalg.norm(n[i], axis=1, keepdims=True); q = p[i]; tree = cKDTree(P); col, nor, on = nearest(tree, N, [c, nw, P], q, un, 6, .0005); b = h["brow"]; d, k = cKDTree(b[:, :3]).query(q, k=6, workers=JOBS, distance_upper_bound=.004); a = (np.where(d < .0035, np.append(b[:, 3], 0)[k], 0) * np.exp(-d / .0012)).sum(1) / np.maximum(np.exp(-d / .0012).sum(1), 1e-9); hair = np.array([.10, .075, .055], np.float32) * (.6 if name in BLACK else 1)
     # cropped hair, where the picture has next to none
     u = q - [0, 1.803, -.052]; x, y, z = u.T; m = np.clip((np.minimum(z - np.interp(y + .3 * np.minimum(np.abs(x) - .05, 0), [-.045, -.005, .020, .036, .056], [.004, .000, -.022, -.037, -.20]), y - np.interp(z, [-.01, .012, .03], [-.032, -.012, -.050])) + .004 * noise(q, .008)) / .011, 0, 1) * HAIR[name]; m = m * np.clip(.90 + .25 * noise(q * [1, .6, 1], .0012), 0, 1); col = col * (1 - m[:, None]) + np.array([.115, .095, .080], np.float32) * (.65 if name in BLACK else 1) * m[:, None]; nor = nor + .22 * m[:, None] * np.stack([noise(q + j, .0018) for j in (.1, .2, .3)], 1)
     a = np.clip(a * 1.25, 0, .92)[:, None]; col = col * (1 - a) + hair * a; m = col.mean(1, keepdims=True); g = fbm(q, .035)[:, None]; col = (m + (col - m) * .74) * (.90 + .05 * g) * (1 - .10 * np.clip(g, 0, 1) * [.6, .9, 1.1]); flush = np.exp(-((np.abs(x) - .038) / .018) ** 2 - ((q[:, 1] - 1.722) / .020) ** 2) * (z < 0) + 1.2 * np.exp(-(x / .013) ** 2 - ((q[:, 1] - 1.728) / .014) ** 2) * (z < -.06) + .9 * np.exp(-((np.abs(x) - .078) / .010) ** 2 - ((q[:, 1] - 1.750) / .030) ** 2)
@@ -198,25 +200,33 @@ def gear(job):
     faction, name, p, n, k = job; g = MAKE[faction]()[name]; q = p
     for _ in range(2): f = g.f(q); gr = grad(g.f, q); q = q - gr * np.clip(f, -.006, .006)[:, None]
     q = np.where(np.linalg.norm(q - p, axis=1, keepdims=True) > .012, p, q); gn = grad(g.f, q, .0016); bad = (gn * n).sum(1) < .2; gn[bad] = n[bad]
-    r = g.paint(q, gn, g.f); ao = shade(g.f if faction == "weapons" else lambda z: np.minimum(g.f(z), g.under(z) + .004), q, gn)
+    r = g.paint(q, gn, g.f); ao = shade(g.f if faction != "kit" else lambda z: np.minimum(g.f(z), g.under(z) + .004), q, gn)
     return k, np.c_[r["rgb"] * (.72 + .28 * np.clip(ao * 1.25, 0, 1))[:, None], r["dye"]], gn, np.stack([.3 + .7 * ao, r["rough"], r["metal"], r["dust"]], 1)
 
 
 def bake(faction, low, pieces, fr):
     owner, bary = raster(low["uv"].copy(), SIZE); at = np.argwhere(owner >= 0); tri = owner[at[:, 0], at[:, 1]]; bc = bary[at[:, 0], at[:, 1]][..., None]; say("texels", len(at), "used", round(len(at) / SIZE ** 2, 3))
     p = (low["v"][low["tri"][tri]] * bc).sum(1); n, x, s = fr; n = (n[tri] * bc).sum(1); x = (x[tri] * bc).sum(1); sg = s[tri, :1]; b = np.cross(n, x) * sg
+    kept = f"{R.CACHE}/pieces"; os.makedirs(kept, exist_ok=True); again = os.environ.get("SGT_AGAIN", "").split(","); held = {}
+    def known(name, i):
+        """What a piece said the last time of the very same places: heads and gear take a quarter of an hour. SGT_AGAIN=hood,legs asks those anew."""
+        path = f"{kept}/{faction}_{name}_{hashlib.md5(p[i].tobytes() + n[i].tobytes()).hexdigest()[:12]}.npy"; held[name] = path, i
+        if name in again or not os.path.exists(path): return False
+        C[i], W[i], O[i] = np.split(np.load(path), [4, 7], 1); held.pop(name); return True
+
     m = len(at); C, W, O = np.zeros((m, 4), np.float32), n.copy(), np.zeros((m, 4), np.float32); piece = low["piece"][tri]
     i = np.flatnonzero(piece == 0)
     if len(i): cloth(faction, p, n, i, C, W, O)
     jobs = []
     for j, name in enumerate(low["names"]):
         i = np.flatnonzero(piece == j)
-        if not j or not len(i): continue
+        if not j or not len(i) or known(str(name), i): continue
         if isinstance(pieces[str(name)], G.Head): face(pieces[str(name)].name, p, n, i, C, W, O); say(name)
         else: jobs += [(faction, str(name), p[k].astype(float), n[k], k) for k in np.array_split(i, 1 + len(i) // 250000)]
-    with ProcessPoolExecutor(3) as pool:
+    with ProcessPoolExecutor(min(3, JOBS)) as pool:
         for k, c, w, o in pool.map(gear, jobs): C[k], W[k], O[k] = c, w, o
-    say("gear done"); W /= np.maximum(np.linalg.norm(W, axis=1, keepdims=True), 1e-9)
+    for path, i in held.values(): np.save(path, np.c_[C[i], W[i], O[i]])
+    say("gear done", len(held), "anew"); W /= np.maximum(np.linalg.norm(W, axis=1, keepdims=True), 1e-9)
     tn = np.stack([(W * x).sum(1), (W * b).sum(1), (W * n).sum(1)], 1); tn[:, 2] = np.maximum(tn[:, 2], .08); tn /= np.linalg.norm(tn, axis=1, keepdims=True)
 
     def sheet(vals, empty):
@@ -261,9 +271,9 @@ def built(v, t, W, own, seed, sleeves=True):
     return (v + d + n * (limb * np.clip(hands / .08 - .8, 0, 1) * (.0058 * fbm(q * [1, 1.5, 1], .115) + .0036 * fbm(q * [1, 1.9, 1], .055)))[:, None]).astype(np.float32)
 
 
-MAKE = dict(kit=G.kit, weapons=WP.weapons)
+MAKE = dict(kit=G.kit, weapons=WP.weapons, rifles=WP.rifles)
 if __name__ == "__main__":
     for faction in [a for a in sys.argv[1:] if a in MAKE] or [*MAKE]:
-        low = dict(np.load(f"{R.CACHE}/low_{faction}.npz")); pieces = MAKE[faction](); fr = frames(low, faction == "weapons")
-        if faction == "weapons": guns(low, fr)
+        low = dict(np.load(f"{R.CACHE}/low_{faction}.npz")); pieces = MAKE[faction](); fr = frames(low, faction != "kit")
+        if faction != "kit": guns(low, fr)
         bake(faction, low, pieces, fr)

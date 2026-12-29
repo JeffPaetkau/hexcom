@@ -217,6 +217,13 @@ public sealed class PoseSolver
 
     private float _shrug;
 
+    /// <summary>He no longer moves himself: the bones are set from outside, and this is his weapon and how open his hands are.</summary>
+    internal void Fall(Transform3D gun, float open)
+    {
+        Gun = gun; OpenL = Mathf.Max(OpenL, open); OpenR = Mathf.Max(OpenR, open); Press = 0;
+        ChestFrame = new Transform3D(Turns[Rig.Chest], Joints[Rig.Chest] + Turns[Rig.Chest] * (Rig.Shoulders - Rig.Rest[Rig.Chest]));
+    }
+
     /// <summary>
     /// Butt in the shoulder, cheek on the stock, eye behind the sights. The butt says where the weapon is; his head looks along it, a little over to it, and
     /// his neck goes the one way that brings his eye on to the line through ring and post. If it is too short for that the weapon comes the rest of the way.

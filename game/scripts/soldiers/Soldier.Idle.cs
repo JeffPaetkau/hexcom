@@ -14,7 +14,7 @@ public partial class Soldier
     private Vector3 _seatFor = Vector3.Inf;
     private float _idles;
 
-    private bool Idles => Mood == SoldierMood.Relaxed && Stance == SoldierStance.Standing && _target == null && _fallen == null && _lean == null;
+    private bool Idles => Mood == SoldierMood.Relaxed && Stance == SoldierStance.Standing && !_taken && _target == null && _fallen == null && _lean == null;
 
     /// <summary>He sits, or leans on something: what is near him is not in his way then.</summary>
     private bool Seated => _seat != null && _idles > 0.01f;
@@ -83,10 +83,13 @@ public partial class Soldier
 
     public override void _EnterTree() => Ways.Comes(this);
 
-    public override void _ExitTree() => Ways.Goes(this);
+    public override void _ExitTree() { Ways.Goes(this); LeaveOff(); }
 
     /// <summary>For checks and pictures: that one, wherever he is.</summary>
     internal void Stay(int way) => (Way, _wayAt, _wayStance) = (way, Ground0, Stance);
+
+    /// <summary>His own way of being down.</summary>
+    internal int? LowWay { get; set; }
 
     private void TakeAWay()
     {
@@ -94,7 +97,10 @@ public partial class Soldier
         (_wayAt, _wayStance) = (Ground0, Stance);
         uint chance = unchecked((uint)((int)(_seed * 1000) * 7919 + Mathf.RoundToInt(_wayAt.X * 2) * 104729 + Mathf.RoundToInt(_wayAt.Z * 2) * 1299709 + (int)Stance * 31) * 2654435761u) >> 8;
         _here = chance % 1000 * 0.1f;
-        Way = Ways.Choose(this, Ways.For(Look.Role == SoldierRole.Leader, Stance == SoldierStance.Crouched), chance);
+        bool down = Stance == SoldierStance.Crouched;
+        // How he goes down is his own and stays so; how he stands he changes from place to place.
+        Way = down && LowWay is { } his ? his : Ways.Choose(this, Ways.For(Look.Role == SoldierRole.Leader, down), chance);
+        if (down) LowWay = Way;
     }
 
     /// <summary>No two men take the same stance: how far he turns his hip in, how wide he stands, how high he carries it.</summary>

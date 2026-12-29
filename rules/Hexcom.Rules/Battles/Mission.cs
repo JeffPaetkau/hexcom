@@ -45,6 +45,20 @@ public sealed record MissionState(
     Place? ReliefBy = null)
 {
     public bool Over => Verdict != Verdict.Undecided;
+
+    /// <summary>Points of work it still takes to free the core from its stand, and what it took to begin with.</summary>
+    public int WorkLeft { get; init; }
+
+    public int WorkInAll { get; init; }
+
+    /// <summary>How much of what is left can still be done this round, by whoever.</summary>
+    public int WorkNow { get; init; }
+
+    /// <summary>The alarm has locked the stand: the core comes free only at the next turn of whoever works on it.</summary>
+    public bool StandLocked { get; init; }
+
+    /// <summary>Who is at the locked stand and will have the core as his next turn begins.</summary>
+    public int? Unlocking { get; init; }
 }
 
 public sealed record MissionStatistics(

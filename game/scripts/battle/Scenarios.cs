@@ -11,7 +11,7 @@ namespace Hexcom.Game.Play;
 /// <summary>Moments worth a picture. The match is played by bots without one until the moment comes, then the picture takes over from there.</summary>
 public static class Scenarios
 {
-    public const string Names = "start contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago round ambush within power short lost heard stranger signs lean vault barrier window";
+    public const string Names = "start fallen contact shot aiming burst overwatch watching remembered grenade smoke reaction firefight inside indoors core debrief account ago round ambush within power short lost heard stranger signs lean vault barrier window wounded bled spent second leaving knife silenced gas stopping";
 
     /// <summary>Whether a battle has got to a scenario's moment. Null for a name that is not one.</summary>
     public static Func<Battle, bool>? Reached(string name) => name switch
@@ -19,6 +19,8 @@ public static class Scenarios
         "start" => b => Ours(b),
         "contact" or "overwatch" => b => Ours(b) && Sees(b),
         "aiming" or "shot" or "burst" => b => Ours(b) && Sees(b) && b.View(Side.Player).ContactsOf(b.Active!.Id).Any(c => c.InView && b.Plan(new FireOrder(c.Subject)) is { Allowed: true, Shot.Chance: > 0.3 }) && (name != "burst" || b.Active!.Weapon.Mode("Burst") is not null),
+        // The same once more in one turn.
+        "second" => b => Ours(b) && Sees(b) && b.View(Side.Player).ContactsOf(b.Active!.Id).Any(c => c.InView && b.Plan(new FireOrder(c.Subject)) is { Allowed: true, Shot.Worse: not null }),
         "grenade" => b => Ours(b) && Sees(b) && b.Active!.Grenades > 0 && b.View(Side.Player).ContactsOf(b.Active.Id).Any(c => c.InView && c.Rung >= Rung.Alerted && b.Plan(new ThrowOrder(c.Place)).Allowed),
         "smoke" => b => Ours(b) && Sees(b) && b.Active!.Smokes > 0,
         "reaction" => b => b.Phase == Phase.Reaction && b.Window!.Asked == Side.Player,
@@ -38,6 +40,12 @@ public static class Scenarios
         // one the active soldier sees and one only a mate does.
         "lost" => b => Ours(b) && Out(b, c => c is { Identified: true, How: LearnedBy.Sight }),
         "heard" => b => Ours(b) && Out(b, c => c is { Identified: true, How: LearnedBy.Sound, Blur: > 0.6 }),
+        // A guard hurt already: in sight, and gone from it.
+        "wounded" => b => Ours(b) && b.View(Side.Player).Contacts.Any(c => c.InView && Hurt(b, c)),
+        "bled" => b => Ours(b) && Out(b, c => c is { Identified: true, How: LearnedBy.Sight } && b.View(Side.Player).EventsFrom(0).OfType<Hurt>().Any(h => h.Soldier == c.Subject)),
+        // One of ours who has had his shot out of turn.
+        "spent" => b => Ours(b) && b.View(Side.Player).Own.Any(o => o.InPlay && o != b.Active && b.Log.OfType<Reacted>().LastOrDefault(r => r.Soldier == o.Id && r.Action == ReactionAction.Fire) is { } r
+            && b.Log.OfType<TurnBegan>().LastOrDefault(t => t.Soldier == o.Id) is { } t && t.Index < r.Index),
         "stranger" => b => Ours(b) && Out(b, c => c.How == LearnedBy.Sound && Stranger(b, c)),
         "signs" => b => Ours(b) && Sees(b) && b.View(Side.Player).Contacts.Any(c => c.InView && b.View(Side.Player).ContactsOf(b.Active!.Id).All(o => o.Subject != c.Subject || !o.InView))
             && Out(b, c => c is { Identified: true, How: LearnedBy.Sight }) && Out(b, c => c is { Identified: true, How: LearnedBy.Sound, Blur: > 0.6 }) && Out(b, c => Stranger(b, c))
@@ -51,13 +59,44 @@ public static class Scenarios
         "inside" => b => Ours(b) && b.Field.BuildingAt(b.Active!.Hex)?.Id == "main" && b.Mission.Statistics.Shots > 0
             && b.View(Side.Player).ContactsOf(b.Active.Id).Any(c => c.InView && b.Field.BuildingAt(c.Place)?.Id == "main"),
         "indoors" => b => Ours(b) && b.Field.BuildingAt(b.Active!.Hex)?.Id == "main",
+        // A few metres short of a way out, where Leave is on the bar and cannot be done yet.
+        "leaving" => b => Ours(b) && b.Round > 1 && b.View(Side.Player) is var v && v.ExitAt(b.Active!.Hex) is null && b.Mission.Exits.Any(e => e.At.DistanceTo(b.Field.Stand(b.Active!.Hex).Plan) < 18),
+        // Somebody near who has no idea; somebody the silenced pistol is for; people in a room gas would fill; somebody who can still be stopped.
+        "knife" => b => Ours(b) && Off(b, c => c.Place.DistanceTo(b.Active!.Hex) <= 12 && c.Mind.Noticed == Rung.Unaware),
+        "silenced" => b => Ours(b) && Off(b, c => b.Plan(new FireOrder(c.Subject, "Aimed", true)) is { Allowed: true, Shot: { Unsuspecting: true, Chance: > 0.4 } }),
+        "gas" => b => Ours(b) && b.Active!.Gases > 0 && Roomful(b) is not null,
+        // At a shut door with something to throw in at it, and at a locked one.
+        "door-gas" => b => Ours(b) && b.Active!.Gases > 0 && AtDoor(b, GrenadeKind.Gas) is not null,
+        "door-frag" => b => Ours(b) && b.Active!.Grenades > 0 && AtDoor(b, GrenadeKind.Frag) is not null,
+        "door-smoke" => b => Ours(b) && b.Active!.Smokes > 0 && AtDoor(b, GrenadeKind.Smoke) is not null,
+        "door-locked" => b => Ours(b) && b.Active!.Gases > 0 && AtDoor(b, null) is not null,
+        "stopping" => b => b.Phase == Phase.Order && b.Active is { Side: Side.Player } && b.View(Side.Player).Pressing.Any(p => b.Everyone[p.Soldier].Side == Side.Hostile),
+        // One of ours is down already, and the others go on.
+        "fallen" => b => Ours(b) && b.View(Side.Player).Own.Any(o => o.Down),
         "core" => b => Ours(b) && b.Mission.Core == CoreState.Carried,
         "debrief" or "account" => b => b.Phase == Phase.Over,
+        // The first turn of ours in that round, for what is known to come soon after it with that seed.
+        _ when name.StartsWith("round-") && int.TryParse(name[6..], out var round) => b => b.Phase == Phase.Order && b.Active is { Side: Side.Player } && b.Round >= round,
         _ => null,
     };
 
     /// <summary>The action to have chosen once there, or null.</summary>
-    public static string? Then(string name) => name switch { "aiming" or "lean" => "fire:Standard", "burst" => "fire:Burst", "overwatch" => "overwatch", "grenade" or "round" => "grenade", "smoke" => "smoke", _ => null };
+    public static string? Then(string name) => name switch { "aiming" or "lean" or "second" => "fire:Standard", "burst" => "fire:Burst", "overwatch" => "overwatch", "grenade" or "round" => "grenade", "smoke" => "smoke", "knife" => "knife", "silenced" => "pistol", "gas" => "gas", _ => null };
+
+    /// <summary>A door in reach where that can be thrown in, or a locked one for null.</summary>
+    public static Door? AtDoor(Battle b, GrenadeKind? kind)
+    {
+        var view = b.View(Side.Player);
+        var feet = view.Field.Stand(b.Active!.Hex).Plan;
+        return b.Site.Doors.FirstOrDefault(d => !view.Field.IsOpen(d.Id) && view.Field.ToDoor(d.Id, feet) <= b.Rules.Mission.Reach && (kind is { } k ? view.BestThrowIn(d.Id, k).Allowed : view.Field.IsLocked(d.Id)));
+    }
+
+    private static bool Off(Battle b, Func<Contact, bool> so) => b.View(Side.Player).ContactsOf(b.Active!.Id).Any(c => c.InView && so(c));
+
+    /// <summary>Whom he could reach indoors with gas.</summary>
+    public static Contact? Roomful(Battle b) => b.View(Side.Player).Contacts.FirstOrDefault(c => b.Plan(new ThrowOrder(c.Place, GrenadeKind.Gas)) is { Allowed: true, Gas: { Thin: false, Inside.Count: > 0 } });
+
+    private static bool Hurt(Battle b, Contact c) => b.Everyone[c.Subject] is var him && him.HitPoints < him.Stats.HitPoints;
 
     /// <summary>Whom the active soldier would lean out to throw a grenade at.</summary>
     public static Contact? Round(Battle b) => b.View(Side.Player).Contacts.OrderByDescending(c => c.InView)

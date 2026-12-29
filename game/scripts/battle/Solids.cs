@@ -20,6 +20,7 @@ public sealed class Solids : IRoom
 
     private readonly Dictionary<(int, int), List<Box>> _cells = new();
     private readonly List<(string Id, Vector2[] Outline, Rect2 Round, float Top)> _buildings = new();
+    private readonly List<(Vector3 Middle, string Id, bool Pane, Vector2 A, Vector2 B, string? Of)> _holes = new();
     private readonly SiteView _site;
     private int _asking;
 
@@ -29,6 +30,7 @@ public sealed class Solids : IRoom
         _site = site;
         foreach (var w in site.Site.Walls)
         {
+            if (w.Matter == Matter.Glass) Hole(w.Id, w.A.ToVector(), w.B.ToVector(), (float)(w.Foot + w.Top) / 2f, true);
             if (!fences && w.Matter is not (Matter.Solid or Matter.Light)) continue;
             Vector2 a = w.A.ToVector(), b = w.B.ToVector(), middle = (a + b) / 2f;
             var ground = site.GroundAt(middle.X, middle.Y);
@@ -46,6 +48,7 @@ public sealed class Solids : IRoom
             Vector2 a = d.A.ToVector(), b = d.B.ToVector(), middle = (a + b) / 2f;
             var ground = site.GroundAt(middle.X, middle.Y);
             Add(new Box(middle, (b - a).Normalized(), a.DistanceTo(b) / 2f, 0.05f, ground, ground + (float)d.Height, Door: d.Id));
+            if (d.Building is not null) Hole(d.Id, a, b, 1.5f, false);
         }
         foreach (var building in site.Site.Buildings)
         {
@@ -53,6 +56,14 @@ public sealed class Solids : IRoom
             var round = new Rect2(outline[0], Vector2.Zero);
             foreach (var corner in outline) round = round.Expand(corner);
             _buildings.Add((building.Id, outline, round, site.GroundAt(round.GetCenter().X, round.GetCenter().Y) + (float)building.RoofHeight));
+        }
+        // What lies between a room and the open air, and not between two rooms.
+        for (var i = 0; i < _holes.Count; i++)
+        {
+            var hole = _holes[i];
+            var out_ = new Vector3((hole.B - hole.A).Y, 0f, -(hole.B - hole.A).X).Normalized() * 0.8f;
+            var (one, other) = (((IRoom)this).Inside(hole.Middle + out_), ((IRoom)this).Inside(hole.Middle - out_));
+            _holes[i] = hole with { Of = one is null ^ other is null ? one ?? other : null };
         }
     }
 
@@ -68,6 +79,26 @@ public sealed class Solids : IRoom
                 if (!_cells.TryGetValue((i, j), out var here)) _cells[(i, j)] = here = new();
                 here.Add(box);
             }
+    }
+
+    /// <summary>What stands about a place, for a body to fall against; an open door is not there.</summary>
+    public IReadOnlyList<Hexcom.Game.Soldiers.Block> Near(Vector3 at)
+    {
+        var near = new List<Hexcom.Game.Soldiers.Block>();
+        _asking++;
+        for (var i = -1; i <= 1; i++)
+            for (var j = -1; j <= 1; j++)
+            {
+                if (!_cells.TryGetValue((Mathf.FloorToInt((at.X + i * 2f) / Cell), Mathf.FloorToInt((at.Z + j * 2f) / Cell)), out var here)) continue;
+                foreach (var box in here)
+                {
+                    if (box.Asked == _asking) continue;
+                    box.Asked = _asking;
+                    if (box.Door is { } door && _site.DoorOpen(door)) continue;
+                    near.Add(new(box.Middle, box.Way, box.Along, box.Across, box.Low, box.High));
+                }
+            }
+        return near;
     }
 
     /// <summary>The furthest anybody is drawn from the place he belongs to for the sake of a wall.</summary>
@@ -188,6 +219,60 @@ public sealed class Solids : IRoom
         return count;
     }
 
+    private void Hole(string id, Vector2 a, Vector2 b, float high, bool pane)
+        => _holes.Add((new Vector3((a.X + b.X) / 2f, _site.GroundAt((a.X + b.X) / 2f, (a.Y + b.Y) / 2f) + high, (a.Y + b.Y) / 2f), id, pane, a, b, null));
+
+    public bool Glazed(Vector3 a, Vector3 b)
+    {
+        foreach (var hole in _holes)
+            if (hole.Pane && Geometry2D.SegmentIntersectsSegment(new(a.X, a.Z), new(b.X, b.Z), hole.A, hole.B).VariantType != Variant.Type.Nil && _site.GlassWhole(hole.Id)) return true;
+        return false;
+    }
+
+    /// <summary>As <see cref="Between"/>, but what comes in by a door comes over a table too: only what reaches to the ceiling, or nearly.</summary>
+    private int High(Vector3 a, Vector3 b)
+    {
+        var way = b - a;
+        if (way.Length() < 1f) return 0;
+        (a, b) = (a + way.Normalized() * 0.4f, b - way.Normalized() * 0.4f);
+        var count = 0;
+        Along(a, b, box => { if (box.High - box.Low > 1.7f && Enters(box, a, b - a) is not null) count++; return false; });
+        return count;
+    }
+
+    public (Vector3 At, float Metres, int Walls)? Hole(Vector3 ear)
+    {
+        (Vector3, float, int)? best = null;
+        var least = float.MaxValue;
+        var home = ((IRoom)this).Inside(ear);
+        foreach (var hole in _holes)
+        {
+            if (home is null || hole.Of != home || (hole.Pane ? _site.GlassWhole(hole.Id) : !_site.DoorOpen(hole.Id))) continue;
+            var (metres, walls) = (ear.DistanceTo(hole.Middle), High(hole.Middle, ear));
+            if (metres + walls * 5f >= least) continue;
+            least = metres + walls * 5f;
+            best = (hole.Middle, metres, walls);
+        }
+        return best;
+    }
+
+    public (Vector3 At, float Metres, int Walls)? Gap(Vector3 a, Vector3 b)
+    {
+        (Vector3, float, int)? best = null;
+        var (least, straight) = (float.MaxValue, a.DistanceTo(b));
+        foreach (var hole in _holes)
+        {
+            var metres = a.DistanceTo(hole.Middle) + hole.Middle.DistanceTo(b);
+            // Far round is no way at all, and what cannot beat the best need not be asked.
+            if (metres > straight + 14f || metres - straight >= least || (hole.Pane ? _site.GlassWhole(hole.Id) : !_site.DoorOpen(hole.Id))) continue;
+            var walls = High(a, hole.Middle) + High(hole.Middle, b);
+            if (metres - straight + walls * 8f >= least) continue;
+            least = metres - straight + walls * 8f;
+            best = (hole.Middle, metres, walls);
+        }
+        return best;
+    }
+
     public float Wall(Vector3 from, Vector3 way, float most)
     {
         var nearest = 1f;
@@ -197,6 +282,19 @@ public sealed class Solids : IRoom
             return nearest < 1f;
         });
         return nearest * most;
+    }
+
+    /// <summary>How far along a way the first solid thing is, metres; null if there is none so near. A door that stands open is none.</summary>
+    public float? First(Vector3 from, Vector3 way, float most)
+    {
+        var nearest = 1f;
+        Along(from, from + way * most, box =>
+        {
+            if (Enters(box, from, way * most) is { } share) nearest = Math.Min(nearest, share);
+            // They come cell by cell and not in order: as soon as one is met, all that begin before it have been.
+            return false;
+        });
+        return nearest < 1f ? nearest * most : null;
     }
 
     /// <summary>Every box near a line, once each, from one end to the other until somebody has had enough.</summary>

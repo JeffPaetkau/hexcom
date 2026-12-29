@@ -20,6 +20,7 @@ namespace Hexcom.Game.Soldiers;
 /// <item><c>--view front|three|side|back|left|top|tactical</c>, <c>--away metres</c>, <c>--height m</c>, <c>--fov deg</c>, <c>--size 1920x1080</c>, <c>--tile 400x640</c>, <c>--cols n</c>.</item>
 /// <item><c>--action lean</c> past the end of a wall, or over it: <c>--edge m --face m --high m --thick m</c>, and with <c>--then back|die|fire --when s</c> what follows.</item>
 /// <item><c>--driven m/s</c> along a line of <c>--far m</c> as the battle does it, at <c>--speed</c> (2), crouched with <c>--low</c>.</item>
+/// <item><c>--dolly PREFIX</c> the first man walks (<c>--driven</c>) or stands (<c>--stands</c>) while the lens goes <c>--from m --to m</c>: strips of every change of level, and how much the picture jumps there.</item>
 /// <item><c>--noon [dull]</c> plain daylight on gravel instead of the stage's dusk; <c>--variant n</c> which man of his kind the first is.</item>
 /// <item><c>--draw outline|ghost</c>, <c>--hover</c>, <c>--portraits</c> all the portraits on one sheet, <c>--bench N</c> frame times with N of them walking (<c>--near K</c>: K of them close, the others far off), <c>--level N</c> only that level of detail, and its number in the picture's name, <c>--slide</c> how far a planted boot moves.</item>
 /// </list>
@@ -45,7 +46,7 @@ public partial class SoldierDemo : Node3D
             _args[args[i][2..]] = value ? args[i + 1] : "";
         }
 
-        bool picture = Has("shot") || Has("bench") || Has("slide") || Has("lies") || Has("heights") || Has("waiting") || Has("cost") || Has("pops") || Has("aimcheck");
+        bool picture = Has("shot") || Has("bench") || Has("slide") || Has("lies") || Has("heights") || Has("falls") || Has("waiting") || Has("cost") || Has("pops") || Has("aimcheck") || Has("dolly");
         if (picture)
         {
             DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
@@ -65,11 +66,13 @@ public partial class SoldierDemo : Node3D
         Set();
         if (Has("bench")) _ = Guard(Bench());
         else if (Has("slide")) _ = Guard(Slide());
+        else if (Has("falls")) _ = Guard(Falls());
         else if (Has("heights")) _ = Guard(Heights());
         else if (Has("lies")) _ = Guard(Lies());
         else if (Has("waiting")) _ = Guard(Waits());
         else if (Has("cost")) _ = Guard(Cost());
         else if (Has("pops")) _ = Guard(Pops());
+        else if (Has("dolly")) _ = Guard(Dolly());
         else if (Has("aimcheck")) _ = Guard(AimCheck());
         else if (Has("portraits")) _ = Guard(PortraitSheet());
         else
@@ -211,7 +214,7 @@ public partial class SoldierDemo : Node3D
             s.PlaceAt(new Vector3((i - (who.Length - 1) / 2f) * gap, 0, 0), 0);
             if (Has("hover")) s.SetHover(who[i] <= SoldierRole.Marksman ? Colors.White : new Color(1.0f, 0.35f, 0.25f));
             if (Has("draw")) s.SetHighlight(Enum.Parse<SoldierHighlight>(_args["draw"], true));
-            if (Has("ways")) s.Stay(i % (Has("crouch") ? 6 : 5));
+            if (Has("ways")) s.Stay(i % Ways.HowMany(Has("crouch")));
             _men.Add(s);
             s.Beside = () => _men.Where(m => m != s).OrderBy(m => m.GlobalPosition.DistanceTo(s.GlobalPosition)).Select(m => (Vector3?)m.GlobalPosition).FirstOrDefault();
             if (Has("level")) foreach (Node n in s.FindChildren("Figure", "MeshInstance3D", true, false)) Only((MeshInstance3D)n, (int)Number("level", 0));
@@ -554,7 +557,7 @@ public partial class SoldierDemo : Node3D
     private Task Heights()
     {
         foreach (bool low in new[] { false, true })
-            for (int way = 0; way < (low ? 6 : 5); way++)
+            for (int way = 0; way < Ways.HowMany(low); way++)
             {
                 Soldier s = Soldier.Create(new SoldierLook(Faction.Squad, SoldierRole.Scout));
                 s.ByHand = true; _stage.AddChild(s); s.SetMood(Has("mood") ? Enum.Parse<SoldierMood>(_args["mood"], true) : SoldierMood.Alert); s.PlaceAt(Vector3.Zero, 0);
@@ -746,6 +749,72 @@ public partial class SoldierDemo : Node3D
         return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// <c>--dolly PREFIX</c>: one man (<c>--roles</c>, <c>--variant</c>) from near to far and back at 60 frames a second, drawn as the raid draws him at 4K.
+    /// He walks and the lens stands, or with <c>--stands</c> the other way about. Where the number of triangles steps he changes level: how much the picture jumps
+    /// there against the frames about it is printed, and a strip of nine frames saved.
+    /// </summary>
+    private async Task Dolly()
+    {
+        (_view!.UseTaa, _view.Msaa3D) = (true, Viewport.Msaa.Disabled);
+        (_view.Scaling3DMode, _view.Scaling3DScale) = (Viewport.Scaling3DModeEnum.Fsr, 0.55f);
+        _args["roles"] = _args.GetValueOrDefault("roles", "leader");
+        Line();
+        Soldier s = _men[0];
+        s.ByHand = true;
+        s.Advance(1);
+        float near = Number("from", 5), far = Number("to", 40), pace = Number("driven", 3.2f), slope = Mathf.DegToRad(Number("up", 25));
+        int half = (int)((far - near) / pace * 60), about = Has("stands") ? 0 : 60;
+        var frames = new List<(Image Crop, byte[] Small, long Triangles, float Away)>();
+        const int W = 200, H = 300;
+        for (int i = -20; i < half * 2 + about; i++)
+        {
+            // He stops at the far end and turns about in a second, as he would.
+            float gone = Mathf.Max(0, i < half ? i : i < half + about ? half : 2 * half + about - i) * pace / 60, turned = Mathf.Clamp((i - half) / Mathf.Max(1f, about), 0, 1);
+            bool goes = i >= 0 && (i < half || i >= half + about);
+            Vector3 feet = Has("stands") ? Vector3.Zero : Vector3.Forward * gone, lens = Has("stands") ? Vector3.Back * gone : Vector3.Zero;
+            if (!Has("stands")) s.Move(feet, turned * Number("about", 180), goes ? pace : 0, false);
+            s.Advance(1 / 60f);
+            Vector3 eye = lens + new Vector3(0, near * Mathf.Sin(slope) + 1, near * Mathf.Cos(slope)), at = feet + Vector3.Up * 0.95f;
+            _camera.LookAtFromPosition(eye, at);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            if (i < 0) continue;
+            Image whole = _view.GetTexture().GetImage();
+            float away = eye.DistanceTo(at);
+            int tall = (int)(2.3f / (2 * away * Mathf.Tan(Mathf.DegToRad(_camera.Fov / 2))) * _view.Size.Y), wide = tall * W / H;
+            Image crop = whole.GetRegion(new Rect2I((_view.Size.X - wide) / 2, (_view.Size.Y - tall) / 2, wide, tall));
+            crop.Convert(Image.Format.Rgb8);
+            crop.Resize(W, H, Image.Interpolation.Lanczos);
+            var small = (Image)crop.Duplicate();
+            small.Resize(W / 2, H / 2, Image.Interpolation.Bilinear);
+            frames.Add((crop, small.GetData(), _view.GetRenderInfo(Viewport.RenderInfoType.Visible, Viewport.RenderInfo.PrimitivesInFrame), away));
+        }
+
+        float Jump(int f)
+        {
+            byte[] a = frames[f - 1].Small, b = frames[f].Small;
+            long sum = 0;
+            for (int k = 0; k < a.Length; k++) sum += Math.Abs(a[k] - b[k]);
+            return (float)sum / a.Length;
+        }
+
+        float[] jumps = Enumerable.Range(0, frames.Count).Select(f => f == 0 ? 0 : Jump(f)).ToArray();
+        int nth = 0;
+        for (int f = 6; f < frames.Count - 6; f++)
+        {
+            long was = frames[f - 1].Triangles, now = frames[f].Triangles;
+            if (Math.Abs(now - was) < was / 8) continue;
+            float usual = jumps[Math.Max(1, f - 20)..Math.Min(jumps.Length, f + 20)].OrderBy(j => j).ElementAt(18), most = Enumerable.Range(f - 1, 4).Max(k => jumps[k]);
+            GD.Print($"level at {frames[f].Away:0.0} m {(f < half ? "going" : "coming")}: {was} > {now} triangles; the picture jumps by {most:0.00}, usually {usual:0.00}");
+            Image strip = Image.CreateEmpty(W * 9, H, false, Image.Format.Rgb8);
+            for (int k = 0; k < 9; k++) strip.BlitRect(frames[f - 4 + k].Crop, new Rect2I(0, 0, W, H), new Vector2I(k * W, 0));
+            strip.SavePng($"{_args["dolly"]}-{nth++}-{frames[f].Away:0}m.png");
+        }
+
+        foreach (var (crop, _, _, _) in frames) crop.Dispose();
+        GD.Print($"dolly: {frames.Count} frames, {nth} changes, triangles {frames.Min(f => f.Triangles)} to {frames.Max(f => f.Triangles)}; the most any frame jumps {jumps.Max():0.00} at {frames[Array.IndexOf(jumps, jumps.Max())].Away:0.0} m");
+    }
+
     /// <summary>On the skin as it is drawn: eye to the line of sight, butt to the shoulder, cheek to the stock, for every outfit and way of aiming.</summary>
     private Task AimCheck()
     {
@@ -764,7 +833,7 @@ public partial class SoldierDemo : Node3D
                 else if (how.EndsWith("lean")) Lean(s);
                 else Play(s, how.EndsWith("up") ? "aimup" : how == "down" ? "aimdown" : "aim");
                 for (int i = 0; i < 240; i++) s.Advance(1 / 60f);
-                GD.Print($"AIM {(Morgan.Plays(look) ? "morgan" : look.Outfit),-8} {how,-13} {s.HowHeAims()}");
+                GD.Print($"AIM {look.Outfit,-8} {how,-13} {s.HowHeAims()}");
                 s.QueueFree();
             }
 

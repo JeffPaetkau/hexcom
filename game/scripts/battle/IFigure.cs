@@ -15,9 +15,6 @@ public enum Showing
 
     /// <summary>Only a squadmate does.</summary>
     Outline,
-
-    /// <summary>The same with the camera behind one of ours: only just there, so that what is solid is what he sees.</summary>
-    Faint,
 }
 
 /// <summary>Something done once with the whole body or the hands.</summary>
@@ -44,6 +41,15 @@ public interface IFigure
     /// <summary>Every frame: where the feet are, which way he faces and how fast he goes over the ground on screen, 0 for standing.</summary>
     void Drive(Vector3 feet, float bearing, float metresPerSecond, bool crouched, double delta);
 
+    /// <summary>Before <see cref="Drive"/>: the way he will face when he has done turning. Going another way than that he steps back or aside.</summary>
+    void WillFace(float bearing) { }
+
+    /// <summary>Whether he was told to run or to walk, whatever speed it is played at; null: not known, and it goes by the speed.</summary>
+    void Runs(bool? run) { }
+
+    /// <summary>Where he will come to a stand, if that is known; null: he goes on.</summary>
+    void WillStop(Vector3? at) { }
+
     /// <summary>Every frame of getting over something low or along a ladder, on top of <see cref="Drive"/>: how far he has got, 0 to 1.</summary>
     void Cross(Crossing crossing, float share);
 
@@ -57,7 +63,8 @@ public interface IFigure
     /// <summary>Pull the trigger, and where the muzzle was as he did.</summary>
     Vector3 Fire(Vector3 at);
 
-    void Hit(Vector3 from);
+    /// <param name="at">Where on him, if that is known.</param>
+    void Hit(Vector3 from, Vector3? at, int damage);
 
     /// <summary>Something went close past him or burst near by and did him no harm: he ducks. 0 to 1.</summary>
     void Shy(Vector3 from, float strength);
@@ -65,7 +72,32 @@ public interface IFigure
     /// <summary>Where the one beside him is, for whoever has time to look round.</summary>
     Func<Vector3?>? Beside { set; }
 
-    void Fall(Vector3 from, bool atOnce);
+    /// <summary>How far to his right he holds his head while somebody sees with him, degrees; his eyes do not wander then. Null: he looks where he likes.</summary>
+    float? Looks { set; }
+
+    /// <summary>He covers something and has no time for anything besides.</summary>
+    bool OnWatch { set { } }
+
+    /// <summary>Takes a man from behind with the knife and lets him down without a sound: his figure and the other's do it together. False if it cannot be shown from where they stand.</summary>
+    /// <param name="stroke">Called when the knife goes in.</param>
+    /// <param name="laid">Called when the other touches the ground.</param>
+    bool Takes(IFigure him, Action? stroke = null, Action? laid = null) => false;
+
+    /// <summary>He is still at that.</summary>
+    bool TakesOne => false;
+
+    /// <summary>He has fallen, or is on his way down.</summary>
+    bool Fallen => true;
+
+    /// <summary>The radio speaks in his ear. True if he puts a hand to it.</summary>
+    bool Hears() => false;
+
+    /// <param name="at">Where on him it hit, if that is known.</param>
+    /// <param name="blast">How near it burst, 0 to 1; 0 for a round.</param>
+    void Fall(Vector3 from, bool atOnce, Vector3? at = null, float blast = 0);
+
+    /// <summary>Once he lies still: the place on the ground under where he was hit.</summary>
+    Vector3? Bleeds { get; }
 
     void Do(Deed deed, float seconds);
 
@@ -124,13 +156,17 @@ public sealed partial class PegFigure : Node3D, IFigure
 
     public Vector3 Fire(Vector3 at) => ToGlobal(new Vector3(0.18f, _crouched ? 0.95f : 1.35f, -0.85f));
 
-    public void Hit(Vector3 from) { }
+    public void Hit(Vector3 from, Vector3? at, int damage) { }
+
+    public Vector3? Bleeds => null;
 
     public void Shy(Vector3 from, float strength) { }
 
     public Func<Vector3?>? Beside { set { } }
 
-    public void Fall(Vector3 from, bool atOnce)
+    public float? Looks { set { } }
+
+    public void Fall(Vector3 from, bool atOnce, Vector3? at = null, float blast = 0)
     {
         _fallen = true;
         if (atOnce) _body.RotationDegrees = new Vector3(88f, 0f, 0f);
@@ -145,7 +181,7 @@ public sealed partial class PegFigure : Node3D, IFigure
     public void Show(Showing how, float seconds)
     {
         Visible = how != Showing.Hidden;
-        _skin.AlbedoColor = new Color(_skin.AlbedoColor, how is Showing.Outline or Showing.Faint ? 0.35f : 1f);
+        _skin.AlbedoColor = new Color(_skin.AlbedoColor, how is Showing.Outline ? 0.35f : 1f);
     }
 
     public void Highlight(bool on)

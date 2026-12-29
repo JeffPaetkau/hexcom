@@ -20,7 +20,7 @@ from mesh_gear import tidy  # noqa: E402
 from shell import LO, STEP, grid, load, samples  # noqa: E402
 
 # grid (m), ball (m), triangles
-SKINS = {"carrier": (.0025, .007, 7000), "trousers": (.0035, .009, 4200), "belt": (.0025, .007, 3600), "boots": (.0020, .005, 2400), "neckcloth": (.0025, .006, 1000), "knees": (.0020, .006, 1000)}
+SKINS = {"carrier": (.0025, .007, 7000), "trousers": (.0035, .009, 4200), "belt": (.0025, .007, 3600), "boots": (.0020, .005, 2400), "neckcloth": (.0025, .006, 1000), "knees": (.0020, .006, 1000), "gloves": (.0020, .005, 3400)}   # the gloves' only for far off: the skin joins their fingers
 
 
 def corners(low, W, n):

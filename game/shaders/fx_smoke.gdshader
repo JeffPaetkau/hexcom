@@ -1,6 +1,8 @@
 shader_type spatial;
 // A standing cloud of smoke, walked through step by step. Its plan is a drawn shape, so it stops at walls; it is lit by whatever lights there are.
-render_mode cull_front, depth_test_disabled, depth_draw_never, diffuse_lambert_wrap, specular_disabled;
+render_mode cull_front, depth_test_disabled, depth_draw_never, specular_disabled;
+
+#include "fx_lit.gdshaderinc"
 
 uniform sampler2D shape : filter_linear, repeat_disable;    // r: metres inside its edge on the plan. g: height of its floor over the base
 uniform sampler3D billows : filter_linear, repeat_enable;
@@ -88,7 +90,7 @@ void fragment() {
 	float stride = 0.13;
 	// Begun somewhere else every frame, so that the smoothing over time takes the steps for one cloud and not for a pile of plates.
 	float t = from + stride * fract(52.9829189 * fract(dot(FRAGCOORD.xy + 5.588238 * mod(floor(TIME * 60.0), 64.0), vec2(0.06711056, 0.00583715))));
-	float left = 1.0, shade = 0.0, n, h;
+	float left = 1.0, shade = 0.0, sky = 0.0, n, h;
 	float first = -1.0;
 	for (int i = 0; i < most && t < to && left > 0.02; i++) {
 		vec3 p = eye + way * t;
@@ -96,9 +98,10 @@ void fragment() {
 		float d = thickness(p, n, h) * smoothstep(0.5, 3.0, t);
 		if (d > 0.004) {
 			float stop = 1.0 - exp(-d * density * 1.7 * stride);
-			// Its own shadow: how much of it lies towards the sun.
-			float lit = exp(-1.5 * bulk(p + sun * 0.75));
-			shade += left * stop * mix(0.40, 1.15, clamp(lit * 0.75 + h * 0.25 + (n - 0.42) * 1.3, 0.0, 1.0));
+			// Its own shadow: how much of it lies towards the sun, close by and further off. And how much of the sky it sees: less low down and in its folds.
+			float before = left > 0.25 ? 1.1 * bulk(p + sun * 0.45) + 2.4 * bulk(p + sun * 1.3) : 3.0;
+			shade += left * stop * exp(-before * mix(0.6, 1.0, density));
+			sky += left * stop * clamp(0.30 + 0.45 * h + (n - 0.42) * 1.5, 0.12, 1.0);
 			left *= 1.0 - stop;
 			if (first < 0.0 && left < 0.72) first = t;
 		}
@@ -125,7 +128,10 @@ void fragment() {
 
 	NORMAL = normalize((VIEW_MATRIX * vec4(facing, 0.0)).xyz);
 	LIGHT_VERTEX = (VIEW_MATRIX * vec4(skin, 1.0)).xyz;
-	ALBEDO = tint * shade / body;
+	ALBEDO = tint;
+	AO = sky / body;
+	sunlit = shade / body;
+	thin = left;
 	ROUGHNESS = 1.0;
 	ALPHA = body * most_hidden;
 }

@@ -93,6 +93,7 @@ public sealed partial class Battle
             case UseOrder use:
                 var (refusal, price, act, at) = Usable(s, use.PlaceId);
                 if (act is null) return No(order, refusal!);
+                if (act == Loosen) return Working(s, order) with { TurnsTo = Bearing.Of(Field.Stand(s.Hex).Plan, at) };
                 if (_due.Any(d => d.Who == s && d.Kind == DueKind.Alarm)) return No(order, "He is at it");
                 return Yes(order, costs.Handle(price), warning: PowerBringsRelief && s.Side == Side.Player && SwitchBy(s, use.PlaceId) is not null ? $"The station stops answering: the relief comes in {Rules.Mission.ReliefAfterPower} rounds{(ReliefBy?.Name is { } road ? $", by {char.ToLowerInvariant(road[0])}{road[1..]}" : "")}" : null) with { TurnsTo = Bearing.Of(Field.Stand(s.Hex).Plan, at) };
 
@@ -565,7 +566,9 @@ public sealed partial class Battle
 
             case UseOrder use:
                 Clock = done;
-                if (s.Side == Side.Hostile && TakesTime(s)) BeginCall(s, Channel.Siren, done - plan.Cost, ContactsOf(s).Select(c => _tracks[s.Id, c.Subject]).Where(t => !t.Reported).ToList(), () => Usable(s, use.PlaceId).Do?.Invoke(s));
+                if (plan.FreeNextTurn) Unlock(s);
+                else if (plan.WorkLeft is { } left) Work(s, left);
+                else if (s.Side == Side.Hostile && TakesTime(s)) BeginCall(s, Channel.Siren, done - plan.Cost, ContactsOf(s).Select(c => _tracks[s.Id, c.Subject]).Where(t => !t.Reported).ToList(), () => Usable(s, use.PlaceId).Do?.Invoke(s));
                 else Usable(s, use.PlaceId).Do!(s);
                 break;
 

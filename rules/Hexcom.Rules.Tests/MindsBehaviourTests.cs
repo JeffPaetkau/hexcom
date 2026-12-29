@@ -97,8 +97,9 @@ public class MindsBehaviourTests
     [Fact]
     public void Having_lost_him_they_search_outwards_and_then_go_back_to_a_wary_watch()
     {
-        var together = new int[5];
-        System.Threading.Tasks.Parallel.For(1, together.Length, seed =>
+        var left = new int[5];
+        var bare = new System.Collections.Concurrent.ConcurrentBag<string>();
+        System.Threading.Tasks.Parallel.For(1, left.Length, seed =>
         {
             var run = new Puppet().Do("Lindqvist", 2, new StanceOrder(Stance.Standing), new FireOrder(4, "Snap"), new MoveOrder(new Point(-22, 32).Hex()));
             for (var r = 3; r < 9; r++) run.Do("Lindqvist", r, new MoveOrder(new Point(-50, 40).Hex(), Gait.Walk));
@@ -110,12 +111,15 @@ public class MindsBehaviourTests
             }
 
             Assert.DoesNotContain(Theirs(play), s => s.Alertness == Alertness.Relaxed);
-            var mobile = Theirs(play).Where(s => s.InPlay).ToList();
-            together[seed] = mobile.Max(a => mobile.Count(b => a.Hex.Point().DistanceTo(b.Hex.Point()) < 8));
+            var men = Theirs(play).Where(s => s.InPlay).ToList();
+            left[seed] = men.Count - men.Max(a => men.Count(b => a.Hex.Point().DistanceTo(b.Hex.Point()) < 8));
+            foreach (var post in Station.Places.Where(p => p.Id is "post-core" or "post-tower"))
+                if (!men.Any(m => m.Hex.Point().DistanceTo(post.At) < 8)) bare.Add($"seed {seed}: {post.Id}");
         });
 
-        // Never all in one place, and a knot of them no more than now and then.
-        Assert.True(together.Count(n => n > 5) <= 1 && together.Max() <= 6, string.Join(" ", together.Skip(1)));
+        // Those who are sent may end up in one knot round him (seven of thirteen, now and then), but the station is not emptied for it.
+        Assert.Empty(bare);
+        Assert.True(left.Skip(1).Min() >= 5, "left elsewhere: " + string.Join(" ", left.Skip(1)));
     }
 
     [Fact]

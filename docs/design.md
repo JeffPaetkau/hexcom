@@ -13,7 +13,7 @@ It is **not a stealth game** [Jeff], but awareness is a major component. Fightin
 how the fight goes. Each unit has its own field of view, awareness and place in the turn order [Jeff]. It is an
 action-point game that **rewards caution and punishes hasty orders** [Jeff].
 
-Theme: generic sci-fi, energy and kinetic weapons side by side [Jeff].
+Theme: science fiction, about the year 2060, worn and photographic [Jeff, 2026-12-27]; energy and kinetic weapons side by side [Jeff].
 
 ### How a contact should play [Jeff: "fine for now"]
 1. You see a guard. His mind is off duty, so he is slow to notice, and you get time to act on it.
@@ -89,10 +89,13 @@ reckoned from the end of the move being pointed at. The walking range is put awa
 
 On the enemy's turn you see whatever any of your soldiers sees [Jeff].
 
-**The camera behind the soldier** [Jeff's idea; trial, beside the free camera, which is still the default]: it hangs behind and above the active
-soldier, looks the way he looks, follows him, and travels to the next man. "The player more or less sees what the unit sees": an enemy only a mate
-sees is just a thin red line there, on the enemy's turn as well. On the enemy's turn it stays with whoever of ours sees or hears best, never goes
-to the enemy, and does not stir for what nobody saw. Only the building he is in is cut open, and the one where whoever he aims at stands.
+**Seeing with the soldier** [Jeff, 27 December; beside the free camera, which is still the default]: tight behind his head, helmet and shoulder at the edge
+of the picture, and locked. "The player sees what the unit sees": it turns only when he does, aims or walks; no hand moves it. At the side of the
+picture the pointer has him turn his head, up to 60 degrees and for nothing, until it leaves there [ours]. An enemy only a mate sees
+is not in the picture, only his mark by radio; roofs and walls stay whole. With a wall close behind him it comes nearer, at the last to his own eyes.
+From man to man it cuts. On the enemy's turn it stays with whoever of ours sees best, never goes to the enemy, and does not stir for what nobody saw.
+The player hears with him too [Jeff's "what the unit sees", taken on; ours in detail]: from where his head is and as it turns, through walls and by open doors, with
+his own cloth, boots and breath close by. A noise only another of ours heard is in the log and not in his ears; what he heard comes from where he takes it to be.
 
 ## Noticing
 
@@ -179,7 +182,8 @@ What kills careful play is not being told enough before an order, so every forec
 who would see him there, who could hit him there or on the way, his cover, the best shot he would have from there and what stops it,
 what is known behind a door. **A forecast says only what the squad knows**: "might" for a man who may have turned or gone, never that
 somebody is on overwatch, never a hint about a room nobody has seen. A shot it promises can be fired. Every number on the screen comes
-from one sum.
+from one sum. **A guard in sight shows his true health** [Jeff]; one out of sight shows what he had when last seen, in grey, and nothing on the
+screen or in the sound says what became of him since.
 
 **When something cannot be done it says why** [ours]: too far by so many points and which way round, what a grenade would hit from the place he means to
 throw it from, and how much worse a second shot in the same turn is.
@@ -252,6 +256,29 @@ alarm makes it harder and does not end it.
 - One sees far across the open ground, over cover that comes to the waist [trial, 2026-12-26: Jeff found that seeing was too short]. What is taller
   than a man stands along the fence, along the buildings or end on to the long views: gate to command block, the length of the yard, command block
   across the pad, gully to yard. The starts stay hidden from posts and patrol, and so does the way down the gully.
+- **Running** [open; Jeff, 27 December 2026: "I think movement was too cheap, was easier to run rather than fight"]. True: a bot that runs in and out and never
+  shoots wins 57 of 160 on Normal in 6 rounds, the careful bot 90 in 18. Wanted: 30 at most, against 75 to 85. Tried, one at a time, and not taken (won by
+  the runner; of 160 unless said):
+
+  | Tried | Runner | Careful bot |
+  |---|---|---|
+  | as it is | 57 (33 of the first 80) | 90 (45 of the first 80) |
+  | strides 20 % dearer | 47 | |
+  | easier to hit while moving | 61 | |
+  | heard running at 20 m | 60 of 157 | |
+  | relief three rounds sooner | 23 of 60 | |
+  | exits 4 m wide again | 55 | |
+  | the core slows its carrier by half | 7 of 80 | 2 of 35 |
+  | 95 points of work at the core, in one go | 31 of 135 (14 of the first 80) | |
+  | the same, shared and in pieces | 32 of 80 | 35 of 80 |
+  | the same, no more than 50 a round | 28 of 80 | 14 of 32 |
+  | the same, shared, strides 15 % dearer | | 59 |
+  | once the alarm is up the core comes free only at his next turn | 29 of 80 | |
+
+  Only what takes a whole turn from them at the core, or makes them go home slowly, stops the runner: the rest of the turn he arrives in is worth little to him.
+  Next to try: after the alarm it takes a whole turn of his. He starts, stands there through his next turn and has the core as the one after begins; whoever comes
+  quietly pays nothing. And guards who cut him off better, which is not a matter of price. Freeing the core is work that can be shared, left and gone on
+  with, and is heard about 8 m off like a door; for now it is only 20 points of it.
 - A generator switch in the shed cuts the energy fence, the alarm and the lamps, and everybody notices. The relief then comes after 10
   rounds, because the station no longer answers [ours].
 - Easy, Normal and Hard change how fast the guards settle on something, when the relief comes and, among trainees, **how many there are and how many

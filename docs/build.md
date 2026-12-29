@@ -18,7 +18,7 @@ The parts that "know no rules" each have a demo scene that shows them alone, so 
 
 Each builder works in its own worktree under `E:/hexcom-wt/<name>` on a branch of the same name, commits often there, and never pushes
 or merges. The lead merges to `master`. Stay inside the files you own; ask the lead for anything else.
-Assets that git ignores (Morgan, the hangar) exist only in `E:/hexcom`: read them from there, never write there.
+Assets that git ignores (the full Morgan, the hangar) exist only in `E:/hexcom`: read them from there, never write there.
 
 ## Build, test, picture
 

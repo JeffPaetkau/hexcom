@@ -21,6 +21,13 @@ internal sealed class Paints
     public ShaderMaterial Scrub { get; }
     public ShaderMaterial ScrubNear { get; }
     public ShaderMaterial Pebble { get; }
+    /// <summary>What lies at the feet of whoever looks over a soldier's shoulder (<see cref="Underfoot"/>).</summary>
+    public ShaderMaterial Turf { get; }
+    public ShaderMaterial Grit { get; }
+
+    /// <summary>What a floor is made of; each building has its own copy (<see cref="FloorOf"/>), with its own plan in it.</summary>
+    private ShaderMaterial Floor { get; }
+    private readonly System.Collections.Generic.List<ShaderMaterial> _floors = new();
     public ShaderMaterial Litter { get; }
     public ShaderMaterial Field { get; }
     public ShaderMaterial Wire { get; }
@@ -58,6 +65,7 @@ internal sealed class Paints
         Ground = Of("site_ground");
         Ground.SetShaderParameter("albedo_soft", albedo);
         Ground.SetShaderParameter("surface_soft", surface);
+        Ground.SetShaderParameter("surface_near", surface);
         Decals = Of("site_decal");
         Decals.SetShaderParameter("sheet", GD.Load<Texture2D>("res://assets/site/site_decals.png"));
         Decals.RenderPriority = -3;      // then the dark under a man, then smoke, then everything else that is seen through
@@ -71,17 +79,37 @@ internal sealed class Paints
         ScrubNear = (ShaderMaterial)Scrub.Duplicate();
         Scrub.SetShaderParameter("begins", Grass.Near * 0.86f);
         ScrubNear.SetShaderParameter("ends", Grass.Near);
+        Floor = Of("site_floor");
         Pebble = Of("site_pebble");
         Pebble.SetShaderParameter("scan_colour", scans);
         Pebble.SetShaderParameter("scan_surface", scanned);
         Pebble.SetShaderParameter("colour_map", painted);
         Pebble.SetShaderParameter("reach", (float)OutpostGround.Baked);
         Pebble.SetShaderParameter("layer", (float)Scans.Of("pebble-a").Layer[0]);
+        Turf = (ShaderMaterial)Scrub.Duplicate();
+        Turf.SetShaderParameter("begins", -1f);
+        Turf.SetShaderParameter("ends", Underfoot.Gone);
+        Turf.SetShaderParameter("full", Underfoot.Full);
+        Turf.SetShaderParameter("of_ground", 0.55f);
+        Grit = (ShaderMaterial)Pebble.Duplicate();
+        Grit.SetShaderParameter("gone", Underfoot.Gone);
+        Grit.SetShaderParameter("full", Underfoot.Full);
         Litter = Of("site_litter");
         Field = Of("site_field");
         Field.RenderPriority = 2;
         Wire = Of("site_wire");
         Glass = Of("site_glass");
+        // Before smoke, which goes at -1: drawn after it a pane or a fence behind a cloud stood out in front of it.
+        Wire.RenderPriority = Glass.RenderPriority = -2;
+    }
+
+    /// <summary>A floor painted this colour.</summary>
+    public ShaderMaterial FloorOf(Color paint)
+    {
+        var floor = (ShaderMaterial)Floor.Duplicate();
+        floor.SetShaderParameter("paint", paint);
+        _floors.Add(floor);
+        return floor;
     }
 
     public void Alarm(float amount)
@@ -94,13 +122,14 @@ internal sealed class Paints
     {
         foreach (var m in new[] { Outside, Inside, WallOutside, WallInside, Glass }) m.SetShaderParameter("glow_scale", Mathf.Lerp(0.03f, 1f, amount));
         foreach (var m in new[] { Inside, WallInside }) m.SetShaderParameter("unlit", 1 - amount);
+        foreach (var m in _floors) m.SetShaderParameter("unlit", 1 - amount);
         DecalsInside.SetShaderParameter("sky", Mathf.Lerp(0.17f, 0.5f, amount));
     }
 
     // The palette, in sRGB. Nothing here is a colour anybody would name: it is primer, galvanising, field drab and whatever twenty summers leave of white.
     private static Color C(float r, float g, float b) => new(r, g, b);
 
-    public static readonly Finish Bone = new(Stuff.Paint, C(0.600f, 0.590f, 0.555f), 0.65f);
+    public static readonly Finish Bone = new(Stuff.Dark, C(0.600f, 0.590f, 0.555f), 0.65f);
     public static readonly Finish Sage = new(Stuff.Paint, C(0.420f, 0.435f, 0.385f), 0.65f);
     public static readonly Finish Slate = new(Stuff.Paint, C(0.345f, 0.350f, 0.350f), 0.6f);
     public static readonly Finish Ochre = new(Stuff.Paint, C(0.560f, 0.450f, 0.235f), 0.65f);

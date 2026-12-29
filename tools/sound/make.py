@@ -4,7 +4,7 @@ Makes every sound of the game into game/assets/sound, and a table and pictures t
     <venv>/python.exe -I tools/sound/make.py [names...] [--sheet folder]
 
 Needs numpy, scipy, numba and matplotlib (the venv under art/characters/sgt_morgan/assets/ai has them) and ffmpeg for the ogg files.
-The same script always makes the same files.
+The same script always makes the same files. What film.py cuts is called local/name and stays out of git.
 """
 import os
 import subprocess
@@ -21,7 +21,8 @@ from scipy.io import wavfile
 
 from synth import SR, hp, level, loudness, true_peak
 from cues import CUES
-import place, recorded  # noqa: F401: they put themselves on the list, the recorded over the made
+import place, recorded, quiet, ears  # noqa: F401: they put themselves on the list, the recorded over the made
+from film import LOCAL, LOCAL_LOOPS
 from loops import LOOPS
 
 OUT = os.path.normpath(os.path.join(HERE, '..', '..', 'game', 'assets', 'sound'))
@@ -47,19 +48,20 @@ def main():
         i = args.index('--sheet')
         sheet = args[i + 1]
         del args[i:i + 2]
-    os.makedirs(OUT, exist_ok=True)
+    os.makedirs(os.path.join(OUT, 'local'), exist_ok=True)
 
     rows, jobs = [], []
-    for name, (make, takes, lufs, quality) in CUES.items():
-        if args and name not in args:
+    here = [(name, name, OUT, c) for name, c in CUES.items()] + [(f'local/{name}', name, os.path.join(OUT, 'local'), c) for name, c in LOCAL.items()]
+    for known, name, folder, (make, takes, lufs, quality) in here:
+        if args and known not in args:
             continue
         for take in range(takes):
-            rng = np.random.default_rng(zlib.crc32(f'{name}{take}'.encode()))
+            rng = np.random.default_rng(zlib.crc32(f'{known}{take}'.encode()))
             x = level(clean(make(rng)), lufs, True)
             file = f'{name}_{take + 1}.ogg' if takes > 1 else f'{name}.ogg'
-            jobs.append((x, os.path.join(OUT, file), quality))
-            rows.append((file, x, loudness(x, True)))
-    for name, (make, lufs, quality) in LOOPS.items():
+            jobs.append((x, os.path.join(folder, file), quality))
+            rows.append((os.path.relpath(os.path.join(folder, file), OUT).replace('\\', '/'), x, loudness(x, True)))
+    for name, (make, lufs, quality) in list(LOOPS.items()) + [(f'local/{name}', c) for name, c in LOCAL_LOOPS.items()]:
         if args and name not in args:
             continue
         x = level(make(np.random.default_rng(zlib.crc32(name.encode()))), lufs, False)
@@ -83,7 +85,7 @@ def main():
         f = np.fft.rfftfreq(len(m), 1 / SR)
         bands = [np.sum(s[(f >= a) & (f < b)]) for a, b in ((20, 120), (120, 500), (500, 2000), (2000, 6000), (6000, 20000))]
         share = ' '.join(f'{100 * b / sum(bands):3.0f}' for b in bands)
-        print(f'{file:24s} {len(x) / SR:6.2f}s  {l:6.1f} LUFS  peak {20 * np.log10(true_peak(x)):5.1f} dB  bands% {share}  {size / 1024:6.1f} KB')
+        print(f'{file:28s} {len(x) / SR:6.2f}s  {l:6.1f} LUFS  peak {20 * np.log10(true_peak(x)):5.1f} dB  bands% {share}  {size / 1024:6.1f} KB')
     print(f'{len(rows)} files, {total / 1e6:.2f} MB')
     if sheet:
         pictures(rows, sheet)

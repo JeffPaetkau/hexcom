@@ -9,6 +9,10 @@ uniform float reach = 96.0;
 // Seen from here on, and up to there, metres.
 uniform float begins = -1.0;
 uniform float ends = 100000.0;
+// From here on it is smaller; nought: from four fifths of the way.
+uniform float full = 0.0;
+// How much of its colour it has from the ground it grows in.
+uniform float of_ground = 0.0;
 
 varying flat vec3 plant;
 varying flat vec3 soil;
@@ -17,9 +21,11 @@ void vertex() {
 	plant = pow(COLOR.rgb, vec3(2.2)) * UV2.x;
 	vec3 root = MODEL_MATRIX[3].xyz;
 	// It stands in its own shade and in last year's: at the root it is the colour of the ground, and darker.
-	soil = textureLod(colour_map, (root.xz + reach) / (2.0 * reach), 1.0).rgb * 0.55;
+	vec3 ground = textureLod(colour_map, (root.xz + reach) / (2.0 * reach), 1.0).rgb;
+	soil = ground * 0.55;
+	plant = mix(plant, ground * 1.25 * UV2.x, of_ground);
 	float far = distance(root, CAMERA_POSITION_WORLD);
-	VERTEX *= smoothstep(ends, ends * 0.80, far) * (begins > 0.0 ? smoothstep(begins * 0.72, begins, far) : 1.0);
+	VERTEX *= smoothstep(ends, full > 0.0 ? full : ends * 0.80, far) * (begins > 0.0 ? smoothstep(begins * 0.72, begins, far) : 1.0);
 	float push = sin(TIME * 1.7 + root.x * 0.7 + root.z * 0.4) * 0.5 + sin(TIME * 3.1 + root.z * 1.3) * 0.25;
 	VERTEX.xz += vec2(0.05, 0.02) * push * VERTEX.y * 2.0;
 }

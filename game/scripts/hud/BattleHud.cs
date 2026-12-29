@@ -54,8 +54,16 @@ public partial class BattleHud : CanvasLayer
     /// <summary>The pause menu opened (true) or closed; hold the battle's own clock while it is.</summary>
     public event Action<bool>? Paused;
 
+    /// <summary>The screen has changed to the slate or back: what was told in colours has to be told again.</summary>
+    public event Action? LookChanged;
+
     /// <summary>An option was changed on the options page. The interface has already taken the new value into <see cref="Options"/>.</summary>
     public event Action<string, float>? OptionChanged;
+
+    /// <summary>A pace was clicked, by its id in <see cref="StepView.Paces"/>. The wheel is the battle's own.</summary>
+    public event Action<string>? PaceChosen;
+
+    internal void RaisePace(string id) { if (State.Phase == HudPhase.Orders) PaceChosen?.Invoke(id); }
 
     // ---- What the battle says.
 
@@ -89,14 +97,33 @@ public partial class BattleHud : CanvasLayer
     /// <summary>True when the cursor is on the interface, so the battle should not light the ground under it.</summary>
     public bool CursorOnInterface { get; private set; }
 
+    /// <summary>The mouse looks and does not point: what is meant is in the middle of the picture, and nothing of the interface is under it.</summary>
+    public bool Caught { get => _caught; set { if (_caught == value) return; _caught = value; _dot.Visible = value; Hover(); } }
+    private bool _caught;
+    private readonly LookDot _dot = new();
+
+    private Vector2 Middle => GetViewport().GetVisibleRect().Size / 2f;
+
+    /// <summary>With an arc or a throw in hand it is the ground that is pointed at: a mark on the map is looked through then.</summary>
+    public bool GroundMeant { get; set; }
+
+    /// <summary>For checks: what of the interface the pointer is on.</summary>
+    public string UnderCursor { get; private set; } = "";
+
     /// <summary>True while a page (briefing, pause, debrief) covers the battle.</summary>
     public bool PageOpen => Page is not null;
+
+    /// <summary>For pictures: so much time goes by for whoever is leaving the order of play, or has gone dark.</summary>
+    internal void Pass(float seconds) { _strip.Pass(seconds); _quarters.Pass(seconds); }
 
     /// <summary>A page is up and in.</summary>
     internal bool Covered => Page is { Reveal: > 0.6f };
 
     /// <summary>Ctrl is held: everything known is put into words.</summary>
     public bool More { get; private set; }
+
+    /// <summary>Shift is held: what is in his hand is to be thrown from another place, which the cursor now chooses.</summary>
+    public bool Elsewhere { get; private set; }
 
     /// <summary>The cursor in units of the layout.</summary>
     public Vector2 Cursor { get; private set; }
@@ -117,10 +144,13 @@ public partial class BattleHud : CanvasLayer
             foreach (var part in _parts)
                 if (part is SoldierPanel or ActionBar or EndTurnButton or ReactionPanel && part.Wanted && part.Home.Size.Y > 0)
                     floor = Mathf.Min(floor, part.Home.Position.Y);
-            var right = _target.Wanted ? _target.Home.Position.X : _blast.Wanted ? _blast.Home.Position.X : _smoke.Wanted ? _smoke.Home.Position.X : screen.X;
-            return new Rect2(0, 80, right, Mathf.Max(floor - 80, 100));
+            var right = _target.Wanted ? _target.Home.Position.X : _blast.Wanted ? _blast.Home.Position.X : _smoke.Wanted ? _smoke.Home.Position.X : _knife.Wanted ? _knife.Home.Position.X : _gas.Wanted ? _gas.Home.Position.X : screen.X;
+            return new Rect2(0, Ceiling, right, Mathf.Max(floor - Ceiling, 100));
         }
     }
+
+    /// <summary>How far down the top of the screen is taken: the order of play, and on the slate the compass under it.</summary>
+    internal static float Ceiling => HudStyle.Slate ? 102f : 80f;
 
     /// <summary>
     /// The same for whoever stands in the middle, where the soldier's own card does not reach: from under the clock down to the row of orders, and to
@@ -134,8 +164,28 @@ public partial class BattleHud : CanvasLayer
             var floor = screen.Y - 20f;
             foreach (var part in _parts)
                 if (part is ActionBar or ReactionPanel && part.Wanted && part.Home.Size.Y > 0) floor = Mathf.Min(floor, part.Home.Position.Y);
-            return new Rect2(0, 80 / screen.Y, FreeArea.End.X / screen.X, Mathf.Max(floor - 80, 300) / screen.Y);
+            return new Rect2(0, Ceiling / screen.Y, FreeArea.End.X / screen.X, Mathf.Max(floor - Ceiling, 300) / screen.Y);
         }
+    }
+
+    /// <summary>
+    /// The soldiers' pictures the screen is made of now. Set it every frame before the interface draws. Empty: there is one, of the viewport's own camera.
+    /// </summary>
+    public IReadOnlyList<ViewFrame> Views { get; set; } = Array.Empty<ViewFrame>();
+
+    /// <summary>No picture has the whole screen.</summary>
+    internal bool Split => Views.Count > 0 && Views.All(v => v.Whole < 1);
+
+    /// <summary>What draws the picture that has the whole screen.</summary>
+    internal Camera3D? Lens => Views.FirstOrDefault(v => v.Whole >= 1).Camera ?? GetViewport().GetCamera3D();
+
+    /// <summary>Where a place is in a picture that lies there on the screen, whatever the size it is drawn in. False when it is behind the camera.</summary>
+    internal static bool Put(Camera3D camera, Rect2 at, Vector3 place, out Vector2 on)
+    {
+        on = default;
+        if (camera.IsPositionBehind(place)) return false;
+        on = at.Position + camera.UnprojectPosition(place) / camera.GetViewport().GetVisibleRect().Size * at.Size;
+        return true;
     }
 
     /// <summary>The reaction the cursor is on, for the map to light the same one.</summary>
@@ -145,6 +195,11 @@ public partial class BattleHud : CanvasLayer
 
     private IReadOnlyList<OptionView> _options = Array.Empty<OptionView>();
     private readonly TagLayer _tags = new();
+    private readonly Quarters _quarters = new();
+    private readonly Study2060 _study = new();
+    private readonly SlateFoot _foot = new();
+    private readonly SlatePlot _plot = new();
+    private readonly SlateTape _tape = new();
     private readonly SoldierPanel _soldier = new();
     private readonly ActionBar _bar = new();
     private readonly EndTurnButton _end = new();
@@ -155,8 +210,11 @@ public partial class BattleHud : CanvasLayer
     private readonly TargetPanel _target = new();
     private readonly BlastPanel _blast = new();
     private readonly SmokePanel _smoke = new();
+    private readonly KnifePanel _knife = new();
+    private readonly GasPanel _gas = new();
     private readonly ReactionPanel _reaction = new();
     private readonly HexTip _tip = new();
+    private readonly StepPart _step = new();
     private readonly BannerPart _banner = new();
     private readonly ExchangePart _exchange = new();
     private readonly TipPart _tips = new();
@@ -172,14 +230,16 @@ public partial class BattleHud : CanvasLayer
     public BattleHud()
     {
         Layer = 10;
+        HudPart.ForgetPortraits();
         // From the back to the front.
-        _parts.AddRange(new HudPart[] { _tags, _mission, _time, _strip, _log, _soldier, _bar, _end, _target, _blast, _smoke, _reaction, _range, _tips, _exchange, _banner, _tip, _briefing, _debrief, _pause });
+        _parts.AddRange(new HudPart[] { _tags, _quarters, _study, _foot, _mission, _tape, _time, _strip, _plot, _log, _soldier, _bar, _end, _target, _blast, _smoke, _knife, _gas, _reaction, _range, _tips, _exchange, _banner, _tip, _step, _briefing, _debrief, _pause });
         foreach (var part in _parts)
         {
             part.Hud = this;
             AddChild(part);
         }
-        _tags.Wanted = _banner.Wanted = true;
+        AddChild(_dot);
+        _tags.Wanted = _quarters.Wanted = _banner.Wanted = true;
         ProcessMode = ProcessModeEnum.Always;
     }
 
@@ -196,6 +256,33 @@ public partial class BattleHud : CanvasLayer
         State = state;
         foreach (var part in _parts) if (part is not HudScreen) part.Take(state);
         if (state.Phase != HudPhase.Reaction) ReactionHot = null;
+        // He is asked again, so that was refused, or it is another turn or another raid.
+        if (state.Phase == HudPhase.Orders) (_ended, _asked) = (null, (state.Soldier?.Id, state.Round));
+        if (_wished is not { } wish || state.Phase == HudPhase.Busy && !New(wish.Known)) return;
+        _wished = null;
+        // For that turn of his and no other: he may be the last of one round and the first of the next, with nothing shown between.
+        if (state.Phase == HudPhase.Orders && state.Soldier?.Id == wish.Soldier && state.Round == wish.Round && !New(wish.Known)) CallDeferred(nameof(EndNow));
+
+        bool New(HashSet<string> known) => state.Enemies.Any(e => !known.Contains(e.Id));
+    }
+
+    /// <summary>End turn was asked for while his last order was still being shown: it counts once that is over, unless somebody new has come into view meanwhile.</summary>
+    private (string? Soldier, int Round, HashSet<string> Known)? _wished;
+
+    /// <summary>Whose turn has been ended, in which round: what is still shown of it is its end, and that is not to be asked for twice.</summary>
+    private (string? Soldier, int Round)? _ended;
+
+    /// <summary>Who was last asked for orders, and in which round. Nobody's turn can be ended before he has been asked at all: the key was meant for the man before him.</summary>
+    private (string? Soldier, int Round)? _asked;
+
+    internal bool EndWished => _wished is not null;
+
+    private void EndNow()
+    {
+        if (State.Phase != HudPhase.Orders) return;
+        _sinceTurn = 0;
+        _ended = (State.Soldier?.Id, State.Round);
+        EndTurnPressed?.Invoke();
     }
 
     public void Announce(Banner banner) => _banner.Say(banner);
@@ -204,10 +291,13 @@ public partial class BattleHud : CanvasLayer
     /// Who shoots at whom, under the turn strip; banners make room below it. Another one takes its place at once. It goes two and a half
     /// seconds after its result, or after eight without one.
     /// </summary>
-    public void ShowExchange(Exchange exchange) => _exchange.Say(exchange);
+    public void ShowExchange(Exchange exchange) { _exchange.Say(exchange); _tags.Shot(exchange, false); _tape.Shot(exchange, false); }
 
     /// <summary>The same exchange, its result now known.</summary>
-    public void UpdateExchange(Exchange exchange) => _exchange.Tell(exchange);
+    public void UpdateExchange(Exchange exchange) { _exchange.Tell(exchange); _tags.Shot(exchange, true); _tape.Shot(exchange, true); }
+
+    /// <summary>For tests: the shot that is marked on the picture now.</summary>
+    internal Exchange? ShotShown => _tags.ShotShown;
 
     /// <summary>How far down the banners have to stand.</summary>
     internal float ExchangeDepth => _exchange.Wanted ? _exchange.Home.Size.Y + 20f : 0;
@@ -230,15 +320,26 @@ public partial class BattleHud : CanvasLayer
     /// <summary>What the hover card keeps off: the man whose turn it is with his tag, then every other tag.</summary>
     internal TagLayer Tags => _tags;
 
+    internal float LegendTakes => _range.Takes;
+
     internal float MissionDepth => MissionLine.Depth(State.Mission);
 
     /// <summary>Words that rise from a place and fade: "-34", "Miss".</summary>
+    /// <summary>For the pictures: <see cref="TurnStrip.Strikes"/>.</summary>
+    public bool StrikesOut(bool unfound) => _strip.Strikes(unfound);
+
     public void Pop(Vector3 at, string text, PopKind kind) => _tags.Pop(at, text, kind);
 
     public void AddLog(LogLine line) => _log.Add(line);
 
     /// <summary>Open it, or give it new contents while it is open; then what has been chosen on it stays chosen.</summary>
     public void OpenBriefing(BriefingView view) { _briefing.Give(view); _briefing.Arrive(0.3f); }
+
+    /// <summary>The place itself is drawn behind the page now, and the picture that stood for it can go.</summary>
+    public void SceneIsUp() => _briefing.SceneUp = true;
+
+    /// <summary>The place from straight above, which the slate shows during the raid.</summary>
+    public (string File, Rect2 Of)? Ground { set => _plot.Ground = value; }
 
     public void CloseBriefing() => _briefing.Close();
 
@@ -257,9 +358,11 @@ public partial class BattleHud : CanvasLayer
     public void ClosePause() { _pause.Close(); Paused?.Invoke(false); }
 
     /// <summary>Drop every banner, exchange, rising number and tip still waiting or showing, for a restart.</summary>
-    public void ClearFeedback() { _banner.Clear(); _tags.Clear(); _exchange.Clear(); HideTip(); }
+    public void ClearFeedback() { _banner.Clear(); _tags.Clear(); _tape.Clear(); _exchange.Clear(); HideTip(); }
 
-    public void ToggleLog() => _log.Toggle();
+    public void ToggleLog() { _log.Toggle(); _plot.Take(State); }
+
+    internal bool LogOpen => _log.Open;
 
     /// <summary>End every slide at once, for a picture.</summary>
     public void Settle() { foreach (var part in _parts) part.Settle(); }
@@ -296,6 +399,49 @@ public partial class BattleHud : CanvasLayer
     /// <summary>The range of the soldier in hand is wanted on the ground. A tap of Z switches it, and holding Z shows it for as long.</summary>
     public bool Ranging { get; set; }
 
+    /// <summary>
+    /// The picture is taken from behind his head. Helmet and shoulder then stand at the lower left and are part of what is seen, so nothing that can stand
+    /// elsewhere stands on them.
+    /// </summary>
+    public bool Shoulder
+    {
+        get => _shoulder;
+        set
+        {
+            if (_shoulder == value) return;
+            _shoulder = value;
+            foreach (var part in _parts) part.Dirty();
+        }
+    }
+
+    private bool _shoulder;
+
+    /// <summary>Where the helmet ends to the right, a little beyond how far it goes when he turns his head.</summary>
+    internal const float PastHelmet = 504f;
+
+    /// <summary>Behind whose head the camera is.</summary>
+    public string? Wearer { get; set; }
+
+    /// <summary>
+    /// What somebody's own head and shoulders cover of a picture taken from behind them, whole or a quarter. It is measured and not taken for granted: beside a
+    /// wall the camera looks over his other shoulder, and then he stands at the right.
+    /// </summary>
+    internal Rect2[] Helmet(Camera3D? camera, Rect2 at, string? who)
+    {
+        if (camera is null || who is null || (Locate?.Invoke(who) ?? State.Squad.FirstOrDefault(s => s.Id == who)?.At) is not { } top) return Array.Empty<Rect2>();
+        var across = camera.GlobalBasis.X;
+        return new[] { Of(-0.1f, 0.22f, 0.15f), Of(-0.36f, 0.4f, 0.27f) }.OfType<Rect2>().ToArray();
+
+        Rect2? Of(float high, float middle, float half)
+        {
+            if (!Put(camera, at, top + Vector3.Up * high, out var up) || !Put(camera, at, top + Vector3.Down * middle - across * half, out var left) || !Put(camera, at, top + Vector3.Down * middle + across * half, out var right)) return null;
+            return new Rect2(left.X, up.Y, right.X - left.X, Mathf.Max(1, at.End.Y - up.Y));
+        }
+    }
+
+    /// <summary>The same for the whole view, and nothing with the camera above.</summary>
+    internal Rect2[] Helmet(Vector2 screen) => Shoulder ? Helmet(Lens, new Rect2(Vector2.Zero, screen), Wearer ?? State.Squad.FirstOrDefault(s => s.Active)?.Id) : Array.Empty<Rect2>();
+
     private ulong _rangingSince;
 
     private void RangeKey(bool down)
@@ -313,8 +459,9 @@ public partial class BattleHud : CanvasLayer
     internal IEnumerable<Rect2> Furniture()
     {
         foreach (var part in _parts)
-            if (part is SoldierPanel or ActionBar or EndTurnButton or TargetPanel or ThrowPanel or ReactionPanel or TurnStrip or ClockPart or MissionLine or TipPart or RangeLegend or ExchangePart && part.Wanted && part.Home.Size.X > 0)
+            if (part is SoldierPanel or ActionBar or EndTurnButton or TargetPanel or ThrowPanel or ReactionPanel or SlateFoot or SlatePlot or SlateTape or TurnStrip or ClockPart or MissionLine or TipPart or RangeLegend or ExchangePart && part.Wanted && part.Home.Size.X > 0)
                 yield return part.Home.Grow(4);
+        if (HudStyle.Slate && _log.Wanted && _log.Reach.HasArea()) yield return _log.Reach.Grow(4);
     }
 
     internal void RaiseAction(string id) { if (State.Phase == HudPhase.Orders) ActionChosen?.Invoke(id); }
@@ -327,7 +474,16 @@ public partial class BattleHud : CanvasLayer
     }
 
     internal void RaiseConfirm() { if (State.Phase == HudPhase.Orders) Confirmed?.Invoke(); }
-    internal void RaiseEndTurn() { if (State.Phase == HudPhase.Orders && _sinceTurn > 0.3) { _sinceTurn = 0; EndTurnPressed?.Invoke(); } }
+    internal void RaiseEndTurn()
+    {
+        if (State.Phase == HudPhase.Busy && State.Soldier is { } him)
+        {
+            if (_ended == (him.Id, State.Round) || _asked != (him.Id, State.Round)) return;
+            _wished ??= (him.Id, State.Round, State.Enemies.Select(e => e.Id).ToHashSet());
+            _end.Dirty();
+        }
+        else if (State.Phase == HudPhase.Orders && _sinceTurn > 0.3) EndNow();
+    }
     internal void RaiseNext(int way) => NextTarget?.Invoke(way);
     internal void RaiseClick(string id) => UnitClicked?.Invoke(id);
 
@@ -352,12 +508,33 @@ public partial class BattleHud : CanvasLayer
 
     // ---- Input. All in one place, so that nothing on the screen takes a click it has no use for.
 
+    public override void _Notification(int what)
+    {
+        // Let go of in another window, a key is never told to have come up.
+        if (what == NotificationApplicationFocusOut) More = Elsewhere = false;
+    }
+
     public override void _Process(double delta)
     {
         using var part = Stalls.Of("hud");
         _sinceTurn += delta;
+        if (_worn != HudStyle.Slate) ChangeLook();
         if (!_pinned) Cursor = GetViewport().GetMousePosition();
         Hover();
+    }
+
+    private bool _worn = HudStyle.Slate;
+
+    /// <summary>The other look was chosen: every part takes its place and its colours again, whatever it says.</summary>
+    private void ChangeLook()
+    {
+        _worn = HudStyle.Slate;
+        foreach (var part in _parts)
+        {
+            if (part is HudScreen) part.Dirty(); else part.Take(State);
+            foreach (var child in part.GetChildren()) if (child is CanvasItem item) item.QueueRedraw();
+        }
+        LookChanged?.Invoke();
     }
 
     private (HudPart Part, HudZone? Zone)? Under(Vector2 at)
@@ -378,9 +555,11 @@ public partial class BattleHud : CanvasLayer
 
     private void Hover()
     {
-        var under = Under(Cursor);
+        if (_caught) Cursor = Middle;
+        var under = _caught ? null : Under(Cursor);
         foreach (var part in _parts) part.SetHot(under is { } u && u.Part == part ? u.Zone?.Id : null);
-        CursorOnInterface = under is { } on && (on.Part != _tags || on.Zone?.Click is null);
+        UnderCursor = under is { } what ? $"{what.Part.GetType().Name} {what.Zone?.Id}" : "nothing";
+        CursorOnInterface = under is { } on && (on.Part != _tags || on.Zone?.Click is null && !GroundMeant);
         var unit = under is { } v && v.Part is TagLayer or TurnStrip ? under?.Zone?.Id : null;
         if (unit != _hovered) UnitHovered?.Invoke(_hovered = unit);
         var react = under is { } w && w.Part == _reaction ? w.Zone?.Id : null;
@@ -421,6 +600,7 @@ public partial class BattleHud : CanvasLayer
 
     private void OnLeft(InputEventMouseButton button)
     {
+        if (_caught && !PageOpen) return;
         if (!_pinned) Cursor = button.Position;
         if (!button.Pressed) return;
         if (Under(Cursor) is not { } under) return;
@@ -461,6 +641,7 @@ public partial class BattleHud : CanvasLayer
     {
         var key = e.Keycode != Key.None ? e.Keycode : e.PhysicalKeycode;
         if (key == Key.Ctrl) { More = e.Pressed; return; }
+        if (key == Key.Shift) { Elsewhere = e.Pressed; return; }
         if (key == Key.Z && !e.Pressed) { RangeKey(false); return; }
         if (!e.Pressed || e.CtrlPressed || e.AltPressed || e.MetaPressed) return;
 
@@ -503,6 +684,7 @@ public partial class BattleHud : CanvasLayer
                 Used();
                 return;
         }
+        if (State.Phase == HudPhase.Busy && key == Key.Backspace) { RaiseEndTurn(); Used(); }
         if (State.Phase != HudPhase.Orders) return;
 
         switch (key)
@@ -516,6 +698,9 @@ public partial class BattleHud : CanvasLayer
             case Key.G: Pick(ActionKind.Grenade); break;
             case Key.T: Pick(ActionKind.Smoke); break;
             case Key.C: Pick(ActionKind.Crouch, ActionKind.Stand); break;
+            case Key.P: Pick(ActionKind.Pistol); break;
+            case Key.K: Pick(ActionKind.Knife); break;
+            case Key.N: Pick(ActionKind.Gas); break;
             case Key.V: Pick(ActionKind.Overwatch); break;
             case Key.B: Pick(ActionKind.Ambush); break;
             case Key.X: Pick(ActionKind.TakeCore, ActionKind.Use, ActionKind.Door, ActionKind.Leave); break;

@@ -14,7 +14,7 @@ namespace Hexcom.Game;
 /// </summary>
 /// <remarks>
 /// For pictures, after <c>--</c>: <c>--shot out.png</c>, <c>--focus x,z</c>, <c>--yaw</c>, <c>--pitch</c>, <c>--zoom</c>; or a free camera with
-/// <c>--eye x,y,z --at x,y,z --fov 40</c>. <c>--open main,barracks</c> takes roofs off, <c>--doors</c> opens doors, <c>--alarm</c>, <c>--break</c>, <c>--taken</c>,
+/// <c>--eye x,y,z --at x,y,z --fov 40</c>. <c>--above --off fog --size 2048x1288</c> is the briefing's picture from straight above, to be taken again when anything moves. <c>--open main,barracks</c> takes roofs off, <c>--doors</c> opens doors, <c>--open-door</c>, <c>--lock</c> and <c>--smash</c> do so to those named, <c>--sink</c> takes every frame of the walls going down, <c>--alarm</c>, <c>--break</c>, <c>--taken</c>,
 /// <c>--people</c> stands dummies at the places, <c>--foes</c> their soldiers beside every pod, <c>--size 1920x1080</c>. <c>--bench</c> draws at 3840 by 2160 with FSR at 0.67 off the screen and prints frame times. <c>--bake folder</c> paints the ground again from the scanned textures, to be done whenever anything in the outpost has moved; <c>--pack folder</c> and <c>--sky file</c> boil down the scanned models and the sky. <c>--batch file</c> takes a picture for each line of arguments in a file.
 /// </remarks>
 public partial class SiteDemo : Node3D
@@ -124,9 +124,21 @@ public partial class SiteDemo : Node3D
         if (Value("--eye") is { } eye)
         {
             var (e, a) = (Numbers(eye), Numbers(Value("--at") ?? "0,1,0"));
+            // Heights over the ground there, as a man's eyes are, and not over the yard.
+            if (Has("--stand")) (e[1], a[1]) = (e[1] + _view.HeightAt(e[0], e[2]), a[1] + _view.HeightAt(a[0], a[2]));
             _free = new Camera3D { Fov = Value("--fov") is { } f ? Numbers(f)[0] : 45, Near = 0.1f, Far = 9000 };
             _host.AddChild(_free);
             _free.LookAtFromPosition(new Vector3(e[0], e[1], e[2]), new Vector3(a[0], a[1], a[2]), Vector3.Up);
+            _free.Current = true;
+        }
+
+        if (Has("--above"))
+        {
+            var ground = Play.Papers.OnPhoto(site);
+            _free = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = ground.Size.Y, Near = 1f, Far = 400 };
+            _host.AddChild(_free);
+            var middle = ground.GetCenter();
+            _free.LookAtFromPosition(new Vector3(middle.X, 150, middle.Y), new Vector3(middle.X, 0, middle.Y), Vector3.Forward);
             _free.Current = true;
         }
 
@@ -138,6 +150,10 @@ public partial class SiteDemo : Node3D
         if (Has("--break")) foreach (var glass in site.Walls.Where(w => w.Matter == Matter.Glass)) _view.BreakGlass(glass.Id);
         if (Has("--taken")) _view.SetCoreTaken(true);
         if (Value("--hover") is { } hover) { _view.HoverDoor(hover); _view.HoverPlace(hover); }
+        foreach (var id in (Value("--lock") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)) _view.SetLock(id, true);
+        foreach (var id in (Value("--open-door") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)) _view.SetDoor(id, true, false);
+        foreach (var id in (Value("--smash") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)) _view.BreakGlass(id);
+        if (Value("--leaf") is { } leaf) _view.CutLeaf = Numbers(leaf)[0];
         _view.SetPower(!Has("--dark"));
         _view.Settle();
     }
@@ -179,6 +195,8 @@ public partial class SiteDemo : Node3D
     /// <summary>One thing off at a time, round and round in one run, so that whatever else the machine is doing falls on all of them alike.</summary>
     private List<(string Name, Action<bool> Switch, List<double> Times)>? _trials;
 
+    private readonly ShaderMaterial _nothing = new() { Shader = new Shader { Code = "shader_type spatial; render_mode unshaded; void vertex() { VERTEX = vec3(0.0); }" } };
+
     private void StartTrials()
     {
         List<Node> All(string type) => _view.FindChildren("*", type, true, false).ToList();
@@ -198,9 +216,19 @@ public partial class SiteDemo : Node3D
             ("no msaa", on => _bench!.Msaa3D = on ? Viewport.Msaa.Msaa2X : Viewport.Msaa.Disabled, new()),
             ("no ground", on => Show(Named("ground"), on), new()),
             ("no scrub or stones", on => Show(Named("s").Where(n => n.Name.ToString()[1] is 'c' or 't'), on), new()),
+            ("no turf", on => Show(Named("turf"), on), new()),
+            ("no grit", on => Show(Named("grit"), on), new()),
             ("no fences", on => Show(Named("fence"), on), new()),
             ("no beams", on => Show(Named("beam"), on), new()),
             ("no yard", on => Show(Named("yard"), on), new()),
+            ("no room lamps", on => _view.Mute = on ? null : "in-", new()),
+            ("no daylight in", on => _view.Mute = on ? null : "day-", new()),
+            ("no wear on walls", on => { foreach (var m in _view.Within) m.SetShaderParameter("weather", on ? 0.12f : 1f); }, new()),
+            ("no marks in rooms", on => { foreach (var part in _view.GetChildren().OfType<MeshInstance3D>().Where(p => p.Name.ToString().EndsWith("_in") || p.Name.ToString().StartsWith("room_"))) if (part.Mesh.GetSurfaceCount() > 1) part.SetSurfaceOverrideMaterial(1, on ? null : _nothing); }, new()),
+            ("no floors", on => Show(Named("floor"), on), new()),
+            ("no rooms at all", on => Show(_view.GetChildren().Where(n => n.Name.ToString().EndsWith("_in") || n.Name.ToString().StartsWith("room_")), on), new()),
+            ("no outdoors", on => Show(Named("ground").Concat(Named("yard")).Concat(Named("fence")).Concat(Named("s")).Where(n => n is VisualInstance3D), on), new()),
+            ("no panes", on => Show(Named("glass"), on), new()),
             ("no site", on => _view.Visible = on, new()),
         };
         _trials[0].Switch(false);
@@ -248,6 +276,15 @@ public partial class SiteDemo : Node3D
             return;
         }
         if (Value("--shot") is not { } path || _frame < 24) return;
+        if (Has("--sink"))
+        {
+            // Every frame while the walls come down round what is open: with --fixed-fps 60.
+            var opened = (Value("--open") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+            if (_frame is 24 or 50) foreach (var id in opened) _view.ShowInterior(id, _frame == 50);
+            if (_frame >= 48 && _frame < 74) GetViewport().GetTexture().GetImage().SavePng(path.Replace(".png", $"_{_frame - 48:00}.png"));
+            if (_frame == 76) GetTree().Quit();
+            return;
+        }
         GetViewport().GetTexture().GetImage().SavePng(path);
         GD.Print($"wrote {path}");
         if (_batch.Count > 0)

@@ -12,6 +12,9 @@ internal sealed record Spray(Stuff Stuff, int Count)
 {
     public float Spread { get; init; } = 0.5f;
     public bool Ring { get; init; }
+
+    /// <summary>1 keeps it level: to the sides and ahead, and nothing up or down.</summary>
+    public float Level { get; init; }
     public Vector2 Speed { get; init; } = new(1f, 4f);
     public Vector2 Life { get; init; } = new(0.3f, 0.8f);
     public float Drag { get; init; } = 1f;
@@ -21,6 +24,9 @@ internal sealed record Spray(Stuff Stuff, int Count)
     public float Bounce { get; init; } = 0.3f;
     public Vector2 Size { get; init; } = new(0.01f, 0.02f);
     public Color Tint { get; init; } = Colors.White;
+
+    /// <summary>How much of the colour of what was hit is in it, 0 to 1.</summary>
+    public float Painted { get; init; }
 
     // Sparks.
     public float Streak { get; init; } = 0.03f;
@@ -32,6 +38,9 @@ internal sealed record Spray(Stuff Stuff, int Count)
     public float Thick { get; init; } = 0.6f;
     public float Growth { get; init; } = 0.5f;
     public float SwellIn { get; init; } = 0.08f;
+
+    /// <summary>How much longer than wide it is, the way it flies: 0 is a round ball.</summary>
+    public float Drawn { get; init; }
     public float Heat { get; init; }
     public float Cooling { get; init; } = 6f;
 
@@ -89,6 +98,7 @@ internal sealed partial class Burst : MultiMeshInstance3D, IPiece
         look.SetShaderParameter("ahead", ahead.Normalized());
         look.SetShaderParameter("spread", spray.Spread);
         look.SetShaderParameter("ring", spray.Ring ? 1f : 0f);
+        look.SetShaderParameter("level", spray.Level);
         look.SetShaderParameter("speed", spray.Speed);
         look.SetShaderParameter("life", spray.Life);
         look.SetShaderParameter("drag", spray.Drag);
@@ -112,6 +122,7 @@ internal sealed partial class Burst : MultiMeshInstance3D, IPiece
                 look.SetShaderParameter("thick", spray.Thick);
                 look.SetShaderParameter("growth", spray.Growth);
                 look.SetShaderParameter("swell_in", spray.SwellIn);
+                look.SetShaderParameter("drawn", spray.Drawn);
                 look.SetShaderParameter("heat", spray.Heat);
                 look.SetShaderParameter("cooling", spray.Cooling);
                 break;
@@ -200,8 +211,10 @@ internal sealed partial class Flash : MeshInstance3D, IPiece
 internal sealed partial class Glow : OmniLight3D, IPiece
 {
     private float _age, _lasts, _power, _fade;
+    private bool _seen;
 
-    public Glow() { Visible = false; ShadowEnabled = false; }
+    // Not in the air of the rooms: that is smoothed over a dozen frames, and a flash of one frame would hang in it for all of them.
+    public Glow() { Visible = false; ShadowEnabled = false; LightVolumetricFogEnergy = 0f; }
 
     public void Begin(Vector3 at, Color tint, float power, float reach, float lasts, float fade = 2f, bool shadows = false)
     {
@@ -210,13 +223,15 @@ internal sealed partial class Glow : OmniLight3D, IPiece
         OmniRange = reach;
         OmniAttenuation = 1.3f;
         ShadowEnabled = shadows;
-        _power = power; _lasts = lasts; _fade = fade; _age = 0f;
+        _power = power; _lasts = lasts; _fade = fade; _age = 0f; _seen = false;
         LightEnergy = power;
         Visible = true;
     }
 
     public bool Tick(float delta)
     {
+        // Like the flash it belongs to: one frame at full strength, however short it is.
+        if (!_seen) return _seen = true;
         _age += delta;
         LightEnergy = _power * Mathf.Pow(Mathf.Max(0f, 1f - _age / _lasts), _fade);
         return _age < _lasts;
@@ -225,24 +240,25 @@ internal sealed partial class Glow : OmniLight3D, IPiece
     public void PutAway() { Visible = false; LightEnergy = 0f; }
 }
 
-/// <summary>A round in flight, or a beam and what is left of it.</summary>
+/// <summary>A round that burns, or a bolt, on its way: a short streak, there for one to three frames and leaving nothing.</summary>
 internal sealed partial class Streak : MeshInstance3D, IPiece
 {
     private static readonly QuadMesh Strip = new() { Size = Vector2.One, SubdivideDepth = 12 };
     private readonly ShaderMaterial _look = new() { Shader = Projector.Load("fx_streak") };
     private float _age, _lasts, _speed;
+    private bool _seen;
 
-    public Streak(Texture2D noise)
+    public Streak()
     {
         Mesh = Strip;
         MaterialOverride = _look;
-        _look.SetShaderParameter("noise", noise);
         CastShadow = ShadowCastingSetting.Off;
         CustomAabb = new Aabb(-Vector3.One * 150f, Vector3.One * 300f);
         Visible = false;
     }
 
-    public void Begin(int kind, Vector3 from, Vector3 to, float speed, float tail, float halfWidth, float power, float linger, Color tint)
+    /// <param name="lasts">Seconds from one end to the other.</param>
+    public void Begin(int kind, Vector3 from, Vector3 to, float lasts, float tail, float halfWidth, float power, Color tint)
     {
         GlobalPosition = from;
         _look.SetShaderParameter(Param.Kind, kind);
@@ -251,20 +267,19 @@ internal sealed partial class Streak : MeshInstance3D, IPiece
         _look.SetShaderParameter("tail", tail);
         _look.SetShaderParameter("half_width", halfWidth);
         _look.SetShaderParameter(Param.Power, power);
-        _look.SetShaderParameter("linger", linger);
         _look.SetShaderParameter(Param.Tint, tint);
         _look.SetShaderParameter(Param.Head, 0f);
-        _look.SetShaderParameter(Param.Age, 0f);
-        _speed = speed; _age = 0f;
-        _lasts = from.DistanceTo(to) / speed + Math.Max(linger, tail * 2f / speed);
+        _lasts = Math.Max(lasts, 0.001f);
+        _speed = from.DistanceTo(to) / _lasts; _age = 0f; _seen = false;
         Visible = true;
     }
 
     public bool Tick(float delta)
     {
-        _age += delta;
+        // Across a room it is there and gone between two frames: then it is seen once, on its way.
+        _age = _seen ? _age + delta : Math.Min(delta, _lasts * 0.65f);
+        _seen = true;
         _look.SetShaderParameter(Param.Head, _age * _speed);
-        _look.SetShaderParameter(Param.Age, _age);
         return _age < _lasts;
     }
 

@@ -11,7 +11,7 @@ namespace Hexcom.Game.SiteParts;
 internal static class Grass
 {
     /// <summary>Up to here every blade is drawn as it is bent, metres; a little short of it the simple ones begin.</summary>
-    public const float Near = 20f;
+    public const float Near = 16f;
 
     /// <param name="cuts">Pieces a blade is bent in: six where a soldier kneels in it, two from afar.</param>
     /// <param name="spread">How far from the middle the outermost blades are rooted.</param>

@@ -24,7 +24,17 @@ public sealed class Actor
     public float Wanted { get; set; }
 
     public float Bearing { get; set; }
+
+    /// <summary>Set while he is turned by a key: he goes round evenly over all the slices of it, and not each at once.</summary>
+    public EvenTurn? Even { get; set; }
+
+    /// <summary>The key is down and he can pay for more: he does not slow down between two slices.</summary>
+    public bool TurnsOn { get; set; }
     public bool Crouched { get; set; }
+
+    /// <summary>The friend he squeezes past on this step, as the rules have it, and on which side of him.</summary>
+    public int? Passes { get; set; }
+    public bool PassesRight { get; set; }
     public bool Down { get; set; }
 
     /// <summary>Metres a second over the screen, as the last step had it.</summary>
@@ -39,6 +49,15 @@ public sealed class Actor
     public int Aims { get; set; }
 
     public Showing Showing { get; set; } = Showing.Hidden;
+
+    /// <summary>He is getting over something with nothing above it: not through a window, where a lens that rises is in the lintel.</summary>
+    public bool Climbs { get; set; }
+
+    /// <summary>The window he is getting through, or null.</summary>
+    public Crossing? Through { get; set; }
+
+    /// <summary>He has somebody by the throat: seen with him, his own back would hide it.</summary>
+    public bool Grips { get; set; }
 
     /// <summary>A step has him in the picture whatever the contacts say, until it ends.</summary>
     public bool Held { get; set; }
@@ -56,9 +75,17 @@ public sealed partial class Cast : Node3D
     private readonly Footing _footing;
     private readonly Func<int, Side, Role?, IFigure> _make;
     private int _lit = -1;
+    private readonly Berths _berths;
 
-    public Cast(Stage stage, Footing footing, Func<int, Side, Role?, IFigure> make)
+    /// <summary>For checks.</summary>
+    internal Berths Berths => _berths;
+
+    /// <summary>Somebody goes down, or lies there already.</summary>
+    public event Action<Actor, bool>? Fell;
+
+    public Cast(Stage stage, Footing footing, Func<int, Side, Role?, IFigure> make, Solids? solids = null)
     {
+        _berths = new Berths(solids);
         Name = "Cast";
         _stage = stage;
         _footing = footing;
@@ -71,6 +98,13 @@ public sealed partial class Cast : Node3D
 
     public Actor? Of(int id) => _actors.TryGetValue(id, out var a) ? a : null;
 
+    /// <summary>Tells a figure about the others near him; also the new one of an enemy who has been made out.</summary>
+    private void Acquaint(Actor actor)
+    {
+        actor.Figure.Beside = () => Near(actor);
+        if (actor.Figure is SoldierFigure man) man.Among(at => _berths.Depth(actor, at), _berths);
+    }
+
     /// <summary>The figure for somebody, made if he has none yet.</summary>
     public Actor Need(int id, Vector3 feet, float bearing)
     {
@@ -81,7 +115,7 @@ public sealed partial class Cast : Node3D
         var role = own?.Role ?? _stage.Best(id)?.Mind.Role;
         actor = new Actor { Id = id, Side = side, Role = role, Figure = _make(id, side, role), Feet = feet, Bearing = bearing, Wanted = bearing };
         _actors[id] = actor;
-        actor.Figure.Beside = () => Near(actor);
+        Acquaint(actor);
         AddChild(actor.Figure.Node);
         actor.Figure.Show(Showing.Hidden, 0f);
         actor.Figure.Drive(feet, bearing, 0f, false, 0);
@@ -133,7 +167,7 @@ public sealed partial class Cast : Node3D
     public static bool Drawn(Contact contact) => contact.InView && contact.Rung >= Rung.Alerted;
 
     /// <summary>How each should be drawn now. Cheap: called whenever the stage changed.</summary>
-    public void Look()
+    public void Look(bool atOnce = false)
     {
         using var part = Stalls.Of("cast.look");
         foreach (var actor in _actors.Values.ToList())
@@ -142,16 +176,17 @@ public sealed partial class Cast : Node3D
             actor.Figure.Feel(actor.Side == Side.Player
                 ? _stage.Fighting ? Alertness.Combat : Alertness.Alert
                 : _stage.Best(actor.Id)?.Mind.Alertness ?? Alertness.Wary);
+            actor.Figure.OnWatch = _stage.OwnOf(actor.Id) is { Held: not null };
             var how = How(actor);
             if (how == actor.Showing) continue;
-            actor.Figure.Show(how, how == Showing.Hidden && actor.Side == Side.Player ? 0.8f : FadeSeconds / Speed);
+            actor.Figure.Show(how, atOnce ? 0f : how == Showing.Hidden && actor.Side == Side.Player ? 0.8f : FadeSeconds / Speed);
             actor.Showing = how;
             // The sign of a man out of sight comes up as his figure goes, not with whatever happens next.
             _stage.Touch();
         }
     }
 
-    /// <summary>With the camera behind one of ours: whose eyes what is solid in the picture is seen with. Null for whoever's turn it is.</summary>
+    /// <summary>With the camera behind one of ours: who sees what is in the picture. Whom he does not see himself is not in it. Null for the squad together.</summary>
     public int? Eyes
     {
         get => _eyes;
@@ -159,7 +194,8 @@ public sealed partial class Cast : Node3D
         {
             if (_eyes == value) return;
             _eyes = value;
-            Look();
+            Look(true);
+            _stage.Touch();
         }
     }
 
@@ -170,8 +206,9 @@ public sealed partial class Cast : Node3D
         if (_stage.OwnOf(actor.Id) is { } own) return own.Left ? Showing.Hidden : Showing.Solid;
         if (actor.Down) return Showing.Solid;
         var known = _stage.Best(actor.Id) is { } best && Drawn(best);
-        if (Eyes is { } eyes && (known || actor.Held)) return _stage.ContactOf(eyes, actor.Id) is { InView: true } ? Showing.Solid : Showing.Faint;
+        if (Eyes is { } eyes) return (known || actor.Held) && _stage.ContactOf(eyes, actor.Id) is { InView: true } ? Showing.Solid : Showing.Hidden;
         if (actor.Held) return Showing.Solid;
+        if (_views is not null) return known ? Showing.Solid : Showing.Hidden;
         if (!known) return Showing.Hidden;
 
         // On the enemy's turn the player sees whatever any of ours sees; on ours it matters who.
@@ -187,17 +224,28 @@ public sealed partial class Cast : Node3D
         actor.Figure.Node.QueueFree();
         actor.Role = role;
         actor.Figure = _make(actor.Id, actor.Side, role);
+        Acquaint(actor);
         AddChild(actor.Figure.Node);
         actor.Figure.Drive(actor.Feet, actor.Bearing, 0f, actor.Crouched, 0);
         actor.Figure.Show(actor.Showing, 0f);
         actor.Aiming = false;
     }
 
-    public void Drop(Actor actor, Vector3 from, bool atOnce)
+    /// <param name="at">Where on him it hit, if that is known.</param>
+    /// <param name="blast">How near it burst, 0 to 1; 0 for a round.</param>
+    public void Drop(Actor actor, Vector3 from, bool atOnce, Vector3? at = null, float blast = 0)
     {
         if (actor.Down) return;
         actor.Down = true;
-        actor.Figure.Fall(from, atOnce);
+        actor.Figure.Fall(from, atOnce, at, blast);
+        Fell?.Invoke(actor, atOnce);
+    }
+
+    /// <summary>He goes down in somebody's arms: the two figures see to it, and nobody tells him any more where to stand.</summary>
+    public void Taken(Actor actor)
+    {
+        actor.Down = true;
+        Fell?.Invoke(actor, false);
     }
 
     /// <summary>The two whom the shot in the player's hand has leaning: whoever would fire it, and the one whose head is all there is to hit.</summary>
@@ -246,14 +294,17 @@ public sealed partial class Cast : Node3D
         using var part = Stalls.Of("cast");
         var frame = Engine.GetProcessFrames();
         EndPoses(delta);
+        _berths.Look(_actors.Values, frame, (float)delta);
         foreach (var actor in _actors.Values)
         {
             actor.Figure.Speed = Speed;
             var turn = Bearings.Difference(actor.Bearing, actor.Wanted);
             var most = TurnRate * Speed * (float)delta;
-            actor.Bearing = Mathf.PosMod(actor.Bearing + Mathf.Clamp(turn, -most, most), 360f);
+            var by = actor.Even?.Step(turn, actor.TurnsOn, (float)delta * Mathf.Max(1f, Speed / 2f)) ?? Mathf.Clamp(turn, -most, most);
+            actor.Bearing = Mathf.PosMod(actor.Bearing + by, 360f);
             var moving = frame - actor.MovedOn <= 1;
             if (actor.Down) continue;
+            actor.Figure.WillFace(actor.Wanted);
             actor.Figure.Drive(actor.Feet, actor.Bearing, moving ? actor.Pace : 0f, actor.Crouched, delta);
         }
     }
@@ -262,13 +313,14 @@ public sealed partial class Cast : Node3D
     public Actor? Near(Vector3 at) => _actors.Values.FirstOrDefault(a => !a.Down && a.Showing != Showing.Hidden && a.Feet.DistanceTo(at) < 0.4f);
 
     /// <summary>Whoever is drawn under a ray, nearest first: a man is taken as an upright cylinder a little wider than he is.</summary>
-    public Actor? Under(Vector3 origin, Vector3 direction, bool standingOnly = true)
+    /// <param name="limit">Something solid is in the way from there on.</param>
+    public Actor? Under(Vector3 origin, Vector3 direction, bool standingOnly = true, float limit = float.MaxValue, float slack = 0f)
     {
         Actor? best = null;
-        var nearest = float.MaxValue;
+        var nearest = limit;
         foreach (var actor in _actors.Values)
         {
-            if (actor.Showing == Showing.Hidden || (standingOnly && actor.Down)) continue;
+            if (actor.Showing == Showing.Hidden || (standingOnly && actor.Down) || actor.Id == Eyes) continue;
 
             var top = actor.Crouched ? 1.25f : 1.85f;
             // Where he is drawn, which beside a wall or leaning is not quite where he belongs.
@@ -276,7 +328,8 @@ public sealed partial class Cast : Node3D
             var points = Geometry3D.GetClosestPointsBetweenSegments(origin, origin + direction * 600f, feet + Vector3.Up * 0.35f, feet + Vector3.Up * (top - 0.25f));
             var gap = points[0].DistanceTo(points[1]);
             var along = origin.DistanceTo(points[0]);
-            if (gap > 0.42f || along >= nearest) continue;
+            // By the dot in the middle it is a hand's breadth easier far off, where a man is no wider than a finger.
+            if (gap > Mathf.Max(0.42f, slack * along) || along >= nearest) continue;
             nearest = along;
             best = actor;
         }

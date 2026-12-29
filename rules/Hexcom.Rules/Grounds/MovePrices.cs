@@ -31,6 +31,9 @@ public sealed record MovePrices
 
     public double At(Battles.Gait gait) => gait switch { Battles.Gait.Run => Run, Battles.Gait.Crouched => Crouched, _ => Walk };
 
+    /// <summary>What everybody pays for every metre against the prices here, before his own rates. 1.15 was tried against running through, together with the longer work at the core: the careful bot then won 59 of 160 instead of 90. Not tried alone.</summary>
+    public double Stride { get; init; } = 1;
+
     /// <summary>What a stride costs whoever carries the core against anybody else. On trial: 1 is no heavier than nothing.</summary>
     public double Carrying { get; init; } = 1;
 

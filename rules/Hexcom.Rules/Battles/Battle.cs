@@ -257,6 +257,7 @@ public sealed partial class Battle
 
         Note(new TurnBegan(soldier.Id), Audience(soldier));
         if (Overcome(soldier)) return;
+        LetGo(soldier);
         CoolDown(soldier);
         FinishWhatHeWasAt(soldier);
         if (!soldier.InPlay) return;

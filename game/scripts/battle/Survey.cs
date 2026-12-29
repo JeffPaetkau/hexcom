@@ -21,12 +21,20 @@ public sealed class Survey
 
     private readonly SideView _view;
     private readonly Dictionary<Order, OrderPlan> _plans = new();
+    private readonly Dictionary<(Hex, ThrowOrder), OrderPlan> _throws = new();
+    private readonly Dictionary<(string, GrenadeKind), OrderPlan> _throwsIn = new();
     private readonly Dictionary<(Hex, Stance), HexReport> _reports = new();
     private Reach? _reach;
     private List<Barrier> _tall = new();
     private int _tallOf = -1;
 
-    public Survey(SideView view) => _view = view;
+    /// <summary>Made while the battle has not begun: what is asked of the ground itself is asked now, for later the rules may be thinking on it on their own thread.</summary>
+    public Survey(SideView view)
+    {
+        _view = view;
+        foreach (var hex in view.Field.Standable()) if (view.ExitAt(hex) is { } exit) _exits[hex] = exit;
+        _outs = _exits.GroupBy(e => e.Value.Id).ToDictionary(e => e.Key, e => e.Select(o => view.Field.Stand(o.Key).Plan).ToList());
+    }
 
     public Soldier? Active => _view.Active;
 
@@ -40,6 +48,16 @@ public sealed class Survey
     /// </summary>
     public void Prepare()
     {
+        _ahead = true;
+        try { Foresee(); }
+        finally { _ahead = false; }
+    }
+
+    /// <summary>Nobody waits for what is asked ahead, so it does not count among the slow answers.</summary>
+    private bool _ahead;
+
+    private void Foresee()
+    {
         Forget();
         _for = _view.LogLength;
         if (Active is not { } me) return;
@@ -47,9 +65,19 @@ public sealed class Survey
         Report(me.Hex, me.Stance);
         Plan(new EndTurnOrder());
         foreach (var order in OnTheBar(me)) Plan(order);
+        // The first place out of reach costs several milliseconds after every order, and all others nothing.
+        foreach (var place in _view.Field.Site.Places)
+            if (place.At.Hex() is var far && !Reach!.Contains(far) && _view.Field.CanStand(far))
+            {
+                Plan(new MoveOrder(far, Gait));
+                break;
+            }
         foreach (var contact in _view.ContactsOf(me.Id))
             if (contact.InView && contact.Rung >= Rung.Alerted)
-                foreach (var mode in me.Weapon.Modes) Plan(new FireOrder(contact.Subject, mode.Name));
+            {
+                foreach (var mode in me.Main.Modes) Plan(Intent.Rifle(me, contact.Subject, mode));
+                Beside(contact.Subject, contact.Place);
+            }
     }
 
     /// <summary>What the row of buttons asks about whatever the cursor is on.</summary>
@@ -59,6 +87,7 @@ public sealed class Survey
         yield return new ArmAmbushOrder(me.Facing, Intent.FirstArc);
         if (me.Grenades > 0) yield return new ThrowOrder(me.Hex);
         if (me.Smokes > 0) yield return new ThrowOrder(me.Hex, GrenadeKind.Smoke);
+        if (me.Gases > 0) yield return new ThrowOrder(me.Hex, GrenadeKind.Gas);
         yield return new ReadyWeaponOrder();
         yield return new StanceOrder(me.Stance == Stance.Standing ? Stance.Crouching : Stance.Standing);
         yield return new CallOrder();
@@ -80,12 +109,35 @@ public sealed class Survey
     public void Forget()
     {
         _plans.Clear();
+        _throws.Clear();
+        _throwsIn.Clear();
         _reports.Clear();
         _reach = null;
     }
 
     /// <summary>He goes as he stands: a crouching soldier creeps.</summary>
-    public Gait Gait => Active?.Stance == Stance.Crouching ? Gait.Crouched : Gait.Walk;
+    public Gait Gait => Active is not { } me ? Gait.Walk : _paces.TryGetValue(me.Id, out var p) && p.At == me.Stance ? p.Pace : me.Stance == Stance.Crouching ? Gait.Crouched : p.Upright is { } up ? up : Gait.Walk;
+
+    /// <summary>The pace chosen for each of ours, and how he stood then: when he has ducked or got up since, he goes as he stands.</summary>
+    private readonly Dictionary<int, (Gait Pace, Stance At, Gait? Upright)> _paces = new();
+
+    public void SetPace(Gait pace)
+    {
+        if (Active is not { } me) return;
+        _paces[me.Id] = (pace, me.Stance, pace == Gait.Crouched ? _paces.GetValueOrDefault(me.Id).Upright : pace);
+        _reach = null;
+    }
+
+    /// <summary>He is told to duck or to get up: from then on he goes as he stands.</summary>
+    public void KeepPace()
+    {
+        if (Active is { } me && _paces.TryGetValue(me.Id, out var p)) _paces[me.Id] = p with { At = me.Stance == Stance.Standing ? Stance.Crouching : Stance.Standing, Pace = me.Stance == Stance.Standing ? Gait.Crouched : p.Upright ?? Gait.Walk };
+    }
+
+    /// <summary>How often a man may fire out of turn before his own next turn; 0 for as often as he can pay for.</summary>
+    public double FrontArc => _view.Rules.Noticing.FrontArc;
+
+    public int ShotsBetweenTurns => _view.Rules.Reactions.ShotsBetweenTurns;
 
     /// <summary>Within this distance nobody misses.</summary>
     public double Adjacent => _view.Rules.Shooting.Adjacent;
@@ -96,8 +148,76 @@ public sealed class Survey
 
     public Reach? Reach => Active is { } a ? _reach ??= Timed("reach", () => _view.Reach(a, Gait)) : null;
 
+    /// <summary>The best place behind a door for what he has in his hand. Many places are tried for it, so it is asked once and kept like the rest.</summary>
+    public OrderPlan ThrowIn(string door, GrenadeKind kind)
+        => _throwsIn.TryGetValue((door, kind), out var plan) ? plan : _throwsIn[(door, kind)] = Told(Timed("throw in", () => _view.BestThrowIn(door, kind)));
+
+    /// <summary>The shut doors he can reach from where he stands, the nearest first.</summary>
+    public IReadOnlyList<Door> ShutDoors()
+    {
+        if (Active is not { } me) return Array.Empty<Door>();
+        var feet = _view.Field.Stand(me.Hex).Plan;
+        return _view.Field.Site.Doors.Where(d => !_view.Field.IsOpen(d.Id) && _view.Field.ToDoor(d.Id, feet) <= _view.Rules.Mission.Reach).OrderBy(d => _view.Field.ToDoor(d.Id, feet)).ToList();
+    }
+
     public OrderPlan Plan(Order order)
-        => _plans.TryGetValue(order, out var plan) ? plan : _plans[order] = Timed(order.GetType().Name, () => _view.Plan(order));
+        => _plans.TryGetValue(order, out var plan) ? plan : _plans[order] = Told(Timed(order.GetType().Name, () => _view.Plan(order)));
+
+    // ---- the quiet ways
+
+    public QuietRules Quiet => _view.Rules.Quiet;
+
+    /// <summary>Everybody of theirs stands in the order of play, found or not.</summary>
+    public bool StripComplete => _view.StripComplete;
+
+    /// <summary>How far off somebody going at that pace is heard, metres.</summary>
+    public double HeardAt(Gait pace) => _view.Rules.Noise.Of(pace);
+
+    /// <summary>Whoever in view could still be stopped at something.</summary>
+    public IReadOnlyList<Pressing> Pressing => _view.Pressing;
+
+    public int KnifeCost(Soldier me) => me.Stats.Costs.Handle(Quiet.KnifeAp);
+
+    /// <summary>
+    /// The places beside somebody that he can walk to now, the best first: those where the man would not notice him on the way or there, as far as the squad can
+    /// tell, and of them the nearest.
+    /// </summary>
+    public IReadOnlyList<(Hex At, OrderPlan Walk, bool Unseen)> Beside(int target, Hex at)
+    {
+        if (Active is not { } me || Reach is not { } reach) return Array.Empty<(Hex, OrderPlan, bool)>();
+        return Enumerable.Range(0, 6).Select(at.Neighbour).Where(h => h != me.Hex && reach.Contains(h)).Select(h => (At: h, Walk: Plan(new MoveOrder(h, Gait)))).Where(p => p.Walk.Allowed)
+            .Select(p => (p.At, p.Walk, Unseen: !p.Walk.Witnesses.Any(w => w.Enemy == target && w.After > w.Before))).OrderByDescending(p => p.Unseen).ThenBy(p => p.Walk.Cost).ToList();
+    }
+
+    /// <summary>A throw from a hex he could walk to, standing there as he stands now.</summary>
+    public OrderPlan ThrowFrom(Hex hex, ThrowOrder toss)
+        => _throws.TryGetValue((hex, toss), out var plan) ? plan
+            : _throws[(hex, toss)] = Told(Timed("throw from there", () => _view.ThrowFrom(Active!, hex, Active!.Stance, toss.At, toss.Kind)));
+
+    /// <summary>Where only points are lacking it is said how many. A way too far says so itself.</summary>
+    private static OrderPlan Told(OrderPlan plan) => plan is { Allowed: false, Far: null, Short: > 0, Order: not LeaveOrder } ? plan with { Refusal = Short(plan.Short) } : plan;
+
+    /// <summary>Which way out one can leave by from there, or null. The one place that is asked, for the area on the ground as for the words, so that they never differ.</summary>
+    public Rules.Sites.Place? WayOut(Hex hex) => _exits.GetValueOrDefault(hex);
+
+    private readonly Dictionary<Hex, Rules.Sites.Place> _exits = new();
+
+    private readonly Dictionary<string, List<Rules.Sites.Point>> _outs;
+
+    /// <summary>All the ground a way out covers, by the middles of its hexes. It is the same for the whole raid.</summary>
+    public IReadOnlyList<Rules.Sites.Point> GroundOf(Rules.Sites.Place exit) => _outs.TryGetValue(exit.Id, out var ground) ? ground : Array.Empty<Rules.Sites.Point>();
+
+    /// <summary>How far that is outside a way out, in metres; about 0 inside.</summary>
+    public double Outside(Rules.Sites.Place exit, Rules.Sites.Point at) => GroundOf(exit) is { Count: > 0 } ground ? ground.Min(o => o.DistanceTo(at)) : double.MaxValue;
+
+    /// <summary>
+    /// Whether the way out is anybody's business yet: once we have what we came for, or when one of ours comes near it. Not in the first round, since they
+    /// begin beside one.
+    /// </summary>
+    public bool WayOutMatters(Rules.Sites.Place exit, MissionState mission, int round, IEnumerable<Hex> own)
+        => mission.Core is CoreState.Carried or CoreState.Out || round > 1 && own.Any(o => Outside(exit, _view.Field.Stand(o).Plan) <= 20);
+
+    public static string Short(int points) => points == 1 ? "1 point short" : $"{points} points short";
 
     public HexReport Report(Hex hex, Stance stance)
         => _reports.TryGetValue((hex, stance), out var report) ? report : _reports[(hex, stance)] = Timed("report", () => _view.Report(hex, stance));
@@ -108,7 +228,7 @@ public sealed class Survey
         var start = System.Diagnostics.Stopwatch.GetTimestamp();
         var answer = ask();
         var took = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-        if (took > Slowest) (Slowest, SlowestWas) = (took, what);
+        if (!_ahead && took > Slowest) (Slowest, SlowestWas) = (took, what);
         return answer;
     }
 

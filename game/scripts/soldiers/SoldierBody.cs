@@ -11,7 +11,7 @@ internal sealed class SoldierBody
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Material> Materials = new();
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Mesh> Meshes = new();
 
-    private readonly Hands? _hands;
+    private readonly Hands _hands;
     private readonly Skeleton3D _skeleton;
     private readonly Morgan? _morgan;
     private readonly MeshInstance3D _figure, _gun;
@@ -24,28 +24,18 @@ internal sealed class SoldierBody
     public SoldierBody(Node3D owner, SoldierLook look, WeaponSpec weapon)
     {
         _look = look;
-        _morgan = Morgan.Plays(look) ? new Morgan() : null;
-        _skeleton = _morgan?.Skeleton ?? Rig.Build();
+        _skeleton = Rig.Build();
         owner.AddChild(_skeleton);
-        Mesh? man = _morgan != null ? null : Fitting.Man(look.Outfit, Folder + "man_" + look.Outfit + ".res"), gun = _morgan != null ? null : Load("gun_" + weapon.Asset);
-        if (_morgan != null)
-        {
-            _figure = _morgan.Worn;
-            _gun = _morgan.Rifle;
-            Parts = _morgan.Solid;
-        }
-        else
-        {
-            _figure = new MeshInstance3D { Name = "Figure", Mesh = man ?? Placeholder.Body(look), Skin = Rig.BuildSkin() };
-            _hands = new Hands(weapon);
-            Hands.Grow(_skeleton, _figure.Skin);
-            Knees(_skeleton, _figure.Skin);
-            _skeleton.AddChild(_figure);
-            _figure.Skeleton = new NodePath("..");
-            _gun = new MeshInstance3D { Name = "Weapon", Mesh = gun ?? Placeholder.Gun(weapon) };
-            Parts = new[] { _figure, _gun };
-        }
-
+        Mesh? man = Fitting.Man(look.Outfit, Folder + "man_" + look.Outfit + ".res"), gun = Load("gun_" + weapon.Asset);
+        _figure = new MeshInstance3D { Name = "Figure", Mesh = man ?? Placeholder.Body(look), Skin = Rig.BuildSkin() };
+        _hands = new Hands(weapon);
+        Hands.Grow(_skeleton, _figure.Skin);
+        Knees(_skeleton, _figure.Skin);
+        _skeleton.AddChild(_figure);
+        _figure.Skeleton = new NodePath("..");
+        _gun = new MeshInstance3D { Name = "Weapon", Mesh = gun ?? Placeholder.Gun(weapon) };
+        _morgan = Morgan.Plays(look) ? new Morgan(_skeleton) : null;
+        Parts = _morgan == null ? new[] { _figure, _gun } : new[] { _figure, _gun, _morgan.Solid[0], _morgan.Solid[1] };
         owner.AddChild(_gun);
         _under = new MeshInstance3D
         {
@@ -53,7 +43,7 @@ internal sealed class SoldierBody
         };
         owner.AddChild(_under);
         for (int i = 0; man != null && i < man.GetSurfaceCount(); i++) _figure.SetSurfaceOverrideMaterial(i, Solid(i == 0 ? "worn" : "kit", look.Faction));
-        if (gun != null) _gun.SetSurfaceOverrideMaterial(0, Solid(weapon.Kind == WeaponKind.ServiceRifle ? "rifle" : "weapons", look.Faction));
+        if (gun != null) _gun.SetSurfaceOverrideMaterial(0, Solid(weapon.Kind is WeaponKind.SquadRifle or WeaponKind.GuardRifle ? "rifles" : "weapons", look.Faction));
         // No two suits come off the bolt alike, or have been washed and crawled in as often.
         _figure.SetInstanceShaderParameter("cut", new Vector2(look.Chance(2), look.Chance(3)));
         _figure.SetInstanceShaderParameter("dusty", 0.25f + 0.75f * look.Chance(4));
@@ -85,10 +75,21 @@ internal sealed class SoldierBody
     /// <summary>What takes every way of showing him. Hair and eyes only come and go with the solid man.</summary>
     private MeshInstance3D[] Parts { get; }
 
+    /// <summary>Something small in his right fist, its long side across the palm with the far end at the thumb.</summary>
+    public Node3D Hold(int bone, Mesh what)
+    {
+        var hang = new BoneAttachment3D { BoneName = Rig.Names[bone] };
+        _skeleton.AddChild(hang);
+        Transform3D palm = Rig.PalmR;
+        var across = new Basis(palm.Basis.Y, palm.Basis.Z, palm.Basis.X);
+        hang.AddChild(new MeshInstance3D { Mesh = what, Transform = new Transform3D(across, palm.Origin - Rig.Rest[bone] + palm.Basis.Z * 0.022f) });
+        return hang;
+    }
+
     /// <summary>His clothes and all, for measuring.</summary>
     internal MeshInstance3D Figure => _figure;
     internal MeshInstance3D Gun => _gun;
-    internal MeshInstance3D Face => _morgan == null ? _figure : _morgan.Solid[2];
+    internal MeshInstance3D Face => _morgan == null ? _figure : _morgan.Solid[0];
 
     public SoldierHighlight Mode { get; private set; }
 
@@ -98,20 +99,20 @@ internal sealed class SoldierBody
     /// <param name="ground">Height of the floor under him in his own space: not 0 when he is on a ladder or over a wall.</param>
     public void Write(PoseSolver solver, Transform3D gun, float ground)
     {
-        if (_morgan != null) _morgan.Write(solver);
-        else
+        solver.Write(_skeleton);
+        _hands.Write(_skeleton, solver.OpenL, solver.OpenR, solver.Press);
+        _morgan?.Write(solver);
+        for (int side = 0; side < 2; side++)
         {
-            solver.Write(_skeleton);
-            _hands!.Write(_skeleton, solver.OpenL, solver.OpenR, solver.Press);
-            for (int side = 0; side < 2; side++)
-            {
-                (int thigh, int shin) = side == 0 ? (Rig.ThighL, Rig.ShinL) : (Rig.ThighR, Rig.ShinR);
-                Quaternion half = Quaternion.Identity.Slerp((solver.Turns[thigh].Transposed() * solver.Turns[shin]).Orthonormalized().GetRotationQuaternion(), 0.5f);
-                if (!PoseSolver.Same(half, _knees[side])) _skeleton.SetBonePoseRotation(Knee + side, _knees[side] = half);
-            }
+            (int thigh, int shin) = side == 0 ? (Rig.ThighL, Rig.ShinL) : (Rig.ThighR, Rig.ShinR);
+            Quaternion half = Quaternion.Identity.Slerp((solver.Turns[thigh].Transposed() * solver.Turns[shin]).Orthonormalized().GetRotationQuaternion(), 0.5f);
+            if (PoseSolver.Same(half, _knees[side])) continue;
+            _skeleton.SetBonePoseRotation(Knee + side, _knees[side] = half);
+            // Cloth flattens over a bent knee, and the pad lies on it: as much nearer to the joint as the bend is sharp.
+            _skeleton.SetBonePosePosition(Knee + side, Rig.Rest[shin] - Rig.Rest[thigh] + half * new Vector3(0, 0, 0.2f * (1 - Mathf.Abs(half.W))));
         }
 
-        if (Lively && _morgan == null && _figure.IsInsideTree()) Live(solver);
+        if (Lively && _figure.IsInsideTree()) Live(solver);
         _gun.Transform = gun;
         _under.Position = new Vector3(0, ground + 0.012f, 0);
         if (Slope != _slope) _under.SetInstanceShaderParameter(SlopeName, _slope = Slope);
@@ -131,8 +132,8 @@ internal sealed class SoldierBody
         }
     }
 
-    /// <summary>Off until it is cheap enough: <c>--lively</c> turns it on.</summary>
-    private static readonly bool Lively = OS.GetCmdlineUserArgs().Contains("--lively");
+    /// <summary><c>--rigid</c> turns it off, to see what it costs.</summary>
+    private static readonly bool Lively = !OS.GetCmdlineUserArgs().Contains("--rigid");
 
     /// <summary>What hangs on him swings a little behind him, and his cloth folds where he bends. One spring for the whole man: his pouches need no bones.</summary>
     private void Live(PoseSolver solver)
@@ -161,6 +162,16 @@ internal sealed class SoldierBody
         if ((bend - _bend).LengthSquared() > 4e-4f) _figure.SetInstanceShaderParameter(BendName, _bend = bend);
 
         float Bent(int from, int joint, int end) => Mathf.Clamp((solver.Joints[joint] - solver.Joints[from]).AngleTo(solver.Joints[end] - solver.Joints[joint]) / 1.9f, 0, 1);
+    }
+
+    private readonly Vector4[] _soaked = new Vector4[2];
+    private static readonly StringName[] SoakNames = { "soaked", "soaked2" };
+
+    /// <summary>Where his cloth is wet, in his own space, and how far.</summary>
+    public void Soak(int which, Vector4 stain)
+    {
+        if ((stain - _soaked[which]).LengthSquared() < 1e-7f) return;
+        _figure.SetInstanceShaderParameter(SoakNames[which], _soaked[which] = stain);
     }
 
     // Three swings a second, dying within two of them.
@@ -192,7 +203,7 @@ internal sealed class SoldierBody
         }
 
         _morgan?.ShowFine(mode == SoldierHighlight.None, 1 - _fade * _shown);
-        _under.Visible = mode == SoldierHighlight.None;
+        _under.Visible = mode == SoldierHighlight.None && _fade * _shown > 0.5f;
         if (_core != null) _core.Visible = mode == SoldierHighlight.None;
         if (seconds <= 0) return;
         _shown = 0; _shownRate = 1 / seconds;
@@ -219,13 +230,13 @@ internal sealed class SoldierBody
     {
         if (!core) { _core?.QueueFree(); _core = null; return; }
         if (_core != null) return;
-        var hang = new BoneAttachment3D { BoneName = _morgan != null ? "spine04" : "Spine" };
+        var hang = new BoneAttachment3D { BoneName = "Spine" };
         _skeleton.AddChild(hang);
         _core = hang;
         var shell = new StandardMaterial3D { AlbedoColor = new Color(0.30f, 0.31f, 0.27f), Metallic = 0.2f, Roughness = 0.62f };
         var strap = new StandardMaterial3D { AlbedoColor = Webbing(_look.Faction).Darkened(0.35f), Roughness = 0.95f, MetallicSpecular = 0.2f };
         var lamp = new StandardMaterial3D { AlbedoColor = new Color(0.55f, 0.62f, 0.50f), EmissionEnabled = true, Emission = new Color(0.62f, 0.85f, 0.55f), EmissionEnergyMultiplier = 0.8f };
-        Vector3 at = _morgan != null || _look.Faction == Faction.Squad ? new(0, 0.045f, 0.195f) : new(0, 0.005f, 0.165f);
+        Vector3 at = _look.Faction == Faction.Squad ? new(0, -0.060f, 0.185f) : new(0, 0.005f, 0.165f);
         void Add(Vector3 off, Vector3 size, Material m) => hang.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size }, Position = at + off, MaterialOverride = m });
         Add(Vector3.Zero, new Vector3(0.29f, 0.19f, 0.105f), shell);
         Add(new Vector3(0, 0.045f, 0), new Vector3(0.296f, 0.006f, 0.111f), strap);
@@ -244,7 +255,8 @@ internal sealed class SoldierBody
         _shown = Mathf.Min(1, _shown + _shownRate * dt);
         float t = 1 - _fade * _shown;
         foreach (MeshInstance3D m in Parts) { m.Transparency = t; m.Visible = t < 0.999f; }
-        _under.Transparency = t;
+        // The dark under him does not take part in the fading, and may not stay behind to tell where he is.
+        _under.Visible = Mode == SoldierHighlight.None && t < 0.5f;
         _morgan?.ShowFine(Mode == SoldierHighlight.None, t);
     }
 
