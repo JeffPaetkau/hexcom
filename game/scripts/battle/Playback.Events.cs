@@ -922,12 +922,30 @@ public sealed partial class Playback
         Hold(0.2);
     }
 
+    /// <summary>Those who were let down by whoever killed them: they need not fall as well.</summary>
+    private readonly HashSet<int> _laid = new();
+
     private void Knife(Knifed k)
     {
         if (Drawn(k.By) is { } hand && _cast.Of(k.Soldier) is { } other)
         {
             hand.Wanted = Bearings.From(hand.Feet, other.Feet, hand.Bearing);
+            if (k.Down && !other.Down && Drawn(k.Soldier) is not null && !Instant && hand.Figure.Takes(other.Figure, Stroke, () => Ear?.PlayAt(Cue.LaidDown, other.Feet)))
+            {
+                // Seen from beginning to end, and nothing else meanwhile.
+                _laid.Add(k.Soldier);
+                _fell[k.Soldier] = Time.GetTicksMsec();
+                _cast.Taken(other);
+                HoldUntil(() => !hand.Figure.TakesOne, 6 * Rate, () => { if (!other.Figure.Fallen) other.Figure.Fall(hand.Feet + Vector3.Up, false, null, 0); });
+                return;
+            }
             hand.Figure.Do(Deed.Use, 0.6f);
+
+            void Stroke()
+            {
+                Ear?.PlayAt(Cue.Knife, other.Chest);
+                if (k.Struggled) Ear?.PlayAt(Cue.Struggle, other.Chest);
+            }
         }
         if (Drawn(k.Soldier) is { } struck)
         {
@@ -955,8 +973,9 @@ public sealed partial class Playback
         var told = _falling.Remove(d.Soldier);
         if (_cast.Of(d.Soldier) is not { } lost) return;
         var ours = _stage.IsOurs(d.Soldier);
+        var laid = _laid.Remove(d.Soldier);
         // Out of the picture nothing is seen or heard of it.
-        if (!ours && !told && Drawn(d.Soldier) is null)
+        if (!laid && !ours && !told && Drawn(d.Soldier) is null)
         {
             _cast.Drop(lost, lost.Feet + Bearings.Ahead(lost.Bearing), true);
             return;

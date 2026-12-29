@@ -57,6 +57,7 @@ public sealed class CommandLine
         FilmDucks = Has("--film-ducks");
         FilmKills = Has("--film-kills");
         FilmPassing = Has("--film-passing");
+        FilmKnife = Has("--film-knife");
         FourFall = Has("--four-fall");
         Stage = Has("--stage");
         FilmEyes = Has("--film-eyes");
@@ -196,6 +197,9 @@ public sealed class CommandLine
 
     /// <summary>Every frame of everybody who is shot down in the picture, from before the shot until he lies still; with Godot's own <c>--fixed-fps 30</c> a film.</summary>
     public bool FilmKills { get; }
+
+    /// <summary>Whoever is taken from behind with the knife, every other frame, and in words how the two stand: with <c>--scenario knife --hand-test</c>.</summary>
+    public bool FilmKnife { get; }
 
     /// <summary>Films two men who pass close by each other, from near by; with <c>--wall-watch</c>.</summary>
     public bool FilmPassing { get; }

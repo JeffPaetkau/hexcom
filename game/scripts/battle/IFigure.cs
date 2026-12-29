@@ -78,6 +78,17 @@ public interface IFigure
     /// <summary>He covers something and has no time for anything besides.</summary>
     bool OnWatch { set { } }
 
+    /// <summary>Takes a man from behind with the knife and lets him down without a sound: his figure and the other's do it together. False if it cannot be shown from where they stand.</summary>
+    /// <param name="stroke">Called when the knife goes in.</param>
+    /// <param name="laid">Called when the other touches the ground.</param>
+    bool Takes(IFigure him, Action? stroke = null, Action? laid = null) => false;
+
+    /// <summary>He is still at that.</summary>
+    bool TakesOne => false;
+
+    /// <summary>He has fallen, or is on his way down.</summary>
+    bool Fallen => true;
+
     /// <summary>The radio speaks in his ear. True if he puts a hand to it.</summary>
     bool Hears() => false;
 

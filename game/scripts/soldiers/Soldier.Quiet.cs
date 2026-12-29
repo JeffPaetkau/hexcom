@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 
@@ -9,7 +10,8 @@ public partial class Soldier
     private Node3D? _knife;
 
     /// <summary>Takes a man who has his back to him, a step away at most: 3.5 s, and the other lies there. The other is told by this.</summary>
-    public Task Knife(Soldier him) => Do(new Takedown(him), lower: true);
+    /// <param name="stroke">Called when the knife goes in, and <paramref name="laid"/> when the other touches the ground.</param>
+    public Task Knife(Soldier him, System.Action? stroke = null, System.Action? laid = null) => Do(new Takedown(him, stroke, laid), lower: true);
 
     /// <summary>He has breathed gas: one fit, 3.4 s.</summary>
     public Task Cough() => Do(Quiet.Cough());
@@ -23,7 +25,19 @@ public partial class Soldier
     /// <summary>His senses leave him: he goes down with nothing having hit him.</summary>
     public Task Faint(int variant = 0) => Die(new Wound(GlobalPosition - GlobalBasis.Z * 5 + Vector3.Up, Faints: true), variant);
 
-    internal void Taken(Soldier by, float caught) { Cancel(); LowerNow(); _ = Do(Quiet.Held(this, by, caught)); }
+    private bool _taken;
+
+    internal void Taken(Soldier by, float caught) { Cancel(); LowerNow(); _taken = true; _ = Do(Quiet.Held(this, by, caught)); }
+
+    /// <summary>He is pulled round until he has his back to the one who holds him.</summary>
+    internal void PulledRound(float yaw) => _drivenYaw = WantsYaw = yaw;
+
+    /// <summary>He has somebody by the throat and is not done with him.</summary>
+    public bool TakesOne => _motion is Takedown || _queue.Any(m => m is Takedown);
+
+    /// <summary>Whether he can take him from where the two stand: the other on his feet and not facing him, both on their own.</summary>
+    public bool CanTake(Soldier him) => !Dead && !him.Dead && him.Stance == SoldierStance.Standing && Mathf.Abs(ToLocal(him.GlobalPosition).Y) < 0.3f && Flat(him.GlobalPosition - GlobalPosition) is > 0.4f and < 1.45f
+        && Mathf.Abs(Mathf.AngleDifference(YawTo(him.GlobalPosition), him.Yaw)) < Mathf.DegToRad(100);
 
     private void LowerNow() => _target = null;
 

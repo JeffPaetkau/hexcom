@@ -74,7 +74,7 @@ internal static class Quiet
             me.Reaches(ref p, 0, arm + ahead * 0.055f - right * 0.02f, (right * 0.6f + Vector3.Up * 0.7f - ahead * 0.3f).Normalized(), -ahead);
             p.LeftElbow = new(-0.7f, -0.9f, -0.5f); p.LeftOpen = 0.3f;
         };
-        return new Clip { Timed = true }
+        return new Clip { Slowly = true, Timed = true }
             .Key(Mathf.Max(0.02f, caught - 0.10f), null).Key(caught + 0.06f, back(0.9f, 0.2f), Clip.Way.Out).Key(caught + 0.24f, back(1, -0.7f)).Key(caught + 0.42f, back(1, 0.6f)).Key(caught + 0.62f, back(0.8f, -0.1f)).Key(caught + 3, back(0.8f, -0.1f));
     }
 }
@@ -90,12 +90,21 @@ internal sealed class Takedown : Motion
     private float _near;
     private bool _gone;
 
-    public Takedown(Soldier him) => _him = him;
+    private readonly System.Action? _stroke, _lays;
 
-    public override bool OnTheClock => true;
+    public Takedown(Soldier him, System.Action? stroke = null, System.Action? laid = null) => (_him, _stroke, _lays) = (him, stroke, laid);
 
-    public override void Begin(Soldier s)
+    public override bool AsInLife => true;
+
+    private bool _begun, _turned;
+    private float _waits;
+
+    public override void Begin(Soldier s) => s.WantsYaw = s.YawTo(_him.GlobalPosition);
+
+    /// <summary>He is there and stands square to him.</summary>
+    private void Starts(Soldier s)
     {
+        _begun = true;
         s.ShowKnife(true);
         _near = Mathf.Clamp((_him.GlobalPosition - s.GlobalPosition).Dot(-s.GlobalBasis.Z) - 0.47f, 0, 0.75f);
         _him.Taken(s, Has);
@@ -103,7 +112,17 @@ internal sealed class Takedown : Motion
 
     public override bool Step(Soldier s, float dt)
     {
+        if (!_begun)
+        {
+            if ((_waits += dt) < 0.8f && (s.Walks || Mathf.Abs(Mathf.AngleDifference(s.Yaw, s.YawTo(_him.GlobalPosition))) > 0.06f)) return false;
+            Starts(s);
+        }
+
         Time += dt;
+        if (!_turned && Time > Has - 0.04f) { _turned = true; _him.PulledRound(s.Yaw); }
+        if (Time >= Laid - 0.25f && Time - dt < Laid - 0.25f) _lays?.Invoke();
+        if (Time >= In && Time - dt < In) _stroke?.Invoke();
+        if (Time >= In && Time - dt < In) _him.Bleed(_him.At(Rig.Neck, new Vector3(0.3f, 0, 0)), _him.At(Rig.Neck, new Vector3(0.08f, 0, 0)), 0.10f, 14);
         if (!_gone && Time >= Gives)
         {
             _gone = true;
@@ -115,10 +134,16 @@ internal sealed class Takedown : Motion
         return Time >= Over;
     }
 
-    public override void End(Soldier s) => s.ShowKnife(false);
+    public override void End(Soldier s)
+    {
+        s.ShowKnife(false);
+        // Whatever breaks it off, the other does not stand up again.
+        if (!_gone && !_him.Dead) { _gone = true; _him.GoesLimp(() => null); }
+    }
 
     public override void Shape(Soldier s, ref Pose p)
     {
+        if (!_begun) return;
         float on = Mathf.SmoothStep(0, Has - 0.04f, Time) * (1 - Mathf.SmoothStep(Laid + 0.25f, Over, Time)), low = Mathf.SmoothStep(Gives, Laid, Time) * (1 - Mathf.SmoothStep(Laid + 0.30f, Over, Time));
         float pulls = Mathf.SmoothStep(Has - 0.05f, In + 0.05f, Time) * (1 - Mathf.SmoothStep(Gives, Gives + 0.4f, Time));
         // Up to him with one long step, back with two short ones while he bears him.

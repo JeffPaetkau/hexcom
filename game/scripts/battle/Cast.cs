@@ -226,6 +226,13 @@ public sealed partial class Cast : Node3D
         Fell?.Invoke(actor, atOnce);
     }
 
+    /// <summary>He goes down in somebody's arms: the two figures see to it, and nobody tells him any more where to stand.</summary>
+    public void Taken(Actor actor)
+    {
+        actor.Down = true;
+        Fell?.Invoke(actor, false);
+    }
+
     /// <summary>The two whom the shot in the player's hand has leaning: whoever would fire it, and the one whose head is all there is to hit.</summary>
     private readonly Dictionary<Actor, double> _posing = new();
 
