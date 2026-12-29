@@ -17,7 +17,8 @@ public readonly record struct NextStep(Hex To, double Price, StepKind Kind);
 public sealed partial class Field
 {
     /// <summary>One way out of a hex.</summary>
-    private readonly record struct Link(Hex To, double Price, StepKind Kind, Box? Door, Hex SqueezeA, Hex SqueezeB, bool Diagonal);
+    /// <param name="At">Where that hex is in the field's arrays: a search over the whole site asks it a hundred thousand times.</param>
+    private readonly record struct Link(Hex To, int At, double Price, StepKind Kind, Box? Door, Hex SqueezeA, Hex SqueezeB, bool Diagonal);
 
     // The twelve directions: the six neighbours, then the six between them, each with the two it squeezes past.
     private static readonly (Hex Step, Hex A, Hex B)[] Diagonals = Enumerable.Range(0, 6).Select(i =>
@@ -69,17 +70,18 @@ public sealed partial class Field
         var standing = taken.Select(t => (t.Key, Man: (At: Stand(t.Key), Id: t.Value))).ToArray();
         var down = lying.Select(t => (t.Key, Man: (At: Stand(t.Key), Id: t.Value))).ToArray();
         List<(Spot At, int Id)> near = new(), low = new();
-        var ways = new Ways(this, from) { Friends = standing.ToDictionary(s => s.Man.Id, s => s.Man.At) };
+        var ways = new Ways(this, from, _links.Length) { Friends = standing.ToDictionary(s => s.Man.Id, s => s.Man.At) };
         var bodies = closed.Select(Stand).ToArray();
-        var frontier = new PriorityQueue<Hex, double>();
-        ways.Put(from, new Way(0, 0, from, StepKind.Walk, null, null, null));
-        frontier.Enqueue(from, 0);
+        var frontier = new PriorityQueue<int, double>();
+        ways.Put(IndexOf(from), from, new Way(0, 0, from, StepKind.Walk, null, null, null));
+        if (IndexOf(from) is >= 0 and var first) frontier.Enqueue(first, 0);
 
-        while (frontier.TryDequeue(out var here, out var soFar))
+        while (frontier.TryDequeue(out var at, out var soFar))
         {
-            if (soFar > ways.WeightOf(here) + 1e-9) continue;
+            var (spent, least) = ways.At(at);
+            if (soFar > least + 1e-9) continue;
 
-            var spent = ways.PriceOf(here);
+            var here = HexAt(at);
             near.Clear();
             foreach (var (hex, man) in standing)
                 if (hex.DistanceTo(here) <= 3) near.Add(man);
@@ -87,7 +89,7 @@ public sealed partial class Field
             foreach (var (hex, man) in down)
                 if (hex.DistanceTo(here) <= 3) low.Add(man);
 
-            foreach (var link in LinksFrom(here))
+            foreach (ref readonly var link in LinksFrom(at, here).AsSpan())
             {
                 var price = PriceOf(link, walker);
                 if (price is not { } step) continue;
@@ -101,14 +103,14 @@ public sealed partial class Field
                 var total = spent + step + more;
                 if (Math.Round(total, MidpointRounding.AwayFromZero) > budget) continue;
                 var weight = soFar + step + dearer;
-                if (ways.WeightOf(link.To) <= weight + 1e-9) continue;
+                if (ways.At(link.At).Weight <= weight + 1e-9) continue;
                 if (closed.Contains(link.To) || Brushes(Stand(here), Stand(link.To), bodies)) continue;
 
                 // Between two soldiers standing shoulder to shoulder there is no way through.
                 if (link.Diagonal && Full(link.SqueezeA) && Full(link.SqueezeB)) continue;
 
-                ways.Put(link.To, new Way(total, weight, here, link.Kind, link.Door is { Gone: false } ? link.Door.Id : null, past, over));
-                frontier.Enqueue(link.To, weight);
+                ways.Put(link.At, link.To, new Way(total, weight, here, link.Kind, link.Door is { Gone: false } ? link.Door.Id : null, past, over));
+                frontier.Enqueue(link.At, weight);
             }
         }
 
@@ -176,7 +178,7 @@ public sealed partial class Field
         static Spot Up(Spot feet) => feet with { Y = feet.Y + 1.2 };
     }
 
-    private static double? PriceOf(Link link, Walker walker)
+    private static double? PriceOf(in Link link, Walker walker)
     {
         var price = link.Price * walker.Rate;
         if (link.Door is not { Gone: false } door) return price;
@@ -184,12 +186,9 @@ public sealed partial class Field
         return price + walker.DoorPrice;
     }
 
-    private IEnumerable<Link> LinksFrom(Hex hex)
-    {
-        var index = IndexOf(hex);
-        if (index < 0) return Array.Empty<Link>();
-        return _links[index] ??= FindLinks(hex);
-    }
+    private Link[] LinksFrom(Hex hex) => LinksFrom(IndexOf(hex), hex);
+
+    private Link[] LinksFrom(int index, Hex hex) => index < 0 ? Array.Empty<Link>() : _links[index] ??= FindLinks(hex);
 
     private Link[] FindLinks(Hex hex)
     {
@@ -267,7 +266,7 @@ public sealed partial class Field
 
         if (door is not null) kind = StepKind.Doorway;
         var metre = !OnDeck(to) && Site.Ground.SurfaceAt(b.X, b.Z) == Surface.Paved ? Prices.PavedMetre : Prices.Metre;
-        return new Link(to, metre * metres + extra, kind, door, default, default, diagonal);
+        return new Link(to, IndexOf(to), metre * metres + extra, kind, door, default, default, diagonal);
     }
 
     private Dictionary<Hex, List<Link>> Climbs()
@@ -285,8 +284,8 @@ public sealed partial class Field
             var down = climb.Ladder ? up : Prices.Metre * flat + Prices.Down * rise;
             var kind = climb.Ladder ? StepKind.Ladder : StepKind.Stairs;
 
-            Way(foot).Add(new Link(head, up, kind, null, default, default, false));
-            Way(head).Add(new Link(foot, down, kind, null, default, default, false));
+            Way(foot).Add(new Link(head, IndexOf(head), up, kind, null, default, default, false));
+            Way(head).Add(new Link(foot, IndexOf(foot), down, kind, null, default, default, false));
         }
 
         return climbs;
@@ -302,14 +301,23 @@ internal readonly record struct Way(double Price, double Weight, Hex Via, StepKi
 /// <summary>The tree of best ways from one hex.</summary>
 internal sealed class Ways
 {
+    // In pieces, so that a search over the whole site leaves nothing big behind it: big pieces of memory wait for a full collection.
+    private const int Piece = 256;
+
     private readonly Field _field;
-    private readonly Dictionary<Hex, Way> _ways = new();
+    private readonly List<(Hex Hex, Way Way)[]> _ways = new();
     private readonly HashSet<Hex> _barred = new();
 
-    public Ways(Field field, Hex start)
+    /// <summary>For every hex of the field the place of its way among the ways, counted from one, or 0 if it has not been got to.</summary>
+    private readonly ushort[] _places;
+
+    private int _count;
+
+    public Ways(Field field, Hex start, int hexes)
     {
         _field = field;
         Start = start;
+        _places = new ushort[hexes];
     }
 
     /// <summary>Where those stand who may be squeezed past.</summary>
@@ -317,15 +325,49 @@ internal sealed class Ways
 
     public Hex Start { get; }
 
-    public IEnumerable<Hex> Hexes => _ways.Keys.Where(h => !_barred.Contains(h));
+    /// <summary>Everywhere he may stop, in the order it was first got to.</summary>
+    public IEnumerable<Hex> Hexes
+    {
+        get
+        {
+            for (var i = 0; i < _count; i++)
+                if (_ways[i / Piece][i % Piece].Hex is var hex && !_barred.Contains(hex)) yield return hex;
+        }
+    }
 
-    public void Put(Hex hex, Way way) => _ways[hex] = way;
+    /// <summary>Whether he may stop there.</summary>
+    public bool Has(Hex hex) => Known(hex) is not null && !_barred.Contains(hex);
+
+    /// <param name="index">Where the field keeps that hex; less than 0 only for a start outside of it, from which nobody gets anywhere.</param>
+    public void Put(int index, Hex hex, Way way)
+    {
+        var place = index < 0 ? 0 : _places[index];
+        if (place == 0)
+        {
+            if (_count % Piece == 0) _ways.Add(new (Hex, Way)[Piece]);
+            place = ++_count;
+            if (index >= 0) _places[index] = checked((ushort)place);
+        }
+
+        _ways[(place - 1) / Piece][(place - 1) % Piece] = (hex, way);
+    }
 
     public void Bar(Hex hex) => _barred.Add(hex);
 
-    public double PriceOf(Hex hex) => _ways.TryGetValue(hex, out var w) ? w.Price : double.PositiveInfinity;
+    /// <summary>What it costs to get to a place of the field, and what it weighs; without end where he has not got to.</summary>
+    public (double Price, double Weight) At(int index)
+    {
+        var place = _places[index] - 1;
+        if (place < 0) return (double.PositiveInfinity, double.PositiveInfinity);
+        ref readonly var way = ref _ways[place / Piece][place % Piece].Way;
+        return (way.Price, way.Weight);
+    }
 
-    public double WeightOf(Hex hex) => _ways.TryGetValue(hex, out var w) ? w.Weight : double.PositiveInfinity;
+    private Way? Known(Hex hex)
+        => _field.IndexOf(hex) is >= 0 and var index ? _places[index] is > 0 and var place ? _ways[(place - 1) / Piece][(place - 1) % Piece].Way : null
+            : hex == Start ? _ways[0][0].Way : null;
+
+    public double PriceOf(Hex hex) => Known(hex)?.Price ?? double.PositiveInfinity;
 
     public int CostOf(Hex hex) => (int)Math.Round(PriceOf(hex), MidpointRounding.AwayFromZero);
 
@@ -333,14 +375,14 @@ internal sealed class Ways
     public IReadOnlyList<PathStep> PathTo(Hex hex, double facing, int from = 0)
     {
         var back = new List<Hex>();
-        for (var at = hex; at != Start; at = _ways[at].Via) back.Add(at);
+        for (var at = hex; at != Start; at = Known(at)!.Value.Via) back.Add(at);
         back.Reverse();
 
         var path = new List<PathStep> { new(Start, _field.Stand(Start), from, facing, StepKind.Walk) };
         foreach (var next in back)
         {
             var last = path[^1];
-            var way = _ways[next];
+            var way = Known(next)!.Value;
             facing = Bearing.Of(last.Hex, next) ?? facing;
             var spot = _field.Stand(next);
             path.Add(new PathStep(next, spot, from + CostOf(next), facing, way.Kind, way.Door)
