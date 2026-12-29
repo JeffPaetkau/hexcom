@@ -171,7 +171,7 @@ public sealed class PoseSolver
             kneeL = kneeL.Lerp((body.Knee[0] - (body.Pelvis - hip.X * (0.1125f * body.Exact)).Lerp(body.Ankle[0], 0.5f)) * 3, real); kneeR = kneeR.Lerp((body.Knee[1] - (body.Pelvis + hip.X * (0.1125f * body.Exact)).Lerp(body.Ankle[1], 0.5f)) * 3, real);
         }
 
-        _exact = body != null ? real * body.Exact : 0;
+        _exact = body != null ? real * body.Exact : 0; _supple = p.Supple;
         Arm(true, Between(1, freeR, gripR, Ease(p.RightOn)), poleR, p.RightOpen);
         Arm(false, Between(0, freeL, gripL, Ease(p.LeftOn)), poleL, p.LeftOpen);
 
@@ -359,6 +359,20 @@ public sealed class PoseSolver
         Place(toes);
     }
 
+    private static readonly float ArmLength = (Rig.Rest[Rig.LowerArmR] - Rig.Rest[Rig.UpperArmR]).Length() + (Rig.Rest[Rig.HandR] - Rig.Rest[Rig.LowerArmR]).Length();
+
+    /// <summary>The collar bone turned after a hand that is that far from the shoulder.</summary>
+    private static Vector3 Goes(Vector3 bone, Vector3 span, float up, float much)
+    {
+        float want = much * Mathf.Clamp((span.Length() - ArmLength * 0.80f) / ArmLength, 0, 0.35f) + much * 0.10f * Mathf.Clamp(up / ArmLength + 0.2f, 0, 1.2f);
+        return bone.Slerp2(bone + span.Normalized() * want * ArmLength, Mathf.DegToRad(26));
+    }
+
+    /// <summary>The same in the chest's frame, for whoever plans an arm by its joints.</summary>
+    internal static Vector3 Shrugged(Vector3 bone, Vector3 span) => Goes(bone, span, span.Y, 1);
+
+    private float _supple;
+
     private void Arm(bool right, Transform3D palm, Vector3 pole, float open)
     {
         int clavicle = right ? Rig.ClavicleR : Rig.ClavicleL, upper = clavicle + 1, lower = clavicle + 2, hand = clavicle + 3, fingers = clavicle + 4;
@@ -376,15 +390,19 @@ public sealed class PoseSolver
         Turns[clavicle] = bears;
         Place(clavicle); Place(upper);
         Vector3 span = wrist - Joints[upper];
-        float length = (Rig.Rest[lower] - Rig.Rest[upper]).Length() + (Rig.Rest[hand] - Rig.Rest[lower]).Length();
-        float want = (1 - _exact) * Mathf.Clamp((span.Length() - length * 0.80f) / length, 0, 0.35f) + (1 - _exact) * 0.10f * Mathf.Clamp((Turns[Rig.Chest].Transposed() * span).Y / length + 0.2f, 0, 1.2f);
         Vector3 bone = Joints[upper] - Joints[clavicle];
-        Vector3 to = bone + span.Normalized() * want * length;
-        Turns[clavicle] = Between(bone, bone.Slerp2(to, Mathf.DegToRad(26))) * bears;
+        Turns[clavicle] = Between(bone, Goes(bone, span, (Turns[Rig.Chest].Transposed() * span).Y, 1 - _exact)) * bears;
         Place(upper);
 
         Vector3 restPole = Rig.Rest[lower] - Rig.Rest[upper];
         TwoBones(right ? 3 : 2, upper, lower, hand, wrist, pole, restPole);
+        if (_supple > 0)
+        {
+            // Between one hold and another no wrist is bent further than it goes.
+            Vector3 fore = Joints[hand] - Joints[lower], fist = handTurn * (Rig.Rest[hand] - Rig.Rest[lower]);
+            float bent = fist.AngleTo(fore), most = Mathf.DegToRad(Mathf.Lerp(90, 50, _supple));
+            if (bent > most) handTurn = Between(fist, fist.Slerp2(fore, bent - most)) * handTurn;
+        }
 
         // Half the hand's turn about the forearm is the forearm's own.
         Vector3 axis = (Rig.Rest[hand] - Rig.Rest[lower]).Normalized();

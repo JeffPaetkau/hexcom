@@ -38,6 +38,8 @@ public struct Pose
     public Vector3 RightElbow, LeftElbow;
     /// <summary>0 a fist round a grip, 1 a flat hand.</summary>
     public float RightOpen, LeftOpen;
+    /// <summary>1: his hands are busy with something small, and no wrist is bent further than half a right angle.</summary>
+    public float Supple;
     /// <summary>A left palm that is on something: where, from his own feet, and how much that counts. His body may be lower or further off than the pose has it.</summary>
     public Vector3 LeftPlace;
     public float LeftPlaced;
@@ -85,7 +87,7 @@ public struct Pose
             LeftSlide = a.LeftSlide.Lerp(b.LeftSlide, t),
             RightElbow = a.RightElbow.Lerp(b.RightElbow, t),
             LeftElbow = a.LeftElbow.Lerp(b.LeftElbow, t),
-            RightOpen = Mathf.Lerp(a.RightOpen, b.RightOpen, t),
+            Supple = Mathf.Lerp(a.Supple, b.Supple, t), RightOpen = Mathf.Lerp(a.RightOpen, b.RightOpen, t),
             LeftOpen = Mathf.Lerp(a.LeftOpen, b.LeftOpen, t),
             FootL = a.FootL.Lerp(b.FootL, t),
             FootR = a.FootR.Lerp(b.FootR, t),

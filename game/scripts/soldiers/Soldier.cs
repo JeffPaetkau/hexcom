@@ -251,10 +251,33 @@ public partial class Soldier : Node3D
     /// Throws something at a place. <see cref="SoldierCue.Released"/> is when it leaves the hand. Leaning out he throws from out there, and stays
     /// until he is told to come back.
     /// </summary>
-    public Task Throw(Vector3 target)
+    /// <param name="shell">What it looks like in his hand.</param>
+    public Task Throw(Vector3 target, Color? shell = null)
     {
         if (!Leaning) Do(new FaceMotion(s => s.YawTo(target)), lower: true);
-        return Do(Actions.Throw(target, 1));
+        bool kneels = Stance == SoldierStance.Crouched;
+        float far = Flat(target - GlobalPosition);
+        return Do(new Throwing(far < TossUnder ? ThrowKind.Toss : kneels ? ThrowKind.Knee : ThrowKind.Long, target, far, kneels, kneels && BehindSomethingLow(target), shell ?? new Color(0.12f, 0.14f, 0.13f)));
+    }
+
+    internal Task ThrowAsBefore(Vector3 target) => Do(Actions.Throw(target, 1)); // TEMP, for the film
+
+    /// <summary>Nearer than this he throws underhand.</summary>
+    private const float TossUnder = 8;
+
+    /// <summary>There is something between him and the place that he kneels behind and can throw over.</summary>
+    private bool BehindSomethingLow(Vector3 target)
+    {
+        if (Barrier is not { } barrier) return false;
+        Vector3 way = ((target - GlobalPosition) with { Y = 0 }).Normalized();
+        bool low = false, high = false;
+        for (float on = 0.35f; on < 1.3f; on += 0.15f)
+        {
+            low |= barrier(GlobalPosition + way * on + Vector3.Up * 0.6f) > 0;
+            high |= barrier(GlobalPosition + way * on + Vector3.Up * 1.5f) > 0;
+        }
+
+        return low && !high;
     }
 
     /// <summary>Over something low, to a place on the far side.</summary>

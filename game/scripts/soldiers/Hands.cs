@@ -77,6 +77,26 @@ internal sealed class Hands
 
     private static int Bone(int side, int i) => Rig.Count + side * PerHand + i;
 
+    /// <summary>For checks: the joints of the right hand's fingers when it is open so far, thumb to little finger and root to tip, the tips after each, from the middle of the palm.</summary>
+    internal Vector3[] Fingers(float open)
+    {
+        var at = new Vector3[20];
+        Transform3D palm = Rig.PalmR.AffineInverse();
+        for (int f = 0; f < 5; f++)
+        {
+            Vector3 p = Data.Joints[1][f * 3];
+            for (int k = 0; k < 4; k++)
+            {
+                at[f * 4 + k] = palm * p;
+                if (k == 3) break;
+                int i = f * 3 + k;
+                p += Turn(1, i, open, 0) * (k < 2 ? Data.Joints[1][i + 1] - Data.Joints[1][i] : (Data.Joints[1][i] - Data.Joints[1][i - 1]) * 0.85f);
+            }
+        }
+
+        return at;
+    }
+
     private static readonly Vector3[]?[] ClosedAt = new Vector3[2][];
 
     /// <summary>Where the joints are in the hand the glove was made on.</summary>

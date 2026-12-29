@@ -292,6 +292,7 @@ public partial class SoldierDemo
         if (Has("quiet")) return Quietly();
         if (Has("paces")) return Paces();
         if (Has("strolls")) return Strolls();
+        if (Has("throws")) return Throws();
         if (Has("down")) return Down();
         if (Has("moments")) return Moments();
         if (Has("low")) { TryLow(false); TryLow(true); return System.Threading.Tasks.Task.CompletedTask; }

@@ -279,7 +279,7 @@ public partial class Soldier
         // Beside something he has no room to sway about in.
         float room = 1 - 0.75f * _close;
         // Busy with his hands he shifts about under them, whatever is going on.
-        if (_motion is Clip) easy = Mathf.Max(easy, 0.75f);
+        if (_motion is Clip or Throwing) easy = Mathf.Max(easy, 0.75f);
         easy *= room * (1 - _idles);
         // Neither stops from one moment to the next because he has had an idea.
         _easy = Mathf.Lerp(_easy, easy, 1 - Mathf.Exp(-life / 0.16f)); easy = _easy;
