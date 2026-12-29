@@ -81,11 +81,13 @@ not assume a hex every 5 ticks. Near a wall the spot is a little off the hex's c
 
 ## Walking by hand
 
-`StrideOrder(Bearing, Metres = 0.25, Gait, KeepFacing)` takes him so far that way from wherever he stands, at any angle, up to 1 m an order. The first begins a walk, each
+`StrideOrder(Bearing, Metres = 0.25, Gait, KeepFacing, Facing = null)` takes him so far that way from wherever he stands, at any angle, up to 1 m an order. The first begins a walk, each
 further one lengthens it, `HaltOrder` (0 points) or any other order ends it.
 
 - **The plan** has the `Cost` in whole points, exact over the turn (a quarter of a metre is 1 or 2: do not multiply one), and in `Move` the `Steps` of at most 0.25 m, how many
   `Metres` he really gets, and what `Stops` him short of what was asked. He slides along walls and round people. It is refused only if he gets nowhere.
+- **Facing**: where he looks while he goes along `Bearing`; without it along `Bearing`, or as before with `KeepFacing`. Turning is free up to 180° a metre walked, as in a step
+  from hex to hex, and 180° may be saved up (`MovePrices.TurnsPerMetre`); more is priced like turning on the spot and is in the `Cost`.
 - **Refusals**: "The door is shut", "There is something to climb over" (offer the `MoveOrder` there), "Something is in the way", "Somebody is in the way", "Too steep",
   "Not enough points", "He cannot run backwards", "Up to 1 m at a time"; for the halt "He is not walking".
 - **Events**: a `Stepped` with `Free` for each piece. Go by `FromSpot` and `ToSpot`; `From` and `To` are often one hex, and `Ticks` may be 0. One `MoveEnded` when the walk is over.

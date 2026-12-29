@@ -30,16 +30,19 @@ public sealed partial class Battle
     private OrderPlan PlanStride(Soldier s, StrideOrder stride)
     {
         if (stride.Metres is not (> 0 and <= StrideOrder.Longest)) return No(stride, $"Up to {StrideOrder.Longest} m at a time");
-        if (stride is { KeepFacing: true, Gait: Gait.Run } && Bearing.Apart(stride.Bearing, s.Facing) > 90) return No(stride, "He cannot run backwards");
+        var facing = Bearing.Wrap(stride.Facing ?? (stride.KeepFacing ? s.Facing : stride.Bearing));
+        if (stride.Gait == Gait.Run && Bearing.Apart(stride.Bearing, facing) > 90) return No(stride, "He cannot run backwards");
 
         var field = FieldOf(s.Side);
-        var (stance, rate, facing) = (StanceCost(s, stride.Gait), RateOf(s, stride.Gait), stride.KeepFacing ? s.Facing : Bearing.Wrap(stride.Bearing));
+        var (stance, rate) = (StanceCost(s, stride.Gait), RateOf(s, stride.Gait));
         var others = Known(s).ToList();
         var bodies = others.Select(o => (field.Stand(o.Where), o.Down ? Rules.Moving.OverFallen : Rules.Moving.Shoulders)).ToList();
         var taken = others.Select(o => o.Hex).ToHashSet();
 
         var steps = new List<PathStep> { new(s.Hex, field.Stand(s.Where), stance, s.Facing, StepKind.Walk) { Free = s.Free is not null } };
-        double sum = 0, metres = 0;
+
+        // Turning is free as far as his steps carry him round, or a tiny step would be a way to look about for nothing.
+        double sum = s.Stats.Costs.Posture * Rules.Prices.TurnPerSixth * Math.Max(0, Bearing.Apart(s.Facing, facing) - s.Swivel) / 60, metres = 0;
         var (blocks, dear) = (Blocks.Nothing, false);
         var pieces = (int)Math.Ceiling(stride.Metres / Field.LongestPiece - 1e-6);
         for (var i = 0; i < pieces; i++)
@@ -82,6 +85,7 @@ public sealed partial class Battle
         if (move.StanceCost > 0) TakeStance(s, StanceOf(stride.Gait), move.StanceCost);
         if (stride.Gait == Gait.Run) s.Ran = s.Winded = true;
         s.Walked += move.Exactly;
+        s.Swivel = Math.Min(Rules.Moving.TurnsPerMetre, Math.Max(0, s.Swivel - Bearing.Apart(s.Facing, move.Steps[^1].Facing)) + Rules.Moving.TurnsPerMetre * move.Metres);
         if (_byHand.Unasked >= 1 - 1e-6)
         {
             _byHand.Unasked = 0;

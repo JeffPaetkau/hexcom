@@ -41,7 +41,8 @@ public sealed record MoveOrder(Hex To, Gait Gait = Gait.Walk, bool KeepFacing = 
 /// </summary>
 /// <param name="Metres">Up to <see cref="Longest"/>. If something stops him, or his points do, he goes less far.</param>
 /// <param name="KeepFacing">He goes on looking the way he does now; otherwise he looks where he was told to go, also while he slides.</param>
-public sealed record StrideOrder(double Bearing, double Metres = 0.25, Gait Gait = Gait.Walk, bool KeepFacing = false) : Order
+/// <param name="Facing">Where he looks instead, if it is neither: for whoever walks one way and is turned another. It goes before <paramref name="KeepFacing"/>.</param>
+public sealed record StrideOrder(double Bearing, double Metres = 0.25, Gait Gait = Gait.Walk, bool KeepFacing = false, double? Facing = null) : Order
 {
     public const double Longest = 1;
 }

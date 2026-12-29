@@ -137,7 +137,7 @@ public class ByHandTests
     public void He_is_noticed_as_often_in_small_pieces_as_in_metres_and_as_from_hex_to_hex(Gait gait)
     {
         // Past a guard at all distances, for a turn: how sure the man gets of him.
-        var sure = new Dictionary<string, List<double>> { ["hexes"] = new(), ["1"] = new(), ["0.25"] = new() };
+        var sure = new Dictionary<string, List<double>> { ["hexes"] = new(), ["1"] = new(), ["0.25"] = new(), ["0.125"] = new() };
         for (var seed = 1; seed <= 60; seed++)
         foreach (var how in sure.Keys)
         {
@@ -146,7 +146,7 @@ public class ByHandTests
             for (var metre = 0; metre < 7 && battle.Phase == Phase.Order && battle.Active!.Side == Side.Player; metre++)
                 if (how == "hexes") battle.Commit(new MoveOrder(battle.Active.Hex.Neighbour(4), gait));
                 else
-                    for (var piece = 0; piece < (how == "1" ? 1 : 4) && battle.Phase == Phase.Order; piece++) battle.Commit(new StrideOrder(0, how == "1" ? 1 : 0.25, gait));
+                    for (var piece = 0; piece < (how == "1" ? 1 : how == "0.25" ? 4 : 8) && battle.Phase == Phase.Order; piece++) battle.Commit(new StrideOrder(0, how == "1" ? 1 : how == "0.25" ? 0.25 : 0.125, gait));
             if (battle.Phase == Phase.Order) battle.Commit(new HaltOrder());
             sure[how].Add(battle.ContactsOf(battle.Everyone[1]).Where(c => c.Subject == 0).Select(c => c.Certainty).FirstOrDefault());
         }
@@ -155,7 +155,7 @@ public class ByHandTests
         double Known(string how) => sure[how].Count(s => s >= RuleBook.Default.Noticing.Alerted);
         var told = string.Join("; ", sure.Keys.Select(k => $"{k}: {Mean(k):0.0} sure, {Known(k)} of {sure[k].Count} know of him"));
         Assert.True(Mean("hexes") > 5, told);
-        foreach (var how in new[] { "1", "0.25" })
+        foreach (var how in new[] { "1", "0.25", "0.125" })
         {
             Assert.True(Math.Abs(Mean(how) - Mean("hexes")) < 0.05 * Mean("hexes") + 0.5, told);
             Assert.True(Math.Abs(Known(how) - Known("hexes")) <= 2, told);
@@ -253,5 +253,29 @@ public class ByHandTests
             Assert.True(steps.Count > 5);
             Assert.All(steps, s => Assert.True(Sites.Plan.DistanceTo(s.FromSpot.Plan, s.ToSpot.Plan, Feet(battle).Plan) > 0.5));
         }
+    }
+
+    [Fact]
+    public void He_walks_one_way_and_looks_another_and_only_turning_faster_than_he_walks_costs_him()
+    {
+        // Forward and aside, while he is turned a little with every piece.
+        var battle = Alone();
+        var plain = Alone();
+        for (var i = 0; i < 24; i++)
+        {
+            Assert.True(battle.Commit(new StrideOrder(45, 0.125, Facing: i * 15)).Allowed);
+            Assert.Equal(i * 15, battle.Everyone[0].Facing, 6);
+        }
+
+        Walk(plain, 45, 3, 0.125);
+        Assert.Equal(plain.Active!.Ap, battle.Active!.Ap);
+        Assert.Equal("He cannot run backwards", battle.Plan(new StrideOrder(45, 0.25, Gait.Run, Facing: 200)).Refusal);
+
+        // Looking all round on the spot by steps of a hand's breadth is no way to turn for nothing: half round once, and then it has its price.
+        var spun = Alone();
+        for (var i = 1; i <= 12; i++) Assert.True(spun.Commit(new StrideOrder(0, 0.01, Facing: i * 90)).Allowed);
+        var turn = Alone();
+        var one = turn.Plan(new TurnOrder(180)).Cost;
+        Assert.InRange(100 - spun.Active!.Ap, one * 5 - 5, one * 5 + 2);
     }
 }

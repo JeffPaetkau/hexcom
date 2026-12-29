@@ -239,6 +239,9 @@ public sealed class Soldier
     /// <summary>What his walks by hand have cost him this turn, before it is rounded to points.</summary>
     internal double Walked { get; set; }
 
+    /// <summary>Degrees he may still turn for nothing while he is walked by hand.</summary>
+    internal double Swivel { get; set; }
+
     /// <summary>Metres he has run this turn: see <see cref="PaceRules.LongRun"/>.</summary>
     public double MetresRun { get; internal set; }
 
