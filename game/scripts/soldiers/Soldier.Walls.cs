@@ -233,7 +233,7 @@ public partial class Soldier
     {
         bool down = Stance == SoldierStance.Crouched;
         Pose p = _target != null ? Postures.Aiming(down, _aimUp, _weapon) : down ? Postures.Crouched(Carriage, _weapon) : Postures.Standing(Carriage, _weapon);
-        if (!_leaning && _lean == null && Way < (down ? 6 : 5) && (down || Carriage != SoldierMood.Relaxed)) Ways.Take(ref p, Way, down, _weapon, _target != null, Carriage == SoldierMood.Relaxed, Carriage == SoldierMood.Combat);
+        if (!_leaning && _lean == null && Way < Ways.HowMany(down) && (down || Carriage != SoldierMood.Relaxed)) Ways.Take(ref p, Way, down, _weapon, _target != null, Carriage == SoldierMood.Relaxed, Carriage == SoldierMood.Combat);
         if (_target == null) Own(ref p, down);
         if (rest.Back > 0) { p.FootL.Z += rest.Back; p.FootR.Z -= down ? 0 : rest.Back * 0.3f; }
         p.Pelvis.Y += rest.Rise;

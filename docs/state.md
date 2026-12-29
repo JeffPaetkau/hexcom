@@ -10,6 +10,15 @@ and who knows what feels like a real operation: do not explain it away. Too cart
 [look.md](look.md), and **the soldiers matter more than the setting**. Different speeds and abilities, or a loadout screen, come later.
 Time must be felt to pass when others act unseen.
 
+**Version eleven (28 December, 6 PM, tag `tonight-joined-11`), not yet judged by Jeff**
+- His eyes are the default view (M: the map from above). W A S D, Q E and the wheel: steps, turns, pace; holding W walks until something happens. Doors, windows and low walls ask twice.
+- Four views while others act; an unnoticed turn takes 1.2 s whatever was done; "no signal" for a man down. Every enemy is in the turn order, the unfound as Unknown; the dead leave it.
+- Quiet kills (knife, silenced pistol, gas), guards who know only what they can know and call round, walk, run and crouch, the armour and helmets of the future, rooms with ceilings
+  and lamps, gas on the floor, hearing with his ears, a last look at whoever is shot.
+- 389 rules tests, all hand tests, eight raids without errors; 4K 56 to 60 frames a second. Loading about 6 s.
+- **Known**: balance not final: on Normal the careful bot wins 43 %, the runner 26 % (aim 60 to 70 and 20). Ladders by key untried; the last look only staged; a man seen by one of
+  ours may throw a shadow in another's view; "did not unpair geometries from light" in the log of drawn fights, cause unknown, picture right.
+
 **Version ten (27 December, 1:20 PM, tag `tonight-joined-10`), not yet judged by Jeff**
 - The camera behind the soldier (M) is locked 60 cm behind his head: the player sees what he sees. The pointer at the picture's edge turns his head up to
   60 degrees, free; the right click turns his body. The free camera is still the default.
@@ -23,7 +32,7 @@ Time must be felt to pass when others act unseen.
 - Guards who know of him lose a man less easily; one reaction shot between a man's turns; he turns to the door he opens; End turn is remembered while he walks.
 - Recordings for wind, doors, glass, cloth, reloads, radio; a different rifle for each side.
 
-**Decided by Jeff on 27 December, afternoon; not begun, work is paused until Jeff says continue**
+**Decided by Jeff on 27 December, afternoon; built in version eleven but for sprint, crawl and the voices**
 1. *Moving by keys in the locked view*: W a step forward, A and D forward to the left and right, S back, Q and E turn a sixth. Holding W walks on and stops by itself
    when somebody new is seen, somebody notices him or he is shot at. The next step's place, price and danger show at his feet. "We'll try." Clicking stays in the free view.
 2. *Paces*: today's walk (5 AP a metre) becomes the run, walking gets dearer (agreed). First guesses, AP a metre / heard from: sprint 3 / 20 m, run 5 / 12 m, walk 7 / 6 m,
@@ -35,6 +44,12 @@ Time must be felt to pass when others act unseen.
    *Whoever dies leaves the turn order in a short animation* (Jeff): his marker is struck through and drains of colour, folds away, and the others close up. Ours and theirs.
    The locked view becomes the main one, the free one a map for planning. First of all a measurement: four views at 4K.
 4. *Chatterbox* (voices) may be downloaded: built-in or invented voices only. 5. Plain or Slate: Jeff is not sure; plain stays the default, both stay.
+**After version eleven, for the look** (Jeff, 28 December; the exact year does not matter to them, the feel of science fiction and realism do)
+   - *Light in the air*, agreed: soft beams with drifting dust at windows and open doors, following the sun, made cheaply; smoke and gas lit by sun and muzzle flash; not
+     everywhere outdoors. Then measure Godot's true volumetric fog in one room with one view and with four (each camera pays for its own). Beams never hide whom the rules show.
+   - A blind look found: men crouch too alike and stiffly, cloth and kit look waxy, ground and rocks blurred or stretched near the camera.
+   - A trial of our squad without camouflage (branch `looks-plain`): Jeff chooses from two pairs of pictures.
+
 **Measured in the night of 27 December** (6,720 raids by bots, trainees, `quiet-minds` 60f614d, 320 a figure, so give or take 5 points; won, careful bot / bot that only runs)
 
    | AP a metre, both sides | Easy | Normal | Hard |
@@ -52,8 +67,7 @@ Time must be felt to pass when others act unseen.
 Order: 1 with walk, run and crouch, and the measurement for 3; then 3; then the rest of eleven. Also next: guards who keep points for a shot, a core guard who
 answers smoke (two smokes and a run won a raid without a shot).
 
-**Coming**: ten-b: who shot at whom, nothing that tells an unseen shooter's place. Eleven: quiet kills (knife, silenced pistol, gas), guards who know only what they
-can know, men who go round each other, rooms with ceilings and lamps. Then the armour and rifles of 2060. **Open**: running still beats fighting (a bot that only
+**Open**: running still beats fighting (a bot that only
 runs wins 57 of 160 on Normal, the careful one 90); what was tried is in design.md under Running once branch `rules` is merged.
 
 **New since then, not yet judged by Jeff**

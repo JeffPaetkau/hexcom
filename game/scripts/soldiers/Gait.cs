@@ -267,7 +267,7 @@ public sealed class Gait
             (s.Share, s.Rate) = (t, goes);
             // The good leg hurries to take over: it comes down hardly past the bad one, which then goes out in front by a whole step.
             float early = side != BadLeg ? _early : 0;
-            (Vector3 at, float heading) = ahead(Mathf.Max(s.Next - Phase, 0) * Step - early);
+            (Vector3 at, float heading) = ahead(Mathf.Max(s.Next - Phase, 0) * Step * (s.Next < 3 ? 1 - (s.Next == 1 ? 0.27f : 0.07f) * _aside : 1) - early);
             float off = Mathf.Clamp(Mixed(side, Of.Out), 0.045f, 0.15f) + 0.012f;
             var right = new Vector3(Mathf.Cos(heading), 0, -Mathf.Sin(heading));
             Vector3 to = at + right * (side == 0 ? -off : off);
